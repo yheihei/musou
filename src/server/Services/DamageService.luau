@@ -5,6 +5,9 @@
 -- 効果音は、体力が減ったときに被弾（Hurt）、ガードで受けたときに Guard、ダウンしたときに Down を、プレイヤーの位置で鳴らす。
 -- 吹き飛びと打ち上げでは、被弾とダウンの音が一緒に鳴る。
 -- のけぞらない状態（秘計の鬼神化）かは、addNoFlinchProvider で登録した関数に聞く。
+-- 再出撃の保護（protect）は、キャラクターに ForceField（見える泡）を付けて無敵にする（Damage.luau の forceField）。
+-- 決めた秒数で切れ、攻撃・奥義・秘計の入力を受け付けると行動を始める前に外す（ActionService.onOffense）。
+-- 切れる時刻はキャラクターの Attribute の HogoUntil（ActionService.now の時計）に書く
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +32,63 @@ local noFlinchProviders: { (Player) -> boolean } = {}
 
 -- 窓口の Damage で攻撃元を置く、プレイヤーからの距離（スタッド）
 local DEBUG_ORIGIN_DISTANCE = 5
+
+-- 再出撃の保護の ForceField の名前と、保護が切れる時刻を書くキャラクターの Attribute
+local HOGO_NAME = "SaishutsugekiHogo"
+local HOGO_ATTRIBUTE = "HogoUntil"
+
+-- 再出撃の保護を seconds 秒つける。持つ間は被ダメージも被弾の反応も受けない。
+-- 攻撃・奥義・秘計の入力で外れる（onOffense）。キャラクターがいなければ false
+function DamageService.protect(player: Player, seconds: number): boolean
+	local character = player.Character
+	if not character or seconds <= 0 then
+		return false
+	end
+	DamageService.unprotect(player)
+	local field = Instance.new("ForceField")
+	field.Name = HOGO_NAME
+	field.Visible = true
+	field.Parent = character
+	local untilAt = ActionService.now() + seconds
+	character:SetAttribute(HOGO_ATTRIBUTE, untilAt)
+	task.delay(seconds, function()
+		if field.Parent then
+			field:Destroy()
+		end
+		if character:GetAttribute(HOGO_ATTRIBUTE) == untilAt then
+			character:SetAttribute(HOGO_ATTRIBUTE, nil)
+		end
+	end)
+	return true
+end
+
+-- 再出撃の保護を外す。外したら true
+function DamageService.unprotect(player: Player): boolean
+	local character = player.Character
+	if not character then
+		return false
+	end
+	character:SetAttribute(HOGO_ATTRIBUTE, nil)
+	local field = character:FindFirstChild(HOGO_NAME)
+	if field then
+		field:Destroy()
+		return true
+	end
+	return false
+end
+
+-- 再出撃の保護の残りの秒数。保護が無ければ 0
+function DamageService.hogoLeft(player: Player): number
+	local character = player.Character
+	if not character or not character:FindFirstChild(HOGO_NAME) then
+		return 0
+	end
+	local untilAt = character:GetAttribute(HOGO_ATTRIBUTE)
+	if type(untilAt) ~= "number" then
+		return 0
+	end
+	return math.max(untilAt - ActionService.now(), 0)
+end
 
 -- プレイヤーがのけぞらない状態かを返す関数を登録する。どれかが true を返せば、のけぞりを起こさない
 function DamageService.addNoFlinchProvider(provider: (Player) -> boolean)
@@ -155,6 +215,19 @@ local function registerDebugCommands()
 end
 
 function DamageService.start()
+	-- 攻撃・奥義・秘計の入力を受け付けたら、行動を始める前に再出撃の保護を外す（守られたまま攻撃させない）
+	ActionService.onOffense(function(player: Player)
+		local left = DamageService.hogoLeft(player)
+		if DamageService.unprotect(player) then
+			print(
+				string.format(
+					"[Saishutsugeki] %s の保護を、攻撃の入力で外した（残り %.1f 秒）",
+					player.Name,
+					left
+				)
+			)
+		end
+	end)
 	Players.PlayerAdded:Connect(track)
 	for _, player in Players:GetPlayers() do
 		track(player)

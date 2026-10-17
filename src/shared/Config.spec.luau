@@ -25,6 +25,11 @@ local SNAPSHOT = {
 		SaishutsugekiDelay = 5,
 		Heiryoku = 10,
 		SaishutsugekiSpacing = 6,
+		SaishutsugekiKiken = 80,
+		SaishutsugekiButaiKiken = 90,
+		SaishutsugekiTaihiMargin = 4,
+		SaishutsugekiTaihiSearch = 200,
+		SaishutsugekiHogo = 3,
 	},
 	Stats = {
 		Characters = {

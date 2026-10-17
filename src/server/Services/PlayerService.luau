@@ -31,6 +31,11 @@ local PlayerService = {}
 
 -- 出撃などで出現し直す前に、出現位置の周りを読み込ませるのを待つ秒数の上限
 local STREAM_TIMEOUT = 5
+-- 出現し直す直前に選び直した位置が、これより離れていたらその周りも読み込ませる（スタッド）
+local RESTREAM_DISTANCE = 30
+
+-- 出現し直す直前に、立たせる位置と向きを選び直す関数（nil を返すと最初の位置のまま）
+export type Resolve = () -> CFrame?
 
 -- 倒れた人を見回る間隔（秒）
 local DOWN_CHECK_INTERVAL = 0.5
@@ -155,17 +160,36 @@ local function endSpawn(player: Player, token: number)
 	end
 end
 
-local function spawnAtNow(player: Player, cframe: CFrame, characterId: string?, token: number)
-	local position = cframe.Position
+-- 出現位置の周りをクライアントへ読み込ませる。読み込めなくても続ける
+local function streamAround(player: Player, position: Vector3)
 	local streamed, streamError = pcall(function()
 		player:RequestStreamAroundAsync(position, STREAM_TIMEOUT)
 	end)
 	if not streamed then
 		warn(`PlayerService: {player.Name} の出現位置の周りを読み込めなかった: {streamError}`)
 	end
+end
+
+local function spawnAtNow(player: Player, cframe: CFrame, characterId: string?, token: number, resolve: Resolve?)
+	streamAround(player, cframe.Position)
 	if not player.Parent or spawnTokens[player] ~= token then
 		return
 	end
+	-- 周りを読み込む間に戦場が変わることがあるので、出現し直す直前に位置を選び直す（再出撃の安全の判定）。
+	-- 選び直した位置が離れていれば、その周りも読み込ませる（選び直しは1回だけ）
+	if resolve then
+		local again = resolve()
+		if again then
+			if (again.Position - cframe.Position).Magnitude > RESTREAM_DISTANCE then
+				streamAround(player, again.Position)
+				if not player.Parent or spawnTokens[player] ~= token then
+					return
+				end
+			end
+			cframe = again
+		end
+	end
+	local position = cframe.Position
 	if characterId then
 		appliedCharacterIds[player] = characterId
 		player:SetAttribute("CharacterId", characterId)
@@ -198,10 +222,11 @@ end
 
 -- 出現し直して、cframe の位置に cframe の向き（水平の成分）で立たせる。高さは地面に合わせる。
 -- characterId を渡すと、使うキャラクターをそれに変えてから出現し直す。
--- StreamingEnabled なので、先に出現位置の周りをクライアントへ読み込ませる。出現し直すまで待つ
-function PlayerService.spawnAt(player: Player, cframe: CFrame, characterId: string?)
+-- StreamingEnabled なので、先に出現位置の周りをクライアントへ読み込ませる。出現し直すまで待つ。
+-- resolve を渡すと、読み込みを待った後、出現し直す直前に呼び、返した位置と向きに立たせる（nil ならそのまま）
+function PlayerService.spawnAt(player: Player, cframe: CFrame, characterId: string?, resolve: Resolve?)
 	local token = beginSpawn(player)
-	local ok, err = pcall(spawnAtNow, player, cframe, characterId, token)
+	local ok, err = pcall(spawnAtNow, player, cframe, characterId, token, resolve)
 	endSpawn(player, token)
 	if not ok then
 		warn(`PlayerService: {player.Name} を出現し直せなかった: {err}`)

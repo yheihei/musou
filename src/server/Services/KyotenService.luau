@@ -266,6 +266,16 @@ function KyotenService.positionOf(id: string): Vector3?
 	return if entry then entry.cframe.Position else nil
 end
 
+-- 拠点の範囲の水平の大きさと向き（北から時計回りの度）。出撃したステージの拠点に無ければ nil
+function KyotenService.rangeOf(id: string): { sizeX: number, sizeZ: number, yaw: number }?
+	local entry = find(id)
+	if not entry then
+		return nil
+	end
+	local look = entry.cframe.LookVector
+	return { sizeX = entry.size.X, sizeZ = entry.size.Z, yaw = Minimap.facingOf(look.X, look.Z) }
+end
+
 -- 位置が範囲の中にある拠点の ID。どの拠点の範囲にも無ければ nil
 function KyotenService.kyotenAt(position: Butai.Point): string?
 	for _, entry in entries do

@@ -497,6 +497,11 @@ export type StageSection = {
 	SaishutsugekiDelay: number,
 	Heiryoku: number,
 	SaishutsugekiSpacing: number,
+	SaishutsugekiKiken: number,
+	SaishutsugekiButaiKiken: number,
+	SaishutsugekiTaihiMargin: number,
+	SaishutsugekiTaihiSearch: number,
+	SaishutsugekiHogo: number,
 }
 
 export type SerifuSection = {
@@ -638,6 +643,12 @@ local Config: Config = {
 		SaishutsugekiDelay = 5, -- 倒れてから再出撃するまでの秒数
 		Heiryoku = 10, -- 出撃したときの兵力（パーティーで共有する再出撃の残り回数）
 		SaishutsugekiSpacing = 6, -- 拠点から再出撃するときに、出撃した順に横へ並べる間隔（スタッド）
+		-- 再出撃する拠点の安全（#117 の仮採用。計算は Saishutsugeki.luau）。交戦中の拠点と、次の距離の中に敵がいる拠点は選ばない
+		SaishutsugekiKiken = 80, -- 拠点の中心からこの距離（スタッド）の中に敵の体がいたら危険（敵軍の体が狙う距離 EnemyAI 節の AggroRange と同じ）
+		SaishutsugekiButaiKiken = 90, -- 敵の部隊と上忍・首領のデータがこの距離の中なら危険（AggroRange に部隊の広がり GeninKotai 節の Spread を足した値）
+		SaishutsugekiTaihiMargin = 4, -- 候補がすべて危険で本陣の退避側へ出るときに、範囲の縁から内側へ離す距離（スタッド）
+		SaishutsugekiTaihiSearch = 200, -- 退避側を決めるときに数える敵の、本陣の中心からの距離（スタッド）
+		SaishutsugekiHogo = 3, -- 退避側へ出た人が被ダメージと被弾の反応を受けない秒数。攻撃・奥義・秘計の入力で切れる
 	},
 
 	-- 能力値と与ダメージの計算。能力値の補正は Stats.luau が足す
