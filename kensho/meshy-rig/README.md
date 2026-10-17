@@ -79,6 +79,32 @@ Studio のメニューの「ファイル」→「ファイルから開く」で 
 `fukuro(workspace.Jin)` は、クリップ編集で読み込んだクリップ（`ServerStorage.RBX_ANIMSAVES.Jin` のいちばん長いもの）を使う。
 読み込んでいなければ `Jin.luau` の id004 を使うが、GLB の値なので、取り込んだ骨の向きが GLB と違うと刃の姿が崩れる。
 
+### 保存したプレースを Studio なしで読む（`fbx_place.luau`）
+
+保存したプレースの写しから、取り込んだ刃の骨とクリップ編集のクリップを読み出して、GLB と比べる。
+元のプレースは渡さず、写しを渡す（rbxl は読むだけで書き換えない）。
+
+```bash
+mkdir -p ~/musou-work/fbx-check && cp ~/musou-work/meshy-rig/meshy-rig.rbxl ~/musou-work/fbx-check/
+lune run kensho/meshy-rig/tools/fbx_place ~/musou-work/fbx-check/meshy-rig.rbxl > ~/musou-work/fbx-check/fbx.json
+```
+
+```bash
+python3 -I kensho/meshy-rig/tools/glb_to_luau.py ~/musou-work/characters/jin/rig.rigged_character_glb.glb ~/musou-work/characters/jin/motions/id004.glb ~/musou-work/characters/jin/motions/id182.glb ~/musou-work/characters/jin/motions/id189.glb ~/musou-work/characters/jin/motions/id003.glb > ~/musou-work/fbx-check/Jin.luau
+lune run kensho/meshy-rig/tools/fbx_place ~/musou-work/fbx-check/meshy-rig.rbxl ~/musou-work/fbx-check/Jin.luau
+```
+
+```bash
+lune run kensho/meshy-rig/tools/fbx_place ~/musou-work/fbx-check/meshy-rig.rbxl ~/musou-work/characters/jin/motions
+```
+
+- 1つ目は、骨（名前・親・`Bone.CFrame`・根元の部品から見た休息の姿勢）と、クリップごとの各 Keyframe の Pose の JSON
+- 2つ目は、GLB から作った骨とクリップとの比較の表（座標系・骨の対応・休息の姿勢・Pose の回転・Pose の移動の単位）
+- 3つ目は、`Motions.luau` の `MeshySources` の項目ごとの、FBX の有無と取り込み済みかの表（Issue ごと）
+- 比べる `Jin.luau` の置き場所は、プレースを組む `server/MeshyRig/Jin.luau` の外
+- `--model=名前` で `Jin` 以外のモデル、`--clip=idNNN` で Pose の回転の表のクリップ（既定は id004）
+- 保存先は、モデルを Value に持つ `RBX_ANIMSAVES` の ObjectValue（名前は取り込んだ FBX の名前のまま）
+
 ## 下忍の6項目をゲームの体の扱いで比べる（#88）
 
 `hikaku(項目)` は、下忍の項目のクリップを、左に原本、右に腰の移動を抜いた版の R15 で流し、ゲームの体の扱い（`Hanno`）と時間どおりに比べる。
