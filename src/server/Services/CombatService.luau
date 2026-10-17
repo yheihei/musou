@@ -13,11 +13,15 @@
 --   上忍と首領は被ダメージの受け口（JoninService.damage）が防御で軽減し、倒したら撃破数に数える
 -- - 奥義はキャラクター定義の ougi から、registerOugi で登録した中身と Config.luau の Ougi 節の技を引く。
 --   ストックを1本使い、発動中は無敵（Damage.luau が行動から判定する）。奥義の命中では奥義ゲージは溜まらない
+-- - 奥義は、地上ののけぞりとガードで受けた硬直の最中にも割り込んで出せる。ダウンと起き上がりの最中は出せない
+--   （判定は ReplicatedStorage.Shared.OugiHatsudo。#117 の仮採用）。奥義の入力の結果（出したか、出せなかった理由と
+--   そのときの行動・本数）はプレイヤーごとに OUGI_LOG_MAX 件まで覚え、窓口の DumpOugi で返す
 -- - 奥義は刃の火遁、酉花の毒手裏剣、石舟斎の無刀取り、金鬼の金遁。毒手裏剣は、当てた敵を毒にする
 --   （下忍の個体は EnemyService.poison、上忍と首領は JoninService.poison）
 -- - 効果音は、技を出したときに技の音（通常攻撃とジャンプ攻撃は Swing、チャージ攻撃は ChargeKogeki、
 --   奥義は Ougi）を、当てたときに Hit を鳴らす。命中の音は1人の攻撃につき Config.Sound.HitInterval 秒に1回まで
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -28,6 +32,7 @@ local Combo = require(ReplicatedStorage.Shared.Combo)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
+local OugiHatsudo = require(ReplicatedStorage.Shared.OugiHatsudo)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Stats = require(ReplicatedStorage.Shared.Stats)
@@ -74,6 +79,26 @@ local lastHitSound: { [Player]: number } = {}
 local jumpAttacked: { [Player]: boolean } = {}
 -- 奥義の ID（キャラクター定義の ougi）から引く中身
 local ougiEntries: { [string]: OugiEntry } = {}
+
+-- 奥義の入力の結果を覚えておく件数（プレイヤーごと）
+local OUGI_LOG_MAX = 20
+
+-- 奥義の入力の結果1件。Started は出した、Rejected は出せなかった（reason が理由）。
+-- from はそのときの行動（待機は Idle）、stock は出す前の本数、after は出した後の本数
+type OugiLog = {
+	at: number,
+	result: "Started" | "Rejected",
+	reason: OugiHatsudo.Reason?,
+	from: string,
+	stock: number,
+	after: number?,
+	airborne: boolean,
+}
+
+-- 奥義の入力の結果（古い順）
+local ougiLogs: { [Player]: { OugiLog } } = {}
+-- 奥義を受け付けたときの行動。始めたときの記録（begin）で、割り込んだ行動として書く
+local ougiFrom: { [Player]: string } = {}
 
 local function colored(color: Color3): Draw
 	return function(shape, origin)
@@ -231,6 +256,19 @@ local function ougiOf(player: Player): (string?, ActionState.Timeline?)
 	return id, Config.Ougi.Timelines[id]
 end
 
+-- 奥義の入力の結果を覚える。古いものから捨てて OUGI_LOG_MAX 件にする
+local function logOugi(player: Player, entry: OugiLog)
+	local list = ougiLogs[player]
+	if not list then
+		list = {}
+		ougiLogs[player] = list
+	end
+	table.insert(list, entry)
+	while #list > OUGI_LOG_MAX do
+		table.remove(list, 1)
+	end
+end
+
 local function registerActions()
 	-- 通常攻撃。武器種の段を1段目から順に出す
 	ActionService.register(Actions.Attack, {
@@ -282,22 +320,43 @@ local function registerActions()
 		end,
 	})
 
-	-- 奥義。ストックが1本以上あり、被弾の反応の最中でなく、中身を登録した奥義のときだけ出せる
+	-- 奥義。ストックが1本以上あり、中身を登録した奥義のときだけ出せる。地上ののけぞりとガードで受けた硬直の最中は
+	-- 割り込んで出せ、ダウンと起き上がりの最中は出せない（OugiHatsudo）。出せないときは理由を覚えて入力を捨てる
 	ActionService.register(Actions.Ougi, {
 		timeline = function(player)
-			if PlayerService.getOugi(player).stock < 1 then
+			local action = ActionService.current(player)
+			local stock = PlayerService.getOugi(player).stock
+			local airborne = ActionService.isAirborne(player)
+			local id, timeline = ougiOf(player)
+			local reason = OugiHatsudo.rejectReason(stock, id ~= nil and timeline ~= nil, action, airborne)
+			if reason then
+				logOugi(player, {
+					at = os.clock(),
+					result = "Rejected",
+					reason = reason,
+					from = action or "Idle",
+					stock = stock,
+					airborne = airborne,
+				})
 				return nil
 			end
-			if ActionService.isReaction((ActionService.current(player))) then
-				return nil
-			end
-			local _, timeline = ougiOf(player)
+			ougiFrom[player] = action or "Idle"
 			return timeline
 		end,
 		begin = function(player, t, timeline)
 			combos[player] = Combo.new()
 			-- 奥義ゲージは入力を受け付けた時点で1本使う
+			local stock = PlayerService.getOugi(player).stock
 			PlayerService.consumeOugiStock(player)
+			logOugi(player, {
+				at = os.clock(),
+				result = "Started",
+				from = ougiFrom[player] or "Idle",
+				stock = stock,
+				after = PlayerService.getOugi(player).stock,
+				airborne = ActionService.isAirborne(player),
+			})
+			ougiFrom[player] = nil
 			local id = ougiOf(player)
 			local entry = if id then ougiEntries[id] else nil
 			if entry then
@@ -360,6 +419,38 @@ function CombatService.start()
 		end
 	)
 	DebugCommand.register(
+		"DumpOugi",
+		"<プレイヤー名>",
+		`奥義ゲージ（本数と次の1本までの量）・今の行動と、奥義の入力の結果（新しい順に {OUGI_LOG_MAX} 件まで）を JSON で返す。`
+			.. "result は Started（出した）か Rejected（出せなかった）、reason は出せなかった理由（NoStock・NoOugi・Down・GetUp・AirFlinch）、"
+			.. "from はそのときの行動（Idle・Flinch・GuardHit など）、stock は出す前の本数、after は出した後の本数、ago は入力からの秒数",
+		function(name)
+			local player = DebugCommand.findPlayer(name)
+			local now = os.clock()
+			local list = {}
+			local entries = ougiLogs[player] or {}
+			for index = #entries, 1, -1 do
+				local entry = entries[index]
+				table.insert(list, {
+					ago = math.round((now - entry.at) * 100) / 100,
+					result = entry.result,
+					reason = entry.reason,
+					from = entry.from,
+					stock = entry.stock,
+					after = entry.after,
+					airborne = entry.airborne,
+				})
+			end
+			local ougi = PlayerService.getOugi(player)
+			return HttpService:JSONEncode({
+				stock = ougi.stock,
+				gauge = ougi.gauge,
+				action = ActionService.current(player),
+				log = list,
+			})
+		end
+	)
+	DebugCommand.register(
 		"ShowHitbox",
 		"<true|false> [残す秒数]",
 		"攻撃判定の形のデバッグ表示を切り替える",
@@ -409,6 +500,8 @@ function CombatService.start()
 		combos[player] = nil
 		jumpAttacked[player] = nil
 		lastHitSound[player] = nil
+		ougiLogs[player] = nil
+		ougiFrom[player] = nil
 	end)
 end
 
