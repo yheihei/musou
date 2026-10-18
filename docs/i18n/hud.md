@@ -12,7 +12,7 @@
 
 再出撃の保護の表示（`Hud.Hogo.*`）は #117 の `5277aa6` で足した。
 文は共有のモジュール `Saishutsugeki.luau` にあり、`HUDController.luau` が体力の枠の上に出す。
-出典は `5277aa6` の時点の行である（README の「差分の追跡」）。
+出典は `513c0fb` の時点の行である（`5277aa6` の時点の行は README の「差分の追跡」）。
 残り秒数の `{seconds}` は、0.1 秒単位で切り上げた小数1桁の数（`3.0` など）。
 `Hud.Hogo.Time` の英訳案は、PM判断（2026-10-18 対訳差分）で仮採用した Respawn Protection で書いた（glossary.md の再出撃の保護）。
 
@@ -22,8 +22,8 @@
 | `Hud.OugiLabel` | 左下の枠の見出し | 奥義 | Ougi | なし | `src/client/Controllers/HUDController.luau:252` | 訳案 | 用語 奥義、枠 48px・18px、見直すときの候補の Secret Art は約104px で収まらない |
 | `Hud.Gekihasu` | 右下の撃破数の見出し | 撃破数 | KOs | なし | `src/client/Controllers/HUDController.luau:276` | 訳案 | 用語 撃破 |
 | `Hud.HikeiUsed` | 秘計の枚の右上（使用済み） | 使用済み | Used | なし | `src/client/Controllers/HUDController.luau:160` | 訳案 | 枚の右上 60px、左のボタン表記（96px）と同じ行 |
-| `Hud.Hogo.Time` | 体力の枠の上（再出撃の保護の間） | 再出撃保護中 {seconds}秒 | Respawn Protection {seconds}s | `{seconds}` 保護の残りの秒数 | `src/shared/Saishutsugeki.luau:767`（出すのは `src/client/Controllers/HUDController.luau:490`） | 訳案 | 用語 再出撃・再出撃の保護、状態の名前なので Respawn Protection は大文字、欄 276px・18px の太字、英語は約230px で収まる（推定。9割の約248px より短い） |
-| `Hud.Hogo.Kaijo` | 体力の枠の上（再出撃の保護の間） | 攻撃・奥義・秘計を使うと解除 | Ends when you attack, use Ougi, or use a stratagem | なし | `src/shared/Saishutsugeki.luau:759`（出すのは `src/client/Controllers/HUDController.luau:273`） | 訳案 | 用語 奥義・秘計、はみ出し注意（推定。欄 276px・14px で折り返さない、英語は約356px、日本語は約196px） |
+| `Hud.Hogo.Time` | 体力の枠の上（再出撃の保護の間） | 再出撃保護中 {seconds}秒 | Respawn Protection {seconds}s | `{seconds}` 保護の残りの秒数 | `src/shared/Saishutsugeki.luau:777`（出すのは `src/client/Controllers/HUDController.luau:491`） | 訳案 | 用語 再出撃・再出撃の保護、状態の名前なので Respawn Protection は大文字、欄 276px・18px の太字、英語は約230px で収まる（推定。9割の約248px より短い） |
+| `Hud.Hogo.Kaijo` | 体力の枠の上（再出撃の保護の間） | 攻撃・奥義・秘計を使うと解除 | Ends when you attack, use Ougi, or use a stratagem | なし | `src/shared/Saishutsugeki.luau:769`（出すのは `src/client/Controllers/HUDController.luau:274`） | 訳案 | 用語 奥義・秘計、はみ出し注意（推定。欄 276px・14px で折り返さない、英語は約356px、日本語は約196px） |
 
 ## 操作の名前とボタン表記
 

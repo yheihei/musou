@@ -3,7 +3,7 @@
 今ある画面の日本語の文言を画面ごとに一覧にし、英訳案の下書きを付けた（#162）。
 対訳の下書きであり、全画面の英語化の完了としては扱わない。
 LocalizationTable・翻訳の仕組み・表示の切り替えは、まだ入れていない。
-文言は `210076b` の時点の `src/` から取り、`5277aa6` までの差分を照らした（下の「差分の追跡」）。
+文言は `210076b` の時点の `src/` から取り、`513c0fb` までの差分を照らした（下の「差分の追跡」）。
 用語の訳は、PM判断（2026-10-18）で仮採用した訳にそろえた（[glossary.md](glossary.md)）。
 
 ## ファイル
@@ -236,13 +236,13 @@ PM判断（2026-10-18）の順に、1 自然な短い訳、2 折り返し・余�
 | 項目 | 中身 |
 |---|---|
 | 基準の SHA | `210076b` |
-| 最後に照らした SHA | `5277aa6` |
-| 照らし方 | `git diff 210076b..5277aa6 -- src` と `git log --oneline 210076b..5277aa6 -- src` で変更を見て、足した文字列の日本語を探した |
-| 結果 | `5277aa6` で HUD の再出撃の保護の文が2つ増えた（hud.md の `Hud.Hogo.Time`・`Hud.Hogo.Kaijo`）。ほかに増えたり変わったりした文言は無い |
+| 最後に照らした SHA | `513c0fb` |
+| 照らし方 | `git diff 210076b..513c0fb -- src` と `git log --oneline 210076b..513c0fb -- src` で変更を見て、足した文字列の日本語を探した |
+| 結果 | `5277aa6` で HUD の再出撃の保護の文が2つ増えた（hud.md の `Hud.Hogo.Time`・`Hud.Hogo.Kaijo`）。`513c0fb` は画面に出る文言を変えず、出典の行だけがずれた。ほかに増えたり変わったりした文言は無い |
 
 ### 拾った commit
 
-日本語を含む文字列を足した commit と、その行（`5277aa6` の前の3つは `c4cd587` の時点、`5277aa6` はその時点）。
+日本語を含む文字列を足した commit と、その行（`5277aa6` の前の3つは `c4cd587` の時点、`5277aa6` と `513c0fb` はそれぞれの時点）。
 
 | commit | 中身 | 足した文字列 | 画面に出るか |
 |---|---|---|---|
@@ -250,8 +250,9 @@ PM判断（2026-10-18）の順に、1 自然な短い訳、2 折り返し・余�
 | `f0610c7` | 再出撃の安全な拠点と、本陣の退避側からの保護（#117 #103） | 出力の `[Saishutsugeki]` の行（`SaishutsugekiService.luau:239-253`・`DamageService.luau:224`）、その行にだけ使う危険の理由の名前と「なし」（`SaishutsugekiService.luau:95-97,220`）、窓口 `DumpHeiryoku` の説明（`SaishutsugekiService.luau:382-384`）、テストの名前（`Saishutsugeki.spec.luau`） | 出ない（print・warn・窓口・テスト） |
 | `521b44d` | 出現し直せなかったときの保護と記録（#117） | warn の文（`PlayerService.luau:243`） | 出ない（warn） |
 | `5277aa6` | 再出撃の足場・退避地点・兵力の予約と、保護を受け付けたときに外すことと HUD の表示（#117） | HUD の保護の表示（`Saishutsugeki.luau:759,767`・`HUDController.luau:273,490`）、出力の `[Saishutsugeki]` の行と外した理由の名前（`SaishutsugekiService.luau`・`DamageService.luau`・`PlayerService.luau`）、窓口 `DumpHeiryoku`・`DumpTaihiChiten`・`PlaceAshibaShiken` の説明、目印の警告（`Haichi.luau`・`HaichiService.luau`）、テストの名前 | HUD の2つは出る（hud.md に足した）。ほかは出ない（print・warn・窓口・テスト） |
+| `513c0fb` | 出撃したときの足場の診断と、保護の表示の間に台詞を上へ寄せること（#117） | 出力の `[Saishutsugeki] 足場の診断` の行と、その行にだけ使う足場の理由と場所の名前（`AshibaShindan.luau:56-63,184-234`）、検査未完了の理由（`SaishutsugekiService.luau:320`）、窓口 `DumpAshibaShindan` の説明と返り値（`SaishutsugekiService.luau:688-691,695`）、テストの名前（`AshibaShindan.spec.luau`） | 出ない（print・warn・窓口・テスト） |
 
-`1396079`・`6dcf480`・`c4cd587`（`kensho/meshy-rig`）、`9cecfaf`（`docs/story`）、`7df908b`（`docs/i18n`）は `src/` を変えていない。
+`1396079`・`6dcf480`・`c4cd587`（`kensho/meshy-rig`）、`9cecfaf`・`fcfa24a`（`docs/story`）、`7df908b`・`9fcbcdd`・`f400840`（`docs/i18n`）は `src/` を変えていない。
 
 ### 対象外にしたもの
 
@@ -259,6 +260,7 @@ PM判断（2026-10-18）の順に、1 自然な短い訳、2 折り返し・余�
 テストの名前（`*.spec.luau`）も画面に出ないので対象外にした。
 `f0610c7` の再出撃の保護は、キャラクターに見える ForceField（泡）を付けるだけで、文字は出さない。
 保護が切れる時刻はキャラクターの Attribute `HogoUntil` に書き、`5277aa6` から HUD がそれを読んで残りの秒数を出す。
+`513c0fb` の台詞の位置の変更（保護の表示の間は上へ寄せる）は位置だけで、文言は変えていない。
 
 ### 出典の行のずれ
 
@@ -266,18 +268,26 @@ PM判断（2026-10-18）の順に、1 自然な短い訳、2 折り返し・余�
 変わったファイルのうち表の出典にあるのは `KyotenService.luau:143,144` だけで、変更は266行より後ろなのでずれない。
 「範囲」の表の `src/shared/Config.luau:1652,1664` は、`f0610c7` で Stage 節に11行増えたので、`c4cd587` では1663行と1675行にずれた。
 
-`5277aa6` では、出典にある行が次のようにずれた（文言は同じ）。表の出典は `210076b` の時点のまま残す。
+`5277aa6` と `513c0fb` では、出典にある行が次のようにずれた（文言は同じ）。表の出典は `210076b` の時点のまま残す。
 
-| 出典（`210076b`） | `5277aa6` の行 |
-|---|---|
-| `HUDController.luau:60`（操作の案内） | 71 |
-| `HUDController.luau:160`（使用済み） | 174 |
-| `HUDController.luau:246`（体力） | 291 |
-| `HUDController.luau:252`（奥義） | 297 |
-| `HUDController.luau:276`（撃破数） | 322 |
-| `Config.luau:1652,1664`（「範囲」の表） | 1676・1688（Stage 節に足場の検査の数値が13行増えた） |
+| 出典（`210076b`） | `5277aa6` の行 | `513c0fb` の行 |
+|---|---|---|
+| `HUDController.luau:60`（操作の案内） | 71 | 72 |
+| `HUDController.luau:160`（使用済み） | 174 | 175 |
+| `HUDController.luau:246`（体力） | 291 | 292 |
+| `HUDController.luau:252`（奥義） | 297 | 298 |
+| `HUDController.luau:276`（撃破数） | 322 | 323 |
+| `Config.luau:1652,1664`（「範囲」の表） | 1676・1688（Stage 節に足場の検査の数値が13行増えた） | 1676・1688 |
 
 `KyotenService.luau:143,144` は、足した行が267行より後ろなのでずれない。
+`513c0fb` で変わったファイルのうち表の出典にあるのは、`HUDController.luau`（先頭の説明と保護の表示の切り替えで1行ずつ増えた）と `Saishutsugeki.luau`（立たせる点の候補の関数を足した）だけである。
+
+`5277aa6` で足した2行は、`513c0fb` で出典の行がずれたので、hud.md の出典を `513c0fb` の行に直した。
+
+| ID（仮） | `5277aa6` の出典 | `513c0fb` の出典 |
+|---|---|---|
+| `Hud.Hogo.Time` | `Saishutsugeki.luau:767`（出すのは `HUDController.luau:490`） | `Saishutsugeki.luau:777`（出すのは `HUDController.luau:491`） |
+| `Hud.Hogo.Kaijo` | `Saishutsugeki.luau:759`（出すのは `HUDController.luau:273`） | `Saishutsugeki.luau:769`（出すのは `HUDController.luau:274`） |
 
 ### 足した文言
 
