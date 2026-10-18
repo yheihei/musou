@@ -1642,3 +1642,103 @@ test(
 		expect(p.MikataReclaimStep >= 1 and p.MikataReclaimStep == math.floor(p.MikataReclaimStep)).toBe(true)
 	end
 )
+
+test(
+	"出す位置の距離は、輪の内側と外側の半径の間に収まり、面積で一様に選ぶ",
+	function()
+		-- 円の中（内側 0）は sqrt(u) × 外側
+		expect(GeninKotai.ringReach(0, 0, 10)).toBe(0)
+		expect(GeninKotai.ringReach(1, 0, 10)).toBe(10)
+		expect(GeninKotai.ringReach(0.25, 0, 10)).toBeNear(5)
+		-- 輪（10〜40）は、u = 0 で内側、u = 1 で外側、面積の半分で sqrt((10² + 40²) / 2)
+		expect(GeninKotai.ringReach(0, 10, 40)).toBe(10)
+		expect(GeninKotai.ringReach(1, 10, 40)).toBe(40)
+		expect(GeninKotai.ringReach(0.5, 10, 40)).toBeNear(math.sqrt((100 + 1600) / 2))
+		-- 範囲の外の乱数と、外側が内側より小さいときは輪に収める
+		expect(GeninKotai.ringReach(-1, 10, 40)).toBe(10)
+		expect(GeninKotai.ringReach(2, 10, 40)).toBe(40)
+		expect(GeninKotai.ringReach(0.5, 10, 5)).toBe(10)
+		local nextRandom = random(11)
+		for _ = 1, 200 do
+			local reach = GeninKotai.ringReach(nextRandom(1000) / 1000, 10, 40)
+			expect(reach >= 10 and reach <= 40).toBe(true)
+		end
+	end
+)
+
+local function kyoten(
+	id: string,
+	memberInside: boolean,
+	heisu: number,
+	present: number,
+	tekigun: boolean?
+): GeninKotai.KaramachiKyoten
+	return {
+		id = id,
+		tekigun = if tekigun == nil then true else tekigun,
+		memberInside = memberInside,
+		heisu = heisu,
+		present = present,
+	}
+end
+
+test(
+	"敵軍の拠点の中にメンバーがいて、兵数が残るのに個体が0なら空待ちを数え始め、待つ秒数の後に視界の中を許す",
+	function()
+		local since, allowed = GeninKotai.updateKaramachi({ kyoten("Honjin", true, 2, 0) }, {}, 10, 1.5)
+		expect(since).toEqual({ Honjin = 10 })
+		expect(allowed).toEqual({})
+		-- 続いている間は始まった時刻を保つ
+		since, allowed = GeninKotai.updateKaramachi({ kyoten("Honjin", true, 4, 0) }, since, 11, 1.5)
+		expect(since).toEqual({ Honjin = 10 })
+		expect(allowed).toEqual({})
+		since, allowed = GeninKotai.updateKaramachi({ kyoten("Honjin", true, 4, 0) }, since, 11.5, 1.5)
+		expect(since).toEqual({ Honjin = 10 })
+		expect(allowed).toEqual({ Honjin = true })
+	end
+)
+
+test(
+	"個体が1体でも出るか、兵数が0か、メンバーが範囲の外なら空待ちは終わり、数え直す",
+	function()
+		local start = { Honjin = 10 }
+		-- 個体が出た（攻撃できる敵がいる）
+		local since, allowed = GeninKotai.updateKaramachi({ kyoten("Honjin", true, 2, 1) }, start, 12, 1.5)
+		expect(since).toEqual({})
+		expect(allowed).toEqual({})
+		-- 兵数が 0（守備のいない拠点の減少で耐久が減る）
+		since, allowed = GeninKotai.updateKaramachi({ kyoten("Honjin", true, 0, 0) }, start, 12, 1.5)
+		expect(since).toEqual({})
+		expect(allowed).toEqual({})
+		-- メンバーが範囲の外（拠点の中の進行が止まっていない）
+		since, allowed = GeninKotai.updateKaramachi({ kyoten("Honjin", false, 2, 0) }, start, 12, 1.5)
+		expect(since).toEqual({})
+		expect(allowed).toEqual({})
+		-- 終わった後にまた空待ちになったら、その時刻から数える
+		since, allowed = GeninKotai.updateKaramachi({ kyoten("Honjin", true, 2, 0) }, since, 20, 1.5)
+		expect(since).toEqual({ Honjin = 20 })
+		expect(allowed).toEqual({})
+	end
+)
+
+test("味方軍の拠点は空待ちに数えず、拠点ごとに別々に数える", function()
+	local since, allowed = GeninKotai.updateKaramachi({
+		kyoten("Monzen", true, 30, 0, false),
+		kyoten("Fumoto", true, 2, 0),
+		kyoten("Gakeshita", false, 30, 0),
+	}, { Fumoto = 3 }, 5, 1.5)
+	expect(since).toEqual({ Fumoto = 3 })
+	expect(allowed).toEqual({ Fumoto = true })
+end)
+
+test(
+	"空待ちの対策の値は、輪が部隊の周りより広く、視界の中に出すまでの待ちと判断の間隔の和が 3 秒より短く、目の前に出さない距離が輪に収まる",
+	function()
+		local p = Config.GeninKotai
+		expect(p.WideSpread > p.Spread).toBe(true)
+		expect(p.WideSpread < p.PopDistance).toBe(true)
+		-- PM判断（#76）の仮の目標「攻撃できる敵も制圧の進みもない状態を 3 秒より長く続けない」
+		expect(p.KaramachiWait >= 0 and p.KaramachiWait + p.Interval < 3).toBe(true)
+		expect(p.KaramachiMinDistance > 0 and p.KaramachiMinDistance < p.WideSpread).toBe(true)
+	end
+)

@@ -43,7 +43,12 @@
 --   PopDistance より遠い位置なら、視界の中でも出し入れする（実体化圏の縁の遠くで、目立たないため。GeninKotai.canPop）。
 --   味方軍の枠を空けるために敵軍の個体を戻すときだけは、遠くても視界の中では戻さない（GeninKotai.canReclaim）。
 --   倒れたメンバーも、体が残っている間はカメラが戦場を映しているので、視界にも遠さの判定にも入れる。
---   出せる位置が無ければ、次の判断まで見送る（視界の中の出し入れの保留）
+--   部隊の位置の周り（Spread の円）に出せる位置が無ければ、Spread〜WideSpread の輪の視界の外に出す（#76。正面を向いて
+--   いても、横や後ろから歩いて来る）。それでも無ければ、次の判断まで見送る（視界の中の出し入れの保留）
+-- - 空待ち（敵軍の拠点の範囲の中に出撃メンバーがいて、その拠点の敵軍の部隊に兵数が残るのに、個体が1体も出ていない。
+--   GeninKotai.updateKaramachi）が KaramachiWait 秒続いたら、その拠点の敵軍の部隊の個体だけは、視界の中でも出撃メンバー
+--   全員から KaramachiMinDistance より離れた位置に、煙玉の見た目（Vfx.smoke）を添えて出す（#76。攻める相手も耐久の減りも
+--   無いまま待たせない。拠点の外と味方軍の拠点では、視界の中に出さない）
 -- - 体の色は、出撃したステージの軍のクランの色（味方軍はストーリーのクラン、敵軍は敵軍のクラン。Stages.clanOf）
 -- - 味方軍の個体はプレイヤーを狙わず、いつも部隊の位置の周りの自分の位置へ戻る（部隊について歩く。EnemyService）
 -- - 戦闘のフェーズが終わったら、個体の表を空にする（体は EnemyService が片付ける）
@@ -60,6 +65,8 @@
 --   DumpKotaiHaibun でまとまりごとの取り分・枠・味方軍の上限と目標・押さえている数・敵軍の枠・補充の停止を出す
 -- - DumpKosenKotai で、交戦の組ごとに両部隊の前線の個体（正面と相手の部隊の方向の角度の差）、控えの数、
 --   交戦の損害の合計と、演出で倒した数を出す。SetKosenAggro で、交戦中の敵軍の個体がプレイヤーを狙うかを切り替える
+-- - SetKaramachi で、空待ちの対策（輪の視界の外と、空待ちが続いたときの視界の中の煙玉）を使うかを切り替える（使わなければ
+--   #76 の前と同じ）。DumpGeninKotai に、今の空待ちの秒数・この戦闘で一番長かった空待ちの秒数・出した位置の種類ごとの数を出す
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -80,7 +87,9 @@ local ButaiService = require(script.Parent.ButaiService)
 local CameraViewService = require(script.Parent.CameraViewService)
 local EnemyService = require(script.Parent.EnemyService)
 local KukakuService = require(script.Parent.KukakuService)
+local KyotenService = require(script.Parent.KyotenService)
 local StageService = require(script.Parent.StageService)
+local Vfx = require(script.Parent.Parent.Combat.Vfx)
 
 local GeninKotaiService = {}
 
@@ -116,6 +125,27 @@ local requests: GeninKotai.Requests = { counts = {}, members = {} }
 local stoppedGroups: { { string } } = {}
 -- 部隊 ID ごとの、今の交戦の演出の記録（窓口の確認用）
 local zensenRecords: { [string]: ZensenRecord } = {}
+
+-- 出す位置の種類。Near は部隊の位置の周り（Spread の円）、Wide は Spread〜WideSpread の輪の視界の外、
+-- Karamachi は空待ちが続いた拠点で視界の中に出した位置（#76）
+type SpotKind = "Near" | "Wide" | "Karamachi"
+
+-- 空待ちの対策（輪の視界の外と、空待ちが続いたときの視界の中の煙玉。#76）を使うか。窓口の SetKaramachi で切り替える
+local karamachiEnabled = true
+-- 拠点 ID ごとの、空待ちが始まった時刻（os.clock）。GeninKotai.updateKaramachi
+local karamachiSince: { [string]: number } = {}
+-- 空待ちが KaramachiWait 秒続いた（視界の中にも出してよい）拠点 ID
+local karamachiAllowed: { [string]: boolean } = {}
+-- 部隊 ID ごとの、視界の中にも出してよいか（空待ちが続いた拠点の範囲の中の敵軍の部隊）
+local karamachiButai: { [string]: boolean } = {}
+-- 空待ちが続いた拠点 ID ごとの、範囲の中の敵軍の部隊 ID
+local karamachiButaiOf: { [string]: { string } } = {}
+-- 空待ちが続いたのに、目標が 0 で出せなかった拠点 ID（記録を1回だけ出す）
+local karamachiNoTarget: { [string]: boolean } = {}
+-- この戦闘で、拠点 ID ごとの一番長かった空待ちの秒数（終わった分。窓口の確認用）
+local karamachiLongest: { [string]: number } = {}
+-- この戦闘で出した個体の数を、出した位置の種類ごとに数える（窓口の確認用）
+local spawnedBy: { [SpotKind]: number } = { Near = 0, Wide = 0, Karamachi = 0 }
 
 local function log(message: string)
 	if logEnabled then
@@ -293,33 +323,84 @@ local function dematerialize(
 	return removed, kept
 end
 
--- 部隊の位置 center の周り（Spread の円の中）から、個体を出す位置を1か所選ぶ。区画の外か、地面が無ければ nil。
--- 返す位置の高さは、視界にかかるかを確かめる高さ（地面から体の中ほど）
-local function pickSpot(center: { x: number, z: number }, bounds: BasePart): Vector3?
+-- 部隊の位置 center から距離 inner〜outer の輪の中（inner が 0 なら円の中）から、個体を出す位置を1か所選ぶ。
+-- 区画の外か、地面が無ければ nil。返す位置の高さは、視界にかかるかを確かめる高さ（地面から体の中ほど）
+local function pickSpot(center: { x: number, z: number }, bounds: BasePart, inner: number, outer: number): Vector3?
 	local angle = math.random() * math.pi * 2
-	local reach = math.sqrt(math.random()) * Config.GeninKotai.Spread
+	local reach = GeninKotai.ringReach(math.random(), inner, outer)
 	local x, z = center.x + math.cos(angle) * reach, center.z + math.sin(angle) * reach
 	local groundY = if insideBounds(bounds, Vector3.new(x, 0, z)) then Ground.heightAt(x, z) else nil
 	return if groundY then Vector3.new(x, groundY + BODY_CENTER_HEIGHT, z) else nil
 end
 
--- 部隊の位置 center の周りに、個体を出し入れしてよい位置があるか（materialize と同じ選び方で数か所を試すだけで、出さない）。
--- 味方軍の部隊が、個体を出すために敵軍の個体に枠の返却を求めるかを決めるのに使う
+-- 戦場を見ているメンバー（watchers）全員から KaramachiMinDistance より離れているか（空待ちで視界の中に出すとき、目の前に出さない）
+local function awayFromAll(position: Vector3, watchers: { KotaiHaibun.Member }): boolean
+	local minDistance = Config.GeninKotai.KaramachiMinDistance
+	for _, point in watchers do
+		local dx, dz = point.x - position.X, point.z - position.Z
+		if dx * dx + dz * dz < minDistance * minDistance then
+			return false
+		end
+	end
+	return true
+end
+
+-- 部隊の位置 center の周りから、個体を出す位置を1か所探す。部隊の周り（Spread の円）、次に Spread〜WideSpread の輪
+-- （空待ちの対策を使うときだけ）から、出し入れしてよい位置（popSafe）を選ぶ。karamachi なら、どちらも視界の中のとき、
+-- 戦場を見ているメンバー全員から KaramachiMinDistance より離れた方を選ぶ（視界の中に出す）。
+-- 見つからなければ nil。視界にかかって見送った位置の数を添える
+local function findSpot(
+	center: { x: number, z: number },
+	watchers: { KotaiHaibun.Member },
+	bounds: BasePart,
+	karamachi: boolean
+): (Vector3?, SpotKind?, number)
+	local seen = 0
+	local near = pickSpot(center, bounds, 0, Config.GeninKotai.Spread)
+	if near then
+		if popSafe(near, watchers) then
+			return near, "Near", seen
+		end
+		seen += 1
+	end
+	if not karamachiEnabled then
+		return nil, nil, seen
+	end
+	local wide = pickSpot(center, bounds, Config.GeninKotai.Spread, Config.GeninKotai.WideSpread)
+	if wide then
+		if popSafe(wide, watchers) then
+			return wide, "Wide", seen
+		end
+		seen += 1
+	end
+	if karamachi then
+		if near and awayFromAll(near, watchers) then
+			return near, "Karamachi", seen
+		end
+		if wide and awayFromAll(wide, watchers) then
+			return wide, "Karamachi", seen
+		end
+	end
+	return nil, nil, seen
+end
+
+-- 部隊の位置 center の周りに、個体を出し入れしてよい位置があるか（materialize と同じ選び方で数か所を試すだけで、出さない。
+-- 空待ちの視界の中は数えない）。味方軍の部隊が、個体を出すために敵軍の個体に枠の返却を求めるかを決めるのに使う
 local function canMaterialize(
 	center: { x: number, z: number },
 	watchers: { KotaiHaibun.Member },
 	bounds: BasePart
 ): boolean
 	for _ = 1, SPAWNABLE_TRIES do
-		local spot = pickSpot(center, bounds)
-		if spot and popSafe(spot, watchers) then
+		if findSpot(center, watchers, bounds, false) then
 			return true
 		end
 	end
 	return false
 end
 
--- 軍 gun の部隊の位置の周りに個体を count 体まで出す。出した数と、視界にかかって見送った位置の数を返す
+-- 軍 gun の部隊の位置の周りに個体を count 体まで出す。karamachi なら、空待ちが続いた拠点の部隊として視界の中にも出す
+-- （煙玉の見た目を添える）。出した数と、視界にかかって見送った位置の数と、出した位置の種類ごとの数を返す
 local function materialize(
 	butaiId: string,
 	gun: Gun.Gun,
@@ -327,33 +408,37 @@ local function materialize(
 	count: number,
 	watchers: { KotaiHaibun.Member },
 	bounds: BasePart,
-	color: Color3?
-): (number, number)
+	color: Color3?,
+	karamachi: boolean
+): (number, number, { [SpotKind]: number })
 	local spawned, seen = 0, 0
+	local kinds: { [SpotKind]: number } = {}
 	for _ = 1, count * TRIES_PER_KOTAI do
 		if spawned >= count then
 			break
 		end
-		local spot = pickSpot(center, bounds)
-		if spot then
-			if popSafe(spot, watchers) then
-				local model = EnemyService.spawnKotai(butaiId, gun, spot.X, spot.Z, color)
-				if model then
-					local list = kotai[butaiId]
-					if not list then
-						list = {}
-						kotai[butaiId] = list
-						kotaiGun[butaiId] = gun
-					end
-					table.insert(list, model)
-					spawned += 1
+		local spot, kind, seenHere = findSpot(center, watchers, bounds, karamachi)
+		seen += seenHere
+		if spot and kind then
+			local model = EnemyService.spawnKotai(butaiId, gun, spot.X, spot.Z, color)
+			if model then
+				local list = kotai[butaiId]
+				if not list then
+					list = {}
+					kotai[butaiId] = list
+					kotaiGun[butaiId] = gun
 				end
-			else
-				seen += 1
+				table.insert(list, model)
+				spawned += 1
+				kinds[kind] = (kinds[kind] or 0) + 1
+				spawnedBy[kind] += 1
+				if kind == "Karamachi" then
+					Vfx.smoke(spot)
+				end
 			end
 		end
 	end
-	return spawned, seen
+	return spawned, seen, kinds
 end
 
 -- まとまりの印（メンバーの名前を名前の順につないだもの）。まとまりの番号は判断ごとに変わるので、記録はこの印で出す
@@ -651,6 +736,91 @@ local function onKosenLost(butaiId: string, gun: Gun.Gun, loss: number, aiteId: 
 	end
 end
 
+local function round(value: number): number
+	return math.round(value * 10) / 10
+end
+
+-- 空待ちの記録を忘れる（出し入れを止めたとき、空待ちの対策を止めたとき、戦闘のフェーズが終わったとき）
+local function forgetKaramachi()
+	table.clear(karamachiSince)
+	table.clear(karamachiAllowed)
+	table.clear(karamachiButai)
+	table.clear(karamachiButaiOf)
+	table.clear(karamachiNoTarget)
+end
+
+-- 拠点ごとの空待ちを1回の判断ぶん進め、視界の中にも出してよい部隊（karamachiButai）を決める（#76）。
+-- 敵軍の拠点ごとに、範囲の中の倒れていない出撃メンバー（points）と、範囲の中の敵軍の部隊（butaiList。潜んでいる伏兵を
+-- 除いたもの）の兵数と出ている個体の数で決める。始まった・視界の中にも出し始めた・終わったときだけ記録を出す
+local function updateKaramachi(butaiList: { Butai.Butai }, points: { KotaiHaibun.Member })
+	local now = os.clock()
+	local kyotenList: { GeninKotai.KaramachiKyoten } = {}
+	local butaiOf: { [string]: { string } } = {}
+	local heisuOf: { [string]: number } = {}
+	for _, state in KyotenService.list() do
+		if state.gun == "Tekigun" then
+			local memberInside = false
+			for _, point in points do
+				if KyotenService.contains(state.id, { x = point.x, z = point.z }) then
+					memberInside = true
+					break
+				end
+			end
+			local heisu, present, ids = 0, 0, {}
+			for _, butai in butaiList do
+				if butai.gun == "Tekigun" and KyotenService.contains(state.id, butai.position) then
+					heisu += butai.heisu
+					present += prune(butai.id)
+					table.insert(ids, butai.id)
+				end
+			end
+			butaiOf[state.id] = ids
+			heisuOf[state.id] = heisu
+			table.insert(kyotenList, {
+				id = state.id,
+				tekigun = true,
+				memberInside = memberInside,
+				heisu = heisu,
+				present = present,
+			})
+		end
+	end
+	local nextSince, allowed =
+		GeninKotai.updateKaramachi(kyotenList, karamachiSince, now, Config.GeninKotai.KaramachiWait)
+	for id in nextSince do
+		if karamachiSince[id] == nil then
+			log(`拠点 {id} が空待ちになった（範囲の中の敵軍の兵数 {heisuOf[id]}、個体 0）`)
+		end
+	end
+	for id in allowed do
+		if not karamachiAllowed[id] then
+			local names = table.concat(butaiOf[id], "、")
+			log(
+				`拠点 {id} の空待ちが {Config.GeninKotai.KaramachiWait} 秒続いたので、`
+					.. `視界の中にも煙玉で出す（範囲の中の敵軍の部隊 {names}）`
+			)
+		end
+	end
+	for id, start in karamachiSince do
+		if nextSince[id] == nil then
+			local seconds = now - start
+			karamachiLongest[id] = math.max(karamachiLongest[id] or 0, seconds)
+			karamachiNoTarget[id] = nil
+			log(`拠点 {id} の空待ちが終わった（{round(seconds)} 秒）`)
+		end
+	end
+	karamachiSince = nextSince
+	karamachiAllowed = allowed
+	table.clear(karamachiButai)
+	table.clear(karamachiButaiOf)
+	for id in allowed do
+		karamachiButaiOf[id] = butaiOf[id]
+		for _, butaiId in butaiOf[id] do
+			karamachiButai[butaiId] = true
+		end
+	end
+end
+
 -- 出し入れを1回決める
 local function tick()
 	local bounds = battleBounds()
@@ -694,6 +864,7 @@ local function tick()
 	if not enabled then
 		lastPlan = nil
 		forgetRequests("出し入れを止めた")
+		forgetKaramachi()
 		return
 	end
 
@@ -718,6 +889,12 @@ local function tick()
 			present = count,
 		})
 	end
+	-- 拠点ごとの空待ち（視界の中にも出してよい部隊）を決める
+	if karamachiEnabled then
+		updateKaramachi(butaiList, points)
+	else
+		forgetKaramachi()
+	end
 	local plan = GeninKotai.planWaku(states, points, Config.GeninKotai.MaxKotai, Config.GeninKotai.MikataRate)
 	-- 味方軍の部隊の返却の求めを増やし（減らし）てから、押さえている数で敵軍の目標を決める
 	updateRequests(states, plan, watchers, bounds)
@@ -736,21 +913,49 @@ local function tick()
 		after[butai.id] = prune(butai.id)
 	end
 	local budget = math.min(Config.GeninKotai.MaxPerTick, Config.GeninKotai.MaxKotai - totalCount())
-	GeninKotai.fill(plan, teki, after, requests.counts, budget, function(id: string, want: number): number
-		local gun = gunOf[id]
-		local spawned, seen = materialize(id, gun, positions[id], want, watchers, bounds, kotaiColor(gun))
-		if spawned > 0 then
-			log(`部隊 {id} から個体を {spawned} 体出した（出している数 {prune(id)}）`)
+	local spawnedOf = GeninKotai.fill(
+		plan,
+		teki,
+		after,
+		requests.counts,
+		budget,
+		function(id: string, want: number): number
+			local gun = gunOf[id]
+			local spawned, seen, kinds =
+				materialize(id, gun, positions[id], want, watchers, bounds, kotaiColor(gun), karamachiButai[id] == true)
+			if spawned > 0 then
+				local parts = {}
+				if (kinds.Wide or 0) > 0 then
+					table.insert(parts, `輪の視界の外に {kinds.Wide} 体`)
+				end
+				if (kinds.Karamachi or 0) > 0 then
+					table.insert(parts, `空待ちで視界の中に煙玉で {kinds.Karamachi} 体`)
+				end
+				local detail = if #parts > 0 then `。うち{table.concat(parts, "、")}` else ""
+				log(`部隊 {id} から個体を {spawned} 体出した（出している数 {prune(id)}{detail}）`)
+			end
+			if spawned < want and seen > 0 then
+				log(`部隊 {id} の周りは視界の中なので、{seen} か所で出すのを見送った`)
+			end
+			return spawned
 		end
-		if spawned < want and seen > 0 then
-			log(`部隊 {id} の周りは視界の中なので、{seen} か所で出すのを見送った`)
+	)
+	-- 空待ちが続いたのに、範囲の中の敵軍の部隊の目標が 0 で出せない拠点は、1回だけ記録に出す（枠の分け方の確かめ用）
+	for id in karamachiAllowed do
+		local wanted = false
+		for _, butaiId in karamachiButaiOf[id] or {} do
+			if spawnedOf[butaiId] ~= nil or ((teki.targets[butaiId] or 0) > (after[butaiId] or 0)) then
+				wanted = true
+				break
+			end
 		end
-		return spawned
-	end)
-end
-
-local function round(value: number): number
-	return math.round(value * 10) / 10
+		if not wanted and not karamachiNoTarget[id] then
+			karamachiNoTarget[id] = true
+			log(
+				`拠点 {id} は空待ちが続いているが、範囲の中の敵軍の部隊の目標が 0 なので出せない`
+			)
+		end
+	end
 end
 
 -- 交戦中の部隊の片側の様子（窓口の DumpKosenKotai）。角度の差は、個体の正面と、自分の部隊の位置から相手の部隊の位置への向き。
@@ -812,6 +1017,20 @@ local function registerDebugCommands()
 	)
 
 	DebugCommand.register(
+		"SetKaramachi",
+		"<true|false>",
+		"空待ちの対策（部隊の周りが視界の中のとき、Spread〜WideSpread の輪の視界の外に出すことと、敵軍の拠点の空待ちが "
+			.. "KaramachiWait 秒続いたら視界の中にも煙玉で出すこと）を使う・止める。止めると #76 の前と同じ（確認用）",
+		function(value)
+			karamachiEnabled = value == true or value == "true"
+			if not karamachiEnabled then
+				forgetKaramachi()
+			end
+			return `空待ちの対策を{if karamachiEnabled then "使う" else "止めた（#76 の前と同じ）"}`
+		end
+	)
+
+	DebugCommand.register(
 		"LogSpawn",
 		"<true|false>",
 		"実体化圏の下忍の個体を出した・部隊へ戻した・視界の中で見送った・倒れて部隊の兵数を減らした・交戦の損害で前線の個体を倒したことと、"
@@ -828,8 +1047,11 @@ local function registerDebugCommands()
 		"",
 		"両軍の部隊ごとの軍・兵数・出している個体の数（kotai）・目標（target）・一番近い出撃メンバーまでの距離（distance）・"
 			.. "最後の判断で数えたまとまりの番号（group。DumpKotaiHaibun の group）・味方軍の部隊が敵軍の個体に求めている"
-			.. "枠の返却の数（request）と、全体の個体の数（total）・上限（cap）・まとまりの取り分のうち味方軍に回す割合（mikataRate）・"
-			.. "軍ごとの個体の数（totals）を JSON で返す",
+			.. "枠の返却の数（request）・空待ちで視界の中にも出してよいか（karamachi）と、全体の個体の数（total）・上限（cap）・"
+			.. "まとまりの取り分のうち味方軍に回す割合（mikataRate）・軍ごとの個体の数（totals）・空待ちの対策を使うか"
+			.. "（karamachiEnabled）・拠点ごとの今の空待ちの秒数（karamachiNow）・この戦闘で一番長かった空待ちの秒数"
+			.. "（karamachiLongest。今の空待ちを含む）・この戦闘で出した個体の数の位置の種類ごとの内訳（spawnedBy。Near は部隊の周り、"
+			.. "Wide は輪の視界の外、Karamachi は空待ちの視界の中）を JSON で返す",
 		function()
 			local last = lastPlan
 			local list = {}
@@ -850,6 +1072,7 @@ local function registerDebugCommands()
 					distance = if distance then math.round(distance) else nil,
 					group = if last then last.plan.groupOf[butai.id] else nil,
 					request = if butai.gun == "Mikatagun" then requests.counts[butai.id] or 0 else nil,
+					karamachi = if karamachiButai[butai.id] then true else nil,
 					fukuhei = butai.fukuhei,
 				})
 			end
@@ -859,12 +1082,26 @@ local function registerDebugCommands()
 				end
 				return a.id < b.id
 			end)
+			local now = os.clock()
+			local karamachiNow: { [string]: number } = {}
+			local karamachiMost: { [string]: number } = {}
+			for id, seconds in karamachiLongest do
+				karamachiMost[id] = round(seconds)
+			end
+			for id, start in karamachiSince do
+				karamachiNow[id] = round(now - start)
+				karamachiMost[id] = math.max(karamachiMost[id] or 0, round(now - start))
+			end
 			return HttpService:JSONEncode({
 				enabled = enabled,
 				cap = Config.GeninKotai.MaxKotai,
 				mikataRate = Config.GeninKotai.MikataRate,
 				total = totalCount(),
 				totals = { Mikatagun = countOfGun("Mikatagun"), Tekigun = countOfGun("Tekigun") },
+				karamachiEnabled = karamachiEnabled,
+				karamachiNow = karamachiNow,
+				karamachiLongest = karamachiMost,
+				spawnedBy = spawnedBy,
 				butai = list,
 			})
 		end
@@ -1035,6 +1272,9 @@ function GeninKotaiService.start()
 			table.clear(kotaiGun)
 			table.clear(zensenRecords)
 			forgetRequests("戦闘のフェーズが終わった")
+			forgetKaramachi()
+			table.clear(karamachiLongest)
+			spawnedBy = { Near = 0, Wide = 0, Karamachi = 0 }
 			lastPlan = nil
 		end
 	end)

@@ -1027,9 +1027,12 @@ local SNAPSHOT = {
 		Interval = 0.5,
 		MaxPerTick = 8,
 		Spread = 10,
+		WideSpread = 40,
 		PopDistance = 100,
 		ViewMargin = 3,
 		HomeRadius = 4,
+		KaramachiWait = 1.5,
+		KaramachiMinDistance = 15,
 	},
 	KotaiPool = {
 		Prewarm = {

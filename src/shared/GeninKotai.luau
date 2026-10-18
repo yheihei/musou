@@ -49,6 +49,13 @@
 -- - 返却を求めている（今出せる）味方軍の部隊がいるまとまりでは、敵軍の補充を止める。空いた枠は待っている味方軍に先に回す
 -- - 出す順（fill）は、味方軍の足りない部隊が先で、次に敵軍。まとまりの予算（Q − まとまりの出ている数）、味方軍の予算
 --   （a − まとまりの味方軍の出ている数）、全体の予算（呼ぶ側が渡す）を超えない
+--
+-- 出す位置と空待ち（ringReach・updateKaramachi。#76）
+-- - 出す位置は部隊の位置の周り（Spread の円）から選び、出し入れしてよい位置（canPop）が無ければ、Spread〜WideSpread の輪の
+--   視界の外から選ぶ（出撃メンバーの近くで正面を向いていても、横や後ろから歩いて来る）
+-- - 空待ち: 敵軍の拠点の範囲の中に出撃メンバーがいて、その拠点の敵軍の部隊に兵数が残るのに、個体が1体も出ていない状態。
+--   KaramachiWait 秒続いたら、その拠点の敵軍の部隊の個体は、視界の中でも出撃メンバーから KaramachiMinDistance より離れた
+--   位置に出す（呼ぶ側が煙玉の見た目を添える）。全域では視界の中に出さない
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -491,6 +498,50 @@ function GeninKotai.pickReturns<T>(
 		end
 	end
 	return picked
+end
+
+-- 部隊の位置から距離 inner〜outer の輪の中に、面積で一様に位置を選ぶときの、部隊の位置からの距離。u は 0〜1 の乱数。
+-- inner が 0 なら円の中（部隊の周りの Spread の円）。outer が inner より小さければ inner を返す
+function GeninKotai.ringReach(u: number, inner: number, outer: number): number
+	local near = math.max(inner, 0)
+	local far = math.max(outer, near)
+	return math.sqrt(near * near + math.clamp(u, 0, 1) * (far * far - near * near))
+end
+
+-- 空待ちの判定に使う、拠点の様子
+export type KaramachiKyoten = {
+	id: string,
+	-- 敵軍の拠点か（空待ちを見るのは敵軍の拠点だけ）
+	tekigun: boolean,
+	-- 範囲の中に倒れていない出撃メンバーがいるか
+	memberInside: boolean,
+	-- 範囲の中にいる敵軍の部隊（潜んでいる伏兵を除く）の兵数の合計と、出ている個体の数の合計
+	heisu: number,
+	present: number,
+}
+
+-- 拠点ごとの空待ちを1回の判断ぶん進める（#76）。空待ちは、敵軍の拠点の範囲の中に出撃メンバーがいて、その拠点の敵軍の部隊に
+-- 兵数が残るのに、個体が1体も出ていない状態。攻撃できる敵が出ず、守備がいるので耐久も減らない（守備のいない拠点の減少は
+-- 守備の兵数が 0 のときだけ）。since は拠点 ID ごとの空待ちが始まった時刻（前の判断の結果）、now は今の時刻、wait は
+-- 視界の中に出してよくなるまでの秒数。次の since と、wait 秒以上続いた拠点 ID の集合（視界の中にも出してよい）を返す
+function GeninKotai.updateKaramachi(
+	kyotenList: { KaramachiKyoten },
+	since: { [string]: number },
+	now: number,
+	wait: number
+): ({ [string]: number }, { [string]: boolean })
+	local nextSince: { [string]: number } = {}
+	local allowed: { [string]: boolean } = {}
+	for _, kyoten in kyotenList do
+		if kyoten.tekigun and kyoten.memberInside and kyoten.heisu > 0 and kyoten.present <= 0 then
+			local start = since[kyoten.id] or now
+			nextSince[kyoten.id] = start
+			if now - start >= wait then
+				allowed[kyoten.id] = true
+			end
+		end
+	end
+	return nextSince, allowed
 end
 
 -- 出し入れしてよい位置か（出す・目標より多い個体を戻す、の決まり。#81）。誰の視界にもかからないか（seen が false）、

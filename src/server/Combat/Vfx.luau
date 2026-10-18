@@ -43,6 +43,16 @@ local SLASH_WIDTH = 0.25
 local SLASH_FORWARD = 2
 local SLASH_TILT = 40
 local SLASH_LIFETIME = 0.15
+-- 煙玉の玉の数・色・広がり（スタッド）・はじめと終わりの大きさ（スタッド）・浮かせる高さの上限（スタッド）・透明度・残す秒数
+-- （空待ちで下忍の個体を視界の中に出すときの見た目。#76）
+local SMOKE_COUNT = 6
+local SMOKE_COLOR = Color3.fromRGB(215, 215, 222)
+local SMOKE_SPREAD = 1.5
+local SMOKE_START_SIZE = 2.5
+local SMOKE_END_SIZE = 6.5
+local SMOKE_RISE = 2
+local SMOKE_TRANSPARENCY = 0.2
+local SMOKE_LIFETIME = 0.6
 -- 炎の塊の数と色
 local FLAME_COUNT = 7
 local FLAME_COLORS = {
@@ -275,6 +285,33 @@ function Vfx.slash(position: Vector3, look: Vector3)
 	part.Color = SLASH_COLOR
 	part.CastShadow = false
 	flash(part, SLASH_LIFETIME)
+end
+
+-- 煙玉の仮エフェクト（空待ちで、下忍の個体を視界の中に出すとき。#76）。position（体の中ほど）の周りに灰色の玉を出し、
+-- 膨らませながら消す。見た目だけで、当たり判定は持たない
+function Vfx.smoke(position: Vector3)
+	for index = 1, SMOKE_COUNT do
+		local angle = (index / SMOKE_COUNT + math.random() * 0.1) * math.pi * 2
+		local offset = Vector3.new(math.cos(angle), 0, math.sin(angle)) * SMOKE_SPREAD * math.random()
+		local part = Instance.new("Part")
+		part.Shape = Enum.PartType.Ball
+		part.Size = Vector3.one * SMOKE_START_SIZE
+		part.CFrame = CFrame.new(position + offset + Vector3.new(0, math.random() * SMOKE_RISE, 0))
+		part.Color = SMOKE_COLOR
+		part.Material = Enum.Material.SmoothPlastic
+		part.Transparency = SMOKE_TRANSPARENCY
+		part.CastShadow = false
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Parent = workspace
+		Debris:AddItem(part, SMOKE_LIFETIME)
+		TweenService:Create(part, TweenInfo.new(SMOKE_LIFETIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.one * SMOKE_END_SIZE,
+			Transparency = 1,
+		}):Play()
+	end
 end
 
 function Vfx.hit(model: Model)
