@@ -692,9 +692,16 @@ local function registerDebugCommands()
 			.. "Nashi はどの順の人も立てない・Mikanryo は目印を読み込めず検査未完了）、tatenai（立てない順）、"
 			.. "ten（調べた点。order 0 は中心か目印の位置、y は立てる面の高さ、reason は足場の理由）。敵の近さは見ない",
 		function(again)
-			local result = if again == true or again == "true" then runShindan() else shindan
+			local result = shindan
+			if again == true or again == "true" then
+				result = runShindan()
+				if not result then
+					return `調べ直さなかった（調べるのは出撃してから決着するまで。フェーズ {StageService.getPhase()}）。`
+						.. "前の結果は true を付けずに返す"
+				end
+			end
 			if not result then
-				return `足場の診断の結果が無い（調べるのは出撃してから決着するまで。フェーズ {StageService.getPhase()}）`
+				return `足場の診断の結果が無い（出撃していない。フェーズ {StageService.getPhase()}）`
 			end
 			local list = {}
 			for _, item in result.kekka do
