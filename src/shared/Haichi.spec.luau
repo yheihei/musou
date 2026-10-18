@@ -321,6 +321,43 @@ test(
 	end
 )
 
+test("退避地点の目印は、本陣を指すものだけ使える", function()
+	local haichi = Haichi.get("Test") :: Haichi.Haichi
+	local usable, problems = Haichi.checkTaihiChiten(haichi, {
+		{ id = "T1", kyoten = "MikataHonjin" },
+		{ id = "T1", kyoten = "MikataHonjin" },
+		{ id = "T2", kyoten = "Nishi" },
+		{ id = "T3", kyoten = "Nowhere" },
+		{ id = "T4", kyoten = nil },
+		{ id = "T5", kyoten = "TekiHonjin" },
+	})
+	expect(usable).toEqual({ T1 = true, T5 = true })
+	expect(problems).toEqual({
+		"退避地点 T1 が2つある",
+		"退避地点 T2 の拠点 Nishi は本陣でない",
+		"退避地点 T3 の拠点 Nowhere が無い",
+		"退避地点 T4 に Attribute の Kyoten が無い",
+	})
+end)
+
+test(
+	"試験用ステージの退避地点は、味方軍の本陣の範囲の外で、敵の体の危険の距離より遠い",
+	function()
+		local mejirushi = (Haichi.get("Test") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi
+		local chiten = mejirushi.taihiChiten :: { Haichi.TaihiIchi }
+		expect(#chiten > 0).toBe(true)
+		local honjin = mejirushi.kyoten.MikataHonjin
+		for _, ichi in chiten do
+			expect(ichi.kyoten).toBe("MikataHonjin")
+			local insideX = math.abs(ichi.x - honjin.x) <= honjin.sizeX / 2
+			local insideZ = math.abs(ichi.z - honjin.z) <= honjin.sizeZ / 2
+			expect(insideX and insideZ).toBe(false)
+			local distance = math.sqrt((ichi.x - honjin.x) ^ 2 + (ichi.z - honjin.z) ^ 2)
+			expect(distance > Config.Stage.SaishutsugekiKiken).toBe(true)
+		end
+	end
+)
+
 test("大火計地域の ID の重複を見つけ、2つ目は使わない", function()
 	local usable, problems = Haichi.checkDaikakeiChiiki({ "D1", "D2", "D1" })
 	expect(usable).toEqual({ D1 = true, D2 = true })

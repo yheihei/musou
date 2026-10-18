@@ -231,3 +231,490 @@ test("退避側で並べる位置は、範囲に収める", function()
 		expect(math.abs(spot.z - 280) <= 4 - Config.Stage.SaishutsugekiTaihiMargin + 1e-6).toBe(true)
 	end
 end)
+
+-- #117 の足場と、立たせる場所まで決める行き先（PM判断 10/18）
+
+-- 平らな地面の面（高さ y）。空きがあり、8方向へ出られる
+local function hiraMen(y: number): Saishutsugeki.Men
+	return { y = y, normalY = 1, headroom = true, exits = 8 }
+end
+
+-- どこでも高さ 0 の平らな地面だけがある足場
+local function hiraProbe(): { Saishutsugeki.Men }
+	return { hiraMen(0) }
+end
+
+test("足場は、傾き・頭上の空き・周りへ出られる向きで立てるかを決める", function()
+	expect(Saishutsugeki.menReasonOf(hiraMen(0))).toBe(nil)
+	local slope = math.cos(math.rad(Config.Stage.SaishutsugekiAshibaSlope))
+	expect(Saishutsugeki.menReasonOf({ y = 0, normalY = slope - 0.01, headroom = true, exits = 8 })).toBe("Slope")
+	expect(Saishutsugeki.menReasonOf({ y = 0, normalY = slope + 0.01, headroom = true, exits = 8 })).toBe(nil)
+	expect(Saishutsugeki.menReasonOf({ y = 0, normalY = 1, headroom = false, exits = 8 })).toBe("Headroom")
+	local exitMin = Config.Stage.SaishutsugekiAshibaExitMin
+	expect(Saishutsugeki.menReasonOf({ y = 0, normalY = 1, headroom = true, exits = exitMin - 1 })).toBe("NoExit")
+	expect(Saishutsugeki.menReasonOf({ y = 0, normalY = 1, headroom = true, exits = exitMin })).toBe(nil)
+	-- 斜めの屋根は棟に沿った2方向しか出られないので外れる
+	expect(exitMin > 2).toBe(true)
+end)
+
+test("真上から最初に当たる屋根や柵の上ではなく、下の立てる面を選ぶ", function()
+	-- 屋根（高さ 10、傾き 30 度、棟に沿った2方向だけ出られる）の下に地面
+	local yane: Saishutsugeki.Men = { y = 10, normalY = math.cos(math.rad(30)), headroom = true, exits = 2 }
+	expect(Saishutsugeki.ashibaOf({ yane, hiraMen(0) }, 0)).toEqual({ y = 0 })
+	-- 柵の上（高さ 6、周りへ下りられない）
+	local saku: Saishutsugeki.Men = { y = 6, normalY = 1, headroom = true, exits = 0 }
+	expect(Saishutsugeki.ashibaOf({ saku, hiraMen(0) }, 0)).toEqual({ y = 0 })
+	-- 目印の高さが屋根に近くても、屋根に立てなければ地面
+	expect(Saishutsugeki.ashibaOf({ yane, hiraMen(0) }, 9)).toEqual({ y = 0 })
+end)
+
+test(
+	"立てる面が複数あれば、目印の高さに一番近い面（同じなら低い面）を選ぶ",
+	function()
+		-- 平らな屋上（高さ 12）と地面
+		expect(Saishutsugeki.ashibaOf({ hiraMen(12), hiraMen(0) }, 0)).toEqual({ y = 0 })
+		expect(Saishutsugeki.ashibaOf({ hiraMen(12), hiraMen(0) }, 11)).toEqual({ y = 12 })
+		expect(Saishutsugeki.ashibaOf({ hiraMen(4), hiraMen(0) }, 2)).toEqual({ y = 0 })
+	end
+)
+
+test("立てる面が無ければ、目印の高さに一番近い面の理由を返す", function()
+	expect(Saishutsugeki.ashibaOf({}, 0)).toEqual({ reason = "NoGround" })
+	-- 柱が立っていて、地面の上に空きが無い（柱の上は下りられない）
+	local hashira: Saishutsugeki.Men = { y = 6, normalY = 1, headroom = true, exits = 0 }
+	local shita: Saishutsugeki.Men = { y = 0, normalY = 1, headroom = false, exits = 8 }
+	expect(Saishutsugeki.ashibaOf({ hashira, shita }, 0)).toEqual({ reason = "Headroom" })
+	expect(Saishutsugeki.ashibaOf({ hashira, shita }, 6)).toEqual({ reason = "NoExit" })
+end)
+
+-- 試験用ステージの本陣の退避地点（本陣の南の外。北を向く）
+local function taihiChiten(): { Saishutsugeki.TaihiChitenInput }
+	return {
+		{ id = "T1", kyoten = "MikataHonjin", x = 0, z = 370, y = 0, facingX = 0, facingZ = -1 },
+		{ id = "T2", kyoten = "MikataHonjin", x = -90, z = 350, y = 0, facingX = 0, facingZ = -1 },
+	}
+end
+
+local function ikisakiInput(kiken: { Saishutsugeki.Kiken }, x: number, z: number): Saishutsugeki.IkisakiInput
+	return {
+		kyoten = anzenList(),
+		gun = "Mikatagun",
+		x = x,
+		z = z,
+		kiken = kiken,
+		index = 1,
+		teki = { x = 0, z = -280 },
+		taihiChiten = taihiChiten(),
+		probe = hiraProbe,
+	}
+end
+
+test(
+	"安全な拠点では、出撃した順にずらした位置の足場に、倒れた位置の方を向いて立つ",
+	function()
+		local ikisaki = Saishutsugeki.ikisaki(ikisakiInput({}, -200, 0))
+		expect(ikisaki.kind).toBe("Kyoten")
+		expect(ikisaki.kyoten).toBe("Nishi")
+		expect(ikisaki.taihi).toBe(nil)
+		local spot = ikisaki.spot :: Saishutsugeki.Spot
+		expect(near(spot.x, -220 + Saishutsugeki.offsetOf(1)) and near(spot.z, 60) and near(spot.y, 0)).toBe(true)
+		-- 倒れた (-200, 0) は北東
+		expect(spot.facingX > 0 and spot.facingZ < 0).toBe(true)
+	end
+)
+
+test(
+	"一番近い安全な拠点に立てなければ、足場の理由で外し、次に近い安全な拠点に立つ",
+	function()
+		local input = ikisakiInput({}, -200, 0)
+		-- 西の拠点はどこも柵に囲まれて出られない
+		input.probe = function(x: number, _z: number): { Saishutsugeki.Men }
+			if x < -150 then
+				return { { y = 0, normalY = 1, headroom = true, exits = 0 } }
+			end
+			return { hiraMen(0) }
+		end
+		local ikisaki = Saishutsugeki.ikisaki(input)
+		expect(ikisaki.kind).toBe("Kyoten")
+		expect(ikisaki.kyoten).toBe("MikataHonjin")
+		expect(ikisaki.excluded).toEqual({ { id = "Nishi", reason = "NoExit" } })
+	end
+)
+
+test("ずらした位置に立てなければ、拠点の中心に立つ", function()
+	local input = ikisakiInput({}, -200, 0)
+	local shift = -220 + Saishutsugeki.offsetOf(1)
+	input.probe = function(x: number, _z: number): { Saishutsugeki.Men }
+		if math.abs(x - shift) < 1e-6 then
+			return {}
+		end
+		return { hiraMen(2) }
+	end
+	local ikisaki = Saishutsugeki.ikisaki(input)
+	expect(ikisaki.kyoten).toBe("Nishi")
+	local spot = ikisaki.spot :: Saishutsugeki.Spot
+	expect(near(spot.x, -220) and near(spot.y, 2)).toBe(true)
+end)
+
+test(
+	"候補がすべて危険なら、安全で立てる退避地点のうち、一番近い敵から一番遠い地点に立つ",
+	function()
+		local kiken: { Saishutsugeki.Kiken } = {
+			{ x = -220, z = 60, kind = "Butai" },
+			{ x = 0, z = 230, kind = "Kotai" },
+			{ x = 60, z = 260, kind = "Kotai" },
+		}
+		local ikisaki = Saishutsugeki.ikisaki(ikisakiInput(kiken, -220, 60))
+		expect(ikisaki.kind).toBe("Taihi")
+		expect(ikisaki.kyoten).toBe("MikataHonjin")
+		-- T1（0, 370）は (0, 230) から 140、T2（-90, 350）は (0, 230) から 150。T2 の方が遠い
+		expect(ikisaki.taihi).toBe("T2")
+		local spot = ikisaki.spot :: Saishutsugeki.Spot
+		-- 北を向く目印の右は東。1人目は西へずれる
+		expect(near(spot.x, -90 + Saishutsugeki.offsetOf(1)) and near(spot.z, 350)).toBe(true)
+		expect(near(spot.facingX, 0) and near(spot.facingZ, -1)).toBe(true)
+		expect(ikisaki.taihiExcluded).toEqual({})
+	end
+)
+
+test("危険な退避地点と立てない退避地点は理由を残して外す", function()
+	local kiken: { Saishutsugeki.Kiken } = {
+		{ x = -220, z = 60, kind = "Butai" },
+		{ x = 0, z = 300, kind = "Kotai" },
+	}
+	local input = ikisakiInput(kiken, -220, 60)
+	-- T2 の辺りは屋根の上しか無い
+	input.probe = function(x: number, _z: number): { Saishutsugeki.Men }
+		if x < -60 then
+			return { { y = 10, normalY = 0.5, headroom = true, exits = 2 } }
+		end
+		return { hiraMen(0) }
+	end
+	local ikisaki = Saishutsugeki.ikisaki(input)
+	expect(ikisaki.kind).toBe("Taihi")
+	-- T1 は (0, 300) から 70 で敵の体の距離 80 の内
+	expect(ikisaki.taihiExcluded).toEqual({
+		{ id = "T1", reason = "Kotai" },
+		{ id = "T2", reason = "Slope" },
+	})
+	-- 退避地点に立てないので、本陣の退避側（近くの敵の重心の反対の縁）に立つ。敵の体は本陣の南（z 300）にいるので北の縁
+	expect(ikisaki.taihi).toBe(nil)
+	local spot = ikisaki.spot :: Saishutsugeki.Spot
+	expect(near(spot.z, 280 - (55 - Config.Stage.SaishutsugekiTaihiMargin))).toBe(true)
+	expect(near(spot.facingX, 0) and near(spot.facingZ, 1)).toBe(true)
+end)
+
+test("未実体化の部隊と上忍・首領のデータが近い退避地点も危険として外す", function()
+	local kiken: { Saishutsugeki.Kiken } = {
+		{ x = -220, z = 60, kind = "Butai" },
+		{ x = 0, z = 230, kind = "Kotai" },
+		{ x = -90, z = 300, kind = "Butai" },
+		{ x = 10, z = 420, kind = "Butai" },
+	}
+	local ikisaki = Saishutsugeki.ikisaki(ikisakiInput(kiken, -220, 60))
+	expect(ikisaki.taihiExcluded).toEqual({
+		{ id = "T1", reason = "Butai" },
+		{ id = "T2", reason = "Butai" },
+	})
+	expect(ikisaki.kind).toBe("Taihi")
+	expect(ikisaki.taihi).toBe(nil)
+end)
+
+test(
+	"退避側にも本陣の中心にも立てなければ、立つ場所を決めずに本陣を理由とともに残す",
+	function()
+		local kiken: { Saishutsugeki.Kiken } = {
+			{ x = -220, z = 60, kind = "Butai" },
+			{ x = 0, z = 300, kind = "Kotai" },
+		}
+		local input = ikisakiInput(kiken, -220, 60)
+		input.taihiChiten = {}
+		input.probe = function(): { Saishutsugeki.Men }
+			return {}
+		end
+		local ikisaki = Saishutsugeki.ikisaki(input)
+		expect(ikisaki.kind).toBe("Taihi")
+		expect(ikisaki.kyoten).toBe("MikataHonjin")
+		expect(ikisaki.spot).toBe(nil)
+		expect(ikisaki.taihiExcluded).toEqual({ { id = "MikataHonjin", reason = "NoGround" } })
+	end
+)
+
+test("ほかの本陣の退避地点は使わない", function()
+	local kiken: { Saishutsugeki.Kiken } = {
+		{ x = -220, z = 60, kind = "Butai" },
+		{ x = 0, z = 230, kind = "Kotai" },
+	}
+	local input = ikisakiInput(kiken, -220, 60)
+	input.taihiChiten = { { id = "X", kyoten = "TekiHonjin", x = 0, z = 380, y = 0, facingX = 0, facingZ = -1 } }
+	local ikisaki = Saishutsugeki.ikisaki(input)
+	expect(ikisaki.kind).toBe("Taihi")
+	expect(ikisaki.taihi).toBe(nil)
+	expect(ikisaki.taihiExcluded).toEqual({})
+end)
+
+test(
+	"本陣が無ければ危険な拠点のうち立てる一番近い拠点、つながった拠点が無ければ行き先なし",
+	function()
+		local input = ikisakiInput({ { x = -220, z = 60, kind = "Kotai" } }, 0, 0)
+		input.kyoten[1].gun = "Tekigun"
+		local kiken = Saishutsugeki.ikisaki(input)
+		expect(kiken.kind).toBe("Kiken")
+		expect(kiken.kyoten).toBe("Nishi")
+		expect(kiken.spot ~= nil).toBe(true)
+		input.kyoten[2].connected = false
+		local none = Saishutsugeki.ikisaki(input)
+		expect(none.kind).toBe("None")
+		expect(none.spot).toBe(nil)
+	end
+)
+
+test("足場を調べないときは、目印の高さに立つ", function()
+	local input = ikisakiInput({}, -200, 0)
+	input.probe = nil
+	input.kyoten[2].y = 7
+	local spot = Saishutsugeki.ikisaki(input).spot :: Saishutsugeki.Spot
+	expect(near(spot.y, 7)).toBe(true)
+end)
+
+-- 兵力の帳簿と、倒れた1回の再出撃の手順
+
+test(
+	"兵力は予約してから立たせられたときに使い、立たせられなければ予約を取り消す",
+	function()
+		local chobo = Saishutsugeki.newChobo(2)
+		expect(Saishutsugeki.yoyaku(chobo)).toBe(true)
+		expect(Saishutsugeki.nokoriOf(chobo)).toBe(1)
+		expect(chobo.heiryoku).toBe(2)
+		Saishutsugeki.kakutei(chobo)
+		expect(chobo).toEqual({ heiryoku = 1, yoyaku = 0 })
+		expect(Saishutsugeki.yoyaku(chobo)).toBe(true)
+		-- 予約している間は、ほかの人が使えない
+		expect(Saishutsugeki.yoyaku(chobo)).toBe(false)
+		Saishutsugeki.torikeshi(chobo)
+		expect(chobo).toEqual({ heiryoku = 1, yoyaku = 0 })
+		expect(Saishutsugeki.newChobo(-3)).toEqual({ heiryoku = 0, yoyaku = 0 })
+	end
+)
+
+-- 手順を試すための戦場。phase と行き先は外から変える
+type Senjo = {
+	phase: string,
+	kind: Saishutsugeki.Kind,
+	chobo: Saishutsugeki.Chobo,
+	chosen: number,
+	spawned: { Saishutsugeki.Ikisaki? },
+}
+
+local function newSenjo(heiryoku: number): Senjo
+	return { phase = "Battle", kind = "Kyoten", chobo = Saishutsugeki.newChobo(heiryoku), chosen = 0, spawned = {} }
+end
+
+local function depsOf(
+	senjo: Senjo,
+	fall: Saishutsugeki.Fall?,
+	spawn: (Saishutsugeki.Ikisaki?, (() -> Saishutsugeki.Ikisaki?)?) -> boolean
+): Saishutsugeki.FukkiDeps
+	return {
+		phase = function()
+			return senjo.phase
+		end,
+		member = true,
+		fall = fall,
+		chobo = senjo.chobo,
+		choose = function(): Saishutsugeki.Ikisaki
+			senjo.chosen += 1
+			return {
+				kind = senjo.kind,
+				kyoten = if senjo.kind == "Taihi" then "MikataHonjin" else "Nishi",
+				taihi = nil,
+				spot = { x = 0, y = 0, z = 0, facingX = 0, facingZ = -1 },
+				excluded = {},
+				taihiExcluded = {},
+			}
+		end,
+		spawn = function(ikisaki, resolve)
+			local final = ikisaki
+			if resolve then
+				final = resolve()
+			end
+			table.insert(senjo.spawned, final)
+			return spawn(final, resolve)
+		end,
+		lobby = function() end,
+	}
+end
+
+local BATTLE_FALL: Saishutsugeki.Fall = { phase = "Battle" }
+
+test("立たせられたら兵力を1使い、倒れた記録を消す", function()
+	local senjo = newSenjo(3)
+	local kekka = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+		return true
+	end))
+	expect(kekka.kind).toBe("Saishutsugeki")
+	expect(kekka.placed and kekka.consumed and kekka.battle).toBe(true)
+	expect(kekka.keepFall).toBe(false)
+	expect(senjo.chobo).toEqual({ heiryoku = 2, yoyaku = 0 })
+end)
+
+test("地面が無いか配置に失敗したら兵力を使わず、倒れた記録を残す", function()
+	local senjo = newSenjo(3)
+	local kekka = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+		return false
+	end))
+	expect(kekka.placed).toBe(false)
+	expect(kekka.consumed).toBe(false)
+	expect(kekka.keepFall).toBe(true)
+	expect(senjo.chobo).toEqual({ heiryoku = 3, yoyaku = 0 })
+end)
+
+test("失敗の後の呼び直しで立たせられたら、兵力は合わせて1回だけ使う", function()
+	local senjo = newSenjo(3)
+	local fall: Saishutsugeki.Fall? = BATTLE_FALL
+	local results = { false, false, true }
+	local tries = 0
+	for _ = 1, 3 do
+		local kekka = Saishutsugeki.fukki(depsOf(senjo, fall, function()
+			tries += 1
+			return results[tries]
+		end))
+		if not kekka.keepFall then
+			fall = nil
+		end
+	end
+	expect(tries).toBe(3)
+	expect(fall).toBe(nil)
+	expect(senjo.chobo).toEqual({ heiryoku = 2, yoyaku = 0 })
+	-- 記録を使い切った後の呼び直し（立たせた体が奈落に落ちたなど）は、兵力を使わない
+	local again = Saishutsugeki.fukki(depsOf(senjo, nil, function()
+		return true
+	end))
+	expect(again.consumed).toBe(false)
+	expect(senjo.chobo.heiryoku).toBe(2)
+end)
+
+test("読み込みの間に拠点の所有や安全が変われば、選び直した行き先に出る", function()
+	local senjo = newSenjo(3)
+	local kekka = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function(final)
+		return final ~= nil
+	end))
+	expect(kekka.ikisaki and kekka.ikisaki.kind).toBe("Kyoten")
+	-- 1回目に選んだ後、読み込みの間に西が奪われて、候補がすべて危険になった
+	local changed = newSenjo(3)
+	local deps = depsOf(changed, BATTLE_FALL, function(final)
+		return final ~= nil
+	end)
+	local choose = deps.choose
+	deps.choose = function()
+		local first = choose()
+		changed.kind = "Taihi"
+		return first
+	end
+	local moved = Saishutsugeki.fukki(deps)
+	expect(changed.chosen).toBe(2)
+	expect(moved.ikisaki and moved.ikisaki.kind).toBe("Taihi")
+	expect(changed.spawned[1] and changed.spawned[1].kind).toBe("Taihi")
+	expect(changed.chobo).toEqual({ heiryoku = 2, yoyaku = 0 })
+end)
+
+test("読み込みの間に決着したら、出撃地点から出して兵力を使わない", function()
+	local senjo = newSenjo(3)
+	local kekka = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+		return true
+	end))
+	expect(kekka.consumed).toBe(true)
+	local ended = newSenjo(3)
+	local deps = depsOf(ended, BATTLE_FALL, function()
+		return true
+	end)
+	local spawn = deps.spawn
+	deps.spawn = function(ikisaki, resolve)
+		-- 周りを読み込む間に本陣が落ちて負けた
+		ended.phase = "EndScene"
+		return spawn(ikisaki, resolve)
+	end
+	local result = Saishutsugeki.fukki(deps)
+	expect(result.placed).toBe(true)
+	expect(result.battle).toBe(false)
+	expect(result.consumed).toBe(false)
+	expect(result.ikisaki).toBe(nil)
+	expect(ended.spawned).toEqual({})
+	expect(ended.chobo).toEqual({ heiryoku = 3, yoyaku = 0 })
+end)
+
+test("兵力0なら出現し直させず、倒れた記録を残す（負けの判定を先に）", function()
+	local senjo = newSenjo(0)
+	local called = false
+	local kekka = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+		called = true
+		return true
+	end))
+	expect(kekka.kind).toBe("Zero")
+	expect(called).toBe(false)
+	expect(kekka.keepFall).toBe(true)
+end)
+
+test("残り1の兵力で同時に倒れた2人は、1人だけ出て、もう1人は兵力0になる", function()
+	local senjo = newSenjo(1)
+	local second: Saishutsugeki.FukkiKekka? = nil
+	local first = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+		-- 1人目が周りを読み込んでいる間に、2人目が倒れて再出撃を始める
+		second = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+			return true
+		end))
+		return true
+	end))
+	expect(first.consumed).toBe(true)
+	expect(second and second.kind).toBe("Zero")
+	expect(senjo.chobo).toEqual({ heiryoku = 0, yoyaku = 0 })
+end)
+
+test("1人目が出現し直せなければ、予約は戻り、2人目が使える", function()
+	local senjo = newSenjo(1)
+	local first = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+		return false
+	end))
+	expect(first.consumed).toBe(false)
+	local second = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+		return true
+	end))
+	expect(second.consumed).toBe(true)
+	expect(senjo.chobo).toEqual({ heiryoku = 0, yoyaku = 0 })
+end)
+
+test(
+	"戦闘のフェーズの外では兵力を使わずに出撃地点へ、ロビーとメンバーでない人はロビーへ",
+	function()
+		local senjo = newSenjo(3)
+		senjo.phase = "Result"
+		local shutsugeki = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+			return true
+		end))
+		expect(shutsugeki.kind).toBe("Shutsugeki")
+		expect(shutsugeki.consumed).toBe(false)
+		expect(senjo.chosen).toBe(0)
+		senjo.phase = "Battle"
+		local deps = depsOf(senjo, BATTLE_FALL, function()
+			return true
+		end)
+		local lobby = false
+		deps.member = false
+		deps.lobby = function()
+			lobby = true
+		end
+		expect(Saishutsugeki.fukki(deps).kind).toBe("Lobby")
+		expect(lobby).toBe(true)
+		expect(senjo.chobo.heiryoku).toBe(3)
+	end
+)
+
+test("保護の残りは 0.1 秒単位で切り上げて出し、切れたら消す", function()
+	expect(Saishutsugeki.hogoTextOf(3)).toBe("再出撃保護中 3.0秒")
+	expect(Saishutsugeki.hogoTextOf(2.71)).toBe("再出撃保護中 2.8秒")
+	expect(Saishutsugeki.hogoTextOf(0.01)).toBe("再出撃保護中 0.1秒")
+	expect(Saishutsugeki.hogoTextOf(0)).toBe(nil)
+	expect(Saishutsugeki.hogoTextOf(-1)).toBe(nil)
+	expect(Saishutsugeki.hogoTextOf(0 / 0)).toBe(nil)
+	expect(Saishutsugeki.HOGO_KAIJO_TEXT).toBe("攻撃・奥義・秘計を使うと解除")
+end)

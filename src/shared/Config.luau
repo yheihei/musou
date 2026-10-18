@@ -502,6 +502,12 @@ export type StageSection = {
 	SaishutsugekiTaihiMargin: number,
 	SaishutsugekiTaihiSearch: number,
 	SaishutsugekiHogo: number,
+	SaishutsugekiAshibaSlope: number,
+	SaishutsugekiAshibaHeight: number,
+	SaishutsugekiAshibaWidth: number,
+	SaishutsugekiAshibaStep: number,
+	SaishutsugekiAshibaExitDistance: number,
+	SaishutsugekiAshibaExitMin: number,
 }
 
 export type SerifuSection = {
@@ -648,7 +654,14 @@ local Config: Config = {
 		SaishutsugekiButaiKiken = 90, -- 敵の部隊と上忍・首領のデータがこの距離の中なら危険（AggroRange に部隊の広がり GeninKotai 節の Spread を足した値）
 		SaishutsugekiTaihiMargin = 4, -- 候補がすべて危険で本陣の退避側へ出るときに、範囲の縁から内側へ離す距離（スタッド）
 		SaishutsugekiTaihiSearch = 200, -- 退避側を決めるときに数える敵の、本陣の中心からの距離（スタッド）
-		SaishutsugekiHogo = 3, -- 退避側へ出た人が被ダメージと被弾の反応を受けない秒数。攻撃・奥義・秘計の入力で切れる
+		SaishutsugekiHogo = 3, -- 退避へ出た人が被ダメージと被弾の反応を受けない秒数。攻撃・奥義・秘計を使うと（サーバーが受け付けた時点で）切れる
+		-- 再出撃で立たせる場所（足場）の検査（#117。計算は Saishutsugeki.luau の ashibaOf）。屋根・柵の上や、物に埋まる場所に出さない
+		SaishutsugekiAshibaSlope = 40, -- 立てる面の傾きの上限（度）
+		SaishutsugekiAshibaHeight = 5.5, -- 面の上に要る空きの高さ（体の高さ。スタッド）
+		SaishutsugekiAshibaWidth = 2, -- 面の上に要る空きの幅（スタッド）
+		SaishutsugekiAshibaStep = 3, -- 周りへ歩いて出られるとみなす段差（上りと下り。スタッド）
+		SaishutsugekiAshibaExitDistance = 8, -- 周りへ出られるかを見る距離（スタッド）。8方向に見る
+		SaishutsugekiAshibaExitMin = 3, -- 周りへ出られる向きの数の下限。斜めの屋根は棟に沿った2方向しか出られないので外れる
 	},
 
 	-- 能力値と与ダメージの計算。能力値の補正は Stats.luau が足す

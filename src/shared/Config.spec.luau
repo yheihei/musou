@@ -30,6 +30,12 @@ local SNAPSHOT = {
 		SaishutsugekiTaihiMargin = 4,
 		SaishutsugekiTaihiSearch = 200,
 		SaishutsugekiHogo = 3,
+		SaishutsugekiAshibaSlope = 40,
+		SaishutsugekiAshibaHeight = 5.5,
+		SaishutsugekiAshibaWidth = 2,
+		SaishutsugekiAshibaStep = 3,
+		SaishutsugekiAshibaExitDistance = 8,
+		SaishutsugekiAshibaExitMin = 3,
 	},
 	Stats = {
 		Characters = {

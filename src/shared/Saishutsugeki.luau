@@ -16,6 +16,23 @@
 -- - 自分の軍の本陣も無いときは、危険な候補のうち一番近い拠点から出す（Kiken。本陣を失えば負けが先に決まる）
 -- - 拠点の中では、出撃した順に東西へ間隔をあけて並べる（パーティーの上限人数で一回りする）。退避側では縁に沿って並べる
 -- - 兵力が0のときは再出撃しない
+--
+-- 立たせる場所まで決める ikisaki（#117 の PM判断 10/18）
+--
+-- - 立たせる場所は足場（ashibaOf）を確かめる。真上から最初に当たる面（屋根・柵の上）をそのまま使わず、
+--   傾き・頭上の空き・周りへ出られる向きを見て、立てる面のうち目印の高さに一番近い面に立たせる
+-- - 安全な拠点でも立てる場所が無ければ外し（理由は足場の理由）、次に近い安全な拠点を見る
+-- - 候補がすべて危険なら、本陣の退避地点の目印（プレースの TaihiChiten。ADR 0006）のうち、
+--   安全（近くに敵の体・部隊・上忍と首領のデータがいない）で立てる地点を選ぶ。一番近い敵から一番遠い地点にする
+-- - 退避地点がすべて危険か立てなければ、理由を残して本陣の退避側（taihiOf。本陣の大きさで決まる）、本陣の中心の順に見る。
+--   どこにも立てなければ立つ場所を決めない（呼ぶ側が出撃地点から出す。保護は付ける）
+--
+-- 倒れた1回の再出撃の手順 fukki（#117 の PM判断 10/18）
+--
+-- - 兵力は帳簿（Chobo）で予約し、選んだ行き先に立たせられて、戦闘のフェーズのうちに出られたときだけ1使う。
+--   立たせられなかったら予約を取り消し、倒れた記録を残す（次の呼び直しで使う）。出現し直しの失敗で兵力を失わない
+-- - 予約している間の兵力は、ほかの人の再出撃に使えない（同時に倒れた2人が残り1の兵力で両方出ない）
+-- - 周りを読み込んだ後に、フェーズと行き先を選び直す（読み込みの間の所有・つながり・安全・足場の変化と、決着）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -37,6 +54,8 @@ export type KyotenInput = {
 	sizeX: number?,
 	sizeZ: number?,
 	yaw: number?,
+	-- 目印の下の面の高さ（目印は地面の高さに合わせて置く）。足場を選ぶときに、この高さに一番近い面に立たせる。省くと 0
+	y: number?,
 }
 
 -- 敵の位置。Kotai は姿を現している敵の体、Butai は敵の部隊と上忍・首領のデータ（危険の距離が違う）
@@ -75,6 +94,8 @@ export type Params = {
 	SaishutsugekiButaiKiken: number,
 	SaishutsugekiTaihiMargin: number,
 	SaishutsugekiTaihiSearch: number,
+	SaishutsugekiAshibaSlope: number,
+	SaishutsugekiAshibaExitMin: number,
 }
 
 local Saishutsugeki = {}
@@ -91,15 +112,12 @@ local function distanceOf(ax: number, az: number, bx: number, bz: number): numbe
 	return math.sqrt(dx * dx + dz * dz)
 end
 
--- 拠点が危険な理由。安全なら nil。kikenList は敵の位置
-function Saishutsugeki.kikenOf(kyoten: KyotenInput, kikenList: { Kiken }?, params: Params?): KikenReason?
-	if kyoten.kosen then
-		return "Kosen"
-	end
+-- (x, z) の近くに敵がいる理由。いなければ nil。kikenList は敵の位置
+function Saishutsugeki.kikenAt(x: number, z: number, kikenList: { Kiken }?, params: Params?): KikenReason?
 	local p = paramsOf(params)
 	local reason: KikenReason? = nil
 	for _, kiken in kikenList or {} do
-		local distance = distanceOf(kyoten.x, kyoten.z, kiken.x, kiken.z)
+		local distance = distanceOf(x, z, kiken.x, kiken.z)
 		if kiken.kind == "Kotai" and distance < p.SaishutsugekiKiken then
 			-- 姿を現している敵は、データの部隊より先に理由にする（すぐ襲ってくる）
 			return "Kotai"
@@ -108,6 +126,14 @@ function Saishutsugeki.kikenOf(kyoten: KyotenInput, kikenList: { Kiken }?, param
 		end
 	end
 	return reason
+end
+
+-- 拠点が危険な理由。安全なら nil。kikenList は敵の位置
+function Saishutsugeki.kikenOf(kyoten: KyotenInput, kikenList: { Kiken }?, params: Params?): KikenReason?
+	if kyoten.kosen then
+		return "Kosen"
+	end
+	return Saishutsugeki.kikenAt(kyoten.x, kyoten.z, kikenList, params)
 end
 
 -- 候補（gun の軍の、兵站線につながった拠点）のうち、(x, z) に一番近い拠点の ID。
@@ -275,6 +301,470 @@ function Saishutsugeki.consume(heiryoku: number): (boolean, number)
 		return false, heiryoku
 	end
 	return true, heiryoku - 1
+end
+
+-- 足場 --
+
+-- 立たせる場所の候補の面。サーバーが (x, z) の真上から下へ光線を当てて見つけた面ごとに、空きと出られる向きを数えて渡す
+export type Men = {
+	-- 面の高さ
+	y: number,
+	-- 面の向きの上向きの成分（法線の Y。平らなら 1）
+	normalY: number,
+	-- 面の上に体の大きさ（Stage 節の SaishutsugekiAshibaWidth 四方、高さ SaishutsugekiAshibaHeight）の空きがあるか。
+	-- 頭上の屋根・梁と、体が埋まる物が無ければ true
+	headroom: boolean,
+	-- 周りへ歩いて出られる向きの数（8方向のうち、SaishutsugekiAshibaExitDistance 先まで壁が無く、
+	-- 段差 SaishutsugekiAshibaStep 以内の地面がある向き）
+	exits: number,
+}
+
+-- 立てない理由。NoGround は面が無い、Slope は傾きすぎ、Headroom は頭上か体の中に物がある、NoExit は周りへ出られない
+export type AshibaReason = "NoGround" | "Slope" | "Headroom" | "NoExit"
+
+-- 足場を選んだ結果。立てるなら y に面の高さ、立てなければ reason
+export type Ashiba = {
+	y: number?,
+	reason: AshibaReason?,
+}
+
+-- 面に立てない理由。立てるなら nil
+function Saishutsugeki.menReasonOf(men: Men, params: Params?): AshibaReason?
+	local p = paramsOf(params)
+	if men.normalY < math.cos(math.rad(p.SaishutsugekiAshibaSlope)) then
+		return "Slope"
+	end
+	if not men.headroom then
+		return "Headroom"
+	end
+	if men.exits < p.SaishutsugekiAshibaExitMin then
+		return "NoExit"
+	end
+	return nil
+end
+
+-- 面の一覧（上から順）から立つ面を選ぶ。立てる面のうち expectedY（目印の高さ）に一番近い面で、同じ近さなら低い面。
+-- 真上から最初に当たる面（屋根や柵の上）でも、立てなければ下の面を探す。
+-- 立てる面が無ければ、expectedY に一番近い面の理由を返す（面が1つも無ければ NoGround）
+function Saishutsugeki.ashibaOf(menList: { Men }, expectedY: number, params: Params?): Ashiba
+	local best: Men? = nil
+	local nearest: Men? = nil
+	local function closer(a: Men, b: Men?): boolean
+		if b == nil then
+			return true
+		end
+		local da, db = math.abs(a.y - expectedY), math.abs(b.y - expectedY)
+		if da ~= db then
+			return da < db
+		end
+		return a.y < b.y
+	end
+	for _, men in menList do
+		if closer(men, nearest) then
+			nearest = men
+		end
+		if Saishutsugeki.menReasonOf(men, params) == nil and closer(men, best) then
+			best = men
+		end
+	end
+	if best then
+		return { y = best.y, reason = nil }
+	end
+	if nearest then
+		return { y = nil, reason = Saishutsugeki.menReasonOf(nearest, params) }
+	end
+	return { y = nil, reason = "NoGround" }
+end
+
+-- 立たせる場所まで決める行き先 --
+
+-- 立つ位置（y は足場の面の高さ）と向く方向（水平、長さ 1）
+export type Spot = {
+	x: number,
+	y: number,
+	z: number,
+	facingX: number,
+	facingZ: number,
+}
+
+-- 拠点や退避地点を外した理由（危険か、立てない）
+export type JogaiReason = KikenReason | AshibaReason
+
+export type Jogai = { id: string, reason: JogaiReason }
+
+-- 退避地点の目印（プレースの <区画>.Mejirushi.TaihiChiten。ADR 0006）
+export type TaihiChitenInput = {
+	id: string,
+	-- 退避先にする本陣の拠点 ID（Attribute の Kyoten）
+	kyoten: string,
+	x: number,
+	z: number,
+	-- 目印の下の面の高さ（地面の高さに合わせて置く）
+	y: number,
+	-- 立つ向き（目印の向き。水平、長さ 1）
+	facingX: number,
+	facingZ: number,
+}
+
+export type IkisakiInput = {
+	kyoten: { KyotenInput },
+	gun: Gun.Gun,
+	-- 倒れた位置
+	x: number,
+	z: number,
+	kiken: { Kiken }?,
+	-- 出撃した順（1から）
+	index: number,
+	-- 相手の本陣の中心（近くに敵がいないとき、退避側をその反対にする）
+	teki: { x: number, z: number }?,
+	taihiChiten: { TaihiChitenInput }?,
+	-- (x, z) の面を上から順に返す。省くと足場を調べない（どこでも目印の高さに立てる）
+	probe: ((x: number, z: number) -> { Men })?,
+	params: Params?,
+}
+
+export type Ikisaki = {
+	kind: Kind,
+	-- 出す拠点の ID（Taihi は本陣）。None は nil
+	kyoten: string?,
+	-- 使った退避地点の ID。本陣の退避側か中心なら nil
+	taihi: string?,
+	-- 立つ場所。どこにも立てなければ nil（呼ぶ側が出撃地点から出す）
+	spot: Spot?,
+	-- 拠点のうち危険か立てずに外したものと理由（危険は一覧の順、立てないものはその後）
+	excluded: { Jogai },
+	-- 退避地点（と、本陣の退避側に立てなかったときの本陣）のうち外したものと理由
+	taihiExcluded: { Jogai },
+}
+
+type Point = { x: number, z: number }
+
+local function standAt(input: IkisakiInput, point: Point, expectedY: number): Ashiba
+	local probe = input.probe
+	if not probe then
+		return { y = expectedY, reason = nil }
+	end
+	return Saishutsugeki.ashibaOf(probe(point.x, point.z), expectedY, input.params)
+end
+
+-- points を順に試し、最初に立てる場所の位置と高さ。どこにも立てなければ nil と、最初の点の理由
+local function firstStand(input: IkisakiInput, points: { Point }, expectedY: number): (Point?, number?, AshibaReason?)
+	local firstReason: AshibaReason? = nil
+	for _, point in points do
+		local ashiba = standAt(input, point, expectedY)
+		if ashiba.y then
+			return point, ashiba.y, nil
+		end
+		firstReason = firstReason or ashiba.reason
+	end
+	return nil, nil, firstReason or "NoGround"
+end
+
+-- 向き（長さ 1）。短すぎれば北
+local function facingOf(dx: number, dz: number): (number, number)
+	local length = math.sqrt(dx * dx + dz * dz)
+	if length < 1e-3 then
+		return 0, -1
+	end
+	return dx / length, dz / length
+end
+
+-- 拠点の中で立つ場所（出撃した順に東西へずらした位置、立てなければ中心）。倒れた位置の方を向く
+local function kyotenSpotOf(input: IkisakiInput, kyoten: KyotenInput): (Spot?, AshibaReason?)
+	local offset = Saishutsugeki.offsetOf(input.index)
+	local points = { { x = kyoten.x + offset, z = kyoten.z } }
+	if math.abs(offset) > 1e-6 then
+		table.insert(points, { x = kyoten.x, z = kyoten.z })
+	end
+	local point, y, reason = firstStand(input, points, kyoten.y or 0)
+	if not point or not y then
+		return nil, reason
+	end
+	local facingX, facingZ = facingOf(input.x - point.x, input.z - point.z)
+	return { x = point.x, y = y, z = point.z, facingX = facingX, facingZ = facingZ }, nil
+end
+
+-- (x, z) から一番近い敵までの距離。敵がいなければ math.huge
+local function nearestKikenDistance(x: number, z: number, kikenList: { Kiken }?): number
+	local best = math.huge
+	for _, kiken in kikenList or {} do
+		best = math.min(best, distanceOf(x, z, kiken.x, kiken.z))
+	end
+	return best
+end
+
+-- 倒れた位置から近い順（同じ距離なら一覧の順）に並べた写し
+local function byDistance(list: { KyotenInput }, x: number, z: number): { KyotenInput }
+	local order: { [KyotenInput]: number } = {}
+	for index, kyoten in list do
+		order[kyoten] = index
+	end
+	local sorted = table.clone(list)
+	table.sort(sorted, function(a, b)
+		local da, db = distanceOf(a.x, a.z, x, z), distanceOf(b.x, b.z, x, z)
+		if da ~= db then
+			return da < db
+		end
+		return order[a] < order[b]
+	end)
+	return sorted
+end
+
+-- 本陣 honjin の退避地点のうち、安全で立てる地点（一番近い敵から一番遠いもの）。外した地点は taihiExcluded に足す
+local function taihiChitenOf(input: IkisakiInput, honjin: KyotenInput, taihiExcluded: { Jogai }): (string?, Spot?)
+	local bestId: string? = nil
+	local bestSpot: Spot? = nil
+	local bestMargin = -math.huge
+	local offset = Saishutsugeki.offsetOf(input.index)
+	for _, chiten in input.taihiChiten or {} do
+		if chiten.kyoten ~= honjin.id then
+			continue
+		end
+		local kiken = Saishutsugeki.kikenAt(chiten.x, chiten.z, input.kiken, input.params)
+		if kiken then
+			table.insert(taihiExcluded, { id = chiten.id, reason = kiken })
+			continue
+		end
+		-- 出撃した順に、目印の向きの右（左）へずらして並べる。立てなければ目印の位置
+		local rightX, rightZ = -chiten.facingZ, chiten.facingX
+		local points = { { x = chiten.x + rightX * offset, z = chiten.z + rightZ * offset } }
+		if math.abs(offset) > 1e-6 then
+			table.insert(points, { x = chiten.x, z = chiten.z })
+		end
+		local point, y, reason = firstStand(input, points, chiten.y)
+		if not point or not y then
+			table.insert(taihiExcluded, { id = chiten.id, reason = reason or "NoGround" })
+			continue
+		end
+		local margin = nearestKikenDistance(point.x, point.z, input.kiken)
+		if margin > bestMargin then
+			bestMargin = margin
+			bestId = chiten.id
+			bestSpot = { x = point.x, y = y, z = point.z, facingX = chiten.facingX, facingZ = chiten.facingZ }
+		end
+	end
+	return bestId, bestSpot
+end
+
+-- gun の軍のプレイヤーが (x, z) で倒れたときの再出撃の行き先と、立つ場所。
+-- 安全な拠点（立てるもの、近い順）、本陣の退避地点、本陣の退避側、本陣の中心、危険な拠点の順に探す
+function Saishutsugeki.ikisaki(input: IkisakiInput): Ikisaki
+	local excluded: { Jogai } = {}
+	local taihiExcluded: { Jogai } = {}
+	local safe: { KyotenInput } = {}
+	local dangerous: { KyotenInput } = {}
+	local honjin: KyotenInput? = nil
+	for _, kyoten in input.kyoten do
+		if kyoten.gun ~= input.gun or not kyoten.connected then
+			continue
+		end
+		if kyoten.honjin and honjin == nil then
+			honjin = kyoten
+		end
+		local reason = Saishutsugeki.kikenOf(kyoten, input.kiken, input.params)
+		if reason then
+			table.insert(excluded, { id = kyoten.id, reason = reason })
+			table.insert(dangerous, kyoten)
+		else
+			table.insert(safe, kyoten)
+		end
+	end
+	local function result(kind: Kind, kyoten: string?, taihi: string?, spot: Spot?): Ikisaki
+		return {
+			kind = kind,
+			kyoten = kyoten,
+			taihi = taihi,
+			spot = spot,
+			excluded = excluded,
+			taihiExcluded = taihiExcluded,
+		}
+	end
+	if #safe == 0 and #dangerous == 0 then
+		return result("None", nil, nil, nil)
+	end
+	for _, kyoten in byDistance(safe, input.x, input.z) do
+		local spot, reason = kyotenSpotOf(input, kyoten)
+		if spot then
+			return result("Kyoten", kyoten.id, nil, spot)
+		end
+		table.insert(excluded, { id = kyoten.id, reason = reason or "NoGround" })
+	end
+	if honjin then
+		local taihiId, taihiSpot = taihiChitenOf(input, honjin, taihiExcluded)
+		if taihiSpot then
+			return result("Taihi", honjin.id, taihiId, taihiSpot)
+		end
+		local side = Saishutsugeki.taihiOf(honjin, input.kiken, input.index, input.teki, input.params)
+		local point, y, reason =
+			firstStand(input, { { x = side.x, z = side.z }, { x = honjin.x, z = honjin.z } }, honjin.y or 0)
+		if point and y then
+			return result(
+				"Taihi",
+				honjin.id,
+				nil,
+				{ x = point.x, y = y, z = point.z, facingX = side.facingX, facingZ = side.facingZ }
+			)
+		end
+		table.insert(taihiExcluded, { id = honjin.id, reason = reason or "NoGround" })
+		return result("Taihi", honjin.id, nil, nil)
+	end
+	local sorted = byDistance(dangerous, input.x, input.z)
+	for _, kyoten in sorted do
+		local spot = kyotenSpotOf(input, kyoten)
+		if spot then
+			return result("Kiken", kyoten.id, nil, spot)
+		end
+	end
+	return result("Kiken", if #sorted > 0 then sorted[1].id else nil, nil, nil)
+end
+
+-- 兵力の帳簿と、倒れた1回の再出撃の手順 --
+
+-- パーティーで共有する兵力の帳簿。yoyaku は再出撃を始めて、まだ立たせていない人の数（その分の兵力はほかの人に使えない）
+export type Chobo = {
+	heiryoku: number,
+	yoyaku: number,
+}
+
+function Saishutsugeki.newChobo(heiryoku: number): Chobo
+	return { heiryoku = math.max(math.floor(heiryoku), 0), yoyaku = 0 }
+end
+
+-- 予約していない兵力
+function Saishutsugeki.nokoriOf(chobo: Chobo): number
+	return math.max(chobo.heiryoku - chobo.yoyaku, 0)
+end
+
+-- 兵力を1予約する。予約していない兵力が無ければ予約せずに false
+function Saishutsugeki.yoyaku(chobo: Chobo): boolean
+	if Saishutsugeki.nokoriOf(chobo) <= 0 then
+		return false
+	end
+	chobo.yoyaku += 1
+	return true
+end
+
+-- 予約した兵力を1使う（立たせられたとき）
+function Saishutsugeki.kakutei(chobo: Chobo)
+	chobo.yoyaku = math.max(chobo.yoyaku - 1, 0)
+	chobo.heiryoku = math.max(chobo.heiryoku - 1, 0)
+end
+
+-- 予約を1取り消す（立たせられなかったとき、決着して出撃地点から出したとき）
+function Saishutsugeki.torikeshi(chobo: Chobo)
+	chobo.yoyaku = math.max(chobo.yoyaku - 1, 0)
+end
+
+-- 倒れた記録。phase は倒れたときのフェーズ
+export type Fall = {
+	phase: string,
+}
+
+-- 再出撃の手順の結果。Lobby はロビーへ、Shutsugeki は戦闘のフェーズの外で出撃地点へ、
+-- Zero は兵力0で出さなかった、Saishutsugeki は戦闘のフェーズで再出撃を試した
+export type FukkiKind = "Lobby" | "Shutsugeki" | "Zero" | "Saishutsugeki"
+
+export type FukkiKekka = {
+	kind: FukkiKind,
+	-- 立たせられたか
+	placed: boolean,
+	-- 兵力を1使ったか
+	consumed: boolean,
+	-- 戦闘のフェーズのうちに選んだ行き先へ出たか（読み込みの間に決着したら false）
+	battle: boolean,
+	-- 最後に選んだ行き先（Saishutsugeki で、戦闘のフェーズのうちに出たときだけ）
+	ikisaki: Ikisaki?,
+	-- 倒れた記録を残すか（立たせられず、次の呼び直しで使う）
+	keepFall: boolean,
+}
+
+export type FukkiDeps = {
+	-- 今のフェーズ
+	phase: () -> string,
+	-- 出撃したメンバーで、待機中でないか
+	member: boolean,
+	-- 倒れた記録（無ければ nil。呼び直しで記録を使い切った後など）
+	fall: Fall?,
+	chobo: Chobo,
+	-- 今の戦場で行き先を選ぶ
+	choose: () -> Ikisaki,
+	-- 行き先（nil は出撃地点）へ出現し直す。resolve を渡したら、周りを読み込んだ後に呼び、返した行き先へ立たせる
+	-- （nil は出撃地点）。立たせられたら true
+	spawn: (ikisaki: Ikisaki?, resolve: (() -> Ikisaki?)?) -> boolean,
+	-- ロビーへ出現し直す
+	lobby: () -> (),
+}
+
+-- 倒れた1人を1回出現し直させる。兵力を使うのは、戦闘のフェーズで倒れ、戦闘のフェーズのうちに選んだ行き先へ立たせられたときだけ
+function Saishutsugeki.fukki(deps: FukkiDeps): FukkiKekka
+	local phase = deps.phase()
+	if phase == "Lobby" or not deps.member then
+		deps.lobby()
+		return { kind = "Lobby", placed = true, consumed = false, battle = false, ikisaki = nil, keepFall = false }
+	end
+	if phase ~= "Battle" then
+		local placed = deps.spawn(nil, nil)
+		return {
+			kind = "Shutsugeki",
+			placed = placed,
+			consumed = false,
+			battle = false,
+			ikisaki = nil,
+			keepFall = not placed,
+		}
+	end
+	local fall = deps.fall
+	local consume = fall ~= nil and fall.phase == "Battle"
+	if consume and not Saishutsugeki.yoyaku(deps.chobo) then
+		return { kind = "Zero", placed = false, consumed = false, battle = true, ikisaki = nil, keepFall = true }
+	end
+	local ikisaki: Ikisaki? = deps.choose()
+	local battle = true
+	local placed = deps.spawn(ikisaki, function(): Ikisaki?
+		-- 読み込みの間に決着したら（負けが決まったなど）、出撃地点から出し、兵力を使わない
+		if deps.phase() ~= "Battle" then
+			battle = false
+			ikisaki = nil
+			return nil
+		end
+		battle = true
+		ikisaki = deps.choose()
+		return ikisaki
+	end)
+	local consumed = false
+	if consume then
+		if placed and battle then
+			Saishutsugeki.kakutei(deps.chobo)
+			consumed = true
+		else
+			Saishutsugeki.torikeshi(deps.chobo)
+		end
+	end
+	return {
+		kind = "Saishutsugeki",
+		placed = placed,
+		consumed = consumed,
+		battle = battle,
+		ikisaki = if battle then ikisaki else nil,
+		keepFall = not placed,
+	}
+end
+
+-- 再出撃の保護 --
+
+-- 保護が切れる時刻（workspace:GetServerTimeNow の時刻）を書くキャラクターの Attribute。保護が無ければ無い
+Saishutsugeki.HOGO_ATTRIBUTE = "HogoUntil"
+
+-- 保護の表示に添える、外れる条件（サーバーが攻撃・奥義・秘計を受け付けた時点で外す）
+Saishutsugeki.HOGO_KAIJO_TEXT = "攻撃・奥義・秘計を使うと解除"
+
+-- 保護の残りの秒数の表示（0.1 秒単位で切り上げる）。left が 0 以下か数でなければ nil（表示を消す）
+function Saishutsugeki.hogoTextOf(left: number): string?
+	if left ~= left or left <= 0 or left == math.huge then
+		return nil
+	end
+	local tenths = math.ceil(left * 10 - 1e-6)
+	return string.format("再出撃保護中 %.1f秒", tenths / 10)
 end
 
 return Saishutsugeki

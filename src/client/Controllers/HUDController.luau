@@ -5,6 +5,9 @@
 -- Roblox 標準の体力表示は消す。
 --
 -- - 左下に体力のゲージと奥義ゲージ、奥義ゲージの右にストックの本数（上限の数だけ枠を並べる）
+-- - 再出撃の保護の間は、体力の枠の上に「再出撃保護中」と残りの秒数、外れる条件（攻撃・奥義・秘計を使うと解除）を出す（#117）。
+--   残りはキャラクターの Attribute の HogoUntil（ReplicatedStorage.Shared.Saishutsugeki.HOGO_ATTRIBUTE）とサーバーの時刻で数え、
+--   時間切れ・攻撃・奥義・秘計（サーバーが Attribute を消す）・倒れたとき・戦闘のフェーズの外で消す。出す間は操作の案内を上へ寄せる
 -- - 右下に撃破数。その上に持ち込んだ秘計の枚を、枚の順に名前と切るボタンで並べ、使用済みの枚は暗くする。
 --   持ち込みが無いときは出さない
 -- - 体力のゲージの上に操作の案内。ボタン表記は入力の対応表から引き、入力の種類で切り替える（秘計の枚のボタンも）
@@ -17,6 +20,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 
@@ -24,6 +28,7 @@ local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
+local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
@@ -50,6 +55,12 @@ local GEKIHASU_HEIGHT = 72
 local HIKEI_WIDTH = 112
 local HIKEI_HEIGHT = 58
 local HIKEI_GAP = 6
+-- 再出撃の保護の表示の大きさと、体力の枠との間（ピクセル）
+local HOGO_WIDTH = 300
+local HOGO_HEIGHT = 46
+local HOGO_GAP = 6
+-- 操作の案内の、体力の枠からの間（ピクセル）
+local HINT_GAP = 8
 
 local TWEEN = TweenInfo.new(0.15)
 
@@ -121,6 +132,9 @@ type Gui = {
 	hint: TextLabel,
 	hikeiRow: Frame,
 	hikeiSlots: { HikeiSlot },
+	-- 再出撃の保護の表示と、残りの秒数
+	hogo: Frame,
+	hogoTime: TextLabel,
 }
 
 -- 持ち込んだ秘計の枚を並べる。枚は秘計のボタンの数だけ作り、持ち込みの無い枚は隠す
@@ -229,6 +243,37 @@ local function buildGui(): Gui
 		BackgroundTransparency = 1,
 	}, pipChildren)
 
+	-- 再出撃の保護の表示。体力の枠の上に置き、枠と一緒にタッチの配置で縮める
+	local hogoTime = label({
+		Name = "Time",
+		Position = UDim2.fromOffset(12, 3),
+		Size = UDim2.new(1, -24, 0, 22),
+		Font = Ui.Font.Heavy,
+		TextColor3 = Ui.Color.Accent,
+		Text = "",
+	})
+	local hogo = Ui.create("Frame", {
+		Name = "Hogo",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromOffset(0, -HOGO_GAP),
+		Size = UDim2.fromOffset(HOGO_WIDTH, HOGO_HEIGHT),
+		BackgroundColor3 = Ui.Color.Panel,
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		Visible = false,
+	}, {
+		Ui.create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+		Ui.create("UIStroke", { Color = Ui.Color.Accent, Thickness = 1 }),
+		hogoTime,
+		label({
+			Name = "Kaijo",
+			Position = UDim2.fromOffset(12, 24),
+			Size = UDim2.new(1, -24, 0, 18),
+			TextSize = Ui.TextSize.Small,
+			Text = Saishutsugeki.HOGO_KAIJO_TEXT,
+		}),
+	})
+
 	local panel = Ui.create("Frame", {
 		Name = "Status",
 		AnchorPoint = Vector2.new(0, 1),
@@ -255,12 +300,13 @@ local function buildGui(): Gui
 		healthText,
 		gaugeBar,
 		stock,
+		hogo,
 	})
 
 	local hint = label({
 		Name = "Hint",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, MARGIN, 1, -(MARGIN + PANEL_HEIGHT + 8)),
+		Position = UDim2.new(0, MARGIN, 1, -(MARGIN + PANEL_HEIGHT + HINT_GAP)),
 		Size = UDim2.fromOffset(820, 20),
 		Font = Ui.Font.Bold,
 		TextSize = Ui.TextSize.Small,
@@ -312,6 +358,8 @@ local function buildGui(): Gui
 		hint = hint,
 		hikeiRow = hikeiRow,
 		hikeiSlots = hikeiSlots,
+		hogo = hogo :: Frame,
+		hogoTime = hogoTime,
 	}
 end
 
@@ -431,10 +479,33 @@ function HUDController.start()
 		refreshHikei()
 	end
 
+	-- 再出撃の保護の残り。戦闘のフェーズで、倒れていなくて、サーバーが付けた保護の時刻が残っている間だけ出す
+	local function refreshHogo()
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local untilAt = if character then character:GetAttribute(Saishutsugeki.HOGO_ATTRIBUTE) else nil
+		local state = PartyClient.get()
+		local text: string? = nil
+		if type(untilAt) == "number" and humanoid and humanoid.Health > 0 and state and state.phase == "Battle" then
+			text = Saishutsugeki.hogoTextOf(untilAt - workspace:GetServerTimeNow())
+		end
+		local visible = text ~= nil
+		if text then
+			gui.hogoTime.Text = text
+		end
+		if gui.hogo.Visible ~= visible then
+			gui.hogo.Visible = visible
+			-- 操作の案内を、保護の表示の上へ寄せる（タッチの配置では案内を出さない）
+			local lift = if visible then HOGO_HEIGHT + HOGO_GAP else 0
+			gui.hint.Position = UDim2.new(0, MARGIN, 1, -(MARGIN + PANEL_HEIGHT + HINT_GAP + lift))
+		end
+	end
+
 	Ui.onInputKindChanged(function()
 		gui.hint.Text = hintText()
 		refreshHikei()
 	end)
+	RunService.Heartbeat:Connect(refreshHogo)
 	Ui.onTouchLayoutChanged(applyTouchLayout)
 	PartyClient.changed:Connect(refreshVisible)
 	Ui.onSafeAreaChanged(refreshVisible)

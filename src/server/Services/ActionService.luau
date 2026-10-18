@@ -18,8 +18,10 @@
 -- - ロビーとリザルトのフェーズの間と、待機中の人（出撃中に入ってロビーで待つ人）からも、ガードを離す入力のほかは受け付けない。
 --   タイトル画面や出撃前の画面の操作のボタンで、後ろの奥義や攻撃が出て奥義ゲージが減らないように（#148。窓口の Action も同じ）
 -- - 秘計の枚の番号は、onHikei で登録した関数（HikeiService）に渡す。行動の状態遷移には入れない
--- - 攻撃の入力（通常攻撃・チャージ攻撃・奥義・秘計）を受け付けたら、行動を始める前に onOffense で登録した関数を呼ぶ
---   （再出撃の保護を先に外し、守られたまま攻撃できないようにする。DamageService）
+-- - 攻撃（通常攻撃・チャージ攻撃・ジャンプ攻撃・奥義）を始めると決まったら、中身（当たり判定・奥義ゲージの消費）より先に
+--   onOffense で登録した関数を呼ぶ（再出撃の保護を先に外し、守られたまま攻撃できないようにする。DamageService）。
+--   出せなかった入力（ストック0の奥義、ダウン中の奥義、空中のチャージ攻撃など）では呼ばない（#117 の PM判断 10/18）。
+--   秘計は HikeiService が発動を決めたときに beginOffense を呼ぶ
 -- - 受け取った行動は、プレイヤーごとに新しいものから RECEIVED_MAX 件を覚え、窓口の DumpAction で返す
 --   （スマホの操作ボタンなど、入力から Remotes.Action が届いたことを確かめるため）
 -- - 窓口の SetTouchControls で、スマホの戦闘の操作ボタンを出すかを Player の Attribute の TouchControls に書く
@@ -85,15 +87,16 @@ local kaihiDirections: { [Player]: Vector3 } = {}
 local kaihiChains: { [Player]: KinkyuKaihi.Chain } = {}
 -- 秘計の枚の番号を受け取る関数（HikeiService が onHikei で登録する）
 local hikeiHandler: ((Player, number) -> ())? = nil
--- 攻撃の入力を受け付けたときに、行動を始める前に呼ぶ関数（DamageService が onOffense で登録する）
-local offenseHandlers: { (Player) -> () } = {}
+-- 攻撃・奥義・秘計を始めると決まったときに、中身より先に呼ぶ関数（DamageService が onOffense で登録する）。
+-- 戻す関数を返すと、beginOffense の返す関数で呼べる（秘計の発動に失敗したとき）
+local offenseHandlers: { (Player, string) -> (() -> ())? } = {}
 
--- 攻撃の入力。受け付けたら、行動を始める前に offenseHandlers を呼ぶ
+-- 攻撃の行動。始めたら、中身より先に offenseHandlers を呼ぶ
 local OFFENSE: { [string]: boolean } = {
 	[Actions.Attack] = true,
 	[Actions.ChargeKogeki] = true,
+	[ActionService.JumpAttack] = true,
 	[Actions.Ougi] = true,
-	[Actions.Hikei] = true,
 }
 
 -- 受け取った行動を覚えておく件数（プレイヤーごと）と、行動の名前を覚える長さの上限
@@ -157,9 +160,27 @@ function ActionService.onHikei(handler: (Player, number) -> ())
 	hikeiHandler = handler
 end
 
--- 攻撃の入力（通常攻撃・チャージ攻撃・奥義・秘計）を受け付けたときに、行動を始める前に呼ぶ関数を登録する
-function ActionService.onOffense(handler: (Player) -> ())
+-- 攻撃・奥義・秘計を始めると決まったときに、中身より先に呼ぶ関数を登録する。関数は行動の名前（秘計は Hikei）を受け、
+-- 戻す関数を返せる（秘計の発動に失敗したときに呼ぶ）
+function ActionService.onOffense(handler: (Player, string) -> (() -> ())?)
 	table.insert(offenseHandlers, handler)
+end
+
+-- 攻撃・奥義・秘計を始めると決まったときに呼ぶ（攻撃と奥義はここの onStarted、秘計は HikeiService）。
+-- 登録した関数を呼び、それらが返した戻す関数をまとめて呼ぶ関数を返す
+function ActionService.beginOffense(player: Player, action: string): () -> ()
+	local undo: { () -> () } = {}
+	for _, handler in offenseHandlers do
+		local restore = handler(player, action)
+		if restore then
+			table.insert(undo, restore)
+		end
+	end
+	return function()
+		for _, restore in undo do
+			restore()
+		end
+	end
 end
 
 -- 行動の中身を登録する。同じ行動は1回だけ
@@ -244,6 +265,10 @@ local function beginKinkyuKaihi(player: Player, t: number, timeline: ActionState
 end
 
 local function onStarted(player: Player, action: string, t: number, timeline: ActionState.Timeline)
+	-- 攻撃を始めると決まったので、当たり判定と奥義ゲージの消費より先に再出撃の保護を外す
+	if OFFENSE[action] then
+		ActionService.beginOffense(player, action)
+	end
 	local handler = handlers[action]
 	local step = if handler then handler.begin(player, t, timeline) else nil
 	if action == Actions.KinkyuKaihi then
@@ -384,11 +409,6 @@ local function onAction(player: Player, action: unknown, argument: unknown): boo
 	local releasing = action == Actions.Guard and argument == false
 	if not releasing and not acceptsBattleInput(player) then
 		return false
-	end
-	if OFFENSE[action :: string] then
-		for _, handler in offenseHandlers do
-			handler(player)
-		end
 	end
 	if action == Actions.Hikei then
 		local handler = hikeiHandler

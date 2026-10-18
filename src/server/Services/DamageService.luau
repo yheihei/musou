@@ -6,13 +6,16 @@
 -- 吹き飛びと打ち上げでは、被弾とダウンの音が一緒に鳴る。
 -- のけぞらない状態（秘計の鬼神化）かは、addNoFlinchProvider で登録した関数に聞く。
 -- 再出撃の保護（protect）は、キャラクターに ForceField（見える泡）を付けて無敵にする（Damage.luau の forceField）。
--- 決めた秒数で切れ、攻撃・奥義・秘計の入力を受け付けると行動を始める前に外す（ActionService.onOffense）。
--- 切れる時刻はキャラクターの Attribute の HogoUntil（ActionService.now の時計）に書く
+-- 決めた秒数で切れ、攻撃・奥義・秘計を始めると決まったら、中身より先に外す（ActionService.onOffense）。
+-- 出せなかった入力では外さない。秘計の発動に失敗したら、外した保護を残りの秒数で戻す。
+-- 切れる時刻はキャラクターの Attribute の HogoUntil（Saishutsugeki.HOGO_ATTRIBUTE。ActionService.now の時計）に書く。
+-- クライアントの HUD はこの Attribute で「再出撃保護中」と残りの秒数を出す
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Damage = require(ReplicatedStorage.Shared.Damage)
+local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ActionService = require(script.Parent.ActionService)
@@ -35,10 +38,10 @@ local DEBUG_ORIGIN_DISTANCE = 5
 
 -- 再出撃の保護の ForceField の名前と、保護が切れる時刻を書くキャラクターの Attribute
 local HOGO_NAME = "SaishutsugekiHogo"
-local HOGO_ATTRIBUTE = "HogoUntil"
+local HOGO_ATTRIBUTE = Saishutsugeki.HOGO_ATTRIBUTE
 
 -- 再出撃の保護を seconds 秒つける。持つ間は被ダメージも被弾の反応も受けない。
--- 攻撃・奥義・秘計の入力で外れる（onOffense）。キャラクターがいなければ false
+-- 攻撃・奥義・秘計を始めると外れる（onOffense）。キャラクターがいなければ false
 function DamageService.protect(player: Player, seconds: number): boolean
 	local character = player.Character
 	if not character or seconds <= 0 then
@@ -215,17 +218,32 @@ local function registerDebugCommands()
 end
 
 function DamageService.start()
-	-- 攻撃・奥義・秘計の入力を受け付けたら、行動を始める前に再出撃の保護を外す（守られたまま攻撃させない）
-	ActionService.onOffense(function(player: Player)
+	-- 攻撃・奥義・秘計を始めると決まったら、中身より先に再出撃の保護を外す（守られたまま攻撃させない）。
+	-- 秘計の発動に失敗したときのために、残りの秒数で戻す関数を返す
+	ActionService.onOffense(function(player: Player, action: string): (() -> ())?
 		local left = DamageService.hogoLeft(player)
-		if DamageService.unprotect(player) then
-			print(
-				string.format(
-					"[Saishutsugeki] %s の保護を、攻撃の入力で外した（残り %.1f 秒）",
-					player.Name,
-					left
-				)
+		if not DamageService.unprotect(player) then
+			return nil
+		end
+		print(
+			string.format(
+				"[Saishutsugeki] %s の保護を、%s を始めたので外した（残り %.1f 秒）",
+				player.Name,
+				action,
+				left
 			)
+		)
+		return function()
+			if left > 0 and DamageService.protect(player, left) then
+				print(
+					string.format(
+						"[Saishutsugeki] %s の %s は出せなかったので、保護を戻した（残り %.1f 秒）",
+						player.Name,
+						action,
+						left
+					)
+				)
+			end
 		end
 	end)
 	Players.PlayerAdded:Connect(track)

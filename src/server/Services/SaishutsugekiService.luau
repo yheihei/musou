@@ -1,25 +1,29 @@
 --!strict
 -- 戦闘中に倒れた出撃メンバーの再出撃と、パーティーで共有する兵力を持つ。
 -- 倒れて Config.luau の Stage 節の秒数がたつと（PlayerService.setRespawner）、兵站線につながった味方軍の安全な拠点のうち、
--- 倒れた位置に一番近い拠点から再出撃させ、兵力を1使う。拠点の選び方は ReplicatedStorage.Shared.Saishutsugeki にある。
+-- 倒れた位置に一番近い拠点から再出撃させ、兵力を1使う。行き先の選び方と再出撃の手順は ReplicatedStorage.Shared.Saishutsugeki にある。
 --
 -- - 交戦中の拠点と、近くに敵（下忍の個体・窓口の敵・上忍と首領の個体、敵軍の部隊と上忍・首領のデータ）がいる拠点は選ばない
 --   （#117 の仮採用）。交戦中は、敵軍の部隊が範囲の中にいるか（KyotenService.kogekiOf）、範囲の中の味方軍の部隊が交戦している
--- - 安全な拠点が無ければ、味方軍の本陣の退避側から出し、Config.luau の Stage 節の SaishutsugekiHogo 秒の保護を付ける
---   （DamageService.protect。攻撃・奥義・秘計の入力で外れる）。安全な拠点が無いことだけでは負けにしない
--- - 所有・つながり・安全は、出現し直す直前（周りの読み込みを待った後）に選び直す（PlayerService.spawnAt の resolve）
--- - 負けの決まり（兵力0、本陣の陥落と首領の撃破による戦闘のフェーズの終わり）を先に見る。退避側は味方軍の本陣があるときだけ
--- - 再出撃のたびに、出した拠点・決め方・外した拠点と理由を出力の [Saishutsugeki] の行に書き、窓口の DumpHeiryoku でも返す
+-- - 立たせる場所は足場を確かめる（#117 の PM判断 10/18。probeMen が光線で面を調べ、Saishutsugeki.ashibaOf が選ぶ）。
+--   真上から最初に当たる屋根・柵の上をそのまま使わず、傾き・頭上の空き・周りへ出られる向きを見る。立てない拠点は外す
+-- - 安全な拠点が無ければ、味方軍の本陣の退避地点の目印（HaichiService.getTaihiChiten）のうち安全で立てる地点、
+--   それも無ければ本陣の退避側（本陣の大きさで決まる）から出し、Config.luau の Stage 節の SaishutsugekiHogo 秒の保護を付ける
+--   （DamageService.protect。攻撃・奥義・秘計をサーバーが受け付けると外れる）。安全な拠点が無いことだけでは負けにしない
+-- - 所有・つながり・安全・足場は、出現し直す直前（周りの読み込みを待った後）に選び直す（PlayerService.spawnAtSpot の resolve）
+-- - 負けの決まり（兵力0、本陣の陥落と首領の撃破による戦闘のフェーズの終わり）を先に見る。退避は味方軍の本陣があるときだけ
+-- - 再出撃のたびに、出した拠点・決め方・外した拠点と退避地点と理由を出力の [Saishutsugeki] の行に書き、窓口の DumpHeiryoku でも返す
 --
 -- - 出撃（StageService.started）で兵力を Config.luau の Stage 節の Heiryoku に人数の倍率を掛けた数にし
 --   （ReplicatedStorage.Shared.PartySize。人数は出撃したときの人数で、途中で抜けても変えない）、
 --   workspace の Attribute の Heiryoku でクライアントへ複製する。ロビーのフェーズに戻ったら消す
 -- - 兵力が0の状態で出撃メンバーが倒れたら、再出撃させずに heiryokuZero で知らせる。
 --   負けにするのは勝敗の判定（ShohaiService）で、知らせた再開の終わりに決まる
--- - 拠点の中では、出撃した順に東西へ並べ、倒れた位置の方を向かせる。高さは地面に合わせる（PlayerService.spawnAt）
--- - 再出撃する拠点が無いとき（配置の構成の無いステージなど）は、出撃地点から出す。兵力は使う
--- - 兵力を使うのは、戦闘のフェーズで倒れ、戦闘のフェーズのうちに再出撃するとき。倒れた1回につき1回だけ使い、
---   出現し直しに失敗して呼び直されたときは使わない
+-- - 拠点の中では、出撃した順に東西へ並べ、倒れた位置の方を向かせる。高さは足場の面に合わせる
+-- - 再出撃する拠点が無いとき（配置の構成の無いステージなど）と、どこにも立てないときは、出撃地点から出す
+-- - 兵力は帳簿（Saishutsugeki.Chobo）で予約し、選んだ行き先に立たせられて、戦闘のフェーズのうちに出られたときだけ1使う
+--   （Saishutsugeki.fukki）。立たせられなければ予約を取り消して倒れた記録を残し、倒れたまま呼び直しを待つ。
+--   予約している間の兵力は、ほかの人の再出撃に使えない。同じ人の再出撃は1つずつ（busy）
 -- - 戦闘のフェーズの外で出現し直す出撃メンバーは、兵力を使わずに出撃地点から出す。
 --   兵力0で倒れた人も、負けが決まって戦闘のフェーズが終わったら、すぐに出撃地点から出す
 -- - ロビーのフェーズの人と、出撃したメンバーでない人（待機中の人）はロビーに出す。仲間による蘇生は無い
@@ -30,6 +34,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local PartySize = require(ReplicatedStorage.Shared.PartySize)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
@@ -38,6 +43,7 @@ local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local DamageService = require(script.Parent.DamageService)
 local EnemyService = require(script.Parent.EnemyService)
+local HaichiService = require(script.Parent.HaichiService)
 local HeitansenService = require(script.Parent.HeitansenService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
@@ -50,9 +56,14 @@ local SaishutsugekiService = {}
 
 -- Humanoid を待つ秒数の上限
 local HUMANOID_TIMEOUT = 10
+-- 足場を調べる面の数の上限と、周りへ出られるかを見る向きの数
+local MEN_MAX = 6
+local EXIT_DIRECTIONS = 8
+-- 面の上の空きを見る箱を、面から浮かせる高さ（スタッド。面の部品の厚みに当てない）
+local HEADROOM_GAP = 0.3
 
--- 兵力。出撃していないときは nil
-local heiryoku: number? = nil
+-- 兵力の帳簿。出撃していないときは nil。出撃するたびに作り直す（前のステージの途中の再出撃は前の帳簿を書き換える）
+local chobo: Saishutsugeki.Chobo? = nil
 -- 出撃したときの兵力（人数で増やした数）。出撃していないときは nil
 local initialHeiryoku: number? = nil
 -- このステージで兵力0で倒れたことを知らせたか
@@ -64,37 +75,42 @@ type Fall = {
 	phase: StagePhase.Phase,
 }
 
--- 倒れて、まだ出現し直していない人の記録
+-- 倒れて、まだ出現し直していない人の記録。立たせられたら消す（立たせられなければ、呼び直しで使う）
 local falls: { [Player]: Fall } = {}
 
 -- 兵力0で倒れ、負けが決まるのを待っている人。戦闘のフェーズが終わったら出現し直させる
 local zeroWaiting: { [Player]: boolean } = {}
 
+-- 再出撃の手順の最中の人（同じ人の再出撃を重ねない）
+local busy: { [Player]: boolean } = {}
+
 -- 出撃したプレイヤーの軍と、相手の軍
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
 local TEKI_GUN: Gun.Gun = Gun.opponentOf(PLAYER_GUN)
-
--- 再出撃の行き先。決め方と、立つ位置と向き（拠点が無ければ nil）
-type Ikisaki = {
-	decision: Saishutsugeki.Decision,
-	cframe: CFrame?,
-}
 
 -- 直近の再出撃の記録（窓口の DumpHeiryoku で返す）
 type Kiroku = {
 	kind: Saishutsugeki.Kind,
 	kyoten: string?,
-	excluded: { { id: string, reason: Saishutsugeki.KikenReason } },
+	taihi: string?,
+	-- 立つ場所が無く、出撃地点から出したか
+	shutsugeki: boolean,
+	excluded: { Saishutsugeki.Jogai },
+	taihiExcluded: { Saishutsugeki.Jogai },
 	hogo: boolean,
 	at: number,
 }
 local kirokus: { [Player]: Kiroku } = {}
 
--- 危険の理由の、出力に書く名前
-local KIKEN_LABELS: { [string]: string } = {
+-- 外した理由の、出力に書く名前
+local JOGAI_LABELS: { [string]: string } = {
 	Kosen = "交戦",
 	Kotai = "敵の個体",
 	Butai = "敵の部隊",
+	NoGround = "足場（地面なし）",
+	Slope = "足場（傾き）",
+	Headroom = "足場（頭上）",
+	NoExit = "足場（出口なし）",
 }
 
 local heiryokuZeroEvent = Instance.new("BindableEvent")
@@ -104,13 +120,24 @@ SaishutsugekiService.heiryokuZero = heiryokuZeroEvent.Event
 
 -- 兵力。出撃していないときは nil
 function SaishutsugekiService.getHeiryoku(): number?
-	return heiryoku
+	return if chobo then chobo.heiryoku else nil
 end
 
--- 兵力を書き換えてクライアントへ複製する。nil で消す
+-- 兵力をクライアントへ複製する
+local function publishHeiryoku()
+	workspace:SetAttribute(Saishutsugeki.HEIRYOKU_ATTRIBUTE, if chobo then chobo.heiryoku else nil)
+end
+
+-- 兵力を書き換えてクライアントへ複製する。nil で消す（予約は残す）
 function SaishutsugekiService.setHeiryoku(value: number?)
-	heiryoku = if value then math.max(math.floor(value), 0) else nil
-	workspace:SetAttribute(Saishutsugeki.HEIRYOKU_ATTRIBUTE, heiryoku)
+	if value == nil then
+		chobo = nil
+	elseif chobo then
+		chobo.heiryoku = math.max(math.floor(value), 0)
+	else
+		chobo = Saishutsugeki.newChobo(value)
+	end
+	publishHeiryoku()
 end
 
 -- 拠点で交戦しているか。敵軍の部隊が範囲の中にいるか、範囲の中の拠点の軍の部隊が交戦している
@@ -126,7 +153,7 @@ local function isKosen(id: string): boolean
 	return false
 end
 
--- 再出撃する拠点の候補（今の所属・つながり・交戦・範囲）
+-- 再出撃する拠点の候補（今の所属・つながり・交戦・範囲・目印の下の面の高さ）
 local function candidatesNow(): { Saishutsugeki.KyotenInput }
 	local candidates: { Saishutsugeki.KyotenInput } = {}
 	for _, kyoten in KyotenService.list() do
@@ -144,6 +171,7 @@ local function candidatesNow(): { Saishutsugeki.KyotenInput }
 				sizeX = if range then range.sizeX else nil,
 				sizeZ = if range then range.sizeZ else nil,
 				yaw = if range then range.yaw else nil,
+				y = KyotenService.bottomOf(kyoten.id),
 			})
 		end
 	end
@@ -183,85 +211,150 @@ local function tekiHonjinOf(): { x: number, z: number }?
 	return nil
 end
 
--- 再出撃の行き先。index は出撃した順、position は倒れた位置
-local function ikisakiOf(index: number, position: Vector3): Ikisaki
-	local candidates = candidatesNow()
-	local kiken = kikenNow()
-	local decision = Saishutsugeki.decide(candidates, PLAYER_GUN, position.X, position.Z, kiken)
-	local id = decision.kyoten
-	-- 高さは拠点の目印に合わせる（出現の前に周りを読み込ませる位置になる。足元は PlayerService.spawnAt が地面に合わせる）
-	local marker = if id then KyotenService.positionOf(id) else nil
-	if not id or not marker then
-		return { decision = decision, cframe = nil }
+-- 出撃しているステージの退避地点
+local function taihiChitenNow(): { Saishutsugeki.TaihiChitenInput }
+	local list: { Saishutsugeki.TaihiChitenInput } = {}
+	for _, taihi in HaichiService.getTaihiChiten() do
+		table.insert(list, {
+			id = taihi.id,
+			kyoten = taihi.kyoten,
+			x = taihi.position.X,
+			z = taihi.position.Z,
+			y = taihi.position.Y,
+			facingX = taihi.facing.X,
+			facingZ = taihi.facing.Z,
+		})
 	end
-	if decision.kind == "Taihi" then
-		for _, candidate in candidates do
-			if candidate.id == id then
-				local spot = Saishutsugeki.taihiOf(candidate, kiken, index, tekiHonjinOf())
-				local at = Vector3.new(spot.x, marker.Y, spot.z)
-				return {
-					decision = decision,
-					cframe = CFrame.lookAt(at, at + Vector3.new(spot.facingX, 0, spot.facingZ)),
-				}
-			end
+	return list
+end
+
+-- 高さ y の面から、周りへ歩いて出られる向きの数。向きごとに、段差より上に壁が無く、
+-- その先 SaishutsugekiAshibaExitDistance に段差の内の地面があれば出られる
+local function exitsAt(x: number, y: number, z: number, excluded: { Instance }): number
+	local stage = Config.Stage
+	local distance = stage.SaishutsugekiAshibaExitDistance
+	local step = stage.SaishutsugekiAshibaStep
+	local count = 0
+	for index = 0, EXIT_DIRECTIONS - 1 do
+		local angle = index * 2 * math.pi / EXIT_DIRECTIONS
+		local dx, dz = math.cos(angle) * distance, math.sin(angle) * distance
+		local wall = Ground.raycast(Vector3.new(x, y + step + 0.5, z), Vector3.new(dx, 0, dz), excluded, true)
+		if wall then
+			continue
+		end
+		local landing = Ground.raycast(
+			Vector3.new(x + dx, y + step + 0.5, z + dz),
+			Vector3.new(0, -(2 * step + 0.5), 0),
+			excluded,
+			true
+		)
+		if landing and math.abs(landing.Position.Y - y) <= step then
+			count += 1
 		end
 	end
-	local spot = Vector3.new(marker.X + Saishutsugeki.offsetOf(index), marker.Y, marker.Z)
-	local facing = Vector3.new(position.X - spot.X, 0, position.Z - spot.Z)
-	if facing.Magnitude < 1e-3 then
-		facing = Vector3.new(0, 0, -1)
+	return count
+end
+
+-- (x, z) の足場の面（真上から下へ順に）。面ごとに、傾き・面の上の体の大きさの空き・周りへ出られる向きを調べる
+local function probeMen(x: number, z: number): { Saishutsugeki.Men }
+	local stage = Config.Stage
+	local excluded = Ground.excludedOf()
+	local size =
+		Vector3.new(stage.SaishutsugekiAshibaWidth, stage.SaishutsugekiAshibaHeight, stage.SaishutsugekiAshibaWidth)
+	local list: { Saishutsugeki.Men } = {}
+	for _, hit in Ground.surfacesAt(x, z, MEN_MAX) do
+		local y = hit.Position.Y
+		table.insert(list, {
+			y = y,
+			normalY = hit.Normal.Y,
+			headroom = Ground.isClear(CFrame.new(x, y + HEADROOM_GAP + size.Y / 2, z), size, { hit.Instance }),
+			exits = exitsAt(x, y, z, excluded),
+		})
 	end
-	return { decision = decision, cframe = CFrame.lookAt(spot, spot + facing.Unit) }
+	return list
+end
+
+-- 今の戦場での再出撃の行き先。index は出撃した順、position は倒れた位置
+local function ikisakiNow(index: number, position: Vector3): Saishutsugeki.Ikisaki
+	return Saishutsugeki.ikisaki({
+		kyoten = candidatesNow(),
+		gun = PLAYER_GUN,
+		x = position.X,
+		z = position.Z,
+		kiken = kikenNow(),
+		index = index,
+		teki = tekiHonjinOf(),
+		taihiChiten = taihiChitenNow(),
+		probe = probeMen,
+	})
+end
+
+-- 行き先の立つ場所。立つ場所が無ければ出撃地点（足場は真上から探す）、それも無ければ nil
+local function spotOf(ikisaki: Saishutsugeki.Ikisaki?, shutsugekiChiten: CFrame?): PlayerService.Spot?
+	local spot = if ikisaki then ikisaki.spot else nil
+	if spot then
+		local at = Vector3.new(spot.x, spot.y, spot.z)
+		return { cframe = CFrame.lookAt(at, at + Vector3.new(spot.facingX, 0, spot.facingZ)), onGround = true }
+	end
+	if shutsugekiChiten then
+		return { cframe = shutsugekiChiten, onGround = false }
+	end
+	return nil
 end
 
 -- 外した拠点と理由を、出力に書く形にする
-local function describeExcluded(excluded: { { id: string, reason: Saishutsugeki.KikenReason } }): string
-	if #excluded == 0 then
+local function describeJogai(list: { Saishutsugeki.Jogai }): string
+	if #list == 0 then
 		return "なし"
 	end
 	local parts = {}
-	for _, item in excluded do
-		table.insert(parts, `{item.id}={KIKEN_LABELS[item.reason] or item.reason}`)
+	for _, item in list do
+		table.insert(parts, `{item.id}={JOGAI_LABELS[item.reason] or item.reason}`)
 	end
 	return table.concat(parts, "、")
 end
 
 -- 再出撃を記録し、出力に書く
-local function report(player: Player, ikisaki: Ikisaki, hogo: boolean)
-	local decision = ikisaki.decision
+local function report(player: Player, ikisaki: Saishutsugeki.Ikisaki, hogo: boolean)
+	local shutsugeki = ikisaki.spot == nil
 	kirokus[player] = {
-		kind = decision.kind,
-		kyoten = decision.kyoten,
-		excluded = decision.excluded,
+		kind = ikisaki.kind,
+		kyoten = ikisaki.kyoten,
+		taihi = ikisaki.taihi,
+		shutsugeki = shutsugeki,
+		excluded = ikisaki.excluded,
+		taihiExcluded = ikisaki.taihiExcluded,
 		hogo = hogo,
 		at = os.clock(),
 	}
-	local rest = `兵力 {heiryoku or 0}。外した拠点 {describeExcluded(decision.excluded)}`
-	if decision.kind == "Kyoten" then
-		print(`[Saishutsugeki] {player.Name} は {decision.kyoten} から再出撃した（{rest}）`)
-	elseif decision.kind == "Taihi" then
-		local seconds = if hogo then `保護 {Config.Stage.SaishutsugekiHogo} 秒` else "保護なし"
+	local rest = `兵力 {SaishutsugekiService.getHeiryoku() or 0}。外した拠点 {describeJogai(ikisaki.excluded)}`
+	if ikisaki.kind == "Taihi" then
+		rest ..= `。外した退避地点 {describeJogai(ikisaki.taihiExcluded)}`
+	end
+	local seconds = if hogo then `保護 {Config.Stage.SaishutsugekiHogo} 秒` else "保護なし"
+	if ikisaki.kind == "Kyoten" then
+		print(`[Saishutsugeki] {player.Name} は {ikisaki.kyoten} から再出撃した（{rest}）`)
+	elseif ikisaki.kind == "Taihi" and ikisaki.taihi then
 		print(
-			`[Saishutsugeki] {player.Name} は本陣 {decision.kyoten} の退避側から再出撃した（{seconds}、{rest}）`
+			`[Saishutsugeki] {player.Name} は本陣 {ikisaki.kyoten} の退避地点 {ikisaki.taihi} から再出撃した（{seconds}、{rest}）`
 		)
-	elseif decision.kind == "Kiken" then
+	elseif ikisaki.kind == "Taihi" and not shutsugeki then
+		print(
+			`[Saishutsugeki] {player.Name} は本陣 {ikisaki.kyoten} の退避側から再出撃した（{seconds}、{rest}）`
+		)
+	elseif ikisaki.kind == "Taihi" then
 		warn(
-			`[Saishutsugeki] {player.Name} は、安全な拠点も退避できる味方軍の本陣も無いので、危険な {decision.kyoten} から再出撃した（{rest}）`
+			`[Saishutsugeki] {player.Name} は、本陣 {ikisaki.kyoten} の退避地点にも退避側にも立てないので、出撃地点から出した（{seconds}、{rest}）`
+		)
+	elseif ikisaki.kind == "Kiken" then
+		warn(
+			`[Saishutsugeki] {player.Name} は、安全な拠点も退避できる味方軍の本陣も無いので、危険な {ikisaki.kyoten or "（立てる拠点なし）"} から再出撃した（{rest}）`
 		)
 	else
 		warn(
 			`[Saishutsugeki] {player.Name} は、再出撃する拠点が無いので出撃地点から出した（{rest}）`
 		)
 	end
-end
-
--- cframe があればそこに、無ければロビーに出現し直す。cframe に出現し直して立たせられたら true
-local function spawnAtOrLobby(player: Player, cframe: CFrame?, resolve: PlayerService.Resolve?): boolean
-	if cframe then
-		return PlayerService.spawnAt(player, cframe, nil, resolve)
-	end
-	PlayerService.spawnInLobby(player)
-	return false
 end
 
 -- 兵力0で倒れたら知らせる（1回のステージで1回だけ）。負けにするのは勝敗の判定（ShohaiService）
@@ -275,53 +368,81 @@ end
 
 -- 倒れた人を出現し直させる（PlayerService.setRespawner で登録する）
 local function respawn(player: Player)
-	-- 倒れた記録は1回だけ使う。出現し直しに失敗して呼び直されたときは記録が無いので、兵力を使わない
-	local fall = falls[player]
-	falls[player] = nil
-	local phase = StageService.getPhase()
+	if busy[player] then
+		return
+	end
 	local index = table.find(StageService.getMembers(), player)
-	if phase == "Lobby" or not index or PartyService.isWaiting(player) then
-		PlayerService.spawnInLobby(player)
-		return
-	end
 	local shutsugekiChiten = StageService.shutsugekiCFrameOf(player)
-	if phase ~= "Battle" then
-		spawnAtOrLobby(player, shutsugekiChiten)
-		return
-	end
-	if fall and fall.phase == "Battle" then
-		local ok, rest = Saishutsugeki.consume(heiryoku or 0)
-		if not ok then
-			-- 負けは勝敗の判定がこの再開の終わりに決める。決まって戦闘のフェーズが終わったら、
-			-- イベントシーンとリザルトに出られるよう、出撃地点から出す（onPhaseChanged）
-			zeroWaiting[player] = true
-			onHeiryokuZero(player)
-			return
-		end
-		SaishutsugekiService.setHeiryoku(rest)
-	end
+	local fall = falls[player]
 	local position = (if fall then fall.position else nil)
 		or (if shutsugekiChiten then shutsugekiChiten.Position else nil)
 		or Vector3.zero
-	local ikisaki = ikisakiOf(index, position)
-	-- 周りを読み込む間に戦場が変わるので、出現し直す直前に所有・つながり・安全を見直す。
-	-- その間に戦闘のフェーズが終わったら（負けが決まったなど）、出撃地点から出す
-	-- 保護と記録は、戦闘のフェーズのうちに選んだ行き先へ出現し直せたときだけ付ける
-	local battle = true
-	local placed = spawnAtOrLobby(player, ikisaki.cframe or shutsugekiChiten, function()
-		if StageService.getPhase() ~= "Battle" then
-			battle = false
-			return shutsugekiChiten
-		end
-		battle = true
-		ikisaki = ikisakiOf(index, position)
-		return ikisaki.cframe or shutsugekiChiten
-	end)
-	if not battle or not placed then
+	local current = chobo
+	busy[player] = true
+	local ok, kekka = pcall(
+		Saishutsugeki.fukki,
+		{
+			phase = StageService.getPhase,
+			member = index ~= nil and not PartyService.isWaiting(player),
+			-- 出撃していない（帳簿の無い）ときは、兵力を使う再出撃にしない
+			fall = if fall and current then { phase = fall.phase } else nil,
+			chobo = current or Saishutsugeki.newChobo(0),
+			choose = function(): Saishutsugeki.Ikisaki
+				return ikisakiNow(index or 1, position)
+			end,
+			spawn = function(ikisaki: Saishutsugeki.Ikisaki?, resolve: (() -> Saishutsugeki.Ikisaki?)?): boolean
+				local spot = spotOf(ikisaki, shutsugekiChiten)
+				if not spot then
+					PlayerService.spawnInLobby(player)
+					return false
+				end
+				local again: PlayerService.Resolve? = nil
+				if resolve then
+					again = function(): PlayerService.Spot?
+						return spotOf(resolve(), shutsugekiChiten)
+					end
+				end
+				return PlayerService.spawnAtSpot(player, spot, again)
+			end,
+			lobby = function()
+				PlayerService.spawnInLobby(player)
+			end,
+		} :: Saishutsugeki.FukkiDeps
+	)
+	busy[player] = nil
+	if not ok then
+		warn(`[Saishutsugeki] {player.Name} の再出撃でエラー: {kekka}`)
+		return
+	end
+	local result = kekka :: Saishutsugeki.FukkiKekka
+	if result.kind == "Zero" then
+		-- 負けは勝敗の判定がこの再開の終わりに決める。決まって戦闘のフェーズが終わったら、
+		-- イベントシーンとリザルトに出られるよう、出撃地点から出す（onPhaseChanged）
+		zeroWaiting[player] = true
+		onHeiryokuZero(player)
+		return
+	end
+	if not result.keepFall and falls[player] == fall then
+		falls[player] = nil
+	end
+	if result.consumed then
+		publishHeiryoku()
+	end
+	if result.kind ~= "Saishutsugeki" then
+		return
+	end
+	if not result.placed then
+		warn(
+			`[Saishutsugeki] {player.Name} を立たせられなかったので、兵力を使わずに呼び直しを待つ（兵力 {SaishutsugekiService.getHeiryoku() or 0}）`
+		)
+		return
+	end
+	local ikisaki = result.ikisaki
+	if not result.battle or not ikisaki then
 		return
 	end
 	local hogo = false
-	if ikisaki.decision.kind == "Taihi" then
+	if ikisaki.kind == "Taihi" then
 		hogo = DamageService.protect(player, Config.Stage.SaishutsugekiHogo)
 	end
 	report(player, ikisaki, hogo)
@@ -363,28 +484,131 @@ local function onPlayerAdded(player: Player)
 	end
 end
 
+local function round(value: number): number
+	return math.round(value * 10) / 10
+end
+
+-- 足場の確認用の部品を置くフォルダの名前と、柱と屋根の大きさ・高さ（スタッド）
+local ASHIBA_SHIKEN = "AshibaShiken"
+local HASHIRA_SIZE = Vector3.new(1.5, 8, 1.5)
+local YANE_SIZE = Vector3.new(30, 1, 30)
+local YANE_HEIGHT = 12
+local YANE_TILT = 25
+
+-- 足場の確認用に部品を置く点（target の退避地点か拠点の、出撃した順 order でずらした位置と中心）。見つからなければ nil
+local function ashibaShikenPoints(target: string, order: number): { Vector3 }?
+	local offset = Saishutsugeki.offsetOf(order)
+	local points: { Vector3 } = {}
+	for _, taihi in HaichiService.getTaihiChiten() do
+		if target == "All" or taihi.id == target then
+			local right = Vector3.new(-taihi.facing.Z, 0, taihi.facing.X)
+			table.insert(points, taihi.position + right * offset)
+			table.insert(points, taihi.position)
+		end
+	end
+	local center = KyotenService.centerOf(target)
+	if center then
+		local y = KyotenService.bottomOf(target) or 0
+		table.insert(points, Vector3.new(center.x + offset, y, center.z))
+		table.insert(points, Vector3.new(center.x, y, center.z))
+	end
+	return if #points > 0 then points else nil
+end
+
+-- 足場の確認用の部品を1つ置く
+local function ashibaShikenPart(name: string, size: Vector3, cframe: CFrame, parent: Instance)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = true
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = Color3.fromRGB(150, 90, 60)
+	part.Material = Enum.Material.Wood
+	part.Parent = parent
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"SetHeiryoku",
 		"<兵力>",
 		"出撃中の兵力を書き換える（確認用）",
 		function(value)
-			if heiryoku == nil then
+			if chobo == nil then
 				return `出撃していないので書き換えなかった（フェーズ {StageService.getPhase()}）`
 			end
 			SaishutsugekiService.setHeiryoku(DebugCommand.toNumber(value, "兵力"))
-			return `兵力を {heiryoku} にした`
+			return `兵力を {SaishutsugekiService.getHeiryoku()} にした`
+		end
+	)
+	DebugCommand.register(
+		"PlaceAshibaShiken",
+		"<退避地点 ID か拠点 ID か All> <Hashira|Yane|Nashi> [出撃した順]",
+		"足場の確認用に、退避地点（All はすべて）か拠点の立つ場所（出撃した順でずらした位置と中心。順の既定は 1）へ、"
+			.. "柱（上は周りへ下りられず、下は頭上が塞がる）か、高さ 12 の斜めの屋根を置く。Nashi で片づける"
+			.. "（workspace.AshibaShiken。テストプレイ中だけで保存しない）",
+		function(target, kind, order)
+			local folder = workspace:FindFirstChild(ASHIBA_SHIKEN)
+			if kind == "Nashi" then
+				if folder then
+					folder:Destroy()
+				end
+				return "足場の確認用の部品を片づけた"
+			end
+			if kind ~= "Hashira" and kind ~= "Yane" then
+				error("置くものは Hashira・Yane・Nashi のどれか", 0)
+			end
+			local points = ashibaShikenPoints(
+				tostring(target),
+				if order ~= nil then DebugCommand.toNumber(order, "出撃した順") else 1
+			)
+			if not points then
+				return `{tostring(target)} は出撃しているステージの退避地点にも拠点にも無い`
+			end
+			if not folder then
+				local created = Instance.new("Folder")
+				created.Name = ASHIBA_SHIKEN
+				created.Parent = workspace
+				folder = created
+			end
+			local parent = folder :: Instance
+			local placed = 0
+			for index, point in points do
+				local y = Ground.heightAt(point.X, point.Z) or point.Y
+				if kind == "Hashira" then
+					ashibaShikenPart(
+						"Hashira",
+						HASHIRA_SIZE,
+						CFrame.new(point.X, y + HASHIRA_SIZE.Y / 2, point.Z),
+						parent
+					)
+					placed += 1
+				elseif index % 2 == 0 then
+					-- 屋根は中心に1枚（ずらした位置も覆う）。南北に傾ける
+					ashibaShikenPart(
+						"Yane",
+						YANE_SIZE,
+						CFrame.new(point.X, y + YANE_HEIGHT, point.Z) * CFrame.Angles(math.rad(YANE_TILT), 0, 0),
+						parent
+					)
+					placed += 1
+				end
+			end
+			return `足場の確認用に {kind} を {placed} 個置いた（{tostring(target)}）`
 		end
 	)
 	DebugCommand.register(
 		"DumpHeiryoku",
 		"[プレイヤー名]",
-		"兵力を JSON で返す。プレイヤーを渡すと、今の位置で倒れたときの再出撃の行き先（kyoten・kind。kind は Kyoten・Taihi・Kiken・None）と"
-			.. "危険として外す拠点と理由（excluded。Kosen は交戦、Kotai は近くの敵の体、Butai は近くの敵の部隊）、"
+		"兵力を JSON で返す（yoyaku は再出撃を始めてまだ立たせていない人の予約）。プレイヤーを渡すと、今の位置で倒れたときの"
+			.. "再出撃の行き先（kyoten・kind。kind は Kyoten・Taihi・Kiken・None。taihi は使う退避地点、spot は立つ場所で、"
+			.. "無ければ出撃地点）と、外す拠点と退避地点と理由（excluded・taihiExcluded。Kosen は交戦、Kotai は近くの敵の体、"
+			.. "Butai は近くの敵の部隊、NoGround・Slope・Headroom・NoExit は足場）、"
 			.. "再出撃の保護の残りの秒数（hogo）、直近の再出撃（last。ago は再出撃してからの秒数）も添える",
 		function(name)
 			local result: { [string]: any } = {
-				heiryoku = heiryoku,
+				heiryoku = SaishutsugekiService.getHeiryoku(),
+				yoyaku = if chobo then chobo.yoyaku else nil,
 				initial = initialHeiryoku,
 				zero = zeroNotified,
 			}
@@ -393,18 +617,26 @@ local function registerDebugCommands()
 				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 				local index = table.find(StageService.getMembers(), player)
 				if root and index then
-					local decision = ikisakiOf(index, root.Position).decision
-					result.kyoten = decision.kyoten
-					result.kind = decision.kind
-					result.excluded = decision.excluded
+					local ikisaki = ikisakiNow(index, root.Position)
+					local spot = ikisaki.spot
+					result.kyoten = ikisaki.kyoten
+					result.kind = ikisaki.kind
+					result.taihi = ikisaki.taihi
+					result.spot = if spot then { round(spot.x), round(spot.y), round(spot.z) } else nil
+					result.excluded = ikisaki.excluded
+					result.taihiExcluded = ikisaki.taihiExcluded
 				end
 				result.hogo = math.round(DamageService.hogoLeft(player) * 100) / 100
+				result.busy = busy[player] == true
 				local kiroku = kirokus[player]
 				if kiroku then
 					result.last = {
 						kind = kiroku.kind,
 						kyoten = kiroku.kyoten,
+						taihi = kiroku.taihi,
+						shutsugeki = kiroku.shutsugeki,
 						excluded = kiroku.excluded,
+						taihiExcluded = kiroku.taihiExcluded,
 						hogo = kiroku.hogo,
 						ago = math.round((os.clock() - kiroku.at) * 10) / 10,
 					}
@@ -423,7 +655,9 @@ function SaishutsugekiService.start()
 		table.clear(zeroWaiting)
 		table.clear(kirokus)
 		initialHeiryoku = PartySize.heiryokuOf(Config.Stage.Heiryoku, info.partySize)
-		SaishutsugekiService.setHeiryoku(initialHeiryoku)
+		-- 前のステージの途中の再出撃は前の帳簿を書き換えるだけにし、今のステージの兵力と予約に混ぜない
+		chobo = Saishutsugeki.newChobo(initialHeiryoku)
+		publishHeiryoku()
 	end)
 	StageService.phaseChanged:Connect(onPhaseChanged)
 	Players.PlayerAdded:Connect(onPlayerAdded)
@@ -434,6 +668,7 @@ function SaishutsugekiService.start()
 		falls[player] = nil
 		zeroWaiting[player] = nil
 		kirokus[player] = nil
+		busy[player] = nil
 	end)
 	registerDebugCommands()
 end

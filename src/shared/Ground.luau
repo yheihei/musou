@@ -4,6 +4,8 @@
 -- キャラクター（Humanoid を持つモデル）と目印には当てない。
 -- 目印は CanQuery を false にして置くので光線は当たらないが、念のためタグ Mejirushi でも除く。
 -- 当たり判定のある見た目（秘計の落石の岩など）は CanQuery が効かないので、タグ NotGround（IGNORE_TAG）を付けて除く。
+-- 再出撃の足場の検査（#117）のために、真上から下へ並ぶ面の一覧（surfacesAt）と、箱の中に物が無いか（isClear）も返す。
+-- 足場の高さが分かっている場所には、その近くだけを探して立たせる（placeCharacterNear。上の屋根や柵に当てない）
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -90,21 +92,80 @@ function Ground.heightAt(x: number, z: number, fromY: number?, exclude: { Instan
 	return nil
 end
 
+-- Humanoid を持つモデルを、足が地面の高さ groundY に付く高さで (x, z) に置く
+local function placeOn(model: Model, x: number, groundY: number, z: number)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local root = model.PrimaryPart
+	if not humanoid or not root then
+		model:PivotTo(CFrame.new(x, groundY + model:GetExtentsSize().Y / 2, z))
+		return
+	end
+	-- R15 の HipHeight は HumanoidRootPart の下面から地面までの高さ
+	local rootY = groundY + humanoid.HipHeight + root.Size.Y / 2
+	model:PivotTo(CFrame.new(x, rootY, z) * model:GetPivot().Rotation)
+end
+
 -- Humanoid を持つモデルを、足が地面に付く高さで (x, z) に置く。地面が無ければ置かずに false を返す
 function Ground.placeCharacter(model: Model, x: number, z: number, fromY: number?): boolean
 	local groundY = Ground.heightAt(x, z, fromY)
 	if not groundY then
 		return false
 	end
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	local root = model.PrimaryPart
-	if not humanoid or not root then
-		model:PivotTo(CFrame.new(x, groundY + model:GetExtentsSize().Y / 2, z))
-		return true
+	placeOn(model, x, groundY, z)
+	return true
+end
+
+-- (x, z) の高さ y の近くの地面の高さ。y + above から下へ above + below の間を、当たり判定のある部品だけ探す。
+-- 無ければ nil（警告は出さない）
+function Ground.heightNear(x: number, z: number, y: number, above: number, below: number): number?
+	local result =
+		Ground.raycast(Vector3.new(x, y + above, z), Vector3.new(0, -(above + below), 0), Ground.excludedOf(), true)
+	return if result then result.Position.Y else nil
+end
+
+-- Humanoid を持つモデルを、高さ y の近くの地面（heightNear）に足が付く高さで (x, z) に置く。
+-- 足場を調べて高さが分かっている場所に立たせるときに使う（真上の屋根や柵の上に置かない）。地面が無ければ置かずに false
+function Ground.placeCharacterNear(model: Model, x: number, z: number, y: number, above: number, below: number): boolean
+	local groundY = Ground.heightNear(x, z, y, above, below)
+	if not groundY then
+		return false
 	end
-	-- R15 の HipHeight は HumanoidRootPart の下面から地面までの高さ
-	local rootY = groundY + humanoid.HipHeight + root.Size.Y / 2
-	model:PivotTo(CFrame.new(x, rootY, z) * model:GetPivot().Rotation)
+	placeOn(model, x, groundY, z)
+	return true
+end
+
+-- (x, z) の真上から下へ並ぶ面（上から順に最大 count 個）。当たり判定のある部品だけ数え、当たった部品を外して次を探す。
+-- 地形（Terrain）に当たったらそこで終わる
+function Ground.surfacesAt(x: number, z: number, count: number): { RaycastResult }
+	local excluded = Ground.excludedOf()
+	local results: { RaycastResult } = {}
+	for _ = 1, count do
+		local result = Ground.raycast(Vector3.new(x, RAY_TOP, z), Vector3.new(0, -RAY_LENGTH, 0), excluded, true)
+		if not result then
+			break
+		end
+		table.insert(results, result)
+		if result.Instance:IsA("Terrain") then
+			break
+		end
+		table.insert(excluded, result.Instance)
+	end
+	return results
+end
+
+-- cframe と size の箱の中に、当たり判定のある部品が無いか。excludedOf の部品・キャラクター・地形と、ignore は数えない
+function Ground.isClear(cframe: CFrame, size: Vector3, ignore: { Instance }?): boolean
+	local excluded = Ground.excludedOf(ignore)
+	table.insert(excluded, workspace.Terrain)
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = excluded
+	params.RespectCanCollide = true
+	for _, part in workspace:GetPartBoundsInBox(cframe, size, params) do
+		if not characterOf(part) then
+			return false
+		end
+	end
 	return true
 end
 

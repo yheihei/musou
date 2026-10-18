@@ -266,6 +266,12 @@ function KyotenService.positionOf(id: string): Vector3?
 	return if entry then entry.cframe.Position else nil
 end
 
+-- 拠点の目印の下の面の高さ（目印は地面の高さに合わせて置く。再出撃の足場を選ぶときの目安）。無ければ nil
+function KyotenService.bottomOf(id: string): number?
+	local entry = find(id)
+	return if entry then entry.cframe.Position.Y - entry.size.Y / 2 else nil
+end
+
 -- 拠点の範囲の水平の大きさと向き（北から時計回りの度）。出撃したステージの拠点に無ければ nil
 function KyotenService.rangeOf(id: string): { sizeX: number, sizeZ: number, yaw: number }?
 	local entry = find(id)

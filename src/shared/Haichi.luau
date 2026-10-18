@@ -54,6 +54,8 @@ export type TsunagariIchi = {
 export type RakusekiIchi = { id: string, kyotenA: string, kyotenB: string, x: number, z: number }
 -- 大火計地域。sizeX と sizeZ は範囲の大きさ
 export type DaikakeiIchi = { id: string, x: number, z: number, sizeX: number, sizeZ: number }
+-- 再出撃の退避地点。kyoten は退避先にする本陣の拠点 ID、facing は立つ向き（北から時計回りの度）
+export type TaihiIchi = { id: string, kyoten: string, x: number, z: number, facing: number }
 -- イベントシーンのカメラのショット。カメラの位置（y は地面からの高さ）と、見る先（lookY は地面からの高さ）
 export type ShotIchi = { x: number, y: number, z: number, lookX: number, lookY: number, lookZ: number }
 -- イベントシーンの役者の立ち位置と向き。facing は北から時計回りの度（北は z の -）
@@ -77,12 +79,17 @@ export type ShikenMejirushi = {
 	tsunagari: { TsunagariIchi },
 	rakusekiChiten: { RakusekiIchi },
 	daikakeiChiiki: { DaikakeiIchi },
+	-- 再出撃の退避地点（#117）。無ければ置かない
+	taihiChiten: { TaihiIchi }?,
 	-- シーン ID から引くイベントシーンの目印
 	eventScene: { [string]: EventSceneIchi }?,
 }
 
 -- プレースから読んだ落石地点の目印。Attribute の KyotenA・KyotenB が無ければ nil
 export type RakusekiMejirushi = { id: string, kyotenA: string?, kyotenB: string? }
+
+-- プレースから読んだ退避地点の目印。Attribute の Kyoten が無ければ nil
+export type TaihiMejirushi = { id: string, kyoten: string? }
 
 export type Haichi = {
 	stageId: string,
@@ -177,6 +184,13 @@ local definitions: { [string]: Haichi } = {
 			daikakeiChiiki = {
 				{ id = "D1", x = 0, z = -140, sizeX = 60, sizeZ = 80 },
 				{ id = "D2", x = 0, z = 180, sizeX = 100, sizeZ = 40 },
+			},
+			-- 味方軍の本陣の退避地点（#117）。本陣の範囲（南の縁は z 335）の南の外に、北を向けて置く。
+			-- 本陣の中心から T1 は 95、T2・T3 は 125 で、本陣の中まで攻め込んだ敵の体（危険の距離 80）からも外れる
+			taihiChiten = {
+				{ id = "T1", kyoten = "MikataHonjin", x = 0, z = 375, facing = 0 },
+				{ id = "T2", kyoten = "MikataHonjin", x = -110, z = 340, facing = 0 },
+				{ id = "T3", kyoten = "MikataHonjin", x = 110, z = 340, facing = 0 },
 			},
 			-- 試験用のシーン（EventScenes.luau の Shiken）。出撃地点（z = 112）の北で、ハヤテと1人目のプレイヤーが
 			-- 北を向いて並び、北から試験の上忍1が歩いてくる
@@ -307,6 +321,15 @@ local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, 
 	end
 	local _, daikakeiProblems = Haichi.checkDaikakeiChiiki(daikakeiIds)
 	table.move(daikakeiProblems, 1, #daikakeiProblems, #problems + 1, problems)
+	local taihi: { TaihiMejirushi } = {}
+	for _, chiten in mejirushi.taihiChiten or {} do
+		table.insert(taihi, { id = chiten.id, kyoten = chiten.kyoten })
+		if not inside(chiten.x, chiten.z, 0, 0) then
+			table.insert(problems, `退避地点 {chiten.id} が区画の範囲からはみ出す`)
+		end
+	end
+	local _, taihiProblems = Haichi.checkTaihiChiten(haichi, taihi)
+	table.move(taihiProblems, 1, #taihiProblems, #problems + 1, problems)
 	for sceneId, scene in mejirushi.eventScene or {} do
 		for name, shot in scene.camera do
 			if not inside(shot.x, shot.z, 0, 0) or not inside(shot.lookX, shot.lookZ, 0, 0) then
@@ -387,6 +410,39 @@ function Haichi.checkRakusekiChiten(haichi: Haichi, chiten: { RakusekiMejirushi 
 			ok = false
 		end
 		if ok then
+			usable[item.id] = true
+		end
+	end
+	return usable, problems
+end
+
+-- 退避地点の目印を確かめ、使える地点の ID と、問題を日本語の文で返す。
+-- ID の重複（2つ目からは使わない）、Attribute の Kyoten の欠け、構成に無い拠点、本陣でない拠点を見つける
+function Haichi.checkTaihiChiten(haichi: Haichi, chiten: { TaihiMejirushi }): ({ [string]: boolean }, { string })
+	local usable: { [string]: boolean } = {}
+	local problems: { string } = {}
+	local kyotenById: { [string]: Kyoten } = {}
+	for _, kyoten in haichi.kyoten do
+		kyotenById[kyoten.id] = kyoten
+	end
+	local seen: { [string]: boolean } = {}
+	for _, item in chiten do
+		if seen[item.id] then
+			table.insert(problems, `退避地点 {item.id} が2つある`)
+			continue
+		end
+		seen[item.id] = true
+		local id = item.kyoten
+		if not id then
+			table.insert(problems, `退避地点 {item.id} に Attribute の Kyoten が無い`)
+			continue
+		end
+		local kyoten = kyotenById[id]
+		if not kyoten then
+			table.insert(problems, `退避地点 {item.id} の拠点 {id} が無い`)
+		elseif not kyoten.honjin then
+			table.insert(problems, `退避地点 {item.id} の拠点 {id} は本陣でない`)
+		else
 			usable[item.id] = true
 		end
 	end

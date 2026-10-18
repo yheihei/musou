@@ -3,6 +3,8 @@
 -- Player の Attribute に持たせてクライアントへ自動で複製させる。出現時にキャラクターの能力値と仮の見た目を当て、
 -- 使うキャラクター（CharacterId）が変わったら出現し直す。
 -- 出撃では spawnAt が CharacterId を書いてから出撃地点に出現し直す（出現し直しは1回）。
+-- 再出撃は spawnAtSpot で、足場を調べた場所に、出現し直す前に地面を確かめてから出す（#117）。
+-- 立たせられたかは、地面に足が付く位置に置けたかで返す（地面が無ければ出現し直していても false）。
 -- spawnAt で立たせた体には、立たせた向きを Attribute の SpawnFacing に書く（クライアントがカメラを体の後ろへ戻す）。
 -- ロビーへ戻っても CharacterId は書き換えないので、見た目は最後に出撃したキャラクターのまま残る。
 -- 被弾による奥義ゲージの増加は DamageService の被ダメージの窓口が足す。
@@ -34,8 +36,16 @@ local STREAM_TIMEOUT = 5
 -- 出現し直す直前に選び直した位置が、これより離れていたらその周りも読み込ませる（スタッド）
 local RESTREAM_DISTANCE = 30
 
--- 出現し直す直前に、立たせる位置と向きを選び直す関数（nil を返すと最初の位置のまま）
-export type Resolve = () -> CFrame?
+-- 立たせる位置と向き。onGround なら cframe の高さが足場の高さ（再出撃の足場の検査で選んだ面）で、
+-- 地面はその上下 Stage 節の SaishutsugekiAshibaStep の間だけを探す（真上の屋根や柵の上に立たせない）。
+-- onGround でなければ、地面は真上から探す
+export type Spot = {
+	cframe: CFrame,
+	onGround: boolean?,
+}
+
+-- 出現し直す直前に、立たせる場所を選び直す関数（nil を返すと最初の場所のまま）
+export type Resolve = () -> Spot?
 
 -- 倒れた人を見回る間隔（秒）
 local DOWN_CHECK_INTERVAL = 0.5
@@ -170,15 +180,37 @@ local function streamAround(player: Player, position: Vector3)
 	end
 end
 
--- 出現し直して立たせられたら true（後から別の出現し直しが始まったとき、出現し直せなかったときは false）
+-- spot の地面の高さ。無ければ nil
+local function groundOf(spot: Spot): number?
+	local position = spot.cframe.Position
+	if spot.onGround then
+		local step = Config.Stage.SaishutsugekiAshibaStep
+		return Ground.heightNear(position.X, position.Z, position.Y, step, step)
+	end
+	return Ground.heightAt(position.X, position.Z)
+end
+
+-- 体を spot の地面に足が付く高さで置く。地面が無ければ置かずに false
+local function placeAtSpot(character: Model, spot: Spot): boolean
+	local position = spot.cframe.Position
+	if spot.onGround then
+		local step = Config.Stage.SaishutsugekiAshibaStep
+		return Ground.placeCharacterNear(character, position.X, position.Z, position.Y, step, step)
+	end
+	return Ground.placeCharacter(character, position.X, position.Z)
+end
+
+-- 出現し直して地面に立たせられたら true（後から別の出現し直しが始まったとき、出現し直せなかったとき、
+-- 地面が無かったときは false）。precheck なら、出現し直す前に地面を確かめ、無ければ出現し直さない
 local function spawnAtNow(
 	player: Player,
-	cframe: CFrame,
+	spot: Spot,
 	characterId: string?,
 	token: number,
-	resolve: Resolve?
+	resolve: Resolve?,
+	precheck: boolean
 ): boolean
-	streamAround(player, cframe.Position)
+	streamAround(player, spot.cframe.Position)
 	if not player.Parent or spawnTokens[player] ~= token then
 		return false
 	end
@@ -187,18 +219,25 @@ local function spawnAtNow(
 	-- （2回目は読み込みを待たない）
 	if resolve then
 		local again = resolve()
-		if again and (again.Position - cframe.Position).Magnitude > RESTREAM_DISTANCE then
-			streamAround(player, again.Position)
+		if again and (again.cframe.Position - spot.cframe.Position).Magnitude > RESTREAM_DISTANCE then
+			streamAround(player, again.cframe.Position)
 			if not player.Parent or spawnTokens[player] ~= token then
 				return false
 			end
 			again = resolve() or again
 		end
 		if again then
-			cframe = again
+			spot = again
 		end
 	end
+	local cframe = spot.cframe
 	local position = cframe.Position
+	if precheck and not groundOf(spot) then
+		warn(
+			`PlayerService: {player.Name} を立たせる地面が ({math.round(position.X)}, {math.round(position.Z)}) に無いので、出現し直さなかった`
+		)
+		return false
+	end
 	if characterId then
 		appliedCharacterIds[player] = characterId
 		player:SetAttribute("CharacterId", characterId)
@@ -224,26 +263,47 @@ local function spawnAtNow(
 	local flat = Vector3.new(look.X, 0, look.Z)
 	local facing = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
 	character:PivotTo(CFrame.lookAt(position, position + facing))
-	Ground.placeCharacter(character, position.X, position.Z)
 	-- クライアントは、この向きでカメラを体の後ろへ戻す（SpawnCameraController）
 	character:SetAttribute(SPAWN_FACING_ATTRIBUTE, facing)
+	if not placeAtSpot(character, spot) then
+		warn(
+			`PlayerService: {player.Name} を ({math.round(position.X)}, {math.round(position.Z)}) の地面に立たせられなかった`
+		)
+		return false
+	end
 	return true
 end
 
--- 出現し直して、cframe の位置に cframe の向き（水平の成分）で立たせる。高さは地面に合わせる。
--- characterId を渡すと、使うキャラクターをそれに変えてから出現し直す。
--- StreamingEnabled なので、先に出現位置の周りをクライアントへ読み込ませる。出現し直すまで待つ。
--- resolve を渡すと、読み込みを待った後、出現し直す直前に呼び、返した位置と向きに立たせる（nil ならそのまま）。
--- 出現し直して立たせられたら true を返す
-function PlayerService.spawnAt(player: Player, cframe: CFrame, characterId: string?, resolve: Resolve?): boolean
+local function spawnWith(
+	player: Player,
+	spot: Spot,
+	characterId: string?,
+	resolve: Resolve?,
+	precheck: boolean
+): boolean
 	local token = beginSpawn(player)
-	local ok, placed = pcall(spawnAtNow, player, cframe, characterId, token, resolve)
+	local ok, placed = pcall(spawnAtNow, player, spot, characterId, token, resolve, precheck)
 	endSpawn(player, token)
 	if not ok then
 		warn(`PlayerService: {player.Name} を出現し直せなかった: {placed}`)
 		return false
 	end
 	return placed == true
+end
+
+-- 出現し直して、cframe の位置に cframe の向き（水平の成分）で立たせる。高さは地面（真上から探す）に合わせる。
+-- characterId を渡すと、使うキャラクターをそれに変えてから出現し直す。
+-- StreamingEnabled なので、先に出現位置の周りをクライアントへ読み込ませる。出現し直すまで待つ。
+-- 出現し直して地面に立たせられたら true を返す（地面が無ければ、出現し直していても false）
+function PlayerService.spawnAt(player: Player, cframe: CFrame, characterId: string?): boolean
+	return spawnWith(player, { cframe = cframe }, characterId, nil, false)
+end
+
+-- 再出撃で、spot に立たせる。spawnAt と違い、出現し直す前に地面を確かめ、無ければ出現し直さずに false を返す
+-- （倒れたままにして、呼び直しを待つ）。resolve を渡すと、読み込みを待った後、出現し直す直前に呼び、
+-- 返した場所に立たせる（nil ならそのまま）。出現し直して地面に立たせられたら true
+function PlayerService.spawnAtSpot(player: Player, spot: Spot, resolve: Resolve?): boolean
+	return spawnWith(player, spot, nil, resolve, true)
 end
 
 -- ロビーの SpawnLocation に出現し直す。出現し直すまで待つ

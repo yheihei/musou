@@ -7,6 +7,8 @@
 --   上忍と首領は useByJonin（敵軍の秘計の判断。HikeiHandanService）から使う
 -- - 確かめる順は、戦闘のフェーズ、発動者が倒れていないか、枚の持ち込み、使用済み、処理の登録
 -- - 処理が効果を出せなかった枚（対象が無いなど）は未使用のまま残す。処理のエラーも未使用のまま警告にする
+-- - プレイヤーの枚は、確かめが通ったら処理の前に ActionService.beginOffense を呼ぶ（再出撃の保護を効果より先に外す）。
+--   処理が効果を出せなければ、外した保護を戻す
 -- - 発動したら使用済みにし、発動者の位置で、発動者の軍が得をする士気の出来事を知らせる（ShikiService）
 -- - 効果は処理が addEffect で足す。期限切れは Config.luau の Hikei 節の TickInterval ごとに確かめ、
 --   処理の finish を効果ごとに1回呼ぶ。打ち消し（dispelKyoka）とステージの終わりでも1回呼ぶ
@@ -329,11 +331,17 @@ local function use(user: User, slot: number): (boolean, string?, Hikei.UseFailur
 		position = position,
 		now = HikeiService.now(),
 	}
+	-- プレイヤーが使うときは、効果より先に再出撃の保護を外す（守られたまま攻撃させない）。
+	-- 対象が無いなどで発動できなければ、保護を戻す（出せなかった秘計では保護を失わない。#117 の PM判断 10/18）
+	local restore = if user.player then ActionService.beginOffense(user.player, "Hikei") else nil
 	local ok, activated, activateFailure = pcall(handler.activate, context)
 	if not ok then
 		warn(`HikeiService: {id} を発動できなかった: {activated}`)
 	end
 	if not ok or not activated then
+		if restore then
+			restore()
+		end
 		local reason: Hikei.UseFailure = if ok and activateFailure then activateFailure else "NoTarget"
 		failedEvent:Fire(user.id, id, reason)
 		return false, id, reason

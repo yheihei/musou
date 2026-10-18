@@ -14,6 +14,8 @@
 --   出撃したときに出撃したステージの区画の目印だけを読み、参照する拠点とつながりを構成と突き合わせて警告を出す。
 --   使えない地点（ID の重複、無い拠点、結ばれていない区間）は読み込まない。目印は透明にし、当たり判定・接触・空間クエリから外す
 -- - 秘計の発動者から Config.luau の距離（Hikei 節の TargetRange）以内で一番近い落石地点と大火計地域を返す
+-- - 再出撃の退避地点（<区画>.Mejirushi.TaihiChiten。#117）も目印だけで完結させ、出撃したときに読む。
+--   Attribute の Kyoten が本陣を指す地点だけ使う（Haichi.checkTaihiChiten）。パーツの位置と向きが立つ場所と向き
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -70,6 +72,22 @@ export type LoadedDaikakei = {
 	size: Vector3,
 }
 
+export type LoadedTaihi = {
+	id: string,
+	-- 退避先にする本陣の拠点 ID
+	kyoten: string,
+	-- 目印の位置と向き。高さは目印の下の面（地面）
+	position: Vector3,
+	facing: Vector3,
+}
+
+export type LoadedTaihiChiten = {
+	stageId: string,
+	taihi: { LoadedTaihi },
+	-- 使えない地点（警告に出したもの）
+	warnings: { string },
+}
+
 export type LoadedHikeiMejirushi = {
 	stageId: string,
 	rakuseki: { LoadedRakuseki },
@@ -107,9 +125,14 @@ local YAKUSHA_COLOR = Color3.fromRGB(240, 240, 120)
 -- 試験用ステージの出撃地点の目印の大きさ（プレースの出撃地点と同じ。スタッド）
 local SHUTSUGEKI_SIZE = Vector3.new(4, 1, 4)
 local SHUTSUGEKI_COLOR = Color3.fromRGB(120, 230, 120)
+-- 試験用ステージの退避地点の目印の大きさ（スタッド）と色
+local TAIHI_SIZE = Vector3.new(4, 1, 4)
+local TAIHI_COLOR = Color3.fromRGB(120, 200, 255)
 
 -- 出撃しているステージの落石地点と大火計地域。ロビーでは nil
 local currentHikei: LoadedHikeiMejirushi? = nil
+-- 出撃しているステージの退避地点。ロビーでは nil
+local currentTaihi: LoadedTaihiChiten? = nil
 
 local function makeMarker(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -164,6 +187,7 @@ function HaichiService.placeShikenMejirushi(stageId: string): boolean
 			Mejirushi.TSUNAGARI,
 			Mejirushi.RAKUSEKI_CHITEN,
 			Mejirushi.DAIKAKEI_CHIIKI,
+			Mejirushi.TAIHI_CHITEN,
 			Mejirushi.EVENT_SCENE,
 		}
 	do
@@ -255,6 +279,20 @@ function HaichiService.placeShikenMejirushi(stageId: string): boolean
 			daikakeiFolder
 		)
 	end
+	local taihiFolder = Instance.new("Folder")
+	taihiFolder.Name = Mejirushi.TAIHI_CHITEN
+	for _, chiten in mejirushi.taihiChiten or {} do
+		local standing = groundPoint(center, chiten.x, chiten.z) + Vector3.new(0, TAIHI_SIZE.Y / 2, 0)
+		local facingX, facingZ = Haichi.facingOf(chiten.facing)
+		local part = makeMarker(
+			chiten.id,
+			TAIHI_SIZE,
+			CFrame.lookAt(standing, standing + Vector3.new(facingX, 0, facingZ)),
+			TAIHI_COLOR,
+			taihiFolder
+		)
+		part:SetAttribute(Mejirushi.TAIHI_KYOTEN, chiten.kyoten)
+	end
 	local eventSceneFolder = Instance.new("Folder")
 	eventSceneFolder.Name = Mejirushi.EVENT_SCENE
 	for sceneId, scene in mejirushi.eventScene or {} do
@@ -288,6 +326,7 @@ function HaichiService.placeShikenMejirushi(stageId: string): boolean
 	tsunagariFolder.Parent = folder
 	rakusekiFolder.Parent = folder
 	daikakeiFolder.Parent = folder
+	taihiFolder.Parent = folder
 	eventSceneFolder.Parent = folder
 	if shutsugekiFolder then
 		shutsugekiFolder.Parent = folder
@@ -389,6 +428,56 @@ end
 -- 出撃しているステージの落石地点と大火計地域。ロビーでは nil
 function HaichiService.getHikeiMejirushi(): LoadedHikeiMejirushi?
 	return currentHikei
+end
+
+-- ステージの退避地点を、出撃したステージの区画の目印だけから読み込む。構成と突き合わせて使えない地点は外し、
+-- 警告を出す。構成か区画が無いステージでは nil（警告は出さない）
+function HaichiService.loadTaihiChiten(stageId: string): LoadedTaihiChiten?
+	local stage = Stages.get(stageId)
+	local haichi = Haichi.get(stageId)
+	if not stage or not haichi then
+		return nil
+	end
+	local folder = KukakuService.mejirushiOf(stage.kukaku)
+	if not folder then
+		return nil
+	end
+	if haichi.shikenMejirushi and not folder:FindFirstChild(Mejirushi.TAIHI_CHITEN) then
+		HaichiService.placeShikenMejirushi(stageId)
+	end
+	local loaded: LoadedTaihiChiten = { stageId = stageId, taihi = {}, warnings = {} }
+	local parts = markerParts(folder:FindFirstChild(Mejirushi.TAIHI_CHITEN))
+	local marks: { Haichi.TaihiMejirushi } = {}
+	for _, part in parts do
+		settleMarker(part)
+		local kyoten = part:GetAttribute(Mejirushi.TAIHI_KYOTEN)
+		table.insert(marks, { id = part.Name, kyoten = if type(kyoten) == "string" then kyoten else nil })
+	end
+	local usable, problems = Haichi.checkTaihiChiten(haichi, marks)
+	for index, mark in marks do
+		if usable[mark.id] then
+			usable[mark.id] = nil
+			local part = parts[index]
+			local look = part.CFrame.LookVector
+			local flat = Vector3.new(look.X, 0, look.Z)
+			table.insert(loaded.taihi, {
+				id = mark.id,
+				kyoten = mark.kyoten :: string,
+				position = part.Position - Vector3.new(0, part.Size.Y / 2, 0),
+				facing = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1),
+			})
+		end
+	end
+	for _, message in problems do
+		table.insert(loaded.warnings, message)
+		warn(`HaichiService: ステージ {stageId} の退避地点の目印: {message}`)
+	end
+	return loaded
+end
+
+-- 出撃しているステージの退避地点。ロビーでは空
+function HaichiService.getTaihiChiten(): { LoadedTaihi }
+	return if currentTaihi then currentTaihi.taihi else {}
 end
 
 -- 出撃しているステージの落石地点のうち、position から距離の上限（Config.luau の Hikei 節の TargetRange.Rakuseki）以内で
@@ -694,9 +783,31 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"DumpTaihiChiten",
+		"[ステージ ID]",
+		"再出撃の退避地点（id・kyoten・目印の下の面の位置 position・向き facing）と使えない地点の警告を JSON で返す"
+			.. "（ステージ ID を省くと、出撃しているステージの読み込み済みのもの）",
+		function(stageId)
+			local loaded = if type(stageId) == "string" then HaichiService.loadTaihiChiten(stageId) else currentTaihi
+			if not loaded then
+				return "退避地点を読み込めなかった（出撃していないか、配置の構成が無い）"
+			end
+			local list = {}
+			for _, taihi in loaded.taihi do
+				table.insert(list, {
+					id = taihi.id,
+					kyoten = taihi.kyoten,
+					position = { round(taihi.position.X), round(taihi.position.Y), round(taihi.position.Z) },
+					facing = { round(taihi.facing.X), round(taihi.facing.Z) },
+				})
+			end
+			return HttpService:JSONEncode({ stageId = loaded.stageId, taihi = list, warnings = loaded.warnings })
+		end
+	)
+	DebugCommand.register(
 		"PlaceShikenMejirushi",
 		"[ステージ ID]",
-		"試験用ステージの拠点・つながり・落石地点・大火計地域・イベントシーン・出撃地点の目印を、構成の位置からテストプレイ中だけ作り直す（既定は Test）",
+		"試験用ステージの拠点・つながり・落石地点・大火計地域・退避地点・イベントシーン・出撃地点の目印を、構成の位置からテストプレイ中だけ作り直す（既定は Test）",
 		function(stageId)
 			local id = if type(stageId) == "string" then stageId else "Test"
 			if not HaichiService.placeShikenMejirushi(id) then
@@ -733,10 +844,12 @@ function HaichiService.start()
 	-- 出撃したステージの区画の落石地点と大火計地域を読み、ロビーへ戻ったら手放す
 	StageService.started:Connect(function(info: StageService.StartInfo)
 		currentHikei = HaichiService.loadHikeiMejirushi(info.stageId)
+		currentTaihi = HaichiService.loadTaihiChiten(info.stageId)
 	end)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then
 			currentHikei = nil
+			currentTaihi = nil
 		end
 	end)
 end
