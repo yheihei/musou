@@ -33,10 +33,13 @@
 --   倒したプレイヤーの救援数を足す（PlayerService.addKyuensu）
 -- - 耐久が変わると taikyuChanged、制圧すると seiatsu で知らせる
 -- - 耐久を書き換える前（制圧の前）に、addTaikyuListener で登録した関数を呼ぶ（秘計の爆破罠）
--- - 窓口の ShowKyoten で、拠点の範囲に軍の色の板と、拠点 ID と耐久を出す（確認用）。
+-- - 窓口の ShowKyoten で、拠点の範囲に軍の色の板と、拠点の名前（Haichi.luau の name。無ければ拠点 ID）と耐久を出す（確認用）。
 --   建物の無い区画のステージ（Stages.luau の kyotenBan）では、出撃したときから出す（拠点を見て分かるように。#117）
+-- - 出撃している間、区画の装飾のうちタグ KyotenIro の部品（旗など。Attribute の Kyoten が拠点 ID）を、
+--   その拠点の今の所属の軍の色で塗る。制圧したら塗り直す（#179）
 -- - 窓口の WarpToKyoten で、プレイヤーを拠点の中心へ移す（秘計の確認用）
 
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -57,15 +60,18 @@ local ButaiService = require(script.Parent.ButaiService)
 local EnemyService = require(script.Parent.EnemyService)
 local HaichiService = require(script.Parent.HaichiService)
 local JoninService = require(script.Parent.JoninService)
+local KukakuService = require(script.Parent.KukakuService)
 local PlayerService = require(script.Parent.PlayerService)
 local ShikiService = require(script.Parent.ShikiService)
 local StageService = require(script.Parent.StageService)
 
--- 戦場の拠点。計算の状態に、範囲（拠点の目印のパーツの中心・向き・大きさ）を添える
+-- 戦場の拠点。計算の状態に、範囲（拠点の目印のパーツの中心・向き・大きさ）と、板に出す名前を添える
 type Entry = {
 	state: Kyoten.Kyoten,
 	cframe: CFrame,
 	size: Vector3,
+	-- 配置の構成の拠点の名前（Haichi.luau の name）。無ければ拠点 ID を出す
+	name: string?,
 }
 
 local KyotenService = {}
@@ -92,6 +98,8 @@ local hojuButai: { [string]: string } = {}
 local hojuElapsed: { [string]: number } = {}
 local folder: Folder
 local markerFolder: Folder? = nil
+-- 出撃したステージの区画のフォルダ（拠点の所属の色で塗る装飾を探す）。ロビーでは nil
+local stageKukaku: Instance? = nil
 -- 出撃したステージが拠点の板を出すステージか（Stages.luau の kyotenBan）
 local stageBan = false
 local showMarkers = false
@@ -141,7 +149,7 @@ local function labelOf(entry: Entry): string
 	local state = entry.state
 	local koritsu = koritsuOf(state.id)
 	local suffix = if koritsu then " 孤立" else ""
-	return `{state.id} {Kyoten.displayTaikyu(state.taikyu)}/{Kyoten.maxTaikyu(state.honjin)}{suffix}`
+	return `{entry.name or state.id} {Kyoten.displayTaikyu(state.taikyu)}/{Kyoten.maxTaikyu(state.honjin)}{suffix}`
 end
 
 local function updateMarker(entry: Entry)
@@ -215,6 +223,19 @@ local function publish(entry: Entry)
 	config:SetAttribute("NeverIsolated", neverIsolated)
 	if markerFolder then
 		updateMarker(entry)
+	end
+	-- 区画の装飾のうち、この拠点の所属の色で塗る部品（旗など）を今の軍の色にする
+	local kukaku = stageKukaku
+	if kukaku then
+		for _, part in CollectionService:GetTagged(Mejirushi.KYOTEN_IRO) do
+			if
+				part:IsA("BasePart")
+				and part:GetAttribute(Mejirushi.KYOTEN_IRO_KYOTEN) == state.id
+				and part:IsDescendantOf(kukaku)
+			then
+				part.Color = Colors.Gun[state.gun]
+			end
+		end
 	end
 end
 
@@ -604,6 +625,7 @@ local function clear()
 	table.clear(hojuElapsed)
 	haichi = nil
 	stageBan = false
+	stageKukaku = nil
 	folder:ClearAllChildren()
 	local container = markerFolder
 	if container then
@@ -625,11 +647,20 @@ local function onStarted(info: StageService.StartInfo)
 		return
 	end
 	haichi = loaded
+	local stage = Stages.get(info.stageId)
+	stageKukaku = if stage then KukakuService.get(stage.kukaku) else nil
+	local names: { [string]: string } = {}
+	for _, kyoten in (Haichi.get(info.stageId) :: Haichi.Haichi).kyoten do
+		if kyoten.name then
+			names[kyoten.id] = kyoten.name
+		end
+	end
 	for _, kyoten in loaded.kyoten do
 		local entry: Entry = {
 			state = Kyoten.new(kyoten.id, kyoten.honjin, kyoten.gun),
 			cframe = kyoten.cframe,
 			size = kyoten.size,
+			name = names[kyoten.id],
 		}
 		table.insert(entries, entry)
 		hojuElapsed[kyoten.id] = 0
@@ -642,7 +673,6 @@ local function onStarted(info: StageService.StartInfo)
 		end
 	end
 	-- 建物の無い区画のステージでは、拠点の範囲を板で見せる
-	local stage = Stages.get(info.stageId)
 	stageBan = stage ~= nil and stage.kyotenBan == true
 	if stageBan or showMarkers then
 		showMarkerFolder()

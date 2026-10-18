@@ -58,13 +58,16 @@ local definitions: { [string]: Stage } = {
 		order = 1,
 		next = nil,
 		tekigun = "Fuma",
+		-- 仮版（#179）は試験用ステージの首領と上忍を流用する。人選の確定（#14）で正式な首領と NPC に替える
 		shuryo = {
 			mikatagun = "Hayate",
-			tekigun = nil,
+			tekigun = "ShikenShuryo",
 		},
-		npcs = {},
+		npcs = { "ShikenJonin1", "ShikenJonin2", "ShikenJonin3" },
 		kukaku = "Iga1",
 		eventScenes = {},
+		-- 仮版の区画は平らな床と最小の装飾だけなので、拠点の範囲を板で見せる（建物ができたら外す）
+		kyotenBan = true,
 	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する

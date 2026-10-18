@@ -20,6 +20,8 @@ export type Kyoten = {
 	honjin: boolean,
 	-- 開始時の所属の軍
 	gun: Gun.Gun,
+	-- 拠点の板（Stages.luau の kyotenBan）に出す名前。省くと拠点 ID
+	name: string?,
 }
 
 export type Tsunagari = {
@@ -107,6 +109,46 @@ local Haichi = {}
 Haichi.hoshinList = { "Koryaku", "Boei", "Kyuen" } :: { Hoshin }
 
 local definitions: { [string]: Haichi } = {
+	-- 伊賀第1ステージの仮版（#179）。正式な地形・人選（#37・#14）の前に、平らな床の区画で出撃から勝利まで通すための構成。
+	-- 両軍に本陣1つと通常拠点3つ（計8）を置き、開始時に両軍の兵站線はすべてつながる。拠点の位置と道筋は配置図
+	-- （docs/map/iga-1.md の「仮版」）に沿って、プレースの目印（tools/place/iga1_kari.luau で置く）に持つ。
+	-- 配役は試験用ステージの上忍と首領を流用する（人選の確定ではない）。敵軍は峠のふもとに攻略と防衛の上忍を置き、
+	-- 崖下と川上と本陣は上忍のいない守備で守る。味方軍は門前から攻め上がる1部隊と本陣の守備だけで、
+	-- 通常拠点の守備は補充（Kyoten 節の Shubi）で増える。秘計の持ち込みは #135 で決めるので、まだ持たせない
+	Iga1 = {
+		stageId = "Iga1",
+		kyoten = {
+			{ id = "IgaHonjin", honjin = true, gun = "Mikatagun", name = "伊賀の本陣" },
+			{ id = "Monzen", honjin = false, gun = "Mikatagun", name = "門前" },
+			{ id = "Chikurin", honjin = false, gun = "Mikatagun", name = "竹林" },
+			{ id = "Kawabe", honjin = false, gun = "Mikatagun", name = "川辺" },
+			{ id = "Fumoto", honjin = false, gun = "Tekigun", name = "峠のふもと" },
+			{ id = "Gakeshita", honjin = false, gun = "Tekigun", name = "崖下" },
+			{ id = "Kawakami", honjin = false, gun = "Tekigun", name = "川上" },
+			{ id = "FumaHonjin", honjin = true, gun = "Tekigun", name = "風魔の本陣" },
+		},
+		tsunagari = {
+			{ kyotenA = "IgaHonjin", kyotenB = "Monzen" },
+			{ kyotenA = "Monzen", kyotenB = "Chikurin" },
+			{ kyotenA = "Monzen", kyotenB = "Kawabe" },
+			{ kyotenA = "Chikurin", kyotenB = "Fumoto" },
+			{ kyotenA = "Kawabe", kyotenB = "Fumoto" },
+			{ kyotenA = "Chikurin", kyotenB = "Gakeshita" },
+			{ kyotenA = "Kawabe", kyotenB = "Kawakami" },
+			{ kyotenA = "Fumoto", kyotenB = "FumaHonjin" },
+			{ kyotenA = "Gakeshita", kyotenB = "FumaHonjin" },
+			{ kyotenA = "Kawakami", kyotenB = "FumaHonjin" },
+		},
+		butai = {
+			{ id = "Mikata1", gun = "Mikatagun", jonin = "ShikenJonin3", hoshin = "Koryaku", kyoten = "Monzen" },
+			{ id = "Mikata2", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "IgaHonjin" },
+			{ id = "Teki1", gun = "Tekigun", jonin = "ShikenJonin1", hoshin = "Koryaku", kyoten = "Fumoto" },
+			{ id = "Teki2", gun = "Tekigun", jonin = "ShikenJonin2", hoshin = "Boei", kyoten = "Fumoto" },
+			{ id = "Teki3", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "FumaHonjin" },
+			{ id = "Teki4", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Gakeshita" },
+			{ id = "Teki5", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Kawakami" },
+		},
+	},
 	-- 試験用ステージ。南に味方軍の本陣、北に敵軍の本陣を置き、中央・東・西に通常拠点を置く。
 	-- 東は中央とだけつながるので、中央を制圧すると敵軍の東が孤立する
 	Test = {

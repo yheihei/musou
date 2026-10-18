@@ -1199,6 +1199,15 @@ local SNAPSHOT = {
 		MoveInterval = 0.5,
 		JoninGekihaShiki = 15,
 		Heisu = {
+			Iga1 = {
+				Mikata1 = 30,
+				Mikata2 = 40,
+				Teki1 = 30,
+				Teki2 = 30,
+				Teki3 = 40,
+				Teki4 = 30,
+				Teki5 = 30,
+			},
 			Test = {
 				Mikata1 = 30,
 				Mikata2 = 40,

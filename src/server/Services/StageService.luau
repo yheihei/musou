@@ -17,6 +17,7 @@
 -- - 出撃すると、出撃するメンバーの撃破数と奥義ゲージを出撃したときの値に戻す
 -- - 人数による調整に使う人数は、出撃したときのメンバーの数。途中で抜けても変えない。
 --   窓口の SetPartySize で、次の出撃から使う人数を上書きできる（確認用）
+-- - 配置の構成があっても、プレースの区画に拠点の目印が無いステージへは出撃させない（準備中として断る。#179）
 -- - 倒れた人の再出撃は SaishutsugekiService が行う。出撃したメンバーの出撃地点は shutsugekiCFrameOf で引く
 -- - finish で勝敗と理由を受け、終了のイベントシーンの後に、出撃して残っているメンバーに StageResult を送る。
 --   受け付けるのは戦闘のフェーズの間の最初の1回だけ。時間切れはここで決め、ほかの勝敗は ShohaiService が判定して呼ぶ
@@ -39,6 +40,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
+local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -365,6 +367,15 @@ function StageService.shutsugeki(player: Player, stageOverride: string?, startSc
 	local chiten = KukakuService.shutsugekiChiten(stage.kukaku)
 	if #chiten == 0 then
 		return "KukakuMissing"
+	end
+	-- 配置の構成があっても、プレースに拠点の目印が1つも無ければ、敵も拠点も無い戦場になる。準備中として断る
+	-- （試験用ステージの目印はサーバーが作るので見ない。#179）
+	local haichi = Haichi.get(stage.id)
+	if haichi and not haichi.shikenMejirushi and KukakuService.kyotenMejirushiCount(stage.kukaku) == 0 then
+		warn(
+			`StageService: 区画 {stage.kukaku} に拠点の目印が無いので、{stage.id} への出撃を断った（伊賀第1ステージの仮版は tools/place/iga1_kari.luau で置く）`
+		)
+		return "StageNotReady"
 	end
 	if #members == 0 or not transition("Shutsugeki") then
 		return "NotLobby"

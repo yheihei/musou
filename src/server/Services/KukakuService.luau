@@ -118,6 +118,21 @@ function KukakuService.shutsugekiChiten(name: string): { ShutsugekiChiten }
 	return result
 end
 
+-- 区画の拠点の目印（<区画>.Mejirushi.Kyoten の下のパーツ）の数。区画か目印のフォルダが無ければ 0（警告は出さない）
+function KukakuService.kyotenMejirushiCount(name: string): number
+	local stages = workspace:FindFirstChild(Mejirushi.STAGES)
+	local kukaku = stages and stages:FindFirstChild(name)
+	local folder = kukaku and kukaku:FindFirstChild(Mejirushi.FOLDER)
+	local kyoten = folder and folder:FindFirstChild(Mejirushi.KYOTEN)
+	local count = 0
+	for _, child in if kyoten then kyoten:GetChildren() else {} do
+		if child:IsA("BasePart") then
+			count += 1
+		end
+	end
+	return count
+end
+
 -- ロビーと、ステージの定義表の全区画の目印を確かめる。欠けていれば警告を出す
 function KukakuService.validate()
 	local lobby = KukakuService.lobbySpawn()

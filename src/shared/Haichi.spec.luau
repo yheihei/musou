@@ -54,6 +54,61 @@ test("試験用ステージは拠点5つで、両軍に本陣が1つずつある
 	expect(TEST_STAGE.shiken).toBe(true)
 end)
 
+test(
+	"伊賀第1ステージの仮版は、両軍に本陣1つと通常拠点3つ、敵軍に首領と上忍2人、味方軍に攻略の1部隊と本陣の守備がある",
+	function()
+		local haichi = Haichi.get("Iga1") :: Haichi.Haichi
+		local stage = Stages.get("Iga1") :: Stages.Stage
+		expect(Haichi.isReady("Iga1")).toBe(true)
+		expect(#haichi.kyoten).toBe(8)
+		for _, gun in { "Mikatagun", "Tekigun" } do
+			local honjin, tsujo = 0, 0
+			for _, kyoten in haichi.kyoten do
+				if kyoten.gun == gun then
+					if kyoten.honjin then
+						honjin += 1
+					else
+						tsujo += 1
+					end
+				end
+				-- 拠点の板に出す名前がある
+				expect(kyoten.name ~= nil and #(kyoten.name :: string) > 0).toBe(true)
+			end
+			expect(honjin).toBe(1)
+			expect(tsujo).toBe(3)
+		end
+		expect(Haichi.honjinOf(haichi, "Mikatagun")).toBe("IgaHonjin")
+		expect(Haichi.honjinOf(haichi, "Tekigun")).toBe("FumaHonjin")
+		expect(stage.shuryo.tekigun ~= nil).toBe(true)
+		expect(stage.kyotenBan).toBe(true)
+
+		local tekigunJonin, mikataKoryaku, mikataHonjinShubi = {}, {}, 0
+		for _, butai in haichi.butai do
+			if butai.gun == "Tekigun" and butai.jonin then
+				table.insert(tekigunJonin, butai.jonin)
+			end
+			if butai.gun == "Mikatagun" and butai.hoshin == "Koryaku" then
+				table.insert(mikataKoryaku, butai.id)
+			end
+			if
+				butai.gun == "Mikatagun"
+				and butai.hoshin == "Boei"
+				and butai.kyoten == "IgaHonjin"
+				and not butai.jonin
+			then
+				mikataHonjinShubi += 1
+			end
+		end
+		expect(#tekigunJonin).toBe(2)
+		expect(#mikataKoryaku).toBe(1)
+		expect(mikataHonjinShubi).toBe(1)
+		-- 秘計の持ち込みは #135 で決めるので、まだ持たせない
+		expect(Haichi.mochikomiOf("Iga1")).toEqual({})
+		-- 位置はプレースの目印に持つ（試験用ステージのようにコードに持たない）
+		expect(haichi.shikenMejirushi).toBe(nil)
+	end
+)
+
 test("試験用ステージの目印の位置は、すべて試験用区画の範囲に収まる", function()
 	local haichi = Haichi.get("Test") :: Haichi.Haichi
 	local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi

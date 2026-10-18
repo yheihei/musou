@@ -57,6 +57,11 @@ Mejirushi.KYOTEN_B = "KyotenB"
 -- 退避地点に付ける、退避先にする本陣の拠点 ID の Attribute
 Mejirushi.TAIHI_KYOTEN = "Kyoten"
 
+-- 目印ではない区画の装飾のうち、拠点の今の所属の軍の色で塗る部品（旗など）に付けるタグと、拠点 ID の Attribute。
+-- 出撃している間、サーバーが制圧に合わせて塗り直す（KyotenService）
+Mejirushi.KYOTEN_IRO = "KyotenIro"
+Mejirushi.KYOTEN_IRO_KYOTEN = "Kyoten"
+
 export type ShutsugekiCheck = {
 	-- 使える出撃地点の番号（1から上限人数まで、番号の順）
 	numbers: { number },
