@@ -1,0 +1,120 @@
+# 秘計と特技の文言
+
+秘計の名前と説明、系統と熟練度、特技と能力値の名前と、それを出す出撃前の秘計と特技の欄・特技ツリーの窓の文。
+秘計の知らせと戦場の札は [hud.md](hud.md) にある。
+出典の行は `210076b` の時点のもの。
+列と状態の意味は [README](README.md) にある。
+
+## 秘計の名前と効果の説明
+
+名前は、出撃前の秘計の欄・HUD の秘計の枚・タッチの秘計のボタン・秘計の知らせ・リザルトに出す。
+説明は出撃前の秘計の欄の札に出す。
+`{seconds}` は `Config.luau` の Hikei 節の Duration の秒数である。
+コードは説明の中の `{秒}` を置き換えている（`Hikei.describe`）。
+HUD の秘計の枚とタッチの秘計のボタンは、名前を枠の幅に合わせて縮めない。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Hikei.Fukuhei.Name` | 秘計の名前 | 伏兵 | Ambush | なし | `src/shared/Hikei.luau:79` | 訳案 |  |
+| `Hikei.Fukuhei.Description` | 出撃前の秘計の欄の札の説明 | 足元に味方の部隊を{seconds}秒潜ませ、近づいた敵の部隊を奇襲して士気を下げる | Hide an allied unit at your feet for {seconds}s. It ambushes enemy units that approach and lowers their morale | `{seconds}` 効果時間（120） | `src/shared/Hikei.luau:80` | 訳案 | はみ出し注意（説明の枠 約192×50px・14px で3行まで、英語は5行） |
+| `Hikei.Rakuseki.Name` | 秘計の名前 | 落石 | Rockfall | なし | `src/shared/Hikei.luau:87` | 訳案 | はみ出し注意（HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約101px と約134px） |
+| `Hikei.Rakuseki.Description` | 出撃前の秘計の欄の札の説明 | 決められた地点の道を岩で塞ぎ、敵の兵站線を{seconds}秒切る | Block the road at a set point with rocks, cutting the enemy supply line for {seconds}s | `{seconds}` 効果時間（90） | `src/shared/Hikei.luau:88` | 訳案 | はみ出し注意（説明の枠 約192×50px・14px で3行まで、英語は4行） |
+| `Hikei.Daikakei.Name` | 秘計の名前 | 大火計 | Great Fire | なし | `src/shared/Hikei.luau:95` | 訳案 | はみ出し注意（HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約132px と約175px） |
+| `Hikei.Daikakei.Description` | 出撃前の秘計の欄の札の説明 | 決められた地域にいる敵へ、まとめて大ダメージを与える | Deal heavy damage to all enemies in a set area | なし | `src/shared/Hikei.luau:96` | 訳案 |  |
+| `Hikei.Hyoroko.Name` | 秘計の名前 | 兵糧庫 | Granary | なし | `src/shared/Hikei.luau:103` | 訳案 | はみ出し注意（HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約100px と約134px） |
+| `Hikei.Hyoroko.Description` | 出撃前の秘計の欄の札の説明 | 中にいる味方の拠点を改築する。兵站線が切れても孤立しない | Rebuild the allied base you're in. It won't be isolated even if its supply line is cut | なし | `src/shared/Hikei.luau:104` | 訳案 | はみ出し注意（説明の枠 約192×50px・14px で3行まで、英語は4行） |
+| `Hikei.Bakuhawana.Name` | 秘計の名前 | 爆破罠 | Blast Trap | なし | `src/shared/Hikei.luau:111` | 訳案 | はみ出し注意（HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約132px と約175px） |
+| `Hikei.Bakuhawana.Description` | 出撃前の秘計の欄の札の説明 | 中にいる味方の拠点に仕掛ける。耐久が3分の1まで減ると爆発し、拠点内の敵を吹き飛ばす | Set a trap in the allied base you're in. When its durability falls to 1/3, it explodes and blasts away enemies inside | なし | `src/shared/Hikei.luau:112` | 訳案 | はみ出し注意（説明の枠 約192×50px・14px で3行まで、英語は5行、日本語でも4行） |
+| `Hikei.Chohatsu.Name` | 秘計の名前 | 挑発 | Taunt | なし | `src/shared/Hikei.luau:119` | 訳案 |  |
+| `Hikei.Chohatsu.Description` | 出撃前の秘計の欄の札の説明 | 近くの敵の上忍を、{seconds}秒自分のところへ誘い出す | Lure a nearby enemy Jonin to you for {seconds}s | `{seconds}` 効果時間（15） | `src/shared/Hikei.luau:120` | 未確定用語 | 用語 上忍 |
+| `Hikei.Kishinka.Name` | 秘計の名前 | 鬼神化 | Demon Form | なし | `src/shared/Hikei.luau:127` | 訳案 | はみ出し注意（HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約144px と約192px） |
+| `Hikei.Kishinka.Description` | 出撃前の秘計の欄の札の説明 | {seconds}秒、自分の攻撃と防御が上がり、のけぞらなくなる | For {seconds}s, your Attack and Defense rise and you stop flinching | `{seconds}` 効果時間（60） | `src/shared/Hikei.luau:128` | 訳案 | ぎりぎり（説明の枠 約192×50px・14px で3行まで、英語は3行） |
+| `Hikei.Daikatsu.Name` | 秘計の名前 | 大喝 | War Cry | なし | `src/shared/Hikei.luau:135` | 訳案 | ぎりぎり（HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約96px と約129px） |
+| `Hikei.Daikatsu.Description` | 出撃前の秘計の欄の札の説明 | 敵の強化の秘計を打ち消し、周りの敵を{seconds}秒動揺させる | Cancel enemy buff stratagems and leave nearby enemies Shaken for {seconds}s | `{seconds}` 効果時間（30） | `src/shared/Hikei.luau:136` | 未確定用語 | 用語 秘計・強化の秘計、はみ出し注意（説明の枠 約192×50px・14px で3行まで、英語は4行） |
+
+## 系統と熟練度
+
+系統の名前と、熟練度を上げる戦い方の名前（`Jukurendo.luau`）。
+出撃前の秘計の欄の系統の見出しと、リザルトの熟練度の行に出す。
+見出しは左の系統（約194px）と右の熟練度（約238px）に分け、どちらも収まらなければ末尾を切る。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Keito.Buyu.Name` | 系統の名前 | 武勇 | Valor | なし | `src/shared/Jukurendo.luau:71` | 未確定用語 | 用語 武勇 |
+| `Keito.Chiryaku.Name` | 系統の名前 | 知略 | Cunning | なし | `src/shared/Jukurendo.luau:72` | 未確定用語 | 用語 知略 |
+| `Keito.Kenro.Name` | 系統の名前 | 堅牢 | Fortitude | なし | `src/shared/Jukurendo.luau:73` | 未確定用語 | 用語 堅牢 |
+| `Keito.Buyu.Source` | 系統の見出しの括弧の中 | 撃破 | KOs | なし | `src/shared/Jukurendo.luau:78` | 未確定用語 | 用語 撃破 |
+| `Keito.Chiryaku.Source` | 系統の見出しの括弧の中 | 拠点の制圧 | capturing bases | なし | `src/shared/Jukurendo.luau:79` | 訳案 |  |
+| `Keito.Kenro.Source` | 系統の見出しの括弧の中 | 救援 | rescues | なし | `src/shared/Jukurendo.luau:80` | 未確定用語 | 用語 救援 |
+| `Keito.Buyu.Count` | リザルトの熟練度の行の括弧の中 | 撃破数 | KOs | なし | `src/shared/Jukurendo.luau:85` | 未確定用語 | 用語 撃破 |
+| `Keito.Chiryaku.Count` | リザルトの熟練度の行の括弧の中 | 制圧数 | Captures | なし | `src/shared/Jukurendo.luau:86` | 訳案 |  |
+| `Keito.Kenro.Count` | リザルトの熟練度の行の括弧の中 | 救援数 | Rescues | なし | `src/shared/Jukurendo.luau:87` | 未確定用語 | 用語 救援 |
+| `Keito.Title` | 系統の見出し（左） | {keito}（{source}で上がる） | {keito} (raised by {source}) | `{keito}` 系統の名前、`{source}` 熟練度を上げる戦い方（`Keito.*.Source`） | `src/shared/Jukurendo.luau:404` | 訳案 | はみ出し注意（約194px・14px で末尾を切る、英語は知略で約251px、堅牢で約210px） |
+| `Keito.ProgressAll` | 系統の見出し（右、全部覚えた） | 熟練度 {jukurendo}　すべて覚えた | Mastery {jukurendo}  All learned | `{jukurendo}` その系統の熟練度 | `src/shared/Jukurendo.luau:412` | 未確定用語 | 用語 熟練度 |
+| `Keito.ProgressNext` | 系統の見出し（右） | 熟練度 {jukurendo}　あと {remaining} で{hikei} | Mastery {jukurendo}  {remaining} more to {hikei} | `{jukurendo}` 熟練度、`{remaining}` 次に覚える秘計までの値、`{hikei}` 次に覚える秘計の名前 | `src/shared/Jukurendo.luau:416` | 未確定用語 | 用語 熟練度、はみ出し注意（約238px・14px で末尾を切る、英語は約243px、Proficiency では約276px） |
+
+## 出撃前の秘計の欄
+
+`HikeiSection.luau` の文。
+札は2枚を横に並べ、1枚の幅は約212px。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Selection.Hikei.Title` | 欄の見出し | 秘計 | Stratagems | なし | `src/client/Selection/HikeiSection.luau:182` | 未確定用語 | 用語 秘計 |
+| `Selection.Hikei.Hint` | 欄の案内 | {max}枚まで。選んだ順に、戦闘中は {keys} で使う | Up to {max}. In battle, use them in the order picked with {keys} | `{max}` 持ち込みの上限（3）、`{keys}` 枚ごとのボタン表記を「・」でつないだもの（英語は「/」） | `src/client/Selection/HikeiSection.luau:63` | 訳案 | はみ出し注意（432px・14px で折り返さない、英語はキーボードで約407px、ゲームパッドで約606px、日本語もゲームパッドで約493px） |
+| `Selection.Hikei.Loading` | 欄の文（熟練度の記録を待つ間） | 秘計の記録を読み込んでいます | Loading your stratagem records | なし | `src/client/Selection/HikeiSection.luau:236` | 未確定用語 | 用語 秘計 |
+| `Selection.Hikei.LoadFailed` | 欄の文（記録を読めなかった） | 秘計の記録を読み込めませんでした。覚えた秘計の一部が出ていないことがあります | Couldn't load your stratagem records. Some learned stratagems may be missing | なし | `src/client/Selection/HikeiSection.luau:239` | 未確定用語 | 用語 秘計 |
+| `Selection.Hikei.BadgeMine` | 札の右上（本人が選んだ） | {slot}枚目  {key} | Slot {slot}  {key} | `{slot}` 選んだ順の番号、`{key}` その枚を使うボタン表記（`Input.Label.*`） | `src/client/Selection/HikeiSection.luau:267` | 訳案 | はみ出し注意（札の右上 約127px・14px で名前の行に重ねる、ゲームパッドの英語は約129px で名前とも重なる） |
+| `Selection.Hikei.PickedBy` | 札の右上（ほかの人が選んだ） | {owner} が選択 | Picked by {owner} | `{owner}` 選んだメンバーの名前（`Player.Name`） | `src/client/Selection/HikeiSection.luau:270` | 訳案 | はみ出し注意（約127px・14px、10字の名前で英語は約148px、20字なら日本語でも約202px） |
+
+## 特技と能力値の名前
+
+特技の名前は特技ツリーの窓の札と前提の文に、能力値の名前は札の効果の文に出す。
+効果の文は `Tokugi.describe` が「能力値 +3%」の形に組む（足す値と掛ける値が両方あれば「、」でつなぐ）。
+特技の名前の「壱・弐・参」は I・II・III にした。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Tokugi.Goriki1.Name` | 特技の名前 | 剛力・壱 | Might I | なし | `src/shared/Tokugi.luau:70` | 訳案 |  |
+| `Tokugi.Goriki2.Name` | 特技の名前 | 剛力・弐 | Might II | なし | `src/shared/Tokugi.luau:71` | 訳案 |  |
+| `Tokugi.Goriki3.Name` | 特技の名前 | 剛力・参 | Might III | なし | `src/shared/Tokugi.luau:72` | 訳案 |  |
+| `Tokugi.Ganken1.Name` | 特技の名前 | 頑健・壱 | Vigor I | なし | `src/shared/Tokugi.luau:73` | 訳案 |  |
+| `Tokugi.Ganken2.Name` | 特技の名前 | 頑健・弐 | Vigor II | なし | `src/shared/Tokugi.luau:74` | 訳案 |  |
+| `Tokugi.Teppeki1.Name` | 特技の名前 | 鉄壁・壱 | Iron Wall I | なし | `src/shared/Tokugi.luau:75` | 訳案 |  |
+| `Tokugi.Kenkyaku1.Name` | 特技の名前 | 健脚・壱 | Swift Feet I | なし | `src/shared/Tokugi.luau:76` | 訳案 |  |
+| `Tokugi.Hayawaza1.Name` | 特技の名前 | 早業・壱 | Quick Hands I | なし | `src/shared/Tokugi.luau:77` | 訳案 |  |
+| `Tokugi.Hayawaza2.Name` | 特技の名前 | 早業・弐 | Quick Hands II | なし | `src/shared/Tokugi.luau:78` | 訳案 |  |
+| `Tokugi.Gokui.Name` | 特技の名前 | 極意 | Pinnacle | なし | `src/shared/Tokugi.luau:79` | 訳案 |  |
+| `Stat.MaxHealth.Name` | 能力値の名前 | 体力 | HP | なし | `src/shared/Stats.luau:24` | 訳案 |  |
+| `Stat.Attack.Name` | 能力値の名前 | 攻撃 | Attack | なし | `src/shared/Stats.luau:25` | 訳案 |  |
+| `Stat.Defense.Name` | 能力値の名前 | 防御 | Defense | なし | `src/shared/Stats.luau:26` | 訳案 |  |
+| `Stat.WalkSpeed.Name` | 能力値の名前 | 移動速度 | Move Speed | なし | `src/shared/Stats.luau:27` | 訳案 |  |
+| `Stat.AttackSpeed.Name` | 能力値の名前 | 攻撃の速さ | Attack Speed | なし | `src/shared/Stats.luau:28` | 訳案 |  |
+
+## 出撃前の特技の欄
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Selection.Tokugi.Title` | 欄の見出し | 特技 | Skills | なし | `src/client/Selection/TokugiSection.luau:24` | 未確定用語 | 用語 特技 |
+| `Selection.Tokugi.Open` | 特技ツリーを開くボタン | 特技ツリーを開く | Open Skill Tree | なし | `src/client/Selection/TokugiSection.luau:42` | 未確定用語 | 用語 特技 |
+| `Selection.Tokugi.Summary` | 欄の案内 | {character}　使える巻物 {available} 本　覚えた特技 {learned}/{total} | {character}  Scrolls {available}  Skills {learned}/{total} | `{character}` 出しているキャラクターの名前、`{available}` 使える巻物の数、`{learned}` 覚えた特技の数、`{total}` ツリーの特技の数 | `src/client/Selection/TokugiSection.luau:59` | 未確定用語 | 用語 特技 |
+
+## 特技ツリーの窓
+
+`TokugiWindow.luau` の文。
+札は3枚を横に並べ、1枚の幅は約233px。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `TokugiWindow.Title` | 窓の見出し（キャラクターを出す前） | 特技ツリー | Skill Tree | なし | `src/client/Selection/TokugiWindow.luau:169` | 未確定用語 | 用語 特技 |
+| `TokugiWindow.TitleOf` | 窓の見出し | {character}の特技ツリー | {character}'s Skill Tree | `{character}` 出しているキャラクターの名前 | `src/client/Selection/TokugiWindow.luau:213` | 未確定用語 | 用語 特技 |
+| `TokugiWindow.Status.Learned` | 札の下の様子 | 覚えた | Learned | なし | `src/client/Selection/TokugiWindow.luau:38` | 訳案 |  |
+| `TokugiWindow.Status.Learnable` | 札の下の様子 | 覚えられる | Can learn | なし | `src/client/Selection/TokugiWindow.luau:39` | 訳案 |  |
+| `TokugiWindow.Status.MakimonoShort` | 札の下の様子 | 巻物が足りない | Not enough scrolls | なし | `src/client/Selection/TokugiWindow.luau:40` | 訳案 |  |
+| `TokugiWindow.Status.Zentei` | 札の下の様子 | 前提が足りない | Prerequisites needed | なし | `src/client/Selection/TokugiWindow.luau:41` | 訳案 |  |
+| `TokugiWindow.Zentei` | 札の前提の文 | 前提　{zentei} | Requires: {zentei} | `{zentei}` 前提の特技の名前を「・」でつないだもの（英語は「, 」） | `src/client/Selection/TokugiWindow.luau:72` | 訳案 | 特技の名前にも「・」があるので、英語では「, 」で区切る |
+| `TokugiWindow.ZenteiNone` | 札の前提の文（前提なし） | 前提なし | No prerequisites | なし | `src/client/Selection/TokugiWindow.luau:72` | 訳案 |  |
+| `TokugiWindow.Cost` | 札の右上（覚えるのに使う巻物） | 巻物 {makimono} 本 | Scrolls {makimono} | `{makimono}` 覚えるのに使う巻物の数 | `src/client/Selection/TokugiWindow.luau:98` | 訳案 | 札の名前と同じ行に右寄せで重ねる |
+| `TokugiWindow.Summary` | 見出しの下の案内の1行目 | 使える巻物 {available} 本（得た巻物の合計 {makimono} 本）　覚えた特技 {learned}/{total} | Scrolls {available} (earned {makimono} in total)  Skills {learned}/{total} | `{available}` 使える巻物の数、`{makimono}` 得た巻物の合計、`{learned}` 覚えた特技の数、`{total}` ツリーの特技の数 | `src/client/Selection/TokugiWindow.luau:228` | 未確定用語 | 用語 特技 |
+| `TokugiWindow.HintLoaded` | 見出しの下の案内（記録を読めた） | {summary}\n押すと巻物を使って覚える。覚えた特技は次の出撃から能力値に足す | {summary}\nPress a skill to learn it with scrolls. Learned skills raise your stats from your next deployment | `{summary}` `TokugiWindow.Summary` の文 | `src/client/Selection/TokugiWindow.luau:230` | 未確定用語 | 用語 特技・出撃 |
+| `TokugiWindow.HintLoading` | 見出しの下の案内（記録を待つ間） | {summary}\n特技の記録を読み込んでいる。読み込むまで覚えられない | {summary}\nLoading your skill records. You can't learn skills until they load | `{summary}` `TokugiWindow.Summary` の文 | `src/client/Selection/TokugiWindow.luau:231` | 未確定用語 | 用語 特技 |
