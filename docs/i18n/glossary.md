@@ -2,6 +2,7 @@
 
 画面に出る用語（`CONTEXT.md`）の英訳案をまとめた。
 PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を仮採用した（特技と特技ツリーを分けて数えた）。
+同じ日の PM判断（対訳差分）で、再出撃と再出撃の保護の訳も仮採用した。
 仮採用は確定ではない。
 実画面で分かりにくければ見直す。
 画面ごとの表の英訳案は、この表の訳と下の書き方の決まりで書いている。
@@ -20,6 +21,7 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 仮採用の用語を使う行は、画面ごとの表で訳案に数える。
 採らなかった候補は「見直すときの候補」の列に残した。
 画面ごとの表の備考の「用語 …」は、使っている仮採用の用語である（見直したときに直す行を探すため）。
+今の表に未確定用語は無い。
 
 ## 書き方の決まり
 
@@ -31,7 +33,7 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 | 文（案内・拒否の理由・知らせ・効果の説明・勝敗の理由） | 文の頭だけ大文字にし、用語は小文字 | You can bring up to {max} stratagems、Out of reserves |
 | 添え書きと様子（札の短い印） | 頭だけ大文字 | Coming soon、Locked、Other clan、Not chosen、Can learn |
 | 見出しの中の括弧の補足 | 文と同じ | For Dev Testing (not a finished stage) |
-| どこでも大文字にする語 | 固有名（キャラクター・クラン・秘計・特技・ステージ・CryptoNinja）、ローマ字の用語（Jonin・Genin・Ougi）、系統の名前、能力値の名前、状態の名前（Shaken）、略語（KOs・HP・NPC）、名前の前の肩書き | Lure a nearby enemy Jonin、your Attack and Defense rise、Leader {leader} |
+| どこでも大文字にする語 | 固有名（キャラクター・クラン・秘計・特技・ステージ・CryptoNinja）、ローマ字の用語（Jonin・Genin・Ougi）、系統の名前、能力値の名前、状態の名前（Shaken・Respawn Protection）、略語（KOs・HP・NPC）、名前の前の肩書き | Lure a nearby enemy Jonin、your Attack and Defense rise、Leader {leader} |
 
 ### 複数形
 
@@ -80,6 +82,7 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 |---|---|
 | 首領とリーダー | 首領の訳に Leader を使うと、リーダー（挑むステージを選ぶプレイヤー）と区別できない |
 | 兵力と兵数 | 兵力（再出撃の残り回数）の Reserves と、兵数（部隊の下忍の数）の Troops は別の語にする（ADR 0005） |
+| 出撃と再出撃 | 出撃（ロビーから戦場へ出る）の Deploy と、再出撃（倒れた後に戦場へ戻る）の Respawn は意味を分ける（PM判断 2026-10-18） |
 | 奥義・極意・熟練度 | Mastery は熟練度だけに使う。極意は Pinnacle、奥義は Ougi |
 | 撃破数と救援数 | 救援数の Relief KOs は救援中の撃破の数で、救った人数ではない（上の「救援数の意味」） |
 | `CONTEXT.md` の Avoid | 日本語の用語と識別子の決まりで、英語の画面で同じ英語を避けるかは用語ごとに決める |
@@ -112,7 +115,8 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 | 救援 | `Kyuen` | Relief | relief | 仮採用（PM判断 2026-10-18） | Rescue | 系統の見出しの「救援で上がる」に出る |
 | 救援数 | `Kyuensu` | Relief KOs | relief KOs | 仮採用（PM判断 2026-10-18） | Rescues | 救った人数ではなく救援中の撃破数（上の「救援数の意味」）、Rescues は救った人数に読める |
 | 兵力 | `Heiryoku` | Reserves | reserves | 仮採用（PM判断 2026-10-18） | Reinforcements | Lives は Avoid の残機・ライフに当たる、Reinforcements は戦況の 120px に収まらない（約161px） |
-| 再出撃 | `Saishutsugeki` | Redeploy / Respawn | redeploy / respawn | 未確定用語 |  | HUD の再出撃の保護の表示（`Hud.Hogo.Time`。`5277aa6`）で使う、Redeploy は出撃の Deploy とそろう、リスポーンは Avoid（日本語の用語として） |
+| 再出撃 | `Saishutsugeki` | Respawn | respawn | 仮採用（PM判断 2026-10-18） | Redeploy | 出撃（ロビーから戦場へ出る）は Deploy、再出撃（倒れた後に戦場へ戻る）は Respawn で意味を分ける、画面に出るのは再出撃の保護の表示の中だけ、Redeploy は出撃の Deploy とそろう、リスポーンは Avoid（日本語の用語として） |
+| 再出撃の保護 | `SaishutsugekiHogo` | Respawn Protection | Respawn Protection | 仮採用（PM判断 2026-10-18） | Respawn Shield | HUD の保護の表示（`Hud.Hogo.Time`。`5277aa6`）で使う、状態の名前なので文の中でも大文字 |
 
 ## 戦闘
 
