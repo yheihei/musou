@@ -119,6 +119,9 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 
 戦場に立てる札と目印（`BillboardGui`）。
 どれも縮めて収める（`TextScaled`）ので、はみ出しの印は付けていない。
+拠点の板（`Senjo.KyotenBan`）は、`66675f3`（#179）で `{kyoten}` に拠点の名前を入れた。
+同じ commit で、伊賀第1ステージにも板を出すようにした。
+板の出典は `3ec2748` の時点の行である（`210076b` の時点は `KyotenService.luau:143,144`）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -128,4 +131,4 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 | `Senjo.Doyo` | 大喝を受けたプレイヤーの頭上 | 動揺 | Shaken | なし | `src/server/Services/DaikatsuService.luau:145` | 訳案 |  |
 | `Senjo.RakusekiChiten` | 落石地点の仮の目印 | 落石 {mejirushi} | Rockfall {mejirushi} | `{mejirushi}` 目印の名前（プレースの部品の名前、`R1` など） | `src/client/Controllers/HikeiMejirushiController.luau:96` | 訳案 |  |
 | `Senjo.DaikakeiChiiki` | 大火計地域の仮の目印 | 大火計 {mejirushi} | Great Fire {mejirushi} | `{mejirushi}` 目印の名前（`D1` など） | `src/client/Controllers/HikeiMejirushiController.luau:125` | 訳案 |  |
-| `Senjo.KyotenBan` | 試験用ステージの拠点の板 | {kyoten} {taikyu}/{taikyuMax} 孤立 | {kyoten} {taikyu}/{taikyuMax} Isolated | `{kyoten}` 拠点 ID（識別子、`MikataHonjin` など）、`{taikyu}` 耐久、`{taikyuMax}` 耐久の上限 | `src/server/Services/KyotenService.luau:143,144` | 訳案 | 「 孤立」は孤立したときだけ足す、拠点の表示名が無く識別子をそのまま出している |
+| `Senjo.KyotenBan` | 拠点の板（試験用ステージと伊賀第1ステージ） | {kyoten} {taikyu}/{taikyuMax} 孤立 | {kyoten} {taikyu}/{taikyuMax} Isolated | `{kyoten}` 拠点の名前（names.md の `Kyoten.*.Name`。名前の無い拠点は拠点 ID の識別子で、試験用ステージの `MikataHonjin` など）、`{taikyu}` 耐久、`{taikyuMax}` 耐久の上限 | `src/server/Services/KyotenService.luau:151,152` | 訳案 | 「 孤立」は孤立したときだけ足す、試験用ステージの拠点には名前が無く、識別子をそのまま出している |

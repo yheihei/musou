@@ -1,16 +1,18 @@
 # 固有名の対訳
 
-キャラクター・クラン・奥義・武器・ステージの名前の英訳案。
+キャラクター・クラン・奥義・武器・ステージ・拠点の名前の英訳案。
 キャラクター・奥義・武器の英名は、NINJAMCP の `get_character` で照合した（2026-10-18）。
 クランの英名は NINJAMCP に無いので、本作の暫定表示にし、状態は未照合のまま残した。
 英名は表示名で、識別子（`Characters.luau` などの ID）とは別物である（ADR 0005）。
-出典の行は `210076b` の時点のもの。
+出典の行は `210076b` の時点のもの（拠点の名前は `3ec2748` の時点）。
 列と状態の意味は [README](README.md) にある。
 
 ## キャラクター
 
 名前は、出撃前の画面の札と出撃の帯・特技の欄と窓・リザルト・頭上の名札・会話窓と戦闘中の台詞の話者に出す。
 札の名前は約94px・18px、頭上の名札は 160px・18px。
+試験の首領と試験の上忍1〜3は、`66675f3` から伊賀第1ステージの仮版（#179）にも出る。
+人選の確定（#14）まで、試験用ステージの配役を流用する。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -81,3 +83,26 @@
 |---|---|---|---|---|---|---|---|
 | `Stage.Iga1.Name` | ステージの名前 | 風魔襲来 | The Fuma Raid | なし | `src/shared/Stages.luau:56` | 未照合 | 風魔は暫定表示の Fuma（未照合）、題は台本の下書き（`docs/story/iga-1.md`、#14） |
 | `Stage.Test.Name` | ステージの名前 | 試験用ステージ | Test Stage | なし | `src/shared/Stages.luau:73` | 訳案 | 一般公開（#163）の前に出撃前の画面から外す |
+
+## 拠点
+
+拠点の名前は、戦場の拠点の板（hud.md の `Senjo.KyotenBan` の `{kyoten}`）に出す。
+`66675f3` で、伊賀第1ステージの仮版（#179）の構成（`Haichi.luau` の `Iga1`）に名前が入った。
+試験用ステージの拠点には名前が無く、板には拠点の識別子（`MikataHonjin` など）を出す。
+伊賀の本陣・門前・竹林・川辺は開始時に味方軍、峠のふもと・崖下・川上・風魔の本陣は敵軍の拠点である。
+名前は本作の配置図（`docs/map/iga-1.md`）のもので、NINJAMCP には無い。
+`search_lore` で門前・本陣・竹林・峠・川・崖を引いて、どれも0件だった（2026-10-18）。
+拠点 ID はステージの構成の中の ID なので、ID（仮）にステージ ID も入れた。
+「{clan}の本陣」は、クランの名前を前に置き、's を付けない（glossary.md の語順の {分類}の{用語}。{clan} Story と同じ形）。
+板は縮めて収める（`TextScaled`）ので、はみ出しの印は付けていない。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Kyoten.Iga1.IgaHonjin.Name` | 拠点の名前 | 伊賀の本陣 | Iga Main Camp | なし | `src/shared/Haichi.luau:121` | 未照合 | 伊賀は暫定表示の Iga（未照合） |
+| `Kyoten.Iga1.Monzen.Name` | 拠点の名前 | 門前 | Front Gate | なし | `src/shared/Haichi.luau:122` | 訳案 | 直訳の Before the Gate より短い形にした |
+| `Kyoten.Iga1.Chikurin.Name` | 拠点の名前 | 竹林 | Bamboo Grove | なし | `src/shared/Haichi.luau:123` | 訳案 |  |
+| `Kyoten.Iga1.Kawabe.Name` | 拠点の名前 | 川辺 | Riverside | なし | `src/shared/Haichi.luau:124` | 訳案 |  |
+| `Kyoten.Iga1.Fumoto.Name` | 拠点の名前 | 峠のふもと | Foot of the Pass | なし | `src/shared/Haichi.luau:125` | 訳案 |  |
+| `Kyoten.Iga1.Gakeshita.Name` | 拠点の名前 | 崖下 | Below the Cliff | なし | `src/shared/Haichi.luau:126` | 訳案 | 峠のふもと（Foot of the Pass）と紛れないよう、Foot を使わなかった |
+| `Kyoten.Iga1.Kawakami.Name` | 拠点の名前 | 川上 | Upriver | なし | `src/shared/Haichi.luau:127` | 訳案 | 仮版で足した拠点（配置図の「仮版」）、川辺の Riverside とそろえて river を含む語にした |
+| `Kyoten.Iga1.FumaHonjin.Name` | 拠点の名前 | 風魔の本陣 | Fuma Main Camp | なし | `src/shared/Haichi.luau:128` | 未照合 | 風魔は暫定表示の Fuma（未照合） |
