@@ -142,11 +142,21 @@ end)
 
 test("試験用ステージは最初から開放せず、クリアしても記録しない", function()
 	local data = Progress.new()
-	expect(Progress.isUnlocked(data, "Test")).toBe(false)
-	local next, newly = Progress.recordClear(data, "Test")
-	expect(next).toBe(data)
-	expect(newly).toEqual({})
-	expect(Progress.isCleared(next, "Test")).toBe(false)
+	local count = 0
+	for id, definition in Stages.definitions do
+		if definition.shiken then
+			count += 1
+			expect(Progress.isUnlocked(data, id)).toBe(false)
+			local next, newly = Progress.recordClear(data, id)
+			expect(next).toBe(data)
+			expect(newly).toEqual({})
+			expect(Progress.isCleared(next, id)).toBe(false)
+		end
+	end
+	expect(count >= 2).toBe(true)
+	-- 伊賀1・敗北確認で勝っても、伊賀第1ステージのクリアにはならない
+	local next = Progress.recordClear(data, "Iga1Haiboku")
+	expect(Progress.isCleared(next, "Iga1")).toBe(false)
 end)
 
 local function participant(userId: number, sortied: boolean, left: boolean, waiting: boolean): Progress.Participant

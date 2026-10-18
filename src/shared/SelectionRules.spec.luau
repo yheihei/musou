@@ -63,10 +63,27 @@ test(
 	"試験用ステージは、開発確認用の欄を出している間、開放を問わずリーダーが選べる",
 	function()
 		expect(Stages.SHIKEN_ENTRY).toBe(true)
-		expect(Haichi.isReady("Test")).toBe(true)
-		expect(SelectionRules.checkStage(LEADER, "Test", {})).toBe(nil)
-		expect(SelectionRules.checkStage(MEMBER, "Test", {})).toBe("NotLeader")
-		expect(SelectionRules.keepsStage("Test", {})).toBe(true)
+		for _, id in { "Test", "Iga1Haiboku" } do
+			expect(Haichi.isReady(id)).toBe(true)
+			expect(SelectionRules.checkStage(LEADER, id, {})).toBe(nil)
+			expect(SelectionRules.checkStage(MEMBER, id, {})).toBe("NotLeader")
+			-- もう一度挑むときも、選んだステージを残す
+			expect(SelectionRules.keepsStage(id, {})).toBe(true)
+		end
+	end
+)
+
+test(
+	"伊賀1・敗北確認では伊賀第1ステージと同じく伊賀の操作キャラクターを選べ、首領と NPC の上忍は選べない",
+	function()
+		local stage = Stages.get("Iga1Haiboku") :: Stages.Stage
+		for _, id in { "Jin", "Torika", "Sekishusai", "KanaOni" } do
+			expect(SelectionRules.checkCharacter(MEMBER, id, stage, {})).toBe(nil)
+			expect(SelectionRules.keepsCharacter(id, stage)).toBe(true)
+		end
+		expect(SelectionRules.checkCharacter(MEMBER, "Hayate", stage, {})).toBe("Shuryo")
+		expect(SelectionRules.checkCharacter(MEMBER, "ShikenJonin4", stage, {})).toBe("NpcInStage")
+		expect(SelectionRules.checkShutsugeki(LEADER, "Iga1Haiboku", {}, true)).toBe(nil)
 	end
 )
 

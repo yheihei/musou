@@ -7,6 +7,8 @@
 -- - どの台詞も1回のステージで1回だけ出す（played）
 -- - 話者が操作キャラクターの台詞（差し込み）は、そのキャラクターで出撃している人がいるときだけ出す
 -- - 1つの変化に複数の台詞が合えば、表の順にすべて出す（画面は順番待ちで1本ずつ出す）
+-- - ステージの定義に senkyoSerifu（Stages.luau）があるステージは、そのステージの表を引く
+--   （伊賀1・敗北確認は伊賀第1ステージの台詞を出す）。表の台詞がそのステージにも出せるかは check で確かめる
 --
 -- | kikkake | 戦況の変化 | 条件に使うフィールド |
 -- |---|---|---|
@@ -305,12 +307,14 @@ local definitions: { [string]: { Entry } } = {
 
 SenkyoSerifu.definitions = definitions
 
--- ステージの発火の表。表の無いステージは空
+-- ステージの発火の表。ステージの定義に senkyoSerifu があれば、そのステージの表を引く。表の無いステージは空
 function SenkyoSerifu.entriesOf(stageId: string?): { Entry }
 	if stageId == nil then
 		return {}
 	end
-	return definitions[stageId] or {}
+	local stage = Stages.get(stageId)
+	local source = if stage and stage.senkyoSerifu then stage.senkyoSerifu else stageId
+	return definitions[source] or {}
 end
 
 -- 値が before から after へ変わる間に、境 threshold を上から下へ越えたか（before は境以上、after は境より小さい）
@@ -456,7 +460,70 @@ local function npcsOf(stage: Stages.Stage): { [string]: boolean }
 	return result
 end
 
--- 発火の表の誤りを並べる。誤りが無ければ空
+-- 発火の表 entries を、ステージ stage で出す台詞として確かめ、誤りを problems に足す。label は誤りの文の頭に付ける表の名前。
+-- 台詞 ID の重なりは見ない（表をまたいで check が見る）
+local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry }, problems: { string })
+	local npcs = npcsOf(stage)
+	-- ステージに出る人（NPC と、そのストーリーのクランの操作キャラクター）か
+	local function appears(id: string): boolean
+		local character = Characters.get(id)
+		if not character then
+			return false
+		end
+		return npcs[id] == true or (character.playable and character.clan == stage.clan)
+	end
+	for index, entry in entries do
+		local where = `{label} の {index} 行目（{entry.id}）`
+		if not Serifu.textOf(entry.id) then
+			table.insert(problems, `{where} の文が Serifu.luau に無い`)
+		end
+		if not table.find(SenkyoSerifu.kikkakeList, entry.kikkake) then
+			table.insert(problems, `{where} のきっかけ {tostring(entry.kikkake)} は無い`)
+			continue
+		end
+		if not appears(entry.speaker) then
+			table.insert(problems, `{where} の話者 {entry.speaker} はこのステージに出ない`)
+		end
+		if not table.find(RemoteSchema.hyojo, entry.hyojo) then
+			table.insert(problems, `{where} の表情 {tostring(entry.hyojo)} は無い`)
+		end
+		for _, field in REQUIRED[entry.kikkake] do
+			if (entry :: any)[field] == nil then
+				table.insert(problems, `{where} に {field} が無い`)
+			end
+		end
+		if entry.gun ~= nil and not table.find(Gun.list, entry.gun) then
+			table.insert(problems, `{where} の軍 {tostring(entry.gun)} は無い`)
+		end
+		if (entry.kikkake == "Sekkin" or entry.kikkake == "TaikyuHanbun") and not entry.honjin and not entry.shubi then
+			table.insert(problems, `{where} に拠点の条件（honjin か shubi）が無い`)
+		end
+		if entry.kikkake == "Gekiha" and entry.jonin == nil and entry.gun == nil then
+			table.insert(problems, `{where} に倒れる上忍の条件（jonin か gun）が無い`)
+		end
+		for _, field in { "jonin", "shubi", "butaiJonin" } do
+			local id = (entry :: any)[field]
+			if id ~= nil and not npcs[id] then
+				table.insert(problems, `{where} の {field} {id} はこのステージの NPC に無い`)
+			end
+		end
+		if entry.by ~= nil then
+			local character = Characters.get(entry.by)
+			if not character or not character.playable or character.clan ~= stage.clan then
+				table.insert(
+					problems,
+					`{where} の by {entry.by} はこのストーリーの操作キャラクターでない`
+				)
+			end
+		end
+		if entry.hikei ~= nil and not Hikei.get(entry.hikei) then
+			table.insert(problems, `{where} の秘計 {entry.hikei} は無い`)
+		end
+	end
+end
+
+-- 発火の表の誤りを並べる。誤りが無ければ空。
+-- ほかのステージの表を引くステージ（Stages.luau の senkyoSerifu）は、その表の台詞がそのステージにも出せるかを確かめる
 function SenkyoSerifu.check(): { string }
 	local problems = {}
 	local seen: { [string]: string } = {}
@@ -466,71 +533,34 @@ function SenkyoSerifu.check(): { string }
 			table.insert(problems, `ステージ {stageId} は Stages.luau に無い`)
 			continue
 		end
-		local npcs = npcsOf(stage)
-		-- ステージに出る人（NPC と、そのストーリーのクランの操作キャラクター）か
-		local function appears(id: string): boolean
-			local character = Characters.get(id)
-			if not character then
-				return false
-			end
-			return npcs[id] == true or (character.playable and character.clan == stage.clan)
-		end
 		for index, entry in entries do
-			local where = `{stageId} の {index} 行目（{entry.id}）`
 			if seen[entry.id] then
-				table.insert(problems, `{where} の台詞 ID は {seen[entry.id]} と重なる`)
+				table.insert(
+					problems,
+					`{stageId} の {index} 行目（{entry.id}） の台詞 ID は {seen[entry.id]} と重なる`
+				)
 			end
 			seen[entry.id] = stageId
-			if not Serifu.textOf(entry.id) then
-				table.insert(problems, `{where} の文が Serifu.luau に無い`)
-			end
-			if not table.find(SenkyoSerifu.kikkakeList, entry.kikkake) then
-				table.insert(problems, `{where} のきっかけ {tostring(entry.kikkake)} は無い`)
-				continue
-			end
-			if not appears(entry.speaker) then
-				table.insert(problems, `{where} の話者 {entry.speaker} はこのステージに出ない`)
-			end
-			if not table.find(RemoteSchema.hyojo, entry.hyojo) then
-				table.insert(problems, `{where} の表情 {tostring(entry.hyojo)} は無い`)
-			end
-			for _, field in REQUIRED[entry.kikkake] do
-				if (entry :: any)[field] == nil then
-					table.insert(problems, `{where} に {field} が無い`)
-				end
-			end
-			if entry.gun ~= nil and not table.find(Gun.list, entry.gun) then
-				table.insert(problems, `{where} の軍 {tostring(entry.gun)} は無い`)
-			end
-			if
-				(entry.kikkake == "Sekkin" or entry.kikkake == "TaikyuHanbun")
-				and not entry.honjin
-				and not entry.shubi
-			then
-				table.insert(problems, `{where} に拠点の条件（honjin か shubi）が無い`)
-			end
-			if entry.kikkake == "Gekiha" and entry.jonin == nil and entry.gun == nil then
-				table.insert(problems, `{where} に倒れる上忍の条件（jonin か gun）が無い`)
-			end
-			for _, field in { "jonin", "shubi", "butaiJonin" } do
-				local id = (entry :: any)[field]
-				if id ~= nil and not npcs[id] then
-					table.insert(problems, `{where} の {field} {id} はこのステージの NPC に無い`)
-				end
-			end
-			if entry.by ~= nil then
-				local character = Characters.get(entry.by)
-				if not character or not character.playable or character.clan ~= stage.clan then
-					table.insert(
-						problems,
-						`{where} の by {entry.by} はこのストーリーの操作キャラクターでない`
-					)
-				end
-			end
-			if entry.hikei ~= nil and not Hikei.get(entry.hikei) then
-				table.insert(problems, `{where} の秘計 {entry.hikei} は無い`)
-			end
 		end
+		checkEntries(stageId, stage, entries, problems)
+	end
+	for stageId, stage in Stages.definitions do
+		local source = stage.senkyoSerifu
+		if source == nil then
+			continue
+		end
+		if definitions[stageId] then
+			table.insert(
+				problems,
+				`ステージ {stageId} の表は、senkyoSerifu で {source} の表を引くので使われない`
+			)
+		end
+		local entries = definitions[source]
+		if not entries then
+			table.insert(problems, `ステージ {stageId} の senkyoSerifu が指す {source} の表が無い`)
+			continue
+		end
+		checkEntries(`{stageId}（{source} の表）`, stage, entries, problems)
 	end
 	return problems
 end

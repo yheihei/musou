@@ -109,6 +109,56 @@ test(
 	end
 )
 
+test(
+	"伊賀1・敗北確認は仮版と同じ拠点とつながりで、崖下と川上の部隊に上忍を足し、敵軍の上忍4人がそろって攻略へ向かう",
+	function()
+		local iga1 = Haichi.get("Iga1") :: Haichi.Haichi
+		local haiboku = Haichi.get("Iga1Haiboku") :: Haichi.Haichi
+		expect(Haichi.isReady("Iga1Haiboku")).toBe(true)
+		-- 同じ区画の目印（仮版の構成で置いたもの）をそのまま読むので、拠点とつながりは仮版と同じ
+		expect(haiboku.kyoten).toEqual(iga1.kyoten)
+		expect(haiboku.tsunagari).toEqual(iga1.tsunagari)
+		local names = {}
+		for _, kyoten in iga1.kyoten do
+			table.insert(names, kyoten.id)
+		end
+		expect(Haichi.compareMejirushi(haiboku, names, iga1.tsunagari)).toEqual({})
+		expect(haiboku.shikenMejirushi).toBe(nil)
+		expect(Haichi.mochikomiOf("Iga1Haiboku")).toEqual(Haichi.mochikomiOf("Iga1"))
+
+		-- 部隊の顔ぶれ・開始の拠点・兵数は仮版と同じで、味方軍は仮版のまま
+		local byId: { [string]: Haichi.Butai } = {}
+		for _, butai in haiboku.butai do
+			byId[butai.id] = butai
+		end
+		expect(#haiboku.butai).toBe(#iga1.butai)
+		for _, butai in iga1.butai do
+			local same = byId[butai.id]
+			expect(same ~= nil).toBe(true)
+			expect(same.gun).toBe(butai.gun)
+			expect(same.kyoten).toBe(butai.kyoten)
+			expect(Haichi.heisuOf("Iga1Haiboku", butai.id)).toBe(Haichi.heisuOf("Iga1", butai.id))
+			if butai.gun == "Mikatagun" then
+				expect(same).toEqual(butai)
+			end
+		end
+		expect(byId.Teki4.jonin).toBe("ShikenJonin4")
+		expect(byId.Teki5.jonin).toBe("ShikenJonin5")
+		local koryaku = {}
+		for _, butai in haiboku.butai do
+			if butai.gun == "Tekigun" and butai.jonin then
+				expect(butai.hoshin).toBe("Koryaku")
+				table.insert(koryaku, butai.id)
+			end
+		end
+		table.sort(koryaku)
+		expect(koryaku).toEqual({ "Teki1", "Teki2", "Teki4", "Teki5" })
+		-- 敵軍の本陣の守備は残す
+		expect(byId.Teki3.hoshin).toBe("Boei")
+		expect(byId.Teki3.jonin).toBe(nil)
+	end
+)
+
 test("試験用ステージの目印の位置は、すべて試験用区画の範囲に収まる", function()
 	local haichi = Haichi.get("Test") :: Haichi.Haichi
 	local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi

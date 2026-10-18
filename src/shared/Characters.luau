@@ -3,7 +3,8 @@
 -- 武器の ID は NINJAMCP の武器の英名（武器のモデルの名前。Buki.luau）を使う。
 -- 能力値は Config.luau にキャラクター ID ごとに置く。
 -- NPC の上忍と首領は、ステージの人選が決まったら足す。
--- 試験用ステージ（Test）にだけ出る本作の試験用の NPC は、ID を Shiken で始め、shiken を true にする。
+-- 本作の試験用の NPC（試験用ステージで使い、伊賀第1ステージの仮版も人選の確定まで流用する）は、
+-- ID を Shiken で始め、shiken を true にする。
 
 export type ClanId = "Iga" | "Koga" | "Fuma" | "Saika"
 export type Bukishu = "Shuriken" | "Katana"
@@ -122,6 +123,23 @@ local definitions: { [string]: Character } = {
 		playable = false,
 		shiken = true,
 		initial = "三",
+	},
+	-- 伊賀1・敗北確認（Stages.luau の Iga1Haiboku。#134）で足す敵軍の上忍。崖下と川上の部隊を率いる
+	ShikenJonin4 = {
+		id = "ShikenJonin4",
+		displayName = "試験の上忍4",
+		clan = "Fuma",
+		playable = false,
+		shiken = true,
+		initial = "四",
+	},
+	ShikenJonin5 = {
+		id = "ShikenJonin5",
+		displayName = "試験の上忍5",
+		clan = "Fuma",
+		playable = false,
+		shiken = true,
+		initial = "五",
 	},
 }
 

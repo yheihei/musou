@@ -255,6 +255,26 @@ local definitions: { [string]: Haichi } = {
 	},
 }
 
+-- 伊賀1・敗北確認（#134）。伊賀第1ステージの仮版と同じ区画の目印を使うので、拠点とつながりは仮版の表をそのまま引く。
+-- 部隊の顔ぶれと兵数は仮版と同じで、上忍のいない守備だった崖下（Teki4）と川上（Teki5）に試験の上忍4・5を率いさせ、
+-- 峠のふもとの防衛だった試験の上忍2（Teki2）も合わせて、敵軍の上忍4人がそろって攻略へ向かう。
+-- Teki4・Teki5 だけを攻略にすると、守備を補充し続ける門前と伊賀の本陣を削りきれず、伊賀の本陣の耐久を残して止まる見込み
+-- （プレイヤーのいない部隊の計算での見積もり。#134）。味方軍は仮版のまま
+definitions.Iga1Haiboku = {
+	stageId = "Iga1Haiboku",
+	kyoten = definitions.Iga1.kyoten,
+	tsunagari = definitions.Iga1.tsunagari,
+	butai = {
+		{ id = "Mikata1", gun = "Mikatagun", jonin = "ShikenJonin3", hoshin = "Koryaku", kyoten = "Monzen" },
+		{ id = "Mikata2", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "IgaHonjin" },
+		{ id = "Teki1", gun = "Tekigun", jonin = "ShikenJonin1", hoshin = "Koryaku", kyoten = "Fumoto" },
+		{ id = "Teki2", gun = "Tekigun", jonin = "ShikenJonin2", hoshin = "Koryaku", kyoten = "Fumoto" },
+		{ id = "Teki3", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "FumaHonjin" },
+		{ id = "Teki4", gun = "Tekigun", jonin = "ShikenJonin4", hoshin = "Koryaku", kyoten = "Gakeshita" },
+		{ id = "Teki5", gun = "Tekigun", jonin = "ShikenJonin5", hoshin = "Koryaku", kyoten = "Kawakami" },
+	},
+}
+
 Haichi.definitions = definitions
 
 -- ステージの配置の構成。まだ無いステージは nil

@@ -26,6 +26,37 @@ test("試験用ステージでは、部隊を率いる上忍3人と両軍の首�
 	})
 end)
 
+test(
+	"伊賀1・敗北確認では敵軍の上忍4人と首領1人が重ならずに出て、伊賀第1ステージは上忍2人と首領1人のまま",
+	function()
+		-- 敵軍の上忍と首領の ID を顔ぶれの順に返す。両軍を通して ID が重ならないことも確かめる
+		local function tekigunOf(stageId: string): ({ string }, { string })
+			local jonin, shuryo = {}, {}
+			local seen: { [string]: boolean } = {}
+			local haichi = Haichi.get(stageId) :: Haichi.Haichi
+			for _, item in Jonin.entriesOf(haichi, Stages.get(stageId) :: Stages.Stage) do
+				expect(seen[item.id]).toBe(nil)
+				seen[item.id] = true
+				if item.gun ~= "Tekigun" then
+					continue
+				end
+				if item.shuryo then
+					table.insert(shuryo, item.id)
+				else
+					table.insert(jonin, item.id)
+				end
+			end
+			return jonin, shuryo
+		end
+		local jonin, shuryo = tekigunOf("Iga1Haiboku")
+		expect(jonin).toEqual({ "ShikenJonin1", "ShikenJonin2", "ShikenJonin4", "ShikenJonin5" })
+		expect(shuryo).toEqual({ "ShikenShuryo" })
+		jonin, shuryo = tekigunOf("Iga1")
+		expect(jonin).toEqual({ "ShikenJonin1", "ShikenJonin2" })
+		expect(shuryo).toEqual({ "ShikenShuryo" })
+	end
+)
+
 test("首領の決まっていない軍の首領は出さない", function()
 	local stage = table.clone(TEST_STAGE)
 	stage.shuryo = { mikatagun = "Hayate", tekigun = nil }

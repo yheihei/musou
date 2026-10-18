@@ -2,6 +2,7 @@
 local Config = require("./Config")
 local SenkyoSerifu = require("./SenkyoSerifu")
 local Serifu = require("./Serifu")
+local Stages = require("./Stages")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -63,6 +64,53 @@ test("発火の表の誤りを見つける", function()
 	).toBe(true)
 	expect(SenkyoSerifu.check()).toEqual({})
 end)
+
+test("伊賀1・敗北確認は、自分の表を持たずに伊賀第1ステージの表を引く", function()
+	expect(SenkyoSerifu.definitions.Iga1Haiboku).toBe(nil)
+	local entries = SenkyoSerifu.entriesOf("Iga1Haiboku")
+	expect(#entries > 0).toBe(true)
+	expect(entries).toBe(SenkyoSerifu.entriesOf("Iga1"))
+	expect(SenkyoSerifu.entriesOf("Nowhere")).toEqual({})
+	expect(SenkyoSerifu.entriesOf(nil)).toEqual({})
+end)
+
+test(
+	"ほかのステージの表を引くステージの誤り（表が無い、自分の表もある、話者や NPC がそのステージに出ない）を見つける",
+	function()
+		local stages: { [string]: any } = Stages.definitions :: any
+		local koga = table.clone(stages.Iga1Haiboku)
+		koga.id = "KogaHaiboku"
+		koga.clan = "Koga"
+		koga.shuryo = {}
+		koga.npcs = {}
+		local nowhere = table.clone(stages.Iga1Haiboku)
+		nowhere.id = "NowhereHaiboku"
+		nowhere.senkyoSerifu = "Nowhere"
+		stages.KogaHaiboku = koga
+		stages.NowhereHaiboku = nowhere
+		SenkyoSerifu.definitions.Iga1Haiboku = {}
+		local problems = SenkyoSerifu.check()
+		stages.KogaHaiboku = nil
+		stages.NowhereHaiboku = nil
+		SenkyoSerifu.definitions.Iga1Haiboku = nil :: any
+		local joined = table.concat(problems, "\n")
+		local function has(fragment: string): boolean
+			return string.find(joined, fragment, 1, true) ~= nil
+		end
+		expect(has("ステージ NowhereHaiboku の senkyoSerifu が指す Nowhere の表が無い")).toBe(true)
+		expect(has("ステージ Iga1Haiboku の表は、senkyoSerifu で Iga1 の表を引くので使われない")).toBe(
+			true
+		)
+		expect(
+			has(
+				"KogaHaiboku（Iga1 の表） の 1 行目（Iga1B01） の話者 Hayate はこのステージに出ない"
+			)
+		).toBe(true)
+		expect(has("（Iga1B21） の jonin Hayate はこのステージの NPC に無い")).toBe(true)
+		expect(has("（Iga1BJ1） の by Jin はこのストーリーの操作キャラクターでない")).toBe(true)
+		expect(SenkyoSerifu.check()).toEqual({})
+	end
+)
 
 test(
 	"伊賀第1ステージの文と話者と表情は、台本の下書き（docs/story/iga-1.md）の同じ ID の行と同じ",

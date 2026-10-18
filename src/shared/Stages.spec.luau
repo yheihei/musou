@@ -148,3 +148,55 @@ test("クランの試験用ステージを引け、ストーリーのステー�
 	end
 	expect(table.find(iga, "Test") ~= nil).toBe(true)
 end)
+
+test(
+	"伊賀1・敗北確認は伊賀第1ステージと同じ区画と首領の試験用ステージで、開発確認用の欄に出てストーリーには入らない",
+	function()
+		local iga1 = Stages.get("Iga1") :: Stages.Stage
+		local haiboku = Stages.get("Iga1Haiboku") :: Stages.Stage
+		expect(haiboku.shiken).toBe(true)
+		expect(haiboku.displayName).toBe("伊賀1・敗北確認（敵上忍4）")
+		expect(haiboku.clan).toBe(iga1.clan)
+		expect(haiboku.tekigun).toBe(iga1.tekigun)
+		expect(haiboku.kukaku).toBe(iga1.kukaku)
+		expect(haiboku.shuryo).toEqual(iga1.shuryo)
+		expect(haiboku.kyotenBan).toBe(true)
+		expect(haiboku.eventScenes).toEqual(iga1.eventScenes)
+		-- 戦況の台詞は伊賀第1ステージの表を引く
+		expect(haiboku.senkyoSerifu).toBe("Iga1")
+		expect(iga1.senkyoSerifu).toBe(nil)
+		-- NPC は伊賀第1ステージの NPC に、足した敵軍の上忍2人を加えたもの
+		for _, id in iga1.npcs do
+			expect(table.find(haiboku.npcs, id) ~= nil).toBe(true)
+		end
+		expect(#haiboku.npcs).toBe(#iga1.npcs + 2)
+		expect(table.find(haiboku.npcs, "ShikenJonin4") ~= nil).toBe(true)
+		expect(table.find(haiboku.npcs, "ShikenJonin5") ~= nil).toBe(true)
+		local shiken = {}
+		for _, stage in Stages.shikenOf("Iga") do
+			table.insert(shiken, stage.id)
+		end
+		expect(shiken).toEqual({ "Iga1Haiboku", "Test" })
+		for _, stage in Stages.storyOf("Iga") do
+			expect(stage.id).toBe("Iga1")
+		end
+	end
+)
+
+test("ステージに出る首領と NPC のミニマップの頭文字は重ならない", function()
+	for _, stage in Stages.definitions do
+		local ids = table.clone(stage.npcs)
+		if stage.shuryo.mikatagun then
+			table.insert(ids, stage.shuryo.mikatagun)
+		end
+		if stage.shuryo.tekigun then
+			table.insert(ids, stage.shuryo.tekigun)
+		end
+		local seen: { [string]: string } = {}
+		for _, id in ids do
+			local initial = Characters.initialOf(id)
+			expect(seen[initial]).toBe(nil)
+			seen[initial] = id
+		end
+	end
+end)

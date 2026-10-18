@@ -45,6 +45,9 @@ export type Stage = {
 	shiken: boolean?,
 	-- 拠点の範囲に軍の色の板と、拠点の名前と耐久を出すか（建物の無い区画で、拠点を見て分かるように）
 	kyotenBan: boolean?,
+	-- 戦況の台詞の発火の表（SenkyoSerifu.luau）を引くステージ ID。省くとこのステージの ID で引く。
+	-- 同じ区画と拠点で配置だけを変えた試験用の設定が、元のステージの台詞を出すのに使う
+	senkyoSerifu: string?,
 }
 
 local Stages = {}
@@ -68,6 +71,28 @@ local definitions: { [string]: Stage } = {
 		eventScenes = {},
 		-- 仮版の区画は平らな床と最小の装飾だけなので、拠点の範囲を板で見せる（建物ができたら外す）
 		kyotenBan = true,
+	},
+	-- 伊賀1・敗北確認（#134）。伊賀第1ステージの仮版と同じ区画・拠点・つながりで、敵軍の上忍を4人にして攻めさせる
+	-- 試験用の設定（配置は Haichi.luau の Iga1Haiboku）。負ける流れとリザルトからの戻りを確かめるために、
+	-- 開発確認用の欄から選ぶ。試験用ステージなので、勝っても進行（開放とクリア）に記録しない。
+	-- 戦況の台詞は伊賀第1ステージの表をそのまま出す
+	Iga1Haiboku = {
+		id = "Iga1Haiboku",
+		displayName = "伊賀1・敗北確認（敵上忍4）",
+		clan = "Iga",
+		order = 0,
+		next = nil,
+		tekigun = "Fuma",
+		shuryo = {
+			mikatagun = "Hayate",
+			tekigun = "ShikenShuryo",
+		},
+		npcs = { "ShikenJonin1", "ShikenJonin2", "ShikenJonin3", "ShikenJonin4", "ShikenJonin5" },
+		kukaku = "Iga1",
+		eventScenes = {},
+		shiken = true,
+		kyotenBan = true,
+		senkyoSerifu = "Iga1",
 	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する
