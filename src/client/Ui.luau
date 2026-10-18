@@ -442,6 +442,28 @@ function Ui.onTouchInputChanged(callback: (boolean) -> ()): RBXScriptConnection
 	return touchInputChanged.Event:Connect(callback)
 end
 
+-- 左下の HUD が上へ伸びている高さ（縮める前のピクセル）。再出撃の保護の表示を出している間だけ 0 より大きい（HUDController が決める）。
+-- 左下の HUD の上に置く戦闘中の台詞（SerifuController）は、この高さだけ上へ寄せる（保護の表示と、上へ寄せた操作の案内に重ねない）
+local hudLift = 0
+local hudLiftChanged = Instance.new("BindableEvent")
+
+function Ui.hudLift(): number
+	return hudLift
+end
+
+-- HUDController だけが呼ぶ
+function Ui.setHudLift(lift: number)
+	if lift ~= hudLift then
+		hudLift = lift
+		hudLiftChanged:Fire(lift)
+	end
+end
+
+-- 左下の HUD が上へ伸びている高さが変わったときに呼ぶ
+function Ui.onHudLiftChanged(callback: (number) -> ()): RBXScriptConnection
+	return hudLiftChanged.Event:Connect(callback)
+end
+
 -- 安全な範囲（Roblox のトップバーと、端末のノッチやホームバーを除いた範囲）。IgnoreGuiInset でない ScreenGui の中身が
 -- 置かれる範囲で、小さい画面か（ReplicatedStorage.Shared.SmallScreen）はこの大きさで決める。
 -- 窓口の SetScreenSize が Player の Attribute（SmallScreen.SIZE_ATTRIBUTE）に仮の大きさを書いたら、その大きさを使う

@@ -28,14 +28,26 @@
 --   兵力0で倒れた人も、負けが決まって戦闘のフェーズが終わったら、すぐに出撃地点から出す
 -- - ロビーのフェーズの人と、出撃したメンバーでない人（待機中の人）はロビーに出す。仲間による蘇生は無い
 -- - 倒れた位置とフェーズは、倒れたとき（Humanoid.Died）に覚える。位置が分からなければ出撃地点の位置で選ぶ
+--
+-- 出撃したときの足場の診断（#117 の PM判断 10/18 11:24。計算は ReplicatedStorage.Shared.AshibaShindan）
+--
+-- - 出撃したら、両軍の拠点と退避地点の目印ごとに、出撃した順の人を立たせる点の候補（ずらした位置と中心）の足場を
+--   probeMen で調べ、どの順の人も立てない場所と、一部の順の人が立てない場所を開発用の警告（[Saishutsugeki] 足場の診断）に出す。
+--   拠点 ID・調べた位置・理由を書き、窓口の DumpAshibaShindan で最後の結果を返す
+-- - 地形の不備だけを見る（敵の近さは見ない）。サーバーはマップをすべて持つので、クライアントの読み込みは関わらない。
+--   配置の構成にあって目印を読み込めていない拠点は検査未完了とし、戦闘のフェーズが始まったときに調べ直す
+-- - 同じ警告は、サーバーが動いている間は重ねて出さない（出撃し直しても、同じ結果なら出さない）
+-- - 警告は知らせるだけで、出撃の拒否や負けの条件にはしない
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AshibaShindan = require(ReplicatedStorage.Shared.AshibaShindan)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local PartySize = require(ReplicatedStorage.Shared.PartySize)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -274,6 +286,75 @@ local function probeMen(x: number, z: number): { Saishutsugeki.Men }
 	return list
 end
 
+-- 出撃したときの足場の診断の最後の結果。出撃していなければ nil
+type Shindan = {
+	stageId: string,
+	kekka: { AshibaShindan.Kekka },
+	-- 新しく出した警告の数と、出した警告と同じで省いた数
+	fresh: number,
+	skipped: number,
+	at: number,
+}
+local shindan: Shindan? = nil
+-- 出した足場の診断の警告の鍵（AshibaShindan.keyOf）。サーバーが動いている間は同じ警告を重ねて出さない
+local shindanWarned: { [string]: boolean } = {}
+
+-- 出撃しているステージの拠点と退避地点の足場を調べ、新しい警告を出す。出撃していなければ nil
+local function runShindan(): Shindan?
+	local stageId = StageService.getStage()
+	if not stageId then
+		return nil
+	end
+	local kekka: { AshibaShindan.Kekka } = {}
+	-- 構成にあって目印を読み込めていない拠点は、調べずに検査未完了にする
+	local loaded: { [string]: boolean } = {}
+	for _, kyoten in candidatesNow() do
+		loaded[kyoten.id] = true
+		table.insert(kekka, AshibaShindan.kyoten(kyoten, probeMen))
+	end
+	local haichi = Haichi.get(stageId)
+	for _, kyoten in if haichi then haichi.kyoten else {} do
+		if not loaded[kyoten.id] then
+			table.insert(
+				kekka,
+				AshibaShindan.mikanryo("Kyoten", kyoten.id, "拠点の目印を読み込めていない")
+			)
+		end
+	end
+	for _, chiten in taihiChitenNow() do
+		table.insert(kekka, AshibaShindan.taihi(chiten, probeMen))
+	end
+	local fresh, skipped = 0, 0
+	for _, item in kekka do
+		local key = AshibaShindan.keyOf(stageId, item)
+		local text = AshibaShindan.textOf(stageId, item)
+		if not key or not text then
+			continue
+		end
+		if shindanWarned[key] then
+			skipped += 1
+		else
+			shindanWarned[key] = true
+			fresh += 1
+			warn(text)
+		end
+	end
+	print(AshibaShindan.summaryOf(stageId, kekka, fresh, skipped))
+	local result: Shindan = { stageId = stageId, kekka = kekka, fresh = fresh, skipped = skipped, at = os.clock() }
+	shindan = result
+	return result
+end
+
+-- 検査未完了の場所が残っているか
+local function hasMikanryo(): boolean
+	for _, item in if shindan then shindan.kekka else {} do
+		if item.status == "Mikanryo" then
+			return true
+		end
+	end
+	return false
+end
+
 -- 今の戦場での再出撃の行き先。index は出撃した順、position は倒れた位置
 local function ikisakiNow(index: number, position: Vector3): Saishutsugeki.Ikisaki
 	return Saishutsugeki.ikisaki({
@@ -456,10 +537,14 @@ local function onPhaseChanged(next: StagePhase.Phase)
 			zeroWaiting[player] = nil
 			task.spawn(respawn, player)
 		end
+	elseif hasMikanryo() then
+		-- 出撃したときに目印を読み込めていなかった拠点を、戦闘が始まったときに調べ直す
+		runShindan()
 	end
 	if next == "Lobby" then
 		initialHeiryoku = nil
 		SaishutsugekiService.setHeiryoku(nil)
+		shindan = nil
 	end
 end
 
@@ -598,6 +683,48 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"DumpAshibaShindan",
+		"[true]",
+		"出撃したときの足場の診断の最後の結果を JSON で返す。true を渡すと今の地形で調べ直す（新しい警告だけ出す）。"
+			.. "kekka は拠点（Kyoten）と退避地点（TaihiChiten）ごとの status（Ok・Ichibu は一部の順の人が立てない・"
+			.. "Nashi はどの順の人も立てない・Mikanryo は目印を読み込めず検査未完了）、tatenai（立てない順）、"
+			.. "ten（調べた点。order 0 は中心か目印の位置、y は立てる面の高さ、reason は足場の理由）。敵の近さは見ない",
+		function(again)
+			local result = if again == true or again == "true" then runShindan() else shindan
+			if not result then
+				return `足場の診断の結果が無い（出撃していない。フェーズ {StageService.getPhase()}）`
+			end
+			local list = {}
+			for _, item in result.kekka do
+				local ten = {}
+				for _, point in item.ten do
+					table.insert(ten, {
+						order = point.order,
+						x = round(point.x),
+						z = round(point.z),
+						y = if point.y then round(point.y) else nil,
+						reason = point.reason,
+					})
+				end
+				table.insert(list, {
+					kind = item.kind,
+					id = item.id,
+					status = item.status,
+					tatenai = item.tatenai,
+					ten = ten,
+					mikanryo = item.mikanryo,
+				})
+			end
+			return HttpService:JSONEncode({
+				stageId = result.stageId,
+				kekka = list,
+				fresh = result.fresh,
+				skipped = result.skipped,
+				ago = math.round((os.clock() - result.at) * 10) / 10,
+			})
+		end
+	)
+	DebugCommand.register(
 		"DumpHeiryoku",
 		"[プレイヤー名]",
 		"兵力を JSON で返す（yoyaku は再出撃を始めてまだ立たせていない人の予約）。プレイヤーを渡すと、今の位置で倒れたときの"
@@ -658,6 +785,9 @@ function SaishutsugekiService.start()
 		-- 前のステージの途中の再出撃は前の帳簿を書き換えるだけにし、今のステージの兵力と予約に混ぜない
 		chobo = Saishutsugeki.newChobo(initialHeiryoku)
 		publishHeiryoku()
+		-- 拠点と退避地点の目印を読み込むほかのサービスの受け手の後に、足場を調べる
+		shindan = nil
+		task.defer(runShindan)
 	end)
 	StageService.phaseChanged:Connect(onPhaseChanged)
 	Players.PlayerAdded:Connect(onPlayerAdded)

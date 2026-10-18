@@ -7,7 +7,8 @@
 -- - 左下に体力のゲージと奥義ゲージ、奥義ゲージの右にストックの本数（上限の数だけ枠を並べる）
 -- - 再出撃の保護の間は、体力の枠の上に「再出撃保護中」と残りの秒数、外れる条件（攻撃・奥義・秘計を使うと解除）を出す（#117）。
 --   残りはキャラクターの Attribute の HogoUntil（ReplicatedStorage.Shared.Saishutsugeki.HOGO_ATTRIBUTE）とサーバーの時刻で数え、
---   時間切れ・攻撃・奥義・秘計（サーバーが Attribute を消す）・倒れたとき・戦闘のフェーズの外で消す。出す間は操作の案内を上へ寄せる
+--   時間切れ・攻撃・奥義・秘計（サーバーが Attribute を消す）・倒れたとき・戦闘のフェーズの外で消す。出す間は操作の案内を上へ寄せ、
+--   HUD の上の戦闘中の台詞も同じ高さだけ寄せる（Ui.setHudLift）
 -- - 右下に撃破数。その上に持ち込んだ秘計の枚を、枚の順に名前と切るボタンで並べ、使用済みの枚は暗くする。
 --   持ち込みが無いときは出さない
 -- - 体力のゲージの上に操作の案内。ボタン表記は入力の対応表から引き、入力の種類で切り替える（秘計の枚のボタンも）
@@ -495,9 +496,10 @@ function HUDController.start()
 		end
 		if gui.hogo.Visible ~= visible then
 			gui.hogo.Visible = visible
-			-- 操作の案内を、保護の表示の上へ寄せる（タッチの配置では案内を出さない）
+			-- 操作の案内を、保護の表示の上へ寄せる（タッチの配置では案内を出さない）。HUD の上の台詞も同じ高さだけ寄せる
 			local lift = if visible then HOGO_HEIGHT + HOGO_GAP else 0
 			gui.hint.Position = UDim2.new(0, MARGIN, 1, -(MARGIN + PANEL_HEIGHT + HINT_GAP + lift))
+			Ui.setHudLift(lift)
 		end
 	end
 

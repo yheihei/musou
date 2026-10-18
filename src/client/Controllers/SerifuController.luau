@@ -10,6 +10,8 @@
 --   ReplicatedStorage.Shared.TouchLayout が決めた位置（ボタンと秘計の知らせを避ける）に、決めた倍率で縮めて出す。
 --   倍率は戦闘の画面の倍率より大きく、一番小さい文字（TEXT_SIZE_MIN）が読める下限（Config.luau の SmallScreen 節の
 --   MinTextSize）を下回らない（Ui.touchLayout の placement の serifu と serifuScale）
+-- - 左下の HUD が上へ伸びている間（再出撃の保護の表示。Ui.hudLift）は、その高さだけ上へ寄せる（#117。保護の残りの秒数と
+--   上へ寄せた操作の案内を隠さない）。タッチの配置では戦闘の画面の倍率を掛けて寄せる
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
@@ -131,14 +133,15 @@ local function place(gui: Gui)
 	local size = frameSize()
 	gui.panel.Size = UDim2.fromOffset(size.width, size.height)
 	local placement = Ui.touchLayout().placement
+	local lift = Ui.hudLift()
 	if isTouchPlacement() and placement then
 		gui.panel.AnchorPoint = Vector2.zero
 		gui.panel.Position =
-			UDim2.fromOffset(placement.serifu.x * placement.scale, placement.serifu.y * placement.scale)
+			UDim2.fromOffset(placement.serifu.x * placement.scale, (placement.serifu.y - lift) * placement.scale)
 		gui.scaler.Scale = placement.serifuScale
 	else
 		gui.panel.AnchorPoint = Vector2.new(0, 1)
-		gui.panel.Position = UDim2.new(0, MARGIN, 1, -BOTTOM)
+		gui.panel.Position = UDim2.new(0, MARGIN, 1, -(BOTTOM + lift))
 		gui.scaler.Scale = 1
 	end
 end
@@ -202,6 +205,10 @@ function SerifuController.start()
 		if line then
 			display(gui, line)
 		end
+	end)
+	-- 再出撃の保護の表示で左下の HUD が上へ伸びたら、その上へ置き直す（枠の大きさは変わらない）
+	Ui.onHudLiftChanged(function()
+		place(gui)
 	end)
 	place(gui)
 

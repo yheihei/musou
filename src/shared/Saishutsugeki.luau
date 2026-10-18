@@ -437,7 +437,28 @@ export type Ikisaki = {
 	taihiExcluded: { Jogai },
 }
 
-type Point = { x: number, z: number }
+export type Point = { x: number, z: number }
+
+-- 拠点 kyoten で出撃した順 index の人を立たせる点の候補。東西へずらした位置、中心の順（ずらさない順なら中心だけ）
+function Saishutsugeki.kyotenPointsOf(kyoten: KyotenInput, index: number): { Point }
+	local offset = Saishutsugeki.offsetOf(index)
+	local points = { { x = kyoten.x + offset, z = kyoten.z } }
+	if math.abs(offset) > 1e-6 then
+		table.insert(points, { x = kyoten.x, z = kyoten.z })
+	end
+	return points
+end
+
+-- 退避地点 chiten で出撃した順 index の人を立たせる点の候補。目印の向きの右（左）へずらした位置、目印の位置の順
+function Saishutsugeki.taihiPointsOf(chiten: TaihiChitenInput, index: number): { Point }
+	local offset = Saishutsugeki.offsetOf(index)
+	local rightX, rightZ = -chiten.facingZ, chiten.facingX
+	local points = { { x = chiten.x + rightX * offset, z = chiten.z + rightZ * offset } }
+	if math.abs(offset) > 1e-6 then
+		table.insert(points, { x = chiten.x, z = chiten.z })
+	end
+	return points
+end
 
 local function standAt(input: IkisakiInput, point: Point, expectedY: number): Ashiba
 	local probe = input.probe
@@ -471,12 +492,7 @@ end
 
 -- 拠点の中で立つ場所（出撃した順に東西へずらした位置、立てなければ中心）。倒れた位置の方を向く
 local function kyotenSpotOf(input: IkisakiInput, kyoten: KyotenInput): (Spot?, AshibaReason?)
-	local offset = Saishutsugeki.offsetOf(input.index)
-	local points = { { x = kyoten.x + offset, z = kyoten.z } }
-	if math.abs(offset) > 1e-6 then
-		table.insert(points, { x = kyoten.x, z = kyoten.z })
-	end
-	local point, y, reason = firstStand(input, points, kyoten.y or 0)
+	local point, y, reason = firstStand(input, Saishutsugeki.kyotenPointsOf(kyoten, input.index), kyoten.y or 0)
 	if not point or not y then
 		return nil, reason
 	end
@@ -515,7 +531,6 @@ local function taihiChitenOf(input: IkisakiInput, honjin: KyotenInput, taihiExcl
 	local bestId: string? = nil
 	local bestSpot: Spot? = nil
 	local bestMargin = -math.huge
-	local offset = Saishutsugeki.offsetOf(input.index)
 	for _, chiten in input.taihiChiten or {} do
 		if chiten.kyoten ~= honjin.id then
 			continue
@@ -526,12 +541,7 @@ local function taihiChitenOf(input: IkisakiInput, honjin: KyotenInput, taihiExcl
 			continue
 		end
 		-- 出撃した順に、目印の向きの右（左）へずらして並べる。立てなければ目印の位置
-		local rightX, rightZ = -chiten.facingZ, chiten.facingX
-		local points = { { x = chiten.x + rightX * offset, z = chiten.z + rightZ * offset } }
-		if math.abs(offset) > 1e-6 then
-			table.insert(points, { x = chiten.x, z = chiten.z })
-		end
-		local point, y, reason = firstStand(input, points, chiten.y)
+		local point, y, reason = firstStand(input, Saishutsugeki.taihiPointsOf(chiten, input.index), chiten.y)
 		if not point or not y then
 			table.insert(taihiExcluded, { id = chiten.id, reason = reason or "NoGround" })
 			continue
