@@ -13,10 +13,10 @@
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Selection.Header` | 出撃前の画面の見出し | 出撃の準備 | Prepare to Deploy | なし | `src/client/Controllers/SelectionController.luau:132` | 未確定用語 | 用語 出撃、はみ出し注意（見出し 28px の太字、ゲームパッドでは右の案内を除いて約155px、英語は約259px） |
+| `Selection.Header` | 出撃前の画面の見出し | 出撃の準備 | Prepare to Deploy | なし | `src/client/Controllers/SelectionController.luau:132` | 訳案 | 用語 出撃、はみ出し注意（推定。見出し 28px の太字、ゲームパッドでは右の案内を除いて約155px、英語は約259px） |
 | `Selection.Hint.Kettei` | 見出しの右の操作の案内 | 決定 | Confirm | なし | `src/client/Controllers/SelectionController.luau:135` | 訳案 | キーボードではキーの表記（`Input.Label.Kettei.Keyboard`）と並べる |
 | `Selection.Hint.Modoru` | 見出しの右の操作の案内 | 戻る | Back | なし | `src/client/Controllers/SelectionController.luau:136` | 訳案 |  |
-| `Selection.Hint.ShutsugekiHe` | 見出しの右の操作の案内 | 出撃へ | Go to Deploy | なし | `src/client/Controllers/SelectionController.luau:137` | 未確定用語 | 用語 出撃、はみ出し注意（案内の枠 260px・14px に3つ並べる、ゲームパッドの英語は約281px、日本語は約200px） |
+| `Selection.Hint.ShutsugekiHe` | 見出しの右の操作の案内 | 出撃へ | Go to Deploy | なし | `src/client/Controllers/SelectionController.luau:137` | 訳案 | 用語 出撃、はみ出し注意（推定。案内の枠 260px・14px に3つ並べる、ゲームパッドの英語は約281px、日本語は約200px） |
 
 ## ストーリーとステージの欄
 
@@ -24,13 +24,13 @@
 |---|---|---|---|---|---|---|---|
 | `Selection.Stage.Title` | 欄の見出し | ストーリーとステージ | Story & Stage | なし | `src/client/Selection/StageSection.luau:164` | 訳案 |  |
 | `Selection.Stage.HintLeader` | 欄の案内（リーダー） | あなたがリーダー。ストーリーとステージを選ぶ | You're the leader. Choose a story and stage | なし | `src/client/Selection/StageSection.luau:299` | 訳案 |  |
-| `Selection.Stage.HintMember` | 欄の案内（リーダー以外） | リーダーの {leader} がストーリーとステージを選ぶ | Leader {leader} chooses the story and stage | `{leader}` リーダーの名前（`Player.Name`、分からなければ `Selection.Stage.LeaderFallback`） | `src/client/Selection/StageSection.luau:300` | 訳案 | ぎりぎり（432px・14px で折り返さない、20字の名前で英語は約419px、日本語でも約431px） |
+| `Selection.Stage.HintMember` | 欄の案内（リーダー以外） | リーダーの {leader} がストーリーとステージを選ぶ | Leader {leader} chooses the story and stage | `{leader}` リーダーの名前（`Player.Name`、分からなければ `Selection.Stage.LeaderFallback`） | `src/client/Selection/StageSection.luau:300` | 訳案 | ぎりぎり（推定。432px・14px で折り返さない、20字の名前で英語は約419px、日本語でも約431px） |
 | `Selection.Stage.LeaderFallback` | 欄の案内の `{leader}` | リーダー | Leader | なし | `src/client/Selection/StageSection.luau:291` | 訳案 | リーダーの名前が分からないときに入る（日本語でも「リーダーの リーダー」になる） |
 | `Selection.Stage.StoryName` | 出しているストーリーの名前 | {clan}のストーリー | {clan} Story | `{clan}` クランの名前（names.md の `Clan.*.Name`） | `src/client/Selection/StageSection.luau:312` | 訳案 |  |
-| `Selection.Stage.Closed.StoryNotReady` | ストーリーのボタンの添え書き | 準備中 | Coming Soon | なし | `src/client/Selection/StageSection.luau:39` | 訳案 | ステージがまだ無いストーリー |
+| `Selection.Stage.Closed.StoryNotReady` | ストーリーのボタンの添え書き | 準備中 | Coming soon | なし | `src/client/Selection/StageSection.luau:39` | 訳案 | ステージがまだ無いストーリー |
 | `Selection.Stage.Closed.StoryLocked` | ストーリーのボタンの添え書き | 未開放 | Locked | なし | `src/client/Selection/StageSection.luau:40` | 訳案 |  |
 | `Selection.Stage.Closed.StageLocked` | ステージの行の添え書き | 未開放 | Locked | なし | `src/client/Selection/StageSection.luau:41` | 訳案 |  |
-| `Selection.Stage.Closed.StageNotReady` | ステージの行の添え書き | 準備中 | Coming Soon | なし | `src/client/Selection/StageSection.luau:42` | 訳案 | 拠点と部隊の配置がまだ無いステージ |
+| `Selection.Stage.Closed.StageNotReady` | ステージの行の添え書き | 準備中 | Coming soon | なし | `src/client/Selection/StageSection.luau:42` | 訳案 | 拠点と部隊の配置がまだ無いステージ |
 | `Selection.Stage.ShikenTitle` | 開発確認用の欄の見出し | 開発確認用（完成したステージではありません） | For Dev Testing (not a finished stage) | なし | `src/client/Selection/StageSection.luau:46` | 訳案 | 一般公開（#163）の前に外す |
 | `Selection.Stage.RowName` | ステージの行の名前 | 第{order}ステージ　{stage} | Stage {order}: {stage} | `{order}` ストーリーの中の順番、`{stage}` ステージの名前（`Stage.*.Name`） | `src/client/Selection/StageSection.luau:110` | 訳案 | 試験用ステージは名前だけを出す |
 | `Selection.Stage.Selected` | ボタンの添え書き | 選択中 | Selected | なし | `src/client/Selection/StageSection.luau:156` | 訳案 |  |
@@ -45,8 +45,8 @@
 | `Selection.Character.HintStage` | 欄の案内 | {clan}のキャラクターから選ぶ | Choose from {clan} characters | `{clan}` クランの名前 | `src/client/Selection/CharacterSection.luau:188` | 訳案 |  |
 | `Selection.Character.HintNoStage` | 欄の案内（ステージを選ぶ前） | 先にリーダーがステージを選ぶ | The leader chooses a stage first | なし | `src/client/Selection/CharacterSection.luau:189` | 訳案 |  |
 | `Selection.Character.Selected` | 札の添え書き | 選択中 | Selected | なし | `src/client/Selection/CharacterSection.luau:205` | 訳案 |  |
-| `Selection.Character.PickedBy` | 札の添え書き（ほかの人が選んだ） | {owner} が選択 | Picked by {owner} | `{owner}` 選んだメンバーの名前（`Player.Name`） | `src/client/Selection/CharacterSection.luau:208` | 訳案 | はみ出し注意（札の添え書き約94px・14px、20字の名前で英語は約227px、日本語でも約202px） |
-| `Selection.Character.Reason.Shuryo` | 札の添え書き（選べない理由） | 首領 | Commander | なし | `src/client/Selection/CharacterSection.luau:35` | 未確定用語 | 用語 首領 |
+| `Selection.Character.PickedBy` | 札の添え書き（ほかの人が選んだ） | {owner} が選択 | Picked by {owner} | `{owner}` 選んだメンバーの名前（`Player.Name`） | `src/client/Selection/CharacterSection.luau:208` | 訳案 | はみ出し注意（推定。札の添え書き約94px・14px、20字の名前で英語は約227px、日本語でも約202px） |
+| `Selection.Character.Reason.Shuryo` | 札の添え書き（選べない理由） | 首領 | Commander | なし | `src/client/Selection/CharacterSection.luau:35` | 訳案 | 用語 首領 |
 | `Selection.Character.Reason.NpcInStage` | 札の添え書き（選べない理由） | NPC で登場 | NPC here | なし | `src/client/Selection/CharacterSection.luau:36` | 訳案 | そのステージに NPC として出るキャラクター |
 | `Selection.Character.Reason.OtherClan` | 札の添え書き（選べない理由） | 別のクラン | Other clan | なし | `src/client/Selection/CharacterSection.luau:37` | 訳案 |  |
 | `Selection.Character.Reason.NotPlayable` | 札の添え書き（選べない理由） | 選べない | Unavailable | なし | `src/client/Selection/CharacterSection.luau:38` | 訳案 |  |
@@ -58,11 +58,11 @@
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Selection.Shutsugeki.Button` | 出撃ボタン | 出撃 | Deploy | なし | `src/client/Selection/ShutsugekiBar.luau:58` | 未確定用語 | 用語 出撃 |
+| `Selection.Shutsugeki.Button` | 出撃ボタン | 出撃 | Deploy | なし | `src/client/Selection/ShutsugekiBar.luau:58` | 訳案 | 用語 出撃 |
 | `Selection.Shutsugeki.NotChosen` | メンバーの行（キャラクター） | 未選択 | Not chosen | なし | `src/client/Selection/ShutsugekiBar.luau:39` | 訳案 |  |
-| `Selection.Shutsugeki.LeaderMark` | メンバーの行（リーダーの印） | （リーダー） | (Leader) | 名前のすぐ後ろに続ける（英語は名前との間に半角の空白） | `src/client/Selection/ShutsugekiBar.luau:98,107` | 訳案 | はみ出し注意（メンバーの行 約292px・14px で折り返さない、20字の名前で英語は約303px、日本語でも約296px） |
+| `Selection.Shutsugeki.LeaderMark` | メンバーの行（リーダーの印） | （リーダー） | (Leader) | 名前のすぐ後ろに続ける（英語は名前との間に半角の空白） | `src/client/Selection/ShutsugekiBar.luau:98,107` | 訳案 | はみ出し注意（推定。メンバーの行 約292px・14px で折り返さない、20字の名前で英語は約303px、日本語でも約296px） |
 | `Selection.Shutsugeki.Waiting` | メンバーの行（待機中の人） | 待機中 | Waiting | なし | `src/client/Selection/ShutsugekiBar.luau:99` | 訳案 |  |
-| `Selection.Shutsugeki.WaitLeader` | 出撃ボタンの下の文（リーダー以外） | リーダーの出撃を待つ | Waiting for the leader to deploy | なし | `src/client/Selection/ShutsugekiBar.luau:123` | 未確定用語 | 用語 出撃 |
+| `Selection.Shutsugeki.WaitLeader` | 出撃ボタンの下の文（リーダー以外） | リーダーの出撃を待つ | Waiting for the leader to deploy | なし | `src/client/Selection/ShutsugekiBar.luau:123` | 訳案 | 用語 出撃 |
 | `Selection.Shutsugeki.AllReady` | 出撃ボタンの下の文（出撃できる） | 全員の準備ができた | Everyone is ready | なし | `src/client/Selection/ShutsugekiBar.luau:127` | 訳案 |  |
 
 ## 窓の閉じるボタン
@@ -92,25 +92,25 @@
 | `Reject.StoryLocked` | 下の文 | リーダーがまだ開放していないストーリーです | The leader hasn't unlocked this story yet | なし | `src/shared/RejectMessage.luau:16` | 訳案 |  |
 | `Reject.UnknownStage` | 下の文・出撃の帯 | そのステージはありません | That stage doesn't exist | なし | `src/shared/RejectMessage.luau:17` | 訳案 |  |
 | `Reject.StageLocked` | 下の文・出撃の帯 | リーダーがまだ開放していないステージです | The leader hasn't unlocked this stage yet | なし | `src/shared/RejectMessage.luau:18` | 訳案 |  |
-| `Reject.StageNotReady.WithShiken` | 下の文・出撃の帯 | このステージは拠点と部隊の配置が準備中です。下の「開発確認用」の試験用ステージなら出撃できます | Bases and units for this stage aren't ready yet. You can deploy to the test stage under "For Dev Testing" below | なし | `src/shared/RejectMessage.luau:21` | 未確定用語 | 用語 出撃、`Stages.SHIKEN_ENTRY` が true の今の文、「開発確認用」は `Selection.Stage.ShikenTitle` の頭と合わせる、はみ出し注意（下の文 436px・18px の2行、英語は3行、日本語は2行） |
+| `Reject.StageNotReady.WithShiken` | 下の文・出撃の帯 | このステージは拠点と部隊の配置が準備中です。下の「開発確認用」の試験用ステージなら出撃できます | Bases and units for this stage aren't ready yet. You can deploy to the test stage under "For Dev Testing" below | なし | `src/shared/RejectMessage.luau:21` | 訳案 | 用語 出撃、`Stages.SHIKEN_ENTRY` が true の今の文、「開発確認用」は `Selection.Stage.ShikenTitle` の頭と合わせる、はみ出し注意（推定。下の文 436px・18px の2行、英語は3行、日本語は2行） |
 | `Reject.StageNotReady.Plain` | 下の文・出撃の帯 | このステージは拠点と部隊の配置が準備中です | Bases and units for this stage aren't ready yet | なし | `src/shared/RejectMessage.luau:22` | 訳案 | `Stages.SHIKEN_ENTRY` が false のときの文（#163 で切り替える） |
 | `Reject.StageNotSelected` | 下の文・出撃の帯 | 先にリーダーがステージを選びます | The leader needs to choose a stage first | なし | `src/shared/RejectMessage.luau:23` | 訳案 |  |
 | `Reject.UnknownCharacter` | 下の文 | そのキャラクターはいません | That character doesn't exist | なし | `src/shared/RejectMessage.luau:24` | 訳案 |  |
 | `Reject.NotPlayable` | 下の文 | このキャラクターは選べません | You can't choose this character | なし | `src/shared/RejectMessage.luau:25` | 訳案 |  |
 | `Reject.OtherClan` | 下の文 | このストーリーのクランのキャラクターではありません | This character isn't from this story's clan | なし | `src/shared/RejectMessage.luau:26` | 訳案 |  |
 | `Reject.NpcInStage` | 下の文 | このステージに NPC として登場するので選べません | This character appears as an NPC in this stage, so you can't choose them | なし | `src/shared/RejectMessage.luau:27` | 訳案 |  |
-| `Reject.Shuryo` | 下の文 | 首領は選べません | You can't choose the commander | なし | `src/shared/RejectMessage.luau:28` | 未確定用語 | 用語 首領 |
+| `Reject.Shuryo` | 下の文 | 首領は選べません | You can't choose the commander | なし | `src/shared/RejectMessage.luau:28` | 訳案 | 用語 首領 |
 | `Reject.CharacterTaken` | 下の文 | ほかのメンバーが選んでいます | Another member has already chosen this | なし | `src/shared/RejectMessage.luau:29` | 訳案 |  |
-| `Reject.UnknownHikei` | 下の文 | その秘計はありません | That stratagem doesn't exist | なし | `src/shared/RejectMessage.luau:30` | 未確定用語 | 用語 秘計 |
-| `Reject.HikeiDuplicate` | 下の文 | 同じ秘計は2枚持ち込めません | You can't bring the same stratagem twice | なし | `src/shared/RejectMessage.luau:31` | 未確定用語 | 用語 秘計 |
+| `Reject.UnknownHikei` | 下の文 | その秘計はありません | That stratagem doesn't exist | なし | `src/shared/RejectMessage.luau:30` | 訳案 | 用語 秘計 |
+| `Reject.HikeiDuplicate` | 下の文 | 同じ秘計は2枚持ち込めません | You can't bring the same stratagem twice | なし | `src/shared/RejectMessage.luau:31` | 訳案 | 用語 秘計 |
 | `Reject.HikeiTaken` | 下の文 | ほかのメンバーが選んでいます | Another member has already chosen this | なし | `src/shared/RejectMessage.luau:32` | 訳案 |  |
-| `Reject.HikeiLimit` | 下の文 | 秘計は {max} 枚まで持ち込めます | You can bring up to {max} stratagems | `{max}` 持ち込みの上限（`Hikei.MOCHIKOMI_MAX`、3、モジュールを読むときに埋める） | `src/shared/RejectMessage.luau:33` | 未確定用語 | 用語 秘計 |
-| `Reject.HikeiNotLoaded` | 下の文 | 秘計の記録を読み込んでいます。少し待ってください | Loading your stratagem records. Please wait a moment | なし | `src/shared/RejectMessage.luau:34` | 未確定用語 | 用語 秘計 |
-| `Reject.HikeiNotLearned` | 下の文 | まだ覚えていない秘計です | You haven't learned this stratagem yet | なし | `src/shared/RejectMessage.luau:35` | 未確定用語 | 用語 秘計 |
+| `Reject.HikeiLimit` | 下の文 | 秘計は {max} 枚まで持ち込めます | You can bring up to {max} stratagems | `{max}` 持ち込みの上限（`Hikei.MOCHIKOMI_MAX`、3、モジュールを読むときに埋める） | `src/shared/RejectMessage.luau:33` | 訳案 | 用語 秘計 |
+| `Reject.HikeiNotLoaded` | 下の文 | 秘計の記録を読み込んでいます。少し待ってください | Loading your stratagem records. Please wait a moment | なし | `src/shared/RejectMessage.luau:34` | 訳案 | 用語 秘計 |
+| `Reject.HikeiNotLearned` | 下の文 | まだ覚えていない秘計です | You haven't learned this stratagem yet | なし | `src/shared/RejectMessage.luau:35` | 訳案 | 用語 秘計 |
 | `Reject.MembersNotReady` | 下の文・出撃の帯 | キャラクターを選んでいないメンバーがいます | Some members haven't chosen a character | なし | `src/shared/RejectMessage.luau:36` | 訳案 |  |
 | `Reject.KukakuMissing` | 下の文 | このステージの場所がまだプレースにありません | This stage's area isn't in the place yet | なし | `src/shared/RejectMessage.luau:37` | 訳案 | プレースは Roblox の place、開発中に出る文 |
-| `Reject.TokugiNotLoaded` | 下の文・窓 | 特技の記録を読み込んでいます。少し待ってください | Loading your skill records. Please wait a moment | なし | `src/shared/RejectMessage.luau:38` | 未確定用語 | 用語 特技 |
-| `Reject.UnknownTokugi` | 下の文・窓 | その特技はありません | That skill doesn't exist | なし | `src/shared/RejectMessage.luau:39` | 未確定用語 | 用語 特技 |
-| `Reject.TokugiLearned` | 下の文・窓 | その特技はもう覚えています | You've already learned this skill | なし | `src/shared/RejectMessage.luau:40` | 未確定用語 | 用語 特技 |
-| `Reject.TokugiZentei` | 下の文・窓 | 先に前提の特技を覚えてください | Learn the prerequisite skills first | なし | `src/shared/RejectMessage.luau:41` | 未確定用語 | 用語 特技 |
+| `Reject.TokugiNotLoaded` | 下の文・窓 | 特技の記録を読み込んでいます。少し待ってください | Loading your skill records. Please wait a moment | なし | `src/shared/RejectMessage.luau:38` | 訳案 | 用語 特技 |
+| `Reject.UnknownTokugi` | 下の文・窓 | その特技はありません | That skill doesn't exist | なし | `src/shared/RejectMessage.luau:39` | 訳案 | 用語 特技 |
+| `Reject.TokugiLearned` | 下の文・窓 | その特技はもう覚えています | You've already learned this skill | なし | `src/shared/RejectMessage.luau:40` | 訳案 | 用語 特技 |
+| `Reject.TokugiZentei` | 下の文・窓 | 先に前提の特技を覚えてください | Learn the prerequisite skills first | なし | `src/shared/RejectMessage.luau:41` | 訳案 | 用語 特技 |
 | `Reject.MakimonoShort` | 下の文・窓 | 巻物が足りません | Not enough scrolls | なし | `src/shared/RejectMessage.luau:42` | 訳案 |  |

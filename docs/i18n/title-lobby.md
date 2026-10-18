@@ -8,8 +8,21 @@
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Title.Name` | タイトル画面の題 | クリプト忍者バトルロイヤル | Crypto Ninja Battle Royale | なし | `src/shared/Title.luau:14,15` | 訳案 | 題は仮（#148）、英語の題はコードにあり今は副題として出している |
+| `Title.Name` | タイトル画面の題 | クリプト忍者バトルロイヤル | Crypto Ninja Battle Royale | なし | `src/shared/Title.luau:14,15` | 訳案 | 題は仮（#148）で、正式な英題は決まっていない、英語の題はコードにあり今は副題として出している、誤解のおそれは下の「題の英語（#148）」 |
 | `Title.Hajimeru` | タイトル画面のボタン | はじめる | Start | なし | `src/client/Controllers/TitleController.luau:44,237` | 訳案 | キーボードでは全角空白に続けてキーの表記を出す（はじめる　Enter） |
+
+## 題の英語（#148）
+
+正式な英題は #148 で決める。
+ここでは改題せず、今の英題 `Crypto Ninja Battle Royale` の誤解のおそれを記録する（PM判断 2026-10-18）。
+
+| おそれ | 中身 |
+|---|---|
+| 綴り | 公式の表記は CryptoNinja（1語）で、今の英題の Crypto Ninja（2語）と違う。非公式の表記の文（`Notice.Unofficial.*`）は CryptoNinja と書いている |
+| Battle Royale の意味 | 英語の Battle Royale は、大勢が戦って最後の1人が残る対戦（PvP）を連想させる。本作は最大4人のパーティーが味方軍として敵軍と戦う協力プレイで、中身と食い違う |
+
+日本語の題「クリプト忍者バトルロイヤル」も、バトルロイヤルの語を使っている。
+題が決まったら、`src/shared/Title.luau` の2行と `Title.Name` の行を直す。
 
 ## 非公式の表記と待機中の表示
 
@@ -22,7 +35,7 @@
 | `Notice.Unofficial.Line2` | 非公式の表記の2行目 | CryptoNinja 公式とは関係ありません。 | It is not affiliated with the official CryptoNinja project. | なし | `src/shared/Notice.luau:12` | 訳案 |  |
 | `Notice.Unofficial.Line3` | 非公式の表記の3行目 | 物語と設定は、公式と異なるパラレル設定です。 | The story and setting are an alternate version that differs from the official one. | なし | `src/shared/Notice.luau:13` | 訳案 |  |
 | `Notice.Waiting.Title` | ロビーの待機中の表示の見出し | 待機中 | Waiting | なし | `src/shared/Notice.luau:19` | 訳案 |  |
-| `Notice.Waiting.Body` | ロビーの待機中の表示の本文 | パーティーが出撃中です。ステージが終わるとロビーで合流できます。 | Your party is on a stage right now. You can join them in the lobby when the stage ends. | なし | `src/shared/Notice.luau:20` | 訳案 | 「出撃中」は出撃の訳に頼らない書き方にした |
+| `Notice.Waiting.Body` | ロビーの待機中の表示の本文 | パーティーが出撃中です。ステージが終わるとロビーで合流できます。 | Your party is currently deployed. You can join them in the lobby when the stage ends. | なし | `src/shared/Notice.luau:20` | 訳案 | 用語 出撃（出撃中は deployed） |
 
 ## サーバーが満員のとき
 

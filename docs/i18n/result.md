@@ -13,11 +13,11 @@
 |---|---|---|---|---|---|---|---|
 | `Result.Headline.Victory` | 勝敗の見出し | 勝利 | Victory | なし | `src/shared/ResultMessage.luau:31` | 訳案 |  |
 | `Result.Headline.Defeat` | 勝敗の見出し | 敗北 | Defeat | なし | `src/shared/ResultMessage.luau:31` | 訳案 |  |
-| `Result.Reason.TekigunShuryoGekiha` | 勝敗の理由 | 敵軍の首領を討ち取った | Defeated the enemy commander | なし | `src/shared/ResultMessage.luau:19` | 未確定用語 | 用語 首領 |
+| `Result.Reason.TekigunShuryoGekiha` | 勝敗の理由 | 敵軍の首領を討ち取った | Defeated the enemy commander | なし | `src/shared/ResultMessage.luau:19` | 訳案 | 用語 首領 |
 | `Result.Reason.TekigunHonjinSeiatsu` | 勝敗の理由 | 敵軍の本陣を制圧した | Captured the enemy main camp | なし | `src/shared/ResultMessage.luau:20` | 訳案 |  |
 | `Result.Reason.MikatagunHonjinKanraku` | 勝敗の理由 | 味方軍の本陣が陥落した | Our main camp has fallen | なし | `src/shared/ResultMessage.luau:21` | 訳案 |  |
-| `Result.Reason.MikatagunShuryoGekiha` | 勝敗の理由 | 味方軍の首領が討たれた | Our commander was defeated | なし | `src/shared/ResultMessage.luau:22` | 未確定用語 | 用語 首領 |
-| `Result.Reason.HeiryokuZero` | 勝敗の理由 | 兵力が尽きた | Out of reserves | なし | `src/shared/ResultMessage.luau:23` | 未確定用語 | 用語 兵力 |
+| `Result.Reason.MikatagunShuryoGekiha` | 勝敗の理由 | 味方軍の首領が討たれた | Our commander was defeated | なし | `src/shared/ResultMessage.luau:22` | 訳案 | 用語 首領 |
+| `Result.Reason.HeiryokuZero` | 勝敗の理由 | 兵力が尽きた | Out of reserves | なし | `src/shared/ResultMessage.luau:23` | 訳案 | 用語 兵力 |
 | `Result.Reason.TimeUp` | 勝敗の理由 | 時間切れ | Time's up | なし | `src/shared/ResultMessage.luau:24` | 訳案 |  |
 
 ## 欄とボタン
@@ -25,10 +25,10 @@
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `Result.Elapsed` | 経過時間の行 | 経過時間　{time} | Time  {time} | `{time}` 経過時間（分:秒、`ResultMessage.formatElapsed`） | `src/client/Controllers/ResultController.luau:424` | 訳案 |  |
-| `Result.Section.Gekihasu` | 欄の見出し | 撃破数 | KOs | なし | `src/client/Controllers/ResultController.luau:198` | 未確定用語 | 用語 撃破 |
+| `Result.Section.Gekihasu` | 欄の見出し | 撃破数 | KOs | なし | `src/client/Controllers/ResultController.luau:198` | 訳案 | 用語 撃破 |
 | `Result.Section.Makimono` | 欄の見出し | 得た巻物 | Scrolls Earned | なし | `src/client/Controllers/ResultController.luau:199` | 訳案 |  |
-| `Result.Section.Jukurendo` | 欄の見出し | 秘計の熟練度 | Stratagem Mastery | なし | `src/client/Controllers/ResultController.luau:200` | 未確定用語 | 用語 秘計・熟練度 |
-| `Result.Section.NewlyLearned` | 欄の見出し | 新しく覚えた秘計 | Newly Learned Stratagems | なし | `src/client/Controllers/ResultController.luau:201` | 未確定用語 | 用語 秘計 |
+| `Result.Section.Jukurendo` | 欄の見出し | 秘計の熟練度 | Stratagem Mastery | なし | `src/client/Controllers/ResultController.luau:200` | 訳案 | 用語 秘計・熟練度 |
+| `Result.Section.NewlyLearned` | 欄の見出し | 新しく覚えた秘計 | Newly Learned Stratagems | なし | `src/client/Controllers/ResultController.luau:201` | 訳案 | 用語 秘計 |
 | `Result.Section.NewlyUnlocked` | 欄の見出し | 新しく開放したステージ | Newly Unlocked Stages | なし | `src/client/Controllers/ResultController.luau:202` | 訳案 |  |
 | `Result.Retry` | リーダーのボタン | もう一度挑む | Try Again | なし | `src/client/Controllers/ResultController.luau:217` | 訳案 | 200×52px・24px |
 | `Result.ReturnToLobby` | リーダーのボタン | ロビーへ戻る | Back to Lobby | なし | `src/client/Controllers/ResultController.luau:225` | 訳案 | 200×52px・24px、英語は約173px |
@@ -41,4 +41,4 @@
 |---|---|---|---|---|---|---|---|
 | `Result.StageName` | 新しく開放したステージの行 | 第{order}ステージ　{stage} | Stage {order}: {stage} | `{order}` ストーリーの中の順番、`{stage}` ステージの名前（`Stage.*.Name`） | `src/shared/ResultMessage.luau:49` | 訳案 | 表に無いステージは ID のまま出す |
 | `Result.Makimono` | 得た巻物の行 | {character}の巻物　+{count} 本 | {character}'s Scrolls  +{count} | `{character}` 決着したときに使っていたキャラクターの名前、`{count}` 得た巻物の数（0 でも出す） | `src/shared/ResultMessage.luau:56` | 訳案 |  |
-| `Result.Jukurendo` | 熟練度の行 | {keito}の熟練度　+{gain}（{countName} {count}） | {keito} Mastery  +{gain} ({countName} {count}) | `{keito}` 系統の名前、`{gain}` 上がった熟練度、`{countName}` 戦い方の数の名前（`Keito.*.Count`）、`{count}` その数（括弧の中は名前のある系統だけ） | `src/shared/ResultMessage.luau:63,64` | 未確定用語 | 用語 熟練度 |
+| `Result.Jukurendo` | 熟練度の行 | {keito}の熟練度　+{gain}（{countName} {count}） | {keito} Mastery  +{gain} ({countName} {count}) | `{keito}` 系統の名前、`{gain}` 上がった熟練度、`{countName}` 戦い方の数の名前（`Keito.*.Count`）、`{count}` その数（括弧の中は名前のある系統だけ） | `src/shared/ResultMessage.luau:63,64` | 訳案 | 用語 熟練度、堅牢の `{countName}` は Relief KOs（救った人数ではなく救援中の撃破数） |

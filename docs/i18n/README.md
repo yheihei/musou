@@ -3,15 +3,16 @@
 今ある画面の日本語の文言を画面ごとに一覧にし、英訳案の下書きを付けた（#162）。
 対訳の下書きであり、全画面の英語化の完了としては扱わない。
 LocalizationTable・翻訳の仕組み・表示の切り替えは、まだ入れていない。
-文言は `210076b` の時点の `src/` から取った。
+文言は `210076b` の時点の `src/` から取り、`c4cd587` までの差分を照らした（下の「差分の追跡」）。
+用語の訳は、PM判断（2026-10-18）で仮採用した訳にそろえた（[glossary.md](glossary.md)）。
 
 ## ファイル
 
 | ファイル | 中身 |
 |---|---|
-| [glossary.md](glossary.md) | 用語の対訳表 |
+| [glossary.md](glossary.md) | 用語の対訳表と、大文字・小文字・複数形・語順の決まり |
 | [names.md](names.md) | キャラクター・クラン・奥義・武器・ステージの名前と、NINJAMCP の照合 |
-| [title-lobby.md](title-lobby.md) | タイトル画面・ロビーの表記と待機中の表示・サーバーが満員のときの文 |
+| [title-lobby.md](title-lobby.md) | タイトル画面・ロビーの表記と待機中の表示・サーバーが満員のときの文と、題の英語の誤解のおそれ |
 | [selection.md](selection.md) | 出撃前の画面の見出し・ストーリーとステージ・キャラクター・出撃の帯と、拒否の理由 |
 | [hikei-tokugi.md](hikei-tokugi.md) | 秘計・系統と熟練度・特技・能力値と、出撃前の秘計と特技の欄・特技ツリーの窓 |
 | [hud.md](hud.md) | 戦闘中の HUD・ボタン表記・戦況・ミニマップ・秘計の知らせ・タッチの操作ボタン・スキップ・戦場の札 |
@@ -22,16 +23,17 @@ LocalizationTable・翻訳の仕組み・表示の切り替えは、まだ入れ
 | ファイル | 行の数 | 訳案 | 未確定用語 | 未照合 | 未翻訳 |
 |---|---|---|---|---|---|
 | [title-lobby.md](title-lobby.md) | 9 | 9 | 0 | 0 | 0 |
-| [selection.md](selection.md) | 63 | 47 | 16 | 0 | 0 |
-| [hikei-tokugi.md](hikei-tokugi.md) | 64 | 42 | 22 | 0 | 0 |
-| [hud.md](hud.md) | 54 | 44 | 10 | 0 | 0 |
-| [result.md](result.md) | 21 | 14 | 7 | 0 | 0 |
-| [names.md](names.md) | 26 | 16 | 5 | 5 | 0 |
-| 計 | 237 | 172 | 60 | 5 | 0 |
+| [selection.md](selection.md) | 63 | 63 | 0 | 0 | 0 |
+| [hikei-tokugi.md](hikei-tokugi.md) | 64 | 64 | 0 | 0 | 0 |
+| [hud.md](hud.md) | 54 | 54 | 0 | 0 | 0 |
+| [result.md](result.md) | 21 | 21 | 0 | 0 | 0 |
+| [names.md](names.md) | 26 | 21 | 0 | 5 | 0 |
+| 計 | 237 | 232 | 0 | 5 | 0 |
 
+用語の仮採用で、未確定用語だった60行を訳案にした（`7df908b` では訳案 172、未確定用語 60）。
+未照合の5行は、クランの名前の4行と、風魔の名前を含むステージの名前の1行である。
 今の表に未翻訳の行は無い。
-一覧から外した台詞（下の「範囲」）は、すべて未翻訳のまま残している。
-未確定用語の行は、glossary.md の用語の訳が決まると訳案になる。
+台詞の44件は件数に入れず、未翻訳のまま別に管理している（下の「範囲」）。
 
 ## 範囲
 
@@ -55,6 +57,8 @@ LocalizationTable・翻訳の仕組み・表示の切り替えは、まだ入れ
 | 数と時間 | 数えていない | `HUDController.luau` の体力と撃破数・`BattleStatus.formatRemaining`・`ResultMessage.formatElapsed` | 訳さない |
 | Roblox 標準の画面 | 数えていない | なし | Roblox が訳す |
 
+台詞の44件（台詞 41 とイベントシーンの台詞 3）は、この一覧とは別に管理する。
+
 ## 凡例
 
 | 列 | 中身 |
@@ -62,17 +66,17 @@ LocalizationTable・翻訳の仕組み・表示の切り替えは、まだ入れ
 | ID（仮） | 翻訳の表の Key の案。`画面.部品` か `データ.ID.項目` の形 |
 | 画面 | 文言が出る場所 |
 | 日本語 | 今の文言。差込変数は英訳案と同じ名前に書き直した |
-| 英訳案 | 下書き。未確定用語は glossary.md の1つ目の候補で書いた |
+| 英訳案 | 下書き。glossary.md の訳（仮採用を含む）と書き方の決まりで書いた |
 | 差込変数 | `{name}` に入る値と、連結で組む文の作り |
-| 出典 | 文言のある `ファイル:行`（`210076b` の時点） |
+| 出典 | 文言のある `ファイル:行`（`210076b` の時点。後から足した行は、差分の追跡に書いた commit の時点） |
 | 状態 | 訳案・未確定用語・未照合・未翻訳のどれか |
-| 備考 | 使っている未確定用語、はみ出しの印、補足 |
+| 備考 | 使っている仮採用の用語（用語 …）、はみ出しの推定の印、補足 |
 
 | 状態 | 意味 |
 |---|---|
-| 訳案 | 英訳案があり、未確定の用語も未照合の名前も含まない |
+| 訳案 | 英訳案があり、未確定の用語も未照合の名前も含まない（仮採用の用語は含んでよい） |
 | 未確定用語 | 英訳案が、glossary.md で訳の決まっていない用語を含む |
-| 未照合 | 英訳案が、NINJAMCP で英名を確かめられない名前を含む |
+| 未照合 | 英訳案が、公式の英名と照合していない名前を含む（クランの暫定表示） |
 | 未翻訳 | 英訳案がまだ無い |
 
 1行の状態は1つにした。
@@ -96,65 +100,182 @@ LocalizationTable に入れるときに、Key の形を見直す。
 | 全角の空白「　」での区切り | 半角の空白2つ |
 | 区切りの「・」「、」 | 「/」か「, 」 |
 | 全角の括弧（） | 半角の () |
+| 引用の「」 | 半角の "" |
 | 「1〜3」の波ダッシュ | 「1-3」 |
 | 数のあとの「本」「枚」 | 複数形を変えずに済む形（`Scrolls 3`、`Slot 1`） |
-| 名前のあとの「の」 | 英語の語順（`{character}'s Skill Tree`） |
 | 文の終わりの「。」の省略 | 文の終わりのピリオドも省略 |
-| 見出しとボタン | 語の頭を大文字 |
-| 文の中の用語 | 小文字（固有名とローマ字の用語は除く） |
 
+大文字と小文字・複数形・語順の決まりは、glossary.md の「書き方の決まり」にある。
 連結で組む文は、LocalizationTable では文ごと1つの Key にする方がよい。
 英語では語順が変わり、名前の前後に付く語も変わるためである。
 
-## はみ出しの印
+## はみ出しの推定と対処案
 
 幅が分かる部品だけに、備考で「はみ出し注意」か「ぎりぎり」の印を付けた。
+印と見積もりは、どれも推定である。
+実画面で英語を出して確かめていないので、表示の合格とも不具合の確定とも扱わない。
+英語の表示の切り替えはまだ無く、実画面で確かめるのは切り替えを入れた後になる。
+
 はみ出し注意は、英語の見積もりが部品の幅か行数を超えるものである。
 ぎりぎりは、英語の見積もりが部品の幅の9割を超えるか、行数の上限ちょうどになるものである。
-見積もりは Studio で測った値ではない。
 英字は文字の大きさの約0.6倍（空白と細い字は0.3倍、大文字は0.7倍）、日本語は1倍の幅として数えた。
 名前の入る文は、Roblox の名前の上限の20字で数えた。
 縮めて収める部品（`TextScaled`）と、高さが伸びる部品（`AutomaticSize`）には印を付けていない。
+印は29か所（はみ出し注意 24、ぎりぎり 5）で、うち7か所は日本語でもはみ出す見込みである。
 
-| ファイル | ID（仮） | 印 | 部品と見積もり |
+### 見積もり
+
+文字数は、今の英訳案の字数（空白を含む）。
+`{seconds}` は効果時間の秒数を入れて数え、名前の入る文は名前を除いた字数に「＋名前」と書いた。
+
+| ファイル | ID（仮） | 印 | 文字数 | 部品と見積もり |
+|---|---|---|---|---|
+| [selection.md](selection.md) | `Selection.Header` | はみ出し注意 | 17 | 見出し 28px の太字、ゲームパッドでは右の案内を除いて約155px、英語は約259px |
+| [selection.md](selection.md) | `Selection.Hint.ShutsugekiHe` | はみ出し注意 | 12 | 案内の枠 260px・14px に3つ並べる、ゲームパッドの英語は約281px、日本語は約200px |
+| [selection.md](selection.md) | `Selection.Stage.HintMember` | ぎりぎり | 35＋名前 | 432px・14px で折り返さない、20字の名前で英語は約419px、日本語でも約431px |
+| [selection.md](selection.md) | `Selection.Character.PickedBy` | はみ出し注意 | 10＋名前 | 札の添え書き約94px・14px、20字の名前で英語は約227px、日本語でも約202px |
+| [selection.md](selection.md) | `Selection.Shutsugeki.LeaderMark` | はみ出し注意 | 8（行は名前とキャラクターの名前を含む） | メンバーの行 約292px・14px で折り返さない、20字の名前で英語は約303px、日本語でも約296px |
+| [selection.md](selection.md) | `Reject.StageNotReady.WithShiken` | はみ出し注意 | 111 | 下の文 436px・18px の2行、英語は3行、日本語は2行 |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Fukuhei.Description` | はみ出し注意 | 104 | 説明の枠 約192×50px・14px で3行まで、英語は5行 |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Rakuseki.Name` | はみ出し注意 | 8 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約101px と約134px |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Rakuseki.Description` | はみ出し注意 | 79 | 説明の枠 約192×50px・14px で3行まで、英語は4行 |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Daikakei.Name` | はみ出し注意 | 10 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約132px と約175px |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Hyoroko.Name` | はみ出し注意 | 7 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約100px と約134px |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Hyoroko.Description` | はみ出し注意 | 86 | 説明の枠 約192×50px・14px で3行まで、英語は4行 |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Bakuhawana.Name` | はみ出し注意 | 10 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約132px と約175px |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Bakuhawana.Description` | はみ出し注意 | 117 | 説明の枠 約192×50px・14px で3行まで、英語は5行、日本語でも4行 |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Kishinka.Name` | はみ出し注意 | 10 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約144px と約192px |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Kishinka.Description` | ぎりぎり | 60 | 説明の枠 約192×50px・14px で3行まで、英語は3行 |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Daikatsu.Name` | ぎりぎり | 7 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約96px と約129px |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Daikatsu.Description` | はみ出し注意 | 75 | 説明の枠 約192×50px・14px で3行まで、英語は4行（enhancement にしても4行） |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Keito.Title` | はみ出し注意 | 35（知略）・28（堅牢） | 約194px・14px で末尾を切る、英語は知略で約251px、堅牢で約194px |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Keito.ProgressNext` | はみ出し注意 | 19＋数と秘計の名前 | 約238px・14px で末尾を切る、英語は約243px |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Selection.Hikei.Hint` | はみ出し注意 | 59（キーボード）・85（ゲームパッド） | 432px・14px で折り返さない、英語はキーボードで約407px、ゲームパッドで約606px、日本語もゲームパッドで約493px |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Selection.Hikei.BadgeMine` | はみ出し注意 | 19（ゲームパッド） | 札の右上 約127px・14px で名前の行に重ねる、ゲームパッドの英語は約129px で名前とも重なる |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Selection.Hikei.PickedBy` | はみ出し注意 | 10＋名前 | 約127px・14px、10字の名前で英語は約148px、20字なら日本語でも約202px |
+| [hud.md](hud.md) | `HikeiNotice.Uchikeshi` | はみ出し注意 | 23＋名前 | 約294px・14px で末尾を切る、20字の名前で英語は約317px、日本語でも約296px |
+| [hud.md](hud.md) | `HikeiNotice.Kigengire` | ぎりぎり | 18＋名前 | 約294px・14px、20字の名前で英語は約288px |
+| [hud.md](hud.md) | `TouchControls.Attack` | はみ出し注意 | 6 | 直径 140px の丸・44px の太字、英語は約158px |
+| [names.md](names.md) | `Character.Sekishusai.Name` | はみ出し注意 | 10 | 札の名前 約94px・18px、英語は約96px |
+| [names.md](names.md) | `Character.ShikenShuryo.Name` | ぎりぎり | 14 | 頭上の名札 160px・18px、英語は約150px |
+| [names.md](names.md) | `Ougi.PoisonShuriken.Name` | はみ出し注意 | 15 | 札の詳細 約94px・14px の2行、英語は2行に折れて武器と合わせて3行 |
+
+### 対処案
+
+PM判断（2026-10-18）の順に、1 自然な短い訳、2 折り返し・余白・可変幅、3 文字の縮小を並べた。
+見込みは、推定の幅に収まる最初の段である（短い訳・折り返しなど・縮小）。
+短い訳の見積もりは、今の見積もりに、同じ決まりで数えた幅の比を掛けた推定である。
+縮小の列は、今の見積もりで幅に収まる文字の大きさである。
+
+| ID（仮） | 見込み | 1 自然な短い訳 | 2 折り返し・余白・可変幅 | 3 文字の縮小 |
+|---|---|---|---|---|
+| `Selection.Header` | 折り返しなど | Get Ready（約144px で、まだ9割を超える。出撃の語が抜ける） | ゲームパッドの案内を見出しの下の行に移すか、案内の枠を中身の幅にする | 16px まで要り、見出しには小さい |
+| `Selection.Hint.ShutsugekiHe` | 短い訳 | To Deploy にし、並ぶ決定（`Selection.Hint.Kettei`）を OK にする（3つで約224px） | 案内の枠を中身の幅にする | 12px |
+| `Selection.Stage.HintMember` | 折り返しなど | chooses を picks にする（約398px で、まだ9割を超える） | 2行まで折り返すか、長い名前を末尾で切る（日本語の約431px にも効く） | 今の見積もりでは要らない |
+| `Selection.Character.PickedBy` | 折り返しなど | 無し（名前だけで約153px あり、訳を縮めても収まらない） | 名前を末尾で切るか、名前を2行目に置く（日本語の約202px にも効く） | 5px まで要り、使えない |
+| `Selection.Shutsugeki.LeaderMark` | 折り返しなど | 無し（(Leader) に自然な短い語が無い） | 長い名前を末尾で切るか、メンバーの欄を広げる（日本語の約296px にも効く） | 13px |
+| `Reject.StageNotReady.WithShiken` | 短い訳 | This stage isn't ready yet. Try the test stage under "For Dev Testing" below（2行） | 下の文を3行にする | 14px で2行 |
+| `Hikei.Fukuhei.Description` | 折り返しなど | Hide allies at your feet for {seconds}s. They ambush enemy units and lower morale（4行で、まだ3行を超える） | 秘計の札を説明5行分の高さ（約118px）にする | 10px まで要り、読みにくい |
+| `Hikei.Rakuseki.Name` | 折り返しなど | 無し（Rocks は約73px で収まるが、名前として弱い） | 枚とボタンの左右の余白を詰めるか、幅を広げる（約101px と約134px が要る） | 22px と 30px |
+| `Hikei.Rakuseki.Description` | 短い訳 | Block a set road with rocks, cutting the enemy supply line for {seconds}s（3行） | 秘計の札を説明5行分の高さにする | 12px |
+| `Hikei.Daikakei.Name` | 短い訳 | Blaze（約66px と約88px）、Inferno（約92px と約122px で、まだ9割を超える） | 枚とボタンを広げる（約132px と約175px が要る） | 17px と 23px |
+| `Hikei.Hyoroko.Name` | 短い訳 | Depot（約72px と約97px）、ミニマップの字 G と戦場の札も変わる | 枚とボタンの左右の余白を詰める（約100px と約134px が要る） | 23px と 30px |
+| `Hikei.Hyoroko.Description` | 短い訳 | Rebuild the allied base you're in so it won't be isolated even if cut off（3行） | 秘計の札を説明5行分の高さにする | 12px |
+| `Hikei.Bakuhawana.Name` | 短い訳 | Mine（約52px と約69px）か Bomb（約59px と約78px） | 枚とボタンを広げる（約132px と約175px が要る） | 17px と 23px |
+| `Hikei.Bakuhawana.Description` | 折り返しなど | Trap the allied base you're in. At 1/3 durability it explodes, blasting enemies inside（4行で、まだ3行を超える） | 秘計の札を説明5行分の高さにする（日本語の4行にも効く） | 10px まで要り、読みにくい |
+| `Hikei.Kishinka.Name` | 短い訳 | Fury（約61px と約81px）か Demon（約76px と約101px） | 枚とボタンを広げる（約144px と約192px が要る） | 16px と 21px |
+| `Hikei.Kishinka.Description` | 短い訳 | For {seconds}s, raise your Attack and Defense and stop flinching（3行で、3行目が短くなる） | 秘計の札を説明5行分の高さにする | 今の見積もりでは要らない |
+| `Hikei.Daikatsu.Name` | 短い訳 | Shout（約73px と約98px） | 枚とボタンの左右の余白を詰める | タッチだけ 31px |
+| `Hikei.Daikatsu.Description` | 折り返しなど | Cancel enemy enhancement stratagems. Nearby enemies are Shaken for {seconds}s（4行。強化の秘計の語を残すと3行に入らない） | 秘計の札を説明5行分の高さにする | 12px |
+| `Keito.Title` | 短い訳 | {keito} (from {source}) にし、`Keito.Chiryaku.Source` を captures にする（知略で約169px、堅牢で約161px） | 見出しの左右の割り振り（45%・55%）を中身の幅にする | 10px |
+| `Keito.ProgressNext` | 短い訳 | more を省く（{remaining} to {hikei}、約38px 減って約205px） | 見出しの左右の割り振りを中身の幅にする | 13px |
+| `Selection.Hikei.Hint` | 折り返しなど | ゲームパッドの表記を D-Pad Left/Up/Right にまとめる（約517px で、まだ超える） | 2行まで折り返す（日本語の約493px も2行に収まる） | 9px まで要り、使えない |
+| `Selection.Hikei.BadgeMine` | 短い訳 | #{slot}  {key} にする（約104px）、名前と重なる札の名前（Great Fire・Blast Trap・Demon Form、約101〜106px）は秘計の名前の短い訳で解ける | 印を名前の下の行に移す | 13px |
+| `Selection.Hikei.PickedBy` | 折り返しなど | 無し（名前で幅を超える） | 名前を末尾で切るか、2行にする（日本語の約202px にも効く） | 8px まで要り、使えない |
+| `HikeiNotice.Uchikeshi` | 折り返しなど | was dispelled を canceled にする（約287px で、まだ9割を超える） | 名前だけを末尾で切る（今は文の末尾が切れ、打ち消されたことが読めない。日本語の約296px にも効く） | 12px |
+| `HikeiNotice.Kigengire` | 折り返しなど | wore off を ended にする（約267px で、まだ9割を少し超える） | 名前だけを末尾で切る（`HikeiNotice.Uchikeshi` と同じ直し） | 今の見積もりでは要らない |
+| `TouchControls.Attack` | 縮小 | 無し（Atk・Hit は自然でない） | 丸のボタンは折り返せない。ボタンを大きくすると親指で押す配置が変わる | 36px（約129px） |
+| `Character.Sekishusai.Name` | 折り返しなど | 無し（NINJAMCP の英名） | 札の名前の左右の余白を詰める（約96px が要る） | 17px |
+| `Character.ShikenShuryo.Name` | 折り返しなど | 無し（Boss は首領の Avoid のボスに当たる） | 頭上の名札を中身の幅にする | 今の見積もりでは要らない |
+| `Ougi.PoisonShuriken.Name` | 折り返しなど | 無し（NINJAMCP の英名） | 札の詳細を3行にする（札を高くする） | 11px で1行 |
+
+| 見込み | か所 |
+|---|---|
+| 短い訳 | 13 |
+| 折り返しなど | 15 |
+| 縮小 | 1 |
+| 計 | 29 |
+
+日本語でもはみ出す見込みの7か所は、どれも折り返しなどの見込みで、同じ直しが日本語にも効く。
+7か所は `Selection.Stage.HintMember`・`Selection.Character.PickedBy`・`Selection.Shutsugeki.LeaderMark`・`Hikei.Bakuhawana.Description`・`Selection.Hikei.Hint`・`Selection.Hikei.PickedBy`・`HikeiNotice.Uchikeshi` である。
+
+`Reject.StageNotReady.WithShiken` は、開発確認用の欄を出す間（`Stages.SHIKEN_ENTRY`）だけの文で、#163 で `Reject.StageNotReady.Plain` に替わる。
+出撃の帯（192px・14px の2行）にも出せる作りだが、準備中のステージは選べない（`SelectionRules.checkStage`）ので、帯に出る場面は見つからなかった。
+
+### まとめて効く直し
+
+| 直し | 効くか所 |
+|---|---|
+| 秘計の札を説明5行分の高さにする（`HikeiSection.luau` の `CARD_HEIGHT`、84px から約118px） | 秘計の説明の6か所 |
+| 長い名前だけを末尾で切る | `Selection.Stage.HintMember`・`Selection.Character.PickedBy`・`Selection.Shutsugeki.LeaderMark`・`Selection.Hikei.PickedBy`・`HikeiNotice.Uchikeshi`・`HikeiNotice.Kigengire` |
+| 秘計の名前の短い訳 | 大火計・兵糧庫・爆破罠・鬼神化・大喝の名前と、`Selection.Hikei.BadgeMine` の名前との重なり、`Keito.ProgressNext` の `{hikei}` |
+| 中身の幅に合わせる（`AutomaticSize`） | `Selection.Header` と `Selection.Hint.ShutsugekiHe` の案内の枠、`Keito.Title` と `Keito.ProgressNext` の左右の割り振り |
+
+秘計の名前を変えると、HUD の枚・タッチのボタン・秘計の知らせ・リザルト・戦場の札（`Senjo.*`）・ミニマップの字（兵糧庫の G）も変わる。
+どの案を採るかは、実画面で英語を出して確かめてから決める。
+
+## 差分の追跡
+
+表の文言と出典は、基準の版の `src/` から取った。
+そのあとの `src/` の変更を照らし、プレイヤーの画面に出る文言が増えたか、変わったかを確かめる。
+
+| 項目 | 中身 |
+|---|---|
+| 基準の SHA | `210076b` |
+| 最後に照らした SHA | `c4cd587` |
+| 照らし方 | `git diff 210076b..c4cd587 -- src` と `git log --oneline 210076b..c4cd587 -- src` で変更を見て、足した文字列の日本語を探した |
+| 結果 | プレイヤーの画面に出る文言は増えも変わりもしていない。表に足した行は無い |
+
+### 拾った commit
+
+日本語を含む文字列を足した commit と、その行（`c4cd587` の時点）。
+
+| commit | 中身 | 足した文字列 | 画面に出るか |
 |---|---|---|---|
-| [selection.md](selection.md) | `Selection.Header` | はみ出し注意 | 見出し 28px の太字、ゲームパッドでは右の案内を除いて約155px、英語は約259px |
-| [selection.md](selection.md) | `Selection.Hint.ShutsugekiHe` | はみ出し注意 | 案内の枠 260px・14px に3つ並べる、ゲームパッドの英語は約281px、日本語は約200px |
-| [selection.md](selection.md) | `Selection.Stage.HintMember` | ぎりぎり | 432px・14px で折り返さない、20字の名前で英語は約419px、日本語でも約431px |
-| [selection.md](selection.md) | `Selection.Character.PickedBy` | はみ出し注意 | 札の添え書き約94px・14px、20字の名前で英語は約227px、日本語でも約202px |
-| [selection.md](selection.md) | `Selection.Shutsugeki.LeaderMark` | はみ出し注意 | メンバーの行 約292px・14px で折り返さない、20字の名前で英語は約303px、日本語でも約296px |
-| [selection.md](selection.md) | `Reject.StageNotReady.WithShiken` | はみ出し注意 | 下の文 436px・18px の2行、英語は3行、日本語は2行 |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Fukuhei.Description` | はみ出し注意 | 説明の枠 約192×50px・14px で3行まで、英語は5行 |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Rakuseki.Name` | はみ出し注意 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約101px と約134px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Rakuseki.Description` | はみ出し注意 | 説明の枠 約192×50px・14px で3行まで、英語は4行 |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Daikakei.Name` | はみ出し注意 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約132px と約175px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Hyoroko.Name` | はみ出し注意 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約100px と約134px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Hyoroko.Description` | はみ出し注意 | 説明の枠 約192×50px・14px で3行まで、英語は4行 |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Bakuhawana.Name` | はみ出し注意 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約132px と約175px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Bakuhawana.Description` | はみ出し注意 | 説明の枠 約192×50px・14px で3行まで、英語は5行、日本語でも4行 |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Kishinka.Name` | はみ出し注意 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約144px と約192px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Kishinka.Description` | ぎりぎり | 説明の枠 約192×50px・14px で3行まで、英語は3行 |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Daikatsu.Name` | ぎりぎり | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約96px と約129px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Daikatsu.Description` | はみ出し注意 | 説明の枠 約192×50px・14px で3行まで、英語は4行 |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Keito.Title` | はみ出し注意 | 約194px・14px で末尾を切る、英語は知略で約251px、堅牢で約210px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Keito.ProgressNext` | はみ出し注意 | 約238px・14px で末尾を切る、英語は約243px、Proficiency では約276px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Selection.Hikei.Hint` | はみ出し注意 | 432px・14px で折り返さない、英語はキーボードで約407px、ゲームパッドで約606px、日本語もゲームパッドで約493px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Selection.Hikei.BadgeMine` | はみ出し注意 | 札の右上 約127px・14px で名前の行に重ねる、ゲームパッドの英語は約129px で名前とも重なる |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Selection.Hikei.PickedBy` | はみ出し注意 | 約127px・14px、10字の名前で英語は約148px、20字なら日本語でも約202px |
-| [hud.md](hud.md) | `HikeiNotice.Uchikeshi` | はみ出し注意 | 約294px・14px で末尾を切る、20字の名前で英語は約317px、日本語でも約296px |
-| [hud.md](hud.md) | `HikeiNotice.Kigengire` | ぎりぎり | 約294px・14px、20字の名前で英語は約288px |
-| [hud.md](hud.md) | `TouchControls.Attack` | はみ出し注意 | 直径 140px の丸・44px の太字、英語は約158px |
-| [names.md](names.md) | `Character.Sekishusai.Name` | はみ出し注意 | 札の名前 約94px・18px、英語は約96px |
-| [names.md](names.md) | `Character.ShikenShuryo.Name` | ぎりぎり | 頭上の名札 160px・18px、英語は約150px |
-| [names.md](names.md) | `Ougi.PoisonShuriken.Name` | はみ出し注意 | 札の詳細 約94px・14px の2行、英語は2行に折れて武器と合わせて3行 |
+| `7656302` | 奥義の割り込み（#117 #65） | 窓口 `DumpOugi` の説明（`CombatService.luau:424-426`）、テストの名前（`OugiHatsudo.spec.luau`） | 出ない（窓口とテスト） |
+| `f0610c7` | 再出撃の安全な拠点と、本陣の退避側からの保護（#117 #103） | 出力の `[Saishutsugeki]` の行（`SaishutsugekiService.luau:239-253`・`DamageService.luau:224`）、その行にだけ使う危険の理由の名前と「なし」（`SaishutsugekiService.luau:95-97,220`）、窓口 `DumpHeiryoku` の説明（`SaishutsugekiService.luau:382-384`）、テストの名前（`Saishutsugeki.spec.luau`） | 出ない（print・warn・窓口・テスト） |
+| `521b44d` | 出現し直せなかったときの保護と記録（#117） | warn の文（`PlayerService.luau:243`） | 出ない（warn） |
+
+`1396079`・`6dcf480`・`c4cd587`（`kensho/meshy-rig`）、`9cecfaf`（`docs/story`）、`7df908b`（`docs/i18n`）は `src/` を変えていない。
+
+### 対象外にしたもの
+
+サーバーの出力（print・warn）と、窓口（DebugCommand）の説明と返り値は、プレイヤーの画面に出ないので対象外にした（「範囲」の表と同じ扱い）。
+テストの名前（`*.spec.luau`）も画面に出ないので対象外にした。
+`f0610c7` の再出撃の保護は、キャラクターに見える ForceField（泡）を付けるだけで、文字は出さない。
+保護が切れる時刻はキャラクターの Attribute `HogoUntil` に書くが、`c4cd587` の `src/client` はまだ読んでいない。
+
+### 出典の行のずれ
+
+6つの画面の表の237行は、`c4cd587` でも出典の行に同じ文言がある。
+変わったファイルのうち表の出典にあるのは `KyotenService.luau:143,144` だけで、変更は266行より後ろなのでずれない。
+「範囲」の表の `src/shared/Config.luau:1652,1664` は、`f0610c7` で Stage 節に11行増えたので、`c4cd587` では1663行と1675行にずれた。
+
+### 次に足す予定の文言
+
+#117 で、再出撃の保護の HUD の表示（HP の近くの短い文と残り秒数、「攻撃・奥義・秘計を使うと解除」）が足される予定である。
+足したら [hud.md](hud.md) の「画面下部の HUD」の表に行を足し、この節の最後に照らした SHA と拾った commit を書き足す。
+文の置き場所が `HUDController.luau` でなくても（共有のモジュールなど）、HUD に出る文なので hud.md のその表に入れる。
 
 ## 追従の決まり
 
 元の文言を変える commit で、この表の行も直す。
 直すのは日本語・出典・状態の列で、英訳案が合わなくなったら状態を未翻訳に戻す。
 文言を足したら、同じ形の ID（仮）で行を足す。
-用語の訳が決まったら、glossary.md の状態を訳案にし、その用語を使う行の英訳案と状態を直す。
+足した行の出典はその commit の時点の行にし、差分の追跡に commit と行を書く。
+用語の訳を見直したら、glossary.md の訳と状態を直し、備考に「用語 …」とある行の英訳案を直す。
 出典の行は `210076b` の時点のもので、ずれたら文言で探し直す。
+差分を照らしたら、差分の追跡の最後に照らした SHA を進める。
 日本語を含む文字列は、次のコマンドで一覧にできる。
 
 ```sh
@@ -168,10 +289,12 @@ LocalizationTable と表示の切り替えは、この下書きとは別の作�
 
 | 決めること | 中身 |
 |---|---|
-| 未確定用語の訳 | glossary.md で候補を2つ並べた用語の訳 |
-| クランの英名 | NINJAMCP に英名の無い伊賀・甲賀・風魔・雑賀の綴り |
-| タイトル | #148 で決める題と、英語の画面で英語の題を見出しにするか |
-| はみ出しの直し方 | 英語の語を短くするか、部品の幅と文字の大きさを変えるか |
+| 仮採用の用語の見直し | 実画面で分かりにくい用語があれば、glossary.md の見直すときの候補から選び直す |
+| 再出撃の訳 | #117 の保護の HUD で使う再出撃の訳（Redeploy か Respawn） |
+| クランの英名 | Iga・Koga・Fuma・Saika は本作の暫定表示で、公式の英名と照合していない。照合の方法と、マクロン（Kōga・Fūma）を付けるか |
+| タイトル | #148 で決める英語の題。今の Crypto Ninja Battle Royale は綴りと意味で誤解のおそれがある（title-lobby.md の「題の英語（#148）」） |
+| はみ出しの対処 | 上の対処案のどれを採るか。秘計の名前の短い訳を採るか |
+| 拠点の板の表示名 | 試験用ステージの拠点の板は、拠点の識別子（`MikataHonjin` など）をそのまま出している。拠点に表示名を持たせるか |
 
 ## 関連
 
@@ -179,6 +302,7 @@ LocalizationTable と表示の切り替えは、この下書きとは別の作�
 |---|---|
 | #162 | 英語対応 |
 | #148 | タイトル |
+| #117 | 伊賀第1ステージの配置（再出撃の保護の HUD の表示が足される予定） |
 | #14 | 台本と台詞の確定 |
 | #163 | 一般公開（開発確認用の欄を外す） |
 | [ADR 0005](../adr/0005-romaji-identifiers-for-domain-terms.md) | ドメイン用語の識別子はローマ字 |

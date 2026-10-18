@@ -10,11 +10,18 @@
 `HUDController.luau` の文。
 体力の数（`120 / 120`）と撃破数の数は訳さない。
 
+#117 で、再出撃の保護の表示（HP の近くの短い文と残り秒数、「攻撃・奥義・秘計を使うと解除」）が足される予定である。
+足したら、この表の末尾に `Hud.Hogo.*` の ID（仮）で行を足す。
+文が `HUDController.luau` の外（共有のモジュールなど）にあっても、HUD に出る文なのでこの表に入れる。
+残り秒数の差込変数は、秘計の説明と同じ `{seconds}` にする。
+英訳案に再出撃の訳を使うなら、glossary.md で未確定用語（Redeploy / Respawn）なので、その行の状態を未確定用語にする。
+出典はその commit の時点の行にし、README の「差分の追跡」に commit と行を書く。
+
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `Hud.HealthLabel` | 左下の枠の見出し | 体力 | HP | なし | `src/client/Controllers/HUDController.luau:246` | 訳案 | 枠 48px・18px |
-| `Hud.OugiLabel` | 左下の枠の見出し | 奥義 | Ougi | なし | `src/client/Controllers/HUDController.luau:252` | 未確定用語 | 用語 奥義、枠 48px・18px、2つ目の候補の Secret Art は約104px で収まらない |
-| `Hud.Gekihasu` | 右下の撃破数の見出し | 撃破数 | KOs | なし | `src/client/Controllers/HUDController.luau:276` | 未確定用語 | 用語 撃破 |
+| `Hud.OugiLabel` | 左下の枠の見出し | 奥義 | Ougi | なし | `src/client/Controllers/HUDController.luau:252` | 訳案 | 用語 奥義、枠 48px・18px、見直すときの候補の Secret Art は約104px で収まらない |
+| `Hud.Gekihasu` | 右下の撃破数の見出し | 撃破数 | KOs | なし | `src/client/Controllers/HUDController.luau:276` | 訳案 | 用語 撃破 |
 | `Hud.HikeiUsed` | 秘計の枚の右上（使用済み） | 使用済み | Used | なし | `src/client/Controllers/HUDController.luau:160` | 訳案 | 枚の右上 60px、左のボタン表記（96px）と同じ行 |
 
 ## 操作の名前とボタン表記
@@ -29,8 +36,8 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 | `Input.Hint.ChargeKogeki` | HUD の操作の案内 | チャージ攻撃 | Charge Attack | なし | `src/shared/InputMap.luau:145` | 訳案 |  |
 | `Input.Hint.Jump` | HUD の操作の案内 | ジャンプ | Jump | なし | `src/shared/InputMap.luau:146` | 訳案 |  |
 | `Input.Hint.Guard` | HUD の操作の案内 | ガード | Guard | なし | `src/shared/InputMap.luau:147` | 訳案 |  |
-| `Input.Hint.Ougi` | HUD の操作の案内 | 奥義 | Ougi | なし | `src/shared/InputMap.luau:148` | 未確定用語 | 用語 奥義 |
-| `Input.Hint.Hikei` | HUD の操作の案内 | 秘計 | Stratagem | なし | `src/shared/InputMap.luau:149` | 未確定用語 | 用語 秘計 |
+| `Input.Hint.Ougi` | HUD の操作の案内 | 奥義 | Ougi | なし | `src/shared/InputMap.luau:148` | 訳案 | 用語 奥義 |
+| `Input.Hint.Hikei` | HUD の操作の案内 | 秘計 | Stratagem | なし | `src/shared/InputMap.luau:149` | 訳案 | 用語 秘計 |
 | `Input.Label.Attack.Keyboard` | HUD の操作の案内（キーボード） | 左クリック・Z | Left Click/Z | なし | `src/shared/InputMap.luau:40` | 訳案 |  |
 | `Input.Label.ChargeKogeki.Keyboard` | HUD の操作の案内（キーボード） | 右クリック・X・E | Right Click/X/E | なし | `src/shared/InputMap.luau:47` | 訳案 |  |
 | `Input.Label.Hikei1.Gamepad` | HUD の秘計の枚・出撃前の秘計の欄（ゲームパッド） | 十字キー左 | D-Pad Left | なし | `src/shared/InputMap.luau:69` | 訳案 |  |
@@ -48,8 +55,8 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 |---|---|---|---|---|---|---|---|
 | `BattleStatus.Shiki.Mikatagun` | 左の士気のゲージの名前 | 味方軍の士気 | Allied Morale | なし | `src/client/Controllers/BattleStatusController.luau:71` | 訳案 |  |
 | `BattleStatus.Shiki.Tekigun` | 右の士気のゲージの名前 | 敵軍の士気 | Enemy Morale | なし | `src/client/Controllers/BattleStatusController.luau:72` | 訳案 |  |
-| `BattleStatus.HeiryokuNone` | 中央の兵力（出撃していない） | 兵力 - | Reserves - | なし | `src/shared/BattleStatus.luau:74` | 未確定用語 | 用語 兵力 |
-| `BattleStatus.Heiryoku` | 中央の兵力 | 兵力 {heiryoku} | Reserves {heiryoku} | `{heiryoku}` 兵力（端数は切り捨て） | `src/shared/BattleStatus.luau:76` | 未確定用語 | 用語 兵力、中央 120px・18px、2つ目の候補の Reinforcements は約161px で収まらない |
+| `BattleStatus.HeiryokuNone` | 中央の兵力（出撃していない） | 兵力 - | Reserves - | なし | `src/shared/BattleStatus.luau:74` | 訳案 | 用語 兵力 |
+| `BattleStatus.Heiryoku` | 中央の兵力 | 兵力 {heiryoku} | Reserves {heiryoku} | `{heiryoku}` 兵力（端数は切り捨て） | `src/shared/BattleStatus.luau:76` | 訳案 | 用語 兵力、中央 120px・18px、見直すときの候補の Reinforcements は約161px で収まらない |
 
 ## ミニマップ
 
@@ -70,18 +77,18 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `HikeiNotice.Failure.NoSlot` | 知らせの下の文（失敗の理由） | その番号の秘計は持ち込んでいません | No stratagem in that slot | なし | `src/shared/HikeiNotice.luau:31` | 未確定用語 | 用語 秘計 |
+| `HikeiNotice.Failure.NoSlot` | 知らせの下の文（失敗の理由） | その番号の秘計は持ち込んでいません | No stratagem in that slot | なし | `src/shared/HikeiNotice.luau:31` | 訳案 | 用語 秘計 |
 | `HikeiNotice.Failure.Used` | 知らせの下の文（失敗の理由） | この戦いで使用済みです | Already used in this battle | なし | `src/shared/HikeiNotice.luau:32` | 訳案 |  |
 | `HikeiNotice.Failure.NotBattle` | 知らせの下の文（失敗の理由） | 戦闘中だけ使えます | Only usable during battle | なし | `src/shared/HikeiNotice.luau:33` | 訳案 |  |
 | `HikeiNotice.Failure.Down` | 知らせの下の文（失敗の理由） | 倒れている間は使えません | Can't use while down | なし | `src/shared/HikeiNotice.luau:34` | 訳案 |  |
-| `HikeiNotice.Failure.NotReady` | 知らせの下の文（失敗の理由） | この秘計はまだ使えません | This stratagem can't be used yet | なし | `src/shared/HikeiNotice.luau:35` | 未確定用語 | 用語 秘計 |
+| `HikeiNotice.Failure.NotReady` | 知らせの下の文（失敗の理由） | この秘計はまだ使えません | This stratagem can't be used yet | なし | `src/shared/HikeiNotice.luau:35` | 訳案 | 用語 秘計 |
 | `HikeiNotice.Failure.NoTarget` | 知らせの下の文（失敗の理由） | 近くに対象がありません | No target nearby | なし | `src/shared/HikeiNotice.luau:36` | 訳案 |  |
 | `HikeiNotice.Failure.AlreadyActive` | 知らせの下の文（失敗の理由） | すでに効果が出ています | Already in effect | なし | `src/shared/HikeiNotice.luau:37` | 訳案 |  |
 | `HikeiNotice.Failure.LowTaikyu` | 知らせの下の文（失敗の理由） | 拠点の耐久が減りすぎています | The base's durability is too low | なし | `src/shared/HikeiNotice.luau:38` | 訳案 |  |
-| `HikeiNotice.TitleFallback` | 知らせの見出し（秘計の無い失敗） | 秘計 | Stratagem | なし | `src/shared/HikeiNotice.luau:67` | 未確定用語 | 用語 秘計 |
+| `HikeiNotice.TitleFallback` | 知らせの見出し（秘計の無い失敗） | 秘計 | Stratagem | なし | `src/shared/HikeiNotice.luau:67` | 訳案 | 用語 秘計 |
 | `HikeiNotice.Hatsudo` | 知らせの下の文（発動） | {user}が発動 | {user} activated it | `{user}` 発動者の名前（プレイヤーは `Player.DisplayName`、上忍と首領はキャラクターの名前） | `src/shared/HikeiNotice.luau:73` | 訳案 |  |
-| `HikeiNotice.Uchikeshi` | 知らせの下の文（打ち消された） | {user}の効果が打ち消された | {user}'s effect was dispelled | `{user}` 発動者の名前 | `src/shared/HikeiNotice.luau:75` | 訳案 | はみ出し注意（約294px・14px で末尾を切る、20字の名前で英語は約317px、日本語でも約296px） |
-| `HikeiNotice.Kigengire` | 知らせの下の文（効果が切れた） | {user}の効果が切れた | {user}'s effect wore off | `{user}` 発動者の名前 | `src/shared/HikeiNotice.luau:77` | 訳案 | ぎりぎり（約294px・14px、20字の名前で英語は約288px） |
+| `HikeiNotice.Uchikeshi` | 知らせの下の文（打ち消された） | {user}の効果が打ち消された | {user}'s effect was dispelled | `{user}` 発動者の名前 | `src/shared/HikeiNotice.luau:75` | 訳案 | はみ出し注意（推定。約294px・14px で末尾を切る、20字の名前で英語は約317px、日本語でも約296px） |
+| `HikeiNotice.Kigengire` | 知らせの下の文（効果が切れた） | {user}の効果が切れた | {user}'s effect wore off | `{user}` 発動者の名前 | `src/shared/HikeiNotice.luau:77` | 訳案 | ぎりぎり（推定。約294px・14px、20字の名前で英語は約288px） |
 | `HikeiNotice.DetailFallback` | 知らせの下の文（理由の無い失敗） | 使えません | Can't use | なし | `src/shared/HikeiNotice.luau:80` | 訳案 |  |
 
 ## タッチの操作ボタン
@@ -91,10 +98,10 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `TouchControls.Attack` | 通常攻撃のボタン | 攻撃 | Attack | なし | `src/client/Controllers/TouchControlsController.luau:194` | 訳案 | はみ出し注意（直径 140px の丸・44px の太字、英語は約158px） |
+| `TouchControls.Attack` | 通常攻撃のボタン | 攻撃 | Attack | なし | `src/client/Controllers/TouchControlsController.luau:194` | 訳案 | はみ出し注意（推定。直径 140px の丸・44px の太字、英語は約158px） |
 | `TouchControls.ChargeKogeki` | チャージ攻撃のボタン | チャージ | Charge | なし | `src/client/Controllers/TouchControlsController.luau:199` | 訳案 | 直径 110px・24px |
 | `TouchControls.Guard` | ガードのボタン | ガード | Guard | なし | `src/client/Controllers/TouchControlsController.luau:200` | 訳案 | 直径 94px・24px |
-| `TouchControls.Ougi` | 奥義のボタン | 奥義 | Ougi | なし | `src/client/Controllers/TouchControlsController.luau:205` | 未確定用語 | 用語 奥義、直径 94px・24px、2つ目の候補の Secret Art は約138px で収まらない |
+| `TouchControls.Ougi` | 奥義のボタン | 奥義 | Ougi | なし | `src/client/Controllers/TouchControlsController.luau:205` | 訳案 | 用語 奥義、直径 94px・24px、見直すときの候補の Secret Art は約138px で収まらない |
 | `TouchControls.HikeiUsed` | 秘計のボタンの下（使用済み） | 使用済み | Used | なし | `src/client/Controllers/TouchControlsController.luau:245` | 訳案 |  |
 
 ## イベントシーンのスキップ

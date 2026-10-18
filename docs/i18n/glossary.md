@@ -1,95 +1,166 @@
 # 用語の対訳表
 
 画面に出る用語（`CONTEXT.md`）の英訳案をまとめた。
-訳が決まらない用語は候補を2つまで並べ、状態を未確定用語にした。
-画面ごとの表の英訳案は、1つ目の候補で書いている。
+PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を仮採用した（特技と特技ツリーを分けて数えた）。
+仮採用は確定ではない。
+実画面で分かりにくければ見直す。
+画面ごとの表の英訳案は、この表の訳と下の書き方の決まりで書いている。
 識別子は ADR 0005 のローマ字で、表示名とは別物である。
-状態の意味は [README](README.md) にある。
+識別子と日本語の用語は、仮採用で変えていない。
+画面ごとの表の状態の意味は [README](README.md) にある。
 
-## 決めるときの注意
+## この表の状態
+
+| 状態 | 意味 |
+|---|---|
+| 仮採用（PM判断 2026-10-18） | PM が下書きの統一に仮に採用した訳。実画面で分かりにくければ見直す |
+| 訳案 | 候補が1つの訳（PM の仮採用の一覧には無い） |
+| 未確定用語 | 候補を2つ並べ、訳が決まっていない用語 |
+
+仮採用の用語を使う行は、画面ごとの表で訳案に数える。
+採らなかった候補は「見直すときの候補」の列に残した。
+画面ごとの表の備考の「用語 …」は、使っている仮採用の用語である（見直したときに直す行を探すため）。
+
+## 書き方の決まり
+
+### 大文字と小文字
+
+| 場所 | 書き方 | 例 |
+|---|---|---|
+| 見出し・欄の名前・ボタン・操作の名前・ゲージや枠の名前・札の名前 | 語の頭を大文字にする。先頭のほかの冠詞・前置詞・接続詞（a・the・to・by・of・in・and）は小文字 | Prepare to Deploy、Open Skill Tree、Back to Lobby、Stratagem Mastery |
+| 文（案内・拒否の理由・知らせ・効果の説明・勝敗の理由） | 文の頭だけ大文字にし、用語は小文字 | You can bring up to {max} stratagems、Out of reserves |
+| 添え書きと様子（札の短い印） | 頭だけ大文字 | Coming soon、Locked、Other clan、Not chosen、Can learn |
+| 見出しの中の括弧の補足 | 文と同じ | For Dev Testing (not a finished stage) |
+| どこでも大文字にする語 | 固有名（キャラクター・クラン・秘計・特技・ステージ・CryptoNinja）、ローマ字の用語（Jonin・Genin・Ougi）、系統の名前、能力値の名前、状態の名前（Shaken）、略語（KOs・HP・NPC）、名前の前の肩書き | Lure a nearby enemy Jonin、your Attack and Defense rise、Leader {leader} |
+
+### 複数形
+
+| 語 | 決まり |
+|---|---|
+| Stratagem・Skill・Commander・Scroll・Stage・Story・Character | 数えるときは s を付ける（stratagems・skills） |
+| Jonin・Genin | 単数も複数も同じ形（2 Jonin） |
+| Ougi・Mastery・Relief | 数えない（s を付けない） |
+| KOs・Relief KOs・Captures・Reserves・Troops | いつも複数の形（1 でも KOs） |
+| 数と並べるラベル | ラベルを前に置き、数で形を変えない（Scrolls 1、Reserves 1、Slot 1） |
+
+### 語順
+
+| 日本語の形 | 英訳案の形 | 例 |
+|---|---|---|
+| {名前}の{用語}（持ち主） | {name}'s {Term} | {character}'s Skill Tree、{character}'s Scrolls |
+| {分類}の{用語} | 分類を前に置き、's を付けない | {keito} Mastery、{clan} Story、Stratagem Mastery |
+| リーダーの {leader} | Leader {leader} | Leader {leader} chooses the story and stage |
+| 試験の{用語} | Test {Term} | Test Commander、Test Jonin 1 |
+| 第{order}ステージ　{stage} | Stage {order}: {stage} | Stage 1: The Fuma Raid |
+| {用語} {数} | {Term} {数} | Reserves {heiryoku}、Mastery {jukurendo} |
+
+### 出撃の形
+
+出撃は、置く場所で形を変える。
+
+| 場所 | 形 | 例 |
+|---|---|---|
+| ボタン・見出し・操作の名前 | Deploy | Deploy、Prepare to Deploy、Go to Deploy |
+| 文の中の動詞 | deploy | Waiting for the leader to deploy |
+| 文の中の名詞 | deployment | from your next deployment |
+| 出撃中 | deployed | Your party is currently deployed |
+
+## 救援数の意味
+
+救援数は、救った人数や守った拠点の数ではない。
+1回のステージで、救援が要る味方の拠点の範囲の中でプレイヤーが倒した、敵軍の下忍・上忍・首領の数である（救援中の撃破数）。
+救援が要る拠点は、耐久が上限の KyuenRate（`Config.luau` の Hoshin 節）以下に減り、攻める軍が範囲の中にいる味方軍の拠点である。
+数えるのは `src/server/Services/KyotenService.luau` の `creditKyuen`、救援が要るかの判定は `src/shared/Hoshin.luau` の `Hoshin.needsKyuen`。
+英訳案の Relief KOs は、救援の中の撃破（KOs）であることを語に出した訳である。
+救援（Relief）は、プレイヤーの戦い方としては、救援が要る拠点の範囲の中で敵を倒すことを指す（`CONTEXT.md`）。
+
+## 見直すときの注意
 
 | 注意 | 中身 |
 |---|---|
 | 首領とリーダー | 首領の訳に Leader を使うと、リーダー（挑むステージを選ぶプレイヤー）と区別できない |
-| 兵力と兵数 | 兵力（再出撃の残り回数）と兵数（部隊の下忍の数）は別の語にする（ADR 0005） |
-| 奥義・極意・熟練度 | Secret Art と Mastery は、どれか1つの用語にだけ使う（極意の訳案は Pinnacle） |
+| 兵力と兵数 | 兵力（再出撃の残り回数）の Reserves と、兵数（部隊の下忍の数）の Troops は別の語にする（ADR 0005） |
+| 奥義・極意・熟練度 | Mastery は熟練度だけに使う。極意は Pinnacle、奥義は Ougi |
+| 撃破数と救援数 | 救援数の Relief KOs は救援中の撃破の数で、救った人数ではない（上の「救援数の意味」） |
 | `CONTEXT.md` の Avoid | 日本語の用語と識別子の決まりで、英語の画面で同じ英語を避けるかは用語ごとに決める |
-| 大文字と小文字 | 見出しとボタンは語の頭を大文字、文の中の用語は小文字（ローマ字の用語は大文字） |
-| 長さ | HUD の枠とタッチのボタンは狭く、短い候補ほど収まる |
+| 長さ | HUD の枠とタッチのボタンは狭く、短い訳ほど収まる（README の「はみ出しの推定と対処案」） |
+| 見直したとき | この表の訳と状態を直し、備考に「用語 …」とある行の英訳案を直す |
 
 ## 世界観
 
-| 用語 | 識別子 | 英訳案 | 状態 | 備考 |
-|---|---|---|---|---|
-| クラン | `Clan` | Clan | 訳案 | 4つの名前は [names.md](names.md)（未照合） |
+| 用語 | 識別子 | 英訳案 | 文の中 | 状態 | 見直すときの候補 | 備考 |
+|---|---|---|---|---|---|---|
+| クラン | `Clan` | Clan | clan | 訳案 |  | 4つの名前は Iga・Koga・Fuma・Saika（本作の暫定表示で未照合。[names.md](names.md)） |
 
 ## 戦場
 
-| 用語 | 識別子 | 英訳案 | 状態 | 備考 |
-|---|---|---|---|---|
-| 軍 | `Gun` | forces（味方軍 allied forces、敵軍 enemy forces） | 訳案 | 士気のゲージは Allied Morale と Enemy Morale、勝敗の理由は味方軍を our、敵軍を enemy と書いた |
-| 首領 | `Shuryo` | Commander / Warlord | 未確定用語 | Leader はリーダーと重なる |
-| 上忍 | `Jonin` | Jonin / Officer | 未確定用語 | Officer は `CONTEXT.md` の Avoid にある |
-| 下忍 | `Genin` | Genin / Grunt | 未確定用語 | 今の画面には出ない、Soldier は Avoid にある |
-| 部隊 | `Butai` | unit | 訳案 | Squad は Avoid にある |
-| 兵数 | `Heisu` | troops | 訳案 | 画面には数だけが出る（伏兵の札） |
-| 士気 | `Shiki` | morale | 訳案 | |
-| 拠点 | `Kyoten` | base | 訳案 | |
-| 本陣 | `Honjin` | main camp | 訳案 | HQ は Avoid にある、ミニマップの字は M |
-| 耐久 | `Taikyu` | durability | 訳案 | キャラクターの体力（HP）と分ける |
-| 制圧と陥落 | `Seiatsu`・`Kanraku` | capture と fall | 訳案 | |
-| 兵站線 | `Heitansen` | supply line | 訳案 | |
-| 孤立 | `Koritsu` | isolated | 訳案 | ミニマップの字は I |
-| 救援・救援数 | `Kyuen`・`Kyuensu` | rescue・Rescues / relief・Relief KOs | 未確定用語 | 救援数は救援で倒した敵の数 |
-| 兵力 | `Heiryoku` | Reserves / Reinforcements | 未確定用語 | Lives は Avoid の残機・ライフに当たる、Reinforcements は戦況の 120px に収まらない（約161px） |
+| 用語 | 識別子 | 英訳案 | 文の中 | 状態 | 見直すときの候補 | 備考 |
+|---|---|---|---|---|---|---|
+| 軍 | `Gun` | Forces（味方軍 Allied Forces、敵軍 Enemy Forces） | forces | 訳案 |  | 士気のゲージは Allied Morale と Enemy Morale、勝敗の理由は味方軍を our、敵軍を enemy と書いた |
+| 首領 | `Shuryo` | Commander | commander | 仮採用（PM判断 2026-10-18） | Warlord | Leader はリーダーと重なる |
+| 上忍 | `Jonin` | Jonin | Jonin | 仮採用（PM判断 2026-10-18） | Officer | Officer は `CONTEXT.md` の Avoid にある、複数でも Jonin |
+| 下忍 | `Genin` | Genin | Genin | 仮採用（PM判断 2026-10-18） | Grunt | 今の画面には出ない、Soldier は Avoid にある |
+| 部隊 | `Butai` | Unit | unit | 訳案 |  | Squad は Avoid にある |
+| 兵数 | `Heisu` | Troops | troops | 仮採用（PM判断 2026-10-18） |  | 画面には数だけが出る（伏兵の札） |
+| 士気 | `Shiki` | Morale | morale | 訳案 |  |  |
+| 拠点 | `Kyoten` | Base | base | 訳案 |  |  |
+| 本陣 | `Honjin` | Main Camp | main camp | 訳案 |  | HQ は Avoid にある、ミニマップの字は M |
+| 耐久 | `Taikyu` | Durability | durability | 訳案 |  | キャラクターの体力（HP）と分ける |
+| 制圧と陥落 | `Seiatsu`・`Kanraku` | Capture と Fall | capture・fall | 訳案 |  |  |
+| 兵站線 | `Heitansen` | Supply Line | supply line | 訳案 |  |  |
+| 孤立 | `Koritsu` | Isolated | isolated | 訳案 |  | ミニマップの字は I |
+| 救援 | `Kyuen` | Relief | relief | 仮採用（PM判断 2026-10-18） | Rescue | 系統の見出しの「救援で上がる」に出る |
+| 救援数 | `Kyuensu` | Relief KOs | relief KOs | 仮採用（PM判断 2026-10-18） | Rescues | 救った人数ではなく救援中の撃破数（上の「救援数の意味」）、Rescues は救った人数に読める |
+| 兵力 | `Heiryoku` | Reserves | reserves | 仮採用（PM判断 2026-10-18） | Reinforcements | Lives は Avoid の残機・ライフに当たる、Reinforcements は戦況の 120px に収まらない（約161px） |
+| 再出撃 | `Saishutsugeki` | Redeploy / Respawn | redeploy / respawn | 未確定用語 |  | 今の画面には出ない、#117 の再出撃の保護の HUD で使う予定、Redeploy は出撃の Deploy とそろう、リスポーンは Avoid（日本語の用語として） |
 
 ## 戦闘
 
-| 用語 | 識別子 | 英訳案 | 状態 | 備考 |
-|---|---|---|---|---|
-| 通常攻撃 | `Attack` | Attack | 訳案 | タッチのボタンも Attack |
-| チャージ攻撃 | `ChargeKogeki` | Charge Attack | 訳案 | タッチのボタンは Charge |
-| ガード | `Guard` | Guard | 訳案 | |
-| 奥義 | `Ougi` | Ougi / Secret Art | 未確定用語 | Musou は Avoid にある、Secret Art は HUD の 48px とタッチの 94px に収まらない |
-| 撃破・撃破数 | `Gekiha`・`Gekihasu` | KOs / Defeats | 未確定用語 | KO数は Avoid（日本語の用語として）、系統の見出しの「撃破で上がる」も同じ語 |
-| 制圧数 | `Seiatsusu` | Captures | 訳案 | |
+| 用語 | 識別子 | 英訳案 | 文の中 | 状態 | 見直すときの候補 | 備考 |
+|---|---|---|---|---|---|---|
+| 通常攻撃 | `Attack` | Attack | attack | 訳案 |  | タッチのボタンも Attack |
+| チャージ攻撃 | `ChargeKogeki` | Charge Attack | charge attack | 訳案 |  | タッチのボタンは Charge |
+| ガード | `Guard` | Guard | guard | 訳案 |  |  |
+| 奥義 | `Ougi` | Ougi | Ougi | 仮採用（PM判断 2026-10-18） | Secret Art | Musou は Avoid にある、Secret Art は HUD の 48px とタッチの 94px に収まらない |
+| 撃破・撃破数 | `Gekiha`・`Gekihasu` | KOs | KOs | 仮採用（PM判断 2026-10-18） | Defeats | 系統の見出しの「撃破で上がる」も KOs、KO数は Avoid（日本語の用語として）、ADR 0005 で識別子の `KOs` を `Gekihasu` に改めた（表示名の KOs とは別）、勝敗の理由の「討ち取る・討たれる」は defeat |
+| 制圧数 | `Seiatsusu` | Captures | captures | 訳案 |  |  |
 
 ## 秘計
 
-| 用語 | 識別子 | 英訳案 | 状態 | 備考 |
-|---|---|---|---|---|
-| 秘計 | `Hikei` | stratagem / Hikei | 未確定用語 | 計略・スキルは Avoid にある |
-| 持ち込み | `Mochikomi` | bring（動詞） | 訳案 | 名詞の loadout は今の画面に出ない |
-| 武勇 | `Buyu` | Valor / Prowess | 未確定用語 | 系統の名前、剛力（Might）と重ねない |
-| 知略 | `Chiryaku` | Cunning / Strategy | 未確定用語 | 系統の名前、Strategy は stratagem と紛れやすい |
-| 堅牢 | `Kenro` | Fortitude / Bulwark | 未確定用語 | 系統の名前、Defense は能力値の防御と重なる |
-| 熟練度 | `Jukurendo` | Mastery / Proficiency | 未確定用語 | Proficiency は系統の見出しの右（約238px）で切れやすい |
-| 強化の秘計 | `KyokaHikei` | buff stratagem / enhancement stratagem | 未確定用語 | バフは Avoid（日本語の用語として）、大喝の説明だけに出る |
-| 動揺 | `Doyo` | Shaken | 訳案 | 大喝の説明と頭上の札 |
+| 用語 | 識別子 | 英訳案 | 文の中 | 状態 | 見直すときの候補 | 備考 |
+|---|---|---|---|---|---|---|
+| 秘計 | `Hikei` | Stratagem | stratagem | 仮採用（PM判断 2026-10-18） | Hikei | 計略・スキルは Avoid にある |
+| 持ち込み | `Mochikomi` | Bring（動詞） | bring | 訳案 |  | 名詞の loadout は今の画面に出ない |
+| 武勇 | `Buyu` | Valor | Valor | 仮採用（PM判断 2026-10-18） | Prowess | 系統の名前、剛力（Might）と重ねない |
+| 知略 | `Chiryaku` | Cunning | Cunning | 仮採用（PM判断 2026-10-18） | Strategy | 系統の名前、Strategy は Stratagem と紛れやすい |
+| 堅牢 | `Kenro` | Fortitude | Fortitude | 仮採用（PM判断 2026-10-18） | Bulwark | 系統の名前、Defense は能力値の防御と重なる |
+| 熟練度 | `Jukurendo` | Mastery | mastery | 仮採用（PM判断 2026-10-18） | Proficiency | Proficiency は系統の見出しの右（約238px）で切れやすい |
+| 強化の秘計 | `KyokaHikei` | Enhancement Stratagem | enhancement stratagem | 仮採用（PM判断 2026-10-18） | buff stratagem | バフは Avoid（日本語の用語として）、大喝の説明だけに出る |
+| 動揺 | `Doyo` | Shaken | Shaken | 訳案 |  | 大喝の説明と頭上の札、状態の名前なので文の中でも大文字 |
 
 ## 進行
 
-| 用語 | 識別子 | 英訳案 | 状態 | 備考 |
-|---|---|---|---|---|
-| ストーリー | `Story` | Story | 訳案 | |
-| ステージ | `Stage` | Stage | 訳案 | 第1ステージは Stage 1 |
-| 出撃 | `Shutsugeki` | Deploy / Sortie | 未確定用語 | 出陣・開始は Avoid にある |
-| 勝敗 | `Shohai` | Victory と Defeat | 訳案 | リザルトの見出し |
-| 試験用ステージ | `Test` | Test Stage | 訳案 | テストステージは Avoid（日本語の用語として） |
-| 開放 | なし | unlock（未開放は Locked） | 訳案 | |
+| 用語 | 識別子 | 英訳案 | 文の中 | 状態 | 見直すときの候補 | 備考 |
+|---|---|---|---|---|---|---|
+| ストーリー | `Story` | Story | story | 訳案 |  |  |
+| ステージ | `Stage` | Stage | stage | 訳案 |  | 第1ステージは Stage 1 |
+| 出撃 | `Shutsugeki` | Deploy | deploy・deployment・deployed | 仮採用（PM判断 2026-10-18） | Sortie | 出陣・開始は Avoid にある、形は上の「出撃の形」 |
+| 勝敗 | `Shohai` | Victory と Defeat | victory・defeat | 訳案 |  | リザルトの見出し |
+| 試験用ステージ | `Test` | Test Stage | test stage | 訳案 |  | テストステージは Avoid（日本語の用語として） |
+| 開放 | なし | Unlock（未開放は Locked） | unlock | 訳案 |  |  |
 
 ## 成長
 
-| 用語 | 識別子 | 英訳案 | 状態 | 備考 |
-|---|---|---|---|---|
-| 特技 | `Tokugi` | skill / talent | 未確定用語 | スキルは Avoid（日本語の用語として）、秘計の訳と重ねない |
-| 特技ツリー | `Tokugi` の `Trees` | Skill Tree / Talent Tree | 未確定用語 | 特技の訳に合わせる |
-| 巻物 | `Makimono` | scroll | 訳案 | 数は Scrolls 3 の形 |
-| 前提 | `Zentei` | prerequisite（札の前提の文は Requires） | 訳案 | |
+| 用語 | 識別子 | 英訳案 | 文の中 | 状態 | 見直すときの候補 | 備考 |
+|---|---|---|---|---|---|---|
+| 特技 | `Tokugi` | Skill | skill | 仮採用（PM判断 2026-10-18） | Talent | スキルは Avoid（日本語の用語として）、秘計の訳と重ねない |
+| 特技ツリー | `Tokugi` の `Trees` | Skill Tree | skill tree | 仮採用（PM判断 2026-10-18） | Talent Tree | 特技の訳に合わせる |
+| 巻物 | `Makimono` | Scroll | scroll | 訳案 |  | 数は Scrolls 3 の形 |
+| 前提 | `Zentei` | Prerequisite（札の前提の文は Requires） | prerequisite | 訳案 |  |  |
 
 ## 協力プレイ
 
-| 用語 | 識別子 | 英訳案 | 状態 | 備考 |
-|---|---|---|---|---|
-| パーティー | `Party` | party | 訳案 | |
-| リーダー | `Leader` | Leader | 訳案 | 首領と別の語 |
+| 用語 | 識別子 | 英訳案 | 文の中 | 状態 | 見直すときの候補 | 備考 |
+|---|---|---|---|---|---|---|
+| パーティー | `Party` | Party | party | 訳案 |  |  |
+| リーダー | `Leader` | Leader | leader | 訳案 |  | 首領と別の語、名前の前は Leader {leader} |
