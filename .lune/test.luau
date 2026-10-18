@@ -1,5 +1,5 @@
 --!strict
--- `lune run test` で src/shared の *.spec.luau をすべて実行する。
+-- `lune run test` で src/shared と tools の *.spec.luau をすべて実行する（tools は Studio で流す道具の検査）。
 -- `lune run test Actions` のように引数を渡すと、パスにその文字列を含む spec だけを実行する。
 -- 失敗が1件でもあるか、spec が1つも見つからないときは終了コード1で終わる。
 
@@ -20,7 +20,7 @@ testkit.readFile = function(path: string): string?
 	return fs.readFile(path)
 end
 
-local ROOT = "src/shared"
+local ROOTS = { "src/shared", "tools" }
 
 local function collect(dir: string, found: { string })
 	for _, name in fs.readDir(dir) do
@@ -46,7 +46,9 @@ local function matchesFilter(path: string): boolean
 end
 
 local specs = {}
-collect(ROOT, specs)
+for _, root in ROOTS do
+	collect(root, specs)
+end
 table.sort(specs)
 
 local ran = 0
@@ -68,9 +70,9 @@ end
 print("")
 if ran == 0 then
 	if #process.args > 0 then
-		print(`{table.concat(process.args, " ")} を含む spec が {ROOT} に見つからない`)
+		print(`{table.concat(process.args, " ")} を含む spec が {table.concat(ROOTS, "・")} に見つからない`)
 	else
-		print(`spec が {ROOT} に見つからない`)
+		print(`spec が {table.concat(ROOTS, "・")} に見つからない`)
 	end
 	process.exit(1)
 end

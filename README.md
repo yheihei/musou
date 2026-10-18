@@ -64,7 +64,7 @@ lune run test
 rojo build -o musou.rbxl
 ```
 
-`.lune` を触ったときは `stylua .lune` も通す。
+`.lune`・`tools` を触ったときは `stylua .lune tools` も通す。`tools` は `selene tools` も通す。
 CI（`.github/workflows/ci.yml`）で同じチェックを main への push ごとに実行する。
 
 ### 単体テスト
@@ -78,6 +78,7 @@ Roblox に依存しない計算は `src/shared` に置き、[Lune](https://lune-
 - `src/shared` の中の `require` は文字列のパス（`require("./Config")`）で書く
 - 文字列のパスは Roblox と Lune のどちらでも同じモジュールを指す
 - `lune run test Actions` のように引数を渡すと、パスにその文字列を含む spec だけを実行する
+- `tools` の下の Studio で流す道具の spec（`tools/place/iga1_kari.spec.luau`）も同じく実行する。道具は `game` が無いと（Lune から読むと）関数の表を返す
 
 ```lua
 --!strict

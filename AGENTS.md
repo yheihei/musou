@@ -11,9 +11,9 @@
 ## コマンド
 
 - `rojo serve` Studio と同期（反映を頼まれたときだけ。Studio 側で Rojo → Connect）
-- `stylua src` フォーマット（`.lune` を触ったときは `stylua .lune` も）
-- `selene src` Lint
-- `lune run test` 単体テスト（`src/shared` の `*.spec.luau`）
+- `stylua src` フォーマット（`.lune`・`tools` を触ったときは `stylua .lune tools` も）
+- `selene src` Lint（`tools` を触ったときは `selene tools` も）
+- `lune run test` 単体テスト（`src/shared` と `tools` の `*.spec.luau`）
 - `rojo build -o musou.rbxl` ビルド確認
 
 変更後は stylua → selene → lune → rojo build の順に通すこと。CI も同じ内容。
