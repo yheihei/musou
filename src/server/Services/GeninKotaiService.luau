@@ -103,6 +103,8 @@ local BODY_CENTER_HEIGHT = 3
 local TRIES_PER_KOTAI = 4
 -- 味方軍の部隊の周りに出し入れしてよい位置があるかを確かめるときに試す回数
 local SPAWNABLE_TRIES = 8
+-- 空待ちで視界の中に出すときに比べる位置の数（出撃メンバーに近い位置を選ぶ。#76）
+local KARAMACHI_CANDIDATES = 6
 
 -- 最後の判断の枠と目標（窓口の確認用）。stopped はまとまりごとの、敵軍の補充を止めているか
 type LastPlan = { plan: GeninKotai.WakuPlan, teki: GeninKotai.TekiPlan, stopped: { boolean } }
@@ -347,7 +349,8 @@ end
 
 -- 部隊の位置 center の周りから、個体を出す位置を1か所探す。部隊の周り（Spread の円）、次に Spread〜WideSpread の輪
 -- （空待ちの対策を使うときだけ）から、出し入れしてよい位置（popSafe）を選ぶ。karamachi なら、どちらも視界の中のとき、
--- 戦場を見ているメンバー全員から KaramachiMinDistance より離れた方を選ぶ（視界の中に出す）。
+-- WideSpread の円の中の数か所から、戦場を見ているメンバー全員から KaramachiMinDistance より離れた位置のうち、
+-- メンバーに一番近い位置を選ぶ（視界の中に出す。目の前は避け、早く攻めて来られる位置にする）。
 -- 見つからなければ nil。視界にかかって見送った位置の数を添える
 local function findSpot(
 	center: { x: number, z: number },
@@ -374,11 +377,19 @@ local function findSpot(
 		seen += 1
 	end
 	if karamachi then
-		if near and awayFromAll(near, watchers) then
-			return near, "Karamachi", seen
+		local best: Vector3? = nil
+		local bestDistance = math.huge
+		for _ = 1, KARAMACHI_CANDIDATES do
+			local spot = pickSpot(center, bounds, 0, Config.GeninKotai.WideSpread)
+			if spot and awayFromAll(spot, watchers) then
+				local distance = nearestDistance(spot, watchers)
+				if distance < bestDistance then
+					best, bestDistance = spot, distance
+				end
+			end
 		end
-		if wide and awayFromAll(wide, watchers) then
-			return wide, "Karamachi", seen
+		if best then
+			return best, "Karamachi", seen
 		end
 	end
 	return nil, nil, seen
