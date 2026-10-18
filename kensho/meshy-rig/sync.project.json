@@ -1,0 +1,21 @@
+{
+  "name": "musou-meshy-rig-sync",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "../../src/shared"
+      }
+    },
+    "ServerStorage": {
+      "MeshyRig": {
+        "$path": "server/MeshyRig"
+      }
+    },
+    "ServerScriptService": {
+      "MeshyRigDemo": {
+        "$path": "server/Demo.server.luau"
+      }
+    }
+  }
+}

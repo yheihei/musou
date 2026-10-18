@@ -3,7 +3,8 @@
 Adaptive Animation で、Meshy のリグ（骨）と R15 のあいだのモーションの往復を確かめるプレース。
 musou のプレースとは別に作る。
 2026-10-16 に、刃の GLB から組んだ骨で往復とも再生できた（下の「分かったこと」）。
-取り込んだ刃の FBX でも、同じ道具で確かめられる。
+2026-10-17 に本人が刃の FBX とクリップ4本を取り込み、`~/musou-work/meshy-rig/meshy-rig.rbxl` に保存した。
+このプレースは上書きしない（組み直すときは別の名前、道具は「道具を入れ替える」の手順で同期）。
 
 ## 作り方
 
@@ -23,23 +24,43 @@ python3 -I kensho/meshy-rig/tools/glb_to_luau.py ~/musou-work/characters/jin/rig
 
 ```bash
 stylua kensho/meshy-rig/server
+selene kensho/meshy-rig/server
 ```
+
+空のプレースから組み直すときだけ、取り込み済みのプレースと別の名前で書き出す。
 
 ```bash
-rojo build kensho/meshy-rig/meshy-rig.project.json -o ~/musou-work/meshy-rig/meshy-rig.rbxl
+rojo build kensho/meshy-rig/meshy-rig.project.json -o ~/musou-work/meshy-rig/meshy-rig-empty.rbxl
 ```
 
-2026-10-16 に組んだものが `~/musou-work/meshy-rig/meshy-rig.rbxl` にある。
+プロジェクトの床の `Position` は書き出されないので、床は中心が y=0、上の面が y=2 になる。
+道具は、比べる場所の真下の床の上の面を光線で探して体を置く（`MeshyRig.ORIGIN` を入れると、その位置を使う）。
+
+### 道具を入れ替える
+
+取り込み済みの `meshy-rig.rbxl` へは、`sync.project.json` で道具だけを同期する。
+同期するのは `ServerStorage.MeshyRig`・`ServerScriptService.MeshyRigDemo`・`ReplicatedStorage.Shared` だけ。
+Workspace と `RBX_ANIMSAVES` には触れない。
+
+1. Studio で `~/musou-work/meshy-rig/meshy-rig.rbxl` を開く
+2. `Jin.luau` がある作業ツリーで `rojo serve kensho/meshy-rig/sync.project.json --port 34873` を起動する
+3. 検証用プレースの Rojo の画面でポートを 34873 にして Connect を押し、変わるのが道具と `Shared` だけか確かめて受け入れる
+4. テストプレイを始めて確かめる（同期した中身は、保存しなくてもテストプレイで動く）
+
+- ポートを変えるのは、musou のプレースの Rojo（34872）と分けるため
+- `Jin.luau` の無い作業ツリーからの同期では、プレースの `MeshyRig.Jin` が消える
+- 保存しなければ、`meshy-rig.rbxl` は 2026-10-17 21:00 の保存のまま
 
 ## 中身
 
 | 場所 | 中身 |
 |---|---|
-| `ServerStorage.MeshyRig` | 往路・復路・関節の対応づけ・見本の再生の道具 |
+| `ServerStorage.MeshyRig` | 往路・復路・関節の対応づけ・見本の再生・下忍の項目の比較の道具 |
 | `ServerStorage.MeshyRig.Jin` | 刃の骨 24 本と、クリップ 13 本（刃の攻撃 id004、下忍の6項目 id219・id179・id182・id007・id189・id003、腰の移動を抜いた id219_xz・id179_xz・id182_all・id007_all・id189_xz・id003_xz。10 コマ/秒） |
+| `ServerStorage.RBX_ANIMSAVES["rig.rigged_character_fbx"]` | 本人がクリップ編集で読み込んだ刃のクリップ（id004・id182・id189・id003 と、取り込みのときの clip0）。保存先の名前は取り込んだときのモデルの名前で、`workspace.Jin.AnimSaves` から指す |
 | `ReplicatedStorage.Shared` | musou の `src/shared`。比較（`hikaku`）が、下忍の区間（`Motions.luau`）・反応の秒数と軌道（`Config.luau`・`Trajectory.luau`）をゲームと同じ定義から引く |
 | `ServerScriptService.MeshyRigDemo` | テストプレイを始めると見本を流す |
-| Workspace | 床と出現地点だけ |
+| Workspace | 床（上の面 y=2）、出現地点、取り込んだ刃 `Jin`（MeshPart 1・Bone 23、`Scale` 0.0294） |
 
 musou の `default.project.json` には入れない。
 CI が見る `src` の外に置いてあるので、手元で `stylua kensho/meshy-rig/server` と `selene kensho/meshy-rig/server` を通す。
@@ -47,16 +68,28 @@ CI が見る `src` の外に置いてあるので、手元で `stylua kensho/mes
 ## 使い方
 
 Studio のメニューの「ファイル」→「ファイルから開く」で `~/musou-work/meshy-rig/meshy-rig.rbxl` を開く。
-テストプレイを始めると、出現地点の前に左から刃の骨と R15 が出て、往路と復路を 6 秒ずつ交互に流す。
+テストプレイを始めると、出現地点の前 18 スタッドの床の上に、左に刃の骨、右に R15 が並ぶ。
+往路と復路を 6 秒ずつ交互に流す。
 刃の骨は青い棒で、白い棒が顔の正面。
+スクリプトから `AnimationRigData:LoadFromModel` が呼べないときは往路だけを流し、出力に理由を書く。
+
+`orai`・`fukuro` は、前の見本を片づけてから同じ場所に2体を並べ直し、頭の上に名札を出す。
+取り込んだモデル（`workspace.Jin`）を渡すと、刃の骨の代わりにそのモデルを左へ動かし、こちらへ向ける。
+動かすのはテストプレイの中だけで、保存したプレースは変わらない。
+高さが R15 の 0.8〜1.25 倍の外なら、R15 の高さに縮尺を合わせる。
+`MeshyRig.clear()` は、動かしたモデルを元の場所・縮尺・固定に戻す。
+
+出力の最後の行はカメラの1行で、クライアント表示のコマンドバーに打つと2体の全身が画面に収まる。
+画角と画面の縦横比は、打ったクライアントで読む。
+カメラを戻すときは `workspace.CurrentCamera.CameraType = Enum.CameraType.Custom` を打つ。
 
 コマンドバーをサーバー表示にして（テスト > クライアント表示の切り替え）、次の行を打つ。
 
 | 手順 | 期待動作 |
 |---|---|
 | `print(require(game.ServerStorage.MeshyRig).orai())` | 6 秒ほどで「往路（R15 のモーションを JinBones で流す…）」。待機は差の最大 33 度、走りは 27 度（10/16 の値） |
-| `print(require(game.ServerStorage.MeshyRig).fukuro())` | 3 秒ほどで「復路（id004_Attack を R15 で流す…）」。差の最大 46 度、刃の骨の手足は最大 107 度動く |
-| `print(require(game.ServerStorage.MeshyRig).fukuro(nil, "id182"))` | 「復路（id182_Shot_and_Blown_Back を R15 で流す…）」。R15 が後ろへ吹き飛ばされて倒れ、体が 17 スタッドほどずれる。クリップ名は `Jin` の 11 本のどれか |
+| `print(require(game.ServerStorage.MeshyRig).fukuro())` | 3 秒ほどで「復路（id004_Attack を R15 で流す…）」と「クリップ: 合成した刃の骨の値（Jin.luau の id004）」。差の最大 46 度、刃の骨の手足は最大 107 度動く |
+| `print(require(game.ServerStorage.MeshyRig).fukuro(nil, "id182"))` | 「復路（id182_Shot_and_Blown_Back を R15 で流す…）」。R15 が後ろへ吹き飛ばされて倒れ、体が 17 スタッドほどずれる。クリップ名は `Jin` の 13 本のどれか |
 | `print(require(game.ServerStorage.MeshyRig).fukuro(nil, "id182_all"))` | 同じ吹き飛びを、腰の移動を抜いて流す。R15 はその場で吹き飛ばされる姿を取り、体はずれない |
 | `print(require(game.ServerStorage.MeshyRig).map(workspace.MeshyRigCheck.JinBones))` | 「JinBones の関節を 22/22 対応づけた（足りない骨: なし）」と「体の正面は、根元の部品 Root の -Z から 2 度」 |
 | `print(require(game.ServerStorage.MeshyRig).hikaku("Knockback"))` | 下の「下忍の6項目をゲームの体の扱いで比べる」 |
@@ -64,20 +97,57 @@ Studio のメニューの「ファイル」→「ファイルから開く」で 
 
 差は、関節から関節への向き（胴・上腕・前腕・太もも・すね）の角度で、5 つの時刻の平均と最大。
 体つきが違う（刃は頭が大きく脚が短い）ので、0 にはならない。
+`fukuro` は、R15 の腰（`LowerTorso`）の `HumanoidRootPart` からの離れと、腰の中心の床からの高さも書く。
+立った姿の離れは 1 前後。
 
 ## 取り込んだ FBX で確かめる
+
+2026-10-17 に本人が取り込んで保存した `Workspace.Jin` と、`RBX_ANIMSAVES["rig.rigged_character_fbx"]` の4本を使う。
+取り込み直さずに、このプレースで確かめる。
+
+### クリップの探し方
+
+`fukuro(workspace.Jin)` と `hikaku(項目, workspace.Jin)` は、クリップ編集で読み込んだクリップを `ServerStorage.RBX_ANIMSAVES` の下から探す。
+
+- 探す順は、モデルと同じ名前の保存先、モデルの `AnimSaves` が指す保存先、モデルを指す保存先、ほか（名前の順）
+- 選ぶのは、クリップ ID の頭（`id004_` など）で始まる KeyframeSequence
+- 2 Keyframes 未満か長さ 0 のもの（取り込みのときの clip0）は選ばない
+- 出力の「クリップ」の行に、保存先・名前・Keyframe の数・長さと、見つけた保存先の種類
+- 見つからないときの行は「クリップ編集で読み込んだものが無い。GLB の代替（Jin.luau の idNNN）を使う」
+- `RBX_ANIMSAVES` は写さない・改名しない・消さない・書き換えない（流すのは親の無い写し）
+- `fukuro` には KeyframeSequence を直接渡してもよい（`MeshyRig.savedClip(workspace.Jin, "id004")` で探したもの）
+
+### Pose の移動と刃の縮尺（scalePose）
+
+クリップ編集のクリップの Pose の移動は、刃の縮尺（`Scale` 0.0294、1/34）を掛ける前の値で入っている。
+刃が自分で流すときは縮尺が掛かるが、`AnimationRigData` で R15 へ移すときは掛からない。
+原本のまま R15 へ移すと移動が 34 倍で効き、R15 の腰が床の下へ沈む。
+10/17 に R15 が比べる位置に見えなかった、最有力の候補。
+既定は原本のまま流し、10/17 の比べ方を変えない。
+`{ scalePose = true }` を渡すと、Pose の移動に刃の `Scale` を掛けた写し（親なし・保存しない）を R15 へ移す。
+刃自身には原本を流す。
+
+| 手順 | 期待動作 |
+|---|---|
+| `print(require(game.ServerStorage.MeshyRig).saves(workspace.Jin))` | 「クリップ編集の保存先 1 つ（探す順）」。`RBX_ANIMSAVES["rig.rigged_character_fbx"]`（Jin の AnimSaves が指す保存先）の下に5本。clip0 だけに「（選ばない）」 |
+| `print(require(game.ServerStorage.MeshyRig).map(workspace.Jin))` | 「Jin の関節を 22/22 対応づけた（足りない骨: なし）」。体の正面のずれ 0 度 |
+| `print(require(game.ServerStorage.MeshyRig).orai(workspace.Jin))` | 左に Jin、右に R15 が並んで、Ninja の待機と走りを流す。差の最大は待機 33 度・走り 27 度（10/17 の値） |
+| `print(require(game.ServerStorage.MeshyRig).fukuro(workspace.Jin))` | 「クリップ: クリップ編集で読み込んだもの（RBX_ANIMSAVES["rig.rigged_character_fbx"] の id004_…、85 Keyframes、0.00〜2.80 秒。Jin の AnimSaves が指す保存先）」と「移動: Pose の移動はクリップのまま（原本…）」。差の値は 10/17 と同じ見込み（最大 159 度）。腰の離れが 3 を大きく超えて「腰が床の下に沈む」と出れば、R15 が見えない理由はこの移動 |
+| `print(require(game.ServerStorage.MeshyRig).fukuro(workspace.Jin, nil, { scalePose = true }))` | 「移動: Pose の移動に Jin の Scale（0.0294）を掛けた写し（親なし・保存しない）で R15 へ移す」。差の最大が合成した骨の 46〜48 度に近く、左前腕の差が右前腕と同じ程度、腰の離れが 3 以下。R15 が Jin の右に立ったまま斬り下ろす。写しでも左前腕が 90 度を超えるなら、縮尺は原因ではない |
+| `local M = require(game.ServerStorage.MeshyRig) print(M.fukuro(workspace.Jin, M.savedClip(workspace.Jin, "id004"), { scalePose = true }))` | 「クリップ: 渡された KeyframeSequence（RBX_ANIMSAVES["rig.rigged_character_fbx"] の id004_…、85 Keyframes、0.00〜2.80 秒）」。値は1つ前の行と同じ |
+| `print(require(game.ServerStorage.MeshyRig).fukuro(workspace.Jin, "id219"))` | 「クリップ: クリップ編集で読み込んだものが無い。GLB の代替（Jin.luau の id219）を使う（…）」 |
+| `print(require(game.ServerStorage.MeshyRig).clear())` | 「MeshyRigCheck を片づけ、Jin を元の場所に戻した」。Jin が保存した位置へ戻る |
+
+### 取り込みの手順（2026-10-17 に済み。取り込み直すときだけ）
 
 | 手順 | 期待動作 |
 |---|---|
 | 編集中に、ホーム > インポートで `~/musou-work/characters/jin/rig.rigged_character_fbx.fbx` を Rig Type Custom で取り込む（Roblox へのアップロードは外す） | workspace に刃の Model ができる。名前を `Jin` にする |
-| コマンドバー（編集中）で `local m = workspace.Jin m:ScaleTo(m:GetScale() * 5 / m:GetExtentsSize().Y) m:PivotTo(CFrame.new(-12, 0, -12) * CFrame.Angles(0, math.pi, 0)) local cf, size = m:GetBoundingBox() m:PivotTo(m:GetPivot() + Vector3.new(0, size.Y / 2 - cf.Position.Y, 0)) print(m:GetExtentsSize())` | 高さ（Y）が 5。刃が見本の左に、こちらを向いて立つ |
+| コマンドバー（編集中）で `local m = workspace.Jin m:ScaleTo(m:GetScale() * 5 / m:GetExtentsSize().Y) m:PivotTo(CFrame.new(-12, 0, -12) * CFrame.Angles(0, math.pi, 0)) local cf, size = m:GetBoundingBox() m:PivotTo(m:GetPivot() + Vector3.new(0, size.Y / 2 - cf.Position.Y + 2, 0)) print(m:GetExtentsSize())` | 高さ（Y）が 5。刃が床（上の面 y=2）の上に、こちらを向いて立つ |
 | アバター > クリップ編集で `Jin` を選び、「⋯」→「インポート」→「次のファイルから...」で `~/musou-work/characters/jin/motions/id004.fbx` を読み込む（「休息ポーズのリソース」は「アニメーション編集用リグ」） | 2.83 秒の Attack が入り、刃が両手で振りかぶって斬り下ろす |
-| テストプレイを始め、サーバー表示で `print(require(game.ServerStorage.MeshyRig).map(workspace.Jin))` | 「Jin の関節を 22/22 対応づけた」。体の正面のずれが 45 度以下 |
-| `print(require(game.ServerStorage.MeshyRig).orai(workspace.Jin))` | 刃のメッシュが Ninja の待機（構えて体を揺らす）と走りを流す。差の最大は合成した骨（待機 33 度・走り 27 度）に近い。脚が後ろへ曲がると太ももの差が 100 度を超える |
-| `print(require(game.ServerStorage.MeshyRig).fukuro(workspace.Jin))` | R15 が刃の攻撃（両手で振りかぶって斬り下ろす）を流す。差の最大は合成した骨（46 度）に近い |
 
-`fukuro(workspace.Jin)` は、クリップ編集で読み込んだクリップ（`ServerStorage.RBX_ANIMSAVES.Jin` のいちばん長いもの）を使う。
-読み込んでいなければ `Jin.luau` の id004 を使うが、GLB の値なので、取り込んだ骨の向きが GLB と違うと刃の姿が崩れる。
+保存先は、取り込んだときのモデルの名前で作られる（刃は `rig.rigged_character_fbx`）。
+後でモデルの名前を `Jin` にしても保存先の名前は変わらないが、道具は `AnimSaves` からも探すので、そのままでよい。
 
 ### 保存したプレースを Studio なしで読む（`fbx_place.luau`）
 
@@ -111,6 +181,20 @@ lune run kensho/meshy-rig/tools/fbx_place ~/musou-work/fbx-check/meshy-rig.rbxl 
 吹き飛びと打ち上げは、手裏剣セットの C1・C2 の強さで軌道を飛び、着地したら倒れて起き上がる。
 倒れている間は根元の部品を仰向けに 90 度回し、起き上がりでは立った高さへ戻す（`Hanno` と同じ）。
 クリップは区間の頭から等速で流し、区間の終わりの姿で残す（`EnemyService` の被弾の反応と同じ）。
+段を移るときに重ねる秒数はゲームと同じ（吹き飛び・打ち上げからダウンへは `LandFade`、ほかは `ActionFade`）。
+
+並べ方と表示は次のとおり。
+
+- 出現地点の前 32 スタッドの床の上に、左に原本（橙）、右に除去版（青）
+- 2体は右の攻撃元を向き、根元の部品の間 9 スタッドのまま左へ飛ぶ（横から見て、飛ぶ姿・接地・倒れ・起き上がりが重ならない）
+- 薄い黄色の箱が根元の部品（当たり判定の位置）。腰がそこから離れたら二重移動
+- 名札は体の最も高い点から 1.2 スタッド上。体には重ねない
+- 腰が根元の部品から 20 スタッドより離れたときの名札は、根元の部品の上（離れを書く）
+- 上の大きな名札に、今の段（何段目・段の名前・段の中の秒）と、流しているクリップの秒・見せる速さ
+- 取り込んだモデルの置き場所は、比べる間だけ出現地点の後ろ 28 スタッド（`MeshyRig.clear()` で戻す）
+- 4つ目の引数は見せる速さ（`0.25` か `{ speed = 0.25 }`）。測る値は止めた姿で測るので、速さによらない
+- `{ scalePose = true }` で、クリップ編集のクリップを、Pose の移動に縮尺を掛けた写しで比べる（既定は原本のまま）
+- カメラの1行の枠は、根元の部品と、そこから 20 スタッドまでの体と名札
 
 段ごとに3つの時刻で、次の値を測る。
 
@@ -122,9 +206,11 @@ lune run kensho/meshy-rig/tools/fbx_place ~/musou-work/fbx-check/meshy-rig.rbxl 
 
 | 手順 | 期待動作 |
 |---|---|
-| `print(require(game.ServerStorage.MeshyRig).hikaku("Knockback"))` | 10 秒ほどで、流れ（飛ぶ 0.26 秒 → 倒れる 1.00 秒 → 起き上がる 0.50 秒 → 待機）と段ごとの値。2体が同じ流れを繰り返す |
+| `print(require(game.ServerStorage.MeshyRig).hikaku("Knockback"))` | 10 秒ほどで、流れ（飛ぶ 0.26 秒 → 倒れる 1.00 秒 → 起き上がる 0.50 秒 → 待機）と段ごとの値。値は下の結果（合成した骨、5 コマ/秒で測ったもの）に近い見込み。2体が同じ流れを繰り返す |
+| `print(require(game.ServerStorage.MeshyRig).hikaku("Knockback", workspace.Jin))` | 「クリップ Knockback・Down・GetUp」の3行が「クリップ編集で読み込んだもの」で、id182・id189・id003 の保存先・名前・Keyframe の数・長さと「Pose の移動はクリップのまま（原本…）」。値は下の 10/17 の実FBX と同じ見込み（飛ぶ段の水平のずれ 原本 450.85・除去版 0.20）。原本の名札が根元の部品の上に残って「腰が N 先」と出て、出力に「枠: 原本の腰が…」 |
+| `print(require(game.ServerStorage.MeshyRig).hikaku("Knockback", workspace.Jin, nil, 0.25))` | 値は1つ前の行と同じ。2体が 0.25 倍の速さで流れ、上の名札の秒が 4 倍の時間をかけて進む |
+| `print(require(game.ServerStorage.MeshyRig).hikaku("Knockback", workspace.Jin, nil, { speed = 0.25, scalePose = true }))` | 「クリップ」の3行に「Pose の移動に Jin の Scale（0.0294）を掛けた写し」。除去版の値は1つ前の行と同じ。原本の飛ぶ段の水平のずれが十数スタッド（合成した骨は 12.76）に収まり、2体の全身が枠に入る |
 | `print(require(game.ServerStorage.MeshyRig).hikaku("Down", nil, { Down = "xz", GetUp = "xz" }))` | 抜き方を差し替えて比べる（`xz`・`all`・`pose`）。この行は PM判断の元の案（水平だけ）で、倒れる段が二重回転して沈む |
-| `print(require(game.ServerStorage.MeshyRig).hikaku("Knockback", workspace.Jin))` | 取り込んだ刃（クリップ編集で読み込んだクリップを名前で探し、無ければ Jin.luau の値）で比べる |
 
 ### 抜き方の既定
 
@@ -167,6 +253,40 @@ musou のテストプレイの中に道具を読み込んで測った（プレ�
 - 起き上がりを `xz`（縦を残す）にすると、床から -0.73〜-0.63 で沈んだ
 - 倒れる段から起き上がる段へは、`Hanno` が根元の部品を仰向けから立った高さへすぐ戻すので、胴の傾きが 80 度前後から 29 度へ跳ぶ。
   なめらかにするには `Hanno` の起き上がりで根元の部品を寝た向きから起こす必要がある（ゲームの挙動の変更）
+
+### 結果（2026-10-17、実FBX、PM が `RBX_ANIMSAVES.Jin` の一時の写しで測った、Pose の移動は原本のまま）
+
+3段とも、クリップ編集で読み込んだもの（id182・id189・id003）が選ばれた。
+腰のずれは水平の最大、床からは体の最も低い点の範囲（スタッド）。
+
+| 段 | 原本 腰のずれ | 除去版 腰のずれ | 原本 床から | 除去版 床から |
+|---|---|---|---|---|
+| 飛ぶ | 450.85 | 0.20 | -107.41〜-36.83 | 1.61〜2.71 |
+| 倒れる | 111.54 | 0.00 | -119.00〜-113.12 | -0.02〜0.12 |
+| 起き上がる | 36.28 | 0.04 | -29.70〜-23.57 | -0.18〜0.01 |
+| 待機 | 0.75 | 0.75 | -0.18 | -0.18 |
+
+- 倒れる段の胴の傾きは、原本 174〜178 度、除去版 79〜85 度
+- 原本の大きなずれの最有力の候補は、Pose の移動に縮尺が掛かっていないこと（下の「分かったこと（2026-10-18）」。`scalePose` で確かめる）
+- 除去版は腰の移動を抜くので、縮尺によらず同じ値
+
+## 分かったこと（2026-10-18、保存したプレースの写しを Lune で読んだ）
+
+`meshy-rig.rbxl`（SHA-256 `ea3619302fdc505ddb385c3cbffcbb2b60c3f4727289e6bf1ef9f807bff1a42a`）の写しを読んだ（元のファイルは変えていない）。
+
+| 項目 | 結果 |
+|---|---|
+| クリップの保存先 | `RBX_ANIMSAVES["rig.rigged_character_fbx"]`（ObjectValue）。`Value` が `workspace.Jin` で、`workspace.Jin.AnimSaves` がこの保存先を指す |
+| 刃の縮尺 | `workspace.Jin` の `Scale` は 0.0294（1/34）。`Bone.CFrame` と、クリップ編集がクリップに付けた `JinAnimationRigData` の休息の姿勢は、縮尺を掛けた後の値 |
+| クリップの移動 | Pose の移動は縮尺を掛ける前の値。id182 の腰は 2.67 秒で 380 進み、縮尺を掛けると 11.19（GLB は 11.34）。前腕や手の骨にも 0.6〜0.7 の移動があり、R15 ではそのまま効く見込み |
+| 床 | `Floor` の中心が y=0 で、上の面は y=2。前の道具は比べる体を y=0 に置き、足が床に 2 スタッド埋まっていた |
+| 見本の起動（10/17 の PM の記録） | `MeshyRigDemo`（スクリプト）からの `AnimationRigData:LoadFromModel` は権限（PluginOrOpenCloud）で止まる。コマンドバーからは通る |
+
+R15 の見本が比べる位置に見えなかった理由の候補は次のとおり（Studio では未確認）。
+
+- Pose の移動が 34 倍で効き、R15 の腰が 15〜50 スタッド下へずれる（`fukuro` の「腰」の行で分かる。`scalePose` で比べる）
+- 床の上の面を y=0 としていたので、足が床に 2 スタッド埋まる（直した）
+- `clear` の後に組んだ R15 は、出現地点に背を向けていた（直した。どちらもこちらを向く）
 
 ## 分かったこと（2026-10-16）
 
