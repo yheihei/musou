@@ -447,9 +447,21 @@ test(
 			local hand = folder(name, parent)
 			block("Tede", Vector3.new(2, 2, 2), CFrame.new(3000, 1, 0), hand, false)
 			local before = dump(place)
-			expectStopped(place, before, run(place), "この道具の印（Attribute の Iga1Kari）が無い")
+			local result = run(place)
+			expectStopped(place, before, result, "この道具の印（Attribute の Iga1Kari）が無い")
 			expect(parent:FindFirstChild(name)).toBe(hand)
+			-- 手で置いた物は前に置いた物に数えない（一部だけある、とは言わない）
+			expect(hasProblem(result, "一部だけある")).toBe(false)
 		end
+		-- 前に置いた物のうち1つだけが手で置いた物に替わっていれば、一部だけあるとも言う
+		local place = makePlace()
+		expect(run(place).ok).toBe(true)
+		place.kukaku.KariSenjo.Parent = nil
+		folder("KariSenjo", place.kukaku)
+		local before = dump(place)
+		local result = run(place)
+		expectStopped(place, before, result, "この道具の印（Attribute の Iga1Kari）が無い")
+		expectProblem(result, "前に置いた物が一部だけある（KariSenjo が無い）")
 	end
 )
 
@@ -479,7 +491,7 @@ test(
 			expect(run(place).ok).toBe(true)
 			edit(place)
 			local before = dump(place)
-			expectStopped(place, before, run(place), "の中身が置いたときと違う")
+			expectStopped(place, before, run(place), "の中身が置いたときと違う（子孫 ")
 		end
 	end
 )

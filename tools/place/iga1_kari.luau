@@ -513,11 +513,17 @@ local function findOwned(site: Site, env: Env, problems: Problems): { Owned }
 				table.insert(matches, child)
 			end
 		end
+		-- この道具の印のある物だけを「前に置いた物」に数える（一部だけあるかを見るため）
+		local marked = false
+		for _, match in matches do
+			if match:GetAttribute(MARK) ~= nil then
+				marked = true
+			end
+		end
+		table.insert(if marked then present else missing, name)
 		if #matches == 0 then
-			table.insert(missing, name)
 			return
 		end
-		table.insert(present, name)
 		if #matches > 1 then
 			addProblem(
 				problems,
@@ -558,7 +564,7 @@ local function findOwned(site: Site, env: Env, problems: Problems): { Owned }
 				addProblem(
 					problems,
 					"kizon",
-					`{where} の中身が置いたときと違う（子孫 {savedCount} → {count}）。手で直した物を消さないよう止めた`
+					`{where} の中身が置いたときと違う（子孫 {savedCount} → {count}、中身の印 {savedHash} → {hash}）。手で直した物を消さないよう止めた`
 				)
 			else
 				table.insert(found, { name = name, folder = folder, parent = parent })
