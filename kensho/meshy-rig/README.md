@@ -4,7 +4,7 @@ Adaptive Animation で、Meshy のリグ（骨）と R15 のあいだのモー�
 musou のプレースとは別に作る。
 2026-10-16 に、刃の GLB から組んだ骨で往復とも再生できた（下の「分かったこと」）。
 2026-10-17 に本人が刃の FBX とクリップ4本を取り込み、`~/musou-work/meshy-rig/meshy-rig.rbxl` に保存した。
-このプレースは上書きしない（組み直すときは別の名前、道具は「道具を入れ替える」の手順で同期）。
+このプレースは上書きしない（組み直すときは別の名前、道具は「道具を入れ替える」の手順で写しへ同期）。
 
 ## 作り方
 
@@ -38,18 +38,27 @@ rojo build kensho/meshy-rig/meshy-rig.project.json -o ~/musou-work/meshy-rig/mes
 
 ### 道具を入れ替える
 
-取り込み済みの `meshy-rig.rbxl` へは、`sync.project.json` で道具だけを同期する。
+取り込み済みのプレースの写しへ、`sync.project.json` で道具だけを同期する。
 同期するのは `ServerStorage.MeshyRig`・`ServerScriptService.MeshyRigDemo`・`ReplicatedStorage.Shared` だけ。
 Workspace と `RBX_ANIMSAVES` には触れない。
+元の `meshy-rig.rbxl` は開かずに保全する（PM判断 2026-10-17）。
 
-1. Studio で `~/musou-work/meshy-rig/meshy-rig.rbxl` を開く
-2. `Jin.luau` がある作業ツリーで `rojo serve kensho/meshy-rig/sync.project.json --port 34873` を起動する
-3. 検証用プレースの Rojo の画面でポートを 34873 にして Connect を押し、変わるのが道具と `Shared` だけか確かめて受け入れる
+```bash
+cp ~/musou-work/meshy-rig/meshy-rig.rbxl ~/musou-work/meshy-rig/meshy-rig-dogu.rbxl
+```
+
+```bash
+rojo serve kensho/meshy-rig/sync.project.json --port 34873
+```
+
+1. 上の1つ目で写しを作り、Studio のメニューの「ファイル」→「ファイルから開く」で `meshy-rig-dogu.rbxl` を開く
+2. `Jin.luau` がある作業ツリー（musou の main の作業ツリーにある）で、上の2つ目を起動する
+3. 写しの Rojo の画面でポートを 34873 にして Connect を押し、変わるのが道具と `Shared` だけか確かめて受け入れる
 4. テストプレイを始めて確かめる（同期した中身は、保存しなくてもテストプレイで動く）
 
 - ポートを変えるのは、musou のプレースの Rojo（34872）と分けるため
-- `Jin.luau` の無い作業ツリーからの同期では、プレースの `MeshyRig.Jin` が消える
-- 保存しなければ、`meshy-rig.rbxl` は 2026-10-17 21:00 の保存のまま
+- `MeshyRig` の知らない子は残す（`$ignoreUnknownInstances`）。`Jin.luau` の無い作業ツリーから同期しても、写しの `MeshyRig.Jin` は消えない
+- 元の `meshy-rig.rbxl` は 2026-10-17 21:00 の保存のまま（SHA-256 `ea3619302fdc505ddb385c3cbffcbb2b60c3f4727289e6bf1ef9f807bff1a42a`）
 
 ## 中身
 
@@ -67,7 +76,7 @@ CI が見る `src` の外に置いてあるので、手元で `stylua kensho/mes
 
 ## 使い方
 
-Studio のメニューの「ファイル」→「ファイルから開く」で `~/musou-work/meshy-rig/meshy-rig.rbxl` を開く。
+Studio のメニューの「ファイル」→「ファイルから開く」で、上の「道具を入れ替える」で作った写し `~/musou-work/meshy-rig/meshy-rig-dogu.rbxl` を開く。
 テストプレイを始めると、出現地点の前 18 スタッドの床の上に、左に刃の骨、右に R15 が並ぶ。
 往路と復路を 6 秒ずつ交互に流す。
 刃の骨は青い棒で、白い棒が顔の正面。

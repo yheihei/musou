@@ -9,7 +9,8 @@
     },
     "ServerStorage": {
       "MeshyRig": {
-        "$path": "server/MeshyRig"
+        "$path": "server/MeshyRig",
+        "$ignoreUnknownInstances": true
       }
     },
     "ServerScriptService": {
