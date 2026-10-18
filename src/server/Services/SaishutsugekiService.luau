@@ -299,10 +299,12 @@ local shindan: Shindan? = nil
 -- 出した足場の診断の警告の鍵（AshibaShindan.keyOf）。サーバーが動いている間は同じ警告を重ねて出さない
 local shindanWarned: { [string]: boolean } = {}
 
--- 出撃しているステージの拠点と退避地点の足場を調べ、新しい警告を出す。出撃していなければ nil
+-- 出撃しているステージの拠点と退避地点の足場を調べ、新しい警告を出す。
+-- 拠点は決着したときに片づくので、調べるのは出撃してから決着するまで（開始のイベントシーンと戦闘のフェーズ）。ほかは nil
 local function runShindan(): Shindan?
 	local stageId = StageService.getStage()
-	if not stageId then
+	local phase = StageService.getPhase()
+	if not stageId or (phase ~= "StartScene" and phase ~= "Battle") then
 		return nil
 	end
 	local kekka: { AshibaShindan.Kekka } = {}
@@ -685,14 +687,14 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpAshibaShindan",
 		"[true]",
-		"出撃したときの足場の診断の最後の結果を JSON で返す。true を渡すと今の地形で調べ直す（新しい警告だけ出す）。"
+		"出撃したときの足場の診断の最後の結果を JSON で返す。true を渡すと今の地形で調べ直す（新しい警告だけ出す。決着の前だけ）。"
 			.. "kekka は拠点（Kyoten）と退避地点（TaihiChiten）ごとの status（Ok・Ichibu は一部の順の人が立てない・"
 			.. "Nashi はどの順の人も立てない・Mikanryo は目印を読み込めず検査未完了）、tatenai（立てない順）、"
 			.. "ten（調べた点。order 0 は中心か目印の位置、y は立てる面の高さ、reason は足場の理由）。敵の近さは見ない",
 		function(again)
 			local result = if again == true or again == "true" then runShindan() else shindan
 			if not result then
-				return `足場の診断の結果が無い（出撃していない。フェーズ {StageService.getPhase()}）`
+				return `足場の診断の結果が無い（調べるのは出撃してから決着するまで。フェーズ {StageService.getPhase()}）`
 			end
 			local list = {}
 			for _, item in result.kekka do
