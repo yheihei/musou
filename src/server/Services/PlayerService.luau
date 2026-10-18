@@ -170,22 +170,31 @@ local function streamAround(player: Player, position: Vector3)
 	end
 end
 
-local function spawnAtNow(player: Player, cframe: CFrame, characterId: string?, token: number, resolve: Resolve?)
+-- 出現し直して立たせられたら true（後から別の出現し直しが始まったとき、出現し直せなかったときは false）
+local function spawnAtNow(
+	player: Player,
+	cframe: CFrame,
+	characterId: string?,
+	token: number,
+	resolve: Resolve?
+): boolean
 	streamAround(player, cframe.Position)
 	if not player.Parent or spawnTokens[player] ~= token then
-		return
+		return false
 	end
 	-- 周りを読み込む間に戦場が変わることがあるので、出現し直す直前に位置を選び直す（再出撃の安全の判定）。
-	-- 選び直した位置が離れていれば、その周りも読み込ませる（選び直しは1回だけ）
+	-- 選び直した位置が離れていれば、その周りも読み込ませ、その間にも変わるので、もう一度だけ選び直す
+	-- （2回目は読み込みを待たない）
 	if resolve then
 		local again = resolve()
-		if again then
-			if (again.Position - cframe.Position).Magnitude > RESTREAM_DISTANCE then
-				streamAround(player, again.Position)
-				if not player.Parent or spawnTokens[player] ~= token then
-					return
-				end
+		if again and (again.Position - cframe.Position).Magnitude > RESTREAM_DISTANCE then
+			streamAround(player, again.Position)
+			if not player.Parent or spawnTokens[player] ~= token then
+				return false
 			end
+			again = resolve() or again
+		end
+		if again then
 			cframe = again
 		end
 	end
@@ -198,12 +207,12 @@ local function spawnAtNow(player: Player, cframe: CFrame, characterId: string?, 
 		player:LoadCharacter()
 	end)
 	if spawnTokens[player] ~= token then
-		return
+		return false
 	end
 	local character = player.Character
 	if not loaded or not character then
 		warn(`PlayerService: {player.Name} を出現し直せなかった: {loadError}`)
-		return
+		return false
 	end
 	-- 出現し直すとロビーの SpawnLocation の ForceField が付く。出撃地点では無敵にしないので外す
 	for _, child in character:GetChildren() do
@@ -218,19 +227,23 @@ local function spawnAtNow(player: Player, cframe: CFrame, characterId: string?, 
 	Ground.placeCharacter(character, position.X, position.Z)
 	-- クライアントは、この向きでカメラを体の後ろへ戻す（SpawnCameraController）
 	character:SetAttribute(SPAWN_FACING_ATTRIBUTE, facing)
+	return true
 end
 
 -- 出現し直して、cframe の位置に cframe の向き（水平の成分）で立たせる。高さは地面に合わせる。
 -- characterId を渡すと、使うキャラクターをそれに変えてから出現し直す。
 -- StreamingEnabled なので、先に出現位置の周りをクライアントへ読み込ませる。出現し直すまで待つ。
--- resolve を渡すと、読み込みを待った後、出現し直す直前に呼び、返した位置と向きに立たせる（nil ならそのまま）
-function PlayerService.spawnAt(player: Player, cframe: CFrame, characterId: string?, resolve: Resolve?)
+-- resolve を渡すと、読み込みを待った後、出現し直す直前に呼び、返した位置と向きに立たせる（nil ならそのまま）。
+-- 出現し直して立たせられたら true を返す
+function PlayerService.spawnAt(player: Player, cframe: CFrame, characterId: string?, resolve: Resolve?): boolean
 	local token = beginSpawn(player)
-	local ok, err = pcall(spawnAtNow, player, cframe, characterId, token, resolve)
+	local ok, placed = pcall(spawnAtNow, player, cframe, characterId, token, resolve)
 	endSpawn(player, token)
 	if not ok then
-		warn(`PlayerService: {player.Name} を出現し直せなかった: {err}`)
+		warn(`PlayerService: {player.Name} を出現し直せなかった: {placed}`)
+		return false
 	end
+	return placed == true
 end
 
 -- ロビーの SpawnLocation に出現し直す。出現し直すまで待つ

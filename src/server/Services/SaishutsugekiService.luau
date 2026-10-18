@@ -255,12 +255,13 @@ local function report(player: Player, ikisaki: Ikisaki, hogo: boolean)
 	end
 end
 
-local function spawnAtOrLobby(player: Player, cframe: CFrame?, resolve: PlayerService.Resolve?)
+-- cframe があればそこに、無ければロビーに出現し直す。cframe に出現し直して立たせられたら true
+local function spawnAtOrLobby(player: Player, cframe: CFrame?, resolve: PlayerService.Resolve?): boolean
 	if cframe then
-		PlayerService.spawnAt(player, cframe, nil, resolve)
-	else
-		PlayerService.spawnInLobby(player)
+		return PlayerService.spawnAt(player, cframe, nil, resolve)
 	end
+	PlayerService.spawnInLobby(player)
+	return false
 end
 
 -- 兵力0で倒れたら知らせる（1回のステージで1回だけ）。負けにするのは勝敗の判定（ShohaiService）
@@ -305,16 +306,18 @@ local function respawn(player: Player)
 	local ikisaki = ikisakiOf(index, position)
 	-- 周りを読み込む間に戦場が変わるので、出現し直す直前に所有・つながり・安全を見直す。
 	-- その間に戦闘のフェーズが終わったら（負けが決まったなど）、出撃地点から出す
+	-- 保護と記録は、戦闘のフェーズのうちに選んだ行き先へ出現し直せたときだけ付ける
 	local battle = true
-	spawnAtOrLobby(player, ikisaki.cframe or shutsugekiChiten, function()
+	local placed = spawnAtOrLobby(player, ikisaki.cframe or shutsugekiChiten, function()
 		if StageService.getPhase() ~= "Battle" then
 			battle = false
 			return shutsugekiChiten
 		end
+		battle = true
 		ikisaki = ikisakiOf(index, position)
 		return ikisaki.cframe or shutsugekiChiten
 	end)
-	if not battle then
+	if not battle or not placed then
 		return
 	end
 	local hogo = false
