@@ -3,7 +3,7 @@
 今ある画面の日本語の文言を画面ごとに一覧にし、英訳案の下書きを付けた（#162）。
 対訳の下書きであり、全画面の英語化の完了としては扱わない。
 LocalizationTable・翻訳の仕組み・表示の切り替えは、まだ入れていない。
-文言は `210076b` の時点の `src/` から取り、`c4cd587` までの差分を照らした（下の「差分の追跡」）。
+文言は `210076b` の時点の `src/` から取り、`5277aa6` までの差分を照らした（下の「差分の追跡」）。
 用語の訳は、PM判断（2026-10-18）で仮採用した訳にそろえた（[glossary.md](glossary.md)）。
 
 ## ファイル
@@ -25,12 +25,13 @@ LocalizationTable・翻訳の仕組み・表示の切り替えは、まだ入れ
 | [title-lobby.md](title-lobby.md) | 9 | 9 | 0 | 0 | 0 |
 | [selection.md](selection.md) | 63 | 63 | 0 | 0 | 0 |
 | [hikei-tokugi.md](hikei-tokugi.md) | 64 | 64 | 0 | 0 | 0 |
-| [hud.md](hud.md) | 54 | 54 | 0 | 0 | 0 |
+| [hud.md](hud.md) | 56 | 55 | 1 | 0 | 0 |
 | [result.md](result.md) | 21 | 21 | 0 | 0 | 0 |
 | [names.md](names.md) | 26 | 21 | 0 | 5 | 0 |
-| 計 | 237 | 232 | 0 | 5 | 0 |
+| 計 | 239 | 233 | 1 | 5 | 0 |
 
 用語の仮採用で、未確定用語だった60行を訳案にした（`7df908b` では訳案 172、未確定用語 60）。
+`5277aa6` で HUD の再出撃の保護の2行を足した（未確定用語の1行は、再出撃の訳を使う `Hud.Hogo.Time`）。
 未照合の5行は、クランの名前の4行と、風魔の名前を含むステージの名前の1行である。
 今の表に未翻訳の行は無い。
 台詞の44件は件数に入れず、未翻訳のまま別に管理している（下の「範囲」）。
@@ -121,7 +122,7 @@ LocalizationTable に入れるときに、Key の形を見直す。
 英字は文字の大きさの約0.6倍（空白と細い字は0.3倍、大文字は0.7倍）、日本語は1倍の幅として数えた。
 名前の入る文は、Roblox の名前の上限の20字で数えた。
 縮めて収める部品（`TextScaled`）と、高さが伸びる部品（`AutomaticSize`）には印を付けていない。
-印は29か所（はみ出し注意 24、ぎりぎり 5）で、うち7か所は日本語でもはみ出す見込みである。
+印は30か所（はみ出し注意 25、ぎりぎり 5）で、うち7か所は日本語でもはみ出す見込みである。
 
 ### 見積もり
 
@@ -156,6 +157,7 @@ LocalizationTable に入れるときに、Key の形を見直す。
 | [hud.md](hud.md) | `HikeiNotice.Uchikeshi` | はみ出し注意 | 23＋名前 | 約294px・14px で末尾を切る、20字の名前で英語は約317px、日本語でも約296px |
 | [hud.md](hud.md) | `HikeiNotice.Kigengire` | ぎりぎり | 18＋名前 | 約294px・14px、20字の名前で英語は約288px |
 | [hud.md](hud.md) | `TouchControls.Attack` | はみ出し注意 | 6 | 直径 140px の丸・44px の太字、英語は約158px |
+| [hud.md](hud.md) | `Hud.Hogo.Kaijo` | はみ出し注意 | 50 | 欄 276px・14px で折り返さない、英語は約356px、日本語は約196px |
 | [names.md](names.md) | `Character.Sekishusai.Name` | はみ出し注意 | 10 | 札の名前 約94px・18px、英語は約96px |
 | [names.md](names.md) | `Character.ShikenShuryo.Name` | ぎりぎり | 14 | 頭上の名札 160px・18px、英語は約150px |
 | [names.md](names.md) | `Ougi.PoisonShuriken.Name` | はみ出し注意 | 15 | 札の詳細 約94px・14px の2行、英語は2行に折れて武器と合わせて3行 |
@@ -195,16 +197,17 @@ PM判断（2026-10-18）の順に、1 自然な短い訳、2 折り返し・余�
 | `HikeiNotice.Uchikeshi` | 折り返しなど | was dispelled を canceled にする（約287px で、まだ9割を超える） | 名前だけを末尾で切る（今は文の末尾が切れ、打ち消されたことが読めない。日本語の約296px にも効く） | 12px |
 | `HikeiNotice.Kigengire` | 折り返しなど | wore off を ended にする（約267px で、まだ9割を少し超える） | 名前だけを末尾で切る（`HikeiNotice.Uchikeshi` と同じ直し） | 今の見積もりでは要らない |
 | `TouchControls.Attack` | 縮小 | 無し（Atk・Hit は自然でない） | 丸のボタンは折り返せない。ボタンを大きくすると親指で押す配置が変わる | 36px（約129px） |
+| `Hud.Hogo.Kaijo` | 短い訳 | Attacking, Ougi, or a stratagem ends it（約272px で、9割を超えるぎりぎり） | 2行まで折り返し、表示の枠を高くする（46px から約60px） | 10px |
 | `Character.Sekishusai.Name` | 折り返しなど | 無し（NINJAMCP の英名） | 札の名前の左右の余白を詰める（約96px が要る） | 17px |
 | `Character.ShikenShuryo.Name` | 折り返しなど | 無し（Boss は首領の Avoid のボスに当たる） | 頭上の名札を中身の幅にする | 今の見積もりでは要らない |
 | `Ougi.PoisonShuriken.Name` | 折り返しなど | 無し（NINJAMCP の英名） | 札の詳細を3行にする（札を高くする） | 11px で1行 |
 
 | 見込み | か所 |
 |---|---|
-| 短い訳 | 13 |
+| 短い訳 | 14 |
 | 折り返しなど | 15 |
 | 縮小 | 1 |
-| 計 | 29 |
+| 計 | 30 |
 
 日本語でもはみ出す見込みの7か所は、どれも折り返しなどの見込みで、同じ直しが日本語にも効く。
 7か所は `Selection.Stage.HintMember`・`Selection.Character.PickedBy`・`Selection.Shutsugeki.LeaderMark`・`Hikei.Bakuhawana.Description`・`Selection.Hikei.Hint`・`Selection.Hikei.PickedBy`・`HikeiNotice.Uchikeshi` である。
@@ -232,19 +235,20 @@ PM判断（2026-10-18）の順に、1 自然な短い訳、2 折り返し・余�
 | 項目 | 中身 |
 |---|---|
 | 基準の SHA | `210076b` |
-| 最後に照らした SHA | `c4cd587` |
-| 照らし方 | `git diff 210076b..c4cd587 -- src` と `git log --oneline 210076b..c4cd587 -- src` で変更を見て、足した文字列の日本語を探した |
-| 結果 | プレイヤーの画面に出る文言は増えも変わりもしていない。表に足した行は無い |
+| 最後に照らした SHA | `5277aa6` |
+| 照らし方 | `git diff 210076b..5277aa6 -- src` と `git log --oneline 210076b..5277aa6 -- src` で変更を見て、足した文字列の日本語を探した |
+| 結果 | `5277aa6` で HUD の再出撃の保護の文が2つ増えた（hud.md の `Hud.Hogo.Time`・`Hud.Hogo.Kaijo`）。ほかに増えたり変わったりした文言は無い |
 
 ### 拾った commit
 
-日本語を含む文字列を足した commit と、その行（`c4cd587` の時点）。
+日本語を含む文字列を足した commit と、その行（`5277aa6` の前の3つは `c4cd587` の時点、`5277aa6` はその時点）。
 
 | commit | 中身 | 足した文字列 | 画面に出るか |
 |---|---|---|---|
 | `7656302` | 奥義の割り込み（#117 #65） | 窓口 `DumpOugi` の説明（`CombatService.luau:424-426`）、テストの名前（`OugiHatsudo.spec.luau`） | 出ない（窓口とテスト） |
 | `f0610c7` | 再出撃の安全な拠点と、本陣の退避側からの保護（#117 #103） | 出力の `[Saishutsugeki]` の行（`SaishutsugekiService.luau:239-253`・`DamageService.luau:224`）、その行にだけ使う危険の理由の名前と「なし」（`SaishutsugekiService.luau:95-97,220`）、窓口 `DumpHeiryoku` の説明（`SaishutsugekiService.luau:382-384`）、テストの名前（`Saishutsugeki.spec.luau`） | 出ない（print・warn・窓口・テスト） |
 | `521b44d` | 出現し直せなかったときの保護と記録（#117） | warn の文（`PlayerService.luau:243`） | 出ない（warn） |
+| `5277aa6` | 再出撃の足場・退避地点・兵力の予約と、保護を受け付けたときに外すことと HUD の表示（#117） | HUD の保護の表示（`Saishutsugeki.luau:759,767`・`HUDController.luau:273,490`）、出力の `[Saishutsugeki]` の行と外した理由の名前（`SaishutsugekiService.luau`・`DamageService.luau`・`PlayerService.luau`）、窓口 `DumpHeiryoku`・`DumpTaihiChiten`・`PlaceAshibaShiken` の説明、目印の警告（`Haichi.luau`・`HaichiService.luau`）、テストの名前 | HUD の2つは出る（hud.md に足した）。ほかは出ない（print・warn・窓口・テスト） |
 
 `1396079`・`6dcf480`・`c4cd587`（`kensho/meshy-rig`）、`9cecfaf`（`docs/story`）、`7df908b`（`docs/i18n`）は `src/` を変えていない。
 
@@ -253,7 +257,7 @@ PM判断（2026-10-18）の順に、1 自然な短い訳、2 折り返し・余�
 サーバーの出力（print・warn）と、窓口（DebugCommand）の説明と返り値は、プレイヤーの画面に出ないので対象外にした（「範囲」の表と同じ扱い）。
 テストの名前（`*.spec.luau`）も画面に出ないので対象外にした。
 `f0610c7` の再出撃の保護は、キャラクターに見える ForceField（泡）を付けるだけで、文字は出さない。
-保護が切れる時刻はキャラクターの Attribute `HogoUntil` に書くが、`c4cd587` の `src/client` はまだ読んでいない。
+保護が切れる時刻はキャラクターの Attribute `HogoUntil` に書き、`5277aa6` から HUD がそれを読んで残りの秒数を出す。
 
 ### 出典の行のずれ
 
@@ -261,11 +265,23 @@ PM判断（2026-10-18）の順に、1 自然な短い訳、2 折り返し・余�
 変わったファイルのうち表の出典にあるのは `KyotenService.luau:143,144` だけで、変更は266行より後ろなのでずれない。
 「範囲」の表の `src/shared/Config.luau:1652,1664` は、`f0610c7` で Stage 節に11行増えたので、`c4cd587` では1663行と1675行にずれた。
 
-### 次に足す予定の文言
+`5277aa6` では、出典にある行が次のようにずれた（文言は同じ）。表の出典は `210076b` の時点のまま残す。
 
-#117 で、再出撃の保護の HUD の表示（HP の近くの短い文と残り秒数、「攻撃・奥義・秘計を使うと解除」）が足される予定である。
-足したら [hud.md](hud.md) の「画面下部の HUD」の表に行を足し、この節の最後に照らした SHA と拾った commit を書き足す。
-文の置き場所が `HUDController.luau` でなくても（共有のモジュールなど）、HUD に出る文なので hud.md のその表に入れる。
+| 出典（`210076b`） | `5277aa6` の行 |
+|---|---|
+| `HUDController.luau:60`（操作の案内） | 71 |
+| `HUDController.luau:160`（使用済み） | 174 |
+| `HUDController.luau:246`（体力） | 291 |
+| `HUDController.luau:252`（奥義） | 297 |
+| `HUDController.luau:276`（撃破数） | 322 |
+| `Config.luau:1652,1664`（「範囲」の表） | 1676・1688（Stage 節に足場の検査の数値が13行増えた） |
+
+`KyotenService.luau:143,144` は、足した行が267行より後ろなのでずれない。
+
+### 足した文言
+
+#117 の再出撃の保護の HUD の表示は、`5277aa6` で [hud.md](hud.md) の「画面下部の HUD」の表に足した。
+文は `HUDController.luau` でなく共有のモジュール（`Saishutsugeki.luau`）にあるが、HUD に出る文なので hud.md のその表に入れた。
 
 ## 追従の決まり
 

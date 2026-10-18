@@ -112,7 +112,7 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 | 救援 | `Kyuen` | Relief | relief | 仮採用（PM判断 2026-10-18） | Rescue | 系統の見出しの「救援で上がる」に出る |
 | 救援数 | `Kyuensu` | Relief KOs | relief KOs | 仮採用（PM判断 2026-10-18） | Rescues | 救った人数ではなく救援中の撃破数（上の「救援数の意味」）、Rescues は救った人数に読める |
 | 兵力 | `Heiryoku` | Reserves | reserves | 仮採用（PM判断 2026-10-18） | Reinforcements | Lives は Avoid の残機・ライフに当たる、Reinforcements は戦況の 120px に収まらない（約161px） |
-| 再出撃 | `Saishutsugeki` | Redeploy / Respawn | redeploy / respawn | 未確定用語 |  | 今の画面には出ない、#117 の再出撃の保護の HUD で使う予定、Redeploy は出撃の Deploy とそろう、リスポーンは Avoid（日本語の用語として） |
+| 再出撃 | `Saishutsugeki` | Redeploy / Respawn | redeploy / respawn | 未確定用語 |  | HUD の再出撃の保護の表示（`Hud.Hogo.Time`。`5277aa6`）で使う、Redeploy は出撃の Deploy とそろう、リスポーンは Avoid（日本語の用語として） |
 
 ## 戦闘
 
