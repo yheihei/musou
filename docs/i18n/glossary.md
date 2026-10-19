@@ -3,6 +3,7 @@
 画面に出る用語（`CONTEXT.md`）の英訳案をまとめた。
 PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を仮採用した（特技と特技ツリーを分けて数えた）。
 同じ日の PM判断（対訳差分）で、再出撃と再出撃の保護の訳も仮採用した。
+`2787d49`（#180）で名札に出るようになった落石地点と大火計地域は、仮採用でない訳案として足した。
 仮採用は確定ではない。
 実画面で分かりにくければ見直す。
 画面ごとの表の英訳案は、この表の訳と下の書き方の決まりで書いている。
@@ -141,6 +142,8 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 | 熟練度 | `Jukurendo` | Mastery | mastery | 仮採用（PM判断 2026-10-18） | Proficiency | Proficiency は系統の見出しの右（約238px）で切れやすい |
 | 強化の秘計 | `KyokaHikei` | Enhancement Stratagem | enhancement stratagem | 仮採用（PM判断 2026-10-18） | buff stratagem | バフは Avoid（日本語の用語として）、大喝の説明だけに出る |
 | 動揺 | `Doyo` | Shaken | Shaken | 訳案 |  | 大喝の説明と頭上の札、状態の名前なので文の中でも大文字 |
+| 落石地点 | `RakusekiChiten` | Rockfall Point | Rockfall point | 訳案 |  | 名札の1行目（hud.md の `Label.Rakuseki.Title`）、落石は秘計の名前の Rockfall、地点は秘計の説明の「決められた地点」（set point）と同じ Point、落石ポイントは Avoid（日本語の用語として） |
+| 大火計地域 | `DaikakeiChiiki` | Great Fire Area | Great Fire area | 訳案 |  | 名札の1行目（hud.md の `Label.Daikakei.Title`）、大火計は秘計の名前の Great Fire、地域は秘計の説明の「決められた地域」（set area）と同じ Area、火計エリアは Avoid（日本語の用語として） |
 
 ## 進行
 

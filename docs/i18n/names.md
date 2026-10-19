@@ -4,7 +4,7 @@
 キャラクター・奥義・武器の英名は、NINJAMCP の `get_character` で照合した（2026-10-18）。
 クランの英名は NINJAMCP に無いので、本作の暫定表示にし、状態は未照合のまま残した。
 英名は表示名で、識別子（`Characters.luau` などの ID）とは別物である（ADR 0005）。
-出典の行は `210076b` の時点のもの（拠点の名前は `3ec2748` の時点）。
+出典の行は `210076b` の時点のもの（拠点の名前は `3ec2748`、`14f76de` で足した試験の上忍4・5と伊賀1・敗北確認は `2787d49` の時点）。
 列と状態の意味は [README](README.md) にある。
 
 ## キャラクター
@@ -13,6 +13,8 @@
 札の名前は約94px・18px、頭上の名札は 160px・18px。
 試験の首領と試験の上忍1〜3は、`66675f3` から伊賀第1ステージの仮版（#179）にも出る。
 人選の確定（#14）まで、試験用ステージの配役を流用する。
+試験の上忍4・5は、`14f76de`（#134）で伊賀1・敗北確認の敵軍の上忍として足した。
+ほかのステージには出ない。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -25,6 +27,8 @@
 | `Character.ShikenJonin1.Name` | キャラクターの名前 | 試験の上忍1 | Test Jonin 1 | なし | `src/shared/Characters.luau:104` | 訳案 | 用語 上忍、本作の試験用の NPC |
 | `Character.ShikenJonin2.Name` | キャラクターの名前 | 試験の上忍2 | Test Jonin 2 | なし | `src/shared/Characters.luau:112` | 訳案 | 用語 上忍、本作の試験用の NPC |
 | `Character.ShikenJonin3.Name` | キャラクターの名前 | 試験の上忍3 | Test Jonin 3 | なし | `src/shared/Characters.luau:120` | 訳案 | 用語 上忍、本作の試験用の NPC |
+| `Character.ShikenJonin4.Name` | キャラクターの名前 | 試験の上忍4 | Test Jonin 4 | なし | `src/shared/Characters.luau:130` | 訳案 | 用語 上忍、本作の試験用の NPC、伊賀1・敗北確認（`Stage.Iga1Haiboku`）だけに出る |
+| `Character.ShikenJonin5.Name` | キャラクターの名前 | 試験の上忍5 | Test Jonin 5 | なし | `src/shared/Characters.luau:138` | 訳案 | 用語 上忍、本作の試験用の NPC、伊賀1・敗北確認（`Stage.Iga1Haiboku`）だけに出る |
 
 ## ミニマップの頭文字
 
@@ -37,6 +41,8 @@
 | `Character.ShikenJonin1.Initial` | ミニマップの頭文字 | 一 | 1 | なし | `src/shared/Characters.luau:108` | 訳案 |  |
 | `Character.ShikenJonin2.Initial` | ミニマップの頭文字 | 二 | 2 | なし | `src/shared/Characters.luau:116` | 訳案 |  |
 | `Character.ShikenJonin3.Initial` | ミニマップの頭文字 | 三 | 3 | なし | `src/shared/Characters.luau:124` | 訳案 |  |
+| `Character.ShikenJonin4.Initial` | ミニマップの頭文字 | 四 | 4 | なし | `src/shared/Characters.luau:134` | 訳案 |  |
+| `Character.ShikenJonin5.Initial` | ミニマップの頭文字 | 五 | 5 | なし | `src/shared/Characters.luau:142` | 訳案 |  |
 
 ## クラン
 
@@ -78,23 +84,30 @@
 ## ステージ
 
 ステージの名前は、出撃前の画面のステージの行と、リザルトの開放したステージの行に出す。
+伊賀1・敗北確認（`14f76de`、#134）は試験用ステージで進行に記録しないので、開発確認用の欄のステージの行だけに出る。
+ステージの行の名前は約312px・18px の太字で、折り返さない。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `Stage.Iga1.Name` | ステージの名前 | 風魔襲来 | The Fuma Raid | なし | `src/shared/Stages.luau:56` | 未照合 | 風魔は暫定表示の Fuma（未照合）、題は台本の下書き（`docs/story/iga-1.md`、#14） |
+| `Stage.Iga1Haiboku.Name` | ステージの名前 | 伊賀1・敗北確認（敵上忍4） | Iga 1, Defeat Test (4 enemy Jonin) | なし | `src/shared/Stages.luau:82` | 未照合 | 伊賀は暫定表示の Iga（未照合）、用語 上忍、一般公開（#163）の前に出撃前の画面から外す、「・」は「, 」にし、確認は開発確認用の欄の見出し（`Selection.Stage.ShikenTitle`）の Testing にそろえて Test にした、はみ出し注意（推定。ステージの行の名前 約312px・18px の太字で折り返さない、英語は約319px、日本語は約239px） |
 | `Stage.Test.Name` | ステージの名前 | 試験用ステージ | Test Stage | なし | `src/shared/Stages.luau:73` | 訳案 | 一般公開（#163）の前に出撃前の画面から外す |
 
 ## 拠点
 
-拠点の名前は、戦場の拠点の板（hud.md の `Senjo.KyotenBan` の `{kyoten}`）に出す。
+拠点の名前は、拠点の名札の1行目（hud.md の「拠点と秘計の地点の名札」）に出す。
+`2787d49`（#180）の前は、拠点の板の文（消した `Senjo.KyotenBan`）の `{kyoten}` に出していた。
 `66675f3` で、伊賀第1ステージの仮版（#179）の構成（`Haichi.luau` の `Iga1`）に名前が入った。
-試験用ステージの拠点には名前が無く、板には拠点の識別子（`MikataHonjin` など）を出す。
+伊賀1・敗北確認（`14f76de`、#134）は仮版の拠点の表をそのまま引くので、同じ名前を出す。
+試験用ステージの拠点には名前が無く、名札には拠点の識別子（`MikataHonjin` など）を出す。
 伊賀の本陣・門前・竹林・川辺は開始時に味方軍、峠のふもと・崖下・川上・風魔の本陣は敵軍の拠点である。
 名前は本作の配置図（`docs/map/iga-1.md`）のもので、NINJAMCP には無い。
 `search_lore` で門前・本陣・竹林・峠・川・崖を引いて、どれも0件だった（2026-10-18）。
 拠点 ID はステージの構成の中の ID なので、ID（仮）にステージ ID も入れた。
 「{clan}の本陣」は、クランの名前を前に置き、's を付けない（glossary.md の語順の {分類}の{用語}。{clan} Story と同じ形）。
-板は縮めて収める（`TextScaled`）ので、はみ出しの印は付けていない。
+名札は縮めて収める（`TextScaled`。1行目は 18px から 12px まで）ので、はみ出しの印は付けていない。
+英語で一番長い Foot of the Pass は、18px で約155px と内側の幅（約154px）をわずかに超える。
+少し縮めれば収まる見込みである（12px なら約103px）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|

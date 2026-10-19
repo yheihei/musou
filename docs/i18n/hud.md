@@ -1,6 +1,6 @@
 # 戦闘中の画面の文言
 
-戦闘中の HUD・ボタン表記・画面上部の戦況・ミニマップ・秘計の知らせ・タッチの操作ボタン・イベントシーンのスキップ・戦場の札の文。
+戦闘中の HUD・ボタン表記・画面上部の戦況・ミニマップ・秘計の知らせ・タッチの操作ボタン・イベントシーンのスキップ・戦場の札・拠点と秘計の地点の名札の文。
 秘計の名前は [hikei-tokugi.md](hikei-tokugi.md)、キャラクターの名前と頭文字は [names.md](names.md) にある。
 出典の行は `210076b` の時点のもの。
 列と状態の意味は [README](README.md) にある。
@@ -117,11 +117,11 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 
 ## 戦場の札
 
-戦場に立てる札と目印（`BillboardGui`）。
+戦場に立てる札（`BillboardGui`）。
 どれも縮めて収める（`TextScaled`）ので、はみ出しの印は付けていない。
-拠点の板（`Senjo.KyotenBan`）は、`66675f3`（#179）で `{kyoten}` に拠点の名前を入れた。
-同じ commit で、伊賀第1ステージにも板を出すようにした。
-板の出典は `3ec2748` の時点の行である（`210076b` の時点は `KyotenService.luau:143,144`）。
+拠点の板の文（`Senjo.KyotenBan`）は、`2787d49`（#180）で下の「拠点と秘計の地点の名札」に替わった。
+落石地点と大火計地域の仮の目印の文（`Senjo.RakusekiChiten`・`Senjo.DaikakeiChiiki`）も、同じく名札に替わった。
+3行とも画面に出なくなったので、表から消した（README の「差分の追跡」の「消した文言」）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -129,6 +129,34 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 | `Senjo.Fukuhei` | 味方軍の伏兵部隊の札 | 伏兵 {heisu} | Ambush {heisu} | `{heisu}` 伏兵部隊の兵数 | `src/server/Services/FukuheiService.luau:112` | 訳案 | `Hikei.Fukuhei.Name` とは別に書いている |
 | `Senjo.Bakuhawana` | 味方軍が仕掛けた爆破罠の札 | 爆破罠 | Blast Trap | なし | `src/server/Services/BakuhawanaService.luau:130` | 訳案 | `Hikei.Bakuhawana.Name` とは別に書いている |
 | `Senjo.Doyo` | 大喝を受けたプレイヤーの頭上 | 動揺 | Shaken | なし | `src/server/Services/DaikatsuService.luau:145` | 訳案 |  |
-| `Senjo.RakusekiChiten` | 落石地点の仮の目印 | 落石 {mejirushi} | Rockfall {mejirushi} | `{mejirushi}` 目印の名前（プレースの部品の名前、`R1` など） | `src/client/Controllers/HikeiMejirushiController.luau:96` | 訳案 |  |
-| `Senjo.DaikakeiChiiki` | 大火計地域の仮の目印 | 大火計 {mejirushi} | Great Fire {mejirushi} | `{mejirushi}` 目印の名前（`D1` など） | `src/client/Controllers/HikeiMejirushiController.luau:125` | 訳案 |  |
-| `Senjo.KyotenBan` | 拠点の板（試験用ステージと伊賀第1ステージ） | {kyoten} {taikyu}/{taikyuMax} 孤立 | {kyoten} {taikyu}/{taikyuMax} Isolated | `{kyoten}` 拠点の名前（names.md の `Kyoten.*.Name`。名前の無い拠点は拠点 ID の識別子で、試験用ステージの `MikataHonjin` など）、`{taikyu}` 耐久、`{taikyuMax}` 耐久の上限 | `src/server/Services/KyotenService.luau:151,152` | 訳案 | 「 孤立」は孤立したときだけ足す、試験用ステージの拠点には名前が無く、識別子をそのまま出している |
+
+## 拠点と秘計の地点の名札
+
+拠点と、落石地点・大火計地域の上に出す名札の文（`LabelSentakuController.luau`）。
+#180 の `2787d49` で、拠点の板の文と、落石地点・大火計地域の仮の目印の文に替わった。
+文は共有のモジュール `LabelSentaku.luau` にあり、出典は `2787d49` の時点の行である。
+
+名札は自分の画面にだけ出す。
+中にいる拠点・今使える秘計の地点・注目の拠点・近くのものから、合計3件までを重ならないように選ぶ。
+拠点の名札は、拠点の板を出している間（試験用ステージと伊賀第1ステージと伊賀1・敗北確認の3つのステージと、窓口の `ShowKyoten`）だけ出す。
+拠点の名札の1行目は拠点の名前（names.md の `Kyoten.*.Name`）で、表に行は作っていない。
+名前の無い拠点は、拠点 ID の識別子（試験用ステージの `MikataHonjin` など）をそのまま出す。
+秘計の地点の説明は、その秘計を持ち込んでまだ使っていないときに出す。
+地点が秘計の対象になる距離（`Config.luau` の Hikei 節の TargetRange）の内にいるときも出す。
+説明を出さない名札は1行に縮める。
+拠点 ID と地点 ID（`R1` など）を添える表示は、窓口の `ShowLabelId` を入れた人の画面だけに出る。
+開発確認用なので、表に入れていない（README の「範囲」）。
+
+名札は 160×44px（説明を出さない名札は 128×26px）で、内側の幅は約154px（1行の名札は約122px）。
+1行目は 18px から、2行目は 14px から、どちらも 12px まで縮めて収める（`TextScaled` と `UITextSizeConstraint`）。
+縮めて収める部品なので、はみ出しの印は付けていない。
+ただし英語の2行目は、12px でも内側の幅を超える見込みで、備考に見積もりを書いた（推定。README の「はみ出しの推定と対処案」）。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Label.Kyoten.Detail.Mikatagun` | 拠点の名札の2行目（味方軍の拠点） | 味方軍 耐久 {taikyu}/{taikyuMax} 孤立 | Allied Forces Durability {taikyu}/{taikyuMax} Isolated | `{taikyu}` 耐久（端数は切り上げ）、`{taikyuMax}` 耐久の上限 | `src/shared/LabelSentaku.luau:117,383,385` | 訳案 | 「 孤立」は孤立したときだけ足す（英語も「 Isolated」）、英語は 12px でも約240px（孤立なしで約186px）、日本語は 14px で約152px |
+| `Label.Kyoten.Detail.Tekigun` | 拠点の名札の2行目（敵軍の拠点） | 敵軍 耐久 {taikyu}/{taikyuMax} 孤立 | Enemy Forces Durability {taikyu}/{taikyuMax} Isolated | `{taikyu}` 耐久（端数は切り上げ）、`{taikyuMax}` 耐久の上限 | `src/shared/LabelSentaku.luau:118,383,385` | 訳案 | 「 孤立」は孤立したときだけ足す（英語も「 Isolated」）、英語は 12px でも約244px（孤立なしで約190px）、日本語は 14px で約138px |
+| `Label.Rakuseki.Title` | 落石地点の名札の1行目 | 落石地点 | Rockfall Point | なし | `src/shared/LabelSentaku.luau:125` | 訳案 | 落石は秘計の名前の Rockfall、地点は Point（glossary.md の落石地点） |
+| `Label.Rakuseki.Detail` | 落石地点の名札の2行目（説明を出すとき） | 落石で敵の道を塞げる | Rockfall can block the enemy's road | なし | `src/shared/LabelSentaku.luau:125` | 訳案 | 英語は 12px でも約226px、日本語は 14px で約140px |
+| `Label.Daikakei.Title` | 大火計地域の名札の1行目 | 大火計地域 | Great Fire Area | なし | `src/shared/LabelSentaku.luau:126` | 訳案 | 大火計は秘計の名前の Great Fire、地域は Area（glossary.md の大火計地域） |
+| `Label.Daikakei.Detail` | 大火計地域の名札の2行目（説明を出すとき） | 大火計で中の敵を焼ける | Great Fire can burn enemies inside | なし | `src/shared/LabelSentaku.luau:126` | 訳案 | 英語は 12px でも約215px、日本語は 14px で約154px |
