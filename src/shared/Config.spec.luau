@@ -1262,6 +1262,10 @@ local SNAPSHOT = {
 		ScreenMargin = 24,
 		OverlapMargin = 8,
 		UpdateInterval = 0.1,
+		KoteiFuda = true,
+		KoteiHoldTime = 0.5,
+		KoteiStickyDistance = 10,
+		KoteiGap = 6,
 	},
 	ShihaiArea = {
 		Radius = 120,

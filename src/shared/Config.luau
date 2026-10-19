@@ -378,7 +378,8 @@ export type KyotenSection = {
 	TickInterval: number,
 }
 
--- 拠点と秘計の地点（落石地点・大火計地域）の名札を、クライアントごとに選んで出すときの件数・距離・角度・猶予
+-- 拠点と秘計の地点（落石地点・大火計地域）の名札を、クライアントごとに選んで出すときの件数・距離・角度・猶予と、
+-- 中にいる拠点を出す固定札を出すか・猶予・間隔
 export type LabelSentakuSection = {
 	MaxCount: number,
 	NearDistance: number,
@@ -391,6 +392,10 @@ export type LabelSentakuSection = {
 	ScreenMargin: number,
 	OverlapMargin: number,
 	UpdateInterval: number,
+	KoteiFuda: boolean,
+	KoteiHoldTime: number,
+	KoteiStickyDistance: number,
+	KoteiGap: number,
 }
 
 -- 出来事1種類ぶんの士気の上下の量
@@ -2097,6 +2102,13 @@ local Config: Config = {
 		ScreenMargin = 24, -- 新しく出す名札の中心を、画面の縁から離す幅（ピクセル）
 		OverlapMargin = 8, -- 新しく出す名札を、置いた名札から離す幅（ピクセル）
 		UpdateInterval = 0.1, -- 名札を選び直す間隔（秒）
+		-- 固定札。中にいる拠点1つの名前・所属・耐久を、カメラの向きによらず画面の決まった位置に出す札（#180 の PM判断 10/19）。
+		-- 置き場所は TouchLayout.luau が画面の大きさから決め、置けない画面では今までどおり中にいる拠点をワールドの名札で出す。
+		-- 配置が成り立つかを確かめる仮の値
+		KoteiFuda = true, -- 固定札を出すか（false なら固定札だけを止め、名札は今までどおり。窓口の SetKoteiFuda で人ごとに変えられる）
+		KoteiHoldTime = 0.5, -- 範囲を出た後も、固定札を出したまま残す秒数（範囲の縁で出入りを繰り返しても点滅させない）
+		KoteiStickyDistance = 10, -- 中にいる拠点が2つ以上のとき、固定札に出している拠点をこの距離（スタッド）だけ中心に近いとみなす
+		KoteiGap = 6, -- PC の窓で、固定札とほかの画面の部品の間をあける幅（ピクセル。タッチの配置では TouchControls 節の Gap）
 	},
 
 	-- 支配エリア。兵站線でつながった拠点の周りは、その拠点の軍の支配エリアになり、その軍の部隊と上忍・首領の能力が上がる。

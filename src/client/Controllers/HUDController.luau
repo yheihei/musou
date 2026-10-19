@@ -56,7 +56,8 @@ local GEKIHASU_HEIGHT = 72
 local HIKEI_WIDTH = 112
 local HIKEI_HEIGHT = 58
 local HIKEI_GAP = 6
--- 再出撃の保護の表示の大きさと、体力の枠との間（ピクセル）
+-- 再出撃の保護の表示の大きさと、体力の枠との間（ピクセル）。変えたら ReplicatedStorage.Shared.TouchLayout の
+-- HOGO_WIDTH・HOGO_HEIGHT・HOGO_GAP も直す（中にいる拠点の固定札は、保護の表示と、上へ寄せた操作の案内と台詞を避ける）
 local HOGO_WIDTH = 300
 local HOGO_HEIGHT = 46
 local HOGO_GAP = 6

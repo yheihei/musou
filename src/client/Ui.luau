@@ -25,6 +25,8 @@ Ui.Layer = {
 	Hud = 10,
 	TouchControls = 12,
 	BattleStatus = 15,
+	-- 中にいる拠点の固定札（LabelSentakuController）
+	KoteiFuda = 17,
 	Minimap = 20,
 	BattleSerifu = 30,
 	HikeiNotice = 40,

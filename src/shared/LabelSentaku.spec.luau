@@ -20,6 +20,10 @@ local PARAMS: LabelSentaku.Params = {
 	ScreenMargin = 24,
 	OverlapMargin = 8,
 	UpdateInterval = 0.1,
+	KoteiFuda = true,
+	KoteiHoldTime = 0.5,
+	KoteiStickyDistance = 10,
+	KoteiGap = 6,
 }
 
 -- 画面の大きさ（PC の窓）と、名札の大きさ（拠点の名札、秘計の地点の1行の名札）
@@ -444,7 +448,166 @@ test("Config.luau の LabelSentaku 節の値の関係", function()
 	expect(p.StickyDistance >= 0 and p.ScreenMargin >= 0 and p.OverlapMargin >= 0).toBe(true)
 	-- 選び直す間隔より猶予が長くないと、猶予が効かない
 	expect(p.UpdateInterval > 0 and p.UpdateInterval < p.HoldTime and p.UpdateInterval <= p.FocusDelay).toBe(true)
+	-- 固定札の猶予も、選び直す間隔より長い
+	expect(type(p.KoteiFuda)).toBe("boolean")
+	expect(p.UpdateInterval < p.KoteiHoldTime).toBe(true)
+	expect(p.KoteiStickyDistance >= 0 and p.KoteiGap >= 0).toBe(true)
 end)
+
+-- 固定札の候補
+local function koho(id: string, distance: number, inside: boolean): LabelSentaku.KoteiKoho
+	return { id = id, distance = distance, inside = inside }
+end
+
+local function chooseKotei(list: { LabelSentaku.KoteiKoho }, state: LabelSentaku.KoteiState, now: number): string?
+	return LabelSentaku.chooseKotei(list, state, now, PARAMS)
+end
+
+test(
+	"固定札には中にいる拠点を1つだけ出し、範囲の外の拠点は近くても出さない",
+	function()
+		local state = LabelSentaku.newKoteiState()
+		expect(chooseKotei({ koho("Monzen", 5, false), koho("Fumoto", 30, true) }, state, 0)).toBe("Fumoto")
+		expect(chooseKotei({ koho("Monzen", 5, false) }, LabelSentaku.newKoteiState(), 0)).toBe(nil)
+		expect(chooseKotei({}, LabelSentaku.newKoteiState(), 0)).toBe(nil)
+	end
+)
+
+test(
+	"範囲が重なる拠点では中心に近い方を出し、差が 10 スタッドまでなら出している拠点を保ち、同じ距離なら拠点 ID の順",
+	function()
+		-- 初めて選ぶときは、中心に近い方。同じ距離なら拠点 ID の順
+		expect(chooseKotei({ koho("B", 30, true), koho("A", 20, true) }, LabelSentaku.newKoteiState(), 0)).toBe("A")
+		expect(chooseKotei({ koho("B", 25, true), koho("A", 25, true) }, LabelSentaku.newKoteiState(), 0)).toBe("A")
+		-- 出している B は 10 スタッドだけ近いとみなすので、A が 10 スタッドより近くなってから移す
+		local state = LabelSentaku.newKoteiState()
+		expect(chooseKotei({ koho("A", 30, true), koho("B", 20, true) }, state, 0)).toBe("B")
+		expect(chooseKotei({ koho("A", 20, true), koho("B", 25, true) }, state, 0.1)).toBe("B")
+		expect(chooseKotei({ koho("A", 15, true), koho("B", 25, true) }, state, 0.2)).toBe("B")
+		expect(chooseKotei({ koho("A", 14, true), koho("B", 25, true) }, state, 0.3)).toBe("A")
+		-- 同じ位置で選び直しても揺れない
+		for tick = 1, 20 do
+			expect(chooseKotei({ koho("B", 18, true), koho("A", 14, true) }, state, 0.3 + tick * 0.1)).toBe("A")
+		end
+		-- 上乗せが 0 でも、同じ距離なら出している拠点を保つ
+		local noSticky = table.clone(PARAMS)
+		noSticky.KoteiStickyDistance = 0
+		local flat = LabelSentaku.newKoteiState()
+		expect(LabelSentaku.chooseKotei({ koho("B", 10, true) }, flat, 0, noSticky)).toBe("B")
+		expect(LabelSentaku.chooseKotei({ koho("A", 10, true), koho("B", 10, true) }, flat, 0.1, noSticky)).toBe("B")
+	end
+)
+
+test(
+	"範囲を出ても 0.5 秒は固定札を残し、その間に戻れば消さずに続け、過ぎたら消す",
+	function()
+		local state = LabelSentaku.newKoteiState()
+		expect(chooseKotei({ koho("Fumoto", 30, true) }, state, 0)).toBe("Fumoto")
+		expect(chooseKotei({ koho("Fumoto", 45, false) }, state, 0.1)).toBe("Fumoto")
+		expect(chooseKotei({ koho("Fumoto", 45, false) }, state, 0.5)).toBe("Fumoto")
+		-- 猶予の間に戻ったら、出したまま猶予を数え直す
+		expect(chooseKotei({ koho("Fumoto", 39, true) }, state, 0.55)).toBe("Fumoto")
+		expect(chooseKotei({ koho("Fumoto", 45, false) }, state, 0.6)).toBe("Fumoto")
+		expect(chooseKotei({ koho("Fumoto", 45, false) }, state, 1.05)).toBe("Fumoto")
+		expect(chooseKotei({ koho("Fumoto", 45, false) }, state, 1.15)).toBe(nil)
+		expect(state.current).toBe(nil)
+		-- 消えた後は、範囲に入るまで出さない
+		expect(chooseKotei({ koho("Fumoto", 45, false) }, state, 1.25)).toBe(nil)
+		expect(chooseKotei({ koho("Fumoto", 39, true) }, state, 1.35)).toBe("Fumoto")
+	end
+)
+
+test("範囲の縁で出入りを繰り返しても、固定札は点滅しない", function()
+	local state = LabelSentaku.newKoteiState()
+	for tick = 0, 60 do
+		-- 0.1 秒ごとに、縁の内と外を行き来する
+		local inside = tick % 2 == 0
+		expect(chooseKotei({ koho("Fumoto", 40, inside) }, state, tick * PARAMS.UpdateInterval)).toBe("Fumoto")
+	end
+end)
+
+test(
+	"ほかの拠点の範囲に入ったらすぐ移し、拠点が無くなったら（拠点の板を消したときなど）猶予なしで消す",
+	function()
+		local state = LabelSentaku.newKoteiState()
+		expect(chooseKotei({ koho("A", 30, true), koho("B", 90, false) }, state, 0)).toBe("A")
+		expect(chooseKotei({ koho("A", 50, false), koho("B", 35, true) }, state, 0.1)).toBe("B")
+		-- 拠点の一覧から消えたら、猶予を待たない
+		expect(chooseKotei({}, state, 0.2)).toBe(nil)
+		expect(state.current).toBe(nil)
+		expect(chooseKotei({ koho("A", 30, false), koho("B", 30, false) }, state, 0.3)).toBe(nil)
+	end
+)
+
+test(
+	"固定札の状態はクライアントごとで、倒れた後は状態を作り直して前の拠点を残さない",
+	function()
+		local one = LabelSentaku.newKoteiState()
+		local two = LabelSentaku.newKoteiState()
+		-- 1人目は峠のふもと、2人目は竹林の中にいる
+		expect(chooseKotei({ koho("Fumoto", 20, true), koho("Chikurin", 400, false) }, one, 0)).toBe("Fumoto")
+		expect(chooseKotei({ koho("Fumoto", 400, false), koho("Chikurin", 25, true) }, two, 0)).toBe("Chikurin")
+		-- 2人目が竹林を出ても、1人目の固定札はそのまま
+		chooseKotei({ koho("Fumoto", 400, false), koho("Chikurin", 300, false) }, two, 5)
+		expect(chooseKotei({ koho("Fumoto", 20, true), koho("Chikurin", 400, false) }, one, 5)).toBe("Fumoto")
+		-- 倒れたら（クライアントが状態を作り直す）、再出撃した先が範囲の外なら猶予を待たずに出さない
+		one = LabelSentaku.newKoteiState()
+		expect(chooseKotei({ koho("Fumoto", 300, false), koho("Chikurin", 400, false) }, one, 5.1)).toBe(nil)
+	end
+)
+
+test(
+	"固定札を出すかは、窓口で書いた Attribute が true か false ならそれに、無ければ Config.luau の KoteiFuda に従う",
+	function()
+		expect(LabelSentaku.koteiEnabled(nil)).toBe(Config.LabelSentaku.KoteiFuda)
+		expect(LabelSentaku.koteiEnabled(true)).toBe(true)
+		expect(LabelSentaku.koteiEnabled(false)).toBe(false)
+		-- 真偽値でない値は無いものとみなす
+		expect(LabelSentaku.koteiEnabled("false")).toBe(Config.LabelSentaku.KoteiFuda)
+		local off = table.clone(PARAMS)
+		off.KoteiFuda = false
+		expect(LabelSentaku.koteiEnabled(nil, off)).toBe(false)
+		expect(LabelSentaku.koteiEnabled(true, off)).toBe(true)
+	end
+)
+
+test(
+	"固定札を出している間は、その拠点の名札を出さず、名札は固定札と合わせて合計3件まで",
+	function()
+		local function view(): { Candidate }
+			return {
+				kyoten("Naka", { distance = 20, inside = true, x = 640, y = 150 }),
+				kyoten("A", { distance = 50, x = 200 }),
+				kyoten("B", { distance = 60, x = 500, y = 500 }),
+				candidate("Rakuseki", "R1", { distance = 70, x = 900 }),
+			}
+		end
+		-- 固定札が無ければ、中にいる拠点を先に3件
+		local without = LabelSentaku.chooseWithKotei(view(), WIDTH, HEIGHT, LabelSentaku.newState(), 0, nil, PARAMS)
+		expect(keysOf(without)).toEqual({ "Kyoten/Naka", "Kyoten/A", "Kyoten/B" })
+		-- 固定札に中にいる拠点を出すと、その名札を外し、残りは2件まで
+		local state = LabelSentaku.newState()
+		local with = LabelSentaku.chooseWithKotei(view(), WIDTH, HEIGHT, state, 0, "Kyoten/Naka", PARAMS)
+		expect(keysOf(with)).toEqual({ "Kyoten/A", "Kyoten/B" })
+		-- 出していたワールドの名札も、固定札に移したら猶予を待たずに消す
+		local shown = LabelSentaku.newState()
+		LabelSentaku.chooseWithKotei(view(), WIDTH, HEIGHT, shown, 0, nil, PARAMS)
+		local moved = LabelSentaku.chooseWithKotei(view(), WIDTH, HEIGHT, shown, 0.1, "Kyoten/Naka", PARAMS)
+		expect(keysOf(moved)).toEqual({ "Kyoten/A", "Kyoten/B" })
+		-- 固定札を出さなくなったら、元の決まり（上限3件）に戻る。中にいなくなった拠点は近くのものとして出せる
+		-- （出している A と B は近い順で先になる）
+		local back = LabelSentaku.chooseWithKotei({
+			kyoten("Naka", { distance = 60, x = 640, y = 150 }),
+			kyoten("A", { distance = 50, x = 200 }),
+			kyoten("B", { distance = 70, x = 500, y = 500 }),
+		}, WIDTH, HEIGHT, state, 1, nil, PARAMS)
+		expect(keysOf(back)).toEqual({ "Kyoten/A", "Kyoten/B", "Kyoten/Naka" })
+		expect(reasonsOf(back)["Kyoten/Naka"]).toBe("Near")
+		-- Config の値を渡さなければ Config.luau の LabelSentaku 節の上限から1件減らす
+		local default = LabelSentaku.chooseWithKotei(view(), WIDTH, HEIGHT, LabelSentaku.newState(), 0, "Kyoten/Naka")
+		expect(#default.selected).toBe(Config.LabelSentaku.MaxCount - 1)
+	end
+)
 
 test(
 	"拠点の名札は名前・所属の軍・耐久・孤立を出し、拠点 ID は確認用のときだけ添える",

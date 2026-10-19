@@ -14,12 +14,23 @@
 --   秘計の地点は役割と、要るときだけ説明（その秘計を持ち込んでまだ使っていないか、秘計の対象になる距離の内にいるとき）で、
 --   縁を旗の布と枠の色にする。説明を出さない名札は1行に縮める。大きさはピクセルで決め、遠くても縮めない。
 --   選んだ名札は、体や建物より手前に出す（AlwaysOnTop）
+-- - 中にいる拠点は、1つだけを固定札（カメラの向きによらず画面の決まった位置に出す札。#180 の PM判断 10/19）にも、名札と同じ
+--   2行と縁の色で出す（選び方は LabelSentaku.chooseKotei。範囲を出ても少しの間は残す）。拠点の板を出している間だけ。
+--   置き場所は ReplicatedStorage.Shared.TouchLayout が決める。PC では安全な範囲の実際の大きさと右下の秘計の枚の数から
+--   縮めずに（pcKoteiFudaOf）、タッチの配置では Ui.touchLayout の placement の koteiFuda に koteiFudaScale で縮めて置き、
+--   画面の大きさ・タッチの配置・秘計の持ち込みが変わったら置き直す
+-- - 固定札を出している間は、その拠点のワールドの名札を出さず、名札は固定札と合わせて合計の上限までにする
+--   （LabelSentaku.chooseWithKotei）。置き場所の無い画面と、固定札を止めている間（Config.luau の KoteiFuda か、窓口の
+--   SetKoteiFuda が書く Player の Attribute の KoteiFuda）は固定札を出さず、中にいる拠点は今までどおりワールドの名札で出す
 -- - 出すのは戦闘のフェーズの出撃メンバーだけ（ミニマップと同じ条件。BattleStatus.isVisible）。
---   イベントシーンの再生中と、キャラクターがいない間（倒れて再出撃を待つ間など）は出さない
+--   イベントシーンの再生中と、キャラクターがいない間（倒れて再出撃を待つ間など）は出さない。固定札も猶予なしで消し、
+--   選び方の状態ごと片付ける（前の拠点を残さない）
 -- - 秘計を持ち込んでいるかは Player の Attribute（HikeiMochikomi・HikeiUsed）から読む
--- - 窓口の ShowLabelId が Player の Attribute の LabelId を true にしたら、名札に拠点 ID と地点 ID を添える（開発確認用）
+-- - 窓口の ShowLabelId が Player の Attribute の LabelId を true にしたら、名札と固定札に拠点 ID と地点 ID を添える（開発確認用）
 -- - テストプレイでの確認用に、選んだ名札（「種類/ID:理由」をカンマでつないだ文字列。LabelSentaku.describe）を
---   LocalPlayer の Attribute の LabelSentaku に、注目の拠点（「Kyoten/拠点 ID」。無ければ空）を LabelSentakuFocus に書く。
+--   LocalPlayer の Attribute の LabelSentaku に、注目の拠点（「Kyoten/拠点 ID」。無ければ空）を LabelSentakuFocus に、
+--   固定札に出している拠点 ID（出していなければ空）を LabelSentakuKotei に、固定札の置き場所（TouchLayout の候補の名前。
+--   置けない画面なら None、固定札を止めていれば Off）を LabelSentakuKoteiBasho に書く。
 --   サーバーへは複製しないので、Studio の execute_luau の Client で読む
 
 local Players = game:GetService("Players")
@@ -31,6 +42,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
+local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -55,9 +67,18 @@ local ONE_LINE_HEIGHT = 26
 local PADDING = 3
 local TITLE_HEIGHT = 20
 local DETAIL_HEIGHT = 18
--- 名札の地の色と透明度、縁の太さ、2行目の文字の色
+-- 中にいる拠点の固定札の大きさ（ピクセル。タッチの配置では縮める前の大きさ）と、内側の左右と上下の余白、1行目と2行目の高さ。
+-- 大きさを変えたら ReplicatedStorage.Shared.TouchLayout の KOTEI_FUDA_WIDTH・KOTEI_FUDA_HEIGHT も直す
+local KOTEI_WIDTH = 200
+local KOTEI_HEIGHT = 50
+local KOTEI_PADDING_X = 8
+local KOTEI_PADDING_Y = 5
+local KOTEI_TITLE_HEIGHT = 22
+local KOTEI_DETAIL_HEIGHT = 18
+-- 名札と固定札の地の色と透明度、角の丸み、縁の太さ、2行目の文字の色
 local PANEL_COLOR = Color3.fromRGB(20, 20, 20)
 local PANEL_TRANSPARENCY = 0.35
+local CORNER_RADIUS = 6
 local STROKE_THICKNESS = 2
 local DETAIL_COLOR = Color3.fromRGB(225, 225, 225)
 
@@ -76,42 +97,70 @@ type KyotenLabel = {
 	label: Label,
 }
 
+-- 中にいる拠点の固定札
+type Kotei = {
+	screen: ScreenGui,
+	panel: Frame,
+	-- タッチの配置で縮める倍率
+	scaler: UIScale,
+	title: TextLabel,
+	detail: TextLabel,
+	stroke: UIStroke,
+}
+
+-- 固定札に出す、拠点の名札の2行と縁の色
+type KyotenText = {
+	title: string,
+	detail: string,
+	color: Color3,
+}
+
 -- 拠点の Configuration から引く拠点の名札と、秘計の地点の目印のパーツから引く名札
 local kyotenLabels: { [Instance]: KyotenLabel } = {}
 local chitenLabels: { [BasePart]: Label } = {}
 local anchorFolder: Folder
 -- このクライアントの選び方の状態
 local state = LabelSentaku.newState()
+-- 中にいる拠点の固定札と、このクライアントの固定札の選び方の状態
+local kotei: Kotei
+local koteiState = LabelSentaku.newKoteiState()
+-- 今の画面での固定札の置き場所の候補の名前。置ける場所が無い画面では nil（固定札を出さない）
+local koteiBasho: TouchLayout.KoteiFudaBasho? = nil
+
+-- 名札と固定札の文の1行。枠に収まるよう、maxTextSize から読める下限（Config.luau の SmallScreen 節の MinTextSize）まで縮める
+local function textRow(name: string, position: UDim2, size: UDim2, maxTextSize: number, color: Color3?): TextLabel
+	local row = Ui.text({
+		Name = name,
+		Position = position,
+		Size = size,
+		Font = Ui.Font.Bold,
+		TextColor3 = color or Ui.Color.Text,
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	Ui.create("UITextSizeConstraint", {
+		MaxTextSize = maxTextSize,
+		MinTextSize = Config.SmallScreen.MinTextSize,
+		Parent = row,
+	})
+	return row
+end
 
 -- 名札を作り、parent の中心から height だけ上に出す。作ったときは出さない（選んだら出す）
 local function newLabel(key: string, parent: BasePart, height: number): Label
-	local title = Ui.text({
-		Name = "Title",
-		Position = UDim2.fromOffset(PADDING, PADDING),
-		Size = UDim2.new(1, -PADDING * 2, 0, TITLE_HEIGHT),
-		Font = Ui.Font.Bold,
-		TextScaled = true,
-		TextXAlignment = Enum.TextXAlignment.Center,
-	})
-	Ui.create("UITextSizeConstraint", {
-		MaxTextSize = Ui.TextSize.Body,
-		MinTextSize = Config.SmallScreen.MinTextSize,
-		Parent = title,
-	})
-	local detail = Ui.text({
-		Name = "Detail",
-		Position = UDim2.fromOffset(PADDING, PADDING + TITLE_HEIGHT),
-		Size = UDim2.new(1, -PADDING * 2, 0, DETAIL_HEIGHT),
-		Font = Ui.Font.Bold,
-		TextColor3 = DETAIL_COLOR,
-		TextScaled = true,
-		TextXAlignment = Enum.TextXAlignment.Center,
-	})
-	Ui.create("UITextSizeConstraint", {
-		MaxTextSize = Ui.TextSize.Small,
-		MinTextSize = Config.SmallScreen.MinTextSize,
-		Parent = detail,
-	})
+	local title = textRow(
+		"Title",
+		UDim2.fromOffset(PADDING, PADDING),
+		UDim2.new(1, -PADDING * 2, 0, TITLE_HEIGHT),
+		Ui.TextSize.Body
+	)
+	local detail = textRow(
+		"Detail",
+		UDim2.fromOffset(PADDING, PADDING + TITLE_HEIGHT),
+		UDim2.new(1, -PADDING * 2, 0, DETAIL_HEIGHT),
+		Ui.TextSize.Small,
+		DETAIL_COLOR
+	)
 	local stroke: UIStroke = Ui.create("UIStroke", {
 		Name = "Stroke",
 		Thickness = STROKE_THICKNESS,
@@ -123,7 +172,7 @@ local function newLabel(key: string, parent: BasePart, height: number): Label
 		BackgroundColor3 = PANEL_COLOR,
 		BackgroundTransparency = PANEL_TRANSPARENCY,
 		BorderSizePixel = 0,
-	}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, 6) }), stroke, title, detail })
+	}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, CORNER_RADIUS) }), stroke, title, detail })
 	local billboard: BillboardGui = Ui.create("BillboardGui", {
 		Name = "Label",
 		Size = UDim2.fromOffset(WIDE_WIDTH, TWO_LINE_HEIGHT),
@@ -134,6 +183,39 @@ local function newLabel(key: string, parent: BasePart, height: number): Label
 	}, { panel })
 	billboard.Parent = parent
 	return { key = key, billboard = billboard, title = title, detail = detail, stroke = stroke }
+end
+
+-- 中にいる拠点の固定札を作る。名札と同じ2行と縁で、作ったときは出さない（中にいる拠点を選んだら出す）
+local function newKotei(): Kotei
+	local title = textRow(
+		"Title",
+		UDim2.fromOffset(KOTEI_PADDING_X, KOTEI_PADDING_Y),
+		UDim2.new(1, -KOTEI_PADDING_X * 2, 0, KOTEI_TITLE_HEIGHT),
+		Ui.TextSize.Body
+	)
+	local detail = textRow(
+		"Detail",
+		UDim2.fromOffset(KOTEI_PADDING_X, KOTEI_PADDING_Y + KOTEI_TITLE_HEIGHT),
+		UDim2.new(1, -KOTEI_PADDING_X * 2, 0, KOTEI_DETAIL_HEIGHT),
+		Ui.TextSize.Small,
+		DETAIL_COLOR
+	)
+	local stroke: UIStroke = Ui.create("UIStroke", {
+		Name = "Stroke",
+		Thickness = STROKE_THICKNESS,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
+	local scaler: UIScale = Ui.create("UIScale", { Name = "TouchScale" })
+	local panel: Frame = Ui.create("Frame", {
+		Name = "Panel",
+		Size = UDim2.fromOffset(KOTEI_WIDTH, KOTEI_HEIGHT),
+		BackgroundColor3 = PANEL_COLOR,
+		BackgroundTransparency = PANEL_TRANSPARENCY,
+		BorderSizePixel = 0,
+	}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, CORNER_RADIUS) }), stroke, scaler, title, detail })
+	local screen = Ui.screenGui("KoteiFuda", Ui.Layer.KoteiFuda, { panel })
+	screen.Enabled = false
+	return { screen = screen, panel = panel, scaler = scaler, title = title, detail = detail, stroke = stroke }
 end
 
 -- 名札の文と大きさを変える（変わったときだけ書く）。detail が nil なら1行目だけにする
@@ -170,6 +252,51 @@ local function hideAll()
 	end
 end
 
+-- 固定札に拠点の2行と縁の色を出す（変わったときだけ書く）。text が nil なら隠す
+local function showKotei(text: KyotenText?)
+	if text then
+		if kotei.title.Text ~= text.title then
+			kotei.title.Text = text.title
+		end
+		if kotei.detail.Text ~= text.detail then
+			kotei.detail.Text = text.detail
+		end
+		if kotei.stroke.Color ~= text.color then
+			kotei.stroke.Color = text.color
+		end
+	end
+	local enabled = text ~= nil
+	if kotei.screen.Enabled ~= enabled then
+		kotei.screen.Enabled = enabled
+	end
+end
+
+-- 固定札の置き場所を決め直す。タッチの配置では TouchLayout が決めた位置（設計の大きさに戦闘の画面の倍率を掛ける）と倍率
+-- （読める下限で止めた倍率）にし、そうでなければ安全な範囲の実際の大きさと右下の秘計の枚の数で TouchLayout.pcKoteiFudaOf が
+-- 決めた位置に縮めずに置く。置ける場所が無い画面では koteiBasho を nil にする（固定札を出さない）
+local function placeKotei()
+	local layout = Ui.touchLayout()
+	local placement = layout.placement
+	if layout.active and placement then
+		local rect = placement.koteiFuda
+		koteiBasho = if rect then placement.koteiFudaBasho else nil
+		if rect then
+			kotei.panel.Position = UDim2.fromOffset(rect.x * placement.scale, rect.y * placement.scale)
+			kotei.scaler.Scale = placement.koteiFudaScale
+		end
+		return
+	end
+	-- 右下の HUD は、持ち込んだ秘計の数だけ枚を出す（HUDController）
+	local size = Ui.realSafeAreaSize()
+	local hikeiCount = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
+	local rect, basho = TouchLayout.pcKoteiFudaOf(size.X, size.Y, hikeiCount)
+	koteiBasho = if rect then basho else nil
+	if rect then
+		kotei.panel.Position = UDim2.fromOffset(rect.x, rect.y)
+		kotei.scaler.Scale = 1
+	end
+end
+
 -- 確認用に、選んだ名札と注目の拠点を LocalPlayer の Attribute に書く（変わったときだけ）
 local function writeResult(selected: string, focus: string)
 	if player:GetAttribute(LabelSentaku.RESULT_ATTRIBUTE) ~= selected then
@@ -177,6 +304,18 @@ local function writeResult(selected: string, focus: string)
 	end
 	if player:GetAttribute(LabelSentaku.FOCUS_ATTRIBUTE) ~= focus then
 		player:SetAttribute(LabelSentaku.FOCUS_ATTRIBUTE, focus)
+	end
+end
+
+-- 確認用に、固定札に出している拠点 ID（出していなければ空）と、固定札の置き場所（置ける場所が無ければ None、
+-- 固定札を止めていれば Off）を LocalPlayer の Attribute に書く（変わったときだけ）
+local function writeKotei(id: string, enabled: boolean)
+	local basho = if not enabled then LabelSentaku.KOTEI_BASHO_OFF else koteiBasho or LabelSentaku.KOTEI_BASHO_NONE
+	if player:GetAttribute(LabelSentaku.KOTEI_RESULT_ATTRIBUTE) ~= id then
+		player:SetAttribute(LabelSentaku.KOTEI_RESULT_ATTRIBUTE, id)
+	end
+	if player:GetAttribute(LabelSentaku.KOTEI_BASHO_ATTRIBUTE) ~= basho then
+		player:SetAttribute(LabelSentaku.KOTEI_BASHO_ATTRIBUTE, basho)
 	end
 end
 
@@ -271,10 +410,15 @@ end
 local function update()
 	local camera = workspace.CurrentCamera
 	local root = rootOf()
+	local koteiEnabled = LabelSentaku.koteiEnabled(player:GetAttribute(LabelSentaku.KOTEI_ATTRIBUTE))
 	if not camera or not root or not isVisible() then
+		-- 倒れた間と戦闘の画面の外では、固定札も猶予なしで消し、前の拠点を残さない
 		hideAll()
+		showKotei(nil)
 		state = LabelSentaku.newState()
+		koteiState = LabelSentaku.newKoteiState()
 		writeResult("", "")
+		writeKotei("", koteiEnabled)
 		return
 	end
 	local folder = ReplicatedStorage:FindFirstChild(KYOTEN_FOLDER)
@@ -282,6 +426,7 @@ local function update()
 	syncKyoten(folder)
 	syncChiten(chitenList)
 
+	local now = os.clock()
 	local showId = player:GetAttribute(LabelSentaku.ID_ATTRIBUTE) == true
 	local mochikomi = Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
 	local used = Hikei.decodeList(player:GetAttribute(Hikei.USED_ATTRIBUTE))
@@ -318,6 +463,9 @@ local function update()
 		})
 	end
 
+	-- 固定札の候補（拠点の板を出している間の拠点）と、固定札に出す拠点の2行と縁の色
+	local koteiKoho: { LabelSentaku.KoteiKoho } = {}
+	local kyotenTexts: { [string]: KyotenText } = {}
 	if folder and folder:GetAttribute(BAN_ATTRIBUTE) == true then
 		for config, entry in kyotenLabels do
 			local gun = config:GetAttribute("Gun")
@@ -341,7 +489,8 @@ local function update()
 				maxTaikyu = maxTaikyu,
 				koritsu = config:GetAttribute("Koritsu") == true,
 			}, showId)
-			setContent(entry.label, title, detail, WIDE_WIDTH, TWO_LINE_HEIGHT, Colors.Gun[gun :: Gun.Gun])
+			local color = Colors.Gun[gun :: Gun.Gun]
+			setContent(entry.label, title, detail, WIDE_WIDTH, TWO_LINE_HEIGHT, color)
 			local size = config:GetAttribute("Size")
 			local yaw = config:GetAttribute("Yaw")
 			local inside = typeof(size) == "Vector2"
@@ -355,16 +504,19 @@ local function update()
 					if type(yaw) == "number" then yaw else 0
 				)
 			local dx, dz = here.X - position.X, here.Z - position.Y
+			local distance = math.sqrt(dx * dx + dz * dz)
 			addCandidate(
 				entry.label,
 				"Kyoten",
 				entry.anchor.Position + Vector3.new(0, KYOTEN_LABEL_HEIGHT, 0),
-				math.sqrt(dx * dx + dz * dz),
+				distance,
 				inside,
 				false,
 				WIDE_WIDTH,
 				TWO_LINE_HEIGHT
 			)
+			table.insert(koteiKoho, { id = config.Name, distance = distance, inside = inside })
+			kyotenTexts[config.Name] = { title = title, detail = detail, color = color }
 		end
 	end
 
@@ -401,8 +553,21 @@ local function update()
 		)
 	end
 
+	-- 中にいる拠点の固定札。置き場所のある画面で、固定札を止めていない間だけ出す
+	local koteiId = LabelSentaku.chooseKotei(koteiKoho, koteiState, now)
+	local shownKotei = if koteiEnabled and koteiBasho and koteiId then koteiId else nil
+	showKotei(if shownKotei then kyotenTexts[shownKotei] else nil)
+
+	-- 固定札に出している拠点のワールドの名札は出さず、名札は固定札と合わせて合計の上限まで
 	local viewport = camera.ViewportSize
-	local result = LabelSentaku.choose(candidates, viewport.X, viewport.Y, state, os.clock())
+	local result = LabelSentaku.chooseWithKotei(
+		candidates,
+		viewport.X,
+		viewport.Y,
+		state,
+		now,
+		if shownKotei then LabelSentaku.keyOf("Kyoten", shownKotei) else nil
+	)
 	local selected: { [string]: boolean } = {}
 	for _, item in result.selected do
 		selected[item.key] = true
@@ -414,6 +579,7 @@ local function update()
 		setEnabled(label, selected[label.key] == true)
 	end
 	writeResult(LabelSentaku.describe(result), result.focus or "")
+	writeKotei(shownKotei or "", koteiEnabled)
 end
 
 function LabelSentakuController.start()
@@ -421,6 +587,15 @@ function LabelSentakuController.start()
 	folder.Name = "LabelSentaku"
 	folder.Parent = workspace
 	anchorFolder = folder
+
+	kotei = newKotei()
+	placeKotei()
+	-- 固定札の置き場所は、画面の大きさ・タッチの配置・右下の秘計の枚の数で変わる
+	Ui.onTouchLayoutChanged(function()
+		placeKotei()
+	end)
+	Ui.onSafeAreaChanged(placeKotei)
+	player:GetAttributeChangedSignal(Hikei.MOCHIKOMI_ATTRIBUTE):Connect(placeKotei)
 
 	task.spawn(function()
 		while true do

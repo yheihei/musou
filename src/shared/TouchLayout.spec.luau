@@ -508,3 +508,296 @@ test(
 		expect(many and many.width).toBe(three.width)
 	end
 )
+
+-- 中にいる拠点の固定札の大きさ（PC では縮めない）と、PC での間
+local KOTEI_WIDTH, KOTEI_HEIGHT = 200, 50
+local PC_KOTEI_GAP = Config.LabelSentaku.KoteiGap
+-- 再出撃の保護の間に、左下の操作の案内と台詞を上へ寄せる高さ（HUDController の保護の表示の高さ 46 と間 6）
+local HUD_LIFT = 46 + 6
+
+-- 再出撃の保護の表示（左下の枠の上に 6 あけて出す 300x46）
+local function hogoOf(status: TouchLayout.Rect): TouchLayout.Rect
+	return { x = status.x, y = status.y - 6 - 46, width = 300, height = 46 }
+end
+
+local function liftedOf(r: TouchLayout.Rect): TouchLayout.Rect
+	return { x = r.x, y = r.y - HUD_LIFT, width = r.width, height = r.height }
+end
+
+-- PC の窓で、固定札が避ける部品（PC の部品、上へ寄せた操作の案内と台詞、保護の表示、置ける窓の詳細）
+local function pcAvoidedOf(width: number, height: number, count: number): { { name: string, rect: TouchLayout.Rect } }
+	local screens = TouchLayout.pcScreensOf(width, height, count)
+	local list = {}
+	for name, rect in screens do
+		table.insert(list, { name = name, rect = rect })
+	end
+	table.insert(list, { name = "LiftedHint", rect = liftedOf(screens.Hint) })
+	table.insert(list, { name = "LiftedSerifu", rect = liftedOf(screens.Serifu) })
+	table.insert(list, { name = "Hogo", rect = hogoOf(screens.Status) })
+	local shosai = TouchLayout.pcButaiShosaiOf(width, height, count)
+	if shosai then
+		table.insert(list, { name = "ButaiShosai", rect = shosai })
+	end
+	return list
+end
+
+test(
+	"PC の窓では、固定札を戦況の真下の中央に置き、秘計の知らせの列と重なる窓では戦況の左端にそろえ、狭い窓では左端に寄せる",
+	function()
+		-- 窓の大きさ・秘計の枚の数・再出撃の保護で寄せる高さごとの、置き場所と左上の位置
+		local cases = {
+			{ 1920, 1080, "BelowStatus", 860, 82 },
+			{ 1366, 768, "BelowStatus", 583, 82 },
+			{ 1280, 720, "BelowStatusLeft", 360, 82 },
+			{ 1100, 600, "BelowStatusLeft", 270, 82 },
+			{ 900, 500, "TopLeft", 24, 82 },
+		}
+		for _, case in cases do
+			for count = 0, 3 do
+				for _, lift in { 0, HUD_LIFT } do
+					local rect, basho = TouchLayout.pcKoteiFudaOf(case[1], case[2], count, lift)
+					if not rect then
+						error(`{case[1]}x{case[2]} 枚{count} 寄せ{lift}: 置けない`)
+					end
+					expect(basho).toBe(case[3])
+					expect({ rect.x, rect.y, rect.width, rect.height }).toEqual({
+						case[4],
+						case[5],
+						KOTEI_WIDTH,
+						KOTEI_HEIGHT,
+					})
+				end
+			end
+		end
+		-- 省いたときは、保護の間に寄せた位置も避ける
+		expect(select(2, TouchLayout.pcKoteiFudaOf(1280, 720, 3))).toBe("BelowStatusLeft")
+	end
+)
+
+test(
+	"PC の低い窓では、再出撃の保護の間に上へ寄せた台詞も避けて、置き場所を保護の有無で変えない",
+	function()
+		-- 高さ 420 の窓では、上へ寄せた台詞（窓の下から 296 が上端）が戦況の真下の固定札に近づくので、戦況の右に置く
+		expect(select(2, TouchLayout.pcKoteiFudaOf(1280, 420, 0, 0))).toBe("BelowStatusLeft")
+		local rect, basho = TouchLayout.pcKoteiFudaOf(1280, 420, 0)
+		expect(basho).toBe("TopRight")
+		expect(rect and { rect.x, rect.y }).toEqual({ 1280 - 24 - KOTEI_WIDTH, 8 })
+		-- 境目は、寄せた台詞の上端（窓の下から 296）と固定札の下端（82 + 50）の間が 6 になる高さ
+		expect(select(2, TouchLayout.pcKoteiFudaOf(1280, 82 + 50 + 6 + 296, 0))).toBe("BelowStatusLeft")
+		expect(select(2, TouchLayout.pcKoteiFudaOf(1280, 82 + 50 + 6 + 296 - 1, 0))).toBe("TopRight")
+	end
+)
+
+test("PC の窓が 786 ピクセルより狭いと、固定札を置ける場所が無い", function()
+	-- 左端の固定札（24〜224）と、秘計の知らせの列の左端（窓の幅 - 556）の間が 6 あけられる幅まで
+	expect(select(2, TouchLayout.pcKoteiFudaOf(786, 600, 0))).toBe("TopLeft")
+	expect(TouchLayout.pcKoteiFudaOf(785, 600, 0)).toBe(nil)
+	expect(TouchLayout.pcKoteiFudaOf(785, 600, 3)).toBe(nil)
+end)
+
+test(
+	"PC のどの大きさの窓でも、固定札は置けたら画面に収まり、ほかの部品・寄せた案内と台詞・保護の表示・詳細と間をあける",
+	function()
+		local failures = {}
+		for count = 0, 3 do
+			for width = 640, 2600, 40 do
+				for height = 360, 1200, 10 do
+					local rect = TouchLayout.pcKoteiFudaOf(width, height, count)
+					if not rect then
+						continue
+					end
+					if
+						rect.x < 24
+						or rect.y < 0
+						or rect.x + rect.width > width - 24
+						or rect.y + rect.height > height - 24
+					then
+						table.insert(failures, `{width}x{height} 枚{count}: 画面からはみ出す`)
+					end
+					for _, avoided in pcAvoidedOf(width, height, count) do
+						if TouchLayout.overlaps(rect, avoided.rect, PC_KOTEI_GAP - 1e-6) then
+							table.insert(failures, `{width}x{height} 枚{count}: {avoided.name} と重なる`)
+						end
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+	end
+)
+
+test(
+	"PC の窓では、固定札のどの候補も見ている味方部隊の詳細から離れていて、詳細のせいで置き場所が変わる窓は無い",
+	function()
+		local failures = {}
+		for count = 0, 3 do
+			for width = 640, 2600, 40 do
+				for height = 360, 1200, 10 do
+					local shosai = TouchLayout.pcButaiShosaiOf(width, height, count)
+					if not shosai then
+						continue
+					end
+					local candidates =
+						TouchLayout.koteiFudaCandidatesOf(width, height, KOTEI_WIDTH, KOTEI_HEIGHT, 24, PC_KOTEI_GAP)
+					for _, candidate in candidates do
+						if TouchLayout.overlaps(candidate.rect, shosai, PC_KOTEI_GAP - 1e-6) then
+							table.insert(failures, `{width}x{height} 枚{count}: {candidate.basho}`)
+						end
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+	end
+)
+
+-- タッチの配置で、固定札が避ける部品（ボタン・ジャンプボタン・台詞と上へ寄せた台詞・保護の表示・ほかの部品・詳細）
+local function touchAvoidedOf(layout: TouchLayout.Layout): { { name: string, rect: TouchLayout.Rect } }
+	local list = {
+		{ name = "Jump", rect = layout.jump },
+		{ name = "Attack", rect = layout.attack },
+		{ name = "ChargeKogeki", rect = layout.chargeKogeki },
+		{ name = "Guard", rect = layout.guard },
+		{ name = "Ougi", rect = layout.ougi },
+		{ name = "Serifu", rect = layout.serifu },
+		{ name = "LiftedSerifu", rect = liftedOf(layout.serifu) },
+	}
+	for slot, rect in layout.hikei do
+		table.insert(list, { name = `Hikei{slot}`, rect = rect })
+	end
+	local screens = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale)
+	for name, rect in screens do
+		table.insert(list, { name = name, rect = rect })
+	end
+	table.insert(list, { name = "Hogo", rect = hogoOf(screens.Status) })
+	local shosai = layout.butaiShosai
+	if shosai then
+		table.insert(list, { name = "ButaiShosai", rect = shosai })
+	end
+	return list
+end
+
+test(
+	"スマホでは、固定札を下の段の真ん中（左下の HUD と攻撃のボタンの間）に読める大きさで置き、一番小さいスマホと上のバーを除かない大きさでは置けない",
+	function()
+		local p = Config.TouchControls
+		local minText = Config.SmallScreen.MinTextSize
+		for _, phone in PHONES do
+			local layout = TouchLayout.compute(phone.width, phone.height)
+			local rect = layout.koteiFuda
+			if phone.name == "iPhone SE（第1世代）" then
+				expect(rect).toBe(nil)
+				expect(layout.koteiFudaBasho).toBe(nil)
+				continue
+			end
+			if not rect then
+				error(`{phone.name}: 固定札を置けない`)
+			end
+			expect(layout.koteiFudaBasho).toBe("BottomCenter")
+			expect(rect.x + rect.width / 2).toBeNear(layout.width / 2)
+			expect(rect.y + rect.height).toBeNear(layout.height - p.Margin)
+			-- 固定札の一番小さい文字は 14（Ui.TextSize.Small）
+			local text = 14 * layout.koteiFudaScale
+			if text < minText - 1e-9 then
+				error(`{phone.name}: 固定札の文字は {text} ピクセル`)
+			end
+			expect(layout.scale < layout.koteiFudaScale).toBe(true)
+		end
+		-- iPhone SE の画面そのまま（上のバーを除かない 667x375）では、下の段が狭く、上の段も空いていない
+		expect(TouchLayout.compute(667, 375).koteiFuda).toBe(nil)
+	end
+)
+
+test(
+	"タブレットと大きい画面では、固定札をほかの部品と同じ倍率で、戦況の右か戦況の真下の中央に置く",
+	function()
+		local cases = {
+			{ 1024, 710, "TopRight" },
+			{ 1024, 768, "TopRight" },
+			{ 1133, 666, "TopRight" },
+			{ 1280, 742, "TopRight" },
+			{ 1366, 966, "BelowStatus" },
+			{ 1920, 1022, "BelowStatus" },
+		}
+		for _, case in cases do
+			local layout = TouchLayout.compute(case[1], case[2])
+			expect(layout.koteiFudaBasho).toBe(case[3])
+			expect(layout.koteiFudaScale).toBe(layout.scale)
+			local rect = layout.koteiFuda
+			expect(rect and { rect.width, rect.height }).toEqual({ KOTEI_WIDTH, KOTEI_HEIGHT })
+		end
+	end
+)
+
+test(
+	"横画面のどの大きさでも、固定札は置けたら収まり、読める大きさで、ボタン・台詞（上へ寄せた位置も）・保護の表示・ほかの部品・詳細と重ならない",
+	function()
+		local gap = Config.TouchControls.Gap - 1e-6
+		local minText = Config.SmallScreen.MinTextSize
+		local failures = {}
+		for width = 560, 2600, 40 do
+			for height = 240, 1100, 20 do
+				if width < height then
+					continue
+				end
+				local layout = TouchLayout.compute(width, height)
+				local rect = layout.koteiFuda
+				if not rect then
+					continue
+				end
+				if
+					rect.x < 0
+					or rect.y < 0
+					or rect.x + rect.width > layout.width
+					or rect.y + rect.height > layout.height
+				then
+					table.insert(failures, `{width}x{height}: 画面からはみ出す`)
+				end
+				if 14 * layout.koteiFudaScale < minText - 1e-9 then
+					table.insert(failures, `{width}x{height}: 文字が読める下限より小さい`)
+				end
+				for _, avoided in touchAvoidedOf(layout) do
+					if TouchLayout.overlaps(rect, avoided.rect, gap) then
+						table.insert(failures, `{width}x{height}: {avoided.name} と重なる`)
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+	end
+)
+
+test(
+	"タッチの配置では、固定札のどの候補も見ている味方部隊の詳細から離れていて、詳細のせいで置き場所が変わる画面は無い",
+	function()
+		local p = Config.TouchControls
+		local failures = {}
+		for width = 560, 2600, 40 do
+			for height = 240, 1100, 20 do
+				if width < height then
+					continue
+				end
+				local layout = TouchLayout.compute(width, height)
+				local shosai = layout.butaiShosai
+				if not shosai then
+					continue
+				end
+				local ratio = layout.koteiFudaScale / layout.scale
+				local candidates = TouchLayout.koteiFudaCandidatesOf(
+					layout.width,
+					layout.height,
+					KOTEI_WIDTH * ratio,
+					KOTEI_HEIGHT * ratio,
+					p.Margin,
+					p.Gap
+				)
+				for _, candidate in candidates do
+					if TouchLayout.overlaps(candidate.rect, shosai, p.Gap - 1e-6) then
+						table.insert(failures, `{width}x{height}: {candidate.basho}`)
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+	end
+)

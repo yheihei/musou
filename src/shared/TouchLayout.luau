@@ -25,6 +25,15 @@
 -- - タッチの配置でない画面（PC）の詳細（pcButaiShosaiOf）も、ほかの PC の画面の部品（pcScreensOf）と重なるなら出さない。
 --   ミニマップの下に縮めずに置き、高さの足りない窓（右下の秘計の枚を出していれば高さ 536 ピクセルより低い窓）では
 --   出さない（置けなければ隠す決まりを PC にも当てる。#119 の PM判断 10/19。ミニマップの部隊の状態の印は出したまま）
+-- - 中にいる拠点の固定札（#180 の PM判断 10/19。選び方は LabelSentaku.luau）は、候補の位置を順に試し、ほかの部品と間を
+--   あけられる最初の位置に置く。候補は、戦況の真下の中央、戦況の真下で戦況の左端にそろえた位置、戦況の右（画面の右上。
+--   ミニマップの上）、画面の左端の戦況の真下の高さ、下の段の真ん中（左下の HUD と右下の部品の間）の順。
+--   再出撃の保護の間に上へ寄せる操作の案内と台詞と、保護の表示も避ける（保護の有無で置き場所を変えないよう、寄せる前と
+--   寄せた後の両方を避ける）。置ける候補が無い画面では nil（固定札を出さず、中にいる拠点はワールドの名札で出す）。
+--   PC（pcKoteiFudaOf）は縮めずに置き、間を Config.luau の LabelSentaku 節の KoteiGap あける。タッチの配置（compute）は
+--   読める下限（withReadableFloor）で止めた倍率で置き、ボタン・ジャンプボタン・台詞・ほかの部品・詳細と Gap 以上あける
+--   （読めない大きさまでは縮めない。ボタンの配置も変えない。サムスティックの範囲には台詞と同じく重ねてよい）。
+--   どの候補も詳細（ミニマップの下・秘計の知らせの下）から離れているので、詳細は避ける部品に入れ、固定札のために隠さない
 
 local Config = require("./Config")
 local Hikei = require("./Hikei")
@@ -35,6 +44,16 @@ export type Rect = {
 	y: number,
 	width: number,
 	height: number,
+}
+
+-- 固定札の置き場所の候補の名前（試す順）。戦況の真下の中央、戦況の真下で戦況の左端にそろえた位置、戦況の右（画面の右上。
+-- ミニマップの上）、画面の左端の戦況の真下の高さ、下の段の真ん中。確認用に LocalPlayer の Attribute にも書く
+export type KoteiFudaBasho = "BelowStatus" | "BelowStatusLeft" | "TopRight" | "TopLeft" | "BottomCenter"
+
+-- 固定札の置き場所の候補1つ。名前と範囲
+export type KoteiFudaCandidate = {
+	basho: KoteiFudaBasho,
+	rect: Rect,
 }
 
 export type Layout = {
@@ -62,6 +81,11 @@ export type Layout = {
 	-- 見ている味方部隊の詳細の範囲（設計の大きさ）と、詳細を縮める倍率（読める下限で止めた倍率）。置けなければ nil（出さない）
 	butaiShosai: Rect?,
 	butaiShosaiScale: number,
+	-- 中にいる拠点の固定札の範囲（設計の大きさ）と候補の名前と、固定札を縮める倍率（読める下限で止めた倍率）。
+	-- 置けなければ nil（出さない）
+	koteiFuda: Rect?,
+	koteiFudaBasho: KoteiFudaBasho?,
+	koteiFudaScale: number,
 	-- 全部のボタンと台詞が画面に収まり、ほかの部品と重ならないか
 	fits: boolean,
 }
@@ -93,6 +117,14 @@ local SHOSAI_WIDTH = 200 -- MinimapController の SHOSAI_WIDTH（見ている味
 local SHOSAI_HEIGHT = 76 -- MinimapController の SHOSAI_HEIGHT（詳細の高さ。4行）
 local SHOSAI_TEXT_MIN = 14 -- MinimapController の詳細の一番小さい文字（Ui.TextSize.Small）
 local SHOSAI_GAP = 6 -- MinimapController の SHOSAI_GAP（PC でのミニマップと詳細の間。ほかの部品ともこの幅をあける）
+local KOTEI_FUDA_WIDTH = 200 -- LabelSentakuController の KOTEI_WIDTH（中にいる拠点の固定札の幅）
+local KOTEI_FUDA_HEIGHT = 50 -- LabelSentakuController の KOTEI_HEIGHT（固定札の高さ。2行）
+local KOTEI_FUDA_TEXT_MIN = 14 -- 固定札の一番小さい文字（2行目の Ui.TextSize.Small）
+local HOGO_WIDTH = 300 -- HUDController の HOGO_WIDTH（再出撃の保護の表示。左下の枠の上に出す）
+local HOGO_HEIGHT = 46 -- HUDController の HOGO_HEIGHT
+local HOGO_GAP = 6 -- HUDController の HOGO_GAP（左下の枠と保護の表示の間）
+-- HUDController が再出撃の保護の間に、左下の操作の案内と台詞を上へ寄せる高さ（HOGO_HEIGHT + HOGO_GAP。Ui.hudLift の値）
+local HUD_LIFT = HOGO_HEIGHT + HOGO_GAP
 -- タッチの配置でない画面（PC）だけの部品の位置と大きさ（ピクセル）。各コントローラーの定数と同じ値にする（変えたらここも直す）
 local PC_HINT_WIDTH = 820 -- HUDController の操作の案内（Hint）の幅
 local PC_HINT_HEIGHT = 20 -- HUDController の操作の案内の高さ
@@ -166,6 +198,11 @@ end
 -- 戦闘の画面を倍率 scale で縮めるときの、見ている味方部隊の詳細の倍率（一番小さい文字が読める下限を下回らない倍率）
 function TouchLayout.butaiShosaiScaleOf(scale: number): number
 	return SmallScreen.withReadableFloor(scale, SHOSAI_TEXT_MIN)
+end
+
+-- 戦闘の画面を倍率 scale で縮めるときの、中にいる拠点の固定札の倍率（一番小さい文字が読める下限を下回らない倍率）
+function TouchLayout.koteiFudaScaleOf(scale: number): number
+	return SmallScreen.withReadableFloor(scale, KOTEI_FUDA_TEXT_MIN)
 end
 
 -- 一辺の大きさを決めた標準のジャンプボタンの範囲（実際の画面のピクセル）
@@ -291,6 +328,108 @@ function TouchLayout.pcButaiShosaiOf(width: number, height: number, hikeiCount: 
 	return candidate
 end
 
+-- 再出撃の保護の表示の範囲。左下の体力と奥義ゲージの枠（status）の上に、HOGO_GAP あけて出す
+local function hogoOf(status: Rect): Rect
+	return rect(status.x, status.y - HOGO_GAP - HOGO_HEIGHT, HOGO_WIDTH, HOGO_HEIGHT)
+end
+
+-- r を高さ lift だけ上へ寄せた範囲
+local function lifted(r: Rect, lift: number): Rect
+	return rect(r.x, r.y - lift, r.width, r.height)
+end
+
+-- 中にいる拠点の固定札の置き場所の候補（試す順）。width と height は画面の大きさ、cardWidth と cardHeight は固定札の大きさ、
+-- margin は画面の端からの余白、gap は戦況との間。戦況の真下は戦況から gap あけ、戦況の右は戦況と上端をそろえ、
+-- 下の段の真ん中は画面の下の余白の上に置く
+function TouchLayout.koteiFudaCandidatesOf(
+	width: number,
+	height: number,
+	cardWidth: number,
+	cardHeight: number,
+	margin: number,
+	gap: number
+): { KoteiFudaCandidate }
+	local battle = rect((width - BATTLE_STATUS_WIDTH) / 2, BATTLE_STATUS_TOP, BATTLE_STATUS_WIDTH, BATTLE_STATUS_HEIGHT)
+	local below = bottomOf(battle) + gap
+	local center = (width - cardWidth) / 2
+	return {
+		{ basho = "BelowStatus", rect = rect(center, below, cardWidth, cardHeight) },
+		{ basho = "BelowStatusLeft", rect = rect(battle.x, below, cardWidth, cardHeight) },
+		{ basho = "TopRight", rect = rect(width - margin - cardWidth, battle.y, cardWidth, cardHeight) },
+		{ basho = "TopLeft", rect = rect(margin, below, cardWidth, cardHeight) },
+		{ basho = "BottomCenter", rect = rect(center, height - margin - cardHeight, cardWidth, cardHeight) },
+	}
+end
+
+-- 中にいる拠点の固定札を置く位置を、候補の順に試して決める。width と height は画面の大きさ、cardWidth と cardHeight は
+-- 固定札の大きさ、margin は画面の端からの余白、gap はほかの部品との間。画面の端から margin の内に収まり、obstacles と
+-- gap 以上あけられる最初の候補の範囲と名前を返す。どこにも置けなければ nil（その画面では固定札を出さない）
+local function koteiFudaSlot(
+	width: number,
+	height: number,
+	cardWidth: number,
+	cardHeight: number,
+	margin: number,
+	gap: number,
+	obstacles: { Rect }
+): (Rect?, KoteiFudaBasho?)
+	for _, candidate in TouchLayout.koteiFudaCandidatesOf(width, height, cardWidth, cardHeight, margin, gap) do
+		local r = candidate.rect
+		if r.x < margin or r.y < 0 or rightOf(r) > width - margin or bottomOf(r) > height - margin then
+			continue
+		end
+		local free = true
+		for _, obstacle in obstacles do
+			-- 戦況とはちょうど gap あけて並ぶ。計算の誤差で重なるとみなさないよう、わずかに狭く測る
+			if TouchLayout.overlaps(r, obstacle, gap - GAP_TOLERANCE) then
+				free = false
+				break
+			end
+		end
+		if free then
+			return r, candidate.basho
+		end
+	end
+	return nil, nil
+end
+
+-- タッチの配置でない画面（PC）での、中にいる拠点の固定札の範囲と候補の名前（安全な範囲のピクセル）。width と height は
+-- 安全な範囲の実際の大きさ、hikeiCount は右下に出している秘計の枚の数。固定札は縮めずに置き、PC の部品（pcScreensOf）・
+-- 再出撃の保護の間に上へ寄せた操作の案内と台詞・保護の表示・見ている味方部隊の詳細（置ける窓だけ）と、Config.luau の
+-- LabelSentaku 節の KoteiGap 以上あけられる最初の候補を選ぶ。lift は保護の間に寄せる高さで、省くと HUDController の値
+-- （0 なら保護を出さない画面として測る。確かめる用）。どこにも置けなければ nil
+function TouchLayout.pcKoteiFudaOf(
+	width: number,
+	height: number,
+	hikeiCount: number,
+	lift: number?
+): (Rect?, KoteiFudaBasho?)
+	local up = lift or HUD_LIFT
+	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
+	local obstacles: { Rect } = {}
+	for _, screen in screens do
+		table.insert(obstacles, screen)
+	end
+	if up > 0 then
+		table.insert(obstacles, lifted(screens.Hint, up))
+		table.insert(obstacles, lifted(screens.Serifu, up))
+		table.insert(obstacles, hogoOf(screens.Status))
+	end
+	local shosai = TouchLayout.pcButaiShosaiOf(width, height, hikeiCount)
+	if shosai then
+		table.insert(obstacles, shosai)
+	end
+	return koteiFudaSlot(
+		width,
+		height,
+		KOTEI_FUDA_WIDTH,
+		KOTEI_FUDA_HEIGHT,
+		SCREEN_MARGIN,
+		Config.LabelSentaku.KoteiGap,
+		obstacles
+	)
+end
+
 -- タッチの配置での、ほかの戦闘の画面の部品の範囲（設計の大きさ）。width と height は設計の大きさ、
 -- scale は戦闘の画面を縮める倍率（省くと 1）。秘計の知らせは出ていないときも、出たときの範囲（積める件数のすべて）を返す。
 -- 台詞はボタンを置いてから置くので含めない（compute の serifu）。HUD の秘計の枚と操作の案内はタッチの配置では隠すので含めない
@@ -373,8 +512,9 @@ function TouchLayout.compute(realWidth: number, realHeight: number, params: Conf
 	local gap = p.Gap
 
 	-- ほかの戦闘の画面の部品。上の段を通常攻撃の上に置くときは、上の段の横の範囲にある部品の下に入れる
+	local screenMap = TouchLayout.screensOf(width, height, p, scale)
 	local screens: { Rect } = {}
-	for _, screen in TouchLayout.screensOf(width, height, p, scale) do
+	for _, screen in screenMap do
 		table.insert(screens, screen)
 	end
 	-- 避ける範囲。ジャンプボタンは左上から画面の右下の角まで
@@ -503,6 +643,26 @@ function TouchLayout.compute(realWidth: number, realHeight: number, params: Conf
 	end
 	local shosai = if shosaiFits then candidate else nil
 
+	-- 中にいる拠点の固定札。読める下限で止めた倍率で、ボタン・ジャンプボタン・台詞（再出撃の保護の間に上へ寄せた位置も）・
+	-- 保護の表示・ほかの部品・詳細と Gap 以上あけて置ける最初の候補に置く。置けなければ出さない（読めない大きさまでは
+	-- 縮めない。ボタンの配置も変えない）。サムスティックの範囲には、台詞と同じく重ねてよい（入力を受け取らない表示だけ）
+	local koteiScale = TouchLayout.koteiFudaScaleOf(scale)
+	local koteiObstacles: { Rect } = table.clone(shosaiObstacles)
+	table.insert(koteiObstacles, lifted(serifuRect, HUD_LIFT))
+	table.insert(koteiObstacles, hogoOf(screenMap.Status))
+	if shosai then
+		table.insert(koteiObstacles, shosai)
+	end
+	local kotei, koteiBasho = koteiFudaSlot(
+		width,
+		height,
+		KOTEI_FUDA_WIDTH * koteiScale / scale,
+		KOTEI_FUDA_HEIGHT * koteiScale / scale,
+		p.Margin,
+		gap,
+		koteiObstacles
+	)
+
 	return {
 		scale = scale,
 		width = width,
@@ -520,6 +680,9 @@ function TouchLayout.compute(realWidth: number, realHeight: number, params: Conf
 		hikeiNoticeWidth = notice.width * scale / noticeScale,
 		butaiShosai = shosai,
 		butaiShosaiScale = shosaiScale,
+		koteiFuda = kotei,
+		koteiFudaBasho = koteiBasho,
+		koteiFudaScale = koteiScale,
 		fits = ok,
 	}
 end

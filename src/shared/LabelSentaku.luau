@@ -24,6 +24,17 @@
 --     注目の拠点は、左右 FocusKeepAngle 度まで注目のまま
 --   - 出す理由が無くなった名札も、HoldTime 秒は出したまま残す。中心が画面の中にあり、件数と重なりの決まりを守れる間だけ
 --
+-- 固定札（chooseKotei・chooseWithKotei。#180 の PM判断 10/19）
+-- - 中にいる拠点を1つだけ選び、カメラの向きによらず画面の決まった位置の札（固定札）に、名札と同じ文（kyotenText）で出す。
+--   カメラを動かしながら戦っても、攻略・防衛している拠点の所属と耐久を読めるように。置き場所は TouchLayout.luau が決め、
+--   置けない画面では固定札を出さない（中にいる拠点は今までどおりワールドの名札で出す）
+-- - 中にいる拠点が2つ以上なら、範囲の中心に一番近いもの。出している拠点は KoteiStickyDistance だけ近いとみなし、
+--   それでも同じなら出している拠点、それも同じなら拠点 ID の順（同じ位置で対象を揺らさない）
+-- - 範囲を出ても、ほかの拠点の範囲の中にいなければ KoteiHoldTime 秒は残す（範囲の縁で出入りしても点滅させない）。
+--   拠点が無くなったら（拠点の板を消したときなど）すぐ消す。倒れた間と戦闘の画面の外では、クライアントが状態ごと消す
+-- - 固定札を出している間は、その拠点のワールドの名札を出さず、固定札を1件に数えて名札は MaxCount - 1 件までにする
+-- - Config.luau の KoteiFuda と、窓口の SetKoteiFuda が書く Player の Attribute（KOTEI_ATTRIBUTE）で、固定札だけを止められる
+--
 -- 名札の文（kyotenText・chitenText）
 -- - 拠点は1行目に名前（名前の無い拠点は拠点 ID）、2行目に所属の軍と耐久、孤立していれば「孤立」
 -- - 秘計の地点は1行目に役割（落石地点・大火計地域）を出す。何ができる地点かの説明は、要るとき（explains）だけ2行目に出す。
@@ -102,6 +113,24 @@ export type KyotenInfo = {
 	koritsu: boolean,
 }
 
+-- 固定札の候補。拠点の板を出している間の拠点ごとに1つ
+export type KoteiKoho = {
+	-- 拠点 ID
+	id: string,
+	-- プレイヤーから範囲の中心までの水平の距離（スタッド）
+	distance: number,
+	-- プレイヤーが範囲の中にいるか（insideKyoten）
+	inside: boolean,
+}
+
+-- クライアントごとの固定札の選び方の状態。newKoteiState で作り、chooseKotei に毎回同じ表を渡す
+export type KoteiState = {
+	-- 固定札に出している拠点 ID
+	current: string?,
+	-- 出している拠点の範囲を出た時刻（範囲の中にいる間は nil）
+	lostAt: number?,
+}
+
 local LabelSentaku = {}
 
 -- 窓口の ShowLabelId が書く Player の Attribute。true なら名札に拠点 ID と地点 ID を添える（開発確認用）
@@ -109,6 +138,15 @@ LabelSentaku.ID_ATTRIBUTE = "LabelId"
 -- クライアントが選んだ名札（describe）と注目の拠点を書く LocalPlayer の Attribute。確認用で、サーバーへは複製しない
 LabelSentaku.RESULT_ATTRIBUTE = "LabelSentaku"
 LabelSentaku.FOCUS_ATTRIBUTE = "LabelSentakuFocus"
+-- 窓口の SetKoteiFuda が書く Player の Attribute。true か false なら、Config.luau の KoteiFuda の代わりに使う（確認用）
+LabelSentaku.KOTEI_ATTRIBUTE = "KoteiFuda"
+-- クライアントが、固定札に出している拠点 ID（出していなければ空）と、固定札の置き場所（TouchLayout の候補の名前。
+-- 置けない画面なら KOTEI_BASHO_NONE、固定札を止めていれば KOTEI_BASHO_OFF）を書く LocalPlayer の Attribute。
+-- 確認用で、サーバーへは複製しない
+LabelSentaku.KOTEI_RESULT_ATTRIBUTE = "LabelSentakuKotei"
+LabelSentaku.KOTEI_BASHO_ATTRIBUTE = "LabelSentakuKoteiBasho"
+LabelSentaku.KOTEI_BASHO_NONE = "None"
+LabelSentaku.KOTEI_BASHO_OFF = "Off"
 
 -- 理由ごとの優先（小さいほど先に置く）
 local TIER: { [Reason]: number } = { Inside = 1, Focus = 2, Usable = 3, Near = 4, Hold = 5 }
@@ -371,6 +409,93 @@ function LabelSentaku.choose(
 	state.shown = shown
 	state.lostAt = lostAt
 	return { selected = selected, focus = state.focus }
+end
+
+-- 固定札を出している間の名札の選び方。kotei は固定札に出している拠点の名札の名前（keyOf("Kyoten", 拠点 ID)）。
+-- その拠点の名札は候補から外し、固定札を1件に数えて、名札は MaxCount - 1 件までにする（固定札と合わせて MaxCount 件まで）。
+-- kotei が nil なら choose と同じ
+function LabelSentaku.chooseWithKotei(
+	candidates: { Candidate },
+	screenWidth: number,
+	screenHeight: number,
+	state: State,
+	now: number,
+	kotei: string?,
+	params: Params?
+): Result
+	local p = params or Config.LabelSentaku
+	if not kotei then
+		return LabelSentaku.choose(candidates, screenWidth, screenHeight, state, now, p)
+	end
+	local rest: { Candidate } = {}
+	for _, candidate in candidates do
+		if candidate.key ~= kotei then
+			table.insert(rest, candidate)
+		end
+	end
+	local reduced = table.clone(p)
+	reduced.MaxCount = math.max(p.MaxCount - 1, 0)
+	return LabelSentaku.choose(rest, screenWidth, screenHeight, state, now, reduced)
+end
+
+function LabelSentaku.newKoteiState(): KoteiState
+	return { current = nil, lostAt = nil }
+end
+
+-- 固定札を出すか。override は窓口の SetKoteiFuda が書いた Player の Attribute（true か false でなければ、Config.luau の KoteiFuda）
+function LabelSentaku.koteiEnabled(override: unknown, params: Params?): boolean
+	if type(override) == "boolean" then
+		return override
+	end
+	local p = params or Config.LabelSentaku
+	return p.KoteiFuda
+end
+
+-- 固定札に出す拠点を選ぶときに、a を b より先にするか。範囲の中心に近い方（出している拠点は KoteiStickyDistance だけ
+-- 近いとみなす）、同じなら出している拠点、それも同じなら拠点 ID の順
+local function koteiBefore(a: KoteiKoho, b: KoteiKoho, state: KoteiState, p: Params): boolean
+	local da = a.distance - (if a.id == state.current then p.KoteiStickyDistance else 0)
+	local db = b.distance - (if b.id == state.current then p.KoteiStickyDistance else 0)
+	if da ~= db then
+		return da < db
+	end
+	if (a.id == state.current) ~= (b.id == state.current) then
+		return a.id == state.current
+	end
+	return a.id < b.id
+end
+
+-- 固定札に出す拠点 ID を選ぶ。kohoList は拠点の板を出している間の拠点（出していなければ空）、state はこのクライアントの
+-- 固定札の状態（書き換える）、now は今の時刻（秒）。中にいる拠点のうち範囲の中心に一番近いものを選び、中にいる拠点が
+-- 無ければ、出していた拠点を範囲を出てから KoteiHoldTime 秒だけ残す。kohoList から消えた拠点はすぐ外す。無ければ nil
+function LabelSentaku.chooseKotei(kohoList: { KoteiKoho }, state: KoteiState, now: number, params: Params?): string?
+	local p = params or Config.LabelSentaku
+	local best: KoteiKoho? = nil
+	local listed = false
+	for _, koho in kohoList do
+		if koho.id == state.current then
+			listed = true
+		end
+		if koho.inside and (best == nil or koteiBefore(koho, best, state, p)) then
+			best = koho
+		end
+	end
+	if best then
+		state.current = best.id
+		state.lostAt = nil
+		return best.id
+	end
+	local current = state.current
+	if current and listed then
+		local lostAt = state.lostAt or now
+		state.lostAt = lostAt
+		if now - lostAt < p.KoteiHoldTime then
+			return current
+		end
+	end
+	state.current = nil
+	state.lostAt = nil
+	return nil
 end
 
 -- 拠点の名札の文。1行目は名前（名前の無い拠点は拠点 ID）、2行目は所属の軍と耐久（端数は切り上げる）、
