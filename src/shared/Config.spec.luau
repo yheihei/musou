@@ -1414,6 +1414,12 @@ local SNAPSHOT = {
 	},
 	Minimap = {
 		UpdateInterval = 0.25,
+		KusenRate = 0.5,
+		KusenBlink = 0.5,
+		KosenOwariTime = 5,
+		JoninHealthLow = 0.5,
+		ChumokuAngle = 20,
+		ChumokuDelay = 0.6,
 	},
 	TouchControls = {
 		DesignWidth = 1120,

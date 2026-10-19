@@ -1,0 +1,216 @@
+--!strict
+-- 部隊の状態（進軍・交戦・待機）と苦戦の判断、部隊の表示名、ミニマップの部隊の詳細に出す文（#119）。Roblox の API は使わない。
+-- 判断はサーバーの ButaiService が部隊ごとに行い、結果を部隊の Attribute で複製する。描くのはクライアントの MinimapController。
+-- 苦戦の割合と、交戦終了・上忍の体力の低下を出す値は Config.luau の Minimap 節にある。
+--
+-- - 状態は、交戦の相手がいれば交戦、目的地へ進めるなら進軍、どちらでもなければ待機。
+--   交戦中の敵の手前で待っている部隊は、目的地があっても待機（交戦の順番待ち）にする
+-- - 苦戦は、交戦中で、兵数が苦戦の基準の KusenRate 以下のとき（ちょうどその割合を含む）。待機と進軍では、
+--   兵数がどれだけ減っていても苦戦にしない（立ち止まっただけでは苦戦と呼ばない）
+-- - 苦戦の基準は、交戦を始めたときの兵数。同じ相手との交戦の間は変えず、相手が替わったら替わったときの兵数で取り直す。
+--   交戦を終えたら基準を捨てる（苦戦も解ける）。交戦の途中で補充されて兵数が割合を超えたときも苦戦を解く
+-- - 交戦が終わってから KosenOwariTime 秒は、詳細に「交戦終了」の札を出す（交戦をまた始めたら出さない）。
+--   苦戦の札は交戦終了の札より先に出す
+-- - 表示名は、率いる上忍がいれば「{上忍の名前}隊」、伏兵部隊は「伏兵隊」、拠点の守備の部隊は「{拠点の名前}守備隊」、
+--   どれでもなければ部隊 ID。部隊を足したときに決め、率いる上忍が倒れても変えない
+-- - 詳細は4行。部隊名と札、状態（進軍は行き先、迎え撃ちは相手、交戦は相手、待機は理由）、兵数（交戦中は交戦を始めたときの
+--   兵数からの変化と相手の兵数）、士気と率いる上忍の体力（上限の JoninHealthLow 以下なら「低下」を添える）
+
+local Config = require("./Config")
+
+export type Params = Config.MinimapSection
+
+export type Jotai = "Shingun" | "Kosen" | "Taiki"
+
+-- 苦戦の基準。今の交戦の相手の部隊 ID と、その相手との交戦を始めたときの兵数
+export type Kijun = {
+	aite: string,
+	heisu: number,
+}
+
+-- 詳細に出す部隊の様子。名前はどれも表示名
+export type ShosaiInput = {
+	name: string,
+	jotai: Jotai,
+	-- 交戦中の敵の手前で待っているか
+	junban: boolean,
+	-- 潜んでいる伏兵部隊か
+	fukuhei: boolean,
+	-- 行き先（向かっている拠点の名前か、迎え撃ちに向かう相手の部隊の名前）。無ければ nil
+	ikisaki: string?,
+	-- 行き先が迎え撃つ相手の部隊か
+	geigeki: boolean,
+	-- 交戦の相手の部隊の名前と兵数。交戦していなければ nil
+	aite: string?,
+	aiteHeisu: number?,
+	heisu: number,
+	-- 苦戦の基準（交戦を始めたときの兵数）。交戦していなければ nil
+	kijun: number?,
+	kusen: boolean,
+	-- 交戦終了の札を出す間か（isOwari）
+	owari: boolean,
+	shiki: number,
+	-- 率いる上忍の体力と上限。率いる上忍がいなければ nil
+	joninHealth: number?,
+	joninMaxHealth: number?,
+}
+
+-- 詳細の4行
+export type Shosai = {
+	-- 1行目。部隊名と札（苦戦・交戦終了。無ければ nil）
+	name: string,
+	fuda: string?,
+	-- 2行目。状態と、行き先か交戦の相手
+	jotai: string,
+	-- 3行目。兵数
+	heisu: string,
+	-- 4行目。士気と、率いる上忍の体力
+	shiki: string,
+	-- 率いる上忍の体力が低下しているか（4行目を目立たせる）
+	joninLow: boolean,
+}
+
+local ButaiJotai = {}
+
+ButaiJotai.jotaiList = { "Shingun", "Kosen", "Taiki" } :: { Jotai }
+
+-- 札の文
+ButaiJotai.KUSEN = "苦戦"
+ButaiJotai.OWARI = "交戦終了"
+
+-- 部隊の状態。kosen は交戦の相手がいるか、junban は交戦中の敵の手前で待っているか、mokutekichi は目的地があるか
+function ButaiJotai.jotaiOf(kosen: boolean, junban: boolean, mokutekichi: boolean): Jotai
+	if kosen then
+		return "Kosen"
+	elseif mokutekichi and not junban then
+		return "Shingun"
+	end
+	return "Taiki"
+end
+
+-- 苦戦の基準を決め直す。aite は今の交戦の相手の部隊 ID（交戦していなければ nil）、heisu は今の兵数。
+-- 交戦していなければ nil、相手が替わったか初めて交戦したなら今の兵数で取り直し、同じ相手なら kijun のまま返す
+function ButaiJotai.updateKijun(kijun: Kijun?, aite: string?, heisu: number): Kijun?
+	if aite == nil then
+		return nil
+	end
+	if kijun == nil or kijun.aite ~= aite then
+		return { aite = aite, heisu = heisu }
+	end
+	return kijun
+end
+
+-- 苦戦になる兵数の上限。兵数がこれ以下なら苦戦
+function ButaiJotai.kusenLine(kijun: number, params: Params?): number
+	local p = params or Config.Minimap
+	return math.floor(kijun * p.KusenRate)
+end
+
+-- 苦戦か。交戦中で、兵数が苦戦の基準 kijun の KusenRate 以下のとき
+function ButaiJotai.isKusen(jotai: Jotai, heisu: number, kijun: number?, params: Params?): boolean
+	if jotai ~= "Kosen" or kijun == nil or kijun <= 0 then
+		return false
+	end
+	return heisu <= ButaiJotai.kusenLine(kijun, params)
+end
+
+-- 交戦終了の札を出すか。owariAt は最後の交戦が終わった時刻、now は今の時刻（同じ時計の秒）
+function ButaiJotai.isOwari(jotai: Jotai, owariAt: number?, now: number, params: Params?): boolean
+	local p = params or Config.Minimap
+	if jotai == "Kosen" or owariAt == nil then
+		return false
+	end
+	return now - owariAt <= p.KosenOwariTime
+end
+
+-- 率いる上忍の体力が低下しているか（上限の JoninHealthLow 以下）
+function ButaiJotai.isJoninLow(health: number, maxHealth: number, params: Params?): boolean
+	local p = params or Config.Minimap
+	if maxHealth <= 0 then
+		return false
+	end
+	return health <= maxHealth * p.JoninHealthLow
+end
+
+-- 部隊の表示名。joninName は率いる上忍の名前、fukuhei は伏兵部隊か、shubiKyoten は拠点の守備の部隊ならその拠点の名前
+function ButaiJotai.nameOf(id: string, joninName: string?, fukuhei: boolean, shubiKyoten: string?): string
+	if joninName then
+		return `{joninName}隊`
+	elseif fukuhei then
+		return "伏兵隊"
+	elseif shubiKyoten then
+		return `{shubiKyoten}守備隊`
+	end
+	return id
+end
+
+-- 兵数の書き方。端数は切り捨て、0 未満は 0
+local function heisuText(heisu: number): string
+	return tostring(if heisu > 0 then math.floor(heisu) else 0)
+end
+
+-- 2行目。状態と、行き先か交戦の相手か待機の理由
+local function jotaiText(input: ShosaiInput): string
+	if input.jotai == "Kosen" then
+		return `交戦 vs {input.aite or "敵の部隊"}`
+	elseif input.jotai == "Shingun" then
+		local ikisaki = input.ikisaki
+		if ikisaki == nil then
+			return "進軍"
+		end
+		return if input.geigeki then `迎撃 → {ikisaki}` else `進軍 → {ikisaki}`
+	elseif input.fukuhei then
+		return "待機（潜伏中）"
+	elseif input.junban then
+		return "待機（交戦の順番待ち）"
+	end
+	return "待機"
+end
+
+-- 3行目。交戦中は交戦を始めたときの兵数からの変化と相手の兵数も出す
+local function heisuRow(input: ShosaiInput): string
+	local text = `兵 {heisuText(input.heisu)}`
+	if input.jotai ~= "Kosen" then
+		return text
+	end
+	local kijun = input.kijun
+	if kijun then
+		text = `兵 {heisuText(kijun)}→{heisuText(input.heisu)}`
+	end
+	local aiteHeisu = input.aiteHeisu
+	if aiteHeisu then
+		text ..= `  敵兵 {heisuText(aiteHeisu)}`
+	end
+	return text
+end
+
+-- 部隊の詳細の4行
+function ButaiJotai.shosaiOf(input: ShosaiInput, params: Params?): Shosai
+	local fuda: string? = nil
+	if input.kusen then
+		fuda = ButaiJotai.KUSEN
+	elseif input.owari then
+		fuda = ButaiJotai.OWARI
+	end
+	local shiki = `士気 {math.round(input.shiki)}`
+	local joninLow = false
+	local health, maxHealth = input.joninHealth, input.joninMaxHealth
+	if health and maxHealth then
+		joninLow = ButaiJotai.isJoninLow(health, maxHealth, params)
+		-- 倒れていない上忍を 0 と出さないよう、体力の端数は切り上げる
+		shiki ..= `  上忍 {math.ceil(math.max(health, 0))}/{math.round(maxHealth)}`
+		if joninLow then
+			shiki ..= " 低下"
+		end
+	end
+	return {
+		name = input.name,
+		fuda = fuda,
+		jotai = jotaiText(input),
+		heisu = heisuRow(input),
+		shiki = shiki,
+		joninLow = joninLow,
+	}
+end
+
+return ButaiJotai

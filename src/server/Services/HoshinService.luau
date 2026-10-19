@@ -141,7 +141,8 @@ local function apply(butai: Butai.Butai, decision: Hoshin.Decision)
 			ButaiService.setMokutekichi(butai.id, nil)
 		end
 	elseif decision.kind == "Butai" then
-		ButaiService.setMokutekichi(butai.id, decision.position)
+		-- 迎え撃つ相手の部隊を渡し、ミニマップの行き先に出す
+		ButaiService.setMokutekichi(butai.id, decision.position, nil, nil, decision.butai)
 	elseif butai.mokutekichi then
 		ButaiService.setMokutekichi(butai.id, nil)
 	end

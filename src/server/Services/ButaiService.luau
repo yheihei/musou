@@ -26,17 +26,27 @@
 -- - 大喝で動揺している部隊は、動揺の間だけ士気を下げる（setDoyo。Butai.doyo）。動揺の間は Attribute の Doyo を true にする
 -- - 交戦の押す力には、部隊のいる地点の支配エリアの倍率を掛ける。倍率は ShihaiAreaService が
 --   setShihaiAreaProvider で渡す関数で引き、関数が無ければ 1
+-- - ミニマップに出す部隊の状態（#119。判断は ReplicatedStorage.Shared.ButaiJotai）も Attribute で複製する。
+--   表示名（DisplayName）・状態（Jotai。Shingun・Kosen・Taiki）・交戦中の敵の手前で待っているか（Junban）・
+--   進軍の向き（Muki。北から時計回りの度）・行き先の名前（Ikisaki）と、それが迎え撃つ相手の部隊か（Geigeki）・
+--   苦戦の基準（KosenHeisu。交戦を始めたときの兵数）・苦戦か（Kusen）・最後の交戦が終わった時刻（KosenOwari。
+--   workspace:GetServerTimeNow()）。苦戦の基準は兵数を書くたびに決め直し、相手が替わったら取り直す
+-- - 表示名は足したときに決める（ButaiJotai.nameOf）。拠点の守備の部隊（AddSpec の shubi。配置で方針が防衛の
+--   上忍のいない部隊と、KyotenService の補充の部隊）は、拠点の名前（Haichi.luau の name。無ければ拠点 ID）を使う
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Butai = require(ReplicatedStorage.Shared.Butai)
+local ButaiJotai = require(ReplicatedStorage.Shared.ButaiJotai)
+local Characters = require(ReplicatedStorage.Shared.Characters)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
+local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local HaichiService = require(script.Parent.HaichiService)
@@ -54,6 +64,8 @@ export type AddSpec = {
 	kyoten: string?,
 	-- 潜んでいる伏兵部隊として足すか
 	fukuhei: boolean?,
+	-- 拠点 kyoten の守備の部隊か（表示名を「{拠点の名前}守備隊」にする。率いる上忍がいれば上忍の名前が先）
+	shubi: boolean?,
 }
 
 -- 交戦中の組。端数は Kosen.step が次の計算へ持ち越す損害
@@ -103,6 +115,16 @@ local shikiProvider: ((Butai.Butai) -> number)? = nil
 local shihaiAreaProvider: ((Butai.Butai) -> number)? = nil
 -- 交戦の損害で兵数が減ったときに呼ぶ関数（GeninKotaiService が登録する）
 local kosenLostListeners: { KosenLostListener } = {}
+-- 部隊 ID から引く表示名。部隊を外しても残し（迎え撃ちの行き先がしばらく名前で引く）、片付けで消す
+local displayNames: { [string]: string } = {}
+-- 出撃したステージの拠点 ID から引く、拠点の名前（Haichi.luau の name。無ければ拠点 ID）
+local kyotenNames: { [string]: string } = {}
+-- 部隊 ID から引く、苦戦の基準（今の交戦の相手と、その相手との交戦を始めたときの兵数）
+local kijunOf: { [string]: ButaiJotai.Kijun } = {}
+-- 部隊 ID から引く、最後の交戦が終わった時刻（workspace:GetServerTimeNow()）
+local owariAt: { [string]: number } = {}
+-- 部隊 ID から引く、迎え撃ちに向かっている相手の部隊 ID（方針の判断が setMokutekichi で渡す）
+local geigekiOf: { [string]: string } = {}
 
 local kosenStartedEvent = Instance.new("BindableEvent")
 -- 交戦を始めたときに、2つの部隊 ID で発火する
@@ -206,6 +228,41 @@ local function updateMarker(butai: Butai.Butai)
 	end
 end
 
+-- 部隊の今の状態（進軍・交戦・待機）と、交戦中の敵の手前で待っているか
+local function jotaiOf(butai: Butai.Butai): (ButaiJotai.Jotai, boolean)
+	local junban = waiting[butai.id] == true
+	return ButaiJotai.jotaiOf(aiteOf[butai.id] ~= nil, junban, butai.mokutekichi ~= nil), junban
+end
+
+-- 部隊の行き先の名前と、それが迎え撃つ相手の部隊か。目的地が無いか、名前の無い位置へ向かっていれば nil
+local function ikisakiOf(butai: Butai.Butai): (string?, boolean)
+	if not butai.mokutekichi then
+		return nil, false
+	end
+	local kyoten = butai.mokutekiKyoten
+	if kyoten then
+		return kyotenNames[kyoten] or kyoten, false
+	end
+	local target = geigekiOf[butai.id]
+	if target then
+		return displayNames[target] or target, true
+	end
+	return nil, false
+end
+
+-- 苦戦の基準を今の交戦の相手と兵数で決め直す。交戦が終わったら、終わった時刻を残す
+local function refreshKijun(butai: Butai.Butai): ButaiJotai.Kijun?
+	local before = kijunOf[butai.id]
+	local kijun = ButaiJotai.updateKijun(before, aiteOf[butai.id], butai.heisu)
+	kijunOf[butai.id] = kijun
+	if kijun then
+		owariAt[butai.id] = nil
+	elseif before then
+		owariAt[butai.id] = workspace:GetServerTimeNow()
+	end
+	return kijun
+end
+
 -- 部隊の今の状態を Attribute に書いてクライアントへ複製する。確認用の柱を出していれば動かす
 local function publish(butai: Butai.Butai)
 	local state = folder:FindFirstChild(butai.id)
@@ -224,6 +281,27 @@ local function publish(butai: Butai.Butai)
 	instance:SetAttribute("Kosen", aiteOf[butai.id])
 	instance:SetAttribute("Fukuhei", if butai.fukuhei then true else nil)
 	instance:SetAttribute("Doyo", if butai.doyo then true else nil)
+	-- ミニマップに出す部隊の状態
+	local kijun = refreshKijun(butai)
+	local jotai, junban = jotaiOf(butai)
+	local ikisaki, geigeki = ikisakiOf(butai)
+	-- 進軍の向きは、次にたどる経由点（無ければ目的地）への向き
+	local nextPoint = butai.keiyuten[1] or butai.mokutekichi
+	local muki = if jotai == "Shingun" and nextPoint
+		then math.round(Minimap.facingOf(nextPoint.x - butai.position.x, nextPoint.z - butai.position.z))
+		else nil
+	instance:SetAttribute("DisplayName", displayNames[butai.id] or butai.id)
+	instance:SetAttribute("Jotai", jotai)
+	instance:SetAttribute("Junban", if junban then true else nil)
+	instance:SetAttribute("Muki", muki)
+	instance:SetAttribute("Ikisaki", ikisaki)
+	instance:SetAttribute("Geigeki", if geigeki then true else nil)
+	instance:SetAttribute("KosenHeisu", if kijun then kijun.heisu else nil)
+	instance:SetAttribute(
+		"Kusen",
+		if ButaiJotai.isKusen(jotai, butai.heisu, if kijun then kijun.heisu else nil) then true else nil
+	)
+	instance:SetAttribute("KosenOwari", owariAt[butai.id])
 	if showMarkers then
 		updateMarker(butai)
 	end
@@ -274,6 +352,14 @@ function ButaiService.add(spec: AddSpec): Butai.Butai?
 	if provider then
 		butai.shiki = provider(butai)
 	end
+	local jonin = if spec.jonin then Characters.get(spec.jonin) else nil
+	local shubiKyoten = if spec.shubi and spec.kyoten then kyotenNames[spec.kyoten] or spec.kyoten else nil
+	displayNames[butaiId] = ButaiJotai.nameOf(
+		butaiId,
+		if jonin then jonin.displayName elseif spec.jonin then spec.jonin else nil,
+		spec.fukuhei == true,
+		shubiKyoten
+	)
 	table.insert(butaiList, butai)
 	publish(butai)
 	return butai
@@ -321,12 +407,20 @@ function ButaiService.remove(id: string): boolean
 	table.remove(butaiList, index)
 	stopKosen(id)
 	unpublish(id)
+	kijunOf[id] = nil
+	owariAt[id] = nil
+	geigekiOf[id] = nil
 	return true
 end
 
 -- 交戦の相手の部隊 ID。交戦していなければ nil
 function ButaiService.aiteOf(id: string): string?
 	return aiteOf[id]
+end
+
+-- 部隊の表示名（ButaiJotai.nameOf）。足したことの無い部隊 ID なら nil
+function ButaiService.displayNameOf(id: string): string?
+	return displayNames[id]
 end
 
 -- 部隊の今の交戦で、交戦を始めてから交戦の損害で減った兵数の合計。交戦していなければ nil
@@ -443,18 +537,22 @@ function ButaiService.reveal(id: string): boolean
 	return true
 end
 
--- 目的地を差し替える。mokutekichi を nil にすると、その場で止まる。部隊がいなければ false
+-- 目的地を差し替える。mokutekichi を nil にすると、その場で止まる。aite は迎え撃ちに向かう相手の部隊 ID
+-- （ミニマップの行き先に出す）。部隊がいなければ false
 function ButaiService.setMokutekichi(
 	id: string,
 	mokutekichi: Butai.Point?,
 	keiyuten: { Butai.Point }?,
-	kyoten: string?
+	kyoten: string?,
+	aite: string?
 ): boolean
 	local butai = find(id)
 	if not butai then
 		return false
 	end
 	Butai.setMokutekichi(butai, mokutekichi, keiyuten, kyoten)
+	geigekiOf[id] = if mokutekichi then aite else nil
+	publish(butai)
 	return true
 end
 
@@ -468,6 +566,8 @@ function ButaiService.moveToKyoten(id: string, kyotenId: string): boolean
 	end
 	local keiyuten = if butai.kyoten then Butai.keiyutenBetween(tsunagariList(), butai.kyoten, kyotenId) else nil
 	Butai.setMokutekichi(butai, target, keiyuten or {}, kyotenId)
+	geigekiOf[id] = nil
+	publish(butai)
 	return true
 end
 
@@ -477,6 +577,11 @@ local function clear()
 	table.clear(kosenList)
 	table.clear(aiteOf)
 	table.clear(waiting)
+	table.clear(displayNames)
+	table.clear(kyotenNames)
+	table.clear(kijunOf)
+	table.clear(owariAt)
+	table.clear(geigekiOf)
 	folder:ClearAllChildren()
 	local container = markerFolder
 	if container then
@@ -489,7 +594,8 @@ end
 -- 出撃したステージの配置から部隊を作る。配置の構成が無いステージでは作らない
 local function onStarted(info: StageService.StartInfo)
 	clear()
-	if not Haichi.get(info.stageId) then
+	local definition = Haichi.get(info.stageId)
+	if not definition then
 		return
 	end
 	local loaded = HaichiService.load(info.stageId)
@@ -497,6 +603,9 @@ local function onStarted(info: StageService.StartInfo)
 		return
 	end
 	haichi = loaded
+	for _, kyoten in definition.kyoten do
+		kyotenNames[kyoten.id] = kyoten.name or kyoten.id
+	end
 	for _, entry in loaded.butai do
 		local position = ButaiService.kyotenPosition(entry.kyoten)
 		if not position then
@@ -517,6 +626,8 @@ local function onStarted(info: StageService.StartInfo)
 			position = position,
 			jonin = entry.jonin,
 			kyoten = entry.kyoten,
+			-- 方針が防衛の部隊は、始まる拠点の守備の部隊として名付ける
+			shubi = entry.hoshin == "Boei",
 		})
 	end
 end
@@ -640,7 +751,14 @@ local function matchAll()
 		end
 	end
 	local match = Kosen.match(units, engaged, Config.Kosen.StartDistance)
+	local before = waiting
 	waiting = match.waiting
+	-- 待ち始めた部隊と待ち終えた部隊の状態（交戦の順番待ち）を複製し直す
+	for _, butai in butaiList do
+		if (before[butai.id] == true) ~= (waiting[butai.id] == true) then
+			publish(butai)
+		end
+	end
 	for _, pair in match.pairs do
 		local a, b = find(pair.a), find(pair.b)
 		if a and b then
@@ -672,9 +790,16 @@ end
 local function describe(butai: Butai.Butai): { [string]: any }
 	local mokutekichi = butai.mokutekichi
 	local shihaiArea = ButaiService.shihaiAreaOf(butai)
+	local kijun = kijunOf[butai.id]
+	local jotai = jotaiOf(butai)
 	return {
 		id = butai.id,
+		name = displayNames[butai.id],
 		gun = butai.gun,
+		-- ミニマップに出す状態と、苦戦の基準（交戦を始めたときの兵数）と苦戦か
+		jotai = jotai,
+		kijun = if kijun then kijun.heisu else nil,
+		kusen = if ButaiJotai.isKusen(jotai, butai.heisu, if kijun then kijun.heisu else nil) then true else nil,
 		heisu = butai.heisu,
 		shiki = round(butai.shiki),
 		shikiHosei = butai.shikiHosei,
@@ -731,6 +856,7 @@ local function registerDebugCommands()
 			end
 			butai.position = { x = DebugCommand.toNumber(x, "x"), z = DebugCommand.toNumber(z, "z") }
 			Butai.setMokutekichi(butai, nil)
+			geigekiOf[butai.id] = nil
 			publish(butai)
 			return `部隊 {butai.id} を ({round(butai.position.x)}, {round(butai.position.z)}) へ移した`
 		end

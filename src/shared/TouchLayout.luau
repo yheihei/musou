@@ -18,6 +18,10 @@
 -- - 台詞は、ボタンを置いた後に、左下の HUD の上（既定の位置）に置く。ボタンや秘計の知らせに重なるときは、
 --   重ならない高さのうち既定の位置に一番近い高さへずらす（スマホより正方形に近い小さい画面で、それでも置けなければ、
 --   読める下限の倍率から縮める）。サムスティックの範囲には重ねてよい（入力を受け取らない表示だけ）
+-- - 見ている味方部隊の詳細（#119。ミニマップの部隊の詳細）は、台詞の後に、ミニマップの左の、秘計の知らせの並び（積める件数の
+--   すべて）の下に、読める下限（withReadableFloor）で止めた倍率で置く。ボタン・ジャンプボタン・台詞・ほかの部品と Gap 以上
+--   あけられなければ出さない（読めない大きさまでは縮めない。一番小さいスマホでは台詞と重なるので出さない）。
+--   ボタンの配置は詳細で変えない
 
 local Config = require("./Config")
 local Hikei = require("./Hikei")
@@ -52,6 +56,9 @@ export type Layout = {
 	hikeiNotice: Rect,
 	hikeiNoticeScale: number,
 	hikeiNoticeWidth: number,
+	-- 見ている味方部隊の詳細の範囲（設計の大きさ）と、詳細を縮める倍率（読める下限で止めた倍率）。置けなければ nil（出さない）
+	butaiShosai: Rect?,
+	butaiShosaiScale: number,
 	-- 全部のボタンと台詞が画面に収まり、ほかの部品と重ならないか
 	fits: boolean,
 }
@@ -79,6 +86,11 @@ local SERIFU_HEIGHT = 108 -- SerifuController の TOUCH_HEIGHT（タッチの配
 local SERIFU_TEXT_MIN = 13 -- SerifuController の TEXT_SIZE_MIN（長い台詞を縮めて収めるときの一番小さい文字）
 -- 台詞を読める下限の倍率で置けないときに、戦闘の画面の倍率へ近づける段階の数
 local SERIFU_SHRINK_STEPS = 8
+local SHOSAI_WIDTH = 200 -- MinimapController の SHOSAI_WIDTH（見ている味方部隊の詳細の幅。ミニマップの一辺と同じ）
+local SHOSAI_HEIGHT = 76 -- MinimapController の SHOSAI_HEIGHT（詳細の高さ。4行）
+local SHOSAI_TEXT_MIN = 14 -- MinimapController の詳細の一番小さい文字（Ui.TextSize.Small）
+-- ちょうど Gap あけて並ぶ部品どうしを、計算の誤差で重なるとみなさないための許し（ピクセル）
+local GAP_TOLERANCE = 1e-6
 
 -- 標準のサムスティック（PlayerModule の DynamicThumbstick）を出す範囲。横画面では、左から幅の 4 割、上から高さの 3 分の 1 より下
 local THUMBSTICK_WIDTH = 0.4
@@ -134,6 +146,11 @@ end
 -- 戦闘の画面を倍率 scale で縮めるときの、秘計の知らせの並びの倍率（一番小さい文字が読める下限を下回らない倍率）
 function TouchLayout.hikeiNoticeScaleOf(scale: number): number
 	return SmallScreen.withReadableFloor(scale, NOTICE_TEXT_MIN)
+end
+
+-- 戦闘の画面を倍率 scale で縮めるときの、見ている味方部隊の詳細の倍率（一番小さい文字が読める下限を下回らない倍率）
+function TouchLayout.butaiShosaiScaleOf(scale: number): number
+	return SmallScreen.withReadableFloor(scale, SHOSAI_TEXT_MIN)
 end
 
 -- 一辺の大きさを決めた標準のジャンプボタンの範囲（実際の画面のピクセル）
@@ -387,6 +404,29 @@ function TouchLayout.compute(realWidth: number, realHeight: number, params: Conf
 
 	local noticeScale = TouchLayout.hikeiNoticeScaleOf(scale)
 	local notice = TouchLayout.hikeiNoticeOf(width, height, p, scale)
+
+	-- 見ている味方部隊の詳細。右端をミニマップの左（秘計の知らせの並びの右端）にそろえ、秘計の知らせの並びの下に、
+	-- 読める下限で止めた倍率で置く。ボタン・ジャンプボタン・台詞・ほかの部品と Gap 以上あけられなければ出さない
+	-- （読めない大きさまでは縮めない。ボタンの配置も変えない）
+	local shosaiScale = TouchLayout.butaiShosaiScaleOf(scale)
+	local shosaiWidth = SHOSAI_WIDTH * shosaiScale / scale
+	local candidate = rect(
+		width - NOTICE_RIGHT - shosaiWidth,
+		bottomOf(notice) + gap,
+		shosaiWidth,
+		SHOSAI_HEIGHT * shosaiScale / scale
+	)
+	local shosaiObstacles: { Rect } = table.clone(serifuObstacles)
+	table.insert(shosaiObstacles, serifuRect)
+	local shosaiFits = candidate.x >= p.Margin and bottomOf(candidate) <= height - p.Margin
+	for _, obstacle in shosaiObstacles do
+		-- ミニマップと奥義のボタンとは、ちょうど Gap あけて並ぶ。計算の誤差で重なるとみなさないよう、わずかに狭く測る
+		if TouchLayout.overlaps(candidate, obstacle, gap - GAP_TOLERANCE) then
+			shosaiFits = false
+		end
+	end
+	local shosai = if shosaiFits then candidate else nil
+
 	return {
 		scale = scale,
 		width = width,
@@ -402,6 +442,8 @@ function TouchLayout.compute(realWidth: number, realHeight: number, params: Conf
 		hikeiNotice = notice,
 		hikeiNoticeScale = noticeScale,
 		hikeiNoticeWidth = notice.width * scale / noticeScale,
+		butaiShosai = shosai,
+		butaiShosaiScale = shosaiScale,
 		fits = ok,
 	}
 end

@@ -436,6 +436,7 @@ local function hoju(entry: Entry)
 		heisu = amount,
 		position = { x = center.X, z = center.Z },
 		kyoten = entry.state.id,
+		shubi = true,
 	})
 	if created then
 		hojuButai[entry.state.id] = created.id

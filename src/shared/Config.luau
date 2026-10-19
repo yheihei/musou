@@ -562,6 +562,14 @@ export type BattleStatusSection = {
 
 export type MinimapSection = {
 	UpdateInterval: number,
+	-- 苦戦の判断と、部隊の詳細に添える印（ButaiJotai.luau）
+	KusenRate: number,
+	KusenBlink: number,
+	KosenOwariTime: number,
+	JoninHealthLow: number,
+	-- 詳細を出す、見ている味方部隊の選び方（Minimap.luau）
+	ChumokuAngle: number,
+	ChumokuDelay: number,
 }
 
 export type TouchControlsSection = {
@@ -2307,9 +2315,21 @@ local Config: Config = {
 		TimeDanger = 60, -- 戦闘の残り時間がこの秒数以下になったら、残り時間を赤で出す
 	},
 
-	-- ミニマップ。描き方の計算は Minimap.luau にある
+	-- ミニマップ。描き方の計算と見ている味方部隊の選び方は Minimap.luau、部隊の状態と苦戦の判断は ButaiJotai.luau にある
 	Minimap = {
 		UpdateInterval = 0.25, -- 自分と仲間の位置を描き直す間隔（秒）。サーバーが出撃メンバーの位置を複製する間隔も同じ
+		-- 苦戦（#119 の仮の条件）。交戦中の部隊の兵数が、苦戦の基準（交戦を始めたときの兵数）のこの割合以下なら苦戦とする。
+		-- 交戦の相手が替わったら、替わったときの兵数を基準に取り直す。交戦を終えるか、補充で兵数がこの割合を超えたら解く
+		KusenRate = 0.5,
+		KusenBlink = 0.5, -- 苦戦の部隊の縁を、赤と黄色で切り替える間隔（秒）
+		KosenOwariTime = 5, -- 交戦が終わってから、部隊の詳細に「交戦終了」を出しておく秒数
+		JoninHealthLow = 0.5, -- 部隊の詳細で、率いる上忍の体力が上限のこの割合以下なら「低下」を添える
+		-- 詳細を出す、見ている味方部隊。カメラの水平の向きからこの角度（度）以内の味方部隊のうち、向きの差が一番小さい部隊。
+		-- 角度の中にいない間は今の部隊のままにし、まだ選んでいないか今の部隊がいなくなったら、自分に一番近い味方部隊にする
+		ChumokuAngle = 20,
+		-- 見ている味方部隊を切り替えるのは、別の部隊がこの秒数続けて角度の中で一番になってから
+		-- （カメラの小さな動きで詳細を点滅させない）。今の部隊がいなくなったときは待たずに切り替える
+		ChumokuDelay = 0.6,
 	},
 
 	-- スマホ横画面の戦闘の操作ボタン（タッチの操作）。配置の計算は TouchLayout.luau、出すかの判断は TouchControls.luau にある。

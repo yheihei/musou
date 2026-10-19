@@ -333,3 +333,97 @@ test("秘計の知らせが左の秘計の枚に近づく画面では、知ら�
 	-- 知らせ1件の幅（縮める前）と倍率から、範囲の幅が決まる
 	expect(layout.hikeiNoticeWidth * layout.hikeiNoticeScale / layout.scale).toBeNear(layout.hikeiNotice.width)
 end)
+
+-- 見ている味方部隊の詳細の、画面からのはみ出しと、ボタン・台詞・ほかの部品との重なりを文にして集める（無ければ空）。
+-- 詳細はミニマップと奥義のボタンにちょうど Gap あけて並ぶので、計算の誤差で重なるとみなさないよう、わずかに狭く測る
+local function shosaiProblemsOf(layout: TouchLayout.Layout): { string }
+	local gap = Config.TouchControls.Gap - 1e-6
+	local shosai = layout.butaiShosai
+	if not shosai then
+		return {}
+	end
+	local problems = {}
+	if
+		shosai.x < 0
+		or shosai.y < 0
+		or shosai.x + shosai.width > layout.width
+		or shosai.y + shosai.height > layout.height
+	then
+		table.insert(problems, "ButaiShosai が画面からはみ出す")
+	end
+	local others = {
+		{ name = "Jump", rect = layout.jump },
+		{ name = "Attack", rect = layout.attack },
+		{ name = "ChargeKogeki", rect = layout.chargeKogeki },
+		{ name = "Guard", rect = layout.guard },
+		{ name = "Ougi", rect = layout.ougi },
+		{ name = "Serifu", rect = layout.serifu },
+	}
+	for slot, rect in layout.hikei do
+		table.insert(others, { name = `Hikei{slot}`, rect = rect })
+	end
+	for name, rect in TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale) do
+		table.insert(others, { name = name, rect = rect })
+	end
+	for _, other in others do
+		if TouchLayout.overlaps(shosai, other.rect, gap) then
+			table.insert(problems, `ButaiShosai と {other.name} が重なる`)
+		end
+	end
+	return problems
+end
+
+test(
+	"スマホでは、見ている味方部隊の詳細をミニマップの左の秘計の知らせの下に、読める大きさで置く",
+	function()
+		local p = Config.TouchControls
+		local minText = Config.SmallScreen.MinTextSize
+		for _, phone in PHONES do
+			local layout = TouchLayout.compute(phone.width, phone.height)
+			local shosai = layout.butaiShosai
+			-- 一番小さいスマホ（iPhone SE（第1世代））では、読める大きさの詳細が台詞と重なるので出さない
+			if phone.name == "iPhone SE（第1世代）" then
+				expect(shosai).toBe(nil)
+				continue
+			end
+			if not shosai then
+				error(`{phone.name}: 部隊の詳細を置けない`)
+			end
+			local screens = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale)
+			expect(shosai.x + shosai.width + p.Gap).toBeNear(screens.Minimap.x)
+			expect(shosai.y).toBeNear(layout.hikeiNotice.y + layout.hikeiNotice.height + p.Gap)
+			-- 詳細の一番小さい文字は 14（Ui.TextSize.Small）
+			local text = 14 * layout.butaiShosaiScale
+			if text < minText - 1e-9 then
+				error(`{phone.name}: 部隊の詳細の文字は {text} ピクセル`)
+			end
+			expect(layout.scale < layout.butaiShosaiScale).toBe(true)
+		end
+	end
+)
+
+test(
+	"横画面のどの大きさでも、見ている味方部隊の詳細は置けたら収まり、ボタンにも台詞にもほかの部品にも重ならない",
+	function()
+		local failures = {}
+		for width = 560, 2600, 40 do
+			for height = 240, 1100, 20 do
+				if width >= height then
+					local problems = shosaiProblemsOf(TouchLayout.compute(width, height))
+					if #problems > 0 then
+						table.insert(failures, `{width}x{height}: {table.concat(problems, "、")}`)
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+	end
+)
+
+test("大きい画面では、見ている味方部隊の詳細もほかの部品と同じ倍率", function()
+	for _, size in { { 1366, 966 }, { 1920, 1022 }, { 1280, 742 }, { 1024, 710 } } do
+		local layout = TouchLayout.compute(size[1], size[2])
+		expect(layout.butaiShosaiScale).toBe(layout.scale)
+		expect(layout.butaiShosai ~= nil).toBe(true)
+	end
+end)

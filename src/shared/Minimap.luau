@@ -7,6 +7,29 @@
 -- - 範囲の外の位置は地図の縁に寄せて出す（clampToMap）
 -- - 範囲と拠点の目印は向きを持てる。範囲は、目印を囲むワールドの軸にそろえた四角にする（boundsOf）
 -- - 向きは北から時計回りの度（東が 90）
+-- - 詳細を出す、見ている味方部隊（#119）は、カメラの水平の向きから Config.luau の Minimap 節の ChumokuAngle 度以内の
+--   味方部隊のうち、向きの差が一番小さい部隊（chumokuKohoOf）。切り替えは、別の部隊が ChumokuDelay 秒続けて
+--   角度の中で一番になってから（nextChumoku）。角度の中に味方部隊がいない間は、今の部隊のまま（遠くの部隊を一度見たら、
+--   向き直って戦っている間も詳細を出し続ける）。まだ選んでいないか、今の部隊がいなくなったら、すぐ角度の中の部隊、
+--   いなければ自分に一番近い味方部隊（nearestOf）へ移る
+
+local Config = require("./Config")
+
+export type Params = Config.MinimapSection
+
+-- 見ている味方部隊の候補。位置は水平の (x, z)
+export type ChumokuKoho = {
+	id: string,
+	x: number,
+	z: number,
+}
+
+-- 見ている味方部隊の選び方の状態。current は詳細を出している部隊、pending は切り替える候補で、since は候補になった時刻
+export type Chumoku = {
+	current: string?,
+	pending: string?,
+	since: number,
+}
 
 local Minimap = {}
 
@@ -16,6 +39,8 @@ Minimap.SIZE_ATTRIBUTE = "MinimapSize"
 -- 出撃メンバーの位置（Vector2 の X と Y にワールドの X と Z）と向き（北から時計回りの度）。Player の Attribute
 Minimap.POSITION_ATTRIBUTE = "MinimapPosition"
 Minimap.FACING_ATTRIBUTE = "MinimapFacing"
+-- 窓口の SetChumoku が決める、見ている味方部隊の部隊 ID（確認用）。Player の Attribute で、あればカメラの向きより先に使う
+Minimap.CHUMOKU_ATTRIBUTE = "MinimapChumoku"
 
 -- 範囲の大きさ sizeX・sizeZ（スタッド）を一辺 mapSize（ピクセル）の地図に収める縮尺（1 スタッドあたりのピクセル）
 function Minimap.scaleOf(sizeX: number, sizeZ: number, mapSize: number): number
@@ -71,6 +96,93 @@ function Minimap.facingOf(lookX: number, lookZ: number): number
 	end
 	local degrees = math.deg(math.atan2(lookX, -lookZ))
 	return degrees % 360
+end
+
+-- カメラの水平の向き (lookX, lookZ) と、カメラの位置 (eyeX, eyeZ) から点 (x, z) への向きの差（度）。
+-- 点がカメラの位置と重なれば 0
+local function angleTo(eyeX: number, eyeZ: number, lookX: number, lookZ: number, x: number, z: number): number
+	local dx, dz = x - eyeX, z - eyeZ
+	local distance = math.sqrt(dx * dx + dz * dz)
+	local lookLength = math.sqrt(lookX * lookX + lookZ * lookZ)
+	if distance < 1e-6 or lookLength < 1e-6 then
+		return 0
+	end
+	local cos = (dx * lookX + dz * lookZ) / (distance * lookLength)
+	return math.deg(math.acos(math.clamp(cos, -1, 1)))
+end
+
+-- 見ている味方部隊の候補。カメラの位置 (eyeX, eyeZ) から、カメラの水平の向き (lookX, lookZ) の ChumokuAngle 度以内の部隊のうち、
+-- 向きの差が一番小さい部隊（同じなら部隊 ID の順）。無いか、カメラが真下を向いて水平の向きが無ければ nil
+function Minimap.chumokuKohoOf(
+	kohoList: { ChumokuKoho },
+	eyeX: number,
+	eyeZ: number,
+	lookX: number,
+	lookZ: number,
+	params: Params?
+): string?
+	local p = params or Config.Minimap
+	if math.sqrt(lookX * lookX + lookZ * lookZ) < 1e-3 then
+		return nil
+	end
+	local best: ChumokuKoho? = nil
+	local bestAngle = math.huge
+	for _, koho in kohoList do
+		local angle = angleTo(eyeX, eyeZ, lookX, lookZ, koho.x, koho.z)
+		if angle <= p.ChumokuAngle then
+			local current = best
+			if current == nil or angle < bestAngle or (angle == bestAngle and koho.id < current.id) then
+				best = koho
+				bestAngle = angle
+			end
+		end
+	end
+	return if best then best.id else nil
+end
+
+-- (x, z) に一番近い部隊（同じなら部隊 ID の順）。部隊が無ければ nil
+function Minimap.nearestOf(kohoList: { ChumokuKoho }, x: number, z: number): string?
+	local nearest: ChumokuKoho? = nil
+	local nearestDistance = math.huge
+	for _, koho in kohoList do
+		local dx, dz = koho.x - x, koho.z - z
+		local distance = dx * dx + dz * dz
+		local current = nearest
+		if current == nil or distance < nearestDistance or (distance == nearestDistance and koho.id < current.id) then
+			nearest = koho
+			nearestDistance = distance
+		end
+	end
+	return if nearest then nearest.id else nil
+end
+
+-- 見ている味方部隊を決め直す。koho はカメラの向きの角度の中の候補（chumokuKohoOf。無ければ nil）、nearest は自分に一番近い
+-- 味方部隊（nearestOf）、alive は今いる味方部隊の ID、now は今の時刻（秒）。
+-- まだ選んでいないか、今の部隊がいなくなったら、すぐ候補へ（候補が無ければ一番近い部隊へ）移る。
+-- 候補が無い間は今の部隊のまま。候補が今の部隊と違えば、同じ候補が ChumokuDelay 秒続いてから切り替える。引数の表は書き換えない
+function Minimap.nextChumoku(
+	state: Chumoku,
+	koho: string?,
+	nearest: string?,
+	alive: { [string]: boolean },
+	now: number,
+	params: Params?
+): Chumoku
+	local p = params or Config.Minimap
+	local current = state.current
+	if current == nil or not alive[current] then
+		return { current = koho or nearest, pending = nil, since = now }
+	end
+	if koho == nil or koho == current then
+		return { current = current, pending = nil, since = now }
+	end
+	if state.pending ~= koho then
+		return { current = current, pending = koho, since = now }
+	end
+	if now - state.since >= p.ChumokuDelay then
+		return { current = koho, pending = nil, since = now }
+	end
+	return { current = current, pending = koho, since = state.since }
 end
 
 return Minimap
