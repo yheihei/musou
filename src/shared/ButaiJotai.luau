@@ -11,7 +11,7 @@
 --   交戦を終えたら基準を捨てる（苦戦も解ける）。交戦の途中で補充されて兵数が割合を超えたときも苦戦を解く
 -- - 交戦が終わってから KosenOwariTime 秒は、詳細に「交戦終了」の札を出す（交戦をまた始めたら出さない）。
 --   苦戦の札は交戦終了の札より先に出す
--- - 表示名は、率いる上忍がいれば「{上忍の名前}隊」、伏兵部隊は「伏兵隊」、拠点の守備の部隊は「{拠点の名前}守備隊」、
+-- - 表示名は、率いる上忍がいれば「{上忍の名前}の部隊」、伏兵部隊は「伏兵部隊」、拠点の守備の部隊は「{拠点の名前}の守備」、
 --   どれでもなければ部隊 ID。部隊を足したときに決め、率いる上忍が倒れても変えない
 -- - 詳細は4行。部隊名と札、状態（進軍は行き先、迎え撃ちは相手、交戦は相手、待機は理由）、兵数（交戦中は交戦を始めたときの
 --   兵数からの変化と相手の兵数）、士気と率いる上忍の体力（上限の JoninHealthLow 以下なら「低下」を添える）
@@ -135,11 +135,11 @@ end
 -- 部隊の表示名。joninName は率いる上忍の名前、fukuhei は伏兵部隊か、shubiKyoten は拠点の守備の部隊ならその拠点の名前
 function ButaiJotai.nameOf(id: string, joninName: string?, fukuhei: boolean, shubiKyoten: string?): string
 	if joninName then
-		return `{joninName}隊`
+		return `{joninName}の部隊`
 	elseif fukuhei then
-		return "伏兵隊"
+		return "伏兵部隊"
 	elseif shubiKyoten then
-		return `{shubiKyoten}守備隊`
+		return `{shubiKyoten}の守備`
 	end
 	return id
 end

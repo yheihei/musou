@@ -64,7 +64,7 @@ export type AddSpec = {
 	kyoten: string?,
 	-- 潜んでいる伏兵部隊として足すか
 	fukuhei: boolean?,
-	-- 拠点 kyoten の守備の部隊か（表示名を「{拠点の名前}守備隊」にする。率いる上忍がいれば上忍の名前が先）
+	-- 拠点 kyoten の守備の部隊か（表示名を「{拠点の名前}の守備」にする。率いる上忍がいれば上忍の名前が先）
 	shubi: boolean?,
 }
 

@@ -8,7 +8,7 @@ local test, expect = testkit.test, testkit.expect
 -- 詳細に出す部隊の様子。over で一部を書き換える
 local function input(over: { [string]: any }): ButaiJotai.ShosaiInput
 	local base: { [string]: any } = {
-		name = "試験の上忍3隊",
+		name = "試験の上忍3の部隊",
 		jotai = "Taiki",
 		junban = false,
 		fukuhei = false,
@@ -134,11 +134,11 @@ test("上忍の体力が上限の JoninHealthLow 以下なら低下", function()
 end)
 
 test("表示名は、上忍・伏兵・拠点の守備・部隊 ID の順に決める", function()
-	expect(ButaiJotai.nameOf("Mikata1", "試験の上忍3", false, nil)).toBe("試験の上忍3隊")
+	expect(ButaiJotai.nameOf("Mikata1", "試験の上忍3", false, nil)).toBe("試験の上忍3の部隊")
 	-- 上忍のいる守備の部隊は上忍の名前
-	expect(ButaiJotai.nameOf("Teki2", "試験の上忍2", false, "峠のふもと")).toBe("試験の上忍2隊")
-	expect(ButaiJotai.nameOf("Fukuhei1", nil, true, nil)).toBe("伏兵隊")
-	expect(ButaiJotai.nameOf("Mikata2", nil, false, "伊賀の本陣")).toBe("伊賀の本陣守備隊")
+	expect(ButaiJotai.nameOf("Teki2", "試験の上忍2", false, "峠のふもと")).toBe("試験の上忍2の部隊")
+	expect(ButaiJotai.nameOf("Fukuhei1", nil, true, nil)).toBe("伏兵部隊")
+	expect(ButaiJotai.nameOf("Mikata2", nil, false, "伊賀の本陣")).toBe("伊賀の本陣の守備")
 	expect(ButaiJotai.nameOf("Tsuika1", nil, false, nil)).toBe("Tsuika1")
 end)
 
@@ -147,8 +147,9 @@ test("詳細の進軍は行き先、迎え撃ちは相手、目的地の名前�
 	expect(shingun.jotai).toBe("進軍 → 峠のふもと")
 	expect(shingun.heisu).toBe("兵 28")
 	expect(shingun.fuda).toBe(nil)
-	local geigeki = ButaiJotai.shosaiOf(input({ jotai = "Shingun", ikisaki = "試験の上忍1隊", geigeki = true }))
-	expect(geigeki.jotai).toBe("迎撃 → 試験の上忍1隊")
+	local geigeki =
+		ButaiJotai.shosaiOf(input({ jotai = "Shingun", ikisaki = "試験の上忍1の部隊", geigeki = true }))
+	expect(geigeki.jotai).toBe("迎撃 → 試験の上忍1の部隊")
 	expect(ButaiJotai.shosaiOf(input({ jotai = "Shingun" })).jotai).toBe("進軍")
 end)
 
@@ -157,12 +158,12 @@ test(
 	function()
 		local shosai = ButaiJotai.shosaiOf(input({
 			jotai = "Kosen",
-			aite = "試験の上忍1隊",
+			aite = "試験の上忍1の部隊",
 			aiteHeisu = 25,
 			heisu = 18,
 			kijun = 30,
 		}))
-		expect(shosai.jotai).toBe("交戦 vs 試験の上忍1隊")
+		expect(shosai.jotai).toBe("交戦 vs 試験の上忍1の部隊")
 		expect(shosai.heisu).toBe("兵 30→18  敵兵 25")
 		expect(shosai.fuda).toBe(nil)
 	end
