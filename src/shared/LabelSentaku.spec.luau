@@ -192,32 +192,60 @@ test(
 )
 
 test(
-	"今使える秘計の地点（持ち込んでまだ使っておらず、対象になる距離の内）は、注目の拠点より先に置く",
+	"注目の拠点は、今使える秘計の地点（持ち込んでまだ使っておらず、対象になる距離の内）より先に置く",
 	function()
-		local state = LabelSentaku.newState()
-		local function view(usable: boolean): { Candidate }
+		-- 大火計地域の名札。y が 330 なら、奥の注目の拠点の名札と重なる
+		local function view(usable: boolean, y: number): { Candidate }
 			return {
-				-- 大火計地域の名札が、奥の注目の拠点の名札と重なる
 				candidate(
 					"Daikakei",
 					"D1",
-					{ distance = 40, usable = usable, x = 640, y = 330, width = LABEL_WIDTH, height = LABEL_HEIGHT }
+					{ distance = 40, usable = usable, x = 640, y = y, width = LABEL_WIDTH, height = LABEL_HEIGHT }
 				),
 				kyoten("Fumoto", { distance = 500, angle = 1, x = 640, y = 300 }),
 			}
 		end
-		choose(view(false), state, 0)
-		local plain = choose(view(false), state, 0.4)
-		expect(keysOf(plain)).toEqual({ "Kyoten/Fumoto" })
-		local other = LabelSentaku.newState()
-		choose(view(true), other, 0)
-		local usable = choose(view(true), other, 0.4)
-		expect(keysOf(usable)).toEqual({ "Daikakei/D1" })
-		expect(reasonsOf(usable)["Daikakei/D1"]).toBe("Usable")
-		expect(usable.focus).toBe("Kyoten/Fumoto")
+		-- 注目が決まるまで（向きを止めて 0.3 秒）は今使える秘計の地点を出し、注目が決まったら重なる地点の名札を消す
+		local state = LabelSentaku.newState()
+		local before = choose(view(true, 330), state, 0)
+		expect(keysOf(before)).toEqual({ "Daikakei/D1" })
+		expect(reasonsOf(before)["Daikakei/D1"]).toBe("Usable")
+		local overlapped = choose(view(true, 330), state, 0.4)
+		expect(keysOf(overlapped)).toEqual({ "Kyoten/Fumoto" })
+		expect(reasonsOf(overlapped)["Kyoten/Fumoto"]).toBe("Focus")
+		expect(overlapped.focus).toBe("Kyoten/Fumoto")
+		-- 重ならなければ両方を、注目の拠点を先にして出す
+		local apart = LabelSentaku.newState()
+		choose(view(true, 500), apart, 0)
+		local both = choose(view(true, 500), apart, 0.4)
+		expect(keysOf(both)).toEqual({ "Kyoten/Fumoto", "Daikakei/D1" })
+		expect(reasonsOf(both)).toEqual({ ["Kyoten/Fumoto"] = "Focus", ["Daikakei/D1"] = "Usable" })
 		-- 拠点に usable を付けても、今使える秘計の地点にはしない
 		local kyotenOnly = choose({ kyoten("A", { distance = 50, usable = true }) }, LabelSentaku.newState(), 0)
 		expect(reasonsOf(kyotenOnly)["Kyoten/A"]).toBe("Near")
+	end
+)
+
+test(
+	"件数の上限では、中にいる拠点と注目の拠点を、今使える秘計の地点と近くのものより先に残す",
+	function()
+		local state = LabelSentaku.newState()
+		local view = {
+			kyoten("Naka", { distance = 30, inside = true, x = 300, y = 200 }),
+			kyoten("Chumoku", { distance = 600, angle = 2, x = 640, y = 200 }),
+			candidate("Rakuseki", "R1", { distance = 50, usable = true, x = 980, y = 200 }),
+			candidate("Daikakei", "D1", { distance = 20, usable = true, x = 300, y = 500 }),
+			kyoten("Chikaku", { distance = 60, x = 980, y = 500 }),
+		}
+		-- 注目が決まる前は、中にいる拠点と今使える秘計の地点2つで上限になる
+		expect(keysOf(choose(view, state, 0))).toEqual({ "Kyoten/Naka", "Daikakei/D1", "Rakuseki/R1" })
+		local settled = choose(view, state, 0.4)
+		expect(keysOf(settled)).toEqual({ "Kyoten/Naka", "Kyoten/Chumoku", "Daikakei/D1" })
+		expect(reasonsOf(settled)).toEqual({
+			["Kyoten/Naka"] = "Inside",
+			["Kyoten/Chumoku"] = "Focus",
+			["Daikakei/D1"] = "Usable",
+		})
 	end
 )
 

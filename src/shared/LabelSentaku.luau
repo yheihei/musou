@@ -6,14 +6,15 @@
 -- 選び方（choose）
 -- - 候補は、カメラの前にあり、名札の中心が画面の中にあるもののうち、次のどれか
 --   - 中にいる拠点。プレイヤーが範囲の中にいる拠点（敵軍の拠点なら攻略中、味方軍の拠点なら守っている最中）
---   - 今使える秘計の地点。その地点を対象にする秘計を持ち込んでまだ使っておらず、地点が秘計の対象になる距離
---     （Hikei 節の TargetRange）の内にある落石地点と大火計地域（usable）
 --   - 注目の拠点。カメラの水平の向きから左右 FocusAngle 度以内にある拠点のうち、プレイヤーから一番近いもの
 --     （中にいる拠点は除く）。NearDistance より遠い拠点が候補になるのは、注目の拠点のときだけ（いつも1つまで）
+--   - 今使える秘計の地点。その地点を対象にする秘計を持ち込んでまだ使っておらず、地点が秘計の対象になる距離
+--     （Hikei 節の TargetRange）の内にある落石地点と大火計地域（usable）
 --   - 近くのもの。プレイヤーから NearDistance 以内の拠点と秘計の地点（大火計地域は範囲の縁までの距離）
--- - 中にいる拠点、今使える秘計の地点、注目の拠点、近くのもの（近い順）の順に置き、置いた名札と画面の上で重なる名札は
---   出さない。出すのは拠点と秘計の地点の合計で MaxCount まで。注目の拠点を近くのものより先にするのは、わざわざ向いた拠点の
---   名札が、件数と重なりで近くの名札に押し出されないように（行き先が分からなくならないように）
+-- - 中にいる拠点、注目の拠点、今使える秘計の地点、近くのもの（近い順）の順に置き、置いた名札と画面の上で重なる名札は
+--   出さない。出すのは拠点と秘計の地点の合計で MaxCount まで。注目の拠点を今使える秘計の地点と近くのものより先にするのは、
+--   わざわざ向いた攻略先の名札が、秘計を使えるだけの地点や近くの名札に、件数と重なりで押し出されないように
+--   （行き先が分からなくならないように。#180 の PM判断 10/19）
 -- - カメラの小さな動きで点滅させないよう、切り替えに猶予を置く
 --   - 出している名札は、距離が NearDistance + NearMargin まで、中心が画面の中にある間は候補に残す。
 --     新しく出す名札は、中心が画面の縁から ScreenMargin 内側にあるときだけ出す
@@ -39,8 +40,8 @@ export type Params = Config.LabelSentakuSection
 -- 名札の種類。拠点・落石地点・大火計地域
 export type Kind = "Kyoten" | "Rakuseki" | "Daikakei"
 
--- 名札を出す理由。中にいる拠点・今使える秘計の地点・注目の拠点・近くのもの・出す理由が無くなった後の猶予
-export type Reason = "Inside" | "Usable" | "Focus" | "Near" | "Hold"
+-- 名札を出す理由。中にいる拠点・注目の拠点・今使える秘計の地点・近くのもの・出す理由が無くなった後の猶予
+export type Reason = "Inside" | "Focus" | "Usable" | "Near" | "Hold"
 
 -- 名札の候補1つ。位置と大きさは画面のピクセル（左上が 0, 0）
 export type Candidate = {
@@ -110,7 +111,7 @@ LabelSentaku.RESULT_ATTRIBUTE = "LabelSentaku"
 LabelSentaku.FOCUS_ATTRIBUTE = "LabelSentakuFocus"
 
 -- 理由ごとの優先（小さいほど先に置く）
-local TIER: { [Reason]: number } = { Inside = 1, Usable = 2, Focus = 3, Near = 4, Hold = 5 }
+local TIER: { [Reason]: number } = { Inside = 1, Focus = 2, Usable = 3, Near = 4, Hold = 5 }
 
 -- 所属の軍の書き方
 local GUN_NAMES: { [Gun.Gun]: string } = {
@@ -305,10 +306,10 @@ function LabelSentaku.choose(
 		local reason: Reason? = nil
 		if candidate.kind == "Kyoten" and candidate.inside then
 			reason = "Inside"
-		elseif candidate.kind ~= "Kyoten" and candidate.usable then
-			reason = "Usable"
 		elseif key == state.focus then
 			reason = "Focus"
+		elseif candidate.kind ~= "Kyoten" and candidate.usable then
+			reason = "Usable"
 		elseif candidate.distance <= p.NearDistance + (if state.shown[key] then p.NearMargin else 0) then
 			reason = "Near"
 		end
