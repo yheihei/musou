@@ -77,10 +77,10 @@ local KOTEI_PADDING_X = 8
 local KOTEI_PADDING_Y = 5
 local KOTEI_TITLE_HEIGHT = 22
 local KOTEI_DETAIL_HEIGHT = 18
--- 省スペース版の固定札（#180 の PM判断 10/20。通常の固定札を置けない画面だけで使う）の大きさと余白と行の高さ。2行と文は
--- 通常の固定札と同じ。1行目は KOTEI_COMPACT_TITLE_TEXT から Ui.TextSize.Small まで、2行目は Ui.TextSize.Small で出し、
--- 読める下限で止めた倍率で縮めても 12 ピクセルを下回らない。大きさを変えたら TouchLayout の KOTEI_COMPACT_WIDTH・
--- KOTEI_COMPACT_HEIGHT も直す
+-- 省スペース版の固定札（#180 の PM判断 10/20。通常の固定札を置けない画面だけで使う）の大きさと余白と行の高さと、1行目の
+-- 文字の上限。2行と文と2行目の文字の上限（Ui.TextSize.Small）は通常の固定札と同じで、どの拠点の文も上限の大きさで収まる
+-- （読める下限で止めた倍率で縮めて 12 ピクセル。2行目の一番長い「味方軍 耐久 30/30 孤立」で 10/20 に Studio で確かめた）。
+-- 大きさを変えたら TouchLayout の KOTEI_COMPACT_WIDTH・KOTEI_COMPACT_HEIGHT も直す
 local KOTEI_COMPACT_WIDTH = 132
 local KOTEI_COMPACT_HEIGHT = 38
 local KOTEI_COMPACT_PADDING_X = 4
@@ -118,9 +118,8 @@ type Kotei = {
 	scaler: UIScale,
 	title: TextLabel,
 	detail: TextLabel,
-	-- 1行目と2行目の文字の大きさの上限と下限
+	-- 1行目の文字の大きさの上限と下限
 	titleSize: UITextSizeConstraint,
-	detailSize: UITextSizeConstraint,
 	stroke: UIStroke,
 	-- 省スペース版の形にしているか
 	compact: boolean,
@@ -219,7 +218,7 @@ local function newKotei(): Kotei
 		UDim2.new(1, -KOTEI_PADDING_X * 2, 0, KOTEI_TITLE_HEIGHT),
 		Ui.TextSize.Body
 	)
-	local detail, detailSize = textRow(
+	local detail = textRow(
 		"Detail",
 		UDim2.fromOffset(KOTEI_PADDING_X, KOTEI_PADDING_Y + KOTEI_TITLE_HEIGHT),
 		UDim2.new(1, -KOTEI_PADDING_X * 2, 0, KOTEI_DETAIL_HEIGHT),
@@ -248,14 +247,13 @@ local function newKotei(): Kotei
 		title = title,
 		detail = detail,
 		titleSize = titleSize,
-		detailSize = detailSize,
 		stroke = stroke,
 		compact = false,
 	}
 end
 
--- 固定札の形を、通常の固定札か省スペース版にする（変わるときだけ書く）。大きさ・内側の余白・行の高さ・文字の大きさの
--- 上限と下限を変え、文と縁の色はそのまま。省スペース版の文字は Ui.TextSize.Small より小さくしない
+-- 固定札の形を、通常の固定札か省スペース版にする（変わるときだけ書く）。大きさ・内側の余白・行の高さと1行目の文字の上限を
+-- 変え、文と縁の色と文字の下限はそのまま（下限を上げると、タッチの配置の UIScale で縮めたときに収まりの判定が崩れる）
 local function setKoteiForm(compact: boolean)
 	if kotei.compact == compact then
 		return
@@ -267,16 +265,12 @@ local function setKoteiForm(compact: boolean)
 	local paddingY = if compact then KOTEI_COMPACT_PADDING_Y else KOTEI_PADDING_Y
 	local titleHeight = if compact then KOTEI_COMPACT_TITLE_HEIGHT else KOTEI_TITLE_HEIGHT
 	local detailHeight = if compact then KOTEI_COMPACT_DETAIL_HEIGHT else KOTEI_DETAIL_HEIGHT
-	local minTextSize = if compact then Ui.TextSize.Small else Config.SmallScreen.MinTextSize
 	kotei.panel.Size = UDim2.fromOffset(width, height)
 	kotei.title.Position = UDim2.fromOffset(paddingX, paddingY)
 	kotei.title.Size = UDim2.new(1, -paddingX * 2, 0, titleHeight)
 	kotei.detail.Position = UDim2.fromOffset(paddingX, paddingY + titleHeight)
 	kotei.detail.Size = UDim2.new(1, -paddingX * 2, 0, detailHeight)
-	-- 上限を先に書く（下限が上限を超える間を作らない）
 	kotei.titleSize.MaxTextSize = if compact then KOTEI_COMPACT_TITLE_TEXT else Ui.TextSize.Body
-	kotei.titleSize.MinTextSize = minTextSize
-	kotei.detailSize.MinTextSize = minTextSize
 end
 
 -- 名札の文と大きさを変える（変わったときだけ書く）。detail が nil なら1行目だけにする
