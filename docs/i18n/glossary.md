@@ -5,6 +5,8 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 同じ日の PM判断（対訳差分）で、再出撃と再出撃の保護の訳も仮採用した。
 `2787d49`（#180）で名札に出るようになった落石地点と大火計地域は、仮採用でない訳案として足した。
 `3b1f015`（#119）でミニマップの部隊の詳細に出るようになった交戦・守備・伏兵部隊も、同じく訳案として足した。
+PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮採用した（ミニマップの札・名札の2行目・伊賀1・敗北確認の名前。README の「はみ出しの推定と対処案」）。
+この表の用語の訳（交戦の Engagement など）と状態は変えず、交戦の英訳案の括弧の中（交戦終了の札）と、軍・交戦・孤立の備考を直した。
 仮採用は確定ではない。
 実画面で分かりにくければ見直す。
 画面ごとの表の英訳案は、この表の訳と下の書き方の決まりで書いている。
@@ -101,21 +103,21 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 
 | 用語 | 識別子 | 英訳案 | 文の中 | 状態 | 見直すときの候補 | 備考 |
 |---|---|---|---|---|---|---|
-| 軍 | `Gun` | Forces（味方軍 Allied Forces、敵軍 Enemy Forces） | forces | 訳案 |  | 士気のゲージは Allied Morale と Enemy Morale、勝敗の理由は味方軍を our、敵軍を enemy と書いた |
+| 軍 | `Gun` | Forces（味方軍 Allied Forces、敵軍 Enemy Forces） | forces | 訳案 |  | 士気のゲージは Allied Morale と Enemy Morale、勝敗の理由は味方軍を our、敵軍を enemy と書いた、名札の2行目（hud.md の `Label.Kyoten.Detail.*`）は Forces を省いて Allied・Enemy にした（PM判断 2026-10-19 09:45 で仮採用） |
 | 首領 | `Shuryo` | Commander | commander | 仮採用（PM判断 2026-10-18） | Warlord | Leader はリーダーと重なる |
 | 上忍 | `Jonin` | Jonin | Jonin | 仮採用（PM判断 2026-10-18） | Officer | Officer は `CONTEXT.md` の Avoid にある、複数でも Jonin |
 | 下忍 | `Genin` | Genin | Genin | 仮採用（PM判断 2026-10-18） | Grunt | 今の画面には出ない、Soldier は Avoid にある |
 | 部隊 | `Butai` | Unit | unit | 訳案 |  | Squad は Avoid にある |
 | 兵数 | `Heisu` | Troops | troops | 仮採用（PM判断 2026-10-18） |  | 画面には数だけが出る（伏兵の札） |
 | 士気 | `Shiki` | Morale | morale | 訳案 |  |  |
-| 交戦 | `Kosen` | Engagement（交戦中は Engaged、交戦終了は Disengaged） | engagement・engaged | 訳案 |  | ミニマップの部隊の詳細（hud.md の `Minimap.Shosai.*`。`3b1f015`）、衝突・乱戦は Avoid（日本語の用語として） |
+| 交戦 | `Kosen` | Engagement（交戦中は Engaged、交戦終了の札は Ended） | engagement・engaged | 訳案 |  | ミニマップの部隊の詳細（hud.md の `Minimap.Shosai.*`。`3b1f015`）、衝突・乱戦は Avoid（日本語の用語として）、交戦終了の札の Ended は PM判断（2026-10-19 09:45）で仮採用した短い案（前の案の Disengaged は札の 64px に収まらない見込み） |
 | 拠点 | `Kyoten` | Base | base | 訳案 |  |  |
 | 本陣 | `Honjin` | Main Camp | main camp | 訳案 |  | HQ は Avoid にある、ミニマップの字は M |
 | 耐久 | `Taikyu` | Durability | durability | 訳案 |  | キャラクターの体力（HP）と分ける |
 | 制圧と陥落 | `Seiatsu`・`Kanraku` | Capture と Fall | capture・fall | 訳案 |  |  |
 | 守備 | `Shubi` | Garrison | garrison | 訳案 |  | ミニマップの部隊の詳細の部隊名「{拠点の名前}の守備」（hud.md の `Minimap.Shosai.ButaiName.Shubi`） |
 | 兵站線 | `Heitansen` | Supply Line | supply line | 訳案 |  |  |
-| 孤立 | `Koritsu` | Isolated | isolated | 訳案 |  | ミニマップの字は I |
+| 孤立 | `Koritsu` | Isolated | isolated | 訳案 |  | ミニマップの字は I、名札の2行目（hud.md の `Label.Kyoten.Detail.*`）でも、色だけにせず Isolated と書く（PM判断 2026-10-19 09:45） |
 | 救援 | `Kyuen` | Relief | relief | 仮採用（PM判断 2026-10-18） | Rescue | 系統の見出しの「救援で上がる」に出る |
 | 救援数 | `Kyuensu` | Relief KOs | relief KOs | 仮採用（PM判断 2026-10-18） | Rescues | 救った人数ではなく救援中の撃破数（上の「救援数の意味」）、Rescues は救った人数に読める |
 | 兵力 | `Heiryoku` | Reserves | reserves | 仮採用（PM判断 2026-10-18） | Reinforcements | Lives は Avoid の残機・ライフに当たる、Reinforcements は戦況の 120px に収まらない（約161px） |
