@@ -4,6 +4,7 @@
 PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を仮採用した（特技と特技ツリーを分けて数えた）。
 同じ日の PM判断（対訳差分）で、再出撃と再出撃の保護の訳も仮採用した。
 `2787d49`（#180）で名札に出るようになった落石地点と大火計地域は、仮採用でない訳案として足した。
+`3b1f015`（#119）でミニマップの部隊の詳細に出るようになった交戦・守備・伏兵部隊も、同じく訳案として足した。
 仮採用は確定ではない。
 実画面で分かりにくければ見直す。
 画面ごとの表の英訳案は、この表の訳と下の書き方の決まりで書いている。
@@ -107,10 +108,12 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 | 部隊 | `Butai` | Unit | unit | 訳案 |  | Squad は Avoid にある |
 | 兵数 | `Heisu` | Troops | troops | 仮採用（PM判断 2026-10-18） |  | 画面には数だけが出る（伏兵の札） |
 | 士気 | `Shiki` | Morale | morale | 訳案 |  |  |
+| 交戦 | `Kosen` | Engagement（交戦中は Engaged、交戦終了は Disengaged） | engagement・engaged | 訳案 |  | ミニマップの部隊の詳細（hud.md の `Minimap.Shosai.*`。`3b1f015`）、衝突・乱戦は Avoid（日本語の用語として） |
 | 拠点 | `Kyoten` | Base | base | 訳案 |  |  |
 | 本陣 | `Honjin` | Main Camp | main camp | 訳案 |  | HQ は Avoid にある、ミニマップの字は M |
 | 耐久 | `Taikyu` | Durability | durability | 訳案 |  | キャラクターの体力（HP）と分ける |
 | 制圧と陥落 | `Seiatsu`・`Kanraku` | Capture と Fall | capture・fall | 訳案 |  |  |
+| 守備 | `Shubi` | Garrison | garrison | 訳案 |  | ミニマップの部隊の詳細の部隊名「{拠点の名前}守備隊」（hud.md の `Minimap.Shosai.ButaiName.Shubi`）、表示名の守備隊は Avoid（日本語の用語として）にある語 |
 | 兵站線 | `Heitansen` | Supply Line | supply line | 訳案 |  |  |
 | 孤立 | `Koritsu` | Isolated | isolated | 訳案 |  | ミニマップの字は I |
 | 救援 | `Kyuen` | Relief | relief | 仮採用（PM判断 2026-10-18） | Rescue | 系統の見出しの「救援で上がる」に出る |
@@ -144,6 +147,7 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 | 動揺 | `Doyo` | Shaken | Shaken | 訳案 |  | 大喝の説明と頭上の札、状態の名前なので文の中でも大文字 |
 | 落石地点 | `RakusekiChiten` | Rockfall Point | Rockfall point | 訳案 |  | 名札の1行目（hud.md の `Label.Rakuseki.Title`）、落石は秘計の名前の Rockfall、地点は秘計の説明の「決められた地点」（set point）と同じ Point、落石ポイントは Avoid（日本語の用語として） |
 | 大火計地域 | `DaikakeiChiiki` | Great Fire Area | Great Fire area | 訳案 |  | 名札の1行目（hud.md の `Label.Daikakei.Title`）、大火計は秘計の名前の Great Fire、地域は秘計の説明の「決められた地域」（set area）と同じ Area、火計エリアは Avoid（日本語の用語として） |
+| 伏兵部隊 | `Fukuhei` | Ambush Unit | ambush unit | 訳案 |  | ミニマップの部隊の詳細の部隊名「伏兵隊」（hud.md の `Minimap.Shosai.ButaiName.Fukuhei`）、伏兵は秘計の名前の Ambush、表示名の伏兵隊は Avoid（日本語の用語として）にある語 |
 
 ## 進行
 
