@@ -74,8 +74,10 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 ### 見ている味方部隊の詳細
 
 #119 の `3b1f015` で、見ている味方部隊1つの詳細を、ミニマップの下（タッチの配置ではミニマップの左）に4行で出すようになった。
+`7316576` から、PC の窓でも、ほかの部品（右下の秘計の枚・撃破数、左下の台詞など）と重なって詳細を置けない窓では出さない（秘計を持ち込んでいれば高さ 536 ピクセルより低い窓など）。
 文は共有のモジュール `ButaiJotai.luau` にあり、`MinimapController.luau` が出す。
-出典は `3b1f015` の時点の行である。
+出典は `3b1f015` の時点の行である（`6632970` では「出すのは」の行がずれた。README の「差分の追跡」）。
+部隊名の3行（`Minimap.Shosai.ButaiName.*`）の日本語は、`87339fe` で用語集の避ける語（隊・守備隊・伏兵隊）を使わない形に直した後の文である（出典の行は変わらない。README の「差分の追跡」）。
 
 1行目は部隊名と札（苦戦・交戦終了）、2行目は状態と行き先か交戦の相手、3行目は兵数、4行目は士気と率いる上忍の体力である。
 部隊名は、交戦の相手の `{aite}` と、迎え撃つ相手の `{ikisaki}` にも入る。
@@ -89,6 +91,7 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 タッチの配置では詳細を枠ごと縮める（`UIScale`）ので、同じ見積もりになる。
 部隊名と拠点の名前の入る文は、今の英訳案で一番長い名前で数えた。
 拠点は Foot of the Pass、部隊は Foot of the Pass Garrison と Test Jonin 1's Unit である。
+日本語は、拠点は峠のふもと、部隊は峠のふもとの守備と、一番長い試験の上忍1の部隊で数えた。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -97,11 +100,11 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 | `Minimap.Shosai.ButaiName.Shubi` | 詳細の1行目の部隊名（拠点の守備の部隊） | {kyoten}の守備 | {kyoten} Garrison | `{kyoten}` 守備する拠点の名前（names.md の `Kyoten.*.Name`。名前の無い拠点は拠点 ID の識別子） | `src/shared/ButaiJotai.luau:142`（出すのは `src/client/Controllers/MinimapController.luau:798`） | 訳案 | 守備は Garrison（glossary.md の守備）、はみ出し注意（推定。約188px、札を出す間は約120px・14px の太字で末尾を切る、Foot of the Pass で英語は約185px、日本語は約112px で札を出す間は9割を超える） |
 | `Minimap.Shosai.Fuda.Kusen` | 詳細の1行目の札（苦戦） | 苦戦 | At risk | なし | `src/shared/ButaiJotai.luau:78`（出すのは `src/client/Controllers/MinimapController.luau:801`） | 訳案 | 交戦中に兵数が交戦を始めたときの半分（KusenRate）以下になった部隊、PM判断（2026-10-19 09:45）で仮採用した短い案、判定は敵との優劣ではないので Losing は採らない、札だけでなく、3行目の兵数の変化（`Minimap.Shosai.Heisu.Kosen` の {kijun}→{heisu}）とミニマップの苦戦の印「!」と合わせて意味を伝える、英語は約47px で札に収まる見込み（推定。札 64px・14px の太字で縮めない。前の案の Struggling は約74px で札を超える見込みだった）、日本語は約28px |
 | `Minimap.Shosai.Fuda.Owari` | 詳細の1行目の札（交戦終了） | 交戦終了 | Ended | なし | `src/shared/ButaiJotai.luau:79`（出すのは `src/client/Controllers/MinimapController.luau:801`） | 訳案 | 交戦が終わってから KosenOwariTime 秒だけ出す、交戦は glossary.md の交戦、PM判断（2026-10-19 09:45）で仮採用した短い案、2行目が Engaged vs … から進軍か待機に替わることと合わせて、交戦が終わったことを伝える、英語は約47px で札に収まる見込み（推定。札 64px・14px の太字で縮めない。前の案の Disengaged は約87px で札を超える見込みだった）、日本語は約56px |
-| `Minimap.Shosai.Jotai.Kosen` | 詳細の2行目（交戦） | 交戦 vs {aite} | Engaged vs {aite} | `{aite}` 交戦の相手の部隊名（`Minimap.Shosai.ButaiName.*`。分からなければ `Minimap.Shosai.Jotai.AiteFallback`） | `src/shared/ButaiJotai.luau:155`（出すのは `src/client/Controllers/MinimapController.luau:805`） | 訳案 | はみ出し注意（推定。約188px・14px で末尾を切る、相手が Foot of the Pass Garrison で英語は約258px、Test Jonin 1's Unit で約216px、日本語は約165px） |
+| `Minimap.Shosai.Jotai.Kosen` | 詳細の2行目（交戦） | 交戦 vs {aite} | Engaged vs {aite} | `{aite}` 交戦の相手の部隊名（`Minimap.Shosai.ButaiName.*`。分からなければ `Minimap.Shosai.Jotai.AiteFallback`） | `src/shared/ButaiJotai.luau:155`（出すのは `src/client/Controllers/MinimapController.luau:805`） | 訳案 | はみ出し注意（推定。約188px・14px で末尾を切る、相手が Foot of the Pass Garrison で英語は約258px、Test Jonin 1's Unit で約216px、日本語は試験の上忍1の部隊で約174px で9割を超え、峠のふもとの守備で約165px） |
 | `Minimap.Shosai.Jotai.AiteFallback` | 詳細の2行目の `{aite}` | 敵の部隊 | enemy unit | なし | `src/shared/ButaiJotai.luau:155` | 訳案 | 交戦の相手の部隊名が分からないときに入る（Engaged vs enemy unit は約157px） |
 | `Minimap.Shosai.Jotai.Shingun` | 詳細の2行目（進軍、行き先の名前が無い） | 進軍 | Advancing | なし | `src/shared/ButaiJotai.luau:159`（出すのは `src/client/Controllers/MinimapController.luau:805`） | 訳案 |  |
 | `Minimap.Shosai.Jotai.ShingunTo` | 詳細の2行目（進軍） | 進軍 → {ikisaki} | Advancing → {ikisaki} | `{ikisaki}` 向かっている拠点の名前（names.md の `Kyoten.*.Name`。名前の無い拠点は拠点 ID の識別子） | `src/shared/ButaiJotai.luau:161`（出すのは `src/client/Controllers/MinimapController.luau:805`） | 訳案 | はみ出し注意（推定。約188px・14px で末尾を切る、Foot of the Pass で英語は約207px、日本語は約120px） |
-| `Minimap.Shosai.Jotai.Geigeki` | 詳細の2行目（迎え撃ちに向かう進軍） | 迎撃 → {ikisaki} | Intercepting → {ikisaki} | `{ikisaki}` 迎え撃つ相手の部隊名（`Minimap.Shosai.ButaiName.*`） | `src/shared/ButaiJotai.luau:161`（出すのは `src/client/Controllers/MinimapController.luau:805`） | 訳案 | はみ出し注意（推定。約188px・14px で末尾を切る、相手が Test Jonin 1's Unit で英語は約232px、日本語は約143px） |
+| `Minimap.Shosai.Jotai.Geigeki` | 詳細の2行目（迎え撃ちに向かう進軍） | 迎撃 → {ikisaki} | Intercepting → {ikisaki} | `{ikisaki}` 迎え撃つ相手の部隊名（`Minimap.Shosai.ButaiName.*`） | `src/shared/ButaiJotai.luau:161`（出すのは `src/client/Controllers/MinimapController.luau:805`） | 訳案 | はみ出し注意（推定。約188px・14px で末尾を切る、相手が Test Jonin 1's Unit で英語は約232px、日本語も試験の上忍1の部隊で約171px で9割を超える） |
 | `Minimap.Shosai.Jotai.Taiki` | 詳細の2行目（待機） | 待機 | Holding | なし | `src/shared/ButaiJotai.luau:167`（出すのは `src/client/Controllers/MinimapController.luau:805`） | 訳案 |  |
 | `Minimap.Shosai.Jotai.TaikiSenpuku` | 詳細の2行目（潜んでいる伏兵部隊） | 待機（潜伏中） | Holding (in hiding) | なし | `src/shared/ButaiJotai.luau:163`（出すのは `src/client/Controllers/MinimapController.luau:805`） | 訳案 |  |
 | `Minimap.Shosai.Jotai.TaikiJunban` | 詳細の2行目（交戦中の敵の手前で待つ部隊） | 待機（交戦の順番待ち） | Holding (waiting to engage) | なし | `src/shared/ButaiJotai.luau:165`（出すのは `src/client/Controllers/MinimapController.luau:805`） | 訳案 | 交戦は glossary.md の交戦、ぎりぎり（推定。約188px・14px、英語は約182px、日本語は約154px） |
@@ -173,10 +176,11 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 
 拠点と、落石地点・大火計地域の上に出す名札の文（`LabelSentakuController.luau`）。
 #180 の `2787d49` で、拠点の板の文と、落石地点・大火計地域の仮の目印の文に替わった。
-文は共有のモジュール `LabelSentaku.luau` にあり、出典は `2787d49` の時点の行である。
+文は共有のモジュール `LabelSentaku.luau` にあり、出典は `2787d49` の時点の行である（`6632970` では1行後ろにずれた。README の「差分の追跡」）。
 
 名札は自分の画面にだけ出す。
-中にいる拠点・今使える秘計の地点・注目の拠点・近くのものから、合計3件までを重ならないように選ぶ。
+中にいる拠点・注目の拠点・今使える秘計の地点・近くのものの順に、合計3件までを重ならないように選ぶ。
+注目の拠点を今使える秘計の地点より先に置くのは、`f666517` からである。
 拠点の名札は、拠点の板を出している間（試験用ステージと伊賀第1ステージと伊賀1・敗北確認の3つのステージと、窓口の `ShowKyoten`）だけ出す。
 拠点の名札の1行目は拠点の名前（names.md の `Kyoten.*.Name`）で、表に行は作っていない。
 名前の無い拠点は、拠点 ID の識別子（試験用ステージの `MikataHonjin` など）をそのまま出す。
@@ -192,11 +196,14 @@ PM判断（2026-10-19 09:45）で、12px まで縮めても収まらない2行�
 同じ判断で、拠点の2行目は軍の Forces を省いて Allied・Enemy にし、秘計の地点の説明は短い案（Blocks enemy routes・Burns enemies inside）にした（仮採用）。
 耐久と上限と孤立は文で残し、孤立を色だけで示すことはしない。
 今の英訳案では、拠点の2行目は孤立したときに 12px でも収まらず、秘計の地点の説明は収まる見込みである（推定。README の「はみ出しの推定と対処案」）。
+PM判断（2026-10-19 10時）で、孤立したときだけ Isolated を別の行へ折り返す案を仮採用した（README の「PM判断（2026-10-19 10時）の仮採用」）。
+孤立していない通常時の名札は今の2行のままで、名札を約50px に高くするのは試す目安で、確定の寸法ではない。
+英語の表示はまだ無いので、実画面で測るまで、`Label.Kyoten.Detail.*` の2行のはみ出し注意（推定）は残す。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Label.Kyoten.Detail.Mikatagun` | 拠点の名札の2行目（味方軍の拠点） | 味方軍 耐久 {taikyu}/{taikyuMax} 孤立 | Allied Durability {taikyu}/{taikyuMax} Isolated | `{taikyu}` 耐久（端数は切り上げ）、`{taikyuMax}` 耐久の上限 | `src/shared/LabelSentaku.luau:117,383,385` | 訳案 | 「 孤立」は孤立したときだけ足す（英語も「 Isolated」）、軍は Forces を省いて Allied にした（PM判断 2026-10-19 09:45 で仮採用。前の案の Allied Forces Durability … は 12px でも約240px）、耐久と上限と孤立は文で残す（孤立を色だけで示さない）、はみ出し注意（推定。2行目は約154px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約192px、孤立なしは約138px で約13px に縮めて収まる、日本語は 14px で約152px） |
-| `Label.Kyoten.Detail.Tekigun` | 拠点の名札の2行目（敵軍の拠点） | 敵軍 耐久 {taikyu}/{taikyuMax} 孤立 | Enemy Durability {taikyu}/{taikyuMax} Isolated | `{taikyu}` 耐久（端数は切り上げ）、`{taikyuMax}` 耐久の上限 | `src/shared/LabelSentaku.luau:118,383,385` | 訳案 | 「 孤立」は孤立したときだけ足す（英語も「 Isolated」）、軍は Forces を省いて Enemy にした（PM判断 2026-10-19 09:45 で仮採用。前の案の Enemy Forces Durability … は 12px でも約244px）、耐久と上限と孤立は文で残す（孤立を色だけで示さない）、はみ出し注意（推定。2行目は約154px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約196px、孤立なしは約142px で約13px に縮めて収まる、日本語は 14px で約138px） |
+| `Label.Kyoten.Detail.Mikatagun` | 拠点の名札の2行目（味方軍の拠点） | 味方軍 耐久 {taikyu}/{taikyuMax} 孤立 | Allied Durability {taikyu}/{taikyuMax} Isolated | `{taikyu}` 耐久（端数は切り上げ）、`{taikyuMax}` 耐久の上限 | `src/shared/LabelSentaku.luau:117,383,385` | 訳案 | 「 孤立」は孤立したときだけ足す（英語も「 Isolated」）、軍は Forces を省いて Allied にした（PM判断 2026-10-19 09:45 で仮採用。前の案の Allied Forces Durability … は 12px でも約240px）、耐久と上限と孤立は文で残す（孤立を色だけで示さない）、孤立したときだけ Isolated を別の行へ折り返す（PM判断 2026-10-19 10時で仮採用。通常時は2行のまま、名札を約50px に高くするのは試す目安で確定の寸法ではない）、はみ出し注意（推定。実画面で測るまで残す。2行目は約154px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約192px、孤立なしは約138px で約13px に縮めて収まる、日本語は 14px で約152px） |
+| `Label.Kyoten.Detail.Tekigun` | 拠点の名札の2行目（敵軍の拠点） | 敵軍 耐久 {taikyu}/{taikyuMax} 孤立 | Enemy Durability {taikyu}/{taikyuMax} Isolated | `{taikyu}` 耐久（端数は切り上げ）、`{taikyuMax}` 耐久の上限 | `src/shared/LabelSentaku.luau:118,383,385` | 訳案 | 「 孤立」は孤立したときだけ足す（英語も「 Isolated」）、軍は Forces を省いて Enemy にした（PM判断 2026-10-19 09:45 で仮採用。前の案の Enemy Forces Durability … は 12px でも約244px）、耐久と上限と孤立は文で残す（孤立を色だけで示さない）、孤立したときだけ Isolated を別の行へ折り返す（PM判断 2026-10-19 10時で仮採用。通常時は2行のまま、名札を約50px に高くするのは試す目安で確定の寸法ではない）、はみ出し注意（推定。実画面で測るまで残す。2行目は約154px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約196px、孤立なしは約142px で約13px に縮めて収まる、日本語は 14px で約138px） |
 | `Label.Rakuseki.Title` | 落石地点の名札の1行目 | 落石地点 | Rockfall Point | なし | `src/shared/LabelSentaku.luau:125` | 訳案 | 落石は秘計の名前の Rockfall、地点は Point（glossary.md の落石地点） |
 | `Label.Rakuseki.Detail` | 落石地点の名札の2行目（説明を出すとき） | 落石で敵の道を塞げる | Blocks enemy routes | なし | `src/shared/LabelSentaku.luau:125` | 訳案 | PM判断（2026-10-19 09:45）で仮採用した短い案、秘計の名前は1行目の Rockfall Point で読める、道は route にした（秘計の説明の `Hikei.Rakuseki.Description` は road）、英語は 14px で約151px で縮めずに収まる見込み（推定。12px なら約129px。前の案の Rockfall can block the enemy's road は 12px でも約226px）、日本語は 14px で約140px |
 | `Label.Daikakei.Title` | 大火計地域の名札の1行目 | 大火計地域 | Great Fire Area | なし | `src/shared/LabelSentaku.luau:126` | 訳案 | 大火計は秘計の名前の Great Fire、地域は Area（glossary.md の大火計地域） |
