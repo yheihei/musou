@@ -1,0 +1,531 @@
+--!strict
+local Config = require("./Config")
+local LabelSentaku = require("./LabelSentaku")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+type Candidate = LabelSentaku.Candidate
+
+-- 選び方の値。Config.luau の LabelSentaku 節と同じ値を写し、仮の値を見直してもテストの意図が変わらないようにする
+local PARAMS: LabelSentaku.Params = {
+	MaxCount = 3,
+	NearDistance = 200,
+	NearMargin = 20,
+	FocusAngle = 10,
+	FocusKeepAngle = 15,
+	FocusDelay = 0.3,
+	HoldTime = 0.5,
+	StickyDistance = 30,
+	ScreenMargin = 24,
+	OverlapMargin = 8,
+	UpdateInterval = 0.1,
+}
+
+-- 画面の大きさ（PC の窓）と、名札の大きさ（拠点の名札、秘計の地点の1行の名札）
+local WIDTH, HEIGHT = 1280, 720
+local LABEL_WIDTH, LABEL_HEIGHT = 160, 44
+local SHORT_WIDTH, SHORT_HEIGHT = 128, 26
+
+-- 名札の候補。省いた値は、画面の真ん中の上寄りにある、近くの、注目の角度の外の名札
+local function candidate(kind: LabelSentaku.Kind, id: string, fields: { [string]: any }?): Candidate
+	local result: { [string]: any } = {
+		key = LabelSentaku.keyOf(kind, id),
+		kind = kind,
+		distance = 100,
+		inside = false,
+		usable = false,
+		angle = 90,
+		front = true,
+		x = 640,
+		y = 300,
+		width = if kind == "Kyoten" then LABEL_WIDTH else SHORT_WIDTH,
+		height = if kind == "Kyoten" then LABEL_HEIGHT else SHORT_HEIGHT,
+	}
+	for name, value in fields or {} do
+		result[name] = value
+	end
+	return result :: any
+end
+
+local function kyoten(id: string, fields: { [string]: any }?): Candidate
+	return candidate("Kyoten", id, fields)
+end
+
+local function choose(candidates: { Candidate }, state: LabelSentaku.State, now: number): LabelSentaku.Result
+	return LabelSentaku.choose(candidates, WIDTH, HEIGHT, state, now, PARAMS)
+end
+
+-- 出す名札の名前（置いた順）
+local function keysOf(result: LabelSentaku.Result): { string }
+	local keys = {}
+	for _, item in result.selected do
+		table.insert(keys, item.key)
+	end
+	return keys
+end
+
+-- 出す名札の名前から引く、出す理由
+local function reasonsOf(result: LabelSentaku.Result): { [string]: string }
+	local reasons = {}
+	for _, item in result.selected do
+		reasons[item.key] = item.reason
+	end
+	return reasons
+end
+
+test("近くの拠点と秘計の地点は、近い順に合計3件まで出す", function()
+	local result = choose({
+		kyoten("A", { distance = 150, x = 150 }),
+		kyoten("B", { distance = 50, x = 400 }),
+		candidate("Rakuseki", "R1", { distance = 80, x = 650 }),
+		kyoten("C", { distance = 190, x = 900 }),
+		candidate("Daikakei", "D1", { distance = 120, x = 1150 }),
+	}, LabelSentaku.newState(), 0)
+	expect(keysOf(result)).toEqual({ "Kyoten/B", "Rakuseki/R1", "Daikakei/D1" })
+	expect(reasonsOf(result)["Kyoten/B"]).toBe("Near")
+end)
+
+test(
+	"近くとみなすのはプレイヤーから 200 スタッドまでで、遠い拠点は注目していなければ出さない",
+	function()
+		local result = choose({
+			kyoten("A", { distance = 200, x = 300 }),
+			kyoten("B", { distance = 201, x = 640 }),
+			kyoten("C", { distance = 600, x = 1000 }),
+			candidate("Rakuseki", "R1", { distance = 250, x = 1100, y = 500 }),
+		}, LabelSentaku.newState(), 0)
+		expect(keysOf(result)).toEqual({ "Kyoten/A" })
+	end
+)
+
+test(
+	"注目の拠点は、カメラの向きの左右 10 度以内でプレイヤーに一番近い拠点で、遠い拠点はそれ1つだけを向きを止めてから出す",
+	function()
+		local state = LabelSentaku.newState()
+		local view = {
+			-- 峠のふもとと、その奥の風魔の本陣はほぼ同じ向きに並ぶ
+			kyoten("Fumoto", { distance = 640, angle = 3, x = 600 }),
+			kyoten("FumaHonjin", { distance = 980, angle = 1, x = 640, y = 290 }),
+			kyoten("Kawakami", { distance = 820, angle = 20, x = 900 }),
+		}
+		local first = choose(view, state, 0)
+		expect(keysOf(first)).toEqual({})
+		expect(first.focus).toBe(nil)
+		local settled = choose(view, state, 0.4)
+		expect(keysOf(settled)).toEqual({ "Kyoten/Fumoto" })
+		expect(settled.focus).toBe("Kyoten/Fumoto")
+		expect(reasonsOf(settled)["Kyoten/Fumoto"]).toBe("Focus")
+	end
+)
+
+test("中にいる拠点と秘計の地点は注目にしない", function()
+	local state = LabelSentaku.newState()
+	local view = {
+		kyoten("Naka", { distance = 20, inside = true, angle = 1, x = 640, y = 150 }),
+		candidate("Rakuseki", "R1", { distance = 230, angle = 0, x = 640, y = 400 }),
+		kyoten("Oku", { distance = 500, angle = 4, x = 700, y = 600 }),
+	}
+	choose(view, state, 0)
+	local result = choose(view, state, 0.4)
+	expect(result.focus).toBe("Kyoten/Oku")
+	expect(keysOf(result)).toEqual({ "Kyoten/Naka", "Kyoten/Oku" })
+	expect(reasonsOf(result)["Kyoten/Naka"]).toBe("Inside")
+end)
+
+test("カメラを振っている間は注目を移さず、向きを止めて 0.3 秒たったら移す", function()
+	local state = LabelSentaku.newState()
+	local function view(a: number, b: number, c: number): { Candidate }
+		return {
+			kyoten("A", { distance = 500, angle = a, x = 300 }),
+			kyoten("B", { distance = 500, angle = b, x = 640 }),
+			kyoten("C", { distance = 500, angle = c, x = 980 }),
+		}
+	end
+	-- 0.1 秒ごとに A・B・C の順に向きを振る
+	expect(keysOf(choose(view(2, 30, 60), state, 0))).toEqual({})
+	expect(keysOf(choose(view(30, 2, 30), state, 0.1))).toEqual({})
+	expect(keysOf(choose(view(60, 30, 2), state, 0.2))).toEqual({})
+	expect(keysOf(choose(view(60, 30, 2), state, 0.4))).toEqual({})
+	local settled = choose(view(60, 30, 2), state, 0.6)
+	expect(keysOf(settled)).toEqual({ "Kyoten/C" })
+end)
+
+test(
+	"注目の拠点は左右 15 度まで注目のままで、新しく注目にするのは 10 度以内だけ",
+	function()
+		local state = LabelSentaku.newState()
+		choose({ kyoten("A", { distance = 500, angle = 5 }) }, state, 0)
+		expect(choose({ kyoten("A", { distance = 500, angle = 5 }) }, state, 1).focus).toBe("Kyoten/A")
+		local kept = choose({ kyoten("A", { distance = 500, angle = 13 }) }, state, 1.1)
+		expect(kept.focus).toBe("Kyoten/A")
+		expect(reasonsOf(kept)["Kyoten/A"]).toBe("Focus")
+		-- 15 度を超えると注目から外れ、名札は猶予の間だけ残る
+		local lost = choose({ kyoten("A", { distance = 500, angle = 16 }) }, state, 1.2)
+		expect(lost.focus).toBe(nil)
+		expect(reasonsOf(lost)["Kyoten/A"]).toBe("Hold")
+		-- 12 度へ戻しても注目にしない
+		expect(choose({ kyoten("A", { distance = 500, angle = 12 }) }, state, 1.3).focus).toBe(nil)
+		expect(choose({ kyoten("A", { distance = 500, angle = 12 }) }, state, 2).focus).toBe(nil)
+	end
+)
+
+test(
+	"注目は、今の注目より StickyDistance 以上近い拠点が向きに入ったときだけ移す",
+	function()
+		local state = LabelSentaku.newState()
+		local function view(near: number): { Candidate }
+			return {
+				kyoten("Mae", { distance = 600, angle = 2, x = 400 }),
+				kyoten("Yoko", { distance = near, angle = 8, x = 900 }),
+			}
+		end
+		choose(view(700), state, 0)
+		expect(choose(view(700), state, 0.4).focus).toBe("Kyoten/Mae")
+		-- 20 スタッドだけ近い拠点では移さない
+		choose(view(580), state, 0.5)
+		expect(choose(view(580), state, 1).focus).toBe("Kyoten/Mae")
+		-- 十分に近い拠点が入ったら、続けて一番になってから移す
+		expect(choose(view(400), state, 1.1).focus).toBe("Kyoten/Mae")
+		expect(choose(view(400), state, 1.5).focus).toBe("Kyoten/Yoko")
+	end
+)
+
+test(
+	"今使える秘計の地点（持ち込んでまだ使っておらず、対象になる距離の内）は、注目の拠点より先に置く",
+	function()
+		local state = LabelSentaku.newState()
+		local function view(usable: boolean): { Candidate }
+			return {
+				-- 大火計地域の名札が、奥の注目の拠点の名札と重なる
+				candidate(
+					"Daikakei",
+					"D1",
+					{ distance = 40, usable = usable, x = 640, y = 330, width = LABEL_WIDTH, height = LABEL_HEIGHT }
+				),
+				kyoten("Fumoto", { distance = 500, angle = 1, x = 640, y = 300 }),
+			}
+		end
+		choose(view(false), state, 0)
+		local plain = choose(view(false), state, 0.4)
+		expect(keysOf(plain)).toEqual({ "Kyoten/Fumoto" })
+		local other = LabelSentaku.newState()
+		choose(view(true), other, 0)
+		local usable = choose(view(true), other, 0.4)
+		expect(keysOf(usable)).toEqual({ "Daikakei/D1" })
+		expect(reasonsOf(usable)["Daikakei/D1"]).toBe("Usable")
+		expect(usable.focus).toBe("Kyoten/Fumoto")
+		-- 拠点に usable を付けても、今使える秘計の地点にはしない
+		local kyotenOnly = choose({ kyoten("A", { distance = 50, usable = true }) }, LabelSentaku.newState(), 0)
+		expect(reasonsOf(kyotenOnly)["Kyoten/A"]).toBe("Near")
+	end
+)
+
+test("カメラの後ろと画面の外の名札は出さない", function()
+	local result = choose({
+		kyoten("Ushiro", { distance = 50, front = false }),
+		kyoten("Hidari", { distance = 60, x = -10 }),
+		kyoten("Shita", { distance = 70, y = HEIGHT + 10 }),
+		kyoten("Naka", { distance = 20, inside = true, front = false }),
+		candidate("Daikakei", "D1", { distance = 0, x = WIDTH + 30 }),
+		kyoten("Mae", { distance = 90 }),
+	}, LabelSentaku.newState(), 0)
+	expect(keysOf(result)).toEqual({ "Kyoten/Mae" })
+end)
+
+test(
+	"新しく出す名札は画面の縁から 24 ピクセル内側だけで、出している名札は画面の縁まで残す",
+	function()
+		local state = LabelSentaku.newState()
+		expect(keysOf(choose({ kyoten("A", { x = 20 }) }, state, 0))).toEqual({})
+		expect(keysOf(choose({ kyoten("A", { x = 30 }) }, state, 0.1))).toEqual({ "Kyoten/A" })
+		expect(keysOf(choose({ kyoten("A", { x = 2 }) }, state, 0.2))).toEqual({ "Kyoten/A" })
+		expect(keysOf(choose({ kyoten("A", { x = -1 }) }, state, 0.3))).toEqual({})
+		expect(keysOf(choose({ kyoten("A", { x = 10 }) }, state, 0.4))).toEqual({})
+	end
+)
+
+test(
+	"中にいる拠点、注目の拠点、近くのものの順に置き、重なる名札は優先の低い方を出さない",
+	function()
+		local state = LabelSentaku.newState()
+		local function view(): { Candidate }
+			return {
+				-- 中にいる拠点（攻略中）。名札は近くの秘計の地点より遠いが先に置く
+				kyoten("Naka", { distance = 45, inside = true, x = 640, y = 200 }),
+				candidate("Rakuseki", "R1", { distance = 10, x = 660, y = 210 }),
+				-- 注目の拠点（遠い）と、その名札に重なる近くの拠点
+				kyoten("Chumoku", { distance = 600, angle = 2, x = 640, y = 400 }),
+				kyoten("Chikaku", { distance = 150, x = 700, y = 410 }),
+				-- 離れたところにある近くの拠点
+				kyoten("Hanare", { distance = 190, x = 1100, y = 400 }),
+			}
+		end
+		local first = choose(view(), state, 0)
+		expect(keysOf(first)).toEqual({ "Kyoten/Naka", "Kyoten/Chikaku", "Kyoten/Hanare" })
+		local settled = choose(view(), state, 0.4)
+		expect(keysOf(settled)).toEqual({ "Kyoten/Naka", "Kyoten/Chumoku", "Kyoten/Hanare" })
+		expect(reasonsOf(settled)).toEqual({
+			["Kyoten/Naka"] = "Inside",
+			["Kyoten/Chumoku"] = "Focus",
+			["Kyoten/Hanare"] = "Near",
+		})
+	end
+)
+
+test(
+	"新しく出す名札は置いた名札から 8 ピクセル離れていなければ出さず、出している名札は重なるまで残す",
+	function()
+		local state = LabelSentaku.newState()
+		-- B の左の縁と A の右の縁の間を gap ピクセルにする
+		local function view(gap: number): { Candidate }
+			return {
+				kyoten("A", { distance = 50, x = 640 }),
+				kyoten("B", { distance = 60, x = 640 + LABEL_WIDTH + gap }),
+			}
+		end
+		expect(keysOf(choose(view(4), state, 0))).toEqual({ "Kyoten/A" })
+		expect(keysOf(choose(view(10), state, 0.1))).toEqual({ "Kyoten/A", "Kyoten/B" })
+		expect(keysOf(choose(view(4), state, 0.2))).toEqual({ "Kyoten/A", "Kyoten/B" })
+		-- 辺が接するだけなら重ならない
+		expect(keysOf(choose(view(0), state, 0.3))).toEqual({ "Kyoten/A", "Kyoten/B" })
+		expect(keysOf(choose(view(-2), state, 0.4))).toEqual({ "Kyoten/A" })
+		expect(keysOf(choose(view(4), state, 0.5))).toEqual({ "Kyoten/A" })
+	end
+)
+
+test(
+	"近い順は出している名札を 30 スタッド近いとみなし、少しの差では入れ替えない",
+	function()
+		local state = LabelSentaku.newState()
+		-- A と B の名札は重なる
+		local function view(a: number, b: number): { Candidate }
+			return {
+				kyoten("A", { distance = a, x = 640 }),
+				kyoten("B", { distance = b, x = 660 }),
+			}
+		end
+		expect(keysOf(choose(view(100, 110), state, 0))).toEqual({ "Kyoten/A" })
+		expect(keysOf(choose(view(125, 110), state, 0.1))).toEqual({ "Kyoten/A" })
+		expect(keysOf(choose(view(145, 110), state, 0.2))).toEqual({ "Kyoten/B" })
+	end
+)
+
+test(
+	"出す理由が無くなった名札は 0.5 秒だけ残し、出している名札は 220 スタッドまで近くとみなす",
+	function()
+		local state = LabelSentaku.newState()
+		local function view(distance: number): { Candidate }
+			return { kyoten("A", { distance = distance }) }
+		end
+		expect(keysOf(choose(view(150), state, 0))).toEqual({ "Kyoten/A" })
+		expect(reasonsOf(choose(view(215), state, 0.1))["Kyoten/A"]).toBe("Near")
+		expect(reasonsOf(choose(view(230), state, 0.2))["Kyoten/A"]).toBe("Hold")
+		expect(reasonsOf(choose(view(230), state, 0.6))["Kyoten/A"]).toBe("Hold")
+		expect(keysOf(choose(view(230), state, 0.75))).toEqual({})
+		-- 消えた後に新しく出すのは 200 スタッド以内から
+		expect(keysOf(choose(view(210), state, 0.8))).toEqual({})
+		expect(keysOf(choose(view(200), state, 0.9))).toEqual({ "Kyoten/A" })
+	end
+)
+
+test("猶予で残す名札も、件数の上限を超えない", function()
+	local state = LabelSentaku.newState()
+	local function view(c: number): { Candidate }
+		return {
+			kyoten("A", { distance = 50, x = 200 }),
+			kyoten("B", { distance = 60, x = 500 }),
+			kyoten("C", { distance = c, x = 800 }),
+			kyoten("D", { distance = 190, x = 1100 }),
+		}
+	end
+	expect(keysOf(choose(view(100), state, 0))).toEqual({ "Kyoten/A", "Kyoten/B", "Kyoten/C" })
+	expect(keysOf(choose(view(300), state, 0.1))).toEqual({ "Kyoten/A", "Kyoten/B", "Kyoten/D" })
+end)
+
+test(
+	"カメラと体の小さな揺れでは、出す名札も注目も変わらない（点滅しない）",
+	function()
+		local state = LabelSentaku.newState()
+		-- wave は -1〜1 の揺れ。境目をまたぐ大きさで揺らす
+		local function view(wave: number): { Candidate }
+			return {
+				-- 近さの境目（200 スタッド）をまたぐ拠点
+				kyoten("Sakaime", { distance = 198 + 5 * wave, x = 640 + 3 * wave, y = 500 }),
+				-- 画面の左の縁の近く（新しく出せるのは 24 ピクセルから）にいる秘計の地点
+				candidate("Rakuseki", "R1", { distance = 80, x = 26 + 5 * wave, y = 300 + 2 * wave }),
+				-- 注目の角度の境目（10 度）をまたぐ遠くの拠点
+				kyoten("Chumoku", { distance = 600, angle = 9 + 3 * wave, x = 900 + 4 * wave, y = 250 }),
+			}
+		end
+		choose(view(0), state, 0)
+		local settled = choose(view(0), state, 0.4)
+		local expected = keysOf(settled)
+		expect(#expected).toBe(3)
+		expect(settled.focus).toBe("Kyoten/Chumoku")
+		for tick = 1, 60 do
+			local result = choose(view(math.sin(tick * 1.7)), state, 0.4 + tick * PARAMS.UpdateInterval)
+			expect(keysOf(result)).toEqual(expected)
+			expect(result.focus).toBe("Kyoten/Chumoku")
+		end
+	end
+)
+
+test(
+	"選び方の状態はクライアントごとで、片方の注目と距離がもう片方の名札を変えない",
+	function()
+		local one = LabelSentaku.newState()
+		local two = LabelSentaku.newState()
+		-- 1人目は遠くの峠のふもとを向き、2人目は崖下の近くで崖下を向く
+		local oneView = {
+			kyoten("Fumoto", { distance = 600, angle = 2, x = 640 }),
+			kyoten("Gakeshita", { distance = 700, angle = 40, x = 200 }),
+		}
+		local twoView = {
+			kyoten("Fumoto", { distance = 400, angle = 70, x = 1200 }),
+			kyoten("Gakeshita", { distance = 120, angle = 5, x = 640 }),
+		}
+		choose(oneView, one, 0)
+		choose(twoView, two, 0)
+		local oneResult = choose(oneView, one, 0.4)
+		local twoResult = choose(twoView, two, 0.4)
+		expect(keysOf(oneResult)).toEqual({ "Kyoten/Fumoto" })
+		expect(oneResult.focus).toBe("Kyoten/Fumoto")
+		expect(keysOf(twoResult)).toEqual({ "Kyoten/Gakeshita" })
+		expect(twoResult.focus).toBe("Kyoten/Gakeshita")
+		-- 2人目が向きを変えて名札が消えても、1人目の名札はそのまま
+		choose({ kyoten("Gakeshita", { distance = 120, angle = 90, front = false }) }, two, 0.5)
+		expect(keysOf(choose(oneView, one, 0.5))).toEqual({ "Kyoten/Fumoto" })
+	end
+)
+
+test("Config の値を渡さなければ Config.luau の LabelSentaku 節で選ぶ", function()
+	local result = LabelSentaku.choose({
+		kyoten("A", { distance = Config.LabelSentaku.NearDistance, x = 300 }),
+		kyoten("B", { distance = Config.LabelSentaku.NearDistance + 1, x = 900 }),
+	}, WIDTH, HEIGHT, LabelSentaku.newState(), 0)
+	expect(keysOf(result)).toEqual({ "Kyoten/A" })
+end)
+
+test("Config.luau の LabelSentaku 節の値の関係", function()
+	local p = Config.LabelSentaku
+	expect(p.MaxCount >= 1 and p.MaxCount == math.floor(p.MaxCount)).toBe(true)
+	expect(p.NearDistance > 0 and p.NearMargin >= 0).toBe(true)
+	-- 注目のまま残す角度は、新しく注目にする角度以上
+	expect(p.FocusAngle > 0 and p.FocusKeepAngle >= p.FocusAngle).toBe(true)
+	expect(p.StickyDistance >= 0 and p.ScreenMargin >= 0 and p.OverlapMargin >= 0).toBe(true)
+	-- 選び直す間隔より猶予が長くないと、猶予が効かない
+	expect(p.UpdateInterval > 0 and p.UpdateInterval < p.HoldTime and p.UpdateInterval <= p.FocusDelay).toBe(true)
+end)
+
+test(
+	"拠点の名札は名前・所属の軍・耐久・孤立を出し、拠点 ID は確認用のときだけ添える",
+	function()
+		local fumoto: LabelSentaku.KyotenInfo = {
+			id = "Fumoto",
+			name = "峠のふもと",
+			gun = "Tekigun",
+			taikyu = 29.2,
+			maxTaikyu = 30,
+			koritsu = false,
+		}
+		local title, detail = LabelSentaku.kyotenText(fumoto, false)
+		expect(title).toBe("峠のふもと")
+		expect(detail).toBe("敵軍 耐久 30/30")
+		expect(string.find(title .. detail, "Fumoto", 1, true)).toBe(nil)
+		expect((LabelSentaku.kyotenText(fumoto, true))).toBe("峠のふもと Fumoto")
+		local _, isolated = LabelSentaku.kyotenText({
+			id = "Chikurin",
+			name = "竹林",
+			gun = "Mikatagun",
+			taikyu = 12,
+			maxTaikyu = 30,
+			koritsu = true,
+		}, false)
+		expect(isolated).toBe("味方軍 耐久 12/30 孤立")
+		-- 名前の無い拠点（試験用ステージ）は拠点 ID を出す
+		local noName: LabelSentaku.KyotenInfo =
+			{ id = "Chuo", gun = "Tekigun", taikyu = 0, maxTaikyu = 30, koritsu = false }
+		expect((LabelSentaku.kyotenText(noName, false))).toBe("Chuo")
+		expect((LabelSentaku.kyotenText(noName, true))).toBe("Chuo")
+	end
+)
+
+test("秘計の地点の名札は役割を出し、地点 ID は確認用のときだけ添える", function()
+	expect({ LabelSentaku.chitenText("Rakuseki", "R3", false, false) }).toEqual({ "落石地点" })
+	expect({ LabelSentaku.chitenText("Rakuseki", "R3", true, false) }).toEqual({
+		"落石地点",
+		"落石で敵の道を塞げる",
+	})
+	expect({ LabelSentaku.chitenText("Daikakei", "D1", true, false) }).toEqual({
+		"大火計地域",
+		"大火計で中の敵を焼ける",
+	})
+	expect((LabelSentaku.chitenText("Rakuseki", "R3", false, true))).toBe("落石地点 R3")
+	expect((LabelSentaku.chitenText("Daikakei", "D1", false, true))).toBe("大火計地域 D1")
+	for _, kind in LabelSentaku.chitenKinds do
+		for _, id in { "R1", "R3", "R4", "D1" } do
+			for _, explain in { false, true } do
+				local title, detail = LabelSentaku.chitenText(kind, id, explain, false)
+				expect(string.find(title .. (detail or ""), id, 1, true)).toBe(nil)
+			end
+		end
+	end
+end)
+
+test(
+	"秘計の地点の説明は、その秘計を持ち込んでまだ使っていないときと、秘計の対象になる距離の内にいるときだけ出す",
+	function()
+		local range = Config.Hikei.TargetRange.Rakuseki
+		expect(LabelSentaku.explains("Rakuseki", range + 1, false)).toBe(false)
+		expect(LabelSentaku.explains("Rakuseki", range, false)).toBe(true)
+		expect(LabelSentaku.explains("Rakuseki", range + 100, true)).toBe(true)
+		expect(LabelSentaku.explains("Daikakei", 0, false)).toBe(true)
+		expect(LabelSentaku.explains("Kyoten", 0, true)).toBe(false)
+		expect(LabelSentaku.holds("Rakuseki", { "Kishinka", "Rakuseki" }, {})).toBe(true)
+		expect(LabelSentaku.holds("Rakuseki", { "Kishinka", "Rakuseki" }, { "Rakuseki" })).toBe(false)
+		expect(LabelSentaku.holds("Daikakei", { "Rakuseki" }, {})).toBe(false)
+		expect(LabelSentaku.holds("Kyoten", { "Rakuseki" }, {})).toBe(false)
+		-- 今使えるのは、持ち込んでまだ使っておらず、対象になる距離の内にいるときだけ
+		expect(LabelSentaku.usable("Rakuseki", range, true)).toBe(true)
+		expect(LabelSentaku.usable("Rakuseki", range + 1, true)).toBe(false)
+		expect(LabelSentaku.usable("Rakuseki", 0, false)).toBe(false)
+		expect(LabelSentaku.usable("Daikakei", 0, true)).toBe(true)
+		expect(LabelSentaku.usable("Kyoten", 0, true)).toBe(false)
+	end
+)
+
+test("カメラの向きと名札への向きの角度は水平だけで測る", function()
+	expect(LabelSentaku.yawAngle(0, 0, 0, -1, 0, -100)).toBeNear(0)
+	expect(LabelSentaku.yawAngle(0, 0, 0, -1, 100, 0)).toBeNear(90)
+	expect(LabelSentaku.yawAngle(0, 0, 0, -1, 0, 100)).toBeNear(180)
+	-- カメラが少し下を向いていても、水平の向きの長さに関係なく測る
+	expect(LabelSentaku.yawAngle(10, 10, 0.3, -0.3, 110, -90)).toBeNear(0)
+	-- 向きが決まらなければ注目にしない
+	expect(LabelSentaku.yawAngle(0, 0, 0, 0, 0, -100)).toBe(180)
+	expect(LabelSentaku.yawAngle(5, 5, 0, -1, 5, 5)).toBe(180)
+end)
+
+test("中にいる拠点は、拠点の範囲の向きに合わせて水平だけで判定する", function()
+	-- 北向き（yaw 0）の 80 × 40 の範囲。X は東西、Z は南北の大きさ
+	expect(LabelSentaku.insideKyoten(39, 0, 0, 0, 80, 40, 0)).toBe(true)
+	expect(LabelSentaku.insideKyoten(0, 21, 0, 0, 80, 40, 0)).toBe(false)
+	expect(LabelSentaku.insideKyoten(40, 20, 0, 0, 80, 40, 0)).toBe(true)
+	-- 東向き（yaw 90）なら、X の大きさが南北、Z の大きさが東西に向く
+	expect(LabelSentaku.insideKyoten(0, 39, 0, 0, 80, 40, 90)).toBe(true)
+	expect(LabelSentaku.insideKyoten(21, 0, 0, 0, 80, 40, 90)).toBe(false)
+	-- 中心から離れた拠点
+	expect(LabelSentaku.insideKyoten(-280, -330, -300, -330, 80, 80, 0)).toBe(true)
+	expect(LabelSentaku.insideKyoten(-200, -330, -300, -330, 80, 80, 0)).toBe(false)
+end)
+
+test("選んだ名札は「名前:理由」をカンマでつないで確認用に書く", function()
+	expect(LabelSentaku.describe({
+		selected = {
+			{ key = "Kyoten/Fumoto", reason = "Focus" },
+			{ key = "Rakuseki/R3", reason = "Near" },
+		},
+		focus = "Kyoten/Fumoto",
+	})).toBe("Kyoten/Fumoto:Focus,Rakuseki/R3:Near")
+	expect(LabelSentaku.describe({ selected = {}, focus = nil })).toBe("")
+end)

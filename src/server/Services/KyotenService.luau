@@ -25,16 +25,19 @@
 -- - 拠点ごとに ReplicatedStorage.Kyoten の下へ拠点 ID の名前で Configuration を置き、Attribute で
 --   軍（Gun）・耐久（Taikyu）・耐久の上限（MaxTaikyu）・本陣か（Honjin）・
 --   中心（Position。Vector2 の X と Y にワールドの X と Z）・範囲の大きさ（Size。Vector2 の X と Y に大きさの X と Z）・
---   範囲の向き（Yaw。北から時計回りの度）・
---   孤立しているか（Koritsu）・孤立しない拠点か（NeverIsolated）をクライアントへ複製する
+--   範囲の向き（Yaw。北から時計回りの度）・目印の下の面の高さ（Bottom）・名札に出す名前（DisplayName。Haichi.luau の name、
+--   無ければ拠点 ID）・孤立しているか（Koritsu）・孤立しない拠点か（NeverIsolated）をクライアントへ複製する
 -- - 味方軍が制圧したら、範囲の中にいた倒れていない出撃メンバーの制圧数を足す（PlayerService.addSeiatsusu）
 -- - 救援が要る味方軍の拠点（耐久が減り、攻める軍が範囲の中にいる拠点。Hoshin.needsKyuen）の範囲の中で、
 --   プレイヤーが敵軍の下忍（下忍の個体と窓口で出した敵。EnemyService.gekiha）・上忍・首領（JoninService.defeated）を倒したら、
 --   倒したプレイヤーの救援数を足す（PlayerService.addKyuensu）
 -- - 耐久が変わると taikyuChanged、制圧すると seiatsu で知らせる
 -- - 耐久を書き換える前（制圧の前）に、addTaikyuListener で登録した関数を呼ぶ（秘計の爆破罠）
--- - 窓口の ShowKyoten で、拠点の範囲に軍の色の板と、拠点の名前（Haichi.luau の name。無ければ拠点 ID）と耐久を出す（確認用）。
---   建物の無い区画のステージ（Stages.luau の kyotenBan）では、出撃したときから出す（拠点を見て分かるように。#117）
+-- - 窓口の ShowKyoten で、拠点の範囲に軍の色の板を出す（確認用）。
+--   建物の無い区画のステージ（Stages.luau の kyotenBan）では、出撃したときから出す（拠点を見て分かるように。#117）。
+--   板を出している間は ReplicatedStorage.Kyoten のフォルダの Attribute の Ban を true にし、
+--   クライアント（LabelSentakuController）が拠点の名前と耐久の名札を、近くのものと注目しているものだけ選んで出す（#180）
+-- - 窓口の ShowLabelId で、名札に拠点 ID と秘計の地点 ID を添えるかを Player の Attribute（LabelSentaku.ID_ATTRIBUTE）に書く（確認用）
 -- - 出撃している間、区画の装飾のうちタグ KyotenIro の部品（旗など。Attribute の Kyoten が拠点 ID）を、
 --   その拠点の今の所属の軍の色で塗る。制圧したら塗り直す（#179）
 -- - 窓口の WarpToKyoten で、プレイヤーを拠点の中心へ移す（秘計の確認用）
@@ -51,6 +54,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
+local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -65,7 +69,7 @@ local PlayerService = require(script.Parent.PlayerService)
 local ShikiService = require(script.Parent.ShikiService)
 local StageService = require(script.Parent.StageService)
 
--- 戦場の拠点。計算の状態に、範囲（拠点の目印のパーツの中心・向き・大きさ）と、板に出す名前を添える
+-- 戦場の拠点。計算の状態に、範囲（拠点の目印のパーツの中心・向き・大きさ）と、名札に出す名前を添える
 type Entry = {
 	state: Kyoten.Kyoten,
 	cframe: CFrame,
@@ -78,10 +82,11 @@ local KyotenService = {}
 
 -- 拠点の Attribute を置くフォルダ（ReplicatedStorage の下）の名前
 KyotenService.FOLDER = "Kyoten"
+-- 拠点の板を出しているかを書く、フォルダの Attribute（クライアントは板を出している間だけ拠点の名札を出す）
+KyotenService.BAN_ATTRIBUTE = "Ban"
 
--- 確認用の板の厚みと、名札を出す高さ（スタッド）
+-- 確認用の板の厚み（スタッド）
 local MARKER_THICKNESS = 1
-local LABEL_HEIGHT = 12
 
 -- 出撃したプレイヤーの軍
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
@@ -152,6 +157,7 @@ local function labelOf(entry: Entry): string
 	return `{entry.name or state.id} {Kyoten.displayTaikyu(state.taikyu)}/{Kyoten.maxTaikyu(state.honjin)}{suffix}`
 end
 
+-- 拠点の範囲に軍の色の板を敷く。名前と耐久の名札は、クライアント（LabelSentakuController）が選んで出す
 local function updateMarker(entry: Entry)
 	local container = markerFolder
 	if not container then
@@ -171,34 +177,14 @@ local function updateMarker(entry: Entry)
 		created.Size = Vector3.new(entry.size.X, MARKER_THICKNESS, entry.size.Z)
 		-- 拠点の目印の底面に敷く
 		created.CFrame = entry.cframe * CFrame.new(0, -entry.size.Y / 2 + MARKER_THICKNESS / 2, 0)
-		local billboard = Instance.new("BillboardGui")
-		billboard.Name = "Label"
-		billboard.Size = UDim2.fromOffset(200, 40)
-		billboard.StudsOffsetWorldSpace = Vector3.new(0, LABEL_HEIGHT, 0)
-		billboard.AlwaysOnTop = true
-		local label = Instance.new("TextLabel")
-		label.Name = "Text"
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.GothamBold
-		label.TextScaled = true
-		label.TextColor3 = Color3.new(1, 1, 1)
-		label.TextStrokeTransparency = 0.3
-		label.Parent = billboard
-		billboard.Parent = created
 		created.Parent = container
 		marker = created
 	end
 	local part = marker :: Part
 	part.Color = Colors.Gun[entry.state.gun]
-	local label = part:FindFirstChild("Label")
-	local text = label and label:FindFirstChild("Text")
-	if text and text:IsA("TextLabel") then
-		text.Text = labelOf(entry)
-	end
 end
 
--- 拠点の今の状態を Attribute に書いてクライアントへ複製する。確認用の板を出していれば書き換える
+-- 拠点の今の状態を Attribute に書いてクライアントへ複製する。確認用の板を出していれば塗り直す
 local function publish(entry: Entry)
 	local state = entry.state
 	local instance = folder:FindFirstChild(state.id)
@@ -218,6 +204,8 @@ local function publish(entry: Entry)
 	config:SetAttribute("Size", Vector2.new(entry.size.X, entry.size.Z))
 	local look = entry.cframe.LookVector
 	config:SetAttribute("Yaw", Minimap.facingOf(look.X, look.Z))
+	config:SetAttribute("Bottom", center.Y - entry.size.Y / 2)
+	config:SetAttribute("DisplayName", entry.name or state.id)
 	local koritsu, neverIsolated = koritsuOf(state.id)
 	config:SetAttribute("Koritsu", koritsu)
 	config:SetAttribute("NeverIsolated", neverIsolated)
@@ -596,7 +584,7 @@ local function tick(dt: number)
 	end
 end
 
--- 拠点の板を出す入れ物を用意し、今の拠点の板を出す
+-- 拠点の板を出す入れ物を用意し、今の拠点の板を出す。クライアントには拠点の名札を出してよいと知らせる
 local function showMarkerFolder()
 	if not markerFolder then
 		local created = Instance.new("Folder")
@@ -607,15 +595,17 @@ local function showMarkerFolder()
 	for _, entry in entries do
 		updateMarker(entry)
 	end
+	folder:SetAttribute(KyotenService.BAN_ATTRIBUTE, true)
 end
 
--- 拠点の板を消す
+-- 拠点の板を消す。クライアントは拠点の名札も消す
 local function hideMarkerFolder()
 	local container = markerFolder
 	if container then
 		container:Destroy()
 		markerFolder = nil
 	end
+	folder:SetAttribute(KyotenService.BAN_ATTRIBUTE, false)
 end
 
 -- 拠点をすべて片付ける。窓口で出していなければ、ステージで出した拠点の板も消す
@@ -771,9 +761,23 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"ShowLabelId",
+		"<プレイヤー名> <true|false>",
+		"その人の画面の名札（拠点と、落石地点・大火計地域）に、拠点 ID と地点 ID（R1・D1 など）を添えるかを切り替える（開発確認用）",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			local show = value == true or value == "true"
+			player:SetAttribute(LabelSentaku.ID_ATTRIBUTE, if show then true else nil)
+			if show then
+				return `{player.Name} の名札に拠点 ID と地点 ID を添えた`
+			end
+			return `{player.Name} の名札から拠点 ID と地点 ID を外した`
+		end
+	)
+	DebugCommand.register(
 		"ShowKyoten",
 		"<true|false>",
-		"拠点の範囲に軍の色の板と、拠点 ID と耐久を出すか、消すかを切り替える",
+		"拠点の範囲に軍の色の板を出すか、消すかを切り替える（板を出している間は、各自の画面に名前と耐久の名札を選んで出す）",
 		function(value)
 			showMarkers = value == true or value == "true"
 			if showMarkers then

@@ -20,7 +20,7 @@
 - 道具の検査は `tools/place/iga1_kari.spec.luau`（`lune run test` と CI で流れる）
 - 装飾は `Iga1.KariSenjo` の下に、道・拠点の広場・低い柵・門・旗・木箱を基本の Part で置く。当たり判定・接触・空間クエリは切る
 - 旗の布はタグ `KyotenIro` と Attribute の `Kyoten`（拠点 ID）を付け、出撃している間はサーバーが拠点の今の所属の軍の色に塗る
-- 拠点の範囲は、出撃したときから軍の色の板と名前・耐久で見せる（`Stages.luau` の `kyotenBan`）
+- 拠点の範囲は、出撃したときから軍の色の板で見せる（`Stages.luau` の `kyotenBan`）。名前・耐久の名札は、中にいる拠点・注目した拠点・近くの拠点と秘計の地点だけを各自の画面で選んで出す（#180）
 - 敗北確認用の設定「伊賀1・敗北確認（敵上忍4）」（`Iga1Haiboku`。#134）は、この区画と目印・拠点・つながりをそのまま使い、部隊の上忍と方針だけを変える。崖下の `Teki4` と川上の `Teki5` に試験の上忍4・5を率いさせ、峠のふもとの `Teki2` も合わせて、敵軍の上忍4人を攻略へ向かわせる（兵数は仮版と同じ。`Config.luau` の `Butai.Heisu.Iga1Haiboku`）
 - 正式版へ移るときは、道具の `MODE` を `"remove"` にして流すと、道具が置いた物だけを `ServerStorage.Iga1KariHokan` へ移せる（消さない）
 

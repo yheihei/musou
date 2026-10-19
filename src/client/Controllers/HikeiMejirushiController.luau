@@ -1,17 +1,33 @@
 --!strict
--- 落石地点と大火計地域の仮の目印を出す。落石地点には旗と名前、大火計地域には地面の枠と名前を出す。
+-- 落石地点と大火計地域の仮の目印を出す。落石地点には旗、大火計地域には地面の枠を出す。
 -- 目印のパーツ（タグ Mejirushi。サーバーが透明にする）を CollectionService で見つけ、自分の画面にだけ見た目のパーツを作る。
 -- 目印は区画の目印のフォルダの RakusekiChiten・DaikakeiChiiki の下にある（ADR 0006、ReplicatedStorage.Shared.Mejirushi）。
 -- 見た目のパーツは当たり判定・接触・空間クエリの対象にしない。落石の岩は発動したときにサーバー（RakusekiService）が置く。
 -- 大火計の見た目は #104 で作る。
 --
 -- - 目印が読み込まれたら作り、読み込みから外れたか消えたら片付ける（StreamingEnabled）
+-- - 役割（落石地点・大火計地域）と説明の名札は、LabelSentakuController が旗の竿と枠の真ん中に付け、
+--   拠点の名札と合わせて選んで出す（#180）。地点 ID（R1・D1 など）は開発確認用のときだけ名札に添える
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
-local Ui = require(script.Parent.Parent.Ui)
+
+-- 出している目印1つ。名札は anchor の中心から height だけ上に付ける
+export type Chiten = {
+	-- 地点 ID（目印のパーツの名前）
+	id: string,
+	kind: LabelSentaku.Kind,
+	-- 目印のパーツ。位置・向き・大きさが地点と範囲
+	marker: BasePart,
+	-- 名札を付けるパーツ（旗の竿、大火計地域の枠の真ん中）と、その中心からの高さ（スタッド）
+	anchor: BasePart,
+	height: number,
+	-- 名札の縁の色（旗の布と枠の色）
+	color: Color3,
+}
 
 local HikeiMejirushiController = {}
 
@@ -22,13 +38,17 @@ local CLOTH_SIZE = Vector3.new(5, 3, 0.2)
 -- 大火計地域の枠の太さと高さ（スタッド）
 local FRAME_THICKNESS = 0.8
 local FRAME_HEIGHT = 0.4
+-- 名札を出す、竿の上端と枠の真ん中からの高さ（スタッド）
+local FLAG_LABEL_GAP = 2
+local FRAME_LABEL_HEIGHT = 4
 
 local POLE_COLOR = Color3.fromRGB(90, 60, 35)
 local CLOTH_COLOR = Color3.fromRGB(240, 200, 80)
 local FRAME_COLOR = Color3.fromRGB(240, 90, 30)
 
--- 目印のパーツから、作った見た目のモデルを引く
+-- 目印のパーツから、作った見た目のモデルと、名札を付ける目印を引く
 local displays: { [BasePart]: Model } = {}
+local chiten: { [BasePart]: Chiten } = {}
 local container: Folder
 
 local function piece(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
@@ -47,35 +67,13 @@ local function piece(name: string, size: Vector3, cframe: CFrame, color: Color3,
 	return part
 end
 
-local function label(text: string, adornee: BasePart, height: number)
-	local billboard = Ui.create("BillboardGui", {
-		Name = "Label",
-		Adornee = adornee,
-		Size = UDim2.fromOffset(140, 32),
-		StudsOffsetWorldSpace = Vector3.new(0, height, 0),
-		MaxDistance = 250,
-		Parent = adornee,
-	}, {
-		Ui.text({
-			Name = "Text",
-			Size = UDim2.fromScale(1, 1),
-			Font = Ui.Font.Bold,
-			TextScaled = true,
-			TextStrokeTransparency = 0.3,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			Text = text,
-		}),
-	})
-	return billboard
-end
-
 -- 目印のパーツの下面（地面）の高さ
 local function groundCFrame(marker: BasePart): CFrame
 	return marker.CFrame * CFrame.new(0, -marker.Size.Y / 2, 0)
 end
 
--- 落石地点の旗。竿を地面に立て、上に布と名前を付ける
-local function buildFlag(marker: BasePart): Model
+-- 落石地点の旗。竿を地面に立て、上に布を付ける。名札は竿の上に付ける
+local function buildFlag(marker: BasePart): (Model, Chiten)
 	local model = Instance.new("Model")
 	model.Name = `Rakuseki_{marker.Name}`
 	local base = groundCFrame(marker).Position
@@ -93,12 +91,19 @@ local function buildFlag(marker: BasePart): Model
 		CLOTH_COLOR,
 		model
 	)
-	label(`落石 {marker.Name}`, pole, POLE_HEIGHT / 2 + 2)
-	return model
+	return model,
+		{
+			id = marker.Name,
+			kind = "Rakuseki",
+			marker = marker,
+			anchor = pole,
+			height = POLE_HEIGHT / 2 + FLAG_LABEL_GAP,
+			color = CLOTH_COLOR,
+		}
 end
 
--- 大火計地域の枠。目印の範囲の縁に沿って地面に4本の帯を置き、真ん中に名前を出す
-local function buildFrame(marker: BasePart): Model
+-- 大火計地域の枠。目印の範囲の縁に沿って地面に4本の帯を置く。名札は真ん中の上に付ける
+local function buildFrame(marker: BasePart): (Model, Chiten)
 	local model = Instance.new("Model")
 	model.Name = `Daikakei_{marker.Name}`
 	local ground = groundCFrame(marker) * CFrame.new(0, FRAME_HEIGHT / 2, 0)
@@ -122,8 +127,15 @@ local function buildFrame(marker: BasePart): Model
 			model
 		)
 	end
-	label(`大火計 {marker.Name}`, center, 4)
-	return model
+	return model,
+		{
+			id = marker.Name,
+			kind = "Daikakei",
+			marker = marker,
+			anchor = center,
+			height = FRAME_LABEL_HEIGHT,
+			color = FRAME_COLOR,
+		}
 end
 
 local function remove(instance: Instance)
@@ -133,6 +145,7 @@ local function remove(instance: Instance)
 	local display = displays[instance]
 	if display then
 		displays[instance] = nil
+		chiten[instance] = nil
 		display:Destroy()
 	end
 end
@@ -144,15 +157,26 @@ local function add(instance: Instance)
 	local parent = instance.Parent
 	local kind = if parent then parent.Name else nil
 	local display: Model? = nil
+	local entry: Chiten? = nil
 	if kind == Mejirushi.RAKUSEKI_CHITEN then
-		display = buildFlag(instance)
+		display, entry = buildFlag(instance)
 	elseif kind == Mejirushi.DAIKAKEI_CHIIKI then
-		display = buildFrame(instance)
+		display, entry = buildFrame(instance)
 	end
-	if display then
+	if display and entry then
 		displays[instance] = display
+		chiten[instance] = entry
 		display.Parent = container
 	end
+end
+
+-- 出している落石地点と大火計地域の目印（名札を付ける先）。表は写し
+function HikeiMejirushiController.list(): { Chiten }
+	local result = {}
+	for _, entry in chiten do
+		table.insert(result, entry)
+	end
+	return result
 end
 
 function HikeiMejirushiController.start()

@@ -378,6 +378,21 @@ export type KyotenSection = {
 	TickInterval: number,
 }
 
+-- 拠点と秘計の地点（落石地点・大火計地域）の名札を、クライアントごとに選んで出すときの件数・距離・角度・猶予
+export type LabelSentakuSection = {
+	MaxCount: number,
+	NearDistance: number,
+	NearMargin: number,
+	FocusAngle: number,
+	FocusKeepAngle: number,
+	FocusDelay: number,
+	HoldTime: number,
+	StickyDistance: number,
+	ScreenMargin: number,
+	OverlapMargin: number,
+	UpdateInterval: number,
+}
+
 -- 出来事1種類ぶんの士気の上下の量
 export type DekigotoShiki = {
 	-- 軍全体の士気。得をする軍は上がり、相手の軍は下がる
@@ -612,6 +627,7 @@ export type Config = {
 	Butai: ButaiSection,
 	Hoshin: HoshinSection,
 	Kyoten: KyotenSection,
+	LabelSentaku: LabelSentakuSection,
 	ShihaiArea: ShihaiAreaSection,
 	Shiki: ShikiSection,
 	Hikei: HikeiSection,
@@ -2056,6 +2072,23 @@ local Config: Config = {
 		HojuHeisu = 2, -- 1回に補充する兵数
 		MushubiGensho = 1, -- 守備のいない拠点で、攻める軍が範囲の中にいる間に1秒あたり減る耐久
 		TickInterval = 0.5, -- 補充と守備のいない拠点の減少を進める間隔（秒）
+	},
+
+	-- 拠点と秘計の地点（落石地点・大火計地域）の名札。全部をいつも出さず、クライアントごとに、中にいる拠点・今使える秘計の地点・
+	-- 注目の拠点・近くのものから、画面の上で重ならないように選んで出す（#180）。選び方は LabelSentaku.luau にある。
+	-- 本人のプレイと狭い画面で見直す仮の値
+	LabelSentaku = {
+		MaxCount = 3, -- 一度に出す名札の数の上限（拠点と秘計の地点の合計）
+		NearDistance = 200, -- 近くのものとして名札を出す、プレイヤーからの水平の距離（スタッド）
+		NearMargin = 20, -- 出している名札を残す距離の上乗せ（NearDistance + NearMargin まで残す）
+		FocusAngle = 10, -- 注目の拠点にする、カメラの水平の向きからの左右の角度（度）
+		FocusKeepAngle = 15, -- 注目の拠点を注目のまま残す、カメラの水平の向きからの左右の角度（度）
+		FocusDelay = 0.3, -- 別の拠点が続けて一番になってから、注目を移すまでの秒数（カメラを振る間に次々と出さない）
+		HoldTime = 0.5, -- 出す理由が無くなった名札を、出したまま残す秒数
+		StickyDistance = 30, -- 近い順に並べるとき、出している名札をこの距離（スタッド）だけ近いとみなす（順の入れ替わりを抑える）
+		ScreenMargin = 24, -- 新しく出す名札の中心を、画面の縁から離す幅（ピクセル）
+		OverlapMargin = 8, -- 新しく出す名札を、置いた名札から離す幅（ピクセル）
+		UpdateInterval = 0.1, -- 名札を選び直す間隔（秒）
 	},
 
 	-- 支配エリア。兵站線でつながった拠点の周りは、その拠点の軍の支配エリアになり、その軍の部隊と上忍・首領の能力が上がる。

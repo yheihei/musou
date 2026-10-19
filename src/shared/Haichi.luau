@@ -20,7 +20,7 @@ export type Kyoten = {
 	honjin: boolean,
 	-- 開始時の所属の軍
 	gun: Gun.Gun,
-	-- 拠点の板（Stages.luau の kyotenBan）に出す名前。省くと拠点 ID
+	-- 拠点の名札（Stages.luau の kyotenBan）に出す名前。省くと拠点 ID
 	name: string?,
 }
 
