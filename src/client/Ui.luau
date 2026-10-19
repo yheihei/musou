@@ -502,6 +502,12 @@ function Ui.safeAreaSize(): Vector2
 	return getSafeAreaProbe().AbsoluteSize
 end
 
+-- 安全な範囲の実際の大きさ（窓口の SetScreenSize の仮の大きさを使わない）。タッチの配置でない画面（PC）の部品は、
+-- 仮の大きさでなく実際の画面に並ぶので、PC の配置で部品が重なるかはこの大きさで決める
+function Ui.realSafeAreaSize(): Vector2
+	return getSafeAreaProbe().AbsoluteSize
+end
+
 -- 小さい画面でタッチを使っているか（スマホ横画面の配置にするか）
 function Ui.isSmallScreen(): boolean
 	local size = Ui.safeAreaSize()

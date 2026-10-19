@@ -22,6 +22,9 @@
 --   すべて）の下に、読める下限（withReadableFloor）で止めた倍率で置く。ボタン・ジャンプボタン・台詞・ほかの部品と Gap 以上
 --   あけられなければ出さない（読めない大きさまでは縮めない。一番小さいスマホでは台詞と重なるので出さない）。
 --   ボタンの配置は詳細で変えない
+-- - タッチの配置でない画面（PC）の詳細（pcButaiShosaiOf）も、ほかの PC の画面の部品（pcScreensOf）と重なるなら出さない。
+--   ミニマップの下に縮めずに置き、高さの足りない窓（右下の秘計の枚を出していれば高さ 536 ピクセルより低い窓）では
+--   出さない（置けなければ隠す決まりを PC にも当てる。#119 の PM判断 10/19。ミニマップの部隊の状態の印は出したまま）
 
 local Config = require("./Config")
 local Hikei = require("./Hikei")
@@ -89,6 +92,18 @@ local SERIFU_SHRINK_STEPS = 8
 local SHOSAI_WIDTH = 200 -- MinimapController の SHOSAI_WIDTH（見ている味方部隊の詳細の幅。ミニマップの一辺と同じ）
 local SHOSAI_HEIGHT = 76 -- MinimapController の SHOSAI_HEIGHT（詳細の高さ。4行）
 local SHOSAI_TEXT_MIN = 14 -- MinimapController の詳細の一番小さい文字（Ui.TextSize.Small）
+local SHOSAI_GAP = 6 -- MinimapController の SHOSAI_GAP（PC でのミニマップと詳細の間。ほかの部品ともこの幅をあける）
+-- タッチの配置でない画面（PC）だけの部品の位置と大きさ（ピクセル）。各コントローラーの定数と同じ値にする（変えたらここも直す）
+local PC_HINT_WIDTH = 820 -- HUDController の操作の案内（Hint）の幅
+local PC_HINT_HEIGHT = 20 -- HUDController の操作の案内の高さ
+local PC_HINT_GAP = 8 -- HUDController の HINT_GAP（左下の枠と操作の案内の間）
+local PC_HIKEI_WIDTH = 112 -- HUDController の HIKEI_WIDTH（右下の撃破数の上に、右寄せで並べる秘計の枚）
+local PC_HIKEI_HEIGHT = 58 -- HUDController の HIKEI_HEIGHT
+local PC_HIKEI_GAP = 6 -- HUDController の HIKEI_GAP
+local PC_HIKEI_ABOVE = 10 -- HUDController の、撃破数の枠と秘計の枚の並びの間
+local PC_SERIFU_WIDTH = 440 -- SerifuController の WIDTH（PC の台詞の枠）
+local PC_SERIFU_HEIGHT = 96 -- SerifuController の HEIGHT
+local PC_NOTICE_MAX = 4 -- HikeiNoticeController の MAX_NOTICES（PC で積む秘計の知らせの数）
 -- ちょうど Gap あけて並ぶ部品どうしを、計算の誤差で重なるとみなさないための許し（ピクセル）
 local GAP_TOLERANCE = 1e-6
 
@@ -213,6 +228,67 @@ function TouchLayout.hikeiNoticeOf(
 	local hikei = hikeiOf(p)
 	local left = math.max(right - NOTICE_WIDTH * ratio, rightOf(hikei[#hikei]) + p.Gap)
 	return rect(left, MINIMAP_TOP, right - left, NOTICE_ITEM_HEIGHT * p.HikeiNoticeMax * ratio)
+end
+
+-- タッチの配置でない画面（PC）の、戦闘の画面の部品の範囲（安全な範囲のピクセル。縮めない）。hikeiCount は右下に出している
+-- 秘計の枚の数（持ち込みの数。0 なら並びを出さないので Hikei を入れない）。秘計の知らせは出ていないときも、出たときの範囲
+-- （積める件数のすべて）を返す。再出撃の保護の間（最大3秒）に左下の操作の案内と台詞を上へ寄せる高さ（Ui.hudLift）は見ない
+function TouchLayout.pcScreensOf(width: number, height: number, hikeiCount: number): { [string]: Rect }
+	local status = rect(SCREEN_MARGIN, height - SCREEN_MARGIN - STATUS_HEIGHT, STATUS_WIDTH, STATUS_HEIGHT)
+	local gekihasu = rect(
+		width - SCREEN_MARGIN - GEKIHASU_WIDTH,
+		height - SCREEN_MARGIN - GEKIHASU_HEIGHT,
+		GEKIHASU_WIDTH,
+		GEKIHASU_HEIGHT
+	)
+	local screens: { [string]: Rect } = {
+		Status = status,
+		Hint = rect(SCREEN_MARGIN, status.y - PC_HINT_GAP - PC_HINT_HEIGHT, PC_HINT_WIDTH, PC_HINT_HEIGHT),
+		Serifu = rect(SCREEN_MARGIN, height - SERIFU_BOTTOM - PC_SERIFU_HEIGHT, PC_SERIFU_WIDTH, PC_SERIFU_HEIGHT),
+		Gekihasu = gekihasu,
+		BattleStatus = rect(
+			(width - BATTLE_STATUS_WIDTH) / 2,
+			BATTLE_STATUS_TOP,
+			BATTLE_STATUS_WIDTH,
+			BATTLE_STATUS_HEIGHT
+		),
+		Minimap = rect(width - SCREEN_MARGIN - MINIMAP_SIZE, MINIMAP_TOP, MINIMAP_SIZE, MINIMAP_SIZE),
+		HikeiNotice = rect(
+			width - NOTICE_RIGHT - NOTICE_WIDTH,
+			MINIMAP_TOP,
+			NOTICE_WIDTH,
+			NOTICE_ITEM_HEIGHT * PC_NOTICE_MAX
+		),
+	}
+	local count = math.clamp(math.floor(hikeiCount), 0, Hikei.MOCHIKOMI_MAX)
+	if count > 0 then
+		local rowWidth = count * PC_HIKEI_WIDTH + (count - 1) * PC_HIKEI_GAP
+		screens.Hikei = rect(
+			width - SCREEN_MARGIN - rowWidth,
+			gekihasu.y - PC_HIKEI_ABOVE - PC_HIKEI_HEIGHT,
+			rowWidth,
+			PC_HIKEI_HEIGHT
+		)
+	end
+	return screens
+end
+
+-- タッチの配置でない画面（PC）での、見ている味方部隊の詳細の範囲（安全な範囲のピクセル）。width と height は安全な範囲の
+-- 実際の大きさ、hikeiCount は右下に出している秘計の枚の数。ミニマップの下に SHOSAI_GAP あけて縮めずに置き、画面の下の
+-- 余白に収まらないか、ほかの PC の部品（pcScreensOf）と SHOSAI_GAP 以上あけられなければ nil（出さない）
+function TouchLayout.pcButaiShosaiOf(width: number, height: number, hikeiCount: number): Rect?
+	local candidate =
+		rect(width - SCREEN_MARGIN - SHOSAI_WIDTH, MINIMAP_TOP + MINIMAP_SIZE + SHOSAI_GAP, SHOSAI_WIDTH, SHOSAI_HEIGHT)
+	if candidate.x < SCREEN_MARGIN or bottomOf(candidate) > height - SCREEN_MARGIN then
+		return nil
+	end
+	for _, screen in TouchLayout.pcScreensOf(width, height, hikeiCount) do
+		-- ミニマップとはちょうど SHOSAI_GAP あけて並ぶ。計算の誤差で重なるとみなさないよう、わずかに狭く測る
+		if TouchLayout.overlaps(candidate, screen, SHOSAI_GAP - GAP_TOLERANCE) then
+			return nil
+		end
+	end
+	return candidate
 end
 
 -- タッチの配置での、ほかの戦闘の画面の部品の範囲（設計の大きさ）。width と height は設計の大きさ、

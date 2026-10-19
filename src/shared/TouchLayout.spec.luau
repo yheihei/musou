@@ -427,3 +427,84 @@ test("大きい画面では、見ている味方部隊の詳細もほかの部�
 		expect(layout.butaiShosai ~= nil).toBe(true)
 	end
 end)
+
+-- PC の窓の詳細の位置（ミニマップの一辺 200・上の余白 84・右の余白 24、ミニマップとの間 6、詳細の 200x76）
+local PC_SHOSAI_TOP = 84 + 200 + 6
+local PC_SHOSAI_BOTTOM = PC_SHOSAI_TOP + 76
+
+test(
+	"PC の窓では、見ている味方部隊の詳細をミニマップの下に縮めずに置き、秘計の枚を出していれば高さ 536 ピクセルより低い窓では出さない",
+	function()
+		local shosai = TouchLayout.pcButaiShosaiOf(1280, 720, 3)
+		if not shosai then
+			error("1280x720 の窓に部隊の詳細を置けない")
+		end
+		expect(shosai.x).toBe(1280 - 24 - 200)
+		expect(shosai.y).toBe(PC_SHOSAI_TOP)
+		expect(shosai.width).toBe(200)
+		expect(shosai.height).toBe(76)
+		-- 右下の秘計の枚の上端は、窓の下から 24（余白）+ 72（撃破数）+ 10 + 58（枚）= 164。詳細の下端から 6 あけられれば置く
+		for count = 1, 3 do
+			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 164, count) ~= nil).toBe(true)
+			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 164 - 1, count)).toBe(nil)
+		end
+		expect(PC_SHOSAI_BOTTOM + 6 + 164).toBe(536)
+		-- 秘計を持ち込んでいなければ枚を出さないので、撃破数（上端は窓の下から 96）と 6 あけられる高さまで置ける
+		expect(TouchLayout.pcButaiShosaiOf(1280, 535, 0) ~= nil).toBe(true)
+		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 96, 0) ~= nil).toBe(true)
+		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 96 - 1, 0)).toBe(nil)
+	end
+)
+
+test("PC の狭い窓では、左下の台詞の枠と重なるなら詳細を出さない", function()
+	-- 台詞の枠は左から 24〜464、窓の下から 148〜244。詳細の左端（窓の幅 - 224）が台詞の右端から 6 あけられなければ重なる
+	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224 - 1, 600, 0)).toBe(nil)
+	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224, 600, 0) ~= nil).toBe(true)
+	-- 高い窓なら、台詞の枠は詳細より下にあるので重ならない
+	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224 - 1, 720, 0) ~= nil).toBe(true)
+end)
+
+test(
+	"PC のどの大きさの窓でも、詳細は置けたら画面に収まり、ほかの PC の部品と重ならない",
+	function()
+		local failures = {}
+		for count = 0, 3 do
+			for width = 640, 2600, 40 do
+				for height = 360, 1200, 10 do
+					local shosai = TouchLayout.pcButaiShosaiOf(width, height, count)
+					if not shosai then
+						continue
+					end
+					if shosai.x < 0 or shosai.y + shosai.height > height then
+						table.insert(failures, `{width}x{height} 枚{count}: 画面からはみ出す`)
+					end
+					for name, screen in TouchLayout.pcScreensOf(width, height, count) do
+						if TouchLayout.overlaps(shosai, screen, 6 - 1e-6) then
+							table.insert(failures, `{width}x{height} 枚{count}: {name} と重なる`)
+						end
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+	end
+)
+
+test(
+	"PC の秘計の枚の並びは、持ち込みの数だけ右下の撃破数の上に右寄せで並べる",
+	function()
+		expect(TouchLayout.pcScreensOf(1280, 720, 0).Hikei).toBe(nil)
+		local one = TouchLayout.pcScreensOf(1280, 720, 1).Hikei
+		local three = TouchLayout.pcScreensOf(1280, 720, 3).Hikei
+		if not one or not three then
+			error("秘計の枚の並びが無い")
+		end
+		expect(one.x + one.width).toBe(1280 - 24)
+		expect(one.width).toBe(112)
+		expect(three.width).toBe(112 * 3 + 6 * 2)
+		expect(three.y).toBe(720 - 164)
+		-- 持ち込みの上限（3）より多い数を渡しても、3枚ぶんにする
+		local many = TouchLayout.pcScreensOf(1280, 720, 5).Hikei
+		expect(many and many.width).toBe(three.width)
+	end
+)

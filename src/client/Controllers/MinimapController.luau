@@ -42,6 +42,9 @@
 --   部隊 ID があれば、その部隊にする（確認用）。味方部隊がいなければ詳細を出さない
 -- - タッチの配置では、詳細をミニマップの左の秘計の知らせの並びの下に、読める大きさで出す（Ui.touchLayout の placement の
 --   butaiShosai と butaiShosaiScale）。ボタンや台詞と重なる画面（TouchLayout が置けないとした画面）では出さない
+-- - タッチの配置でない画面（PC）では、詳細をミニマップの下に縮めずに出す。右下の秘計の枚・撃破数や左下の部品と重なる
+--   高さの足りない窓（TouchLayout.pcButaiShosaiOf が置けないとした窓。秘計を持ち込んでいれば高さ 536 ピクセルより低い窓）では
+--   出さない。どちらでも、ミニマップの部隊の状態の印と見ている味方部隊の輪は出したまま
 -- - 出している間は Config.luau の Minimap 節の UpdateInterval ごとに描き直す
 -- - テストプレイでの確認用に、PlayerGui.Minimap.Panel.Map の下の層（ShihaiArea・Tsunagari・Kyoten・Butai・Jonin・Members）の
 --   Frame（名前は拠点 ID・つながりのキー・部隊 ID・キャラクター ID・プレイヤー名）の Position・BackgroundColor3 で読める。
@@ -58,7 +61,9 @@ local Characters = require(ReplicatedStorage.Shared.Characters)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
+local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -104,7 +109,7 @@ local ALERT_OFFSET_LARGE = 9
 local RING_SIZE = 18
 local RING_SIZE_LARGE = 26
 -- 見ている味方部隊の詳細の大きさと、ミニマップとの間、内側の余白、1行の高さ、札の幅（ピクセル）。
--- 大きさを変えたら ReplicatedStorage.Shared.TouchLayout の SHOSAI_WIDTH・SHOSAI_HEIGHT も直す
+-- 大きさとミニマップとの間を変えたら ReplicatedStorage.Shared.TouchLayout の SHOSAI_WIDTH・SHOSAI_HEIGHT・SHOSAI_GAP も直す
 local SHOSAI_WIDTH = Ui.Minimap.Size
 local SHOSAI_HEIGHT = 76
 local SHOSAI_GAP = 6
@@ -180,7 +185,7 @@ type Gui = {
 local gui: Gui
 -- 見ている味方部隊の選び方の状態（Minimap.nextChumoku）
 local chumokuState: Minimap.Chumoku = { current = nil, pending = nil, since = 0 }
--- 今の配置で詳細を出せるか（タッチの配置で TouchLayout が置けないとした画面では出さない）
+-- 今の配置で詳細を出せるか（TouchLayout が置けないとした画面では出さない）
 local shosaiPlaceable = true
 
 -- 層の下の name の Frame。無ければ create で作って置く
@@ -912,7 +917,8 @@ local function buildShosai(): Shosai
 end
 
 -- 詳細を置く。タッチの配置では TouchLayout が決めた位置（設計の大きさに戦闘の画面の倍率を掛ける）と倍率（読める下限で
--- 止めた倍率）にし、置けないとした画面では出さない。そうでなければミニマップの下に縮めずに出す
+-- 止めた倍率）にし、置けないとした画面では出さない。そうでなければミニマップの下に縮めずに出し、安全な範囲の実際の大きさと
+-- 秘計の枚の数で TouchLayout.pcButaiShosaiOf が置けないとした窓では出さない
 local function placeShosai()
 	local shosai = gui.shosai
 	local layout = Ui.touchLayout()
@@ -929,10 +935,16 @@ local function placeShosai()
 		end
 		return
 	end
-	shosaiPlaceable = true
+	-- 右下の HUD は、持ち込んだ秘計の数だけ枚を出す（HUDController）
+	local size = Ui.realSafeAreaSize()
+	local hikeiCount = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
+	shosaiPlaceable = TouchLayout.pcButaiShosaiOf(size.X, size.Y, hikeiCount) ~= nil
 	shosai.panel.AnchorPoint = Vector2.new(1, 0)
 	shosai.panel.Position = UDim2.new(1, -Ui.Minimap.Right, 0, Ui.Minimap.Top + Ui.Minimap.Size + SHOSAI_GAP)
 	shosai.scaler.Scale = 1
+	if not shosaiPlaceable then
+		shosai.panel.Visible = false
+	end
 end
 
 local function buildGui(): Gui
@@ -994,6 +1006,9 @@ function MinimapController.start()
 	Ui.onTouchLayoutChanged(function()
 		placeShosai()
 	end)
+	-- PC の配置で置けるかは、窓の大きさと秘計の枚の数で変わる
+	Ui.onSafeAreaChanged(placeShosai)
+	player:GetAttributeChangedSignal(Hikei.MOCHIKOMI_ATTRIBUTE):Connect(placeShosai)
 
 	-- 渡される PartyState は、続けて届いたときに最新でないことがあるので、最新の写しで決める
 	local function refreshVisible()
