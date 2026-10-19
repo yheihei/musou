@@ -11,7 +11,8 @@
 --   （下の余白に収まらなければ上げる）
 -- - 上の段は、右からガードと奥義。ジャンプボタンの上（ミニマップの下）に置き、入らなければ通常攻撃の上に置く
 -- - 秘計の枚は、左上へ移した撃破数（HUD）の下に、枚の順に横に並べる
--- - ほかの戦闘の画面の部品（screensOf）と、標準のサムスティックを出す範囲とは Gap 以上あける
+-- - ほかの戦闘の画面の部品（screensOf）と、標準のサムスティックを出す範囲とは Gap 以上あける。
+--   秘計の枚だけは、低い画面で最小寸法を保つためにサムスティックの範囲への余白を詰めてよい（範囲には重ねない）
 -- - 戦闘中の台詞と秘計の知らせは、文字が読める下限（SmallScreen.withReadableFloor）を下回るほどは縮めないので、
 --   ほかの部品より大きく出る。秘計の知らせは、ミニマップの左に HikeiNoticeMax 件まで積み、左の秘計の枚に重なるなら
 --   重ならない幅まで狭める。ボタンは秘計の知らせも避ける
@@ -33,7 +34,8 @@
 --   PC（pcKoteiFudaOf）は縮めずに置き、間を Config.luau の LabelSentaku 節の KoteiGap あける。タッチの配置（compute）は
 --   読める下限（withReadableFloor）で止めた倍率で置き、ボタン・ジャンプボタン・台詞・ほかの部品・詳細と Gap 以上あける
 --   （読めない大きさまでは縮めない。ボタンの配置も変えない。サムスティックの範囲には台詞と同じく重ねてよい）。
---   どの候補も詳細（ミニマップの下・秘計の知らせの下）から離れているので、詳細は避ける部品に入れ、固定札のために隠さない
+--   定位置がすべて埋まる画面では、部品の縁に沿った空き領域も探す（FreeSpace）。PC の追加候補では画面端の余白だけを
+--   SmallScreen.Margin まで狭める。文字の大きさと部品間の余白を保ち、部隊の詳細も隠さず避ける。
 
 local Config = require("./Config")
 local Hikei = require("./Hikei")
@@ -48,7 +50,7 @@ export type Rect = {
 
 -- 固定札の置き場所の候補の名前（試す順）。戦況の真下の中央、戦況の真下で戦況の左端にそろえた位置、戦況の右（画面の右上。
 -- ミニマップの上）、画面の左端の戦況の真下の高さ、下の段の真ん中。確認用に LocalPlayer の Attribute にも書く
-export type KoteiFudaBasho = "BelowStatus" | "BelowStatusLeft" | "TopRight" | "TopLeft" | "BottomCenter"
+export type KoteiFudaBasho = "BelowStatus" | "BelowStatusLeft" | "TopRight" | "TopLeft" | "BottomCenter" | "FreeSpace"
 
 -- 固定札の置き場所の候補1つ。名前と範囲
 export type KoteiFudaCandidate = {
@@ -363,7 +365,8 @@ end
 
 -- 中にいる拠点の固定札を置く位置を、候補の順に試して決める。width と height は画面の大きさ、cardWidth と cardHeight は
 -- 固定札の大きさ、margin は画面の端からの余白、gap はほかの部品との間。画面の端から margin の内に収まり、obstacles と
--- gap 以上あけられる最初の候補の範囲と名前を返す。どこにも置けなければ nil（その画面では固定札を出さない）
+-- gap 以上あけられる最初の候補の範囲と名前を返す。定位置に無ければ部品の縁の座標で探す。fallbackMargin はその探索だけの
+-- 画面端の余白。空き領域が無ければ nil（その画面では固定札を出さない）。探索は画面の大きさや配置が変わるときだけ行う。
 local function koteiFudaSlot(
 	width: number,
 	height: number,
@@ -371,23 +374,55 @@ local function koteiFudaSlot(
 	cardHeight: number,
 	margin: number,
 	gap: number,
-	obstacles: { Rect }
+	obstacles: { Rect },
+	fallbackMargin: number?
 ): (Rect?, KoteiFudaBasho?)
-	for _, candidate in TouchLayout.koteiFudaCandidatesOf(width, height, cardWidth, cardHeight, margin, gap) do
-		local r = candidate.rect
-		if r.x < margin or r.y < 0 or rightOf(r) > width - margin or bottomOf(r) > height - margin then
-			continue
+	local function fits(r: Rect, edge: number): boolean
+		if r.x < edge or r.y < 0 or rightOf(r) > width - edge or bottomOf(r) > height - edge then
+			return false
 		end
-		local free = true
 		for _, obstacle in obstacles do
 			-- 戦況とはちょうど gap あけて並ぶ。計算の誤差で重なるとみなさないよう、わずかに狭く測る
 			if TouchLayout.overlaps(r, obstacle, gap - GAP_TOLERANCE) then
-				free = false
-				break
+				return false
 			end
 		end
-		if free then
-			return r, candidate.basho
+		return true
+	end
+	for _, candidate in TouchLayout.koteiFudaCandidatesOf(width, height, cardWidth, cardHeight, margin, gap) do
+		if fits(candidate.rect, margin) then
+			return candidate.rect, candidate.basho
+		end
+	end
+
+	-- 定位置が埋まっていても、部品の縁に沿う空き領域を探す。文字や既存部品は縮めない。
+	-- 座標を並べ替え、同じ画面では障害物の列挙順によらず同じ位置を選ぶ。
+	local edge = fallbackMargin or margin
+	local xs, ys = { edge, width - edge - cardWidth }, { BATTLE_STATUS_TOP, height - edge - cardHeight }
+	for _, obstacle in obstacles do
+		table.insert(xs, obstacle.x - gap - cardWidth)
+		table.insert(xs, rightOf(obstacle) + gap)
+		table.insert(ys, obstacle.y - gap - cardHeight)
+		table.insert(ys, bottomOf(obstacle) + gap)
+	end
+	table.sort(xs)
+	table.sort(ys)
+	local previousY: number? = nil
+	for _, y in ys do
+		if y == previousY then
+			continue
+		end
+		previousY = y
+		local previousX: number? = nil
+		for _, x in xs do
+			if x == previousX then
+				continue
+			end
+			previousX = x
+			local candidate = rect(x, y, cardWidth, cardHeight)
+			if fits(candidate, edge) then
+				return candidate, "FreeSpace"
+			end
 		end
 	end
 	return nil, nil
@@ -426,7 +461,8 @@ function TouchLayout.pcKoteiFudaOf(
 		KOTEI_FUDA_HEIGHT,
 		SCREEN_MARGIN,
 		Config.LabelSentaku.KoteiGap,
-		obstacles
+		obstacles,
+		Config.SmallScreen.Margin
 	)
 end
 
@@ -504,8 +540,17 @@ end
 
 -- 実際の画面の大きさ（realWidth x realHeight）から、タッチの配置を決める。params を省くと Config.luau の TouchControls 節を使う
 function TouchLayout.compute(realWidth: number, realHeight: number, params: Config.TouchControlsSection?): Layout
-	local p = params or Config.TouchControls
+	local p = table.clone(params or Config.TouchControls)
 	local scale = TouchLayout.scaleOf(realWidth, realHeight, p)
+	-- 安全な範囲が低い端末でも、縮めた後のボタンを押せる大きさに保つ。
+	-- UDim の Offset は整数なので切り上げ、実際の表示でも下限を割らないようにする。
+	local minButton = math.ceil(Config.SmallScreen.MinTouchSize / scale)
+	p.AttackSize = math.max(p.AttackSize, minButton)
+	p.ChargeKogekiSize = math.max(p.ChargeKogekiSize, minButton)
+	p.GuardSize = math.max(p.GuardSize, minButton)
+	p.OugiSize = math.max(p.OugiSize, minButton)
+	p.HikeiWidth = math.max(p.HikeiWidth, minButton)
+	p.HikeiHeight = math.max(p.HikeiHeight, minButton)
 	local width, height = realWidth / scale, realHeight / scale
 	local realJump = TouchLayout.jumpOf(realWidth, realHeight)
 	local jump = rect(realJump.x / scale, realJump.y / scale, realJump.width / scale, realJump.height / scale)
@@ -521,14 +566,17 @@ function TouchLayout.compute(realWidth: number, realHeight: number, params: Conf
 	local jumpArea = rect(jump.x, jump.y, width - jump.x, height - jump.y)
 	local obstacles: { Rect } = table.clone(screens)
 	table.insert(obstacles, jumpArea)
-	table.insert(obstacles, TouchLayout.thumbstickOf(width, height))
+	local thumbstick = TouchLayout.thumbstickOf(width, height)
+	table.insert(obstacles, thumbstick)
 
-	local function fits(r: Rect): boolean
+	local function fits(r: Rect, hikeiCard: boolean?): boolean
 		if r.x < p.Margin or r.y < 0 or rightOf(r) > width - p.Margin or bottomOf(r) > height - p.Margin then
 			return false
 		end
 		for _, obstacle in obstacles do
-			if TouchLayout.overlaps(r, obstacle, gap) then
+			-- 秘計の列は移動操作の領域の上に置く。低い画面では見えない境界への余白だけを詰め、領域自体は侵さない。
+			local spacing = if hikeiCard and obstacle == thumbstick then 0 else gap
+			if TouchLayout.overlaps(r, obstacle, spacing - GAP_TOLERANCE) then
 				return false
 			end
 		end
@@ -579,7 +627,7 @@ function TouchLayout.compute(realWidth: number, realHeight: number, params: Conf
 	end
 	local ok = true
 	for index, r in placed do
-		if not fits(r) then
+		if not fits(r, index > 4) then
 			ok = false
 		end
 		for other = index + 1, #placed do

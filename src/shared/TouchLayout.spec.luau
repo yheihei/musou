@@ -122,6 +122,12 @@ test("横画面のどの大きさでも、ボタンは収まって重ならな�
 				if not layout.fits or #problemsOf(layout) > 0 then
 					table.insert(failures, `{width}x{height}`)
 				end
+				for _, button in buttonsOf(layout) do
+					local size = math.floor(math.min(button.rect.width, button.rect.height)) * layout.scale
+					if size < Config.SmallScreen.MinTouchSize - 1e-6 then
+						table.insert(failures, `{width}x{height}: {button.name} が {size}px`)
+					end
+				end
 			end
 		end
 	end
@@ -185,11 +191,11 @@ test(
 )
 
 test("スマホでも、ボタンは指で押せる大きさ（44 ピクセル）を下回らない", function()
-	for _, size in { { 667, 317 }, { 640, 302 }, { 750, 311 }, { 800, 302 } } do
+	for _, size in { { 567, 260 }, { 560, 240 }, { 667, 317 }, { 640, 302 }, { 750, 311 }, { 800, 302 } } do
 		local layout = TouchLayout.compute(size[1], size[2])
 		for _, button in buttonsOf(layout) do
 			local shortSide = math.min(button.rect.width, button.rect.height) * layout.scale
-			if shortSide < 44 then
+			if shortSide < Config.SmallScreen.MinTouchSize - 1e-6 then
 				error(`{size[1]}x{size[2]} の {button.name} は {shortSide} ピクセル`)
 			end
 		end
@@ -588,11 +594,17 @@ test(
 	end
 )
 
-test("PC の窓が 786 ピクセルより狭いと、固定札を置ける場所が無い", function()
+test("PC の狭い窓では、定位置の外の空き領域にも固定札を置ける", function()
 	-- 左端の固定札（24〜224）と、秘計の知らせの列の左端（窓の幅 - 556）の間が 6 あけられる幅まで
 	expect(select(2, TouchLayout.pcKoteiFudaOf(786, 600, 0))).toBe("TopLeft")
-	expect(TouchLayout.pcKoteiFudaOf(785, 600, 0)).toBe(nil)
-	expect(TouchLayout.pcKoteiFudaOf(785, 600, 3)).toBe(nil)
+	for _, width in { 780, 785 } do
+		for count = 0, 3 do
+			local card, basho = TouchLayout.pcKoteiFudaOf(width, 600, count)
+			expect(basho).toBe("FreeSpace")
+			expect(card and { card.width, card.height }).toEqual({ 200, 50 })
+		end
+	end
+	expect(TouchLayout.pcKoteiFudaOf(640, 360, 3)).toBe(nil)
 end)
 
 test(
@@ -607,10 +619,10 @@ test(
 						continue
 					end
 					if
-						rect.x < 24
+						rect.x < Config.SmallScreen.Margin
 						or rect.y < 0
-						or rect.x + rect.width > width - 24
-						or rect.y + rect.height > height - 24
+						or rect.x + rect.width > width - Config.SmallScreen.Margin
+						or rect.y + rect.height > height - Config.SmallScreen.Margin
 					then
 						table.insert(failures, `{width}x{height} 枚{count}: 画面からはみ出す`)
 					end
@@ -627,7 +639,7 @@ test(
 )
 
 test(
-	"PC の窓では、固定札のどの候補も見ている味方部隊の詳細から離れていて、詳細のせいで置き場所が変わる窓は無い",
+	"PC の窓では、固定札の5つの定位置候補は見ている味方部隊の詳細から離れていて、詳細のせいで置き場所が変わる窓は無い",
 	function()
 		local failures = {}
 		for count = 0, 3 do
@@ -678,7 +690,7 @@ local function touchAvoidedOf(layout: TouchLayout.Layout): { { name: string, rec
 end
 
 test(
-	"スマホでは、固定札を下の段の真ん中（左下の HUD と攻撃のボタンの間）に読める大きさで置き、一番小さいスマホと上のバーを除かない大きさでは置けない",
+	"スマホでは固定札の定位置を保ち、定位置が埋まる画面では読める大きさの空き領域を探す",
 	function()
 		local p = Config.TouchControls
 		local minText = Config.SmallScreen.MinTextSize
@@ -703,8 +715,11 @@ test(
 			end
 			expect(layout.scale < layout.koteiFudaScale).toBe(true)
 		end
-		-- iPhone SE の画面そのまま（上のバーを除かない 667x375）では、下の段が狭く、上の段も空いていない
-		expect(TouchLayout.compute(667, 375).koteiFuda).toBe(nil)
+		local fallback = TouchLayout.compute(667, 375)
+		expect(fallback.koteiFuda ~= nil).toBe(true)
+		expect(fallback.koteiFudaBasho).toBe("FreeSpace")
+		-- 空き領域が無い画面では、操作ボタンや台詞を隠して押し込まない
+		expect(TouchLayout.compute(567, 260).koteiFuda).toBe(nil)
 	end
 )
 
@@ -768,7 +783,7 @@ test(
 )
 
 test(
-	"タッチの配置では、固定札のどの候補も見ている味方部隊の詳細から離れていて、詳細のせいで置き場所が変わる画面は無い",
+	"タッチの配置では、固定札の5つの定位置候補は見ている味方部隊の詳細から離れていて、詳細のせいで置き場所が変わる画面は無い",
 	function()
 		local p = Config.TouchControls
 		local failures = {}
