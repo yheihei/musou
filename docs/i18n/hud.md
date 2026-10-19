@@ -1,6 +1,6 @@
 # 戦闘中の画面の文言
 
-戦闘中の HUD・ボタン表記・画面上部の戦況・ミニマップ・秘計の知らせ・タッチの操作ボタン・イベントシーンのスキップ・戦場の札・拠点と秘計の地点の名札の文。
+戦闘中の HUD・ボタン表記・画面上部の戦況・ミニマップ・秘計の知らせ・タッチの操作ボタン・イベントシーンのスキップ・戦場の札・拠点と秘計の地点の名札（中にいる拠点の固定札も同じ文）の文。
 秘計の名前は [hikei-tokugi.md](hikei-tokugi.md)、キャラクターの名前と頭文字は [names.md](names.md) にある。
 出典の行は `210076b` の時点のもの。
 列と状態の意味は [README](README.md) にある。
@@ -12,7 +12,7 @@
 
 再出撃の保護の表示（`Hud.Hogo.*`）は #117 の `5277aa6` で足した。
 文は共有のモジュール `Saishutsugeki.luau` にあり、`HUDController.luau` が体力の枠の上に出す。
-出典は `513c0fb` の時点の行である（`5277aa6` の時点の行は README の「差分の追跡」）。
+出典は `513c0fb` の時点の行である（`5277aa6` の時点の行と、`38641dd` でずれた「出すのは」の行は README の「差分の追跡」）。
 残り秒数の `{seconds}` は、0.1 秒単位で切り上げた小数1桁の数（`3.0` など）。
 `Hud.Hogo.Time` の英訳案は、PM判断（2026-10-18 対訳差分）で仮採用した Respawn Protection で書いた（glossary.md の再出撃の保護）。
 
@@ -176,7 +176,7 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 
 拠点と、落石地点・大火計地域の上に出す名札の文（`LabelSentakuController.luau`）。
 #180 の `2787d49` で、拠点の板の文と、落石地点・大火計地域の仮の目印の文に替わった。
-文は共有のモジュール `LabelSentaku.luau` にあり、出典は `2787d49` の時点の行である（`6632970` では1行後ろにずれた。README の「差分の追跡」）。
+文は共有のモジュール `LabelSentaku.luau` にあり、出典は `2787d49` の時点の行である（`6632970` と `38641dd` でずれた行は README の「差分の追跡」）。
 
 名札は自分の画面にだけ出す。
 中にいる拠点・注目の拠点・今使える秘計の地点・近くのものの順に、合計3件までを重ならないように選ぶ。
@@ -202,9 +202,32 @@ PM判断（2026-10-19 10時）で、孤立したときだけ Isolated を別の�
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Label.Kyoten.Detail.Mikatagun` | 拠点の名札の2行目（味方軍の拠点） | 味方軍 耐久 {taikyu}/{taikyuMax} 孤立 | Allied Durability {taikyu}/{taikyuMax} Isolated | `{taikyu}` 耐久（端数は切り上げ）、`{taikyuMax}` 耐久の上限 | `src/shared/LabelSentaku.luau:117,383,385` | 訳案 | 「 孤立」は孤立したときだけ足す（英語も「 Isolated」）、軍は Forces を省いて Allied にした（PM判断 2026-10-19 09:45 で仮採用。前の案の Allied Forces Durability … は 12px でも約240px）、耐久と上限と孤立は文で残す（孤立を色だけで示さない）、孤立したときだけ Isolated を別の行へ折り返す（PM判断 2026-10-19 10時で仮採用。通常時は2行のまま、名札を約50px に高くするのは試す目安で確定の寸法ではない）、はみ出し注意（推定。実画面で測るまで残す。2行目は約154px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約192px、孤立なしは約138px で約13px に縮めて収まる、日本語は 14px で約152px） |
-| `Label.Kyoten.Detail.Tekigun` | 拠点の名札の2行目（敵軍の拠点） | 敵軍 耐久 {taikyu}/{taikyuMax} 孤立 | Enemy Durability {taikyu}/{taikyuMax} Isolated | `{taikyu}` 耐久（端数は切り上げ）、`{taikyuMax}` 耐久の上限 | `src/shared/LabelSentaku.luau:118,383,385` | 訳案 | 「 孤立」は孤立したときだけ足す（英語も「 Isolated」）、軍は Forces を省いて Enemy にした（PM判断 2026-10-19 09:45 で仮採用。前の案の Enemy Forces Durability … は 12px でも約244px）、耐久と上限と孤立は文で残す（孤立を色だけで示さない）、孤立したときだけ Isolated を別の行へ折り返す（PM判断 2026-10-19 10時で仮採用。通常時は2行のまま、名札を約50px に高くするのは試す目安で確定の寸法ではない）、はみ出し注意（推定。実画面で測るまで残す。2行目は約154px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約196px、孤立なしは約142px で約13px に縮めて収まる、日本語は 14px で約138px） |
+| `Label.Kyoten.Detail.Mikatagun` | 拠点の名札と固定札の2行目（味方軍の拠点） | 味方軍 耐久 {taikyu}/{taikyuMax} 孤立 | Allied Durability {taikyu}/{taikyuMax} Isolated | `{taikyu}` 耐久（端数は切り上げ）、`{taikyuMax}` 耐久の上限 | `src/shared/LabelSentaku.luau:117,383,385` | 訳案 | 「 孤立」は孤立したときだけ足す（英語も「 Isolated」）、軍は Forces を省いて Allied にした（PM判断 2026-10-19 09:45 で仮採用。前の案の Allied Forces Durability … は 12px でも約240px）、耐久と上限と孤立は文で残す（孤立を色だけで示さない）、孤立したときだけ Isolated を別の行へ折り返す（PM判断 2026-10-19 10時で仮採用。通常時は2行のまま、名札を約50px に高くするのは試す目安で確定の寸法ではなく、固定札の高さと折り返しは別に測る）、`38641dd` から中にいる拠点の固定札にも出す、はみ出し注意（推定。実画面で測るまで残す。名札の2行目は約154px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約192px、孤立なしは約138px で約13px に縮めて収まる、日本語は 14px で約152px。固定札の2行目は約184px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約192px、孤立なしは 14px で約161px で縮めずに収まる、日本語は 14px で約152px） |
+| `Label.Kyoten.Detail.Tekigun` | 拠点の名札と固定札の2行目（敵軍の拠点） | 敵軍 耐久 {taikyu}/{taikyuMax} 孤立 | Enemy Durability {taikyu}/{taikyuMax} Isolated | `{taikyu}` 耐久（端数は切り上げ）、`{taikyuMax}` 耐久の上限 | `src/shared/LabelSentaku.luau:118,383,385` | 訳案 | 「 孤立」は孤立したときだけ足す（英語も「 Isolated」）、軍は Forces を省いて Enemy にした（PM判断 2026-10-19 09:45 で仮採用。前の案の Enemy Forces Durability … は 12px でも約244px）、耐久と上限と孤立は文で残す（孤立を色だけで示さない）、孤立したときだけ Isolated を別の行へ折り返す（PM判断 2026-10-19 10時で仮採用。通常時は2行のまま、名札を約50px に高くするのは試す目安で確定の寸法ではなく、固定札の高さと折り返しは別に測る）、`38641dd` から中にいる拠点の固定札にも出す、はみ出し注意（推定。実画面で測るまで残す。名札の2行目は約154px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約196px、孤立なしは約142px で約13px に縮めて収まる、日本語は 14px で約138px。固定札の2行目は約184px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約196px、孤立なしは 14px で約166px で縮めずに収まる、日本語は 14px で約138px） |
 | `Label.Rakuseki.Title` | 落石地点の名札の1行目 | 落石地点 | Rockfall Point | なし | `src/shared/LabelSentaku.luau:125` | 訳案 | 落石は秘計の名前の Rockfall、地点は Point（glossary.md の落石地点） |
 | `Label.Rakuseki.Detail` | 落石地点の名札の2行目（説明を出すとき） | 落石で敵の道を塞げる | Blocks enemy routes | なし | `src/shared/LabelSentaku.luau:125` | 訳案 | PM判断（2026-10-19 09:45）で仮採用した短い案、秘計の名前は1行目の Rockfall Point で読める、道は route にした（秘計の説明の `Hikei.Rakuseki.Description` は road）、英語は 14px で約151px で縮めずに収まる見込み（推定。12px なら約129px。前の案の Rockfall can block the enemy's road は 12px でも約226px）、日本語は 14px で約140px |
 | `Label.Daikakei.Title` | 大火計地域の名札の1行目 | 大火計地域 | Great Fire Area | なし | `src/shared/LabelSentaku.luau:126` | 訳案 | 大火計は秘計の名前の Great Fire、地域は Area（glossary.md の大火計地域） |
 | `Label.Daikakei.Detail` | 大火計地域の名札の2行目（説明を出すとき） | 大火計で中の敵を焼ける | Burns enemies inside | なし | `src/shared/LabelSentaku.luau:126` | 訳案 | PM判断（2026-10-19 09:45）で仮採用した短い案、秘計の名前は1行目の Great Fire Area で読める、英語は 14px で約155px で、少し縮めて収まる見込み（推定。12px なら約133px。前の案の Great Fire can burn enemies inside は 12px でも約215px）、日本語は 14px で約154px |
+
+### 中にいる拠点の固定札
+
+#180 の `38641dd` から、中にいる拠点1つを、カメラの向きによらず画面の決まった位置の固定札（ScreenGui `KoteiFuda`）にも出す。
+文は名札と同じ `LabelSentaku.kyotenText` で、1行目は拠点の名前（names.md の `Kyoten.*.Name`）、2行目は上の表の `Label.Kyoten.Detail.*` である。
+固定札で増えた文言は無いので、表に行は足していない。
+出典は上の表と同じで、`38641dd` では名札の文の行がずれた（README の「差分の追跡」）。
+固定札も、拠点の板を出している間だけ出す。
+固定札を出している拠点のワールドの名札は出さず、名札は固定札と合わせて3件までにする。
+置ける場所の無い画面（狭い PC の窓や一番小さいスマホ）と、固定札を止めている間（`Config.luau` の LabelSentaku 節の KoteiFuda と窓口の `SetKoteiFuda`）は、中にいる拠点を今までどおりワールドの名札で出す。
+窓口の `ShowLabelId` を入れた人の固定札には、1行目に拠点 ID を添える（開発確認用。README の「範囲」）。
+
+固定札は 200×50px で、左右の余白は 8px（内側の幅は約184px）。
+1行目は高さ 22px の欄に 18px から、2行目は高さ 18px の欄に 14px から、どちらも 12px まで縮めて収める（名札と同じ `TextScaled` と `UITextSizeConstraint`）。
+タッチの配置では固定札を枠ごと縮める（`UIScale`）ので、同じ見積もりになる。
+縮める倍率は `TouchLayout.koteiFudaScaleOf` の読める下限で止めた倍率で、2行目は 12〜12.8px 前後になる画面がある。
+固定札の2行目の英語は、孤立していなければ 14px で約161〜166px で、縮めずに収まる見込みである（推定。敵軍の約166px は内側の幅の9割とほぼ同じ）。
+孤立したときは 12px でも約192〜196px で、内側の幅を超える（推定）。
+日本語の2行目は、孤立したときも 14px で約138〜152px で収まる。
+1行目の拠点の名前は、英語で一番長い Foot of the Pass でも 18px で約155px で、縮めずに収まる見込みである（推定。names.md の「拠点」）。
+固定札の文は名札と同じ文言 ID なので、はみ出し注意（推定）の印は増やしていない（README の「はみ出しの推定と対処案」）。
+固定札は名札とは別の表示なので、PM判断（2026-10-19 10時）に沿って、名札の約50px の案をそのまま固定札の寸法に流用しない。
+固定札の英語の高さと折り返しは、英語を出す段階で名札とは別に測って決める。
