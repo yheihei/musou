@@ -599,13 +599,35 @@ test("PC の狭い窓では、定位置の外の空き領域にも固定札を�
 	expect(select(2, TouchLayout.pcKoteiFudaOf(786, 600, 0))).toBe("TopLeft")
 	for _, width in { 780, 785 } do
 		for count = 0, 3 do
-			local card, basho = TouchLayout.pcKoteiFudaOf(width, 600, count)
+			local card, basho, compact = TouchLayout.pcKoteiFudaOf(width, 600, count)
 			expect(basho).toBe("FreeSpace")
+			expect(compact).toBe(false)
 			expect(card and { card.width, card.height }).toEqual({ 200, 50 })
 		end
 	end
 	expect(TouchLayout.pcKoteiFudaOf(640, 360, 3)).toBe(nil)
 end)
+
+test(
+	"PC の窓で通常の固定札を置けないときは、縮めない省スペース版を同じ順で試す",
+	function()
+		-- 窓の大きさ、置き場所、左上の位置
+		local cases = {
+			{ 760, 480, "TopLeft", 24, 82 },
+			{ 900, 420, "TopRight", 900 - 24 - 132, 8 },
+		}
+		for _, case in cases do
+			for count = 0, 3 do
+				local rect, basho, compact = TouchLayout.pcKoteiFudaOf(case[1], case[2], count)
+				expect(compact).toBe(true)
+				expect(basho).toBe(case[3])
+				expect(rect and { rect.x, rect.y, rect.width, rect.height }).toEqual({ case[4], case[5], 132, 38 })
+			end
+		end
+		-- 省スペース版も置けない窓では出さない（3つ目の返り値も false）
+		expect(select(3, TouchLayout.pcKoteiFudaOf(640, 360, 3))).toBe(false)
+	end
+)
 
 test(
 	"PC のどの大きさの窓でも、固定札は置けたら画面に収まり、ほかの部品・寄せた案内と台詞・保護の表示・詳細と間をあける",
@@ -698,13 +720,15 @@ test(
 			local layout = TouchLayout.compute(phone.width, phone.height)
 			local rect = layout.koteiFuda
 			if phone.name == "iPhone SE（第1世代）" then
-				expect(rect).toBe(nil)
-				expect(layout.koteiFudaBasho).toBe(nil)
+				-- 通常の固定札は置けないので、省スペース版を置く（#180 の PM判断 10/20。下のテスト）
+				expect(rect ~= nil).toBe(true)
+				expect(layout.koteiFudaCompact).toBe(true)
 				continue
 			end
 			if not rect then
 				error(`{phone.name}: 固定札を置けない`)
 			end
+			expect(layout.koteiFudaCompact).toBe(false)
 			expect(layout.koteiFudaBasho).toBe("BottomCenter")
 			expect(rect.x + rect.width / 2).toBeNear(layout.width / 2)
 			expect(rect.y + rect.height).toBeNear(layout.height - p.Margin)
@@ -718,8 +742,105 @@ test(
 		local fallback = TouchLayout.compute(667, 375)
 		expect(fallback.koteiFuda ~= nil).toBe(true)
 		expect(fallback.koteiFudaBasho).toBe("FreeSpace")
-		-- 空き領域が無い画面では、操作ボタンや台詞を隠して押し込まない
-		expect(TouchLayout.compute(567, 260).koteiFuda).toBe(nil)
+		expect(fallback.koteiFudaCompact).toBe(false)
+		-- 通常の固定札の空き領域が無い画面でも、操作ボタンや台詞を隠して押し込まず、省スペース版にする
+		expect(TouchLayout.compute(567, 260).koteiFudaCompact).toBe(true)
+	end
+)
+
+-- 省スペース版の固定札の大きさ（縮める前。LabelSentakuController の KOTEI_COMPACT_WIDTH・KOTEI_COMPACT_HEIGHT）
+local KOTEI_COMPACT_WIDTH, KOTEI_COMPACT_HEIGHT = 132, 38
+
+test(
+	"通常の固定札を置けない一番低いスマホの横画面では、省スペース版を下の段の真ん中の空きに、読める大きさで置く",
+	function()
+		local minText = Config.SmallScreen.MinTextSize
+		-- 画面の大きさと、省スペース版の左上の位置（実際の画面のピクセル）
+		local cases = {
+			{ 560, 240, 228.5, 193.3 },
+			{ 567, 261, 231.7, 205.5 },
+			{ 568, 262, 232.1, 206.3 },
+		}
+		for _, case in cases do
+			local layout = TouchLayout.compute(case[1], case[2])
+			local rect = layout.koteiFuda
+			if not rect then
+				error(`{case[1]}x{case[2]}: 省スペース版も置けない`)
+			end
+			expect(layout.koteiFudaCompact).toBe(true)
+			expect(layout.koteiFudaBasho).toBe("FreeSpace")
+			local s = layout.scale
+			expect(rect.x * s).toBeNear(case[3], 0.05)
+			expect(rect.y * s).toBeNear(case[4], 0.05)
+			-- 大きさは、読める下限で止めた倍率（1行目と2行目の一番小さい文字 14 が 12 ピクセル）で縮めた省スペース版
+			expect(rect.width * s).toBeNear(KOTEI_COMPACT_WIDTH * layout.koteiFudaScale)
+			expect(rect.height * s).toBeNear(KOTEI_COMPACT_HEIGHT * layout.koteiFudaScale)
+			if 14 * layout.koteiFudaScale < minText - 1e-9 then
+				error(`{case[1]}x{case[2]}: 文字が読める下限より小さい`)
+			end
+			-- 左下の体力の枠より右、チャージ攻撃のボタンより左（下の段の真ん中）
+			local status = TouchLayout.screensOf(layout.width, layout.height, nil, s).Status
+			expect(rect.x > status.x + status.width).toBe(true)
+			expect(rect.x + rect.width < layout.chargeKogeki.x).toBe(true)
+		end
+	end
+)
+
+test(
+	"省スペース版の固定札は、通常の固定札を置ける画面では使わず、置いたら移動のサムスティックの範囲にも重ならない",
+	function()
+		local gap = Config.TouchControls.Gap - 1e-6
+		local failures = {}
+		local compactCount = 0
+		for width = 560, 2600, 20 do
+			for height = 240, 1100, 10 do
+				if width < height then
+					continue
+				end
+				local layout = TouchLayout.compute(width, height)
+				local rect = layout.koteiFuda
+				if not rect or not layout.koteiFudaCompact then
+					continue
+				end
+				compactCount += 1
+				local ratio = layout.koteiFudaScale / layout.scale
+				expect(rect.width).toBeNear(KOTEI_COMPACT_WIDTH * ratio)
+				local thumbstick = TouchLayout.thumbstickOf(layout.width, layout.height)
+				if TouchLayout.overlaps(rect, thumbstick, gap) then
+					table.insert(failures, `{width}x{height}: サムスティックの範囲と重なる`)
+				end
+				-- 通常の大きさの固定札は、5つの定位置のどれにも置けない（置けるなら通常の固定札を選んでいる）
+				local obstacles = touchAvoidedOf(layout)
+				for _, candidate in
+					TouchLayout.koteiFudaCandidatesOf(
+						layout.width,
+						layout.height,
+						KOTEI_WIDTH * ratio,
+						KOTEI_HEIGHT * ratio,
+						Config.TouchControls.Margin,
+						Config.TouchControls.Gap
+					)
+				do
+					local r = candidate.rect
+					local inside = r.x >= Config.TouchControls.Margin
+						and r.y >= 0
+						and r.x + r.width <= layout.width - Config.TouchControls.Margin
+						and r.y + r.height <= layout.height - Config.TouchControls.Margin
+					local free = inside
+					for _, avoided in obstacles do
+						if TouchLayout.overlaps(r, avoided.rect, gap) then
+							free = false
+						end
+					end
+					if free then
+						table.insert(failures, `{width}x{height}: 通常の固定札を {candidate.basho} に置ける`)
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+		-- 走査の中に、省スペース版を使う画面がある
+		expect(compactCount > 0).toBe(true)
 	end
 )
 

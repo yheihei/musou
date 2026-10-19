@@ -572,6 +572,20 @@ test(
 )
 
 test(
+	"窓口の compact は、固定札を出し（Config.luau の KoteiFuda が false でも）、どの画面でも省スペース版の形にする",
+	function()
+		local off = table.clone(PARAMS)
+		off.KoteiFuda = false
+		expect(LabelSentaku.koteiEnabled(LabelSentaku.KOTEI_COMPACT_VALUE, off)).toBe(true)
+		expect(LabelSentaku.koteiCompactForced(LabelSentaku.KOTEI_COMPACT_VALUE)).toBe(true)
+		-- ほかの値では、形は画面で決まる（TouchLayout が選ぶ）
+		for _, value in { nil, true, false, "true", "default" } do
+			expect(LabelSentaku.koteiCompactForced(value)).toBe(false)
+		end
+	end
+)
+
+test(
 	"固定札を出している間は、その拠点の名札を出さず、名札は固定札と合わせて合計3件まで",
 	function()
 		local function view(): { Candidate }

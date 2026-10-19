@@ -36,6 +36,10 @@
 --   （読めない大きさまでは縮めない。ボタンの配置も変えない。サムスティックの範囲には台詞と同じく重ねてよい）。
 --   定位置がすべて埋まる画面では、部品の縁に沿った空き領域も探す（FreeSpace）。PC の追加候補では画面端の余白だけを
 --   SmallScreen.Margin まで狭める。文字の大きさと部品間の余白を保ち、部隊の詳細も隠さず避ける。
+--   それでも置けない画面（一番低いスマホの横画面）に限り、幅・高さ・内側の余白を詰めた省スペース版の固定札
+--   （KOTEI_COMPACT_WIDTH x KOTEI_COMPACT_HEIGHT。#180 の PM判断 10/20）を同じ順で試す。2行と文は通常の固定札と同じで、
+--   文字は読める下限を下回らない。省スペース版は、タッチの配置ではサムスティックの範囲にも重ねない（移動の指で隠れないように）。
+--   通常の固定札を置ける画面では、今までどおり通常の固定札を置く
 
 local Config = require("./Config")
 local Hikei = require("./Hikei")
@@ -84,10 +88,11 @@ export type Layout = {
 	butaiShosai: Rect?,
 	butaiShosaiScale: number,
 	-- 中にいる拠点の固定札の範囲（設計の大きさ）と候補の名前と、固定札を縮める倍率（読める下限で止めた倍率）。
-	-- 置けなければ nil（出さない）
+	-- 置けなければ nil（出さない）。koteiFudaCompact は、省スペース版の固定札を置いたか（通常の固定札なら false）
 	koteiFuda: Rect?,
 	koteiFudaBasho: KoteiFudaBasho?,
 	koteiFudaScale: number,
+	koteiFudaCompact: boolean,
 	-- 全部のボタンと台詞が画面に収まり、ほかの部品と重ならないか
 	fits: boolean,
 }
@@ -121,7 +126,10 @@ local SHOSAI_TEXT_MIN = 14 -- MinimapController の詳細の一番小さい文�
 local SHOSAI_GAP = 6 -- MinimapController の SHOSAI_GAP（PC でのミニマップと詳細の間。ほかの部品ともこの幅をあける）
 local KOTEI_FUDA_WIDTH = 200 -- LabelSentakuController の KOTEI_WIDTH（中にいる拠点の固定札の幅）
 local KOTEI_FUDA_HEIGHT = 50 -- LabelSentakuController の KOTEI_HEIGHT（固定札の高さ。2行）
-local KOTEI_FUDA_TEXT_MIN = 14 -- 固定札の一番小さい文字（2行目の Ui.TextSize.Small）
+local KOTEI_FUDA_TEXT_MIN = 14 -- 固定札の一番小さい文字（2行目の Ui.TextSize.Small。省スペース版も同じ）
+-- LabelSentakuController の KOTEI_COMPACT_WIDTH・KOTEI_COMPACT_HEIGHT（省スペース版の固定札の幅と高さ。2行）
+local KOTEI_COMPACT_WIDTH = 132
+local KOTEI_COMPACT_HEIGHT = 38
 local HOGO_WIDTH = 300 -- HUDController の HOGO_WIDTH（再出撃の保護の表示。左下の枠の上に出す）
 local HOGO_HEIGHT = 46 -- HUDController の HOGO_HEIGHT
 local HOGO_GAP = 6 -- HUDController の HOGO_GAP（左下の枠と保護の表示の間）
@@ -432,13 +440,14 @@ end
 -- 安全な範囲の実際の大きさ、hikeiCount は右下に出している秘計の枚の数。固定札は縮めずに置き、PC の部品（pcScreensOf）・
 -- 再出撃の保護の間に上へ寄せた操作の案内と台詞・保護の表示・見ている味方部隊の詳細（置ける窓だけ）と、Config.luau の
 -- LabelSentaku 節の KoteiGap 以上あけられる最初の候補を選ぶ。lift は保護の間に寄せる高さで、省くと HUDController の値
--- （0 なら保護を出さない画面として測る。確かめる用）。どこにも置けなければ nil
+-- （0 なら保護を出さない画面として測る。確かめる用）。通常の固定札をどこにも置けなければ、省スペース版の固定札を同じ順で
+-- 試す。3つ目の返り値は省スペース版を置いたか。どちらも置けなければ nil
 function TouchLayout.pcKoteiFudaOf(
 	width: number,
 	height: number,
 	hikeiCount: number,
 	lift: number?
-): (Rect?, KoteiFudaBasho?)
+): (Rect?, KoteiFudaBasho?, boolean)
 	local up = lift or HUD_LIFT
 	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
 	local obstacles: { Rect } = {}
@@ -454,16 +463,16 @@ function TouchLayout.pcKoteiFudaOf(
 	if shosai then
 		table.insert(obstacles, shosai)
 	end
-	return koteiFudaSlot(
-		width,
-		height,
-		KOTEI_FUDA_WIDTH,
-		KOTEI_FUDA_HEIGHT,
-		SCREEN_MARGIN,
-		Config.LabelSentaku.KoteiGap,
-		obstacles,
-		Config.SmallScreen.Margin
-	)
+	local gap = Config.LabelSentaku.KoteiGap
+	local margin = Config.SmallScreen.Margin
+	local card, basho =
+		koteiFudaSlot(width, height, KOTEI_FUDA_WIDTH, KOTEI_FUDA_HEIGHT, SCREEN_MARGIN, gap, obstacles, margin)
+	if card then
+		return card, basho, false
+	end
+	card, basho =
+		koteiFudaSlot(width, height, KOTEI_COMPACT_WIDTH, KOTEI_COMPACT_HEIGHT, SCREEN_MARGIN, gap, obstacles, margin)
+	return card, basho, card ~= nil
 end
 
 -- タッチの配置での、ほかの戦闘の画面の部品の範囲（設計の大きさ）。width と height は設計の大きさ、
@@ -710,6 +719,23 @@ function TouchLayout.compute(realWidth: number, realHeight: number, params: Conf
 		gap,
 		koteiObstacles
 	)
+	-- 通常の固定札を置けない画面（一番低いスマホの横画面）では、同じ倍率の省スペース版を試す。省スペース版は
+	-- サムスティックの範囲にも重ねない（移動の指で隠れないように）
+	local koteiCompact = false
+	if not kotei then
+		local compactObstacles: { Rect } = table.clone(koteiObstacles)
+		table.insert(compactObstacles, thumbstick)
+		kotei, koteiBasho = koteiFudaSlot(
+			width,
+			height,
+			KOTEI_COMPACT_WIDTH * koteiScale / scale,
+			KOTEI_COMPACT_HEIGHT * koteiScale / scale,
+			p.Margin,
+			gap,
+			compactObstacles
+		)
+		koteiCompact = kotei ~= nil
+	end
 
 	return {
 		scale = scale,
@@ -731,6 +757,7 @@ function TouchLayout.compute(realWidth: number, realHeight: number, params: Conf
 		koteiFuda = kotei,
 		koteiFudaBasho = koteiBasho,
 		koteiFudaScale = koteiScale,
+		koteiFudaCompact = koteiCompact,
 		fits = ok,
 	}
 end

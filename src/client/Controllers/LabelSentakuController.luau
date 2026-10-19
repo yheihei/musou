@@ -18,7 +18,8 @@
 --   2行と縁の色で出す（選び方は LabelSentaku.chooseKotei。範囲を出ても少しの間は残す）。拠点の板を出している間だけ。
 --   置き場所は ReplicatedStorage.Shared.TouchLayout が決める。PC では安全な範囲の実際の大きさと右下の秘計の枚の数から
 --   縮めずに（pcKoteiFudaOf）、タッチの配置では Ui.touchLayout の placement の koteiFuda に koteiFudaScale で縮めて置き、
---   画面の大きさ・タッチの配置・秘計の持ち込みが変わったら置き直す
+--   画面の大きさ・タッチの配置・秘計の持ち込みが変わったら置き直す。通常の固定札を置けない画面（一番低いスマホの横画面）では、
+--   TouchLayout が選んだ省スペース版（幅・高さ・内側の余白を詰めた形。2行と文は同じ。#180 の PM判断 10/20）にする
 -- - 固定札を出している間は、その拠点のワールドの名札を出さず、名札は固定札と合わせて合計の上限までにする
 --   （LabelSentaku.chooseWithKotei）。置き場所の無い画面と、固定札を止めている間（Config.luau の KoteiFuda か、窓口の
 --   SetKoteiFuda が書く Player の Attribute の KoteiFuda）は固定札を出さず、中にいる拠点は今までどおりワールドの名札で出す
@@ -30,7 +31,8 @@
 -- - テストプレイでの確認用に、選んだ名札（「種類/ID:理由」をカンマでつないだ文字列。LabelSentaku.describe）を
 --   LocalPlayer の Attribute の LabelSentaku に、注目の拠点（「Kyoten/拠点 ID」。無ければ空）を LabelSentakuFocus に、
 --   固定札に出している拠点 ID（出していなければ空）を LabelSentakuKotei に、固定札の置き場所（TouchLayout の候補の名前。
---   置けない画面なら None、固定札を止めていれば Off）を LabelSentakuKoteiBasho に書く。
+--   置けない画面なら None、固定札を止めていれば Off）を LabelSentakuKoteiBasho に、この画面の固定札が省スペース版かを
+--   LabelSentakuKoteiCompact に書く。
 --   サーバーへは複製しないので、Studio の execute_luau の Client で読む
 
 local Players = game:GetService("Players")
@@ -75,6 +77,17 @@ local KOTEI_PADDING_X = 8
 local KOTEI_PADDING_Y = 5
 local KOTEI_TITLE_HEIGHT = 22
 local KOTEI_DETAIL_HEIGHT = 18
+-- 省スペース版の固定札（#180 の PM判断 10/20。通常の固定札を置けない画面だけで使う）の大きさと余白と行の高さ。2行と文は
+-- 通常の固定札と同じ。1行目は KOTEI_COMPACT_TITLE_TEXT から Ui.TextSize.Small まで、2行目は Ui.TextSize.Small で出し、
+-- 読める下限で止めた倍率で縮めても 12 ピクセルを下回らない。大きさを変えたら TouchLayout の KOTEI_COMPACT_WIDTH・
+-- KOTEI_COMPACT_HEIGHT も直す
+local KOTEI_COMPACT_WIDTH = 132
+local KOTEI_COMPACT_HEIGHT = 38
+local KOTEI_COMPACT_PADDING_X = 4
+local KOTEI_COMPACT_PADDING_Y = 2
+local KOTEI_COMPACT_TITLE_HEIGHT = 18
+local KOTEI_COMPACT_DETAIL_HEIGHT = 16
+local KOTEI_COMPACT_TITLE_TEXT = 16
 -- 名札と固定札の地の色と透明度、角の丸み、縁の太さ、2行目の文字の色
 local PANEL_COLOR = Color3.fromRGB(20, 20, 20)
 local PANEL_TRANSPARENCY = 0.35
@@ -105,7 +118,12 @@ type Kotei = {
 	scaler: UIScale,
 	title: TextLabel,
 	detail: TextLabel,
+	-- 1行目と2行目の文字の大きさの上限と下限
+	titleSize: UITextSizeConstraint,
+	detailSize: UITextSizeConstraint,
 	stroke: UIStroke,
+	-- 省スペース版の形にしているか
+	compact: boolean,
 }
 
 -- 固定札に出す、拠点の名札の2行と縁の色
@@ -127,8 +145,15 @@ local koteiState = LabelSentaku.newKoteiState()
 -- 今の画面での固定札の置き場所の候補の名前。置ける場所が無い画面では nil（固定札を出さない）
 local koteiBasho: TouchLayout.KoteiFudaBasho? = nil
 
--- 名札と固定札の文の1行。枠に収まるよう、maxTextSize から読める下限（Config.luau の SmallScreen 節の MinTextSize）まで縮める
-local function textRow(name: string, position: UDim2, size: UDim2, maxTextSize: number, color: Color3?): TextLabel
+-- 名札と固定札の文の1行。枠に収まるよう、maxTextSize から読める下限（Config.luau の SmallScreen 節の MinTextSize）まで縮める。
+-- 文字の大きさの上限と下限（UITextSizeConstraint）も返す
+local function textRow(
+	name: string,
+	position: UDim2,
+	size: UDim2,
+	maxTextSize: number,
+	color: Color3?
+): (TextLabel, UITextSizeConstraint)
 	local row = Ui.text({
 		Name = name,
 		Position = position,
@@ -138,12 +163,12 @@ local function textRow(name: string, position: UDim2, size: UDim2, maxTextSize: 
 		TextScaled = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
-	Ui.create("UITextSizeConstraint", {
+	local constraint: UITextSizeConstraint = Ui.create("UITextSizeConstraint", {
 		MaxTextSize = maxTextSize,
 		MinTextSize = Config.SmallScreen.MinTextSize,
 		Parent = row,
 	})
-	return row
+	return row, constraint
 end
 
 -- 名札を作り、parent の中心から height だけ上に出す。作ったときは出さない（選んだら出す）
@@ -185,15 +210,16 @@ local function newLabel(key: string, parent: BasePart, height: number): Label
 	return { key = key, billboard = billboard, title = title, detail = detail, stroke = stroke }
 end
 
--- 中にいる拠点の固定札を作る。名札と同じ2行と縁で、作ったときは出さない（中にいる拠点を選んだら出す）
+-- 中にいる拠点の固定札を作る。名札と同じ2行と縁で、作ったときは出さない（中にいる拠点を選んだら出す）。
+-- 形は通常の固定札で作り、省スペース版にするときは setKoteiForm で変える
 local function newKotei(): Kotei
-	local title = textRow(
+	local title, titleSize = textRow(
 		"Title",
 		UDim2.fromOffset(KOTEI_PADDING_X, KOTEI_PADDING_Y),
 		UDim2.new(1, -KOTEI_PADDING_X * 2, 0, KOTEI_TITLE_HEIGHT),
 		Ui.TextSize.Body
 	)
-	local detail = textRow(
+	local detail, detailSize = textRow(
 		"Detail",
 		UDim2.fromOffset(KOTEI_PADDING_X, KOTEI_PADDING_Y + KOTEI_TITLE_HEIGHT),
 		UDim2.new(1, -KOTEI_PADDING_X * 2, 0, KOTEI_DETAIL_HEIGHT),
@@ -215,7 +241,42 @@ local function newKotei(): Kotei
 	}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, CORNER_RADIUS) }), stroke, scaler, title, detail })
 	local screen = Ui.screenGui("KoteiFuda", Ui.Layer.KoteiFuda, { panel })
 	screen.Enabled = false
-	return { screen = screen, panel = panel, scaler = scaler, title = title, detail = detail, stroke = stroke }
+	return {
+		screen = screen,
+		panel = panel,
+		scaler = scaler,
+		title = title,
+		detail = detail,
+		titleSize = titleSize,
+		detailSize = detailSize,
+		stroke = stroke,
+		compact = false,
+	}
+end
+
+-- 固定札の形を、通常の固定札か省スペース版にする（変わるときだけ書く）。大きさ・内側の余白・行の高さ・文字の大きさの
+-- 上限と下限を変え、文と縁の色はそのまま。省スペース版の文字は Ui.TextSize.Small より小さくしない
+local function setKoteiForm(compact: boolean)
+	if kotei.compact == compact then
+		return
+	end
+	kotei.compact = compact
+	local width = if compact then KOTEI_COMPACT_WIDTH else KOTEI_WIDTH
+	local height = if compact then KOTEI_COMPACT_HEIGHT else KOTEI_HEIGHT
+	local paddingX = if compact then KOTEI_COMPACT_PADDING_X else KOTEI_PADDING_X
+	local paddingY = if compact then KOTEI_COMPACT_PADDING_Y else KOTEI_PADDING_Y
+	local titleHeight = if compact then KOTEI_COMPACT_TITLE_HEIGHT else KOTEI_TITLE_HEIGHT
+	local detailHeight = if compact then KOTEI_COMPACT_DETAIL_HEIGHT else KOTEI_DETAIL_HEIGHT
+	local minTextSize = if compact then Ui.TextSize.Small else Config.SmallScreen.MinTextSize
+	kotei.panel.Size = UDim2.fromOffset(width, height)
+	kotei.title.Position = UDim2.fromOffset(paddingX, paddingY)
+	kotei.title.Size = UDim2.new(1, -paddingX * 2, 0, titleHeight)
+	kotei.detail.Position = UDim2.fromOffset(paddingX, paddingY + titleHeight)
+	kotei.detail.Size = UDim2.new(1, -paddingX * 2, 0, detailHeight)
+	-- 上限を先に書く（下限が上限を超える間を作らない）
+	kotei.titleSize.MaxTextSize = if compact then KOTEI_COMPACT_TITLE_TEXT else Ui.TextSize.Body
+	kotei.titleSize.MinTextSize = minTextSize
+	kotei.detailSize.MinTextSize = minTextSize
 end
 
 -- 名札の文と大きさを変える（変わったときだけ書く）。detail が nil なら1行目だけにする
@@ -273,14 +334,17 @@ end
 
 -- 固定札の置き場所を決め直す。タッチの配置では TouchLayout が決めた位置（設計の大きさに戦闘の画面の倍率を掛ける）と倍率
 -- （読める下限で止めた倍率）にし、そうでなければ安全な範囲の実際の大きさと右下の秘計の枚の数で TouchLayout.pcKoteiFudaOf が
--- 決めた位置に縮めずに置く。置ける場所が無い画面では koteiBasho を nil にする（固定札を出さない）
+-- 決めた位置に縮めずに置く。TouchLayout が省スペース版を選んだ画面と、窓口の SetKoteiFuda の compact の間は、
+-- 固定札をその形にする（compact では置き場所を変えない）。置ける場所が無い画面では koteiBasho を nil にする（固定札を出さない）
 local function placeKotei()
+	local forced = LabelSentaku.koteiCompactForced(player:GetAttribute(LabelSentaku.KOTEI_ATTRIBUTE))
 	local layout = Ui.touchLayout()
 	local placement = layout.placement
 	if layout.active and placement then
 		local rect = placement.koteiFuda
 		koteiBasho = if rect then placement.koteiFudaBasho else nil
 		if rect then
+			setKoteiForm(placement.koteiFudaCompact or forced)
 			kotei.panel.Position = UDim2.fromOffset(rect.x * placement.scale, rect.y * placement.scale)
 			kotei.scaler.Scale = placement.koteiFudaScale
 		end
@@ -289,9 +353,10 @@ local function placeKotei()
 	-- 右下の HUD は、持ち込んだ秘計の数だけ枚を出す（HUDController）
 	local size = Ui.realSafeAreaSize()
 	local hikeiCount = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
-	local rect, basho = TouchLayout.pcKoteiFudaOf(size.X, size.Y, hikeiCount)
+	local rect, basho, compact = TouchLayout.pcKoteiFudaOf(size.X, size.Y, hikeiCount)
 	koteiBasho = if rect then basho else nil
 	if rect then
+		setKoteiForm(compact or forced)
 		kotei.panel.Position = UDim2.fromOffset(rect.x, rect.y)
 		kotei.scaler.Scale = 1
 	end
@@ -308,14 +373,19 @@ local function writeResult(selected: string, focus: string)
 end
 
 -- 確認用に、固定札に出している拠点 ID（出していなければ空）と、固定札の置き場所（置ける場所が無ければ None、
--- 固定札を止めていれば Off）を LocalPlayer の Attribute に書く（変わったときだけ）
+-- 固定札を止めていれば Off）と、この画面の固定札が省スペース版か（置ける場所が無ければ false）を
+-- LocalPlayer の Attribute に書く（変わったときだけ）
 local function writeKotei(id: string, enabled: boolean)
 	local basho = if not enabled then LabelSentaku.KOTEI_BASHO_OFF else koteiBasho or LabelSentaku.KOTEI_BASHO_NONE
+	local compact = koteiBasho ~= nil and kotei.compact
 	if player:GetAttribute(LabelSentaku.KOTEI_RESULT_ATTRIBUTE) ~= id then
 		player:SetAttribute(LabelSentaku.KOTEI_RESULT_ATTRIBUTE, id)
 	end
 	if player:GetAttribute(LabelSentaku.KOTEI_BASHO_ATTRIBUTE) ~= basho then
 		player:SetAttribute(LabelSentaku.KOTEI_BASHO_ATTRIBUTE, basho)
+	end
+	if player:GetAttribute(LabelSentaku.KOTEI_COMPACT_ATTRIBUTE) ~= compact then
+		player:SetAttribute(LabelSentaku.KOTEI_COMPACT_ATTRIBUTE, compact)
 	end
 end
 
@@ -596,6 +666,8 @@ function LabelSentakuController.start()
 	end)
 	Ui.onSafeAreaChanged(placeKotei)
 	player:GetAttributeChangedSignal(Hikei.MOCHIKOMI_ATTRIBUTE):Connect(placeKotei)
+	-- 窓口の SetKoteiFuda の compact で、固定札の形が変わる
+	player:GetAttributeChangedSignal(LabelSentaku.KOTEI_ATTRIBUTE):Connect(placeKotei)
 
 	task.spawn(function()
 		while true do

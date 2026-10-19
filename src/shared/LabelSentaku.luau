@@ -27,7 +27,8 @@
 -- 固定札（chooseKotei・chooseWithKotei。#180 の PM判断 10/19）
 -- - 中にいる拠点を1つだけ選び、カメラの向きによらず画面の決まった位置の札（固定札）に、名札と同じ文（kyotenText）で出す。
 --   カメラを動かしながら戦っても、攻略・防衛している拠点の所属と耐久を読めるように。置き場所は TouchLayout.luau が決め、
---   置けない画面では固定札を出さない（中にいる拠点は今までどおりワールドの名札で出す）
+--   通常の固定札を置けない画面では、同じ文の省スペース版（#180 の PM判断 10/20）を試す。それも置けない画面では固定札を
+--   出さない（中にいる拠点は今までどおりワールドの名札で出す）
 -- - 中にいる拠点が2つ以上なら、範囲の中心に一番近いもの。出している拠点は KoteiStickyDistance だけ近いとみなし、
 --   それでも同じなら出している拠点、それも同じなら拠点 ID の順（同じ位置で対象を揺らさない）
 -- - 範囲を出ても、ほかの拠点の範囲の中にいなければ KoteiHoldTime 秒は残す（範囲の縁で出入りしても点滅させない）。
@@ -138,13 +139,16 @@ LabelSentaku.ID_ATTRIBUTE = "LabelId"
 -- クライアントが選んだ名札（describe）と注目の拠点を書く LocalPlayer の Attribute。確認用で、サーバーへは複製しない
 LabelSentaku.RESULT_ATTRIBUTE = "LabelSentaku"
 LabelSentaku.FOCUS_ATTRIBUTE = "LabelSentakuFocus"
--- 窓口の SetKoteiFuda が書く Player の Attribute。true か false なら、Config.luau の KoteiFuda の代わりに使う（確認用）
+-- 窓口の SetKoteiFuda が書く Player の Attribute。true か false なら、Config.luau の KoteiFuda の代わりに使う（確認用）。
+-- KOTEI_COMPACT_VALUE なら固定札を出し、どの画面でも省スペース版の形にする（置き場所は変えない。形と文の収まりを見る用）
 LabelSentaku.KOTEI_ATTRIBUTE = "KoteiFuda"
+LabelSentaku.KOTEI_COMPACT_VALUE = "compact"
 -- クライアントが、固定札に出している拠点 ID（出していなければ空）と、固定札の置き場所（TouchLayout の候補の名前。
--- 置けない画面なら KOTEI_BASHO_NONE、固定札を止めていれば KOTEI_BASHO_OFF）を書く LocalPlayer の Attribute。
--- 確認用で、サーバーへは複製しない
+-- 置けない画面なら KOTEI_BASHO_NONE、固定札を止めていれば KOTEI_BASHO_OFF）と、その画面の固定札が省スペース版か
+-- （true か false）を書く LocalPlayer の Attribute。確認用で、サーバーへは複製しない
 LabelSentaku.KOTEI_RESULT_ATTRIBUTE = "LabelSentakuKotei"
 LabelSentaku.KOTEI_BASHO_ATTRIBUTE = "LabelSentakuKoteiBasho"
+LabelSentaku.KOTEI_COMPACT_ATTRIBUTE = "LabelSentakuKoteiCompact"
 LabelSentaku.KOTEI_BASHO_NONE = "None"
 LabelSentaku.KOTEI_BASHO_OFF = "Off"
 
@@ -442,13 +446,22 @@ function LabelSentaku.newKoteiState(): KoteiState
 	return { current = nil, lostAt = nil }
 end
 
--- 固定札を出すか。override は窓口の SetKoteiFuda が書いた Player の Attribute（true か false でなければ、Config.luau の KoteiFuda）
+-- 固定札を出すか。override は窓口の SetKoteiFuda が書いた Player の Attribute（true か false でなければ、Config.luau の KoteiFuda）。
+-- 省スペース版の形にする値（KOTEI_COMPACT_VALUE）も、出すとみなす
 function LabelSentaku.koteiEnabled(override: unknown, params: Params?): boolean
 	if type(override) == "boolean" then
 		return override
 	end
+	if override == LabelSentaku.KOTEI_COMPACT_VALUE then
+		return true
+	end
 	local p = params or Config.LabelSentaku
 	return p.KoteiFuda
+end
+
+-- どの画面でも、固定札を省スペース版の形にするか（窓口の SetKoteiFuda の compact。確認用）。置き場所は変えない
+function LabelSentaku.koteiCompactForced(override: unknown): boolean
+	return override == LabelSentaku.KOTEI_COMPACT_VALUE
 end
 
 -- 固定札に出す拠点を選ぶときに、a を b より先にするか。範囲の中心に近い方（出している拠点は KoteiStickyDistance だけ

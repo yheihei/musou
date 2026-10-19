@@ -39,7 +39,8 @@
 --   クライアント（LabelSentakuController）が拠点の名前と耐久の名札を、近くのものと注目しているものだけ選んで出す（#180）
 -- - 窓口の ShowLabelId で、名札に拠点 ID と秘計の地点 ID を添えるかを Player の Attribute（LabelSentaku.ID_ATTRIBUTE）に書く（確認用）
 -- - 窓口の SetKoteiFuda で、中にいる拠点を固定札（画面の決まった位置の札）にも出すかを Player の Attribute
---   （LabelSentaku.KOTEI_ATTRIBUTE）に書く。書かなければ Config.luau の LabelSentaku 節の KoteiFuda で決まる（確認用）
+--   （LabelSentaku.KOTEI_ATTRIBUTE）に書く。書かなければ Config.luau の LabelSentaku 節の KoteiFuda で決まる（確認用）。
+--   compact なら固定札を出し、どの画面でも省スペース版の形にする（#180 の PM判断 10/20 の形を PC の窓で見る用）
 -- - 出撃している間、区画の装飾のうちタグ KyotenIro の部品（旗など。Attribute の Kyoten が拠点 ID）を、
 --   その拠点の今の所属の軍の色で塗る。制圧したら塗り直す（#179）
 -- - 窓口の WarpToKyoten で、プレイヤーを拠点の中心へ移す（秘計の確認用）
@@ -779,22 +780,27 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"SetKoteiFuda",
-		"<プレイヤー名> <true|false|default>",
-		"その人の画面で、中にいる拠点を画面の決まった位置の札（固定札）にも出すかを切り替える。default で Config.luau の LabelSentaku 節の KoteiFuda に戻す（確認用）",
+		"<プレイヤー名> <true|false|compact|default>",
+		"その人の画面で、中にいる拠点を画面の決まった位置の札（固定札）にも出すかを切り替える。compact は固定札を出し、どの画面でも省スペース版の形にする（置き場所は変えない）。default で Config.luau の LabelSentaku 節の KoteiFuda に戻す（確認用）",
 		function(name, value)
 			local player = DebugCommand.findPlayer(name)
-			local override: boolean? = nil
+			local override: (boolean | string)? = nil
 			if value == true or value == "true" then
 				override = true
 			elseif value == false or value == "false" then
 				override = false
+			elseif value == LabelSentaku.KOTEI_COMPACT_VALUE then
+				override = LabelSentaku.KOTEI_COMPACT_VALUE
 			elseif value ~= "default" then
-				error(`true・false・default のどれかで指定する（{tostring(value)}）`, 0)
+				error(`true・false・compact・default のどれかで指定する（{tostring(value)}）`, 0)
 			end
 			player:SetAttribute(LabelSentaku.KOTEI_ATTRIBUTE, override)
 			if override == nil then
 				local default = tostring(Config.LabelSentaku.KoteiFuda)
 				return `{player.Name} の固定札を Config.luau の KoteiFuda（{default}）に戻した`
+			end
+			if override == LabelSentaku.KOTEI_COMPACT_VALUE then
+				return `{player.Name} の画面の固定札を、どの画面でも省スペース版の形にした（置き場所は変えない）`
 			end
 			if override then
 				return `{player.Name} の画面に固定札を出すようにした`
