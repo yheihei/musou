@@ -449,3 +449,22 @@ test("戦況の枠の大きさは TouchLayout の配置の計算と同じ", func
 	expect(screens.BattleStatus.width).toBe(BattleStatus.PANEL_WIDTH)
 	expect(screens.BattleStatus.height).toBe(BattleStatus.PANEL_HEIGHT)
 end)
+
+test(
+	"総兵力の名前の札は数のすぐ外側に置き、「味方軍 1200」「950 敵軍」とひとまとまりに読ませる",
+	function()
+		for _, screen in SCREENS do
+			local h = BattleStatus.haichiOf({
+				scale = screen.scale,
+				remaining = "12:34",
+				sub = "再出撃 残り 3",
+				soheiryoku = { mikatagun = 1200, tekigun = 950 },
+			})
+			-- 味方軍は名前の札の右に数、敵軍は数の右に名前の札。間は 6
+			expect(h.mikatagunMei.x + h.mikatagunMei.width + 6).toBeNear(h.mikatagunKazu.x)
+			expect(h.tekigunKazu.x + h.tekigunKazu.width + 6).toBeNear(h.tekigunMei.x)
+			-- 数は残り時間の列の近くにある
+			expect(h.remaining.x - (h.mikatagunKazu.x + h.mikatagunKazu.width)).toBeNear(10)
+		end
+	end
+)

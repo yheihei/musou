@@ -157,8 +157,8 @@ local function side(gun: Gun.Gun): Side
 		HudIsho.fuchi(1, 0.45),
 		fill,
 	})
-	-- 名前の札（「味方軍」「敵軍」）は外側の端に、総兵力の数は中央の側に寄せる
-	local mei = sideText("Mei", left)
+	-- 総兵力の数は中央の側に寄せ、名前の札（「味方軍」「敵軍」）は数のすぐ外側に置く（どちらも中央の側へ寄せる）
+	local mei = sideText("Mei", not left)
 	mei.TextColor3 = LIGHT[gun]
 	HudIsho.rinkaku(mei, 1.5)
 	local kazu = sideText("Kazu", not left)

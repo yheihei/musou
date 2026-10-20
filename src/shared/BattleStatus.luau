@@ -18,7 +18,8 @@
 --   同じ）。勝率や勝ち負けの見込みとしては書かない。数は Config.luau の BattleStatus 節の ManMin 以上なら「{N}万」に丸める
 -- - 総兵力を出している間は、再出撃の兵力（パーティーが共有する再出撃の残り回数）を「兵力」と書かず「再出撃 残り N」と書き、
 --   総兵力と取り違えさせない（ソロの初回死亡敗北の間は今までどおり SOLO_SHIBO_TEXT）
--- - 枠の中の並べ方（haichiOf）。総兵力がある形は、1段目に味方軍の総兵力・残り時間・敵軍の総兵力を対置し、2段目の中央に
+-- - 枠の中の並べ方（haichiOf）。総兵力がある形は、1段目に「味方軍 {総兵力}」・残り時間・「{総兵力} 敵軍」を対置し
+--   （名前の札は数のすぐ外側）、2段目の中央に
 --   兵力差、両脇に「士気」と細い士気のゲージ、3段目の中央に再出撃の兵力かソロの文を出す。総兵力が無い形は、1段目に士気の
 --   太いゲージと残り時間、2段目に「味方軍の士気」などの名前と中央の兵力（ソロの文）を出す。
 --   タッチの配置で枠ごと縮めても文字が読める下限（Config.luau の SmallScreen 節の MinTextSize）を下回らないよう、
@@ -194,6 +195,7 @@ export type Haichi = {
 local SIDE_PADDING = 12 -- 枠の左右の端と、名前の札・ゲージの間
 local CENTER_GAP = 10 -- 中央の列（残り時間・兵力差・中央の下の文）と両脇の間
 local INNER_GAP = 6 -- 名前の札と、数・ゲージの間
+local KAZU_MARGIN = 4 -- 総兵力の数の見積もりの幅に足す余裕
 local CENTER_MIN = 136 -- 中央の列の一番狭い幅
 local TEXT_MARGIN = 8 -- 中央の列の文の見積もりの幅に足す余裕
 local ROW_PADDING = 2 -- 段の高さの、文字の大きさへの足し
@@ -393,8 +395,9 @@ local function shikiRow(
 	return mei, koumoku(gaugeLeft, y + (height - gaugeHeight) / 2, gaugeWidth, gaugeHeight, 0), kumi
 end
 
--- 総兵力がある形の1段目の左の欄（味方軍）。名前の札を左端に、数を中央の側（sideRight）へ右寄せで置く。
--- 名前の札は数と並べて入る一番長い書き方にし、どれも入らなければ数を読める下限の大きさまで小さくして試す
+-- 総兵力がある形の1段目の左の欄（味方軍）。数を中央の側（sideRight）へ右寄せで置き、名前の札をそのすぐ左に置く
+-- （「味方軍 1200」とひとまとまりに読ませる）。名前の札は数と並べて入る一番長い書き方にし、どれも入らなければ数を
+-- 読める下限の大きさまで小さくして試す
 local function soheiryokuSide(
 	kazu: string,
 	kazuSize: number,
@@ -405,13 +408,13 @@ local function soheiryokuSide(
 	sideRight: number
 ): (Koumoku, Koumoku, Kumi?)
 	for _, size in { kazuSize, math.max(floorSize, TEXT_SIZE.Mei) } do
-		local kazuWidth = BattleStatus.textWidth(kazu, size)
+		local kazuWidth = BattleStatus.textWidth(kazu, size) + KAZU_MARGIN
 		local kumi = fittingKumi(MEI, meiSize, sideRight - SIDE_PADDING - INNER_GAP - kazuWidth)
 		if kumi then
 			local meiWidth = kumiWidth(kumi, meiSize)
-			local kazuLeft = SIDE_PADDING + meiWidth + INNER_GAP
-			return koumoku(SIDE_PADDING, y, meiWidth, height, meiSize, kumi[1]),
-				koumoku(kazuLeft, y, sideRight - kazuLeft, height, size),
+			local kazuLeft = sideRight - kazuWidth
+			return koumoku(kazuLeft - INNER_GAP - meiWidth, y, meiWidth, height, meiSize, kumi[1]),
+				koumoku(kazuLeft, y, kazuWidth, height, size),
 				kumi
 		end
 	end
