@@ -738,13 +738,14 @@ local function registerDebugCommands()
 			return `戦闘のフェーズの残り時間を {seconds} 秒にした`
 		end
 	)
-	-- 画面上部の両軍の総兵力と兵力差（#182・#119）を、帳簿（#181）の無い戦いでも確かめるための窓口。
+	-- 画面上部の両軍の総兵力（#182・#119）を、帳簿（#181）の無い戦いでも確かめるための窓口。
 	-- 書くのは総兵力の試験値で、帳簿の Attribute とは別の Attribute に書く（帳簿の値と混ぜない）。画面は試験値に
-	-- 「試験値」の札を添える。出撃とロビーへの帰還で消し（clearSoheiryokuShikenchi）、次の出撃に持ち越さない
+	-- 「試験値」の札を添える。返す文の兵力差は確かめる用（上部には出さない。#182 の PM判断 10/21）。
+	-- 出撃とロビーへの帰還で消し（clearSoheiryokuShikenchi）、次の出撃に持ち越さない
 	DebugCommand.register(
 		"SetSoheiryoku",
 		"<味方軍の総兵力|off> <敵軍の総兵力>",
-		"画面上部の総兵力と兵力差の表示を帳簿の無い戦いで確かめるために、総兵力の試験値を workspace の Attribute（"
+		"画面上部の総兵力の表示を帳簿の無い戦いで確かめるために、総兵力の試験値を workspace の Attribute（"
 			.. "SoheiryokuShikenchiMikatagun・SoheiryokuShikenchiTekigun）に書く（帳簿の値ではない。画面は「試験値」の札を添える）。"
 			.. "出撃している間だけ書け、出撃とロビーへの帰還で消える（次の出撃に持ち越さない）。帳簿を使うステージでは書かない。"
 			.. "off ですぐ消す",

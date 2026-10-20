@@ -112,18 +112,15 @@ test("兵力の端数は切り捨て、負の値と数でない値は 0 と書�
 	expect(BattleStatus.heiryokuText(0 / 0)).toBe("兵力 0")
 end)
 
-test("ソロの初回死亡敗北の出撃では兵力を出さず、代わりの文を出す", function()
-	expect(BattleStatus.showsHeiryoku(true)).toBe(false)
-	expect(BattleStatus.showsHeiryoku(false)).toBe(true)
-	expect(BattleStatus.SOLO_SHIBO_TEXT).toBe("倒れたら敗北")
-end)
-
-test("ソロの初回死亡敗北の文は兵力と混ぜず、中央の列に収まる短さにする", function()
-	expect(string.find(BattleStatus.SOLO_SHIBO_TEXT, "兵力", 1, true)).toBe(nil)
-	-- 中央の列は幅 120 ピクセルで、本文の 18 ピクセルの字なら 6 字まで
-	local length = utf8.len(BattleStatus.SOLO_SHIBO_TEXT) :: number
-	expect(length <= 6).toBe(true)
-end)
+test(
+	"ソロの初回死亡敗北の出撃では兵力を出さず、代わりの文も上部に出さない（#182 の PM判断 10/21）",
+	function()
+		expect(BattleStatus.showsHeiryoku(true)).toBe(false)
+		expect(BattleStatus.showsHeiryoku(false)).toBe(true)
+		-- 死亡の条件の文は出撃前の画面（Shohai.soloShiboSetsumeiOf）に置き、上部の文の表から外した
+		expect((BattleStatus :: any).SOLO_SHIBO_TEXT).toBe(nil)
+	end
+)
 
 test("兵力0は危険として強調し、1 以上と兵力が無いときは強調しない", function()
 	expect(BattleStatus.heiryokuEmphasis(0)).toBe("Danger")
@@ -177,9 +174,6 @@ test("兵力差は味方軍 − 敵軍で、同じなら 0", function()
 	expect(BattleStatus.saOf({ mikatagun = 1200, tekigun = 950 })).toBe(250)
 	expect(BattleStatus.saOf({ mikatagun = 300, tekigun = 420 })).toBe(-120)
 	expect(BattleStatus.saOf({ mikatagun = 77, tekigun = 77 })).toBe(0)
-	expect(BattleStatus.saMukiOf(250)).toBe("Mikatagun")
-	expect(BattleStatus.saMukiOf(-120)).toBe("Tekigun")
-	expect(BattleStatus.saMukiOf(0)).toBe("None")
 end)
 
 test("兵力差の文は +N・-N・0 で、符号の書き方は Gundan.saText と同じ", function()
@@ -218,10 +212,11 @@ test("総兵力を出している間は、再出撃の兵力を「兵力」と�
 	expect(BattleStatus.heiryokuLabelText(nil, false)).toBe("兵力 -")
 end)
 
+local HudKankaku = require("./HudKankaku")
+
 -- 枠の中の並べ方の検査で使う、ほかの項目の名前
 local KOUMOKU = {
 	"remaining",
-	"sa",
 	"sub",
 	"mikatagunMei",
 	"tekigunMei",
@@ -252,8 +247,6 @@ local function textOf(haichi: BattleStatus.Haichi, name: string, input: BattleSt
 		return input.remaining
 	elseif name == "sub" then
 		return input.sub
-	elseif name == "sa" and s then
-		return BattleStatus.saText(BattleStatus.saOf(s))
 	elseif name == "mikatagunKazu" and s then
 		return BattleStatus.kazuText(s.mikatagun)
 	elseif name == "tekigunKazu" and s then
@@ -300,35 +293,47 @@ local function checkHaichi(haichi: BattleStatus.Haichi, input: BattleStatus.Haic
 	end
 end
 
--- 総兵力がある形の検査で使う総兵力と中央の文（ソロの文、多人の再出撃の兵力。兵力は Stage 節の Heiryoku 10 の
--- 人数の倍率 2.5 倍の 25 まで）
+-- 総兵力がある形の検査で使う総兵力と中央の文（nil はソロの初回死亡敗北が効いている出撃で、中央の文を出さない。
+-- 多人の再出撃の兵力は Stage 節の Heiryoku 10 の人数の倍率 2.5 倍の 25 まで）
 local SOHEIRYOKU_CASES: { BattleStatus.Soheiryoku } = {
 	{ mikatagun = 99999, tekigun = 0 },
 	{ mikatagun = 0, tekigun = 99999 },
 	{ mikatagun = 1234, tekigun = 987 },
 	{ mikatagun = 250000, tekigun = 7 },
 }
-local SUB_CASES = { BattleStatus.SOLO_SHIBO_TEXT, "再出撃 残り 25", "再出撃 残り -" }
+local SUB_CASES: { string | false } = { false, "再出撃 残り 25", "再出撃 残り -" }
+
+-- SUB_CASES の1つを HaichiInput の sub にする（false はソロで nil）
+local function subOf(value: string | false): string?
+	return if value then value else nil
+end
+
+local function labelOf(value: string | false): string
+	return if value then value else "ソロ"
+end
 
 local function visibleOf(haichi: BattleStatus.Haichi, name: string): boolean
 	return ((haichi :: any)[name] :: BattleStatus.Koumoku).visible
 end
 
+local function itemOf(haichi: BattleStatus.Haichi, name: string): BattleStatus.Koumoku
+	return (haichi :: any)[name] :: BattleStatus.Koumoku
+end
+
 test(
-	"総兵力がある形は、どの画面でも残り時間・中央の文・総兵力・名前・士気を読める大きさで重ねずに出す",
+	"総兵力がある形は、どの画面でも残り時間・総兵力・名前・士気を読める大きさで重ねずに出し、2人以上の出撃では再出撃の兵力も出す",
 	function()
 		for _, screen in SCREENS do
 			for _, s in SOHEIRYOKU_CASES do
-				for _, sub in SUB_CASES do
-					local input = { scale = screen.scale, remaining = "40:00", sub = sub, soheiryoku = s }
+				for _, value in SUB_CASES do
+					local input = { scale = screen.scale, remaining = "40:00", sub = subOf(value), soheiryoku = s }
 					local haichi = BattleStatus.haichiOf(input)
-					local label = `{screen.name} {s.mikatagun}/{s.tekigun} {sub}`
+					local label = `{screen.name} {s.mikatagun}/{s.tekigun} {labelOf(value)}`
 					checkHaichi(haichi, input, label)
 					expect(haichi.soheiryoku).toBe(true)
 					for _, name in
 						{
 							"remaining",
-							"sub",
 							"mikatagunKazu",
 							"tekigunKazu",
 							"mikatagunMei",
@@ -343,6 +348,7 @@ test(
 							error(`{label}: {name} を出していない`)
 						end
 					end
+					expect(haichi.sub.visible).toBe(value ~= false)
 				end
 			end
 		end
@@ -350,31 +356,28 @@ test(
 )
 
 test(
-	"省くのは優先の低い項目から（①残り時間と中央の文 ②総兵力 ③士気 ④兵力差）",
+	"上部に兵力差と死亡の条件の文を出さない（#182 の PM判断 10/21。帳簿の有無・人数・画面によらない）",
 	function()
-		local scales = { 0.25, 0.3, 0.34, 0.36 }
+		local forms: { { soheiryoku: BattleStatus.Soheiryoku? } } =
+			{ { soheiryoku = { mikatagun = 474, tekigun = 539 } }, { soheiryoku = nil } }
+		local scales = { 0.25, 0.34 }
 		for _, screen in SCREENS do
 			table.insert(scales, screen.scale)
 		end
 		for _, scale in scales do
-			for _, s in SOHEIRYOKU_CASES do
-				for _, sub in SUB_CASES do
-					local haichi =
-						BattleStatus.haichiOf({ scale = scale, remaining = "9:59", sub = sub, soheiryoku = s })
-					local label = `倍率 {scale} {s.mikatagun}/{s.tekigun} {sub}`
-					if not (visibleOf(haichi, "remaining") and visibleOf(haichi, "sub")) then
-						error(`{label}: 残り時間か中央の文を省いた`)
-					end
-					local ranks = {
-						{ "mikatagunKazu", "tekigunKazu" },
-						{ "mikatagunGauge", "tekigunGauge" },
-						{ "sa" },
-					}
-					for rank = 2, #ranks do
-						for _, name in ranks[rank] do
-							for _, higher in ranks[rank - 1] do
-								if visibleOf(haichi, name) and not visibleOf(haichi, higher) then
-									error(`{label}: {higher} を省いて {name} を出した`)
+			for _, form in forms do
+				for _, value in { false, "再出撃 残り 3", "兵力 3" } :: { string | false } do
+					local input =
+						{ scale = scale, remaining = "39:07", sub = subOf(value), soheiryoku = form.soheiryoku }
+					local haichi = BattleStatus.haichiOf(input)
+					-- 兵力差の項目そのものを並べ方から外した
+					expect((haichi :: any).sa).toBe(nil)
+					for _, name in KOUMOKU do
+						if visibleOf(haichi, name) then
+							local text = textOf(haichi, name, input) or ""
+							for _, word in { "兵力差", "倒れたら", "敗北" } do
+								if string.find(text, word, 1, true) then
+									error(`倍率 {scale} {labelOf(value)}: {name} に「{word}」を出した`)
 								end
 							end
 						end
@@ -386,21 +389,223 @@ test(
 )
 
 test(
+	"上部の戦況の表示は、兵力差と死亡の条件の文の部品を作らず、兵力差の数は確認用の Attribute に残す",
+	function()
+		-- 削除した常設文を表示の側で作り直さない（#182 の PM判断 10/21）
+		local source = testkit.readFile("src/client/Controllers/BattleStatusController.luau") :: string
+		expect(source ~= nil).toBe(true)
+		for _, word in { "saText", "SOLO_SHIBO_TEXT", 'centerText("Sa"', 'centerText("SoloShibo"' } do
+			if string.find(source, word, 1, true) then
+				error(`BattleStatusController.luau に「{word}」がある`)
+			end
+		end
+		expect(string.find(source, 'SetAttribute("Sa", BattleStatus.saOf(current))', 1, true) ~= nil).toBe(true)
+	end
+)
+
+test(
+	"PC の総兵力がある形は2段で、1段目に総兵力と残り時間、2段目に士気、2人以上の出撃では2段目の中央に再出撃の兵力を出す",
+	function()
+		for _, value in SUB_CASES do
+			local haichi = BattleStatus.haichiOf({
+				scale = 1,
+				remaining = "12:34",
+				sub = subOf(value),
+				soheiryoku = { mikatagun = 1200, tekigun = 950 },
+			})
+			expect(haichi.mikatagunMei.text).toBe("味方軍")
+			expect(haichi.tekigunMei.text).toBe("敵軍")
+			expect(haichi.mikatagunShiki.text).toBe("士気")
+			-- 1段目に総兵力と残り時間、2段目に士気のゲージと名前（と中央の文）
+			expect(haichi.mikatagunKazu.y).toBe(haichi.remaining.y)
+			expect(haichi.mikatagunMei.y).toBe(haichi.remaining.y)
+			local row2 = haichi.remaining.y + haichi.remaining.height
+			expect(haichi.mikatagunShiki.y >= row2).toBe(true)
+			expect(haichi.mikatagunGauge.y >= row2).toBe(true)
+			if value then
+				expect(haichi.sub.visible).toBe(true)
+				expect(haichi.sub.y).toBe(haichi.mikatagunShiki.y)
+				-- 勝敗に直結する中央の文を、士気の名前より大きく出す
+				expect(haichi.sub.textSize > haichi.mikatagunShiki.textSize).toBe(true)
+			else
+				expect(haichi.sub.visible).toBe(false)
+			end
+			-- 左右の実数の比べを主にするため、総兵力の数を残り時間より大きく出す
+			expect(haichi.mikatagunKazu.textSize > haichi.remaining.textSize).toBe(true)
+			-- 味方軍は左、敵軍は右
+			expect(haichi.mikatagunKazu.x < haichi.remaining.x).toBe(true)
+			expect(haichi.tekigunKazu.x > haichi.remaining.x).toBe(true)
+		end
+	end
+)
+
+test(
+	"PC の総兵力が無い形は2段で、1段目に士気の太いゲージと残り時間、2段目に士気の名前、2人以上の出撃では中央に兵力を出す",
+	function()
+		for _, value in { false, "兵力 10" } :: { string | false } do
+			local haichi = BattleStatus.haichiOf({ scale = 1, remaining = "39:56", sub = subOf(value) })
+			expect(haichi.mikatagunGauge.y > haichi.remaining.y).toBe(true)
+			expect(
+				haichi.mikatagunGauge.y + haichi.mikatagunGauge.height <= haichi.remaining.y + haichi.remaining.height
+			).toBe(true)
+			expect(haichi.mikatagunShiki.y >= haichi.remaining.y + haichi.remaining.height).toBe(true)
+			expect(haichi.mikatagunShiki.text).toBe("味方軍の士気")
+			expect(haichi.tekigunShiki.text).toBe("敵軍の士気")
+			expect(haichi.sub.visible).toBe(value ~= false)
+			if value then
+				expect(haichi.sub.y).toBe(haichi.mikatagunShiki.y)
+			end
+		end
+	end
+)
+
+test("2段目の位置は、中央の文の有無（ソロか2人以上か）で変えない", function()
+	for _, screen in SCREENS do
+		for _, s in { { mikatagun = 1200, tekigun = 950 }, nil } :: { BattleStatus.Soheiryoku? } do
+			local solo = BattleStatus.haichiOf({ scale = screen.scale, remaining = "12:34", soheiryoku = s })
+			local tanin = BattleStatus.haichiOf({
+				scale = screen.scale,
+				remaining = "12:34",
+				sub = if s then "再出撃 残り 25" else "兵力 25",
+				soheiryoku = s,
+			})
+			expect(solo.remaining.y).toBe(tanin.remaining.y)
+			expect(solo.mikatagunShiki.y).toBe(tanin.mikatagunShiki.y)
+			expect(solo.mikatagunGauge.y).toBe(tanin.mikatagunGauge.y)
+		end
+	end
+end)
+
+test(
+	"PC の枠の内側の余白と項目の間は、HUD の間隔の決まり（HudKankaku）にそろえる",
+	function()
+		local width, height = BattleStatus.PANEL_WIDTH, BattleStatus.PANEL_HEIGHT
+		for _, s in
+			{ { mikatagun = 1200, tekigun = 950 }, { mikatagun = 99999, tekigun = 99999 }, nil } :: { BattleStatus.Soheiryoku? }
+		do
+			for _, value in SUB_CASES do
+				local input = { scale = 1, remaining = "39:56", sub = subOf(value), soheiryoku = s }
+				local haichi = BattleStatus.haichiOf(input)
+				local label = `{if s then s.mikatagun else "帳簿なし"} {labelOf(value)}`
+				local top, bottom = math.huge, -math.huge
+				for _, name in KOUMOKU do
+					local item = itemOf(haichi, name)
+					if item.visible then
+						-- 左右は WakuYoko、上下は WakuTate 以上あける
+						if
+							item.x < HudKankaku.WakuYoko - 1e-6
+							or item.x + item.width > width - HudKankaku.WakuYoko + 1e-6
+						then
+							error(`{label}: {name} が枠の左右の余白に入る`)
+						end
+						top = math.min(top, item.y)
+						bottom = math.max(bottom, item.y + item.height)
+					end
+				end
+				if top < HudKankaku.WakuTate or bottom > height - HudKankaku.WakuTate then
+					error(`{label}: 上下の余白が {top} と {height - bottom}`)
+				end
+				-- 上下の余白は同じ（帯の真ん中に積む。端数の 1 ピクセルまで）
+				expect(math.abs(top - (height - bottom)) <= 1).toBe(true)
+				-- 段と段の間は Dan
+				expect(haichi.mikatagunShiki.y - (haichi.remaining.y + haichi.remaining.height)).toBe(HudKankaku.Dan)
+				-- 中央の列と両脇の間は Retsu、名前の札と数の間は Kumi
+				if s then
+					expect(haichi.remaining.x - (haichi.mikatagunKazu.x + haichi.mikatagunKazu.width)).toBeNear(
+						HudKankaku.Retsu
+					)
+					expect(haichi.mikatagunKazu.x - (haichi.mikatagunMei.x + haichi.mikatagunMei.width)).toBeNear(
+						HudKankaku.Kumi
+					)
+					expect(haichi.mikatagunGauge.x - (haichi.mikatagunShiki.x + haichi.mikatagunShiki.width)).toBeNear(
+						HudKankaku.Kumi
+					)
+				else
+					expect(haichi.remaining.x - (haichi.mikatagunGauge.x + haichi.mikatagunGauge.width)).toBeNear(
+						HudKankaku.Retsu
+					)
+				end
+			end
+		end
+	end
+)
+
+test("両脇の欄の中央の側の端と外側の端は、1段目と2段目でそろえる（PC）", function()
+	for _, value in SUB_CASES do
+		local sub = subOf(value)
+		local ari = BattleStatus.haichiOf({
+			scale = 1,
+			remaining = "39:56",
+			sub = sub,
+			soheiryoku = { mikatagun = 474, tekigun = 539 },
+		})
+		-- 総兵力の数の右端と、士気のゲージの右端（中央の側）
+		expect(ari.mikatagunKazu.x + ari.mikatagunKazu.width).toBeNear(ari.mikatagunGauge.x + ari.mikatagunGauge.width)
+		expect(ari.tekigunKazu.x).toBeNear(ari.tekigunGauge.x)
+		local nashi = BattleStatus.haichiOf({
+			scale = 1,
+			remaining = "39:56",
+			sub = if sub then "兵力 10" else nil,
+		})
+		-- 士気の太いゲージと士気の名前は、外側の端と中央の側の端をそろえる
+		expect(nashi.mikatagunShiki.x).toBeNear(nashi.mikatagunGauge.x)
+		expect(nashi.mikatagunShiki.x + nashi.mikatagunShiki.width).toBeNear(
+			nashi.mikatagunGauge.x + nashi.mikatagunGauge.width
+		)
+	end
+end)
+
+test("省くのは優先の低い項目から（①残り時間と中央の文 ②総兵力 ③士気）", function()
+	local scales = { 0.25, 0.3, 0.34, 0.36 }
+	for _, screen in SCREENS do
+		table.insert(scales, screen.scale)
+	end
+	for _, scale in scales do
+		for _, s in SOHEIRYOKU_CASES do
+			for _, value in SUB_CASES do
+				local haichi =
+					BattleStatus.haichiOf({ scale = scale, remaining = "9:59", sub = subOf(value), soheiryoku = s })
+				local label = `倍率 {scale} {s.mikatagun}/{s.tekigun} {labelOf(value)}`
+				if not visibleOf(haichi, "remaining") then
+					error(`{label}: 残り時間を省いた`)
+				end
+				if value and not visibleOf(haichi, "sub") then
+					error(`{label}: 中央の文を省いた`)
+				end
+				local ranks = {
+					{ "mikatagunKazu", "tekigunKazu" },
+					{ "mikatagunGauge", "tekigunGauge" },
+				}
+				for rank = 2, #ranks do
+					for _, name in ranks[rank] do
+						for _, higher in ranks[rank - 1] do
+							if visibleOf(haichi, name) and not visibleOf(haichi, higher) then
+								error(`{label}: {higher} を省いて {name} を出した`)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end)
+
+test(
 	"総兵力がある形の士気のゲージは「士気」の名前と一緒にだけ出し、総兵力と取り違えさせない",
 	function()
 		for _, scale in { 1, 0.4953, 0.4453, 0.375, 0.34, 0.3 } do
 			for _, s in SOHEIRYOKU_CASES do
-				for _, sub in SUB_CASES do
+				for _, value in SUB_CASES do
 					local haichi =
-						BattleStatus.haichiOf({ scale = scale, remaining = "9:59", sub = sub, soheiryoku = s })
+						BattleStatus.haichiOf({ scale = scale, remaining = "9:59", sub = subOf(value), soheiryoku = s })
 					for _, side in { { "mikatagunGauge", "mikatagunShiki" }, { "tekigunGauge", "tekigunShiki" } } do
-						local gauge = (haichi :: any)[side[1]] :: BattleStatus.Koumoku
-						local shiki = (haichi :: any)[side[2]] :: BattleStatus.Koumoku
+						local gauge = itemOf(haichi, side[1])
+						local shiki = itemOf(haichi, side[2])
 						expect(gauge.visible).toBe(shiki.visible)
 						if shiki.visible then
 							expect(shiki.text).toBe("士気")
 							-- 名前の札とゲージは同じ段（2段目）に並べ、総兵力の段（1段目）に入れない
-							expect(shiki.y).toBe(haichi.sub.y)
+							expect(shiki.y >= haichi.mikatagunKazu.y + haichi.mikatagunKazu.height).toBe(true)
 							expect(gauge.y > haichi.mikatagunKazu.y).toBe(true)
 						end
 					end
@@ -412,73 +617,47 @@ test(
 
 test("総兵力の名前の札は、色だけに頼らず味方と敵を文字で書く", function()
 	for _, screen in SCREENS do
-		local haichi = BattleStatus.haichiOf({
-			scale = screen.scale,
-			remaining = "9:59",
-			sub = BattleStatus.SOLO_SHIBO_TEXT,
-			soheiryoku = { mikatagun = 99999, tekigun = 99999 },
-		})
-		expect(string.find(haichi.mikatagunMei.text or "", "味方", 1, true) ~= nil).toBe(true)
-		expect(string.find(haichi.tekigunMei.text or "", "敵", 1, true) ~= nil).toBe(true)
+		for _, value in SUB_CASES do
+			local haichi = BattleStatus.haichiOf({
+				scale = screen.scale,
+				remaining = "9:59",
+				sub = subOf(value),
+				soheiryoku = { mikatagun = 99999, tekigun = 99999 },
+			})
+			expect(string.find(haichi.mikatagunMei.text or "", "味方", 1, true) ~= nil).toBe(true)
+			expect(string.find(haichi.tekigunMei.text or "", "敵", 1, true) ~= nil).toBe(true)
+		end
 	end
 end)
 
 test(
-	"PC の総兵力がある形は3段で、2段目の中央にソロの文か再出撃の兵力、3段目に兵力差を出す",
-	function()
-		for _, sub in SUB_CASES do
-			local haichi = BattleStatus.haichiOf({
-				scale = 1,
-				remaining = "12:34",
-				sub = sub,
-				soheiryoku = { mikatagun = 1200, tekigun = 950 },
-			})
-			expect(haichi.sub.visible).toBe(true)
-			expect(haichi.sa.visible).toBe(true)
-			expect(haichi.mikatagunMei.text).toBe("味方軍")
-			expect(haichi.tekigunMei.text).toBe("敵軍")
-			expect(haichi.mikatagunShiki.text).toBe("士気")
-			-- 総兵力と残り時間（1段目）・中央の文と士気（2段目）・兵力差（3段目）の順に上から並ぶ
-			expect(haichi.remaining.y < haichi.sub.y).toBe(true)
-			expect(haichi.sub.y < haichi.sa.y).toBe(true)
-			expect(haichi.mikatagunGauge.y > haichi.remaining.y).toBe(true)
-			expect(haichi.mikatagunGauge.y < haichi.sa.y).toBe(true)
-			-- 勝敗に直結する中央の文を、補助の兵力差より大きく出す
-			expect(haichi.sub.textSize > haichi.sa.textSize).toBe(true)
-			-- 味方軍は左、敵軍は右
-			expect(haichi.mikatagunKazu.x < haichi.remaining.x).toBe(true)
-			expect(haichi.tekigunKazu.x > haichi.remaining.x).toBe(true)
-		end
-	end
-)
-
-test(
-	"狭い画面の総兵力がある形は、兵力差の段から省き、ソロの文と再出撃の兵力を独立した段に 12px 以上で残す",
+	"狭い画面の総兵力がある形は、残り時間・総兵力・士気を 12px 以上で残し、2人以上の出撃の再出撃の兵力を独立した段に残す",
 	function()
 		for _, screen in SCREENS do
 			if screen.scale < 1 then
-				for _, sub in SUB_CASES do
+				for _, value in SUB_CASES do
 					local input = {
 						scale = screen.scale,
 						remaining = "12:34",
-						sub = sub,
+						sub = subOf(value),
 						soheiryoku = { mikatagun = 99999, tekigun = 950 },
 					}
 					local haichi = BattleStatus.haichiOf(input)
-					local label = `{screen.name} {sub}`
+					local label = `{screen.name} {labelOf(value)}`
 					checkHaichi(haichi, input, label)
-					expect(haichi.sa.visible).toBe(false)
-					expect(haichi.sub.visible).toBe(true)
-					expect(haichi.sub.textSize * screen.scale >= Config.SmallScreen.MinTextSize - 1e-6).toBe(true)
-					-- 中央の文は残り時間の下の段に、残り時間と同じ列で置く（総兵力の段に混ぜない）
-					expect(haichi.sub.y >= haichi.remaining.y + haichi.remaining.height).toBe(true)
+					expect(haichi.sub.visible).toBe(value ~= false)
+					if value then
+						expect(haichi.sub.textSize * screen.scale >= Config.SmallScreen.MinTextSize - 1e-6).toBe(true)
+						-- 中央の文は残り時間の下の段に、残り時間と同じ列で置く（総兵力の段に混ぜない）
+						expect(haichi.sub.y >= haichi.remaining.y + haichi.remaining.height).toBe(true)
+					end
 				end
 			end
 		end
 		local small = BattleStatus.haichiOf({
 			scale = TouchLayout.scaleOf(560, 240),
 			remaining = "12:34",
-			sub = BattleStatus.SOLO_SHIBO_TEXT,
+			sub = "再出撃 残り 25",
 			soheiryoku = { mikatagun = 99999, tekigun = 950 },
 		})
 		expect(small.mikatagunMei.text).toBe("味方")
@@ -487,23 +666,31 @@ test(
 )
 
 test(
-	"2段が入らないほど縮めても、残り時間と中央の文は1段に並べて残し、ほかは出さない",
+	"2段が入らないほど縮めても、残り時間と中央の文（ソロは残り時間だけ）は1段に並べて残し、ほかは出さない",
 	function()
 		-- 帳簿あり（試験値の札も求める）と帳簿なし
 		local forms: { { soheiryoku: BattleStatus.Soheiryoku? } } =
 			{ { soheiryoku = { mikatagun = 1200, tekigun = 950 } }, { soheiryoku = nil } }
 		for _, scale in { 0.25, 0.3, 0.34 } do
 			for _, form in forms do
-				for _, sub in { BattleStatus.SOLO_SHIBO_TEXT, "再出撃 残り 25", "兵力 25" } do
-					local input =
-						{ scale = scale, remaining = "9:59", sub = sub, soheiryoku = form.soheiryoku, shikenchi = true }
+				for _, value in { false, "再出撃 残り 25", "兵力 25" } :: { string | false } do
+					local input = {
+						scale = scale,
+						remaining = "9:59",
+						sub = subOf(value),
+						soheiryoku = form.soheiryoku,
+						shikenchi = true,
+					}
 					local haichi = BattleStatus.haichiOf(input)
-					local label = `倍率 {scale} {if form.soheiryoku then "帳簿あり" else "帳簿なし"} {sub}`
+					local label =
+						`倍率 {scale} {if form.soheiryoku then "帳簿あり" else "帳簿なし"} {labelOf(value)}`
 					checkHaichi(haichi, input, label)
 					expect(haichi.soheiryoku).toBe(form.soheiryoku ~= nil)
 					expect(haichi.remaining.visible).toBe(true)
-					expect(haichi.sub.visible).toBe(true)
-					expect(haichi.sub.y).toBe(haichi.remaining.y)
+					expect(haichi.sub.visible).toBe(value ~= false)
+					if value then
+						expect(haichi.sub.y).toBe(haichi.remaining.y)
+					end
 					for _, name in KOUMOKU do
 						if name ~= "remaining" and name ~= "sub" and visibleOf(haichi, name) then
 							error(`{label}: 1段の画面で {name} を出した`)
@@ -518,24 +705,23 @@ test(
 )
 
 test(
-	"総兵力が無い形は、どの画面でも残り時間・中央の下の文・士気のゲージを出し、総兵力と兵力差を出さない",
+	"総兵力が無い形は、どの画面でも残り時間・士気のゲージと名前を出し、2人以上の出撃では兵力も出す。総兵力を出さない",
 	function()
 		for _, screen in SCREENS do
-			for _, sub in { BattleStatus.SOLO_SHIBO_TEXT, "兵力 10", "兵力 -" } do
-				local input = { scale = screen.scale, remaining = "40:00", sub = sub, soheiryoku = nil }
+			for _, value in { false, "兵力 10", "兵力 -" } :: { string | false } do
+				local input = { scale = screen.scale, remaining = "40:00", sub = subOf(value), soheiryoku = nil }
 				local haichi = BattleStatus.haichiOf(input)
-				local label = `{screen.name} {sub}`
+				local label = `{screen.name} {labelOf(value)}`
 				checkHaichi(haichi, input, label)
 				expect(haichi.soheiryoku).toBe(false)
-				for _, name in
-					{ "remaining", "sub", "mikatagunGauge", "tekigunGauge", "mikatagunShiki", "tekigunShiki" }
-				do
-					if not ((haichi :: any)[name] :: BattleStatus.Koumoku).visible then
+				for _, name in { "remaining", "mikatagunGauge", "tekigunGauge", "mikatagunShiki", "tekigunShiki" } do
+					if not visibleOf(haichi, name) then
 						error(`{label}: {name} を出していない`)
 					end
 				end
-				for _, name in { "sa", "mikatagunKazu", "tekigunKazu", "mikatagunMei", "tekigunMei" } do
-					if ((haichi :: any)[name] :: BattleStatus.Koumoku).visible then
+				expect(haichi.sub.visible).toBe(value ~= false)
+				for _, name in { "mikatagunKazu", "tekigunKazu", "mikatagunMei", "tekigunMei" } do
+					if visibleOf(haichi, name) then
 						error(`{label}: 帳簿が無いのに {name} を出している`)
 					end
 				end
@@ -545,18 +731,28 @@ test(
 )
 
 test(
-	"総兵力が無い形の士気の名前は、PC では「味方軍の士気」、狭い画面では入る書き方にする",
+	"総兵力が無い形の士気の名前は、PC では「味方軍の士気」、狭い画面では入る一番長い書き方にする",
 	function()
 		local pc = BattleStatus.haichiOf({ scale = 1, remaining = "9:59", sub = "兵力 10" })
 		expect(pc.mikatagunShiki.text).toBe("味方軍の士気")
 		expect(pc.tekigunShiki.text).toBe("敵軍の士気")
+		-- 一番小さいスマホの2人以上の出撃は、中央の兵力の分だけ両脇が狭く、「味方の士気」になる
 		local small = BattleStatus.haichiOf({
 			scale = TouchLayout.scaleOf(560, 240),
 			remaining = "9:59",
-			sub = BattleStatus.SOLO_SHIBO_TEXT,
+			sub = "兵力 25",
 		})
-		expect(small.mikatagunShiki.text).toBe("士気")
-		expect(small.tekigunShiki.text).toBe("士気")
+		expect(small.mikatagunShiki.text).toBe("味方の士気")
+		expect(small.tekigunShiki.text).toBe("敵の士気")
+		-- どの画面でも、名前は「士気」を含み、味方と敵の側を文字で書ける画面では書く
+		for _, screen in SCREENS do
+			for _, value in { false, "兵力 25" } :: { string | false } do
+				local haichi = BattleStatus.haichiOf({ scale = screen.scale, remaining = "9:59", sub = subOf(value) })
+				expect(string.find(haichi.mikatagunShiki.text or "", "士気", 1, true) ~= nil).toBe(true)
+				expect(string.find(haichi.mikatagunShiki.text or "", "味方", 1, true) ~= nil).toBe(true)
+				expect(string.find(haichi.tekigunShiki.text or "", "敵", 1, true) ~= nil).toBe(true)
+			end
+		end
 	end
 )
 
@@ -583,17 +779,19 @@ test(
 	"総兵力の名前の札は数のすぐ外側に置き、「味方軍 1200」「950 敵軍」とひとまとまりに読ませる",
 	function()
 		for _, screen in SCREENS do
-			local h = BattleStatus.haichiOf({
-				scale = screen.scale,
-				remaining = "12:34",
-				sub = "再出撃 残り 3",
-				soheiryoku = { mikatagun = 1200, tekigun = 950 },
-			})
-			-- 味方軍は名前の札の右に数、敵軍は数の右に名前の札。間は 6
-			expect(h.mikatagunMei.x + h.mikatagunMei.width + 6).toBeNear(h.mikatagunKazu.x)
-			expect(h.tekigunKazu.x + h.tekigunKazu.width + 6).toBeNear(h.tekigunMei.x)
-			-- 数は残り時間の列の近くにある
-			expect(h.remaining.x - (h.mikatagunKazu.x + h.mikatagunKazu.width)).toBeNear(10)
+			for _, value in SUB_CASES do
+				local h = BattleStatus.haichiOf({
+					scale = screen.scale,
+					remaining = "12:34",
+					sub = if value then "再出撃 残り 3" else nil,
+					soheiryoku = { mikatagun = 1200, tekigun = 950 },
+				})
+				-- 味方軍は名前の札の右に数、敵軍は数の右に名前の札。間は HudKankaku.Kumi
+				expect(h.mikatagunMei.x + h.mikatagunMei.width + HudKankaku.Kumi).toBeNear(h.mikatagunKazu.x)
+				expect(h.tekigunKazu.x + h.tekigunKazu.width + HudKankaku.Kumi).toBeNear(h.tekigunMei.x)
+				-- 数は残り時間の列の近く（間は HudKankaku.Retsu）にある
+				expect(h.remaining.x - (h.mikatagunKazu.x + h.mikatagunKazu.width)).toBeNear(HudKankaku.Retsu)
+			end
 		end
 	end
 )
@@ -641,11 +839,11 @@ test(
 	"試験値の札は、試験値の総兵力を出している間だけ、枠の右の外側に読める大きさで出し、枠の中の並べ方を変えない",
 	function()
 		for _, screen in SCREENS do
-			for _, sub in SUB_CASES do
+			for _, value in SUB_CASES do
 				local base = {
 					scale = screen.scale,
 					remaining = "9:59",
-					sub = sub,
+					sub = subOf(value),
 					soheiryoku = { mikatagun = 99999, tekigun = 950 },
 				}
 				local jitsu = BattleStatus.haichiOf(base)
@@ -656,7 +854,7 @@ test(
 					soheiryoku = base.soheiryoku,
 					shikenchi = true,
 				})
-				local label = `{screen.name} {sub}`
+				local label = `{screen.name} {labelOf(value)}`
 				expect(jitsu.shikenchi.visible).toBe(false)
 				local fuda = shiken.shikenchi
 				expect(fuda.visible).toBe(true)
@@ -670,8 +868,8 @@ test(
 					error(`{label}: 試験値の札の文が幅に入らない`)
 				end
 				for _, name in KOUMOKU do
-					local a = (jitsu :: any)[name] :: BattleStatus.Koumoku
-					local b = (shiken :: any)[name] :: BattleStatus.Koumoku
+					local a = itemOf(jitsu, name)
+					local b = itemOf(shiken, name)
 					if
 						a.visible ~= b.visible
 						or a.x ~= b.x
@@ -683,8 +881,12 @@ test(
 					end
 				end
 				-- 帳簿の無い形（総兵力を出さない）では札も出さない
-				local nashi =
-					BattleStatus.haichiOf({ scale = screen.scale, remaining = "9:59", sub = sub, shikenchi = true })
+				local nashi = BattleStatus.haichiOf({
+					scale = screen.scale,
+					remaining = "9:59",
+					sub = subOf(value),
+					shikenchi = true,
+				})
 				expect(nashi.shikenchi.visible).toBe(false)
 			end
 		end

@@ -5,13 +5,20 @@
 --
 -- - 出撃ボタンを押せるのはリーダーだけ。リーダー以外には暗いボタンと「リーダーの出撃を待つ」を出す
 -- - メンバーは入った順に、リーダーの印と選んだキャラクター（未選択なら「未選択」）を並べる。待機中の人は「待機中」
+-- - このまま出撃したらソロの初回死亡敗北が効くとき（出撃するメンバーが1人で、次の出撃の切り替えが入っている。
+--   Shohai.soloShiboSetsumeiOf）だけ、メンバーの行の下に「1人の出撃は、倒れたら敗北」を出す（#109・#182 の PM判断 10/21。
+--   戦闘中の上部には常設しない）。切り替えは workspace の Attribute の SoloShiboHaiboku（窓口の SetSoloShibo も映す）、
+--   届く前は Config.luau の Stage 節の SoloShiboHaiboku で決める。確認用に Members.SoloShibo の Visible と Text で読める
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Characters = require(ReplicatedStorage.Shared.Characters)
+local Config = require(ReplicatedStorage.Shared.Config)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
+local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
+local Shohai = require(ReplicatedStorage.Shared.Shohai)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local SectionKit = require(script.Parent.SectionKit)
 local Ui = require(script.Parent.Parent.Ui)
@@ -37,6 +44,23 @@ end
 local function characterName(id: string?): string
 	local character = if id then Characters.get(id) else nil
 	return if character then character.displayName else "未選択"
+end
+
+-- 出撃するメンバー（待機中でない人）の数
+local function shutsugekiCount(state: RemoteSchema.PartyState): number
+	local count = 0
+	for _, member in state.members do
+		if not member.waiting then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- 次の出撃に使うソロの初回死亡敗北の切り替え。サーバーが書く Attribute が届く前は Config の値
+local function soloShiboEnabled(): boolean
+	local value = workspace:GetAttribute(Saishutsugeki.SOLO_SHIBO_HAIBOKU_ATTRIBUTE)
+	return if type(value) == "boolean" then value else Config.Stage.SoloShiboHaiboku
 end
 
 function ShutsugekiBar.build(context: SectionKit.Context): SectionKit.Section
@@ -68,6 +92,20 @@ function ShutsugekiBar.build(context: SectionKit.Context): SectionKit.Section
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Text = "",
 	})
+	-- 1人で出撃するときに、メンバーの行の下に出すソロの初回死亡敗北の説明。狭い画面では折り返す
+	local soloShibo = Ui.text({
+		Name = "SoloShibo",
+		LayoutOrder = Config.Party.MaxMembers + 1,
+		Size = UDim2.new(1, 0, 0, MEMBER_ROW),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Font = Ui.Font.Bold,
+		TextSize = Ui.TextSize.Small,
+		TextColor3 = Ui.Color.Accent,
+		TextWrapped = true,
+		Text = "",
+		Visible = false,
+		Parent = members,
+	})
 	local frame = Ui.create("Frame", {
 		Name = "ShutsugekiBar",
 		Size = UDim2.new(1, 0, 0, ShutsugekiBar.HEIGHT),
@@ -88,7 +126,24 @@ function ShutsugekiBar.build(context: SectionKit.Context): SectionKit.Section
 	end)
 
 	local memberLabels: { TextLabel } = {}
+	-- 最後に届いた PartyState（切り替えの Attribute が変わったときに映し直す）
+	local lastState: RemoteSchema.PartyState? = nil
+
+	-- このまま出撃したらソロの初回死亡敗北が効くときだけ、説明を出す
+	local function refreshSoloShibo(state: RemoteSchema.PartyState)
+		local setsumei = Shohai.soloShiboSetsumeiOf(soloShiboEnabled(), shutsugekiCount(state))
+		soloShibo.Text = setsumei or ""
+		soloShibo.Visible = setsumei ~= nil
+	end
+	workspace:GetAttributeChangedSignal(Saishutsugeki.SOLO_SHIBO_HAIBOKU_ATTRIBUTE):Connect(function()
+		local state = lastState
+		if state then
+			refreshSoloShibo(state)
+		end
+	end)
+
 	local function update(state: RemoteSchema.PartyState)
+		lastState = state
 		isLeader = SectionKit.isLeader(state)
 		for _, label in memberLabels do
 			label:Destroy()
@@ -109,6 +164,7 @@ function ShutsugekiBar.build(context: SectionKit.Context): SectionKit.Section
 			})
 			table.insert(memberLabels, label)
 		end
+		refreshSoloShibo(state)
 
 		local me = SectionKit.me(state)
 		local reject = SelectionRules.checkShutsugeki({

@@ -1,23 +1,25 @@
 --!strict
 -- 画面上部の戦況の表示。#182 の共通の意匠（暗い半透明の帯・薄い金属の縁・斜めの切り込み。HudIsho）の横長の帯に、
--- 中央の残り時間、両脇の両軍の総兵力（帳簿が有効な戦闘だけ）と軍全体の士気、中央近くの兵力差を出す。
+-- 中央の残り時間、両脇の両軍の総兵力（帳簿が有効な戦闘だけ）と軍全体の士気を出す。
 -- 士気は ReplicatedStorage.Shiki（ShikiService が作る Configuration）の Attribute の Mikatagun・Tekigun、
 -- 残り時間は workspace の Attribute の BattleDeadline（workspace:GetServerTimeNow の時刻）、
 -- 兵力（パーティーの再出撃の残り回数）は workspace の Attribute の Heiryoku、
 -- 両軍の総兵力は workspace の Attribute の GundanShiken・SoheiryokuMikatagun・SoheiryokuTekigun（#181 の帳簿が有効な
 -- 戦闘の間だけサーバーが置く）から読む。判断と文と枠の中の並べ方は ReplicatedStorage.Shared.BattleStatus にある。
--- ソロの初回死亡敗北が効いている出撃（workspace の Attribute の SoloShibo が true。#109）では、兵力を隠し、
--- 同じ場所に「倒れたら敗北」（BattleStatus.SOLO_SHIBO_TEXT）を出す（旧の兵力と混ぜない）。
+-- ソロの初回死亡敗北が効いている出撃（workspace の Attribute の SoloShibo が true。#109）では、兵力を出さず、代わりの文も
+-- 出さない（倒れたら敗北になることは出撃前の画面の出撃の帯で知らせる。#182 の PM判断 10/21）。
+-- 兵力差（味方軍 − 敵軍）も出さず、左右の総兵力の実数を比べさせる（差の数は確認用の Attribute に残す）。
 --
 -- - 出すのは戦闘のフェーズの出撃メンバーだけ。ロビー・イベントシーン・リザルトのフェーズと、待機中の人には出さない
 -- - イベントシーンの再生中も隠す。EventSceneController の started・stopped を受け、フェーズと合わせて決める
 --   （HUD のように再生の終わりで出し直すと、終了のイベントシーンの後のリザルトで出てしまう）
--- - 総兵力がある形（帳簿が有効な戦闘）: 1段目に「味方軍 {総兵力}」・残り時間・「{総兵力} 敵軍」を対置し、2段目の中央に
---   再出撃の兵力（「再出撃 残り N」。総兵力と取り違えないよう「兵力」と書かない）かソロの文、両脇に「士気」と細い士気の
---   ゲージ、3段目の中央に「兵力差 +N／-N／0」。狭い画面では兵力差の段から省き、ソロの文と再出撃の兵力は残す
---   （#182 の PM判断 10/21）。味方軍は明るい青、敵軍は赤の文字だが、名前の札でも書き分ける
--- - 総兵力が無い形（帳簿の無い戦い。通常の伊賀1など）: 総兵力と兵力差は出さない（架空の値を入れない）。1段目に士気の
---   太いゲージと残り時間、2段目に「味方軍の士気」「敵軍の士気」と、中央に兵力（「兵力 N」）かソロの文
+-- - 2段に組む（BattleStatus.haichiOf）。総兵力がある形（帳簿が有効な戦闘）: 1段目に「味方軍 {総兵力}」・残り時間・
+--   「{総兵力} 敵軍」を対置し、2段目の両脇に「士気」と細い士気のゲージ、2人以上の出撃では2段目の中央に再出撃の兵力
+--   （「再出撃 残り N」。総兵力と取り違えないよう「兵力」と書かない）を出す。味方軍は明るい青、敵軍は赤の文字だが、
+--   名前の札でも書き分ける
+-- - 総兵力が無い形（帳簿の無い戦い。通常の伊賀1など）: 総兵力は出さない（架空の値を入れない）。1段目に士気の太いゲージと
+--   残り時間、2段目に「味方軍の士気」「敵軍の士気」と、2人以上の出撃では中央に兵力（「兵力 N」）
+-- - 枠の内側の余白と項目の間は HUD の間隔の決まり（ReplicatedStorage.Shared.HudKankaku）。総兵力の数を残り時間より大きく出す
 -- - 窓口の SetSoheiryoku の総兵力の試験値（workspace の Attribute の SoheiryokuShikenchiMikatagun・
 --   SoheiryokuShikenchiTekigun）は、帳簿が有効でない戦闘でだけ総兵力がある形で出し、枠の右の外側に「試験値」の札を添える
 --   （帳簿の値と検証の結果を混ぜない。BattleStatus.hyojiSoheiryokuOf）。札は試験値を出している間だけ出す
@@ -29,13 +31,12 @@
 --   （判断は ReplicatedStorage.Shared.Sounds の kyotenSceneFor）。出撃で拠点を作ったときと、途中で読み込んだときは鳴らさない
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間）では、画面の大きさに合わせて枠ごと縮める（Ui.fitTouchLayout）。
 --   縮めても文字が読める下限を下回らないよう、枠の中の文字の大きさと段の組み方を BattleStatus.haichiOf で決め直す
---   （入らない段は優先の低い兵力差の段から省き、2段も入らなければ残り時間と中央の文だけを1段に並べる。
+--   （入らなければ上下の余白と段の間から詰め、2段も入らなければ残り時間と中央の文だけを1段に並べる。
 --   枠の大きさは変えないので、TouchLayout の配置と固定札の置き場所は変わらない）
--- - テストプレイでの確認用に、文は PlayerGui.BattleStatus.Panel の Remaining・Sa・Heiryoku（ソロの初回死亡敗北の間は
---   Visible が false で、代わりに SoloShibo の Visible が true）、総兵力は Mikatagun と Tekigun の Mei・Kazu、
---   ゲージは Mikatagun と Tekigun の Gauge.Fill（Size の X の Scale が長さの割合）、士気の名前は Mikatagun と Tekigun の
---   Title、試験値の札は Shikenchi で読める。Panel の Attribute の Soheiryoku（総兵力がある形か）・Sa（兵力差の数）・
---   Shikenchi（総兵力に試験値を出しているか）でも読める
+-- - テストプレイでの確認用に、文は PlayerGui.BattleStatus.Panel の Remaining・Heiryoku（ソロの初回死亡敗北の間は Visible が
+--   false）、総兵力は Mikatagun と Tekigun の Mei・Kazu、ゲージは Mikatagun と Tekigun の Gauge.Fill（Size の X の Scale が
+--   長さの割合）、士気の名前は Mikatagun と Tekigun の Title、試験値の札は Shikenchi で読める。Panel の Attribute の
+--   Soheiryoku（総兵力がある形か）・Sa（兵力差の数。画面には出さない）・Shikenchi（総兵力に試験値を出しているか）でも読める
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -82,7 +83,7 @@ local EMPHASIS_COLORS: { [BattleStatus.Emphasis]: Color3 } = {
 	Danger = Ui.Color.HealthLow,
 }
 
--- 軍ごとの明るい文字の色（名前の札・総兵力の数の下側・兵力差）。軍の色を白へ寄せて暗い帯の上で読めるようにする
+-- 軍ごとの明るい文字の色（名前の札・総兵力の数の下側・士気の名前）。軍の色を白へ寄せて暗い帯の上で読めるようにする
 local LIGHT: { [Gun.Gun]: Color3 } = {
 	Mikatagun = Colors.Gun.Mikatagun:Lerp(Color3.new(1, 1, 1), 0.45),
 	Tekigun = Colors.Gun.Tekigun:Lerp(Color3.new(1, 1, 1), 0.45),
@@ -110,10 +111,8 @@ type Gui = {
 	screen: ScreenGui,
 	panel: Frame,
 	remaining: TextLabel,
-	sa: TextLabel,
+	-- 2段目の中央の兵力（2人以上の出撃だけ）
 	heiryoku: TextLabel,
-	-- ソロの初回死亡敗北が効いている出撃で、兵力の代わりに出す文
-	soloShibo: TextLabel,
 	-- 総兵力に試験値を出している間だけ、枠の右の外側に出す「試験値」の札
 	shikenchi: TextLabel,
 	sides: { [Gun.Gun]: Side },
@@ -217,13 +216,8 @@ end
 local function buildGui(): Gui
 	local remaining = centerText("Remaining", Ui.Font.Heavy)
 	remaining.Text = BattleStatus.NO_REMAINING
-	local sa = centerText("Sa", Ui.Font.Bold)
-	sa.Visible = false
 	local heiryoku = centerText("Heiryoku", Ui.Font.Bold)
 	heiryoku.Text = BattleStatus.heiryokuText(nil)
-	local soloShibo = centerText("SoloShibo", Ui.Font.Bold)
-	soloShibo.Text = BattleStatus.SOLO_SHIBO_TEXT
-	soloShibo.Visible = false
 	-- 試験値の札。帯の意匠の金や軍の色と見分けるよう、黄色の地に暗い文字で出す
 	local shikenchi: TextLabel = Ui.text({
 		Name = "Shikenchi",
@@ -265,9 +259,7 @@ local function buildGui(): Gui
 		sen("SenUe", 0),
 		sen("SenShita", BattleStatus.PANEL_HEIGHT - 1),
 		remaining,
-		sa,
 		heiryoku,
-		soloShibo,
 		shikenchi,
 	}
 	for _, line in kirikomi do
@@ -295,21 +287,18 @@ local function buildGui(): Gui
 		screen = screen,
 		panel = panel,
 		remaining = remaining,
-		sa = sa,
 		heiryoku = heiryoku,
-		soloShibo = soloShibo,
 		shikenchi = shikenchi,
 		sides = sides,
 		kirikomi = kirikomi,
 	}
 end
 
--- 並べ方の項目1つを部品に当てる。文字の部品には文字の大きさ（と、選んだ書き方の文）も当てる。
--- shown が false なら、並べ方で出す項目でも隠す（ソロの文と兵力の切り替え）
-local function place(object: GuiObject, item: BattleStatus.Koumoku, shown: boolean?)
+-- 並べ方の項目1つを部品に当てる。文字の部品には文字の大きさ（と、選んだ書き方の文）も当てる
+local function place(object: GuiObject, item: BattleStatus.Koumoku)
 	object.Position = UDim2.fromOffset(item.x, item.y)
 	object.Size = UDim2.fromOffset(item.width, item.height)
-	object.Visible = item.visible and shown ~= false
+	object.Visible = item.visible
 	if object:IsA("TextLabel") then
 		local label = object :: TextLabel
 		if item.textSize > 0 then
@@ -326,11 +315,11 @@ function BattleStatusController.start()
 	local gui = buildGui()
 	-- 最後に書いた残り時間の文。変わったときだけ書き直す
 	local shownRemaining = ""
-	-- 今の両軍の総兵力（帳簿の無い戦いでは nil）とそれが窓口の試験値か、ソロの初回死亡敗北が効いているか、中央の文
+	-- 今の両軍の総兵力（帳簿の無い戦いでは nil）とそれが窓口の試験値か、2段目の中央の文（ソロの初回死亡敗北が効いている
+	-- 出撃では nil）
 	local soheiryoku: BattleStatus.Soheiryoku? = nil
 	local shikenchi = false
-	local soloShibo = false
-	local subText = BattleStatus.heiryokuText(nil)
+	local subText: string? = BattleStatus.heiryokuText(nil)
 
 	-- 枠の中の並べ方を、今の倍率・文・総兵力で決め直して当てる
 	local function relayout()
@@ -343,9 +332,7 @@ function BattleStatusController.start()
 			shikenchi = shikenchi,
 		})
 		place(gui.remaining, haichi.remaining)
-		place(gui.sa, haichi.sa)
-		place(gui.heiryoku, haichi.sub, not soloShibo)
-		place(gui.soloShibo, haichi.sub, soloShibo)
+		place(gui.heiryoku, haichi.sub)
 		place(gui.shikenchi, haichi.shikenchi)
 		for gun, view in gui.sides do
 			local left = gun == "Mikatagun"
@@ -388,8 +375,8 @@ function BattleStatusController.start()
 	end
 
 	local function refreshHeiryoku()
-		-- ソロの初回死亡敗北が効いている出撃では、兵力（再出撃の残り回数）の代わりに文を出す
-		soloShibo = not BattleStatus.showsHeiryoku(workspace:GetAttribute(Saishutsugeki.SOLO_SHIBO_ATTRIBUTE) == true)
+		-- ソロの初回死亡敗北が効いている出撃では、兵力（再出撃の残り回数）も代わりの文も出さない（2段目の中央を空ける）
+		local shows = BattleStatus.showsHeiryoku(workspace:GetAttribute(Saishutsugeki.SOLO_SHIBO_ATTRIBUTE) == true)
 		local value = workspace:GetAttribute(Saishutsugeki.HEIRYOKU_ATTRIBUTE)
 		local heiryoku = if type(value) == "number" then value else nil
 		local emphasis = BattleStatus.heiryokuEmphasis(heiryoku)
@@ -397,11 +384,12 @@ function BattleStatusController.start()
 		gui.heiryoku.Text = BattleStatus.heiryokuLabelText(heiryoku, soheiryoku ~= nil)
 		gui.heiryoku.TextColor3 = EMPHASIS_COLORS[emphasis]
 		gui.heiryoku.Font = if emphasis == "None" then Ui.Font.Bold else Ui.Font.Heavy
-		subText = if soloShibo then BattleStatus.SOLO_SHIBO_TEXT else gui.heiryoku.Text
+		subText = if shows then gui.heiryoku.Text else nil
 		relayout()
 	end
 
-	-- 両軍の総兵力と兵力差。帳簿の無い戦いでは総兵力も兵力差も出さない（窓口の試験値があれば、札を添えて出す）
+	-- 両軍の総兵力。帳簿の無い戦いでは出さない（窓口の試験値があれば、札を添えて出す）。兵力差は画面に出さず、
+	-- 確認用の Attribute（Panel の Sa）にだけ書く
 	local function refreshSoheiryoku()
 		soheiryoku, shikenchi = BattleStatus.hyojiSoheiryokuOf(
 			workspace:GetAttribute(BattleStatus.GUNDAN_SHIKEN_ATTRIBUTE),
@@ -414,11 +402,7 @@ function BattleStatusController.start()
 		if current then
 			gui.sides.Mikatagun.kazu.Text = BattleStatus.kazuText(current.mikatagun)
 			gui.sides.Tekigun.kazu.Text = BattleStatus.kazuText(current.tekigun)
-			local sa = BattleStatus.saOf(current)
-			local muki = BattleStatus.saMukiOf(sa)
-			gui.sa.Text = BattleStatus.saText(sa)
-			gui.sa.TextColor3 = if muki == "None" then Ui.Color.Text else LIGHT[muki :: Gun.Gun]
-			gui.panel:SetAttribute("Sa", sa)
+			gui.panel:SetAttribute("Sa", BattleStatus.saOf(current))
 		else
 			gui.panel:SetAttribute("Sa", nil)
 		end

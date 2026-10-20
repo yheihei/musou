@@ -1,4 +1,6 @@
 --!strict
+local BattleStatus = require("./BattleStatus")
+local Config = require("./Config")
 local RemoteSchema = require("./RemoteSchema")
 local Shohai = require("./Shohai")
 local StagePhase = require("./StagePhase")
@@ -62,6 +64,32 @@ test(
 			expect(Shohai.isSoloShibo(true, count)).toBe(false)
 		end
 		expect(Shohai.isSoloShibo(false, 1)).toBe(false)
+	end
+)
+
+test(
+	"出撃前の画面のソロの初回死亡敗北の説明は、このまま出撃したら効くときだけ出し、出撃の帯の1行に収まる短さにする",
+	function()
+		expect(Shohai.soloShiboSetsumeiOf(true, 1)).toBe(Shohai.SOLO_SHIBO_SETSUMEI)
+		for _, count in { 0, 2, 3, 4 } do
+			expect(Shohai.soloShiboSetsumeiOf(true, count)).toBe(nil)
+		end
+		expect(Shohai.soloShiboSetsumeiOf(false, 1)).toBe(nil)
+		-- 出すかの判断は、出撃したときの isSoloShibo と同じ
+		for _, enabled in { true, false } do
+			for count = 0, 4 do
+				expect(Shohai.soloShiboSetsumeiOf(enabled, count) ~= nil).toBe(Shohai.isSoloShibo(enabled, count))
+			end
+		end
+		-- 人数と「倒れたら敗北」を書き、再出撃の残り回数（兵力）と混ぜない
+		local text = Shohai.SOLO_SHIBO_SETSUMEI
+		expect(string.find(text, "1人", 1, true) ~= nil).toBe(true)
+		expect(string.find(text, "倒れたら敗北", 1, true) ~= nil).toBe(true)
+		expect(string.find(text, "兵力", 1, true)).toBe(nil)
+		-- 出撃の帯のメンバーの欄は、小さい画面の出撃前の画面（幅 PanelMinWidth）で一番狭く、幅は出撃ボタンの分（168）を引いた
+		-- 192 ピクセル。14 ピクセルの字（Ui.TextSize.Small）で1行に収める
+		local width = Config.SmallScreen.PanelMinWidth - 168
+		expect(BattleStatus.textWidth(text, 14) <= width).toBe(true)
 	end
 )
 

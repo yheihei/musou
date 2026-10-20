@@ -17,6 +17,8 @@
 --   2人以上で出撃したパーティーは今までどおり兵力と再出撃で、1人が倒れても全員の負けにはしない
 -- - 戦闘のフェーズの外（ロビー・イベントシーン・リザルト・決着の後）で倒れたときと、出撃したメンバーでない人（待機中の人）、
 --   出現し直して入れ替わった古い体は数えない（taoreOf）
+-- - 倒れたら敗北になることは、出撃前の画面の出撃の帯で、1人で出撃するときに1行で知らせる（soloShiboSetsumeiOf。
+--   #182 の PM判断 10/21）。戦闘中の画面上部には常設しない
 
 local Gun = require("./Gun")
 local RemoteSchema = require("./RemoteSchema")
@@ -76,6 +78,15 @@ end
 -- ソロの初回死亡敗北が効く戦いか。enabled は切り替え、count は出撃したメンバーの数（途中で抜けても変えない）
 function Shohai.isSoloShibo(enabled: boolean, count: number): boolean
 	return enabled and count == 1
+end
+
+-- 出撃前の画面の出撃の帯で、1人で出撃するときに出すソロの初回死亡敗北の説明
+Shohai.SOLO_SHIBO_SETSUMEI = "1人の出撃は、倒れたら敗北"
+
+-- 出撃前の画面に出すソロの初回死亡敗北の説明。enabled は次の出撃の切り替え、count は今のロビーの出撃するメンバー
+-- （待機中でない人）の数。このまま出撃したら効く（isSoloShibo）ときだけ文を返し、ほかは nil
+function Shohai.soloShiboSetsumeiOf(enabled: boolean, count: number): string?
+	return if Shohai.isSoloShibo(enabled, count) then Shohai.SOLO_SHIBO_SETSUMEI else nil
 end
 
 -- プレイヤーが倒れたときの条件。ソロの初回死亡敗北が効いている戦いで、戦闘のフェーズに、出撃したメンバーの

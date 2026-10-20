@@ -39,8 +39,10 @@
 -- - 効くかは出撃したときの人数と切り替え（Config.luau の Stage 節の SoloShiboHaiboku。窓口の SetSoloShibo で次の出撃から上書き）
 --   で決め、途中で抜けても変えない。2人以上で出撃したパーティーは今までどおり兵力と再出撃
 -- - 戦闘のフェーズの外で倒れたとき、待機中の人、出現し直して入れ替わった古い体（今のキャラクターでない体）は数えない
--- - 効いている出撃の間は workspace の Attribute の SoloShibo を true にし、クライアントの戦況の表示が兵力の代わりに
---   「倒れたら敗北」を出す。ロビーのフェーズに戻ったら消す
+-- - 効いている出撃の間は workspace の Attribute の SoloShibo を true にし、クライアントの戦況の表示は兵力を出さない
+--   （代わりの文も出さない。#182 の PM判断 10/21）。ロビーのフェーズに戻ったら消す
+-- - 次の出撃に使う切り替えは、起動したときと窓口の SetSoloShibo で workspace の Attribute の SoloShiboHaiboku に書き、
+--   出撃前の画面の出撃の帯が、1人で出撃するときに「1人の出撃は、倒れたら敗北」を出すかに使う
 --
 -- 出撃したときの足場の診断（#117 の PM判断 10/18 11:24。計算は ReplicatedStorage.Shared.AshibaShindan）
 --
@@ -179,6 +181,11 @@ end
 -- ソロの初回死亡敗北が効いているかをクライアントへ複製する（効いている間だけ true、ほかは消す）
 local function publishSoloShibo()
 	workspace:SetAttribute(Saishutsugeki.SOLO_SHIBO_ATTRIBUTE, if soloShiboActive then true else nil)
+end
+
+-- 次の出撃に使うソロの初回死亡敗北の切り替えをクライアントへ複製する（出撃前の画面の説明に使う）
+local function publishSoloShiboSwitch()
+	workspace:SetAttribute(Saishutsugeki.SOLO_SHIBO_HAIBOKU_ATTRIBUTE, SaishutsugekiService.isSoloShiboEnabled())
 end
 
 -- 出撃したメンバーで、待機中でないか
@@ -767,6 +774,7 @@ local function registerDebugCommands()
 			else
 				error(`true・false・default のどれかで指定する（{tostring(value)}）`, 0)
 			end
+			publishSoloShiboSwitch()
 			local enabled = SaishutsugekiService.isSoloShiboEnabled()
 			local action = if soloShiboOverride == nil
 				then ` Config.luau の SoloShiboHaiboku（{tostring(Config.Stage.SoloShiboHaiboku)}）に戻した`
@@ -959,6 +967,7 @@ end
 
 function SaishutsugekiService.start()
 	PlayerService.setRespawner(respawn)
+	publishSoloShiboSwitch()
 	StageService.started:Connect(function(info: StageService.StartInfo)
 		zeroNotified = false
 		shiboNotified = false

@@ -106,8 +106,13 @@ local Saishutsugeki = {}
 Saishutsugeki.HEIRYOKU_ATTRIBUTE = "Heiryoku"
 
 -- ソロの初回死亡敗北が効いている出撃の間だけ true を置く workspace の Attribute（#109）。ほかは無い。
--- 画面上部の戦況の表示が、兵力の代わりに「倒れたら敗北」を出す
+-- 画面上部の戦況の表示は、この間は兵力を出さない（代わりの文も出さない。#182 の PM判断 10/21）
 Saishutsugeki.SOLO_SHIBO_ATTRIBUTE = "SoloShibo"
+
+-- 次の出撃に使うソロの初回死亡敗北の切り替え（Config.luau の Stage 節の SoloShiboHaiboku。窓口の SetSoloShibo の上書きが
+-- あればそれ）を置く workspace の Attribute。サーバーが起動したときと切り替えたときに書く。出撃前の画面の出撃の帯が、
+-- 1人で出撃するときに「倒れたら敗北」の説明を出すかに使う（Shohai.soloShiboSetsumeiOf）
+Saishutsugeki.SOLO_SHIBO_HAIBOKU_ATTRIBUTE = "SoloShiboHaiboku"
 
 local function paramsOf(params: Params?): Params
 	return params or Config.Stage
