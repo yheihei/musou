@@ -227,7 +227,7 @@ PC の窓（scale 1）で、`BattleStatus.textWidth`（全角は文字の大き�
 `5172960` で、理由の文を #102 の理由のコードに合わせ、動きの理由（`Minimap.Shosai.Idou.*`）と待つ理由（`Minimap.Shosai.Taiki.*`）に分けた（`b0367d1` の理由の文は無くなった。README の「拾った commit」）。
 動きの理由（攻略・救援・帰還・再接続・撤退・突破・合流）は、進軍の2行目を「{理由} → {目指す拠点}」にする（目指す拠点が無ければ理由だけ）。
 目指す拠点は、部隊は判断が目指す拠点（無ければ次に向かう拠点）、部隊を失った上忍は合流先である。
-待つ理由（守備・交戦の順番待ち・潜伏中・戦力不足・帰り道なし・行き先が危険・停止中）は、待機の2行目を「待機（{理由}）」にする。
+待つ理由（守備・交戦の順番待ち・潜伏中・戦力不足・帰り道なし・行き先が危険・停止中。`43d9dfb` から選び直し中も）は、待機の2行目を「待機（{理由}）」にする。
 迎え撃ちは今までどおり `Minimap.Shosai.Jotai.Geigeki` で、目的地の差し替えと理由の無い進軍は `Minimap.Shosai.Jotai.ShingunTo`・`Minimap.Shosai.Jotai.Shingun`、理由の無い待機は `Minimap.Shosai.Jotai.Taiki` で出す。
 拠点の守備の部隊は、目的地が無ければ「待機（守備）」になる。
 英語では、動きの理由は行の頭に出るので頭を大文字にし、待つ理由は括弧の中に出るので小文字にした。
@@ -265,6 +265,13 @@ PC の窓（scale 1）で、`BattleStatus.textWidth`（全角は文字の大き�
 文は部隊と上忍の Configuration の Attribute（GundanRiyu・GundanChudan・GundanSaki）から書く。
 `57a983f` で足した行の出典は、`5724161` の時点の行である。
 英語の理由の文は、行の頭に出る中断の理由（`Minimap.Shosai.Chudan.*`）は頭を大文字に、区切りの後ろに出る待つ理由（`Minimap.Shosai.GundanRiyu.*`）は小文字にした。
+
+#181 #119 #102 の `43d9dfb` から、目的地の差し替えを外して次の方針の判断を待つ部隊は、止まっていれば2行目を「待機（選び直し中）」にする（`Minimap.Shosai.Taiki.Erabinaoshi`。動いていれば今の進軍の文のまま）。
+差し替えを外すのは、帳簿の戦いで再編を終えた部隊・再編中断の先で健在に戻った部隊・率いる上忍が倒れた部隊と、窓口の `OverrideMokutekichi <部隊 ID> off` で外した部隊である。
+判断を止めている間（窓口の `SetHoshinAI`）は、外した部隊をその場で止めて「待機（停止中）」にし、再編中断の部隊も2行目を軍団の状態の文でなく進軍か「待機（停止中）」で書く（札は再編中断のまま）。
+動きの理由と待つ理由の再編・再編中断（`57a983f` で足した4行）は無くなり、再編中と再編中断の2行目は上の軍団の状態の文だけで書く（README の「消した文言」）。
+帳簿の戦いで Attribute の届く順が前後し、部隊・上忍のつながりと軍団が率いる部隊（GundanButai）が食い違う間や、上忍が率いる部隊の理由と軍団の状態が合わない間は、軍団の状態を札にも2行目にも出さない（兵数の行の予備兵は残す）。
+`43d9dfb` で足した行の出典は、`a38d7cd` の時点の行である。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -320,12 +327,12 @@ PC の窓（scale 1）で、`BattleStatus.textWidth`（全角は文字の大き�
 | `Minimap.Shosai.Heisu.PlainYobi` | 詳細の3行目（帳簿の戦いの進軍と待機） | 兵 {heisu} ・ 予備 {yobihei} | Troops {heisu} / Reserves {yobihei} | `{heisu}` 兵数、`{yobihei}` 部隊が属する軍団の予備兵（どちらも端数は切り捨て） | `src/shared/ButaiJotai.luau:273,275`（「 ・ 予備 {yobihei}」は `src/shared/ButaiJotai.luau:137,263`。出すのは `src/client/Controllers/MinimapController.luau:911`） | 訳案 | 用語 予備兵（glossary.md の Reserve Troops。短い欄なので Reserves）、兵力は Respawns にして分けた、英語は約167px（PM判断 2026-10-21 の前の Standby では約158px）、日本語は約106px |
 | `Minimap.Shosai.Heisu.KosenYobi` | 詳細の3行目（帳簿の戦いの交戦） | 兵 {kijun}→{heisu} ・ 予備 {yobihei} | Troops {kijun}→{heisu} / Reserves {yobihei} | `{kijun}` 交戦を始めたときの兵数、`{heisu}` 今の兵数、`{yobihei}` 部隊が属する軍団の予備兵（どれも端数は切り捨て） | `src/shared/ButaiJotai.luau:279,283`（「 ・ 予備 {yobihei}」は `src/shared/ButaiJotai.luau:137,263`。出すのは `src/client/Controllers/MinimapController.luau:911`） | 訳案 | 用語 予備兵、相手の兵数は省く、はみ出し注意（推定。約188px・14px で末尾を切る、兵数 40・予備兵 80 で英語は約197px（Standby では約189px）、日本語は約137px）、短い案の Spare は会計の語として使わない（PM判断 2026-10-21） |
 | `Minimap.Shosai.Heisu.ButaiNashiYobi` | 部隊を失った上忍の3行目（帳簿の戦い） | 部隊なし ・ 予備 {yobihei} | No unit / Reserves {yobihei} | `{yobihei}` 上忍の軍団の予備兵（端数は切り捨て） | `src/shared/ButaiJotai.luau:356`（「 ・ 予備 {yobihei}」は `src/shared/ButaiJotai.luau:137,263`。出すのは `src/client/Controllers/MinimapController.luau:911`） | 訳案 | 用語 予備兵、`Minimap.Shosai.Heisu.ButaiNashi` に予備兵を添えた形、英語は約146px（Standby では約137px）、日本語は約127px |
-| `Minimap.Shosai.Fuda.Gundan.SaihenChudan` | 詳細の1行目の札（軍団の状態。帳簿の戦い） | 再編中断 | Disrupted | なし | `src/shared/ButaiJotai.luau:142`（出すのは `src/client/Controllers/MinimapController.luau:910`） | 訳案 | 用語 再編、`57a983f` で足した、選び直した先へ向かう間も、向かえずに待つ間も同じ札、停止中（`Minimap.Shosai.Taiki.Teishi` の halted）と重なる Halted は採らない、はみ出し注意（推定。札 64px・14px の太字で縮めない、英語は約69px、短い案の Stalled は約51px、日本語は約56px） |
+| `Minimap.Shosai.Fuda.Gundan.SaihenChudan` | 詳細の1行目の札（軍団の状態。帳簿の戦い） | 再編中断 | Disrupted | なし | `src/shared/ButaiJotai.luau:142`（出すのは `src/client/Controllers/MinimapController.luau:910`） | 訳案 | 用語 再編中断（glossary.md の Disrupted）、`57a983f` で足した、選び直した先へ向かう間も、向かえずに待つ間も同じ札、停止中（`Minimap.Shosai.Taiki.Teishi` の halted）と重なる Halted は採らない、はみ出し注意（推定。札 64px・14px の太字で縮めない、英語は約69px、短い案の Stalled は約51px、日本語は約56px） |
 | `Minimap.Shosai.Jotai.Saihen` | 詳細の2行目（上忍と上忍が率いる部隊。軍団が再編中で、再編先にとどまっている） | 再編中（{saki}） | Regrouping at {saki} | `{saki}` 軍団の再編先の拠点の名前（無ければ部隊が目指す拠点か上忍の行き先。どれも無ければ「再編中」だけで、英語は Regrouping） | `src/shared/ButaiJotai.luau:167,288`（出すのは `src/client/Controllers/MinimapController.luau:917`） | 訳案 | 用語 再編、部隊を失った上忍の詳細の2行目にも出す、括弧を使わずに at でつないだ、はみ出し注意（推定。約188px・14px で末尾を切る、Foot of the Pass で英語は約210px、日本語は峠のふもとで約140px） |
-| `Minimap.Shosai.Jotai.SaihenIdou` | 詳細の2行目（軍団が再編中で、再編先へ動いている） | 再編 → {saki} | Regrouping → {saki} | `{saki}` 再編先（`Minimap.Shosai.Jotai.Saihen` と同じ。無ければ「再編」だけ） | `src/shared/ButaiJotai.luau:168,288`（出すのは `src/client/Controllers/MinimapController.luau:917`） | 訳案 | 用語 再編、動きの理由の再編（`Minimap.Shosai.Idou.Saihen`）と同じ訳、合流（Joining）とは別の語、はみ出し注意（推定。Foot of the Pass で英語は約211px、日本語は約120px） |
+| `Minimap.Shosai.Jotai.SaihenIdou` | 詳細の2行目（軍団が再編中で、再編先へ動いている） | 再編 → {saki} | Regrouping → {saki} | `{saki}` 再編先（`Minimap.Shosai.Jotai.Saihen` と同じ。無ければ「再編」だけ） | `src/shared/ButaiJotai.luau:168,288`（出すのは `src/client/Controllers/MinimapController.luau:917`） | 訳案 | 用語 再編、札の再編中（`Minimap.Shosai.Fuda.Gundan.Saihen`）と同じ Regrouping（同じ訳にした動きの理由の再編 `Minimap.Shosai.Idou.Saihen` は `43d9dfb` で消した）、合流（Joining）とは別の語、はみ出し注意（推定。Foot of the Pass で英語は約211px、日本語は約120px） |
 | `Minimap.Shosai.Jotai.ChudanTo` | 詳細の2行目（軍団が再編中断で、選び直した先へ向かう） | {chudan} → {saki} | {chudan} → {saki} | `{chudan}` 中断の理由（`Minimap.Shosai.Chudan.*`。分からなければ札の「再編中断」）、`{saki}` 選び直した再編先の拠点の名前 | `src/shared/ButaiJotai.luau:294`（出すのは `src/client/Controllers/MinimapController.luau:917`） | 訳案 | はみ出し注意（推定。約188px・14px で末尾を切る、Base lost → Foot of the Pass で英語は約199px、日本語は拠点喪失 → 峠のふもとで約148px） |
 | `Minimap.Shosai.Jotai.ChudanMachi` | 詳細の2行目（軍団が再編中断で、向かえる先が無い） | {chudan}・{machi} | {chudan} / {machi} | `{chudan}` 中断の理由、`{machi}` 待つ理由（`Minimap.Shosai.GundanRiyu.*`。分からなければ `Minimap.Shosai.Jotai.Erabinaoshi`） | `src/shared/ButaiJotai.luau:301`（出すのは `src/client/Controllers/MinimapController.luau:917`） | 訳案 | 区切りの「・」は「/」にした、道が切れてほかにも向かえる先が無い（中断の理由も待つ理由も経路なし）ときは `{chudan}` だけ、ぎりぎり（推定。約188px・14px、Base lost / no destination で英語は約174px、日本語は拠点喪失・行き先なしで約140px） |
-| `Minimap.Shosai.Jotai.Erabinaoshi` | 2行目の `{machi}`（再編中断で、向かう先をまだ選んでいない間） | 選び直し中 | rerouting | なし | `src/shared/ButaiJotai.luau:170` | 訳案 | 方針の判断の間隔まで出る、区切りの後ろなので小文字にした |
+| `Minimap.Shosai.Jotai.Erabinaoshi` | 2行目の `{machi}`（再編中断で、向かう先をまだ選んでいない間） | 選び直し中 | rerouting | なし | `src/shared/ButaiJotai.luau:170` | 訳案 | 方針の判断の間隔まで出る、区切りの後ろなので小文字にした、`43d9dfb` から待つ理由の `Minimap.Shosai.Taiki.Erabinaoshi` も同じ文（同じ訳） |
 | `Minimap.Shosai.Chudan.Soshitsu` | 2行目の `{chudan}`（再編中断の理由） | 拠点喪失 | Base lost | なし | `src/shared/ButaiJotai.luau:152` | 訳案 | 再編先の拠点を失った、行の頭に出るので頭を大文字にした |
 | `Minimap.Shosai.Chudan.Koritsu` | 2行目の `{chudan}`（再編中断の理由） | 孤立 | Isolated | なし | `src/shared/ButaiJotai.luau:153` | 訳案 | 再編先が兵站線から切れた、孤立は glossary.md の Isolated |
 | `Minimap.Shosai.Chudan.Kiken` | 2行目の `{chudan}`（再編中断の理由） | 危険 | Danger | なし | `src/shared/ButaiJotai.luau:154` | 訳案 | 再編先の範囲に相手の部隊がいる、待つ理由の行き先が危険（danger ahead）と語をそろえた |
@@ -334,13 +341,10 @@ PC の窓（scale 1）で、`BattleStatus.textWidth`（全角は文字の大き�
 | `Minimap.Shosai.GundanRiyu.Kiken` | 2行目の `{machi}` | 行き先が危険 | danger ahead | なし | `src/shared/ButaiJotai.luau:161` | 訳案 | `Minimap.Shosai.Taiki.Kiken` と同じ文で、同じ訳にした |
 | `Minimap.Shosai.GundanRiyu.NoRoute` | 2行目の `{machi}` | 帰り道なし | no way back | なし | `src/shared/ButaiJotai.luau:162` | 訳案 | `Minimap.Shosai.Taiki.KeiroNashi` と同じ文で、同じ訳にした |
 | `Minimap.Shosai.GundanRiyu.NoYobihei` | 2行目の `{machi}` | 予備兵なし | no reserves | なし | `src/shared/ButaiJotai.luau:163` | 訳案 | 用語 予備兵（短い欄なので Reserves） |
-| `Minimap.Shosai.Idou.Saihen` | 2行目の `{riyu}`（動きの理由） | 再編 | Regrouping | なし | `src/shared/ButaiJotai.luau:187` | 訳案 | 用語 再編、`57a983f` で足した（#102 の理由のコードに再編が増えた）、行の頭に出るので頭を大文字にした |
-| `Minimap.Shosai.Idou.SaihenChudan` | 2行目の `{riyu}`（動きの理由） | 再編中断 | Disrupted | なし | `src/shared/ButaiJotai.luau:188` | 訳案 | 札の `Minimap.Shosai.Fuda.Gundan.SaihenChudan` と同じ訳 |
-| `Minimap.Shosai.Taiki.Saihen` | 2行目の `{riyu}`（待つ理由） | 再編中 | regrouping | なし | `src/shared/ButaiJotai.luau:200` | 訳案 | 用語 再編、括弧の中に出るので小文字にした（Holding (regrouping)） |
-| `Minimap.Shosai.Taiki.SaihenChudan` | 2行目の `{riyu}`（待つ理由） | 再編中断 | disrupted | なし | `src/shared/ButaiJotai.luau:201` | 訳案 | 括弧の中に出るので小文字にした（Holding (disrupted)） |
 | `Minimap.Shosai.Heisu.PlainYobiNashi` | 詳細の3行目（帳簿の戦いの進軍と待機。再起待ちで予備兵が無い） | 兵 {heisu} ・ 予備兵なし | Troops {heisu} / No reserves | `{heisu}` 兵数（端数は切り捨て） | `src/shared/ButaiJotai.luau:362`（「 ・ 予備兵なし」は `src/shared/ButaiJotai.luau:174,346`。出すのは `src/client/Controllers/MinimapController.luau:919`） | 訳案 | 用語 予備兵、英語は約162px、日本語は約127px |
 | `Minimap.Shosai.Heisu.KosenYobiNashi` | 詳細の3行目（帳簿の戦いの交戦。再起待ちで予備兵が無い） | 兵 {kijun}→{heisu} ・ 予備兵なし | Troops {kijun}→{heisu} / No reserves | `{kijun}` 交戦を始めたときの兵数、`{heisu}` 今の兵数 | `src/shared/ButaiJotai.luau:368`（「 ・ 予備兵なし」は `src/shared/ButaiJotai.luau:174,346`。出すのは `src/client/Controllers/MinimapController.luau:919`） | 訳案 | 用語 予備兵、相手の兵数は省く、はみ出し注意（推定。約188px・14px で末尾を切る、兵数 40 で英語は約193px、日本語は約158px） |
 | `Minimap.Shosai.Heisu.ButaiNashiYobiNashi` | 部隊を失った上忍の3行目（帳簿の戦い。再起待ちで予備兵が無い） | 部隊なし ・ 予備兵なし | No unit / No reserves | なし | `src/shared/ButaiJotai.luau:453`（「 ・ 予備兵なし」は `src/shared/ButaiJotai.luau:174,346`。出すのは `src/client/Controllers/MinimapController.luau:919`） | 訳案 | 用語 予備兵、英語は約141px、日本語は約148px |
+| `Minimap.Shosai.Taiki.Erabinaoshi` | 2行目の `{riyu}`（待つ理由） | 選び直し中 | rerouting | なし | `src/shared/ButaiJotai.luau:215`（文は `src/shared/ButaiJotai.luau:187` の `ERABINAOSHI`） | 訳案 | `43d9dfb` で足した、目的地の差し替えを外した部隊が止まって次の方針の判断を待つ間に出す（方針の判断の間隔まで）、再編中断の `{machi}` の `Minimap.Shosai.Jotai.Erabinaoshi` と同じ文で、同じ訳にした、括弧の中に出るので小文字にした、英語は Holding (rerouting) で約123px、日本語は待機（選び直し中）で約126px |
 
 ## 秘計の知らせ
 
