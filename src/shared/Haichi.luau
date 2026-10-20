@@ -176,13 +176,13 @@ local definitions: { [string]: Haichi } = {
 			{ id = "Teki2", gun = "Tekigun", jonin = "ShikenJonin2", hoshin = "Boei", kyoten = "Higashi" },
 			{ id = "Teki3", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "TekiHonjin" },
 		},
-		-- 秘計の判断を確かめる持ち込み。試験の上忍1 は Teki1 が交戦したら鬼神化、味方軍の上忍が近づいたら挑発、
-		-- 区間が味方軍の兵站線に入っている落石地点に近づいたら落石、試験の上忍2 は鬼神化したプレイヤーが近づいたら大喝、
-		-- 東（敵軍の兵站線の末端）で兵糧庫、プレイヤーが東に近づいたら爆破罠、
-		-- 試験の首領は体力が減ったら鬼神化、本陣に味方軍の部隊かプレイヤーが迫ったら伏兵を使う
+		-- 秘計の判断を確かめる持ち込み。伊賀1・敗北確認（Iga1Haiboku）と同じ割り当てで、敵軍の中で同じ秘計を2人が持たない
+		-- （#135 の PM判断 10/20 11:45）。試験の上忍1 は味方軍の上忍が近づいたら挑発、区間が味方軍の兵站線に入っている
+		-- 落石地点に近づいたら落石、試験の上忍2 は東（敵軍の兵站線の末端）で兵糧庫、プレイヤーが東に近づいたら爆破罠、
+		-- 試験の首領は体力が減ったら鬼神化、鬼神化したプレイヤーが近づいたら大喝、本陣に味方軍の部隊かプレイヤーが迫ったら伏兵を使う
 		mochikomi = {
-			ShikenJonin1 = { "Kishinka", "Chohatsu", "Rakuseki" },
-			ShikenJonin2 = { "Daikatsu", "Hyoroko", "Bakuhawana" },
+			ShikenJonin1 = { "Chohatsu", "Rakuseki" },
+			ShikenJonin2 = { "Hyoroko", "Bakuhawana" },
 			ShikenShuryo = { "Kishinka", "Daikatsu", "Fukuhei" },
 		},
 		shikenMejirushi = {

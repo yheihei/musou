@@ -624,15 +624,15 @@ test(
 			return HikeiHandan.decide(inKyoten(inside, { hikei = hikei, units = { player("1", x, z) } }), PARAMS)
 		end
 		local mochikomi = Haichi.mochikomiOf("Test").ShikenJonin2
-		expect(mochikomi).toEqual({ "Daikatsu", "Hyoroko", "Bakuhawana" })
+		expect(mochikomi).toEqual({ "Hyoroko", "Bakuhawana" })
 		-- 開始時の東は敵軍の兵站線の末端（Heitansen.spec で確かめる）。出撃地点は東の中心から約 341 離れている
 		local higashi = mattanKyoten({ x = center.x, z = center.z })
 		expect(decideAt(mochikomi, higashi, 0, 200)).toBe("Hyoroko")
 		local hyoroko = mattanKyoten({ x = center.x, z = center.z, hyoroko = true })
-		expect(decideAt({ "Daikatsu", "Bakuhawana" }, hyoroko, 0, 200)).toBe(nil)
-		-- プレイヤーが東の中心へ移ると爆破罠を仕掛ける。仕掛けた後は、残る大喝の条件がそろわないので何も使わない
-		expect(decideAt({ "Daikatsu", "Bakuhawana" }, hyoroko, center.x, center.z)).toBe("Bakuhawana")
+		expect(decideAt({ "Bakuhawana" }, hyoroko, 0, 200)).toBe(nil)
+		-- プレイヤーが東の中心へ移ると爆破罠を仕掛ける。罠のある拠点には重ねない
+		expect(decideAt({ "Bakuhawana" }, hyoroko, center.x, center.z)).toBe("Bakuhawana")
 		local trapped = mattanKyoten({ x = center.x, z = center.z, hyoroko = true, bakuhawana = true })
-		expect(decideAt({ "Daikatsu" }, trapped, center.x, center.z)).toBe(nil)
+		expect(decideAt({ "Bakuhawana" }, trapped, center.x, center.z)).toBe(nil)
 	end
 )

@@ -184,31 +184,42 @@ test(
 )
 
 test(
-	"伊賀1・敗北確認の敵軍では、同じ秘計を2人が持たない（同じ秘計はパーティーで1人だけ、の決まりを敵軍にも当てる）",
+	"敵軍が秘計を持ち込む試験用ステージと伊賀1・敗北確認では、同じ秘計を2人が持たず、7種を持つ（同じ秘計はパーティーで1人だけ、の決まりを敵軍にも当てる。#135 の PM判断 10/20 11:45）",
 	function()
-		local holders: { [string]: { string } } = {}
-		for joninId, ids in Haichi.mochikomiOf("Iga1Haiboku") do
-			for _, hikeiId in ids do
-				local list = holders[hikeiId] or {}
-				table.insert(list, joninId)
-				holders[hikeiId] = list
+		local stageIds = {}
+		for stageId in Haichi.definitions do
+			if next(Haichi.mochikomiOf(stageId)) ~= nil then
+				table.insert(stageIds, stageId)
 			end
 		end
+		table.sort(stageIds)
+		expect(stageIds).toEqual({ "Iga1Haiboku", "Test" })
 		local duplicates = {}
-		for hikeiId, list in holders do
-			if #list > 1 then
-				table.sort(list)
-				table.insert(duplicates, `{hikeiId}: {table.concat(list, "・")}`)
+		local kindsOf: { [string]: { string } } = {}
+		for _, stageId in stageIds do
+			local holders: { [string]: { string } } = {}
+			for joninId, ids in Haichi.mochikomiOf(stageId) do
+				for _, hikeiId in ids do
+					local list = holders[hikeiId] or {}
+					table.insert(list, joninId)
+					holders[hikeiId] = list
+				end
 			end
+			local kinds = {}
+			for hikeiId, list in holders do
+				table.insert(kinds, hikeiId)
+				if #list > 1 then
+					table.sort(list)
+					table.insert(duplicates, `{stageId} の {hikeiId}: {table.concat(list, "・")}`)
+				end
+			end
+			table.sort(kinds)
+			kindsOf[stageId] = kinds
 		end
 		expect(duplicates).toEqual({})
 		-- 持ち込む秘計は7種（大火計は持たない）
-		local kinds = {}
-		for hikeiId in holders do
-			table.insert(kinds, hikeiId)
-		end
-		table.sort(kinds)
-		expect(kinds).toEqual({ "Bakuhawana", "Chohatsu", "Daikatsu", "Fukuhei", "Hyoroko", "Kishinka", "Rakuseki" })
+		local sevenKinds = { "Bakuhawana", "Chohatsu", "Daikatsu", "Fukuhei", "Hyoroko", "Kishinka", "Rakuseki" }
+		expect(kindsOf).toEqual({ Iga1Haiboku = sevenKinds, Test = sevenKinds })
 	end
 )
 
@@ -545,13 +556,16 @@ test(
 	end
 )
 
-test("試験用ステージの敵軍の上忍と首領の秘計の持ち込み", function()
-	expect(Haichi.mochikomiOf("Test")).toEqual({
-		ShikenJonin1 = { "Kishinka", "Chohatsu", "Rakuseki" },
-		ShikenJonin2 = { "Daikatsu", "Hyoroko", "Bakuhawana" },
-		ShikenShuryo = { "Kishinka", "Daikatsu", "Fukuhei" },
-	})
-end)
+test(
+	"試験用ステージの敵軍の上忍と首領の秘計の持ち込みは、伊賀1・敗北確認と同じ割り当て（#135 の PM判断 10/20 11:45）",
+	function()
+		expect(Haichi.mochikomiOf("Test")).toEqual({
+			ShikenJonin1 = { "Chohatsu", "Rakuseki" },
+			ShikenJonin2 = { "Hyoroko", "Bakuhawana" },
+			ShikenShuryo = { "Kishinka", "Daikatsu", "Fukuhei" },
+		})
+	end
+)
 
 test(
 	"持ち込みは写しで返し、配置の構成の無いステージは空。持ち込みが無くても検証は通る",
@@ -559,7 +573,7 @@ test(
 		local first = Haichi.mochikomiOf("Test")
 		table.insert(first.ShikenJonin2, "Kishinka")
 		first.ShikenJonin3 = { "Kishinka" }
-		expect(Haichi.mochikomiOf("Test").ShikenJonin2).toEqual({ "Daikatsu", "Hyoroko", "Bakuhawana" })
+		expect(Haichi.mochikomiOf("Test").ShikenJonin2).toEqual({ "Hyoroko", "Bakuhawana" })
 		expect(Haichi.mochikomiOf("Test").ShikenJonin3).toBe(nil)
 		expect(Haichi.mochikomiOf("Nowhere")).toEqual({})
 		local haichi = testHaichi(function(copy)
