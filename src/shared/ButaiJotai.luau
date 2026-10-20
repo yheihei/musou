@@ -21,6 +21,11 @@
 --   「待機（{理由}）」。知らないコードと理由の無い待機は今までどおり（「進軍 → {行き先}」「待機」）。兵站の「孤立」、
 --   上忍の体力の「低下」、交戦の「苦戦」とは別に書く（回復の処理は無いので「回復待ち」とは書かない）
 -- - 部隊を失って生き残った味方の上忍の詳細（joninShosaiOf）は、上忍の名前・動き・「部隊なし」・上忍の体力の4行
+-- - 軍団の帳簿（#181）が有効な戦闘では、部隊と上忍の Configuration の Attribute（Gundan・GundanYobihei・GundanJotai）から、
+--   兵数の行に軍団の予備兵を「兵 30 ・ 予備 60」と添え（交戦中は幅に入れるため相手の兵数を省き、相手の名前は2行目に出す）、
+--   健在でない軍団の状態（帰還・帰還不能・再編中・防備・再起待ち・退場）を名前の行の札に出す（#119・#182）。
+--   画面上部の両軍の総兵力とは別の行と言葉で読み分ける。苦戦と交戦終了の札があれば、そちらを先に出す。
+--   帳簿の無い戦いでは今までどおり
 
 local Config = require("./Config")
 
@@ -62,7 +67,20 @@ export type ShosaiInput = {
 	-- サーバーが書いた待機・移動の実理由のコード（IDOU・TAIKI のキー）と、判断が目指す拠点の名前。無ければ nil
 	riyu: string?,
 	mokuhyo: string?,
+	-- 部隊が属する軍団の様子（帳簿が有効な戦闘だけ）。無ければ nil
+	gundan: GundanInput?,
 }
+
+-- 軍団（#181 の帳簿）の様子。帳簿が有効な戦闘で、部隊か上忍の Configuration に Gundan があるときだけ
+export type GundanInput = {
+	-- 軍団の予備兵
+	yobihei: number,
+	-- 軍団の状態のコード（Kenzai・Kikan・KikanFuno・Saihen・Bobi・Saikimachi・Taijo）。無ければ nil
+	jotai: string?,
+}
+
+-- 名前の行の札の種類。苦戦・交戦終了・軍団の状態
+export type FudaKind = "Kusen" | "Owari" | "Gundan"
 
 -- 部隊を失って生き残った味方の上忍の詳細に出す様子（#119・#102）
 export type JoninShosaiInput = {
@@ -75,13 +93,16 @@ export type JoninShosaiInput = {
 	ikisaki: string?,
 	health: number,
 	maxHealth: number,
+	-- 上忍の軍団の様子（帳簿が有効な戦闘だけ）。無ければ nil
+	gundan: GundanInput?,
 }
 
 -- 詳細の4行
 export type Shosai = {
-	-- 1行目。部隊名と札（苦戦・交戦終了。無ければ nil）
+	-- 1行目。部隊名と札（苦戦・交戦終了・軍団の状態。無ければ nil）と札の種類
 	name: string,
 	fuda: string?,
+	fudaKind: FudaKind?,
 	-- 2行目。状態と、行き先か交戦の相手
 	jotai: string,
 	-- 3行目。兵数
@@ -101,6 +122,19 @@ ButaiJotai.jotaiList = { "Shingun", "Kosen", "Taiki" } :: { Jotai }
 -- 札の文
 ButaiJotai.KUSEN = "苦戦"
 ButaiJotai.OWARI = "交戦終了"
+
+-- 軍団の状態のコードの札の文（CONTEXT.md の「軍団と兵の数」、Gundan.luau の状態）。健在（Kenzai）は札を出さない
+ButaiJotai.GUNDAN_JOTAI = {
+	Kikan = "帰還",
+	KikanFuno = "帰還不能",
+	Saihen = "再編中",
+	Bobi = "防備",
+	Saikimachi = "再起待ち",
+	Taijo = "退場",
+} :: { [string]: string }
+
+-- 兵数の行に添える軍団の予備兵の文の頭
+ButaiJotai.YOBI = "予備"
 
 -- 行き先へ動く実理由のコードの文（サーバーが部隊の Riyu と、部隊を失った上忍の Jotai に書く。#102・#119）。
 -- 進軍の詳細を「{文} → {目指す拠点}」と書く。迎え撃ち（Geigeki）は相手の部隊へ向かう今までの「迎撃 → {相手}」のまま、
@@ -224,14 +258,29 @@ local function jotaiText(input: ShosaiInput): string
 end
 
 -- 3行目。交戦中は交戦を始めたときの兵数からの変化と相手の兵数も出す
+-- 兵数の行に添える軍団の予備兵（「 ・ 予備 60」）。軍団の様子が無ければ空
+local function yobiText(gundan: GundanInput?): string
+	return if gundan then ` ・ {ButaiJotai.YOBI} {heisuText(gundan.yobihei)}` else ""
+end
+
+-- 軍団の状態の札の文。健在と、知らないコードと、軍団の様子が無ければ nil
+function ButaiJotai.gundanFudaOf(gundan: GundanInput?): string?
+	local jotai = if gundan then gundan.jotai else nil
+	return if jotai then ButaiJotai.GUNDAN_JOTAI[jotai] else nil
+end
+
 local function heisuRow(input: ShosaiInput): string
 	local text = `兵 {heisuText(input.heisu)}`
 	if input.jotai ~= "Kosen" then
-		return text
+		return text .. yobiText(input.gundan)
 	end
 	local kijun = input.kijun
 	if kijun then
 		text = `兵 {heisuText(kijun)}→{heisuText(input.heisu)}`
+	end
+	-- 帳簿の戦闘では、予備兵を幅に入れるため相手の兵数を省く（相手の名前は2行目に出す）
+	if input.gundan then
+		return text .. yobiText(input.gundan)
 	end
 	local aiteHeisu = input.aiteHeisu
 	if aiteHeisu then
@@ -243,10 +292,14 @@ end
 -- 部隊の詳細の4行
 function ButaiJotai.shosaiOf(input: ShosaiInput, params: Params?): Shosai
 	local fuda: string? = nil
+	local fudaKind: FudaKind? = nil
+	local gundanFuda = ButaiJotai.gundanFudaOf(input.gundan)
 	if input.kusen then
-		fuda = ButaiJotai.KUSEN
+		fuda, fudaKind = ButaiJotai.KUSEN, "Kusen"
 	elseif input.owari then
-		fuda = ButaiJotai.OWARI
+		fuda, fudaKind = ButaiJotai.OWARI, "Owari"
+	elseif gundanFuda then
+		fuda, fudaKind = gundanFuda, "Gundan"
 	end
 	local shiki = `士気 {math.round(input.shiki)}`
 	local joninLow = false
@@ -262,6 +315,7 @@ function ButaiJotai.shosaiOf(input: ShosaiInput, params: Params?): Shosai
 	return {
 		name = input.name,
 		fuda = fuda,
+		fudaKind = fudaKind,
 		jotai = jotaiText(input),
 		heisu = heisuRow(input),
 		shiki = shiki,
@@ -293,11 +347,13 @@ function ButaiJotai.joninShosaiOf(input: JoninShosaiInput, params: Params?): Sho
 		shiki ..= " 低下"
 	end
 	local jotai, taiki = joninJotaiText(input)
+	local gundanFuda = ButaiJotai.gundanFudaOf(input.gundan)
 	return {
 		name = input.name,
-		fuda = nil,
+		fuda = gundanFuda,
+		fudaKind = if gundanFuda then "Gundan" else nil,
 		jotai = jotai,
-		heisu = "部隊なし",
+		heisu = "部隊なし" .. yobiText(input.gundan),
 		shiki = shiki,
 		joninLow = joninLow,
 		taiki = taiki,

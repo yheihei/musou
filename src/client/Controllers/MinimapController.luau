@@ -10,8 +10,8 @@
 -- | 兵站線とつながり | ReplicatedStorage.Tsunagari のつながりごと | KyotenA・KyotenB・Heitansen・BlockedMikatagun・BlockedTekigun・KeiyutenCount・Keiyuten1… |
 -- | 拠点と本陣 | ReplicatedStorage.Kyoten の拠点ごと | Gun・Honjin・Position・Size・Koritsu・NeverIsolated |
 -- | 部隊 | ReplicatedStorage.Butai の部隊ごと | Gun・Position・Kosen・Fukuhei・Jotai・Muki・Kusen |
--- | 部隊の詳細 | ReplicatedStorage.Butai の見ている味方部隊と交戦の相手 | DisplayName・Jotai・Junban・Ikisaki・Geigeki・Heisu・KosenHeisu・Kusen・KosenOwari・Shiki・Jonin・Riyu・Mokuhyo |
--- | 部隊を失った上忍の詳細 | ReplicatedStorage.Jonin の見ている上忍 | DisplayName・Jotai・Riyu・Ikisaki・Health・MaxHealth |
+-- | 部隊の詳細 | ReplicatedStorage.Butai の見ている味方部隊と交戦の相手 | DisplayName・Jotai・Junban・Ikisaki・Geigeki・Heisu・KosenHeisu・Kusen・KosenOwari・Shiki・Jonin・Riyu・Mokuhyo・Gundan・GundanYobihei・GundanJotai |
+-- | 部隊を失った上忍の詳細 | ReplicatedStorage.Jonin の見ている上忍 | DisplayName・Jotai・Riyu・Ikisaki・Health・MaxHealth・Gundan・GundanYobihei・GundanJotai |
 -- | 詳細の見出しの所在 | ReplicatedStorage.Kyoten の拠点ごと | DisplayName・Position・Size・Yaw |
 -- | 上忍と首領 | ReplicatedStorage.Jonin のキャラクターごと | Gun・Position・Shuryo・Health・MaxHealth・Butai |
 --
@@ -46,6 +46,10 @@
 --   向きの先にいない間は前の部隊のまま。まだ選んでいないか前の部隊がいなくなったら、自分に一番近い味方部隊にする。
 --   窓口の SetChumoku で Player の Attribute の MinimapChumoku に部隊 ID があれば、その部隊にする（確認用）。
 --   味方部隊がいなければ詳細を出さない
+-- - 軍団の帳簿（#181）が有効な戦闘では、見ている部隊・上忍の軍団の予備兵を兵数の行に「兵 30 ・ 予備 60」と添え、健在でない
+--   軍団の状態（帰還・帰還不能・再編中・防備・再起待ち・退場）を名前の行の札に、苦戦（赤）と交戦終了（灰色）と別の色（鋼の青）で
+--   出す（ButaiJotai.shosaiOf。Gundan の Attribute が無い戦いでは今までどおり）。画面上部の両軍の総兵力とは別の行と言葉で読み分ける
+-- - ミニマップと詳細は、#182 の共通の意匠の薄い金属の縁（HudIsho.fuchi）と同じ地の色・丸みで、同じ縦の系統にそろえる
 -- - タッチの配置では、詳細をミニマップの左の秘計の知らせの並びの下に、読める大きさで出す（Ui.touchLayout の placement の
 --   butaiShosai と butaiShosaiScale）。ボタンや台詞と重なる画面（TouchLayout が置けないとした画面）では出さない
 -- - タッチの配置でない画面（PC）では、詳細をミニマップの下に縮めずに出す。右下の秘計の枚・撃破数や左下の部品と重なる
@@ -71,6 +75,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
+local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -151,6 +156,11 @@ local ARROW_LIGHTEN = 0.35
 -- 詳細の待機の文と、交戦終了の札の色
 local TAIKI_TEXT_COLOR = Color3.fromRGB(200, 200, 200)
 local OWARI_COLOR = Ui.Color.Disabled
+-- 軍団の状態（帰還・再編中・再起待ちなど）の札の地の色。苦戦の赤・交戦終了の灰色と見分ける鋼の青
+local GUNDAN_FUDA_COLOR = Color3.fromRGB(52, 86, 122)
+-- ミニマップと詳細の縁（#182 の薄い金属の縁）の太さと透明度
+local FUCHI_THICKNESS = 1
+local FUCHI_TRANSPARENCY = 0.25
 -- プレイヤーの軍。見ている味方部隊と苦戦の印は、この軍の部隊にだけ出す
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
 
@@ -867,6 +877,15 @@ local function shozaiKyotenOf(): { Minimap.ShozaiKyoten }
 	return list
 end
 
+-- 部隊か上忍の Configuration から、属する軍団の様子を読む（帳簿が有効な戦闘で、Gundan と GundanYobihei があるときだけ）
+local function gundanOf(config: Instance): ButaiJotai.GundanInput?
+	local yobihei = numberOf(config, "GundanYobihei")
+	if stringOf(config, "Gundan") == nil or yobihei == nil then
+		return nil
+	end
+	return { yobihei = yobihei, jotai = stringOf(config, "GundanJotai") }
+end
+
 -- 見出しの文。「◆ 注目中」に、見ている対象の所在（拠点の名前か、近く・間）を添える
 local function midashiOf(position: Vector2?): string
 	local shozai = if position then Minimap.shozaiOf(position.X, position.Y, shozaiKyotenOf()) else nil
@@ -881,7 +900,10 @@ local function writeShosai(text: ButaiJotai.Shosai, taiki: boolean, kosen: boole
 	local fuda = text.fuda
 	shosai.fuda.Visible = fuda ~= nil
 	shosai.fuda.Text = fuda or ""
-	shosai.fuda.BackgroundColor3 = if fuda == ButaiJotai.KUSEN then KUSEN_COLOR else OWARI_COLOR
+	shosai.fuda.BackgroundColor3 = if text.fudaKind == "Kusen"
+		then KUSEN_COLOR
+		elseif text.fudaKind == "Gundan" then GUNDAN_FUDA_COLOR
+		else OWARI_COLOR
 	-- 札を出す間は、部隊名を札の左までに縮める
 	shosai.butai.Size = UDim2.new(1, -(SHOSAI_PADDING * 2 + (if fuda then FUDA_WIDTH + 4 else 0)), 0, SHOSAI_ROW)
 	shosai.jotai.Text = text.jotai
@@ -908,6 +930,7 @@ local function drawJoninShosai(id: string)
 		ikisaki = stringOf(config, "Ikisaki"),
 		health = health,
 		maxHealth = numberOf(config, "MaxHealth") or health,
+		gundan = gundanOf(config),
 	})
 	local position = config:GetAttribute("Position")
 	writeShosai(text, text.taiki == true, false, if typeof(position) == "Vector2" then position else nil)
@@ -950,6 +973,7 @@ local function drawShosai(chumoku: string?)
 		joninMaxHealth = if living and jonin then numberOf(jonin, "MaxHealth") else nil,
 		riyu = stringOf(config, "Riyu"),
 		mokuhyo = stringOf(config, "Mokuhyo"),
+		gundan = gundanOf(config),
 	})
 	local position = config:GetAttribute("Position")
 	writeShosai(text, current == "Taiki", current == "Kosen", if typeof(position) == "Vector2" then position else nil)
@@ -1082,7 +1106,7 @@ local function buildShosai(): Shosai
 		Visible = false,
 	}, {
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, 8) }),
-		Ui.create("UIStroke", { Color = Ui.Color.Accent, Thickness = 1 }),
+		HudIsho.fuchi(FUCHI_THICKNESS, FUCHI_TRANSPARENCY),
 		scaler,
 		midashi,
 		butai,
@@ -1193,7 +1217,7 @@ local function buildGui(): Gui
 		BorderSizePixel = 0,
 	}, {
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, 8) }),
-		Ui.create("UIStroke", { Color = Ui.Color.Accent, Thickness = 1 }),
+		HudIsho.fuchi(FUCHI_THICKNESS, FUCHI_TRANSPARENCY),
 		map,
 	})
 	local shosai = buildShosai()

@@ -309,3 +309,117 @@ test("部隊を失った上忍の詳細は、名前・動き・部隊なし・�
 	expect(nothing.jotai).toBe("待機（部隊なし）")
 	expect(nothing.shiki).toBe("上忍 300/600 低下")
 end)
+
+local BattleStatus = require("./BattleStatus")
+
+-- 詳細の行の幅（MinimapController の SHOSAI_WIDTH 200 から左右の余白 6 を引いた幅）と札の幅（FUDA_WIDTH 64 から余裕 4）
+local SHOSAI_ROW_WIDTH = 188
+local FUDA_TEXT_WIDTH = 60
+local SHOSAI_TEXT_SIZE = 14
+
+test("帳簿の戦闘では、兵数の行に軍団の予備兵を添える", function()
+	local text = ButaiJotai.shosaiOf(input({ heisu = 30, gundan = { yobihei = 60, jotai = "Kenzai" } }))
+	expect(text.heisu).toBe("兵 30 ・ 予備 60")
+	-- 健在の軍団は札を出さない
+	expect(text.fuda).toBe(nil)
+	expect(text.fudaKind).toBe(nil)
+end)
+
+test("帳簿の戦闘の交戦中は、相手の兵数を省いて予備兵を書く", function()
+	local text = ButaiJotai.shosaiOf(input({
+		jotai = "Kosen",
+		aite = "敵の部隊",
+		aiteHeisu = 25,
+		heisu = 22,
+		kijun = 30,
+		gundan = { yobihei = 60, jotai = "Kenzai" },
+	}))
+	expect(text.heisu).toBe("兵 30→22 ・ 予備 60")
+	-- 帳簿の無い戦いでは今までどおり
+	local plain =
+		ButaiJotai.shosaiOf(input({ jotai = "Kosen", aite = "敵の部隊", aiteHeisu = 25, heisu = 22, kijun = 30 }))
+	expect(plain.heisu).toBe("兵 30→22  敵兵 25")
+end)
+
+test(
+	"健在でない軍団の状態は名前の行の札に出し、苦戦と交戦終了の札を先に出す",
+	function()
+		local saihen = ButaiJotai.shosaiOf(input({ gundan = { yobihei = 40, jotai = "Saihen" } }))
+		expect(saihen.fuda).toBe("再編中")
+		expect(saihen.fudaKind).toBe("Gundan")
+		local kusen = ButaiJotai.shosaiOf(input({ kusen = true, gundan = { yobihei = 40, jotai = "Saihen" } }))
+		expect(kusen.fuda).toBe(ButaiJotai.KUSEN)
+		expect(kusen.fudaKind).toBe("Kusen")
+		local owari = ButaiJotai.shosaiOf(input({ owari = true, gundan = { yobihei = 40, jotai = "Saikimachi" } }))
+		expect(owari.fudaKind).toBe("Owari")
+		-- 知らないコードは札を出さない
+		expect(ButaiJotai.shosaiOf(input({ gundan = { yobihei = 1, jotai = "Nazo" } })).fuda).toBe(nil)
+	end
+)
+
+test("帳簿の無い戦いでは、兵数の行と札は今までどおり", function()
+	local text = ButaiJotai.shosaiOf(input({ heisu = 30 }))
+	expect(text.heisu).toBe("兵 30")
+	expect(text.fuda).toBe(nil)
+	expect(text.fudaKind).toBe(nil)
+	local kusen = ButaiJotai.shosaiOf(input({ kusen = true }))
+	expect(kusen.fudaKind).toBe("Kusen")
+end)
+
+test("部隊を失った上忍の詳細も、帳簿の戦闘では予備兵と軍団の状態を出す", function()
+	local text = ButaiJotai.joninShosaiOf({
+		name = "試験の上忍3",
+		jotai = "Gouryu",
+		ikisaki = "門前",
+		health = 540,
+		maxHealth = 540,
+		gundan = { yobihei = 60, jotai = "Kikan" },
+	})
+	expect(text.heisu).toBe("部隊なし ・ 予備 60")
+	expect(text.fuda).toBe("帰還")
+	expect(text.fudaKind).toBe("Gundan")
+	local plain = ButaiJotai.joninShosaiOf({ name = "試験の上忍3", health = 540, maxHealth = 540 })
+	expect(plain.heisu).toBe("部隊なし")
+	expect(plain.fuda).toBe(nil)
+end)
+
+test("軍団の状態の札は、健在以外の6つの状態の文で、札の幅に入る", function()
+	expect(ButaiJotai.GUNDAN_JOTAI.Kikan).toBe("帰還")
+	expect(ButaiJotai.GUNDAN_JOTAI.KikanFuno).toBe("帰還不能")
+	expect(ButaiJotai.GUNDAN_JOTAI.Saihen).toBe("再編中")
+	expect(ButaiJotai.GUNDAN_JOTAI.Bobi).toBe("防備")
+	expect(ButaiJotai.GUNDAN_JOTAI.Saikimachi).toBe("再起待ち")
+	expect(ButaiJotai.GUNDAN_JOTAI.Taijo).toBe("退場")
+	expect(ButaiJotai.GUNDAN_JOTAI.Kenzai).toBe(nil)
+	for _, text in ButaiJotai.GUNDAN_JOTAI do
+		if BattleStatus.textWidth(text, SHOSAI_TEXT_SIZE) > FUDA_TEXT_WIDTH then
+			error(`札「{text}」が札の幅に入らない`)
+		end
+	end
+end)
+
+test("予備兵を添えた兵数の行は、4桁の予備兵でも詳細の幅に入る", function()
+	for _, text in
+		{
+			ButaiJotai.shosaiOf(input({ heisu = 60, gundan = { yobihei = 9999, jotai = "Kenzai" } })).heisu,
+			ButaiJotai.shosaiOf(input({
+				jotai = "Kosen",
+				heisu = 59,
+				kijun = 60,
+				aite = "敵",
+				aiteHeisu = 60,
+				gundan = { yobihei = 9999, jotai = "Kenzai" },
+			})).heisu,
+			ButaiJotai.joninShosaiOf({
+				name = "上忍",
+				health = 1,
+				maxHealth = 1,
+				gundan = { yobihei = 9999, jotai = "Bobi" },
+			}).heisu,
+		}
+	do
+		if BattleStatus.textWidth(text, SHOSAI_TEXT_SIZE) > SHOSAI_ROW_WIDTH then
+			error(`「{text}」が詳細の幅に入らない`)
+		end
+	end
+end)
