@@ -642,6 +642,74 @@ test("予算は、spawn が出せた数だけを減らす", function()
 	expect(GeninKotai.fill(plan, teki0, {}, {}, 0, spawn)).toEqual({})
 end)
 
+test(
+	"出し方の内訳は、出しに行った数・出した数・出す位置が無く出せなかった数・全体の予算で出しに行かなかった数（#76）",
+	function()
+		local members = { { id = "A", x = 0, z = 0 }, { id = "B", x = 300, z = 0 }, { id = "C", x = 600, z = 0 } }
+		local plan = planOf({ teki("t1", 0, 30, 50), teki("t2", 300, 30, 50), teki("t3", 600, 30, 50) }, members)
+		local teki0 = GeninKotai.tekiTargets(plan, {})
+		-- 上と同じ場面。t2 の 3 は出せず、t3 に 3 を出す。予算 3 で抑えた t2 の残り 10 は、t2 が出せる位置の無い部隊なので
+		-- 見送りに数え、t3 の残り 7 だけが予算で出しに行かなかった数
+		local _, spawn = recorder({ t2 = true })
+		local _, note = GeninKotai.fill(plan, teki0, { t1 = 14, t3 = 3 }, {}, 3, spawn)
+		expect(note).toEqual({ want = 6, spawned = 3, miokuri = 13, yosan = 7 })
+		-- 予算が尽きた後も spawn は呼ばない
+		local calls0, spawn0 = recorder()
+		local spawned0, note0 = GeninKotai.fill(plan, teki0, {}, {}, 0, spawn0)
+		expect(calls0).toEqual({})
+		expect(spawned0).toEqual({})
+		expect(note0).toEqual({ want = 0, spawned = 0, miokuri = 0, yosan = 40 })
+	end
+)
+
+test(
+	"全体の予算で出しに行かなかった数は、同じまとまりの部隊どうしで、まとまりの予算を二度数えない（#76）",
+	function()
+		-- 1人のまとまりの枠 40 を、兵数の比で t1 に 20・t2 に 20。どちらも 0 体で、予算 8 は t1 に使う
+		local plan = planOf({ teki("t1", 0, 30, 30), teki("t2", 0, -30, 30) })
+		local teki0 = GeninKotai.tekiTargets(plan, {})
+		expect(teki0.targets).toEqual({ t1 = 20, t2 = 20 })
+		local _, spawn = recorder()
+		local spawned, note = GeninKotai.fill(plan, teki0, {}, {}, 8, spawn)
+		expect(spawned).toEqual({ t1 = 8 })
+		-- t1 の残り 12 と t2 の 20 で、まとまりの予算 40 − 8 = 32 を超えない
+		expect(note).toEqual({ want = 8, spawned = 8, miokuri = 0, yosan = 32 })
+		-- まとまりの枠の残りが 10 しか無ければ、出しに行かなかった数も 10 − 出した数まで
+		local spawned2, note2 = GeninKotai.fill(plan, teki0, { t1 = 15, t2 = 15 }, {}, 4, spawn)
+		expect(spawned2).toEqual({ t1 = 4 })
+		expect(note2).toEqual({ want = 4, spawned = 4, miokuri = 0, yosan = 6 })
+	end
+)
+
+test(
+	"上限を 48・60 に替えても、味方軍の枠は取り分の MikataRate（1人で 12・15、離れた2人で 6・7 ずつ）で、まとまりの配分は同じ決まり（#76）",
+	function()
+		local butai = { mikata("m1", 0, 40, 30), teki("t1", 0, -40, 90) }
+		for cap, solo in { [40] = 10, [48] = 12, [60] = 15 } do
+			local plan = planOf(butai, nil, cap)
+			local group = plan.groups[1]
+			expect(group.share).toBe(cap)
+			expect(group.mikataCap).toBe(solo)
+			expect(group.quota).toBe(cap)
+			expect(group.mikataTarget).toBe(solo)
+			-- 味方軍が押さえていなければ、敵軍がまとまりの枠を全部使い、押さえた分だけ敵軍の枠が減る
+			expect(GeninKotai.tekiTargets(plan, { 0 }).targets.t1).toBe(cap)
+			expect(GeninKotai.tekiTargets(plan, { solo }).targets.t1).toBe(cap - solo)
+		end
+		local pair = { { id = "A", x = 0, z = 0 }, { id = "B", x = 400, z = 0 } }
+		local pairButai =
+			{ mikata("m1", 0, 40, 30), teki("t1", 0, -40, 90), mikata("m2", 400, 40, 30), teki("t2", 400, -40, 90) }
+		for cap, each in { [40] = 5, [48] = 6, [60] = 7 } do
+			local plan = planOf(pairButai, pair, cap)
+			expect(#plan.groups).toBe(2)
+			for _, group in plan.groups do
+				expect(group.share).toBe(cap / 2)
+				expect(group.mikataCap).toBe(each)
+			end
+		end
+	end
+)
+
 -- 乱数で混ぜた場面
 
 -- 出撃メンバー 1〜4 人と、両軍の部隊（出ている数と返却の求めを含む）を作る

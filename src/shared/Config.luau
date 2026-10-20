@@ -241,6 +241,19 @@ export type KotaiPoolSection = {
 	PrewarmPerFrame: number,
 }
 
+-- 下忍の個体の上限を比べる負荷の記録（#76）。数える間隔、攻撃の届く範囲と近くの距離、空白に数える秒数、記録の上限の秒数、警戒線
+export type KotaiFukaSection = {
+	Interval: number,
+	MemoryInterval: number,
+	KogekiKyori: number,
+	ChikakuKyori: number,
+	KuhakuMin: number,
+	MaxByo: number,
+	KeikaiHeartbeat: number,
+	KeikaiFrame: number,
+	KeikaiAkka: number,
+}
+
 -- 攻撃トークン。1人のプレイヤーを同時に攻撃できる下忍の数と、渡し方
 export type KogekiTokenSection = {
 	PerPlayer: number,
@@ -723,6 +736,7 @@ export type Config = {
 	KotaiHaibun: KotaiHaibunSection,
 	GeninKotai: GeninKotaiSection,
 	KotaiPool: KotaiPoolSection,
+	KotaiFuka: KotaiFukaSection,
 	Jittaikaken: JittaikakenSection,
 	Kata: KataSection,
 	Kosen: KosenSection,
@@ -1889,7 +1903,9 @@ local Config: Config = {
 	-- 実体化圏の下忍の個体。出撃メンバーの近くに入った両軍の部隊から、下忍を個体として出し、離れたら部隊に戻す。
 	-- 出す・消すの半径は Jittaikaken 節、上限の配分は KotaiHaibun 節、数の計算は GeninKotai.luau にある
 	GeninKotai = {
-		MaxKotai = 40, -- サーバー全体で個体として出す下忍の上限（両軍とパーティー全体の合計。1人あたりではない）
+		-- サーバー全体で個体として出す下忍の上限（両軍とパーティー全体の合計。1人あたりではない）。
+		-- #76 の比べる確認では、窓口の SetMaxKotai で 48・60 などに替える（テストプレイを止めれば消える。この既定値は変えない）
+		MaxKotai = 40,
 		-- MaxKotai を出撃メンバーのまとまりごとに人数の比で分けた取り分のうち、味方軍の個体に回す割合の上限。
 		-- 1人なら 40 × 0.25 = 10 体、離れた2人なら 5 体ずつ（切り捨て）。敵軍はまとまりの枠の残りを使う
 		MikataRate = 0.25,
@@ -1928,6 +1944,27 @@ local Config: Config = {
 			Tekigun = 60,
 		},
 		PrewarmPerFrame = 2, -- 先読みで1フレームに作る体の数（まとめて作って負荷の山を作らないように）
+	},
+
+	-- 下忍の個体の上限を比べる負荷の記録（#76 の PM判断 2026-10-21。窓口の StartKotaiFuka・DumpKotaiFuka）。上限 MaxKotai を
+	-- 40 → 48 → 60 で比べるのは窓口の SetMaxKotai（GeninKotaiService。既定の MaxKotai と Prewarm は変えない）。
+	-- 数え方は KotaiFuka.luau、記録を取るのは KotaiFukaService。ゲームの動きは変えない。比べるための仮の値
+	KotaiFuka = {
+		Interval = 0.25, -- 個体の数と出撃メンバーの周りの敵軍の下忍を数える間隔（秒）
+		MemoryInterval = 1, -- メモリと Instance の数を調べる間隔（秒）
+		-- プレイヤーの攻撃の届く範囲とみなす、出撃メンバーからの水平の距離（スタッド）。通常攻撃の斬り（箱の奥行き 7・扇の半径 8）に
+		-- 下忍の体の半径を足した仮の値
+		KogekiKyori = 10,
+		-- 近くとみなす距離。数歩で攻撃しに行ける距離（手裏剣の届く 28〜30 と同じくらい）の仮の値。空白の判定にも使う
+		ChikakuKyori = 30,
+		-- 近くに攻撃できる敵軍の下忍がいない間が、この秒数以上続いたら空白の1回に数える（数える間隔 0.25 秒の 4 回分）
+		KuhakuMin = 1,
+		MaxByo = 900, -- 記録を続ける上限の秒数。過ぎたら止める（標本を増やし続けない）
+		-- 警戒線（#76 の PM判断の、未検証の仮の比較基準）。サーバーの Heartbeat の間隔の p95 がこのミリ秒を超えたら印を付ける
+		KeikaiHeartbeat = 20,
+		-- クライアントの描画のフレーム時間の p95 の警戒線（ミリ秒）と、40 体と比べて p95 が悪いとみなす割合（測る道具が使う）
+		KeikaiFrame = 33.3,
+		KeikaiAkka = 0.2,
 	},
 
 	-- 実体化圏。プレイヤーの周りに入った上忍と首領（両軍）と両軍の部隊の下忍を個体として出し、全員のプレイヤーから離れたら

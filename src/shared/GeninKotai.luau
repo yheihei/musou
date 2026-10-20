@@ -48,7 +48,8 @@
 --   残ってよい（まとまりの予算で出しすぎない）。味方軍の部隊と、どのまとまりにも入らない部隊は、部隊ごとに戻す
 -- - 返却を求めている（今出せる）味方軍の部隊がいるまとまりでは、敵軍の補充を止める。空いた枠は待っている味方軍に先に回す
 -- - 出す順（fill）は、味方軍の足りない部隊が先で、次に敵軍。まとまりの予算（Q − まとまりの出ている数）、味方軍の予算
---   （a − まとまりの味方軍の出ている数）、全体の予算（呼ぶ側が渡す）を超えない
+--   （a − まとまりの味方軍の出ている数）、全体の予算（呼ぶ側が渡す）を超えない。出しに行った数・出した数・出す位置が無く
+--   出せなかった数・全体の予算が尽きて出しに行かなかった数を内訳（FillNote）に添える（#76 の負荷の記録が使う。出し方は変えない）
 --
 -- 出す位置と空待ち（ringReach・updateKaramachi。#76）
 -- - 出す位置は部隊の位置の周り（Spread の円）から選び、出し入れしてよい位置（canPop）が無ければ、Spread〜WideSpread の輪の
@@ -654,12 +655,18 @@ end
 
 type Need = { id: string, group: number, mikata: boolean, missing: number }
 
+-- 1回の fill の内訳（#76 の負荷の記録が、上限に届かない理由を数えるのに使う）。want は出しに行った数、spawned は出した数、
+-- miokuri は出す位置が無く出せなかった数（spawn が少なく返した分と、その部隊の全体の予算で抑えた分）、yosan は全体の予算が
+-- 尽きてこの判断では出しに行かなかった数（足りない数を、まとまりの予算と味方軍の予算で抑えた数のうち、全体の予算を超えた分。
+-- 同じまとまりの予算を二度数えない）
+export type FillNote = { want: number, spawned: number, miokuri: number, yosan: number }
+
 -- 目標に足りない部隊へ出す数を決め、spawn(部隊 ID, 出したい数) を呼ぶ。spawn は実際に出した数を返す
 -- （視界の外に出せる位置が無ければ少ない）。present は部隊 ID ごとの今出ている数、budget は全体の予算
 -- （1回の判断の上限と、cap − 出ている総数の小さい方）。
 -- 味方軍の足りない部隊を先に（足りない数の多い順、同じなら ID の順）、次に敵軍の足りない部隊を同じ順に回る。
 -- まとまりの予算（Q − まとまりの出ている数）、味方軍の予算（a − まとまりの味方軍の出ている数）、全体の予算を超えない。
--- 補充を止めているまとまり（hojuStopped）の敵軍には出さない。部隊 ID ごとに出した数を返す
+-- 補充を止めているまとまり（hojuStopped）の敵軍には出さない。部隊 ID ごとに出した数と、内訳（FillNote）を返す
 function GeninKotai.fill(
 	plan: WakuPlan,
 	teki: TekiPlan,
@@ -667,7 +674,7 @@ function GeninKotai.fill(
 	requested: { [string]: number },
 	budget: number,
 	spawn: (id: string, want: number) -> number
-): { [string]: number }
+): ({ [string]: number }, FillNote)
 	local stopped = GeninKotai.hojuStopped(plan, requested)
 	local groupBudget: { number } = {}
 	local mikataBudget: { number } = {}
@@ -704,25 +711,46 @@ function GeninKotai.fill(
 
 	local remaining = math.max(math.floor(budget), 0)
 	local spawnedOf: { [string]: number } = {}
+	local note: FillNote = { want = 0, spawned = 0, miokuri = 0, yosan = 0 }
+	-- yosan を数えるための、まとまりと味方軍の予算の残り。出しに行かなかった数も出したことにして引き、同じ予算を二度数えない
+	-- （出す数の決め方は groupBudget と mikataBudget のまま）
+	local yosanGroup = table.clone(groupBudget)
+	local yosanMikata = table.clone(mikataBudget)
 	for _, need in needs do
-		if remaining <= 0 then
-			break
-		end
-		local want = math.min(need.missing, groupBudget[need.group], remaining)
+		-- 全体の予算が尽きた後も、出しに行かなかった数を数えるために回る（spawn は呼ばない）
+		local limit = math.min(need.missing, groupBudget[need.group])
+		local yosanLimit = math.min(need.missing, yosanGroup[need.group])
 		if need.mikata then
-			want = math.min(want, mikataBudget[need.group])
+			limit = math.min(limit, mikataBudget[need.group])
+			yosanLimit = math.min(yosanLimit, yosanMikata[need.group])
 		end
+		local want = math.min(limit, remaining)
+		local cut = math.max(yosanLimit - want, 0)
+		local spawned = 0
 		if want > 0 then
-			local spawned = math.clamp(math.floor(spawn(need.id, want)), 0, want)
+			spawned = math.clamp(math.floor(spawn(need.id, want)), 0, want)
 			spawnedOf[need.id] = spawned
 			groupBudget[need.group] -= spawned
 			remaining -= spawned
 			if need.mikata then
 				mikataBudget[need.group] -= spawned
 			end
+			note.want += want
+			note.spawned += spawned
+			note.miokuri += want - spawned
+		end
+		if want > 0 and spawned < want then
+			-- 出しに行った数も出せなかった部隊（周りに出す位置が無い）は、予算があっても出せないので、予算で抑えた分も見送りに数える
+			note.miokuri += cut
+		else
+			note.yosan += cut
+		end
+		yosanGroup[need.group] = math.max(yosanGroup[need.group] - cut - spawned, 0)
+		if need.mikata then
+			yosanMikata[need.group] = math.max(yosanMikata[need.group] - cut - spawned, 0)
 		end
 	end
-	return spawnedOf
+	return spawnedOf, note
 end
 
 return GeninKotai

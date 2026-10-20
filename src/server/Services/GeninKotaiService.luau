@@ -68,6 +68,15 @@
 --   交戦の損害の合計と、演出で倒した数を出す。SetKosenAggro で、交戦中の敵軍の個体がプレイヤーを狙うかを切り替える
 -- - SetKaramachi で、空待ちの対策（輪の視界の外と、空待ちが続いたときの視界の中の煙玉）を使うかを切り替える（使わなければ
 --   #76 の前と同じ）。DumpGeninKotai に、今の空待ちの秒数・この戦闘で一番長かった空待ちの秒数・出した位置の種類ごとの数を出す
+--
+-- 上限を比べる設定（#76 の PM判断 2026-10-21。40 → 48 → 60 の段階の比較）
+-- - 窓口の SetMaxKotai <上限|default> で、サーバー全体の上限（MaxKotai）だけを替える。味方軍の割合（MikataRate）・返却の数
+--   （MikataReclaimStep）・まとまりの配分（#85）の決まりはそのままなので、1人の味方軍の枠は floor(上限 × MikataRate)（10 → 12 → 15）。
+--   先読みの数（KotaiPool 節の Prewarm）も変えないので、上げた分はプールが空のときに新しく作る。戦闘の間に打つと次の判断から効き、
+--   テストプレイを止めれば消える（既定は Config.luau の MaxKotai のまま）
+-- - 負荷の記録の間だけ（KotaiFukaService が setShindanListener で登録する）、判断ごとに上限・出ている数・まとまりの枠と需要・
+--   出しに行った数と出した数・出す位置が無く出せなかった数・1回の上限で出しに行かなかった数・戻した数・判断にかかった時間を渡す
+--   （上限に届かない理由は ReplicatedStorage.Shared.KotaiFuka が数える。出し方は変えない）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -78,6 +87,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local GeninKotai = require(ReplicatedStorage.Shared.GeninKotai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local KotaiFuka = require(ReplicatedStorage.Shared.KotaiFuka)
 local KotaiHaibun = require(ReplicatedStorage.Shared.KotaiHaibun)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -149,6 +159,15 @@ local karamachiNoTarget: { [string]: boolean } = {}
 local karamachiLongest: { [string]: number } = {}
 -- この戦闘で出した個体の数を、出した位置の種類ごとに数える（窓口の確認用）
 local spawnedBy: { [SpotKind]: number } = { Near = 0, Wide = 0, Karamachi = 0 }
+
+-- 窓口の SetMaxKotai で替えたサーバー全体の上限（#76 の比べる設定）。nil なら Config.luau の MaxKotai
+local maxKotaiOverride: number? = nil
+-- 窓口の SetMaxKotai で替えられる上限の最大（GeninKotai.spec の「上限は数十体」の確かめと同じ 100）
+local MAX_KOTAI_LIMIT = 100
+-- 出し入れの判断ごとに様子を渡す関数（負荷の記録の間だけ KotaiFukaService が登録する）
+local shindanListener: ((shindan: KotaiFuka.Shindan) -> ())? = nil
+-- 今の判断で部隊へ戻した個体の数（判断の様子に添える）
+local returnedThisTick = 0
 
 local function log(message: string)
 	if logEnabled then
@@ -241,6 +260,29 @@ function GeninKotaiService.countOf(butaiId: string): number
 	return prune(butaiId)
 end
 
+-- 今のサーバー全体の上限（窓口の SetMaxKotai で替えた値か、Config.luau の MaxKotai）
+local function capOf(): number
+	return maxKotaiOverride or Config.GeninKotai.MaxKotai
+end
+
+function GeninKotaiService.capOf(): number
+	return capOf()
+end
+
+-- 上限 cap のときの、1人（まとまりが1つ）の味方軍の枠（planWaku の mikataCap と同じ求め方）
+local function soloMikataOf(cap: number): number
+	return math.floor(cap * math.clamp(Config.GeninKotai.MikataRate, 0, 1) + 1e-9)
+end
+
+function GeninKotaiService.soloMikataOf(cap: number): number
+	return soloMikataOf(cap)
+end
+
+-- 出し入れの判断ごとに様子を渡す関数を登録する（nil で外す。負荷の記録の間だけ KotaiFukaService が登録する）
+function GeninKotaiService.setShindanListener(listener: ((shindan: KotaiFuka.Shindan) -> ())?)
+	shindanListener = listener
+end
+
 -- 戦場を見ている出撃メンバーの体の水平位置。倒れていても、体が残っている間はカメラが戦場を映しているので入れる
 local function watchersOf(): { KotaiHaibun.Member }
 	local points = {}
@@ -317,6 +359,7 @@ local function dematerialize(
 		if force or popSafe(entry.position, watchers) then
 			if EnemyService.remove(entry.model) then
 				removed += 1
+				returnedThisTick += 1
 			end
 		else
 			kept += 1
@@ -662,6 +705,7 @@ local function returnExcess(
 				if EnemyService.remove(candidate.item.model) then
 					removedOf[candidate.butai] = (removedOf[candidate.butai] or 0) + 1
 					removed += 1
+					returnedThisTick += 1
 				end
 			end
 			for _, id in group.tekiButai do
@@ -839,6 +883,8 @@ local function tick()
 	if not bounds then
 		return
 	end
+	local started = os.clock()
+	returnedThisTick = 0
 	local watchers = watchersOf()
 	-- いなくなった部隊の個体は消す（部隊 ID を別の軍の部隊が使い直していたら、前の軍の個体も消す）
 	for id in table.clone(kotai) do
@@ -907,7 +953,8 @@ local function tick()
 	else
 		forgetKaramachi()
 	end
-	local plan = GeninKotai.planWaku(states, points, Config.GeninKotai.MaxKotai, Config.GeninKotai.MikataRate)
+	local cap = capOf()
+	local plan = GeninKotai.planWaku(states, points, cap, Config.GeninKotai.MikataRate)
 	-- 味方軍の部隊の返却の求めを増やし（減らし）てから、押さえている数で敵軍の目標を決める
 	updateRequests(states, plan, watchers, bounds)
 	local teki = GeninKotai.tekiTargets(plan, GeninKotai.heldOf(plan, present, requests.counts))
@@ -924,8 +971,8 @@ local function tick()
 	for _, butai in butaiList do
 		after[butai.id] = prune(butai.id)
 	end
-	local budget = math.min(Config.GeninKotai.MaxPerTick, Config.GeninKotai.MaxKotai - totalCount())
-	local spawnedOf = GeninKotai.fill(
+	local budget = math.min(Config.GeninKotai.MaxPerTick, cap - totalCount())
+	local spawnedOf, fillNote = GeninKotai.fill(
 		plan,
 		teki,
 		after,
@@ -966,6 +1013,40 @@ local function tick()
 			log(
 				`拠点 {id} は空待ちが続いているが、範囲の中の敵軍の部隊の目標が 0 なので出せない`
 			)
+		end
+	end
+
+	-- 負荷の記録の間だけ、この判断の様子を渡す（判断にかかった時間は、渡す前の数え直しを含めない）
+	local listener = shindanListener
+	if listener then
+		local ms = (os.clock() - started) * 1000
+		local quota, demand, mikataCap, mikataTarget = 0, 0, 0, 0
+		for _, group in plan.groups do
+			quota += group.quota
+			demand += group.demand
+			mikataCap += group.mikataCap
+			mikataTarget += group.mikataTarget
+		end
+		local ok, err = pcall(listener, {
+			cap = cap,
+			present = totalCount(),
+			mikata = countOfGun("Mikatagun"),
+			teki = countOfGun("Tekigun"),
+			quota = quota,
+			demand = demand,
+			mikataCap = mikataCap,
+			mikataTarget = mikataTarget,
+			groups = #plan.groups,
+			members = #points,
+			want = fillNote.want,
+			spawned = fillNote.spawned,
+			shutsugen = fillNote.miokuri,
+			waku = fillNote.yosan,
+			returned = returnedThisTick,
+			ms = ms,
+		})
+		if not ok then
+			warn(`GeninKotaiService: 出し入れの判断の様子を負荷の記録に渡せなかった: {err}`)
 		end
 	end
 end
@@ -1043,6 +1124,40 @@ local function registerDebugCommands()
 	)
 
 	DebugCommand.register(
+		"SetMaxKotai",
+		"<上限|default>",
+		"サーバー全体で個体として出す下忍の上限（両軍とパーティー全体の合計。Config.luau の GeninKotai 節の MaxKotai）を替える"
+			.. `（#76 の 40 → 48 → 60 の比べる設定。1〜{MAX_KOTAI_LIMIT} の整数）。味方軍の割合（MikataRate）・返却の数・`
+			.. "まとまりの配分の決まりと先読みの数（KotaiPool 節の Prewarm）は変えない。戦闘の間に打つと次の出し入れの判断から効く。"
+			.. "default で既定に戻す。テストプレイを止めれば消える（比べる確認用）",
+		function(value)
+			local default = Config.GeninKotai.MaxKotai
+			if type(value) == "string" and string.lower(value) == "default" then
+				maxKotaiOverride = nil
+			else
+				local wanted = tonumber(value)
+				if wanted == nil or wanted ~= math.floor(wanted) or wanted < 1 or wanted > MAX_KOTAI_LIMIT then
+					error(
+						`上限は 1〜{MAX_KOTAI_LIMIT} の整数か default で指定する（{tostring(value)}）`,
+						0
+					)
+				end
+				maxKotaiOverride = wanted
+			end
+			local cap = capOf()
+			local prewarm = Config.KotaiPool.Prewarm
+			local when = if StageService.getPhase() == "Battle"
+				then "今の出撃の次の出し入れの判断から効く"
+				else "次の出撃から効く（今は戦闘のフェーズでない）"
+			local head = if maxKotaiOverride == nil
+				then `サーバー全体の下忍の個体の上限を既定の {cap} 体に戻した`
+				else `サーバー全体の下忍の個体の上限を {cap} 体にした（既定 {default}）`
+			return `{head}。1人の味方軍の枠は {soloMikataOf(cap)} 体（MikataRate {Config.GeninKotai.MikataRate}）、`
+				.. `先読みは敵軍 {prewarm.Tekigun}・味方軍 {prewarm.Mikatagun} のまま。{when}`
+		end
+	)
+
+	DebugCommand.register(
 		"LogSpawn",
 		"<true|false>",
 		"実体化圏の下忍の個体を出した・部隊へ戻した・視界の中で見送った・倒れて部隊の兵数を減らした・交戦の損害で前線の個体を倒したことと、"
@@ -1059,7 +1174,8 @@ local function registerDebugCommands()
 		"",
 		"両軍の部隊ごとの軍・兵数・出している個体の数（kotai）・目標（target）・一番近い出撃メンバーまでの距離（distance）・"
 			.. "最後の判断で数えたまとまりの番号（group。DumpKotaiHaibun の group）・味方軍の部隊が敵軍の個体に求めている"
-			.. "枠の返却の数（request）・空待ちで視界の中にも出してよいか（karamachi）と、全体の個体の数（total）・上限（cap）・"
+			.. "枠の返却の数（request）・空待ちで視界の中にも出してよいか（karamachi）と、全体の個体の数（total）・上限（cap。"
+			.. "窓口の SetMaxKotai で替えた値）と既定の上限（capDefault）・"
 			.. "まとまりの取り分のうち味方軍に回す割合（mikataRate）・軍ごとの個体の数（totals）・空待ちの対策を使うか"
 			.. "（karamachiEnabled）・拠点ごとの今の空待ちの秒数（karamachiNow）・この戦闘で一番長かった空待ちの秒数"
 			.. "（karamachiLongest。今の空待ちを含む）・この戦闘で出した個体の数の位置の種類ごとの内訳（spawnedBy。Near は部隊の周り、"
@@ -1106,7 +1222,8 @@ local function registerDebugCommands()
 			end
 			return HttpService:JSONEncode({
 				enabled = enabled,
-				cap = Config.GeninKotai.MaxKotai,
+				cap = capOf(),
+				capDefault = Config.GeninKotai.MaxKotai,
 				mikataRate = Config.GeninKotai.MikataRate,
 				total = totalCount(),
 				totals = { Mikatagun = countOfGun("Mikatagun"), Tekigun = countOfGun("Tekigun") },
@@ -1127,7 +1244,7 @@ local function registerDebugCommands()
 			.. "近くの部隊の兵数（mikataHeisu・tekiHeisu）・需要（demand。tekiHeisu + min(mikataHeisu, mikataCap)）・枠（quota）・"
 			.. "味方軍の目標（mikataTarget）・味方軍が押さえている数（held）・敵軍の枠（tekiQuota。quota − held）・"
 			.. "返却の求めの合計（request）・敵軍の補充を止めているか（tekiHojuStopped）・出している個体の数（kotai・"
-			.. "mikataKotai・tekiKotai）・部隊（mikataButai・tekiButai）",
+			.. "mikataKotai・tekiKotai）・部隊（mikataButai・tekiButai）と、上限（cap。窓口の SetMaxKotai で替えた値）",
 		function()
 			local last = lastPlan
 			if not last then
@@ -1168,7 +1285,7 @@ local function registerDebugCommands()
 			end
 			return HttpService:JSONEncode({
 				enabled = enabled,
-				cap = Config.GeninKotai.MaxKotai,
+				cap = capOf(),
 				mikataRate = Config.GeninKotai.MikataRate,
 				total = totalCount(),
 				groups = groups,

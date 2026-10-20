@@ -109,6 +109,10 @@
 --   ひな形は起動時に作ってあるので、複製するだけで待たない。そのステージで使わないひな形のプールの体は壊す
 -- - 窓口の DumpGeninPool で、ひな形ごとの作った数・取り出した数・返した数・壊した数・今プールにある数を確かめる
 -- - 窓口の RecycleEnemy で、生きている体を1体プールへ返し、同じ体をすぐ出し直す（遅れて届く飛び道具が当たらないことの確認用）
+--
+-- 負荷の記録（#76 の上限の比較。記録は KotaiFukaService）
+-- - 記録の間だけ登録される関数（setFukaListener）に、考える処理1回にかかった時間と、プールが空で新しく作った体
+--   （先読みでない生成）の軍と作るのにかかった時間を知らせる。fukaSnapshot で体の数と敵軍の下忍の位置を返す。動きは変えない
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -308,6 +312,26 @@ type Target = {
 	root: BasePart,
 }
 
+-- 負荷の記録に知らせる関数（記録の間だけ KotaiFukaService が登録する）。think は考える処理1回にかかった時間、
+-- fresh はプールが空で新しく作った体の軍と、作るのにかかった時間（どちらもミリ秒）
+export type FukaListener = {
+	think: (ms: number) -> (),
+	fresh: (gun: Gun.Gun, ms: number) -> (),
+}
+
+-- 負荷の記録が数える、体の数と、敵軍の生きている下忍の体の位置
+export type FukaSnapshot = {
+	-- 生きている部隊の下忍の個体の数（軍ごと）と、窓口で出した生きている体の数
+	kotai: { [Gun.Gun]: number },
+	madoguchi: number,
+	-- 倒れた姿を見せている体の数
+	taoreta: number,
+	-- プールにある下忍の体の数（ひな形の軍ごと）
+	pool: { [Gun.Gun]: number },
+	-- 敵軍の生きている下忍の体（部隊の下忍の個体と窓口で出した下忍）の位置
+	tekiGenin: { Vector3 },
+}
+
 local EnemyService = {}
 
 -- プレイヤー（味方軍）を狙って攻撃する体の軍。窓口で出した敵もこの軍にする
@@ -369,6 +393,8 @@ local tokens = KogekiToken.new()
 local lastCandidates: { [string]: { KogekiToken.Candidate } } = {}
 -- 攻撃トークンの受け渡しと攻撃を出力に出すか。窓口の LogKogekiToken で切り替える
 local logTokens = false
+-- 負荷の記録に知らせる関数（記録の間だけ登録される）
+local fukaListener: FukaListener? = nil
 -- 攻撃が届く距離より、この距離（スタッド）だけ手前で止まる
 local STAND_OFF_MARGIN = 0.5
 -- Humanoid:MoveTo は、止まった状態から歩かせると目標の手前（スタッド。Studio で測ると 0.7〜0.8）で止まる。
@@ -1140,11 +1166,17 @@ local function thinkOnce(now: number)
 	end
 end
 
--- 考える間隔ごとに呼ぶ。1回の失敗で体の動きが止まらないよう、失敗は警告にして次の間隔で続ける
+-- 考える間隔ごとに呼ぶ。1回の失敗で体の動きが止まらないよう、失敗は警告にして次の間隔で続ける。
+-- 負荷の記録の間は、かかった時間を知らせる
 local function think(now: number)
+	local started = os.clock()
 	local ok, err = pcall(thinkOnce, now)
 	if not ok then
 		warn(`EnemyService: 体の動きを決められなかった: {err}`)
+	end
+	local listener = fukaListener
+	if listener then
+		pcall(listener.think, (os.clock() - started) * 1000)
 	end
 end
 
@@ -1301,10 +1333,17 @@ local function createBody(template: Template): Model
 end
 
 -- ひな形のプールから体を1つ取り出す（無ければ作る）。2つ目の返り値は、プールから取り出したか。
--- プールに置いている間に壊された体（部品が消えた体）は使わずに、壊した数に数えて次の体を取り出す
+-- プールに置いている間に壊された体（部品が消えた体）は使わずに、壊した数に数えて次の体を取り出す。
+-- 負荷の記録の間は、新しく作った体と作るのにかかった時間を知らせる
 local function takeBody(template: Template): (Model, boolean)
 	local function make(): Model
-		return createBody(template)
+		local started = os.clock()
+		local model = createBody(template)
+		local listener = fukaListener
+		if listener then
+			pcall(listener.fresh, template.gun, (os.clock() - started) * 1000)
+		end
+		return model
 	end
 	local model, reused = KotaiPool.take(template.pool, make)
 	while reused and not isIntact(model, rigs[model] :: Rig) do
@@ -1501,6 +1540,42 @@ end
 -- 絞る部隊の敵軍の個体は、担当の位置から追う範囲の内のプレイヤーだけを追い、遠くへ出たら担当の位置へ戻る（#134 の比べる設定）
 function EnemyService.setTsuisekiProvider(provider: ((butaiId: string) -> TsuisekiInfo?)?)
 	tsuisekiProvider = provider
+end
+
+-- 負荷の記録に知らせる関数を登録する（nil で外す。記録の間だけ KotaiFukaService が登録する）
+function EnemyService.setFukaListener(listener: FukaListener?)
+	fukaListener = listener
+end
+
+-- 負荷の記録が数える、生きている体の数（部隊の下忍の個体は軍ごと、窓口で出した体はまとめて）・倒れた姿を見せている体の数・
+-- プールにある下忍の体の数（ひな形の軍ごと）と、敵軍の生きている下忍の体の位置
+function EnemyService.fukaSnapshot(): FukaSnapshot
+	local kotai: { [Gun.Gun]: number } = { Mikatagun = 0, Tekigun = 0 }
+	local madoguchi = 0
+	local tekiGenin: { Vector3 } = {}
+	for _, enemy in enemies do
+		if enemy.humanoid.Health > 0 then
+			if enemy.butai then
+				kotai[enemy.gun] += 1
+			else
+				madoguchi += 1
+			end
+			if enemy.gun == AITE_GUN and enemy.kind == "Genin" then
+				table.insert(tekiGenin, enemy.root.Position)
+			end
+		end
+	end
+	local taoreta = 0
+	for _ in corpses do
+		taoreta += 1
+	end
+	local pool: { [Gun.Gun]: number } = { Mikatagun = 0, Tekigun = 0 }
+	for _, template in templates do
+		if template.kind == "Genin" then
+			pool[template.gun] += #template.pool.idle
+		end
+	end
+	return { kotai = kotai, madoguchi = madoguchi, taoreta = taoreta, pool = pool, tekiGenin = tekiGenin }
 end
 
 -- 出ている部隊の下忍の個体の部隊 ID。窓口で出した敵と、出ていない体は nil

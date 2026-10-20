@@ -1046,6 +1046,17 @@ local SNAPSHOT = {
 		},
 		PrewarmPerFrame = 2,
 	},
+	KotaiFuka = {
+		Interval = 0.25,
+		MemoryInterval = 1,
+		KogekiKyori = 10,
+		ChikakuKyori = 30,
+		KuhakuMin = 1,
+		MaxByo = 900,
+		KeikaiHeartbeat = 20,
+		KeikaiFrame = 33.3,
+		KeikaiAkka = 0.2,
+	},
 	Jittaikaken = {
 		AppearRadius = 120,
 		DisappearRadius = 160,

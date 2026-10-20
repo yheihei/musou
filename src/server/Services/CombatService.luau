@@ -20,6 +20,8 @@
 --   （下忍の個体は EnemyService.poison、上忍と首領は JoninService.poison）
 -- - 効果音は、技を出したときに技の音（通常攻撃とジャンプ攻撃は Swing、チャージ攻撃は ChargeKogeki、
 --   奥義は Ougi）を、当てたときに Hit を鳴らす。命中の音は1人の攻撃につき Config.Sound.HitInterval 秒に1回まで
+-- - 負荷の記録の間だけ（#76。KotaiFukaService が setHanteiListener で登録する）、判定1つごとに、技・行動を始めた時刻・
+--   当てた数・倒した下忍の数を知らせる（遅れて届く当たりは、届き終えてから知らせる。当たり方は変えない）
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -67,7 +69,15 @@ type Style = {
 	onHit: OnHit?,
 }
 
+-- 判定1つの結果を知らせる関数（負荷の記録の間だけ KotaiFukaService が登録する。#76）。waza は技（Attack・ChargeKogeki・
+-- JumpAttack・Ougi）、hajime は行動を始めた時刻（同じ行動の判定を1回の技にまとめる）、ateta は当てた数（下忍・上忍・首領）、
+-- taoshita はその判定で倒した下忍の数
+export type HanteiListener = (player: Player, waza: string, hajime: number, ateta: number, taoshita: number) -> ()
+
 local CombatService = {}
+
+-- 判定1つの結果を知らせる関数（負荷の記録の間だけ登録される）
+local hanteiListener: HanteiListener? = nil
 
 -- プレイヤー（味方軍）の攻撃を当てる体の軍（下忍の個体と窓口で出した敵、上忍と首領の個体）
 local AITE_GUN: Gun.Gun = "Tekigun"
@@ -148,18 +158,27 @@ local function playHitSound(player: Player, model: Model)
 	SoundPlayer.playAt("Hit", model:GetPivot().Position)
 end
 
--- 攻撃を1体に当てる。attack は攻撃したプレイヤーの攻撃の能力値
-local function hitOne(player: Player, origin: Vector3, model: Model, attack: number, hit: Config.HitDef, style: Style)
+-- 攻撃を1体に当てる。attack は攻撃したプレイヤーの攻撃の能力値。当てたかと、下忍をこれで倒したかを返す
+local function hitOne(
+	player: Player,
+	origin: Vector3,
+	model: Model,
+	attack: number,
+	hit: Config.HitDef,
+	style: Style
+): (boolean, boolean)
 	-- 吹き飛びと打ち上げの軌道は、下忍の個体と上忍・首領の個体が、技の吹き飛ばす強さから決める（Combat/Hanno）
 	local reaction = { reaction = hit.Reaction, origin = origin, force = hit.Knockback }
 	local joninId = JoninKotaiService.idOf(model)
 	local landed
+	local killed = false
 	if joninId then
 		-- 上忍と首領は、威力（技の倍率 × 攻撃）を被ダメージの受け口が防御で軽減する
 		local amount = JoninService.damage(joninId, hit.Power * attack, player, reaction)
 		landed = amount > 0
 	else
 		landed = EnemyService.damage(model, Stats.damage(hit.Power, attack, 0), player, reaction)
+		killed = landed and not EnemyService.isAlive(model)
 	end
 	if landed then
 		Vfx.hit(model)
@@ -172,12 +191,22 @@ local function hitOne(player: Player, origin: Vector3, model: Model, attack: num
 			onHit(player, model)
 		end
 	end
+	return landed, killed
 end
 
 -- 技の判定を1つ出し、形に入った敵に当てる。飛び道具のように時間差のある当たりは、その秒数だけ遅らせる
 -- （届くまでに下忍の個体の体が使い回されたら当てない）。
--- once を渡すと、そこに入っている敵には当てず、当てた敵を入れる（同じ時刻の判定を1体に1回だけ当てる技）
-local function doHit(player: Player, root: BasePart, hit: Config.HitDef, style: Style, once: { [Model]: boolean }?)
+-- once を渡すと、そこに入っている敵には当てず、当てた敵を入れる（同じ時刻の判定を1体に1回だけ当てる技）。
+-- waza は技、hajime は行動を始めた時刻で、負荷の記録の間は判定の当てた数と倒した下忍の数を知らせる
+local function doHit(
+	player: Player,
+	root: BasePart,
+	hit: Config.HitDef,
+	style: Style,
+	once: { [Model]: boolean }?,
+	waza: string,
+	hajime: number
+)
 	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
 	local origin = HitShape.rotate(Hitbox.originOf(root), hit.Yaw or 0)
 	style.draw(shape, origin)
@@ -186,6 +215,26 @@ local function doHit(player: Player, root: BasePart, hit: Config.HitDef, style: 
 	local targets = EnemyService.getTargets(AITE_GUN)
 	for _, target in JoninKotaiService.getTargets(AITE_GUN) do
 		table.insert(targets, target)
+	end
+	-- この判定で当てた数と倒した下忍の数、まだ届いていない当たりの数
+	local ateta, taoshita, pending = 0, 0, 0
+	local function count(landed: boolean, killed: boolean)
+		if landed then
+			ateta += 1
+		end
+		if killed then
+			taoshita += 1
+		end
+	end
+	-- 届いていない当たりが無くなったら、負荷の記録に知らせる
+	local function report()
+		local listener = hanteiListener
+		if listener and pending == 0 then
+			local ok, err = pcall(listener, player, waza, hajime, ateta, taoshita)
+			if not ok then
+				warn(`CombatService: 判定の結果を負荷の記録に知らせられなかった: {err}`)
+			end
+		end
 	end
 	for _, target in Hitbox.query(shape, origin, targets) do
 		if once then
@@ -197,19 +246,23 @@ local function doHit(player: Player, root: BasePart, hit: Config.HitDef, style: 
 		if target.delay > 0 then
 			-- 届くまでに体が使い回されたら（下忍の個体を部隊へ戻し、同じ体を別の場所に出し直していたら）当てない
 			local use = EnemyService.useOf(target.ref)
+			pending += 1
 			task.delay(target.delay, function()
 				if EnemyService.useOf(target.ref) == use then
-					hitOne(player, position, target.ref, attack, hit, style)
+					count(hitOne(player, position, target.ref, attack, hit, style))
 				end
+				pending -= 1
+				report()
 			end)
 		else
-			hitOne(player, position, target.ref, attack, hit, style)
+			count(hitOne(player, position, target.ref, attack, hit, style))
 		end
 	end
+	report()
 end
 
--- 時刻 t に始めた行動の前進と判定を出し、技の効果音を鳴らす。判定の時刻までに別の行動に変わっていたら出さない
-local function perform(player: Player, t: number, timeline: ActionState.Timeline, style: Style)
+-- 時刻 t に始めた行動 waza の前進と判定を出し、技の効果音を鳴らす。判定の時刻までに別の行動に変わっていたら出さない
+local function perform(player: Player, t: number, timeline: ActionState.Timeline, style: Style, waza: string)
 	local root = getRoot(player)
 	if root and style.sound then
 		SoundPlayer.playAt(style.sound, root)
@@ -229,7 +282,7 @@ local function perform(player: Player, t: number, timeline: ActionState.Timeline
 			local _, startedAt = ActionService.current(player)
 			local current = getRoot(player)
 			if startedAt == t and current then
-				doHit(player, current, scheduled.hit, style, once)
+				doHit(player, current, scheduled.hit, style, once, waza, t)
 			end
 		end
 		if scheduled.at <= 0 then
@@ -238,6 +291,11 @@ local function perform(player: Player, t: number, timeline: ActionState.Timeline
 			task.delay(scheduled.at, fire)
 		end
 	end
+end
+
+-- 判定1つの結果を知らせる関数を登録する（nil で外す。負荷の記録の間だけ KotaiFukaService が登録する）
+function CombatService.setHanteiListener(listener: HanteiListener?)
+	hanteiListener = listener
 end
 
 -- 奥義の中身を登録する。id はキャラクター定義の ougi（忍術の英名）で、技は Config.luau の Ougi 節の Timelines に置く
@@ -280,7 +338,7 @@ local function registerActions()
 			local steps = bukishuOf(player).Attack
 			local step = Combo.count(comboOf(player), t, #steps) + 1
 			combos[player] = Combo.advance(step, t, timeline.CancelFrom)
-			perform(player, t, timeline, SLASH)
+			perform(player, t, timeline, SLASH, Actions.Attack)
 			return step
 		end,
 	})
@@ -295,7 +353,7 @@ local function registerActions()
 			local set = bukishuOf(player)
 			local index = Combo.chargeIndex(comboOf(player), t, #set.Attack)
 			combos[player] = Combo.new()
-			perform(player, t, timeline, CHARGE_KOGEKI)
+			perform(player, t, timeline, CHARGE_KOGEKI, Actions.ChargeKogeki)
 			return index
 		end,
 	})
@@ -315,7 +373,7 @@ local function registerActions()
 			if root then
 				Push.fall(root, Config.Jump.DiveSpeed, timeline.Startup)
 			end
-			perform(player, t, timeline, SLASH)
+			perform(player, t, timeline, SLASH, ActionService.JumpAttack)
 			return nil
 		end,
 	})
@@ -360,7 +418,13 @@ local function registerActions()
 			local id = ougiOf(player)
 			local entry = if id then ougiEntries[id] else nil
 			if entry then
-				perform(player, t, timeline, { draw = entry.draw, gauge = false, sound = "Ougi", onHit = entry.onHit })
+				perform(
+					player,
+					t,
+					timeline,
+					{ draw = entry.draw, gauge = false, sound = "Ougi", onHit = entry.onHit },
+					Actions.Ougi
+				)
 				if entry.perform then
 					entry.perform(player, t, timeline)
 				end
