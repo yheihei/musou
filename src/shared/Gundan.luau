@@ -2,8 +2,8 @@
 -- 軍団の帳簿と、上忍の軍団の状態の遷移（#181 の試作）。Roblox の API は使わない。
 -- 軍団は兵の数を持つまとまりで、部隊として戦場に出ている現在兵と、まだ部隊に入っていない予備兵を持つ。
 -- 軍団の残兵力は現在兵と予備兵の合計、軍の総兵力はその軍の全軍団の残兵力の合計、総兵力の差は味方軍 − 敵軍。
--- 値は Config.luau の Gundan 節にある。ゲームからはまだ使わない（通常版の守備の補充・伏兵・上忍の撃破は今までどおりで、
--- 試験設定でつないでから使う）。再出撃の兵力（Saishutsugeki の帳簿）とは別の数。
+-- 値は Config.luau の Gundan 節にある。ゲームでは試験用ステージ（Stages.luau の gundan。伊賀1・軍団の帳簿）でだけ
+-- GundanService がつなぐ（通常版の守備の補充・伏兵・上忍の撃破は今までどおり）。再出撃の兵力（Saishutsugeki の帳簿）とは別の数。
 --
 -- 帳簿の決まり
 -- - どの部隊もどれか1つの軍団に属し、2つの軍団には数えない。現在兵は軍団の部隊の兵数の合計で、
@@ -24,7 +24,16 @@
 -- - 上忍のいない部隊が始まらない拠点には、部隊の無い守備の軍団（Shubi<拠点 ID>。本陣なら首領の軍団）を作る
 -- - 開始時の予備兵は、部隊の開始時の兵数 × YobiheiRate。部隊の無い守備の軍団は、守備の上限 × (1 + YobiheiRate)
 -- - 伏兵部隊は、使った上忍か首領の軍団の予備兵から出す（プレイヤーが使ったら味方軍の首領の軍団。fukuheiGundanOf）。
---   潜んだまま期限が切れたら、残りを同じ軍団の予備兵へ返す
+--   上忍か首領の軍団が無いか退場していたら、首領の軍団へ振り替えずに所属不整合として記録し、出さない（fukuhei）。
+--   予備兵が 0 なら出さず、不発の理由（NoYobihei）を返す（呼ぶ側は使用回数を消費しない）。
+--   潜んだまま期限が切れたら、生き残った残りだけを同じ軍団の予備兵へ返す
+--
+-- 記録（kiroku。#134 のプレイ比較で見る）
+-- - 拠点の陥落ごとに、範囲の中の部隊の残り（敗走）と守備の軍団の予備兵（陥落）がまとめて減った量と時刻
+-- - 陥落した拠点を今持つ軍が、守備の部隊を作れなかった秒数（取った側には守備の軍団が無く、取り返した側の守備の軍団は
+--   陥落で予備兵を失っている）
+-- - 現在兵が残り予備兵が 0 のまま、上忍が再起待ちだった秒数（残った部隊だけが戦っている間）
+-- - 所属不整合の文と、伏兵の不発の回数
 --
 -- 上忍の軍団の状態（首領の軍団はいつも健在で、首領の撃破でも変えない。守備の軍団は健在と退場だけ）
 -- - 健在（Kenzai）: 上忍が部隊を率いている
@@ -36,7 +45,9 @@
 -- - 防備（Bobi）: 再編先にいるが予備兵が無く、上忍だけで拠点を守る（着いたときに予備兵が無い、再起の損耗で予備兵が
 --   尽きた、再編中に部隊を失って予備兵も無い）。予備兵が戻れば（伏兵の返却）再編へ
 -- - 再起待ち（Saikimachi）: 残兵力のある軍団の上忍が撃破された。SaikiDelay 秒たったら、予備兵から SaikiSonmo
---   （足りなければ残り全部）を損耗にして、上限の SaikiHealth の体力で再起先に戻り、再編に入る。予備兵が 0 なら再起しない
+--   （足りなければ残り全部）を損耗にして、上限の SaikiHealth の体力で再起先に戻り、再編に入る。予備兵が 0 なら再起しない。
+--   現在兵があって予備兵が 0 のときは、理由を NoYobihei にして待つ（残った部隊は戦い続け、現役の兵を予備兵へ移さない）
+-- - 撃破を数えるのは実際の撃破ごとに1回だけ（gekiha の2つ目の返り値）。再起待ち・退場の軍団への重ねての知らせは数えない
 -- - 退場（Taijo）: 残兵力が 0 の軍団の上忍が撃破された（再起待ちの間に残兵力が 0 になったときも）。戻らない
 -- - 上忍が撃破された後に残った部隊は、上忍なしで同じ軍団に残る。再起した上忍は、その部隊でなく予備兵から部隊を立て直す
 -- - 拠点が陥落したら、その拠点へ帰還・再編・防備していた元の軍の軍団は、再編先を外して帰還に戻る（選び直す）
@@ -65,6 +76,52 @@ export type RemoveMode = "Haiso" | "Henkyaku"
 
 -- 再起できなかった理由。再起待ちでない・待ちの秒数がまだ・予備兵が無い・再起先が無い
 export type SaikiFailure = "NotSaikimachi" | "TooEarly" | "NoYobihei" | "NoDestination"
+
+-- 伏兵部隊を出せなかった理由。所属が合わない（使った上忍か首領の軍団が無いか退場した。首領の軍団へ振り替えない）・
+-- 予備兵が無い（不発。呼ぶ側は使用回数を消費しない）
+export type FukuheiFailure = "Fuseigo" | "NoYobihei"
+
+-- 拠点の陥落でまとめて減った兵の記録
+export type KanrakuKiroku = {
+	kyoten: string,
+	-- 拠点を失った軍
+	gun: Gun.Gun,
+	-- 陥落した時刻（呼ぶ側の時計の秒。渡さなければ nil）
+	at: number?,
+	-- 範囲の中にいた部隊の残り（敗走の損耗）
+	haiso: number,
+	-- 守備の軍団の予備兵（陥落の損耗）
+	kanraku: number,
+}
+
+-- 試験設定の比較で見る記録
+export type Kiroku = {
+	-- 陥落ごとの記録（陥落した順）
+	kanraku: { KanrakuKiroku },
+	-- 拠点 ID から引く、陥落した後に、拠点を持つ軍が守備の部隊を作れなかった秒数の合計
+	shubiFuka: { [string]: number },
+	-- 軍団 ID から引く、現在兵が残り予備兵が 0 のまま、上忍が再起待ちだった秒数の合計
+	noYobihei: { [string]: number },
+	-- 所属不整合の文（起きた順）
+	fuseigo: { string },
+	-- 伏兵の不発（予備兵が 0）の回数
+	fuhatsu: number,
+	-- 前に kirokuStep で時間を数えた時刻
+	at: number?,
+}
+
+-- 再起先を選ぶときの拠点の中身
+export type Kouho = {
+	id: string,
+	gun: Gun.Gun,
+	honjin: boolean,
+	-- 相手の軍の部隊が範囲の中にいない
+	anzen: boolean,
+	-- 兵站線につながっている（孤立していない）
+	renketsu: boolean,
+	-- 軍の本陣の中心までの距離
+	kyori: number,
+}
 
 export type Gundan = {
 	-- 軍団 ID。配置の部隊から作った軍団はその部隊 ID、部隊の無い守備の軍団は Shubi<拠点 ID>。部隊が 0 になっても変えない
@@ -109,6 +166,7 @@ export type State = {
 	order: { string },
 	-- 部隊 ID から引く、属する軍団 ID
 	butaiOf: { [string]: string },
+	kiroku: Kiroku,
 }
 
 -- 軍団を足すときの中身
@@ -137,6 +195,7 @@ local Gundan = {}
 Gundan.kindList = { "Jonin", "Shuryo", "Shubi" } :: { Kind }
 Gundan.jotaiList = { "Kenzai", "Kikan", "KikanFuno", "Saihen", "Bobi", "Saikimachi", "Taijo" } :: { Jotai }
 Gundan.sonmoReasonList = { "Sento", "Haiso", "Kanraku", "Saiki" } :: { SonmoReason }
+Gundan.reasonList = { "NoCandidate", "Kiken", "NoRoute", "NoYobihei" } :: { Reason }
 
 -- 部隊の無い守備の軍団の ID の頭
 Gundan.SHUBI_PREFIX = "Shubi"
@@ -156,9 +215,13 @@ local function newSonmo(): { [SonmoReason]: number }
 	return { Sento = 0, Haiso = 0, Kanraku = 0, Saiki = 0 }
 end
 
+local function newKiroku(): Kiroku
+	return { kanraku = {}, shubiFuka = {}, noYobihei = {}, fuseigo = {}, fuhatsu = 0, at = nil }
+end
+
 -- 空の帳簿
 function Gundan.new(): State
-	return { gundan = {}, order = {}, butaiOf = {} }
+	return { gundan = {}, order = {}, butaiOf = {}, kiroku = newKiroku() }
 end
 
 -- 軍団を足す。同じ ID の軍団がいるか、部隊がもうほかの軍団に属していれば足さずに nil と理由を返す
@@ -353,15 +416,41 @@ function Gundan.shuryoOf(state: State, gun: Gun.Gun): Gundan?
 	return nil
 end
 
--- 伏兵部隊の兵を出す軍団。characterId（使った上忍か首領のキャラクター ID）の軍団が軍 gun にあればそれ、
--- 無ければ（プレイヤーが使ったとき）軍 gun の首領の軍団。退場した軍団は使わない。どちらも無ければ nil
-function Gundan.fukuheiGundanOf(state: State, gun: Gun.Gun, characterId: string?): Gundan?
-	local own = if characterId then Gundan.ofJonin(state, characterId) else nil
-	if own and own.gun == gun and own.jotai ~= "Taijo" then
-		return own
+-- 伏兵部隊の兵を出す軍団。characterId が nil なら（プレイヤーが使った。試作では出所を首領の軍団とする）軍 gun の首領の軍団、
+-- あれば（上忍か首領が使った）その上忍か首領の軍 gun の軍団。退場した軍団は使わない。上忍か首領の軍団が無いか退場していても、
+-- 首領の軍団へ振り替えない（出所が変わって総数が増える経路を作らない）。使える軍団が無ければ nil と Fuseigo
+function Gundan.fukuheiGundanOf(state: State, gun: Gun.Gun, characterId: string?): (Gundan?, FukuheiFailure?)
+	local gundan = if characterId then Gundan.ofJonin(state, characterId) else Gundan.shuryoOf(state, gun)
+	if gundan and gundan.gun == gun and gundan.jotai ~= "Taijo" then
+		return gundan, nil
 	end
-	local shuryo = Gundan.shuryoOf(state, gun)
-	return if shuryo and shuryo.jotai ~= "Taijo" then shuryo else nil
+	return nil, "Fuseigo"
+end
+
+-- 伏兵部隊を出す。出所の軍団（fukuheiGundanOf）の予備兵から want まで（足りなければある分だけ）出し、新しい部隊 butaiId として
+-- 軍団に入れて、出した兵数を返す。所属が合わなければ所属不整合として記録して 0 と Fuseigo、予備兵が 0 なら不発として数えて
+-- 0 と NoYobihei を返す（部隊は入れない。呼ぶ側は伏兵を出さず、使用回数を消費しない）。残兵力は変わらない
+function Gundan.fukuhei(
+	state: State,
+	gun: Gun.Gun,
+	characterId: string?,
+	butaiId: string,
+	want: number
+): (number, FukuheiFailure?)
+	local gundan, failure = Gundan.fukuheiGundanOf(state, gun, characterId)
+	if not gundan then
+		table.insert(
+			state.kiroku.fuseigo,
+			`伏兵 {butaiId}: {characterId or "プレイヤー"}（{gun}）の軍団が無いか退場している`
+		)
+		return 0, failure
+	end
+	local moved = Gundan.addButai(state, gundan.id, butaiId, want)
+	if moved <= 0 then
+		state.kiroku.fuhatsu += 1
+		return 0, "NoYobihei"
+	end
+	return moved, nil
 end
 
 -- 現在兵。軍団の部隊の兵数の合計
@@ -537,6 +626,10 @@ function Gundan.removeButai(state: State, butaiId: string, mode: RemoveMode): nu
 	if rest > 0 then
 		if mode == "Henkyaku" then
 			gundan.yobihei += rest
+			-- 予備兵が戻ったら、再起待ちの予備兵なしの理由を外す
+			if gundan.jotai == "Saikimachi" and gundan.reason == "NoYobihei" then
+				gundan.reason = nil
+			end
 		else
 			addSonmo(gundan, rest, "Haiso")
 		end
@@ -559,15 +652,16 @@ end
 -- 拠点 kyotenId が軍 gun から陥落したときの帳簿。haisoButai は範囲の中にいた軍 gun の部隊（潜んでいる伏兵部隊は入れない）で、
 -- 残りを敗走の損耗にする。その拠点を守る軍 gun の守備の軍団（守備か首領の軍団）は予備兵を陥落の損耗にする
 -- （範囲の外に出ていた部隊は残る）。その拠点へ帰還・再編・防備していた軍 gun の上忍の軍団は、再編先を外して帰還に戻る。
--- 減った残兵力の合計を返す
-function Gundan.kanraku(state: State, kyotenId: string, gun: Gun.Gun, haisoButai: { string }): number
-	local lost = 0
+-- まとめて減った量を、時刻 now（省いてよい）と一緒に記録に残す。減った残兵力の合計を返す
+function Gundan.kanraku(state: State, kyotenId: string, gun: Gun.Gun, haisoButai: { string }, now: number?): number
+	local haiso = 0
 	for _, butaiId in haisoButai do
 		local gundan = Gundan.ofButai(state, butaiId)
 		if gundan and gundan.gun == gun then
-			lost += Gundan.removeButai(state, butaiId, "Haiso")
+			haiso += Gundan.removeButai(state, butaiId, "Haiso")
 		end
 	end
+	local kanraku = 0
 	for _, id in state.order do
 		local gundan = state.gundan[id]
 		if gundan.gun ~= gun or gundan.jotai == "Taijo" then
@@ -577,7 +671,7 @@ function Gundan.kanraku(state: State, kyotenId: string, gun: Gun.Gun, haisoButai
 			local yobihei = gundan.yobihei
 			gundan.yobihei = 0
 			addSonmo(gundan, yobihei, "Kanraku")
-			lost += yobihei
+			kanraku += yobihei
 			settle(gundan)
 		elseif
 			gundan.kind == "Jonin"
@@ -589,19 +683,25 @@ function Gundan.kanraku(state: State, kyotenId: string, gun: Gun.Gun, haisoButai
 			gundan.saihenAt = nil
 		end
 	end
-	return lost
+	table.insert(state.kiroku.kanraku, { kyoten = kyotenId, gun = gun, at = now, haiso = haiso, kanraku = kanraku })
+	return haiso + kanraku
 end
 
--- 上忍の軍団の上忍が撃破された。残兵力があれば再起待ち（撃破された時刻 now から数える）、0 なら退場にして、状態を返す。
--- 率いていた部隊は、上忍なしで同じ軍団に残る。もう再起待ちか退場なら何もしない（撃破を二重に数えない）。
--- 首領と守備の軍団は変えない（首領の撃破は勝敗で決着し、首領は再起しない）。軍団が無ければ nil
-function Gundan.gekiha(state: State, gundanId: string, now: number): Jotai?
+-- 上忍の軍団の上忍が撃破された。残兵力があれば再起待ち（撃破された時刻 now から数える）、0 なら退場にして、状態と、
+-- 実際の撃破として数えたか（撃破数と士気に数えてよいか）を返す。率いていた部隊は、上忍なしで同じ軍団に残る
+-- （現役の兵を予備兵へ移さない）。予備兵が 0 なら理由を NoYobihei にする（残兵力があるので退場にしない）。
+-- もう再起待ちか退場なら何もせず、数えない（撃破を二重に数えない）。首領と守備の軍団は変えない（首領の撃破は勝敗で決着し、
+-- 首領は再起しない。数えるかは呼ぶ側の決まりのまま）。軍団が無ければ nil
+function Gundan.gekiha(state: State, gundanId: string, now: number): (Jotai?, boolean)
 	local gundan = state.gundan[gundanId]
 	if not gundan then
-		return nil
+		return nil, false
 	end
-	if gundan.kind ~= "Jonin" or gundan.jotai == "Saikimachi" or gundan.jotai == "Taijo" then
-		return gundan.jotai
+	if gundan.kind ~= "Jonin" then
+		return gundan.jotai, true
+	end
+	if gundan.jotai == "Saikimachi" or gundan.jotai == "Taijo" then
+		return gundan.jotai, false
 	end
 	gundan.butai = nil
 	gundan.saihensaki = nil
@@ -613,8 +713,11 @@ function Gundan.gekiha(state: State, gundanId: string, now: number): Jotai?
 	else
 		gundan.jotai = "Saikimachi"
 		gundan.gekihaAt = now
+		if gundan.yobihei <= 0 then
+			gundan.reason = "NoYobihei"
+		end
 	end
-	return gundan.jotai
+	return gundan.jotai, true
 end
 
 -- 帰還・帰還不能・再編・防備の上忍の軍団の再編先を決め、状態を返す。kyotenId が nil なら帰還不能にし、理由 reason
@@ -793,6 +896,75 @@ function Gundan.saiki(
 	return p.SaikiHealth, nil
 end
 
+-- 拠点 kyotenId を持つ軍 gun が、そこに守備の部隊を作れるか。その拠点の軍 gun の守備の軍団（守備か首領の軍団）があり、
+-- 退場しておらず予備兵があれば true（取った側には守備の軍団が無く、陥落した側の守備の軍団は予備兵を失っている）
+function Gundan.canCreateShubi(state: State, kyotenId: string, gun: Gun.Gun): boolean
+	local shubi = Gundan.shubiOf(state, kyotenId, gun)
+	return shubi ~= nil and shubi.jotai ~= "Taijo" and shubi.yobihei > 0
+end
+
+-- 記録の時間を now まで進める。owners は拠点 ID から引く今の持ち主の軍。陥落したことのある拠点を持つ軍が守備の部隊を
+-- 作れない間と、現在兵が残り予備兵が 0 のまま上忍が再起待ちの間を、前に進めた時刻からの秒数だけ足す（初回は数えない）
+function Gundan.kirokuStep(state: State, owners: { [string]: Gun.Gun }, now: number)
+	local kiroku = state.kiroku
+	local before = kiroku.at
+	kiroku.at = now
+	local dt = if before then math.max(now - before, 0) else 0
+	if dt <= 0 then
+		return
+	end
+	local fallen: { [string]: boolean } = {}
+	for _, record in kiroku.kanraku do
+		fallen[record.kyoten] = true
+	end
+	for kyotenId in fallen do
+		local owner = owners[kyotenId]
+		if owner and not Gundan.canCreateShubi(state, kyotenId, owner) then
+			kiroku.shubiFuka[kyotenId] = (kiroku.shubiFuka[kyotenId] or 0) + dt
+		end
+	end
+	for _, id in state.order do
+		local gundan = state.gundan[id]
+		if gundan.jotai == "Saikimachi" and gundan.yobihei <= 0 and Gundan.genzaiheiOf(gundan) > 0 then
+			kiroku.noYobihei[id] = (kiroku.noYobihei[id] or 0) + dt
+		end
+	end
+end
+
+-- 再起先。軍 gun の拠点のうち、兵站線につながり安全な通常拠点で本陣に一番近いもの、無ければ安全な本陣。
+-- どちらも無ければ nil と理由（軍の拠点が無ければ NoCandidate、あってもどれも使えなければ Kiken）
+function Gundan.saikisakiOf(kouho: { Kouho }, gun: Gun.Gun): (string?, Reason?)
+	local best: Kouho? = nil
+	local honjin: Kouho? = nil
+	local owned = false
+	for _, kyoten in kouho do
+		if kyoten.gun ~= gun then
+			continue
+		end
+		owned = true
+		if not kyoten.anzen then
+			continue
+		end
+		if kyoten.honjin then
+			honjin = honjin or kyoten
+		elseif kyoten.renketsu then
+			local current = best
+			if
+				not current
+				or kyoten.kyori < current.kyori
+				or (kyoten.kyori == current.kyori and kyoten.id < current.id)
+			then
+				best = kyoten
+			end
+		end
+	end
+	local chosen = best or honjin
+	if chosen then
+		return chosen.id, nil
+	end
+	return nil, if owned then "Kiken" else "NoCandidate"
+end
+
 -- 帳簿の検査。数が 0 以上の整数か、どの部隊も1つの軍団にだけ属するか、残兵力が開始時の残兵力から損耗の合計を
 -- 引いた数か、退場した軍団に兵が残っていないか、種類に合った状態か、率いる部隊が軍団の部隊にあるかを確かめる。
 -- actual（戦場の部隊 ID から引く兵数）を渡すと、帳簿の部隊と戦場の部隊の食い違いも確かめる。問題の文の一覧を返す（並べ替え済み）
@@ -897,6 +1069,7 @@ function Gundan.describe(gundan: Gundan): { [string]: any }
 		reason = gundan.reason,
 		sonmo = table.clone(gundan.sonmo),
 		saikiCount = gundan.saikiCount,
+		gekihaAt = gundan.gekihaAt,
 	}
 end
 
