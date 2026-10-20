@@ -3,7 +3,7 @@
 今ある画面の日本語の文言を画面ごとに一覧にし、英訳案の下書きを付けた（#162）。
 対訳の下書きであり、全画面の英語化の完了としては扱わない。
 LocalizationTable・翻訳の仕組み・表示の切り替えは、まだ入れていない。
-文言は `210076b` の時点の `src/` から取り、`eda2f60` までの差分を照らした（下の「差分の追跡」）。
+文言は `210076b` の時点の `src/` から取り、`5172960` までの差分を照らした（下の「差分の追跡」）。
 用語の訳は、PM判断（2026-10-18）で仮採用した訳にそろえた（[glossary.md](glossary.md)）。
 英語の幅が足りない見込みの7行は、PM判断（2026-10-19 09:45）で仮採用した短い案にした（下の「はみ出しの推定と対処案」）。
 孤立したときの拠点の名札の2行目は、PM判断（2026-10-19 10時）で、孤立したときだけ Isolated を別の行へ折り返す案を仮採用した（表示の設計の仮案で、実画面では確かめていない）。
@@ -17,7 +17,7 @@ LocalizationTable・翻訳の仕組み・表示の切り替えは、まだ入れ
 | [title-lobby.md](title-lobby.md) | タイトル画面・ロビーの表記と待機中の表示・サーバーが満員のときの文と、題の英語の誤解のおそれ |
 | [selection.md](selection.md) | 出撃前の画面の見出し・ストーリーとステージ・キャラクター・出撃の帯と、拒否の理由 |
 | [hikei-tokugi.md](hikei-tokugi.md) | 秘計・系統と熟練度・特技・能力値と、出撃前の秘計と特技の欄・特技ツリーの窓 |
-| [hud.md](hud.md) | 戦闘中の HUD・ボタン表記・戦況・ミニマップ・秘計の知らせ・タッチの操作ボタン・スキップ・戦場の札・拠点と秘計の地点の名札（中にいる拠点の固定札も同じ文） |
+| [hud.md](hud.md) | 戦闘中の HUD（撃破の演出を含む）・ボタン表記・戦況・ミニマップ・秘計の知らせ・タッチの操作ボタン・スキップ・戦場の札・拠点と秘計の地点の名札（中にいる拠点の固定札も同じ文） |
 | [result.md](result.md) | リザルト |
 
 ## 件数
@@ -27,10 +27,10 @@ LocalizationTable・翻訳の仕組み・表示の切り替えは、まだ入れ
 | [title-lobby.md](title-lobby.md) | 9 | 9 | 0 | 0 | 0 |
 | [selection.md](selection.md) | 63 | 63 | 0 | 0 | 0 |
 | [hikei-tokugi.md](hikei-tokugi.md) | 64 | 64 | 0 | 0 | 0 |
-| [hud.md](hud.md) | 76 | 76 | 0 | 0 | 0 |
-| [result.md](result.md) | 21 | 21 | 0 | 0 | 0 |
+| [hud.md](hud.md) | 106 | 106 | 0 | 0 | 0 |
+| [result.md](result.md) | 22 | 22 | 0 | 0 | 0 |
 | [names.md](names.md) | 39 | 31 | 0 | 8 | 0 |
-| 計 | 272 | 264 | 0 | 8 | 0 |
+| 計 | 303 | 295 | 0 | 8 | 0 |
 
 用語の仮採用で、未確定用語だった60行を訳案にした（`7df908b` では訳案 172、未確定用語 60）。
 `5277aa6` で HUD の再出撃の保護の2行を足した。
@@ -41,6 +41,11 @@ PM判断（2026-10-18 対訳差分）で再出撃の訳を仮採用し、未確�
 `3b1f015` でミニマップの見ている味方部隊の詳細の17行を足した（hud.md。訳案 17）。
 `87339fe` で、そのうち部隊名の3行の日本語を直した（hud.md。英訳案と行の数と状態は変わらない）。
 PM判断（2026-10-19 09:45）で、7行の英訳案を仮採用の短い案に直した（hud.md の6行と names.md の1行。行の数と状態は変わらない）。
+`b0367d1` と `5172960` で、ミニマップの詳細の見出しと所在・部隊を失った上忍の詳細・待機と移動の理由の26行を足した（hud.md。訳案 26）。
+`b0367d1` の理由の文（`ButaiJotai.RIYU`）は `5172960` で動きの理由と待つ理由（`ButaiJotai.IDOU`・`ButaiJotai.TAIKI`）に替わったので、表には `5172960` の文で入れた。
+`19b5547` で、戦況のソロの1行とリザルトの理由の1行を足した（hud.md と result.md。訳案 2）。
+`b58efe7` から画面に出る、`07c4000` の撃破の演出の文の3行を足した（hud.md。訳案 3）。
+`b58efe7` で、`Hud.Gekihasu` の日本語を「撃破数」から「撃破」に直した（hud.md。英訳案と行の数と状態は変わらない）。
 未照合の8行は、クランの名前の4行と、風魔・伊賀の名前を含むステージの名前の2行と、伊賀・風魔の名前を含む拠点の名前の2行である。
 今の表に未確定用語と未翻訳の行は無い。
 台詞の44件は件数に入れず、未翻訳のまま別に管理している（下の「範囲」）。
@@ -60,14 +65,15 @@ PM判断（2026-10-19 09:45）で、7行の英訳案を仮採用の短い案に�
 | 窓口の返す文 | 数えていない | `src/server/DebugCommand.luau` と各サービスの `DebugCommand.register` | 開発用 |
 | ログ・警告・エラーの文 | 数えていない | `warn`・`print`・`error` と `src/client/InputLog.luau` | 画面に出ない |
 | 定義の誤りの文 | 数えていない | `Tokugi.validateTree`・`Jukurendo.validate`・`Haichi.validate`・`EventScenes.check`・`SenkyoSerifu.check` | テストと警告用 |
+| 軍団の帳簿の文 | 数えていない | `src/shared/Gundan.luau`（`5172960` の時点） | ゲームにつながないモジュール（#181 の `11e219d`）で、帳簿の検査の問題の文と断る理由はテストだけが読む |
 | 1戦の熟練度の記録の文 | 1 | `src/shared/Jukurendo.luau:280` | サーバーのログだけに出る |
 | 下忍と上忍の頭上の名前 | 2 | `src/shared/Config.luau:1652,1664` | 下忍は頭上に出さず、上忍は窓口の `SpawnEnemy` で出した敵だけに出る |
 | 名札の ID の表示 | 2 | `src/shared/LabelSentaku.luau:381,397`（`2787d49` の時点） | 拠点の名前と秘計の地点の役割に拠点 ID と地点 ID を添えた文で、窓口の `ShowLabelId` を入れた人の画面にだけ出る（開発確認用。`38641dd` から固定札の1行目にも添える） |
 | 部隊の詳細の部隊 ID | 1 | `src/shared/ButaiJotai.luau:144`（`3b1f015` の時点） | 上忍も守備も伏兵も無い部隊の部隊名の代わりで、窓口で足した部隊にだけ出る（開発確認用） |
-| 記号だけの印 | 1 | `src/client/Controllers/MinimapController.luau:496`（`3b1f015` の時点） | 訳さない（ミニマップの部隊に添える苦戦の「!」） |
+| 記号だけの印 | 2 | `src/client/Controllers/MinimapController.luau:496`（`3b1f015` の時点）・`src/client/Controllers/MinimapController.luau:122`（`5172960` の時点） | 訳さない（ミニマップの部隊に添える苦戦の「!」と、見ている対象の「◆」。「◆」はミニマップの輪の上・ワールドの見ている対象の上・PC の詳細の見出しの頭・タッチの配置の詳細の部隊名の頭に出す） |
 | 素材の出典の記録 | 4 | `src/shared/Sounds.luau:27-29`・`src/shared/Bgm.luau:38-40` | 画面に出ない |
 | 英字だけのボタン表記 | 数えていない | `src/shared/InputMap.luau` | 訳さない（Shift・Q・L1・Enter など） |
-| 数と時間 | 数えていない | `HUDController.luau` の体力と撃破数・`BattleStatus.formatRemaining`・`ResultMessage.formatElapsed` | 訳さない |
+| 数と時間 | 数えていない | `HUDController.luau` の体力・`GekihaEnshutsu.countText` の撃破数（`b58efe7` の前は `HUDController.luau`）と `GekihaEnshutsu.kasanText` の加算の「+{N}」・`BattleStatus.formatRemaining`・`ResultMessage.formatElapsed` | 訳さない |
 | Roblox 標準の画面 | 数えていない | なし | Roblox が訳す |
 
 台詞の44件（台詞 41 とイベントシーンの台詞 3）は、この一覧とは別に管理する。
@@ -135,17 +141,29 @@ LocalizationTable に入れるときに、Key の形を見直す。
 細い字は i・l・j・t・f・r・I と記号（`.,/:;'()-!|`）で、太字の英字はさらに1.075倍にした。
 名前の入る文は、Roblox の名前の上限の20字で数えた。
 部隊名と拠点の名前の入る文（`3b1f015` のミニマップの部隊の詳細）は、今の英訳案で一番長い名前で数えた。
+拠点の名前が2つ入る所在の間の形（`b0367d1` の詳細の見出し）は、一番長い2つの名前（Foot of the Pass と Fuma Main Camp）で数えた。
 耐久の入る文（`2787d49` の名札）は、一番大きい耐久の上限（本陣の 50。`Config.luau` の Kyoten 節）の 50/50 で数えた。
+連続撃破の数（`b58efe7` の札）は3桁（100）で数えた。
+記号の「◆」（`b0367d1`）は、日本語と同じ1倍の幅で数えた。
 高さが伸びる部品（`AutomaticSize`）には印を付けていない。
 縮めて収める部品（`TextScaled`）は、下限の大きさまで縮めても収まらないときだけ印を付けた（PM判断 2026-10-19 09:45）。
 下限（`UITextSizeConstraint` の `MinTextSize`）を持つのは名札（hud.md の `Label.*`）と、`38641dd` で足した中にいる拠点の固定札（同じ文）だけで、下限の無い戦場の札などには印を付けていない。
+`b58efe7` の節目の大見出しは、`TextScaled` でなく文の幅を測って 40px まで縮める（`GekihaHyoji.luau` の `fitSize`）。
+同じく 40px でも収まらないときだけ印を付ける決まりにし、今の見積もりではどれも収まる。
 
-印は40か所（はみ出し注意 34、ぎりぎり 6）で、うち7か所は日本語でもはみ出す見込みである。
+印は47か所（はみ出し注意 38、ぎりぎり 9）で、うち10か所は日本語でもはみ出す見込みである。
 数え方は前の41か所と同じで、文言 ID ごとに1か所と数えた。
 同じ ID が複数の部品に出るとき（秘計の名前の枚とボタンなど）も、孤立のときだけ足す語のように1つの ID の中で形が変わるときも、1か所である。
 PM判断（2026-10-19 09:45）に沿って、名札の2行目のうち 12px でも収まらない2か所を足した（前の41か所と同じ ID は無く、重複は無い）。
 同じ判断で仮採用した短い案で、推定の幅に収まる見込みになった3か所の印を外した（41 + 2 − 3 = 40。下の「PM判断（2026-10-19 09:45）の仮採用」）。
-40か所はどれも推定で、実画面で測った印（実測）は0か所である。
+`5172960` までの差分を照らして、新しい文言の5か所と、部品が狭まった2か所を足した（40 + 7 = 47）。
+新しい文言は、`BattleStatus.SoloShibo`・`Minimap.Shosai.Midashi.Shozai`・`Minimap.Shosai.Jotai.IdouTo`（はみ出し注意）と、`Minimap.Shosai.Jotai.TaikiRiyu`・`Minimap.Shosai.Jotai.BobiAt`（ぎりぎり）である。
+部品が狭まったのは、左下の枠の見出しの欄が 48px から 40px になった `Hud.OugiLabel`（はみ出し注意）と、見出しが 44px の「撃破」の欄に移った `Hud.Gekihasu`（ぎりぎり）で、どちらも `b58efe7` である。
+日本語でもはみ出す見込みは、新しい1か所（`Minimap.Shosai.Midashi.Shozai`）が増えた。
+`b0367d1` でタッチの配置の部隊名の頭に「◆ 」が付いたので、札を出す間の部隊名の2か所（`Minimap.Shosai.ButaiName.Jonin`・`Minimap.Shosai.ButaiName.Shubi`）も増え、7か所から10か所になった。
+`b0367d1` の理由の文では `Minimap.Shosai.Jotai.IdouTo` の日本語も超える見込みだったが（兵站をつなぎ直す → 峠のふもとで約204px）、`5172960` の短い理由の文（再接続など）では収まる。
+日本語の見積もりは文字の大きさの1倍で数えたもので、Studio で測った省スペース版の固定札の2行目（114px）は見積もり（約152px）より短かった（hud.md の「中にいる拠点の固定札」）。
+47か所はどれも推定で、実画面で測った印（実測）は0か所である。
 
 名札の2行目は、内側の幅 約154px・高さ 18px の欄に、14px から 12px まで縮めて収める。
 仮採用の短い案で軍の Forces を省いた拠点の2行目は、孤立していなければ 12px で約138〜142px で、約13px に縮めて収まる。
@@ -167,6 +185,7 @@ PM判断（2026-10-19 09:45）に沿って、名札の2行目のうち 12px で�
 
 文字数は、今の英訳案の字数（空白を含む）。
 `{seconds}` は効果時間の秒数を入れて数え、名前の入る文は名前を除いた字数に「＋名前」と書いた。
+理由と所在の入る文も、同じく「＋理由」「＋所在」と書いた。
 
 | ファイル | ID（仮） | 印 | 文字数 | 部品と見積もり |
 |---|---|---|---|---|
@@ -197,12 +216,19 @@ PM判断（2026-10-19 09:45）に沿って、名札の2行目のうち 12px で�
 | [hud.md](hud.md) | `HikeiNotice.Kigengire` | ぎりぎり | 18＋名前 | 約294px・14px、20字の名前で英語は約288px |
 | [hud.md](hud.md) | `TouchControls.Attack` | はみ出し注意 | 6 | 直径 140px の丸・44px の太字、英語は約158px |
 | [hud.md](hud.md) | `Hud.Hogo.Kaijo` | はみ出し注意 | 50 | 欄 276px・14px で折り返さない、英語は約356px、日本語は約196px |
-| [hud.md](hud.md) | `Minimap.Shosai.ButaiName.Jonin` | はみ出し注意 | 7＋名前 | 部隊名 約188px・14px の太字で末尾を切り、札を出す間は約120px、Test Jonin 1 で英語は約140px、日本語は約120px で札を出す間はぎりぎり |
-| [hud.md](hud.md) | `Minimap.Shosai.ButaiName.Shubi` | はみ出し注意 | 9＋名前 | 部隊名 約188px・14px の太字で末尾を切り、札を出す間は約120px、Foot of the Pass で英語は約185px、日本語は約112px |
+| [hud.md](hud.md) | `Hud.OugiLabel` | はみ出し注意 | 4 | 左下の枠の見出し 40px・18px の太字（`b58efe7` で 48px から狭めた）、英語は約43px、日本語は約36px |
+| [hud.md](hud.md) | `Hud.Gekihasu` | ぎりぎり | 3 | 撃破の表示の「撃破」の欄 44px・20px の太字（`b58efe7`）、英語は約43px、日本語は約40px。タッチの配置は欄が文字の大きさの2倍＋4px で、一番小さい倍率（文字 32px・欄 68px）では英語は約69px |
+| [hud.md](hud.md) | `BattleStatus.SoloShibo` | はみ出し注意 | 16 | 戦況の中央の2段目 120px・18px の太字で縮めない、英語は約153px、日本語は約108px |
+| [hud.md](hud.md) | `Minimap.Shosai.Midashi.Shozai` | はみ出し注意 | 13＋所在（間の形は 26＋拠点の名前2つ） | PC の詳細の見出し 約188px・14px の太字で末尾を切る、間の形の Foot of the Pass と Fuma Main Camp で英語は約435px、近くの形の Foot of the Pass で約255px、日本語も峠のふもとと風魔の本陣の間で約266px、峠のふもとの近くで約196px |
+| [hud.md](hud.md) | `Minimap.Shosai.ButaiName.Jonin` | はみ出し注意 | 7＋名前 | 部隊名 約188px・14px の太字で末尾を切り、札を出す間は約120px、Test Jonin 1 で英語は約140px、日本語は約120px で札を出す間はぎりぎり。`b0367d1` からタッチの配置では頭に「◆ 」が付き、英語は約159px、日本語も約140px で札を出す間は超える |
+| [hud.md](hud.md) | `Minimap.Shosai.ButaiName.Shubi` | はみ出し注意 | 9＋名前 | 部隊名 約188px・14px の太字で末尾を切り、札を出す間は約120px、Foot of the Pass で英語は約185px、日本語は約112px。`b0367d1` からタッチの配置では頭に「◆ 」が付き、英語は約204px で札が無くても超え、日本語も約131px で札を出す間は超える |
 | [hud.md](hud.md) | `Minimap.Shosai.Jotai.Kosen` | はみ出し注意 | 11＋名前 | 約188px・14px で末尾を切る、相手が Foot of the Pass Garrison で英語は約258px、Test Jonin 1's Unit で約216px、日本語は試験の上忍1の部隊で約174px で9割を超え、峠のふもとの守備で約165px |
 | [hud.md](hud.md) | `Minimap.Shosai.Jotai.ShingunTo` | はみ出し注意 | 12＋名前 | 約188px・14px で末尾を切る、Foot of the Pass で英語は約207px、日本語は約120px |
 | [hud.md](hud.md) | `Minimap.Shosai.Jotai.Geigeki` | はみ出し注意 | 15＋名前 | 約188px・14px で末尾を切る、相手が Test Jonin 1's Unit で英語は約232px、日本語も試験の上忍1の部隊で約171px で9割を超える |
 | [hud.md](hud.md) | `Minimap.Shosai.Jotai.TaikiJunban` | ぎりぎり | 27 | 約188px・14px、英語は約182px、日本語は約154px |
+| [hud.md](hud.md) | `Minimap.Shosai.Jotai.IdouTo` | はみ出し注意 | 3＋理由＋名前 | 約188px・14px で末尾を切る、Breaking through → Foot of the Pass で英語は約249px、撤退と突破を出さない今の味方部隊でも Reconnecting → Foot of the Pass で約228px、日本語は再接続 → 峠のふもとで約134px |
+| [hud.md](hud.md) | `Minimap.Shosai.Jotai.TaikiRiyu` | ぎりぎり | 10＋理由 | 約188px・14px、交戦の順番待ち（waiting to engage）で英語は約182px、日本語は約154px |
+| [hud.md](hud.md) | `Minimap.Shosai.Jotai.BobiAt` | ぎりぎり | 10＋名前 | 約188px・14px で末尾を切る、Foot of the Pass で英語は約185px、日本語は約126px |
 | [hud.md](hud.md) | `Minimap.Shosai.Heisu.Kosen` | はみ出し注意 | 29 | 約188px・14px で末尾を切る、兵数 40 で英語は約224px、日本語は約123px |
 | [hud.md](hud.md) | `Minimap.Shosai.Shiki.Jonin` | はみ出し注意 | 29 | 約188px・14px で末尾を切る、士気 100・体力 600/600 で英語は約210px、日本語も約185px で9割を超える |
 | [hud.md](hud.md) | `Label.Kyoten.Detail.Mikatagun` | はみ出し注意 | 32（耐久 50/50、孤立あり） | 名札の2行目 約154px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約192px（孤立なしは約138px で、約13px に縮めて収まる）、日本語は 14px で約152px。固定札の2行目 約184px・高さ 18px の欄でも同じく縮める、英語は孤立したとき 12px でも約192px（孤立なしは 14px で約161px で、縮めずに収まる）、日本語は 14px で約152px。省スペース版の固定札（`e3c1abe`）の2行目 124px・高さ 16px の欄でも同じく縮める、英語は孤立なしでも 12px で約138px で超える、日本語は Studio で測って 14px で 114px（孤立あり、2026-10-20） |
@@ -250,12 +276,19 @@ PM判断（2026-10-18）の順に、1 自然な短い訳、2 折り返し・余�
 | `HikeiNotice.Kigengire` | 折り返しなど | wore off を ended にする（約267px で、まだ9割を少し超える） | 名前だけを末尾で切る（`HikeiNotice.Uchikeshi` と同じ直し） | 今の見積もりでは要らない |
 | `TouchControls.Attack` | 縮小 | 無し（Atk・Hit は自然でない） | 丸のボタンは折り返せない。ボタンを大きくすると親指で押す配置が変わる | 36px（約129px） |
 | `Hud.Hogo.Kaijo` | 短い訳 | Attacking, Ougi, or a stratagem ends it（約272px で、9割を超えるぎりぎり） | 2行まで折り返し、表示の枠を高くする（46px から約60px） | 10px |
-| `Minimap.Shosai.ButaiName.Jonin` | 折り返しなど | 無し（'s を省いた Test Jonin 1 Unit でも約126px） | 札を部隊名の行から外し、部隊名を1行いっぱい（約188px）に出す | 12px |
-| `Minimap.Shosai.ButaiName.Shubi` | 折り返しなど | Garrison を Guard にする（約167px で、札を出す間はまだ超える） | 札を部隊名の行から外す（Garrison のままで約185px、9割を超えるぎりぎり） | 札を出す間は 9px まで要り、使えない |
+| `Hud.OugiLabel` | 折り返しなど | 無し（Ougi は仮採用の用語で、短い語が無い） | 見出しの欄をゲージの左端まで（約46px）広げる（`b58efe7` の前の 48px では収まっていた） | 16px（約38px） |
+| `Hud.Gekihasu` | 折り返しなど | 無し（KOs は仮採用の用語で、短い語が無い） | 「撃破」の欄を中身の幅にする（数字との間は PC で 6px、タッチの配置で 8px ある） | タッチの配置の一番小さい倍率だけ 31px |
+| `BattleStatus.SoloShibo` | 短い訳 | No respawn（約106px。倒れたら負けることは読み取りにくい）か Fall = defeat（約118px で、まだ9割を超える） | 2段目の中央の欄を中身の幅にする（左右の士気の名前と重ならない約200px まで） | 14px（約119px） |
+| `Minimap.Shosai.Midashi.Shozai` | 折り返しなど | Watching / を省いて「◆ {shozai}」にする（近くの形は約177px で収まるが、間の形は約357px で、まだ超える） | 所在を見出しの行から外して別の行に出すか、拠点の名前だけを末尾で切る（日本語の約266px にも効く） | 6px まで要り、使えない |
+| `Minimap.Shosai.ButaiName.Jonin` | 折り返しなど | 無し（'s を省いた Test Jonin 1 Unit でも約126px） | 札を部隊名の行から外し、部隊名を1行いっぱい（約188px）に出す（タッチの配置の「◆ 」付きの約159px と、日本語の約140px にも効く） | 12px（`b0367d1` からタッチの配置は「◆ 」の分で 10px まで要る） |
+| `Minimap.Shosai.ButaiName.Shubi` | 折り返しなど | Garrison を Guard にする（約167px で、札を出す間はまだ超える） | 札を部隊名の行から外す（Garrison のままで約185px、9割を超えるぎりぎり。`b0367d1` からタッチの配置は「◆ 」付きで約204px で、Guard と合わせて約186px） | 札を出す間は 9px まで要り、使えない |
 | `Minimap.Shosai.Jotai.Kosen` | 折り返しなど | Engaged を省いて vs {aite} にする（文字の黄色で交戦と分かる。Foot of the Pass Garrison で約193px で、まだ超える） | 相手の名前だけを末尾で切る（今は文の末尾が切れる） | 10px |
 | `Minimap.Shosai.Jotai.ShingunTo` | 短い訳 | Advancing を Moving にする（約182px で、まだ9割を超える） | 行き先の名前だけを末尾で切る | 12px |
 | `Minimap.Shosai.Jotai.Geigeki` | 折り返しなど | Intercepting を Intercept にする（約211px で、まだ超える） | 相手の名前だけを末尾で切る | 11px |
 | `Minimap.Shosai.Jotai.TaikiJunban` | 短い訳 | Holding (queued)（約115px） | 詳細の幅を広げる | 今の見積もりでは要らない |
+| `Minimap.Shosai.Jotai.IdouTo` | 折り返しなど | 理由を Attack・Retreat などにする（Attack → Foot of the Pass で約178px、Retreat → で約182px で、まだ9割を超える。Reconnect・Break out は約199〜207px で超える） | 目指す拠点の名前だけを末尾で切る（`Minimap.Shosai.Jotai.ShingunTo` と同じ直し） | 10px まで要り、使えない |
+| `Minimap.Shosai.Jotai.TaikiRiyu` | 短い訳 | 交戦の順番待ちを queued にする（Holding (queued)、約115px。`Minimap.Shosai.Jotai.TaikiJunban` と同じ短い訳） | 詳細の幅を広げる | 今の見積もりでは要らない |
+| `Minimap.Shosai.Jotai.BobiAt` | 折り返しなど | Guarding {ikisaki}（約176px で、まだ9割を超える） | 行き先の名前だけを末尾で切る | 今の見積もりでは要らない |
 | `Minimap.Shosai.Heisu.Kosen` | 短い訳 | Enemy Troops を Enemy にする（約172px で、まだ9割を超える） | 相手の兵数を2行目の相手の名前の後ろに移す | 11px |
 | `Minimap.Shosai.Shiki.Jonin` | 短い訳 | Low を省き、行の赤だけで低下を示す（約179px で、まだ9割を超える） | 上忍の体力を3行目に移す | 12px |
 | `Label.Kyoten.Detail.Mikatagun` | 折り返しなど | Forces を省く（PM判断 2026-10-19 09:45 で仮採用。孤立なしは 12px で約138px で収まるが、孤立したときは約192px で、まだ超える） | 孤立したときだけ Isolated を下の段に折り返す（PM判断 2026-10-19 10時で仮採用。通常時は2行のまま）。2行目の欄を 12px の2段分（約24px）にして、名札を 44px から約50px に高くするのは試す目安で、確定の寸法ではない（重ならないように選ぶ判定に渡す名札の大きさも合わせる）。固定札（`38641dd`）の高さと折り返しは、この案を流用せずに別に測る。省スペース版の固定札（`e3c1abe`）は孤立していなくても収まらない見込みで、並べ方は別に決める。実画面で測るまで印は残す | 9px まで要り、使えない（12px 未満には縮めない） |
@@ -266,13 +299,14 @@ PM判断（2026-10-18）の順に、1 自然な短い訳、2 折り返し・余�
 
 | 見込み | か所 |
 |---|---|
-| 短い訳 | 18 |
-| 折り返しなど | 21 |
+| 短い訳 | 20 |
+| 折り返しなど | 26 |
 | 縮小 | 1 |
-| 計 | 40 |
+| 計 | 47 |
 
-日本語でもはみ出す見込みの7か所は、どれも折り返しなどの見込みで、同じ直しが日本語にも効く。
-7か所は `Selection.Stage.HintMember`・`Selection.Character.PickedBy`・`Selection.Shutsugeki.LeaderMark`・`Hikei.Bakuhawana.Description`・`Selection.Hikei.Hint`・`Selection.Hikei.PickedBy`・`HikeiNotice.Uchikeshi` である。
+日本語でもはみ出す見込みの10か所は、どれも折り返しなどの見込みで、同じ直しが日本語にも効く。
+10か所は `Selection.Stage.HintMember`・`Selection.Character.PickedBy`・`Selection.Shutsugeki.LeaderMark`・`Hikei.Bakuhawana.Description`・`Selection.Hikei.Hint`・`Selection.Hikei.PickedBy`・`HikeiNotice.Uchikeshi`・`Minimap.Shosai.Midashi.Shozai`・`Minimap.Shosai.ButaiName.Jonin`・`Minimap.Shosai.ButaiName.Shubi` である。
+部隊名の2か所は、タッチの配置で札を出す間だけである（`b0367d1` の「◆ 」）。
 
 `Reject.StageNotReady.WithShiken` は、開発確認用の欄を出す間（`Stages.SHIKEN_ENTRY`）だけの文で、#163 で `Reject.StageNotReady.Plain` に替わる。
 出撃の帯（192px・14px の2行）にも出せる作りだが、準備中のステージは選べない（`SelectionRules.checkStage`）ので、帯に出る場面は見つからなかった。
@@ -326,9 +360,9 @@ PM判断（2026-10-19 10時）は、09:45 の判断への追加の判断であ�
 | 直し | 効くか所 |
 |---|---|
 | 秘計の札を説明5行分の高さにする（`HikeiSection.luau` の `CARD_HEIGHT`、84px から約118px） | 秘計の説明の6か所 |
-| 長い名前だけを末尾で切る | `Selection.Stage.HintMember`・`Selection.Character.PickedBy`・`Selection.Shutsugeki.LeaderMark`・`Selection.Hikei.PickedBy`・`HikeiNotice.Uchikeshi`・`HikeiNotice.Kigengire`・`Minimap.Shosai.Jotai.Kosen`・`Minimap.Shosai.Jotai.ShingunTo`・`Minimap.Shosai.Jotai.Geigeki` |
+| 長い名前だけを末尾で切る | `Selection.Stage.HintMember`・`Selection.Character.PickedBy`・`Selection.Shutsugeki.LeaderMark`・`Selection.Hikei.PickedBy`・`HikeiNotice.Uchikeshi`・`HikeiNotice.Kigengire`・`Minimap.Shosai.Jotai.Kosen`・`Minimap.Shosai.Jotai.ShingunTo`・`Minimap.Shosai.Jotai.Geigeki`・`Minimap.Shosai.Jotai.IdouTo`・`Minimap.Shosai.Jotai.BobiAt`・`Minimap.Shosai.Midashi.Shozai` |
 | 秘計の名前の短い訳 | 大火計・兵糧庫・爆破罠・鬼神化・大喝の名前と、`Selection.Hikei.BadgeMine` の名前との重なり、`Keito.ProgressNext` の `{hikei}` |
-| 中身の幅に合わせる（`AutomaticSize`） | `Selection.Header` と `Selection.Hint.ShutsugekiHe` の案内の枠、`Keito.Title` と `Keito.ProgressNext` の左右の割り振り |
+| 中身の幅に合わせる（`AutomaticSize`） | `Selection.Header` と `Selection.Hint.ShutsugekiHe` の案内の枠、`Keito.Title` と `Keito.ProgressNext` の左右の割り振り、`Hud.Gekihasu` の「撃破」の欄、`BattleStatus.SoloShibo` の戦況の中央の2段目 |
 | ミニマップの部隊の詳細の札を部隊名の行から外す（`MinimapController.luau` の `FUDA_WIDTH`） | `Minimap.Shosai.ButaiName.Jonin`・`Minimap.Shosai.ButaiName.Shubi` |
 | 孤立したときだけ、Isolated を別の行へ折り返して名札を高くする（PM判断 2026-10-19 10時で仮採用。`LabelSentakuController.luau` の `DETAIL_HEIGHT`・`TWO_LINE_HEIGHT`。通常時は2行のままで、約50px は試す目安。固定札の `KOTEI_HEIGHT`・`KOTEI_DETAIL_HEIGHT` は別に測る） | `Label.Kyoten.Detail.Mikatagun`・`Label.Kyoten.Detail.Tekigun` |
 
@@ -345,15 +379,17 @@ PM判断（2026-10-19 09:45）で仮採用した短い案と、PM判断（2026-1
 | 項目 | 中身 |
 |---|---|
 | 基準の SHA | `210076b` |
-| 最後に照らした SHA | `eda2f60` |
-| 照らし方 | `210076b..513c0fb`・`513c0fb..3ec2748`・`3ec2748..2787d49`・`2787d49..3b1f015`・`3b1f015..6632970`・`6632970..38641dd`・`38641dd..40ed1c1`・`40ed1c1..6cb9ed4`・`6cb9ed4..eda2f60` の範囲ごとに、`git diff <範囲> -- src` と `git log --oneline <範囲> -- src` で変更を見て、足した文字列の日本語を探した。`513c0fb` から後ろの8つの範囲は、文字列の一覧（下の「追従の決まり」のコマンド）の前後の差も比べた |
-| 結果 | `5277aa6` で HUD の再出撃の保護の文が2つ増えた（hud.md の `Hud.Hogo.Time`・`Hud.Hogo.Kaijo`）。`66675f3` で伊賀第1ステージの仮版の拠点の名前が8つ増え（names.md の拠点）、拠点の板（hud.md の `Senjo.KyotenBan`）の `{kyoten}` に入るようになった。`513c0fb` は画面に出る文言を変えず、出典の行だけがずれた。`14f76de` で伊賀1・敗北確認のステージの名前と、試験の上忍4・5の名前と頭文字が5つ増えた（names.md）。`2787d49` で拠点と秘計の地点の名札の文が6つ増え（hud.md の `Label.*`）、名札に替わって画面に出なくなった3つの行（hud.md の `Senjo.KyotenBan`・`Senjo.RakusekiChiten`・`Senjo.DaikakeiChiiki`）を消した。#76 の `6abb4d9`・`3143d54` は画面に出る文言を変えていない。`3b1f015` でミニマップの見ている味方部隊の詳細の文が17増え（hud.md の `Minimap.Shosai.*`）、ミニマップの拠点の字と北の印は出典の行だけがずれた。`87339fe` で、詳細の部隊名の3つの日本語が変わった（hud.md の `Minimap.Shosai.ButaiName.*`。英訳案は変わらない）。`f666517`（#180）と `7316576`（#119）は画面に出る文言を変えず、名札と詳細の出る場面と、出典の行だけが変わった。`38641dd`（#180）も画面に出る文言を変えず、中にいる拠点1つの名前と2行目（hud.md の `Label.Kyoten.Detail.*`）を、名札と同じ文のまま固定札にも出すようになった（出る場面と出典の行が変わった）。`f49ac82`（#180 #144）と `e3c1abe`・`40ed1c1`（#180）も画面に出る文言を変えなかった。`f49ac82` と `e3c1abe` で、中にいる拠点の名前と2行目（hud.md の `Label.Kyoten.Detail.*`）を固定札に出す画面が増えた。`f49ac82` は固定札の5つの定位置が埋まる画面でほかの部品の縁の空き領域にも置き、`e3c1abe` は通常の固定札を置けない画面で同じ文を省スペース版の固定札に出す（`e3c1abe` で名札の文の出典の行もずれた）。`b0107c5`（#180）・`a37c59c`（#119）・`6cb9ed4`（#135）も画面に出る文言を変えなかった。タッチの配置の固定札の置き場所（`b0107c5`）と詳細を出す部隊の選び方（`a37c59c`）が変わり、敵軍の秘計の知らせなどを出すステージ（`6cb9ed4`）が増え、ミニマップの字と詳細を出す行（`a37c59c`）と拠点の名前（`6cb9ed4`）の出典の行がずれた。`eda2f60`（#135）も画面に出る文言を変えなかった。試験用ステージの敵軍の持ち込みが伊賀1・敗北確認と同じ割り当てになり、敵軍の鬼神化と大喝の知らせなどの出る場面が変わった（出典の行はずれていない）。ほかに増えたり変わったりした文言は無い。出る場面が変わった文言は下にまとめた |
+| 最後に照らした SHA | `5172960` |
+| 照らし方 | `210076b..513c0fb`・`513c0fb..3ec2748`・`3ec2748..2787d49`・`2787d49..3b1f015`・`3b1f015..6632970`・`6632970..38641dd`・`38641dd..40ed1c1`・`40ed1c1..6cb9ed4`・`6cb9ed4..eda2f60`・`eda2f60..5172960` の範囲ごとに、`git diff <範囲> -- src` と `git log --oneline <範囲> -- src` で変更を見て、足した文字列の日本語を探した。`513c0fb` から後ろの9つの範囲は、文字列の一覧（下の「追従の決まり」のコマンド）の前後の差も比べた。`eda2f60..5172960` は、日本語を含まない画面の文字（「◆」と「+{N}」）も、差分の `Text` と `return` の行から探した |
+| 結果 | `5277aa6` で HUD の再出撃の保護の文が2つ増えた（hud.md の `Hud.Hogo.Time`・`Hud.Hogo.Kaijo`）。`66675f3` で伊賀第1ステージの仮版の拠点の名前が8つ増え（names.md の拠点）、拠点の板（hud.md の `Senjo.KyotenBan`）の `{kyoten}` に入るようになった。`513c0fb` は画面に出る文言を変えず、出典の行だけがずれた。`14f76de` で伊賀1・敗北確認のステージの名前と、試験の上忍4・5の名前と頭文字が5つ増えた（names.md）。`2787d49` で拠点と秘計の地点の名札の文が6つ増え（hud.md の `Label.*`）、名札に替わって画面に出なくなった3つの行（hud.md の `Senjo.KyotenBan`・`Senjo.RakusekiChiten`・`Senjo.DaikakeiChiiki`）を消した。#76 の `6abb4d9`・`3143d54` は画面に出る文言を変えていない。`3b1f015` でミニマップの見ている味方部隊の詳細の文が17増え（hud.md の `Minimap.Shosai.*`）、ミニマップの拠点の字と北の印は出典の行だけがずれた。`87339fe` で、詳細の部隊名の3つの日本語が変わった（hud.md の `Minimap.Shosai.ButaiName.*`。英訳案は変わらない）。`f666517`（#180）と `7316576`（#119）は画面に出る文言を変えず、名札と詳細の出る場面と、出典の行だけが変わった。`38641dd`（#180）も画面に出る文言を変えず、中にいる拠点1つの名前と2行目（hud.md の `Label.Kyoten.Detail.*`）を、名札と同じ文のまま固定札にも出すようになった（出る場面と出典の行が変わった）。`f49ac82`（#180 #144）と `e3c1abe`・`40ed1c1`（#180）も画面に出る文言を変えなかった。`f49ac82` と `e3c1abe` で、中にいる拠点の名前と2行目（hud.md の `Label.Kyoten.Detail.*`）を固定札に出す画面が増えた。`f49ac82` は固定札の5つの定位置が埋まる画面でほかの部品の縁の空き領域にも置き、`e3c1abe` は通常の固定札を置けない画面で同じ文を省スペース版の固定札に出す（`e3c1abe` で名札の文の出典の行もずれた）。`b0107c5`（#180）・`a37c59c`（#119）・`6cb9ed4`（#135）も画面に出る文言を変えなかった。タッチの配置の固定札の置き場所（`b0107c5`）と詳細を出す部隊の選び方（`a37c59c`）が変わり、敵軍の秘計の知らせなどを出すステージ（`6cb9ed4`）が増え、ミニマップの字と詳細を出す行（`a37c59c`）と拠点の名前（`6cb9ed4`）の出典の行がずれた。`eda2f60`（#135）も画面に出る文言を変えなかった。試験用ステージの敵軍の持ち込みが伊賀1・敗北確認と同じ割り当てになり、敵軍の鬼神化と大喝の知らせなどの出る場面が変わった（出典の行はずれていない）。`b0367d1`（#119）で、ミニマップの詳細の見出しと所在、部隊を失った上忍の詳細、待機と移動の理由の文が増えた（hud.md の `Minimap.Shosai.*`）。`67ba100`（#119）は画面に出る文言を変えず、詳細を出す対象の選び方を変えた。`19b5547`（#109）で、戦況の「倒れたら敗北」とリザルトの理由「力尽きた」が増え（hud.md の `BattleStatus.SoloShibo` と result.md の `Result.Reason.SoloShibo`）、ソロでは兵力の表示などが出なくなった。`11e219d`（#181）はゲームにつながないモジュールだけで、画面に出る文言を変えていない。`07c4000`（#182）で足した連続撃破と節目の文は、`b58efe7`（#182 #178）から画面に出る（hud.md の `Hud.Gekiha.*` の3行）。`b58efe7` で、HUD の見出しが「撃破数」から「撃破」に変わり（hud.md の `Hud.Gekihasu`）、左下の枠の見出しの欄が 48px から 40px に狭まった。#102 の `fc71390`・`dd6b51b`・`0e2dfb9` は画面に出る文言を足していない。`dd6b51b` から、サーバーが部隊と部隊を失った上忍の待つか動く理由を Attribute に書くので、詳細の待機と移動の理由が画面に出る。`5172960`（#119 #102）で、理由の文を #102 の理由のコードに合わせ、動きの理由と待つ理由（hud.md の `Minimap.Shosai.Idou.*`・`Minimap.Shosai.Taiki.*`）と、部隊を失った上忍の「挑発に乗った」（`Minimap.Shosai.Jotai.Chohatsu`）にした。`b0367d1` の理由の文（`ButaiJotai.RIYU`）は `5172960` で無くなったので、表には入れていない。`b0367d1` と `5172960` で足した詳細の文は26行である。`eda2f60..5172960` で、7つのファイルと「範囲」の表の `Config.luau` の出典の行がずれた。ほかに増えたり変わったりした文言は無い。出る場面が変わった文言は下にまとめた |
 
 ### 拾った commit
 
 日本語を含む文字列を足したか変えた commit と、その行を並べた。
 行は、`5277aa6` の前の3つは `c4cd587`、`5277aa6` と `513c0fb` はそれぞれの時点のものである。
 `e353dba` から `66675f3` までは `3ec2748`、`6abb4d9` から `2787d49` までは `2787d49`、`3b1f015` はその時点、`87339fe` から `7316576` までは `6632970`、`38641dd`・`f49ac82`・`e3c1abe` はそれぞれの時点のものである。
+`b0367d1` から `5172960` までは `5172960` の時点のものである（`b0367d1` の `Minimap.luau` と `MinimapController.luau` の行は、`67ba100` で18行と4行後ろにずれた）。
+ただし、`5172960` で書き換えた `b0367d1` の `ButaiJotai.luau` の行は、`b0367d1` の時点のもの（`b58efe7` まで同じ行）である。
 
 | commit | 中身 | 足した文字列 | 画面に出るか |
 |---|---|---|---|
@@ -379,6 +415,15 @@ PM判断（2026-10-19 09:45）で仮採用した短い案と、PM判断（2026-1
 | `a37c59c` | 見ている味方部隊の向きの候補を自分のキャラクターの位置から測り、キャラクターのそばの部隊を向きの候補から外すこと（#119） | テストの名前（`Minimap.spec.luau`）。詳細の文（`ButaiJotai.luau`）は変えていない | 出ない（テスト）。詳細の出る場面が変わった（下の「出る場面が変わった文言」） |
 | `6cb9ed4` | 伊賀1・敗北確認だけ、敵軍の試験の上忍1・2と試験の首領に秘計を持ち込ませること（#135） | テストの名前と、失敗したときに同じ秘計を持つ上忍と首領を並べる区切りの「・」（`Haichi.spec.luau`）。持ち込み（`Haichi.luau` の `mochikomi`）は秘計 ID だけで、日本語を含む文字列は足していない | 出ない（テスト）。敵軍の秘計の知らせなどの出る場面が変わった（下の「出る場面が変わった文言」） |
 | `eda2f60` | 試験用ステージの敵軍の持ち込みを、伊賀1・敗北確認と同じ割り当てにすること（#135） | テストの名前の2つと、失敗したときに同じ秘計を持つ上忍と首領を並べる文の、ステージ ID と秘計 ID をつなぐ「 の 」（`Haichi.spec.luau`）。持ち込み（`Haichi.luau` の `mochikomi`）は秘計 ID を外しただけで、ほかに変えたのは説明の文だけである。`HikeiHandan.spec.luau` は期待する持ち込みと説明の文だけを変え、テストの名前は変えていない | 出ない（テスト）。敵軍の鬼神化と大喝の知らせなどの出る場面が変わった（下の「出る場面が変わった文言」） |
+| `b0367d1` | ミニマップの詳細の見出し「◆ 注目中 ・ 所在」と、部隊を失った上忍の詳細と、待機と移動の理由（#119） | 見出しの文（`MinimapController.luau:873`）と見ている対象の印「◆」（`MinimapController.luau:122`）、所在の文（`Minimap.luau:288,290`）、理由の文（`ButaiJotai.RIYU`。`b0367d1` の `ButaiJotai.luau:103-112`）と、理由を使う2行目（同じく210・212・221・276・278・281行）、部隊を失った上忍の3行目と4行目（同じく287・289・296行）、窓口 `SetChumoku` の使い方・説明・返り値の直し（`MinimapService.luau:284-286,297,300`）、テストの名前と失敗の文（`ButaiJotai.spec.luau`・`Minimap.spec.luau`・`TouchLayout.spec.luau`・`Config.spec.luau`） | 見出し・所在・部隊を失った上忍の詳細の行は出る（hud.md に足した）。理由の文（帰還・合流・撤退・兵站をつなぎ直す・帰り道を開く・守備・交戦の順番待ち・潜伏中・防備・帰り道なし）は、`b58efe7` まではサーバーが理由を書かないので出ず、`dd6b51b` から一部が出るようになり、`5172960` で動きの理由と待つ理由に替わった（hud.md には `5172960` の文を入れた）。「◆」は記号だけで訳さない（「範囲」の記号だけの印）。ほかは出ない（窓口・テスト）。詳細の出る場面も変わった（下の「出る場面が変わった文言」） |
+| `67ba100` | そばの上忍（上忍に率いられた部隊と、部隊を失った上忍）を、画面の中央に捉え続けたら選ぶこと（#119） | テストの名前（`Minimap.spec.luau`・`Config.spec.luau`）。詳細の文は変えていない | 出ない（テスト）。詳細の出る場面が変わった（下の「出る場面が変わった文言」） |
+| `19b5547` | ソロの初回死亡敗北（#109） | 戦況の兵力の代わりの文（`BattleStatus.luau:32`）、リザルトの理由（`ResultMessage.luau:23`）、窓口 `SetSoloShibo` の使い方・説明・返り値と誤りの文（`SaishutsugekiService.luau:751-772`）、窓口 `SetHeiryoku` の返り値と `DumpHeiryoku` の説明の直し（`SaishutsugekiService.luau:781,782,899-904`）、窓口の返す文に添える今の出撃の文と兵力の「なし」（`SaishutsugekiService.luau:226,742,744`）、出力の `[Saishutsugeki]` の行と、その行にだけ使う文（`SaishutsugekiService.luau:504,547,613,627,681,976-978`）、テストの名前（`BattleStatus.spec.luau`・`ResultMessage.spec.luau`・`Saishutsugeki.spec.luau`・`Shohai.spec.luau`・`Config.spec.luau`） | 戦況とリザルトの2行は出る（hud.md と result.md に足した）。ほかは出ない（窓口・print・warn・テスト）。兵力の表示などの出る場面が変わった（下の「出る場面が変わった文言」） |
+| `11e219d` | 軍団の帳簿と、上忍の軍団の状態の遷移を、ゲームにつながないモジュールにすること（#181） | 軍団を足すのを断る理由（`Gundan.luau:167,174,181`）、配置から帳簿を作るときの問題の文（`Gundan.luau:253,308`）、兵数を合わせるのを断る理由（`Gundan.luau:514,520`）、帳簿の検査の問題の文（`Gundan.luau:808-874`）、テストの名前（`Gundan.spec.luau`・`Config.spec.luau`） | 出ない（`Gundan.luau` はどのサービスからも require されず、テストだけが読む。「範囲」の軍団の帳簿の文） |
+| `07c4000` | 撃破の演出の判断（#182） | 加算のまとまりの「+{N}」（`GekihaEnshutsu.luau:187`）、連続撃破の札の文（`GekihaEnshutsu.luau:192`）、節目の大見出しの文と漢数字（`GekihaEnshutsu.luau:159,161,217,220,222,224`）、テストの名前（`GekihaEnshutsu.spec.luau`・`Config.spec.luau`） | `07c4000` の時点ではどこからも使わず、`b58efe7` から出る（連続撃破と節目の文の3行は hud.md に足した。「+{N}」は数なので訳さない）。ほかは出ない（テスト） |
+| `b58efe7` | HUD の撃破の表示の作り直しと、左下の枠の意匠（#182 #178） | 撃破の表示の見出し「撃破」（`GekihaHyoji.luau:1108`）、出力の `[Sound]` の行（`GekihaHyoji.luau:852`）、窓口 `AddGekihasu`・`SetEnshutsuKeigen`・`SetHealth` の使い方・説明・返り値と誤りの文と、`SetGekihasu` などの説明の直し（`PlayerService.luau:458-467,472-514`）。HUD の「撃破数」（`HUDController.luau:324`）を消した | 「撃破」は出る（hud.md の `Hud.Gekihasu` を直した。下の「直した文言」）。`07c4000` の連続撃破と節目の文を出すようになった（hud.md に足した）。ほかは出ない（print・窓口） |
+| `fc71390` | 孤立した攻略の部隊の再接続、敵軍の部隊の撤退と突破、部隊を失った上忍の合流の判断と、判断に添える待つか動く理由（#102 #119） | テストの名前（`Hoshin.spec.luau`・`Kosen.spec.luau`・`Config.spec.luau`）。理由は識別子のコード（`Hoshin.luau` の Riyu・JoninRiyu）だけで、日本語を含む文字列は足していない | 出ない（テスト）。理由のコードは `dd6b51b` からサーバーが Attribute に書き、`5172960` の文で画面に出る |
+| `dd6b51b` | 方針の判断を戦場に反映し、部隊と部隊を失った上忍の待つか動く理由を Attribute で複製すること（#102 #119） | 窓口 `DumpRiyu`・`WarpButai` の使い方・説明・返り値（`HoshinService.luau:689-691,698-700,703,706,709,712,717,718`）、窓口 `DumpJonin`・`SetJoninPosition` の説明の直し（`JoninService.luau:736,737,789,790`） | 出ない（窓口）。部隊の Riyu・Mokuhyo と、部隊を失った上忍の Jotai・Riyu・Ikisaki を書くようになり、詳細の理由の文が出るようになった（下の「出る場面が変わった文言」） |
+| `5172960` | ミニマップの詳細の待機と移動の理由を、#102 の理由のコードに合わせること（#119 #102） | 動きの理由の文（`ButaiJotai.IDOU`。`ButaiJotai.luau:109-115`）と待つ理由の文（`ButaiJotai.TAIKI`。`ButaiJotai.luau:120-126`）、理由を使う2行目（`ButaiJotai.luau:208,214,216,223,278,280,282,285`）、テストの名前と期待する文（`ButaiJotai.spec.luau`）。`b0367d1` の理由の文（`ButaiJotai.RIYU`）と、行き先へ動く理由の表（`IDOU_RIYU`）を消した | 動きの理由と待つ理由の14行と「挑発に乗った」は出る（hud.md に足した。撤退と突破は今の味方部隊の詳細には出ない）。ほかは出ない（テスト） |
 
 `1396079`・`6dcf480`・`c4cd587`（`kensho/meshy-rig`）、`9cecfaf`・`fcfa24a`（`docs/story`）、`7df908b`・`9fcbcdd`・`f400840`（`docs/i18n`）は `src/` を変えていない。
 `513c0fb` の後ろの `2d6dc77`・`3647eaf`（`docs/i18n`）と、`8672eff`・`92c3baa`・`3ec2748`（`tools/place` の道具と `docs/map/iga-1.md` など）も `src/` を変えていない。
@@ -387,6 +432,8 @@ PM判断（2026-10-19 09:45）で仮採用した短い案と、PM判断（2026-1
 `38641dd` の後ろの `19681f8`・`ecfb46f`（`docs/i18n`）も `src/` を変えていない。
 `40ed1c1` の後ろの `78a1e0d`（`docs/i18n`）も `src/` を変えていない。
 `6cb9ed4` の後ろの `d1c308f`（`docs/i18n`）も `src/` を変えていない。
+`eda2f60` の後ろの `a5d7730`（`docs/i18n`）も `src/` を変えていない。
+`b58efe7` の後ろの `0e2dfb9`（#102 の `docs/design.md` と `README.md`）も `src/` を変えていない。
 `3143d54`（#76）は `src/` を変えたが、日本語を含む文字列は足していない（説明の文と、視界の中に出す位置の選び方だけ）。
 `40ed1c1`（#180）も `src/` を変えたが、日本語を含む文字列は足していない（説明の文と、省スペース版の固定札の文字の下限を `e3c1abe` の 14 から通常の固定札と同じ 12 に戻したことだけ）。
 
@@ -433,6 +480,31 @@ PM判断（2026-10-19 09:45）で仮採用した短い案と、PM判断（2026-1
 `eda2f60` のテストの名前と失敗の文も、画面に出ないので対象外にした。
 `eda2f60` は、試験用ステージの持ち込みの秘計 ID と説明の文だけを変えた。
 秘計を使う条件・敵軍全体の使用間隔（`Config.luau` の HikeiHandan 節の UseInterval。30 秒）・効果の数値と、知らせの文は変えていない。
+`b0367d1` で直した窓口 `SetChumoku` の使い方・説明・返り値は、画面に出ないので対象外にした。
+見ている対象の候補の ID（上忍の ID の頭に `Minimap.JONIN_CHUMOKU_PREFIX` の `Jonin:` を付けた値）は、Player の Attribute に書く確認用の値で、画面に出ない。
+ミニマップの輪の上とワールドの見ている対象の上の印は「◆」の1字だけで、ほかの文字を出さない（ワールドの印は BillboardGui `Mark`）。
+`b0367d1`・`67ba100` のテストの名前と失敗の文も、画面に出ないので対象外にした。
+`67ba100` は見ている味方部隊の選び方だけを変え、詳細の文と、詳細を置けるかの判定は変えていない。
+`19b5547` の窓口（`SetSoloShibo`・`SetHeiryoku`・`DumpHeiryoku`）の文と、出力の `[Saishutsugeki]` の行は、画面に出ないので対象外にした。
+ソロの初回死亡敗北の切り替え（`Config.luau` の Stage 節の SoloShiboHaiboku）と、workspace の Attribute `SoloShibo` は、文字を出さない。
+`19b5547` のテストの名前も、画面に出ないので対象外にした。
+`11e219d` の `Gundan.luau` は、どのサービスからも require されず、テストだけが読む（ゲームにつながないモジュール。#181）。
+問題の文と断る理由は画面に出ないので対象外にし、「範囲」の表に軍団の帳簿の文として入れた。
+同じ commit で `CONTEXT.md` に足した軍団・現在兵・予備兵・残兵力・総兵力・損耗・再編・再起・退場は、まだ画面に出ないので glossary.md に足していない。
+`07c4000` の加算のまとまりの「+{N}」は数なので訳さず、「範囲」の表の数と時間に入れた。
+`07c4000` で `CONTEXT.md` に足した節目は、語としては画面に出ない（大見出しは「100撃破」などの文）ので、glossary.md に足していない。
+`07c4000` のテストの名前も、画面に出ないので対象外にした。
+`b58efe7` の窓口（`AddGekihasu`・`SetEnshutsuKeigen`・`SetHealth`・`SetGekihasu`）の文と、窓口 `LogSound` を入れたときの `[Sound]` の行は、画面に出ないので対象外にした。
+演出の軽減（Player の Attribute `EnshutsuKeigen` の On・Off）と、確認用に撃破の表示の Attribute に書く値（`KasanKaisu`・`SaigoFushime` など）も、画面に出ないので対象外にした。
+撃破の表示の帯・縁・斜めの線・光・斬線・墨の扇形・金色の切り返しは、形と色だけで文字を出さない。
+残像は、撃破数の数字と節目の文の写しである。
+撃破の音は Sounds.luau に登録済みの音を使い、素材の出典の記録は増えていない。
+#102 の `dd6b51b` で足した窓口（`DumpRiyu`・`WarpButai`）の使い方・説明・返り値と、直した窓口（`DumpJonin`・`SetJoninPosition`）の説明は、画面に出ないので対象外にした。
+部隊の Attribute の Riyu と、部隊を失った上忍の Jotai・Riyu は識別子のコードで、画面には理由の文（hud.md の `Minimap.Shosai.Idou.*`・`Minimap.Shosai.Taiki.*` など）を出す。
+部隊の Mokuhyo と、部隊を失った上忍の Ikisaki は拠点の名前（名前の無い拠点は拠点 ID）で、詳細の2行目の目指す拠点と合流先に入る。
+迎え撃ち（Geigeki）と目的地の差し替え（Sashikae）の理由は文を持たず、今までどおり `Minimap.Shosai.Jotai.Geigeki`・`Minimap.Shosai.Jotai.ShingunTo` で出す。
+`fc71390`・`5172960` のテストの名前と期待する文も、画面に出ないので対象外にした。
+部隊の確認用の印（ButaiService の目印）の文は部隊 ID と兵数だけで、#102 でも変わっていない。
 
 ### 出典の行のずれ
 
@@ -440,21 +512,24 @@ PM判断（2026-10-19 09:45）で仮採用した短い案と、PM判断（2026-1
 変わったファイルのうち表の出典にあるのは `KyotenService.luau:143,144` だけで、変更は266行より後ろなのでずれない。
 「範囲」の表の `src/shared/Config.luau:1652,1664` は、`f0610c7` で Stage 節に11行増えたので、`c4cd587` では1663行と1675行にずれた。
 
-`5277aa6`・`513c0fb`・`3ec2748`・`2787d49`・`3b1f015`・`6632970`・`38641dd`・`40ed1c1`・`6cb9ed4`・`eda2f60` では、出典にある行が次のようにずれた（文言は同じ）。表の出典は `210076b` の時点のまま残す。
+`5277aa6`・`513c0fb`・`3ec2748`・`2787d49`・`3b1f015`・`6632970`・`38641dd`・`40ed1c1`・`6cb9ed4`・`eda2f60`・`5172960` では、出典にある行が次のようにずれた（文言は同じ。`5172960` の列の撃破数だけは、`b58efe7` で文言が替わった）。表の出典は `210076b` の時点のまま残す。
 
-| 出典（`210076b`） | `5277aa6` の行 | `513c0fb` の行 | `3ec2748` の行 | `2787d49` の行 | `3b1f015` の行 | `6632970` の行 | `38641dd` の行 | `40ed1c1` の行 | `6cb9ed4` の行 | `eda2f60` の行 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `HUDController.luau:60`（操作の案内） | 71 | 72 | 72 | 72 | 72 | 72 | 73（保護の表示の大きさの説明が1行増えた） | 73 | 73 | 73 |
-| `HUDController.luau:160`（使用済み） | 174 | 175 | 175 | 175 | 175 | 175 | 176 | 176 | 176 | 176 |
-| `HUDController.luau:246`（体力） | 291 | 292 | 292 | 292 | 292 | 292 | 293 | 293 | 293 | 293 |
-| `HUDController.luau:252`（奥義） | 297 | 298 | 298 | 298 | 298 | 298 | 299 | 299 | 299 | 299 |
-| `HUDController.luau:276`（撃破数） | 322 | 323 | 323 | 323 | 323 | 323 | 324 | 324 | 324 | 324 |
-| `Config.luau:1652,1664`（「範囲」の表） | 1676・1688（Stage 節に足場の検査の数値が13行増えた） | 1676・1688 | 1676・1688 | 1695・1707（`6abb4d9` で GeninKotai 節の型に3行、`2787d49` で LabelSentaku 節の型などに16行増えた） | 1703・1715（Minimap 節の型に8行増えた） | 1703・1715 | 1708・1720（LabelSentaku 節の型に5行増えた） | 1708・1720 | 1709・1721（`a37c59c` で Minimap 節の型に1行増えた） | 1709・1721 |
-| `Stages.luau:73`（`Stage.Test.Name`） | 73 | 73 | 76（`66675f3` で Iga1 の節に3行増えた） | 102（`14f76de` でステージの型に3行と Iga1Haiboku の節に22行、`2787d49` で型の説明に1行増えた） | 102 | 102 | 102 | 102 | 102 | 102 |
-| `Stages.luau:56`（`Stage.Iga1.Name`） | 56 | 56 | 56 | 60（`14f76de` でステージの型に3行、`2787d49` で型の説明に1行増えた） | 60 | 60 | 60 | 60 | 60 | 60 |
-| `Characters.luau:33-36,41-44,53-124`（names.md のクラン・奥義・キャラクターの名前と頭文字の21行） | 同じ | 同じ | 同じ | どれも1行後ろ（`14f76de` で先頭の説明が1行増えた） | `2787d49` と同じ | `2787d49` と同じ | `2787d49` と同じ | `2787d49` と同じ | `2787d49` と同じ | `2787d49` と同じ |
-| `MinimapController.luau:321`（本・糧・孤） | 321 | 321 | 321 | 321 | 400（部隊の状態の描き方と、詳細の作りを足した） | 405（`7316576` で先頭の説明に3行と require に2行増えた） | 405 | 405 | 406（`a37c59c` で先頭の説明が1行増えた） | 406 |
-| `MinimapController.luau:552`（北） | 552 | 552 | 552 | 552 | 968 | 980（さらに詳細を置く関数に7行増えた） | 980 | 980 | 983（さらに見ている味方部隊を決める関数（`chooseChumoku`）の前と中の説明に1行ずつ増えた） | 983 |
+| 出典（`210076b`） | `5277aa6` の行 | `513c0fb` の行 | `3ec2748` の行 | `2787d49` の行 | `3b1f015` の行 | `6632970` の行 | `38641dd` の行 | `40ed1c1` の行 | `6cb9ed4` の行 | `eda2f60` の行 | `5172960` の行 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `HUDController.luau:60`（操作の案内） | 71 | 72 | 72 | 72 | 72 | 72 | 73（保護の表示の大きさの説明が1行増えた） | 73 | 73 | 73 | 97（`b58efe7` で先頭の説明と、左下の枠の寸法の値が増えた） |
+| `HUDController.luau:160`（使用済み） | 174 | 175 | 175 | 175 | 175 | 175 | 176 | 176 | 176 | 176 | 198 |
+| `HUDController.luau:246`（体力） | 291 | 292 | 292 | 292 | 292 | 292 | 293 | 293 | 293 | 293 | 334 |
+| `HUDController.luau:252`（奥義） | 297 | 298 | 298 | 298 | 298 | 298 | 299 | 299 | 299 | 299 | 341 |
+| `HUDController.luau:276`（撃破数） | 322 | 323 | 323 | 323 | 323 | 323 | 324 | 324 | 324 | 324 | 無い（`b58efe7` で `GekihaHyoji.luau:1108` の「撃破」に替わった。下の「直した文言」） |
+| `Config.luau:1652,1664`（「範囲」の表） | 1676・1688（Stage 節に足場の検査の数値が13行増えた） | 1676・1688 | 1676・1688 | 1695・1707（`6abb4d9` で GeninKotai 節の型に3行、`2787d49` で LabelSentaku 節の型などに16行増えた） | 1703・1715（Minimap 節の型に8行増えた） | 1703・1715 | 1708・1720（LabelSentaku 節の型に5行増えた） | 1708・1720 | 1709・1721（`a37c59c` で Minimap 節の型に1行増えた） | 1709・1721 | 1772・1784（`b0367d1` と `67ba100` で Minimap 節の型に7行、`19b5547` で Stage 節の型と値に5行、`11e219d` で Gundan 節の型に11行、`07c4000` で GekihaEnshutsu 節の型に35行、`fc71390` で Hoshin 節の型に5行増えた） |
+| `Stages.luau:73`（`Stage.Test.Name`） | 73 | 73 | 76（`66675f3` で Iga1 の節に3行増えた） | 102（`14f76de` でステージの型に3行と Iga1Haiboku の節に22行、`2787d49` で型の説明に1行増えた） | 102 | 102 | 102 | 102 | 102 | 102 | 102 |
+| `Stages.luau:56`（`Stage.Iga1.Name`） | 56 | 56 | 56 | 60（`14f76de` でステージの型に3行、`2787d49` で型の説明に1行増えた） | 60 | 60 | 60 | 60 | 60 | 60 | 60 |
+| `Characters.luau:33-36,41-44,53-124`（names.md のクラン・奥義・キャラクターの名前と頭文字の21行） | 同じ | 同じ | 同じ | どれも1行後ろ（`14f76de` で先頭の説明が1行増えた） | `2787d49` と同じ | `2787d49` と同じ | `2787d49` と同じ | `2787d49` と同じ | `2787d49` と同じ | `2787d49` と同じ | `2787d49` と同じ |
+| `MinimapController.luau:321`（本・糧・孤） | 321 | 321 | 321 | 321 | 400（部隊の状態の描き方と、詳細の作りを足した） | 405（`7316576` で先頭の説明に3行と require に2行増えた） | 405 | 405 | 406（`a37c59c` で先頭の説明が1行増えた） | 406 | 435（`b0367d1` で先頭の説明と、見ている対象の印と詳細の見出しの値と型などが増えた） |
+| `MinimapController.luau:552`（北） | 552 | 552 | 552 | 552 | 968 | 980（さらに詳細を置く関数に7行増えた） | 980 | 980 | 983（さらに見ている味方部隊を決める関数（`chooseChumoku`）の前と中の説明に1行ずつ増えた） | 983 | 1183（`b0367d1` でさらに見ている対象の輪、部隊を失った上忍と所在と見出しを書く関数、ワールドの印を作る関数などが増え、`67ba100` で見ている味方部隊を決める関数に4行、`5172960` で詳細を書く関数に1行増えた） |
+| `BattleStatusController.luau:71,72`（`BattleStatus.Shiki.*`） | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | 74・75（`19b5547` で先頭の説明が3行増えた） |
+| `BattleStatus.luau:74,76`（`BattleStatus.HeiryokuNone`・`BattleStatus.Heiryoku`） | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | 85・87（`19b5547` で先頭の説明に2行、ソロの初回死亡敗北の文に3行、兵力を出すかの関数に6行増えた） |
+| `ResultMessage.luau:23,24,31,49,56,63,64,76,78`（result.md の9行） | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | 同じ | どれも1行後ろ（`19b5547` で理由の表に `SoloShibo` の1行が増えた） |
 
 `KyotenService.luau:143,144` は、`513c0fb` までは足した行が267行より後ろなのでずれない。
 `66675f3` で151行と152行にずれ、板の文も変わったので、hud.md の出典を直した（下の「直した文言」）。
@@ -532,23 +607,49 @@ PM判断（2026-10-19 09:45）で仮採用した短い案と、PM判断（2026-1
 `eda2f60` で、表の出典にあるファイルを `6cb9ed4` と突き合わせ、`Haichi.luau` のほかは変わっていないことを確かめた。
 6つの画面の表の272行のうち、`6cb9ed4` から出典の行が変わった行は無い。
 
-`66675f3`・`2787d49`・`3b1f015` で足した行と、`513c0fb` の行に直した `Hud.Hogo.*` を出す行は、hud.md・names.md と「範囲」の表では書いた時点の行のまま残し、`6632970`・`38641dd`・`40ed1c1`・`6cb9ed4`・`eda2f60` の行を次にまとめた（文言は同じ）。
+`eda2f60` から `5172960` までに変わったファイルのうち、表の出典にあるのは `HUDController.luau`・`BattleStatusController.luau`・`MinimapController.luau`・`BattleStatus.luau`・`ButaiJotai.luau`・`ResultMessage.luau`・`Saishutsugeki.luau` と、「範囲」の表の `Config.luau` である。
+`HUDController.luau` は、`b58efe7` で先頭の説明と左下の枠の寸法の値が増え、撃破数の部品を `GekihaHyoji.luau` へ移した。
+HUD の3行（`Hud.HealthLabel`・`Hud.OugiLabel`・`Hud.HikeiUsed`）と操作の案内と、`Hud.Hogo.*` を出す行がずれた。
+`Hud.Gekihasu` の「撃破数」（324行）は無くなり、`GekihaHyoji.luau:1108` の「撃破」に替わった（下の「直した文言」）。
+`BattleStatusController.luau` は、`19b5547` で先頭の説明が3行増えたので、士気のゲージの名前の2行（`BattleStatus.Shiki.*`）が3行後ろにずれた。
+`BattleStatus.luau` は、`19b5547` で先頭の説明に2行、ソロの初回死亡敗北の文に3行、兵力を出すかの関数に6行増えたので、兵力の2行（`BattleStatus.HeiryokuNone`・`BattleStatus.Heiryoku`）が11行後ろにずれた。
+`ResultMessage.luau` は、`19b5547` で理由の表に `SoloShibo` の1行が増えたので、23行より後ろを出典にする9行（`Result.Reason.HeiryokuZero`・`Result.Reason.TimeUp`・`Result.Headline.*` の2行・`Result.StageName`・`Result.Makimono`・`Result.Jukurendo`・`Result.WaitingFor`・`Result.WaitingForNoName`）が1行後ろにずれた。
+`MinimapController.luau` は、`b0367d1` で先頭の説明・見ている対象の印と詳細の見出しの値と型・見ている対象の輪・部隊を失った上忍と所在と見出しを書く関数・ワールドの印を作る関数などが増え、`67ba100` で見ている味方部隊を決める関数に4行、`5172960` で部隊の詳細を書く関数に1行（目指す拠点の Mokuhyo を読む行）増えた。
+ミニマップの字の4行（`Minimap.Honjin`・`Minimap.Hyoroko`・`Minimap.Koritsu`・`Minimap.North`）と、詳細の16行を出す行、「範囲」の表の記号だけの印がずれた。
+`ButaiJotai.luau` は、`b0367d1` で先頭の説明・詳細の型・理由の文の表（`RIYU`・`IDOU_RIYU`）・理由の文を引く関数・2行目の書き方が増え、部隊を失った上忍の詳細の関数を末尾に足した。
+`5172960` で、理由の文の表を動きの理由と待つ理由の表（`IDOU`・`TAIKI`）に替え、理由の文を引く関数を消し、2行目の書き方を書き換えた。
+詳細の17行（`Minimap.Shosai.*`）と「範囲」の表の部隊 ID が、24〜57行後ろにずれた。
+このうち `Minimap.Shosai.Jotai.Shingun`（159行）と `Minimap.Shosai.Jotai.Taiki`（167行）は、理由の文を引くように行を書き換えた（「進軍」「待機」の文言は同じ）。
+`Minimap.Shosai.Jotai.ShingunTo` と `Minimap.Shosai.Jotai.Geigeki` の161行は、`5172960` で進軍の216行と迎撃の208行に分かれた（文言は同じ）。
+`Saishutsugeki.luau` は、`19b5547` で先頭の説明に2行、ソロの初回死亡敗北の Attribute の名前に4行、出現し直しの手順（`fukki`）とその型と説明に8行増えたので、`Hud.Hogo.*` の2行が14行後ろにずれた。
+「範囲」の表の出典にある `Config.luau` は、`b0367d1` と `67ba100` で Minimap 節の型に7行、`19b5547` で Stage 節の型と値に5行、`11e219d` で Gundan 節の型に11行、`07c4000` で GekihaEnshutsu 節の型に35行、`fc71390` で Hoshin 節の型に5行増えたので、1772行と1784行にずれた。
+`Minimap.luau`・`TouchLayout.luau`・`Shohai.luau`・`RemoteSchema.luau`・`Hoshin.luau`・`Kosen.luau`・`MinimapService.luau`・`PlayerService.luau`・`SaishutsugekiService.luau`・`ShohaiService.luau`・`ButaiService.luau`・`HoshinService.luau`・`JoninService.luau` とテストは、表の出典には無い。
+`b0367d1` から `5172960` までに足した `Minimap.luau`・`GekihaEnshutsu.luau`・`GekihaHyoji.luau`・`ButaiJotai.luau` の行は、足した行として書いた（上の「拾った commit」と下の「足した文言」）。
+`5172960` で、全行の出典の行を突き合わせて確かめた。
+6つの画面の表の272行のうち、`eda2f60` から出典の行が変わったのは39行（HUD の3行、`Hud.Hogo.*` の2行、戦況の4行、ミニマップの字の4行、詳細の17行、リザルトの9行）で、ほかに文言と出典を直した `Hud.Gekihasu` がある。
+詳細の16行は、出典の `ButaiJotai.luau` の行と、「出すのは」に書いた `MinimapController.luau` の行のどちらもずれた。
 
-| 出典（書いた時点） | `6632970` の行 | `38641dd` の行 | `40ed1c1` の行 | `6cb9ed4` の行 | `eda2f60` の行 |
-|---|---|---|---|---|---|
-| `LabelSentaku.luau:117,118`（`Label.Kyoten.Detail.*` の軍の名前。`2787d49`） | 118・119（`f666517` で先頭の説明が1行増えた） | 156・157（先頭の説明に11行、固定札の型に18行、固定札の Attribute の名前に9行増えた） | 160・161（`e3c1abe` で先頭の説明に1行、固定札の Attribute の名前と値と説明に3行増えた） | 160・161 | 160・161 |
-| `LabelSentaku.luau:383,385`（`Label.Kyoten.Detail.*` の耐久と孤立。`2787d49`） | 384・386 | 509・511（さらに固定札の選び方の関数に87行増えた） | 522・524（さらに固定札を出すかの判定と、省スペース版の形にするかの関数に9行増えた） | 522・524 | 522・524 |
-| `LabelSentaku.luau:125,126`（`Label.Rakuseki.*`・`Label.Daikakei.*`。`2787d49`） | 126・127 | 164・165 | 168・169 | 168・169 | 168・169 |
-| `LabelSentaku.luau:381,397`（「範囲」の表の名札の ID の表示。`2787d49`） | 382・398 | 507・523 | 520・536 | 520・536 | 520・536 |
-| `MinimapController.luau:798,801,805,810,811`（`Minimap.Shosai.*` を出す行。`3b1f015`） | 803・806・810・815・816（`7316576` で先頭の説明に3行と require に2行増えた） | 803・806・810・815・816 | 803・806・810・815・816 | 806・809・813・818・819（`a37c59c` で先頭の説明に1行と、見ている味方部隊を決める関数の前と中の説明に1行ずつ増えた） | 806・809・813・818・819 |
-| `MinimapController.luau:496`（「範囲」の表の記号だけの印。`3b1f015`） | 501 | 501 | 501 | 502（`a37c59c` で先頭の説明が1行増えた） | 502 |
-| `HUDController.luau:491,274`（`Hud.Hogo.Time`・`Hud.Hogo.Kaijo` を出す行。`513c0fb`） | 491・274 | 492・275（保護の表示の大きさの説明が1行増えた） | 492・275 | 492・275 | 492・275 |
-| `Haichi.luau:121-128`（names.md の `Kyoten.Iga1.*.Name`。`3ec2748`） | 121〜128 | 121〜128 | 121〜128 | 122〜129（`6cb9ed4` で伊賀第1ステージの仮版の構成の説明が1行増えた） | 122〜129 |
+`66675f3`・`2787d49`・`3b1f015` で足した行と、`513c0fb` の行に直した `Hud.Hogo.*` の行（出典と出すのは）は、hud.md・names.md と「範囲」の表では書いた時点の行のまま残し、`6632970`・`38641dd`・`40ed1c1`・`6cb9ed4`・`eda2f60`・`5172960` の行を次にまとめた（文言は同じ）。
+
+| 出典（書いた時点） | `6632970` の行 | `38641dd` の行 | `40ed1c1` の行 | `6cb9ed4` の行 | `eda2f60` の行 | `5172960` の行 |
+|---|---|---|---|---|---|---|
+| `LabelSentaku.luau:117,118`（`Label.Kyoten.Detail.*` の軍の名前。`2787d49`） | 118・119（`f666517` で先頭の説明が1行増えた） | 156・157（先頭の説明に11行、固定札の型に18行、固定札の Attribute の名前に9行増えた） | 160・161（`e3c1abe` で先頭の説明に1行、固定札の Attribute の名前と値と説明に3行増えた） | 160・161 | 160・161 | 160・161 |
+| `LabelSentaku.luau:383,385`（`Label.Kyoten.Detail.*` の耐久と孤立。`2787d49`） | 384・386 | 509・511（さらに固定札の選び方の関数に87行増えた） | 522・524（さらに固定札を出すかの判定と、省スペース版の形にするかの関数に9行増えた） | 522・524 | 522・524 | 522・524 |
+| `LabelSentaku.luau:125,126`（`Label.Rakuseki.*`・`Label.Daikakei.*`。`2787d49`） | 126・127 | 164・165 | 168・169 | 168・169 | 168・169 | 168・169 |
+| `LabelSentaku.luau:381,397`（「範囲」の表の名札の ID の表示。`2787d49`） | 382・398 | 507・523 | 520・536 | 520・536 | 520・536 | 520・536 |
+| `ButaiJotai.luau:78,79,138,140,142,155,159,161,163,165,167,172,178,182,195,201,203`（`Minimap.Shosai.*` の17行。`3b1f015`） | 同じ | 同じ | 同じ | 同じ | 同じ | 102・103・186・188・190・204・216・208と216・218・220・223・228・234・238・251・257・259（`b0367d1` で先頭の説明・詳細の型・理由の文の表・理由の文を引く関数・2行目の書き方が増え、`5172960` で理由の文の表を `IDOU`・`TAIKI` に替えて2行目の書き方を書き換えた。161行の迎撃と進軍は208行と216行に分かれ、159行と167行は書き換えた行の216行と223行にある） |
+| `ButaiJotai.luau:144`（「範囲」の表の部隊 ID。`3b1f015`） | 同じ | 同じ | 同じ | 同じ | 同じ | 192 |
+| `MinimapController.luau:798,801,805,810,811`（`Minimap.Shosai.*` を出す行。`3b1f015`） | 803・806・810・815・816（`7316576` で先頭の説明に3行と require に2行増えた） | 803・806・810・815・816 | 803・806・810・815・816 | 806・809・813・818・819（`a37c59c` で先頭の説明に1行と、見ている味方部隊を決める関数の前と中の説明に1行ずつ増えた） | 806・809・813・818・819 | 880・883・887・889・890（`b0367d1` で詳細の行を書く関数（`writeShosai`）にまとめて見出しの行を足し、`67ba100` で見ている味方部隊を決める関数に4行増えた） |
+| `MinimapController.luau:496`（「範囲」の表の記号だけの印。`3b1f015`） | 501 | 501 | 501 | 502（`a37c59c` で先頭の説明が1行増えた） | 502 | 559（`b0367d1` で先頭の説明と、見ている対象の印と詳細の見出しの値と型などが増えた） |
+| `Saishutsugeki.luau:777,769`（`Hud.Hogo.Time`・`Hud.Hogo.Kaijo`。`513c0fb`） | 777・769 | 777・769 | 777・769 | 777・769 | 777・769 | 791・783（`19b5547` で先頭の説明に2行、ソロの初回死亡敗北の Attribute の名前に4行、出現し直しの手順（`fukki`）とその型と説明に8行増えた） |
+| `HUDController.luau:491,274`（`Hud.Hogo.Time`・`Hud.Hogo.Kaijo` を出す行。`513c0fb`） | 491・274 | 492・275（保護の表示の大きさの説明が1行増えた） | 492・275 | 492・275 | 492・275 | 502・307（`b58efe7` で先頭の説明と左下の枠の寸法の値が増え、撃破数の部品を `GekihaHyoji.luau` へ移した） |
+| `Haichi.luau:121-128`（names.md の `Kyoten.Iga1.*.Name`。`3ec2748`） | 121〜128 | 121〜128 | 121〜128 | 122〜129（`6cb9ed4` で伊賀第1ステージの仮版の構成の説明が1行増えた） | 122〜129 | 122〜129 |
 
 `5277aa6` で足した2行は、`513c0fb` で出典の行がずれたので、hud.md の出典を `513c0fb` の行に直した。
 `3ec2748`・`2787d49`・`3b1f015`・`6632970` でも同じ行にある。
 `38641dd` では、出典の `Saishutsugeki.luau` の行は同じで、「出すのは」に書いた `HUDController.luau` の行が1行後ろにずれた（上の表）。
 `40ed1c1`・`6cb9ed4`・`eda2f60` でも、どちらも `38641dd` と同じ行にある。
+`5172960` では、出典の `Saishutsugeki.luau` の行が `19b5547` で14行後ろに、「出すのは」の `HUDController.luau` の行が `b58efe7` で10行と32行後ろにずれた（上の表）。
 
 | ID（仮） | `5277aa6` の出典 | `513c0fb` の出典 |
 |---|---|---|
@@ -585,6 +686,32 @@ glossary.md の秘計の表に、仮採用でない訳案として足した。
 足す部分（「  敵兵 {aiteHeisu}」「 低下」）は、`Label.Kyoten.Detail.*` の孤立と同じく行の中に書いた。
 交戦・守備・伏兵部隊は glossary.md に無かったので、訳案として足した（交戦は Engagement、守備は Garrison、伏兵部隊は Ambush Unit）。
 
+#119 のミニマップの詳細の見出しと所在、部隊を失った上忍の詳細、待機と移動の理由の文は、`b0367d1` と `5172960` の文で、[hud.md](hud.md) の「見ている味方部隊の詳細」の表に26行を足した。
+出典は `5172960` の時点の行である（`Minimap.luau` と `MinimapController.luau` は `b0367d1` では18行と4行前）。
+見出しの2行（`Minimap.Shosai.Midashi.*`）は `MinimapController.luau` に、所在の2行（`Minimap.Shosai.Shozai.*`）は共有のモジュール `Minimap.luau` に、ほかの22行は `ButaiJotai.luau` にある。
+見出しは所在の有無で、2行目は理由と目指す拠点の有無で文の形が変わるので、形ごとに行を分けた（上の「英訳案の書き方」の、連結で組む文は文ごと1つの Key）。
+`b0367d1` で足した理由の文（`ButaiJotai.RIYU` の帰還・合流・撤退・兵站をつなぎ直す・帰り道を開く・守備・交戦の順番待ち・潜伏中・防備・帰り道なし）は、`b58efe7` まではサーバーが理由を書かないので画面に出ず、`dd6b51b` から一部（帰還・守備など、コードが同じもの）が出るようになり、`5172960` で無くなった。
+`5172960` で、#102 の理由のコードに合わせた動きの理由（`ButaiJotai.IDOU`。攻略・救援・帰還・再接続・撤退・突破・合流）と待つ理由（`ButaiJotai.TAIKI`。守備・交戦の順番待ち・潜伏中・戦力不足・帰り道なし・行き先が危険・停止中）と、部隊を失った上忍の「挑発に乗った」に替わったので、表には `5172960` の文を入れた（`Minimap.Shosai.Idou.*`・`Minimap.Shosai.Taiki.*`・`Minimap.Shosai.Jotai.Chohatsu`）。
+理由の文の ID（仮）は、`ButaiJotai.IDOU`・`ButaiJotai.TAIKI` の理由のコードを Key に借りた。
+理由は #102 の `dd6b51b` からサーバーが書くので、`5172960` では画面に出る（撤退と突破は敵軍の部隊だけが使うので、今の味方部隊の詳細には出ない）。
+交戦の順番待ちと潜伏中は、前からある `Minimap.Shosai.Jotai.TaikiJunban`・`Minimap.Shosai.Jotai.TaikiSenpuku` の括弧の中と同じ文なので、同じ訳にした。
+救援は glossary.md の Relief、守備は Garrison、兵数は Troops、挑発は秘計の名前の Taunt にそろえた。
+攻略・帰還・再接続・合流・戦力不足などの理由と注目中は、`CONTEXT.md` に見出しの用語として無いので（攻略は方針の説明の中にある）、glossary.md には足していない（注目中は、hud.md の「見ている味方部隊の詳細」の「見ている」にそろえて Watching にした）。
+
+#109 のソロの初回死亡敗北の文は、`19b5547` で [hud.md](hud.md) の「画面上部の戦況」の表（`BattleStatus.SoloShibo`）と、[result.md](result.md) の「勝敗と理由」の表（`Result.Reason.SoloShibo`）に足した。
+出典は `5172960` の時点の行である（`19b5547` と同じ行）。
+倒れるは秘計の知らせの `HikeiNotice.Failure.Down`（Can't use while down）の down に、敗北はリザルトの見出しの Defeat にそろえた。
+戦況の文は、兵力（Reserves）と混ぜないよう、日本語と同じく兵力の語を含めない。
+ソロは `CONTEXT.md` の用語だが、画面に語として出ないので glossary.md には足していない。
+
+#182 の撃破の演出の文は、`07c4000` で共有のモジュール `GekihaEnshutsu.luau` に足され、`b58efe7` の `GekihaHyoji.luau` から画面に出る。
+[hud.md](hud.md) の「画面下部の HUD」の下に「撃破の表示」の節を作り、連続撃破の札と節目の大見出しの3行を足した。
+出典は `5172960` の時点の行である（`b58efe7` と同じ行。`GekihaEnshutsu.luau` は `07c4000` とも同じ行）。
+1000 ごとの節目は日本語を漢数字で書くので、100 ごと・500 ごとの文（`Hud.Gekiha.Fushime`）と行を分けた（`Hud.Gekiha.FushimeSen`）。
+英語は漢数字を使わず、どちらも数字で {value} KOs と書く。
+連続撃破は glossary.md に無かったので、撃破の KOs にそろえて KO Streak として足した（訳案）。
+加算のまとまりの「+{N}」は数なので訳さず、「範囲」の表の数と時間に入れた。
+
 ### 直した文言
 
 `Senjo.KyotenBan`（拠点の板）は、`66675f3` で `{kyoten}` に拠点の名前（無ければ拠点 ID）を入れた。
@@ -614,6 +741,16 @@ hud.md の画面・差込変数・出典・備考を直した。
 | `Minimap.Shosai.ButaiName.Fukuhei` | 伏兵隊 | 伏兵部隊 |
 | `Minimap.Shosai.ButaiName.Shubi` | {kyoten}守備隊 | {kyoten}の守備 |
 
+HUD の撃破数の見出し（hud.md の `Hud.Gekihasu`）は、`b58efe7`（#182）で撃破の表示を `GekihaHyoji.luau` に作り直したときに、「撃破数」から「撃破」に変わった。
+見出しは数の右（タッチの配置では数の左）に、20px の太字で小さく出す。
+hud.md の画面・日本語・出典・備考を直した。
+英訳案は glossary.md の撃破・撃破数の KOs のまま変わらないので、状態は訳案のままにした。
+欄は 240px の枠の上の見出しから 44px の「撃破」の欄になり、英語は約43px でぎりぎりの見込みになった（上の「はみ出しの推定と対処案」）。
+
+| ID（仮） | `eda2f60` の日本語と出典 | `5172960` の日本語と出典 |
+|---|---|---|
+| `Hud.Gekihasu` | 撃破数（`HUDController.luau:324`） | 撃破（`GekihaHyoji.luau:1108`） |
+
 ### 消した文言
 
 `2787d49`（#180）で、次の3行の文言が画面に出なくなったので、hud.md から消した。
@@ -626,9 +763,11 @@ hud.md の画面・差込変数・出典・備考を直した。
 | `Senjo.RakusekiChiten` | 落石 {mejirushi} | Rockfall {mejirushi} | 文をコードから消し、名札（`Label.Rakuseki.*`）に替わった。目印の名前（`R1` など）は、窓口の `ShowLabelId` を入れた人の名札にだけ添える（「範囲」の名札の ID の表示） |
 | `Senjo.DaikakeiChiiki` | 大火計 {mejirushi} | Great Fire {mejirushi} | 文をコードから消し、名札（`Label.Daikakei.*`）に替わった。目印の名前（`D1` など）の扱いは `Senjo.RakusekiChiten` と同じ |
 
+`b58efe7`（#182）で `HUDController.luau` の「撃破数」は無くなったが、同じ見出しが `GekihaHyoji.luau` の「撃破」に替わったので、行を消さずに直した（上の「直した文言」）。
+
 ### 出る場面が変わった文言
 
-`66675f3`（下の表の上の4つ）と、`14f76de`・`2787d49`・`3b1f015`（その次の4つ）、`f666517`・`7316576`・`38641dd`（その次の3つ）、`f49ac82`・`e3c1abe`（その次の2つ）、`b0107c5`・`a37c59c`・`6cb9ed4`（その次の3つ）、`eda2f60`（下の1つ）で、文言は変えずに出る場面が変わったものがある。
+`66675f3`（下の表の上の4つ）と、`14f76de`・`2787d49`・`3b1f015`（その次の4つ）、`f666517`・`7316576`・`38641dd`（その次の3つ）、`f49ac82`・`e3c1abe`（その次の2つ）、`b0107c5`・`a37c59c`・`6cb9ed4`（その次の3つ）、`eda2f60`（その次の1つ）、`b0367d1`・`67ba100`・`19b5547`・`dd6b51b`（下の8つ）で、文言は変えずに出る場面が変わったものがある。
 表の行は文言がコードにある限り残し、英訳案も変えていない。
 
 | 文言 | 変わったこと |
@@ -650,6 +789,14 @@ hud.md の画面・差込変数・出典・備考を直した。
 | 見ている味方部隊の詳細（hud.md の `Minimap.Shosai.*`） | `a37c59c` から、詳細を出す部隊の選び方が変わった。カメラの向きの先の味方部隊を、カメラの位置でなく自分のキャラクターの位置から測って選び、キャラクターから 15 スタッド（`Config.luau` の Minimap 節の ChumokuMinDistance。仮の値）以内の部隊は向きでは選ばない（#119 の PM判断 2026-10-20 朝）。キャラクターのそばの部隊（拠点の守備の `Minimap.Shosai.ButaiName.Shubi` など）より、向いた先の遠くの部隊の詳細が出る。まだ選んでいないときと選んだ部隊がいなくなったときは、そばの部隊も含めて一番近い部隊の詳細を出す。詳細の文と、詳細を出す画面は変わらない |
 | 敵軍の秘計で出る文言（hud.md の秘計の知らせの `HikeiNotice.Hatsudo`・`HikeiNotice.Uchikeshi`・`HikeiNotice.Kigengire` と見出しの秘計の名前（hikei-tokugi.md の `Hikei.*.Name`）、`{user}` に入る試験の首領と上忍1・2の名前（names.md の `Character.Shiken*`）、hud.md の `Senjo.Hyoroko`・`Senjo.Doyo`・`Minimap.Hyoroko`・`Minimap.Shosai.ButaiName.Fukuhei`） | `6cb9ed4` から、伊賀1・敗北確認でも出る。この設定だけ、敵軍の試験の上忍1（挑発・落石）・試験の上忍2（兵糧庫・爆破罠）・試験の首領（鬼神化・大喝・伏兵）が秘計を持ち込む（#135 の PM判断 2026-10-20 朝。正式な配役と持ち込みではない）。知らせは発動・打ち消し・期限切れで出撃メンバー全員に出し、敵軍の大喝でプレイヤーの鬼神化が打ち消されたときも出る。兵糧庫の札と字は敵軍の兵糧庫にも出し、動揺は敵軍の大喝を受けたプレイヤーの頭上に出す。奇襲した敵軍の伏兵部隊は、交戦する味方部隊の詳細の相手（`Minimap.Shosai.Jotai.Kosen` の `{aite}`）に伏兵部隊として入る。敵軍の伏兵部隊と爆破罠の札（`Senjo.Fukuhei`・`Senjo.Bakuhawana`）は出さない。前に敵軍が秘計を持ち込むのは試験用ステージだけで（窓口の `SetHikeiMochikomi` で入れたときを除く）、通常の伊賀1の敵軍は今も持ち込まない |
 | 敵軍の鬼神化と大喝で出る文言（hud.md の秘計の知らせの `HikeiNotice.Hatsudo`・`HikeiNotice.Uchikeshi`・`HikeiNotice.Kigengire` と見出しの秘計の名前（hikei-tokugi.md の `Hikei.Kishinka.Name`・`Hikei.Daikatsu.Name`）、`{user}` に入る試験の首領と上忍1・2の名前（names.md の `Character.Shiken*`）、hud.md の `Senjo.Doyo`） | `eda2f60` から、試験用ステージの敵軍の持ち込みも伊賀1・敗北確認と同じ割り当てになった（試験の上忍1は挑発・落石、試験の上忍2は兵糧庫・爆破罠、試験の首領は鬼神化・大喝・伏兵。#135 の PM判断 2026-10-20 11:45）。前は試験の上忍1も鬼神化を、試験の上忍2も大喝を持ち、試験の首領と重なっていた。試験用ステージでも、敵軍の鬼神化と大喝の知らせ（発動・期限切れと、プレイヤーの大喝で敵軍の鬼神化が打ち消されたとき）の `{user}` に入るのは試験の首領だけになった。試験の上忍1は率いる部隊（Teki1）が交戦しても鬼神化せず、試験の上忍2は鬼神化したプレイヤーが近づいても大喝を使わない。敵軍の大喝でプレイヤーの鬼神化が打ち消されたときの知らせと、プレイヤーの頭上の動揺は、試験の首領の大喝でだけ出る。敵軍の鬼神化と大喝は、どちらも1戦に1回までになった（前は2人が1回ずつ使えた）。敵軍が持ち込む秘計は9枚から7枚になり、7種は変わらない。挑発・落石・兵糧庫・爆破罠・伏兵の持ち主と、秘計を使う条件・敵軍全体の使用間隔・効果の数値・知らせの文は変わらない。通常の伊賀1の敵軍は今も持ち込まない |
+| 見ている味方部隊の詳細（hud.md の `Minimap.Shosai.*`） | `b0367d1` から、PC では4行の上に見出しの行（`Minimap.Shosai.Midashi.*`）を足し、詳細を 200×76px から 200×92px にした。詳細を置けない PC の窓の高さの境は、どの幅でも 16 ピクセル上がった（秘計を持ち込んでいれば幅 694 ピクセル以上の窓で 536 から 552、持ち込んでいなければ幅 1074 ピクセル以上の窓で 468 から 484。`eda2f60` と `5172960` の `TouchLayout.pcButaiShosaiOf` を、幅 400〜2000 ピクセルで1ピクセルごとに Lune で比べた）。タッチの配置では見出しの行を出さず、詳細は 200×76px のまま、1行目の部隊名の頭に「◆ 」を付ける（部隊名が約18px 長くなる）。部隊を失って生き残った味方の上忍も見ている対象の候補にし、選んだときは上忍の詳細（1行目の上忍の名前と、`Minimap.Shosai.Jotai.TaikiButaiNashi` など）を出す |
+| 上忍の名前（names.md の `Character.*.Name`） | `b0367d1` から、部隊を失って生き残った味方の上忍の詳細の1行目にも、そのまま出す（「の部隊」を付けない。タッチの配置では頭に「◆ 」を付ける）。試験用ステージ・伊賀第1ステージの仮版・伊賀1・敗北確認の味方軍の上忍は、どれも試験の上忍3である |
+| 拠点の名前（names.md の `Kyoten.*.Name`） | `b0367d1` から、PC のミニマップの詳細の見出しの所在（hud.md の `Minimap.Shosai.Midashi.Shozai`）にも入る。拠点の範囲の中ならその拠点の名前だけを、外なら `Minimap.Shosai.Shozai.Chikaku`・`Minimap.Shosai.Shozai.Aida` の中に入れる。`5172960` から、詳細の2行目の目指す拠点と合流先（`Minimap.Shosai.Jotai.IdouTo`・`Minimap.Shosai.Jotai.BobiAt`）にも入る。名前の無い試験用ステージの拠点は、拠点 ID の識別子を出す |
+| 見ている味方部隊の詳細（hud.md の `Minimap.Shosai.*`） | `67ba100` から、キャラクターから 15 スタッド以内のそばの部隊のうち、倒れていない上忍に率いられた部隊と部隊を失った上忍だけは、画面の中央（カメラの向きから 6 度以内。キャラクターから 3 スタッド以内は除く）に 1.2 秒続けて捉えたら選ぶ（`Config.luau` の Minimap 節の ChumokuNearAngle・ChumokuNearMin・ChumokuNearDelay。#119 の PM判断 2026-10-20 18:29 の仮の値）。守備などの上忍のいない部隊は、そばなら今までどおり向きでは選ばない。詳細の文と、詳細を出す画面は変わらない |
+| 兵力の表示（hud.md の `BattleStatus.Heiryoku`・`BattleStatus.HeiryokuNone`） | `19b5547` から、ソロ（1人で出撃した戦い）でソロの初回死亡敗北が効いている出撃では出さず、同じ場所に `BattleStatus.SoloShibo` を出す。効くかは出撃したときの人数と、`Config.luau` の Stage 節の SoloShiboHaiboku（今は true）と窓口の `SetSoloShibo` で決める（#109 の PM判断 2026-10-20 の仮採用）。2人以上で出撃したパーティーは今までどおり |
+| 兵力が尽きた（result.md の `Result.Reason.HeiryokuZero`） | `19b5547` から、ソロの初回死亡敗北が効いている出撃では兵力が無いので出ない。戦闘中に倒れたら、その場で `Result.Reason.SoloShibo` の負けになる。倒れた知らせより先に勝ちの判定が動いても、倒れた体があれば負けを先にする |
+| 再出撃の保護の表示（hud.md の `Hud.Hogo.*`） | `19b5547` から、ソロの初回死亡敗北が効いている出撃では、戦闘中に再出撃しないので出ない |
+| 進軍と待機の2行目（hud.md の `Minimap.Shosai.Jotai.Shingun`・`Minimap.Shosai.Jotai.ShingunTo`・`Minimap.Shosai.Jotai.Taiki`） | `dd6b51b`（#102）から、サーバーが部隊の待つか動く理由（Riyu）と判断が目指す拠点（Mokuhyo）を書くので、`5172960` の詳細では、理由のある進軍と待機を `Minimap.Shosai.Jotai.IdouTo`・`Minimap.Shosai.Jotai.TaikiRiyu` で出す。`Minimap.Shosai.Jotai.Shingun`・`Minimap.Shosai.Jotai.ShingunTo` は目的地の差し替え（Sashikae）と理由の無い進軍だけに、`Minimap.Shosai.Jotai.Taiki` は理由の無い待機だけに出る。拠点の守備の部隊は、目的地が無ければ「待機（守備）」になる。迎え撃ち（`Minimap.Shosai.Jotai.Geigeki`）と交戦の順番待ち・潜伏中の待機は変わらない |
 
 ## 追従の決まり
 
@@ -691,8 +838,13 @@ LocalizationTable と表示の切り替えは、この下書きとは別の作�
 | #179 | 伊賀第1ステージの仮版（拠点の名前を `66675f3` で足した） |
 | #134 | 伊賀第1ステージの通しプレイの検証（伊賀1・敗北確認のステージの名前と試験の上忍4・5を `14f76de` で足した） |
 | #180 | 伊賀第1ステージの拠点と秘計の地点の名札（`2787d49` で拠点の板の文と仮の目印の文に替わり、`f666517` で置く順が変わり、`38641dd` で中にいる拠点の固定札にも、`e3c1abe` で省スペース版の固定札にも同じ文を出すようになり、`b0107c5` でタッチの配置の固定札の置き場所が変わった） |
-| #119 | ミニマップの兵站線・支配エリア・部隊・上忍（見ている味方部隊の詳細を `3b1f015` で足し、部隊名を `87339fe` で直し、詳細を出す部隊の選び方を `a37c59c` で変えた） |
+| #119 | ミニマップの兵站線・支配エリア・部隊・上忍（見ている味方部隊の詳細を `3b1f015` で足し、部隊名を `87339fe` で直し、詳細を出す部隊の選び方を `a37c59c` で変え、`b0367d1` で見出し・所在・部隊を失った上忍の詳細・待機と移動の理由を足し、`67ba100` でそばの上忍を選べるようにし、`5172960` で理由の文を #102 の理由のコードに合わせた） |
 | #135 | 伊賀第1ステージの敵の秘計の持ち込み（`6cb9ed4` で伊賀1・敗北確認の敵軍だけに持ち込ませ、敵軍の秘計の知らせなどの出る場面が増え、`eda2f60` で試験用ステージの敵軍の持ち込みも同じ割り当てにした） |
+| #102 | 上忍が部隊を率いて拠点を攻め守る AI（`dd6b51b` から、部隊と部隊を失った上忍の待つか動く理由をサーバーが書き、ミニマップの詳細の理由の文が出るようになった） |
+| #109 | 勝敗の判定（`19b5547` で、ソロの戦況の「倒れたら敗北」とリザルトの理由「力尽きた」を足した） |
+| #182 | 撃破の演出と戦闘の HUD の意匠（`07c4000` で連続撃破と節目の文を足し、`b58efe7` でそれを画面に出し、撃破の見出しを「撃破」に直した） |
+| #178 | 左下の HUD の余白（`b58efe7` で、体力と奥義の見出しの欄が 40px に狭まった） |
+| #181 | 軍団別の兵力と再編（`11e219d` の帳簿はゲームにつながず、画面に出る文言は無い） |
 | #14 | 台本と台詞の確定 |
 | #163 | 一般公開（開発確認用の欄を外す） |
 | [ADR 0005](../adr/0005-romaji-identifiers-for-domain-terms.md) | ドメイン用語の識別子はローマ字 |

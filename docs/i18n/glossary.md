@@ -5,6 +5,7 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 同じ日の PM判断（対訳差分）で、再出撃と再出撃の保護の訳も仮採用した。
 `2787d49`（#180）で名札に出るようになった落石地点と大火計地域は、仮採用でない訳案として足した。
 `3b1f015`（#119）でミニマップの部隊の詳細に出るようになった交戦・守備・伏兵部隊も、同じく訳案として足した。
+`b58efe7`（#182）で HUD の連続撃破の札に出るようになった連続撃破も、同じく訳案として足した。
 PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮採用した（ミニマップの札・名札の2行目・伊賀1・敗北確認の名前。README の「はみ出しの推定と対処案」）。
 この表の用語の訳（交戦の Engagement など）と状態は変えず、交戦の英訳案の括弧の中（交戦終了の札）と、軍・交戦・孤立の備考を直した。
 仮採用は確定ではない。
@@ -131,8 +132,9 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 | 通常攻撃 | `Attack` | Attack | attack | 訳案 |  | タッチのボタンも Attack |
 | チャージ攻撃 | `ChargeKogeki` | Charge Attack | charge attack | 訳案 |  | タッチのボタンは Charge |
 | ガード | `Guard` | Guard | guard | 訳案 |  |  |
-| 奥義 | `Ougi` | Ougi | Ougi | 仮採用（PM判断 2026-10-18） | Secret Art | Musou は Avoid にある、Secret Art は HUD の 48px とタッチの 94px に収まらない |
-| 撃破・撃破数 | `Gekiha`・`Gekihasu` | KOs | KOs | 仮採用（PM判断 2026-10-18） | Defeats | 系統の見出しの「撃破で上がる」も KOs、KO数は Avoid（日本語の用語として）、ADR 0005 で識別子の `KOs` を `Gekihasu` に改めた（表示名の KOs とは別）、勝敗の理由の「討ち取る・討たれる」は defeat |
+| 奥義 | `Ougi` | Ougi | Ougi | 仮採用（PM判断 2026-10-18） | Secret Art | Musou は Avoid にある、Secret Art は HUD の 40px（`b58efe7` の前は 48px）とタッチの 94px に収まらない、Ougi も HUD の 40px では約43px で超える見込み（hud.md の `Hud.OugiLabel`） |
+| 撃破・撃破数 | `Gekiha`・`Gekihasu` | KOs | KOs | 仮採用（PM判断 2026-10-18） | Defeats | 系統の見出しの「撃破で上がる」も KOs、KO数は Avoid（日本語の用語として）、ADR 0005 で識別子の `KOs` を `Gekihasu` に改めた（表示名の KOs とは別）、勝敗の理由の「討ち取る・討たれる」は defeat、HUD の撃破の表示の見出し「撃破」（hud.md の `Hud.Gekihasu`。`b58efe7` で「撃破数」から直した）と節目の大見出しの「{value}撃破」も KOs |
+| 連続撃破 | `Renzoku` | KO Streak | KO streak | 訳案 |  | 連続撃破の札（hud.md の `Hud.Gekiha.Renzoku`。`b58efe7`）、撃破の KOs にそろえた、画面に勢いとして出すだけでダメージ・報酬には使わない、コンボ・ヒット数・CHAIN・キルストリークは Avoid（日本語の用語として） |
 | 制圧数 | `Seiatsusu` | Captures | captures | 訳案 |  |  |
 
 ## 秘計

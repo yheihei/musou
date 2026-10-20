@@ -2,12 +2,14 @@
 
 ステージの決着の後のリザルト画面（`ResultController.luau`・`ResultMessage.luau`）の文。
 キャラクター・秘計・ステージの名前は [names.md](names.md) と [hikei-tokugi.md](hikei-tokugi.md) にある。
-出典の行は `210076b` の時点のもの。
+出典の行は `210076b` の時点のもの（`19b5547` で足した `Result.Reason.SoloShibo` は `5172960` の時点のもの。ずれた行は README の「差分の追跡」）。
 列と状態の意味は [README](README.md) にある。
 
 ## 勝敗と理由
 
 表に無い理由は、理由の ID をそのまま出す（`ResultMessage.reasonOf`）。
+#109 の `19b5547` から、ソロ（1人で出撃した戦い）でソロの初回死亡敗北が効いている出撃では、戦闘中に倒れたらその場で負け（`Result.Reason.SoloShibo`）になる。
+その出撃には兵力が無いので、`Result.Reason.HeiryokuZero` は出ない（README の「出る場面が変わった文言」）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -17,6 +19,7 @@
 | `Result.Reason.TekigunHonjinSeiatsu` | 勝敗の理由 | 敵軍の本陣を制圧した | Captured the enemy main camp | なし | `src/shared/ResultMessage.luau:20` | 訳案 |  |
 | `Result.Reason.MikatagunHonjinKanraku` | 勝敗の理由 | 味方軍の本陣が陥落した | Our main camp has fallen | なし | `src/shared/ResultMessage.luau:21` | 訳案 |  |
 | `Result.Reason.MikatagunShuryoGekiha` | 勝敗の理由 | 味方軍の首領が討たれた | Our commander was defeated | なし | `src/shared/ResultMessage.luau:22` | 訳案 | 用語 首領 |
+| `Result.Reason.SoloShibo` | 勝敗の理由 | 力尽きた | You went down | なし | `src/shared/ResultMessage.luau:23` | 訳案 | ソロの戦いで戦闘中に倒れたときの負け、倒れるは秘計の知らせの down（`HikeiNotice.Failure.Down`）と戦況の `BattleStatus.SoloShibo` にそろえた |
 | `Result.Reason.HeiryokuZero` | 勝敗の理由 | 兵力が尽きた | Out of reserves | なし | `src/shared/ResultMessage.luau:23` | 訳案 | 用語 兵力 |
 | `Result.Reason.TimeUp` | 勝敗の理由 | 時間切れ | Time's up | なし | `src/shared/ResultMessage.luau:24` | 訳案 |  |
 
