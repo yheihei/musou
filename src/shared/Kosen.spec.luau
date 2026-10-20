@@ -213,6 +213,33 @@ test("距離が同じ組は部隊 ID の順に決める", function()
 	expect(result.waiting).toEqual({ T2 = true })
 end)
 
+test(
+	"離れている組（撤退で交戦から離れた部隊と、離れた相手）は交戦を始めず、その相手のために手前で待たない。ほかの相手とは組む",
+	function()
+		-- T1 は M1 から離れている。M1 とは組まず、もっと遠い M2 と組む
+		local result = Kosen.match({
+			unit("T1", "Tekigun", 0),
+			unit("M1", "Mikatagun", 10),
+			unit("M2", "Mikatagun", -20),
+		}, {}, 30, { T1 = { M1 = true } })
+		expect(result.pairs).toEqual({ { a = "M2", b = "T1" } })
+		expect(result.waiting).toEqual({})
+		-- 離れた相手（M1）が交戦中でも、その手前で待たない。離れていない交戦中の相手（M2）の手前では待つ
+		local busy = Kosen.match({
+			unit("T1", "Tekigun", 0),
+			unit("M1", "Mikatagun", 10),
+			unit("T9", "Tekigun", 15),
+		}, { M1 = true, T9 = true }, 30, { M1 = { T1 = true } })
+		expect(busy.waiting).toEqual({})
+		local blocked = Kosen.match({
+			unit("T1", "Tekigun", 0),
+			unit("M2", "Mikatagun", -10),
+			unit("T9", "Tekigun", -15),
+		}, { M2 = true, T9 = true }, 30, { T1 = { M1 = true } })
+		expect(blocked.waiting).toEqual({ T1 = true })
+	end
+)
+
 local function jonin(gun: "Mikatagun" | "Tekigun", shiki: number, scale: number?): Kosen.JoninSide
 	local k = scale or 1
 	return { gun = gun, health = 600 * k, attack = 14 * k, defense = 12 * k, shiki = shiki }

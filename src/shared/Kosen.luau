@@ -13,6 +13,7 @@
 --
 -- 戦場でどの部隊どうしが交戦するかは match が決める。交戦していない敵味方の部隊が近づくと、近い組から交戦を始める。
 -- 同時の相手は1部隊で、交戦中の敵の部隊に近づいた部隊はその手前で待つ。
+-- 離れている組（apart。撤退で交戦から離れた部隊と、離れた相手。#102）は、交戦を始めず、手前で待つ理由にもしない。
 --
 -- 両軍の上忍がいる部隊どうしの交戦では、上忍同士も戦う（joninStep）。
 -- 1秒あたりの与ダメージは、JoninPower を技の倍率にした Stats.damage に士気の補正を掛けたもの。
@@ -208,13 +209,26 @@ end
 
 -- 交戦していない部隊（engaged に無い部隊）どうしで、距離 distance 以内の敵味方を近い組から順に交戦させる。
 -- 同時の相手は1部隊。組にならなかった部隊のうち、距離 distance 以内に敵の部隊がいるもの
--- （その敵は交戦中）は、その手前で待たせる。距離が同じ組は部隊 ID の順に決める
-function Kosen.match(units: { Unit }, engaged: { [string]: boolean }, distance: number): Match
+-- （その敵は交戦中）は、その手前で待たせる。距離が同じ組は部隊 ID の順に決める。
+-- apart は部隊 ID から引く、離れている相手の部隊 ID（どちらの側に書いても効く）。離れている組は交戦させず、待つ理由にもしない
+function Kosen.match(
+	units: { Unit },
+	engaged: { [string]: boolean },
+	distance: number,
+	apart: { [string]: { [string]: boolean } }?
+): Match
+	local function isApart(x: string, y: string): boolean
+		if not apart then
+			return false
+		end
+		local fromX, fromY = apart[x], apart[y]
+		return (fromX ~= nil and fromX[y] == true) or (fromY ~= nil and fromY[x] == true)
+	end
 	local candidates: { Candidate } = {}
 	for i = 1, #units do
 		for j = i + 1, #units do
 			local a, b = units[i], units[j]
-			if a.gun ~= b.gun and not engaged[a.id] and not engaged[b.id] then
+			if a.gun ~= b.gun and not engaged[a.id] and not engaged[b.id] and not isApart(a.id, b.id) then
 				local gap = distanceOf(a, b)
 				if gap <= distance then
 					-- 組の中の順も部隊 ID の順にそろえる
@@ -249,7 +263,12 @@ function Kosen.match(units: { Unit }, engaged: { [string]: boolean }, distance: 
 	for _, unit in units do
 		if not busy[unit.id] then
 			for _, other in units do
-				if other.gun ~= unit.gun and busy[other.id] and distanceOf(unit, other) <= distance then
+				if
+					other.gun ~= unit.gun
+					and busy[other.id]
+					and not isApart(unit.id, other.id)
+					and distanceOf(unit, other) <= distance
+				then
 					waiting[unit.id] = true
 					break
 				end

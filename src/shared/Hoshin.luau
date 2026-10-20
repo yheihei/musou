@@ -20,10 +20,41 @@
 --   相手の軍の拠点でも先へ進める
 -- - 目指す拠点までの道筋の、次に向かう拠点（next）も返す。部隊はつながりの経由点をたどって次の拠点へ向かう
 -- - 首領は本陣の範囲にとどまる。範囲の外の位置は範囲の縁へ寄せる（clampToRange）
+-- - 判断には、待つか動くかの理由（riyu）を添える（#119 の表示に渡す。Riyu の一覧は下の型）
+--
+-- 孤立・撤退・部隊を失った上忍（#102 の PM判断 10/20）
+--
+-- - 本陣へつながった拠点（honjinConnected）は、本陣から自分の軍の拠点と通れるつながりだけをたどって着ける拠点。
+--   兵糧庫の「孤立しない」は本陣へのつながりに数えない。一覧に本陣が無い軍では、孤立と撤退を判断しない
+-- - 攻略の部隊は、今の位置から相手の拠点を通らずに、本陣へつながった自分の軍の拠点へたどれなければ孤立とみなす。
+--   攻める先が相手の拠点なのは孤立に数えない（中にとどまっている拠点は、相手の軍の拠点でも出られる）。
+--   上忍の体力は判断に使わない（体力が減っただけでは待たない）
+-- - 孤立した攻略の部隊は、つなぎ直すための最初の相手の拠点（相手の拠点を通らずに着けて、本陣へつながった自分の軍の拠点と
+--   通れるつながりで結ばれた拠点。無ければ、帰り道で相手の拠点を一番少なく通る道の最初の相手の拠点。相手の本陣は除く）のうち、
+--   兵数が守備の兵数の SaisetsuzokuRate 倍以上の、道のりが一番近い拠点を攻める（再接続 Saisetsuzoku）。
+--   攻められる拠点が無ければ、担当の拠点か道のりが一番近い自分の軍の拠点へ下がって（帰還 Kikan）待つ
+--   （戦力不足 Senryoku、つなぎ直す拠点も無ければ経路なし KeiroNashi）。相手の拠点を飛び越えて帰らない
+-- - TettaiGun の軍の攻略の部隊が、相手の本陣を攻めている（中にいるか向かっている）間に後方を失ったら撤退する。
+--   後方は本陣の手前の拠点（中にいれば一つ前に着いた拠点、向かっていれば最後に着いた拠点）で、自分の軍の拠点でなくなるか、
+--   本陣へつながらなくなるか、本陣との間のつながりを通れなくなったら失ったとみなす。後方が分からなければ孤立で決める
+--   - 相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれれば（迂回路）、道のりが一番近い拠点へ下がる（撤退 Tettai）
+--   - たどれなければ、帰り道を開く最初の相手の拠点を攻める（突破 Toppa。再接続と同じ選び方で、戦力は比べない）
+--   - どちらも無ければ（落石など）、その場で待つ（経路なし KeiroNashi）
+--   - 撤退と突破は、撤退の行き先に着くか突破の拠点を落とすまで続ける（途中で本陣へ引き返さない）。その場で待つ間は、
+--     後方が戻ったら（本陣攻めを続けてよくなったら）やめる
+--   - 撤退と突破で動く部隊は、離れる拠点の中か、進む向きの後ろにいる相手との交戦と順番待ちから離れる（canRidatsu）。
+--     進む向きの前にいる相手は、帰り道を塞ぐ相手として戦う
+-- - 部隊を失った上忍（decideJonin）は、本陣へつながった、安全な（攻める軍がいない、AnzenDistance の中に相手の部隊がいない）、
+--   相手の拠点と危険な拠点を通り抜けずにたどれる自分の軍の通常拠点のうち、本陣からの道のりが一番近い拠点へ歩いて合流し
+--   （Gouryu）、着いたらそこで防備する（Bobi。着いた後に危険になってもとどまる）。無ければ安全な本陣、それも無ければ
+--   理由を付けてその場で待つ（たどれる拠点がすべて危険なら Kiken、たどれなければ KeiroNashi）。
+--   首領と、挑発などで目的地を差し替えられた上忍は判断しない
+-- - 選んだ行き先は、使えなくなるまで変えない（previous。同じ拠点の間を行き来しない）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
 local Haichi = require("./Haichi")
+local Heitansen = require("./Heitansen")
 
 export type Params = Config.HoshinSection
 
@@ -41,6 +72,10 @@ export type Kyoten = {
 	taikyuRate: number,
 	-- 範囲の中に攻める軍がいるか
 	kogeki: boolean,
+	-- 本陣か。省くと false（一覧に軍の本陣が無ければ、その軍の孤立と撤退を判断しない）
+	honjin: boolean?,
+	-- 守備の兵数（範囲の中の、拠点の軍の部隊の兵数の和）。省くと 0
+	shubiHeisu: number?,
 }
 
 export type Tsunagari = {
@@ -51,6 +86,58 @@ export type Tsunagari = {
 	length: number?,
 	-- 通れない軍（落石で塞いだ区間は、相手の軍にだけ通れない）
 	blocked: { [Gun.Gun]: boolean }?,
+}
+
+-- 部隊が待つか動く理由（部隊の Attribute の Riyu。#119）。判断が返すもの
+-- - Koryaku 攻略（相手の拠点へ向かうか、中で攻めている）
+-- - Geigeki 迎え撃ち（担当の拠点に近づいた相手の部隊へ向かう）
+-- - Kyuen 救援（救援が要る自分の軍の拠点へ向かうか、中にいる）
+-- - Shubi 守備（担当の拠点か自分の軍の拠点にとどまる）
+-- - Kikan 帰還（担当の拠点か自分の軍の拠点へ戻る）
+-- - Saisetsuzoku 再接続（孤立した部隊が、つなぎ直すための相手の拠点へ向かうか、中で攻めている）
+-- - Senryoku 戦力不足（孤立して、つなぎ直す拠点を攻める兵数が無いので、自分の軍の拠点で待つ）
+-- - Tettai 撤退（本陣攻めの後方を失い、本陣へつながった自分の軍の拠点へ下がる）
+-- - Toppa 突破（本陣攻めの後方を失い、帰り道を開く最初の相手の拠点へ向かうか、中で攻めている）
+-- - KeiroNashi 経路なし（行ける先が無いので待つ）
+-- 部隊を出し入れするサービスが足すもの
+-- - Junban 交戦の順番待ち、Senpuku 潜伏（潜んでいる伏兵部隊）、Sashikae 目的地の差し替え（秘計・窓口）、
+--   Teishi 判断の停止（窓口の SetHoshinAI false）
+export type Riyu =
+	"Koryaku"
+	| "Geigeki"
+	| "Kyuen"
+	| "Shubi"
+	| "Kikan"
+	| "Saisetsuzoku"
+	| "Senryoku"
+	| "Tettai"
+	| "Toppa"
+	| "KeiroNashi"
+	| "Junban"
+	| "Senpuku"
+	| "Sashikae"
+	| "Teishi"
+
+-- 部隊を失った上忍が待つか動く理由（上忍の Attribute の Riyu。#119）
+-- - Gouryu 合流（防備する拠点へ歩いている）、Bobi 防備（着いた拠点にとどまる）、
+--   KeiroNashi 経路なし（たどれる本陣へつながった拠点が無い）、Kiken 危険（たどれる拠点がすべて危険）、
+--   Chohatsu 挑発（目的地を差し替えられて誘い出されている）、Teishi 判断の停止（窓口の SetHoshinAI false）
+-- 上忍の Attribute の Jotai（動きのコード）は、Gouryu・Bobi・Chohatsu ならそのコード、ほかは Taiki（その場で待つ）
+export type JoninRiyu = "Gouryu" | "Bobi" | "KeiroNashi" | "Kiken" | "Chohatsu" | "Teishi"
+
+-- 判断の結果。Kyoten は拠点を目指す（next は次に向かう拠点。道筋の上で着いていれば nil）、
+-- Butai は相手の部隊を迎え撃つ、Stay はその場にとどまる。riyu は待つか動く理由。
+-- tettai は撤退の続き（撤退・突破と、撤退の途中の経路なし）の判断か。行き先に着くまで続ける。
+-- honjin は撤退の続きの判断で、後方を失った本陣攻めの相手の本陣（分かれば。経路なしで待つ間に後方が戻ったかを見る）
+export type Decision = {
+	kind: "Kyoten" | "Butai" | "Stay",
+	kyoten: string?,
+	next: string?,
+	butai: string?,
+	position: Point?,
+	riyu: Riyu?,
+	tettai: boolean?,
+	honjin: string?,
 }
 
 -- 方針で動かす部隊
@@ -67,6 +154,12 @@ export type Butai = {
 	mokutekiKyoten: string?,
 	-- 最後に着いた拠点の範囲の中にとどまっているか
 	atKyoten: boolean,
+	-- 兵数。省くと、孤立したときに守備の兵数と比べない（攻める）
+	heisu: number?,
+	-- 最後に着いた拠点の一つ前に着いた拠点（本陣攻めの後方）。分からなければ nil
+	prevKyoten: string?,
+	-- 前の判断（選んだ行き先を、使えなくなるまで変えない）
+	previous: Decision?,
 }
 
 -- 迎え撃つ候補の部隊（潜んでいる伏兵部隊は入れない）
@@ -76,23 +169,59 @@ export type Teki = {
 	position: Point,
 }
 
--- 判断の結果。Kyoten は拠点を目指す（next は次に向かう拠点。道筋の上で着いていれば nil）、
--- Butai は相手の部隊を迎え撃つ、Stay はその場にとどまる
-export type Decision = {
-	kind: "Kyoten" | "Butai" | "Stay",
-	kyoten: string?,
-	next: string?,
-	butai: string?,
-	position: Point?,
-}
-
 -- 拠点までの道のりと、そこへ向かう最初の一歩（次の拠点）
 export type Reach = {
 	distance: number,
 	next: string?,
 }
 
+-- 部隊を失った上忍
+export type Jonin = {
+	id: string,
+	gun: Gun.Gun,
+	position: Point,
+	-- 首領か（首領は本陣の範囲にとどまるので判断しない）
+	shuryo: boolean?,
+	-- 最後に着いた拠点（部隊を失ったときは、部隊が最後に着いた拠点）
+	kyoten: string?,
+	-- 歩いて向かっている拠点。向かっていなければ nil
+	mokutekiKyoten: string?,
+	-- 最後に着いた拠点の範囲の中にいるか
+	atKyoten: boolean,
+	-- 秘計の挑発などで目的地を差し替えられているか
+	override: boolean?,
+	-- 前の判断
+	previous: JoninDecision?,
+}
+
+-- 部隊を失った上忍の判断。Kyoten は拠点へ歩く（next は次に向かう拠点。着いていれば nil）、Stay はその場で待つ
+export type JoninDecision = {
+	kind: "Kyoten" | "Stay",
+	kyoten: string?,
+	next: string?,
+	riyu: JoninRiyu?,
+}
+
 local Hoshin = {}
+
+-- 理由の一覧（窓口と表示の確かめに使う）
+Hoshin.riyuList = {
+	"Koryaku",
+	"Geigeki",
+	"Kyuen",
+	"Shubi",
+	"Kikan",
+	"Saisetsuzoku",
+	"Senryoku",
+	"Tettai",
+	"Toppa",
+	"KeiroNashi",
+	"Junban",
+	"Senpuku",
+	"Sashikae",
+	"Teishi",
+} :: { Riyu }
+Hoshin.joninRiyuList = { "Gouryu", "Bobi", "KeiroNashi", "Kiken", "Chohatsu", "Teishi" } :: { JoninRiyu }
 
 local function distance(ax: number, az: number, bx: number, bz: number): number
 	local dx, dz = bx - ax, bz - az
@@ -219,9 +348,28 @@ function Hoshin.reachFrom(
 end
 
 -- たどれる拠点 target を目指す判断。中にとどまっている拠点なら next は nil
-local function toward(reach: { [string]: Reach }, target: string): Decision
+local function toward(reach: { [string]: Reach }, target: string, riyu: Riyu?): Decision
 	local entry = reach[target]
-	return { kind = "Kyoten", kyoten = target, next = if entry then entry.next else target, butai = nil, position = nil }
+	return {
+		kind = "Kyoten",
+		kyoten = target,
+		next = if entry then entry.next else target,
+		butai = nil,
+		position = nil,
+		riyu = riyu,
+	}
+end
+
+-- その場にとどまる判断
+local function stay(riyu: Riyu?): Decision
+	return { kind = "Stay", kyoten = nil, next = nil, butai = nil, position = nil, riyu = riyu }
+end
+
+-- 撤退の続きの判断にする。honjin は後方を失った本陣攻めの相手の本陣
+local function asTettai(decision: Decision, honjin: string?): Decision
+	decision.tettai = true
+	decision.honjin = honjin
+	return decision
 end
 
 -- 候補の拠点のうち、道のりが一番近いもの。同じ道のりなら一覧の先の拠点。たどれる候補が無ければ nil
@@ -251,14 +399,18 @@ local function blockedBetween(tsunagariList: { Tsunagari }, a: string, b: string
 	return false
 end
 
--- 部隊の今の位置からの道のり。拠点の中にとどまっていればその拠点から、拠点の外なら、最後にいた拠点・
--- 向かっている拠点・一番近い拠点へまっすぐ向かってから測る。
--- 進んでいる道（最後にいた拠点と向かっている拠点の間）が塞がれたら、最後にいた拠点へ引き返してから測る
-local function reachOf(butai: Butai, kyotenList: { Kyoten }, tsunagariList: { Tsunagari }): { [string]: Reach }
-	local byId = indexById(kyotenList)
+-- 部隊の今の位置から、まっすぐ向かえる拠点とそこまでの距離。拠点の中にとどまっていれば、その拠点（start）だけ。
+-- 拠点の外なら、最後にいた拠点・向かっている拠点・一番近い拠点。
+-- 進んでいる道（最後にいた拠点と向かっている拠点の間）が塞がれたら、最後にいた拠点だけ（引き返す）
+local function sourcesOf(
+	butai: Butai,
+	byId: { [string]: Kyoten },
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari }
+): ({ [string]: number }, string?)
 	local kyoten = butai.kyoten
 	if kyoten and byId[kyoten] and butai.atKyoten and not butai.mokutekiKyoten then
-		return Hoshin.reach(kyotenList, tsunagariList, butai.gun, kyoten)
+		return { [kyoten] = 0 }, kyoten
 	end
 	local mokutekiKyoten = butai.mokutekiKyoten
 	if
@@ -268,12 +420,7 @@ local function reachOf(butai: Butai, kyotenList: { Kyoten }, tsunagariList: { Ts
 		and blockedBetween(tsunagariList, kyoten, mokutekiKyoten, butai.gun)
 	then
 		local item = byId[kyoten]
-		return Hoshin.reachFrom(
-			kyotenList,
-			tsunagariList,
-			butai.gun,
-			{ [kyoten] = distance(butai.position.x, butai.position.z, item.x, item.z) }
-		)
+		return { [kyoten] = distance(butai.position.x, butai.position.z, item.x, item.z) }, nil
 	end
 	local sources: { [string]: number } = {}
 	local function add(id: string?)
@@ -285,6 +432,18 @@ local function reachOf(butai: Butai, kyotenList: { Kyoten }, tsunagariList: { Ts
 	add(butai.kyoten)
 	add(butai.mokutekiKyoten)
 	add(Hoshin.nearestKyoten(kyotenList, butai.position))
+	return sources, nil
+end
+
+-- 部隊の今の位置からの道のり。拠点の中にとどまっていればその拠点から、拠点の外なら、最後にいた拠点・
+-- 向かっている拠点・一番近い拠点へまっすぐ向かってから測る。
+-- 進んでいる道（最後にいた拠点と向かっている拠点の間）が塞がれたら、最後にいた拠点へ引き返してから測る
+local function reachOf(butai: Butai, kyotenList: { Kyoten }, tsunagariList: { Tsunagari }): { [string]: Reach }
+	local byId = indexById(kyotenList)
+	local sources, start = sourcesOf(butai, byId, kyotenList, tsunagariList)
+	if start then
+		return Hoshin.reach(kyotenList, tsunagariList, butai.gun, start)
+	end
 	return Hoshin.reachFrom(kyotenList, tsunagariList, butai.gun, sources)
 end
 
@@ -297,6 +456,357 @@ function Hoshin.needsKyuen(
 ): boolean
 	local p = params or Config.Hoshin
 	return kyoten.gun == gun and kyoten.kogeki and kyoten.taikyuRate <= p.KyuenRate
+end
+
+-- 軍 gun の本陣の拠点 ID。一覧に無ければ nil
+local function honjinOf(kyotenList: { Kyoten }, gun: Gun.Gun): string?
+	for _, kyoten in kyotenList do
+		if kyoten.honjin and kyoten.gun == gun then
+			return kyoten.id
+		end
+	end
+	return nil
+end
+
+-- 軍 gun の本陣から、gun の拠点と gun が通れるつながりだけをたどって着ける拠点（本陣へつながった拠点）。
+-- 兵糧庫の「孤立しない」は数えない（兵站線の計算 Heitansen.compute に、孤立しない拠点を渡さない）。
+-- 一覧に gun の本陣が無ければ nil（孤立を判断しない）
+function Hoshin.honjinConnected(
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari },
+	gun: Gun.Gun
+): { [string]: boolean }?
+	if not honjinOf(kyotenList, gun) then
+		return nil
+	end
+	local list: { Heitansen.Kyoten } = {}
+	for _, kyoten in kyotenList do
+		table.insert(list, { id = kyoten.id, gun = kyoten.gun, honjin = kyoten.honjin == true })
+	end
+	local tsunagari: { Heitansen.Tsunagari } = {}
+	for _, item in tsunagariList do
+		table.insert(tsunagari, { kyotenA = item.kyotenA, kyotenB = item.kyotenB, blocked = item.blocked })
+	end
+	return Heitansen.compute(list, tsunagari)[gun].connected
+end
+
+-- 帰り道（本陣へつながった自分の軍の拠点まで）の候補。通る相手の拠点の数と道のりと、最初に通る相手の拠点
+type Way = { obstacles: number, distance: number, first: string? }
+
+-- a が b より良い帰り道か（通る相手の拠点が少ないほど、同じなら道のりが短いほど良い）
+local function betterWay(a: Way, b: Way?): boolean
+	if not b then
+		return true
+	end
+	if a.obstacles ~= b.obstacles then
+		return a.obstacles < b.obstacles
+	end
+	return a.distance < b.distance
+end
+
+-- 本陣へつながった自分の軍の拠点への帰り道のうち、相手の拠点を通る数が一番少なく、同じなら道のりが一番短い道を探し、
+-- 見つかったかと、最初に通る相手の拠点（相手の拠点を通らずに帰れるなら nil）を返す。
+-- 相手の拠点も通れるものとして（落として通る）たどるが、相手の本陣と、通れないつながりは通らない。
+-- sources と start は sourcesOf と同じ（中にとどまっている拠点は、相手の軍の拠点でも通る数に数えない）
+local function wayHome(
+	kyotenList: { Kyoten },
+	byId: { [string]: Kyoten },
+	tsunagariList: { Tsunagari },
+	gun: Gun.Gun,
+	connected: { [string]: boolean },
+	sources: { [string]: number },
+	start: string?
+): (boolean, string?)
+	local neighbors = neighborsOf(byId, tsunagariList, gun)
+	-- 相手の本陣は落として通れない
+	local function closed(item: Kyoten): boolean
+		return item.honjin == true and item.gun ~= gun
+	end
+	local best: { [string]: Way } = {}
+	for id, length in sources do
+		local item = byId[id]
+		if item and (id == start or not closed(item)) then
+			local obstacle = item.gun ~= gun and id ~= start
+			best[id] =
+				{ obstacles = if obstacle then 1 else 0, distance = length, first = if obstacle then id else nil }
+		end
+	end
+	local done: { [string]: boolean } = {}
+	while true do
+		-- 一覧の順に見て、同じ良さなら先の拠点を確定する
+		local current: Kyoten? = nil
+		local currentWay: Way? = nil
+		for _, item in kyotenList do
+			local way = best[item.id]
+			if way and not done[item.id] and betterWay(way, currentWay) then
+				current = item
+				currentWay = way
+			end
+		end
+		if not current or not currentWay then
+			break
+		end
+		local item = current :: Kyoten
+		local way = currentWay :: Way
+		done[item.id] = true
+		if item.gun == gun and connected[item.id] then
+			return true, way.first
+		end
+		for _, neighbor in neighbors[item.id] or {} do
+			if not done[neighbor.id] and not closed(byId[neighbor.id]) then
+				local obstacle = byId[neighbor.id].gun ~= gun
+				local candidate: Way = {
+					obstacles = way.obstacles + (if obstacle then 1 else 0),
+					distance = way.distance + neighbor.length,
+					first = way.first or (if obstacle then neighbor.id else nil),
+				}
+				if betterWay(candidate, best[neighbor.id]) then
+					best[neighbor.id] = candidate
+				end
+			end
+		end
+	end
+	return false, nil
+end
+
+-- 孤立と撤退の判断に使う、部隊の今の様子
+type Context = {
+	butai: Butai,
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari },
+	byId: { [string]: Kyoten },
+	reach: { [string]: Reach },
+	-- 部隊の軍の、本陣へつながった拠点
+	connected: { [string]: boolean },
+	params: Params,
+}
+
+-- 拠点 id に着いて、中にとどまっているか
+local function isArrived(butai: Butai, id: string): boolean
+	return butai.kyoten == id and butai.atKyoten and not butai.mokutekiKyoten
+end
+
+-- 相手の拠点を通らずにたどれる、本陣へつながった自分の軍の拠点のうち、道のりが一番近いもの。無ければ nil
+local function closestConnected(ctx: Context): string?
+	local gun = ctx.butai.gun
+	return closest(ctx.kyotenList, ctx.reach, function(kyoten)
+		return kyoten.gun == gun and ctx.connected[kyoten.id] == true
+	end)
+end
+
+-- つなぎ直すための最初の相手の拠点の候補。相手の拠点を通らずに着ける相手の軍か無所属の拠点（相手の本陣は除く）で、
+-- 本陣へつながった自分の軍の拠点と、自分の軍が通れるつながりで結ばれたもの。無ければ、帰り道で相手の拠点を一番少なく
+-- 通る道の最初の相手の拠点
+local function saisetsuzokuCandidates(ctx: Context): { [string]: boolean }
+	local gun = ctx.butai.gun
+	local result: { [string]: boolean } = {}
+	local found = false
+	for _, tsunagari in ctx.tsunagariList do
+		local blocked = tsunagari.blocked
+		if blocked and blocked[gun] then
+			continue
+		end
+		for _, pair in { { tsunagari.kyotenA, tsunagari.kyotenB }, { tsunagari.kyotenB, tsunagari.kyotenA } } do
+			local target, own = ctx.byId[pair[1]], ctx.byId[pair[2]]
+			if
+				target
+				and own
+				and target.gun ~= gun
+				and not target.honjin
+				and own.gun == gun
+				and ctx.connected[own.id]
+				and ctx.reach[target.id]
+			then
+				result[target.id] = true
+				found = true
+			end
+		end
+	end
+	if found then
+		return result
+	end
+	local sources, start = sourcesOf(ctx.butai, ctx.byId, ctx.kyotenList, ctx.tsunagariList)
+	local ok, first = wayHome(ctx.kyotenList, ctx.byId, ctx.tsunagariList, gun, ctx.connected, sources, start)
+	if ok and first and ctx.reach[first] then
+		result[first] = true
+	end
+	return result
+end
+
+-- 拠点 id を攻めるだけの兵数があるか（兵数が守備の兵数の SaisetsuzokuRate 倍以上）。兵数が分からなければある
+local function strongEnough(ctx: Context, id: string): boolean
+	local heisu = ctx.butai.heisu
+	if heisu == nil then
+		return true
+	end
+	local kyoten = ctx.byId[id]
+	local shubi = if kyoten then kyoten.shubiHeisu or 0 else 0
+	return heisu > 0 and heisu >= shubi * ctx.params.SaisetsuzokuRate
+end
+
+-- 部隊が攻めている相手の本陣（中にいるか、向かっている）。攻めていなければ nil
+local function assaultedHonjin(ctx: Context): string?
+	local butai = ctx.butai
+	local honjin = honjinOf(ctx.kyotenList, Gun.opponentOf(butai.gun))
+	if not honjin then
+		return nil
+	end
+	if (butai.kyoten == honjin and butai.atKyoten) or butai.mokutekiKyoten == honjin then
+		return honjin
+	end
+	return nil
+end
+
+-- 本陣攻めの後方を失ったか。後方は本陣の手前の拠点（中にいれば一つ前に着いた拠点、向かっていれば最後に着いた拠点）。
+-- 自分の軍の拠点でなくなるか、本陣へつながらなくなるか、本陣との間のつながりを通れなくなったら失ったとみなす。
+-- 後方が分からなければ、本陣へつながった自分の軍の拠点へ相手の拠点を通らずにたどれないとき失ったとみなす
+local function rearLost(ctx: Context, honjin: string): boolean
+	local butai = ctx.butai
+	local rear = if butai.kyoten == honjin then butai.prevKyoten else butai.kyoten
+	local item = if rear then ctx.byId[rear] else nil
+	if not item then
+		return closestConnected(ctx) == nil
+	end
+	return item.gun ~= butai.gun
+		or not ctx.connected[item.id]
+		or blockedBetween(ctx.tsunagariList, item.id, honjin, butai.gun)
+end
+
+-- 本陣攻めの後方を失ったときの判断。迂回路で本陣へつながった自分の軍の拠点へ下がるか（撤退）、
+-- 帰り道を開く最初の相手の拠点を攻めるか（突破。prefer がまだ候補なら prefer）、行ける先が無ければ待つ（経路なし）。
+-- honjin は後方を失った本陣攻めの相手の本陣（判断に添えて、撤退の続きで使う）
+local function retreat(ctx: Context, prefer: string?, honjin: string?): Decision
+	local detour = closestConnected(ctx)
+	if detour then
+		return asTettai(toward(ctx.reach, detour, "Tettai"), honjin)
+	end
+	local candidates = saisetsuzokuCandidates(ctx)
+	local target = if prefer and candidates[prefer]
+		then prefer
+		else closest(ctx.kyotenList, ctx.reach, function(kyoten)
+			return candidates[kyoten.id] == true
+		end)
+	if target then
+		return asTettai(toward(ctx.reach, target, "Toppa"), honjin)
+	end
+	return asTettai(stay("KeiroNashi"), honjin)
+end
+
+-- 撤退の続き。撤退は行き先に着くまで、突破は拠点を落とすまで続ける（行き先が使えなくなったら選び直す）。
+-- 経路なしで待っている間は、本陣攻めの後方が戻ったらやめて本陣攻めへ戻る。撤退の続きでなければ nil
+local function continueTettai(ctx: Context): Decision?
+	local butai = ctx.butai
+	local previous = butai.previous
+	if not previous or not previous.tettai then
+		return nil
+	end
+	-- 待っている間に止まって向かう拠点が消えても、前の判断に添えた本陣で後方を見る
+	local honjin = previous.honjin or assaultedHonjin(ctx)
+	local target = previous.kyoten
+	local item = if target then ctx.byId[target] else nil
+	if previous.riyu == "Tettai" and target and item and item.gun == butai.gun then
+		if isArrived(butai, target) then
+			-- 撤退し終えた
+			return nil
+		end
+		if ctx.connected[target] and ctx.reach[target] then
+			return asTettai(toward(ctx.reach, target, "Tettai"), honjin)
+		end
+	elseif previous.riyu == "Toppa" and target and item then
+		if item.gun == butai.gun then
+			-- 突破の拠点を落とした
+			return nil
+		end
+		if isArrived(butai, target) then
+			return asTettai(toward(ctx.reach, target, "Toppa"), honjin)
+		end
+		return retreat(ctx, target, honjin)
+	elseif previous.riyu == "KeiroNashi" then
+		if honjin and not rearLost(ctx, honjin) then
+			-- 後方が戻った。本陣攻めへ戻る（道の途中で止まっていても本陣へ向かう）
+			return if ctx.reach[honjin] then toward(ctx.reach, honjin, "Koryaku") else nil
+		end
+	end
+	return retreat(ctx, nil, honjin)
+end
+
+-- 孤立した攻略の部隊の判断。兵数の足りる、つなぎ直すための最初の相手の拠点を攻めるか（再接続）、
+-- 担当の拠点か道のりが一番近い自分の軍の拠点へ下がって待つ（帰還・戦力不足・経路なし）
+local function decideKoritsu(ctx: Context): Decision
+	local butai = ctx.butai
+	local gun = butai.gun
+	local previous = butai.previous
+	local candidates = saisetsuzokuCandidates(ctx)
+	local function usable(id: string): boolean
+		return candidates[id] == true and strongEnough(ctx, id)
+	end
+	local target: string? = nil
+	if previous and previous.riyu == "Saisetsuzoku" and previous.kyoten and usable(previous.kyoten) then
+		target = previous.kyoten
+	else
+		target = closest(ctx.kyotenList, ctx.reach, function(kyoten)
+			return usable(kyoten.id)
+		end)
+	end
+	if target then
+		return toward(ctx.reach, target, "Saisetsuzoku")
+	end
+	local reason: Riyu = if next(candidates) ~= nil then "Senryoku" else "KeiroNashi"
+	local function own(id: string?): boolean
+		local item = if id then ctx.byId[id] else nil
+		return item ~= nil and item.gun == gun and ctx.reach[item.id] ~= nil
+	end
+	local home: string? = nil
+	if previous and previous.kind == "Kyoten" and not previous.tettai and own(previous.kyoten) then
+		local riyu = previous.riyu
+		if riyu == "Kikan" or riyu == "Senryoku" or riyu == "KeiroNashi" then
+			home = previous.kyoten
+		end
+	end
+	if not home then
+		home = if own(butai.tanto)
+			then butai.tanto
+			else closest(ctx.kyotenList, ctx.reach, function(kyoten)
+				return kyoten.gun == gun
+			end)
+	end
+	if home then
+		local decision = toward(ctx.reach, home, reason)
+		if decision.next then
+			decision.riyu = "Kikan"
+		end
+		return decision
+	end
+	return stay(reason)
+end
+
+-- 攻略の部隊の、孤立と撤退の判断。撤退の続き、本陣攻めの後方を失ったときの撤退（TettaiGun の軍だけ）、
+-- 再接続の拠点に着いて攻めている続き、孤立の順に見る。どれでもなければ nil（ふだんの判断）
+local function decideSpecial(ctx: Context): Decision?
+	local butai = ctx.butai
+	local continued = continueTettai(ctx)
+	if continued then
+		return continued
+	end
+	if ctx.params.TettaiGun[butai.gun] == true then
+		local honjin = assaultedHonjin(ctx)
+		if honjin and rearLost(ctx, honjin) then
+			return retreat(ctx, nil, honjin)
+		end
+	end
+	local previous = butai.previous
+	local target = if previous and previous.riyu == "Saisetsuzoku" then previous.kyoten else nil
+	if target and isArrived(butai, target) then
+		local item = ctx.byId[target]
+		if item and item.gun ~= butai.gun then
+			-- つなぎ直す拠点に着いて攻めている（落とすまで続ける）
+			return toward(ctx.reach, target, "Saisetsuzoku")
+		end
+	end
+	if closestConnected(ctx) == nil then
+		return decideKoritsu(ctx)
+	end
+	return nil
 end
 
 -- 部隊の方針から、目指す拠点か迎え撃つ相手の部隊を決める
@@ -312,12 +822,31 @@ function Hoshin.decide(
 	local reach = reachOf(butai, kyotenList, tsunagariList)
 	local opponent = Gun.opponentOf(butai.gun)
 
+	-- 孤立と撤退は攻略の部隊だけが判断する
+	local connected = if butai.hoshin == "Koryaku"
+		then Hoshin.honjinConnected(kyotenList, tsunagariList, butai.gun)
+		else nil
+	if connected then
+		local special = decideSpecial({
+			butai = butai,
+			kyotenList = kyotenList,
+			tsunagariList = tsunagariList,
+			byId = byId,
+			reach = reach,
+			connected = connected,
+			params = p,
+		})
+		if special then
+			return special
+		end
+	end
+
 	if butai.hoshin == "Koryaku" then
 		local target = closest(kyotenList, reach, function(kyoten)
 			return kyoten.gun == opponent
 		end)
 		if target then
-			return toward(reach, target)
+			return toward(reach, target, "Koryaku")
 		end
 	elseif butai.hoshin == "Boei" then
 		local tanto = byId[butai.tanto]
@@ -341,6 +870,7 @@ function Hoshin.decide(
 					next = nil,
 					butai = target.id,
 					position = { x = target.position.x, z = target.position.z },
+					riyu = "Geigeki",
 				}
 			end
 		end
@@ -349,21 +879,144 @@ function Hoshin.decide(
 			return Hoshin.needsKyuen(kyoten, butai.gun, p)
 		end)
 		if target then
-			return toward(reach, target)
+			return toward(reach, target, "Kyuen")
 		end
 	end
 
 	-- 目指す先が無ければ担当の拠点へ戻ってとどまる。たどれなければ、道のりが一番近い自分の軍の拠点へ向かう
-	if reach[butai.tanto] then
-		return toward(reach, butai.tanto)
+	local home: string? = if reach[butai.tanto]
+		then butai.tanto
+		else closest(kyotenList, reach, function(kyoten)
+			return kyoten.gun == butai.gun
+		end)
+	if home then
+		local decision = toward(reach, home, "Shubi")
+		if decision.next then
+			decision.riyu = "Kikan"
+		end
+		return decision
 	end
-	local fallback = closest(kyotenList, reach, function(kyoten)
-		return kyoten.gun == butai.gun
-	end)
-	if fallback then
-		return toward(reach, fallback)
+	return stay("KeiroNashi")
+end
+
+-- 撤退か突破で動く部隊が、交戦の相手か順番待ちの相手 aite から離れてよいか。相手が離れる拠点の範囲の中にいる
+-- （aiteInKyoten。本陣を攻め続ける戦い）か、次に向かう点 nextPoint への向きの前にいなければ（横か後ろ）離れてよい。
+-- 前にいる相手は、帰り道を塞ぐ相手として戦う
+function Hoshin.canRidatsu(position: Point, nextPoint: Point, aite: Point, aiteInKyoten: boolean): boolean
+	if aiteInKyoten then
+		return true
 	end
-	return { kind = "Stay", kyoten = nil, next = nil, butai = nil, position = nil }
+	local forwardX, forwardZ = nextPoint.x - position.x, nextPoint.z - position.z
+	local aiteX, aiteZ = aite.x - position.x, aite.z - position.z
+	return forwardX * aiteX + forwardZ * aiteZ <= 0
+end
+
+-- 部隊を失った上忍が向かう拠点か、その場で待つ理由を決める。首領と、目的地を差し替えられた上忍（挑発）は判断しない
+-- （首領は理由なしの Stay、差し替えは Chohatsu の Stay を返す）
+function Hoshin.decideJonin(
+	jonin: Jonin,
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari },
+	tekiList: { Teki },
+	params: Params?
+): JoninDecision
+	local p = params or Config.Hoshin
+	if jonin.shuryo then
+		return { kind = "Stay", kyoten = nil, next = nil, riyu = nil }
+	end
+	if jonin.override then
+		return { kind = "Stay", kyoten = nil, next = nil, riyu = "Chohatsu" }
+	end
+	local gun = jonin.gun
+	local opponent = Gun.opponentOf(gun)
+	local byId = indexById(kyotenList)
+	-- 攻める軍がいなくて、AnzenDistance の中に相手の部隊がいない拠点か
+	local function safe(id: string): boolean
+		local item = byId[id]
+		if not item or item.kogeki then
+			return false
+		end
+		for _, teki in tekiList do
+			if
+				teki.gun == opponent
+				and distance(item.x, item.z, teki.position.x, teki.position.z) < p.AnzenDistance
+			then
+				return false
+			end
+		end
+		return true
+	end
+	-- 歩いて通る拠点。危険な自分の軍の拠点は、入れるが通り抜けない（相手の軍の拠点と同じに扱う。中にいる拠点からは出られる）
+	local walkList: { Kyoten } = {}
+	for _, item in kyotenList do
+		if item.gun == gun and not safe(item.id) then
+			local copy = table.clone(item)
+			copy.gun = nil
+			table.insert(walkList, copy)
+		else
+			table.insert(walkList, item)
+		end
+	end
+	local walker: Butai = {
+		id = jonin.id,
+		gun = gun,
+		position = jonin.position,
+		hoshin = "Boei",
+		tanto = jonin.kyoten or "",
+		kyoten = jonin.kyoten,
+		mokutekiKyoten = jonin.mokutekiKyoten,
+		atKyoten = jonin.atKyoten,
+	}
+	local reach = reachOf(walker, walkList, tsunagariList)
+	local connected = Hoshin.honjinConnected(kyotenList, tsunagariList, gun) or {}
+	local honjin = honjinOf(kyotenList, gun)
+	local fromHonjin = if honjin then Hoshin.reach(kyotenList, tsunagariList, gun, honjin) else {}
+
+	-- 本陣へつながった、相手の拠点と危険な拠点を通らずにたどれる自分の軍の拠点か
+	local function usable(id: string?): boolean
+		local item = if id then byId[id] else nil
+		return item ~= nil and item.gun == gun and connected[item.id] == true and reach[item.id] ~= nil
+	end
+	local function towardKyoten(target: string): JoninDecision
+		local entry = reach[target]
+		local hop = if entry then entry.next else target
+		return { kind = "Kyoten", kyoten = target, next = hop, riyu = if hop then "Gouryu" else "Bobi" }
+	end
+
+	-- 前に選んだ拠点は、使えるうちは変えない（着いていれば危険になってもとどまって防備する）
+	local previous = jonin.previous
+	local kept = if previous and previous.kind == "Kyoten" then previous.kyoten else nil
+	if kept and usable(kept) and (isArrived(walker, kept) or safe(kept)) then
+		return towardKyoten(kept)
+	end
+
+	-- 通常拠点のうち、本陣からの道のりが一番近い拠点（同じなら上忍から近い拠点、それも同じなら一覧の先）
+	local best: string? = nil
+	local bestHonjin, bestHere = math.huge, math.huge
+	for _, item in kyotenList do
+		local here = reach[item.id]
+		local fromEntry = fromHonjin[item.id]
+		if item.honjin or not here or not fromEntry or not usable(item.id) or not safe(item.id) then
+			continue
+		end
+		if fromEntry.distance < bestHonjin or (fromEntry.distance == bestHonjin and here.distance < bestHere) then
+			best = item.id
+			bestHonjin = fromEntry.distance
+			bestHere = here.distance
+		end
+	end
+	if best then
+		return towardKyoten(best)
+	end
+	if honjin and usable(honjin) and safe(honjin) then
+		return towardKyoten(honjin)
+	end
+	for _, item in kyotenList do
+		if usable(item.id) then
+			return { kind = "Stay", kyoten = nil, next = nil, riyu = "Kiken" }
+		end
+	end
+	return { kind = "Stay", kyoten = nil, next = nil, riyu = "KeiroNashi" }
 end
 
 -- 範囲の目印から見た位置（localX・localZ）を、大きさ sizeX・sizeZ の範囲の中へ寄せる。中ならそのまま
