@@ -33,6 +33,12 @@
 --   workspace:GetServerTimeNow()）。苦戦の基準は兵数を書くたびに決め直し、相手が替わったら取り直す
 -- - 表示名は足したときに決める（ButaiJotai.nameOf）。拠点の守備の部隊（AddSpec の shubi。配置で方針が防衛の
 --   上忍のいない部隊と、KyotenService の補充の部隊）は、拠点の名前（Haichi.luau の name。無ければ拠点 ID）を使う
+-- - 待つか動く理由（#102・#119。コードは Hoshin.luau の Riyu）を Attribute の Riyu で複製する。交戦中の敵の手前で待っていれば
+--   Junban、潜んでいる伏兵部隊は Senpuku、ほかは方針の判断（HoshinService が setRiyu で渡す）。判断で動かさない守備の部隊が
+--   目的地を持たなければ Shubi。どれでもなければ無し。交戦中も判断の理由（攻略・突破など）を残す。
+--   判断が目指す拠点の名前を Attribute の Mokuhyo で複製する（再接続・撤退・突破の行き先など。次に向かう拠点の Ikisaki と別）
+-- - 撤退する部隊は、ridatsu で交戦と順番待ちから離れる（#102）。離れた相手とは RidatsuTime の間、交戦を始めず、
+--   手前で待つ理由にもしない（Kosen.match の apart）。ほかの相手（帰り道を塞ぐ相手）とはふだんどおり交戦する
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -125,6 +131,17 @@ local kijunOf: { [string]: ButaiJotai.Kijun } = {}
 local owariAt: { [string]: number } = {}
 -- 部隊 ID から引く、迎え撃ちに向かっている相手の部隊 ID（方針の判断が setMokutekichi で渡す）
 local geigekiOf: { [string]: string } = {}
+-- 部隊 ID から引く、方針の判断の待つか動く理由と、判断が目指す拠点 ID（HoshinService が setRiyu で渡す。#102）
+local riyuOf: { [string]: string } = {}
+local mokuhyoOf: { [string]: string } = {}
+-- 拠点の守備の部隊として足した部隊（AddSpec の shubi）。判断の理由が無くて目的地も無ければ、理由を Shubi にする
+local shubiOf: { [string]: boolean } = {}
+-- 部隊 ID から引く、撤退で交戦と順番待ちから離れている間の終わりの時刻（os.clock）と、離れた相手の部隊 ID（#102）
+type Ridatsu = {
+	untilTime: number,
+	aite: { [string]: boolean },
+}
+local ridatsuOf: { [string]: Ridatsu } = {}
 
 local kosenStartedEvent = Instance.new("BindableEvent")
 -- 交戦を始めたときに、2つの部隊 ID で発火する
@@ -250,6 +267,23 @@ local function ikisakiOf(butai: Butai.Butai): (string?, boolean)
 	return nil, false
 end
 
+-- 部隊の待つか動く理由（Hoshin.luau の Riyu のコード）。順番待ち・潜伏・方針の判断の理由・守備の順に見る。無ければ nil
+local function riyuOfButai(butai: Butai.Butai, junban: boolean): string?
+	if junban then
+		return "Junban"
+	elseif butai.fukuhei then
+		return "Senpuku"
+	end
+	local riyu = riyuOf[butai.id]
+	if riyu then
+		return riyu
+	end
+	if shubiOf[butai.id] and not butai.mokutekichi then
+		return "Shubi"
+	end
+	return nil
+end
+
 -- 苦戦の基準を今の交戦の相手と兵数で決め直す。交戦が終わったら、終わった時刻を残す
 local function refreshKijun(butai: Butai.Butai): ButaiJotai.Kijun?
 	local before = kijunOf[butai.id]
@@ -302,6 +336,9 @@ local function publish(butai: Butai.Butai)
 		if ButaiJotai.isKusen(jotai, butai.heisu, if kijun then kijun.heisu else nil) then true else nil
 	)
 	instance:SetAttribute("KosenOwari", owariAt[butai.id])
+	instance:SetAttribute("Riyu", riyuOfButai(butai, junban))
+	local mokuhyo = mokuhyoOf[butai.id]
+	instance:SetAttribute("Mokuhyo", if mokuhyo then kyotenNames[mokuhyo] or mokuhyo else nil)
 	if showMarkers then
 		updateMarker(butai)
 	end
@@ -360,6 +397,7 @@ function ButaiService.add(spec: AddSpec): Butai.Butai?
 		spec.fukuhei == true,
 		shubiKyoten
 	)
+	shubiOf[butaiId] = if spec.shubi then true else nil
 	table.insert(butaiList, butai)
 	publish(butai)
 	return butai
@@ -410,6 +448,10 @@ function ButaiService.remove(id: string): boolean
 	kijunOf[id] = nil
 	owariAt[id] = nil
 	geigekiOf[id] = nil
+	riyuOf[id] = nil
+	mokuhyoOf[id] = nil
+	shubiOf[id] = nil
+	ridatsuOf[id] = nil
 	return true
 end
 
@@ -571,6 +613,72 @@ function ButaiService.moveToKyoten(id: string, kyotenId: string): boolean
 	return true
 end
 
+-- 方針の判断の待つか動く理由（Hoshin.luau の Riyu のコード）と、判断が目指す拠点 ID（無ければ nil）を書いて複製する。
+-- nil で外す。部隊がいなければ false
+function ButaiService.setRiyu(id: string, riyu: string?, mokuhyo: string?): boolean
+	local butai = find(id)
+	if not butai then
+		return false
+	end
+	if riyuOf[id] ~= riyu or mokuhyoOf[id] ~= mokuhyo then
+		riyuOf[id] = riyu
+		mokuhyoOf[id] = mokuhyo
+		publish(butai)
+	end
+	return true
+end
+
+-- 交戦中の敵の手前で待っているか（交戦の順番待ち）
+function ButaiService.isWaiting(id: string): boolean
+	return waiting[id] == true
+end
+
+-- 撤退する部隊を、交戦と順番待ちから離す（#102）。今の交戦をやめさせ（相手は交戦していない状態に戻す）、aite の部隊とは
+-- seconds 秒、交戦を始めず手前で待つ理由にもしない（その間は目的地へ進む）。ほかの相手とはふだんどおり交戦する。
+-- 兵数・体力は変えない。部隊がいなければ false
+function ButaiService.ridatsu(id: string, seconds: number, aite: { string }): boolean
+	local butai = find(id)
+	if not butai then
+		return false
+	end
+	stopKosen(id)
+	local set: { [string]: boolean } = {}
+	for _, aiteId in aite do
+		set[aiteId] = true
+	end
+	ridatsuOf[id] = { untilTime = os.clock() + seconds, aite = set }
+	publish(butai)
+	return true
+end
+
+-- 交戦と順番待ちから離れている残りの秒数。離れていなければ nil
+function ButaiService.ridatsuRemaining(id: string): number?
+	local ridatsu = ridatsuOf[id]
+	if not ridatsu then
+		return nil
+	end
+	local remaining = ridatsu.untilTime - os.clock()
+	return if remaining > 0 then remaining else nil
+end
+
+-- 部隊を拠点の中心へ移し、その拠点に着いたことにする（目的地を外し、交戦と順番待ちをやめさせる。確認用の窓口が使う）。
+-- 部隊がいないか、拠点が出撃したステージの配置に無ければ false
+function ButaiService.placeAt(id: string, kyotenId: string): boolean
+	local butai = find(id)
+	local center = ButaiService.kyotenPosition(kyotenId)
+	if not butai or not center then
+		return false
+	end
+	stopKosen(id)
+	ridatsuOf[id] = nil
+	butai.position = { x = center.x, z = center.z }
+	butai.kyoten = kyotenId
+	Butai.setMokutekichi(butai, nil)
+	geigekiOf[id] = nil
+	publish(butai)
+	return true
+end
+
 -- 部隊をすべて片付ける
 local function clear()
 	table.clear(butaiList)
@@ -582,6 +690,10 @@ local function clear()
 	table.clear(kijunOf)
 	table.clear(owariAt)
 	table.clear(geigekiOf)
+	table.clear(riyuOf)
+	table.clear(mokuhyoOf)
+	table.clear(shubiOf)
+	table.clear(ridatsuOf)
 	folder:ClearAllChildren()
 	local container = markerFolder
 	if container then
@@ -741,6 +853,16 @@ end
 local function matchAll()
 	local units: { Kosen.Unit } = {}
 	local engaged: { [string]: boolean } = {}
+	-- 撤退で交戦と順番待ちから離れている部隊と、離れた相手の組（過ぎたものは外す）
+	local now = os.clock()
+	local apart: { [string]: { [string]: boolean } } = {}
+	for id, ridatsu in ridatsuOf do
+		if now < ridatsu.untilTime then
+			apart[id] = ridatsu.aite
+		else
+			ridatsuOf[id] = nil
+		end
+	end
 	for _, butai in butaiList do
 		if butai.fukuhei then
 			continue
@@ -750,7 +872,7 @@ local function matchAll()
 			engaged[butai.id] = true
 		end
 	end
-	local match = Kosen.match(units, engaged, Config.Kosen.StartDistance)
+	local match = Kosen.match(units, engaged, Config.Kosen.StartDistance, apart)
 	local before = waiting
 	waiting = match.waiting
 	-- 待ち始めた部隊と待ち終えた部隊の状態（交戦の順番待ち）を複製し直す
@@ -792,6 +914,17 @@ local function describe(butai: Butai.Butai): { [string]: any }
 	local shihaiArea = ButaiService.shihaiAreaOf(butai)
 	local kijun = kijunOf[butai.id]
 	local jotai = jotaiOf(butai)
+	local ridatsu = ButaiService.ridatsuRemaining(butai.id)
+	local ridatsuAite: { string }? = nil
+	local entry = ridatsuOf[butai.id]
+	if ridatsu and entry then
+		local list = {}
+		for aiteId in entry.aite do
+			table.insert(list, aiteId)
+		end
+		table.sort(list)
+		ridatsuAite = list
+	end
 	return {
 		id = butai.id,
 		name = displayNames[butai.id],
@@ -815,6 +948,11 @@ local function describe(butai: Butai.Butai): { [string]: any }
 		shihaiArea = if shihaiArea ~= 1 then round(shihaiArea) else nil,
 		fukuhei = butai.fukuhei,
 		doyo = butai.doyo,
+		-- 待つか動く理由（Attribute の Riyu）と判断が目指す拠点、撤退で交戦と順番待ちから離れている残りの秒数と離れた相手
+		riyu = riyuOfButai(butai, waiting[butai.id] == true),
+		mokuhyo = mokuhyoOf[butai.id],
+		ridatsu = if ridatsu then round(ridatsu) else nil,
+		ridatsuAite = ridatsuAite,
 	}
 end
 

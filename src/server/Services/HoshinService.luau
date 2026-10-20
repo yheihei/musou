@@ -13,10 +13,18 @@
 -- - 交戦中と、交戦中の敵の手前で待っている間、部隊は動かない（ButaiService）。目的地だけを決めておく
 -- - 道のりはつながりの経由点を含めた長さで測る。その軍が通れないつながり（落石）は通らない
 -- - 外から目的地を差し替えた部隊（override）は、差し替えている間は判断で目的地を変えない（秘計などに使う。
---   挑発は部隊でなく上忍の目的地を差し替える。JoninService.overrideMokutekichi）
+--   挑発は部隊でなく上忍の目的地を差し替える。JoninService.overrideMokutekichi）。外れたら、前の判断を引き継がずに
+--   最新の兵站で判断し直す（部隊を失った上忍が挑発で誘い出されたときも同じ）
 -- - 首領は動かさない。本陣の範囲にとどまる（JoninService.setPosition）
 -- - 窓口の SetHoshinAI で判断を止められる（確認用）。止めると方針で動く部隊はその場で止まる。
 --   方針で動く部隊を窓口で動かすときは OverrideMokutekichi を使う（MoveButai は次の判断で目的地が戻る）
+-- - 判断の理由（Hoshin.luau の Riyu）を ButaiService.setRiyu で部隊の Attribute の Riyu に渡す（#102・#119）。
+--   差し替えている部隊は Sashikae、判断を止めている間は Teishi
+-- - 孤立と撤退（#102）。判断に、拠点が本陣か・守備の兵数、部隊の兵数・一つ前に着いた拠点（本陣攻めの後方。部隊の最後に着いた
+--   拠点が変わるたびに覚える）・前の判断を渡す。撤退か突破で動く部隊は、離れる拠点の中か後ろの相手との交戦と順番待ちから
+--   離す（ButaiService.ridatsu。Config.luau の Hoshin 節の RidatsuTime）
+-- - 部隊を失った上忍（#102）も同じ間隔で判断し（Hoshin.decideJonin）、合流先の拠点へ、つながりの道の経由点に沿って
+--   歩かせる（JoninService.walkToKyoten）。理由と合流先の名前は JoninService.setKikanRiyu で上忍の Attribute に渡す
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,11 +33,13 @@ local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
+local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local HeitansenService = require(script.Parent.HeitansenService)
+local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
 local StageService = require(script.Parent.StageService)
 
@@ -52,8 +62,17 @@ local HoshinService = {}
 local entries: { [string]: Entry } = {}
 -- 部隊 ID から引く、外から差し替えた目的地
 local overrides: { [string]: Override } = {}
--- 部隊 ID から引く、最後の判断（窓口で見る）
+-- 部隊 ID から引く、最後の判断（窓口で見る。次の判断に前の判断として渡す）
 local decisions: { [string]: Hoshin.Decision } = {}
+-- 部隊 ID から引く、最後に着いた拠点と、その一つ前に着いた拠点（本陣攻めの後方）
+local lastKyotenOf: { [string]: string } = {}
+local prevKyotenOf: { [string]: string } = {}
+-- 部隊を失った上忍のキャラクター ID から引く、最後の判断
+local joninDecisions: { [string]: Hoshin.JoninDecision } = {}
+-- 出撃したステージの拠点 ID から引く、拠点の名前（Haichi.luau の name。無ければ拠点 ID）
+local kyotenNames: { [string]: string } = {}
+-- 部隊を失った上忍のキャラクター ID から引く、歩いて着く拠点の範囲に入ってからの、前の判断の時の中心までの距離
+local walkGapOf: { [string]: number } = {}
 local enabled = true
 
 -- 部隊の方針。方針で動かさない部隊は nil
@@ -68,6 +87,14 @@ local function kyotenInputs(): { Hoshin.Kyoten }
 	for _, kyoten in KyotenService.list() do
 		local center = KyotenService.centerOf(kyoten.id)
 		if center then
+			-- 守備の兵数（孤立した部隊がつなぎ直す拠点を攻めるかを比べる）
+			local shubiHeisu = 0
+			for _, id in KyotenService.shubiOf(kyoten.id) do
+				local shubi = ButaiService.get(id)
+				if shubi then
+					shubiHeisu += shubi.heisu
+				end
+			end
 			table.insert(result, {
 				id = kyoten.id,
 				gun = kyoten.gun,
@@ -75,6 +102,8 @@ local function kyotenInputs(): { Hoshin.Kyoten }
 				z = center.z,
 				taikyuRate = kyoten.taikyu / Kyoten.maxTaikyu(kyoten.honjin),
 				kogeki = KyotenService.kogekiOf(kyoten.id) > 0,
+				honjin = kyoten.honjin,
+				shubiHeisu = shubiHeisu,
 			})
 		end
 	end
@@ -170,9 +199,194 @@ local function applyOverride(butai: Butai.Butai, override: Override, now: number
 	return true
 end
 
--- 方針で動かす部隊の目的地を決め直す
+-- 部隊の最後に着いた拠点が変わったら、前の拠点を一つ前に着いた拠点（本陣攻めの後方）として覚える
+local function trackKyoten(butai: Butai.Butai)
+	local kyoten = butai.kyoten
+	local last = lastKyotenOf[butai.id]
+	if kyoten and kyoten ~= last then
+		if last then
+			prevKyotenOf[butai.id] = last
+		end
+		lastKyotenOf[butai.id] = kyoten
+	end
+end
+
+-- 撤退か突破で動き出す部隊を、交戦か順番待ちから離す。交戦の相手と、手前で待たせている交戦中の相手が、離れる拠点の範囲の
+-- 中にいるか進む向きの前にいなければ（Hoshin.canRidatsu）離れ、その相手と離れる拠点の中の相手とは RidatsuTime の間
+-- 交戦を始めない（ButaiService.ridatsu）。前にいる相手（帰り道を塞ぐ相手）とは戦い、順番を待つ。兵数・体力は変えない
+local function ridatsuIfNeeded(butai: Butai.Butai, decision: Hoshin.Decision)
+	if not decision.next then
+		return
+	end
+	local ahead = butai.keiyuten[1] or butai.mokutekichi
+	if not ahead then
+		return
+	end
+	local nextPoint: Butai.Point = ahead
+	local aiteId = ButaiService.aiteOf(butai.id)
+	local junban = ButaiService.isWaiting(butai.id)
+	if not aiteId and not junban then
+		return
+	end
+	-- 離れる拠点（突破の拠点の中で戦っているなら、それは帰り道を開く戦い）
+	local leaving = KyotenService.kyotenAt(butai.position)
+	if leaving == decision.kyoten then
+		leaving = nil
+	end
+	local aiteList: { string } = {}
+	for _, other in ButaiService.list() do
+		if other.gun == butai.gun or other.fukuhei then
+			continue
+		end
+		local inLeaving = leaving ~= nil and KyotenService.contains(leaving, other.position)
+		local blocking = junban
+			and ButaiService.aiteOf(other.id) ~= nil
+			and Butai.distance(other.position, butai.position) <= Config.Kosen.StartDistance
+		if other.id == aiteId or blocking then
+			if not Hoshin.canRidatsu(butai.position, nextPoint, other.position, inLeaving) then
+				return
+			end
+			table.insert(aiteList, other.id)
+		elseif inLeaving then
+			table.insert(aiteList, other.id)
+		end
+	end
+	ButaiService.ridatsu(butai.id, Config.Hoshin.RidatsuTime, aiteList)
+end
+
+-- 部隊を失った上忍が拠点 hop へ歩く経由点（最後が hop の中心）。最後に着いた拠点の範囲の中にいて、そこと hop が
+-- つながりで結ばれていれば、道の経由点をたどる。拠点の外にいれば hop の中心へまっすぐ向かう。拠点が無ければ nil
+local function routeOf(joninId: string, position: Butai.Point, hop: string): { Butai.Point }?
+	local center = KyotenService.centerOf(hop)
+	if not center then
+		return nil
+	end
+	local points: { Butai.Point } = {}
+	local from = JoninService.kyotenOf(joninId)
+	local loaded = KyotenService.getHaichi()
+	if from and loaded and KyotenService.contains(from, position) then
+		for _, tsunagari in loaded.tsunagari do
+			if tsunagari.kyotenA == from and tsunagari.kyotenB == hop then
+				for _, point in tsunagari.keiyuten do
+					table.insert(points, { x = point.X, z = point.Z })
+				end
+				break
+			elseif tsunagari.kyotenA == hop and tsunagari.kyotenB == from then
+				for index = #tsunagari.keiyuten, 1, -1 do
+					local point = tsunagari.keiyuten[index]
+					table.insert(points, { x = point.X, z = point.Z })
+				end
+				break
+			end
+		end
+	end
+	table.insert(points, center)
+	return points
+end
+
+-- 部隊を失った上忍の判断に沿って歩かせ、理由と合流先の名前を渡す。同じ拠点へ歩いている間は道筋をたどり直さない
+local function applyJonin(jonin: Jonin.Jonin, decision: Hoshin.JoninDecision)
+	if decision.riyu == "Chohatsu" then
+		-- 誘い出されている間は、差し替えた目的地へ歩く（JoninService が理由を Chohatsu にする）
+		return
+	end
+	local target = decision.kyoten
+	if decision.kind ~= "Kyoten" or not target then
+		JoninService.stopKikan(jonin.id)
+		JoninService.setKikanRiyu(jonin.id, decision.riyu, nil)
+		return
+	end
+	local name = kyotenNames[target] or target
+	local hop = decision.next
+	if not hop and KyotenService.contains(target, jonin.position) then
+		-- 着いて防備している（中の着く位置まで歩いている途中なら、そのまま歩き終える）
+		JoninService.setKikanRiyu(jonin.id, decision.riyu, name)
+		return
+	end
+	local step = hop or target
+	if JoninService.kikanKyotenOf(jonin.id) ~= step then
+		walkGapOf[jonin.id] = nil
+		local points = routeOf(jonin.id, jonin.position, step)
+		if points then
+			JoninService.walkToKyoten(jonin.id, step, points, target)
+		end
+	else
+		-- 着く拠点の範囲に入ったのに、前の判断から中心へ近づいていなければ（物に阻まれた個体）、着いたことにする
+		local center = KyotenService.centerOf(step)
+		if center and KyotenService.contains(step, jonin.position) then
+			local gap = Butai.distance(jonin.position, center)
+			local before = walkGapOf[jonin.id]
+			walkGapOf[jonin.id] = gap
+			if before and gap >= before - 1 then
+				walkGapOf[jonin.id] = nil
+				JoninService.finishKikan(jonin.id)
+				if step == target then
+					JoninService.setKikanRiyu(jonin.id, "Bobi", name)
+					return
+				end
+			end
+		else
+			walkGapOf[jonin.id] = nil
+		end
+	end
+	JoninService.setKikanRiyu(jonin.id, "Gouryu", name)
+end
+
+-- 部隊を失った上忍の合流先を決め直す
+local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin.Tsunagari }, tekiList: { Hoshin.Teki })
+	for _, jonin in JoninService.list() do
+		if not JoninService.isStranded(jonin.id) then
+			joninDecisions[jonin.id] = nil
+			walkGapOf[jonin.id] = nil
+			continue
+		end
+		local kyoten = JoninService.kyotenOf(jonin.id)
+		local decision = Hoshin.decideJonin({
+			id = jonin.id,
+			gun = jonin.gun,
+			position = jonin.position,
+			shuryo = jonin.shuryo,
+			kyoten = kyoten,
+			mokutekiKyoten = JoninService.kikanKyotenOf(jonin.id),
+			atKyoten = kyoten ~= nil and KyotenService.contains(kyoten, jonin.position),
+			override = JoninService.isOverridden(jonin.id),
+			previous = joninDecisions[jonin.id],
+		}, kyotenList, tsunagariList, tekiList)
+		-- 誘い出されている間は前の判断を消し、外れたら今の位置から最新の兵站で選び直す
+		joninDecisions[jonin.id] = if decision.riyu == "Chohatsu" then nil else decision
+		applyJonin(jonin, decision)
+	end
+end
+
+-- 判断を止めている間（窓口の SetHoshinAI false）に、後から部隊を失った上忍と、期限の過ぎた差し替えの理由を Teishi にする
+local function markTeishi(now: number)
+	for _, jonin in JoninService.list() do
+		if JoninService.isStranded(jonin.id) and not JoninService.isOverridden(jonin.id) then
+			JoninService.stopKikan(jonin.id)
+			JoninService.setKikanRiyu(jonin.id, "Teishi", nil)
+		end
+	end
+	for id, override in overrides do
+		local untilTime = override.untilTime
+		if untilTime and now >= untilTime then
+			overrides[id] = nil
+			if entries[id] then
+				ButaiService.setMokutekichi(id, nil)
+				ButaiService.setRiyu(id, "Teishi")
+			else
+				ButaiService.setRiyu(id, nil)
+			end
+		end
+	end
+end
+
+-- 方針で動かす部隊の目的地と、部隊を失った上忍の合流先を決め直す
 local function think()
-	if not enabled or StageService.getPhase() ~= "Battle" then
+	if StageService.getPhase() ~= "Battle" then
+		return
+	end
+	if not enabled then
+		markTeishi(os.clock())
 		return
 	end
 	local kyotenList = kyotenInputs()
@@ -180,12 +394,18 @@ local function think()
 	local tekiList = tekiInputs()
 	local now = os.clock()
 	for _, butai in ButaiService.list() do
+		trackKyoten(butai)
 		local override = overrides[butai.id]
 		if override and applyOverride(butai, override, now) then
+			ButaiService.setRiyu(butai.id, "Sashikae", override.kyoten)
+			-- 差し替えが外れたら、前の判断を引き継がずに最新の兵站で判断し直す
+			decisions[butai.id] = nil
 			continue
 		end
 		local entry = entries[butai.id]
 		if not entry then
+			-- 方針で動かさない部隊（守備の補充・秘計・窓口で足した部隊）は、差し替えが外れたら理由を外す
+			ButaiService.setRiyu(butai.id, nil)
 			continue
 		end
 		local kyoten = butai.kyoten
@@ -198,10 +418,18 @@ local function think()
 			kyoten = kyoten,
 			mokutekiKyoten = butai.mokutekiKyoten,
 			atKyoten = kyoten ~= nil and KyotenService.contains(kyoten, butai.position),
+			heisu = butai.heisu,
+			prevKyoten = prevKyotenOf[butai.id],
+			previous = decisions[butai.id],
 		}, kyotenList, tsunagariList, tekiList)
 		decisions[butai.id] = decision
 		apply(butai, decision)
+		ButaiService.setRiyu(butai.id, decision.riyu, if decision.kind == "Kyoten" then decision.kyoten else nil)
+		if decision.tettai then
+			ridatsuIfNeeded(butai, decision)
+		end
 	end
+	thinkJonin(kyotenList, tsunagariList, tekiList)
 end
 
 -- 部隊を拠点へ向かわせ、seconds 秒（省くと release まで）方針の判断で目的地を変えない。
@@ -243,6 +471,11 @@ local function clear()
 	table.clear(entries)
 	table.clear(overrides)
 	table.clear(decisions)
+	table.clear(lastKyotenOf)
+	table.clear(prevKyotenOf)
+	table.clear(joninDecisions)
+	table.clear(kyotenNames)
+	table.clear(walkGapOf)
 end
 
 -- 出撃したステージの配置から、方針で動かす部隊と担当の拠点を読む
@@ -254,6 +487,9 @@ local function onStarted(info: StageService.StartInfo)
 	end
 	for _, butai in haichi.butai do
 		entries[butai.id] = { hoshin = butai.hoshin, tanto = butai.kyoten }
+	end
+	for _, kyoten in haichi.kyoten do
+		kyotenNames[kyoten.id] = kyoten.name or kyoten.id
 	end
 end
 
@@ -271,6 +507,7 @@ local function describe(): { [string]: any }
 			continue
 		end
 		local decision = decisions[butai.id]
+		local ridatsu = ButaiService.ridatsuRemaining(butai.id)
 		local overrideText: string? = nil
 		if override then
 			local target = override.kyoten
@@ -293,14 +530,76 @@ local function describe(): { [string]: any }
 					kyoten = decision.kyoten,
 					next = decision.next,
 					butai = decision.butai,
+					riyu = decision.riyu,
+					tettai = decision.tettai,
 				}
 				else nil,
 			override = overrideText,
 			position = { round(butai.position.x), round(butai.position.z) },
 			kosen = ButaiService.aiteOf(butai.id),
+			-- 兵数と、一つ前に着いた拠点（本陣攻めの後方）と、撤退で交戦と順番待ちから離れている残りの秒数（#102）
+			heisu = butai.heisu,
+			prevKyoten = prevKyotenOf[butai.id],
+			ridatsu = if ridatsu then round(ridatsu) else nil,
 		})
 	end
-	return { enabled = enabled, butai = list }
+	-- 部隊を失った上忍（#102）
+	local joninList = {}
+	for _, jonin in JoninService.list() do
+		local decision = joninDecisions[jonin.id]
+		if not decision and not JoninService.isStranded(jonin.id) then
+			continue
+		end
+		table.insert(joninList, {
+			id = jonin.id,
+			gun = jonin.gun,
+			kyoten = JoninService.kyotenOf(jonin.id),
+			kikan = JoninService.kikanKyotenOf(jonin.id),
+			override = if JoninService.isOverridden(jonin.id) then true else nil,
+			decision = if decision
+				then { kind = decision.kind, kyoten = decision.kyoten, next = decision.next, riyu = decision.riyu }
+				else nil,
+			position = { round(jonin.position.x), round(jonin.position.z) },
+		})
+	end
+	return { enabled = enabled, butai = list, jonin = joninList }
+end
+
+-- 部隊と、部隊を失った上忍の、クライアントへ複製した状態・理由・行き先（#119 に渡す Attribute の値）
+local function describeRiyu(): { [string]: any }
+	local butaiFolder = ReplicatedStorage:FindFirstChild(ButaiService.FOLDER)
+	local butaiList = {}
+	for _, butai in ButaiService.list() do
+		local config = if butaiFolder then butaiFolder:FindFirstChild(butai.id) else nil
+		if config then
+			table.insert(butaiList, {
+				id = butai.id,
+				gun = butai.gun,
+				jotai = config:GetAttribute("Jotai"),
+				riyu = config:GetAttribute("Riyu"),
+				mokuhyo = config:GetAttribute("Mokuhyo"),
+				ikisaki = config:GetAttribute("Ikisaki"),
+				kosen = config:GetAttribute("Kosen"),
+				heisu = butai.heisu,
+			})
+		end
+	end
+	local joninFolder = ReplicatedStorage:FindFirstChild(JoninService.FOLDER)
+	local joninList = {}
+	for _, jonin in JoninService.list() do
+		local config = if joninFolder then joninFolder:FindFirstChild(jonin.id) else nil
+		if config and config:GetAttribute("Jotai") ~= nil then
+			table.insert(joninList, {
+				id = jonin.id,
+				gun = jonin.gun,
+				jotai = config:GetAttribute("Jotai"),
+				riyu = config:GetAttribute("Riyu"),
+				ikisaki = config:GetAttribute("Ikisaki"),
+				position = { round(jonin.position.x), round(jonin.position.z) },
+			})
+		end
+	end
+	return { butai = butaiList, jonin = joninList }
 end
 
 local function registerDebugCommands()
@@ -323,9 +622,19 @@ local function registerDebugCommands()
 			end
 			local stopped = 0
 			for _, butai in ButaiService.list() do
-				if entries[butai.id] and not overrides[butai.id] and butai.mokutekichi then
-					ButaiService.setMokutekichi(butai.id, nil)
-					stopped += 1
+				if entries[butai.id] and not overrides[butai.id] then
+					ButaiService.setRiyu(butai.id, "Teishi")
+					if butai.mokutekichi then
+						ButaiService.setMokutekichi(butai.id, nil)
+						stopped += 1
+					end
+				end
+			end
+			-- 部隊を失った上忍も、歩くのを止める（誘い出されている上忍は除く）
+			for _, jonin in JoninService.list() do
+				if JoninService.isStranded(jonin.id) and not JoninService.isOverridden(jonin.id) then
+					JoninService.stopKikan(jonin.id)
+					JoninService.setKikanRiyu(jonin.id, "Teishi", nil)
 				end
 			end
 			return `方針の判断を止め、動いていた部隊 {stopped} 個をその場で止めた`
@@ -372,6 +681,41 @@ local function registerDebugCommands()
 			end
 			local length = if duration then `{duration} 秒` else "off まで"
 			return `部隊 {butaiId} を {kyotenId} へ向かわせた（{length}は方針で目的地を変えない）`
+		end
+	)
+	DebugCommand.register(
+		"DumpRiyu",
+		"",
+		"部隊と、部隊を失った上忍の、クライアントへ複製した状態（Jotai）・待つか動く理由（Riyu）・行き先（Ikisaki。部隊は次に向かう拠点、"
+			.. "部隊を失った上忍は合流先）・部隊の判断が目指す拠点（Mokuhyo）を JSON で返す"
+			.. "（#102 の孤立・撤退・合流と #119 の表示の確認用。理由のコードは Hoshin.luau の Riyu・JoninRiyu）",
+		function()
+			return HttpService:JSONEncode(describeRiyu())
+		end
+	)
+	DebugCommand.register(
+		"WarpButai",
+		"<部隊 ID> <拠点 ID> [一つ前の拠点 ID]",
+		"部隊を拠点の中心へ移し、その拠点に着いたことにする（交戦と順番待ちをやめさせ、前の判断を消す）。一つ前の拠点を渡すと、"
+			.. "本陣攻めの後方として覚える（#102 の撤退の確認用。方針の判断はそのまま続く）",
+		function(butaiId, kyotenId, prev)
+			if type(butaiId) ~= "string" or not ButaiService.get(butaiId) then
+				return `部隊 {tostring(butaiId)} がいない`
+			end
+			if type(kyotenId) ~= "string" or not KyotenService.get(kyotenId) then
+				return `拠点 {tostring(kyotenId)} が出撃したステージに無い`
+			end
+			if prev ~= nil and (type(prev) ~= "string" or not KyotenService.get(prev)) then
+				return `一つ前の拠点 {tostring(prev)} が出撃したステージに無い（部隊は移していない）`
+			end
+			if not ButaiService.placeAt(butaiId, kyotenId) then
+				return `拠点 {kyotenId} の目印が無い`
+			end
+			lastKyotenOf[butaiId] = kyotenId
+			prevKyotenOf[butaiId] = if type(prev) == "string" then prev else nil
+			decisions[butaiId] = nil
+			local text = if type(prev) == "string" then `（一つ前の拠点 {prev}）` else ""
+			return `部隊 {butaiId} を {kyotenId} の中心へ移した{text}`
 		end
 	)
 end
