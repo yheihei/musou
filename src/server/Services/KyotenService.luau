@@ -636,12 +636,12 @@ local function onHeisuLost(id: string, gun: Gun.Gun, loss: number, position: But
 		kirokuOf(butaiSaki.state.id).butaiNomi += loss
 	end
 	if genshoLog then
-		local kotaiText = if kotaiSaki then kotaiSaki.state.id else "どの拠点も"
-		local butaiText = if butaiSaki then butaiSaki.state.id else "どの拠点も"
+		local kotaiText = if kotaiSaki then kotaiSaki.state.id else "なし"
+		local butaiText = if butaiSaki then butaiSaki.state.id else "なし"
 		local imaText = if shiboIchi then "倒れた位置" else "部隊の位置"
 		print(
-			`[Kyoten] 部隊 {id} の個体が ({round(shibo.x)}, {round(shibo.z)}) で倒れた。倒れた位置なら {kotaiText}、`
-				.. `部隊の位置 ({round(position.x)}, {round(position.z)}) なら {butaiText} の耐久に数える（今は{imaText}で数えている）`
+			`[Kyoten] 部隊 {id} の個体が ({round(shibo.x)}, {round(shibo.z)}) で倒れた（耐久に数える拠点は、倒れた位置なら`
+				.. ` {kotaiText}、部隊の位置 ({round(position.x)}, {round(position.z)}) なら {butaiText}。今は{imaText}で数える）`
 		)
 	end
 end
