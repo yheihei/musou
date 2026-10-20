@@ -57,6 +57,15 @@ test("勝敗の理由を文にし、表に無い理由はそのまま返す", fu
 	expect(ResultMessage.reasonOf("Nowhere")).toBe("Nowhere")
 end)
 
+test(
+	"ソロで倒れた負けは「力尽きた」と書き、兵力（再出撃の残り回数）の文と混ぜない",
+	function()
+		expect(ResultMessage.reasonOf("SoloShibo")).toBe("力尽きた")
+		expect(string.find(ResultMessage.reasonOf("SoloShibo"), "兵力", 1, true)).toBe(nil)
+		expect(ResultMessage.reasonOf("HeiryokuZero")).toBe("兵力が尽きた")
+	end
+)
+
 test("経過時間は分:秒で書き、分の桁はそろえない", function()
 	expect(ResultMessage.formatElapsed(0)).toBe("0:00")
 	expect(ResultMessage.formatElapsed(5)).toBe("0:05")

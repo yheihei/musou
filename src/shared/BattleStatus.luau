@@ -7,6 +7,8 @@
 -- - 残り時間の秒の端数は切り上げる。0:00 になるのは時間切れのときだけ
 -- - 残り時間は TimeWarning 秒以下で注意、TimeDanger 秒以下で危険として強調する。画面に出す秒で比べる
 -- - 兵力は「兵力 7」と書き、0 なら危険として強調する（次に誰かが倒れると負ける）
+-- - ソロの初回死亡敗北が効いている出撃（#109。workspace の Attribute の SoloShibo）では、兵力（再出撃の残り回数）を出さず、
+--   同じ場所に SOLO_SHIBO_TEXT を出す（showsHeiryoku）。旧の兵力と混ぜないよう、文に「兵力」を含めない
 -- - 士気のゲージの長さは、Config.luau の Shiki 節の Min から Max までを 0 から 1 に直した割合
 
 local Config = require("./Config")
@@ -25,6 +27,9 @@ local BattleStatus = {}
 
 -- 残り時間が無いとき（戦闘のフェーズの外）に出す文
 BattleStatus.NO_REMAINING = "--:--"
+
+-- ソロの初回死亡敗北が効いている出撃で、兵力の代わりに出す文
+BattleStatus.SOLO_SHIBO_TEXT = "倒れたら敗北"
 
 -- 画面に出す残り時間の秒数。端数は切り上げる
 local function shownSeconds(seconds: number): number
@@ -66,6 +71,12 @@ function BattleStatus.remainingEmphasis(seconds: number?, params: Config.BattleS
 		return "Warning"
 	end
 	return "None"
+end
+
+-- 兵力を出すか。soloShibo はソロの初回死亡敗北が効いている出撃か（workspace の Attribute の SoloShibo が true か）。
+-- 効いていれば兵力を出さず、SOLO_SHIBO_TEXT を出す
+function BattleStatus.showsHeiryoku(soloShibo: boolean): boolean
+	return not soloShibo
 end
 
 -- 兵力の文。兵力が無ければ（出撃していなければ）数の代わりに「-」を出す

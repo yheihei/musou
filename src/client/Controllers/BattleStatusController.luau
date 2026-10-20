@@ -3,6 +3,8 @@
 -- 士気は ReplicatedStorage.Shiki（ShikiService が作る Configuration）の Attribute の Mikatagun・Tekigun、
 -- 残り時間は workspace の Attribute の BattleDeadline（workspace:GetServerTimeNow の時刻）、
 -- 兵力は workspace の Attribute の Heiryoku から読む。判断と文は ReplicatedStorage.Shared.BattleStatus にある。
+-- ソロの初回死亡敗北が効いている出撃（workspace の Attribute の SoloShibo が true。#109）では、兵力を隠し、
+-- 同じ場所に「倒れたら敗北」（BattleStatus.SOLO_SHIBO_TEXT）を出す（旧の兵力と混ぜない）。
 --
 -- - 出すのは戦闘のフェーズの出撃メンバーだけ。ロビー・イベントシーン・リザルトのフェーズと、待機中の人には出さない
 -- - イベントシーンの再生中も隠す。EventSceneController の started・stopped を受け、フェーズと合わせて決める
@@ -14,7 +16,8 @@
 --   自分の軍（味方軍）が制圧したときは Seiatsu、自分の軍の拠点が陥落したときは Kanraku の効果音を本人に鳴らす
 --   （判断は ReplicatedStorage.Shared.Sounds の kyotenSceneFor）。出撃で拠点を作ったときと、途中で読み込んだときは鳴らさない
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間）では、画面の大きさに合わせて縮める（Ui.fitTouchLayout）
--- - テストプレイでの確認用に、文は PlayerGui.BattleStatus.Panel の Remaining と Heiryoku、
+-- - テストプレイでの確認用に、文は PlayerGui.BattleStatus.Panel の Remaining と Heiryoku（ソロの初回死亡敗北の間は
+--   Visible が false で、代わりに SoloShibo の Visible が true）、
 --   ゲージは Mikatagun と Tekigun の Gauge.Fill（Size の X の Scale が長さの割合）で読める
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -76,6 +79,8 @@ type Gui = {
 	screen: ScreenGui,
 	remaining: TextLabel,
 	heiryoku: TextLabel,
+	-- ソロの初回死亡敗北が効いている出撃で、兵力の代わりに出す文
+	soloShibo: TextLabel,
 	-- 軍ごとの士気のゲージの中身
 	fills: { [Gun.Gun]: Frame },
 }
@@ -149,10 +154,22 @@ local function buildGui(): Gui
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = BattleStatus.heiryokuText(nil),
 	})
+	local soloShibo = Ui.text({
+		Name = "SoloShibo",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, ROW2_Y),
+		Size = UDim2.fromOffset(CENTER_WIDTH, ROW2_HEIGHT),
+		Font = Ui.Font.Bold,
+		TextStrokeTransparency = 0.4,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = BattleStatus.SOLO_SHIBO_TEXT,
+		Visible = false,
+	})
 	local children: { Instance } = {
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, 8) }),
 		remaining,
 		heiryoku,
+		soloShibo,
 	}
 	local fills: { [Gun.Gun]: Frame } = {}
 	for _, gun in Gun.list do
@@ -172,7 +189,7 @@ local function buildGui(): Gui
 	local screen = Ui.screenGui("BattleStatus", Ui.Layer.BattleStatus, { panel })
 	screen.Enabled = false
 	Ui.fitTouchLayout(panel)
-	return { screen = screen, remaining = remaining, heiryoku = heiryoku, fills = fills }
+	return { screen = screen, remaining = remaining, heiryoku = heiryoku, soloShibo = soloShibo, fills = fills }
 end
 
 function BattleStatusController.start()
@@ -193,6 +210,10 @@ function BattleStatusController.start()
 	end
 
 	local function refreshHeiryoku()
+		-- ソロの初回死亡敗北が効いている出撃では、兵力（再出撃の残り回数）の代わりに文を出す
+		local shows = BattleStatus.showsHeiryoku(workspace:GetAttribute(Saishutsugeki.SOLO_SHIBO_ATTRIBUTE) == true)
+		gui.heiryoku.Visible = shows
+		gui.soloShibo.Visible = not shows
 		local value = workspace:GetAttribute(Saishutsugeki.HEIRYOKU_ATTRIBUTE)
 		local heiryoku = if type(value) == "number" then value else nil
 		local emphasis = BattleStatus.heiryokuEmphasis(heiryoku)
@@ -233,6 +254,7 @@ function BattleStatusController.start()
 	EventSceneController.started:Connect(refreshVisible)
 	EventSceneController.stopped:Connect(refreshVisible)
 	workspace:GetAttributeChangedSignal(Saishutsugeki.HEIRYOKU_ATTRIBUTE):Connect(refreshHeiryoku)
+	workspace:GetAttributeChangedSignal(Saishutsugeki.SOLO_SHIBO_ATTRIBUTE):Connect(refreshHeiryoku)
 	RunService.Heartbeat:Connect(function()
 		if gui.screen.Enabled then
 			refreshRemaining()

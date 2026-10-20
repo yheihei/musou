@@ -33,6 +33,8 @@
 --   立たせられなかったら予約を取り消し、倒れた記録を残す（次の呼び直しで使う）。出現し直しの失敗で兵力を失わない
 -- - 予約している間の兵力は、ほかの人の再出撃に使えない（同時に倒れた2人が残り1の兵力で両方出ない）
 -- - 周りを読み込んだ後に、フェーズと行き先を選び直す（読み込みの間の所有・つながり・安全・足場の変化と、決着）
+-- - ソロの初回死亡敗北が効いている戦い（ReplicatedStorage.Shared.Shohai の isSoloShibo。#109 の PM判断 10/20）では、
+--   戦闘のフェーズで倒れた人を戦闘中に再出撃させず、兵力も使わない（負けは勝敗の判定が決め、決着した後に出撃地点から出す）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -100,8 +102,12 @@ export type Params = {
 
 local Saishutsugeki = {}
 
--- 兵力を置く workspace の Attribute。出撃していないときは無い
+-- 兵力を置く workspace の Attribute。出撃していないときと、ソロの初回死亡敗北が効いている出撃では無い
 Saishutsugeki.HEIRYOKU_ATTRIBUTE = "Heiryoku"
+
+-- ソロの初回死亡敗北が効いている出撃の間だけ true を置く workspace の Attribute（#109）。ほかは無い。
+-- 画面上部の戦況の表示が、兵力の代わりに「倒れたら敗北」を出す
+Saishutsugeki.SOLO_SHIBO_ATTRIBUTE = "SoloShibo"
 
 local function paramsOf(params: Params?): Params
 	return params or Config.Stage
@@ -671,8 +677,8 @@ export type Fall = {
 }
 
 -- 再出撃の手順の結果。Lobby はロビーへ、Shutsugeki は戦闘のフェーズの外で出撃地点へ、
--- Zero は兵力0で出さなかった、Saishutsugeki は戦闘のフェーズで再出撃を試した
-export type FukkiKind = "Lobby" | "Shutsugeki" | "Zero" | "Saishutsugeki"
+-- Zero は兵力0で出さなかった、SoloShibo はソロの初回死亡敗北で出さなかった、Saishutsugeki は戦闘のフェーズで再出撃を試した
+export type FukkiKind = "Lobby" | "Shutsugeki" | "Zero" | "SoloShibo" | "Saishutsugeki"
 
 export type FukkiKekka = {
 	kind: FukkiKind,
@@ -695,6 +701,8 @@ export type FukkiDeps = {
 	member: boolean,
 	-- 倒れた記録（無ければ nil。呼び直しで記録を使い切った後など）
 	fall: Fall?,
+	-- ソロの初回死亡敗北が効いている戦いか（Shohai.isSoloShibo）。省くと false
+	soloShibo: boolean?,
 	chobo: Chobo,
 	-- 今の戦場で行き先を選ぶ
 	choose: () -> Ikisaki,
@@ -705,7 +713,9 @@ export type FukkiDeps = {
 	lobby: () -> (),
 }
 
--- 倒れた1人を1回出現し直させる。兵力を使うのは、戦闘のフェーズで倒れ、戦闘のフェーズのうちに選んだ行き先へ立たせられたときだけ
+-- 倒れた1人を1回出現し直させる。兵力を使うのは、戦闘のフェーズで倒れ、戦闘のフェーズのうちに選んだ行き先へ立たせられたときだけ。
+-- ソロの初回死亡敗北が効いている戦いでは、戦闘のフェーズで倒れた人を戦闘のフェーズのうちは出現し直させない（SoloShibo）。
+-- 戦闘のフェーズの外で倒れた人と、倒れた記録の無い人（倒れていない移動）は、ほかの戦いと同じく兵力を使わずに出す
 function Saishutsugeki.fukki(deps: FukkiDeps): FukkiKekka
 	local phase = deps.phase()
 	if phase == "Lobby" or not deps.member then
@@ -725,6 +735,10 @@ function Saishutsugeki.fukki(deps: FukkiDeps): FukkiKekka
 	end
 	local fall = deps.fall
 	local consume = fall ~= nil and fall.phase == "Battle"
+	if consume and deps.soloShibo then
+		-- 負けは勝敗の判定が決める。決着したら、戦闘のフェーズの外として出撃地点から出す
+		return { kind = "SoloShibo", placed = false, consumed = false, battle = true, ikisaki = nil, keepFall = true }
+	end
 	if consume and not Saishutsugeki.yoyaku(deps.chobo) then
 		return { kind = "Zero", placed = false, consumed = false, battle = true, ikisaki = nil, keepFall = true }
 	end

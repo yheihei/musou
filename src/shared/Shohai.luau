@@ -5,9 +5,18 @@
 --
 -- - 勝ちは敵軍の首領の撃破（TekigunShuryoGekiha）と、敵軍の本陣の制圧（TekigunHonjinSeiatsu）
 -- - 負けは味方軍の首領の撃破（MikatagunShuryoGekiha）、味方軍の本陣の陥落（MikatagunHonjinKanraku）、
---   兵力0の状態でプレイヤーが倒れたこと（HeiryokuZero）、時間切れ（TimeUp）
+--   ソロの戦いでプレイヤーが倒れたこと（SoloShibo）、兵力0の状態でプレイヤーが倒れたこと（HeiryokuZero）、時間切れ（TimeUp）
 -- - 勝ちと負けが同時に起きたら負けを優先する
--- - 勝ちどうし・負けどうしが同時なら、reasonOrder の順（首領の撃破・本陣・兵力0・時間切れ）で先の理由にする
+-- - 勝ちどうし・負けどうしが同時なら、reasonOrder の順（首領の撃破・本陣・ソロで倒れた・兵力0・時間切れ）で先の理由にする
+--
+-- ソロの初回死亡敗北（#109 の PM判断 2026-10-20）
+--
+-- - ソロ（出撃したメンバーが1人）の戦いで、戦闘のフェーズ中にプレイヤーが倒れたら、その場で負け（SoloShibo）にする。
+--   兵力（再出撃の残り回数）を持たず、戦闘中の再出撃もしない（Saishutsugeki.fukki）
+-- - 効くかは、出撃したときの人数と切り替え（Config.luau の Stage 節の SoloShiboHaiboku）で決める（isSoloShibo）。
+--   2人以上で出撃したパーティーは今までどおり兵力と再出撃で、1人が倒れても全員の負けにはしない
+-- - 戦闘のフェーズの外（ロビー・イベントシーン・リザルト・決着の後）で倒れたときと、出撃したメンバーでない人（待機中の人）、
+--   出現し直して入れ替わった古い体は数えない（taoreOf）
 
 local Gun = require("./Gun")
 local RemoteSchema = require("./RemoteSchema")
@@ -18,6 +27,18 @@ export type Shohai = {
 	reason: RemoteSchema.ResultReason,
 }
 
+-- プレイヤーが倒れたときの様子
+export type Taore = {
+	-- その戦いにソロの初回死亡敗北が効いているか（isSoloShibo）
+	soloShibo: boolean,
+	-- 倒れたときのフェーズ（StagePhase.Phase）
+	phase: string,
+	-- 出撃したメンバーで、待機中でないか
+	member: boolean,
+	-- 倒れた体が、そのプレイヤーの今のキャラクターか（出現し直して入れ替わった古い体なら false）
+	current: boolean,
+}
+
 local Shohai = {}
 
 -- 同じ勝ち負けの条件が同時に起きたときに、理由として選ぶ順
@@ -26,6 +47,7 @@ Shohai.reasonOrder = {
 	"MikatagunShuryoGekiha",
 	"TekigunHonjinSeiatsu",
 	"MikatagunHonjinKanraku",
+	"SoloShibo",
 	"HeiryokuZero",
 	"TimeUp",
 } :: { RemoteSchema.ResultReason }
@@ -49,6 +71,20 @@ end
 -- 本陣が制圧されたときの条件。gun は制圧された本陣の元の軍
 function Shohai.honjinSeiatsuOf(gun: Gun.Gun): RemoteSchema.ResultReason
 	return if gun == "Tekigun" then "TekigunHonjinSeiatsu" else "MikatagunHonjinKanraku"
+end
+
+-- ソロの初回死亡敗北が効く戦いか。enabled は切り替え、count は出撃したメンバーの数（途中で抜けても変えない）
+function Shohai.isSoloShibo(enabled: boolean, count: number): boolean
+	return enabled and count == 1
+end
+
+-- プレイヤーが倒れたときの条件。ソロの初回死亡敗北が効いている戦いで、戦闘のフェーズに、出撃したメンバーの
+-- 今の体が倒れたときだけ SoloShibo。ほかは nil（兵力0の負けは、再出撃の手順が兵力を使えないときに決める）
+function Shohai.taoreOf(taore: Taore): RemoteSchema.ResultReason?
+	if taore.soloShibo and taore.phase == "Battle" and taore.member and taore.current then
+		return "SoloShibo"
+	end
+	return nil
 end
 
 -- 同時に起きた条件の集まりから勝敗を決める。負けの条件が1つでもあれば負けにし、

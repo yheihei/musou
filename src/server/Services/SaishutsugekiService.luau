@@ -29,6 +29,19 @@
 -- - ロビーのフェーズの人と、出撃したメンバーでない人（待機中の人）はロビーに出す。仲間による蘇生は無い
 -- - 倒れた位置とフェーズは、倒れたとき（Humanoid.Died）に覚える。位置が分からなければ出撃地点の位置で選ぶ
 --
+-- ソロの初回死亡敗北（#109 の PM判断 2026-10-20。判断は ReplicatedStorage.Shared.Shohai の isSoloShibo・taoreOf）
+--
+-- - 1人で出撃した戦いでは、戦闘のフェーズ中に倒れたら（Humanoid.Died）、その場で soloShibo で知らせる。
+--   負けにするのは勝敗の判定（ShohaiService）で、知らせた再開の終わりに決まる（同じ時の勝ちより負けを先にする）。
+--   倒れた知らせの受け手より先に勝ちが判定されても負けを先にするよう、勝敗の判定は soloShiboDown で倒れた体も見る
+-- - 効く戦いでは兵力を持たず（Heiryoku の Attribute も置かない）、戦闘中の再出撃もしない（Saishutsugeki.fukki の SoloShibo）。
+--   決着した後は、戦闘の外で倒れた人と同じく、待ち時間の後に出撃地点から出す
+-- - 効くかは出撃したときの人数と切り替え（Config.luau の Stage 節の SoloShiboHaiboku。窓口の SetSoloShibo で次の出撃から上書き）
+--   で決め、途中で抜けても変えない。2人以上で出撃したパーティーは今までどおり兵力と再出撃
+-- - 戦闘のフェーズの外で倒れたとき、待機中の人、出現し直して入れ替わった古い体（今のキャラクターでない体）は数えない
+-- - 効いている出撃の間は workspace の Attribute の SoloShibo を true にし、クライアントの戦況の表示が兵力の代わりに
+--   「倒れたら敗北」を出す。ロビーのフェーズに戻ったら消す
+--
 -- 出撃したときの足場の診断（#117 の PM判断 10/18 11:24。計算は ReplicatedStorage.Shared.AshibaShindan）
 --
 -- - 出撃したら、両軍の拠点と退避地点の目印ごとに、出撃した順の人を立たせる点の候補（ずらした位置と中心）の足場を
@@ -50,6 +63,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local PartySize = require(ReplicatedStorage.Shared.PartySize)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
+local Shohai = require(ReplicatedStorage.Shared.Shohai)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
@@ -76,10 +90,17 @@ local HEADROOM_GAP = 0.3
 
 -- 兵力の帳簿。出撃していないときは nil。出撃するたびに作り直す（前のステージの途中の再出撃は前の帳簿を書き換える）
 local chobo: Saishutsugeki.Chobo? = nil
--- 出撃したときの兵力（人数で増やした数）。出撃していないときは nil
+-- 出撃したときの兵力（人数で増やした数）。出撃していないときと、ソロの初回死亡敗北が効いている出撃では nil
 local initialHeiryoku: number? = nil
 -- このステージで兵力0で倒れたことを知らせたか
 local zeroNotified = false
+
+-- ソロの初回死亡敗北の切り替えの上書き（窓口の SetSoloShibo）。nil なら Config.luau の Stage 節の SoloShiboHaiboku
+local soloShiboOverride: boolean? = nil
+-- 今の出撃にソロの初回死亡敗北が効いているか（出撃したときに決め、ロビーのフェーズで戻す）
+local soloShiboActive = false
+-- このステージでソロの死亡を知らせたか
+local shiboNotified = false
 
 -- 倒れたときの記録。位置は倒れたときの HumanoidRootPart の位置（分からなければ nil）、フェーズは倒れたときのフェーズ
 type Fall = {
@@ -90,8 +111,9 @@ type Fall = {
 -- 倒れて、まだ出現し直していない人の記録。立たせられたら消す（立たせられなければ、呼び直しで使う）
 local falls: { [Player]: Fall } = {}
 
--- 兵力0で倒れ、負けが決まるのを待っている人。戦闘のフェーズが終わったら出現し直させる
-local zeroWaiting: { [Player]: boolean } = {}
+-- 兵力0か、ソロの初回死亡敗北で倒れ、負けが決まるのを待っている人（再出撃の呼び出しが戦闘のフェーズの間に来た人）。
+-- 戦闘のフェーズが終わったら出現し直させる
+local haibokuWaiting: { [Player]: boolean } = {}
 
 -- 再出撃の手順の最中の人（同じ人の再出撃を重ねない）
 local busy: { [Player]: boolean } = {}
@@ -130,9 +152,78 @@ local heiryokuZeroEvent = Instance.new("BindableEvent")
 -- 勝敗の判定（ShohaiService）が受けて負けにする
 SaishutsugekiService.heiryokuZero = heiryokuZeroEvent.Event
 
--- 兵力。出撃していないときは nil
+local soloShiboEvent = Instance.new("BindableEvent")
+-- ソロの初回死亡敗北が効いている戦いで、戦闘のフェーズ中に出撃メンバーが倒れたときに、倒れた Player で発火する。
+-- 勝敗の判定（ShohaiService）が受けて負けにする
+SaishutsugekiService.soloShibo = soloShiboEvent.Event
+
+-- 兵力。出撃していないときと、ソロの初回死亡敗北が効いている出撃では nil
 function SaishutsugekiService.getHeiryoku(): number?
 	return if chobo then chobo.heiryoku else nil
+end
+
+-- ソロの初回死亡敗北の切り替え。窓口の SetSoloShibo の上書きがあればそれ、無ければ Config.luau の Stage 節の SoloShiboHaiboku。
+-- 出撃したときに読む（今の出撃には効かない）
+function SaishutsugekiService.isSoloShiboEnabled(): boolean
+	if soloShiboOverride ~= nil then
+		return soloShiboOverride
+	end
+	return Config.Stage.SoloShiboHaiboku
+end
+
+-- 今の出撃にソロの初回死亡敗北が効いているか
+function SaishutsugekiService.isSoloShibo(): boolean
+	return soloShiboActive
+end
+
+-- ソロの初回死亡敗北が効いているかをクライアントへ複製する（効いている間だけ true、ほかは消す）
+local function publishSoloShibo()
+	workspace:SetAttribute(Saishutsugeki.SOLO_SHIBO_ATTRIBUTE, if soloShiboActive then true else nil)
+end
+
+-- 出撃したメンバーで、待機中でないか
+local function isActiveMember(player: Player): boolean
+	return table.find(StageService.getMembers(), player) ~= nil and not PartyService.isWaiting(player)
+end
+
+-- 体の Humanoid が倒れているか（体力が 0 か、Dead の状態か）
+local function isDead(humanoid: Humanoid): boolean
+	return humanoid.Health <= 0 or humanoid:GetState() == Enum.HumanoidStateType.Dead
+end
+
+-- ソロの初回死亡敗北が効いている戦いで、戦闘のフェーズで倒れて体が横たわっている出撃メンバー。いなければ nil。
+-- 倒れた知らせ（Humanoid.Died）の受け手がまだ動いていなくても返す（勝敗の判定 ShohaiService が、同じ時に起きた勝ちより
+-- 負けを先にするのに使う）。倒れた記録のフェーズが戦闘でなければ（開始のイベントシーンで倒れたなど）返さない
+function SaishutsugekiService.soloShiboDown(): Player?
+	if not soloShiboActive then
+		return nil
+	end
+	local phase = StageService.getPhase()
+	for _, player in StageService.getMembers() do
+		local character = player.Character
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		if not humanoid or not isDead(humanoid) then
+			continue
+		end
+		local fall = falls[player]
+		local reason = Shohai.taoreOf({
+			soloShibo = true,
+			-- 記録が無ければ、受け手がまだ動いていない今の倒れ
+			phase = if fall then fall.phase else phase,
+			member = not PartyService.isWaiting(player),
+			current = true,
+		})
+		if reason then
+			return player
+		end
+	end
+	return nil
+end
+
+-- 出力に書く兵力。兵力を持たない出撃（ソロの初回死亡敗北）と出撃していないときは「なし」
+local function heiryokuLabel(): string
+	local heiryoku = SaishutsugekiService.getHeiryoku()
+	return if heiryoku then tostring(heiryoku) else "なし"
 end
 
 -- 兵力をクライアントへ複製する
@@ -410,7 +501,7 @@ local function report(player: Player, ikisaki: Saishutsugeki.Ikisaki, hogo: bool
 		hogo = hogo,
 		at = os.clock(),
 	}
-	local rest = `兵力 {SaishutsugekiService.getHeiryoku() or 0}。外した拠点 {describeJogai(ikisaki.excluded)}`
+	local rest = `兵力 {heiryokuLabel()}。外した拠点 {describeJogai(ikisaki.excluded)}`
 	if ikisaki.kind == "Taihi" then
 		rest ..= `。外した退避地点 {describeJogai(ikisaki.taihiExcluded)}`
 	end
@@ -449,6 +540,14 @@ local function onHeiryokuZero(player: Player)
 	heiryokuZeroEvent:Fire(player)
 end
 
+-- ソロの初回死亡敗北で倒れたことを知らせる。負けにするのは勝敗の判定（ShohaiService）で、戦闘のフェーズの外では受けない。
+-- 再出撃の呼び出しから重ねて知らせても、決着した後は判定が受け付けないので、負けは1回だけ決まる
+local function onSoloShibo(player: Player, how: string)
+	shiboNotified = true
+	print(`[Saishutsugeki] {player.Name} が{how}（ソロの初回死亡敗北。再出撃しない）`)
+	soloShiboEvent:Fire(player)
+end
+
 -- 倒れた人を出現し直させる（PlayerService.setRespawner で登録する）
 local function respawn(player: Player)
 	if busy[player] then
@@ -467,8 +566,10 @@ local function respawn(player: Player)
 		{
 			phase = StageService.getPhase,
 			member = index ~= nil and not PartyService.isWaiting(player),
-			-- 出撃していない（帳簿の無い）ときは、兵力を使う再出撃にしない
-			fall = if fall and current then { phase = fall.phase } else nil,
+			-- 出撃していない（帳簿の無い）ときは、兵力を使う再出撃にしない。
+			-- ソロの初回死亡敗北が効いている出撃は帳簿を持たないので、記録だけ渡す（戦闘中は出現し直させない）
+			fall = if fall and (current or soloShiboActive) then { phase = fall.phase } else nil,
+			soloShibo = soloShiboActive,
 			chobo = current or Saishutsugeki.newChobo(0),
 			choose = function(): Saishutsugeki.Ikisaki
 				return ikisakiNow(index or 1, position)
@@ -501,8 +602,15 @@ local function respawn(player: Player)
 	if result.kind == "Zero" then
 		-- 負けは勝敗の判定がこの再開の終わりに決める。決まって戦闘のフェーズが終わったら、
 		-- イベントシーンとリザルトに出られるよう、出撃地点から出す（onPhaseChanged）
-		zeroWaiting[player] = true
+		haibokuWaiting[player] = true
 		onHeiryokuZero(player)
+		return
+	end
+	if result.kind == "SoloShibo" then
+		-- 倒れたときに知らせて負けが決まっているはずなので、ここに来るのは知らせが届かなかったとき。
+		-- 戦闘中は出現し直させずに知らせ直し、決着して戦闘のフェーズが終わったら出撃地点から出す（onPhaseChanged）
+		haibokuWaiting[player] = true
+		onSoloShibo(player, "倒れたまま再出撃の時間になった")
 		return
 	end
 	if not result.keepFall and falls[player] == fall then
@@ -516,7 +624,7 @@ local function respawn(player: Player)
 	end
 	if not result.placed then
 		warn(
-			`[Saishutsugeki] {player.Name} を立たせられなかったので、兵力を使わずに呼び直しを待つ（兵力 {SaishutsugekiService.getHeiryoku() or 0}）`
+			`[Saishutsugeki] {player.Name} を立たせられなかったので、兵力を使わずに呼び直しを待つ（兵力 {heiryokuLabel()}）`
 		)
 		return
 	end
@@ -535,8 +643,8 @@ end
 -- （イベントシーンとリザルトなら出撃地点、ロビーならロビー）。ロビーのフェーズに戻ったら兵力を消す
 local function onPhaseChanged(next: StagePhase.Phase)
 	if next ~= "Battle" then
-		for player in table.clone(zeroWaiting) do
-			zeroWaiting[player] = nil
+		for player in table.clone(haibokuWaiting) do
+			haibokuWaiting[player] = nil
 			task.spawn(respawn, player)
 		end
 	elseif hasMikanryo() then
@@ -546,6 +654,8 @@ local function onPhaseChanged(next: StagePhase.Phase)
 	if next == "Lobby" then
 		initialHeiryoku = nil
 		SaishutsugekiService.setHeiryoku(nil)
+		soloShiboActive = false
+		publishSoloShibo()
 		shindan = nil
 	end
 end
@@ -558,7 +668,18 @@ local function watchCharacter(player: Player, character: Model)
 	end
 	humanoid.Died:Once(function()
 		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		falls[player] = { position = if root then root.Position else nil, phase = StageService.getPhase() }
+		local phase = StageService.getPhase()
+		falls[player] = { position = if root then root.Position else nil, phase = phase }
+		-- ソロの初回死亡敗北。戦闘の外で倒れたとき・待機中の人・出現し直して入れ替わった古い体は数えない
+		local reason = Shohai.taoreOf({
+			soloShibo = soloShiboActive,
+			phase = phase,
+			member = isActiveMember(player),
+			current = player.Character == character and character.Parent ~= nil,
+		})
+		if reason then
+			onSoloShibo(player, "戦闘のフェーズで倒れた")
+		end
 	end)
 end
 
@@ -615,12 +736,51 @@ local function ashibaShikenPart(name: string, size: Vector3, cframe: CFrame, par
 	part.Parent = parent
 end
 
+-- 今の出撃にソロの初回死亡敗北が効いているかの文（窓口の返す文に添える）
+local function soloShiboStatusText(): string
+	if not StageService.getStage() then
+		return "出撃していない"
+	end
+	return if soloShiboActive then "効いている" else "効いていない"
+end
+
 local function registerDebugCommands()
+	DebugCommand.register(
+		"SetSoloShibo",
+		"<true|false|default>",
+		"ソロの初回死亡敗北（1人で出撃した戦いで、戦闘のフェーズ中に倒れたらその場で敗北。兵力と戦闘中の再出撃なし）を、"
+			.. "次の出撃から入れる（true）か切る（false。1人でも今までの兵力と再出撃に戻す）。"
+			.. "default で Config.luau の Stage 節の SoloShiboHaiboku に戻す。今の出撃は変えない（確認用）",
+		function(value)
+			if value == true or value == "true" then
+				soloShiboOverride = true
+			elseif value == false or value == "false" then
+				soloShiboOverride = false
+			elseif value == "default" then
+				soloShiboOverride = nil
+			else
+				error(`true・false・default のどれかで指定する（{tostring(value)}）`, 0)
+			end
+			local enabled = SaishutsugekiService.isSoloShiboEnabled()
+			local action = if soloShiboOverride == nil
+				then `Config.luau の SoloShiboHaiboku（{tostring(Config.Stage.SoloShiboHaiboku)}）に戻した`
+				elseif enabled then "入れた"
+				else "切った"
+			local nextRule = if enabled
+				then "次の出撃から、1人で出撃したら倒れたときに敗北"
+				else "次の出撃から、1人でも兵力と再出撃"
+			return `ソロの初回死亡敗北を{action}（{nextRule}。今の出撃: {soloShiboStatusText()}）`
+		end
+	)
 	DebugCommand.register(
 		"SetHeiryoku",
 		"<兵力>",
 		"出撃中の兵力を書き換える（確認用）",
 		function(value)
+			if soloShiboActive then
+				return "ソロの初回死亡敗北が効いている出撃なので、兵力は無い（書き換えなかった。"
+					.. "SetSoloShibo false の後に出撃し直すと兵力を使う）"
+			end
 			if chobo == nil then
 				return `出撃していないので書き換えなかった（フェーズ {StageService.getPhase()}）`
 			end
@@ -736,9 +896,13 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpHeiryoku",
 		"[プレイヤー名]",
-		"兵力を JSON で返す（yoyaku は再出撃を始めてまだ立たせていない人の予約）。プレイヤーを渡すと、今の位置で倒れたときの"
+		"兵力を JSON で返す（yoyaku は再出撃を始めてまだ立たせていない人の予約）。"
+			.. "ソロの初回死亡敗北が今の出撃に効いているか（soloShibo。効いていれば heiryoku・initial は無い）、次の出撃に使う切り替え"
+			.. "（soloShiboSwitch。窓口の上書きは soloShiboOverride）、このステージでソロの死亡を知らせたか（shibo）も添える。"
+			.. "プレイヤーを渡すと、今の位置で倒れたときの"
 			.. "再出撃の行き先（kyoten・kind。kind は Kyoten・Taihi・Kiken・None。taihi は使う退避地点、spot は立つ場所で、"
-			.. "無ければ出撃地点）と、外す拠点と退避地点と理由（excluded・taihiExcluded。Kosen は交戦、Kotai は近くの敵の体、"
+			.. "無ければ出撃地点。ソロの初回死亡敗北が効いている出撃では再出撃しないので返さない）と、"
+			.. "外す拠点と退避地点と理由（excluded・taihiExcluded。Kosen は交戦、Kotai は近くの敵の体、"
 			.. "Butai は近くの敵の部隊、NoGround・Slope・Headroom・NoExit は足場）、"
 			.. "再出撃の保護の残りの秒数（hogo）、直近の再出撃（last。ago は再出撃してからの秒数）も添える",
 		function(name)
@@ -747,12 +911,16 @@ local function registerDebugCommands()
 				yoyaku = if chobo then chobo.yoyaku else nil,
 				initial = initialHeiryoku,
 				zero = zeroNotified,
+				soloShibo = soloShiboActive,
+				soloShiboSwitch = SaishutsugekiService.isSoloShiboEnabled(),
+				soloShiboOverride = soloShiboOverride,
+				shibo = shiboNotified,
 			}
 			if name ~= nil then
 				local player = DebugCommand.findPlayer(name)
 				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 				local index = table.find(StageService.getMembers(), player)
-				if root and index then
+				if root and index and not soloShiboActive then
 					local ikisaki = ikisakiNow(index, root.Position)
 					local spot = ikisaki.spot
 					result.kyoten = ikisaki.kyoten
@@ -787,13 +955,27 @@ function SaishutsugekiService.start()
 	PlayerService.setRespawner(respawn)
 	StageService.started:Connect(function(info: StageService.StartInfo)
 		zeroNotified = false
+		shiboNotified = false
 		table.clear(falls)
-		table.clear(zeroWaiting)
+		table.clear(haibokuWaiting)
 		table.clear(kirokus)
-		initialHeiryoku = PartySize.heiryokuOf(Config.Stage.Heiryoku, info.partySize)
-		-- 前のステージの途中の再出撃は前の帳簿を書き換えるだけにし、今のステージの兵力と予約に混ぜない
-		chobo = Saishutsugeki.newChobo(initialHeiryoku)
+		-- ソロの初回死亡敗北は、出撃したメンバーの数（窓口の SetPartySize の上書きでなく実際の人数）で決める
+		soloShiboActive = Shohai.isSoloShibo(SaishutsugekiService.isSoloShiboEnabled(), info.count)
+		if soloShiboActive then
+			-- 兵力を持たない（戦闘中の再出撃をしない）
+			initialHeiryoku = nil
+			chobo = nil
+		else
+			initialHeiryoku = PartySize.heiryokuOf(Config.Stage.Heiryoku, info.partySize)
+			-- 前のステージの途中の再出撃は前の帳簿を書き換えるだけにし、今のステージの兵力と予約に混ぜない
+			chobo = Saishutsugeki.newChobo(initialHeiryoku)
+		end
 		publishHeiryoku()
+		publishSoloShibo()
+		local rule = if soloShiboActive
+			then "ソロの初回死亡敗北。倒れたら敗北で、兵力なし"
+			else `兵力 {initialHeiryoku}`
+		print(`[Saishutsugeki] {info.stageId} に {info.count} 人で出撃した（{rule}）`)
 		-- 拠点と退避地点の目印を読み込むほかのサービスの受け手の後に、足場を調べる
 		shindan = nil
 		task.defer(runShindan)
@@ -805,7 +987,7 @@ function SaishutsugekiService.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		falls[player] = nil
-		zeroWaiting[player] = nil
+		haibokuWaiting[player] = nil
 		kirokus[player] = nil
 		busy[player] = nil
 	end)

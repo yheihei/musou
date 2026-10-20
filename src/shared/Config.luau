@@ -517,6 +517,7 @@ export type PartySizeSection = {
 
 export type StageSection = {
 	TimeLimit: number,
+	SoloShiboHaiboku: boolean,
 	SaishutsugekiDelay: number,
 	Heiryoku: number,
 	SaishutsugekiSpacing: number,
@@ -686,8 +687,12 @@ local Config: Config = {
 	-- ステージの進行。戦闘のフェーズの制限時間と、倒れたプレイヤーの再出撃
 	Stage = {
 		TimeLimit = 2400, -- 戦闘のフェーズの制限時間（秒）。過ぎると時間切れで負ける
+		-- ソロの初回死亡敗北（#109 の PM判断 2026-10-20 の仮採用。判断は Shohai.luau）。true なら、1人で出撃した戦いで
+		-- 戦闘のフェーズ中に倒れたら、その場で負けにする（兵力を持たず、戦闘中の再出撃もしない）。2人以上のパーティーは変えない。
+		-- false で、1人でも今までの兵力と再出撃に戻す。窓口の SetSoloShibo で次の出撃から上書きできる
+		SoloShiboHaiboku = true,
 		SaishutsugekiDelay = 5, -- 倒れてから再出撃するまでの秒数
-		Heiryoku = 10, -- 出撃したときの兵力（パーティーで共有する再出撃の残り回数）
+		Heiryoku = 10, -- 出撃したときの兵力（パーティーで共有する再出撃の残り回数。ソロの初回死亡敗北が効く戦いでは持たない）
 		SaishutsugekiSpacing = 6, -- 拠点から再出撃するときに、出撃した順に横へ並べる間隔（スタッド）
 		-- 再出撃する拠点の安全（#117 の仮採用。計算は Saishutsugeki.luau）。交戦中の拠点と、次の距離の中に敵がいる拠点は選ばない
 		SaishutsugekiKiken = 80, -- 拠点の中心からこの距離（スタッド）の中に敵の体がいたら危険（敵軍の体が狙う距離 EnemyAI 節の AggroRange と同じ）

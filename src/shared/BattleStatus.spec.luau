@@ -112,6 +112,19 @@ test("兵力の端数は切り捨て、負の値と数でない値は 0 と書�
 	expect(BattleStatus.heiryokuText(0 / 0)).toBe("兵力 0")
 end)
 
+test("ソロの初回死亡敗北の出撃では兵力を出さず、代わりの文を出す", function()
+	expect(BattleStatus.showsHeiryoku(true)).toBe(false)
+	expect(BattleStatus.showsHeiryoku(false)).toBe(true)
+	expect(BattleStatus.SOLO_SHIBO_TEXT).toBe("倒れたら敗北")
+end)
+
+test("ソロの初回死亡敗北の文は兵力と混ぜず、中央の列に収まる短さにする", function()
+	expect(string.find(BattleStatus.SOLO_SHIBO_TEXT, "兵力", 1, true)).toBe(nil)
+	-- 中央の列は幅 120 ピクセルで、本文の 18 ピクセルの字なら 6 字まで
+	local length = utf8.len(BattleStatus.SOLO_SHIBO_TEXT) :: number
+	expect(length <= 6).toBe(true)
+end)
+
 test("兵力0は危険として強調し、1 以上と兵力が無いときは強調しない", function()
 	expect(BattleStatus.heiryokuEmphasis(0)).toBe("Danger")
 	expect(BattleStatus.heiryokuEmphasis(-1)).toBe("Danger")

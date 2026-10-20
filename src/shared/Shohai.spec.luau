@@ -1,12 +1,25 @@
 --!strict
 local RemoteSchema = require("./RemoteSchema")
 local Shohai = require("./Shohai")
+local StagePhase = require("./StagePhase")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
 local VICTORIES = { "TekigunShuryoGekiha", "TekigunHonjinSeiatsu" } :: { RemoteSchema.ResultReason }
-local DEFEATS = { "MikatagunHonjinKanraku", "MikatagunShuryoGekiha", "HeiryokuZero" } :: { RemoteSchema.ResultReason }
+local DEFEATS =
+	{ "MikatagunHonjinKanraku", "MikatagunShuryoGekiha", "SoloShibo", "HeiryokuZero" } :: { RemoteSchema.ResultReason }
+
+-- ソロの戦いで、戦闘のフェーズに出撃したメンバーの今の体が倒れたとき
+local SOLO_TAORE: Shohai.Taore = { soloShibo = true, phase = "Battle", member = true, current = true }
+
+local function taoreWith(changes: { [string]: any }): Shohai.Taore
+	local taore: { [string]: any } = table.clone(SOLO_TAORE) :: any
+	for key, value in changes do
+		taore[key] = value
+	end
+	return taore :: any
+end
 
 test("敵軍の首領の撃破で勝つ", function()
 	local condition = Shohai.shuryoGekihaOf("Tekigun")
@@ -40,6 +53,41 @@ test("時間切れで負ける", function()
 	expect(Shohai.judge({ "TimeUp" })).toEqual({ victory = false, reason = "TimeUp" })
 end)
 
+test(
+	"ソロの初回死亡敗北は、切り替えが入っていて1人で出撃した戦いだけに効く",
+	function()
+		expect(Shohai.isSoloShibo(true, 1)).toBe(true)
+		-- 2人以上のパーティーは今までどおり兵力と再出撃（1人が倒れても全員の負けにはしない）
+		for _, count in { 0, 2, 3, 4 } do
+			expect(Shohai.isSoloShibo(true, count)).toBe(false)
+		end
+		expect(Shohai.isSoloShibo(false, 1)).toBe(false)
+	end
+)
+
+test("ソロの戦いで、戦闘のフェーズにプレイヤーが倒れたら、その場で負ける", function()
+	local condition = Shohai.taoreOf(SOLO_TAORE)
+	expect(condition).toBe("SoloShibo")
+	expect(Shohai.judge({ condition :: RemoteSchema.ResultReason })).toEqual({ victory = false, reason = "SoloShibo" })
+	expect(Shohai.isVictory("SoloShibo")).toBe(false)
+end)
+
+test("戦闘のフェーズの外で倒れても負けにしない", function()
+	for _, phase in StagePhase.phases do
+		local expected = if phase == "Battle" then "SoloShibo" else nil
+		expect(Shohai.taoreOf(taoreWith({ phase = phase }))).toBe(expected)
+	end
+end)
+
+test(
+	"効いていない戦い（2人以上・切り替えを切った）、待機中の人、入れ替わった古い体が倒れても負けにしない",
+	function()
+		expect(Shohai.taoreOf(taoreWith({ soloShibo = false }))).toBe(nil)
+		expect(Shohai.taoreOf(taoreWith({ member = false }))).toBe(nil)
+		expect(Shohai.taoreOf(taoreWith({ current = false }))).toBe(nil)
+	end
+)
+
 test("勝ちと負けが同時に起きたら、起きた順によらず負けを優先する", function()
 	for _, victory in VICTORIES do
 		for _, defeat in DEFEATS do
@@ -53,6 +101,13 @@ test("勝ちと負けが同時に起きたら、起きた順によらず負け�
 	expect(Shohai.judge(conditions)).toEqual({ victory = false, reason = "HeiryokuZero" })
 end)
 
+test("ソロで倒れたのと敵軍の首領の撃破が同時なら、起きた順によらず負ける", function()
+	expect(Shohai.judge({ "TekigunShuryoGekiha", "SoloShibo" })).toEqual({ victory = false, reason = "SoloShibo" })
+	expect(Shohai.judge({ "SoloShibo", "TekigunShuryoGekiha" })).toEqual({ victory = false, reason = "SoloShibo" })
+	local both = { "TekigunHonjinSeiatsu", "TekigunShuryoGekiha", "SoloShibo" } :: { RemoteSchema.ResultReason }
+	expect(Shohai.judge(both)).toEqual({ victory = false, reason = "SoloShibo" })
+end)
+
 test("勝ちどうしが同時なら、首領の撃破を理由にする", function()
 	expect(Shohai.judge({ "TekigunHonjinSeiatsu", "TekigunShuryoGekiha" })).toEqual({
 		victory = true,
@@ -61,16 +116,26 @@ test("勝ちどうしが同時なら、首領の撃破を理由にする", funct
 end)
 
 test(
-	"負けどうしが同時なら、首領の撃破・本陣の陥落・兵力0・時間切れの順で理由を選ぶ",
+	"負けどうしが同時なら、首領の撃破・本陣の陥落・ソロで倒れた・兵力0・時間切れの順で理由を選ぶ",
 	function()
-		local all =
-			{ "TimeUp", "HeiryokuZero", "MikatagunHonjinKanraku", "MikatagunShuryoGekiha" } :: { RemoteSchema.ResultReason }
+		local all = {
+			"TimeUp",
+			"HeiryokuZero",
+			"SoloShibo",
+			"MikatagunHonjinKanraku",
+			"MikatagunShuryoGekiha",
+		} :: { RemoteSchema.ResultReason }
 		expect(Shohai.judge(all)).toEqual({ victory = false, reason = "MikatagunShuryoGekiha" })
-		expect(Shohai.judge({ "TimeUp", "HeiryokuZero", "MikatagunHonjinKanraku" })).toEqual({
+		expect(Shohai.judge({ "TimeUp", "HeiryokuZero", "SoloShibo", "MikatagunHonjinKanraku" })).toEqual({
 			victory = false,
 			reason = "MikatagunHonjinKanraku",
 		})
+		expect(Shohai.judge({ "TimeUp", "HeiryokuZero", "SoloShibo" })).toEqual({
+			victory = false,
+			reason = "SoloShibo",
+		})
 		expect(Shohai.judge({ "TimeUp", "HeiryokuZero" })).toEqual({ victory = false, reason = "HeiryokuZero" })
+		expect(Shohai.judge({ "TimeUp", "SoloShibo" })).toEqual({ victory = false, reason = "SoloShibo" })
 	end
 )
 

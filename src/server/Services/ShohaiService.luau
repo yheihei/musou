@@ -5,6 +5,10 @@
 -- - 首領の撃破は JoninService.defeated で受ける。倒れたのが敵軍の首領なら勝ち、味方軍の首領なら負け。上忍は関わらない
 -- - 本陣の制圧は KyotenService.seiatsu で受ける。制圧されたのが敵軍の本陣なら勝ち、味方軍の本陣なら負け（陥落）
 -- - 兵力0の状態でプレイヤーが倒れたことは SaishutsugekiService.heiryokuZero で受け、負けにする
+-- - ソロの初回死亡敗北（#109 の PM判断 2026-10-20）。1人で出撃した戦いで戦闘のフェーズ中にプレイヤーが倒れたことは
+--   SaishutsugekiService.soloShibo で受け、負け（SoloShibo）にする。倒れた知らせ（Humanoid.Died）の受け手より先に
+--   判定が動いても、判定の時点で戦闘のフェーズに倒れて横たわっている体があれば（SaishutsugekiService.soloShiboDown）
+--   同じ時に起きた負けとして入れる（倒れた後に勝ちの条件が来ても、負けを先にする）
 -- - 時間切れは StageService が制限時間の処理で決める（ここを通さない）
 -- - 条件は戦闘のフェーズの間だけ受け付ける。受けたら溜めて、task.defer で今の再開の終わりにまとめて判定する。
 --   同じ再開の中で起きた条件（同じ間隔の中で両軍の本陣が落ちたときなど）は同時とみなし、負けを優先する。
@@ -33,6 +37,10 @@ local function judge()
 	scheduled = false
 	local conditions = pending
 	pending = {}
+	-- ソロの初回死亡敗北。倒れた知らせがまだ届いていなくても、倒れて横たわっている体があれば負けの条件に入れる
+	if not table.find(conditions, "SoloShibo") and SaishutsugekiService.soloShiboDown() then
+		table.insert(conditions, "SoloShibo")
+	end
 	local shohai = Shohai.judge(conditions)
 	if shohai and StageService.finish(shohai.victory, shohai.reason) then
 		local headline = if shohai.victory then "勝利" else "敗北"
@@ -74,10 +82,15 @@ local function onHeiryokuZero()
 	report("HeiryokuZero")
 end
 
+local function onSoloShibo()
+	report("SoloShibo")
+end
+
 function ShohaiService.start()
 	JoninService.defeated:Connect(onJoninDefeated)
 	KyotenService.seiatsu:Connect(onSeiatsu)
 	SaishutsugekiService.heiryokuZero:Connect(onHeiryokuZero)
+	SaishutsugekiService.soloShibo:Connect(onSoloShibo)
 end
 
 return ShohaiService

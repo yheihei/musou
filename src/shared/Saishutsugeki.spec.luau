@@ -655,6 +655,70 @@ test("兵力0なら出現し直させず、倒れた記録を残す（負けの�
 	expect(kekka.keepFall).toBe(true)
 end)
 
+test(
+	"ソロの初回死亡敗北の戦いでは、戦闘のフェーズで倒れた人を出現し直させず、兵力を使わない（負けの判定に任せる）",
+	function()
+		local senjo = newSenjo(3)
+		local called = false
+		local deps = depsOf(senjo, BATTLE_FALL, function()
+			called = true
+			return true
+		end)
+		deps.soloShibo = true
+		local kekka = Saishutsugeki.fukki(deps)
+		expect(kekka.kind).toBe("SoloShibo")
+		expect(kekka.placed).toBe(false)
+		expect(kekka.consumed).toBe(false)
+		expect(kekka.keepFall).toBe(true)
+		expect(called).toBe(false)
+		expect(senjo.chosen).toBe(0)
+		expect(senjo.chobo).toEqual({ heiryoku = 3, yoyaku = 0 })
+		-- 兵力0でも、兵力0の負け（Zero）ではなくソロの負けに任せる
+		local zero = newSenjo(0)
+		local zeroDeps = depsOf(zero, BATTLE_FALL, function()
+			return true
+		end)
+		zeroDeps.soloShibo = true
+		expect(Saishutsugeki.fukki(zeroDeps).kind).toBe("SoloShibo")
+	end
+)
+
+test(
+	"ソロの初回死亡敗北の戦いでも、決着した後は出撃地点へ出し、戦闘の外で倒れた人と倒れていない移動は兵力を使わずに出す",
+	function()
+		-- 負けが決まってリザルトになった後の呼び出し
+		local ended = newSenjo(3)
+		ended.phase = "Result"
+		local endedDeps = depsOf(ended, BATTLE_FALL, function()
+			return true
+		end)
+		endedDeps.soloShibo = true
+		local shutsugeki = Saishutsugeki.fukki(endedDeps)
+		expect(shutsugeki.kind).toBe("Shutsugeki")
+		expect(shutsugeki.placed).toBe(true)
+		expect(shutsugeki.keepFall).toBe(false)
+		-- 開始のイベントシーンで倒れ、戦闘のフェーズに入ってから出現し直す
+		local scene = newSenjo(3)
+		local sceneDeps = depsOf(scene, { phase = "StartScene" }, function()
+			return true
+		end)
+		sceneDeps.soloShibo = true
+		local fromScene = Saishutsugeki.fukki(sceneDeps)
+		expect(fromScene.kind).toBe("Saishutsugeki")
+		expect(fromScene.consumed).toBe(false)
+		-- 倒れた記録の無い呼び出し（体が消えたなど、倒れていない移動）
+		local moved = newSenjo(3)
+		local movedDeps = depsOf(moved, nil, function()
+			return true
+		end)
+		movedDeps.soloShibo = true
+		local relocated = Saishutsugeki.fukki(movedDeps)
+		expect(relocated.kind).toBe("Saishutsugeki")
+		expect(relocated.consumed).toBe(false)
+		expect(moved.chobo).toEqual({ heiryoku = 3, yoyaku = 0 })
+	end
+)
+
 test("残り1の兵力で同時に倒れた2人は、1人だけ出て、もう1人は兵力0になる", function()
 	local senjo = newSenjo(1)
 	local second: Saishutsugeki.FukkiKekka? = nil
