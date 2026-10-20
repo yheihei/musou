@@ -136,14 +136,15 @@ local function onRemoving(butai: Butai.Butai, mode: ButaiService.RemoveMode)
 	if not current then
 		return
 	end
+	-- 再編と再編中断で差し替えていた目的地を残さない（同じ部隊 ID で作り直す再編の部隊に、古い差し替えを効かせない。
+	-- 陥落の敗走で先に帳簿から外した部隊も）
+	HoshinService.release(butai.id)
 	local gundan = Gundan.ofButai(current, butai.id)
 	if not gundan then
 		return
 	end
 	sync(current, butai)
 	local rest = Gundan.removeButai(current, butai.id, mode)
-	-- 再編と再編中断で差し替えていた目的地を残さない（同じ部隊 ID で作り直す再編の部隊に、古い差し替えを効かせない）
-	HoshinService.release(butai.id)
 	log(
 		`部隊 {butai.id} を外した（{if mode == "Henkyaku" then "返却" else "敗走"} {rest}）。軍団 {gundan.id} は {gundan.jotai}`
 	)
