@@ -197,7 +197,12 @@ local function onDefeated(id: string, _attacker: Player?)
 	if not gundan or gundan.kind ~= "Jonin" then
 		return
 	end
+	local led = gundan.butai
 	local jotai, counted = Gundan.gekiha(current, gundan.id, os.clock())
+	if led then
+		-- 再編の間に再編先にとどめていた部隊は、上忍なしで方針に戻す（とどめていなければ何もしない）
+		HoshinService.release(led)
+	end
 	log(
 		`上忍 {id} の撃破: 軍団 {gundan.id} は {jotai or "?"}{if gundan.reason
 			then `（{gundan.reason}）`
