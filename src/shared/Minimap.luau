@@ -14,6 +14,10 @@
 --   切り替えは、別の部隊が ChumokuDelay 秒続けて角度の中で一番になってから（nextChumoku）。角度の中に味方部隊がいない間は、
 --   今の部隊のまま（遠くの部隊を一度見たら、向き直って戦っている間も詳細を出し続ける）。まだ選んでいないか、今の部隊が
 --   いなくなったら、すぐ角度の中の部隊、いなければ自分に一番近い味方部隊（nearestOf。そばの部隊も入る）へ移る
+-- - 部隊を失って生き残った味方の上忍も、見ている対象の候補に入れる（#119 の PM判断 10/20 18:29。そばの守備と取り違えない）。
+--   候補の ID は部隊 ID と重ならないよう、上忍の ID に JONIN_CHUMOKU_PREFIX を付ける（joninChumokuIdOf・joninOfChumoku）
+-- - 詳細の見出しの所在（shozaiOf）は、拠点の範囲の中ならその拠点の名前、外なら範囲の縁から ShozaiNearDistance スタッド以内の
+--   一番近い拠点の「{名前}の近く」、それより遠ければ近い2つの拠点の「{A}と{B}の間」
 
 local Config = require("./Config")
 
@@ -24,6 +28,17 @@ export type ChumokuKoho = {
 	id: string,
 	x: number,
 	z: number,
+}
+
+-- 所在を決めるための拠点。位置は中心の水平の (x, z)、sizeX・sizeZ は目印の幅と奥行き（拠点の Configuration の Size）、
+-- yaw は目印の向き（北から時計回りの度。拠点の Configuration の Yaw）
+export type ShozaiKyoten = {
+	name: string,
+	x: number,
+	z: number,
+	sizeX: number,
+	sizeZ: number,
+	yaw: number,
 }
 
 -- 見ている味方部隊の選び方の状態。current は詳細を出している部隊、pending は切り替える候補で、since は候補になった時刻
@@ -43,6 +58,9 @@ Minimap.POSITION_ATTRIBUTE = "MinimapPosition"
 Minimap.FACING_ATTRIBUTE = "MinimapFacing"
 -- 窓口の SetChumoku が決める、見ている味方部隊の部隊 ID（確認用）。Player の Attribute で、あればカメラの向きより先に使う
 Minimap.CHUMOKU_ATTRIBUTE = "MinimapChumoku"
+
+-- 見ている対象の候補に入れる、部隊を失った味方の上忍の ID の頭（部隊 ID と重ならないように付ける）
+Minimap.JONIN_CHUMOKU_PREFIX = "Jonin:"
 
 -- 範囲の大きさ sizeX・sizeZ（スタッド）を一辺 mapSize（ピクセル）の地図に収める縮尺（1 スタッドあたりのピクセル）
 function Minimap.scaleOf(sizeX: number, sizeZ: number, mapSize: number): number
@@ -191,6 +209,67 @@ function Minimap.nextChumoku(
 		return { current = koho, pending = nil, since = now }
 	end
 	return { current = current, pending = koho, since = state.since }
+end
+
+-- 部隊を失った上忍 id を、見ている対象の候補の ID にする
+function Minimap.joninChumokuIdOf(id: string): string
+	return Minimap.JONIN_CHUMOKU_PREFIX .. id
+end
+
+-- 見ている対象の候補の ID が上忍なら、その上忍の ID。部隊の ID か nil なら nil
+function Minimap.joninOfChumoku(chumoku: string?): string?
+	local prefix = Minimap.JONIN_CHUMOKU_PREFIX
+	if chumoku == nil or string.sub(chumoku, 1, #prefix) ~= prefix or #chumoku == #prefix then
+		return nil
+	end
+	return string.sub(chumoku, #prefix + 1)
+end
+
+-- (x, z) から拠点の範囲の縁までの水平の距離（スタッド）。範囲の中なら 0
+local function distanceToKyoten(kyoten: ShozaiKyoten, x: number, z: number): number
+	local angle = math.rad(kyoten.yaw)
+	local dx, dz = x - kyoten.x, z - kyoten.z
+	-- 目印の幅の向き（北を向いた目印では東）と奥行きの向き（同じく南）の成分
+	local across = dx * math.cos(angle) + dz * math.sin(angle)
+	local along = -dx * math.sin(angle) + dz * math.cos(angle)
+	local outX = math.max(math.abs(across) - kyoten.sizeX / 2, 0)
+	local outZ = math.max(math.abs(along) - kyoten.sizeZ / 2, 0)
+	return math.sqrt(outX * outX + outZ * outZ)
+end
+
+-- (x, z) の所在の文。拠点の範囲の中ならその拠点の名前（範囲が重なれば中心に近い拠点）、外なら、範囲の縁から
+-- ShozaiNearDistance スタッド以内の一番近い拠点の「{名前}の近く」、それより遠ければ近い2つの拠点の「{A}と{B}の間」
+-- （拠点が1つだけなら「{名前}の近く」）。近さは範囲の縁から測り、同じなら名前の順。拠点が無ければ nil
+function Minimap.shozaiOf(x: number, z: number, kyotenList: { ShozaiKyoten }, params: Params?): string?
+	local p = params or Config.Minimap
+	type Kouho = { name: string, distance: number, center: number }
+	local list: { Kouho } = {}
+	for _, kyoten in kyotenList do
+		local dx, dz = x - kyoten.x, z - kyoten.z
+		table.insert(list, {
+			name = kyoten.name,
+			distance = distanceToKyoten(kyoten, x, z),
+			center = dx * dx + dz * dz,
+		})
+	end
+	if #list == 0 then
+		return nil
+	end
+	table.sort(list, function(a: Kouho, b: Kouho): boolean
+		if a.distance ~= b.distance then
+			return a.distance < b.distance
+		elseif a.center ~= b.center then
+			return a.center < b.center
+		end
+		return a.name < b.name
+	end)
+	local nearest = list[1]
+	if nearest.distance <= 0 then
+		return nearest.name
+	elseif nearest.distance <= p.ShozaiNearDistance or #list == 1 then
+		return `{nearest.name}の近く`
+	end
+	return `{nearest.name}と{list[2].name}の間`
 end
 
 return Minimap

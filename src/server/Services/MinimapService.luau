@@ -15,7 +15,8 @@
 --     （0 なら個体を出さずにデータだけで進めている交戦）を JSON で返す
 --   - LogButaiJotai で、部隊の状態の移り変わり（状態・交戦の相手・苦戦の基準・苦戦・行き先）と、間隔ごとの交戦の様子
 --     （両部隊の兵数と苦戦の基準、率いる上忍の体力、下忍の個体の数）を出力に出す
---   - SetChumoku で、プレイヤーのミニマップの詳細に出す味方部隊を決める（Player の Attribute の MinimapChumoku）
+--   - SetChumoku で、プレイヤーのミニマップの詳細に出す味方部隊か、部隊を失った味方の上忍を決める
+--     （Player の Attribute の MinimapChumoku。上忍は Minimap.joninChumokuIdOf の ID）
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -280,9 +281,9 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"SetChumoku",
-		"<プレイヤー名> <部隊 ID|off>",
-		"プレイヤーのミニマップで、詳細を出す見ている味方部隊を決める。off でカメラの向きで選ぶのに戻す。"
-			.. "決めた部隊がいなくなったら、カメラの向きで選ぶ（確認用）",
+		"<プレイヤー名> <部隊 ID|上忍 ID|off>",
+		"プレイヤーのミニマップで、詳細を出す見ている味方部隊（部隊を失った味方の上忍も）を決める。"
+			.. "off でカメラの向きで選ぶのに戻す。決めた部隊・上忍がいなくなったら、カメラの向きで選ぶ（確認用）",
 		function(name, id)
 			local player = DebugCommand.findPlayer(name)
 			if id == nil or id == "off" then
@@ -290,6 +291,14 @@ local function registerDebugCommands()
 				return `{player.Name} の見ている味方部隊を、カメラの向きで選ぶのに戻した`
 			end
 			local butai = if type(id) == "string" then ButaiService.get(id) else nil
+			local jonin = if type(id) == "string" and not butai then JoninService.get(id) else nil
+			if jonin then
+				if jonin.gun ~= "Mikatagun" or jonin.shuryo or jonin.butai ~= nil or jonin.health <= 0 then
+					return `上忍 {jonin.id} は、部隊を失って生き残った味方軍の上忍でない（詳細に出せるのはその上忍だけ）`
+				end
+				player:SetAttribute(Minimap.CHUMOKU_ATTRIBUTE, Minimap.joninChumokuIdOf(jonin.id))
+				return `{player.Name} の見ている対象を、部隊を失った上忍 {jonin.id}（{jonin.displayName}）にした`
+			end
 			if not butai then
 				return `部隊 {tostring(id)} がいない`
 			end

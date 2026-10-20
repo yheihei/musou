@@ -24,7 +24,7 @@
 --   あけられなければ出さない（読めない大きさまでは縮めない。一番小さいスマホでは台詞と重なるので出さない）。
 --   ボタンの配置は詳細で変えない
 -- - タッチの配置でない画面（PC）の詳細（pcButaiShosaiOf）も、ほかの PC の画面の部品（pcScreensOf）と重なるなら出さない。
---   ミニマップの下に縮めずに置き、高さの足りない窓（右下の秘計の枚を出していれば高さ 536 ピクセルより低い窓）では
+--   ミニマップの下に縮めずに置き、高さの足りない窓（右下の秘計の枚を出していれば高さ 552 ピクセルより低い窓）では
 --   出さない（置けなければ隠す決まりを PC にも当てる。#119 の PM判断 10/19。ミニマップの部隊の状態の印は出したまま）
 -- - 中にいる拠点の固定札（#180 の PM判断 10/19。選び方は LabelSentaku.luau）は、候補の位置を順に試し、ほかの部品と間を
 --   あけられる最初の位置に置く。候補は、戦況の真下の中央、戦況の真下で戦況の左端にそろえた位置、戦況の右（画面の右上。
@@ -121,7 +121,10 @@ local SERIFU_TEXT_MIN = 13 -- SerifuController の TEXT_SIZE_MIN（長い台詞�
 -- 台詞を読める下限の倍率で置けないときに、戦闘の画面の倍率へ近づける段階の数
 local SERIFU_SHRINK_STEPS = 8
 local SHOSAI_WIDTH = 200 -- MinimapController の SHOSAI_WIDTH（見ている味方部隊の詳細の幅。ミニマップの一辺と同じ）
-local SHOSAI_HEIGHT = 76 -- MinimapController の SHOSAI_HEIGHT（詳細の高さ。4行）
+local SHOSAI_HEIGHT = 76 -- MinimapController の SHOSAI_HEIGHT（タッチの配置の詳細の高さ。4行）
+-- MinimapController の PC_SHOSAI_HEIGHT（PC の詳細の高さ。見出し「◆ 注目中 ・ 所在」と4行。#119）。
+-- タッチの配置では見出しの行を出さない（詳細の高さを変えると、#180 の固定札の置き場所が変わるため）
+local PC_SHOSAI_HEIGHT = 92
 local SHOSAI_TEXT_MIN = 14 -- MinimapController の詳細の一番小さい文字（Ui.TextSize.Small）
 local SHOSAI_GAP = 6 -- MinimapController の SHOSAI_GAP（PC でのミニマップと詳細の間。ほかの部品ともこの幅をあける）
 local KOTEI_FUDA_WIDTH = 200 -- LabelSentakuController の KOTEI_WIDTH（中にいる拠点の固定札の幅）
@@ -324,8 +327,12 @@ end
 -- 実際の大きさ、hikeiCount は右下に出している秘計の枚の数。ミニマップの下に SHOSAI_GAP あけて縮めずに置き、画面の下の
 -- 余白に収まらないか、ほかの PC の部品（pcScreensOf）と SHOSAI_GAP 以上あけられなければ nil（出さない）
 function TouchLayout.pcButaiShosaiOf(width: number, height: number, hikeiCount: number): Rect?
-	local candidate =
-		rect(width - SCREEN_MARGIN - SHOSAI_WIDTH, MINIMAP_TOP + MINIMAP_SIZE + SHOSAI_GAP, SHOSAI_WIDTH, SHOSAI_HEIGHT)
+	local candidate = rect(
+		width - SCREEN_MARGIN - SHOSAI_WIDTH,
+		MINIMAP_TOP + MINIMAP_SIZE + SHOSAI_GAP,
+		SHOSAI_WIDTH,
+		PC_SHOSAI_HEIGHT
+	)
 	if candidate.x < SCREEN_MARGIN or bottomOf(candidate) > height - SCREEN_MARGIN then
 		return nil
 	end

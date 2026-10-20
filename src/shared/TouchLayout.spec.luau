@@ -434,12 +434,13 @@ test("大きい画面では、見ている味方部隊の詳細もほかの部�
 	end
 end)
 
--- PC の窓の詳細の位置（ミニマップの一辺 200・上の余白 84・右の余白 24、ミニマップとの間 6、詳細の 200x76）
+-- PC の窓の詳細の位置（ミニマップの一辺 200・上の余白 84・右の余白 24、ミニマップとの間 6、詳細の 200x92。
+-- PC の詳細は見出し「◆ 注目中 ・ 所在」と4行。#119）
 local PC_SHOSAI_TOP = 84 + 200 + 6
-local PC_SHOSAI_BOTTOM = PC_SHOSAI_TOP + 76
+local PC_SHOSAI_BOTTOM = PC_SHOSAI_TOP + 92
 
 test(
-	"PC の窓では、見ている味方部隊の詳細をミニマップの下に縮めずに置き、秘計の枚を出していれば高さ 536 ピクセルより低い窓では出さない",
+	"PC の窓では、見ている味方部隊の詳細をミニマップの下に縮めずに置き、秘計の枚を出していれば高さ 552 ピクセルより低い窓では出さない",
 	function()
 		local shosai = TouchLayout.pcButaiShosaiOf(1280, 720, 3)
 		if not shosai then
@@ -448,15 +449,15 @@ test(
 		expect(shosai.x).toBe(1280 - 24 - 200)
 		expect(shosai.y).toBe(PC_SHOSAI_TOP)
 		expect(shosai.width).toBe(200)
-		expect(shosai.height).toBe(76)
+		expect(shosai.height).toBe(92)
 		-- 右下の秘計の枚の上端は、窓の下から 24（余白）+ 72（撃破数）+ 10 + 58（枚）= 164。詳細の下端から 6 あけられれば置く
 		for count = 1, 3 do
 			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 164, count) ~= nil).toBe(true)
 			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 164 - 1, count)).toBe(nil)
 		end
-		expect(PC_SHOSAI_BOTTOM + 6 + 164).toBe(536)
+		expect(PC_SHOSAI_BOTTOM + 6 + 164).toBe(552)
 		-- 秘計を持ち込んでいなければ枚を出さないので、撃破数（上端は窓の下から 96）と 6 あけられる高さまで置ける
-		expect(TouchLayout.pcButaiShosaiOf(1280, 535, 0) ~= nil).toBe(true)
+		expect(TouchLayout.pcButaiShosaiOf(1280, 551, 0) ~= nil).toBe(true)
 		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 96, 0) ~= nil).toBe(true)
 		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 96 - 1, 0)).toBe(nil)
 	end

@@ -15,6 +15,10 @@
 --   どれでもなければ部隊 ID。部隊を足したときに決め、率いる上忍が倒れても変えない
 -- - 詳細は4行。部隊名と札、状態（進軍は行き先、迎え撃ちは相手、交戦は相手、待機は理由）、兵数（交戦中は交戦を始めたときの
 --   兵数からの変化と相手の兵数）、士気と率いる上忍の体力（上限の JoninHealthLow 以下なら「低下」を添える）
+-- - 待機と移動の理由は、サーバーの実際の判断（部隊と、部隊を失った上忍の Attribute の Riyu。#102・#119）の文で書く（RIYU）。
+--   帰還・撤退などの動きは「{理由} → {行き先}」（行き先があるときだけ）。理由が無い待機は「待機」だけで、
+--   兵站の「孤立」、上忍の体力の「低下」、交戦の「苦戦」とは別に書く（回復の処理は無いので「回復待ち」とは書かない）
+-- - 部隊を失って生き残った味方の上忍の詳細（joninShosaiOf）は、上忍の名前・動き・「部隊なし」・上忍の体力の4行
 
 local Config = require("./Config")
 
@@ -53,6 +57,20 @@ export type ShosaiInput = {
 	-- 率いる上忍の体力と上限。率いる上忍がいなければ nil
 	joninHealth: number?,
 	joninMaxHealth: number?,
+	-- サーバーが書いた待機・移動の実理由のコード（RIYU のキー）。無ければ nil
+	riyu: string?,
+}
+
+-- 部隊を失って生き残った味方の上忍の詳細に出す様子（#119・#102）
+export type JoninShosaiInput = {
+	name: string,
+	-- サーバーが上忍の Attribute に書いた、部隊を失った後の動きのコード・理由のコード（RIYU のキー）・行き先の名前。
+	-- 無ければ nil
+	jotai: string?,
+	riyu: string?,
+	ikisaki: string?,
+	health: number,
+	maxHealth: number,
 }
 
 -- 詳細の4行
@@ -68,6 +86,8 @@ export type Shosai = {
 	shiki: string,
 	-- 率いる上忍の体力が低下しているか（4行目を目立たせる）
 	joninLow: boolean,
+	-- 2行目が待機か（部隊を失った上忍の詳細で、待機の色にする）
+	taiki: boolean?,
 }
 
 local ButaiJotai = {}
@@ -77,6 +97,29 @@ ButaiJotai.jotaiList = { "Shingun", "Kosen", "Taiki" } :: { Jotai }
 -- 札の文
 ButaiJotai.KUSEN = "苦戦"
 ButaiJotai.OWARI = "交戦終了"
+
+-- 待機・移動の実理由のコードの文（サーバーが部隊と、部隊を失った上忍の Attribute の Riyu・Jotai に書く。#102・#119）
+ButaiJotai.RIYU = {
+	Shubi = "守備",
+	Junban = "交戦の順番待ち",
+	Senpuku = "潜伏中",
+	Kikan = "帰還",
+	Gouryu = "合流",
+	Bobi = "防備",
+	Tettai = "撤退",
+	Saisetsuzoku = "兵站をつなぎ直す",
+	Toppa = "帰り道を開く",
+	KeiroNashi = "帰り道なし",
+} :: { [string]: string }
+
+-- 行き先へ動く理由（「{理由} → {行き先}」と書く）。ほかの理由は待機の理由として「待機（{理由}）」と書く
+ButaiJotai.IDOU_RIYU = {
+	Kikan = true,
+	Gouryu = true,
+	Tettai = true,
+	Saisetsuzoku = true,
+	Toppa = true,
+} :: { [string]: boolean }
 
 -- 部隊の状態。kosen は交戦の相手がいるか、junban は交戦中の敵の手前で待っているか、mokutekichi は目的地があるか
 function ButaiJotai.jotaiOf(kosen: boolean, junban: boolean, mokutekichi: boolean): Jotai
@@ -149,14 +192,24 @@ local function heisuText(heisu: number): string
 	return tostring(if heisu > 0 then math.floor(heisu) else 0)
 end
 
+-- 実理由のコードの文。知らないコードか nil なら nil
+local function riyuText(riyu: string?): string?
+	return if riyu then ButaiJotai.RIYU[riyu] else nil
+end
+
 -- 2行目。状態と、行き先か交戦の相手か待機の理由
 local function jotaiText(input: ShosaiInput): string
+	local riyu = input.riyu
 	if input.jotai == "Kosen" then
 		return `交戦 vs {input.aite or "敵の部隊"}`
 	elseif input.jotai == "Shingun" then
 		local ikisaki = input.ikisaki
+		-- 帰還・撤退など、サーバーが動きの理由を書いた進軍は、その理由で書く
+		local idou = if riyu and ButaiJotai.IDOU_RIYU[riyu] then riyuText(riyu) else nil
 		if ikisaki == nil then
-			return "進軍"
+			return idou or "進軍"
+		elseif idou then
+			return `{idou} → {ikisaki}`
 		end
 		return if input.geigeki then `迎撃 → {ikisaki}` else `進軍 → {ikisaki}`
 	elseif input.fukuhei then
@@ -164,7 +217,8 @@ local function jotaiText(input: ShosaiInput): string
 	elseif input.junban then
 		return "待機（交戦の順番待ち）"
 	end
-	return "待機"
+	local text = riyuText(riyu)
+	return if text then `待機（{text}）` else "待機"
 end
 
 -- 3行目。交戦中は交戦を始めたときの兵数からの変化と相手の兵数も出す
@@ -210,6 +264,39 @@ function ButaiJotai.shosaiOf(input: ShosaiInput, params: Params?): Shosai
 		heisu = heisuRow(input),
 		shiki = shiki,
 		joninLow = joninLow,
+	}
+end
+
+-- 部隊を失った上忍の2行目。動きのコード（jotai）が行き先へ動く理由で行き先があれば「{動き} → {行き先}」、
+-- 防備は「防備（{行き先}）」、それ以外は理由があれば「待機（{理由}）」、何も無ければ「待機（部隊なし）」
+local function joninJotaiText(input: JoninShosaiInput): (string, boolean)
+	local jotai, ikisaki = input.jotai, input.ikisaki
+	if jotai and ButaiJotai.IDOU_RIYU[jotai] then
+		local text = riyuText(jotai) :: string
+		return if ikisaki then `{text} → {ikisaki}` else text, false
+	elseif jotai == "Bobi" then
+		return if ikisaki then `防備（{ikisaki}）` else "防備", false
+	end
+	local text = riyuText(input.riyu)
+	return if text then `待機（{text}）` else "待機（部隊なし）", true
+end
+
+-- 部隊を失って生き残った味方の上忍の詳細の4行。名前、動き、「部隊なし」、上忍の体力（上限の JoninHealthLow 以下なら「低下」）
+function ButaiJotai.joninShosaiOf(input: JoninShosaiInput, params: Params?): Shosai
+	local joninLow = ButaiJotai.isJoninLow(input.health, input.maxHealth, params)
+	local shiki = `上忍 {math.ceil(math.max(input.health, 0))}/{math.round(input.maxHealth)}`
+	if joninLow then
+		shiki ..= " 低下"
+	end
+	local jotai, taiki = joninJotaiText(input)
+	return {
+		name = input.name,
+		fuda = nil,
+		jotai = jotai,
+		heisu = "部隊なし",
+		shiki = shiki,
+		joninLow = joninLow,
+		taiki = taiki,
 	}
 end
 

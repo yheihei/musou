@@ -576,6 +576,10 @@ export type MinimapSection = {
 	ChumokuAngle: number,
 	ChumokuMinDistance: number,
 	ChumokuDelay: number,
+	-- 詳細の見出しの所在（Minimap.shozaiOf）と、見ている対象のワールドの印（MinimapController）
+	ShozaiNearDistance: number,
+	ChumokuMarkHeight: number,
+	ChumokuMarkMaxDistance: number,
 }
 
 export type TouchControlsSection = {
@@ -2348,6 +2352,12 @@ local Config: Config = {
 		-- 見ている味方部隊を切り替えるのは、別の部隊がこの秒数続けて角度の中で一番になってから
 		-- （カメラの小さな動きで詳細を点滅させない）。今の部隊がいなくなったときは待たずに切り替える
 		ChumokuDelay = 0.6,
+		-- 詳細の見出しの所在（#119）。範囲の外の部隊・上忍は、拠点の範囲の縁からこの距離（スタッド）以内なら「{拠点}の近く」、
+		-- それより遠ければ近い2つの拠点の「{A}と{B}の間」と書く（仮の値。伊賀1の拠点どうしの間はおよそ 150〜250）
+		ShozaiNearDistance = 40,
+		-- 見ている対象の上に出す、ワールドの印「◆」の地面からの高さ（スタッド）と、印を出す一番遠い距離（スタッド。仮の値）
+		ChumokuMarkHeight = 11,
+		ChumokuMarkMaxDistance = 600,
 	},
 
 	-- スマホ横画面の戦闘の操作ボタン（タッチの操作）。配置の計算は TouchLayout.luau、出すかの判断は TouchControls.luau にある。

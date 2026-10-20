@@ -287,3 +287,63 @@ test("今の部隊がいなくなったら、待たずに候補か一番近い�
 	state = Minimap.nextChumoku(state, nil, nil, {}, 10.3, params())
 	expect(state.current).toBe(nil)
 end)
+
+test("部隊を失った上忍は、部隊 ID と重ならない ID で見ている対象の候補にする", function()
+	local id = Minimap.joninChumokuIdOf("ShikenJonin3")
+	expect(id).toBe("Jonin:ShikenJonin3")
+	expect(Minimap.joninOfChumoku(id)).toBe("ShikenJonin3")
+	expect(Minimap.joninOfChumoku("Mikata1")).toBe(nil)
+	expect(Minimap.joninOfChumoku("Jonin:")).toBe(nil)
+	expect(Minimap.joninOfChumoku(nil)).toBe(nil)
+end)
+
+-- 所在の検査の拠点。伊賀1のように、門前（北）・本陣（南）・川辺（東）を置く
+local function shozaiKyoten(): { Minimap.ShozaiKyoten }
+	return {
+		{ name = "門前", x = 3000, z = 300, sizeX = 60, sizeZ = 40, yaw = 0 },
+		{ name = "伊賀の本陣", x = 3000, z = 520, sizeX = 100, sizeZ = 80, yaw = 0 },
+		{ name = "川辺", x = 3200, z = 300, sizeX = 60, sizeZ = 60, yaw = 0 },
+	}
+end
+
+test("拠点の範囲の中なら、その拠点の名前を所在にする", function()
+	local list = shozaiKyoten()
+	expect(Minimap.shozaiOf(3000, 300, list)).toBe("門前")
+	-- 範囲の縁（中心から幅の半分の 30）もちょうど中
+	expect(Minimap.shozaiOf(3030, 300, list)).toBe("門前")
+	expect(Minimap.shozaiOf(3040, 550, list)).toBe("伊賀の本陣")
+end)
+
+test(
+	"範囲の外は、縁から ShozaiNearDistance 以内なら近い拠点の近く、それより遠ければ近い2つの拠点の間",
+	function()
+		local list = shozaiKyoten()
+		local p = table.clone(Config.Minimap)
+		p.ShozaiNearDistance = 40
+		-- 門前の縁（z = 320）から 40 南はちょうど近く
+		expect(Minimap.shozaiOf(3000, 360, list, p)).toBe("門前の近く")
+		-- 門前の縁から 41 南。本陣の縁（z = 480）までは 119 で、門前が近い
+		expect(Minimap.shozaiOf(3000, 361, list, p)).toBe("門前と伊賀の本陣の間")
+		-- 門前と川辺の真ん中（どちらの縁からも 70、中心からも 100）。近さも中心までも同じなら名前の順
+		expect(Minimap.shozaiOf(3100, 300, list, p)).toBe("川辺と門前の間")
+		-- 拠点が1つだけなら、遠くても近く
+		expect(Minimap.shozaiOf(3000, 900, { list[1] }, p)).toBe("門前の近く")
+		expect(Minimap.shozaiOf(3000, 900, {}, p)).toBe(nil)
+	end
+)
+
+test("向きのある拠点は、目印の向きにそろえた範囲で中か外かを決める", function()
+	-- 幅 100・奥行き 20 の目印を 90 度回すと、南北に長い範囲になる
+	local list: { Minimap.ShozaiKyoten } = {
+		{ name = "崖下", x = 0, z = 0, sizeX = 100, sizeZ = 20, yaw = 90 },
+	}
+	local p = table.clone(Config.Minimap)
+	p.ShozaiNearDistance = 5
+	expect(Minimap.shozaiOf(0, 45, list, p)).toBe("崖下")
+	expect(Minimap.shozaiOf(45, 0, list, p)).toBe("崖下の近く")
+	local unrotated: { Minimap.ShozaiKyoten } = {
+		{ name = "崖下", x = 0, z = 0, sizeX = 100, sizeZ = 20, yaw = 0 },
+	}
+	expect(Minimap.shozaiOf(45, 0, unrotated, p)).toBe("崖下")
+	expect(Minimap.shozaiOf(0, 45, unrotated, p)).toBe("崖下の近く")
+end)

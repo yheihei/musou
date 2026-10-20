@@ -1425,6 +1425,9 @@ local SNAPSHOT = {
 		ChumokuAngle = 20,
 		ChumokuMinDistance = 15,
 		ChumokuDelay = 0.6,
+		ShozaiNearDistance = 40,
+		ChumokuMarkHeight = 11,
+		ChumokuMarkMaxDistance = 600,
 	},
 	TouchControls = {
 		DesignWidth = 1120,

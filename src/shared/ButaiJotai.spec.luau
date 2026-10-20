@@ -192,3 +192,77 @@ test("士気は四捨五入、上忍の体力は切り上げ、低下してい�
 	-- 率いる上忍がいなければ士気だけ
 	expect(ButaiJotai.shosaiOf(input({ shiki = 50 })).shiki).toBe("士気 50")
 end)
+
+test(
+	"待機と移動は、サーバーが書いた実理由で書く。理由が無い待機は待機だけ",
+	function()
+		expect(ButaiJotai.shosaiOf(input({ riyu = "Shubi" })).jotai).toBe("待機（守備）")
+		expect(ButaiJotai.shosaiOf(input({ riyu = "KeiroNashi" })).jotai).toBe("待機（帰り道なし）")
+		expect(ButaiJotai.shosaiOf(input({})).jotai).toBe("待機")
+		-- 知らないコードは理由を添えない
+		expect(ButaiJotai.shosaiOf(input({ riyu = "Nazo" })).jotai).toBe("待機")
+		expect(ButaiJotai.shosaiOf(input({ jotai = "Shingun", riyu = "Kikan", ikisaki = "伊賀の本陣" })).jotai).toBe(
+			"帰還 → 伊賀の本陣"
+		)
+		expect(ButaiJotai.shosaiOf(input({ jotai = "Shingun", riyu = "Tettai", ikisaki = "峠のふもと" })).jotai).toBe(
+			"撤退 → 峠のふもと"
+		)
+		expect(ButaiJotai.shosaiOf(input({ jotai = "Shingun", riyu = "Tettai" })).jotai).toBe("撤退")
+		-- 移動でない理由（守備）は進軍の書き方を変えない
+		expect(ButaiJotai.shosaiOf(input({ jotai = "Shingun", riyu = "Shubi", ikisaki = "川辺" })).jotai).toBe(
+			"進軍 → 川辺"
+		)
+		-- 潜伏と交戦の順番待ちは今までどおり（理由のコードより先）
+		expect(ButaiJotai.shosaiOf(input({ fukuhei = true, riyu = "Shubi" })).jotai).toBe("待機（潜伏中）")
+		expect(ButaiJotai.shosaiOf(input({ junban = true })).jotai).toBe("待機（交戦の順番待ち）")
+	end
+)
+
+test("部隊を失った上忍の詳細は、名前・動き・部隊なし・上忍の体力", function()
+	local text = ButaiJotai.joninShosaiOf({
+		name = "試験の上忍3",
+		jotai = "Gouryu",
+		riyu = nil,
+		ikisaki = "伊賀の本陣",
+		health = 120.4,
+		maxHealth = 600,
+	})
+	expect(text.name).toBe("試験の上忍3")
+	expect(text.fuda).toBe(nil)
+	expect(text.jotai).toBe("合流 → 伊賀の本陣")
+	expect(text.heisu).toBe("部隊なし")
+	expect(text.shiki).toBe("上忍 121/600 低下")
+	expect(text.joninLow).toBe(true)
+	expect(text.taiki).toBe(false)
+	local bobi = ButaiJotai.joninShosaiOf({
+		name = "試験の上忍3",
+		jotai = "Bobi",
+		riyu = nil,
+		ikisaki = "門前",
+		health = 600,
+		maxHealth = 600,
+	})
+	expect(bobi.jotai).toBe("防備（門前）")
+	expect(bobi.shiki).toBe("上忍 600/600")
+	local keiro = ButaiJotai.joninShosaiOf({
+		name = "試験の上忍3",
+		jotai = "Taiki",
+		riyu = "KeiroNashi",
+		ikisaki = nil,
+		health = 300,
+		maxHealth = 600,
+	})
+	expect(keiro.jotai).toBe("待機（帰り道なし）")
+	expect(keiro.taiki).toBe(true)
+	-- サーバーが何も書いていなければ、部隊なしの待機
+	local nothing = ButaiJotai.joninShosaiOf({
+		name = "試験の上忍3",
+		jotai = nil,
+		riyu = nil,
+		ikisaki = nil,
+		health = 300,
+		maxHealth = 600,
+	})
+	expect(nothing.jotai).toBe("待機（部隊なし）")
+	expect(nothing.shiki).toBe("上忍 300/600 低下")
+end)
