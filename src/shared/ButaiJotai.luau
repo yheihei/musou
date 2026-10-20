@@ -15,9 +15,11 @@
 --   どれでもなければ部隊 ID。部隊を足したときに決め、率いる上忍が倒れても変えない
 -- - 詳細は4行。部隊名と札、状態（進軍は行き先、迎え撃ちは相手、交戦は相手、待機は理由）、兵数（交戦中は交戦を始めたときの
 --   兵数からの変化と相手の兵数）、士気と率いる上忍の体力（上限の JoninHealthLow 以下なら「低下」を添える）
--- - 待機と移動の理由は、サーバーの実際の判断（部隊と、部隊を失った上忍の Attribute の Riyu。#102・#119）の文で書く（RIYU）。
---   帰還・撤退などの動きは「{理由} → {行き先}」（行き先があるときだけ）。理由が無い待機は「待機」だけで、
---   兵站の「孤立」、上忍の体力の「低下」、交戦の「苦戦」とは別に書く（回復の処理は無いので「回復待ち」とは書かない）
+-- - 待機と移動の理由は、サーバーの実際の判断（部隊と、部隊を失った上忍の Attribute の Riyu。#102・#119）の文で書く。
+--   動きの理由（IDOU。攻略・救援・帰還・再接続・撤退・突破・合流）の進軍は「{理由} → {目指す拠点}」（目指す拠点は Mokuhyo、
+--   無ければ次に向かう Ikisaki）、待つ理由（TAIKI。守備・戦力不足・帰り道なし・行き先が危険・停止中など）の待機は
+--   「待機（{理由}）」。知らないコードと理由の無い待機は今までどおり（「進軍 → {行き先}」「待機」）。兵站の「孤立」、
+--   上忍の体力の「低下」、交戦の「苦戦」とは別に書く（回復の処理は無いので「回復待ち」とは書かない）
 -- - 部隊を失って生き残った味方の上忍の詳細（joninShosaiOf）は、上忍の名前・動き・「部隊なし」・上忍の体力の4行
 
 local Config = require("./Config")
@@ -57,14 +59,16 @@ export type ShosaiInput = {
 	-- 率いる上忍の体力と上限。率いる上忍がいなければ nil
 	joninHealth: number?,
 	joninMaxHealth: number?,
-	-- サーバーが書いた待機・移動の実理由のコード（RIYU のキー）。無ければ nil
+	-- サーバーが書いた待機・移動の実理由のコード（IDOU・TAIKI のキー）と、判断が目指す拠点の名前。無ければ nil
 	riyu: string?,
+	mokuhyo: string?,
 }
 
 -- 部隊を失って生き残った味方の上忍の詳細に出す様子（#119・#102）
 export type JoninShosaiInput = {
 	name: string,
-	-- サーバーが上忍の Attribute に書いた、部隊を失った後の動きのコード・理由のコード（RIYU のキー）・行き先の名前。
+	-- サーバーが上忍の Attribute に書いた、部隊を失った後の動きのコード（Gouryu・Bobi・Chohatsu・Taiki）・
+	-- 理由のコード（TAIKI のキー）・行き先の名前。
 	-- 無ければ nil
 	jotai: string?,
 	riyu: string?,
@@ -98,28 +102,29 @@ ButaiJotai.jotaiList = { "Shingun", "Kosen", "Taiki" } :: { Jotai }
 ButaiJotai.KUSEN = "苦戦"
 ButaiJotai.OWARI = "交戦終了"
 
--- 待機・移動の実理由のコードの文（サーバーが部隊と、部隊を失った上忍の Attribute の Riyu・Jotai に書く。#102・#119）
-ButaiJotai.RIYU = {
+-- 行き先へ動く実理由のコードの文（サーバーが部隊の Riyu と、部隊を失った上忍の Jotai に書く。#102・#119）。
+-- 進軍の詳細を「{文} → {目指す拠点}」と書く。迎え撃ち（Geigeki）は相手の部隊へ向かう今までの「迎撃 → {相手}」のまま、
+-- 目的地の差し替え（Sashikae）は「進軍 → {行き先}」のまま
+ButaiJotai.IDOU = {
+	Koryaku = "攻略",
+	Kyuen = "救援",
+	Kikan = "帰還",
+	Saisetsuzoku = "再接続",
+	Tettai = "撤退",
+	Toppa = "突破",
+	Gouryu = "合流",
+} :: { [string]: string }
+
+-- 待つ実理由のコードの文（サーバーが部隊と、部隊を失った上忍の Riyu に書く）。待機の詳細を「待機（{文}）」と書く
+ButaiJotai.TAIKI = {
 	Shubi = "守備",
 	Junban = "交戦の順番待ち",
 	Senpuku = "潜伏中",
-	Kikan = "帰還",
-	Gouryu = "合流",
-	Bobi = "防備",
-	Tettai = "撤退",
-	Saisetsuzoku = "兵站をつなぎ直す",
-	Toppa = "帰り道を開く",
+	Senryoku = "戦力不足",
 	KeiroNashi = "帰り道なし",
+	Kiken = "行き先が危険",
+	Teishi = "停止中",
 } :: { [string]: string }
-
--- 行き先へ動く理由（「{理由} → {行き先}」と書く）。ほかの理由は待機の理由として「待機（{理由}）」と書く
-ButaiJotai.IDOU_RIYU = {
-	Kikan = true,
-	Gouryu = true,
-	Tettai = true,
-	Saisetsuzoku = true,
-	Toppa = true,
-} :: { [string]: boolean }
 
 -- 部隊の状態。kosen は交戦の相手がいるか、junban は交戦中の敵の手前で待っているか、mokutekichi は目的地があるか
 function ButaiJotai.jotaiOf(kosen: boolean, junban: boolean, mokutekichi: boolean): Jotai
@@ -192,11 +197,6 @@ local function heisuText(heisu: number): string
 	return tostring(if heisu > 0 then math.floor(heisu) else 0)
 end
 
--- 実理由のコードの文。知らないコードか nil なら nil
-local function riyuText(riyu: string?): string?
-	return if riyu then ButaiJotai.RIYU[riyu] else nil
-end
-
 -- 2行目。状態と、行き先か交戦の相手か待機の理由
 local function jotaiText(input: ShosaiInput): string
 	local riyu = input.riyu
@@ -204,20 +204,22 @@ local function jotaiText(input: ShosaiInput): string
 		return `交戦 vs {input.aite or "敵の部隊"}`
 	elseif input.jotai == "Shingun" then
 		local ikisaki = input.ikisaki
-		-- 帰還・撤退など、サーバーが動きの理由を書いた進軍は、その理由で書く
-		local idou = if riyu and ButaiJotai.IDOU_RIYU[riyu] then riyuText(riyu) else nil
-		if ikisaki == nil then
-			return idou or "進軍"
-		elseif idou then
-			return `{idou} → {ikisaki}`
+		if input.geigeki then
+			return if ikisaki then `迎撃 → {ikisaki}` else "進軍"
 		end
-		return if input.geigeki then `迎撃 → {ikisaki}` else `進軍 → {ikisaki}`
+		-- 攻略・帰還・撤退など、サーバーが動きの理由を書いた進軍は、その理由と目指す拠点で書く
+		local idou = if riyu then ButaiJotai.IDOU[riyu] else nil
+		local mokuhyo = input.mokuhyo or ikisaki
+		if idou then
+			return if mokuhyo then `{idou} → {mokuhyo}` else idou
+		end
+		return if ikisaki then `進軍 → {ikisaki}` else "進軍"
 	elseif input.fukuhei then
 		return "待機（潜伏中）"
 	elseif input.junban then
 		return "待機（交戦の順番待ち）"
 	end
-	local text = riyuText(riyu)
+	local text = if riyu then ButaiJotai.TAIKI[riyu] else nil
 	return if text then `待機（{text}）` else "待機"
 end
 
@@ -267,17 +269,19 @@ function ButaiJotai.shosaiOf(input: ShosaiInput, params: Params?): Shosai
 	}
 end
 
--- 部隊を失った上忍の2行目。動きのコード（jotai）が行き先へ動く理由で行き先があれば「{動き} → {行き先}」、
--- 防備は「防備（{行き先}）」、それ以外は理由があれば「待機（{理由}）」、何も無ければ「待機（部隊なし）」
+-- 部隊を失った上忍の2行目。動きのコード（jotai）が合流で行き先があれば「合流 → {行き先}」、防備は「防備（{行き先}）」、
+-- 挑発に誘い出されている間は「挑発に乗った」、それ以外は理由があれば「待機（{理由}）」、何も無ければ「待機（部隊なし）」
 local function joninJotaiText(input: JoninShosaiInput): (string, boolean)
 	local jotai, ikisaki = input.jotai, input.ikisaki
-	if jotai and ButaiJotai.IDOU_RIYU[jotai] then
-		local text = riyuText(jotai) :: string
-		return if ikisaki then `{text} → {ikisaki}` else text, false
+	local idou = if jotai then ButaiJotai.IDOU[jotai] else nil
+	if idou then
+		return if ikisaki then `{idou} → {ikisaki}` else idou, false
 	elseif jotai == "Bobi" then
 		return if ikisaki then `防備（{ikisaki}）` else "防備", false
+	elseif jotai == "Chohatsu" then
+		return "挑発に乗った", false
 	end
-	local text = riyuText(input.riyu)
+	local text = if input.riyu then ButaiJotai.TAIKI[input.riyu] else nil
 	return if text then `待機（{text}）` else "待機（部隊なし）", true
 end
 

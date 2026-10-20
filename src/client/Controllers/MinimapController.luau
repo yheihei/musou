@@ -10,7 +10,7 @@
 -- | 兵站線とつながり | ReplicatedStorage.Tsunagari のつながりごと | KyotenA・KyotenB・Heitansen・BlockedMikatagun・BlockedTekigun・KeiyutenCount・Keiyuten1… |
 -- | 拠点と本陣 | ReplicatedStorage.Kyoten の拠点ごと | Gun・Honjin・Position・Size・Koritsu・NeverIsolated |
 -- | 部隊 | ReplicatedStorage.Butai の部隊ごと | Gun・Position・Kosen・Fukuhei・Jotai・Muki・Kusen |
--- | 部隊の詳細 | ReplicatedStorage.Butai の見ている味方部隊と交戦の相手 | DisplayName・Jotai・Junban・Ikisaki・Geigeki・Heisu・KosenHeisu・Kusen・KosenOwari・Shiki・Jonin・Riyu |
+-- | 部隊の詳細 | ReplicatedStorage.Butai の見ている味方部隊と交戦の相手 | DisplayName・Jotai・Junban・Ikisaki・Geigeki・Heisu・KosenHeisu・Kusen・KosenOwari・Shiki・Jonin・Riyu・Mokuhyo |
 -- | 部隊を失った上忍の詳細 | ReplicatedStorage.Jonin の見ている上忍 | DisplayName・Jotai・Riyu・Ikisaki・Health・MaxHealth |
 -- | 詳細の見出しの所在 | ReplicatedStorage.Kyoten の拠点ごと | DisplayName・Position・Size・Yaw |
 -- | 上忍と首領 | ReplicatedStorage.Jonin のキャラクターごと | Gun・Position・Shuryo・Health・MaxHealth・Butai |
@@ -949,6 +949,7 @@ local function drawShosai(chumoku: string?)
 		joninHealth = if living then joninHealth else nil,
 		joninMaxHealth = if living and jonin then numberOf(jonin, "MaxHealth") else nil,
 		riyu = stringOf(config, "Riyu"),
+		mokuhyo = stringOf(config, "Mokuhyo"),
 	})
 	local position = config:GetAttribute("Position")
 	writeShosai(text, current == "Taiki", current == "Kosen", if typeof(position) == "Vector2" then position else nil)
