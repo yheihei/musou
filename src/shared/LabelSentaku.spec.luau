@@ -679,14 +679,9 @@ test("秘計の地点の名札は役割を出し、地点 ID は確認用のと�
 end)
 
 test(
-	"秘計の地点の説明は、その秘計を持ち込んでまだ使っていないときと、秘計の対象になる距離の内にいるときだけ出す",
+	"秘計の地点の説明は、今その秘計を使える地点（持ち込んでまだ使っておらず、秘計の対象になる距離の内）だけに出す",
 	function()
 		local range = Config.Hikei.TargetRange.Rakuseki
-		expect(LabelSentaku.explains("Rakuseki", range + 1, false)).toBe(false)
-		expect(LabelSentaku.explains("Rakuseki", range, false)).toBe(true)
-		expect(LabelSentaku.explains("Rakuseki", range + 100, true)).toBe(true)
-		expect(LabelSentaku.explains("Daikakei", 0, false)).toBe(true)
-		expect(LabelSentaku.explains("Kyoten", 0, true)).toBe(false)
 		expect(LabelSentaku.holds("Rakuseki", { "Kishinka", "Rakuseki" }, {})).toBe(true)
 		expect(LabelSentaku.holds("Rakuseki", { "Kishinka", "Rakuseki" }, { "Rakuseki" })).toBe(false)
 		expect(LabelSentaku.holds("Daikakei", { "Rakuseki" }, {})).toBe(false)
@@ -697,6 +692,23 @@ test(
 		expect(LabelSentaku.usable("Rakuseki", 0, false)).toBe(false)
 		expect(LabelSentaku.usable("Daikakei", 0, true)).toBe(true)
 		expect(LabelSentaku.usable("Kyoten", 0, true)).toBe(false)
+		-- 名札の2行目は、LabelSentakuController と同じく usable で決める。持ち込んでいるだけ（遠い）・近いだけ（持ち込んでいない・
+		-- 使った後）の地点は、役割の1行だけ（#182 の PM判断 10/21 06:57。説明は役割の名前と同じことなので出さない）
+		local function detailOf(
+			kind: LabelSentaku.Kind,
+			distance: number,
+			mochikomi: { string },
+			used: { string }
+		): string?
+			local usable = LabelSentaku.usable(kind, distance, LabelSentaku.holds(kind, mochikomi, used))
+			return select(2, LabelSentaku.chitenText(kind, "R3", usable, false))
+		end
+		expect(detailOf("Rakuseki", range, { "Rakuseki" }, {})).toBe("落石で敵の道を塞げる")
+		expect(detailOf("Rakuseki", range + 100, { "Rakuseki" }, {})).toBe(nil)
+		expect(detailOf("Rakuseki", range, {}, {})).toBe(nil)
+		expect(detailOf("Rakuseki", 0, { "Rakuseki" }, { "Rakuseki" })).toBe(nil)
+		expect(detailOf("Daikakei", 0, { "Daikakei" }, {})).toBe("大火計で中の敵を焼ける")
+		expect(detailOf("Daikakei", 0, { "Rakuseki" }, {})).toBe(nil)
 	end
 )
 

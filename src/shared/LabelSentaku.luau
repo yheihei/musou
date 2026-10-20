@@ -38,8 +38,10 @@
 --
 -- 名札の文（kyotenText・chitenText）
 -- - 拠点は1行目に名前（名前の無い拠点は拠点 ID）、2行目に所属の軍と耐久、孤立していれば「孤立」
--- - 秘計の地点は1行目に役割（落石地点・大火計地域）を出す。何ができる地点かの説明は、要るとき（explains）だけ2行目に出す。
---   その地点を使う秘計を持ち込んでまだ使っていないときと、地点が秘計の対象になる距離（Hikei 節の TargetRange）の内にいるとき
+-- - 秘計の地点は1行目に役割（落石地点・大火計地域）を出す。何ができる地点かの説明は、今その秘計を使える地点（usable。
+--   持ち込んでまだ使っておらず、地点が秘計の対象になる距離（Hikei 節の TargetRange）の内にある）だけ2行目に出す。
+--   使えない地点の説明は役割の名前と同じことなので出さない（#182 の PM判断 10/21 06:57。持ち込んだ秘計の中身は出撃前の画面にある）。
+--   近づいて使えるようになると名札が2行になり、使えることが分かる
 -- - 地点 ID（R1・D1 など）と拠点 ID は、開発確認用（窓口の ShowLabelId）のときだけ1行目に添える
 
 local Config = require("./Config")
@@ -526,15 +528,15 @@ function LabelSentaku.kyotenText(info: KyotenInfo, showId: boolean): (string, st
 	return title, detail
 end
 
--- 秘計の地点の名札の文。1行目は役割、2行目は何ができる地点かの説明（explain のときだけ。出さなければ nil）。
--- showId なら1行目に地点 ID を添える。秘計の地点でない種類は、地点 ID だけを返す
-function LabelSentaku.chitenText(kind: Kind, id: string, explain: boolean, showId: boolean): (string, string?)
+-- 秘計の地点の名札の文。1行目は役割、2行目は何ができる地点かの説明（今その秘計を使える地点 usable のときだけ。
+-- 出さなければ nil）。showId なら1行目に地点 ID を添える。秘計の地点でない種類は、地点 ID だけを返す
+function LabelSentaku.chitenText(kind: Kind, id: string, usable: boolean, showId: boolean): (string, string?)
 	local definition = CHITEN[kind]
 	if not definition then
 		return id, nil
 	end
 	local title = if showId then `{definition.role} {id}` else definition.role
-	return title, if explain then definition.setsumei else nil
+	return title, if usable then definition.setsumei else nil
 end
 
 -- 秘計の地点を対象にする秘計を、持ち込んでいてまだ使っていないか。mochikomi と used は秘計 ID の一覧
@@ -552,24 +554,10 @@ local function rangeOf(kind: Kind): number?
 end
 
 -- 今使える秘計の地点か。その地点を対象にする秘計を持ち込んでまだ使っておらず（held）、地点までの距離が
--- 秘計の対象になる距離以内のとき
+-- 秘計の対象になる距離以内のとき。名札の説明もこのときだけ出す（chitenText）
 function LabelSentaku.usable(kind: Kind, distance: number, held: boolean): boolean
 	local range = rangeOf(kind)
 	return held and range ~= nil and distance <= range
-end
-
--- 秘計の地点の説明を出すか。その地点を対象にする秘計を持ち込んでまだ使っていない（held）か、
--- 地点までの距離が、秘計の対象にする距離（Config.luau の Hikei 節の TargetRange）以内のとき
-function LabelSentaku.explains(kind: Kind, distance: number, held: boolean): boolean
-	local definition = CHITEN[kind]
-	if not definition then
-		return false
-	end
-	if held then
-		return true
-	end
-	local range = rangeOf(kind)
-	return range ~= nil and distance <= range
 end
 
 -- 選んだ名札を「名前:理由」のカンマ区切りにする（確認用に LocalPlayer の Attribute に書く）

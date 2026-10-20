@@ -11,8 +11,8 @@
 -- - 秘計の地点の名札は、HikeiMejirushiController が出す旗の竿と大火計地域の枠の真ん中に付ける。
 --   目印が読み込みから外れて旗や枠が消えたら、名札も一緒に消える
 -- - 名札は2行。拠点は名前と、所属の軍・耐久（孤立していれば「孤立」）で、縁を軍の色にする。
---   秘計の地点は役割と、要るときだけ説明（その秘計を持ち込んでまだ使っていないか、秘計の対象になる距離の内にいるとき）で、
---   縁を旗の布と枠の色にする。説明を出さない名札は1行に縮める。大きさはピクセルで決め、遠くても縮めない。
+--   秘計の地点は役割と、今その秘計を使える地点だけ説明（持ち込んでまだ使っておらず、秘計の対象になる距離の内にいるとき。
+--   #182 の PM判断 10/21 06:57）で、縁を旗の布と枠の色にする。説明を出さない名札は1行に縮める。大きさはピクセルで決め、遠くても縮めない。
 --   選んだ名札は、体や建物より手前に出す（AlwaysOnTop）
 -- - 中にいる拠点は、1つだけを固定札（カメラの向きによらず画面の決まった位置に出す札。#180 の PM判断 10/19）にも、名札と同じ
 --   2行と縁の色で出す（選び方は LabelSentaku.chooseKotei。範囲を出ても少しの間は残す）。拠点の板を出している間だけ。
@@ -599,9 +599,9 @@ local function update()
 			local dx, dz = here.X - marker.Position.X, here.Z - marker.Position.Z
 			distance = math.sqrt(dx * dx + dz * dz)
 		end
-		local held = LabelSentaku.holds(item.kind, mochikomi, used)
-		local explain = LabelSentaku.explains(item.kind, distance, held)
-		local title, detail = LabelSentaku.chitenText(item.kind, item.id, explain, showId)
+		-- 説明は、今その秘計を使える地点だけに添える
+		local usable = LabelSentaku.usable(item.kind, distance, LabelSentaku.holds(item.kind, mochikomi, used))
+		local title, detail = LabelSentaku.chitenText(item.kind, item.id, usable, showId)
 		local width = if detail then WIDE_WIDTH else SHORT_WIDTH
 		local height = if detail then TWO_LINE_HEIGHT else ONE_LINE_HEIGHT
 		setContent(label, title, detail, width, height, item.color)
@@ -611,7 +611,7 @@ local function update()
 			item.anchor.Position + Vector3.new(0, item.height, 0),
 			distance,
 			false,
-			LabelSentaku.usable(item.kind, distance, held),
+			usable,
 			width,
 			height
 		)
