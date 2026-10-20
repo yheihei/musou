@@ -1251,6 +1251,14 @@ local SNAPSHOT = {
 		MushubiGensho = 1,
 		TickInterval = 0.5,
 	},
+	Gundan = {
+		YobiheiRate = 2,
+		SaihenInterval = 5,
+		SaihenHeisu = 5,
+		SaikiDelay = 45,
+		SaikiSonmo = 10,
+		SaikiHealth = 0.5,
+	},
 	LabelSentaku = {
 		MaxCount = 3,
 		NearDistance = 200,

@@ -378,6 +378,16 @@ export type KyotenSection = {
 	TickInterval: number,
 }
 
+-- 軍団の帳簿（#181 の試作）。開始時の予備兵の倍率と、上忍の再編・再起の仮の値
+export type GundanSection = {
+	YobiheiRate: number,
+	SaihenInterval: number,
+	SaihenHeisu: number,
+	SaikiDelay: number,
+	SaikiSonmo: number,
+	SaikiHealth: number,
+}
+
 -- 拠点と秘計の地点（落石地点・大火計地域）の名札を、クライアントごとに選んで出すときの件数・距離・角度・猶予と、
 -- 中にいる拠点を出す固定札を出すか・猶予・間隔
 export type LabelSentakuSection = {
@@ -649,6 +659,7 @@ export type Config = {
 	Butai: ButaiSection,
 	Hoshin: HoshinSection,
 	Kyoten: KyotenSection,
+	Gundan: GundanSection,
 	LabelSentaku: LabelSentakuSection,
 	ShihaiArea: ShihaiAreaSection,
 	Shiki: ShikiSection,
@@ -2098,6 +2109,22 @@ local Config: Config = {
 		HojuHeisu = 2, -- 1回に補充する兵数
 		MushubiGensho = 1, -- 守備のいない拠点で、攻める軍が範囲の中にいる間に1秒あたり減る耐久
 		TickInterval = 0.5, -- 補充と守備のいない拠点の減少を進める間隔（秒）
+	},
+
+	-- 軍団の帳簿（#181 の試作）。軍団ごとに有限の兵（現在兵と予備兵）を持ち、補充と再編は同じ軍団の予備兵からだけ出す。
+	-- 計算は Gundan.luau にある。ゲームからはまだ使わない（通常版の守備の補充・伏兵・上忍の撃破は今までどおり）。
+	-- 試験設定でつないでから、#134 のプレイで通常版と比べて見直す仮の値
+	Gundan = {
+		-- 開始時の予備兵。軍団の部隊の開始時の兵数に掛ける倍率。部隊の無い守備の軍団は、守備の上限（Kyoten 節の Shubi）に
+		-- 1 + 倍率を掛ける（上限まで埋める分を足す）。2 は通常版の守備の補充（10 秒に 2）で 5 分減らされ続けた分（60）に当たる
+		YobiheiRate = 2,
+		SaihenInterval = 5, -- 再編で、予備兵から率いる部隊へ兵を移す間隔（秒）
+		-- 再編で1回に移す兵数。30 の部隊を 30 秒で立て直す（拠点の補充より速くし、帰還した上忍を長く待たせない）
+		SaihenHeisu = 5,
+		SaikiDelay = 45, -- 上忍が撃破されてから再起できるまでの秒数（再起待ち）
+		-- 再起のたびに予備兵から失う兵数（損耗。足りなければ残り全部）。1 未満は 1 とみなす（再起の回数を有限にする）
+		SaikiSonmo = 10,
+		SaikiHealth = 0.5, -- 再起した上忍の体力。体力の上限に掛ける割合
 	},
 
 	-- 拠点と秘計の地点（落石地点・大火計地域）の名札。全部をいつも出さず、クライアントごとに、中にいる拠点・注目の拠点・
