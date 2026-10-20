@@ -291,7 +291,6 @@ local function publish(entry: Entry)
 	end
 end
 
--- 拠点が孤立しているかと、孤立しない拠点かを返す関数を登録する。孤立した拠点は守備を補充しない
 -- 補充と守備の部隊を作る量を決める関数を登録する（nil で外して、今までどおり上限まで補充する）
 function KyotenService.setHojuProvider(provider: HojuProvider?)
 	hojuProvider = provider
@@ -307,6 +306,7 @@ function KyotenService.isKoritsu(id: string): boolean
 	return (koritsuOf(id))
 end
 
+-- 拠点が孤立しているかと、孤立しない拠点かを返す関数を登録する。孤立した拠点は守備を補充しない
 function KyotenService.setKoritsuProvider(provider: (id: string) -> (boolean, boolean))
 	koritsuProvider = provider
 end
@@ -488,17 +488,29 @@ end
 
 -- 守備の兵数が上限より少なければ補充する。補充を受ける部隊がいなければ、拠点の中心に守備の部隊を作る。
 -- 補充を受ける部隊が生きていて範囲の外にいる（防衛の部隊が迎え撃ちに出ている）間は、戻るまで補充しない
+-- 補充と守備の部隊を作る量を、登録した関数（軍団の帳簿）に決めさせる。関数が無ければ want のまま。
+-- 関数が失敗したら補充も作りもしない（帳簿の失敗で、同じ間隔のほかの拠点の補充と耐久の減少を止めない）
+local function hojuAmountOf(entry: Entry, butaiId: string, want: number, create: boolean): number
+	local provider = hojuProvider
+	if not provider then
+		return want
+	end
+	local ok, result = pcall(provider, entry.state.id, entry.state.gun, butaiId, want, create)
+	if not ok then
+		warn(`KyotenService: 拠点 {entry.state.id} の補充の量を帳簿で決められなかった: {result}`)
+		return 0
+	end
+	return result
+end
+
 local function hoju(entry: Entry)
 	local amount = Kyoten.hojuHeisu(shubiHeisuOf(entry), entry.state.honjin)
 	if amount <= 0 then
 		return
 	end
 	local target = hojuTargetOf(entry)
-	local provider = hojuProvider
 	if target then
-		if provider then
-			amount = provider(entry.state.id, entry.state.gun, target, amount, false)
-		end
+		amount = hojuAmountOf(entry, target, amount, false)
 		if amount > 0 then
 			ButaiService.changeHeisu(target, amount)
 		end
@@ -514,11 +526,9 @@ local function hoju(entry: Entry)
 		suffix += 1
 		id = `Shubi{entry.state.id}{suffix}`
 	end
-	if provider then
-		amount = provider(entry.state.id, entry.state.gun, id, amount, true)
-		if amount <= 0 then
-			return
-		end
+	amount = hojuAmountOf(entry, id, amount, true)
+	if amount <= 0 then
+		return
 	end
 	local center = entry.cframe.Position
 	local created = ButaiService.add({
