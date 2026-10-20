@@ -381,6 +381,8 @@ export type KyotenSection = {
 	HojuHeisu: number,
 	MushubiGensho: number,
 	TickInterval: number,
+	-- 下忍の個体の撃破を、個体が倒れた位置で拠点の耐久に数えるか（#134）。false は部隊の位置で数える（#134 の前と同じ。比べる用）
+	ShiboIchi: boolean,
 }
 
 -- 軍団の帳簿（#181 の試作）。開始時の予備兵の倍率と、上忍の再編・再起の仮の値
@@ -2167,6 +2169,9 @@ local Config: Config = {
 		HojuHeisu = 2, -- 1回に補充する兵数
 		MushubiGensho = 1, -- 守備のいない拠点で、攻める軍が範囲の中にいる間に1秒あたり減る耐久
 		TickInterval = 0.5, -- 補充と守備のいない拠点の減少を進める間隔（秒）
+		-- 下忍の個体の撃破は、個体が倒れた位置が範囲の中の拠点の耐久を減らす（docs/design.md の「範囲内で倒れたとき」。#134）。
+		-- 個体の出ていない兵数の減少（遠い交戦・秘計）は部隊の位置で数える。false で部隊の位置に戻す（窓口の SetShiboIchi で比べる）
+		ShiboIchi = true,
 	},
 
 	-- 軍団の帳簿（#181 の試作）。軍団ごとに有限の兵（現在兵と予備兵）を持ち、補充と再編は同じ軍団の予備兵からだけ出す。

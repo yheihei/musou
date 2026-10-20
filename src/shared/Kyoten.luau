@@ -8,11 +8,19 @@
 -- - 画面と窓口に出す耐久は端数を切り上げる
 -- - 守備（範囲の中にいるその拠点の軍の部隊）は、上限まで間隔ごとに補充する
 -- - 守備のいない拠点は、攻める軍が範囲の中にいる間、時間に比例して耐久が減る
+-- - 下忍の個体が倒れたら、倒れた位置が範囲の中の拠点の耐久を減らす。個体の出ていない兵数の減少（遠い交戦・秘計）は、
+--   個体が無いので部隊の位置で数える（#134。docs/design.md の「範囲内で倒れたとき」）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
 
 export type Params = Config.KyotenSection
+
+-- ワールドの水平の位置（x と z）
+export type Point = { x: number, z: number }
+
+-- 兵数の減少を拠点の耐久に数えた位置の種類（#134）。Kotai は個体が倒れた位置、Butai は部隊の位置
+export type GenshoIchi = "Kotai" | "Butai"
 
 export type Kyoten = {
 	id: string,
@@ -78,6 +86,33 @@ end
 function Kyoten.gekihaDamage(count: number, params: Params?): number
 	local p = params or Config.Kyoten
 	return math.max(count, 0) * p.GeninGekiha
+end
+
+-- 兵数の減少を拠点の耐久に数える位置と、その種類（#134）。個体が倒れた位置 shibo があり、倒れた位置で数える（shiboIchi）なら
+-- 倒れた位置。無ければ部隊の位置 butai（個体の出ていない遠い交戦と、秘計で減らした個体の出ていない分）。
+-- shiboIchi が false なら、倒れた位置があっても部隊の位置で数える（#134 の前と同じ。比べる用）
+function Kyoten.genshoIchi(butai: Point, shibo: Point?, shiboIchi: boolean): (Point, GenshoIchi)
+	if shibo and shiboIchi then
+		return shibo, "Kotai"
+	end
+	return butai, "Butai"
+end
+
+-- gun の軍の下忍が point で倒れたときに耐久を減らす拠点。list の順に見て、gun の軍の拠点で、範囲が point を含む
+-- 最初のもの（無ければ nil）。拠点の軍は gunOf、範囲の中かは inside（拠点・x・z）で引く
+function Kyoten.genshoSaki<T>(
+	list: { T },
+	gun: Gun.Gun,
+	point: Point,
+	gunOf: (T) -> Gun.Gun,
+	inside: (T, number, number) -> boolean
+): T?
+	for _, item in list do
+		if gunOf(item) == gun and inside(item, point.x, point.z) then
+			return item
+		end
+	end
+	return nil
 end
 
 -- 守備の兵数の上限

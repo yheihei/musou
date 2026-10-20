@@ -8,7 +8,8 @@
 -- - 兵数は部隊の下忍の全体の数のまま。個体はそのうちの何人かを姿として出したもの（借り出し）で、兵数を超えない
 -- - 消した個体は部隊に戻る（兵数は変わらない。返却）
 -- - 個体が倒れたら（倒した人によらず）、部隊の兵数を1減らす（ButaiService.changeHeisu）。減った兵数は拠点の耐久にも数える
---   （ButaiService.heisuLost を KyotenService が受ける）。秘計の爆破罠のとどめは、拠点の耐久に数えない（silent）
+--   （ButaiService.heisuLost を KyotenService が受ける）。倒れた位置を渡し、部隊の位置でなく倒れた位置が範囲の中の拠点を
+--   減らさせる（#134）。秘計の爆破罠のとどめは、拠点の耐久に数えない（silent）
 -- - 交戦の損害で兵数が減ったら（ButaiService.addKosenLostListener）、その部隊の前線の個体を減った数だけ倒れさせる
 --   （EnemyService.defeatZensen。出ている前線の個体が足りなければ出ている分だけ）。兵数は交戦の計算で減らし終えているので、
 --   倒れさせた個体はすぐに個体の表から外し、倒れても兵数を減らさない（撃破数・拠点の耐久・救援数にも数えない）
@@ -1250,9 +1251,10 @@ function GeninKotaiService.start()
 		zensenRecords[b] = nil
 	end)
 
-	-- 個体が倒れたら、部隊の兵数を1減らす（部隊 ID を別の軍の部隊が使い直していたら減らさない）
+	-- 個体が倒れたら、部隊の兵数を1減らす（部隊 ID を別の軍の部隊が使い直していたら減らさない）。
+	-- 拠点の耐久は、部隊の位置でなく倒れた位置で数えさせる（#134）
 	EnemyService.kotaiDefeated:Connect(
-		function(model: Model, butaiId: string, gun: Gun.Gun, _position: Vector3, _attacker: Player?, silent: boolean)
+		function(model: Model, butaiId: string, gun: Gun.Gun, position: Vector3, _attacker: Player?, silent: boolean)
 			local list = kotai[butaiId]
 			if list then
 				local index = table.find(list, model)
@@ -1261,7 +1263,10 @@ function GeninKotaiService.start()
 				end
 			end
 			local butai = ButaiService.get(butaiId)
-			local heisu = if butai and butai.gun == gun then ButaiService.changeHeisu(butaiId, -1, silent) else nil
+			local shibo = { x = position.X, z = position.Z }
+			local heisu = if butai and butai.gun == gun
+				then ButaiService.changeHeisu(butaiId, -1, silent, shibo)
+				else nil
 			if heisu then
 				log(
 					`部隊 {butaiId} の個体 {model.Name} が倒れたので、兵数を1減らした（兵数 {heisu}）`

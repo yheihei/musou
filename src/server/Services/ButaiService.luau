@@ -16,8 +16,9 @@
 --   相手は1部隊ずつで、交戦中の敵の部隊に近づいた部隊はその手前で待つ（組み方は ReplicatedStorage.Shared.Kosen の match）。
 --   交戦中は部隊を進める間隔ごとに Kosen.step で押し合わせて兵数を減らし、兵数 0 の部隊は消す。
 --   決着したら残った部隊は目的地へ向けて動き出す。交戦の相手は Attribute の Kosen（相手の部隊 ID）で複製する
--- - 兵数が減ったら（交戦と changeHeisu）、heisuLost で部隊 ID・軍・減った兵数・その時の位置を知らせる。
---   拠点の耐久（KyotenService）はこれを受けて減る
+-- - 兵数が減ったら（交戦と changeHeisu）、heisuLost で部隊 ID・軍・減った兵数・その時の部隊の位置を知らせる。
+--   下忍の個体が倒れて減ったとき（changeHeisu に倒れた位置を渡したとき）は、倒れた位置も添える。
+--   拠点の耐久（KyotenService）はこれを受けて、倒れた位置か部隊の位置で減る（#134）
 -- - 交戦の損害（交戦の計算で減った兵数）は、個体の撃破・秘計・changeHeisu の減少と分けて、addKosenLostListener で
 --   登録した関数を兵数を減らした同じ処理の中で呼んで知らせる（GeninKotaiService が前線の個体を減った数だけ倒れさせる）。
 --   交戦ごとに、交戦を始めてからの交戦の損害の合計を持つ（kosenLoss。窓口の DumpKosen の songai）
@@ -151,7 +152,8 @@ local kosenSettledEvent = Instance.new("BindableEvent")
 -- 兵数 0 の部隊は同じ間隔のうちに消すので、受け取った時点で ButaiService.get が nil を返すことがある
 ButaiService.kosenSettled = kosenSettledEvent.Event
 local heisuLostEvent = Instance.new("BindableEvent")
--- 部隊の兵数が減ったときに、部隊 ID・軍・減った兵数・減ったときの位置（Butai.Point）で発火する。
+-- 部隊の兵数が減ったときに、部隊 ID・軍・減った兵数・減ったときの部隊の位置（Butai.Point）と、下忍の個体が倒れて
+-- 減ったときは倒れた位置（Butai.Point。それ以外は nil）で発火する。
 -- 兵数 0 になった部隊は同じ間隔のうちに消すので、受け取った時点で ButaiService.get が nil を返すことがある
 ButaiService.heisuLost = heisuLostEvent.Event
 
@@ -495,10 +497,10 @@ function ButaiService.list(): { Butai.Butai }
 	return table.clone(butaiList)
 end
 
--- 兵数が減ったことを知らせる
-local function notifyLost(butai: Butai.Butai, loss: number)
+-- 兵数が減ったことを知らせる。shibo は下忍の個体が倒れた位置（個体の撃破で減ったときだけ）
+local function notifyLost(butai: Butai.Butai, loss: number, shibo: Butai.Point?)
 	if loss > 0 then
-		heisuLostEvent:Fire(butai.id, butai.gun, loss, { x = butai.position.x, z = butai.position.z })
+		heisuLostEvent:Fire(butai.id, butai.gun, loss, { x = butai.position.x, z = butai.position.z }, shibo)
 	end
 end
 
@@ -516,8 +518,10 @@ local function notifyKosenLost(butai: Butai.Butai, loss: number, aite: string)
 end
 
 -- 兵数を delta だけ増減する。増減した後の兵数を返す。部隊がいなければ nil。減ったら heisuLost で知らせる。
--- silent なら heisuLost で知らせない（拠点の耐久に数えない。爆破罠の爆発）
-function ButaiService.changeHeisu(id: string, delta: number, silent: boolean?): number?
+-- silent なら heisuLost で知らせない（拠点の耐久に数えない。爆破罠の爆発）。
+-- shibo は下忍の個体が倒れて減ったときの倒れた位置（GeninKotaiService が渡す）。heisuLost に添え、拠点の耐久を倒れた位置で
+-- 数えさせる（#134）。渡さなければ部隊の位置だけ（個体の出ていない分を減らす秘計など）
+function ButaiService.changeHeisu(id: string, delta: number, silent: boolean?, shibo: Butai.Point?): number?
 	local butai = find(id)
 	if not butai then
 		return nil
@@ -526,7 +530,7 @@ function ButaiService.changeHeisu(id: string, delta: number, silent: boolean?): 
 	local heisu = Butai.changeHeisu(butai, delta)
 	publish(butai)
 	if not silent then
-		notifyLost(butai, before - heisu)
+		notifyLost(butai, before - heisu, shibo)
 	end
 	return heisu
 end

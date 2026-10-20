@@ -1,6 +1,8 @@
 --!strict
 local Config = require("./Config")
+local Gun = require("./Gun")
 local Kyoten = require("./Kyoten")
+local Mejirushi = require("./Mejirushi")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -15,6 +17,7 @@ local PARAMS: Kyoten.Params = {
 	HojuHeisu = 3,
 	MushubiGensho = 2,
 	TickInterval = 0.5,
+	ShiboIchi = true,
 }
 
 test("開始時の耐久は上限で、本陣は通常拠点より高い", function()
@@ -124,3 +127,102 @@ test("守備のいない拠点の減少でも、耐久が 0 になれば攻め�
 	expect(captured).toBe(true)
 	expect(kyoten.gun).toBe("Mikatagun")
 end)
+
+-- 倒れた位置と部隊の位置で耐久を減らす拠点を比べる（#134）。向きの無い四角の範囲で、配置の順に並べる
+type Hani = { id: string, gun: Gun.Gun, honjin: boolean, cx: number, cz: number, sx: number, sz: number }
+
+local HANI: { Hani } = {
+	-- 敵軍の本陣（中心 0,0、100 四方）
+	{ id = "Honjin", gun = "Tekigun", honjin = true, cx = 0, cz = 0, sx = 100, sz = 100 },
+	-- 敵軍の通常拠点（本陣の南、中心 0,200、60 四方）
+	{ id = "Gakeshita", gun = "Tekigun", honjin = false, cx = 0, cz = 200, sx = 60, sz = 60 },
+	-- 味方軍の通常拠点（中心 300,0、60 四方）
+	{ id = "Monzen", gun = "Mikatagun", honjin = false, cx = 300, cz = 0, sx = 60, sz = 60 },
+}
+
+local function gunOf(hani: Hani): Gun.Gun
+	return hani.gun
+end
+
+local function inside(hani: Hani, x: number, z: number): boolean
+	return Mejirushi.insideBounds(x - hani.cx, z - hani.cz, hani.sx, hani.sz)
+end
+
+-- gun の軍の下忍が倒れたときに、部隊の位置 butai と倒れた位置 shibo から選ぶ拠点の ID（無ければ "なし"）と位置の種類
+local function sakiOf(gun: Gun.Gun, butai: Kyoten.Point, shibo: Kyoten.Point?, shiboIchi: boolean): (string, string)
+	local point, ichi = Kyoten.genshoIchi(butai, shibo, shiboIchi)
+	local saki = Kyoten.genshoSaki(HANI, gun, point, gunOf, inside)
+	return if saki then saki.id else "なし", ichi
+end
+
+test(
+	"個体が倒れたら倒れた位置で、個体の出ていない減少は部隊の位置で耐久に数える",
+	function()
+		local butai = { x = 1, z = 2 }
+		local shibo = { x = 3, z = 4 }
+		local point, ichi = Kyoten.genshoIchi(butai, shibo, true)
+		expect(point).toBe(shibo)
+		expect(ichi).toBe("Kotai")
+		point, ichi = Kyoten.genshoIchi(butai, nil, true)
+		expect(point).toBe(butai)
+		expect(ichi).toBe("Butai")
+		-- 倒れた位置で数えない設定（#134 の前と同じ。比べる用）では、倒れた位置があっても部隊の位置
+		point, ichi = Kyoten.genshoIchi(butai, shibo, false)
+		expect(point).toBe(butai)
+		expect(ichi).toBe("Butai")
+	end
+)
+
+test(
+	"部隊の位置は範囲の中でも、個体が範囲の外で倒れたら、その拠点の耐久は減らない",
+	function()
+		-- 本陣の中心近くに部隊、首領を狙って範囲の外（北の 70）へ釣り出した個体を倒した
+		expect(sakiOf("Tekigun", { x = 0, z = 10 }, { x = 0, z = -70 }, true)).toBe("なし")
+		-- 前の数え方では、部隊の位置の本陣の耐久を減らしていた
+		expect(sakiOf("Tekigun", { x = 0, z = 10 }, { x = 0, z = -70 }, false)).toBe("Honjin")
+	end
+)
+
+test(
+	"部隊の位置は範囲の外でも、個体が範囲の中で倒れたら、その拠点の耐久が減る",
+	function()
+		expect(sakiOf("Tekigun", { x = 0, z = -80 }, { x = 10, z = -40 }, true)).toBe("Honjin")
+		expect(sakiOf("Tekigun", { x = 0, z = -80 }, { x = 10, z = -40 }, false)).toBe("なし")
+	end
+)
+
+test("範囲の縁の上で倒れた個体は中に数え、縁を越えたら数えない", function()
+	expect(sakiOf("Tekigun", { x = 0, z = 0 }, { x = 50, z = 0 }, true)).toBe("Honjin")
+	expect(sakiOf("Tekigun", { x = 0, z = 0 }, { x = 50.01, z = 0 }, true)).toBe("なし")
+	expect(sakiOf("Tekigun", { x = 0, z = 0 }, { x = -50, z = 50 }, true)).toBe("Honjin")
+end)
+
+test(
+	"部隊の位置と別の拠点の範囲で倒れたら、倒れた所の拠点の耐久を減らす（本陣と通常拠点）",
+	function()
+		-- 本陣の部隊の個体が、南の崖下の範囲まで追ってきて倒れた
+		expect(sakiOf("Tekigun", { x = 0, z = 40 }, { x = 0, z = 190 }, true)).toBe("Gakeshita")
+		-- 崖下の部隊の個体が、本陣の範囲で倒れた
+		expect(sakiOf("Tekigun", { x = 0, z = 200 }, { x = 0, z = 45 }, true)).toBe("Honjin")
+	end
+)
+
+test(
+	"倒れた下忍の軍の拠点だけを数え、相手の軍の拠点の中で倒れても耐久は減らない（両軍）",
+	function()
+		-- 味方軍の下忍が敵軍の本陣の中で倒れても、敵軍の本陣は減らない
+		expect(sakiOf("Mikatagun", { x = 0, z = 0 }, { x = 5, z = 5 }, true)).toBe("なし")
+		-- 味方軍の下忍が味方軍の門前の中で倒れたら、門前が減る（部隊の位置は外）
+		expect(sakiOf("Mikatagun", { x = 400, z = 0 }, { x = 310, z = 10 }, true)).toBe("Monzen")
+		-- 敵軍の下忍が味方軍の門前の中で倒れても、門前は減らない
+		expect(sakiOf("Tekigun", { x = 300, z = 0 }, { x = 300, z = 0 }, true)).toBe("なし")
+	end
+)
+
+test(
+	"個体の出ていない遠い交戦と秘計の減少は、倒れた位置で数える設定でも部隊の位置で数える",
+	function()
+		expect(sakiOf("Tekigun", { x = 0, z = 210 }, nil, true)).toBe("Gakeshita")
+		expect(sakiOf("Tekigun", { x = 0, z = 140 }, nil, true)).toBe("なし")
+	end
+)

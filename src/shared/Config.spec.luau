@@ -1256,6 +1256,7 @@ local SNAPSHOT = {
 		HojuHeisu = 2,
 		MushubiGensho = 1,
 		TickInterval = 0.5,
+		ShiboIchi = true,
 	},
 	Gundan = {
 		YobiheiRate = 2,

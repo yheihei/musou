@@ -7,7 +7,13 @@
 --   決着（StageService.finished）とロビーのフェーズへの戻りで片付ける
 -- - 拠点の範囲は拠点の目印のパーツの中心・向き・大きさで、水平だけを見る
 -- - 耐久を減らすのは、戦闘のフェーズの間に、範囲の中でその拠点の軍の下忍が倒れたとき。
---   部隊の兵数の減少（交戦や、実体化圏の下忍の個体の撃破など。ButaiService.heisuLost）で減らす
+--   部隊の兵数の減少（交戦や、実体化圏の下忍の個体の撃破など。ButaiService.heisuLost）で減らす。
+--   下忍の個体が倒れて減ったときは、部隊の位置でなく個体が倒れた位置で、範囲の中の拠点を選ぶ（#134）。
+--   個体の出ていない兵数の減少（出撃メンバーから遠い交戦・秘計で減らした個体の出ていない分）は、部隊の位置で選ぶ。
+--   Config.luau の Kyoten 節の ShiboIchi（窓口の SetShiboIchi）が false なら、個体の撃破も部隊の位置で選ぶ（#134 の前と同じ）
+-- - 出撃ごとに、拠点の耐久が減った理由（個体の撃破・部隊の位置の兵数の減少・窓口で出した下忍・守備のいない拠点）ごとの合計と、
+--   倒れた位置と部隊の位置で選ぶ拠点が違った撃破の兵数と、制圧された時刻を記録する（#134 の比べる記録）。
+--   窓口の DumpGensho で読み（決着の後も次の出撃まで残す）、LogGensho で減るたびに出力に出す
 -- - 実体化圏の下忍の個体は、撃破で部隊の兵数を減らす（GeninKotaiService）ので、撃破（EnemyService.gekiha）では数えない。
 --   部隊に属さない窓口で出した下忍（SpawnEnemy・SpawnEnemies）の撃破だけ、gekiha で数える
 -- - 守備の部隊は、拠点の軍の部隊のうち範囲の中にいるもの。配置の部隊は方針（HoshinService）に沿って拠点を出入りする
@@ -120,6 +126,48 @@ local seiatsuEvent = Instance.new("BindableEvent")
 KyotenService.seiatsu = seiatsuEvent.Event
 -- 耐久を書き換える前に呼ぶ関数（秘計の爆破罠が登録する）
 local taikyuListeners: { (id: string, before: number, after: number) -> () } = {}
+
+-- 耐久が減った理由（#134 の比べる記録）。Kotai は下忍の個体が倒れた位置で数えた撃破、Butai は部隊の位置で数えた兵数の減少
+-- （個体の出ていない遠い交戦・秘計と、ShiboIchi を切ったときの個体の撃破）、Madoguchi は窓口で出した部隊に属さない下忍の撃破、
+-- Mushubi は守備のいない拠点の減少
+export type GenshoRiyu = "Kotai" | "Butai" | "Madoguchi" | "Mushubi"
+
+-- 出撃ごとの、拠点1つの耐久の減りの記録
+type Kiroku = {
+	-- 理由ごとの、減った耐久の合計（制圧で余った分は数えない）
+	gensho: { [GenshoRiyu]: number },
+	-- 倒れた位置ならこの拠点の耐久に数え、部隊の位置なら数えない撃破の兵数（ShiboIchi によらず数える）
+	kotaiNomi: number,
+	-- 部隊の位置ならこの拠点の耐久に数え、倒れた位置なら数えない撃破の兵数（ShiboIchi によらず数える）
+	butaiNomi: number,
+	-- 制圧された時刻（出撃からの秒）と制圧した軍
+	seiatsu: { { at: number, gun: Gun.Gun } },
+}
+
+-- 下忍の個体の撃破を、個体が倒れた位置で拠点の耐久に数えるか（#134）。窓口の SetShiboIchi で切り替える（次の出撃も続く）
+local shiboIchi = Config.Kyoten.ShiboIchi
+-- 拠点 ID から引く、この出撃の耐久の減りの記録（次の出撃まで残す）
+local kiroku: { [string]: Kiroku } = {}
+-- この出撃を始めた時刻（os.clock）。記録の時刻の起点
+local startedAt = os.clock()
+-- 耐久が減るたびに出力に出すか（窓口の LogGensho）
+local genshoLog = false
+
+-- 拠点の記録。無ければ空の記録を作る
+local function kirokuOf(id: string): Kiroku
+	local found = kiroku[id]
+	if found then
+		return found
+	end
+	local created: Kiroku = {
+		gensho = { Kotai = 0, Butai = 0, Madoguchi = 0, Mushubi = 0 },
+		kotaiNomi = 0,
+		butaiNomi = 0,
+		seiatsu = {},
+	}
+	kiroku[id] = created
+	return created
+end
 
 local loadedEvent = Instance.new("BindableEvent")
 -- 出撃したステージの拠点を作り終えたときに、ステージ ID で発火する
@@ -472,6 +520,7 @@ local function afterChange(entry: Entry, previous: Gun.Gun, captured: boolean)
 	publish(entry)
 	taikyuChangedEvent:Fire(entry.state.id, entry.state.taikyu)
 	if captured then
+		table.insert(kirokuOf(entry.state.id).seiatsu, { at = round(os.clock() - startedAt), gun = entry.state.gun })
 		afterSeiatsu(entry, previous)
 	end
 end
@@ -493,15 +542,28 @@ local function beforeChange(entry: Entry, after: number)
 end
 
 -- 耐久を amount 減らす。0 になったら相手の軍に制圧させる。制圧したら true。
--- 拠点が無いか、amount が 0 以下なら何もしない
-function KyotenService.damage(id: string, amount: number): boolean
+-- 拠点が無いか、amount が 0 以下なら何もしない。riyu を渡したら、減った耐久をその理由の記録に足す（#134）
+function KyotenService.damage(id: string, amount: number, riyu: GenshoRiyu?): boolean
 	local entry = find(id)
 	if not entry or amount <= 0 then
 		return false
 	end
 	beforeChange(entry, math.max(entry.state.taikyu - amount, 0))
 	local previous = entry.state.gun
+	local before = entry.state.taikyu
 	local captured = Kyoten.damage(entry.state, amount)
+	if riyu then
+		local decrease = if captured then before else before - entry.state.taikyu
+		local record = kirokuOf(id)
+		record.gensho[riyu] += decrease
+		if genshoLog then
+			local rest = round(entry.state.taikyu)
+			local seiatsuText = if captured then "、制圧された" else ""
+			print(
+				`[Kyoten] {id} の耐久が {round(decrease)} 減った（{riyu}、{previous} の拠点、残り {rest}{seiatsuText}）`
+			)
+		end
+	end
 	afterChange(entry, previous, captured)
 	return captured
 end
@@ -531,21 +593,57 @@ function KyotenService.seiatsuBy(id: string, gun: Gun.Gun): boolean
 	return true
 end
 
--- 範囲の中で gun の軍の下忍が count 人倒れたら、その拠点が gun の拠点なら耐久を減らす
-local function onGeninLost(gun: Gun.Gun, count: number, x: number, z: number)
+local function entryGunOf(entry: Entry): Gun.Gun
+	return entry.state.gun
+end
+
+-- gun の軍の下忍が point で倒れたときに耐久を減らす拠点（gun の拠点で、範囲が point を含む最初の拠点）
+local function genshoSakiOf(gun: Gun.Gun, point: Kyoten.Point): Entry?
+	return Kyoten.genshoSaki(entries, gun, point, entryGunOf, contains)
+end
+
+-- 範囲の中で gun の軍の下忍が count 人倒れたら、その拠点が gun の拠点なら耐久を減らす。riyu は記録の理由
+local function onGeninLost(gun: Gun.Gun, count: number, point: Kyoten.Point, riyu: GenshoRiyu)
 	if StageService.getPhase() ~= "Battle" then
 		return
 	end
-	for _, entry in entries do
-		if entry.state.gun == gun and contains(entry, x, z) then
-			KyotenService.damage(entry.state.id, Kyoten.gekihaDamage(count))
-			return
-		end
+	local entry = genshoSakiOf(gun, point)
+	if entry then
+		KyotenService.damage(entry.state.id, Kyoten.gekihaDamage(count), riyu)
 	end
 end
 
-local function onHeisuLost(_id: string, gun: Gun.Gun, loss: number, position: Butai.Point)
-	onGeninLost(gun, loss, position.x, position.z)
+-- 部隊の兵数が減ったら、下忍の個体が倒れた位置（shibo。個体の撃破のときだけ）か部隊の位置で、範囲の中の拠点の耐久を減らす
+-- （#134）。個体の撃破は、倒れた位置と部隊の位置で選ぶ拠点が違えば、比べる記録に数える
+local function onHeisuLost(id: string, gun: Gun.Gun, loss: number, position: Butai.Point, shibo: Butai.Point?)
+	if StageService.getPhase() ~= "Battle" then
+		return
+	end
+	local point, ichi = Kyoten.genshoIchi(position, shibo, shiboIchi)
+	onGeninLost(gun, loss, point, ichi)
+	if not shibo then
+		return
+	end
+	local kotaiSaki = genshoSakiOf(gun, shibo)
+	local butaiSaki = genshoSakiOf(gun, position)
+	if kotaiSaki == butaiSaki then
+		return
+	end
+	if kotaiSaki then
+		kirokuOf(kotaiSaki.state.id).kotaiNomi += loss
+	end
+	if butaiSaki then
+		kirokuOf(butaiSaki.state.id).butaiNomi += loss
+	end
+	if genshoLog then
+		local kotaiText = if kotaiSaki then kotaiSaki.state.id else "どの拠点も"
+		local butaiText = if butaiSaki then butaiSaki.state.id else "どの拠点も"
+		local imaText = if shiboIchi then "倒れた位置" else "部隊の位置"
+		print(
+			`[Kyoten] 部隊 {id} の個体が ({round(shibo.x)}, {round(shibo.z)}) で倒れた。倒れた位置なら {kotaiText}、`
+				.. `部隊の位置 ({round(position.x)}, {round(position.z)}) なら {butaiText} の耐久に数える（今は{imaText}で数えている）`
+		)
+	end
 end
 
 -- 敵の撃破。救援数を数え、部隊に属さない窓口で出した下忍は拠点の耐久にも数える（部隊の下忍の個体は兵数の減少で数える）。
@@ -554,7 +652,7 @@ local function onGekiha(kind: string, gun: Gun.Gun, position: Vector3, attacker:
 	creditKyuen(attacker, gun, position.X, position.Z)
 	-- 部隊の下忍の個体は、兵数の減少（heisuLost）で数えるので、ここでは数えない
 	if kind == "Genin" and butai == nil then
-		onGeninLost(gun, 1, position.X, position.Z)
+		onGeninLost(gun, 1, { x = position.X, z = position.Z }, "Madoguchi")
 	end
 end
 
@@ -583,7 +681,7 @@ local function tick(dt: number)
 		hojuElapsed[id] = elapsed
 		local amount = Kyoten.mushubiDamage(shubiHeisuOf(entry), kogekiCountOf(entry), dt)
 		if amount > 0 then
-			KyotenService.damage(id, amount)
+			KyotenService.damage(id, amount, "Mushubi")
 		end
 	end
 end
@@ -633,6 +731,9 @@ end
 -- 出撃したステージの配置から拠点を作る。配置の構成が無いステージでは作らない
 local function onStarted(info: StageService.StartInfo)
 	clear()
+	-- 耐久の減りの記録は、決着の後も読めるよう、次の出撃で数え直す
+	table.clear(kiroku)
+	startedAt = os.clock()
 	if not Haichi.get(info.stageId) then
 		return
 	end
@@ -658,6 +759,7 @@ local function onStarted(info: StageService.StartInfo)
 		}
 		table.insert(entries, entry)
 		hojuElapsed[kyoten.id] = 0
+		kirokuOf(kyoten.id)
 		publish(entry)
 	end
 	-- 配置で方針が防衛の、その拠点から始まる部隊が守備の補充を受ける（1拠点に1部隊）
@@ -672,6 +774,21 @@ local function onStarted(info: StageService.StartInfo)
 		showMarkerFolder()
 	end
 	loadedEvent:Fire(info.stageId)
+end
+
+-- 耐久の減りの記録を窓口に出す形にする（端数は小数1桁）
+local function describeGensho(record: Kiroku): { [string]: any }
+	return {
+		gensho = {
+			Kotai = round(record.gensho.Kotai),
+			Butai = round(record.gensho.Butai),
+			Madoguchi = round(record.gensho.Madoguchi),
+			Mushubi = round(record.gensho.Mushubi),
+		},
+		kotaiNomi = record.kotaiNomi,
+		butaiNomi = record.butaiNomi,
+		seiatsu = record.seiatsu,
+	}
 end
 
 local function describe(entry: Entry): { [string]: any }
@@ -695,10 +812,62 @@ local function describe(entry: Entry): { [string]: any }
 		-- 拠点の軍から見て救援が要る拠点か（味方軍の拠点なら、中で倒した敵はプレイヤーの救援数に数える）
 		kyuen = needsKyuen(entry),
 		koritsu = (koritsuOf(state.id)),
+		-- この出撃で耐久が減った理由ごとの合計（#134。DumpGensho と同じ）
+		gensho = describeGensho(kirokuOf(state.id)).gensho,
 	}
 end
 
 local function registerDebugCommands()
+	DebugCommand.register(
+		"SetShiboIchi",
+		"<true|false|default>",
+		"下忍の個体の撃破を、個体が倒れた位置で拠点の耐久に数えるか（#134）。false は部隊の位置で数える（#134 の前と同じ）。"
+			.. "default で Config.luau の Kyoten 節の ShiboIchi に戻す。すぐ効き、サーバーを止めるまで続く（比べる確認用）",
+		function(value)
+			if value == "default" then
+				shiboIchi = Config.Kyoten.ShiboIchi
+			else
+				shiboIchi = value == true or value == "true"
+			end
+			return `下忍の個体の撃破を、{if shiboIchi
+				then "倒れた位置"
+				else "部隊の位置（#134 の前と同じ）"}で拠点の耐久に数える`
+		end
+	)
+	DebugCommand.register(
+		"DumpGensho",
+		"",
+		"この出撃（決着の後は最後の出撃）の拠点ごとの耐久の減りの記録を JSON で返す。gensho は理由ごとの減った耐久"
+			.. "（Kotai 個体が倒れた位置・Butai 部隊の位置・Madoguchi 窓口で出した下忍・Mushubi 守備のいない拠点）、"
+			.. "kotaiNomi・butaiNomi は倒れた位置だけ・部隊の位置だけでその拠点に数える撃破の兵数、seiatsu は制圧された時刻"
+			.. "（出撃からの秒）と制圧した軍（#134 の比べる確認用）",
+		function()
+			local ids = {}
+			for id in kiroku do
+				table.insert(ids, id)
+			end
+			table.sort(ids)
+			local result = {}
+			for _, id in ids do
+				result[id] = describeGensho(kiroku[id])
+			end
+			return HttpService:JSONEncode({
+				shiboIchi = shiboIchi,
+				elapsed = round(os.clock() - startedAt),
+				kyoten = result,
+			})
+		end
+	)
+	DebugCommand.register(
+		"LogGensho",
+		"<true|false>",
+		"拠点の耐久が減るたびに、拠点・理由・減った量を出力に出す。個体の撃破で、倒れた位置と部隊の位置で数える拠点が違うときも"
+			.. "出す（#134 の確認用）",
+		function(value)
+			genshoLog = value == true or value == "true"
+			return `拠点の耐久の減りの記録を{if genshoLog then "出す" else "止めた"}`
+		end
+	)
 	DebugCommand.register(
 		"DumpKyoten",
 		"",
