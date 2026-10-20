@@ -1411,6 +1411,46 @@ local SNAPSHOT = {
 		RollOffMaxDistance = 150,
 		HitInterval = 0.06,
 	},
+	GekihaEnshutsu = {
+		Matome = 0.08,
+		Punch = 1.12,
+		MatomePunch = 1.25,
+		MatomeFull = 10,
+		LandingMin = 0.25,
+		LandingMax = 0.45,
+		RenzokuWindow = 3,
+		RenzokuDankai = { 3, 10, 20 },
+		FushimeInterval = 100,
+		FushimeStrong = 500,
+		FushimeMax = 1000,
+		FushimeTime = { 0.9, 1.05, 1.2 },
+		FushimePunch = { 1.3, 1.38, 1.45 },
+		DaiEnshutsuMax = 1,
+		KasanMax = 2,
+		SoshokuMax = 8,
+		OtoInterval = 0.12,
+		OtoMax = 2,
+		OtoMatome = 3,
+		Oto = {
+			Matome = { Sound = "Cancel", Speed = 1.15, Volume = 0.3 },
+			Dankai = {
+				{ Sound = "Cancel", Speed = 1, Volume = 0.35 },
+				{ Sound = "Cancel", Speed = 1.15, Volume = 0.4 },
+				{ Sound = "Cancel", Speed = 1.3, Volume = 0.45 },
+			},
+			Fushime = {
+				{ { Sound = "Confirm", Speed = 1, Volume = 0.5 } },
+				{
+					{ Sound = "Confirm", Speed = 0.85, Volume = 0.55 },
+					{ Sound = "Cancel", Speed = 0.9, Volume = 0.45 },
+				},
+				{
+					{ Sound = "Confirm", Speed = 0.75, Volume = 0.6 },
+					{ Sound = "Cancel", Speed = 0.8, Volume = 0.5 },
+				},
+			},
+		},
+	},
 	Bgm = {
 		Volume = {
 			Lobby = 0.3,

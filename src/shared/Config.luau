@@ -566,6 +566,40 @@ export type SoundSection = {
 	HitInterval: number,
 }
 
+-- 撃破の演出で鳴らす音1つ。Sounds.luau の登録表の名前、再生の速さ（1 より大きいと高い音）、音量
+export type GekihaOto = {
+	Sound: string,
+	Speed: number,
+	Volume: number,
+}
+
+export type GekihaEnshutsuSection = {
+	Matome: number,
+	Punch: number,
+	MatomePunch: number,
+	MatomeFull: number,
+	LandingMin: number,
+	LandingMax: number,
+	RenzokuWindow: number,
+	RenzokuDankai: { number },
+	FushimeInterval: number,
+	FushimeStrong: number,
+	FushimeMax: number,
+	FushimeTime: { number },
+	FushimePunch: { number },
+	DaiEnshutsuMax: number,
+	KasanMax: number,
+	SoshokuMax: number,
+	OtoInterval: number,
+	OtoMax: number,
+	OtoMatome: number,
+	Oto: {
+		Matome: GekihaOto,
+		Dankai: { GekihaOto },
+		Fushime: { { GekihaOto } },
+	},
+}
+
 export type BgmSection = {
 	Volume: { [string]: number },
 	FadeTime: number,
@@ -675,6 +709,7 @@ export type Config = {
 	Serifu: SerifuSection,
 	SenkyoSerifu: SenkyoSerifuSection,
 	Sound: SoundSection,
+	GekihaEnshutsu: GekihaEnshutsuSection,
 	Bgm: BgmSection,
 	BattleStatus: BattleStatusSection,
 	Minimap: MinimapSection,
@@ -2346,6 +2381,56 @@ local Config: Config = {
 		RollOffMinDistance = 10, -- 戦闘の効果音が小さくなり始める距離（スタッド）
 		RollOffMaxDistance = 150, -- 戦闘の効果音が聞こえなくなる距離（スタッド）
 		HitInterval = 0.06, -- 1人の攻撃の命中の音を続けて鳴らす最短の間隔（秒）。まとめて当てたときに重ならないように
+	},
+
+	-- 撃破の演出（#182）。判断は GekihaEnshutsu.luau、表示はクライアントの GekihaHyoji にある。撃破数の数字はいつも実数を
+	-- すぐ出し、ここの値は飾りだけを決める。どれも #182 の PM判断（10/20）の仮の値で、三國無双の実測でも、遊んで確かめた値でもない
+	GekihaEnshutsu = {
+		Matome = 0.08, -- 撃破数の増加を1つの加算の飾りにまとめる窓（秒）
+		Punch = 1.12, -- 1体の加算で数字を広げる倍率
+		MatomePunch = 1.25, -- 2体以上のまとまり（「+N」）で数字を広げる倍率の上限
+		MatomeFull = 10, -- まとまりの倍率と着地までの秒数が上限になる体数（2体からこの体数まで、1体の値から上限へ伸ばす）
+		LandingMin = 0.25, -- 1体の加算で、広げた数字が元の大きさへ着地するまでの秒数
+		LandingMax = 0.45, -- まとまりの着地までの秒数の上限
+		-- 連続撃破（表示だけの勢い）。最後の本人の撃破からこの秒数の内の撃破を続けて数え、途切れたら静かに消す
+		RenzokuWindow = 3,
+		RenzokuDankai = { 3, 10, 20 }, -- 連続撃破の段階の区切り（体数）。越えるたびに斬線・残像・音を強める
+		FushimeInterval = 100, -- 節目の間隔（撃破数）。短い大見出しを出す
+		FushimeStrong = 500, -- この数ごとの節目は強めに出す
+		FushimeMax = 1000, -- この数ごとの節目は最大（千人撃破）で出す
+		FushimeTime = { 0.9, 1.05, 1.2 }, -- 節目の大見出しを出す秒数（100ごと・500ごと・1000ごと）
+		FushimePunch = { 1.3, 1.38, 1.45 }, -- 節目で数字を広げる倍率（100ごと・500ごと・1000ごと）
+		-- 負荷の上限。同時に出す大演出（節目の大見出し）・加算のまとまり（「+N」）・短命の飾り（斬線・残像）の数。
+		-- 部品はこの数だけ作り置きして使い回し、撃破1体ごとに作らない
+		DaiEnshutsuMax = 1,
+		KasanMax = 2,
+		SoshokuMax = 8,
+		OtoInterval = 0.12, -- 撃破の音（節目を除く）を続けて鳴らす最短の間隔（秒）
+		OtoMax = 2, -- 同時に鳴らす撃破の音の数。節目の音は、鳴っているほかの撃破の音を止めて鳴らす
+		OtoMatome = 3, -- この体数以上のまとまりで音を鳴らす（1〜2体は命中の音に任せる）
+		-- 撃破の音（本人にだけ鳴らす）。新しい素材は足さず、Sounds.luau に登録済みの短い打楽器（画面の決定と取り消しの音）を
+		-- 速さを変えて使う。まだ誰も聞いていない仮の割り当て
+		Oto = {
+			Matome = { Sound = "Cancel", Speed = 1.15, Volume = 0.3 },
+			-- 連続撃破の段階を越えたとき（段階ごと。上の段階ほど高い音）
+			Dankai = {
+				{ Sound = "Cancel", Speed = 1, Volume = 0.35 },
+				{ Sound = "Cancel", Speed = 1.15, Volume = 0.4 },
+				{ Sound = "Cancel", Speed = 1.3, Volume = 0.45 },
+			},
+			-- 節目（100ごと・500ごと・1000ごと）。1件に OtoMax 音まで重ねる
+			Fushime = {
+				{ { Sound = "Confirm", Speed = 1, Volume = 0.5 } },
+				{
+					{ Sound = "Confirm", Speed = 0.85, Volume = 0.55 },
+					{ Sound = "Cancel", Speed = 0.9, Volume = 0.45 },
+				},
+				{
+					{ Sound = "Confirm", Speed = 0.75, Volume = 0.6 },
+					{ Sound = "Cancel", Speed = 0.8, Volume = 0.5 },
+				},
+			},
+		},
 	},
 
 	-- BGM。曲は Bgm.luau の登録表にあり、クライアントの BgmController が場面に合わせて流す

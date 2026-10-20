@@ -1,0 +1,734 @@
+--!strict
+-- 撃破の演出の判断（#182）。サーバーが決めた本人の撃破数（Player の Attribute の Gekihasu）の変化から、撃破の表示に添える
+-- 加算・連続撃破・節目の飾りと音、節目の大見出しと連続撃破の札の置き場所を決める。Roblox の API は使わない。
+-- 表示はクライアントの GekihaHyoji、仮の値は Config.luau の GekihaEnshutsu 節にある。
+--
+-- - 撃破数の数字はいつも実数をすぐ出す（ここで決めるのは飾りだけ）。増えた分（正の差分）だけを飾りにし、Matome 秒の窓に
+--   入った増加を1つの加算にまとめる。1体は小さく広げ（Punch）、2体以上は「+N」のまとまり（MatomeFull 体で MatomePunch と
+--   LandingMax まで強める）
+-- - 連続撃破は、最後の撃破から RenzokuWindow 秒以内の本人の撃破を続けて数えた、表示だけの勢い。RenzokuDankai の区切りを
+--   越えるたびに段階を上げて飾りと音を強め、途切れたら静かに消す。ダメージ・報酬・AI には使わない
+-- - 節目は FushimeInterval ごと。FushimeStrong ごとは強め、FushimeMax ごとは最大（千人撃破）。1つの加算でいくつも越えたら
+--   一番上の1件だけを出し、同じ節目は二度出さない
+-- - 初めて読んだ値・減った値・同期（窓口の SetGekihasu と出撃の初期化。SYNC_ATTRIBUTE）と、止めている間（戦闘のフェーズの外・
+--   イベントシーン・リザルト・出撃していない人）の増加は、加算も節目も出さずに基準にする。止めたら、まとめている途中の
+--   加算と連続撃破も捨てる（戻ったときに古い祝賀を出さない）
+-- - 節目の大見出しは、PC は右下の撃破（と秘計の枚）の上の帯、入らなければ撃破の左に置く。タッチの配置は撃破の右か戦況の下。
+--   どれもほかの画面の部品（TouchLayout の部品と、中にいる拠点の固定札・見ている味方部隊の詳細）と間をあけ、置けない画面と
+--   警告（isKeikoku）の間は撃破の表示の端に縮める（文は連続撃破の札に出す）
+-- - 演出の軽減（KEIGEN_ATTRIBUTE。Auto なら Roblox の設定のモーションの軽減）の間は、広げる・動かす・残像・閃光を抑える
+--   （数と節目の文は出す）
+
+local BattleStatus = require("./BattleStatus")
+local Config = require("./Config")
+local TouchLayout = require("./TouchLayout")
+
+export type Params = Config.GekihaEnshutsuSection
+export type Rect = TouchLayout.Rect
+export type Oto = Config.GekihaOto
+
+-- 1つの加算（窓にまとめた増加）
+export type Kasan = {
+	-- まとめた増加の体数（1以上）
+	count: number,
+	-- 窓を閉じたときの撃破数
+	value: number,
+	-- 2体以上のまとまりか（「+N」を出す）
+	matome: boolean,
+	-- 数字を広げる倍率と、元の大きさへ着地するまでの秒数
+	punch: number,
+	landing: number,
+}
+
+-- 加算を出したときの連続撃破
+export type Renzoku = {
+	-- 続けて数えた撃破の体数
+	count: number,
+	-- 段階（RenzokuDankai の区切りをいくつ越えたか。0 は最初の区切りの手前で、札を出さない）
+	dankai: number,
+	-- この加算で段階が上がったか
+	agatta: boolean,
+}
+
+-- 越えた節目
+export type Fushime = {
+	-- 節目の撃破数（FushimeInterval の倍数）
+	value: number,
+	-- 格。1 は FushimeInterval ごと、2 は FushimeStrong ごと（強め）、3 は FushimeMax ごと（最大）
+	kaku: number,
+	-- 大見出しの文
+	text: string,
+	-- 大見出しを出す秒数
+	duration: number,
+}
+
+-- 窓を閉じたときに出す飾り
+export type Flush = {
+	kasan: Kasan,
+	renzoku: Renzoku,
+	-- 越えた節目のうち一番上の1件。越えていなければ nil
+	fushime: Fushime?,
+}
+
+-- 演出の軽減の決め方。On は軽減する、Off はしない、Auto は Roblox の設定（モーションの軽減）に従う
+export type KeigenMode = "On" | "Off" | "Auto"
+
+-- 節目の大見出しの出し方。Midashi は置き場所に大見出しを出す、Hashi は撃破の表示の端に縮める
+export type Katachi = "Midashi" | "Hashi"
+
+-- 節目の大見出しと連続撃破の札の置き場所。PC は安全な範囲のピクセル、タッチの配置は設計の大きさのピクセル。
+-- scale は大見出し（FUSHIME_WIDTH x FUSHIME_HEIGHT）と札（RENZOKU_WIDTH x RENZOKU_HEIGHT）に掛ける倍率。
+-- 置けなければ nil（大見出しは端に縮め、札は出さない）
+export type Basho = {
+	fushime: Rect?,
+	fushimeScale: number,
+	renzoku: Rect?,
+	renzokuScale: number,
+}
+
+-- まとめている途中の加算
+type Matome = {
+	count: number,
+	-- 窓を閉じる時刻
+	closesAt: number,
+}
+
+-- 続いている連続撃破
+type RenzokuState = {
+	count: number,
+	-- 最後の撃破の時刻
+	last: number,
+	-- 出した段階
+	dankai: number,
+}
+
+export type State = {
+	params: Params,
+	-- 基準の撃破数（最後に読んだ値）。まだ読んでいないか数でなければ nil
+	value: number?,
+	-- 演出してよいか（戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない）
+	active: boolean,
+	matome: Matome?,
+	renzoku: RenzokuState?,
+	-- 出したか越えた一番上の節目。これ以下の節目は出さない
+	fushime: number,
+}
+
+local GekihaEnshutsu = {}
+
+-- 撃破数を加算でなく同期として読ませる印（Player の Attribute。同期した撃破数）。窓口の SetGekihasu と出撃の初期化が、
+-- 撃破数を書いた後に同じ値を書く。クライアントは、印が変わったときと、撃破数が印と同じ値に変わったとき（撃破数と印の
+-- どちらが先に届いても）、今の撃破数を飾りを出さずに基準にする
+GekihaEnshutsu.SYNC_ATTRIBUTE = "GekihasuDoki"
+-- 演出の軽減の決め方（Player の Attribute。On・Off。無ければ Auto）。窓口の SetEnshutsuKeigen が書く
+GekihaEnshutsu.KEIGEN_ATTRIBUTE = "EnshutsuKeigen"
+
+GekihaEnshutsu.keigenModes = { "On", "Off", "Auto" } :: { KeigenMode }
+
+-- 節目の大見出しと連続撃破の札の大きさ（倍率 1 のピクセル。GekihaHyoji の部品と同じ大きさ）
+GekihaEnshutsu.FUSHIME_WIDTH = 320
+GekihaEnshutsu.FUSHIME_HEIGHT = 80
+GekihaEnshutsu.RENZOKU_WIDTH = 168
+GekihaEnshutsu.RENZOKU_HEIGHT = 28
+-- 大見出しの格ごとの文字の大きさ（100ごと・500ごと・1000ごと）と、札の文字の大きさ（GekihaHyoji が使う）
+GekihaEnshutsu.FUSHIME_TEXT_SIZES = { 40, 48, 56 }
+GekihaEnshutsu.RENZOKU_TEXT_SIZE = 18
+
+-- 大見出しの一番小さい文字（100ごとの節目）。タッチの配置で読める下限を下回らないように倍率を決める
+local FUSHIME_TEXT_MIN = GekihaEnshutsu.FUSHIME_TEXT_SIZES[1]
+-- 大見出しと札を縮めて試す倍率（大きい順）
+local FUSHIME_SCALES = { 1, 0.85, 0.7 }
+local RENZOKU_SCALES = { 1, 0.85 }
+-- PC での、ほかの部品との間（ピクセル）
+local PC_GAP = 8
+-- PC で大見出しを上へずらしてよい上端（画面の高さの割合）。右の帯と、撃破の左
+local PC_MIGI_TOP = 0.4
+local PC_HIDARI_TOP = 0.5
+-- タッチの配置で、右の列の大見出しを上へずらしてよい上端（画面の高さの割合）
+local TOUCH_MIGI_TOP = 0.25
+-- PC の画面の端と右下の撃破の表示の余白（HUDController の MARGIN。TouchLayout の SCREEN_MARGIN と同じ値）
+local SCREEN_MARGIN = 24
+-- 再出撃の保護の表示（左下の枠の上に間をあけて出す）。HUDController の HOGO_WIDTH・HOGO_HEIGHT・HOGO_GAP と同じ値
+local HOGO_WIDTH = 300
+local HOGO_HEIGHT = 46
+local HOGO_GAP = 6
+-- ちょうど間をあけて並ぶ部品どうしを、計算の誤差で重なるとみなさないための許し（ピクセル）
+local GAP_TOLERANCE = 1e-6
+
+-- 漢数字の 1〜9 と、位（千・百・十）
+local KANJI_DIGITS = { "一", "二", "三", "四", "五", "六", "七", "八", "九" }
+local KANJI_UNITS = { 1000, 100, 10 }
+local KANJI_UNIT_NAMES = { "千", "百", "十" }
+
+local function rect(x: number, y: number, width: number, height: number): Rect
+	return { x = x, y = y, width = width, height = height }
+end
+
+-- 読んだ値を撃破数にする。数でない値（NaN・無限）と負の値は nil
+local function valueOf(raw: unknown): number?
+	if type(raw) ~= "number" or raw ~= raw or raw < 0 or raw == math.huge then
+		return nil
+	end
+	return math.floor(raw)
+end
+
+-- n 以下で一番大きい step の倍数
+local function floorTo(n: number, step: number): number
+	return math.floor(n / step) * step
+end
+
+-- 撃破数の数字の文
+function GekihaEnshutsu.countText(raw: unknown): string
+	return tostring(valueOf(raw) or 0)
+end
+
+-- 加算のまとまりの文
+function GekihaEnshutsu.kasanText(count: number): string
+	return `+{count}`
+end
+
+-- 連続撃破の札の文
+function GekihaEnshutsu.renzokuText(count: number): string
+	return `連続撃破 {count}`
+end
+
+-- 1〜9999 を漢数字にする（千・百・十の位の 1 には「一」を付けない）
+local function kanjiOf(n: number): string
+	local text = ""
+	for index, unit in KANJI_UNITS do
+		local digit = (n // unit) % 10
+		if digit > 0 then
+			text ..= (if digit == 1 then "" else KANJI_DIGITS[digit]) .. KANJI_UNIT_NAMES[index]
+		end
+	end
+	local ones = n % 10
+	if ones > 0 then
+		text ..= KANJI_DIGITS[ones]
+	end
+	return text
+end
+
+-- 節目の大見出しの文。最大の格（1000ごと）は「千人撃破」「二千人撃破」「一万人撃破」のように漢数字で書き、
+-- ほかは「100撃破」のように数字で書く
+function GekihaEnshutsu.fushimeText(value: number, kaku: number): string
+	if kaku >= 3 and value % 1000 == 0 and value < 100000000 then
+		local man = value // 10000
+		local sen = (value % 10000) // 1000
+		local text = if man > 0 then kanjiOf(man) .. "万" else ""
+		if sen > 0 then
+			-- 千の位だけなら「千」、万に続くなら「一千」と書く
+			text ..= (if sen == 1 and man == 0 then "" else KANJI_DIGITS[sen]) .. "千"
+		end
+		return text .. "人撃破"
+	end
+	return `{value}撃破`
+end
+
+-- 節目の格。1 は FushimeInterval ごと、2 は FushimeStrong ごと、3 は FushimeMax ごと
+function GekihaEnshutsu.kakuOf(value: number, params: Params?): number
+	local p = params or Config.GekihaEnshutsu
+	if value % p.FushimeMax == 0 then
+		return 3
+	elseif value % p.FushimeStrong == 0 then
+		return 2
+	end
+	return 1
+end
+
+-- 撃破数が from（含めない）から to（含める）まで増えたときに越えた節目のうち、一番上の1件（格の高い順、同じ格なら大きい順）。
+-- 越えていなければ nil
+function GekihaEnshutsu.fushimeOf(from: number, to: number, params: Params?): Fushime?
+	local p = params or Config.GekihaEnshutsu
+	for _, step in { p.FushimeMax, p.FushimeStrong, p.FushimeInterval } do
+		local top = floorTo(to, step)
+		if top > from and top > 0 then
+			local kaku = GekihaEnshutsu.kakuOf(top, p)
+			return {
+				value = top,
+				kaku = kaku,
+				text = GekihaEnshutsu.fushimeText(top, kaku),
+				duration = p.FushimeTime[kaku],
+			}
+		end
+	end
+	return nil
+end
+
+-- 連続撃破の段階。count 以下の区切り（RenzokuDankai）の数。0 は最初の区切りの手前
+function GekihaEnshutsu.dankaiOf(count: number, params: Params?): number
+	local p = params or Config.GekihaEnshutsu
+	local dankai = 0
+	for index, threshold in p.RenzokuDankai do
+		if count >= threshold then
+			dankai = index
+		end
+	end
+	return dankai
+end
+
+-- count 体をまとめた加算。1体は Punch と LandingMin、2体以上はまとまりで、MatomeFull 体まで MatomePunch と LandingMax へ伸ばす
+function GekihaEnshutsu.kasanOf(count: number, value: number, params: Params?): Kasan
+	local p = params or Config.GekihaEnshutsu
+	if count <= 1 then
+		return { count = count, value = value, matome = false, punch = p.Punch, landing = p.LandingMin }
+	end
+	local t = math.clamp((count - 1) / math.max(p.MatomeFull - 1, 1), 0, 1)
+	return {
+		count = count,
+		value = value,
+		matome = true,
+		punch = p.Punch + (p.MatomePunch - p.Punch) * t,
+		landing = p.LandingMin + (p.LandingMax - p.LandingMin) * t,
+	}
+end
+
+-- 演出の判断の状態を作る。まだ撃破数を読んでおらず、止めている
+function GekihaEnshutsu.new(params: Params?): State
+	return {
+		params = params or Config.GekihaEnshutsu,
+		value = nil,
+		active = false,
+		matome = nil,
+		renzoku = nil,
+		fushime = 0,
+	}
+end
+
+-- 撃破数 raw を飾りを出さずに基準にする。まとめている途中の加算と連続撃破は捨て、raw 以下の節目は越えたことにする
+function GekihaEnshutsu.sync(state: State, raw: unknown)
+	local value = valueOf(raw)
+	state.value = value
+	state.matome = nil
+	state.renzoku = nil
+	state.fushime = if value then floorTo(value, state.params.FushimeInterval) else 0
+end
+
+-- 演出してよいかを切り替える。切り替えたら、今の撃破数 raw を基準にする（止めるときは途中の加算と連続撃破を捨て、
+-- 戻ったときは止めている間に増えた分と越えた節目を出さない）
+function GekihaEnshutsu.setActive(state: State, active: boolean, raw: unknown)
+	if state.active == active then
+		return
+	end
+	state.active = active
+	GekihaEnshutsu.sync(state, raw)
+end
+
+-- 時刻 now（秒）に撃破数 raw を読む。増えていれば加算の窓に入れ、連続撃破を数える。新しく窓を開けたら、窓を閉じる時刻
+-- （この時刻に flush を呼ぶ）を返す。初めて読んだ値・減った値・数でない値・同期の印 syncRaw（SYNC_ATTRIBUTE の値）と
+-- 同じ値と、止めている間は基準にするだけ
+function GekihaEnshutsu.observe(state: State, raw: unknown, now: number, syncRaw: unknown?): number?
+	local value = valueOf(raw)
+	local base = state.value
+	local synced = value ~= nil and value ~= base and valueOf(syncRaw) == value
+	if value == nil or base == nil or value < base or synced or not state.active then
+		GekihaEnshutsu.sync(state, raw)
+		return nil
+	end
+	if value == base then
+		return nil
+	end
+	local p = state.params
+	local delta = value - base
+	state.value = value
+	local renzoku = state.renzoku
+	if renzoku and now - renzoku.last <= p.RenzokuWindow then
+		renzoku.count += delta
+		renzoku.last = now
+	else
+		state.renzoku = { count = delta, last = now, dankai = 0 }
+	end
+	local matome = state.matome
+	if matome then
+		matome.count += delta
+		return nil
+	end
+	local closesAt = now + p.Matome
+	state.matome = { count = delta, closesAt = closesAt }
+	return closesAt
+end
+
+-- 加算の窓を閉じて、出す飾りを返す。窓が無いか止めていれば nil
+function GekihaEnshutsu.flush(state: State): Flush?
+	local matome = state.matome
+	local value = state.value
+	state.matome = nil
+	if not matome or not value or not state.active then
+		return nil
+	end
+	local p = state.params
+	local renzokuState = state.renzoku
+	local renzoku: Renzoku = { count = matome.count, dankai = 0, agatta = false }
+	if renzokuState then
+		local dankai = GekihaEnshutsu.dankaiOf(renzokuState.count, p)
+		renzoku = { count = renzokuState.count, dankai = dankai, agatta = dankai > renzokuState.dankai }
+		renzokuState.dankai = math.max(renzokuState.dankai, dankai)
+	end
+	local fushime = GekihaEnshutsu.fushimeOf(state.fushime, value, p)
+	state.fushime = math.max(state.fushime, floorTo(value, p.FushimeInterval))
+	return {
+		kasan = GekihaEnshutsu.kasanOf(matome.count, value, p),
+		renzoku = renzoku,
+		fushime = fushime,
+	}
+end
+
+-- 連続撃破が途切れる時刻（最後の撃破から RenzokuWindow 秒）。続いていなければ nil
+function GekihaEnshutsu.renzokuDeadline(state: State): number?
+	local renzoku = state.renzoku
+	return if renzoku then renzoku.last + state.params.RenzokuWindow else nil
+end
+
+-- 時刻 now に連続撃破が途切れていれば片付けて true（札を静かに消す）
+function GekihaEnshutsu.expire(state: State, now: number): boolean
+	local renzoku = state.renzoku
+	if renzoku and now - renzoku.last > state.params.RenzokuWindow then
+		state.renzoku = nil
+		return true
+	end
+	return false
+end
+
+-- 窓口に渡された文字列（on・off・auto。大文字と小文字は問わない）を演出の軽減の決め方にする。どれでもなければ nil
+function GekihaEnshutsu.parseKeigenMode(text: unknown): KeigenMode?
+	if type(text) ~= "string" then
+		return nil
+	end
+	local lower = string.lower(text)
+	for _, mode in GekihaEnshutsu.keigenModes do
+		if string.lower(mode) == lower then
+			return mode
+		end
+	end
+	return nil
+end
+
+-- Attribute の値を演出の軽減の決め方にする。On と Off 以外（無いときを含む）は Auto
+function GekihaEnshutsu.keigenModeOf(value: unknown): KeigenMode
+	if value == "On" or value == "Off" then
+		return value :: KeigenMode
+	end
+	return "Auto"
+end
+
+-- 演出を軽減するか。Attribute の値 value が On なら軽減し、Off ならしない。Auto なら reducedMotion（Roblox の設定の
+-- モーションの軽減。GuiService.ReducedMotionEnabled）に従う
+function GekihaEnshutsu.isKeigen(value: unknown, reducedMotion: boolean): boolean
+	local mode = GekihaEnshutsu.keigenModeOf(value)
+	if mode == "On" then
+		return true
+	elseif mode == "Off" then
+		return false
+	end
+	return reducedMotion
+end
+
+-- 警告の間か（節目の大見出しを端に縮める）。今は画面上部の戦況で残り時間を危険の赤で出している間
+-- （BattleStatus.remainingEmphasis が Danger）。remaining は戦闘の残り時間（秒）。戦闘の外は nil。
+-- 兵力 0 の赤は戦闘の間ずっと続くことがあるので含めない。本陣の危機の警告は、まだ画面に無い
+function GekihaEnshutsu.isKeikoku(remaining: number?): boolean
+	return BattleStatus.remainingEmphasis(remaining) == "Danger"
+end
+
+-- 節目の大見出しの出し方。警告の間と、置き場所が無い画面では端に縮める
+function GekihaEnshutsu.katachiOf(keikoku: boolean, placed: boolean): Katachi
+	return if keikoku or not placed then "Hashi" else "Midashi"
+end
+
+-- 窓の飾りに添える撃破の音と、節目の音か。節目があれば格の音（OtoMax 音まで）、なければ段階が上がったときの段階の音、
+-- それもなければ OtoMatome 体以上のまとまりの音。どれでもなければ鳴らさない（1〜2体は命中の音に任せる）
+function GekihaEnshutsu.otoOf(flush: Flush, params: Params?): ({ Oto }, boolean)
+	local p = params or Config.GekihaEnshutsu
+	local fushime = flush.fushime
+	if fushime then
+		local list = p.Oto.Fushime[math.clamp(fushime.kaku, 1, #p.Oto.Fushime)] or {}
+		return table.move(list, 1, math.min(#list, p.OtoMax), 1, {}), true
+	end
+	local renzoku = flush.renzoku
+	if renzoku.agatta and renzoku.dankai > 0 and #p.Oto.Dankai > 0 then
+		return { p.Oto.Dankai[math.min(renzoku.dankai, #p.Oto.Dankai)] }, false
+	end
+	if flush.kasan.count >= p.OtoMatome then
+		return { p.Oto.Matome }, false
+	end
+	return {}, false
+end
+
+-- 撃破の音を今鳴らしてよいか。節目の音はいつも鳴らす（鳴っているほかの撃破の音を止めて空ける）。ほかの音は、空き（free）が
+-- あり、前に鳴らした時刻 lastAt から OtoInterval 秒以上たっていれば鳴らす
+function GekihaEnshutsu.otoKyoka(lastAt: number?, now: number, free: number, fushime: boolean, params: Params?): boolean
+	if fushime then
+		return true
+	end
+	local p = params or Config.GekihaEnshutsu
+	if free <= 0 then
+		return false
+	end
+	return lastAt == nil or now - lastAt >= p.OtoInterval
+end
+
+-- r が画面（幅 width、高さ height。左右と下は edge の内）に収まり、obstacles のどれとも gap 以上あいているか
+local function fits(r: Rect, width: number, height: number, edge: number, obstacles: { Rect }, gap: number): boolean
+	if r.x < edge or r.y < 0 or r.x + r.width > width - edge or r.y + r.height > height - edge then
+		return false
+	end
+	for _, obstacle in obstacles do
+		if TouchLayout.overlaps(r, obstacle, gap - GAP_TOLERANCE) then
+			return false
+		end
+	end
+	return true
+end
+
+-- 横の範囲が x から x + w の、高さ h の四角を置ける一番下の位置。上端 preferred に置けなければ、横の範囲に掛かる部品の
+-- すぐ上（部品の上端から gap と h だけ上）へずらして試す。上端は minY より上にしない。置けなければ nil
+local function columnSlot(
+	x: number,
+	w: number,
+	h: number,
+	preferred: number,
+	minY: number,
+	width: number,
+	height: number,
+	edge: number,
+	obstacles: { Rect },
+	gap: number
+): Rect?
+	local ys = { preferred }
+	for _, obstacle in obstacles do
+		if obstacle.x < x + w + gap and x < obstacle.x + obstacle.width + gap then
+			local y = obstacle.y - gap - h
+			if y < preferred and y >= minY then
+				table.insert(ys, y)
+			end
+		end
+	end
+	table.sort(ys, function(a, b)
+		return a > b
+	end)
+	for _, y in ys do
+		local candidate = rect(x, y, w, h)
+		if fits(candidate, width, height, edge, obstacles, gap) then
+			return candidate
+		end
+	end
+	return nil
+end
+
+-- r を高さ lift だけ上へ寄せた範囲
+local function lifted(r: Rect, lift: number): Rect
+	return rect(r.x, r.y - lift, r.width, r.height)
+end
+
+-- 再出撃の保護の表示の範囲。左下の体力と奥義ゲージの枠（status）の上に出す
+local function hogoOf(status: Rect): Rect
+	return rect(status.x, status.y - HOGO_GAP - HOGO_HEIGHT, HOGO_WIDTH, HOGO_HEIGHT)
+end
+
+-- PC の窓で、大見出しと札が避ける部品。PC の部品（TouchLayout.pcScreensOf）、見ている味方部隊の詳細、中にいる拠点の固定札。
+-- lift が 0 より大きければ（再出撃の保護の間）、保護の表示と、上へ寄せた操作の案内と台詞も避ける
+function GekihaEnshutsu.pcObstaclesOf(width: number, height: number, hikeiCount: number, lift: number?): { Rect }
+	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
+	local obstacles: { Rect } = {}
+	for _, screen in screens do
+		table.insert(obstacles, screen)
+	end
+	local up = lift or 0
+	if up > 0 then
+		table.insert(obstacles, hogoOf(screens.Status))
+		table.insert(obstacles, lifted(screens.Hint, up))
+		table.insert(obstacles, lifted(screens.Serifu, up))
+	end
+	local shosai = TouchLayout.pcButaiShosaiOf(width, height, hikeiCount)
+	if shosai then
+		table.insert(obstacles, shosai)
+	end
+	local kotei = TouchLayout.pcKoteiFudaOf(width, height, hikeiCount)
+	if kotei then
+		table.insert(obstacles, kotei)
+	end
+	return obstacles
+end
+
+-- PC の窓（安全な範囲の実際の大きさ width x height）での、節目の大見出しと連続撃破の札の置き場所。hikeiCount は右下に出している
+-- 秘計の枚の数、lift は再出撃の保護の間に左下の操作の案内と台詞を上へ寄せる高さ（Ui.hudLift。省くと 0）。
+-- 札は撃破の表示の左に、下端をそろえて置く。大見出しは右下の撃破（秘計の枚を出していればその上）の上の帯に右端をそろえて置き、
+-- 入らなければ撃破の左（札の上）に置く。どちらも縮めて試し（大見出しは 0.7 倍まで）、置けなければ nil
+function GekihaEnshutsu.pcBashoOf(width: number, height: number, hikeiCount: number, lift: number?): Basho
+	local obstacles = GekihaEnshutsu.pcObstaclesOf(width, height, hikeiCount, lift)
+	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
+	local gekihasu = screens.Gekihasu
+	local edge = Config.SmallScreen.Margin
+	local result: Basho = { fushime = nil, fushimeScale = 1, renzoku = nil, renzokuScale = 1 }
+
+	for _, k in RENZOKU_SCALES do
+		local w, h = GekihaEnshutsu.RENZOKU_WIDTH * k, GekihaEnshutsu.RENZOKU_HEIGHT * k
+		local candidate = rect(gekihasu.x - PC_GAP - w, gekihasu.y + gekihasu.height - h, w, h)
+		if fits(candidate, width, height, edge, obstacles, PC_GAP) then
+			result.renzoku, result.renzokuScale = candidate, k
+			break
+		end
+	end
+	local renzoku = result.renzoku
+	if renzoku then
+		table.insert(obstacles, renzoku)
+	end
+
+	-- 右の帯の下端（秘計の枚を出していればその上端、なければ撃破の上端）と、撃破の左の下端（札があればその上端）。
+	-- 下端に置けなければ、掛かる部品（操作の案内など）の上へずらす。真ん中のプレイヤーと近くの敵を隠さないよう、
+	-- 右の帯は画面の上から PC_MIGI_TOP、撃破の左は PC_HIDARI_TOP の割合より上へはずらさない
+	local hikei = screens.Hikei
+	local stackTop = if hikei then hikei.y else gekihasu.y
+	local leftBottom = if renzoku then renzoku.y - PC_GAP else gekihasu.y + gekihasu.height
+	for _, migi in { true, false } do
+		for _, k in FUSHIME_SCALES do
+			local w, h = GekihaEnshutsu.FUSHIME_WIDTH * k, GekihaEnshutsu.FUSHIME_HEIGHT * k
+			local candidate = if migi
+				then columnSlot(
+					width - SCREEN_MARGIN - w,
+					w,
+					h,
+					stackTop - PC_GAP - h,
+					height * PC_MIGI_TOP,
+					width,
+					height,
+					edge,
+					obstacles,
+					PC_GAP
+				)
+				else columnSlot(
+					gekihasu.x - PC_GAP - w,
+					w,
+					h,
+					leftBottom - h,
+					height * PC_HIDARI_TOP,
+					width,
+					height,
+					edge,
+					obstacles,
+					PC_GAP
+				)
+			if candidate then
+				result.fushime, result.fushimeScale = candidate, k
+				return result
+			end
+		end
+	end
+	return result
+end
+
+-- タッチの配置で、大見出しと札が避ける部品（設計の大きさ）。ボタン・秘計の枚・ジャンプボタン（右下の角まで）・ほかの戦闘の
+-- 画面の部品・台詞・見ている味方部隊の詳細・中にいる拠点の固定札・移動のサムスティックの範囲。lift が 0 より大きければ
+-- （再出撃の保護の間）、保護の表示と上へ寄せた台詞も避ける
+function GekihaEnshutsu.touchObstaclesOf(layout: TouchLayout.Layout, lift: number?): { Rect }
+	local jump = layout.jump
+	local obstacles: { Rect } = {
+		layout.attack,
+		layout.chargeKogeki,
+		layout.guard,
+		layout.ougi,
+		layout.serifu,
+		rect(jump.x, jump.y, layout.width - jump.x, layout.height - jump.y),
+		TouchLayout.thumbstickOf(layout.width, layout.height),
+	}
+	for _, card in layout.hikei do
+		table.insert(obstacles, card)
+	end
+	local screens = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale)
+	for _, screen in screens do
+		table.insert(obstacles, screen)
+	end
+	local shosai = layout.butaiShosai
+	if shosai then
+		table.insert(obstacles, shosai)
+	end
+	local kotei = layout.koteiFuda
+	if kotei then
+		table.insert(obstacles, kotei)
+	end
+	local up = lift or 0
+	if up > 0 then
+		table.insert(obstacles, lifted(layout.serifu, up))
+		table.insert(obstacles, hogoOf(screens.Status))
+	end
+	return obstacles
+end
+
+-- タッチの配置で、文字の大きさ textSize の部品に試す倍率（大きい順）。倍率 scales を、実際の画面の文字が読める下限
+-- （Config.luau の SmallScreen 節の MinTextSize）を下回らないところまで上げる
+local function touchScalesOf(scales: { number }, textSize: number, layoutScale: number): { number }
+	local floor = Config.SmallScreen.MinTextSize / (textSize * layoutScale)
+	local list: { number } = {}
+	for _, k in scales do
+		local s = math.max(k, floor)
+		if list[#list] ~= s then
+			table.insert(list, s)
+		end
+	end
+	return list
+end
+
+-- タッチの配置で試す、大見出しの置き場所の候補（試す順）。左上の撃破の右（上端をそろえる）、戦況の下の真ん中、
+-- 右の列（ボタンとジャンプボタンの上へずらす）
+local TOUCH_FUSHIME_BASHO = { "MigiGekihasu", "BelowStatus", "Migi" }
+
+-- タッチの配置（TouchLayout.compute の結果）での、節目の大見出しと連続撃破の札の置き場所（設計の大きさ）。lift は再出撃の
+-- 保護の間に台詞を上へ寄せる高さ（設計の大きさ。省くと 0）。大見出しは TOUCH_FUSHIME_BASHO の順に、札は撃破の右（下端を
+-- そろえる）に置く。どちらも実際の画面で文字が読める下限を下回らない倍率で、ほかの部品と Config.luau の TouchControls 節の
+-- Gap 以上あけて置き、置けなければ nil（スマホの多くは置けない）
+function GekihaEnshutsu.touchBashoOf(layout: TouchLayout.Layout, lift: number?): Basho
+	local p = Config.TouchControls
+	local gap = p.Gap
+	local obstacles = GekihaEnshutsu.touchObstaclesOf(layout, lift)
+	local screens = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale)
+	local gekihasu = screens.Gekihasu
+	local battle = screens.BattleStatus
+	local result: Basho = { fushime = nil, fushimeScale = 1, renzoku = nil, renzokuScale = 1 }
+
+	for _, basho in TOUCH_FUSHIME_BASHO do
+		if result.fushime then
+			break
+		end
+		for _, k in touchScalesOf(FUSHIME_SCALES, FUSHIME_TEXT_MIN, layout.scale) do
+			local w, h = GekihaEnshutsu.FUSHIME_WIDTH * k, GekihaEnshutsu.FUSHIME_HEIGHT * k
+			local candidate: Rect?
+			if basho == "MigiGekihasu" then
+				candidate = rect(gekihasu.x + gekihasu.width + gap, gekihasu.y, w, h)
+			elseif basho == "BelowStatus" then
+				candidate = rect((layout.width - w) / 2, battle.y + battle.height + gap, w, h)
+			else
+				candidate = columnSlot(
+					layout.width - p.Margin - w,
+					w,
+					h,
+					layout.height - p.Margin - h,
+					layout.height * TOUCH_MIGI_TOP,
+					layout.width,
+					layout.height,
+					p.Margin,
+					obstacles,
+					gap
+				)
+			end
+			if candidate and fits(candidate, layout.width, layout.height, p.Margin, obstacles, gap) then
+				result.fushime, result.fushimeScale = candidate, k
+				break
+			end
+		end
+	end
+	local fushime = result.fushime
+	if fushime then
+		table.insert(obstacles, fushime)
+	end
+
+	for _, k in touchScalesOf(RENZOKU_SCALES, GekihaEnshutsu.RENZOKU_TEXT_SIZE, layout.scale) do
+		local w, h = GekihaEnshutsu.RENZOKU_WIDTH * k, GekihaEnshutsu.RENZOKU_HEIGHT * k
+		local candidate = rect(gekihasu.x + gekihasu.width + gap, gekihasu.y + gekihasu.height - h, w, h)
+		if fits(candidate, layout.width, layout.height, p.Margin, obstacles, gap) then
+			result.renzoku, result.renzokuScale = candidate, k
+			break
+		end
+	end
+	return result
+end
+
+return GekihaEnshutsu

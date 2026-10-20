@@ -1,0 +1,733 @@
+--!strict
+local Config = require("./Config")
+local GekihaEnshutsu = require("./GekihaEnshutsu")
+local Sounds = require("./Sounds")
+local TouchLayout = require("./TouchLayout")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+local p = Config.GekihaEnshutsu
+
+-- 撃破数 value を読んで止めずにおいた状態（戦闘のフェーズの出撃メンバー）
+local function activeAt(value: number): GekihaEnshutsu.State
+	local state = GekihaEnshutsu.new()
+	GekihaEnshutsu.setActive(state, true, value)
+	return state
+end
+
+-- 時刻 now に撃破数を value にして、窓を閉じた飾りを返す（1つの窓に1回だけ増やす）
+local function addAt(state: GekihaEnshutsu.State, value: number, now: number): GekihaEnshutsu.Flush?
+	GekihaEnshutsu.observe(state, value, now)
+	return GekihaEnshutsu.flush(state)
+end
+
+test(
+	"0→1 は1体の加算で、数字を Punch 倍に広げて LandingMin 秒で着地させる。節目は出さない",
+	function()
+		local state = activeAt(0)
+		local closesAt = GekihaEnshutsu.observe(state, 1, 10)
+		expect(closesAt).toBeNear(10 + p.Matome)
+		local flush = GekihaEnshutsu.flush(state)
+		if not flush then
+			error("加算が出ない")
+		end
+		expect(flush.kasan).toEqual({ count = 1, value = 1, matome = false, punch = p.Punch, landing = p.LandingMin })
+		expect(flush.renzoku).toEqual({ count = 1, dankai = 0, agatta = false })
+		expect(flush.fushime).toBe(nil)
+		-- 閉じた窓は二度出さない
+		expect(GekihaEnshutsu.flush(state)).toBe(nil)
+		expect(GekihaEnshutsu.countText(1)).toBe("1")
+	end
+)
+
+test(
+	"窓の中の増加は1つのまとまりにし、短い時間の +20 は「+20」の1件で、上限の倍率と着地の秒数にする",
+	function()
+		local state = activeAt(0)
+		local opened = 0
+		for index = 1, 20 do
+			if GekihaEnshutsu.observe(state, index, 5 + index * 0.003) then
+				opened += 1
+			end
+		end
+		-- 窓は最初の増加で1回だけ開ける
+		expect(opened).toBe(1)
+		local flush = GekihaEnshutsu.flush(state)
+		if not flush then
+			error("加算が出ない")
+		end
+		expect(flush.kasan.count).toBe(20)
+		expect(flush.kasan.value).toBe(20)
+		expect(flush.kasan.matome).toBe(true)
+		expect(flush.kasan.punch).toBeNear(p.MatomePunch)
+		expect(flush.kasan.landing).toBeNear(p.LandingMax)
+		expect(GekihaEnshutsu.kasanText(flush.kasan.count)).toBe("+20")
+		-- 20体の連続撃破は一番上の段階まで上がる
+		expect(flush.renzoku).toEqual({ count = 20, dankai = #p.RenzokuDankai, agatta = true })
+		expect(flush.fushime).toBe(nil)
+	end
+)
+
+test(
+	"まとまりの倍率と着地の秒数は、2体から MatomeFull 体まで伸び、範囲を出ない",
+	function()
+		local previous = GekihaEnshutsu.kasanOf(1, 1)
+		for count = 2, p.MatomeFull + 5 do
+			local kasan = GekihaEnshutsu.kasanOf(count, count)
+			expect(kasan.matome).toBe(true)
+			expect(kasan.punch >= previous.punch).toBe(true)
+			expect(kasan.landing >= previous.landing).toBe(true)
+			expect(kasan.punch <= p.MatomePunch + 1e-9).toBe(true)
+			expect(kasan.landing >= p.LandingMin and kasan.landing <= p.LandingMax + 1e-9).toBe(true)
+			previous = kasan
+		end
+		expect(GekihaEnshutsu.kasanOf(p.MatomeFull, 0).punch).toBeNear(p.MatomePunch)
+	end
+)
+
+test(
+	"99→101 で 100 の節目、499→501 で 500（強め）、999→1001 で 1000（最大の千人撃破）を出す",
+	function()
+		local cases = {
+			{ from = 99, to = 101, value = 100, kaku = 1, text = "100撃破" },
+			{ from = 499, to = 501, value = 500, kaku = 2, text = "500撃破" },
+			{ from = 999, to = 1001, value = 1000, kaku = 3, text = "千人撃破" },
+		}
+		for _, case in cases do
+			local state = activeAt(case.from)
+			local flush = addAt(state, case.to, 1)
+			if not flush then
+				error(`{case.from}→{case.to}: 加算が出ない`)
+			end
+			-- 数字は実数のまま、加算は増えた分
+			expect(flush.kasan.value).toBe(case.to)
+			expect(flush.kasan.count).toBe(case.to - case.from)
+			expect(flush.fushime).toEqual({
+				value = case.value,
+				kaku = case.kaku,
+				text = case.text,
+				duration = p.FushimeTime[case.kaku],
+			})
+		end
+	end
+)
+
+test(
+	"一度にいくつも節目を越えたら、格の高い順（同じ格なら大きい順）に一番上の1件だけを出す",
+	function()
+		local cases = {
+			{ from = 950, to = 1150, value = 1000 },
+			{ from = 1450, to = 1550, value = 1500 },
+			{ from = 480, to = 620, value = 500 },
+			{ from = 99, to = 301, value = 300 },
+			{ from = 0, to = 2600, value = 2000 },
+		}
+		for _, case in cases do
+			local flush = addAt(activeAt(case.from), case.to, 1)
+			local fushime = flush and flush.fushime
+			if not fushime then
+				error(`{case.from}→{case.to}: 節目が出ない`)
+			end
+			expect(fushime.value).toBe(case.value)
+		end
+	end
+)
+
+test("同じ回の中で同じ節目を二度出さず、越えない増加では節目を出さない", function()
+	local state = activeAt(98)
+	local first = addAt(state, 100, 1)
+	expect(first and first.fushime and first.fushime.value).toBe(100)
+	local now = 2
+	for _, value in { 101, 150, 199 } do
+		local flush = addAt(state, value, now)
+		expect(flush ~= nil).toBe(true)
+		expect(flush and flush.fushime).toBe(nil)
+		now += 1
+	end
+	-- 同じ値を読み直しても何も出さない
+	expect(GekihaEnshutsu.observe(state, 199, now)).toBe(nil)
+	expect(GekihaEnshutsu.flush(state)).toBe(nil)
+	local next = addAt(state, 200, now + 1)
+	expect(next and next.fushime and next.fushime.value).toBe(200)
+end)
+
+test(
+	"4桁から5桁（9999→10001）でも数字は実数のままで、10000 の節目を「一万人撃破」で1回だけ出す",
+	function()
+		local state = activeAt(9999)
+		local flush = addAt(state, 10001, 1)
+		if not flush or not flush.fushime then
+			error("節目が出ない")
+		end
+		expect(flush.kasan.value).toBe(10001)
+		expect(GekihaEnshutsu.countText(flush.kasan.value)).toBe("10001")
+		expect(flush.fushime.value).toBe(10000)
+		expect(flush.fushime.kaku).toBe(3)
+		expect(flush.fushime.text).toBe("一万人撃破")
+		local again = addAt(state, 10050, 2)
+		expect(again and again.fushime).toBe(nil)
+	end
+)
+
+test(
+	"初めて読んだ値（途中の同期）は加算も節目も出さずに基準にし、その後の増加から出す",
+	function()
+		local state = GekihaEnshutsu.new()
+		GekihaEnshutsu.setActive(state, true, nil)
+		-- 撃破数がまだ届いていない間に出撃した。初めて届いた 157 は同期として読む
+		expect(GekihaEnshutsu.observe(state, 157, 1)).toBe(nil)
+		expect(GekihaEnshutsu.flush(state)).toBe(nil)
+		local flush = addAt(state, 158, 2)
+		expect(flush and flush.kasan.count).toBe(1)
+		-- 157 より下の節目（100）は越えたことにしてあるので出さない
+		expect(flush and flush.fushime).toBe(nil)
+		-- 数でない値は基準を外し、次に届いた値を同期として読む
+		GekihaEnshutsu.observe(state, "x", 3)
+		expect(GekihaEnshutsu.observe(state, 300, 4)).toBe(nil)
+		expect(GekihaEnshutsu.flush(state)).toBe(nil)
+	end
+)
+
+test(
+	"止めている間（戦闘の外・イベントシーン・リザルト・出撃していない人）の増加は、戻ってからも出さない",
+	function()
+		local state = GekihaEnshutsu.new()
+		GekihaEnshutsu.observe(state, 0, 0)
+		-- 待機中の人（途中参加）や、イベントシーンの再生中に増えた
+		for value = 1, 150 do
+			expect(GekihaEnshutsu.observe(state, value, value * 0.01)).toBe(nil)
+		end
+		expect(GekihaEnshutsu.flush(state)).toBe(nil)
+		-- 戻ったときに、止めている間に越えた 100 の節目と増えた分を出さない
+		GekihaEnshutsu.setActive(state, true, 150)
+		expect(GekihaEnshutsu.flush(state)).toBe(nil)
+		local flush = addAt(state, 151, 5)
+		expect(flush and flush.kasan.count).toBe(1)
+		expect(flush and flush.fushime).toBe(nil)
+	end
+)
+
+test("止めたら、まとめている途中の加算と連続撃破を捨てる", function()
+	local state = activeAt(95)
+	GekihaEnshutsu.observe(state, 120, 1)
+	-- 窓を閉じる前に決着してリザルトへ移った
+	GekihaEnshutsu.setActive(state, false, 120)
+	expect(GekihaEnshutsu.flush(state)).toBe(nil)
+	expect(GekihaEnshutsu.renzokuDeadline(state)).toBe(nil)
+	GekihaEnshutsu.setActive(state, true, 120)
+	expect(GekihaEnshutsu.flush(state)).toBe(nil)
+end)
+
+test(
+	"リトライとステージの変更（撃破数が 0 に戻る）と、値の減少では加算も節目も出さない",
+	function()
+		local state = activeAt(230)
+		-- リザルトへ（止める）→ 出撃の初期化で 0 → 戦闘のフェーズで戻る
+		GekihaEnshutsu.setActive(state, false, 230)
+		GekihaEnshutsu.observe(state, 0, 10)
+		GekihaEnshutsu.setActive(state, true, 0)
+		expect(GekihaEnshutsu.flush(state)).toBe(nil)
+		local flush = addAt(state, 1, 11)
+		expect(flush and flush.kasan.count).toBe(1)
+		expect(flush and flush.fushime).toBe(nil)
+		-- 戦闘の間に減った値（窓口で書き換えた）は基準にするだけ
+		expect(GekihaEnshutsu.observe(state, 0, 12)).toBe(nil)
+		expect(GekihaEnshutsu.flush(state)).toBe(nil)
+		-- 減った後に、前の回と同じ節目を越えたら、新しい回の節目として出す
+		GekihaEnshutsu.sync(state, 99)
+		local again = addAt(state, 101, 13)
+		expect(again and again.fushime and again.fushime.value).toBe(100)
+	end
+)
+
+test("同期（窓口の SetGekihasu）は、窓の途中の加算を捨てて今の値を基準にする", function()
+	local state = activeAt(0)
+	-- 撃破数（999）が先に届き、同期の印（999）が後から届いた
+	GekihaEnshutsu.observe(state, 999, 1, 0)
+	GekihaEnshutsu.sync(state, 999)
+	expect(GekihaEnshutsu.flush(state)).toBe(nil)
+	local flush = addAt(state, 1001, 2)
+	expect(flush and flush.kasan.count).toBe(2)
+	expect(flush and flush.fushime and flush.fushime.text).toBe("千人撃破")
+end)
+
+test(
+	"同期の印が先に届いても、撃破数が印と同じ値になったら加算も節目も出さない",
+	function()
+		local state = activeAt(0)
+		-- 同期の印（999）が先に届いた。そのときの撃破数（0）を基準にする
+		GekihaEnshutsu.sync(state, 0)
+		-- 後から届いた撃破数は印と同じ 999 なので、増えた分として飾らない
+		expect(GekihaEnshutsu.observe(state, 999, 1, 999)).toBe(nil)
+		expect(GekihaEnshutsu.flush(state)).toBe(nil)
+		-- その後の撃破は、印（999）と違う値なので飾る
+		GekihaEnshutsu.observe(state, 1001, 2, 999)
+		local flush = GekihaEnshutsu.flush(state)
+		expect(flush and flush.kasan.count).toBe(2)
+		expect(flush and flush.fushime and flush.fushime.value).toBe(1000)
+		-- 出撃の初期化の印（0）のままなら、撃破で増えた値はいつも印と違う
+		local fresh = activeAt(0)
+		GekihaEnshutsu.observe(fresh, 1, 3, 0)
+		expect(GekihaEnshutsu.flush(fresh) ~= nil).toBe(true)
+	end
+)
+
+test(
+	"連続撃破は最後の撃破から RenzokuWindow 秒の内なら続けて数え、区切りを越えたときだけ段階が上がる",
+	function()
+		local state = activeAt(0)
+		local value = 0
+		local function kill(count: number, now: number): GekihaEnshutsu.Renzoku
+			value += count
+			local flush = addAt(state, value, now)
+			if not flush then
+				error("加算が出ない")
+			end
+			return flush.renzoku
+		end
+		expect(kill(1, 0)).toEqual({ count = 1, dankai = 0, agatta = false })
+		expect(kill(1, 1)).toEqual({ count = 2, dankai = 0, agatta = false })
+		expect(kill(1, 1 + p.RenzokuWindow)).toEqual({ count = 3, dankai = 1, agatta = true })
+		expect(kill(1, 5)).toEqual({ count = 4, dankai = 1, agatta = false })
+		expect(kill(6, 6)).toEqual({ count = 10, dankai = 2, agatta = true })
+		expect(GekihaEnshutsu.renzokuDeadline(state)).toBeNear(6 + p.RenzokuWindow)
+		-- 窓を過ぎてから倒すと数え直す
+		expect(kill(1, 6 + p.RenzokuWindow + 0.01)).toEqual({ count = 1, dankai = 0, agatta = false })
+	end
+)
+
+test(
+	"連続撃破は窓を過ぎたら途切れたとして片付け、続いている間と途切れた後は片付けない",
+	function()
+		local state = activeAt(0)
+		addAt(state, 5, 10)
+		expect(GekihaEnshutsu.expire(state, 10 + p.RenzokuWindow)).toBe(false)
+		expect(GekihaEnshutsu.expire(state, 10 + p.RenzokuWindow + 0.01)).toBe(true)
+		expect(GekihaEnshutsu.renzokuDeadline(state)).toBe(nil)
+		expect(GekihaEnshutsu.expire(state, 20)).toBe(false)
+	end
+)
+
+test("連続撃破の段階は区切りの数で、区切りの手前は 0", function()
+	expect(GekihaEnshutsu.dankaiOf(0)).toBe(0)
+	expect(GekihaEnshutsu.dankaiOf(2)).toBe(0)
+	expect(GekihaEnshutsu.dankaiOf(3)).toBe(1)
+	expect(GekihaEnshutsu.dankaiOf(9)).toBe(1)
+	expect(GekihaEnshutsu.dankaiOf(10)).toBe(2)
+	expect(GekihaEnshutsu.dankaiOf(20)).toBe(3)
+	expect(GekihaEnshutsu.dankaiOf(500)).toBe(3)
+	expect(GekihaEnshutsu.renzokuText(12)).toBe("連続撃破 12")
+end)
+
+test(
+	"節目の文は、1000ごとを漢数字の「〜人撃破」、ほかを数字の「〜撃破」で書く",
+	function()
+		local cases = {
+			{ 100, "100撃破" },
+			{ 300, "300撃破" },
+			{ 500, "500撃破" },
+			{ 1500, "1500撃破" },
+			{ 1000, "千人撃破" },
+			{ 2000, "二千人撃破" },
+			{ 9000, "九千人撃破" },
+			{ 10000, "一万人撃破" },
+			{ 11000, "一万一千人撃破" },
+			{ 12000, "一万二千人撃破" },
+			{ 20000, "二万人撃破" },
+			{ 100000, "十万人撃破" },
+			{ 123000, "十二万三千人撃破" },
+		}
+		for _, case in cases do
+			local value = case[1] :: number
+			expect(GekihaEnshutsu.fushimeText(value, GekihaEnshutsu.kakuOf(value))).toBe(case[2])
+		end
+	end
+)
+
+test(
+	"演出の軽減は On・Off で決め、Auto（無いとき）は Roblox の設定のモーションの軽減に従う",
+	function()
+		expect(GekihaEnshutsu.parseKeigenMode("on")).toBe("On")
+		expect(GekihaEnshutsu.parseKeigenMode("OFF")).toBe("Off")
+		expect(GekihaEnshutsu.parseKeigenMode("Auto")).toBe("Auto")
+		expect(GekihaEnshutsu.parseKeigenMode("yes")).toBe(nil)
+		expect(GekihaEnshutsu.parseKeigenMode(1)).toBe(nil)
+		expect(GekihaEnshutsu.isKeigen("On", false)).toBe(true)
+		expect(GekihaEnshutsu.isKeigen("Off", true)).toBe(false)
+		expect(GekihaEnshutsu.isKeigen(nil, true)).toBe(true)
+		expect(GekihaEnshutsu.isKeigen(nil, false)).toBe(false)
+		expect(GekihaEnshutsu.isKeigen("Auto", true)).toBe(true)
+	end
+)
+
+test(
+	"警告は残り時間を危険の赤で出している間で、その間と置き場所の無い画面では大見出しを端に縮める",
+	function()
+		local danger = Config.BattleStatus.TimeDanger
+		expect(GekihaEnshutsu.isKeikoku(danger)).toBe(true)
+		expect(GekihaEnshutsu.isKeikoku(danger + 1)).toBe(false)
+		expect(GekihaEnshutsu.isKeikoku(nil)).toBe(false)
+		expect(GekihaEnshutsu.katachiOf(false, true)).toBe("Midashi")
+		expect(GekihaEnshutsu.katachiOf(true, true)).toBe("Hashi")
+		expect(GekihaEnshutsu.katachiOf(false, false)).toBe("Hashi")
+	end
+)
+
+test(
+	"撃破の音は、節目・段階が上がったとき・OtoMatome 体以上のまとまりの順に1つの場面を選ぶ",
+	function()
+		local function flushOf(count: number, dankai: number, agatta: boolean, kaku: number?): GekihaEnshutsu.Flush
+			return {
+				kasan = GekihaEnshutsu.kasanOf(count, 100),
+				renzoku = { count = count, dankai = dankai, agatta = agatta },
+				fushime = if kaku then { value = 100, kaku = kaku, text = "", duration = 1 } else nil,
+			}
+		end
+		local list, fushime = GekihaEnshutsu.otoOf(flushOf(1, 0, false, nil))
+		expect(#list).toBe(0)
+		expect(fushime).toBe(false)
+		list = GekihaEnshutsu.otoOf(flushOf(p.OtoMatome, 0, false, nil))
+		expect(list).toEqual({ p.Oto.Matome })
+		list = GekihaEnshutsu.otoOf(flushOf(p.OtoMatome, 2, true, nil))
+		expect(list).toEqual({ p.Oto.Dankai[2] })
+		for kaku = 1, 3 do
+			list, fushime = GekihaEnshutsu.otoOf(flushOf(5, 3, true, kaku))
+			expect(fushime).toBe(true)
+			expect(list).toEqual(p.Oto.Fushime[kaku])
+			expect(#list <= p.OtoMax).toBe(true)
+		end
+	end
+)
+
+test(
+	"撃破の音は OtoInterval 秒あけ、空きが無ければ鳴らさない。節目の音はいつも鳴らす",
+	function()
+		expect(GekihaEnshutsu.otoKyoka(nil, 0, 2, false)).toBe(true)
+		expect(GekihaEnshutsu.otoKyoka(1, 1 + p.OtoInterval - 0.01, 2, false)).toBe(false)
+		expect(GekihaEnshutsu.otoKyoka(1, 1 + p.OtoInterval, 2, false)).toBe(true)
+		expect(GekihaEnshutsu.otoKyoka(nil, 0, 0, false)).toBe(false)
+		expect(GekihaEnshutsu.otoKyoka(1, 1, 0, true)).toBe(true)
+	end
+)
+
+test(
+	"仮の値は範囲の中で、撃破の音は登録表の名前だけを使い、作り置きの数は1以上",
+	function()
+		expect(p.Matome > 0 and p.Matome <= 0.2).toBe(true)
+		expect(p.Punch > 1 and p.MatomePunch >= p.Punch).toBe(true)
+		expect(p.MatomeFull >= 2).toBe(true)
+		expect(p.LandingMin >= 0.25 and p.LandingMin <= p.LandingMax and p.LandingMax <= 0.45).toBe(true)
+		expect(p.RenzokuWindow > 0).toBe(true)
+		for index = 2, #p.RenzokuDankai do
+			expect(p.RenzokuDankai[index] > p.RenzokuDankai[index - 1]).toBe(true)
+		end
+		-- 節目の格の数は、1000ごとが 500ごとの、500ごとが 100ごとの倍数
+		expect(p.FushimeMax % p.FushimeStrong).toBe(0)
+		expect(p.FushimeStrong % p.FushimeInterval).toBe(0)
+		expect(#p.FushimeTime).toBe(3)
+		expect(#p.FushimePunch).toBe(3)
+		for kaku = 1, 3 do
+			expect(p.FushimeTime[kaku] >= 0.9 and p.FushimeTime[kaku] <= 1.2).toBe(true)
+			expect(p.FushimePunch[kaku] > 1).toBe(true)
+		end
+		expect(p.DaiEnshutsuMax >= 1 and p.KasanMax >= 1 and p.SoshokuMax >= 1 and p.OtoMax >= 1).toBe(true)
+		local otos = { p.Oto.Matome }
+		for _, oto in p.Oto.Dankai do
+			table.insert(otos, oto)
+		end
+		expect(#p.Oto.Dankai).toBe(#p.RenzokuDankai)
+		expect(#p.Oto.Fushime).toBe(3)
+		for _, list in p.Oto.Fushime do
+			expect(#list >= 1 and #list <= p.OtoMax).toBe(true)
+			for _, oto in list do
+				table.insert(otos, oto)
+			end
+		end
+		for _, oto in otos do
+			if not Sounds.get(oto.Sound) then
+				error(`{oto.Sound} は Sounds.luau の登録表に無い`)
+			end
+			expect(oto.Speed > 0 and oto.Volume > 0 and oto.Volume <= 1).toBe(true)
+		end
+	end
+)
+
+type Named = { name: string, rect: TouchLayout.Rect }
+
+-- 置き場所 r の、画面からのはみ出しと、避ける部品との重なりを文にして集める（無ければ空）
+local function problemsOf(
+	label: string,
+	r: TouchLayout.Rect,
+	width: number,
+	height: number,
+	avoided: { Named },
+	gap: number
+): { string }
+	local problems = {}
+	if r.x < 0 or r.y < 0 or r.x + r.width > width or r.y + r.height > height then
+		table.insert(problems, `{label} が画面からはみ出す`)
+	end
+	for _, other in avoided do
+		if TouchLayout.overlaps(r, other.rect, gap - 1e-6) then
+			table.insert(problems, `{label} が {other.name} と重なる`)
+		end
+	end
+	return problems
+end
+
+local function shifted(r: TouchLayout.Rect, dy: number): TouchLayout.Rect
+	return { x = r.x, y = r.y + dy, width = r.width, height = r.height }
+end
+
+-- 再出撃の保護の表示（左下の枠の上に 6 あけて出す 300x46）
+local function hogoOf(status: TouchLayout.Rect): TouchLayout.Rect
+	return { x = status.x, y = status.y - 6 - 46, width = 300, height = 46 }
+end
+
+-- PC の窓で避ける部品（PC の部品、見ている味方部隊の詳細、固定札、保護の間は保護の表示と上へ寄せた案内と台詞）
+local function pcAvoidedOf(width: number, height: number, count: number, lift: number): { Named }
+	local screens = TouchLayout.pcScreensOf(width, height, count)
+	local list: { Named } = {}
+	for name, r in screens do
+		table.insert(list, { name = name, rect = r })
+	end
+	if lift > 0 then
+		table.insert(list, { name = "Hogo", rect = hogoOf(screens.Status) })
+		table.insert(list, { name = "LiftedHint", rect = shifted(screens.Hint, -lift) })
+		table.insert(list, { name = "LiftedSerifu", rect = shifted(screens.Serifu, -lift) })
+	end
+	local shosai = TouchLayout.pcButaiShosaiOf(width, height, count)
+	if shosai then
+		table.insert(list, { name = "ButaiShosai", rect = shosai })
+	end
+	local kotei = TouchLayout.pcKoteiFudaOf(width, height, count)
+	if kotei then
+		table.insert(list, { name = "KoteiFuda", rect = kotei })
+	end
+	return list
+end
+
+-- タッチの配置で避ける部品（ボタン・秘計の枚・ジャンプボタン・ほかの部品・台詞・詳細・固定札・サムスティックの範囲、
+-- 保護の間は保護の表示と上へ寄せた台詞）
+local function touchAvoidedOf(layout: TouchLayout.Layout, lift: number): { Named }
+	local list: { Named } = {
+		{ name = "Attack", rect = layout.attack },
+		{ name = "ChargeKogeki", rect = layout.chargeKogeki },
+		{ name = "Guard", rect = layout.guard },
+		{ name = "Ougi", rect = layout.ougi },
+		{ name = "Serifu", rect = layout.serifu },
+		{ name = "Jump", rect = layout.jump },
+		{ name = "Thumbstick", rect = TouchLayout.thumbstickOf(layout.width, layout.height) },
+	}
+	for slot, r in layout.hikei do
+		table.insert(list, { name = `Hikei{slot}`, rect = r })
+	end
+	local screens = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale)
+	for name, r in screens do
+		table.insert(list, { name = name, rect = r })
+	end
+	if layout.butaiShosai then
+		table.insert(list, { name = "ButaiShosai", rect = layout.butaiShosai })
+	end
+	if layout.koteiFuda then
+		table.insert(list, { name = "KoteiFuda", rect = layout.koteiFuda })
+	end
+	if lift > 0 then
+		table.insert(list, { name = "LiftedSerifu", rect = shifted(layout.serifu, -lift) })
+		table.insert(list, { name = "Hogo", rect = hogoOf(screens.Status) })
+	end
+	return list
+end
+
+test(
+	"PC の窓では、大見出しを右下の撃破と秘計の枚の上の帯に右端をそろえて置き、連続撃破の札を撃破の左に置く",
+	function()
+		-- 1920x1080・1366x768・1280x720・本人の画面に近い 996x672。秘計の枚 3 枚、再出撃の保護なし
+		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1280, 720 }, { 996, 672 } } do
+			local width, height = size[1], size[2]
+			local basho = GekihaEnshutsu.pcBashoOf(width, height, 3)
+			local fushime, renzoku = basho.fushime, basho.renzoku
+			if not fushime or not renzoku then
+				error(`{width}x{height}: 置けない`)
+			end
+			-- 右下の秘計の枚の上端は、窓の下から 24（余白）+ 72（撃破）+ 10 + 58（枚）= 164。その上に 8 あける
+			expect(basho.fushimeScale).toBe(1)
+			expect({ fushime.x, fushime.y, fushime.width, fushime.height }).toEqual({
+				width - 24 - 320,
+				height - 164 - 8 - 80,
+				320,
+				80,
+			})
+			-- 札は撃破の表示（右から 24〜264）の左に 8 あけ、下端を撃破にそろえる
+			expect(basho.renzokuScale).toBe(1)
+			expect({ renzoku.x, renzoku.y }).toEqual({ width - 264 - 8 - 168, height - 24 - 28 })
+		end
+	end
+)
+
+test(
+	"PC のどの大きさの窓でも、大見出しと札は置けたら画面に収まり、PC の部品・詳細・固定札・互いと重ならず、0.7 倍より縮めない",
+	function()
+		local failures = {}
+		local placedFushime = 0
+		for count = 0, 3 do
+			for width = 640, 2600, 40 do
+				for height = 360, 1200, 20 do
+					for _, lift in { 0, 52 } do
+						local basho = GekihaEnshutsu.pcBashoOf(width, height, count, lift)
+						local obstacles = pcAvoidedOf(width, height, count, lift)
+						local problems = {}
+						local fushime, renzoku = basho.fushime, basho.renzoku
+						if fushime then
+							placedFushime += 1
+							expect(basho.fushimeScale >= 0.7).toBe(true)
+							for _, problem in problemsOf("大見出し", fushime, width, height, obstacles, 8) do
+								table.insert(problems, problem)
+							end
+						end
+						if renzoku then
+							for _, problem in problemsOf("札", renzoku, width, height, obstacles, 8) do
+								table.insert(problems, problem)
+							end
+						end
+						if fushime and renzoku and TouchLayout.overlaps(fushime, renzoku, 8 - 1e-6) then
+							table.insert(problems, "大見出しと札が重なる")
+						end
+						if #problems > 0 then
+							table.insert(
+								failures,
+								`{width}x{height} 枚{count} 寄せ{lift}: {table.concat(problems, "、")}`
+							)
+						end
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+		expect(placedFushime > 0).toBe(true)
+	end
+)
+
+test(
+	"PC の避ける部品には、再出撃の保護の間だけ保護の表示と上へ寄せた案内と台詞を入れる",
+	function()
+		local normal = GekihaEnshutsu.pcObstaclesOf(1280, 720, 3, 0)
+		local lifted = GekihaEnshutsu.pcObstaclesOf(1280, 720, 3, 52)
+		expect(#lifted - #normal).toBe(3)
+		-- 本人の画面に近い 996x672 では、保護の間は上へ寄せた案内（窓の下から 136 + 52 が下端）に右の帯が掛かるので、
+		-- 大見出しを寄せた案内の上へずらす
+		local basho = GekihaEnshutsu.pcBashoOf(996, 672, 3, 52)
+		local fushime = basho.fushime
+		if not fushime then
+			error("保護の間に置けない")
+		end
+		local liftedHintTop = 672 - 24 - 84 - 8 - 20 - 52
+		expect(fushime.y + fushime.height + 8).toBe(liftedHintTop)
+		expect(fushime.x).toBe(996 - 24 - 320)
+	end
+)
+
+test(
+	"タッチの配置のどの横画面でも、大見出しと札は置けたら収まり、読める大きさで、ボタン・部品・サムスティックの範囲と重ならない",
+	function()
+		local gap = Config.TouchControls.Gap
+		local minText = Config.SmallScreen.MinTextSize
+		local failures = {}
+		for width = 560, 2600, 40 do
+			for height = 240, 1100, 20 do
+				if width < height then
+					continue
+				end
+				local layout = TouchLayout.compute(width, height)
+				for _, lift in { 0, 52 } do
+					local basho = GekihaEnshutsu.touchBashoOf(layout, lift)
+					local obstacles = touchAvoidedOf(layout, lift)
+					local problems = {}
+					local fushime, renzoku = basho.fushime, basho.renzoku
+					if fushime then
+						for _, problem in
+							problemsOf("大見出し", fushime, layout.width, layout.height, obstacles, gap)
+						do
+							table.insert(problems, problem)
+						end
+						if 40 * basho.fushimeScale * layout.scale < minText - 1e-9 then
+							table.insert(problems, "大見出しの文字が読める下限より小さい")
+						end
+					end
+					if renzoku then
+						for _, problem in problemsOf("札", renzoku, layout.width, layout.height, obstacles, gap) do
+							table.insert(problems, problem)
+						end
+						if 18 * basho.renzokuScale * layout.scale < minText - 1e-9 then
+							table.insert(problems, "札の文字が読める下限より小さい")
+						end
+					end
+					if fushime and renzoku and TouchLayout.overlaps(fushime, renzoku, gap - 1e-6) then
+						table.insert(problems, "大見出しと札が重なる")
+					end
+					if #problems > 0 then
+						table.insert(failures, `{width}x{height} 寄せ{lift}: {table.concat(problems, "、")}`)
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+	end
+)
+
+test(
+	"一番小さいスマホ（560x240・667x317）では大見出しを置ける場所が無く、端に縮める",
+	function()
+		for _, size in { { 560, 240 }, { 667, 317 } } do
+			local layout = TouchLayout.compute(size[1], size[2])
+			local basho = GekihaEnshutsu.touchBashoOf(layout)
+			expect(basho.fushime).toBe(nil)
+			expect(GekihaEnshutsu.katachiOf(false, basho.fushime ~= nil)).toBe("Hashi")
+		end
+	end
+)
+
+test(
+	"タブレットと大きいタッチの画面では、大見出しを撃破の右か右の列に置く",
+	function()
+		-- 画面の大きさと、大見出しの左上の位置（設計の大きさ）
+		local cases = {
+			{ 1024, 710, 776, 348.9 },
+			{ 1280, 742, 936, 334 },
+			{ 1920, 1022, 276, 8 },
+		}
+		for _, case in cases do
+			local layout = TouchLayout.compute(case[1], case[2])
+			local fushime = GekihaEnshutsu.touchBashoOf(layout).fushime
+			if not fushime then
+				error(`{case[1]}x{case[2]}: 大見出しを置けない`)
+			end
+			expect(fushime.x).toBeNear(case[3], 0.05)
+			expect(fushime.y).toBeNear(case[4], 0.05)
+		end
+	end
+)
+
+test(
+	"PC の低い窓では、大見出しを操作の案内の上へずらし、画面の真ん中より上には置かない",
+	function()
+		-- 秘計を持ち込んでいない 996x672 では、撃破の上の帯の下端が操作の案内（820 幅）に掛かるので、案内の上へずらす
+		local basho = GekihaEnshutsu.pcBashoOf(996, 672, 0)
+		local fushime = basho.fushime
+		if not fushime then
+			error("置けない")
+		end
+		expect({ fushime.x, fushime.y }).toEqual({ 996 - 24 - 320, 672 - 24 - 84 - 8 - 20 - 8 - 80 })
+		for count = 0, 3 do
+			for width = 640, 2600, 40 do
+				for height = 360, 1200, 20 do
+					local placed = GekihaEnshutsu.pcBashoOf(width, height, count).fushime
+					if placed then
+						expect(placed.y >= height * 0.4 - 1e-6).toBe(true)
+					end
+				end
+			end
+		end
+	end
+)
