@@ -5,8 +5,9 @@
 -- 撃破数（Player の Attribute の Gekihasu）の表示と撃破の演出は GekihaHyoji が持つ（#182）。Roblox 標準の体力表示は消す。
 --
 -- - 左下の枠は #182 の共通の意匠（暗い半透明の帯・薄い金属の縁・斜めの切り込み。HudIsho）。1行目に体力の長いゲージと数、
---   2行目に奥義ゲージの細いゲージとストックの本数（上限の数だけ丸を並べる）。体力の数とストックの右端は、枠の右の余白
---   （PANEL_PADDING_RIGHT）でそろえ、2行とも枠の中に収める（#178）
+--   2行目に奥義ゲージの細いゲージとストックの本数（上限の数だけ丸を並べる）。枠の内側の余白と項目の間は HUD の間隔の決まり
+--   （ReplicatedStorage.Shared.HudKankaku。左右は同じ WakuYoko）で、体力の数とストックの右端を枠の右の余白でそろえ、
+--   2行とも枠の中に収める（#178）。見出し（体力・奥義）は小さい金属の色の字にして、ゲージと体力の数より弱く出す
 -- - 再出撃の保護の間は、体力の枠の上に「再出撃保護中」と残りの秒数、外れる条件（攻撃・奥義・秘計を使うと解除）を出す（#117）。
 --   残りはキャラクターの Attribute の HogoUntil（ReplicatedStorage.Shared.Saishutsugeki.HOGO_ATTRIBUTE）とサーバーの時刻で数え、
 --   時間切れ・攻撃・奥義・秘計（サーバーが Attribute を消す）・倒れたとき・戦闘のフェーズの外で消す。出す間は操作の案内を上へ寄せ、
@@ -15,7 +16,8 @@
 --   枚の順に並べる。枚は #182 の共通の意匠（暗い半透明の地と薄い金属の縁）で、左上に切るボタンの表記（使えるときは金）、
 --   その下に名前。使用済みの枚は地と縁を薄くして文字を灰色にし、右上の「使用済み」の文字と、枚を斜めに切る線の印でも
 --   見分ける（色だけに頼らない）。持ち込みが無いときは出さない。使用回数・重複の禁止・発動の判定は HikeiService のまま
--- - 体力のゲージの上に操作の案内。ボタン表記は入力の対応表から引き、入力の種類で切り替える（秘計の枚のボタンも）
+-- - 体力のゲージの上に操作の案内。ボタン表記は入力の対応表から引き、入力の種類で切り替える（秘計の枚のボタンも）。
+--   いつも出す説明なので、読める下限の大きさの金属の色の字にして、戦場と体力の枠より目立たせない（#182 の PM判断 10/21）
 -- - イベントシーンの再生中は setVisible で隠す
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、戦闘のフェーズの出撃メンバーにだけ出す。ロビー・リザルトと
 --   待機中の人には出さない（狭い画面を出撃前の画面と非公式の表記に使う。出す条件は画面上部の戦況と同じ BattleStatus.isVisible）
@@ -33,6 +35,7 @@ local TweenService = game:GetService("TweenService")
 local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
@@ -53,16 +56,17 @@ local eventVisible = true
 local MARGIN = 24
 local PANEL_WIDTH = 460
 local PANEL_HEIGHT = 84
--- 枠の内側の左と右の余白。体力の数とストックの右端は、右の余白でそろえる（#178）
-local PANEL_PADDING = 14
-local PANEL_PADDING_RIGHT = 16
+-- 枠の内側の左と右の余白（HudKankaku.WakuYoko）。体力の数とストックの右端は、右の余白でそろえる（#178）
+local PANEL_PADDING = HudKankaku.WakuYoko
+local PANEL_PADDING_RIGHT = HudKankaku.WakuYoko
 local CONTENT_RIGHT = PANEL_WIDTH - PANEL_PADDING_RIGHT
--- 見出し（体力・奥義）の幅と、ゲージの左端
-local HEADING_WIDTH = 40
-local BAR_X = 60
--- 体力の数の欄の幅（「360 / 360」が右の余白の内に入る幅）と、ゲージとの間
+-- 見出し（体力・奥義）の文字の大きさと幅（2字ぶん）と、ゲージの左端（見出しとの間は HudKankaku.Kumi）
+local HEADING_SIZE = Ui.TextSize.Small
+local HEADING_WIDTH = HEADING_SIZE * 2
+local BAR_X = PANEL_PADDING + HEADING_WIDTH + HudKankaku.Kumi
+-- 体力の数の欄の幅（「360 / 360」が右の余白の内に入る幅）と、ゲージとの間（HudKankaku.Retsu）
 local HEALTH_TEXT_WIDTH = 96
-local BAR_GAP = 12
+local BAR_GAP = HudKankaku.Retsu
 -- 体力と奥義のゲージの幅。体力の数の欄の左で止める
 local BAR_WIDTH = CONTENT_RIGHT - HEALTH_TEXT_WIDTH - BAR_GAP - BAR_X
 -- 1行目（体力）と2行目（奥義）の縦の中心、体力の長いゲージと奥義の細いゲージの太さ
@@ -87,8 +91,10 @@ local HIKEI_GAP = 6
 local HOGO_WIDTH = 300
 local HOGO_HEIGHT = 46
 local HOGO_GAP = 6
--- 操作の案内の、体力の枠からの間（ピクセル）
+-- 操作の案内の、体力の枠からの間（ピクセル）と文字の大きさ（読める下限。Config.luau の SmallScreen 節の MinTextSize）。
+-- 下限の大きさで、案内の行の長さを左下の枠の幅に近づける
 local HINT_GAP = 8
+local HINT_SIZE = Config.SmallScreen.MinTextSize
 
 local TWEEN = TweenInfo.new(0.15)
 
@@ -134,7 +140,8 @@ local function bar(name: string, centerY: number, height: number, color: Color3)
 		BorderSizePixel = 0,
 	}, {
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, 3) }),
-		Ui.create("UIStroke", { Color = Ui.Color.Accent, Thickness = 1, Transparency = 0.3 }),
+		-- ゲージの縁は枠と同じ金属の色（金は成果と操作できるものの強調に使う）
+		Ui.create("UIStroke", { Color = HudIsho.Color.Kinzoku, Thickness = 1, Transparency = 0.35 }),
 		fill,
 	})
 	return frame :: Frame, fill :: Frame
@@ -185,17 +192,18 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 		}),
 	}
 	for slot = 1, #InputMap.Hikei do
+		-- 枚の内側は小さい札の余白（HudKankaku.FudaYoko・FudaTate）
 		local key = label({
 			Name = "Key",
-			Position = UDim2.fromOffset(8, 4),
-			Size = UDim2.new(1, -16, 0, 18),
+			Position = UDim2.fromOffset(HudKankaku.FudaYoko, HudKankaku.FudaTate),
+			Size = UDim2.new(1, -HudKankaku.FudaYoko * 2, 0, 18),
 			TextSize = Ui.TextSize.Small,
 			TextColor3 = HudIsho.Color.Kin,
 		})
 		local name = label({
 			Name = "HikeiName",
-			Position = UDim2.fromOffset(8, 22),
-			Size = UDim2.new(1, -16, 0, 30),
+			Position = UDim2.fromOffset(HudKankaku.FudaYoko, HudKankaku.FudaTate + 18),
+			Size = UDim2.new(1, -HudKankaku.FudaYoko * 2, 0, 30),
 			Font = Ui.Font.Heavy,
 			TextSize = Ui.TextSize.Large,
 		})
@@ -203,7 +211,7 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 		local used = label({
 			Name = "Used",
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -8, 0, 4),
+			Position = UDim2.new(1, -HudKankaku.FudaYoko, 0, HudKankaku.FudaTate),
 			Size = UDim2.fromOffset(60, 18),
 			TextSize = Ui.TextSize.Small,
 			TextXAlignment = Enum.TextXAlignment.Right,
@@ -292,11 +300,12 @@ local function buildGui(): Gui
 		BackgroundTransparency = 1,
 	}, pipChildren)
 
-	-- 再出撃の保護の表示。体力の枠の上に置き、枠と一緒にタッチの配置で縮める
+	-- 再出撃の保護の表示。体力の枠の上に置き、枠と一緒にタッチの配置で縮める。体力の枠と同じ意匠（薄い金属の縁）で、
+	-- 文の左端を体力の枠の見出しにそろえる（左右の余白は HudKankaku.WakuYoko）
 	local hogoTime = label({
 		Name = "Time",
-		Position = UDim2.fromOffset(12, 3),
-		Size = UDim2.new(1, -24, 0, 22),
+		Position = UDim2.fromOffset(PANEL_PADDING, 3),
+		Size = UDim2.new(1, -PANEL_PADDING * 2, 0, 22),
 		Font = Ui.Font.Heavy,
 		TextColor3 = Ui.Color.Accent,
 		Text = "",
@@ -312,12 +321,12 @@ local function buildGui(): Gui
 		Visible = false,
 	}, {
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, 4) }),
-		Ui.create("UIStroke", { Color = Ui.Color.Accent, Thickness = 1 }),
+		HudIsho.fuchi(1),
 		hogoTime,
 		label({
 			Name = "Kaijo",
-			Position = UDim2.fromOffset(12, 24),
-			Size = UDim2.new(1, -24, 0, 18),
+			Position = UDim2.fromOffset(PANEL_PADDING, 24),
+			Size = UDim2.new(1, -PANEL_PADDING * 2, 0, 18),
 			TextSize = Ui.TextSize.Small,
 			Text = Saishutsugeki.HOGO_KAIJO_TEXT,
 		}),
@@ -346,6 +355,8 @@ local function buildGui(): Gui
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.fromOffset(PANEL_PADDING, ROW1_Y),
 			Size = UDim2.fromOffset(HEADING_WIDTH, 24),
+			TextSize = HEADING_SIZE,
+			TextColor3 = HudIsho.Color.Kinzoku,
 			Text = "体力",
 		}),
 		label({
@@ -353,6 +364,8 @@ local function buildGui(): Gui
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.fromOffset(PANEL_PADDING, ROW2_Y),
 			Size = UDim2.fromOffset(HEADING_WIDTH, 24),
+			TextSize = HEADING_SIZE,
+			TextColor3 = HudIsho.Color.Kinzoku,
 			Text = "奥義",
 		}),
 		healthBar,
@@ -368,10 +381,11 @@ local function buildGui(): Gui
 		Position = UDim2.new(0, MARGIN, 1, -(MARGIN + PANEL_HEIGHT + HINT_GAP)),
 		Size = UDim2.fromOffset(820, 20),
 		Font = Ui.Font.Bold,
-		TextSize = Ui.TextSize.Small,
-		TextStrokeTransparency = 0.5,
+		TextSize = HINT_SIZE,
+		TextColor3 = HudIsho.Color.Kinzoku,
 		Text = hintText(),
 	})
+	HudIsho.rinkaku(hint, 1)
 
 	-- 撃破数の枠（右下）と、節目の大見出しと連続撃破の札の層（GekihaHyoji）
 	local gekihasu, gekihaEnshutsu = GekihaHyoji.build()

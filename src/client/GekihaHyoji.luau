@@ -5,7 +5,9 @@
 --
 -- - 数字は Player の Attribute の Gekihasu（サーバーが決めた本人の撃破数）を、届いたらすぐそのまま出す。桁が変わっても、
 --   PC は数字の右端、タッチの配置は左端を動かさず、枠に入らない桁数では文字を小さくする（COUNT_MIN_SIZE まで）
--- - 意匠は暗い帯（左へ薄れる）・薄い金属の縁・琥珀の斜めの下線（HudIsho）。数字は白から薄い金へ移る太字に暗い縁取り
+-- - 意匠は暗い帯（左へ薄れる）・薄い金属の縁・琥珀の斜めの下線（HudIsho）。数字は白から薄い金へ移る太字に暗い縁取り。
+--   帯は枠の上端から上部の戦況の帯と同じ高さで描き、数字の上にも余白をあける（タッチの配置では、横に並ぶ上部の戦況の帯と
+--   上端と下端がそろう。#182 の PM判断 10/21）。「撃破」と数字の間は HUD の間隔の決まり（HudKankaku.Kumi）
 -- - 加算：1体は数字を小さく広げ、琥珀の光と短い斬線。2体以上は「+N」が数字へ吸い込まれ、数字を大きく広げる。
 --   連続撃破の段階が上がるほど斬線を増やし（2段階から数字の残像）、撃破の左の札に「連続撃破 N」を出して、途切れたら静かに消す
 -- - 節目：置き場所（GekihaEnshutsu の pcBashoOf・touchBashoOf）に大見出しを出す。墨の扇形が開き、500ごとから金色の切り返しと
@@ -33,6 +35,7 @@ local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Config = require(ReplicatedStorage.Shared.Config)
 local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local HudIsho = require(script.Parent.HudIsho)
@@ -58,13 +61,14 @@ local COUNT_Y = 36
 -- 「撃破」の文字の大きさ・幅と数字との間（PC）。タッチの配置では、実際の画面で読める下限を下回らない大きさまで上げる
 local LABEL_SIZE = 20
 local LABEL_WIDTH = 44
-local LABEL_GAP = 6
-local TOUCH_LABEL_GAP = 8
+local LABEL_GAP = HudKankaku.Kumi
+local TOUCH_LABEL_GAP = HudKankaku.Kumi
 -- PC の数字の右端（枠の左からの位置）
 local COUNT_RIGHT = WIDTH - LABEL_WIDTH - LABEL_GAP
--- 帯の上端と高さ、帯の地の透明度
-local OBI_TOP = 10
-local OBI_HEIGHT = 58
+-- 帯の上端と高さ（上部の戦況の帯と同じ高さ。タッチの配置では戦況と同じ高さの左上に置くので、上端と下端がそろう）、
+-- 帯の地の透明度
+local OBI_TOP = 0
+local OBI_HEIGHT = BattleStatus.PANEL_HEIGHT
 local OBI_TRANSPARENCY = 0.25
 -- 数字の下の琥珀の斜めの線（切り込み）の長さ（PC とタッチの配置）・中心の高さ・傾き（度。右上がり）。PC は「撃破」の手前で止める
 local KIRIKOMI_LENGTH = 188

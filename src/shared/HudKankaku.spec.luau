@@ -27,3 +27,32 @@ test(
 		expect(HudKankaku.WakuYoko > HudKankaku.WakuTate).toBe(true)
 	end
 )
+
+test(
+	"左下の体力の枠・秘計の枚・保護の表示・撃破の表示は、決まりの値で並べる（同じ値を数で書き直さない）",
+	function()
+		local hud = testkit.readFile("src/client/Controllers/HUDController.luau") :: string
+		expect(hud ~= nil).toBe(true)
+		for _, line in
+			{
+				"local PANEL_PADDING = HudKankaku.WakuYoko",
+				"local PANEL_PADDING_RIGHT = HudKankaku.WakuYoko",
+				"local BAR_X = PANEL_PADDING + HEADING_WIDTH + HudKankaku.Kumi",
+				"local BAR_GAP = HudKankaku.Retsu",
+				"Position = UDim2.fromOffset(HudKankaku.FudaYoko, HudKankaku.FudaTate)",
+				"Position = UDim2.fromOffset(PANEL_PADDING, 3)",
+			}
+		do
+			if not string.find(hud, line, 1, true) then
+				error(`HUDController.luau に「{line}」が無い`)
+			end
+		end
+		local gekiha = testkit.readFile("src/client/GekihaHyoji.luau") :: string
+		expect(gekiha ~= nil).toBe(true)
+		for _, line in { "local LABEL_GAP = HudKankaku.Kumi", "local TOUCH_LABEL_GAP = HudKankaku.Kumi" } do
+			if not string.find(gekiha, line, 1, true) then
+				error(`GekihaHyoji.luau に「{line}」が無い`)
+			end
+		end
+	end
+)
