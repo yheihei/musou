@@ -136,7 +136,8 @@ local function side(gun: Gun.Gun): Side
 		AnchorPoint = Vector2.new(root, 0),
 		Position = UDim2.fromScale(root, 0),
 		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = Colors.Gun[gun],
+		-- 色は UIGradient で決める（地の色と掛け合わせるので地は白）
+		BackgroundColor3 = Color3.new(1, 1, 1),
 		BorderSizePixel = 0,
 	}, {
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, 3) }),
@@ -228,15 +229,17 @@ local function buildGui(): Gui
 		)
 	end
 	local children: { Instance } = {
-		-- 暗い半透明の帯。真ん中を濃く、両端へ薄れる
+		-- 暗い半透明の帯。真ん中を濃く、両端へ薄れる。文字とゲージの下に描く
 		HudIsho.obi({
 			Name = "ObiLeft",
 			Size = UDim2.fromScale(0.5, 1),
+			ZIndex = 0,
 		}, OBI_TRANSPARENCY, "Left"),
 		HudIsho.obi({
 			Name = "ObiRight",
 			Position = UDim2.fromScale(0.5, 0),
 			Size = UDim2.fromScale(0.5, 1),
+			ZIndex = 0,
 		}, OBI_TRANSPARENCY, "Right"),
 		sen("SenUe", 0),
 		sen("SenShita", BattleStatus.PANEL_HEIGHT - 1),
