@@ -595,6 +595,23 @@ function Gundan.sonmo(state: State, butaiId: string, amount: number, reason: Son
 	return loss
 end
 
+-- 軍団の予備兵を amount まで（予備兵を超えない）損耗にして減らし、減らした兵数を返す。理由を省くと戦闘。
+-- 軍団が無ければ 0（窓口で予備兵 0 の場面を作る確認用）
+function Gundan.sonmoYobihei(state: State, gundanId: string, amount: number, reason: SonmoReason?): number
+	local gundan = state.gundan[gundanId]
+	if not gundan then
+		return 0
+	end
+	local loss = math.min(count(amount), gundan.yobihei)
+	if loss <= 0 then
+		return 0
+	end
+	gundan.yobihei -= loss
+	addSonmo(gundan, loss, reason or "Sento")
+	settle(gundan)
+	return loss
+end
+
 -- 部隊の兵数を戦場の兵数 heisu に合わせる。帳簿より少なければ差を損耗にして（理由を省くと戦闘）減らした兵数を返す。
 -- 同じ値をもう一度渡しても減らさない。帳簿より多いか、帳簿に無い部隊なら合わせずに 0 と問題を返す
 function Gundan.douki(state: State, butaiId: string, heisu: number, reason: SonmoReason?): (number, string?)

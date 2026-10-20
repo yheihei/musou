@@ -1226,3 +1226,21 @@ test(
 		expectKensaOk(gundan)
 	end
 )
+
+test(
+	"予備兵の損耗（窓口の確認用）は予備兵を超えず、損耗に数えて総兵力を減らす",
+	function()
+		local state = newState()
+		local before = totalsOf(state)
+		expect(Gundan.sonmoYobihei(state, "TJonin", 25)).toBe(25)
+		expect(Gundan.sonmoYobihei(state, "TJonin", 100)).toBe(35)
+		expect(Gundan.sonmoYobihei(state, "TJonin", 1)).toBe(0)
+		expect(Gundan.sonmoYobihei(state, "Nai", 1)).toBe(0)
+		expect(getOf(state, "TJonin").sonmo.Sento).toBe(60)
+		expect(totalsOf(state)).toEqual({ before[1], before[2] - 60 })
+		-- 部隊の無い守備の軍団は、予備兵が尽きたら退場する
+		expect(Gundan.sonmoYobihei(state, "ShubiMKyoten", 90)).toBe(90)
+		expect(getOf(state, "ShubiMKyoten").jotai).toBe("Taijo")
+		expectKensaOk(state)
+	end
+)
