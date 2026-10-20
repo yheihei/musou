@@ -8,6 +8,7 @@ local test, expect = testkit.test, testkit.expect
 -- 詳細に出す部隊の様子。over で一部を書き換える
 local function input(over: { [string]: any }): ButaiJotai.ShosaiInput
 	local base: { [string]: any } = {
+		id = "Mikata1",
 		name = "試験の上忍3の部隊",
 		jotai = "Taiki",
 		junban = false,
@@ -341,11 +342,21 @@ test("帳簿の戦闘の交戦中は、相手の兵数を省いて予備兵を�
 	expect(plain.heisu).toBe("兵 30→22  敵兵 25")
 end)
 
--- 上忍が率いる部隊の様子（上忍の体力 600/600）
+-- 上忍が率いる部隊の様子（上忍の体力 600/600）。軍団の様子は、サーバーが書き終えたとおり率いる部隊をこの部隊（Mikata1）にし、
+-- 再編中・再編中断の部隊の理由を軍団の状態に合わせる（届き終えて食い違わない値。食い違う値は input で直接書く）
 local function hikiiru(over: { [string]: any }): ButaiJotai.ShosaiInput
 	local merged: { [string]: any } = { joninHealth = 600, joninMaxHealth = 600 }
 	for key, value in over do
 		merged[key] = value
+	end
+	local gundan = merged.gundan
+	if gundan then
+		local filled = table.clone(gundan)
+		filled.butai = filled.butai or "Mikata1"
+		merged.gundan = filled
+		if merged.riyu == nil and (gundan.jotai == "Saihen" or gundan.jotai == "SaihenChudan") then
+			merged.riyu = gundan.jotai
+		end
 	end
 	return input(merged)
 end
@@ -412,11 +423,12 @@ test(
 			hikiiru({ junban = true, gundan = { yobihei = 50, jotai = "Saihen", saki = "門前" } })
 		)
 		expect(junban.jotai).toBe("待機（交戦の順番待ち）")
-		-- 帳簿の様子が無いときの理由のコードだけでも、差し替えとは書かない
-		expect(ButaiJotai.shosaiOf(input({ riyu = "Saihen" })).jotai).toBe("待機（再編中）")
-		expect(ButaiJotai.shosaiOf(input({ jotai = "Shingun", riyu = "Saihen", mokuhyo = "門前" })).jotai).toBe(
-			"再編 → 門前"
-		)
+		-- 帳簿の様子が無いとき（帳簿の無い戦い・まだ届いていない）は、再編の理由のコードだけで再編中と書かない
+		-- （差し替えとも書かない。#181 の 10/21 の PM判断）
+		expect(ButaiJotai.shosaiOf(input({ riyu = "Saihen" })).jotai).toBe("待機")
+		expect(
+			ButaiJotai.shosaiOf(input({ jotai = "Shingun", riyu = "Saihen", ikisaki = "門前", mokuhyo = "門前" })).jotai
+		).toBe("進軍 → 門前")
 	end
 )
 
@@ -675,3 +687,778 @@ test(
 		end
 	end
 )
+
+-- 届く順の食い違い（#181 の 10/21 の PM判断）
+
+test(
+	"再編を終えた後の古い理由と軍団の状態の食い違いでは、札と2行目に再編中を出さない。次の判断までは選び直し中",
+	function()
+		-- 軍団の健在が先に届いた（部隊の理由は再編のまま）
+		local kenzai = ButaiJotai.shosaiOf(input({
+			joninHealth = 600,
+			joninMaxHealth = 600,
+			riyu = "Saihen",
+			mokuhyo = "門前",
+			gundan = {
+				yobihei = 0,
+				jotai = "Kenzai",
+				butai = "Mikata1",
+			},
+		}))
+		expect(kenzai.fuda).toBe(nil)
+		expect(kenzai.jotai).toBe("待機")
+		-- 部隊の選び直しが先に届いた（軍団は再編中のまま）
+		local erabinaoshi = ButaiJotai.shosaiOf(input({
+			joninHealth = 600,
+			joninMaxHealth = 600,
+			riyu = "Erabinaoshi",
+			gundan = { yobihei = 0, jotai = "Saihen", saki = "門前", butai = "Mikata1" },
+		}))
+		expect(erabinaoshi.fuda).toBe(nil)
+		expect(erabinaoshi.jotai).toBe("待機（選び直し中）")
+		-- 予備兵の数は兵数の行に残す
+		expect(erabinaoshi.heisu).toBe("兵 30 ・ 予備 0")
+		-- 両方届けば札なしの選び直し中。動いていれば今の進軍のまま（次の判断の理由を先回りして書かない）
+		local done = hikiiru({ riyu = "Erabinaoshi", gundan = { yobihei = 0, jotai = "Kenzai" } })
+		expect(ButaiJotai.shosaiOf(done).fuda).toBe(nil)
+		expect(ButaiJotai.shosaiOf(done).jotai).toBe("待機（選び直し中）")
+		expect(ButaiJotai.shosaiOf(input({ jotai = "Shingun", riyu = "Erabinaoshi", ikisaki = "竹林" })).jotai).toBe(
+			"進軍 → 竹林"
+		)
+	end
+)
+
+test(
+	"軍団が率いる部隊と、部隊・上忍のつながりが食い違う間は、軍団の状態を札にも2行目にも出さない",
+	function()
+		local saihen = { yobihei = 40, jotai = "Saihen", saki = "門前" }
+		-- 軍団の率いる部隊が別の部隊（作り直した部隊の値がまだ届いていない）
+		local other = ButaiJotai.shosaiOf(input({
+			joninHealth = 600,
+			joninMaxHealth = 600,
+			riyu = "Saihen",
+			gundan = { yobihei = 40, jotai = "Saihen", saki = "門前", butai = "Mikata1Saihen1" },
+		}))
+		expect(other.fuda).toBe(nil)
+		expect(other.jotai).toBe("待機")
+		-- 上忍が倒れた後も、軍団がこの部隊を率いたまま（撃破の値がまだ届いていない）
+		local fallen = ButaiJotai.shosaiOf(input({
+			jotai = "Shingun",
+			ikisaki = "竹林",
+			riyu = "SaihenChudan",
+			gundan = { yobihei = 40, jotai = "SaihenChudan", chudan = "Kiken", saki = "竹林", butai = "Mikata1" },
+		}))
+		expect(fallen.fuda).toBe(nil)
+		expect(fallen.jotai).toBe("進軍 → 竹林")
+		-- 部隊を失った上忍の側が先に届いた（軍団は部隊を率いたまま）
+		local stranded = ButaiJotai.joninShosaiOf({
+			name = "試験の上忍3",
+			jotai = "Taiki",
+			health = 540,
+			maxHealth = 540,
+			gundan = { yobihei = 40, jotai = "Saihen", saki = "門前", butai = "Mikata1" },
+		})
+		expect(stranded.fuda).toBe(nil)
+		expect(stranded.jotai).toBe("待機（部隊なし）")
+		expect(stranded.heisu).toBe("部隊なし ・ 予備 40")
+		-- 部隊を立て直す前の再編中（軍団も部隊を率いていない）は、そのまま再編中
+		local before = ButaiJotai.joninShosaiOf({
+			name = "試験の上忍3",
+			jotai = "Bobi",
+			ikisaki = "門前",
+			health = 540,
+			maxHealth = 540,
+			gundan = saihen,
+		})
+		expect(before.fuda).toBe("再編中")
+		expect(before.jotai).toBe("再編中（門前）")
+		-- 体力の戻った上忍に、再起待ちの古い値を出さない
+		local saiki = ButaiJotai.joninShosaiOf({
+			name = "試験の上忍3",
+			jotai = "Taiki",
+			health = 270,
+			maxHealth = 540,
+			gundan = { yobihei = 30, jotai = "Saikimachi" },
+		})
+		expect(saiki.fuda).toBe(nil)
+		-- 上忍の Butai がまだ残っている間も、部隊なしの再編として読まない
+		local led = ButaiJotai.joninShosaiOf({
+			name = "試験の上忍3",
+			butai = "Mikata1",
+			jotai = nil,
+			health = 540,
+			maxHealth = 540,
+			gundan = saihen,
+		})
+		expect(led.fuda).toBe(nil)
+		expect(led.jotai).toBe("待機（部隊なし）")
+	end
+)
+
+test(
+	"判断を止めている間の再編中断は停止中、交戦の順番待ちは順番待ちを先に出し、札は再編中断のまま",
+	function()
+		local teishi = ButaiJotai.shosaiOf(
+			hikiiru({ riyu = "Teishi", gundan = { yobihei = 40, jotai = "SaihenChudan", chudan = "Kiken" } })
+		)
+		expect(teishi.fuda).toBe("再編中断")
+		expect(teishi.jotai).toBe("待機（停止中）")
+		local junban = ButaiJotai.shosaiOf(hikiiru({
+			junban = true,
+			riyu = "Junban",
+			gundan = { yobihei = 40, jotai = "Saihen", saki = "門前" },
+		}))
+		expect(junban.fuda).toBe("再編中")
+		expect(junban.jotai).toBe("待機（交戦の順番待ち）")
+		-- 再編中の部隊が停止中と書かれることは無い（再編は判断と別に進む）。届いた値が食い違えば札を出さない
+		local mismatch = ButaiJotai.shosaiOf(input({
+			joninHealth = 600,
+			joninMaxHealth = 600,
+			riyu = "Teishi",
+			gundan = { yobihei = 40, jotai = "Saihen", saki = "門前", butai = "Mikata1" },
+		}))
+		expect(mismatch.fuda).toBe(nil)
+		expect(mismatch.jotai).toBe("待機（停止中）")
+	end
+)
+
+-- Configuration を表で持つ届き方の検査。サーバーが1つの出来事で1つの Configuration に書く Attribute のまとまりを
+-- 1つの出来事にする。別々の出来事はどの順でも届きうるので、出来事のどの組み合わせが届いた途中でも詳細の文を確かめる
+-- （1つの Instance の変更は書いた順に届くので、同じ Attribute を2回書く出来事は表の順に重ねる）
+type Settei = { [string]: any }
+type Dekigoto = {
+	-- 書く先（部隊 B か上忍 J）と書く値（NONE は外す）。kesu は部隊の Configuration を消し、tsukuru は atai で作り直す
+	saki: string,
+	atai: Settei?,
+	kesu: boolean?,
+	tsukuru: boolean?,
+}
+type Kinshi = (shosai: ButaiJotai.Shosai) -> string?
+type Kitai = { fuda: string?, jotai: string }
+type Basho = {
+	name: string,
+	-- 前の Configuration（部隊が無ければ nil）
+	butai: Settei?,
+	jonin: Settei,
+	dekigoto: { Dekigoto },
+	-- 届いた途中（その詳細が読む Configuration に1つでも届いた）に出してはいけない文
+	kinshi: { butai: { Kinshi }?, jonin: { Kinshi }? },
+	-- 全部届いた後の文（確かめない詳細は nil）
+	ato: { butai: Kitai?, jonin: Kitai? },
+}
+
+-- 外す値の印
+local NONE = {}
+local B_ID = "Mikata1"
+local J_ID = "ShikenJonin3"
+local NOW = 1000
+
+local function apply(target: Settei, atai: Settei)
+	for name, value in atai do
+		target[name] = if value == NONE then nil else value
+	end
+end
+
+-- 上忍3の部隊（軍団 Mikata1 の率いる部隊）の Configuration
+local function butaiSettei(over: Settei): Settei
+	local base: Settei = {
+		DisplayName = "試験の上忍3の部隊",
+		Gun = "Mikatagun",
+		Jotai = "Taiki",
+		Heisu = 30,
+		Shiki = 50,
+		Jonin = J_ID,
+		Gundan = "Mikata1",
+		GundanYobihei = 30,
+		GundanZanheiryoku = 60,
+	}
+	apply(base, over)
+	return base
+end
+
+-- 試験の上忍3の Configuration
+local function joninSettei(over: Settei): Settei
+	local base: Settei = {
+		DisplayName = "試験の上忍3",
+		Gun = "Mikatagun",
+		Butai = B_ID,
+		Health = 540,
+		MaxHealth = 540,
+		Gundan = "Mikata1",
+		GundanYobihei = 30,
+		GundanZanheiryoku = 60,
+	}
+	apply(base, over)
+	return base
+end
+
+local function attributesOf(settei: Settei): ButaiJotai.Attributes
+	return function(name: string): any
+		return settei[name]
+	end
+end
+
+-- MinimapController と同じく、部隊の詳細は部隊の Configuration と率いる上忍の Configuration から読む
+local function butaiShosaiOf(butai: Settei?, jonin: Settei): ButaiJotai.Shosai?
+	if not butai then
+		return nil
+	end
+	local joninAttributes = if butai.Jonin == J_ID then attributesOf(jonin) else nil
+	local found = ButaiJotai.shosaiInputOf(B_ID, attributesOf(butai), joninAttributes, nil, NOW)
+	return if found then ButaiJotai.shosaiOf(found) else nil
+end
+
+-- ミニマップが見る対象にするのは、部隊を失って生き残った上忍だけ（Butai が無く、体力が残る）
+local function joninShosaiOf(jonin: Settei): ButaiJotai.Shosai?
+	if jonin.Butai ~= nil then
+		return nil
+	end
+	local found = ButaiJotai.joninShosaiInputOf(J_ID, attributesOf(jonin))
+	return if found then ButaiJotai.joninShosaiOf(found) else nil
+end
+
+-- 出来事の組み合わせ mask（1 から数えた出来事の番号のビット）が届いた後の Configuration と、部隊の詳細・上忍の詳細が
+-- 読む Configuration に届いたか
+local function todoita(basho: Basho, mask: number): (Settei?, Settei, boolean, boolean)
+	local butai = if basho.butai then table.clone(basho.butai) else nil
+	local jonin = table.clone(basho.jonin)
+	local butaiFureta, joninFureta = false, false
+	for index, dekigoto in basho.dekigoto do
+		if bit32.band(mask, bit32.lshift(1, index - 1)) == 0 then
+			continue
+		end
+		local atai = dekigoto.atai or {}
+		if dekigoto.saki == "J" then
+			apply(jonin, atai)
+			joninFureta = true
+			-- 部隊の詳細は、率いる上忍の体力も読む
+			if atai.Health ~= nil or atai.MaxHealth ~= nil then
+				butaiFureta = true
+			end
+		elseif dekigoto.kesu then
+			butai = nil
+			butaiFureta = true
+		elseif dekigoto.tsukuru then
+			butai = table.clone(atai)
+			butaiFureta = true
+		elseif butai then
+			apply(butai, atai)
+			butaiFureta = true
+		end
+	end
+	return butai, jonin, butaiFureta, joninFureta
+end
+
+local function bangoOf(mask: number, count: number): string
+	local list = {}
+	for index = 1, count do
+		if bit32.band(mask, bit32.lshift(1, index - 1)) ~= 0 then
+			table.insert(list, tostring(index))
+		end
+	end
+	return table.concat(list, "・")
+end
+
+local function textOf(shosai: ButaiJotai.Shosai): string
+	return `[{shosai.fuda or "札なし"}] {shosai.jotai} / {shosai.heisu}`
+end
+
+-- 札と2行目に「再編」（再編中・再編・再編中断）を出さない
+local function saihenNashi(shosai: ButaiJotai.Shosai): string?
+	for _, line in { shosai.fuda or "", shosai.jotai } do
+		if string.find(line, "再編", 1, true) then
+			return "再編の状態"
+		end
+	end
+	return nil
+end
+
+-- 札に text を出さない
+local function fudaNashi(text: string): Kinshi
+	return function(shosai: ButaiJotai.Shosai): string?
+		return if shosai.fuda == text then `札「{text}」` else nil
+	end
+end
+
+-- 札と2行目に、古い拠点の名前などの text を出さない
+local function mojiNashi(text: string): Kinshi
+	return function(shosai: ButaiJotai.Shosai): string?
+		for _, line in { shosai.fuda or "", shosai.jotai } do
+			if string.find(line, text, 1, true) then
+				return `古い「{text}」`
+			end
+		end
+		return nil
+	end
+end
+
+local function tashikameru(basho: Basho)
+	local count = #basho.dekigoto
+	local all = bit32.lshift(1, count) - 1
+	for mask = 1, all do
+		local butai, jonin, butaiFureta, joninFureta = todoita(basho, mask)
+		local function check(kind: string, shosai: ButaiJotai.Shosai?, list: { Kinshi }?)
+			if not shosai or not list then
+				return
+			end
+			for _, kinshi in list do
+				local problem = kinshi(shosai)
+				if problem then
+					error(
+						`{basho.name}: 出来事 {bangoOf(mask, count)} が届いた{kind}の詳細「{textOf(shosai)}」に{problem}を出した`
+					)
+				end
+			end
+		end
+		if butaiFureta then
+			check("部隊", butaiShosaiOf(butai, jonin), basho.kinshi.butai)
+		end
+		if joninFureta then
+			check("上忍", joninShosaiOf(jonin), basho.kinshi.jonin)
+		end
+	end
+	local butai, jonin = todoita(basho, all)
+	local function expectAto(kind: string, shosai: ButaiJotai.Shosai?, want: Kitai?)
+		if not want then
+			return
+		end
+		if not shosai then
+			error(`{basho.name}: 全部届いた後に{kind}の詳細が無い`)
+		end
+		if shosai.fuda ~= want.fuda or shosai.jotai ~= want.jotai then
+			error(
+				`{basho.name}: 全部届いた後の{kind}の詳細が「{textOf(shosai)}」（期待は [{want.fuda or "札なし"}] {want.jotai}）`
+			)
+		end
+	end
+	expectAto("部隊", butaiShosaiOf(butai, jonin), basho.ato.butai)
+	expectAto("上忍", joninShosaiOf(jonin), basho.ato.jonin)
+end
+
+-- 軍団の様子の Attribute を全部外す（帳簿から外れた部隊、帳簿の無い戦いへの切り替え）
+local GUNDAN_NASHI: Settei = {
+	Gundan = NONE,
+	GundanYobihei = NONE,
+	GundanZanheiryoku = NONE,
+	GundanJotai = NONE,
+	GundanRiyu = NONE,
+	GundanChudan = NONE,
+	GundanSaki = NONE,
+	GundanButai = NONE,
+}
+
+local SAIHEN_MONZEN: Settei = { GundanJotai = "Saihen", GundanSaki = "門前", GundanButai = B_ID }
+
+test(
+	"届く順が前後しても、健在なのに再編中、部隊なしなのに旧部隊の再編中（…）を出さない（再編の完了・陥落による中断・上忍の撃破・再起・同じ ID の作り直し・帳簿の無い戦い・判断の停止・交戦と挑発）",
+	function()
+		local list: { Basho } = {
+			{
+				name = "再編の完了",
+				butai = butaiSettei({
+					Riyu = "Saihen",
+					Mokuhyo = "門前",
+					GundanJotai = "Saihen",
+					GundanSaki = "門前",
+					GundanButai = B_ID,
+				}),
+				jonin = joninSettei(SAIHEN_MONZEN),
+				dekigoto = {
+					-- 差し替えを外す（HoshinService.release）
+					{ saki = "B", atai = { Riyu = "Erabinaoshi", Mokuhyo = NONE } },
+					-- 帳簿の間隔の終わりに健在を書く
+					{ saki = "B", atai = { GundanJotai = "Kenzai", GundanSaki = NONE, GundanYobihei = 0 } },
+					{ saki = "J", atai = { GundanJotai = "Kenzai", GundanSaki = NONE, GundanYobihei = 0 } },
+				},
+				kinshi = { butai = { saihenNashi } },
+				ato = { butai = { fuda = nil, jotai = "待機（選び直し中）" } },
+			},
+			{
+				name = "再編の完了と次の判断",
+				butai = butaiSettei({
+					Riyu = "Saihen",
+					Mokuhyo = "門前",
+					GundanJotai = "Saihen",
+					GundanSaki = "門前",
+					GundanButai = B_ID,
+				}),
+				jonin = joninSettei(SAIHEN_MONZEN),
+				dekigoto = {
+					{ saki = "B", atai = { Riyu = "Erabinaoshi", Mokuhyo = NONE } },
+					{ saki = "B", atai = { GundanJotai = "Kenzai", GundanSaki = NONE, GundanYobihei = 0 } },
+					{ saki = "J", atai = { GundanJotai = "Kenzai", GundanSaki = NONE, GundanYobihei = 0 } },
+					-- 次の判断で実際に動き出す（HoshinService の判断の間隔）
+					{
+						saki = "B",
+						atai = {
+							Jotai = "Shingun",
+							Riyu = "Koryaku",
+							Mokuhyo = "峠のふもと",
+							Ikisaki = "峠のふもと",
+						},
+					},
+				},
+				kinshi = { butai = { saihenNashi } },
+				ato = { butai = { fuda = nil, jotai = "攻略 → 峠のふもと" } },
+			},
+			{
+				name = "陥落による中断（再編先の中の部隊が敗走し、上忍だけが残る）",
+				butai = butaiSettei({
+					Heisu = 10,
+					Riyu = "Saihen",
+					Mokuhyo = "門前",
+					GundanYobihei = 50,
+					GundanJotai = "Saihen",
+					GundanSaki = "門前",
+					GundanButai = B_ID,
+				}),
+				jonin = joninSettei({
+					GundanYobihei = 50,
+					GundanJotai = "Saihen",
+					GundanSaki = "門前",
+					GundanButai = B_ID,
+				}),
+				dekigoto = {
+					-- 陥落の処理の中ですぐ書く（帳簿から外れた部隊と、拠点喪失の再編中断）
+					{ saki = "B", atai = GUNDAN_NASHI },
+					{
+						saki = "J",
+						atai = {
+							GundanJotai = "SaihenChudan",
+							GundanChudan = "Soshitsu",
+							GundanSaki = NONE,
+							GundanButai = NONE,
+						},
+					},
+					-- 敗走で部隊を外す
+					{ saki = "B", kesu = true },
+					-- 上忍が部隊を失ったと知る（JoninService）
+					{ saki = "J", atai = { Butai = NONE, Jotai = "Taiki" } },
+				},
+				kinshi = {
+					butai = { fudaNashi("再編中"), mojiNashi("門前") },
+					jonin = { fudaNashi("再編中"), mojiNashi("門前") },
+				},
+				ato = { jonin = { fuda = "再編中断", jotai = "拠点喪失・選び直し中" } },
+			},
+			{
+				name = "陥落による中断と選び直し",
+				butai = butaiSettei({
+					Heisu = 10,
+					Riyu = "Saihen",
+					Mokuhyo = "門前",
+					GundanYobihei = 50,
+					GundanJotai = "Saihen",
+					GundanSaki = "門前",
+					GundanButai = B_ID,
+				}),
+				jonin = joninSettei({
+					GundanYobihei = 50,
+					GundanJotai = "Saihen",
+					GundanSaki = "門前",
+					GundanButai = B_ID,
+				}),
+				dekigoto = {
+					{ saki = "B", atai = GUNDAN_NASHI },
+					{
+						saki = "J",
+						atai = {
+							GundanJotai = "SaihenChudan",
+							GundanChudan = "Soshitsu",
+							GundanSaki = NONE,
+							GundanButai = NONE,
+						},
+					},
+					{ saki = "B", kesu = true },
+					{ saki = "J", atai = { Butai = NONE, Jotai = "Taiki" } },
+					-- 次の判断で合流先へ歩き出し（HoshinService）、帳簿がそれを再編先にする
+					{ saki = "J", atai = { Jotai = "Gouryu", Riyu = "Gouryu", Ikisaki = "伊賀の本陣" } },
+					{ saki = "J", atai = { GundanSaki = "伊賀の本陣" } },
+				},
+				kinshi = { jonin = { fudaNashi("再編中"), mojiNashi("門前") } },
+				ato = { jonin = { fuda = "再編中断", jotai = "拠点喪失 → 伊賀の本陣" } },
+			},
+			{
+				name = "上忍の撃破（再編中断で率いる部隊ごと向かう間）",
+				butai = butaiSettei({
+					Jotai = "Shingun",
+					Ikisaki = "竹林",
+					Riyu = "SaihenChudan",
+					Mokuhyo = "竹林",
+					GundanJotai = "SaihenChudan",
+					GundanChudan = "Kiken",
+					GundanSaki = "竹林",
+					GundanButai = B_ID,
+				}),
+				jonin = joninSettei({
+					GundanJotai = "SaihenChudan",
+					GundanChudan = "Kiken",
+					GundanSaki = "竹林",
+					GundanButai = B_ID,
+				}),
+				dekigoto = {
+					-- 倒れる（JoninService）。部隊は上忍を失う（ButaiService.loseJonin）
+					{ saki = "J", atai = { Health = 0, Butai = NONE } },
+					{ saki = "B", atai = { Jonin = NONE, Shiki = 35 } },
+					-- 差し替えを外す（HoshinService.release）
+					{ saki = "B", atai = { Riyu = "Erabinaoshi", Mokuhyo = NONE } },
+					-- 撃破の処理の中ですぐ書く
+					{
+						saki = "B",
+						atai = {
+							GundanJotai = "Saikimachi",
+							GundanChudan = NONE,
+							GundanSaki = NONE,
+							GundanButai = NONE,
+						},
+					},
+					{
+						saki = "J",
+						atai = {
+							GundanJotai = "Saikimachi",
+							GundanChudan = NONE,
+							GundanSaki = NONE,
+							GundanButai = NONE,
+						},
+					},
+				},
+				kinshi = { butai = { saihenNashi } },
+				ato = { butai = { fuda = "再起待ち", jotai = "進軍 → 竹林" } },
+			},
+			{
+				name = "再起（撃破の後に残った部隊がいる）",
+				butai = butaiSettei({
+					Jonin = NONE,
+					Jotai = "Shingun",
+					Ikisaki = "崖下",
+					Riyu = "Koryaku",
+					Mokuhyo = "崖下",
+					GundanJotai = "Saikimachi",
+				}),
+				jonin = joninSettei({ Health = 0, Butai = NONE, GundanJotai = "Saikimachi" }),
+				dekigoto = {
+					-- 再起先に戻る（JoninService.saiki）
+					{ saki = "J", atai = { Health = 270, Jotai = "Taiki" } },
+					-- 帳簿の間隔の終わりに再編を書く
+					{
+						saki = "J",
+						atai = { GundanJotai = "Saihen", GundanSaki = "峠のふもと", GundanYobihei = 20 },
+					},
+					{
+						saki = "B",
+						atai = { GundanJotai = "Saihen", GundanSaki = "峠のふもと", GundanYobihei = 20 },
+					},
+					-- 次の判断（再起先を合流先にして防備）
+					{ saki = "J", atai = { Jotai = "Bobi", Riyu = "Bobi", Ikisaki = "峠のふもと" } },
+				},
+				kinshi = {
+					butai = { saihenNashi },
+					jonin = { fudaNashi("再起待ち"), fudaNashi("退場") },
+				},
+				ato = {
+					butai = { fuda = nil, jotai = "攻略 → 崖下" },
+					jonin = { fuda = "再編中", jotai = "再編中（峠のふもと）" },
+				},
+			},
+			{
+				name = "同じ部隊 ID で作り直す（再編中に部隊を失い、同じ再編先で立て直す）",
+				butai = butaiSettei({
+					Heisu = 10,
+					Riyu = "Saihen",
+					Mokuhyo = "門前",
+					GundanYobihei = 40,
+					GundanJotai = "Saihen",
+					GundanSaki = "門前",
+					GundanButai = B_ID,
+				}),
+				jonin = joninSettei({
+					GundanYobihei = 40,
+					GundanJotai = "Saihen",
+					GundanSaki = "門前",
+					GundanButai = B_ID,
+				}),
+				dekigoto = {
+					-- 部隊を外す前にすぐ書く（帳簿は再編のまま、率いる部隊なし）
+					{ saki = "J", atai = { GundanButai = NONE } },
+					-- 兵数 0 で外す
+					{ saki = "B", kesu = true },
+					{ saki = "J", atai = { Butai = NONE, Jotai = "Taiki" } },
+					-- 同じ ID の部隊を作る（作った Instance は、作った処理の中で書いた値と一緒に届く）
+					{
+						saki = "B",
+						tsukuru = true,
+						atai = butaiSettei({
+							Heisu = 5,
+							Riyu = "Saihen",
+							Mokuhyo = "門前",
+							GundanYobihei = 35,
+							GundanJotai = "Saihen",
+							GundanSaki = "門前",
+							GundanButai = B_ID,
+						}),
+					},
+					{ saki = "J", atai = { Butai = B_ID, Jotai = NONE } },
+					{ saki = "J", atai = { GundanYobihei = 35, GundanButai = B_ID } },
+				},
+				kinshi = {
+					butai = { fudaNashi("再起待ち"), mojiNashi("選び直し中") },
+					jonin = { fudaNashi("再起待ち"), fudaNashi("再編中断") },
+				},
+				ato = { butai = { fuda = "再編中", jotai = "再編中（門前）" } },
+			},
+			{
+				name = "帳簿の無い戦いへの切り替え（軍団の様子を外す）",
+				butai = butaiSettei({
+					Riyu = "Saihen",
+					Mokuhyo = "門前",
+					GundanJotai = "Saihen",
+					GundanSaki = "門前",
+					GundanButai = B_ID,
+				}),
+				jonin = joninSettei(SAIHEN_MONZEN),
+				dekigoto = {
+					{ saki = "B", atai = GUNDAN_NASHI },
+					{ saki = "J", atai = GUNDAN_NASHI },
+					{
+						saki = "B",
+						atai = { Jotai = "Shingun", Riyu = "Koryaku", Mokuhyo = "崖下", Ikisaki = "崖下" },
+					},
+				},
+				kinshi = { butai = { saihenNashi } },
+				ato = { butai = { fuda = nil, jotai = "攻略 → 崖下" } },
+			},
+			{
+				name = "判断を止めている間に再編を終える",
+				butai = butaiSettei({
+					Riyu = "Saihen",
+					Mokuhyo = "門前",
+					GundanJotai = "Saihen",
+					GundanSaki = "門前",
+					GundanButai = B_ID,
+				}),
+				jonin = joninSettei(SAIHEN_MONZEN),
+				dekigoto = {
+					-- 差し替えを外し、その場で止める（判断を止めているので停止中）
+					{ saki = "B", atai = { Riyu = "Teishi", Mokuhyo = NONE } },
+					{ saki = "B", atai = { GundanJotai = "Kenzai", GundanSaki = NONE, GundanYobihei = 0 } },
+					{ saki = "J", atai = { GundanJotai = "Kenzai", GundanSaki = NONE, GundanYobihei = 0 } },
+				},
+				kinshi = { butai = { saihenNashi } },
+				ato = { butai = { fuda = nil, jotai = "待機（停止中）" } },
+			},
+			{
+				name = "判断を止めている間の再編中断",
+				butai = butaiSettei({
+					Riyu = "SaihenChudan",
+					GundanJotai = "SaihenChudan",
+					GundanChudan = "Kiken",
+					GundanButai = B_ID,
+				}),
+				jonin = joninSettei({ GundanJotai = "SaihenChudan", GundanChudan = "Kiken", GundanButai = B_ID }),
+				dekigoto = {
+					-- SetHoshinAI false
+					{ saki = "B", atai = { Riyu = "Teishi" } },
+				},
+				kinshi = { butai = { mojiNashi("選び直し中") } },
+				ato = { butai = { fuda = "再編中断", jotai = "待機（停止中）" } },
+			},
+			{
+				name = "交戦中に再編を終える",
+				butai = butaiSettei({
+					Jotai = "Kosen",
+					Kosen = "Teki1",
+					Riyu = "Saihen",
+					Mokuhyo = "門前",
+					GundanJotai = "Saihen",
+					GundanSaki = "門前",
+					GundanButai = B_ID,
+				}),
+				jonin = joninSettei(SAIHEN_MONZEN),
+				dekigoto = {
+					{ saki = "B", atai = { Riyu = "Erabinaoshi", Mokuhyo = NONE } },
+					{ saki = "B", atai = { GundanJotai = "Kenzai", GundanSaki = NONE, GundanYobihei = 0 } },
+					{ saki = "J", atai = { GundanJotai = "Kenzai", GundanSaki = NONE, GundanYobihei = 0 } },
+				},
+				kinshi = { butai = { saihenNashi } },
+				ato = { butai = { fuda = nil, jotai = "交戦 vs 敵の部隊" } },
+			},
+			{
+				name = "挑発に乗った上忍の再編先が陥落する",
+				butai = nil,
+				jonin = joninSettei({
+					Butai = NONE,
+					Jotai = "Chohatsu",
+					Riyu = "Chohatsu",
+					GundanJotai = "Kikan",
+					GundanSaki = "門前",
+				}),
+				dekigoto = {
+					{
+						saki = "J",
+						atai = { GundanJotai = "SaihenChudan", GundanChudan = "Soshitsu", GundanSaki = NONE },
+					},
+				},
+				kinshi = { jonin = { mojiNashi("門前") } },
+				ato = { jonin = { fuda = "再編中断", jotai = "挑発に乗った" } },
+			},
+		}
+		for _, basho in list do
+			tashikameru(basho)
+		end
+	end
+)
+
+test(
+	"Attribute からの読み方は MinimapController と同じ（状態の無い部隊・倒れた上忍は出さず、交戦の相手は表示名か部隊 ID）",
+	function()
+		local butai =
+			butaiSettei({ Jotai = "Kosen", Kosen = "Teki1", KosenHeisu = 30, Heisu = 22, KosenOwari = NOW - 1 })
+		local jonin = joninSettei({})
+		local read =
+			ButaiJotai.shosaiInputOf(B_ID, attributesOf(butai), attributesOf(jonin), nil, NOW) :: ButaiJotai.ShosaiInput
+		expect(read.id).toBe(B_ID)
+		expect(read.name).toBe("試験の上忍3の部隊")
+		expect(read.joninHealth).toBe(540)
+		expect(read.kijun).toBe(30)
+		-- 交戦中は交戦終了の札を出さない
+		expect(read.owari).toBe(false)
+		expect((read.gundan :: ButaiJotai.GundanInput).yobihei).toBe(30)
+		local aite =
+			ButaiJotai.shosaiInputOf(B_ID, attributesOf(butai), nil, attributesOf({ Heisu = 25 }), NOW) :: ButaiJotai.ShosaiInput
+		expect(aite.aite).toBe("Teki1")
+		expect(aite.aiteHeisu).toBe(25)
+		expect(aite.joninHealth).toBe(nil)
+		-- 倒れた上忍に率いられていた部隊は、上忍なしとして読む
+		local fallen = ButaiJotai.shosaiInputOf(
+			B_ID,
+			attributesOf(butai),
+			attributesOf(joninSettei({ Health = 0 })),
+			nil,
+			NOW
+		) :: ButaiJotai.ShosaiInput
+		expect(fallen.joninHealth).toBe(nil)
+		expect(fallen.joninMaxHealth).toBe(nil)
+		expect(ButaiJotai.shosaiInputOf(B_ID, attributesOf(butaiSettei({ Jotai = NONE })), nil, nil, NOW)).toBe(nil)
+		-- 帳簿の無い戦い（Gundan が無い）では軍団の様子を読まない
+		expect(ButaiJotai.gundanInputOf(attributesOf(butaiSettei(GUNDAN_NASHI)))).toBe(nil)
+		local stranded = ButaiJotai.joninShosaiInputOf(
+			J_ID,
+			attributesOf(joninSettei({ Butai = NONE, GundanButai = B_ID }))
+		) :: ButaiJotai.JoninShosaiInput
+		expect(stranded.butai).toBe(nil)
+		expect((stranded.gundan :: ButaiJotai.GundanInput).butai).toBe(B_ID)
+		expect(ButaiJotai.joninShosaiInputOf(J_ID, attributesOf(joninSettei({ Health = 0 })))).toBe(nil)
+	end
+)
+
+test("方針の判断のどの理由にも、詳細の書き方がある", function()
+	local Hoshin = require("./Hoshin")
+	-- 書き方が別にある理由（迎え撃ちは相手、差し替えは進軍のまま、再編・再編中断は軍団の状態で書く）
+	local betsu = { Geigeki = true, Sashikae = true, Saihen = true, SaihenChudan = true }
+	for _, riyu in Hoshin.riyuList do
+		if not betsu[riyu] and ButaiJotai.IDOU[riyu] == nil and ButaiJotai.TAIKI[riyu] == nil then
+			error(`理由 {riyu} の詳細の書き方が無い`)
+		end
+	end
+	expect(ButaiJotai.TAIKI.Erabinaoshi).toBe("選び直し中")
+end)

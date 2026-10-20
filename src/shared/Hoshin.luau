@@ -104,6 +104,7 @@ export type Tsunagari = {
 --   Teishi 判断の停止（窓口の SetHoshinAI false）
 -- - Saihen 再編（軍団の帳簿で、上忍が再編先にとどまって部隊を立て直している。#181）、
 --   SaihenChudan 再編中断（再編先を失ったなどで、上忍が部隊を率いて選び直した拠点へ向かうか、向かえずに待つ。#181）
+-- - Erabinaoshi 選び直し（目的地の差し替えを外した部隊が、次の判断を待っている。再編を終えた直後など。#181。releasedRiyuOf）
 export type Riyu =
 	"Koryaku"
 	| "Geigeki"
@@ -121,6 +122,7 @@ export type Riyu =
 	| "Teishi"
 	| "Saihen"
 	| "SaihenChudan"
+	| "Erabinaoshi"
 
 -- 部隊を失った上忍が待つか動く理由（上忍の Attribute の Riyu。#119）
 -- - Gouryu 合流（防備する拠点へ歩いている）、Bobi 防備（着いた拠点にとどまる）、
@@ -226,8 +228,20 @@ Hoshin.riyuList = {
 	"Teishi",
 	"Saihen",
 	"SaihenChudan",
+	"Erabinaoshi",
 } :: { Riyu }
 Hoshin.joninRiyuList = { "Gouryu", "Bobi", "KeiroNashi", "Kiken", "Chohatsu", "Teishi" } :: { JoninRiyu }
+
+-- 目的地の差し替え（HoshinService の override）を外した部隊の、次の判断までの理由（#181）。hoshin は方針で動く部隊か、
+-- enabled は方針の判断が動いているか。方針で動く部隊は、判断が動いていれば選び直し（Erabinaoshi）、止めていれば停止（Teishi。
+-- 呼ぶ側はその場で止める）。方針で動かさない部隊は理由を外す（nil）。外した差し替えの理由と目指す拠点を残さず、
+-- 次の判断の理由（攻略など）を、実際に動き出す前に先回りして書かない
+function Hoshin.releasedRiyuOf(hoshin: boolean, enabled: boolean): Riyu?
+	if not hoshin then
+		return nil
+	end
+	return if enabled then "Erabinaoshi" else "Teishi"
+end
 
 local function distance(ax: number, az: number, bx: number, bz: number): number
 	local dx, dz = bx - ax, bz - az

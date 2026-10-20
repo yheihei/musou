@@ -1208,7 +1208,9 @@ function Gundan.saikisakiOf(kouho: { Kouho }, gun: Gun.Gun): (string?, Reason?)
 end
 
 -- 帳簿の検査。数が 0 以上の整数か、どの部隊も1つの軍団にだけ属するか、残兵力が開始時の残兵力から損耗の合計を
--- 引いた数か、退場した軍団に兵が残っていないか、種類に合った状態か、率いる部隊が軍団の部隊にあるかを確かめる。
+-- 引いた数か、退場した軍団に兵が残っていないか、種類に合った状態か、率いる部隊が軍団の部隊にあるか、状態と率いる部隊が
+-- 合うか（健在の上忍の軍団は部隊を率い、帰還・帰還不能・再起待ち・退場の軍団は率いない。クライアントは複製した率いる部隊
+-- GundanButai と状態をこの決まりで照らす）を確かめる。
 -- actual（戦場の部隊 ID から引く兵数）を渡すと、帳簿の部隊と戦場の部隊の食い違いも確かめる。問題の文の一覧を返す（並べ替え済み）
 function Gundan.kensa(state: State, actual: { [string]: number }?): { string }
 	local problems: { string } = {}
@@ -1267,6 +1269,16 @@ function Gundan.kensa(state: State, actual: { [string]: number }?): { string }
 			table.insert(
 				problems,
 				`軍団 {id} は {gundan.jotai} なのに部隊 {led} を率いている（率いる部隊のある再編先の見直しは再編中断）`
+			)
+		elseif led and (gundan.jotai == "Saikimachi" or gundan.jotai == "Taijo") then
+			table.insert(
+				problems,
+				`軍団 {id} は {gundan.jotai} なのに部隊 {led} を率いている（上忍の撃破で率いる部隊を外す）`
+			)
+		elseif not led and gundan.kind == "Jonin" and gundan.jotai == "Kenzai" then
+			table.insert(
+				problems,
+				`上忍の軍団 {id} は健在なのに部隊を率いていない（率いる部隊を失ったら帰還）`
 			)
 		end
 		if (gundan.jotai == "SaihenChudan") ~= (gundan.chudan ~= nil) then

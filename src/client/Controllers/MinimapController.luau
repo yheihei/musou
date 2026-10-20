@@ -10,8 +10,8 @@
 -- | 兵站線とつながり | ReplicatedStorage.Tsunagari のつながりごと | KyotenA・KyotenB・Heitansen・BlockedMikatagun・BlockedTekigun・KeiyutenCount・Keiyuten1… |
 -- | 拠点と本陣 | ReplicatedStorage.Kyoten の拠点ごと | Gun・Honjin・Position・Size・Koritsu・NeverIsolated |
 -- | 部隊 | ReplicatedStorage.Butai の部隊ごと | Gun・Position・Kosen・Fukuhei・Jotai・Muki・Kusen |
--- | 部隊の詳細 | ReplicatedStorage.Butai の見ている味方部隊と交戦の相手 | DisplayName・Jotai・Junban・Ikisaki・Geigeki・Heisu・KosenHeisu・Kusen・KosenOwari・Shiki・Jonin・Riyu・Mokuhyo・Gundan・GundanYobihei・GundanJotai・GundanRiyu・GundanChudan・GundanSaki |
--- | 部隊を失った上忍の詳細 | ReplicatedStorage.Jonin の見ている上忍 | DisplayName・Jotai・Riyu・Ikisaki・Health・MaxHealth・Gundan・GundanYobihei・GundanJotai・GundanRiyu・GundanChudan・GundanSaki |
+-- | 部隊の詳細 | ReplicatedStorage.Butai の見ている味方部隊と交戦の相手 | DisplayName・Jotai・Junban・Ikisaki・Geigeki・Heisu・KosenHeisu・Kusen・KosenOwari・Shiki・Jonin・Riyu・Mokuhyo・Gundan・GundanYobihei・GundanJotai・GundanRiyu・GundanChudan・GundanSaki・GundanButai |
+-- | 部隊を失った上忍の詳細 | ReplicatedStorage.Jonin の見ている上忍 | DisplayName・Butai・Jotai・Riyu・Ikisaki・Health・MaxHealth・Gundan・GundanYobihei・GundanJotai・GundanRiyu・GundanChudan・GundanSaki・GundanButai |
 -- | 詳細の見出しの所在 | ReplicatedStorage.Kyoten の拠点ごと | DisplayName・Position・Size・Yaw |
 -- | 上忍と首領 | ReplicatedStorage.Jonin のキャラクターごと | Gun・Position・Shuryo・Health・MaxHealth・Butai |
 --
@@ -50,7 +50,9 @@
 --   軍団の状態（帰還・帰還不能・再編中・防備・再編中断・再起待ち・退場）を名前の行の札に、苦戦（赤）と交戦終了（灰色）と別の色
 --   （鋼の青）で出す。上忍の率いない部隊には上忍の状態（再起待ち・退場）の札だけを出し、上忍と上忍が率いる部隊の2行目は、
 --   再編中・再編中断の実際の状態（再編先、中断の理由と選び直した先か待つ理由）で書く（ButaiJotai.shosaiOf。Gundan の Attribute が
---   無い戦いでは今までどおり）。画面上部の両軍の総兵力とは別の行と言葉で読み分ける
+--   無い戦いでは今までどおり）。画面上部の両軍の総兵力とは別の行と言葉で読み分ける。Attribute の届く順が前後して、軍団が率いる
+--   部隊（GundanButai）と部隊・上忍のつながり、部隊の理由と軍団の状態が食い違う間は、軍団の状態を札にも2行目にも出さない
+--   （Attribute からの読み方と照らし方は ButaiJotai.shosaiInputOf・joninShosaiInputOf）
 -- - ミニマップと詳細は、#182 の共通の意匠の薄い金属の縁（HudIsho.fuchi）と同じ地の色・丸みで、同じ縦の系統にそろえる
 -- - タッチの配置では、詳細をミニマップの左の秘計の知らせの並びの下に、読める大きさで出す（Ui.touchLayout の placement の
 --   butaiShosai と butaiShosaiScale）。ボタンや台詞と重なる画面（TouchLayout が置けないとした画面）では出さない
@@ -845,12 +847,6 @@ local function stringOf(instance: Instance, name: string): string?
 	return if type(value) == "string" then value else nil
 end
 
--- 数の Attribute。無いか数でなければ nil
-local function numberOf(instance: Instance, name: string): number?
-	local value = instance:GetAttribute(name)
-	return if type(value) == "number" then value else nil
-end
-
 -- ReplicatedStorage の下のフォルダの、name の子。無ければ nil
 local function configOf(folderName: string, name: string?): Instance?
 	local folder = ReplicatedStorage:FindFirstChild(folderName)
@@ -879,19 +875,14 @@ local function shozaiKyotenOf(): { Minimap.ShozaiKyoten }
 	return list
 end
 
--- 部隊か上忍の Configuration から、属する軍団の様子を読む（帳簿が有効な戦闘で、Gundan と GundanYobihei があるときだけ）
-local function gundanOf(config: Instance): ButaiJotai.GundanInput?
-	local yobihei = numberOf(config, "GundanYobihei")
-	if stringOf(config, "Gundan") == nil or yobihei == nil then
+-- Configuration の Attribute を名前で引く関数（ButaiJotai が詳細の様子を読む）。Configuration が無ければ nil
+local function attributesOf(config: Instance?): ButaiJotai.Attributes?
+	if not config then
 		return nil
 	end
-	return {
-		yobihei = yobihei,
-		jotai = stringOf(config, "GundanJotai"),
-		riyu = stringOf(config, "GundanRiyu"),
-		chudan = stringOf(config, "GundanChudan"),
-		saki = stringOf(config, "GundanSaki"),
-	}
+	return function(name: string): any
+		return config:GetAttribute(name)
+	end
 end
 
 -- 見出しの文。「◆ 注目中」に、見ている対象の所在（拠点の名前か、近く・間）を添える
@@ -926,20 +917,13 @@ end
 local function drawJoninShosai(id: string)
 	local shosai = gui.shosai
 	local config = configOf(JONIN_FOLDER, id)
-	local health = if config then numberOf(config, "Health") else nil
-	if not config or not shosaiPlaceable or health == nil or health <= 0 then
+	local attributes = attributesOf(config)
+	local input = if config and attributes then ButaiJotai.joninShosaiInputOf(config.Name, attributes) else nil
+	if not config or not input or not shosaiPlaceable then
 		shosai.panel.Visible = false
 		return
 	end
-	local text = ButaiJotai.joninShosaiOf({
-		name = stringOf(config, "DisplayName") or config.Name,
-		jotai = stringOf(config, "Jotai"),
-		riyu = stringOf(config, "Riyu"),
-		ikisaki = stringOf(config, "Ikisaki"),
-		health = health,
-		maxHealth = numberOf(config, "MaxHealth") or health,
-		gundan = gundanOf(config),
-	})
+	local text = ButaiJotai.joninShosaiOf(input)
 	local position = config:GetAttribute("Position")
 	writeShosai(text, text.taiki == true, false, if typeof(position) == "Vector2" then position else nil)
 end
@@ -953,38 +937,28 @@ local function drawShosai(chumoku: string?)
 		return
 	end
 	local config = configOf(BUTAI_FOLDER, chumoku)
-	local jotai = if config then config:GetAttribute("Jotai") else nil
-	if not config or not shosaiPlaceable or not table.find(ButaiJotai.jotaiList, jotai) then
+	local attributes = attributesOf(config)
+	local input = if config and attributes
+		then ButaiJotai.shosaiInputOf(
+			config.Name,
+			attributes,
+			attributesOf(configOf(JONIN_FOLDER, stringOf(config, "Jonin"))),
+			attributesOf(configOf(BUTAI_FOLDER, stringOf(config, "Kosen"))),
+			workspace:GetServerTimeNow()
+		)
+		else nil
+	if not config or not input or not shosaiPlaceable then
 		shosai.panel.Visible = false
 		return
 	end
-	local current = jotai :: ButaiJotai.Jotai
-	local aite = configOf(BUTAI_FOLDER, stringOf(config, "Kosen"))
-	local jonin = configOf(JONIN_FOLDER, stringOf(config, "Jonin"))
-	local joninHealth = if jonin then numberOf(jonin, "Health") else nil
-	local living = joninHealth ~= nil and joninHealth > 0
-	local text = ButaiJotai.shosaiOf({
-		name = stringOf(config, "DisplayName") or config.Name,
-		jotai = current,
-		junban = config:GetAttribute("Junban") == true,
-		fukuhei = config:GetAttribute("Fukuhei") == true,
-		ikisaki = stringOf(config, "Ikisaki"),
-		geigeki = config:GetAttribute("Geigeki") == true,
-		aite = if aite then stringOf(aite, "DisplayName") or aite.Name else nil,
-		aiteHeisu = if aite then numberOf(aite, "Heisu") else nil,
-		heisu = numberOf(config, "Heisu") or 0,
-		kijun = numberOf(config, "KosenHeisu"),
-		kusen = config:GetAttribute("Kusen") == true,
-		owari = ButaiJotai.isOwari(current, numberOf(config, "KosenOwari"), workspace:GetServerTimeNow()),
-		shiki = numberOf(config, "Shiki") or 0,
-		joninHealth = if living then joninHealth else nil,
-		joninMaxHealth = if living and jonin then numberOf(jonin, "MaxHealth") else nil,
-		riyu = stringOf(config, "Riyu"),
-		mokuhyo = stringOf(config, "Mokuhyo"),
-		gundan = gundanOf(config),
-	})
+	local text = ButaiJotai.shosaiOf(input)
 	local position = config:GetAttribute("Position")
-	writeShosai(text, current == "Taiki", current == "Kosen", if typeof(position) == "Vector2" then position else nil)
+	writeShosai(
+		text,
+		input.jotai == "Taiki",
+		input.jotai == "Kosen",
+		if typeof(position) == "Vector2" then position else nil
+	)
 end
 
 -- 見ている対象の位置（部隊か、部隊を失った上忍の Position）。いなければ nil

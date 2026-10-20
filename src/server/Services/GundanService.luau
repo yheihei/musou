@@ -24,7 +24,8 @@
 --     本陣に一番近いもの、無ければ安全な本陣）に体力を上限の SaikiHealth で戻す（JoninService.saiki）
 --   - 記録（陥落した拠点で守備を作れない時間・予備兵なしの再起待ちの時間・予備兵 0 で補充か再編ができない時間・再起待ちの時間・
 --     再編中断の回数・選んだ再編先と着いた時刻）を進め、複製する
--- - 部隊を外す前に、外す前の兵数で douki してから removeButai（伏兵の期限は返却、ほかは敗走）
+-- - 部隊を外す前に、外す前の兵数で douki してから removeButai（伏兵の期限は返却、ほかは敗走）。その部隊 ID の方針の
+--   差し替え・判断・着いた拠点を捨てる（HoshinService.forgetButai。同じ部隊 ID で作り直す再編の部隊に残さない）
 -- - 拠点の補充と守備の部隊を作る量を帳簿で決める（予備兵 0 なら補充しない。取った側には守備の軍団が無いので作らない）
 -- - 拠点の陥落で kanraku（範囲の中の部隊の敗走と、守備の軍団の予備兵の陥落。まとめて減った量を記録する）
 -- - 伏兵は出所の軍団の予備兵から出す（プレイヤーは首領の軍団。0 兵なら不発 NoYobihei で、使用回数を消費しない。
@@ -36,8 +37,12 @@
 --     差はクライアントが Gundan.saOf と同じ式（味方軍 − 敵軍）で求める
 --   - 部隊（ReplicatedStorage.Butai）と上忍・首領（ReplicatedStorage.Jonin）の Configuration の Gundan（軍団 ID）・
 --     GundanYobihei（予備兵）・GundanZanheiryoku（残兵力）・GundanJotai（状態）・GundanRiyu（理由。無ければ nil）・
---     GundanChudan（再編中断の理由。無ければ nil）・GundanSaki（再編先の拠点の名前。無ければ nil）。
---     帳簿に無い部隊（窓口の AddButai など）には付けない
+--     GundanChudan（再編中断の理由。無ければ nil）・GundanSaki（再編先の拠点の名前。無ければ nil）・
+--     GundanButai（上忍が率いる部隊 ID。率いていなければ nil。最後に書く）。帳簿に無い部隊（窓口の AddButai など）には付けない
+--   - クライアント（ButaiJotai）は GundanButai を、部隊の Jonin・上忍の Butai と体力・部隊の Riyu と照らし、届く順が前後して
+--     食い違っている間は軍団の状態を札にも2行目にも出さない（再編を終えた後の「再編中」、部隊を失った後の古い再編先を出さない）
+--   - 部隊を進める間隔の終わりに全部を書き直すほか、軍団の状態を変える間隔の外の出来事（部隊を外す・陥落・上忍の撃破・
+--     窓口の GundanSonmoYobihei）の処理の中でもすぐ書き直す（次の間隔まで古い状態を残さない）
 -- - 窓口の DumpGundan・LogGundan・GundanSaikiNow・GundanSonmoYobihei（確認用）
 
 local HttpService = game:GetService("HttpService")
@@ -81,6 +86,7 @@ local ATTRIBUTES = {
 	"GundanRiyu",
 	"GundanChudan",
 	"GundanSaki",
+	"GundanButai",
 }
 
 -- 帳簿と戦場の食い違い（douki の問題）を窓口に残す件数
@@ -117,6 +123,76 @@ local function addMondai(message: string)
 	log(`問題: {message}`)
 end
 
+-- 部隊か上忍の Configuration に、属する軍団の様子を書く（軍団が無ければ外す）
+local function setGundanAttributes(instance: Instance, gundan: Gundan.Gundan?)
+	instance:SetAttribute("Gundan", if gundan then gundan.id else nil)
+	instance:SetAttribute("GundanYobihei", if gundan then gundan.yobihei else nil)
+	instance:SetAttribute("GundanZanheiryoku", if gundan then Gundan.zanheiryokuOf(gundan) else nil)
+	instance:SetAttribute("GundanJotai", if gundan then gundan.jotai else nil)
+	instance:SetAttribute("GundanRiyu", if gundan then gundan.reason else nil)
+	instance:SetAttribute("GundanChudan", if gundan then gundan.chudan else nil)
+	local saki = if gundan then gundan.saihensaki else nil
+	instance:SetAttribute("GundanSaki", if saki then kyotenNames[saki] or saki else nil)
+	-- 率いる部隊は最後に書く（クライアントが部隊と上忍のつながりと照らす。1つの Instance の変更は書いた順に届く）
+	instance:SetAttribute("GundanButai", if gundan then gundan.butai else nil)
+end
+
+-- フォルダの下の Configuration の、軍団の Attribute を外す
+local function clearAttributesIn(folderName: string)
+	local container = ReplicatedStorage:FindFirstChild(folderName)
+	if not container then
+		return
+	end
+	for _, child in container:GetChildren() do
+		for _, name in ATTRIBUTES do
+			child:SetAttribute(name, nil)
+		end
+	end
+end
+
+-- 総兵力と、部隊と上忍の軍団の様子を複製する
+local function publish(current: Gundan.State)
+	workspace:SetAttribute(GundanService.SHIKEN_ATTRIBUTE, true)
+	for _, gun in Gun.list do
+		workspace:SetAttribute(GundanService.SOHEIRYOKU_ATTRIBUTES[gun], Gundan.soheiryokuOf(current, gun))
+	end
+	local butaiFolder = ReplicatedStorage:FindFirstChild(ButaiService.FOLDER)
+	if butaiFolder then
+		for _, child in butaiFolder:GetChildren() do
+			setGundanAttributes(child, Gundan.ofButai(current, child.Name))
+		end
+	end
+	local joninFolder = ReplicatedStorage:FindFirstChild(JoninService.FOLDER)
+	if joninFolder then
+		for _, child in joninFolder:GetChildren() do
+			setGundanAttributes(child, Gundan.ofJonin(current, child.Name))
+		end
+	end
+	published = true
+end
+
+-- 部隊を進める間隔の外の出来事で軍団の状態が変わったら、戦闘のフェーズの間はすぐ書き直す
+local function publishNow()
+	local current = state
+	if current and StageService.getPhase() == "Battle" then
+		publish(current)
+	end
+end
+
+-- 複製した Attribute を外す
+local function unpublish()
+	if not published then
+		return
+	end
+	published = false
+	workspace:SetAttribute(GundanService.SHIKEN_ATTRIBUTE, nil)
+	for _, gun in Gun.list do
+		workspace:SetAttribute(GundanService.SOHEIRYOKU_ATTRIBUTES[gun], nil)
+	end
+	clearAttributesIn(ButaiService.FOLDER)
+	clearAttributesIn(JoninService.FOLDER)
+end
+
 -- 部隊の兵数を帳簿に合わせる。帳簿に無い部隊は合わせない
 local function sync(current: Gundan.State, butai: Butai.Butai)
 	if not Gundan.ofButai(current, butai.id) then
@@ -136,9 +212,9 @@ local function onRemoving(butai: Butai.Butai, mode: ButaiService.RemoveMode)
 	if not current then
 		return
 	end
-	-- 再編と再編中断で差し替えていた目的地を残さない（同じ部隊 ID で作り直す再編の部隊に、古い差し替えを効かせない。
-	-- 陥落の敗走で先に帳簿から外した部隊も）
-	HoshinService.release(butai.id)
+	-- 再編と再編中断で差し替えていた目的地と、方針の判断・着いた拠点を残さない（同じ部隊 ID で作り直す再編の部隊に、
+	-- 古い差し替えや前の部隊の判断を効かせない。陥落の敗走で先に帳簿から外した部隊も）
+	HoshinService.forgetButai(butai.id)
 	local gundan = Gundan.ofButai(current, butai.id)
 	if not gundan then
 		return
@@ -148,6 +224,8 @@ local function onRemoving(butai: Butai.Butai, mode: ButaiService.RemoveMode)
 	log(
 		`部隊 {butai.id} を外した（{if mode == "Henkyaku" then "返却" else "敗走"} {rest}）。軍団 {gundan.id} は {gundan.jotai}`
 	)
+	-- 上忍が部隊を失ったことを、次の間隔を待たずに上忍の軍団の様子へ書く
+	publishNow()
 end
 
 -- 補充を求められた軍団の結果を記録に渡す。予備兵が 0 で出せなければ時刻を残し（記録の「予備兵 0 で補充できない秒数」）、
@@ -257,6 +335,8 @@ local function onKanraku(kyotenId: string, previous: Gun.Gun, haisoButai: { stri
 			onChudan(gundan, kyotenId, "Soshitsu")
 		end
 	end
+	-- 拠点喪失の再編中断を、上忍が部隊を失ったと知らせる前に書く（古い再編先を「再編中（…）」と残さない）
+	publishNow()
 end
 
 -- 伏兵部隊の兵数（FukuheiService.setHeisuProvider）。プレイヤーが使ったら首領の軍団、上忍か首領が使ったらその軍団から
@@ -288,7 +368,8 @@ local function onDefeated(id: string, _attacker: Player?)
 	local led = gundan.butai
 	local jotai, counted = Gundan.gekiha(current, gundan.id, os.clock())
 	if led then
-		-- 再編の間に再編先にとどめていた部隊は、上忍なしで方針に戻す（とどめていなければ何もしない）
+		-- 再編の間に再編先にとどめていた部隊と、再編中断で向かわせていた部隊は、上忍なしで方針に戻す（とどめていなければ
+		-- 何もしない。理由は次の判断まで選び直しにして、再編・再編中断を残さない）
 		HoshinService.release(led)
 	end
 	log(
@@ -296,6 +377,7 @@ local function onDefeated(id: string, _attacker: Player?)
 			then `（{gundan.reason}）`
 			else ""}{if counted then "" else "（重ねての知らせ。数えない）"}`
 	)
+	publishNow()
 end
 
 -- 再起先を選ぶときの、軍 gun から見た拠点の中身
@@ -392,7 +474,7 @@ local function stepSaihen(current: Gundan.State, gundan: Gundan.Gundan, jonin: J
 	end
 	local after = gundan.butai
 	if gundan.jotai == "Kenzai" and after then
-		-- 再編を終えたら方針に戻す
+		-- 再編を終えたら方針に戻す（次の判断までの理由は選び直し。同じ間隔の終わりに健在を書く）
 		HoshinService.release(after)
 		log(`上忍 {jonin.id} の再編を終えた（部隊 {after}、予備兵 {gundan.yobihei}）`)
 	end
@@ -586,65 +668,6 @@ local function ownersOf(): { [string]: Gun.Gun }
 		owners[kyoten.id] = kyoten.gun
 	end
 	return owners
-end
-
-local function setGundanAttributes(instance: Instance, gundan: Gundan.Gundan?)
-	instance:SetAttribute("Gundan", if gundan then gundan.id else nil)
-	instance:SetAttribute("GundanYobihei", if gundan then gundan.yobihei else nil)
-	instance:SetAttribute("GundanZanheiryoku", if gundan then Gundan.zanheiryokuOf(gundan) else nil)
-	instance:SetAttribute("GundanJotai", if gundan then gundan.jotai else nil)
-	instance:SetAttribute("GundanRiyu", if gundan then gundan.reason else nil)
-	instance:SetAttribute("GundanChudan", if gundan then gundan.chudan else nil)
-	local saki = if gundan then gundan.saihensaki else nil
-	instance:SetAttribute("GundanSaki", if saki then kyotenNames[saki] or saki else nil)
-end
-
--- フォルダの下の Configuration の、軍団の Attribute を外す
-local function clearAttributesIn(folderName: string)
-	local container = ReplicatedStorage:FindFirstChild(folderName)
-	if not container then
-		return
-	end
-	for _, child in container:GetChildren() do
-		for _, name in ATTRIBUTES do
-			child:SetAttribute(name, nil)
-		end
-	end
-end
-
--- 総兵力と、部隊と上忍の軍団の様子を複製する
-local function publish(current: Gundan.State)
-	workspace:SetAttribute(GundanService.SHIKEN_ATTRIBUTE, true)
-	for _, gun in Gun.list do
-		workspace:SetAttribute(GundanService.SOHEIRYOKU_ATTRIBUTES[gun], Gundan.soheiryokuOf(current, gun))
-	end
-	local butaiFolder = ReplicatedStorage:FindFirstChild(ButaiService.FOLDER)
-	if butaiFolder then
-		for _, child in butaiFolder:GetChildren() do
-			setGundanAttributes(child, Gundan.ofButai(current, child.Name))
-		end
-	end
-	local joninFolder = ReplicatedStorage:FindFirstChild(JoninService.FOLDER)
-	if joninFolder then
-		for _, child in joninFolder:GetChildren() do
-			setGundanAttributes(child, Gundan.ofJonin(current, child.Name))
-		end
-	end
-	published = true
-end
-
--- 複製した Attribute を外す
-local function unpublish()
-	if not published then
-		return
-	end
-	published = false
-	workspace:SetAttribute(GundanService.SHIKEN_ATTRIBUTE, nil)
-	for _, gun in Gun.list do
-		workspace:SetAttribute(GundanService.SOHEIRYOKU_ATTRIBUTES[gun], nil)
-	end
-	clearAttributesIn(ButaiService.FOLDER)
-	clearAttributesIn(JoninService.FOLDER)
 end
 
 -- ほかのサービスに渡した関数を外す（今までどおりの動きに戻す）
@@ -897,6 +920,7 @@ local function registerDebugCommands()
 				return `{tostring(id)} は帳簿の軍団にない`
 			end
 			local lost = Gundan.sonmoYobihei(current, gundan.id, amount)
+			publishNow()
 			return `軍団 {gundan.id} の予備兵を {lost} 減らした（予備兵 {gundan.yobihei}、残兵力 {Gundan.zanheiryokuOf(
 				gundan
 			)}、状態 {gundan.jotai}）`

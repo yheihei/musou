@@ -19,7 +19,10 @@
 -- - 窓口の SetHoshinAI で判断を止められる（確認用）。止めると方針で動く部隊はその場で止まる。
 --   方針で動く部隊を窓口で動かすときは OverrideMokutekichi を使う（MoveButai は次の判断で目的地が戻る）
 -- - 判断の理由（Hoshin.luau の Riyu）を ButaiService.setRiyu で部隊の Attribute の Riyu に渡す（#102・#119）。
---   差し替えている部隊は Sashikae（軍団の帳簿の再編は Saihen、再編中断は SaihenChudan）、判断を止めている間は Teishi
+--   差し替えている部隊は Sashikae（軍団の帳簿の再編は Saihen、再編中断は SaihenChudan。再編中断で判断を止めている間は Teishi）、
+--   判断を止めている間は Teishi。差し替えを外したら（release）、次の判断までは選び直し（Erabinaoshi。判断を止めていれば
+--   その場で止めて Teishi、方針で動かさない部隊は無し。Hoshin.releasedRiyuOf）にして、外した差し替えの理由と目指す拠点を残さない
+--   （次の判断の理由は、その判断で実際に動かすときに書く）
 -- - 孤立と撤退（#102）。判断に、拠点が本陣か・守備の兵数、部隊の兵数・一つ前に着いた拠点（本陣攻めの後方。部隊の最後に着いた
 --   拠点が変わるたびに覚える）・前の判断を渡す。撤退か突破で動く部隊は、離れる拠点の中か後ろの相手との交戦と順番待ちから
 --   離す（ButaiService.ridatsu。Config.luau の Hoshin 節の RidatsuTime）
@@ -29,7 +32,8 @@
 --   再編中断で上忍が部隊を率いていれば、部隊を失った上忍の合流先と同じ選び方（Hoshin.decideJonin を部隊の今の位置から）で
 --   選んだ拠点へ、同じ間隔で判断し直しながら道の次の拠点ずつ向かわせる（overrideGouryu。理由は SaihenChudan）。
 --   部隊を失った上忍の再編中断では、前の合流先の判断を捨てて選び直させる（forgetJonin。着いた後に危険になってもとどまる
---   決まりで、危険が続いた再編先に残らないように）
+--   決まりで、危険が続いた再編先に残らないように）。帳簿が部隊を外すときは、その部隊 ID の差し替え・判断・着いた拠点を
+--   捨てる（forgetButai。同じ部隊 ID で作り直す再編の部隊に、前の部隊の判断や本陣攻めの後方を引き継がせない）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -440,7 +444,8 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 	end
 end
 
--- 判断を止めている間（窓口の SetHoshinAI false）に、後から部隊を失った上忍と、期限の過ぎた差し替えの理由を Teishi にする
+-- 判断を止めている間（窓口の SetHoshinAI false）に、後から部隊を失った上忍と、期限の過ぎた差し替えと、再編中断で選び直す
+-- 部隊（overrideGouryu）の理由を Teishi にする
 local function markTeishi(now: number)
 	for _, jonin in JoninService.list() do
 		if JoninService.isStranded(jonin.id) and not JoninService.isOverridden(jonin.id) then
@@ -449,6 +454,11 @@ local function markTeishi(now: number)
 		end
 	end
 	for id, override in overrides do
+		if override.gouryu then
+			-- 再編中断で選び直す部隊も、判断を止めている間は選び直さない
+			ButaiService.setRiyu(id, "Teishi")
+			continue
+		end
 		local untilTime = override.untilTime
 		if untilTime and now >= untilTime then
 			overrides[id] = nil
@@ -550,7 +560,8 @@ function HoshinService.overrideGouryu(butaiId: string, riyu: string?): boolean
 	overrides[butaiId] = { kyoten = nil, position = nil, untilTime = nil, riyu = riyu, gouryu = true }
 	gouryuDecisions[butaiId] = nil
 	decisions[butaiId] = nil
-	ButaiService.setRiyu(butaiId, riyu or "Sashikae", nil)
+	-- 判断を止めている間は選び直さないので、停止中と書く（再開した次の判断で riyu に戻す）
+	ButaiService.setRiyu(butaiId, if enabled then riyu or "Sashikae" else "Teishi", nil)
 	return true
 end
 
@@ -566,14 +577,32 @@ function HoshinService.overridePosition(butaiId: string, position: Butai.Point, 
 	return true
 end
 
--- 差し替えた目的地を外し、次の判断から方針に戻す。差し替えていなければ false
+-- 差し替えた目的地を外し、次の判断から方針に戻す。前の判断は引き継がない。次の判断までの理由は Hoshin.releasedRiyuOf
+-- （方針で動く部隊は選び直し、判断を止めていればその場で止めて停止中、方針で動かさない部隊は無し）で、外した差し替えの
+-- 理由（再編・再編中断など）と目指す拠点を残さない。差し替えていなければ何もせず false
 function HoshinService.release(butaiId: string): boolean
 	gouryuDecisions[butaiId] = nil
 	if not overrides[butaiId] then
 		return false
 	end
 	overrides[butaiId] = nil
+	decisions[butaiId] = nil
+	local riyu = Hoshin.releasedRiyuOf(entries[butaiId] ~= nil, enabled)
+	if riyu == "Teishi" then
+		ButaiService.setMokutekichi(butaiId, nil)
+	end
+	ButaiService.setRiyu(butaiId, riyu, nil)
 	return true
+end
+
+-- 外す部隊 ID の差し替え・判断・最後に着いた拠点と一つ前に着いた拠点を捨てる（軍団の帳簿が部隊を外す前に呼ぶ。#181）。
+-- 方針と担当の拠点（entries）は残す（同じ部隊 ID で作り直す再編の部隊が inheritHoshin で継ぐ）。理由は書かない（部隊は消える）
+function HoshinService.forgetButai(butaiId: string)
+	overrides[butaiId] = nil
+	gouryuDecisions[butaiId] = nil
+	decisions[butaiId] = nil
+	lastKyotenOf[butaiId] = nil
+	prevKyotenOf[butaiId] = nil
 end
 
 local function clear()
@@ -732,7 +761,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetHoshinAI",
 		"<true|false>",
-		"方針の判断を止めるか、再開するかを切り替える。止めると方針で動く部隊はその場で止まる（目的地を差し替えた部隊は除く。確認用）",
+		"方針の判断を止めるか、再開するかを切り替える。止めると方針で動く部隊はその場で止まる（目的地を差し替えた部隊は除く。"
+			.. "再編中断で選び直す部隊は選び直さず、理由を Teishi にする。確認用）",
 		function(value)
 			enabled = value == true or value == "true"
 			if enabled then
@@ -740,12 +770,16 @@ local function registerDebugCommands()
 			end
 			local stopped = 0
 			for _, butai in ButaiService.list() do
-				if entries[butai.id] and not overrides[butai.id] then
+				local override = overrides[butai.id]
+				if entries[butai.id] and not override then
 					ButaiService.setRiyu(butai.id, "Teishi")
 					if butai.mokutekichi then
 						ButaiService.setMokutekichi(butai.id, nil)
 						stopped += 1
 					end
+				elseif override and override.gouryu then
+					-- 再編中断で選び直す部隊は、判断を止めている間は選び直さないので停止中と書く（#181）
+					ButaiService.setRiyu(butai.id, "Teishi")
 				end
 			end
 			-- 部隊を失った上忍も、歩くのを止める（誘い出されている上忍は除く）

@@ -1460,3 +1460,21 @@ test("理由の一覧は重ならない", function()
 		joninSeen[riyu] = true
 	end
 end)
+
+test(
+	"目的地の差し替えを外した部隊は、次の判断まで選び直し（判断を止めていれば停止）。方針で動かさない部隊は理由を外す",
+	function()
+		expect(Hoshin.releasedRiyuOf(true, true)).toBe("Erabinaoshi")
+		expect(Hoshin.releasedRiyuOf(true, false)).toBe("Teishi")
+		expect(Hoshin.releasedRiyuOf(false, true)).toBe(nil)
+		expect(Hoshin.releasedRiyuOf(false, false)).toBe(nil)
+		-- 選び直しは理由の一覧にあり、再編・再編中断（外した差し替えの理由）を残さない
+		expect(table.find(Hoshin.riyuList, "Erabinaoshi") ~= nil).toBe(true)
+		for _, hoshin in { true, false } do
+			for _, enabled in { true, false } do
+				local riyu = Hoshin.releasedRiyuOf(hoshin, enabled)
+				expect(riyu ~= "Saihen" and riyu ~= "SaihenChudan" and riyu ~= "Sashikae").toBe(true)
+			end
+		end
+	end
+)

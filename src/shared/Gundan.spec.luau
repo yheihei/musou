@@ -1605,6 +1605,31 @@ test(
 )
 
 test(
+	"検査は、健在なのに部隊を率いていない上忍の軍団と、再起待ち・退場なのに部隊を率いている軍団を返す（表示はこの決まりで照らす）",
+	function()
+		local state = newState()
+		local gundan = getOf(state, "MJonin")
+		expectKensaOk(state)
+		gundan.butai = nil
+		expect(#Gundan.kensa(state)).toBe(1)
+		gundan.butai = "MJonin"
+		gundan.jotai = "Saikimachi"
+		expect(#Gundan.kensa(state)).toBe(1)
+		gundan.jotai = "Taijo"
+		expect(#Gundan.kensa(state) >= 1).toBe(true)
+		-- 撃破は率いる部隊を外す（残った部隊は上忍なしで軍団の部隊のまま）
+		gundan.jotai = "Kenzai"
+		expect(Gundan.gekiha(state, "MJonin", 0)).toBe("Saikimachi")
+		expect(gundan.butai).toBe(nil)
+		expect(gundan.heisu.MJonin).toBe(30)
+		expectKensaOk(state)
+		-- 首領と守備の軍団は、部隊を率いない健在のまま
+		expect(getOf(state, "MShuryo").butai).toBe(nil)
+		expect(getOf(state, "ShubiMKyoten").jotai).toBe("Kenzai")
+	end
+)
+
+test(
 	"予備兵 0 で補充か再編ができなかった秒数は、補充を求められて予備兵が 0 だった軍団と、予備兵の無い防備の上忍の軍団で数える",
 	function()
 		local state = newState()

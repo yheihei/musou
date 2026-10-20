@@ -30,6 +30,17 @@
 --   再編中断なら「{中断の理由} → {選び直した先}」か、向かえる先が無ければ「{中断の理由}・{待つ理由}」と、内部の差し替えの語でなく
 --   実際の状態で書く（交戦・交戦の順番待ち・挑発・停止中を先に出す）。画面上部の両軍の総兵力とは別の行と言葉で読み分ける。
 --   苦戦と交戦終了の札があれば、そちらを先に出す。帳簿の無い戦いでは今までどおり
+-- - 軍団の様子は、別々のサービスが別々の Configuration に書くので、届く順が前後する（#181 の 10/21 の PM判断）。
+--   次が食い違っている間は、軍団の状態を札にも2行目にも使わない（兵数の行の予備兵は残す）
+--   - 部隊: 倒れていない上忍に率いられているか（部隊の Jonin と上忍の体力）と、軍団が率いる部隊（GundanButai）がこの部隊か。
+--     上忍が率いる部隊の理由（Riyu）と軍団の状態（再編中は Saihen、再編中断は SaihenChudan か停止中の Teishi。交戦の順番待ちの
+--     Junban は理由を上書きするので照らさない）
+--   - 部隊を失った上忍: 上忍の側（Butai が無く、体力が残る）と軍団の側（率いる部隊が無く、健在・再起待ち・退場でない）
+--   軍団の状態から決まる部隊の理由（Saihen・SaihenChudan）も、上忍が率いる部隊で、照らした軍団が同じ状態のときだけ使う。
+--   再編を終えた後・上忍の撃破の後・帳簿の無い戦いで、古い理由や古い再編先から「再編中」「再編 → …」と書かない。
+--   差し替えを外して次の判断を待つ部隊（Erabinaoshi）は「待機（選び直し中）」（動いていれば今の進軍のまま）
+-- - Attribute から詳細の様子を読むのも、ここで行う（shosaiInputOf・joninShosaiInputOf・gundanInputOf。MinimapController と
+--   検査が同じ読み方をする）
 
 local Config = require("./Config")
 
@@ -45,6 +56,8 @@ export type Kijun = {
 
 -- 詳細に出す部隊の様子。名前はどれも表示名
 export type ShosaiInput = {
+	-- 部隊 ID（軍団が率いる部隊と照らす）。省くと照らせないので、上忍に率いられていれば軍団の状態を使わない
+	id: string?,
 	name: string,
 	jotai: Jotai,
 	-- 交戦中の敵の手前で待っているか
@@ -87,6 +100,8 @@ export type GundanInput = {
 	chudan: string?,
 	-- 再編先の拠点の名前。無ければ nil
 	saki: string?,
+	-- 軍団の上忍が率いる部隊 ID（GundanButai。帳簿の側のつながり）。率いていなければ nil
+	butai: string?,
 }
 
 -- 名前の行の札の種類。苦戦・交戦終了・軍団の状態
@@ -95,6 +110,8 @@ export type FudaKind = "Kusen" | "Owari" | "Gundan"
 -- 部隊を失って生き残った味方の上忍の詳細に出す様子（#119・#102）
 export type JoninShosaiInput = {
 	name: string,
+	-- 上忍の Attribute の率いる部隊 ID（Butai。上忍の側のつながり）。部隊を失っていれば nil
+	butai: string?,
 	-- サーバーが上忍の Attribute に書いた、部隊を失った後の動きのコード（Gouryu・Bobi・Chohatsu・Taiki）・
 	-- 理由のコード（TAIKI のキー）・行き先の名前。
 	-- 無ければ nil
@@ -184,8 +201,6 @@ ButaiJotai.IDOU = {
 	Tettai = "撤退",
 	Toppa = "突破",
 	Gouryu = "合流",
-	Saihen = "再編",
-	SaihenChudan = "再編中断",
 } :: { [string]: string }
 
 -- 待つ実理由のコードの文（サーバーが部隊と、部隊を失った上忍の Riyu に書く）。待機の詳細を「待機（{文}）」と書く
@@ -197,9 +212,18 @@ ButaiJotai.TAIKI = {
 	KeiroNashi = "帰り道なし",
 	Kiken = "行き先が危険",
 	Teishi = "停止中",
-	Saihen = "再編中",
-	SaihenChudan = "再編中断",
+	Erabinaoshi = ButaiJotai.ERABINAOSHI,
 } :: { [string]: string }
+
+-- 軍団の状態から決まる部隊の理由（サーバーが上忍の率いる部隊に書く）と、その軍団の状態。照らして合うときだけ使う
+local GUNDAN_RIYU_JOTAI = { Saihen = "Saihen", SaihenChudan = "SaihenChudan" } :: { [string]: string }
+
+-- 上忍が率いる部隊の、軍団の状態ごとに合う理由。再編中は再編（Saihen）、再編中断は再編中断（SaihenChudan）か判断の停止中
+-- （Teishi）。交戦の順番待ち（Junban）は理由を上書きするので照らさない
+local JOTAI_RIYU = {
+	Saihen = { Saihen = true, Junban = true },
+	SaihenChudan = { SaihenChudan = true, Teishi = true, Junban = true },
+} :: { [string]: { [string]: boolean } }
 
 -- 部隊の状態。kosen は交戦の相手がいるか、junban は交戦中の敵の手前で待っているか、mokutekichi は目的地があるか
 function ButaiJotai.jotaiOf(kosen: boolean, junban: boolean, mokutekichi: boolean): Jotai
@@ -303,15 +327,47 @@ local function gundanJotaiText(gundan: GundanInput?, idou: boolean, basho: strin
 	return nil, false
 end
 
--- 2行目。状態と、行き先か交戦の相手か待機の理由
-local function jotaiText(input: ShosaiInput): string
+-- 部隊の詳細に使ってよい軍団の様子と、上忍が率いる部隊として読むか。部隊と上忍のつながり（部隊の Jonin と上忍の体力）と
+-- 軍団の率いる部隊（GundanButai）が食い違うか、上忍が率いる部隊の理由と軍団の状態が合わない間（届く順が前後した）は、
+-- 軍団の様子を使わない（nil）
+local function butaiGundanOf(input: ShosaiInput): (GundanInput?, boolean)
+	local gundan = input.gundan
+	local hikiiru = input.joninHealth ~= nil
+	if not gundan then
+		return nil, hikiiru
+	end
+	local led = input.id ~= nil and gundan.butai == input.id
+	if led ~= hikiiru then
+		return nil, hikiiru
+	end
+	local allowed = if hikiiru and gundan.jotai then JOTAI_RIYU[gundan.jotai] else nil
 	local riyu = input.riyu
+	if allowed and not (riyu and allowed[riyu]) then
+		return nil, hikiiru
+	end
+	return gundan, hikiiru
+end
+
+-- 2行目に使う部隊の理由。軍団の状態から決まる理由（Saihen・SaihenChudan）は、上忍が率いる部隊で、照らした軍団が同じ状態の
+-- ときだけ使う（そのときは軍団の状態で書く）。合わなければ理由が無いものとして書く
+local function riyuOf(input: ShosaiInput, gundan: GundanInput?, hikiiru: boolean): string?
+	local riyu = input.riyu
+	local jotai = if riyu then GUNDAN_RIYU_JOTAI[riyu] else nil
+	if jotai and not (hikiiru and gundan and gundan.jotai == jotai) then
+		return nil
+	end
+	return riyu
+end
+
+-- 2行目。状態と、行き先か交戦の相手か待機の理由。gundan は照らした軍団の様子、hikiiru は上忍が率いる部隊として読むか
+local function jotaiText(input: ShosaiInput, gundan: GundanInput?, hikiiru: boolean): string
+	local riyu = riyuOf(input, gundan, hikiiru)
 	if input.jotai == "Kosen" then
 		return `交戦 vs {input.aite or "敵の部隊"}`
 	end
-	-- 上忍が率いて再編・再編中断している部隊は、軍団の実際の状態で書く（交戦と交戦の順番待ちが先）
-	if input.joninHealth ~= nil and not input.junban then
-		local text = gundanJotaiText(input.gundan, input.jotai == "Shingun", input.mokuhyo or input.ikisaki)
+	-- 上忍が率いて再編・再編中断している部隊は、軍団の実際の状態で書く（交戦・交戦の順番待ち・判断の停止中が先）
+	if hikiiru and not input.junban and riyu ~= "Teishi" then
+		local text = gundanJotaiText(gundan, input.jotai == "Shingun", input.mokuhyo or input.ikisaki)
 		if text then
 			return text
 		end
@@ -382,7 +438,8 @@ end
 function ButaiJotai.shosaiOf(input: ShosaiInput, params: Params?): Shosai
 	local fuda: string? = nil
 	local fudaKind: FudaKind? = nil
-	local gundanFuda = ButaiJotai.gundanFudaOf(input.gundan, input.joninHealth ~= nil)
+	local gundan, hikiiru = butaiGundanOf(input)
+	local gundanFuda = ButaiJotai.gundanFudaOf(gundan, hikiiru)
 	if input.kusen then
 		fuda, fudaKind = ButaiJotai.KUSEN, "Kusen"
 	elseif input.owari then
@@ -405,23 +462,37 @@ function ButaiJotai.shosaiOf(input: ShosaiInput, params: Params?): Shosai
 		name = input.name,
 		fuda = fuda,
 		fudaKind = fudaKind,
-		jotai = jotaiText(input),
+		jotai = jotaiText(input, gundan, hikiiru),
 		heisu = heisuRow(input),
 		shiki = shiki,
 		joninLow = joninLow,
 	}
 end
 
+-- 部隊を失った上忍の詳細に使ってよい軍団の様子。上忍の側（Butai が無く、体力が残る）と軍団の側（率いる部隊が無く、
+-- 健在・再起待ち・退場でない）が食い違う間（部隊を失った直後・再起の直後に、片方の Attribute が先に届いた）は nil
+local function joninGundanOf(input: JoninShosaiInput): GundanInput?
+	local gundan = input.gundan
+	if not gundan or input.butai ~= nil or gundan.butai ~= nil then
+		return nil
+	end
+	local jotai = gundan.jotai
+	if jotai == "Kenzai" or ((jotai == "Saikimachi" or jotai == "Taijo") and input.health > 0) then
+		return nil
+	end
+	return gundan
+end
+
 -- 部隊を失った上忍の2行目。挑発に誘い出されている間は「挑発に乗った」、帳簿の戦闘で軍団が再編中か再編中断なら軍団の
--- 実際の状態（判断の停止中は除く）、動きのコード（jotai）が合流で行き先があれば「合流 → {行き先}」、防備は「防備（{行き先}）」、
--- それ以外は理由があれば「待機（{理由}）」、何も無ければ「待機（部隊なし）」
-local function joninJotaiText(input: JoninShosaiInput): (string, boolean)
+-- 実際の状態（判断の停止中は除く。gundan は照らした軍団の様子）、動きのコード（jotai）が合流で行き先があれば
+-- 「合流 → {行き先}」、防備は「防備（{行き先}）」、それ以外は理由があれば「待機（{理由}）」、何も無ければ「待機（部隊なし）」
+local function joninJotaiText(input: JoninShosaiInput, gundan: GundanInput?): (string, boolean)
 	local jotai, ikisaki = input.jotai, input.ikisaki
 	if jotai == "Chohatsu" then
 		return "挑発に乗った", false
 	end
 	if input.riyu ~= "Teishi" then
-		local text, taiki = gundanJotaiText(input.gundan, jotai == "Gouryu", ikisaki)
+		local text, taiki = gundanJotaiText(gundan, jotai == "Gouryu", ikisaki)
 		if text then
 			return text, taiki
 		end
@@ -443,8 +514,9 @@ function ButaiJotai.joninShosaiOf(input: JoninShosaiInput, params: Params?): Sho
 	if joninLow then
 		shiki ..= " 低下"
 	end
-	local jotai, taiki = joninJotaiText(input)
-	local gundanFuda = ButaiJotai.gundanFudaOf(input.gundan)
+	local gundan = joninGundanOf(input)
+	local jotai, taiki = joninJotaiText(input, gundan)
+	local gundanFuda = ButaiJotai.gundanFudaOf(gundan)
 	return {
 		name = input.name,
 		fuda = gundanFuda,
@@ -454,6 +526,93 @@ function ButaiJotai.joninShosaiOf(input: JoninShosaiInput, params: Params?): Sho
 		shiki = shiki,
 		joninLow = joninLow,
 		taiki = taiki,
+	}
+end
+
+-- Attribute の値を名前で引く関数（MinimapController は Configuration の GetAttribute、検査は表から引く）
+export type Attributes = (name: string) -> any
+
+local function stringOf(attributes: Attributes, name: string): string?
+	local value = attributes(name)
+	return if type(value) == "string" then value else nil
+end
+
+local function numberOf(attributes: Attributes, name: string): number?
+	local value = attributes(name)
+	return if type(value) == "number" then value else nil
+end
+
+-- 部隊か上忍の Attribute から、属する軍団の様子を読む（帳簿が有効な戦闘で、Gundan と GundanYobihei があるときだけ）
+function ButaiJotai.gundanInputOf(attributes: Attributes): GundanInput?
+	local yobihei = numberOf(attributes, "GundanYobihei")
+	if stringOf(attributes, "Gundan") == nil or yobihei == nil then
+		return nil
+	end
+	return {
+		yobihei = yobihei,
+		jotai = stringOf(attributes, "GundanJotai"),
+		riyu = stringOf(attributes, "GundanRiyu"),
+		chudan = stringOf(attributes, "GundanChudan"),
+		saki = stringOf(attributes, "GundanSaki"),
+		butai = stringOf(attributes, "GundanButai"),
+	}
+end
+
+-- 見ている部隊 id の Attribute（attributes）と、率いる上忍（Jonin の上忍）と交戦の相手（Kosen の部隊）の Attribute から、
+-- 詳細に出す様子を読む。now は交戦終了の札の時刻（workspace:GetServerTimeNow()）。状態（Jotai）が無ければ nil
+function ButaiJotai.shosaiInputOf(
+	id: string,
+	attributes: Attributes,
+	jonin: Attributes?,
+	aite: Attributes?,
+	now: number,
+	params: Params?
+): ShosaiInput?
+	local jotai = attributes("Jotai")
+	if not table.find(ButaiJotai.jotaiList, jotai) then
+		return nil
+	end
+	local current = jotai :: Jotai
+	local joninHealth = if jonin then numberOf(jonin, "Health") else nil
+	local living = joninHealth ~= nil and joninHealth > 0
+	return {
+		id = id,
+		name = stringOf(attributes, "DisplayName") or id,
+		jotai = current,
+		junban = attributes("Junban") == true,
+		fukuhei = attributes("Fukuhei") == true,
+		ikisaki = stringOf(attributes, "Ikisaki"),
+		geigeki = attributes("Geigeki") == true,
+		aite = if aite then stringOf(aite, "DisplayName") or stringOf(attributes, "Kosen") else nil,
+		aiteHeisu = if aite then numberOf(aite, "Heisu") else nil,
+		heisu = numberOf(attributes, "Heisu") or 0,
+		kijun = numberOf(attributes, "KosenHeisu"),
+		kusen = attributes("Kusen") == true,
+		owari = ButaiJotai.isOwari(current, numberOf(attributes, "KosenOwari"), now, params),
+		shiki = numberOf(attributes, "Shiki") or 0,
+		joninHealth = if living then joninHealth else nil,
+		joninMaxHealth = if living and jonin then numberOf(jonin, "MaxHealth") else nil,
+		riyu = stringOf(attributes, "Riyu"),
+		mokuhyo = stringOf(attributes, "Mokuhyo"),
+		gundan = ButaiJotai.gundanInputOf(attributes),
+	}
+end
+
+-- 見ている上忍 id の Attribute から、部隊を失った上忍の詳細に出す様子を読む。倒れていれば（体力が無いか 0 以下）nil
+function ButaiJotai.joninShosaiInputOf(id: string, attributes: Attributes): JoninShosaiInput?
+	local health = numberOf(attributes, "Health")
+	if health == nil or health <= 0 then
+		return nil
+	end
+	return {
+		name = stringOf(attributes, "DisplayName") or id,
+		butai = stringOf(attributes, "Butai"),
+		jotai = stringOf(attributes, "Jotai"),
+		riyu = stringOf(attributes, "Riyu"),
+		ikisaki = stringOf(attributes, "Ikisaki"),
+		health = health,
+		maxHealth = numberOf(attributes, "MaxHealth") or health,
+		gundan = ButaiJotai.gundanInputOf(attributes),
 	}
 end
 
