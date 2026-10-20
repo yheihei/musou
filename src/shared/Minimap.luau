@@ -20,8 +20,6 @@
 --   今までどおり、そばの上忍も向きの候補にしない）。守備などの上忍のいない部隊は、そばなら今までどおり候補にしない
 -- - 部隊を失って生き残った味方の上忍も、見ている対象の候補に入れる（#119 の PM判断 10/20 18:29。そばの守備と取り違えない）。
 --   候補の ID は部隊 ID と重ならないよう、上忍の ID に JONIN_CHUMOKU_PREFIX を付ける（joninChumokuIdOf・joninOfChumoku）
--- - 詳細の見出しの所在（shozaiOf）は、拠点の範囲の中ならその拠点の名前、外なら範囲の縁から ShozaiNearDistance スタッド以内の
---   一番近い拠点の「{名前}の近く」、それより遠ければ近い2つの拠点の「{A}と{B}の間」
 
 local Config = require("./Config")
 
@@ -33,17 +31,6 @@ export type ChumokuKoho = {
 	x: number,
 	z: number,
 	jonin: boolean?,
-}
-
--- 所在を決めるための拠点。位置は中心の水平の (x, z)、sizeX・sizeZ は目印の幅と奥行き（拠点の Configuration の Size）、
--- yaw は目印の向き（北から時計回りの度。拠点の Configuration の Yaw）
-export type ShozaiKyoten = {
-	name: string,
-	x: number,
-	z: number,
-	sizeX: number,
-	sizeZ: number,
-	yaw: number,
 }
 
 -- 見ている味方部隊の選び方の状態。current は詳細を出している部隊、pending は切り替える候補で、since は候補になった時刻
@@ -241,53 +228,6 @@ function Minimap.joninOfChumoku(chumoku: string?): string?
 		return nil
 	end
 	return string.sub(chumoku, #prefix + 1)
-end
-
--- (x, z) から拠点の範囲の縁までの水平の距離（スタッド）。範囲の中なら 0
-local function distanceToKyoten(kyoten: ShozaiKyoten, x: number, z: number): number
-	local angle = math.rad(kyoten.yaw)
-	local dx, dz = x - kyoten.x, z - kyoten.z
-	-- 目印の幅の向き（北を向いた目印では東）と奥行きの向き（同じく南）の成分
-	local across = dx * math.cos(angle) + dz * math.sin(angle)
-	local along = -dx * math.sin(angle) + dz * math.cos(angle)
-	local outX = math.max(math.abs(across) - kyoten.sizeX / 2, 0)
-	local outZ = math.max(math.abs(along) - kyoten.sizeZ / 2, 0)
-	return math.sqrt(outX * outX + outZ * outZ)
-end
-
--- (x, z) の所在の文。拠点の範囲の中ならその拠点の名前（範囲が重なれば中心に近い拠点）、外なら、範囲の縁から
--- ShozaiNearDistance スタッド以内の一番近い拠点の「{名前}の近く」、それより遠ければ近い2つの拠点の「{A}と{B}の間」
--- （拠点が1つだけなら「{名前}の近く」）。近さは範囲の縁から測り、同じなら名前の順。拠点が無ければ nil
-function Minimap.shozaiOf(x: number, z: number, kyotenList: { ShozaiKyoten }, params: Params?): string?
-	local p = params or Config.Minimap
-	type Kouho = { name: string, distance: number, center: number }
-	local list: { Kouho } = {}
-	for _, kyoten in kyotenList do
-		local dx, dz = x - kyoten.x, z - kyoten.z
-		table.insert(list, {
-			name = kyoten.name,
-			distance = distanceToKyoten(kyoten, x, z),
-			center = dx * dx + dz * dz,
-		})
-	end
-	if #list == 0 then
-		return nil
-	end
-	table.sort(list, function(a: Kouho, b: Kouho): boolean
-		if a.distance ~= b.distance then
-			return a.distance < b.distance
-		elseif a.center ~= b.center then
-			return a.center < b.center
-		end
-		return a.name < b.name
-	end)
-	local nearest = list[1]
-	if nearest.distance <= 0 then
-		return nearest.name
-	elseif nearest.distance <= p.ShozaiNearDistance or #list == 1 then
-		return `{nearest.name}の近く`
-	end
-	return `{nearest.name}と{list[2].name}の間`
 end
 
 return Minimap

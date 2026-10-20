@@ -1529,7 +1529,6 @@ local SNAPSHOT = {
 		ChumokuNearAngle = 6,
 		ChumokuNearMin = 3,
 		ChumokuNearDelay = 1.2,
-		ShozaiNearDistance = 40,
 		ChumokuMarkHeight = 11,
 		ChumokuMarkMaxDistance = 600,
 	},

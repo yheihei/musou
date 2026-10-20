@@ -12,7 +12,6 @@
 -- | 部隊 | ReplicatedStorage.Butai の部隊ごと | Gun・Position・Kosen・Fukuhei・Jotai・Muki・Kusen |
 -- | 部隊の詳細 | ReplicatedStorage.Butai の見ている味方部隊と交戦の相手 | DisplayName・Jotai・Junban・Ikisaki・Geigeki・Heisu・KosenHeisu・Kusen・KosenOwari・Shiki・Jonin・Riyu・Mokuhyo・Gundan・GundanYobihei・GundanJotai・GundanRiyu・GundanChudan・GundanSaki・GundanButai |
 -- | 部隊を失った上忍の詳細 | ReplicatedStorage.Jonin の見ている上忍 | DisplayName・Butai・Jotai・Riyu・Ikisaki・Health・MaxHealth・Gundan・GundanYobihei・GundanJotai・GundanRiyu・GundanChudan・GundanSaki・GundanButai |
--- | 詳細の見出しの所在 | ReplicatedStorage.Kyoten の拠点ごと | DisplayName・Position・Size・Yaw |
 -- | 上忍と首領 | ReplicatedStorage.Jonin のキャラクターごと | Gun・Position・Shuryo・Health・MaxHealth・Butai |
 --
 -- 計算は ReplicatedStorage.Shared.Minimap、部隊の状態の文は ReplicatedStorage.Shared.ButaiJotai、大きさは Ui.Minimap、
@@ -37,9 +36,12 @@
 -- - 上忍と首領は軍の色の丸に頭文字（Characters.initialOf）を添える。首領は大きく、率いる部隊が交戦中なら黄色い縁、
 --   率いる味方部隊が苦戦していれば部隊と同じく赤と黄色に切り替わる縁にする。倒れた上忍は出さない
 -- - 自分は黄色の大きい丸、仲間は白い丸で、どちらも向きを示す針を付ける。範囲の外にいる仲間は地図の縁に出す
--- - 見ている味方部隊を白い輪で囲み、その1部隊だけの詳細（見出し「◆ 注目中 ・ 所在」・部隊名と札・状態と行き先か交戦の相手・
---   兵数・士気と率いる上忍の体力。文は ButaiJotai.shosaiOf、所在は Minimap.shozaiOf）をミニマップの下に出す。
---   輪の上と、ワールドの対象の上（地面から ChumokuMarkHeight の高さ）にも、見出しと同じ「◆」を出す（#119。色だけに頼らない）。
+-- - 見ている味方部隊を白い輪で囲み、その1部隊だけの詳細（「◆」と部隊名と札・状態と行き先か交戦の相手か待つ理由・
+--   兵数・士気と率いる上忍の体力。文は ButaiJotai.shosaiOf）をミニマップの下に出す。
+--   輪の上と、ワールドの対象の上（地面から ChumokuMarkHeight の高さ）にも、詳細の1行目の頭と同じ「◆」（ButaiJotai.CHUMOKU_MARK）を
+--   出し、色だけに頼らずに対応させる（#119）。「注目中」の見出しと所在の行は出さない（#119・#182 の PM判断 10/21 06:57。
+--   見ている対象は印と輪で示し、対象の名前は1度だけ書く）。2行目が名前と同じことしか言わないとき（拠点の守備の部隊が担当の
+--   拠点を守っているだけ）は2行目を出さず、兵数と士気の行を詰めて枠を1行分低くする。
 --   部隊を失って生き残った味方の上忍も見ている対象の候補にし、上忍の丸を同じ輪で囲んで、上忍の動き・理由・行き先と体力を
 --   詳細に出す（ButaiJotai.joninShosaiOf。動きと理由はサーバーが #102 の判断で上忍の Attribute に書く）。見ている味方部隊は、自分のキャラクターの位置から
 --   測ったカメラの向きの先の味方部隊（Minimap.chumokuKohoOf・nextChumoku。キャラクターのそばの部隊は向きの候補にしない）で、
@@ -52,19 +54,21 @@
 --   再編中・再編中断の実際の状態（再編先、中断の理由と選び直した先か待つ理由）で書く（ButaiJotai.shosaiOf。Gundan の Attribute が
 --   無い戦いでは今までどおり）。画面上部の両軍の総兵力とは別の行と言葉で読み分ける。Attribute の届く順が前後して、軍団が率いる
 --   部隊（GundanButai）と部隊・上忍のつながり、部隊の理由と軍団の状態が食い違う間は、軍団の状態を札にも2行目にも出さない
---   （Attribute からの読み方と照らし方は ButaiJotai.shosaiInputOf・joninShosaiInputOf）
+--   （Attribute からの読み方と照らし方は ButaiJotai.shosaiInputOf・joninShosaiInputOf）。2行目がもう同じ状態を書いているとき
+--   （「再編中（門前）」「防備（門前）」）は、その札を出さない
 -- - ミニマップと詳細は、#182 の共通の意匠の薄い金属の縁（HudIsho.fuchi）と同じ地の色・丸みで、同じ縦の系統にそろえる
 -- - タッチの配置では、詳細をミニマップの左の秘計の知らせの並びの下に、読める大きさで出す（Ui.touchLayout の placement の
 --   butaiShosai と butaiShosaiScale）。ボタンや台詞と重なる画面（TouchLayout が置けないとした画面）では出さない
 -- - タッチの配置でない画面（PC）では、詳細をミニマップの下に縮めずに出す。右下の秘計の枚・撃破数や左下の部品と重なる
---   高さの足りない窓（TouchLayout.pcButaiShosaiOf が置けないとした窓。秘計を持ち込んでいれば高さ 552 ピクセルより低い窓）では
---   出さない。どちらでも、ミニマップの部隊の状態の印と見ている味方部隊の輪は出したまま
+--   高さの足りない窓（TouchLayout.pcButaiShosaiOf が置けないとした窓。秘計を持ち込んでいれば高さ 536 ピクセルより低い窓）では
+--   出さない。どちらでも、ミニマップの部隊の状態の印と見ている味方部隊の輪は出したまま。詳細の形は PC とタッチの配置で同じ
 -- - 出している間は Config.luau の Minimap 節の UpdateInterval ごとに描き直す
 -- - テストプレイでの確認用に、PlayerGui.Minimap.Panel.Map の下の層（ShihaiArea・Tsunagari・Kyoten・Butai・Jonin・Members）の
 --   Frame（名前は拠点 ID・つながりのキー・部隊 ID・キャラクター ID・プレイヤー名）の Position・BackgroundColor3 で読める。
 --   部隊の Frame の下の Arrow（進軍の三角）・Cross（交戦の×）・Alert（苦戦の「!」）・Ring（見ている味方部隊の輪）の Visible と、
---   PlayerGui.Minimap.Shosai の Midashi・Butai・Fuda・Jotai・Heisu・Shiki の Text でも読める。ワールドの印は
---   workspace.ChumokuMejirushi（クライアントだけの部品）の Position と、子の BillboardGui の Mark の Enabled で読める
+--   PlayerGui.Minimap.Shosai の Butai・Fuda・Jotai・Heisu・Shiki の Text（2行目を出さない間は Jotai の Visible が false）でも
+--   読める。ワールドの印は workspace.ChumokuMejirushi（クライアントだけの部品）の Position と、子の BillboardGui の Mark の
+--   Enabled で読める
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -126,18 +130,17 @@ local RING_SIZE = 18
 local RING_SIZE_LARGE = 26
 -- 部隊を失った上忍の丸を囲む、見ている対象の輪の大きさ（ピクセル）
 local RING_SIZE_JONIN = JONIN_DOT + 8
--- 見ている対象の印（#119）。ミニマップの輪の上・詳細の見出し・ワールドの対象の上に同じ字を出し、色だけに頼らずに対応させる。
--- 輪の上の印の大きさ、ワールドの印の大きさ（ピクセル）
-local CHUMOKU_MARK = "◆"
+-- 見ている対象の印（#119。ButaiJotai.CHUMOKU_MARK）。ミニマップの輪の上・詳細の1行目の頭・ワールドの対象の上に同じ字を出し、
+-- 色だけに頼らずに対応させる。輪の上の印の大きさ、ワールドの印の大きさ（ピクセル）
+local CHUMOKU_MARK = ButaiJotai.CHUMOKU_MARK
 local CHUMOKU_MARK_SIZE = 12
 local WORLD_MARK_SIZE = 30
--- 見ている味方部隊の詳細の大きさと、ミニマップとの間、内側の余白、1行の高さ、札の幅（ピクセル）。
+-- 見ている味方部隊の詳細の大きさと、ミニマップとの間、内側の余白、1行の高さ、札の幅（ピクセル）。詳細の行の数は、2行目を
+-- 出していれば4行（枠の高さ 76。PC とタッチの配置で同じ）、出さなければ3行（60）。
 -- 大きさとミニマップとの間を変えたら ReplicatedStorage.Shared.TouchLayout の SHOSAI_WIDTH・SHOSAI_HEIGHT・SHOSAI_GAP も直す
+-- （TouchLayout は4行の高さで置き場所を決める）
 local SHOSAI_WIDTH = Ui.Minimap.Size
--- 詳細の高さ。PC は見出し「◆ 注目中 ・ 所在」と4行、タッチの配置は見出しの行を出さずに4行（#119。タッチの配置の詳細の
--- 高さを変えると、#180 の固定札の置き場所が変わるため）。変えたら TouchLayout の SHOSAI_HEIGHT・PC_SHOSAI_HEIGHT も直す
-local SHOSAI_HEIGHT = 76
-local PC_SHOSAI_HEIGHT = 92
+local SHOSAI_ROWS = 4
 local SHOSAI_GAP = 6
 local SHOSAI_PADDING = 6
 local SHOSAI_ROW = 16
@@ -199,8 +202,7 @@ type Shosai = {
 	panel: Frame,
 	-- タッチの配置で縮める倍率
 	scaler: UIScale,
-	-- 1行目の見出し（「◆ 注目中 ・ 所在」）
-	midashi: TextLabel,
+	-- 1行目（「◆」と部隊名）
 	butai: TextLabel,
 	fuda: TextLabel,
 	jotai: TextLabel,
@@ -229,8 +231,8 @@ markRay.FilterType = Enum.RaycastFilterType.Exclude
 local chumokuState: Minimap.Chumoku = { current = nil, pending = nil, since = 0 }
 -- 今の配置で詳細を出せるか（TouchLayout が置けないとした画面では出さない）
 local shosaiPlaceable = true
--- 詳細に見出しの行を出しているか（PC の配置。タッチの配置では出さず、1行目の名前の頭に「◆」を付ける）
-local shosaiMidashi = true
+-- 詳細の2行目（状態）を出しているか（名前と同じことしか言わない間は出さず、行を詰める）
+local shosaiJotai = true
 
 -- 層の下の name の Frame。無ければ create で作って置く
 local function childOf(layer: Frame, name: string, create: () -> Frame): Frame
@@ -853,28 +855,6 @@ local function configOf(folderName: string, name: string?): Instance?
 	return if folder and name then folder:FindFirstChild(name) else nil
 end
 
--- 拠点の Configuration から、所在を決めるための拠点を集める
-local function shozaiKyotenOf(): { Minimap.ShozaiKyoten }
-	local list: { Minimap.ShozaiKyoten } = {}
-	for _, config in configsOf(KYOTEN_FOLDER) do
-		local position = config:GetAttribute("Position")
-		local size = config:GetAttribute("Size")
-		if typeof(position) ~= "Vector2" or typeof(size) ~= "Vector2" then
-			continue
-		end
-		local yaw = config:GetAttribute("Yaw")
-		table.insert(list, {
-			name = stringOf(config, "DisplayName") or config.Name,
-			x = position.X,
-			z = position.Y,
-			sizeX = size.X,
-			sizeZ = size.Y,
-			yaw = if type(yaw) == "number" then yaw else 0,
-		})
-	end
-	return list
-end
-
 -- Configuration の Attribute を名前で引く関数（ButaiJotai が詳細の様子を読む）。Configuration が無ければ nil
 local function attributesOf(config: Instance?): ButaiJotai.Attributes?
 	if not config then
@@ -885,17 +865,35 @@ local function attributesOf(config: Instance?): ButaiJotai.Attributes?
 	end
 end
 
--- 見出しの文。「◆ 注目中」に、見ている対象の所在（拠点の名前か、近く・間）を添える
-local function midashiOf(position: Vector2?): string
-	local shozai = if position then Minimap.shozaiOf(position.X, position.Y, shozaiKyotenOf()) else nil
-	return if shozai then `{CHUMOKU_MARK} 注目中 ・ {shozai}` else `{CHUMOKU_MARK} 注目中`
+-- 詳細の index 行目の上端（ピクセル）
+local function shosaiRowTop(index: number): number
+	return SHOSAI_PADDING + (index - 1) * SHOSAI_ROW
 end
 
--- 詳細の行に、決めた文を書く（部隊と、部隊を失った上忍で同じ書き方）。position は見ている対象の位置（見出しの所在）
-local function writeShosai(text: ButaiJotai.Shosai, taiki: boolean, kosen: boolean, position: Vector2?)
+-- 詳細の枠の高さ（rows 行。ピクセル）
+local function shosaiHeightOf(rows: number): number
+	return SHOSAI_PADDING * 2 + rows * SHOSAI_ROW
+end
+
+-- 詳細の2行目（状態）を出すか決め、行を上から詰めて置き、枠の高さを行の数に合わせる（変わるときだけ書く）。
+-- 出さないときは、兵数と士気の行を1行上げて、枠を1行分低くする（上端は変えない）
+local function setShosaiRows(jotai: boolean)
+	if shosaiJotai == jotai then
+		return
+	end
+	shosaiJotai = jotai
 	local shosai = gui.shosai
-	shosai.midashi.Text = midashiOf(position)
-	shosai.butai.Text = if shosaiMidashi then text.name else `{CHUMOKU_MARK} {text.name}`
+	local offset = if jotai then 0 else 1
+	shosai.jotai.Visible = jotai
+	shosai.heisu.Position = UDim2.fromOffset(SHOSAI_PADDING, shosaiRowTop(3 - offset))
+	shosai.shiki.Position = UDim2.fromOffset(SHOSAI_PADDING, shosaiRowTop(4 - offset))
+	shosai.panel.Size = UDim2.fromOffset(SHOSAI_WIDTH, shosaiHeightOf(SHOSAI_ROWS - offset))
+end
+
+-- 詳細の行に、決めた文を書く（部隊と、部隊を失った上忍で同じ書き方）
+local function writeShosai(text: ButaiJotai.Shosai, taiki: boolean, kosen: boolean)
+	local shosai = gui.shosai
+	shosai.butai.Text = text.name
 	local fuda = text.fuda
 	shosai.fuda.Visible = fuda ~= nil
 	shosai.fuda.Text = fuda or ""
@@ -905,7 +903,9 @@ local function writeShosai(text: ButaiJotai.Shosai, taiki: boolean, kosen: boole
 		else OWARI_COLOR
 	-- 札を出す間は、部隊名を札の左までに縮める
 	shosai.butai.Size = UDim2.new(1, -(SHOSAI_PADDING * 2 + (if fuda then FUDA_WIDTH + 4 else 0)), 0, SHOSAI_ROW)
-	shosai.jotai.Text = text.jotai
+	local jotai = text.jotai
+	setShosaiRows(jotai ~= nil)
+	shosai.jotai.Text = jotai or ""
 	shosai.jotai.TextColor3 = if kosen then KOSEN_COLOR elseif taiki then TAIKI_TEXT_COLOR else Ui.Color.Text
 	shosai.heisu.Text = text.heisu
 	shosai.shiki.Text = text.shiki
@@ -924,8 +924,7 @@ local function drawJoninShosai(id: string)
 		return
 	end
 	local text = ButaiJotai.joninShosaiOf(input)
-	local position = config:GetAttribute("Position")
-	writeShosai(text, text.taiki == true, false, if typeof(position) == "Vector2" then position else nil)
+	writeShosai(text, text.taiki == true, false)
 end
 
 -- 見ている味方部隊の詳細を、部隊の Attribute から書く。部隊がいないか、今の配置で出せなければ隠す
@@ -952,13 +951,7 @@ local function drawShosai(chumoku: string?)
 		return
 	end
 	local text = ButaiJotai.shosaiOf(input)
-	local position = config:GetAttribute("Position")
-	writeShosai(
-		text,
-		input.jotai == "Taiki",
-		input.jotai == "Kosen",
-		if typeof(position) == "Vector2" then position else nil
-	)
+	writeShosai(text, input.jotai == "Taiki", input.jotai == "Kosen")
 end
 
 -- 見ている対象の位置（部隊か、部隊を失った上忍の Position）。いなければ nil
@@ -1035,11 +1028,6 @@ local function redraw()
 	drawWorldMark(jokyo.chumoku)
 end
 
--- 詳細の index 行目の上端（ピクセル）
-local function shosaiRowTop(index: number): number
-	return SHOSAI_PADDING + (index - 1) * SHOSAI_ROW
-end
-
 -- 詳細の1行。index は上から何行目か
 local function shosaiRow(name: string, index: number): TextLabel
 	return Ui.text({
@@ -1053,19 +1041,16 @@ local function shosaiRow(name: string, index: number): TextLabel
 	})
 end
 
--- 見ている味方部隊の詳細。ミニマップの下に、見出しと4行で出す（置き方は placeShosai）
+-- 見ている味方部隊の詳細。ミニマップの下に4行（2行目を出さなければ3行）で出す（置き方は placeShosai）
 local function buildShosai(): Shosai
-	-- 見出し。ミニマップの輪とワールドの印と同じ「◆」で、見ている対象の詳細だと分かるようにする
-	local midashi = shosaiRow("Midashi", 1)
-	midashi.Font = Ui.Font.Bold
-	midashi.TextColor3 = Ui.Color.Accent
-	local butai = shosaiRow("Butai", 2)
+	-- 1行目。ミニマップの輪とワールドの印と同じ「◆」を頭に付けた部隊名で、見ている対象の詳細だと分かるようにする
+	local butai = shosaiRow("Butai", 1)
 	butai.Font = Ui.Font.Bold
-	-- 苦戦と交戦終了の札。部隊名の行の右端に出す
+	-- 苦戦と交戦終了と軍団の状態の札。部隊名の行の右端に出す
 	local fuda: TextLabel = Ui.create("TextLabel", {
 		Name = "Fuda",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -SHOSAI_PADDING, 0, shosaiRowTop(2)),
+		Position = UDim2.new(1, -SHOSAI_PADDING, 0, shosaiRowTop(1)),
 		Size = UDim2.fromOffset(FUDA_WIDTH, SHOSAI_ROW),
 		BackgroundColor3 = KUSEN_COLOR,
 		BorderSizePixel = 0,
@@ -1075,13 +1060,13 @@ local function buildShosai(): Shosai
 		Text = "",
 		Visible = false,
 	}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, 4) }) })
-	local jotai = shosaiRow("Jotai", 3)
-	local heisu = shosaiRow("Heisu", 4)
-	local shiki = shosaiRow("Shiki", 5)
+	local jotai = shosaiRow("Jotai", 2)
+	local heisu = shosaiRow("Heisu", 3)
+	local shiki = shosaiRow("Shiki", 4)
 	local scaler: UIScale = Ui.create("UIScale", { Name = "TouchScale" })
 	local panel: Frame = Ui.create("Frame", {
 		Name = "Shosai",
-		Size = UDim2.fromOffset(SHOSAI_WIDTH, PC_SHOSAI_HEIGHT),
+		Size = UDim2.fromOffset(SHOSAI_WIDTH, shosaiHeightOf(SHOSAI_ROWS)),
 		BackgroundColor3 = BACKGROUND_COLOR,
 		BackgroundTransparency = 0.15,
 		BorderSizePixel = 0,
@@ -1090,7 +1075,6 @@ local function buildShosai(): Shosai
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, 8) }),
 		HudIsho.fuchi(FUCHI_THICKNESS, FUCHI_TRANSPARENCY),
 		scaler,
-		midashi,
 		butai,
 		fuda,
 		jotai,
@@ -1100,27 +1084,12 @@ local function buildShosai(): Shosai
 	return {
 		panel = panel,
 		scaler = scaler,
-		midashi = midashi,
 		butai = butai,
 		fuda = fuda,
 		jotai = jotai,
 		heisu = heisu,
 		shiki = shiki,
 	}
-end
-
--- 詳細の形を、見出しの行がある PC の形か、見出しの行が無いタッチの配置の形にする。行の位置と枠の高さを変える
-local function setShosaiForm(midashi: boolean)
-	shosaiMidashi = midashi
-	local shosai = gui.shosai
-	local offset = if midashi then 1 else 0
-	shosai.midashi.Visible = midashi
-	shosai.panel.Size = UDim2.fromOffset(SHOSAI_WIDTH, if midashi then PC_SHOSAI_HEIGHT else SHOSAI_HEIGHT)
-	shosai.butai.Position = UDim2.fromOffset(SHOSAI_PADDING, shosaiRowTop(1 + offset))
-	shosai.fuda.Position = UDim2.new(1, -SHOSAI_PADDING, 0, shosaiRowTop(1 + offset))
-	shosai.jotai.Position = UDim2.fromOffset(SHOSAI_PADDING, shosaiRowTop(2 + offset))
-	shosai.heisu.Position = UDim2.fromOffset(SHOSAI_PADDING, shosaiRowTop(3 + offset))
-	shosai.shiki.Position = UDim2.fromOffset(SHOSAI_PADDING, shosaiRowTop(4 + offset))
 end
 
 -- 詳細を置く。タッチの配置では TouchLayout が決めた位置（設計の大きさに戦闘の画面の倍率を掛ける）と倍率（読める下限で
@@ -1131,7 +1100,6 @@ local function placeShosai()
 	local layout = Ui.touchLayout()
 	local placement = layout.placement
 	if layout.active and placement then
-		setShosaiForm(false)
 		local rect = placement.butaiShosai
 		shosaiPlaceable = rect ~= nil
 		if rect then
@@ -1143,7 +1111,6 @@ local function placeShosai()
 		end
 		return
 	end
-	setShosaiForm(true)
 	-- 右下の HUD は、持ち込んだ秘計の数だけ枚を出す（HUDController）
 	local size = Ui.realSafeAreaSize()
 	local hikeiCount = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
