@@ -85,7 +85,7 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 
 残り時間（`12:34`・`--:--`）は訳さない。
 #109 の `19b5547` から、ソロ（1人で出撃した戦い）でソロの初回死亡敗北が効いている出撃では、中央の兵力の代わりに `BattleStatus.SoloShibo` を出す。
-兵力と混ぜないよう、日本語は兵力の語を含めず、英訳案も Reserves を含めない。
+兵力と混ぜないよう、日本語は兵力の語を含めず、英訳案も兵力の Respawns を含めない。
 `BattleStatus.SoloShibo` の出典は `5172960` の時点の行である（`19b5547` と同じ行。`0ec31c3` の行は README の「差分の追跡」）。
 
 #182 #119 の `08d6b03` から、軍団の帳簿（#181）が有効な戦闘（今は試験用ステージの伊賀1・軍団の帳簿だけ）では、上部の戦況を3段にする。
@@ -96,10 +96,11 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 並べ方は `BattleStatus.luau` の `haichiOf` が、文の幅の見積もり（全角は文字の大きさ、半角は 0.66 倍、空白は 0.32 倍）で決め、入らない段は下から省く。
 英語も同じ見積もりで短い形に替わるので、名前の札と士気のゲージの名前には印を付けていない（推定）。
 総兵力と兵力差の数は、10万（`Config.luau` の BattleStatus 節の ManMin）以上で「{N}万」に丸める。
-英語には万の位が無いので、千の位で丸めて k を付ける案にした（12万は 120k）。数の丸め方を言語で替える仕組みが要る。
+英語は万でなく、10万以上を千の位で丸めて「~{N}k」と書く（12万は ~120k。PM判断 2026-10-21 で採った下書き。下の「総兵力と兵力差の数の書き方」）。数の丸め方を言語で替える仕組みが要る。
 兵力差は味方軍の総兵力から敵軍の総兵力を引いた数で、勝率や勝ち負けの見込みではない。
-`CONTEXT.md` の総兵力の _Avoid_ に兵力差（再出撃の残り回数の兵力と混同するため）があるので、英訳案は兵力の Reserves を使わず Troop Gap にした（日本語の画面の文は「兵力差」のまま）。
-総兵力を出す間、再出撃の残り回数は「兵力」と書かず「再出撃 残り {N}」と書く（`BattleStatus.Saishutsugeki`）。英訳案も Reserves を使わず Respawns Left にした。
+日本語の「兵力差」は、PM判断（2026-10-21）で採り、`CONTEXT.md` に総兵力の差を画面で短く書く語として定義した（再出撃の残り回数の差には使わない。前は総兵力の _Avoid_ にあった）。英訳案は Troop Gap（同じ PM判断の仮採用）。
+総兵力を出す間、再出撃の残り回数は「兵力」と書かず「再出撃 残り {N}」と書く（`BattleStatus.Saishutsugeki`）。英訳案は Respawns Left にした。
+帳簿の無い戦いの「兵力 {N}」も、同じ PM判断で再出撃の Respawns 系の Respawns {N} に直した（PM判断 2026-10-18 の Reserves は予備兵の語にした。glossary.md の「兵の数と再出撃の数の読み分け」）。
 `BattleStatus.Shiki.*` の2つの文は、`08d6b03` で `BattleStatusController.luau` から `BattleStatus.luau` の形の表（`SHIKI_TITLE`）に移ったので、出典を `0ec31c3` の行に直した（README の「直した文言」）。
 `08d6b03` で足した行の出典は、`0ec31c3` の時点の行である。
 
@@ -114,13 +115,69 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 | `BattleStatus.Mei.Tekigun` | 1段目の右の総兵力の名前の札（帳簿の戦い。数の右） | 敵軍 | Enemy Forces | なし | `src/shared/BattleStatus.luau:225`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 用語 軍、入らなければ `BattleStatus.MeiShort.Tekigun` に替わる、英語は約102px（14px の太字） |
 | `BattleStatus.MeiShort.Mikatagun` | 1段目の左の総兵力の名前の札（`BattleStatus.Mei.Mikatagun` が入らないとき） | 味方 | Allied | なし | `src/shared/BattleStatus.luau:225`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 名札の2行目（`Label.Kyoten.Detail.*`）で Forces を省いた Allied にそろえた、英語は約42px |
 | `BattleStatus.MeiShort.Tekigun` | 1段目の右の総兵力の名前の札（`BattleStatus.Mei.Tekigun` が入らないとき） | 敵 | Enemy | なし | `src/shared/BattleStatus.luau:225`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 名札の2行目の Enemy にそろえた、英語は約47px |
-| `BattleStatus.Man` | 1段目の総兵力の数と、兵力差の数（10万以上） | {man}万 | {thousands}k | `{man}` 総兵力か兵力差の大きさを万の位で切り捨てた数、`{thousands}` 千の位で切り捨てた数（英語の案） | `src/shared/BattleStatus.luau:264`（出すのは `src/client/Controllers/BattleStatusController.luau:386,387,390`） | 訳案 | 10万（ManMin）より小さい数は丸めず、訳さない（README の「範囲」の数と時間）、英語は千の位で丸めるので、数の作り方を言語で替える仕組みが要る（12万は 120k）、英語は 120k で約67px（26px の太字）、日本語は 12万で約60px |
-| `BattleStatus.Sa` | 2段目の中央（帳簿の戦い） | 兵力差 {sa} | Troop Gap {sa} | `{sa}` 味方軍の総兵力 − 敵軍の総兵力に符号を付けた数（「+{N}」「-{N}」、同じなら「0」。10万以上は `BattleStatus.Man`） | `src/shared/BattleStatus.luau:133,274,276,278`（出すのは `src/client/Controllers/BattleStatusController.luau:390`） | 訳案 | 総兵力の差で勝率ではないので Lead・Advantage は採らない、兵力の Reserves は使わない（`CONTEXT.md` の総兵力の _Avoid_）、多い側の軍の色で出す、中央の列は文の見積もりに合わせて CENTER_MIN（136px）より広がり、両脇が狭まる、英語は +99999 で約153px（16px の太字）、日本語は約115px |
-| `BattleStatus.Saishutsugeki` | 3段目の中央（帳簿の戦い） | 再出撃 残り {heiryoku} | Respawns Left {heiryoku} | `{heiryoku}` 兵力（端数は切り捨て） | `src/shared/BattleStatus.luau:286`（出すのは `src/client/Controllers/BattleStatusController.luau:370`） | 訳案 | 用語 再出撃、総兵力と取り違えさせないため、帳簿の戦いでは `BattleStatus.Heiryoku` の代わりに出す、ラベルを前に置き数で形を変えない（glossary.md の複数形）、英語は約103px（12px の太字）で中央の列（136px 以上）に収まる |
-| `BattleStatus.SaishutsugekiNone` | 3段目の中央（帳簿の戦いで、出撃していない） | 再出撃 残り - | Respawns Left - | なし | `src/shared/BattleStatus.luau:284`（出すのは `src/client/Controllers/BattleStatusController.luau:370`） | 訳案 | 用語 再出撃、`BattleStatus.HeiryokuNone` の代わり、英語は約99px |
-| `BattleStatus.HeiryokuNone` | 中央の兵力（出撃していない。帳簿の戦いでは `BattleStatus.SaishutsugekiNone`） | 兵力 - | Reserves - | なし | `src/shared/BattleStatus.luau:74` | 訳案 | 用語 兵力 |
-| `BattleStatus.Heiryoku` | 中央の兵力（帳簿の戦いでは `BattleStatus.Saishutsugeki`） | 兵力 {heiryoku} | Reserves {heiryoku} | `{heiryoku}` 兵力（端数は切り捨て） | `src/shared/BattleStatus.luau:76` | 訳案 | 用語 兵力、中央 120px・18px、見直すときの候補の Reinforcements は約161px で収まらない |
-| `BattleStatus.SoloShibo` | 中央の兵力の代わり（ソロの初回死亡敗北が効いている出撃） | 倒れたら敗北 | Defeat if downed | なし | `src/shared/BattleStatus.luau:32`（出すのは `src/client/Controllers/BattleStatusController.luau:165`） | 訳案 | 倒れるは秘計の知らせの down（`HikeiNotice.Failure.Down`）、敗北はリザルトの見出しの Defeat にそろえた、兵力の Reserves は含めない、はみ出し注意（推定。中央 120px・18px の太字で縮めない、英語は約153px、日本語は約108px） |
+| `BattleStatus.Man` | 1段目の総兵力の数と、兵力差の数（10万以上） | {man}万 | ~{thousands}k | `{man}` 総兵力か兵力差の大きさを万の位で切り捨てた数、`{thousands}` 千の位で切り捨てた数（英語の案） | `src/shared/BattleStatus.luau:264`（出すのは `src/client/Controllers/BattleStatusController.luau:386,387,390`） | 訳案 | 10万（ManMin）より小さい数は丸めず、訳さない（README の「範囲」の数と時間）、英語は万でなく千の位で丸め、近い数と分かるよう頭に ~ を付ける（PM判断 2026-10-21。12万は ~120k。下の「総兵力と兵力差の数の書き方」）、数の作り方を言語で替える仕組みが要る、兵力差では ~ を符号の後ろに置く（+~249k）、英語は ~120k で約84px（26px の太字。~ の無い 120k は約67px）、日本語は 12万で約60px |
+| `BattleStatus.Sa` | 2段目の中央（帳簿の戦い） | 兵力差 {sa} | Troop Gap {sa} | `{sa}` 味方軍の総兵力 − 敵軍の総兵力（丸める前の整数）に符号を付けた数（「+{N}」「-{N}」、同じなら「0」。大きさが10万以上なら `BattleStatus.Man` で丸める） | `src/shared/BattleStatus.luau:133,274,276,278`（出すのは `src/client/Controllers/BattleStatusController.luau:390`） | 訳案 | 用語 兵力差、日本語の「兵力差」は `CONTEXT.md` の兵力差（総兵力の差を画面で短く書く語。PM判断 2026-10-21）、総兵力の差で勝率ではないので Lead・Advantage は採らない、兵力の Respawns と予備兵の Reserves は使わない、多い側の軍の色で出す、中央の列は文の見積もりに合わせて CENTER_MIN（136px）より広がり、両脇が狭まる、英語は +99999 と +~249k で約153px（16px の太字）、日本語は約115px |
+| `BattleStatus.Saishutsugeki` | 3段目の中央（帳簿の戦い） | 再出撃 残り {heiryoku} | Respawns Left {heiryoku} | `{heiryoku}` 兵力（端数は切り捨て） | `src/shared/BattleStatus.luau:286`（出すのは `src/client/Controllers/BattleStatusController.luau:370`） | 訳案 | 用語 再出撃・兵力、Respawns Left は PM判断（2026-10-21）の仮採用、総兵力と取り違えさせないため、帳簿の戦いでは `BattleStatus.Heiryoku` の代わりに出す、ラベルを前に置き数で形を変えない（glossary.md の複数形）、英語は約103px（12px の太字。兵力が2桁の 25 なら約111px）で中央の列（136px 以上）に収まる |
+| `BattleStatus.SaishutsugekiNone` | 3段目の中央（帳簿の戦いで、出撃していない） | 再出撃 残り - | Respawns Left - | なし | `src/shared/BattleStatus.luau:284`（出すのは `src/client/Controllers/BattleStatusController.luau:370`） | 訳案 | 用語 再出撃・兵力、`BattleStatus.HeiryokuNone` の代わり、英語は約99px |
+| `BattleStatus.HeiryokuNone` | 中央の兵力（出撃していない。帳簿の戦いでは `BattleStatus.SaishutsugekiNone`） | 兵力 - | Respawns - | なし | `src/shared/BattleStatus.luau:74` | 訳案 | 用語 兵力（glossary.md の Respawns。PM判断 2026-10-21 で Reserves から直した） |
+| `BattleStatus.Heiryoku` | 中央の兵力（帳簿の戦いでは `BattleStatus.Saishutsugeki`） | 兵力 {heiryoku} | Respawns {heiryoku} | `{heiryoku}` 兵力（端数は切り捨て） | `src/shared/BattleStatus.luau:76` | 訳案 | 用語 兵力（glossary.md の Respawns。PM判断 2026-10-21 で Reserves から直した。Reserves は予備兵の語）、帳簿の無い戦いの2段目の中央・18px の太字、`08d6b03` から中央の列は `haichiOf` が文の見積もりに合わせて決め、CENTER_MIN（136px）より狭くしない（前は 120px）、英語は兵力 25 で約124px（推定。`BattleStatus.Sa` と同じく、列の幅を文の見積もりで決める部品なので印を付けていない）、見直すときの候補の Respawns Left は 25 で約166px で、列は約186px に広がる |
+| `BattleStatus.SoloShibo` | 中央の兵力の代わり（ソロの初回死亡敗北が効いている出撃） | 倒れたら敗北 | Defeat if downed | なし | `src/shared/BattleStatus.luau:32`（出すのは `src/client/Controllers/BattleStatusController.luau:165`） | 訳案 | 倒れるは秘計の知らせの down（`HikeiNotice.Failure.Down`）、敗北はリザルトの見出しの Defeat にそろえた、兵力の Respawns は含めない、はみ出し注意（推定。中央 120px・18px の太字で縮めない、英語は約153px、日本語は約108px。`08d6b03` の前の中央の幅で数えたまま。README の「はみ出しの推定と対処案」） |
+
+### 総兵力と兵力差の数の書き方
+
+PM判断（2026-10-21）で採った下書きの決まりである。
+英語の表示と、数の作り方を言語で替える仕組みはまだ無い。
+日本語の画面の数の書き方（「{N}万」）は、この整理では変えていない。
+
+| 決まり | 中身 |
+|---|---|
+| 差は丸める前の整数から求める | 兵力差は、丸める前の両軍の総兵力から引く。今のコードもそうなっている（`0ec31c3` のコードで確かめた）。サーバーは帳簿の軍団の残兵力の合計（`Gundan.soheiryokuOf`。帳簿の数は 0 以上の整数）を workspace の Attribute に書き（`GundanService.luau`）、画面は `BattleStatus.soheiryokuOf` で端数を切り捨てた整数を読む。`BattleStatus.saOf` がその整数どうしで差を引いてから、`BattleStatus.saText` が符号を付け、大きさだけを `BattleStatus.kazuText` が丸める |
+| 丸めは表示だけ | 総兵力と兵力差の値は丸めない。戦況の枠（PlayerGui.BattleStatus.Panel）の Attribute の Sa には、丸める前の差が入る |
+| 小さい数は整数のまま | 10万（ManMin）より小さい数は、日本語も英語も丸めずに整数で書く（英語も区切りの「,」を付けない）。今の帳簿の総兵力は数百から数千なので、どれも整数のまま出る |
+| 英語の大きい数 | 10万以上は、千の位で切り捨てて「~{N}k」と書く（120000 は ~120k、119990 は ~119k）。切り替えの境は日本語と同じ ManMin にし、切り捨ても日本語の万と同じにする |
+| 兵力差の符号 | 符号を先に、大きさを後に書く（+~249k、-~249k）。符号は丸めない。10万より小さい差（+1・-1 など）は整数のまま出すので、0 でない差が 0 に見えることは無い。0 は同じ数のときだけ |
+| 100万以上 | 同じ決まりで ~1000k になる。今の帳簿の値では出ず、試験の窓口（`SetSoheiryoku`）で書いたときだけ出るので、M で書くかは決めていない |
+
+近い数の印は、≈ と比べて ~ にした。
+
+- ~ は ASCII の字なので、今の字体のまま出せる。≈（U+2248）は、字体によってはほかの字体で描かれる
+- `BattleStatus.textWidth` は ~ を数字と同じ半角で数えるので、~120k は丸める前の 99999 と同じ 86px（26px）になり、境（99999 → 100000）で数の欄の見積もりが変わらない。≈ は全角として数えるので、≈120k は 95px になる
+- ≈ は小さい太字では = と見分けにくいおそれがある（実際に描いて確かめていない）
+
+近い数どうしでは、差の数が、出ている総兵力の数の差と合わないことがある。
+120000 と 119990 は、英語では ~120k と ~119k で兵力差 +10、日本語では 12万と11万で兵力差 +10 になる。
+英語は ~ で近い数と読めるが、日本語の「{N}万」には近い数の印が無い。
+この形で差が読み取りにくければ、値を変えずに桁の書き方と語を見直す（PM判断 2026-10-21 の見直しの条件）。
+
+桁の境目と、正・負・同数の幅の見積もりは次のとおりである。
+PC の窓（scale 1）で、`BattleStatus.textWidth`（全角は文字の大きさ、半角は 0.66 倍、空白は 0.32 倍で切り上げ）と同じ考え方で数えた。
+総兵力の数は 26px、兵力差は 16px の文である。
+中央の列は、兵力差の文の見積もりに 8px（TEXT_MARGIN）を足し、136px（CENTER_MIN）より狭くしない幅である。
+符号の - は + と同じ半角で数えるので、負の数は正の数と同じ幅になる。
+
+| 総兵力 | 日本語 | 英語 |
+|---|---|---|
+| 100〜999（今の 950 など） | 950（52px） | 950（52px） |
+| 1000〜9999（今の 1200 など） | 9999（69px） | 9999（69px） |
+| 10000〜99999 | 10000・99999（86px） | 10000・99999（86px） |
+| 100000〜999999 | 10万・99万（61px） | ~100k・~999k（86px） |
+| 1000000 | 100万（78px） | ~1000k（103px） |
+
+| 兵力差 | 日本語 | 英語 | 中央の列（日本語・英語） |
+|---|---|---|---|
+| 0（同数） | 兵力差 0（64px） | Troop Gap 0（106px） | 136px・136px |
+| ±1〜±9 | 兵力差 +1（75px） | Troop Gap +1（116px） | 136px・136px |
+| ±10〜±99 | 兵力差 +90（85px） | Troop Gap +90（127px） | 136px・136px |
+| ±100〜±999 | 兵力差 +999（96px） | Troop Gap +999（137px） | 136px・145px |
+| ±1000〜±9999 | 兵力差 +9999（106px） | Troop Gap +9999（148px） | 136px・156px |
+| ±10000〜±99999 | 兵力差 +10000（117px） | Troop Gap +10000（159px） | 136px・167px |
+| ±100000〜±999999 | 兵力差 +10万（101px） | Troop Gap +~100k（159px） | 136px・167px |
+| ±1000000 | 兵力差 +100万（112px） | Troop Gap +~1000k（169px） | 136px・177px |
+
+- 日本語の中央の列は、どの差でも 136px のままである
+- 英語は、3桁の差から中央の列が広がり（3桁で 145px、4桁で 156px、5桁と k の形で 167px）、その分だけ2段目の両脇の士気のゲージが狭まる（1段目の残り時間の列は 136px のまま）。省く項目は出ない見込み
+- 英語の名前の札は、長いほうの総兵力が4桁以上（1200 など）か k の形だと Allied Forces・Enemy Forces が入らず、Allied・Enemy になる見込み（日本語は 100万まで味方軍・敵軍のまま）
+- どれも並べ方（`BattleStatus.haichiOf`）が使う推定で、README の「はみ出しの推定と対処案」の見積もり（字ごとの幅と、太字の 1.075 倍）とは数え方が違う。英語の実際の幅の合格は、英語を実際に描いてから決める
 
 ## ミニマップ
 
@@ -191,7 +248,7 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 健在でない軍団の状態（帰還・帰還不能・再編中・防備・再起待ち・退場）は、1行目の札に鋼の青の地で出す（`Minimap.Shosai.Fuda.Gundan.*`）。
 苦戦と交戦終了の札があれば、そちらを先に出す。部隊を失った上忍の詳細でも、軍団の状態の札を出す。
 文は部隊と上忍の Configuration の Attribute（Gundan・GundanYobihei・GundanJotai）から書き、帳簿の無い戦いでは今までどおり出さない。
-画面上部の総兵力とは、別の行と言葉で読み分ける（予備兵は兵力の Reserves と分けて Standby にした。glossary.md の予備兵）。
+画面上部の総兵力とは、別の行と言葉で読み分ける（予備兵は短い欄なので Reserves にし、再出撃の残り回数の兵力は Respawns 系の語にして分けた。PM判断 2026-10-21。glossary.md の「兵の数と再出撃の数の読み分け」）。
 区切りの「・」は、見出しと同じく「/」にした。
 予備兵の入る文は、兵数 40・予備兵 80 で数えた（開始時の予備兵は、`Config.luau` の Gundan 節の YobiheiRate で部隊の開始時の兵数の2倍）。
 札の英訳案は語の形を優先し、64px に入らない3つ（Returning・Regrouping・Defending）には短い案を備考に書いた。
@@ -248,9 +305,9 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 | `Minimap.Shosai.Fuda.Gundan.Bobi` | 詳細の1行目の札（軍団の状態。帳簿の戦い） | 防備 | Defending | なし | `src/shared/ButaiJotai.luau:131`（出すのは `src/client/Controllers/MinimapController.luau:902`） | 訳案 | 部隊を失った上忍の2行目の防備（`Minimap.Shosai.Jotai.Bobi`）と同じ訳にした、はみ出し注意（推定。札 64px・14px の太字で縮めない、英語は約74px、短い案の Defend は約51px、日本語は約28px） |
 | `Minimap.Shosai.Fuda.Gundan.Saikimachi` | 詳細の1行目の札（軍団の状態。帳簿の戦い） | 再起待ち | Rallying | なし | `src/shared/ButaiJotai.luau:132`（出すのは `src/client/Controllers/MinimapController.luau:902`） | 訳案 | 用語 再起（glossary.md の Rally）、再出撃の Respawn は使わない（`CONTEXT.md` の再起の _Avoid_）、予備兵が無いときも同じ札、ぎりぎり（推定。札 64px・14px の太字で縮めない、英語は約60px、日本語は約56px） |
 | `Minimap.Shosai.Fuda.Gundan.Taijo` | 詳細の1行目の札（軍団の状態。帳簿の戦い） | 退場 | Out | なし | `src/shared/ButaiJotai.luau:133`（出すのは `src/client/Controllers/MinimapController.luau:902`） | 訳案 | 用語 退場（glossary.md の Out）、全滅・消滅に当たる Eliminated・Destroyed は採らない（`CONTEXT.md` の退場の _Avoid_）、英語は約24px |
-| `Minimap.Shosai.Heisu.PlainYobi` | 詳細の3行目（帳簿の戦いの進軍と待機） | 兵 {heisu} ・ 予備 {yobihei} | Troops {heisu} / Standby {yobihei} | `{heisu}` 兵数、`{yobihei}` 部隊が属する軍団の予備兵（どちらも端数は切り捨て） | `src/shared/ButaiJotai.luau:273,275`（「 ・ 予備 {yobihei}」は `src/shared/ButaiJotai.luau:137,263`。出すのは `src/client/Controllers/MinimapController.luau:911`） | 訳案 | 用語 予備兵（glossary.md の Standby）、兵力の Reserves と分けた、英語は約158px、日本語は約106px |
-| `Minimap.Shosai.Heisu.KosenYobi` | 詳細の3行目（帳簿の戦いの交戦） | 兵 {kijun}→{heisu} ・ 予備 {yobihei} | Troops {kijun}→{heisu} / Standby {yobihei} | `{kijun}` 交戦を始めたときの兵数、`{heisu}` 今の兵数、`{yobihei}` 部隊が属する軍団の予備兵（どれも端数は切り捨て） | `src/shared/ButaiJotai.luau:279,283`（「 ・ 予備 {yobihei}」は `src/shared/ButaiJotai.luau:137,263`。出すのは `src/client/Controllers/MinimapController.luau:911`） | 訳案 | 用語 予備兵、相手の兵数は省く、はみ出し注意（推定。約188px・14px で末尾を切る、兵数 40・予備兵 80 で英語は約189px、日本語は約137px） |
-| `Minimap.Shosai.Heisu.ButaiNashiYobi` | 部隊を失った上忍の3行目（帳簿の戦い） | 部隊なし ・ 予備 {yobihei} | No unit / Standby {yobihei} | `{yobihei}` 上忍の軍団の予備兵（端数は切り捨て） | `src/shared/ButaiJotai.luau:356`（「 ・ 予備 {yobihei}」は `src/shared/ButaiJotai.luau:137,263`。出すのは `src/client/Controllers/MinimapController.luau:911`） | 訳案 | 用語 予備兵、`Minimap.Shosai.Heisu.ButaiNashi` に予備兵を添えた形、英語は約137px、日本語は約127px |
+| `Minimap.Shosai.Heisu.PlainYobi` | 詳細の3行目（帳簿の戦いの進軍と待機） | 兵 {heisu} ・ 予備 {yobihei} | Troops {heisu} / Reserves {yobihei} | `{heisu}` 兵数、`{yobihei}` 部隊が属する軍団の予備兵（どちらも端数は切り捨て） | `src/shared/ButaiJotai.luau:273,275`（「 ・ 予備 {yobihei}」は `src/shared/ButaiJotai.luau:137,263`。出すのは `src/client/Controllers/MinimapController.luau:911`） | 訳案 | 用語 予備兵（glossary.md の Reserve Troops。短い欄なので Reserves）、兵力は Respawns にして分けた、英語は約167px（PM判断 2026-10-21 の前の Standby では約158px）、日本語は約106px |
+| `Minimap.Shosai.Heisu.KosenYobi` | 詳細の3行目（帳簿の戦いの交戦） | 兵 {kijun}→{heisu} ・ 予備 {yobihei} | Troops {kijun}→{heisu} / Reserves {yobihei} | `{kijun}` 交戦を始めたときの兵数、`{heisu}` 今の兵数、`{yobihei}` 部隊が属する軍団の予備兵（どれも端数は切り捨て） | `src/shared/ButaiJotai.luau:279,283`（「 ・ 予備 {yobihei}」は `src/shared/ButaiJotai.luau:137,263`。出すのは `src/client/Controllers/MinimapController.luau:911`） | 訳案 | 用語 予備兵、相手の兵数は省く、はみ出し注意（推定。約188px・14px で末尾を切る、兵数 40・予備兵 80 で英語は約197px（Standby では約189px）、日本語は約137px）、短い案の Spare は会計の語として使わない（PM判断 2026-10-21） |
+| `Minimap.Shosai.Heisu.ButaiNashiYobi` | 部隊を失った上忍の3行目（帳簿の戦い） | 部隊なし ・ 予備 {yobihei} | No unit / Reserves {yobihei} | `{yobihei}` 上忍の軍団の予備兵（端数は切り捨て） | `src/shared/ButaiJotai.luau:356`（「 ・ 予備 {yobihei}」は `src/shared/ButaiJotai.luau:137,263`。出すのは `src/client/Controllers/MinimapController.luau:911`） | 訳案 | 用語 予備兵、`Minimap.Shosai.Heisu.ButaiNashi` に予備兵を添えた形、英語は約146px（Standby では約137px）、日本語は約127px |
 
 ## 秘計の知らせ
 
@@ -273,7 +330,7 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 | `HikeiNotice.Failure.NoTarget` | 知らせの下の文（失敗の理由） | 近くに対象がありません | No target nearby | なし | `src/shared/HikeiNotice.luau:36` | 訳案 |  |
 | `HikeiNotice.Failure.AlreadyActive` | 知らせの下の文（失敗の理由） | すでに効果が出ています | Already in effect | なし | `src/shared/HikeiNotice.luau:37` | 訳案 |  |
 | `HikeiNotice.Failure.LowTaikyu` | 知らせの下の文（失敗の理由） | 拠点の耐久が減りすぎています | The base's durability is too low | なし | `src/shared/HikeiNotice.luau:38` | 訳案 |  |
-| `HikeiNotice.Failure.NoYobihei` | 知らせの下の文（失敗の理由） | 予備兵がいません | No standby troops | なし | `src/shared/HikeiNotice.luau:39` | 訳案 | 用語 予備兵（glossary.md の Standby）、`5fb7610`（#181）で足した、帳簿の戦いで伏兵を出す軍団の予備兵が 0 のときに出る（使用回数は消費しない）、兵力の Reserves と分けた、英語は約123px |
+| `HikeiNotice.Failure.NoYobihei` | 知らせの下の文（失敗の理由） | 予備兵がいません | No reserve troops | なし | `src/shared/HikeiNotice.luau:39` | 訳案 | 用語 予備兵（glossary.md の Reserve Troops。文なので小文字）、`5fb7610`（#181）で足した、帳簿の戦いで伏兵を出す軍団の予備兵が 0 のときに出る（使用回数は消費しない）、兵力は Respawns にして分けた、英語は約119px |
 | `HikeiNotice.TitleFallback` | 知らせの見出し（秘計の無い失敗） | 秘計 | Stratagem | なし | `src/shared/HikeiNotice.luau:67` | 訳案 | 用語 秘計 |
 | `HikeiNotice.Hatsudo` | 知らせの下の文（発動） | {user}が発動 | {user} activated it | `{user}` 発動者の名前（プレイヤーは `Player.DisplayName`、上忍と首領はキャラクターの名前） | `src/shared/HikeiNotice.luau:73` | 訳案 |  |
 | `HikeiNotice.Uchikeshi` | 知らせの下の文（打ち消された） | {user}の効果が打ち消された | {user}'s effect was dispelled | `{user}` 発動者の名前 | `src/shared/HikeiNotice.luau:75` | 訳案 | はみ出し注意（推定。約294px・14px で末尾を切る、20字の名前で英語は約317px、日本語でも約296px） |
