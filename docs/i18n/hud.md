@@ -22,6 +22,8 @@
 残り秒数の `{seconds}` は、0.1 秒単位で切り上げた小数1桁の数（`3.0` など）。
 `Hud.Hogo.Time` の英訳案は、PM判断（2026-10-18 対訳差分）で仮採用した Respawn Protection で書いた（glossary.md の再出撃の保護）。
 `19b5547`（#109）から、ソロの初回死亡敗北が効いている出撃では、戦闘中に再出撃しないので保護の表示も出ない（README の「出る場面が変わった文言」）。
+`29050e3`（#182）で、秘計の枚を共通の意匠にし、使用済みの枚に斜めに切る線の印を足した（文字ではないので訳さない）。
+「使用済み」の文（`Hud.HikeiUsed`）と、枚の大きさと置き場所は変わらない（出典の行は README の「差分の追跡」）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -84,14 +86,40 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 残り時間（`12:34`・`--:--`）は訳さない。
 #109 の `19b5547` から、ソロ（1人で出撃した戦い）でソロの初回死亡敗北が効いている出撃では、中央の兵力の代わりに `BattleStatus.SoloShibo` を出す。
 兵力と混ぜないよう、日本語は兵力の語を含めず、英訳案も Reserves を含めない。
-`BattleStatus.SoloShibo` の出典は `5172960` の時点の行である（`19b5547` と同じ行）。
+`BattleStatus.SoloShibo` の出典は `5172960` の時点の行である（`19b5547` と同じ行。`0ec31c3` の行は README の「差分の追跡」）。
+
+#182 #119 の `08d6b03` から、軍団の帳簿（#181）が有効な戦闘（今は試験用ステージの伊賀1・軍団の帳簿だけ）では、上部の戦況を3段にする。
+1段目は残り時間の左右に「味方軍 {総兵力}」と「{総兵力} 敵軍」、2段目は中央に兵力差と両脇に「士気」と細いゲージ、3段目は中央に再出撃の残り回数（`BattleStatus.Saishutsugeki`）かソロの文である。
+帳簿の無い戦いは今までどおり2段で、2段目に士気のゲージの名前（`BattleStatus.Shiki.*`）と中央の兵力を出す。
+`74fc5de` で、名前の札を数のすぐ外側に置き、「味方軍 1200」「950 敵軍」とひとまとまりに読ませる。
+名前の札と士気のゲージの名前は、左右の両方が入る一番前の形を使う（味方軍 → 味方、味方軍の士気 → 味方の士気 → 士気）。
+並べ方は `BattleStatus.luau` の `haichiOf` が、文の幅の見積もり（全角は文字の大きさ、半角は 0.66 倍、空白は 0.32 倍）で決め、入らない段は下から省く。
+英語も同じ見積もりで短い形に替わるので、名前の札と士気のゲージの名前には印を付けていない（推定）。
+総兵力と兵力差の数は、10万（`Config.luau` の BattleStatus 節の ManMin）以上で「{N}万」に丸める。
+英語には万の位が無いので、千の位で丸めて k を付ける案にした（12万は 120k）。数の丸め方を言語で替える仕組みが要る。
+兵力差は味方軍の総兵力から敵軍の総兵力を引いた数で、勝率や勝ち負けの見込みではない。
+`CONTEXT.md` の総兵力の _Avoid_ に兵力差（再出撃の残り回数の兵力と混同するため）があるので、英訳案は兵力の Reserves を使わず Troop Gap にした（日本語の画面の文は「兵力差」のまま）。
+総兵力を出す間、再出撃の残り回数は「兵力」と書かず「再出撃 残り {N}」と書く（`BattleStatus.Saishutsugeki`）。英訳案も Reserves を使わず Respawns Left にした。
+`BattleStatus.Shiki.*` の2つの文は、`08d6b03` で `BattleStatusController.luau` から `BattleStatus.luau` の形の表（`SHIKI_TITLE`）に移ったので、出典を `0ec31c3` の行に直した（README の「直した文言」）。
+`08d6b03` で足した行の出典は、`0ec31c3` の時点の行である。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `BattleStatus.Shiki.Mikatagun` | 左の士気のゲージの名前 | 味方軍の士気 | Allied Morale | なし | `src/client/Controllers/BattleStatusController.luau:71` | 訳案 |  |
-| `BattleStatus.Shiki.Tekigun` | 右の士気のゲージの名前 | 敵軍の士気 | Enemy Morale | なし | `src/client/Controllers/BattleStatusController.luau:72` | 訳案 |  |
-| `BattleStatus.HeiryokuNone` | 中央の兵力（出撃していない） | 兵力 - | Reserves - | なし | `src/shared/BattleStatus.luau:74` | 訳案 | 用語 兵力 |
-| `BattleStatus.Heiryoku` | 中央の兵力 | 兵力 {heiryoku} | Reserves {heiryoku} | `{heiryoku}` 兵力（端数は切り捨て） | `src/shared/BattleStatus.luau:76` | 訳案 | 用語 兵力、中央 120px・18px、見直すときの候補の Reinforcements は約161px で収まらない |
+| `BattleStatus.Shiki.Mikatagun` | 左の士気のゲージの名前（帳簿の無い戦い） | 味方軍の士気 | Allied Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`。`5172960` までは `src/client/Controllers/BattleStatusController.luau:71`） | 訳案 | 入らなければ `BattleStatus.ShikiMid.Mikatagun`、さらに `BattleStatus.ShikiShort` に替わる |
+| `BattleStatus.Shiki.Tekigun` | 右の士気のゲージの名前（帳簿の無い戦い） | 敵軍の士気 | Enemy Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`。`5172960` までは `src/client/Controllers/BattleStatusController.luau:72`） | 訳案 | 入らなければ `BattleStatus.ShikiMid.Tekigun`、さらに `BattleStatus.ShikiShort` に替わる |
+| `BattleStatus.ShikiMid.Mikatagun` | 左の士気のゲージの名前（帳簿の無い戦いで、`BattleStatus.Shiki.Mikatagun` が入らない狭い画面） | 味方の士気 | Allied Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 英語は1つ目の形と同じ文にした（Allied より短い自然な形が無い）、入らなければ `BattleStatus.ShikiShort` に替わる、英語は約93px（14px の太字） |
+| `BattleStatus.ShikiMid.Tekigun` | 右の士気のゲージの名前（帳簿の無い戦いで、`BattleStatus.Shiki.Tekigun` が入らない狭い画面） | 敵の士気 | Enemy Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 英語は1つ目の形と同じ文にした、入らなければ `BattleStatus.ShikiShort` に替わる、英語は約98px（14px の太字） |
+| `BattleStatus.ShikiShort` | 両脇の細い士気のゲージの名前（帳簿の戦い）と、士気のゲージの名前の一番短い形（帳簿の無い戦いの狭い画面） | 士気 | Morale | なし | `src/shared/BattleStatus.luau:226,228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 左右に同じ文を出し、どちらの軍かはゲージの位置と色で分ける、英語は約40px（12px の太字） |
+| `BattleStatus.Mei.Mikatagun` | 1段目の左の総兵力の名前の札（帳簿の戦い。数の左） | 味方軍 | Allied Forces | なし | `src/shared/BattleStatus.luau:225`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 用語 軍（glossary.md の Allied Forces）、総兵力の語は出さず、軍の名前と数を並べる、入らなければ `BattleStatus.MeiShort.Mikatagun` に替わる、英語は約98px（14px の太字） |
+| `BattleStatus.Mei.Tekigun` | 1段目の右の総兵力の名前の札（帳簿の戦い。数の右） | 敵軍 | Enemy Forces | なし | `src/shared/BattleStatus.luau:225`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 用語 軍、入らなければ `BattleStatus.MeiShort.Tekigun` に替わる、英語は約102px（14px の太字） |
+| `BattleStatus.MeiShort.Mikatagun` | 1段目の左の総兵力の名前の札（`BattleStatus.Mei.Mikatagun` が入らないとき） | 味方 | Allied | なし | `src/shared/BattleStatus.luau:225`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 名札の2行目（`Label.Kyoten.Detail.*`）で Forces を省いた Allied にそろえた、英語は約42px |
+| `BattleStatus.MeiShort.Tekigun` | 1段目の右の総兵力の名前の札（`BattleStatus.Mei.Tekigun` が入らないとき） | 敵 | Enemy | なし | `src/shared/BattleStatus.luau:225`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 名札の2行目の Enemy にそろえた、英語は約47px |
+| `BattleStatus.Man` | 1段目の総兵力の数と、兵力差の数（10万以上） | {man}万 | {thousands}k | `{man}` 総兵力か兵力差の大きさを万の位で切り捨てた数、`{thousands}` 千の位で切り捨てた数（英語の案） | `src/shared/BattleStatus.luau:264`（出すのは `src/client/Controllers/BattleStatusController.luau:386,387,390`） | 訳案 | 10万（ManMin）より小さい数は丸めず、訳さない（README の「範囲」の数と時間）、英語は千の位で丸めるので、数の作り方を言語で替える仕組みが要る（12万は 120k）、英語は 120k で約67px（26px の太字）、日本語は 12万で約60px |
+| `BattleStatus.Sa` | 2段目の中央（帳簿の戦い） | 兵力差 {sa} | Troop Gap {sa} | `{sa}` 味方軍の総兵力 − 敵軍の総兵力に符号を付けた数（「+{N}」「-{N}」、同じなら「0」。10万以上は `BattleStatus.Man`） | `src/shared/BattleStatus.luau:133,274,276,278`（出すのは `src/client/Controllers/BattleStatusController.luau:390`） | 訳案 | 総兵力の差で勝率ではないので Lead・Advantage は採らない、兵力の Reserves は使わない（`CONTEXT.md` の総兵力の _Avoid_）、多い側の軍の色で出す、中央の列は文の見積もりに合わせて CENTER_MIN（136px）より広がり、両脇が狭まる、英語は +99999 で約153px（16px の太字）、日本語は約115px |
+| `BattleStatus.Saishutsugeki` | 3段目の中央（帳簿の戦い） | 再出撃 残り {heiryoku} | Respawns Left {heiryoku} | `{heiryoku}` 兵力（端数は切り捨て） | `src/shared/BattleStatus.luau:286`（出すのは `src/client/Controllers/BattleStatusController.luau:370`） | 訳案 | 用語 再出撃、総兵力と取り違えさせないため、帳簿の戦いでは `BattleStatus.Heiryoku` の代わりに出す、ラベルを前に置き数で形を変えない（glossary.md の複数形）、英語は約103px（12px の太字）で中央の列（136px 以上）に収まる |
+| `BattleStatus.SaishutsugekiNone` | 3段目の中央（帳簿の戦いで、出撃していない） | 再出撃 残り - | Respawns Left - | なし | `src/shared/BattleStatus.luau:284`（出すのは `src/client/Controllers/BattleStatusController.luau:370`） | 訳案 | 用語 再出撃、`BattleStatus.HeiryokuNone` の代わり、英語は約99px |
+| `BattleStatus.HeiryokuNone` | 中央の兵力（出撃していない。帳簿の戦いでは `BattleStatus.SaishutsugekiNone`） | 兵力 - | Reserves - | なし | `src/shared/BattleStatus.luau:74` | 訳案 | 用語 兵力 |
+| `BattleStatus.Heiryoku` | 中央の兵力（帳簿の戦いでは `BattleStatus.Saishutsugeki`） | 兵力 {heiryoku} | Reserves {heiryoku} | `{heiryoku}` 兵力（端数は切り捨て） | `src/shared/BattleStatus.luau:76` | 訳案 | 用語 兵力、中央 120px・18px、見直すときの候補の Reinforcements は約161px で収まらない |
 | `BattleStatus.SoloShibo` | 中央の兵力の代わり（ソロの初回死亡敗北が効いている出撃） | 倒れたら敗北 | Defeat if downed | なし | `src/shared/BattleStatus.luau:32`（出すのは `src/client/Controllers/BattleStatusController.luau:165`） | 訳案 | 倒れるは秘計の知らせの down（`HikeiNotice.Failure.Down`）、敗北はリザルトの見出しの Defeat にそろえた、兵力の Reserves は含めない、はみ出し注意（推定。中央 120px・18px の太字で縮めない、英語は約153px、日本語は約108px） |
 
 ## ミニマップ
@@ -118,7 +146,7 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 `b0367d1` と `5172960` で足した行の出典は、`5172960` の時点の行である（`Minimap.luau` と `MinimapController.luau` は、`b0367d1` では18行と4行前）。
 部隊名の3行（`Minimap.Shosai.ButaiName.*`）の日本語は、`87339fe` で用語集の避ける語（隊・守備隊・伏兵隊）を使わない形に直した後の文である（出典の行は変わらない。README の「差分の追跡」）。
 
-1行目は部隊名と札（苦戦・交戦終了）、2行目は状態と行き先か交戦の相手、3行目は兵数、4行目は士気と率いる上忍の体力である。
+1行目は部隊名と札（苦戦・交戦終了。`5e0f6d3` から帳簿の戦いでは軍団の状態も）、2行目は状態と行き先か交戦の相手、3行目は兵数、4行目は士気と率いる上忍の体力である。
 部隊名は、交戦の相手の `{aite}` と、迎え撃つ相手の `{ikisaki}` にも入る。
 窓口で足した部隊は部隊名の代わりに部隊 ID を出すが、開発確認用なので表に入れていない（README の「範囲」）。
 ミニマップの部隊に添える苦戦の印「!」は記号だけなので、訳さない（README の「範囲」）。
@@ -157,6 +185,17 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 所在の間の形は、一番長い2つの拠点の名前（Foot of the Pass と Fuma Main Camp）で数えた。
 日本語は、拠点は峠のふもと、部隊は峠のふもとの守備と、一番長い試験の上忍1の部隊で数えた（所在の間の形は峠のふもとと風魔の本陣）。
 「◆」は、日本語と同じ1倍の幅で数えた。
+
+#119 #182 の `5e0f6d3` から、軍団の帳簿（#181）が有効な戦闘では、見ている部隊と部隊を失った上忍の軍団の予備兵を3行目の兵数に添える（`Minimap.Shosai.Heisu.*Yobi`）。
+交戦中は幅に入れるため、相手の兵数（「  敵兵 {aiteHeisu}」）を省く（相手の名前は2行目に出す）。
+健在でない軍団の状態（帰還・帰還不能・再編中・防備・再起待ち・退場）は、1行目の札に鋼の青の地で出す（`Minimap.Shosai.Fuda.Gundan.*`）。
+苦戦と交戦終了の札があれば、そちらを先に出す。部隊を失った上忍の詳細でも、軍団の状態の札を出す。
+文は部隊と上忍の Configuration の Attribute（Gundan・GundanYobihei・GundanJotai）から書き、帳簿の無い戦いでは今までどおり出さない。
+画面上部の総兵力とは、別の行と言葉で読み分ける（予備兵は兵力の Reserves と分けて Standby にした。glossary.md の予備兵）。
+区切りの「・」は、見出しと同じく「/」にした。
+予備兵の入る文は、兵数 40・予備兵 80 で数えた（開始時の予備兵は、`Config.luau` の Gundan 節の YobiheiRate で部隊の開始時の兵数の2倍）。
+札の英訳案は語の形を優先し、64px に入らない3つ（Returning・Regrouping・Defending）には短い案を備考に書いた。
+`5e0f6d3` で足した行の出典は、`0ec31c3` の時点の行である。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -203,6 +242,15 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 | `Minimap.Shosai.Taiki.KeiroNashi` | 2行目の `{riyu}`（待つ理由） | 帰り道なし | no way back | なし | `src/shared/ButaiJotai.luau:124` | 訳案 | 行ける先が無いので待つ、括弧の中に出るので小文字にした |
 | `Minimap.Shosai.Taiki.Kiken` | 2行目の `{riyu}`（待つ理由） | 行き先が危険 | danger ahead | なし | `src/shared/ButaiJotai.luau:125` | 訳案 | 部隊を失った上忍だけが使う（たどれる拠点がすべて危険）、直訳の destination unsafe は Holding (destination unsafe) で約190px で詳細の1行を超える見込みなので、短い形にした |
 | `Minimap.Shosai.Taiki.Teishi` | 2行目の `{riyu}`（待つ理由） | 停止中 | halted | なし | `src/shared/ButaiJotai.luau:126` | 訳案 | 窓口の `SetHoshinAI` で判断を止めている間だけ出る（開発確認用）、括弧の中に出るので小文字にした |
+| `Minimap.Shosai.Fuda.Gundan.Kikan` | 詳細の1行目の札（軍団の状態。帳簿の戦い） | 帰還 | Returning | なし | `src/shared/ButaiJotai.luau:128`（出すのは `src/client/Controllers/MinimapController.luau:902`） | 訳案 | 動きの理由の帰還（`Minimap.Shosai.Idou.Kikan`）と同じ訳にした、はみ出し注意（推定。札 64px・14px の太字で縮めない、英語は約69px、短い案の Return は約47px、日本語は約28px） |
+| `Minimap.Shosai.Fuda.Gundan.KikanFuno` | 詳細の1行目の札（軍団の状態。帳簿の戦い） | 帰還不能 | Cut off | なし | `src/shared/ButaiJotai.luau:129`（出すのは `src/client/Controllers/MinimapController.luau:902`） | 訳案 | 再編できる味方の拠点へ戻れない、直訳に近い Stranded は約65px で札を超える見込みなので短い形にした、孤立（Isolated。兵站線が切れた拠点）とは別の語にした、英語は約47px、日本語は約56px |
+| `Minimap.Shosai.Fuda.Gundan.Saihen` | 詳細の1行目の札（軍団の状態。帳簿の戦い） | 再編中 | Regrouping | なし | `src/shared/ButaiJotai.luau:130`（出すのは `src/client/Controllers/MinimapController.luau:902`） | 訳案 | 用語 再編（glossary.md の Regroup）、合流（Joining）とは別の語、はみ出し注意（推定。札 64px・14px の太字で縮めない、英語は約83px、短い案の Regroup は約60px でぎりぎり、日本語は約42px） |
+| `Minimap.Shosai.Fuda.Gundan.Bobi` | 詳細の1行目の札（軍団の状態。帳簿の戦い） | 防備 | Defending | なし | `src/shared/ButaiJotai.luau:131`（出すのは `src/client/Controllers/MinimapController.luau:902`） | 訳案 | 部隊を失った上忍の2行目の防備（`Minimap.Shosai.Jotai.Bobi`）と同じ訳にした、はみ出し注意（推定。札 64px・14px の太字で縮めない、英語は約74px、短い案の Defend は約51px、日本語は約28px） |
+| `Minimap.Shosai.Fuda.Gundan.Saikimachi` | 詳細の1行目の札（軍団の状態。帳簿の戦い） | 再起待ち | Rallying | なし | `src/shared/ButaiJotai.luau:132`（出すのは `src/client/Controllers/MinimapController.luau:902`） | 訳案 | 用語 再起（glossary.md の Rally）、再出撃の Respawn は使わない（`CONTEXT.md` の再起の _Avoid_）、予備兵が無いときも同じ札、ぎりぎり（推定。札 64px・14px の太字で縮めない、英語は約60px、日本語は約56px） |
+| `Minimap.Shosai.Fuda.Gundan.Taijo` | 詳細の1行目の札（軍団の状態。帳簿の戦い） | 退場 | Out | なし | `src/shared/ButaiJotai.luau:133`（出すのは `src/client/Controllers/MinimapController.luau:902`） | 訳案 | 用語 退場（glossary.md の Out）、全滅・消滅に当たる Eliminated・Destroyed は採らない（`CONTEXT.md` の退場の _Avoid_）、英語は約24px |
+| `Minimap.Shosai.Heisu.PlainYobi` | 詳細の3行目（帳簿の戦いの進軍と待機） | 兵 {heisu} ・ 予備 {yobihei} | Troops {heisu} / Standby {yobihei} | `{heisu}` 兵数、`{yobihei}` 部隊が属する軍団の予備兵（どちらも端数は切り捨て） | `src/shared/ButaiJotai.luau:273,275`（「 ・ 予備 {yobihei}」は `src/shared/ButaiJotai.luau:137,263`。出すのは `src/client/Controllers/MinimapController.luau:911`） | 訳案 | 用語 予備兵（glossary.md の Standby）、兵力の Reserves と分けた、英語は約158px、日本語は約106px |
+| `Minimap.Shosai.Heisu.KosenYobi` | 詳細の3行目（帳簿の戦いの交戦） | 兵 {kijun}→{heisu} ・ 予備 {yobihei} | Troops {kijun}→{heisu} / Standby {yobihei} | `{kijun}` 交戦を始めたときの兵数、`{heisu}` 今の兵数、`{yobihei}` 部隊が属する軍団の予備兵（どれも端数は切り捨て） | `src/shared/ButaiJotai.luau:279,283`（「 ・ 予備 {yobihei}」は `src/shared/ButaiJotai.luau:137,263`。出すのは `src/client/Controllers/MinimapController.luau:911`） | 訳案 | 用語 予備兵、相手の兵数は省く、はみ出し注意（推定。約188px・14px で末尾を切る、兵数 40・予備兵 80 で英語は約189px、日本語は約137px） |
+| `Minimap.Shosai.Heisu.ButaiNashiYobi` | 部隊を失った上忍の3行目（帳簿の戦い） | 部隊なし ・ 予備 {yobihei} | No unit / Standby {yobihei} | `{yobihei}` 上忍の軍団の予備兵（端数は切り捨て） | `src/shared/ButaiJotai.luau:356`（「 ・ 予備 {yobihei}」は `src/shared/ButaiJotai.luau:137,263`。出すのは `src/client/Controllers/MinimapController.luau:911`） | 訳案 | 用語 予備兵、`Minimap.Shosai.Heisu.ButaiNashi` に予備兵を添えた形、英語は約137px、日本語は約127px |
 
 ## 秘計の知らせ
 
@@ -225,6 +273,7 @@ HUD の操作の案内は「ボタン表記 操作の名前」を空白3つで�
 | `HikeiNotice.Failure.NoTarget` | 知らせの下の文（失敗の理由） | 近くに対象がありません | No target nearby | なし | `src/shared/HikeiNotice.luau:36` | 訳案 |  |
 | `HikeiNotice.Failure.AlreadyActive` | 知らせの下の文（失敗の理由） | すでに効果が出ています | Already in effect | なし | `src/shared/HikeiNotice.luau:37` | 訳案 |  |
 | `HikeiNotice.Failure.LowTaikyu` | 知らせの下の文（失敗の理由） | 拠点の耐久が減りすぎています | The base's durability is too low | なし | `src/shared/HikeiNotice.luau:38` | 訳案 |  |
+| `HikeiNotice.Failure.NoYobihei` | 知らせの下の文（失敗の理由） | 予備兵がいません | No standby troops | なし | `src/shared/HikeiNotice.luau:39` | 訳案 | 用語 予備兵（glossary.md の Standby）、`5fb7610`（#181）で足した、帳簿の戦いで伏兵を出す軍団の予備兵が 0 のときに出る（使用回数は消費しない）、兵力の Reserves と分けた、英語は約123px |
 | `HikeiNotice.TitleFallback` | 知らせの見出し（秘計の無い失敗） | 秘計 | Stratagem | なし | `src/shared/HikeiNotice.luau:67` | 訳案 | 用語 秘計 |
 | `HikeiNotice.Hatsudo` | 知らせの下の文（発動） | {user}が発動 | {user} activated it | `{user}` 発動者の名前（プレイヤーは `Player.DisplayName`、上忍と首領はキャラクターの名前） | `src/shared/HikeiNotice.luau:73` | 訳案 |  |
 | `HikeiNotice.Uchikeshi` | 知らせの下の文（打ち消された） | {user}の効果が打ち消された | {user}'s effect was dispelled | `{user}` 発動者の名前 | `src/shared/HikeiNotice.luau:75` | 訳案 | はみ出し注意（推定。約294px・14px で末尾を切る、20字の名前で英語は約317px、日本語でも約296px） |

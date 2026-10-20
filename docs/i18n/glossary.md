@@ -6,6 +6,8 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 `2787d49`（#180）で名札に出るようになった落石地点と大火計地域は、仮採用でない訳案として足した。
 `3b1f015`（#119）でミニマップの部隊の詳細に出るようになった交戦・守備・伏兵部隊も、同じく訳案として足した。
 `b58efe7`（#182）で HUD の連続撃破の札に出るようになった連続撃破も、同じく訳案として足した。
+#181 の軍団の帳簿が、試験用ステージの伊賀1・軍団の帳簿（試作）で画面に出るようになったので（`761741f`・`5fb7610`・`08d6b03`・`5e0f6d3`）、軍団と兵の数の語（`CONTEXT.md` の「軍団と兵の数」）を訳案として足した。
+どれも `CONTEXT.md` の _Avoid_ に当たる英語（Corps・Respawn など）を避け、兵力の Reserves と取り違えない語にした。
 PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮採用した（ミニマップの札・名札の2行目・伊賀1・敗北確認の名前。README の「はみ出しの推定と対処案」）。
 この表の用語の訳（交戦の Engagement など）と状態は変えず、交戦の英訳案の括弧の中（交戦終了の札）と、軍・交戦・孤立の備考を直した。
 仮採用は確定ではない。
@@ -124,6 +126,14 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 | 兵力 | `Heiryoku` | Reserves | reserves | 仮採用（PM判断 2026-10-18） | Reinforcements | Lives は Avoid の残機・ライフに当たる、Reinforcements は戦況の 120px に収まらない（約161px） |
 | 再出撃 | `Saishutsugeki` | Respawn | respawn | 仮採用（PM判断 2026-10-18） | Redeploy | 出撃（ロビーから戦場へ出る）は Deploy、再出撃（倒れた後に戦場へ戻る）は Respawn で意味を分ける、画面に出るのは再出撃の保護の表示の中だけ、Redeploy は出撃の Deploy とそろう、リスポーンは Avoid（日本語の用語として） |
 | 再出撃の保護 | `SaishutsugekiHogo` | Respawn Protection | Respawn Protection | 仮採用（PM判断 2026-10-18） | Respawn Shield | HUD の保護の表示（`Hud.Hogo.Time`。`5277aa6`）で使う、状態の名前なので文の中でも大文字 |
+| 軍団 | `Gundan` | Division | division | 訳案 |  | 軍（Forces）の中の兵の数を持つまとまりで、部隊（Unit）より大きい、`CONTEXT.md` の _Avoid_ の Corps は使わない、画面には試験用ステージの名前（names.md の `Stage.Iga1Gundan.Name`）だけに出る |
+| 予備兵 | `Yobihei` | Standby | standby troops | 訳案 |  | ミニマップの詳細の兵数の行（hud.md の `Minimap.Shosai.Heisu.*Yobi`）と秘計の失敗の理由（`HikeiNotice.Failure.NoYobihei`）、兵力の Reserves と取り違えるので Reserve は使わない、控え・増援・援軍（`CONTEXT.md` の _Avoid_）に当たる Reinforcements・Backup も採らない |
+| 総兵力 | `Soheiryoku` | Total Troops | total troops | 訳案 |  | 画面には語を出さず、軍の名前と数を並べる（hud.md の `BattleStatus.Mei.*`）、兵力の Reserves は使わない（`CONTEXT.md` の _Avoid_） |
+| 兵力差 | `Sa` | Troop Gap | troop gap | 訳案 |  | 戦況の中央（hud.md の `BattleStatus.Sa`）、味方軍の総兵力 − 敵軍の総兵力で勝率ではないので Lead・Advantage は採らない、日本語の画面の文の「兵力差」は `CONTEXT.md` の総兵力の _Avoid_ にある（再出撃の残り回数と混同するため） |
+| 再編 | `Saihen` | Regroup（再編中は Regrouping） | regroup | 訳案 |  | ミニマップの詳細の札（hud.md の `Minimap.Shosai.Fuda.Gundan.Saihen`）、部隊を失った上忍の合流（Joining）とは別の語、再編成・補充・回復（`CONTEXT.md` の _Avoid_）に当たる Reinforce・Heal は採らない |
+| 再起 | `Saiki` | Rally（再起待ちは Rallying） | rally | 訳案 |  | ミニマップの詳細の札（hud.md の `Minimap.Shosai.Fuda.Gundan.Saikimachi`）、再出撃の Respawn・復活の Revive は使わない（`CONTEXT.md` の _Avoid_） |
+| 帰還と帰還不能 | `Kikan`・`KikanFuno` | Returning と Cut off | returning・cut off | 訳案 |  | ミニマップの詳細の札（hud.md の `Minimap.Shosai.Fuda.Gundan.*`）、帰還は動きの理由（`Minimap.Shosai.Idou.Kikan`）と同じ訳、帰還不能は孤立（Isolated）と別の語 |
+| 退場 | `Taijo` | Out | out | 訳案 |  | ミニマップの詳細の札（hud.md の `Minimap.Shosai.Fuda.Gundan.Taijo`）、消滅・全滅（`CONTEXT.md` の _Avoid_）に当たる Eliminated・Destroyed は採らない |
 
 ## 戦闘
 
