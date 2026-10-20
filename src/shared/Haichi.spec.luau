@@ -102,7 +102,7 @@ test(
 		expect(#tekigunJonin).toBe(2)
 		expect(#mikataKoryaku).toBe(1)
 		expect(mikataHonjinShubi).toBe(1)
-		-- 秘計の持ち込みは #135 で決めるので、まだ持たせない
+		-- 通常の伊賀1は秘計を持ち込まない（#135 の PM判断 10/20 朝。敵の秘計は敗北確認用で確かめる）
 		expect(Haichi.mochikomiOf("Iga1")).toEqual({})
 		-- 位置はプレースの目印に持つ（試験用ステージのようにコードに持たない）
 		expect(haichi.shikenMejirushi).toBe(nil)
@@ -124,7 +124,6 @@ test(
 		end
 		expect(Haichi.compareMejirushi(haiboku, names, iga1.tsunagari)).toEqual({})
 		expect(haiboku.shikenMejirushi).toBe(nil)
-		expect(Haichi.mochikomiOf("Iga1Haiboku")).toEqual(Haichi.mochikomiOf("Iga1"))
 
 		-- 部隊の顔ぶれ・開始の拠点・兵数は仮版と同じで、味方軍は仮版のまま
 		local byId: { [string]: Haichi.Butai } = {}
@@ -156,6 +155,60 @@ test(
 		-- 敵軍の本陣の守備は残す
 		expect(byId.Teki3.hoshin).toBe("Boei")
 		expect(byId.Teki3.jonin).toBe(nil)
+	end
+)
+
+test(
+	"伊賀1・敗北確認だけ、敵軍の上忍1・2と首領が秘計を持ち込み、通常の伊賀1は持ち込みなしのまま（#135 の PM判断 10/20 朝の案B）",
+	function()
+		expect(Haichi.mochikomiOf("Iga1Haiboku")).toEqual({
+			ShikenJonin1 = { "Chohatsu", "Rakuseki" },
+			ShikenJonin2 = { "Hyoroko", "Bakuhawana" },
+			ShikenShuryo = { "Kishinka", "Daikatsu", "Fukuhei" },
+		})
+		-- 試験の上忍4・5 は持たない
+		local haibokuMochikomi = Haichi.mochikomiOf("Iga1Haiboku")
+		expect(haibokuMochikomi.ShikenJonin4).toBe(nil)
+		expect(haibokuMochikomi.ShikenJonin5).toBe(nil)
+		-- 拠点とつながりの表を仮版と共有していても、持ち込みは通常の伊賀1へ漏れない
+		local iga1 = Haichi.get("Iga1") :: Haichi.Haichi
+		expect(iga1.mochikomi).toBe(nil)
+		expect(Haichi.mochikomiOf("Iga1")).toEqual({})
+		-- 返すのは写しなので、書き換えても構成は変わらない
+		table.insert(haibokuMochikomi.ShikenJonin1, "Daikakei")
+		haibokuMochikomi.ShikenJonin4 = { "Daikakei" }
+		expect(Haichi.mochikomiOf("Iga1Haiboku").ShikenJonin1).toEqual({ "Chohatsu", "Rakuseki" })
+		expect(Haichi.mochikomiOf("Iga1Haiboku").ShikenJonin4).toBe(nil)
+		expect(Haichi.mochikomiOf("Iga1")).toEqual({})
+	end
+)
+
+test(
+	"伊賀1・敗北確認の敵軍では、同じ秘計を2人が持たない（同じ秘計はパーティーで1人だけ、の決まりを敵軍にも当てる）",
+	function()
+		local holders: { [string]: { string } } = {}
+		for joninId, ids in Haichi.mochikomiOf("Iga1Haiboku") do
+			for _, hikeiId in ids do
+				local list = holders[hikeiId] or {}
+				table.insert(list, joninId)
+				holders[hikeiId] = list
+			end
+		end
+		local duplicates = {}
+		for hikeiId, list in holders do
+			if #list > 1 then
+				table.sort(list)
+				table.insert(duplicates, `{hikeiId}: {table.concat(list, "・")}`)
+			end
+		end
+		expect(duplicates).toEqual({})
+		-- 持ち込む秘計は7種（大火計は持たない）
+		local kinds = {}
+		for hikeiId in holders do
+			table.insert(kinds, hikeiId)
+		end
+		table.sort(kinds)
+		expect(kinds).toEqual({ "Bakuhawana", "Chohatsu", "Daikatsu", "Fukuhei", "Hyoroko", "Kishinka", "Rakuseki" })
 	end
 )
 

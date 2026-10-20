@@ -114,7 +114,8 @@ local definitions: { [string]: Haichi } = {
 	-- （docs/map/iga-1.md の「仮版」）に沿って、プレースの目印（tools/place/iga1_kari.luau で置く）に持つ。
 	-- 配役は試験用ステージの上忍と首領を流用する（人選の確定ではない）。敵軍は峠のふもとに攻略と防衛の上忍を置き、
 	-- 崖下と川上と本陣は上忍のいない守備で守る。味方軍は門前から攻め上がる1部隊と本陣の守備だけで、
-	-- 通常拠点の守備は補充（Kyoten 節の Shubi）で増える。秘計の持ち込みは #135 で決めるので、まだ持たせない
+	-- 通常拠点の守備は補充（Kyoten 節の Shubi）で増える。敵軍の上忍と首領は秘計を持ち込まない（#135 の PM判断 10/20 朝。
+	-- 敵の秘計は、伊賀1・敗北確認（Iga1Haiboku）の持ち込みで確かめる）
 	Iga1 = {
 		stageId = "Iga1",
 		kyoten = {
@@ -259,7 +260,10 @@ local definitions: { [string]: Haichi } = {
 -- 部隊の顔ぶれと兵数は仮版と同じで、上忍のいない守備だった崖下（Teki4）と川上（Teki5）に試験の上忍4・5を率いさせ、
 -- 峠のふもとの防衛だった試験の上忍2（Teki2）も合わせて、敵軍の上忍4人がそろって攻略へ向かう。
 -- Teki4・Teki5 だけを攻略にすると、守備を補充し続ける門前と伊賀の本陣を削りきれず、伊賀の本陣の耐久を残して止まる見込み
--- （プレイヤーのいない部隊の計算での見積もり。#134）。味方軍は仮版のまま
+-- （プレイヤーのいない部隊の計算での見積もり。#134）。味方軍は仮版のまま。
+-- 敵の秘計とその対処を確かめる入口として、この設定だけ敵軍の上忍と首領に秘計を持たせる（#135 の PM判断 10/20 朝の案B。
+-- 正式な配役と本番の持ち込みではない）。同じ秘計は敵軍の中で1人だけが持つ（重ならない）。試験の上忍4・5 は持たない。
+-- 通常の伊賀1（Iga1）は持ち込みなしのまま
 definitions.Iga1Haiboku = {
 	stageId = "Iga1Haiboku",
 	kyoten = definitions.Iga1.kyoten,
@@ -272,6 +276,14 @@ definitions.Iga1Haiboku = {
 		{ id = "Teki3", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "FumaHonjin" },
 		{ id = "Teki4", gun = "Tekigun", jonin = "ShikenJonin4", hoshin = "Koryaku", kyoten = "Gakeshita" },
 		{ id = "Teki5", gun = "Tekigun", jonin = "ShikenJonin5", hoshin = "Koryaku", kyoten = "Kawakami" },
+	},
+	-- 試験の上忍1 は味方軍の上忍が近づいたら挑発、区間が味方軍の兵站線に入っている落石地点に近づいたら落石。
+	-- 試験の上忍2 は中にいる敵軍の通常拠点が兵站線の末端なら兵糧庫、中にいる敵軍の拠点にプレイヤーが近づいたら爆破罠。
+	-- 試験の首領は体力が減ったら鬼神化、鬼神化したプレイヤーが近づいたら大喝、本陣に味方軍の部隊かプレイヤーが迫ったら伏兵
+	mochikomi = {
+		ShikenJonin1 = { "Chohatsu", "Rakuseki" },
+		ShikenJonin2 = { "Hyoroko", "Bakuhawana" },
+		ShikenShuryo = { "Kishinka", "Daikatsu", "Fukuhei" },
 	},
 }
 
