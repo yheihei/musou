@@ -341,19 +341,207 @@ test("帳簿の戦闘の交戦中は、相手の兵数を省いて予備兵を�
 	expect(plain.heisu).toBe("兵 30→22  敵兵 25")
 end)
 
+-- 上忍が率いる部隊の様子（上忍の体力 600/600）
+local function hikiiru(over: { [string]: any }): ButaiJotai.ShosaiInput
+	local merged: { [string]: any } = { joninHealth = 600, joninMaxHealth = 600 }
+	for key, value in over do
+		merged[key] = value
+	end
+	return input(merged)
+end
+
 test(
 	"健在でない軍団の状態は名前の行の札に出し、苦戦と交戦終了の札を先に出す",
 	function()
-		local saihen = ButaiJotai.shosaiOf(input({ gundan = { yobihei = 40, jotai = "Saihen" } }))
+		local saihen = ButaiJotai.shosaiOf(hikiiru({ gundan = { yobihei = 40, jotai = "Saihen" } }))
 		expect(saihen.fuda).toBe("再編中")
 		expect(saihen.fudaKind).toBe("Gundan")
-		local kusen = ButaiJotai.shosaiOf(input({ kusen = true, gundan = { yobihei = 40, jotai = "Saihen" } }))
+		local kusen = ButaiJotai.shosaiOf(hikiiru({ kusen = true, gundan = { yobihei = 40, jotai = "Saihen" } }))
 		expect(kusen.fuda).toBe(ButaiJotai.KUSEN)
 		expect(kusen.fudaKind).toBe("Kusen")
 		local owari = ButaiJotai.shosaiOf(input({ owari = true, gundan = { yobihei = 40, jotai = "Saikimachi" } }))
 		expect(owari.fudaKind).toBe("Owari")
 		-- 知らないコードは札を出さない
-		expect(ButaiJotai.shosaiOf(input({ gundan = { yobihei = 1, jotai = "Nazo" } })).fuda).toBe(nil)
+		expect(ButaiJotai.shosaiOf(hikiiru({ gundan = { yobihei = 1, jotai = "Nazo" } })).fuda).toBe(nil)
+	end
+)
+
+test(
+	"上忍の率いない部隊（撃破の後に残った部隊・伏兵部隊）には、上忍の状態（再起待ち・退場）の札だけを出す",
+	function()
+		for _, jotai in { "Kikan", "KikanFuno", "Saihen", "Bobi", "SaihenChudan" } do
+			expect(ButaiJotai.shosaiOf(input({ gundan = { yobihei = 40, jotai = jotai } })).fuda).toBe(nil)
+			expect(ButaiJotai.shosaiOf(hikiiru({ gundan = { yobihei = 40, jotai = jotai } })).fuda).toBe(
+				ButaiJotai.GUNDAN_JOTAI[jotai]
+			)
+		end
+		expect(ButaiJotai.shosaiOf(input({ gundan = { yobihei = 40, jotai = "Saikimachi" } })).fuda).toBe(
+			"再起待ち"
+		)
+		expect(ButaiJotai.shosaiOf(input({ fukuhei = true, gundan = { yobihei = 0, jotai = "Taijo" } })).fuda).toBe(
+			"退場"
+		)
+	end
+)
+
+test(
+	"上忍が率いて再編している部隊の2行目は、差し替えの語でなく「再編中（再編先）」。動いていれば「再編 → 再編先」",
+	function()
+		local taiki = ButaiJotai.shosaiOf(hikiiru({
+			riyu = "Saihen",
+			mokuhyo = "門前",
+			gundan = { yobihei = 50, jotai = "Saihen", saki = "門前" },
+		}))
+		expect(taiki.jotai).toBe("再編中（門前）")
+		expect(taiki.fuda).toBe("再編中")
+		local shingun = ButaiJotai.shosaiOf(hikiiru({
+			jotai = "Shingun",
+			riyu = "Saihen",
+			ikisaki = "門前",
+			gundan = { yobihei = 50, jotai = "Saihen", saki = "門前" },
+		}))
+		expect(shingun.jotai).toBe("再編 → 門前")
+		-- 交戦と交戦の順番待ちは先に出す
+		local kosen = ButaiJotai.shosaiOf(hikiiru({
+			jotai = "Kosen",
+			aite = "敵の部隊",
+			gundan = { yobihei = 50, jotai = "Saihen", saki = "門前" },
+		}))
+		expect(kosen.jotai).toBe("交戦 vs 敵の部隊")
+		local junban = ButaiJotai.shosaiOf(
+			hikiiru({ junban = true, gundan = { yobihei = 50, jotai = "Saihen", saki = "門前" } })
+		)
+		expect(junban.jotai).toBe("待機（交戦の順番待ち）")
+		-- 帳簿の様子が無いときの理由のコードだけでも、差し替えとは書かない
+		expect(ButaiJotai.shosaiOf(input({ riyu = "Saihen" })).jotai).toBe("待機（再編中）")
+		expect(ButaiJotai.shosaiOf(input({ jotai = "Shingun", riyu = "Saihen", mokuhyo = "門前" })).jotai).toBe(
+			"再編 → 門前"
+		)
+	end
+)
+
+test(
+	"再編中断の2行目は「中断の理由 → 選び直した先」、向かえる先が無ければ「中断の理由・待つ理由」、選ぶ前は「選び直し中」",
+	function()
+		local moving = ButaiJotai.shosaiOf(hikiiru({
+			jotai = "Shingun",
+			riyu = "SaihenChudan",
+			ikisaki = "門前",
+			mokuhyo = "竹林",
+			gundan = { yobihei = 40, jotai = "SaihenChudan", chudan = "Soshitsu", saki = "竹林" },
+		}))
+		expect(moving.fuda).toBe("再編中断")
+		expect(moving.jotai).toBe("拠点喪失 → 竹林")
+		expect(moving.heisu).toBe("兵 30 ・ 予備 40")
+		local waiting = ButaiJotai.shosaiOf(hikiiru({
+			riyu = "SaihenChudan",
+			gundan = { yobihei = 40, jotai = "SaihenChudan", chudan = "Koritsu", riyu = "NoRoute" },
+		}))
+		expect(waiting.jotai).toBe("孤立・帰り道なし")
+		local deciding = ButaiJotai.shosaiOf(
+			hikiiru({ riyu = "SaihenChudan", gundan = { yobihei = 40, jotai = "SaihenChudan", chudan = "Kiken" } })
+		)
+		expect(deciding.jotai).toBe("危険・選び直し中")
+		-- 道が切れて、ほかにも向かえる先が無ければ、同じ理由を2つ並べない
+		local keiro = ButaiJotai.shosaiOf(hikiiru({
+			gundan = { yobihei = 40, jotai = "SaihenChudan", chudan = "NoRoute", riyu = "NoRoute" },
+		}))
+		expect(keiro.jotai).toBe("経路なし")
+		-- 部隊を失った上忍も同じ書き方（防備や待機と書かない）
+		local jonin = ButaiJotai.joninShosaiOf({
+			name = "試験の上忍3",
+			jotai = "Gouryu",
+			ikisaki = "伊賀の本陣",
+			health = 600,
+			maxHealth = 600,
+			gundan = { yobihei = 55, jotai = "SaihenChudan", chudan = "Soshitsu", saki = "伊賀の本陣" },
+		})
+		expect(jonin.fuda).toBe("再編中断")
+		expect(jonin.jotai).toBe("拠点喪失 → 伊賀の本陣")
+		expect(jonin.taiki).toBe(false)
+		local stay = ButaiJotai.joninShosaiOf({
+			name = "試験の上忍3",
+			jotai = "Taiki",
+			riyu = "KeiroNashi",
+			health = 600,
+			maxHealth = 600,
+			gundan = { yobihei = 55, jotai = "SaihenChudan", chudan = "Koritsu", riyu = "NoRoute" },
+		})
+		expect(stay.jotai).toBe("孤立・帰り道なし")
+		expect(stay.taiki).toBe(true)
+		-- 再編先に着いて立て直している上忍は、防備でなく再編中
+		local saihen = ButaiJotai.joninShosaiOf({
+			name = "試験の上忍3",
+			jotai = "Bobi",
+			ikisaki = "門前",
+			health = 600,
+			maxHealth = 600,
+			gundan = { yobihei = 55, jotai = "Saihen", saki = "門前" },
+		})
+		expect(saihen.jotai).toBe("再編中（門前）")
+		-- 挑発と判断の停止は先に出す
+		local chohatsu = ButaiJotai.joninShosaiOf({
+			name = "試験の上忍3",
+			jotai = "Chohatsu",
+			riyu = "Chohatsu",
+			health = 600,
+			maxHealth = 600,
+			gundan = { yobihei = 55, jotai = "SaihenChudan", chudan = "Kiken" },
+		})
+		expect(chohatsu.jotai).toBe("挑発に乗った")
+		local teishi = ButaiJotai.joninShosaiOf({
+			name = "試験の上忍3",
+			jotai = "Taiki",
+			riyu = "Teishi",
+			health = 600,
+			maxHealth = 600,
+			gundan = { yobihei = 55, jotai = "SaihenChudan", chudan = "Kiken" },
+		})
+		expect(teishi.jotai).toBe("待機（停止中）")
+	end
+)
+
+test(
+	"再起待ちで予備兵が無ければ、残った部隊の兵数の行に「予備兵なし」と書く。体力が減っただけの上忍を回復待ちと書かない",
+	function()
+		local nashi = ButaiJotai.shosaiOf(input({ gundan = { yobihei = 0, jotai = "Saikimachi", riyu = "NoYobihei" } }))
+		expect(nashi.fuda).toBe("再起待ち")
+		expect(nashi.heisu).toBe("兵 30 ・ 予備兵なし")
+		local kosen = ButaiJotai.shosaiOf(input({
+			jotai = "Kosen",
+			aite = "敵の部隊",
+			heisu = 22,
+			kijun = 30,
+			gundan = { yobihei = 0, jotai = "Saikimachi", riyu = "NoYobihei" },
+		}))
+		expect(kosen.heisu).toBe("兵 30→22 ・ 予備兵なし")
+		-- 予備兵があれば今までどおり
+		expect(ButaiJotai.shosaiOf(input({ gundan = { yobihei = 20, jotai = "Saikimachi" } })).heisu).toBe(
+			"兵 30 ・ 予備 20"
+		)
+		local params = table.clone(Config.Minimap)
+		params.JoninHealthLow = 0.5
+		local low = ButaiJotai.shosaiOf(
+			input({ joninHealth = 100, joninMaxHealth = 600, gundan = { yobihei = 40, jotai = "Kenzai" } }),
+			params
+		)
+		local lone = ButaiJotai.joninShosaiOf({
+			name = "試験の上忍3",
+			jotai = "Bobi",
+			ikisaki = "門前",
+			health = 100,
+			maxHealth = 600,
+			gundan = { yobihei = 0, jotai = "Bobi", saki = "門前" },
+		}, params)
+		for _, text in { low, lone } do
+			for _, line in { text.fuda or "", text.jotai, text.heisu, text.shiki } do
+				if string.find(line, "回復", 1, true) then
+					error(`体力が減っただけで「{line}」と書いた`)
+				end
+			end
+		end
+		expect(lone.shiki).toBe("上忍 100/600 低下")
+		expect(lone.jotai).toBe("防備（門前）")
 	end
 )
 
@@ -383,11 +571,12 @@ test("部隊を失った上忍の詳細も、帳簿の戦闘では予備兵と�
 	expect(plain.fuda).toBe(nil)
 end)
 
-test("軍団の状態の札は、健在以外の6つの状態の文で、札の幅に入る", function()
+test("軍団の状態の札は、健在以外の7つの状態の文で、札の幅に入る", function()
 	expect(ButaiJotai.GUNDAN_JOTAI.Kikan).toBe("帰還")
 	expect(ButaiJotai.GUNDAN_JOTAI.KikanFuno).toBe("帰還不能")
 	expect(ButaiJotai.GUNDAN_JOTAI.Saihen).toBe("再編中")
 	expect(ButaiJotai.GUNDAN_JOTAI.Bobi).toBe("防備")
+	expect(ButaiJotai.GUNDAN_JOTAI.SaihenChudan).toBe("再編中断")
 	expect(ButaiJotai.GUNDAN_JOTAI.Saikimachi).toBe("再起待ち")
 	expect(ButaiJotai.GUNDAN_JOTAI.Taijo).toBe("退場")
 	expect(ButaiJotai.GUNDAN_JOTAI.Kenzai).toBe(nil)
@@ -423,3 +612,66 @@ test("予備兵を添えた兵数の行は、4桁の予備兵でも詳細の幅�
 		end
 	end
 end)
+
+test(
+	"再編中・再編中断の2行目と予備兵なしの兵数の行は、伊賀1・軍団の帳簿のどの拠点の名前でも詳細の幅に入る",
+	function()
+		local Haichi = require("./Haichi")
+		local Gundan = require("./Gundan")
+		local haichi = Haichi.get("Iga1Gundan") :: Haichi.Haichi
+		local texts: { string } = {}
+		for _, kyoten in haichi.kyoten do
+			local name = kyoten.name or kyoten.id
+			for _, idou in { "Taiki", "Shingun" } do
+				table.insert(
+					texts,
+					ButaiJotai.shosaiOf(
+						hikiiru({ jotai = idou, gundan = { yobihei = 1, jotai = "Saihen", saki = name } })
+					).jotai
+				)
+			end
+			for _, chudan in Gundan.chudanReasonList do
+				table.insert(
+					texts,
+					ButaiJotai.shosaiOf(hikiiru({
+						jotai = "Shingun",
+						gundan = { yobihei = 1, jotai = "SaihenChudan", chudan = chudan, saki = name },
+					})).jotai
+				)
+			end
+		end
+		for _, chudan in Gundan.chudanReasonList do
+			for riyu in ButaiJotai.GUNDAN_RIYU do
+				table.insert(
+					texts,
+					ButaiJotai.shosaiOf(
+						hikiiru({ gundan = { yobihei = 1, jotai = "SaihenChudan", chudan = chudan, riyu = riyu } })
+					).jotai
+				)
+			end
+			table.insert(
+				texts,
+				ButaiJotai.shosaiOf(hikiiru({ gundan = { yobihei = 1, jotai = "SaihenChudan", chudan = chudan } })).jotai
+			)
+		end
+		table.insert(
+			texts,
+			ButaiJotai.shosaiOf(input({
+				jotai = "Kosen",
+				heisu = 59,
+				kijun = 60,
+				aite = "敵",
+				gundan = { yobihei = 0, jotai = "Saikimachi", riyu = "NoYobihei" },
+			})).heisu
+		)
+		for _, text in texts do
+			if BattleStatus.textWidth(text, SHOSAI_TEXT_SIZE) > SHOSAI_ROW_WIDTH then
+				error(`「{text}」が詳細の幅に入らない`)
+			end
+		end
+		-- 再編中断の理由はどれも文がある
+		for _, chudan in Gundan.chudanReasonList do
+			expect(ButaiJotai.CHUDAN[chudan] ~= nil).toBe(true)
+		end
+	end
+)

@@ -10,8 +10,8 @@
 -- | 兵站線とつながり | ReplicatedStorage.Tsunagari のつながりごと | KyotenA・KyotenB・Heitansen・BlockedMikatagun・BlockedTekigun・KeiyutenCount・Keiyuten1… |
 -- | 拠点と本陣 | ReplicatedStorage.Kyoten の拠点ごと | Gun・Honjin・Position・Size・Koritsu・NeverIsolated |
 -- | 部隊 | ReplicatedStorage.Butai の部隊ごと | Gun・Position・Kosen・Fukuhei・Jotai・Muki・Kusen |
--- | 部隊の詳細 | ReplicatedStorage.Butai の見ている味方部隊と交戦の相手 | DisplayName・Jotai・Junban・Ikisaki・Geigeki・Heisu・KosenHeisu・Kusen・KosenOwari・Shiki・Jonin・Riyu・Mokuhyo・Gundan・GundanYobihei・GundanJotai |
--- | 部隊を失った上忍の詳細 | ReplicatedStorage.Jonin の見ている上忍 | DisplayName・Jotai・Riyu・Ikisaki・Health・MaxHealth・Gundan・GundanYobihei・GundanJotai |
+-- | 部隊の詳細 | ReplicatedStorage.Butai の見ている味方部隊と交戦の相手 | DisplayName・Jotai・Junban・Ikisaki・Geigeki・Heisu・KosenHeisu・Kusen・KosenOwari・Shiki・Jonin・Riyu・Mokuhyo・Gundan・GundanYobihei・GundanJotai・GundanRiyu・GundanChudan・GundanSaki |
+-- | 部隊を失った上忍の詳細 | ReplicatedStorage.Jonin の見ている上忍 | DisplayName・Jotai・Riyu・Ikisaki・Health・MaxHealth・Gundan・GundanYobihei・GundanJotai・GundanRiyu・GundanChudan・GundanSaki |
 -- | 詳細の見出しの所在 | ReplicatedStorage.Kyoten の拠点ごと | DisplayName・Position・Size・Yaw |
 -- | 上忍と首領 | ReplicatedStorage.Jonin のキャラクターごと | Gun・Position・Shuryo・Health・MaxHealth・Butai |
 --
@@ -47,8 +47,10 @@
 --   窓口の SetChumoku で Player の Attribute の MinimapChumoku に部隊 ID があれば、その部隊にする（確認用）。
 --   味方部隊がいなければ詳細を出さない
 -- - 軍団の帳簿（#181）が有効な戦闘では、見ている部隊・上忍の軍団の予備兵を兵数の行に「兵 30 ・ 予備 60」と添え、健在でない
---   軍団の状態（帰還・帰還不能・再編中・防備・再起待ち・退場）を名前の行の札に、苦戦（赤）と交戦終了（灰色）と別の色（鋼の青）で
---   出す（ButaiJotai.shosaiOf。Gundan の Attribute が無い戦いでは今までどおり）。画面上部の両軍の総兵力とは別の行と言葉で読み分ける
+--   軍団の状態（帰還・帰還不能・再編中・防備・再編中断・再起待ち・退場）を名前の行の札に、苦戦（赤）と交戦終了（灰色）と別の色
+--   （鋼の青）で出す。上忍の率いない部隊には上忍の状態（再起待ち・退場）の札だけを出し、上忍と上忍が率いる部隊の2行目は、
+--   再編中・再編中断の実際の状態（再編先、中断の理由と選び直した先か待つ理由）で書く（ButaiJotai.shosaiOf。Gundan の Attribute が
+--   無い戦いでは今までどおり）。画面上部の両軍の総兵力とは別の行と言葉で読み分ける
 -- - ミニマップと詳細は、#182 の共通の意匠の薄い金属の縁（HudIsho.fuchi）と同じ地の色・丸みで、同じ縦の系統にそろえる
 -- - タッチの配置では、詳細をミニマップの左の秘計の知らせの並びの下に、読める大きさで出す（Ui.touchLayout の placement の
 --   butaiShosai と butaiShosaiScale）。ボタンや台詞と重なる画面（TouchLayout が置けないとした画面）では出さない
@@ -883,7 +885,13 @@ local function gundanOf(config: Instance): ButaiJotai.GundanInput?
 	if stringOf(config, "Gundan") == nil or yobihei == nil then
 		return nil
 	end
-	return { yobihei = yobihei, jotai = stringOf(config, "GundanJotai") }
+	return {
+		yobihei = yobihei,
+		jotai = stringOf(config, "GundanJotai"),
+		riyu = stringOf(config, "GundanRiyu"),
+		chudan = stringOf(config, "GundanChudan"),
+		saki = stringOf(config, "GundanSaki"),
+	}
 end
 
 -- 見出しの文。「◆ 注目中」に、見ている対象の所在（拠点の名前か、近く・間）を添える

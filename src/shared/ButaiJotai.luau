@@ -21,11 +21,15 @@
 --   「待機（{理由}）」。知らないコードと理由の無い待機は今までどおり（「進軍 → {行き先}」「待機」）。兵站の「孤立」、
 --   上忍の体力の「低下」、交戦の「苦戦」とは別に書く（回復の処理は無いので「回復待ち」とは書かない）
 -- - 部隊を失って生き残った味方の上忍の詳細（joninShosaiOf）は、上忍の名前・動き・「部隊なし」・上忍の体力の4行
--- - 軍団の帳簿（#181）が有効な戦闘では、部隊と上忍の Configuration の Attribute（Gundan・GundanYobihei・GundanJotai）から、
---   兵数の行に軍団の予備兵を「兵 30 ・ 予備 60」と添え（交戦中は幅に入れるため相手の兵数を省き、相手の名前は2行目に出す）、
---   健在でない軍団の状態（帰還・帰還不能・再編中・防備・再起待ち・退場）を名前の行の札に出す（#119・#182）。
---   画面上部の両軍の総兵力とは別の行と言葉で読み分ける。苦戦と交戦終了の札があれば、そちらを先に出す。
---   帳簿の無い戦いでは今までどおり
+-- - 軍団の帳簿（#181）が有効な戦闘では、部隊と上忍の Configuration の Attribute（Gundan・GundanYobihei・GundanJotai・
+--   GundanRiyu・GundanChudan・GundanSaki）から、兵数の行に軍団の予備兵を「兵 30 ・ 予備 60」と添え（交戦中は幅に入れるため
+--   相手の兵数を省き、相手の名前は2行目に出す。再起待ちで予備兵が無ければ「予備兵なし」）、健在でない軍団の状態
+--   （帰還・帰還不能・再編中・防備・再編中断・再起待ち・退場）を名前の行の札に出す（#119・#182）。札は、上忍と上忍が率いる部隊には
+--   どの状態も出し、上忍の率いない部隊（上忍の撃破の後に残った部隊・伏兵部隊）には上忍の状態（再起待ち・退場）だけを出す
+--   （その部隊の動きでない帰還や再編を札にしない）。上忍と上忍が率いる部隊の2行目は、再編中なら「再編中（{再編先}）」、
+--   再編中断なら「{中断の理由} → {選び直した先}」か、向かえる先が無ければ「{中断の理由}・{待つ理由}」と、内部の差し替えの語でなく
+--   実際の状態で書く（交戦・交戦の順番待ち・挑発・停止中を先に出す）。画面上部の両軍の総兵力とは別の行と言葉で読み分ける。
+--   苦戦と交戦終了の札があれば、そちらを先に出す。帳簿の無い戦いでは今までどおり
 
 local Config = require("./Config")
 
@@ -75,8 +79,14 @@ export type ShosaiInput = {
 export type GundanInput = {
 	-- 軍団の予備兵
 	yobihei: number,
-	-- 軍団の状態のコード（Kenzai・Kikan・KikanFuno・Saihen・Bobi・Saikimachi・Taijo）。無ければ nil
+	-- 軍団の状態のコード（Kenzai・Kikan・KikanFuno・Saihen・Bobi・SaihenChudan・Saikimachi・Taijo）。無ければ nil
 	jotai: string?,
+	-- 軍団の理由のコード（帰還不能・再編中断で向かえる先が無い・再起待ちで再起できない理由。Gundan.luau の Reason）。無ければ nil
+	riyu: string?,
+	-- 再編中断の理由のコード（Soshitsu・Koritsu・Kiken・NoRoute）。無ければ nil
+	chudan: string?,
+	-- 再編先の拠点の名前。無ければ nil
+	saki: string?,
 }
 
 -- 名前の行の札の種類。苦戦・交戦終了・軍団の状態
@@ -129,12 +139,39 @@ ButaiJotai.GUNDAN_JOTAI = {
 	KikanFuno = "帰還不能",
 	Saihen = "再編中",
 	Bobi = "防備",
+	SaihenChudan = "再編中断",
 	Saikimachi = "再起待ち",
 	Taijo = "退場",
 } :: { [string]: string }
 
--- 兵数の行に添える軍団の予備兵の文の頭
+-- 上忍の率いない部隊（上忍の撃破の後に残った部隊・伏兵部隊）にも札を出す、上忍の状態のコード
+local LEADER_JOTAI = { Saikimachi = true, Taijo = true }
+
+-- 再編中断の理由のコードの文（Gundan.luau の Reason のうち、再編中断の理由になるもの）
+ButaiJotai.CHUDAN = {
+	Soshitsu = "拠点喪失",
+	Koritsu = "孤立",
+	Kiken = "危険",
+	NoRoute = "経路なし",
+} :: { [string]: string }
+
+-- 軍団の待つ理由のコードの文（再編中断で向かえる先が無いとき。Gundan.luau の Reason）
+ButaiJotai.GUNDAN_RIYU = {
+	NoCandidate = "行き先なし",
+	Kiken = "行き先が危険",
+	NoRoute = "帰り道なし",
+	NoYobihei = "予備兵なし",
+} :: { [string]: string }
+
+-- 再編の2行目の文。再編先にとどまって立て直している間と、再編先へ動いている間
+ButaiJotai.SAIHEN = "再編中"
+ButaiJotai.SAIHEN_IDOU = "再編"
+-- 再編中断で、向かう先をまだ選んでいない間（方針の判断の間隔まで）の文
+ButaiJotai.ERABINAOSHI = "選び直し中"
+
+-- 兵数の行に添える軍団の予備兵の文の頭と、再起待ちで予備兵が無いときの文
 ButaiJotai.YOBI = "予備"
+ButaiJotai.YOBI_NASHI = "予備兵なし"
 
 -- 行き先へ動く実理由のコードの文（サーバーが部隊の Riyu と、部隊を失った上忍の Jotai に書く。#102・#119）。
 -- 進軍の詳細を「{文} → {目指す拠点}」と書く。迎え撃ち（Geigeki）は相手の部隊へ向かう今までの「迎撃 → {相手}」のまま、
@@ -147,6 +184,8 @@ ButaiJotai.IDOU = {
 	Tettai = "撤退",
 	Toppa = "突破",
 	Gouryu = "合流",
+	Saihen = "再編",
+	SaihenChudan = "再編中断",
 } :: { [string]: string }
 
 -- 待つ実理由のコードの文（サーバーが部隊と、部隊を失った上忍の Riyu に書く）。待機の詳細を「待機（{文}）」と書く
@@ -158,6 +197,8 @@ ButaiJotai.TAIKI = {
 	KeiroNashi = "帰り道なし",
 	Kiken = "行き先が危険",
 	Teishi = "停止中",
+	Saihen = "再編中",
+	SaihenChudan = "再編中断",
 } :: { [string]: string }
 
 -- 部隊の状態。kosen は交戦の相手がいるか、junban は交戦中の敵の手前で待っているか、mokutekichi は目的地があるか
@@ -231,12 +272,51 @@ local function heisuText(heisu: number): string
 	return tostring(if heisu > 0 then math.floor(heisu) else 0)
 end
 
+-- 軍団の状態から決まる2行目（再編中・再編中断）。上忍と、上忍が率いる部隊にだけ使う。idou は動いているか（部隊は進軍、
+-- 上忍は合流の歩き）、basho は軍団の再編先の名前が無いときの再編先（部隊が目指す拠点か、上忍の行き先）。
+-- 文と、待っている文か（向かえる先が無い）を返す。軍団の様子が無いか、再編中・再編中断でなければ nil
+local function gundanJotaiText(gundan: GundanInput?, idou: boolean, basho: string?): (string?, boolean)
+	if not gundan then
+		return nil, false
+	end
+	if gundan.jotai == "Saihen" then
+		local saki = gundan.saki or basho
+		local head = if idou then ButaiJotai.SAIHEN_IDOU else ButaiJotai.SAIHEN
+		if not saki then
+			return head, false
+		end
+		return if idou then `{head} → {saki}` else `{head}（{saki}）`, false
+	elseif gundan.jotai == "SaihenChudan" then
+		local chudan = if gundan.chudan then ButaiJotai.CHUDAN[gundan.chudan] else nil
+		local riyu = chudan or ButaiJotai.GUNDAN_JOTAI.SaihenChudan
+		local saki = gundan.saki
+		if saki then
+			return `{riyu} → {saki}`, false
+		end
+		local machi = if gundan.riyu then ButaiJotai.GUNDAN_RIYU[gundan.riyu] else nil
+		if gundan.chudan == "NoRoute" and gundan.riyu == "NoRoute" then
+			-- 道が切れて、ほかにも向かえる先が無い（同じ理由を2つ並べない）
+			return riyu, true
+		end
+		return `{riyu}・{machi or ButaiJotai.ERABINAOSHI}`, true
+	end
+	return nil, false
+end
+
 -- 2行目。状態と、行き先か交戦の相手か待機の理由
 local function jotaiText(input: ShosaiInput): string
 	local riyu = input.riyu
 	if input.jotai == "Kosen" then
 		return `交戦 vs {input.aite or "敵の部隊"}`
-	elseif input.jotai == "Shingun" then
+	end
+	-- 上忍が率いて再編・再編中断している部隊は、軍団の実際の状態で書く（交戦と交戦の順番待ちが先）
+	if input.joninHealth ~= nil and not input.junban then
+		local text = gundanJotaiText(input.gundan, input.jotai == "Shingun", input.mokuhyo or input.ikisaki)
+		if text then
+			return text
+		end
+	end
+	if input.jotai == "Shingun" then
 		local ikisaki = input.ikisaki
 		if input.geigeki then
 			return if ikisaki then `迎撃 → {ikisaki}` else "進軍"
@@ -258,15 +338,24 @@ local function jotaiText(input: ShosaiInput): string
 end
 
 -- 3行目。交戦中は交戦を始めたときの兵数からの変化と相手の兵数も出す
--- 兵数の行に添える軍団の予備兵（「 ・ 予備 60」）。軍団の様子が無ければ空
+-- 兵数の行に添える軍団の予備兵（「 ・ 予備 60」。再起待ちで予備兵が無ければ「 ・ 予備兵なし」）。軍団の様子が無ければ空
 local function yobiText(gundan: GundanInput?): string
-	return if gundan then ` ・ {ButaiJotai.YOBI} {heisuText(gundan.yobihei)}` else ""
+	if not gundan then
+		return ""
+	elseif gundan.riyu == "NoYobihei" then
+		return ` ・ {ButaiJotai.YOBI_NASHI}`
+	end
+	return ` ・ {ButaiJotai.YOBI} {heisuText(gundan.yobihei)}`
 end
 
--- 軍団の状態の札の文。健在と、知らないコードと、軍団の様子が無ければ nil
-function ButaiJotai.gundanFudaOf(gundan: GundanInput?): string?
+-- 軍団の状態の札の文。健在と、知らないコードと、軍団の様子が無ければ nil。hikiiru を false にすると（上忍の率いない部隊）、
+-- 上忍の状態（再起待ち・退場）だけを返す
+function ButaiJotai.gundanFudaOf(gundan: GundanInput?, hikiiru: boolean?): string?
 	local jotai = if gundan then gundan.jotai else nil
-	return if jotai then ButaiJotai.GUNDAN_JOTAI[jotai] else nil
+	if not jotai or (hikiiru == false and not LEADER_JOTAI[jotai]) then
+		return nil
+	end
+	return ButaiJotai.GUNDAN_JOTAI[jotai]
 end
 
 local function heisuRow(input: ShosaiInput): string
@@ -293,7 +382,7 @@ end
 function ButaiJotai.shosaiOf(input: ShosaiInput, params: Params?): Shosai
 	local fuda: string? = nil
 	local fudaKind: FudaKind? = nil
-	local gundanFuda = ButaiJotai.gundanFudaOf(input.gundan)
+	local gundanFuda = ButaiJotai.gundanFudaOf(input.gundan, input.joninHealth ~= nil)
 	if input.kusen then
 		fuda, fudaKind = ButaiJotai.KUSEN, "Kusen"
 	elseif input.owari then
@@ -323,17 +412,25 @@ function ButaiJotai.shosaiOf(input: ShosaiInput, params: Params?): Shosai
 	}
 end
 
--- 部隊を失った上忍の2行目。動きのコード（jotai）が合流で行き先があれば「合流 → {行き先}」、防備は「防備（{行き先}）」、
--- 挑発に誘い出されている間は「挑発に乗った」、それ以外は理由があれば「待機（{理由}）」、何も無ければ「待機（部隊なし）」
+-- 部隊を失った上忍の2行目。挑発に誘い出されている間は「挑発に乗った」、帳簿の戦闘で軍団が再編中か再編中断なら軍団の
+-- 実際の状態（判断の停止中は除く）、動きのコード（jotai）が合流で行き先があれば「合流 → {行き先}」、防備は「防備（{行き先}）」、
+-- それ以外は理由があれば「待機（{理由}）」、何も無ければ「待機（部隊なし）」
 local function joninJotaiText(input: JoninShosaiInput): (string, boolean)
 	local jotai, ikisaki = input.jotai, input.ikisaki
+	if jotai == "Chohatsu" then
+		return "挑発に乗った", false
+	end
+	if input.riyu ~= "Teishi" then
+		local text, taiki = gundanJotaiText(input.gundan, jotai == "Gouryu", ikisaki)
+		if text then
+			return text, taiki
+		end
+	end
 	local idou = if jotai then ButaiJotai.IDOU[jotai] else nil
 	if idou then
 		return if ikisaki then `{idou} → {ikisaki}` else idou, false
 	elseif jotai == "Bobi" then
 		return if ikisaki then `防備（{ikisaki}）` else "防備", false
-	elseif jotai == "Chohatsu" then
-		return "挑発に乗った", false
 	end
 	local text = if input.riyu then ButaiJotai.TAIKI[input.riyu] else nil
 	return if text then `待機（{text}）` else "待機（部隊なし）", true
