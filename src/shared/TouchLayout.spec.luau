@@ -685,9 +685,11 @@ test(
 	end
 )
 
--- タッチの配置で、固定札が避ける部品（ボタン・ジャンプボタン・台詞と上へ寄せた台詞・保護の表示・ほかの部品・詳細）
+-- タッチの配置で、固定札が避ける部品（ボタン・ジャンプボタン・台詞と上へ寄せた台詞・保護の表示・ほかの部品・詳細・
+-- 移動のサムスティックの範囲。サムスティックの範囲は通常の固定札も省スペース版も避ける。#180 の PM判断 10/20 朝）
 local function touchAvoidedOf(layout: TouchLayout.Layout): { { name: string, rect: TouchLayout.Rect } }
 	local list = {
+		{ name = "Thumbstick", rect = TouchLayout.thumbstickOf(layout.width, layout.height) },
 		{ name = "Jump", rect = layout.jump },
 		{ name = "Attack", rect = layout.attack },
 		{ name = "ChargeKogeki", rect = layout.chargeKogeki },
@@ -712,26 +714,35 @@ local function touchAvoidedOf(layout: TouchLayout.Layout): { { name: string, rec
 end
 
 test(
-	"スマホでは固定札の定位置を保ち、定位置が埋まる画面では読める大きさの空き領域を探す",
+	"スマホでは固定札を移動のサムスティックの範囲から離し、定位置に置けなければ空き領域を探し、通常の固定札を置けなければ省スペース版にする",
 	function()
-		local p = Config.TouchControls
+		local gap = Config.TouchControls.Gap - 1e-6
 		local minText = Config.SmallScreen.MinTextSize
+		-- 置き場所・省スペース版か・左上の位置（実際の画面のピクセル）。下の段の真ん中（BottomCenter）の通常の固定札は、
+		-- どのスマホでもサムスティックの範囲に重なるので使わない
+		local expected = {
+			["iPhone SE"] = { "FreeSpace", false, 350.1, 171.8 },
+			["小さい Android"] = { "BottomCenter", true, 263.4, 258.1 },
+			["iPhone 14（ノッチとホームバーを除く）"] = { "FreeSpace", false, 349.8, 170.8 },
+			["iPhone 15 Pro Max（ノッチとホームバーを除く）"] = { "FreeSpace", false, 352.1, 177.5 },
+			["横長の Android"] = { "FreeSpace", false, 226.5, 41.5 },
+			["iPhone SE（第1世代）"] = { "FreeSpace", true, 232.1, 206.3 },
+		}
 		for _, phone in PHONES do
 			local layout = TouchLayout.compute(phone.width, phone.height)
 			local rect = layout.koteiFuda
-			if phone.name == "iPhone SE（第1世代）" then
-				-- 通常の固定札は置けないので、省スペース版を置く（#180 の PM判断 10/20。下のテスト）
-				expect(rect ~= nil).toBe(true)
-				expect(layout.koteiFudaCompact).toBe(true)
-				continue
-			end
 			if not rect then
 				error(`{phone.name}: 固定札を置けない`)
 			end
-			expect(layout.koteiFudaCompact).toBe(false)
-			expect(layout.koteiFudaBasho).toBe("BottomCenter")
-			expect(rect.x + rect.width / 2).toBeNear(layout.width / 2)
-			expect(rect.y + rect.height).toBeNear(layout.height - p.Margin)
+			local case = expected[phone.name]
+			expect(layout.koteiFudaBasho).toBe(case[1])
+			expect(layout.koteiFudaCompact).toBe(case[2])
+			local s = layout.scale
+			expect(rect.x * s).toBeNear(case[3], 0.05)
+			expect(rect.y * s).toBeNear(case[4], 0.05)
+			if TouchLayout.overlaps(rect, TouchLayout.thumbstickOf(layout.width, layout.height), gap) then
+				error(`{phone.name}: サムスティックの範囲と重なる`)
+			end
 			-- 固定札の一番小さい文字は 14（Ui.TextSize.Small）
 			local text = 14 * layout.koteiFudaScale
 			if text < minText - 1e-9 then
@@ -745,6 +756,71 @@ test(
 		expect(fallback.koteiFudaCompact).toBe(false)
 		-- 通常の固定札の空き領域が無い画面でも、操作ボタンや台詞を隠して押し込まず、省スペース版にする
 		expect(TouchLayout.compute(567, 260).koteiFudaCompact).toBe(true)
+	end
+)
+
+test(
+	"667x317 では、下の段の真ん中の通常の固定札がサムスティックの範囲に重なるので、範囲の外の空き領域に通常の固定札を置く",
+	function()
+		local layout = TouchLayout.compute(667, 317)
+		local s = layout.scale
+		local thumbstick = TouchLayout.thumbstickOf(layout.width, layout.height)
+		local ratio = layout.koteiFudaScale / s
+		local bottomCenter: TouchLayout.Rect? = nil
+		for _, candidate in
+			TouchLayout.koteiFudaCandidatesOf(
+				layout.width,
+				layout.height,
+				KOTEI_WIDTH * ratio,
+				KOTEI_HEIGHT * ratio,
+				Config.TouchControls.Margin,
+				Config.TouchControls.Gap
+			)
+		do
+			if candidate.basho == "BottomCenter" then
+				bottomCenter = candidate.rect
+			end
+		end
+		if not bottomCenter then
+			error("下の段の真ん中の候補が無い")
+		end
+		-- 下の段の真ん中に置くと、左端（実際の画面で 247.8）がサムスティックの範囲の右端（266.8）より約 19 左に入る
+		expect(bottomCenter.x * s).toBeNear(247.8, 0.05)
+		expect((thumbstick.x + thumbstick.width) * s).toBeNear(266.8, 0.05)
+		expect(TouchLayout.overlaps(bottomCenter, thumbstick)).toBe(true)
+		-- 置くのは範囲の外。大きさは通常の固定札のまま
+		local rect = layout.koteiFuda
+		if not rect then
+			error("固定札を置けない")
+		end
+		expect(layout.koteiFudaBasho).toBe("FreeSpace")
+		expect(layout.koteiFudaCompact).toBe(false)
+		expect(rect.width * s).toBeNear(KOTEI_WIDTH * layout.koteiFudaScale)
+		expect(TouchLayout.overlaps(rect, thumbstick, Config.TouchControls.Gap - 1e-6)).toBe(false)
+	end
+)
+
+test(
+	"サムスティックの範囲と離れていた固定札の置き場所は変えない（667x375・560x240・567x261・タブレット）",
+	function()
+		-- 画面の大きさ、置き場所、省スペース版か、左上の位置（実際の画面のピクセル）。#180 の 10/19・10/20 朝の値
+		local cases = {
+			{ 667, 375, "FreeSpace", false, 353.4, 181.6 },
+			{ 560, 240, "FreeSpace", true, 228.5, 193.3 },
+			{ 567, 261, "FreeSpace", true, 231.7, 205.5 },
+			{ 1179, 761, "TopRight", false, 955, 8 },
+		}
+		for _, case in cases do
+			local layout = TouchLayout.compute(case[1], case[2])
+			local rect = layout.koteiFuda
+			if not rect then
+				error(`{case[1]}x{case[2]}: 固定札を置けない`)
+			end
+			expect(layout.koteiFudaBasho).toBe(case[3])
+			expect(layout.koteiFudaCompact).toBe(case[4])
+			expect(rect.x * layout.scale).toBeNear(case[5], 0.05)
+			expect(rect.y * layout.scale).toBeNear(case[6], 0.05)
+		end
 	end
 )
 
@@ -866,7 +942,7 @@ test(
 )
 
 test(
-	"横画面のどの大きさでも、固定札は置けたら収まり、読める大きさで、ボタン・台詞（上へ寄せた位置も）・保護の表示・ほかの部品・詳細と重ならない",
+	"横画面のどの大きさでも、固定札は置けたら収まり、読める大きさで、ボタン・台詞（上へ寄せた位置も）・保護の表示・ほかの部品・詳細・サムスティックの範囲と重ならない",
 	function()
 		local gap = Config.TouchControls.Gap - 1e-6
 		local minText = Config.SmallScreen.MinTextSize

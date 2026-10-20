@@ -32,14 +32,14 @@
 --   再出撃の保護の間に上へ寄せる操作の案内と台詞と、保護の表示も避ける（保護の有無で置き場所を変えないよう、寄せる前と
 --   寄せた後の両方を避ける）。置ける候補が無い画面では nil（固定札を出さず、中にいる拠点はワールドの名札で出す）。
 --   PC（pcKoteiFudaOf）は縮めずに置き、間を Config.luau の LabelSentaku 節の KoteiGap あける。タッチの配置（compute）は
---   読める下限（withReadableFloor）で止めた倍率で置き、ボタン・ジャンプボタン・台詞・ほかの部品・詳細と Gap 以上あける
---   （読めない大きさまでは縮めない。ボタンの配置も変えない。サムスティックの範囲には台詞と同じく重ねてよい）。
+--   読める下限（withReadableFloor）で止めた倍率で置き、ボタン・ジャンプボタン・台詞・ほかの部品・詳細・サムスティックの範囲と
+--   Gap 以上あける（読めない大きさまでは縮めない。ボタンの配置も変えない。サムスティックの範囲は、台詞と違って重ねない。
+--   移動の指で隠れず、移動の操作の場所を狭めないように。#180 の PM判断 10/20 朝）。
 --   定位置がすべて埋まる画面では、部品の縁に沿った空き領域も探す（FreeSpace）。PC の追加候補では画面端の余白だけを
 --   SmallScreen.Margin まで狭める。文字の大きさと部品間の余白を保ち、部隊の詳細も隠さず避ける。
---   それでも置けない画面（一番低いスマホの横画面）に限り、幅・高さ・内側の余白を詰めた省スペース版の固定札
---   （KOTEI_COMPACT_WIDTH x KOTEI_COMPACT_HEIGHT。#180 の PM判断 10/20）を同じ順で試す。2行と文は通常の固定札と同じで、
---   文字は読める下限を下回らない。省スペース版は、タッチの配置ではサムスティックの範囲にも重ねない（移動の指で隠れないように）。
---   通常の固定札を置ける画面では、今までどおり通常の固定札を置く
+--   それでも置けない画面（低いスマホの横画面）に限り、幅・高さ・内側の余白を詰めた省スペース版の固定札
+--   （KOTEI_COMPACT_WIDTH x KOTEI_COMPACT_HEIGHT。#180 の PM判断 10/20）を、同じ部品と余白で同じ順に試す。2行と文は
+--   通常の固定札と同じで、文字は読める下限を下回らない。通常の固定札を置ける画面では、今までどおり通常の固定札を置く
 
 local Config = require("./Config")
 local Hikei = require("./Hikei")
@@ -701,8 +701,9 @@ function TouchLayout.compute(realWidth: number, realHeight: number, params: Conf
 	local shosai = if shosaiFits then candidate else nil
 
 	-- 中にいる拠点の固定札。読める下限で止めた倍率で、ボタン・ジャンプボタン・台詞（再出撃の保護の間に上へ寄せた位置も）・
-	-- 保護の表示・ほかの部品・詳細と Gap 以上あけて置ける最初の候補に置く。置けなければ出さない（読めない大きさまでは
-	-- 縮めない。ボタンの配置も変えない）。サムスティックの範囲には、台詞と同じく重ねてよい（入力を受け取らない表示だけ）
+	-- 保護の表示・ほかの部品・詳細・サムスティックの範囲と Gap 以上あけて置ける最初の候補に置く。置けなければ出さない
+	-- （読めない大きさまでは縮めない。ボタンの配置も変えない）。サムスティックの範囲は、通常の固定札も省スペース版も避ける
+	-- （移動の指で隠れず、移動の操作の場所を狭めないように。#180 の PM判断 10/20 朝）
 	local koteiScale = TouchLayout.koteiFudaScaleOf(scale)
 	local koteiObstacles: { Rect } = table.clone(shosaiObstacles)
 	table.insert(koteiObstacles, lifted(serifuRect, HUD_LIFT))
@@ -710,6 +711,7 @@ function TouchLayout.compute(realWidth: number, realHeight: number, params: Conf
 	if shosai then
 		table.insert(koteiObstacles, shosai)
 	end
+	table.insert(koteiObstacles, thumbstick)
 	local kotei, koteiBasho = koteiFudaSlot(
 		width,
 		height,
@@ -719,12 +721,9 @@ function TouchLayout.compute(realWidth: number, realHeight: number, params: Conf
 		gap,
 		koteiObstacles
 	)
-	-- 通常の固定札を置けない画面（一番低いスマホの横画面）では、同じ倍率の省スペース版を試す。省スペース版は
-	-- サムスティックの範囲にも重ねない（移動の指で隠れないように）
+	-- 通常の固定札を置けない画面では、同じ倍率の省スペース版を、同じ部品と余白で試す
 	local koteiCompact = false
 	if not kotei then
-		local compactObstacles: { Rect } = table.clone(koteiObstacles)
-		table.insert(compactObstacles, thumbstick)
 		kotei, koteiBasho = koteiFudaSlot(
 			width,
 			height,
@@ -732,7 +731,7 @@ function TouchLayout.compute(realWidth: number, realHeight: number, params: Conf
 			KOTEI_COMPACT_HEIGHT * koteiScale / scale,
 			p.Margin,
 			gap,
-			compactObstacles
+			koteiObstacles
 		)
 		koteiCompact = kotei ~= nil
 	end
