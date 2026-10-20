@@ -1274,6 +1274,7 @@ local SNAPSHOT = {
 		SaikiDelay = 45,
 		SaikiSonmo = 10,
 		SaikiHealth = 0.5,
+		ChudanKikenTime = 10,
 	},
 	HonjinBunri = {
 		Enabled = false,

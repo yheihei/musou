@@ -102,6 +102,8 @@ export type Tsunagari = {
 -- 部隊を出し入れするサービスが足すもの
 -- - Junban 交戦の順番待ち、Senpuku 潜伏（潜んでいる伏兵部隊）、Sashikae 目的地の差し替え（秘計・窓口）、
 --   Teishi 判断の停止（窓口の SetHoshinAI false）
+-- - Saihen 再編（軍団の帳簿で、上忍が再編先にとどまって部隊を立て直している。#181）、
+--   SaihenChudan 再編中断（再編先を失ったなどで、上忍が部隊を率いて選び直した拠点へ向かうか、向かえずに待つ。#181）
 export type Riyu =
 	"Koryaku"
 	| "Geigeki"
@@ -117,6 +119,8 @@ export type Riyu =
 	| "Senpuku"
 	| "Sashikae"
 	| "Teishi"
+	| "Saihen"
+	| "SaihenChudan"
 
 -- 部隊を失った上忍が待つか動く理由（上忍の Attribute の Riyu。#119）
 -- - Gouryu 合流（防備する拠点へ歩いている）、Bobi 防備（着いた拠点にとどまる）、
@@ -220,6 +224,8 @@ Hoshin.riyuList = {
 	"Senpuku",
 	"Sashikae",
 	"Teishi",
+	"Saihen",
+	"SaihenChudan",
 } :: { Riyu }
 Hoshin.joninRiyuList = { "Gouryu", "Bobi", "KeiroNashi", "Kiken", "Chohatsu", "Teishi" } :: { JoninRiyu }
 

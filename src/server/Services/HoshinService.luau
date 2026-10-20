@@ -19,12 +19,17 @@
 -- - 窓口の SetHoshinAI で判断を止められる（確認用）。止めると方針で動く部隊はその場で止まる。
 --   方針で動く部隊を窓口で動かすときは OverrideMokutekichi を使う（MoveButai は次の判断で目的地が戻る）
 -- - 判断の理由（Hoshin.luau の Riyu）を ButaiService.setRiyu で部隊の Attribute の Riyu に渡す（#102・#119）。
---   差し替えている部隊は Sashikae、判断を止めている間は Teishi
+--   差し替えている部隊は Sashikae（軍団の帳簿の再編は Saihen、再編中断は SaihenChudan）、判断を止めている間は Teishi
 -- - 孤立と撤退（#102）。判断に、拠点が本陣か・守備の兵数、部隊の兵数・一つ前に着いた拠点（本陣攻めの後方。部隊の最後に着いた
 --   拠点が変わるたびに覚える）・前の判断を渡す。撤退か突破で動く部隊は、離れる拠点の中か後ろの相手との交戦と順番待ちから
 --   離す（ButaiService.ridatsu。Config.luau の Hoshin 節の RidatsuTime）
 -- - 部隊を失った上忍（#102）も同じ間隔で判断し（Hoshin.decideJonin）、合流先の拠点へ、つながりの道の経由点に沿って
 --   歩かせる（JoninService.walkToKyoten）。理由と合流先の名前は JoninService.setKikanRiyu で上忍の Attribute に渡す
+-- - 軍団の帳簿の再編（#181）では、GundanService が目的地を差し替える。再編中は再編先にとどめ（overrideKyoten。理由は Saihen）、
+--   再編中断で上忍が部隊を率いていれば、部隊を失った上忍の合流先と同じ選び方（Hoshin.decideJonin を部隊の今の位置から）で
+--   選んだ拠点へ、同じ間隔で判断し直しながら道の次の拠点ずつ向かわせる（overrideGouryu。理由は SaihenChudan）。
+--   部隊を失った上忍の再編中断では、前の合流先の判断を捨てて選び直させる（forgetJonin。着いた後に危険になってもとどまる
+--   決まりで、危険が続いた再編先に残らないように）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -49,11 +54,15 @@ type Entry = {
 	tanto: string,
 }
 
--- 外から差し替えた目的地。拠点か位置のどちらか。untilTime（os.clock）を過ぎたら方針の判断に戻す
+-- 外から差し替えた目的地。拠点か位置のどちらか。untilTime（os.clock）を過ぎたら方針の判断に戻す。
+-- riyu は部隊の Attribute の Riyu に書く理由（省くと Sashikae）。gouryu は、部隊を失った上忍の合流先と同じ選び方で選んだ拠点へ
+-- 道に沿って向かわせるか（軍団の帳簿の再編中断。#181）
 type Override = {
 	kyoten: string?,
 	position: Butai.Point?,
 	untilTime: number?,
+	riyu: string?,
+	gouryu: boolean?,
 }
 
 local HoshinService = {}
@@ -73,11 +82,37 @@ local joninDecisions: { [string]: Hoshin.JoninDecision } = {}
 local kyotenNames: { [string]: string } = {}
 -- 部隊を失った上忍のキャラクター ID から引く、歩いて着く拠点の範囲に入ってからの、前の判断の時の中心までの距離
 local walkGapOf: { [string]: number } = {}
+-- 部隊 ID から引く、合流先と同じ選び方で向かわせている部隊（overrideGouryu）の最後の判断
+local gouryuDecisions: { [string]: Hoshin.JoninDecision } = {}
 local enabled = true
 
 -- 部隊を失った上忍の最後の判断（合流先の拠点 kyoten と理由 riyu）。判断していなければ nil（軍団の帳簿の再編先。#181）
 function HoshinService.joninDecisionOf(joninId: string): Hoshin.JoninDecision?
 	return joninDecisions[joninId]
+end
+
+-- 部隊を失った上忍の前の合流先の判断を捨て、次の判断で今の様子から選び直させる（軍団の帳簿の再編中断。#181）
+function HoshinService.forgetJonin(joninId: string)
+	joninDecisions[joninId] = nil
+	walkGapOf[joninId] = nil
+end
+
+-- 部隊を失った上忍の合流先を拠点 kyotenId（着いて防備している）にし、使えるうちは次の判断でも変えさせない
+-- （軍団の帳簿の再起先。#181。再起先と合流先の選び方の違いで、戻った直後に別の拠点へ歩かせない）
+function HoshinService.keepJonin(joninId: string, kyotenId: string)
+	joninDecisions[joninId] = { kind = "Kyoten", kyoten = kyotenId, next = nil, riyu = "Bobi" }
+	walkGapOf[joninId] = nil
+end
+
+-- 合流先と同じ選び方で向かわせている部隊（overrideGouryu）の最後の判断。判断していないか、向かわせていなければ nil
+function HoshinService.gouryuDecisionOf(butaiId: string): Hoshin.JoninDecision?
+	return gouryuDecisions[butaiId]
+end
+
+-- 部隊を合流先と同じ選び方で向かわせているか（overrideGouryu）
+function HoshinService.isGouryu(butaiId: string): boolean
+	local override = overrides[butaiId]
+	return override ~= nil and override.gouryu == true
 end
 
 -- 部隊 fromId の配置の方針と担当の拠点を、部隊 butaiId にも使わせる（軍団の帳簿の再編で作り直した部隊。#181）。
@@ -213,6 +248,37 @@ local function applyOverride(butai: Butai.Butai, override: Override, now: number
 		end
 	end
 	return true
+end
+
+-- 再編中断した上忍が率いる部隊（overrideGouryu。#181）を、部隊を失った上忍の合流先（#102）と同じ選び方で選んだ拠点へ、
+-- つながりの道に沿って次の拠点ずつ向かわせる。部隊の今の位置から測り、選んだ先は使えるうちは変えない（着いていれば危険でも
+-- 変えない。危険が続いたら GundanService が選び直させる）。向かえる先が無ければその場で止める。理由と目指す拠点を部隊に渡す
+local function applyGouryu(
+	butai: Butai.Butai,
+	override: Override,
+	kyotenList: { Hoshin.Kyoten },
+	tsunagariList: { Hoshin.Tsunagari },
+	tekiList: { Hoshin.Teki }
+)
+	local kyoten = butai.kyoten
+	local decision = Hoshin.decideJonin({
+		id = butai.id,
+		gun = butai.gun,
+		position = butai.position,
+		shuryo = false,
+		kyoten = kyoten,
+		mokutekiKyoten = butai.mokutekiKyoten,
+		atKyoten = kyoten ~= nil and KyotenService.contains(kyoten, butai.position),
+		override = false,
+		previous = gouryuDecisions[butai.id],
+	}, kyotenList, tsunagariList, tekiList)
+	gouryuDecisions[butai.id] = decision
+	if decision.kind == "Kyoten" and decision.kyoten then
+		apply(butai, { kind = "Kyoten", kyoten = decision.kyoten, next = decision.next })
+	elseif butai.mokutekichi then
+		ButaiService.setMokutekichi(butai.id, nil)
+	end
+	ButaiService.setRiyu(butai.id, override.riyu or "Sashikae", decision.kyoten)
 end
 
 -- 部隊の最後に着いた拠点が変わったら、前の拠点を一つ前に着いた拠点（本陣攻めの後方）として覚える
@@ -412,8 +478,13 @@ local function think()
 	for _, butai in ButaiService.list() do
 		trackKyoten(butai)
 		local override = overrides[butai.id]
+		if override and override.gouryu then
+			applyGouryu(butai, override, kyotenList, tsunagariList, tekiList)
+			decisions[butai.id] = nil
+			continue
+		end
 		if override and applyOverride(butai, override, now) then
-			ButaiService.setRiyu(butai.id, "Sashikae", override.kyoten)
+			ButaiService.setRiyu(butai.id, override.riyu or "Sashikae", override.kyoten)
 			-- 差し替えが外れたら、前の判断を引き継がずに最新の兵站で判断し直す
 			decisions[butai.id] = nil
 			continue
@@ -448,9 +519,9 @@ local function think()
 	thinkJonin(kyotenList, tsunagariList, tekiList)
 end
 
--- 部隊を拠点へ向かわせ、seconds 秒（省くと release まで）方針の判断で目的地を変えない。
--- 方針で動かさない部隊にも使える。部隊がいないか、拠点が配置に無ければ false
-function HoshinService.overrideKyoten(butaiId: string, kyotenId: string, seconds: number?): boolean
+-- 部隊を拠点へ向かわせ、seconds 秒（省くと release まで）方針の判断で目的地を変えない。riyu は部隊の Attribute の Riyu に
+-- 書く理由（省くと Sashikae。軍団の帳簿の再編は Saihen）。方針で動かさない部隊にも使える。部隊がいないか、拠点が配置に無ければ false
+function HoshinService.overrideKyoten(butaiId: string, kyotenId: string, seconds: number?, riyu: string?): boolean
 	if not ButaiService.get(butaiId) or not KyotenService.get(kyotenId) then
 		return false
 	end
@@ -458,8 +529,28 @@ function HoshinService.overrideKyoten(butaiId: string, kyotenId: string, seconds
 		kyoten = kyotenId,
 		position = nil,
 		untilTime = if seconds then os.clock() + seconds else nil,
+		riyu = riyu,
+		gouryu = nil,
 	}
+	gouryuDecisions[butaiId] = nil
 	ButaiService.moveToKyoten(butaiId, kyotenId)
+	if riyu then
+		ButaiService.setRiyu(butaiId, riyu, kyotenId)
+	end
+	return true
+end
+
+-- 再編中断した上忍が率いる部隊（軍団の帳簿の再編。#181）を、部隊を失った上忍の合流先（#102）と同じ選び方で選んだ、
+-- 安全で本陣へつながった自分の軍の拠点へ、道に沿って向かわせる（判断はふだんの間隔で。release まで方針の判断で目的地を
+-- 変えない）。前の判断は捨てて選び直す。riyu は部隊の Attribute の Riyu に書く理由（省くと Sashikae）。部隊がいなければ false
+function HoshinService.overrideGouryu(butaiId: string, riyu: string?): boolean
+	if not ButaiService.get(butaiId) then
+		return false
+	end
+	overrides[butaiId] = { kyoten = nil, position = nil, untilTime = nil, riyu = riyu, gouryu = true }
+	gouryuDecisions[butaiId] = nil
+	decisions[butaiId] = nil
+	ButaiService.setRiyu(butaiId, riyu or "Sashikae", nil)
 	return true
 end
 
@@ -470,12 +561,14 @@ function HoshinService.overridePosition(butaiId: string, position: Butai.Point, 
 	end
 	local target = { x = position.x, z = position.z }
 	overrides[butaiId] = { kyoten = nil, position = target, untilTime = if seconds then os.clock() + seconds else nil }
+	gouryuDecisions[butaiId] = nil
 	ButaiService.setMokutekichi(butaiId, target)
 	return true
 end
 
 -- 差し替えた目的地を外し、次の判断から方針に戻す。差し替えていなければ false
 function HoshinService.release(butaiId: string): boolean
+	gouryuDecisions[butaiId] = nil
 	if not overrides[butaiId] then
 		return false
 	end
@@ -492,6 +585,7 @@ local function clear()
 	table.clear(joninDecisions)
 	table.clear(kyotenNames)
 	table.clear(walkGapOf)
+	table.clear(gouryuDecisions)
 end
 
 -- 出撃したステージの配置から、方針で動かす部隊と担当の拠点を読む
@@ -525,7 +619,11 @@ local function describe(): { [string]: any }
 		local decision = decisions[butai.id]
 		local ridatsu = ButaiService.ridatsuRemaining(butai.id)
 		local overrideText: string? = nil
-		if override then
+		local gouryu = gouryuDecisions[butai.id]
+		if override and override.gouryu then
+			-- 合流先と同じ選び方で向かわせている（#181 の再編中断）
+			overrideText = `Gouryu → {if gouryu then gouryu.kyoten or gouryu.riyu or "?" else "?"}`
+		elseif override then
 			local target = override.kyoten
 				or (if override.position then `({round(override.position.x)}, {round(override.position.z)})` else "?")
 			local untilTime = override.untilTime
@@ -551,6 +649,10 @@ local function describe(): { [string]: any }
 				}
 				else nil,
 			override = overrideText,
+			-- 合流先と同じ選び方の最後の判断（#181 の再編中断の部隊だけ）
+			gouryu = if gouryu
+				then { kind = gouryu.kind, kyoten = gouryu.kyoten, next = gouryu.next, riyu = gouryu.riyu }
+				else nil,
 			position = { round(butai.position.x), round(butai.position.z) },
 			kosen = ButaiService.aiteOf(butai.id),
 			-- 兵数と、一つ前に着いた拠点（本陣攻めの後方）と、撤退で交戦と順番待ちから離れている残りの秒数（#102）

@@ -15,6 +15,7 @@ local PARAMS: Gundan.Params = {
 	SaikiDelay = 45,
 	SaikiSonmo = 10,
 	SaikiHealth = 0.5,
+	ChudanKikenTime = 10,
 }
 
 -- 軍ごとの ID の頭（味方軍は M、敵軍は T）
@@ -518,7 +519,7 @@ test(
 				local gundan = gundanList[rand(#gundanList)]
 				local butaiId = if #butaiIds > 0 then butaiIds[rand(#butaiIds)] else nil
 				local before, beforeSonmo = grand(), sonmoTotal()
-				local kind = rand(20)
+				local kind = rand(24)
 				if kind <= 2 and butaiId then
 					Gundan.hoju(state, butaiId, rand(8) - 1)
 				elseif kind == 3 and butaiId then
@@ -541,6 +542,22 @@ test(
 					Gundan.tochaku(state, gundan.id, now)
 				elseif kind <= 17 then
 					Gundan.saihenStep(state, gundan.id, now, rand(4) > 1, PARAMS)
+				elseif kind == 21 then
+					-- 再編先を失った・孤立した・危険が続いた・道が切れた
+					Gundan.chudan(state, gundan.id, Gundan.chudanReasonList[rand(#Gundan.chudanReasonList)], now)
+				elseif kind == 22 then
+					Gundan.mitooshi(
+						state,
+						gundan.id,
+						{ mochi = rand(5) > 1, renketsu = rand(5) > 1, kiken = rand(2) == 1 },
+						now,
+						PARAMS
+					)
+				elseif kind == 23 then
+					Gundan.tochaku(state, gundan.id, now, rand(2) == 1)
+				elseif kind == 24 then
+					-- 上忍の軍団の再編先（Kyoten1・Kyoten2）の陥落
+					Gundan.kanraku(state, `Kyoten{rand(2)}`, gundan.gun, {}, now)
 				elseif kind == 18 and gundan.kyoten ~= nil and rand(3) == 1 then
 					local kyoten = gundan.kyoten :: string
 					local inside = {}
@@ -730,7 +747,7 @@ for _, gun in Gun.list do
 	)
 
 	test(
-		`{gun}: 再編中に拠点喪失。再編していた部隊は敗走で失い、上忍は再編先を外して帰還に戻る`,
+		`{gun}: 再編中に拠点喪失。再編していた部隊は敗走で失い、上忍は再編先を外して再編中断（拠点喪失）にする`,
 		function()
 			local state = newState()
 			local gundan = getOf(state, id)
@@ -748,16 +765,18 @@ for _, gun in Gun.list do
 			-- 再編していた 10 と守備の 12 は敗走、守備の軍団の予備兵 78 は陥落の損耗
 			expect(lost).toBe(10 + 12 + 78)
 			expect(Gundan.soheiryokuOf(state, gun)).toBe(before - 100)
-			expect(gundan.jotai).toBe("Kikan")
+			expect(gundan.jotai).toBe("SaihenChudan")
+			expect(gundan.chudan).toBe("Soshitsu")
 			expect(gundan.saihensaki).toBe(nil)
 			expect(gundan.butai).toBe(nil)
 			expect(gundan.yobihei).toBe(50)
 			expect(getOf(state, shubiId).jotai).toBe("Taijo")
 			-- 相手の軍の帳簿は変わらない
 			expect(Gundan.soheiryokuOf(state, opponent)).toBe(other)
-			-- 次の再編先で、残りの予備兵から立て直す
-			expect(Gundan.setSaihensaki(state, id, "Saki2")).toBe("Kikan")
+			-- 選び直した再編先へ向かう間も再編中断のまま。着いて安全を確かめたら、残りの予備兵から立て直す
+			expect(Gundan.setSaihensaki(state, id, "Saki2")).toBe("SaihenChudan")
 			expect(Gundan.tochaku(state, id, 100)).toBe("Saihen")
+			expect(gundan.chudan).toBe(nil)
 			expectKensaOk(state)
 		end
 	)
@@ -999,7 +1018,7 @@ test("様子（describe）は帳簿の数と状態をそのまま出す", functi
 end)
 
 test(
-	"Config の Gundan 節: 再起の損耗と再編の兵数は 1 以上、間隔と待ちは正、体力の割合は 0 より大きく 1 以下",
+	"Config の Gundan 節: 再起の損耗と再編の兵数は 1 以上、間隔と待ち（再編中断の危険の秒数も）は正、体力の割合は 0 より大きく 1 以下",
 	function()
 		local params = Config.Gundan
 		expect(params.YobiheiRate >= 0).toBe(true)
@@ -1008,6 +1027,7 @@ test(
 		expect(params.SaikiDelay > 0).toBe(true)
 		expect(params.SaikiSonmo >= 1 and params.SaikiSonmo == math.floor(params.SaikiSonmo)).toBe(true)
 		expect(params.SaikiHealth > 0 and params.SaikiHealth <= 1).toBe(true)
+		expect(params.ChudanKikenTime > 0).toBe(true)
 	end
 )
 
@@ -1310,6 +1330,370 @@ test(
 		expect(tekigun()).toBe(480)
 		expect(gundan.sonmo).toEqual({ Sento = 80, Haiso = 0, Kanraku = 0, Saiki = 10 })
 		expect(Gundan.sonmoOf(gundan)).toBe(90)
+		expectKensaOk(state)
+	end
+)
+
+-- 再編中断（PM判断 2026-10-21・統合試作の次段階）。両軍で、状態と記録が一致し、同じ兵を二重に数えない
+
+local ANZEN: Gundan.SakiJokyo = { mochi = true, renketsu = true, kiken = false }
+local KIKEN: Gundan.SakiJokyo = { mochi = true, renketsu = true, kiken = true }
+local KORITSU: Gundan.SakiJokyo = { mochi = true, renketsu = false, kiken = false }
+local SOSHITSU: Gundan.SakiJokyo = { mochi = false, renketsu = true, kiken = false }
+
+for _, gun in Gun.list do
+	local p = prefixOf(gun)
+	local id = `{p}Jonin`
+	local kyoten = `{p}Kyoten`
+
+	-- 部隊を失った上忍が再編先 kyoten に着き、予備兵から 5 ずつ times 回移した帳簿（時刻 0 に着き、5 秒ごとに移す）
+	local function saihenState(times: number): (Gundan.State, Gundan.Gundan)
+		local state = newState()
+		local gundan = getOf(state, id)
+		expect(Gundan.removeButai(state, id, "Haiso")).toBe(30)
+		expect(Gundan.setSaihensaki(state, id, kyoten, nil, 0)).toBe("Kikan")
+		expect(Gundan.tochaku(state, id, 0)).toBe("Saihen")
+		for index = 1, times do
+			expect(Gundan.saihenStep(state, id, (index - 1) * PARAMS.SaihenInterval, true, PARAMS) ~= nil).toBe(true)
+		end
+		return state, gundan
+	end
+
+	test(
+		`{gun}: ① 少数の兵を再編した直後に再編先が孤立したら、率いる部隊ごと再編中断（孤立）にし、選び直した先に着いて`
+			.. "安全を確かめてから、同じ予備兵で再編を再開する",
+		function()
+			local state, gundan = saihenState(2)
+			expect(gundan.heisu[id]).toBe(10)
+			expect(gundan.yobihei).toBe(50)
+			local before = totalsOf(state)
+			-- 孤立はすぐ中断。率いる 10 の部隊と予備兵 50 はそのまま
+			expect(Gundan.mitooshi(state, id, KORITSU, 6, PARAMS)).toBe("Koritsu")
+			expect(gundan.jotai).toBe("SaihenChudan")
+			expect(gundan.chudan).toBe("Koritsu")
+			expect(gundan.saihensaki).toBe(nil)
+			expect(gundan.butai).toBe(id)
+			expect(gundan.heisu[id]).toBe(10)
+			expect(gundan.yobihei).toBe(50)
+			-- 中断の間は兵を移さない（自動で再編を成功にしない）
+			expect(Gundan.saihenStep(state, id, 10, true, PARAMS)).toBe(nil)
+			expect(gundan.jotai).toBe("SaihenChudan")
+			-- 選び直した先へ、再編中断のまま向かう
+			expect(Gundan.setSaihensaki(state, id, "Saki2", nil, 8)).toBe("SaihenChudan")
+			expect(gundan.saihensaki).toBe("Saki2")
+			expect(gundan.chudan).toBe("Koritsu")
+			-- 着いても安全でなければ再開しない
+			expect(Gundan.tochaku(state, id, 30, false)).toBe("SaihenChudan")
+			expect(Gundan.tochaku(state, id, 32, true)).toBe("Saihen")
+			expect(gundan.chudan).toBe(nil)
+			-- 同じ予備兵から、率いている部隊へ移す（新しい部隊を作らない）
+			expect(Gundan.saihenStep(state, id, 32, true, PARAMS)).toEqual({ butai = id, amount = 5, created = false })
+			expect(gundan.heisu[id]).toBe(15)
+			expect(gundan.yobihei).toBe(45)
+			expect(totalsOf(state)).toEqual(before)
+			expect(state.kiroku.chudan[id]).toBe(1)
+			expect(state.kiroku.saki).toEqual({
+				{ gundan = id, kyoten = kyoten, at = 0, tochakuAt = 0, chudan = "Koritsu", chudanAt = 6 },
+				{ gundan = id, kyoten = "Saki2", at = 8, tochakuAt = 32 },
+			})
+			expectKensaOk(state)
+		end
+	)
+
+	test(
+		`{gun}: ① 再編先が陥落しても、範囲の外にいた率いる部隊は残り、率いたまま再編中断（拠点喪失）で選び直す`,
+		function()
+			local state, gundan = saihenState(1)
+			local before = Gundan.soheiryokuOf(state, gun)
+			-- 率いる部隊（5）は範囲の外にいた。守備の軍団の予備兵 90 は陥落で失う
+			expect(Gundan.kanraku(state, kyoten, gun, {}, 7)).toBe(90)
+			expect(Gundan.soheiryokuOf(state, gun)).toBe(before - 90)
+			expect(gundan.jotai).toBe("SaihenChudan")
+			expect(gundan.chudan).toBe("Soshitsu")
+			expect(gundan.butai).toBe(id)
+			expect(gundan.heisu[id]).toBe(5)
+			expect(gundan.yobihei).toBe(55)
+			expect(Gundan.setSaihensaki(state, id, "Saki2", nil, 8)).toBe("SaihenChudan")
+			expect(Gundan.tochaku(state, id, 20, true)).toBe("Saihen")
+			expect(state.kiroku.saki[1].chudan).toBe("Soshitsu")
+			expect(state.kiroku.saki[1].chudanAt).toBe(7)
+			expectKensaOk(state)
+		end
+	)
+
+	test(
+		`{gun}: 再編先の危険が ChudanKikenTime 秒続いたら再編中断（危険）。途切れたら数え直し、選び直した先も見直す`,
+		function()
+			local state, gundan = saihenState(0)
+			expect(Gundan.mitooshi(state, id, KIKEN, 0, PARAMS)).toBe(nil)
+			expect(Gundan.mitooshi(state, id, KIKEN, 9, PARAMS)).toBe(nil)
+			-- 危険が途切れたら数え直す
+			expect(Gundan.mitooshi(state, id, ANZEN, 9.5, PARAMS)).toBe(nil)
+			expect(gundan.kikenAt).toBe(nil)
+			expect(Gundan.mitooshi(state, id, KIKEN, 10, PARAMS)).toBe(nil)
+			expect(Gundan.mitooshi(state, id, KIKEN, 19.5, PARAMS)).toBe(nil)
+			expect(gundan.jotai).toBe("Saihen")
+			expect(Gundan.mitooshi(state, id, KIKEN, 20, PARAMS)).toBe("Kiken")
+			expect(gundan.jotai).toBe("SaihenChudan")
+			expect(gundan.chudan).toBe("Kiken")
+			-- 再編先が無い間（選び直す前・待つ間）は見直さない
+			expect(Gundan.mitooshi(state, id, SOSHITSU, 21, PARAMS)).toBe(nil)
+			-- 選び直した先を失ったら、再編中断のまま理由を替えて選び直す（中断の回数は増やさない）
+			expect(Gundan.setSaihensaki(state, id, "Saki2", nil, 22)).toBe("SaihenChudan")
+			expect(Gundan.mitooshi(state, id, SOSHITSU, 23, PARAMS)).toBe("Soshitsu")
+			expect(gundan.chudan).toBe("Soshitsu")
+			expect(gundan.saihensaki).toBe(nil)
+			expect(state.kiroku.chudan[id]).toBe(1)
+			expect(#state.kiroku.saki).toBe(2)
+			expect(state.kiroku.saki[2].chudan).toBe("Soshitsu")
+			-- 健在の軍団は見直さない
+			local other = newState()
+			expect(Gundan.mitooshi(other, id, SOSHITSU, 0, PARAMS)).toBe(nil)
+			expect(getOf(other, id).jotai).toBe("Kenzai")
+			expectKensaOk(state)
+		end
+	)
+
+	test(
+		`{gun}: 帰還中（再編先へ歩いている間）に再編先を失っても再編中断。部隊を失った上忍だけで選び直す`,
+		function()
+			local state = newState()
+			local gundan = getOf(state, id)
+			expect(Gundan.removeButai(state, id, "Haiso")).toBe(30)
+			expect(Gundan.setSaihensaki(state, id, kyoten, nil, 0)).toBe("Kikan")
+			expect(Gundan.chudan(state, id, "Kiken", 3)).toBe("SaihenChudan")
+			expect(gundan.butai).toBe(nil)
+			expect(gundan.yobihei).toBe(60)
+			-- 健在・帰還不能（再編先なし）の軍団は中断しない
+			local other = newState()
+			expect(Gundan.chudan(other, id, "Kiken", 0)).toBe("Kenzai")
+			expect(Gundan.removeButai(other, id, "Haiso")).toBe(30)
+			expect(Gundan.setSaihensaki(other, id, nil, "NoRoute")).toBe("KikanFuno")
+			expect(Gundan.chudan(other, id, "Kiken", 0)).toBe("KikanFuno")
+			expect(other.kiroku.chudan[id]).toBe(nil)
+			expectKensaOk(state)
+			expectKensaOk(other)
+		end
+	)
+
+	test(
+		`{gun}: ② 再編中に道が全部閉じたら、再編中断のまま理由（帰り道なし）を持って待ち、道が戻って選び直したら再開する`,
+		function()
+			local state, gundan = saihenState(1)
+			expect(Gundan.mitooshi(state, id, KORITSU, 6, PARAMS)).toBe("Koritsu")
+			-- 向かえる先が無い（帰り道なし）
+			expect(Gundan.setSaihensaki(state, id, nil, "NoRoute", 8)).toBe("SaihenChudan")
+			expect(gundan.reason).toBe("NoRoute")
+			expect(gundan.chudan).toBe("Koritsu")
+			-- 待つ間は兵を移さず、着いたことにもしない。判断し直しても道が無ければ待ったまま（帰還不能にしない）
+			expect(Gundan.saihenStep(state, id, 10, true, PARAMS)).toBe(nil)
+			expect(Gundan.tochaku(state, id, 10, true)).toBe("SaihenChudan")
+			expect(Gundan.setSaihensaki(state, id, nil, "NoRoute", 12)).toBe("SaihenChudan")
+			expect(gundan.heisu[id]).toBe(5)
+			-- 道が戻った（解除）。元の再編先を選び直し、そこにいるので安全を確かめて再開
+			expect(Gundan.setSaihensaki(state, id, kyoten, nil, 14)).toBe("SaihenChudan")
+			expect(gundan.reason).toBe(nil)
+			expect(Gundan.tochaku(state, id, 14, true)).toBe("Saihen")
+			expect(Gundan.saihenStep(state, id, 14, true, PARAMS)).toEqual({ butai = id, amount = 5, created = false })
+			expect(gundan.heisu[id]).toBe(10)
+			expect(gundan.yobihei).toBe(50)
+			expect(state.kiroku.chudan[id]).toBe(1)
+			expect(#state.kiroku.saki).toBe(2)
+			expectKensaOk(state)
+		end
+	)
+
+	test(
+		`{gun}: ③ 予備兵 0 で再編中断した上忍は、率いる部隊があれば着いたら今の兵数のまま健在、無ければ防備に就く`,
+		function()
+			local state, gundan = saihenState(2)
+			expect(Gundan.mitooshi(state, id, SOSHITSU, 6, PARAMS)).toBe("Soshitsu")
+			-- 中断の間に予備兵が尽きた
+			expect(Gundan.sonmoYobihei(state, id, 50)).toBe(50)
+			expect(Gundan.setSaihensaki(state, id, "Saki2", nil, 7)).toBe("SaihenChudan")
+			expect(Gundan.tochaku(state, id, 20, true)).toBe("Kenzai")
+			expect(gundan.heisu[id]).toBe(10)
+			expect(gundan.saihensaki).toBe(nil)
+			expect(gundan.chudan).toBe(nil)
+			-- 部隊を失った上忍は、予備兵 0 なら着いて防備に就く
+			local other = newState()
+			local lone = getOf(other, id)
+			expect(Gundan.hoju(other, id, 60)).toBe(60)
+			expect(Gundan.removeButai(other, id, "Haiso")).toBe(90)
+			expect(Gundan.setSaihensaki(other, id, kyoten, nil, 0)).toBe("Kikan")
+			expect(Gundan.mitooshi(other, id, SOSHITSU, 1, PARAMS)).toBe("Soshitsu")
+			expect(Gundan.setSaihensaki(other, id, "Saki2", nil, 2)).toBe("SaihenChudan")
+			expect(Gundan.tochaku(other, id, 3, true)).toBe("Bobi")
+			expect(lone.jotai).toBe("Bobi")
+			expect(Gundan.zanheiryokuOf(lone)).toBe(0)
+			expectKensaOk(state)
+			expectKensaOk(other)
+		end
+	)
+
+	test(
+		`{gun}: ④ 再編中・再編中断の上忍が撃破されたら再起待ちになり、率いていた部隊は上忍なしで同じ軍団に残る`,
+		function()
+			for _, chudan in { false, true } do
+				local state, gundan = saihenState(1)
+				if chudan then
+					expect(Gundan.mitooshi(state, id, KORITSU, 6, PARAMS)).toBe("Koritsu")
+					expect(Gundan.setSaihensaki(state, id, "Saki2", nil, 7)).toBe("SaihenChudan")
+				end
+				local before = totalsOf(state)
+				local jotai, counted = Gundan.gekiha(state, id, 8)
+				expect(jotai).toBe("Saikimachi")
+				expect(counted).toBe(true)
+				expect(gundan.chudan).toBe(nil)
+				expect(gundan.saihensaki).toBe(nil)
+				expect(gundan.butai).toBe(nil)
+				expect(gundan.heisu[id]).toBe(5)
+				expect(gundan.yobihei).toBe(55)
+				-- 撃破では総兵力は変わらず、重ねての知らせは数えない
+				expect(totalsOf(state)).toEqual(before)
+				expect(select(2, Gundan.gekiha(state, id, 9))).toBe(false)
+				-- 再起待ちの時間の合計を数える
+				Gundan.kirokuStep(state, {}, 8)
+				Gundan.kirokuStep(state, {}, 38)
+				expect(state.kiroku.saikiMachi[id]).toBe(30)
+				-- 再起先は、戻った時刻で着いたことにする
+				expect(Gundan.saiki(state, id, "Saki3", 53, nil, PARAMS)).toBe(0.5)
+				expect(gundan.jotai).toBe("Saihen")
+				local last = state.kiroku.saki[#state.kiroku.saki]
+				expect(last).toEqual({ gundan = id, kyoten = "Saki3", at = 53, tochakuAt = 53, saiki = true })
+				expect(state.kiroku.chudan[id]).toBe(if chudan then 1 else nil)
+				-- 再起の損耗の分だけ総兵力が減る
+				expect(Gundan.soheiryokuOf(state, gun)).toBe(before[if gun == "Mikatagun" then 1 else 2] - 10)
+				expectKensaOk(state)
+			end
+		end
+	)
+end
+
+test(
+	"率いる部隊のある再編・防備の再編先は、再編中断を通さずに替えない（帰還と帰還不能は部隊を失った上忍だけ）",
+	function()
+		local state = newState()
+		local gundan = getOf(state, "TJonin")
+		expect(Gundan.removeButai(state, "TJonin", "Haiso")).toBe(30)
+		expect(Gundan.setSaihensaki(state, "TJonin", "TKyoten")).toBe("Kikan")
+		expect(Gundan.tochaku(state, "TJonin", 0)).toBe("Saihen")
+		expect(Gundan.saihenStep(state, "TJonin", 0, true, PARAMS) ~= nil).toBe(true)
+		expect(Gundan.setSaihensaki(state, "TJonin", "Saki2")).toBe("Saihen")
+		expect(Gundan.setSaihensaki(state, "TJonin", nil, "NoRoute")).toBe("Saihen")
+		expect(gundan.saihensaki).toBe("TKyoten")
+		expect(gundan.reason).toBe(nil)
+		expectKensaOk(state)
+	end
+)
+
+test(
+	"検査は、帰還・帰還不能なのに部隊を率いている軍団と、再編中断の状態と理由の食い違いを返す",
+	function()
+		local state = newState()
+		local gundan = getOf(state, "MJonin")
+		gundan.jotai = "Kikan"
+		gundan.saihensaki = "MKyoten"
+		expect(#Gundan.kensa(state)).toBe(1)
+		gundan.jotai = "SaihenChudan"
+		expect(#Gundan.kensa(state)).toBe(1)
+		gundan.chudan = "Kiken"
+		expect(Gundan.kensa(state)).toEqual({})
+		gundan.jotai = "Saihen"
+		expect(#Gundan.kensa(state)).toBe(1)
+	end
+)
+
+test(
+	"予備兵 0 で補充か再編ができなかった秒数は、補充を求められて予備兵が 0 だった軍団と、予備兵の無い防備の上忍の軍団で数える",
+	function()
+		local state = newState()
+		-- 守備の軍団の予備兵を補充で使い切る
+		expect(Gundan.addButai(state, "ShubiMKyoten", "ShubiMKyoten1", 90)).toBe(90)
+		-- 予備兵の無い防備の上忍
+		expect(Gundan.hoju(state, "TJonin", 60)).toBe(60)
+		expect(Gundan.removeButai(state, "TJonin", "Haiso")).toBe(90)
+		expect(Gundan.setSaihensaki(state, "TJonin", "TKyoten")).toBe("Kikan")
+		expect(Gundan.tochaku(state, "TJonin", 0)).toBe("Bobi")
+		local machi = { ShubiMKyoten = true, MShuryo = true }
+		Gundan.kirokuStep(state, {}, 0, machi)
+		Gundan.kirokuStep(state, {}, 12, machi)
+		expect(state.kiroku.hojuFuka.ShubiMKyoten).toBe(12)
+		expect(state.kiroku.hojuFuka.TJonin).toBe(12)
+		-- 予備兵の残る軍団は、渡されても数えない
+		expect(state.kiroku.hojuFuka.MShuryo).toBe(nil)
+		-- 求められなくなれば数えない
+		Gundan.kirokuStep(state, {}, 20)
+		expect(state.kiroku.hojuFuka.ShubiMKyoten).toBe(12)
+		expect(state.kiroku.hojuFuka.TJonin).toBe(20)
+	end
+)
+
+test(
+	"総兵力の減りの内訳は理由ごとの損耗の合計で、開始時の総兵力から引くと今の総兵力になる",
+	function()
+		local state = newState()
+		Gundan.sonmo(state, "TJonin", 12)
+		expect(Gundan.addButai(state, "ShubiTKyoten", "ShubiTKyoten1", 10)).toBe(10)
+		Gundan.kanraku(state, "TKyoten", "Tekigun", { "ShubiTKyoten1" }, 5)
+		Gundan.gekiha(state, "TJonin", 10)
+		Gundan.saiki(state, "TJonin", "THonjin", 55, nil, PARAMS)
+		expect(Gundan.gunSonmoOf(state, "Tekigun")).toEqual({ Sento = 12, Haiso = 10, Kanraku = 80, Saiki = 10 })
+		expect(Gundan.gunSonmoOf(state, "Mikatagun")).toEqual({ Sento = 0, Haiso = 0, Kanraku = 0, Saiki = 0 })
+		for _, gun in Gun.list do
+			local total = 0
+			for _, value in Gundan.gunSonmoOf(state, gun) do
+				total += value
+			end
+			expect(Gundan.shokiOf(state, gun) - total).toBe(Gundan.soheiryokuOf(state, gun))
+		end
+		expect(Gundan.shokiOf(state, "Tekigun")).toBe(300)
+		expectKensaOk(state)
+	end
+)
+
+test(
+	"伊賀1・軍団の帳簿で、両軍の上忍が再編中に再編先を失い、選び直した先で同じ予備兵から再編を終える（総兵力は損耗でだけ減る）",
+	function()
+		local state = Gundan.forStage("Iga1Gundan", PARAMS) :: Gundan.State
+		for _, case in
+			{
+				{ gundan = "Mikata1", saki = "Monzen", gun = "Mikatagun" :: Gun.Gun, next = "IgaHonjin" },
+				{ gundan = "Teki2", saki = "Fumoto", gun = "Tekigun" :: Gun.Gun, next = "Gakeshita" },
+			}
+		do
+			local gundan = getOf(state, case.gundan)
+			local before = Gundan.soheiryokuOf(state, case.gun)
+			expect(Gundan.removeButai(state, case.gundan, "Haiso")).toBe(30)
+			expect(Gundan.setSaihensaki(state, case.gundan, case.saki, nil, 0)).toBe("Kikan")
+			expect(Gundan.tochaku(state, case.gundan, 10)).toBe("Saihen")
+			expect(Gundan.saihenStep(state, case.gundan, 10, true, PARAMS)).toEqual({
+				butai = case.gundan,
+				amount = 5,
+				created = true,
+			})
+			-- 再編先が陥落。立て直した 5 は範囲の中で敗走し、守備の軍団は予備兵を失う
+			local shubi = Gundan.shubiOf(state, case.saki, case.gun) :: Gundan.Gundan
+			local shubiYobihei = shubi.yobihei
+			local lost = Gundan.kanraku(state, case.saki, case.gun, { case.gundan }, 12)
+			expect(lost).toBe(5 + shubiYobihei)
+			expect(gundan.jotai).toBe("SaihenChudan")
+			expect(gundan.chudan).toBe("Soshitsu")
+			expect(gundan.yobihei).toBe(55)
+			-- 選び直した先へ歩いて着き、安全を確かめて再開。残りの予備兵 55 のうち 30 で立て直す
+			expect(Gundan.setSaihensaki(state, case.gundan, case.next, nil, 13)).toBe("SaihenChudan")
+			expect(Gundan.tochaku(state, case.gundan, 40, true)).toBe("Saihen")
+			local now = 40
+			while gundan.jotai == "Saihen" do
+				Gundan.saihenStep(state, case.gundan, now, true, PARAMS)
+				now += PARAMS.SaihenInterval
+			end
+			expect(gundan.jotai).toBe("Kenzai")
+			expect(Gundan.genzaiheiOf(gundan)).toBe(30)
+			expect(gundan.yobihei).toBe(25)
+			expect(Gundan.soheiryokuOf(state, case.gun)).toBe(before - 30 - 5 - shubiYobihei)
+			expect(state.kiroku.chudan[case.gundan]).toBe(1)
+		end
 		expectKensaOk(state)
 	end
 )
