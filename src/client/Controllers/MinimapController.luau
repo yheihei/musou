@@ -774,13 +774,17 @@ end
 -- カメラの向きの先の味方部隊（Minimap.chumokuKohoOf。キャラクターのそばの部隊は除く）へ ChumokuDelay の猶予を置いて
 -- 切り替え、向きの先にいない間は今の部隊のままにする。まだ選んでいないか今の部隊がいなくなったら、自分に一番近い
 -- 味方部隊にする（Minimap.nextChumoku）
-local function chooseChumoku(): string?
+local function chooseChumoku(jokyo: Jokyo): string?
 	local kohoList: { Minimap.ChumokuKoho } = {}
 	local alive: { [string]: boolean } = {}
 	for _, config in configsOf(BUTAI_FOLDER) do
 		local position = config:GetAttribute("Position")
 		if config:GetAttribute("Gun") == PLAYER_GUN and typeof(position) == "Vector2" then
-			table.insert(kohoList, { id = config.Name, x = position.X, z = position.Y })
+			-- 倒れていない上忍に率いられた部隊は、そばでも画面の中央に捉え続ければ選べる（Minimap.chumokuKohoOf）
+			table.insert(
+				kohoList,
+				{ id = config.Name, x = position.X, z = position.Y, jonin = jokyo.large[config.Name] == true }
+			)
 			alive[config.Name] = true
 		end
 	end
@@ -797,7 +801,7 @@ local function chooseChumoku(): string?
 			and typeof(position) == "Vector2"
 		then
 			local id = Minimap.joninChumokuIdOf(config.Name)
-			table.insert(kohoList, { id = id, x = position.X, z = position.Y })
+			table.insert(kohoList, { id = id, x = position.X, z = position.Y, jonin = true })
 			alive[id] = true
 		end
 	end
@@ -817,9 +821,9 @@ local function chooseChumoku(): string?
 	local selfPosition = memberPose(player)
 	local selfX = if selfPosition then selfPosition.X else eye.X
 	local selfZ = if selfPosition then selfPosition.Y else eye.Z
-	local koho = Minimap.chumokuKohoOf(kohoList, selfX, selfZ, look.X, look.Z)
+	local koho, kohoNear = Minimap.chumokuKohoOf(kohoList, selfX, selfZ, look.X, look.Z)
 	local nearest = Minimap.nearestOf(kohoList, selfX, selfZ)
-	chumokuState = Minimap.nextChumoku(chumokuState, koho, nearest, alive, os.clock())
+	chumokuState = Minimap.nextChumoku(chumokuState, koho, nearest, alive, os.clock(), nil, kohoNear)
 	return chumokuState.current
 end
 
@@ -1016,7 +1020,7 @@ local function redraw()
 	drawTsunagari(view)
 	drawKyoten(view)
 	local jokyo = jokyoOf()
-	jokyo.chumoku = chooseChumoku()
+	jokyo.chumoku = chooseChumoku(jokyo)
 	drawButai(view, jokyo)
 	drawJonin(view, jokyo)
 	drawMembers(view)

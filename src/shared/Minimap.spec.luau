@@ -347,3 +347,62 @@ test("向きのある拠点は、目印の向きにそろえた範囲で中か�
 	expect(Minimap.shozaiOf(45, 0, unrotated, p)).toBe("崖下")
 	expect(Minimap.shozaiOf(0, 45, unrotated, p)).toBe("崖下の近く")
 end)
+
+test(
+	"そばの上忍だけは、画面の中央（ChumokuNearAngle 度以内）に捉えれば候補にする。守備などの上忍のいない部隊と足元は候補にしない",
+	function()
+		local p = params()
+		p.ChumokuNearAngle = 6
+		p.ChumokuNearMin = 3
+		-- 北 8 の上忍（部隊を失った上忍）と、北 200 の遠くの部隊。上忍は真北、遠くの部隊は北から右へ 10 度
+		local jonin = { id = "Jonin:ShikenJonin3", x = 0, z = -8, jonin = true }
+		local toku = { id = "Toku", x = 200 * math.sin(math.rad(10)), z = -200 * math.cos(math.rad(10)) }
+		local id, near = Minimap.chumokuKohoOf({ jonin, toku }, 0, 0, 0, -1, p)
+		expect(id).toBe("Jonin:ShikenJonin3")
+		expect(near).toBe(true)
+		-- 上忍を画面の中央から 7 度外すと、遠くの部隊を選ぶ
+		local x, z = math.sin(math.rad(7)), -math.cos(math.rad(7))
+		local far, farNear = Minimap.chumokuKohoOf({ jonin, toku }, 0, 0, x, z, p)
+		expect(far).toBe("Toku")
+		expect(farNear).toBe(false)
+		-- 同じ所にいる守備（上忍のいない部隊）は、真ん中に捉えても候補にしない
+		local shubi = { id = "Kawabe", x = 0, z = -8 }
+		expect(Minimap.chumokuKohoOf({ shubi, toku }, 0, 0, x, z, p)).toBe("Toku")
+		expect(Minimap.chumokuKohoOf({ shubi }, 0, 0, 0, -1, p)).toBe(nil)
+		-- 足元（ChumokuNearMin 以内）の上忍は候補にしない（向きの差が測れない近さ）
+		local ashimoto = { id = "Jonin:Ashimoto", x = 0, z = -3, jonin = true }
+		expect(Minimap.chumokuKohoOf({ ashimoto }, 0, 0, 0, -1, p)).toBe(nil)
+		-- そばの上忍と遠くの部隊が両方真ん中なら、向きの差が小さい方（北から右へ 0.5 度を向くと、上忍は 0.5 度、
+		-- 北から右へ 0.6 度の遠くの部隊は 0.1 度）
+		local front = { id = "Toku2", x = 200 * math.sin(math.rad(0.6)), z = -200 * math.cos(math.rad(0.6)) }
+		local lookX, lookZ = math.sin(math.rad(0.5)), -math.cos(math.rad(0.5))
+		expect(Minimap.chumokuKohoOf({ jonin, front }, 0, 0, lookX, lookZ, p)).toBe("Toku2")
+	end
+)
+
+test("ChumokuNearAngle を 0 にすると、今までどおりそばの上忍も向きの候補にしない", function()
+	local p = params()
+	p.ChumokuNearAngle = 0
+	local jonin = { id = "Jonin:ShikenJonin3", x = 0, z = -8, jonin = true }
+	expect(Minimap.chumokuKohoOf({ jonin }, 0, 0, 0, -1, p)).toBe(nil)
+	expect(Minimap.chumokuKohoOf({ jonin, TOKU }, 0, 0, 0, -1, p)).toBe("Toku")
+end)
+
+test("そばの上忍へは ChumokuNearDelay 秒続けて捉えてから切り替える", function()
+	local p = params()
+	p.ChumokuDelay = 0.6
+	p.ChumokuNearDelay = 1.2
+	local alive = { Toku = true, ["Jonin:ShikenJonin3"] = true }
+	local state: Minimap.Chumoku = { current = "Toku", pending = nil, since = 0 }
+	state = Minimap.nextChumoku(state, "Jonin:ShikenJonin3", "Jonin:ShikenJonin3", alive, 10, p, true)
+	state = Minimap.nextChumoku(state, "Jonin:ShikenJonin3", "Jonin:ShikenJonin3", alive, 10.8, p, true)
+	expect(state.current).toBe("Toku")
+	state = Minimap.nextChumoku(state, "Jonin:ShikenJonin3", "Jonin:ShikenJonin3", alive, 11.25, p, true)
+	expect(state.current).toBe("Jonin:ShikenJonin3")
+	-- 遠くの部隊へは今までどおり ChumokuDelay 秒
+	state = Minimap.nextChumoku(state, "Toku", "Jonin:ShikenJonin3", alive, 20, p, false)
+	state = Minimap.nextChumoku(state, "Toku", "Jonin:ShikenJonin3", alive, 20.5, p, false)
+	expect(state.current).toBe("Jonin:ShikenJonin3")
+	state = Minimap.nextChumoku(state, "Toku", "Jonin:ShikenJonin3", alive, 20.65, p, false)
+	expect(state.current).toBe("Toku")
+end)

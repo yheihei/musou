@@ -14,6 +14,10 @@
 --   切り替えは、別の部隊が ChumokuDelay 秒続けて角度の中で一番になってから（nextChumoku）。角度の中に味方部隊がいない間は、
 --   今の部隊のまま（遠くの部隊を一度見たら、向き直って戦っている間も詳細を出し続ける）。まだ選んでいないか、今の部隊が
 --   いなくなったら、すぐ角度の中の部隊、いなければ自分に一番近い味方部隊（nearestOf。そばの部隊も入る）へ移る
+-- - そばの上忍（部隊を失った上忍か、上忍に率いられた部隊）だけは、キャラクターから ChumokuNearMin より離れていて、
+--   カメラの向きから ChumokuNearAngle 度以内（画面の中央）に ChumokuNearDelay 秒続けて捉えたときに選べる
+--   （#119 の PM判断 10/20 18:29 の「意図して画面中央に捉え続けた場合だけ選べる例外」。ChumokuNearAngle を 0 にすると
+--   今までどおり、そばの上忍も向きの候補にしない）。守備などの上忍のいない部隊は、そばなら今までどおり候補にしない
 -- - 部隊を失って生き残った味方の上忍も、見ている対象の候補に入れる（#119 の PM判断 10/20 18:29。そばの守備と取り違えない）。
 --   候補の ID は部隊 ID と重ならないよう、上忍の ID に JONIN_CHUMOKU_PREFIX を付ける（joninChumokuIdOf・joninOfChumoku）
 -- - 詳細の見出しの所在（shozaiOf）は、拠点の範囲の中ならその拠点の名前、外なら範囲の縁から ShozaiNearDistance スタッド以内の
@@ -23,11 +27,12 @@ local Config = require("./Config")
 
 export type Params = Config.MinimapSection
 
--- 見ている味方部隊の候補。位置は水平の (x, z)
+-- 見ている味方部隊の候補。位置は水平の (x, z)。jonin は上忍か（部隊を失った上忍か、倒れていない上忍に率いられた部隊）
 export type ChumokuKoho = {
 	id: string,
 	x: number,
 	z: number,
+	jonin: boolean?,
 }
 
 -- 所在を決めるための拠点。位置は中心の水平の (x, z)、sizeX・sizeZ は目印の幅と奥行き（拠点の Configuration の Size）、
@@ -133,7 +138,9 @@ end
 
 -- 見ている味方部隊の候補。起点 (originX, originZ)（自分のキャラクターの位置。いなければカメラの位置）から、カメラの水平の向き
 -- (lookX, lookZ) の ChumokuAngle 度以内の部隊のうち、向きの差が一番小さい部隊（同じなら部隊 ID の順）。起点から
--- ChumokuMinDistance スタッド以内の部隊は候補にしない。無いか、カメラが真下を向いて水平の向きが無ければ nil
+-- ChumokuMinDistance スタッド以内の部隊は候補にしない。ただし、そばの上忍（jonin）は ChumokuNearMin より離れていて
+-- ChumokuNearAngle 度以内なら候補にする。2つ目の値は、選んだ候補がそばの上忍か（切り替えの猶予を ChumokuNearDelay にする）。
+-- 無いか、カメラが真下を向いて水平の向きが無ければ nil
 function Minimap.chumokuKohoOf(
 	kohoList: { ChumokuKoho },
 	originX: number,
@@ -141,29 +148,38 @@ function Minimap.chumokuKohoOf(
 	lookX: number,
 	lookZ: number,
 	params: Params?
-): string?
+): (string?, boolean)
 	local p = params or Config.Minimap
 	if math.sqrt(lookX * lookX + lookZ * lookZ) < 1e-3 then
-		return nil
+		return nil, false
 	end
 	local minDistance = p.ChumokuMinDistance
 	local best: ChumokuKoho? = nil
 	local bestAngle = math.huge
+	local bestNear = false
 	for _, koho in kohoList do
 		local dx, dz = koho.x - originX, koho.z - originZ
-		if dx * dx + dz * dz <= minDistance * minDistance then
-			continue
+		local distance2 = dx * dx + dz * dz
+		local limit = p.ChumokuAngle
+		local near = distance2 <= minDistance * minDistance
+		if near then
+			-- そばの上忍だけは、足元（ChumokuNearMin 以内）でなく画面の中央に捉えたときに候補にする
+			if koho.jonin ~= true or p.ChumokuNearAngle <= 0 or distance2 <= p.ChumokuNearMin * p.ChumokuNearMin then
+				continue
+			end
+			limit = p.ChumokuNearAngle
 		end
 		local angle = angleTo(originX, originZ, lookX, lookZ, koho.x, koho.z)
-		if angle <= p.ChumokuAngle then
+		if angle <= limit then
 			local current = best
 			if current == nil or angle < bestAngle or (angle == bestAngle and koho.id < current.id) then
 				best = koho
 				bestAngle = angle
+				bestNear = near
 			end
 		end
 	end
-	return if best then best.id else nil
+	return if best then best.id else nil, bestNear
 end
 
 -- (x, z) に一番近い部隊（同じなら部隊 ID の順）。部隊が無ければ nil
@@ -183,16 +199,18 @@ function Minimap.nearestOf(kohoList: { ChumokuKoho }, x: number, z: number): str
 end
 
 -- 見ている味方部隊を決め直す。koho はカメラの向きの角度の中の候補（chumokuKohoOf。無ければ nil）、nearest は自分に一番近い
--- 味方部隊（nearestOf）、alive は今いる味方部隊の ID、now は今の時刻（秒）。
--- まだ選んでいないか、今の部隊がいなくなったら、すぐ候補へ（候補が無ければ一番近い部隊へ）移る。
--- 候補が無い間は今の部隊のまま。候補が今の部隊と違えば、同じ候補が ChumokuDelay 秒続いてから切り替える。引数の表は書き換えない
+-- 味方部隊（nearestOf）、alive は今いる味方部隊の ID、now は今の時刻（秒）、kohoNear は候補がそばの上忍か（chumokuKohoOf の
+-- 2つ目の値）。まだ選んでいないか、今の部隊がいなくなったら、すぐ候補へ（候補が無ければ一番近い部隊へ）移る。
+-- 候補が無い間は今の部隊のまま。候補が今の部隊と違えば、同じ候補が ChumokuDelay 秒（そばの上忍は ChumokuNearDelay 秒）
+-- 続いてから切り替える。引数の表は書き換えない
 function Minimap.nextChumoku(
 	state: Chumoku,
 	koho: string?,
 	nearest: string?,
 	alive: { [string]: boolean },
 	now: number,
-	params: Params?
+	params: Params?,
+	kohoNear: boolean?
 ): Chumoku
 	local p = params or Config.Minimap
 	local current = state.current
@@ -205,7 +223,7 @@ function Minimap.nextChumoku(
 	if state.pending ~= koho then
 		return { current = current, pending = koho, since = now }
 	end
-	if now - state.since >= p.ChumokuDelay then
+	if now - state.since >= (if kohoNear then p.ChumokuNearDelay else p.ChumokuDelay) then
 		return { current = koho, pending = nil, since = now }
 	end
 	return { current = current, pending = koho, since = state.since }

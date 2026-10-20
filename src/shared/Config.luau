@@ -576,6 +576,9 @@ export type MinimapSection = {
 	ChumokuAngle: number,
 	ChumokuMinDistance: number,
 	ChumokuDelay: number,
+	ChumokuNearAngle: number,
+	ChumokuNearMin: number,
+	ChumokuNearDelay: number,
 	-- 詳細の見出しの所在（Minimap.shozaiOf）と、見ている対象のワールドの印（MinimapController）
 	ShozaiNearDistance: number,
 	ChumokuMarkHeight: number,
@@ -2352,6 +2355,12 @@ local Config: Config = {
 		-- 見ている味方部隊を切り替えるのは、別の部隊がこの秒数続けて角度の中で一番になってから
 		-- （カメラの小さな動きで詳細を点滅させない）。今の部隊がいなくなったときは待たずに切り替える
 		ChumokuDelay = 0.6,
+		-- そばの上忍（部隊を失った上忍か、上忍に率いられた部隊）を選べる例外（#119 の PM判断 10/20 18:29。仮の値）。
+		-- ChumokuMinDistance 以内でも、キャラクターから ChumokuNearMin より離れていて、カメラの向きから ChumokuNearAngle 度以内に
+		-- ChumokuNearDelay 秒続けて捉えたら選ぶ。ChumokuNearAngle を 0 にすると、そばの上忍も今までどおり向きの候補にしない
+		ChumokuNearAngle = 6,
+		ChumokuNearMin = 3,
+		ChumokuNearDelay = 1.2,
 		-- 詳細の見出しの所在（#119）。範囲の外の部隊・上忍は、拠点の範囲の縁からこの距離（スタッド）以内なら「{拠点}の近く」、
 		-- それより遠ければ近い2つの拠点の「{A}と{B}の間」と書く（仮の値。伊賀1の拠点どうしの間はおよそ 150〜250）
 		ShozaiNearDistance = 40,
