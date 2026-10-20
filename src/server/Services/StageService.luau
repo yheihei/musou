@@ -33,6 +33,8 @@
 -- - リザルトのフェーズでリーダーが Remotes.Retry を送ると、ステージと選択を残して全員をロビーへ戻す。
 --   残した選択は SelectionService.revalidate で確かめ直す（リーダーが代わっていたらストーリーとステージを判定し直す）
 -- - 出撃したメンバーが全員抜けたら、ロビーのフェーズに戻す
+-- - 窓口の SetSoheiryoku が書いた総兵力の試験値（workspace の Attribute。BattleStatus.SHIKENCHI_ATTRIBUTES）は、
+--   出撃とロビーへの帰還（リザルトから戻る・挑み直す・全員が抜けた）で消し、次の出撃に持ち越さない
 -- - 片付けは各サービスが started・finished・phaseChanged を受けて行う
 
 local HttpService = game:GetService("HttpService")
@@ -157,6 +159,13 @@ local function setDeadline(current: Session?, deadline: number?)
 	workspace:SetAttribute(StagePhase.DEADLINE_ATTRIBUTE, deadline)
 end
 
+-- 窓口の SetSoheiryoku が書いた総兵力の試験値を消す。出撃とロビーへの帰還で消し、次の出撃に持ち越さない
+local function clearSoheiryokuShikenchi()
+	for _, name in BattleStatus.SHIKENCHI_ATTRIBUTES do
+		workspace:SetAttribute(name, nil)
+	end
+end
+
 local function transition(event: StagePhase.Event): boolean
 	local next = StagePhase.next(phase, event)
 	if not next then
@@ -164,6 +173,9 @@ local function transition(event: StagePhase.Event): boolean
 	end
 	if next ~= "Battle" then
 		setDeadline(session, nil)
+	end
+	if event == "Shutsugeki" or next == "Lobby" then
+		clearSoheiryokuShikenchi()
 	end
 	if next == "Lobby" then
 		-- ステージを終えたので、出撃したときに固定した特技の補正を外す
@@ -727,27 +739,35 @@ local function registerDebugCommands()
 		end
 	)
 	-- 画面上部の両軍の総兵力と兵力差（#182・#119）を、帳簿（#181）の無い戦いでも確かめるための窓口。
-	-- 書くのは試験用の値で、帳簿の値ではない（帳簿が有効な戦闘では、次に帳簿が書くと帳簿の値に戻る）
+	-- 書くのは総兵力の試験値で、帳簿の Attribute とは別の Attribute に書く（帳簿の値と混ぜない）。画面は試験値に
+	-- 「試験値」の札を添える。出撃とロビーへの帰還で消し（clearSoheiryokuShikenchi）、次の出撃に持ち越さない
 	DebugCommand.register(
 		"SetSoheiryoku",
 		"<味方軍の総兵力|off> <敵軍の総兵力>",
-		"画面上部の総兵力と兵力差の表示を確かめるために、workspace の Attribute（GundanShiken・SoheiryokuMikatagun・"
-			.. "SoheiryokuTekigun）へ試験用の値を書く（帳簿の値ではない。次の出撃にも残るので、終わったら off で消す）",
+		"画面上部の総兵力と兵力差の表示を帳簿の無い戦いで確かめるために、総兵力の試験値を workspace の Attribute（"
+			.. "SoheiryokuShikenchiMikatagun・SoheiryokuShikenchiTekigun）に書く（帳簿の値ではない。画面は「試験値」の札を添える）。"
+			.. "出撃している間だけ書け、出撃とロビーへの帰還で消える（次の出撃に持ち越さない）。帳簿を使うステージでは書かない。"
+			.. "off ですぐ消す",
 		function(mikatagun, tekigun)
-			local names = BattleStatus.SOHEIRYOKU_ATTRIBUTES
 			if type(mikatagun) == "string" and string.lower(mikatagun) == "off" then
-				workspace:SetAttribute(BattleStatus.GUNDAN_SHIKEN_ATTRIBUTE, nil)
-				workspace:SetAttribute(names.Mikatagun, nil)
-				workspace:SetAttribute(names.Tekigun, nil)
-				return "総兵力の試験用の値を消した（帳簿の無い戦いの表示に戻る）"
+				clearSoheiryokuShikenchi()
+				return "総兵力の試験値を消した（帳簿の無い戦いの表示に戻る）"
 			end
 			local mikata = math.max(0, math.floor(DebugCommand.toNumber(mikatagun, "味方軍の総兵力")))
 			local teki = math.max(0, math.floor(DebugCommand.toNumber(tekigun, "敵軍の総兵力")))
-			workspace:SetAttribute(BattleStatus.GUNDAN_SHIKEN_ATTRIBUTE, true)
+			local current = session
+			if phase == "Lobby" or not current then
+				return `出撃していないので書かなかった（試験値は出撃とロビーへの帰還で消える。出撃してから打つ。フェーズ {phase}）`
+			end
+			local stage = Stages.get(current.stageId)
+			if stage and stage.gundan then
+				return `帳簿を使うステージ（{current.stageId}）なので書かなかった（画面は帳簿の値のまま。帳簿の値と試験値を混ぜない）`
+			end
+			local names = BattleStatus.SHIKENCHI_ATTRIBUTES
 			workspace:SetAttribute(names.Mikatagun, mikata)
 			workspace:SetAttribute(names.Tekigun, teki)
 			local sa = BattleStatus.saText(BattleStatus.saOf({ mikatagun = mikata, tekigun = teki }))
-			return `総兵力に試験用の値を書いた（味方軍 {mikata}・敵軍 {teki}・{sa}。帳簿の値ではない）`
+			return `総兵力に試験値を書いた（味方軍 {mikata}・敵軍 {teki}・{sa}。帳簿の値ではない。画面に「試験値」の札を添える。出撃かロビーへの帰還で消える）`
 		end
 	)
 	DebugCommand.register(

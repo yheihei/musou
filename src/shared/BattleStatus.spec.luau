@@ -300,38 +300,108 @@ local function checkHaichi(haichi: BattleStatus.Haichi, input: BattleStatus.Haic
 	end
 end
 
+-- 総兵力がある形の検査で使う総兵力と中央の文（ソロの文、多人の再出撃の兵力。兵力は Stage 節の Heiryoku 10 の
+-- 人数の倍率 2.5 倍の 25 まで）
+local SOHEIRYOKU_CASES: { BattleStatus.Soheiryoku } = {
+	{ mikatagun = 99999, tekigun = 0 },
+	{ mikatagun = 0, tekigun = 99999 },
+	{ mikatagun = 1234, tekigun = 987 },
+	{ mikatagun = 250000, tekigun = 7 },
+}
+local SUB_CASES = { BattleStatus.SOLO_SHIBO_TEXT, "再出撃 残り 25", "再出撃 残り -" }
+
+local function visibleOf(haichi: BattleStatus.Haichi, name: string): boolean
+	return ((haichi :: any)[name] :: BattleStatus.Koumoku).visible
+end
+
 test(
-	"総兵力がある形は、どの画面でも総兵力・名前・残り時間・兵力差・士気のゲージを読める大きさで重ねずに出す",
+	"総兵力がある形は、どの画面でも残り時間・中央の文・総兵力・名前・士気を読める大きさで重ねずに出す",
 	function()
 		for _, screen in SCREENS do
-			for _, s in
-				{
-					{ mikatagun = 99999, tekigun = 0 },
-					{ mikatagun = 0, tekigun = 99999 },
-					{ mikatagun = 1234, tekigun = 987 },
-					{ mikatagun = 250000, tekigun = 7 },
-				}
-			do
-				for _, sub in { BattleStatus.SOLO_SHIBO_TEXT, "再出撃 残り 10" } do
+			for _, s in SOHEIRYOKU_CASES do
+				for _, sub in SUB_CASES do
 					local input = { scale = screen.scale, remaining = "40:00", sub = sub, soheiryoku = s }
 					local haichi = BattleStatus.haichiOf(input)
-					local label = `{screen.name} {s.mikatagun}/{s.tekigun}`
+					local label = `{screen.name} {s.mikatagun}/{s.tekigun} {sub}`
 					checkHaichi(haichi, input, label)
 					expect(haichi.soheiryoku).toBe(true)
 					for _, name in
 						{
 							"remaining",
-							"sa",
+							"sub",
 							"mikatagunKazu",
 							"tekigunKazu",
 							"mikatagunMei",
 							"tekigunMei",
 							"mikatagunGauge",
 							"tekigunGauge",
+							"mikatagunShiki",
+							"tekigunShiki",
 						}
 					do
-						if not ((haichi :: any)[name] :: BattleStatus.Koumoku).visible then
+						if not visibleOf(haichi, name) then
 							error(`{label}: {name} を出していない`)
+						end
+					end
+				end
+			end
+		end
+	end
+)
+
+test(
+	"省くのは優先の低い項目から（①残り時間と中央の文 ②総兵力 ③士気 ④兵力差）",
+	function()
+		local scales = { 0.25, 0.3, 0.34, 0.36 }
+		for _, screen in SCREENS do
+			table.insert(scales, screen.scale)
+		end
+		for _, scale in scales do
+			for _, s in SOHEIRYOKU_CASES do
+				for _, sub in SUB_CASES do
+					local haichi =
+						BattleStatus.haichiOf({ scale = scale, remaining = "9:59", sub = sub, soheiryoku = s })
+					local label = `倍率 {scale} {s.mikatagun}/{s.tekigun} {sub}`
+					if not (visibleOf(haichi, "remaining") and visibleOf(haichi, "sub")) then
+						error(`{label}: 残り時間か中央の文を省いた`)
+					end
+					local ranks = {
+						{ "mikatagunKazu", "tekigunKazu" },
+						{ "mikatagunGauge", "tekigunGauge" },
+						{ "sa" },
+					}
+					for rank = 2, #ranks do
+						for _, name in ranks[rank] do
+							for _, higher in ranks[rank - 1] do
+								if visibleOf(haichi, name) and not visibleOf(haichi, higher) then
+									error(`{label}: {higher} を省いて {name} を出した`)
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+)
+
+test(
+	"総兵力がある形の士気のゲージは「士気」の名前と一緒にだけ出し、総兵力と取り違えさせない",
+	function()
+		for _, scale in { 1, 0.4953, 0.4453, 0.375, 0.34, 0.3 } do
+			for _, s in SOHEIRYOKU_CASES do
+				for _, sub in SUB_CASES do
+					local haichi =
+						BattleStatus.haichiOf({ scale = scale, remaining = "9:59", sub = sub, soheiryoku = s })
+					for _, side in { { "mikatagunGauge", "mikatagunShiki" }, { "tekigunGauge", "tekigunShiki" } } do
+						local gauge = (haichi :: any)[side[1]] :: BattleStatus.Koumoku
+						local shiki = (haichi :: any)[side[2]] :: BattleStatus.Koumoku
+						expect(gauge.visible).toBe(shiki.visible)
+						if shiki.visible then
+							expect(shiki.text).toBe("士気")
+							-- 名前の札とゲージは同じ段（2段目）に並べ、総兵力の段（1段目）に入れない
+							expect(shiki.y).toBe(haichi.sub.y)
+							expect(gauge.y > haichi.mikatagunKazu.y).toBe(true)
 						end
 					end
 				end
@@ -353,38 +423,97 @@ test("総兵力の名前の札は、色だけに頼らず味方と敵を文字�
 	end
 end)
 
-test("PC の総兵力がある形は3段で、中央の下に再出撃の兵力かソロの文を出す", function()
-	local haichi = BattleStatus.haichiOf({
-		scale = 1,
-		remaining = "12:34",
-		sub = BattleStatus.SOLO_SHIBO_TEXT,
-		soheiryoku = { mikatagun = 1200, tekigun = 950 },
-	})
-	expect(haichi.sub.visible).toBe(true)
-	expect(haichi.mikatagunMei.text).toBe("味方軍")
-	expect(haichi.tekigunMei.text).toBe("敵軍")
-	expect(haichi.mikatagunShiki.text).toBe("士気")
-	-- 総兵力（1段目）・兵力差（2段目）・中央の下の文（3段目）の順に上から並ぶ
-	expect(haichi.remaining.y < haichi.sa.y).toBe(true)
-	expect(haichi.sa.y < haichi.sub.y).toBe(true)
-	-- 味方軍は左、敵軍は右
-	expect(haichi.mikatagunKazu.x < haichi.remaining.x).toBe(true)
-	expect(haichi.tekigunKazu.x > haichi.remaining.x).toBe(true)
-end)
+test(
+	"PC の総兵力がある形は3段で、2段目の中央にソロの文か再出撃の兵力、3段目に兵力差を出す",
+	function()
+		for _, sub in SUB_CASES do
+			local haichi = BattleStatus.haichiOf({
+				scale = 1,
+				remaining = "12:34",
+				sub = sub,
+				soheiryoku = { mikatagun = 1200, tekigun = 950 },
+			})
+			expect(haichi.sub.visible).toBe(true)
+			expect(haichi.sa.visible).toBe(true)
+			expect(haichi.mikatagunMei.text).toBe("味方軍")
+			expect(haichi.tekigunMei.text).toBe("敵軍")
+			expect(haichi.mikatagunShiki.text).toBe("士気")
+			-- 総兵力と残り時間（1段目）・中央の文と士気（2段目）・兵力差（3段目）の順に上から並ぶ
+			expect(haichi.remaining.y < haichi.sub.y).toBe(true)
+			expect(haichi.sub.y < haichi.sa.y).toBe(true)
+			expect(haichi.mikatagunGauge.y > haichi.remaining.y).toBe(true)
+			expect(haichi.mikatagunGauge.y < haichi.sa.y).toBe(true)
+			-- 勝敗に直結する中央の文を、補助の兵力差より大きく出す
+			expect(haichi.sub.textSize > haichi.sa.textSize).toBe(true)
+			-- 味方軍は左、敵軍は右
+			expect(haichi.mikatagunKazu.x < haichi.remaining.x).toBe(true)
+			expect(haichi.tekigunKazu.x > haichi.remaining.x).toBe(true)
+		end
+	end
+)
 
 test(
-	"狭い画面の総兵力がある形は、入らない3段目（中央の下の文）から省き、名前の札を短く書く",
+	"狭い画面の総兵力がある形は、兵力差の段から省き、ソロの文と再出撃の兵力を独立した段に 12px 以上で残す",
 	function()
-		local haichi = BattleStatus.haichiOf({
+		for _, screen in SCREENS do
+			if screen.scale < 1 then
+				for _, sub in SUB_CASES do
+					local input = {
+						scale = screen.scale,
+						remaining = "12:34",
+						sub = sub,
+						soheiryoku = { mikatagun = 99999, tekigun = 950 },
+					}
+					local haichi = BattleStatus.haichiOf(input)
+					local label = `{screen.name} {sub}`
+					checkHaichi(haichi, input, label)
+					expect(haichi.sa.visible).toBe(false)
+					expect(haichi.sub.visible).toBe(true)
+					expect(haichi.sub.textSize * screen.scale >= Config.SmallScreen.MinTextSize - 1e-6).toBe(true)
+					-- 中央の文は残り時間の下の段に、残り時間と同じ列で置く（総兵力の段に混ぜない）
+					expect(haichi.sub.y >= haichi.remaining.y + haichi.remaining.height).toBe(true)
+				end
+			end
+		end
+		local small = BattleStatus.haichiOf({
 			scale = TouchLayout.scaleOf(560, 240),
 			remaining = "12:34",
 			sub = BattleStatus.SOLO_SHIBO_TEXT,
 			soheiryoku = { mikatagun = 99999, tekigun = 950 },
 		})
-		expect(haichi.sub.visible).toBe(false)
-		expect(haichi.sa.visible).toBe(true)
-		expect(haichi.mikatagunMei.text).toBe("味方")
-		expect(haichi.tekigunMei.text).toBe("敵")
+		expect(small.mikatagunMei.text).toBe("味方")
+		expect(small.tekigunMei.text).toBe("敵")
+	end
+)
+
+test(
+	"2段が入らないほど縮めても、残り時間と中央の文は1段に並べて残し、ほかは出さない",
+	function()
+		-- 帳簿あり（試験値の札も求める）と帳簿なし
+		local forms: { { soheiryoku: BattleStatus.Soheiryoku? } } =
+			{ { soheiryoku = { mikatagun = 1200, tekigun = 950 } }, { soheiryoku = nil } }
+		for _, scale in { 0.25, 0.3, 0.34 } do
+			for _, form in forms do
+				for _, sub in { BattleStatus.SOLO_SHIBO_TEXT, "再出撃 残り 25", "兵力 25" } do
+					local input =
+						{ scale = scale, remaining = "9:59", sub = sub, soheiryoku = form.soheiryoku, shikenchi = true }
+					local haichi = BattleStatus.haichiOf(input)
+					local label = `倍率 {scale} {if form.soheiryoku then "帳簿あり" else "帳簿なし"} {sub}`
+					checkHaichi(haichi, input, label)
+					expect(haichi.soheiryoku).toBe(form.soheiryoku ~= nil)
+					expect(haichi.remaining.visible).toBe(true)
+					expect(haichi.sub.visible).toBe(true)
+					expect(haichi.sub.y).toBe(haichi.remaining.y)
+					for _, name in KOUMOKU do
+						if name ~= "remaining" and name ~= "sub" and visibleOf(haichi, name) then
+							error(`{label}: 1段の画面で {name} を出した`)
+						end
+					end
+					-- 総兵力を出さないので、試験値の札も出さない
+					expect(haichi.shikenchi.visible).toBe(false)
+				end
+			end
+		end
 	end
 )
 
@@ -465,6 +594,175 @@ test(
 			expect(h.tekigunKazu.x + h.tekigunKazu.width + 6).toBeNear(h.tekigunMei.x)
 			-- 数は残り時間の列の近くにある
 			expect(h.remaining.x - (h.mikatagunKazu.x + h.mikatagunKazu.width)).toBeNear(10)
+		end
+	end
+)
+
+test(
+	"総兵力の試験値は、帳簿が有効な戦闘では出さず、帳簿の無い戦いでだけ印を付けて出す",
+	function()
+		-- 帳簿の値だけ
+		local s, shikenchi = BattleStatus.hyojiSoheiryokuOf(true, 480, 570, nil, nil)
+		expect(s and s.mikatagun).toBe(480)
+		expect(shikenchi).toBe(false)
+		-- 帳簿が有効な戦闘では、試験値が残っていても帳簿の値を出す
+		s, shikenchi = BattleStatus.hyojiSoheiryokuOf(true, 480, 570, 1200, 950)
+		expect(s and s.tekigun).toBe(570)
+		expect(shikenchi).toBe(false)
+		-- 帳簿が有効でも数がそろっていなければ、試験値で埋めない
+		s, shikenchi = BattleStatus.hyojiSoheiryokuOf(true, nil, 570, 1200, 950)
+		expect(s).toBe(nil)
+		expect(shikenchi).toBe(false)
+		-- 帳簿の無い戦いの試験値
+		s, shikenchi = BattleStatus.hyojiSoheiryokuOf(nil, nil, nil, 1200, 950)
+		expect(s and s.mikatagun).toBe(1200)
+		expect(s and s.tekigun).toBe(950)
+		expect(shikenchi).toBe(true)
+		-- 試験値も片方だけなら出さない
+		s, shikenchi = BattleStatus.hyojiSoheiryokuOf(nil, nil, nil, 1200, nil)
+		expect(s).toBe(nil)
+		expect(shikenchi).toBe(false)
+		s, shikenchi = BattleStatus.hyojiSoheiryokuOf(nil, nil, nil, nil, nil)
+		expect(s).toBe(nil)
+		expect(shikenchi).toBe(false)
+	end
+)
+
+test("試験値の Attribute は帳簿の Attribute と別の名前にする", function()
+	for _, gun in { "Mikatagun", "Tekigun" } do
+		local name = (BattleStatus.SHIKENCHI_ATTRIBUTES :: any)[gun]
+		expect(type(name)).toBe("string")
+		expect(name ~= (BattleStatus.SOHEIRYOKU_ATTRIBUTES :: any)[gun]).toBe(true)
+		expect(name ~= BattleStatus.GUNDAN_SHIKEN_ATTRIBUTE).toBe(true)
+	end
+end)
+
+test(
+	"試験値の札は、試験値の総兵力を出している間だけ、枠の右の外側に読める大きさで出し、枠の中の並べ方を変えない",
+	function()
+		for _, screen in SCREENS do
+			for _, sub in SUB_CASES do
+				local base = {
+					scale = screen.scale,
+					remaining = "9:59",
+					sub = sub,
+					soheiryoku = { mikatagun = 99999, tekigun = 950 },
+				}
+				local jitsu = BattleStatus.haichiOf(base)
+				local shiken = BattleStatus.haichiOf({
+					scale = base.scale,
+					remaining = base.remaining,
+					sub = base.sub,
+					soheiryoku = base.soheiryoku,
+					shikenchi = true,
+				})
+				local label = `{screen.name} {sub}`
+				expect(jitsu.shikenchi.visible).toBe(false)
+				local fuda = shiken.shikenchi
+				expect(fuda.visible).toBe(true)
+				expect(fuda.text).toBe(BattleStatus.SHIKENCHI_TEXT)
+				expect(fuda.x >= BattleStatus.PANEL_WIDTH).toBe(true)
+				expect(fuda.y).toBe(0)
+				if fuda.textSize * screen.scale < Config.SmallScreen.MinTextSize - 1e-6 then
+					error(`{label}: 試験値の札の文字が {fuda.textSize * screen.scale} ピクセル`)
+				end
+				if BattleStatus.textWidth(BattleStatus.SHIKENCHI_TEXT, fuda.textSize) > fuda.width then
+					error(`{label}: 試験値の札の文が幅に入らない`)
+				end
+				for _, name in KOUMOKU do
+					local a = (jitsu :: any)[name] :: BattleStatus.Koumoku
+					local b = (shiken :: any)[name] :: BattleStatus.Koumoku
+					if
+						a.visible ~= b.visible
+						or a.x ~= b.x
+						or a.y ~= b.y
+						or a.width ~= b.width
+						or a.textSize ~= b.textSize
+					then
+						error(`{label}: 試験値で {name} の並べ方が変わった`)
+					end
+				end
+				-- 帳簿の無い形（総兵力を出さない）では札も出さない
+				local nashi =
+					BattleStatus.haichiOf({ scale = screen.scale, remaining = "9:59", sub = sub, shikenchi = true })
+				expect(nashi.shikenchi.visible).toBe(false)
+			end
+		end
+	end
+)
+
+-- 枠の中の札の範囲を、画面の上の範囲（戦況の枠の左上が battle）に直す
+local function onScreen(battle: TouchLayout.Rect, item: BattleStatus.Koumoku): TouchLayout.Rect
+	return { x = battle.x + item.x, y = battle.y + item.y, width = item.width, height = item.height }
+end
+
+test(
+	"試験値の札は、PC とタッチの配置のほかの戦闘の画面の部品（固定札・詳細・ボタン・サムスティック）と重ならない",
+	function()
+		local input = function(scale: number): BattleStatus.HaichiInput
+			return {
+				scale = scale,
+				remaining = "9:59",
+				sub = "再出撃 残り 25",
+				soheiryoku = { mikatagun = 99999, tekigun = 99999 },
+				shikenchi = true,
+			}
+		end
+		-- PC（縮めない）。間は固定札と同じ KoteiGap
+		for _, size in { { 1280, 720 }, { 1920, 1080 }, { 996, 672 }, { 1280, 542 } } do
+			local width, height = size[1], size[2]
+			local screens = TouchLayout.pcScreensOf(width, height, 3)
+			local fuda = onScreen(screens.BattleStatus, BattleStatus.haichiOf(input(1)).shikenchi)
+			local others: { [string]: TouchLayout.Rect } = {}
+			for name, r in screens do
+				if name ~= "BattleStatus" then
+					others[name] = r
+				end
+			end
+			others.KoteiFuda = TouchLayout.pcKoteiFudaOf(width, height, 3)
+			others.ButaiShosai = TouchLayout.pcButaiShosaiOf(width, height, 3)
+			expect(fuda.x + fuda.width <= width - Config.SmallScreen.Margin).toBe(true)
+			for name, r in others do
+				if TouchLayout.overlaps(fuda, r, Config.LabelSentaku.KoteiGap) then
+					error(`PC {width}x{height}: 試験値の札が {name} と重なる`)
+				end
+			end
+		end
+		-- タッチの配置（設計の大きさ）。間はボタンと同じ Gap
+		for _, size in { { 667, 317 }, { 560, 285 }, { 560, 240 }, { 667, 375 } } do
+			local layout = TouchLayout.compute(size[1], size[2])
+			local screens = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale)
+			local fuda = onScreen(screens.BattleStatus, BattleStatus.haichiOf(input(layout.scale)).shikenchi)
+			local others: { [string]: TouchLayout.Rect } = {
+				Attack = layout.attack,
+				ChargeKogeki = layout.chargeKogeki,
+				Guard = layout.guard,
+				Ougi = layout.ougi,
+				Serifu = layout.serifu,
+				Jump = layout.jump,
+				Thumbstick = TouchLayout.thumbstickOf(layout.width, layout.height),
+			}
+			for name, r in screens do
+				if name ~= "BattleStatus" then
+					others[name] = r
+				end
+			end
+			for slot, r in layout.hikei do
+				others[`Hikei{slot}`] = r
+			end
+			if layout.koteiFuda then
+				others.KoteiFuda = layout.koteiFuda
+			end
+			if layout.butaiShosai then
+				others.ButaiShosai = layout.butaiShosai
+			end
+			local label = `{size[1]}x{size[2]}`
+			expect(fuda.x + fuda.width <= layout.width - Config.TouchControls.Margin).toBe(true)
+			for name, r in others do
+				if TouchLayout.overlaps(fuda, r, Config.TouchControls.Gap) then
+					error(`{label}: 試験値の札が {name} と重なる`)
+				end
+			end
 		end
 	end
 )
