@@ -1278,6 +1278,22 @@ local SNAPSHOT = {
 		TickInterval = 0.5,
 		ShiboIchi = true,
 	},
+	HojuTempo = {
+		Kogeki = {
+			Enabled = false,
+			Interval = 3,
+			Heisu = 6,
+		},
+		Mushubi = {
+			Enabled = false,
+			Gensho = 3,
+		},
+		Kyori = 20,
+		IdouSokudo = 2,
+		Interval = 0.25,
+		SettekiLimit = 60,
+		ListMax = 60,
+	},
 	Gundan = {
 		YobiheiRate = 2,
 		SaihenInterval = 5,

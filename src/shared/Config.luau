@@ -398,6 +398,24 @@ export type KyotenSection = {
 	ShiboIchi: boolean,
 }
 
+-- 攻めている拠点の補充（B）と守備のいない拠点の制圧の加速（C）の比較（#134 の本人の補充テンポFB）と、補充のテンポの記録
+export type HojuTempoSection = {
+	Kogeki: {
+		Enabled: boolean,
+		Interval: number,
+		Heisu: number,
+	},
+	Mushubi: {
+		Enabled: boolean,
+		Gensho: number,
+	},
+	Kyori: number,
+	IdouSokudo: number,
+	Interval: number,
+	SettekiLimit: number,
+	ListMax: number,
+}
+
 -- 軍団の帳簿（#181 の試作）。開始時の予備兵の倍率と、上忍の再編・再起の仮の値
 export type GundanSection = {
 	YobiheiRate: number,
@@ -744,6 +762,7 @@ export type Config = {
 	Butai: ButaiSection,
 	Hoshin: HoshinSection,
 	Kyoten: KyotenSection,
+	HojuTempo: HojuTempoSection,
 	Gundan: GundanSection,
 	HonjinBunri: HonjinBunriSection,
 	Shuryosen: ShuryosenSection,
@@ -2251,6 +2270,37 @@ local Config: Config = {
 		-- 下忍の個体の撃破は、個体が倒れた位置が範囲の中の拠点の耐久を減らす（docs/design.md の「範囲内で倒れたとき」。#134）。
 		-- 個体の出ていない兵数の減少（遠い交戦・秘計）は部隊の位置で数える。false で部隊の位置に戻す（窓口の SetShiboIchi で比べる）
 		ShiboIchi = true,
+	},
+
+	-- 攻めている拠点の補充（B）と守備のいない拠点の制圧の加速（C）の比較（#134 の PM判断 2026-10-21・本人の補充テンポFB。
+	-- 一時の設定）。A は今の補充（Kyoten 節の HojuInterval 10 秒ごとに HojuHeisu 2）と守備のいない減り（MushubiGensho 毎秒 1）。
+	-- 判断と記録の数え方は HojuTempo.luau、つなぐのは HojuTempoService（窓口の SetHojuTempo・SetMushubiKasoku・DumpHojuTempo）。
+	-- B と C は別々に切り替えて比べ、混ぜない。テストプレイを止めれば既定（どちらも切）に戻る。実測と本人のプレイで見直す仮の値
+	HojuTempo = {
+		-- B 攻めている拠点の補充（窓口の SetHojuTempo）。範囲の中に攻める側（拠点の軍の相手の部隊と、敵軍の拠点では倒れていない
+		-- 出撃メンバー）がいる拠点だけ、補充の間隔と1回の兵数をこの値にする。攻められていない拠点は A のまま。
+		-- 守備の上限（Kyoten 節の Shubi）・孤立・軍団の帳簿（同じ軍団の予備兵から移すだけ）と、個体の出し入れ
+		-- （GeninKotai 節の MaxKotai・MikataRate・視界の外）は変えない。帰還した上忍の再編（Gundan 節の Saihen）とは別の値
+		Kogeki = {
+			Enabled = false, -- 既定で使うか。false は A（どの拠点も HojuInterval ごとに HojuHeisu まで）
+			Interval = 3, -- 攻めている拠点を補充する間隔（秒）
+			Heisu = 6, -- 攻めている拠点に1回に補充する兵数の上限
+		},
+		-- C 守備のいない拠点の制圧の加速（窓口の SetMushubiKasoku）。攻める側が範囲の中にいて、データの守備の兵数が 0 で、
+		-- 範囲の中に拠点の軍の倒れていない上忍・首領がいない間だけ、守備のいない減りをこの値にする。上忍・首領が残る間は A。
+		-- 守備の到着・補充と、攻める側がいなくなったときは、今までどおり減りが止まる
+		Mushubi = {
+			Enabled = false, -- 既定で使うか。false は A（MushubiGensho）
+			Gensho = 3, -- 加速の間に1秒あたり減る耐久（通常拠点の耐久 30 を 10 秒で減らしきる速さ）
+		},
+		-- 補充のテンポの記録（窓口の DumpHojuTempo。A・B・C のどれでも数える）
+		-- 出撃メンバーからこの距離（スタッド）の内に倒れていない敵軍の下忍の個体がいれば、攻撃できる下忍がいるとみなす
+		-- （攻撃トークンを受け取る距離 KogekiToken 節の Range と、首領戦の記録の TekiKyori と同じ）
+		Kyori = 20,
+		IdouSokudo = 2, -- 攻撃できる下忍がいない間、この速さ（スタッド/秒）より速く動いていれば移動、遅ければ手待ちとみなす
+		Interval = 0.25, -- 出撃メンバーの位置と下忍の個体を調べる間隔（秒）
+		SettekiLimit = 60, -- 補充から接敵を待つ秒数の上限。過ぎたら接敵なしとして追うのをやめる
+		ListMax = 60, -- 窓口に返す下忍待ちと補充の一覧の件数の上限（新しいものを残す。集計は全部で数える）
 	},
 
 	-- 軍団の帳簿（#181 の試作）。軍団ごとに有限の兵（現在兵と予備兵）を持ち、補充と再編は同じ軍団の予備兵からだけ出す。

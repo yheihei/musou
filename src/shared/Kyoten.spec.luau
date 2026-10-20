@@ -108,6 +108,16 @@ test("守備は上限まで1回に決まった兵数ずつ補充し、上限を�
 	expect(Kyoten.shubiMax(true, PARAMS)).toBe(25)
 end)
 
+test("1回に足す兵数の上限を渡したら、その数まで足し、守備の上限は超えない", function()
+	expect(Kyoten.hojuHeisu(0, false, PARAMS, 6)).toBe(6)
+	expect(Kyoten.hojuHeisu(6, false, PARAMS, 6)).toBe(4)
+	expect(Kyoten.hojuHeisu(10, false, PARAMS, 6)).toBe(0)
+	expect(Kyoten.hojuHeisu(20, true, PARAMS, 6)).toBe(5)
+	-- 端数は切り捨て、0 以下なら足さない
+	expect(Kyoten.hojuHeisu(0, false, PARAMS, 2.5)).toBe(2)
+	expect(Kyoten.hojuHeisu(0, false, PARAMS, 0)).toBe(0)
+end)
+
 test("守備のいない拠点は、攻める軍がいる間だけ時間に比例して耐久が減る", function()
 	expect(Kyoten.mushubiDamage(0, 1, 0.5, PARAMS)).toBe(1)
 	expect(Kyoten.mushubiDamage(0, 3, 2, PARAMS)).toBe(4)

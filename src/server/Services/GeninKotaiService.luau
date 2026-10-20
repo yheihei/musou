@@ -52,6 +52,8 @@
 --   無いまま待たせない。拠点の外と味方軍の拠点では、視界の中に出さない）
 -- - 体の色は、出撃したステージの軍のクランの色（味方軍はストーリーのクラン、敵軍は敵軍のクラン。Stages.clanOf）
 -- - 味方軍の個体はプレイヤーを狙わず、いつも部隊の位置の周りの自分の位置へ戻る（部隊について歩く。EnemyService）
+-- - 個体を出すたびに、モデル・部隊 ID・軍・出した位置の種類（Near・Wide・Karamachi）を kotaiSpawned で知らせる
+--   （HojuTempoService の補充のテンポの記録が、補充から接敵までと出し方ごとの数を数える。#134）
 -- - 戦闘のフェーズが終わったら、個体の表を空にする（体は EnemyService が片付ける）
 --
 -- 窓口
@@ -103,6 +105,11 @@ local StageService = require(script.Parent.StageService)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 
 local GeninKotaiService = {}
+
+local kotaiSpawnedEvent = Instance.new("BindableEvent")
+-- 個体を出したときに、モデル・部隊 ID・軍・出した位置の種類（Near は部隊の位置の周り、Wide は輪の視界の外、
+-- Karamachi は空待ちが続いた拠点で視界の中）で発火する
+GeninKotaiService.kotaiSpawned = kotaiSpawnedEvent.Event
 
 -- 部隊の今の交戦で、交戦の損害の演出で倒した前線の個体の数（taoshita）と、前線の個体が出ていない・足りないので
 -- 倒さなかった数（fusoku）。交戦を始めたときと、交戦の相手が替わったときに数え直す。2つの合計が、その交戦の交戦の損害の合計になる
@@ -490,6 +497,7 @@ local function materialize(
 				if kind == "Karamachi" then
 					Vfx.smoke(spot)
 				end
+				kotaiSpawnedEvent:Fire(model, butaiId, gun, kind)
 			end
 		end
 	end

@@ -43,6 +43,7 @@
 --     食い違っている間は軍団の状態を札にも2行目にも出さない（再編を終えた後の「再編中」、部隊を失った後の古い再編先を出さない）
 --   - 部隊を進める間隔の終わりに全部を書き直すほか、軍団の状態を変える間隔の外の出来事（部隊を外す・陥落・上忍の撃破・
 --     窓口の GundanSonmoYobihei）の処理の中でもすぐ書き直す（次の間隔まで古い状態を残さない）
+-- - 拠点の補充に使う軍団の予備兵を hojuYobiheiOf で返す（#134 の補充のテンポの記録の場面。予備兵ありか尽きたか）
 -- - 窓口の DumpGundan・LogGundan・GundanSaikiNow・GundanSonmoYobihei（確認用）
 
 local HttpService = game:GetService("HttpService")
@@ -271,8 +272,27 @@ local function hojuOf(kyotenId: string, gun: Gun.Gun, butaiId: string, want: num
 	return moved
 end
 
--- 補充を求められて予備兵が 0 だった軍団 ID の集まり。KyotenService は補充の間隔（Kyoten 節の HojuInterval）ごとに求めるので、
--- 最後に求められてから間隔と進める間隔（TickInterval）を過ぎていなければ、まだ求めているとみなす
+-- 帳簿を使うステージに出撃しているか
+function GundanService.isActive(): boolean
+	return state ~= nil
+end
+
+-- 拠点 kyotenId の補充に使う軍団の予備兵（帳簿を使うステージだけ。#134 の補充のテンポの記録の場面）。補充を受ける部隊 butaiId が
+-- 帳簿にあればその部隊の軍団、無ければ拠点の軍 gun の守備の軍団（本陣は首領の軍団）。帳簿を使うのに軍団が無ければ
+-- （拠点を取った側）0、帳簿を使わないステージでは nil
+function GundanService.hojuYobiheiOf(kyotenId: string, gun: Gun.Gun, butaiId: string?): number?
+	local current = state
+	if not current then
+		return nil
+	end
+	local gundan = if butaiId then Gundan.ofButai(current, butaiId) else nil
+	gundan = gundan or Gundan.shubiOf(current, kyotenId, gun)
+	return if gundan then gundan.yobihei else 0
+end
+
+-- 補充を求められて予備兵が 0 だった軍団 ID の集まり。KyotenService は補充の間隔（Kyoten 節の HojuInterval。攻めている拠点の
+-- 補充（#134 の比べる設定の B）の間はもっと短い）ごとに求めるので、最後に求められてから HojuInterval と進める間隔
+-- （TickInterval）を過ぎていなければ、まだ求めているとみなす
 local function hojuMachiOf(now: number): { [string]: boolean }
 	local result: { [string]: boolean } = {}
 	local limit = Config.Kyoten.HojuInterval + Config.Kyoten.TickInterval

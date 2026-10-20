@@ -121,11 +121,12 @@ function Kyoten.shubiMax(honjin: boolean, params: Params?): number
 	return if honjin then p.Shubi.Honjin else p.Shubi.Kyoten
 end
 
--- 1回の補充で守備に足す兵数。今の守備の兵数 shubiHeisu が上限に届いていれば 0。上限は超えない
-function Kyoten.hojuHeisu(shubiHeisu: number, honjin: boolean, params: Params?): number
+-- 1回の補充で守備に足す兵数。今の守備の兵数 shubiHeisu が上限に届いていれば 0。上限は超えない。
+-- heisu は1回に足す兵数の上限（省くと HojuHeisu。攻めている拠点の補充の比べる設定が渡す。#134）
+function Kyoten.hojuHeisu(shubiHeisu: number, honjin: boolean, params: Params?, heisu: number?): number
 	local p = params or Config.Kyoten
 	local room = Kyoten.shubiMax(honjin, p) - math.max(shubiHeisu, 0)
-	return math.clamp(math.floor(room), 0, p.HojuHeisu)
+	return math.clamp(math.floor(room), 0, math.max(math.floor(heisu or p.HojuHeisu), 0))
 end
 
 -- 守備のいない拠点で dt 秒のあいだに減る耐久。守備の兵数 shubiHeisu が 1 以上か、

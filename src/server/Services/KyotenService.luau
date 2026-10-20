@@ -23,9 +23,17 @@
 --   補充を受けるのは、拠点の守備の部隊（配置で方針が防衛のその拠点から始まる部隊か、補充で作った部隊）。
 --   その部隊がいなくなっていたら、拠点の中心に守備の部隊（Shubi<拠点 ID>）を作る（守備の部隊がとどまる位置を
 --   ButaiService.setShubiIchi で差し替えていれば、その位置に作る。#134 の比較）。
---   生きていて範囲の外にいる（迎え撃ちに出ている）間は、戻るまで補充しない
+--   生きていて範囲の外にいる（迎え撃ちに出ている）間は、戻るまで補充しない。
+--   補充の間隔が来て守備が上限より少なかったら、足した兵数（帳簿の予備兵が無ければ 0）を hojuDone で知らせる
 -- - 守備のいない拠点は、攻める軍（相手の軍の部隊と、敵軍の拠点では出撃したプレイヤー）が範囲の中にいる間、
 --   時間に比例して耐久が減る。下忍の個体と窓口で出した敵は攻める軍に数えない（部隊のデータで数える）
+-- - 補充のテンポの比較（#134 の本人の補充テンポFB。判断は ReplicatedStorage.Shared.HojuTempo）。HojuTempoService が
+--   setTempoProvider で渡す設定を間隔ごとに引く（渡されていなければ Config.luau の HojuTempo 節の既定。どちらも切）
+--   - 攻めている拠点の補充（B）を使う間は、範囲の中に攻める軍がいる拠点だけ、補充の間隔と1回の兵数の上限を B の値にする
+--     （両軍の拠点。攻められていない拠点は A のまま。短い間隔に替わったときに前の間隔で数えた分が余っても続けて補充しない）
+--   - 守備のいない拠点の制圧の加速（C）を使う間は、守備のいない減りが起きる拠点のうち、範囲の中に拠点の軍の倒れていない
+--     上忍・首領（データの位置）がいない拠点だけ、1秒あたりの減りを C の値にする。加速で減った耐久は、記録の理由を
+--     MushubiKasoku に分ける（Mushubi と合わせて守備のいない拠点の減りの全部）
 -- - 孤立した拠点は守備を補充しない。孤立は HeitansenService が setKoritsuProvider で渡す関数で引く
 -- - 潜んでいる伏兵部隊（Butai.fukuhei）は、守備にも攻める軍にも数えず、制圧のときも敗走させない
 -- - 拠点を作り終えたら loaded で知らせる（HeitansenService が兵站線を求め始める）
@@ -65,7 +73,9 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local HojuTempo = require(ReplicatedStorage.Shared.HojuTempo)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
+local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
 local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
@@ -120,10 +130,14 @@ local koritsuProvider: ((id: string) -> (boolean, boolean))? = nil
 -- 補充と守備の部隊を作る量を決める関数と、陥落の後片付けの前に呼ぶ関数（軍団の帳簿を使う間だけ GundanService が渡す）
 local hojuProvider: HojuProvider? = nil
 local kanrakuHook: KanrakuHook? = nil
+-- 補充のテンポの比較の今の設定を返す関数（HojuTempoService が渡す。#134）
+local tempoProvider: (() -> HojuTempo.Settei)? = nil
 -- 拠点 ID から引く、補充を受ける守備の部隊の ID
 local hojuButai: { [string]: string } = {}
 -- 拠点 ID から引く、前に補充してからの秒数
 local hojuElapsed: { [string]: number } = {}
+-- 拠点 ID から引く、前の間隔で使った補充の種類（攻めている拠点の補充 B に替わったときに数え方を直す。#134）
+local hojuKind: { [string]: HojuTempo.HojuKind } = {}
 local folder: Folder
 local markerFolder: Folder? = nil
 -- 出撃したステージの区画のフォルダ（拠点の所属の色で塗る装飾を探す）。ロビーでは nil
@@ -138,13 +152,18 @@ KyotenService.taikyuChanged = taikyuChangedEvent.Event
 local seiatsuEvent = Instance.new("BindableEvent")
 -- 拠点が制圧されたときに、拠点 ID・制圧した軍・元の軍で発火する
 KyotenService.seiatsu = seiatsuEvent.Event
+local hojuDoneEvent = Instance.new("BindableEvent")
+-- 補充の間隔が来て守備が上限より少なかったときに、拠点 ID・補充を受けた部隊 ID（作ったときは作った部隊）・足した兵数
+-- （帳簿の予備兵が無ければ 0）・求めた兵数・補充の種類（A か B。HojuTempo.HojuKind）・守備の部隊を作ったか・
+-- 補充の前の守備の兵数・補充の前のその部隊の兵数で発火する（HojuTempoService の補充のテンポの記録が受ける）
+KyotenService.hojuDone = hojuDoneEvent.Event
 -- 耐久を書き換える前に呼ぶ関数（秘計の爆破罠が登録する）
 local taikyuListeners: { (id: string, before: number, after: number) -> () } = {}
 
 -- 耐久が減った理由（#134 の比べる記録）。Kotai は下忍の個体が倒れた位置で数えた撃破、Butai は部隊の位置で数えた兵数の減少
 -- （個体の出ていない遠い交戦・秘計と、ShiboIchi を切ったときの個体の撃破）、Madoguchi は窓口で出した部隊に属さない下忍の撃破、
--- Mushubi は守備のいない拠点の減少
-export type GenshoRiyu = "Kotai" | "Butai" | "Madoguchi" | "Mushubi"
+-- Mushubi は守備のいない拠点の減少、MushubiKasoku は守備のいない拠点の制圧の加速（C）の間の減少
+export type GenshoRiyu = "Kotai" | "Butai" | "Madoguchi" | "Mushubi" | "MushubiKasoku"
 
 -- 出撃ごとの、拠点1つの耐久の減りの記録
 type Kiroku = {
@@ -174,7 +193,7 @@ local function kirokuOf(id: string): Kiroku
 		return found
 	end
 	local created: Kiroku = {
-		gensho = { Kotai = 0, Butai = 0, Madoguchi = 0, Mushubi = 0 },
+		gensho = { Kotai = 0, Butai = 0, Madoguchi = 0, Mushubi = 0, MushubiKasoku = 0 },
 		kotaiNomi = 0,
 		butaiNomi = 0,
 		seiatsu = {},
@@ -300,6 +319,24 @@ end
 -- 陥落の後片付けの前に呼ぶ関数を登録する（nil で外す）
 function KyotenService.setKanrakuHook(hook: KanrakuHook?)
 	kanrakuHook = hook
+end
+
+-- 補充のテンポの比較（#134）の今の設定を返す関数を登録する（nil で外して、Config.luau の HojuTempo 節の既定に戻す）
+function KyotenService.setTempoProvider(provider: (() -> HojuTempo.Settei)?)
+	tempoProvider = provider
+end
+
+-- 補充のテンポの比較の今の設定。関数が失敗したら既定（失敗で補充と耐久の減少を止めない）
+local function tempoOf(): HojuTempo.Settei
+	local provider = tempoProvider
+	if provider then
+		local ok, result = pcall(provider)
+		if ok then
+			return result
+		end
+		warn(`KyotenService: 補充のテンポの比較の設定を引けなかった: {result}`)
+	end
+	return HojuTempo.defaultSettei()
 end
 
 -- 拠点が孤立しているか。関数が無ければ false
@@ -504,17 +541,21 @@ local function hojuAmountOf(entry: Entry, butaiId: string, want: number, create:
 	return result
 end
 
-local function hoju(entry: Entry)
-	local amount = Kyoten.hojuHeisu(shubiHeisuOf(entry), entry.state.honjin)
-	if amount <= 0 then
+-- heisu は1回に足す兵数の上限、kind は補充の種類（攻めている拠点の補充 B か、今の補充 A。#134）
+local function hoju(entry: Entry, heisu: number, kind: HojuTempo.HojuKind)
+	local shubiMae = shubiHeisuOf(entry)
+	local want = Kyoten.hojuHeisu(shubiMae, entry.state.honjin, nil, heisu)
+	if want <= 0 then
 		return
 	end
 	local target = hojuTargetOf(entry)
 	if target then
-		amount = hojuAmountOf(entry, target, amount, false)
+		local butaiMae = (ButaiService.get(target) :: Butai.Butai).heisu
+		local amount = hojuAmountOf(entry, target, want, false)
 		if amount > 0 then
 			ButaiService.changeHeisu(target, amount)
 		end
+		hojuDoneEvent:Fire(entry.state.id, target, math.max(amount, 0), want, kind, false, shubiMae, butaiMae)
 		return
 	end
 	local designated = hojuButai[entry.state.id]
@@ -527,8 +568,9 @@ local function hoju(entry: Entry)
 		suffix += 1
 		id = `Shubi{entry.state.id}{suffix}`
 	end
-	amount = hojuAmountOf(entry, id, amount, true)
+	local amount = hojuAmountOf(entry, id, want, true)
 	if amount <= 0 then
+		hojuDoneEvent:Fire(entry.state.id, id, 0, want, kind, false, shubiMae, 0)
 		return
 	end
 	local center = entry.cframe.Position
@@ -543,7 +585,29 @@ local function hoju(entry: Entry)
 	})
 	if created then
 		hojuButai[entry.state.id] = created.id
+		hojuDoneEvent:Fire(entry.state.id, created.id, amount, want, kind, true, shubiMae, 0)
 	end
+end
+
+-- 範囲の中にいる、拠点の軍の倒れていない上忍と首領の数（データの位置で見る。守備のいない拠点の制圧の加速の判断に使う）
+local function joninNakaOf(entry: Entry): number
+	local count = 0
+	for _, jonin in JoninService.list() do
+		if
+			jonin.gun == entry.state.gun
+			and not Jonin.isDefeated(jonin)
+			and contains(entry, jonin.position.x, jonin.position.z)
+		then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- 補充を受ける守備の部隊の ID（範囲の中にいる拠点の軍の部隊。いなければ nil）
+function KyotenService.hojuButaiOf(id: string): string?
+	local entry = find(id)
+	return if entry then hojuTargetOf(entry) else nil
 end
 
 -- 制圧した後の片付け。範囲の中にいた元の軍の部隊を敗走させて（消して）、補充をやり直し、
@@ -728,24 +792,33 @@ local function onJoninDefeated(id: string, attacker: Player?)
 	end
 end
 
--- 戦闘のフェーズの間、守備を補充し、守備のいない拠点の耐久を減らす
+-- 戦闘のフェーズの間、守備を補充し、守備のいない拠点の耐久を減らす。補充の間隔と兵数、守備のいない減りの速さは、
+-- 補充のテンポの比較の設定（#134。攻めている拠点の補充 B と、守備のいない拠点の制圧の加速 C）で決める
 local function tick(dt: number)
 	if StageService.getPhase() ~= "Battle" then
 		return
 	end
+	local settei = tempoOf()
 	for _, entry in table.clone(entries) do
 		local id = entry.state.id
-		-- 孤立した拠点は補充しない。兵站線がつながったら、そこから間隔を数え直す
-		local koritsu = koritsuOf(id)
-		local elapsed = if koritsu then 0 else (hojuElapsed[id] or 0) + dt
-		if elapsed >= Config.Kyoten.HojuInterval then
-			elapsed -= Config.Kyoten.HojuInterval
-			hoju(entry)
+		local kogeki = kogekiCountOf(entry)
+		local interval, heisu, kind = HojuTempo.hojuOf(kogeki > 0, settei)
+		-- 孤立した拠点は補充しない。兵站線がつながったら、そこから間隔を数え直す。
+		-- 攻められて短い間隔（B）に替わったら、前の間隔で数えた分を今の間隔までにする（HojuTempo.stepHoju）
+		local due, elapsed = false, 0
+		if not koritsuOf(id) then
+			due, elapsed = HojuTempo.stepHoju(hojuElapsed[id] or 0, dt, interval, kind ~= hojuKind[id])
+		end
+		hojuKind[id] = kind
+		if due then
+			hoju(entry, heisu, kind)
 		end
 		hojuElapsed[id] = elapsed
-		local amount = Kyoten.mushubiDamage(shubiHeisuOf(entry), kogekiCountOf(entry), dt)
+		local shubi = shubiHeisuOf(entry)
+		local joninNaka = if settei.kasoku and shubi <= 0 and kogeki > 0 then joninNakaOf(entry) else 0
+		local amount, kasoku = HojuTempo.mushubiDamage(shubi, kogeki, joninNaka, dt, settei)
 		if amount > 0 then
-			KyotenService.damage(id, amount, "Mushubi")
+			KyotenService.damage(id, amount, if kasoku then "MushubiKasoku" else "Mushubi")
 		end
 	end
 end
@@ -779,6 +852,7 @@ local function clear()
 	table.clear(entries)
 	table.clear(hojuButai)
 	table.clear(hojuElapsed)
+	table.clear(hojuKind)
 	haichi = nil
 	stageBan = false
 	stageKukaku = nil
@@ -848,6 +922,7 @@ local function describeGensho(record: Kiroku): { [string]: any }
 			Butai = round(record.gensho.Butai),
 			Madoguchi = round(record.gensho.Madoguchi),
 			Mushubi = round(record.gensho.Mushubi),
+			MushubiKasoku = round(record.gensho.MushubiKasoku),
 		},
 		kotaiNomi = record.kotaiNomi,
 		butaiNomi = record.butaiNomi,
@@ -864,6 +939,9 @@ end
 local function describe(entry: Entry): { [string]: any }
 	local state = entry.state
 	local center = entry.cframe.Position
+	local kogeki = kogekiCountOf(entry)
+	-- 今の設定で、この拠点を補充する間隔と種類（攻めている拠点の補充 B を使い、攻められていれば B。#134）
+	local interval, _, kind = HojuTempo.hojuOf(kogeki > 0, tempoOf())
 	return {
 		id = state.id,
 		honjin = state.honjin,
@@ -877,8 +955,9 @@ local function describe(entry: Entry): { [string]: any }
 		shubiHeisu = shubiHeisuOf(entry),
 		shubiMax = Kyoten.shubiMax(state.honjin),
 		hojuButai = hojuTargetOf(entry),
-		hojuIn = round(math.max(Config.Kyoten.HojuInterval - (hojuElapsed[state.id] or 0), 0)),
-		kogeki = kogekiCountOf(entry),
+		hojuIn = round(math.max(interval - (hojuElapsed[state.id] or 0), 0)),
+		hojuKind = kind,
+		kogeki = kogeki,
 		-- 拠点の軍から見て救援が要る拠点か（味方軍の拠点なら、中で倒した敵はプレイヤーの救援数に数える）
 		kyuen = needsKyuen(entry),
 		koritsu = (koritsuOf(state.id)),
@@ -908,7 +987,8 @@ local function registerDebugCommands()
 		"DumpGensho",
 		"",
 		"この出撃（決着の後は最後の出撃）の拠点ごとの耐久の減りの記録を JSON で返す。gensho は理由ごとの減った耐久"
-			.. "（Kotai 個体が倒れた位置・Butai 部隊の位置・Madoguchi 窓口で出した下忍・Mushubi 守備のいない拠点）、"
+			.. "（Kotai 個体が倒れた位置・Butai 部隊の位置・Madoguchi 窓口で出した下忍・Mushubi 守備のいない拠点・"
+			.. "MushubiKasoku 守備のいない拠点の制圧の加速の間。Mushubi と MushubiKasoku の和が守備のいない拠点の減りの全部）、"
 			.. "kotaiNomi・butaiNomi は倒れた位置だけ・部隊の位置だけでその拠点に数える撃破の兵数、seiatsu は制圧された時刻"
 			.. "（出撃からの秒）と制圧した軍（#134 の比べる確認用）",
 		function()
@@ -941,7 +1021,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpKyoten",
 		"",
-		"拠点の一覧（軍・耐久・範囲・守備の部隊・救援が要るか）を JSON で返す",
+		"拠点の一覧（軍・耐久・範囲・守備の部隊・次の補充までの秒 hojuIn と今の補充の種類 hojuKind（A か B）・救援が要るか）を"
+			.. " JSON で返す",
 		function()
 			local result = {}
 			for _, entry in entries do

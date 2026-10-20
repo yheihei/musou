@@ -65,7 +65,7 @@
 -- - プレイヤーが倒した体は、撃破数を足し、gekiha で種類・軍（倒れた体の軍）・倒れた位置・倒したプレイヤー・部隊 ID を知らせる
 -- - 部隊の下忍の個体が倒れたら（倒した人によらず）、kotaiDefeated で知らせる（GeninKotaiService が部隊の兵数を1減らす）
 -- - 交戦の損害の演出で倒した個体は、部隊の兵数を交戦の計算で減らし終えているので、撃破数・兵数・拠点の耐久・救援数に
---   数えない（gekiha でも kotaiDefeated でも知らせない）
+--   数えない（gekiha でも kotaiDefeated でも知らせない。倒れたことだけを zensenDefeated で知らせる）
 -- - 個体を消す（remove。部隊へ戻す）ときは、倒れたことにしない（撃破数・兵数・知らせは動かない）
 -- - 体は Humanoid の Dead の状態にしない（Dead になった Humanoid は、体力を戻しても生き返らないことがあり、使い回せない）。
 --   体力が 0 になったことを HealthChanged で受けて倒れたときの処理を1回だけ走らせ、Humanoid を自分で力を出さない状態
@@ -351,6 +351,11 @@ local kotaiDefeatedEvent = Instance.new("BindableEvent")
 -- 部隊の下忍の個体が倒れたときに、モデル・部隊 ID・軍・倒れた位置（Vector3）・とどめを刺したプレイヤー（いなければ nil）・
 -- 兵数の減少を拠点の耐久に数えないか（silent）で発火する。倒した人によらず発火する（GeninKotaiService が兵数を1減らす）
 EnemyService.kotaiDefeated = kotaiDefeatedEvent.Event
+
+local zensenDefeatedEvent = Instance.new("BindableEvent")
+-- 交戦の損害の演出で前線の個体が倒れたときに、モデル・部隊 ID・軍・倒れた位置（Vector3）で発火する（兵数は交戦の計算で
+-- 減らし終えているので、kotaiDefeated では知らせない。HojuTempoService の下忍待ちの記録が、近くの下忍が倒れたことに数える）
+EnemyService.zensenDefeated = zensenDefeatedEvent.Event
 
 local enemiesFolder: Folder
 -- プールの体を置くフォルダと位置（start で決める）
@@ -1266,6 +1271,8 @@ local function onEnemyDied(enemy: Enemy)
 	-- 兵数を交戦の計算で減らし終えているので知らせない（倒した人もいないので、上の撃破にも数えない）
 	if enemy.butai and not enemy.kosenSongai then
 		kotaiDefeatedEvent:Fire(enemy.model, enemy.butai, enemy.gun, position, living, enemy.lastHitSilent)
+	elseif enemy.butai then
+		zensenDefeatedEvent:Fire(enemy.model, enemy.butai, enemy.gun, position)
 	end
 
 	-- Humanoid を自分で力を出さない状態にして、その場に倒す（Dead の状態にしない体を、Dead のときと同じように倒す）。
