@@ -1480,6 +1480,7 @@ local SNAPSHOT = {
 	BattleStatus = {
 		TimeWarning = 300,
 		TimeDanger = 60,
+		ManMin = 100000,
 	},
 	Minimap = {
 		UpdateInterval = 0.25,

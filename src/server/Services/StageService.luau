@@ -38,6 +38,7 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
@@ -723,6 +724,30 @@ local function registerDebugCommands()
 			end
 			setDeadline(current, workspace:GetServerTimeNow() + seconds)
 			return `戦闘のフェーズの残り時間を {seconds} 秒にした`
+		end
+	)
+	-- 画面上部の両軍の総兵力と兵力差（#182・#119）を、帳簿（#181）の無い戦いでも確かめるための窓口。
+	-- 書くのは試験用の値で、帳簿の値ではない（帳簿が有効な戦闘では、次に帳簿が書くと帳簿の値に戻る）
+	DebugCommand.register(
+		"SetSoheiryoku",
+		"<味方軍の総兵力|off> <敵軍の総兵力>",
+		"画面上部の総兵力と兵力差の表示を確かめるために、workspace の Attribute（GundanShiken・SoheiryokuMikatagun・"
+			.. "SoheiryokuTekigun）へ試験用の値を書く（帳簿の値ではない。次の出撃にも残るので、終わったら off で消す）",
+		function(mikatagun, tekigun)
+			local names = BattleStatus.SOHEIRYOKU_ATTRIBUTES
+			if type(mikatagun) == "string" and string.lower(mikatagun) == "off" then
+				workspace:SetAttribute(BattleStatus.GUNDAN_SHIKEN_ATTRIBUTE, nil)
+				workspace:SetAttribute(names.Mikatagun, nil)
+				workspace:SetAttribute(names.Tekigun, nil)
+				return "総兵力の試験用の値を消した（帳簿の無い戦いの表示に戻る）"
+			end
+			local mikata = math.max(0, math.floor(DebugCommand.toNumber(mikatagun, "味方軍の総兵力")))
+			local teki = math.max(0, math.floor(DebugCommand.toNumber(tekigun, "敵軍の総兵力")))
+			workspace:SetAttribute(BattleStatus.GUNDAN_SHIKEN_ATTRIBUTE, true)
+			workspace:SetAttribute(names.Mikatagun, mikata)
+			workspace:SetAttribute(names.Tekigun, teki)
+			local sa = BattleStatus.saText(BattleStatus.saOf({ mikatagun = mikata, tekigun = teki }))
+			return `総兵力に試験用の値を書いた（味方軍 {mikata}・敵軍 {teki}・{sa}。帳簿の値ではない）`
 		end
 	)
 	DebugCommand.register(

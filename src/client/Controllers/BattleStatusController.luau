@@ -1,24 +1,35 @@
 --!strict
--- 画面上部の戦況の表示。中央に戦闘の残り時間とその下に兵力、左に味方軍・右に敵軍の軍全体の士気のゲージを出す。
+-- 画面上部の戦況の表示。#182 の共通の意匠（暗い半透明の帯・薄い金属の縁・斜めの切り込み。HudIsho）の横長の帯に、
+-- 中央の残り時間、両脇の両軍の総兵力（帳簿が有効な戦闘だけ）と軍全体の士気、中央近くの兵力差を出す。
 -- 士気は ReplicatedStorage.Shiki（ShikiService が作る Configuration）の Attribute の Mikatagun・Tekigun、
 -- 残り時間は workspace の Attribute の BattleDeadline（workspace:GetServerTimeNow の時刻）、
--- 兵力は workspace の Attribute の Heiryoku から読む。判断と文は ReplicatedStorage.Shared.BattleStatus にある。
+-- 兵力（パーティーの再出撃の残り回数）は workspace の Attribute の Heiryoku、
+-- 両軍の総兵力は workspace の Attribute の GundanShiken・SoheiryokuMikatagun・SoheiryokuTekigun（#181 の帳簿が有効な
+-- 戦闘の間だけサーバーが置く）から読む。判断と文と枠の中の並べ方は ReplicatedStorage.Shared.BattleStatus にある。
 -- ソロの初回死亡敗北が効いている出撃（workspace の Attribute の SoloShibo が true。#109）では、兵力を隠し、
 -- 同じ場所に「倒れたら敗北」（BattleStatus.SOLO_SHIBO_TEXT）を出す（旧の兵力と混ぜない）。
 --
 -- - 出すのは戦闘のフェーズの出撃メンバーだけ。ロビー・イベントシーン・リザルトのフェーズと、待機中の人には出さない
 -- - イベントシーンの再生中も隠す。EventSceneController の started・stopped を受け、フェーズと合わせて決める
 --   （HUD のように再生の終わりで出し直すと、終了のイベントシーンの後のリザルトで出てしまう）
+-- - 総兵力がある形（帳簿が有効な戦闘）: 1段目に「味方軍 {総兵力}」・残り時間・「{総兵力} 敵軍」を対置し、2段目の中央に
+--   「兵力差 +N／-N／0」、両脇に「士気」と細い士気のゲージ、3段目の中央に再出撃の兵力（「再出撃 残り N」。総兵力と
+--   取り違えないよう「兵力」と書かない）かソロの文。味方軍は明るい青、敵軍は赤の文字だが、名前の札でも書き分ける
+-- - 総兵力が無い形（帳簿の無い戦い。通常の伊賀1など）: 総兵力と兵力差は出さない（架空の値を入れない）。1段目に士気の
+--   太いゲージと残り時間、2段目に「味方軍の士気」「敵軍の士気」と、中央に兵力（「兵力 N」）かソロの文
 -- - 士気のゲージは中央の側を根元にして外へ伸ばし、値が変わったら長さを Tween で変える
 -- - 残り時間は、出している間は毎フレーム数え直す
 -- - 残り時間はしきい値（Config.luau の BattleStatus 節）以下で黄色、さらに下で赤にする。兵力0は赤で出す
 -- - 拠点の軍が変わったら（ReplicatedStorage.Kyoten の拠点ごとの Attribute の Gun）、戦況を出している間だけ、
 --   自分の軍（味方軍）が制圧したときは Seiatsu、自分の軍の拠点が陥落したときは Kanraku の効果音を本人に鳴らす
 --   （判断は ReplicatedStorage.Shared.Sounds の kyotenSceneFor）。出撃で拠点を作ったときと、途中で読み込んだときは鳴らさない
--- - タッチの配置（スマホの戦闘の操作ボタンを出している間）では、画面の大きさに合わせて縮める（Ui.fitTouchLayout）
--- - テストプレイでの確認用に、文は PlayerGui.BattleStatus.Panel の Remaining と Heiryoku（ソロの初回死亡敗北の間は
---   Visible が false で、代わりに SoloShibo の Visible が true）、
---   ゲージは Mikatagun と Tekigun の Gauge.Fill（Size の X の Scale が長さの割合）で読める
+-- - タッチの配置（スマホの戦闘の操作ボタンを出している間）では、画面の大きさに合わせて枠ごと縮める（Ui.fitTouchLayout）。
+--   縮めても文字が読める下限を下回らないよう、枠の中の文字の大きさと段の組み方を BattleStatus.haichiOf で決め直す
+--   （入らない段は下から省く。枠の大きさは変えないので、TouchLayout の配置と固定札の置き場所は変わらない）
+-- - テストプレイでの確認用に、文は PlayerGui.BattleStatus.Panel の Remaining・Sa・Heiryoku（ソロの初回死亡敗北の間は
+--   Visible が false で、代わりに SoloShibo の Visible が true）、総兵力は Mikatagun と Tekigun の Mei・Kazu、
+--   ゲージは Mikatagun と Tekigun の Gauge.Fill（Size の X の Scale が長さの割合）、士気の名前は Mikatagun と Tekigun の
+--   Title で読める。Panel の Attribute の Soheiryoku（総兵力がある形か）と Sa（兵力差の数）でも読める
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -31,6 +42,7 @@ local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -43,21 +55,16 @@ local SHIKI_STATE = "Shiki"
 local KYOTEN_FOLDER = "Kyoten"
 -- プレイヤーの軍。出撃メンバーはいつも味方軍
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
--- 画面の上端（Roblox のトップバーの下）からの余白と、枠の大きさ（ピクセル）
+-- 画面の上端（Roblox のトップバーの下）からの余白（ピクセル）。変えたら TouchLayout の BATTLE_STATUS_TOP も直す。
+-- 枠の大きさは BattleStatus.PANEL_WIDTH・PANEL_HEIGHT
 local TOP = 8
-local PANEL_WIDTH = 560
-local PANEL_HEIGHT = 68
--- 中央の列（残り時間と兵力）の幅。両脇の士気の欄は残りを半分ずつ使う
-local CENTER_WIDTH = 120
-local SIDE_WIDTH = (PANEL_WIDTH - CENTER_WIDTH) / 2
--- 士気の欄の内側の余白と、ゲージの高さ
-local SIDE_PADDING = 12
-local GAUGE_HEIGHT = 16
--- 1段目（残り時間とゲージ）と2段目（兵力と軍の名前）の位置と高さ
-local ROW1_Y = 4
-local ROW1_HEIGHT = 36
-local ROW2_Y = 42
-local ROW2_HEIGHT = 22
+-- 帯の地の透明度と、縁の線の透明度
+local OBI_TRANSPARENCY = 0.3
+local SEN_TRANSPARENCY = 0.35
+-- 残り時間の列の両脇の斜めの切り込み。傾き（度）、残り時間の列の端からの離れ（両脇の欄との間の半分）、段の高さから縮める長さ
+local KIRIKOMI_ROTATION = 12
+local KIRIKOMI_OFFSET = 5
+local KIRIKOMI_INSET = 8
 
 -- 士気のゲージの長さを変える時間
 local GAUGE_TWEEN = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -69,28 +76,61 @@ local EMPHASIS_COLORS: { [BattleStatus.Emphasis]: Color3 } = {
 	Danger = Ui.Color.HealthLow,
 }
 
+-- 軍ごとの明るい文字の色（名前の札・総兵力の数の下側・兵力差）。軍の色を白へ寄せて暗い帯の上で読めるようにする
+local LIGHT: { [Gun.Gun]: Color3 } = {
+	Mikatagun = Colors.Gun.Mikatagun:Lerp(Color3.new(1, 1, 1), 0.45),
+	Tekigun = Colors.Gun.Tekigun:Lerp(Color3.new(1, 1, 1), 0.45),
+}
+
 -- 軍ごとの欄。味方軍を左、敵軍を右に置く
-local SIDES: { [Gun.Gun]: { left: boolean, title: string } } = {
-	Mikatagun = { left = true, title = "味方軍の士気" },
-	Tekigun = { left = false, title = "敵軍の士気" },
+local LEFT: { [Gun.Gun]: boolean } = {
+	Mikatagun = true,
+	Tekigun = false,
+}
+
+-- 軍1つぶんの欄の部品
+type Side = {
+	frame: Frame,
+	-- 総兵力の名前の札と数
+	mei: TextLabel,
+	kazu: TextLabel,
+	-- 士気のゲージの枠と中身、士気の名前
+	gauge: Frame,
+	fill: Frame,
+	title: TextLabel,
 }
 
 type Gui = {
 	screen: ScreenGui,
+	panel: Frame,
 	remaining: TextLabel,
+	sa: TextLabel,
 	heiryoku: TextLabel,
 	-- ソロの初回死亡敗北が効いている出撃で、兵力の代わりに出す文
 	soloShibo: TextLabel,
-	-- 軍ごとの士気のゲージの中身
-	fills: { [Gun.Gun]: Frame },
+	sides: { [Gun.Gun]: Side },
+	-- 残り時間の列の両脇の斜めの切り込み
+	kirikomi: { Frame },
 }
 
--- 軍1つぶんの士気の欄。上の段にゲージ、下の段に軍の名前を置く。欄の Frame とゲージの中身（Fill）を返す
-local function side(gun: Gun.Gun): (Frame, Frame)
-	local layout = SIDES[gun]
+-- 欄の文字1つ。位置と大きさと文字の大きさは並べ方（BattleStatus.haichiOf）で決める
+local function sideText(name: string, left: boolean): TextLabel
+	return Ui.text({
+		Name = name,
+		Font = Ui.Font.Bold,
+		TextSize = Ui.TextSize.Small,
+		TextXAlignment = if left then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		Text = "",
+		Visible = false,
+	})
+end
+
+-- 軍1つぶんの欄。枠と同じ大きさの透明な Frame に、名前の札・数・ゲージ・士気の名前を置く（位置は枠の座標）
+local function side(gun: Gun.Gun): Side
+	local left = LEFT[gun]
 	-- ゲージの根元。左の欄は右端（中央の側）、右の欄は左端
-	local root = if layout.left then 1 else 0
-	local outer = 1 - root
+	local root = if left then 1 else 0
 	local fill: Frame = Ui.create("Frame", {
 		Name = "Fill",
 		AnchorPoint = Vector2.new(root, 0),
@@ -98,104 +138,207 @@ local function side(gun: Gun.Gun): (Frame, Frame)
 		Size = UDim2.fromScale(0, 1),
 		BackgroundColor3 = Colors.Gun[gun],
 		BorderSizePixel = 0,
-	}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, 4) }) })
-	local gauge = Ui.create("Frame", {
-		Name = "Gauge",
-		Position = UDim2.fromOffset(SIDE_PADDING, ROW1_Y + (ROW1_HEIGHT - GAUGE_HEIGHT) / 2),
-		Size = UDim2.new(1, -SIDE_PADDING * 2, 0, GAUGE_HEIGHT),
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.4,
-		BorderSizePixel = 0,
 	}, {
-		Ui.create("UICorner", { CornerRadius = UDim.new(0, 4) }),
-		Ui.create("UIStroke", { Color = Ui.Color.Accent, Thickness = 1 }),
+		Ui.create("UICorner", { CornerRadius = UDim.new(0, 3) }),
+		-- 上を明るく、金属の帯のように見せる
+		Ui.create("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(LIGHT[gun], Colors.Gun[gun]),
+		}),
+	})
+	local gauge: Frame = Ui.create("Frame", {
+		Name = "Gauge",
+		BackgroundColor3 = HudIsho.Color.Sumi,
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+		Visible = false,
+	}, {
+		Ui.create("UICorner", { CornerRadius = UDim.new(0, 3) }),
+		HudIsho.fuchi(1, 0.45),
 		fill,
 	})
-	local title = Ui.text({
-		Name = "Title",
-		Position = UDim2.fromOffset(SIDE_PADDING, ROW2_Y),
-		Size = UDim2.new(1, -SIDE_PADDING * 2, 0, ROW2_HEIGHT),
-		Font = Ui.Font.Bold,
-		TextSize = Ui.TextSize.Small,
-		TextColor3 = Colors.Gun[gun]:Lerp(Color3.new(1, 1, 1), 0.45),
-		TextStrokeTransparency = 0.5,
-		TextXAlignment = if layout.left then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right,
-		Text = layout.title,
-	})
+	-- 名前の札（「味方軍」「敵軍」）は外側の端に、総兵力の数は中央の側に寄せる
+	local mei = sideText("Mei", left)
+	mei.TextColor3 = LIGHT[gun]
+	HudIsho.rinkaku(mei, 1.5)
+	local kazu = sideText("Kazu", not left)
+	kazu.Font = Ui.Font.Heavy
+	HudIsho.kinMoji(kazu, 2, LIGHT[gun])
+	-- 士気の名前（「士気」「味方軍の士気」）
+	local title = sideText("Title", left)
+	title.TextColor3 = LIGHT[gun]
+	HudIsho.rinkaku(title, 1.5)
 	local frame: Frame = Ui.create("Frame", {
 		Name = gun,
-		AnchorPoint = Vector2.new(outer, 0),
-		Position = UDim2.fromScale(outer, 0),
-		Size = UDim2.new(0, SIDE_WIDTH, 1, 0),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-	}, { gauge, title })
-	return frame, fill
+	}, { gauge, mei, kazu, title })
+	return { frame = frame, mei = mei, kazu = kazu, gauge = gauge, fill = fill, title = title }
+end
+
+-- 中央の列の文字1つ
+local function centerText(name: string, font: Enum.Font): TextLabel
+	local label = Ui.text({
+		Name = name,
+		Font = font,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		Text = "",
+	})
+	HudIsho.rinkaku(label, 1.5)
+	return label
+end
+
+-- 帯の上下の縁の細い線。両端へ薄れる
+local function sen(name: string, y: number): Frame
+	return Ui.create("Frame", {
+		Name = name,
+		Position = UDim2.fromOffset(0, y),
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = HudIsho.Color.Kinzoku,
+		BackgroundTransparency = SEN_TRANSPARENCY,
+		BorderSizePixel = 0,
+	}, {
+		Ui.create("UIGradient", {
+			Transparency = HudIsho.sequence({ { 0, 1 }, { 0.22, 0.2 }, { 0.78, 0.2 }, { 1, 1 } }),
+		}),
+	})
 end
 
 local function buildGui(): Gui
-	local remaining = Ui.text({
-		Name = "Remaining",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, ROW1_Y),
-		Size = UDim2.fromOffset(CENTER_WIDTH, ROW1_HEIGHT),
-		Font = Ui.Font.Heavy,
-		TextSize = Ui.TextSize.Title,
-		TextStrokeTransparency = 0.3,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = BattleStatus.NO_REMAINING,
-	})
-	local heiryoku = Ui.text({
-		Name = "Heiryoku",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, ROW2_Y),
-		Size = UDim2.fromOffset(CENTER_WIDTH, ROW2_HEIGHT),
-		Font = Ui.Font.Bold,
-		TextStrokeTransparency = 0.4,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = BattleStatus.heiryokuText(nil),
-	})
-	local soloShibo = Ui.text({
-		Name = "SoloShibo",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, ROW2_Y),
-		Size = UDim2.fromOffset(CENTER_WIDTH, ROW2_HEIGHT),
-		Font = Ui.Font.Bold,
-		TextStrokeTransparency = 0.4,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = BattleStatus.SOLO_SHIBO_TEXT,
-		Visible = false,
-	})
+	local remaining = centerText("Remaining", Ui.Font.Heavy)
+	remaining.Text = BattleStatus.NO_REMAINING
+	local sa = centerText("Sa", Ui.Font.Bold)
+	sa.Visible = false
+	local heiryoku = centerText("Heiryoku", Ui.Font.Bold)
+	heiryoku.Text = BattleStatus.heiryokuText(nil)
+	local soloShibo = centerText("SoloShibo", Ui.Font.Bold)
+	soloShibo.Text = BattleStatus.SOLO_SHIBO_TEXT
+	soloShibo.Visible = false
+	local kirikomi: { Frame } = {}
+	for index = 1, 2 do
+		table.insert(
+			kirikomi,
+			HudIsho.kirikomi(
+				{ Name = `Kirikomi{index}`, Size = UDim2.fromOffset(2, BattleStatus.PANEL_HEIGHT - 20) },
+				HudIsho.Color.Kinzoku,
+				KIRIKOMI_ROTATION,
+				"None"
+			)
+		)
+	end
 	local children: { Instance } = {
-		Ui.create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+		-- 暗い半透明の帯。真ん中を濃く、両端へ薄れる
+		HudIsho.obi({
+			Name = "ObiLeft",
+			Size = UDim2.fromScale(0.5, 1),
+		}, OBI_TRANSPARENCY, "Left"),
+		HudIsho.obi({
+			Name = "ObiRight",
+			Position = UDim2.fromScale(0.5, 0),
+			Size = UDim2.fromScale(0.5, 1),
+		}, OBI_TRANSPARENCY, "Right"),
+		sen("SenUe", 0),
+		sen("SenShita", BattleStatus.PANEL_HEIGHT - 1),
 		remaining,
+		sa,
 		heiryoku,
 		soloShibo,
 	}
-	local fills: { [Gun.Gun]: Frame } = {}
-	for _, gun in Gun.list do
-		local frame, fill = side(gun)
-		fills[gun] = fill
-		table.insert(children, frame)
+	for _, line in kirikomi do
+		line.BackgroundTransparency = 0.5
+		table.insert(children, line)
 	end
-	local panel = Ui.create("Frame", {
+	local sides: { [Gun.Gun]: Side } = {}
+	for _, gun in Gun.list do
+		local view = side(gun)
+		sides[gun] = view
+		table.insert(children, view.frame)
+	end
+	local panel: Frame = Ui.create("Frame", {
 		Name = "Panel",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, TOP),
-		Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT),
-		BackgroundColor3 = Ui.Color.Panel,
-		BackgroundTransparency = 0.35,
+		Size = UDim2.fromOffset(BattleStatus.PANEL_WIDTH, BattleStatus.PANEL_HEIGHT),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 	}, children)
 	local screen = Ui.screenGui("BattleStatus", Ui.Layer.BattleStatus, { panel })
 	screen.Enabled = false
 	Ui.fitTouchLayout(panel)
-	return { screen = screen, remaining = remaining, heiryoku = heiryoku, soloShibo = soloShibo, fills = fills }
+	return {
+		screen = screen,
+		panel = panel,
+		remaining = remaining,
+		sa = sa,
+		heiryoku = heiryoku,
+		soloShibo = soloShibo,
+		sides = sides,
+		kirikomi = kirikomi,
+	}
+end
+
+-- 並べ方の項目1つを部品に当てる。文字の部品には文字の大きさ（と、選んだ書き方の文）も当てる。
+-- shown が false なら、並べ方で出す項目でも隠す（ソロの文と兵力の切り替え）
+local function place(object: GuiObject, item: BattleStatus.Koumoku, shown: boolean?)
+	object.Position = UDim2.fromOffset(item.x, item.y)
+	object.Size = UDim2.fromOffset(item.width, item.height)
+	object.Visible = item.visible and shown ~= false
+	if object:IsA("TextLabel") then
+		local label = object :: TextLabel
+		if item.textSize > 0 then
+			label.TextSize = item.textSize
+		end
+		local text = item.text
+		if text then
+			label.Text = text
+		end
+	end
 end
 
 function BattleStatusController.start()
 	local gui = buildGui()
 	-- 最後に書いた残り時間の文。変わったときだけ書き直す
 	local shownRemaining = ""
+	-- 今の両軍の総兵力（帳簿の無い戦いでは nil）と、ソロの初回死亡敗北が効いているか、中央の下の文
+	local soheiryoku: BattleStatus.Soheiryoku? = nil
+	local soloShibo = false
+	local subText = BattleStatus.heiryokuText(nil)
+
+	-- 枠の中の並べ方を、今の倍率・文・総兵力で決め直して当てる
+	local function relayout()
+		local layout = Ui.touchLayout()
+		local haichi = BattleStatus.haichiOf({
+			scale = if layout.active then layout.scale else 1,
+			remaining = shownRemaining,
+			sub = subText,
+			soheiryoku = soheiryoku,
+		})
+		place(gui.remaining, haichi.remaining)
+		place(gui.sa, haichi.sa)
+		place(gui.heiryoku, haichi.sub, not soloShibo)
+		place(gui.soloShibo, haichi.sub, soloShibo)
+		for gun, view in gui.sides do
+			local left = gun == "Mikatagun"
+			place(view.mei, if left then haichi.mikatagunMei else haichi.tekigunMei)
+			place(view.kazu, if left then haichi.mikatagunKazu else haichi.tekigunKazu)
+			place(view.gauge, if left then haichi.mikatagunGauge else haichi.tekigunGauge)
+			place(view.title, if left then haichi.mikatagunShiki else haichi.tekigunShiki)
+		end
+		-- 斜めの切り込みは、残り時間の列の両脇（両脇の欄との間）に、残り時間の段の高さだけ置く
+		local remaining = haichi.remaining
+		local middle = remaining.y + remaining.height / 2
+		local length = math.max(remaining.height - KIRIKOMI_INSET, KIRIKOMI_INSET)
+		for index, line in gui.kirikomi do
+			local x = if index == 1
+				then remaining.x - KIRIKOMI_OFFSET
+				else remaining.x + remaining.width + KIRIKOMI_OFFSET
+			line.Position = UDim2.fromOffset(x, middle)
+			line.Size = UDim2.fromOffset(2, length)
+			line.Visible = remaining.visible
+		end
+		gui.panel:SetAttribute("Soheiryoku", haichi.soheiryoku)
+	end
 
 	local function refreshRemaining()
 		local deadline = workspace:GetAttribute(StagePhase.DEADLINE_ATTRIBUTE)
@@ -204,29 +347,58 @@ function BattleStatusController.start()
 		if text == shownRemaining then
 			return
 		end
+		-- 桁が変わったときだけ並べ直す（並べ方は "99:59" より長い文でだけ変わる）
+		local relayoutNeeded = #text ~= #shownRemaining
 		shownRemaining = text
 		gui.remaining.Text = text
 		gui.remaining.TextColor3 = EMPHASIS_COLORS[BattleStatus.remainingEmphasis(seconds)]
+		if relayoutNeeded then
+			relayout()
+		end
 	end
 
 	local function refreshHeiryoku()
 		-- ソロの初回死亡敗北が効いている出撃では、兵力（再出撃の残り回数）の代わりに文を出す
-		local shows = BattleStatus.showsHeiryoku(workspace:GetAttribute(Saishutsugeki.SOLO_SHIBO_ATTRIBUTE) == true)
-		gui.heiryoku.Visible = shows
-		gui.soloShibo.Visible = not shows
+		soloShibo = not BattleStatus.showsHeiryoku(workspace:GetAttribute(Saishutsugeki.SOLO_SHIBO_ATTRIBUTE) == true)
 		local value = workspace:GetAttribute(Saishutsugeki.HEIRYOKU_ATTRIBUTE)
 		local heiryoku = if type(value) == "number" then value else nil
 		local emphasis = BattleStatus.heiryokuEmphasis(heiryoku)
-		gui.heiryoku.Text = BattleStatus.heiryokuText(heiryoku)
+		-- 総兵力を出している間は「兵力」と書かず「再出撃 残り N」と書く（総兵力と取り違えさせない）
+		gui.heiryoku.Text = BattleStatus.heiryokuLabelText(heiryoku, soheiryoku ~= nil)
 		gui.heiryoku.TextColor3 = EMPHASIS_COLORS[emphasis]
 		gui.heiryoku.Font = if emphasis == "None" then Ui.Font.Bold else Ui.Font.Heavy
+		subText = if soloShibo then BattleStatus.SOLO_SHIBO_TEXT else gui.heiryoku.Text
+		relayout()
+	end
+
+	-- 両軍の総兵力と兵力差。帳簿の無い戦いでは総兵力も兵力差も出さない
+	local function refreshSoheiryoku()
+		soheiryoku = BattleStatus.soheiryokuOf(
+			workspace:GetAttribute(BattleStatus.GUNDAN_SHIKEN_ATTRIBUTE),
+			workspace:GetAttribute(BattleStatus.SOHEIRYOKU_ATTRIBUTES.Mikatagun),
+			workspace:GetAttribute(BattleStatus.SOHEIRYOKU_ATTRIBUTES.Tekigun)
+		)
+		local current = soheiryoku
+		if current then
+			gui.sides.Mikatagun.kazu.Text = BattleStatus.kazuText(current.mikatagun)
+			gui.sides.Tekigun.kazu.Text = BattleStatus.kazuText(current.tekigun)
+			local sa = BattleStatus.saOf(current)
+			local muki = BattleStatus.saMukiOf(sa)
+			gui.sa.Text = BattleStatus.saText(sa)
+			gui.sa.TextColor3 = if muki == "None" then Ui.Color.Text else LIGHT[muki :: Gun.Gun]
+			gui.panel:SetAttribute("Sa", sa)
+		else
+			gui.panel:SetAttribute("Sa", nil)
+		end
+		-- 再出撃の兵力の書き方（「兵力」か「再出撃 残り」）も変わるので、書き直してから並べ直す
+		refreshHeiryoku()
 	end
 
 	-- 軍全体の士気をゲージの長さにする。animate なら Tween で変える
 	local function refreshShiki(shikiState: Instance, gun: Gun.Gun, animate: boolean)
 		local value = shikiState:GetAttribute(gun)
 		local size = UDim2.fromScale(BattleStatus.shikiRatio(if type(value) == "number" then value else nil), 1)
-		local fill = gui.fills[gun]
+		local fill = gui.sides[gun].fill
 		if animate then
 			TweenService:Create(fill, GAUGE_TWEEN, { Size = size }):Play()
 		else
@@ -255,6 +427,13 @@ function BattleStatusController.start()
 	EventSceneController.stopped:Connect(refreshVisible)
 	workspace:GetAttributeChangedSignal(Saishutsugeki.HEIRYOKU_ATTRIBUTE):Connect(refreshHeiryoku)
 	workspace:GetAttributeChangedSignal(Saishutsugeki.SOLO_SHIBO_ATTRIBUTE):Connect(refreshHeiryoku)
+	workspace:GetAttributeChangedSignal(BattleStatus.GUNDAN_SHIKEN_ATTRIBUTE):Connect(refreshSoheiryoku)
+	for _, attribute in BattleStatus.SOHEIRYOKU_ATTRIBUTES do
+		workspace:GetAttributeChangedSignal(attribute):Connect(refreshSoheiryoku)
+	end
+	Ui.onTouchLayoutChanged(function()
+		relayout()
+	end)
 	RunService.Heartbeat:Connect(function()
 		if gui.screen.Enabled then
 			refreshRemaining()
@@ -292,7 +471,7 @@ function BattleStatusController.start()
 			watchKyoten(kyoten)
 		end
 	end)
-	refreshHeiryoku()
+	refreshSoheiryoku()
 	refreshVisible()
 end
 

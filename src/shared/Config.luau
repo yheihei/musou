@@ -615,6 +615,7 @@ export type BgmSection = {
 export type BattleStatusSection = {
 	TimeWarning: number,
 	TimeDanger: number,
+	ManMin: number,
 }
 
 export type MinimapSection = {
@@ -2489,6 +2490,10 @@ local Config: Config = {
 	BattleStatus = {
 		TimeWarning = 300, -- 戦闘の残り時間がこの秒数以下になったら、残り時間を黄色で出す
 		TimeDanger = 60, -- 戦闘の残り時間がこの秒数以下になったら、残り時間を赤で出す
+		-- 総兵力と兵力差（#182・#119。帳簿の #181 が有効な戦闘だけ）を、この値以上なら「{N}万」と万の位で丸めて書く。
+		-- 仮の値。今の帳簿の試作の総兵力は数百から数千なので、5 桁（99999）までは丸めずに書き、6 桁で上部の欄の幅に
+		-- 入らなくなる前に丸める
+		ManMin = 100000,
 	},
 
 	-- ミニマップ。描き方の計算と見ている味方部隊の選び方は Minimap.luau、部隊の状態と苦戦の判断は ButaiJotai.luau にある
