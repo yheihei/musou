@@ -1244,3 +1244,72 @@ test(
 		expectKensaOk(state)
 	end
 )
+
+test(
+	"伊賀1・軍団の帳簿で、試験の上忍1の軍団が損耗→帰還→再編→撃破→再起→再編→退場と進み、総兵力は損耗でだけ減る",
+	function()
+		local state = Gundan.forStage("Iga1Gundan", PARAMS) :: Gundan.State
+		local gundan = getOf(state, "Teki1")
+		local tekigun = function()
+			return Gundan.soheiryokuOf(state, "Tekigun")
+		end
+		-- 損耗（交戦で 20 減る）
+		expect(Gundan.douki(state, "Teki1", 10)).toBe(20)
+		expect(tekigun()).toBe(550)
+		-- 部隊喪失で帰還
+		expect(Gundan.douki(state, "Teki1", 0)).toBe(10)
+		expect(Gundan.removeButai(state, "Teki1", "Haiso")).toBe(0)
+		expect(gundan.jotai).toBe("Kikan")
+		expect(tekigun()).toBe(540)
+		-- 合流先（再編先）に実際に着いてから再編
+		expect(Gundan.setSaihensaki(state, "Teki1", "Fumoto")).toBe("Kikan")
+		expect(Gundan.tochaku(state, "Teki1", 10)).toBe("Saihen")
+		local now = 10
+		local created: { string } = {}
+		while gundan.jotai == "Saihen" do
+			local move = Gundan.saihenStep(state, "Teki1", now, true, PARAMS)
+			if move and move.created then
+				table.insert(created, move.butai)
+			end
+			now += PARAMS.SaihenInterval
+		end
+		expect(created).toEqual({ "Teki1" })
+		expect(gundan.jotai).toBe("Kenzai")
+		expect(gundan.heisu.Teki1).toBe(30)
+		expect(gundan.yobihei).toBe(30)
+		-- 再編では総兵力は変わらない
+		expect(tekigun()).toBe(540)
+		-- 撃破で再起待ち（旧部隊 30 は上忍なしで残る）
+		local jotai, counted = Gundan.gekiha(state, "Teki1", 100)
+		expect(jotai).toBe("Saikimachi")
+		expect(counted).toBe(true)
+		-- 再起で予備兵から 10 の損耗
+		expect(Gundan.saiki(state, "Teki1", "Fumoto", 145, nil, PARAMS)).toBe(0.5)
+		expect(tekigun()).toBe(530)
+		-- 再編は旧部隊と別の部隊で、予備兵の 20 が尽きたところで健在に戻る
+		now = 145
+		while gundan.jotai == "Saihen" do
+			local move = Gundan.saihenStep(state, "Teki1", now, true, PARAMS)
+			if move and move.created then
+				table.insert(created, move.butai)
+			end
+			now += PARAMS.SaihenInterval
+		end
+		expect(created).toEqual({ "Teki1", "Teki1Saihen1" })
+		expect(gundan.jotai).toBe("Kenzai")
+		expect(gundan.heisu).toEqual({ Teki1 = 30, Teki1Saihen1 = 20 })
+		expect(gundan.yobihei).toBe(0)
+		expect(tekigun()).toBe(530)
+		-- 両方の部隊が尽き、上忍が倒れたら退場
+		expect(Gundan.douki(state, "Teki1", 0)).toBe(30)
+		expect(Gundan.removeButai(state, "Teki1", "Haiso")).toBe(0)
+		expect(Gundan.douki(state, "Teki1Saihen1", 0)).toBe(20)
+		expect(Gundan.removeButai(state, "Teki1Saihen1", "Haiso")).toBe(0)
+		expect(gundan.jotai).toBe("Kikan")
+		expect(Gundan.gekiha(state, "Teki1", 300)).toBe("Taijo")
+		expect(tekigun()).toBe(480)
+		expect(gundan.sonmo).toEqual({ Sento = 80, Haiso = 0, Kanraku = 0, Saiki = 10 })
+		expect(Gundan.sonmoOf(gundan)).toBe(90)
+		expectKensaOk(state)
+	end
+)

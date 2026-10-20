@@ -318,6 +318,11 @@ local function stepJonin(current: Gundan.State, gundan: Gundan.Gundan, now: numb
 		stepSaiki(current, gundan, jonin, now)
 		return
 	end
+	local led = gundan.butai
+	if (jotai == "Kikan" or jotai == "KikanFuno") and led then
+		-- 再編中に再編先を失い、率いる部隊があるまま帰還に戻った。再編先にとどめていた部隊を方針に戻す
+		HoshinService.release(led)
+	end
 	if JoninService.isStranded(joninId) then
 		-- #102 の合流の判断の合流先を再編先にする
 		local decision = HoshinService.joninDecisionOf(joninId)
@@ -330,17 +335,17 @@ local function stepJonin(current: Gundan.State, gundan: Gundan.Gundan, now: numb
 				Gundan.setSaihensaki(current, gundan.id, nil, "Kiken")
 			end
 		end
-		-- 実際に歩いて再編先の中に着いたときだけ着いたことにする
+		-- 実際に歩いて再編先の中に着いたとき（道筋を歩き終えて、上忍の位置が再編先の範囲の中にある）だけ着いたことにする。
+		-- 部隊を失ったときにもう再編先の中にいた上忍は、歩かずに着いている
 		local saki = gundan.saihensaki
 		if
 			gundan.jotai == "Kikan"
 			and saki
 			and JoninService.kikanKyotenOf(joninId) == nil
-			and JoninService.kyotenOf(joninId) == saki
 			and KyotenService.contains(saki, jonin.position)
 		then
-			local next = Gundan.tochaku(current, gundan.id, now)
-			log(`上忍 {joninId} が再編先 {saki} に着いた（{next or "?"}）`)
+			local arrived = Gundan.tochaku(current, gundan.id, now)
+			log(`上忍 {joninId} が再編先 {saki} に着いた（{arrived or "?"}）`)
 		end
 	end
 	if gundan.jotai == "Saihen" or gundan.jotai == "Bobi" then
