@@ -36,6 +36,7 @@ local failureMessages: { [Hikei.UseFailure]: string } = {
 	NoTarget = "近くに対象がありません",
 	AlreadyActive = "すでに効果が出ています",
 	LowTaikyu = "拠点の耐久が減りすぎています",
+	NoYobihei = "予備兵がいません",
 }
 
 HikeiNotice.failureMessages = failureMessages

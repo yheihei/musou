@@ -265,7 +265,7 @@ test("失敗の理由の一覧は重ならない", function()
 		expect(seen[failure]).toBe(nil)
 		seen[failure] = true
 	end
-	expect(#Hikei.useFailures).toBe(8)
+	expect(#Hikei.useFailures).toBe(9)
 end)
 
 local function request(hikei: string, target: string, now: number): Hikei.EffectRequest

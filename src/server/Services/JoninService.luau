@@ -42,6 +42,9 @@
 --   挑発で誘い出されている間は Chohatsu、その場で待つ間は Taiki）・理由（Riyu。Hoshin.luau の JoninRiyu のコード）・
 --   合流先の拠点の名前（Ikisaki。歩いている間と防備している間）を複製する（#119 の ButaiJotai.joninShosaiOf が読む）。
 --   部隊を率いる上忍・首領・倒れた上忍には付けない
+-- - 軍団の帳簿を使う試験用ステージ（#181）では、GundanService が倒れた上忍を再起先の拠点に戻し（saiki。体力は上限に
+--   割合を掛けた値で、部隊を失った上忍としてその拠点にとどまる）、再編で作った部隊を率いさせる（setButai）。
+--   再起は撃破に数えない（defeated は体力が 0 になったときだけ出す）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -474,6 +477,47 @@ function JoninService.setKikanRiyu(id: string, riyu: string?, ikisaki: string?)
 	kikanRiyuOf[id] = riyu
 	kikanIkisakiOf[id] = ikisaki
 	publish(jonin)
+end
+
+-- 倒れた上忍を、拠点 kyotenId の位置 position に、体力の上限に rate を掛けた体力で戻す（軍団の帳簿の再起。#181）。
+-- 部隊は率いず、部隊を失った上忍としてその拠点にとどまる（次の判断で合流先を選ぶ）。撃破と体力の知らせは出さない。
+-- 倒れていない上忍か、首領か、いなければ false
+function JoninService.saiki(id: string, kyotenId: string, position: Jonin.Point, rate: number): boolean
+	local jonin = find(id)
+	if not jonin or jonin.shuryo or not Jonin.isDefeated(jonin) then
+		return false
+	end
+	Jonin.setHealth(jonin, math.max(jonin.stats.MaxHealth * rate, 1))
+	jonin.butai = nil
+	jonin.position = { x = position.x, z = position.z }
+	poisonOf[id] = nil
+	overrideOf[id] = nil
+	returningOf[id] = nil
+	kikanOf[id] = nil
+	strandedAt[id] = { x = position.x, z = position.z }
+	joninKyotenOf[id] = kyotenId
+	kikanRiyuOf[id] = nil
+	kikanIkisakiOf[id] = nil
+	publish(jonin)
+	return true
+end
+
+-- 部隊を失った上忍（再起した上忍を含む）に、部隊 butaiId を率いさせる（軍団の帳簿の再編で作った部隊。#181）。
+-- 倒れているか、首領か、部隊がいなければ false
+function JoninService.setButai(id: string, butaiId: string): boolean
+	local jonin = find(id)
+	if not jonin or jonin.shuryo or Jonin.isDefeated(jonin) or not ButaiService.get(butaiId) then
+		return false
+	end
+	jonin.butai = butaiId
+	returningOf[id] = nil
+	kikanOf[id] = nil
+	strandedAt[id] = nil
+	joninKyotenOf[id] = nil
+	kikanRiyuOf[id] = nil
+	kikanIkisakiOf[id] = nil
+	publish(jonin)
+	return true
 end
 
 -- 秘計 hikeiId の効果の補正を足すか（modifiers を渡す）、外す（nil を渡す）。いなければ false

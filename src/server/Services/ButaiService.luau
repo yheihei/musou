@@ -40,6 +40,8 @@
 --   判断が目指す拠点の名前を Attribute の Mokuhyo で複製する（再接続・撤退・突破の行き先など。次に向かう拠点の Ikisaki と別）
 -- - 撤退する部隊は、ridatsu で交戦と順番待ちから離れる（#102）。離れた相手とは RidatsuTime の間、交戦を始めず、
 --   手前で待つ理由にもしない（Kosen.match の apart）。ほかの相手（帰り道を塞ぐ相手）とはふだんどおり交戦する
+-- - 部隊を外す前に、setRemoveHook で登録した関数を、外す前の部隊と外し方（伏兵の期限は Henkyaku、ほかは Haiso）で呼ぶ
+--   （軍団の帳簿を使う試験用ステージの間だけ GundanService が登録する。#181。登録していなければ今までどおり）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -91,6 +93,12 @@ type KosenState = {
 -- 交戦の損害を受ける関数。部隊 ID・軍・減った兵数・交戦の相手の部隊 ID を受け取る
 export type KosenLostListener = (id: string, gun: Gun.Gun, loss: number, aite: string) -> ()
 
+-- 部隊を外すときの残りの扱い。敗走（Haiso。兵数 0・陥落・窓口）か、返却（Henkyaku。潜んだまま期限が切れた伏兵部隊）
+export type RemoveMode = "Haiso" | "Henkyaku"
+
+-- 部隊を外す前に呼ぶ関数。外す前の部隊と外し方を受け取る
+export type RemoveHook = (butai: Butai.Butai, mode: RemoveMode) -> ()
+
 local ButaiService = {}
 
 -- 部隊の Attribute を置くフォルダ（ReplicatedStorage の下）の名前
@@ -122,6 +130,8 @@ local shikiProvider: ((Butai.Butai) -> number)? = nil
 local shihaiAreaProvider: ((Butai.Butai) -> number)? = nil
 -- 交戦の損害で兵数が減ったときに呼ぶ関数（GeninKotaiService が登録する）
 local kosenLostListeners: { KosenLostListener } = {}
+-- 部隊を外す前に呼ぶ関数（軍団の帳簿を使う間だけ GundanService が登録する）
+local removeHook: RemoveHook? = nil
 -- 部隊 ID から引く表示名。部隊を外しても残し（迎え撃ちの行き先がしばらく名前で引く）、片付けで消す
 local displayNames: { [string]: string } = {}
 -- 出撃したステージの拠点 ID から引く、拠点の名前（Haichi.luau の name。無ければ拠点 ID）
@@ -438,11 +448,24 @@ local function stopKosen(id: string)
 	waiting[id] = nil
 end
 
--- 部隊を外す。交戦中なら相手の部隊を交戦していない状態に戻す。いなければ false
-function ButaiService.remove(id: string): boolean
-	local _, index = find(id)
-	if not index then
+-- 部隊を外す前に呼ぶ関数を登録する（nil で外す）
+function ButaiService.setRemoveHook(hook: RemoveHook?)
+	removeHook = hook
+end
+
+-- 部隊を外す。交戦中なら相手の部隊を交戦していない状態に戻す。mode は外し方（省くと敗走）。いなければ false
+function ButaiService.remove(id: string, mode: RemoveMode?): boolean
+	local butai, index = find(id)
+	if not butai or not index then
 		return false
+	end
+	local hook = removeHook
+	if hook then
+		-- 帳簿の失敗で、部隊を外す処理を止めない
+		local ok, err = pcall(hook, butai, mode or "Haiso")
+		if not ok then
+			warn(`ButaiService: 部隊 {id} を外す前の関数が失敗した: {err}`)
+		end
 	end
 	table.remove(butaiList, index)
 	stopKosen(id)

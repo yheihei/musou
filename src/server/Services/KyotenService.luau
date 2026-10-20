@@ -50,6 +50,9 @@
 -- - 出撃している間、区画の装飾のうちタグ KyotenIro の部品（旗など。Attribute の Kyoten が拠点 ID）を、
 --   その拠点の今の所属の軍の色で塗る。制圧したら塗り直す（#179）
 -- - 窓口の WarpToKyoten で、プレイヤーを拠点の中心へ移す（秘計の確認用）
+-- - 軍団の帳簿を使う試験用ステージ（#181）の間だけ、GundanService が setHojuProvider で補充と守備の部隊を作る量を帳簿で決め
+--   （予備兵 0 なら補充しない、取った側には守備を作らない）、setKanrakuHook で陥落の後片付けの前に範囲の中の部隊を受け取る。
+--   どちらも登録していなければ今までどおり（無償の補充）
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -77,6 +80,13 @@ local KukakuService = require(script.Parent.KukakuService)
 local PlayerService = require(script.Parent.PlayerService)
 local ShikiService = require(script.Parent.ShikiService)
 local StageService = require(script.Parent.StageService)
+
+-- 補充と守備の部隊を作る量を決める関数。拠点 ID・拠点の軍・補充を受ける部隊 ID（作るときは作る部隊の ID）・
+-- 欲しい兵数・作るかを受け取り、出してよい兵数（0 なら補充も作りもしない）を返す
+export type HojuProvider = (kyotenId: string, gun: Gun.Gun, butaiId: string, want: number, create: boolean) -> number
+
+-- 陥落の後片付けの前に呼ぶ関数。拠点 ID・拠点を失った軍・範囲の中にいて敗走させる部隊 ID を受け取る
+export type KanrakuHook = (kyotenId: string, previous: Gun.Gun, haisoButai: { string }) -> ()
 
 -- 戦場の拠点。計算の状態に、範囲（拠点の目印のパーツの中心・向き・大きさ）と、名札に出す名前を添える
 type Entry = {
@@ -106,6 +116,9 @@ local entries: { Entry } = {}
 local haichi: HaichiService.Loaded? = nil
 -- 拠点が孤立しているかと、孤立しない拠点かを返す関数（HeitansenService が渡す）
 local koritsuProvider: ((id: string) -> (boolean, boolean))? = nil
+-- 補充と守備の部隊を作る量を決める関数と、陥落の後片付けの前に呼ぶ関数（軍団の帳簿を使う間だけ GundanService が渡す）
+local hojuProvider: HojuProvider? = nil
+local kanrakuHook: KanrakuHook? = nil
 -- 拠点 ID から引く、補充を受ける守備の部隊の ID
 local hojuButai: { [string]: string } = {}
 -- 拠点 ID から引く、前に補充してからの秒数
@@ -279,6 +292,21 @@ local function publish(entry: Entry)
 end
 
 -- 拠点が孤立しているかと、孤立しない拠点かを返す関数を登録する。孤立した拠点は守備を補充しない
+-- 補充と守備の部隊を作る量を決める関数を登録する（nil で外して、今までどおり上限まで補充する）
+function KyotenService.setHojuProvider(provider: HojuProvider?)
+	hojuProvider = provider
+end
+
+-- 陥落の後片付けの前に呼ぶ関数を登録する（nil で外す）
+function KyotenService.setKanrakuHook(hook: KanrakuHook?)
+	kanrakuHook = hook
+end
+
+-- 拠点が孤立しているか。関数が無ければ false
+function KyotenService.isKoritsu(id: string): boolean
+	return (koritsuOf(id))
+end
+
 function KyotenService.setKoritsuProvider(provider: (id: string) -> (boolean, boolean))
 	koritsuProvider = provider
 end
@@ -466,8 +494,14 @@ local function hoju(entry: Entry)
 		return
 	end
 	local target = hojuTargetOf(entry)
+	local provider = hojuProvider
 	if target then
-		ButaiService.changeHeisu(target, amount)
+		if provider then
+			amount = provider(entry.state.id, entry.state.gun, target, amount, false)
+		end
+		if amount > 0 then
+			ButaiService.changeHeisu(target, amount)
+		end
 		return
 	end
 	local designated = hojuButai[entry.state.id]
@@ -479,6 +513,12 @@ local function hoju(entry: Entry)
 	while ButaiService.get(id) do
 		suffix += 1
 		id = `Shubi{entry.state.id}{suffix}`
+	end
+	if provider then
+		amount = provider(entry.state.id, entry.state.gun, id, amount, true)
+		if amount <= 0 then
+			return
+		end
 	end
 	local center = entry.cframe.Position
 	local created = ButaiService.add({
@@ -497,10 +537,22 @@ end
 -- 制圧した後の片付け。範囲の中にいた元の軍の部隊を敗走させて（消して）、補充をやり直し、
 -- 味方軍の制圧なら範囲の中にいた出撃メンバーの制圧数を足して、拠点の陥落を士気と seiatsu で知らせる
 local function afterSeiatsu(entry: Entry, previous: Gun.Gun)
+	local haiso = {}
 	for _, butai in ButaiService.list() do
 		if butai.gun == previous and presentIn(entry, butai) then
-			ButaiService.remove(butai.id)
+			table.insert(haiso, butai.id)
 		end
+	end
+	local hook = kanrakuHook
+	if hook then
+		-- 帳簿の失敗で、陥落の後片付けを止めない
+		local ok, err = pcall(hook, entry.state.id, previous, haiso)
+		if not ok then
+			warn(`KyotenService: 拠点 {entry.state.id} の陥落を帳簿に渡せなかった: {err}`)
+		end
+	end
+	for _, id in haiso do
+		ButaiService.remove(id)
 	end
 	hojuButai[entry.state.id] = nil
 	hojuElapsed[entry.state.id] = 0

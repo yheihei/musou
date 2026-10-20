@@ -75,6 +75,22 @@ local kyotenNames: { [string]: string } = {}
 local walkGapOf: { [string]: number } = {}
 local enabled = true
 
+-- 部隊を失った上忍の最後の判断（合流先の拠点 kyoten と理由 riyu）。判断していなければ nil（軍団の帳簿の再編先。#181）
+function HoshinService.joninDecisionOf(joninId: string): Hoshin.JoninDecision?
+	return joninDecisions[joninId]
+end
+
+-- 部隊 fromId の配置の方針と担当の拠点を、部隊 butaiId にも使わせる（軍団の帳簿の再編で作り直した部隊。#181）。
+-- fromId が方針で動かす部隊でなければ false
+function HoshinService.inheritHoshin(butaiId: string, fromId: string): boolean
+	local entry = entries[fromId]
+	if not entry then
+		return false
+	end
+	entries[butaiId] = { hoshin = entry.hoshin, tanto = entry.tanto }
+	return true
+end
+
 -- 部隊の方針。方針で動かさない部隊は nil
 function HoshinService.hoshinOf(butaiId: string): Haichi.Hoshin?
 	local entry = entries[butaiId]

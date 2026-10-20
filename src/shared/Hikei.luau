@@ -40,6 +40,7 @@ export type UseFailure =
 	| "NoTarget" -- 対象（近くの落石地点、中にいる味方の拠点など）が無い
 	| "AlreadyActive" -- 対象にもう同じ秘計の効果が出ている（重ねがけはできない）
 	| "LowTaikyu" -- 対象の拠点の耐久が、爆破罠の爆発する割合をもう下回っている
+	| "NoYobihei" -- 兵を出す軍団の予備兵が無い（軍団の帳簿を使う試験用ステージの伏兵。#181）
 
 -- 秘計の効果。1つの対象に1つずつ持つ
 export type Effect = {
@@ -67,8 +68,17 @@ Hikei.MOCHIKOMI_MAX = 3
 Hikei.MOCHIKOMI_ATTRIBUTE = "HikeiMochikomi"
 Hikei.USED_ATTRIBUTE = "HikeiUsed"
 
-Hikei.useFailures =
-	{ "NoSlot", "Used", "NotBattle", "Down", "NotReady", "NoTarget", "AlreadyActive", "LowTaikyu" } :: { UseFailure }
+Hikei.useFailures = {
+	"NoSlot",
+	"Used",
+	"NotBattle",
+	"Down",
+	"NotReady",
+	"NoTarget",
+	"AlreadyActive",
+	"LowTaikyu",
+	"NoYobihei",
+} :: { UseFailure }
 
 -- 設計の表の順。選択画面もこの順に並べる
 local ORDER = { "Fukuhei", "Rakuseki", "Daikakei", "Hyoroko", "Bakuhawana", "Chohatsu", "Kishinka", "Daikatsu" }

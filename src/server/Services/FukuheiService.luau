@@ -15,6 +15,9 @@
 -- - 奇襲せずに潜んでいられる時間が過ぎるか、ステージが終わったら、伏兵部隊は消える（兵数の減少には数えない）
 -- - 潜んでいる間は、味方軍の伏兵部隊なら足元に仮の見た目（草むらと「伏兵」の札）を置く。高さは地面に合わせる。
 --   敵軍の伏兵部隊はプレイヤーに見つからないよう見た目を出さない。奇襲したら見た目を片付ける
+-- - 軍団の帳簿を使う試験用ステージ（#181）の間だけ、GundanService が setHeisuProvider で伏兵部隊の兵数を出所の軍団の
+--   予備兵から決める。0 兵なら発動せず、理由（NoYobihei）を返す（使用回数を消費しない）。潜んだまま期限が切れたら、
+--   伏兵部隊を返却（ButaiService.remove の Henkyaku）で外し、生き残りを同じ軍団の予備兵へ戻す。登録していなければ今までどおり
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -56,8 +59,17 @@ type Entry = {
 	butai: string,
 }
 
+-- 伏兵部隊の兵数を決める関数。発動の中身・作る伏兵部隊の ID・欲しい兵数を受け取り、出す兵数と、0 のときの理由を返す
+export type HeisuProvider = (
+	context: HikeiService.Context,
+	butaiId: string,
+	want: number
+) -> (number, Hikei.UseFailure?)
+
 -- 伏兵部隊の ID から引く、潜んでいる伏兵部隊
 local hidden: { [string]: Entry } = {}
+-- 伏兵部隊の兵数を決める関数（軍団の帳簿を使う間だけ GundanService が渡す）
+local heisuProvider: HeisuProvider? = nil
 -- 伏兵部隊に振る番号
 local nextNumber = 1
 
@@ -125,11 +137,26 @@ local function newButaiId(): string
 	return id
 end
 
+-- 伏兵部隊の兵数を決める関数を登録する（nil で外して、今までどおり Config.luau の Fukuhei 節の Heisu を出す）
+function FukuheiService.setHeisuProvider(provider: HeisuProvider?)
+	heisuProvider = provider
+end
+
 local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailure?)
+	local id = newButaiId()
+	local heisu = Config.Fukuhei.Heisu
+	local provider = heisuProvider
+	if provider then
+		local amount, failure = provider(context, id, heisu)
+		if amount <= 0 then
+			return false, failure or "NoYobihei"
+		end
+		heisu = amount
+	end
 	local butai = ButaiService.add({
-		id = newButaiId(),
+		id = id,
 		gun = context.gun,
-		heisu = Config.Fukuhei.Heisu,
+		heisu = heisu,
 		position = { x = context.position.X, z = context.position.Z },
 		jonin = nil,
 		kyoten = nil,
@@ -148,7 +175,7 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		duration = nil,
 	})
 	if not effect then
-		ButaiService.remove(butai.id)
+		ButaiService.remove(butai.id, "Henkyaku")
 		return false, "NoTarget"
 	end
 	hidden[butai.id] = { effect = effect, butai = butai.id }
@@ -168,7 +195,8 @@ local function finish(effect: Hikei.Effect, _reason: HikeiService.FinishReason)
 		return
 	end
 	hidden[butaiId] = nil
-	ButaiService.remove(butaiId)
+	-- 潜んだまま消える伏兵部隊の残りは、出所へ返す（軍団の帳簿を使う間。使わなければ外し方は問わない）
+	ButaiService.remove(butaiId, "Henkyaku")
 end
 
 -- 奇襲する。姿を現し、相手の部隊がいれば士気を下げてから交戦を始め、効果を終える
