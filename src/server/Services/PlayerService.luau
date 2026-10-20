@@ -9,6 +9,8 @@
 -- ロビーへ戻っても CharacterId は書き換えないので、見た目は最後に出撃したキャラクターのまま残る。
 -- 被弾による奥義ゲージの増加は DamageService の被ダメージの窓口が足す。
 -- 能力値の補正（秘計の鬼神化など）は、addModifierProvider で登録した関数から集めて getStats で足す。
+-- 撃破数を足すのは addGekihasu だけで、クライアントの撃破の演出は増えた分を飾る（#182）。出撃の初期化と窓口の SetGekihasu は、
+-- 撃破数を書いた後に同期の印（GekihaEnshutsu.SYNC_ATTRIBUTE）に同じ値を書き、クライアントに加算として飾らせない
 --
 -- - Roblox の自動の出現（Players.CharacterAutoLoads）は止め、出現はここで行う
 -- - キャラクターは衝突のグループ Player にする。敵の体とはぶつからない（CollisionGroups）
@@ -23,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
+local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local OugiGauge = require(ReplicatedStorage.Shared.OugiGauge)
 local Stats = require(ReplicatedStorage.Shared.Stats)
@@ -115,9 +118,15 @@ function PlayerService.addKyuensu(player: Player, count: number?)
 	player:SetAttribute("Kyuensu", (player:GetAttribute("Kyuensu") :: number? or 0) + (count or 1))
 end
 
+-- 撃破数の同期の印に、今の撃破数を書く。クライアントはこの値を、撃破の演出を出さずに基準にする（撃破数を書いた後に呼ぶ）
+local function markGekihasuSync(player: Player)
+	player:SetAttribute(GekihaEnshutsu.SYNC_ATTRIBUTE, player:GetAttribute("Gekihasu"))
+end
+
 -- 撃破数・制圧数・救援数を 0 にする
 local function resetCounts(player: Player)
 	player:SetAttribute("Gekihasu", 0)
+	markGekihasuSync(player)
 	player:SetAttribute("Seiatsusu", 0)
 	player:SetAttribute("Kyuensu", 0)
 end
@@ -441,21 +450,70 @@ local function registerDebugCommands()
 			})
 		end
 	)
-	-- 撃破数・制圧数・救援数を書き換える窓口（SetGekihasu・SetSeiatsusu・SetKyuensu）
+	-- 撃破数・制圧数・救援数を書き換える窓口（SetGekihasu・SetSeiatsusu・SetKyuensu）。撃破数は同期として書き、
+	-- クライアントの撃破の演出（加算と節目）を出さない
 	for _, entry in { { "Gekihasu", "撃破数" }, { "Seiatsusu", "制圧数" }, { "Kyuensu", "救援数" } } do
 		local attribute, label = entry[1], entry[2]
-		DebugCommand.register(
-			`Set{attribute}`,
-			`<プレイヤー名> <{label}>`,
-			`{label}を書き換える`,
-			function(name, value)
-				local player = DebugCommand.findPlayer(name)
-				local count = math.max(0, math.floor(DebugCommand.toNumber(value, label)))
-				player:SetAttribute(attribute, count)
-				return `{player.Name} の{label}を {count} にした`
+		local description = if attribute == "Gekihasu"
+			then `{label}を書き換える（撃破の演出は出さない。演出を出すときは AddGekihasu）`
+			else `{label}を書き換える`
+		DebugCommand.register(`Set{attribute}`, `<プレイヤー名> <{label}>`, description, function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			local count = math.max(0, math.floor(DebugCommand.toNumber(value, label)))
+			player:SetAttribute(attribute, count)
+			if attribute == "Gekihasu" then
+				markGekihasuSync(player)
 			end
-		)
+			return `{player.Name} の{label}を {count} にした`
+		end)
 	end
+	DebugCommand.register(
+		"AddGekihasu",
+		"<プレイヤー名> <数>",
+		"撃破数を、敵を倒したときと同じ足し方（addGekihasu）で数だけ足す。HUD の撃破の演出（加算・連続撃破・節目）が出る",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			local count = math.floor(DebugCommand.toNumber(value, "数"))
+			if count < 1 then
+				error(`数は 1 以上で指定する（{count}）`, 0)
+			end
+			PlayerService.addGekihasu(player, count)
+			return `{player.Name} の撃破数に {count} を足して {player:GetAttribute("Gekihasu")} にした`
+		end
+	)
+	DebugCommand.register(
+		"SetEnshutsuKeigen",
+		"<プレイヤー名> <on|off|auto>",
+		"本人の撃破の演出の軽減を決める。on は広げる・動かす・残像・光を止めて数と節目の文だけを出し、off は止めない。"
+			.. "auto は Roblox の設定のモーションの軽減に従う（Player の Attribute の EnshutsuKeigen）",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			local mode = GekihaEnshutsu.parseKeigenMode(value)
+			if not mode then
+				error(`on・off・auto のどれかで指定する（{tostring(value)}）`, 0)
+			end
+			player:SetAttribute(GekihaEnshutsu.KEIGEN_ATTRIBUTE, if mode == "Auto" then nil else mode)
+			return `{player.Name} の撃破の演出の軽減を {mode} にした`
+		end
+	)
+	DebugCommand.register(
+		"SetHealth",
+		"<プレイヤー名> <体力|max>",
+		"キャラクターの体力を書き換える（0〜上限。max で上限。0 にすると倒れる）。HUD の体力の表示を確かめる用",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if not humanoid then
+				return `{player.Name} のキャラクターがいない`
+			end
+			local health = if type(value) == "string" and string.lower(value) == "max"
+				then humanoid.MaxHealth
+				else math.clamp(DebugCommand.toNumber(value, "体力"), 0, humanoid.MaxHealth)
+			humanoid.Health = health
+			return `{player.Name} の体力を {math.ceil(health)} / {math.ceil(humanoid.MaxHealth)} にした`
+		end
+	)
 	DebugCommand.register(
 		"SetOugiGauge",
 		"<プレイヤー名> <量>",

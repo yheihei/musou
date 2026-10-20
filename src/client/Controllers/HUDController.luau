@@ -1,15 +1,17 @@
 --!strict
 -- 画面下部の HUD。自分の体力、奥義ゲージ（次の1本までの量とストックの本数）、撃破数、持ち込んだ秘計の残り、
--- 操作の案内を出す。体力は Humanoid から、奥義ゲージと撃破数は Player の Attribute（OugiGauge・OugiStock・Gekihasu）から、
+-- 操作の案内を出す。体力は Humanoid から、奥義ゲージは Player の Attribute（OugiGauge・OugiStock）から、
 -- 秘計は Player の Attribute（HikeiMochikomi・HikeiUsed。ReplicatedStorage.Shared.Hikei の decodeList で読む）から読む。
--- Roblox 標準の体力表示は消す。
+-- 撃破数（Player の Attribute の Gekihasu）の表示と撃破の演出は GekihaHyoji が持つ（#182）。Roblox 標準の体力表示は消す。
 --
--- - 左下に体力のゲージと奥義ゲージ、奥義ゲージの右にストックの本数（上限の数だけ枠を並べる）
+-- - 左下の枠は #182 の共通の意匠（暗い半透明の帯・薄い金属の縁・斜めの切り込み。HudIsho）。1行目に体力の長いゲージと数、
+--   2行目に奥義ゲージの細いゲージとストックの本数（上限の数だけ丸を並べる）。体力の数とストックの右端は、枠の右の余白
+--   （PANEL_PADDING_RIGHT）でそろえ、2行とも枠の中に収める（#178）
 -- - 再出撃の保護の間は、体力の枠の上に「再出撃保護中」と残りの秒数、外れる条件（攻撃・奥義・秘計を使うと解除）を出す（#117）。
 --   残りはキャラクターの Attribute の HogoUntil（ReplicatedStorage.Shared.Saishutsugeki.HOGO_ATTRIBUTE）とサーバーの時刻で数え、
 --   時間切れ・攻撃・奥義・秘計（サーバーが Attribute を消す）・倒れたとき・戦闘のフェーズの外で消す。出す間は操作の案内を上へ寄せ、
 --   HUD の上の戦闘中の台詞も同じ高さだけ寄せる（Ui.setHudLift）
--- - 右下に撃破数。その上に持ち込んだ秘計の枚を、枚の順に名前と切るボタンで並べ、使用済みの枚は暗くする。
+-- - 右下に撃破数（GekihaHyoji）。その上に持ち込んだ秘計の枚を、枚の順に名前と切るボタンで並べ、使用済みの枚は暗くする。
 --   持ち込みが無いときは出さない
 -- - 体力のゲージの上に操作の案内。ボタン表記は入力の対応表から引き、入力の種類で切り替える（秘計の枚のボタンも）
 -- - イベントシーンの再生中は setVisible で隠す
@@ -17,7 +19,8 @@
 --   待機中の人には出さない（狭い画面を出撃前の画面と非公式の表記に使う。出す条件は画面上部の戦況と同じ BattleStatus.isVisible）
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間。Ui.touchLayout）では、右下を操作ボタンに空けるため、
 --   操作の案内と秘計の枚を隠し（秘計の枚はタッチの操作ボタンが名前と使用済みを出す）、撃破数を左上
---   （ReplicatedStorage.Shared.TouchLayout の gekihasuOf）へ移して左に寄せる。体力と奥義ゲージの枠と撃破数は、画面の大きさに合わせて縮める
+--   （ReplicatedStorage.Shared.TouchLayout の gekihasuOf）へ移して左に寄せる（並びは GekihaHyoji）。体力と奥義ゲージの枠と
+--   撃破数は、画面の大きさに合わせて縮める
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,6 +34,8 @@ local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
+local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
+local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 
@@ -41,17 +46,36 @@ local screen: ScreenGui? = nil
 -- イベントシーンの再生中でないか（setVisible）
 local eventVisible = true
 
--- 画面の端からの余白と、左下の枠の大きさ（ピクセル）
+-- 画面の端からの余白と、左下の枠の大きさ（ピクセル）。枠の大きさは ReplicatedStorage.Shared.TouchLayout の
+-- STATUS_WIDTH・STATUS_HEIGHT と同じ値にする
 local MARGIN = 24
 local PANEL_WIDTH = 460
 local PANEL_HEIGHT = 84
-local BAR_WIDTH = 300
+-- 枠の内側の左と右の余白。体力の数とストックの右端は、右の余白でそろえる（#178）
+local PANEL_PADDING = 14
+local PANEL_PADDING_RIGHT = 16
+local CONTENT_RIGHT = PANEL_WIDTH - PANEL_PADDING_RIGHT
+-- 見出し（体力・奥義）の幅と、ゲージの左端
+local HEADING_WIDTH = 40
+local BAR_X = 60
+-- 体力の数の欄の幅（「360 / 360」が右の余白の内に入る幅）と、ゲージとの間
+local HEALTH_TEXT_WIDTH = 96
+local BAR_GAP = 12
+-- 体力と奥義のゲージの幅。体力の数の欄の左で止める
+local BAR_WIDTH = CONTENT_RIGHT - HEALTH_TEXT_WIDTH - BAR_GAP - BAR_X
+-- 1行目（体力）と2行目（奥義）の縦の中心、体力の長いゲージと奥義の細いゲージの太さ
+local ROW1_Y = 26
+local ROW2_Y = 58
+local HEALTH_BAR_HEIGHT = 20
+local GAUGE_HEIGHT = 12
+-- 枠の地の透明度
+local PANEL_TRANSPARENCY = 0.3
 -- 体力の割合がこれ以下なら体力のゲージを赤くする
 local LOW_HEALTH = 0.3
--- ストックの枠の大きさと間隔
+-- ストックの丸の大きさと間隔。丸は右の余白の内に、右端をそろえて並べる
 local PIP_SIZE = 18
 local PIP_GAP = 6
--- 撃破数の枠の高さと、秘計の枚の大きさと間隔
+-- 撃破数の枠の高さ（GekihaHyoji の枠。TouchLayout の GEKIHASU_HEIGHT と同じ値）と、秘計の枚の大きさと間隔
 local GEKIHASU_HEIGHT = 72
 local HIKEI_WIDTH = 112
 local HIKEI_HEIGHT = 58
@@ -90,24 +114,25 @@ local function label(props: { [string]: any }): TextLabel
 	return Ui.create("TextLabel", base)
 end
 
--- 横長のゲージ。中身（Fill）の幅を割合で変える
-local function bar(name: string, y: number, height: number, color: Color3): (Frame, Frame)
+-- 横長のゲージ。縦の中心を centerY にして置き、中身（Fill）の幅を割合で変える
+local function bar(name: string, centerY: number, height: number, color: Color3): (Frame, Frame)
 	local fill = Ui.create("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
 		BackgroundColor3 = color,
 		BorderSizePixel = 0,
-	}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, 5) }) })
+	}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, 3) }) })
 	local frame = Ui.create("Frame", {
 		Name = name,
-		Position = UDim2.fromOffset(64, y),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromOffset(BAR_X, centerY),
 		Size = UDim2.fromOffset(BAR_WIDTH, height),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 0.4,
 		BorderSizePixel = 0,
 	}, {
-		Ui.create("UICorner", { CornerRadius = UDim.new(0, 5) }),
-		Ui.create("UIStroke", { Color = Ui.Color.Accent, Thickness = 1 }),
+		Ui.create("UICorner", { CornerRadius = UDim.new(0, 3) }),
+		Ui.create("UIStroke", { Color = Ui.Color.Accent, Thickness = 1, Transparency = 0.3 }),
 		fill,
 	})
 	return frame :: Frame, fill :: Frame
@@ -128,9 +153,6 @@ type Gui = {
 	healthText: TextLabel,
 	gaugeFill: Frame,
 	pips: { Frame },
-	gekihasu: TextLabel,
-	-- 撃破数の見出しと数（タッチの配置で寄せる向きを変える）
-	gekihasuLabels: { TextLabel },
 	hint: TextLabel,
 	hikeiRow: Frame,
 	hikeiSlots: { HikeiSlot },
@@ -206,13 +228,16 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 end
 
 local function buildGui(): Gui
-	local healthBar, healthFill = bar("Health", 14, 20, Ui.Color.Health)
-	local gaugeBar, gaugeFill = bar("OugiGauge", 50, 14, Ui.Color.Gauge)
+	local healthBar, healthFill = bar("Health", ROW1_Y, HEALTH_BAR_HEIGHT, Ui.Color.Health)
+	local gaugeBar, gaugeFill = bar("OugiGauge", ROW2_Y, GAUGE_HEIGHT, Ui.Color.Gauge)
+	-- 体力の数は右寄せにし、右端を枠の右の余白にそろえる（満タン・減少・0 のどれでも枠に触れない）
 	local healthText = label({
 		Name = "HealthText",
-		Position = UDim2.fromOffset(64 + BAR_WIDTH + 10, 12),
-		Size = UDim2.fromOffset(90, 24),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.fromOffset(CONTENT_RIGHT, ROW1_Y),
+		Size = UDim2.fromOffset(HEALTH_TEXT_WIDTH, 24),
 		Font = Ui.Font.Heavy,
+		TextXAlignment = Enum.TextXAlignment.Right,
 		Text = "0",
 	})
 
@@ -220,6 +245,8 @@ local function buildGui(): Gui
 	local pipChildren: { Instance } = {
 		Ui.create("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			SortOrder = Enum.SortOrder.LayoutOrder,
 			Padding = UDim.new(0, PIP_GAP),
 			VerticalAlignment = Enum.VerticalAlignment.Center,
 		}),
@@ -238,10 +265,15 @@ local function buildGui(): Gui
 		table.insert(pips, pip :: Frame)
 		table.insert(pipChildren, pip)
 	end
+	-- ストックの丸は右寄せに並べ、右端を体力の数と同じ右の余白にそろえる（右端の丸が枠に触れない）
 	local stock = Ui.create("Frame", {
 		Name = "OugiStock",
-		Position = UDim2.fromOffset(64 + BAR_WIDTH + 10, 48),
-		Size = UDim2.fromOffset((PIP_SIZE + PIP_GAP) * Config.Ougi.MaxStock, PIP_SIZE),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.fromOffset(CONTENT_RIGHT, ROW2_Y),
+		Size = UDim2.fromOffset(
+			PIP_SIZE * Config.Ougi.MaxStock + PIP_GAP * math.max(Config.Ougi.MaxStock - 1, 0),
+			PIP_SIZE
+		),
 		BackgroundTransparency = 1,
 	}, pipChildren)
 
@@ -259,12 +291,12 @@ local function buildGui(): Gui
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromOffset(0, -HOGO_GAP),
 		Size = UDim2.fromOffset(HOGO_WIDTH, HOGO_HEIGHT),
-		BackgroundColor3 = Ui.Color.Panel,
-		BackgroundTransparency = 0.35,
+		BackgroundColor3 = HudIsho.Color.Sumi,
+		BackgroundTransparency = PANEL_TRANSPARENCY,
 		BorderSizePixel = 0,
 		Visible = false,
 	}, {
-		Ui.create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+		Ui.create("UICorner", { CornerRadius = UDim.new(0, 4) }),
 		Ui.create("UIStroke", { Color = Ui.Color.Accent, Thickness = 1 }),
 		hogoTime,
 		label({
@@ -276,26 +308,36 @@ local function buildGui(): Gui
 		}),
 	})
 
+	-- 左下の枠。暗い半透明の地に薄い金属の縁を付け、右上の角に斜めの切り込みの線を入れる
 	local panel = Ui.create("Frame", {
 		Name = "Status",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, MARGIN, 1, -MARGIN),
 		Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT),
-		BackgroundColor3 = Ui.Color.Panel,
-		BackgroundTransparency = 0.35,
+		BackgroundColor3 = HudIsho.Color.Sumi,
+		BackgroundTransparency = PANEL_TRANSPARENCY,
 		BorderSizePixel = 0,
 	}, {
-		Ui.create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+		Ui.create("UICorner", { CornerRadius = UDim.new(0, 4) }),
+		HudIsho.fuchi(1),
+		-- 右上の角を斜めに切る線。右の余白（体力の数より右）の中に収める
+		HudIsho.kirikomi({
+			Name = "Kirikomi",
+			Position = UDim2.fromOffset(PANEL_WIDTH - 8, 8),
+			Size = UDim2.fromOffset(20, 2),
+		}, HudIsho.Color.Kinzoku, -45, "None"),
 		label({
 			Name = "HealthLabel",
-			Position = UDim2.fromOffset(12, 12),
-			Size = UDim2.fromOffset(48, 24),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromOffset(PANEL_PADDING, ROW1_Y),
+			Size = UDim2.fromOffset(HEADING_WIDTH, 24),
 			Text = "体力",
 		}),
 		label({
 			Name = "OugiLabel",
-			Position = UDim2.fromOffset(12, 45),
-			Size = UDim2.fromOffset(48, 24),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromOffset(PANEL_PADDING, ROW2_Y),
+			Size = UDim2.fromOffset(HEADING_WIDTH, 24),
 			Text = "奥義",
 		}),
 		healthBar,
@@ -316,34 +358,12 @@ local function buildGui(): Gui
 		Text = hintText(),
 	})
 
-	local gekihasuTitle = label({
-		Name = "Title",
-		Size = UDim2.new(1, 0, 0, 22),
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextColor3 = Ui.Color.Accent,
-		Text = "撃破数",
-	})
-	local gekihasuCount = label({
-		Name = "Count",
-		Position = UDim2.fromOffset(0, 20),
-		Size = UDim2.new(1, 0, 0, 52),
-		Font = Ui.Font.Heavy,
-		TextSize = Ui.TextSize.Huge,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextStrokeTransparency = 0.3,
-		Text = "0",
-	})
-	local gekihasu = Ui.create("Frame", {
-		Name = "Gekihasu",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -MARGIN, 1, -MARGIN),
-		Size = UDim2.fromOffset(240, GEKIHASU_HEIGHT),
-		BackgroundTransparency = 1,
-	}, { gekihasuTitle, gekihasuCount })
+	-- 撃破数の枠（右下）と、節目の大見出しと連続撃破の札の層（GekihaHyoji）
+	local gekihasu, gekihaEnshutsu = GekihaHyoji.build()
 
 	local hikeiRow, hikeiSlots = buildHikeiRow()
 
-	screen = Ui.screenGui("HUD", Ui.Layer.Hud, { panel, hint, gekihasu, hikeiRow })
+	screen = Ui.screenGui("HUD", Ui.Layer.Hud, { panel, hint, gekihasu, hikeiRow, gekihaEnshutsu })
 
 	-- タッチの配置では、体力と奥義ゲージの枠を縮め、撃破数を左上へ移す
 	Ui.fitTouchLayout(panel)
@@ -355,8 +375,6 @@ local function buildGui(): Gui
 		healthText = healthText,
 		gaugeFill = gaugeFill,
 		pips = pips,
-		gekihasu = gekihasuCount,
-		gekihasuLabels = { gekihasuTitle, gekihasuCount },
 		hint = hint,
 		hikeiRow = hikeiRow,
 		hikeiSlots = hikeiSlots,
@@ -396,15 +414,12 @@ end
 function HUDController.setVisible(visible: boolean)
 	eventVisible = visible
 	refreshVisible()
+	GekihaHyoji.refreshActive()
 end
 
 function HUDController.start()
 	local gui = buildGui()
 	task.spawn(disableCoreHealth)
-
-	local function refreshGekihasu()
-		gui.gekihasu.Text = tostring(player:GetAttribute("Gekihasu") or 0)
-	end
 
 	-- ゲージは次の1本までの量を出す。本数が上限なら満タンで出す
 	local function refreshOugi()
@@ -462,7 +477,6 @@ function HUDController.start()
 		refresh()
 	end
 
-	player:GetAttributeChangedSignal("Gekihasu"):Connect(refreshGekihasu)
 	player:GetAttributeChangedSignal("OugiStock"):Connect(refreshOugi)
 	player:GetAttributeChangedSignal("OugiGauge"):Connect(refreshOugi)
 	player:GetAttributeChangedSignal(Hikei.MOCHIKOMI_ATTRIBUTE):Connect(refreshHikei)
@@ -471,13 +485,9 @@ function HUDController.start()
 	if player.Character then
 		task.spawn(watchHealth, player.Character)
 	end
-	-- タッチの配置では操作の案内を隠し、左上へ移した撃破数を左に寄せる（枠の位置と縮めるのは Ui.fitTouchLayout）
+	-- タッチの配置では操作の案内を隠す（左上へ移した撃破数の並びは GekihaHyoji、枠の位置と縮めるのは Ui.fitTouchLayout）
 	local function applyTouchLayout(layout: Ui.TouchLayout)
 		gui.hint.Visible = not layout.active
-		local alignment = if layout.active then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right
-		for _, gekihasuLabel in gui.gekihasuLabels do
-			gekihasuLabel.TextXAlignment = alignment
-		end
 		refreshHikei()
 	end
 
@@ -512,7 +522,10 @@ function HUDController.start()
 	Ui.onTouchLayoutChanged(applyTouchLayout)
 	PartyClient.changed:Connect(refreshVisible)
 	Ui.onSafeAreaChanged(refreshVisible)
-	refreshGekihasu()
+	-- 撃破数の表示と撃破の演出（HUD を出しているか、イベントシーンの再生中でないかを渡す）
+	GekihaHyoji.start(function(): boolean
+		return eventVisible
+	end)
 	refreshOugi()
 	applyTouchLayout(Ui.touchLayout())
 	refreshVisible()

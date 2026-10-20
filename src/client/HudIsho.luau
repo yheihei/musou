@@ -1,0 +1,136 @@
+--!strict
+-- 戦闘の HUD の共通の意匠（#182）。暗い半透明の細い帯・薄い金属の縁・斜めの切り込みと、白から薄い金へ移る太字の文字を作る。
+-- 全部の枠を同じ太さと丸みで囲まず、主な情報（撃破・体力）と補助の情報で線と面積を変えられるよう、太さと透明度は呼ぶ側が渡す。
+-- 色は、文字は白、金は成果と操作できるものの強調、琥珀は撃破の光と斜めの下線に使う。体力の危険の赤（Ui.Color.HealthLow）とは混ぜない。
+-- 新しい画像の素材は使わず、Frame・UIGradient・UIStroke と傾けた線（Rotation）だけで描く
+
+local Ui = require(script.Parent.Ui)
+
+local HudIsho = {}
+
+HudIsho.Color = {
+	-- 墨。帯と枠の地
+	Sumi = Color3.fromRGB(16, 13, 10),
+	-- 薄い金属の縁
+	Kinzoku = Color3.fromRGB(214, 204, 178),
+	-- 薄い金。数字の下側と、撃破の見出しの文字
+	UsuKin = Color3.fromRGB(255, 230, 168),
+	-- 金。節目と金色の切り返し、「+N」
+	Kin = Color3.fromRGB(255, 200, 80),
+	-- 琥珀。撃破の光と斜めの下線
+	Kohaku = Color3.fromRGB(255, 168, 56),
+	-- 数字の暗い縁取り
+	Rinkaku = Color3.fromRGB(18, 12, 6),
+}
+
+-- 帯の薄れる向き。Left は左へ、Right は右へ薄れる。None は薄れない
+export type Fade = "Left" | "Right" | "None"
+
+-- 0 から 1 へ値が移る NumberSequence。points は { 時刻, 値 } を時刻の順に並べたもの（最初は 0、最後は 1 の時刻）
+function HudIsho.sequence(points: { { number } }): NumberSequence
+	local keypoints = {}
+	for _, point in points do
+		table.insert(keypoints, NumberSequenceKeypoint.new(point[1], point[2]))
+	end
+	return NumberSequence.new(keypoints)
+end
+
+-- 帯の薄れ方（UIGradient の Transparency）。fade の側を透明に、反対の側を濃くする
+local function fadeOf(fade: Fade): NumberSequence
+	if fade == "Left" then
+		return HudIsho.sequence({ { 0, 1 }, { 0.32, 0.45 }, { 1, 0 } })
+	elseif fade == "Right" then
+		return HudIsho.sequence({ { 0, 0 }, { 0.68, 0.45 }, { 1, 1 } })
+	end
+	return HudIsho.sequence({ { 0, 0 }, { 1, 0 } })
+end
+
+-- 暗い半透明の帯。props で位置と大きさを決め、transparency は地の透明度。fade の側へ薄れて、四角い箱に見せない
+function HudIsho.obi(props: { [string]: any }, transparency: number, fade: Fade): Frame
+	local base: { [string]: any } = {
+		BackgroundColor3 = HudIsho.Color.Sumi,
+		BackgroundTransparency = transparency,
+		BorderSizePixel = 0,
+		Active = false,
+	}
+	for key, value in props do
+		base[key] = value
+	end
+	return Ui.create("Frame", base, {
+		Ui.create("UIGradient", { Name = "Fade", Transparency = fadeOf(fade) }),
+	})
+end
+
+-- 薄い金属の縁（UIStroke）。左上から光が当たったように、左上を明るく右下を沈ませる
+function HudIsho.fuchi(thickness: number, transparency: number?): UIStroke
+	return Ui.create("UIStroke", {
+		Name = "Fuchi",
+		Color = HudIsho.Color.Kinzoku,
+		Thickness = thickness,
+		Transparency = transparency or 0.25,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, {
+		Ui.create("UIGradient", {
+			Rotation = 35,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 248, 225)),
+				ColorSequenceKeypoint.new(0.5, HudIsho.Color.Kinzoku),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 108, 84)),
+			}),
+		}),
+	})
+end
+
+-- 斜めの切り込み（細い線を rotation 度だけ傾けたもの）。props で中心の位置（AnchorPoint は真ん中）と大きさを決める。
+-- fade の側へ薄れる
+function HudIsho.kirikomi(props: { [string]: any }, color: Color3, rotation: number, fade: Fade): Frame
+	local base: { [string]: any } = {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = color,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Rotation = rotation,
+		Active = false,
+	}
+	for key, value in props do
+		base[key] = value
+	end
+	local sequence = if fade == "Left"
+		then HudIsho.sequence({ { 0, 1 }, { 0.3, 0.15 }, { 1, 0 } })
+		elseif fade == "Right" then HudIsho.sequence({ { 0, 0 }, { 0.7, 0.15 }, { 1, 1 } })
+		else HudIsho.sequence({ { 0, 0 }, { 1, 0 } })
+	return Ui.create("Frame", base, {
+		Ui.create("UIGradient", { Name = "Fade", Transparency = sequence }),
+	})
+end
+
+-- 文字の暗い縁取り（文字の縁の UIStroke）。消すときは文字と一緒に Transparency を上げる
+function HudIsho.rinkaku(label: TextLabel, thickness: number): UIStroke
+	label.TextStrokeTransparency = 1
+	return Ui.create("UIStroke", {
+		Name = "Rinkaku",
+		Color = HudIsho.Color.Rinkaku,
+		Thickness = thickness,
+		Transparency = 0.05,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
+		Parent = label,
+	})
+end
+
+-- 太字の数字と見出しの見た目。文字を上の白から下の color（省くと薄い金）へ移し、暗い縁取りを付ける。縁取りを返す
+function HudIsho.kinMoji(label: TextLabel, strokeThickness: number, color: Color3?): UIStroke
+	label.TextColor3 = Color3.new(1, 1, 1)
+	Ui.create("UIGradient", {
+		Name = "Kin",
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(0.45, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(1, color or HudIsho.Color.UsuKin),
+		}),
+		Parent = label,
+	})
+	return HudIsho.rinkaku(label, strokeThickness)
+end
+
+return HudIsho
