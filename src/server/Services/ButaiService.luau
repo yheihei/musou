@@ -42,6 +42,9 @@
 --   手前で待つ理由にもしない（Kosen.match の apart）。ほかの相手（帰り道を塞ぐ相手）とはふだんどおり交戦する
 -- - 部隊を外す前に、setRemoveHook で登録した関数を、外す前の部隊と外し方（伏兵の期限は Henkyaku、ほかは Haiso）で呼ぶ
 --   （軍団の帳簿を使う試験用ステージの間だけ GundanService が登録する。#181。登録していなければ今までどおり）
+-- - 拠点の守備の部隊がとどまる位置を、拠点の中心から差し替えられる（setShubiIchi。#134 の本陣の守備と首領を離す比較で
+--   HonjinBunriService が使う）。差し替えている拠点へ守備の部隊を向かわせるとき（moveToKyoten）はその位置を目指し、
+--   補充で作る守備の部隊もその位置に作る（KyotenService が shubiIchiOf で引く）。決着とロビーへの戻りで外す
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -147,6 +150,10 @@ local riyuOf: { [string]: string } = {}
 local mokuhyoOf: { [string]: string } = {}
 -- 拠点の守備の部隊として足した部隊（AddSpec の shubi）。判断の理由が無くて目的地も無ければ、理由を Shubi にする
 local shubiOf: { [string]: boolean } = {}
+-- 守備の部隊として足した部隊 ID から引く、守る拠点 ID（AddSpec の kyoten）
+local shubiKyotenOf: { [string]: string } = {}
+-- 拠点 ID から引く、守備の部隊がとどまる位置の差し替え（setShubiIchi。無ければ拠点の中心）
+local shubiIchi: { [string]: Butai.Point } = {}
 -- 部隊 ID から引く、撤退で交戦と順番待ちから離れている間の終わりの時刻（os.clock）と、離れた相手の部隊 ID（#102）
 type Ridatsu = {
 	untilTime: number,
@@ -410,6 +417,7 @@ function ButaiService.add(spec: AddSpec): Butai.Butai?
 		shubiKyoten
 	)
 	shubiOf[butaiId] = if spec.shubi then true else nil
+	shubiKyotenOf[butaiId] = if spec.shubi then spec.kyoten else nil
 	table.insert(butaiList, butai)
 	publish(butai)
 	return butai
@@ -476,6 +484,7 @@ function ButaiService.remove(id: string, mode: RemoveMode?): boolean
 	riyuOf[id] = nil
 	mokuhyoOf[id] = nil
 	shubiOf[id] = nil
+	shubiKyotenOf[id] = nil
 	ridatsuOf[id] = nil
 	return true
 end
@@ -633,6 +642,11 @@ function ButaiService.moveToKyoten(id: string, kyotenId: string): boolean
 	if not butai or not target then
 		return false
 	end
+	-- 守る拠点の守備の部隊は、とどまる位置を差し替えていればその位置へ向かう（#134）
+	local ichi = if shubiKyotenOf[id] == kyotenId then shubiIchi[kyotenId] else nil
+	if ichi then
+		target = { x = ichi.x, z = ichi.z }
+	end
 	local keiyuten = if butai.kyoten then Butai.keiyutenBetween(tsunagariList(), butai.kyoten, kyotenId) else nil
 	Butai.setMokutekichi(butai, target, keiyuten or {}, kyotenId)
 	geigekiOf[id] = nil
@@ -706,6 +720,38 @@ function ButaiService.placeAt(id: string, kyotenId: string): boolean
 	return true
 end
 
+-- 拠点 kyotenId の守備の部隊がとどまる位置を point に差し替える（nil で外し、拠点の中心に戻す。#134 の比較）。
+-- その拠点に着いてとどまっている守備の部隊（交戦・順番待ち・目的地の無いもの）は、データの位置をすぐ移す
+-- （出ている下忍の個体は、部隊の位置の周りの自分の位置へ歩いて移る）。移した部隊 ID を返す。拠点が配置に無ければ空
+function ButaiService.setShubiIchi(kyotenId: string, point: Butai.Point?): { string }
+	local center = ButaiService.kyotenPosition(kyotenId)
+	if not center then
+		return {}
+	end
+	shubiIchi[kyotenId] = if point then { x = point.x, z = point.z } else nil
+	local target = point or center
+	local moved: { string } = {}
+	for _, butai in butaiList do
+		local staying = butai.kyoten == kyotenId
+			and not butai.mokutekichi
+			and not aiteOf[butai.id]
+			and not waiting[butai.id]
+			and not butai.fukuhei
+		if shubiKyotenOf[butai.id] == kyotenId and staying then
+			butai.position = { x = target.x, z = target.z }
+			publish(butai)
+			table.insert(moved, butai.id)
+		end
+	end
+	return moved
+end
+
+-- 拠点 kyotenId の守備の部隊がとどまる位置の差し替え。差し替えていなければ nil
+function ButaiService.shubiIchiOf(kyotenId: string): Butai.Point?
+	local ichi = shubiIchi[kyotenId]
+	return if ichi then { x = ichi.x, z = ichi.z } else nil
+end
+
 -- 部隊をすべて片付ける
 local function clear()
 	table.clear(butaiList)
@@ -720,6 +766,8 @@ local function clear()
 	table.clear(riyuOf)
 	table.clear(mokuhyoOf)
 	table.clear(shubiOf)
+	table.clear(shubiKyotenOf)
+	table.clear(shubiIchi)
 	table.clear(ridatsuOf)
 	folder:ClearAllChildren()
 	local container = markerFolder

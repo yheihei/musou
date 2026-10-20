@@ -395,6 +395,24 @@ export type GundanSection = {
 	SaikiHealth: number,
 }
 
+-- 本陣の守備と首領を離す比較（#134 の B 案）。既定で離すか、離す距離、範囲の縁から空ける距離、足場が無いときに縮める幅
+export type HonjinBunriSection = {
+	Enabled: boolean,
+	Kyori: number,
+	Fuchi: number,
+	Step: number,
+}
+
+-- 首領戦の記録（#134 の比べる記録）。首領と戦う間・近くに敵がいるとみなす距離、移動とみなす速さ、位置を調べる間隔、
+-- 体力と耐久の推移を残す間隔
+export type ShuryosenSection = {
+	Kyori: number,
+	TekiKyori: number,
+	IdouSokudo: number,
+	Interval: number,
+	SuiiInterval: number,
+}
+
 -- 拠点と秘計の地点（落石地点・大火計地域）の名札を、クライアントごとに選んで出すときの件数・距離・角度・猶予と、
 -- 中にいる拠点を出す固定札を出すか・猶予・間隔
 export type LabelSentakuSection = {
@@ -702,6 +720,8 @@ export type Config = {
 	Hoshin: HoshinSection,
 	Kyoten: KyotenSection,
 	Gundan: GundanSection,
+	HonjinBunri: HonjinBunriSection,
+	Shuryosen: ShuryosenSection,
 	LabelSentaku: LabelSentakuSection,
 	ShihaiArea: ShihaiAreaSection,
 	Shiki: ShikiSection,
@@ -2200,6 +2220,26 @@ local Config: Config = {
 		-- 再起のたびに予備兵から失う兵数（損耗。足りなければ残り全部）。1 未満は 1 とみなす（再起の回数を有限にする）
 		SaikiSonmo = 10,
 		SaikiHealth = 0.5, -- 再起した上忍の体力。体力の上限に掛ける割合
+	},
+
+	-- 本陣の守備と首領を離す比較（#134 の PM判断 2026-10-21 の B 案。一時の設定）。敵軍の本陣の守備の部隊を入口側へ、首領を奥側へ、
+	-- 本陣の中心を通る入口の向きの線の上に、中心から半分ずつ反対向きに離して置く（初期の位置と戻る位置）。
+	-- 計算は HonjinBunri.luau、置くのは HonjinBunriService。窓口の SetHonjinBunri で切り替え、テストプレイを止めれば既定に戻る。
+	-- 恒久の配置（Haichi.luau の構成とプレースの目印）は変えない。通常の伊賀1で今の配置（A）と比べる仮の値
+	HonjinBunri = {
+		Enabled = false, -- 既定で離すか。false は今の配置（A。守備の部隊も首領も本陣の中心）
+		Kyori = 60, -- 守備の部隊と首領を離す距離（スタッド）。比べる起点の仮の値
+		Fuchi = 10, -- 本陣の範囲の縁から内側へ空ける距離。部隊の広がり（GeninKotai 節の Spread）と同じにし、出す個体を範囲に収める
+		Step = 5, -- 置く位置に立てる足場が無いとき、中心からの距離をこの幅（スタッド）ずつ縮めて選び直す
+	},
+
+	-- 首領戦の記録（#134 の比べる記録。窓口の DumpShuryosen）。数え方は Shuryosen.luau、出来事を受けるのは HonjinBunriService
+	Shuryosen = {
+		Kyori = 20, -- 首領からこの距離（スタッド）の内に出撃メンバーがいる間を、首領と戦う間とみなす（巻き添えを数える間）
+		TekiKyori = 20, -- 出撃メンバーからこの距離の内に敵軍の体（下忍の個体・上忍と首領の個体）がいなければ、近くに敵がいない
+		IdouSokudo = 2, -- 近くに敵がいない間、この速さ（スタッド/秒）より速く動いていれば移動、遅ければ空待ちとみなす
+		Interval = 0.25, -- 出撃メンバーの位置を調べる間隔（秒）
+		SuiiInterval = 1, -- 首領の体力と本陣の耐久の推移を残す間隔（秒）。区切りごとに最後の値だけを残す
 	},
 
 	-- 拠点と秘計の地点（落石地点・大火計地域）の名札。全部をいつも出さず、クライアントごとに、中にいる拠点・注目の拠点・

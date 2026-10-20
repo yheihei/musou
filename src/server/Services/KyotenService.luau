@@ -21,7 +21,8 @@
 --   制圧は拠点の陥落の出来事として、拠点の中心で、制圧した軍が得をする形で士気に知らせる（ShikiService.notify）
 -- - 戦闘のフェーズの間、守備の兵数が上限より少なければ、間隔ごとに補充する（値は Config.luau の Kyoten 節）。
 --   補充を受けるのは、拠点の守備の部隊（配置で方針が防衛のその拠点から始まる部隊か、補充で作った部隊）。
---   その部隊がいなくなっていたら、拠点の中心に守備の部隊（Shubi<拠点 ID>）を作る。
+--   その部隊がいなくなっていたら、拠点の中心に守備の部隊（Shubi<拠点 ID>）を作る（守備の部隊がとどまる位置を
+--   ButaiService.setShubiIchi で差し替えていれば、その位置に作る。#134 の比較）。
 --   生きていて範囲の外にいる（迎え撃ちに出ている）間は、戻るまで補充しない
 -- - 守備のいない拠点は、攻める軍（相手の軍の部隊と、敵軍の拠点では出撃したプレイヤー）が範囲の中にいる間、
 --   時間に比例して耐久が減る。下忍の個体と窓口で出した敵は攻める軍に数えない（部隊のデータで数える）
@@ -531,11 +532,12 @@ local function hoju(entry: Entry)
 		return
 	end
 	local center = entry.cframe.Position
+	local ichi = ButaiService.shubiIchiOf(entry.state.id)
 	local created = ButaiService.add({
 		id = id,
 		gun = entry.state.gun,
 		heisu = amount,
-		position = { x = center.X, z = center.Z },
+		position = ichi or { x = center.X, z = center.Z },
 		kyoten = entry.state.id,
 		shubi = true,
 	})
@@ -851,6 +853,12 @@ local function describeGensho(record: Kiroku): { [string]: any }
 		butaiNomi = record.butaiNomi,
 		seiatsu = record.seiatsu,
 	}
+end
+
+-- 拠点 id のこの出撃（決着の後は最後の出撃）の耐久の減りの記録（DumpGensho の拠点1つと同じ形）。記録が無ければ nil
+function KyotenService.genshoOf(id: string): { [string]: any }?
+	local record = kiroku[id]
+	return if record then describeGensho(record) else nil
 end
 
 local function describe(entry: Entry): { [string]: any }

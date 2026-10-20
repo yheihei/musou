@@ -1275,6 +1275,19 @@ local SNAPSHOT = {
 		SaikiSonmo = 10,
 		SaikiHealth = 0.5,
 	},
+	HonjinBunri = {
+		Enabled = false,
+		Kyori = 60,
+		Fuchi = 10,
+		Step = 5,
+	},
+	Shuryosen = {
+		Kyori = 20,
+		TekiKyori = 20,
+		IdouSokudo = 2,
+		Interval = 0.25,
+		SuiiInterval = 1,
+	},
 	LabelSentaku = {
 		MaxCount = 3,
 		NearDistance = 200,

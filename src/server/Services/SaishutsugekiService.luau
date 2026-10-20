@@ -377,6 +377,12 @@ local function probeMen(x: number, z: number): { Saishutsugeki.Men }
 	return list
 end
 
+-- (x, z) の足場の面（真上から下へ順に。再出撃の足場と同じ調べ方）。#134 の本陣の守備と首領を離す比較で、
+-- 置く位置に立てるかを確かめる（HonjinBunriService）
+function SaishutsugekiService.probeMen(x: number, z: number): { Saishutsugeki.Men }
+	return probeMen(x, z)
+end
+
 -- 出撃したときの足場の診断の最後の結果。出撃していなければ nil
 type Shindan = {
 	stageId: string,

@@ -8,6 +8,8 @@
 -- - 上忍の位置は、部隊を進める間隔（Config.luau の Butai 節）ごとに率いる部隊の位置へ合わせる。
 --   戦闘のフェーズで部隊が消えていたら、率いる部隊を外してその場に残す
 -- - 首領は本陣の範囲にとどまる。setPosition で範囲の外の位置を渡されたら、範囲の縁へ寄せる（Hoshin.clampToRange）
+-- - 首領の戻る位置は本陣の中心。setShuryoIchi で本陣の範囲の中の位置に差し替えられる（#134 の本陣の守備と首領を離す比較で
+--   HonjinBunriService が使う）。個体が出ていなければデータの位置もすぐ移す。出撃し直すと外れる
 -- - 被ダメージの受け口は damage の1つ。プレイヤーの攻撃（CombatService）も秘計（大火計・爆破罠）もここを通す。
 --   与ダメージは威力を防御で軽減したもの（Stats.damage）。damaged で、個体に反応（吹き飛びなど）を始めさせる
 -- - 体力が 0 になった上忍は倒れる。率いていた部隊は残し、士気だけ下げる（ButaiService.loseJonin）。
@@ -95,6 +97,8 @@ local joninList: { Jonin.Jonin } = {}
 local folder: Folder
 -- 首領のキャラクター ID から引く、とどまる本陣の範囲（目印のパーツの中心・向き・大きさ）
 local honjinRangeOf: { [string]: { cframe: CFrame, size: Vector3 } } = {}
+-- 首領のキャラクター ID から引く、戻る位置の差し替え（setShuryoIchi。無ければ本陣の中心）
+local shuryoIchiOf: { [string]: Jonin.Point } = {}
 -- 個体として出ている上忍と首領のキャラクター ID
 local kotaiOf: { [string]: boolean } = {}
 -- キャラクター ID から引く、毒の中身
@@ -325,7 +329,8 @@ function JoninService.isKotai(id: string): boolean
 end
 
 -- 個体が戻る位置。目的地を差し替えていればその目的地（関数が nil を返したら今の位置）、率いる部隊があればその位置、
--- 首領は本陣の中心、部隊を失った上忍は部隊を失ったときの位置（分からなければ今の位置）。いなければ nil
+-- 首領は本陣の中心（setShuryoIchi で差し替えていればその位置）、部隊を失った上忍は部隊を失ったときの位置
+-- （分からなければ今の位置）。いなければ nil
 function JoninService.homeOf(id: string): Jonin.Point?
 	local jonin = find(id)
 	if not jonin then
@@ -342,6 +347,10 @@ function JoninService.homeOf(id: string): Jonin.Point?
 	end
 	local range = if jonin.shuryo then honjinRangeOf[jonin.id] else nil
 	if range then
+		local ichi = shuryoIchiOf[jonin.id]
+		if ichi then
+			return { x = ichi.x, z = ichi.z }
+		end
 		local center = range.cframe.Position
 		return { x = center.X, z = center.Z }
 	end
@@ -549,9 +558,33 @@ function JoninService.setPosition(id: string, position: Jonin.Point): boolean
 	return true
 end
 
+-- 首領の戻る位置を point に差し替える（nil で外し、本陣の中心に戻す。#134 の比較）。本陣の範囲の外は縁へ寄せる。
+-- 個体が出ていなければデータの位置もすぐ移す（出ていれば、戦う相手がいないときに個体が歩いて移る）。
+-- 首領でないか、いないか、倒れていれば false
+function JoninService.setShuryoIchi(id: string, point: Jonin.Point?): boolean
+	local jonin = find(id)
+	local range = if jonin and jonin.shuryo then honjinRangeOf[jonin.id] else nil
+	if not jonin or not range or Jonin.isDefeated(jonin) then
+		return false
+	end
+	if point then
+		local offset = range.cframe:PointToObjectSpace(Vector3.new(point.x, range.cframe.Position.Y, point.z))
+		local localX, localZ = Hoshin.clampToRange(offset.X, offset.Z, range.size.X, range.size.Z)
+		local world = range.cframe:PointToWorldSpace(Vector3.new(localX, 0, localZ))
+		shuryoIchiOf[id] = { x = world.X, z = world.Z }
+	else
+		shuryoIchiOf[id] = nil
+	end
+	if not kotaiOf[id] then
+		JoninService.setPosition(id, JoninService.homeOf(id) :: Jonin.Point)
+	end
+	return true
+end
+
 local function clear()
 	table.clear(joninList)
 	table.clear(honjinRangeOf)
+	table.clear(shuryoIchiOf)
 	table.clear(kotaiOf)
 	table.clear(poisonOf)
 	table.clear(overrideOf)
