@@ -763,7 +763,7 @@ local function registerDebugCommands()
 			end
 			local enabled = SaishutsugekiService.isSoloShiboEnabled()
 			local action = if soloShiboOverride == nil
-				then `Config.luau の SoloShiboHaiboku（{tostring(Config.Stage.SoloShiboHaiboku)}）に戻した`
+				then ` Config.luau の SoloShiboHaiboku（{tostring(Config.Stage.SoloShiboHaiboku)}）に戻した`
 				elseif enabled then "入れた"
 				else "切った"
 			local nextRule = if enabled
