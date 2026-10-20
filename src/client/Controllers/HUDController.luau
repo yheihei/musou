@@ -11,8 +11,10 @@
 --   残りはキャラクターの Attribute の HogoUntil（ReplicatedStorage.Shared.Saishutsugeki.HOGO_ATTRIBUTE）とサーバーの時刻で数え、
 --   時間切れ・攻撃・奥義・秘計（サーバーが Attribute を消す）・倒れたとき・戦闘のフェーズの外で消す。出す間は操作の案内を上へ寄せ、
 --   HUD の上の戦闘中の台詞も同じ高さだけ寄せる（Ui.setHudLift）
--- - 右下に撃破数（GekihaHyoji）。その上に持ち込んだ秘計の枚を、枚の順に名前と切るボタンで並べ、使用済みの枚は暗くする。
---   持ち込みが無いときは出さない
+-- - 右下に撃破数（GekihaHyoji）。その上の別の帯（撃破の大見出しはさらにその上。GekihaEnshutsu）に、持ち込んだ秘計の枚を、
+--   枚の順に並べる。枚は #182 の共通の意匠（暗い半透明の地と薄い金属の縁）で、左上に切るボタンの表記（使えるときは金）、
+--   その下に名前。使用済みの枚は地と縁を薄くして文字を灰色にし、右上の「使用済み」の文字と、枚を斜めに切る線の印でも
+--   見分ける（色だけに頼らない）。持ち込みが無いときは出さない。使用回数・重複の禁止・発動の判定は HikeiService のまま
 -- - 体力のゲージの上に操作の案内。ボタン表記は入力の対応表から引き、入力の種類で切り替える（秘計の枚のボタンも）
 -- - イベントシーンの再生中は setVisible で隠す
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、戦闘のフェーズの出撃メンバーにだけ出す。ロビー・リザルトと
@@ -141,12 +143,22 @@ end
 -- 秘計の枚1つ
 type HikeiSlot = {
 	frame: Frame,
+	-- 薄い金属の縁
+	fuchi: UIStroke,
 	-- 切るボタンの表記
 	key: TextLabel,
 	name: TextLabel,
-	-- 使用済みの印
+	-- 使用済みの文字と、枚を斜めに切る線の印
 	used: TextLabel,
+	sen: Frame,
 }
+
+-- 秘計の枚の地と縁の透明度（使えるときと使用済み）と、使用済みの印の線の傾き（度）
+local HIKEI_TRANSPARENCY = 0.3
+local HIKEI_USED_TRANSPARENCY = 0.72
+local HIKEI_FUCHI_TRANSPARENCY = 0.25
+local HIKEI_USED_FUCHI_TRANSPARENCY = 0.7
+local HIKEI_SEN_ROTATION = -14
 
 type Gui = {
 	healthFill: Frame,
@@ -178,7 +190,7 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 			Position = UDim2.fromOffset(8, 4),
 			Size = UDim2.new(1, -16, 0, 18),
 			TextSize = Ui.TextSize.Small,
-			TextColor3 = Ui.Color.Accent,
+			TextColor3 = HudIsho.Color.Kin,
 		})
 		local name = label({
 			Name = "HikeiName",
@@ -187,6 +199,7 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 			Font = Ui.Font.Heavy,
 			TextSize = Ui.TextSize.Large,
 		})
+		HudIsho.rinkaku(name, 1.5)
 		local used = label({
 			Name = "Used",
 			AnchorPoint = Vector2.new(1, 0),
@@ -198,22 +211,24 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 			Text = "使用済み",
 			Visible = false,
 		})
-		local frame = Ui.create("Frame", {
+		-- 使用済みの印。枚を左下から右上へ斜めに切る線（入力は受け取らない）
+		local sen = HudIsho.kirikomi({
+			Name = "UsedSen",
+			Position = UDim2.fromScale(0.5, 0.62),
+			Size = UDim2.new(1, -8, 0, 2),
+			Visible = false,
+		}, Ui.Color.Disabled, HIKEI_SEN_ROTATION, "None")
+		local fuchi = HudIsho.fuchi(1, HIKEI_FUCHI_TRANSPARENCY)
+		local frame = HudIsho.obi({
 			Name = `Hikei{slot}`,
 			LayoutOrder = slot,
 			Size = UDim2.fromOffset(HIKEI_WIDTH, HIKEI_HEIGHT),
-			BackgroundColor3 = Ui.Color.Panel,
-			BackgroundTransparency = 0.35,
-			BorderSizePixel = 0,
 			Visible = false,
-		}, {
-			Ui.create("UICorner", { CornerRadius = UDim.new(0, 8) }),
-			Ui.create("UIStroke", { Color = Ui.Color.Accent, Thickness = 1 }),
-			key,
-			name,
-			used,
-		})
-		table.insert(slots, { frame = frame :: Frame, key = key, name = name, used = used })
+		}, HIKEI_TRANSPARENCY, "None")
+		for _, child in { Ui.create("UICorner", { CornerRadius = UDim.new(0, 4) }), fuchi, key, name, used, sen } do
+			child.Parent = frame
+		end
+		table.insert(slots, { frame = frame, fuchi = fuchi, key = key, name = name, used = used, sen = sen })
 		table.insert(children, frame)
 	end
 	local row = Ui.create("Frame", {
@@ -448,10 +463,12 @@ function HUDController.start()
 				local isUsed = table.find(used, definition.id) ~= nil
 				view.key.Text = Ui.label(InputMap.Hikei[slot].labels)
 				view.name.Text = definition.displayName
-				view.frame.BackgroundTransparency = if isUsed then 0.75 else 0.35
-				view.key.TextColor3 = if isUsed then Ui.Color.Disabled else Ui.Color.Accent
+				view.frame.BackgroundTransparency = if isUsed then HIKEI_USED_TRANSPARENCY else HIKEI_TRANSPARENCY
+				view.fuchi.Transparency = if isUsed then HIKEI_USED_FUCHI_TRANSPARENCY else HIKEI_FUCHI_TRANSPARENCY
+				view.key.TextColor3 = if isUsed then Ui.Color.Disabled else HudIsho.Color.Kin
 				view.name.TextColor3 = if isUsed then Ui.Color.Disabled else Ui.Color.Text
 				view.used.Visible = isUsed
+				view.sen.Visible = isUsed
 			end
 		end
 	end
