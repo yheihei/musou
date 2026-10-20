@@ -22,6 +22,10 @@
 --   交戦中は前線に並び、敵軍の下忍と向かい合って攻撃の動作をする（下の「交戦」）
 -- - 狙う相手がいない部隊の下忍の個体（味方軍はいつも）は、交戦していなければ、部隊の位置（setHomeProvider で登録した
 --   関数で引く）の周りの自分の位置へ戻り、部隊について歩く。窓口で出した敵はその場にとどまる
+-- - 追跡を絞る部隊（setTsuisekiProvider で登録した関数で引く。#134 の比べる設定の、敵軍の本陣の守備の部隊）の個体は、
+--   担当の位置（部隊の位置）から追う範囲の内のプレイヤーだけを追い始め、追っているプレイヤーは追う範囲 + 幅の内まで追い続ける
+--   （HonjinBunri.canOu）。それより遠くへ出たら担当の位置の周りの自分の位置へ戻る。追い始めた・戻り始めた・戻り終えた・
+--   戻り終える前に追い直したこと（HonjinBunri.tsuisekiNext）を tsuisekiChanged で知らせる。狙う距離（AggroRange）は変えない
 --
 -- 交戦（#89。並びの計算は ReplicatedStorage.Shared.Zensen、数値は Config.luau の Zensen 節）
 -- - 交戦中の部隊（setKosenProvider で登録した関数で引く）の個体のうち、プレイヤーを狙っていないものは、考える間隔ごとに
@@ -118,6 +122,7 @@ local EnemySpacing = require(ReplicatedStorage.Shared.EnemySpacing)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
+local HonjinBunri = require(ReplicatedStorage.Shared.HonjinBunri)
 local KogekiToken = require(ReplicatedStorage.Shared.KogekiToken)
 local KotaiPool = require(ReplicatedStorage.Shared.KotaiPool)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
@@ -184,6 +189,8 @@ type Enemy = {
 	target: Player?,
 	-- 交戦の損害の演出で倒したか（部隊の兵数は交戦の計算で減らし終えているので、倒れても知らせない）
 	kosenSongai: boolean?,
+	-- 追跡を絞る部隊の個体の、追跡の様子（追っている・戻っている。とどまっていれば nil）
+	tsuiseki: HonjinBunri.TsuisekiJotai?,
 }
 
 -- 交戦中の部隊の個体の並ぶ位置（Zensen の並び）
@@ -208,6 +215,15 @@ export type KosenInfo = {
 	-- 自分の部隊と相手の部隊の水平の位置
 	position: Zensen.Point,
 	aitePosition: Zensen.Point,
+}
+
+-- 追跡を絞る部隊の様子（setTsuisekiProvider で登録した関数が返す。#134 の比べる設定）
+export type TsuisekiInfo = {
+	-- 担当の位置（水平。高さは問わない）
+	tanto: Vector3,
+	-- 担当の位置から追い始める範囲と、追い続ける幅（HonjinBunri.canOu）
+	hani: number,
+	haba: number,
 }
 
 -- 交戦中の部隊の個体の様子（窓口の確認用。kosenKotaiOf）
@@ -302,6 +318,11 @@ local gekihaEvent = Instance.new("BindableEvent")
 -- （部隊の下忍の個体なら。窓口で出した敵は nil）で発火する。救援数と、窓口で出した下忍の拠点の耐久（KyotenService）が受ける
 EnemyService.gekiha = gekihaEvent.Event
 
+local tsuisekiChangedEvent = Instance.new("BindableEvent")
+-- 追跡を絞る部隊の下忍の個体の追跡の様子が変わったときに、モデル・部隊 ID・出来事（HonjinBunri.TsuisekiHenka）で発火する
+-- （HonjinBunriService の首領戦の記録が受ける）
+EnemyService.tsuisekiChanged = tsuisekiChangedEvent.Event
+
 local kotaiDefeatedEvent = Instance.new("BindableEvent")
 -- 部隊の下忍の個体が倒れたときに、モデル・部隊 ID・軍・倒れた位置（Vector3）・とどめを刺したプレイヤー（いなければ nil）・
 -- 兵数の減少を拠点の耐久に数えないか（silent）で発火する。倒した人によらず発火する（GeninKotaiService が兵数を1減らす）
@@ -320,6 +341,8 @@ local radii: { [string]: number } = {}
 local homeProvider: ((butaiId: string) -> Vector3?)? = nil
 -- 部隊 ID から交戦中の部隊の様子を引く関数（GeninKotaiService が登録する）。交戦していなければ nil を返す
 local kosenProvider: ((butaiId: string) -> KosenInfo?)? = nil
+-- 部隊 ID から追跡を絞る部隊の様子を引く関数（HonjinBunriService が登録する）。絞らなければ nil を返す
+local tsuisekiProvider: ((butaiId: string) -> TsuisekiInfo?)? = nil
 -- 交戦中の部隊の敵軍の個体がプレイヤーを狙うか。窓口の SetKosenAggro で切り替える（確認用）
 local kosenAggro = true
 local enemies: { [Model]: Enemy } = {}
@@ -443,8 +466,12 @@ local function templateFor(kind: string, gun: Gun.Gun, color: Color3?): Template
 	return template
 end
 
--- position から range（スタッド）以内で一番近い、倒れていないプレイヤー
-local function findNearestTarget(position: Vector3, range: number): (Player?, BasePart?)
+-- position から range（スタッド）以内で一番近い、倒れていないプレイヤー。allow を渡すと、allow が true を返すプレイヤーだけ
+local function findNearestTarget(
+	position: Vector3,
+	range: number,
+	allow: ((player: Player, root: BasePart) -> boolean)?
+): (Player?, BasePart?)
 	local bestPlayer, bestRoot, bestDistance = nil, nil, range
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
@@ -452,7 +479,7 @@ local function findNearestTarget(position: Vector3, range: number): (Player?, Ba
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if humanoid and root and humanoid.Health > 0 then
 			local distance = (root.Position - position).Magnitude
-			if distance < bestDistance then
+			if distance < bestDistance and (not allow or allow(player, root)) then
 				bestPlayer, bestRoot, bestDistance = player, root, distance
 			end
 		end
@@ -1017,6 +1044,18 @@ local function arrangeZensen(aims: { [Enemy]: Target }, kosenOf: (butaiId: strin
 	end
 end
 
+-- 追跡を絞る部隊の個体の追跡の様子を、この判断でプレイヤーを追うか ou で決め直し、変わったら知らせる。
+-- 担当の位置の周りの自分の位置から HomeRadius の内にいれば、戻り終えたとみなす
+local function updateTsuiseki(enemy: Enemy, tsuiseki: TsuisekiInfo, ou: boolean)
+	local home = tsuiseki.tanto + enemy.offset
+	local tsuita = horizontalDistance(enemy.root.Position, home) <= Config.GeninKotai.HomeRadius
+	local jotai, henka = HonjinBunri.tsuisekiNext(enemy.tsuiseki, ou, tsuita)
+	enemy.tsuiseki = jotai
+	if henka and enemy.butai then
+		tsuisekiChangedEvent:Fire(enemy.model, enemy.butai, henka)
+	end
+end
+
 -- 考える間隔ごとに、敵軍の体ごとに狙うプレイヤーを決め、攻撃トークンを渡し、交戦中の部隊の個体を前線と控えに並べてから動かす。
 -- 味方軍の下忍の個体はプレイヤーを狙わず、攻撃トークンの候補にも入らない（部隊について歩くか、交戦中なら前線と控えに並ぶ）。
 -- 交戦中の部隊の敵軍の個体は、Zensen 節の AggroRange 以内のプレイヤーだけを狙い、狙っている間は並ばない
@@ -1037,6 +1076,20 @@ local function thinkOnce(now: number)
 		end
 		return if cached then cached else nil
 	end
+	-- 部隊 ID ごとの追跡を絞る様子。この判断の中で部隊ごとに1回だけ引く（絞らなければ false）
+	local tsuisekiCache: { [string]: TsuisekiInfo | false } = {}
+	local function tsuisekiOf(butaiId: string?): TsuisekiInfo?
+		local provider = tsuisekiProvider
+		if not butaiId or not provider then
+			return nil
+		end
+		local cached = tsuisekiCache[butaiId]
+		if cached == nil then
+			cached = provider(butaiId) or false
+			tsuisekiCache[butaiId] = cached
+		end
+		return if cached then cached else nil
+	end
 	if aiEnabled then
 		for _, enemy in enemies do
 			if enemy.gun == AITE_GUN and enemy.humanoid.Health > 0 then
@@ -1045,7 +1098,22 @@ local function thinkOnce(now: number)
 				if kosenOf(enemy.butai) then
 					range = if kosenAggro then Config.Zensen.AggroRange else 0
 				end
-				local player, root = findNearestTarget(enemy.root.Position, range)
+				-- 追跡を絞る部隊の個体は、担当の位置から追う範囲の内のプレイヤーだけを追う（追っているプレイヤーは幅の分まで）
+				local tsuiseki = tsuisekiOf(enemy.butai)
+				local allow: ((player: Player, root: BasePart) -> boolean)? = nil
+				if tsuiseki then
+					allow = function(player: Player, root: BasePart): boolean
+						local oitsuzuke = enemy.tsuiseki == "Tsuiseki" and enemy.target == player
+						local distance = horizontalDistance(root.Position, tsuiseki.tanto)
+						return HonjinBunri.canOu(distance, oitsuzuke, tsuiseki.hani, tsuiseki.haba)
+					end
+				end
+				local player, root = findNearestTarget(enemy.root.Position, range, allow)
+				if tsuiseki then
+					updateTsuiseki(enemy, tsuiseki, player ~= nil)
+				else
+					enemy.tsuiseki = nil
+				end
 				if player and root then
 					aims[enemy] = { player = player, root = root }
 					if enemy.kind == "Genin" and not isDowned(enemy) then
@@ -1427,6 +1495,18 @@ end
 -- 交戦中の部隊の個体は、交戦の組ごとに前線と控えに並ぶ
 function EnemyService.setKosenProvider(provider: (butaiId: string) -> KosenInfo?)
 	kosenProvider = provider
+end
+
+-- 部隊 ID から追跡を絞る部隊の様子（担当の位置と、追う範囲と幅）を引く関数を登録する（nil で外す）。絞らなければ nil を返す。
+-- 絞る部隊の敵軍の個体は、担当の位置から追う範囲の内のプレイヤーだけを追い、遠くへ出たら担当の位置へ戻る（#134 の比べる設定）
+function EnemyService.setTsuisekiProvider(provider: ((butaiId: string) -> TsuisekiInfo?)?)
+	tsuisekiProvider = provider
+end
+
+-- 出ている部隊の下忍の個体の部隊 ID。窓口で出した敵と、出ていない体は nil
+function EnemyService.butaiOf(model: Model): string?
+	local enemy = enemies[model]
+	return if enemy then enemy.butai else nil
 end
 
 -- 交戦中の部隊の敵軍の個体が、近くのプレイヤーを狙うかを切り替える（確認用。止めると、前線の攻撃の動作が

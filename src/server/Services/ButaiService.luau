@@ -746,6 +746,11 @@ function ButaiService.setShubiIchi(kyotenId: string, point: Butai.Point?): { str
 	return moved
 end
 
+-- 拠点の守備の部隊として足した部隊（AddSpec の shubi）が守る拠点 ID。守備の部隊でなければ nil
+function ButaiService.shubiKyotenOf(id: string): string?
+	return shubiKyotenOf[id]
+end
+
 -- 拠点 kyotenId の守備の部隊がとどまる位置の差し替え。差し替えていなければ nil
 function ButaiService.shubiIchiOf(kyotenId: string): Butai.Point?
 	local ichi = shubiIchi[kyotenId]

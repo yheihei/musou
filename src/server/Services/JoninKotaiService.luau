@@ -43,6 +43,9 @@
 --   その項目の取得元の区間（Motions.sourceForKata）を型の長さに合わせて流し、区間の終わりで止める（MotionPlayer）。
 --   窓口の SetMotion で差し替えた武器種の項目は、差し替えの ID と区間で流す
 -- - 敵軍の上忍と首領が考えるたびに、setHikeiDecider で登録した秘計の判断を呼ぶ。個体として出ていない上忍と首領にも呼ぶ
+-- - 迎え撃ちの間（setGeigekiProvider で登録した関数が true を返す首領。#134 の比べる設定）は、追いかける範囲（本陣の範囲）の
+--   中の相手を AggroRange より遠くても狙い（Kata.chooseTarget の uchi）、範囲の中を歩いて向かって型で戦う。範囲の外へは追わない
+-- - 狙う相手が変わったら targetChanged、型を出し始めたら kataStarted で知らせる（首領戦の記録が受ける）
 -- - 窓口の SetJoninAI false で戦いと秘計の判断を止める（個体は戻る位置へ戻る）。UseKata で型を1回出させる
 
 local HttpService = game:GetService("HttpService")
@@ -162,6 +165,13 @@ local JoninKotaiService = {}
 -- 個体を置く workspace のフォルダの名前
 JoninKotaiService.FOLDER = "JoninKotai"
 
+local targetChangedEvent = Instance.new("BindableEvent")
+-- 個体の狙う相手が変わったときに、キャラクター ID・新しい相手（いなくなったら nil）・前の相手・迎え撃ちの間だったかで発火する
+JoninKotaiService.targetChanged = targetChangedEvent.Event
+local kataStartedEvent = Instance.new("BindableEvent")
+-- 個体が型を出し始めたときに、キャラクター ID・型 ID で発火する
+JoninKotaiService.kataStarted = kataStartedEvent.Event
+
 -- 毒の間に出す緑の煙の名前と色（下忍の個体と同じ見た目）
 local POISON_NAME = "Doku"
 local POISON_COLOR = Color3.fromRGB(110, 210, 70)
@@ -201,6 +211,8 @@ local noFlinchProviders: { (id: string) -> boolean } = {}
 local aiEnabled = true
 -- 敵軍の上忍と首領が考えるたびに呼ぶ、秘計を使う判断（#128 が登録する）
 local hikeiDecider: ((situation: Situation) -> ())? = nil
+-- 上忍か首領が迎え撃ちの間かを返す関数（#134 の比べる設定。HonjinBunriService が登録する）
+local geigekiProvider: ((id: string) -> boolean)? = nil
 -- 型の選択と、次の型を選べる時刻に使う乱数
 local random = Random.new()
 
@@ -328,6 +340,31 @@ end
 -- 判断の中で HikeiService.useByJonin を呼んで秘計を使う（#128）
 function JoninKotaiService.setHikeiDecider(decider: ((situation: Situation) -> ())?)
 	hikeiDecider = decider
+end
+
+-- 上忍か首領が迎え撃ちの間かを返す関数を登録する（nil で外す）。迎え撃ちの間は、追いかける範囲の中の相手を
+-- Kata 節の AggroRange より遠くても狙う（#134 の比べる設定の首領の迎え撃ち）
+function JoninKotaiService.setGeigekiProvider(provider: ((id: string) -> boolean)?)
+	geigekiProvider = provider
+end
+
+-- 上忍か首領 id が迎え撃ちの間か
+local function isGeigeki(id: string): boolean
+	local provider = geigekiProvider
+	if not provider then
+		return false
+	end
+	local ok, result = pcall(provider, id)
+	return ok and result == true
+end
+
+-- 個体の狙う相手を target にする。変わったら targetChanged で知らせる
+local function setTarget(kotai: Kotai, target: Instance?, geigeki: boolean?)
+	local previous = kotai.target
+	kotai.target = target
+	if previous ~= target then
+		targetChangedEvent:Fire(kotai.id, target, previous, geigeki == true)
+	end
 end
 
 -- 出撃して残っているメンバーの水平の位置
@@ -686,6 +723,7 @@ local function startRun(
 	for _, scheduled in ActionState.hits(timeline) do
 		task.delay(scheduled.at, fireHit, kotai, run, scheduled.hit, aite)
 	end
+	kataStartedEvent:Fire(kotai.id, entry.id)
 end
 
 -- 相手 aite と戦う。狙う相手を選んで間合いまで近づき、型を選べる時刻なら型を出す。狙える相手がいなければ false を返す
@@ -702,8 +740,11 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	end
 	local attacker = kotai.lastAttacker
 	local remembered: Kata.Attacker<Instance>? = if attacker then { key = attacker, at = kotai.lastAttackedAt } else nil
-	local chosen = Kata.chooseTarget(candidates, kotai.target, remembered, now)
-	kotai.target = chosen
+	-- 迎え撃ちの間は、追いかける範囲の中の相手を距離によらず狙う（範囲の外へは追わない）
+	local geigeki = isGeigeki(jonin.id)
+	local uchi = if geigeki then math.huge else nil
+	local chosen = Kata.chooseTarget(candidates, kotai.target, remembered, now, nil, uchi)
+	setTarget(kotai, chosen, geigeki)
 	local targetPosition = if chosen then positionOf[chosen] else nil
 	if not targetPosition then
 		return false
@@ -757,7 +798,7 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	if aite and fight(kotai, jonin, home, aite, now) then
 		return
 	end
-	kotai.target = nil
+	setTarget(kotai, nil)
 	local dx, dz = home.x - position.X, home.z - position.Z
 	if dx * dx + dz * dz > Config.Jittaikaken.HomeRadius ^ 2 then
 		kotai.humanoid:MoveTo(Vector3.new(home.x, position.Y, home.z))
@@ -800,7 +841,7 @@ local function onDefeated(id: string)
 	end
 	kotai.dying = true
 	cancelRun(kotai, os.clock())
-	kotai.target = nil
+	setTarget(kotai, nil)
 	removePoisonLook(kotai)
 	kotai.barRate = 0
 	Appearance.setHealthBar(kotai.model, 0)
@@ -968,7 +1009,7 @@ local function registerDebugCommands()
 				local now = os.clock()
 				for _, kotai in kotaiOf do
 					cancelRun(kotai, now)
-					kotai.target = nil
+					setTarget(kotai, nil)
 				end
 			end
 			return `上忍と首領の AI を{if aiEnabled then "再開した" else "止めた"}`
@@ -1023,7 +1064,7 @@ local function registerDebugCommands()
 					then `{name} は {jonin.displayName} の戦う相手にいないか、倒れている`
 					else `{jonin.displayName} の戦う相手がいない`
 			end
-			kotai.target = chosen.ref
+			setTarget(kotai, chosen.ref)
 			startRun(kotai, jonin, entry, chosen.position, aite, now)
 			local yobiDosa = round(Kata.timelineOf(entry.def, jonin.stats.AttackSpeed).Startup)
 			local away = round(best)

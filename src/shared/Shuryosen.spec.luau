@@ -12,6 +12,8 @@ local PARAMS: Shuryosen.Params = {
 	IdouSokudo = 2,
 	Interval = 0.25,
 	SuiiInterval = 1,
+	HanareKyori = 40,
+	SobaKyori = 20,
 }
 
 local function sample(name: string, fields: { [string]: any }): Shuryosen.Sample
@@ -137,8 +139,74 @@ test(
 	end
 )
 
+test(
+	"首領が初めて出撃メンバーを狙った秒と迎え撃ちだったか、初めて型を出した秒と型の数を残す",
+	function()
+		local kiroku = Shuryosen.new(100)
+		Shuryosen.shuryoTarget(kiroku, 104.5, false)
+		Shuryosen.shuryoTarget(kiroku, 110, true)
+		Shuryosen.shuryoKata(kiroku, 106)
+		Shuryosen.shuryoKata(kiroku, 108)
+		local hanno = Shuryosen.describe(kiroku, 111).hanno
+		expect(hanno.firstTargetAt).toBe(4.5)
+		expect(hanno.firstTargetGeigeki).toBe(false)
+		expect(hanno.targetKaisu).toBe(2)
+		expect(hanno.firstKataAt).toBe(6)
+		expect(hanno.kataKaisu).toBe(2)
+	end
+)
+
+test(
+	"迎え撃ちは始めた回数と最初の秒、迎え撃っていた秒を数え、決着の後は数えない",
+	function()
+		local kiroku = Shuryosen.new(0)
+		Shuryosen.geigeki(kiroku, 0.25, 0.25, false)
+		Shuryosen.geigeki(kiroku, 0.5, 0.25, true)
+		Shuryosen.geigeki(kiroku, 0.75, 0.25, true)
+		Shuryosen.geigeki(kiroku, 1, 0.25, true)
+		Shuryosen.geigeki(kiroku, 1.25, 0.25, false)
+		Shuryosen.geigeki(kiroku, 1.5, 0.25, true)
+		Shuryosen.kessanOf(kiroku, 1.6, true, "TekigunHonjinSeiatsu")
+		Shuryosen.geigeki(kiroku, 1.75, 0.25, true)
+		local hanno = Shuryosen.describe(kiroku, 2).hanno
+		expect(hanno.geigekiKaisu).toBe(2)
+		expect(hanno.geigekiFirstAt).toBe(0.5)
+		expect(hanno.geigekiJikan).toBe(0.8)
+	end
+)
+
+test(
+	"守備の追跡の出来事を数え、担当の位置から離れた数の最大と推移を残し、首領のそばの数は首領と戦う間だけ数える",
+	function()
+		local kiroku = Shuryosen.new(0)
+		for _, henka in { "Oihajime", "Oihajime", "Modorihajime", "Oufuku", "Modorihajime", "Modotta", "X" } do
+			Shuryosen.tsuisekiHenka(kiroku, henka)
+		end
+		-- 首領と戦う間でなければ、首領のそばの数は数えない
+		Shuryosen.sample(kiroku, 0.5, { sample("A", { shuryoKyori = 30 }) }, PARAMS)
+		Shuryosen.shubiSample(kiroku, 0.5, 0.5, 2, 4, PARAMS)
+		Shuryosen.sample(kiroku, 0.5, { sample("A", { shuryoKyori = 10 }) }, PARAMS)
+		Shuryosen.shubiSample(kiroku, 1.0, 0.5, 6, 8, PARAMS)
+		Shuryosen.sample(kiroku, 0.5, { sample("A", { shuryoKyori = 10 }) }, PARAMS)
+		Shuryosen.shubiSample(kiroku, 1.5, 0.5, 5, 2, PARAMS)
+		-- 首領がいなければ（nil）、そばの数は数えない
+		Shuryosen.shubiSample(kiroku, 2.5, 0.5, 1, nil, PARAMS)
+		local described = Shuryosen.describe(kiroku, 3)
+		expect(described.tsuiseki).toEqual({
+			oihajime = 2,
+			modorihajime = 2,
+			modotta = 1,
+			oufuku = 1,
+			hanareMax = 6,
+			hanareSuii = { { 0.5, 2 }, { 1.5, 5 }, { 2.5, 1 } },
+		})
+		expect(described.soba).toEqual({ max = 8, heikin = 5, jikan = 1, suii = { { 1.5, 2 } } })
+	end
+)
+
 test("記録の距離と間隔は正の値で、位置を調べる間隔は推移の区切りより短い", function()
 	local params = Config.Shuryosen
 	expect(params.Kyori > 0 and params.TekiKyori > 0 and params.IdouSokudo > 0).toBe(true)
 	expect(params.Interval > 0 and params.Interval < params.SuiiInterval).toBe(true)
+	expect(params.HanareKyori > 0 and params.SobaKyori > 0).toBe(true)
 end)

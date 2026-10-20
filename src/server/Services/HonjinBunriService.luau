@@ -17,12 +17,26 @@
 --   どちらかが立てなければ Step ずつ縮めて選び直す。置いた位置と足場の高さは、窓口の返り値と DumpShuryosen の bunri に書く
 -- - 窓口の WarpToIriguchi で、プレイヤーを敵軍の本陣の入口側の縁の外へ、中心を向けて移す（制圧狙いの確認の入口）
 --
+-- B を土台にした比べる設定（#134 の PM判断 2026-10-21 の次段階。判断は HonjinBunri.luau、値は HonjinBunri 節の Tsuiseki と Geigeki）
+-- - どちらも B の間（今の出撃で守備と首領を離して置いた戦闘のフェーズ）の敵軍の本陣だけに効く。A・軍団の帳簿を使うステージ・
+--   味方軍の本陣には効かせない。窓口で別々に切り替え、テストプレイを止めれば消える。戦闘の間に切り替えるとすぐ効く
+-- - 守備の追跡と戻り（窓口の SetHonjinShubiTsuiseki）。敵軍の本陣の守備の部隊（ButaiService.shubiKyotenOf が本陣の部隊。
+--   補充で作る守備も）の下忍の個体の追うプレイヤーを、担当の位置（守備の部隊の位置）からの距離で絞る
+--   （EnemyService.setTsuisekiProvider。追う範囲と幅は HonjinBunri.canOu）
+-- - 首領の迎え撃ち（窓口の SetShuryoGeigeki）。Shuryosen 節の Interval ごとに、本陣の範囲の中の守備の下忍（範囲の中の
+--   敵軍の部隊の兵数と、範囲の外の部隊の出ている個体）と出撃メンバーを数えて迎え撃つかを決め直し（HonjinBunri.geigekiOf）、
+--   迎え撃つ間は首領が範囲の中の出撃メンバーを距離によらず狙う（JoninKotaiService.setGeigekiProvider）。
+--   始めたときと終えたときに出力に出す
+--
 -- 首領戦の記録（A でも B でも数える）
 -- - 戦闘のフェーズに入ったら始め、決着で止め、次の出撃まで残す（窓口の DumpShuryosen）
 -- - 首領に当たった攻撃（JoninService.damaged の、攻撃したプレイヤーがいるもの）、首領の体力（healthChanged）と撃破、
 --   倒れた敵軍の下忍の個体（EnemyService.kotaiDefeated。倒れた位置と部隊）、敵軍の本陣の耐久（KyotenService.taikyuChanged）と
 --   制圧、決着（StageService.finished）を受け、Shuryosen 節の Interval ごとに出撃メンバーの位置を調べる
 -- - 本陣の耐久の減りの内訳は、DumpGensho と同じ記録（KyotenService.genshoOf）を添える
+-- - 首領の反応（JoninKotaiService.targetChanged・kataStarted と迎え撃ちの様子）、守備の追跡（EnemyService.tsuisekiChanged と、
+--   守備の個体が担当の位置から離れた数）、首領と戦う間の首領のそばの守備の個体の数も数える。記録を始めたときの設定（A か B・
+--   離す距離・追跡・迎え撃ち）と、戦闘の間に切り替えた設定を添える
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -60,6 +74,14 @@ type Okiba = { shubi: Vector3, shuryo: Vector3, kyori: number, shubiY: number, s
 -- 窓口で切り替えた、離すかと離す距離。nil なら Config.luau の HonjinBunri 節
 local enabledOverride: boolean? = nil
 local kyoriOverride: number? = nil
+-- 窓口で切り替えた、守備の追跡を絞るかと追う範囲・幅、首領が迎え撃つか。nil なら Config.luau の HonjinBunri 節
+local tsuisekiOverride: boolean? = nil
+local haniOverride: number? = nil
+local habaOverride: number? = nil
+local geigekiOverride: boolean? = nil
+-- 首領が迎え撃っているかと、最後に決め直した時刻
+local geigekiChu = false
+local lastGeigekiAt: number? = nil
 -- 今の出撃で置いた位置（DumpShuryosen の bunri）。出撃し直すと消す
 local oita: { [string]: any }? = nil
 
@@ -72,6 +94,9 @@ local honjinId: string? = nil
 -- 前に位置を調べた時刻と、出撃メンバーごとの位置（動く速さを求める）
 local lastSampleAt: number? = nil
 local lastPositions: { [Player]: Vector3 } = {}
+-- 記録を始めたときの設定と、戦闘の間に窓口で切り替えた設定（[秒, 設定] の並び）
+local kirokuSettei: { [string]: any }? = nil
+local setteiRireki: { { any } } = {}
 
 local function round(value: number): number
 	return math.round(value * 10) / 10
@@ -92,6 +117,61 @@ end
 -- 今の設定の離す距離
 local function kyoriOf(): number
 	return kyoriOverride or Config.HonjinBunri.Kyori
+end
+
+-- 今の設定で守備の追跡を絞るかと、追う範囲・往復を防ぐ幅
+local function tsuisekiEnabled(): boolean
+	if tsuisekiOverride ~= nil then
+		return tsuisekiOverride
+	end
+	return Config.HonjinBunri.Tsuiseki.Enabled
+end
+
+local function haniOf(): number
+	return haniOverride or Config.HonjinBunri.Tsuiseki.Hani
+end
+
+local function habaOf(): number
+	return habaOverride or Config.HonjinBunri.Tsuiseki.Haba
+end
+
+-- 今の設定で首領が迎え撃つか
+local function geigekiEnabled(): boolean
+	if geigekiOverride ~= nil then
+		return geigekiOverride
+	end
+	return Config.HonjinBunri.Geigeki.Enabled
+end
+
+-- 今の出撃の戦闘のフェーズで、守備と首領を離して置いたか（B の間）
+local function isB(): boolean
+	local placed = oita
+	return placed ~= nil and placed.haichi == "B" and StageService.getPhase() == "Battle"
+end
+
+-- 今の設定（DumpShuryosen の setting と、記録を始めたときの設定）。enabled と kyori は離すかと離す距離の設定、
+-- haichi と oitaKyori は今の出撃で置いた配置（A か B）と実際に離した距離
+local function setteiOf(): { [string]: any }
+	local placed = oita
+	return {
+		enabled = isEnabled(),
+		kyori = kyoriOf(),
+		haichi = if placed then placed.haichi else nil,
+		oitaKyori = if placed and placed.haichi == "B" then placed.kyori else nil,
+		tsuiseki = { enabled = tsuisekiEnabled(), hani = haniOf(), haba = habaOf() },
+		geigeki = geigekiEnabled(),
+	}
+end
+
+-- 比べる設定が今の出撃に効くかの文
+local function kikuText(): string
+	if StageService.getPhase() ~= "Battle" then
+		return "B で出撃した戦闘の間だけ効く（今は戦闘のフェーズでない）"
+	end
+	if isB() then
+		return "今の出撃は B なので、すぐ効く"
+	end
+	return "今の出撃は A なので効かない（B の間だけ効く）"
 end
 
 -- 出撃したステージの敵軍の本陣（読み込んだ目印）。無ければ nil
@@ -322,8 +402,24 @@ local function sampleNow()
 	lastSampleAt = now
 	local shuryoAt = shuryoPointOf()
 	local bodies: { Vector3 } = {}
+	-- 敵軍の本陣の守備の下忍の個体のうち、担当の位置（守備の部隊の位置）から離れた数と、首領のそばにいる数
+	local params = Config.Shuryosen
+	local hanare, soba = 0, 0
 	for _, target in EnemyService.getTargets(TEKI_GUN) do
 		table.insert(bodies, target.position)
+		local butaiId = if honjinId then EnemyService.butaiOf(target.ref) else nil
+		local butai = if butaiId and ButaiService.shubiKyotenOf(butaiId) == honjinId
+			then ButaiService.get(butaiId)
+			else nil
+		if butai then
+			local tanto = Vector3.new(butai.position.x, 0, butai.position.z)
+			if flatDistance(target.position, tanto) > params.HanareKyori then
+				hanare += 1
+			end
+			if shuryoAt and flatDistance(target.position, shuryoAt) <= params.SobaKyori then
+				soba += 1
+			end
+		end
 	end
 	for _, target in JoninKotaiService.getTargets(TEKI_GUN) do
 		table.insert(bodies, target.position)
@@ -362,6 +458,80 @@ local function sampleNow()
 		end
 	end
 	Shuryosen.sample(record, dt, samples)
+	Shuryosen.shubiSample(record, now, dt, hanare, if shuryoAt then soba else nil)
+end
+
+-- 本陣 id の範囲の中の守備の下忍の数。範囲の中の敵軍の部隊の兵数の和に、範囲の中に出ている敵軍の下忍の個体のうち
+-- 範囲の外の部隊（と部隊に属さない窓口の敵）の個体を足す
+local function shubiNakaOf(id: string): number
+	local total = 0
+	local naka: { [string]: boolean } = {}
+	for _, butaiId in KyotenService.shubiOf(id) do
+		local butai = ButaiService.get(butaiId)
+		if butai and butai.gun == TEKI_GUN then
+			naka[butaiId] = true
+			total += butai.heisu
+		end
+	end
+	for _, target in EnemyService.getTargets(TEKI_GUN) do
+		local butaiId = EnemyService.butaiOf(target.ref)
+		local position = target.position
+		if not (butaiId and naka[butaiId]) and KyotenService.contains(id, { x = position.X, z = position.Z }) then
+			total += 1
+		end
+	end
+	return total
+end
+
+-- 本陣 id の範囲の中にいる、倒れていない出撃メンバーの数
+local function memberNakaOf(id: string): number
+	local count = 0
+	for _, member in StageService.getMembers() do
+		local character = member.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		if root and humanoid and humanoid.Health > 0 then
+			if KyotenService.contains(id, { x = root.Position.X, z = root.Position.Z }) then
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+-- 首領が迎え撃つかを決め直し、記録に知らせる。B の間で迎え撃ちを使う設定のときだけ迎え撃つ
+local function updateGeigeki()
+	local now = os.clock()
+	local dt = now - (lastGeigekiAt or now)
+	lastGeigekiAt = now
+	local id = honjinId
+	local active = id ~= nil and shuryoId ~= nil and geigekiEnabled() and isB()
+	local memberNaka = 0
+	local chu = false
+	if active and id then
+		memberNaka = memberNakaOf(id)
+		chu = HonjinBunri.geigekiOf(geigekiChu, shubiNakaOf(id), memberNaka)
+	end
+	if chu ~= geigekiChu then
+		local shuryo = if shuryoId then JoninService.get(shuryoId) else nil
+		local name = if shuryo then shuryo.displayName else "首領"
+		local honjinText = id or "本陣"
+		if chu then
+			print(
+				`[HonjinBunri] {name} が迎え撃ちを始めた（{honjinText} の中に守備の下忍がいない。中の出撃メンバー {memberNaka}）`
+			)
+		else
+			local riyu = if active
+				then `{honjinText} の中に出撃メンバーがいない`
+				else "迎え撃ちの設定か B の配置が外れた"
+			print(`[HonjinBunri] {name} が迎え撃ちを終えた（{riyu}）`)
+		end
+	end
+	geigekiChu = chu
+	local record = current()
+	if record then
+		Shuryosen.geigeki(record, now, dt, chu)
+	end
 end
 
 -- 窓口に出す記録
@@ -369,14 +539,37 @@ local function describe(): { [string]: any }
 	local record = kiroku
 	return {
 		stage = kirokuStage,
-		setting = { enabled = isEnabled(), kyori = kyoriOf() },
+		setting = setteiOf(),
 		bunri = oita,
+		kirokuSettei = kirokuSettei,
+		setteiRireki = setteiRireki,
+		geigekiChu = geigekiChu,
 		shuryoId = shuryoId,
 		honjinId = honjinId,
 		kiroku = if record then Shuryosen.describe(record, os.clock()) else nil,
 		gensho = if honjinId then KyotenService.genshoOf(honjinId) else nil,
 		params = Config.Shuryosen,
 	}
+end
+
+-- 戦闘の間に窓口で設定を切り替えたら、記録に切り替えた秒と設定を残す
+local function noteSettei()
+	local record = current()
+	if record and not record.kessan then
+		table.insert(setteiRireki, { round(os.clock() - record.startedAt), setteiOf() })
+	end
+end
+
+-- 窓口の on・off・default を真偽値にする（default は nil）。どれでもなければ失敗にする
+local function switchOf(value: any): (boolean?, boolean)
+	if value == "default" then
+		return nil, true
+	elseif value == "on" or value == true or value == "true" then
+		return true, false
+	elseif value == "off" or value == false or value == "false" then
+		return false, false
+	end
+	error(`on・off・default のどれかで指定する（{tostring(value)}）`, 0)
 end
 
 local function registerDebugCommands()
@@ -409,7 +602,65 @@ local function registerDebugCommands()
 			if StageService.getPhase() ~= "Battle" then
 				return `次の出撃から {setting}。戦闘のフェーズに入ったときに置く（今は戦闘のフェーズでない）`
 			end
-			return `今の出撃と次の出撃から {setting}。{apply()}`
+			local applied = apply()
+			noteSettei()
+			return `今の出撃と次の出撃から {setting}。{applied}`
+		end
+	)
+	DebugCommand.register(
+		"SetHonjinShubiTsuiseki",
+		"<on|off|default> [追う範囲] [往復を防ぐ幅]",
+		"B の間、敵軍の本陣の守備の部隊の下忍の個体が追うプレイヤーを、担当の位置（守備の部隊の位置）から追う範囲の内に絞り、"
+			.. "追っているプレイヤーが追う範囲 + 幅より遠くへ出たら担当の位置へ戻らせるか（#134 の比べる設定の1）。範囲と幅を省くと"
+			.. "Config.luau の HonjinBunri 節の Tsuiseki。A では効かない。戦闘の間に打つとすぐ効く。default で既定に戻す。"
+			.. "テストプレイを止めれば消える（比べる確認用）",
+		function(value, hani, haba)
+			-- 引数を確かめ終えてから切り替える（失敗した呼び出しで設定を変えない）
+			local enabled, isDefault = switchOf(value)
+			local range: number? = nil
+			local width: number? = nil
+			if not isDefault and enabled then
+				if hani ~= nil then
+					range = DebugCommand.toNumber(hani, "追う範囲")
+					if (range :: number) < 0 then
+						error("追う範囲は 0 以上で指定する", 0)
+					end
+				end
+				if haba ~= nil then
+					width = DebugCommand.toNumber(haba, "往復を防ぐ幅")
+					if (width :: number) < 0 then
+						error("往復を防ぐ幅は 0 以上で指定する", 0)
+					end
+				end
+			end
+			tsuisekiOverride = enabled
+			haniOverride = range
+			habaOverride = width
+			noteSettei()
+			if not tsuisekiEnabled() then
+				return `守備の追跡を絞らない（今までどおり、下忍が狙う距離までのプレイヤーを追う）。{kikuText()}`
+			end
+			local haniText, habaText = round(haniOf()), round(habaOf())
+			local modori = round(haniOf() + habaOf())
+			return `守備の追跡を絞る（追う範囲 {haniText}、往復を防ぐ幅 {habaText}。担当の位置から {modori} より遠くへ出たら戻る）。`
+				.. kikuText()
+		end
+	)
+	DebugCommand.register(
+		"SetShuryoGeigeki",
+		"<on|off|default>",
+		"B の間、敵軍の本陣の範囲の中に守備の下忍（部隊の兵数と出ている個体）がいなくなり、出撃メンバーが範囲の中にいるとき、"
+			.. "首領が範囲の中の出撃メンバーへ歩いて向かい、今までの型で戦うか（#134 の比べる設定の2。範囲の外へは追わない）。"
+			.. "A では効かない。戦闘の間に打つとすぐ効く。default で既定（Config.luau の HonjinBunri 節の Geigeki）に戻す。"
+			.. "テストプレイを止めれば消える（比べる確認用）",
+		function(value)
+			local enabled = switchOf(value)
+			geigekiOverride = enabled
+			noteSettei()
+			local setting = if geigekiEnabled()
+				then "首領の迎え撃ちを使う（本陣の範囲の中に守備の下忍がいなくなり、出撃メンバーが中にいる間、首領が範囲の中を歩いて向かう）"
+				else "首領の迎え撃ちを使わない（今までどおり、首領は狙う距離までの相手を狙う）"
+			return `{setting}。{kikuText()}`
 		end
 	)
 	DebugCommand.register(
@@ -418,7 +669,9 @@ local function registerDebugCommands()
 		"この出撃（決着の後は最後の出撃）の首領戦の記録を JSON で返す（#134 の比べる確認用）。bunri は置いた位置（A か B）、"
 			.. "kiroku の shuryo は首領に当たったプレイヤーの攻撃の数 hits と体力の推移 kenko（[秒, 体力]）、honjin は本陣の耐久の推移、"
 			.. "shuryosen は首領から Shuryosen 節の Kyori の内に出撃メンバーがいた秒と回数、gekiha の makizoe はその間に倒れた"
-			.. "敵軍の下忍の個体（巻き添え）、jikan は出撃メンバーごとの本陣の中と外・交戦・移動・空待ちの秒、gensho は DumpGensho の本陣",
+			.. "敵軍の下忍の個体（巻き添え）、jikan は出撃メンバーごとの本陣の中と外・交戦・移動・空待ちの秒、hanno は首領が初めて狙った・"
+			.. "型を出した秒と迎え撃ち、tsuiseki は守備の個体が追い始めた・戻り始めた・戻り終えた・往復した回数と担当の位置から離れた数、"
+			.. "soba は首領と戦う間の首領のそばの守備の数、gensho は DumpGensho の本陣。kirokuSettei は記録を始めたときの設定",
 		function()
 			return HttpService:JSONEncode(describe())
 		end
@@ -459,24 +712,33 @@ function HonjinBunriService.start()
 		shuryoId = nil
 		honjinId = nil
 		table.clear(lastPositions)
+		kirokuSettei = nil
+		table.clear(setteiRireki)
+		geigekiChu = false
+		lastGeigekiAt = nil
 	end)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next ~= "Battle" then
+			geigekiChu = false
 			return
 		end
 		startKiroku()
+		table.clear(setteiRireki)
+		geigekiChu = false
+		lastGeigekiAt = nil
 		if not isEnabled() then
 			local honjin = tekiHonjinOf()
 			oita = if honjin then { haichi = "A", honjin = honjin.id } else nil
-			return
-		end
-		-- 1回の失敗で、記録と戦闘を止めない
-		local ok, result = pcall(apply)
-		if ok then
-			print(`[HonjinBunri] {result}`)
 		else
-			warn(`HonjinBunriService: 本陣の守備と首領を置き直せなかった: {result}`)
+			-- 1回の失敗で、記録と戦闘を止めない
+			local ok, result = pcall(apply)
+			if ok then
+				print(`[HonjinBunri] {result}`)
+			else
+				warn(`HonjinBunriService: 本陣の守備と首領を置き直せなかった: {result}`)
+			end
 		end
+		kirokuSettei = setteiOf()
 	end)
 	StageService.finished:Connect(function(result: RemoteSchema.StageResult)
 		local record = kiroku
@@ -526,13 +788,58 @@ function HonjinBunriService.start()
 			Shuryosen.seiatsu(record, os.clock())
 		end
 	end)
+	-- 首領が狙う相手のいない状態から出撃メンバーを狙った（向かって動き始めた）・型を出し始めた
+	JoninKotaiService.targetChanged:Connect(
+		function(id: string, target: Instance?, previous: Instance?, geigeki: boolean)
+			local record = current()
+			if record and id == shuryoId and target ~= nil and previous == nil and target:IsA("Player") then
+				Shuryosen.shuryoTarget(record, os.clock(), geigeki)
+			end
+		end
+	)
+	JoninKotaiService.kataStarted:Connect(function(id: string)
+		local record = current()
+		if record and id == shuryoId then
+			Shuryosen.shuryoKata(record, os.clock())
+		end
+	end)
+	-- 守備の下忍の個体の追跡の様子が変わった（追跡を絞るのは敵軍の本陣の守備の部隊だけ）
+	EnemyService.tsuisekiChanged:Connect(function(_model: Model, _butaiId: string, henka: string)
+		local record = current()
+		if record then
+			Shuryosen.tsuisekiHenka(record, henka)
+		end
+	end)
+	-- B の間で追跡を絞る設定なら、敵軍の本陣の守備の部隊の個体の追う範囲を、担当の位置（守備の部隊の位置）から測る
+	EnemyService.setTsuisekiProvider(function(butaiId: string): EnemyService.TsuisekiInfo?
+		local placed = oita
+		if not tsuisekiEnabled() or not isB() or not placed then
+			return nil
+		end
+		if ButaiService.shubiKyotenOf(butaiId) ~= placed.honjin then
+			return nil
+		end
+		local butai = ButaiService.get(butaiId)
+		if not butai or butai.gun ~= TEKI_GUN then
+			return nil
+		end
+		return { tanto = Vector3.new(butai.position.x, 0, butai.position.z), hani = haniOf(), haba = habaOf() }
+	end)
+	-- 迎え撃ちの間は、敵軍の首領が本陣の範囲の中の出撃メンバーを距離によらず狙う
+	JoninKotaiService.setGeigekiProvider(function(id: string): boolean
+		return geigekiChu and id == shuryoId
+	end)
 	registerDebugCommands()
 
 	task.spawn(function()
 		while true do
 			task.wait(Config.Shuryosen.Interval)
-			-- 1回の失敗で記録が止まらないよう、失敗は警告にして次の間隔で続ける
-			local ok, err = pcall(sampleNow)
+			-- 1回の失敗で記録と迎え撃ちの判断が止まらないよう、失敗は警告にして次の間隔で続ける
+			local ok, err = pcall(updateGeigeki)
+			if not ok then
+				warn(`HonjinBunriService: 首領の迎え撃ちを決め直せなかった: {err}`)
+			end
+			ok, err = pcall(sampleNow)
 			if not ok then
 				warn(`HonjinBunriService: 首領戦の記録の位置を調べられなかった: {err}`)
 			end

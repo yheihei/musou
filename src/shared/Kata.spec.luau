@@ -83,6 +83,26 @@ test(
 	end
 )
 
+test(
+	"迎え撃ちの間は、追いかける範囲の中の相手を狙う距離より遠くても狙い、範囲の外の相手は今までどおり",
+	function()
+		-- 本陣の中で 90 離れた相手（狙う距離 50 の外）
+		expect(Kata.canTarget(candidate("A", 90, 0), PARAMS)).toBe(false)
+		expect(Kata.canTarget(candidate("A", 90, 0), PARAMS, math.huge)).toBe(true)
+		expect(Kata.canTarget(candidate("A", 90, 0), PARAMS, 80)).toBe(false)
+		-- 範囲の目印の座標へ移して戻す変換の端数は、範囲の中とみなす
+		expect(Kata.canTarget(candidate("A", 90, 0.002), PARAMS, math.huge)).toBe(true)
+		-- 範囲の外へ出た相手は、迎え撃ちでも狙う距離と間合いの決まりのまま（範囲の外へ追わない）
+		expect(Kata.canTarget(candidate("A", 60, 3), PARAMS, math.huge)).toBe(false)
+		expect(Kata.canTarget(candidate("A", 40, 3), PARAMS, math.huge)).toBe(true)
+		expect(Kata.canTarget(candidate("A", 40, 6), PARAMS, math.huge)).toBe(false)
+		-- 選ぶときも、迎え撃ちの間だけ遠い範囲の中の相手を選ぶ
+		local candidates = { candidate("A", 120, 0), candidate("B", 70, 8) }
+		expect(Kata.chooseTarget(candidates, nil, nil, 0, PARAMS)).toBe(nil)
+		expect(Kata.chooseTarget(candidates, nil, nil, 0, PARAMS, math.huge)).toBe("A")
+	end
+)
+
 test("円の追いかける範囲は、中の位置をそのまま返し、外の位置を縁へ寄せる", function()
 	local clamp = Kata.circle({ x = 10, z = 0 }, 40)
 	local inside = clamp({ x = 30, z = 20 })

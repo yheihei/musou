@@ -9,6 +9,11 @@
 -- - 出撃メンバーの時間は、位置を調べた間隔を、調べた時の様子に振り分ける。本陣の中か外か、近くに敵（TekiKyori の内の敵軍の体）が
 --   いれば交戦、いなければ動く速さが IdouSokudo より速いと移動、それ以下は空待ち
 -- - 首領の体力と本陣の耐久の推移は、SuiiInterval の区切りごとに最後の値だけを残す（前と同じ値は残さない）
+-- - 首領の反応は、初めて出撃メンバーを狙った（向かって動き始めた）秒とそのとき迎え撃ちだったか、初めて型を出した秒、
+--   迎え撃ちを始めた回数と迎え撃っていた秒を数える（#134 の比べる設定の2）
+-- - 守備の追跡は、敵軍の本陣の守備の下忍の個体が追い始めた・戻り始めた・戻り終えた・戻り終える前に追い直した（往復）回数と、
+--   担当の位置から HanareKyori より遠くにいた個体の数の最大と推移を数える（比べる設定の1。A と B でも数える）
+-- - 首領のそばの守備は、首領と戦う間に首領から SobaKyori の内にいた守備の下忍の個体の数の最大・平均・推移を数える
 -- - 決着した後は数えない。記録は呼ぶ側が次の出撃まで残す
 
 local Config = require("./Config")
@@ -68,6 +73,44 @@ export type Kessan = {
 	taikyu: number?,
 }
 
+-- 首領の反応
+export type Hanno = {
+	-- 初めて出撃メンバーを狙った（向かって動き始めた）秒と、そのとき迎え撃ちだったか
+	firstTargetAt: number?,
+	firstTargetGeigeki: boolean?,
+	-- 狙う相手がいない状態から出撃メンバーを狙った回数
+	targetKaisu: number,
+	-- 初めて型を出した秒と、出した型の数
+	firstKataAt: number?,
+	kataKaisu: number,
+	-- 迎え撃ちを始めた回数と初めて始めた秒、迎え撃っていた秒の合計、最後に知らされた迎え撃ちの様子
+	geigekiKaisu: number,
+	geigekiFirstAt: number?,
+	geigekiJikan: number,
+	geigekiChu: boolean,
+}
+
+-- 敵軍の本陣の守備の下忍の個体の追跡
+export type Tsuiseki = {
+	-- 追い始めた・戻り始めた・担当の位置に戻り終えた・戻り終える前に追い直した（往復）回数（HonjinBunri.TsuisekiHenka）
+	oihajime: number,
+	modorihajime: number,
+	modotta: number,
+	oufuku: number,
+	-- 担当の位置から HanareKyori より遠くにいた個体の数の、最大と推移
+	hanareMax: number,
+	hanareSuii: { Suii },
+}
+
+-- 首領と戦う間に、首領から SobaKyori の内にいた守備の下忍の個体の数
+export type Soba = {
+	max: number,
+	-- 数 × 秒の合計と、数えた秒（平均を求める）
+	sekibun: number,
+	jikan: number,
+	suii: { Suii },
+}
+
 export type Kiroku = {
 	-- 戦闘のフェーズを始めた時刻（os.clock）
 	startedAt: number,
@@ -90,6 +133,9 @@ export type Kiroku = {
 	gekiha: Gekiha,
 	jikan: { [string]: Jikan },
 	kessan: Kessan?,
+	hanno: Hanno,
+	tsuiseki: Tsuiseki,
+	soba: Soba,
 }
 
 local Shuryosen = {}
@@ -126,6 +172,19 @@ function Shuryosen.new(startedAt: number): Kiroku
 		},
 		jikan = {},
 		kessan = nil,
+		hanno = {
+			firstTargetAt = nil,
+			firstTargetGeigeki = nil,
+			targetKaisu = 0,
+			firstKataAt = nil,
+			kataKaisu = 0,
+			geigekiKaisu = 0,
+			geigekiFirstAt = nil,
+			geigekiJikan = 0,
+			geigekiChu = false,
+		},
+		tsuiseki = { oihajime = 0, modorihajime = 0, modotta = 0, oufuku = 0, hanareMax = 0, hanareSuii = {} },
+		soba = { max = 0, sekibun = 0, jikan = 0, suii = {} },
 	}
 end
 
@@ -292,6 +351,89 @@ function Shuryosen.sample(kiroku: Kiroku, dt: number, samples: { Sample }, param
 	kiroku.shuryosenChu = chu
 end
 
+-- 首領が狙う相手のいない状態から出撃メンバーを狙った（向かって動き始めた）。geigeki はそのとき迎え撃ちだったか
+function Shuryosen.shuryoTarget(kiroku: Kiroku, now: number, geigeki: boolean)
+	if kiroku.kessan then
+		return
+	end
+	local hanno = kiroku.hanno
+	hanno.targetKaisu += 1
+	if hanno.firstTargetAt == nil then
+		hanno.firstTargetAt = elapsedOf(kiroku, now)
+		hanno.firstTargetGeigeki = geigeki
+	end
+end
+
+-- 首領が型を出した
+function Shuryosen.shuryoKata(kiroku: Kiroku, now: number)
+	if kiroku.kessan then
+		return
+	end
+	local hanno = kiroku.hanno
+	hanno.kataKaisu += 1
+	if hanno.firstKataAt == nil then
+		hanno.firstKataAt = elapsedOf(kiroku, now)
+	end
+end
+
+-- 今の迎え撃ちの様子 chu を知らせる。dt は前に知らせた時からの秒で、前の様子が迎え撃ちならその秒を足す。始めたら回数を足す
+function Shuryosen.geigeki(kiroku: Kiroku, now: number, dt: number, chu: boolean)
+	if kiroku.kessan then
+		return
+	end
+	local hanno = kiroku.hanno
+	if hanno.geigekiChu then
+		hanno.geigekiJikan += math.max(dt, 0)
+	end
+	if chu and not hanno.geigekiChu then
+		hanno.geigekiKaisu += 1
+		if hanno.geigekiFirstAt == nil then
+			hanno.geigekiFirstAt = elapsedOf(kiroku, now)
+		end
+	end
+	hanno.geigekiChu = chu
+end
+
+-- 守備の下忍の個体の追跡の様子が変わった（HonjinBunri.TsuisekiHenka）
+function Shuryosen.tsuisekiHenka(kiroku: Kiroku, henka: string)
+	if kiroku.kessan then
+		return
+	end
+	local tsuiseki = kiroku.tsuiseki
+	if henka == "Oihajime" then
+		tsuiseki.oihajime += 1
+	elseif henka == "Modorihajime" then
+		tsuiseki.modorihajime += 1
+	elseif henka == "Modotta" then
+		tsuiseki.modotta += 1
+	elseif henka == "Oufuku" then
+		tsuiseki.oufuku += 1
+	end
+end
+
+-- 守備の下忍の個体の位置を調べた。hanare は担当の位置から HanareKyori より遠くにいた個体の数、soba は首領から SobaKyori の内に
+-- いた個体の数（首領が倒れたかいなければ nil）、dt は前に調べた時からの秒。首領のそばの数は首領と戦う間だけ数えるので、
+-- 同じ間隔の sample の後に呼ぶ
+function Shuryosen.shubiSample(kiroku: Kiroku, now: number, dt: number, hanare: number, soba: number?, params: Params?)
+	if kiroku.kessan then
+		return
+	end
+	local interval = paramsOf(params).SuiiInterval
+	local t = elapsedOf(kiroku, now)
+	local tsuiseki = kiroku.tsuiseki
+	tsuiseki.hanareMax = math.max(tsuiseki.hanareMax, hanare)
+	pushSuii(tsuiseki.hanareSuii, t, hanare, interval)
+	if soba == nil or not kiroku.shuryosenChu then
+		return
+	end
+	local record = kiroku.soba
+	local duration = math.max(dt, 0)
+	record.max = math.max(record.max, soba)
+	record.sekibun += soba * duration
+	record.jikan += duration
+	pushSuii(record.suii, t, soba, interval)
+end
+
 -- 決着した。victory は勝ったか、reason は理由（RemoteSchema の ResultReason）。首領の体力と本陣の耐久は最後に書いた値
 function Shuryosen.kessanOf(kiroku: Kiroku, now: number, victory: boolean, reason: string)
 	if kiroku.kessan then
@@ -372,6 +514,30 @@ function Shuryosen.describe(kiroku: Kiroku, now: number): { [string]: any }
 			makizoeButai = table.clone(kiroku.gekiha.makizoeButai),
 		},
 		jikan = jikan,
+		hanno = {
+			firstTargetAt = round(kiroku.hanno.firstTargetAt),
+			firstTargetGeigeki = kiroku.hanno.firstTargetGeigeki,
+			targetKaisu = kiroku.hanno.targetKaisu,
+			firstKataAt = round(kiroku.hanno.firstKataAt),
+			kataKaisu = kiroku.hanno.kataKaisu,
+			geigekiKaisu = kiroku.hanno.geigekiKaisu,
+			geigekiFirstAt = round(kiroku.hanno.geigekiFirstAt),
+			geigekiJikan = round(kiroku.hanno.geigekiJikan),
+		},
+		tsuiseki = {
+			oihajime = kiroku.tsuiseki.oihajime,
+			modorihajime = kiroku.tsuiseki.modorihajime,
+			modotta = kiroku.tsuiseki.modotta,
+			oufuku = kiroku.tsuiseki.oufuku,
+			hanareMax = kiroku.tsuiseki.hanareMax,
+			hanareSuii = suiiOf(kiroku.tsuiseki.hanareSuii),
+		},
+		soba = {
+			max = kiroku.soba.max,
+			heikin = if kiroku.soba.jikan > 0 then round(kiroku.soba.sekibun / kiroku.soba.jikan) else nil,
+			jikan = round(kiroku.soba.jikan),
+			suii = suiiOf(kiroku.soba.suii),
+		},
 	}
 end
 

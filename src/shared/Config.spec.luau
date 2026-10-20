@@ -1281,6 +1281,14 @@ local SNAPSHOT = {
 		Kyori = 60,
 		Fuchi = 10,
 		Step = 5,
+		Tsuiseki = {
+			Enabled = false,
+			Hani = 40,
+			Haba = 10,
+		},
+		Geigeki = {
+			Enabled = false,
+		},
 	},
 	Shuryosen = {
 		Kyori = 20,
@@ -1288,6 +1296,8 @@ local SNAPSHOT = {
 		IdouSokudo = 2,
 		Interval = 0.25,
 		SuiiInterval = 1,
+		HanareKyori = 40,
+		SobaKyori = 20,
 	},
 	LabelSentaku = {
 		MaxCount = 3,

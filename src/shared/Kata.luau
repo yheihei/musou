@@ -6,7 +6,8 @@
 -- - 個体は追いかける範囲の中で戦う。上忍は戻る位置（率いる部隊の位置）から ChaseRadius の円（circle）、
 --   首領は本陣の範囲。範囲は、外の位置を範囲の縁へ寄せる関数（Clamp）で渡す
 -- - 狙える相手は、個体から AggroRange 以内で、追いかける範囲の外へ出ている距離が Maai 以内の相手
---   （範囲の縁まで追いかければ、間合いで届く相手）
+--   （範囲の縁まで追いかければ、間合いで届く相手）。首領の迎え撃ち（#134 の比べる設定）の間は、追いかける範囲の中の相手を
+--   AggroRange より遠くても狙える（uchi。範囲の外へは追わない）
 -- - 狙う相手は、最後に攻撃してきた相手が AttackerMemory 秒以内に攻撃していて狙えるなら、その相手。
 --   そうでなければ一番近い相手。今狙っている相手は、一番近い相手より SwitchMargin 以上遠くなるまで替えない
 -- - 近づく位置は、狙う相手の中心から Maai だけ手前（個体の側）。追いかける範囲の外なら、範囲の縁へ寄せる
@@ -51,6 +52,10 @@ export type Attacker<K> = {
 
 local Kata = {}
 
+-- 迎え撃ちで、追いかける範囲の中とみなす、範囲の外へ出ている距離の上限（スタッド）。範囲の目印の座標へ移して戻す変換の
+-- 端数（ワールドの座標が数千のとき 0.001 ほど）で、範囲の中の相手を外とみなさないようにする
+local UCHI_TOLERANCE = 0.05
+
 -- 2点の水平の距離
 function Kata.distance(a: Point, b: Point): number
 	local dx, dz = a.x - b.x, a.z - b.z
@@ -74,26 +79,32 @@ function Kata.candidateOf<K>(key: K, here: Point, point: Point, clamp: Clamp): C
 	return { key = key, distance = Kata.distance(here, point), beyond = Kata.distance(point, clamp(point)) }
 end
 
--- 狙える相手か。個体から AggroRange 以内で、追いかける範囲の外へ出ている距離が Maai 以内
-function Kata.canTarget<K>(candidate: Candidate<K>, params: Params?): boolean
+-- 狙える相手か。個体から AggroRange 以内で、追いかける範囲の外へ出ている距離が Maai 以内。
+-- uchi を渡すと、追いかける範囲の中の相手（外へ出ている距離が 0）は、個体から uchi 以内なら AggroRange より遠くても狙える
+function Kata.canTarget<K>(candidate: Candidate<K>, params: Params?, uchi: number?): boolean
 	local p = params or Config.Kata
+	if uchi and candidate.beyond <= UCHI_TOLERANCE and candidate.distance <= uchi then
+		return true
+	end
 	return candidate.distance <= p.AggroRange and candidate.beyond <= p.Maai
 end
 
--- 狙う相手を選ぶ。current は今狙っている相手、attacker は最後に攻撃してきた相手。狙える相手がいなければ nil
+-- 狙う相手を選ぶ。current は今狙っている相手、attacker は最後に攻撃してきた相手、uchi は追いかける範囲の中の相手を狙える
+-- 距離（canTarget。迎え撃ちの間だけ渡す）。狙える相手がいなければ nil
 function Kata.chooseTarget<K>(
 	candidates: { Candidate<K> },
 	current: K?,
 	attacker: Attacker<K>?,
 	now: number,
-	params: Params?
+	params: Params?,
+	uchi: number?
 ): K?
 	local p = params or Config.Kata
 	local nearest: Candidate<K>? = nil
 	local kept: Candidate<K>? = nil
 	local attacked: Candidate<K>? = nil
 	for _, candidate in candidates do
-		if Kata.canTarget(candidate, p) then
+		if Kata.canTarget(candidate, p, uchi) then
 			if nearest == nil or candidate.distance < nearest.distance then
 				nearest = candidate
 			end
