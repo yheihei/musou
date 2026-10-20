@@ -7,11 +7,13 @@
 -- - 範囲の外の位置は地図の縁に寄せて出す（clampToMap）
 -- - 範囲と拠点の目印は向きを持てる。範囲は、目印を囲むワールドの軸にそろえた四角にする（boundsOf）
 -- - 向きは北から時計回りの度（東が 90）
--- - 詳細を出す、見ている味方部隊（#119）は、カメラの水平の向きから Config.luau の Minimap 節の ChumokuAngle 度以内の
---   味方部隊のうち、向きの差が一番小さい部隊（chumokuKohoOf）。切り替えは、別の部隊が ChumokuDelay 秒続けて
---   角度の中で一番になってから（nextChumoku）。角度の中に味方部隊がいない間は、今の部隊のまま（遠くの部隊を一度見たら、
---   向き直って戦っている間も詳細を出し続ける）。まだ選んでいないか、今の部隊がいなくなったら、すぐ角度の中の部隊、
---   いなければ自分に一番近い味方部隊（nearestOf）へ移る
+-- - 詳細を出す、見ている味方部隊（#119）は、自分のキャラクターの位置から測って、カメラの水平の向きから Config.luau の
+--   Minimap 節の ChumokuAngle 度以内の味方部隊のうち、向きの差が一番小さい部隊（chumokuKohoOf）。キャラクターから
+--   ChumokuMinDistance スタッド以内の部隊は向きの候補にしない（そばの守備が、向いた先の遠くの部隊より先に選ばれないように。
+--   カメラの位置から測ると、カメラが向くキャラクターのそばの部隊はいつもほぼ正面になる。#119 の PM判断 10/20 朝の案A）。
+--   切り替えは、別の部隊が ChumokuDelay 秒続けて角度の中で一番になってから（nextChumoku）。角度の中に味方部隊がいない間は、
+--   今の部隊のまま（遠くの部隊を一度見たら、向き直って戦っている間も詳細を出し続ける）。まだ選んでいないか、今の部隊が
+--   いなくなったら、すぐ角度の中の部隊、いなければ自分に一番近い味方部隊（nearestOf。そばの部隊も入る）へ移る
 
 local Config = require("./Config")
 
@@ -98,10 +100,10 @@ function Minimap.facingOf(lookX: number, lookZ: number): number
 	return degrees % 360
 end
 
--- カメラの水平の向き (lookX, lookZ) と、カメラの位置 (eyeX, eyeZ) から点 (x, z) への向きの差（度）。
--- 点がカメラの位置と重なれば 0
-local function angleTo(eyeX: number, eyeZ: number, lookX: number, lookZ: number, x: number, z: number): number
-	local dx, dz = x - eyeX, z - eyeZ
+-- カメラの水平の向き (lookX, lookZ) と、起点 (originX, originZ) から点 (x, z) への向きの差（度）。
+-- 点が起点と重なれば 0
+local function angleTo(originX: number, originZ: number, lookX: number, lookZ: number, x: number, z: number): number
+	local dx, dz = x - originX, z - originZ
 	local distance = math.sqrt(dx * dx + dz * dz)
 	local lookLength = math.sqrt(lookX * lookX + lookZ * lookZ)
 	if distance < 1e-6 or lookLength < 1e-6 then
@@ -111,12 +113,13 @@ local function angleTo(eyeX: number, eyeZ: number, lookX: number, lookZ: number,
 	return math.deg(math.acos(math.clamp(cos, -1, 1)))
 end
 
--- 見ている味方部隊の候補。カメラの位置 (eyeX, eyeZ) から、カメラの水平の向き (lookX, lookZ) の ChumokuAngle 度以内の部隊のうち、
--- 向きの差が一番小さい部隊（同じなら部隊 ID の順）。無いか、カメラが真下を向いて水平の向きが無ければ nil
+-- 見ている味方部隊の候補。起点 (originX, originZ)（自分のキャラクターの位置。いなければカメラの位置）から、カメラの水平の向き
+-- (lookX, lookZ) の ChumokuAngle 度以内の部隊のうち、向きの差が一番小さい部隊（同じなら部隊 ID の順）。起点から
+-- ChumokuMinDistance スタッド以内の部隊は候補にしない。無いか、カメラが真下を向いて水平の向きが無ければ nil
 function Minimap.chumokuKohoOf(
 	kohoList: { ChumokuKoho },
-	eyeX: number,
-	eyeZ: number,
+	originX: number,
+	originZ: number,
 	lookX: number,
 	lookZ: number,
 	params: Params?
@@ -125,10 +128,15 @@ function Minimap.chumokuKohoOf(
 	if math.sqrt(lookX * lookX + lookZ * lookZ) < 1e-3 then
 		return nil
 	end
+	local minDistance = p.ChumokuMinDistance
 	local best: ChumokuKoho? = nil
 	local bestAngle = math.huge
 	for _, koho in kohoList do
-		local angle = angleTo(eyeX, eyeZ, lookX, lookZ, koho.x, koho.z)
+		local dx, dz = koho.x - originX, koho.z - originZ
+		if dx * dx + dz * dz <= minDistance * minDistance then
+			continue
+		end
+		local angle = angleTo(originX, originZ, lookX, lookZ, koho.x, koho.z)
 		if angle <= p.ChumokuAngle then
 			local current = best
 			if current == nil or angle < bestAngle or (angle == bestAngle and koho.id < current.id) then

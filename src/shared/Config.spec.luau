@@ -1423,6 +1423,7 @@ local SNAPSHOT = {
 		KosenOwariTime = 5,
 		JoninHealthLow = 0.5,
 		ChumokuAngle = 20,
+		ChumokuMinDistance = 15,
 		ChumokuDelay = 0.6,
 	},
 	TouchControls = {

@@ -101,6 +101,125 @@ test("自分に一番近い味方部隊", function()
 	expect(Minimap.nearestOf({}, 0, 0)).toBe(nil)
 end)
 
+-- 自分のキャラクターのそばの部隊（Soba。拠点の中心の守備など）と、同じ方向の遠くの部隊（Toku）。キャラクターは原点で北を向く
+local SOBA = { id = "Soba", x = 0, z = -6 }
+local TOKU = { id = "Toku", x = 15, z = -150 }
+
+test(
+	"キャラクターのそばの部隊は向きの候補にせず、同じ方向の遠くの部隊を選ぶ（#119 の PM判断 10/20 朝の案A）",
+	function()
+		-- Soba は真正面（向きの差 0 度）でも、キャラクターから 15 スタッド以内なので候補にしない
+		expect(Minimap.chumokuKohoOf({ SOBA, TOKU }, 0, 0, 0, -1, params())).toBe("Toku")
+		-- 遠くの部隊がいなければ、向きの候補は無い（そばの部隊は向きでは選ばない）
+		expect(Minimap.chumokuKohoOf({ SOBA }, 0, 0, 0, -1, params())).toBe(nil)
+		-- 起点をキャラクターの後ろのカメラの位置（12 スタッド後ろ）にすると、そばの部隊が真正面になって選ばれていた（直す前）
+		expect(Minimap.chumokuKohoOf({ SOBA, TOKU }, 0, 12, 0, -1, params())).toBe("Soba")
+	end
+)
+
+test(
+	"そばとみなすのは、キャラクターから ChumokuMinDistance スタッド以内（境目を含む）",
+	function()
+		local p = params()
+		expect(p.ChumokuMinDistance).toBe(15)
+		-- ちょうど 15 は候補にしない。15 より少しでも遠ければ候補にする
+		local at = { id = "Kyokai", x = 0, z = -15 }
+		local beyond = { id = "Kyokai", x = 0, z = -15.01 }
+		expect(Minimap.chumokuKohoOf({ at }, 0, 0, 0, -1, p)).toBe(nil)
+		expect(Minimap.chumokuKohoOf({ beyond }, 0, 0, 0, -1, p)).toBe("Kyokai")
+		-- 斜めでも、水平の距離で測る（9, -12 は距離 15）
+		expect(Minimap.chumokuKohoOf({ { id = "Naname", x = 9, z = -12 } }, 0, 0, 0, -1, p)).toBe(nil)
+		-- Config で変えられる
+		local wide = params()
+		wide.ChumokuMinDistance = 200
+		expect(Minimap.chumokuKohoOf({ SOBA, TOKU }, 0, 0, 0, -1, wide)).toBe(nil)
+		local none = params()
+		none.ChumokuMinDistance = 0
+		expect(Minimap.chumokuKohoOf({ SOBA, TOKU }, 0, 0, 0, -1, none)).toBe("Soba")
+	end
+)
+
+test(
+	"カメラを見下ろしても水平の向きが残れば同じ部隊を選び、真下を向いて水平の向きが無ければ候補は無い",
+	function()
+		-- LookVector の水平の成分だけを使うので、見下ろす角度（水平の成分の長さ）で候補は変わらない
+		for _, horizontal in { 1, 0.5, 0.17, 0.01 } do
+			expect(Minimap.chumokuKohoOf({ SOBA, TOKU }, 0, 0, 0, -horizontal, params())).toBe("Toku")
+		end
+		-- キャラクターの真上から真下を向くと、水平の向きが無い
+		expect(Minimap.chumokuKohoOf({ SOBA, TOKU }, 0, 0, 0, -1e-4, params())).toBe(nil)
+	end
+)
+
+test(
+	"カメラが少し揺れても、そばの部隊へ移らない（向きの候補は遠くの部隊のまま）",
+	function()
+		local list = { SOBA, TOKU, { id = "Higashi", x = 200, z = -10 } }
+		-- Toku の方向（北から右へ約 5.7 度）の前後 ±8 度
+		for _, degrees in { -2.3, 0, 3, 5.7, 9, 13.7 } do
+			local x, z = math.sin(math.rad(degrees)), -math.cos(math.rad(degrees))
+			expect(Minimap.chumokuKohoOf(list, 0, 0, x, z, params())).toBe("Toku")
+		end
+		-- 0.25 秒ごとに揺れても、今の部隊（Toku）のまま
+		local alive = { Soba = true, Toku = true, Higashi = true }
+		local state: Minimap.Chumoku = { current = "Toku", pending = nil, since = 0 }
+		local now = 10
+		for _, degrees in { -2, 2, -2, 2, -2, 2 } do
+			local x, z = math.sin(math.rad(degrees)), -math.cos(math.rad(degrees))
+			local koho = Minimap.chumokuKohoOf(list, 0, 0, x, z, params())
+			state = Minimap.nextChumoku(state, koho, Minimap.nearestOf(list, 0, 0), alive, now, params())
+			expect(state.current).toBe("Toku")
+			now += 0.25
+		end
+	end
+)
+
+test(
+	"そばの部隊しかいない初めは、一番近い部隊としてそばの部隊の詳細を出し、選んだ部隊がいなくなったらそばの部隊へ移る",
+	function()
+		local empty: Minimap.Chumoku = { current = nil, pending = nil, since = 0 }
+		local koho = Minimap.chumokuKohoOf({ SOBA }, 0, 0, 0, -1, params())
+		expect(koho).toBe(nil)
+		local nearest = Minimap.nearestOf({ SOBA }, 0, 0)
+		expect(Minimap.nextChumoku(empty, koho, nearest, { Soba = true }, 10, params()).current).toBe("Soba")
+		-- 遠くの部隊を見ている間に、その部隊が全滅した。向きの先にほかの部隊がいなければ、一番近い（そばの）部隊へすぐ移る
+		local state: Minimap.Chumoku = { current = "Toku", pending = nil, since = 0 }
+		state = Minimap.nextChumoku(state, nil, "Soba", { Soba = true }, 11, params())
+		expect(state.current).toBe("Soba")
+		-- そばの部隊を出している間も、遠くの部隊が向きの先に入れば、猶予の後に切り替える
+		local list = { SOBA, TOKU }
+		local alive = { Soba = true, Toku = true }
+		state =
+			Minimap.nextChumoku(state, Minimap.chumokuKohoOf(list, 0, 0, 0, -1, params()), "Soba", alive, 12, params())
+		expect(state.current).toBe("Soba")
+		state = Minimap.nextChumoku(
+			state,
+			Minimap.chumokuKohoOf(list, 0, 0, 0, -1, params()),
+			"Soba",
+			alive,
+			12.7,
+			params()
+		)
+		expect(state.current).toBe("Toku")
+	end
+)
+
+test(
+	"向きの先に誰もいない間は、今の部隊のまま（毎回一番近いそばの部隊へ戻さない）",
+	function()
+		local list = { SOBA, TOKU }
+		local alive = { Soba = true, Toku = true }
+		local state: Minimap.Chumoku = { current = "Toku", pending = nil, since = 0 }
+		-- 南を向くと、角度の中に遠くの部隊はいない（そばの部隊は向きでは選ばない）
+		for now = 10, 15 do
+			local koho = Minimap.chumokuKohoOf(list, 0, 0, 0, 1, params())
+			expect(koho).toBe(nil)
+			state = Minimap.nextChumoku(state, koho, Minimap.nearestOf(list, 0, 0), alive, now, params())
+			expect(state.current).toBe("Toku")
+		end
+	end
+)
+
 test("角度は Config で変えられる", function()
 	local wide = params()
 	wide.ChumokuAngle = 40

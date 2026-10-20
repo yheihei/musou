@@ -36,10 +36,11 @@
 --   率いる味方部隊が苦戦していれば部隊と同じく赤と黄色に切り替わる縁にする。倒れた上忍は出さない
 -- - 自分は黄色の大きい丸、仲間は白い丸で、どちらも向きを示す針を付ける。範囲の外にいる仲間は地図の縁に出す
 -- - 見ている味方部隊を白い輪で囲み、その1部隊だけの詳細（部隊名と札・状態と行き先か交戦の相手・兵数・士気と
---   率いる上忍の体力。文は ButaiJotai.shosaiOf）をミニマップの下に出す。見ている味方部隊はカメラの向きの先の味方部隊
---   （Minimap.chumokuKohoOf・nextChumoku）で、向きの先にいない間は前の部隊のまま。まだ選んでいないか前の部隊が
---   いなくなったら、自分に一番近い味方部隊にする。窓口の SetChumoku で Player の Attribute の MinimapChumoku に
---   部隊 ID があれば、その部隊にする（確認用）。味方部隊がいなければ詳細を出さない
+--   率いる上忍の体力。文は ButaiJotai.shosaiOf）をミニマップの下に出す。見ている味方部隊は、自分のキャラクターの位置から
+--   測ったカメラの向きの先の味方部隊（Minimap.chumokuKohoOf・nextChumoku。キャラクターのそばの部隊は向きの候補にしない）で、
+--   向きの先にいない間は前の部隊のまま。まだ選んでいないか前の部隊がいなくなったら、自分に一番近い味方部隊にする。
+--   窓口の SetChumoku で Player の Attribute の MinimapChumoku に部隊 ID があれば、その部隊にする（確認用）。
+--   味方部隊がいなければ詳細を出さない
 -- - タッチの配置では、詳細をミニマップの左の秘計の知らせの並びの下に、読める大きさで出す（Ui.touchLayout の placement の
 --   butaiShosai と butaiShosaiScale）。ボタンや台詞と重なる画面（TouchLayout が置けないとした画面）では出さない
 -- - タッチの配置でない画面（PC）では、詳細をミニマップの下に縮めずに出す。右下の秘計の枚・撃破数や左下の部品と重なる
@@ -717,9 +718,10 @@ local function drawMembers(view: View)
 	removeUnseen(layer, seen)
 end
 
--- 見ている味方部隊を決める。窓口の SetChumoku で決めた部隊がいればその部隊。いなければカメラの向きの先の味方部隊
--- （Minimap.chumokuKohoOf）へ ChumokuDelay の猶予を置いて切り替え、向きの先にいない間は今の部隊のままにする。
--- まだ選んでいないか今の部隊がいなくなったら、自分に一番近い味方部隊にする（Minimap.nextChumoku）
+-- 見ている味方部隊を決める。窓口の SetChumoku で決めた部隊がいればその部隊。いなければ、自分のキャラクターの位置から測った
+-- カメラの向きの先の味方部隊（Minimap.chumokuKohoOf。キャラクターのそばの部隊は除く）へ ChumokuDelay の猶予を置いて
+-- 切り替え、向きの先にいない間は今の部隊のままにする。まだ選んでいないか今の部隊がいなくなったら、自分に一番近い
+-- 味方部隊にする（Minimap.nextChumoku）
 local function chooseChumoku(): string?
 	local kohoList: { Minimap.ChumokuKoho } = {}
 	local alive: { [string]: boolean } = {}
@@ -741,11 +743,12 @@ local function chooseChumoku(): string?
 	end
 	local eye = camera.CFrame.Position
 	local look = camera.CFrame.LookVector
-	-- 自分のキャラクターがいなければ（倒れている間など）、カメラの位置から近さを測る
+	-- 向きと近さは自分のキャラクターの位置から測る（ズームでカメラが前後しても候補を変えない）。
+	-- キャラクターがいなければ（倒れている間など）、カメラの位置から測る
 	local selfPosition = memberPose(player)
 	local selfX = if selfPosition then selfPosition.X else eye.X
 	local selfZ = if selfPosition then selfPosition.Y else eye.Z
-	local koho = Minimap.chumokuKohoOf(kohoList, eye.X, eye.Z, look.X, look.Z)
+	local koho = Minimap.chumokuKohoOf(kohoList, selfX, selfZ, look.X, look.Z)
 	local nearest = Minimap.nearestOf(kohoList, selfX, selfZ)
 	chumokuState = Minimap.nextChumoku(chumokuState, koho, nearest, alive, os.clock())
 	return chumokuState.current
