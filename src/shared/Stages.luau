@@ -49,6 +49,9 @@ export type Stage = {
 	-- 戦況の台詞の発火の表（SenkyoSerifu.luau）を引くステージ ID。省くとこのステージの ID で引く。
 	-- 同じ区画と拠点で配置だけを変えた試験用の設定が、元のステージの台詞を出すのに使う
 	senkyoSerifu: string?,
+	-- 軍団の帳簿（Gundan.luau。#181 の試作）を使うか。使うステージでは、守備の補充・伏兵・上忍の撃破と再起を
+	-- 軍団の有限の兵で回し、両軍の総兵力と差を複製する（GundanService）。省くと今までどおり（無償の補充）
+	gundan: boolean?,
 }
 
 local Stages = {}
@@ -94,6 +97,28 @@ local definitions: { [string]: Stage } = {
 		shiken = true,
 		kyotenBan = true,
 		senkyoSerifu = "Iga1",
+	},
+	-- 伊賀1・軍団の帳簿（#181 の試作）。伊賀第1ステージの仮版と同じ区画・拠点・つながり・部隊・兵数で、軍団の帳簿
+	-- （gundan）を使う比較用の設定（配置は Haichi.luau の Iga1Gundan）。通常の伊賀1と同じ自動操作で流して比べる（#134）。
+	-- 試験用ステージなので、勝っても進行に記録しない。戻すときはこの定義と配置・兵数の表を消す
+	Iga1Gundan = {
+		id = "Iga1Gundan",
+		displayName = "伊賀1・軍団の帳簿（試作）",
+		clan = "Iga",
+		order = 0,
+		next = nil,
+		tekigun = "Fuma",
+		shuryo = {
+			mikatagun = "Hayate",
+			tekigun = "ShikenShuryo",
+		},
+		npcs = { "ShikenJonin1", "ShikenJonin2", "ShikenJonin3" },
+		kukaku = "Iga1",
+		eventScenes = {},
+		shiken = true,
+		kyotenBan = true,
+		senkyoSerifu = "Iga1",
+		gundan = true,
 	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する

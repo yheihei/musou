@@ -176,7 +176,7 @@ test(
 		for _, stage in Stages.shikenOf("Iga") do
 			table.insert(shiken, stage.id)
 		end
-		expect(shiken).toEqual({ "Iga1Haiboku", "Test" })
+		expect(shiken).toEqual({ "Iga1Gundan", "Iga1Haiboku", "Test" })
 		for _, stage in Stages.storyOf("Iga") do
 			expect(stage.id).toBe("Iga1")
 		end
@@ -200,3 +200,27 @@ test("ステージに出る首領と NPC のミニマップの頭文字は重な
 		end
 	end
 end)
+
+test(
+	"伊賀1・軍団の帳簿は伊賀第1ステージと同じ区画・首領・NPC の試験用ステージで、軍団の帳簿を使う印はこのステージだけ",
+	function()
+		local iga1 = Stages.get("Iga1") :: Stages.Stage
+		local gundan = Stages.get("Iga1Gundan") :: Stages.Stage
+		expect(gundan.shiken).toBe(true)
+		expect(gundan.order).toBe(0)
+		expect(gundan.clan).toBe(iga1.clan)
+		expect(gundan.tekigun).toBe(iga1.tekigun)
+		expect(gundan.kukaku).toBe(iga1.kukaku)
+		expect(gundan.shuryo).toEqual(iga1.shuryo)
+		expect(gundan.npcs).toEqual(iga1.npcs)
+		expect(gundan.kyotenBan).toBe(true)
+		expect(gundan.senkyoSerifu).toBe("Iga1")
+		local marked = {}
+		for id, stage in Stages.definitions do
+			if stage.gundan then
+				table.insert(marked, id)
+			end
+		end
+		expect(marked).toEqual({ "Iga1Gundan" })
+	end
+)

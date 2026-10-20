@@ -625,3 +625,20 @@ test(
 		end
 	end
 )
+
+test(
+	"伊賀1・軍団の帳簿は伊賀第1ステージの仮版と同じ拠点・つながり・部隊・兵数で、秘計を持ち込まない",
+	function()
+		local iga1 = Haichi.get("Iga1") :: Haichi.Haichi
+		local gundan = Haichi.get("Iga1Gundan") :: Haichi.Haichi
+		expect(Haichi.isReady("Iga1Gundan")).toBe(true)
+		expect(gundan.kyoten).toEqual(iga1.kyoten)
+		expect(gundan.tsunagari).toEqual(iga1.tsunagari)
+		expect(gundan.butai).toEqual(iga1.butai)
+		for _, butai in iga1.butai do
+			expect(Haichi.heisuOf("Iga1Gundan", butai.id)).toBe(Haichi.heisuOf("Iga1", butai.id))
+		end
+		expect(Haichi.mochikomiOf("Iga1Gundan")).toEqual({})
+		expect(gundan.shikenMejirushi).toBe(nil)
+	end
+)

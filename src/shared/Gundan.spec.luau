@@ -1212,3 +1212,17 @@ test(
 		expect(select(2, Gundan.saikisakiOf({ list[6] }, "Tekigun"))).toBe("NoCandidate")
 	end
 )
+
+test(
+	"伊賀1・軍団の帳簿の開始時の帳簿は通常の伊賀1と同じ（味方軍 480・敵軍 570・差 -90）",
+	function()
+		local iga1 = Gundan.forStage("Iga1", PARAMS) :: Gundan.State
+		local state, problems = Gundan.forStage("Iga1Gundan", PARAMS)
+		expect(problems).toEqual({})
+		local gundan = state :: Gundan.State
+		expect(totalsOf(gundan)).toEqual(totalsOf(iga1))
+		expect(totalsOf(gundan)).toEqual({ 480, 570 })
+		expect(Gundan.saText(Gundan.saOf(gundan))).toBe("-90")
+		expectKensaOk(gundan)
+	end
+)

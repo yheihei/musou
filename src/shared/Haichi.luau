@@ -287,6 +287,15 @@ definitions.Iga1Haiboku = {
 	},
 }
 
+-- 伊賀1・軍団の帳簿（#181 の試作）。伊賀第1ステージの仮版と同じ区画の目印を使い、拠点・つながり・部隊の表もそのまま引く
+-- （軍団の帳簿を使うかだけが違う。Stages.luau の gundan）。秘計は持ち込まない
+definitions.Iga1Gundan = {
+	stageId = "Iga1Gundan",
+	kyoten = definitions.Iga1.kyoten,
+	tsunagari = definitions.Iga1.tsunagari,
+	butai = definitions.Iga1.butai,
+}
+
 Haichi.definitions = definitions
 
 -- ステージの配置の構成。まだ無いステージは nil
