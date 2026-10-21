@@ -562,6 +562,14 @@ export type DaikakeiSection = {
 	FireTime: number,
 }
 
+-- 秘計の落石の岩を試合の終わりまで残す比較（#114）。既定で残すかと、区画ごとの残してよい落石地点
+export type RakusekiSection = {
+	Eizoku: {
+		Enabled: boolean,
+		Chiten: { [string]: { string } },
+	},
+}
+
 -- 秘計の爆破罠。拠点の耐久が割合を下回ったときの爆発
 export type BakuhawanaSection = {
 	Rate: number,
@@ -802,6 +810,7 @@ export type Config = {
 	Kishinka: KishinkaSection,
 	Daikatsu: DaikatsuSection,
 	Daikakei: DaikakeiSection,
+	Rakuseki: RakusekiSection,
 	Bakuhawana: BakuhawanaSection,
 	Chohatsu: ChohatsuSection,
 	HikeiHandan: HikeiHandanSection,
@@ -2561,6 +2570,21 @@ local Config: Config = {
 		Power = 120, -- 上忍・首領・プレイヤー・下忍の個体に与えるダメージの威力（受ける側の防御で軽減する前）
 		HeisuRate = 0.5, -- 地域の中の部隊の兵数を減らす割合（端数は切り上げる）
 		FireTime = 3, -- 地域に炎の仮の見た目を出しておく秒数
+	},
+
+	-- 秘計の落石の岩を試合の終わり（決着・出撃し直し・ロビーへの戻り）まで残す比較（#114 の PM判断 2026-10-21 20:03）。
+	-- 既定は残さず、Hikei 節の Duration.Rakuseki の秒で岩が消えて道が戻る。窓口の SetRakusekiEizoku で切り替える（比べる設定）。
+	-- 残すのは Chiten に書いた地点の岩だけで、塞いでも区間の両端がほかのつながりでつながるときに限る（判断は Rakuseki.luau）
+	Rakuseki = {
+		Eizoku = {
+			-- 既定で残すか。伊賀1の各地点を、道の外を通れない障壁（#129）の有る状態でも確かめてから決める
+			Enabled = false,
+			-- 残してよい落石地点（区画名から引く地点 ID）。塞いでも迂回できる地点だけを書く
+			Chiten = {
+				Iga1 = { "R1", "R2", "R3", "R4", "R5" }, -- 伊賀1の仮版。どの区間にも別の道がある
+				Test = { "R2" }, -- 試験用ステージ。R1（中央と東の間）は東への一本道なので書かない
+			},
+		},
 	},
 
 	-- 秘計の爆破罠。発動者が中にいる自分の軍の拠点に仕掛け、耐久が上限の Rate を上から下へ越えた瞬間に1回だけ爆発して、

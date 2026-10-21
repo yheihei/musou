@@ -1417,6 +1417,15 @@ local SNAPSHOT = {
 		HeisuRate = 0.5,
 		FireTime = 3,
 	},
+	Rakuseki = {
+		Eizoku = {
+			Enabled = false,
+			Chiten = {
+				Iga1 = { "R1", "R2", "R3", "R4", "R5" },
+				Test = { "R2" },
+			},
+		},
+	},
 	Bakuhawana = {
 		Rate = 1 / 3,
 		Power = 80,

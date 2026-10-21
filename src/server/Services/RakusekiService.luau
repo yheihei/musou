@@ -7,23 +7,37 @@
 -- - 一番近い落石地点に岩があれば、重ねて使えない（AlreadyActive）
 -- - 効果時間は Config.luau の Hikei 節の Duration.Rakuseki。過ぎるかステージが終わったら、岩を消して区間を戻す。
 --   同じ区間をほかの岩が同じ軍に対して塞いでいれば、その軍の通れなさは残す
+-- - 岩を試合の終わり（決着・出撃し直し・ロビーへの戻り）まで残す比べる設定（#114 の PM判断 2026-10-21 20:03）。
+--   使う間は、Config.luau の Rakuseki 節の Eizoku.Chiten に書いた地点の岩を、期限なしの効果にする。残すかは岩を落とした順に
+--   決め（Rakuseki.kimeru）、塞ぐと区間の両端がほかのつながりでつながらない地点（一本道）と、同じ軍を塞いで残している岩と
+--   合わせて両端が切れる岩（分断）は残さずに今までの秒で消す。既定は Rakuseki 節の Eizoku.Enabled（切）。
+--   窓口の SetRakusekiEizoku で切り替え、テストプレイを止めれば消える。戦闘の間に切り替えたら今の岩も決め直す
+--   （切にすると、残していた岩は落とした時から Duration.Rakuseki の秒で消え、もう過ぎていれば次の確かめで消える）。
+--   残した岩も、試合の終わりには今までどおり岩を消して区間を戻す
 -- - 相手の部隊は、塞いだ区間を経路に使わない（HoshinService の道のりは、その軍が通れないつながりを通らない）
 -- - 岩は区間の向きに直角に並べ、地面の高さに合わせて置く。当たり判定は、相手の軍の下忍と上忍の個体だけを止める
 --   衝突のグループにする（CollisionGroups.rakusekiGroupOf。プレイヤーは通り抜ける）。
 --   当たり判定があると CanQuery が効かないので、タグ Ground.IGNORE_TAG を付けて地面の高さの計算に当てない
 --   （岩の上に下忍を出したり、草むらを浮かせたりしない）
+-- - 窓口の DumpRakuseki で、設定・地点ごとの岩と遮断・岩を落とした・決め直した・消えた記録を読む
 
 local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
+local Stages = require(ReplicatedStorage.Shared.Stages)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
+local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local HaichiService = require(script.Parent.HaichiService)
 local HeitansenService = require(script.Parent.HeitansenService)
 local HikeiService = require(script.Parent.HikeiService)
 local KyotenService = require(script.Parent.KyotenService)
+local StageService = require(script.Parent.StageService)
 
 local RakusekiService = {}
 
@@ -36,6 +50,8 @@ local SIDE_OFFSET = 11
 -- 岩を地面に沈める割合（直径に対する割合）
 local SINK = 0.25
 local ROCK_COLOR = Color3.fromRGB(112, 104, 94)
+-- 窓口の DumpRakuseki に残す記録の数の上限（古いものから捨てる）
+local KIROKU_MAX = 40
 
 -- 岩を落とした落石地点
 type Active = {
@@ -44,14 +60,107 @@ type Active = {
 	kyotenB: string,
 	-- 通れなくした軍（発動者の相手の軍）
 	blockedGun: Gun.Gun,
+	-- 発動者の画面に出す名前
+	userName: string,
+	-- 落とした順の番号。試合の終わりまで残すかは、落とした順に決める
+	jun: number,
+	-- 試合の終わりまで残すか（期限なしの効果にしたか）と、残さない理由（Rakuseki.kimeru）
+	nokosu: boolean,
+	riyu: Rakuseki.Riyu?,
 }
 
 -- 落石地点 ID から引く、岩を落とした落石地点
 local active: { [string]: Active } = {}
+-- 最後に落とした岩の番号
+local lastJun = 0
+-- 窓口で切り替えた、岩を試合の終わりまで残すか。nil なら Config.luau の Rakuseki 節の Eizoku.Enabled
+local eizokuOverride: boolean? = nil
+-- 出撃の回数と、最後に出撃した時刻（os.clock）。記録の見分けに使う
+local kai = 0
+local shutsugekiAt = os.clock()
+-- 岩を落とした（Otoshita）・決め直した（Kimenaoshi）・消えた（Kieta）記録。出撃をまたいで残す
+local kiroku: { { [string]: any } } = {}
+
+-- 残さない理由の文（窓口の返り値）
+local RIYU_TEXT: { [Rakuseki.Riyu]: string } = {
+	Settei = "比べる設定が切",
+	Taishogai = "区画の残してよい地点に無い",
+	Ipponmichi = "一本道。塞ぐと区間の両端がつながらない",
+	Bundan = "同じ軍を塞いで残している岩と合わせると、区間の両端がつながらない",
+}
+
+local function round(value: number): number
+	return math.round(value * 10) / 10
+end
 
 -- 落石地点に岩を落としてあるか（どちらの軍の岩でも。岩のある地点には重ねて使えない。秘計の判断が見る）
 function RakusekiService.isActive(chitenId: string): boolean
 	return active[chitenId] ~= nil
+end
+
+-- 岩を試合の終わりまで残す比べる設定が入っているか
+local function isEizoku(): boolean
+	if eizokuOverride ~= nil then
+		return eizokuOverride
+	end
+	return Config.Rakuseki.Eizoku.Enabled
+end
+
+-- 出撃しているステージの区画と、その区画の残してよい地点。出撃していなければ区画は nil で、地点は空
+local function taishoNow(): ({ string }, string?)
+	local stageId = StageService.getStage()
+	local stage = if stageId then Stages.get(stageId) else nil
+	if not stage then
+		return {}, nil
+	end
+	return Rakuseki.taishoOf(stage.kukaku), stage.kukaku
+end
+
+-- 出撃したステージのつながり（迂回できるかを決める形）
+local function tsunagariNow(): { Rakuseki.Kukan }
+	local loaded = KyotenService.getHaichi()
+	local list = {}
+	if loaded then
+		for _, tsunagari in loaded.tsunagari do
+			table.insert(list, { kyotenA = tsunagari.kyotenA, kyotenB = tsunagari.kyotenB })
+		end
+	end
+	return list
+end
+
+type Item = { id: string, entry: Active }
+
+-- 岩を落とした順に並べる
+local function sortedActive(): { Item }
+	local list: { Item } = {}
+	for id, entry in active do
+		table.insert(list, { id = id, entry = entry })
+	end
+	table.sort(list, function(a, b)
+		return a.entry.jun < b.entry.jun
+	end)
+	return list
+end
+
+local function iwaOf(id: string, kyotenA: string, kyotenB: string, gun: Gun.Gun): Rakuseki.Iwa
+	return { chiten = id, kukan = { kyotenA = kyotenA, kyotenB = kyotenB }, gun = gun }
+end
+
+-- 効果の残りの秒。残す岩は "期限なし"
+local function nokoriOf(effect: Hikei.Effect, now: number): any
+	if effect.expiresAt == math.huge then
+		return "期限なし"
+	end
+	return round(math.max(effect.expiresAt - now, 0))
+end
+
+local function addKiroku(item: { [string]: any })
+	item.kai = kai
+	item.jikoku = round(os.clock() - shutsugekiAt)
+	table.insert(kiroku, item)
+	while #kiroku > KIROKU_MAX do
+		table.remove(kiroku, 1)
+	end
 end
 
 -- 区間の向きに直角な水平の向き（単位ベクトル）。両端の拠点が無ければ東西
@@ -122,6 +231,15 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 	if active[chiten.id] then
 		return false, "AlreadyActive"
 	end
+	local blockedGun = Gun.opponentOf(context.gun)
+	-- 試合の終わりまで残すかは、今ある岩の後に落としたものとして決める（先に残した岩は変わらない）
+	local iwa: { Rakuseki.Iwa } = {}
+	for _, item in sortedActive() do
+		table.insert(iwa, iwaOf(item.id, item.entry.kyotenA, item.entry.kyotenB, item.entry.blockedGun))
+	end
+	table.insert(iwa, iwaOf(chiten.id, chiten.kyotenA, chiten.kyotenB, blockedGun))
+	local taisho = taishoNow()
+	local kekka = Rakuseki.kimeru(iwa, isEizoku(), taisho, tsunagariNow())[#iwa]
 	local effect = HikeiService.addEffect({
 		hikei = HIKEI_ID,
 		user = context.user,
@@ -129,19 +247,38 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		target = chiten.id,
 		targetGun = nil,
 		now = context.now,
-		duration = nil,
+		-- 残す岩は期限なし。残さない岩は Hikei 節の Duration.Rakuseki
+		duration = if kekka.nokosu then math.huge else nil,
 	})
 	if not effect then
 		return false, "NoTarget"
 	end
-	local blockedGun = Gun.opponentOf(context.gun)
-	active[chiten.id] = { effect = effect, kyotenA = chiten.kyotenA, kyotenB = chiten.kyotenB, blockedGun = blockedGun }
+	lastJun += 1
+	active[chiten.id] = {
+		effect = effect,
+		kyotenA = chiten.kyotenA,
+		kyotenB = chiten.kyotenB,
+		blockedGun = blockedGun,
+		userName = context.userName,
+		jun = lastJun,
+		nokosu = kekka.nokosu,
+		riyu = kekka.riyu,
+	}
 	HeitansenService.block(chiten.kyotenA, chiten.kyotenB, blockedGun)
 	buildRocks(chiten, blockedGun)
+	addKiroku({
+		kind = "Otoshita",
+		chiten = chiten.id,
+		kukan = `{chiten.kyotenA}-{chiten.kyotenB}`,
+		gun = blockedGun,
+		user = context.userName,
+		nokosu = kekka.nokosu,
+		riyu = kekka.riyu,
+	})
 	return true, nil
 end
 
-local function finish(effect: Hikei.Effect, _reason: HikeiService.FinishReason)
+local function finish(effect: Hikei.Effect, reason: HikeiService.FinishReason)
 	local chitenId = effect.target
 	local entry = active[chitenId]
 	removeRocks(chitenId)
@@ -149,6 +286,14 @@ local function finish(effect: Hikei.Effect, _reason: HikeiService.FinishReason)
 		return
 	end
 	active[chitenId] = nil
+	addKiroku({
+		kind = "Kieta",
+		chiten = chitenId,
+		gun = entry.blockedGun,
+		reason = reason,
+		nokosu = entry.nokosu,
+		keika = round(HikeiService.now() - effect.startedAt),
+	})
 	-- 同じ区間をほかの岩が同じ軍に対して塞いでいれば、通れないままにする
 	for _, other in active do
 		local same = (other.kyotenA == entry.kyotenA and other.kyotenB == entry.kyotenB)
@@ -160,8 +305,164 @@ local function finish(effect: Hikei.Effect, _reason: HikeiService.FinishReason)
 	HeitansenService.unblock(entry.kyotenA, entry.kyotenB, entry.blockedGun)
 end
 
+-- 岩の今の扱いの文（窓口の返り値）
+local function iwaText(id: string, entry: Active, now: number): string
+	local head = `{id}（{entry.blockedGun} を塞ぐ）`
+	if entry.nokosu then
+		return `{head}を試合の終わりまで残す`
+	end
+	local riyu = if entry.riyu then RIYU_TEXT[entry.riyu] else "?"
+	return `{head}は残さない（{riyu}。残り {nokoriOf(entry.effect, now)} 秒）`
+end
+
+-- 今の岩を、試合の終わりまで残すか落とした順に決め直し、効果の期限を書き換える。岩ごとの今の扱いの文を返す
+local function kimenaosu(): { string }
+	local list = sortedActive()
+	local iwa: { Rakuseki.Iwa } = {}
+	for _, item in list do
+		table.insert(iwa, iwaOf(item.id, item.entry.kyotenA, item.entry.kyotenB, item.entry.blockedGun))
+	end
+	local taisho = taishoNow()
+	local kekka = Rakuseki.kimeru(iwa, isEizoku(), taisho, tsunagariNow())
+	local duration = Hikei.durationOf(HIKEI_ID)
+	local now = HikeiService.now()
+	local lines = {}
+	for index, item in list do
+		local entry = item.entry
+		local result = kekka[index]
+		entry.nokosu = result.nokosu
+		entry.riyu = result.riyu
+		local effect = entry.effect
+		effect.expiresAt = Rakuseki.kigenOf(effect.expiresAt, effect.startedAt, result.nokosu, duration)
+		addKiroku({
+			kind = "Kimenaoshi",
+			chiten = item.id,
+			gun = entry.blockedGun,
+			nokosu = result.nokosu,
+			riyu = result.riyu,
+			nokori = nokoriOf(effect, now),
+		})
+		table.insert(lines, iwaText(item.id, entry, now))
+	end
+	return lines
+end
+
+local function switchOf(value: any): boolean?
+	if value == "default" then
+		return nil
+	elseif value == "on" or value == true or value == "true" then
+		return true
+	elseif value == "off" or value == false or value == "false" then
+		return false
+	end
+	error(`on・off・default のどれかで指定する（{tostring(value)}）`, 0)
+end
+
+-- ワールドに置いた岩のモデルの数（試合の終わりに残っていないかを見る）
+local function rockCount(): number
+	local root = workspace:FindFirstChild("Hikei")
+	local folder = root and root:FindFirstChild(HIKEI_ID)
+	return if folder then #folder:GetChildren() else 0
+end
+
+local function describe(): { [string]: any }
+	local now = HikeiService.now()
+	local taisho, kukaku = taishoNow()
+	local tsunagari = tsunagariNow()
+	local hikei = HaichiService.getHikeiMejirushi()
+	local chitenList = {}
+	for _, chiten in (if hikei then hikei.rakuseki else nil) or {} do
+		local entry = active[chiten.id]
+		local blocked = {}
+		local blockedOf = HeitansenService.blockedOf(chiten.kyotenA, chiten.kyotenB)
+		for _, gun in Gun.list do
+			if blockedOf[gun] then
+				table.insert(blocked, gun)
+			end
+		end
+		table.insert(chitenList, {
+			id = chiten.id,
+			kukan = `{chiten.kyotenA}-{chiten.kyotenB}`,
+			taisho = table.find(taisho, chiten.id) ~= nil,
+			ukai = Rakuseki.ukaiDekiru(tsunagari, { kyotenA = chiten.kyotenA, kyotenB = chiten.kyotenB }),
+			blocked = blocked,
+			iwa = if entry
+				then {
+					gun = entry.blockedGun,
+					user = entry.userName,
+					nokosu = entry.nokosu,
+					riyu = entry.riyu,
+					keika = round(now - entry.effect.startedAt),
+					nokori = nokoriOf(entry.effect, now),
+				}
+				else nil,
+		})
+	end
+	return {
+		settei = {
+			eizoku = isEizoku(),
+			kitei = Config.Rakuseki.Eizoku.Enabled,
+			kirikae = if eizokuOverride == nil then nil elseif eizokuOverride then "on" else "off",
+		},
+		duration = Hikei.durationOf(HIKEI_ID),
+		stage = StageService.getStage(),
+		kukaku = kukaku,
+		taisho = taisho,
+		chiten = chitenList,
+		iwaKazu = rockCount(),
+		kai = kai,
+		kiroku = kiroku,
+	}
+end
+
+local function registerDebugCommands()
+	DebugCommand.register(
+		"SetRakusekiEizoku",
+		"<on|off|default>",
+		"落石の岩を試合の終わり（決着・出撃し直し・ロビーへの戻り）まで残すか（#114 の比べる設定）。残すのは Config.luau の"
+			.. " Rakuseki 節の Eizoku.Chiten に区画ごとに書いた地点の岩で、塞いでも区間の両端がほかのつながりでつながり、同じ軍を"
+			.. "塞いで残している岩と合わせても切れないときだけ。ほかの岩は Hikei 節の Duration.Rakuseki の秒で消える。戦闘の間に打つと"
+			.. "今の岩も決め直す（off にすると、残していた岩は落とした時からその秒で消える）。default で既定（Rakuseki 節の"
+			.. " Eizoku.Enabled）に戻す。テストプレイを止めれば消える（比べる確認用）",
+		function(value)
+			eizokuOverride = switchOf(value)
+			local setting = if isEizoku()
+				then "試合の終わりまで残す"
+				else `今までどおり {Hikei.durationOf(HIKEI_ID)} 秒で消す`
+			if StageService.getPhase() ~= "Battle" then
+				return `次の出撃から、落石の岩を{setting}（今は戦闘のフェーズでない）`
+			end
+			local taisho, kukaku = taishoNow()
+			local where = if #taisho > 0
+				then `区画 {kukaku} の残してよい地点は {table.concat(taisho, "・")}`
+				else `区画 {tostring(kukaku)} に残してよい地点は無い`
+			local lines = kimenaosu()
+			local ima = if #lines > 0 then table.concat(lines, "、") else "今の岩は無い"
+			return `今の出撃と次の出撃から、落石の岩を{setting}（{where}）。{ima}`
+		end
+	)
+	DebugCommand.register(
+		"DumpRakuseki",
+		"",
+		"落石の比べる設定と岩を JSON で返す。設定 settei（今の eizoku・既定 kitei・窓口の切り替え kirikae）、効果時間 duration、"
+			.. "出撃しているステージ stage と区画 kukaku、区画の残してよい地点 taisho、落石地点ごとの chiten（地点 id・塞ぐ区間 kukan・"
+			.. "残してよい地点か taisho・塞いでも迂回できるか ukai・区間を通れない軍 blocked・岩 iwa（塞いだ軍 gun・落とした人 user・"
+			.. "試合の終わりまで残すか nokosu・残さない理由 riyu・落としてからの秒 keika・残りの秒 nokori））、ワールドの岩の数 iwaKazu、"
+			.. "出撃の回数 kai、記録 kiroku（落とした Otoshita・決め直した Kimenaoshi・消えた Kieta。消えた理由 reason、落としてから"
+			.. "消えるまでの秒 keika、出撃からの秒 jikoku。出撃をまたいで新しい 40 件を残す）",
+		function()
+			return HttpService:JSONEncode(describe())
+		end
+	)
+end
+
 function RakusekiService.start()
 	HikeiService.register(HIKEI_ID, { activate = activate, finish = finish })
+	StageService.started:Connect(function()
+		kai += 1
+		shutsugekiAt = os.clock()
+	end)
+	registerDebugCommands()
 end
 
 return RakusekiService
