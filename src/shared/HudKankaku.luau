@@ -13,8 +13,10 @@
 --   GekihaEnshutsu.luau が同じ値を読むので、変えると PC とタッチの配置と固定札の置き場所が一緒に動く
 --   （TouchLayout.spec.luau と GekihaEnshutsu.spec.luau の配置の検査で確かめてから変える）
 -- - 役割が同じで値が違う所は、狭い画面の実描画を見てからそろえるかを決める（そろえる候補）。左下の枠の上に積む保護の表示
---   （TsumiHogo 6）と操作の案内（TsumiAnnai 8）、隣の部品との間（TonariMai 10・TonariShosai 6・TonariShirase 12・
+--   （TsumiHogo 6）と操作の案内（TsumiAnnai 8）、隣の部品との間（TonariShosai 6・TonariShirase 12・
 --   TonariKazari 8・固定札の KoteiGap 6）、PC の秘計の枚どうし（Narabi 6）とタッチの配置の枚どうし（TouchControls 節の Gap 12）
+-- - PC の右下の秘計の枚・連続撃破の帯・撃破の合計は、近い一群に見せるため、間を TonariRenzoku（4）だけにする（#182 の PM判断
+--   10/21 20:52。本人の資料の A「墨斬り」の右下の並び）。そろえる候補には入れない
 -- - 次の間隔は Config.luau に置いたまま（タッチの配置と小さい画面の仮の値として調整するため）
 --   - TouchControls 節の Margin（24。タッチの配置の画面の端。Hashi と同じ値）と Gap（12。ボタンどうし・秘計の枚どうしと、
 --     ほかの部品との間）
@@ -51,12 +53,12 @@ HudKankaku.TsumiHogo = 6
 HudKankaku.TsumiAnnai = 8
 -- 同じ部品を並べる間。PC の右下の秘計の枚どうしと、ミニマップの左に積む秘計の知らせどうし
 HudKankaku.Narabi = 6
--- 隣の部品との間。右下の撃破の表示とその上の秘計の枚の並び（PC）、ミニマップとその下の見ている部隊の詳細（PC の詳細は
--- ほかの部品ともこの幅をあける）、ミニマップとその左の秘計の知らせ、撃破の飾り（節目の大見出しと連続撃破の札）と
--- ほかの部品（PC）
-HudKankaku.TonariMai = 10
+-- 隣の部品との間。ミニマップとその下の見ている部隊の詳細（PC の詳細はほかの部品ともこの幅をあける）、ミニマップとその左の
+-- 秘計の知らせ、撃破の飾り（節目の大見出し）とほかの部品（PC）
 HudKankaku.TonariShosai = 6
 HudKankaku.TonariShirase = 12
 HudKankaku.TonariKazari = 8
+-- PC の右下の一群の間。上から秘計の枚の並び・連続撃破の帯・撃破の表示を、この間で縦に積む（#182 の PM判断 10/21 20:52）
+HudKankaku.TonariRenzoku = 4
 
 return HudKankaku

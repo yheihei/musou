@@ -24,6 +24,8 @@ HudIsho.Color = {
 	Kohaku = Color3.fromRGB(255, 168, 56),
 	-- 数字の暗い縁取り
 	Rinkaku = Color3.fromRGB(18, 12, 6),
+	-- 朱。連続撃破の 10 体からの短い斬線だけに使う（#182 の PM判断 10/21 20:52。体力の危険の赤より橙へ寄せ、面では使わない）
+	Shu = Color3.fromRGB(240, 96, 32),
 }
 
 -- 帯の薄れる向き。Left は左へ、Right は右へ薄れる。None は薄れない

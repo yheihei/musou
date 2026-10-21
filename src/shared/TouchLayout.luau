@@ -24,7 +24,7 @@
 --   あけられなければ出さない（読めない大きさまでは縮めない。一番小さいスマホでは台詞と重なるので出さない）。
 --   ボタンの配置は詳細で変えない
 -- - タッチの配置でない画面（PC）の詳細（pcButaiShosaiOf）も、ほかの PC の画面の部品（pcScreensOf）と重なるなら出さない。
---   ミニマップの下に縮めずに置き、高さの足りない窓（右下の秘計の枚を出していれば高さ 536 ピクセルより低い窓）では
+--   ミニマップの下に縮めずに置き、高さの足りない窓（右下の秘計の枚を出していれば高さ 562 ピクセルより低い窓）では
 --   出さない（置けなければ隠す決まりを PC にも当てる。#119 の PM判断 10/19。ミニマップの部隊の状態の印は出したまま）
 -- - 中にいる拠点の固定札（#180 の PM判断 10/19。選び方は LabelSentaku.luau）は、候補の位置を順に試し、ほかの部品と間を
 --   あけられる最初の位置に置く。候補は、戦況の真下の中央、戦況の真下で戦況の左端にそろえた位置、戦況の右（画面の右上。
@@ -148,7 +148,13 @@ local PC_HINT_GAP = HudKankaku.TsumiAnnai -- 左下の枠と操作の案内の�
 local PC_HIKEI_WIDTH = 112 -- HUDController の HIKEI_WIDTH（右下の撃破数の上に、右寄せで並べる秘計の枚）
 local PC_HIKEI_HEIGHT = 58 -- HUDController の HIKEI_HEIGHT
 local PC_HIKEI_GAP = HudKankaku.Narabi -- 秘計の枚どうしの間（HUDController の HIKEI_GAP と同じ値）
-local PC_HIKEI_ABOVE = HudKankaku.TonariMai -- 撃破数の枠と秘計の枚の並びの間（HUDController の HIKEI_ABOVE と同じ値）
+-- 右下の撃破数の直上の連続撃破の帯の高さ（GekihaEnshutsu の RENZOKU_HEIGHT）と、帯の上と下の間（HudKankaku.TonariRenzoku）。
+-- 帯は札を出していない間も空けておき、秘計の枚の並びはその上に積む（#182 の PM判断 10/21 20:52。右下の秘計→連続撃破→撃破の
+-- 合計を近い一群にする）
+local PC_RENZOKU_HEIGHT = 28
+local PC_RENZOKU_GAP = HudKankaku.TonariRenzoku
+-- 撃破数の枠と秘計の枚の並びの間（HUDController の HIKEI_ABOVE と同じ値。間に連続撃破の帯を挟む）
+local PC_HIKEI_ABOVE = PC_RENZOKU_GAP * 2 + PC_RENZOKU_HEIGHT
 local PC_SERIFU_WIDTH = 440 -- SerifuController の WIDTH（PC の台詞の枠）
 local PC_SERIFU_HEIGHT = 96 -- SerifuController の HEIGHT
 local PC_NOTICE_MAX = 4 -- HikeiNoticeController の MAX_NOTICES（PC で積む秘計の知らせの数）
@@ -285,7 +291,8 @@ end
 
 -- タッチの配置でない画面（PC）の、戦闘の画面の部品の範囲（安全な範囲のピクセル。縮めない）。hikeiCount は右下に出している
 -- 秘計の枚の数（持ち込みの数。0 なら並びを出さないので Hikei を入れない）。秘計の知らせは出ていないときも、出たときの範囲
--- （積める件数のすべて）を返す。再出撃の保護の間（最大3秒）に左下の操作の案内と台詞を上へ寄せる高さ（Ui.hudLift）は見ない
+-- （積める件数のすべて）を返す。撃破数の直上の連続撃破の帯（Renzoku）も、札を出していないときも空けた範囲を返す。
+-- 再出撃の保護の間（最大3秒）に左下の操作の案内と台詞を上へ寄せる高さ（Ui.hudLift）は見ない
 function TouchLayout.pcScreensOf(width: number, height: number, hikeiCount: number): { [string]: Rect }
 	local status = rect(SCREEN_MARGIN, height - SCREEN_MARGIN - STATUS_HEIGHT, STATUS_WIDTH, STATUS_HEIGHT)
 	local gekihasu = rect(
@@ -299,6 +306,7 @@ function TouchLayout.pcScreensOf(width: number, height: number, hikeiCount: numb
 		Hint = rect(SCREEN_MARGIN, status.y - PC_HINT_GAP - PC_HINT_HEIGHT, PC_HINT_WIDTH, PC_HINT_HEIGHT),
 		Serifu = rect(SCREEN_MARGIN, height - SERIFU_BOTTOM - PC_SERIFU_HEIGHT, PC_SERIFU_WIDTH, PC_SERIFU_HEIGHT),
 		Gekihasu = gekihasu,
+		Renzoku = rect(gekihasu.x, gekihasu.y - PC_RENZOKU_GAP - PC_RENZOKU_HEIGHT, GEKIHASU_WIDTH, PC_RENZOKU_HEIGHT),
 		BattleStatus = rect(
 			(width - BATTLE_STATUS_WIDTH) / 2,
 			BATTLE_STATUS_TOP,

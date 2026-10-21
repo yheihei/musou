@@ -15,7 +15,12 @@
 --   加算と連続撃破も捨てる（戻ったときに古い祝賀を出さない）
 -- - 節目の大見出しは、PC は右下の撃破（と秘計の枚）の上の帯、入らなければ撃破の左に置く。タッチの配置は撃破の右か戦況の下。
 --   どれもほかの画面の部品（TouchLayout の部品と、中にいる拠点の固定札・見ている味方部隊の詳細）と間をあけ、置けない画面と
---   警告（isKeikoku）の間は撃破の表示の端に縮める（文は連続撃破の札に出す）
+--   警告（isKeikoku）と危機（DaiEnshutsu）の間は撃破の表示の端に縮める（文は連続撃破の札に出す）
+-- - PC の右下は、秘計の枚・連続撃破の帯・撃破の合計を近い一群にする（#182 の PM判断 10/21 20:52。本人の資料の A「墨斬り」）。
+--   連続撃破の札は撃破の直上に空けた帯（TouchLayout.pcScreensOf の Renzoku）に右端をそろえて置き、3/10/20 の段階で白から金へ、
+--   墨の払い・短い朱の斬線・金の飛沫を足す（renzokuMieOf）。タッチの配置は今までどおり撃破の右に置く
+-- - 撃破の表示の枠の中の並び（wakuOf・suujiOf）。PC は数字の右に縦書きの「撃破」を寄せ、数字の右端を桁によらず動かさない。
+--   タッチの配置は左に横書きの「撃破」（読める大きさ）、数字の左端を動かさない。琥珀の短い斜線は数字の動かない端に添える
 -- - 演出の軽減（KEIGEN_ATTRIBUTE。Auto なら Roblox の設定のモーションの軽減）の間は、広げる・動かす・残像・閃光を抑える
 --   （数と節目の文は出す）
 
@@ -77,6 +82,41 @@ export type KeigenMode = "On" | "Off" | "Auto"
 -- 節目の大見出しの出し方。Midashi は置き場所に大見出しを出す、Hashi は撃破の表示の端に縮める
 export type Katachi = "Midashi" | "Hashi"
 
+-- 連続撃破の札の文字の色の段階。Shiro は白、UsuKin は薄い金、Kin は金
+export type RenzokuIro = "Shiro" | "UsuKin" | "Kin"
+
+-- 連続撃破の札の見た目（段階ごと）。iro は文字の色、harai は段階が上がったときの墨の払い、shuZan は短い朱の斬線、
+-- kinShibuki は金の飛沫
+export type RenzokuMie = {
+	iro: RenzokuIro,
+	harai: boolean,
+	shuZan: boolean,
+	kinShibuki: boolean,
+}
+
+-- 撃破の表示の枠の中の並び（枠の左上からのピクセル。設計の大きさ）
+export type Waku = {
+	-- 「撃破」を縦書きにするか（PC）。タッチの配置は横書き
+	tate: boolean,
+	-- 「撃破」の文字の大きさと箱
+	labelSize: number,
+	label: Rect,
+	-- 数字の箱の左端と右端。PC は右端、タッチの配置は左端を桁によらず動かさない
+	countLeft: number,
+	countRight: number,
+	-- 琥珀の短い斜線の中心と長さ
+	kirikomiX: number,
+	kirikomiY: number,
+	kirikomiLength: number,
+}
+
+-- 数字の文字の大きさと、文の左端と右端（枠の中の位置）
+export type Suuji = {
+	size: number,
+	left: number,
+	right: number,
+}
+
 -- 節目の大見出しと連続撃破の札の置き場所。PC は安全な範囲のピクセル、タッチの配置は設計の大きさのピクセル。
 -- scale は大見出し（FUSHIME_WIDTH x FUSHIME_HEIGHT）と札（RENZOKU_WIDTH x RENZOKU_HEIGHT）に掛ける倍率。
 -- 置けなければ nil（大見出しは端に縮め、札は出さない）
@@ -134,6 +174,24 @@ GekihaEnshutsu.RENZOKU_HEIGHT = 28
 -- 大見出しの格ごとの文字の大きさ（100ごと・500ごと・1000ごと）と、札の文字の大きさ（GekihaHyoji が使う）
 GekihaEnshutsu.FUSHIME_TEXT_SIZES = { 40, 48, 56 }
 GekihaEnshutsu.RENZOKU_TEXT_SIZE = 18
+
+-- 撃破の表示の枠（設計の大きさ。TouchLayout の GEKIHASU_WIDTH・GEKIHASU_HEIGHT と同じ値）と、数字の文字の大きさ（平常時と、
+-- 桁が多くて枠に入らないときに縮める下限。タッチの一番小さい倍率 0.375 でも 12 ピクセル）、数字の縦の中心
+GekihaEnshutsu.WAKU_WIDTH = 240
+GekihaEnshutsu.WAKU_HEIGHT = 72
+GekihaEnshutsu.COUNT_SIZE = 64
+GekihaEnshutsu.COUNT_MIN_SIZE = 32
+GekihaEnshutsu.COUNT_Y = 36
+-- 「撃破」の文字の大きさ。PC は数字の右の縦書き（資料の A の 22px）、タッチの配置は数字の左の横書き（実際の画面で読める下限を
+-- 下回らない大きさまで上げる。小さい画面は今までの読める横書きを残す）
+GekihaEnshutsu.LABEL_TATE_SIZE = 22
+GekihaEnshutsu.LABEL_YOKO_SIZE = 20
+-- 琥珀の短い斜線の長さ（PC・タッチの配置）と、中心の高さ
+local KIRIKOMI_LENGTH = 104
+local KIRIKOMI_TOUCH_LENGTH = 160
+local KIRIKOMI_Y = 66
+-- 横書きの「撃破」の下端の、枠の下端からの余白
+local LABEL_BOTTOM = 6
 
 -- 大見出しの一番小さい文字（100ごとの節目）。タッチの配置で読める下限を下回らないように倍率を決める
 local FUSHIME_TEXT_MIN = GekihaEnshutsu.FUSHIME_TEXT_SIZES[1]
@@ -266,6 +324,74 @@ function GekihaEnshutsu.dankaiOf(count: number, params: Params?): number
 		end
 	end
 	return dankai
+end
+
+-- 連続撃破の段階 dankai の札の見た目（#182 の PM判断 10/21 20:52）。1段階（3体）は白い文字と墨の払い、2段階（10体）は
+-- 薄い金の文字に短い朱の斬線を足し、3段階（20体）は金の文字に金の飛沫も足す。段階の手前（0）は札を出さない（白のまま）
+function GekihaEnshutsu.renzokuMieOf(dankai: number): RenzokuMie
+	return {
+		iro = if dankai >= 3 then "Kin" elseif dankai >= 2 then "UsuKin" else "Shiro",
+		harai = dankai >= 1,
+		shuZan = dankai >= 2,
+		kinShibuki = dankai >= 3,
+	}
+end
+
+-- 撃破の表示の枠の中の並び。touch はタッチの配置か、touchScale はその倍率（横書きの「撃破」を読める大きさにする）。
+-- PC は数字の右に縦書きの「撃破」を、数字の右端から HUD の間隔の決まりの Kumi だけあけて寄せる（数字と見出しを1つのまとまりに
+-- 見せる）。琥珀の短い斜線は、数字の動かない端（PC は右端）から伸ばす
+function GekihaEnshutsu.wakuOf(touch: boolean, touchScale: number?): Waku
+	local width, height = GekihaEnshutsu.WAKU_WIDTH, GekihaEnshutsu.WAKU_HEIGHT
+	if touch then
+		local scale = touchScale or 1
+		local size = math.max(
+			GekihaEnshutsu.LABEL_YOKO_SIZE,
+			math.ceil(Config.SmallScreen.MinTextSize / (if scale > 0 then scale else 1))
+		)
+		local labelWidth = size * 2 + 4
+		return {
+			tate = false,
+			labelSize = size,
+			label = rect(0, height - LABEL_BOTTOM - (size + 4), labelWidth, size + 4),
+			countLeft = labelWidth + HudKankaku.Kumi,
+			countRight = width,
+			kirikomiX = labelWidth + 4 + KIRIKOMI_TOUCH_LENGTH / 2,
+			kirikomiY = KIRIKOMI_Y,
+			kirikomiLength = KIRIKOMI_TOUCH_LENGTH,
+		}
+	end
+	local size = GekihaEnshutsu.LABEL_TATE_SIZE
+	local labelWidth = size + 2
+	local labelHeight = size * 2 + 4
+	local labelX = width - labelWidth
+	local countRight = labelX - HudKankaku.Kumi
+	return {
+		tate = true,
+		labelSize = size,
+		label = rect(labelX, GekihaEnshutsu.COUNT_Y - labelHeight / 2, labelWidth, labelHeight),
+		countLeft = 0,
+		countRight = countRight,
+		kirikomiX = countRight - KIRIKOMI_LENGTH / 2,
+		kirikomiY = KIRIKOMI_Y,
+		kirikomiLength = KIRIKOMI_LENGTH,
+	}
+end
+
+-- 撃破数の文 text の文字の大きさと、文の左端と右端。measure(文, 文字の大きさ) は文の幅（クライアントは TextService で測る）。
+-- 平常は COUNT_SIZE で、数字の箱に入らない桁数では入る大きさまで（COUNT_MIN_SIZE まで）小さくする。PC は右端、タッチの配置は
+-- 左端を、桁によらず枠の同じ位置にする（桁が増えても枠と基準の位置を跳ねさせない）
+function GekihaEnshutsu.suujiOf(text: string, waku: Waku, measure: (string, number) -> number): Suuji
+	local box = waku.countRight - waku.countLeft
+	local size = GekihaEnshutsu.COUNT_SIZE
+	local full = measure(text, size)
+	if full > box and full > 0 then
+		size = math.max(GekihaEnshutsu.COUNT_MIN_SIZE, math.floor(size * box / full))
+	end
+	local width = math.min(measure(text, size), box)
+	if waku.tate then
+		return { size = size, left = waku.countRight - width, right = waku.countRight }
+	end
+	return { size = size, left = waku.countLeft, right = waku.countLeft + width }
 end
 
 -- count 体をまとめた加算。1体は Punch と LandingMin、2体以上はまとまりで、MatomeFull 体まで MatomePunch と LandingMax へ伸ばす
@@ -526,8 +652,8 @@ local function hogoOf(status: Rect): Rect
 	return rect(status.x, status.y - HOGO_GAP - HOGO_HEIGHT, HOGO_WIDTH, HOGO_HEIGHT)
 end
 
--- PC の窓で、大見出しと札が避ける部品。PC の部品（TouchLayout.pcScreensOf）、見ている味方部隊の詳細、中にいる拠点の固定札。
--- lift が 0 より大きければ（再出撃の保護の間）、保護の表示と、上へ寄せた操作の案内と台詞も避ける
+-- PC の窓で、大見出しが避ける部品。PC の部品（TouchLayout.pcScreensOf。右下の一群の連続撃破の帯も）、見ている味方部隊の詳細、
+-- 中にいる拠点の固定札。lift が 0 より大きければ（再出撃の保護の間）、保護の表示と、上へ寄せた操作の案内と台詞も避ける
 function GekihaEnshutsu.pcObstaclesOf(width: number, height: number, hikeiCount: number, lift: number?): { Rect }
 	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
 	local obstacles: { Rect } = {}
@@ -553,34 +679,33 @@ end
 
 -- PC の窓（安全な範囲の実際の大きさ width x height）での、節目の大見出しと連続撃破の札の置き場所。hikeiCount は右下に出している
 -- 秘計の枚の数、lift は再出撃の保護の間に左下の操作の案内と台詞を上へ寄せる高さ（Ui.hudLift。省くと 0）。
--- 札は撃破の表示の左に、下端をそろえて置く。大見出しは右下の撃破（秘計の枚を出していればその上）の上の帯に右端をそろえて置き、
--- 入らなければ撃破の左（札の上）に置く。どちらも縮めて試し（大見出しは 0.7 倍まで）、置けなければ nil
+-- 札は撃破の直上に空けた帯（TouchLayout.pcScreensOf の Renzoku。撃破の表示と秘計の枚と同じく、いつも空けておく右下の一群）に
+-- 右端をそろえて置く。大見出しは右下の一群（秘計の枚を出していればその上端、なければ帯の上端）の上に右端をそろえて置き、
+-- 入らなければ撃破の左に置く。大見出しは縮めて試し（0.7 倍まで）、置けなければ nil
 function GekihaEnshutsu.pcBashoOf(width: number, height: number, hikeiCount: number, lift: number?): Basho
 	local obstacles = GekihaEnshutsu.pcObstaclesOf(width, height, hikeiCount, lift)
 	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
 	local gekihasu = screens.Gekihasu
+	local obi = screens.Renzoku
 	local edge = Config.SmallScreen.Margin
-	local result: Basho = { fushime = nil, fushimeScale = 1, renzoku = nil, renzokuScale = 1 }
+	local result: Basho = {
+		fushime = nil,
+		fushimeScale = 1,
+		renzoku = rect(
+			obi.x + obi.width - GekihaEnshutsu.RENZOKU_WIDTH,
+			obi.y,
+			GekihaEnshutsu.RENZOKU_WIDTH,
+			GekihaEnshutsu.RENZOKU_HEIGHT
+		),
+		renzokuScale = 1,
+	}
 
-	for _, k in RENZOKU_SCALES do
-		local w, h = GekihaEnshutsu.RENZOKU_WIDTH * k, GekihaEnshutsu.RENZOKU_HEIGHT * k
-		local candidate = rect(gekihasu.x - PC_GAP - w, gekihasu.y + gekihasu.height - h, w, h)
-		if fits(candidate, width, height, edge, obstacles, PC_GAP) then
-			result.renzoku, result.renzokuScale = candidate, k
-			break
-		end
-	end
-	local renzoku = result.renzoku
-	if renzoku then
-		table.insert(obstacles, renzoku)
-	end
-
-	-- 右の帯の下端（秘計の枚を出していればその上端、なければ撃破の上端）と、撃破の左の下端（札があればその上端）。
+	-- 右の一群の上端（秘計の枚を出していればその上端、なければ連続撃破の帯の上端）と、撃破の左の下端。
 	-- 下端に置けなければ、掛かる部品（操作の案内など）の上へずらす。真ん中のプレイヤーと近くの敵を隠さないよう、
 	-- 右の帯は画面の上から PC_MIGI_TOP、撃破の左は PC_HIDARI_TOP の割合より上へはずらさない
 	local hikei = screens.Hikei
-	local stackTop = if hikei then hikei.y else gekihasu.y
-	local leftBottom = if renzoku then renzoku.y - PC_GAP else gekihasu.y + gekihasu.height
+	local stackTop = if hikei then hikei.y else obi.y
+	local leftBottom = gekihasu.y + gekihasu.height
 	for _, migi in { true, false } do
 		for _, k in FUSHIME_SCALES do
 			local w, h = GekihaEnshutsu.FUSHIME_WIDTH * k, GekihaEnshutsu.FUSHIME_HEIGHT * k

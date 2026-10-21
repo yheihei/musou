@@ -440,7 +440,7 @@ local PC_SHOSAI_TOP = 84 + 200 + 6
 local PC_SHOSAI_BOTTOM = PC_SHOSAI_TOP + 76
 
 test(
-	"PC の窓では、見ている味方部隊の詳細をミニマップの下に縮めずに置き、秘計の枚を出していれば高さ 536 ピクセルより低い窓では出さない",
+	"PC の窓では、見ている味方部隊の詳細をミニマップの下に縮めずに置き、秘計の枚を出していれば高さ 562 ピクセルより低い窓では出さない",
 	function()
 		local shosai = TouchLayout.pcButaiShosaiOf(1280, 720, 3)
 		if not shosai then
@@ -450,16 +450,17 @@ test(
 		expect(shosai.y).toBe(PC_SHOSAI_TOP)
 		expect(shosai.width).toBe(200)
 		expect(shosai.height).toBe(76)
-		-- 右下の秘計の枚の上端は、窓の下から 24（余白）+ 72（撃破数）+ 10 + 58（枚）= 164。詳細の下端から 6 あけられれば置く
+		-- 右下の秘計の枚の上端は、窓の下から 24（余白）+ 72（撃破数）+ 4 + 28（連続撃破の帯）+ 4 + 58（枚）= 190。
+		-- 詳細の下端から 6 あけられれば置く
 		for count = 1, 3 do
-			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 164, count) ~= nil).toBe(true)
-			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 164 - 1, count)).toBe(nil)
+			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 190, count) ~= nil).toBe(true)
+			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 190 - 1, count)).toBe(nil)
 		end
-		expect(PC_SHOSAI_BOTTOM + 6 + 164).toBe(536)
-		-- 秘計を持ち込んでいなければ枚を出さないので、撃破数（上端は窓の下から 96）と 6 あけられる高さまで置ける
-		expect(TouchLayout.pcButaiShosaiOf(1280, 535, 0) ~= nil).toBe(true)
-		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 96, 0) ~= nil).toBe(true)
-		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 96 - 1, 0)).toBe(nil)
+		expect(PC_SHOSAI_BOTTOM + 6 + 190).toBe(562)
+		-- 秘計を持ち込んでいなければ枚を出さないので、連続撃破の帯（上端は窓の下から 128）と 6 あけられる高さまで置ける
+		expect(TouchLayout.pcButaiShosaiOf(1280, 561, 0) ~= nil).toBe(true)
+		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 128, 0) ~= nil).toBe(true)
+		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 128 - 1, 0)).toBe(nil)
 	end
 )
 
@@ -509,7 +510,7 @@ test(
 		expect(one.x + one.width).toBe(1280 - 24)
 		expect(one.width).toBe(112)
 		expect(three.width).toBe(112 * 3 + 6 * 2)
-		expect(three.y).toBe(720 - 164)
+		expect(three.y).toBe(720 - 190)
 		-- 持ち込みの上限（3）より多い数を渡しても、3枚ぶんにする
 		local many = TouchLayout.pcScreensOf(1280, 720, 5).Hikei
 		expect(many and many.width).toBe(three.width)

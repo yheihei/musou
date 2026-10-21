@@ -1,6 +1,7 @@
 --!strict
 local Config = require("./Config")
 local GekihaEnshutsu = require("./GekihaEnshutsu")
+local HudKankaku = require("./HudKankaku")
 local Sounds = require("./Sounds")
 local TouchLayout = require("./TouchLayout")
 local testkit = require("@testkit")
@@ -321,6 +322,81 @@ test("連続撃破の段階は区切りの数で、区切りの手前は 0", fun
 end)
 
 test(
+	"連続撃破の札は 3/10/20 体で白→薄い金→金になり、墨の払い→短い朱の斬線→金の飛沫と段階を足す",
+	function()
+		local function mieOf(count: number): GekihaEnshutsu.RenzokuMie
+			return GekihaEnshutsu.renzokuMieOf(GekihaEnshutsu.dankaiOf(count))
+		end
+		-- 区切りの手前は札を出さない（見た目は白のまま、飾りなし）
+		expect(mieOf(2)).toEqual({ iro = "Shiro", harai = false, shuZan = false, kinShibuki = false })
+		expect(mieOf(3)).toEqual({ iro = "Shiro", harai = true, shuZan = false, kinShibuki = false })
+		expect(mieOf(9)).toEqual({ iro = "Shiro", harai = true, shuZan = false, kinShibuki = false })
+		expect(mieOf(10)).toEqual({ iro = "UsuKin", harai = true, shuZan = true, kinShibuki = false })
+		expect(mieOf(19)).toEqual({ iro = "UsuKin", harai = true, shuZan = true, kinShibuki = false })
+		expect(mieOf(20)).toEqual({ iro = "Kin", harai = true, shuZan = true, kinShibuki = true })
+		-- 50 の段階は今回足さない（20 の段階のまま）
+		expect(mieOf(50)).toEqual(mieOf(20))
+		expect(p.RenzokuDankai).toEqual({ 3, 10, 20 })
+	end
+)
+
+-- 文の幅の見積もり（太字の数字は 1 字を文字の大きさの 0.6 倍とする）
+local function measureDigits(text: string, size: number): number
+	return #text * size * 0.6
+end
+
+test(
+	"PC の撃破の合計は、数字の右に縦書きの「撃破」を HUD の間隔の決まりの Kumi だけあけて寄せ、桁が増えても数字の右端と見出しを動かさない",
+	function()
+		local waku = GekihaEnshutsu.wakuOf(false)
+		expect(waku.tate).toBe(true)
+		expect(waku.labelSize).toBe(22)
+		-- 見出しは枠の右端に置き、数字の縦の中心にそろえる
+		expect(waku.label.x + waku.label.width).toBe(GekihaEnshutsu.WAKU_WIDTH)
+		expect(waku.label.y + waku.label.height / 2).toBe(GekihaEnshutsu.COUNT_Y)
+		-- 縦書きの2字が箱に入る
+		expect(waku.label.height >= waku.labelSize * 2).toBe(true)
+		expect(waku.label.width >= waku.labelSize).toBe(true)
+		expect(waku.label.x - waku.countRight).toBe(HudKankaku.Kumi)
+		-- 琥珀の短い斜線は数字の右端から伸ばし、見出しに掛からない
+		expect(waku.kirikomiX + waku.kirikomiLength / 2).toBe(waku.countRight)
+		expect(waku.kirikomiLength < waku.countRight).toBe(true)
+		local right: number? = nil
+		for _, text in { "0", "1", "99", "101", "999", "1001", "9999", "10001", "100001", "1000001" } do
+			local suuji = GekihaEnshutsu.suujiOf(text, waku, measureDigits)
+			right = right or suuji.right
+			if suuji.right ~= right then
+				error(`{text} で数字の右端が {suuji.right}（ほかは {right}）`)
+			end
+			expect(suuji.left >= waku.countLeft).toBe(true)
+			expect(suuji.size >= GekihaEnshutsu.COUNT_MIN_SIZE and suuji.size <= GekihaEnshutsu.COUNT_SIZE).toBe(true)
+			expect(measureDigits(text, suuji.size) <= waku.countRight - waku.countLeft + 1e-9).toBe(true)
+		end
+		-- 4 桁までは平常の 64px のまま（縮めない）
+		expect(GekihaEnshutsu.suujiOf("1001", waku, measureDigits).size).toBe(GekihaEnshutsu.COUNT_SIZE)
+	end
+)
+
+test(
+	"タッチの配置の撃破は、左に横書きの「撃破」（画面で 12px 以上）、数字の左端を桁によらず動かさない",
+	function()
+		for _, scale in { 1, 0.714, 0.495, 0.445, 0.375 } do
+			local waku = GekihaEnshutsu.wakuOf(true, scale)
+			expect(waku.tate).toBe(false)
+			expect(waku.labelSize * scale >= Config.SmallScreen.MinTextSize - 1e-9).toBe(true)
+			expect(waku.countLeft - (waku.label.x + waku.label.width)).toBe(HudKankaku.Kumi)
+			expect(waku.label.y + waku.label.height <= GekihaEnshutsu.WAKU_HEIGHT).toBe(true)
+			for _, text in { "0", "101", "1001", "10001", "100001" } do
+				local suuji = GekihaEnshutsu.suujiOf(text, waku, measureDigits)
+				expect(suuji.left).toBe(waku.countLeft)
+				expect(suuji.right <= GekihaEnshutsu.WAKU_WIDTH + 1e-9).toBe(true)
+				expect(suuji.size * scale >= Config.SmallScreen.MinTextSize - 1e-9).toBe(true)
+			end
+		end
+	end
+)
+
+test(
 	"節目の文は、1000ごとを漢数字の「〜人撃破」、ほかを数字の「〜撃破」で書く",
 	function()
 		local cases = {
@@ -428,9 +504,14 @@ test(
 		expect(#p.FushimeTime).toBe(3)
 		expect(#p.FushimePunch).toBe(3)
 		for kaku = 1, 3 do
-			expect(p.FushimeTime[kaku] >= 0.9 and p.FushimeTime[kaku] <= 1.2).toBe(true)
+			expect(p.FushimeTime[kaku] >= 0.9 and p.FushimeTime[kaku] <= 1.6).toBe(true)
 			expect(p.FushimePunch[kaku] > 1).toBe(true)
 		end
+		-- 1000ごとだけ最大級に長く、格の順に長くなる
+		expect(p.FushimeTime[1] < p.FushimeTime[2] and p.FushimeTime[2] < p.FushimeTime[3]).toBe(true)
+		-- 「+N」は約 16px だけ動き、約 0.5 秒で消える
+		expect(p.KasanIdo > 0 and p.KasanIdo <= 24).toBe(true)
+		expect(p.KasanSaidai > 0 and p.KasanSaidai <= 0.5).toBe(true)
 		expect(p.DaiEnshutsuMax >= 1 and p.KasanMax >= 1 and p.SoshokuMax >= 1 and p.OtoMax >= 1).toBe(true)
 		local otos = { p.Oto.Matome }
 		for _, oto in p.Oto.Dankai do
@@ -541,27 +622,44 @@ local function touchAvoidedOf(layout: TouchLayout.Layout, lift: number): { Named
 end
 
 test(
-	"PC の窓では、大見出しを右下の撃破と秘計の枚の上の帯に右端をそろえて置き、連続撃破の札を撃破の左に置く",
+	"PC の窓では、右下に秘計の枚→連続撃破の帯→撃破の合計を 4 ずつあけて積み、大見出しをその上に右端をそろえて置く",
 	function()
 		-- 1920x1080・1366x768・1280x720・本人の画面に近い 996x672。秘計の枚 3 枚、再出撃の保護なし
 		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1280, 720 }, { 996, 672 } } do
 			local width, height = size[1], size[2]
+			local screens = TouchLayout.pcScreensOf(width, height, 3)
+			local gekihasu, obi, hikei = screens.Gekihasu, screens.Renzoku, screens.Hikei
+			if not hikei then
+				error(`{width}x{height}: 秘計の枚の並びが無い`)
+			end
+			-- 連続撃破の帯（高さ 28）は撃破の直上 4、秘計の枚はその上 4。右端はどれも窓の右の余白 24 にそろえる
+			expect(gekihasu.y - (obi.y + obi.height)).toBe(HudKankaku.TonariRenzoku)
+			expect(obi.y - (hikei.y + hikei.height)).toBe(HudKankaku.TonariRenzoku)
+			expect(obi.height).toBe(GekihaEnshutsu.RENZOKU_HEIGHT)
+			for _, r in { gekihasu, obi, hikei } do
+				expect(r.x + r.width).toBe(width - 24)
+			end
 			local basho = GekihaEnshutsu.pcBashoOf(width, height, 3)
 			local fushime, renzoku = basho.fushime, basho.renzoku
 			if not fushime or not renzoku then
 				error(`{width}x{height}: 置けない`)
 			end
-			-- 右下の秘計の枚の上端は、窓の下から 24（余白）+ 72（撃破）+ 10 + 58（枚）= 164。その上に 8 あける
+			-- 右下の秘計の枚の上端は、窓の下から 24（余白）+ 72（撃破）+ 4 + 28（帯）+ 4 + 58（枚）= 190。その上に 8 あける
 			expect(basho.fushimeScale).toBe(1)
 			expect({ fushime.x, fushime.y, fushime.width, fushime.height }).toEqual({
 				width - 24 - 320,
-				height - 164 - 8 - 80,
+				height - 190 - 8 - 80,
 				320,
 				80,
 			})
-			-- 札は撃破の表示（右から 24〜264）の左に 8 あけ、下端を撃破にそろえる
+			-- 札は帯の中に、右端を撃破の右端にそろえて置く（撃破の直上）
 			expect(basho.renzokuScale).toBe(1)
-			expect({ renzoku.x, renzoku.y }).toEqual({ width - 264 - 8 - 168, height - 24 - 28 })
+			expect({ renzoku.x, renzoku.y, renzoku.width, renzoku.height }).toEqual({
+				width - 24 - 168,
+				height - 24 - 72 - 4 - 28,
+				168,
+				28,
+			})
 		end
 	end
 )
@@ -571,6 +669,7 @@ test(
 	function()
 		local failures = {}
 		local placedFushime = 0
+		local placedRenzoku = 0
 		for count = 0, 3 do
 			for width = 640, 2600, 40 do
 				for height = 360, 1200, 20 do
@@ -587,8 +686,16 @@ test(
 							end
 						end
 						if renzoku then
-							for _, problem in problemsOf("札", renzoku, width, height, obstacles, 8) do
-								table.insert(problems, problem)
+							placedRenzoku += 1
+							-- 札は右下の一群（撃破の表示・秘計の枚と同じくいつも空けておく）の中の連続撃破の帯に収まる
+							local obi = TouchLayout.pcScreensOf(width, height, count).Renzoku
+							if
+								renzoku.x < obi.x
+								or renzoku.y < obi.y
+								or renzoku.x + renzoku.width > obi.x + obi.width
+								or renzoku.y + renzoku.height > obi.y + obi.height
+							then
+								table.insert(problems, "札が連続撃破の帯からはみ出す")
 							end
 						end
 						if fushime and renzoku and TouchLayout.overlaps(fushime, renzoku, 8 - 1e-6) then
@@ -606,6 +713,7 @@ test(
 		end
 		expect(failures).toEqual({})
 		expect(placedFushime > 0).toBe(true)
+		expect(placedRenzoku > 0).toBe(true)
 	end
 )
 
@@ -615,9 +723,9 @@ test(
 		local normal = GekihaEnshutsu.pcObstaclesOf(1280, 720, 3, 0)
 		local lifted = GekihaEnshutsu.pcObstaclesOf(1280, 720, 3, 52)
 		expect(#lifted - #normal).toBe(3)
-		-- 本人の画面に近い 996x672 では、保護の間は上へ寄せた案内（窓の下から 136 + 52 が下端）に右の帯が掛かるので、
-		-- 大見出しを寄せた案内の上へずらす
-		local basho = GekihaEnshutsu.pcBashoOf(996, 672, 3, 52)
+		-- 本人の画面に近い 996x672 で秘計を持ち込んでいないとき、保護の間は上へ寄せた案内（窓の下から 136 + 52 が下端）に
+		-- 右の帯が掛かるので、大見出しを寄せた案内の上へずらす
+		local basho = GekihaEnshutsu.pcBashoOf(996, 672, 0, 52)
 		local fushime = basho.fushime
 		if not fushime then
 			error("保護の間に置けない")
@@ -625,6 +733,13 @@ test(
 		local liftedHintTop = 672 - 24 - 84 - 8 - 20 - 52
 		expect(fushime.y + fushime.height + 8).toBe(liftedHintTop)
 		expect(fushime.x).toBe(996 - 24 - 320)
+		-- 秘計の枚を出していれば、一群の上（窓の下から 190）に置いて寄せた案内と 8 以上あく
+		local withHikei = GekihaEnshutsu.pcBashoOf(996, 672, 3, 52).fushime
+		if not withHikei then
+			error("秘計の枚を出した保護の間に置けない")
+		end
+		expect(withHikei.y).toBe(672 - 190 - 8 - 80)
+		expect(liftedHintTop - (withHikei.y + withHikei.height) >= 8).toBe(true)
 	end
 )
 

@@ -1,0 +1,106 @@
+--!strict
+local BattleStatus = require("./BattleStatus")
+local Config = require("./Config")
+local Hikei = require("./Hikei")
+local HikeiMai = require("./HikeiMai")
+local HudKankaku = require("./HudKankaku")
+local InputMap = require("./InputMap")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+type Rect = HikeiMai.Rect
+
+local function inside(r: Rect): boolean
+	return r.x >= HudKankaku.FudaYoko
+		and r.y >= HudKankaku.FudaTate
+		and r.x + r.width <= HikeiMai.WIDTH - HudKankaku.FudaYoko
+		and r.y + r.height <= HikeiMai.HEIGHT - HudKankaku.FudaTate
+end
+
+local function overlaps(a: Rect, b: Rect): boolean
+	return a.x < b.x + b.width and b.x < a.x + a.width and a.y < b.y + b.height and b.y < a.y + a.height
+end
+
+-- 持ち込める秘計の名前のすべて
+local function names(): { string }
+	local list = {}
+	for _, id in Hikei.selectable() do
+		local definition = Hikei.get(id)
+		if definition then
+			table.insert(list, definition.displayName)
+		end
+	end
+	return list
+end
+
+test("枚の大きさは、HUD の秘計の枚と TouchLayout の PC の枚と同じ", function()
+	expect({ HikeiMai.WIDTH, HikeiMai.HEIGHT }).toEqual({ 112, 58 })
+	local hud = testkit.readFile("src/client/Controllers/HUDController.luau") :: string
+	expect(hud ~= nil).toBe(true)
+	for _, line in { "local HIKEI_WIDTH = HikeiMai.WIDTH", "local HIKEI_HEIGHT = HikeiMai.HEIGHT" } do
+		if not string.find(hud, line, 1, true) then
+			error(`HUDController.luau に「{line}」が無い`)
+		end
+	end
+end)
+
+test(
+	"名前（18px）を主にし、キーボードの表記はキーの札を名前の左に1行で並べる",
+	function()
+		expect(HikeiMai.NAME_SIZE).toBe(18)
+		expect(HikeiMai.NAME_SIZE > HikeiMai.KEY_SIZE).toBe(true)
+		expect(HikeiMai.KEY_SIZE >= Config.SmallScreen.MinTextSize).toBe(true)
+		expect(#names() > 0).toBe(true)
+		for slot, binding in InputMap.Hikei do
+			for _, name in names() do
+				local haichi = HikeiMai.haichiOf(binding.labels.Keyboard, name)
+				if haichi.kata ~= "Yoko" then
+					error(`{slot} 枚目の {name} がキーボードの表記で1行に入らない`)
+				end
+				-- キーの札は名前の左で、縦の中心をそろえる
+				expect(haichi.key.x + haichi.key.width + HudKankaku.Kumi).toBe(haichi.name.x)
+				expect(haichi.key.y + haichi.key.height / 2).toBe(haichi.name.y + haichi.name.height / 2)
+				expect(inside(haichi.key) and inside(haichi.name)).toBe(true)
+				expect(BattleStatus.textWidth(name, HikeiMai.NAME_SIZE) <= haichi.name.width).toBe(true)
+			end
+		end
+	end
+)
+
+test(
+	"ゲームパッドの長い表記（十字キー左など）は、キーの札を上の段、名前を下の段に置き、どれも枚に収める",
+	function()
+		for slot, binding in InputMap.Hikei do
+			local key = binding.labels.Gamepad
+			for _, name in names() do
+				local haichi = HikeiMai.haichiOf(key, name)
+				expect(haichi.kata).toBe("Tate")
+				if not (inside(haichi.key) and inside(haichi.name)) then
+					error(`{slot} 枚目の {name}（{key}）が枚からはみ出す`)
+				end
+				expect(overlaps(haichi.key, haichi.name)).toBe(false)
+				expect(BattleStatus.textWidth(key, HikeiMai.KEY_SIZE) <= haichi.key.width).toBe(true)
+				expect(BattleStatus.textWidth(name, HikeiMai.NAME_SIZE) <= haichi.name.width).toBe(true)
+			end
+		end
+	end
+)
+
+test(
+	"使用済みはキーの札に短い「済」の印を出し、札の大きさと並びは使用済みでも変えない",
+	function()
+		expect(HikeiMai.keyTextOf("1", false)).toBe("1")
+		expect(HikeiMai.keyTextOf("1", true)).toBe("済")
+		expect(HikeiMai.keyTextOf("十字キー左", true)).toBe("済")
+		for _, binding in InputMap.Hikei do
+			for _, key in { binding.labels.Keyboard, binding.labels.Gamepad } do
+				-- 札の幅は入力の表記と「済」の広いほうで決まり、「済」も入る
+				expect(BattleStatus.textWidth(HikeiMai.SUMI_TEXT, HikeiMai.KEY_SIZE) <= HikeiMai.keyWidthOf(key)).toBe(
+					true
+				)
+				expect(BattleStatus.textWidth(key, HikeiMai.KEY_SIZE) <= HikeiMai.keyWidthOf(key)).toBe(true)
+			end
+		end
+	end
+)

@@ -705,6 +705,8 @@ export type GekihaEnshutsuSection = {
 	FushimeMax: number,
 	FushimeTime: { number },
 	FushimePunch: { number },
+	KasanIdo: number,
+	KasanSaidai: number,
 	DaiEnshutsuMax: number,
 	KasanMax: number,
 	SoshokuMax: number,
@@ -716,6 +718,12 @@ export type GekihaEnshutsuSection = {
 		Dankai: { GekihaOto },
 		Fushime: { { GekihaOto } },
 	},
+}
+
+export type DaiEnshutsuSection = {
+	Kieru: number,
+	HikeiTime: number,
+	KikiTime: number,
 }
 
 export type SosaAnnaiSection = {
@@ -840,6 +848,7 @@ export type Config = {
 	SenkyoSerifu: SenkyoSerifuSection,
 	Sound: SoundSection,
 	GekihaEnshutsu: GekihaEnshutsuSection,
+	DaiEnshutsu: DaiEnshutsuSection,
 	SosaAnnai: SosaAnnaiSection,
 	Bgm: BgmSection,
 	BattleStatus: BattleStatusSection,
@@ -2793,8 +2802,13 @@ local Config: Config = {
 		FushimeInterval = 100, -- 節目の間隔（撃破数）。短い大見出しを出す
 		FushimeStrong = 500, -- この数ごとの節目は強めに出す
 		FushimeMax = 1000, -- この数ごとの節目は最大（千人撃破）で出す
-		FushimeTime = { 0.9, 1.05, 1.2 }, -- 節目の大見出しを出す秒数（100ごと・500ごと・1000ごと）
+		-- 節目の大見出しを出す秒数（100ごと・500ごと・1000ごと）。この後 DaiEnshutsu 節の Kieru 秒で消す。
+		-- #182 の PM判断 10/21 20:52（本人の資料の A「墨斬り」の比較値。1000ごとだけ最大級に長い）
+		FushimeTime = { 0.9, 1.05, 1.6 },
 		FushimePunch = { 1.3, 1.38, 1.45 }, -- 節目で数字を広げる倍率（100ごと・500ごと・1000ごと）
+		-- 「+N」が数字へ吸い込まれるまでに動く距離（ピクセル）と、出しておく秒数の上限（同じ PM判断の約 16px・約 0.5 秒）
+		KasanIdo = 16,
+		KasanSaidai = 0.5,
 		-- 負荷の上限。同時に出す大演出（節目の大見出し）・加算のまとまり（「+N」）・短命の飾り（斬線・残像）の数。
 		-- 部品はこの数だけ作り置きして使い回し、撃破1体ごとに作らない
 		DaiEnshutsuMax = 1,
@@ -2826,6 +2840,16 @@ local Config: Config = {
 				},
 			},
 		},
+	},
+
+	-- 大演出の順番と秒数（#182 の PM判断 10/21 20:52。本人の資料の A「墨斬り」の比較値で、遊んで確かめた値ではない）。
+	-- 判断は DaiEnshutsu.luau、表示はクライアントの GekihaHyoji（節目）と HUDController（自分の秘計の枚）。
+	-- 大演出（節目の大見出しと自分の秘計の枚の払い）は同時に1件で、危機（孤立・苦戦・撤退などの出来事と、体力と残り時間の
+	-- 危険）の間は祝賀を端に縮める
+	DaiEnshutsu = {
+		Kieru = 0.3, -- 大演出を出す秒数の後に、薄くして消すのにかける秒数
+		HikeiTime = 1.5, -- 自分の秘計を使ったときに、PC の秘計の枚の払いを出す秒数
+		KikiTime = 1.6, -- 味方軍の拠点の孤立・味方部隊の苦戦・味方の上忍の退避と撤退の後、危機として祝賀を端に縮める秒数
 	},
 
 	-- 戦闘の HUD の操作の案内（#182 の PM判断 10/21 09:50。HUD の監査の 13）。出す・消す判断は SosaAnnai.luau、

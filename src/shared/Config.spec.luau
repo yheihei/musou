@@ -1545,8 +1545,10 @@ local SNAPSHOT = {
 		FushimeInterval = 100,
 		FushimeStrong = 500,
 		FushimeMax = 1000,
-		FushimeTime = { 0.9, 1.05, 1.2 },
+		FushimeTime = { 0.9, 1.05, 1.6 },
 		FushimePunch = { 1.3, 1.38, 1.45 },
+		KasanIdo = 16,
+		KasanSaidai = 0.5,
 		DaiEnshutsuMax = 1,
 		KasanMax = 2,
 		SoshokuMax = 8,
@@ -1572,6 +1574,11 @@ local SNAPSHOT = {
 				},
 			},
 		},
+	},
+	DaiEnshutsu = {
+		Kieru = 0.3,
+		HikeiTime = 1.5,
+		KikiTime = 1.6,
 	},
 	SosaAnnai = {
 		ShowSeconds = 8,

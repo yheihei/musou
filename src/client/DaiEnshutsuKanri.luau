@@ -1,0 +1,165 @@
+--!strict
+-- 戦闘の HUD の大演出の順番（#182 の PM判断 10/21 20:52）。撃破の節目の大見出し（GekihaHyoji）と自分の秘計の枚の払い
+-- （HUDController）を同時に1件にし、危機の間は端に縮める。判断は ReplicatedStorage.Shared.DaiEnshutsu、秒数は Config.luau の
+-- DaiEnshutsu 節にある。HUDController が start を呼ぶ。
+--
+-- - 危機の出来事は、画面にもう出ている事実から読む（新しい Remote と別系統の知らせは作らない）。味方軍の拠点の孤立
+--   （ReplicatedStorage.Kyoten の Gun と Koritsu。ミニマップの「孤」と同じ）、味方部隊の苦戦（ReplicatedStorage.Butai の Gun と
+--   Kusen。ミニマップの「!」と同じ）、味方の上忍の一時退避・再出撃不可・撤退（Remotes.NotifyGundan。秘計の知らせの並びに出る
+--   #181 の知らせと同じ）。どれも初めて読んだ値は基準にするだけで、偽から真に変わったときだけ危機にする
+-- - 続く危機は、自分の体力（HUD の体力のゲージを赤くする割合 DaiEnshutsu.KIKEN_TAIRYOKU 以下）と、残り時間の危険の赤
+-- - 危機になったら、出している大演出を打ち切る（onUchikiri で渡された関数を呼ぶ。待たせて後から出さない）
+-- - 入力を受け取る部品は持たない。毎フレームの見回りはしない
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local DaiEnshutsu = require(ReplicatedStorage.Shared.DaiEnshutsu)
+local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
+local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+
+local DaiEnshutsuKanri = {}
+
+local player = Players.LocalPlayer
+-- プレイヤーの軍（危機にするのはこの軍の拠点・部隊・上忍だけ）
+local PLAYER_GUN = "Mikatagun"
+local KYOTEN_FOLDER = "Kyoten"
+local BUTAI_FOLDER = "Butai"
+
+local state = DaiEnshutsu.new()
+-- 大演出を打ち切るときに呼ぶ関数（大演出の種類ごと）
+local uchikiri: { [DaiEnshutsu.Shurui]: () -> () } = {}
+-- 自分の体力の割合（キャラクターがいなければ nil）
+local tairyoku: number? = nil
+local started = false
+
+-- 戦闘の残り時間（秒）。戦闘の外は nil
+local function remaining(): number?
+	local deadline = workspace:GetAttribute(StagePhase.DEADLINE_ATTRIBUTE)
+	return if type(deadline) == "number" then deadline - workspace:GetServerTimeNow() else nil
+end
+
+-- 今が危機か
+function DaiEnshutsuKanri.isKiki(): boolean
+	return DaiEnshutsu.isKiki(state, os.clock(), remaining(), tairyoku)
+end
+
+-- 大演出 shurui を今出すときの出し方（危機か、上の大演出を出している間は Hashi）
+function DaiEnshutsuKanri.katachiOf(shurui: DaiEnshutsu.Shurui): DaiEnshutsu.Katachi
+	return DaiEnshutsu.katachiOf(state, shurui, os.clock(), DaiEnshutsuKanri.isKiki())
+end
+
+local function cut(list: { DaiEnshutsu.Shurui })
+	for _, shurui in list do
+		local callback = uchikiri[shurui]
+		if callback then
+			callback()
+		end
+	end
+end
+
+-- 大演出 shurui を duration 秒（消えきるまで）出し始める。出している下の大演出は打ち切る
+function DaiEnshutsuKanri.hajimeru(shurui: DaiEnshutsu.Shurui, duration: number)
+	cut(DaiEnshutsu.hajimeru(state, shurui, os.clock(), duration))
+end
+
+-- 大演出 shurui を止めた（戦闘の外に出た・配置を替えたなど）
+function DaiEnshutsuKanri.owaru(shurui: DaiEnshutsu.Shurui)
+	DaiEnshutsu.owaru(state, shurui)
+end
+
+-- 大演出 shurui を打ち切るときに呼ぶ関数を渡す（呼ばれたら薄く消す）
+function DaiEnshutsuKanri.onUchikiri(shurui: DaiEnshutsu.Shurui, callback: () -> ())
+	uchikiri[shurui] = callback
+end
+
+-- 危機の出来事が起きた。危機を始め（続いていれば延ばし）、出している大演出を打ち切る
+local function dekigoto()
+	local now = os.clock()
+	DaiEnshutsu.kikiDekigoto(state, now)
+	cut(DaiEnshutsu.kikiUchikiri(state, now))
+end
+
+-- Configuration の「味方軍のもので、attribute が真」を見張り、偽から真に変わったときに危機の出来事にする。
+-- 初めて読んだ値は基準にするだけ（出撃で拠点と部隊を作ったときと、途中で読み込んだときに危機にしない）
+local function watchConfig(config: Instance, attribute: string)
+	local function current(): boolean
+		return config:GetAttribute("Gun") == PLAYER_GUN and config:GetAttribute(attribute) == true
+	end
+	local was = current()
+	local function refresh()
+		local now = current()
+		if now and not was then
+			dekigoto()
+		end
+		was = now
+	end
+	config:GetAttributeChangedSignal("Gun"):Connect(refresh)
+	config:GetAttributeChangedSignal(attribute):Connect(refresh)
+end
+
+local function watchFolder(name: string, attribute: string)
+	task.spawn(function()
+		local folder = ReplicatedStorage:WaitForChild(name)
+		folder.ChildAdded:Connect(function(child)
+			watchConfig(child, attribute)
+		end)
+		for _, child in folder:GetChildren() do
+			watchConfig(child, attribute)
+		end
+	end)
+end
+
+-- 自分の体力を見張る。危機の割合を下回ったら、出している大演出を打ち切る
+local healthConnections: { RBXScriptConnection } = {}
+local function watchHealth(character: Model)
+	for _, connection in healthConnections do
+		connection:Disconnect()
+	end
+	table.clear(healthConnections)
+	tairyoku = nil
+	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
+	if not humanoid then
+		return
+	end
+	local function refresh()
+		local wasKiki = DaiEnshutsuKanri.isKiki()
+		tairyoku = if humanoid.MaxHealth > 0 then math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) else nil
+		if not wasKiki and DaiEnshutsuKanri.isKiki() then
+			cut(DaiEnshutsu.kikiUchikiri(state, os.clock()))
+		end
+	end
+	table.insert(healthConnections, humanoid.HealthChanged:Connect(refresh))
+	table.insert(healthConnections, humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(refresh))
+	refresh()
+end
+
+function DaiEnshutsuKanri.start()
+	if started then
+		return
+	end
+	started = true
+	watchFolder(KYOTEN_FOLDER, "Koritsu")
+	watchFolder(BUTAI_FOLDER, "Kusen")
+	player.CharacterAdded:Connect(watchHealth)
+	player.CharacterRemoving:Connect(function()
+		tairyoku = nil
+	end)
+	if player.Character then
+		task.spawn(watchHealth, player.Character)
+	end
+	task.spawn(function()
+		local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NotifyGundan") :: RemoteEvent
+		remote.OnClientEvent:Connect(function(notice: unknown)
+			if not GundanNotice.isNotice(notice) then
+				return
+			end
+			local received = notice :: GundanNotice.Notice
+			if DaiEnshutsu.isKikiGundan(received.kind, received.gun, PLAYER_GUN) then
+				dekigoto()
+			end
+		end)
+	end)
+end
+
+return DaiEnshutsuKanri

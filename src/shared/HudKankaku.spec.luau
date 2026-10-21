@@ -42,7 +42,7 @@ test(
 				"local PANEL_PADDING_RIGHT = HudKankaku.WakuYoko",
 				"local BAR_X = PANEL_PADDING + HEADING_WIDTH + HudKankaku.Kumi",
 				"local BAR_GAP = HudKankaku.Retsu",
-				"Position = UDim2.fromOffset(HudKankaku.FudaYoko, HudKankaku.FudaTate)",
+				"local haichi = HikeiMai.haichiOf(keyText, definition.displayName)",
 				"Position = UDim2.fromOffset(PANEL_PADDING, 3)",
 			}
 		do
@@ -50,13 +50,22 @@ test(
 				error(`HUDController.luau に「{line}」が無い`)
 			end
 		end
+		-- 秘計の枚の中は小さい札の余白（並びは HikeiMai.haichiOf）
+		local mai = testkit.readFile("src/shared/HikeiMai.luau") :: string
+		expect(mai ~= nil).toBe(true)
+		if not string.find(mai, "local padX, padY = HudKankaku.FudaYoko, HudKankaku.FudaTate", 1, true) then
+			error("HikeiMai.luau が枚の内側を小さい札の余白で並べない")
+		end
+		-- 撃破の表示の「撃破」と数字の間は、PC（縦書き）もタッチの配置（横書き）も Kumi（並びは GekihaEnshutsu.wakuOf）
 		local gekiha = testkit.readFile("src/client/GekihaHyoji.luau") :: string
 		expect(gekiha ~= nil).toBe(true)
-		for _, line in { "local LABEL_GAP = HudKankaku.Kumi", "local TOUCH_LABEL_GAP = HudKankaku.Kumi" } do
-			if not string.find(gekiha, line, 1, true) then
-				error(`GekihaHyoji.luau に「{line}」が無い`)
-			end
+		if not string.find(gekiha, "GekihaEnshutsu.wakuOf(", 1, true) then
+			error("GekihaHyoji.luau が GekihaEnshutsu.wakuOf で並べない")
 		end
+		local pc = GekihaEnshutsu.wakuOf(false)
+		expect(pc.label.x - pc.countRight).toBe(HudKankaku.Kumi)
+		local touch = GekihaEnshutsu.wakuOf(true, 1)
+		expect(touch.countLeft - (touch.label.x + touch.label.width)).toBe(HudKankaku.Kumi)
 	end
 )
 
@@ -93,7 +102,7 @@ local KANKAKU_IMA = {
 	TsumiHogo = 6,
 	TsumiAnnai = 8,
 	Narabi = 6,
-	TonariMai = 10,
+	TonariRenzoku = 4,
 	TonariShosai = 6,
 	TonariShirase = 12,
 	TonariKazari = 8,
@@ -121,7 +130,7 @@ local YOMU_FILES: { { path: string, has: { string }, old: { string } } } = {
 			"local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)",
 			"local MARGIN = HudKankaku.Hashi",
 			"local HIKEI_GAP = HudKankaku.Narabi",
-			"local HIKEI_ABOVE = HudKankaku.TonariMai",
+			"local HIKEI_ABOVE = HudKankaku.TonariRenzoku * 2 + GekihaEnshutsu.RENZOKU_HEIGHT",
 			"local HOGO_GAP = HudKankaku.TsumiHogo",
 			"local HINT_GAP = HudKankaku.TsumiAnnai",
 			"-(MARGIN + GEKIHASU_HEIGHT + HIKEI_ABOVE)",
@@ -145,7 +154,8 @@ local YOMU_FILES: { { path: string, has: { string }, old: { string } } } = {
 			"local HOGO_GAP = HudKankaku.TsumiHogo",
 			"local PC_HINT_GAP = HudKankaku.TsumiAnnai",
 			"local PC_HIKEI_GAP = HudKankaku.Narabi",
-			"local PC_HIKEI_ABOVE = HudKankaku.TonariMai",
+			"local PC_RENZOKU_GAP = HudKankaku.TonariRenzoku",
+			"local PC_HIKEI_ABOVE = PC_RENZOKU_GAP * 2 + PC_RENZOKU_HEIGHT",
 		},
 		old = {
 			"local SCREEN_MARGIN = 24",
@@ -248,7 +258,8 @@ local function hasRect(list: { TouchLayout.Rect }, expected: { number }): boolea
 	return false
 end
 
--- 代表の窓と端末の配置（x, y, 幅, 高さ）。HUD の間隔の決まりに移す前（ff42b35）の配置の計算と同じ値。
+-- 代表の窓と端末の配置（x, y, 幅, 高さ）。HUD の間隔の決まりに移す前（ff42b35）の配置の計算と同じ値（PC の右下の一群は、
+-- #182 の PM判断 10/21 20:52 で連続撃破の帯を撃破数の直上に空けた後の値）。
 -- Studio の窓（ViewportSize 1179x819）の安全な範囲は 1179x761（上のバーの 58 を除く）
 test(
 	"部品と部品の間と画面の端からの余白で決まる PC の配置は、Studio の窓で今の値のまま",
@@ -259,7 +270,9 @@ test(
 		expectRect("操作の案内", screens.Hint, { 24, 625, 820, 20 })
 		expectRect("台詞", screens.Serifu, { 24, 517, 440, 96 })
 		expectRect("撃破の表示", screens.Gekihasu, { 915, 665, 240, 72 })
-		expectRect("秘計の枚の並び", screens.Hikei, { 807, 597, 348, 58 })
+		-- 秘計の枚の並びは、撃破数の直上の連続撃破の帯（4 + 28 + 4）の上に積む（#182 の PM判断 10/21 20:52 で 26 上がった）
+		expectRect("連続撃破の帯", screens.Renzoku, { 915, 633, 240, 28 })
+		expectRect("秘計の枚の並び", screens.Hikei, { 807, 571, 348, 58 })
 		expectRect("ミニマップ", screens.Minimap, { 955, 84, 200, 200 })
 		expectRect("秘計の知らせの並び", screens.HikeiNotice, { 623, 84, 320, 248 })
 		expectRect("見ている部隊の詳細", TouchLayout.pcButaiShosaiOf(width, height, 3), { 955, 290, 200, 76 })
@@ -276,8 +289,8 @@ test(
 			end
 		end
 		local pcBasho = GekihaEnshutsu.pcBashoOf(width, height, 3, 0)
-		expectRect("節目の大見出し", pcBasho.fushime, { 835, 509, 320, 80 })
-		expectRect("連続撃破の札", pcBasho.renzoku, { 739, 709, 168, 28 })
+		expectRect("節目の大見出し", pcBasho.fushime, { 835, 483, 320, 80 })
+		expectRect("連続撃破の札", pcBasho.renzoku, { 987, 633, 168, 28 })
 	end
 )
 
