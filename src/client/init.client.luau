@@ -31,6 +31,7 @@ local TouchControlsController = require(Controllers:WaitForChild("TouchControlsC
 local BgmController = require(Controllers:WaitForChild("BgmController"))
 local CameraViewController = require(Controllers:WaitForChild("CameraViewController"))
 local SpawnCameraController = require(Controllers:WaitForChild("SpawnCameraController"))
+local KotaiFukaController = require(Controllers:WaitForChild("KotaiFukaController"))
 
 -- 入室直後の PartyState と特技と秘計の熟練度の記録を受け取るため、画面より先に始める
 PartyClient.start()
@@ -66,5 +67,7 @@ BgmController.start()
 CameraViewController.start()
 -- 出撃地点と再出撃の拠点に出たら、カメラを体の後ろへ戻す（敵の側を向いて戦場に出る）
 SpawnCameraController.start()
+-- 負荷の記録（#76）の間だけ、描画のフレーム時間と入力の反応を数える（サーバーの StartKotaiFuka で始まる）
+KotaiFukaController.start()
 -- 効果音を先に読み込み、最初に鳴らすときの遅れを無くす
 task.spawn(SoundPlayer.preload)

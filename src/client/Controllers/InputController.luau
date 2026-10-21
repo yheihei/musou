@@ -17,6 +17,7 @@
 --   （Roblox 標準の選ぶボタンの移動と、InputMap の画面の操作）に回す。タイトル画面や出撃前の画面の後ろで奥義などが出ないように（#148）
 -- - 操作の案内を出し直す入力（InputMap.Sosa。H と十字キーの下）も戦闘の操作と同じ間だけ割り当て、サーバーへは送らずに
 --   sosaPressed を発火する（HUDController が案内を出し直す。#182 の PM判断 10/21 09:50）
+-- - 行動を送ったら、負荷の記録（#76）の間だけ登録される関数に知らせる（setSoshinListener。入力の反応を数える）
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -64,9 +65,20 @@ InputController.sosaPressed = sosaPressed.Event
 
 type InputEnum = Enum.KeyCode | Enum.UserInputType
 
+-- 行動を送ったことを知らせる関数（負荷の記録の入力の反応を数える KotaiFukaController が、記録の間だけ登録する）
+local soshinListener: ((action: Actions.Action) -> ())? = nil
+
 local function send(action: Actions.Action, argument: any?)
 	if enabled and active then
 		remote:FireServer(action, argument)
+		local listener = soshinListener
+		if listener then
+			-- 記録の失敗で、押しっぱなしの通常攻撃を送り直すループを止めない
+			local ok, err = pcall(listener, action)
+			if not ok then
+				warn(`InputController: 送った行動を負荷の記録へ知らせられなかった: {err}`)
+			end
+		end
 	end
 end
 
@@ -114,6 +126,11 @@ function InputController.releaseGuard(source: Source)
 	if not isHeld(guardHolders) then
 		send(Actions.Guard, false)
 	end
+end
+
+-- 行動を送るたびに、送った後で呼ぶ関数を登録する（nil で外す）。送り方は変えない
+function InputController.setSoshinListener(listener: ((action: Actions.Action) -> ())?)
+	soshinListener = listener
 end
 
 function InputController.chargeKogeki()
