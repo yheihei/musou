@@ -206,6 +206,8 @@ export type HojuSpec = {
 	yobihei: number?,
 	-- 範囲の中に拠点の軍の相手の部隊がいるか
 	mikata: boolean,
+	-- 守備の兵数が 0 になってから補充するまでの秒（守備が 0 で足したときだけ。B の間隔で足したときは nil）
+	machi: number?,
 }
 
 export type Hoju = {
@@ -215,7 +217,8 @@ export type Hoju = {
 	clock: number,
 	-- 接敵を追うか（攻める側がいる拠点に兵を足した補充だけ）
 	ou: boolean,
-	-- 補充から、補充を受けた部隊の個体が初めて出るまでの秒と、その個体の出し方（Near・Wide・Karamachi）
+	-- 補充から、補充を受けた部隊の個体が初めて出るまでの秒と、その個体の出し方（Near・Wide・Karamachi）。補充の前に
+	-- その部隊の個体が出ていなかった補充だけ数える（接敵とは別に追い、部隊の交戦の接敵で終えない）
 	hyoji: number?,
 	hyojiKind: string?,
 	-- 補充から接敵までの秒と仕方、接敵した個体の出し方（Near・Wide・Karamachi）
@@ -239,6 +242,8 @@ export type HojuToukei = {
 	-- 範囲の中に拠点の軍の相手の部隊がいた（敵軍の拠点では味方軍の部隊と共闘していた）補充の回数と、足した兵数の合計
 	kyotoKaisu: number,
 	kyotoHeisu: number,
+	-- 守備の兵数が 0 になってから補充するまでの秒（守備が 0 で足した補充だけ）
+	machi: Toukei,
 	-- 補充から、補充を受けた部隊の個体が初めて出るまでの秒
 	hyoji: Toukei,
 	-- 補充から接敵までの秒（全部と、個体が近くに来た接敵だけ）
@@ -318,6 +323,8 @@ export type Kiroku = {
 	hojuKaisu: number,
 	-- 接敵を追っている補充
 	ouHoju: { Hoju },
+	-- 表示を追っている補充（補充を受けた部隊の個体が初めて出るまで）
+	hyojiHoju: { Hoju },
 	-- 補充の種類から引く集計
 	hojuToukei: { [string]: HojuToukei },
 	-- 区分（Honjin・Kyoten）と補充の種類から引く集計
@@ -458,6 +465,33 @@ function HojuTempo.stepHoju(elapsed: number, dt: number, interval: number, kawat
 		return true, nextElapsed - interval
 	end
 	return false, nextElapsed
+end
+
+-- 拠点1つの補充の待ちを dt 秒進める（KyotenService が TickInterval ごとに呼ぶ）。machi は守備の兵数が 0 になってからの秒、
+-- elapsed は B で前に補充してからの秒、shubiHeisu は今の守備の兵数（データ）、kind は今の補充の種類、interval は B の間隔、
+-- kawatta は補充の種類が前の間隔から替わったか。守備が 0 なら A も B も HojuMachi 秒で補充する（Kyoten.stepHoju）。B は守備が
+-- 残っていても B の間隔ごとに補充し、守備が 0 で補充したら B の間隔はそこから数え直す（続けて補充しない）。
+-- 補充するか・次の machi・次の elapsed・守備が 0 になってから補充するまでの秒（守備が 0 で補充するときだけ）を返す
+function HojuTempo.stepTick(
+	machi: number,
+	elapsed: number,
+	dt: number,
+	shubiHeisu: number,
+	kind: HojuKind,
+	interval: number,
+	kawatta: boolean,
+	kyotenParams: Kyoten.Params?
+): (boolean, number, number, number?)
+	local zero, nextMachi = Kyoten.stepHoju(machi, dt, shubiHeisu, kyotenParams)
+	local machiByo = if zero then math.max(machi, 0) + math.max(dt, 0) else nil
+	if kind ~= "B" then
+		return zero, nextMachi, 0, machiByo
+	end
+	local kankaku, nextElapsed = HojuTempo.stepHoju(elapsed, dt, interval, kawatta)
+	if zero then
+		return true, nextMachi, 0, machiByo
+	end
+	return kankaku, nextMachi, nextElapsed, nil
 end
 
 -- 守備のいない拠点で dt 秒のあいだに減る耐久と、C で加速したか。shubiHeisu はデータの守備の兵数、kogeki は範囲の中の
@@ -602,6 +636,7 @@ local function newHojuToukei(): HojuToukei
 		kogekiHeisu = 0,
 		kyotoKaisu = 0,
 		kyotoHeisu = 0,
+		machi = newToukei(),
 		hyoji = newToukei(),
 		setteki = newToukei(),
 		settekiKotai = newToukei(),
@@ -625,6 +660,7 @@ function HojuTempo.new(startedAt: number): Kiroku
 		hojuList = {},
 		hojuKaisu = 0,
 		ouHoju = {},
+		hyojiHoju = {},
 		hojuToukei = newHojuKubun(),
 		hojuKubun = { Honjin = newHojuKubun(), Kyoten = newHojuKubun() },
 		hojuKyoten = {},
@@ -906,6 +942,10 @@ local function addHojuToukei(toukei: HojuToukei, spec: HojuSpec)
 		toukei.kyotoKaisu += 1
 		toukei.kyotoHeisu += amount
 	end
+	local machi = spec.machi
+	if machi and spec.amount > 0 then
+		addToukei(toukei.machi, machi)
+	end
 end
 
 -- 補充1回を拠点と拠点の軍の記録に足す。帳簿の予備兵が分かれば、前の補充の後から足した兵数のほかに減っていないかを見る
@@ -954,36 +994,52 @@ function HojuTempo.hoju(kiroku: Kiroku, now: number, spec: HojuSpec, params: Par
 	pushList(kiroku.hojuList, record, p.ListMax)
 	if ou then
 		table.insert(kiroku.ouHoju, record)
+		if spec.kotaiMae <= 0 then
+			table.insert(kiroku.hyojiHoju, record)
+		end
 	end
 end
 
--- 接敵を追っている補充の部隊 ID（重ねない）
+-- 接敵か表示を追っている補充の部隊 ID（重ねない）
 function HojuTempo.ouButai(kiroku: Kiroku): { string }
 	local result: { string } = {}
 	local seen: { [string]: boolean } = {}
-	for _, hoju in kiroku.ouHoju do
-		local id = hoju.spec.butai
-		if not seen[id] then
-			seen[id] = true
-			table.insert(result, id)
+	for _, list in { kiroku.ouHoju, kiroku.hyojiHoju } do
+		for _, hoju in list do
+			local id = hoju.spec.butai
+			if not seen[id] then
+				seen[id] = true
+				table.insert(result, id)
+			end
 		end
 	end
 	return result
 end
 
--- 部隊 butai の下忍の個体を出した（出し方 kind）。接敵を追っている補充のうち、その部隊が受けて、まだ個体が出ていない補充に、
--- 補充から初めて個体が出るまでの秒を残し、種類ごとと区分ごとの集計に足す
+-- 部隊 butai の下忍の個体を出した（出し方 kind）。表示を追っている補充のうち、その部隊が受けた補充に、補充から初めて個体が
+-- 出るまでの秒を残し、種類ごとと区分ごとの集計に足して、追うのをやめる
 function HojuTempo.kotaiDeta(kiroku: Kiroku, now: number, butai: string, kind: string)
 	if kiroku.kessanAt then
 		return
 	end
-	for _, hoju in kiroku.ouHoju do
-		if hoju.spec.butai == butai and hoju.hyoji == nil then
+	for index = #kiroku.hyojiHoju, 1, -1 do
+		local hoju = kiroku.hyojiHoju[index]
+		if hoju.spec.butai == butai then
 			local byosu = math.max(now - hoju.clock, 0)
 			hoju.hyoji = byosu
 			hoju.hyojiKind = kind
 			addToukei(hojuToukeiIn(kiroku.hojuToukei, hoju.spec.kind).hyoji, byosu)
 			addToukei(hojuKubunOf(kiroku, hoju.spec).hyoji, byosu)
+			table.remove(kiroku.hyojiHoju, index)
+		end
+	end
+end
+
+-- 表示を追っている補充のうち、keep が false を返すものを追うのをやめる（表示の秒は無いまま）
+local function pruneHyoji(kiroku: Kiroku, keep: (hoju: Hoju) -> boolean)
+	for index = #kiroku.hyojiHoju, 1, -1 do
+		if not keep(kiroku.hyojiHoju[index]) then
+			table.remove(kiroku.hyojiHoju, index)
 		end
 	end
 end
@@ -1055,6 +1111,10 @@ function HojuTempo.setteki(
 			closeHoju(kiroku, index, now, "Limit")
 		end
 	end
+	-- 表示を追っている補充は、部隊がいなくなったか SettekiLimit 秒たったら追うのをやめる（接敵で終えない）
+	pruneHyoji(kiroku, function(hoju: Hoju): boolean
+		return not kieta[hoju.spec.butai] and now - hoju.clock <= p.SettekiLimit
+	end)
 end
 
 -- 拠点 kyotenId が軍 gun に制圧された。gensho はこの出撃の拠点の理由ごとの耐久の減りの合計、bamen は制圧の直前の場面。
@@ -1090,6 +1150,9 @@ function HojuTempo.seiatsu(
 			closeHoju(kiroku, index, now, "Seiatsu")
 		end
 	end
+	pruneHyoji(kiroku, function(hoju: Hoju): boolean
+		return hoju.spec.kyoten ~= kyotenId
+	end)
 	local before = kiroku.genshoMae[kyotenId] or {}
 	local diff: { [string]: number } = {}
 	for riyu, value in gensho do
@@ -1121,6 +1184,7 @@ function HojuTempo.kessan(kiroku: Kiroku, now: number, params: Params?)
 	for index = #kiroku.ouHoju, 1, -1 do
 		closeHoju(kiroku, index, now, "Kessan")
 	end
+	table.clear(kiroku.hyojiHoju)
 	kiroku.kessanAt = t
 end
 
@@ -1301,6 +1365,7 @@ local function describeHoju(hoju: Hoju): { [string]: any }
 		zaiko = math.max(spec.butaiMae - spec.kotaiMae, 0),
 		yobihei = spec.yobihei,
 		mikata = spec.mikata,
+		machi = round(spec.machi),
 		hyoji = round(hoju.hyoji),
 		hyojiKind = hoju.hyojiKind,
 		setteki = round(hoju.setteki),
@@ -1321,6 +1386,7 @@ local function describeHojuToukei(toukei: HojuToukei): { [string]: any }
 		kogekiHeikin = if toukei.kogekiKaisu > 0 then round(toukei.kogekiHeisu / toukei.kogekiKaisu) else nil,
 		kyotoKaisu = toukei.kyotoKaisu,
 		kyotoHeisu = toukei.kyotoHeisu,
+		machi = toukeiOf(toukei.machi, true),
 		hyoji = toukeiOf(toukei.hyoji, true),
 		setteki = toukeiOf(toukei.setteki, true),
 		settekiKotai = toukeiOf(toukei.settekiKotai, true),

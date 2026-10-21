@@ -17,6 +17,7 @@ local PARAMS: Kyoten.Params = {
 	HojuHeisu = 3,
 	MushubiGensho = 2,
 	TickInterval = 0.1,
+	MushubiKankaku = 0.5,
 	ShiboIchi = true,
 }
 

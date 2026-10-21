@@ -1284,6 +1284,7 @@ local SNAPSHOT = {
 		HojuHeisu = 6,
 		MushubiGensho = 1,
 		TickInterval = 0.1,
+		MushubiKankaku = 0.5,
 		ShiboIchi = true,
 	},
 	HojuTempo = {

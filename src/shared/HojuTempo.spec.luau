@@ -26,6 +26,7 @@ local KYOTEN_PARAMS: Kyoten.Params = {
 	HojuHeisu = 2,
 	MushubiGensho = 1,
 	TickInterval = 0.1,
+	MushubiKankaku = 0.5,
 	ShiboIchi = true,
 }
 
@@ -81,6 +82,7 @@ local function hojuSpec(fields: { [string]: any }): HojuTempo.HojuSpec
 		kotaiMae = fields.kotaiMae or 0,
 		yobihei = fields.yobihei,
 		mikata = fields.mikata == true,
+		machi = fields.machi,
 	}
 end
 
@@ -130,6 +132,36 @@ test(
 		-- 短い間隔から長い間隔に替わったら、前の間隔で数えた分から今の間隔まで数える
 		due, elapsed = HojuTempo.stepHoju(2, 0.5, 10, true)
 		expect({ due, elapsed }).toEqual({ false, 2.5 })
+	end
+)
+
+test(
+	"1回の判断（stepTick）: 守備が 0 なら A も B も HojuMachi 秒で補充し、B は守備が残っていても間隔ごとに補充する",
+	function()
+		-- A: 守備が残る間は数えず、0 になってから 0.5 秒で補充し、守備が 0 になってからの秒を返す
+		expect({ HojuTempo.stepTick(0, 0, 0.1, 3, "A", 0.5, false, KYOTEN_PARAMS) }).toEqual({ false, 0, 0, nil })
+		expect({ HojuTempo.stepTick(0.25, 0, 0.125, 0, "A", 0.5, false, KYOTEN_PARAMS) }).toEqual({
+			false,
+			0.375,
+			0,
+			nil,
+		})
+		expect({ HojuTempo.stepTick(0.375, 0, 0.125, 0, "A", 0.5, false, KYOTEN_PARAMS) }).toEqual({ true, 0, 0, 0.5 })
+		-- B: 守備が 0 なら B の間隔（3 秒）を待たずに 0.5 秒で補充し、B の間隔はそこから数え直す
+		expect({ HojuTempo.stepTick(0.375, 2, 0.125, 0, "B", 3, false, KYOTEN_PARAMS) }).toEqual({ true, 0, 0, 0.5 })
+		-- B: 守備が残っていれば、B の間隔ごとに補充する（守備が 0 になってからの秒は無い）
+		expect({ HojuTempo.stepTick(0, 2.875, 0.125, 4, "B", 3, false, KYOTEN_PARAMS) }).toEqual({ true, 0, 0, nil })
+		expect({ HojuTempo.stepTick(0, 1, 0.125, 4, "B", 3, false, KYOTEN_PARAMS) }).toEqual({ false, 0, 1.125, nil })
+		-- B: 守備が 0 で待っている間に B の間隔が来たら、B の間隔で補充する（守備が 0 の待ちは続ける）
+		expect({ HojuTempo.stepTick(0.25, 2.875, 0.125, 0, "B", 3, false, KYOTEN_PARAMS) }).toEqual({
+			true,
+			0.375,
+			0,
+			nil,
+		})
+		-- A に戻ったら B の間隔は捨てる。A から B に替わった直後は、B の間隔を前の分から数える（A の分は 0）
+		expect({ HojuTempo.stepTick(0, 2, 0.125, 4, "A", 0.5, true, KYOTEN_PARAMS) }).toEqual({ false, 0, 0, nil })
+		expect({ HojuTempo.stepTick(0, 0, 0.125, 4, "B", 3, true, KYOTEN_PARAMS) }).toEqual({ false, 0, 0.125, nil })
 	end
 )
 
@@ -455,6 +487,78 @@ test(
 		HojuTempo.hoju(kiroku, 15, hojuSpec({ butai = "S4", kind = "A", amount = 6, kogeki = 1 }), PARAMS)
 		HojuTempo.kotaiDeta(kiroku, 15.5, "S4", "Near")
 		expect(HojuTempo.describe(kiroku, 16).hoju.toukei.A.hyoji).toEqual({ kaisu = 1, max = 0.3, heikin = 0.3 })
+	end
+)
+
+test(
+	"表示は接敵とは別に追う。部隊の交戦で接敵になった後に出た個体も数え、補充の前に個体が出ていた補充は追わない",
+	function()
+		local kiroku = HojuTempo.new(0)
+		HojuTempo.hoju(kiroku, 20, hojuSpec({ butai = "S5", kind = "A", amount = 6, kogeki = 1, machi = 0.6 }), PARAMS)
+		HojuTempo.hoju(
+			kiroku,
+			20,
+			hojuSpec({ butai = "S6", kind = "B", amount = 6, kogeki = 1, butaiMae = 3, kotaiMae = 3 }),
+			PARAMS
+		)
+		-- S5 は個体が出る前に交戦で接敵になる（接敵の追いは終わるが、表示は追い続ける）
+		HojuTempo.setteki(kiroku, 20.2, {}, { S5 = true }, {}, PARAMS)
+		expect(#kiroku.ouHoju).toBe(1)
+		HojuTempo.kotaiDeta(kiroku, 20.625, "S5", "Wide")
+		HojuTempo.kotaiDeta(kiroku, 20.75, "S6", "Near")
+		local hoju = HojuTempo.describe(kiroku, 21).hoju
+		expect(hoju.list[1].settekiKind).toBe("Kosen")
+		expect(hoju.list[1].hyoji).toBe(0.6)
+		expect(hoju.list[1].hyojiKind).toBe("Wide")
+		-- 守備が 0 になってから補充するまでの秒を一覧と集計に残す
+		expect(hoju.list[1].machi).toBe(0.6)
+		expect(hoju.toukei.A.machi).toEqual({ kaisu = 1, max = 0.6, heikin = 0.6 })
+		-- 補充の前に個体が出ていた S6 は表示を追わない
+		expect(hoju.list[2].hyoji).toBe(nil)
+		expect(hoju.toukei.B.hyoji).toEqual({ kaisu = 0 })
+		expect(hoju.toukei.B.machi).toEqual({ kaisu = 0 })
+	end
+)
+
+test(
+	"表示を追う補充は、部隊がいなくなった・上限の秒を過ぎた・拠点が制圧された・決着したらやめる",
+	function()
+		local kiroku = HojuTempo.new(0)
+		HojuTempo.hoju(
+			kiroku,
+			0,
+			hojuSpec({ kyoten = "Chuo", butai = "S1", kind = "A", amount = 6, kogeki = 1 }),
+			PARAMS
+		)
+		HojuTempo.hoju(
+			kiroku,
+			0,
+			hojuSpec({ kyoten = "Chuo", butai = "S2", kind = "A", amount = 6, kogeki = 1 }),
+			PARAMS
+		)
+		HojuTempo.hoju(
+			kiroku,
+			0,
+			hojuSpec({ kyoten = "Higashi", butai = "S3", kind = "A", amount = 6, kogeki = 1 }),
+			PARAMS
+		)
+		-- 表示を追っている補充の部隊も ouButai に入る（サービスが部隊がいなくなったかを調べる）
+		HojuTempo.setteki(kiroku, 0.1, {}, { S1 = true, S2 = true, S3 = true }, {}, PARAMS)
+		expect(#kiroku.ouHoju).toBe(0)
+		expect(HojuTempo.ouButai(kiroku)).toEqual({ "S1", "S2", "S3" })
+		-- S1 はいなくなり、Chuo（S2）は制圧され、S3 は上限の秒を過ぎる
+		HojuTempo.setteki(kiroku, 1, {}, {}, { S1 = true }, PARAMS)
+		HojuTempo.seiatsu(kiroku, 2, "Chuo", false, "Mikatagun", {}, nil, PARAMS)
+		expect(HojuTempo.ouButai(kiroku)).toEqual({ "S3" })
+		HojuTempo.setteki(kiroku, 31, {}, {}, {}, PARAMS)
+		expect(#kiroku.hyojiHoju).toBe(0)
+		-- やめた後に出た個体は数えない
+		HojuTempo.kotaiDeta(kiroku, 32, "S3", "Near")
+		expect(HojuTempo.describe(kiroku, 33).hoju.toukei.A.hyoji).toEqual({ kaisu = 0 })
+		-- 決着したら残りもやめる
+		HojuTempo.hoju(kiroku, 40, hojuSpec({ butai = "S4", kind = "A", amount = 6, kogeki = 1 }), PARAMS)
+		HojuTempo.kessan(kiroku, 41, PARAMS)
+		expect(#kiroku.hyojiHoju).toBe(0)
 	end
 )
 

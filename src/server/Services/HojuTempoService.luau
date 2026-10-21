@@ -28,8 +28,9 @@
 -- - 敵軍の下忍の個体が倒れた（EnemyService.kotaiDefeated と、交戦の損害の演出の zensenDefeated）ら、倒したプレイヤーの撃破を数え、
 --   倒れた位置から Kyori の内にいた出撃メンバーのうち、ほかに攻撃できる下忍がいなくなった人の下忍待ちを始める
 -- - 補充（KyotenService.hojuDone）ごとに、補充の種類・数・補充の後の予備兵・場面を残す。攻める側がいる拠点に兵を足した補充は、
---   補充を受けた部隊の個体が初めて出る（GeninKotaiService.kotaiSpawned）までの秒（表示）と、その後に出た個体が出撃メンバーの
---   近くに来るか、部隊が交戦する（ButaiService.aiteOf）までの秒（接敵）を数える
+--   守備が 0 になってから補充するまでの秒と、補充を受けた部隊の個体が初めて出る（GeninKotaiService.kotaiSpawned）までの秒
+--   （表示。補充の前にその部隊の個体が出ていなかった補充だけ）と、その後に出た個体が出撃メンバーの近くに来るか、部隊が交戦する
+--   （ButaiService.aiteOf）までの秒（接敵）を数える
 -- - 拠点の制圧（KyotenService.seiatsu）ごとに、出撃メンバーの入ってから制圧までの時間と、前の制圧からの耐久の減りの内訳
 --   （KyotenService.genshoOf）と、直前に調べた場面を残す
 -- - 出した敵軍の個体（GeninKotaiService.kotaiSpawned）を、部隊がいた所（敵軍の本陣・通常拠点の範囲の中か外）でも分けて数える
@@ -455,7 +456,8 @@ local function onHoju(
 	kind: HojuTempo.HojuKind,
 	created: boolean,
 	shubiMae: number,
-	butaiMae: number
+	butaiMae: number,
+	machiByo: number?
 )
 	local record = current()
 	local state = KyotenService.get(kyotenId)
@@ -477,6 +479,7 @@ local function onHoju(
 		kotaiMae = GeninKotaiService.countOf(butaiId),
 		yobihei = GundanService.hojuYobiheiOf(kyotenId, state.gun, butaiId),
 		mikata = aiteButaiIn(kyotenId, state.gun),
+		machi = machiByo,
 	}
 	HojuTempo.hoju(record, os.clock(), spec)
 	if logEnabled then
@@ -829,7 +832,8 @@ local function registerDebugCommands()
 			.. "（交戦 sento・上忍と首領 jonin・移動 idou・手待ち machi）・近くの敵の数 kinrin・撃破 gekiha と1分あたり・下忍待ち machi"
 			.. "（次の下忍へ攻撃できるようになった待ち setteki、終えた理由ごと owari、始めた場面ごと bamen）・まだ制圧していない拠点の"
 			.. "時間 kyoten・本陣と通常拠点に分けた時間 kubun、machi.list は下忍待ちの一覧、hoju は補充の種類ごとの集計 toukei"
-			.. "（回数・兵数・足せなかった回数・攻める側がいた補充・共闘の補充・補充から表示 hyoji と接敵の秒と出し方）と、拠点と拠点の軍ごとの補充の数と"
+			.. "（回数・兵数・足せなかった回数・攻める側がいた補充・共闘の補充・守備が 0 になってから補充までの秒 machi・補充から表示"
+			.. " hyoji と接敵の秒と出し方）と、拠点と拠点の軍ごとの補充の数と"
 			.. "予備兵の推移 kyoten（最初の補充の前 mae・最後の補充の後 ato・差 sa・補充で移した heisu・補充のほかに動いた zure）と"
 			.. "一覧 list、seiatsu は制圧ごとの耐久の減りの内訳と入ってから制圧までの時間、kubun は本陣 Honjin と通常拠点 Kyoten に"
 			.. "分けた、出撃メンバーを合わせた時間・撃破/分・共闘の秒 kyoto・出ている個体の数 kotai・下忍待ち・制圧した軍ごとの制圧"

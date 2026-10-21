@@ -308,11 +308,11 @@ function GundanService.hojuYobiheiOf(kyotenId: string, gun: Gun.Gun, butaiId: st
 end
 
 -- 補充を求められて予備兵が 0 だった軍団 ID の集まり。KyotenService は守備が 0 の拠点の補充を Kyoten 節の HojuMachi ごとに
--- （攻めている拠点の補充（#134 の比べる設定の B）の間は HojuTempo 節の Kogeki の Interval ごとに）求め直すので、最後に求められて
--- から、その長いほうと進める間隔（TickInterval）を過ぎていなければ、まだ求めているとみなす
+-- （攻めている拠点の補充（#134 の比べる設定の B）の間は今の B の間隔ごとにも）求め直すので、最後に求められてから、その一番長い
+-- 間隔（KyotenService.hojuMotomeKankaku）と進める間隔（TickInterval）を過ぎていなければ、まだ求めているとみなす
 local function hojuMachiOf(now: number): { [string]: boolean }
 	local result: { [string]: boolean } = {}
-	local limit = math.max(Config.Kyoten.HojuMachi, Config.HojuTempo.Kogeki.Interval) + Config.Kyoten.TickInterval
+	local limit = KyotenService.hojuMotomeKankaku() + Config.Kyoten.TickInterval
 	for id, at in hojuMachiAt do
 		if now - at <= limit then
 			result[id] = true

@@ -18,6 +18,9 @@
 -- - 交戦中の部隊の個体を前線と控えに並べ、動かすのは EnemyService（交戦の様子は setKosenProvider で渡す）
 --
 -- 出し入れ（戦闘のフェーズの間、Interval ごと）
+-- - 守備が 0 になって補充した拠点（KyotenService.hojuDone）の範囲の中に出撃メンバーがいれば、間隔の残りを待たずに次の判断を
+--   する（#134 の PM判断 2026-10-21 15:52。補充から個体が出るまでの待ちを縮め、拠点兵を倒し切ったらすぐ次の群れと戦える。
+--   その後はまた Interval ごと）
 -- - 対象は、両軍の部隊のうち潜んでいない伏兵でないもの。半径・視界・Spread・MaxPerTick の決まりは両軍で同じ
 -- - 区画の中にいる倒れていない出撃メンバーとの距離で、部隊ごとの個体の数（目標）を決める（GeninKotai.planWaku）。
 --   サーバー全体の上限は MaxKotai（両軍とパーティー全体の合計で既定 60 体。1人あたりでも敵軍だけでもない）。上限を先に
@@ -50,9 +53,10 @@
 --   GeninKotai.updateKaramachi）が KaramachiWait 秒続いたら、その拠点の敵軍の部隊の個体だけは、視界の中でも出撃メンバー
 --   全員から KaramachiMinDistance より離れた位置に、煙玉の見た目（Vfx.smoke）を添えて出す（#76。攻める相手も耐久の減りも
 --   無いまま待たせない。拠点の外と味方軍の拠点では、視界の中に出さない）。
---   守備が 0 になって補充した拠点（KyotenService.hojuDone）では、補充の待ち（Kyoten 節の HojuMachi）も空待ちに数え、空待ちの
---   始まりを補充した時から HojuMachi さかのぼらせる（#134 の PM判断 2026-10-21 15:52。補充の待ちと空待ちを重ねない。
---   補充した後の次の判断で、範囲の中に出撃メンバーがいて個体が1体も出ていなければ、待たずに視界の中にも出してよい）
+--   守備が 0 になって補充した拠点（KyotenService.hojuDone）では、補充の待ちも空待ちに数え、空待ちの始まりを補充した時から
+--   守備が 0 になってから補充するまでの秒（およそ Kyoten 節の HojuMachi）さかのぼらせる（#134 の PM判断 2026-10-21 15:52。
+--   補充の待ちと空待ちを重ねない。補充した後の次の判断で、範囲の中に出撃メンバーがいて個体が1体も出ていなければ、待たずに
+--   視界の中にも出してよい）。さかのぼった分は空待ちの記録（karamachiLongest・窓口の秒・出力）に数えない
 -- - 体の色は、出撃したステージの軍のクランの色（味方軍はストーリーのクラン、敵軍は敵軍のクラン。Stages.clanOf）
 -- - 味方軍の個体はプレイヤーを狙わず、いつも部隊の位置の周りの自分の位置へ戻る（部隊について歩く。EnemyService）
 -- - 個体を出すたびに、モデル・部隊 ID・軍・出した位置の種類（Near・Wide・Karamachi）を kotaiSpawned で知らせる
@@ -168,9 +172,13 @@ local karamachiButaiOf: { [string]: { string } } = {}
 local karamachiNoTarget: { [string]: boolean } = {}
 -- この戦闘で、拠点 ID ごとの一番長かった空待ちの秒数（終わった分。窓口の確認用）
 local karamachiLongest: { [string]: number } = {}
--- 拠点 ID から引く、守備が 0 になって補充した時刻（os.clock。KyotenService.hojuDone）。次の判断の空待ちの始まりを、補充の待ち
--- （Kyoten 節の HojuMachi）の分さかのぼらせる（#134。補充の待ちと空待ちを重ねない）。次の判断で使い切る
-local karamachiHoju: { [string]: number } = {}
+-- 拠点 ID から引く、守備が 0 になって補充した時刻（os.clock。KyotenService.hojuDone）と、守備が 0 になってから補充するまでの秒。
+-- 次の判断の空待ちの始まりを、その秒だけさかのぼらせる（#134。補充の待ちと空待ちを重ねない）。次の判断で使い切る
+local karamachiHoju: { [string]: { at: number, machi: number } } = {}
+-- 拠点 ID から引く、今の空待ちの始まりをさかのぼらせた秒（空待ちの記録には数えない）
+local karamachiSakanobori: { [string]: number } = {}
+-- 守備が 0 になって補充した拠点の範囲の中に出撃メンバーがいたので、間隔の残りを待たずに次の判断をするか（#134）
+local hayameru = false
 -- この戦闘で出した個体の数を、出した位置の種類ごとに数える（窓口の確認用）
 local spawnedBy: { [SpotKind]: number } = { Near = 0, Wide = 0, Karamachi = 0 }
 
@@ -819,6 +827,7 @@ local function forgetKaramachi()
 	table.clear(karamachiButaiOf)
 	table.clear(karamachiNoTarget)
 	table.clear(karamachiHoju)
+	table.clear(karamachiSakanobori)
 end
 
 -- 拠点ごとの空待ちを1回の判断ぶん進め、視界の中にも出してよい部隊（karamachiButai）を決める（#76）。
@@ -859,19 +868,27 @@ local function updateKaramachi(butaiList: { Butai.Butai }, points: { KotaiHaibun
 	end
 	-- 守備が 0 になって補充した拠点は、補充の待ちの分さかのぼって空待ちを始める（もう空待ちの拠点はそのまま）
 	local since = karamachiSince
+	local sakanobori: { [string]: number } = {}
 	if next(karamachiHoju) ~= nil then
 		since = table.clone(karamachiSince)
-		for id, at in karamachiHoju do
+		for id, hoju in karamachiHoju do
 			if since[id] == nil then
-				since[id] = at - Config.Kyoten.HojuMachi
+				since[id] = hoju.at - hoju.machi
+				sakanobori[id] = hoju.machi
 			end
 		end
 		table.clear(karamachiHoju)
 	end
 	local nextSince, allowed = GeninKotai.updateKaramachi(kyotenList, since, now, Config.GeninKotai.KaramachiWait)
-	for id, start in nextSince do
+	for id, seconds in sakanobori do
+		if nextSince[id] ~= nil then
+			karamachiSakanobori[id] = seconds
+		end
+	end
+	for id in nextSince do
 		if karamachiSince[id] == nil then
-			local hojuText = if now - start > 0.05 then `、補充の待ちから {round(now - start)} 秒` else ""
+			local saki = karamachiSakanobori[id]
+			local hojuText = if saki then `、補充の待ち {round(saki)} 秒を空待ちに数えた` else ""
 			log(
 				`拠点 {id} が空待ちになった（範囲の中の敵軍の兵数 {heisuOf[id]}、個体 0{hojuText}）`
 			)
@@ -888,7 +905,8 @@ local function updateKaramachi(butaiList: { Butai.Butai }, points: { KotaiHaibun
 	end
 	for id, start in karamachiSince do
 		if nextSince[id] == nil then
-			local seconds = now - start
+			local seconds = now - start - (karamachiSakanobori[id] or 0)
+			karamachiSakanobori[id] = nil
 			karamachiLongest[id] = math.max(karamachiLongest[id] or 0, seconds)
 			karamachiNoTarget[id] = nil
 			log(`拠点 {id} の空待ちが終わった（{round(seconds)} 秒）`)
@@ -1247,8 +1265,9 @@ local function registerDebugCommands()
 				karamachiMost[id] = round(seconds)
 			end
 			for id, start in karamachiSince do
-				karamachiNow[id] = round(now - start)
-				karamachiMost[id] = math.max(karamachiMost[id] or 0, round(now - start))
+				local seconds = now - start - (karamachiSakanobori[id] or 0)
+				karamachiNow[id] = round(seconds)
+				karamachiMost[id] = math.max(karamachiMost[id] or 0, round(seconds))
 			end
 			return HttpService:JSONEncode({
 				enabled = enabled,
@@ -1400,10 +1419,24 @@ function GeninKotaiService.start()
 			_want: number,
 			_kind: string,
 			_created: boolean,
-			shubiMae: number
+			shubiMae: number,
+			_butaiMae: number,
+			machiByo: number?
 		)
-			if karamachiEnabled and amount > 0 and shubiMae <= 0 and StageService.getPhase() == "Battle" then
-				karamachiHoju[kyotenId] = os.clock()
+			if amount <= 0 or shubiMae > 0 or StageService.getPhase() ~= "Battle" then
+				return
+			end
+			if karamachiEnabled then
+				karamachiHoju[kyotenId] = { at = os.clock(), machi = math.max(machiByo or 0, 0) }
+			end
+			-- 範囲の中に出撃メンバーがいれば、補充した兵の個体を次の判断を待たずに出す
+			for _, member in StageService.getMembers() do
+				local character = member.Character
+				local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root and KyotenService.contains(kyotenId, { x = root.Position.X, z = root.Position.Z }) then
+					hayameru = true
+					break
+				end
 			end
 		end
 	)
@@ -1462,7 +1495,12 @@ function GeninKotaiService.start()
 
 	task.spawn(function()
 		while true do
-			task.wait(Config.GeninKotai.Interval)
+			-- 間隔を待つ。守備が 0 になって補充した拠点に出撃メンバーがいれば、残りを待たずに判断する（#134）
+			local waited = 0
+			while waited < Config.GeninKotai.Interval and not hayameru do
+				waited += task.wait()
+			end
+			hayameru = false
 			-- 1回の失敗で出し入れが止まらないよう、失敗は警告にして次の間隔で続ける
 			local ok, err = pcall(tick)
 			if not ok then
