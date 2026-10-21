@@ -63,6 +63,9 @@
         "NotifyHikei": {
           "$className": "RemoteEvent"
         },
+        "NotifyGundan": {
+          "$className": "RemoteEvent"
+        },
         "TokugiState": {
           "$className": "RemoteEvent"
         },

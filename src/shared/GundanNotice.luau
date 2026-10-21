@@ -1,0 +1,116 @@
+--!strict
+-- 上忍の一時退避と再出撃の知らせ（Remotes.NotifyGundan。#181 の PM判断 2026-10-21 20:14・本人の「退避したことが分かる表示」）の
+-- 中身と、画面に出す文。Roblox の API は使わない。
+-- サーバーの GundanService が上忍の軍団の状態の移りから種類を決め（yosuOf・kindOf）、出撃メンバー全員に送る。画面は秘計の知らせと
+-- 同じ並び（HikeiNoticeController）に、上忍の軍の色の帯を付けて出す。
+--
+-- - 上忍が撃破されて再起待ちになったら「{名前}が一時退避」、再起したら「{名前}が再出撃」を、移りごとに1回だけ出す
+--   （撃破の知らせが重なっても、状態が変わらなければ出さない）
+-- - 予備兵が無くて再起できない（再起待ち・予備兵なし。撃破の時から予備兵が無い場合と、待つ間に尽きた場合）は
+--   「{名前}は再出撃不可」と「予備兵なし」、残兵力が尽きて軍団が退場したら「{名前}が撤退」と「再出撃不可（兵が尽きた）」。
+--   必ず戻るようには書かない
+-- - 部隊を失って生きたまま帰還・再編する上忍は知らせない（撃破の後の再起と混ぜない）。首領は再起しないので知らせない
+-- - 名前は上忍の表示名（Jonin の displayName）をそのまま使い、陣営の語を足さない（表示名が陣営を持つ。#119）
+-- - 予備兵が戻って再起を待ち直した（再出撃不可から一時退避へ）ときは知らせ直さない（戻ったときに「再出撃」を出す）
+
+local Gun = require("./Gun")
+
+-- 知らせの種類。一時退避・再出撃・再出撃不可（予備兵なし）・撤退（退場）
+export type Kind = "Taihi" | "Saishutsugeki" | "Fuka" | "Tettai"
+
+-- 知らせで見る上忍の軍団の様子。戦場にいる（Ikiteru。健在・帰還・再編など）・一時退避（再起待ちで予備兵がある）・
+-- 再出撃不可（再起待ちで予備兵が無い）・撤退（退場）
+export type Yosu = "Ikiteru" | "Taihi" | "Fuka" | "Tettai"
+
+export type Notice = {
+	kind: Kind,
+	-- 上忍の表示名
+	name: string,
+	-- 上忍の軍（帯の色）
+	gun: Gun.Gun,
+	-- 送ったときの軍団の予備兵
+	yobihei: number,
+	-- 再出撃した拠点の名前（再出撃の知らせだけ。分からなければ nil）
+	saki: string?,
+}
+
+local GundanNotice = {}
+
+GundanNotice.kinds = { "Taihi", "Saishutsugeki", "Fuka", "Tettai" } :: { Kind }
+GundanNotice.yosuList = { "Ikiteru", "Taihi", "Fuka", "Tettai" } :: { Yosu }
+
+-- 上忍の軍団の状態のコード（Gundan.luau の Jotai）と理由のコード（Reason）から、知らせで見る様子を決める
+function GundanNotice.yosuOf(jotai: string, riyu: string?): Yosu
+	if jotai == "Saikimachi" then
+		return if riyu == "NoYobihei" then "Fuka" else "Taihi"
+	elseif jotai == "Taijo" then
+		return "Tettai"
+	end
+	return "Ikiteru"
+end
+
+-- 前に知らせた様子 mae から今の様子 ima へ移ったときに出す知らせの種類。出さなければ nil
+-- - 戦場から一時退避へ: 一時退避。戦場から直接、再出撃不可・撤退へ: それぞれの知らせ
+-- - 一時退避から再出撃不可・撤退へ: それぞれの知らせ。再出撃不可から撤退へ: 撤退
+-- - 一時退避か再出撃不可から戦場へ（再起）: 再出撃
+-- - 再出撃不可から一時退避へ（伏兵の返却で予備兵が戻った）: 出さない。撤退は戻らないので、そこからの移りも出さない
+function GundanNotice.kindOf(mae: Yosu, ima: Yosu): Kind?
+	if mae == ima or mae == "Tettai" then
+		return nil
+	end
+	if ima == "Taihi" then
+		return if mae == "Ikiteru" then "Taihi" else nil
+	elseif ima == "Fuka" then
+		return "Fuka"
+	elseif ima == "Tettai" then
+		return "Tettai"
+	end
+	return "Saishutsugeki"
+end
+
+-- 予備兵の書き方。端数は切り捨て、0 未満は 0
+local function heisuText(value: number): string
+	return tostring(if value > 0 then math.floor(value) else 0)
+end
+
+-- 見出し（上忍の名前と、何が起きたか）
+function GundanNotice.titleOf(notice: Notice): string
+	if notice.kind == "Taihi" then
+		return `{notice.name}が一時退避`
+	elseif notice.kind == "Saishutsugeki" then
+		return `{notice.name}が再出撃`
+	elseif notice.kind == "Fuka" then
+		return `{notice.name}は再出撃不可`
+	end
+	return `{notice.name}が撤退`
+end
+
+-- 見出しに添える文。一時退避は再出撃を待つことと予備兵、再出撃は出た拠点と予備兵、再出撃不可と撤退は理由
+function GundanNotice.detailOf(notice: Notice): string
+	if notice.kind == "Taihi" then
+		return `再出撃待ち ・ 予備兵 {heisuText(notice.yobihei)}`
+	elseif notice.kind == "Saishutsugeki" then
+		local yobihei = `予備兵 {heisuText(notice.yobihei)}`
+		return if notice.saki then `{notice.saki}から ・ {yobihei}` else yobihei
+	elseif notice.kind == "Fuka" then
+		return "予備兵なし"
+	end
+	return "再出撃不可（兵が尽きた）"
+end
+
+-- 届いた値を知らせとして受け付けるか
+function GundanNotice.isNotice(value: unknown): boolean
+	if type(value) ~= "table" then
+		return false
+	end
+	local notice = value :: { [string]: unknown }
+	if not table.find(GundanNotice.kinds, notice.kind :: any) or not Gun.isGun(notice.gun) then
+		return false
+	end
+	if type(notice.name) ~= "string" or #(notice.name :: string) == 0 or type(notice.yobihei) ~= "number" then
+		return false
+	end
+	return notice.saki == nil or type(notice.saki) == "string"
+end
+
+return GundanNotice

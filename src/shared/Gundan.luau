@@ -1,9 +1,9 @@
 --!strict
--- 軍団の帳簿と、上忍の軍団の状態の遷移（#181 の試作）。Roblox の API は使わない。
+-- 軍団の帳簿と、上忍の軍団の状態の遷移（#181）。Roblox の API は使わない。
 -- 軍団は兵の数を持つまとまりで、部隊として戦場に出ている現在兵と、まだ部隊に入っていない予備兵を持つ。
 -- 軍団の残兵力は現在兵と予備兵の合計、軍の総兵力はその軍の全軍団の残兵力の合計、総兵力の差は味方軍 − 敵軍。
--- 値は Config.luau の Gundan 節にある。ゲームでは試験用ステージ（Stages.luau の gundan。伊賀1・軍団の帳簿）でだけ
--- GundanService がつなぐ（通常版の守備の補充・伏兵・上忍の撃破は今までどおり）。再出撃の兵力（Saishutsugeki の帳簿）とは別の数。
+-- 値は Config.luau の Gundan 節にある。ゲームでは帳簿を使うステージ（Stages.luau の gundan。2026-10-21 20:14 の PM判断で
+-- 今の全4ステージ）で GundanService がつなぐ。再出撃の兵力（Saishutsugeki の帳簿）とは別の数。
 --
 -- 帳簿の決まり
 -- - どの部隊もどれか1つの軍団に属し、2つの軍団には数えない。現在兵は軍団の部隊の兵数の合計で、
@@ -63,7 +63,9 @@
 --   同じ予備兵から再編を再開する（予備兵を増やさず、自動で健在にしない）。中断の間は兵を移さない（拠点の補充も受けない）
 -- - 再起待ち（Saikimachi）: 残兵力のある軍団の上忍が撃破された。SaikiDelay 秒たったら、予備兵から SaikiSonmo
 --   （足りなければ残り全部）を損耗にして、上限の SaikiHealth の体力で再起先に戻り、再編に入る。予備兵が 0 なら再起しない。
---   現在兵があって予備兵が 0 のときは、理由を NoYobihei にして待つ（残った部隊は戦い続け、現役の兵を予備兵へ移さない）
+--   現在兵があって予備兵が 0 のときは、理由を NoYobihei にして待つ（残った部隊は戦い続け、現役の兵を予備兵へ移さない）。
+--   待つ間に残った部隊の補充などで予備兵が尽きたときも NoYobihei にし、伏兵の返却で予備兵が戻ったら外す（画面に「再出撃待ち」と
+--   出し続けて、戻れない上忍を戻るように見せない）
 -- - 撃破を数えるのは実際の撃破ごとに1回だけ（gekiha の2つ目の返り値）。再起待ち・退場の軍団への重ねての知らせは数えない
 -- - 退場（Taijo）: 残兵力が 0 の軍団の上忍が撃破された（再起待ちの間に残兵力が 0 になったときも）。戻らない
 -- - 上忍が撃破された後に残った部隊は、上忍なしで同じ軍団に残る。再起した上忍は、その部隊でなく予備兵から部隊を立て直す
@@ -958,6 +960,19 @@ local function finishSaihen(gundan: Gundan)
 	end
 end
 
+-- 再起待ちの軍団の、予備兵なしの理由（NoYobihei）を今の予備兵に合わせる。予備兵が尽きていれば NoYobihei にし（再起先が無い
+-- 理由より先に出す。再起でも予備兵を先に見る）、予備兵が戻っていれば外す（再起先が無い理由は、次の再起の試みで決め直す）
+local function syncNoYobihei(gundan: Gundan)
+	if gundan.jotai ~= "Saikimachi" then
+		return
+	end
+	if gundan.yobihei <= 0 then
+		gundan.reason = "NoYobihei"
+	elseif gundan.reason == "NoYobihei" then
+		gundan.reason = nil
+	end
+end
+
 -- 補充。部隊の軍団の予備兵から want まで（予備兵が足りなければある分だけ）部隊へ移し、移した兵数を返す。
 -- 残兵力は変わらない。帳簿に無い部隊か、予備兵が 0 なら 0（別の軍団の予備兵は使わない）。
 -- 再編中断の上忍の軍団は、中断の間は兵を移さないので 0（再編で作り直した部隊が、配置の防衛の部隊と同じ ID で拠点の補充を
@@ -973,6 +988,8 @@ function Gundan.hoju(state: State, butaiId: string, want: number): number
 	end
 	gundan.yobihei -= moved
 	gundan.heisu[butaiId] += moved
+	-- 再起待ちの上忍の残った部隊を補充して予備兵が尽きたら、再起できない理由を付ける
+	syncNoYobihei(gundan)
 	return moved
 end
 
@@ -991,6 +1008,7 @@ function Gundan.addButai(state: State, gundanId: string, butaiId: string, want: 
 	gundan.yobihei -= moved
 	gundan.heisu[butaiId] = moved
 	state.butaiOf[butaiId] = gundan.id
+	syncNoYobihei(gundan)
 	return moved
 end
 
@@ -1025,6 +1043,7 @@ function Gundan.sonmoYobihei(state: State, gundanId: string, amount: number, rea
 	end
 	gundan.yobihei -= loss
 	addSonmo(gundan, loss, reason or "Sento")
+	syncNoYobihei(gundan)
 	settle(gundan)
 	return loss
 end
@@ -1061,9 +1080,7 @@ function Gundan.removeButai(state: State, butaiId: string, mode: RemoveMode): nu
 		if mode == "Henkyaku" then
 			gundan.yobihei += rest
 			-- 予備兵が戻ったら、再起待ちの予備兵なしの理由を外す
-			if gundan.jotai == "Saikimachi" and gundan.reason == "NoYobihei" then
-				gundan.reason = nil
-			end
+			syncNoYobihei(gundan)
 		else
 			addSonmo(gundan, rest, "Haiso")
 		end

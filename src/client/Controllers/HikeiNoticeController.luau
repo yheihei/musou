@@ -2,6 +2,9 @@
 -- 秘計の知らせ。Remotes.NotifyHikei を受けて、画面の右端に秘計の名前と、誰の秘計がどうなったかを出す。
 -- 発動・打ち消し・期限切れは発動者の軍の色、失敗（本人にだけ届く）は灰色の帯を付ける。
 -- 文は ReplicatedStorage.Shared.HikeiNotice、出しておく秒数は Config.luau の Hikei 節の NoticeTime にある。
+-- 上忍の一時退避・再出撃・再出撃不可・撤退の知らせ（Remotes.NotifyGundan。#181 の PM判断 2026-10-21 20:14）も、同じ並びに
+-- 同じ枠と秒数で、上忍の軍の色の帯を付けて出す（文は ReplicatedStorage.Shared.GundanNotice。見出しは「{名前}が一時退避」の
+-- 形で長くなるので、枠の幅に入らなければ添える文の大きさまで縮める。効果音は鳴らさない）
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、戦闘中の台詞と同じ系統に
 --   そろえる（HUD 監査の 17）。消すときは地・帯・文字と一緒に縁も薄くする
@@ -22,6 +25,7 @@ local TweenService = game:GetService("TweenService")
 
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
+local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
@@ -104,9 +108,29 @@ local function fadeOut(panel: Frame)
 	end)
 end
 
-local function show(notice: HikeiNotice.Notice)
+-- 知らせ1件を並びの一番上に出す。color は左端の帯の色（見出しは shippai でなければ白へ寄せた同じ色）、shippai は失敗の知らせか、
+-- scaled は見出しを枠の幅に入らなければ縮めるか（上忍の軍団の知らせ。名前を切らない）
+local function showPanel(title: string, detail: string, color: Color3, shippai: boolean, scaled: boolean)
 	order -= 1
-	local color = if notice.kind == "Shippai" then FAILURE_COLOR else Colors.Gun[notice.gun]
+	local titleLabel = Ui.text({
+		Name = "Title",
+		Position = UDim2.fromOffset(STRIPE + 10, 4),
+		Size = UDim2.new(1, -(STRIPE + 20), 0, 26),
+		Font = Ui.Font.Heavy,
+		TextSize = Ui.TextSize.Large,
+		TextColor3 = if shippai then Ui.Color.Text else color:Lerp(Color3.new(1, 1, 1), 0.45),
+		TextStrokeTransparency = 0.5,
+		Text = title,
+	})
+	if scaled then
+		-- 幅に入る間は秘計の知らせと同じ大きさ、入らなければ添える文の大きさまで縮める
+		titleLabel.TextScaled = true
+		Ui.create("UITextSizeConstraint", {
+			MaxTextSize = Ui.TextSize.Large,
+			MinTextSize = Ui.TextSize.Small,
+			Parent = titleLabel,
+		})
+	end
 	-- 枠は HUD の一時の知らせの意匠（墨の地・薄い金属の縁。HudIsho.shirase）。左端の帯で発動者の軍（失敗は灰色）を示す
 	local panel = HudIsho.shirase({
 		Name = "Notice",
@@ -119,16 +143,7 @@ local function show(notice: HikeiNotice.Notice)
 			BackgroundColor3 = color,
 			BorderSizePixel = 0,
 		}),
-		Ui.text({
-			Name = "Title",
-			Position = UDim2.fromOffset(STRIPE + 10, 4),
-			Size = UDim2.new(1, -(STRIPE + 20), 0, 26),
-			Font = Ui.Font.Heavy,
-			TextSize = Ui.TextSize.Large,
-			TextColor3 = if notice.kind == "Shippai" then Ui.Color.Text else color:Lerp(Color3.new(1, 1, 1), 0.45),
-			TextStrokeTransparency = 0.5,
-			Text = HikeiNotice.titleOf(notice),
-		}),
+		titleLabel,
 		Ui.text({
 			Name = "Detail",
 			Position = UDim2.fromOffset(STRIPE + 10, 30),
@@ -136,7 +151,7 @@ local function show(notice: HikeiNotice.Notice)
 			TextSize = Ui.TextSize.Small,
 			TextStrokeTransparency = 0.6,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			Text = HikeiNotice.detailOf(notice),
+			Text = detail,
 		}),
 	})
 	panel.Parent = list
@@ -145,6 +160,17 @@ local function show(notice: HikeiNotice.Notice)
 		remove(shown[#shown])
 	end
 	task.delay(Config.Hikei.NoticeTime, fadeOut, panel)
+end
+
+local function show(notice: HikeiNotice.Notice)
+	local shippai = notice.kind == "Shippai"
+	local color = if shippai then FAILURE_COLOR else Colors.Gun[notice.gun]
+	showPanel(HikeiNotice.titleOf(notice), HikeiNotice.detailOf(notice), color, shippai, false)
+end
+
+-- 上忍の軍団の知らせ（一時退避・再出撃・再出撃不可・撤退）。帯は上忍の軍の色
+local function showGundan(notice: GundanNotice.Notice)
+	showPanel(GundanNotice.titleOf(notice), GundanNotice.detailOf(notice), Colors.Gun[notice.gun], false, true)
 end
 
 function HikeiNoticeController.start()
@@ -165,7 +191,8 @@ function HikeiNoticeController.start()
 	Ui.onTouchLayoutChanged(applyLayout)
 	applyLayout()
 
-	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NotifyHikei") :: RemoteEvent
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local remote = remotes:WaitForChild("NotifyHikei") :: RemoteEvent
 	remote.OnClientEvent:Connect(function(notice: unknown)
 		if not HikeiNotice.isNotice(notice) then
 			warn("HikeiNoticeController: 秘計の知らせの形が正しくない")
@@ -176,6 +203,14 @@ function HikeiNoticeController.start()
 		if received.kind == "Hatsudo" then
 			SoundPlayer.playUi("HikeiHatsudo")
 		end
+	end)
+	local gundanRemote = remotes:WaitForChild("NotifyGundan") :: RemoteEvent
+	gundanRemote.OnClientEvent:Connect(function(notice: unknown)
+		if not GundanNotice.isNotice(notice) then
+			warn("HikeiNoticeController: 上忍の軍団の知らせの形が正しくない")
+			return
+		end
+		showGundan(notice :: GundanNotice.Notice)
 	end)
 end
 

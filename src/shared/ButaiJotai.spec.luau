@@ -452,7 +452,7 @@ test(
 )
 
 test(
-	"上忍の率いない部隊（撃破の後に残った部隊・伏兵部隊）には、上忍の状態（再起待ち・退場）の札だけを出す",
+	"上忍の率いない部隊（撃破の後に残った部隊・伏兵部隊）には、上忍の状態（退避中・退場）の札だけを出す",
 	function()
 		for _, jotai in { "Kikan", "KikanFuno", "Saihen", "Bobi", "SaihenChudan" } do
 			expect(ButaiJotai.shosaiOf(input({ gundan = { yobihei = 40, jotai = jotai } })).fuda).toBe(nil)
@@ -463,12 +463,82 @@ test(
 				gundan = { yobihei = 40, jotai = jotai },
 			})).fuda).toBe(ButaiJotai.GUNDAN_JOTAI[jotai])
 		end
-		expect(ButaiJotai.shosaiOf(input({ gundan = { yobihei = 40, jotai = "Saikimachi" } })).fuda).toBe(
-			"再起待ち"
+		-- 交戦中など2行目が上忍の再起待ちを書かない間は、札で上忍の不在を示す
+		expect(ButaiJotai.shosaiOf(input({
+			jotai = "Kosen",
+			aite = "敵の部隊",
+			gundan = { yobihei = 40, jotai = "Saikimachi" },
+		})).fuda).toBe("退避中")
+		expect(ButaiJotai.shosaiOf(input({ fukuhei = true, gundan = { yobihei = 40, jotai = "Saikimachi" } })).fuda).toBe(
+			"退避中"
 		)
 		expect(ButaiJotai.shosaiOf(input({ fukuhei = true, gundan = { yobihei = 0, jotai = "Taijo" } })).fuda).toBe(
 			"退場"
 		)
+	end
+)
+
+test(
+	"上忍の撃破の後に残った部隊の2行目は、上忍の軍団の実際の状態で「再出撃待ち」か「再出撃不可」と書き、札を重ねない（#181 の PM判断 10/21 20:14）",
+	function()
+		-- 進軍・待機・選び直し中の部隊は、上忍の再起待ちを2行目に書く
+		for _, over in
+			{
+				{ jotai = "Taiki" },
+				{ jotai = "Taiki", riyu = "Erabinaoshi" },
+				{ jotai = "Shingun", riyu = "Koryaku", mokuhyo = "門前", ikisaki = "門前" },
+			} :: { { [string]: any } }
+		do
+			local merged = table.clone(over)
+			merged.gundan = { yobihei = 40, jotai = "Saikimachi" }
+			local text = ButaiJotai.shosaiOf(input(merged))
+			expect(text.jotai).toBe("再出撃待ち")
+			expect(text.fuda).toBe(nil)
+			expect(text.heisu).toBe("兵 30 ・ 予備 40")
+		end
+		-- 再起先が無くて待つ間は理由を添える
+		local kiken = ButaiJotai.shosaiOf(input({ gundan = { yobihei = 40, jotai = "Saikimachi", riyu = "Kiken" } }))
+		expect(kiken.jotai).toBe("再出撃待ち（行き先が危険）")
+		expect(kiken.fuda).toBe(nil)
+		-- 予備兵が無ければ戻れないので「再出撃不可」と書き、理由の「予備兵なし」は兵数の行に書く（必ず戻るように見せない）
+		local fuka = ButaiJotai.shosaiOf(input({ gundan = { yobihei = 0, jotai = "Saikimachi", riyu = "NoYobihei" } }))
+		expect(fuka.jotai).toBe("再出撃不可")
+		expect(fuka.fuda).toBe(nil)
+		expect(fuka.heisu).toBe("兵 30 ・ 予備兵なし")
+		-- 交戦・交戦の順番待ち・潜伏・判断の停止中は今までどおり先に出す
+		local kosen = ButaiJotai.shosaiOf(input({
+			jotai = "Kosen",
+			aite = "敵将1の部隊",
+			gundan = { yobihei = 40, jotai = "Saikimachi" },
+		}))
+		expect(kosen.jotai).toBe("交戦 vs 敵将1の部隊")
+		expect(ButaiJotai.shosaiOf(input({ junban = true, gundan = { yobihei = 40, jotai = "Saikimachi" } })).jotai).toBe(
+			"交戦の順番待ち"
+		)
+		expect(ButaiJotai.shosaiOf(input({ fukuhei = true, gundan = { yobihei = 40, jotai = "Saikimachi" } })).jotai).toBe(
+			"潜伏中"
+		)
+		expect(ButaiJotai.shosaiOf(input({ riyu = "Teishi", gundan = { yobihei = 40, jotai = "Saikimachi" } })).jotai).toBe(
+			"停止中"
+		)
+		-- 上忍が戦場にいる軍団（健在・帰還・再編など）と帳簿の無い戦いでは書かない
+		for _, jotai in { "Kenzai", "Kikan", "Saihen", "Bobi" } do
+			expect(ButaiJotai.shosaiOf(input({ gundan = { yobihei = 40, jotai = jotai } })).jotai).toBe("待機")
+		end
+		expect(ButaiJotai.shosaiOf(input({})).jotai).toBe("待機")
+		-- どの文も詳細の幅に入る
+		for _, text in
+			{
+				ButaiJotai.SAISHUTSUGEKI_MACHI,
+				ButaiJotai.SAISHUTSUGEKI_FUKA,
+				kiken.jotai :: string,
+				`{ButaiJotai.SAISHUTSUGEKI_MACHI}（{ButaiJotai.GUNDAN_RIYU.NoCandidate}）`,
+			}
+		do
+			if BattleStatus.textWidth(text, SHOSAI_TEXT_SIZE) > SHOSAI_ROW_WIDTH then
+				error(`「{text}」が詳細の幅に入らない`)
+			end
+		end
 	end
 )
 
@@ -600,7 +670,8 @@ test(
 	"再起待ちで予備兵が無ければ、残った部隊の兵数の行に「予備兵なし」と書く。体力が減っただけの上忍を回復待ちと書かない",
 	function()
 		local nashi = ButaiJotai.shosaiOf(input({ gundan = { yobihei = 0, jotai = "Saikimachi", riyu = "NoYobihei" } }))
-		expect(nashi.fuda).toBe("再起待ち")
+		expect(nashi.jotai).toBe("再出撃不可")
+		expect(nashi.fuda).toBe(nil)
 		expect(nashi.heisu).toBe("兵 30 ・ 予備兵なし")
 		local kosen = ButaiJotai.shosaiOf(input({
 			jotai = "Kosen",
@@ -672,7 +743,7 @@ test("軍団の状態の札は、健在以外の7つの状態の文で、札の�
 	expect(ButaiJotai.GUNDAN_JOTAI.Saihen).toBe("再編中")
 	expect(ButaiJotai.GUNDAN_JOTAI.Bobi).toBe("防備")
 	expect(ButaiJotai.GUNDAN_JOTAI.SaihenChudan).toBe("再編中断")
-	expect(ButaiJotai.GUNDAN_JOTAI.Saikimachi).toBe("再起待ち")
+	expect(ButaiJotai.GUNDAN_JOTAI.Saikimachi).toBe("退避中")
 	expect(ButaiJotai.GUNDAN_JOTAI.Taijo).toBe("退場")
 	expect(ButaiJotai.GUNDAN_JOTAI.Kenzai).toBe(nil)
 	for _, text in ButaiJotai.GUNDAN_JOTAI do
@@ -1417,7 +1488,8 @@ test(
 					},
 				},
 				kinshi = { butai = { saihenNashi } },
-				ato = { butai = { fuda = "再起待ち", jotai = "進軍 → 竹林" } },
+				-- 上忍の撃破の後に残った部隊は、2行目に上忍の再起待ちを「再出撃待ち」と書く（札の「退避中」は重ねない）
+				ato = { butai = { fuda = nil, jotai = "再出撃待ち" } },
 			},
 			{
 				name = "再起（撃破の後に残った部隊がいる）",
@@ -1447,7 +1519,7 @@ test(
 				},
 				kinshi = {
 					butai = { saihenNashi },
-					jonin = { fudaNashi("再起待ち"), fudaNashi("退場") },
+					jonin = { fudaNashi("退避中"), fudaNashi("退場"), mojiNashi("再出撃") },
 				},
 				ato = {
 					butai = { fuda = nil, jotai = "攻略 → 崖下" },
@@ -1496,8 +1568,8 @@ test(
 					{ saki = "J", atai = { GundanYobihei = 35, GundanButai = B_ID } },
 				},
 				kinshi = {
-					butai = { fudaNashi("再起待ち"), mojiNashi("選び直し中") },
-					jonin = { fudaNashi("再起待ち"), fudaNashi("再編中断") },
+					butai = { fudaNashi("退避中"), mojiNashi("選び直し中"), mojiNashi("再出撃") },
+					jonin = { fudaNashi("退避中"), fudaNashi("再編中断") },
 				},
 				ato = { butai = { fuda = nil, jotai = "再編中（門前）" } },
 			},

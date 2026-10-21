@@ -1,7 +1,9 @@
 --!strict
--- 軍団の帳簿（#181 の試作）を、帳簿を使う試験用ステージ（Stages.luau の gundan。伊賀1・軍団の帳簿）の戦場につなぐ。
+-- 軍団の帳簿（#181）を、帳簿を使うステージ（Stages.luau の gundan）の戦場につなぐ。2026-10-21 20:14 の PM判断で、
+-- 伊賀1・軍団の帳簿だけの試作から全ステージの共通の仕様にした（今の全4ステージが帳簿を使う）。
 -- 帳簿の計算は ReplicatedStorage.Shared.Gundan、仮の値は Config.luau の Gundan 節にある。
--- 帳簿を使わないステージでは、ほかのサービスに渡す関数を外すので、守備の補充・伏兵・上忍の撃破は今までどおり。
+-- 帳簿を使わないステージ（今は無い）では、ほかのサービスに渡す関数を外すので、守備の補充・伏兵・上忍の撃破は帳簿の外のまま
+-- （無償の補充で、撃破された上忍は戻らない）。
 --
 -- - 出撃（StageService.started）で、ステージの配置から開始時の帳簿を作る（Gundan.forStage）
 -- - 部隊を進める間隔（Config.luau の Butai 節の MoveInterval）ごとに、戦闘のフェーズの間だけ次を進める
@@ -21,7 +23,8 @@
 --       再開する。向かえる先が無ければ理由を持って待ち、方針の判断の間隔で選び直す
 --     - 挑発・交戦・落石は今までどおり先に効く（交戦中の部隊は動かず、落石で塞がれた道は選ばない）。瞬間移動・無償の補充はしない
 --   - 再起待ちの上忍は、SaikiDelay 秒たち予備兵があれば、再起先（Gundan.saikisakiOf。兵站線につながり安全な通常拠点で
---     本陣に一番近いもの、無ければ安全な本陣）に体力を上限の SaikiHealth で戻す（JoninService.saiki）
+--     本陣に一番近いもの、無ければ安全な本陣）に体力を上限の SaikiHealth（1。2026-10-21 20:14 の PM判断で 100%）で戻す
+--     （JoninService.saiki。兵数は満たさず、再編で同じ予備兵から立て直す）
 --   - 記録（陥落した拠点で守備を作れない時間・予備兵なしの再起待ちの時間・予備兵 0 で補充か再編ができない時間・再起待ちの時間・
 --     再編中断の回数・選んだ再編先と着いた時刻）を進め、複製する
 -- - 部隊を外す前に、外す前の兵数で douki してから removeButai（伏兵の期限は返却、ほかは敗走）。その部隊 ID の方針の
@@ -42,14 +45,19 @@
 --   - クライアント（ButaiJotai）は GundanButai を、部隊の Jonin・上忍の Butai と体力・部隊の Riyu と照らし、届く順が前後して
 --     食い違っている間は軍団の状態を札にも2行目にも出さない（再編を終えた後の「再編中」、部隊を失った後の古い再編先を出さない）
 --   - 部隊を進める間隔の終わりに全部を書き直すほか、軍団の状態を変える間隔の外の出来事（部隊を外す・陥落・上忍の撃破・
---     窓口の GundanSonmoYobihei）の処理の中でもすぐ書き直す（次の間隔まで古い状態を残さない）
+--     窓口の GundanSonmoYobihei・SetGundanYobihei）の処理の中でもすぐ書き直す（次の間隔まで古い状態を残さない）
 -- - 拠点の補充に使う軍団の予備兵を hojuYobiheiOf で返す（#134 の補充のテンポの記録の場面。予備兵ありか尽きたか）
 -- - 相手の制圧で切れた後の再接続（#181 の PM判断 2026-10-21 09:52 の比べる設定。既定は Config.luau の Gundan 節の
 --   SeiatsuSaisetsuzoku で切）。窓口の SetSeiatsuSaisetsuzoku で切り替え、帳簿を使うステージの間だけ HoshinService に渡す
---   （setSaisetsuzokuProvider。通常版には効かない）。テストプレイを止めれば消える。再接続の判断は経路なしの待ちの記録に渡し
---   （観測の saisetsuzoku）、選んだ再接続の拠点を自分の軍が制圧したら、陥落の知らせの中で取り返したことにする
---   （Gundan.keiroTorikaeshi）。再編中断の間は今までどおり兵を移さない（拠点の補充も受けない）
--- - 窓口の DumpGundan・LogGundan・GundanSaikiNow・GundanSonmoYobihei・SetSeiatsuSaisetsuzoku（確認用）
+--   （setSaisetsuzokuProvider。帳簿が全ステージの仕様になっても既定は切のまま）。テストプレイを止めれば消える。
+--   再接続の判断は経路なしの待ちの記録に渡し（観測の saisetsuzoku）、選んだ再接続の拠点を自分の軍が制圧したら、陥落の知らせの
+--   中で取り返したことにする（Gundan.keiroTorikaeshi）。再編中断の間は今までどおり兵を移さない（拠点の補充も受けない）
+-- - 上忍の一時退避と再出撃の知らせ（#181 の PM判断 2026-10-21 20:14。文は ReplicatedStorage.Shared.GundanNotice）。
+--   複製するたびに、上忍の軍団の様子（GundanNotice.yosuOf。戦場にいる・一時退避・再出撃不可・撤退）を前に知らせた様子と比べ、
+--   移ったら Remotes.NotifyGundan で出撃メンバー全員に1回だけ送る（撃破の知らせが重なっても、状態が変わらなければ送らない）。
+--   名前は上忍の表示名（Jonin の displayName）、再出撃は戻った拠点の名前を添える。部隊を失って生きたまま帰還する上忍・首領・
+--   守備の軍団は知らせない。送った知らせは窓口の DumpGundan の shirase に残す
+-- - 窓口の DumpGundan・LogGundan・GundanSaikiNow・GundanSonmoYobihei・SetGundanYobihei・SetSeiatsuSaisetsuzoku（確認用）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -59,6 +67,7 @@ local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Gundan = require(ReplicatedStorage.Shared.Gundan)
+local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
@@ -97,6 +106,8 @@ local ATTRIBUTES = {
 
 -- 帳簿と戦場の食い違い（douki の問題）を窓口に残す件数
 local MONDAI_MAX = 20
+-- 送った上忍の軍団の知らせを窓口に残す件数（新しいものを残す）
+local SHIRASE_MAX = 40
 
 -- 帳簿を使うステージに出撃している間の帳簿。使わないステージとロビーでは nil
 local state: Gundan.State? = nil
@@ -118,6 +129,11 @@ local elapsed = 0
 local saisetsuzokuOverride: boolean? = nil
 -- この出撃の、相手の制圧で切れた後の再接続の設定の移り（出撃からの秒数と、使うか。最初は帳簿を作った時の設定）
 local setteiRireki: { { jikoku: number, seiatsuSaisetsuzoku: boolean } } = {}
+-- 軍団 ID から引く、前に知らせた上忍の軍団の様子（GundanNotice.yosuOf。無ければ戦場にいる）
+local noticeYosu: { [string]: GundanNotice.Yosu } = {}
+-- 送った上忍の軍団の知らせ（出撃からの秒数・軍団 ID・種類・見出し・添える文。新しいものを後ろに、SHIRASE_MAX 件まで）
+local shiraseKiroku: { { jikoku: number, gundan: string, kind: GundanNotice.Kind, title: string, detail: string } } = {}
+local noticeRemote: RemoteEvent? = nil
 
 -- 今の設定で、相手の制圧で切れた後の再接続を使うか
 local function saisetsuzokuEnabled(): boolean
@@ -168,6 +184,54 @@ local function clearAttributesIn(folderName: string)
 	end
 end
 
+-- 上忍の軍団の様子が前に知らせた様子から移っていたら、知らせ（GundanNotice）を出撃メンバー全員に送る。
+-- 同じ様子のままなら送らない（撃破の知らせが重なっても、再起待ちの間も1回だけ）。上忍の軍団だけを見る
+local function notifyChanges(current: Gundan.State)
+	for _, gundan in Gundan.list(current) do
+		if gundan.kind ~= "Jonin" then
+			continue
+		end
+		local ima = GundanNotice.yosuOf(gundan.jotai, gundan.reason)
+		local mae = noticeYosu[gundan.id] or "Ikiteru"
+		if ima == mae then
+			continue
+		end
+		noticeYosu[gundan.id] = ima
+		local kind = GundanNotice.kindOf(mae, ima)
+		if not kind then
+			continue
+		end
+		local joninId = gundan.jonin
+		local jonin = if joninId then JoninService.get(joninId) else nil
+		local saki = if kind == "Saishutsugeki" then gundan.saihensaki else nil
+		local notice: GundanNotice.Notice = {
+			kind = kind,
+			name = if jonin then jonin.displayName else joninId or gundan.id,
+			gun = gundan.gun,
+			yobihei = gundan.yobihei,
+			saki = if saki then kyotenNames[saki] or saki else nil,
+		}
+		local title, detail = GundanNotice.titleOf(notice), GundanNotice.detailOf(notice)
+		table.insert(shiraseKiroku, {
+			jikoku = math.round((os.clock() - startedAt) * 10) / 10,
+			gundan = gundan.id,
+			kind = kind,
+			title = title,
+			detail = detail,
+		})
+		while #shiraseKiroku > SHIRASE_MAX do
+			table.remove(shiraseKiroku, 1)
+		end
+		log(`知らせ（軍団 {gundan.id}）: {title}（{detail}）`)
+		local remote = noticeRemote
+		if remote then
+			for _, member in StageService.getMembers() do
+				remote:FireClient(member, notice)
+			end
+		end
+	end
+end
+
 -- 総兵力と、部隊と上忍の軍団の様子を複製する
 local function publish(current: Gundan.State)
 	workspace:SetAttribute(GundanService.SHIKEN_ATTRIBUTE, true)
@@ -187,6 +251,8 @@ local function publish(current: Gundan.State)
 		end
 	end
 	published = true
+	-- 上忍の一時退避と再出撃は、複製するのと同じ時に知らせる（出来事の処理の中と、部隊を進める間隔の終わり）
+	notifyChanges(current)
 end
 
 -- 部隊を進める間隔の外の出来事で軍団の状態が変わったら、戦闘のフェーズの間はすぐ書き直す
@@ -814,6 +880,8 @@ local function clear()
 	table.clear(kyotenNames)
 	table.clear(hojuMachiAt)
 	table.clear(setteiRireki)
+	table.clear(noticeYosu)
+	table.clear(shiraseKiroku)
 	elapsed = 0
 end
 
@@ -1069,6 +1137,9 @@ local function describe(): { [string]: any }
 		},
 		kensa = Gundan.kensa(current, actual),
 		mondai = table.clone(mondai),
+		-- 送った上忍の軍団の知らせ（出撃からの秒数・軍団・種類・見出し・添える文）と、軍団ごとの今の知らせの様子
+		shirase = table.clone(shiraseKiroku),
+		shiraseYosu = table.clone(noticeYosu),
 	}
 end
 
@@ -1087,7 +1158,7 @@ end
 -- 相手の制圧で切れた後の再接続の設定が、今の出撃に効くかの文
 local function saisetsuzokuKikuText(): string
 	if not state then
-		return "帳簿を使うステージ（伊賀1・軍団の帳簿）の戦闘の間だけ効く（今は帳簿を使うステージに出撃していない）"
+		return "帳簿を使うステージ（今は全ステージ）の戦闘の間だけ効く（今は帳簿を使うステージに出撃していない）"
 	elseif StageService.getPhase() ~= "Battle" then
 		return "この出撃の戦闘のフェーズから効く（今は戦闘のフェーズでない）"
 	end
@@ -1102,7 +1173,7 @@ local function registerDebugCommands()
 			.. "再編先を失って待つ間（経路なしの待ちの場面が Seiatsu）、率いる兵が残っていれば、#102 の孤立した攻略の部隊と同じく、"
 			.. "つなぎ直す相手の通常拠点（相手の本陣は除く）を兵数が守備の Hoshin 節の SaisetsuzokuRate 倍以上なら取り返しに向かい、"
 			.. "足りなければたどれる自分の軍の拠点へ下がって待つ。通れない道・候補が全部危険・両方・候補なし・上忍だけは今のまま待つ。"
-			.. "帳簿を使うステージ（伊賀1・軍団の帳簿）だけに効き、戦闘の間に打つとすぐ効く。default で既定（Config.luau の Gundan 節の"
+			.. "帳簿を使うステージ（今は全ステージ）だけに効き、戦闘の間に打つとすぐ効く。default で既定（Config.luau の Gundan 節の"
 			.. " SeiatsuSaisetsuzoku）に戻す。テストプレイを止めれば消える（比べる確認用）",
 		function(value)
 			local enabled = switchOf(value)
@@ -1124,7 +1195,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpGundan",
 		"",
-		"軍団の帳簿（#181。帳簿を使う試験用ステージだけ）を JSON で返す。出撃からの秒数 jikoku、両軍の総兵力 soheiryoku と差 sa、"
+		"軍団の帳簿（#181。帳簿を使うステージ。今は全ステージ）を JSON で返す。出撃からの秒数 jikoku、両軍の総兵力 soheiryoku と差 sa、"
 			.. "開始時の総兵力 shoki と総兵力の減りの内訳 sonmo（理由ごとの損耗の合計 Sento・Haiso・Kanraku・Saiki と goukei）、"
 			.. "軍団ごとの状態 jotai・現在兵 genzaihei・予備兵 yobihei・残兵力 zanheiryoku・部隊の内訳 butai・率いる部隊 hikiiru・"
 			.. "再編先 saihensaki・理由 reason・再編中断の理由 chudan・損耗の内訳 sonmo・再起の回数 saikiCount・再起待ちの秒数 saikiMachi・"
@@ -1145,7 +1216,9 @@ local function registerDebugCommands()
 			.. " と回数 torikaeshiKaisu・そのとき中にいたか torikaeshiNaka、戦力不足で下がるを選んだ taikyaku と回数 taikyakuKaisu・先"
 			.. " taikyakuSaki、下がった先で待ち始めた taikyakuTochaku、往復 ofuku、選び直し erabinaoshi））と、場面と残った部隊ありかで"
 			.. "数えた keiroMatome、再接続を使った記録の数え方 saisetsuzokuMatome）、比べる設定 settei（seiatsuSaisetsuzoku と移り rireki）、"
-			.. "戦場との照合の問題 kensa、douki の問題 mondai",
+			.. "戦場との照合の問題 kensa、douki の問題 mondai、送った上忍の一時退避・再出撃の知らせ shirase（出撃からの秒数 jikoku・"
+			.. "軍団 gundan・種類 kind（Taihi 一時退避・Saishutsugeki 再出撃・Fuka 再出撃不可・Tettai 撤退）・見出し title・添える文 detail）と、"
+			.. "軍団ごとの今の知らせの様子 shiraseYosu（Taihi・Fuka・Tettai。戦場にいる上忍の軍団は無いか Ikiteru）",
 		function()
 			return HttpService:JSONEncode(describe())
 		end
@@ -1197,6 +1270,31 @@ local function registerDebugCommands()
 			)}、状態 {gundan.jotai}）`
 		end
 	)
+	DebugCommand.register(
+		"SetGundanYobihei",
+		"<軍団 ID> <兵数>",
+		"軍団の予備兵を、兵数になるまで損耗（戦闘）として減らす。帳簿は兵を増やさないので、今より多い兵数は断る。"
+			.. "予備兵 0・1〜9・10 以上の再起の場面を作る（確認用。総兵力も減る）",
+		function(id, value)
+			local current = state
+			if not current then
+				return "帳簿を使うステージに出撃していない"
+			end
+			local target = math.max(math.floor(DebugCommand.toNumber(value, "兵数")), 0)
+			local gundan = if type(id) == "string" then Gundan.get(current, id) else nil
+			if not gundan then
+				return `{tostring(id)} は帳簿の軍団にない`
+			end
+			if target > gundan.yobihei then
+				return `軍団 {gundan.id} の予備兵 {gundan.yobihei} は {target} より少ないので変えなかった（帳簿は兵を増やさない）`
+			end
+			local lost = Gundan.sonmoYobihei(current, gundan.id, gundan.yobihei - target)
+			publishNow()
+			return `軍団 {gundan.id} の予備兵を {lost} 減らして {gundan.yobihei} にした（残兵力 {Gundan.zanheiryokuOf(
+				gundan
+			)}、状態 {gundan.jotai}{if gundan.reason then `・{gundan.reason}` else ""}）`
+		end
+	)
 end
 
 function GundanService.start()
@@ -1218,6 +1316,7 @@ function GundanService.start()
 		end
 	end)
 	JoninService.defeated:Connect(onDefeated)
+	noticeRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NotifyGundan") :: RemoteEvent
 	registerDebugCommands()
 
 	RunService.Heartbeat:Connect(function(dt)

@@ -44,8 +44,9 @@
 --   挑発で誘い出されている間は Chohatsu、その場で待つ間は Taiki）・理由（Riyu。Hoshin.luau の JoninRiyu のコード）・
 --   合流先の拠点の名前（Ikisaki。歩いている間と防備している間）を複製する（#119 の ButaiJotai.joninShosaiOf が読む）。
 --   部隊を率いる上忍・首領・倒れた上忍には付けない
--- - 軍団の帳簿を使う試験用ステージ（#181）では、GundanService が倒れた上忍を再起先の拠点に戻し（saiki。体力は上限に
---   割合を掛けた値で、部隊を失った上忍としてその拠点にとどまる）、再編で作った部隊を率いさせる（setButai）。
+-- - 軍団の帳簿を使うステージ（#181。2026-10-21 20:14 の PM判断で全ステージ）では、GundanService が倒れた上忍を再起先の
+--   拠点に戻し（saiki。体力は上限に割合を掛けた値（Config.luau の Gundan 節の SaikiHealth。今は 1 で上限いっぱい）で、
+--   部隊を失った上忍としてその拠点にとどまる）、再編で作った部隊を率いさせる（setButai）。首領は戻さない。
 --   再起は撃破に数えない（defeated は体力が 0 になったときだけ出す）
 
 local HttpService = game:GetService("HttpService")

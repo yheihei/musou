@@ -202,7 +202,7 @@ test("ステージに出る首領と NPC のミニマップの頭文字は重な
 end)
 
 test(
-	"伊賀1・軍団の帳簿は伊賀第1ステージと同じ区画・首領・NPC の試験用ステージで、軍団の帳簿を使う印はこのステージだけ",
+	"伊賀1・軍団の帳簿は伊賀第1ステージと同じ区画・首領・NPC の試験用ステージで、軍団の帳簿の使い方も伊賀1と同じ",
 	function()
 		local iga1 = Stages.get("Iga1") :: Stages.Stage
 		local gundan = Stages.get("Iga1Gundan") :: Stages.Stage
@@ -215,12 +215,22 @@ test(
 		expect(gundan.npcs).toEqual(iga1.npcs)
 		expect(gundan.kyotenBan).toBe(true)
 		expect(gundan.senkyoSerifu).toBe("Iga1")
-		local marked = {}
+		expect(gundan.gundan).toBe(iga1.gundan)
+	end
+)
+
+test(
+	"軍団の帳簿は全ステージの共通の仕様で、今のステージ（Iga1・Iga1Haiboku・Iga1Gundan・Test）はどれも帳簿を使う",
+	function()
 		for id, stage in Stages.definitions do
-			if stage.gundan then
-				table.insert(marked, id)
+			if stage.gundan ~= true then
+				error(
+					`{id} が軍団の帳簿を使わない（2026-10-21 20:14 の PM判断で全ステージの共通の仕様）`
+				)
 			end
 		end
-		expect(marked).toEqual({ "Iga1Gundan" })
+		for _, id in { "Iga1", "Iga1Gundan", "Iga1Haiboku", "Test" } do
+			expect((Stages.get(id) :: Stages.Stage).gundan).toBe(true)
+		end
 	end
 )

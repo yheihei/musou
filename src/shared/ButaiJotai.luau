@@ -33,9 +33,13 @@
 -- - 軍団の帳簿（#181）が有効な戦闘では、部隊と上忍の Configuration の Attribute（Gundan・GundanYobihei・GundanJotai・
 --   GundanRiyu・GundanChudan・GundanSaki）から、兵数の行に軍団の予備兵を「兵 30 ・ 予備 60」と添え（交戦中は幅に入れるため
 --   相手の兵数を省き、相手の名前は2行目に出す。再起待ちで予備兵が無ければ「予備兵なし」）、健在でない軍団の状態
---   （帰還・帰還不能・再編中・防備・再編中断・再起待ち・退場）を名前の行の札に出す（#119・#182）。札は、上忍と上忍が率いる部隊には
---   どの状態も出し、上忍の率いない部隊（上忍の撃破の後に残った部隊・伏兵部隊）には上忍の状態（再起待ち・退場）だけを出す
---   （その部隊の動きでない帰還や再編を札にしない）。上忍と上忍が率いる部隊の2行目は、再編中なら「再編中（{再編先}）」、
+--   （帰還・帰還不能・再編中・防備・再編中断・退避中（再起待ち）・退場）を名前の行の札に出す（#119・#182）。札は、上忍と上忍が
+--   率いる部隊にはどの状態も出し、上忍の率いない部隊（上忍の撃破の後に残った部隊・伏兵部隊）には上忍の状態（退避中・退場）だけを
+--   出す（その部隊の動きでない帰還や再編を札にしない）。上忍の撃破の後に残った部隊の2行目は、上忍が再起待ちなら上忍の軍団の
+--   実際の状態で「再出撃待ち」（再起先が無くて待つなら「再出撃待ち（{理由}）」）、予備兵が無ければ「再出撃不可」（理由の
+--   「予備兵なし」は兵数の行）と書く（#181 の PM判断 2026-10-21 20:14。画面では再起を本人の言葉の「再出撃」と書き、戻れない上忍を
+--   戻るように見せない。交戦・交戦の順番待ち・潜伏・停止中を先に出し、その間は札の「退避中」で上忍の不在を示す）。
+--   上忍と上忍が率いる部隊の2行目は、再編中なら「再編中（{再編先}）」、
 --   再編中断なら「{中断の理由} → {選び直した先}」か、向かえる先が無ければ「{中断の理由}・{待つ理由}」と、内部の差し替えの語でなく
 --   実際の状態で書く（交戦・交戦の順番待ち・挑発・停止中を先に出す）。2行目がもう同じ状態を書き出しているとき（「再編中（門前）」
 --   「再編 → 門前」「防備（門前）」）は、札を出さずに同じ状態を2度書かない（#182 の PM判断 10/21 06:57）。
@@ -176,7 +180,9 @@ ButaiJotai.GUNDAN_JOTAI = {
 	Saihen = "再編中",
 	Bobi = "防備",
 	SaihenChudan = "再編中断",
-	Saikimachi = "再起待ち",
+	-- 再起待ち。上忍の撃破の後に残った部隊に、上忍がいないことを出す（戻るかは2行目の「再出撃待ち」「再出撃不可」で書く。
+	-- 札は幅 64 に入る4字まで）
+	Saikimachi = "退避中",
 	Taijo = "退場",
 } :: { [string]: string }
 
@@ -204,8 +210,12 @@ ButaiJotai.SAIHEN = "再編中"
 ButaiJotai.SAIHEN_IDOU = "再編"
 -- 再編中断で、向かう先をまだ選んでいない間（方針の判断の間隔まで）の文
 ButaiJotai.ERABINAOSHI = "選び直し中"
+-- 上忍の撃破の後に残った部隊の2行目の、上忍の再起待ちの文（#181 の PM判断 2026-10-21 20:14。画面では再起を「再出撃」と書く）。
+-- 予備兵が無くて再起できないときは「再出撃不可」
+ButaiJotai.SAISHUTSUGEKI_MACHI = "再出撃待ち"
+ButaiJotai.SAISHUTSUGEKI_FUKA = "再出撃不可"
 
--- 兵数の行に添える軍団の予備兵の文の頭と、再起待ちで予備兵が無いときの文
+-- 兵数の行に添える軍団の予備兵の文の頭と、再起待ちで予備兵が無いときの文（2行目の「再出撃不可」の理由）
 ButaiJotai.YOBI = "予備"
 ButaiJotai.YOBI_NASHI = "予備兵なし"
 
@@ -251,6 +261,8 @@ local FUDA_DOUGI = {
 	Saihen = ButaiJotai.SAIHEN_IDOU,
 	Bobi = ButaiJotai.GUNDAN_JOTAI.Bobi,
 	SaihenChudan = ButaiJotai.GUNDAN_JOTAI.SaihenChudan,
+	-- 上忍の撃破の後に残った部隊の2行目が「再出撃待ち」「再出撃不可」なら、札の「退避中」を重ねない
+	Saikimachi = "再出撃",
 } :: { [string]: string }
 
 -- 軍団の状態から決まる部隊の理由（サーバーが上忍の率いる部隊に書く）と、その軍団の状態。照らして合うときだけ使う
@@ -380,6 +392,19 @@ local function gundanJotaiText(gundan: GundanInput?, idou: boolean, basho: strin
 	return nil, false
 end
 
+-- 上忍が再起待ちの軍団の、上忍の撃破の後に残った部隊の2行目。予備兵が無ければ「再出撃不可」（理由の「予備兵なし」は兵数の行に
+-- 書く）、再起先が無くて待つなら「再出撃待ち（{理由}）」、ほかは「再出撃待ち」。軍団の様子が無いか、再起待ちでなければ nil
+local function saikiText(gundan: GundanInput?): string?
+	if not gundan or gundan.jotai ~= "Saikimachi" then
+		return nil
+	end
+	if gundan.riyu == "NoYobihei" then
+		return ButaiJotai.SAISHUTSUGEKI_FUKA
+	end
+	local riyu = if gundan.riyu then ButaiJotai.GUNDAN_RIYU[gundan.riyu] else nil
+	return if riyu then `{ButaiJotai.SAISHUTSUGEKI_MACHI}（{riyu}）` else ButaiJotai.SAISHUTSUGEKI_MACHI
+end
+
 -- 部隊の詳細に使ってよい軍団の様子と、上忍が率いる部隊として読むか。部隊と上忍のつながり（部隊の Jonin と上忍の体力）と
 -- 軍団の率いる部隊（GundanButai）が食い違うか、上忍が率いる部隊の理由と軍団の状態が合わない間（届く順が前後した）は、
 -- 軍団の様子を使わない（nil）
@@ -444,6 +469,13 @@ local function jotaiText(input: ShosaiInput, gundan: GundanInput?, hikiiru: bool
 	-- 上忍が率いて再編・再編中断している部隊は、軍団の実際の状態で書く（交戦・交戦の順番待ち・判断の停止中が先）
 	if hikiiru and not input.junban and riyu ~= "Teishi" then
 		local text = gundanJotaiText(gundan, input.jotai == "Shingun", input.mokuhyo or input.ikisaki)
+		if text then
+			return text
+		end
+	end
+	-- 上忍の撃破の後に残った部隊は、上忍が再起待ちなら上忍の軍団の実際の状態で書く（交戦・交戦の順番待ち・潜伏・判断の停止中が先）
+	if not hikiiru and not input.junban and not input.fukuhei and riyu ~= "Teishi" then
+		local text = saikiText(gundan)
 		if text then
 			return text
 		end
