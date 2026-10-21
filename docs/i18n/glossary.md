@@ -185,7 +185,7 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 | 動揺 | `Doyo` | Shaken | Shaken | 訳案 |  | 大喝の説明と頭上の札、状態の名前なので文の中でも大文字 |
 | 落石地点 | `RakusekiChiten` | Rockfall Point | Rockfall point | 訳案 |  | 名札の1行目（hud.md の `Label.Rakuseki.Title`）、落石は秘計の名前の Rockfall、地点は秘計の説明の「決められた地点」（set point）と同じ Point、落石ポイントは Avoid（日本語の用語として） |
 | 大火計地域 | `DaikakeiChiiki` | Great Fire Area | Great Fire area | 訳案 |  | 名札の1行目（hud.md の `Label.Daikakei.Title`）、大火計は秘計の名前の Great Fire、地域は秘計の説明の「決められた地域」（set area）と同じ Area、火計エリアは Avoid（日本語の用語として） |
-| 伏兵部隊 | `Fukuhei` | Ambush Unit | ambush unit | 訳案 |  | ミニマップの部隊の詳細の部隊名「伏兵部隊」（hud.md の `Minimap.Shosai.ButaiName.Fukuhei`）、伏兵は秘計の名前の Ambush |
+| 伏兵部隊 | `Fukuhei` | Ambush Unit | ambush unit | 訳案 |  | ミニマップの部隊の詳細の部隊名「伏兵部隊」（hud.md の `Minimap.Shosai.ButaiName.Fukuhei`）、伏兵は秘計の名前の Ambush、`0051735` から札を出す間の部隊名の欄（約116px）の9割を超える見込みで、短い案は Ambushers（README の「はみ出しの推定と対処案」） |
 
 ## 進行
 

@@ -12,24 +12,26 @@
 `{seconds}` は `Config.luau` の Hikei 節の Duration の秒数である。
 コードは説明の中の `{秒}` を置き換えている（`Hikei.describe`）。
 HUD の秘計の枚とタッチの秘計のボタンは、名前を枠の幅に合わせて縮めない。
+`624e5ac`（#182 #178）で、タッチの秘計のボタンの内側の左右の余白を 6px から 8px にしたので、名前の欄は 128px から 124px に狭まった（ボタンの大きさ 140×96px と 32px の文字は変わらない）。
+英語の名前の見積もりは変わらず、`Hikei.Daikatsu.Name` はぎりぎりからはみ出し注意になった（README の「はみ出しの推定と対処案」）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `Hikei.Fukuhei.Name` | 秘計の名前 | 伏兵 | Ambush | なし | `src/shared/Hikei.luau:79` | 訳案 |  |
 | `Hikei.Fukuhei.Description` | 出撃前の秘計の欄の札の説明 | 足元に味方の部隊を{seconds}秒潜ませ、近づいた敵の部隊を奇襲して士気を下げる | Hide an allied unit at your feet for {seconds}s. It ambushes enemy units that approach and lowers their morale | `{seconds}` 効果時間（120） | `src/shared/Hikei.luau:80` | 訳案 | はみ出し注意（推定。説明の枠 約192×50px・14px で3行まで、英語は5行） |
-| `Hikei.Rakuseki.Name` | 秘計の名前 | 落石 | Rockfall | なし | `src/shared/Hikei.luau:87` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約101px と約134px） |
+| `Hikei.Rakuseki.Name` | 秘計の名前 | 落石 | Rockfall | なし | `src/shared/Hikei.luau:87` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約101px と約134px） |
 | `Hikei.Rakuseki.Description` | 出撃前の秘計の欄の札の説明 | 決められた地点の道を岩で塞ぎ、敵の兵站線を{seconds}秒切る | Block the road at a set point with rocks, cutting the enemy supply line for {seconds}s | `{seconds}` 効果時間（90） | `src/shared/Hikei.luau:88` | 訳案 | はみ出し注意（推定。説明の枠 約192×50px・14px で3行まで、英語は4行） |
-| `Hikei.Daikakei.Name` | 秘計の名前 | 大火計 | Great Fire | なし | `src/shared/Hikei.luau:95` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約132px と約175px） |
+| `Hikei.Daikakei.Name` | 秘計の名前 | 大火計 | Great Fire | なし | `src/shared/Hikei.luau:95` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約132px と約175px） |
 | `Hikei.Daikakei.Description` | 出撃前の秘計の欄の札の説明 | 決められた地域にいる敵へ、まとめて大ダメージを与える | Deal heavy damage to all enemies in a set area | なし | `src/shared/Hikei.luau:96` | 訳案 |  |
-| `Hikei.Hyoroko.Name` | 秘計の名前 | 兵糧庫 | Granary | なし | `src/shared/Hikei.luau:103` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約100px と約134px） |
+| `Hikei.Hyoroko.Name` | 秘計の名前 | 兵糧庫 | Granary | なし | `src/shared/Hikei.luau:103` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約100px と約134px） |
 | `Hikei.Hyoroko.Description` | 出撃前の秘計の欄の札の説明 | 中にいる味方の拠点を改築する。兵站線が切れても孤立しない | Rebuild the allied base you're in. It won't be isolated even if its supply line is cut | なし | `src/shared/Hikei.luau:104` | 訳案 | はみ出し注意（推定。説明の枠 約192×50px・14px で3行まで、英語は4行） |
-| `Hikei.Bakuhawana.Name` | 秘計の名前 | 爆破罠 | Blast Trap | なし | `src/shared/Hikei.luau:111` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約132px と約175px） |
+| `Hikei.Bakuhawana.Name` | 秘計の名前 | 爆破罠 | Blast Trap | なし | `src/shared/Hikei.luau:111` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約132px と約175px） |
 | `Hikei.Bakuhawana.Description` | 出撃前の秘計の欄の札の説明 | 中にいる味方の拠点に仕掛ける。耐久が3分の1まで減ると爆発し、拠点内の敵を吹き飛ばす | Set a trap in the allied base you're in. When its durability falls to 1/3, it explodes and blasts away enemies inside | なし | `src/shared/Hikei.luau:112` | 訳案 | はみ出し注意（推定。説明の枠 約192×50px・14px で3行まで、英語は5行、日本語でも4行） |
 | `Hikei.Chohatsu.Name` | 秘計の名前 | 挑発 | Taunt | なし | `src/shared/Hikei.luau:119` | 訳案 |  |
 | `Hikei.Chohatsu.Description` | 出撃前の秘計の欄の札の説明 | 近くの敵の上忍を、{seconds}秒自分のところへ誘い出す | Lure a nearby enemy Jonin to you for {seconds}s | `{seconds}` 効果時間（15） | `src/shared/Hikei.luau:120` | 訳案 | 用語 上忍 |
-| `Hikei.Kishinka.Name` | 秘計の名前 | 鬼神化 | Demon Form | なし | `src/shared/Hikei.luau:127` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約144px と約192px） |
+| `Hikei.Kishinka.Name` | 秘計の名前 | 鬼神化 | Demon Form | なし | `src/shared/Hikei.luau:127` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約144px と約192px） |
 | `Hikei.Kishinka.Description` | 出撃前の秘計の欄の札の説明 | {seconds}秒、自分の攻撃と防御が上がり、のけぞらなくなる | For {seconds}s, your Attack and Defense rise and you stop flinching | `{seconds}` 効果時間（60） | `src/shared/Hikei.luau:128` | 訳案 | ぎりぎり（推定。説明の枠 約192×50px・14px で3行まで、英語は3行） |
-| `Hikei.Daikatsu.Name` | 秘計の名前 | 大喝 | War Cry | なし | `src/shared/Hikei.luau:135` | 訳案 | ぎりぎり（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 128px・32px、英語は約96px と約129px） |
+| `Hikei.Daikatsu.Name` | 秘計の名前 | 大喝 | War Cry | なし | `src/shared/Hikei.luau:135` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約96px と約129px。タッチは `624e5ac` で欄が 128px から狭まり、約5px 超える。前はぎりぎり） |
 | `Hikei.Daikatsu.Description` | 出撃前の秘計の欄の札の説明 | 敵の強化の秘計を打ち消し、周りの敵を{seconds}秒動揺させる | Cancel enemy enhancement stratagems and leave nearby enemies Shaken for {seconds}s | `{seconds}` 効果時間（30） | `src/shared/Hikei.luau:136` | 訳案 | 用語 秘計・強化の秘計、はみ出し注意（推定。説明の枠 約192×50px・14px で3行まで、英語は4行） |
 
 ## 系統と熟練度

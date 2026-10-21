@@ -19,6 +19,7 @@
 上忍の名前は、`3b1f015`（#119）から、ミニマップの部隊の詳細の部隊名（hud.md の `Minimap.Shosai.ButaiName.Jonin`）にも入る。
 `b0367d1`（#119）から、部隊を失って生き残った味方の上忍の名前は、ミニマップの詳細の1行目にもそのまま出る（hud.md の「見ている味方部隊の詳細」）。
 `35e5a2b`（#119 #182）から、詳細の1行目の上忍の名前と部隊名には、PC もタッチの配置も頭に「◆ 」を付ける（前はタッチの配置だけ）。
+帳簿の戦いでは、部隊を失った上忍の名前の行にも `5e0f6d3` から軍団の状態の札を並べ、札を出す間の名前の欄は `0051735` から約116px（前は約120px）である（hud.md の「見ている味方部隊の詳細」）。
 試験用ステージ・伊賀第1ステージの仮版・伊賀1・敗北確認・伊賀1・軍団の帳簿（試作）の味方軍の上忍は、どれも試験の上忍3である。
 試験の首領と上忍1・2の名前は、敵軍の秘計の知らせ（hud.md の `HikeiNotice.*` の `{user}`）にも入る。
 試験用ステージに加えて、`6cb9ed4`（#135）から伊賀1・敗北確認でも出る。
@@ -35,7 +36,7 @@
 | `Character.ShikenShuryo.Name` | キャラクターの名前 | 試験の首領 | Test Commander | なし | `src/shared/Characters.luau:96` | 訳案 | 用語 首領、本作の試験用の NPC（NINJAMCP に無い）、ぎりぎり（推定。頭上の名札 160px・18px、英語は約150px） |
 | `Character.ShikenJonin1.Name` | キャラクターの名前 | 試験の上忍1 | Test Jonin 1 | なし | `src/shared/Characters.luau:104` | 訳案 | 用語 上忍、本作の試験用の NPC |
 | `Character.ShikenJonin2.Name` | キャラクターの名前 | 試験の上忍2 | Test Jonin 2 | なし | `src/shared/Characters.luau:112` | 訳案 | 用語 上忍、本作の試験用の NPC |
-| `Character.ShikenJonin3.Name` | キャラクターの名前 | 試験の上忍3 | Test Jonin 3 | なし | `src/shared/Characters.luau:120` | 訳案 | 用語 上忍、本作の試験用の NPC |
+| `Character.ShikenJonin3.Name` | キャラクターの名前 | 試験の上忍3 | Test Jonin 3 | なし | `src/shared/Characters.luau:120` | 訳案 | 用語 上忍、本作の試験用の NPC、今のステージの味方軍の上忍、ぎりぎり（推定。部隊を失った上忍のミニマップの詳細の1行目で、帳簿の戦いで札を出す間は約116px・14px の太字で末尾を切る、◆ Test Jonin 3 で英語は約112px で9割の約104px を超える。`0051735` の前の約120px の欄でも9割の約108px を超えていた。札が無ければ約184px の1行に収まる、日本語は ◆ 試験の上忍3で約98px） |
 | `Character.ShikenJonin4.Name` | キャラクターの名前 | 試験の上忍4 | Test Jonin 4 | なし | `src/shared/Characters.luau:130` | 訳案 | 用語 上忍、本作の試験用の NPC、伊賀1・敗北確認（`Stage.Iga1Haiboku`）だけに出る |
 | `Character.ShikenJonin5.Name` | キャラクターの名前 | 試験の上忍5 | Test Jonin 5 | なし | `src/shared/Characters.luau:138` | 訳案 | 用語 上忍、本作の試験用の NPC、伊賀1・敗北確認（`Stage.Iga1Haiboku`）だけに出る |
 
