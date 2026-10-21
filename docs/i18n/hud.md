@@ -143,6 +143,24 @@ PM判断（2026-10-21 11:50）で、英語の案内は左下の枠を超えて�
 名前の札と士気のゲージの名前は、左右の両方が入る一番前の形を使う（味方軍 → 味方、味方軍の士気 → 味方の士気 → 士気）。
 並べ方は `BattleStatus.luau` の `haichiOf` が、文の幅の見積もり（全角は文字の大きさ、半角は 0.66 倍、空白は 0.32 倍）で決める。
 英語も同じ見積もりで短い形に替わるので、名前の札と士気のゲージの名前には印を付けていない（推定）。
+#182 の `13abb33` から、窓口の `SetJokyoIchidan on` を入れている間（比べる設定の1段案。既定は `Config.luau` の BattleStatus 節の Ichidan で切）は、帳簿の無い戦いのソロだけ、士気の名前と太いゲージと残り時間を1段に並べ、帯を低くする（PC で 68 から 42。枠の大きさと置き場所は変えない）。
+1段案の間の士気のゲージの名前は1段目の外側の端に出し、欄は選んだ書き方の長いほうの名前の幅ちょうど（`BattleStatus.textWidth` の見積もり）で、2段目の欄（PC で 204px）より狭い。
+今の欄に英語を出すと超える見込みなので、`BattleStatus.Shiki.*`・`BattleStatus.ShikiMid.*` の4行に「推定超過（1段案の間だけ）」の印を付けた（README の「はみ出しの推定と対処案」）。
+既定（切）の2段の形と、帳簿の有る戦い・2人以上の出撃は今までどおりで、印は当てはまらない。
+1段案の間の欄の幅は次のとおりで、欄の幅と文字の大きさは設計の大きさ、画面の幅は画面のピクセルである。
+英語は README の見積もりの決まりで数えた推定で、実測は英語の表示の仕組みが入った後に測る。
+
+| 画面 | 名前 | 文字 | 欄の幅（設計） | 画面の幅 | 英語の推定（設計。画面） |
+|---|---|---|---|---|---|
+| PC | 味方軍の士気 | 14 | 84 | 84px | Allied Morale 約93・Enemy Morale 約98（93px・98px） |
+| 倍率 0.714 | 味方軍の士気 | 17 | 102 | 約73px | 約113・約119（約81px・約85px） |
+| 倍率 0.5 | 味方軍の士気 | 24 | 144 | 約72px | 約160・約168（約80px・約84px） |
+| 667x317 | 味方軍の士気 | 25 | 150 | 約74px | 約167・約175（約82px・約86px） |
+| 560x285 | 味方軍の士気 | 27 | 162 | 約72px | 約180・約189（約80px・約84px） |
+| 560x240 | 味方の士気 | 32 | 160 | 約60px | 約213・約224（約80px・約84px） |
+
+「味方の士気」を選ぶのは倍率 0.38〜0.42、「士気」は 0.37 以下だけで、上の画面では「士気」にならない（`13abb33` の `BattleStatus.haichiOf` を倍率 0.20〜1.00 で Lune で流した）。
+日本語は、欄が見積もりの幅ちょうどなので、TextBounds で測るまで収まるかは確定しない。
 総兵力の数は、10万（`Config.luau` の BattleStatus 節の ManMin）以上で「{N}万」に丸める（窓口の返す文の兵力差も同じ丸め）。
 英語は万でなく、10万以上を千の位で丸めて「~{N}k」と書く（12万は ~120k。PM判断 2026-10-21 で採った下書き。下の「総兵力と兵力差の数の書き方」）。数の丸め方を言語で替える仕組みが要る。
 兵力差は味方軍の総兵力から敵軍の総兵力を引いた数で、勝率や勝ち負けの見込みではない。
@@ -154,10 +172,10 @@ PM判断（2026-10-21 11:50）で、英語の案内は左下の枠を超えて�
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `BattleStatus.Shiki.Mikatagun` | 左の士気のゲージの名前（帳簿の無い戦い） | 味方軍の士気 | Allied Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`。`5172960` までは `src/client/Controllers/BattleStatusController.luau:71`） | 訳案 | 入らなければ `BattleStatus.ShikiMid.Mikatagun`、さらに `BattleStatus.ShikiShort` に替わる |
-| `BattleStatus.Shiki.Tekigun` | 右の士気のゲージの名前（帳簿の無い戦い） | 敵軍の士気 | Enemy Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`。`5172960` までは `src/client/Controllers/BattleStatusController.luau:72`） | 訳案 | 入らなければ `BattleStatus.ShikiMid.Tekigun`、さらに `BattleStatus.ShikiShort` に替わる |
-| `BattleStatus.ShikiMid.Mikatagun` | 左の士気のゲージの名前（帳簿の無い戦いで、`BattleStatus.Shiki.Mikatagun` が入らない狭い画面） | 味方の士気 | Allied Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 英語は1つ目の形と同じ文にした（Allied より短い自然な形が無い）、入らなければ `BattleStatus.ShikiShort` に替わる、英語は約93px（14px の太字） |
-| `BattleStatus.ShikiMid.Tekigun` | 右の士気のゲージの名前（帳簿の無い戦いで、`BattleStatus.Shiki.Tekigun` が入らない狭い画面） | 敵の士気 | Enemy Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 英語は1つ目の形と同じ文にした、入らなければ `BattleStatus.ShikiShort` に替わる、英語は約98px（14px の太字） |
+| `BattleStatus.Shiki.Mikatagun` | 左の士気のゲージの名前（帳簿の無い戦い） | 味方軍の士気 | Allied Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`。`5172960` までは `src/client/Controllers/BattleStatusController.luau:71`） | 訳案 | 入らなければ `BattleStatus.ShikiMid.Mikatagun`、さらに `BattleStatus.ShikiShort` に替わる、1段案の間だけ推定超過（欄は長いほうの日本語の名前の幅ちょうどで、PC は 84px・14px の太字、英語は約93px。上の「1段案」の表） |
+| `BattleStatus.Shiki.Tekigun` | 右の士気のゲージの名前（帳簿の無い戦い） | 敵軍の士気 | Enemy Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`。`5172960` までは `src/client/Controllers/BattleStatusController.luau:72`） | 訳案 | 入らなければ `BattleStatus.ShikiMid.Tekigun`、さらに `BattleStatus.ShikiShort` に替わる、1段案の間だけ推定超過（PC は 84px の欄に英語は約98px） |
+| `BattleStatus.ShikiMid.Mikatagun` | 左の士気のゲージの名前（帳簿の無い戦いで、`BattleStatus.Shiki.Mikatagun` が入らない狭い画面） | 味方の士気 | Allied Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 英語は1つ目の形と同じ文にした（Allied より短い自然な形が無い）、入らなければ `BattleStatus.ShikiShort` に替わる、英語は約93px（14px の太字）、1段案の間だけ推定超過（560x240 は 32px で欄 160 に英語は約213。設計の大きさ） |
+| `BattleStatus.ShikiMid.Tekigun` | 右の士気のゲージの名前（帳簿の無い戦いで、`BattleStatus.Shiki.Tekigun` が入らない狭い画面） | 敵の士気 | Enemy Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 英語は1つ目の形と同じ文にした、入らなければ `BattleStatus.ShikiShort` に替わる、英語は約98px（14px の太字）、1段案の間だけ推定超過（560x240 は 32px で欄 160 に英語は約224） |
 | `BattleStatus.ShikiShort` | 両脇の細い士気のゲージの名前（帳簿の戦い）と、士気のゲージの名前の一番短い形（帳簿の無い戦いの狭い画面） | 士気 | Morale | なし | `src/shared/BattleStatus.luau:226,228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 左右に同じ文を出し、どちらの軍かはゲージの位置と色で分ける、英語は約47px（14px の太字。`2a0f0a5` の前の帳簿の戦いの 12px では約40px） |
 | `BattleStatus.Mei.Mikatagun` | 1段目の左の総兵力の名前の札（帳簿の戦い。数の左） | 味方軍 | Allied Forces | なし | `src/shared/BattleStatus.luau:225`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 用語 軍（glossary.md の Allied Forces）、総兵力の語は出さず、軍の名前と数を並べる、入らなければ `BattleStatus.MeiShort.Mikatagun` に替わる、英語は約98px（14px の太字） |
 | `BattleStatus.Mei.Tekigun` | 1段目の右の総兵力の名前の札（帳簿の戦い。数の右） | 敵軍 | Enemy Forces | なし | `src/shared/BattleStatus.luau:225`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 用語 軍、入らなければ `BattleStatus.MeiShort.Tekigun` に替わる、英語は約102px（14px の太字） |
@@ -475,6 +493,7 @@ TextBounds と TextFits で確かめるまでは、描画の不具合と確定�
 文は共有のモジュール `LabelSentaku.luau` にあり、出典は `2787d49` の時点の行である（`6632970`・`38641dd`・`40ed1c1`・`6c866dd` でずれた行は README の「差分の追跡」）。
 
 名札は自分の画面にだけ出す。
+#182 #180 の `dec3c0e` から、名札の枠は HUD の共通の意匠で、拠点の軍の色（秘計の地点は旗の布と枠の色）は縁でなく左端の帯（幅 3）で示す（色だけで文字は出さない。文と欄の幅は変わらない）。
 中にいる拠点・注目の拠点・今使える秘計の地点・近くのものの順に、合計3件までを重ならないように選ぶ。
 注目の拠点を今使える秘計の地点より先に置くのは、`f666517` からである。
 拠点の名札は、拠点の板を出している間（試験用ステージと伊賀第1ステージと伊賀1・敗北確認の3つのステージと、窓口の `ShowKyoten`）だけ出す。
@@ -510,6 +529,7 @@ PM判断（2026-10-19 10時）で、孤立したときだけ Isolated を別の�
 #180 の `38641dd` から、中にいる拠点1つを、カメラの向きによらず画面の決まった位置の固定札（ScreenGui `KoteiFuda`）にも出す。
 文は名札と同じ `LabelSentaku.kyotenText` で、1行目は拠点の名前（names.md の `Kyoten.*.Name`）、2行目は上の表の `Label.Kyoten.Detail.*` である。
 固定札で増えた文言は無いので、表に行は足していない。
+#182 #180 の `dec3c0e` から、固定札（通常の形と省スペース版）の枠も HUD の共通の意匠で、軍の色は左端の帯（幅 4）で示す（文と欄の幅は変わらない）。
 出典は上の表と同じで、`38641dd` と `40ed1c1` では名札の文の行がずれた（README の「差分の追跡」）。
 固定札も、拠点の板を出している間だけ出す。
 固定札を出している拠点のワールドの名札は出さず、名札は固定札と合わせて3件までにする。
