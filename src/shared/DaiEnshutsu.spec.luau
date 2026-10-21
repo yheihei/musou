@@ -22,7 +22,7 @@ test(
 )
 
 test(
-	"危機の間は、節目の大見出しも秘計の払いも端に縮め、危機が終われば元に戻す",
+	"危機の間は、節目の大見出しも秘計と拠点の制圧の払いも端に縮め、危機が終われば元に戻す",
 	function()
 		local state = DaiEnshutsu.new()
 		expect(DaiEnshutsu.katachiOf(state, "Fushime", 0, false)).toBe("Midashi")
@@ -32,7 +32,7 @@ test(
 		expect(DaiEnshutsu.isKiki(state, 10, nil, nil)).toBe(true)
 		expect(DaiEnshutsu.isKiki(state, untilAt - 0.01, nil, nil)).toBe(true)
 		expect(DaiEnshutsu.isKiki(state, untilAt, nil, nil)).toBe(false)
-		for _, shurui in { "Fushime", "Hikei" } :: { DaiEnshutsu.Shurui } do
+		for _, shurui in { "Fushime", "Hikei", "Seiatsu" } :: { DaiEnshutsu.Shurui } do
 			expect(DaiEnshutsu.katachiOf(state, shurui, 11, DaiEnshutsu.isKiki(state, 11, nil, nil))).toBe("Hashi")
 			expect(DaiEnshutsu.katachiOf(state, shurui, untilAt, DaiEnshutsu.isKiki(state, untilAt, nil, nil))).toBe(
 				"Midashi"
@@ -131,5 +131,57 @@ test(
 		expect(DaiEnshutsu.shinkiShiyoOf({ "Kishinka", "Daikatsu" }, {})).toEqual({})
 		-- 同じ一覧が届き直しても出さない
 		expect(DaiEnshutsu.shinkiShiyoOf({ "Kishinka" }, { "Kishinka" })).toEqual({})
+	end
+)
+
+test(
+	"拠点の制圧の大演出は資料の A の比較値 1.4 秒に消す 0.3 秒を足し、自分の秘計より下、節目より上に並べる",
+	function()
+		expect(p.SeiatsuTime).toBe(1.4)
+		expect(DaiEnshutsu.jikanOf("Seiatsu")).toBeNear(1.7)
+		expect(DaiEnshutsu.YUSEN.Hikei > DaiEnshutsu.YUSEN.Seiatsu).toBe(true)
+		expect(DaiEnshutsu.YUSEN.Seiatsu > DaiEnshutsu.YUSEN.Fushime).toBe(true)
+
+		-- 制圧の払いの間の節目は端に縮め、節目の大見出しの間の制圧は節目を打ち切って払いを出す
+		local state = DaiEnshutsu.new()
+		DaiEnshutsu.hajimeru(state, "Seiatsu", 0, DaiEnshutsu.jikanOf("Seiatsu"))
+		expect(DaiEnshutsu.katachiOf(state, "Fushime", 1, false)).toBe("Hashi")
+		expect(DaiEnshutsu.katachiOf(state, "Fushime", DaiEnshutsu.jikanOf("Seiatsu"), false)).toBe("Midashi")
+		DaiEnshutsu.hajimeru(state, "Fushime", 5, DaiEnshutsu.jikanOf("Fushime", 3))
+		expect(DaiEnshutsu.katachiOf(state, "Seiatsu", 5.5, false)).toBe("Midashi")
+		expect(DaiEnshutsu.hajimeru(state, "Seiatsu", 5.5, DaiEnshutsu.jikanOf("Seiatsu"))).toEqual({ "Fushime" })
+
+		-- 自分の秘計の払いの間の制圧は知らせだけ（端）。制圧の払いの間に秘計を使えば、制圧の払いを打ち切る
+		local hikei = DaiEnshutsu.new()
+		DaiEnshutsu.hajimeru(hikei, "Hikei", 0, DaiEnshutsu.jikanOf("Hikei"))
+		expect(DaiEnshutsu.katachiOf(hikei, "Seiatsu", 1, false)).toBe("Hashi")
+		local seiatsu = DaiEnshutsu.new()
+		DaiEnshutsu.hajimeru(seiatsu, "Seiatsu", 0, DaiEnshutsu.jikanOf("Seiatsu"))
+		expect(DaiEnshutsu.katachiOf(seiatsu, "Hikei", 0.5, false)).toBe("Midashi")
+		expect(DaiEnshutsu.hajimeru(seiatsu, "Hikei", 0.5, DaiEnshutsu.jikanOf("Hikei"))).toEqual({ "Seiatsu" })
+
+		-- 危機の間は端に縮め、危機になったら出している制圧の払いを打ち切る
+		local kiki = DaiEnshutsu.new()
+		DaiEnshutsu.hajimeru(kiki, "Seiatsu", 0, DaiEnshutsu.jikanOf("Seiatsu"))
+		expect(DaiEnshutsu.katachiOf(kiki, "Seiatsu", 0.2, true)).toBe("Hashi")
+		expect(DaiEnshutsu.kikiUchikiri(kiki, 0.5)).toEqual({ "Seiatsu" })
+	end
+)
+
+test(
+	"拠点の制圧の知らせは、まとめた数を見出しに添え、添える文は2か所まで名前を並べて残りを数で書く",
+	function()
+		expect({ DaiEnshutsu.seiatsuTextOf({ "峠のふもと" }) }).toEqual({
+			"拠点制圧",
+			"峠のふもとを制圧した",
+		})
+		expect({ DaiEnshutsu.seiatsuTextOf({ "峠のふもと", "門前" }) }).toEqual({
+			"拠点制圧 ×2",
+			"峠のふもと・門前を制圧した",
+		})
+		expect({ DaiEnshutsu.seiatsuTextOf({ "峠のふもと", "門前", "Chuo", "Nishi" }) }).toEqual({
+			"拠点制圧 ×4",
+			"峠のふもと・門前ほか2か所を制圧した",
+		})
 	end
 )

@@ -1584,6 +1584,7 @@ local SNAPSHOT = {
 	DaiEnshutsu = {
 		Kieru = 0.3,
 		HikeiTime = 1.5,
+		SeiatsuTime = 1.4,
 		KikiTime = 1.6,
 	},
 	SosaAnnai = {

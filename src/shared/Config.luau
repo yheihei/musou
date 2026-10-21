@@ -730,6 +730,7 @@ export type GekihaEnshutsuSection = {
 export type DaiEnshutsuSection = {
 	Kieru: number,
 	HikeiTime: number,
+	SeiatsuTime: number,
 	KikiTime: number,
 }
 
@@ -2870,12 +2871,16 @@ local Config: Config = {
 	},
 
 	-- 大演出の順番と秒数（#182 の PM判断 10/21 20:52。本人の資料の A「墨斬り」の比較値で、遊んで確かめた値ではない）。
-	-- 判断は DaiEnshutsu.luau、表示はクライアントの GekihaHyoji（節目）と HUDController（自分の秘計の枚）。
-	-- 大演出（節目の大見出しと自分の秘計の枚の払い）は同時に1件で、危機（孤立・苦戦・撤退などの出来事と、体力と残り時間の
-	-- 危険）の間は祝賀を端に縮める
+	-- 判断は DaiEnshutsu.luau、表示はクライアントの GekihaHyoji（節目）と HUDController（自分の秘計の枚）と
+	-- HikeiNoticeController（拠点の制圧。秘計の知らせの並び）。
+	-- 大演出（節目の大見出し・自分の秘計の枚の払い・拠点の制圧の知らせの払い）は同時に1件で、危機（孤立・苦戦・撤退などの
+	-- 出来事と、体力と残り時間の危険）の間は祝賀を端に縮める
 	DaiEnshutsu = {
 		Kieru = 0.3, -- 大演出を出す秒数の後に、薄くして消すのにかける秒数
 		HikeiTime = 1.5, -- 自分の秘計を使ったときに、PC の秘計の枚の払いを出す秒数
+		-- 味方軍が拠点を制圧したときに、秘計の知らせの並びの「拠点制圧」の知らせに墨の払いと金の線と飛沫を出す秒数
+		-- （#182 の PM判断 10/22 朝。知らせそのものは Hikei 節の NoticeTime 秒出す）
+		SeiatsuTime = 1.4,
 		KikiTime = 1.6, -- 味方軍の拠点の孤立・味方部隊の苦戦・味方の上忍の退避と撤退の後、危機として祝賀を端に縮める秒数
 	},
 

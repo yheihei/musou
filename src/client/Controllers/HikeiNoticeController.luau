@@ -19,17 +19,34 @@
 --   下回るほどは縮めず（TouchLayout.hikeiNoticeScaleOf）、その分、出しておく件数を Config.luau の TouchControls 節の
 --   HikeiNoticeMax までにし、左の秘計の枚に近づく画面では幅を狭める（Ui.touchLayout の placement の hikeiNoticeWidth）。
 --   操作ボタンは並びの下に置く（ReplicatedStorage.Shared.TouchLayout）
+-- - 味方軍が拠点を制圧したら（ReplicatedStorage.Kyoten の拠点ごとの Attribute の Gun が味方軍に変わった。制圧の効果音を鳴らす
+--   BattleStatusController と同じ事実。新しい Remote は作らない）、同じ並びに「拠点制圧」の知らせを味方軍の色の帯と金の見出しで
+--   出す（#182 の PM判断 10/22 朝。資料の A の「拠点制圧 1.4 + 0.3 秒」を、画面の真ん中でなく今ある知らせの並びに移した）。
+--   大演出（ReplicatedStorage.Shared.DaiEnshutsu の Seiatsu。節目の大見出し・自分の秘計の払いと同時に1件）を出せるときだけ、
+--   墨の払い・金の線・金の飛沫を Config.luau の DaiEnshutsu 節の SeiatsuTime 秒添えて Kieru 秒で消し、危機の間と自分の秘計の
+--   払いの間と演出の軽減の間は知らせだけを出す。出している間に危機か自分の秘計の払いが始まったら、飾りだけを打ち切る。
+--   出撃で拠点を作ったとき・途中で読み込んだとき・戦闘の出撃メンバーでない間（GekihaHyoji.isActive）は出さない。
+--   知らせを出している間の次の制圧は、新しい知らせを積まずに同じ知らせへまとめる（同じ種類の知らせで並びを埋めない）。
+--   テストプレイでの確認用に、PlayerGui.HikeiNotice.List の Attribute に、出した制圧の回数（SeiatsuKaisu）・最後の添える文
+--   （SaigoSeiatsu）と出し方（SaigoSeiatsuKatachi。Midashi か Hashi）・その時の危機（SaigoSeiatsuKiki）・打ち切った飾りの回数
+--   （SeiatsuUchikiriKaisu）を書く
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
+local DaiEnshutsu = require(ReplicatedStorage.Shared.DaiEnshutsu)
+local Gun = require(ReplicatedStorage.Shared.Gun)
 local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
+local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
+local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local Ui = require(script.Parent.Parent.Ui)
 
@@ -49,12 +66,49 @@ local FADE_TIME = 0.3
 
 local FAILURE_COLOR = Ui.Color.Disabled
 
+-- 拠点の Configuration を置くフォルダ（KyotenService.FOLDER）と、プレイヤーの軍（制圧の知らせは味方軍が取ったときだけ出す）
+local KYOTEN_FOLDER = "Kyoten"
+local PLAYER_GUN: Gun.Gun = "Mikatagun"
+-- 拠点の制圧の大演出の飾り。墨の払いが右から左へ伸びる秒数と上下の余白、出している間に墨を薄める透明度、金の線の太さと
+-- 枠の下端からの位置、金の飛沫の大きさ・飛ぶ秒数・飛ぶ向き（ピクセル）、打ち切ったときに飾りを消す秒数
+local HARAI_IN = 0.12
+local HARAI_INSET = 8
+local HARAI_USUMERU = 0.45
+local SEN_THICKNESS = 2
+local SEN_BOTTOM = 5
+local SHIBUKI_SIZE = 6
+local SHIBUKI_TIME = 0.35
+local SHIBUKI_MUKI = { Vector2.new(30, -14), Vector2.new(46, 4), Vector2.new(20, 18) }
+local UCHIKIRI_FADE = 0.15
+
+-- 出している拠点の制圧の知らせ。消し始めたら nil にし、出している間の次の制圧はこの知らせにまとめる
+type Seiatsu = {
+	panel: Frame,
+	title: TextLabel,
+	detail: TextLabel,
+	-- まとめた拠点の表示名（制圧した順）
+	names: { string },
+	-- 大演出の飾り。墨の払い・金の線・金の飛沫
+	harai: Frame,
+	sen: Frame,
+	shibuki: { Frame },
+	tweens: { Tween },
+	token: number,
+}
+
 local list: Frame
 -- 出している知らせ（新しい順）
 local shown: { Frame } = {}
 local order = 0
+local seiatsu: Seiatsu? = nil
+-- 出した制圧の知らせの回数（まとめた制圧も数える）と、打ち切った飾りの回数（確認用の Attribute に書く）
+local seiatsuKaisu = 0
+local seiatsuUchikiriKaisu = 0
 
 local function remove(panel: Frame)
+	if seiatsu and seiatsu.panel == panel then
+		seiatsu = nil
+	end
 	local index = table.find(shown, panel)
 	if index then
 		table.remove(shown, index)
@@ -89,6 +143,10 @@ local function fadeOut(panel: Frame)
 	if not panel.Parent then
 		return
 	end
+	-- 消し始めた制圧の知らせには、次の制圧をまとめない
+	if seiatsu and seiatsu.panel == panel then
+		seiatsu = nil
+	end
 	local info = TweenInfo.new(FADE_TIME)
 	TweenService:Create(panel, info, { BackgroundTransparency = 1 }):Play()
 	for _, child in panel:GetDescendants() do
@@ -108,9 +166,26 @@ local function fadeOut(panel: Frame)
 	end)
 end
 
+-- 知らせを Config.luau の Hikei 節の NoticeTime 秒後に消す。出し直した（まとめた）知らせは、最後に出した時刻から数える
+local function scheduleFade(panel: Frame)
+	local at = os.clock() + Config.Hikei.NoticeTime
+	panel:SetAttribute("KieruJikoku", at)
+	task.delay(Config.Hikei.NoticeTime, function()
+		if panel:GetAttribute("KieruJikoku") == at then
+			fadeOut(panel)
+		end
+	end)
+end
+
 -- 知らせ1件を並びの一番上に出す。color は左端の帯の色（見出しは shippai でなければ白へ寄せた同じ色）、shippai は失敗の知らせか、
--- scaled は見出しを枠の幅に入らなければ縮めるか（上忍の軍団の知らせ。名前を切らない）
-local function showPanel(title: string, detail: string, color: Color3, shippai: boolean, scaled: boolean)
+-- scaled は見出しを枠の幅に入らなければ縮めるか（上忍の軍団の知らせ。名前を切らない）。枠と見出しと添える文を返す
+local function showPanel(
+	title: string,
+	detail: string,
+	color: Color3,
+	shippai: boolean,
+	scaled: boolean
+): (Frame, TextLabel, TextLabel)
 	order -= 1
 	local titleLabel = Ui.text({
 		Name = "Title",
@@ -131,6 +206,15 @@ local function showPanel(title: string, detail: string, color: Color3, shippai: 
 			Parent = titleLabel,
 		})
 	end
+	local detailLabel = Ui.text({
+		Name = "Detail",
+		Position = UDim2.fromOffset(STRIPE + 10, 30),
+		Size = UDim2.new(1, -(STRIPE + 20), 0, 20),
+		TextSize = Ui.TextSize.Small,
+		TextStrokeTransparency = 0.6,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Text = detail,
+	})
 	-- 枠は HUD の一時の知らせの意匠（墨の地・薄い金属の縁。HudIsho.shirase）。左端の帯で発動者の軍（失敗は灰色）を示す
 	local panel = HudIsho.shirase({
 		Name = "Notice",
@@ -144,22 +228,15 @@ local function showPanel(title: string, detail: string, color: Color3, shippai: 
 			BorderSizePixel = 0,
 		}),
 		titleLabel,
-		Ui.text({
-			Name = "Detail",
-			Position = UDim2.fromOffset(STRIPE + 10, 30),
-			Size = UDim2.new(1, -(STRIPE + 20), 0, 20),
-			TextSize = Ui.TextSize.Small,
-			TextStrokeTransparency = 0.6,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			Text = detail,
-		}),
+		detailLabel,
 	})
 	panel.Parent = list
 	table.insert(shown, 1, panel)
 	while #shown > maxNotices() do
 		remove(shown[#shown])
 	end
-	task.delay(Config.Hikei.NoticeTime, fadeOut, panel)
+	scheduleFade(panel)
+	return panel, titleLabel, detailLabel
 end
 
 local function show(notice: HikeiNotice.Notice)
@@ -171,6 +248,202 @@ end
 -- 上忍の軍団の知らせ（一時退避・再出撃・再出撃不可・撤退）。帯は上忍の軍の色
 local function showGundan(notice: GundanNotice.Notice)
 	showPanel(GundanNotice.titleOf(notice), GundanNotice.detailOf(notice), Colors.Gun[notice.gun], false, true)
+end
+
+local function seiatsuTween(entry: Seiatsu, object: Instance, time: number, goals: { [string]: any })
+	local tween =
+		TweenService:Create(object, TweenInfo.new(time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), goals)
+	table.insert(entry.tweens, tween)
+	tween:Play()
+end
+
+-- 制圧の知らせの飾りを止める。fade なら短く薄くして消し、そうでなければすぐ隠す
+local function stopKazari(entry: Seiatsu, fade: boolean)
+	for _, tween in entry.tweens do
+		tween:Cancel()
+	end
+	table.clear(entry.tweens)
+	entry.token += 1
+	local token = entry.token
+	local parts = { entry.harai, entry.sen }
+	for _, dot in entry.shibuki do
+		table.insert(parts, dot)
+	end
+	for _, part in parts do
+		if fade and part.Visible then
+			seiatsuTween(entry, part, UCHIKIRI_FADE, { BackgroundTransparency = 1 })
+		else
+			part.Visible = false
+		end
+	end
+	if fade then
+		task.delay(UCHIKIRI_FADE, function()
+			if token == entry.token then
+				for _, part in parts do
+					part.Visible = false
+				end
+			end
+		end)
+	end
+end
+
+-- 制圧の知らせに大演出の飾りを SeiatsuTime 秒出して Kieru 秒で消す。墨の払いが右から左へ伸び（出している間に少し薄れる）、
+-- 枠の下の縁に金の線が伸び、見出しの右から金の飛沫が飛ぶ
+local function playKazari(entry: Seiatsu)
+	stopKazari(entry, false)
+	local token = entry.token
+	local p = Config.DaiEnshutsu
+	local width = noticeWidth()
+	entry.harai.Size = UDim2.new(0, 0, 1, -HARAI_INSET)
+	entry.harai.BackgroundTransparency = 0
+	entry.harai.Visible = true
+	seiatsuTween(entry, entry.harai, HARAI_IN, { Size = UDim2.new(1, -STRIPE, 1, -HARAI_INSET) })
+	seiatsuTween(entry, entry.harai, p.SeiatsuTime, { BackgroundTransparency = HARAI_USUMERU })
+	entry.sen.Size = UDim2.fromOffset(0, SEN_THICKNESS)
+	entry.sen.BackgroundTransparency = 0
+	entry.sen.Visible = true
+	seiatsuTween(entry, entry.sen, HARAI_IN, { Size = UDim2.fromOffset(width - STRIPE - 20, SEN_THICKNESS) })
+	-- 金の飛沫は、払いが伸びきったころに見出しの文字の右から飛ばす
+	local title = entry.title
+	local titleWidth = TextService:GetTextSize(title.Text, title.TextSize, title.Font, Vector2.new(4096, 4096)).X
+	local origin = Vector2.new(STRIPE + 10 + titleWidth + 6, 16)
+	for index, dot in entry.shibuki do
+		local muki = SHIBUKI_MUKI[index]
+		dot.Position = UDim2.fromOffset(origin.X, origin.Y)
+		dot.BackgroundTransparency = 1
+		dot.Visible = true
+		task.delay(HARAI_IN, function()
+			if token ~= entry.token then
+				return
+			end
+			dot.BackgroundTransparency = 0
+			seiatsuTween(entry, dot, SHIBUKI_TIME, {
+				Position = UDim2.fromOffset(origin.X + muki.X, origin.Y + muki.Y),
+				BackgroundTransparency = 1,
+			})
+		end)
+	end
+	task.delay(p.SeiatsuTime, function()
+		if token ~= entry.token then
+			return
+		end
+		seiatsuTween(entry, entry.harai, p.Kieru, { BackgroundTransparency = 1 })
+		seiatsuTween(entry, entry.sen, p.Kieru, { BackgroundTransparency = 1 })
+	end)
+	task.delay(p.SeiatsuTime + p.Kieru, function()
+		if token == entry.token then
+			stopKazari(entry, false)
+		end
+	end)
+end
+
+-- 制圧の知らせの枠に、大演出の飾り（作るときは隠す）を足し、金の見出しにする
+local function newSeiatsu(panel: Frame, title: TextLabel, detail: TextLabel): Seiatsu
+	-- 見出しは成果の金（白から金へ移る太字に暗い縁取り）。出し方（大演出か知らせだけか）によらない
+	HudIsho.kinMoji(title, 1.5, HudIsho.Color.Kin)
+	local harai = HudIsho.obi({
+		Name = "Harai",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.fromScale(1, 0.5),
+		Size = UDim2.new(0, 0, 1, -HARAI_INSET),
+		ZIndex = 0,
+		Visible = false,
+		Parent = panel,
+	}, 0, "Left")
+	local sen = HudIsho.kirikomi({
+		Name = "KinSen",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 1, -SEN_BOTTOM),
+		Size = UDim2.fromOffset(0, SEN_THICKNESS),
+		ZIndex = 2,
+		Visible = false,
+		Parent = panel,
+	}, HudIsho.Color.Kin, -1, "Left")
+	local shibuki: { Frame } = {}
+	for index = 1, #SHIBUKI_MUKI do
+		table.insert(
+			shibuki,
+			Ui.create("Frame", {
+				Name = `Shibuki{index}`,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Size = UDim2.fromOffset(SHIBUKI_SIZE, SHIBUKI_SIZE),
+				Rotation = 45,
+				BackgroundColor3 = HudIsho.Color.Kin,
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ZIndex = 3,
+				Visible = false,
+				Parent = panel,
+			})
+		)
+	end
+	return {
+		panel = panel,
+		title = title,
+		detail = detail,
+		names = {},
+		harai = harai,
+		sen = sen,
+		shibuki = shibuki,
+		tweens = {},
+		token = 0,
+	}
+end
+
+-- 味方軍が拠点 name を制圧した。出している制圧の知らせがあればまとめ、無ければ新しく出す。大演出を出せるときだけ飾りを添える
+local function showSeiatsu(name: string)
+	local entry = seiatsu
+	if entry then
+		if not table.find(entry.names, name) then
+			table.insert(entry.names, name)
+		end
+		-- まとめた知らせは並びの一番上へ上げ、最後の制圧から数えて消す
+		order -= 1
+		entry.panel.LayoutOrder = order
+		local index = table.find(shown, entry.panel)
+		if index then
+			table.remove(shown, index)
+		end
+		table.insert(shown, 1, entry.panel)
+		scheduleFade(entry.panel)
+	else
+		local panel, title, detail = showPanel("", "", Colors.Gun[PLAYER_GUN], false, false)
+		entry = newSeiatsu(panel, title, detail)
+		table.insert(entry.names, name)
+		seiatsu = entry
+	end
+	local current = entry :: Seiatsu
+	local titleText, detailText = DaiEnshutsu.seiatsuTextOf(current.names)
+	current.title.Text = titleText
+	current.detail.Text = detailText
+	local kiki = DaiEnshutsuKanri.isKiki()
+	local katachi = DaiEnshutsuKanri.katachiOf("Seiatsu")
+	if katachi == "Midashi" and not GekihaHyoji.isKeigen() then
+		DaiEnshutsuKanri.hajimeru("Seiatsu", DaiEnshutsu.jikanOf("Seiatsu"))
+		playKazari(current)
+	else
+		stopKazari(current, false)
+	end
+	seiatsuKaisu += 1
+	list:SetAttribute("SeiatsuKaisu", seiatsuKaisu)
+	list:SetAttribute("SaigoSeiatsu", detailText)
+	list:SetAttribute("SaigoSeiatsuKatachi", katachi)
+	list:SetAttribute("SaigoSeiatsuKiki", kiki)
+end
+
+-- 拠点の Configuration の軍を見張り、味方軍が制圧したら知らせを出す。最初に見た軍（出撃で拠点を作ったときと、途中で
+-- 読み込んだとき）は覚えるだけ。拠点の Configuration は決着とロビーへの戻りで消えるので、つないだ接続も一緒に切れる
+local function watchKyoten(kyoten: Instance)
+	local known = kyoten:GetAttribute("Gun")
+	kyoten:GetAttributeChangedSignal("Gun"):Connect(function()
+		local gun = kyoten:GetAttribute("Gun")
+		local scene = Sounds.kyotenSceneFor(known, gun, PLAYER_GUN)
+		known = gun
+		if scene == "Seiatsu" and GekihaHyoji.isActive() then
+			local name = kyoten:GetAttribute("DisplayName")
+			showSeiatsu(if type(name) == "string" and name ~= "" then name else kyoten.Name)
+		end
+	end)
 end
 
 function HikeiNoticeController.start()
@@ -211,6 +484,23 @@ function HikeiNoticeController.start()
 			return
 		end
 		showGundan(notice :: GundanNotice.Notice)
+	end)
+
+	-- 危機か自分の秘計の払いが始まったら、出している制圧の知らせの飾りだけを打ち切る（知らせは残す）
+	DaiEnshutsuKanri.onUchikiri("Seiatsu", function()
+		local entry = seiatsu
+		if entry and entry.harai.Visible then
+			stopKazari(entry, true)
+			seiatsuUchikiriKaisu += 1
+			list:SetAttribute("SeiatsuUchikiriKaisu", seiatsuUchikiriKaisu)
+		end
+	end)
+	task.spawn(function()
+		local kyotenFolder = ReplicatedStorage:WaitForChild(KYOTEN_FOLDER)
+		kyotenFolder.ChildAdded:Connect(watchKyoten)
+		for _, kyoten in kyotenFolder:GetChildren() do
+			watchKyoten(kyoten)
+		end
 	end)
 end
 

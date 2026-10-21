@@ -1,11 +1,16 @@
 --!strict
 -- 戦闘の HUD の大演出の順番（#182 の PM判断 2026-10-21 20:52。本人の資料の A「墨斬り」の演出表を移した仮の決まり）。
--- 大演出（撃破の節目の大見出しと、自分の秘計の枚の払い）は同時に1件にし、危機を祝賀より先にする。Roblox の API は使わない。
--- 判断はクライアントの DaiEnshutsuKanri が持ち、節目は GekihaHyoji、秘計の枚は HUDController が出す。秒数は Config.luau の
--- DaiEnshutsu 節と GekihaEnshutsu 節の FushimeTime にある。
+-- 大演出（撃破の節目の大見出し、自分の秘計の枚の払い、拠点の制圧の知らせの払い）は同時に1件にし、危機を祝賀より先にする。
+-- Roblox の API は使わない。
+-- 判断はクライアントの DaiEnshutsuKanri が持ち、節目は GekihaHyoji、秘計の枚は HUDController、拠点の制圧は
+-- HikeiNoticeController が出す。秒数は Config.luau の DaiEnshutsu 節と GekihaEnshutsu 節の FushimeTime にある。
 --
--- - 順番は、危機（Kiki）・自分の秘計（Hikei）・節目（Fushime）の順。危機は画面に新しい大演出を出さず、今の表示（体力の赤・
---   残り時間の赤・ミニマップ・台詞・秘計の知らせの並び）を隠さないために、ほかの大演出を端に縮める
+-- - 順番は、危機（Kiki）・自分の秘計（Hikei）・拠点の制圧（Seiatsu）・節目（Fushime）の順。自分の入力の手応えを先にし、
+--   戦況の変化を撃破の祝賀より先にする。危機は画面に新しい大演出を出さず、今の表示（体力の赤・残り時間の赤・ミニマップ・
+--   台詞・秘計の知らせの並び）を隠さないために、ほかの大演出を端に縮める
+-- - 拠点の制圧（味方軍が拠点を取った。#182 の PM判断 10/22 朝の、資料の「拠点制圧 1.4 + 0.3 秒」）は、画面の真ん中に出さず、
+--   今ある秘計の知らせの並び（右上、ミニマップの左）に「拠点制圧」の知らせを出し、大演出の間だけ払いと金の線と飛沫を添える。
+--   端に縮めるときは払いを出さず、知らせだけを出す。知らせを出している間の次の制圧は1件にまとめる（seiatsuTextOf）
 -- - 危機は、続く状態（自分の体力が KIKEN_TAIRYOKU 以下、残り時間の危険の赤）と、出来事（味方軍の拠点の孤立・味方部隊の苦戦・
 --   味方の上忍の一時退避・再出撃不可・撤退）の後の KikiTime + Kieru 秒
 -- - 大演出を出すときに、それより上の大演出か危機があれば端に縮める（Hashi。節目の文は連続撃破の札に出し、秘計は使用済みの
@@ -16,7 +21,7 @@ local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local GundanNotice = require("./GundanNotice")
 
-export type Shurui = "Hikei" | "Fushime"
+export type Shurui = "Hikei" | "Seiatsu" | "Fushime"
 export type Katachi = "Midashi" | "Hashi"
 
 export type State = {
@@ -32,7 +37,7 @@ local DaiEnshutsu = {}
 DaiEnshutsu.KIKEN_TAIRYOKU = 0.3
 
 -- 大演出の順番（大きいほど先）
-DaiEnshutsu.YUSEN = { Fushime = 1, Hikei = 2 } :: { [Shurui]: number }
+DaiEnshutsu.YUSEN = { Fushime = 1, Seiatsu = 2, Hikei = 3 } :: { [Shurui]: number }
 
 -- 危機にする上忍の軍団の知らせの種類（一時退避・再出撃不可・撤退。再出撃は危機にしない）
 local KIKI_GUNDAN: { [GundanNotice.Kind]: boolean } = { Taihi = true, Fuka = true, Tettai = true }
@@ -46,6 +51,8 @@ function DaiEnshutsu.jikanOf(shurui: Shurui, kaku: number?): number
 	local p = Config.DaiEnshutsu
 	if shurui == "Hikei" then
 		return p.HikeiTime + p.Kieru
+	elseif shurui == "Seiatsu" then
+		return p.SeiatsuTime + p.Kieru
 	end
 	local times = Config.GekihaEnshutsu.FushimeTime
 	return times[math.clamp(kaku or 1, 1, #times)] + p.Kieru
@@ -124,6 +131,23 @@ end
 -- 大演出 shurui を止める（戦闘の外に出た・配置を替えたなど）
 function DaiEnshutsu.owaru(state: State, shurui: Shurui)
 	state.dashite[shurui] = nil
+end
+
+-- 拠点の制圧の知らせの見出し
+DaiEnshutsu.SEIATSU_TITLE = "拠点制圧"
+-- 添える文に名前を並べる拠点の数（超えた分は「ほか N か所」）
+local SEIATSU_NAMES = 2
+
+-- 拠点の制圧の知らせの見出しと添える文。names は1件にまとめた制圧した拠点の表示名（制圧した順）。2か所からは見出しに
+-- 数を添え、添える文は SEIATSU_NAMES か所まで名前を並べる（知らせの枠の幅に収める）
+function DaiEnshutsu.seiatsuTextOf(names: { string }): (string, string)
+	local count = #names
+	local title = if count >= 2 then `{DaiEnshutsu.SEIATSU_TITLE} ×{count}` else DaiEnshutsu.SEIATSU_TITLE
+	local shown = table.concat(names, "・", 1, math.min(count, SEIATSU_NAMES))
+	if count > SEIATSU_NAMES then
+		shown ..= `ほか{count - SEIATSU_NAMES}か所`
+	end
+	return title, `{shown}を制圧した`
 end
 
 -- 秘計の使用済みの一覧が mae から ima に変わったときに、新しく使った秘計（ima にあって mae に無い ID）。初めて読んだとき
