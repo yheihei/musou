@@ -185,7 +185,7 @@ local function kyotenInputs(): { Hoshin.Kyoten }
 				gun = kyoten.gun,
 				x = center.x,
 				z = center.z,
-				taikyuRate = kyoten.taikyu / Kyoten.maxTaikyu(kyoten.honjin),
+				taikyuRate = kyoten.taikyu / Kyoten.maxTaikyu(kyoten),
 				kogeki = KyotenService.kogekiOf(kyoten.id) > 0,
 				honjin = kyoten.honjin,
 				shubiHeisu = shubiHeisu,

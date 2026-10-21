@@ -1,7 +1,9 @@
 --!strict
 local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
+local Gun = require("./Gun")
 local Haichi = require("./Haichi")
+local Kyoten = require("./Kyoten")
 local LabelSentaku = require("./LabelSentaku")
 local testkit = require("@testkit")
 
@@ -848,29 +850,33 @@ test(
 		expect(koteiStripe <= constantOf(source, "KOTEI_COMPACT_PADDING_X")).toBe(true)
 		expect(stripe >= 2 and koteiStripe >= 2).toBe(true)
 
-		-- 拠点の名札の2行（全部のステージの拠点。耐久は桁の多い上限、孤立あり・なし、拠点 ID を添える確認用も）
+		-- 拠点の名札の2行（全部のステージの拠点。所属は制圧で替わるので両軍、耐久は今の所属の桁の多い上限（伊賀1系の
+		-- 敵軍の拠点は 80・120。#134）、孤立あり・なし、拠点 ID を添える確認用も）
 		local titles: { string } = {}
 		local details: { string } = {}
 		for _, haichi in Haichi.definitions do
 			for _, entry in haichi.kyoten do
-				local maxTaikyu = if entry.honjin then Config.Kyoten.Taikyu.Honjin else Config.Kyoten.Taikyu.Kyoten
-				for _, koritsu in { false, true } do
-					for _, showId in { false, true } do
-						local title, detail = LabelSentaku.kyotenText({
-							id = entry.id,
-							name = entry.name,
-							gun = entry.gun,
-							taikyu = maxTaikyu,
-							maxTaikyu = maxTaikyu,
-							koritsu = koritsu,
-						}, showId)
-						table.insert(titles, title)
-						table.insert(details, detail)
+				for _, gun in Gun.list do
+					local maxTaikyu = Kyoten.new(entry.id, entry.honjin, gun, nil, haichi.stageId).taikyu
+					for _, koritsu in { false, true } do
+						for _, showId in { false, true } do
+							local title, detail = LabelSentaku.kyotenText({
+								id = entry.id,
+								name = entry.name,
+								gun = gun,
+								taikyu = maxTaikyu,
+								maxTaikyu = maxTaikyu,
+								koritsu = koritsu,
+							}, showId)
+							table.insert(titles, title)
+							table.insert(details, detail)
+						end
 					end
 				end
 			end
 		end
 		expect(table.find(details, "味方軍 耐久 30/30 孤立") ~= nil).toBe(true)
+		expect(table.find(details, "敵軍 耐久 120/120 孤立") ~= nil).toBe(true)
 		-- 秘計の地点の名札の2行（役割と、今使える地点の説明）
 		local chitenTitles: { string } = {}
 		local chitenDetails: { string } = {}

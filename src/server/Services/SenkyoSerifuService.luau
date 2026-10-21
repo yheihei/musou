@@ -224,7 +224,7 @@ local function onTaikyuChanging(id: string, before: number, after: number)
 	local henka = kyotenHenka("TaikyuHanbun", kyoten)
 	henka.before = before
 	henka.after = after
-	henka.max = Kyoten.maxTaikyu(kyoten.honjin)
+	henka.max = Kyoten.maxTaikyu(kyoten)
 	handle(henka, true)
 end
 

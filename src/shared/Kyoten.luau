@@ -4,7 +4,9 @@
 -- 耐久の上限・制圧直後の割合・下忍1人ぶんの減り方は Config.luau の Kyoten 節にある。Roblox の API は使わない。
 --
 -- - 耐久は 0 から上限までの数で持つ。時間とともに減らすときのために端数も持つ
--- - 制圧したら所属を相手の軍に変え、耐久を上限 × 制圧直後の割合にする。減らしきって余った分は持ち越さない
+-- - 耐久の上限は今の所属の軍で決まる。出撃したステージと今の軍の上限が Kyoten 節の StageTaikyu にあればその値、無ければ
+--   Taikyu（#134 の PM判断 2026-10-21 19:45。伊賀1系の敵軍の拠点だけ硬くし、味方軍の拠点は Taikyu のまま）
+-- - 制圧したら所属を相手の軍に変え、耐久を制圧した軍の上限 × 制圧直後の割合にする。減らしきって余った分は持ち越さない
 -- - 画面と窓口に出す耐久は端数を切り上げる
 -- - 守備（範囲の中にいるその拠点の軍の部隊）は、兵数が 0 になってから HojuMachi 秒待って、1回に HojuHeisu まで補充する
 --   （#134 の PM判断 2026-10-21 15:52。守備が残る間は足さない。両軍・本陣も同じ）
@@ -31,31 +33,39 @@ export type Kyoten = {
 	gun: Gun.Gun,
 	-- 今の耐久
 	taikyu: number,
+	-- 出撃したステージの ID。耐久の上限を Kyoten 節の StageTaikyu で引く（#134）。無ければ Taikyu
+	stageId: string?,
 }
 
 local Kyoten = {}
 
--- 耐久の上限
-function Kyoten.maxTaikyu(honjin: boolean, params: Params?): number
+-- 拠点の今の耐久の上限。今の所属の軍で決まる（#134 の PM判断 2026-10-21 19:45）。出撃したステージ（stageId）と今の軍の
+-- 上限が Kyoten 節の StageTaikyu にあればその値（伊賀1系の敵軍の拠点）、無ければ Taikyu（両軍で同じ）
+function Kyoten.maxTaikyu(kyoten: Kyoten, params: Params?): number
 	local p = params or Config.Kyoten
-	return if honjin then p.Taikyu.Honjin else p.Taikyu.Kyoten
+	local stageId = kyoten.stageId
+	local stage = if stageId then p.StageTaikyu[stageId] else nil
+	local jogen = (if stage then stage[kyoten.gun] else nil) or p.Taikyu
+	return if kyoten.honjin then jogen.Honjin else jogen.Kyoten
 end
 
--- 制圧した直後の耐久
-function Kyoten.seiatsuTaikyu(honjin: boolean, params: Params?): number
+-- 制圧した直後の耐久。今の所属（制圧した軍）の上限に SeiatsuRate を掛ける
+function Kyoten.seiatsuTaikyu(kyoten: Kyoten, params: Params?): number
 	local p = params or Config.Kyoten
-	return Kyoten.maxTaikyu(honjin, p) * p.SeiatsuRate
+	return Kyoten.maxTaikyu(kyoten, p) * p.SeiatsuRate
 end
 
--- 開始時の拠点。耐久は上限から始まる
-function Kyoten.new(id: string, honjin: boolean, gun: Gun.Gun, params: Params?): Kyoten
-	return { id = id, honjin = honjin, gun = gun, taikyu = Kyoten.maxTaikyu(honjin, params) }
+-- 開始時の拠点。耐久は開始時の軍の上限から始まる。stageId は出撃したステージの ID（耐久の上限を引く。省くと Taikyu）
+function Kyoten.new(id: string, honjin: boolean, gun: Gun.Gun, params: Params?, stageId: string?): Kyoten
+	local kyoten: Kyoten = { id = id, honjin = honjin, gun = gun, taikyu = 0, stageId = stageId }
+	kyoten.taikyu = Kyoten.maxTaikyu(kyoten, params)
+	return kyoten
 end
 
--- 所属を gun に変え、耐久を制圧直後の値にする。kyoten を書き換える
+-- 所属を gun に変え、耐久を制圧直後の値（gun の軍の上限 × SeiatsuRate）にする。kyoten を書き換える
 function Kyoten.seiatsu(kyoten: Kyoten, gun: Gun.Gun, params: Params?)
 	kyoten.gun = gun
-	kyoten.taikyu = Kyoten.seiatsuTaikyu(kyoten.honjin, params)
+	kyoten.taikyu = Kyoten.seiatsuTaikyu(kyoten, params)
 end
 
 -- 耐久を amount 減らす。0 になったら相手の軍に制圧させ、true を返す。kyoten を書き換える。
@@ -72,9 +82,9 @@ function Kyoten.damage(kyoten: Kyoten, amount: number, params: Params?): boolean
 	return true
 end
 
--- 耐久を value にする（0 から上限までに収める）。0 にしたら相手の軍に制圧させ、true を返す。kyoten を書き換える
+-- 耐久を value にする（0 から今の所属の上限までに収める）。0 にしたら相手の軍に制圧させ、true を返す。kyoten を書き換える
 function Kyoten.setTaikyu(kyoten: Kyoten, value: number, params: Params?): boolean
-	local clamped = math.clamp(value, 0, Kyoten.maxTaikyu(kyoten.honjin, params))
+	local clamped = math.clamp(value, 0, Kyoten.maxTaikyu(kyoten, params))
 	if clamped > 0 then
 		kyoten.taikyu = clamped
 		return false

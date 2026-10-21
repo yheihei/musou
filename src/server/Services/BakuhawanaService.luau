@@ -271,7 +271,7 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 			then {
 				gun = kyoten.gun,
 				taikyu = kyoten.taikyu,
-				threshold = Bakuhawana.threshold(Kyoten.maxTaikyu(kyoten.honjin)),
+				threshold = Bakuhawana.threshold(Kyoten.maxTaikyu(kyoten)),
 				active = traps[kyotenId] ~= nil,
 			}
 			else nil,
@@ -316,7 +316,7 @@ local function onTaikyuChanging(kyotenId: string, before: number, after: number)
 	if not trap or not kyoten or kyoten.gun ~= trap.gun then
 		return
 	end
-	if Bakuhawana.crossed(before, after, Kyoten.maxTaikyu(kyoten.honjin)) then
+	if Bakuhawana.crossed(before, after, Kyoten.maxTaikyu(kyoten)) then
 		explode(kyotenId, trap)
 	end
 end

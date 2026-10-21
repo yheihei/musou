@@ -184,7 +184,7 @@ local function kyotenAround(jonin: Jonin.Jonin, butaiList: { HikeiHandan.Butai }
 		hyoroko = HyorokoService.isHyoroko(id),
 		bakuhawana = BakuhawanaService.hasTrap(id),
 		taikyu = kyoten.taikyu,
-		threshold = Bakuhawana.threshold(Kyoten.maxTaikyu(kyoten.honjin)),
+		threshold = Bakuhawana.threshold(Kyoten.maxTaikyu(kyoten)),
 		fukuhei = fukuhei,
 	}
 end

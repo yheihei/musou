@@ -1274,6 +1274,11 @@ local SNAPSHOT = {
 			Kyoten = 30,
 			Honjin = 50,
 		},
+		StageTaikyu = {
+			Iga1 = { Tekigun = { Kyoten = 80, Honjin = 120 } },
+			Iga1Haiboku = { Tekigun = { Kyoten = 80, Honjin = 120 } },
+			Iga1Gundan = { Tekigun = { Kyoten = 80, Honjin = 120 } },
+		},
 		SeiatsuRate = 0.5,
 		GeninGekiha = 1,
 		Shubi = {

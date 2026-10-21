@@ -391,6 +391,8 @@ export type KyotenSection = {
 		Kyoten: number,
 		Honjin: number,
 	},
+	-- ステージと今の所属の軍で替える耐久の上限（#134）。ステージ ID と軍の名前で引き、無ければ Taikyu
+	StageTaikyu: { [string]: { [string]: { Kyoten: number, Honjin: number } } },
 	SeiatsuRate: number,
 	GeninGekiha: number,
 	-- 守備の兵数の上限。通常拠点と本陣で分ける
@@ -2302,11 +2304,23 @@ local Config: Config = {
 
 	-- 拠点の耐久と制圧。範囲の中でその拠点の軍の下忍が倒れると耐久が減り、0 で相手の軍に制圧される。計算は Kyoten.luau にある
 	Kyoten = {
+		-- StageTaikyu に無いステージと軍の耐久の上限（両軍で同じ）
 		Taikyu = {
 			Kyoten = 30, -- 通常拠点の耐久の上限。守備の下忍30体ほどを倒しきると制圧できる
 			Honjin = 50, -- 本陣の耐久の上限
 		},
-		SeiatsuRate = 0.5, -- 制圧した直後の耐久。上限に掛ける割合
+		-- ステージと今の所属の軍で替える耐久の上限（#134 の PM判断 2026-10-21 19:45・本人の通常プレイの後の「耐久力80ぐらい。
+		-- 本陣はもっと多く。敵がサクサク倒せるようになった」）。ステージ ID と軍の名前で引き、無いステージと軍は Taikyu。
+		-- 伊賀1系（伊賀第1ステージと、同じ区画と拠点の試験用の設定）の、今の所属が敵軍の拠点だけを硬くする。
+		-- 味方軍の拠点は Taikyu のまま（味方まで硬くしない）、試験用ステージ（Test）には広げない。
+		-- 上限は今の所属で決まるので、味方軍が制圧した拠点は Taikyu に、敵軍が取り返した拠点はこの値に戻る（制圧した直後は
+		-- その上限 × SeiatsuRate）。本陣は通常拠点の 1.5 倍から試す仮の値
+		StageTaikyu = {
+			Iga1 = { Tekigun = { Kyoten = 80, Honjin = 120 } },
+			Iga1Haiboku = { Tekigun = { Kyoten = 80, Honjin = 120 } },
+			Iga1Gundan = { Tekigun = { Kyoten = 80, Honjin = 120 } },
+		},
+		SeiatsuRate = 0.5, -- 制圧した直後の耐久。制圧した軍の上限に掛ける割合
 		GeninGekiha = 1, -- 範囲の中でその拠点の軍の下忍が1人倒れたときに減る耐久
 		-- 守備の補充（#134 の PM判断 2026-10-21 15:52・本人の補充FB「拠点兵を倒し切ったら、すぐ次の群れと戦える」）。
 		-- 耐久が残る間、守備の兵数が 0 になったら、HojuMachi 秒待って守備の部隊へ1回に HojuHeisu まで足す（守備の上限を超えない）。
@@ -2352,7 +2366,9 @@ local Config: Config = {
 		-- 守備の到着（帰還・増援）・補充と、攻める側がいなくなったときは、次の TickInterval で今までどおり減りが止まる
 		Mushubi = {
 			Enabled = false, -- 既定で使うか。false は A（MushubiGensho）
-			Gensho = 3, -- 加速の間に1秒あたり減る耐久（通常拠点の耐久 30 を 10 秒で減らしきる速さ）
+			-- 加速の間に1秒あたり減る耐久（Kyoten 節の Taikyu の通常拠点の耐久 30 を 10 秒で減らしきる速さ。
+			-- 伊賀1系の敵軍の通常拠点の 80 は約 27 秒）
+			Gensho = 3,
 			Taisho = "Zenbu", -- C を効かせる拠点（Kogeki の Taisho と同じ。窓口で SetMushubiKasoku on 3 Kyoten）
 		},
 		-- B と C の組合せ（窓口の SetHojuKumiawase。2026-10-21 09:50 の PM判断の戻せる組合せの試験）で、B と C を効かせる拠点。

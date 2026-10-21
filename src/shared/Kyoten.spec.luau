@@ -3,6 +3,7 @@ local Config = require("./Config")
 local Gun = require("./Gun")
 local Kyoten = require("./Kyoten")
 local Mejirushi = require("./Mejirushi")
+local Stages = require("./Stages")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -10,6 +11,8 @@ local test, expect = testkit.test, testkit.expect
 -- Config.luau の値を調整してもテストが揺れないよう、計算の引数を固定する
 local PARAMS: Kyoten.Params = {
 	Taikyu = { Kyoten = 20, Honjin = 40 },
+	-- 仮のステージ Katai の敵軍の拠点だけ硬くする
+	StageTaikyu = { Katai = { Tekigun = { Kyoten = 50, Honjin = 70 } } },
 	SeiatsuRate = 0.5,
 	GeninGekiha = 1,
 	Shubi = { Kyoten = 10, Honjin = 25 },
@@ -92,6 +95,139 @@ test("制圧させると、所属と耐久が制圧直後の値になる", funct
 	expect(kyoten.gun).toBe("Mikatagun")
 	expect(kyoten.taikyu).toBe(10)
 end)
+
+test(
+	"耐久の上限は今の所属の軍で決まり、ステージと軍の上限が StageTaikyu に無ければ Taikyu（#134）",
+	function()
+		-- Katai の敵軍の拠点は StageTaikyu の上限から始まり、味方軍の拠点は Taikyu のまま
+		local teki = Kyoten.new("Chuo", false, "Tekigun", PARAMS, "Katai")
+		local tekiHonjin = Kyoten.new("TekiHonjin", true, "Tekigun", PARAMS, "Katai")
+		local mikata = Kyoten.new("Nishi", false, "Mikatagun", PARAMS, "Katai")
+		local mikataHonjin = Kyoten.new("MikataHonjin", true, "Mikatagun", PARAMS, "Katai")
+		expect({ teki.taikyu, tekiHonjin.taikyu, mikata.taikyu, mikataHonjin.taikyu }).toEqual({ 50, 70, 20, 40 })
+		expect({
+			Kyoten.maxTaikyu(teki, PARAMS),
+			Kyoten.maxTaikyu(tekiHonjin, PARAMS),
+			Kyoten.maxTaikyu(mikata, PARAMS),
+			Kyoten.maxTaikyu(mikataHonjin, PARAMS),
+		}).toEqual({ 50, 70, 20, 40 })
+		expect(teki.stageId).toBe("Katai")
+		-- StageTaikyu に無いステージと、ステージの無い拠点は、両軍とも Taikyu
+		expect(Kyoten.new("Chuo", false, "Tekigun", PARAMS, "Futsu").taikyu).toBe(20)
+		expect(Kyoten.new("TekiHonjin", true, "Tekigun", PARAMS, "Futsu").taikyu).toBe(40)
+		expect(Kyoten.new("TekiHonjin", true, "Tekigun", PARAMS).taikyu).toBe(40)
+	end
+)
+
+test(
+	"制圧した直後の耐久は制圧した軍の上限の半分で、上限も今の所属に替わる（#134）",
+	function()
+		local kyoten = Kyoten.new("Chuo", false, "Tekigun", PARAMS, "Katai")
+		-- 味方軍が制圧すると、味方軍の上限 20 の半分
+		expect(Kyoten.damage(kyoten, 50, PARAMS)).toBe(true)
+		expect({ kyoten.gun, kyoten.taikyu, Kyoten.maxTaikyu(kyoten, PARAMS) }).toEqual({ "Mikatagun", 10, 20 })
+		-- 敵軍が取り返すと、敵軍の上限 50 の半分
+		expect(Kyoten.damage(kyoten, 10, PARAMS)).toBe(true)
+		expect({ kyoten.gun, kyoten.taikyu, Kyoten.maxTaikyu(kyoten, PARAMS) }).toEqual({ "Tekigun", 25, 50 })
+		-- 窓口の制圧（seiatsu）と耐久の書き換えで 0 にしたときも同じ
+		Kyoten.seiatsu(kyoten, "Mikatagun", PARAMS)
+		expect({ kyoten.gun, kyoten.taikyu }).toEqual({ "Mikatagun", 10 })
+		expect(Kyoten.setTaikyu(kyoten, 0, PARAMS)).toBe(true)
+		expect({ kyoten.gun, kyoten.taikyu }).toEqual({ "Tekigun", 25 })
+		-- 本陣
+		local honjin = Kyoten.new("TekiHonjin", true, "Tekigun", PARAMS, "Katai")
+		expect(Kyoten.damage(honjin, 70, PARAMS)).toBe(true)
+		expect({ honjin.gun, honjin.taikyu }).toEqual({ "Mikatagun", 20 })
+		Kyoten.seiatsu(honjin, "Tekigun", PARAMS)
+		expect({ honjin.gun, honjin.taikyu }).toEqual({ "Tekigun", 35 })
+	end
+)
+
+test("耐久の書き換えは今の所属の上限までに収める（#134）", function()
+	local kyoten = Kyoten.new("Chuo", false, "Tekigun", PARAMS, "Katai")
+	Kyoten.damage(kyoten, 30, PARAMS)
+	expect(Kyoten.setTaikyu(kyoten, 99, PARAMS)).toBe(false)
+	expect(kyoten.taikyu).toBe(50)
+	Kyoten.seiatsu(kyoten, "Mikatagun", PARAMS)
+	expect(Kyoten.setTaikyu(kyoten, 99, PARAMS)).toBe(false)
+	expect(kyoten.taikyu).toBe(20)
+end)
+
+test(
+	"伊賀1系の敵軍の拠点は耐久の上限が通常 80・本陣 120、味方軍の拠点は 30・50 のまま（#134 の PM判断 10/21 19:45）",
+	function()
+		for _, stageId in { "Iga1", "Iga1Gundan", "Iga1Haiboku" } do
+			expect(Kyoten.new("Gakeshita", false, "Tekigun", nil, stageId).taikyu).toBe(80)
+			expect(Kyoten.new("FumaHonjin", true, "Tekigun", nil, stageId).taikyu).toBe(120)
+			expect(Kyoten.new("Monzen", false, "Mikatagun", nil, stageId).taikyu).toBe(30)
+			expect(Kyoten.new("IgaHonjin", true, "Mikatagun", nil, stageId).taikyu).toBe(50)
+		end
+		-- 試験用ステージ（Test）とステージの無い拠点は、両軍とも 30・50 のまま
+		for _, gun in Gun.list do
+			expect(Kyoten.new("Chuo", false, gun, nil, "Test").taikyu).toBe(30)
+			expect(Kyoten.new("TekiHonjin", true, gun, nil, "Test").taikyu).toBe(50)
+			expect(Kyoten.new("Chuo", false, gun).taikyu).toBe(30)
+			expect(Kyoten.new("TekiHonjin", true, gun).taikyu).toBe(50)
+		end
+	end
+)
+
+test(
+	"伊賀1の制圧の行き来で、上限と制圧した直後の耐久は今の所属で決まる（味方軍 15・25、敵軍 40・60）",
+	function()
+		local function jotai(kyoten: Kyoten.Kyoten): { any }
+			return { kyoten.gun, kyoten.taikyu, Kyoten.maxTaikyu(kyoten) }
+		end
+		-- 敵軍の通常拠点を味方軍が取ると 15/30、敵軍が取り返すと 40/80
+		local gakeshita = Kyoten.new("Gakeshita", false, "Tekigun", nil, "Iga1")
+		expect(Kyoten.damage(gakeshita, Kyoten.gekihaDamage(79))).toBe(false)
+		expect(jotai(gakeshita)).toEqual({ "Tekigun", 1, 80 })
+		expect(Kyoten.damage(gakeshita, Kyoten.gekihaDamage(1))).toBe(true)
+		expect(jotai(gakeshita)).toEqual({ "Mikatagun", 15, 30 })
+		expect(Kyoten.damage(gakeshita, 15)).toBe(true)
+		expect(jotai(gakeshita)).toEqual({ "Tekigun", 40, 80 })
+		-- 味方軍の通常拠点を敵軍が取ると 40/80、味方軍が取り返すと 15/30（味方軍の拠点が 80 にならない）
+		local monzen = Kyoten.new("Monzen", false, "Mikatagun", nil, "Iga1")
+		expect(jotai(monzen)).toEqual({ "Mikatagun", 30, 30 })
+		expect(Kyoten.damage(monzen, 30)).toBe(true)
+		expect(jotai(monzen)).toEqual({ "Tekigun", 40, 80 })
+		Kyoten.seiatsu(monzen, "Mikatagun")
+		expect(jotai(monzen)).toEqual({ "Mikatagun", 15, 30 })
+		-- 本陣は味方軍が取ると 25/50、敵軍が取ると 60/120
+		local fuma = Kyoten.new("FumaHonjin", true, "Tekigun", nil, "Iga1")
+		expect(Kyoten.damage(fuma, 120)).toBe(true)
+		expect(jotai(fuma)).toEqual({ "Mikatagun", 25, 50 })
+		local iga = Kyoten.new("IgaHonjin", true, "Mikatagun", nil, "Iga1")
+		expect(Kyoten.damage(iga, 50)).toBe(true)
+		expect(jotai(iga)).toEqual({ "Tekigun", 60, 120 })
+		-- 窓口の書き換え（SetKyotenTaikyu）の上限も今の所属の上限
+		Kyoten.setTaikyu(gakeshita, 999)
+		expect(gakeshita.taikyu).toBe(80)
+		Kyoten.setTaikyu(monzen, 999)
+		expect(monzen.taikyu).toBe(30)
+	end
+)
+
+test(
+	"StageTaikyu は伊賀1系の3つのステージ（区画 Iga1）の敵軍だけで、両軍で同じ上限は 30・50 のまま",
+	function()
+		local stageIds = {}
+		for stageId, gunTaikyu in Config.Kyoten.StageTaikyu do
+			table.insert(stageIds, stageId)
+			local stage = Stages.get(stageId)
+			expect(stage ~= nil and stage.kukaku).toBe("Iga1")
+			for gun, jogen in gunTaikyu do
+				expect(gun).toBe("Tekigun")
+				expect(jogen).toEqual({ Kyoten = 80, Honjin = 120 })
+			end
+		end
+		table.sort(stageIds)
+		expect(stageIds).toEqual({ "Iga1", "Iga1Gundan", "Iga1Haiboku" })
+		expect(Config.Kyoten.StageTaikyu.Test).toBe(nil)
+		-- 両軍で同じ上限（味方軍の拠点と、ほかのステージ）は 30・50 のまま
+		expect(Config.Kyoten.Taikyu).toEqual({ Kyoten = 30, Honjin = 50 })
+	end
+)
 
 test("画面に出す耐久は端数を切り上げ、0 は制圧した瞬間だけ", function()
 	expect(Kyoten.displayTaikyu(20)).toBe(20)

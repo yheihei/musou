@@ -5,6 +5,9 @@
 --
 -- - 出撃（StageService.started）で、配置の拠点を開始時の軍と耐久の上限で作る。配置の構成が無いステージでは作らない。
 --   決着（StageService.finished）とロビーのフェーズへの戻りで片付ける
+-- - 耐久の上限は、出撃したステージと拠点の今の所属の軍で決まる（Kyoten.maxTaikyu。伊賀1系の敵軍の拠点は Kyoten 節の
+--   StageTaikyu、ほかは Taikyu。#134 の PM判断 2026-10-21 19:45）。初めの耐久・制圧した直後の耐久・窓口で書き換える耐久の
+--   上限・複製する耐久の上限・救援が要るかの割合は、どれも今の所属の上限で数える
 -- - 拠点の範囲は拠点の目印のパーツの中心・向き・大きさで、水平だけを見る
 -- - 耐久を減らすのは、戦闘のフェーズの間に、範囲の中でその拠点の軍の下忍が倒れたとき。
 --   部隊の兵数の減少（交戦や、実体化圏の下忍の個体の撃破など。ButaiService.heisuLost）で減らす。
@@ -17,7 +20,8 @@
 -- - 実体化圏の下忍の個体は、撃破で部隊の兵数を減らす（GeninKotaiService）ので、撃破（EnemyService.gekiha）では数えない。
 --   部隊に属さない窓口で出した下忍（SpawnEnemy・SpawnEnemies）の撃破だけ、gekiha で数える
 -- - 守備の部隊は、拠点の軍の部隊のうち範囲の中にいるもの。配置の部隊は方針（HoshinService）に沿って拠点を出入りする
--- - 耐久が 0 になったら相手の軍が制圧する。範囲の中にいた元の軍の部隊は敗走して消え、耐久は制圧直後の値になる。
+-- - 耐久が 0 になったら相手の軍が制圧する。範囲の中にいた元の軍の部隊は敗走して消え、耐久は制圧直後の値
+--   （制圧した軍の上限 × Kyoten 節の SeiatsuRate）になる。
 --   制圧は拠点の陥落の出来事として、拠点の中心で、制圧した軍が得をする形で士気に知らせる（ShikiService.notify）
 -- - 戦闘のフェーズの間、守備の兵数が 0 になったら、Config.luau の Kyoten 節の HojuMachi 秒待って、1回に HojuHeisu まで補充する
 --   （#134 の PM判断 2026-10-21 15:52。拠点兵を倒し切ったら、すぐ次の群れと戦える。守備が残る間は足さない。交戦の様子・
@@ -47,7 +51,7 @@
 -- - 潜んでいる伏兵部隊（Butai.fukuhei）は、守備にも攻める軍にも数えず、制圧のときも敗走させない
 -- - 拠点を作り終えたら loaded で知らせる（HeitansenService が兵站線を求め始める）
 -- - 拠点ごとに ReplicatedStorage.Kyoten の下へ拠点 ID の名前で Configuration を置き、Attribute で
---   軍（Gun）・耐久（Taikyu）・耐久の上限（MaxTaikyu）・本陣か（Honjin）・
+--   軍（Gun）・耐久（Taikyu）・今の所属の耐久の上限（MaxTaikyu）・本陣か（Honjin）・
 --   中心（Position。Vector2 の X と Y にワールドの X と Z）・範囲の大きさ（Size。Vector2 の X と Y に大きさの X と Z）・
 --   範囲の向き（Yaw。北から時計回りの度）・目印の下の面の高さ（Bottom）・名札に出す名前（DisplayName。Haichi.luau の name、
 --   無ければ拠点 ID）・孤立しているか（Koritsu）・孤立しない拠点か（NeverIsolated）をクライアントへ複製する
@@ -255,7 +259,7 @@ local function labelOf(entry: Entry): string
 	local state = entry.state
 	local koritsu = koritsuOf(state.id)
 	local suffix = if koritsu then " 孤立" else ""
-	return `{entry.name or state.id} {Kyoten.displayTaikyu(state.taikyu)}/{Kyoten.maxTaikyu(state.honjin)}{suffix}`
+	return `{entry.name or state.id} {Kyoten.displayTaikyu(state.taikyu)}/{Kyoten.maxTaikyu(state)}{suffix}`
 end
 
 -- 拠点の範囲に軍の色の板を敷く。名前と耐久の名札は、クライアント（LabelSentakuController）が選んで出す
@@ -299,7 +303,7 @@ local function publish(entry: Entry)
 	local center = entry.cframe.Position
 	config:SetAttribute("Gun", state.gun)
 	config:SetAttribute("Taikyu", state.taikyu)
-	config:SetAttribute("MaxTaikyu", Kyoten.maxTaikyu(state.honjin))
+	config:SetAttribute("MaxTaikyu", Kyoten.maxTaikyu(state))
 	config:SetAttribute("Honjin", state.honjin)
 	config:SetAttribute("Position", Vector2.new(center.X, center.Z))
 	config:SetAttribute("Size", Vector2.new(entry.size.X, entry.size.Z))
@@ -516,7 +520,7 @@ local function needsKyuen(entry: Entry): boolean
 	local state = entry.state
 	return Hoshin.needsKyuen({
 		gun = state.gun,
-		taikyuRate = state.taikyu / Kyoten.maxTaikyu(state.honjin),
+		taikyuRate = state.taikyu / Kyoten.maxTaikyu(state),
 		kogeki = kogekiCountOf(entry) > 0,
 	}, state.gun)
 end
@@ -755,13 +759,13 @@ function KyotenService.damage(id: string, amount: number, riyu: GenshoRiyu?): bo
 	return captured
 end
 
--- 耐久を value にする（0 から上限までに収める）。0 にしたら相手の軍に制圧させ、true を返す。拠点が無ければ false
+-- 耐久を value にする（0 から今の所属の上限までに収める）。0 にしたら相手の軍に制圧させ、true を返す。拠点が無ければ false
 function KyotenService.setTaikyu(id: string, value: number): boolean
 	local entry = find(id)
 	if not entry then
 		return false
 	end
-	beforeChange(entry, math.clamp(value, 0, Kyoten.maxTaikyu(entry.state.honjin)))
+	beforeChange(entry, math.clamp(value, 0, Kyoten.maxTaikyu(entry.state)))
 	local previous = entry.state.gun
 	local captured = Kyoten.setTaikyu(entry.state, value)
 	afterChange(entry, previous, captured)
@@ -985,7 +989,7 @@ local function onStarted(info: StageService.StartInfo)
 	end
 	for _, kyoten in loaded.kyoten do
 		local entry: Entry = {
-			state = Kyoten.new(kyoten.id, kyoten.honjin, kyoten.gun),
+			state = Kyoten.new(kyoten.id, kyoten.honjin, kyoten.gun, nil, info.stageId),
 			cframe = kyoten.cframe,
 			size = kyoten.size,
 			name = names[kyoten.id],
@@ -1065,7 +1069,7 @@ local function describe(entry: Entry): { [string]: any }
 		gun = state.gun,
 		taikyu = Kyoten.displayTaikyu(state.taikyu),
 		taikyuExact = round(state.taikyu),
-		maxTaikyu = Kyoten.maxTaikyu(state.honjin),
+		maxTaikyu = Kyoten.maxTaikyu(state),
 		center = { round(center.X), round(center.Z) },
 		size = { round(entry.size.X), round(entry.size.Z) },
 		shubi = KyotenService.shubiOf(state.id),
@@ -1139,8 +1143,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpKyoten",
 		"",
-		"拠点の一覧（軍・耐久・範囲・守備の部隊・次の補充までの秒 hojuIn（A は守備が 0 で孤立していない間だけ）と今の補充の種類"
-			.. " hojuKind（A か B）・今の守備のいない"
+		"拠点の一覧（軍・耐久・今の所属の耐久の上限 maxTaikyu・範囲・守備の部隊・次の補充までの秒 hojuIn（A は守備が 0 で"
+			.. "孤立していない間だけ）と今の補充の種類 hojuKind（A か B）・今の守備のいない"
 			.. "減りの種類 mushubiKind（A か C。減っていなければ無い）・救援が要るか）を JSON で返す",
 		function()
 			local result = {}
@@ -1153,7 +1157,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetKyotenTaikyu",
 		"<拠点 ID> <耐久>",
-		"拠点の耐久を書き換える。0 にすると相手の軍が制圧する（確認用）",
+		"拠点の耐久を書き換える（0 から今の所属の耐久の上限までに収める。上限は Config.luau の Kyoten 節の StageTaikyu か"
+			.. " Taikyu）。0 にすると相手の軍が制圧する（確認用）",
 		function(id, value)
 			if type(id) ~= "string" or not find(id) then
 				return `拠点 {tostring(id)} が出撃したステージに無い（出撃してから使う）`
@@ -1169,7 +1174,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetKyotenGun",
 		"<拠点 ID> <Mikatagun|Tekigun>",
-		"拠点をその軍に制圧させる。範囲の中の元の軍の部隊は敗走して消える（確認用）",
+		"拠点をその軍に制圧させる。範囲の中の元の軍の部隊は敗走して消え、耐久は制圧した軍の上限の半分になる（確認用）",
 		function(id, gun)
 			if type(id) ~= "string" or not find(id) then
 				return `拠点 {tostring(id)} が出撃したステージに無い（出撃してから使う）`
