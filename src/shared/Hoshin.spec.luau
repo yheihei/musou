@@ -59,14 +59,34 @@ local function fromHaichi(
 	return kyotenList, tsunagariList
 end
 
--- 試験用ステージの配置（Haichi.luau の Test）の拠点とつながり
+-- 試験用ステージの配置（Haichi.luau の Test）の拠点とつながり。つながりには目印の道の経由点も渡す（HoshinService と同じ）
 local function shiken(): ({ Hoshin.Kyoten }, { Hoshin.Tsunagari })
 	local mejirushi = (Haichi.get("Test") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi
 	local ichi = {}
 	for id, item in mejirushi.kyoten do
 		ichi[id] = { x = item.x, z = item.z }
 	end
-	return fromHaichi("Test", ichi)
+	local kyotenList, tsunagariList = fromHaichi("Test", ichi)
+	for _, tsunagari in tsunagariList do
+		for _, michi in mejirushi.tsunagari do
+			if Haichi.pairKey(michi.kyotenA, michi.kyotenB) == Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB) then
+				local keiyuten = {}
+				for _, point in michi.keiyuten do
+					table.insert(keiyuten, { x = point.x, z = point.z })
+				end
+				-- 経由点は kyotenA から kyotenB の順に並べる
+				if michi.kyotenA ~= tsunagari.kyotenA then
+					local reversed = {}
+					for index = #keiyuten, 1, -1 do
+						table.insert(reversed, keiyuten[index])
+					end
+					keiyuten = reversed
+				end
+				tsunagari.keiyuten = keiyuten
+			end
+		end
+	end
+	return kyotenList, tsunagariList
 end
 
 -- 伊賀第1ステージの仮版（Haichi.luau の Iga1）の拠点とつながり。位置と道のりは配置図（docs/map/iga-1.md の仮版）の値
@@ -392,7 +412,7 @@ test("救援の部隊は、向かう拠点が無ければ担当の拠点にと�
 end)
 
 test(
-	"最後に着いた拠点が分からなければ、位置に一番近い拠点へ向かってから測る",
+	"最後に着いた拠点が分からなければ、今いる道の両端から測る（近い東の中心へ寄らずに、道に沿って中央へ向かう）",
 	function()
 		local kyotenList, tsunagariList = shiken()
 		local item = butai("Koryaku", "Tekigun", "Chuo")
@@ -400,9 +420,10 @@ test(
 		item.atKyoten = false
 		item.position = { x = 210, z = -50 }
 		local decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
-		-- 一番近い東へ戻ってから中央を通り、一番近い西を目指す
+		-- 中央と東の間の道の上。東の中心へ戻らず（#113 の PM判断 2026-10-21 21:35 の前は東へ戻っていた）、道に沿って中央を通り、
+		-- 一番近い西を目指す
 		expect(decision.kyoten).toBe("Nishi")
-		expect(decision.next).toBe("Higashi")
+		expect(decision.next).toBe("Chuo")
 	end
 )
 
@@ -1545,7 +1566,8 @@ local function butaiData(kyotenList: { Hoshin.Kyoten }, gun: any, kyotenId: stri
 	}
 end
 
--- 攻略の部隊を seconds 秒動かし、判断と、0.5 秒ごとの位置と、最後に着いた拠点の移り変わりを返す
+-- 攻略の部隊を seconds 秒動かし、判断と、0.5 秒ごとの位置と、最後に着いた拠点の移り変わりを返す。
+-- 最後に着いた拠点の無い部隊（拠点の外に置いた伏兵部隊）は、HoshinService と同じく担当の拠点から来たものとして判断に渡す
 local function simulate(
 	kyotenList: { Hoshin.Kyoten },
 	tsunagariList: { Hoshin.Tsunagari },
@@ -1572,16 +1594,17 @@ local function simulate(
 			last = data.kyoten
 			table.insert(arrived, data.kyoten :: string)
 		end
-		local here = if data.kyoten then find(kyotenList, data.kyoten) else nil
+		local kitenKyoten = data.kyoten or tanto
+		local here = find(kyotenList, kitenKyoten)
 		local decision = Hoshin.decide({
 			id = data.id,
 			gun = data.gun,
 			position = { x = data.position.x, z = data.position.z },
 			hoshin = "Koryaku",
 			tanto = tanto,
-			kyoten = data.kyoten,
+			kyoten = kitenKyoten,
 			mokutekiKyoten = data.mokutekiKyoten,
-			atKyoten = here ~= nil and inside(here, data.position),
+			atKyoten = inside(here, data.position),
 			heisu = data.heisu,
 			prevKyoten = prev,
 			previous = previous,
@@ -1759,6 +1782,168 @@ test(
 		-- 東から離れ続ける（東と中央の間を行き来しない）
 		for index = 2, #track do
 			expect(gap(track[index], higashi) >= gap(track[index - 1], higashi) - 1e-6).toBe(true)
+		end
+	end
+)
+
+-- 拠点の外で戦い終えた伏兵部隊の道筋（#113 の PM判断 2026-10-21 21:35）。10/21 の Studio の報告と同じ、試験用ステージの
+-- 西と中央の間の道の上（西の中心から 103、中央の中心から 125）で戦い終えた味方軍の伏兵部隊。最後に着いた拠点は無く、
+-- 担当の拠点は西（HoshinService が担当の拠点から来たものとして判断に渡す）
+
+local FUKUHEI_ICHI: Hoshin.Point = { x = -120, z = 34 }
+
+-- 戦い終えた伏兵部隊のデータ（最後に着いた拠点なし）
+local function fukuheiData(): Butai.Butai
+	return {
+		id = "Fukuhei1",
+		gun = "Mikatagun",
+		position = { x = FUKUHEI_ICHI.x, z = FUKUHEI_ICHI.z },
+		heisu = 13,
+		shiki = 50,
+		shikiHosei = 0,
+		mokutekichi = nil,
+		keiyuten = {},
+		kyoten = nil,
+		mokutekiKyoten = nil,
+	}
+end
+
+-- 戦い終えた伏兵部隊の判断の入力（HoshinService と同じく、最後に着いた拠点の代わりに担当の拠点の西を渡す）
+local function fukuheiButai(heisu: number): Hoshin.Butai
+	return {
+		id = "Fukuhei1",
+		gun = "Mikatagun",
+		position = { x = FUKUHEI_ICHI.x, z = FUKUHEI_ICHI.z },
+		hoshin = "Koryaku",
+		tanto = "Nishi",
+		kyoten = "Nishi",
+		mokutekiKyoten = nil,
+		atKyoten = false,
+		heisu = heisu,
+	}
+end
+
+test(
+	"伏兵（#113）: 西 103・中央 125 の道の上で戦い終えた伏兵部隊は、西の中心へ戻らず、道に沿って中央を攻めに行く",
+	function()
+		local kyotenList, tsunagariList = shiken()
+		local nishi, chuo = find(kyotenList, "Nishi"), find(kyotenList, "Chuo")
+		expect(math.round(gap(FUKUHEI_ICHI, nishi))).toBe(103)
+		expect(math.round(gap(FUKUHEI_ICHI, chuo))).toBe(125)
+		-- 今いる道は西と中央の間で、両端まで道に沿って 104.5 と 125.9（道へ出る 1.2 を含む）
+		local kiten = Hoshin.kitenOf(fukuheiButai(13), kyotenList, tsunagariList)
+		expect(kiten.michi).toBe("Nishi-Chuo")
+		expect(math.abs(kiten.kiten.Nishi - 104.5) < 0.1).toBe(true)
+		expect(math.abs(kiten.kiten.Chuo - 125.9) < 0.1).toBe(true)
+		local data = fukuheiData()
+		local decisions, track, arrived = simulate(kyotenList, tsunagariList, shikenMichi(), data, "Nishi", nil, 14)
+		-- 最初の判断から、中央へまっすぐ向かう（前は西を次に向かう拠点にして、西の中心をまわっていた）
+		expect(decisions[1]).toEqual({
+			kind = "Kyoten",
+			kyoten = "Chuo",
+			next = "Chuo",
+			butai = nil,
+			position = nil,
+			riyu = "Koryaku",
+		})
+		for _, decision in decisions do
+			expect(decision.kyoten).toBe("Chuo")
+		end
+		-- 西から離れ続け、125 を 12 の速さで約 10.4 秒で着く（西の中心をまわると 103 + 228 で約 28 秒）
+		for index = 2, #track do
+			expect(gap(track[index], nishi) >= gap(track[index - 1], nishi) - 1e-6).toBe(true)
+		end
+		local tsuita = nil
+		for index, point in track do
+			if gap(point, chuo) < 1e-6 then
+				tsuita = index
+				break
+			end
+		end
+		expect(tsuita ~= nil and tsuita <= 21).toBe(true)
+		expect(arrived).toEqual({ "Chuo" })
+	end
+)
+
+test(
+	"伏兵（#113）: 西を通る道筋が要るときと、孤立から帰るときは、今までどおり西へ向かう",
+	function()
+		-- 中央と東を取り、中央と敵軍の本陣の間を塞いだ。残る敵軍の本陣へは西からの道しか無いので、西を通る
+		local kyotenList, tsunagariList = shiken()
+		setGun(kyotenList, "Chuo", "Mikatagun")
+		setGun(kyotenList, "Higashi", "Mikatagun")
+		block(tsunagariList, "Chuo", "TekiHonjin", "Mikatagun")
+		local route = Hoshin.decide(fukuheiButai(13), kyotenList, tsunagariList, {}, PARAMS)
+		expect(route.kyoten).toBe("TekiHonjin")
+		expect(route.next).toBe("Nishi")
+		expect(route.riyu).toBe("Koryaku")
+		-- 味方軍の本陣と西の間を塞がれ、西が孤立した。中央の守備（30）より兵数（13）が少なければ、西へ下がって待つ（帰還）
+		local koritsu, koritsuTsunagari = shiken()
+		find(koritsu, "Chuo").shubiHeisu = 30
+		block(koritsuTsunagari, "MikataHonjin", "Nishi", "Mikatagun")
+		local kikan = Hoshin.decide(fukuheiButai(13), koritsu, koritsuTsunagari, {}, PARAMS)
+		expect(kikan).toEqual({
+			kind = "Kyoten",
+			kyoten = "Nishi",
+			next = "Nishi",
+			butai = nil,
+			position = nil,
+			riyu = "Kikan",
+		})
+		-- 兵数が足りれば、つなぎ直す中央へ道に沿ってまっすぐ向かう（西の中心をまわらない）
+		local saisetsuzoku = Hoshin.decide(fukuheiButai(40), koritsu, koritsuTsunagari, {}, PARAMS)
+		expect(saisetsuzoku.kyoten).toBe("Chuo")
+		expect(saisetsuzoku.next).toBe("Chuo")
+		expect(saisetsuzoku.riyu).toBe("Saisetsuzoku")
+		-- 今いる道（西と中央の間）を塞がれたら、塞がれた道の先の中央を測り始めに入れず、西へ戻って西からの道で敵軍の本陣を目指す
+		local fusagi, fusagiTsunagari = shiken()
+		block(fusagiTsunagari, "Nishi", "Chuo", "Mikatagun")
+		local kiten = Hoshin.kitenOf(fukuheiButai(13), fusagi, fusagiTsunagari)
+		expect(kiten.michi).toBe("Nishi-Chuo")
+		expect(kiten.kiten.Chuo).toBe(nil)
+		local modoru = Hoshin.decide(fukuheiButai(13), fusagi, fusagiTsunagari, {}, PARAMS)
+		expect(modoru.kyoten).toBe("TekiHonjin")
+		expect(modoru.next).toBe("Nishi")
+	end
+)
+
+test(
+	"伏兵（#113）: 中央を取って東へ向かう途中で中央と東の間を塞がれたら、塞いでいる間は行き先が往復せず、解いたら東へ進み直す",
+	function()
+		local kyotenList, tsunagariList = shiken()
+		local michi = shikenMichi()
+		local higashi = find(kyotenList, "Higashi")
+		local data = fukuheiData()
+		-- 中央へ着いて攻める
+		simulate(kyotenList, tsunagariList, michi, data, "Nishi", nil, 14)
+		expect(data.kyoten).toBe("Chuo")
+		-- 中央を取ると、東へ向かう（10 秒で中央から 120 進む）
+		setGun(kyotenList, "Chuo", "Mikatagun")
+		local toHigashi = simulate(kyotenList, tsunagariList, michi, data, "Nishi", nil, 10)
+		for _, decision in toHigashi do
+			expect(decision.kyoten).toBe("Higashi")
+			expect(decision.next).toBe("Higashi")
+		end
+		-- 中央と東の間を塞ぐ。中央へ引き返して敵軍の本陣を目指し続け、東へ向き直らない（判断 4 回）
+		block(tsunagariList, "Chuo", "Higashi", "Mikatagun")
+		local blocked, blockedTrack = simulate(kyotenList, tsunagariList, michi, data, "Nishi", nil, 8)
+		expect(#blocked).toBe(4)
+		for _, decision in blocked do
+			expect(decision.kyoten).toBe("TekiHonjin")
+			expect(decision.next).toBe("Chuo")
+		end
+		for index = 2, #blockedTrack do
+			expect(gap(blockedTrack[index], higashi) >= gap(blockedTrack[index - 1], higashi) - 1e-6).toBe(true)
+		end
+		-- 塞ぎを解くと、次の判断で東へ進み直す
+		unblock(tsunagariList, "Chuo", "Higashi")
+		local reopened, reopenedTrack = simulate(kyotenList, tsunagariList, michi, data, "Nishi", nil, 6)
+		for _, decision in reopened do
+			expect(decision.kyoten).toBe("Higashi")
+			expect(decision.next).toBe("Higashi")
+		end
+		for index = 2, #reopenedTrack do
+			expect(gap(reopenedTrack[index], higashi) < gap(reopenedTrack[index - 1], higashi)).toBe(true)
 		end
 	end
 )

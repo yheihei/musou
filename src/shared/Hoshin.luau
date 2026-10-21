@@ -12,10 +12,14 @@
 -- - 担当の拠点へたどれない（道が塞がれた、相手の拠点の先にある）ときは、道のりが一番近い自分の軍の拠点へ向かう。
 --   それも無ければその場にとどまる
 -- - 道のりは、部隊の今の位置からつながりに沿って測る。拠点の中にとどまっている部隊はその拠点から、
---   拠点の間を進んでいる部隊（迎え撃っている部隊も）は、最後にいた拠点・向かっている拠点・一番近い拠点のそれぞれへ
---   まっすぐ戻るか進んでから、つながりをたどる
+--   拠点の間を進んでいる部隊（迎え撃っている部隊も）は、今いる道（位置に一番近いつながりの道。両端の拠点の中心と経由点を
+--   結んだ線）の両端の拠点へ道に沿って進むか戻ってから、つながりをたどる。最後にいた拠点と向かっている拠点が今いる道の
+--   両端でなければ、そこへもまっすぐ向かえるものとする（#113 の PM判断 2026-10-21 21:35。道の途中で戦い終えた伏兵部隊が、
+--   道のつながりに要らない味方の拠点の中心へ戻ってから攻めに行かない。要るときは、その拠点を通る道筋になる）。
+--   位置に一番近い道の端が自分の軍の拠点でなければ、その拠点の中か手前にいるものとして、道の端はその拠点だけから測る
 -- - 進んでいる道が落石で塞がれたら、最後にいた拠点へ引き返してから測る（岩を越えて進まない）。引き返している間も、
---   最後にいた拠点との間を塞がれた拠点へは、一番近い拠点でもまっすぐ向かわない（行き先が判断ごとに入れ替わらない）
+--   最後にいた拠点との間を塞がれた拠点へはまっすぐ向かわない。今いる道が塞がれていれば、その道の先の拠点も測り始めに
+--   入れない（行き先が判断ごとに入れ替わらない）
 -- - たどれるのは自分の軍の拠点と、自分の軍が通れるつながり（落石で塞がれたつながりは通らない）。
 --   相手の軍の拠点には入れるが、その先へは進まない（落としてから次を目指す）。中にとどまっている拠点からは、
 --   相手の軍の拠点でも先へ進める
@@ -98,6 +102,8 @@ export type Tsunagari = {
 	length: number?,
 	-- 通れない軍（落石で塞いだ区間は、相手の軍にだけ通れない）
 	blocked: { [Gun.Gun]: boolean }?,
+	-- 道の経由点（kyotenA から kyotenB の順）。省くと両端の拠点の中心をまっすぐ結ぶ。拠点の外の部隊が今いる道を探すのに使う
+	keiyuten: { Point }?,
 }
 
 -- 部隊が待つか動く理由（部隊の Attribute の Riyu。#119）。判断が返すもの
@@ -474,20 +480,67 @@ local function blockedBetween(tsunagariList: { Tsunagari }, a: string, b: string
 	return false
 end
 
--- 部隊の今の位置から、まっすぐ向かえる拠点とそこまでの距離。拠点の中にとどまっていれば、その拠点（start）だけ。
--- 拠点の外なら、最後にいた拠点・向かっている拠点・一番近い拠点。
--- 進んでいる道（最後にいた拠点と向かっている拠点の間）が塞がれたら、最後にいた拠点だけ（引き返す）。
--- 最後にいた拠点との間を塞がれた一番近い拠点も入れない（引き返している途中で、塞がれた道の先へ向き直らない）
+-- 位置が今いる道。tsunagari はそのつながり、toA・toB は道へ出てから道に沿って両端の拠点（kyotenA・kyotenB）の中心へ
+-- 着くまでの道のり、gap は道へ出るまでの距離
+type Michi = { tsunagari: Tsunagari, toA: number, toB: number, gap: number }
+
+-- 位置に一番近い道（両端の拠点の中心と経由点を結んだ線）。道のりは、道へ出る距離と、道に沿った長さ（つながりの道のりに
+-- 合わせて伸び縮みさせる）の和。同じ近さなら一覧の先のつながり。両端の拠点が一覧に無いつながりは見ない。無ければ nil
+local function nearestMichi(byId: { [string]: Kyoten }, tsunagariList: { Tsunagari }, position: Point): Michi?
+	local best: Michi? = nil
+	for _, tsunagari in tsunagariList do
+		local a, b = byId[tsunagari.kyotenA], byId[tsunagari.kyotenB]
+		if not a or not b then
+			continue
+		end
+		local points: { Point } = { { x = a.x, z = a.z } }
+		for _, point in tsunagari.keiyuten or {} do
+			table.insert(points, point)
+		end
+		table.insert(points, { x = b.x, z = b.z })
+		local total = 0
+		local gap, along = math.huge, 0
+		for index = 1, #points - 1 do
+			local from, to = points[index], points[index + 1]
+			local dx, dz = to.x - from.x, to.z - from.z
+			local length = math.sqrt(dx * dx + dz * dz)
+			local t = if length > 0
+				then math.clamp(((position.x - from.x) * dx + (position.z - from.z) * dz) / (length * length), 0, 1)
+				else 0
+			local here = distance(position.x, position.z, from.x + dx * t, from.z + dz * t)
+			if here < gap then
+				gap = here
+				along = total + length * t
+			end
+			total += length
+		end
+		if not best or gap < best.gap then
+			local scale = if total > 0 then (tsunagari.length or distance(a.x, a.z, b.x, b.z)) / total else 0
+			best = { tsunagari = tsunagari, gap = gap, toA = gap + along * scale, toB = gap + (total - along) * scale }
+		end
+	end
+	return best
+end
+
+-- 部隊の今の位置から、まっすぐか道に沿って向かえる拠点とそこまでの道のり。拠点の中にとどまっていれば、その拠点（start）だけ。
+-- 拠点の外なら、今いる道の両端の拠点（道に沿った道のり）と、最後にいた拠点・向かっている拠点（今いる道の両端でなければ
+-- まっすぐの距離）。3つ目の値は今いる道（拠点の中にとどまっていれば nil）。
+-- - 今いる道の端のうち、位置に一番近い拠点が自分の軍の拠点でなければ（相手の拠点の中か手前にいる）、道の端はその拠点だけを
+--   入れる（今までどおり。相手の拠点を落とさずに、道の先の拠点へ抜けない）
+-- - 進んでいる道（最後にいた拠点と向かっている拠点の間）が塞がれたら、最後にいた拠点だけ（引き返す）
+-- - 今いる道が塞がれていれば、その道の端は最後にいた拠点だけを入れ、最後にいた拠点との間を塞がれた拠点も入れない
+--   （岩を越えない。引き返している途中で、塞がれた道の先へ向き直らない）
 local function sourcesOf(
 	butai: Butai,
 	byId: { [string]: Kyoten },
 	kyotenList: { Kyoten },
 	tsunagariList: { Tsunagari }
-): ({ [string]: number }, string?)
+): ({ [string]: number }, string?, Michi?)
 	local kyoten = butai.kyoten
 	if kyoten and byId[kyoten] and butai.atKyoten and not butai.mokutekiKyoten then
-		return { [kyoten] = 0 }, kyoten
+		return { [kyoten] = 0 }, kyoten, nil
 	end
+	local michi = nearestMichi(byId, tsunagariList, butai.position)
 	local mokutekiKyoten = butai.mokutekiKyoten
 	if
 		kyoten
@@ -496,12 +549,13 @@ local function sourcesOf(
 		and blockedBetween(tsunagariList, kyoten, mokutekiKyoten, butai.gun)
 	then
 		local item = byId[kyoten]
-		return { [kyoten] = distance(butai.position.x, butai.position.z, item.x, item.z) }, nil
+		return { [kyoten] = distance(butai.position.x, butai.position.z, item.x, item.z) }, nil, michi
 	end
 	local sources: { [string]: number } = {}
-	local function add(id: string?)
+	-- length を省くとまっすぐの距離。先に入れた道のりは変えない（今いる道の両端は道に沿った道のりのまま）
+	local function add(id: string?, length: number?)
 		local item = if id then byId[id] else nil
-		-- 最後にいた拠点との間を塞がれた拠点（引き返している途中の、塞がれた道の先の一番近い拠点など）へは、まっすぐ向かわない
+		-- 最後にいた拠点との間を塞がれた拠点（引き返している途中の、塞がれた道の先の拠点など）へは、まっすぐ向かわない
 		-- （岩を越えない。引き返した次の判断で塞がれた先へ向き直り、行き先が判断ごとに入れ替わらないように）
 		if
 			item
@@ -512,18 +566,46 @@ local function sourcesOf(
 		then
 			return
 		end
-		if item then
-			sources[item.id] = distance(butai.position.x, butai.position.z, item.x, item.z)
+		if item and sources[item.id] == nil then
+			sources[item.id] = length or distance(butai.position.x, butai.position.z, item.x, item.z)
 		end
+	end
+	if michi then
+		local tsunagari = michi.tsunagari
+		local blocked = tsunagari.blocked ~= nil and tsunagari.blocked[butai.gun] == true
+		local nearest = Hoshin.nearestKyoten(kyotenList, butai.position)
+		local closed = nearest ~= nil
+			and (nearest == tsunagari.kyotenA or nearest == tsunagari.kyotenB)
+			and byId[nearest].gun ~= butai.gun
+		local function addEnd(id: string, length: number)
+			if (not blocked or id == kyoten) and (not closed or id == nearest) then
+				add(id, length)
+			end
+		end
+		addEnd(tsunagari.kyotenA, michi.toA)
+		addEnd(tsunagari.kyotenB, michi.toB)
 	end
 	add(butai.kyoten)
 	add(butai.mokutekiKyoten)
-	add(Hoshin.nearestKyoten(kyotenList, butai.position))
-	return sources, nil
+	return sources, nil, michi
 end
 
--- 部隊の今の位置からの道のり。拠点の中にとどまっていればその拠点から、拠点の外なら、最後にいた拠点・
--- 向かっている拠点・一番近い拠点へまっすぐ向かってから測る。
+-- 部隊の今の位置から測る起点（窓口の確かめ用。#113）。michi は今いる道（つながりの両端の拠点 ID を「-」でつないだもの。
+-- 拠点の中にとどまっていれば nil）、kiten はまっすぐか道に沿って向かえる拠点とそこまでの道のり（判断と同じ）
+function Hoshin.kitenOf(
+	butai: Butai,
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari }
+): { michi: string?, kiten: { [string]: number } }
+	local sources, _, michi = sourcesOf(butai, indexById(kyotenList), kyotenList, tsunagariList)
+	return {
+		michi = if michi then `{michi.tsunagari.kyotenA}-{michi.tsunagari.kyotenB}` else nil,
+		kiten = sources,
+	}
+end
+
+-- 部隊の今の位置からの道のり。拠点の中にとどまっていればその拠点から、拠点の外なら、今いる道の両端の拠点（と、両端で
+-- なければ最後にいた拠点・向かっている拠点）へ向かってから測る（sourcesOf）。
 -- 進んでいる道（最後にいた拠点と向かっている拠点の間）が塞がれたら、最後にいた拠点へ引き返してから測る
 local function reachOf(butai: Butai, kyotenList: { Kyoten }, tsunagariList: { Tsunagari }): { [string]: Reach }
 	local byId = indexById(kyotenList)
@@ -1095,7 +1177,10 @@ local function joninSekaiOf(
 	if modoshi and modoshi.tsukodome then
 		tsunagari = {}
 		for _, item in tsunagariList do
-			table.insert(tsunagari, { kyotenA = item.kyotenA, kyotenB = item.kyotenB, length = item.length })
+			table.insert(
+				tsunagari,
+				{ kyotenA = item.kyotenA, kyotenB = item.kyotenB, length = item.length, keiyuten = item.keiyuten }
+			)
 		end
 	end
 	local seiatsu = if modoshi then modoshi.seiatsu else nil

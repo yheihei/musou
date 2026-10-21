@@ -7,11 +7,13 @@
 --   addHoshin で攻略の方針に1回だけ入れ、配置の部隊と同じ判断（孤立・撤退も含む）で動かす（#113 の PM判断 2026-10-21 19:41）。
 --   潜んでいる間は入れない
 -- - 担当の拠点は、配置で部隊が始まる拠点（伏兵部隊は、奇襲した位置に一番近い自分の軍の拠点。Fukuhei.tantoOf）。
---   最後に着いた拠点の無い部隊（拠点の外に置いた伏兵部隊）は、どこかの拠点に着くまで担当の拠点から来たものとして道のりを測る
+--   最後に着いた拠点の無い部隊（拠点の外に置いた伏兵部隊）は、どこかの拠点に着くまで担当の拠点から来たものとして判断に渡す
 -- - 戦闘のフェーズの間、Config.luau の Hoshin 節の Interval ごとに判断し直す
 -- - 拠点を目指すときは、つながりの経由点をたどって道筋の次の拠点へ向かう（ButaiService.moveToKyoten）。
 --   着いたら判断し直して、その次の拠点へ向かう。道のりは部隊の今の位置から測る（拠点の間を進んでいる部隊は、
---   最後にいた拠点・向かっている拠点・一番近い拠点へまっすぐ向かってから、つながりをたどる）
+--   今いる道の両端の拠点へ道に沿って進むか戻ってから、つながりをたどる。最後にいた拠点・向かっている拠点が今いる道の端で
+--   なければ、そこへもまっすぐ向かえるものとする。#113 の PM判断 2026-10-21 21:35）。今いる道を探すため、つながりの経由点も
+--   判断に渡す。窓口の DumpHoshin の michi・kiten で、今いる道と測り始める拠点までの道のりを見る
 -- - 迎え撃つときは、相手の部隊の今の位置へまっすぐ向かう。判断し直すたびに向かう先を相手の位置に合わせる
 -- - 交戦中と、交戦中の敵の手前で待っている間、部隊は動かない（ButaiService）。目的地だけを決めておく
 -- - 道のりはつながりの経由点を含めた長さで測る。その軍が通れないつながり（落石）は通らない
@@ -222,7 +224,7 @@ local function kyotenInputs(): { Hoshin.Kyoten }
 	return result
 end
 
--- 方針の判断に渡すつながりの一覧。道のりは両端の拠点の中心と経由点をたどった長さ
+-- 方針の判断に渡すつながりの一覧。道のりは両端の拠点の中心と経由点をたどった長さ。経由点も渡す（拠点の外の部隊が今いる道を探す）
 local function tsunagariInputs(): { Hoshin.Tsunagari }
 	local result = {}
 	local loaded = KyotenService.getHaichi()
@@ -237,10 +239,12 @@ local function tsunagariInputs(): { Hoshin.Tsunagari }
 		end
 		local length = 0
 		local previous = Vector2.new(from.x, from.z)
+		local keiyuten: { Hoshin.Point } = {}
 		for _, point in tsunagari.keiyuten do
 			local current = Vector2.new(point.X, point.Z)
 			length += (current - previous).Magnitude
 			previous = current
+			table.insert(keiyuten, { x = point.X, z = point.Z })
 		end
 		length += (Vector2.new(to.x, to.z) - previous).Magnitude
 		table.insert(result, {
@@ -248,6 +252,7 @@ local function tsunagariInputs(): { Hoshin.Tsunagari }
 			kyotenB = tsunagari.kyotenB,
 			length = length,
 			blocked = HeitansenService.blockedOf(tsunagari.kyotenA, tsunagari.kyotenB),
+			keiyuten = keiyuten,
 		})
 	end
 	return result
@@ -604,6 +609,26 @@ local function markTeishi(now: number)
 	end
 end
 
+-- 方針で動かす部隊を判断に渡す形にする（think と窓口の DumpHoshin が使う）。最後に着いた拠点の無い部隊（拠点の外に置いて
+-- 奇襲した伏兵部隊。#113）は、担当の拠点（奇襲した位置に一番近い自分の軍の拠点）から来たものとして渡す（道のりは今いる道の
+-- 両端から測り、担当の拠点へもまっすぐ向かえるものとする）
+local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
+	local kyoten = butai.kyoten or entry.tanto
+	return {
+		id = butai.id,
+		gun = butai.gun,
+		position = butai.position,
+		hoshin = entry.hoshin,
+		tanto = entry.tanto,
+		kyoten = kyoten,
+		mokutekiKyoten = butai.mokutekiKyoten,
+		atKyoten = KyotenService.contains(kyoten, butai.position),
+		heisu = butai.heisu,
+		prevKyoten = prevKyotenOf[butai.id],
+		previous = decisions[butai.id],
+	}
+end
+
 -- 方針で動かす部隊の目的地と、部隊を失った上忍の合流先を決め直す
 local function think()
 	if StageService.getPhase() ~= "Battle" then
@@ -639,22 +664,7 @@ local function think()
 			ButaiService.setRiyu(butai.id, nil)
 			continue
 		end
-		-- 最後に着いた拠点の無い部隊（拠点の外に置いて奇襲した伏兵部隊。#113）は、担当の拠点（奇襲した位置に一番近い自分の軍の
-		-- 拠点）から来たものとして道のりを測る（一番近い拠点か担当の拠点へまっすぐ向かってから、つながりをたどる）
-		local kyoten = butai.kyoten or entry.tanto
-		local decision = Hoshin.decide({
-			id = butai.id,
-			gun = butai.gun,
-			position = butai.position,
-			hoshin = entry.hoshin,
-			tanto = entry.tanto,
-			kyoten = kyoten,
-			mokutekiKyoten = butai.mokutekiKyoten,
-			atKyoten = kyoten ~= nil and KyotenService.contains(kyoten, butai.position),
-			heisu = butai.heisu,
-			prevKyoten = prevKyotenOf[butai.id],
-			previous = decisions[butai.id],
-		}, kyotenList, tsunagariList, tekiList)
+		local decision = Hoshin.decide(butaiInputOf(butai, entry), kyotenList, tsunagariList, tekiList)
 		decisions[butai.id] = decision
 		apply(butai, decision)
 		ButaiService.setRiyu(butai.id, decision.riyu, if decision.kind == "Kyoten" then decision.kyoten else nil)
@@ -813,11 +823,23 @@ end
 local function describe(): { [string]: any }
 	local now = os.clock()
 	local list = {}
+	local kyotenList = kyotenInputs()
+	local tsunagariList = tsunagariInputs()
 	for _, butai in ButaiService.list() do
 		local entry = entries[butai.id]
 		local override = overrides[butai.id]
 		if not entry and not override then
 			continue
+		end
+		-- 今の位置から測る起点（#113。方針で動く部隊だけ）。今いる道と、まっすぐか道に沿って向かえる拠点までの道のり
+		local kiten = if entry then Hoshin.kitenOf(butaiInputOf(butai, entry), kyotenList, tsunagariList) else nil
+		local kitenDorori: { [string]: number }? = nil
+		if kiten then
+			local dorori = {}
+			for id, length in kiten.kiten do
+				dorori[id] = round(length)
+			end
+			kitenDorori = dorori
 		end
 		local decision = decisions[butai.id]
 		local ridatsu = ButaiService.ridatsuRemaining(butai.id)
@@ -868,6 +890,8 @@ local function describe(): { [string]: any }
 				}
 				else nil,
 			override = overrideText,
+			michi = if kiten then kiten.michi else nil,
+			kiten = kitenDorori,
 			-- 合流先と同じ選び方の最後の判断（#181 の再編中断の部隊だけ）
 			gouryu = if gouryu
 				then { kind = gouryu.kind, kyoten = gouryu.kyoten, next = gouryu.next, riyu = gouryu.riyu }
@@ -959,7 +983,8 @@ local function registerDebugCommands()
 		"",
 		"方針で動く部隊ごとの方針・担当の拠点・今いる拠点・向かっている拠点・最後の判断（撤退の続きなら後方を失った攻め先 semesaki）・"
 			.. "差し替えた目的地・位置と、撤退の続きを始めてからの秒数（tettaiByo）・離れた相手（tettaiAite）・行き先へ動いているか"
-			.. "（tettaiIdo。個体がプレイヤーを狙わずに部隊について歩く間）を JSON で返す",
+			.. "（tettaiIdo。個体がプレイヤーを狙わずに部隊について歩く間）・今いる道（michi）と道のりを測り始める拠点までの道のり"
+			.. "（kiten）を JSON で返す",
 		function()
 			return HttpService:JSONEncode(describe())
 		end

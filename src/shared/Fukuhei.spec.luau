@@ -227,12 +227,13 @@ test(
 )
 
 test(
-	"自分の軍の拠点のほうが近ければ、その拠点へ向かってからつながりの道をたどる",
+	"道の途中で戦い終えた伏兵部隊は、自分の軍の拠点のほうが近くても、その拠点の中心へ戻らずに道に沿って相手の拠点へ向かう",
 	function()
+		-- #113 の PM判断 2026-10-21 21:35。今いる道（A と B の間）の両端から測る。前は A へ戻ってから B へ向かっていた
 		local kyotenList, tsunagariList = line(nil)
 		local decision = Hoshin.decide(fukuheiButai(140, "A"), kyotenList, tsunagariList, {}, HOSHIN_PARAMS)
 		expect(decision.kyoten).toBe("B")
-		expect(decision.next).toBe("A")
+		expect(decision.next).toBe("B")
 		expect(decision.riyu).toBe("Koryaku")
 	end
 )
