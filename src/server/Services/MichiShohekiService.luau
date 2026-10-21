@@ -6,7 +6,7 @@
 -- マップ（地形・建物・目印）はプレースで管理する（AGENTS.md・ADR 0006）。これは正式な地形（#37）ができるまでの仮版の一時の
 -- 仕組みで、プレースには何も保存しない。正式な地形ができたら、地形で通れなくしてこの仕組みを外す。
 --
--- - 使うかは、ステージの定義の michiShoheki（Stages.luau。既定は切）と、窓口の SetMichiShoheki の上書き（on・off・default。
+-- - 使うかは、ステージの定義の michiShoheki（Stages.luau。伊賀1系は入、試験用ステージは切）と、窓口の SetMichiShoheki の上書き（on・off・default。
 --   出撃し直しても続き、テストプレイを止めれば消える）で決める
 -- - 出撃（StageService.started）したら、同じ再開の終わりに（HaichiService が落石地点と退避地点を読み終えてから）、
 --   出撃したステージの目印（拠点・つながりの経由点・出撃地点・退避地点・落石地点）から範囲を作り、Workspace.MichiShoheki に

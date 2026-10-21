@@ -79,9 +79,10 @@ local definitions: { [string]: Stage } = {
 		npcs = { "ShikenJonin1", "ShikenJonin2", "ShikenJonin3" },
 		kukaku = "Iga1",
 		eventScenes = {},
-		-- 道の障壁は、試験（#129）で閉じ込めや進軍できない場所が無いと確かめるまで切（窓口の SetMichiShoheki on で試す）。
-		-- 既定にするときは、同じ区画の Iga1Haiboku・Iga1Gundan もそろえる
-		michiShoheki = false,
+		-- 道の障壁は、本人の「とりあえず既定ONにしてみてよ。テストするから」（2026-10-21）で入にした（#129）。
+		-- 閉じ込めや進軍できない場所が出たら切に戻す（窓口の SetMichiShoheki off でも外せる）。同じ区画の
+		-- Iga1Haiboku・Iga1Gundan もそろえる
+		michiShoheki = true,
 		-- 仮版の区画は平らな床と最小の装飾だけなので、拠点の範囲を板で見せる（建物ができたら外す）
 		kyotenBan = true,
 		gundan = true,
@@ -105,7 +106,7 @@ local definitions: { [string]: Stage } = {
 		kukaku = "Iga1",
 		eventScenes = {},
 		shiken = true,
-		michiShoheki = false,
+		michiShoheki = true,
 		kyotenBan = true,
 		senkyoSerifu = "Iga1",
 		gundan = true,
@@ -128,7 +129,7 @@ local definitions: { [string]: Stage } = {
 		kukaku = "Iga1",
 		eventScenes = {},
 		shiken = true,
-		michiShoheki = false,
+		michiShoheki = true,
 		kyotenBan = true,
 		senkyoSerifu = "Iga1",
 		gundan = true,
