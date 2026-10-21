@@ -34,7 +34,7 @@
 --   PM判断 2026-10-21 19:51）。前の相手（帰り道を塞ぐ相手）とは戦う
 -- - 撤退か突破で行き先へ動いている間（isTettaiIdo）は、部隊の下忍の個体（EnemyService）と率いる上忍の個体（JoninKotaiService）
 --   がプレイヤーを狙わず、部隊について歩く（近くの将と兵も一緒に下がる。被弾はする）。挑発で誘い出されている上忍は除く
---   （挑発の決まりのまま）。経路なしで待つ間と、突破の拠点の中で攻める間はふだんどおり
+--   （挑発の決まりのまま）。経路なしで待つ間、突破の拠点の中で攻める間、帰り道の上で交戦か順番待ちをしている間はふだんどおり
 -- - 部隊を失った上忍（#102）も同じ間隔で判断し（Hoshin.decideJonin）、合流先の拠点へ、つながりの道の経由点に沿って
 --   歩かせる（JoninService.walkToKyoten）。理由と合流先の名前は JoninService.setKikanRiyu で上忍の Attribute に渡す
 -- - 軍団の帳簿の再編（#181）では、GundanService が目的地を差し替える。再編中は再編先にとどめ（overrideKyoten。理由は Saihen）、
@@ -451,7 +451,8 @@ local function ridatsuIfNeeded(butai: Butai.Butai, decision: Hoshin.Decision)
 end
 
 -- 部隊が撤退か突破で行き先へ動いている間か（攻め先の後方を失って離脱している間。#102）。判断を止めている間、経路なしで待つ間、
--- 突破の拠点の中で攻める間、戦闘のフェーズの外は false
+-- 突破の拠点の中で攻める間、帰り道の上で交戦か順番待ちをしている間（帰り道を塞ぐ相手や、突破の拠点の守備と戦う。Studio の
+-- 確認で、突破の拠点の縁で守備と交戦する間も個体がプレイヤーを狙わなかったため）、戦闘のフェーズの外は false
 function HoshinService.isTettaiIdo(butaiId: string): boolean
 	local decision = decisions[butaiId]
 	return enabled
@@ -459,6 +460,8 @@ function HoshinService.isTettaiIdo(butaiId: string): boolean
 		and decision ~= nil
 		and decision.tettai == true
 		and decision.next ~= nil
+		and ButaiService.aiteOf(butaiId) == nil
+		and not ButaiService.isWaiting(butaiId)
 end
 
 -- 撤退の続きの判断を覚え、撤退の続きでなくなったら、離れた相手と始めた時刻を捨てる
