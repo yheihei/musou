@@ -1,0 +1,222 @@
+--!strict
+-- 交戦中の部隊の、出ている下忍の個体どうしの戦い（個体戦。#89 の PM判断 2026-10-21「見える一般兵の共闘を、整列した演出から
+-- 接近して斬り合う戦闘へ」）。個体が攻める相手の選び方と、交戦の計算（Kosen.step）との受け持ちの分け方を決める。
+-- Roblox の API は使わない。位置は水平の (x, z)。数値は Config.luau の Zensen 節（相手を探す距離・攻撃の間隔・ダメージなど）と
+-- Kosen 節にある。体を歩かせて攻撃させるのは EnemyService、兵数を減らすのは ButaiService と GeninKotaiService。
+--
+-- 受け持ちの分け方（同じ兵を個体戦と交戦の計算の両方で減らさない）
+-- - 部隊の兵数は、個体戦の担当（出ている個体のうち、個体戦の相手を持つもの）と、計算の担当（出ていない兵と、相手を持たない
+--   出ている個体）の和。受け持ちを切り替える最小の単位は兵1人（個体1体）で、個体が相手を持ったら個体戦の担当、相手を失ったら
+--   （倒した・離れた・近づけない）計算の担当に移る。個体の出し入れでは兵数を変えない（借り出しと返却）
+-- - 交戦の計算は、計算の担当どうしだけで押し合う（個体戦の担当は押す力にも損害にも入れない）。損害は計算の担当の兵数を超えず、
+--   出ていない兵から先に受け、受けきれない分（kotai）だけ相手を持たない出ている個体を倒れさせる（倒れさせた個体は兵数を
+--   減らし直さない）。計算の担当が 0 の側があれば交戦の計算は止め（端数は残す）、残りは個体戦で決める
+-- - 個体戦の担当の兵は、個体どうしの攻撃（とプレイヤーの攻撃）で体力が 0 になったときだけ、倒れたことを知らせる処理で
+--   兵数を1減らす。決着は兵数全部で決める（どちらかの部隊の兵数が 0）
+-- - 両方の部隊に個体戦の担当がいなければ、今までどおり兵数全部で交戦の計算をする（遠くの交戦と、相手が出ていない交戦）
+-- - 体力: 出す個体はいつも体力が満タンの兵として出す（計算の端数は計算の担当に残す）。交戦中の部隊へ戻す個体が受けていた
+--   ダメージの割合は、計算の端数に足して引き継ぐ（GeninKotaiService。戻すことで受けたダメージを消さない）
+--
+-- 相手の選び方（erabu・tsuzukeru）
+-- - 個体は、交戦の相手の部隊の出ている個体から、SearchRange 以内で見通せる（間に壁が無い）相手を選ぶ。自分を狙っている
+--   相手を先に（斬り合いの組にする）、ほかはほかの個体に狙われている数が MaxPerAite 未満の相手の近い順（同じなら ID の順）。
+--   1体の相手に群がらず、相手の数より多い側の個体は相手を持たずに控える（計算の担当）
+-- - 選んだ相手は、倒れた・消えた・KeepRange より離れた・見通せなくなった（壁の向こうへ回られて届かない）・GiveUp 秒のあいだ
+--   攻撃が届く距離に入れなかったときだけ選び直す（毎回取り替えてうろつかない）。GiveUp で替えるときは、その相手を外して選ぶ
+--
+-- 攻撃（todoku・damage）
+-- - 攻撃は、相手までの水平の距離が攻撃の届く距離（下忍の AttackRange）以内で、間に壁が無く、攻撃の間隔
+--   （AttackInterval と乱数の秒数）が空いたときだけ当てる。1回のダメージは Damage に、交戦の押す力と同じ軍の強さ・
+--   支配エリア・士気の差の倍率を掛けたもの
+
+local Config = require("./Config")
+local Kosen = require("./Kosen")
+
+export type Params = Config.ZensenSection
+
+export type Point = { x: number, z: number }
+
+-- 攻める相手の候補（交戦の相手の部隊の出ている個体）。id は個体の名前
+export type Kouho = { id: string, x: number, z: number }
+
+-- 2点の間に壁が無いか（通れる範囲の中だけを通るか）。道の障壁を置いていなければ nil を渡す（いつも見通せる）
+export type Mitooshi = (ax: number, az: number, bx: number, bz: number) -> boolean
+
+-- 交戦する部隊の片側の、出ている個体の数と、そのうち個体戦の相手を持つ数
+export type Kotai = { deteiru: number, kirikomi: number }
+
+-- 交戦の組の片側の計算の結果
+export type SideResult = {
+	-- 計算後の兵数（0 以上の整数）
+	heisu: number,
+	-- 次の計算へ持ち越す計算の担当の損害の端数
+	fraction: number,
+	-- この計算で減った兵数（交戦の計算の損害）
+	loss: number,
+	-- loss のうち、出ていない兵で受けきれずに出ている個体（相手を持たない個体）が受ける数。倒れさせる個体の数
+	kotai: number,
+	-- 計算の前の計算の担当の兵数
+	tanto: number,
+}
+
+export type Result = {
+	a: SideResult,
+	b: SideResult,
+	-- どちらかの部隊の兵数が 0 か
+	settled: boolean,
+	winner: Kosen.Winner?,
+}
+
+local Kotaisen = {}
+
+local function distanceOf(a: Point, b: Point): number
+	local dx, dz = b.x - a.x, b.z - a.z
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+local function sees(mitooshi: Mitooshi?, a: Point, b: Point): boolean
+	return mitooshi == nil or mitooshi(a.x, a.z, b.x, b.z)
+end
+
+-- 今の相手を続けるか。aite は今の相手の位置（倒れた・消えたなら nil）、machi は選んでから（最後に攻撃が届く距離に
+-- 入ってから）の秒数。倒れた・消えた・KeepRange より離れた・見通せない・GiveUp 秒を過ぎたら false
+function Kotaisen.tsuzukeru(jibun: Point, aite: Point?, machi: number, mitooshi: Mitooshi?, params: Params?): boolean
+	local p = params or Config.Zensen
+	if not aite then
+		return false
+	end
+	if distanceOf(jibun, aite) > p.KeepRange or machi > p.GiveUp then
+		return false
+	end
+	return sees(mitooshi, jibun, aite)
+end
+
+-- 攻める相手を選び、その ID を返す（いなければ nil）。nerawareta は候補の ID ごとの、ほかの個体に狙われている数、
+-- mukau は自分を狙っている候補の ID、nozoku は外す相手の ID（GiveUp で替えるとき）。SearchRange 以内で見通せる候補のうち、
+-- 自分を狙っている候補を先に、ほかは狙われている数が MaxPerAite 未満の候補を、近い順（同じなら ID の順）に選ぶ。
+-- 見通せるかは順に、見つかるまでだけ確かめる
+function Kotaisen.erabu(
+	jibun: Point,
+	kouho: { Kouho },
+	nerawareta: { [string]: number },
+	mukau: { [string]: boolean }?,
+	mitooshi: Mitooshi?,
+	params: Params?,
+	nozoku: string?
+): string?
+	local p = params or Config.Zensen
+	type Entry = { item: Kouho, mutual: boolean, distance: number }
+	local order: { Entry } = {}
+	for _, item in kouho do
+		if item.id ~= nozoku then
+			local distance = distanceOf(jibun, item)
+			local mutual = mukau ~= nil and mukau[item.id] == true
+			if distance <= p.SearchRange and (mutual or (nerawareta[item.id] or 0) < p.MaxPerAite) then
+				table.insert(order, { item = item, mutual = mutual, distance = distance })
+			end
+		end
+	end
+	table.sort(order, function(a: Entry, b: Entry): boolean
+		if a.mutual ~= b.mutual then
+			return a.mutual
+		elseif a.distance ~= b.distance then
+			return a.distance < b.distance
+		end
+		return a.item.id < b.item.id
+	end)
+	for _, entry in order do
+		if sees(mitooshi, jibun, entry.item) then
+			return entry.item.id
+		end
+	end
+	return nil
+end
+
+-- 相手に攻撃が届くか（水平の距離が range 以内で、間に壁が無い）
+function Kotaisen.todoku(jibun: Point, aite: Point, range: number, mitooshi: Mitooshi?): boolean
+	return distanceOf(jibun, aite) <= range and sees(mitooshi, jibun, aite)
+end
+
+-- side の個体が opponent の個体に与える1回の攻撃のダメージ。Damage に、交戦の押す力と同じ軍の強さ・支配エリア・
+-- 士気の差の倍率を掛ける（兵数は使わない）
+function Kotaisen.damage(side: Kosen.Side, opponent: Kosen.Side, params: Params?, kosenParams: Kosen.Params?): number
+	local p = params or Config.Zensen
+	return p.Damage
+		* (side.strength or 1)
+		* (side.shihaiArea or 1)
+		* Kosen.shikiHosei(side.shiki, opponent.shiki, kosenParams)
+end
+
+-- 兵数 heisu の部隊の、出ている個体の数と個体戦の相手を持つ数を、兵数と出ている数を超えない整数にそろえる
+local function clampKotai(heisu: number, kotai: Kotai?): (number, number)
+	if not kotai then
+		return 0, 0
+	end
+	local deteiru = math.clamp(math.floor(kotai.deteiru), 0, heisu)
+	return deteiru, math.clamp(math.floor(kotai.kirikomi), 0, deteiru)
+end
+
+-- 兵数 heisu の部隊の、計算の担当の兵数（兵数から個体戦の相手を持つ個体の数を引いた数）
+function Kotaisen.tantoOf(heisu: number, kotai: Kotai?): number
+	local whole = math.max(math.floor(heisu), 0)
+	local _, kirikomi = clampKotai(whole, kotai)
+	return whole - kirikomi
+end
+
+-- 交戦の組 a・b を dt 秒進める（上の「受け持ちの分け方」）。kotaiA・kotaiB は出ている個体の数と、そのうち個体戦の
+-- 相手を持つ数（省くと 0）。引数の表は書き換えない
+function Kotaisen.step(
+	a: Kosen.Side,
+	b: Kosen.Side,
+	kotaiA: Kotai?,
+	kotaiB: Kotai?,
+	dt: number,
+	params: Kosen.Params?
+): Result
+	local heisuA = math.max(math.floor(a.heisu), 0)
+	local heisuB = math.max(math.floor(b.heisu), 0)
+	local deteiruA, kirikomiA = clampKotai(heisuA, kotaiA)
+	local deteiruB, kirikomiB = clampKotai(heisuB, kotaiB)
+	local tantoA, tantoB = heisuA - kirikomiA, heisuB - kirikomiB
+	local lossA, lossB = 0, 0
+	local fractionA, fractionB = a.fraction or 0, b.fraction or 0
+	if tantoA > 0 and tantoB > 0 then
+		local sideA = table.clone(a)
+		local sideB = table.clone(b)
+		sideA.heisu = tantoA
+		sideB.heisu = tantoB
+		local result = Kosen.step(sideA, sideB, dt, params)
+		lossA, lossB = result.a.loss, result.b.loss
+		fractionA, fractionB = result.a.fraction, result.b.fraction
+	end
+	local afterA, afterB = heisuA - lossA, heisuB - lossB
+	local winner: Kosen.Winner? = nil
+	if afterA == 0 and afterB == 0 then
+		winner = "Draw"
+	elseif afterB == 0 then
+		winner = "A"
+	elseif afterA == 0 then
+		winner = "B"
+	end
+	return {
+		a = {
+			heisu = afterA,
+			fraction = fractionA,
+			loss = lossA,
+			-- 出ていない兵から先に受ける
+			kotai = math.max(lossA - (heisuA - deteiruA), 0),
+			tanto = tantoA,
+		},
+		b = {
+			heisu = afterB,
+			fraction = fractionB,
+			loss = lossB,
+			kotai = math.max(lossB - (heisuB - deteiruB), 0),
+			tanto = tantoB,
+		},
+		settled = winner ~= nil,
+		winner = winner,
+	}
+end
+
+return Kotaisen

@@ -10,12 +10,19 @@
 -- - 個体が倒れたら（倒した人によらず）、部隊の兵数を1減らす（ButaiService.changeHeisu）。減った兵数は拠点の耐久にも数える
 --   （ButaiService.heisuLost を KyotenService が受ける）。倒れた位置を渡し、部隊の位置でなく倒れた位置が範囲の中の拠点を
 --   減らさせる（#134）。秘計の爆破罠のとどめは、拠点の耐久に数えない（silent）
--- - 交戦の損害で兵数が減ったら（ButaiService.addKosenLostListener）、その部隊の前線の個体を減った数だけ倒れさせる
---   （EnemyService.defeatZensen。出ている前線の個体が足りなければ出ている分だけ）。兵数は交戦の計算で減らし終えているので、
+-- - 交戦中の部隊の出ている個体は、交戦の相手の部隊の個体と個体戦をする（#89 の PM判断 2026-10-21。動かすのは EnemyService、
+--   相手の選び方と受け持ちの分け方は ReplicatedStorage.Shared.Kotaisen）。交戦の様子（相手の部隊と1回の攻撃のダメージ）は
+--   EnemyService.setKosenProvider で渡し、部隊ごとの出ている個体の数と、そのうち個体戦の相手を持つ数
+--   （EnemyService.kirikomiCountOf）は ButaiService.setKotaiProvider で渡す。交戦の計算は相手を持つ個体を入れないので、
+--   その兵数は個体が倒れたときだけ減る（同じ兵を二重に減らさない）。個体戦で相手の個体に倒された個体は、兵数を1減らした
+--   うえで ButaiService.noteKotaisen で交戦の損害に数える（撃破数・救援数には数えない）
+-- - 交戦の計算の損害を出ていない兵で受けきれない分（ButaiService.addKosenLostListener）は、その部隊の相手を持たない
+--   出ている個体を同じ数だけ倒れさせる（EnemyService.defeatKotai）。兵数は交戦の計算で減らし終えているので、
 --   倒れさせた個体はすぐに個体の表から外し、倒れても兵数を減らさない（撃破数・拠点の耐久・救援数にも数えない）
--- - それでも兵数が個体の数より少なければ（前線の個体が足りずに倒れさせられなかった分）、多い分の個体をすぐに部隊へ戻す
+-- - それでも兵数が個体の数より少なければ（倒れさせられなかった分）、多い分の個体をすぐに部隊へ戻す
+-- - 交戦中の部隊へ個体を戻すときは、個体が受けていたダメージの割合を交戦の計算の端数に足す（ButaiService.addKosenFraction。
+--   出ている兵から出ていない兵へ移るときに、体力の減りを引き継ぐ）。出す個体はいつも体力が満タン
 -- - 部隊がいなくなったら（敗走など）、その部隊の個体を消す。部隊 ID を別の軍の部隊が使い直したときも、前の軍の個体を消す
--- - 交戦中の部隊の個体を前線と控えに並べ、動かすのは EnemyService（交戦の様子は setKosenProvider で渡す）
 --
 -- 出し入れ（戦闘のフェーズの間、Interval ごと）
 -- - 守備が 0 になって補充した拠点（KyotenService.hojuDone）の範囲の中に出撃メンバーがいれば、間隔の残りを待たずに次の判断を
@@ -69,15 +76,17 @@
 -- 窓口
 -- - SetSpawning で出し入れを止める・再開する。止めても出ている個体は残る（ClearEnemies で部隊へ戻す）。
 --   止めている間も、兵数より多い個体を戻すことと、いなくなった部隊の個体を消すことは続ける
--- - LogSpawn で、出した・戻した・見送った・倒れて兵数を減らした・交戦の損害で前線の個体を倒したことと、枠の返却を求めた・
---   減らした・取り下げた（今出せない）・外した（足りた）・取り消した（目標 0・部隊がいない・出し入れを止めた）こと、
+-- - LogSpawn で、出した・戻した・見送った・倒れて兵数を減らした（個体戦で倒されたかを添える）・交戦の計算の損害で個体を
+--   倒れさせたことと、枠の返却を求めた・減らした・取り下げた（今出せない）・外した（足りた）・取り消した（目標 0・
+--   部隊がいない・出し入れを止めた）こと、
 --   まとまりの敵軍の補充を止めた・再開したことを出力に出す（返却の求めと補充の停止は変わったときだけ。メンバーが1人でも
 --   重なるまとまりは同じまとまりとみなす。敵軍の個体を戻した・見送ったことは、まとまりごとに部隊ごとの数を添えて出し、
 --   倒れかけの個体は見送った数に入れない）
 -- - DumpGeninKotai で両軍の部隊ごとの軍・兵数・個体の数・目標・まとまりの番号・返却の求めと軍ごとの個体の数、
 --   DumpKotaiHaibun でまとまりごとの取り分・枠・味方軍の上限と目標・押さえている数・敵軍の枠・補充の停止を出す
--- - DumpKosenKotai で、交戦の組ごとに両部隊の前線の個体（正面と相手の部隊の方向の角度の差）、控えの数、
---   交戦の損害の合計と、演出で倒した数を出す。SetKosenAggro で、交戦中の敵軍の個体がプレイヤーを狙うかを切り替える
+-- - DumpKosenKotai で、交戦の組ごとに両部隊の個体戦の様子（個体ごとの相手と距離、相手を持つ数・プレイヤーを狙う数）と、
+--   交戦を始めたときの兵数・交戦の損害の内訳（交戦の計算・個体戦）・それ以外の減り（プレイヤーの撃破など）を出す。
+--   SetKosenAggro で、交戦中の敵軍の個体がプレイヤーを狙うかを切り替える
 -- - SetKaramachi で、空待ちの対策（輪の視界の外と、空待ちが続いたときの視界の中の煙玉）を使うかを切り替える（使わなければ
 --   #76 の前と同じ）。DumpGeninKotai に、今の空待ちの秒数・この戦闘で一番長かった空待ちの秒数・出した位置の種類ごとの数を出す
 --
@@ -102,10 +111,10 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local KotaiFuka = require(ReplicatedStorage.Shared.KotaiFuka)
 local KotaiHaibun = require(ReplicatedStorage.Shared.KotaiHaibun)
+local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
-local Zensen = require(ReplicatedStorage.Shared.Zensen)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local CameraViewService = require(script.Parent.CameraViewService)
@@ -123,9 +132,9 @@ local kotaiSpawnedEvent = Instance.new("BindableEvent")
 -- Karamachi は空待ちが続いた拠点で視界の中）で発火する
 GeninKotaiService.kotaiSpawned = kotaiSpawnedEvent.Event
 
--- 部隊の今の交戦で、交戦の損害の演出で倒した前線の個体の数（taoshita）と、前線の個体が出ていない・足りないので
--- 倒さなかった数（fusoku）。交戦を始めたときと、交戦の相手が替わったときに数え直す。2つの合計が、その交戦の交戦の損害の合計になる
-type ZensenRecord = { aite: string, taoshita: number, fusoku: number }
+-- 部隊の今の交戦で、交戦の計算の損害を出ている個体が受けて倒れさせた数（taoshita）と、生きている個体が足りないので
+-- 倒さなかった数（fusoku）。交戦を始めたときと、交戦の相手が替わったときに数え直す
+type KosenRecord = { aite: string, taoshita: number, fusoku: number }
 
 -- 出す位置が視界にかかるかを確かめる高さ。地面から下忍の体の中ほどまで（スタッド）
 local BODY_CENTER_HEIGHT = 3
@@ -155,8 +164,8 @@ local requests: GeninKotai.Requests = { counts = {}, members = {} }
 -- 敵軍の補充を止めているまとまりのメンバー。記録を変わったときだけ出すのに使う（メンバーが1人でも重なるまとまりは、
 -- 同じまとまりが続いているとみなし、メンバーが倒れた・合流しただけでは「止めた」「再開した」を出さない）
 local stoppedGroups: { { string } } = {}
--- 部隊 ID ごとの、今の交戦の演出の記録（窓口の確認用）
-local zensenRecords: { [string]: ZensenRecord } = {}
+-- 部隊 ID ごとの、今の交戦で出ている個体を倒れさせた記録（窓口の確認用）
+local kosenRecords: { [string]: KosenRecord } = {}
 
 -- 出す位置の種類。Near は部隊の位置の周り（Spread の円）、Wide は Spread〜WideSpread の輪の視界の外、
 -- Karamachi は空待ちが続いた拠点で視界の中に出した位置（#76）
@@ -354,6 +363,20 @@ local function nearestDistance(position: Vector3, points: { KotaiHaibun.Member }
 	return best
 end
 
+-- 個体を部隊へ戻す（出ている兵を出ていない兵に移す）。交戦中の部隊なら、個体が受けていたダメージの割合を交戦の計算の端数に
+-- 足して引き継ぐ（#89。戻すことで個体戦などのダメージを消さない）。戻したら true
+local function returnKotai(model: Model): boolean
+	local butaiId = EnemyService.butaiOf(model)
+	local hidan = EnemyService.hidanOf(model)
+	if not EnemyService.remove(model) then
+		return false
+	end
+	if butaiId and hidan > 0 then
+		ButaiService.addKosenFraction(butaiId, hidan)
+	end
+	return true
+end
+
 -- 部隊の個体を count 体まで部隊へ戻す。戦場を見ているメンバー（watchers）から遠い個体から戻す。
 -- force なら視界によらず戻す（兵数が個体の数より少なくなったとき、部隊がいなくなったとき）。
 -- 戻した数と、視界にかかって残した数を返す
@@ -383,7 +406,7 @@ local function dematerialize(
 			break
 		end
 		if force or popSafe(entry.position, watchers) then
-			if EnemyService.remove(entry.model) then
+			if returnKotai(entry.model) then
 				removed += 1
 				returnedThisTick += 1
 			end
@@ -733,7 +756,7 @@ local function returnExcess(
 			local removedOf: { [string]: number } = {}
 			local removed = 0
 			for _, candidate in picked do
-				if EnemyService.remove(candidate.item.model) then
+				if returnKotai(candidate.item.model) then
 					removedOf[candidate.butai] = (removedOf[candidate.butai] or 0) + 1
 					removed += 1
 					returnedThisTick += 1
@@ -772,28 +795,31 @@ local function returnExcess(
 	end
 end
 
--- 部隊の今の交戦の演出の記録。交戦の相手が替わっていたら数え直す
-local function zensenRecordOf(butaiId: string, aiteId: string): ZensenRecord
-	local record = zensenRecords[butaiId]
+-- 部隊の今の交戦で出ている個体を倒れさせた記録。交戦の相手が替わっていたら数え直す
+local function kosenRecordOf(butaiId: string, aiteId: string): KosenRecord
+	local record = kosenRecords[butaiId]
 	if not record or record.aite ~= aiteId then
 		record = { aite = aiteId, taoshita = 0, fusoku = 0 }
-		zensenRecords[butaiId] = record
+		kosenRecords[butaiId] = record
 	end
 	return record
 end
 
--- 交戦の損害で部隊の兵数が loss 減ったら、その部隊の前線の個体を loss 体倒れさせる（出ている前線の個体が足りなければ
--- 出ている分だけ）。兵数は交戦の計算で減らし終えているので、倒れさせた個体はすぐに個体の表から外す（兵数と比べる
--- 個体の数に入れず、多い分を部隊へ戻す処理に回さない）。倒れても兵数は減らさない（EnemyService が kotaiDefeated で知らせない）
+-- 交戦の計算の損害を出ていない兵で受けきれない分 loss だけ、部隊の個体戦の相手を持たない個体を倒れさせる（足りなければ
+-- いる分だけ。体力の少ない個体、相手の部隊の位置に近い個体から）。兵数は交戦の計算で減らし終えて
+-- いるので、倒れさせた個体はすぐに個体の表から外す（兵数と比べる個体の数に入れず、多い分を部隊へ戻す処理に回さない）。
+-- 倒れても兵数は減らさない（EnemyService が kotaiDefeated で知らせない）
 local function onKosenLost(butaiId: string, gun: Gun.Gun, loss: number, aiteId: string)
-	local record = zensenRecordOf(butaiId, aiteId)
-	-- 個体の出ていない部隊（出撃メンバーから遠い交戦）は、数えるだけにする。
+	local record = kosenRecordOf(butaiId, aiteId)
 	-- 部隊 ID を別の軍の部隊が使い直していたら、前の軍の個体は倒さない（次の判断で消す）
 	if prune(butaiId) == 0 or kotaiGun[butaiId] ~= gun then
 		record.fusoku += loss
 		return
 	end
-	local fallen = EnemyService.defeatZensen(butaiId, loss)
+	local butai = ButaiService.get(butaiId)
+	local aite = ButaiService.get(aiteId) or butai
+	local toward = if aite then Vector3.new(aite.position.x, 0, aite.position.z) else Vector3.zero
+	local fallen = EnemyService.defeatKotai(butaiId, loss, toward)
 	local list = kotai[butaiId]
 	local names = {}
 	for _, model in fallen do
@@ -806,19 +832,18 @@ local function onKosenLost(butaiId: string, gun: Gun.Gun, loss: number, aiteId: 
 	prune(butaiId)
 	record.taoshita += #fallen
 	record.fusoku += loss - #fallen
-	local butai = ButaiService.get(butaiId)
 	local heisu = if butai then butai.heisu else 0
-	local total = record.taoshita + record.fusoku
 	if #fallen > 0 then
+		local nameList = table.concat(names, "、")
 		log(
-			`部隊 {butaiId} の交戦の損害 {loss} で、前線の個体 {table.concat(names, "、")} を倒した`
-				.. `（兵数 {heisu}、この交戦で演出で倒した数 {record.taoshita}、交戦の損害の合計 {total}）`
+			`部隊 {butaiId} の交戦の計算の損害のうち、出ていない兵で受けきれない {loss} で、個体 {nameList} を倒れさせた`
+				.. `（兵数 {heisu}、この交戦で倒れさせた数 {record.taoshita}）`
 		)
 	end
 	if #fallen < loss then
 		log(
-			`部隊 {butaiId} の交戦の損害 {loss} のうち {loss - #fallen} は、出ている前線の個体が足りないので倒さなかった`
-				.. `（兵数 {heisu}、この交戦で演出で倒した数 {record.taoshita}、交戦の損害の合計 {total}）`
+			`部隊 {butaiId} の交戦の計算の損害のうち、個体が受ける {loss} のうち {loss - #fallen} は、生きている個体が足りないので`
+				.. `倒さなかった（兵数 {heisu}）`
 		)
 	end
 end
@@ -1106,50 +1131,61 @@ local function tick()
 	end
 end
 
--- 交戦中の部隊の片側の様子（窓口の DumpKosenKotai）。角度の差は、個体の正面と、自分の部隊の位置から相手の部隊の位置への向き。
--- 角度の差の最大は、並ぶ位置に着いた前線の個体（歩いている途中の個体は歩く向きを向いている）で求める
-local function describeZensen(butai: Butai.Butai, aite: Butai.Butai): { [string]: any }
-	local direction = Zensen.direction(
-		{ x = butai.position.x, z = butai.position.z },
-		{ x = aite.position.x, z = aite.position.z }
-	)
-	local zensen = {}
-	local maxAngle: number? = nil
-	local hikae, player = 0, 0
+-- 交戦の組の片側の部隊の様子（交戦の計算に使う形。個体戦のダメージを決めるのに使う）
+local function kosenSideOf(butai: Butai.Butai)
+	return {
+		heisu = butai.heisu,
+		shiki = butai.shiki,
+		strength = Config.Kosen.GunStrength[butai.gun],
+		shihaiArea = ButaiService.shihaiAreaOf(butai),
+	}
+end
+
+-- 交戦中の部隊の片側の様子（窓口の DumpKosenKotai）。個体ごとの個体戦の相手と距離、相手を持つ数（kirikomi）・プレイヤーを
+-- 狙う数（player）・どちらでもない数（hoka）と、交戦を始めたときの兵数（kaishi）・交戦の損害の合計（songai）とその内訳
+-- （交戦の計算の損害 shukei・個体戦で倒された数 kotaisen）・それ以外の減り（sonota = kaishi − heisu − songai。プレイヤーの撃破や
+-- 秘計。補充で兵数が増えると負になる）・計算の担当の兵数（tanto = heisu − kirikomi）・交戦の計算の損害で倒れさせた数（taoshita）
+local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]: any }
+	local kotaiList = {}
+	local kirikomi, player, hoka = 0, 0, 0
 	for _, entry in EnemyService.kosenKotaiOf(butai.id) do
-		if entry.front then
-			local look = entry.look
-			local angle = if look then Zensen.angle(look, direction) else nil
-			if angle and entry.arrived then
-				maxAngle = math.max(maxAngle or 0, angle)
-			end
-			local distance = entry.distance
-			table.insert(zensen, {
-				name = entry.name,
-				angle = if angle then round(angle) else nil,
-				aite = entry.aite,
-				distance = if distance then round(distance) else nil,
-			})
-		elseif entry.front == false then
-			hikae += 1
+		local distance = entry.distance
+		table.insert(kotaiList, {
+			name = entry.name,
+			aite = entry.aite,
+			distance = if distance then round(distance) else nil,
+			todoku = entry.todoku,
+			player = if entry.player then entry.player.Name else nil,
+		})
+		if entry.aite then
+			kirikomi += 1
 		elseif entry.player then
 			player += 1
+		else
+			hoka += 1
 		end
 	end
-	local record = zensenRecords[butai.id]
+	local detail = ButaiService.kosenDetail(butai.id)
+	local songai = ButaiService.kosenLoss(butai.id) or 0
+	local record = kosenRecords[butai.id]
 	local current = if record and record.aite == aite.id then record else nil
 	return {
 		id = butai.id,
 		gun = butai.gun,
 		heisu = butai.heisu,
 		kotai = prune(butai.id),
-		songai = ButaiService.kosenLoss(butai.id) or 0,
+		kaishi = if detail then detail.kaishi else nil,
+		songai = songai,
+		shukei = if detail then detail.shukei else nil,
+		kotaisen = if detail then detail.kotaisen else nil,
+		sonota = if detail then detail.kaishi - butai.heisu - songai else nil,
+		tanto = butai.heisu - kirikomi,
 		taoshita = if current then current.taoshita else 0,
 		fusoku = if current then current.fusoku else 0,
-		zensen = zensen,
-		maxAngle = if maxAngle then round(maxAngle) else nil,
-		hikae = hikae,
+		kirikomi = kirikomi,
 		player = player,
+		hoka = hoka,
+		kotaiList = kotaiList,
 	}
 end
 
@@ -1353,11 +1389,12 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpKosenKotai",
 		"",
-		"交戦中の組ごとに、両部隊の部隊 ID・軍・兵数・出している個体の数（kotai）・前線の個体（zensen。名前、個体の正面と"
-			.. "自分の部隊から相手の部隊への向きの角度の差 angle（度）、向かい合う相手 aite、並ぶ位置までの距離 distance）・"
-			.. "並ぶ位置に着いた前線の個体の angle の最大（maxAngle）・控えの個体の数（hikae）・プレイヤーを狙っている個体の数（player）・"
-			.. "交戦を始めてからの交戦の損害の合計（songai）・交戦の損害の演出で倒した前線の個体の数（taoshita）・"
-			.. "前線の個体が出ていない・足りないので倒さなかった数（fusoku。taoshita との和が songai）を JSON で返す",
+		"交戦中の組ごとに、両部隊の部隊 ID・軍・兵数・出している個体の数（kotai）・個体戦の様子（kotaiList。個体の名前、"
+			.. "攻めている相手の個体 aite、相手までの距離 distance、攻撃が届く距離か todoku、狙っているプレイヤー player）・"
+			.. "相手を持つ個体の数（kirikomi）・プレイヤーを狙う数（player）・どちらでもない数（hoka）・交戦を始めたときの兵数（kaishi）・"
+			.. "交戦の損害の合計（songai）とその内訳（交戦の計算の損害 shukei・個体戦で倒された数 kotaisen）・それ以外の減り"
+			.. "（sonota = kaishi − heisu − songai。プレイヤーの撃破など）・計算の担当の兵数（tanto = heisu − kirikomi）・"
+			.. "交戦の計算の損害で倒れさせた数（taoshita）と倒さなかった数（fusoku）を JSON で返す",
 		function()
 			local result = {}
 			local seen: { [string]: boolean } = {}
@@ -1374,7 +1411,7 @@ local function registerDebugCommands()
 				if second.id < first.id then
 					first, second = second, first
 				end
-				table.insert(result, { butai = { describeZensen(first, second), describeZensen(second, first) } })
+				table.insert(result, { butai = { describeKosen(first, second), describeKosen(second, first) } })
 			end
 			return HttpService:JSONEncode({ kosen = result })
 		end
@@ -1384,7 +1421,7 @@ local function registerDebugCommands()
 		"SetKosenAggro",
 		"<true|false>",
 		"交戦中の部隊の敵軍の個体が、近く（Config.luau の Zensen 節の AggroRange）のプレイヤーを狙うかを切り替える。"
-			.. "止めると、前線の攻撃の動作がプレイヤーに当たらないことを、攻撃トークンの攻撃と分けて確かめられる（確認用）",
+			.. "止めると、個体戦の攻撃がプレイヤーに当たらないことを、攻撃トークンの攻撃と分けて確かめられる（確認用）",
 		function(value)
 			local aggro = value == true or value == "true"
 			EnemyService.setKosenAggro(aggro)
@@ -1401,7 +1438,8 @@ function GeninKotaiService.start()
 		return if butai then Vector3.new(butai.position.x, 0, butai.position.z) else nil
 	end)
 
-	-- 交戦中の部隊の個体は、交戦の組ごとに前線と控えに並ぶ（交戦が決着したら、部隊について歩く動きに戻る）
+	-- 交戦中の部隊の個体は、交戦の相手の部隊の個体と個体戦をする（交戦が決着したら、部隊について歩く動きに戻る）。
+	-- 1回の攻撃のダメージは、交戦の押す力と同じ軍の強さ・支配エリア・士気の差の倍率を掛けたもの
 	EnemyService.setKosenProvider(function(butaiId: string): EnemyService.KosenInfo?
 		local aiteId = ButaiService.aiteOf(butaiId)
 		local butai = ButaiService.get(butaiId)
@@ -1409,14 +1447,20 @@ function GeninKotaiService.start()
 		if not butai or not aite then
 			return nil
 		end
-		return {
-			aite = aite.id,
-			position = { x = butai.position.x, z = butai.position.z },
-			aitePosition = { x = aite.position.x, z = aite.position.z },
-		}
+		return { aite = aite.id, damage = Kotaisen.damage(kosenSideOf(butai), kosenSideOf(aite)) }
 	end)
 
-	-- 交戦の損害で兵数が減ったら、その部隊の前線の個体を減った数だけ倒れさせる
+	-- 交戦の計算は、個体戦の相手を持つ個体を入れない（同じ兵を二重に減らさない）。損害は出ていない兵から先に受ける
+	ButaiService.setKotaiProvider(function(butaiId: string): Kotaisen.Kotai
+		local butai = ButaiService.get(butaiId)
+		local count = prune(butaiId)
+		if count == 0 or not butai or kotaiGun[butaiId] ~= butai.gun then
+			return { deteiru = 0, kirikomi = 0 }
+		end
+		return { deteiru = count, kirikomi = math.min(EnemyService.kirikomiCountOf(butaiId), count) }
+	end)
+
+	-- 交戦の計算の損害を出ていない兵で受けきれなければ、その部隊の相手を持たない個体を同じ数だけ倒れさせる
 	ButaiService.addKosenLostListener(onKosenLost)
 	-- 守備が 0 になって補充した拠点は、次の判断で補充の待ちも空待ちに数える（#134。補充の待ちと空待ちを重ねない）
 	KyotenService.hojuDone:Connect(
@@ -1448,17 +1492,26 @@ function GeninKotaiService.start()
 			end
 		end
 	)
-	-- 交戦を始めたら、両部隊の演出の記録を数え直す（部隊 ID を使い直した部隊が同じ相手と交戦しても前の数が混ざらない。
+	-- 交戦を始めたら、両部隊の倒れさせた記録を数え直す（部隊 ID を使い直した部隊が同じ相手と交戦しても前の数が混ざらない。
 	-- 交戦の損害は次の部隊の間隔から出るので、知らせが後の再開に回っても間に合う）
 	ButaiService.kosenStarted:Connect(function(a: string, b: string)
-		zensenRecords[a] = nil
-		zensenRecords[b] = nil
+		kosenRecords[a] = nil
+		kosenRecords[b] = nil
 	end)
 
 	-- 個体が倒れたら、部隊の兵数を1減らす（部隊 ID を別の軍の部隊が使い直していたら減らさない）。
-	-- 拠点の耐久は、部隊の位置でなく倒れた位置で数えさせる（#134）
+	-- 拠点の耐久は、部隊の位置でなく倒れた位置で数えさせる（#134）。個体戦で相手の個体に倒されたら、交戦の損害にも数える
+	-- （交戦の計算は出ている個体を入れていないので、この1回だけで減る）
 	EnemyService.kotaiDefeated:Connect(
-		function(model: Model, butaiId: string, gun: Gun.Gun, position: Vector3, _attacker: Player?, silent: boolean)
+		function(
+			model: Model,
+			butaiId: string,
+			gun: Gun.Gun,
+			position: Vector3,
+			_attacker: Player?,
+			silent: boolean,
+			kotaisen: boolean?
+		)
 			local list = kotai[butaiId]
 			if list then
 				local index = table.find(list, model)
@@ -1471,7 +1524,12 @@ function GeninKotaiService.start()
 			local heisu = if butai and butai.gun == gun
 				then ButaiService.changeHeisu(butaiId, -1, silent, shibo)
 				else nil
-			if heisu then
+			if heisu and kotaisen and ButaiService.noteKotaisen(butaiId) then
+				log(
+					`部隊 {butaiId} の個体 {model.Name} が個体戦で相手の個体に倒されたので、兵数を1減らした`
+						.. `（兵数 {heisu}、この交戦の損害の合計 {ButaiService.kosenLoss(butaiId) or 0}）`
+				)
+			elseif heisu then
 				log(
 					`部隊 {butaiId} の個体 {model.Name} が倒れたので、兵数を1減らした（兵数 {heisu}）`
 				)
@@ -1490,7 +1548,7 @@ function GeninKotaiService.start()
 		if next ~= "Battle" then
 			table.clear(kotai)
 			table.clear(kotaiGun)
-			table.clear(zensenRecords)
+			table.clear(kosenRecords)
 			forgetRequests("戦闘のフェーズが終わった")
 			forgetKaramachi()
 			table.clear(karamachiLongest)

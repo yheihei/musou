@@ -1,0 +1,325 @@
+--!strict
+local Kosen = require("./Kosen")
+local Kotaisen = require("./Kotaisen")
+local MichiShoheki = require("./MichiShoheki")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+-- Config.luau の値を調整してもテストが揺れないよう、計算の引数を固定する
+local PARAMS: Kotaisen.Params = {
+	SearchRange = 40,
+	KeepRange = 50,
+	GiveUp = 6,
+	MaxPerAite = 1,
+	Damage = 3,
+	AttackInterval = 1.5,
+	AttackRandom = 1,
+	AggroRange = 15,
+}
+
+local KOSEN: Kosen.Params = {
+	StartDistance = 30,
+	Zensenhaba = 10,
+	ReserveWeight = 0.5,
+	ShikiEffect = 0.01,
+	ShikiHoseiMin = 0.5,
+	ShikiHoseiMax = 1.5,
+	LossRate = 0.1,
+	MaxStep = 0.5,
+	GunStrength = { Mikatagun = 0.9, Tekigun = 1 },
+	JoninPower = 0.5,
+	JoninShikiThreshold = 20,
+}
+
+-- 下忍の攻撃が届く距離と歩く速さ（Config.luau の Genin 節と同じ値）
+local ATTACK_RANGE = 4.5
+local WALK_SPEED = 12
+
+local function side(heisu: number, shiki: number?): Kosen.Side
+	return { heisu = heisu, shiki = shiki or 50 }
+end
+
+local function kotai(deteiru: number, kirikomi: number): Kotaisen.Kotai
+	return { deteiru = deteiru, kirikomi = kirikomi }
+end
+
+-- 個体どうしの戦いの小さな模擬。jibun が相手を選び、近づき、届けば攻撃の間隔ごとに斬る。
+-- 相手が倒れたら候補から外す（体力は1体 30）。dt 秒ずつ steps 回進め、選んだ相手の順を返す
+type Teki = { id: string, x: number, z: number, hp: number }
+local function simulate(start: Kotaisen.Point, teki: { Teki }, steps: number, dt: number): { string }
+	local jibun = start
+	local order: { string } = {}
+	local aite: Teki? = nil
+	local machi = 0
+	local nextAttack = 0
+	local now = 0
+	for _ = 1, steps do
+		now += dt
+		machi += dt
+		local current = aite
+		if not (current and current.hp > 0 and Kotaisen.tsuzukeru(jibun, current, machi, nil, PARAMS)) then
+			local kouho: { Kotaisen.Kouho } = {}
+			local byId: { [string]: Teki } = {}
+			for _, item in teki do
+				if item.hp > 0 then
+					table.insert(kouho, { id = item.id, x = item.x, z = item.z })
+					byId[item.id] = item
+				end
+			end
+			local id = Kotaisen.erabu(jibun, kouho, {}, nil, nil, PARAMS)
+			aite = if id then byId[id] else nil
+			machi = 0
+			if id then
+				table.insert(order, id)
+			end
+		end
+		local target = aite
+		if target then
+			if Kotaisen.todoku(jibun, target, ATTACK_RANGE, nil) then
+				machi = 0
+				if now >= nextAttack then
+					target.hp -= Kotaisen.damage(side(30), side(30), PARAMS, KOSEN)
+					nextAttack = now + PARAMS.AttackInterval
+				end
+			else
+				-- 相手の手前（届く距離より少し内側）まで歩く
+				local dx, dz = target.x - jibun.x, target.z - jibun.z
+				local length = math.sqrt(dx * dx + dz * dz)
+				local move = math.min(WALK_SPEED * dt, length - (ATTACK_RANGE - 1))
+				jibun = { x = jibun.x + dx / length * move, z = jibun.z + dz / length * move }
+			end
+		end
+	end
+	return order
+end
+
+test("近くの敵の個体へ歩いて斬り合い、倒したら次の敵の個体へ移る", function()
+	local teki: { Teki } = {
+		{ id = "Genin1", x = 12, z = 0, hp = 30 },
+		{ id = "Genin2", x = 25, z = 8, hp = 30 },
+		-- 探す距離（40）より遠い個体は選ばない
+		{ id = "Genin3", x = 100, z = 0, hp = 30 },
+	}
+	local order = simulate({ x = 0, z = 0 }, teki, 200, 0.25)
+	expect(#order).toBe(2)
+	expect(order[1]).toBe("Genin1")
+	expect(order[2]).toBe("Genin2")
+	expect(teki[1].hp <= 0).toBe(true)
+	expect(teki[2].hp <= 0).toBe(true)
+	expect(teki[3].hp).toBe(30)
+end)
+
+test("選んだ相手は、ほかの個体がもっと近くに来ても倒れるまで取り替えない", function()
+	local jibun = { x = 0, z = 0 }
+	expect(Kotaisen.erabu(jibun, { { id = "Genin1", x = 10, z = 0 } }, {}, nil, nil, PARAMS)).toBe("Genin1")
+	-- 別の個体が近づいても、今の相手が続ける距離の中にいて GiveUp 秒の前なら続ける（tsuzukeru は今の相手しか見ない）
+	expect(Kotaisen.tsuzukeru(jibun, { x = 10, z = 0 }, 2, nil, PARAMS)).toBe(true)
+	-- 倒れた（候補から消えた）ら続けない
+	expect(Kotaisen.tsuzukeru(jibun, nil, 0, nil, PARAMS)).toBe(false)
+end)
+
+test(
+	"離れた・GiveUp 秒近づけなかった相手は選び直し、近づけなかった相手は外して選ぶ",
+	function()
+		local jibun = { x = 0, z = 0 }
+		expect(Kotaisen.tsuzukeru(jibun, { x = 51, z = 0 }, 0, nil, PARAMS)).toBe(false)
+		expect(Kotaisen.tsuzukeru(jibun, { x = 45, z = 0 }, 0, nil, PARAMS)).toBe(true)
+		expect(Kotaisen.tsuzukeru(jibun, { x = 10, z = 0 }, 6.1, nil, PARAMS)).toBe(false)
+		local kouho = { { id = "Genin1", x = 10, z = 0 }, { id = "Genin2", x = 20, z = 0 } }
+		expect(Kotaisen.erabu(jibun, kouho, {}, nil, nil, PARAMS, "Genin1")).toBe("Genin2")
+	end
+)
+
+test(
+	"1体の相手は MaxPerAite 体までしか狙わず、自分を狙う相手は先に選んで斬り合いの組にする",
+	function()
+		local jibun = { x = 0, z = 0 }
+		local kouho = { { id = "Genin1", x = 10, z = 0 }, { id = "Genin2", x = 20, z = 0 } }
+		expect(Kotaisen.erabu(jibun, kouho, {}, nil, nil, PARAMS)).toBe("Genin1")
+		-- Genin1 をほかの個体が狙っていれば、遠い Genin2 を選ぶ
+		expect(Kotaisen.erabu(jibun, kouho, { Genin1 = 1 }, nil, nil, PARAMS)).toBe("Genin2")
+		-- 全員が狙われていれば相手を持たない（控えて交戦の計算に入る）
+		expect(Kotaisen.erabu(jibun, kouho, { Genin1 = 1, Genin2 = 1 }, nil, nil, PARAMS)).toBe(nil)
+		-- 自分を狙っている Genin2 は、遠くても、ほかに狙われていても先に選ぶ
+		expect(Kotaisen.erabu(jibun, kouho, { Genin2 = 1 }, { Genin2 = true }, nil, PARAMS)).toBe("Genin2")
+	end
+)
+
+test(
+	"道の障壁の壁の向こうの相手は、近くても選ばず、届く距離でも攻撃しない",
+	function()
+		-- 南の拠点 K1 (0, 0) と北の拠点 K2 (0, -300) を、東の経由点 (100, -150) で曲がる幅 10 の道でつなぐ。
+		-- 曲がり角の内側（道の外）を挟んだ2つの区間の上の個体は、壁越しになる
+		local hani = MichiShoheki.build({
+			kyoten = {
+				{ id = "K1", x = 0, z = 0, sizeX = 80, sizeZ = 80 },
+				{ id = "K2", x = 0, z = -300, sizeX = 80, sizeZ = 80 },
+			},
+			tsunagari = { { kyotenA = "K1", kyotenB = "K2", keiyuten = { { x = 100, z = -150 } } } },
+			shutsugeki = {},
+			taihi = {},
+			rakuseki = {},
+		}, {
+			MichiHaba = 10,
+			KyotenYoyu = 2,
+			AshibaYoyu = 8,
+			AshibaHaba = 24,
+			SebameHaba = 28,
+			SebameAtsusa = 8,
+			Atsusa = 4,
+		})
+		local function mitooshi(ax: number, az: number, bx: number, bz: number): boolean
+			return MichiShoheki.segmentClear(hani, ax, az, bx, bz, 0)
+		end
+		local function along(from: Kotaisen.Point, to: Kotaisen.Point, distance: number): Kotaisen.Point
+			local dx, dz = to.x - from.x, to.z - from.z
+			local length = math.sqrt(dx * dx + dz * dz)
+			return { x = from.x + dx / length * distance, z = from.z + dz / length * distance }
+		end
+		-- 曲がり角から手前の区間を 20 戻った位置。壁越しの相手は先の区間の 20 先（距離 33）、見通せる相手は手前の区間の 38 先
+		local bend = { x = 100, z = -150 }
+		local jibun = along(bend, { x = 0, z = 0 }, 20)
+		local kabegoshi = along(bend, { x = 0, z = -300 }, 20)
+		local mieru = along(bend, { x = 0, z = 0 }, 58)
+		expect(MichiShoheki.contains(hani, jibun.x, jibun.z, 0)).toBe(true)
+		expect(MichiShoheki.contains(hani, kabegoshi.x, kabegoshi.z, 0)).toBe(true)
+		expect(mitooshi(jibun.x, jibun.z, kabegoshi.x, kabegoshi.z)).toBe(false)
+		local kouho = {
+			{ id = "Kabegoshi", x = kabegoshi.x, z = kabegoshi.z },
+			{ id = "Mieru", x = mieru.x, z = mieru.z },
+		}
+		-- 壁が無ければ近い方を選ぶ
+		expect(Kotaisen.erabu(jibun, kouho, {}, nil, nil, PARAMS)).toBe("Kabegoshi")
+		expect(Kotaisen.erabu(jibun, kouho, {}, nil, mitooshi, PARAMS)).toBe("Mieru")
+		-- 壁越しにしか相手がいなければ、自分を狙っていても選ばない
+		expect(Kotaisen.erabu(jibun, { kouho[1] }, {}, { Kabegoshi = true }, mitooshi, PARAMS)).toBe(nil)
+		-- 選んでいた相手が壁の向こうに回ったら続けない
+		expect(Kotaisen.tsuzukeru(jibun, kabegoshi, 0, mitooshi, PARAMS)).toBe(false)
+		-- 届く距離の中でも、壁越しなら攻撃は当たらない
+		expect(Kotaisen.todoku(jibun, kabegoshi, 50, mitooshi)).toBe(false)
+		expect(Kotaisen.todoku(jibun, kabegoshi, 50, nil)).toBe(true)
+	end
+)
+
+test(
+	"個体どうしのダメージには、交戦の押す力と同じ軍の強さ・支配エリア・士気の差の倍率を掛ける",
+	function()
+		expect(Kotaisen.damage(side(30), side(30), PARAMS, KOSEN)).toBe(3)
+		local mikata: Kosen.Side = { heisu = 30, shiki = 50, strength = 0.9, shihaiArea = 1.2 }
+		expect(math.abs(Kotaisen.damage(mikata, side(30), PARAMS, KOSEN) - 3 * 0.9 * 1.2) < 1e-9).toBe(true)
+		-- 士気の差 20 で 1.2 倍、兵数は効かない
+		expect(math.abs(Kotaisen.damage(side(5, 70), side(30, 50), PARAMS, KOSEN) - 3 * 1.2) < 1e-9).toBe(true)
+	end
+)
+
+test("個体戦の相手を持つ個体は、交戦の計算の押す力にも損害にも入れない", function()
+	local result = Kotaisen.step(side(30), side(30), kotai(15, 10), kotai(8, 5), 4, KOSEN)
+	-- 計算の担当（20 と 25）だけで押し合ったときと同じ損害
+	local only = Kosen.step(side(20), side(25), 4, KOSEN)
+	expect(result.a.tanto).toBe(20)
+	expect(result.b.tanto).toBe(25)
+	expect(result.a.loss).toBe(only.a.loss)
+	expect(result.b.loss).toBe(only.b.loss)
+	expect(result.a.heisu).toBe(30 - only.a.loss)
+	-- 出ていない兵（15 と 22）で受けきれるので、出ている個体は倒れない
+	expect(result.a.kotai).toBe(0)
+	expect(result.b.kotai).toBe(0)
+end)
+
+test(
+	"どちらにも個体戦の相手を持つ個体がいなければ、今までどおり兵数全部で計算する",
+	function()
+		local result = Kotaisen.step(side(30), side(30), kotai(10, 0), nil, 4, KOSEN)
+		local full = Kosen.step(side(30), side(30), 4, KOSEN)
+		expect(result.a.loss).toBe(full.a.loss)
+		expect(result.b.loss).toBe(full.b.loss)
+		expect(result.a.fraction).toBe(full.a.fraction)
+	end
+)
+
+test(
+	"損害は出ていない兵から先に受け、受けきれない分だけ相手を持たない出ている個体が倒れる",
+	function()
+		-- A は兵数 4 が全員出ていて、2 体が相手を持つ。計算の担当は相手を持たない 2 体だけで、損害はその 2 体が受ける
+		local result = Kotaisen.step(side(4), side(30), kotai(4, 2), kotai(0, 0), 10, KOSEN)
+		expect(result.a.tanto).toBe(2)
+		expect(result.a.loss > 0 and result.a.loss <= 2).toBe(true)
+		expect(result.a.kotai).toBe(result.a.loss)
+		-- 出ていない兵が残っていれば、そちらから先に受ける
+		local partial = Kotaisen.step(side(30), side(30), kotai(2, 0), nil, 4, KOSEN)
+		expect(partial.a.kotai).toBe(math.max(partial.a.loss - 28, 0))
+	end
+)
+
+test(
+	"近くと遠くを切り替えながら戦っても、兵数の減りは計算の損害と個体の撃破の和で、二重に減らない",
+	function()
+		local heisuA, heisuB = 30, 30
+		local fractionA, fractionB = 0, 0
+		local shukeiLossA, shukeiLossB, gekihaA, gekihaB = 0, 0, 0, 0
+		-- 出ている個体の数と相手を持つ数を、出し入れ（0 から上げ下げ）と個体戦の撃破で変えながら 0.5 秒ずつ進める
+		local plan = { 0, 4, 8, 8, 6, 10, 10, 3, 0, 0, 5, 9, 9, 9, 2, 0, 7, 7, 7, 7 }
+		for index, want in plan do
+			-- 出し入れは兵数を変えない（兵数からの借り出しと返却）。相手を持つのは、両方に出ている数の少ない方まで（1対1）
+			local deteiruA = math.min(want, heisuA)
+			local deteiruB = math.min(math.max(want - 2, 0), heisuB)
+			local kirikomi = math.min(deteiruA, deteiruB)
+			local result = Kotaisen.step(
+				{ heisu = heisuA, fraction = fractionA, shiki = 50 },
+				{ heisu = heisuB, fraction = fractionB, shiki = 50 },
+				kotai(deteiruA, kirikomi),
+				kotai(deteiruB, kirikomi),
+				0.5,
+				KOSEN
+			)
+			-- 計算の損害は計算の担当を超えない（相手を持つ個体の数より兵数が減らない）
+			expect(result.a.heisu >= kirikomi).toBe(true)
+			expect(result.b.heisu >= kirikomi).toBe(true)
+			expect(result.a.loss <= result.a.tanto and result.b.loss <= result.b.tanto).toBe(true)
+			heisuA, heisuB = result.a.heisu, result.b.heisu
+			fractionA, fractionB = result.a.fraction, result.b.fraction
+			shukeiLossA += result.a.loss
+			shukeiLossB += result.b.loss
+			-- ときどき個体戦の撃破で1体ずつ倒れる（倒れたことを知らせる処理で兵数を1減らす。計算の損害には入らない）
+			if kirikomi > 0 and index % 2 == 0 then
+				heisuA -= 1
+				gekihaA += 1
+				if index % 4 == 0 then
+					heisuB -= 1
+					gekihaB += 1
+				end
+			end
+			expect(heisuA).toBe(30 - shukeiLossA - gekihaA)
+			expect(heisuB).toBe(30 - shukeiLossB - gekihaB)
+			expect(heisuA >= 0 and heisuB >= 0).toBe(true)
+		end
+		expect(gekihaA > 0 and shukeiLossA > 0).toBe(true)
+	end
+)
+
+test("計算の担当が 0 の側があれば交戦の計算は止め、決着は兵数全部で決める", function()
+	-- A の兵が全員、個体戦の相手を持つ。計算の損害は出ず、端数も残り、決着もしない
+	local result = Kotaisen.step(
+		{ heisu = 4, fraction = 0.4, shiki = 50 },
+		{ heisu = 20, fraction = 0.2, shiki = 50 },
+		kotai(4, 4),
+		kotai(6, 4),
+		5,
+		KOSEN
+	)
+	expect(result.a.tanto).toBe(0)
+	expect(result.a.loss).toBe(0)
+	expect(result.b.loss).toBe(0)
+	expect(result.a.fraction).toBe(0.4)
+	expect(result.b.fraction).toBe(0.2)
+	expect(result.settled).toBe(false)
+	-- 個体戦の撃破で兵数が 0 になった部隊は、次の計算で決着する
+	local settled = Kotaisen.step(side(0), side(12), nil, kotai(5, 0), 0.5, KOSEN)
+	expect(settled.settled).toBe(true)
+	expect(settled.winner).toBe("B")
+	expect(settled.b.loss).toBe(0)
+	-- 相手を持つ数は出ている数を、出ている数は兵数を超えない
+	expect(Kotaisen.tantoOf(5, kotai(9, 9))).toBe(0)
+	expect(Kotaisen.tantoOf(10, kotai(3, 7))).toBe(7)
+end)

@@ -1201,9 +1201,11 @@ local SNAPSHOT = {
 		JoninShikiThreshold = 20,
 	},
 	Zensen = {
-		Gap = 4,
-		Spacing = 4,
-		RowGap = 4,
+		SearchRange = 40,
+		KeepRange = 50,
+		GiveUp = 6,
+		MaxPerAite = 1,
+		Damage = 3,
 		AttackInterval = 1.5,
 		AttackRandom = 1,
 		AggroRange = 15,
@@ -1799,11 +1801,20 @@ test(
 )
 
 test(
-	"前線の列の間は、下忍の攻撃が届く距離より短い（向かい合う相手へ攻撃の動作が届いて見える）",
+	"個体どうしの戦いは、交戦する部隊の個体に届く距離から相手を探し、選んだ相手は探す距離より離れても少しは追う",
 	function()
-		expect(Config.Zensen.Gap > 0 and Config.Zensen.Gap < Config.Genin.AttackRange).toBe(true)
+		local zensen = Config.Zensen
+		expect(zensen.SearchRange >= Config.Kosen.StartDistance + Config.GeninKotai.Spread).toBe(true)
+		expect(zensen.KeepRange >= zensen.SearchRange).toBe(true)
+		expect(zensen.GiveUp > zensen.AttackInterval + zensen.AttackRandom).toBe(true)
+		expect(zensen.MaxPerAite >= 1 and zensen.MaxPerAite == math.floor(zensen.MaxPerAite)).toBe(true)
 	end
 )
+
+test("個体どうしの1回の攻撃では倒れず、何回か斬り合ってから倒れる", function()
+	local damage = Config.Zensen.Damage
+	expect(damage > 0 and damage * 3 <= Config.Genin.MaxHealth).toBe(true)
+end)
 
 test(
 	"交戦中の敵軍の個体がプレイヤーを狙う距離は、攻撃トークンを受け取れる距離以下",

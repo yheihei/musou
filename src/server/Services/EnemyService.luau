@@ -19,7 +19,7 @@
 --   プレイヤーへの攻撃は DamageService の被ダメージの窓口に渡す。重ならないよう、プレイヤーの手前で止まり、
 --   ほかの体とも離れて囲む（立ち位置の計算は EnemySpacing）
 -- - 味方軍の下忍の個体は、プレイヤーを狙わず、プレイヤーを攻撃しない（攻撃トークンの候補にも入らない）。
---   交戦中は前線に並び、敵軍の下忍と向かい合って攻撃の動作をする（下の「交戦」）
+--   交戦中は、交戦の相手の部隊の敵軍の下忍の個体へ歩いて斬り合う（下の「交戦」）
 -- - 狙う相手がいない部隊の下忍の個体（味方軍はいつも）は、交戦していなければ、部隊の位置（setHomeProvider で登録した
 --   関数で引く）の周りの自分の位置へ戻り、部隊について歩く。窓口で出した敵はその場にとどまる
 -- - 追跡を絞る部隊（setTsuisekiProvider で登録した関数で引く。#134 の比べる設定の、敵軍の本陣の守備の部隊）の個体は、
@@ -29,22 +29,31 @@
 -- - 撤退か突破で行き先へ動いている部隊（setTettaiProvider で登録した関数で引く。HoshinService。#102）の敵軍の個体は、
 --   プレイヤーを狙わず（攻撃トークンの候補にも入らない）、部隊について歩く（攻め先の後方を失った部隊の兵も一緒に下がる）。
 --   攻撃は受ける（被弾と反応はふだんどおり）
--- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、体が歩く先（部隊の位置の周りの自分の位置・前線と
---   控えの並ぶ位置・プレイヤーを囲む位置）を通れる範囲の中へ寄せ、まっすぐ行けなければ壁を回り込む次の点へ歩かせる
+-- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、体が歩く先（部隊の位置の周りの自分の位置・
+--   個体戦の相手の手前・プレイヤーを囲む位置）を通れる範囲の中へ寄せ、まっすぐ行けなければ壁を回り込む次の点へ歩かせる
 --   （MichiShohekiService.nextPoint）。敵軍の体は、壁の向こう（間の線分が範囲の外を通る）のプレイヤーを狙わない。
+--   個体戦でも、壁の向こうの個体は相手に選ばず、攻撃も当てない。
 --   飛んでも倒れてもいない体が範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻す（noteFukki で数える）
 --
--- 交戦（#89。並びの計算は ReplicatedStorage.Shared.Zensen、数値は Config.luau の Zensen 節）
--- - 交戦中の部隊（setKosenProvider で登録した関数で引く）の個体のうち、プレイヤーを狙っていないものは、考える間隔ごとに
---   交戦の組ごとに前線と控えに並べる。並ぶ位置へ寄り、相手の部隊の方を向く。前線に並ぶのは部隊ごとに前線幅
---   （Kosen 節の Zensenhaba）体まで
--- - 並ぶ位置に着いた前線の個体は、向かい合う相手の個体へ、間隔をあけて攻撃の動作をする。当たり判定は無く、ダメージも
---   反応も起こさない。攻撃の動作は下忍の攻撃のモーション（Motions.Genin.Attack）を個体の Animator で再生する。
---   ID が 0 の間（読み込めなかったときも）は、正面に小さな斬撃の仮エフェクト（Vfx.slash。当たり判定・接触・空間クエリから
---   外したパーツ）を出す
+-- 交戦（#89。個体戦。相手の選び方と受け持ちの分け方は ReplicatedStorage.Shared.Kotaisen、数値は Config.luau の Zensen 節）
+-- - 交戦中の部隊（setKosenProvider で登録した関数で引く）の個体のうち、プレイヤーを狙っていないものは、交戦の相手の部隊の
+--   出ている個体から、近くで見通せる相手を1体選び（自分を狙っている相手を先に。1体の相手を狙えるのは MaxPerAite 体まで）、
+--   その相手の手前へ歩く（立ち位置と重ならない位置は EnemySpacing。経路検索はせず、考える間隔ごとに歩く先を決め直すだけ）。
+--   選んだ相手は、倒れた・消えた・離れた・壁の向こうに回った・GiveUp 秒近づけなかったときだけ選び直す
+-- - 相手に攻撃が届く距離（下忍の AttackRange）で間に壁が無ければ、AttackInterval 秒（と乱数の秒数）ごとに斬る。
+--   攻撃の動作は下忍の攻撃のモーション（Motions.Genin.Attack）で、ID が 0 の間は正面に小さな斬撃の仮エフェクト（Vfx.slash）。
+--   当てた相手は体力を Kotaisen.damage（setKosenProvider の damage）だけ減らし、白く光ってのけぞる（吹き飛んでいる・倒れている
+--   体はのけぞらせない）。プレイヤーには当たらず、攻撃トークンも使わない
+-- - 個体戦で倒れた個体は、倒した人がいないので撃破数・救援数に数えない。部隊の兵数は、ほかの倒れ方と同じく kotaiDefeated で
+--   1減らし、個体戦で倒れたこと（kotaisen）を添えて交戦の損害に数えさせる。相手を持つ個体の数（kirikomiCountOf）は
+--   交戦の計算に入れないので（ButaiService・Kotaisen.step）、同じ兵を二重に減らさない
+-- - 相手を持たない個体（相手の部隊の個体が近くにいない・出ていない・ほかの個体が狙っている）は、部隊について歩く
+--   （交戦の計算の担当）
 -- - 交戦中の部隊の敵軍の個体は、Zensen 節の AggroRange 以内のプレイヤーを狙い（攻撃トークンに従う）、狙っている間は
---   並ばない。プレイヤーが離れたら前線へ戻る（窓口の SetKosenAggro false の間は狙わない。確認用）
--- - 交戦の損害の演出（defeatZensen）で、部隊の前線の個体を倒れさせる。向かい合う相手が、その時に攻撃の動作をする
+--   個体戦の相手を持たない。プレイヤーが離れたら個体戦へ戻る（窓口の SetKosenAggro false の間は狙わない。確認用）。
+--   味方軍の個体は、プレイヤーを狙っている敵軍の個体も相手に選ぶ（プレイヤーと一緒に攻める）
+-- - 交戦の計算の損害を出ていない兵で受けきれない分は、defeatKotai で部隊の相手を持たない個体を倒れさせる（兵数は計算で
+--   減らし済みなので、撃破数・兵数・拠点の耐久・救援数に数えない）
 -- - 交戦が決着したら（交戦の様子を引けなくなったら）、部隊について歩く動きと、プレイヤーを狙う動きに戻る
 --
 -- モーション（#88。項目と ID は ReplicatedStorage.Shared.Motions の Genin、数値は Config.luau の GeninMotion 節）
@@ -53,7 +62,7 @@
 -- - 待機（Idle）と移動（Run）はくり返し流す。Interval ごとに体の水平の速さを見て、MoveThreshold を超えたら移動にし、
 --   止まってから IdleDelay 秒たったら待機にする（のけぞりと起き上がりの間と、止まって攻撃するときは、すぐ待機にする）。
 --   移動は、歩く速さと RunSpeed の比の速さで流す
--- - 攻撃（Attack）は、プレイヤーを攻撃したときと前線の攻撃の動作で1回流す
+-- - 攻撃（Attack）は、プレイヤーを攻撃したときと個体戦の攻撃で1回流す
 -- - 被弾の反応（Flinch・Knockback・Launch・Down・GetUp）は、反応（Hanno）の状態が変わったとき（onStateChanged）に、
 --   攻撃より上の優先度で1回流す。前の反応のモーションと攻撃のモーションは止め、反応が終わったら止める
 -- - 攻撃と被弾の反応は、項目の取得元の区間（Motions.geninSourceOf）を等速で流す（MotionPlayer）。攻撃は区間の終わりで止め、
@@ -71,8 +80,9 @@
 -- 倒れたとき
 -- - プレイヤーが倒した体は、撃破数を足し、gekiha で種類・軍（倒れた体の軍）・倒れた位置・倒したプレイヤー・部隊 ID を知らせる
 -- - 部隊の下忍の個体が倒れたら（倒した人によらず）、kotaiDefeated で知らせる（GeninKotaiService が部隊の兵数を1減らす）
--- - 交戦の損害の演出で倒した個体は、部隊の兵数を交戦の計算で減らし終えているので、撃破数・兵数・拠点の耐久・救援数に
---   数えない（gekiha でも kotaiDefeated でも知らせない。倒れたことだけを zensenDefeated で知らせる）
+-- - 個体戦で倒れた個体は、倒した人がいないので gekiha で知らせず、kotaiDefeated に個体戦で倒れたこと（kotaisen）を添える
+-- - 交戦の計算の損害で倒れさせた個体（defeatKotai）は、部隊の兵数を交戦の計算で減らし終えているので、撃破数・兵数・
+--   拠点の耐久・救援数に数えない（gekiha でも kotaiDefeated でも知らせない。倒れたことだけを zensenDefeated で知らせる）
 -- - 個体を消す（remove。部隊へ戻す）ときは、倒れたことにしない（撃破数・兵数・知らせは動かない）
 -- - 体は Humanoid の Dead の状態にしない（Dead になった Humanoid は、体力を戻しても生き返らないことがあり、使い回せない）。
 --   体力が 0 になったことを HealthChanged で受けて倒れたときの処理を1回だけ走らせ、Humanoid を自分で力を出さない状態
@@ -135,12 +145,12 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local HonjinBunri = require(ReplicatedStorage.Shared.HonjinBunri)
 local KogekiToken = require(ReplicatedStorage.Shared.KogekiToken)
+local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KotaiPool = require(ReplicatedStorage.Shared.KotaiPool)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
-local Zensen = require(ReplicatedStorage.Shared.Zensen)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local DamageService = require(script.Parent.DamageService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
@@ -193,40 +203,36 @@ type Enemy = {
 	offset: Vector3,
 	-- とどめが、兵数の減少を拠点の耐久に数えない攻撃（秘計の爆破罠）だったか
 	lastHitSilent: boolean,
-	-- 交戦中の部隊の個体を前線か控えに並べたなら、最後の判断で決めた並ぶ位置（プレイヤーを狙っていれば nil）
-	zensen: ZensenOrder?,
-	-- 前線で次に攻撃の動作をする時刻（os.clock）。並ぶ位置に着くまでは nil
-	swingAt: number?,
+	-- 交戦中の部隊の個体が個体戦で攻める相手（プレイヤーを狙っていれば nil）
+	kirikomi: Kirikomi?,
+	-- 個体戦で次に攻撃する時刻（os.clock）。相手を選び直してから、攻撃が届くまでは nil
+	nextKirikomi: number?,
 	-- 最後の判断で狙ったプレイヤー（確認用）
 	target: Player?,
-	-- 交戦の損害の演出で倒したか（部隊の兵数は交戦の計算で減らし終えているので、倒れても知らせない）
+	-- 交戦の計算の損害で倒したか（部隊の兵数は交戦の計算で減らし終えているので、倒れても知らせない。defeatKotai）
 	kosenSongai: boolean?,
+	-- 最後に受けた攻撃が個体戦の相手の個体の攻撃か（倒れたら kotaiDefeated に添え、交戦の損害に数えさせる）
+	kotaisenHit: boolean?,
 	-- 追跡を絞る部隊の個体の、追跡の様子（追っている・戻っている。とどまっていれば nil）
 	tsuiseki: HonjinBunri.TsuisekiJotai?,
 }
 
--- 交戦中の部隊の個体の並ぶ位置（Zensen の並び）
-type ZensenOrder = {
-	-- 並ぶ位置（水平。高さは問わない）
-	point: Vector3,
-	-- 向く向き（水平の単位ベクトル。自分の部隊から相手の部隊への向き）
-	look: Vector3,
-	-- 列（0 が前線、1 から後ろへ控えの列）と、列の中の位置の番号。次の並びに引き継ぐ
-	row: number,
-	column: number,
-	-- 前線の個体か（false なら控え）
-	front: boolean,
-	-- 前線の個体が向かい合う相手の個体
-	aite: Model?,
+-- 交戦中の部隊の個体が個体戦で攻める相手（Kotaisen）
+type Kirikomi = {
+	-- 相手の個体（交戦の相手の部隊の個体）
+	aite: Enemy,
+	-- 相手を選んだ時刻か、最後に攻撃が届く距離に入った時刻（os.clock）。GiveUp 秒を過ぎたら相手を替える
+	since: number,
+	-- 1回の攻撃のダメージ（考える間隔ごとに交戦の様子から引き直す）
+	damage: number,
 }
 
 -- 交戦中の部隊の様子（setKosenProvider で登録した関数が返す）
 export type KosenInfo = {
 	-- 交戦の相手の部隊 ID
 	aite: string,
-	-- 自分の部隊と相手の部隊の水平の位置
-	position: Zensen.Point,
-	aitePosition: Zensen.Point,
+	-- 個体戦で、この部隊の個体が相手の個体に当てる1回の攻撃のダメージ（Kotaisen.damage）
+	damage: number,
 }
 
 -- 追跡を絞る部隊の様子（setTsuisekiProvider で登録した関数が返す。#134 の比べる設定）
@@ -241,16 +247,11 @@ export type TsuisekiInfo = {
 -- 交戦中の部隊の個体の様子（窓口の確認用。kosenKotaiOf）
 export type KosenKotai = {
 	name: string,
-	-- 前線の個体か（控えは false）。前線にも控えにも並べていなければ nil
-	front: boolean?,
-	-- 前線の個体が向かい合う相手の個体の名前
+	-- 個体戦で攻めている相手の個体の名前。いなければ nil
 	aite: string?,
-	-- 個体の正面（水平の向き）。倒れているなど、正面が水平に近くなければ nil
-	look: Zensen.Point?,
-	-- 並ぶ位置までの水平の距離（スタッド）。並べていなければ nil
+	-- 相手までの水平の距離（スタッド）と、攻撃が届く距離か。相手がいなければ nil
 	distance: number?,
-	-- 並ぶ位置に着いているか（着いた個体が相手の部隊の方を向く）。並べていなければ nil
-	arrived: boolean?,
+	todoku: boolean?,
 	-- 最後の判断で狙ったプレイヤー
 	player: Player?,
 }
@@ -357,12 +358,14 @@ EnemyService.tsuisekiChanged = tsuisekiChangedEvent.Event
 
 local kotaiDefeatedEvent = Instance.new("BindableEvent")
 -- 部隊の下忍の個体が倒れたときに、モデル・部隊 ID・軍・倒れた位置（Vector3）・とどめを刺したプレイヤー（いなければ nil）・
--- 兵数の減少を拠点の耐久に数えないか（silent）で発火する。倒した人によらず発火する（GeninKotaiService が兵数を1減らす）
+-- 兵数の減少を拠点の耐久に数えないか（silent）・個体戦で相手の個体に倒されたか（kotaisen）で発火する。倒した人によらず
+-- 発火する（GeninKotaiService が兵数を1減らし、個体戦で倒されたなら交戦の損害にも数える）
 EnemyService.kotaiDefeated = kotaiDefeatedEvent.Event
 
 local zensenDefeatedEvent = Instance.new("BindableEvent")
--- 交戦の損害の演出で前線の個体が倒れたときに、モデル・部隊 ID・軍・倒れた位置（Vector3）で発火する（兵数は交戦の計算で
--- 減らし終えているので、kotaiDefeated では知らせない。HojuTempoService の下忍待ちの記録が、近くの下忍が倒れたことに数える）
+-- 交戦の計算の損害で個体を倒れさせた（defeatKotai）ときに、モデル・部隊 ID・軍・倒れた位置（Vector3）で発火する（兵数は
+-- 交戦の計算で減らし終えているので、kotaiDefeated では知らせない。HojuTempoService の下忍待ちの記録が、近くの下忍が倒れた
+-- ことに数える）
 EnemyService.zensenDefeated = zensenDefeatedEvent.Event
 
 local enemiesFolder: Folder
@@ -421,14 +424,8 @@ local NEAR_RANGE = 10
 local STEP = 3
 -- 倒れているときの、地面から HumanoidRootPart の中心までの高さ（体の大きさの倍率を掛ける）
 local LIE_HEIGHT = 1
--- 交戦中の個体は、前線か控えの並ぶ位置からこの距離（スタッド）より離れていなければ、着いたとみなして止まる
--- （Humanoid:MoveTo は目標の 0.7〜0.8 スタッド手前で止まるので、それより広くする）
-local ZENSEN_TOLERANCE = 1.5
--- 並ぶ位置に着いた個体は、正面と相手の部隊の方の向きのずれがこの角度（度）より大きければ向き直す
+-- 個体戦で攻撃するときは、正面と相手の方の向きのずれがこの角度（度）より大きければ向き直す
 local TURN_THRESHOLD = 5
--- 窓口で正面の向きを出すときに、正面が水平に近いとみなす HumanoidRootPart の LookVector の上下の成分の上限
--- （倒れている個体の正面は出さない）
-local UPRIGHT_LIMIT = 0.7
 -- 下忍のモーションの優先度の名前（Motions.geninPriorityOf）から引く、トラックの優先度
 local MOTION_PRIORITIES: { [Motions.GeninPriority]: Enum.AnimationPriority } = {
 	Idle = Enum.AnimationPriority.Idle,
@@ -535,12 +532,17 @@ end
 
 -- 立ち位置を決めるときの近くの体（体が重なりうる距離にいる、生きている体。軍によらない）。
 -- attackersOnly なら待っている下忍を除く（攻撃する下忍が、外側で待つ下忍や味方軍の下忍の個体にずらされて
--- 攻撃が届かなくならないように）
-local function neighborsOf(enemy: Enemy, attackersOnly: boolean): { EnemySpacing.Neighbor }
+-- 攻撃が届かなくならないように）。except は除く体（個体戦の相手。相手を囲む位置を、相手自身でずらさない）
+local function neighborsOf(enemy: Enemy, attackersOnly: boolean, except: Enemy?): { EnemySpacing.Neighbor }
 	local list = {}
 	local position = enemy.root.Position
 	for _, other in enemies do
-		if other ~= enemy and other.humanoid.Health > 0 and not (attackersOnly and isWaiting(other)) then
+		if
+			other ~= enemy
+			and other ~= except
+			and other.humanoid.Health > 0
+			and not (attackersOnly and isWaiting(other))
+		then
 			local p = other.root.Position
 			local reach = enemy.radius + other.radius
 			if math.abs(p.X - position.X) < reach and math.abs(p.Z - position.Z) < reach then
@@ -570,6 +572,7 @@ local function updatePoison(enemy: Enemy, now: number)
 			enemy.lastHitBy = poison.attacker
 		end
 		enemy.lastHitSilent = false
+		enemy.kotaisenHit = false
 		enemy.humanoid:TakeDamage(Config.Poison.Damage)
 	end
 	if now >= poison.untilTime or enemy.humanoid.Health <= 0 then
@@ -604,6 +607,14 @@ local function michiPoint(point: Vector3): Vector3
 		return Vector3.new(x, point.Y, z)
 	end
 	return point
+end
+
+-- 道の障壁を置いている間の、2点の間に壁が無いかを確かめる関数（個体戦の相手選びと攻撃）。置いていなければ nil
+local function mitooshiOf(): Kotaisen.Mitooshi?
+	if MichiShohekiService.isActive() then
+		return MichiShohekiService.mitooshi
+	end
+	return nil
 end
 
 -- 吹き飛んで飛んでいる・倒れている・起き上がっている下忍は、攻撃トークンを持たない（のけぞりの間は持ったまま）
@@ -890,46 +901,88 @@ local function stopMotions(rig: Rig)
 	end
 end
 
--- 交戦の前線の個体の攻撃の動作。下忍の攻撃のモーション（Motions.Genin.Attack）を個体の Animator で再生する。
+-- 個体戦の攻撃の動作。下忍の攻撃のモーション（Motions.Genin.Attack）を個体の Animator で再生する。
 -- モーションがまだ無い（ID が 0 か、読み込めない）間は、正面 look に小さな斬撃の仮エフェクトを出す。
--- どちらも見た目だけで、当たり判定は無い（プレイヤーにも個体にも当たらず、ダメージも反応も起こさない）
+-- どちらも見た目だけで、当たり判定は無い（ダメージは hitByKotai が相手の個体にだけ当てる）
 local function swing(enemy: Enemy, look: Vector3)
 	if not playAttack(enemy) then
 		Vfx.slash(enemy.root.Position, look)
 	end
 end
 
--- 次に攻撃の動作をする時刻。Zensen 節の間隔に、乱数の秒数を足す（前線の個体がそろって振らないように）
+-- 次に攻撃する時刻。Zensen 節の間隔に、乱数の秒数を足す（個体がそろって振らないように）
 local function nextSwingTime(now: number): number
 	return now + Config.Zensen.AttackInterval + math.random() * Config.Zensen.AttackRandom
 end
 
--- 交戦中の部隊の個体を、前線か控えの並ぶ位置へ寄せ、相手の部隊の方を向かせる。並ぶ位置に着いた前線の個体は、
--- 向かい合う相手の個体がいれば、間隔をあけて攻撃の動作をする（当たり判定は無い）
-local function holdZensen(enemy: Enemy, order: ZensenOrder, now: number)
+-- 個体戦で、個体 target に相手の個体の攻撃を当て、体力を amount 減らす（origin は攻撃した個体の位置）。倒した人はいないので、
+-- 撃破数・救援数に数えない。倒れたら kotaiDefeated に個体戦で倒れたことを添える（部隊の兵数を1減らし、交戦の損害に数える）。
+-- 白く光らせてのけぞらせる（吹き飛んでいる・倒れている体はのけぞらせない。空中で浮かせ直さない）
+local function hitByKotai(target: Enemy, amount: number, origin: Vector3, now: number)
+	if enemies[target.model] ~= target or target.humanoid.Health <= 0 then
+		return
+	end
+	target.lastHitBy = nil
+	target.lastHitSilent = false
+	target.kotaisenHit = true
+	local downed = isDowned(target)
+	Vfx.hit(target.model)
+	target.humanoid:TakeDamage(amount)
+	if not downed and target.humanoid.Health > 0 then
+		Hanno.react(target.body, { reaction = "Flinch", origin = origin, force = 0 }, now)
+	end
+end
+
+-- 個体戦（#89）。交戦中の部隊の個体を、選んだ相手の個体の手前へ歩かせ、攻撃が届けば攻撃の間隔ごとに斬らせる。
+-- 歩く先はほかの体と重ならない相手の手前（EnemySpacing）で、道の障壁を置いている間は壁を回り込む。相手も近づいてくるので、
+-- 近すぎても下がらない。攻撃は、届く距離で間に壁が無いとき（Kotaisen.todoku）だけ当てる
+local function kirikomu(enemy: Enemy, kirikomi: Kirikomi, now: number)
+	local aite = kirikomi.aite
+	-- 同じ判断の中でほかの個体が先に倒した相手は追わない（次の判断で選び直す）
+	if enemies[aite.model] ~= aite or aite.humanoid.Health <= 0 then
+		enemy.kirikomi = nil
+		enemy.humanoid:Move(Vector3.zero)
+		return
+	end
 	local position = enemy.root.Position
-	local point = michiPoint(order.point)
-	if horizontalDistance(position, point) > ZENSEN_TOLERANCE then
-		local x, z = michiGoal(position, point.X, point.Z)
+	local target = aite.root.Position
+	local here = { x = position.X, z = position.Z }
+	local center = { x = target.X, z = target.Z }
+	local range = enemy.def.AttackRange
+	-- 歩いて止まっても攻撃が届く位置を目指す（Humanoid:MoveTo は目標の手前で止まる）
+	local standOff = range - STAND_OFF_MARGIN - ARRIVAL_GAP
+	local goal = EnemySpacing.goal(here, enemy.radius, center, standOff, neighborsOf(enemy, false, aite), enemy.spin)
+	if goal.shifted or goal.distance > standOff + EnemySpacing.TOLERANCE then
+		local point = goal.point
+		if goal.distance < NEAR_RANGE then
+			point = EnemySpacing.stepToward(here, point, center, standOff, STEP)
+		end
+		local x, z = michiGoal(position, point.x, point.z)
 		enemy.humanoid:MoveTo(Vector3.new(x, position.Y, z))
-		enemy.swingAt = nil
+	else
+		enemy.humanoid:Move(Vector3.zero)
+	end
+	if not Kotaisen.todoku(here, center, range, mitooshiOf()) then
 		return
 	end
-	enemy.humanoid:Move(Vector3.zero)
-	faceToward(enemy, order.look)
-	local aite = if order.front and order.aite then enemies[order.aite] else nil
-	if not aite or aite.humanoid.Health <= 0 then
-		enemy.swingAt = nil
+	kirikomi.since = now
+	local nextAt = enemy.nextKirikomi
+	if not nextAt then
+		-- 届いたら、間隔の中のばらけた時刻に最初の攻撃をする
+		enemy.nextKirikomi = now + math.random() * (Config.Zensen.AttackInterval + Config.Zensen.AttackRandom)
 		return
 	end
-	local swingAt = enemy.swingAt
-	if not swingAt then
-		-- 着いたら、間隔の中のばらけた時刻に最初の攻撃の動作をする
-		enemy.swingAt = now + math.random() * (Config.Zensen.AttackInterval + Config.Zensen.AttackRandom)
-	elseif now >= swingAt then
-		swing(enemy, order.look)
-		enemy.swingAt = nextSwingTime(now)
+	if now < nextAt then
+		return
 	end
+	enemy.nextKirikomi = nextSwingTime(now)
+	local look = Vector3.new(target.X - position.X, 0, target.Z - position.Z)
+	if look.Magnitude > 1e-3 then
+		look = look.Unit
+		faceToward(enemy, look)
+	end
+	swing(enemy, look)
+	hitByKotai(aite, kirikomi.damage, position, now)
 end
 
 local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
@@ -948,10 +1001,10 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 		return
 	end
 	if not aim then
-		-- 交戦中の部隊の個体は、前線か控えに並ぶ
-		local order = enemy.zensen
-		if order then
-			holdZensen(enemy, order, now)
+		-- 交戦中の部隊の個体は、個体戦の相手へ歩いて斬り合う
+		local kirikomi = enemy.kirikomi
+		if kirikomi then
+			kirikomu(enemy, kirikomi, now)
 			return
 		end
 		-- 狙う相手がいない（味方軍の下忍の個体はいつも）部隊の下忍の個体は、部隊の位置の周りの自分の位置へ戻る
@@ -1025,85 +1078,103 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 	end
 end
 
--- 交戦の組の片側の個体を、並びの計算に渡す形にする。前の並びの位置（列と列の中の位置の番号）も渡して引き継ぐ
-local function zensenSideOf(position: Zensen.Point, list: { Enemy }): Zensen.Side
-	local kotai: { Zensen.Kotai } = {}
-	for _, enemy in list do
-		local p = enemy.root.Position
-		local previous = enemy.zensen
-		table.insert(kotai, {
-			id = enemy.model.Name,
-			x = p.X,
-			z = p.Z,
-			row = if previous then previous.row else nil,
-			column = if previous then previous.column else nil,
-		})
-	end
-	return { position = position, kotai = kotai }
-end
-
--- 並びの計算の結果を、片側の個体の並ぶ位置にする。byName は両側の個体を名前で引く表（向かい合う相手を引く）
-local function applyZensen(list: { Enemy }, layout: Zensen.SideLayout, byName: { [string]: Model })
-	local look = Vector3.new(layout.look.x, 0, layout.look.z)
-	for _, enemy in list do
-		local slot = layout.slots[enemy.model.Name]
-		if slot then
-			enemy.zensen = {
-				point = Vector3.new(slot.point.x, 0, slot.point.z),
-				look = look,
-				row = slot.row,
-				column = slot.column,
-				front = slot.front,
-				aite = if slot.aite then byName[slot.aite] else nil,
-			}
-		else
-			enemy.zensen = nil
-		end
-	end
-end
-
--- 交戦中の部隊の個体のうち、プレイヤーを狙っていない生きている個体を、交戦の組ごとに前線と控えに並べる（Zensen.layout）。
--- 交戦していない個体と、プレイヤーを狙っている個体は並べない
-local function arrangeZensen(aims: { [Enemy]: Target }, kosenOf: (butaiId: string?) -> KosenInfo?)
+-- 個体戦（#89）の相手を決める。交戦中の部隊の生きている個体のうち、プレイヤーを狙っていないものは、今の相手を続けられれば
+-- 続け（Kotaisen.tsuzukeru）、続けられなければ交戦の相手の部隊の生きている個体から選び直す（Kotaisen.erabu。近づけなかった
+-- 相手は外す）。相手を続ける個体を先に数え、選び直す個体は、自分を狙っている相手を先に、ほかは狙われている数が MaxPerAite
+-- 未満の相手を選ぶ（1対1の斬り合いの組にする）。交戦していない個体とプレイヤーを狙っている個体は、相手を持たない
+local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: string?) -> KosenInfo?, now: number)
+	local mitooshi = mitooshiOf()
+	-- 部隊 ID ごとの、生きている個体（相手の候補）
 	local byButai: { [string]: { Enemy } } = {}
 	for _, enemy in enemies do
 		local butaiId = enemy.butai
-		if butaiId and enemy.humanoid.Health > 0 and not aims[enemy] and kosenOf(butaiId) then
+		if butaiId and enemy.humanoid.Health > 0 then
 			local list = byButai[butaiId]
 			if not list then
 				list = {}
 				byButai[butaiId] = list
 			end
 			table.insert(list, enemy)
-		else
-			enemy.zensen = nil
 		end
 	end
-	local done: { [string]: boolean } = {}
-	for butaiId in byButai do
-		local info = kosenOf(butaiId)
-		if done[butaiId] or not info then
+	-- 相手の個体の名前ごとの、狙われている数と、狙っている個体の名前
+	local nerawareta: { [string]: number } = {}
+	local mukauOf: { [string]: { [string]: boolean } } = {}
+	local function nerau(attacker: Enemy, aite: Enemy)
+		local name = aite.model.Name
+		nerawareta[name] = (nerawareta[name] or 0) + 1
+		local mukau = mukauOf[name]
+		if not mukau then
+			mukau = {}
+			mukauOf[name] = mukau
+		end
+		mukau[attacker.model.Name] = true
+	end
+	type Erabinaoshi = { enemy: Enemy, info: KosenInfo, nozoku: string? }
+	local erabinaoshi: { Erabinaoshi } = {}
+	for _, enemy in enemies do
+		local info = kosenOf(enemy.butai)
+		if not info or aims[enemy] or enemy.humanoid.Health <= 0 then
+			enemy.kirikomi = nil
 			continue
 		end
-		done[butaiId] = true
-		done[info.aite] = true
-		-- 組の中の順は部隊 ID の順にそろえる（2つの部隊が同じ位置にいるときの向きを、どちらから並べても同じにする）
-		local firstId, secondId = butaiId, info.aite
-		local firstPosition, secondPosition = info.position, info.aitePosition
-		if secondId < firstId then
-			firstId, secondId = secondId, firstId
-			firstPosition, secondPosition = secondPosition, firstPosition
-		end
-		local firstList, secondList = byButai[firstId] or {}, byButai[secondId] or {}
-		local byName: { [string]: Model } = {}
-		for _, list in { firstList, secondList } do
-			for _, enemy in list do
-				byName[enemy.model.Name] = enemy.model
+		local kirikomi = enemy.kirikomi
+		local nozoku: string? = nil
+		if kirikomi then
+			local aite = kirikomi.aite
+			local alive = enemies[aite.model] == aite and aite.humanoid.Health > 0 and aite.butai == info.aite
+			local p = enemy.root.Position
+			local there: Kotaisen.Point? = nil
+			if alive then
+				local q = aite.root.Position
+				there = { x = q.X, z = q.Z }
+			end
+			if Kotaisen.tsuzukeru({ x = p.X, z = p.Z }, there, now - kirikomi.since, mitooshi) then
+				kirikomi.damage = info.damage
+				nerau(enemy, aite)
+				continue
+			end
+			if alive then
+				nozoku = aite.model.Name
 			end
 		end
-		local layout = Zensen.layout(zensenSideOf(firstPosition, firstList), zensenSideOf(secondPosition, secondList))
-		applyZensen(firstList, layout.a, byName)
-		applyZensen(secondList, layout.b, byName)
+		enemy.kirikomi = nil
+		table.insert(erabinaoshi, { enemy = enemy, info = info, nozoku = nozoku })
+	end
+	-- 交戦の相手の部隊ごとの候補（要るときだけ作る）
+	local kouhoOf: { [string]: { Kotaisen.Kouho } } = {}
+	local byName: { [string]: Enemy } = {}
+	for _, item in erabinaoshi do
+		local aiteId = item.info.aite
+		local kouho = kouhoOf[aiteId]
+		if not kouho then
+			local list: { Kotaisen.Kouho } = {}
+			for _, other in byButai[aiteId] or {} do
+				if other.gun ~= item.enemy.gun then
+					local q = other.root.Position
+					table.insert(list, { id = other.model.Name, x = q.X, z = q.Z })
+					byName[other.model.Name] = other
+				end
+			end
+			kouhoOf[aiteId] = list
+			kouho = list
+		end
+		local p = item.enemy.root.Position
+		local id = Kotaisen.erabu(
+			{ x = p.X, z = p.Z },
+			kouho :: { Kotaisen.Kouho },
+			nerawareta,
+			mukauOf[item.enemy.model.Name],
+			mitooshi,
+			nil,
+			item.nozoku
+		)
+		local aite = if id then byName[id] else nil
+		if aite then
+			item.enemy.kirikomi = { aite = aite, since = now, damage = item.info.damage }
+			item.enemy.nextKirikomi = nil
+			nerau(item.enemy, aite)
+		end
 	end
 end
 
@@ -1142,9 +1213,9 @@ local function michiFukki(enemy: Enemy, now: number)
 	end
 end
 
--- 考える間隔ごとに、敵軍の体ごとに狙うプレイヤーを決め、攻撃トークンを渡し、交戦中の部隊の個体を前線と控えに並べてから動かす。
--- 味方軍の下忍の個体はプレイヤーを狙わず、攻撃トークンの候補にも入らない（部隊について歩くか、交戦中なら前線と控えに並ぶ）。
--- 交戦中の部隊の敵軍の個体は、Zensen 節の AggroRange 以内のプレイヤーだけを狙い、狙っている間は並ばない
+-- 考える間隔ごとに、敵軍の体ごとに狙うプレイヤーを決め、攻撃トークンを渡し、交戦中の部隊の個体の個体戦の相手を決めてから
+-- 動かす。味方軍の下忍の個体はプレイヤーを狙わず、攻撃トークンの候補にも入らない（部隊について歩くか、交戦中なら個体戦）。
+-- 交戦中の部隊の敵軍の個体は、Zensen 節の AggroRange 以内のプレイヤーだけを狙い、狙っている間は個体戦の相手を持たない
 local function thinkOnce(now: number)
 	local aims: { [Enemy]: Target } = {}
 	local candidates: { [Player]: { KogekiToken.Candidate } } = {}
@@ -1248,7 +1319,7 @@ local function thinkOnce(now: number)
 			end
 		end
 		updateTokens(candidates, now)
-		arrangeZensen(aims, kosenOf)
+		assignKirikomi(aims, kosenOf, now)
 	end
 	for _, enemy in enemies do
 		michiFukki(enemy, now)
@@ -1354,10 +1425,19 @@ local function onEnemyDied(enemy: Enemy)
 		PlayerService.addGekihasu(living)
 		gekihaEvent:Fire(enemy.kind, enemy.gun, position, living, enemy.butai)
 	end
-	-- 部隊の下忍の個体は、倒した人によらず知らせる（兵数を1減らす）。交戦の損害の演出で倒した個体は、
-	-- 兵数を交戦の計算で減らし終えているので知らせない（倒した人もいないので、上の撃破にも数えない）
+	-- 部隊の下忍の個体は、倒した人によらず知らせる（兵数を1減らす。個体戦で倒れたら、そのことを添える）。
+	-- 交戦の計算の損害で倒した個体は、兵数を交戦の計算で減らし終えているので知らせない（倒した人もいないので、
+	-- 上の撃破にも数えない）
 	if enemy.butai and not enemy.kosenSongai then
-		kotaiDefeatedEvent:Fire(enemy.model, enemy.butai, enemy.gun, position, living, enemy.lastHitSilent)
+		kotaiDefeatedEvent:Fire(
+			enemy.model,
+			enemy.butai,
+			enemy.gun,
+			position,
+			living,
+			enemy.lastHitSilent,
+			living == nil and enemy.kotaisenHit == true
+		)
 	elseif enemy.butai then
 		zensenDefeatedEvent:Fire(enemy.model, enemy.butai, enemy.gun, position)
 	end
@@ -1624,8 +1704,8 @@ function EnemyService.setHomeProvider(provider: (butaiId: string) -> Vector3?)
 	homeProvider = provider
 end
 
--- 部隊 ID から交戦中の部隊の様子（交戦の相手の部隊 ID と両部隊の位置）を引く関数を登録する。交戦していなければ nil を返す。
--- 交戦中の部隊の個体は、交戦の組ごとに前線と控えに並ぶ
+-- 部隊 ID から交戦中の部隊の様子（交戦の相手の部隊 ID と、個体戦の1回の攻撃のダメージ）を引く関数を登録する。
+-- 交戦していなければ nil を返す。交戦中の部隊の個体は、相手の部隊の個体と個体戦をする
 function EnemyService.setKosenProvider(provider: (butaiId: string) -> KosenInfo?)
 	kosenProvider = provider
 end
@@ -1637,7 +1717,7 @@ function EnemyService.setTsuisekiProvider(provider: ((butaiId: string) -> Tsuise
 end
 
 -- 部隊 ID から、撤退か突破で行き先へ動いている部隊か（#102）を引く関数を登録する（nil で外す）。true の部隊の敵軍の個体は、
--- プレイヤーを狙わず、部隊の位置の周りの自分の位置へ戻って部隊について歩く（交戦中なら前線と控えに並ぶ）
+-- プレイヤーを狙わず、部隊の位置の周りの自分の位置へ戻って部隊について歩く（交戦中なら個体戦）
 function EnemyService.setTettaiProvider(provider: ((butaiId: string) -> boolean)?)
 	tettaiProvider = provider
 end
@@ -1684,76 +1764,79 @@ function EnemyService.butaiOf(model: Model): string?
 	return if enemy then enemy.butai else nil
 end
 
--- 交戦中の部隊の敵軍の個体が、近くのプレイヤーを狙うかを切り替える（確認用。止めると、前線の攻撃の動作が
+-- 交戦中の部隊の敵軍の個体が、近くのプレイヤーを狙うかを切り替える（確認用。止めると、個体戦の攻撃が
 -- プレイヤーに当たらないことを、攻撃トークンの攻撃と分けて確かめられる）
 function EnemyService.setKosenAggro(enabled: boolean)
 	kosenAggro = enabled
 end
 
--- 交戦の損害の演出で、部隊の前線の個体を count 体まで倒れさせ、倒れさせた個体のモデルを返す（前線の個体が足りなければ全員）。
--- 前線の個体は最後の判断で並べたもの。相手と向かい合って並ぶ位置に着いている個体を先に選び（Zensen.chooseFallen）、
--- 並ぶ位置に着いている向かい合う相手に、その時に攻撃の動作をさせる。部隊の兵数は交戦の計算で減らし終えているので、
--- 倒れても撃破数・兵数・拠点の耐久・救援数に数えない（倒した人を持たせず、kotaiDefeated でも知らせない）
-function EnemyService.defeatZensen(butaiId: string, count: number): { Model }
-	local candidates: { Zensen.FallCandidate } = {}
-	local byName: { [string]: Enemy } = {}
-	for model, enemy in enemies do
-		local order = enemy.zensen
-		if enemy.butai == butaiId and enemy.humanoid.Health > 0 and order and order.front then
-			local distance = horizontalDistance(enemy.root.Position, order.point)
-			byName[model.Name] = enemy
-			table.insert(candidates, {
-				id = model.Name,
-				engaged = order.aite ~= nil and distance <= ZENSEN_TOLERANCE,
-				distance = distance,
+-- 部隊の生きている個体のうち、個体戦の相手を持つ個体の数（交戦の計算に入れない兵の数。ButaiService が引く）
+function EnemyService.kirikomiCountOf(butaiId: string): number
+	local count = 0
+	for _, enemy in enemies do
+		if enemy.butai == butaiId and enemy.kirikomi and enemy.humanoid.Health > 0 then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- 交戦の計算の損害を出ていない兵で受けきれない分（Kotaisen.step の kotai）だけ、部隊の生きている個体のうち個体戦の相手を
+-- 持たない個体（交戦の計算の担当）を count 体まで倒れさせ、倒れさせた個体のモデルを返す（足りなければいる分だけ）。
+-- プレイヤーを狙っていない個体を先に、体力の少ない順（受けていたダメージを先に数える）、同じなら相手の部隊の位置 toward に
+-- 近い順に選ぶ。部隊の兵数は交戦の計算で減らし終えているので、倒れても撃破数・兵数・拠点の耐久・救援数に数えない
+-- （倒した人を持たせず、kotaiDefeated でも知らせない）
+function EnemyService.defeatKotai(butaiId: string, count: number, toward: Vector3): { Model }
+	type Entry = { enemy: Enemy, player: boolean, health: number, distance: number }
+	local order: { Entry } = {}
+	for _, enemy in enemies do
+		if enemy.butai == butaiId and not enemy.kirikomi and enemy.humanoid.Health > 0 then
+			table.insert(order, {
+				enemy = enemy,
+				player = enemy.target ~= nil,
+				health = enemy.humanoid.Health,
+				distance = horizontalDistance(enemy.root.Position, toward),
 			})
 		end
 	end
-	local now = os.clock()
-	local fallen = {}
-	for _, id in Zensen.chooseFallen(candidates, count) do
-		local enemy = byName[id]
-		local order = enemy.zensen
-		-- 向かい合う相手が斬ったように、並ぶ位置に着いている相手に、その時に攻撃の動作をさせる
-		local aite = if order and order.aite then enemies[order.aite] else nil
-		local aiteOrder = if aite then aite.zensen else nil
-		if
-			aite
-			and aiteOrder
-			and aite.humanoid.Health > 0
-			and horizontalDistance(aite.root.Position, aiteOrder.point) <= ZENSEN_TOLERANCE
-			and not Hanno.busy(aite.body, now)
-		then
-			swing(aite, aiteOrder.look)
-			aite.swingAt = nextSwingTime(now)
+	table.sort(order, function(a: Entry, b: Entry): boolean
+		if a.player ~= b.player then
+			return not a.player
+		elseif a.health ~= b.health then
+			return a.health < b.health
+		elseif a.distance ~= b.distance then
+			return a.distance < b.distance
 		end
+		return a.enemy.model.Name < b.enemy.model.Name
+	end)
+	local fallen = {}
+	for index = 1, math.min(math.max(math.floor(count), 0), #order) do
+		local enemy = order[index].enemy
 		Vfx.hit(enemy.model)
 		enemy.kosenSongai = true
 		enemy.lastHitBy = nil
 		enemy.lastHitSilent = false
+		enemy.kotaisenHit = false
 		enemy.humanoid.Health = 0
 		table.insert(fallen, enemy.model)
 	end
 	return fallen
 end
 
--- 部隊の生きている個体の、交戦中の様子（前線か控えか・向かい合う相手・正面の向き・並ぶ位置までの距離と着いたか・
--- 狙ったプレイヤー）を名前の順に返す（窓口の確認用）
+-- 部隊の生きている個体の、個体戦の様子（攻めている相手の個体・相手までの距離と攻撃が届く距離か・狙ったプレイヤー）を
+-- 名前の順に返す（窓口の確認用）
 function EnemyService.kosenKotaiOf(butaiId: string): { KosenKotai }
 	local list: { KosenKotai } = {}
 	for model, enemy in enemies do
 		if enemy.butai == butaiId and enemy.humanoid.Health > 0 then
-			local order = enemy.zensen
-			local facing = enemy.root.CFrame.LookVector
-			local upright = math.abs(facing.Y) <= UPRIGHT_LIMIT
-			local distance = if order then horizontalDistance(enemy.root.Position, order.point) else nil
+			local kirikomi = enemy.kirikomi
+			local aite = if kirikomi then kirikomi.aite else nil
+			local distance = if aite then horizontalDistance(enemy.root.Position, aite.root.Position) else nil
 			table.insert(list, {
 				name = model.Name,
-				front = if order then order.front else nil,
-				aite = if order and order.aite then order.aite.Name else nil,
-				look = if upright then { x = facing.X, z = facing.Z } else nil,
+				aite = if aite then aite.model.Name else nil,
 				distance = distance,
-				arrived = if distance then distance <= ZENSEN_TOLERANCE else nil,
+				todoku = if distance then distance <= enemy.def.AttackRange else nil,
 				player = enemy.target,
 			})
 		end
@@ -1762,6 +1845,16 @@ function EnemyService.kosenKotaiOf(butaiId: string): { KosenKotai }
 		return a.name < b.name
 	end)
 	return list
+end
+
+-- 生きている体が受けているダメージの割合（0〜1。体力が満タンなら 0）。いなければ 0。
+-- 交戦中の部隊へ戻す個体の体力の減りを、交戦の計算の端数へ引き継ぐのに使う（GeninKotaiService）
+function EnemyService.hidanOf(model: Model): number
+	local enemy = enemies[model]
+	if not enemy or enemy.humanoid.Health <= 0 or enemy.humanoid.MaxHealth <= 0 then
+		return 0
+	end
+	return math.clamp(1 - enemy.humanoid.Health / enemy.humanoid.MaxHealth, 0, 1)
 end
 
 -- 攻撃側から呼ばれる被ダメージ処理。撃破数はとどめを刺したプレイヤーに付く。
@@ -1777,6 +1870,7 @@ function EnemyService.damage(model: Model, amount: number, attacker: Player?, hi
 	-- 前に攻撃した人の撃破にもしない
 	enemy.lastHitBy = attacker
 	enemy.lastHitSilent = silent == true
+	enemy.kotaisenHit = false
 	enemy.hits += 1
 	enemy.firstHitAt = enemy.firstHitAt or os.clock()
 	enemy.humanoid:TakeDamage(amount)

@@ -354,8 +354,7 @@ test(
 		expect(k1.hu).toBe(40 + Config.MichiShoheki.KyotenYoyu)
 		-- ほかのプレイヤーの頭（およそ 5）の上からのジャンプでも越えない
 		expect(Config.MichiShoheki.Takasa > Config.Jump.Height + 5).toBe(true)
-		-- 交戦の前線（片側 Zensenhaba 体を Spacing の間隔で並べた幅）と、部隊の下忍の広がりの円が道の幅に入る
-		expect(Config.MichiShoheki.MichiHaba >= (Config.Kosen.Zensenhaba - 1) * Config.Zensen.Spacing).toBe(true)
+		-- 部隊の下忍の広がりの円が道の幅に入る
 		expect(Config.MichiShoheki.MichiHaba >= Config.GeninKotai.Spread * 2).toBe(true)
 		-- 狭める幅は道の幅より狭く、足場は通路より狭くない
 		expect(Config.MichiShoheki.SebameHaba < Config.MichiShoheki.MichiHaba).toBe(true)
