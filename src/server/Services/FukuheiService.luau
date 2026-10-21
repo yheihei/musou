@@ -1,17 +1,24 @@
 --!strict
--- 秘計の伏兵。発動者の足元に味方の部隊（伏兵部隊）を潜ませ、近づいた相手の部隊かプレイヤーを奇襲して士気を下げる。
+-- 秘計の伏兵。発動者の足元に味方の部隊（伏兵部隊）を潜ませ、近づいた相手の部隊・上忍か首領・プレイヤーを奇襲して士気を下げる。
 -- 伏兵部隊は部隊のデータ（ButaiService）で持ち、潜んでいる間は印（Butai.fukuhei）を付ける。
 -- 奇襲の判定は ReplicatedStorage.Shared.Fukuhei、兵数と距離は Config.luau の Fukuhei 節、潜んでいられる時間は
 -- Hikei 節の Duration.Fukuhei にある。発動の入口・使用記録・効果の時間管理は HikeiService にある。
 --
--- - 設計の表の「指定地点」は、発動者の足元とする
+-- - 設計の表の「指定地点」は、発動者の足元とする。置いた位置が拠点の範囲の中なら、その拠点を最後にいた拠点として持つ
 -- - 潜んでいる間は、交戦の相手を決める対象（ButaiService）にも、方針の迎え撃つ相手（HoshinService）にも、
---   拠点の守備と攻める軍（KyotenService）にもならない
+--   拠点の守備と攻める軍（KyotenService）にもならない。方針で動かさないので、その場から動かない
 -- - 部隊を進める間隔（Config.luau の Butai 節の MoveInterval）ごとに、潜んでいる伏兵部隊の KishuRadius 以内に
---   相手の部隊か、相手がプレイヤーの軍ならプレイヤーが来たかを確かめ、来たら奇襲する
--- - 奇襲すると姿を現し（ButaiService.reveal）、相手の部隊の士気を KishuShiki だけずっと下げてから、すぐ交戦を始める
---   （ButaiService.startKosen）。相手がほかの部隊と交戦中なら、近ければ相手が空いたときに交戦を始める
--- - 奇襲した伏兵部隊は効果を終え、普通の部隊として残る。方針は持たないので、その場にとどまる。奇襲したことは kishu で知らせる
+--   相手の部隊の中心か、相手がプレイヤーの軍ならプレイヤーが来たかを確かめ、来たら奇襲する。味方軍の伏兵部隊は、倒れていない
+--   敵軍の上忍か首領の本人が JoninKishuRadius 以内に来ても奇襲する（#113 の PM判断 2026-10-21 19:57）。本人の位置は、個体が
+--   出ていれば個体の位置（JoninKotaiService のモデルの HumanoidRootPart）、出ていなければデータの位置（JoninService）
+-- - 奇襲すると姿を現し（ButaiService.reveal）、相手の部隊があればその士気を KishuShiki だけずっと下げてから、すぐ交戦を始める
+--   （ButaiService.startKosen）。上忍か首領の本人で奇襲したら、その上忍が率いる部隊が相手（中心が遠くても）。首領と部隊を
+--   失った上忍なら、相手の部隊は無く士気も下げない。相手がほかの部隊と交戦中でも、姿を現して士気を下げるのは待たない
+--   （交戦は始められないので、近ければ相手が空いたときに交戦を始める）。奇襲は伏兵部隊ごとに1回で、兵を足しも使い直しもしない
+-- - 奇襲した伏兵部隊は効果を終え、普通の部隊として残る。味方軍の伏兵部隊は、奇襲した位置に一番近い自分の軍の拠点を担当の拠点に
+--   して攻略の方針に1回だけ入れ（HoshinService.addHoshin。#113 の PM判断 2026-10-21 19:41）、交戦が終われば次の判断で
+--   道に沿って次の相手の拠点へ向かう（孤立・撤退も配置の部隊と同じ判断）。敵軍の伏兵部隊は今までどおり方針を持たず、
+--   その場にとどまる。奇襲したことは kishu で知らせ、きっかけ・距離・交戦・方針を記録に残す（窓口の DumpFukuhei）
 -- - 奇襲せずに潜んでいられる時間が過ぎるか、ステージが終わったら、伏兵部隊は消える（兵数の減少には数えない）
 -- - 潜んでいる間は、味方軍の伏兵部隊なら足元に仮の見た目（草むらと「伏兵」の札）を置く。高さは地面に合わせる。
 --   敵軍の伏兵部隊はプレイヤーに見つからないよう見た目を出さない。奇襲したら見た目を片付ける
@@ -19,16 +26,24 @@
 --   予備兵から決める。0 兵なら発動せず、理由（NoYobihei）を返す（使用回数を消費しない）。潜んだまま期限が切れたら、
 --   伏兵部隊を返却（ButaiService.remove の Henkyaku）で外し、生き残りを同じ軍団の予備兵へ戻す。登録していなければ今までどおり
 
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fukuhei = require(ReplicatedStorage.Shared.Fukuhei)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local HikeiService = require(script.Parent.HikeiService)
+local HoshinService = require(script.Parent.HoshinService)
+local JoninKotaiService = require(script.Parent.JoninKotaiService)
+local JoninService = require(script.Parent.JoninService)
+local KyotenService = require(script.Parent.KyotenService)
 local StageService = require(script.Parent.StageService)
 
 local FukuheiService = {}
@@ -66,12 +81,41 @@ export type HeisuProvider = (
 	want: number
 ) -> (number, Hikei.UseFailure?)
 
+-- 奇襲の記録（窓口の DumpFukuhei で見る）。距離は伏兵部隊の位置からの水平の距離
+type Kiroku = {
+	butai: string,
+	gun: Gun.Gun,
+	-- 置いてから奇襲するまでの秒
+	byo: number,
+	kikkake: Fukuhei.Kikkake,
+	-- きっかけまでの距離（Butai は部隊の中心、Jonin は本人、Player はプレイヤーまで）
+	kyori: number,
+	-- 交戦の相手の部隊と、その中心までの距離
+	aite: string?,
+	aiteKyori: number?,
+	-- 上忍か首領（きっかけの本人か、相手の部隊を率いる上忍）と、その本人までの距離と、本人の位置を個体から読んだか
+	jonin: string?,
+	honninKyori: number?,
+	kotai: boolean?,
+	-- 交戦を始めたか。始められなかったときに、相手が交戦していた部隊
+	kosen: boolean,
+	aiteKosen: string?,
+	-- 入れた方針と担当の拠点（味方軍の伏兵部隊だけ）
+	hoshin: string?,
+	tanto: string?,
+}
+
+-- 奇襲の記録を残す数（出撃ごとに空にする）
+local KIROKU_MAX = 20
+
 -- 伏兵部隊の ID から引く、潜んでいる伏兵部隊
 local hidden: { [string]: Entry } = {}
 -- 伏兵部隊の兵数を決める関数（軍団の帳簿を使う間だけ GundanService が渡す）
 local heisuProvider: HeisuProvider? = nil
 -- 伏兵部隊に振る番号
 local nextNumber = 1
+-- 奇襲の記録（古い順）
+local kirokuList: { Kiroku } = {}
 
 local function removeVisual(butaiId: string)
 	local folder = HikeiService.folderOf(HIKEI_ID)
@@ -153,13 +197,15 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		end
 		heisu = amount
 	end
+	local point = { x = context.position.X, z = context.position.Z }
 	local butai = ButaiService.add({
 		id = id,
 		gun = context.gun,
 		heisu = heisu,
-		position = { x = context.position.X, z = context.position.Z },
+		position = point,
 		jonin = nil,
-		kyoten = nil,
+		-- 置いた位置が拠点の範囲の中なら、その拠点を最後にいた拠点にする（攻略に入った後、その拠点から道をたどる）
+		kyoten = KyotenService.kyotenAt(point),
 		fukuhei = true,
 	})
 	if not butai then
@@ -199,16 +245,106 @@ local function finish(effect: Hikei.Effect, _reason: HikeiService.FinishReason)
 	ButaiService.remove(butaiId, "Henkyaku")
 end
 
--- 奇襲する。姿を現し、相手の部隊がいれば士気を下げてから交戦を始め、効果を終える
-local function kishu(entry: Entry, target: string?)
+local function round(value: number): number
+	return math.round(value * 10) / 10
+end
+
+-- 上忍と首領の本人（倒れた上忍と首領も入れる。判定が外す）。位置は、個体が出ていれば個体の位置（モデルの HumanoidRootPart）、
+-- 出ていなければデータの位置。kotaiIds に、個体の位置を読んだ上忍と首領のキャラクター ID を入れる
+local function joninsOf(kotaiIds: { [string]: boolean }): { Fukuhei.Jonin }
+	local result: { Fukuhei.Jonin } = {}
+	for _, jonin in JoninService.list() do
+		local position = { x = jonin.position.x, z = jonin.position.z }
+		local model = JoninKotaiService.modelOf(jonin.id)
+		local root = if model then model:FindFirstChild("HumanoidRootPart") else nil
+		if root and root:IsA("BasePart") then
+			position = { x = root.Position.X, z = root.Position.Z }
+			kotaiIds[jonin.id] = true
+		end
+		table.insert(result, {
+			id = jonin.id,
+			gun = jonin.gun,
+			position = position,
+			butai = jonin.butai,
+			defeated = Jonin.isDefeated(jonin),
+		})
+	end
+	return result
+end
+
+-- 奇襲した味方軍の伏兵部隊を、奇襲した位置に一番近い自分の軍の拠点を担当の拠点にして攻略の方針に入れる
+-- （HoshinService.addHoshin。1回だけ）。入れたら担当の拠点を返す
+local function joinKoryaku(butai: Butai.Butai): string?
+	local kyotenList: { Fukuhei.Kyoten } = {}
+	for _, kyoten in KyotenService.list() do
+		local center = KyotenService.centerOf(kyoten.id)
+		if center then
+			table.insert(kyotenList, { id = kyoten.id, gun = kyoten.gun, x = center.x, z = center.z })
+		end
+	end
+	local tanto = Fukuhei.tantoOf(butai.position, butai.gun, kyotenList)
+	if tanto and HoshinService.addHoshin(butai.id, "Koryaku", tanto) then
+		return tanto
+	end
+	return nil
+end
+
+-- 奇襲の記録を足す。KIROKU_MAX を超えたら古いものから捨てる
+local function addKiroku(kiroku: Kiroku)
+	table.insert(kirokuList, kiroku)
+	while #kirokuList > KIROKU_MAX do
+		table.remove(kirokuList, 1)
+	end
+end
+
+-- 奇襲する。姿を現し、相手の部隊がいれば士気を下げてから交戦を始め、効果を終える。味方軍の伏兵部隊は攻略の方針に入れる。
+-- 相手の部隊がほかの部隊と交戦中でも、姿を現して士気を下げるのは待たない（交戦は始められない）。
+-- jonins は判定に渡した上忍と首領の本人、kotaiIds は本人の位置を個体から読んだ上忍と首領（記録に使う）
+local function kishu(
+	entry: Entry,
+	butai: Butai.Butai,
+	result: Fukuhei.Kishu,
+	jonins: { Fukuhei.Jonin },
+	kotaiIds: { [string]: boolean }
+)
 	hidden[entry.butai] = nil
 	ButaiService.reveal(entry.butai)
 	removeVisual(entry.butai)
+	local target = result.target
+	local aite = if target then ButaiService.get(target) else nil
+	local aiteKosen = if target then ButaiService.aiteOf(target) else nil
+	local kosen = false
 	if target then
 		ButaiService.lowerShiki(target, Config.Fukuhei.KishuShiki)
-		ButaiService.startKosen(entry.butai, target)
+		kosen = ButaiService.startKosen(entry.butai, target)
 	end
 	HikeiService.finishEffect(entry.effect, "Ended")
+	local tanto = if entry.effect.gun == Fukuhei.PLAYER_GUN then joinKoryaku(butai) else nil
+	-- 記録の上忍か首領は、きっかけの本人か、相手の部隊を率いる上忍
+	local joninId = result.jonin or (if aite then aite.jonin else nil)
+	local honnin: Fukuhei.Jonin? = nil
+	for _, jonin in jonins do
+		if jonin.id == joninId then
+			honnin = jonin
+			break
+		end
+	end
+	addKiroku({
+		butai = entry.butai,
+		gun = entry.effect.gun,
+		byo = round(HikeiService.now() - entry.effect.startedAt),
+		kikkake = result.kikkake,
+		kyori = round(result.distance),
+		aite = target,
+		aiteKyori = if aite then round(Butai.distance(butai.position, aite.position)) else nil,
+		jonin = joninId,
+		honninKyori = if honnin then round(Butai.distance(butai.position, honnin.position)) else nil,
+		kotai = if joninId then kotaiIds[joninId] == true else nil,
+		kosen = kosen,
+		aiteKosen = if kosen then nil else aiteKosen,
+		hoshin = if tanto then "Koryaku" else nil,
+		tanto = tanto,
+	})
 	kishuEvent:Fire(entry.effect.user, entry.effect.gun, entry.butai, target)
 end
 
@@ -240,6 +376,8 @@ local function watch()
 		table.insert(units, unitOf(butai))
 	end
 	local players = playerPositions()
+	local kotaiIds: { [string]: boolean } = {}
+	local jonins = joninsOf(kotaiIds)
 	for id, entry in table.clone(hidden) do
 		local butai = ButaiService.get(id)
 		if not butai then
@@ -248,9 +386,9 @@ local function watch()
 			HikeiService.finishEffect(entry.effect, "Ended")
 			continue
 		end
-		local found, target = Fukuhei.kishuOf(unitOf(butai), units, players)
-		if found then
-			kishu(entry, target)
+		local result = Fukuhei.kishuOf(unitOf(butai), units, players, nil, jonins)
+		if result then
+			kishu(entry, butai, result, jonins, kotaiIds)
 		end
 	end
 end
@@ -265,15 +403,90 @@ function FukuheiService.hiddenList(): { string }
 	return ids
 end
 
+-- 潜んでいる伏兵部隊ごとの残りの秒と、一番近い相手の部隊の中心までの距離、味方軍の伏兵部隊なら一番近い倒れていない相手の
+-- 上忍か首領の本人とその上忍の部隊の中心までの距離（窓口の DumpFukuhei。奇襲の内と外を確かめる）と、奇襲の記録
+local function describe(): { [string]: any }
+	local now = HikeiService.now()
+	local kotaiIds: { [string]: boolean } = {}
+	local jonins = joninsOf(kotaiIds)
+	local butaiList = ButaiService.list()
+	local senpuku = {}
+	for _, id in FukuheiService.hiddenList() do
+		local entry = hidden[id]
+		local butai = ButaiService.get(id)
+		if not butai then
+			continue
+		end
+		local opponent = Gun.opponentOf(butai.gun)
+		local nearButai: { [string]: any }? = nil
+		local nearButaiKyori = math.huge
+		for _, other in butaiList do
+			if other.gun == opponent and other.heisu > 0 and not other.fukuhei then
+				local gap = Butai.distance(butai.position, other.position)
+				if gap < nearButaiKyori then
+					nearButaiKyori = gap
+					nearButai = { id = other.id, kyori = round(gap) }
+				end
+			end
+		end
+		local nearJonin: { [string]: any }? = nil
+		local nearJoninKyori = math.huge
+		if butai.gun == Fukuhei.PLAYER_GUN then
+			for _, jonin in jonins do
+				if jonin.gun == opponent and not jonin.defeated then
+					local gap = Butai.distance(butai.position, jonin.position)
+					if gap < nearJoninKyori then
+						nearJoninKyori = gap
+						local led = if jonin.butai then ButaiService.get(jonin.butai) else nil
+						nearJonin = {
+							id = jonin.id,
+							honnin = round(gap),
+							butaiKyori = if led then round(Butai.distance(butai.position, led.position)) else nil,
+							kotai = kotaiIds[jonin.id] == true,
+						}
+					end
+				end
+			end
+		end
+		table.insert(senpuku, {
+			id = id,
+			gun = butai.gun,
+			heisu = butai.heisu,
+			kyoten = butai.kyoten,
+			position = { round(butai.position.x), round(butai.position.z) },
+			nokori = round(math.max(entry.effect.expiresAt - now, 0)),
+			butai = nearButai,
+			jonin = nearJonin,
+		})
+	end
+	return { senpuku = senpuku, kishu = kirokuList }
+end
+
 function FukuheiService.start()
 	HikeiService.register(HIKEI_ID, { activate = activate, finish = finish })
+	StageService.started:Connect(function()
+		table.clear(kirokuList)
+	end)
 	StageService.phaseChanged:Connect(function(nextPhase: StagePhase.Phase)
 		-- 次の出撃の伏兵部隊は 1 から数え直す（部隊は ButaiService が片付ける）
 		if nextPhase == "Lobby" then
 			table.clear(hidden)
+			table.clear(kirokuList)
 			nextNumber = 1
 		end
 	end)
+	DebugCommand.register(
+		"DumpFukuhei",
+		"",
+		"潜んでいる伏兵部隊（senpuku。残りの秒 nokori と、一番近い相手の部隊の中心までの距離 butai、味方軍なら一番近い敵軍の上忍か"
+			.. "首領の本人までの距離 jonin.honnin とその上忍の部隊の中心までの距離 jonin.butaiKyori、本人の位置を個体から読んだか jonin.kotai）"
+			.. "と、この出撃の奇襲の記録（kishu。きっかけ kikkake・その距離 kyori・交戦の相手 aite と中心までの距離 aiteKyori・"
+			.. "上忍か首領 jonin と本人までの距離 honninKyori・交戦を始めたか kosen・相手が交戦していた部隊 aiteKosen・"
+			.. "入れた方針 hoshin と担当の拠点 tanto。新しい 20 件）を JSON で返す（#113 の確認用）",
+		function()
+			return HttpService:JSONEncode(describe())
+		end
+	)
 
 	task.spawn(function()
 		while true do

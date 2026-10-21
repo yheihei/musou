@@ -1400,6 +1400,7 @@ local SNAPSHOT = {
 	Fukuhei = {
 		Heisu = 20,
 		KishuRadius = 40,
+		JoninKishuRadius = 40,
 		KishuShiki = 15,
 	},
 	Kishinka = {

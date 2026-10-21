@@ -538,6 +538,7 @@ export type HikeiSection = {
 export type FukuheiSection = {
 	Heisu: number,
 	KishuRadius: number,
+	JoninKishuRadius: number,
 	KishuShiki: number,
 }
 
@@ -2541,10 +2542,13 @@ local Config: Config = {
 	},
 
 	-- 秘計の伏兵。発動者の足元に潜ませる伏兵部隊と、近づいた相手への奇襲。判定は Fukuhei.luau にある。
-	-- 潜んでいられる時間は Hikei 節の Duration.Fukuhei
+	-- 潜んでいられる時間は Hikei 節の Duration.Fukuhei。奇襲した味方軍の伏兵部隊は攻略の方針に入る（#113）
 	Fukuhei = {
 		Heisu = 20, -- 伏兵部隊の兵数
-		KishuRadius = 40, -- 相手の部隊かプレイヤーがこの距離（スタッド）まで近づくと奇襲する
+		KishuRadius = 40, -- 相手の部隊の中心かプレイヤーがこの距離（スタッド）まで近づくと奇襲する
+		-- 味方軍の伏兵部隊は、相手の上忍か首領の本人（個体が出ていれば個体の位置）がこの距離（スタッド）まで近づいても奇襲する
+		-- （#113 の PM判断 2026-10-21 19:57。部隊の中心・兵数・交戦中か・攻め先は問わない。体験に合わなければこの範囲だけを変える）
+		JoninKishuRadius = 40,
 		KishuShiki = 15, -- 奇襲された相手の部隊の士気をずっと下げる量
 	},
 

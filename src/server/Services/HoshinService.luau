@@ -3,8 +3,11 @@
 -- 判断は ReplicatedStorage.Shared.Hoshin、間隔と距離は Config.luau の Hoshin 節にある。
 --
 -- - 動かすのは、配置の構成で方針を決めた部隊（率いる上忍のいない守備の部隊も含む）。
---   補充で作った守備の部隊、秘計や窓口で足した部隊は動かさない
--- - 担当の拠点は、配置で部隊が始まる拠点
+--   補充で作った守備の部隊、秘計や窓口で足した部隊は動かさない。ただし、奇襲した味方軍の伏兵部隊は、FukuheiService が
+--   addHoshin で攻略の方針に1回だけ入れ、配置の部隊と同じ判断（孤立・撤退も含む）で動かす（#113 の PM判断 2026-10-21 19:41）。
+--   潜んでいる間は入れない
+-- - 担当の拠点は、配置で部隊が始まる拠点（伏兵部隊は、奇襲した位置に一番近い自分の軍の拠点。Fukuhei.tantoOf）。
+--   最後に着いた拠点の無い部隊（拠点の外に置いた伏兵部隊）は、どこかの拠点に着くまで担当の拠点から来たものとして道のりを測る
 -- - 戦闘のフェーズの間、Config.luau の Hoshin 節の Interval ごとに判断し直す
 -- - 拠点を目指すときは、つながりの経由点をたどって道筋の次の拠点へ向かう（ButaiService.moveToKyoten）。
 --   着いたら判断し直して、その次の拠点へ向かう。道のりは部隊の今の位置から測る（拠点の間を進んでいる部隊は、
@@ -157,6 +160,18 @@ function HoshinService.inheritHoshin(butaiId: string, fromId: string): boolean
 		return false
 	end
 	entries[butaiId] = { hoshin = entry.hoshin, tanto = entry.tanto }
+	return true
+end
+
+-- 部隊 butaiId を、方針 hoshin（担当の拠点 tanto）で動かす部隊に加える。次の判断から、配置の部隊と同じ判断（孤立・撤退も
+-- 含む）で目的地を決める（奇襲した味方軍の伏兵部隊。#113）。もう方針で動かす部隊なら変えずに false（登録は1回だけ）。
+-- 部隊がいないか、担当の拠点が出撃したステージに無ければ false
+function HoshinService.addHoshin(butaiId: string, hoshin: Haichi.Hoshin, tanto: string): boolean
+	if entries[butaiId] or not ButaiService.get(butaiId) or not KyotenService.get(tanto) then
+		return false
+	end
+	entries[butaiId] = { hoshin = hoshin, tanto = tanto }
+	decisions[butaiId] = nil
 	return true
 end
 
@@ -570,7 +585,9 @@ local function think()
 			ButaiService.setRiyu(butai.id, nil)
 			continue
 		end
-		local kyoten = butai.kyoten
+		-- 最後に着いた拠点の無い部隊（拠点の外に置いて奇襲した伏兵部隊。#113）は、担当の拠点（奇襲した位置に一番近い自分の軍の
+		-- 拠点）から来たものとして道のりを測る（一番近い拠点か担当の拠点へまっすぐ向かってから、つながりをたどる）
+		local kyoten = butai.kyoten or entry.tanto
 		local decision = Hoshin.decide({
 			id = butai.id,
 			gun = butai.gun,
