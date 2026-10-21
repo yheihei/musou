@@ -8,9 +8,10 @@
 --   地面や建物（Default）とはどれもぶつかる
 -- - プレイヤーどうしはぶつかる
 -- - キャラクターに後から足した部品（武器、見た目の差し替え）も同じグループにする
--- - 秘計の落石の岩は、使った軍の相手の軍の下忍と上忍の個体だけを止める。プレイヤーは通り抜ける。
---   敵軍の個体を止める岩は RakusekiTekigun（Enemy とだけぶつかる）、味方軍の個体を止める岩は RakusekiMikatagun
---   （Mikatagun とだけぶつかる）。味方軍の個体は、上忍と首領の個体（#91）と下忍の個体（#82）
+-- - 秘計の落石の岩は、使った軍の相手の軍の下忍と上忍の個体と、軍に関係なくプレイヤーを止める
+--   （#114 の PM判断 2026-10-21 22:25。見える岩をすり抜けない）。使った軍の個体は通り抜ける。
+--   敵軍の個体を止める岩は RakusekiTekigun（Enemy と Player とぶつかる）、味方軍の個体を止める岩は RakusekiMikatagun
+--   （Mikatagun と Player とぶつかる）。味方軍の個体は、上忍と首領の個体（#91）と下忍の個体（#82）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PhysicsService = game:GetService("PhysicsService")
@@ -52,9 +53,10 @@ function CollisionGroups.setup()
 		PhysicsService:CollisionGroupSetCollidable(kotai, CollisionGroups.ENEMY, false)
 		PhysicsService:CollisionGroupSetCollidable(kotai, CollisionGroups.MIKATAGUN, false)
 	end
-	-- 落石の岩はプレイヤーを止めない。敵軍の個体を止める岩は Enemy とだけ、味方軍の個体を止める岩は Mikatagun とだけぶつかる
+	-- 落石の岩はどちらの軍の岩でもプレイヤーを止める。敵軍の個体を止める岩は Enemy を、味方軍の個体を止める岩は Mikatagun を止め、
+	-- 使った軍の個体は通す
 	for _, rock in { CollisionGroups.RAKUSEKI_TEKIGUN, CollisionGroups.RAKUSEKI_MIKATAGUN } do
-		PhysicsService:CollisionGroupSetCollidable(rock, CollisionGroups.PLAYER, false)
+		PhysicsService:CollisionGroupSetCollidable(rock, CollisionGroups.PLAYER, true)
 	end
 	PhysicsService:CollisionGroupSetCollidable(CollisionGroups.RAKUSEKI_MIKATAGUN, CollisionGroups.ENEMY, false)
 	PhysicsService:CollisionGroupSetCollidable(CollisionGroups.RAKUSEKI_TEKIGUN, CollisionGroups.MIKATAGUN, false)

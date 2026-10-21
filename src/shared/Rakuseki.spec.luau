@@ -226,8 +226,8 @@ test(
 	end
 )
 
-test("既定は残さず、落石の効果時間は今までどおり 90 秒", function()
-	expect(Config.Rakuseki.Eizoku.Enabled).toBe(false)
+test("既定は残し、残さない岩の効果時間は今までどおり 90 秒", function()
+	expect(Config.Rakuseki.Eizoku.Enabled).toBe(true)
 	expect(Hikei.durationOf("Rakuseki")).toBe(90)
 end)
 

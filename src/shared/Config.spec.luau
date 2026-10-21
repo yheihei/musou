@@ -1437,7 +1437,7 @@ local SNAPSHOT = {
 	},
 	Rakuseki = {
 		Eizoku = {
-			Enabled = false,
+			Enabled = true,
 			Chiten = {
 				Iga1 = { "R1", "R2", "R3", "R4", "R5" },
 				Test = { "R2" },

@@ -7,16 +7,16 @@
 -- - 一番近い落石地点に岩があれば、重ねて使えない（AlreadyActive）
 -- - 効果時間は Config.luau の Hikei 節の Duration.Rakuseki。過ぎるかステージが終わったら、岩を消して区間を戻す。
 --   同じ区間をほかの岩が同じ軍に対して塞いでいれば、その軍の通れなさは残す
--- - 岩を試合の終わり（決着・出撃し直し・ロビーへの戻り）まで残す比べる設定（#114 の PM判断 2026-10-21 20:03）。
---   使う間は、Config.luau の Rakuseki 節の Eizoku.Chiten に書いた地点の岩を、期限なしの効果にする。残すかは岩を落とした順に
+-- - 岩を試合の終わり（決着・出撃し直し・ロビーへの戻り）まで残す設定（#114 の PM判断 2026-10-21 20:03 の比べる設定を、
+--   22:25 の PM判断で既定の入にした）。使う間は、Config.luau の Rakuseki 節の Eizoku.Chiten に書いた地点の岩を、期限なしの効果にする。残すかは岩を落とした順に
 --   決め（Rakuseki.kimeru）、塞ぐと区間の両端がほかのつながりでつながらない地点（一本道）と、同じ軍を塞いで残している岩と
---   合わせて両端が切れる岩（分断）は残さずに今までの秒で消す。既定は Rakuseki 節の Eizoku.Enabled（切）。
---   窓口の SetRakusekiEizoku で切り替え、テストプレイを止めれば消える。戦闘の間に切り替えたら今の岩も決め直す
+--   合わせて両端が切れる岩（分断）は残さずに今までの秒で消す。既定は Rakuseki 節の Eizoku.Enabled（入）。
+--   窓口の SetRakusekiEizoku で切り替え、テストプレイを止めれば既定に戻る。戦闘の間に切り替えたら今の岩も決め直す
 --   （切にすると、残していた岩は落とした時から Duration.Rakuseki の秒で消え、もう過ぎていれば次の確かめで消える）。
 --   残した岩も、試合の終わりには今までどおり岩を消して区間を戻す
 -- - 相手の部隊は、塞いだ区間を経路に使わない（HoshinService の道のりは、その軍が通れないつながりを通らない）
 -- - 岩は区間の向きに直角に並べ、地面の高さに合わせて置く。当たり判定は、相手の軍の下忍と上忍の個体だけを止める
---   衝突のグループにする（CollisionGroups.rakusekiGroupOf。プレイヤーは通り抜ける）。
+--   衝突のグループにする（CollisionGroups.rakusekiGroupOf。プレイヤーはどちらの軍の岩でも止める）。
 --   当たり判定があると CanQuery が効かないので、タグ Ground.IGNORE_TAG を付けて地面の高さの計算に当てない
 --   （岩の上に下忍を出したり、草むらを浮かせたりしない）
 -- - 窓口の DumpRakuseki で、設定・地点ごとの岩と遮断・岩を落とした・決め直した・消えた記録を読む
@@ -419,11 +419,11 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetRakusekiEizoku",
 		"<on|off|default>",
-		"落石の岩を試合の終わり（決着・出撃し直し・ロビーへの戻り）まで残すか（#114 の比べる設定）。残すのは Config.luau の"
+		"落石の岩を試合の終わり（決着・出撃し直し・ロビーへの戻り）まで残すか（#114。既定は入）。残すのは Config.luau の"
 			.. " Rakuseki 節の Eizoku.Chiten に区画ごとに書いた地点の岩で、塞いでも区間の両端がほかのつながりでつながり、同じ軍を"
 			.. "塞いで残している岩と合わせても切れないときだけ。ほかの岩は Hikei 節の Duration.Rakuseki の秒で消える。戦闘の間に打つと"
 			.. "今の岩も決め直す（off にすると、残していた岩は落とした時からその秒で消える）。default で既定（Rakuseki 節の"
-			.. " Eizoku.Enabled）に戻す。テストプレイを止めれば消える（比べる確認用）",
+			.. " Eizoku.Enabled。入）に戻す。テストプレイを止めれば既定に戻る",
 		function(value)
 			eizokuOverride = switchOf(value)
 			local setting = if isEizoku()
