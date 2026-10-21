@@ -1,5 +1,7 @@
 --!strict
+local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
+local Haichi = require("./Haichi")
 local LabelSentaku = require("./LabelSentaku")
 local testkit = require("@testkit")
 
@@ -746,3 +748,179 @@ test("選んだ名札は「名前:理由」をカンマでつないで確認用�
 	})).toBe("Kyoten/Fumoto:Focus,Rakuseki/R3:Near")
 	expect(LabelSentaku.describe({ selected = {}, focus = nil })).toBe("")
 end)
+
+-- 名札と固定札の枠の意匠（#182 の HUD 監査の 17、PM判断 10/21 11:50）。枠を作るクライアントの部品の書き方を読んで確かめる
+local CONTROLLER = "src/client/Controllers/LabelSentakuController.luau"
+
+local function readSource(path: string): string
+	local source = testkit.readFile(path)
+	if not source then
+		error(`{path} を読めない`)
+	end
+	return source
+end
+
+-- LabelSentakuController.luau の「local 名前 = 数」の値
+local function constantOf(source: string, name: string): number
+	local value = tonumber(string.match(source, `\nlocal {name} = (%d+)\n`))
+	if not value then
+		error(`LabelSentakuController.luau に数の {name} が無い`)
+	end
+	return value
+end
+
+test(
+	"名札と固定札の枠は HUD の共通の意匠（墨の地・薄い金属の縁）で作り、古い意匠（地の (20,20,20)・透明度 0.35・角の丸み 6・軍の色の 2 ピクセルの縁）を使わず、軍の色は左端の帯に塗る",
+	function()
+		local source = readSource(CONTROLLER)
+		local isho = readSource("src/client/HudIsho.luau")
+		-- 名札（BillboardGui の Panel）と固定札（KoteiFuda の Panel）の2つの枠を、一時の知らせと同じ枠で作る
+		local _, count = string.gsub(source, "local panel = HudIsho%.shirase%(", "")
+		expect(count).toBe(2)
+		for _, line in
+			{
+				'local panel = HudIsho.shirase({ Name = "Panel", Size = UDim2.fromScale(1, 1) }, { stripe, title, detail })',
+				"}, { stripe, scaler, title, detail })",
+				'Name = "Stripe",',
+				"local stripe = newStripe(STRIPE_WIDTH)",
+				"local stripe = newStripe(KOTEI_STRIPE_WIDTH)",
+				-- 拠点の軍の色と、秘計の地点の旗の布と枠の色は、名札の文を書くときに帯へ塗る
+				"label.stripe.BackgroundColor3 = color",
+				"kotei.stripe.BackgroundColor3 = text.color",
+				"local color = Colors.Gun[gun :: Gun.Gun]",
+				"setContent(label, title, detail, width, height, item.color)",
+			}
+		do
+			if not string.find(source, line, 1, true) then
+				error(`LabelSentakuController.luau に「{line}」が無い`)
+			end
+		end
+		-- 角の丸みと縁は自分で作らず（HudIsho.shirase の UICorner と HudIsho.fuchi の UIStroke）、古い地と透明度も残さない
+		for _, old in
+			{
+				"Color3.fromRGB(20, 20, 20)",
+				"0.35",
+				"UICorner",
+				'"UIStroke"',
+				"STROKE_THICKNESS",
+				"CORNER_RADIUS",
+				"stroke.Color",
+			}
+		do
+			if string.find(source, old, 1, true) then
+				error(`LabelSentakuController.luau に古い意匠の「{old}」が残る`)
+			end
+		end
+		-- 一時の知らせの枠は、墨の地・透明度・角の丸み・薄い金属の縁を HudIsho.Shirase の値で作る（台詞と秘計の知らせと共有）
+		for _, line in
+			{
+				"BackgroundColor3 = HudIsho.Color.Sumi,",
+				"BackgroundTransparency = HudIsho.Shirase.Transparency,",
+				'Ui.create("UICorner", { CornerRadius = UDim.new(0, HudIsho.Shirase.Corner) }),',
+				"HudIsho.fuchi(HudIsho.Shirase.Fuchi),",
+			}
+		do
+			if not string.find(isho, line, 1, true) then
+				error(`HudIsho.luau の一時の知らせの枠に「{line}」が無い`)
+			end
+		end
+		expect(string.match(isho, "HudIsho%.Shirase = {.-Corner = (%d+)")).toBe("4")
+		expect(string.match(isho, "HudIsho%.Shirase = {.-Fuchi = (%d+)")).toBe("1")
+	end
+)
+
+test(
+	"名札と固定札の左端の帯は内側の左の余白を超えず、一番長い文も読める下限の大きさで行に収まって帯に重ならない",
+	function()
+		local source = readSource(CONTROLLER)
+		local ui = readSource("src/client/Ui.luau")
+		local small = tonumber(string.match(ui, "Ui%.TextSize = {.-Small = (%d+)")) :: number
+		local body = tonumber(string.match(ui, "Ui%.TextSize = {.-Body = (%d+)")) :: number
+		expect(small ~= nil and body ~= nil).toBe(true)
+		local minText = Config.SmallScreen.MinTextSize
+		local padding = constantOf(source, "PADDING")
+		local stripe = constantOf(source, "STRIPE_WIDTH")
+		local koteiStripe = constantOf(source, "KOTEI_STRIPE_WIDTH")
+
+		-- 文の行は内側の余白から始まるので、帯の幅が余白以下なら行と帯は重ならない。固定札は形を変えても同じ帯にする
+		expect(stripe <= padding).toBe(true)
+		expect(koteiStripe <= constantOf(source, "KOTEI_PADDING_X")).toBe(true)
+		expect(koteiStripe <= constantOf(source, "KOTEI_COMPACT_PADDING_X")).toBe(true)
+		expect(stripe >= 2 and koteiStripe >= 2).toBe(true)
+
+		-- 拠点の名札の2行（全部のステージの拠点。耐久は桁の多い上限、孤立あり・なし、拠点 ID を添える確認用も）
+		local titles: { string } = {}
+		local details: { string } = {}
+		for _, haichi in Haichi.definitions do
+			for _, entry in haichi.kyoten do
+				local maxTaikyu = if entry.honjin then Config.Kyoten.Taikyu.Honjin else Config.Kyoten.Taikyu.Kyoten
+				for _, koritsu in { false, true } do
+					for _, showId in { false, true } do
+						local title, detail = LabelSentaku.kyotenText({
+							id = entry.id,
+							name = entry.name,
+							gun = entry.gun,
+							taikyu = maxTaikyu,
+							maxTaikyu = maxTaikyu,
+							koritsu = koritsu,
+						}, showId)
+						table.insert(titles, title)
+						table.insert(details, detail)
+					end
+				end
+			end
+		end
+		expect(table.find(details, "味方軍 耐久 30/30 孤立") ~= nil).toBe(true)
+		-- 秘計の地点の名札の2行（役割と、今使える地点の説明）
+		local chitenTitles: { string } = {}
+		local chitenDetails: { string } = {}
+		for _, kind in LabelSentaku.chitenKinds do
+			for _, id in { "R1", "R3", "R4", "D1" } do
+				for _, showId in { false, true } do
+					local title, detail = LabelSentaku.chitenText(kind, id, true, showId)
+					table.insert(chitenTitles, title)
+					table.insert(chitenDetails, detail :: string)
+				end
+			end
+		end
+
+		-- 文字の大きさを読める下限まで縮めて行の幅に収まれば（TextScaled）、文は行の中だけに出て帯に重ならない。
+		-- 見積もりは BattleStatus.textWidth（全角を文字の大きさで数えるので、実際の幅より広く見積もる）
+		local function fits(where: string, texts: { string }, width: number, rowPadding: number)
+			local rowWidth = width - rowPadding * 2
+			for _, text in texts do
+				local estimate = BattleStatus.textWidth(text, minText)
+				if estimate > rowWidth then
+					error(
+						`{where}の「{text}」が {minText} ピクセルで {estimate} と、行の幅 {rowWidth} を超える`
+					)
+				end
+			end
+		end
+		local wide = constantOf(source, "WIDE_WIDTH")
+		fits("拠点の名札", titles, wide, padding)
+		fits("拠点の名札", details, wide, padding)
+		fits("秘計の地点の名札", chitenTitles, constantOf(source, "SHORT_WIDTH"), padding)
+		fits("秘計の地点の名札", chitenDetails, wide, padding)
+		local kotei = constantOf(source, "KOTEI_WIDTH")
+		local koteiPadding = constantOf(source, "KOTEI_PADDING_X")
+		fits("固定札", titles, kotei, koteiPadding)
+		fits("固定札", details, kotei, koteiPadding)
+		-- 省スペース版（行の幅 124）はこの見積もりでは2行目が収まらない（12 ピクセルで 136）が、実際の幅は狭い
+		-- （10/20 の Studio で「味方軍 耐久 30/30 孤立」が 14 ピクセルで 114×14、TextFits）。帯は行の外にあるので、
+		-- 文が行に収まる限り重ならない（上の余白の検査）。名前だけは見積もりでも収める
+		local compactTitles: { string } = {}
+		for _, haichi in Haichi.definitions do
+			for _, entry in haichi.kyoten do
+				table.insert(compactTitles, entry.name or entry.id)
+			end
+		end
+		fits(
+			"省スペース版の固定札",
+			compactTitles,
+			constantOf(source, "KOTEI_COMPACT_WIDTH"),
+			constantOf(source, "KOTEI_COMPACT_PADDING_X")
+		)
+		expect(small >= minText and body >= small).toBe(true)
+	end
+)

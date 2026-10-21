@@ -137,7 +137,9 @@ function HudIsho.kinMoji(label: TextLabel, strokeThickness: number, color: Color
 end
 
 -- 一時の知らせ（戦闘中の台詞・秘計の知らせ）の枠（#182 の HUD 監査の 17）。左下の体力の枠と同じ墨の地・角の丸み・薄い金属の
--- 縁にして、古い意匠（灰色の地・金の縁・角の丸み 8）を戦闘の画面に残さない。大きさと位置と中の並べ方は呼ぶ側が決める
+-- 縁にして、古い意匠（灰色の地・金の縁・角の丸み 8）を戦闘の画面に残さない。大きさと位置と中の並べ方は呼ぶ側が決める。
+-- 拠点と秘計の地点の名札と、中にいる拠点の固定札（#180。LabelSentakuController）も同じ枠にし、軍の色は縁でなく、秘計の
+-- 知らせと同じく左端の縦の帯で示す（PM判断 10/21 11:50）
 HudIsho.Shirase = {
 	-- 地の透明度（左下の体力の枠と同じ）
 	Transparency = 0.3,
@@ -146,7 +148,7 @@ HudIsho.Shirase = {
 	Fuchi = 1,
 }
 
--- 一時の知らせの枠。props で名前・位置・大きさなどを決め、children を角の丸みと縁の後に入れる
+-- 一時の知らせと名札・固定札の枠。props で名前・位置・大きさなどを決め、children を角の丸みと縁の後に入れる
 function HudIsho.shirase(props: { [string]: any }, children: { Instance }?): Frame
 	local base: { [string]: any } = {
 		BackgroundColor3 = HudIsho.Color.Sumi,

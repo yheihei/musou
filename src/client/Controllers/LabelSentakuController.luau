@@ -10,12 +10,15 @@
 -- - 拠点の名札は、サーバーが拠点の板を出している間（ReplicatedStorage.Kyoten の Attribute の Ban）だけ出す
 -- - 秘計の地点の名札は、HikeiMejirushiController が出す旗の竿と大火計地域の枠の真ん中に付ける。
 --   目印が読み込みから外れて旗や枠が消えたら、名札も一緒に消える
--- - 名札は2行。拠点は名前と、所属の軍・耐久（孤立していれば「孤立」）で、縁を軍の色にする。
+-- - 名札は2行。拠点は名前と、所属の軍・耐久（孤立していれば「孤立」）で、枠の左端の帯を軍の色にする。
 --   秘計の地点は役割と、今その秘計を使える地点だけ説明（持ち込んでまだ使っておらず、秘計の対象になる距離の内にいるとき。
---   #182 の PM判断 10/21 06:57）で、縁を旗の布と枠の色にする。説明を出さない名札は1行に縮める。大きさはピクセルで決め、遠くても縮めない。
---   選んだ名札は、体や建物より手前に出す（AlwaysOnTop）
+--   #182 の PM判断 10/21 06:57）で、左端の帯を旗の布と枠の色にする。説明を出さない名札は1行に縮める。大きさはピクセルで決め、
+--   遠くても縮めない。選んだ名札は、体や建物より手前に出す（AlwaysOnTop）
+-- - 名札と固定札の枠は、#182 の HUD の共通の意匠（秘計の知らせと同じ墨の地・角の丸み・薄い金属の縁。HudIsho.shirase。
+--   HUD 監査の 17、PM判断 10/21 11:50）。軍の色は縁でなく、秘計の知らせと同じく左端の縦の帯で示す。帯は内側の左の余白の幅に
+--   収め、文の行の位置と大きさを変えずに文と重ねない
 -- - 中にいる拠点は、1つだけを固定札（カメラの向きによらず画面の決まった位置に出す札。#180 の PM判断 10/19）にも、名札と同じ
---   2行と縁の色で出す（選び方は LabelSentaku.chooseKotei。範囲を出ても少しの間は残す）。拠点の板を出している間だけ。
+--   2行と帯の色で出す（選び方は LabelSentaku.chooseKotei。範囲を出ても少しの間は残す）。拠点の板を出している間だけ。
 --   置き場所は ReplicatedStorage.Shared.TouchLayout が決める。PC では安全な範囲の実際の大きさと右下の秘計の枚の数から
 --   縮めずに（pcKoteiFudaOf）、タッチの配置では Ui.touchLayout の placement の koteiFuda に koteiFudaScale で縮めて置き、
 --   画面の大きさ・タッチの配置・秘計の持ち込みが変わったら置き直す。通常の固定札を置けない画面（低いスマホの横画面）では、
@@ -45,6 +48,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
+local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -88,11 +92,12 @@ local KOTEI_COMPACT_PADDING_Y = 2
 local KOTEI_COMPACT_TITLE_HEIGHT = 18
 local KOTEI_COMPACT_DETAIL_HEIGHT = 16
 local KOTEI_COMPACT_TITLE_TEXT = 16
--- 名札と固定札の地の色と透明度、角の丸み、縁の太さ、2行目の文字の色
-local PANEL_COLOR = Color3.fromRGB(20, 20, 20)
-local PANEL_TRANSPARENCY = 0.35
-local CORNER_RADIUS = 6
-local STROKE_THICKNESS = 2
+-- 名札と固定札の枠の左端の、軍の色（秘計の地点は旗の布と枠の色）の帯の幅（ピクセル）。文の行に重ねないよう、内側の左の余白
+-- （名札は PADDING、固定札は通常の形の KOTEI_PADDING_X と省スペース版の KOTEI_COMPACT_PADDING_X の小さいほう）を超えない。
+-- 固定札は形を変えても同じ幅にする
+local STRIPE_WIDTH = 3
+local KOTEI_STRIPE_WIDTH = 4
+-- 2行目の文字の色
 local DETAIL_COLOR = Color3.fromRGB(225, 225, 225)
 
 type Label = {
@@ -101,7 +106,8 @@ type Label = {
 	billboard: BillboardGui,
 	title: TextLabel,
 	detail: TextLabel,
-	stroke: UIStroke,
+	-- 枠の左端の、軍の色（秘計の地点は旗の布と枠の色）の帯
+	stripe: Frame,
 }
 
 -- 拠点の名札と、それを付ける見えないパーツ
@@ -120,12 +126,13 @@ type Kotei = {
 	detail: TextLabel,
 	-- 1行目の文字の大きさの上限と下限
 	titleSize: UITextSizeConstraint,
-	stroke: UIStroke,
+	-- 枠の左端の、拠点の軍の色の帯
+	stripe: Frame,
 	-- 省スペース版の形にしているか
 	compact: boolean,
 }
 
--- 固定札に出す、拠点の名札の2行と縁の色
+-- 固定札に出す、拠点の名札の2行と帯の色
 type KyotenText = {
 	title: string,
 	detail: string,
@@ -170,6 +177,15 @@ local function textRow(
 	return row, constraint
 end
 
+-- 枠の左端の、軍の色の帯。色は文を書くとき（setContent・showKotei）に塗る
+local function newStripe(width: number): Frame
+	return Ui.create("Frame", {
+		Name = "Stripe",
+		Size = UDim2.new(0, width, 1, 0),
+		BorderSizePixel = 0,
+	})
+end
+
 -- 名札を作り、parent の中心から height だけ上に出す。作ったときは出さない（選んだら出す）
 local function newLabel(key: string, parent: BasePart, height: number): Label
 	local title = textRow(
@@ -185,18 +201,9 @@ local function newLabel(key: string, parent: BasePart, height: number): Label
 		Ui.TextSize.Small,
 		DETAIL_COLOR
 	)
-	local stroke: UIStroke = Ui.create("UIStroke", {
-		Name = "Stroke",
-		Thickness = STROKE_THICKNESS,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-	})
-	local panel = Ui.create("Frame", {
-		Name = "Panel",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = PANEL_COLOR,
-		BackgroundTransparency = PANEL_TRANSPARENCY,
-		BorderSizePixel = 0,
-	}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, CORNER_RADIUS) }), stroke, title, detail })
+	local stripe = newStripe(STRIPE_WIDTH)
+	-- 枠は HUD の共通の意匠（墨の地・角の丸み・薄い金属の縁。HudIsho.shirase）。軍の色は左端の帯で示す
+	local panel = HudIsho.shirase({ Name = "Panel", Size = UDim2.fromScale(1, 1) }, { stripe, title, detail })
 	local billboard: BillboardGui = Ui.create("BillboardGui", {
 		Name = "Label",
 		Size = UDim2.fromOffset(WIDE_WIDTH, TWO_LINE_HEIGHT),
@@ -206,10 +213,10 @@ local function newLabel(key: string, parent: BasePart, height: number): Label
 		Enabled = false,
 	}, { panel })
 	billboard.Parent = parent
-	return { key = key, billboard = billboard, title = title, detail = detail, stroke = stroke }
+	return { key = key, billboard = billboard, title = title, detail = detail, stripe = stripe }
 end
 
--- 中にいる拠点の固定札を作る。名札と同じ2行と縁で、作ったときは出さない（中にいる拠点を選んだら出す）。
+-- 中にいる拠点の固定札を作る。名札と同じ2行と枠で、作ったときは出さない（中にいる拠点を選んだら出す）。
 -- 形は通常の固定札で作り、省スペース版にするときは setKoteiForm で変える
 local function newKotei(): Kotei
 	local title, titleSize = textRow(
@@ -225,19 +232,13 @@ local function newKotei(): Kotei
 		Ui.TextSize.Small,
 		DETAIL_COLOR
 	)
-	local stroke: UIStroke = Ui.create("UIStroke", {
-		Name = "Stroke",
-		Thickness = STROKE_THICKNESS,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-	})
+	local stripe = newStripe(KOTEI_STRIPE_WIDTH)
 	local scaler: UIScale = Ui.create("UIScale", { Name = "TouchScale" })
-	local panel: Frame = Ui.create("Frame", {
+	-- 枠は名札と同じ HUD の共通の意匠（HudIsho.shirase）と左端の帯
+	local panel = HudIsho.shirase({
 		Name = "Panel",
 		Size = UDim2.fromOffset(KOTEI_WIDTH, KOTEI_HEIGHT),
-		BackgroundColor3 = PANEL_COLOR,
-		BackgroundTransparency = PANEL_TRANSPARENCY,
-		BorderSizePixel = 0,
-	}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, CORNER_RADIUS) }), stroke, scaler, title, detail })
+	}, { stripe, scaler, title, detail })
 	local screen = Ui.screenGui("KoteiFuda", Ui.Layer.KoteiFuda, { panel })
 	screen.Enabled = false
 	return {
@@ -247,13 +248,13 @@ local function newKotei(): Kotei
 		title = title,
 		detail = detail,
 		titleSize = titleSize,
-		stroke = stroke,
+		stripe = stripe,
 		compact = false,
 	}
 end
 
 -- 固定札の形を、通常の固定札か省スペース版にする（変わるときだけ書く）。大きさ・内側の余白・行の高さと1行目の文字の上限を
--- 変え、文と縁の色と文字の下限はそのまま（下限を上げると、タッチの配置の UIScale で縮めたときに収まりの判定が崩れる）
+-- 変え、文と枠と帯（幅も）と文字の下限はそのまま（下限を上げると、タッチの配置の UIScale で縮めたときに収まりの判定が崩れる）
 local function setKoteiForm(compact: boolean)
 	if kotei.compact == compact then
 		return
@@ -287,8 +288,8 @@ local function setContent(label: Label, title: string, detail: string?, width: n
 	if label.billboard.Size ~= size then
 		label.billboard.Size = size
 	end
-	if label.stroke.Color ~= color then
-		label.stroke.Color = color
+	if label.stripe.BackgroundColor3 ~= color then
+		label.stripe.BackgroundColor3 = color
 	end
 end
 
@@ -307,7 +308,7 @@ local function hideAll()
 	end
 end
 
--- 固定札に拠点の2行と縁の色を出す（変わったときだけ書く）。text が nil なら隠す
+-- 固定札に拠点の2行と帯の色を出す（変わったときだけ書く）。text が nil なら隠す
 local function showKotei(text: KyotenText?)
 	if text then
 		if kotei.title.Text ~= text.title then
@@ -316,8 +317,8 @@ local function showKotei(text: KyotenText?)
 		if kotei.detail.Text ~= text.detail then
 			kotei.detail.Text = text.detail
 		end
-		if kotei.stroke.Color ~= text.color then
-			kotei.stroke.Color = text.color
+		if kotei.stripe.BackgroundColor3 ~= text.color then
+			kotei.stripe.BackgroundColor3 = text.color
 		end
 	end
 	local enabled = text ~= nil
@@ -527,7 +528,7 @@ local function update()
 		})
 	end
 
-	-- 固定札の候補（拠点の板を出している間の拠点）と、固定札に出す拠点の2行と縁の色
+	-- 固定札の候補（拠点の板を出している間の拠点）と、固定札に出す拠点の2行と帯の色
 	local koteiKoho: { LabelSentaku.KoteiKoho } = {}
 	local kyotenTexts: { [string]: KyotenText } = {}
 	if folder and folder:GetAttribute(BAN_ATTRIBUTE) == true then
