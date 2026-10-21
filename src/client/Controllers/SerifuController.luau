@@ -1,6 +1,7 @@
 --!strict
--- 戦闘中の台詞。Remotes.PlaySerifu（話者のキャラクター ID・表情・台詞 ID）を受けて、画面の左側（HUD の上）に
--- 顔グラフィックと名前と台詞を出す。入力を受け取らない表示だけなので、出している間も操作・カメラ・HUD はそのまま。
+-- 戦闘中の台詞。Remotes.PlaySerifu（話者のキャラクター ID・表情・台詞 ID・話者の名前）を受けて、画面の左側（HUD の上）に
+-- 顔グラフィックと名前と台詞を出す。名前はサーバーが送った名前（今の戦場の上忍と首領は名札と同じ「敵首領」。#119）を
+-- そのまま出し、届かなければキャラクターの表示名にする。入力を受け取らない表示だけなので、出している間も操作・カメラ・HUD はそのまま。
 -- 続けて届いた台詞は順番に出し、順番待ちの上限を超えたら古い台詞から捨てる。
 -- 1本を出しておく秒数と順番待ちの上限は Config.luau の Serifu 節、文は ReplicatedStorage.Shared.Serifu にある。
 --
@@ -58,6 +59,8 @@ local TOUCH_SIZE: FrameSize = { width = TOUCH_WIDTH, height = TOUCH_HEIGHT, face
 
 type Line = {
 	speaker: string,
+	-- サーバーが送った話者の名前
+	name: string?,
 	hyojo: RemoteSchema.Hyojo,
 	text: string,
 }
@@ -168,7 +171,7 @@ local function display(gui: Gui, line: Line)
 	gui.face.Visible = image ~= nil
 	gui.face.Image = image or ""
 	gui.face.Size = UDim2.fromOffset(size.face, size.face)
-	gui.name.Text = if character then character.displayName else line.speaker
+	gui.name.Text = if line.name then line.name elseif character then character.displayName else line.speaker
 	gui.name.Position = UDim2.fromOffset(left, PADDING)
 	gui.name.Size = UDim2.fromOffset(size.width - left - PADDING * 2, NAME_HEIGHT)
 	local textWidth = size.width - left - PADDING * 2
@@ -214,7 +217,7 @@ function SerifuController.start()
 	place(gui)
 
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PlaySerifu") :: RemoteEvent
-	remote.OnClientEvent:Connect(function(speaker: unknown, hyojo: unknown, serifuId: unknown)
+	remote.OnClientEvent:Connect(function(speaker: unknown, hyojo: unknown, serifuId: unknown, speakerName: unknown)
 		if type(speaker) ~= "string" or type(serifuId) ~= "string" then
 			return
 		end
@@ -226,7 +229,12 @@ function SerifuController.start()
 			warn(`SerifuController: 台詞 {serifuId} は Serifu.luau の表に無い`)
 			return
 		end
-		Serifu.enqueue(queue, { speaker = speaker, hyojo = hyojo :: RemoteSchema.Hyojo, text = text })
+		Serifu.enqueue(queue, {
+			speaker = speaker,
+			name = if type(speakerName) == "string" and speakerName ~= "" then speakerName else nil,
+			hyojo = hyojo :: RemoteSchema.Hyojo,
+			text = text,
+		})
 		if not showing then
 			showing = true
 			task.spawn(showAll)

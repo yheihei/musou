@@ -16,7 +16,7 @@
 -- | SelectionRejected | S→C | RejectReason |
 -- | PlayEventScene | S→C | EventSceneId、役者とカメラの位置（EventSceneService.Setting。作れなければ nil） |
 -- | SkipCount | S→C | スキップした人数、全体の人数 |
--- | PlaySerifu | S→C | CharacterId、Hyojo、SerifuId |
+-- | PlaySerifu | S→C | CharacterId、Hyojo、SerifuId、話者の名前（Serifu.speakerNameOf） |
 -- | StageResult | S→C | StageResult |
 -- | NotifyHikei | S→C | HikeiNotice.Notice（秘計の発動・打ち消し・期限切れ・失敗） |
 -- | NotifyGundan | S→C | GundanNotice.Notice（上忍の一時退避・再出撃・再出撃不可・撤退） |

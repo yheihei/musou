@@ -26,6 +26,7 @@ local PushController = require(Controllers:WaitForChild("PushController"))
 local MotionController = require(Controllers:WaitForChild("MotionController"))
 local HikeiMejirushiController = require(Controllers:WaitForChild("HikeiMejirushiController"))
 local LabelSentakuController = require(Controllers:WaitForChild("LabelSentakuController"))
+local NafudaZurashiController = require(Controllers:WaitForChild("NafudaZurashiController"))
 local HikeiNoticeController = require(Controllers:WaitForChild("HikeiNoticeController"))
 local TouchControlsController = require(Controllers:WaitForChild("TouchControlsController"))
 local BgmController = require(Controllers:WaitForChild("BgmController"))
@@ -58,6 +59,8 @@ MotionController.start()
 HikeiMejirushiController.start()
 -- 拠点と秘計の地点の名札は、近くのものと注目しているものだけを、自分の画面で選んで出す（#180）
 LabelSentakuController.start()
+-- 上忍・首領とプレイヤーの頭上の名前が画面の上で重なるときだけ、名前を上へずらすか文字を抑える（#119）
+NafudaZurashiController.start()
 HikeiNoticeController.start()
 -- スマホの戦闘の操作ボタン。出している間は戦闘の画面をタッチの配置にする（Ui.setTouchLayout）
 TouchControlsController.start()

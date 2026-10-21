@@ -1,6 +1,9 @@
 --!strict
--- 戦闘中の台詞を出す。話者のキャラクター ID・表情・台詞 ID を Remotes.PlaySerifu で送り、
+-- 戦闘中の台詞を出す。話者のキャラクター ID・表情・台詞 ID・話者の名前を Remotes.PlaySerifu で送り、
 -- クライアントが ReplicatedStorage.Shared.Serifu から文を引いて画面の端に出す。
+-- 話者の名前は、話者が今の戦場の上忍か首領なら、上忍のデータの名前（名札・ミニマップの詳細と同じ「敵首領」「味方首領 ハヤテ」。
+-- Serifu.speakerNameOf。#119 の PM判断 10/21 21:18）にする。キャラクター ID はそのまま送る（顔グラフィックを引くため）。
+-- プレイヤーが使うキャラクターは上忍と首領の顔ぶれに入らないので、表示名のまま。台詞の文は変えない
 -- 戦況に合わせて台詞を出す処理（SenkyoSerifuService）は、出撃メンバーにだけ送る（ロビーで待っている人には出さない）。
 -- 窓口の PlaySerifu は全員に送る。
 
@@ -9,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local JoninService = require(script.Parent.JoninService)
 
 local SerifuService = {}
 
@@ -33,12 +37,14 @@ function SerifuService.play(
 		warn(`SerifuService: 台詞 {tostring(serifuId)} は Serifu.luau の表に無い`)
 		return false
 	end
+	local jonin = JoninService.get(characterId)
+	local name = Serifu.speakerNameOf(characterId, if jonin then jonin.displayName else nil)
 	if players then
 		for _, player in players do
-			remote:FireClient(player, characterId, hyojo, serifuId)
+			remote:FireClient(player, characterId, hyojo, serifuId, name)
 		end
 	else
-		remote:FireAllClients(characterId, hyojo, serifuId)
+		remote:FireAllClients(characterId, hyojo, serifuId, name)
 	end
 	return true
 end
@@ -52,7 +58,9 @@ local function registerDebugCommands()
 			if not SerifuService.play(characterId, hyojo, serifuId) then
 				return "台詞を出せなかった（警告を見る）"
 			end
-			return `{characterId} の台詞 {serifuId} を全員に出した`
+			local jonin = JoninService.get(characterId)
+			local name = Serifu.speakerNameOf(characterId, if jonin then jonin.displayName else nil)
+			return `{characterId}（{name}）の台詞 {serifuId} を全員に出した`
 		end
 	)
 end

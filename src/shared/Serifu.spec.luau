@@ -1,6 +1,11 @@
 --!strict
+local Characters = require("./Characters")
 local Config = require("./Config")
+local Haichi = require("./Haichi")
+local Jonin = require("./Jonin")
+local SenkyoSerifu = require("./SenkyoSerifu")
 local Serifu = require("./Serifu")
+local Stages = require("./Stages")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -58,5 +63,65 @@ test(
 		local panel = string.match(hud, "local PANEL_TRANSPARENCY = ([%d%.]+)")
 		expect(shirase ~= nil).toBe(true)
 		expect(shirase).toBe(panel)
+	end
+)
+
+-- ステージの上忍と首領の、キャラクター ID から上忍のデータの名前（名札・ミニマップの詳細と同じ名前）
+local function senjoNamesOf(stageId: string): { [string]: string }
+	local names: { [string]: string } = {}
+	local haichi = Haichi.get(stageId) :: Haichi.Haichi
+	for _, item in Jonin.entriesOf(haichi, Stages.get(stageId) :: Stages.Stage) do
+		names[item.id] = Jonin.new(item, { x = 0, z = 0 }).displayName
+	end
+	return names
+end
+
+test(
+	"戦況の台詞の話者は、今の戦場の上忍と首領なら名札と同じ名前、プレイヤーのキャラクターは表示名のまま（#119）",
+	function()
+		local names = senjoNamesOf("Test")
+		expect(Serifu.speakerNameOf("ShikenShuryo", names.ShikenShuryo)).toBe("敵首領")
+		expect(Serifu.speakerNameOf("ShikenJonin3", names.ShikenJonin3)).toBe("味方将3")
+		expect(Serifu.speakerNameOf("Hayate", names.Hayate)).toBe("味方首領 ハヤテ")
+		-- プレイヤーが使うキャラクターは上忍と首領の顔ぶれに入らないので、表示名のまま
+		local jin = Characters.get("Jin") :: Characters.Character
+		expect(Serifu.speakerNameOf("Jin", names.Jin)).toBe(jin.displayName)
+		-- 戦場にいない NPC は表示名、定義に無い ID は ID
+		expect(Serifu.speakerNameOf("ShikenShuryo", nil)).toBe((Characters.get("ShikenShuryo") :: any).displayName)
+		expect(Serifu.speakerNameOf("Nobody", nil)).toBe("Nobody")
+		-- 上忍のデータの名前に、表記を重ねて足さない（再起しても同じ名前）
+		expect(Serifu.speakerNameOf("ShikenShuryo", "敵首領")).toBe("敵首領")
+	end
+)
+
+test(
+	"全ステージの戦況の台詞の話者が、名札と同じ名前か、プレイヤーのキャラクターの表示名になる",
+	function()
+		local stageIds = {}
+		for stageId in Haichi.definitions do
+			table.insert(stageIds, stageId)
+		end
+		table.sort(stageIds)
+		for _, stageId in stageIds do
+			local names = senjoNamesOf(stageId)
+			for _, entry in SenkyoSerifu.entriesOf(stageId) do
+				local name = Serifu.speakerNameOf(entry.speaker, names[entry.speaker])
+				local character = Characters.get(entry.speaker) :: Characters.Character
+				if names[entry.speaker] then
+					-- 名札・ミニマップの詳細と同じ名前で、表記は頭に1回だけ
+					expect(name).toBe(names[entry.speaker])
+					local _, count = string.gsub(name, "首領", "")
+					local _, shoCount = string.gsub(name, "将", "")
+					expect(count + shoCount).toBe(1)
+					expect(character.playable).toBe(false)
+				else
+					expect(name).toBe(character.displayName)
+				end
+			end
+			-- プレイヤーが使うキャラクターは、どのステージの上忍と首領にもいない（プレイヤーの話者名を置き換えない）
+			for id in names do
+				expect((Characters.get(id) :: Characters.Character).playable).toBe(false)
+			end
+		end
 	end
 )

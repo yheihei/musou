@@ -1492,6 +1492,13 @@ local SNAPSHOT = {
 			},
 		},
 	},
+	NafudaZurashi = {
+		Step = 24,
+		MaxDan = 2,
+		Margin = 2,
+		ReturnMargin = 4,
+		StickyDistance = 10,
+	},
 	Serifu = {
 		CharInterval = 0.04,
 		HoldTime = 1.5,

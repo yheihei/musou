@@ -3,9 +3,12 @@
 --
 -- - 戦闘中の台詞は Remotes.PlaySerifu で台詞 ID を送り、クライアントがこの表から文を引く
 -- - 話者（キャラクター ID）と表情は台詞とは別に送る。同じ文を別の表情で出せる
+-- - 話者の名前（speakerNameOf）は、話者が今の戦場の上忍か首領なら、上忍のデータの名前（名札・ミニマップの詳細と同じ
+--   「敵首領」「味方首領 ハヤテ」。#119 の PM判断 10/21 21:18）、それ以外はキャラクターの表示名。サーバーが決めて送る
 -- - 戦況に合わせて出す台詞（戦況の台詞）の、きっかけ・話者・表情は SenkyoSerifu.luau の表に台詞 ID で置く
 -- - 送りの速さと表示時間は Config.luau の Serifu 節にある
 
+local Characters = require("./Characters")
 local Config = require("./Config")
 
 local Serifu = {}
@@ -65,6 +68,17 @@ Serifu.definitions = definitions
 -- 台詞 ID の文。表に無ければ nil
 function Serifu.textOf(id: string): string?
 	return definitions[id]
+end
+
+-- 戦闘中の台詞の枠に出す話者の名前。senjoName は、話者が今の戦場の上忍か首領のときの上忍のデータの名前（Jonin の
+-- displayName。軍と役目の表記はもう付いているので、ここで重ねて足さない）。戦場にいない NPC と、プレイヤーが使う
+-- キャラクター（上忍と首領の顔ぶれには入らない）はキャラクターの表示名、定義に無い ID は ID のまま
+function Serifu.speakerNameOf(characterId: string, senjoName: string?): string
+	if senjoName and senjoName ~= "" then
+		return senjoName
+	end
+	local character = Characters.get(characterId)
+	return if character then character.displayName else characterId
 end
 
 -- 文の長さ（文字の数）。日本語の1文字を1と数える

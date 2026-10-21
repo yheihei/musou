@@ -1221,6 +1221,12 @@ local function buildWorldMark(): WorldMark
 	return { part = part, billboard = billboard }
 end
 
+-- 見ている対象（味方部隊の部隊 ID か、部隊を失った上忍の Minimap.joninChumokuIdOf の ID）。まだ選んでいなければ nil。
+-- 頭上の名札の重なりで、見ている対象の名前を先に残すのに使う（NafudaZurashiController。#119）
+function MinimapController.chumokuOf(): string?
+	return chumokuState.current
+end
+
 function MinimapController.start()
 	gui = buildGui()
 	worldMark = buildWorldMark()
