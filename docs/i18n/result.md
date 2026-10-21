@@ -19,7 +19,7 @@
 | `Result.Reason.TekigunHonjinSeiatsu` | 勝敗の理由 | 敵軍の本陣を制圧した | Captured the enemy main camp | なし | `src/shared/ResultMessage.luau:20` | 訳案 |  |
 | `Result.Reason.MikatagunHonjinKanraku` | 勝敗の理由 | 味方軍の本陣が陥落した | Our main camp has fallen | なし | `src/shared/ResultMessage.luau:21` | 訳案 |  |
 | `Result.Reason.MikatagunShuryoGekiha` | 勝敗の理由 | 味方軍の首領が討たれた | Our commander was defeated | なし | `src/shared/ResultMessage.luau:22` | 訳案 | 用語 首領 |
-| `Result.Reason.SoloShibo` | 勝敗の理由 | 力尽きた | You went down | なし | `src/shared/ResultMessage.luau:23` | 訳案 | ソロの戦いで戦闘中に倒れたときの負け、倒れるは秘計の知らせの down（`HikeiNotice.Failure.Down`）と戦況の `BattleStatus.SoloShibo` にそろえた |
+| `Result.Reason.SoloShibo` | 勝敗の理由 | 力尽きた | You went down | なし | `src/shared/ResultMessage.luau:23` | 訳案 | ソロの戦いで戦闘中に倒れたときの負け、倒れるは秘計の知らせの down（`HikeiNotice.Failure.Down`）と、出撃前の画面の `Selection.Shutsugeki.SoloShibo`（`2a0f0a5` の前は戦況の `BattleStatus.SoloShibo`）の downed にそろえた |
 | `Result.Reason.HeiryokuZero` | 勝敗の理由 | 兵力が尽きた | Out of respawns | なし | `src/shared/ResultMessage.luau:23` | 訳案 | 用語 兵力（glossary.md の Respawns。PM判断 2026-10-21 で Reserves から直した。Reserves は予備兵の語） |
 | `Result.Reason.TimeUp` | 勝敗の理由 | 時間切れ | Time's up | なし | `src/shared/ResultMessage.luau:24` | 訳案 |  |
 

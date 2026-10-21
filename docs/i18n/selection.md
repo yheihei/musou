@@ -55,6 +55,13 @@
 ## 出撃の帯
 
 メンバーの行は、名前・リーダーの印・全角空白・キャラクターか待機中を続けた文（`ShutsugekiBar.luau:107`）。
+出典の行は `210076b` の時点のもので、`2a0f0a5` でずれた行は README の「差分の追跡」にある。
+
+#109 #182 の `2a0f0a5` から、このまま出撃したらソロの初回死亡敗北が効くとき（出撃するメンバーが1人で、次の出撃の切り替えが入っている）だけ、メンバーの行の下に `Selection.Shutsugeki.SoloShibo` を出す。
+2人以上で出撃するときと、窓口の `SetSoloShibo false` で次の出撃に効かないときは出さない。
+戦闘中の画面上部に出していた「倒れたら敗北」（hud.md から消した `BattleStatus.SoloShibo`）に替わる知らせである。
+文は共有のモジュール `Shohai.luau` にあり、`ShutsugekiBar.luau` が出す。
+出典は `b566d68` の時点の行である（`2a0f0a5` と同じ行）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -62,6 +69,7 @@
 | `Selection.Shutsugeki.NotChosen` | メンバーの行（キャラクター） | 未選択 | Not chosen | なし | `src/client/Selection/ShutsugekiBar.luau:39` | 訳案 |  |
 | `Selection.Shutsugeki.LeaderMark` | メンバーの行（リーダーの印） | （リーダー） | (Leader) | 名前のすぐ後ろに続ける（英語は名前との間に半角の空白） | `src/client/Selection/ShutsugekiBar.luau:98,107` | 訳案 | はみ出し注意（推定。メンバーの行 約292px・14px で折り返さない、20字の名前で英語は約303px、日本語でも約296px） |
 | `Selection.Shutsugeki.Waiting` | メンバーの行（待機中の人） | 待機中 | Waiting | なし | `src/client/Selection/ShutsugekiBar.luau:99` | 訳案 |  |
+| `Selection.Shutsugeki.SoloShibo` | メンバーの行の下（1人で出撃するとき） | 1人の出撃は、倒れたら敗北 | Solo deployment: defeat if downed | なし | `src/shared/Shohai.luau:84`（出すのは `src/client/Selection/ShutsugekiBar.luau:135`） | 訳案 | 用語 出撃（文の中の名詞なので deployment）、`2a0f0a5` で足した、倒れたら敗北は消した戦況の `BattleStatus.SoloShibo` の Defeat if downed と同じ訳、1人の出撃は `CONTEXT.md` のソロ（1人で出撃した戦い）なので Solo にした（ソロは画面に語として出ないので glossary.md に無い）、区切りの「、」は「:」にした、金色の 14px の太字で折り返し、高さが伸びる（`AutomaticSize`）ので印を付けていない、英語は約245px で、メンバーの欄 約292px には1行で入り、出撃前の画面の幅が 360px の狭い画面の欄 約192px では2行になる見込み（推定。短い案の Solo: defeat if downed は約160px で1行に入る）、日本語は約177px で、狭い画面でも1行 |
 | `Selection.Shutsugeki.WaitLeader` | 出撃ボタンの下の文（リーダー以外） | リーダーの出撃を待つ | Waiting for the leader to deploy | なし | `src/client/Selection/ShutsugekiBar.luau:123` | 訳案 | 用語 出撃 |
 | `Selection.Shutsugeki.AllReady` | 出撃ボタンの下の文（出撃できる） | 全員の準備ができた | Everyone is ready | なし | `src/client/Selection/ShutsugekiBar.luau:127` | 訳案 |  |
 
