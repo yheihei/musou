@@ -1,6 +1,6 @@
 # 戦闘中の画面の文言
 
-戦闘中の HUD（撃破の演出を含む）・ボタン表記・画面上部の戦況・ミニマップ・秘計の知らせ（上忍の一時退避と再出撃の知らせを含む）・タッチの操作ボタン・イベントシーンのスキップ・戦場の札・拠点と秘計の地点の名札（中にいる拠点の固定札も同じ文）の文。
+戦闘中の HUD（撃破の演出を含む）・ボタン表記・画面上部の戦況・ミニマップ・秘計の知らせ（上忍の一時退避と再出撃の知らせと、拠点制圧の知らせを含む）・タッチの操作ボタン・イベントシーンのスキップ・戦場の札・拠点と秘計の地点の名札（中にいる拠点の固定札も同じ文）の文。
 秘計の名前は [hikei-tokugi.md](hikei-tokugi.md)、キャラクターの名前と頭文字は [names.md](names.md) にある。
 出典の行は `210076b` の時点のもの。
 列と状態の意味は [README](README.md) にある。
@@ -45,7 +45,8 @@
 斜めに切る線の印と、地と縁を薄くして文字を灰色にする減彩は今までどおりで、色だけに頼らない。
 使用済みは秘計の使用済みの Attribute（サーバーの確定値）が変わったらすぐ出す。
 自分の秘計を使った枚に出す墨の払いと金の線（1.5 秒と消える 0.3 秒）は、形と色だけで文字を出さない。
-タッチの秘計のボタンの「使用済み」（`TouchControls.HikeiUsed`）は変えていない（スマホの「済」はまだ入れていない）。
+`8386c6d` では、タッチの秘計のボタンの「使用済み」（`TouchControls.HikeiUsed`）は変えていなかった。
+#182 の `57790bb`（PM判断 2026-10-22 朝）から、タッチの秘計のボタンの使用済みも、同じ「済」（`HikeiMai.SUMI_TEXT`）を名前の下の札で出すので、`Hud.HikeiSumi` の行にまとめた（`TouchControls.HikeiUsed` は消した。下の「タッチの操作ボタン」）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -53,7 +54,7 @@
 | `Hud.OugiLabel` | 左下の枠の見出し | 奥義 | Ougi | なし | `src/client/Controllers/HUDController.luau:252` | 訳案 | 用語 奥義、枠 28px・14px の太字（`b566d68` で 40px・18px から直した。`b58efe7` の前は 48px）、推定超過（英語は約33px、日本語は約28px。ゲージの左端までは約36px あり、ゲージには重ならない見込み。40px・18px の欄でも英語は約43px で超えていた）、見直すときの候補の Secret Art は約71px で収まらない |
 | `Hud.Gekihasu` | 撃破の表示の見出し（タッチの配置の左上の表示の数の左。`8386c6d` の前は PC の右下の表示の数の右にも） | 撃破 | KOs | なし | `src/client/GekihaHyoji.luau:358`（`ed76ce1` の時点。部品を作るときの 1350 行の「撃破」は、置き場所を決めるときにこの行か縦書きの 346 行が書き換える） | 訳案 | 用語 撃破、`b58efe7` で「撃破数」から直した、`8386c6d` から PC は縦書きの `Hud.GekihasuTate` を出す（README の「直した文言」）、ぎりぎり（推定。タッチの配置は欄が文字の大きさの2倍＋4px で、文字は 20px から読める下限まで上げる。20px（欄 44px）で英語は約43px、日本語は約40px、一番小さい倍率（文字 32px・欄 68px）では英語は約69px） |
 | `Hud.GekihasuTate` | 右下の撃破の表示の見出し（PC。64px の数字のすぐ右に縦書き） | 撃\n破 | KOs | なし | `src/client/GekihaHyoji.luau:346` | 訳案 | 用語 撃破、`8386c6d` で足した（#182 の PM判断 2026-10-21 20:52 の墨斬り）、日本語は改行で1字ずつ縦に積む、英語は字を1字ずつ積むと読みにくいので縦にせず、横書きの KOs にした、推定超過（縦書きの箱 幅 24px・高さ 48px・22px の太字、英語は横書きで約47px で幅を超える。文字を90度回して縦の箱に入れれば約47px で高さ 48px にぎりぎり入る見込み。日本語は1字 22px で幅に、2字で約44px で高さに収まる） |
-| `Hud.HikeiSumi` | 秘計の枚のキーの札（使用済み。入力の表記の代わり） | 済 | Used | なし | `src/shared/HikeiMai.luau:43`（出すのは `src/client/Controllers/HUDController.luau:697`） | 訳案 | `8386c6d` で、消した `Hud.HikeiUsed`（使用済み）の代わりに足した、使えない枚なので入力の表記の代わりに弱い金属の色で出す、タッチの秘計のボタンの `TouchControls.HikeiUsed` と同じ Used にした、キーの札の幅は入力の表記と「済」の広いほう（`HikeiMai.keyWidthOf`。一番狭くて 22px）なので、14px で約35px の Used でも札が広がって入る（印なし。キーボードの1行の名前の欄は 66px から約43px に狭まり、英語の名前は2段になる）、日本語は約14px |
+| `Hud.HikeiSumi` | 秘計の枚のキーの札（使用済み。入力の表記の代わり）と、`57790bb` からのタッチの秘計のボタンの名前の下の札（使用済み） | 済 | Used | なし | `src/shared/HikeiMai.luau:46`（出すのは `src/client/Controllers/HUDController.luau:697`・`src/client/Controllers/TouchControlsController.luau:282`） | 訳案 | `8386c6d` で、消した `Hud.HikeiUsed`（使用済み）の代わりに足した、使えない枚なので入力の表記の代わりに弱い金属の色で出す、タッチの秘計のボタンの `TouchControls.HikeiUsed` と同じ Used にした、キーの札の幅は入力の表記と「済」の広いほう（`HikeiMai.keyWidthOf`。一番狭くて 22px）なので、14px で約35px の Used でも札が広がって入る（PC は印なし。キーボードの1行の名前の欄は 66px から約43px に狭まり、英語の名前は2段になる）、日本語は約14px、`57790bb` からタッチの秘計のボタンにも同じ定数の「済」を出す（消した `TouchControls.HikeiUsed` の代わり。秘計の名前の枚とボタンと同じく1つの Key にした）、推定超過（タッチの札は「済」1字に合わせた幅で、文字の大きさ＋12px・太字（`HikeiMai.touchSumiOf`。縮めない画面は 18px で 30px、667×317 は 25px で 37px、560×240 は 32px で 44px。どれも設計の大きさ）、英語は 18px で約48px、25px で約67px、32px で約86px で札の幅を超える。日本語は1字で文字の大きさちょうど） |
 | `Hud.Hogo.Time` | 体力の枠の上（再出撃の保護の間） | 再出撃保護中 {seconds}秒 | Respawn Protection {seconds}s | `{seconds}` 保護の残りの秒数 | `src/shared/Saishutsugeki.luau:777`（出すのは `src/client/Controllers/HUDController.luau:491`） | 訳案 | 用語 再出撃・再出撃の保護、状態の名前なので Respawn Protection は大文字、欄 268px・18px の太字（`b566d68` で 276px から狭めた）、英語は約230px で収まる（推定。9割の約241px より短い） |
 | `Hud.Hogo.Kaijo` | 体力の枠の上（再出撃の保護の間） | 攻撃・奥義・秘計を使うと解除 | Ends when you attack, use Ougi, or use a stratagem | なし | `src/shared/Saishutsugeki.luau:769`（出すのは `src/client/Controllers/HUDController.luau:274`） | 訳案 | 用語 奥義・秘計、推定超過（欄 268px・14px で折り返さない（`b566d68` で 276px から狭めた）、英語は約356px、日本語は約196px） |
 
@@ -513,6 +514,34 @@ TextBounds と TextFits で確かめるまでは、描画の不具合と確定�
 | `GundanNotice.Fuka.Detail` | 上忍の軍団の知らせの下の文（再出撃不可） | 予備兵なし | No reserves | なし | `src/shared/GundanNotice.luau:96` | 訳案 | 用語 予備兵、ミニマップの詳細の `Minimap.Shosai.Heisu.*YobiNashi` の No reserves と同じ訳 |
 | `GundanNotice.Tettai.Detail` | 上忍の軍団の知らせの下の文（撤退） | 再出撃不可（兵が尽きた） | Can't respawn (out of troops) | なし | `src/shared/GundanNotice.luau:98` | 訳案 | 用語 再出撃・兵数（Troops）、英語は約190px、日本語は約168px |
 
+### 拠点制圧の知らせ
+
+#182 の `557d1a9`（PM判断 2026-10-22 朝。10/21 20:52 の転記仕様の「拠点制圧は 1.4＋0.3 秒、既存の安全な通知帯で表現する」）から、味方軍が拠点を制圧したら、秘計の知らせと同じ並びに「拠点制圧」の知らせを出す。
+文は共有のモジュール `DaiEnshutsu.luau` の `seiatsuTextOf` にあり、`HikeiNoticeController.luau` が秘計の知らせと同じ枠と秒数で、味方軍の色の帯と金の見出しで出す。
+きっかけは制圧の効果音と同じ拠点の軍の変化で、各自の画面で出す（新しい Remote は無い）。
+敵軍の制圧のときと、出撃で拠点を作ったとき・途中で読み込んだとき・戦闘の出撃メンバーでない間は出さない。
+大演出を出せるときだけ、墨の払い・金の線・金の飛沫を 1.4 秒添えて 0.3 秒で消す（形と色だけで、文字は出さない）。
+知らせを出している間の次の制圧は同じ知らせにまとめ、2か所からは見出しに数を添える。
+下の文は2か所まで名前を並べ、3か所からは残りを数で書く。
+`{kyoten}` は拠点の名札の1行目と同じ拠点の名前（names.md の `Kyoten.*.Name`）で、名前の無い試験用ステージの拠点は拠点 ID の識別子（`Chuo` など）をそのまま出す。
+拠点は glossary.md の Base、制圧は Capture にし、見出しは Base Captured、下の文はリザルトの理由（result.md の `Result.Reason.TekigunHonjinSeiatsu`）と同じ動詞の Captured {kyoten} にした。
+名前の区切りの「・」は文の中なので、2か所は and、3か所からは「, 」と and で並べた（英語は名前の数で並べ方が変わる）。
+見出しの数は、数と並べるラベルの決まりで、数で形を変えない（Base Captured ×2）。
+見出しは秘計の知らせと同じ 24px の太字で、上忍の軍団の知らせと違って縮めない。
+下の文は約294px・14px の1行で、はみ出すと末尾を切る。
+`{kyoten}` は一番長い2つの名前（Foot of the Pass と Fuma Main Camp）で、見出しの数は1桁で数えた。
+英語の下の文は、名前を2つ並べる形から1行を超える見込みである（推定。README の「はみ出しの推定と対処案」）。
+タッチの配置では知らせを1件だけ出すので、制圧の知らせが出ると前の知らせは押し出される（README の「出る場面が変わった文言」）。
+出典は `9d375a1` の時点の行である。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `SeiatsuNotice.Title` | 拠点制圧の知らせの見出し（1か所） | 拠点制圧 | Base Captured | なし | `src/shared/DaiEnshutsu.luau:137`（出すのは `src/client/Controllers/HikeiNoticeController.luau:417`） | 訳案 | 用語 拠点・制圧、見出しなので語の頭を大文字にした、英語は 24px の太字で約183px で収まる見込み（推定）、日本語は約96px |
+| `SeiatsuNotice.TitleCount` | 拠点制圧の知らせの見出し（まとめた2か所から） | 拠点制圧 ×{count} | Base Captured ×{count} | `{count}` まとめた制圧の数（2から） | `src/shared/DaiEnshutsu.luau:145`（出すのは `src/client/Controllers/HikeiNoticeController.luau:417`） | 訳案 | 用語 拠点・制圧、数と並べるラベルなので数で形を変えない（Bases にしない）、英語は ×8 で約222px で収まる見込み（推定）、日本語は約132px |
+| `SeiatsuNotice.Detail` | 拠点制圧の知らせの下の文（1か所） | {kyoten}を制圧した | Captured {kyoten} | `{kyoten}` 制圧した拠点の名前（names.md の `Kyoten.*.Name`。名前の無い拠点は拠点 ID の識別子） | `src/shared/DaiEnshutsu.luau:150`（出すのは `src/client/Controllers/HikeiNoticeController.luau:418`） | 訳案 | 用語 制圧、リザルトの理由の `Result.Reason.TekigunHonjinSeiatsu` と同じ動詞、英語は Captured Foot of the Pass で約176px、日本語は峠のふもとを制圧したで約140px |
+| `SeiatsuNotice.DetailNi` | 拠点制圧の知らせの下の文（まとめた2か所） | {kyoten1}・{kyoten2}を制圧した | Captured {kyoten1} and {kyoten2} | `{kyoten1}`・`{kyoten2}` 制圧した順の拠点の名前（日本語は「・」でつなぐ） | `src/shared/DaiEnshutsu.luau:146,150` | 訳案 | 用語 制圧、区切りの「・」は文の中なので and にした、推定超過（約294px・14px で末尾を切る、英語は Captured Foot of the Pass and Fuma Main Camp で約319px、日本語は約224px） |
+| `SeiatsuNotice.DetailHoka` | 拠点制圧の知らせの下の文（まとめた3か所から） | {kyoten1}・{kyoten2}ほか{count}か所を制圧した | Captured {kyoten1}, {kyoten2}, and {count} more | `{kyoten1}`・`{kyoten2}` 最初に制圧した2か所の名前、`{count}` 名前を並べなかった残りの数（1から） | `src/shared/DaiEnshutsu.luau:146,148,150` | 訳案 | 用語 制圧、「ほか{count}か所」は数で形を変えない {count} more にした、推定超過（約294px・14px で末尾を切る、英語は Captured Foot of the Pass, Fuma Main Camp, and 1 more で約374px、日本語は峠のふもと・風魔の本陣ほか1か所を制圧したで約288px で9割を超える） |
+
 ## タッチの操作ボタン
 
 スマホの戦闘の操作ボタン（`TouchControlsController.luau`）。
@@ -521,7 +550,13 @@ TextBounds と TextFits で確かめるまでは、描画の不具合と確定�
 同じ commit で、秘計のボタンの内側の左右の余白を 6px から 8px（`HudKankaku.luau` の FudaYoko）にしたので、名前と「使用済み」の欄は 128px から 124px に狭まった（ボタンの大きさ 140×96px と文字の大きさは変わらない。秘計の名前の見積もりは hikei-tokugi.md）。
 `df93b01`（#182 #178）で、奥義のボタンの本数の札を、本数があれば金の地に墨の数字、0 本なら弱い金属の色の縁と数字にした（色だけで、数は訳さない）。
 丸いボタンの大きさと文は、どちらの commit でも変わらない（出典の行は README の「差分の追跡」）。
-`8386c6d`（#182）で PC の秘計の枚の使用済みを「済」（`Hud.HikeiSumi`）にしたが、タッチの秘計のボタンは「使用済み」（`TouchControls.HikeiUsed`）のままである。
+`8386c6d`（#182）で PC の秘計の枚の使用済みを「済」（`Hud.HikeiSumi`）にしたが、タッチの秘計のボタンは「使用済み」（`TouchControls.HikeiUsed`）のままだった。
+#182 の `57790bb`（PM判断 2026-10-22 朝。10/21 20:52 の転記仕様の「済」の短い印と、文字 12px 以上）から、タッチの秘計のボタンも「使用済み」をやめ、名前の下の真ん中に PC と同じ「済」の札（弱い金属の色の字と縁）を出す。
+前の「使用済み」は 18px で、戦闘の画面の倍率で縮めると一番小さいスマホで約7px になっていた。
+札の文字は 18px を基に、縮めた画面でも 12px を下回らない大きさまで上げる（667×317 で 25px、560×285 で 27px、560×240 で 32px。`HikeiMai.touchSumiOf`）。
+文は PC のキーの札と同じ定数（`HikeiMai.SUMI_TEXT`）なので、表の行は `Hud.HikeiSumi` にまとめ、`TouchControls.HikeiUsed` を消した（README の「消した文言」）。
+札の幅は「済」1字に合わせた文字の大きさ＋12px なので、英語の Used は入らない見込みである（推定。`Hud.HikeiSumi` の備考）。
+名前を斜めに切る線・地と縁を薄くすること・ボタンの大きさは変わらない。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -529,7 +564,6 @@ TextBounds と TextFits で確かめるまでは、描画の不具合と確定�
 | `TouchControls.ChargeKogeki` | チャージ攻撃のボタン | チャージ | Charge | なし | `src/client/Controllers/TouchControlsController.luau:199` | 訳案 | 直径 110px・24px |
 | `TouchControls.Guard` | ガードのボタン | ガード | Guard | なし | `src/client/Controllers/TouchControlsController.luau:200` | 訳案 | 直径 94px・24px |
 | `TouchControls.Ougi` | 奥義のボタン | 奥義 | Ougi | なし | `src/client/Controllers/TouchControlsController.luau:205` | 訳案 | 用語 奥義、直径 94px・24px、見直すときの候補の Secret Art は約138px で収まらない |
-| `TouchControls.HikeiUsed` | 秘計のボタンの下（使用済み） | 使用済み | Used | なし | `src/client/Controllers/TouchControlsController.luau:245` | 訳案 |  |
 
 ## イベントシーンのスキップ
 
@@ -619,7 +653,7 @@ PM判断（2026-10-19 10時）の折り返し（孤立したときだけ Isolate
 窓口の `ShowLabelId` を入れた人の固定札には、1行目に拠点 ID を添える（開発確認用。README の「範囲」）。
 
 固定札は 200×50px で、左右の余白は 8px（内側の幅は約184px）。
-1行目は高さ 22px の欄に 18px から、2行目は高さ 18px の欄に 14px から、どちらも 12px まで縮めて収める（名札と同じ `TextScaled` と `UITextSizeConstraint`）。
+1行目は高さ 20px の欄（`593a441` の前は 22px）に 18px から、2行目は高さ 18px の欄に 14px から、どちらも 12px まで縮めて収める（名札と同じ `TextScaled` と `UITextSizeConstraint`）。
 タッチの配置では固定札を枠ごと縮める（`UIScale`）ので、同じ見積もりになる。
 縮める倍率は `TouchLayout.koteiFudaScaleOf` の読める下限で止めた倍率で、2行目は 12〜12.8px 前後になる画面がある。
 固定札の2行目の英語は、孤立していなければ 14px で約161〜166px で、縮めずに収まる見込みである（推定。敵軍の約166px は内側の幅の9割とほぼ同じ）。
@@ -630,6 +664,13 @@ PM判断（2026-10-19 10時）の折り返し（孤立したときだけ Isolate
 固定札の文は名札と同じ文言 ID なので、推定超過の印は増やしていない（README の「はみ出しの推定と対処案」）。
 固定札は名札とは別の表示なので、PM判断（2026-10-19 10時）に沿って、名札の約50px の案をそのまま固定札の寸法に流用しない。
 固定札の英語の高さと折り返しは、英語を出す段階で名札とは別に測って決める。
+
+#182 の `593a441`（PM判断 2026-10-22 朝。10/21 20:52 の転記仕様の「固定札は陣営の左帯＋名前＋耐久ゲージ/実数」）から、通常の固定札の2行の下に、拠点の軍の色の細い耐久のゲージ（太さ 3px）を出す。
+ゲージは形と色だけで、文字は出さない（長さは2行目の耐久の数と同じ値の割合。`LabelSentaku.taikyuWariaiOf`）。
+札の大きさ 200×50px・内側の幅・2行の文と文字の大きさは変えず、上の余白を 5px から 4px、1行目の欄の高さを 22px から 20px に詰めて、2行目の下に 2px あけてゲージを置く（下の縁との間は 3px）。
+1行目は 18px から縮めるので、20px の欄でも見積もりは変わらない。
+省スペース版には出さない。
+50px の高さは2行とゲージで埋まるので、英語で孤立したときに Isolated を折り返して3行にするなら、ゲージの置き場所も合わせて決める（README の「PM判断（2026-10-19 10時）の仮採用」の #180 の固定札）。
 
 `e3c1abe` から、通常の固定札をどこにも置けない画面では、幅・高さ・内側の余白を詰めた省スペース版の固定札にする（#180 の PM判断 2026-10-20 07:30）。
 2行と文は通常の固定札と同じで、省スペース版で増えた文言は無い。
