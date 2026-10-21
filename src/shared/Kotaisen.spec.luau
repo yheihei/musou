@@ -132,7 +132,7 @@ test(
 )
 
 test(
-	"1体の相手は MaxPerAite 体までしか狙わず、自分を狙う相手は先に選んで斬り合いの組にする",
+	"1体の相手は MaxPerAite 体までしか狙わず、自分を狙う相手は先に選んで斬り合いの組にする（ほかに狙われていれば選ばない）",
 	function()
 		local jibun = { x = 0, z = 0 }
 		local kouho = { { id = "Genin1", x = 10, z = 0 }, { id = "Genin2", x = 20, z = 0 } }
@@ -141,8 +141,11 @@ test(
 		expect(Kotaisen.erabu(jibun, kouho, { Genin1 = 1 }, nil, nil, PARAMS)).toBe("Genin2")
 		-- 全員が狙われていれば相手を持たない（控えて交戦の計算に入る）
 		expect(Kotaisen.erabu(jibun, kouho, { Genin1 = 1, Genin2 = 1 }, nil, nil, PARAMS)).toBe(nil)
-		-- 自分を狙っている Genin2 は、遠くても、ほかに狙われていても先に選ぶ
-		expect(Kotaisen.erabu(jibun, kouho, { Genin2 = 1 }, { Genin2 = true }, nil, PARAMS)).toBe("Genin2")
+		-- 自分を狙っている Genin2 は、遠くても先に選ぶ
+		expect(Kotaisen.erabu(jibun, kouho, {}, { Genin2 = true }, nil, PARAMS)).toBe("Genin2")
+		-- 自分を狙っていても、ほかの個体がもう狙っていれば選ばず、空いている近い Genin1 を選ぶ（2体で1体を囲まない）
+		expect(Kotaisen.erabu(jibun, kouho, { Genin2 = 1 }, { Genin2 = true }, nil, PARAMS)).toBe("Genin1")
+		expect(Kotaisen.erabu(jibun, kouho, { Genin1 = 1, Genin2 = 1 }, { Genin2 = true }, nil, PARAMS)).toBe(nil)
 	end
 )
 

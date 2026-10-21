@@ -92,8 +92,9 @@ function Kotaisen.tsuzukeru(jibun: Point, aite: Point?, machi: number, mitooshi:
 end
 
 -- 攻める相手を選び、その ID を返す（いなければ nil）。nerawareta は候補の ID ごとの、ほかの個体に狙われている数、
--- mukau は自分を狙っている候補の ID、nozoku は外す相手の ID（GiveUp で替えるとき）。SearchRange 以内で見通せる候補のうち、
--- 自分を狙っている候補を先に、ほかは狙われている数が MaxPerAite 未満の候補を、近い順（同じなら ID の順）に選ぶ。
+-- mukau は自分を狙っている候補の ID、nozoku は外す相手の ID（GiveUp で替えるとき）。SearchRange 以内で見通せて、狙われている
+-- 数が MaxPerAite 未満の候補のうち、自分を狙っている候補を先に、ほかは近い順（同じなら ID の順）に選ぶ。自分を狙っている候補でも、
+-- ほかの個体がもう狙っていれば選ばない（数の少ない側の個体に2体ずつ付いて、数の少ない側だけが個体戦で倒れ続けないように）。
 -- 見通せるかは順に、見つかるまでだけ確かめる
 function Kotaisen.erabu(
 	jibun: Point,
@@ -111,7 +112,7 @@ function Kotaisen.erabu(
 		if item.id ~= nozoku then
 			local distance = distanceOf(jibun, item)
 			local mutual = mukau ~= nil and mukau[item.id] == true
-			if distance <= p.SearchRange and (mutual or (nerawareta[item.id] or 0) < p.MaxPerAite) then
+			if distance <= p.SearchRange and (nerawareta[item.id] or 0) < p.MaxPerAite then
 				table.insert(order, { item = item, mutual = mutual, distance = distance })
 			end
 		end
