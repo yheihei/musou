@@ -14,7 +14,7 @@ export type Notice = {
 	kind: Kind,
 	-- 秘計 ID。持ち込んでいない番号の失敗では nil
 	hikei: string?,
-	-- 画面に出す発動者の名前
+	-- 画面に出す発動者の名前。プレイヤーは表示名、上忍と首領は軍と役目の表記つきの名前（「敵将1」「敵首領」。#119）
 	userName: string,
 	-- 発動者の軍
 	gun: Gun.Gun,

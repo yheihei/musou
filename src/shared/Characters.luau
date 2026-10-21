@@ -5,6 +5,11 @@
 -- NPC の上忍と首領は、ステージの人選が決まったら足す。
 -- 本作の試験用の NPC（試験用ステージで使い、伊賀第1ステージの仮版も人選の確定まで流用する）は、
 -- ID を Shiken で始め、shiken を true にする。
+-- 戦場の上忍と首領の名前（senjoNameOf。#119）は、軍と役目の短い表記を頭に付け、色を見なくても名前だけで所属を言い分けさせる。
+-- 表記は実際の軍（配置の部隊の軍とステージの首領の軍）から決め、クランや番号から推し量らない。
+-- プレイヤーの名前・操作キャラクターの名札・台詞の話者・出撃前の画面は、表示名（displayName）のまま出す。
+
+local Gun = require("./Gun")
 
 export type ClanId = "Iga" | "Koga" | "Fuma" | "Saika"
 export type Bukishu = "Shuriken" | "Katana"
@@ -23,6 +28,9 @@ export type Character = {
 	shiken: boolean?,
 	-- ミニマップで上忍と首領に添える頭文字。省くと表示名の1文字目
 	initial: string?,
+	-- 試験用の NPC の番号。戦場の名前で「試験の上忍」の代わりに、軍と役目の表記へすぐ続けて書く（「敵将1」）。
+	-- 首領に使う試験用の NPC は持たない（表記だけの「敵首領」）
+	bango: string?,
 }
 
 local Characters = {}
@@ -91,7 +99,8 @@ local definitions: { [string]: Character } = {
 		clan = "Iga",
 		playable = false,
 	},
-	-- 試験用ステージの敵軍の首領と上忍、味方軍の上忍。表示名の1文字目がそろって「試」になるので、ミニマップの頭文字を分ける
+	-- 試験用ステージの敵軍の首領と上忍、味方軍の上忍。表示名の1文字目がそろって「試」になるので、ミニマップの頭文字を分ける。
+	-- 戦場の名前は「試験の上忍」を番号に縮めて「敵将1」「味方将3」、首領は「敵首領」（仮の名前。人選の確定で替える）
 	ShikenShuryo = {
 		id = "ShikenShuryo",
 		displayName = "試験の首領",
@@ -107,6 +116,7 @@ local definitions: { [string]: Character } = {
 		playable = false,
 		shiken = true,
 		initial = "一",
+		bango = "1",
 	},
 	ShikenJonin2 = {
 		id = "ShikenJonin2",
@@ -115,6 +125,7 @@ local definitions: { [string]: Character } = {
 		playable = false,
 		shiken = true,
 		initial = "二",
+		bango = "2",
 	},
 	ShikenJonin3 = {
 		id = "ShikenJonin3",
@@ -123,6 +134,7 @@ local definitions: { [string]: Character } = {
 		playable = false,
 		shiken = true,
 		initial = "三",
+		bango = "3",
 	},
 	-- 伊賀1・敗北確認（Stages.luau の Iga1Haiboku。#134）で足す敵軍の上忍。崖下と川上の部隊を率いる
 	ShikenJonin4 = {
@@ -132,6 +144,7 @@ local definitions: { [string]: Character } = {
 		playable = false,
 		shiken = true,
 		initial = "四",
+		bango = "4",
 	},
 	ShikenJonin5 = {
 		id = "ShikenJonin5",
@@ -140,6 +153,7 @@ local definitions: { [string]: Character } = {
 		playable = false,
 		shiken = true,
 		initial = "五",
+		bango = "5",
 	},
 }
 
@@ -172,6 +186,33 @@ function Characters.initialOf(id: string): string
 	local name = if character then character.displayName else id
 	local second = utf8.offset(name, 2)
 	return if second then string.sub(name, 1, second - 1) else name
+end
+
+-- 戦場の上忍と首領の名前の頭に付ける、軍と役目の短い表記（#119 の PM判断 10/21 19:42）。
+-- 首領は役目を残して「首領」、上忍は「将」と書く
+Characters.GUN_HYOKI = {
+	Mikatagun = { jonin = "味方将", shuryo = "味方首領" },
+	Tekigun = { jonin = "敵将", shuryo = "敵首領" },
+} :: { [Gun.Gun]: { jonin: string, shuryo: string } }
+
+-- 軍 gun の上忍（shuryo が false）か首領（true）の表記
+function Characters.gunHyokiOf(gun: Gun.Gun, shuryo: boolean): string
+	local hyoki = Characters.GUN_HYOKI[gun]
+	return if shuryo then hyoki.shuryo else hyoki.jonin
+end
+
+-- 戦場の上忍と首領の名前（#119）。名札・ミニマップの詳細・交戦の相手・秘計の知らせなど、NPC の名前を出す表示はこれにそろえる。
+-- gun は実際の軍、shuryo は首領か。正式な名前は表記の後ろに半角の空白で区切って残す（「味方首領 ハヤテ」）。
+-- 試験用の NPC は「試験の上忍」を番号（bango）に縮めて表記にすぐ続け（「敵将1」「味方将3」）、番号の無いものは表記だけ（「敵首領」）。
+-- 定義に無い ID は ID を名前にする。表記を足すのはここで1回だけで、出来上がった名前に重ねて足さない
+function Characters.senjoNameOf(id: string, gun: Gun.Gun, shuryo: boolean): string
+	local hyoki = Characters.gunHyokiOf(gun, shuryo)
+	local character = definitions[id]
+	if character and character.shiken then
+		return hyoki .. (character.bango or "")
+	end
+	local name = if character then character.displayName else id
+	return `{hyoki} {name}`
 end
 
 return Characters

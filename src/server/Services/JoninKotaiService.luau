@@ -8,6 +8,7 @@
 --   AppearRadius 以内に入ったら出し、全員から DisappearRadius より離れたら消す。戦闘のフェーズが終わったら全部消す
 --   （倒れて消えるのを待つ個体は、決着の後も CorpseLifetime 秒だけ残す）
 -- - 見た目は仮の見た目の共通関数（Appearance.createModel）の名札と武器に、軍の色の体力バーを足す。
+--   名札の文は、上忍のデータの名前（軍と役目の表記つきの「敵将1」「味方首領 ハヤテ」。Appearance.setNameTagText。#119）にする。
 --   出す位置の高さは地面の高さの共通関数（Ground.placeCharacter）で決める
 -- - 体はプレイヤーにもほかの個体にもぶつからない（CollisionGroups の Enemy と Mikatagun）
 -- - 体力はデータに持つ。個体の Humanoid の体力とバーは、データの体力に合わせる。消えて出直しても体力は残る
@@ -489,7 +490,9 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 	humanoid.Health = jonin.health
 	humanoid.WalkSpeed = jonin.stats.WalkSpeed
 	humanoid.BreakJointsOnDeath = false
+	-- 名札は軍と役目の表記つきの名前にする（雛形はキャラクターごとに使い回すので、出すたびに書く）。
 	-- 名札と体力バーは、個体が消える距離まで見せる
+	Appearance.setNameTagText(model, jonin.displayName)
 	Appearance.attachHealthBar(model, Colors.Gun[jonin.gun], Config.Jittaikaken.DisappearRadius)
 	model:SetAttribute("Gun", jonin.gun)
 	CollisionGroups.apply(model, CollisionGroups.kotaiGroupOf(jonin.gun))
@@ -951,7 +954,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpJoninKotai",
 		"",
-		"出ている上忍と首領の個体（軍・体力・反応の状態・倒れて消えるのを待つか・位置・一番近いメンバーまでの距離・"
+		"出ている上忍と首領の個体（軍・名札の文 nafuda・体力・反応の状態・倒れて消えるのを待つか・位置・一番近いメンバーまでの距離・"
 			.. "狙っている相手・出している型・型のモーションを流している間はその ID と位置（秒）と速さ（motion）・"
 			.. "最後に当てた型の結果）を JSON で返す",
 		function()
@@ -972,6 +975,7 @@ local function registerDebugCommands()
 				table.insert(list, {
 					id = id,
 					gun = kotai.gun,
+					nafuda = Appearance.nameTagTextOf(kotai.model),
 					health = round(kotai.humanoid.Health),
 					maxHealth = round(kotai.humanoid.MaxHealth),
 					hanno = Hanno.kindOf(kotai.body),

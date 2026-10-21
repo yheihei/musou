@@ -12,7 +12,9 @@
 -- - 交戦が終わってから KosenOwariTime 秒は、詳細に「交戦終了」の札を出す（交戦をまた始めたら出さない）。
 --   苦戦の札は交戦終了の札より先に出す
 -- - 表示名は、率いる上忍がいれば「{上忍の名前}の部隊」、伏兵部隊は「伏兵部隊」、拠点の守備の部隊は「{拠点の名前}の守備」、
---   どれでもなければ部隊 ID。部隊を足したときに決め、率いる上忍が倒れても変えない
+--   どれでもなければ部隊 ID。部隊を足したときに決め、率いる上忍が倒れても変えない。上忍の名前は、上忍のデータと同じ
+--   軍と役目の表記つきの戦場の名前（Characters.senjoNameOf。「敵将1の部隊」「味方将3の部隊」。#119 の PM判断 10/21 19:42）で、
+--   交戦の相手と迎え撃つ相手の名前（2行目）もこの表示名で書く
 -- - 詳細は見ている対象1つの3〜4行。1行目は見ている対象の印「◆」（ミニマップの輪の上とワールドの対象の上と同じ印。
 --   CHUMOKU_MARK）と部隊名と札、2行目は状態（進軍は行き先、迎え撃ちは相手、交戦は相手、待機は理由）、3行目は兵数
 --   （交戦中は交戦を始めたときの兵数からの変化と相手の兵数）、4行目は士気と率いる上忍の体力（上限の JoninHealthLow 以下なら
@@ -134,7 +136,7 @@ export type JoninShosaiInput = {
 
 -- 詳細の行
 export type Shosai = {
-	-- 1行目。見ている対象の印と部隊名（「◆ 試験の上忍3の部隊」。部隊を失った上忍は上忍の名前）と、札（苦戦・交戦終了・
+	-- 1行目。見ている対象の印と部隊名（「◆ 味方将3の部隊」。部隊を失った上忍は上忍の名前の「◆ 味方将3」）と、札（苦戦・交戦終了・
 	-- 軍団の状態。無ければ nil）と札の種類
 	name: string,
 	fuda: string?,
@@ -315,7 +317,8 @@ function ButaiJotai.isJoninLow(health: number, maxHealth: number, params: Params
 	return health <= maxHealth * p.JoninHealthLow
 end
 
--- 部隊の表示名。joninName は率いる上忍の名前、fukuhei は伏兵部隊か、shubiKyoten は拠点の守備の部隊ならその拠点の名前
+-- 部隊の表示名。joninName は率いる上忍の名前（軍と役目の表記つきの戦場の名前。Characters.senjoNameOf）、fukuhei は伏兵部隊か、
+-- shubiKyoten は拠点の守備の部隊ならその拠点の名前
 function ButaiJotai.nameOf(id: string, joninName: string?, fukuhei: boolean, shubiKyoten: string?): string
 	if joninName then
 		return `{joninName}の部隊`

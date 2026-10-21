@@ -1,6 +1,7 @@
 --!strict
 -- 名前を持つ上忍と首領のデータ。上忍は部隊を率いて部隊とともに動き、首領は本陣にとどまる。
 -- 開始時の顔ぶれは、配置の構成（Haichi.luau の部隊の上忍）とステージの定義（Stages.luau の両軍の首領）から決める。
+-- 画面に出す名前は、顔ぶれの軍と役目の短い表記つきの戦場の名前（Characters.senjoNameOf。「敵将1」「味方首領 ハヤテ」。#119）。
 -- 能力値は Config.luau の Stats 節（上忍は Jonin、首領は Shuryo）に、補正を Stats.compute で足して求める。
 -- 味方軍の上忍と首領は、体力・攻撃・防御に Stats 節の MikatagunScale を掛けて敵軍よりやや弱くする。
 -- 自分の軍の支配エリアの中では、攻撃と防御が上がる（ShihaiArea.modifiersOf）。
@@ -36,6 +37,8 @@ export type Entry = {
 export type Jonin = {
 	-- キャラクター ID
 	id: string,
+	-- 画面に出す名前。軍と役目の短い表記つきの戦場の名前（Characters.senjoNameOf。「敵将1」「味方首領 ハヤテ」。#119）。
+	-- 名札・ミニマップの詳細・秘計の知らせなど、上忍と首領の名前を出す表示は、この値をそのまま出す（表記を重ねて足さない）
 	displayName: string,
 	gun: Gun.Gun,
 	-- 今の能力値。軍の補正と人数による調整に、支配エリアの中なら支配エリアの補正と、秘計の効果の補正を足したもの
@@ -120,9 +123,9 @@ local function statsOf(
 end
 
 -- 開始時の上忍か首領を作る。体力は最大の体力から始める。支配エリアの外にいるものとして作る。
--- partySize は出撃したときのパーティーの人数（省くと 1）。敵軍は人数で体力の最大を上げる
+-- partySize は出撃したときのパーティーの人数（省くと 1）。敵軍は人数で体力の最大を上げる。
+-- 名前は顔ぶれの軍と首領かで決める（Characters.senjoNameOf。再起しても変えない）
 function Jonin.new(entry: Entry, position: Point, partySize: number?): Jonin
-	local character = Characters.get(entry.id)
 	local modifiers = Jonin.modifiersOf(entry.gun)
 	for _, modifier in PartySize.modifiersOf(entry.gun, partySize or 1) do
 		table.insert(modifiers, modifier)
@@ -130,7 +133,7 @@ function Jonin.new(entry: Entry, position: Point, partySize: number?): Jonin
 	local stats = statsOf(entry.shuryo, modifiers, false, {})
 	return {
 		id = entry.id,
-		displayName = if character then character.displayName else entry.id,
+		displayName = Characters.senjoNameOf(entry.id, entry.gun, entry.shuryo),
 		gun = entry.gun,
 		stats = stats,
 		modifiers = modifiers,

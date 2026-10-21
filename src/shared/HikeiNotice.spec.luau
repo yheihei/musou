@@ -61,3 +61,68 @@ test(
 		end
 	end
 )
+
+test(
+	"上忍と首領の秘計の知らせは、使い手を軍と役目の表記つきの名前で書き、どのステージの持ち込みでも一番狭い知らせの行に入る",
+	function()
+		local BattleStatus = require("./BattleStatus")
+		local Characters = require("./Characters")
+		local Gun = require("./Gun")
+		local Haichi = require("./Haichi")
+		local Jonin = require("./Jonin")
+		local Stages = require("./Stages")
+		local TouchLayout = require("./TouchLayout")
+		-- 知らせの2行目（HikeiNoticeController の Detail）の幅は、知らせ1件の幅から左の帯と余白（6 + 20）を除いた幅。
+		-- 一番狭いのは、タッチの配置で左の秘計の枚に近づく画面（文字は読める下限で止めた倍率で縮めるので、設計の大きさで比べる）
+		local narrowest = 320
+		for width = 560, 2600, 40 do
+			for height = 240, 1100, 20 do
+				if width >= height then
+					narrowest = math.min(narrowest, TouchLayout.compute(width, height).hikeiNoticeWidth)
+				end
+			end
+		end
+		local rowWidth = narrowest - 26
+		local function check(text: string)
+			local estimate = BattleStatus.textWidth(text, 14)
+			if estimate > rowWidth then
+				error(
+					`「{text}」（{estimate} ピクセル）が一番狭い知らせの行 {rowWidth} に入らない`
+				)
+			end
+		end
+		local users = {}
+		for stageId, haichi in Haichi.definitions do
+			local mochikomi = haichi.mochikomi or {}
+			for _, item in Jonin.entriesOf(haichi, Stages.get(stageId) :: Stages.Stage) do
+				if mochikomi[item.id] then
+					local name = Jonin.new(item, { x = 0, z = 0 }).displayName
+					users[name] = true
+					for _, kind in { "Hatsudo", "Uchikeshi", "Kigengire" } :: { HikeiNotice.Kind } do
+						local text = HikeiNotice.detailOf({
+							kind = kind,
+							hikei = "Kishinka",
+							userName = name,
+							gun = item.gun,
+							reason = nil,
+						})
+						-- 名前は文の頭に出す（行の終わりから省くので、表記は切れない）
+						expect(string.sub(text, 1, #name)).toBe(name)
+						check(text)
+					end
+				end
+			end
+		end
+		-- 秘計を持ち込む敵軍の上忍と首領（伊賀1・敗北確認と試験用ステージ）
+		expect(users).toEqual({ ["敵将1"] = true, ["敵将2"] = true, ["敵首領"] = true })
+		expect(HikeiNotice.detailOf(notice("Hatsudo", "Kishinka"))).toBe("刃が発動")
+		-- どのキャラクターの名前も、表記つきの名前の部分は一番狭い行に入る
+		for id in Characters.definitions do
+			for _, gun in Gun.list do
+				for _, shuryo in { false, true } do
+					check(Characters.senjoNameOf(id, gun, shuryo))
+				end
+			end
+		end
+	end
+)

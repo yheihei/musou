@@ -338,7 +338,7 @@ local function apply(): string
 	end
 	local noteText = if #notes > 0 then `。{table.concat(notes, "。")}` else ""
 	local shuryoText = if shuryo and shuryoPlaced
-		then `首領 {shuryo.displayName} を {pointText(placed.shuryo.X, placed.shuryo.Z)}`
+		then `{shuryo.displayName} を {pointText(placed.shuryo.X, placed.shuryo.Z)}`
 		else "首領は置いていない（いないか倒れている）"
 	local centerText = pointText(center.X, center.Z)
 	local shubiText = pointText(placed.shubi.X, placed.shubi.Z)

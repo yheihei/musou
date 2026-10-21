@@ -2,7 +2,8 @@
 -- キャラクターの仮の見た目。標準の R15 体型をキャラクターの色で塗り、頭上に名札を出し、右手に武器を持たせる。
 -- 待機と移動のモーションは Motions.luau の Ninja パックにする。
 -- 操作キャラクターにも、NPC の上忍・首領・役者にも同じ関数を使う。M2 で本番の見た目に差し替える。
--- 戦場に出る上忍と首領の個体には、名札の下に体力バーを足す（attachHealthBar）。
+-- 名札の文はキャラクターの表示名。戦場に出る上忍と首領の個体は、軍と役目の表記つきの名前（上忍のデータの displayName）に
+-- 替え（setNameTagText。#119）、名札の下に体力バーを足す（attachHealthBar）。
 -- 色は Colors.luau から、武器のモデルは ReplicatedStorage.Weapons（Buki.luau）から引く。
 -- Roblox の API を使うので、Lune のテストからは読まない。
 
@@ -94,6 +95,27 @@ function Appearance.attachNameTag(model: Model, characterId: string)
 	tag.Adornee = head
 	label.Parent = tag
 	tag.Parent = head
+end
+
+-- 名札の文字の TextLabel。名札が無ければ nil
+local function nameTagLabelOf(model: Model): TextLabel?
+	local head = model:FindFirstChild("Head")
+	local tag = head and head:FindFirstChild(NAME_TAG)
+	return if tag then tag:FindFirstChildOfClass("TextLabel") else nil
+end
+
+-- 名札の文を text にする。戦場の上忍と首領の個体に、軍と役目の表記つきの名前（「敵将1」）を出す。名札が無ければ何もしない
+function Appearance.setNameTagText(model: Model, text: string)
+	local label = nameTagLabelOf(model)
+	if label then
+		label.Text = text
+	end
+end
+
+-- 名札の文（確認用）。名札が無ければ nil
+function Appearance.nameTagTextOf(model: Model): string?
+	local label = nameTagLabelOf(model)
+	return if label then label.Text else nil
 end
 
 -- 名札の下に体力バーを足す。color はバーの色（軍の色など）。名札が無ければ何もしない。付け直すときは古いバーを外す。

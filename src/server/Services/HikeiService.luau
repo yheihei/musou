@@ -144,7 +144,7 @@ local function playerOf(user: string): Player?
 	return if userId then Players:GetPlayerByUserId(userId) else nil
 end
 
--- 発動者の画面に出す名前
+-- 発動者の画面に出す名前。プレイヤーは表示名のまま、上忍と首領は軍と役目の表記つきの名前（Jonin の displayName。「敵将1」。#119）
 local function nameOf(user: string): string
 	local player = playerOf(user)
 	if player then

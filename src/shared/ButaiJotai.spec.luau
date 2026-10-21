@@ -709,11 +709,12 @@ test("予備兵を添えた兵数の行は、4桁の予備兵でも詳細の幅�
 end)
 
 test(
-	"交戦の相手と迎え撃つ相手を書く2行目は、どのキャラクターが率いる部隊の名前でも、左右の余白を広げた詳細の幅に入る",
+	"交戦の相手と迎え撃つ相手を書く2行目は、どのキャラクターが率いる敵軍の部隊の名前（軍と役目の表記つき）でも、左右の余白を広げた詳細の幅に入る",
 	function()
 		local Characters = require("./Characters")
 		for _, character in Characters.definitions do
-			local aite = ButaiJotai.nameOf("Teki1", character.displayName, false, nil)
+			-- 見ている部隊は味方軍なので、交戦と迎え撃ちの相手は敵軍の部隊。名前は ButaiService と同じ規則（#119）
+			local aite = ButaiJotai.nameOf("Teki1", Characters.senjoNameOf(character.id, "Tekigun", false), false, nil)
 			for _, text in
 				{
 					ButaiJotai.shosaiOf(
@@ -729,6 +730,63 @@ test(
 				end
 			end
 		end
+	end
+)
+
+test(
+	"詳細の1行目（◆ と部隊名か部隊を失った上忍の名前）は、どのステージの味方軍の上忍でも、札を並べた幅に軍と役目の表記ごと入る",
+	function()
+		local Characters = require("./Characters")
+		local Haichi = require("./Haichi")
+		-- 札を出す間の1行目の幅。札の幅（MinimapController の FUDA_WIDTH 64）と札との間 4 を除く（writeShosai）
+		local nameRowWidth = SHOSAI_ROW_WIDTH - (64 + 4)
+		local function check(text: string, width: number)
+			local estimate = BattleStatus.textWidth(text, SHOSAI_TEXT_SIZE)
+			if estimate > width then
+				error(`「{text}」（{estimate} ピクセル）が1行目の幅 {width} に入らない`)
+			end
+		end
+		local count = 0
+		for _, haichi in Haichi.definitions do
+			for _, butai in haichi.butai do
+				local jonin = butai.jonin
+				-- 見ている対象は味方軍の部隊と、部隊を失った味方軍の上忍だけ
+				if jonin and butai.gun == "Mikatagun" then
+					count += 1
+					local joninName = Characters.senjoNameOf(jonin, butai.gun, false)
+					local kusen = ButaiJotai.shosaiOf(input({
+						name = ButaiJotai.nameOf(butai.id, joninName, false, nil),
+						jotai = "Kosen",
+						aite = "敵将1の部隊",
+						heisu = 10,
+						kijun = 30,
+						kusen = true,
+					}))
+					expect(kusen.fuda).toBe(ButaiJotai.KUSEN)
+					local lone = ButaiJotai.joninShosaiOf({
+						name = joninName,
+						health = 100,
+						maxHealth = 540,
+						gundan = { yobihei = 0, jotai = "Kikan" },
+					})
+					expect(lone.fuda).toBe(ButaiJotai.GUNDAN_JOTAI.Kikan)
+					check(kusen.name, nameRowWidth)
+					check(lone.name, nameRowWidth)
+				end
+			end
+		end
+		expect(count > 0).toBe(true)
+		-- 正式な名前の上忍（人選の確定で足す）も、札の無い1行目には入る。札を並べて名前の終わりが切れても、
+		-- 頭の印と軍と役目の表記は切れない（1行目は終わりから省く）
+		for id in Characters.definitions do
+			local joninName = Characters.senjoNameOf(id, "Mikatagun", false)
+			check(
+				ButaiJotai.shosaiOf(input({ name = ButaiJotai.nameOf("Mikata1", joninName, false, nil) })).name,
+				SHOSAI_ROW_WIDTH
+			)
+			check(ButaiJotai.joninShosaiOf({ name = joninName, health = 1, maxHealth = 1 }).name, SHOSAI_ROW_WIDTH)
+		end
+		check(`{ButaiJotai.CHUMOKU_MARK} {Characters.gunHyokiOf("Mikatagun", false)}`, nameRowWidth)
 	end
 )
 

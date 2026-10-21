@@ -1,4 +1,6 @@
 --!strict
+local ButaiJotai = require("./ButaiJotai")
+local Characters = require("./Characters")
 local Config = require("./Config")
 local Haichi = require("./Haichi")
 local Jonin = require("./Jonin")
@@ -73,11 +75,13 @@ test("能力値は上忍と首領の役目で決まり、体力は最大から�
 	local jonin = Jonin.new(entry("ShikenJonin1", false), { x = 1, z = 2 })
 	expect(jonin.stats.MaxHealth).toBe(Config.Stats.Jonin.MaxHealth)
 	expect(jonin.health).toBe(Config.Stats.Jonin.MaxHealth)
-	expect(jonin.displayName).toBe("試験の上忍1")
+	-- 名前は顔ぶれの軍と役目の表記つき（#119）
+	expect(jonin.displayName).toBe("敵将1")
 	expect(jonin.position).toEqual({ x = 1, z = 2 })
 
 	local shuryo = Jonin.new(entry("ShikenShuryo", true), { x = 0, z = 0 })
 	expect(shuryo.stats.MaxHealth).toBe(Config.Stats.Shuryo.MaxHealth)
+	expect(shuryo.displayName).toBe("敵首領")
 	expect(shuryo.butai).toBe(nil)
 end)
 
@@ -237,3 +241,129 @@ test("歩く距離が 0 以下なら動かない", function()
 	local back = Jonin.approach({ x = 0, z = 0 }, { x = 100, z = 0 }, -5, 6)
 	expect(back).toEqual({ x = 0, z = 0 })
 end)
+
+-- 戦場の上忍と首領の名前（#119 の PM判断 10/21 19:42）
+test(
+	"どのステージでも、上忍と首領の名前は軍と役目の表記つきで重ならず、首領と上忍を取り違えず、率いる部隊の名前と同じ上忍を指す",
+	function()
+		local namesOf: { [string]: { string } } = {}
+		local stageIds = {}
+		for stageId in Haichi.definitions do
+			table.insert(stageIds, stageId)
+		end
+		table.sort(stageIds)
+		for _, stageId in stageIds do
+			local haichi = Haichi.get(stageId) :: Haichi.Haichi
+			local stage = Stages.get(stageId) :: Stages.Stage
+			local butaiOf: { [string]: Haichi.Butai } = {}
+			for _, butai in haichi.butai do
+				butaiOf[butai.id] = butai
+			end
+			local names = {}
+			local seen: { [string]: string } = {}
+			for _, item in Jonin.entriesOf(haichi, stage) do
+				local jonin = Jonin.new(item, { x = 0, z = 0 })
+				local name = jonin.displayName
+				expect(name).toBe(Characters.senjoNameOf(item.id, item.gun, item.shuryo))
+				if seen[name] then
+					error(`{stageId}: {item.id} と {seen[name]} の名前がどちらも「{name}」`)
+				end
+				seen[name] = item.id
+				table.insert(names, name)
+				-- 首領の名前だけに「首領」があり、上忍の名前は「将」で書く
+				local hasShuryo = string.find(name, "首領", 1, true) ~= nil
+				if hasShuryo ~= item.shuryo then
+					error(`{stageId}: {item.id} の「{name}」で首領と上忍を取り違える`)
+				end
+				-- 部隊の表示名は、ButaiService と同じく部隊の軍で決めた名前に「の部隊」を付けたもの（上忍と同じ名前を指す）
+				local butai = if item.butai then butaiOf[item.butai] else nil
+				if butai then
+					local butaiName = ButaiJotai.nameOf(
+						butai.id,
+						Characters.senjoNameOf(butai.jonin :: string, butai.gun, false),
+						false,
+						nil
+					)
+					expect(butaiName).toBe(`{name}の部隊`)
+				end
+			end
+			namesOf[stageId] = names
+		end
+		local futsu = { "味方将3", "敵将1", "敵将2", "味方首領 ハヤテ", "敵首領" }
+		expect(namesOf.Iga1).toEqual(futsu)
+		expect(namesOf.Iga1Gundan).toEqual(futsu)
+		expect(namesOf.Test).toEqual(futsu)
+		expect(namesOf.Iga1Haiboku).toEqual({
+			"味方将3",
+			"敵将1",
+			"敵将2",
+			"敵将4",
+			"敵将5",
+			"味方首領 ハヤテ",
+			"敵首領",
+		})
+	end
+)
+
+-- 名前を出す Roblox 側の処理（Lune で動かせない部分）が、上忍のデータの名前をそのまま使い、表記を重ねて足さないか。
+-- サービスの書き方を読んで確かめる
+test(
+	"名札・部隊名・ミニマップの上忍・秘計の知らせは上忍のデータの名前をそのまま出し、プレイヤーの名前と名札には表記を付けない",
+	function()
+		local function sourceOf(path: string): string
+			local source = testkit.readFile(path)
+			if not source then
+				error(`{path} が読めない`)
+			end
+			return source :: string
+		end
+		local wants = {
+			-- ワールドの名札（#91）は、個体を出すたびに上忍のデータの名前を書く
+			["src/server/Services/JoninKotaiService.luau"] = { "Appearance.setNameTagText(model, jonin.displayName)" },
+			-- 部隊名（交戦の相手と迎え撃つ相手の名前にもなる）は、部隊の軍で同じ規則から決める
+			["src/server/Services/ButaiService.luau"] = { "Characters.senjoNameOf(spec.jonin, spec.gun, false)" },
+			-- ミニマップの部隊を失った上忍の詳細が読む名前
+			["src/server/Services/JoninService.luau"] = { 'instance:SetAttribute("DisplayName", jonin.displayName)' },
+			-- 秘計の知らせの使い手の名前。プレイヤーは表示名のまま
+			["src/server/Services/HikeiService.luau"] = {
+				"return if jonin then jonin.displayName else user",
+				"name = jonin.displayName,",
+				"name = player.DisplayName,",
+			},
+		}
+		for path, lines in wants do
+			local source = sourceOf(path)
+			for _, line in lines do
+				if not string.find(source, line, 1, true) then
+					error(`{path} に「{line}」が無い`)
+				end
+			end
+		end
+		-- 規則を呼ぶのは上忍のデータと部隊名の2か所だけ（出来上がった名前に重ねて足さない）
+		for _, path in
+			{
+				"src/server/Services/JoninKotaiService.luau",
+				"src/server/Services/JoninService.luau",
+				"src/server/Services/HikeiService.luau",
+				"src/shared/Appearance.luau",
+				"src/shared/ButaiJotai.luau",
+				"src/shared/HikeiNotice.luau",
+				"src/client/Controllers/MinimapController.luau",
+				"src/client/Controllers/HikeiNoticeController.luau",
+			}
+		do
+			if string.find(sourceOf(path), "senjoNameOf(", 1, true) then
+				error(
+					`{path} が戦場の名前の規則を呼んでいる（名前は上忍のデータか部隊の表示名から読む）`
+				)
+			end
+		end
+		-- 操作キャラクターの見た目（applyToCharacter）は名札の文を替えない（プレイヤーの名札はキャラクターの表示名）
+		local appearance = sourceOf("src/shared/Appearance.luau")
+		local applyStart = string.find(appearance, "function Appearance.applyToCharacter", 1, true)
+		expect(applyStart ~= nil).toBe(true)
+		if string.find(string.sub(appearance, applyStart :: number), "setNameTagText", 1, true) then
+			error("Appearance.applyToCharacter が名札の文を替えている")
+		end
+	end
+)
