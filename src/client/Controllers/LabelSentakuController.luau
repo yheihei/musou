@@ -23,6 +23,9 @@
 --   縮めずに（pcKoteiFudaOf）、タッチの配置では Ui.touchLayout の placement の koteiFuda に koteiFudaScale で縮めて置き、
 --   画面の大きさ・タッチの配置・秘計の持ち込みが変わったら置き直す。通常の固定札を置けない画面（低いスマホの横画面）では、
 --   TouchLayout が選んだ省スペース版（幅・高さ・内側の余白を詰めた形。2行と文は同じ。#180 の PM判断 10/20）にする
+-- - 固定札は2行の下に耐久の細いゲージを足し、拠点の軍の色で今の耐久の割合（2行目の数と同じ値。LabelSentaku.taikyuWariaiOf）を
+--   塗る（#182 の PM判断 10/21 20:52 の「固定札は陣営の左帯＋名前＋耐久ゲージ/実数」。10/22 朝の原案との差を直した1件）。
+--   大きさと置き場所は変えず、1行目の高さと上の余白を詰めて下に入れる。省スペース版には出さない（入らない画面では飾りを省く）
 -- - 固定札を出している間は、その拠点のワールドの名札を出さず、名札は固定札と合わせて合計の上限までにする
 --   （LabelSentaku.chooseWithKotei）。置き場所の無い画面と、固定札を止めている間（Config.luau の KoteiFuda か、窓口の
 --   SetKoteiFuda が書く Player の Attribute の KoteiFuda）は固定札を出さず、中にいる拠点は今までどおりワールドの名札で出す
@@ -78,9 +81,14 @@ local DETAIL_HEIGHT = 18
 local KOTEI_WIDTH = 200
 local KOTEI_HEIGHT = 50
 local KOTEI_PADDING_X = 8
-local KOTEI_PADDING_Y = 5
-local KOTEI_TITLE_HEIGHT = 22
+local KOTEI_PADDING_Y = 4
+local KOTEI_TITLE_HEIGHT = 20
 local KOTEI_DETAIL_HEIGHT = 18
+-- 固定札の耐久のゲージの、2行目との間と太さ（ピクセル）。下の余白は残りの 3。左右は文の行と同じ内側の余白の間。
+-- 地は弱い金属の色を薄く、塗りは拠点の軍の色（左端の帯と同じ）
+local KOTEI_GAUGE_GAP = 2
+local KOTEI_GAUGE_HEIGHT = 3
+local KOTEI_GAUGE_TRANSPARENCY = 0.55
 -- 省スペース版の固定札（#180 の PM判断 10/20。通常の固定札を置けない画面だけで使う）の大きさと余白と行の高さと、1行目の
 -- 文字の上限。2行と文と2行目の文字の上限（Ui.TextSize.Small）は通常の固定札と同じで、どの拠点の文も上限の大きさで収まる
 -- （読める下限で止めた倍率で縮めて 12 ピクセル。2行目の一番長い「味方軍 耐久 30/30 孤立」で 10/20 に Studio で確かめた）。
@@ -128,15 +136,19 @@ type Kotei = {
 	titleSize: UITextSizeConstraint,
 	-- 枠の左端の、拠点の軍の色の帯
 	stripe: Frame,
+	-- 2行の下の耐久のゲージと、その塗り（省スペース版では隠す）
+	gauge: Frame,
+	gaugeFill: Frame,
 	-- 省スペース版の形にしているか
 	compact: boolean,
 }
 
--- 固定札に出す、拠点の名札の2行と帯の色
+-- 固定札に出す、拠点の名札の2行と帯の色と、耐久のゲージの長さの割合
 type KyotenText = {
 	title: string,
 	detail: string,
 	color: Color3,
+	ratio: number,
 }
 
 -- 拠点の Configuration から引く拠点の名札と、秘計の地点の目印のパーツから引く名札
@@ -234,11 +246,28 @@ local function newKotei(): Kotei
 	)
 	local stripe = newStripe(KOTEI_STRIPE_WIDTH)
 	local scaler: UIScale = Ui.create("UIScale", { Name = "TouchScale" })
+	-- 耐久のゲージ。塗りの色と長さは拠点の文を書くとき（showKotei）に決める
+	local gaugeFill: Frame = Ui.create("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(1, 1),
+		BorderSizePixel = 0,
+	})
+	local gauge: Frame = Ui.create("Frame", {
+		Name = "Gauge",
+		Position = UDim2.fromOffset(
+			KOTEI_PADDING_X,
+			KOTEI_PADDING_Y + KOTEI_TITLE_HEIGHT + KOTEI_DETAIL_HEIGHT + KOTEI_GAUGE_GAP
+		),
+		Size = UDim2.new(1, -KOTEI_PADDING_X * 2, 0, KOTEI_GAUGE_HEIGHT),
+		BackgroundColor3 = HudIsho.NibuKinzoku,
+		BackgroundTransparency = KOTEI_GAUGE_TRANSPARENCY,
+		BorderSizePixel = 0,
+	}, { gaugeFill })
 	-- 枠は名札と同じ HUD の共通の意匠（HudIsho.shirase）と左端の帯
 	local panel = HudIsho.shirase({
 		Name = "Panel",
 		Size = UDim2.fromOffset(KOTEI_WIDTH, KOTEI_HEIGHT),
-	}, { stripe, scaler, title, detail })
+	}, { stripe, scaler, title, detail, gauge })
 	local screen = Ui.screenGui("KoteiFuda", Ui.Layer.KoteiFuda, { panel })
 	screen.Enabled = false
 	return {
@@ -249,6 +278,8 @@ local function newKotei(): Kotei
 		detail = detail,
 		titleSize = titleSize,
 		stripe = stripe,
+		gauge = gauge,
+		gaugeFill = gaugeFill,
 		compact = false,
 	}
 end
@@ -272,6 +303,7 @@ local function setKoteiForm(compact: boolean)
 	kotei.detail.Position = UDim2.fromOffset(paddingX, paddingY + titleHeight)
 	kotei.detail.Size = UDim2.new(1, -paddingX * 2, 0, detailHeight)
 	kotei.titleSize.MaxTextSize = if compact then KOTEI_COMPACT_TITLE_TEXT else Ui.TextSize.Body
+	kotei.gauge.Visible = not compact
 end
 
 -- 名札の文と大きさを変える（変わったときだけ書く）。detail が nil なら1行目だけにする
@@ -319,6 +351,13 @@ local function showKotei(text: KyotenText?)
 		end
 		if kotei.stripe.BackgroundColor3 ~= text.color then
 			kotei.stripe.BackgroundColor3 = text.color
+		end
+		if kotei.gaugeFill.BackgroundColor3 ~= text.color then
+			kotei.gaugeFill.BackgroundColor3 = text.color
+		end
+		local fill = UDim2.fromScale(text.ratio, 1)
+		if kotei.gaugeFill.Size ~= fill then
+			kotei.gaugeFill.Size = fill
 		end
 	end
 	local enabled = text ~= nil
@@ -581,7 +620,12 @@ local function update()
 				TWO_LINE_HEIGHT
 			)
 			table.insert(koteiKoho, { id = config.Name, distance = distance, inside = inside })
-			kyotenTexts[config.Name] = { title = title, detail = detail, color = color }
+			kyotenTexts[config.Name] = {
+				title = title,
+				detail = detail,
+				color = color,
+				ratio = LabelSentaku.taikyuWariaiOf(taikyu, maxTaikyu),
+			}
 		end
 	end
 

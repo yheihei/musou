@@ -660,6 +660,17 @@ test(
 	end
 )
 
+test("固定札の耐久のゲージは2行目の数と同じ値で割合を数え、0〜1 に収める", function()
+	expect(LabelSentaku.taikyuWariaiOf(30, 30)).toBe(1)
+	-- 2行目は 29.2 を 30 と出すので、ゲージも満ちる
+	expect(LabelSentaku.taikyuWariaiOf(29.2, 30)).toBe(1)
+	expect(LabelSentaku.taikyuWariaiOf(60, 120)).toBe(0.5)
+	expect(LabelSentaku.taikyuWariaiOf(0, 80)).toBe(0)
+	expect(LabelSentaku.taikyuWariaiOf(-3, 80)).toBe(0)
+	expect(LabelSentaku.taikyuWariaiOf(90, 80)).toBe(1)
+	expect(LabelSentaku.taikyuWariaiOf(10, 0)).toBe(0)
+end)
+
 test("秘計の地点の名札は役割を出し、地点 ID は確認用のときだけ添える", function()
 	expect({ LabelSentaku.chitenText("Rakuseki", "R3", false, false) }).toEqual({ "落石地点" })
 	expect({ LabelSentaku.chitenText("Rakuseki", "R3", true, false) }).toEqual({
@@ -782,7 +793,7 @@ test(
 		for _, line in
 			{
 				'local panel = HudIsho.shirase({ Name = "Panel", Size = UDim2.fromScale(1, 1) }, { stripe, title, detail })',
-				"}, { stripe, scaler, title, detail })",
+				"}, { stripe, scaler, title, detail, gauge })",
 				'Name = "Stripe",',
 				"local stripe = newStripe(STRIPE_WIDTH)",
 				"local stripe = newStripe(KOTEI_STRIPE_WIDTH)",
@@ -928,5 +939,28 @@ test(
 			constantOf(source, "KOTEI_COMPACT_PADDING_X")
 		)
 		expect(small >= minText and body >= small).toBe(true)
+	end
+)
+
+test(
+	"固定札の耐久のゲージは2行の下に収まって枠の下の縁から離れ、1行目は文字の上限の大きさが入る高さを残す",
+	function()
+		local source = readSource(CONTROLLER)
+		local ui = readSource("src/client/Ui.luau")
+		local body = tonumber(string.match(ui, "Ui%.TextSize = {.-Body = (%d+)")) :: number
+		local rows = constantOf(source, "KOTEI_PADDING_Y")
+			+ constantOf(source, "KOTEI_TITLE_HEIGHT")
+			+ constantOf(source, "KOTEI_DETAIL_HEIGHT")
+		local bottom = rows + constantOf(source, "KOTEI_GAUGE_GAP") + constantOf(source, "KOTEI_GAUGE_HEIGHT")
+		-- 下の縁との間は上の余白より狭くしない（縁に付けない）。大きさは TouchLayout と同じ 200x50 のまま
+		expect(constantOf(source, "KOTEI_HEIGHT") - bottom >= constantOf(source, "KOTEI_PADDING_Y") - 1).toBe(true)
+		expect(constantOf(source, "KOTEI_HEIGHT")).toBe(50)
+		expect(constantOf(source, "KOTEI_WIDTH")).toBe(200)
+		expect(constantOf(source, "KOTEI_TITLE_HEIGHT") >= body).toBe(true)
+		expect(constantOf(source, "KOTEI_GAUGE_HEIGHT") >= 2).toBe(true)
+		-- 省スペース版には出さない
+		if not string.find(source, "kotei.gauge.Visible = not compact", 1, true) then
+			error("LabelSentakuController.luau が省スペース版でゲージを隠さない")
+		end
 	end
 )

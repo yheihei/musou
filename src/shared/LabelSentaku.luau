@@ -528,6 +528,15 @@ function LabelSentaku.kyotenText(info: KyotenInfo, showId: boolean): (string, st
 	return title, detail
 end
 
+-- 中にいる拠点の固定札の耐久のゲージの長さの割合（0〜1。#182 の PM判断 10/21 20:52 の「固定札は陣営の左帯＋名前＋耐久ゲージ/
+-- 実数」）。2行目の数（Kyoten.displayTaikyu。端数は切り上げる）と同じ値で数え、数が上限なら満ちる。上限が 0 以下なら 0
+function LabelSentaku.taikyuWariaiOf(taikyu: number, maxTaikyu: number): number
+	if maxTaikyu <= 0 then
+		return 0
+	end
+	return math.clamp(Kyoten.displayTaikyu(taikyu) / maxTaikyu, 0, 1)
+end
+
 -- 秘計の地点の名札の文。1行目は役割、2行目は何ができる地点かの説明（今その秘計を使える地点 usable のときだけ。
 -- 出さなければ nil）。showId なら1行目に地点 ID を添える。秘計の地点でない種類は、地点 ID だけを返す
 function LabelSentaku.chitenText(kind: Kind, id: string, usable: boolean, showId: boolean): (string, string?)
