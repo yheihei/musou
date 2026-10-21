@@ -17,6 +17,7 @@
 -- - 相手の部隊は、塞いだ区間を経路に使わない（HoshinService の道のりは、その軍が通れないつながりを通らない）
 -- - 岩は区間の向きに直角に並べ、地面の高さに合わせて置く。岩は切り立った縦の柱の上に丸い頂を載せた形で、柱の面に足場が
 --   無いので、プレイヤーは跳んでも乗れない（#114 の PM判断 2026-10-22 朝。高さは Config.luau の Rakuseki 節の Iwa）。
+--   置くときに並びの中にいた、岩に止められる体は岩の外へ移す（oshidasu）。
 --   当たり判定は、相手の軍の下忍と上忍の個体だけを止める
 --   衝突のグループにする（CollisionGroups.rakusekiGroupOf。プレイヤーはどちらの軍の岩でも止める）。
 --   当たり判定があると CanQuery が効かないので、タグ Ground.IGNORE_TAG を付けて地面の高さの計算に当てない
@@ -27,6 +28,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -53,6 +55,8 @@ local HIKEI_ID = "Rakuseki"
 local ROCK_DIAMETER = 14
 local SIDE_DIAMETER = 10
 local SIDE_OFFSET = 11
+-- 岩を置くときに岩の並びの中にいた体を、岩の外のこの距離（スタッド）まで移す
+local OSHIDASU_YOYU = 2
 local ROCK_COLOR = Color3.fromRGB(112, 104, 94)
 -- 窓口の DumpRakuseki に残す記録の数の上限（古いものから捨てる）
 local KIROKU_MAX = 40
@@ -226,8 +230,44 @@ local function rock(name: string, diameter: number, position: Vector3, group: st
 	)
 end
 
+-- 岩の並びの中にいる人（プレイヤーと NPC の体）のうち、岩に止められる体を、今いる側の岩の外へ移す。柱は地面の下まで
+-- あるので、重なったままだと地面の下へ押し出されて奈落へ落ちる（#114 の 10/22 の Studio。落石地点に立ったまま使うと落ちた）。
+-- 並びのちょうど真ん中の線の上にいれば、発動者のいる側へ移す。岩に止められない体（発動した軍の個体）は動かさない
+local function oshidasu(chiten: HaichiService.LoadedRakuseki, across: Vector3, group: string, userPosition: Vector3)
+	local center = Vector3.new(chiten.position.X, 0, chiten.position.Z)
+	-- 区間の向き（kyotenA から kyotenB）。across はこれを水平に 90 度回したもの
+	local along = Vector3.new(across.Z, 0, -across.X)
+	local hu = SIDE_OFFSET + SIDE_DIAMETER / 2 + OSHIDASU_YOYU
+	local hv = ROCK_DIAMETER / 2 + OSHIDASU_YOYU
+	local y = Ground.heightAt(center.X, center.Z) or chiten.position.Y
+	local box = CFrame.fromMatrix(Vector3.new(center.X, y + 5, center.Z), across, Vector3.yAxis)
+	local userSide = if (Vector3.new(userPosition.X, 0, userPosition.Z) - center):Dot(along) < 0 then -1 else 1
+	local seen: { [Model]: boolean } = {}
+	for _, part in workspace:GetPartBoundsInBox(box, Vector3.new(hu * 2, 40, hv * 2)) do
+		local model = part:FindFirstAncestorWhichIsA("Model")
+		while model and not model:FindFirstChildOfClass("Humanoid") do
+			model = model:FindFirstAncestorWhichIsA("Model")
+		end
+		local root = if model then model:FindFirstChild("HumanoidRootPart") else nil
+		if model and not seen[model] and root and root:IsA("BasePart") then
+			seen[model] = true
+			local flat = Vector3.new(root.Position.X, 0, root.Position.Z) - center
+			local u = flat:Dot(across)
+			local v = flat:Dot(along)
+			if
+				math.abs(u) < hu
+				and math.abs(v) < hv
+				and PhysicsService:CollisionGroupsAreCollidable(root.CollisionGroup, group)
+			then
+				local side = if math.abs(v) < 0.01 then userSide elseif v < 0 then -1 else 1
+				model:PivotTo(model:GetPivot() + along * (side * hv - v))
+			end
+		end
+	end
+end
+
 -- 落石地点に岩を3つ並べて置く
-local function buildRocks(chiten: HaichiService.LoadedRakuseki, blockedGun: Gun.Gun)
+local function buildRocks(chiten: HaichiService.LoadedRakuseki, blockedGun: Gun.Gun, userPosition: Vector3)
 	local folder = HikeiService.folderOf(HIKEI_ID)
 	local old = folder:FindFirstChild(chiten.id)
 	if old then
@@ -238,6 +278,7 @@ local function buildRocks(chiten: HaichiService.LoadedRakuseki, blockedGun: Gun.
 	model:SetAttribute("BlockedGun", blockedGun)
 	local group = CollisionGroups.rakusekiGroupOf(blockedGun)
 	local across = acrossOf(chiten.kyotenA, chiten.kyotenB)
+	oshidasu(chiten, across, group, userPosition)
 	rock("Center", ROCK_DIAMETER, chiten.position, group, model)
 	rock("Left", SIDE_DIAMETER, chiten.position - across * SIDE_OFFSET, group, model)
 	rock("Right", SIDE_DIAMETER, chiten.position + across * SIDE_OFFSET, group, model)
@@ -322,7 +363,7 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		riyu = kekka.riyu,
 	}
 	HeitansenService.block(chiten.kyotenA, chiten.kyotenB, blockedGun)
-	buildRocks(chiten, blockedGun)
+	buildRocks(chiten, blockedGun, context.position)
 	addKiroku({
 		kind = "Otoshita",
 		chiten = chiten.id,

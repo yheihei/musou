@@ -1446,7 +1446,7 @@ local SNAPSHOT = {
 			},
 		},
 		Iwa = {
-			Takasa = 13,
+			Takasa = 15,
 			Shizumi = 3,
 		},
 	},
