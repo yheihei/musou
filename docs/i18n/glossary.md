@@ -141,7 +141,7 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 | 本陣 | `Honjin` | Main Camp | main camp | 訳案 |  | HQ は Avoid にある、ミニマップの字は M |
 | 耐久 | `Taikyu` | Durability | durability | 訳案 |  | キャラクターの体力（HP）と分ける |
 | 制圧と陥落 | `Seiatsu`・`Kanraku` | Capture と Fall | capture・fall | 訳案 |  |  |
-| 守備 | `Shubi` | Garrison（守っている様子は Garrisoning） | garrison | 訳案 |  | ミニマップの部隊の詳細の部隊名「{拠点の名前}の守備」（hud.md の `Minimap.Shosai.ButaiName.Shubi`）、`35e5a2b` から詳細の2行目の「守備（{拠点}）」と「守備」（`Minimap.Shosai.Jotai.ShubiAt`・`Minimap.Shosai.Taiki.Shubi`）は行の頭に出すので Garrisoning、Guarding はガードの Guard と重なるので採らない（`CONTEXT.md` の守備の _Avoid_ のガード） |
+| 守備 | `Shubi` | Garrison（守っている様子は Garrisoning） | garrison | 訳案 |  | ミニマップの部隊の詳細の部隊名「{拠点の名前}の守備」（hud.md の `Minimap.Shosai.ButaiName.Shubi`）、`35e5a2b` から詳細の2行目の「守備（{拠点}）」と「守備」（`Minimap.Shosai.Jotai.ShubiAt`・`Minimap.Shosai.Taiki.Shubi`）は行の頭に出すので Garrisoning、Guarding はガードの Guard と重なるので採らない（`CONTEXT.md` の守備の _Avoid_ のガード。防備の `Minimap.Shosai.Jotai.BobiAt` の短い案の Guarding も不採用（10/21 11:50 の PM判断）） |
 | 兵站線 | `Heitansen` | Supply Line | supply line | 訳案 |  |  |
 | 孤立 | `Koritsu` | Isolated | isolated | 訳案 |  | ミニマップの字は I、名札の2行目（hud.md の `Label.Kyoten.Detail.*`）でも、色だけにせず Isolated と書く（PM判断 2026-10-19 09:45） |
 | 救援 | `Kyuen` | Relief | relief | 仮採用（PM判断 2026-10-18） | Rescue | 系統の見出しの「救援で上がる」に出る |
@@ -185,7 +185,7 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 | 動揺 | `Doyo` | Shaken | Shaken | 訳案 |  | 大喝の説明と頭上の札、状態の名前なので文の中でも大文字 |
 | 落石地点 | `RakusekiChiten` | Rockfall Point | Rockfall point | 訳案 |  | 名札の1行目（hud.md の `Label.Rakuseki.Title`）、落石は秘計の名前の Rockfall、地点は秘計の説明の「決められた地点」（set point）と同じ Point、落石ポイントは Avoid（日本語の用語として） |
 | 大火計地域 | `DaikakeiChiiki` | Great Fire Area | Great Fire area | 訳案 |  | 名札の1行目（hud.md の `Label.Daikakei.Title`）、大火計は秘計の名前の Great Fire、地域は秘計の説明の「決められた地域」（set area）と同じ Area、火計エリアは Avoid（日本語の用語として） |
-| 伏兵部隊 | `Fukuhei` | Ambush Unit | ambush unit | 訳案 |  | ミニマップの部隊の詳細の部隊名「伏兵部隊」（hud.md の `Minimap.Shosai.ButaiName.Fukuhei`）、伏兵は秘計の名前の Ambush、`0051735` から札を出す間の部隊名の欄（約116px）の9割を超える見込みで、短い案は Ambushers（README の「はみ出しの推定と対処案」） |
+| 伏兵部隊 | `Fukuhei` | Ambush Unit | ambush unit | 訳案 |  | ミニマップの部隊の詳細の部隊名「伏兵部隊」（hud.md の `Minimap.Shosai.ButaiName.Fukuhei`）、伏兵は秘計の名前の Ambush、`0051735` から札を出す間の部隊名の欄（約116px）の9割を超える見込み（推定）、短い案の Ambushers は不採用（10/21 11:50 の PM判断）で、用語は Ambush Unit のまま（README の「はみ出しの推定と対処案」） |
 
 ## 進行
 

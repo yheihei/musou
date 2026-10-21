@@ -13,10 +13,10 @@
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Selection.Header` | 出撃前の画面の見出し | 出撃の準備 | Prepare to Deploy | なし | `src/client/Controllers/SelectionController.luau:132` | 訳案 | 用語 出撃、はみ出し注意（推定。見出し 28px の太字、ゲームパッドでは右の案内を除いて約155px、英語は約259px） |
+| `Selection.Header` | 出撃前の画面の見出し | 出撃の準備 | Prepare to Deploy | なし | `src/client/Controllers/SelectionController.luau:132` | 訳案 | 用語 出撃、推定超過（見出し 28px の太字、ゲームパッドでは右の案内を除いて約155px、英語は約259px） |
 | `Selection.Hint.Kettei` | 見出しの右の操作の案内 | 決定 | Confirm | なし | `src/client/Controllers/SelectionController.luau:135` | 訳案 | キーボードではキーの表記（`Input.Label.Kettei.Keyboard`）と並べる |
 | `Selection.Hint.Modoru` | 見出しの右の操作の案内 | 戻る | Back | なし | `src/client/Controllers/SelectionController.luau:136` | 訳案 |  |
-| `Selection.Hint.ShutsugekiHe` | 見出しの右の操作の案内 | 出撃へ | Go to Deploy | なし | `src/client/Controllers/SelectionController.luau:137` | 訳案 | 用語 出撃、はみ出し注意（推定。案内の枠 260px・14px に3つ並べる、ゲームパッドの英語は約281px、日本語は約200px） |
+| `Selection.Hint.ShutsugekiHe` | 見出しの右の操作の案内 | 出撃へ | Go to Deploy | なし | `src/client/Controllers/SelectionController.luau:137` | 訳案 | 用語 出撃、推定超過（案内の枠 260px・14px に3つ並べる、ゲームパッドの英語は約281px、日本語は約200px） |
 
 ## ストーリーとステージの欄
 
@@ -45,7 +45,7 @@
 | `Selection.Character.HintStage` | 欄の案内 | {clan}のキャラクターから選ぶ | Choose from {clan} characters | `{clan}` クランの名前 | `src/client/Selection/CharacterSection.luau:188` | 訳案 |  |
 | `Selection.Character.HintNoStage` | 欄の案内（ステージを選ぶ前） | 先にリーダーがステージを選ぶ | The leader chooses a stage first | なし | `src/client/Selection/CharacterSection.luau:189` | 訳案 |  |
 | `Selection.Character.Selected` | 札の添え書き | 選択中 | Selected | なし | `src/client/Selection/CharacterSection.luau:205` | 訳案 |  |
-| `Selection.Character.PickedBy` | 札の添え書き（ほかの人が選んだ） | {owner} が選択 | Picked by {owner} | `{owner}` 選んだメンバーの名前（`Player.Name`） | `src/client/Selection/CharacterSection.luau:208` | 訳案 | はみ出し注意（推定。札の添え書き約94px・14px、20字の名前で英語は約227px、日本語でも約202px） |
+| `Selection.Character.PickedBy` | 札の添え書き（ほかの人が選んだ） | {owner} が選択 | Picked by {owner} | `{owner}` 選んだメンバーの名前（`Player.Name`） | `src/client/Selection/CharacterSection.luau:208` | 訳案 | 推定超過（札の添え書き約94px・14px、20字の名前で英語は約227px、日本語でも約202px） |
 | `Selection.Character.Reason.Shuryo` | 札の添え書き（選べない理由） | 首領 | Commander | なし | `src/client/Selection/CharacterSection.luau:35` | 訳案 | 用語 首領 |
 | `Selection.Character.Reason.NpcInStage` | 札の添え書き（選べない理由） | NPC で登場 | NPC here | なし | `src/client/Selection/CharacterSection.luau:36` | 訳案 | そのステージに NPC として出るキャラクター |
 | `Selection.Character.Reason.OtherClan` | 札の添え書き（選べない理由） | 別のクラン | Other clan | なし | `src/client/Selection/CharacterSection.luau:37` | 訳案 |  |
@@ -67,7 +67,7 @@
 |---|---|---|---|---|---|---|---|
 | `Selection.Shutsugeki.Button` | 出撃ボタン | 出撃 | Deploy | なし | `src/client/Selection/ShutsugekiBar.luau:58` | 訳案 | 用語 出撃 |
 | `Selection.Shutsugeki.NotChosen` | メンバーの行（キャラクター） | 未選択 | Not chosen | なし | `src/client/Selection/ShutsugekiBar.luau:39` | 訳案 |  |
-| `Selection.Shutsugeki.LeaderMark` | メンバーの行（リーダーの印） | （リーダー） | (Leader) | 名前のすぐ後ろに続ける（英語は名前との間に半角の空白） | `src/client/Selection/ShutsugekiBar.luau:98,107` | 訳案 | はみ出し注意（推定。メンバーの行 約292px・14px で折り返さない、20字の名前で英語は約303px、日本語でも約296px） |
+| `Selection.Shutsugeki.LeaderMark` | メンバーの行（リーダーの印） | （リーダー） | (Leader) | 名前のすぐ後ろに続ける（英語は名前との間に半角の空白） | `src/client/Selection/ShutsugekiBar.luau:98,107` | 訳案 | 推定超過（メンバーの行 約292px・14px で折り返さない、20字の名前で英語は約303px、日本語でも約296px） |
 | `Selection.Shutsugeki.Waiting` | メンバーの行（待機中の人） | 待機中 | Waiting | なし | `src/client/Selection/ShutsugekiBar.luau:99` | 訳案 |  |
 | `Selection.Shutsugeki.SoloShibo` | メンバーの行の下（1人で出撃するとき） | 1人の出撃は、倒れたら敗北 | Solo deployment: defeat if downed | なし | `src/shared/Shohai.luau:84`（出すのは `src/client/Selection/ShutsugekiBar.luau:135`） | 訳案 | 用語 出撃（文の中の名詞なので deployment）、`2a0f0a5` で足した、倒れたら敗北は消した戦況の `BattleStatus.SoloShibo` の Defeat if downed と同じ訳、1人の出撃は `CONTEXT.md` のソロ（1人で出撃した戦い）なので Solo にした（ソロは画面に語として出ないので glossary.md に無い）、区切りの「、」は「:」にした、金色の 14px の太字で折り返し、高さが伸びる（`AutomaticSize`）ので印を付けていない、英語は約245px で、メンバーの欄 約292px には1行で入り、出撃前の画面の幅が 360px の狭い画面の欄 約192px では2行になる見込み（推定。短い案の Solo: defeat if downed は約160px で1行に入る）、日本語は約177px で、狭い画面でも1行 |
 | `Selection.Shutsugeki.WaitLeader` | 出撃ボタンの下の文（リーダー以外） | リーダーの出撃を待つ | Waiting for the leader to deploy | なし | `src/client/Selection/ShutsugekiBar.luau:123` | 訳案 | 用語 出撃 |
@@ -100,7 +100,7 @@
 | `Reject.StoryLocked` | 下の文 | リーダーがまだ開放していないストーリーです | The leader hasn't unlocked this story yet | なし | `src/shared/RejectMessage.luau:16` | 訳案 |  |
 | `Reject.UnknownStage` | 下の文・出撃の帯 | そのステージはありません | That stage doesn't exist | なし | `src/shared/RejectMessage.luau:17` | 訳案 |  |
 | `Reject.StageLocked` | 下の文・出撃の帯 | リーダーがまだ開放していないステージです | The leader hasn't unlocked this stage yet | なし | `src/shared/RejectMessage.luau:18` | 訳案 |  |
-| `Reject.StageNotReady.WithShiken` | 下の文・出撃の帯 | このステージは拠点と部隊の配置が準備中です。下の「開発確認用」の試験用ステージなら出撃できます | Bases and units for this stage aren't ready yet. You can deploy to the test stage under "For Dev Testing" below | なし | `src/shared/RejectMessage.luau:21` | 訳案 | 用語 出撃、`Stages.SHIKEN_ENTRY` が true の今の文、「開発確認用」は `Selection.Stage.ShikenTitle` の頭と合わせる、はみ出し注意（推定。下の文 436px・18px の2行、英語は3行、日本語は2行） |
+| `Reject.StageNotReady.WithShiken` | 下の文・出撃の帯 | このステージは拠点と部隊の配置が準備中です。下の「開発確認用」の試験用ステージなら出撃できます | Bases and units for this stage aren't ready yet. You can deploy to the test stage under "For Dev Testing" below | なし | `src/shared/RejectMessage.luau:21` | 訳案 | 用語 出撃、`Stages.SHIKEN_ENTRY` が true の今の文、「開発確認用」は `Selection.Stage.ShikenTitle` の頭と合わせる、推定超過（下の文 436px・18px の2行、英語は3行、日本語は2行） |
 | `Reject.StageNotReady.Plain` | 下の文・出撃の帯 | このステージは拠点と部隊の配置が準備中です | Bases and units for this stage aren't ready yet | なし | `src/shared/RejectMessage.luau:22` | 訳案 | `Stages.SHIKEN_ENTRY` が false のときの文（#163 で切り替える） |
 | `Reject.StageNotSelected` | 下の文・出撃の帯 | 先にリーダーがステージを選びます | The leader needs to choose a stage first | なし | `src/shared/RejectMessage.luau:23` | 訳案 |  |
 | `Reject.UnknownCharacter` | 下の文 | そのキャラクターはいません | That character doesn't exist | なし | `src/shared/RejectMessage.luau:24` | 訳案 |  |

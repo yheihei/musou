@@ -13,26 +13,26 @@
 コードは説明の中の `{秒}` を置き換えている（`Hikei.describe`）。
 HUD の秘計の枚とタッチの秘計のボタンは、名前を枠の幅に合わせて縮めない。
 `624e5ac`（#182 #178）で、タッチの秘計のボタンの内側の左右の余白を 6px から 8px にしたので、名前の欄は 128px から 124px に狭まった（ボタンの大きさ 140×96px と 32px の文字は変わらない）。
-英語の名前の見積もりは変わらず、`Hikei.Daikatsu.Name` はぎりぎりからはみ出し注意になった（README の「はみ出しの推定と対処案」）。
+英語の名前の見積もりは変わらず、`Hikei.Daikatsu.Name` はぎりぎりから推定超過になった（README の「はみ出しの推定と対処案」）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `Hikei.Fukuhei.Name` | 秘計の名前 | 伏兵 | Ambush | なし | `src/shared/Hikei.luau:79` | 訳案 |  |
-| `Hikei.Fukuhei.Description` | 出撃前の秘計の欄の札の説明 | 足元に味方の部隊を{seconds}秒潜ませ、近づいた敵の部隊を奇襲して士気を下げる | Hide an allied unit at your feet for {seconds}s. It ambushes enemy units that approach and lowers their morale | `{seconds}` 効果時間（120） | `src/shared/Hikei.luau:80` | 訳案 | はみ出し注意（推定。説明の枠 約192×50px・14px で3行まで、英語は5行） |
-| `Hikei.Rakuseki.Name` | 秘計の名前 | 落石 | Rockfall | なし | `src/shared/Hikei.luau:87` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約101px と約134px） |
-| `Hikei.Rakuseki.Description` | 出撃前の秘計の欄の札の説明 | 決められた地点の道を岩で塞ぎ、敵の兵站線を{seconds}秒切る | Block the road at a set point with rocks, cutting the enemy supply line for {seconds}s | `{seconds}` 効果時間（90） | `src/shared/Hikei.luau:88` | 訳案 | はみ出し注意（推定。説明の枠 約192×50px・14px で3行まで、英語は4行） |
-| `Hikei.Daikakei.Name` | 秘計の名前 | 大火計 | Great Fire | なし | `src/shared/Hikei.luau:95` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約132px と約175px） |
+| `Hikei.Fukuhei.Description` | 出撃前の秘計の欄の札の説明 | 足元に味方の部隊を{seconds}秒潜ませ、近づいた敵の部隊を奇襲して士気を下げる | Hide an allied unit at your feet for {seconds}s. It ambushes enemy units that approach and lowers their morale | `{seconds}` 効果時間（120） | `src/shared/Hikei.luau:80` | 訳案 | 推定超過（説明の枠 約192×50px・14px で3行まで、英語は5行） |
+| `Hikei.Rakuseki.Name` | 秘計の名前 | 落石 | Rockfall | なし | `src/shared/Hikei.luau:87` | 訳案 | 推定超過（HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約101px と約134px） |
+| `Hikei.Rakuseki.Description` | 出撃前の秘計の欄の札の説明 | 決められた地点の道を岩で塞ぎ、敵の兵站線を{seconds}秒切る | Block the road at a set point with rocks, cutting the enemy supply line for {seconds}s | `{seconds}` 効果時間（90） | `src/shared/Hikei.luau:88` | 訳案 | 推定超過（説明の枠 約192×50px・14px で3行まで、英語は4行） |
+| `Hikei.Daikakei.Name` | 秘計の名前 | 大火計 | Great Fire | なし | `src/shared/Hikei.luau:95` | 訳案 | 推定超過（HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約132px と約175px） |
 | `Hikei.Daikakei.Description` | 出撃前の秘計の欄の札の説明 | 決められた地域にいる敵へ、まとめて大ダメージを与える | Deal heavy damage to all enemies in a set area | なし | `src/shared/Hikei.luau:96` | 訳案 |  |
-| `Hikei.Hyoroko.Name` | 秘計の名前 | 兵糧庫 | Granary | なし | `src/shared/Hikei.luau:103` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約100px と約134px） |
-| `Hikei.Hyoroko.Description` | 出撃前の秘計の欄の札の説明 | 中にいる味方の拠点を改築する。兵站線が切れても孤立しない | Rebuild the allied base you're in. It won't be isolated even if its supply line is cut | なし | `src/shared/Hikei.luau:104` | 訳案 | はみ出し注意（推定。説明の枠 約192×50px・14px で3行まで、英語は4行） |
-| `Hikei.Bakuhawana.Name` | 秘計の名前 | 爆破罠 | Blast Trap | なし | `src/shared/Hikei.luau:111` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約132px と約175px） |
-| `Hikei.Bakuhawana.Description` | 出撃前の秘計の欄の札の説明 | 中にいる味方の拠点に仕掛ける。耐久が3分の1まで減ると爆発し、拠点内の敵を吹き飛ばす | Set a trap in the allied base you're in. When its durability falls to 1/3, it explodes and blasts away enemies inside | なし | `src/shared/Hikei.luau:112` | 訳案 | はみ出し注意（推定。説明の枠 約192×50px・14px で3行まで、英語は5行、日本語でも4行） |
+| `Hikei.Hyoroko.Name` | 秘計の名前 | 兵糧庫 | Granary | なし | `src/shared/Hikei.luau:103` | 訳案 | 推定超過（HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約100px と約134px） |
+| `Hikei.Hyoroko.Description` | 出撃前の秘計の欄の札の説明 | 中にいる味方の拠点を改築する。兵站線が切れても孤立しない | Rebuild the allied base you're in. It won't be isolated even if its supply line is cut | なし | `src/shared/Hikei.luau:104` | 訳案 | 推定超過（説明の枠 約192×50px・14px で3行まで、英語は4行） |
+| `Hikei.Bakuhawana.Name` | 秘計の名前 | 爆破罠 | Blast Trap | なし | `src/shared/Hikei.luau:111` | 訳案 | 推定超過（HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約132px と約175px） |
+| `Hikei.Bakuhawana.Description` | 出撃前の秘計の欄の札の説明 | 中にいる味方の拠点に仕掛ける。耐久が3分の1まで減ると爆発し、拠点内の敵を吹き飛ばす | Set a trap in the allied base you're in. When its durability falls to 1/3, it explodes and blasts away enemies inside | なし | `src/shared/Hikei.luau:112` | 訳案 | 推定超過（説明の枠 約192×50px・14px で3行まで、英語は5行、日本語でも4行） |
 | `Hikei.Chohatsu.Name` | 秘計の名前 | 挑発 | Taunt | なし | `src/shared/Hikei.luau:119` | 訳案 |  |
 | `Hikei.Chohatsu.Description` | 出撃前の秘計の欄の札の説明 | 近くの敵の上忍を、{seconds}秒自分のところへ誘い出す | Lure a nearby enemy Jonin to you for {seconds}s | `{seconds}` 効果時間（15） | `src/shared/Hikei.luau:120` | 訳案 | 用語 上忍 |
-| `Hikei.Kishinka.Name` | 秘計の名前 | 鬼神化 | Demon Form | なし | `src/shared/Hikei.luau:127` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約144px と約192px） |
+| `Hikei.Kishinka.Name` | 秘計の名前 | 鬼神化 | Demon Form | なし | `src/shared/Hikei.luau:127` | 訳案 | 推定超過（HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約144px と約192px） |
 | `Hikei.Kishinka.Description` | 出撃前の秘計の欄の札の説明 | {seconds}秒、自分の攻撃と防御が上がり、のけぞらなくなる | For {seconds}s, your Attack and Defense rise and you stop flinching | `{seconds}` 効果時間（60） | `src/shared/Hikei.luau:128` | 訳案 | ぎりぎり（推定。説明の枠 約192×50px・14px で3行まで、英語は3行） |
-| `Hikei.Daikatsu.Name` | 秘計の名前 | 大喝 | War Cry | なし | `src/shared/Hikei.luau:135` | 訳案 | はみ出し注意（推定。HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約96px と約129px。タッチは `624e5ac` で欄が 128px から狭まり、約5px 超える。前はぎりぎり） |
-| `Hikei.Daikatsu.Description` | 出撃前の秘計の欄の札の説明 | 敵の強化の秘計を打ち消し、周りの敵を{seconds}秒動揺させる | Cancel enemy enhancement stratagems and leave nearby enemies Shaken for {seconds}s | `{seconds}` 効果時間（30） | `src/shared/Hikei.luau:136` | 訳案 | 用語 秘計・強化の秘計、はみ出し注意（推定。説明の枠 約192×50px・14px で3行まで、英語は4行） |
+| `Hikei.Daikatsu.Name` | 秘計の名前 | 大喝 | War Cry | なし | `src/shared/Hikei.luau:135` | 訳案 | 推定超過（HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px、英語は約96px と約129px。タッチは `624e5ac` で欄が 128px から狭まり、約5px 超える。前はぎりぎり） |
+| `Hikei.Daikatsu.Description` | 出撃前の秘計の欄の札の説明 | 敵の強化の秘計を打ち消し、周りの敵を{seconds}秒動揺させる | Cancel enemy enhancement stratagems and leave nearby enemies Shaken for {seconds}s | `{seconds}` 効果時間（30） | `src/shared/Hikei.luau:136` | 訳案 | 用語 秘計・強化の秘計、推定超過（説明の枠 約192×50px・14px で3行まで、英語は4行） |
 
 ## 系統と熟練度
 
@@ -51,9 +51,9 @@ HUD の秘計の枚とタッチの秘計のボタンは、名前を枠の幅に�
 | `Keito.Buyu.Count` | リザルトの熟練度の行の括弧の中 | 撃破数 | KOs | なし | `src/shared/Jukurendo.luau:85` | 訳案 | 用語 撃破 |
 | `Keito.Chiryaku.Count` | リザルトの熟練度の行の括弧の中 | 制圧数 | Captures | なし | `src/shared/Jukurendo.luau:86` | 訳案 |  |
 | `Keito.Kenro.Count` | リザルトの熟練度の行の括弧の中 | 救援数 | Relief KOs | なし | `src/shared/Jukurendo.luau:87` | 訳案 | 用語 救援数、救った人数ではなく、救援中（救援が要る味方の拠点の範囲の中）に倒した敵の数 |
-| `Keito.Title` | 系統の見出し（左） | {keito}（{source}で上がる） | {keito} (raised by {source}) | `{keito}` 系統の名前、`{source}` 熟練度を上げる戦い方（`Keito.*.Source`） | `src/shared/Jukurendo.luau:404` | 訳案 | はみ出し注意（推定。約194px・14px で末尾を切る、英語は知略で約251px、堅牢で約194px） |
+| `Keito.Title` | 系統の見出し（左） | {keito}（{source}で上がる） | {keito} (raised by {source}) | `{keito}` 系統の名前、`{source}` 熟練度を上げる戦い方（`Keito.*.Source`） | `src/shared/Jukurendo.luau:404` | 訳案 | 推定超過（約194px・14px で末尾を切る、英語は知略で約251px、堅牢で約194px） |
 | `Keito.ProgressAll` | 系統の見出し（右、全部覚えた） | 熟練度 {jukurendo}　すべて覚えた | Mastery {jukurendo}  All learned | `{jukurendo}` その系統の熟練度 | `src/shared/Jukurendo.luau:412` | 訳案 | 用語 熟練度 |
-| `Keito.ProgressNext` | 系統の見出し（右） | 熟練度 {jukurendo}　あと {remaining} で{hikei} | Mastery {jukurendo}  {remaining} more to {hikei} | `{jukurendo}` 熟練度、`{remaining}` 次に覚える秘計までの値、`{hikei}` 次に覚える秘計の名前 | `src/shared/Jukurendo.luau:416` | 訳案 | 用語 熟練度、はみ出し注意（推定。約238px・14px で末尾を切る、英語は約243px、見直すときの候補の Proficiency では約276px） |
+| `Keito.ProgressNext` | 系統の見出し（右） | 熟練度 {jukurendo}　あと {remaining} で{hikei} | Mastery {jukurendo}  {remaining} more to {hikei} | `{jukurendo}` 熟練度、`{remaining}` 次に覚える秘計までの値、`{hikei}` 次に覚える秘計の名前 | `src/shared/Jukurendo.luau:416` | 訳案 | 用語 熟練度、推定超過（約238px・14px で末尾を切る、英語は約243px、見直すときの候補の Proficiency では約276px） |
 
 ## 出撃前の秘計の欄
 
@@ -63,11 +63,11 @@ HUD の秘計の枚とタッチの秘計のボタンは、名前を枠の幅に�
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `Selection.Hikei.Title` | 欄の見出し | 秘計 | Stratagems | なし | `src/client/Selection/HikeiSection.luau:182` | 訳案 | 用語 秘計 |
-| `Selection.Hikei.Hint` | 欄の案内 | {max}枚まで。選んだ順に、戦闘中は {keys} で使う | Up to {max}. In battle, use them in the order picked with {keys} | `{max}` 持ち込みの上限（3）、`{keys}` 枚ごとのボタン表記を「・」でつないだもの（英語は「/」） | `src/client/Selection/HikeiSection.luau:63` | 訳案 | はみ出し注意（推定。432px・14px で折り返さない、英語はキーボードで約407px、ゲームパッドで約606px、日本語もゲームパッドで約493px） |
+| `Selection.Hikei.Hint` | 欄の案内 | {max}枚まで。選んだ順に、戦闘中は {keys} で使う | Up to {max}. In battle, use them in the order picked with {keys} | `{max}` 持ち込みの上限（3）、`{keys}` 枚ごとのボタン表記を「・」でつないだもの（英語は「/」） | `src/client/Selection/HikeiSection.luau:63` | 訳案 | 推定超過（432px・14px で折り返さない、英語はキーボードで約407px、ゲームパッドで約606px、日本語もゲームパッドで約493px） |
 | `Selection.Hikei.Loading` | 欄の文（熟練度の記録を待つ間） | 秘計の記録を読み込んでいます | Loading your stratagem records | なし | `src/client/Selection/HikeiSection.luau:236` | 訳案 | 用語 秘計 |
 | `Selection.Hikei.LoadFailed` | 欄の文（記録を読めなかった） | 秘計の記録を読み込めませんでした。覚えた秘計の一部が出ていないことがあります | Couldn't load your stratagem records. Some learned stratagems may be missing | なし | `src/client/Selection/HikeiSection.luau:239` | 訳案 | 用語 秘計 |
-| `Selection.Hikei.BadgeMine` | 札の右上（本人が選んだ） | {slot}枚目  {key} | Slot {slot}  {key} | `{slot}` 選んだ順の番号、`{key}` その枚を使うボタン表記（`Input.Label.*`） | `src/client/Selection/HikeiSection.luau:267` | 訳案 | はみ出し注意（推定。札の右上 約127px・14px で名前の行に重ねる、ゲームパッドの英語は約129px で名前とも重なる） |
-| `Selection.Hikei.PickedBy` | 札の右上（ほかの人が選んだ） | {owner} が選択 | Picked by {owner} | `{owner}` 選んだメンバーの名前（`Player.Name`） | `src/client/Selection/HikeiSection.luau:270` | 訳案 | はみ出し注意（推定。約127px・14px、10字の名前で英語は約148px、20字なら日本語でも約202px） |
+| `Selection.Hikei.BadgeMine` | 札の右上（本人が選んだ） | {slot}枚目  {key} | Slot {slot}  {key} | `{slot}` 選んだ順の番号、`{key}` その枚を使うボタン表記（`Input.Label.*`） | `src/client/Selection/HikeiSection.luau:267` | 訳案 | 推定超過（札の右上 約127px・14px で名前の行に重ねる、ゲームパッドの英語は約129px で名前とも重なる） |
+| `Selection.Hikei.PickedBy` | 札の右上（ほかの人が選んだ） | {owner} が選択 | Picked by {owner} | `{owner}` 選んだメンバーの名前（`Player.Name`） | `src/client/Selection/HikeiSection.luau:270` | 訳案 | 推定超過（約127px・14px、10字の名前で英語は約148px、20字なら日本語でも約202px） |
 
 ## 特技と能力値の名前
 

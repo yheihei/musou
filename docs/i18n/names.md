@@ -30,7 +30,7 @@
 |---|---|---|---|---|---|---|---|
 | `Character.Jin.Name` | キャラクターの名前 | 刃 | Jin | なし | `src/shared/Characters.luau:53` | 訳案 | NINJAMCP #001 |
 | `Character.Torika.Name` | キャラクターの名前 | 酉花 | Torika | なし | `src/shared/Characters.luau:62` | 訳案 | NINJAMCP #012 |
-| `Character.Sekishusai.Name` | キャラクターの名前 | 石舟斎 | Sekishusai | なし | `src/shared/Characters.luau:71` | 訳案 | NINJAMCP #038、はみ出し注意（推定。札の名前 約94px・18px、英語は約96px） |
+| `Character.Sekishusai.Name` | キャラクターの名前 | 石舟斎 | Sekishusai | なし | `src/shared/Characters.luau:71` | 訳案 | NINJAMCP #038、推定超過（札の名前 約94px・18px、英語は約96px） |
 | `Character.KanaOni.Name` | キャラクターの名前 | 金鬼 | Kana-Oni | なし | `src/shared/Characters.luau:80` | 訳案 | NINJAMCP #005、識別子は `KanaOni`（ハイフンなし） |
 | `Character.Hayate.Name` | キャラクターの名前 | ハヤテ | Hayate | なし | `src/shared/Characters.luau:89` | 訳案 | NINJAMCP #014、伊賀第1ステージでは味方軍の首領（NPC） |
 | `Character.ShikenShuryo.Name` | キャラクターの名前 | 試験の首領 | Test Commander | なし | `src/shared/Characters.luau:96` | 訳案 | 用語 首領、本作の試験用の NPC（NINJAMCP に無い）、ぎりぎり（推定。頭上の名札 160px・18px、英語は約150px） |
@@ -77,7 +77,7 @@
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `Ougi.Katon.Name` | 奥義の名前 | 火遁 | Katon | なし | `src/shared/Characters.luau:41` | 訳案 | NINJAMCP #001 の忍術 |
-| `Ougi.PoisonShuriken.Name` | 奥義の名前 | 毒手裏剣 | Poison Shuriken | なし | `src/shared/Characters.luau:42` | 訳案 | NINJAMCP #012 の忍術、識別子は `PoisonShuriken`、はみ出し注意（推定。札の詳細 約94px・14px の2行、英語は2行に折れて武器と合わせて3行） |
+| `Ougi.PoisonShuriken.Name` | 奥義の名前 | 毒手裏剣 | Poison Shuriken | なし | `src/shared/Characters.luau:42` | 訳案 | NINJAMCP #012 の忍術、識別子は `PoisonShuriken`、推定超過（札の詳細 約94px・14px の2行、英語は2行に折れて武器と合わせて3行） |
 | `Ougi.MutoDori.Name` | 奥義の名前 | 無刀取り | Muto Dori | なし | `src/shared/Characters.luau:43` | 訳案 | NINJAMCP #038 の忍術、識別子は `MutoDori` |
 | `Ougi.Kinton.Name` | 奥義の名前 | 金遁 | Kinton | なし | `src/shared/Characters.luau:44` | 訳案 | NINJAMCP #005 の忍術 |
 

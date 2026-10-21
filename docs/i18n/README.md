@@ -8,6 +8,8 @@ LocalizationTable・翻訳の仕組み・表示の切り替えは、まだ入れ
 英語の幅が足りない見込みの7行は、PM判断（2026-10-19 09:45）で仮採用した短い案にした（下の「はみ出しの推定と対処案」）。
 孤立したときの拠点の名札の2行目は、PM判断（2026-10-19 10時）で、孤立したときだけ Isolated を別の行へ折り返す案を仮採用した（表示の設計の仮案で、実画面では確かめていない）。
 画面上部の「兵力差」の日本語と、英語の大きい数の書き方と、予備兵・兵力の訳は、PM判断（2026-10-21）で決めた（下の「判断の記録」。英語の表示を入れたことにも、実画面で確かめたことにもしない。兵力差は `2a0f0a5` から画面に出さない）。
+「操作」の札の {key} Controls とゲームパッドの D-Pad Down、英語の操作の案内の折り返し、短い案の3つの不採用、推定の幅と実測の幅の分け方は、PM判断（2026-10-21 11:50）で決めた（下の「判断の記録」）。
+この判断は文書の上の仮裁定で、本人の確認・英語の表示の実装・実機の確認には数えない。
 
 ## ファイル
 
@@ -141,12 +143,19 @@ LocalizationTable に入れるときに、Key の形を見直す。
 
 ## はみ出しの推定と対処案
 
-幅が分かる部品だけに、備考で「はみ出し注意」か「ぎりぎり」の印を付けた。
+幅が分かる部品だけに、備考で「推定超過」か「ぎりぎり」の印を付けた。
 印と見積もりは、どれも推定である。
 実画面で英語を出して確かめていないので、表示の合格とも不具合の確定とも扱わない。
 英語の表示の切り替えはまだ無く、実画面で確かめるのは切り替えを入れた後になる。
 
-はみ出し注意は、英語の見積もりが部品の幅か行数を超えるものである。
+PM判断（2026-10-21 11:50）で、推定の幅と実測の幅を分けて扱うことにした。
+推定だけで幅を超えるものは「推定超過」と書き、TextBounds と TextFits で確かめるまでは描画の不具合と確定しない。
+前の「はみ出し注意」の印はどれも推定だけだったので、推定超過に改めた（印の名前を改めただけで、数え方と見積もりは同じ）。
+日本語も同じで、士気と上忍の体力の行（hud.md の `Minimap.Shosai.Shiki.Jonin`）などの日本語の推定超過は、画面の今の文でも描画の不具合とは確定しない。
+推定の幅は下の「見積もり」の表の「部品と推定の幅」の列に、実測の幅は「実測の幅」の列に分けて書く。
+英語の実測の幅は、英語の表示の仕組みが入った後に TextBounds で測るので、今は列を空けてある。
+
+推定超過は、英語の見積もりが部品の幅か行数を超えるものである（日本語の印の推定超過は、日本語の見積もりが超えるもの）。
 ぎりぎりは、英語の見積もりが部品の幅の9割を超えるか、行数の上限ちょうどになるものである。
 英字は文字の大きさの約0.6倍（空白と細い字は0.3倍、大文字は0.7倍）、日本語と矢印（→）は1倍の幅として数えた。
 細い字は i・l・j・t・f・r・I と記号（`.,/:;'()-!|`）で、太字の英字はさらに1.075倍にした。
@@ -162,20 +171,21 @@ LocalizationTable に入れるときに、Key の形を見直す。
 `b58efe7` の節目の大見出しは、`TextScaled` でなく文の幅を測って 40px まで縮める（`GekihaHyoji.luau` の `fitSize`）。
 同じく 40px でも収まらないときだけ印を付ける決まりにし、今の見積もりではどれも収まる。
 
-印は58か所（はみ出し注意 48、ぎりぎり 10）で、うち10か所は日本語でもはみ出す見込みである。
+印は59か所（推定超過 49、ぎりぎり 10）で、日本語の推定超過は9か所である（下の「見積もり」の表の日本語の印の列）。
+前から「日本語でもはみ出す見込み」と書いてきた10か所のうち、`Selection.Stage.HintMember` は日本語が約431px で 432px の欄の内に収まる見込み（9割を超えるだけ）なので、日本語の推定超過に数えない。
 数え方は前の41か所と同じで、文言 ID ごとに1か所と数えた。
 同じ ID が複数の部品に出るとき（秘計の名前の枚とボタンなど）も、孤立のときだけ足す語のように1つの ID の中で形が変わるときも、1か所である。
 PM判断（2026-10-19 09:45）に沿って、名札の2行目のうち 12px でも収まらない2か所を足した（前の41か所と同じ ID は無く、重複は無い）。
 同じ判断で仮採用した短い案で、推定の幅に収まる見込みになった3か所の印を外した（41 + 2 − 3 = 40。下の「PM判断（2026-10-19 09:45）の仮採用」）。
 `5172960` までの差分を照らして、新しい文言の5か所と、部品が狭まった2か所を足した（40 + 7 = 47）。
-新しい文言は、`BattleStatus.SoloShibo`・`Minimap.Shosai.Midashi.Shozai`・`Minimap.Shosai.Jotai.IdouTo`（はみ出し注意）と、`Minimap.Shosai.Jotai.TaikiRiyu`・`Minimap.Shosai.Jotai.BobiAt`（ぎりぎり）である。
-部品が狭まったのは、左下の枠の見出しの欄が 48px から 40px になった `Hud.OugiLabel`（はみ出し注意）と、見出しが 44px の「撃破」の欄に移った `Hud.Gekihasu`（ぎりぎり）で、どちらも `b58efe7` である。
+新しい文言は、`BattleStatus.SoloShibo`・`Minimap.Shosai.Midashi.Shozai`・`Minimap.Shosai.Jotai.IdouTo`（推定超過）と、`Minimap.Shosai.Jotai.TaikiRiyu`・`Minimap.Shosai.Jotai.BobiAt`（ぎりぎり）である。
+部品が狭まったのは、左下の枠の見出しの欄が 48px から 40px になった `Hud.OugiLabel`（推定超過）と、見出しが 44px の「撃破」の欄に移った `Hud.Gekihasu`（ぎりぎり）で、どちらも `b58efe7` である。
 日本語でもはみ出す見込みは、新しい1か所（`Minimap.Shosai.Midashi.Shozai`）が増えた。
 `b0367d1` でタッチの配置の部隊名の頭に「◆ 」が付いたので、札を出す間の部隊名の2か所（`Minimap.Shosai.ButaiName.Jonin`・`Minimap.Shosai.ButaiName.Shubi`）も増え、7か所から10か所になった。
 `b0367d1` の理由の文では `Minimap.Shosai.Jotai.IdouTo` の日本語も超える見込みだったが（兵站をつなぎ直す → 峠のふもとで約204px）、`5172960` の短い理由の文（再接続など）では収まる。
 日本語の見積もりは文字の大きさの1倍で数えたもので、Studio で測った省スペース版の固定札の2行目（114px）は見積もり（約152px）より短かった（hud.md の「中にいる拠点の固定札」）。
 `0ec31c3` までの差分を照らして、新しい文言の5か所を足した（47 + 5 = 52）。
-`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Fuda.Gundan.Saihen`・`Minimap.Shosai.Fuda.Gundan.Bobi`・`Minimap.Shosai.Heisu.KosenYobi`（はみ出し注意）と、`Minimap.Shosai.Fuda.Gundan.Saikimachi`（ぎりぎり）で、どれも `5e0f6d3` の帳簿の戦いのミニマップの詳細である。
+`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Fuda.Gundan.Saihen`・`Minimap.Shosai.Fuda.Gundan.Bobi`・`Minimap.Shosai.Heisu.KosenYobi`（推定超過）と、`Minimap.Shosai.Fuda.Gundan.Saikimachi`（ぎりぎり）で、どれも `5e0f6d3` の帳簿の戦いのミニマップの詳細である。
 戦況の総兵力の名前の札と士気のゲージの名前（`08d6b03`）は、`BattleStatus.haichiOf` が文の幅の見積もりで入る形を選び、入らない段を省くので、印を付けていない（英語の文でも同じ選び方になる見込み）。
 `Stage.Iga1Gundan.Name`（`761741f`）は、試作を Prototype にすると約314px でステージの行の名前（約312px）を超えるので、Proto にした（約273px で印なし）。
 日本語でもはみ出す見込みは、増えていない（10か所のまま）。
@@ -183,36 +193,40 @@ PM判断（2026-10-21）で予備兵の短い欄の訳を Standby から Reserve
 同じ判断で Spare を会計の語として増やさないことにしたので、短い案（Spare）をやめ、見込みを折り返しなどにした（印の数は変わらない）。
 `Minimap.Shosai.Heisu.PlainYobi`（約167px）と `Minimap.Shosai.Heisu.ButaiNashiYobi`（約146px）は、Reserves でも9割に届かず、印は付かない。
 兵力の訳を Respawns にした `BattleStatus.Heiryoku`（兵力 25 で約124px）は、`BattleStatus.Sa` と同じく、戦況の中央の列の幅を `BattleStatus.haichiOf` が文の見積もりで決めるので、印を付けていない（`08d6b03` の前の中央の幅は 120px）。
-`BattleStatus.SoloShibo` のはみ出し注意は、`7bbfe62` の新しい並び（帳簿の戦いは2段目の中央の 16px、帳簿の無い戦いは2段目の中央の 18px で、どちらも中央の列が文の見積もりで広がる）で数え直し、英語は約136px と約153px で列（約167px と約186px）の9割に届かないので印を外した。
+`BattleStatus.SoloShibo` の推定超過は、`7bbfe62` の新しい並び（帳簿の戦いは2段目の中央の 16px、帳簿の無い戦いは2段目の中央の 18px で、どちらも中央の列が文の見積もりで広がる）で数え直し、英語は約136px と約153px で列（約167px と約186px）の9割に届かないので印を外した。
 `5724161` までの差分を照らして、`57a983f` の新しい文言の6か所を足した（52 − 1 + 6 = 57）。
-`Minimap.Shosai.Fuda.Gundan.SaihenChudan`・`Minimap.Shosai.Jotai.Saihen`・`Minimap.Shosai.Jotai.SaihenIdou`・`Minimap.Shosai.Jotai.ChudanTo`・`Minimap.Shosai.Heisu.KosenYobiNashi`（はみ出し注意）と、`Minimap.Shosai.Jotai.ChudanMachi`（ぎりぎり）である。
+`Minimap.Shosai.Fuda.Gundan.SaihenChudan`・`Minimap.Shosai.Jotai.Saihen`・`Minimap.Shosai.Jotai.SaihenIdou`・`Minimap.Shosai.Jotai.ChudanTo`・`Minimap.Shosai.Heisu.KosenYobiNashi`（推定超過）と、`Minimap.Shosai.Jotai.ChudanMachi`（ぎりぎり）である。
 どれも日本語では収まる見込みで、日本語でもはみ出す見込みは10か所のまま。
 `a38d7cd` までの差分を照らして足した `Minimap.Shosai.Taiki.Erabinaoshi`（`43d9dfb`）は、Holding (rerouting) で約123px で詳細の1行（約188px）の9割に届かないので、印を付けていない。
 同じ commit で消した4行には印が無く、印は57か所のままである。
 `b566d68` までの差分を照らして、印は55か所になった（57 − 3 + 1 = 55）。
-外した3か所は、`35e5a2b` で画面に出なくなった `Minimap.Shosai.Midashi.Shozai`（はみ出し注意）と `Minimap.Shosai.Jotai.TaikiJunban`（ぎりぎり）と、`Minimap.Shosai.Jotai.TaikiRiyu`（ぎりぎり）である。
+外した3か所は、`35e5a2b` で画面に出なくなった `Minimap.Shosai.Midashi.Shozai`（推定超過）と `Minimap.Shosai.Jotai.TaikiJunban`（ぎりぎり）と、`Minimap.Shosai.Jotai.TaikiRiyu`（ぎりぎり）である。
 `Minimap.Shosai.Jotai.TaikiRiyu` は、括弧に入る待つ理由が戦力不足・帰り道なし・行き先が危険だけになり、一番長い Holding (too few troops) と Holding (danger ahead) で約157px で、詳細の1行の9割に届かなくなった。
-足した1か所は、`35e5a2b` の `Minimap.Shosai.Jotai.ShubiAt`（はみ出し注意。Garrisoning Foot of the Pass で約193px）である。
+足した1か所は、`35e5a2b` の `Minimap.Shosai.Jotai.ShubiAt`（推定超過。Garrisoning Foot of the Pass で約193px）である。
 `35e5a2b` で語だけを行の頭に出すようになった待つ理由の5行（一番長い Waiting to engage で約119px）と、`2a0f0a5` で足した `Selection.Shutsugeki.SoloShibo`（折り返して高さが伸びる部品）には、印を付けていない。
 日本語でもはみ出す見込みは、`Minimap.Shosai.Midashi.Shozai` を消して9か所になった。
-`b566d68` で部品が変わった `Hud.OugiLabel`（見出しが 14px・28px の欄で、英語は約33px）と `Hud.Hogo.Kaijo`（文の欄が 276px から 268px）は、はみ出し注意のままである。
+`b566d68` で部品が変わった `Hud.OugiLabel`（見出しが 14px・28px の欄で、英語は約33px）と `Hud.Hogo.Kaijo`（文の欄が 276px から 268px）は、推定超過のままである。
 `Hud.Hogo.Kaijo` は、短い案（約272px）も 268px の欄を超えるので、見込みを短い訳から折り返しなどに替えた。
 `Hud.Hogo.Time`（約230px）と `Hud.HealthLabel`（約21px）は、狭まった欄の9割に届かない。
-`35e5a2b` から PC の部隊名にも頭に「◆ 」が付くので、`Minimap.Shosai.ButaiName.Jonin`・`Minimap.Shosai.ButaiName.Shubi` の「◆ 」付きの見積もり（はみ出し注意。日本語も札を出す間は超える）は、タッチの配置に加えて PC にも当てはまる。
+`35e5a2b` から PC の部隊名にも頭に「◆ 」が付くので、`Minimap.Shosai.ButaiName.Jonin`・`Minimap.Shosai.ButaiName.Shubi` の「◆ 」付きの見積もり（推定超過。日本語も札を出す間は超える）は、タッチの配置に加えて PC にも当てはまる。
 `c4b7f1f` までの差分を照らして、印は58か所になった（55 + 3 = 58）。
 `0051735` でミニマップの詳細の枠の内側の左右の余白が 6px から 8px になり、詳細の1行は約188px から約184px（9割は約166px）に狭まった。
 札を出す間の部隊名の欄も、約120px から約116px（9割は約104px）に狭まった。
 `624e5ac` で、タッチの秘計のボタンの名前の欄が 128px から 124px に狭まった。
 足した3か所は、`Minimap.Shosai.Heisu.PlainYobi`（Troops 40 / Reserves 80 で約167px）と、札を出す間の `Minimap.Shosai.ButaiName.Fukuhei`（◆ Ambush Unit で約107px）と names.md の `Character.ShikenJonin3.Name`（部隊を失った上忍の詳細の ◆ Test Jonin 3 で約112px）で、どれもぎりぎりである。
 `Character.ShikenJonin3.Name` は、前の約120px の欄でも9割（約108px）を超えていた（`5e0f6d3` から部隊を失った上忍の詳細にも札を出すのを、前は数えていなかった）。
-ぎりぎりからはみ出し注意にしたのは、約184px の1行をわずかに超える `Minimap.Shosai.Jotai.BobiAt`（Defending Foot of the Pass で約185px）と、タッチの 124px の欄を約5px 超える `Hikei.Daikatsu.Name`（War Cry で約129px）の2か所である。
+ぎりぎりから推定超過にしたのは、約184px の1行をわずかに超える `Minimap.Shosai.Jotai.BobiAt`（Defending Foot of the Pass で約185px）と、タッチの 124px の欄を約5px 超える `Hikei.Daikatsu.Name`（War Cry で約129px）の2か所である。
 `Hikei.Daikatsu.Name` の約129px は前からの見積もりの値で、上の決まりの字の幅だけで数え直すと約120px になり、124px の欄の9割を超えるぎりぎりに当たる（W のような幅の広い字の数え方で分かれる）。実画面で測るまでは、前からの見積もりの値で印を付けた。
 日本語でもはみ出す見込みは、`Minimap.Shosai.Shiki.Jonin`（士気 100  上忍 600/600 低下で約185px）が約184px の1行をわずかに超えて、10か所になった。
 ほかの詳細の行と秘計の名前は、印は変わらず、欄の幅と縮小の大きさを直した（`Minimap.Shosai.Jotai.ChudanTo` の縮小は 13px から 12px など）。
 `d3c1410` で足した「操作」の札（`Hud.SosaFuda`）は、中身の幅に伸びる部品なので印を付けていない。
 同じ commit の操作の案内の行は、英語のキーボードの表記で約542px（推定）で、左下の枠（460px）を超える見込みである。
-案内の欄（820px）には収まるので、印は付けていない（hud.md の「操作の名前とボタン表記」）。
-58か所はどれも推定で、実画面で測った印（実測）は0か所である。
+`ff42b35` までは、案内の欄（820px）には収まるので印を付けていなかった。
+PM判断（2026-10-21 11:50）で、英語の案内は左下の枠を超えてよいとは扱わないことにしたので、左下の枠の幅で数えて推定超過の印を付けた（58 + 1 = 59）。
+案内の行は、操作の名前（`Input.Hint.*`）とボタン表記（`Input.Label.*`）を並べた1つの行なので、行で1か所と数えた（下の表の `Input.Hint.*`（操作の案内の行））。
+ゲームパッドの表記の行（英語は約399px）は、左下の枠の9割（414px）に届かない。
+同じ判断の短い案の不採用（下の「対処案」）は見込みだけを替え、印の数は変えない。
+59か所はどれも推定で、実画面で測った印（実測）は0か所である。
 
 名札の2行目は、内側の幅 約154px・高さ 18px の欄に、14px から 12px まで縮めて収める。
 仮採用の短い案で軍の Forces を省いた拠点の2行目は、孤立していなければ 12px で約138〜142px で、約13px に縮めて収まる。
@@ -235,67 +249,72 @@ PM判断（2026-10-21）で予備兵の短い欄の訳を Standby から Reserve
 文字数は、今の英訳案の字数（空白を含む）。
 `{seconds}` は効果時間の秒数を入れて数え、名前の入る文は名前を除いた字数に「＋名前」と書いた。
 理由と所在の入る文も、同じく「＋理由」「＋所在」と書いた。
+英語の印と日本語の印は、どちらも推定の幅で付けた印である。
+日本語の印の列には、日本語の見積もりが部品の幅か行数を超える推定超過だけを書いた（9割を超えるだけの日本語は書いていない）。
+部品と推定の幅の列は上の決まりで数えた見積もりで、実測の幅の列は Studio で測った値（TextBounds か、測った行の幅）だけを書く。
+英語の実測の幅は、英語の表示の仕組みが入った後に TextBounds で測って書き、TextFits と合わせて印を見直す（PM判断 2026-10-21 11:50）。
 
-| ファイル | ID（仮） | 印 | 文字数 | 部品と見積もり |
-|---|---|---|---|---|
-| [selection.md](selection.md) | `Selection.Header` | はみ出し注意 | 17 | 見出し 28px の太字、ゲームパッドでは右の案内を除いて約155px、英語は約259px |
-| [selection.md](selection.md) | `Selection.Hint.ShutsugekiHe` | はみ出し注意 | 12 | 案内の枠 260px・14px に3つ並べる、ゲームパッドの英語は約281px、日本語は約200px |
-| [selection.md](selection.md) | `Selection.Stage.HintMember` | ぎりぎり | 35＋名前 | 432px・14px で折り返さない、20字の名前で英語は約419px、日本語でも約431px |
-| [selection.md](selection.md) | `Selection.Character.PickedBy` | はみ出し注意 | 10＋名前 | 札の添え書き約94px・14px、20字の名前で英語は約227px、日本語でも約202px |
-| [selection.md](selection.md) | `Selection.Shutsugeki.LeaderMark` | はみ出し注意 | 8（行は名前とキャラクターの名前を含む） | メンバーの行 約292px・14px で折り返さない、20字の名前で英語は約303px、日本語でも約296px |
-| [selection.md](selection.md) | `Reject.StageNotReady.WithShiken` | はみ出し注意 | 111 | 下の文 436px・18px の2行、英語は3行、日本語は2行 |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Fukuhei.Description` | はみ出し注意 | 104 | 説明の枠 約192×50px・14px で3行まで、英語は5行 |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Rakuseki.Name` | はみ出し注意 | 8 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px（`624e5ac` で 128px から狭めた）、英語は約101px と約134px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Rakuseki.Description` | はみ出し注意 | 79 | 説明の枠 約192×50px・14px で3行まで、英語は4行 |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Daikakei.Name` | はみ出し注意 | 10 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px（`624e5ac` で 128px から狭めた）、英語は約132px と約175px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Hyoroko.Name` | はみ出し注意 | 7 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px（`624e5ac` で 128px から狭めた）、英語は約100px と約134px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Hyoroko.Description` | はみ出し注意 | 86 | 説明の枠 約192×50px・14px で3行まで、英語は4行 |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Bakuhawana.Name` | はみ出し注意 | 10 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px（`624e5ac` で 128px から狭めた）、英語は約132px と約175px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Bakuhawana.Description` | はみ出し注意 | 117 | 説明の枠 約192×50px・14px で3行まで、英語は5行、日本語でも4行 |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Kishinka.Name` | はみ出し注意 | 10 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px（`624e5ac` で 128px から狭めた）、英語は約144px と約192px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Kishinka.Description` | ぎりぎり | 60 | 説明の枠 約192×50px・14px で3行まで、英語は3行 |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Daikatsu.Name` | はみ出し注意 | 7 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px（`624e5ac` で 128px から狭めた）、英語は約96px と約129px で、タッチの欄を約5px 超える（前の 128px の欄ではぎりぎり） |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Daikatsu.Description` | はみ出し注意 | 75 | 説明の枠 約192×50px・14px で3行まで、英語は4行（enhancement にしても4行） |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Keito.Title` | はみ出し注意 | 35（知略）・28（堅牢） | 約194px・14px で末尾を切る、英語は知略で約251px、堅牢で約194px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Keito.ProgressNext` | はみ出し注意 | 19＋数と秘計の名前 | 約238px・14px で末尾を切る、英語は約243px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Selection.Hikei.Hint` | はみ出し注意 | 59（キーボード）・85（ゲームパッド） | 432px・14px で折り返さない、英語はキーボードで約407px、ゲームパッドで約606px、日本語もゲームパッドで約493px |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Selection.Hikei.BadgeMine` | はみ出し注意 | 19（ゲームパッド） | 札の右上 約127px・14px で名前の行に重ねる、ゲームパッドの英語は約129px で名前とも重なる |
-| [hikei-tokugi.md](hikei-tokugi.md) | `Selection.Hikei.PickedBy` | はみ出し注意 | 10＋名前 | 約127px・14px、10字の名前で英語は約148px、20字なら日本語でも約202px |
-| [hud.md](hud.md) | `HikeiNotice.Uchikeshi` | はみ出し注意 | 23＋名前 | 約294px・14px で末尾を切る、20字の名前で英語は約317px、日本語でも約296px |
-| [hud.md](hud.md) | `HikeiNotice.Kigengire` | ぎりぎり | 18＋名前 | 約294px・14px、20字の名前で英語は約288px |
-| [hud.md](hud.md) | `TouchControls.Attack` | はみ出し注意 | 6 | 直径 140px の丸・44px の太字、英語は約158px |
-| [hud.md](hud.md) | `Hud.Hogo.Kaijo` | はみ出し注意 | 50 | 欄 268px・14px で折り返さない（`b566d68` で 276px から狭めた）、英語は約356px、日本語は約196px |
-| [hud.md](hud.md) | `Hud.OugiLabel` | はみ出し注意 | 4 | 左下の枠の見出し 28px・14px の太字（`b566d68` で 40px・18px から直した。`b58efe7` の前は 48px）、英語は約33px、日本語は約28px |
-| [hud.md](hud.md) | `Hud.Gekihasu` | ぎりぎり | 3 | 撃破の表示の「撃破」の欄 44px・20px の太字（`b58efe7`）、英語は約43px、日本語は約40px。タッチの配置は欄が文字の大きさの2倍＋4px で、一番小さい倍率（文字 32px・欄 68px）では英語は約69px |
-| [hud.md](hud.md) | `Minimap.Shosai.ButaiName.Jonin` | はみ出し注意 | 9＋名前（「◆ 」を含む） | 部隊名 約184px・14px の太字で末尾を切り、札を出す間は約116px（`0051735` の前は約188px と約120px）、頭に「◆ 」が付き（タッチの配置は `b0367d1` から、PC は `35e5a2b` から）、Test Jonin 1 で英語は約159px、日本語も約140px で札を出す間は超える（「◆ 」の無い形では約140px と約120px） |
-| [hud.md](hud.md) | `Minimap.Shosai.ButaiName.Fukuhei` | ぎりぎり | 13（「◆ 」を含む） | 札を出す間の部隊名 約116px・14px の太字で末尾を切る（`0051735` の前は約120px で、9割に届かなかった）、◆ Ambush Unit で英語は約107px、日本語は約75px。札が無ければ約184px の1行に収まる |
-| [hud.md](hud.md) | `Minimap.Shosai.ButaiName.Shubi` | はみ出し注意 | 11＋名前（「◆ 」を含む） | 部隊名 約184px・14px の太字で末尾を切り、札を出す間は約116px（`0051735` の前は約188px と約120px）、頭に「◆ 」が付き（タッチの配置は `b0367d1` から、PC は `35e5a2b` から）、Foot of the Pass で英語は約204px で札が無くても超え、日本語も約131px で札を出す間は超える（「◆ 」の無い形では約185px と約112px） |
-| [hud.md](hud.md) | `Minimap.Shosai.Jotai.Kosen` | はみ出し注意 | 11＋名前 | 約184px・14px で末尾を切る、相手が Foot of the Pass Garrison で英語は約258px、Test Jonin 1's Unit で約216px、日本語は試験の上忍1の部隊で約174px で9割を超え、峠のふもとの守備で約165px |
-| [hud.md](hud.md) | `Minimap.Shosai.Jotai.ShingunTo` | はみ出し注意 | 12＋名前 | 約184px・14px で末尾を切る、Foot of the Pass で英語は約207px、日本語は約120px |
-| [hud.md](hud.md) | `Minimap.Shosai.Jotai.Geigeki` | はみ出し注意 | 15＋名前 | 約184px・14px で末尾を切る、相手が Test Jonin 1's Unit で英語は約232px、日本語も試験の上忍1の部隊で約171px で9割を超える |
-| [hud.md](hud.md) | `Minimap.Shosai.Jotai.IdouTo` | はみ出し注意 | 3＋理由＋名前 | 約184px・14px で末尾を切る、Breaking through → Foot of the Pass で英語は約249px、撤退と突破を出さない今の味方部隊でも Reconnecting → Foot of the Pass で約228px、日本語は再接続 → 峠のふもとで約134px |
-| [hud.md](hud.md) | `Minimap.Shosai.Jotai.BobiAt` | はみ出し注意 | 10＋名前 | 約184px・14px で末尾を切る、Foot of the Pass で英語は約185px で、`0051735` で狭まった1行をわずかに超える（前の約188px の1行ではぎりぎり）、日本語は約126px |
-| [hud.md](hud.md) | `Minimap.Shosai.Heisu.Kosen` | はみ出し注意 | 29 | 約184px・14px で末尾を切る、兵数 40 で英語は約224px、日本語は約123px |
-| [hud.md](hud.md) | `Minimap.Shosai.Shiki.Jonin` | はみ出し注意 | 29 | 約184px・14px で末尾を切る、士気 100・体力 600/600 で英語は約210px、日本語も約185px で、`0051735` で狭まった1行をわずかに超える（前の約188px の1行では9割を超えるだけ） |
-| [hud.md](hud.md) | `Minimap.Shosai.Fuda.Gundan.Kikan` | はみ出し注意 | 9 | 詳細の1行目の札 64px・14px の太字で縮めない、英語は約69px、日本語は約28px |
-| [hud.md](hud.md) | `Minimap.Shosai.Fuda.Gundan.Saihen` | はみ出し注意 | 10 | 札 64px・14px の太字で縮めない、英語は約83px、日本語は約42px |
-| [hud.md](hud.md) | `Minimap.Shosai.Fuda.Gundan.Bobi` | はみ出し注意 | 9 | 札 64px・14px の太字で縮めない、英語は約74px、日本語は約28px |
-| [hud.md](hud.md) | `Minimap.Shosai.Fuda.Gundan.Saikimachi` | ぎりぎり | 8 | 札 64px・14px の太字で縮めない、英語は約60px、日本語は約56px |
-| [hud.md](hud.md) | `Minimap.Shosai.Heisu.PlainYobi` | ぎりぎり | 23 | 約184px・14px で末尾を切る、兵数 40・予備兵 80 で英語は約167px で9割（約166px）をわずかに超える（`0051735` の前の約188px の1行では9割に届かなかった）、日本語は約106px |
-| [hud.md](hud.md) | `Minimap.Shosai.Heisu.KosenYobi` | はみ出し注意 | 26 | 約184px・14px で末尾を切る、兵数 40・予備兵 80 で英語は約197px（PM判断 2026-10-21 の前の Standby では約189px）、日本語は約137px |
-| [hud.md](hud.md) | `Minimap.Shosai.Heisu.KosenYobiNashi` | はみ出し注意 | 26 | 約184px・14px で末尾を切る、兵数 40 で英語は約193px、日本語は約158px |
-| [hud.md](hud.md) | `Minimap.Shosai.Fuda.Gundan.SaihenChudan` | はみ出し注意 | 9 | 札 64px・14px の太字で縮めない、英語は約69px、日本語は約56px |
-| [hud.md](hud.md) | `Minimap.Shosai.Jotai.Saihen` | はみ出し注意 | 14＋名前 | 約184px・14px で末尾を切る、Foot of the Pass で英語は約210px、日本語は峠のふもとで約140px |
-| [hud.md](hud.md) | `Minimap.Shosai.Jotai.SaihenIdou` | はみ出し注意 | 13＋名前 | 約184px・14px で末尾を切る、Foot of the Pass で英語は約211px、日本語は約120px |
-| [hud.md](hud.md) | `Minimap.Shosai.Jotai.ChudanTo` | はみ出し注意 | 3＋理由＋名前 | 約184px・14px で末尾を切る、Base lost → Foot of the Pass で英語は約199px、日本語は拠点喪失 → 峠のふもとで約148px |
-| [hud.md](hud.md) | `Minimap.Shosai.Jotai.ChudanMachi` | ぎりぎり | 3＋理由2つ | 約184px・14px、Base lost / no destination で英語は約174px、日本語は拠点喪失・行き先なしで約140px |
-| [hud.md](hud.md) | `Minimap.Shosai.Jotai.ShubiAt` | はみ出し注意 | 12＋名前 | 約184px・14px で末尾を切る、Foot of the Pass で英語は約193px、日本語は峠のふもとで約126px |
-| [hud.md](hud.md) | `Label.Kyoten.Detail.Mikatagun` | はみ出し注意 | 32（耐久 50/50、孤立あり） | 名札の2行目 約154px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約192px（孤立なしは約138px で、約13px に縮めて収まる）、日本語は 14px で約152px。固定札の2行目 約184px・高さ 18px の欄でも同じく縮める、英語は孤立したとき 12px でも約192px（孤立なしは 14px で約161px で、縮めずに収まる）、日本語は 14px で約152px。省スペース版の固定札（`e3c1abe`）の2行目 124px・高さ 16px の欄でも同じく縮める、英語は孤立なしでも 12px で約138px で超える、日本語は Studio で測って 14px で 114px（孤立あり、2026-10-20） |
-| [hud.md](hud.md) | `Label.Kyoten.Detail.Tekigun` | はみ出し注意 | 31（耐久 50/50、孤立あり） | 名札の2行目 約154px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約196px（孤立なしは約142px で、約13px に縮めて収まる）、日本語は 14px で約138px。固定札の2行目 約184px・高さ 18px の欄でも同じく縮める、英語は孤立したとき 12px でも約196px（孤立なしは 14px で約166px で、縮めずに収まる）、日本語は 14px で約138px。省スペース版の固定札（`e3c1abe`）の2行目 124px・高さ 16px の欄でも同じく縮める、英語は孤立なしでも 12px で約142px で超える、日本語は味方軍の文（Studio で測って 14px で 114px）より短い |
-| [names.md](names.md) | `Character.Sekishusai.Name` | はみ出し注意 | 10 | 札の名前 約94px・18px、英語は約96px |
-| [names.md](names.md) | `Character.ShikenShuryo.Name` | ぎりぎり | 14 | 頭上の名札 160px・18px、英語は約150px |
-| [names.md](names.md) | `Character.ShikenJonin3.Name` | ぎりぎり | 12（詳細の1行目は「◆ 」を含めて14） | 部隊を失った上忍のミニマップの詳細の1行目、帳簿の戦いで札を出す間の名前の欄 約116px・14px の太字で末尾を切る、◆ Test Jonin 3 で英語は約112px（`0051735` の前の約120px の欄でも9割の約108px を超えていた）、日本語は約98px。札が無ければ約184px の1行に収まる |
-| [names.md](names.md) | `Ougi.PoisonShuriken.Name` | はみ出し注意 | 15 | 札の詳細 約94px・14px の2行、英語は2行に折れて武器と合わせて3行 |
+| ファイル | ID（仮） | 英語の印 | 日本語の印 | 文字数 | 部品と推定の幅 | 実測の幅 |
+|---|---|---|---|---|---|---|
+| [selection.md](selection.md) | `Selection.Header` | 推定超過 |  | 17 | 見出し 28px の太字、ゲームパッドでは右の案内を除いて約155px、英語は約259px |  |
+| [selection.md](selection.md) | `Selection.Hint.ShutsugekiHe` | 推定超過 |  | 12 | 案内の枠 260px・14px に3つ並べる、ゲームパッドの英語は約281px、日本語は約200px |  |
+| [selection.md](selection.md) | `Selection.Stage.HintMember` | ぎりぎり |  | 35＋名前 | 432px・14px で折り返さない、20字の名前で英語は約419px、日本語でも約431px |  |
+| [selection.md](selection.md) | `Selection.Character.PickedBy` | 推定超過 | 推定超過（20字の名前） | 10＋名前 | 札の添え書き約94px・14px、20字の名前で英語は約227px、日本語でも約202px |  |
+| [selection.md](selection.md) | `Selection.Shutsugeki.LeaderMark` | 推定超過 | 推定超過（20字の名前） | 8（行は名前とキャラクターの名前を含む） | メンバーの行 約292px・14px で折り返さない、20字の名前で英語は約303px、日本語でも約296px |  |
+| [selection.md](selection.md) | `Reject.StageNotReady.WithShiken` | 推定超過 |  | 111 | 下の文 436px・18px の2行、英語は3行、日本語は2行 |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Fukuhei.Description` | 推定超過 |  | 104 | 説明の枠 約192×50px・14px で3行まで、英語は5行 |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Rakuseki.Name` | 推定超過 |  | 8 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px（`624e5ac` で 128px から狭めた）、英語は約101px と約134px |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Rakuseki.Description` | 推定超過 |  | 79 | 説明の枠 約192×50px・14px で3行まで、英語は4行 |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Daikakei.Name` | 推定超過 |  | 10 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px（`624e5ac` で 128px から狭めた）、英語は約132px と約175px |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Hyoroko.Name` | 推定超過 |  | 7 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px（`624e5ac` で 128px から狭めた）、英語は約100px と約134px |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Hyoroko.Description` | 推定超過 |  | 86 | 説明の枠 約192×50px・14px で3行まで、英語は4行 |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Bakuhawana.Name` | 推定超過 |  | 10 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px（`624e5ac` で 128px から狭めた）、英語は約132px と約175px |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Bakuhawana.Description` | 推定超過 | 推定超過 | 117 | 説明の枠 約192×50px・14px で3行まで、英語は5行、日本語でも4行 |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Kishinka.Name` | 推定超過 |  | 10 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px（`624e5ac` で 128px から狭めた）、英語は約144px と約192px |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Kishinka.Description` | ぎりぎり |  | 60 | 説明の枠 約192×50px・14px で3行まで、英語は3行 |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Daikatsu.Name` | 推定超過 |  | 7 | HUD の秘計の枚 96px・24px、タッチの秘計のボタン 124px・32px（`624e5ac` で 128px から狭めた）、英語は約96px と約129px で、タッチの欄を約5px 超える（前の 128px の欄ではぎりぎり） |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Hikei.Daikatsu.Description` | 推定超過 |  | 75 | 説明の枠 約192×50px・14px で3行まで、英語は4行（enhancement にしても4行） |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Keito.Title` | 推定超過 |  | 35（知略）・28（堅牢） | 約194px・14px で末尾を切る、英語は知略で約251px、堅牢で約194px |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Keito.ProgressNext` | 推定超過 |  | 19＋数と秘計の名前 | 約238px・14px で末尾を切る、英語は約243px |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Selection.Hikei.Hint` | 推定超過 | 推定超過（ゲームパッド） | 59（キーボード）・85（ゲームパッド） | 432px・14px で折り返さない、英語はキーボードで約407px、ゲームパッドで約606px、日本語もゲームパッドで約493px |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Selection.Hikei.BadgeMine` | 推定超過 |  | 19（ゲームパッド） | 札の右上 約127px・14px で名前の行に重ねる、ゲームパッドの英語は約129px で名前とも重なる |  |
+| [hikei-tokugi.md](hikei-tokugi.md) | `Selection.Hikei.PickedBy` | 推定超過 | 推定超過（20字の名前） | 10＋名前 | 約127px・14px、10字の名前で英語は約148px、20字なら日本語でも約202px |  |
+| [hud.md](hud.md) | `HikeiNotice.Uchikeshi` | 推定超過 | 推定超過（20字の名前） | 23＋名前 | 約294px・14px で末尾を切る、20字の名前で英語は約317px、日本語でも約296px |  |
+| [hud.md](hud.md) | `HikeiNotice.Kigengire` | ぎりぎり |  | 18＋名前 | 約294px・14px、20字の名前で英語は約288px |  |
+| [hud.md](hud.md) | `TouchControls.Attack` | 推定超過 |  | 6 | 直径 140px の丸・44px の太字、英語は約158px |  |
+| [hud.md](hud.md) | `Hud.Hogo.Kaijo` | 推定超過 |  | 50 | 欄 268px・14px で折り返さない（`b566d68` で 276px から狭めた）、英語は約356px、日本語は約196px |  |
+| [hud.md](hud.md) | `Hud.OugiLabel` | 推定超過 |  | 4 | 左下の枠の見出し 28px・14px の太字（`b566d68` で 40px・18px から直した。`b58efe7` の前は 48px）、英語は約33px、日本語は約28px |  |
+| [hud.md](hud.md) | `Hud.Gekihasu` | ぎりぎり |  | 3 | 撃破の表示の「撃破」の欄 44px・20px の太字（`b58efe7`）、英語は約43px、日本語は約40px。タッチの配置は欄が文字の大きさの2倍＋4px で、一番小さい倍率（文字 32px・欄 68px）では英語は約69px |  |
+| [hud.md](hud.md) | `Input.Hint.*`（操作の案内の行） | 推定超過 |  | 90（キーボード）・64（ゲームパッド） | 左下の枠の幅 460px（PM判断 2026-10-21 11:50。行の欄は 820px）・12px の太字で折り返さない、英語はキーボードで約542px、ゲームパッドで約399px、日本語はキーボードで約518px、ゲームパッドで約381px | 日本語はキーボードで 397px、ゲームパッドで 273px（#182 の Studio の確認、2026-10-21）。英語は未測定 |
+| [hud.md](hud.md) | `Minimap.Shosai.ButaiName.Jonin` | 推定超過 | 推定超過（札を出す間） | 9＋名前（「◆ 」を含む） | 部隊名 約184px・14px の太字で末尾を切り、札を出す間は約116px（`0051735` の前は約188px と約120px）、頭に「◆ 」が付き（タッチの配置は `b0367d1` から、PC は `35e5a2b` から）、Test Jonin 1 で英語は約159px、日本語も約140px で札を出す間は超える（「◆ 」の無い形では約140px と約120px） |  |
+| [hud.md](hud.md) | `Minimap.Shosai.ButaiName.Fukuhei` | ぎりぎり |  | 13（「◆ 」を含む） | 札を出す間の部隊名 約116px・14px の太字で末尾を切る（`0051735` の前は約120px で、9割に届かなかった）、◆ Ambush Unit で英語は約107px、日本語は約75px。札が無ければ約184px の1行に収まる |  |
+| [hud.md](hud.md) | `Minimap.Shosai.ButaiName.Shubi` | 推定超過 | 推定超過（札を出す間） | 11＋名前（「◆ 」を含む） | 部隊名 約184px・14px の太字で末尾を切り、札を出す間は約116px（`0051735` の前は約188px と約120px）、頭に「◆ 」が付き（タッチの配置は `b0367d1` から、PC は `35e5a2b` から）、Foot of the Pass で英語は約204px で札が無くても超え、日本語も約131px で札を出す間は超える（「◆ 」の無い形では約185px と約112px） |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Jotai.Kosen` | 推定超過 |  | 11＋名前 | 約184px・14px で末尾を切る、相手が Foot of the Pass Garrison で英語は約258px、Test Jonin 1's Unit で約216px、日本語は試験の上忍1の部隊で約174px で9割を超え、峠のふもとの守備で約165px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Jotai.ShingunTo` | 推定超過 |  | 12＋名前 | 約184px・14px で末尾を切る、Foot of the Pass で英語は約207px、日本語は約120px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Jotai.Geigeki` | 推定超過 |  | 15＋名前 | 約184px・14px で末尾を切る、相手が Test Jonin 1's Unit で英語は約232px、日本語も試験の上忍1の部隊で約171px で9割を超える |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Jotai.IdouTo` | 推定超過 |  | 3＋理由＋名前 | 約184px・14px で末尾を切る、Breaking through → Foot of the Pass で英語は約249px、撤退と突破を出さない今の味方部隊でも Reconnecting → Foot of the Pass で約228px、日本語は再接続 → 峠のふもとで約134px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Jotai.BobiAt` | 推定超過 |  | 10＋名前 | 約184px・14px で末尾を切る、Foot of the Pass で英語は約185px で、`0051735` で狭まった1行をわずかに超える（前の約188px の1行ではぎりぎり）、日本語は約126px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Heisu.Kosen` | 推定超過 |  | 29 | 約184px・14px で末尾を切る、兵数 40 で英語は約224px、日本語は約123px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Shiki.Jonin` | 推定超過 | 推定超過 | 29 | 約184px・14px で末尾を切る、士気 100・体力 600/600 で英語は約210px、日本語も約185px で、`0051735` で狭まった1行をわずかに超える（前の約188px の1行では9割を超えるだけ） |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Fuda.Gundan.Kikan` | 推定超過 |  | 9 | 詳細の1行目の札 64px・14px の太字で縮めない、英語は約69px、日本語は約28px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Fuda.Gundan.Saihen` | 推定超過 |  | 10 | 札 64px・14px の太字で縮めない、英語は約83px、日本語は約42px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Fuda.Gundan.Bobi` | 推定超過 |  | 9 | 札 64px・14px の太字で縮めない、英語は約74px、日本語は約28px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Fuda.Gundan.Saikimachi` | ぎりぎり |  | 8 | 札 64px・14px の太字で縮めない、英語は約60px、日本語は約56px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Heisu.PlainYobi` | ぎりぎり |  | 23 | 約184px・14px で末尾を切る、兵数 40・予備兵 80 で英語は約167px で9割（約166px）をわずかに超える（`0051735` の前の約188px の1行では9割に届かなかった）、日本語は約106px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Heisu.KosenYobi` | 推定超過 |  | 26 | 約184px・14px で末尾を切る、兵数 40・予備兵 80 で英語は約197px（PM判断 2026-10-21 の前の Standby では約189px）、日本語は約137px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Heisu.KosenYobiNashi` | 推定超過 |  | 26 | 約184px・14px で末尾を切る、兵数 40 で英語は約193px、日本語は約158px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Fuda.Gundan.SaihenChudan` | 推定超過 |  | 9 | 札 64px・14px の太字で縮めない、英語は約69px、日本語は約56px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Jotai.Saihen` | 推定超過 |  | 14＋名前 | 約184px・14px で末尾を切る、Foot of the Pass で英語は約210px、日本語は峠のふもとで約140px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Jotai.SaihenIdou` | 推定超過 |  | 13＋名前 | 約184px・14px で末尾を切る、Foot of the Pass で英語は約211px、日本語は約120px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Jotai.ChudanTo` | 推定超過 |  | 3＋理由＋名前 | 約184px・14px で末尾を切る、Base lost → Foot of the Pass で英語は約199px、日本語は拠点喪失 → 峠のふもとで約148px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Jotai.ChudanMachi` | ぎりぎり |  | 3＋理由2つ | 約184px・14px、Base lost / no destination で英語は約174px、日本語は拠点喪失・行き先なしで約140px |  |
+| [hud.md](hud.md) | `Minimap.Shosai.Jotai.ShubiAt` | 推定超過 |  | 12＋名前 | 約184px・14px で末尾を切る、Foot of the Pass で英語は約193px、日本語は峠のふもとで約126px |  |
+| [hud.md](hud.md) | `Label.Kyoten.Detail.Mikatagun` | 推定超過 |  | 32（耐久 50/50、孤立あり） | 名札の2行目 約154px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約192px（孤立なしは約138px で、約13px に縮めて収まる）、日本語は 14px で約152px。固定札の2行目 約184px・高さ 18px の欄でも同じく縮める、英語は孤立したとき 12px でも約192px（孤立なしは 14px で約161px で、縮めずに収まる）、日本語は 14px で約152px。省スペース版の固定札（`e3c1abe`）の2行目 124px・高さ 16px の欄でも同じく縮める、英語は孤立なしでも 12px で約138px で超える、日本語の測った幅は実測の幅の列 | 日本語は省スペース版の固定札の2行目で 114px（14px、孤立あり。Studio、2026-10-20） |
+| [hud.md](hud.md) | `Label.Kyoten.Detail.Tekigun` | 推定超過 |  | 31（耐久 50/50、孤立あり） | 名札の2行目 約154px・高さ 18px の欄で 14px から 12px まで縮める、英語は孤立したとき 12px でも約196px（孤立なしは約142px で、約13px に縮めて収まる）、日本語は 14px で約138px。固定札の2行目 約184px・高さ 18px の欄でも同じく縮める、英語は孤立したとき 12px でも約196px（孤立なしは 14px で約166px で、縮めずに収まる）、日本語は 14px で約138px。省スペース版の固定札（`e3c1abe`）の2行目 124px・高さ 16px の欄でも同じく縮める、英語は孤立なしでも 12px で約142px で超える、日本語は味方軍の文（Studio で測って 14px で 114px）より短い |  |
+| [names.md](names.md) | `Character.Sekishusai.Name` | 推定超過 |  | 10 | 札の名前 約94px・18px、英語は約96px |  |
+| [names.md](names.md) | `Character.ShikenShuryo.Name` | ぎりぎり |  | 14 | 頭上の名札 160px・18px、英語は約150px |  |
+| [names.md](names.md) | `Character.ShikenJonin3.Name` | ぎりぎり |  | 12（詳細の1行目は「◆ 」を含めて14） | 部隊を失った上忍のミニマップの詳細の1行目、帳簿の戦いで札を出す間の名前の欄 約116px・14px の太字で末尾を切る、◆ Test Jonin 3 で英語は約112px（`0051735` の前の約120px の欄でも9割の約108px を超えていた）、日本語は約98px。札が無ければ約184px の1行に収まる |  |
+| [names.md](names.md) | `Ougi.PoisonShuriken.Name` | 推定超過 |  | 15 | 札の詳細 約94px・14px の2行、英語は2行に折れて武器と合わせて3行 |  |
 
 ### 対処案
 
@@ -303,6 +322,10 @@ PM判断（2026-10-18）の順に、1 自然な短い訳、2 折り返し・余�
 名札の2行目も、PM判断（2026-10-19 09:45）で、短い訳、次に折り返しか高さの順に比べることにした。
 12px 未満への縮小と、全部の名札を一律に広げることは先にしない。
 孤立したときの拠点の2行目は、PM判断（2026-10-19 10時）で、短い訳の次の段の折り返しを仮採用した。
+PM判断（2026-10-21 11:50）で、ガードの Guard と紛れる Guarding（`Minimap.Shosai.Jotai.BobiAt`）、伏兵部隊の用語を替える Ambushers（`Minimap.Shosai.ButaiName.Fukuhei`）、予備兵の区切りを替える「, 」（`Minimap.Shosai.Heisu.PlainYobi`）は今は採らず、今の用語と形のままにした。
+表の1の列には「不採用（10/21 11:50 の PM判断）」として残し、3か所の見込みは短い訳から折り返しなどに替えた。
+直しが要るときは、行き先など変わる部分の折り返し（末尾で切るか、行を分ける）を先に検討する。
+英語の操作の案内の行は、同じ判断で、実描画で左下の枠に収まらなければ操作の単位で2行に折り返す（仮の方針）。文字を縮めず、操作を消さない。
 見込みは、推定の幅に収まる最初の段である（短い訳・折り返しなど・縮小）。
 短い訳の見積もりは、今の見積もりに、同じ決まりで数えた幅の比を掛けた推定である。
 縮小の列は、今の見積もりで幅に収まる文字の大きさである。
@@ -338,22 +361,23 @@ PM判断（2026-10-18）の順に、1 自然な短い訳、2 折り返し・余�
 | `Hud.Hogo.Kaijo` | 折り返しなど | Attacking, Ougi, or a stratagem ends it（約272px で、`b566d68` で狭まった 268px の欄をわずかに超える。前の 276px の欄では9割を超えるぎりぎりで収まった） | 2行まで折り返し、表示の枠を高くする（46px から約60px） | 10px |
 | `Hud.OugiLabel` | 折り返しなど | 無し（Ougi は仮採用の用語で、短い語が無い） | 見出しの欄をゲージの左端まで（約36px）広げる（`b58efe7` の前の 48px の欄では、18px でも収まっていた） | 11px（約26px） |
 | `Hud.Gekihasu` | 折り返しなど | 無し（KOs は仮採用の用語で、短い語が無い） | 「撃破」の欄を中身の幅にする（数字との間は、`b566d68` から PC もタッチの配置も 8px ある） | タッチの配置の一番小さい倍率だけ 31px |
+| `Input.Hint.*`（操作の案内の行） | 折り返しなど | 無し（操作の名前とボタン表記を縮めず、操作も消さない。PM判断 2026-10-21 11:50） | 実描画で左下の枠（460px）に収まらなければ、操作の単位（「ボタン表記 操作の名前」の組）で2行に折り返す（PM判断 2026-10-21 11:50 の仮方針）。前の2つと後ろの3つに分けると約315px と約215px、前の3つと後ろの2つに分けると約395px と約135px で、どちらも収まる見込み（推定）。2行のときの保護の表示・台詞・固定札との重なりは、英語の表示の仕組みが入った後に測る | 10px まで要り、使わない（文字を縮めない。PM判断 2026-10-21 11:50） |
 | `Minimap.Shosai.ButaiName.Jonin` | 折り返しなど | 無し（'s を省いた ◆ Test Jonin 1 Unit でも約145px） | 札を部隊名の行から外し、部隊名を1行いっぱい（約184px）に出す（「◆ 」付きの約159px と、日本語の約140px にも効く） | 10px（「◆ 」の分。`35e5a2b` から PC も同じ。「◆ 」の無い形なら 11px で、`0051735` の前の約120px の欄では 12px） |
-| `Minimap.Shosai.ButaiName.Fukuhei` | 短い訳 | Ambushers（「◆ 」付きで約97px で、9割に届かない。用語集の伏兵部隊の Ambush Unit と形が分かれる） | 札を部隊名の行から外す（`Minimap.Shosai.ButaiName.Jonin` と同じ直し） | 今の見積もりでは要らない |
+| `Minimap.Shosai.ButaiName.Fukuhei` | 折り返しなど | 不採用（10/21 11:50 の PM判断）。案は Ambushers（「◆ 」付きで約97px で、9割に届かない。用語集の伏兵部隊の Ambush Unit と形が分かれる）で、用語は Ambush Unit のまま | 札を部隊名の行から外す（`Minimap.Shosai.ButaiName.Jonin` と同じ直し） | 今の見積もりでは要らない |
 | `Minimap.Shosai.ButaiName.Shubi` | 折り返しなど | Garrison を Guard にする（「◆ 」付きで約186px で、`0051735` から札が無くても約184px の1行をわずかに超える。Guard はガードと重なる） | 札を部隊名の行から外す（「◆ 」付きの Garrison では約204px でまだ超え、Guard と合わせても約186px で約184px の1行をわずかに超える。`35e5a2b` から PC も「◆ 」付き） | 札を出す間は 7px（「◆ 」の無い形でも 8px）まで要り、使えない（`0051735` の前の約120px の欄では、「◆ 」の無い形で 9px） |
 | `Minimap.Shosai.Jotai.Kosen` | 折り返しなど | Engaged を省いて vs {aite} にする（文字の黄色で交戦と分かる。Foot of the Pass Garrison で約193px で、まだ超える） | 相手の名前だけを末尾で切る（今は文の末尾が切れる） | 10px |
 | `Minimap.Shosai.Jotai.ShingunTo` | 短い訳 | Advancing を Moving にする（約182px で、まだ9割を超える） | 行き先の名前だけを末尾で切る | 12px |
 | `Minimap.Shosai.Jotai.Geigeki` | 折り返しなど | Intercepting を Intercept にする（約211px で、まだ超える） | 相手の名前だけを末尾で切る | 11px |
 | `Minimap.Shosai.Jotai.IdouTo` | 折り返しなど | 理由を Attack・Retreat などにする（Attack → Foot of the Pass で約178px、Retreat → で約182px で、まだ9割を超える。Reconnect・Break out は約199〜207px で超える） | 目指す拠点の名前だけを末尾で切る（`Minimap.Shosai.Jotai.ShingunTo` と同じ直し） | 10px まで要り、使えない |
-| `Minimap.Shosai.Jotai.BobiAt` | 短い訳 | Guarding {ikisaki}（約176px で約184px の1行に収まるが、まだ9割を超える。Guarding はガードの Guard と重なり、守備の `Minimap.Shosai.Jotai.ShubiAt` では採らなかった） | 行き先の名前だけを末尾で切る | 13px（`0051735` の前は要らなかった） |
+| `Minimap.Shosai.Jotai.BobiAt` | 折り返しなど | 不採用（10/21 11:50 の PM判断）。案は Guarding {ikisaki}（約176px で約184px の1行に収まるが、まだ9割を超える。Guarding はガードの Guard と重なり、守備の `Minimap.Shosai.Jotai.ShubiAt` でも採らなかった）で、Defending {ikisaki} のまま | 行き先の名前だけを末尾で切る（PM判断 2026-10-21 11:50 で、直すときに先に検討する形） | 13px（`0051735` の前は要らなかった） |
 | `Minimap.Shosai.Heisu.Kosen` | 短い訳 | Enemy Troops を Enemy にする（約172px で、まだ9割を超える） | 相手の兵数を2行目の相手の名前の後ろに移す | 11px |
 | `Minimap.Shosai.Shiki.Jonin` | 短い訳 | Low を省き、行の赤だけで低下を示す（約179px で、まだ9割を超える。日本語も「 低下」を省くと約153px） | 上忍の体力を3行目に移す | 12px |
 | `Minimap.Shosai.Fuda.Gundan.Kikan` | 短い訳 | Return（約47px。動きの理由の Returning と形が分かれる） | 札を中身の幅にする（部隊名の欄が約5px 狭まる） | 12px |
 | `Minimap.Shosai.Fuda.Gundan.Saihen` | 短い訳 | Regroup（約60px で、まだ9割を超える） | 札を中身の幅にする（部隊名の欄が約19px 狭まる） | 10px |
 | `Minimap.Shosai.Fuda.Gundan.Bobi` | 短い訳 | Defend（約51px。部隊を失った上忍の2行目の Defending と形が分かれる） | 札を中身の幅にする（部隊名の欄が約10px 狭まる） | 12px |
 | `Minimap.Shosai.Fuda.Gundan.Saikimachi` | 短い訳 | Rally（約38px） | 札を中身の幅にする | 今の見積もりでは要らない |
-| `Minimap.Shosai.Heisu.PlainYobi` | 短い訳 | 区切りの「/」を「, 」にする（Troops 40, Reserves 80 で約162px で、9割に届かない。ほかの予備兵の行と区切りがそろわない） | 予備兵を4行目に移す | 今の見積もりでは要らない |
-| `Minimap.Shosai.Heisu.KosenYobi` | 折り返しなど | 無し（予備兵は短い欄でも Reserves にし、Standby・Spare を会計の語として増やさない。PM判断 2026-10-21。区切りの「/」を「, 」にしても約193px） | 兵数の変化（{kijun}→）を省くか（約167px）、予備兵を4行目に移す | 13px |
+| `Minimap.Shosai.Heisu.PlainYobi` | 折り返しなど | 不採用（10/21 11:50 の PM判断）。案は区切りの「/」を「, 」にする形（Troops 40, Reserves 80 で約162px で、9割に届かない。ほかの予備兵の行と区切りがそろわない）で、区切りは「/」のまま | 予備兵を4行目に移す | 今の見積もりでは要らない |
+| `Minimap.Shosai.Heisu.KosenYobi` | 折り返しなど | 無し（予備兵は短い欄でも Reserves にし、Standby・Spare を会計の語として増やさない。PM判断 2026-10-21。区切りの「/」を「, 」にしても約193px で、区切りの変更は不採用（10/21 11:50 の PM判断）） | 兵数の変化（{kijun}→）を省くか（約167px）、予備兵を4行目に移す | 13px |
 | `Minimap.Shosai.Heisu.KosenYobiNashi` | 折り返しなど | 無し（`Minimap.Shosai.Heisu.KosenYobi` と同じ） | 兵数の変化（{kijun}→）を省く（約162px） | 13px |
 | `Minimap.Shosai.Fuda.Gundan.SaihenChudan` | 短い訳 | Stalled（約51px。停止中の Halted（`35e5a2b` の前は括弧の中の halted）と重なる Halted は採らない） | 札を中身の幅にする | 12px |
 | `Minimap.Shosai.Jotai.Saihen` | 折り返しなど | Regrouping を Regroup にする（約189px で、まだ超える） | 再編先の名前だけを末尾で切る（`Minimap.Shosai.Jotai.ShingunTo` と同じ直し） | 12px |
@@ -370,21 +394,24 @@ PM判断（2026-10-18）の順に、1 自然な短い訳、2 折り返し・余�
 
 | 見込み | か所 |
 |---|---|
-| 短い訳 | 26 |
-| 折り返しなど | 31 |
+| 短い訳 | 23 |
+| 折り返しなど | 35 |
 | 縮小 | 1 |
-| 計 | 58 |
+| 計 | 59 |
 
 `b566d68` までの差分で、短い訳の3か所（`Minimap.Shosai.Jotai.TaikiJunban`・`Minimap.Shosai.Jotai.TaikiRiyu` の印を外し、`Hud.Hogo.Kaijo` を折り返しなどに替えた）と折り返しなどの1か所（`Minimap.Shosai.Midashi.Shozai`）が減り、短い訳の1か所（`Minimap.Shosai.Jotai.ShubiAt`）と折り返しなどの1か所（`Hud.Hogo.Kaijo`）が増えた（`2dcbce7` では短い訳 25、折り返しなど 31）。
-`c4b7f1f` までの差分で、短い訳の3か所（`Minimap.Shosai.Jotai.BobiAt` をはみ出し注意にして折り返しなどから替え、`Minimap.Shosai.ButaiName.Fukuhei`・`Minimap.Shosai.Heisu.PlainYobi` を足した）と、折り返しなどの1か所（`Character.ShikenJonin3.Name`）が増え、折り返しなどの1か所（`Minimap.Shosai.Jotai.BobiAt`）が減った（`c4ebfda` では短い訳 23、折り返しなど 31）。
+`c4b7f1f` までの差分で、短い訳の3か所（`Minimap.Shosai.Jotai.BobiAt` を推定超過にして折り返しなどから替え、`Minimap.Shosai.ButaiName.Fukuhei`・`Minimap.Shosai.Heisu.PlainYobi` を足した）と、折り返しなどの1か所（`Character.ShikenJonin3.Name`）が増え、折り返しなどの1か所（`Minimap.Shosai.Jotai.BobiAt`）が減った（`c4ebfda` では短い訳 23、折り返しなど 31）。
+PM判断（2026-10-21 11:50）で、短い訳の3か所（`Minimap.Shosai.Jotai.BobiAt`・`Minimap.Shosai.ButaiName.Fukuhei`・`Minimap.Shosai.Heisu.PlainYobi`）の案を不採用にして折り返しなどに替え、折り返しなどの1か所（`Input.Hint.*`（操作の案内の行））を足した（`ff42b35` では短い訳 26、折り返しなど 31）。
 
-日本語でもはみ出す見込みは10か所で、そのうち9か所は折り返しなどの見込みで、同じ直しが日本語にも効く。
-9か所は `Selection.Stage.HintMember`・`Selection.Character.PickedBy`・`Selection.Shutsugeki.LeaderMark`・`Hikei.Bakuhawana.Description`・`Selection.Hikei.Hint`・`Selection.Hikei.PickedBy`・`HikeiNotice.Uchikeshi`・`Minimap.Shosai.ButaiName.Jonin`・`Minimap.Shosai.ButaiName.Shubi` である（`35e5a2b` で消した `Minimap.Shosai.Midashi.Shozai` を外した）。
+日本語の推定超過は9か所で、そのうち8か所は折り返しなどの見込みで、同じ直しが日本語にも効く。
+8か所は `Selection.Character.PickedBy`・`Selection.Shutsugeki.LeaderMark`・`Hikei.Bakuhawana.Description`・`Selection.Hikei.Hint`・`Selection.Hikei.PickedBy`・`HikeiNotice.Uchikeshi`・`Minimap.Shosai.ButaiName.Jonin`・`Minimap.Shosai.ButaiName.Shubi` である（`35e5a2b` で消した `Minimap.Shosai.Midashi.Shozai` を外した）。
 部隊名の2か所は、札を出す間だけである（「◆ 」はタッチの配置で `b0367d1` から、PC で `35e5a2b` から）。
+`ff42b35` まで日本語でもはみ出す見込みに数えていた `Selection.Stage.HintMember` は、日本語が約431px で 432px の欄の内に収まる見込みなので、日本語の推定超過から外した（見込みは折り返しなどのままで、同じ直しが日本語の約431px にも効く）。
 残りの1か所は、`0051735` で1行が約184px に狭まった `Minimap.Shosai.Shiki.Jonin`（日本語は約185px）で、見込みは短い訳である。
 日本語も「 低下」を省けば約153px で収まり、低下は行の赤だけで示すことになる。
 日本語の見積もりは、Studio で測った幅より長めに出る（省スペース版の固定札の2行目は約152px に対して 114px、操作の案内のキーボードの行は約518px に対して 397px）。
-この1か所は、実画面で測ってから直すかを決める。
+この1か所は推定超過で、TextBounds と TextFits で確かめるまでは描画の不具合と確定しない（PM判断 2026-10-21 11:50）。
+確かめる手順は、#162 の `ff42b35` の報告の「Studio での確認」の 5（`Shiki.TextBounds.X` と `Shiki.TextFits` を読む）で、測ってから直すかを決める。
 
 `Reject.StageNotReady.WithShiken` は、開発確認用の欄を出す間（`Stages.SHIKEN_ENTRY`）だけの文で、#163 で `Reject.StageNotReady.Plain` に替わる。
 出撃の帯（192px・14px の2行）にも出せる作りだが、準備中のステージは選べない（`SelectionRules.checkStage`）ので、帯に出る場面は見つからなかった。
@@ -431,7 +458,7 @@ PM判断（2026-10-19 10時）は、09:45 の判断への追加の判断であ�
 | 重なりの判定 | 名札を重ならないように選ぶ判定（`LabelSentakuController.luau` が `LabelSentaku.choose` に渡す名札の大きさ）にも実際の高さを渡し、孤立が始まったときと解けたときに、欠けや重なりが出ないことを確かめる |
 | #180 の固定札 | #180 の新しい固定札（`38641dd`。200×50px、内側の幅 約184px）は名札とは別の表示なので、約50px の案をそのまま固定札の寸法に流用しない。固定札の英語の高さと折り返しは、英語を出す段階で別に測る（孤立したときの2行目は、固定札でも 12px で約192〜196px で内側の幅を超える見込み） |
 | 見直しの条件 | 3行にしても読めないか、ほかの名札や大事な表示を覆うなら、実画面の画像を根拠に文と配置を見直す |
-| はみ出しの印 | 実画面で測るまで、2か所のはみ出し注意（推定）を残す。紙の上の見積もりだけで解消済みとは数えない（印は40か所のまま） |
+| はみ出しの印 | 実画面で測るまで、2か所の推定超過を残す。紙の上の見積もりだけで解消済みとは数えない（印は40か所のまま） |
 
 ### まとめて効く直し
 
@@ -1038,7 +1065,7 @@ PM判断（2026-10-21）で、予備兵を Reserve Troops（短い欄では Rese
 キーボードの H は英字だけなので、表に入れていない。
 「操作」は、操作の一覧（案内）を出し直す札の名前なので Controls にし、ボタンなので頭を大文字にした。
 十字キー下は、秘計の十字キー左・上・右（D-Pad Left・Up・Right）にそろえて D-Pad Down にした。
-どちらも開発の仮の訳案で、PM判断で決めた訳ではない。
+どちらも開発の仮の訳案として書き、PM判断（2026-10-21 11:50）で仮訳として採った（文書の上の仮裁定で、本人の確認・英語の表示の実装・実機の確認には数えない。下の「判断の記録」）。
 操作の案内は `CONTEXT.md` に用語として無いので、glossary.md には足していない。
 札は中身の幅に伸びる部品（`AutomaticSize`）なので、はみ出しの印は付けていない（英語は D-Pad Down Controls で約129px、日本語は十字キー下 操作で約88px）。
 
@@ -1141,7 +1168,7 @@ LocalizationTable に入れるときも、形が違うので1つの Key にま�
 | ID（仮） | 日本語 | 英訳案 | 消した理由 |
 |---|---|---|---|
 | `Minimap.Shosai.Midashi.Plain` | ◆ 注目中 | ◆ Watching | PC の詳細の見出しの行を外した。見ている対象は、詳細の1行目の頭とミニマップの輪の上とワールドの対象の上の同じ「◆」と輪で示す |
-| `Minimap.Shosai.Midashi.Shozai` | ◆ 注目中 ・ {shozai} | ◆ Watching / {shozai} | 同じく外した。見ている対象の居場所は、ミニマップの輪とワールドの「◆」で示す（はみ出し注意の印と、日本語でもはみ出す見込みの1か所も外した） |
+| `Minimap.Shosai.Midashi.Shozai` | ◆ 注目中 ・ {shozai} | ◆ Watching / {shozai} | 同じく外した。見ている対象の居場所は、ミニマップの輪とワールドの「◆」で示す（推定超過の印と、日本語でもはみ出す見込みの1か所も外した） |
 | `Minimap.Shosai.Shozai.Chikaku` | {kyoten}の近く | Near {kyoten} | 見出しの所在の文で、所在の計算（`Minimap.shozaiOf`）と `Config.luau` の Minimap 節の ShozaiNearDistance と一緒に消した |
 | `Minimap.Shosai.Shozai.Aida` | {kyotenA}と{kyotenB}の間 | Between {kyotenA} and {kyotenB} | 同じく消した |
 | `Minimap.Shosai.Jotai.TaikiSenpuku` | 待機（潜伏中） | Holding (in hiding) | 潜んでいる伏兵部隊の2行目は、待つ理由の語（`Minimap.Shosai.Taiki.Senpuku` の「潜伏中」、In hiding）だけを出す |
@@ -1243,8 +1270,10 @@ LocalizationTable と表示の切り替えは、この下書きとは別の作�
 | 仮採用の用語の見直し | 実画面で分かりにくい用語があれば、glossary.md の見直すときの候補から選び直す |
 | クランの英名 | Iga・Koga・Fuma・Saika は本作の暫定表示で、公式の英名と照合していない。照合の方法と、マクロン（Kōga・Fūma）を付けるか |
 | タイトル | #148 で決める英語の題。今の Crypto Ninja Battle Royale は綴りと意味で誤解のおそれがある（title-lobby.md の「題の英語（#148）」） |
-| はみ出しの対処 | 上の対処案のどれを採るか。秘計の名前の短い訳を採るか。ミニマップの札2つ・伊賀1・敗北確認の名前・名札の2行目は、PM判断（2026-10-19 09:45）で短い案を仮採用した（上の「PM判断（2026-10-19 09:45）の仮採用」）。孤立したときの拠点の名札の2行目は、PM判断（2026-10-19 10時）で折り返しを仮採用した（上の「PM判断（2026-10-19 10時）の仮採用」） |
+| はみ出しの対処 | 上の対処案のどれを採るか。秘計の名前の短い訳を採るか。ミニマップの札2つ・伊賀1・敗北確認の名前・名札の2行目は、PM判断（2026-10-19 09:45）で短い案を仮採用した（上の「PM判断（2026-10-19 09:45）の仮採用」）。孤立したときの拠点の名札の2行目は、PM判断（2026-10-19 10時）で折り返しを仮採用した（上の「PM判断（2026-10-19 10時）の仮採用」）。PM判断（2026-10-21 11:50）で、Guarding・Ambushers・予備兵の区切りの「, 」は採らず、英語の操作の案内は操作の単位で2行に折り返す仮の方針にした（上の「対処案」） |
 | 名札の孤立の直し方 | PM判断（2026-10-19 09:45）で、名札の2行目も印に数え、軍の Forces を省き、孤立は色だけにせず文で残すことにした。孤立したときの拠点の2行目は、短い案でも 12px で約192〜196px で収まらない見込みなので、PM判断（2026-10-19 10時）で、孤立したときだけ Isolated を別の行へ折り返す案を仮採用した（通常時は2行のまま）。名札の高さ（約50px は試す目安）と余白は、英語を出す段階で実画面で測って決める（12px 未満への縮小と、全部の名札を一律に広げることは先にしない）。`38641dd` の固定札でも孤立したときの2行目は 12px で収まらない見込みで、固定札の高さと折り返しは名札の案を流用せずに別に測って決める。`e3c1abe` の省スペース版の固定札では孤立していなくても2行目が 12px で収まらない見込みで、英語の並べ方（折り返し・3行など）はまだ決めていない |
+| 2行の操作の案内の重なり | PM判断（2026-10-21 11:50）で、英語の操作の案内は実描画で左下の枠（460px）に収まらなければ操作の単位で2行に折り返す仮の方針にした。2行のときに保護の表示（`Hud.Hogo.*`）・台詞・中にいる拠点の固定札と重ならないかは、英語の表示の仕組みが入った後に測る。2行で戦場や操作を覆うなら、配置を比べ直してから短い語を決める（見直しの条件） |
+| 推定超過の確かめ | 推定超過の印（英語 49、日本語 9）は、TextBounds と TextFits で確かめるまでは描画の不具合と確定しない。英語は表示の仕組みが入った後に測り、日本語の `Minimap.Shosai.Shiki.Jonin` などは今の画面で測れる。測った値は「見積もり」の表の実測の幅の列に書き、印を見直す |
 | 拠点の名札の表示名 | 伊賀第1ステージの仮版の拠点は、`66675f3` で名前（`Haichi.luau` の name）を持った。試験用ステージの拠点の名札（`2787d49` の前は板）は、拠点の識別子（`MikataHonjin` など）をそのまま出している。試験用ステージの拠点にも名前を持たせるか |
 
 ## 判断の記録
@@ -1257,10 +1286,15 @@ LocalizationTable と表示の切り替えは、この下書きとは別の作�
 | 兵力差の日本語 | 2026-10-21 | 画面上部の「兵力差 +N」（hud.md の `BattleStatus.Sa`。`08d6b03`）の「兵力差」を採る。`CONTEXT.md` の総兵力の _Avoid_ にあった一律の禁止をやめ、兵力差を、総兵力の差（味方軍の総兵力 − 敵軍の総兵力）を画面で短く書く語として定義した。再出撃の残り回数（兵力）の差には使わない。古い再出撃の回数との取り違えは、語を禁じる代わりに、総兵力と「再出撃 残り」を書き分けて防ぐ。日本語の画面の文はこの整理では変えない | `CONTEXT.md` の総兵力と兵力差、glossary.md の兵力差、hud.md の `BattleStatus.Sa`（`2a0f0a5` で画面に出なくなり、hud.md から消した） |
 | 万の丸めの英語 | 2026-10-21 | 英語の大きい数は、万でなく k で書く下書きを採る。10万（ManMin）以上を千の位で切り捨てて「~{N}k」（~120k）と、近い数と分かる形で書く。丸めは表示だけで、兵力差は丸める前の整数から求め、小さい差と符号は丸めない。10万より小さい数（今の数百〜数千）は整数のまま | hud.md の `BattleStatus.Man`・`BattleStatus.Sa`（`2a0f0a5` で消した）と「総兵力と兵力差の数の書き方」 |
 | 兵力差・再出撃の残り・予備兵の英語 | 2026-10-21 | 兵力差は Troop Gap、再出撃の残りは Respawns Left、予備兵は Reserve Troops（短い欄では Reserves）を比べる起点にする。PM判断（2026-10-18）で兵力（再出撃の残り回数）に仮採用した Reserves は、Respawns に直して用途を分ける（再出撃は Respawns 系、予備兵は Reserves 系）。Standby・Spare は会計の語として増やさない | glossary.md の兵力・予備兵・兵力差と「兵の数と再出撃の数の読み分け」、hud.md の `BattleStatus.Heiryoku`・`BattleStatus.HeiryokuNone`・`Minimap.Shosai.Heisu.*Yobi`・`HikeiNotice.Failure.NoYobihei`、result.md の `Result.Reason.HeiryokuZero` |
+| 「操作」の札とゲームパッドの表記の英語 | 2026-10-21 11:50 | 「{key} 操作」を {key} Controls、「十字キー下」を D-Pad Down にする開発の訳案を、仮訳として採る。英語の表示の仕組みを先に入れる指示ではなく、下書きの中の扱いを決めるもの | hud.md の `Hud.SosaFuda`・`Input.Label.Sosa.Gamepad` |
+| 英語の操作の案内の幅 | 2026-10-21 11:50 | 左下の枠（460px）を超えてよいとは扱わない。実描画で収まらなければ、操作の単位（「ボタン表記 操作の名前」の組）で2行に折り返すことを仮の方針にする。文字を縮めず、操作を消さない。英語の実画面の幅と、2行のときの保護の表示・台詞・固定札との重なりは、表示の仕組みが入った後に測る。2行で戦場や操作を覆うなら、配置を比べ直してから短い語を決める（見直しの条件） | hud.md の「操作の名前とボタン表記」、上の「はみ出しの推定と対処案」の `Input.Hint.*`（操作の案内の行） |
+| 短い案の用語と区切り | 2026-10-21 11:50 | ガードの Guard と紛れる Guarding（`Minimap.Shosai.Jotai.BobiAt`）、伏兵部隊の用語を替える Ambushers（`Minimap.Shosai.ButaiName.Fukuhei`）、予備兵の区切りを替える「, 」（`Minimap.Shosai.Heisu.PlainYobi`）は今は採らず、Defending {ikisaki}・Ambush Unit・「/」のままにする。要るときは、行き先など変わる部分の折り返しを先に検討する | 上の「対処案」（3か所の見込みを折り返しなどに替えた）、glossary.md の伏兵部隊 |
+| 推定の幅と実測の幅 | 2026-10-21 11:50 | 推定の幅と実測の幅を分けて扱う。推定だけで幅を超えるものは推定超過と書き、日本語の士気と上忍の体力の行（`Minimap.Shosai.Shiki.Jonin`）も、TextBounds と TextFits で確かめるまでは描画の不具合と確定しない | 上の「はみ出しの推定と対処案」（はみ出し注意の印を推定超過に改め、「見積もり」の表を推定の幅と実測の幅の列に分けた）と、各ファイルの備考の印 |
 
 どれも対訳の下書きの判断で、英語の表示を入れたことにも、実画面で確かめたことにもしない。
+2026-10-21 11:50 の4つは文書の上の仮裁定で、本人の確認・英語の表示の実装の完了・実機の確認には数えない。
 #182 の PM判断（2026-10-21 06:54）を入れた `2a0f0a5` から、兵力差は画面に出さない。
-上の3つの判断は、総兵力の数・再出撃の残り・予備兵の訳と、兵力差をまた画面に出すときの決まりとして残す（兵力差の日本語は、窓口 `SetSoheiryoku` の返す文にも使う）。
+兵力差・万の丸め・予備兵の3つの判断は、総兵力の数・再出撃の残り・予備兵の訳と、兵力差をまた画面に出すときの決まりとして残す（兵力差の日本語は、窓口 `SetSoheiryoku` の返す文にも使う）。
 桁の境目と正・負・同数の幅は推定で数えたが、英語の実際の幅の合格は、英語を実際に描いてから決める。
 短い語が別の兵の数と読み違えられるか、近い数どうしの表示から差が読み取りにくければ、値を変えずに語と桁の書き方を見直す。
 
