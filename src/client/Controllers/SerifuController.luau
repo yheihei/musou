@@ -20,6 +20,7 @@ local TextService = game:GetService("TextService")
 
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
+local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
@@ -28,8 +29,9 @@ local Ui = require(script.Parent.Parent.Ui)
 
 local SerifuController = {}
 
--- 画面の端からの余白、HUD（左下の枠と操作の案内）の上に置くための下の余白、枠と顔の大きさ（ピクセル）
-local MARGIN = 24
+-- 画面の端からの余白（HUD の間隔の決まりの HudKankaku.Hashi）、HUD（左下の枠と操作の案内）の上に置くための下の余白、
+-- 枠と顔の大きさ（ピクセル）
+local MARGIN = HudKankaku.Hashi
 local BOTTOM = 148
 local WIDTH = 440
 local HEIGHT = 96

@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
@@ -44,11 +45,11 @@ Ui.Layer = {
 
 -- 右上のミニマップの一辺と、画面の上端・右端からの余白（ピクセル）。
 -- 上端からの余白は、画面上部の戦況（上端から 8、高さ 68）の下にあける。狭い画面で戦況と重ならないように。
--- 秘計の知らせはミニマップの左に積む
+-- 右端からの余白は HUD の間隔の決まりの画面の端（HudKankaku.Hashi）。秘計の知らせはミニマップの左に積む
 Ui.Minimap = {
 	Size = 200,
 	Top = 84,
-	Right = 24,
+	Right = HudKankaku.Hashi,
 }
 
 -- 書体の段階

@@ -62,9 +62,9 @@ local screen: ScreenGui? = nil
 -- イベントシーンの再生中でないか（setVisible）
 local eventVisible = true
 
--- 画面の端からの余白と、左下の枠の大きさ（ピクセル）。枠の大きさは ReplicatedStorage.Shared.TouchLayout の
--- STATUS_WIDTH・STATUS_HEIGHT と同じ値にする
-local MARGIN = 24
+-- 画面の端からの余白（HUD の間隔の決まりの HudKankaku.Hashi）と、左下の枠の大きさ（ピクセル）。枠の大きさは
+-- ReplicatedStorage.Shared.TouchLayout の STATUS_WIDTH・STATUS_HEIGHT と同じ値にする
+local MARGIN = HudKankaku.Hashi
 local PANEL_WIDTH = 460
 local PANEL_HEIGHT = 84
 -- 枠の内側の左と右の余白（HudKankaku.WakuYoko）。体力の数とストックの右端は、右の余白でそろえる（#178）
@@ -93,19 +93,23 @@ local LOW_HEALTH = 0.3
 local PIP_SIZE = 18
 local PIP_GAP = 6
 local PIP_STROKE = 1
--- 撃破数の枠の高さ（GekihaHyoji の枠。TouchLayout の GEKIHASU_HEIGHT と同じ値）と、秘計の枚の大きさと間隔
+-- 撃破数の枠の高さ（GekihaHyoji の枠。TouchLayout の GEKIHASU_HEIGHT と同じ値）と、秘計の枚の大きさと間隔。
+-- 枚どうしの間と、撃破数の枠と枚の並びの間は HUD の間隔の決まり（HudKankaku.Narabi・TonariMai。TouchLayout も読む）
 local GEKIHASU_HEIGHT = 72
 local HIKEI_WIDTH = 112
 local HIKEI_HEIGHT = 58
-local HIKEI_GAP = 6
--- 再出撃の保護の表示の大きさと、体力の枠との間（ピクセル）。変えたら ReplicatedStorage.Shared.TouchLayout の
--- HOGO_WIDTH・HOGO_HEIGHT・HOGO_GAP も直す（中にいる拠点の固定札は、保護の表示と、上へ寄せた操作の案内と台詞を避ける）
+local HIKEI_GAP = HudKankaku.Narabi
+local HIKEI_ABOVE = HudKankaku.TonariMai
+-- 再出撃の保護の表示の大きさと、体力の枠との間（ピクセル）。大きさを変えたら ReplicatedStorage.Shared.TouchLayout と
+-- GekihaEnshutsu の HOGO_WIDTH・HOGO_HEIGHT も直す（中にいる拠点の固定札と撃破の飾りは、保護の表示と、上へ寄せた操作の
+-- 案内と台詞を避ける）。枠との間は HUD の間隔の決まり（HudKankaku.TsumiHogo。TouchLayout と GekihaEnshutsu も読む）
 local HOGO_WIDTH = 300
 local HOGO_HEIGHT = 46
-local HOGO_GAP = 6
--- 操作の案内の、体力の枠からの間（ピクセル）と文字の大きさ（読める下限。Config.luau の SmallScreen 節の MinTextSize）。
--- 字は下限より縮めず、案内の中身（InputMap.hints。Roblox 標準のジャンプを出さない）で行を左下の枠の幅に収める
-local HINT_GAP = 8
+local HOGO_GAP = HudKankaku.TsumiHogo
+-- 操作の案内の、体力の枠からの間（HudKankaku.TsumiAnnai。TouchLayout も読む）と文字の大きさ（読める下限。Config.luau の
+-- SmallScreen 節の MinTextSize）。字は下限より縮めず、案内の中身（InputMap.hints。Roblox 標準のジャンプを出さない）で行を
+-- 左下の枠の幅に収める
+local HINT_GAP = HudKankaku.TsumiAnnai
 local HINT_SIZE = Config.SmallScreen.MinTextSize
 -- 案内が消えている間に出す「操作」の札の高さ（案内の行と同じ。ReplicatedStorage.Shared.TouchLayout の PC_HINT_HEIGHT）。
 -- 札は案内の行の範囲の左端に置き、内側は小さい札の余白（HudKankaku.FudaYoko・FudaTate）
@@ -276,7 +280,7 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 	local row = Ui.create("Frame", {
 		Name = "Hikei",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -MARGIN, 1, -(MARGIN + GEKIHASU_HEIGHT + 10)),
+		Position = UDim2.new(1, -MARGIN, 1, -(MARGIN + GEKIHASU_HEIGHT + HIKEI_ABOVE)),
 		Size = UDim2.fromOffset((HIKEI_WIDTH + HIKEI_GAP) * #InputMap.Hikei, HIKEI_HEIGHT),
 		BackgroundTransparency = 1,
 		Visible = false,

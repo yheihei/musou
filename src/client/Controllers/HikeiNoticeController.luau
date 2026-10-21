@@ -23,6 +23,7 @@ local TweenService = game:GetService("TweenService")
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
+local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local HudIsho = require(script.Parent.Parent.HudIsho)
@@ -30,12 +31,14 @@ local Ui = require(script.Parent.Parent.Ui)
 
 local HikeiNoticeController = {}
 
--- 画面の右端からの位置（ミニマップの左に余白をあける）と、知らせ1件の大きさ（ピクセル）
-local RIGHT = Ui.Minimap.Right + Ui.Minimap.Size + 12
+-- 画面の右端からの位置（ミニマップの左に、HUD の間隔の決まりの隣の部品との間 HudKankaku.TonariShirase をあける）と、
+-- 知らせ1件の大きさと、知らせどうしの間（HudKankaku.Narabi）（ピクセル）。ReplicatedStorage.Shared.TouchLayout の
+-- NOTICE_RIGHT・NOTICE_ITEM_HEIGHT も同じ間隔を読む（知らせの幅と高さを変えたら TouchLayout も直す）
+local RIGHT = Ui.Minimap.Right + Ui.Minimap.Size + HudKankaku.TonariShirase
 local WIDTH = 320
 local HEIGHT = 56
 local STRIPE = 6
-local GAP = 6
+local GAP = HudKankaku.Narabi
 local MAX_NOTICES = 4
 -- 消えるまでの時間（秒）
 local FADE_TIME = 0.3

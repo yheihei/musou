@@ -143,11 +143,12 @@ local WORLD_MARK_SIZE = 30
 -- 見ている味方部隊の詳細の大きさと、ミニマップとの間、内側の上下と左右の余白、1行の高さ、札の幅（ピクセル）。詳細の行の数は、
 -- 2行目を出していれば4行（枠の高さ 76。PC とタッチの配置で同じ）、出さなければ3行（60）。
 -- 左右の余白は HUD の間隔の決まりの幅の狭い枠の値（HudKankaku.SemaiWakuYoko。#182 の HUD 監査の 16）。上下は枠の高さを
--- 変えないよう 6 のまま。大きさとミニマップとの間と上下の余白を変えたら ReplicatedStorage.Shared.TouchLayout の
--- SHOSAI_WIDTH・SHOSAI_HEIGHT・SHOSAI_GAP も直す（TouchLayout は4行の高さで置き場所を決める）
+-- 変えないよう 6 のまま。ミニマップとの間は HUD の間隔の決まりの隣の部品との間（HudKankaku.TonariShosai。
+-- ReplicatedStorage.Shared.TouchLayout の SHOSAI_GAP も読む）。大きさと上下の余白を変えたら TouchLayout の
+-- SHOSAI_WIDTH・SHOSAI_HEIGHT も直す（TouchLayout は4行の高さで置き場所を決める）
 local SHOSAI_WIDTH = Ui.Minimap.Size
 local SHOSAI_ROWS = 4
-local SHOSAI_GAP = 6
+local SHOSAI_GAP = HudKankaku.TonariShosai
 local SHOSAI_TATE = 6
 local SHOSAI_YOKO = HudKankaku.SemaiWakuYoko
 local SHOSAI_ROW = 16

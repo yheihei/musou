@@ -21,6 +21,7 @@
 
 local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
+local HudKankaku = require("./HudKankaku")
 local TouchLayout = require("./TouchLayout")
 
 export type Params = Config.GekihaEnshutsuSection
@@ -139,19 +140,20 @@ local FUSHIME_TEXT_MIN = GekihaEnshutsu.FUSHIME_TEXT_SIZES[1]
 -- 大見出しと札を縮めて試す倍率（大きい順）
 local FUSHIME_SCALES = { 1, 0.85, 0.7 }
 local RENZOKU_SCALES = { 1, 0.85 }
--- PC での、ほかの部品との間（ピクセル）
-local PC_GAP = 8
+-- PC での、ほかの部品との間（ピクセル。HUD の間隔の決まりの撃破の飾りとほかの部品の間）
+local PC_GAP = HudKankaku.TonariKazari
 -- PC で大見出しを上へずらしてよい上端（画面の高さの割合）。右の帯と、撃破の左
 local PC_MIGI_TOP = 0.4
 local PC_HIDARI_TOP = 0.5
 -- タッチの配置で、右の列の大見出しを上へずらしてよい上端（画面の高さの割合）
 local TOUCH_MIGI_TOP = 0.25
--- PC の画面の端と右下の撃破の表示の余白（HUDController の MARGIN。TouchLayout の SCREEN_MARGIN と同じ値）
-local SCREEN_MARGIN = 24
--- 再出撃の保護の表示（左下の枠の上に間をあけて出す）。HUDController の HOGO_WIDTH・HOGO_HEIGHT・HOGO_GAP と同じ値
+-- PC の画面の端と右下の撃破の表示の余白（HUD の間隔の決まり。HUDController の MARGIN・TouchLayout の SCREEN_MARGIN も読む）
+local SCREEN_MARGIN = HudKankaku.Hashi
+-- 再出撃の保護の表示（左下の枠の上に間をあけて出す）。大きさは HUDController の HOGO_WIDTH・HOGO_HEIGHT と同じ値で、
+-- 枠との間は HUD の間隔の決まり（HUDController の HOGO_GAP と同じ値）
 local HOGO_WIDTH = 300
 local HOGO_HEIGHT = 46
-local HOGO_GAP = 6
+local HOGO_GAP = HudKankaku.TsumiHogo
 -- ちょうど間をあけて並ぶ部品どうしを、計算の誤差で重なるとみなさないための許し（ピクセル）
 local GAP_TOLERANCE = 1e-6
 

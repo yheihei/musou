@@ -43,6 +43,7 @@
 
 local Config = require("./Config")
 local Hikei = require("./Hikei")
+local HudKankaku = require("./HudKankaku")
 local SmallScreen = require("./SmallScreen")
 
 export type Rect = {
@@ -99,8 +100,9 @@ export type Layout = {
 
 local TouchLayout = {}
 
--- ほかの戦闘の画面の部品の位置と大きさ（設計の大きさのピクセル）。各コントローラーの定数と同じ値にする（変えたらここも直す）
-local SCREEN_MARGIN = 24 -- HUDController・SerifuController の MARGIN と、Ui.Minimap の Right
+-- ほかの戦闘の画面の部品の位置と大きさ（設計の大きさのピクセル）。大きさは各コントローラーの定数と同じ値にする（変えたら
+-- ここも直す）。部品と部品の間と画面の端からの余白は、コントローラーと同じ HUD の間隔の決まり（HudKankaku.luau）を読む
+local SCREEN_MARGIN = HudKankaku.Hashi -- 画面の端（HUDController・SerifuController の MARGIN と、Ui.Minimap の Right）
 local STATUS_WIDTH = 460 -- HUDController の PANEL_WIDTH（左下の体力と奥義ゲージの枠）
 local STATUS_HEIGHT = 84 -- HUDController の PANEL_HEIGHT
 local GEKIHASU_WIDTH = 240 -- HUDController の撃破数の枠
@@ -110,9 +112,11 @@ local BATTLE_STATUS_WIDTH = 560 -- BattleStatus.PANEL_WIDTH（BattleStatusContro
 local BATTLE_STATUS_HEIGHT = 68 -- BattleStatus.PANEL_HEIGHT（BattleStatusController の枠の高さ）
 local MINIMAP_TOP = 84 -- Ui.Minimap の Top
 local MINIMAP_SIZE = 200 -- Ui.Minimap の Size
-local NOTICE_RIGHT = 236 -- HikeiNoticeController の RIGHT（ミニマップの左）
+-- HikeiNoticeController の RIGHT（画面の右端から知らせの右端まで。ミニマップの左に、ミニマップとの間をあける）
+local NOTICE_RIGHT = SCREEN_MARGIN + MINIMAP_SIZE + HudKankaku.TonariShirase
 local NOTICE_WIDTH = 320 -- HikeiNoticeController の WIDTH（知らせ1件の幅の上限）
-local NOTICE_ITEM_HEIGHT = 56 + 6 -- HikeiNoticeController の HEIGHT + GAP（知らせ1件。積む数は HikeiNoticeMax）
+-- HikeiNoticeController の HEIGHT + 知らせどうしの間（知らせ1件。積む数は HikeiNoticeMax）
+local NOTICE_ITEM_HEIGHT = 56 + HudKankaku.Narabi
 local NOTICE_TEXT_MIN = 14 -- HikeiNoticeController の知らせの一番小さい文字（Detail の Ui.TextSize.Small）
 local SERIFU_BOTTOM = 148 -- SerifuController の BOTTOM（既定の位置の、画面の下端から枠の下端まで）
 local SERIFU_WIDTH = 360 -- SerifuController の TOUCH_WIDTH（タッチの配置での枠の幅）
@@ -123,7 +127,8 @@ local SERIFU_SHRINK_STEPS = 8
 local SHOSAI_WIDTH = 200 -- MinimapController の SHOSAI_WIDTH（見ている味方部隊の詳細の幅。ミニマップの一辺と同じ）
 local SHOSAI_HEIGHT = 76 -- MinimapController の詳細の4行の高さ（PC とタッチの配置で同じ。2行目を出さない間も4行で置く）
 local SHOSAI_TEXT_MIN = 14 -- MinimapController の詳細の一番小さい文字（Ui.TextSize.Small）
-local SHOSAI_GAP = 6 -- MinimapController の SHOSAI_GAP（PC でのミニマップと詳細の間。ほかの部品ともこの幅をあける）
+-- PC でのミニマップと詳細の間（MinimapController の SHOSAI_GAP と同じ値。ほかの部品ともこの幅をあける）
+local SHOSAI_GAP = HudKankaku.TonariShosai
 local KOTEI_FUDA_WIDTH = 200 -- LabelSentakuController の KOTEI_WIDTH（中にいる拠点の固定札の幅）
 local KOTEI_FUDA_HEIGHT = 50 -- LabelSentakuController の KOTEI_HEIGHT（固定札の高さ。2行）
 local KOTEI_FUDA_TEXT_MIN = 14 -- 固定札の一番小さい文字（2行目の Ui.TextSize.Small。省スペース版も同じ）
@@ -132,18 +137,18 @@ local KOTEI_COMPACT_WIDTH = 132
 local KOTEI_COMPACT_HEIGHT = 38
 local HOGO_WIDTH = 300 -- HUDController の HOGO_WIDTH（再出撃の保護の表示。左下の枠の上に出す）
 local HOGO_HEIGHT = 46 -- HUDController の HOGO_HEIGHT
-local HOGO_GAP = 6 -- HUDController の HOGO_GAP（左下の枠と保護の表示の間）
+local HOGO_GAP = HudKankaku.TsumiHogo -- 左下の枠と保護の表示の間（HUDController の HOGO_GAP と同じ値）
 -- HUDController が再出撃の保護の間に、左下の操作の案内と台詞を上へ寄せる高さ（HOGO_HEIGHT + HOGO_GAP。Ui.hudLift の値）
 local HUD_LIFT = HOGO_HEIGHT + HOGO_GAP
 -- タッチの配置でない画面（PC）だけの部品の位置と大きさ（ピクセル）。各コントローラーの定数と同じ値にする（変えたらここも直す）
 -- HUDController の操作の案内（Hint）の幅と高さ。案内が消えている間に出す「操作」の札（SosaFuda）も、この範囲の左端に置く
 local PC_HINT_WIDTH = 820
 local PC_HINT_HEIGHT = 20
-local PC_HINT_GAP = 8 -- HUDController の HINT_GAP（左下の枠と操作の案内の間）
+local PC_HINT_GAP = HudKankaku.TsumiAnnai -- 左下の枠と操作の案内の間（HUDController の HINT_GAP と同じ値）
 local PC_HIKEI_WIDTH = 112 -- HUDController の HIKEI_WIDTH（右下の撃破数の上に、右寄せで並べる秘計の枚）
 local PC_HIKEI_HEIGHT = 58 -- HUDController の HIKEI_HEIGHT
-local PC_HIKEI_GAP = 6 -- HUDController の HIKEI_GAP
-local PC_HIKEI_ABOVE = 10 -- HUDController の、撃破数の枠と秘計の枚の並びの間
+local PC_HIKEI_GAP = HudKankaku.Narabi -- 秘計の枚どうしの間（HUDController の HIKEI_GAP と同じ値）
+local PC_HIKEI_ABOVE = HudKankaku.TonariMai -- 撃破数の枠と秘計の枚の並びの間（HUDController の HIKEI_ABOVE と同じ値）
 local PC_SERIFU_WIDTH = 440 -- SerifuController の WIDTH（PC の台詞の枠）
 local PC_SERIFU_HEIGHT = 96 -- SerifuController の HEIGHT
 local PC_NOTICE_MAX = 4 -- HikeiNoticeController の MAX_NOTICES（PC で積む秘計の知らせの数）

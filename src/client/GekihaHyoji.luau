@@ -47,9 +47,10 @@ local GekihaHyoji = {}
 local player = Players.LocalPlayer
 local params = Config.GekihaEnshutsu
 
--- 画面の端からの余白と、撃破の表示の枠（設計の大きさのピクセル）。ReplicatedStorage.Shared.TouchLayout の
--- SCREEN_MARGIN・GEKIHASU_WIDTH・GEKIHASU_HEIGHT と同じ値にする（変えたら TouchLayout も直す）
-local MARGIN = 24
+-- 画面の端からの余白（HUD の間隔の決まりの HudKankaku.Hashi。ReplicatedStorage.Shared.TouchLayout の SCREEN_MARGIN も読む）と、
+-- 撃破の表示の枠（設計の大きさのピクセル）。枠は TouchLayout の GEKIHASU_WIDTH・GEKIHASU_HEIGHT と同じ値にする（変えたら
+-- TouchLayout も直す）
+local MARGIN = HudKankaku.Hashi
 local WIDTH = 240
 local HEIGHT = 72
 -- 数字の文字の大きさ（平常時）と、桁が多くて枠に入らないときに縮める下限（タッチの一番小さい倍率 0.375 でも 12 ピクセル）。
@@ -119,8 +120,9 @@ local RENZOKU_PADDING = 10
 local RENZOKU_OBI_TRANSPARENCY = 0.3
 local RENZOKU_FADE = 0.4
 local RENZOKU_POP = 1.18
--- 再出撃の保護の間に、左下の操作の案内と台詞を上へ寄せる高さ（HUDController の HOGO_HEIGHT + HOGO_GAP。Ui.hudLift の値）
-local HUD_LIFT = 52
+-- 再出撃の保護の間に、左下の操作の案内と台詞を上へ寄せる高さ（HUDController の HOGO_HEIGHT 46 と、左下の枠と保護の表示の
+-- 間 HudKankaku.TsumiHogo の和。Ui.hudLift の値）
+local HUD_LIFT = 46 + HudKankaku.TsumiHogo
 -- 連続撃破が途切れる時刻から、途切れたかを確かめるまでに足す秒数
 local EXPIRE_SLACK = 0.02
 

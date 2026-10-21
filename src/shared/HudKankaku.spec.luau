@@ -1,5 +1,8 @@
 --!strict
+local Config = require("./Config")
+local GekihaEnshutsu = require("./GekihaEnshutsu")
 local HudKankaku = require("./HudKankaku")
+local TouchLayout = require("./TouchLayout")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -80,5 +83,245 @@ test(
 				error(`MinimapController.luau に「{line}」が無い`)
 			end
 		end
+	end
+)
+
+-- 部品と部品の間と画面の端からの余白（#182 の PM判断 10/21 11:50）。散らばっていた今の値を役割ごとの名前に移した。
+-- 一律 12 にはそろえない。そろえるときは、狭い画面の実描画を見てから、この表と下の配置の検査を一緒に直す
+local KANKAKU_IMA = {
+	Hashi = 24,
+	TsumiHogo = 6,
+	TsumiAnnai = 8,
+	Narabi = 6,
+	TonariMai = 10,
+	TonariShosai = 6,
+	TonariShirase = 12,
+	TonariKazari = 8,
+}
+
+test(
+	"部品と部品の間と画面の端からの余白は、役割ごとの名前に今の値のまま置く（一律 12 にそろえない）",
+	function()
+		for name, value in KANKAKU_IMA do
+			local actual = (HudKankaku :: any)[name]
+			if actual ~= value then
+				error(`{name} が {actual}（今の値は {value}）`)
+			end
+		end
+		-- タッチの配置の画面の端は Config.luau の TouchControls 節に置いたまま、HUD と同じ値
+		expect(Config.TouchControls.Margin).toBe(HudKankaku.Hashi)
+	end
+)
+
+-- 間隔を読むファイルごとに、あるはずの行（has）と、写しの数の行（old。まとめる前の書き方）
+local YOMU_FILES: { { path: string, has: { string }, old: { string } } } = {
+	{
+		path = "src/client/Controllers/HUDController.luau",
+		has = {
+			"local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)",
+			"local MARGIN = HudKankaku.Hashi",
+			"local HIKEI_GAP = HudKankaku.Narabi",
+			"local HIKEI_ABOVE = HudKankaku.TonariMai",
+			"local HOGO_GAP = HudKankaku.TsumiHogo",
+			"local HINT_GAP = HudKankaku.TsumiAnnai",
+			"-(MARGIN + GEKIHASU_HEIGHT + HIKEI_ABOVE)",
+		},
+		old = {
+			"local MARGIN = 24",
+			"local HIKEI_GAP = 6",
+			"local HOGO_GAP = 6",
+			"local HINT_GAP = 8",
+			"GEKIHASU_HEIGHT + 10",
+		},
+	},
+	{
+		path = "src/shared/TouchLayout.luau",
+		has = {
+			'local HudKankaku = require("./HudKankaku")',
+			"local SCREEN_MARGIN = HudKankaku.Hashi",
+			"local NOTICE_RIGHT = SCREEN_MARGIN + MINIMAP_SIZE + HudKankaku.TonariShirase",
+			"local NOTICE_ITEM_HEIGHT = 56 + HudKankaku.Narabi",
+			"local SHOSAI_GAP = HudKankaku.TonariShosai",
+			"local HOGO_GAP = HudKankaku.TsumiHogo",
+			"local PC_HINT_GAP = HudKankaku.TsumiAnnai",
+			"local PC_HIKEI_GAP = HudKankaku.Narabi",
+			"local PC_HIKEI_ABOVE = HudKankaku.TonariMai",
+		},
+		old = {
+			"local SCREEN_MARGIN = 24",
+			"local NOTICE_RIGHT = 236",
+			"56 + 6",
+			"local SHOSAI_GAP = 6",
+			"local HOGO_GAP = 6",
+			"local PC_HINT_GAP = 8",
+			"local PC_HIKEI_GAP = 6",
+			"local PC_HIKEI_ABOVE = 10",
+		},
+	},
+	{
+		path = "src/shared/GekihaEnshutsu.luau",
+		has = {
+			'local HudKankaku = require("./HudKankaku")',
+			"local PC_GAP = HudKankaku.TonariKazari",
+			"local SCREEN_MARGIN = HudKankaku.Hashi",
+			"local HOGO_GAP = HudKankaku.TsumiHogo",
+		},
+		old = { "local PC_GAP = 8", "local SCREEN_MARGIN = 24", "local HOGO_GAP = 6" },
+	},
+	{
+		path = "src/client/GekihaHyoji.luau",
+		has = { "local MARGIN = HudKankaku.Hashi", "local HUD_LIFT = 46 + HudKankaku.TsumiHogo" },
+		old = { "local MARGIN = 24", "local HUD_LIFT = 52" },
+	},
+	{
+		path = "src/client/Controllers/SerifuController.luau",
+		has = { "local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)", "local MARGIN = HudKankaku.Hashi" },
+		old = { "local MARGIN = 24" },
+	},
+	{
+		path = "src/client/Controllers/MinimapController.luau",
+		has = { "local SHOSAI_GAP = HudKankaku.TonariShosai" },
+		old = { "local SHOSAI_GAP = 6" },
+	},
+	{
+		path = "src/client/Controllers/HikeiNoticeController.luau",
+		has = {
+			"local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)",
+			"local RIGHT = Ui.Minimap.Right + Ui.Minimap.Size + HudKankaku.TonariShirase",
+			"local GAP = HudKankaku.Narabi",
+		},
+		old = { "Ui.Minimap.Size + 12", "local GAP = 6" },
+	},
+	{
+		path = "src/client/Ui.luau",
+		has = { "local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)", "Right = HudKankaku.Hashi," },
+		old = { "Right = 24," },
+	},
+}
+
+test(
+	"HUD の部品と TouchLayout・GekihaEnshutsu は、部品と部品の間と画面の端からの余白を HUD の間隔の決まりから読み、写しの数を持たない",
+	function()
+		for _, file in YOMU_FILES do
+			local source = testkit.readFile(file.path) :: string
+			if source == nil then
+				error(`{file.path} を読めない`)
+			end
+			for _, line in file.has do
+				if not string.find(source, line, 1, true) then
+					error(`{file.path} に「{line}」が無い`)
+				end
+			end
+			for _, line in file.old do
+				if string.find(source, line, 1, true) then
+					error(`{file.path} に写しの数の「{line}」が残る`)
+				end
+			end
+		end
+	end
+)
+
+local function expectRect(name: string, actual: TouchLayout.Rect?, expected: { number })
+	if actual == nil then
+		error(`{name} が無い`)
+	end
+	local r = actual :: TouchLayout.Rect
+	for index, key in { "x", "y", "width", "height" } do
+		local value = (r :: any)[key]
+		if math.abs(value - expected[index]) > 1e-5 then
+			error(`{name} の {key} が {value}（今の値は {expected[index]}）`)
+		end
+	end
+end
+
+local function hasRect(list: { TouchLayout.Rect }, expected: { number }): boolean
+	for _, r in list do
+		if
+			math.abs(r.x - expected[1]) <= 1e-5
+			and math.abs(r.y - expected[2]) <= 1e-5
+			and math.abs(r.width - expected[3]) <= 1e-5
+			and math.abs(r.height - expected[4]) <= 1e-5
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- 代表の窓と端末の配置（x, y, 幅, 高さ）。HUD の間隔の決まりに移す前（ff42b35）の配置の計算と同じ値。
+-- Studio の窓（ViewportSize 1179x819）の安全な範囲は 1179x761（上のバーの 58 を除く）
+test(
+	"部品と部品の間と画面の端からの余白で決まる PC の配置は、Studio の窓で今の値のまま",
+	function()
+		local width, height = 1179, 761
+		local screens = TouchLayout.pcScreensOf(width, height, 3)
+		expectRect("左下の体力の枠", screens.Status, { 24, 653, 460, 84 })
+		expectRect("操作の案内", screens.Hint, { 24, 625, 820, 20 })
+		expectRect("台詞", screens.Serifu, { 24, 517, 440, 96 })
+		expectRect("撃破の表示", screens.Gekihasu, { 915, 665, 240, 72 })
+		expectRect("秘計の枚の並び", screens.Hikei, { 807, 597, 348, 58 })
+		expectRect("ミニマップ", screens.Minimap, { 955, 84, 200, 200 })
+		expectRect("秘計の知らせの並び", screens.HikeiNotice, { 623, 84, 320, 248 })
+		expectRect("見ている部隊の詳細", TouchLayout.pcButaiShosaiOf(width, height, 3), { 955, 290, 200, 76 })
+		local card, basho = TouchLayout.pcKoteiFudaOf(width, height, 3)
+		expectRect("中にいる拠点の固定札", card, { 309.5, 82, 200, 50 })
+		expect(basho).toBe("BelowStatusLeft")
+		-- 再出撃の保護の間（52 上へ寄せる）の、保護の表示と、上へ寄せた操作の案内と台詞
+		local obstacles = GekihaEnshutsu.pcObstaclesOf(width, height, 3, 52)
+		for _, expected in { { 24, 601, 300, 46 }, { 24, 573, 820, 20 }, { 24, 465, 440, 96 } } do
+			if not hasRect(obstacles, expected) then
+				error(
+					`撃破の飾りが避ける部品に ({expected[1]}, {expected[2]}) の {expected[3]}x{expected[4]} が無い`
+				)
+			end
+		end
+		local pcBasho = GekihaEnshutsu.pcBashoOf(width, height, 3, 0)
+		expectRect("節目の大見出し", pcBasho.fushime, { 835, 509, 320, 80 })
+		expectRect("連続撃破の札", pcBasho.renzoku, { 739, 709, 168, 28 })
+	end
+)
+
+test(
+	"部品と部品の間と画面の端からの余白で決まるタッチの配置は、Studio の窓と iPhone SE で今の値のまま",
+	function()
+		local layout = TouchLayout.compute(1179, 761)
+		expect(layout.scale).toBe(1)
+		expectRect("通常攻撃", layout.attack, { 857, 551, 140, 140 })
+		expectRect("チャージ攻撃", layout.chargeKogeki, { 735, 566, 110, 110 })
+		expectRect("ガード", layout.guard, { 1061, 445, 94, 94 })
+		expectRect("奥義", layout.ougi, { 955, 445, 94, 94 })
+		expectRect("秘計の枚 1", layout.hikei[1], { 24, 92, 140, 96 })
+		expectRect("秘計の枚 2", layout.hikei[2], { 176, 92, 140, 96 })
+		expectRect("秘計の枚 3", layout.hikei[3], { 328, 92, 140, 96 })
+		expectRect("台詞", layout.serifu, { 24, 505, 360, 108 })
+		expectRect("秘計の知らせの並び", layout.hikeiNotice, { 623, 84, 320, 62 })
+		expectRect("見ている部隊の詳細", layout.butaiShosai, { 743, 158, 200, 76 })
+		expectRect("中にいる拠点の固定札", layout.koteiFuda, { 955, 8, 200, 50 })
+		expect(layout.koteiFudaBasho).toBe("TopRight")
+
+		local se = TouchLayout.compute(667, 317)
+		expect(se.scale).toBeNear(0.495312, 1e-5)
+		expectRect("iPhone SE の通常攻撃", se.attack, { 1002.826498, 458.29653, 140, 140 })
+		expectRect("iPhone SE のチャージ攻撃", se.chargeKogeki, { 880.826498, 473.29653, 110, 110 })
+		expectRect("iPhone SE のガード", se.guard, { 1228.624606, 352.29653, 94, 94 })
+		expectRect("iPhone SE の奥義", se.ougi, { 1122.624606, 352.29653, 94, 94 })
+		expectRect("iPhone SE の秘計の枚 1", se.hikei[1], { 24, 92, 140, 96 })
+		expectRect("iPhone SE の台詞", se.serifu, { 24, 290.728464, 670.90512, 201.271536 })
+		expectRect(
+			"iPhone SE の秘計の知らせの並び",
+			se.hikeiNotice,
+			{ 556.861649, 84, 553.762956, 107.291573 }
+		)
+		expectRect(
+			"iPhone SE の見ている部隊の詳細",
+			se.butaiShosai,
+			{ 764.522758, 203.291573, 346.101848, 131.518702 }
+		)
+		expectRect(
+			"iPhone SE の中にいる拠点の固定札",
+			se.koteiFuda,
+			{ 706.90512, 346.810275, 346.101848, 86.525462 }
+		)
+		expect(se.koteiFudaBasho).toBe("FreeSpace")
 	end
 )
