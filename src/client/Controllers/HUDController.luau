@@ -8,6 +8,9 @@
 --   2行目に奥義ゲージの細いゲージとストックの本数（上限の数だけ丸を並べる）。枠の内側の余白と項目の間は HUD の間隔の決まり
 --   （ReplicatedStorage.Shared.HudKankaku。左右は同じ WakuYoko）で、体力の数とストックの右端を枠の右の余白でそろえ、
 --   2行とも枠の中に収める（#178）。見出し（体力・奥義）は小さい金属の色の字にして、ゲージと体力の数より弱く出す
+-- - 使えるストックの丸と満タンの奥義ゲージは金、空の丸は塗らずに弱い金属の色の縁だけにし、体力が危ないときの赤と分ける
+--   （#182・#178 の PM判断 10/21 09:50。判断は ReplicatedStorage.Shared.OugiHyoji、色は HudIsho.jotaiIroOf）。
+--   ためている途中のゲージは橙
 -- - 再出撃の保護の間は、体力の枠の上に「再出撃保護中」と残りの秒数、外れる条件（攻撃・奥義・秘計を使うと解除）を出す（#117）。
 --   残りはキャラクターの Attribute の HogoUntil（ReplicatedStorage.Shared.Saishutsugeki.HOGO_ATTRIBUTE）とサーバーの時刻で数え、
 --   時間切れ・攻撃・奥義・秘計（サーバーが Attribute を消す）・倒れたとき・戦闘のフェーズの外で消す。出す間は操作の案内を上へ寄せ、
@@ -37,6 +40,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
+local OugiHyoji = require(ReplicatedStorage.Shared.OugiHyoji)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
@@ -78,9 +82,10 @@ local GAUGE_HEIGHT = 12
 local PANEL_TRANSPARENCY = 0.3
 -- 体力の割合がこれ以下なら体力のゲージを赤くする
 local LOW_HEALTH = 0.3
--- ストックの丸の大きさと間隔。丸は右の余白の内に、右端をそろえて並べる
+-- ストックの丸の大きさと間隔と縁の太さ。丸は右の余白の内に、右端をそろえて並べる
 local PIP_SIZE = 18
 local PIP_GAP = 6
+local PIP_STROKE = 1
 -- 撃破数の枠の高さ（GekihaHyoji の枠。TouchLayout の GEKIHASU_HEIGHT と同じ値）と、秘計の枚の大きさと間隔
 local GEKIHASU_HEIGHT = 72
 local HIKEI_WIDTH = 112
@@ -167,11 +172,17 @@ local HIKEI_FUCHI_TRANSPARENCY = 0.25
 local HIKEI_USED_FUCHI_TRANSPARENCY = 0.7
 local HIKEI_SEN_ROTATION = -14
 
+-- ストックの丸1つと、その縁
+type Pip = {
+	frame: Frame,
+	fuchi: UIStroke,
+}
+
 type Gui = {
 	healthFill: Frame,
 	healthText: TextLabel,
 	gaugeFill: Frame,
-	pips: { Frame },
+	pips: { Pip },
 	hint: TextLabel,
 	hikeiRow: Frame,
 	hikeiSlots: { HikeiSlot },
@@ -264,7 +275,7 @@ local function buildGui(): Gui
 		Text = "0",
 	})
 
-	local pips: { Frame } = {}
+	local pips: { Pip } = {}
 	local pipChildren: { Instance } = {
 		Ui.create("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
@@ -274,18 +285,22 @@ local function buildGui(): Gui
 			VerticalAlignment = Enum.VerticalAlignment.Center,
 		}),
 	}
+	-- 丸は空（使えない）の見た目で作る。塗り分けは refreshOugi
+	local kara = HudIsho.jotaiIroOf(false)
 	for index = 1, Config.Ougi.MaxStock do
+		local fuchi = Ui.create("UIStroke", { Name = "Fuchi", Color = kara.fuchi, Thickness = PIP_STROKE })
 		local pip = Ui.create("Frame", {
 			Name = `Stock{index}`,
 			LayoutOrder = index,
 			Size = UDim2.fromOffset(PIP_SIZE, PIP_SIZE),
-			BackgroundColor3 = Ui.Color.Disabled,
+			BackgroundColor3 = kara.nuri,
+			BackgroundTransparency = kara.nuriTransparency,
 			BorderSizePixel = 0,
 		}, {
 			Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
-			Ui.create("UIStroke", { Color = Ui.Color.Accent, Thickness = 1 }),
+			fuchi,
 		})
-		table.insert(pips, pip :: Frame)
+		table.insert(pips, { frame = pip :: Frame, fuchi = fuchi :: UIStroke })
 		table.insert(pipChildren, pip)
 	end
 	-- ストックの丸は右寄せに並べ、右端を体力の数と同じ右の余白にそろえる（右端の丸が枠に触れない）
@@ -450,16 +465,19 @@ function HUDController.start()
 	local gui = buildGui()
 	task.spawn(disableCoreHealth)
 
-	-- ゲージは次の1本までの量を出す。本数が上限なら満タンで出す
+	-- ゲージは次の1本までの量を出す。本数が上限なら満タンで、使えるものと同じ金で出す（ためている途中は橙）。
+	-- ストックの丸は使える本数だけ金で塗り、空の丸は弱い金属の色の縁だけにする（体力の危険の赤と分ける）
 	local function refreshOugi()
-		local stock = player:GetAttribute("OugiStock") :: number? or 0
-		local amount = player:GetAttribute("OugiGauge") :: number? or 0
-		local full = stock >= Config.Ougi.MaxStock
-		local ratio = if full then 1 else math.clamp(amount / Config.Ougi.PerStock, 0, 1)
-		TweenService:Create(gui.gaugeFill, TWEEN, { Size = UDim2.fromScale(ratio, 1) }):Play()
-		gui.gaugeFill.BackgroundColor3 = if full then Ui.Color.GaugeFull else Ui.Color.Gauge
+		local hyoji = OugiHyoji.of(player:GetAttribute("OugiStock"), player:GetAttribute("OugiGauge"))
+		TweenService:Create(gui.gaugeFill, TWEEN, { Size = UDim2.fromScale(hyoji.ratio, 1) }):Play()
+		gui.gaugeFill.BackgroundColor3 = if hyoji.gauge == "Manten"
+			then HudIsho.jotaiIroOf(true).nuri
+			else Ui.Color.Gauge
 		for index, pip in gui.pips do
-			pip.BackgroundColor3 = if index <= stock then Ui.Color.GaugeFull else Ui.Color.Disabled
+			local iro = HudIsho.jotaiIroOf(hyoji.maru[index] == "Tsukaeru")
+			pip.frame.BackgroundColor3 = iro.nuri
+			pip.frame.BackgroundTransparency = iro.nuriTransparency
+			pip.fuchi.Color = iro.fuchi
 		end
 	end
 

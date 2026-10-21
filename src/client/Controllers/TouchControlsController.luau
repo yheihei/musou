@@ -15,7 +15,9 @@
 -- - ボタンは押した瞬間に送る。通常攻撃とガードは、押した指を離すまで続く（指がボタンの外へずれても続ける）。
 --   ボタンを隠したら、押している指は離したことにする
 -- - ガード中にサムスティックを倒すと緊急回避になる（InputController が Humanoid.MoveDirection から判定する。PC と同じ処理）
--- - 奥義のボタンにストックの本数を出し、0 本なら暗くする。秘計の枚は HUD と同じく名前を出し、使用済みの枚は暗くして
+-- - 奥義のボタンにストックの本数を出し、0 本なら暗くする。本数の札は、本数があれば HUD のストックの丸と同じ金、0 本なら
+--   弱い金属の色にし、体力が危ないときの赤と分ける（#182・#178 の PM判断 10/21 09:50。判断は ReplicatedStorage.Shared.OugiHyoji、
+--   色は HudIsho.jotaiIroOf）。秘計の枚は HUD と同じく名前を出し、使用済みの枚は暗くして
 --   「使用済み」を出す。持ち込みの無い枚は出さない。暗いボタンも押せば送る（使えるかはサーバーが決める）
 -- - 画面は横向きに固定する（PlayerGui.ScreenOrientation）
 -- - テストプレイでの確認用に、ボタンは PlayerGui.TouchControls の Attack・ChargeKogeki・Guard・Ougi・Hikei1〜3（TextButton）で、
@@ -27,8 +29,10 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local OugiHyoji = require(ReplicatedStorage.Shared.OugiHyoji)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
+local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -47,8 +51,9 @@ local DIM_TRANSPARENCY = 0.65
 -- 縁の太さ。押していないときと押している間
 local IDLE_STROKE = 2
 local PRESSED_STROKE = 4
--- 奥義のストックの本数の札の一辺（設計の大きさのピクセル）
+-- 奥義のストックの本数の札の一辺と縁の太さ（設計の大きさのピクセル）
 local STOCK_BADGE = 34
+local STOCK_BADGE_STROKE = 1.5
 
 -- ボタン1つ
 type View = {
@@ -78,6 +83,7 @@ local chargeKogeki: View
 local guard: View
 local ougi: View
 local ougiStock: TextLabel
+local ougiStockFuchi: UIStroke
 local hikeiCards: { HikeiCard } = {}
 -- 収まらないと警告した画面の大きさ。同じ大きさで何度も警告しない
 local warnedSize: Vector2? = nil
@@ -203,21 +209,29 @@ local function buildGui()
 		InputController.releaseGuard(SOURCE)
 	end)
 	ougi = newView("Ougi", "奥義", Ui.TextSize.Large, true, InputController.ougi)
-	-- 奥義のストックの本数の札。右上の角に重ねる
+	-- 奥義のストックの本数の札。右上の角に重ねる。塗り分けは refreshOugi（作るときは 0 本の見た目）
+	local kara = HudIsho.jotaiIroOf(false)
 	ougiStock = Ui.text({
 		Name = "Stock",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 4, 0, -4),
 		Size = UDim2.fromOffset(STOCK_BADGE, STOCK_BADGE),
-		BackgroundTransparency = 0,
-		BackgroundColor3 = Ui.Color.GaugeFull,
+		BackgroundTransparency = kara.nuriTransparency,
+		BackgroundColor3 = kara.nuri,
 		Font = Ui.Font.Heavy,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		TextStrokeTransparency = 0.5,
+		TextColor3 = kara.moji,
 		Text = "0",
 		Parent = ougi.button,
 	})
 	Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = ougiStock })
+	ougiStockFuchi = Ui.create("UIStroke", {
+		Name = "Fuchi",
+		Color = kara.fuchi,
+		Thickness = STOCK_BADGE_STROKE,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Parent = ougiStock,
+	})
 
 	for slot = 1, Hikei.MOCHIKOMI_MAX do
 		local view = newView(`Hikei{slot}`, "", Ui.TextSize.Title, false, function()
@@ -334,13 +348,16 @@ local function refresh()
 	Ui.setTouchLayout(shown, layout)
 end
 
--- 奥義のボタンにストックの本数を出し、0 本なら暗くする
+-- 奥義のボタンにストックの本数を出し、0 本なら暗くする。本数の札は、本数があれば金、0 本なら弱い金属の色にする
 local function refreshOugi()
-	local value = player:GetAttribute("OugiStock")
-	local stock = if type(value) == "number" then value else 0
-	ougiStock.Text = tostring(stock)
-	ougiStock.BackgroundColor3 = if stock > 0 then Ui.Color.GaugeFull else Ui.Color.Disabled
-	ougi.dimmed = stock <= 0
+	local hyoji = OugiHyoji.of(player:GetAttribute("OugiStock"), player:GetAttribute("OugiGauge"))
+	local iro = HudIsho.jotaiIroOf(hyoji.fuda == "Tsukaeru")
+	ougiStock.Text = tostring(hyoji.stock)
+	ougiStock.BackgroundColor3 = iro.nuri
+	ougiStock.BackgroundTransparency = iro.nuriTransparency
+	ougiStock.TextColor3 = iro.moji
+	ougiStockFuchi.Color = iro.fuchi
+	ougi.dimmed = hyoji.stock <= 0
 	refreshLook(ougi)
 end
 

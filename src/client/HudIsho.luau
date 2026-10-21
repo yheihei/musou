@@ -166,4 +166,39 @@ function HudIsho.shirase(props: { [string]: any }, children: { Instance }?): Fra
 	return Ui.create("Frame", base, list)
 end
 
+-- ここから、使えるものと空・使えないものの塗り分け（#182・#178 の PM判断 10/21 09:50。HUD の監査の 8）。
+-- 使える奥義のストックの丸・タッチの奥義のボタンの札・満タンの奥義ゲージは金の系統で塗り、空のストックの丸と 0 本の札は
+-- 塗らずに弱い金属の色の縁と数字にする（使えるかの判断は ReplicatedStorage.Shared.OugiHyoji）。体力の危険の赤
+-- （Ui.Color.HealthLow）と、ためている途中の奥義ゲージの橙（Ui.Color.Gauge）とは別の系統にする。
+-- 色だけに頼らないよう、丸は塗るか縁だけかで、札は本数の数字でも見分ける
+
+-- 弱い金属の色。空・使えないものの縁と文字
+HudIsho.NibuKinzoku = Color3.fromRGB(132, 124, 106)
+
+-- 丸と札の塗りの組。地の色と透明度、縁の色、札の数字の色
+export type JotaiIro = {
+	nuri: Color3,
+	nuriTransparency: number,
+	fuchi: Color3,
+	moji: Color3,
+}
+
+-- 使える（OugiHyoji の Tsukaeru）なら金の地に薄い金の縁と墨の数字、使えない（Tsukaenai）なら墨の薄い地に弱い金属の縁と数字
+function HudIsho.jotaiIroOf(tsukaeru: boolean): JotaiIro
+	if tsukaeru then
+		return {
+			nuri = HudIsho.Color.Kin,
+			nuriTransparency = 0,
+			fuchi = HudIsho.Color.UsuKin,
+			moji = HudIsho.Color.Sumi,
+		}
+	end
+	return {
+		nuri = HudIsho.Color.Sumi,
+		nuriTransparency = 0.45,
+		fuchi = HudIsho.NibuKinzoku,
+		moji = HudIsho.NibuKinzoku,
+	}
+end
+
 return HudIsho
