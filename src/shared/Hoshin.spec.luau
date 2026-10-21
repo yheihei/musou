@@ -3,6 +3,7 @@ local Butai = require("./Butai")
 local Haichi = require("./Haichi")
 local Heitansen = require("./Heitansen")
 local Hoshin = require("./Hoshin")
+local Kosen = require("./Kosen")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -416,15 +417,30 @@ test(
 		-- 中央（0, 0）から西（-220, 60）へ向かい、西の手前 20 スタッドにいる
 		item.position = { x = -201, z = 55 }
 		local decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
-		-- 中央を落とされて孤立したので、西（敵軍の本陣とつながりで結ばれた、つなぎ直す拠点）を攻める
+		-- 中央を落とされて攻め先（西）の後方を失った。帰り道を開く拠点のうち一番近い西（敵軍の本陣とつながりで結ばれた拠点）を
+		-- 突破する（#102 の 10/21 19:51 の PM判断の前は、孤立の再接続として攻めていた。どちらも引き返さない）
 		expect(decision).toEqual({
 			kind = "Kyoten",
 			kyoten = "Nishi",
 			next = "Nishi",
 			butai = nil,
 			position = nil,
-			riyu = "Saisetsuzoku",
+			riyu = "Toppa",
+			tettai = true,
+			semesaki = "Nishi",
 		})
+		-- 撤退しない味方軍の部隊（TettaiGun に無い軍）は、今までどおり孤立の再接続で攻める
+		setGun(kyotenList, "Chuo", "Tekigun")
+		setGun(kyotenList, "Nishi", "Tekigun")
+		local mikata = butai("Koryaku", "Mikatagun", "Chuo")
+		mikata.atKyoten = false
+		mikata.mokutekiKyoten = "Nishi"
+		mikata.position = { x = -201, z = 55 }
+		mikata.heisu = 30
+		local saisetsuzoku = Hoshin.decide(mikata, kyotenList, tsunagariList, {}, PARAMS)
+		expect(saisetsuzoku.kyoten).toBe("Nishi")
+		expect(saisetsuzoku.riyu).toBe("Saisetsuzoku")
+		expect(saisetsuzoku.tettai).toBe(nil)
 	end
 )
 
@@ -880,7 +896,7 @@ test(
 			position = nil,
 			riyu = "Toppa",
 			tettai = true,
-			honjin = "IgaHonjin",
+			semesaki = "IgaHonjin",
 		})
 		-- 本陣へ向かう途中で門前を奪い返されても、引き返して門前を突破する
 		local onTheWay = butaiIn(kyotenList, "Koryaku", "Tekigun", "Monzen", "Fumoto")
@@ -911,7 +927,7 @@ test(
 			position = nil,
 			riyu = "Tettai",
 			tettai = true,
-			honjin = "MikataHonjin",
+			semesaki = "MikataHonjin",
 		})
 	end
 )
@@ -951,7 +967,7 @@ test(
 			position = nil,
 			riyu = "KeiroNashi",
 			tettai = true,
-			honjin = "IgaHonjin",
+			semesaki = "IgaHonjin",
 		})
 		-- 落石が解けた。門前は味方軍のままなので突破する
 		for _, tsunagari in tsunagariList do
@@ -997,12 +1013,12 @@ test(
 			position = nil,
 			riyu = "Toppa",
 			tettai = true,
-			honjin = "IgaHonjin",
+			semesaki = "IgaHonjin",
 		}
 		local stuck = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
 		expect(stuck.kind).toBe("Stay")
 		expect(stuck.riyu).toBe("KeiroNashi")
-		expect(stuck.honjin).toBe("IgaHonjin")
+		expect(stuck.semesaki).toBe("IgaHonjin")
 		-- 止まった（向かう拠点が消えた）。落石が解け、門前も取り返して後方が戻った
 		item.mokutekiKyoten = nil
 		item.previous = stuck
@@ -1034,6 +1050,288 @@ test(
 		local symmetric = Hoshin.decide(item, kyotenList, tsunagariList, {}, both)
 		expect(symmetric.riyu).toBe("Toppa")
 		expect(symmetric.tettai).toBe(true)
+	end
+)
+
+-- 通常拠点を攻める間の兵站切断（#102 の PM判断 2026-10-21 19:51）
+
+-- 伊賀第1ステージの仮版のつながり a-b の塞ぎを外す
+local function unblock(tsunagariList: { Hoshin.Tsunagari }, a: string, b: string)
+	for _, item in tsunagariList do
+		if Haichi.pairKey(item.kyotenA, item.kyotenB) == Haichi.pairKey(a, b) then
+			item.blocked = nil
+		end
+	end
+end
+
+test(
+	"通常拠点攻撃中の兵站切断: 後方（川辺）がつながっていればふだんどおり門前を攻め、奪い返されたら門前を離れて帰り道を開く拠点を突破する",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 峠のふもとから川辺を落とし、川辺から門前を攻めている敵軍の部隊
+		setGun(kyotenList, "Kawabe", "Tekigun")
+		local item = butaiIn(kyotenList, "Koryaku", "Tekigun", "Monzen", "Fumoto")
+		item.prevKyoten = "Kawabe"
+		item.heisu = 30
+		expect(Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)).toEqual({
+			kind = "Kyoten",
+			kyoten = "Monzen",
+			next = nil,
+			butai = nil,
+			position = nil,
+			riyu = "Koryaku",
+		})
+		-- 中継の川辺を奪い返された。迂回路は無いので、帰り道を開く拠点（峠のふもとと隣り合う竹林と川辺）のうち、
+		-- 門前から道のりが一番近い竹林を突破する（戦力は比べない。門前の中で攻め続けない）
+		setGun(kyotenList, "Kawabe", "Mikatagun")
+		find(kyotenList, "Chikurin").shubiHeisu = 40
+		expect(Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)).toEqual({
+			kind = "Kyoten",
+			kyoten = "Chikurin",
+			next = "Chikurin",
+			butai = nil,
+			position = nil,
+			riyu = "Toppa",
+			tettai = true,
+			semesaki = "Monzen",
+		})
+	end
+)
+
+test(
+	"通常拠点攻撃中の兵站切断（迂回あり）: 隣に本陣へつながった自分の軍の拠点があれば、門前の中で攻め続けずにそこへ撤退する",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 竹林から門前を攻めていて、竹林を奪い返された。川辺は敵軍の拠点で、峠のふもとで本陣へつながる
+		setGun(kyotenList, "Kawabe", "Tekigun")
+		local item = butaiIn(kyotenList, "Koryaku", "Tekigun", "Monzen", "Fumoto")
+		item.prevKyoten = "Chikurin"
+		expect(Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)).toEqual({
+			kind = "Kyoten",
+			kyoten = "Kawabe",
+			next = "Kawabe",
+			butai = nil,
+			position = nil,
+			riyu = "Tettai",
+			tettai = true,
+			semesaki = "Monzen",
+		})
+	end
+)
+
+test(
+	"通常拠点攻撃中でも、後方がつながっていれば撤退しない（攻める先が相手の拠点なことや、ほかの道の拠点を奪われたことでは下がらない）",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Kawabe", "Tekigun")
+		-- 川辺から門前へ向かう途中（道の経由点）
+		local onTheWay = butaiIn(kyotenList, "Koryaku", "Tekigun", "Kawabe", "Fumoto")
+		onTheWay.atKyoten = false
+		onTheWay.mokutekiKyoten = "Monzen"
+		onTheWay.position = { x = 170, z = 220 }
+		local going = Hoshin.decide(onTheWay, kyotenList, tsunagariList, {}, PARAMS)
+		expect(going.kyoten).toBe("Monzen")
+		expect(going.next).toBe("Monzen")
+		expect(going.riyu).toBe("Koryaku")
+		expect(going.tettai).toBe(nil)
+		-- 別の道の川上を奪われても、後方の川辺が峠のふもとで本陣へつながっていれば、門前の中で攻め続ける
+		setGun(kyotenList, "Kawakami", "Mikatagun")
+		local inside = butaiIn(kyotenList, "Koryaku", "Tekigun", "Monzen", "Fumoto")
+		inside.prevKyoten = "Kawabe"
+		local kept = Hoshin.decide(inside, kyotenList, tsunagariList, {}, PARAMS)
+		expect(kept.kyoten).toBe("Monzen")
+		expect(kept.next).toBe(nil)
+		expect(kept.riyu).toBe("Koryaku")
+		expect(kept.tettai).toBe(nil)
+	end
+)
+
+test(
+	"通常拠点へ向かう途中で後方を失ったら、攻め先へは進まず引き返して後方を突破する。攻め先が帰り道を開く一番近い拠点なら、そのまま突破する",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 川辺から門前へ向かう途中（門前の手前 45 スタッド）で、川辺を奪い返された
+		local item = butaiIn(kyotenList, "Koryaku", "Tekigun", "Kawabe", "Fumoto")
+		item.atKyoten = false
+		item.mokutekiKyoten = "Monzen"
+		item.position = { x = 40, z = 280 }
+		expect(Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)).toEqual({
+			kind = "Kyoten",
+			kyoten = "Kawabe",
+			next = "Kawabe",
+			butai = nil,
+			position = nil,
+			riyu = "Toppa",
+			tettai = true,
+			semesaki = "Monzen",
+		})
+		-- 竹林が敵軍の拠点（本陣へつながる）なら、門前は帰り道を開く拠点で、一番近いのでそのまま突破する
+		-- （すぐ近くの行き先を捨てて引き返さない）
+		setGun(kyotenList, "Chikurin", "Tekigun")
+		local ahead = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect(ahead.kyoten).toBe("Monzen")
+		expect(ahead.next).toBe("Monzen")
+		expect(ahead.riyu).toBe("Toppa")
+		expect(ahead.semesaki).toBe("Monzen")
+	end
+)
+
+test(
+	"通常拠点攻撃中の兵站切断（帰れない）: 落石で出る道が全部塞がれたら理由（経路なし）を付けて待ち、判断ごとに判断し直す。解ければ突破し、後方が戻れば攻め続ける",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 川辺から門前を攻めていて、川辺を奪い返され、門前から竹林と川辺へ出る道を落石で塞がれた
+		local item = butaiIn(kyotenList, "Koryaku", "Tekigun", "Monzen", "Fumoto")
+		item.prevKyoten = "Kawabe"
+		block(tsunagariList, "Monzen", "Chikurin", "Tekigun")
+		block(tsunagariList, "Monzen", "Kawabe", "Tekigun")
+		local stuck = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect(stuck).toEqual({
+			kind = "Stay",
+			kyoten = nil,
+			next = nil,
+			butai = nil,
+			position = nil,
+			riyu = "KeiroNashi",
+			tettai = true,
+			semesaki = "Monzen",
+		})
+		-- 塞がれている間は、何度判断し直しても理由を付けて待つ（落石が残る長さによらない）
+		for _ = 1, 3 do
+			item.previous = stuck
+			stuck = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+			expect(stuck.riyu).toBe("KeiroNashi")
+			expect(stuck.semesaki).toBe("Monzen")
+		end
+		-- 塞ぎが解けた。川辺は味方軍のままなので、帰り道を開く竹林を突破する
+		unblock(tsunagariList, "Monzen", "Chikurin")
+		unblock(tsunagariList, "Monzen", "Kawabe")
+		item.previous = stuck
+		local reopened = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect(reopened.kyoten).toBe("Chikurin")
+		expect(reopened.riyu).toBe("Toppa")
+		-- 待っている間に川辺をほかの部隊が取り返しても、門前と川辺の間が塞がれていれば待ち続け、解けたら門前を攻め続ける
+		block(tsunagariList, "Monzen", "Chikurin", "Tekigun")
+		block(tsunagariList, "Monzen", "Kawabe", "Tekigun")
+		setGun(kyotenList, "Kawabe", "Tekigun")
+		item.previous = stuck
+		local still = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect(still.riyu).toBe("KeiroNashi")
+		unblock(tsunagariList, "Monzen", "Kawabe")
+		item.previous = still
+		local resumed = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect(resumed.kyoten).toBe("Monzen")
+		expect(resumed.riyu).toBe("Koryaku")
+		expect(resumed.tettai).toBe(nil)
+		-- 待っている間に門前を落とした（攻め先が相手の拠点でなくなった）ら、撤退をやめてふだんの判断（伊賀の本陣を攻める）へ戻る
+		setGun(kyotenList, "Monzen", "Tekigun")
+		unblock(tsunagariList, "Monzen", "Chikurin")
+		item.previous = still
+		local taken = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect(taken.kyoten).toBe("IgaHonjin")
+		expect(taken.riyu).toBe("Koryaku")
+		expect(taken.tettai).toBe(nil)
+	end
+)
+
+test(
+	"通常拠点からの突破の途中は、兵が減っても、近くに相手の部隊がいても、元の攻め先（門前）へ戻らない",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 川辺を奪い返されて門前を離れ、竹林の突破へ向かっている途中（門前の守備と、横から来た味方軍の部隊がすぐ近くにいる）
+		local item = butaiIn(kyotenList, "Koryaku", "Tekigun", "Monzen", "Fumoto")
+		item.prevKyoten = "Kawabe"
+		item.atKyoten = false
+		item.mokutekiKyoten = "Chikurin"
+		item.position = { x = -100, z = 262 }
+		item.heisu = 3
+		item.previous = {
+			kind = "Kyoten",
+			kyoten = "Chikurin",
+			next = "Chikurin",
+			butai = nil,
+			position = nil,
+			riyu = "Toppa",
+			tettai = true,
+			semesaki = "Monzen",
+		}
+		local tekiList: { Hoshin.Teki } = {
+			{ id = "ShubiMonzen", gun = "Mikatagun", position = { x = 0, z = 300 } },
+			{ id = "Mikata1", gun = "Mikatagun", position = { x = -90, z = 270 } },
+		}
+		local decision = Hoshin.decide(item, kyotenList, tsunagariList, tekiList, PARAMS)
+		expect(decision.kyoten).toBe("Chikurin")
+		expect(decision.next).toBe("Chikurin")
+		expect(decision.riyu).toBe("Toppa")
+		expect(decision.semesaki).toBe("Monzen")
+	end
+)
+
+test(
+	"撤退は TettaiGun の軍だけ（通常拠点も）。味方軍の部隊は、峠のふもとを攻める間に川辺を奪われても、竹林がつながっていれば攻め続ける",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 味方軍が川辺から峠のふもとを攻めていて、川辺を奪い返された（竹林は味方軍で本陣へつながる）
+		setGun(kyotenList, "Kawabe", "Tekigun")
+		local item = butaiIn(kyotenList, "Koryaku", "Mikatagun", "Fumoto", "Monzen")
+		item.prevKyoten = "Kawabe"
+		item.heisu = 30
+		local decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("Fumoto")
+		expect(decision.riyu).toBe("Koryaku")
+		expect(decision.tettai).toBe(nil)
+		-- TettaiGun に味方軍を入れたときだけ、本陣攻めと同じく撤退する（隣の竹林へ）
+		local both: Hoshin.Params = table.clone(PARAMS)
+		both.TettaiGun = { Tekigun = true, Mikatagun = true }
+		local symmetric = Hoshin.decide(item, kyotenList, tsunagariList, {}, both)
+		expect(symmetric.kyoten).toBe("Chikurin")
+		expect(symmetric.riyu).toBe("Tettai")
+		expect(symmetric.tettai).toBe(true)
+	end
+)
+
+test(
+	"孤立してつなぎ直す拠点へ向かう敵軍の部隊は、撤退にしない（再接続のまま。戦力が足りなければ今までどおり下がる）",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 敵軍の川辺が、峠のふもとと川上を味方軍に奪われて孤立した
+		setGun(kyotenList, "Kawabe", "Tekigun")
+		setGun(kyotenList, "Fumoto", "Mikatagun")
+		setGun(kyotenList, "Kawakami", "Mikatagun")
+		local item = butaiIn(kyotenList, "Koryaku", "Tekigun", "Kawabe")
+		item.heisu = 30
+		local decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("Fumoto")
+		expect(decision.riyu).toBe("Saisetsuzoku")
+		expect(decision.tettai).toBe(nil)
+		-- 峠のふもとへ向かう途中も再接続のまま（突破にしない）
+		local going = butaiIn(kyotenList, "Koryaku", "Tekigun", "Kawabe")
+		going.atKyoten = false
+		going.mokutekiKyoten = "Fumoto"
+		going.position = { x = 150, z = -70 }
+		going.heisu = 30
+		going.previous = decision
+		local still = Hoshin.decide(going, kyotenList, tsunagariList, {}, PARAMS)
+		expect(still.kyoten).toBe("Fumoto")
+		expect(still.riyu).toBe("Saisetsuzoku")
+		expect(still.tettai).toBe(nil)
+		-- 峠のふもとと川上の守備が兵数より多くなったら、今までどおり川辺へ下がる
+		find(kyotenList, "Fumoto").shubiHeisu = 60
+		find(kyotenList, "Kawakami").shubiHeisu = 60
+		local weak = Hoshin.decide(going, kyotenList, tsunagariList, {}, PARAMS)
+		expect(weak.kyoten).toBe("Kawabe")
+		expect(weak.riyu).toBe("Kikan")
+		expect(weak.tettai).toBe(nil)
+		-- 着いて攻めている再接続の拠点も、落とすまで再接続のまま
+		local inside = butaiIn(kyotenList, "Koryaku", "Tekigun", "Fumoto", "Kawabe")
+		inside.prevKyoten = "Kawabe"
+		inside.heisu = 30
+		inside.previous = decision
+		local holding = Hoshin.decide(inside, kyotenList, tsunagariList, {}, PARAMS)
+		expect(holding.kyoten).toBe("Fumoto")
+		expect(holding.next).toBe(nil)
+		expect(holding.riyu).toBe("Saisetsuzoku")
+		expect(holding.tettai).toBe(nil)
 	end
 )
 
@@ -1382,6 +1680,86 @@ test(
 )
 
 test(
+	"実移動: 門前を攻めていた敵軍の部隊は、中継の川辺を奪い返されたら門前を離れ、竹林の突破へ実際に下がる。途中で門前へ戻らない",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 川辺から門前を攻めていた（川辺は奪い返されて味方軍）
+		local data = butaiData(kyotenList, "Tekigun", "Monzen")
+		local decisions, track, arrived = simulate(kyotenList, tsunagariList, IGA1_MICHI, data, "Fumoto", "Kawabe", 40)
+		-- 最初の判断（判断の間隔の内）から竹林の突破で、着いた後も落とすまで突破のまま
+		for _, decision in decisions do
+			expect(decision.riyu).toBe("Toppa")
+			expect(decision.kyoten).toBe("Chikurin")
+			expect(decision.semesaki).toBe("Monzen")
+		end
+		-- 門前から離れ続け、経由点 (-170, 230) を通って竹林に着く
+		local monzen = find(kyotenList, "Monzen")
+		for index = 2, #track do
+			expect(gap(track[index], monzen) >= gap(track[index - 1], monzen) - 1e-6).toBe(true)
+		end
+		expect(passes(track, -170, 230, 6)).toBe(true)
+		expect(arrived).toEqual({ "Chikurin" })
+		expect(data.position).toEqual({ x = -300, z = 80 })
+	end
+)
+
+test(
+	"実移動: 迂回路のある撤退は、門前から川辺へ下がって着き、つながった川辺から門前を攻め直す。撤退と攻めを行き来しない",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 竹林から門前を攻めていて、竹林を奪い返された。川辺は敵軍の拠点で本陣へつながる
+		setGun(kyotenList, "Kawabe", "Tekigun")
+		local data = butaiData(kyotenList, "Tekigun", "Monzen")
+		local decisions, track, arrived =
+			simulate(kyotenList, tsunagariList, IGA1_MICHI, data, "Fumoto", "Chikurin", 80)
+		local tettai = 0
+		for _, decision in decisions do
+			if decision.riyu ~= "Tettai" then
+				break
+			end
+			expect(decision.kyoten).toBe("Kawabe")
+			tettai += 1
+		end
+		expect(tettai > 0).toBe(true)
+		-- 川辺に着くまでは門前から離れ続け、経由点 (170, 220) を通る
+		local monzen = find(kyotenList, "Monzen")
+		for index = 2, tettai * 4 do
+			expect(gap(track[index], monzen) >= gap(track[index - 1], monzen) - 1e-6).toBe(true)
+		end
+		expect(passes(track, 170, 220, 6)).toBe(true)
+		-- 着いた後は、後方（川辺）がつながったまま門前を攻め、撤退し直さない
+		for index = tettai + 1, #decisions do
+			expect(decisions[index].riyu).toBe("Koryaku")
+			expect(decisions[index].kyoten).toBe("Monzen")
+			expect(decisions[index].tettai).toBe(nil)
+		end
+		expect(arrived).toEqual({ "Kawabe", "Monzen" })
+	end
+)
+
+test(
+	"実移動: 川辺から門前へ向かう途中で川辺を奪い返されたら、門前へ進まずに川辺へ引き返して突破する",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 川辺から門前へ向かう道の経由点 (170, 220) を過ぎた所
+		local data = butaiData(kyotenList, "Tekigun", "Kawabe")
+		local monzen = find(kyotenList, "Monzen")
+		Butai.setMokutekichi(data, { x = monzen.x, z = monzen.z }, {}, "Monzen")
+		data.position = { x = 120, z = 245 }
+		local decisions, track = simulate(kyotenList, tsunagariList, IGA1_MICHI, data, "Fumoto", nil, 30)
+		for _, decision in decisions do
+			expect(decision.riyu).toBe("Toppa")
+			expect(decision.kyoten).toBe("Kawabe")
+			expect(decision.semesaki).toBe("Monzen")
+		end
+		for index = 2, #track do
+			expect(gap(track[index], monzen) >= gap(track[index - 1], monzen) - 1e-6).toBe(true)
+		end
+		expect(data.position).toEqual({ x = 300, z = 60 })
+	end
+)
+
+test(
 	"実移動: 部隊を失った上忍は、川辺から道の経由点に沿って門前へ歩いて着き、防備する",
 	function()
 		local kyotenList, tsunagariList = iga1()
@@ -1445,6 +1823,95 @@ test(
 		expect(Hoshin.canRidatsu(here, north, { x = 25, z = 0 }, false)).toBe(true)
 		-- 前にいる相手とは戦う
 		expect(Hoshin.canRidatsu(here, north, { x = 10, z = -20 }, false)).toBe(false)
+	end
+)
+
+test(
+	"離脱の相手: 攻め先の中か後ろ・横の交戦の相手から離れ、攻め先の中の相手も足して撤退の間は離れたままにする。前の相手とは戦う",
+	function()
+		local north = { x = 0, z = -1000 }
+		-- 攻め先（門前）の中の交戦の相手からは前にいても離れ、攻め先の中のほかの相手（補充の守備）も離れたままにする
+		local first = Hoshin.ridatsuAite(
+			{ x = 0, z = 0 },
+			north,
+			{ { id = "Shubi", position = { x = 0, z = -20 }, inSemesaki = true } },
+			{ "Hoju" },
+			nil
+		)
+		expect(first.hanareru).toBe(true)
+		expect(first.aite).toEqual({ Shubi = true, Hoju = true })
+		-- 次の判断で交戦していなくても、前に離れた相手は離れたまま（元の交戦の相手に捕まり直さない）
+		local kept = Hoshin.ridatsuAite({ x = 0, z = -24 }, north, {}, {}, first.aite)
+		expect(kept.hanareru).toBe(false)
+		expect(kept.aite).toEqual({ Shubi = true, Hoju = true })
+		-- 後ろから追ってきて交戦した別の相手からも離れ、離れたままの相手に足す
+		local behind = Hoshin.ridatsuAite(
+			{ x = 0, z = -48 },
+			north,
+			{ { id = "Oute", position = { x = 0, z = -30 }, inSemesaki = false } },
+			{},
+			kept.aite
+		)
+		expect(behind.hanareru).toBe(true)
+		expect(behind.aite).toEqual({ Shubi = true, Hoju = true, Oute = true })
+		-- 前にいる相手（帰り道を塞ぐ相手）とは戦う（離れない）。前に離れた相手は離れたまま
+		local blocked = Hoshin.ridatsuAite(
+			{ x = 0, z = -60 },
+			north,
+			{ { id = "Fusagu", position = { x = 5, z = -80 }, inSemesaki = false } },
+			{},
+			behind.aite
+		)
+		expect(blocked.hanareru).toBe(false)
+		expect(blocked.aite).toEqual({ Shubi = true, Hoju = true, Oute = true })
+		-- 渡した表は書き換えない
+		expect(first.aite).toEqual({ Shubi = true, Hoju = true })
+	end
+)
+
+test(
+	"離脱中は、追ってくる元の交戦の相手に捕まり直さず、猶予（RidatsuTime）が切れただけで止まらない。帰り道を塞ぐ相手とは交戦する",
+	function()
+		-- HoshinService（判断の間隔 2 秒ごとに、離れたままの間を RidatsuTime 延ばす）と、ButaiService（0.5 秒ごとに交戦の相手を
+		-- 決めてから進める。速さ 12）をまねる。撤退する部隊は北へ進み、元の交戦の相手（攻め先の守備）は 20 後ろから同じ速さで追う
+		local function run(enchou: boolean): (boolean, boolean)
+			local nige = { x = 0, z = 0 }
+			local oute = { x = 0, z = 20 }
+			local fusagu = { x = 0, z = -150 }
+			local ahead = { x = 0, z = -1000 }
+			local kept =
+				Hoshin.ridatsuAite(nige, ahead, { { id = "Oute", position = oute, inSemesaki = true } }, {}, nil).aite
+			local untilTime = PARAMS.RidatsuTime
+			for step = 0, 39 do
+				local now = step * 0.5
+				if enchou and step > 0 and step % 4 == 0 then
+					kept = Hoshin.ridatsuAite(nige, ahead, {}, {}, kept).aite
+					untilTime = now + PARAMS.RidatsuTime
+				end
+				local apart = if now < untilTime then { Nige = kept } else nil
+				local match = Kosen.match({
+					{ id = "Nige", gun = "Tekigun", position = nige },
+					{ id = "Oute", gun = "Mikatagun", position = oute },
+					{ id = "Fusagu", gun = "Mikatagun", position = fusagu },
+				}, {}, 30, apart)
+				for _, pair in match.pairs do
+					if pair.a == "Nige" or pair.b == "Nige" then
+						local aite = if pair.a == "Nige" then pair.b else pair.a
+						return aite == "Oute", aite == "Fusagu"
+					end
+				end
+				nige = { x = 0, z = nige.z - 6 }
+				local dz = nige.z - oute.z
+				oute = { x = 0, z = oute.z + math.sign(dz) * math.min(6, math.abs(dz)) }
+			end
+			return false, false
+		end
+		local recaptured, fought = run(true)
+		expect(recaptured).toBe(false)
+		expect(fought).toBe(true)
+		-- 延ばさなければ（10/20 の決まり）、猶予が切れた 6 秒後に、追ってきた元の相手に捕まる
+		local old = run(false)
+		expect(old).toBe(true)
 	end
 )
 

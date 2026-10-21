@@ -26,6 +26,9 @@
 --   担当の位置（部隊の位置）から追う範囲の内のプレイヤーだけを追い始め、追っているプレイヤーは追う範囲 + 幅の内まで追い続ける
 --   （HonjinBunri.canOu）。それより遠くへ出たら担当の位置の周りの自分の位置へ戻る。追い始めた・戻り始めた・戻り終えた・
 --   戻り終える前に追い直したこと（HonjinBunri.tsuisekiNext）を tsuisekiChanged で知らせる。狙う距離（AggroRange）は変えない
+-- - 撤退か突破で行き先へ動いている部隊（setTettaiProvider で登録した関数で引く。HoshinService。#102）の敵軍の個体は、
+--   プレイヤーを狙わず（攻撃トークンの候補にも入らない）、部隊について歩く（攻め先の後方を失った部隊の兵も一緒に下がる）。
+--   攻撃は受ける（被弾と反応はふだんどおり）
 --
 -- 交戦（#89。並びの計算は ReplicatedStorage.Shared.Zensen、数値は Config.luau の Zensen 節）
 -- - 交戦中の部隊（setKosenProvider で登録した関数で引く）の個体のうち、プレイヤーを狙っていないものは、考える間隔ごとに
@@ -372,6 +375,8 @@ local homeProvider: ((butaiId: string) -> Vector3?)? = nil
 local kosenProvider: ((butaiId: string) -> KosenInfo?)? = nil
 -- 部隊 ID から追跡を絞る部隊の様子を引く関数（HonjinBunriService が登録する）。絞らなければ nil を返す
 local tsuisekiProvider: ((butaiId: string) -> TsuisekiInfo?)? = nil
+-- 部隊 ID から、撤退か突破で行き先へ動いている部隊か（個体がプレイヤーを狙わない）を引く関数（HoshinService が登録する。#102）
+local tettaiProvider: ((butaiId: string) -> boolean)? = nil
 -- 交戦中の部隊の敵軍の個体がプレイヤーを狙うか。窓口の SetKosenAggro で切り替える（確認用）
 local kosenAggro = true
 local enemies: { [Model]: Enemy } = {}
@@ -1121,6 +1126,21 @@ local function thinkOnce(now: number)
 		end
 		return if cached then cached else nil
 	end
+	-- 部隊 ID ごとの、撤退か突破で行き先へ動いているか。この判断の中で部隊ごとに1回だけ引く
+	local tettaiCache: { [string]: boolean } = {}
+	local function tettaiOf(butaiId: string?): boolean
+		local provider = tettaiProvider
+		if not butaiId or not provider then
+			return false
+		end
+		local cached = tettaiCache[butaiId]
+		if cached == nil then
+			local ok, result = pcall(provider, butaiId)
+			cached = ok and result == true
+			tettaiCache[butaiId] = cached
+		end
+		return cached == true
+	end
 	if aiEnabled then
 		for _, enemy in enemies do
 			if enemy.gun == AITE_GUN and enemy.humanoid.Health > 0 then
@@ -1128,6 +1148,10 @@ local function thinkOnce(now: number)
 				local range = Config.EnemyAI.AggroRange
 				if kosenOf(enemy.butai) then
 					range = if kosenAggro then Config.Zensen.AggroRange else 0
+				end
+				-- 撤退か突破で行き先へ動いている部隊の個体は、プレイヤーを狙わずに部隊について歩く（#102）
+				if tettaiOf(enemy.butai) then
+					range = 0
 				end
 				-- 追跡を絞る部隊の個体は、担当の位置から追う範囲の内のプレイヤーだけを追う（追っているプレイヤーは幅の分まで）
 				local tsuiseki = tsuisekiOf(enemy.butai)
@@ -1549,6 +1573,12 @@ function EnemyService.setTsuisekiProvider(provider: ((butaiId: string) -> Tsuise
 	tsuisekiProvider = provider
 end
 
+-- 部隊 ID から、撤退か突破で行き先へ動いている部隊か（#102）を引く関数を登録する（nil で外す）。true の部隊の敵軍の個体は、
+-- プレイヤーを狙わず、部隊の位置の周りの自分の位置へ戻って部隊について歩く（交戦中なら前線と控えに並ぶ）
+function EnemyService.setTettaiProvider(provider: ((butaiId: string) -> boolean)?)
+	tettaiProvider = provider
+end
+
 -- 負荷の記録に知らせる関数を登録する（nil で外す。記録の間だけ KotaiFukaService が登録する）
 function EnemyService.setFukaListener(listener: FukaListener?)
 	fukaListener = listener
@@ -1883,7 +1913,8 @@ function EnemyService.start()
 		"DumpEnemies",
 		"",
 		"生きている体（両軍の下忍の個体と窓口で出した敵。名前・種類・軍・体の色の RGB・部隊の下忍の個体なら部隊 ID・体力・"
-			.. "受けた攻撃の数・最初に受けてからの秒数・反応の状態・毒の残り秒数・攻撃トークンを持っている相手のプレイヤー・位置・"
+			.. "受けた攻撃の数・最初に受けてからの秒数・反応の状態・毒の残り秒数・攻撃トークンを持っている相手のプレイヤー・"
+			.. "最後の判断で狙ったプレイヤー（target。撤退か突破で動く部隊の個体は狙わない。#102）・位置・"
 			.. "体を出した回数（uses。2 以上ならプールから使い回した体）・Humanoid の状態（state）・固定しているか（anchored））を"
 			.. " JSON で返す",
 		function()
@@ -1910,6 +1941,7 @@ function EnemyService.start()
 						hanno = Hanno.kindOf(enemy.body),
 						poison = if poison then math.max(math.round((poison.untilTime - now) * 10) / 10, 0) else nil,
 						token = if holder then holder.Name else nil,
+						target = if enemy.target then enemy.target.Name else nil,
 						position = { math.round(position.X), math.round(position.Y), math.round(position.Z) },
 						uses = if rig then rig.uses else nil,
 						state = enemy.humanoid:GetState().Name,

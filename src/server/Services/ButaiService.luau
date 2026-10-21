@@ -40,7 +40,8 @@
 --   目的地を持たなければ Shubi。どれでもなければ無し。交戦中も判断の理由（攻略・突破など）を残す。
 --   判断が目指す拠点の名前を Attribute の Mokuhyo で複製する（再接続・撤退・突破の行き先など。次に向かう拠点の Ikisaki と別）
 -- - 撤退する部隊は、ridatsu で交戦と順番待ちから離れる（#102）。離れた相手とは RidatsuTime の間、交戦を始めず、
---   手前で待つ理由にもしない（Kosen.match の apart）。ほかの相手（帰り道を塞ぐ相手）とはふだんどおり交戦する
+--   手前で待つ理由にもしない（Kosen.match の apart）。ほかの相手（帰り道を塞ぐ相手）とはふだんどおり交戦する。
+--   撤退か突破で動く間は、HoshinService が keepRidatsu で離れたままの間を判断ごとに延ばす（今の交戦はやめさせない）
 -- - 部隊を外す前に、setRemoveHook で登録した関数を、外す前の部隊と外し方（伏兵の期限は Henkyaku、ほかは Haiso）で呼ぶ
 --   （軍団の帳簿を使う試験用ステージの間だけ GundanService が登録する。#181。登録していなければ今までどおり）
 -- - 拠点の守備の部隊がとどまる位置を、拠点の中心から差し替えられる（setShubiIchi。#134 の本陣の守備と首領を離す比較で
@@ -671,6 +672,15 @@ function ButaiService.isWaiting(id: string): boolean
 	return waiting[id] == true
 end
 
+-- 部隊 id が aite の部隊と seconds 秒、交戦を始めず手前で待つ理由にもしないようにする（前の離れた相手は aite に置き換える）
+local function setRidatsu(id: string, seconds: number, aite: { string })
+	local set: { [string]: boolean } = {}
+	for _, aiteId in aite do
+		set[aiteId] = true
+	end
+	ridatsuOf[id] = { untilTime = os.clock() + seconds, aite = set }
+end
+
 -- 撤退する部隊を、交戦と順番待ちから離す（#102）。今の交戦をやめさせ（相手は交戦していない状態に戻す）、aite の部隊とは
 -- seconds 秒、交戦を始めず手前で待つ理由にもしない（その間は目的地へ進む）。ほかの相手とはふだんどおり交戦する。
 -- 兵数・体力は変えない。部隊がいなければ false
@@ -680,12 +690,19 @@ function ButaiService.ridatsu(id: string, seconds: number, aite: { string }): bo
 		return false
 	end
 	stopKosen(id)
-	local set: { [string]: boolean } = {}
-	for _, aiteId in aite do
-		set[aiteId] = true
-	end
-	ridatsuOf[id] = { untilTime = os.clock() + seconds, aite = set }
+	setRidatsu(id, seconds, aite)
 	publish(butai)
+	return true
+end
+
+-- 撤退か突破で動く間、離れた相手 aite とは、今から seconds 秒は交戦を始めず手前で待つ理由にもしないままにする（#102 の
+-- PM判断 2026-10-21 19:51。HoshinService が判断ごとに延ばし、元の交戦の相手に捕まり直さない）。ridatsu と違い、今の交戦は
+-- やめさせない（帰り道を塞ぐ前の相手との交戦は続ける）。兵数・体力は変えない。部隊がいなければ false
+function ButaiService.keepRidatsu(id: string, seconds: number, aite: { string }): boolean
+	if not find(id) then
+		return false
+	end
+	setRidatsu(id, seconds, aite)
 	return true
 end
 

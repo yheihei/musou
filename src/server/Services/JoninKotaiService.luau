@@ -46,6 +46,9 @@
 -- - 敵軍の上忍と首領が考えるたびに、setHikeiDecider で登録した秘計の判断を呼ぶ。個体として出ていない上忍と首領にも呼ぶ
 -- - 迎え撃ちの間（setGeigekiProvider で登録した関数が true を返す首領。#134 の比べる設定）は、追いかける範囲（本陣の範囲）の
 --   中の相手を AggroRange より遠くても狙い（Kata.chooseTarget の uchi）、範囲の中を歩いて向かって型で戦う。範囲の外へは追わない
+-- - 率いる部隊が撤退か突破で行き先へ動いている上忍（setTettaiProvider で登録した関数が true を返す上忍。HoshinService。#102）は、
+--   相手を狙わず、戻る位置（率いる部隊の位置）へ歩いて部隊と一緒に下がる（型の最中なら出し終えてから）。攻撃は受ける。
+--   挑発で誘い出されている上忍には登録した関数が false を返し、挑発の決まりのまま戦う
 -- - 狙う相手が変わったら targetChanged、型を出し始めたら kataStarted で知らせる（首領戦の記録が受ける）
 -- - 窓口の SetJoninAI false で戦いと秘計の判断を止める（個体は戻る位置へ戻る）。UseKata で型を1回出させる
 
@@ -214,6 +217,8 @@ local aiEnabled = true
 local hikeiDecider: ((situation: Situation) -> ())? = nil
 -- 上忍か首領が迎え撃ちの間かを返す関数（#134 の比べる設定。HonjinBunriService が登録する）
 local geigekiProvider: ((id: string) -> boolean)? = nil
+-- 上忍の率いる部隊が撤退か突破で行き先へ動いているか（相手を狙わずに部隊へ戻る）を返す関数（HoshinService が登録する。#102）
+local tettaiProvider: ((id: string) -> boolean)? = nil
 -- 型の選択と、次の型を選べる時刻に使う乱数
 local random = Random.new()
 
@@ -352,6 +357,22 @@ end
 -- 上忍か首領 id が迎え撃ちの間か
 local function isGeigeki(id: string): boolean
 	local provider = geigekiProvider
+	if not provider then
+		return false
+	end
+	local ok, result = pcall(provider, id)
+	return ok and result == true
+end
+
+-- 上忍の率いる部隊が撤退か突破で行き先へ動いているかを返す関数を登録する（nil で外す）。true の上忍の個体は相手を狙わず、
+-- 戻る位置（率いる部隊の位置）へ歩いて部隊と一緒に下がる（#102）
+function JoninKotaiService.setTettaiProvider(provider: ((id: string) -> boolean)?)
+	tettaiProvider = provider
+end
+
+-- 上忍 id の率いる部隊が撤退か突破で行き先へ動いているか
+local function isTettai(id: string): boolean
+	local provider = tettaiProvider
 	if not provider then
 		return false
 	end
@@ -797,7 +818,8 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	if not home then
 		return
 	end
-	local aite = if aiEnabled then aiteByGun[kotai.gun] else nil
+	-- 率いる部隊が撤退か突破で行き先へ動いている間は、相手を狙わずに部隊へ戻る（#102。挑発の間は戦う）
+	local aite = if aiEnabled and not isTettai(kotai.id) then aiteByGun[kotai.gun] else nil
 	if aite and fight(kotai, jonin, home, aite, now) then
 		return
 	end
