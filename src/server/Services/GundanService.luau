@@ -46,7 +46,8 @@
 --     食い違っている間は軍団の状態を札にも2行目にも出さない（再編を終えた後の「再編中」、部隊を失った後の古い再編先を出さない）
 --   - 部隊を進める間隔の終わりに全部を書き直すほか、軍団の状態を変える間隔の外の出来事（部隊を外す・陥落・上忍の撃破・
 --     窓口の GundanSonmoYobihei・SetGundanYobihei）の処理の中でもすぐ書き直す（次の間隔まで古い状態を残さない）
--- - 拠点の補充に使う軍団の予備兵を hojuYobiheiOf で返す（#134 の補充のテンポの記録の場面。予備兵ありか尽きたか）
+-- - 拠点の補充に使う軍団の予備兵を hojuYobiheiOf で返す（#134 の補充のテンポの記録の場面。予備兵ありか尽きたか）。
+--   KyotenService にも setYobiheiProvider で渡し、予備兵の尽きた空の拠点を次の更新で制圧させる（#134 の PM判断 2026-10-21 21:17）
 -- - 相手の制圧で切れた後の再接続（#181 の PM判断 2026-10-21 09:52 の比べる設定。既定は Config.luau の Gundan 節の
 --   SeiatsuSaisetsuzoku で切）。窓口の SetSeiatsuSaisetsuzoku で切り替え、帳簿を使うステージの間だけ HoshinService に渡す
 --   （setSaisetsuzokuProvider。帳簿が全ステージの仕様になっても既定は切のまま）。テストプレイを止めれば消える。
@@ -859,6 +860,7 @@ local function uninstall()
 	ButaiService.setRemoveHook(nil)
 	KyotenService.setHojuProvider(nil)
 	KyotenService.setKanrakuHook(nil)
+	KyotenService.setYobiheiProvider(nil)
 	FukuheiService.setHeisuProvider(nil)
 	HoshinService.setSaisetsuzokuProvider(nil)
 end
@@ -867,6 +869,7 @@ local function install()
 	ButaiService.setRemoveHook(onRemoving)
 	KyotenService.setHojuProvider(hojuOf)
 	KyotenService.setKanrakuHook(onKanraku)
+	KyotenService.setYobiheiProvider(GundanService.hojuYobiheiOf)
 	FukuheiService.setHeisuProvider(fukuheiOf)
 	HoshinService.setSaisetsuzokuProvider(saisetsuzokuEnabled)
 end

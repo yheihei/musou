@@ -11,6 +11,9 @@
 -- - 守備（範囲の中にいるその拠点の軍の部隊）は、兵数が 0 になってから HojuMachi 秒待って、1回に HojuHeisu まで補充する
 --   （#134 の PM判断 2026-10-21 15:52。守備が残る間は足さない。両軍・本陣も同じ）
 -- - 守備のいない拠点は、攻める軍が範囲の中にいる間、時間に比例して耐久が減る
+-- - 守る者のいない拠点（攻める軍が範囲の中にいて、データの守備の兵数が 0 で、範囲の中に守る上忍・首領がいなくて、
+--   兵站の切断か予備兵の枯渇で補充できない拠点）は、残りの耐久を守備のいない減りで待たず、次の更新で制圧する
+--   （#134 の PM判断 2026-10-21 21:17。両軍・本陣も同じ。追加の占領の待ちは持たない）
 -- - 下忍の個体が倒れたら、倒れた位置が範囲の中の拠点の耐久を減らす。個体の出ていない兵数の減少（遠い交戦・秘計）は、
 --   個体が無いので部隊の位置で数える（#134。docs/design.md の「範囲内で倒れたとき」）
 
@@ -163,6 +166,50 @@ function Kyoten.mushubiDamage(shubiHeisu: number, kogeki: number, dt: number, pa
 		return 0
 	end
 	return p.MushubiGensho * math.max(dt, 0)
+end
+
+-- 守備を補充できない理由（#134 の PM判断 2026-10-21 21:17）。Koritsu は兵站線が切れて孤立している、
+-- Yobihei は補充に使う軍団の帳簿の予備兵が尽きている（拠点を取った側で守備の軍団が無いときも尽きているとみなす）
+export type HojuFuno = "Koritsu" | "Yobihei"
+
+-- 守る者のいない拠点かを決める様子（#134 の PM判断 2026-10-21 21:17）
+export type MujinJokyo = {
+	-- 範囲の中にいる攻める軍の数（相手の軍の部隊と、敵軍の拠点では倒れていない出撃メンバー）
+	kogeki: number,
+	-- データの守備の兵数（下忍の個体が画面に出ているかによらない）
+	shubiHeisu: number,
+	-- 範囲の中にいる、拠点を守る倒れていない者の数（拠点の軍の上忍・首領。味方軍の拠点では出撃メンバーも）
+	mamori: number,
+	-- 守備を補充できない理由。補充できるなら nil
+	hojuFuno: HojuFuno?,
+}
+
+-- 守備を補充できない理由。孤立していれば Koritsu、補充に使う予備兵 yobihei が 0 以下なら Yobihei、どちらでもなければ nil。
+-- yobihei の nil は軍団の帳簿の外（無償の補充）で、予備兵では尽きない
+function Kyoten.hojuFunoOf(koritsu: boolean, yobihei: number?): HojuFuno?
+	if koritsu then
+		return "Koritsu"
+	end
+	if yobihei ~= nil and yobihei <= 0 then
+		return "Yobihei"
+	end
+	return nil
+end
+
+-- 守る者のいない拠点か。攻める軍が範囲の中にいて、データの守備の兵数が 0 で、範囲の中に守る者がいなくて、
+-- 守備を補充できない拠点（全部を満たすときだけ）。画面に兵が見えないだけ（データの兵が残る）、補充できる（HojuMachi の待ち）、
+-- 上忍・首領が残る、攻める軍がいない拠点は false で、今までどおりの戦いと守備のいない減りで進める
+function Kyoten.isMujin(jokyo: MujinJokyo): boolean
+	return jokyo.kogeki > 0 and jokyo.shubiHeisu <= 0 and jokyo.mamori <= 0 and jokyo.hojuFuno ~= nil
+end
+
+-- 守る者のいない拠点で、この更新に減らす耐久。守る者のいない拠点なら残りの耐久の全部（次の更新で制圧する。
+-- 残りの耐久を守備のいない減りの秒で待たない）、ほかは 0
+function Kyoten.mujinDamage(kyoten: Kyoten, jokyo: MujinJokyo): number
+	if kyoten.taikyu <= 0 or not Kyoten.isMujin(jokyo) then
+		return 0
+	end
+	return kyoten.taikyu
 end
 
 -- 画面と窓口に出す耐久。端数は切り上げる（残りがわずかでも 0 とは出さない）

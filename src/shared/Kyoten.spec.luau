@@ -317,6 +317,185 @@ test("守備のいない拠点の減少でも、耐久が 0 になれば攻め�
 	expect(kyoten.gun).toBe("Mikatagun")
 end)
 
+-- 守る者のいない拠点（#134 の PM判断 2026-10-21 21:17）
+
+test("守備を補充できない理由は、孤立なら Koritsu、予備兵が尽きたら Yobihei", function()
+	expect(Kyoten.hojuFunoOf(true, 10)).toBe("Koritsu")
+	expect(Kyoten.hojuFunoOf(true, nil)).toBe("Koritsu")
+	expect(Kyoten.hojuFunoOf(false, 0)).toBe("Yobihei")
+	-- 予備兵が残るか、帳簿の外（無償の補充）なら補充できる
+	expect(Kyoten.hojuFunoOf(false, 6)).toBe(nil)
+	expect(Kyoten.hojuFunoOf(false, nil)).toBe(nil)
+end)
+
+test("守る者のいない拠点は、4つの条件を全部満たすときだけ", function()
+	expect(Kyoten.isMujin({ kogeki = 1, shubiHeisu = 0, mamori = 0, hojuFuno = "Koritsu" })).toBe(true)
+	expect(Kyoten.isMujin({ kogeki = 2, shubiHeisu = 0, mamori = 0, hojuFuno = "Yobihei" })).toBe(true)
+	-- 攻め手が範囲の中にいない
+	expect(Kyoten.isMujin({ kogeki = 0, shubiHeisu = 0, mamori = 0, hojuFuno = "Koritsu" })).toBe(false)
+	-- データの兵が残る（画面に見えないだけ）
+	expect(Kyoten.isMujin({ kogeki = 1, shubiHeisu = 1, mamori = 0, hojuFuno = "Koritsu" })).toBe(false)
+	-- 守る上忍・首領が残る
+	expect(Kyoten.isMujin({ kogeki = 1, shubiHeisu = 0, mamori = 1, hojuFuno = "Yobihei" })).toBe(false)
+	-- 補充できる（0.5 秒の待ち）
+	expect(Kyoten.isMujin({ kogeki = 1, shubiHeisu = 0, mamori = 0, hojuFuno = nil })).toBe(false)
+end)
+
+-- 拠点を進める1回の更新（KyotenService の tick と同じ順）。守備が 0 なら補充の待ちを進め、補充できれば足してから、
+-- 守る者のいない拠点かを決める。守る者がいなければ残りの耐久を一度に減らし、ほかは守備のいない減りで減らす。制圧したら true
+type Sim = {
+	kyoten: Kyoten.Kyoten,
+	shubi: number,
+	machi: number,
+	koritsu: boolean,
+	yobihei: number?,
+	kogeki: number,
+	mamori: number,
+}
+
+local function simOf(kyoten: Kyoten.Kyoten, koritsu: boolean, yobihei: number?): Sim
+	return { kyoten = kyoten, shubi = 0, machi = 0, koritsu = koritsu, yobihei = yobihei, kogeki = 1, mamori = 0 }
+end
+
+local function stepSim(sim: Sim): boolean
+	local dt = PARAMS.TickInterval
+	local due = false
+	if not sim.koritsu then
+		due, sim.machi = Kyoten.stepHoju(sim.machi, dt, sim.shubi, PARAMS)
+	end
+	local yobihei = sim.yobihei
+	if due and (yobihei == nil or yobihei > 0) then
+		local add = Kyoten.hojuHeisu(sim.shubi, sim.kyoten.honjin, PARAMS)
+		if yobihei then
+			add = math.min(add, yobihei)
+			sim.yobihei = yobihei - add
+		end
+		sim.shubi += add
+	end
+	local jokyo: Kyoten.MujinJokyo = {
+		kogeki = sim.kogeki,
+		shubiHeisu = sim.shubi,
+		mamori = sim.mamori,
+		hojuFuno = Kyoten.hojuFunoOf(sim.koritsu, sim.yobihei),
+	}
+	local mujin = Kyoten.mujinDamage(sim.kyoten, jokyo)
+	if mujin > 0 then
+		return Kyoten.damage(sim.kyoten, mujin, PARAMS)
+	end
+	return Kyoten.damage(sim.kyoten, Kyoten.mushubiDamage(sim.shubi, sim.kogeki, dt, PARAMS), PARAMS)
+end
+
+-- 制圧するまで更新を進め、何回目の更新で制圧したか（limit 回で制圧しなければ nil）
+local function stepsUntilSeiatsu(sim: Sim, limit: number): number?
+	for count = 1, limit do
+		if stepSim(sim) then
+			return count
+		end
+	end
+	return nil
+end
+
+test(
+	"兵站が切れたか予備兵が尽きた空の拠点は、残りの耐久を待たずに次の更新で制圧する（通常拠点・本陣、両軍）",
+	function()
+		-- 兵站の切れた敵軍の通常拠点（50）。前は守備のいない減り（毎秒 2）で 25 秒待った
+		local tsujo = Kyoten.new("Gakeshita", false, "Tekigun", PARAMS, "Katai")
+		expect(stepsUntilSeiatsu(simOf(tsujo, true, 60), 300)).toBe(1)
+		expect(tsujo.gun).toBe("Mikatagun")
+		expect(tsujo.taikyu).toBe(10)
+		-- 予備兵の尽きた敵軍の本陣（70）
+		local honjin = Kyoten.new("FumaHonjin", true, "Tekigun", PARAMS, "Katai")
+		expect(stepsUntilSeiatsu(simOf(honjin, false, 0), 300)).toBe(1)
+		expect(honjin.gun).toBe("Mikatagun")
+		expect(honjin.taikyu).toBe(20)
+		-- 味方軍の拠点も、敵軍が同じ決まりで取る（取った敵軍の上限の半分）
+		local mikata = Kyoten.new("Kawabe", false, "Mikatagun", PARAMS, "Katai")
+		expect(stepsUntilSeiatsu(simOf(mikata, true, nil), 300)).toBe(1)
+		expect(mikata.gun).toBe("Tekigun")
+		expect(mikata.taikyu).toBe(25)
+	end
+)
+
+test(
+	"伊賀1系の敵軍の拠点の耐久 80・本陣 120 は変えず、空になったら一度に制圧する",
+	function()
+		local kyoten = Kyoten.new("Gakeshita", false, "Tekigun", nil, "Iga1")
+		local honjin = Kyoten.new("FumaHonjin", true, "Tekigun", nil, "Iga1")
+		expect(kyoten.taikyu).toBe(80)
+		expect(honjin.taikyu).toBe(120)
+		local jokyo: Kyoten.MujinJokyo = { kogeki = 1, shubiHeisu = 0, mamori = 0, hojuFuno = "Koritsu" }
+		expect(Kyoten.damage(kyoten, Kyoten.mujinDamage(kyoten, jokyo))).toBe(true)
+		expect(Kyoten.damage(honjin, Kyoten.mujinDamage(honjin, jokyo))).toBe(true)
+		expect(kyoten.gun).toBe("Mikatagun")
+		expect(honjin.gun).toBe("Mikatagun")
+	end
+)
+
+test(
+	"攻め手がいない・データの兵が残る・守る上忍が残る拠点は制圧を飛ばさず、守る上忍を倒したら次の更新で制圧する",
+	function()
+		-- 攻め手がいなければ耐久は減らない
+		local fuzai = simOf(Kyoten.new("Gakeshita", false, "Tekigun", PARAMS, "Katai"), true, 0)
+		fuzai.kogeki = 0
+		expect(stepsUntilSeiatsu(fuzai, 50)).toBe(nil)
+		expect(fuzai.kyoten.taikyu).toBe(50)
+		-- データの兵が残れば（個体が見えないだけでも）、守備のいない減りも起きない
+		local nokoru = simOf(Kyoten.new("Gakeshita", false, "Tekigun", PARAMS, "Katai"), true, 0)
+		nokoru.shubi = 1
+		expect(stepsUntilSeiatsu(nokoru, 50)).toBe(nil)
+		expect(nokoru.kyoten.taikyu).toBe(50)
+		-- 守る上忍が残る間は、今までどおり守備のいない減り（毎秒 2）で進む
+		local jonin = simOf(Kyoten.new("Gakeshita", false, "Tekigun", PARAMS, "Katai"), true, 0)
+		jonin.mamori = 1
+		expect(stepsUntilSeiatsu(jonin, 10)).toBe(nil)
+		expect(jonin.kyoten.taikyu).toBeNear(48)
+		jonin.mamori = 0
+		expect(stepsUntilSeiatsu(jonin, 1)).toBe(1)
+		expect(jonin.kyoten.gun).toBe("Mikatagun")
+	end
+)
+
+test(
+	"補充できる拠点は 0.5 秒の待ちで補充し、補充が戻る更新で制圧を横取りしない",
+	function()
+		-- 予備兵が残る拠点は、守備が 0 になってから 5 回目の更新（0.5 秒）で補充し、制圧しない
+		local kano = simOf(Kyoten.new("Gakeshita", false, "Tekigun", PARAMS, "Katai"), false, 60)
+		expect(stepsUntilSeiatsu(kano, 50)).toBe(nil)
+		expect(kano.shubi).toBe(3)
+		expect(kano.yobihei).toBe(57)
+		expect(kano.kyoten.gun).toBe("Tekigun")
+		-- 兵站線がつながり直した更新は、補充の待ちから数え直して制圧しない
+		local tsunagaru = simOf(Kyoten.new("Gakeshita", false, "Tekigun", PARAMS, "Katai"), true, 60)
+		tsunagaru.mamori = 1
+		stepSim(tsunagaru)
+		tsunagaru.mamori = 0
+		tsunagaru.koritsu = false
+		expect(stepSim(tsunagaru)).toBe(false)
+		expect(stepsUntilSeiatsu(tsunagaru, 50)).toBe(nil)
+		expect(tsunagaru.shubi).toBe(3)
+		-- 最後の予備兵を補充した更新は、補充した兵がいるので制圧しない。その兵を倒し切ったら次の更新で制圧する
+		local saigo = simOf(Kyoten.new("Gakeshita", false, "Tekigun", PARAMS, "Katai"), false, 2)
+		expect(stepsUntilSeiatsu(saigo, 5)).toBe(nil)
+		expect(saigo.shubi).toBe(2)
+		expect(saigo.yobihei).toBe(0)
+		saigo.shubi = 0
+		expect(stepsUntilSeiatsu(saigo, 1)).toBe(1)
+	end
+)
+
+test("制圧した後は、制圧した軍の拠点として決め直し、続けて制圧し直さない", function()
+	local sim = simOf(Kyoten.new("Gakeshita", false, "Tekigun", PARAMS, "Katai"), true, 0)
+	expect(stepSim(sim)).toBe(true)
+	-- 攻めていた軍は持ち主になり、範囲の中の元の軍の部隊は敗走して消える（攻め手がいない）
+	sim.kogeki = 0
+	expect(stepsUntilSeiatsu(sim, 20)).toBe(nil)
+	expect(sim.kyoten.gun).toBe("Mikatagun")
+	expect(sim.kyoten.taikyu).toBe(10)
+	-- 耐久が残っていなければ一度に減らす分も無い
+	local zero: Kyoten.Kyoten = { id = "Zero", honjin = false, gun = "Tekigun", taikyu = 0 }
+	expect(Kyoten.mujinDamage(zero, { kogeki = 1, shubiHeisu = 0, mamori = 0, hojuFuno = "Koritsu" })).toBe(0)
+end)
+
 -- 倒れた位置と部隊の位置で耐久を減らす拠点を比べる（#134）。向きの無い四角の範囲で、配置の順に並べる
 type Hani = { id: string, gun: Gun.Gun, honjin: boolean, cx: number, cz: number, sx: number, sz: number }
 
