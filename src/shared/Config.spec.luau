@@ -1445,6 +1445,10 @@ local SNAPSHOT = {
 				Test = { "R2" },
 			},
 		},
+		Iwa = {
+			Takasa = 13,
+			Shizumi = 3,
+		},
 	},
 	Bakuhawana = {
 		Rate = 1 / 3,

@@ -15,7 +15,9 @@
 --   （切にすると、残していた岩は落とした時から Duration.Rakuseki の秒で消え、もう過ぎていれば次の確かめで消える）。
 --   残した岩も、試合の終わりには今までどおり岩を消して区間を戻す
 -- - 相手の部隊は、塞いだ区間を経路に使わない（HoshinService の道のりは、その軍が通れないつながりを通らない）
--- - 岩は区間の向きに直角に並べ、地面の高さに合わせて置く。当たり判定は、相手の軍の下忍と上忍の個体だけを止める
+-- - 岩は区間の向きに直角に並べ、地面の高さに合わせて置く。岩は切り立った縦の柱の上に丸い頂を載せた形で、柱の面に足場が
+--   無いので、プレイヤーは跳んでも乗れない（#114 の PM判断 2026-10-22 朝。高さは Config.luau の Rakuseki 節の Iwa）。
+--   当たり判定は、相手の軍の下忍と上忍の個体だけを止める
 --   衝突のグループにする（CollisionGroups.rakusekiGroupOf。プレイヤーはどちらの軍の岩でも止める）。
 --   当たり判定があると CanQuery が効かないので、タグ Ground.IGNORE_TAG を付けて地面の高さの計算に当てない
 --   （岩の上に下忍を出したり、草むらを浮かせたりしない）
@@ -51,8 +53,6 @@ local HIKEI_ID = "Rakuseki"
 local ROCK_DIAMETER = 14
 local SIDE_DIAMETER = 10
 local SIDE_OFFSET = 11
--- 岩を地面に沈める割合（直径に対する割合）
-local SINK = 0.25
 local ROCK_COLOR = Color3.fromRGB(112, 104, 94)
 -- 窓口の DumpRakuseki に残す記録の数の上限（古いものから捨てる）
 local KIROKU_MAX = 40
@@ -182,23 +182,48 @@ local function acrossOf(kyotenA: string, kyotenB: string): Vector3
 	return Vector3.new(-unit.Z, 0, unit.X)
 end
 
-local function rock(name: string, diameter: number, position: Vector3, group: string, parent: Instance): Part
+local function rockPart(
+	name: string,
+	shape: Enum.PartType,
+	size: Vector3,
+	cframe: CFrame,
+	group: string,
+	parent: Instance
+)
 	local part = Instance.new("Part")
 	part.Name = name
-	part.Shape = Enum.PartType.Ball
+	part.Shape = shape
 	part.Anchored = true
 	part.CanCollide = true
 	part.CanTouch = false
 	part.CanQuery = false
 	part.Material = Enum.Material.Slate
 	part.Color = ROCK_COLOR
-	part.Size = Vector3.one * diameter
-	local y = Ground.heightAt(position.X, position.Z) or position.Y
-	part.Position = Vector3.new(position.X, y + diameter * (0.5 - SINK), position.Z)
+	part.Size = size
+	part.CFrame = cframe
 	part.CollisionGroup = group
 	CollectionService:AddTag(part, Ground.IGNORE_TAG)
 	part.Parent = parent
-	return part
+end
+
+-- 岩を1つ置く。切り立った縦の柱（円柱）の上に、同じ太さの球を頂として載せる。柱は Rakuseki 節の Iwa.Shizumi だけ
+-- 地面の下へ沈め、地面から Iwa.Takasa の高さまで立てる。柱の面は鉛直で足場が無いので、跳んでも岩に乗れない
+-- （前の、球を 25% 沈めただけの岩は上の端が約 10.5 で、斜面に乗って 1〜2 回跳べば越えられた。#114 の 10/22 の Studio）
+local function rock(name: string, diameter: number, position: Vector3, group: string, parent: Instance)
+	local iwa = Config.Rakuseki.Iwa
+	local y = Ground.heightAt(position.X, position.Z) or position.Y
+	local length = iwa.Takasa + iwa.Shizumi
+	-- 円柱の軸は部品の X の向きなので、Z のまわりに 90 度回して縦にする
+	local hashira = CFrame.new(position.X, y - iwa.Shizumi + length / 2, position.Z) * CFrame.Angles(0, 0, math.rad(90))
+	rockPart(`{name}Hashira`, Enum.PartType.Cylinder, Vector3.new(length, diameter, diameter), hashira, group, parent)
+	rockPart(
+		name,
+		Enum.PartType.Ball,
+		Vector3.one * diameter,
+		CFrame.new(position.X, y + iwa.Takasa, position.Z),
+		group,
+		parent
+	)
 end
 
 -- 落石地点に岩を3つ並べて置く
