@@ -9,8 +9,11 @@
 -- - 使用済みの枚は、キーの札に短い「済」の印を出す（使えないので入力の表記の代わり）。札の大きさは「済」でも入力の表記でも
 --   同じにし、使用済みになっても並びを動かさない。地と縁を薄くして文字を灰色にし、枚を斜めに切る線は HUDController が出す
 --   （色だけに頼らない）
+-- - スマホの秘計の枚（TouchControlsController。名前だけの大きい枚）の使用済みも、名前の下に同じ短い「済」の印を小さい札で出す
+--   （touchSumiOf。#182 の PM判断 10/22 朝に、原案との差として直した）
 
 local BattleStatus = require("./BattleStatus")
+local Config = require("./Config")
 local HudKankaku = require("./HudKankaku")
 
 export type Rect = {
@@ -49,6 +52,15 @@ local KEY_PADDING = 8
 -- 名前の欄の高さ
 local NAME_HEIGHT = 24
 
+-- スマホの秘計の枚の「済」の札の文字の大きさの基（縮めない画面での大きさ。前の「使用済み」の文字と同じ）と、枚の名前の欄の下端
+-- （TouchControlsController の HIKEI_NAME_Y + HIKEI_NAME_HEIGHT。札はこれより下に置く）
+HikeiMai.TOUCH_SUMI_SIZE = 18
+HikeiMai.TOUCH_NAME_BOTTOM = 54
+-- スマホの「済」の札の、文字の左右と上下の余白と、枚の下端からの離れ
+local TOUCH_SUMI_PADDING_X = 6
+local TOUCH_SUMI_PADDING_Y = 2
+local TOUCH_SUMI_BOTTOM = 6
+
 local function rect(x: number, y: number, width: number, height: number): Rect
 	return { x = x, y = y, width = width, height = height }
 end
@@ -65,6 +77,19 @@ end
 -- キーの札に出す文。使用済みなら「済」、使えるなら入力の表記
 function HikeiMai.keyTextOf(keyText: string, used: boolean): string
 	return if used then HikeiMai.SUMI_TEXT else keyText
+end
+
+-- スマホの秘計の枚（設計の大きさ cardWidth x cardHeight を戦闘の画面の倍率 layoutScale で縮めて出す）の「済」の札の文字の大きさと
+-- 範囲（枚の中の位置）。文字は TOUCH_SUMI_SIZE を基に、縮めた画面でも読める下限（Config.luau の SmallScreen 節の MinTextSize）を
+-- 下回らない大きさまで上げ、札は枚の下の真ん中に置く（前の「使用済み」の 18px は、一番小さいスマホで約 7px だった）
+function HikeiMai.touchSumiOf(cardWidth: number, cardHeight: number, layoutScale: number): (number, Rect)
+	local size = HikeiMai.TOUCH_SUMI_SIZE
+	if layoutScale > 0 then
+		size = math.max(size, math.ceil(Config.SmallScreen.MinTextSize / layoutScale))
+	end
+	local width = size + TOUCH_SUMI_PADDING_X * 2
+	local height = size + TOUCH_SUMI_PADDING_Y * 2
+	return size, rect((cardWidth - width) / 2, cardHeight - TOUCH_SUMI_BOTTOM - height, width, height)
 end
 
 -- 入力の表記 keyText と名前 nameText の枚の並び。枚の内側の余白は小さい札の余白（HudKankaku.FudaYoko・FudaTate）、

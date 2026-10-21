@@ -17,8 +17,10 @@
 -- - ガード中にサムスティックを倒すと緊急回避になる（InputController が Humanoid.MoveDirection から判定する。PC と同じ処理）
 -- - 奥義のボタンにストックの本数を出し、0 本なら暗くする。本数の札は、本数があれば HUD のストックの丸と同じ金、0 本なら
 --   弱い金属の色にし、体力が危ないときの赤と分ける（#182・#178 の PM判断 10/21 09:50。判断は ReplicatedStorage.Shared.OugiHyoji、
---   色は HudIsho.jotaiIroOf）。秘計の枚は HUD と同じく名前を出し、使用済みの枚は暗くして
---   「使用済み」を出す。持ち込みの無い枚は出さない。暗いボタンも押せば送る（使えるかはサーバーが決める）
+--   色は HudIsho.jotaiIroOf）。秘計の枚は HUD と同じく名前を出し、使用済みの枚は暗くして、PC の枚のキーの札と同じ短い「済」の
+--   印を名前の下に弱い金属の色の札で出す（#182 の PM判断 10/22 朝。大きさと位置は ReplicatedStorage.Shared.HikeiMai の
+--   touchSumiOf で、縮めた画面でも読める下限の大きさにする）。持ち込みの無い枚は出さない。暗いボタンも押せば送る
+--   （使えるかはサーバーが決める）
 -- - ボタンと秘計の枚は、HUD の共通の意匠（#182 の PM判断 10/21 09:50。HUD の監査の 14）の暗い地（墨）と薄い金属の縁にし、
 --   PC の秘計の枚と同じ地と縁の透明度・角の丸み・使用済みの斜めの線にする（HudIsho.Mai）。押している間は地を濃くして
 --   縁を金で太くし、使えない見た目（ストックの無い奥義・使用済みの秘計）では地を薄くして文字と縁を弱い金属の色にする
@@ -33,6 +35,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local HikeiMai = require(ReplicatedStorage.Shared.HikeiMai)
 local OugiHyoji = require(ReplicatedStorage.Shared.OugiHyoji)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
@@ -270,17 +273,23 @@ local function buildGui()
 			Parent = view.button,
 		})
 		HudIsho.rinkaku(name, 1.5)
+		-- 使用済みの「済」の札（PC の枚のキーの札と同じ短い印。赤くせず弱い金属の色）。大きさと位置は applyLayout が決める
 		local used = Ui.text({
 			Name = "Used",
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, HudKankaku.FudaYoko, 1, -8),
-			Size = UDim2.new(1, -HudKankaku.FudaYoko * 2, 0, 24),
-			Font = Ui.Font.Bold,
-			TextColor3 = Ui.Color.Disabled,
+			Font = Ui.Font.Heavy,
+			TextColor3 = HudIsho.NibuKinzoku,
 			TextXAlignment = Enum.TextXAlignment.Center,
-			Text = "使用済み",
+			Text = HikeiMai.SUMI_TEXT,
 			Visible = false,
 			Parent = view.button,
+		})
+		Ui.create("UICorner", { CornerRadius = UDim.new(0, 3), Parent = used })
+		Ui.create("UIStroke", {
+			Name = "Fuchi",
+			Color = HudIsho.NibuKinzoku,
+			Thickness = 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Parent = used,
 		})
 		-- 使用済みの印。名前の真ん中を左下から右上へ斜めに切る線（PC の秘計の枚と同じ。入力は受け取らない）
 		local sen = HudIsho.kirikomi({
@@ -331,7 +340,13 @@ local function applyLayout(): TouchLayout.Layout
 	place(guard, layout.guard, layout.scale)
 	place(ougi, layout.ougi, layout.scale)
 	for slot, card in hikeiCards do
-		place(card.view, layout.hikei[slot], layout.scale)
+		local rect = layout.hikei[slot]
+		place(card.view, rect, layout.scale)
+		-- 「済」の札は、縮めた画面でも読める大きさにして名前の下に置く
+		local textSize, sumi = HikeiMai.touchSumiOf(rect.width, rect.height, layout.scale)
+		card.used.TextSize = textSize
+		card.used.Position = UDim2.fromOffset(sumi.x, sumi.y)
+		card.used.Size = UDim2.fromOffset(sumi.width, sumi.height)
 	end
 	if not layout.fits and size.X > 0 and size.Y > 0 and warnedSize ~= size then
 		warnedSize = size
@@ -391,7 +406,7 @@ local function refreshOugi()
 	refreshLook(ougi)
 end
 
--- 持ち込んだ秘計の枚に名前を出す。使用済みの枚は暗くして「使用済み」を出し、持ち込みの無い枚は隠す
+-- 持ち込んだ秘計の枚に名前を出す。使用済みの枚は暗くして「済」の札を出し、持ち込みの無い枚は隠す
 local function refreshHikei()
 	local mochikomi = Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
 	local used = Hikei.decodeList(player:GetAttribute(Hikei.USED_ATTRIBUTE))

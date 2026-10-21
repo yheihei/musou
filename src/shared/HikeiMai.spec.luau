@@ -5,6 +5,7 @@ local Hikei = require("./Hikei")
 local HikeiMai = require("./HikeiMai")
 local HudKankaku = require("./HudKankaku")
 local InputMap = require("./InputMap")
+local TouchLayout = require("./TouchLayout")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -101,6 +102,56 @@ test(
 				)
 				expect(BattleStatus.textWidth(key, HikeiMai.KEY_SIZE) <= HikeiMai.keyWidthOf(key)).toBe(true)
 			end
+		end
+	end
+)
+
+test(
+	"スマホの秘計の枚の「済」の札は、一番小さいスマホでも読める大きさで、名前の下の枚の中に収まる",
+	function()
+		local minText = Config.SmallScreen.MinTextSize
+		-- 前の「使用済み」の文字（18px）は、狭い画面で読める下限を下回っていた
+		expect(18 * TouchLayout.compute(560, 240).scale < minText).toBe(true)
+		for _, size in { { 667, 317 }, { 560, 285 }, { 560, 240 }, { 1179, 761 }, { 1920, 1080 } } do
+			local layout = TouchLayout.compute(size[1], size[2])
+			for _, card in layout.hikei do
+				local textSize, r = HikeiMai.touchSumiOf(card.width, card.height, layout.scale)
+				local where = `{size[1]}x{size[2]}`
+				if textSize * layout.scale < minText - 1e-9 then
+					error(
+						`{where}: 「済」が {textSize * layout.scale} ピクセルで読める下限より小さい`
+					)
+				end
+				expect(textSize >= HikeiMai.TOUCH_SUMI_SIZE).toBe(true)
+				expect(r.x >= 0 and r.x + r.width <= card.width).toBe(true)
+				expect(r.y + r.height <= card.height).toBe(true)
+				-- 名前の欄（上端から TOUCH_NAME_BOTTOM まで）に重ならない
+				if r.y < HikeiMai.TOUCH_NAME_BOTTOM then
+					error(`{where}: 「済」の札（上端 {r.y}）が名前の欄に重なる`)
+				end
+				expect(r.height >= textSize).toBe(true)
+			end
+		end
+	end
+)
+
+test(
+	"スマホの秘計の枚の名前の欄の下端は、TouchControlsController の名前の欄と同じ値",
+	function()
+		local source = testkit.readFile("src/client/Controllers/TouchControlsController.luau") :: string
+		expect(source ~= nil).toBe(true)
+		local y = tonumber(string.match(source, "\nlocal HIKEI_NAME_Y = (%d+)\n"))
+		local height = tonumber(string.match(source, "\nlocal HIKEI_NAME_HEIGHT = (%d+)\n"))
+		expect(y ~= nil and height ~= nil).toBe(true)
+		expect((y :: number) + (height :: number)).toBe(HikeiMai.TOUCH_NAME_BOTTOM)
+		-- 使用済みは「済」の札で出し、前の「使用済み」の文字を残さない
+		for _, word in { "HikeiMai.touchSumiOf(", "Text = HikeiMai.SUMI_TEXT" } do
+			if not string.find(source, word, 1, true) then
+				error(`TouchControlsController.luau に「{word}」が無い`)
+			end
+		end
+		if string.find(source, '"使用済み"', 1, true) then
+			error("TouchControlsController.luau に「使用済み」の文字が残る")
 		end
 	end
 )
