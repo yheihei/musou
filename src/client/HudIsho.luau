@@ -136,4 +136,34 @@ function HudIsho.kinMoji(label: TextLabel, strokeThickness: number, color: Color
 	return HudIsho.rinkaku(label, strokeThickness)
 end
 
+-- 一時の知らせ（戦闘中の台詞・秘計の知らせ）の枠（#182 の HUD 監査の 17）。左下の体力の枠と同じ墨の地・角の丸み・薄い金属の
+-- 縁にして、古い意匠（灰色の地・金の縁・角の丸み 8）を戦闘の画面に残さない。大きさと位置と中の並べ方は呼ぶ側が決める
+HudIsho.Shirase = {
+	-- 地の透明度（左下の体力の枠と同じ）
+	Transparency = 0.3,
+	-- 角の丸みと縁の太さ（ピクセル）
+	Corner = 4,
+	Fuchi = 1,
+}
+
+-- 一時の知らせの枠。props で名前・位置・大きさなどを決め、children を角の丸みと縁の後に入れる
+function HudIsho.shirase(props: { [string]: any }, children: { Instance }?): Frame
+	local base: { [string]: any } = {
+		BackgroundColor3 = HudIsho.Color.Sumi,
+		BackgroundTransparency = HudIsho.Shirase.Transparency,
+		BorderSizePixel = 0,
+	}
+	for key, value in props do
+		base[key] = value
+	end
+	local list: { Instance } = {
+		Ui.create("UICorner", { CornerRadius = UDim.new(0, HudIsho.Shirase.Corner) }),
+		HudIsho.fuchi(HudIsho.Shirase.Fuchi),
+	}
+	for _, child in children or {} do
+		table.insert(list, child)
+	end
+	return Ui.create("Frame", base, list)
+end
+
 return HudIsho

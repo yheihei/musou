@@ -4,6 +4,8 @@
 -- 続けて届いた台詞は順番に出し、順番待ちの上限を超えたら古い台詞から捨てる。
 -- 1本を出しておく秒数と順番待ちの上限は Config.luau の Serifu 節、文は ReplicatedStorage.Shared.Serifu にある。
 --
+-- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、左下の体力の枠と同じ系統に
+--   そろえる（HUD 監査の 17）。話者の名前は会話窓と同じ色のまま
 -- - 顔は会話窓と同じ顔グラフィックの登録表から引く。登録の無い話者は顔の枠を出さない
 -- - 長い台詞は折り返し、枠に収まらなければ文字を小さくする（TEXT_SIZE_MIN まで）
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間）では、枠を少し狭く高くし（TOUCH_WIDTH x TOUCH_HEIGHT）、
@@ -21,6 +23,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
+local HudIsho = require(script.Parent.Parent.HudIsho)
 local Ui = require(script.Parent.Parent.Ui)
 
 local SerifuController = {}
@@ -74,7 +77,7 @@ local function buildGui(): Gui
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 0.5,
 	}, {
-		Ui.create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+		Ui.create("UICorner", { CornerRadius = UDim.new(0, HudIsho.Shirase.Corner) }),
 	})
 	local name = Ui.text({
 		Name = "SpeakerName",
@@ -88,17 +91,13 @@ local function buildGui(): Gui
 	})
 	-- タッチの配置で縮める倍率
 	local scaler = Ui.create("UIScale", { Name = "TouchScale" })
-	local panel = Ui.create("Frame", {
+	-- 枠は HUD の一時の知らせの意匠（墨の地・薄い金属の縁。HudIsho.shirase）
+	local panel = HudIsho.shirase({
 		Name = "Panel",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, MARGIN, 1, -BOTTOM),
 		Size = UDim2.fromOffset(WIDTH, HEIGHT),
-		BackgroundColor3 = Ui.Color.Panel,
-		BackgroundTransparency = 0.2,
-		BorderSizePixel = 0,
 	}, {
-		Ui.create("UICorner", { CornerRadius = UDim.new(0, 8) }),
-		Ui.create("UIStroke", { Color = Ui.Color.Accent, Thickness = 1 }),
 		scaler,
 		face,
 		name,
@@ -108,7 +107,7 @@ local function buildGui(): Gui
 	screen.Enabled = false
 	return {
 		screen = screen,
-		panel = panel :: Frame,
+		panel = panel,
 		scaler = scaler :: UIScale,
 		face = face :: ImageLabel,
 		name = name,

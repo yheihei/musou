@@ -3,6 +3,8 @@
 -- 発動・打ち消し・期限切れは発動者の軍の色、失敗（本人にだけ届く）は灰色の帯を付ける。
 -- 文は ReplicatedStorage.Shared.HikeiNotice、出しておく秒数は Config.luau の Hikei 節の NoticeTime にある。
 --
+-- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、戦闘中の台詞と同じ系統に
+--   そろえる（HUD 監査の 17）。消すときは地・帯・文字と一緒に縁も薄くする
 -- - 戦闘中の台詞（左下、HUD の上）と重ならないよう、右端の上寄りに縦に積む。新しい知らせを上に出す
 -- - 右上のミニマップ（Ui.Minimap）と重ならないよう、ミニマップの左に、ミニマップの上端から積む
 --   （ミニマップの下に積むと、低い画面で右下の HUD と重なるため）
@@ -23,6 +25,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
+local HudIsho = require(script.Parent.Parent.HudIsho)
 local Ui = require(script.Parent.Parent.Ui)
 
 local HikeiNoticeController = {}
@@ -86,6 +89,9 @@ local function fadeOut(panel: Frame)
 			TweenService:Create(child, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 		elseif child:IsA("Frame") then
 			TweenService:Create(child, info, { BackgroundTransparency = 1 }):Play()
+		elseif child:IsA("UIStroke") then
+			-- 薄い金属の縁も地と一緒に消す
+			TweenService:Create(child, info, { Transparency = 1 }):Play()
 		end
 	end
 	task.delay(FADE_TIME, function()
@@ -98,15 +104,12 @@ end
 local function show(notice: HikeiNotice.Notice)
 	order -= 1
 	local color = if notice.kind == "Shippai" then FAILURE_COLOR else Colors.Gun[notice.gun]
-	local panel = Ui.create("Frame", {
+	-- 枠は HUD の一時の知らせの意匠（墨の地・薄い金属の縁。HudIsho.shirase）。左端の帯で発動者の軍（失敗は灰色）を示す
+	local panel = HudIsho.shirase({
 		Name = "Notice",
 		LayoutOrder = order,
 		Size = UDim2.fromOffset(noticeWidth(), HEIGHT),
-		BackgroundColor3 = Ui.Color.Panel,
-		BackgroundTransparency = 0.2,
-		BorderSizePixel = 0,
 	}, {
-		Ui.create("UICorner", { CornerRadius = UDim.new(0, 8) }),
 		Ui.create("Frame", {
 			Name = "Stripe",
 			Size = UDim2.new(0, STRIPE, 1, 0),
