@@ -7,8 +7,9 @@ local test, expect = testkit.test, testkit.expect
 
 -- Config.luau の値を調整してもテストが揺れないよう、比べる設定と数え方の値を固定する
 local PARAMS: HojuTempo.Params = {
-	Kogeki = { Enabled = false, Interval = 3, Heisu = 6 },
-	Mushubi = { Enabled = false, Gensho = 3 },
+	Kogeki = { Enabled = false, Interval = 3, Heisu = 6, Taisho = "Zenbu" },
+	Mushubi = { Enabled = false, Gensho = 3, Taisho = "Zenbu" },
+	KumiawaseTaisho = "Kyoten",
 	Kyori = 20,
 	IdouSokudo = 2,
 	Interval = 0.25,
@@ -33,8 +34,10 @@ local function settei(fields: { [string]: any }): HojuTempo.Settei
 		kogeki = fields.kogeki == true,
 		interval = fields.interval or 3,
 		heisu = fields.heisu or 6,
+		kogekiTaisho = fields.kogekiTaisho or "Zenbu",
 		kasoku = fields.kasoku == true,
 		gensho = fields.gensho or 3,
+		kasokuTaisho = fields.kasokuTaisho or "Zenbu",
 	}
 end
 
@@ -86,8 +89,10 @@ test("既定の設定は HojuTempo 節の値で、B も C も切", function()
 		kogeki = false,
 		interval = 3,
 		heisu = 6,
+		kogekiTaisho = "Zenbu",
 		kasoku = false,
 		gensho = 3,
+		kasokuTaisho = "Zenbu",
 	})
 end)
 
@@ -95,10 +100,12 @@ test(
 	"B を使う設定で攻める側がいる拠点だけ、B の間隔と兵数で補充し、ほかは A のまま",
 	function()
 		local on = settei({ kogeki = true, interval = 3, heisu = 6 })
-		expect({ HojuTempo.hojuOf(true, on, KYOTEN_PARAMS) }).toEqual({ 3, 6, "B" })
-		expect({ HojuTempo.hojuOf(false, on, KYOTEN_PARAMS) }).toEqual({ 10, 2, "A" })
-		expect({ HojuTempo.hojuOf(true, settei({}), KYOTEN_PARAMS) }).toEqual({ 10, 2, "A" })
-		expect({ HojuTempo.hojuOf(true, nil, KYOTEN_PARAMS) }).toEqual({ 10, 2, "A" })
+		expect({ HojuTempo.hojuOf(true, false, on, KYOTEN_PARAMS) }).toEqual({ 3, 6, "B" })
+		expect({ HojuTempo.hojuOf(false, false, on, KYOTEN_PARAMS) }).toEqual({ 10, 2, "A" })
+		expect({ HojuTempo.hojuOf(true, false, settei({}), KYOTEN_PARAMS) }).toEqual({ 10, 2, "A" })
+		expect({ HojuTempo.hojuOf(true, false, nil, KYOTEN_PARAMS) }).toEqual({ 10, 2, "A" })
+		-- 対象が Zenbu（10/21 朝の比較の B）なら、攻められている本陣も B
+		expect({ HojuTempo.hojuOf(true, true, on, KYOTEN_PARAMS) }).toEqual({ 3, 6, "B" })
 	end
 )
 
@@ -124,7 +131,7 @@ test(
 )
 
 test("B でも1回に足す兵数は守備の上限を超えない（Kyoten.hojuHeisu に上限を渡す）", function()
-	local interval, heisu = HojuTempo.hojuOf(true, settei({ kogeki = true }), KYOTEN_PARAMS)
+	local interval, heisu = HojuTempo.hojuOf(true, false, settei({ kogeki = true }), KYOTEN_PARAMS)
 	expect(interval).toBe(3)
 	expect(Kyoten.hojuHeisu(0, false, KYOTEN_PARAMS, heisu)).toBe(6)
 	expect(Kyoten.hojuHeisu(27, false, KYOTEN_PARAMS, heisu)).toBe(3)
@@ -137,15 +144,17 @@ test(
 	function()
 		local on = settei({ kasoku = true, gensho = 3 })
 		-- 守備の兵数 0・攻める側あり・上忍なし → C
-		expect({ HojuTempo.mushubiDamage(0, 1, 0, 0.5, on, KYOTEN_PARAMS) }).toEqual({ 1.5, true })
+		expect({ HojuTempo.mushubiDamage(0, 1, 0, false, 0.5, on, KYOTEN_PARAMS) }).toEqual({ 1.5, true })
 		-- 上忍か首領が残る間は A（毎秒 1）。首領の撃破を必須にしない
-		expect({ HojuTempo.mushubiDamage(0, 1, 1, 0.5, on, KYOTEN_PARAMS) }).toEqual({ 0.5, false })
+		expect({ HojuTempo.mushubiDamage(0, 1, 1, false, 0.5, on, KYOTEN_PARAMS) }).toEqual({ 0.5, false })
 		-- データの守備が残る（見える敵が 0 でも）か、攻める側がいなければ減らない
-		expect({ HojuTempo.mushubiDamage(1, 1, 0, 0.5, on, KYOTEN_PARAMS) }).toEqual({ 0, false })
-		expect({ HojuTempo.mushubiDamage(0, 0, 0, 0.5, on, KYOTEN_PARAMS) }).toEqual({ 0, false })
+		expect({ HojuTempo.mushubiDamage(1, 1, 0, false, 0.5, on, KYOTEN_PARAMS) }).toEqual({ 0, false })
+		expect({ HojuTempo.mushubiDamage(0, 0, 0, false, 0.5, on, KYOTEN_PARAMS) }).toEqual({ 0, false })
 		-- C を使わない設定は A のまま
-		expect({ HojuTempo.mushubiDamage(0, 2, 0, 0.5, settei({}), KYOTEN_PARAMS) }).toEqual({ 0.5, false })
-		expect({ HojuTempo.mushubiDamage(0, 2, 0, 0.5, nil, KYOTEN_PARAMS) }).toEqual({ 0.5, false })
+		expect({ HojuTempo.mushubiDamage(0, 2, 0, false, 0.5, settei({}), KYOTEN_PARAMS) }).toEqual({ 0.5, false })
+		expect({ HojuTempo.mushubiDamage(0, 2, 0, false, 0.5, nil, KYOTEN_PARAMS) }).toEqual({ 0.5, false })
+		-- 対象が Zenbu（10/21 朝の比較の C）なら、守備も首領もいない本陣も C
+		expect({ HojuTempo.mushubiDamage(0, 1, 0, true, 0.5, on, KYOTEN_PARAMS) }).toEqual({ 1.5, true })
 	end
 )
 
@@ -157,7 +166,7 @@ test("C でも耐久は間隔ごとに少しずつ減り、一度に 0 になら
 	local captured = false
 	while not captured and ticks < 100 do
 		ticks += 1
-		local amount = HojuTempo.mushubiDamage(0, 1, 0, 0.5, on, KYOTEN_PARAMS)
+		local amount = HojuTempo.mushubiDamage(0, 1, 0, false, 0.5, on, KYOTEN_PARAMS)
 		captured = Kyoten.damage(kyoten, amount, KYOTEN_PARAMS)
 	end
 	-- 6 を毎秒 3 で減らすと、0.5 秒の間隔 4 回（2 秒）かかる
@@ -327,6 +336,9 @@ test(
 			naka = 4,
 			jikan = { sento = 2, jonin = 1, idou = 0, machi = 1 },
 			gekiha = 1,
+			kyoto = 0,
+			-- 出ている個体の数を渡していないので、平均は無い
+			kotai = { tekiMax = 0, mikataMax = 0 },
 		})
 	end
 )
@@ -501,4 +513,324 @@ test("決着した後は数えない", function()
 	expect(described.players).toEqual({})
 	expect(described.hoju.kaisu).toBe(0)
 	expect(described.fuka.kotaiMax).toBe(0)
+end)
+
+test(
+	"対象は Zenbu（本陣も含む全部）と Kyoten（本陣を除く通常拠点）だけを受け付ける",
+	function()
+		expect(HojuTempo.taishoOf("Zenbu")).toBe("Zenbu")
+		expect(HojuTempo.taishoOf("kyoten")).toBe("Kyoten")
+		expect(HojuTempo.taishoOf("Honjin")).toBe(nil)
+		expect(HojuTempo.taishoOf(1)).toBe(nil)
+		expect(HojuTempo.taishoOf(nil)).toBe(nil)
+		expect(HojuTempo.kikuOf("Zenbu", true)).toBe(true)
+		expect(HojuTempo.kikuOf("Kyoten", true)).toBe(false)
+		expect(HojuTempo.kikuOf("Kyoten", false)).toBe(true)
+	end
+)
+
+test(
+	"組合せの設定は B と C を両方使い、どちらも本陣を除く通常拠点だけに効かせる",
+	function()
+		local kumiawase = HojuTempo.kumiawaseSettei(PARAMS)
+		expect(kumiawase).toEqual({
+			kogeki = true,
+			interval = 3,
+			heisu = 6,
+			kogekiTaisho = "Kyoten",
+			kasoku = true,
+			gensho = 3,
+			kasokuTaisho = "Kyoten",
+		})
+		expect(HojuTempo.tekiyoOf(kumiawase)).toEqual({
+			Honjin = { hoju = "A", mushubi = "A" },
+			Kyoten = { hoju = "B", mushubi = "C" },
+		})
+		-- 既定（A）と、対象が Zenbu の B と C（10/21 朝の比較）
+		local a = { hoju = "A", mushubi = "A" }
+		expect(HojuTempo.tekiyoOf(HojuTempo.defaultSettei(PARAMS))).toEqual({ Honjin = a, Kyoten = a })
+		expect(HojuTempo.tekiyoOf(nil)).toEqual({ Honjin = a, Kyoten = a })
+		local bc = { hoju = "B", mushubi = "C" }
+		expect(HojuTempo.tekiyoOf(settei({ kogeki = true, kasoku = true }))).toEqual({ Honjin = bc, Kyoten = bc })
+		-- 対象を1つずつ戻せる（B だけ本陣にも効かせる）
+		expect(HojuTempo.tekiyoOf(settei({ kogeki = true, kasoku = true, kasokuTaisho = "Kyoten" }))).toEqual({
+			Honjin = { hoju = "B", mushubi = "A" },
+			Kyoten = bc,
+		})
+	end
+)
+
+test(
+	"組合せの B は、軍によらず攻められている通常拠点だけ B にし、攻められている本陣は A のまま",
+	function()
+		local kumiawase = HojuTempo.kumiawaseSettei(PARAMS)
+		-- 判断は拠点の軍を見ないので、敵軍の拠点も味方軍の拠点も同じになる
+		for _, gun in { "Tekigun", "Mikatagun" } do
+			local kyoten = { HojuTempo.hojuOf(true, false, kumiawase, KYOTEN_PARAMS) }
+			local honjin = { HojuTempo.hojuOf(true, true, kumiawase, KYOTEN_PARAMS) }
+			expect({ gun, kyoten }).toEqual({ gun, { 3, 6, "B" } })
+			expect({ gun, honjin }).toEqual({ gun, { 10, 2, "A" } })
+		end
+		-- 攻められていない通常拠点は A
+		expect({ HojuTempo.hojuOf(false, false, kumiawase, KYOTEN_PARAMS) }).toEqual({ 10, 2, "A" })
+		-- 間隔と兵数を1つずつ戻しても、対象は変わらない
+		local modoshi = settei({ kogeki = true, interval = 10, heisu = 6, kogekiTaisho = "Kyoten" })
+		expect({ HojuTempo.hojuOf(true, false, modoshi, KYOTEN_PARAMS) }).toEqual({ 10, 6, "B" })
+		expect({ HojuTempo.hojuOf(true, true, modoshi, KYOTEN_PARAMS) }).toEqual({ 10, 2, "A" })
+	end
+)
+
+test(
+	"組合せの C は、守備も首領もいない本陣でも A の毎秒 1 のままで、通常拠点だけ毎秒 3",
+	function()
+		local kumiawase = HojuTempo.kumiawaseSettei(PARAMS)
+		expect({ HojuTempo.mushubiDamage(0, 1, 0, false, 0.5, kumiawase, KYOTEN_PARAMS) }).toEqual({ 1.5, true })
+		expect({ HojuTempo.mushubiDamage(0, 1, 0, true, 0.5, kumiawase, KYOTEN_PARAMS) }).toEqual({ 0.5, false })
+		-- 通常拠点でも、上忍が範囲の中に残る間は A
+		expect({ HojuTempo.mushubiDamage(0, 1, 1, false, 0.5, kumiawase, KYOTEN_PARAMS) }).toEqual({ 0.5, false })
+		-- 守備がいる本陣は今までどおり減らない
+		expect({ HojuTempo.mushubiDamage(4, 1, 1, true, 0.5, kumiawase, KYOTEN_PARAMS) }).toEqual({ 0, false })
+	end
+)
+
+test(
+	"C は前の判断を持ち越さず、補充・帰還・増援で守備が戻った間隔から止まり、守備がまた 0 になれば C に戻る",
+	function()
+		local kumiawase = HojuTempo.kumiawaseSettei(PARAMS)
+		-- 0.5 秒ごとの、データの守備の兵数・範囲の中の上忍と首領の数と、そのときの減り
+		local steps = {
+			{ 0, 0, 1.5, true }, -- 守備を倒しきった
+			{ 2, 0, 0, false }, -- 補充で 2 戻った
+			{ 0, 0, 1.5, true }, -- 補充の 2 も倒した
+			{ 0, 1, 0.5, false }, -- 上忍が帰還して範囲の中にいる（部隊なし）
+			{ 5, 1, 0, false }, -- 増援の部隊が着いた
+			{ 0, 0, 1.5, true }, -- また守備も上忍もいない
+		}
+		for index, step in steps do
+			local amount, kasoku = HojuTempo.mushubiDamage(step[1], 1, step[2], false, 0.5, kumiawase, KYOTEN_PARAMS)
+			expect({ index, amount, kasoku }).toEqual({ index, step[3], step[4] })
+		end
+		-- 攻める側がいなくなれば止まる
+		expect({ HojuTempo.mushubiDamage(0, 0, 0, false, 0.5, kumiawase, KYOTEN_PARAMS) }).toEqual({ 0, false })
+	end
+)
+
+test(
+	"記録は本陣と通常拠点に分けて、範囲の中の時間・撃破/分・共闘の秒・出ている個体の数・下忍待ちを数える",
+	function()
+		local kiroku = HojuTempo.new(0)
+		local gake = bamen("Gakeshita", { shubiHeisu = 6 })
+		local gakeKyoto = bamen("Gakeshita", { shubiHeisu = 6, mikata = true })
+		local honjin = bamen("FumaHonjin", { honjin = true, shubiHeisu = 10 })
+		-- 通常拠点に A は 4 秒（うち 3 秒は味方軍の部隊と共闘。下忍待ち 2 秒）、B は 1 秒
+		HojuTempo.sample(kiroku, 1, 1, {
+			sample("A", { kinrin = 2, bamen = gake }),
+			sample("B", { bamen = gake }),
+		}, { kotai = 20, teki = 16, mikata = 4 }, PARAMS)
+		local kyotoFuka = { kotai = 30, teki = 24, mikata = 6 }
+		HojuTempo.sample(kiroku, 2, 1, { sample("A", { kinrin = 1, bamen = gakeKyoto }) }, kyotoFuka, PARAMS)
+		HojuTempo.taoreta(kiroku, 2, "A", gakeKyoto, { { name = "A", kinrin = 0, bamen = gakeKyoto } }, PARAMS)
+		HojuTempo.sample(kiroku, 4, 2, { sample("A", { kinrin = 1, bamen = gakeKyoto }) }, kyotoFuka, PARAMS)
+		-- 拠点の外を 1 秒移動してから、本陣に 4 秒（首領が近いだけの 1 秒と手待ちの 1 秒を挟む下忍待ち 3 秒）
+		HojuTempo.sample(kiroku, 5, 1, { sample("A", { speed = 10 }) }, nil, PARAMS)
+		local honjinFuka = { kotai = 10, teki = 10, mikata = 0 }
+		HojuTempo.sample(kiroku, 6, 1, { sample("A", { kinrin = 1, bamen = honjin }) }, honjinFuka, PARAMS)
+		HojuTempo.taoreta(kiroku, 6, "A", honjin, { { name = "A", kinrin = 0, bamen = honjin } }, PARAMS)
+		HojuTempo.sample(kiroku, 7, 1, { sample("A", { jonin = true, bamen = honjin }) }, honjinFuka, PARAMS)
+		HojuTempo.sample(kiroku, 8, 1, { sample("A", { bamen = honjin }) }, honjinFuka, PARAMS)
+		HojuTempo.sample(kiroku, 9, 1, { sample("A", { kinrin = 2, bamen = honjin }) }, honjinFuka, PARAMS)
+		local described = HojuTempo.describe(kiroku, 9)
+		local a = described.players.A.kubun
+		expect(a.Kyoten).toEqual({
+			naka = 4,
+			jikan = { sento = 4, jonin = 0, idou = 0, machi = 0 },
+			gekiha = 1,
+			gekihaPerMin = 15,
+			kyoto = 3,
+			kotai = { tekiMax = 24, tekiHeikin = 22, mikataMax = 6, mikataHeikin = 5.5 },
+			machi = {
+				setteki = { kaisu = 1, max = 2, heikin = 2 },
+				owari = { Setteki = { kaisu = 1, max = 2, heikin = 2 } },
+			},
+		})
+		expect(a.Honjin).toEqual({
+			naka = 4,
+			jikan = { sento = 2, jonin = 1, idou = 0, machi = 1 },
+			gekiha = 1,
+			gekihaPerMin = 15,
+			kyoto = 0,
+			kotai = { tekiMax = 10, tekiHeikin = 10, mikataMax = 0, mikataHeikin = 0 },
+			machi = {
+				setteki = { kaisu = 1, max = 3, heikin = 3 },
+				owari = { Setteki = { kaisu = 1, max = 3, heikin = 3 } },
+			},
+		})
+		-- 拠点の外の移動は区分に数えない
+		expect(described.players.A.zentai).toBe(9)
+		expect(described.players.A.naka).toBe(8)
+		-- 出撃メンバーを合わせた区分の記録（B の手待ち 1 秒を足す）
+		local kyoten = described.kubun.Kyoten
+		expect(kyoten.naka).toBe(5)
+		expect(kyoten.jikan).toEqual({ sento = 4, jonin = 0, idou = 0, machi = 1 })
+		expect(kyoten.gekihaPerMin).toBe(12)
+		expect(kyoten.kyoto).toBe(3)
+		expect(kyoten.kotai).toEqual({ tekiMax = 24, tekiHeikin = 20.8, mikataMax = 6, mikataHeikin = 5.2 })
+		expect(kyoten.machi.setteki).toEqual({ kaisu = 1, max = 2, heikin = 2 })
+		expect(described.kubun.Honjin.machi.setteki).toEqual({ kaisu = 1, max = 3, heikin = 3 })
+		expect(described.kubun.Honjin.gekihaPerMin).toBe(15)
+	end
+)
+
+test(
+	"制圧は本陣と通常拠点に分けて、制圧した軍ごとに入ってから制圧までの秒・時間の内訳・耐久の減りを数える",
+	function()
+		local kiroku = HojuTempo.new(0)
+		local gake = bamen("Gakeshita", {})
+		local honjin = bamen("FumaHonjin", { honjin = true })
+		HojuTempo.sample(kiroku, 1, 1, {
+			sample("A", { kinrin = 1, bamen = gake }),
+			sample("B", { bamen = gake }),
+		}, nil, PARAMS)
+		HojuTempo.sample(kiroku, 3, 2, { sample("A", { kinrin = 1, bamen = gake }) }, nil, PARAMS)
+		HojuTempo.seiatsu(kiroku, 4, "Gakeshita", false, "Mikatagun", { Kotai = 26, MushubiKasoku = 4 }, gake, PARAMS)
+		HojuTempo.sample(kiroku, 6, 1, { sample("A", { kinrin = 1, bamen = honjin }) }, nil, PARAMS)
+		HojuTempo.seiatsu(kiroku, 10, "FumaHonjin", true, "Mikatagun", { Kotai = 44, Mushubi = 6 }, honjin, PARAMS)
+		-- 敵軍が取り返した（出撃メンバーは中にいない）
+		HojuTempo.seiatsu(kiroku, 12, "Gakeshita", false, "Tekigun", {
+			Kotai = 26,
+			Butai = 15,
+			MushubiKasoku = 4,
+		}, nil, PARAMS)
+		local kubun = HojuTempo.describe(kiroku, 12).kubun
+		expect(kubun.Kyoten.seiatsu).toEqual({
+			Mikatagun = {
+				kaisu = 1,
+				made = { kaisu = 2, max = 3, heikin = 3 },
+				jikan = { sento = 3, jonin = 0, idou = 0, machi = 1 },
+				gensho = { Kotai = 26, MushubiKasoku = 4 },
+			},
+			Tekigun = {
+				kaisu = 1,
+				made = { kaisu = 0 },
+				jikan = { sento = 0, jonin = 0, idou = 0, machi = 0 },
+				gensho = { Kotai = 0, Butai = 15, MushubiKasoku = 0 },
+			},
+		})
+		expect(kubun.Honjin.seiatsu).toEqual({
+			Mikatagun = {
+				kaisu = 1,
+				made = { kaisu = 1, max = 4, heikin = 4 },
+				jikan = { sento = 1, jonin = 0, idou = 0, machi = 0 },
+				gensho = { Kotai = 44, Mushubi = 6 },
+			},
+		})
+	end
+)
+
+test(
+	"補充は本陣と通常拠点に分けて種類ごとに数え、拠点と拠点の軍ごとに予備兵の推移と補充のほかの減りを数える",
+	function()
+		local kiroku = HojuTempo.new(0)
+		local function gakeshita(fields: { [string]: any }): HojuTempo.HojuSpec
+			local merged: { [string]: any } =
+				{ kyoten = "Gakeshita", butai = "ShubiGakeshita", kind = "B", want = 6, kogeki = 1 }
+			for key, value in fields do
+				merged[key] = value
+			end
+			return hojuSpec(merged)
+		end
+		-- 通常拠点の B。帳簿の予備兵 60 から 6・6・4 を移し、2 回目は味方軍の部隊と共闘していた
+		HojuTempo.hoju(kiroku, 1, gakeshita({ amount = 6, yobihei = 54 }), PARAMS)
+		HojuTempo.setteki(kiroku, 2.5, { { butai = "ShubiGakeshita", at = 2, kind = "Wide" } }, {}, {}, PARAMS)
+		HojuTempo.hoju(kiroku, 4, gakeshita({ amount = 6, yobihei = 48, mikata = true }), PARAMS)
+		-- 3 回目の前に、補充のほかで予備兵が 2 減った
+		HojuTempo.hoju(kiroku, 7, gakeshita({ amount = 4, yobihei = 42 }), PARAMS)
+		-- 攻められている本陣は A のまま
+		HojuTempo.hoju(
+			kiroku,
+			10,
+			hojuSpec({
+				kyoten = "FumaHonjin",
+				honjin = true,
+				butai = "ShubiFuma",
+				kind = "A",
+				want = 2,
+				amount = 2,
+				kogeki = 1,
+				yobihei = 78,
+			}),
+			PARAMS
+		)
+		-- 取った側には守備の軍団が無いので、求めても足せない
+		HojuTempo.hoju(
+			kiroku,
+			11,
+			hojuSpec({ kyoten = "Gakeshita", gun = "Mikatagun", kind = "A", want = 2, amount = 0, yobihei = 0 }),
+			PARAMS
+		)
+		HojuTempo.kessan(kiroku, 12, PARAMS)
+		local described = HojuTempo.describe(kiroku, 12)
+		local kyoten = described.kubun.Kyoten.hoju
+		expect(kyoten.B.kaisu).toBe(3)
+		expect(kyoten.B.heisu).toBe(16)
+		expect(kyoten.B.kogekiKaisu).toBe(3)
+		expect(kyoten.B.kyotoKaisu).toBe(1)
+		expect(kyoten.B.kyotoHeisu).toBe(6)
+		expect(kyoten.B.setteki).toEqual({ kaisu = 1, max = 1.5, heikin = 1.5 })
+		expect(kyoten.B.shutsugen).toEqual({ Wide = 1 })
+		expect(kyoten.B.settekiNashi).toEqual({ Kessan = 2 })
+		expect(kyoten.A.kaisu).toBe(1)
+		expect(kyoten.A.fuka).toBe(1)
+		-- 本陣は B が 0 回で、A の補充だけ
+		local honjin = described.kubun.Honjin.hoju
+		expect(honjin.B.kaisu).toBe(0)
+		expect(honjin.A.kaisu).toBe(1)
+		expect(honjin.A.heisu).toBe(2)
+		expect(honjin.A.settekiNashi).toEqual({ Kessan = 1 })
+		-- 全体の集計は区分の和
+		expect(described.hoju.toukei.B.kaisu).toBe(3)
+		expect(described.hoju.toukei.A.kaisu).toBe(2)
+		-- 拠点と拠点の軍ごとの予備兵（最初の補充の前 60、最後の補充の後 42、補充で移した 16 と、ほかで減った 2）
+		expect(described.hoju.kyoten.Gakeshita.Tekigun).toEqual({
+			honjin = false,
+			kaisu = { B = 3 },
+			heisu = { B = 16 },
+			yobihei = { mae = 60, ato = 42, sa = 18, heisu = 16, zure = 1, zureHeisu = 2 },
+		})
+		expect(described.hoju.kyoten.Gakeshita.Mikatagun.yobihei).toEqual({
+			mae = 0,
+			ato = 0,
+			sa = 0,
+			heisu = 0,
+			zure = 0,
+			zureHeisu = 0,
+		})
+		expect(described.hoju.kyoten.FumaHonjin.Tekigun.yobihei).toEqual({
+			mae = 80,
+			ato = 78,
+			sa = 2,
+			heisu = 2,
+			zure = 0,
+			zureHeisu = 0,
+		})
+	end
+)
+
+test("出した敵軍の個体は、部隊がいた所の区分と出し方ごとにも数える", function()
+	local kiroku = HojuTempo.new(0)
+	HojuTempo.shutsugen(kiroku, "Wide", "Kyoten")
+	HojuTempo.shutsugen(kiroku, "Near", "Kyoten")
+	HojuTempo.shutsugen(kiroku, "Wide", "Honjin")
+	HojuTempo.shutsugen(kiroku, "Karamachi", "Soto")
+	-- 味方軍の個体は区分に数えない
+	HojuTempo.shutsugen(kiroku, "Near")
+	local described = HojuTempo.describe(kiroku, 60)
+	expect(described.fuka.shutsugen).toEqual({ Wide = 2, Near = 2, Karamachi = 1 })
+	expect(described.fuka.shutsugenKubun).toEqual({
+		Kyoten = { Wide = 1, Near = 1 },
+		Honjin = { Wide = 1 },
+		Soto = { Karamachi = 1 },
+	})
+	expect(described.kubun.Kyoten.shutsugen).toEqual({ Wide = 1, Near = 1 })
+	expect(described.kubun.Honjin.shutsugen).toEqual({ Wide = 1 })
 end)

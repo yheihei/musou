@@ -163,6 +163,12 @@ local function setteiOf(): { [string]: any }
 	}
 end
 
+-- 今の設定（DumpShuryosen の setting と同じ形）。補充のテンポの比較（HojuTempoService）が、ほかの比べる設定を混ぜて
+-- いないかを記録に添えるのに使う（#134）
+function HonjinBunriService.setteiOf(): { [string]: any }
+	return setteiOf()
+end
+
 -- 比べる設定が今の出撃に効くかの文
 local function kikuText(): string
 	if StageService.getPhase() ~= "Battle" then

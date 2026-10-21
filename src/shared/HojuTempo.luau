@@ -9,7 +9,12 @@
 --   攻められていない拠点は A。間隔が替わった直後は、前の間隔で数えた分を今の間隔までにする（stepHoju）。
 --   守備の上限・孤立・軍団の帳簿で出せる兵数は、呼ぶ側（KyotenService）が今までどおり決める
 -- - C 守備のいない拠点の制圧の加速: 守備のいない減りが起きる間（データの守備の兵数が 0 で、攻める側が範囲の中にいる）のうち、
---   範囲の中に拠点の軍の倒れていない上忍・首領がいない間だけ、1秒あたりの減りを C の値にする。いる間は A
+--   範囲の中に拠点の軍の倒れていない上忍・首領がいない間だけ、1秒あたりの減りを C の値にする。いる間は A。
+--   前の判断を持ち越さず、呼ぶ側が間隔ごとに今の守備と上忍・首領で決め直すので、帰還・増援・補充で守備が戻れば次の間隔で止まる
+-- - B と C は、それぞれ効かせる拠点（対象 Taisho）を持つ。Zenbu は本陣も含む全部の拠点、Kyoten は本陣を除く通常拠点だけで、
+--   対象の外の拠点は A のまま。どちらも両軍の拠点に同じ決まりで効く
+-- - B と C の組合せ（2026-10-21 09:50 の PM判断）: 本陣を除く通常拠点だけに B と C を両方効かせ、両軍の本陣は A のままにする
+--   （kumiawaseSettei。対象は HojuTempo 節の KumiawaseTaisho）
 --
 -- 記録
 -- - 下忍待ち: 出撃メンバーの近く（Kyori の内）で敵軍の下忍の個体が倒れ、ほかに攻撃できる下忍（Kyori の内の倒れていない
@@ -25,6 +30,11 @@
 --   部隊がいなくなった・拠点が制圧された・SettekiLimit 秒たった・決着したら、接敵なしで追うのをやめる
 -- - 制圧: 制圧した秒と軍、前の制圧（無ければ戦闘の始め）からの耐久の減りの内訳、出撃メンバーごとの入ってから制圧までの時間
 -- - 負荷の目安: 出ている下忍の個体の数（両軍・敵軍・味方軍）の最大と平均、出した個体の出し方ごとの数
+-- - 本陣と通常拠点（区分 Kubun）を分けて、敵軍の拠点の範囲の中にいた時間と内訳・倒した数・共闘の秒（範囲の中に味方軍の部隊も
+--   いた間）・出ている個体の数、下忍待ち、制圧、補充の種類ごとの数と接敵、出した敵軍の個体の出し方を数える
+--   （本陣が A のままで、通常拠点だけ B と C になったかと、共闘で全体の枠を奪い合っていないかを読む）
+-- - 拠点と拠点の軍ごとに、補充の種類ごとの数と、帳簿の予備兵の推移（最初の補充の前・最後の補充の後と、補充のほかに減った分）を
+--   数える（予備兵の差分と、同じ兵を二重に使っていないかを読む）
 -- - 決着した後は数えない。記録は呼ぶ側が次の出撃まで残す
 
 local Config = require("./Config")
@@ -32,17 +42,32 @@ local Kyoten = require("./Kyoten")
 
 export type Params = Config.HojuTempoSection
 
--- 比べる設定。kogeki・interval・heisu は B（攻めている拠点の補充）、kasoku・gensho は C（守備のいない拠点の制圧の加速）
+-- B と C を効かせる拠点（対象）。Zenbu は本陣も含む全部の拠点、Kyoten は本陣を除く通常拠点だけ
+export type Taisho = Config.HojuTempoTaisho
+
+-- 比べる設定。kogeki・interval・heisu・kogekiTaisho は B（攻めている拠点の補充）、kasoku・gensho・kasokuTaisho は
+-- C（守備のいない拠点の制圧の加速）
 export type Settei = {
 	kogeki: boolean,
 	interval: number,
 	heisu: number,
+	kogekiTaisho: Taisho,
 	kasoku: boolean,
 	gensho: number,
+	kasokuTaisho: Taisho,
 }
 
 -- 補充の種類。A は今の補充、B は攻めている拠点の補充
 export type HojuKind = "A" | "B"
+
+-- 守備のいない減りの種類。A は今の減り（Kyoten 節の MushubiGensho）、C は守備のいない拠点の制圧の加速
+export type MushubiKind = "A" | "C"
+
+-- 拠点の区分。本陣（Honjin）か、本陣でない通常拠点（Kyoten）か
+export type Kubun = "Honjin" | "Kyoten"
+
+-- 区分ごとの、効く補充と守備のいない減りの種類
+export type Tekiyo = { hoju: HojuKind, mushubi: MushubiKind }
 
 -- 時間の振り分け。交戦（攻撃できる下忍がいる）・上忍と首領（下忍はいないが上忍か首領の個体が近い）・移動・手待ち
 export type Jotai = "Sento" | "Jonin" | "Idou" | "Machi"
@@ -86,7 +111,16 @@ export type Machi = {
 
 export type Jikan = { sento: number, jonin: number, idou: number, machi: number }
 
--- 敵軍の拠点1つの、出撃メンバー1人が範囲に入ってから制圧までの時間
+-- 範囲の中にいた間の、出ている下忍の個体の数（全体の枠の奪い合いの目安）。jikan は数えた秒、Sekibun は数 × 秒の合計
+export type KotaiSekibun = {
+	jikan: number,
+	tekiMax: number,
+	tekiSekibun: number,
+	mikataMax: number,
+	mikataSekibun: number,
+}
+
+-- 敵軍の拠点1つ（と、本陣か通常拠点かの区分1つ）の、出撃メンバー1人が範囲に入ってから制圧までの時間
 export type KyotenJikan = {
 	-- 初めて範囲に入った秒
 	hairi: number,
@@ -95,6 +129,10 @@ export type KyotenJikan = {
 	jikan: Jikan,
 	-- 範囲の中で倒した下忍の数
 	gekiha: number,
+	-- 範囲の中に拠点の軍の相手の部隊（味方軍の部隊）もいた秒（共闘）
+	kyoto: number,
+	-- 範囲の中にいた間の、出ている下忍の個体の数
+	kotai: KotaiSekibun,
 }
 
 -- 出撃メンバー1人の記録
@@ -118,6 +156,8 @@ export type Member = {
 	machiBamen: { [string]: { [string]: { [string]: Toukei } } },
 	-- 拠点 ID から引く、まだ制圧していない敵軍の拠点の範囲の中にいた時間
 	kyoten: { [string]: KyotenJikan },
+	-- 区分（Honjin・Kyoten）から引く、敵軍の拠点の範囲の中にいた時間（制圧しても消さずに足していく）
+	kubun: { [string]: KyotenJikan },
 }
 
 -- 出撃メンバー1人の、位置を調べた時の様子
@@ -190,11 +230,33 @@ export type HojuToukei = {
 	-- 攻める側がいる拠点の補充の回数と、足した兵数の合計
 	kogekiKaisu: number,
 	kogekiHeisu: number,
+	-- 範囲の中に拠点の軍の相手の部隊がいた（敵軍の拠点では味方軍の部隊と共闘していた）補充の回数と、足した兵数の合計
+	kyotoKaisu: number,
+	kyotoHeisu: number,
 	-- 補充から接敵までの秒（全部と、個体が近くに来た接敵だけ）
 	setteki: Toukei,
 	settekiKotai: Toukei,
+	-- 個体が近くに来た接敵の、個体の出し方ごとの数
+	shutsugen: { [string]: number },
 	-- 接敵なしで追うのをやめた回数（理由ごと）
 	settekiNashi: { [string]: number },
+}
+
+-- 拠点1つ・拠点の軍1つの、補充の数と帳簿の予備兵の推移
+export type HojuKyoten = {
+	honjin: boolean,
+	-- 補充の種類ごとの回数と、足した兵数の合計
+	kaisu: { [string]: number },
+	heisu: { [string]: number },
+	-- 帳簿の予備兵の、最初の補充の前と最後の補充の後（帳簿を使わないステージは nil）
+	yobiheiMae: number?,
+	yobiheiAto: number?,
+	-- 予備兵が分かる補充で足した兵数の合計（補充のほかに減っていなければ yobiheiMae − yobiheiAto と同じ）
+	yobiheiHeisu: number,
+	-- 前の補充の後の予備兵から、この補充で足した兵数を引いた数と、この補充の後の予備兵が食い違った回数と、その差の合計
+	-- （正なら補充のほかに予備兵が減った。同じ軍団の再編・再起でも減る。負なら増えた）
+	zure: number,
+	zureHeisu: number,
 }
 
 -- 出撃メンバーの近く（Kyori の内）にいる下忍の個体。butai は属する部隊、at は出した時刻（os.clock。分からなければ nil）、
@@ -229,6 +291,8 @@ export type Fuka = {
 	mikataSekibun: number,
 	-- 出した個体の数（出し方ごと）
 	shutsugen: { [string]: number },
+	-- 出した敵軍の個体の数（部隊がいた所の区分 Honjin・Kyoten・Soto と、出し方ごと）
+	shutsugenKubun: { [string]: { [string]: number } },
 }
 
 export type Kiroku = {
@@ -248,6 +312,10 @@ export type Kiroku = {
 	ouHoju: { Hoju },
 	-- 補充の種類から引く集計
 	hojuToukei: { [string]: HojuToukei },
+	-- 区分（Honjin・Kyoten）と補充の種類から引く集計
+	hojuKubun: { [string]: { [string]: HojuToukei } },
+	-- 拠点 ID と拠点の軍から引く、補充の数と予備兵の推移
+	hojuKyoten: { [string]: { [string]: HojuKyoten } },
 	-- 制圧（起きた順）
 	seiatsu: { Seiatsu },
 	-- 拠点 ID から引く、前の制圧の時の理由ごとの耐久の減りの合計（制圧ごとの内訳を求める）
@@ -266,9 +334,19 @@ local HojuTempo = {}
 HojuTempo.BAMEN_JIKU = { "kyoten", "heitan", "yobihei", "kotai", "kyoto" }
 HojuTempo.MACHI_OWARI = { "Setteki", "Seiatsu", "Taishutsu", "Taoreta", "Kessan" } :: { MachiOwari }
 HojuTempo.HOJU_KIND = { "A", "B" } :: { HojuKind }
+HojuTempo.TAISHO = { "Zenbu", "Kyoten" } :: { Taisho }
+HojuTempo.KUBUN = { "Honjin", "Kyoten" } :: { Kubun }
 
 -- 同じ攻撃でまとめて倒れたとみなす秒。下忍待ちを始めてからこの秒の内に近くで倒れた下忍は、待ちを終える下忍に数えない
 local RENZOKU = 0.1
+
+-- 窓口で受け付ける対象の書き方
+local TAISHO_OF: { [string]: Taisho } = {
+	Zenbu = "Zenbu",
+	zenbu = "Zenbu",
+	Kyoten = "Kyoten",
+	kyoten = "Kyoten",
+}
 
 local function paramsOf(params: Params?): Params
 	return params or Config.HojuTempo
@@ -281,16 +359,79 @@ function HojuTempo.defaultSettei(params: Params?): Settei
 		kogeki = p.Kogeki.Enabled,
 		interval = p.Kogeki.Interval,
 		heisu = p.Kogeki.Heisu,
+		kogekiTaisho = p.Kogeki.Taisho,
 		kasoku = p.Mushubi.Enabled,
 		gensho = p.Mushubi.Gensho,
+		kasokuTaisho = p.Mushubi.Taisho,
 	}
 end
 
--- 拠点を補充する間隔（秒）と、1回に足す兵数の上限と、補充の種類。kogeki は範囲の中に攻める側がいるか。
--- B を使う設定で攻められていれば B、それ以外は A（Kyoten 節の HojuInterval・HojuHeisu）
-function HojuTempo.hojuOf(kogeki: boolean, settei: Settei?, kyotenParams: Kyoten.Params?): (number, number, HojuKind)
+-- B と C の組合せの設定。B と C を両方使い、どちらも KumiawaseTaisho の拠点（既定は本陣を除く通常拠点だけ）に効かせる。
+-- 間隔・兵数・毎秒の減りは Kogeki と Mushubi の値
+function HojuTempo.kumiawaseSettei(params: Params?): Settei
+	local p = paramsOf(params)
+	return {
+		kogeki = true,
+		interval = p.Kogeki.Interval,
+		heisu = p.Kogeki.Heisu,
+		kogekiTaisho = p.KumiawaseTaisho,
+		kasoku = true,
+		gensho = p.Mushubi.Gensho,
+		kasokuTaisho = p.KumiawaseTaisho,
+	}
+end
+
+-- 窓口で渡された対象（Zenbu・Kyoten。頭が小文字でもよい）。どちらでもなければ nil
+function HojuTempo.taishoOf(value: unknown): Taisho?
+	if type(value) ~= "string" then
+		return nil
+	end
+	return TAISHO_OF[value]
+end
+
+-- 対象 taisho が、本陣か（honjin）通常拠点の拠点に効くか
+function HojuTempo.kikuOf(taisho: Taisho, honjin: boolean): boolean
+	return taisho == "Zenbu" or not honjin
+end
+
+-- 設定 settei で、本陣か（honjin）通常拠点の拠点に B が効くか
+function HojuTempo.kogekiKikuOf(settei: Settei?, honjin: boolean): boolean
+	return settei ~= nil and settei.kogeki and HojuTempo.kikuOf(settei.kogekiTaisho, honjin)
+end
+
+-- 設定 settei で、本陣か（honjin）通常拠点の拠点に C が効くか
+function HojuTempo.kasokuKikuOf(settei: Settei?, honjin: boolean): boolean
+	return settei ~= nil and settei.kasoku and HojuTempo.kikuOf(settei.kasokuTaisho, honjin)
+end
+
+-- 拠点の区分
+function HojuTempo.kubunOf(honjin: boolean): Kubun
+	return if honjin then "Honjin" else "Kyoten"
+end
+
+-- 設定 settei で、区分ごとに効く補充（攻められている間）と守備のいない減り（上忍・首領がいない間）の種類
+function HojuTempo.tekiyoOf(settei: Settei?): { [string]: Tekiyo }
+	local result: { [string]: Tekiyo } = {}
+	for _, kubun in HojuTempo.KUBUN do
+		local honjin = kubun == "Honjin"
+		result[kubun] = {
+			hoju = if HojuTempo.kogekiKikuOf(settei, honjin) then "B" else "A",
+			mushubi = if HojuTempo.kasokuKikuOf(settei, honjin) then "C" else "A",
+		}
+	end
+	return result
+end
+
+-- 拠点を補充する間隔（秒）と、1回に足す兵数の上限と、補充の種類。kogeki は範囲の中に攻める側がいるか、honjin は本陣か。
+-- B を使う設定で、その拠点が B の対象で、攻められていれば B。それ以外は A（Kyoten 節の HojuInterval・HojuHeisu）
+function HojuTempo.hojuOf(
+	kogeki: boolean,
+	honjin: boolean,
+	settei: Settei?,
+	kyotenParams: Kyoten.Params?
+): (number, number, HojuKind)
 	local p = kyotenParams or Config.Kyoten
-	if settei and settei.kogeki and kogeki then
+	if settei and kogeki and HojuTempo.kogekiKikuOf(settei, honjin) then
 		return settei.interval, settei.heisu, "B"
 	end
 	return p.HojuInterval, p.HojuHeisu, "A"
@@ -311,12 +452,14 @@ function HojuTempo.stepHoju(elapsed: number, dt: number, interval: number, kawat
 end
 
 -- 守備のいない拠点で dt 秒のあいだに減る耐久と、C で加速したか。shubiHeisu はデータの守備の兵数、kogeki は範囲の中の
--- 攻める側の数、joninNaka は範囲の中の拠点の軍の倒れていない上忍・首領の数。守備のいない減りが起きない（守備がいるか、
--- 攻める側がいない）なら 0。C を使う設定でも、上忍・首領がいれば A の減り（Kyoten.mushubiDamage）
+-- 攻める側の数、joninNaka は範囲の中の拠点の軍の倒れていない上忍・首領の数、honjin は本陣か。守備のいない減りが起きない
+-- （守備がいるか、攻める側がいない）なら 0。C を使う設定でも、C の対象でない拠点と、上忍・首領がいる間は A の減り
+-- （Kyoten.mushubiDamage）。前の判断を持ち越さないので、守備が戻った間隔から減らない
 function HojuTempo.mushubiDamage(
 	shubiHeisu: number,
 	kogeki: number,
 	joninNaka: number,
+	honjin: boolean,
 	dt: number,
 	settei: Settei?,
 	kyotenParams: Kyoten.Params?
@@ -325,7 +468,7 @@ function HojuTempo.mushubiDamage(
 	if base <= 0 then
 		return 0, false
 	end
-	if settei and settei.kasoku and joninNaka <= 0 then
+	if settei and joninNaka <= 0 and HojuTempo.kasokuKikuOf(settei, honjin) then
 		return math.max(settei.gensho, 0) * math.max(dt, 0), true
 	end
 	return base, false
@@ -338,7 +481,7 @@ function HojuTempo.bamenKeyOf(bamen: Bamen?): { [string]: string }
 	end
 	local yobihei = bamen.yobihei
 	return {
-		kyoten = if bamen.honjin then "Honjin" else "Kyoten",
+		kyoten = HojuTempo.kubunOf(bamen.honjin),
 		heitan = if bamen.koritsu then "Koritsu" else "Renketsu",
 		yobihei = if yobihei == nil then "Mugen" elseif yobihei > 0 then "Ari" else "Tsukita",
 		kotai = if bamen.shubiKotai > 0 then "Shutsugen" elseif bamen.shubiHeisu > 0 then "Machi" else "Nashi",
@@ -368,6 +511,13 @@ local function addToukei(toukei: Toukei, value: number)
 	toukei.max = math.max(toukei.max, value)
 end
 
+-- 集計 from を into に足す
+local function mergeToukei(into: Toukei, from: Toukei)
+	into.kaisu += from.kaisu
+	into.goukei += from.goukei
+	into.max = math.max(into.max, from.max)
+end
+
 local function newJikan(): Jikan
 	return { sento = 0, jonin = 0, idou = 0, machi = 0 }
 end
@@ -384,6 +534,56 @@ local function addJikan(jikan: Jikan, jotai: Jotai, duration: number)
 	end
 end
 
+local function mergeJikan(into: Jikan, from: Jikan)
+	into.sento += from.sento
+	into.jonin += from.jonin
+	into.idou += from.idou
+	into.machi += from.machi
+end
+
+local function newKyotenJikan(hairi: number): KyotenJikan
+	return {
+		hairi = hairi,
+		naka = 0,
+		jikan = newJikan(),
+		gekiha = 0,
+		kyoto = 0,
+		kotai = { jikan = 0, tekiMax = 0, tekiSekibun = 0, mikataMax = 0, mikataSekibun = 0 },
+	}
+end
+
+-- 範囲の中にいた時間 from を into に足す（初めて入った秒は早いほう）
+local function mergeKyotenJikan(into: KyotenJikan, from: KyotenJikan)
+	into.hairi = math.min(into.hairi, from.hairi)
+	into.naka += from.naka
+	mergeJikan(into.jikan, from.jikan)
+	into.gekiha += from.gekiha
+	into.kyoto += from.kyoto
+	local kotai, other = into.kotai, from.kotai
+	kotai.jikan += other.jikan
+	kotai.tekiMax = math.max(kotai.tekiMax, other.tekiMax)
+	kotai.tekiSekibun += other.tekiSekibun
+	kotai.mikataMax = math.max(kotai.mikataMax, other.mikataMax)
+	kotai.mikataSekibun += other.mikataSekibun
+end
+
+-- 範囲の中にいた duration 秒を足す。kyoto は範囲の中に味方軍の部隊もいたか、fuka は出ている個体の数
+local function addNaka(record: KyotenJikan, jotai: Jotai, duration: number, kyoto: boolean, fuka: FukaSample?)
+	record.naka += duration
+	addJikan(record.jikan, jotai, duration)
+	if kyoto then
+		record.kyoto += duration
+	end
+	if fuka then
+		local kotai = record.kotai
+		kotai.jikan += duration
+		kotai.tekiMax = math.max(kotai.tekiMax, fuka.teki)
+		kotai.tekiSekibun += fuka.teki * duration
+		kotai.mikataMax = math.max(kotai.mikataMax, fuka.mikata)
+		kotai.mikataSekibun += fuka.mikata * duration
+	end
+end
+
 local function newHojuToukei(): HojuToukei
 	return {
 		kaisu = 0,
@@ -391,10 +591,17 @@ local function newHojuToukei(): HojuToukei
 		fuka = 0,
 		kogekiKaisu = 0,
 		kogekiHeisu = 0,
+		kyotoKaisu = 0,
+		kyotoHeisu = 0,
 		setteki = newToukei(),
 		settekiKotai = newToukei(),
+		shutsugen = {},
 		settekiNashi = {},
 	}
+end
+
+local function newHojuKubun(): { [string]: HojuToukei }
+	return { A = newHojuToukei(), B = newHojuToukei() }
 end
 
 -- 戦闘のフェーズを始めた時刻 startedAt の記録を作る
@@ -408,7 +615,9 @@ function HojuTempo.new(startedAt: number): Kiroku
 		hojuList = {},
 		hojuKaisu = 0,
 		ouHoju = {},
-		hojuToukei = { A = newHojuToukei(), B = newHojuToukei() },
+		hojuToukei = newHojuKubun(),
+		hojuKubun = { Honjin = newHojuKubun(), Kyoten = newHojuKubun() },
+		hojuKyoten = {},
 		seiatsu = {},
 		genshoMae = {},
 		fuka = {
@@ -420,6 +629,7 @@ function HojuTempo.new(startedAt: number): Kiroku
 			mikataMax = 0,
 			mikataSekibun = 0,
 			shutsugen = {},
+			shutsugenKubun = {},
 		},
 	}
 end
@@ -447,19 +657,20 @@ local function memberOf(kiroku: Kiroku, name: string): Member
 		machiOwari = {},
 		machiBamen = {},
 		kyoten = {},
+		kubun = {},
 	}
 	kiroku.members[name] = created
 	return created
 end
 
--- 敵軍の拠点 id の範囲の中にいた時間。無ければ、t に入ったものとして作る
-local function kyotenJikanOf(member: Member, id: string, t: number): KyotenJikan
-	local found = member.kyoten[id]
+-- 表 map の key の、範囲の中にいた時間。無ければ、t に入ったものとして作る
+local function nakaJikanIn(map: { [string]: KyotenJikan }, key: string, t: number): KyotenJikan
+	local found = map[key]
 	if found then
 		return found
 	end
-	local created: KyotenJikan = { hairi = t, naka = 0, jikan = newJikan(), gekiha = 0 }
-	member.kyoten[id] = created
+	local created = newKyotenJikan(t)
+	map[key] = created
 	return created
 end
 
@@ -478,6 +689,52 @@ local function toukeiIn(map: { [string]: Toukei }, key: string): Toukei
 	end
 	local created = newToukei()
 	map[key] = created
+	return created
+end
+
+local function hojuToukeiIn(map: { [string]: HojuToukei }, key: string): HojuToukei
+	local found = map[key]
+	if found then
+		return found
+	end
+	local created = newHojuToukei()
+	map[key] = created
+	return created
+end
+
+-- 補充 spec の拠点の区分の、補充の種類ごとの集計
+local function hojuKubunOf(kiroku: Kiroku, spec: HojuSpec): HojuToukei
+	local kubun = HojuTempo.kubunOf(spec.honjin)
+	local byKind = kiroku.hojuKubun[kubun]
+	if not byKind then
+		byKind = newHojuKubun()
+		kiroku.hojuKubun[kubun] = byKind
+	end
+	return hojuToukeiIn(byKind, spec.kind)
+end
+
+-- 補充 spec の拠点と拠点の軍の、補充の数と予備兵の推移
+local function hojuKyotenOf(kiroku: Kiroku, spec: HojuSpec): HojuKyoten
+	local byGun = kiroku.hojuKyoten[spec.kyoten]
+	if not byGun then
+		byGun = {}
+		kiroku.hojuKyoten[spec.kyoten] = byGun
+	end
+	local found = byGun[spec.gun]
+	if found then
+		return found
+	end
+	local created: HojuKyoten = {
+		honjin = spec.honjin,
+		kaisu = {},
+		heisu = {},
+		yobiheiMae = nil,
+		yobiheiAto = nil,
+		yobiheiHeisu = 0,
+		zure = 0,
+		zureHeisu = 0,
+	}
+	byGun[spec.gun] = created
 	return created
 end
 
@@ -552,9 +809,8 @@ function HojuTempo.sample(
 			member.naka += duration
 			member.kinrinNakaMax = math.max(member.kinrinNakaMax, sample.kinrin)
 			member.kinrinNakaSekibun += sample.kinrin * duration
-			local jikan = kyotenJikanOf(member, bamen.kyoten, t)
-			jikan.naka += duration
-			addJikan(jikan.jikan, jotai, duration)
+			addNaka(nakaJikanIn(member.kyoten, bamen.kyoten, t), jotai, duration, bamen.mikata, fuka)
+			addNaka(nakaJikanIn(member.kubun, HojuTempo.kubunOf(bamen.honjin), t), jotai, duration, bamen.mikata, fuka)
 		end
 	end
 	if fuka then
@@ -589,7 +845,8 @@ function HojuTempo.taoreta(
 		member.gekiha += 1
 		if attackerBamen then
 			member.gekihaNaka += 1
-			kyotenJikanOf(member, attackerBamen.kyoten, t).gekiha += 1
+			nakaJikanIn(member.kyoten, attackerBamen.kyoten, t).gekiha += 1
+			nakaJikanIn(member.kubun, HojuTempo.kubunOf(attackerBamen.honjin), t).gekiha += 1
 		end
 	end
 	for _, near in kinrin do
@@ -605,16 +862,63 @@ function HojuTempo.taoreta(
 	end
 end
 
--- 出した下忍の個体を、出し方 kind（Near・Wide・Karamachi）ごとに数える
-function HojuTempo.shutsugen(kiroku: Kiroku, kind: string)
+-- 出した下忍の個体を、出し方 kind（Near・Wide・Karamachi）ごとに数える。kubun は敵軍の個体の部隊がいた所の区分
+-- （敵軍の本陣 Honjin・通常拠点 Kyoten の範囲の中か、外 Soto）で、渡せば区分ごとにも数える（味方軍の個体は渡さない）
+function HojuTempo.shutsugen(kiroku: Kiroku, kind: string, kubun: string?)
 	if kiroku.kessanAt then
 		return
 	end
 	local shutsugen = kiroku.fuka.shutsugen
 	shutsugen[kind] = (shutsugen[kind] or 0) + 1
+	if kubun then
+		local byKubun = kiroku.fuka.shutsugenKubun[kubun]
+		if not byKubun then
+			byKubun = {}
+			kiroku.fuka.shutsugenKubun[kubun] = byKubun
+		end
+		byKubun[kind] = (byKubun[kind] or 0) + 1
+	end
 end
 
--- 補充した。種類ごとに数えて一覧に残し、攻める側がいる拠点に兵を足した補充は接敵を追い始める
+-- 補充1回を種類ごとの集計に足す
+local function addHojuToukei(toukei: HojuToukei, spec: HojuSpec)
+	local amount = math.max(spec.amount, 0)
+	toukei.kaisu += 1
+	toukei.heisu += amount
+	if spec.amount <= 0 and spec.want > 0 then
+		toukei.fuka += 1
+	end
+	if spec.kogeki > 0 then
+		toukei.kogekiKaisu += 1
+		toukei.kogekiHeisu += amount
+	end
+	if spec.mikata then
+		toukei.kyotoKaisu += 1
+		toukei.kyotoHeisu += amount
+	end
+end
+
+-- 補充1回を拠点と拠点の軍の記録に足す。帳簿の予備兵が分かれば、前の補充の後から足した兵数のほかに減っていないかを見る
+local function addHojuKyoten(record: HojuKyoten, spec: HojuSpec)
+	local amount = math.max(spec.amount, 0)
+	record.kaisu[spec.kind] = (record.kaisu[spec.kind] or 0) + 1
+	record.heisu[spec.kind] = (record.heisu[spec.kind] or 0) + amount
+	local yobihei = spec.yobihei
+	if yobihei == nil then
+		return
+	end
+	local ato = record.yobiheiAto
+	if ato == nil then
+		record.yobiheiMae = yobihei + amount
+	elseif ato - amount ~= yobihei then
+		record.zure += 1
+		record.zureHeisu += ato - amount - yobihei
+	end
+	record.yobiheiAto = yobihei
+	record.yobiheiHeisu += amount
+end
+
+-- 補充した。種類ごと・区分ごと・拠点ごとに数えて一覧に残し、攻める側がいる拠点に兵を足した補充は接敵を追い始める
 function HojuTempo.hoju(kiroku: Kiroku, now: number, spec: HojuSpec, params: Params?)
 	if kiroku.kessanAt then
 		return
@@ -631,20 +935,9 @@ function HojuTempo.hoju(kiroku: Kiroku, now: number, spec: HojuSpec, params: Par
 		shutsugen = nil,
 		owari = nil,
 	}
-	local toukei = kiroku.hojuToukei[spec.kind]
-	if not toukei then
-		toukei = newHojuToukei()
-		kiroku.hojuToukei[spec.kind] = toukei
-	end
-	toukei.kaisu += 1
-	toukei.heisu += math.max(spec.amount, 0)
-	if spec.amount <= 0 and spec.want > 0 then
-		toukei.fuka += 1
-	end
-	if spec.kogeki > 0 then
-		toukei.kogekiKaisu += 1
-		toukei.kogekiHeisu += math.max(spec.amount, 0)
-	end
+	addHojuToukei(hojuToukeiIn(kiroku.hojuToukei, spec.kind), spec)
+	addHojuToukei(hojuKubunOf(kiroku, spec), spec)
+	addHojuKyoten(hojuKyotenOf(kiroku, spec), spec)
 	kiroku.hojuKaisu += 1
 	pushList(kiroku.hojuList, record, p.ListMax)
 	if ou then
@@ -666,21 +959,33 @@ function HojuTempo.ouButai(kiroku: Kiroku): { string }
 	return result
 end
 
+-- 追うのをやめた補充 hoju を集計 toukei に足す
+local function closeHojuToukei(toukei: HojuToukei, hoju: Hoju)
+	local byosu = hoju.setteki
+	if hoju.owari == "Setteki" and byosu then
+		addToukei(toukei.setteki, byosu)
+		if hoju.settekiKind == "Kotai" then
+			addToukei(toukei.settekiKotai, byosu)
+			local kind = hoju.shutsugen
+			if kind then
+				toukei.shutsugen[kind] = (toukei.shutsugen[kind] or 0) + 1
+			end
+		end
+	elseif hoju.owari then
+		local owari = hoju.owari :: string
+		toukei.settekiNashi[owari] = (toukei.settekiNashi[owari] or 0) + 1
+	end
+end
+
 -- 追っている補充の index 番目を owari で終える
 local function closeHoju(kiroku: Kiroku, index: number, now: number, owari: HojuOwari)
 	local hoju = table.remove(kiroku.ouHoju, index) :: Hoju
 	hoju.owari = owari
-	local toukei = kiroku.hojuToukei[hoju.spec.kind]
 	if owari == "Setteki" then
-		local byosu = math.max(now - hoju.clock, 0)
-		hoju.setteki = byosu
-		addToukei(toukei.setteki, byosu)
-		if hoju.settekiKind == "Kotai" then
-			addToukei(toukei.settekiKotai, byosu)
-		end
-	else
-		toukei.settekiNashi[owari] = (toukei.settekiNashi[owari] or 0) + 1
+		hoju.setteki = math.max(now - hoju.clock, 0)
 	end
+	closeHojuToukei(hojuToukeiIn(kiroku.hojuToukei, hoju.spec.kind), hoju)
+	closeHojuToukei(hojuKubunOf(kiroku, hoju.spec), hoju)
 end
 
 -- 接敵を調べる。near は出撃メンバーの近く（Kyori の内）の下忍の個体、kosen と kieta は部隊 ID から引く、交戦中か・
@@ -841,6 +1146,17 @@ local function perMinute(count: number, seconds: number): number?
 	return round(count / (seconds / 60))
 end
 
+-- 範囲の中にいた間の出ている個体の数の最大と平均（数えていなければ平均は nil）
+local function kotaiOf(kotai: KotaiSekibun): { [string]: number? }
+	local jikan = kotai.jikan
+	return {
+		tekiMax = kotai.tekiMax,
+		tekiHeikin = if jikan > 0 then round(kotai.tekiSekibun / jikan) else nil,
+		mikataMax = kotai.mikataMax,
+		mikataHeikin = if jikan > 0 then round(kotai.mikataSekibun / jikan) else nil,
+	}
+end
+
 local function describeKyotenJikan(jikan: KyotenJikan, at: number?): { [string]: any }
 	return {
 		hairi = round(jikan.hairi),
@@ -849,6 +1165,30 @@ local function describeKyotenJikan(jikan: KyotenJikan, at: number?): { [string]:
 		naka = round(jikan.naka),
 		jikan = jikanOf(jikan.jikan),
 		gekiha = jikan.gekiha,
+		kyoto = round(jikan.kyoto),
+		kotai = kotaiOf(jikan.kotai),
+	}
+end
+
+-- 区分1つの、範囲の中にいた時間と下忍待ち（byOwari は始めた場面がその区分の待ちの、終えた理由ごとの集計）
+local function describeKubun(jikan: KyotenJikan?, byOwari: { [string]: Toukei }?): { [string]: any }
+	local record = jikan or newKyotenJikan(0)
+	local owari: { [string]: any } = {}
+	for key, toukei in byOwari or {} do
+		owari[key] = toukeiOf(toukei)
+	end
+	return {
+		naka = round(record.naka),
+		jikan = jikanOf(record.jikan),
+		gekiha = record.gekiha,
+		gekihaPerMin = perMinute(record.gekiha, record.naka),
+		kyoto = round(record.kyoto),
+		kotai = kotaiOf(record.kotai),
+		machi = {
+			-- 次の下忍へ攻撃できるようになった下忍待ち
+			setteki = toukeiOf(if byOwari then byOwari.Setteki else nil, true),
+			owari = owari,
+		},
 	}
 end
 
@@ -873,6 +1213,11 @@ local function describeMember(member: Member, t: number): { [string]: any }
 	local kyoten: { [string]: any } = {}
 	for id, jikan in member.kyoten do
 		kyoten[id] = describeKyotenJikan(jikan, nil)
+	end
+	local kubun: { [string]: any } = {}
+	local machiKubun = member.machiBamen.kyoten or {}
+	for _, key in HojuTempo.KUBUN do
+		kubun[key] = describeKubun(member.kubun[key], machiKubun[key])
 	end
 	return {
 		zentai = round(member.zentai),
@@ -902,6 +1247,8 @@ local function describeMember(member: Member, t: number): { [string]: any }
 				else nil,
 		},
 		kyoten = kyoten,
+		-- 本陣と通常拠点に分けた、範囲の中にいた時間・撃破/分・共闘の秒・出ている個体の数・下忍待ち
+		kubun = kubun,
 	}
 end
 
@@ -941,10 +1288,101 @@ local function describeHojuToukei(toukei: HojuToukei): { [string]: any }
 		kogekiKaisu = toukei.kogekiKaisu,
 		kogekiHeisu = toukei.kogekiHeisu,
 		kogekiHeikin = if toukei.kogekiKaisu > 0 then round(toukei.kogekiHeisu / toukei.kogekiKaisu) else nil,
+		kyotoKaisu = toukei.kyotoKaisu,
+		kyotoHeisu = toukei.kyotoHeisu,
 		setteki = toukeiOf(toukei.setteki, true),
 		settekiKotai = toukeiOf(toukei.settekiKotai, true),
+		shutsugen = table.clone(toukei.shutsugen),
 		settekiNashi = table.clone(toukei.settekiNashi),
 	}
+end
+
+local function describeHojuKyoten(record: HojuKyoten): { [string]: any }
+	local mae, ato = record.yobiheiMae, record.yobiheiAto
+	return {
+		honjin = record.honjin,
+		kaisu = table.clone(record.kaisu),
+		heisu = table.clone(record.heisu),
+		-- 帳簿の予備兵の、最初の補充の前 mae・最後の補充の後 ato・差 sa と、補充で足した兵数 heisu。sa と heisu が違えば、
+		-- 補充のほかに予備兵が動いた（zure は食い違った補充の回数、zureHeisu はその差の合計）
+		yobihei = if mae ~= nil and ato ~= nil
+			then {
+				mae = mae,
+				ato = ato,
+				sa = mae - ato,
+				heisu = record.yobiheiHeisu,
+				zure = record.zure,
+				zureHeisu = record.zureHeisu,
+			}
+			else nil,
+	}
+end
+
+-- 区分1つ・制圧した軍1つの制圧の集計
+type SeiatsuMatome = { kaisu: number, made: Toukei, jikan: Jikan, gensho: { [string]: number } }
+
+-- 区分 kubun の制圧を、制圧した軍ごとに数える（回数・出撃メンバーの入ってから制圧までの秒・時間の内訳・耐久の減りの内訳）
+local function describeSeiatsuKubun(kiroku: Kiroku, kubun: Kubun): { [string]: any }
+	local byGun: { [string]: SeiatsuMatome } = {}
+	for _, record in kiroku.seiatsu do
+		if HojuTempo.kubunOf(record.honjin) ~= kubun then
+			continue
+		end
+		local entry = byGun[record.gun]
+		if not entry then
+			entry = { kaisu = 0, made = newToukei(), jikan = newJikan(), gensho = {} }
+			byGun[record.gun] = entry
+		end
+		entry.kaisu += 1
+		for riyu, value in record.gensho do
+			entry.gensho[riyu] = (entry.gensho[riyu] or 0) + value
+		end
+		for _, jikan in record.members do
+			addToukei(entry.made, math.max(record.at - jikan.hairi, 0))
+			mergeJikan(entry.jikan, jikan.jikan)
+		end
+	end
+	local result: { [string]: any } = {}
+	for gun, entry in byGun do
+		local gensho: { [string]: number } = {}
+		for riyu, value in entry.gensho do
+			gensho[riyu] = round(value) :: number
+		end
+		result[gun] = {
+			kaisu = entry.kaisu,
+			made = toukeiOf(entry.made, true),
+			jikan = jikanOf(entry.jikan),
+			gensho = gensho,
+		}
+	end
+	return result
+end
+
+-- 区分 kubun の、出撃メンバーを合わせた範囲の中の時間と下忍待ち、制圧、補充、出した敵軍の個体の出し方
+local function describeKubunMatome(kiroku: Kiroku, kubun: Kubun): { [string]: any }
+	local combined = newKyotenJikan(math.huge)
+	local byOwari: { [string]: Toukei } = {}
+	for _, member in kiroku.members do
+		local jikan = member.kubun[kubun]
+		if jikan then
+			mergeKyotenJikan(combined, jikan)
+		end
+		local machiKubun = member.machiBamen.kyoten and member.machiBamen.kyoten[kubun]
+		if machiKubun then
+			for owari, toukei in machiKubun do
+				mergeToukei(toukeiIn(byOwari, owari), toukei)
+			end
+		end
+	end
+	local result = describeKubun(combined, byOwari)
+	result.seiatsu = describeSeiatsuKubun(kiroku, kubun)
+	local hoju: { [string]: any } = {}
+	for kind, toukei in kiroku.hojuKubun[kubun] or {} do
+		hoju[kind] = describeHojuToukei(toukei)
+	end
+	result.hoju = hoju
+	result.shutsugen = table.clone(kiroku.fuka.shutsugenKubun[kubun] or {})
+	return result
 end
 
 -- 窓口に出す形（端数は小数1桁）。now は今の時刻（決着の後は決着の秒までで数える）
@@ -979,6 +1417,14 @@ function HojuTempo.describe(kiroku: Kiroku, now: number): { [string]: any }
 	for kind, toukei in kiroku.hojuToukei do
 		hojuToukei[kind] = describeHojuToukei(toukei)
 	end
+	local hojuKyoten: { [string]: any } = {}
+	for id, byGun in kiroku.hojuKyoten do
+		local result: { [string]: any } = {}
+		for gun, record in byGun do
+			result[gun] = describeHojuKyoten(record)
+		end
+		hojuKyoten[id] = result
+	end
 	local seiatsu = {}
 	for _, record in kiroku.seiatsu do
 		local gensho: { [string]: number } = {}
@@ -999,18 +1445,34 @@ function HojuTempo.describe(kiroku: Kiroku, now: number): { [string]: any }
 			bamen = bamenOf(record.bamen),
 		})
 	end
+	local kubun: { [string]: any } = {}
+	for _, key in HojuTempo.KUBUN do
+		kubun[key] = describeKubunMatome(kiroku, key)
+	end
 	local fuka = kiroku.fuka
 	local shutsugenGoukei = 0
 	for _, count in fuka.shutsugen do
 		shutsugenGoukei += count
+	end
+	local shutsugenKubun: { [string]: any } = {}
+	for key, byKind in fuka.shutsugenKubun do
+		shutsugenKubun[key] = table.clone(byKind)
 	end
 	return {
 		elapsed = round(t),
 		kessanAt = round(kiroku.kessanAt),
 		players = players,
 		machi = { kaisu = kiroku.machiKaisu, list = machiList },
-		hoju = { kaisu = kiroku.hojuKaisu, ou = #kiroku.ouHoju, toukei = hojuToukei, list = hojuList },
+		hoju = {
+			kaisu = kiroku.hojuKaisu,
+			ou = #kiroku.ouHoju,
+			toukei = hojuToukei,
+			kyoten = hojuKyoten,
+			list = hojuList,
+		},
 		seiatsu = seiatsu,
+		-- 本陣と通常拠点に分けた、出撃メンバーを合わせた時間・撃破/分・共闘・出ている個体の数・下忍待ち・制圧・補充・出し方
+		kubun = kubun,
 		fuka = {
 			kotaiMax = fuka.kotaiMax,
 			kotaiHeikin = if fuka.jikan > 0 then round(fuka.kotaiSekibun / fuka.jikan) else nil,
@@ -1020,6 +1482,7 @@ function HojuTempo.describe(kiroku: Kiroku, now: number): { [string]: any }
 			mikataHeikin = if fuka.jikan > 0 then round(fuka.mikataSekibun / fuka.jikan) else nil,
 			shutsugen = table.clone(fuka.shutsugen),
 			shutsugenPerMin = perMinute(shutsugenGoukei, t),
+			shutsugenKubun = shutsugenKubun,
 		},
 	}
 end

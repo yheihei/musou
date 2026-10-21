@@ -3,15 +3,20 @@
 -- 一時の設定と、補充のテンポの記録。判断と記録の数え方は ReplicatedStorage.Shared.HojuTempo、仮の値は Config.luau の
 -- HojuTempo 節（今の補充 A は Kyoten 節）にある。恒久の値（Kyoten 節）・配置・個体の出し入れは変えず、保存もしない。
 --
--- 比べる設定（どちらも既定は切。別々に切り替えて比べ、混ぜない）
--- - 窓口の SetHojuTempo on [間隔] [兵数] で、攻めている拠点の補充（B）を使う。KyotenService が補充の間隔ごとに
---   setTempoProvider で渡した設定を引き、範囲の中に攻める側（拠点の軍の相手の部隊と、敵軍の拠点では倒れていない
---   出撃メンバー）がいる拠点だけ、B の間隔ごとに B の兵数まで補充する（両軍の拠点。攻められていない拠点は A）。
+-- 比べる設定（どちらも既定は切。別々に切り替えて比べ、組み合わせるときは本陣を外す）
+-- - 窓口の SetHojuTempo on [間隔] [兵数] [対象] で、攻めている拠点の補充（B）を使う。KyotenService が補充の間隔ごとに
+--   setTempoProvider で渡した設定を引き、対象の拠点（Zenbu は本陣も含む全部、Kyoten は本陣を除く通常拠点だけ）のうち、
+--   範囲の中に攻める側（拠点の軍の相手の部隊と、敵軍の拠点では倒れていない出撃メンバー）がいる拠点だけ、B の間隔ごとに
+--   B の兵数まで補充する（両軍の拠点。攻められていない拠点と対象の外の拠点は A）。
 --   守備の上限・孤立・軍団の帳簿（同じ軍団の予備兵から移すだけで、予備兵 0 なら補充しない）と、個体の出し入れ
 --   （全体の 40 体・味方軍の 25%・視界の外）は変えない
--- - 窓口の SetMushubiKasoku on [毎秒] で、守備のいない拠点の制圧の加速（C）を使う。攻める側が範囲の中にいて、データの
---   守備の兵数が 0 で、範囲の中に拠点の軍の倒れていない上忍・首領がいない間だけ、守備のいない減りを C の値にする
---   （減った耐久は DumpGensho の MushubiKasoku に分ける）。首領が残る本陣と上忍が残る拠点は今までどおり
+-- - 窓口の SetMushubiKasoku on [毎秒] [対象] で、守備のいない拠点の制圧の加速（C）を使う。対象の拠点のうち、攻める側が
+--   範囲の中にいて、データの守備の兵数が 0 で、範囲の中に拠点の軍の倒れていない上忍・首領がいない間だけ、守備のいない減りを
+--   C の値にする（減った耐久は DumpGensho の MushubiKasoku に分ける）。首領が残る本陣と上忍が残る拠点は今までどおり
+-- - 窓口の SetHojuKumiawase on [間隔] [兵数] [毎秒] で、B と C を組み合わせて使う（2026-10-21 09:50 の PM判断の戻せる
+--   組合せの試験）。どちらの対象も Config.luau の HojuTempo 節の KumiawaseTaisho（本陣を除く通常拠点だけ）にし、
+--   両軍の本陣は A のまま。off で B も C も使わない。本陣の配置・守備の追跡・首領の迎え撃ち・個体の上限は変えない
+--   （使っていれば返り値で知らせ、記録の設定に添える）
 -- - 切り替えはサーバーの中だけに持ち、テストプレイを止めれば消える。戦闘の間に切り替えると、今の出撃にもすぐ効く
 --
 -- 補充のテンポの記録（A でも B でも C でも数える）
@@ -26,7 +31,9 @@
 --   （ButaiService.aiteOf）までの秒を数える
 -- - 拠点の制圧（KyotenService.seiatsu）ごとに、出撃メンバーの入ってから制圧までの時間と、前の制圧からの耐久の減りの内訳
 --   （KyotenService.genshoOf）と、直前に調べた場面を残す
--- - 記録を始めたときの設定と、戦闘の間に窓口で切り替えた設定を添える
+-- - 出した敵軍の個体（GeninKotaiService.kotaiSpawned）を、部隊がいた所（敵軍の本陣・通常拠点の範囲の中か外）でも分けて数える
+-- - 記録を始めたときの設定（区分ごとに効く補充と減りの種類と、ほかの比べる設定）と、戦闘の間に窓口で切り替えた設定と、
+--   帳簿を使うステージでは記録を始めたときの拠点ごとの予備兵を添える
 -- - 窓口の LogHojuTempo で、補充・補充の接敵・下忍待ちの終わりを出力に出す
 
 local HttpService = game:GetService("HttpService")
@@ -42,6 +49,7 @@ local ButaiService = require(script.Parent.ButaiService)
 local EnemyService = require(script.Parent.EnemyService)
 local GeninKotaiService = require(script.Parent.GeninKotaiService)
 local GundanService = require(script.Parent.GundanService)
+local HonjinBunriService = require(script.Parent.HonjinBunriService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local KyotenService = require(script.Parent.KyotenService)
 local StageService = require(script.Parent.StageService)
@@ -62,8 +70,10 @@ type Living = { player: Player, position: Vector3 }
 local kogekiOverride: boolean? = nil
 local intervalOverride: number? = nil
 local heisuOverride: number? = nil
+local kogekiTaishoOverride: HojuTempo.Taisho? = nil
 local kasokuOverride: boolean? = nil
 local genshoOverride: number? = nil
+local kasokuTaishoOverride: HojuTempo.Taisho? = nil
 -- 補充・接敵・下忍待ちの終わりを出力に出すか（窓口の LogHojuTempo）
 local logEnabled = false
 
@@ -75,6 +85,8 @@ local kirokuGundan = false
 -- 記録を始めたときの設定と、戦闘の間に窓口で切り替えた設定（[秒, 設定] の並び）
 local kirokuSettei: { [string]: any }? = nil
 local setteiRireki: { { any } } = {}
+-- 記録を始めたときの、拠点ごとの補充に使う予備兵（帳簿を使うステージだけ）
+local yobiheiKaishi: { [string]: number } = {}
 -- 前に位置を調べた時刻と、出撃メンバーごとの位置（動く速さを求める）
 local lastSampleAt: number? = nil
 local lastPositions: { [Player]: Vector3 } = {}
@@ -94,23 +106,75 @@ local function setteiOf(): HojuTempo.Settei
 		kogeki = if kogekiOverride ~= nil then kogekiOverride else default.kogeki,
 		interval = intervalOverride or default.interval,
 		heisu = heisuOverride or default.heisu,
+		kogekiTaisho = kogekiTaishoOverride or default.kogekiTaisho,
 		kasoku = if kasokuOverride ~= nil then kasokuOverride else default.kasoku,
 		gensho = genshoOverride or default.gensho,
+		kasokuTaisho = kasokuTaishoOverride or default.kasokuTaisho,
 	}
 end
 
--- 窓口と記録に出す設定の形。hojuTempo は B、mushubiKasoku は C、a は今の補充と守備のいない減り（Kyoten 節）
+-- ほかの比べる設定（補充のテンポと混ぜていないかを記録に添える）。本陣の配置 B・本陣の守備の追跡・首領の迎え撃ちを使って
+-- いるか（HonjinBunriService）と、下忍の個体の全体の上限（窓口の SetMaxKotai）・味方軍の割合
+local function hokaOf(): { [string]: any }
+	local ok, bunri = pcall(HonjinBunriService.setteiOf)
+	local honjinBunri = if ok and type(bunri) == "table" then bunri else {}
+	local tsuiseki = honjinBunri.tsuiseki
+	return {
+		honjinBunri = honjinBunri.enabled == true,
+		tsuiseki = type(tsuiseki) == "table" and tsuiseki.enabled == true,
+		geigeki = honjinBunri.geigeki == true,
+		kotaiCap = GeninKotaiService.capOf(),
+		mikataRate = Config.GeninKotai.MikataRate,
+	}
+end
+
+-- 窓口と記録に出す設定の形。hojuTempo は B、mushubiKasoku は C（taisho はどちらも効かせる拠点）、kumiawase は B と C を
+-- 両方使っているか、tekiyo は区分（本陣 Honjin・通常拠点 Kyoten）ごとに効く補充と守備のいない減りの種類、a は今の補充と
+-- 守備のいない減り（Kyoten 節）、hoka はほかの比べる設定
 local function describeSettei(): { [string]: any }
 	local settei = setteiOf()
 	return {
-		hojuTempo = { enabled = settei.kogeki, interval = settei.interval, heisu = settei.heisu },
-		mushubiKasoku = { enabled = settei.kasoku, gensho = settei.gensho },
+		hojuTempo = {
+			enabled = settei.kogeki,
+			interval = settei.interval,
+			heisu = settei.heisu,
+			taisho = settei.kogekiTaisho,
+		},
+		mushubiKasoku = { enabled = settei.kasoku, gensho = settei.gensho, taisho = settei.kasokuTaisho },
+		kumiawase = settei.kogeki and settei.kasoku,
+		tekiyo = HojuTempo.tekiyoOf(settei),
 		a = {
 			interval = Config.Kyoten.HojuInterval,
 			heisu = Config.Kyoten.HojuHeisu,
 			mushubi = Config.Kyoten.MushubiGensho,
 		},
+		hoka = hokaOf(),
 	}
+end
+
+-- 今の、拠点ごとの補充に使う予備兵（軍団の帳簿を使うステージだけ。使わなければ空）
+local function yobiheiNow(): { [string]: number }
+	local yobihei: { [string]: number } = {}
+	if GundanService.isActive() then
+		for _, state in KyotenService.list() do
+			local value = GundanService.hojuYobiheiOf(state.id, state.gun, KyotenService.hojuButaiOf(state.id))
+			if value then
+				yobihei[state.id] = value
+			end
+		end
+	end
+	return yobihei
+end
+
+-- 出した敵軍の個体の部隊がいた所の区分（敵軍の本陣 Honjin・通常拠点 Kyoten の範囲の中か、外 Soto）
+local function shutsugenKubunOf(butaiId: string): string
+	local butai = ButaiService.get(butaiId)
+	local id = if butai then KyotenService.kyotenAt(butai.position) else nil
+	local state = if id then KyotenService.get(id) else nil
+	if state and state.gun == TEKI_GUN then
+		return HojuTempo.kubunOf(state.honjin)
+	end
+	return "Soto"
 end
 
 -- 記録している戦闘の間の記録。戦闘のフェーズの外か、記録していない・決着した後なら nil
@@ -470,6 +534,7 @@ local function startKiroku()
 	table.clear(lastBamen)
 	table.clear(setteiRireki)
 	kirokuSettei = describeSettei()
+	yobiheiKaishi = yobiheiNow()
 end
 
 -- 戦闘の間に窓口で設定を切り替えたら、記録に切り替えた秒と設定を残す
@@ -488,13 +553,62 @@ local function kikuText(): string
 	return "次の出撃から効く（今は戦闘のフェーズでない）"
 end
 
--- B と C を両方使っているときの注意（比べるときは片方ずつ）
+-- B と C を両方使っているときの注意。どちらも本陣を外していれば組合せ、本陣にも効いていれば組合せの窓口を勧める
 local function ryohoText(): string
 	local settei = setteiOf()
-	if settei.kogeki and settei.kasoku then
-		return "。B と C を両方使っている（比べるときは片方ずつにする）"
+	if not (settei.kogeki and settei.kasoku) then
+		return ""
 	end
-	return ""
+	if settei.kogekiTaisho == "Kyoten" and settei.kasokuTaisho == "Kyoten" then
+		return "。B と C を組み合わせている（両軍の本陣は A のまま）"
+	end
+	return "。B と C を両方使っている（本陣にも効く。本陣を外した組合せは SetHojuKumiawase on）"
+end
+
+-- B か C を使っている間に、ほかの比べる設定も使っていれば知らせる文（組合せの試験では混ぜない）
+local function hokaText(): string
+	local settei = setteiOf()
+	if not (settei.kogeki or settei.kasoku) then
+		return ""
+	end
+	local hoka = hokaOf()
+	local names: { string } = {}
+	if hoka.honjinBunri then
+		table.insert(names, "本陣の配置 B（SetHonjinBunri）")
+	end
+	if hoka.tsuiseki then
+		table.insert(names, "本陣の守備の追跡（SetHonjinShubiTsuiseki）")
+	end
+	if hoka.geigeki then
+		table.insert(names, "首領の迎え撃ち（SetShuryoGeigeki）")
+	end
+	if hoka.kotaiCap ~= Config.GeninKotai.MaxKotai then
+		table.insert(names, `下忍の個体の上限 {hoka.kotaiCap}（SetMaxKotai）`)
+	end
+	if #names == 0 then
+		return ""
+	end
+	return `。ほかの比べる設定も使っている（{table.concat(names, "・")}）`
+end
+
+-- 区分ごとに効く補充と守備のいない減りの種類の文
+local function tekiyoText(): string
+	local tekiyo = HojuTempo.tekiyoOf(setteiOf())
+	local kyoten, honjin = tekiyo.Kyoten, tekiyo.Honjin
+	return `補充と守備のいない減りは、通常拠点が {kyoten.hoju}・{kyoten.mushubi}、本陣が {honjin.hoju}・{honjin.mushubi}`
+end
+
+-- A の補充と守備のいない減り（Kyoten 節）と、B の補充の文
+local function aText(): string
+	return `{round(Config.Kyoten.HojuInterval)} 秒ごとに最大 {Config.Kyoten.HojuHeisu} 兵`
+end
+
+local function amText(): string
+	return `毎秒 {round(Config.Kyoten.MushubiGensho)}`
+end
+
+local function bText(settei: HojuTempo.Settei): string
+	return `{round(settei.interval)} 秒ごとに最大 {settei.heisu} 兵`
 end
 
 -- 窓口の on・off・default を真偽値にする（default は nil）。どれでもなければ失敗にする
@@ -509,19 +623,60 @@ local function switchOf(value: any): (boolean?, boolean)
 	error(`on・off・default のどれかで指定する（{tostring(value)}）`, 0)
 end
 
+-- 窓口の間隔・兵数・毎秒の減り・対象の引数を読む。省けば nil（Config.luau の HojuTempo 節の値）。正しくなければ失敗にする
+local function intervalArg(value: any): number?
+	if value == nil then
+		return nil
+	end
+	local seconds = DebugCommand.toNumber(value, "間隔")
+	if not (seconds > 0) then
+		error("間隔は 0 より大きい秒で指定する", 0)
+	end
+	return seconds
+end
+
+local function heisuArg(value: any): number?
+	if value == nil then
+		return nil
+	end
+	local count = DebugCommand.toNumber(value, "兵数")
+	if not (count >= 1) then
+		error("兵数は 1 以上で指定する", 0)
+	end
+	return math.floor(count)
+end
+
+local function genshoArg(value: any): number?
+	if value == nil then
+		return nil
+	end
+	local rate = DebugCommand.toNumber(value, "毎秒の減り")
+	if not (rate > 0) then
+		error("毎秒の減りは 0 より大きい数で指定する", 0)
+	end
+	return rate
+end
+
+local function taishoArg(value: any): HojuTempo.Taisho?
+	if value == nil then
+		return nil
+	end
+	local taisho = HojuTempo.taishoOf(value)
+	if not taisho then
+		local text = tostring(value)
+		error(
+			`対象は Zenbu（本陣も含む全部の拠点）か Kyoten（本陣を除く通常拠点だけ）で指定する（{text}）`,
+			0
+		)
+	end
+	return taisho
+end
+
 -- 窓口に出す記録。ichiran が false なら、下忍待ちと補充の一覧を省く（集計だけ）
 local function describe(ichiran: boolean): { [string]: any }
 	local record = kiroku
 	-- 今の、拠点ごとの補充に使う予備兵（軍団の帳簿を使うステージだけ）
-	local yobihei: { [string]: number } = {}
-	if GundanService.isActive() then
-		for _, state in KyotenService.list() do
-			local value = GundanService.hojuYobiheiOf(state.id, state.gun, KyotenService.hojuButaiOf(state.id))
-			if value then
-				yobihei[state.id] = value
-			end
-		end
-	end
+	local yobihei = yobiheiNow()
 	local described = if record then HojuTempo.describe(record, os.clock()) else nil
 	if described and not ichiran then
 		described.machi.list = nil
@@ -534,6 +689,7 @@ local function describe(ichiran: boolean): { [string]: any }
 		kirokuSettei = kirokuSettei,
 		setteiRireki = setteiRireki,
 		yobihei = if next(yobihei) ~= nil then yobihei else nil,
+		yobiheiKaishi = if next(yobiheiKaishi) ~= nil then yobiheiKaishi else nil,
 		kiroku = described,
 		params = Config.HojuTempo,
 	}
@@ -542,88 +698,142 @@ end
 local function registerDebugCommands()
 	DebugCommand.register(
 		"SetHojuTempo",
-		"<on|off|default> [間隔] [兵数]",
-		"攻めている拠点の補充（#134 の比べる設定の B）を使うか。使う間は、範囲の中に攻める側（拠点の軍の相手の部隊と、"
-			.. "敵軍の拠点では倒れていない出撃メンバー）がいる拠点だけ、間隔（秒）ごとに兵数まで補充する（両軍の拠点。攻められていない"
-			.. "拠点は今までどおり Kyoten 節の HojuInterval ごとに HojuHeisu まで）。間隔と兵数を省くと Config.luau の HojuTempo 節の"
-			.. " Kogeki。守備の上限・孤立・軍団の帳簿の決まりと個体の出し入れは変えない。戦闘の間に打つとすぐ効く。default で既定に"
-			.. "戻す。テストプレイを止めれば消える（比べる確認用）",
-		function(value, interval, heisu)
+		"<on|off|default> [間隔] [兵数] [対象 Zenbu|Kyoten]",
+		"攻めている拠点の補充（#134 の比べる設定の B）を使うか。使う間は、対象の拠点のうち範囲の中に攻める側（拠点の軍の相手の"
+			.. "部隊と、敵軍の拠点では倒れていない出撃メンバー）がいる拠点だけ、間隔（秒）ごとに兵数まで補充する（両軍の拠点。攻められて"
+			.. "いない拠点と対象の外の拠点は今までどおり Kyoten 節の HojuInterval ごとに HojuHeisu まで）。対象は Zenbu（本陣も含む"
+			.. "全部の拠点）か Kyoten（本陣を除く通常拠点だけ）。間隔・兵数・対象を省くと Config.luau の HojuTempo 節の Kogeki。"
+			.. "守備の上限・孤立・軍団の帳簿の決まりと個体の出し入れは変えない。戦闘の間に打つとすぐ効く。default で既定に戻す。"
+			.. "テストプレイを止めれば消える（比べる確認用）",
+		function(value, interval, heisu, taisho)
 			-- 引数を確かめ終えてから切り替える（失敗した呼び出しで設定を変えない）
 			local enabled, isDefault = switchOf(value)
 			local newInterval: number? = nil
 			local newHeisu: number? = nil
+			local newTaisho: HojuTempo.Taisho? = nil
 			if not isDefault and enabled then
-				if interval ~= nil then
-					local seconds = DebugCommand.toNumber(interval, "間隔")
-					if not (seconds > 0) then
-						error("間隔は 0 より大きい秒で指定する", 0)
-					end
-					newInterval = seconds
-				end
-				if heisu ~= nil then
-					local count = DebugCommand.toNumber(heisu, "兵数")
-					if not (count >= 1) then
-						error("兵数は 1 以上で指定する", 0)
-					end
-					newHeisu = math.floor(count)
-				end
+				newInterval = intervalArg(interval)
+				newHeisu = heisuArg(heisu)
+				newTaisho = taishoArg(taisho)
 			end
 			kogekiOverride = enabled
 			intervalOverride = newInterval
 			heisuOverride = newHeisu
+			kogekiTaishoOverride = newTaisho
 			noteSettei()
 			local settei = setteiOf()
-			local a = `{round(Config.Kyoten.HojuInterval)} 秒ごとに最大 {Config.Kyoten.HojuHeisu} 兵`
+			local a = aText()
+			local tail = `{kikuText()}{ryohoText()}{hokaText()}`
 			if not settei.kogeki then
-				return `攻めている拠点の補充を使わない（A。どの拠点も今までどおり {a}）。{kikuText()}{ryohoText()}`
+				return `攻めている拠点の補充を使わない（A。どの拠点も今までどおり {a}）。{tail}`
 			end
-			local b = `{round(settei.interval)} 秒ごとに最大 {settei.heisu} 兵`
+			local b = bText(settei)
+			if settei.kogekiTaisho == "Kyoten" then
+				return `攻めている拠点の補充を使う（B。範囲の中に攻める側がいる通常拠点だけ {b}、両軍の本陣と攻められていない`
+					.. `拠点は今までどおり {a}）。{tail}`
+			end
 			return `攻めている拠点の補充を使う（B。範囲の中に攻める側がいる拠点だけ {b}、攻められていない拠点は今までどおり {a}）。`
-				.. `{kikuText()}{ryohoText()}`
+				.. tail
 		end
 	)
 	DebugCommand.register(
 		"SetMushubiKasoku",
-		"<on|off|default> [毎秒の減り]",
-		"守備のいない拠点の制圧の加速（#134 の比べる設定の C）を使うか。使う間は、攻める側が範囲の中にいて、データの守備の兵数が"
-			.. " 0 で、範囲の中に拠点の軍の倒れていない上忍・首領がいない拠点だけ、耐久を毎秒この値ずつ減らす（上忍・首領が残る間は"
-			.. "今までどおり Kyoten 節の MushubiGensho）。減りを省くと Config.luau の HojuTempo 節の Mushubi。加速の間の減りは"
+		"<on|off|default> [毎秒の減り] [対象 Zenbu|Kyoten]",
+		"守備のいない拠点の制圧の加速（#134 の比べる設定の C）を使うか。使う間は、対象の拠点のうち、攻める側が範囲の中にいて、"
+			.. "データの守備の兵数が 0 で、範囲の中に拠点の軍の倒れていない上忍・首領がいない拠点だけ、耐久を毎秒この値ずつ減らす"
+			.. "（上忍・首領が残る間と対象の外の拠点は今までどおり Kyoten 節の MushubiGensho）。対象は Zenbu（本陣も含む全部の拠点）か"
+			.. " Kyoten（本陣を除く通常拠点だけ）。減りと対象を省くと Config.luau の HojuTempo 節の Mushubi。加速の間の減りは"
 			.. " DumpGensho の MushubiKasoku に分ける。戦闘の間に打つとすぐ効く。default で既定に戻す。テストプレイを止めれば消える"
 			.. "（比べる確認用）",
-		function(value, gensho)
+		function(value, gensho, taisho)
 			local enabled, isDefault = switchOf(value)
 			local newGensho: number? = nil
-			if not isDefault and enabled and gensho ~= nil then
-				local rate = DebugCommand.toNumber(gensho, "毎秒の減り")
-				if not (rate > 0) then
-					error("毎秒の減りは 0 より大きい数で指定する", 0)
-				end
-				newGensho = rate
+			local newTaisho: HojuTempo.Taisho? = nil
+			if not isDefault and enabled then
+				newGensho = genshoArg(gensho)
+				newTaisho = taishoArg(taisho)
 			end
 			kasokuOverride = enabled
 			genshoOverride = newGensho
+			kasokuTaishoOverride = newTaisho
 			noteSettei()
 			local settei = setteiOf()
-			local a = `毎秒 {round(Config.Kyoten.MushubiGensho)}`
+			local a = amText()
+			local tail = `{kikuText()}{ryohoText()}{hokaText()}`
 			if not settei.kasoku then
-				return `守備のいない拠点の制圧を速めない（A。今までどおり{a}）。{kikuText()}{ryohoText()}`
+				return `守備のいない拠点の制圧を速めない（A。今までどおり{a}）。{tail}`
+			end
+			local c = `毎秒 {round(settei.gensho)}`
+			if settei.kasokuTaisho == "Kyoten" then
+				return `守備のいない拠点の制圧を速める（C。通常拠点で、攻める側が範囲の中にいて、守備の兵数が 0 で、範囲の中に`
+					.. `拠点の軍の上忍・首領がいない間だけ{c}。両軍の本陣と、上忍・首領が残る間は今までどおり{a}）。{tail}`
 			end
 			return `守備のいない拠点の制圧を速める（C。攻める側が範囲の中にいて、守備の兵数が 0 で、範囲の中に拠点の軍の`
-				.. `上忍・首領がいない間だけ毎秒 {round(settei.gensho)}。上忍・首領が残る間は今までどおり{a}）。{kikuText()}{ryohoText()}`
+				.. `上忍・首領がいない間だけ{c}。上忍・首領が残る間は今までどおり{a}）。{tail}`
+		end
+	)
+	DebugCommand.register(
+		"SetHojuKumiawase",
+		"<on|off|default> [間隔] [兵数] [毎秒の減り]",
+		"攻めている拠点の補充（B）と守備のいない拠点の制圧の加速（C）を組み合わせて使うか（#134 の戻せる組合せの試験）。on で"
+			.. " B と C を両方使い、どちらの対象も Config.luau の HojuTempo 節の KumiawaseTaisho（既定 Kyoten。本陣を除く通常拠点"
+			.. "だけ）にする。対象の外の拠点（両軍の本陣）は今までどおり A。間隔・兵数・毎秒の減りを省くと HojuTempo 節の Kogeki と"
+			.. " Mushubi の値。off で B も C も使わない（A）。default で B と C を既定に戻す。1つずつ替えるときは SetHojuTempo と"
+			.. " SetMushubiKasoku に対象も渡す。本陣の配置・守備の追跡・首領の迎え撃ち・個体の上限は変えない（使っていれば返り値で"
+			.. "知らせる）。戦闘の間に打つとすぐ効く。テストプレイを止めれば消える（比べる確認用）",
+		function(value, interval, heisu, gensho)
+			local enabled, isDefault = switchOf(value)
+			local newInterval: number? = nil
+			local newHeisu: number? = nil
+			local newGensho: number? = nil
+			if not isDefault and enabled then
+				newInterval = intervalArg(interval)
+				newHeisu = heisuArg(heisu)
+				newGensho = genshoArg(gensho)
+			end
+			local taisho: HojuTempo.Taisho? = if enabled then Config.HojuTempo.KumiawaseTaisho else nil
+			kogekiOverride = enabled
+			intervalOverride = newInterval
+			heisuOverride = newHeisu
+			kogekiTaishoOverride = taisho
+			kasokuOverride = enabled
+			genshoOverride = newGensho
+			kasokuTaishoOverride = taisho
+			noteSettei()
+			local settei = setteiOf()
+			if isDefault then
+				return `B と C を既定に戻した（{tekiyoText()}）。{kikuText()}{ryohoText()}{hokaText()}`
+			end
+			if not enabled then
+				return `B と C を使わない（A。どの拠点も今までどおり {aText()}・守備のいない減りは{amText()}）。{kikuText()}`
+			end
+			local b = bText(settei)
+			local c = `毎秒 {round(settei.gensho)}`
+			if settei.kogekiTaisho == "Kyoten" and settei.kasokuTaisho == "Kyoten" then
+				return `B と C を組み合わせる（通常拠点だけ。攻める側がいれば {b}、守備の兵数が 0 で上忍・首領がいなければ`
+					.. `守備のいない減りを{c}。両軍の本陣は今までどおり {aText()}・{amText()}）。{kikuText()}{hokaText()}`
+			end
+			return `B と C を組み合わせる（本陣も含む全部の拠点。攻める側がいれば {b}、守備の兵数が 0 で上忍・首領がいなければ`
+				.. `守備のいない減りを{c}）。{kikuText()}{hokaText()}`
 		end
 	)
 	DebugCommand.register(
 		"DumpHojuTempo",
 		"[一覧 true|false]",
 		"この出撃（決着の後は最後の出撃）の補充のテンポの記録を JSON で返す（#134 の比べる確認用）。false を渡すと下忍待ちと"
-			.. "補充の一覧を省く（集計だけ）。setting は今の設定、"
-			.. "kirokuSettei は記録を始めたときの設定、setteiRireki は戦闘の間に切り替えた設定、yobihei は拠点ごとの補充に使う予備兵"
-			.. "（帳簿を使うステージだけ）。kiroku の players は出撃メンバーごとの時間（交戦 sento・上忍と首領 jonin・移動 idou・"
-			.. "手待ち machi）・近くの敵の数 kinrin・撃破 gekiha と1分あたり・下忍待ち machi（次の下忍へ攻撃できるようになった待ち"
-			.. " setteki、終えた理由ごと owari、始めた場面ごと bamen）・まだ制圧していない拠点の時間 kyoten、machi.list は下忍待ちの一覧、"
-			.. "hoju は補充の種類ごとの集計 toukei（回数・兵数・足せなかった回数・攻める側がいた補充・接敵の秒）と一覧 list、"
-			.. "seiatsu は制圧ごとの耐久の減りの内訳と入ってから制圧までの時間、fuka は出ている下忍の個体の数と出し方ごとの数",
+			.. "補充の一覧を省く（集計だけ）。setting は今の設定（B の hojuTempo と C の mushubiKasoku とそれぞれの対象 taisho、"
+			.. "両方使っているか kumiawase、区分ごとに効く補充と減りの種類 tekiyo、ほかの比べる設定 hoka）、"
+			.. "kirokuSettei は記録を始めたときの設定、setteiRireki は戦闘の間に切り替えた設定、yobihei と yobiheiKaishi は今と"
+			.. "記録を始めたときの拠点ごとの補充に使う予備兵（帳簿を使うステージだけ）。kiroku の players は出撃メンバーごとの時間"
+			.. "（交戦 sento・上忍と首領 jonin・移動 idou・手待ち machi）・近くの敵の数 kinrin・撃破 gekiha と1分あたり・下忍待ち machi"
+			.. "（次の下忍へ攻撃できるようになった待ち setteki、終えた理由ごと owari、始めた場面ごと bamen）・まだ制圧していない拠点の"
+			.. "時間 kyoten・本陣と通常拠点に分けた時間 kubun、machi.list は下忍待ちの一覧、hoju は補充の種類ごとの集計 toukei"
+			.. "（回数・兵数・足せなかった回数・攻める側がいた補充・共闘の補充・接敵の秒と出し方）と、拠点と拠点の軍ごとの補充の数と"
+			.. "予備兵の推移 kyoten（最初の補充の前 mae・最後の補充の後 ato・差 sa・補充で移した heisu・補充のほかに動いた zure）と"
+			.. "一覧 list、seiatsu は制圧ごとの耐久の減りの内訳と入ってから制圧までの時間、kubun は本陣 Honjin と通常拠点 Kyoten に"
+			.. "分けた、出撃メンバーを合わせた時間・撃破/分・共闘の秒 kyoto・出ている個体の数 kotai・下忍待ち・制圧した軍ごとの制圧"
+			.. " seiatsu・補充 hoju・出した敵軍の個体の出し方 shutsugen、fuka は出ている下忍の個体の数と出し方ごとの数（shutsugenKubun"
+			.. " は出した敵軍の個体の部隊がいた所ごと）",
 		function(ichiran)
 			return HttpService:JSONEncode(describe(not (ichiran == false or ichiran == "false")))
 		end
@@ -647,6 +857,7 @@ function HojuTempoService.start()
 		kirokuStage = nil
 		kirokuGundan = false
 		kirokuSettei = nil
+		yobiheiKaishi = {}
 		table.clear(setteiRireki)
 		table.clear(lastPositions)
 		table.clear(lastBamen)
@@ -672,11 +883,12 @@ function HojuTempoService.start()
 			onTaoreta(position, nil)
 		end
 	end)
-	GeninKotaiService.kotaiSpawned:Connect(function(model: Model, _butaiId: string, _gun: Gun.Gun, kind: string)
+	GeninKotaiService.kotaiSpawned:Connect(function(model: Model, butaiId: string, gun: Gun.Gun, kind: string)
 		shutsugen[model] = { at = os.clock(), kind = kind }
 		local record = current()
 		if record then
-			HojuTempo.shutsugen(record, kind)
+			-- 敵軍の個体は、部隊がいた所（敵軍の本陣・通常拠点の範囲の中か外）でも分けて数える
+			HojuTempo.shutsugen(record, kind, if gun == TEKI_GUN then shutsugenKubunOf(butaiId) else nil)
 		end
 	end)
 	KyotenService.hojuDone:Connect(onHoju)
