@@ -47,6 +47,10 @@
 -- - 拠点の守備の部隊がとどまる位置を、拠点の中心から差し替えられる（setShubiIchi。#134 の本陣の守備と首領を離す比較で
 --   HonjinBunriService が使う）。差し替えている拠点へ守備の部隊を向かわせるとき（moveToKyoten）はその位置を目指し、
 --   補充で作る守備の部隊もその位置に作る（KyotenService が shubiIchiOf で引く）。決着とロビーへの戻りで外す
+-- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、目的地と経由点（setMokutekichi・moveToKyoten）を
+--   通れる範囲の中だけを通る道筋に直し（範囲の外の点は中へ寄せ、まっすぐ行けない区間は壁を回り込む）、足す部隊の位置
+--   （add。伏兵部隊も）を範囲の中へ寄せる。部隊のデータが壁を越えて、近くの個体と壁を挟んで食い違わないようにする。
+--   障壁を置いたとき（MichiShohekiService.changed）は、今の道筋を直し直し、範囲の外で止まっている部隊を範囲の中へ向かわせる
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -64,6 +68,7 @@ local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local HaichiService = require(script.Parent.HaichiService)
+local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local StageService = require(script.Parent.StageService)
 
 -- 部隊を足すときの中身
@@ -392,10 +397,15 @@ function ButaiService.add(spec: AddSpec): Butai.Butai?
 		warn(`ButaiService: 部隊 {butaiId} はすでにいる`)
 		return nil
 	end
+	-- 道の障壁を置いている間は、範囲の中へ寄せる（伏兵部隊や守備の部隊を壁の外に作らない）
+	local x, z = spec.position.x, spec.position.z
+	if MichiShohekiService.isActive() then
+		x, z = MichiShohekiService.clamp(x, z, 0)
+	end
 	local butai: Butai.Butai = {
 		id = butaiId,
 		gun = spec.gun,
-		position = { x = spec.position.x, z = spec.position.z },
+		position = { x = x, z = z },
 		heisu = math.max(math.floor(spec.heisu), 0),
 		shiki = Config.Shiki.Initial,
 		shikiHosei = 0,
@@ -613,6 +623,26 @@ function ButaiService.reveal(id: string): boolean
 	return true
 end
 
+-- 道の障壁を置いている間、部隊の目的地と経由点を、今の位置から通れる範囲の中だけを通る道筋に直す（MichiShohekiService.route）。
+-- 置いていなければそのまま返す
+local function michiOf(
+	butai: Butai.Butai,
+	mokutekichi: Butai.Point?,
+	keiyuten: { Butai.Point }?
+): (Butai.Point?, { Butai.Point }?)
+	if not mokutekichi or not MichiShohekiService.isActive() then
+		return mokutekichi, keiyuten
+	end
+	local points = table.clone(keiyuten or {})
+	table.insert(points, mokutekichi)
+	local route = MichiShohekiService.route(butai.position.x, butai.position.z, points)
+	local last = table.remove(route)
+	if not last then
+		return mokutekichi, keiyuten
+	end
+	return last, route
+end
+
 -- 目的地を差し替える。mokutekichi を nil にすると、その場で止まる。aite は迎え撃ちに向かう相手の部隊 ID
 -- （ミニマップの行き先に出す）。部隊がいなければ false
 function ButaiService.setMokutekichi(
@@ -626,7 +656,8 @@ function ButaiService.setMokutekichi(
 	if not butai then
 		return false
 	end
-	Butai.setMokutekichi(butai, mokutekichi, keiyuten, kyoten)
+	local michiMokutekichi, michiKeiyuten = michiOf(butai, mokutekichi, keiyuten)
+	Butai.setMokutekichi(butai, michiMokutekichi, michiKeiyuten, kyoten)
 	geigekiOf[id] = if mokutekichi then aite else nil
 	publish(butai)
 	return true
@@ -646,7 +677,8 @@ function ButaiService.moveToKyoten(id: string, kyotenId: string): boolean
 		target = { x = ichi.x, z = ichi.z }
 	end
 	local keiyuten = if butai.kyoten then Butai.keiyutenBetween(tsunagariList(), butai.kyoten, kyotenId) else nil
-	Butai.setMokutekichi(butai, target, keiyuten or {}, kyotenId)
+	local michiTarget, michiKeiyuten = michiOf(butai, target, keiyuten or {})
+	Butai.setMokutekichi(butai, michiTarget, michiKeiyuten or {}, kyotenId)
 	geigekiOf[id] = nil
 	publish(butai)
 	return true
@@ -1199,6 +1231,24 @@ function ButaiService.start()
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then
 			clear()
+		end
+	end)
+	-- 道の障壁を置いたら、今の部隊の道筋を範囲の中だけを通るように直し、範囲の外で止まっている部隊は範囲の中へ向かわせる
+	MichiShohekiService.changed:Connect(function()
+		if not MichiShohekiService.isActive() then
+			return
+		end
+		for _, butai in butaiList do
+			local mokutekichi = butai.mokutekichi
+			if mokutekichi then
+				local michiMokutekichi, michiKeiyuten = michiOf(butai, mokutekichi, butai.keiyuten)
+				Butai.setMokutekichi(butai, michiMokutekichi, michiKeiyuten, butai.mokutekiKyoten)
+				publish(butai)
+			elseif not MichiShohekiService.contains(butai.position.x, butai.position.z, 0) then
+				local x, z = MichiShohekiService.clamp(butai.position.x, butai.position.z, 0)
+				Butai.setMokutekichi(butai, { x = x, z = z }, {}, nil)
+				publish(butai)
+			end
 		end
 	end)
 	registerDebugCommands()

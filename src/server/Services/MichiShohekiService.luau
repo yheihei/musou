@@ -1,0 +1,701 @@
+--!strict
+-- 道の障壁（#129 の PM判断 2026-10-21 20:08。伊賀1の仮版で、道の外を横切って近道できない形を試す、外せる仕組み）。
+-- 出撃している間だけ、通れる範囲（拠点の広場・つながりの道・出撃と退避の足場）の外側に岩壁と柵を置き、
+-- プレイヤーも両軍の NPC も道の外を横切れなくする。範囲と壁の計算は ReplicatedStorage.Shared.MichiShoheki、
+-- 幅と高さは Config.luau の MichiShoheki 節にある。
+-- マップ（地形・建物・目印）はプレースで管理する（AGENTS.md・ADR 0006）。これは正式な地形（#37）ができるまでの仮版の一時の
+-- 仕組みで、プレースには何も保存しない。正式な地形ができたら、地形で通れなくしてこの仕組みを外す。
+--
+-- - 使うかは、ステージの定義の michiShoheki（Stages.luau。既定は切）と、窓口の SetMichiShoheki の上書き（on・off・default。
+--   出撃し直しても続き、テストプレイを止めれば消える）で決める
+-- - 出撃（StageService.started）したら、同じ再開の終わりに（HaichiService が落石地点と退避地点を読み終えてから）、
+--   出撃したステージの目印（拠点・つながりの経由点・出撃地点・退避地点・落石地点）から範囲を作り、Workspace.MichiShoheki に
+--   壁を置く。決着（StageService.finished）とロビーのフェーズへの戻りで外す。出撃している間に窓口で切り替えると、すぐ置くか外す
+-- - 壁は当たり判定のある見た目の部品（拠点の縁は柵、道と足場の縁と落石地点の狭めは岩）で、見えない壁は置かない。
+--   タグ MichiShoheki を付ける。地面の高さの計算（Ground）から外さないので、吹き飛んだ個体（Combat/Hanno）は壁に当たって止まる
+-- - 倒れていない出撃メンバーが、戦闘のフェーズの間に範囲の外（縁から SotoYoyu より外。壁の上や壁の中も外）に FukkiMachi 秒
+--   いたら、範囲の中の一番近い点（縁から FukkiFuchi 内側）へ戻す（閉じ込めを解く）。体力・兵力・再出撃・負けの決まりは変えない
+--   （倒れた人は動かさず、倒れたことも取り消さない）
+-- - 両軍の個体（下忍・上忍・首領）は、EnemyService・GeninKotaiService・JoninKotaiService が、出す位置（clamp）・歩く先
+--   （nextPoint）・狙う相手（mitooshi。壁の向こうの相手は狙わない）を範囲に合わせ、範囲の外へ出た個体（isOutside）を範囲の中へ
+--   戻して noteFukki で知らせる。部隊のデータの道筋は ButaiService が route で範囲の中だけを通るように直し、足す部隊の位置を
+--   clamp で範囲の中に寄せる（伏兵部隊も）。使っていない間は、どの関数も今までの動きを変えない値を返す
+-- - 窓口の DumpMichiShoheki で、使っているか・設定・四角と壁の数・狭め・作るときの問題・近道・出撃メンバーの位置と範囲の中か・
+--   戻した数と最近の記録と、今の様子（データの位置が範囲の外の部隊、範囲の外にいる個体の数、部隊のデータの位置との間に壁を挟んで
+--   離れた下忍の個体）を返す。個体と部隊 ID の一覧は EnemyService が setKotaiLister で渡す
+
+local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Ground = require(ReplicatedStorage.Shared.Ground)
+local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local MichiShoheki = require(ReplicatedStorage.Shared.MichiShoheki)
+local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local Stages = require(ReplicatedStorage.Shared.Stages)
+local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local Push = require(script.Parent.Parent.Combat.Push)
+local HaichiService = require(script.Parent.HaichiService)
+local KukakuService = require(script.Parent.KukakuService)
+local StageService = require(script.Parent.StageService)
+
+local MichiShohekiService = {}
+
+-- 壁を置く Workspace のフォルダの名前と、壁の部品に付けるタグ
+MichiShohekiService.FOLDER = "MichiShoheki"
+MichiShohekiService.TAG = "MichiShoheki"
+
+-- 戻した個体とプレイヤーの種類
+export type FukkiKind = "Player" | "Genin" | "Jonin"
+
+-- 出ている下忍の個体の体と、属する部隊 ID（窓口の確かめ用。EnemyService が渡す）
+export type KotaiItem = { model: Model, butai: string?, alive: boolean }
+
+-- 壁の色。柵は濃い木、岩壁と狭めは落石の岩（RakusekiService）に近い灰色の何段か
+local SAKU_COLOR = Color3.fromRGB(96, 66, 40)
+local IWA_COLORS = {
+	Color3.fromRGB(122, 114, 100),
+	Color3.fromRGB(108, 101, 90),
+	Color3.fromRGB(132, 123, 108),
+}
+local SEBAME_COLOR = Color3.fromRGB(94, 88, 80)
+-- 岩壁の部品ごとに足す高さの段（スタッド。部品ごとに少し変えて岩らしく見せる）
+local IWA_TAKASA_STEP = 0.75
+local IWA_TAKASA_KAZU = 4
+-- 隣り合う部品のつなぎ目に隙間を見せないよう、長さに足す分（スタッド）
+local TSUGIME = 0.1
+-- 壁を置く地面を探す光線の、床の上からの高さと長さ（スタッド）
+local RAY_UE = 500
+local RAY_NAGASA = 2000
+-- 窓口で返す戻した記録の数と、壁を挟んで部隊から離れた個体の数
+local KIROKU_MAX = 20
+local KABEGOSHI_MAX = 10
+-- 部隊のデータの位置との間に壁を挟んで、この距離（スタッド）より離れた下忍の個体を数える（曲がり角を回る途中は数えない）
+local KABEGOSHI_KYORI = 30
+
+type Current = {
+	stageId: string,
+	hani: MichiShoheki.TsukoHani,
+	folder: Folder,
+	buhin: { Saku: number, Iwakabe: number, Sebame: number },
+	nagasa: { Saku: number, Iwakabe: number },
+}
+
+type Kiroku = {
+	kind: FukkiKind,
+	name: string,
+	-- 出撃からの秒
+	at: number,
+	from: { number },
+	to: { number },
+}
+
+local changedEvent = Instance.new("BindableEvent")
+-- 障壁を置いたときと外したときに発火する（ButaiService が、今の部隊の道筋を直し直す）
+MichiShohekiService.changed = changedEvent.Event
+
+-- 今置いている障壁。置いていなければ nil
+local current: Current? = nil
+-- 窓口の SetMichiShoheki の上書き（nil は既定。ステージの定義の michiShoheki）
+local uwagaki: boolean? = nil
+-- 出撃しているステージ（出撃から決着かロビーへの戻りまで）
+local stageId: string? = nil
+local startedAt = os.clock()
+-- 倒れていない出撃メンバーが範囲の外へ出た時刻（os.clock）
+local sotoSince: { [Player]: number } = {}
+-- この出撃で範囲の中へ戻した数と、最近の記録
+local fukkiCount: { [FukkiKind]: number } = { Player = 0, Genin = 0, Jonin = 0 }
+local kiroku: { Kiroku } = {}
+-- 出ている下忍の個体の一覧を返す関数（EnemyService が渡す）
+local kotaiLister: (() -> { KotaiItem })? = nil
+
+local function round(value: number): number
+	return math.round(value * 10) / 10
+end
+
+-- ステージで障壁を使うか（窓口の上書きが無ければ、ステージの定義の michiShoheki）
+local function usesOf(id: string): boolean
+	if uwagaki ~= nil then
+		return uwagaki
+	end
+	local stage = Stages.get(id)
+	return stage ~= nil and stage.michiShoheki == true
+end
+
+-- 出撃したステージの目印から、範囲を作る入力を読む。配置の構成か拠点の目印が無ければ nil
+local function nyuryokuOf(id: string): (MichiShoheki.Nyuryoku?, number)
+	local stage = Stages.get(id)
+	if not stage or not Haichi.get(id) then
+		return nil, 0
+	end
+	local loaded = HaichiService.load(id)
+	if not loaded or #loaded.kyoten == 0 then
+		return nil, 0
+	end
+	local yuka = 0
+	local kyoten: { MichiShoheki.NyuryokuKyoten } = {}
+	for index, item in loaded.kyoten do
+		local position = item.cframe.Position
+		local right = item.cframe.XVector
+		if index == 1 then
+			yuka = position.Y - item.size.Y / 2
+		end
+		table.insert(kyoten, {
+			id = item.id,
+			x = position.X,
+			z = position.Z,
+			ux = right.X,
+			uz = right.Z,
+			sizeX = item.size.X,
+			sizeZ = item.size.Z,
+		})
+	end
+	local tsunagari: { MichiShoheki.NyuryokuTsunagari } = {}
+	for _, item in loaded.tsunagari do
+		local keiyuten = {}
+		for _, point in item.keiyuten do
+			table.insert(keiyuten, { x = point.X, z = point.Z })
+		end
+		table.insert(tsunagari, { kyotenA = item.kyotenA, kyotenB = item.kyotenB, keiyuten = keiyuten })
+	end
+	local shutsugeki: { MichiShoheki.NyuryokuChiten } = {}
+	for _, chiten in KukakuService.shutsugekiChiten(stage.kukaku) do
+		local position = chiten.cframe.Position
+		table.insert(shutsugeki, { id = tostring(chiten.number), x = position.X, z = position.Z })
+	end
+	local taihi: { MichiShoheki.NyuryokuChiten } = {}
+	for _, chiten in HaichiService.getTaihiChiten() do
+		table.insert(taihi, { id = chiten.id, x = chiten.position.X, z = chiten.position.Z })
+	end
+	local rakuseki: { MichiShoheki.NyuryokuRakuseki } = {}
+	local hikei = HaichiService.getHikeiMejirushi()
+	if hikei and hikei.stageId == id then
+		for _, chiten in hikei.rakuseki do
+			table.insert(rakuseki, {
+				id = chiten.id,
+				kyotenA = chiten.kyotenA,
+				kyotenB = chiten.kyotenB,
+				x = chiten.position.X,
+				z = chiten.position.Z,
+			})
+		end
+	end
+	return {
+		kyoten = kyoten,
+		tsunagari = tsunagari,
+		shutsugeki = shutsugeki,
+		taihi = taihi,
+		rakuseki = rakuseki,
+	},
+		yuka
+end
+
+local function newPart(name: string, size: Vector3, cframe: CFrame, parent: Instance): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = true
+	part.CanTouch = false
+	part.Size = size
+	part.CFrame = cframe
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	CollectionService:AddTag(part, MichiShohekiService.TAG)
+	part.Parent = parent
+	return part
+end
+
+-- 範囲の壁と狭めの岩を、folder に置く。yuka は地面が見つからないときの床の高さ
+local function placeKabe(hani: MichiShoheki.TsukoHani, folder: Folder, yuka: number): Current
+	local settei = Config.MichiShoheki
+	local excluded = Ground.excludedOf({ folder })
+	local function groundAt(x: number, z: number): number
+		local result = Ground.raycast(Vector3.new(x, yuka + RAY_UE, z), Vector3.new(0, -RAY_NAGASA, 0), excluded, true)
+		return if result then result.Position.Y else yuka
+	end
+	local buhin = { Saku = 0, Iwakabe = 0, Sebame = 0 }
+	local nagasa = { Saku = 0, Iwakabe = 0 }
+	local count = 0
+	for _, kabe in hani.kabe do
+		local dx, dz = kabe.bx - kabe.ax, kabe.bz - kabe.az
+		local length = math.sqrt(dx * dx + dz * dz)
+		if length < 0.05 then
+			continue
+		end
+		nagasa[kabe.kind] += length
+		local ux, uz = dx / length, dz / length
+		local fromT, toT = -kabe.nobashiA, length + kabe.nobashiB
+		local pieces = math.max(1, math.ceil((toT - fromT) / settei.KabeNagasa))
+		local step = (toT - fromT) / pieces
+		for k = 0, pieces - 1 do
+			local middle = fromT + step * (k + 0.5)
+			local x = kabe.ax + ux * middle + kabe.nx * settei.Atsusa / 2
+			local z = kabe.az + uz * middle + kabe.nz * settei.Atsusa / 2
+			local y = groundAt(x, z)
+			count += 1
+			local takasa = settei.Takasa
+			if kabe.kind == "Iwakabe" then
+				takasa += ((count * 7) % IWA_TAKASA_KAZU) * IWA_TAKASA_STEP
+			end
+			local center = Vector3.new(x, y - settei.Shizumi + (takasa + settei.Shizumi) / 2, z)
+			local part = newPart(
+				`{kabe.kind}{count}`,
+				Vector3.new(settei.Atsusa, takasa + settei.Shizumi, step + TSUGIME),
+				CFrame.lookAt(center, center + Vector3.new(ux, 0, uz)),
+				folder
+			)
+			if kabe.kind == "Saku" then
+				part.Material = Enum.Material.WoodPlanks
+				part.Color = SAKU_COLOR
+			else
+				part.Material = Enum.Material.Slate
+				part.Color = IWA_COLORS[count % #IWA_COLORS + 1]
+			end
+			part:SetAttribute("Shikaku", kabe.shikaku)
+			buhin[kabe.kind] += 1
+		end
+	end
+	for _, sebame in hani.sebame do
+		local y = groundAt(sebame.x, sebame.z)
+		local takasa = settei.Takasa + IWA_TAKASA_STEP * IWA_TAKASA_KAZU
+		local center = Vector3.new(sebame.x, y - settei.Shizumi + (takasa + settei.Shizumi) / 2, sebame.z)
+		local part = newPart(
+			sebame.id,
+			Vector3.new(sebame.hv * 2, takasa + settei.Shizumi, sebame.hu * 2),
+			CFrame.lookAt(center, center + Vector3.new(sebame.ux, 0, sebame.uz)),
+			folder
+		)
+		part.Material = Enum.Material.Slate
+		part.Color = SEBAME_COLOR
+		part:SetAttribute("Rakuseki", sebame.ref)
+		buhin.Sebame += 1
+	end
+	return {
+		stageId = "",
+		hani = hani,
+		folder = folder,
+		buhin = buhin,
+		nagasa = nagasa,
+	}
+end
+
+-- 置いている障壁を外す
+local function remove()
+	local placed = current
+	current = nil
+	table.clear(sotoSince)
+	if placed then
+		placed.folder:Destroy()
+	end
+	local stray = workspace:FindFirstChild(MichiShohekiService.FOLDER)
+	if stray then
+		stray:Destroy()
+	end
+	if placed then
+		changedEvent:Fire()
+	end
+end
+
+-- 出撃しているステージの障壁を置き直す。置けなかったら理由を返す
+local function build(id: string): string?
+	remove()
+	local nyuryoku, yuka = nyuryokuOf(id)
+	if not nyuryoku then
+		return `ステージ {id} は配置の構成か拠点の目印が無いので、障壁を置かない`
+	end
+	local hani = MichiShoheki.build(nyuryoku)
+	for _, message in hani.mondai do
+		warn(`MichiShohekiService: ステージ {id} の道の障壁: {message}`)
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = MichiShohekiService.FOLDER
+	folder:SetAttribute("Stage", id)
+	local placed = placeKabe(hani, folder, yuka)
+	placed.stageId = id
+	folder.Parent = workspace
+	current = placed
+	changedEvent:Fire()
+	return nil
+end
+
+-- 出撃しているステージに、今の設定を当てる（使うなら置き、使わないなら外す）。何をしたかの文を返す
+local function apply(): string
+	local id = stageId
+	if not id then
+		remove()
+		return "出撃していないので、次の出撃から効く"
+	end
+	if not usesOf(id) then
+		local had = current ~= nil
+		remove()
+		return if had
+			then `ステージ {id} の障壁を外した`
+			else `ステージ {id} には障壁を置いていない`
+	end
+	local failed = build(id)
+	if failed then
+		return failed
+	end
+	local placed = current :: Current
+	local buhin = placed.buhin
+	return `ステージ {id} に障壁を置いた（部品は柵 {buhin.Saku}・岩壁 {buhin.Iwakabe}・狭め {buhin.Sebame} 個、`
+		.. `通れる範囲の四角 {#placed.hani.shikaku} 個）`
+end
+
+-- 障壁を置いているか（置いている間だけ、個体と部隊の動きを範囲に合わせる）
+function MichiShohekiService.isActive(): boolean
+	return current ~= nil
+end
+
+-- 点が通れる範囲の中か（縁から fuchi 内側。省くと 0）。障壁を置いていなければ true
+function MichiShohekiService.contains(x: number, z: number, fuchi: number?): boolean
+	local placed = current
+	if not placed then
+		return true
+	end
+	return MichiShoheki.contains(placed.hani, x, z, fuchi or 0)
+end
+
+-- 個体か人が範囲の外にいるか（縁から SotoYoyu より外）。障壁を置いていなければ false
+function MichiShohekiService.isOutside(x: number, z: number): boolean
+	local placed = current
+	if not placed then
+		return false
+	end
+	return not MichiShoheki.contains(placed.hani, x, z, -Config.MichiShoheki.SotoYoyu)
+end
+
+-- 範囲の外の点を、縁から fuchi（省くと KotaiFuchi）内側の一番近い点へ寄せる。中か、障壁を置いていなければそのまま
+function MichiShohekiService.clamp(x: number, z: number, fuchi: number?): (number, number)
+	local placed = current
+	if not placed then
+		return x, z
+	end
+	return MichiShoheki.clamp(placed.hani, x, z, fuchi or Config.MichiShoheki.KotaiFuchi)
+end
+
+-- 個体が (fromX, fromZ) から (toX, toZ) へ向かうときに次に歩く点（縁から KotaiFuchi 内側で、壁を回り込む）。
+-- 障壁を置いていなければ行き先そのまま
+function MichiShohekiService.nextPoint(fromX: number, fromZ: number, toX: number, toZ: number): (number, number)
+	local placed = current
+	if not placed then
+		return toX, toZ
+	end
+	return MichiShoheki.nextPoint(placed.hani, fromX, fromZ, toX, toZ, Config.MichiShoheki.KotaiFuchi)
+end
+
+-- 2点の間に壁が無いか（線分が範囲の中だけを通り、狭めの岩にかからないか）。個体が壁の向こうの相手を狙わないのに使う。
+-- 範囲の縁から SotoYoyu までの外にいる点（壁に体が触れている人と個体）は、範囲の中へ寄せてから見る。
+-- それより外の点は見通せないとする。障壁を置いていなければ true
+function MichiShohekiService.mitooshi(ax: number, az: number, bx: number, bz: number): boolean
+	local placed = current
+	if not placed then
+		return true
+	end
+	local hani = placed.hani
+	local yoyu = -Config.MichiShoheki.SotoYoyu
+	local points = { { ax, az }, { bx, bz } }
+	for _, point in points do
+		if not MichiShoheki.contains(hani, point[1], point[2], 0) then
+			if not MichiShoheki.contains(hani, point[1], point[2], yoyu) then
+				return false
+			end
+			point[1], point[2] = MichiShoheki.clamp(hani, point[1], point[2], 0)
+		end
+	end
+	return MichiShoheki.segmentClear(hani, points[1][1], points[1][2], points[2][1], points[2][2], 0)
+end
+
+-- 部隊のデータの道筋（points の順にたどる）を、範囲の中だけを通る道筋に直す（from を含まない）。
+-- 障壁を置いていなければ points の写し
+function MichiShohekiService.route(fromX: number, fromZ: number, points: { MichiShoheki.Point }): { MichiShoheki.Point }
+	local placed = current
+	if not placed then
+		local copy = {}
+		for _, point in points do
+			table.insert(copy, { x = point.x, z = point.z })
+		end
+		return copy
+	end
+	return MichiShoheki.route(placed.hani, fromX, fromZ, points, 0)
+end
+
+-- 出ている下忍の個体と属する部隊 ID の一覧を返す関数を登録する（窓口の DumpMichiShoheki の確かめ用）
+function MichiShohekiService.setKotaiLister(lister: (() -> { KotaiItem })?)
+	kotaiLister = lister
+end
+
+-- 範囲の外から中へ戻した個体と人を数え、出力に出す
+function MichiShohekiService.noteFukki(
+	kind: FukkiKind,
+	name: string,
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number
+)
+	fukkiCount[kind] += 1
+	table.insert(kiroku, {
+		kind = kind,
+		name = name,
+		at = round(os.clock() - startedAt),
+		from = { round(fromX), round(fromZ) },
+		to = { round(toX), round(toZ) },
+	})
+	while #kiroku > KIROKU_MAX do
+		table.remove(kiroku, 1)
+	end
+	print(
+		`[MichiShoheki] {kind} {name} を範囲の外 ({round(fromX)}, {round(fromZ)}) から ({round(toX)}, {round(toZ)}) へ戻した`
+	)
+end
+
+-- 倒れていない出撃メンバーが範囲の外に FukkiMachi 秒いたら、範囲の中の一番近い点へ戻す
+local function fukkiMembers()
+	local placed = current
+	if not placed or StageService.getPhase() ~= "Battle" then
+		table.clear(sotoSince)
+		return
+	end
+	local settei = Config.MichiShoheki
+	local now = os.clock()
+	local members = StageService.getMembers()
+	for player in sotoSince do
+		if not table.find(members, player) then
+			sotoSince[player] = nil
+		end
+	end
+	for _, member in members do
+		local character = member.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not character or not humanoid or not root or humanoid.Health <= 0 then
+			sotoSince[member] = nil
+			continue
+		end
+		local position = root.Position
+		if MichiShoheki.contains(placed.hani, position.X, position.Z, -settei.SotoYoyu) then
+			sotoSince[member] = nil
+			continue
+		end
+		local since = sotoSince[member]
+		if not since then
+			sotoSince[member] = now
+			continue
+		end
+		if now - since < settei.FukkiMachi then
+			continue
+		end
+		sotoSince[member] = nil
+		local x, z = MichiShoheki.clamp(placed.hani, position.X, position.Z, settei.FukkiFuchi)
+		Push.stop(root)
+		if Ground.placeCharacter(character, x, z) then
+			root.AssemblyLinearVelocity = Vector3.zero
+			MichiShohekiService.noteFukki("Player", member.Name, position.X, position.Z, x, z)
+		end
+	end
+end
+
+-- 今の部隊と個体の様子。データの位置が範囲の外の部隊、範囲の外にいる生きている個体（下忍と上忍・首領）の数、
+-- 部隊のデータの位置との間に壁を挟んで KABEGOSHI_KYORI より離れた下忍の個体
+local function imaOf(hani: MichiShoheki.TsukoHani): { [string]: any }
+	local yoyu = -Config.MichiShoheki.SotoYoyu
+	local butaiIchi: { [string]: Vector2 } = {}
+	local butaiSoto = {}
+	local butaiFolder = ReplicatedStorage:FindFirstChild("Butai")
+	for _, config in if butaiFolder then butaiFolder:GetChildren() else {} do
+		local position = config:GetAttribute("Position")
+		if typeof(position) == "Vector2" then
+			butaiIchi[config.Name] = position
+			if not MichiShoheki.contains(hani, position.X, position.Y, yoyu) then
+				table.insert(butaiSoto, { id = config.Name, x = round(position.X), z = round(position.Y) })
+			end
+		end
+	end
+	local geninKazu, geninSoto = 0, 0
+	local kabegoshi = {}
+	local kabegoshiKazu = 0
+	for _, item in if kotaiLister then kotaiLister() else {} do
+		local root = item.model:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if item.alive and root then
+			geninKazu += 1
+			local position = root.Position
+			if not MichiShoheki.contains(hani, position.X, position.Z, yoyu) then
+				geninSoto += 1
+			end
+			local ichi = if item.butai then butaiIchi[item.butai] else nil
+			if ichi then
+				local dx, dz = ichi.X - position.X, ichi.Y - position.Z
+				if
+					dx * dx + dz * dz > KABEGOSHI_KYORI * KABEGOSHI_KYORI
+					and not MichiShohekiService.mitooshi(position.X, position.Z, ichi.X, ichi.Y)
+				then
+					kabegoshiKazu += 1
+					if #kabegoshi < KABEGOSHI_MAX then
+						table.insert(kabegoshi, {
+							name = item.model.Name,
+							butai = item.butai,
+							kotai = { round(position.X), round(position.Z) },
+							data = { round(ichi.X), round(ichi.Y) },
+						})
+					end
+				end
+			end
+		end
+	end
+	local joninKazu, joninSoto = 0, 0
+	local joninFolder = workspace:FindFirstChild("JoninKotai")
+	for _, model in if joninFolder then joninFolder:GetChildren() else {} do
+		local humanoid = model:FindFirstChildOfClass("Humanoid")
+		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if humanoid and root and humanoid.Health > 0 then
+			joninKazu += 1
+			if not MichiShoheki.contains(hani, root.Position.X, root.Position.Z, yoyu) then
+				joninSoto += 1
+			end
+		end
+	end
+	return {
+		butaiSoto = butaiSoto,
+		genin = { kazu = geninKazu, soto = geninSoto, kabegoshi = kabegoshiKazu, kabegoshiRei = kabegoshi },
+		jonin = { kazu = joninKazu, soto = joninSoto },
+	}
+end
+
+local function describe(): { [string]: any }
+	local placed = current
+	local id = stageId
+	local stage = if id then Stages.get(id) else nil
+	local result: { [string]: any } = {
+		tsukau = placed ~= nil,
+		settei = if uwagaki == true then "on" elseif uwagaki == false then "off" else "default",
+		stage = id,
+		kitei = if stage then stage.michiShoheki == true else nil,
+		haba = {
+			michi = Config.MichiShoheki.MichiHaba,
+			ashiba = Config.MichiShoheki.AshibaHaba,
+			sebame = Config.MichiShoheki.SebameHaba,
+			takasa = Config.MichiShoheki.Takasa,
+		},
+		fukki = table.clone(fukkiCount),
+		saikin = kiroku,
+	}
+	if placed then
+		local hani = placed.hani
+		local shikaku: { [string]: number } = {}
+		for _, item in hani.shikaku do
+			shikaku[item.kind] = (shikaku[item.kind] or 0) + 1
+		end
+		result.shikaku = shikaku
+		result.kabe = {
+			kukan = #hani.kabe,
+			buhin = placed.buhin,
+			nagasa = { Saku = round(placed.nagasa.Saku), Iwakabe = round(placed.nagasa.Iwakabe) },
+		}
+		local sebame: { [string]: number } = {}
+		for _, item in hani.sebame do
+			sebame[item.ref] = (sebame[item.ref] or 0) + 1
+		end
+		result.sebame = sebame
+		result.mondai = hani.mondai
+		result.chikamichi = MichiShoheki.chikamichiOf(hani)
+		local members = {}
+		for _, member in StageService.getMembers() do
+			local character = member.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				local position = root.Position
+				members[member.Name] = {
+					x = round(position.X),
+					z = round(position.Z),
+					naka = MichiShoheki.contains(hani, position.X, position.Z, -Config.MichiShoheki.SotoYoyu),
+				}
+			end
+		end
+		result.members = members
+		result.ima = imaOf(hani)
+	end
+	return result
+end
+
+local function registerDebugCommands()
+	DebugCommand.register(
+		"SetMichiShoheki",
+		"<on|off|default>",
+		"道の障壁（#129 の試験。通れる範囲の外側の岩壁と柵）を使うかを上書きする。default でステージの定義（Stages.luau の "
+			.. "michiShoheki）に戻す。出撃している間に打つとすぐ置くか外し、出撃し直しても続く。テストプレイを止めれば消える",
+		function(value)
+			local text = string.lower(tostring(value or ""))
+			if text == "on" or text == "true" then
+				uwagaki = true
+			elseif text == "off" or text == "false" then
+				uwagaki = false
+			elseif text == "default" then
+				uwagaki = nil
+			else
+				error(`on・off・default のどれかで指定する（{tostring(value)}）`, 0)
+			end
+			local setting = if uwagaki == true
+				then "使う設定にした（出撃し直しても続き、default で既定に戻す）"
+				elseif
+					uwagaki == false
+				then "使わない設定にした（出撃し直しても続き、default で既定に戻す）"
+				else "既定（ステージの定義の michiShoheki）に戻した"
+			return `道の障壁を{setting}。{apply()}`
+		end
+	)
+	DebugCommand.register(
+		"DumpMichiShoheki",
+		"",
+		"道の障壁を置いているか・設定・通れる範囲の四角と壁の数・落石地点の狭め・作るときの問題・近道・出撃メンバーの位置と"
+			.. "範囲の中か・範囲の中へ戻した数と最近の記録（出撃からの秒）と、今の様子（ima。データの位置が範囲の外の部隊・"
+			.. "範囲の外にいる個体の数・部隊のデータの位置との間に壁を挟んで離れた下忍の個体）を返す",
+		function()
+			return HttpService:JSONEncode(describe())
+		end
+	)
+end
+
+function MichiShohekiService.start()
+	registerDebugCommands()
+	StageService.started:Connect(function(info: StageService.StartInfo)
+		stageId = info.stageId
+		startedAt = os.clock()
+		table.clear(kiroku)
+		for kind in fukkiCount do
+			fukkiCount[kind] = 0
+		end
+		remove()
+		-- HaichiService が落石地点と退避地点を読み終えてから置く
+		task.defer(function()
+			if stageId == info.stageId and usesOf(info.stageId) then
+				local failed = build(info.stageId)
+				if failed then
+					warn(`MichiShohekiService: {failed}`)
+				end
+			end
+		end)
+	end)
+	StageService.finished:Connect(function()
+		stageId = nil
+		remove()
+	end)
+	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
+		if next == "Lobby" then
+			stageId = nil
+			remove()
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(Config.MichiShoheki.Kankaku)
+			local ok, err = pcall(fukkiMembers)
+			if not ok then
+				warn(`MichiShohekiService: 範囲の外の出撃メンバーを戻せなかった: {err}`)
+			end
+		end
+	end)
+end
+
+return MichiShohekiService

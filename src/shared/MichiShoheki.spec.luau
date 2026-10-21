@@ -1,0 +1,364 @@
+--!strict
+local Config = require("./Config")
+local MichiShoheki = require("./MichiShoheki")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+-- 検査で使う幅（Config.luau の既定と同じ値。既定を直しても検査の形は変わらないよう、ここに持つ）
+local SETTEI: MichiShoheki.Settei = {
+	MichiHaba = 40,
+	KyotenYoyu = 2,
+	AshibaYoyu = 8,
+	AshibaHaba = 24,
+	SebameHaba = 28,
+	SebameAtsusa = 8,
+	Atsusa = 4,
+}
+
+-- 北の拠点 K2 (0, -300) と南の拠点 K1 (0, 0)（どちらも 80 × 80）を、東の経由点 (100, -150) で曲がる道でつなぐ。
+-- 出撃地点は K1 の南の外、退避地点は K1 の東の外。落石地点は経由点に置く
+local function haichi(rakuseki: boolean?): MichiShoheki.Nyuryoku
+	return {
+		kyoten = {
+			{ id = "K1", x = 0, z = 0, sizeX = 80, sizeZ = 80 },
+			{ id = "K2", x = 0, z = -300, sizeX = 80, sizeZ = 80 },
+		},
+		tsunagari = {
+			{ kyotenA = "K1", kyotenB = "K2", keiyuten = { { x = 100, z = -150 } } },
+		},
+		shutsugeki = { { id = "1", x = -6, z = 70 }, { id = "2", x = 6, z = 70 } },
+		taihi = { { id = "T1", x = 100, z = 20 } },
+		rakuseki = if rakuseki then { { id = "R1", kyotenA = "K1", kyotenB = "K2", x = 100, z = -150 } } else {},
+	}
+end
+
+local function find(hani: MichiShoheki.TsukoHani, id: string): MichiShoheki.Shikaku?
+	for _, shikaku in hani.shikaku do
+		if shikaku.id == id then
+			return shikaku
+		end
+	end
+	return nil
+end
+
+-- 道筋の各区間がまっすぐ通れるか
+local function allClear(hani: MichiShoheki.TsukoHani, from: MichiShoheki.Point, route: { MichiShoheki.Point }): boolean
+	local x, z = from.x, from.z
+	for _, point in route do
+		if not MichiShoheki.segmentClear(hani, x, z, point.x, point.z, 0) then
+			return false
+		end
+		x, z = point.x, point.z
+	end
+	return true
+end
+
+test(
+	"拠点は範囲の縁から KyotenYoyu 広げた四角で、拠点の中の戦う広さ（80 × 80）は全部通れる",
+	function()
+		local hani = MichiShoheki.build(haichi(), SETTEI)
+		local k1 = find(hani, "Kyoten:K1") :: MichiShoheki.Shikaku
+		expect(k1.hu).toBe(42)
+		expect(k1.hv).toBe(42)
+		for x = -40, 40, 8 do
+			for z = -40, 40, 8 do
+				expect(MichiShoheki.contains(hani, x, z)).toBe(true)
+			end
+		end
+		-- 拠点の南の縁の外（道も足場も無い所）は通れない
+		expect(MichiShoheki.contains(hani, 30, 43)).toBe(false)
+		expect(MichiShoheki.contains(hani, 30, 41)).toBe(true)
+	end
+)
+
+test("道は拠点の中心から経由点を通る幅 MichiHaba の帯で、幅の外は通れない", function()
+	local hani = MichiShoheki.build(haichi(), SETTEI)
+	-- K1 の中心 → 経由点 (100, -150) の区間の中ほど (50, -75)。区間に直角な向き
+	local length = math.sqrt(100 * 100 + 150 * 150)
+	local nx, nz = 150 / length, 100 / length
+	expect(MichiShoheki.contains(hani, 50, -75)).toBe(true)
+	expect(MichiShoheki.contains(hani, 50 + nx * 19, -75 + nz * 19)).toBe(true)
+	expect(MichiShoheki.contains(hani, 50 + nx * 21, -75 + nz * 21)).toBe(false)
+	expect(MichiShoheki.contains(hani, 50 - nx * 21, -75 - nz * 21)).toBe(false)
+	-- 道の外を横切る近道（K1 の中心から K2 の中心へまっすぐ）は通れない
+	expect(MichiShoheki.segmentClear(hani, 0, 0, 0, -300)).toBe(false)
+	expect(MichiShoheki.segmentClear(hani, 0, 0, 100, -150)).toBe(true)
+	expect(#hani.mondai).toBe(0)
+	expect(#MichiShoheki.chikamichiOf(hani)).toBe(0)
+end)
+
+test(
+	"曲がり角の外側は、両側の帯の縁が1点で会う（角の外をぎざぎざにしない）",
+	function()
+		local hani = MichiShoheki.build(haichi(), SETTEI)
+		-- 経由点 (100, -150) で、(100, -150) の向きから (-100, -150) の向きへ曲がる。外側は東
+		local l = math.sqrt(100 * 100 + 150 * 150)
+		local d1x, d1z = 100 / l, -150 / l
+		local d2x, d2z = -100 / l, -150 / l
+		-- 外側（右手）の直角な向き
+		local r1x, r1z = -d1z, d1x
+		local r2x, r2z = -d2z, d2x
+		-- 両側の帯の外側の縁の交わる点（留めの点）
+		local cosTheta = d1x * d2x + d1z * d2z
+		local theta = math.acos(cosTheta)
+		local e = 20 * math.tan(theta / 2)
+		local mx, mz = 100 + r1x * 20 + d1x * e, -150 + r1z * 20 + d1z * e
+		expect(mx).toBeNear(100 + r2x * 20 - d2x * e, 1e-6)
+		expect(mz).toBeNear(-150 + r2z * 20 - d2z * e, 1e-6)
+		-- 留めの点の少し内側は通れ、少し外側は通れない
+		local bx, bz = (r1x + r2x), (r1z + r2z)
+		local bl = math.sqrt(bx * bx + bz * bz)
+		bx, bz = bx / bl, bz / bl
+		expect(MichiShoheki.contains(hani, mx - bx * 0.5, mz - bz * 0.5)).toBe(true)
+		expect(MichiShoheki.contains(hani, mx + bx * 0.5, mz + bz * 0.5)).toBe(false)
+		-- 留めの点で2つの壁の区間が会う
+		local meets = 0
+		for _, kabe in hani.kabe do
+			if math.abs(kabe.bx - mx) < 0.01 and math.abs(kabe.bz - mz) < 0.01 then
+				meets += 1
+			end
+			if math.abs(kabe.ax - mx) < 0.01 and math.abs(kabe.az - mz) < 0.01 then
+				meets += 1
+			end
+		end
+		expect(meets).toBe(2)
+	end
+)
+
+test("拠点の門は道の帯の幅だけ開き、門の脇の縁には柵がある", function()
+	local hani = MichiShoheki.build(haichi(), SETTEI)
+	-- K1 の中心から (100, -150) の向きの道は、北の縁（z = -42）を x ≈ 28 で横切る
+	expect(MichiShoheki.contains(hani, 28, -44)).toBe(true)
+	expect(MichiShoheki.contains(hani, -30, -44)).toBe(false)
+	local saku, iwakabe = 0, 0
+	for _, kabe in hani.kabe do
+		if kabe.kind == "Saku" then
+			saku += 1
+			expect(string.sub(kabe.shikaku, 1, 7)).toBe("Kyoten:")
+		else
+			iwakabe += 1
+		end
+	end
+	expect(saku > 0).toBe(true)
+	expect(iwakabe > 0).toBe(true)
+end)
+
+test("壁は範囲の縁にだけ置き、壁の内側は通れて外側は通れない", function()
+	local hani = MichiShoheki.build(haichi(), SETTEI)
+	expect(#hani.kabe > 0).toBe(true)
+	for _, kabe in hani.kabe do
+		local mx, mz = (kabe.ax + kabe.bx) / 2, (kabe.az + kabe.bz) / 2
+		expect(MichiShoheki.contains(hani, mx - kabe.nx * 0.2, mz - kabe.nz * 0.2)).toBe(true)
+		expect(MichiShoheki.contains(hani, mx + kabe.nx * 0.2, mz + kabe.nz * 0.2)).toBe(false)
+		-- 外を向く向きは区間に直角で長さ 1
+		local dx, dz = kabe.bx - kabe.ax, kabe.bz - kabe.az
+		expect(dx * kabe.nx + dz * kabe.nz).toBeNear(0, 1e-6)
+		expect(kabe.nx * kabe.nx + kabe.nz * kabe.nz).toBeNear(1, 1e-9)
+	end
+end)
+
+test(
+	"出っ張った角の壁は厚みだけ延ばして角の外をふさぎ、門の脇の引っ込んだ角は延ばさない",
+	function()
+		local hani = MichiShoheki.build(haichi(), SETTEI)
+		-- K1 の南西の角 (-42, 42) は出っ張った角（直角）
+		local corner = 0
+		for _, kabe in hani.kabe do
+			if math.abs(kabe.bx + 42) < 0.01 and math.abs(kabe.bz - 42) < 0.01 then
+				expect(kabe.nobashiB).toBeNear(SETTEI.Atsusa, 1e-6)
+				corner += 1
+			end
+			if math.abs(kabe.ax + 42) < 0.01 and math.abs(kabe.az - 42) < 0.01 then
+				expect(kabe.nobashiA).toBeNear(SETTEI.Atsusa, 1e-6)
+				corner += 1
+			end
+		end
+		expect(corner).toBe(2)
+		-- 門の脇（拠点の柵が道の帯の縁で終わる所）は引っ込んだ角なので延ばさない
+		local gate = 0
+		for _, kabe in hani.kabe do
+			if kabe.kind == "Saku" and math.abs(kabe.az + 42) < 0.01 and math.abs(kabe.bz + 42) < 0.01 then
+				-- 北の縁の柵で、門に接する側の端
+				for _, other in hani.kabe do
+					if
+						other.kind == "Iwakabe"
+						and math.abs(other.ax - kabe.bx) < 0.01
+						and math.abs(other.az - kabe.bz) < 0.01
+					then
+						expect(kabe.nobashiB).toBe(0)
+						expect(other.nobashiA).toBe(0)
+						gate += 1
+					end
+				end
+			end
+		end
+		expect(gate >= 1).toBe(true)
+	end
+)
+
+test(
+	"出撃地点はまとめて1つの足場、拠点と道に重ならない足場は通路でつなぎ、拠点から歩いて行ける",
+	function()
+		local hani = MichiShoheki.build(haichi(), SETTEI)
+		local shutsugeki = find(hani, "Ashiba:Shutsugeki") :: MichiShoheki.Shikaku
+		expect(shutsugeki.hu).toBe(6 + SETTEI.AshibaYoyu)
+		expect(shutsugeki.hv).toBe(SETTEI.AshibaYoyu)
+		expect(find(hani, "Tsuro:Shutsugeki") ~= nil).toBe(true)
+		expect(find(hani, "Ashiba:Taihi:T1") ~= nil).toBe(true)
+		expect(find(hani, "Tsuro:Taihi:T1") ~= nil).toBe(true)
+		for _, chiten in { { x = -6, z = 70 }, { x = 6, z = 70 }, { x = 100, z = 20 } } do
+			expect(MichiShoheki.contains(hani, chiten.x, chiten.z, SETTEI.AshibaYoyu - 1)).toBe(true)
+			local route = MichiShoheki.route(hani, 0, 0, { chiten }, 0)
+			expect(allClear(hani, { x = 0, z = 0 }, route)).toBe(true)
+			expect(route[#route]).toEqual(chiten)
+		end
+	end
+)
+
+test(
+	"落石地点では、岩の並ぶ線の上の道の幅を SebameHaba まで狭め、狭めの岩は通れない",
+	function()
+		local hani = MichiShoheki.build(haichi(true), SETTEI)
+		expect(#hani.sebame).toBe(2)
+		-- 岩の並ぶ線は、K1 と K2 の中心を結ぶ向き（北）に直角な東西
+		local east, west = MichiShoheki.habaAlong(hani, 100, -150, 1, 0)
+		expect(east).toBeNear(SETTEI.SebameHaba / 2, 0.3)
+		expect(west).toBeNear(SETTEI.SebameHaba / 2, 0.3)
+		expect(MichiShoheki.contains(hani, 100 + 13, -150)).toBe(true)
+		expect(MichiShoheki.contains(hani, 100 + 15, -150)).toBe(false)
+		expect(MichiShoheki.contains(hani, 100 - 15, -150)).toBe(false)
+		-- 狭めの間は通れ、狭めの岩を横切る線は通れない
+		expect(MichiShoheki.segmentClear(hani, 100, -140, 100, -160)).toBe(true)
+		expect(MichiShoheki.segmentClear(hani, 100 + 17, -140, 100 + 17, -160)).toBe(false)
+		-- 部隊の道筋（拠点の中心と経由点を結ぶ線）は狭めにかからない
+		expect(MichiShoheki.segmentClear(hani, 0, 0, 100, -150)).toBe(true)
+		expect(MichiShoheki.segmentClear(hani, 100, -150, 0, -300)).toBe(true)
+		-- 狭めの岩の中の点は、岩の外の通れる所へ寄せる
+		local x, z = MichiShoheki.clamp(hani, 100 + 18, -150, 1)
+		expect(MichiShoheki.contains(hani, x, z, 0.99)).toBe(true)
+	end
+)
+
+test("狭めの岩にさえぎられる個体は、岩の間の通り道の中ほどを通る", function()
+	local hani = MichiShoheki.build(haichi(true), SETTEI)
+	expect(hani.sebameKuchi).toEqual({ { x = 100, z = -150 } })
+	-- 経由点の南の東の縁寄りから、経由点の北の東の縁寄りへ。まっすぐでは東の狭めの岩（x 114 から東）の 1 横を通る
+	local fromX, fromZ = 113, -140
+	local toX, toZ = 113, -160
+	expect(MichiShoheki.contains(hani, fromX, fromZ, 2)).toBe(true)
+	expect(MichiShoheki.contains(hani, toX, toZ, 2)).toBe(true)
+	expect(MichiShoheki.segmentClear(hani, fromX, fromZ, toX, toZ, 2)).toBe(false)
+	local x, z = MichiShoheki.nextPoint(hani, fromX, fromZ, toX, toZ, 2)
+	expect(MichiShoheki.segmentClear(hani, fromX, fromZ, x, z, 2)).toBe(true)
+	local x2, z2 = MichiShoheki.nextPoint(hani, x, z, toX, toZ, 2)
+	expect({ x2, z2 }).toEqual({ toX, toZ })
+end)
+
+test(
+	"clamp は範囲の外の点を、縁から fuchi 内側の一番近い点へ寄せ、中の点はそのまま返す",
+	function()
+		local hani = MichiShoheki.build(haichi(), SETTEI)
+		expect({ MichiShoheki.clamp(hani, 10, 10, 2) }).toEqual({ 10, 10 })
+		-- K1 の西の縁の外 (-60, 0) は、西の縁から 2 内側の (-40, 0) へ
+		local x, z = MichiShoheki.clamp(hani, -60, 0, 2)
+		expect(x).toBeNear(-40, 1e-6)
+		expect(z).toBeNear(0, 1e-6)
+		-- 遠くの点も、範囲の中へ寄せる
+		local fx, fz = MichiShoheki.clamp(hani, 400, -150, 2)
+		expect(MichiShoheki.contains(hani, fx, fz, 1.99)).toBe(true)
+	end
+)
+
+test(
+	"nextPoint は、まっすぐ行けなければ壁を回り込む口へ向かい、たどれば行き先に着く",
+	function()
+		local hani = MichiShoheki.build(haichi(), SETTEI)
+		local fromX, fromZ = -30, -30
+		local toX, toZ = 30, -260
+		expect(MichiShoheki.segmentClear(hani, fromX, fromZ, toX, toZ, 2)).toBe(false)
+		local x, z = fromX, fromZ
+		local arrived = false
+		for _ = 1, 10 do
+			local nx, nz = MichiShoheki.nextPoint(hani, x, z, toX, toZ, 2)
+			expect(MichiShoheki.segmentClear(hani, x, z, nx, nz, 2)).toBe(true)
+			x, z = nx, nz
+			if math.abs(x - toX) < 1e-6 and math.abs(z - toZ) < 1e-6 then
+				arrived = true
+				break
+			end
+		end
+		expect(arrived).toBe(true)
+		-- まっすぐ行ける行き先はそのまま
+		expect({ MichiShoheki.nextPoint(hani, 0, 0, 20, 20, 2) }).toEqual({ 20, 20 })
+		-- 範囲の外にいれば、まず範囲の中へ戻る
+		local bx, bz = MichiShoheki.nextPoint(hani, -60, 0, 0, 0, 2)
+		expect(bx).toBeNear(-40, 1e-6)
+		expect(bz).toBeNear(0, 1e-6)
+	end
+)
+
+test(
+	"route は部隊の道筋を範囲の中だけを通る道筋に直し、範囲の外の点は中へ寄せる",
+	function()
+		local hani = MichiShoheki.build(haichi(), SETTEI)
+		-- K1 の中心から K2 の中心へまっすぐの道筋は、曲がり角を回る道筋になる
+		local route = MichiShoheki.route(hani, 0, 0, { { x = 0, z = -300 } }, 0)
+		expect(#route >= 2).toBe(true)
+		expect(allClear(hani, { x = 0, z = 0 }, route)).toBe(true)
+		expect(route[#route]).toEqual({ x = 0, z = -300 })
+		-- 経由点をたどる道筋はそのまま
+		local same = MichiShoheki.route(hani, 0, 0, { { x = 100, z = -150 }, { x = 0, z = -300 } }, 0)
+		expect(same).toEqual({ { x = 100, z = -150 }, { x = 0, z = -300 } })
+		-- 範囲の外から始まる道筋は、まず範囲の中へ戻る
+		local back = MichiShoheki.route(hani, -60, 0, { { x = 0, z = 0 } }, 0)
+		expect(back[1].x).toBeNear(-42, 1e-6)
+		expect(back[#back]).toEqual({ x = 0, z = 0 })
+	end
+)
+
+test(
+	"つながりの拠点の目印が無ければ道を作らず問題に書き、作っていない重なり（近道）を見つける",
+	function()
+		local nyuryoku = haichi()
+		table.insert(nyuryoku.tsunagari, { kyotenA = "K1", kyotenB = "Nai", keiyuten = {} })
+		local hani = MichiShoheki.build(nyuryoku, SETTEI)
+		expect(hani.mondai).toEqual({ "つながり K1-Nai の拠点の目印が無いので、道を作らない" })
+		-- 拠点の外で交わる2本の道は近道
+		local x: MichiShoheki.Nyuryoku = {
+			kyoten = {
+				{ id = "A", x = -200, z = 0, sizeX = 80, sizeZ = 80 },
+				{ id = "B", x = 200, z = 0, sizeX = 80, sizeZ = 80 },
+				{ id = "C", x = 0, z = -200, sizeX = 80, sizeZ = 80 },
+				{ id = "D", x = 0, z = 200, sizeX = 80, sizeZ = 80 },
+			},
+			tsunagari = {
+				{ kyotenA = "A", kyotenB = "B", keiyuten = {} },
+				{ kyotenA = "C", kyotenB = "D", keiyuten = {} },
+			},
+			shutsugeki = {},
+			taihi = {},
+			rakuseki = {},
+		}
+		local crossing = MichiShoheki.build(x, SETTEI)
+		expect(#MichiShoheki.chikamichiOf(crossing) > 0).toBe(true)
+	end
+)
+
+test(
+	"Config.luau の MichiShoheki 節の値で作れ、壁はジャンプで越えられず、道に交戦の前線が入る",
+	function()
+		local hani = MichiShoheki.build(haichi(true))
+		expect(#hani.mondai).toBe(0)
+		local k1 = find(hani, "Kyoten:K1") :: MichiShoheki.Shikaku
+		expect(k1.hu).toBe(40 + Config.MichiShoheki.KyotenYoyu)
+		-- ほかのプレイヤーの頭（およそ 5）の上からのジャンプでも越えない
+		expect(Config.MichiShoheki.Takasa > Config.Jump.Height + 5).toBe(true)
+		-- 交戦の前線（片側 Zensenhaba 体を Spacing の間隔で並べた幅）と、部隊の下忍の広がりの円が道の幅に入る
+		expect(Config.MichiShoheki.MichiHaba >= (Config.Kosen.Zensenhaba - 1) * Config.Zensen.Spacing).toBe(true)
+		expect(Config.MichiShoheki.MichiHaba >= Config.GeninKotai.Spread * 2).toBe(true)
+		-- 狭める幅は道の幅より狭く、足場は通路より狭くない
+		expect(Config.MichiShoheki.SebameHaba < Config.MichiShoheki.MichiHaba).toBe(true)
+		expect(Config.MichiShoheki.SotoYoyu < Config.MichiShoheki.FukkiFuchi).toBe(true)
+	end
+)

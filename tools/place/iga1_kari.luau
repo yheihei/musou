@@ -323,6 +323,15 @@ for _, kyoten in KYOTEN do
 	byId[kyoten.id] = kyoten
 end
 
+-- 置く目印の位置（区画の中心からのスタッド）。Lune の検査が、道の障壁（#129。src/shared/MichiShoheki.luau）の通れる範囲を
+-- 同じ位置で確かめるのに読む。置き方には使わない
+Iga1Kari.HAICHI = {
+	kyoten = KYOTEN,
+	tsunagari = TSUNAGARI,
+	taihi = TAIHI,
+	rakuseki = RAKUSEKI,
+}
+
 -- つながりの道筋（拠点の中心から経由点を通って相手の拠点の中心まで）
 local function routeOf(tsunagari: Tsunagari): { Point }
 	local a, b = byId[tsunagari.a], byId[tsunagari.b]

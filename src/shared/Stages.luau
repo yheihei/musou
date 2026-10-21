@@ -43,6 +43,10 @@ export type Stage = {
 	eventScenes: EventScenes,
 	-- 試験用ステージか。ストーリーに属さず、進行に出さない。出撃前の画面には開発確認用として出す（SHIKEN_ENTRY）
 	shiken: boolean?,
+	-- 道の障壁（#129 の可逆の試験。MichiShohekiService）を出撃の間だけ置くか。通れる範囲（拠点の広場・つながりの道・
+	-- 出撃と退避の足場）の外側に岩壁と柵を置き、プレイヤーも両軍の NPC も道の外を横切れなくする。省くと置かない。
+	-- 窓口の SetMichiShoheki で上書きできる。正式な地形（#37）ができたら、地形で通れなくしてこの項目を外す
+	michiShoheki: boolean?,
 	-- 拠点の範囲に軍の色の板と、拠点の名前と耐久の名札を出すか（建物の無い区画で、拠点を見て分かるように）。
 	-- 名札は全部をいつも出さず、各自の画面で近くのものと注目しているものを選んで出す（LabelSentaku.luau）
 	kyotenBan: boolean?,
@@ -75,6 +79,9 @@ local definitions: { [string]: Stage } = {
 		npcs = { "ShikenJonin1", "ShikenJonin2", "ShikenJonin3" },
 		kukaku = "Iga1",
 		eventScenes = {},
+		-- 道の障壁は、試験（#129）で閉じ込めや進軍できない場所が無いと確かめるまで切（窓口の SetMichiShoheki on で試す）。
+		-- 既定にするときは、同じ区画の Iga1Haiboku・Iga1Gundan もそろえる
+		michiShoheki = false,
 		-- 仮版の区画は平らな床と最小の装飾だけなので、拠点の範囲を板で見せる（建物ができたら外す）
 		kyotenBan = true,
 		gundan = true,
@@ -98,6 +105,7 @@ local definitions: { [string]: Stage } = {
 		kukaku = "Iga1",
 		eventScenes = {},
 		shiken = true,
+		michiShoheki = false,
 		kyotenBan = true,
 		senkyoSerifu = "Iga1",
 		gundan = true,
@@ -120,6 +128,7 @@ local definitions: { [string]: Stage } = {
 		kukaku = "Iga1",
 		eventScenes = {},
 		shiken = true,
+		michiShoheki = false,
 		kyotenBan = true,
 		senkyoSerifu = "Iga1",
 		gundan = true,

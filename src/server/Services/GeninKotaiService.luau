@@ -57,6 +57,9 @@
 --   守備が 0 になってから補充するまでの秒（およそ Kyoten 節の HojuMachi）さかのぼらせる（#134 の PM判断 2026-10-21 15:52。
 --   補充の待ちと空待ちを重ねない。補充した後の次の判断で、範囲の中に出撃メンバーがいて個体が1体も出ていなければ、待たずに
 --   視界の中にも出してよい）。さかのぼった分は空待ちの記録（karamachiLongest・窓口の秒・出力）に数えない
+-- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、個体を出す位置を通れる範囲の中（縁から
+--   MichiShoheki 節の KotaiFuchi 内側）へ寄せてから、区画・地面・視界を確かめる（壁の外や壁の上に出さない）。
+--   出す数と出し入れの決まりは変えない
 -- - 体の色は、出撃したステージの軍のクランの色（味方軍はストーリーのクラン、敵軍は敵軍のクラン。Stages.clanOf）
 -- - 味方軍の個体はプレイヤーを狙わず、いつも部隊の位置の周りの自分の位置へ戻る（部隊について歩く。EnemyService）
 -- - 個体を出すたびに、モデル・部隊 ID・軍・出した位置の種類（Near・Wide・Karamachi）を kotaiSpawned で知らせる
@@ -109,6 +112,7 @@ local CameraViewService = require(script.Parent.CameraViewService)
 local EnemyService = require(script.Parent.EnemyService)
 local KukakuService = require(script.Parent.KukakuService)
 local KyotenService = require(script.Parent.KyotenService)
+local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local StageService = require(script.Parent.StageService)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 
@@ -392,11 +396,15 @@ local function dematerialize(
 end
 
 -- 部隊の位置 center から距離 inner〜outer の輪の中（inner が 0 なら円の中）から、個体を出す位置を1か所選ぶ。
+-- 道の障壁を置いている間は、通れる範囲の中へ寄せる。
 -- 区画の外か、地面が無ければ nil。返す位置の高さは、視界にかかるかを確かめる高さ（地面から体の中ほど）
 local function pickSpot(center: { x: number, z: number }, bounds: BasePart, inner: number, outer: number): Vector3?
 	local angle = math.random() * math.pi * 2
 	local reach = GeninKotai.ringReach(math.random(), inner, outer)
 	local x, z = center.x + math.cos(angle) * reach, center.z + math.sin(angle) * reach
+	if MichiShohekiService.isActive() then
+		x, z = MichiShohekiService.clamp(x, z)
+	end
 	local groundY = if insideBounds(bounds, Vector3.new(x, 0, z)) then Ground.heightAt(x, z) else nil
 	return if groundY then Vector3.new(x, groundY + BODY_CENTER_HEIGHT, z) else nil
 end

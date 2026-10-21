@@ -29,6 +29,10 @@
 -- - 撤退か突破で行き先へ動いている部隊（setTettaiProvider で登録した関数で引く。HoshinService。#102）の敵軍の個体は、
 --   プレイヤーを狙わず（攻撃トークンの候補にも入らない）、部隊について歩く（攻め先の後方を失った部隊の兵も一緒に下がる）。
 --   攻撃は受ける（被弾と反応はふだんどおり）
+-- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、体が歩く先（部隊の位置の周りの自分の位置・前線と
+--   控えの並ぶ位置・プレイヤーを囲む位置）を通れる範囲の中へ寄せ、まっすぐ行けなければ壁を回り込む次の点へ歩かせる
+--   （MichiShohekiService.nextPoint）。敵軍の体は、壁の向こう（間の線分が範囲の外を通る）のプレイヤーを狙わない。
+--   飛んでも倒れてもいない体が範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻す（noteFukki で数える）
 --
 -- 交戦（#89。並びの計算は ReplicatedStorage.Shared.Zensen、数値は Config.luau の Zensen 節）
 -- - 交戦中の部隊（setKosenProvider で登録した関数で引く）の個体のうち、プレイヤーを狙っていないものは、考える間隔ごとに
@@ -139,6 +143,7 @@ local Stages = require(ReplicatedStorage.Shared.Stages)
 local Zensen = require(ReplicatedStorage.Shared.Zensen)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local DamageService = require(script.Parent.DamageService)
+local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local PlayerService = require(script.Parent.PlayerService)
 local StageService = require(script.Parent.StageService)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
@@ -583,6 +588,24 @@ local function horizontalDistance(a: Vector3, b: Vector3): number
 	return math.sqrt(dx * dx + dz * dz)
 end
 
+-- 道の障壁を置いている間、体が position から (x, z) へ向かうときに歩く点（範囲の中へ寄せ、壁を回り込む次の点）。
+-- 置いていなければ (x, z) のまま
+local function michiGoal(position: Vector3, x: number, z: number): (number, number)
+	if MichiShohekiService.isActive() then
+		return MichiShohekiService.nextPoint(position.X, position.Z, x, z)
+	end
+	return x, z
+end
+
+-- 道の障壁を置いている間、行き先 point を範囲の中へ寄せた点（置いていなければそのまま）
+local function michiPoint(point: Vector3): Vector3
+	if MichiShohekiService.isActive() then
+		local x, z = MichiShohekiService.clamp(point.X, point.Z)
+		return Vector3.new(x, point.Y, z)
+	end
+	return point
+end
+
 -- 吹き飛んで飛んでいる・倒れている・起き上がっている下忍は、攻撃トークンを持たない（のけぞりの間は持ったまま）
 local function isDowned(enemy: Enemy): boolean
 	local kind = Hanno.kindOf(enemy.body)
@@ -885,8 +908,10 @@ end
 -- 向かい合う相手の個体がいれば、間隔をあけて攻撃の動作をする（当たり判定は無い）
 local function holdZensen(enemy: Enemy, order: ZensenOrder, now: number)
 	local position = enemy.root.Position
-	if horizontalDistance(position, order.point) > ZENSEN_TOLERANCE then
-		enemy.humanoid:MoveTo(Vector3.new(order.point.X, position.Y, order.point.Z))
+	local point = michiPoint(order.point)
+	if horizontalDistance(position, point) > ZENSEN_TOLERANCE then
+		local x, z = michiGoal(position, point.X, point.Z)
+		enemy.humanoid:MoveTo(Vector3.new(x, position.Y, z))
 		enemy.swingAt = nil
 		return
 	end
@@ -933,10 +958,11 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 		-- （部隊について歩く）。窓口で出した敵はその場にとどまる
 		local home = if enemy.butai and homeProvider then homeProvider(enemy.butai) else nil
 		if home then
-			local goal = home + enemy.offset
+			local goal = michiPoint(home + enemy.offset)
 			local position = enemy.root.Position
 			if horizontalDistance(position, goal) > Config.GeninKotai.HomeRadius then
-				enemy.humanoid:MoveTo(Vector3.new(goal.X, position.Y, goal.Z))
+				local x, z = michiGoal(position, goal.X, goal.Z)
+				enemy.humanoid:MoveTo(Vector3.new(x, position.Y, z))
 				return
 			end
 		end
@@ -971,7 +997,8 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 		if goal.distance < NEAR_RANGE then
 			point = EnemySpacing.stepToward(here, point, center, standOff, STEP)
 		end
-		enemy.humanoid:MoveTo(Vector3.new(point.x, position.Y, point.z))
+		local x, z = michiGoal(position, point.x, point.z)
+		enemy.humanoid:MoveTo(Vector3.new(x, position.Y, z))
 	else
 		enemy.humanoid:Move(Vector3.zero)
 	end
@@ -1092,6 +1119,29 @@ local function updateTsuiseki(enemy: Enemy, tsuiseki: TsuisekiInfo, ou: boolean)
 	end
 end
 
+-- 道の障壁を置いている間、飛んでも倒れてもいない生きている体が範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻す
+local function michiFukki(enemy: Enemy, now: number)
+	if not MichiShohekiService.isActive() or enemy.humanoid.Health <= 0 or Hanno.busy(enemy.body, now) then
+		return
+	end
+	local position = enemy.root.Position
+	if not MichiShohekiService.isOutside(position.X, position.Z) then
+		return
+	end
+	local x, z = MichiShohekiService.clamp(position.X, position.Z)
+	if Ground.placeCharacter(enemy.model, x, z) then
+		Hanno.stopWalking(enemy.body)
+		MichiShohekiService.noteFukki(
+			if enemy.kind == "Genin" then "Genin" else "Jonin",
+			enemy.model.Name,
+			position.X,
+			position.Z,
+			x,
+			z
+		)
+	end
+end
+
 -- 考える間隔ごとに、敵軍の体ごとに狙うプレイヤーを決め、攻撃トークンを渡し、交戦中の部隊の個体を前線と控えに並べてから動かす。
 -- 味方軍の下忍の個体はプレイヤーを狙わず、攻撃トークンの候補にも入らない（部隊について歩くか、交戦中なら前線と控えに並ぶ）。
 -- 交戦中の部隊の敵軍の個体は、Zensen 節の AggroRange 以内のプレイヤーだけを狙い、狙っている間は並ばない
@@ -1163,6 +1213,18 @@ local function thinkOnce(now: number)
 						return HonjinBunri.canOu(distance, oitsuzuke, tsuiseki.hani, tsuiseki.haba)
 					end
 				end
+				-- 道の障壁を置いている間は、壁の向こうのプレイヤーを狙わない
+				if MichiShohekiService.isActive() then
+					local inner = allow
+					local here = enemy.root.Position
+					allow = function(player: Player, root: BasePart): boolean
+						if inner and not inner(player, root) then
+							return false
+						end
+						local there = root.Position
+						return MichiShohekiService.mitooshi(here.X, here.Z, there.X, there.Z)
+					end
+				end
 				local player, root = findNearestTarget(enemy.root.Position, range, allow)
 				if tsuiseki then
 					updateTsuiseki(enemy, tsuiseki, player ~= nil)
@@ -1189,6 +1251,7 @@ local function thinkOnce(now: number)
 		arrangeZensen(aims, kosenOf)
 	end
 	for _, enemy in enemies do
+		michiFukki(enemy, now)
 		local aim = aims[enemy]
 		enemy.target = if aim then aim.player else nil
 		updateEnemy(enemy, now, aim)
@@ -1861,6 +1924,14 @@ function EnemyService.start()
 	-- 飛んでいる敵の光線を、ほかの敵とプールの体に当てない
 	Hanno.excludeFolder(enemiesFolder)
 	Hanno.excludeFolder(poolFolder)
+	-- 道の障壁の窓口（DumpMichiShoheki）が、出ている体と部隊 ID を引く
+	MichiShohekiService.setKotaiLister(function(): { MichiShohekiService.KotaiItem }
+		local list = {}
+		for model, enemy in enemies do
+			table.insert(list, { model = model, butai = enemy.butai, alive = enemy.humanoid.Health > 0 })
+		end
+		return list
+	end)
 
 	-- 戦闘のフェーズが終わったら片付ける（体はプールへ返す）
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)

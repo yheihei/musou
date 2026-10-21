@@ -514,6 +514,25 @@ export type ShihaiAreaSection = {
 	Defense: number,
 }
 
+-- 道の障壁（#129 の可逆の試験）。通れる範囲の幅と、壁の大きさ、範囲の外へ出た人と個体を戻す決まり
+export type MichiShohekiSection = {
+	MichiHaba: number,
+	KyotenYoyu: number,
+	AshibaYoyu: number,
+	AshibaHaba: number,
+	SebameHaba: number,
+	SebameAtsusa: number,
+	Takasa: number,
+	Atsusa: number,
+	Shizumi: number,
+	KabeNagasa: number,
+	SotoYoyu: number,
+	FukkiMachi: number,
+	FukkiFuchi: number,
+	KotaiFuchi: number,
+	Kankaku: number,
+}
+
 export type ShikiSection = {
 	Initial: number,
 	Min: number,
@@ -805,6 +824,7 @@ export type Config = {
 	Shuryosen: ShuryosenSection,
 	LabelSentaku: LabelSentakuSection,
 	ShihaiArea: ShihaiAreaSection,
+	MichiShoheki: MichiShohekiSection,
 	Shiki: ShikiSection,
 	Hikei: HikeiSection,
 	Fukuhei: FukuheiSection,
@@ -2510,6 +2530,33 @@ local Config: Config = {
 		Push = 1.2, -- 支配エリアの中の部隊の、交戦の押す力の倍率（Kosen.luau の押す力に掛ける）
 		Attack = 1.2, -- 支配エリアの中の上忍と首領の攻撃の倍率
 		Defense = 1.2, -- 支配エリアの中の上忍と首領の防御の倍率
+	},
+
+	-- 道の障壁（#129 の PM判断 2026-10-21 20:08 の可逆の試験。本人の「そろそろ道以外は通れないようにしてみるか。プレイヤー含め」）。
+	-- 伊賀1の仮版で、出撃の間だけ、通れる範囲（拠点の広場・つながりの道・出撃と退避の足場）の外側に岩壁と柵を置き、
+	-- プレイヤーも両軍の NPC も道の外を横切れなくする。範囲の計算は MichiShoheki.luau、置き方は MichiShohekiService。
+	-- 使うかはステージの定義（Stages.luau の michiShoheki）と窓口の SetMichiShoheki で決める。
+	-- 正式な地形（#37）ができたら、地形で通れなくしてこの仕組みを外す。詰まるなら敵の数や補充を下げずに、先に幅を広げる
+	MichiShoheki = {
+		-- 道の通れる幅（スタッド）。見た目の道（幅 16）の両側に 12 ずつ。交戦の前線（Kosen 節の Zensenhaba 10 体 ×
+		-- Zensen 節の Spacing 4）と、部隊の下忍の広がり（GeninKotai 節の Spread 10 の円）が入る幅
+		MichiHaba = 40,
+		KyotenYoyu = 2, -- 拠点の範囲の縁から柵までの余裕。拠点の中の戦う広さ（通常拠点 80 × 80・本陣 110 × 110）は削らない
+		AshibaYoyu = 8, -- 出撃地点と退避地点の周りの足場の、地点から縁までの距離
+		AshibaHaba = 24, -- 拠点と道に重ならない足場（伊賀1では本陣の外の退避地点）を、拠点か道へつなぐ通路の幅
+		-- 落石地点で道を狭める幅。落石の岩の並び（RakusekiService。真ん中の岩と左右の岩で、地面の高さで約 31）より狭くし、
+		-- 岩で道を塞げるようにする。0 なら狭めない
+		SebameHaba = 28,
+		SebameAtsusa = 8, -- 狭める岩の、道に沿った厚み
+		Takasa = 13, -- 壁の高さ。プレイヤーのジャンプ（Jump 節の Height 7.2）と、ほかのプレイヤーの頭の上からのジャンプより高く
+		Atsusa = 4, -- 壁の厚み
+		Shizumi = 3, -- 壁を地面の下へ沈める深さ（地面の凹凸で、壁の下に隙間を作らない）
+		KabeNagasa = 24, -- 壁を置く部品の1つの長さの上限（部品ごとに見た目の高さを少し変える）
+		SotoYoyu = 1.5, -- 範囲の外とみなす、範囲の縁からの距離（体が壁に触れているだけでは外とみなさない）
+		FukkiMachi = 1, -- 倒れていないプレイヤーが範囲の外にこの秒数いたら、範囲の中へ戻す（閉じ込めを解く。体力と兵力は変えない）
+		FukkiFuchi = 4, -- 範囲の中へ戻すときに、範囲の縁からこの距離だけ内側に立たせる
+		KotaiFuchi = 2, -- NPC の個体を出す位置・歩く先を、範囲の縁からこの距離より内側にする
+		Kankaku = 0.5, -- プレイヤーが範囲の外にいないかを確かめる間隔（秒）
 	},
 
 	-- 士気。軍全体の士気を軍ごとに1本持ち、部隊の士気はそれに近くの出来事の補正を足して決める。計算は Shiki.luau にある。

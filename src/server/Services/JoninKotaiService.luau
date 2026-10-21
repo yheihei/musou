@@ -51,6 +51,9 @@
 --   挑発で誘い出されている上忍には登録した関数が false を返し、挑発の決まりのまま戦う
 -- - 狙う相手が変わったら targetChanged、型を出し始めたら kataStarted で知らせる（首領戦の記録が受ける）
 -- - 窓口の SetJoninAI false で戦いと秘計の判断を止める（個体は戻る位置へ戻る）。UseKata で型を1回出させる
+-- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、出す位置を通れる範囲の中へ寄せ、歩く先（相手への
+--   間合い・戻る位置）を壁を回り込む次の点にし（MichiShohekiService.nextPoint）、壁の向こうの相手を狙わない。
+--   飛んでも倒れてもいない個体が範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻し、データの位置も合わせる
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -80,6 +83,7 @@ local DamageService = require(script.Parent.DamageService)
 local EnemyService = require(script.Parent.EnemyService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
+local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local StageService = require(script.Parent.StageService)
 
 -- 攻撃を当てた結果。result は被ダメージの窓口の結果（Hit・Invulnerable・Guard）、amount は与えたダメージ、
@@ -517,7 +521,9 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 	Appearance.attachHealthBar(model, Colors.Gun[jonin.gun], Config.Jittaikaken.DisappearRadius)
 	model:SetAttribute("Gun", jonin.gun)
 	CollisionGroups.apply(model, CollisionGroups.kotaiGroupOf(jonin.gun))
-	if not Ground.placeCharacter(model, jonin.position.x, jonin.position.z) then
+	-- 道の障壁を置いている間は、通れる範囲の中に出す
+	local x, z = MichiShohekiService.clamp(jonin.position.x, jonin.position.z)
+	if not Ground.placeCharacter(model, x, z) then
 		model:Destroy()
 		spawnFailedAt[jonin.id] = now
 		return nil
@@ -759,6 +765,10 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	local positionOf: { [Instance]: Vector3 } = {}
 	for _, target in aite.list() do
 		local at: Vector3 = target.position
+		-- 道の障壁を置いている間は、壁の向こうの相手を狙わない
+		if not MichiShohekiService.mitooshi(here.x, here.z, at.X, at.Z) then
+			continue
+		end
 		positionOf[target.ref] = at
 		table.insert(candidates, Kata.candidateOf(target.ref, here, { x = at.X, z = at.Z }, zone))
 	end
@@ -775,8 +785,13 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	end
 	local center: Kata.Point = { x = targetPosition.X, z = targetPosition.Z }
 	local goal = Kata.approachPoint(here, center, zone)
+	if MichiShohekiService.isActive() then
+		local gx, gz = MichiShohekiService.clamp(goal.x, goal.z)
+		goal = { x = gx, z = gz }
+	end
 	if Kata.distance(here, goal) > STOP_TOLERANCE then
-		kotai.humanoid:MoveTo(Vector3.new(goal.x, position.Y, goal.z))
+		local x, z = MichiShohekiService.nextPoint(here.x, here.z, goal.x, goal.z)
+		kotai.humanoid:MoveTo(Vector3.new(x, position.Y, z))
 	else
 		Hanno.stopWalking(kotai.body)
 		faceToward(kotai, targetPosition, TURN_THRESHOLD)
@@ -809,6 +824,16 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		cancelRun(kotai, now)
 		return
 	end
+	-- 道の障壁を置いている間に範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻す
+	if MichiShohekiService.isOutside(position.X, position.Z) then
+		local x, z = MichiShohekiService.clamp(position.X, position.Z)
+		if Ground.placeCharacter(kotai.model, x, z) then
+			Hanno.stopWalking(kotai.body)
+			JoninService.setPosition(kotai.id, { x = x, z = z })
+			MichiShohekiService.noteFukki("Jonin", kotai.id, position.X, position.Z, x, z)
+			position = kotai.root.Position
+		end
+	end
 	kotai.groundPoint = { x = position.X, z = position.Z }
 	if kotai.run then
 		-- 型の最中は動かない
@@ -824,9 +849,11 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		return
 	end
 	setTarget(kotai, nil)
-	local dx, dz = home.x - position.X, home.z - position.Z
+	local hx, hz = MichiShohekiService.clamp(home.x, home.z)
+	local dx, dz = hx - position.X, hz - position.Z
 	if dx * dx + dz * dz > Config.Jittaikaken.HomeRadius ^ 2 then
-		kotai.humanoid:MoveTo(Vector3.new(home.x, position.Y, home.z))
+		local x, z = MichiShohekiService.nextPoint(position.X, position.Z, hx, hz)
+		kotai.humanoid:MoveTo(Vector3.new(x, position.Y, z))
 	else
 		-- 追いかけていた位置へ歩き続けないよう、歩く先も外す
 		Hanno.stopWalking(kotai.body)

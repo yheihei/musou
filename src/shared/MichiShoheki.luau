@@ -1,0 +1,1261 @@
+--!strict
+-- 道の障壁（#129 の PM判断 2026-10-21 20:08。伊賀1の仮版で、道の外を横切って近道できない形を試す、外せる仕組み）の
+-- 通れる範囲と壁の計算。置き方と出し入れは MichiShohekiService、幅と高さは Config.luau の MichiShoheki 節にある。
+-- 正式な地形（#37）ができたら、地形で通れなくしてこの仕組みを外す。Roblox の API は使わない。
+--
+-- 通れる範囲は、向きのある四角（Shikaku）の和で持つ
+-- - 拠点（Kyoten）: 拠点の範囲（目印の大きさ。通常拠点 80 × 80・本陣 110 × 110）の縁から KyotenYoyu だけ広げた四角。
+--   拠点の中の戦う広さは削らない
+-- - 道（Michi）: つながりの道筋（拠点の中心 → 経由点 → 相手の拠点の中心）の区間ごとに、幅 MichiHaba の帯。
+--   帯は区間の両端から幅の半分だけ延ばす（曲がり角の外側に隙間を作らない。延ばした先は拠点の中か、隣の区間の帯に入る）
+-- - 足場（Ashiba）: 出撃地点と退避地点のそれぞれを中心にした、一辺が AshibaYoyu の2倍の四角
+-- - 通路（Tsuro）: 拠点と道とつないだ足場のどれとも重ならない足場を、一番近い拠点か道の四角へつなぐ幅 AshibaHaba の帯
+-- - 狭め（Sebame）: 落石地点の岩の並ぶ線（つながりの両端の拠点の中心を結ぶ向きに直角。RakusekiService と同じ）の上で、
+--   道の幅を SebameHaba まで狭める岩。両側に置き、通れる範囲から除く（落石の岩で道を塞げるように）
+--
+-- 壁（Kabe）
+-- - 四角の辺のうち、ほかの四角に入らない部分（範囲の縁）を壁の区間にする。区間は範囲の内を左に見る向きで、
+--   範囲の外を向く向き（nx, nz）を持つ。置く側は、縁から外側へ厚みの分だけ置く
+-- - 拠点の四角の縁は柵（Saku）、ほかの縁は岩壁（Iwakabe）
+-- - 範囲の出っ張った角（範囲の内から見て凸の角）では、隣り合う壁の区間を延ばして角の外の隙間をふさぐ（nobashiA・nobashiB）。
+--   引っ込んだ角（門の脇）は延ばさない（通れる範囲へ壁を出さない）
+--
+-- 範囲の中と外・寄せ・道筋（fuchi は範囲の縁から内側へ離す距離。負なら縁の外へ -fuchi までを中とみなす）
+-- - contains で点が範囲の中か、clamp で範囲の外の点を縁から fuchi 内側の一番近い点へ寄せる
+-- - segmentClear で、2点を結ぶ線分が範囲の中だけを通るか（狭めの岩にかからないか）を見る
+-- - nextPoint で、個体が歩く次の点を返す。まっすぐ行けなければ、四角のつながりを道のりの短い順にたどり、
+--   隣の四角との重なりの中ほど（口）へ向かう
+-- - route で、部隊のデータの道筋（経由点と目的地）を、範囲の中だけを通る道筋に直す
+
+local Config = require("./Config")
+
+export type Point = { x: number, z: number }
+
+export type ShikakuKind = "Kyoten" | "Michi" | "Ashiba" | "Tsuro" | "Sebame"
+
+-- 向きのある四角。中心 (x, z)、長さの向き (ux, uz)（長さ 1）、その向きの半分の長さ hu、
+-- 直角な向き (-uz, ux) の半分の長さ hv
+export type Shikaku = {
+	id: string,
+	kind: ShikakuKind,
+	x: number,
+	z: number,
+	ux: number,
+	uz: number,
+	hu: number,
+	hv: number,
+	-- 拠点の四角は拠点 ID、道の四角はつながりのキー（Haichi.pairKey と同じ「A-B」）、足場と通路は地点の ID、
+	-- 狭めは落石地点の ID
+	ref: string,
+}
+
+export type KabeKind = "Saku" | "Iwakabe"
+
+export type Kabe = {
+	kind: KabeKind,
+	-- 縁の上の始まりと終わり（範囲の内を左に見る向き）
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number,
+	-- 範囲の外を向く向き（長さ 1）
+	nx: number,
+	nz: number,
+	-- 出っ張った角で、始まりの側と終わりの側へ延ばす長さ
+	nobashiA: number,
+	nobashiB: number,
+	-- 壁を出した四角の ID
+	shikaku: string,
+}
+
+-- 範囲を作る入力。位置はワールドの水平の座標（x は東、z は南が +）
+export type NyuryokuKyoten = {
+	id: string,
+	x: number,
+	z: number,
+	-- 目印の右の向き（水平。長さ 1）。省くと東
+	ux: number?,
+	uz: number?,
+	-- 目印の大きさ（右の向きとそれに直角な向き）
+	sizeX: number,
+	sizeZ: number,
+}
+export type NyuryokuTsunagari = { kyotenA: string, kyotenB: string, keiyuten: { Point } }
+export type NyuryokuChiten = { id: string, x: number, z: number }
+export type NyuryokuRakuseki = { id: string, kyotenA: string, kyotenB: string, x: number, z: number }
+export type Nyuryoku = {
+	kyoten: { NyuryokuKyoten },
+	tsunagari: { NyuryokuTsunagari },
+	shutsugeki: { NyuryokuChiten },
+	taihi: { NyuryokuChiten },
+	rakuseki: { NyuryokuRakuseki },
+}
+
+-- 範囲の大きさを決める値（Config.luau の MichiShoheki 節の一部）
+export type Settei = {
+	MichiHaba: number,
+	KyotenYoyu: number,
+	AshibaYoyu: number,
+	AshibaHaba: number,
+	SebameHaba: number,
+	SebameAtsusa: number,
+	Atsusa: number,
+}
+
+export type TsukoHani = {
+	shikaku: { Shikaku },
+	sebame: { Shikaku },
+	-- 狭めの岩を置いた落石地点（岩の間の通り道の中ほど）
+	sebameKuchi: { Point },
+	kabe: { Kabe },
+	-- 隣り合う四角の番号の一覧と、隣り合う2つの四角の重なりの中ほど（口）
+	tonari: { { number } },
+	kuchi: { [number]: { [number]: Point } },
+	-- 四角 i から四角 j へ、道のりの短い道で次にたどる四角の番号（たどれなければ 0）と、その道のり
+	tsugi: { { number } },
+	michinori: { { number } },
+	-- 作るときに見つけた問題（参照する拠点が無い・通れない拠点や地点がある、など）
+	mondai: { string },
+}
+
+local MichiShoheki = {}
+
+-- 計算の誤差の許し（スタッド）
+local EPS = 1e-6
+-- 隣り合うとみなす、2つの四角の重なりの広さの下限（平方スタッド）
+local KASANARI_MIN = 4
+-- 壁の区間を決めるとき、縁から外へ出して調べる距離（スタッド）
+local SOTO = 0.05
+-- 壁の区間とみなす長さの下限（スタッド）
+local KUKAN_MIN = 0.01
+-- 2つの壁の区間の端を同じ点とみなす距離（スタッド）
+local HASHI_GOSA = 0.01
+-- 狭めの岩の外の端を探すときの刻み（スタッド）と、探す長さの上限に掛ける倍率（道の幅に対する）
+local SEBAME_STEP = 0.5
+local SEBAME_SAGASU = 3
+-- 出っ張った角で延ばす長さの上限（壁の厚みに対する倍率）
+local NOBASHI_MAX = 2
+-- 道の帯を曲がり角で延ばす長さの下限（スタッド。まっすぐな角でも隣の帯と重ねる）と、上限（幅の半分に対する倍率）
+local MAGARI_MIN = 1
+local MAGARI_MAX = 2
+
+local function kiteiSettei(): Settei
+	local c = Config.MichiShoheki
+	return {
+		MichiHaba = c.MichiHaba,
+		KyotenYoyu = c.KyotenYoyu,
+		AshibaYoyu = c.AshibaYoyu,
+		AshibaHaba = c.AshibaHaba,
+		SebameHaba = c.SebameHaba,
+		SebameAtsusa = c.SebameAtsusa,
+		Atsusa = c.Atsusa,
+	}
+end
+
+-- 四角の中の座標（長さの向き u と、それに直角な向き v）
+local function localOf(s: Shikaku, x: number, z: number): (number, number)
+	local dx, dz = x - s.x, z - s.z
+	return dx * s.ux + dz * s.uz, -dx * s.uz + dz * s.ux
+end
+
+local function worldOf(s: Shikaku, u: number, v: number): (number, number)
+	return s.x + u * s.ux - v * s.uz, s.z + u * s.uz + v * s.ux
+end
+
+-- 点が四角の中か（縁から fuchi 内側。縁の上も中）
+local function inShikaku(s: Shikaku, x: number, z: number, fuchi: number): boolean
+	local hu, hv = s.hu - fuchi, s.hv - fuchi
+	if hu < 0 or hv < 0 then
+		return false
+	end
+	local u, v = localOf(s, x, z)
+	return math.abs(u) <= hu + EPS and math.abs(v) <= hv + EPS
+end
+
+-- 点が狭めの岩にかかるか（岩の縁から外側へ fuchi まで。fuchi が負なら岩の内側へ -fuchi より奥だけ。縁の上はかからない）
+local function inSebame(s: Shikaku, x: number, z: number, fuchi: number): boolean
+	local hu, hv = s.hu + fuchi, s.hv + fuchi
+	if hu <= 0 or hv <= 0 then
+		return false
+	end
+	local u, v = localOf(s, x, z)
+	return math.abs(u) < hu - EPS and math.abs(v) < hv - EPS
+end
+
+-- 四角の角。範囲の内を左に見る向き（外積 ax * bz - az * bx が正の向き）に並べる
+local function cornersOf(s: Shikaku): { Point }
+	local result = {}
+	for _, c in { { 1, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 } } do
+		local x, z = worldOf(s, c[1] * s.hu, c[2] * s.hv)
+		table.insert(result, { x = x, z = z })
+	end
+	return result
+end
+
+-- 線分 (ax, az) → (bx, bz) のうち、四角（縁から fuchi 内側）の中を通る t の区間（0〜1）。通らなければ nil
+local function clipShikaku(
+	s: Shikaku,
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number,
+	fuchi: number
+): (number?, number?)
+	local hu, hv = s.hu - fuchi, s.hv - fuchi
+	if hu < 0 or hv < 0 then
+		return nil, nil
+	end
+	local au, av = localOf(s, ax, az)
+	local bu, bv = localOf(s, bx, bz)
+	local t0, t1 = 0, 1
+	local du, dv = bu - au, bv - av
+	if math.abs(du) < EPS then
+		if math.abs(au) > hu + EPS then
+			return nil, nil
+		end
+	else
+		local p, q = (-hu - au) / du, (hu - au) / du
+		if p > q then
+			p, q = q, p
+		end
+		t0, t1 = math.max(t0, p), math.min(t1, q)
+	end
+	if math.abs(dv) < EPS then
+		if math.abs(av) > hv + EPS then
+			return nil, nil
+		end
+	else
+		local p, q = (-hv - av) / dv, (hv - av) / dv
+		if p > q then
+			p, q = q, p
+		end
+		t0, t1 = math.max(t0, p), math.min(t1, q)
+	end
+	if t0 > t1 + EPS then
+		return nil, nil
+	end
+	return t0, math.max(t0, t1)
+end
+
+local function distance(ax: number, az: number, bx: number, bz: number): number
+	local dx, dz = bx - ax, bz - az
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+-- 多角形（範囲の内を左に見る向き）を、四角の辺の内側の半平面で切る（Sutherland–Hodgman）
+local function clipPolygon(polygon: { Point }, s: Shikaku): { Point }
+	local result = polygon
+	local corners = cornersOf(s)
+	for k = 1, 4 do
+		local p, q = corners[k], corners[k % 4 + 1]
+		local ex, ez = q.x - p.x, q.z - p.z
+		local input = result
+		result = {}
+		local n = #input
+		if n == 0 then
+			break
+		end
+		local function side(point: Point): number
+			return ex * (point.z - p.z) - ez * (point.x - p.x)
+		end
+		for i = 1, n do
+			local current = input[i]
+			local previous = input[(i - 2) % n + 1]
+			local sc, sp = side(current), side(previous)
+			if sc >= -EPS then
+				if sp < -EPS then
+					local t = sp / (sp - sc)
+					table.insert(result, {
+						x = previous.x + (current.x - previous.x) * t,
+						z = previous.z + (current.z - previous.z) * t,
+					})
+				end
+				table.insert(result, current)
+			elseif sp >= -EPS then
+				local t = sp / (sp - sc)
+				table.insert(result, {
+					x = previous.x + (current.x - previous.x) * t,
+					z = previous.z + (current.z - previous.z) * t,
+				})
+			end
+		end
+	end
+	return result
+end
+
+-- 多角形の広さと重心
+local function areaAndCentroid(polygon: { Point }): (number, Point?)
+	local n = #polygon
+	if n < 3 then
+		return 0, nil
+	end
+	local twice, cx, cz = 0, 0, 0
+	for i = 1, n do
+		local a, b = polygon[i], polygon[i % n + 1]
+		local cross = a.x * b.z - b.x * a.z
+		twice += cross
+		cx += (a.x + b.x) * cross
+		cz += (a.z + b.z) * cross
+	end
+	if math.abs(twice) < EPS then
+		return 0, nil
+	end
+	return math.abs(twice) / 2, { x = cx / (3 * twice), z = cz / (3 * twice) }
+end
+
+-- 2つの四角の重なりの広さと中ほど（重心）
+function MichiShoheki.kasanariOf(a: Shikaku, b: Shikaku): (number, Point?)
+	return areaAndCentroid(clipPolygon(cornersOf(a), b))
+end
+
+-- 点 p から線分 a → b の上の一番近い点
+local function nearestOnSegment(px: number, pz: number, a: Point, b: Point): (number, number)
+	local dx, dz = b.x - a.x, b.z - a.z
+	local length2 = dx * dx + dz * dz
+	if length2 < EPS then
+		return a.x, a.z
+	end
+	local t = math.clamp(((px - a.x) * dx + (pz - a.z) * dz) / length2, 0, 1)
+	return a.x + dx * t, a.z + dz * t
+end
+
+-- 点 p から四角の上（縁を含む）の一番近い点
+local function nearestOnShikaku(s: Shikaku, px: number, pz: number): (number, number)
+	local u, v = localOf(s, px, pz)
+	return worldOf(s, math.clamp(u, -s.hu, s.hu), math.clamp(v, -s.hv, s.hv))
+end
+
+-- 線分 a → b を中心にした幅 haba の帯。a の側へ nobashiA、b の側へ nobashiB だけ延ばす
+local function obiOf(
+	id: string,
+	kind: ShikakuKind,
+	ref: string,
+	a: Point,
+	b: Point,
+	haba: number,
+	nobashiA: number,
+	nobashiB: number
+): Shikaku?
+	local length = distance(a.x, a.z, b.x, b.z)
+	if length < EPS then
+		return nil
+	end
+	local ux, uz = (b.x - a.x) / length, (b.z - a.z) / length
+	local middle = (nobashiB - nobashiA) / 2
+	return {
+		id = id,
+		kind = kind,
+		x = (a.x + b.x) / 2 + ux * middle,
+		z = (a.z + b.z) / 2 + uz * middle,
+		ux = ux,
+		uz = uz,
+		hu = (length + nobashiA + nobashiB) / 2,
+		hv = haba / 2,
+		ref = ref,
+	}
+end
+
+-- 曲がり角で、帯を延ばす長さ。外側の縁どうしがちょうど1点で会う長さ（幅の半分 × tan(曲がる角の半分)）にして、
+-- 角の外側をぎざぎざにしない。まっすぐでも隣の帯と重なるよう MAGARI_MIN は延ばし、急な角は幅の半分の MAGARI_MAX 倍で止める
+local function magariNobashi(previous: Point, joint: Point, next: Point, half: number): number
+	local ax, az = joint.x - previous.x, joint.z - previous.z
+	local bx, bz = next.x - joint.x, next.z - joint.z
+	local la, lb = math.sqrt(ax * ax + az * az), math.sqrt(bx * bx + bz * bz)
+	if la < EPS or lb < EPS then
+		return MAGARI_MIN
+	end
+	local cross = (ax * bz - az * bx) / (la * lb)
+	local dot = (ax * bx + az * bz) / (la * lb)
+	local angle = math.abs(math.atan2(cross, dot))
+	return math.clamp(half * math.tan(angle / 2), MAGARI_MIN, half * MAGARI_MAX)
+end
+
+local function pairKey(kyotenA: string, kyotenB: string): string
+	if kyotenA < kyotenB then
+		return `{kyotenA}-{kyotenB}`
+	end
+	return `{kyotenB}-{kyotenA}`
+end
+
+-- 足場の四角が、すでにある四角のどれかと隣り合うほど重なるか
+local function overlapsAny(s: Shikaku, list: { Shikaku }): boolean
+	for _, other in list do
+		local area = MichiShoheki.kasanariOf(s, other)
+		if area >= KASANARI_MIN then
+			return true
+		end
+	end
+	return false
+end
+
+-- 四角の和の縁を、壁の区間にする。atsusa は壁の厚み（出っ張った角で延ばす長さを決める）
+local function kabeOf(shikaku: { Shikaku }, atsusa: number): { Kabe }
+	local kabe: { Kabe } = {}
+	local cornersList: { { Point } } = {}
+	for index, s in shikaku do
+		cornersList[index] = cornersOf(s)
+	end
+	-- (mx, mz) が、四角 index より前の四角の、外を向く向きが同じ辺の上にあるか（同じ縁の壁を二重に作らない）
+	local function onEarlierEdge(index: number, mx: number, mz: number, nx: number, nz: number): boolean
+		for other = 1, index - 1 do
+			local corners = cornersList[other]
+			for k = 1, 4 do
+				local p, q = corners[k], corners[k % 4 + 1]
+				local ex, ez = q.x - p.x, q.z - p.z
+				local length = math.sqrt(ex * ex + ez * ez)
+				local onx, onz = ez / length, -ex / length
+				if onx * nx + onz * nz > 0.999 then
+					local across = (mx - p.x) * onx + (mz - p.z) * onz
+					local along = ((mx - p.x) * ex + (mz - p.z) * ez) / length
+					if math.abs(across) < 1e-3 and along >= -1e-3 and along <= length + 1e-3 then
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end
+	for index, s in shikaku do
+		local corners = cornersList[index]
+		local kind: KabeKind = if s.kind == "Kyoten" then "Saku" else "Iwakabe"
+		for k = 1, 4 do
+			local p, q = corners[k], corners[k % 4 + 1]
+			local ex, ez = q.x - p.x, q.z - p.z
+			local length = math.sqrt(ex * ex + ez * ez)
+			if length < KUKAN_MIN then
+				continue
+			end
+			local nx, nz = ez / length, -ex / length
+			local cuts = { 0, 1 }
+			for other, o in shikaku do
+				if other ~= index then
+					local t0, t1 = clipShikaku(o, p.x, p.z, q.x, q.z, 0)
+					if t0 and t1 then
+						table.insert(cuts, t0)
+						table.insert(cuts, t1)
+					end
+				end
+			end
+			table.sort(cuts)
+			local function emit(t0: number, t1: number)
+				table.insert(kabe, {
+					kind = kind,
+					ax = p.x + ex * t0,
+					az = p.z + ez * t0,
+					bx = p.x + ex * t1,
+					bz = p.z + ez * t1,
+					nx = nx,
+					nz = nz,
+					nobashiA = 0,
+					nobashiB = 0,
+					shikaku = s.id,
+				})
+			end
+			local runStart: number? = nil
+			local previous = cuts[1]
+			for c = 2, #cuts do
+				local t = cuts[c]
+				if (t - previous) * length > KUKAN_MIN then
+					local middle = (previous + t) / 2
+					local mx, mz = p.x + ex * middle, p.z + ez * middle
+					local ox, oz = mx + nx * SOTO, mz + nz * SOTO
+					local naka = false
+					for other, o in shikaku do
+						if other ~= index and inShikaku(o, ox, oz, 0) then
+							naka = true
+							break
+						end
+					end
+					if not naka and onEarlierEdge(index, mx, mz, nx, nz) then
+						naka = true
+					end
+					if naka then
+						if runStart then
+							emit(runStart, previous)
+							runStart = nil
+						end
+					elseif not runStart then
+						runStart = previous
+					end
+					previous = t
+				end
+			end
+			if runStart then
+				emit(runStart, 1)
+			end
+		end
+	end
+	-- 出っ張った角（範囲の内を左に見て左へ曲がる角）で、隣り合う区間を延ばす
+	for _, before in kabe do
+		local dx1, dz1 = before.bx - before.ax, before.bz - before.az
+		local l1 = math.sqrt(dx1 * dx1 + dz1 * dz1)
+		for _, after in kabe do
+			if after ~= before and distance(before.bx, before.bz, after.ax, after.az) < HASHI_GOSA then
+				local dx2, dz2 = after.bx - after.ax, after.bz - after.az
+				local l2 = math.sqrt(dx2 * dx2 + dz2 * dz2)
+				local cross = (dx1 * dz2 - dz1 * dx2) / (l1 * l2)
+				local dot = (dx1 * dx2 + dz1 * dz2) / (l1 * l2)
+				if cross > 1e-3 then
+					local angle = math.atan2(cross, dot)
+					local nobashi = atsusa * math.min(math.tan(angle / 2), NOBASHI_MAX)
+					before.nobashiB = math.max(before.nobashiB, nobashi)
+					after.nobashiA = math.max(after.nobashiA, nobashi)
+				end
+				break
+			end
+		end
+	end
+	return kabe
+end
+
+-- 隣り合う四角と口、道のりの短い道でたどる表を作る
+local function tsunageru(hani: TsukoHani)
+	local list = hani.shikaku
+	local n = #list
+	for i = 1, n do
+		hani.tonari[i] = {}
+		hani.kuchi[i] = {}
+	end
+	for i = 1, n do
+		for j = i + 1, n do
+			local area, centroid = MichiShoheki.kasanariOf(list[i], list[j])
+			if area >= KASANARI_MIN and centroid then
+				table.insert(hani.tonari[i], j)
+				table.insert(hani.tonari[j], i)
+				hani.kuchi[i][j] = centroid
+				hani.kuchi[j][i] = centroid
+			end
+		end
+	end
+	-- 四角の中心から口を通って隣の四角の中心までを道のりにして、四角ごとに道のりの短い道を求める
+	for source = 1, n do
+		local michinori: { number } = table.create(n, math.huge)
+		local tsugi: { number } = table.create(n, 0)
+		local done: { boolean } = table.create(n, false)
+		michinori[source] = 0
+		tsugi[source] = source
+		for _ = 1, n do
+			local current, best = 0, math.huge
+			for i = 1, n do
+				if not done[i] and michinori[i] < best then
+					current, best = i, michinori[i]
+				end
+			end
+			if current == 0 then
+				break
+			end
+			done[current] = true
+			local a = list[current]
+			for _, next in hani.tonari[current] do
+				local kuchi = hani.kuchi[current][next]
+				local b = list[next]
+				local cost = best + distance(a.x, a.z, kuchi.x, kuchi.z) + distance(kuchi.x, kuchi.z, b.x, b.z)
+				if cost < michinori[next] then
+					michinori[next] = cost
+					tsugi[next] = if current == source then next else tsugi[current]
+				end
+			end
+		end
+		tsugi[source] = 0
+		hani.michinori[source] = michinori
+		hani.tsugi[source] = tsugi
+	end
+end
+
+-- 通れる範囲と壁を作る。settei を省くと Config.luau の MichiShoheki 節の値
+function MichiShoheki.build(nyuryoku: Nyuryoku, settei: Settei?): TsukoHani
+	local s = settei or kiteiSettei()
+	local hani: TsukoHani = {
+		shikaku = {},
+		sebame = {},
+		sebameKuchi = {},
+		kabe = {},
+		tonari = {},
+		kuchi = {},
+		tsugi = {},
+		michinori = {},
+		mondai = {},
+	}
+	local centers: { [string]: Point } = {}
+	for _, kyoten in nyuryoku.kyoten do
+		local ux, uz = kyoten.ux or 1, kyoten.uz or 0
+		local length = math.sqrt(ux * ux + uz * uz)
+		if length < EPS then
+			ux, uz, length = 1, 0, 1
+		end
+		centers[kyoten.id] = { x = kyoten.x, z = kyoten.z }
+		table.insert(hani.shikaku, {
+			id = `Kyoten:{kyoten.id}`,
+			kind = "Kyoten",
+			x = kyoten.x,
+			z = kyoten.z,
+			ux = ux / length,
+			uz = uz / length,
+			hu = kyoten.sizeX / 2 + s.KyotenYoyu,
+			hv = kyoten.sizeZ / 2 + s.KyotenYoyu,
+			ref = kyoten.id,
+		})
+	end
+	for _, tsunagari in nyuryoku.tsunagari do
+		local a, b = centers[tsunagari.kyotenA], centers[tsunagari.kyotenB]
+		local key = pairKey(tsunagari.kyotenA, tsunagari.kyotenB)
+		if not a or not b then
+			table.insert(hani.mondai, `つながり {key} の拠点の目印が無いので、道を作らない`)
+			continue
+		end
+		local points: { Point } = { a }
+		for _, point in tsunagari.keiyuten do
+			table.insert(points, point)
+		end
+		table.insert(points, b)
+		-- 拠点の中心の側は延ばさない（拠点の四角の中）。経由点の曲がり角では、外側の縁が1点で会うまで延ばす
+		local half = s.MichiHaba / 2
+		for index = 1, #points - 1 do
+			local nobashiA = if index > 1
+				then magariNobashi(points[index - 1], points[index], points[index + 1], half)
+				else 0
+			local nobashiB = if index < #points - 1
+				then magariNobashi(points[index], points[index + 1], points[index + 2], half)
+				else 0
+			local obi = obiOf(
+				`Michi:{key}:{index}`,
+				"Michi",
+				key,
+				points[index],
+				points[index + 1],
+				s.MichiHaba,
+				nobashiA,
+				nobashiB
+			)
+			if obi then
+				table.insert(hani.shikaku, obi)
+			end
+		end
+	end
+	-- 足場。出撃地点はまとめて1つ（地点を囲む東西南北の向きの四角を AshibaYoyu だけ広げる）、退避地点は1つずつ。
+	-- 拠点と道（と先につないだ足場）に重ならなければ、一番近い拠点か道の四角へ通路でつなぐ
+	local omo = table.clone(hani.shikaku)
+	local ashibaList: { { ref: string, x: number, z: number, hx: number, hz: number } } = {}
+	if #nyuryoku.shutsugeki > 0 then
+		local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+		for _, chiten in nyuryoku.shutsugeki do
+			minX, maxX = math.min(minX, chiten.x), math.max(maxX, chiten.x)
+			minZ, maxZ = math.min(minZ, chiten.z), math.max(maxZ, chiten.z)
+		end
+		table.insert(ashibaList, {
+			ref = "Shutsugeki",
+			x = (minX + maxX) / 2,
+			z = (minZ + maxZ) / 2,
+			hx = (maxX - minX) / 2 + s.AshibaYoyu,
+			hz = (maxZ - minZ) / 2 + s.AshibaYoyu,
+		})
+	end
+	for _, chiten in nyuryoku.taihi do
+		table.insert(
+			ashibaList,
+			{ ref = `Taihi:{chiten.id}`, x = chiten.x, z = chiten.z, hx = s.AshibaYoyu, hz = s.AshibaYoyu }
+		)
+	end
+	for _, item in ashibaList do
+		local ashiba: Shikaku = {
+			id = `Ashiba:{item.ref}`,
+			kind = "Ashiba",
+			x = item.x,
+			z = item.z,
+			ux = 1,
+			uz = 0,
+			hu = item.hx,
+			hv = item.hz,
+			ref = item.ref,
+		}
+		local connected = overlapsAny(ashiba, hani.shikaku)
+		table.insert(hani.shikaku, ashiba)
+		if connected then
+			continue
+		end
+		local bestX, bestZ, bestDistance = item.x, item.z, math.huge
+		for _, other in omo do
+			local x, z = nearestOnShikaku(other, item.x, item.z)
+			local d = distance(item.x, item.z, x, z)
+			if d < bestDistance then
+				bestX, bestZ, bestDistance = x, z, d
+			end
+		end
+		if bestDistance == math.huge then
+			table.insert(hani.mondai, `足場 {item.ref} をつなぐ拠点と道が無い`)
+			continue
+		end
+		-- 通路は、足場の側を足場の縁まで、つなぐ先の側を通路の幅の半分だけ延ばす（つなぐ先の四角に重ねる）
+		local tsuro = obiOf(
+			`Tsuro:{item.ref}`,
+			"Tsuro",
+			item.ref,
+			{ x = item.x, z = item.z },
+			{ x = bestX, z = bestZ },
+			s.AshibaHaba,
+			math.min(item.hx, item.hz),
+			s.AshibaHaba / 2
+		)
+		if tsuro then
+			table.insert(hani.shikaku, tsuro)
+		end
+	end
+	-- 落石地点の狭め。岩の並ぶ線の上で、道の幅を SebameHaba まで狭める岩を両側に置く
+	local nakaba = s.SebameHaba / 2
+	for _, rakuseki in nyuryoku.rakuseki do
+		local a, b = centers[rakuseki.kyotenA], centers[rakuseki.kyotenB]
+		if not a or not b or s.SebameHaba <= 0 then
+			if not a or not b then
+				table.insert(
+					hani.mondai,
+					`落石地点 {rakuseki.id} の拠点の目印が無いので、狭めを置かない`
+				)
+			end
+			continue
+		end
+		local length = distance(a.x, a.z, b.x, b.z)
+		if length < EPS then
+			continue
+		end
+		local alongX, alongZ = (b.x - a.x) / length, (b.z - a.z) / length
+		-- 岩の並ぶ線の向き（RakusekiService の acrossOf と同じ）
+		local acrossX, acrossZ = -alongZ, alongX
+		local limit = nakaba + s.MichiHaba * SEBAME_SAGASU
+		local placed = false
+		for _, side in { 1, -1 } do
+			-- 岩の並ぶ線の上を、範囲の外へ出るところまで探す
+			local soto = nakaba
+			local t = nakaba
+			while t <= limit do
+				local x, z = rakuseki.x + acrossX * side * t, rakuseki.z + acrossZ * side * t
+				local found = false
+				for _, shikaku in hani.shikaku do
+					if inShikaku(shikaku, x, z, 0) then
+						found = true
+						break
+					end
+				end
+				if not found then
+					break
+				end
+				soto = t
+				t += SEBAME_STEP
+			end
+			if soto <= nakaba then
+				continue
+			end
+			local outer = soto + s.Atsusa
+			local middle = (nakaba + outer) / 2
+			table.insert(hani.sebame, {
+				id = `Sebame:{rakuseki.id}:{if side > 0 then 1 else 2}`,
+				kind = "Sebame",
+				x = rakuseki.x + acrossX * side * middle,
+				z = rakuseki.z + acrossZ * side * middle,
+				ux = acrossX,
+				uz = acrossZ,
+				hu = (outer - nakaba) / 2,
+				hv = s.SebameAtsusa / 2,
+				ref = rakuseki.id,
+			})
+			placed = true
+		end
+		if placed then
+			table.insert(hani.sebameKuchi, { x = rakuseki.x, z = rakuseki.z })
+		end
+	end
+	hani.kabe = kabeOf(hani.shikaku, s.Atsusa)
+	tsunageru(hani)
+	-- 拠点と足場が、最初の拠点からたどれるか
+	local first = 0
+	for index, shikaku in hani.shikaku do
+		if shikaku.kind == "Kyoten" then
+			first = index
+			break
+		end
+	end
+	if first > 0 then
+		for index, shikaku in hani.shikaku do
+			if
+				(shikaku.kind == "Kyoten" or shikaku.kind == "Ashiba")
+				and index ~= first
+				and hani.michinori[first][index] == math.huge
+			then
+				table.insert(hani.mondai, `{shikaku.id} へ {hani.shikaku[first].id} から通れない`)
+			end
+		end
+	end
+	return hani
+end
+
+-- 点から線分 (ax, az) → (bx, bz) までの距離の2乗
+local function pointSegment2(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number
+	local dx, dz = bx - ax, bz - az
+	local length2 = dx * dx + dz * dz
+	local t = if length2 > EPS then math.clamp(((px - ax) * dx + (pz - az) * dz) / length2, 0, 1) else 0
+	local qx, qz = ax + dx * t - px, az + dz * t - pz
+	return qx * qx + qz * qz
+end
+
+-- 2本の線分の距離の2乗（交われば 0）
+local function segmentSegment2(
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number,
+	cx: number,
+	cz: number,
+	dx: number,
+	dz: number
+): number
+	local abx, abz = bx - ax, bz - az
+	local cdx, cdz = dx - cx, dz - cz
+	local d1 = abx * (cz - az) - abz * (cx - ax)
+	local d2 = abx * (dz - az) - abz * (dx - ax)
+	local d3 = cdx * (az - cz) - cdz * (ax - cx)
+	local d4 = cdx * (bz - cz) - cdz * (bx - cx)
+	if ((d1 > 0 and d2 < 0) or (d1 < 0 and d2 > 0)) and ((d3 > 0 and d4 < 0) or (d3 < 0 and d4 > 0)) then
+		return 0
+	end
+	return math.min(
+		pointSegment2(ax, az, cx, cz, dx, dz),
+		pointSegment2(bx, bz, cx, cz, dx, dz),
+		pointSegment2(cx, cz, ax, az, bx, bz),
+		pointSegment2(dx, dz, ax, az, bx, bz)
+	)
+end
+
+-- 点が四角の和の中で、狭めの岩の中でないか（縁の上も中）
+local function inUnion(hani: TsukoHani, x: number, z: number): boolean
+	local found = false
+	for _, s in hani.shikaku do
+		if inShikaku(s, x, z, 0) then
+			found = true
+			break
+		end
+	end
+	if not found then
+		return false
+	end
+	for _, s in hani.sebame do
+		if inSebame(s, x, z, 0) then
+			return false
+		end
+	end
+	return true
+end
+
+-- 点から狭めの岩までの距離（岩の中なら 0）
+local function sebameKyori(s: Shikaku, x: number, z: number): number
+	local u, v = localOf(s, x, z)
+	local du, dv = math.max(math.abs(u) - s.hu, 0), math.max(math.abs(v) - s.hv, 0)
+	return math.sqrt(du * du + dv * dv)
+end
+
+-- 点から limit より近い所に、範囲の縁（壁の区間）があるか
+local function nearKabe(hani: TsukoHani, x: number, z: number, limit: number): boolean
+	local limit2 = limit * limit
+	for _, k in hani.kabe do
+		if
+			x >= math.min(k.ax, k.bx) - limit
+			and x <= math.max(k.ax, k.bx) + limit
+			and z >= math.min(k.az, k.bz) - limit
+			and z <= math.max(k.az, k.bz) + limit
+			and pointSegment2(x, z, k.ax, k.az, k.bx, k.bz) < limit2 - EPS
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- 点が、範囲の縁（壁の区間）と狭めの岩から limit 以上離れているか
+local function farFromFuchi(hani: TsukoHani, x: number, z: number, limit: number): boolean
+	if nearKabe(hani, x, z, limit) then
+		return false
+	end
+	for _, s in hani.sebame do
+		if sebameKyori(s, x, z) < limit - EPS then
+			return false
+		end
+	end
+	return true
+end
+
+-- 点が範囲の中か。fuchi（省くと 0）が正なら、範囲の縁（壁の区間）と狭めの岩から fuchi 以上離れているか。
+-- 負なら、範囲の外でも縁から -fuchi までと、狭めの岩の縁から -fuchi までの内側を中とみなす
+function MichiShoheki.contains(hani: TsukoHani, x: number, z: number, fuchi: number?): boolean
+	local f = fuchi or 0
+	if f >= 0 then
+		if not inUnion(hani, x, z) then
+			return false
+		end
+		return f == 0 or farFromFuchi(hani, x, z, f)
+	end
+	local yoyu = -f
+	local inShikakuAny = false
+	for _, s in hani.shikaku do
+		if inShikaku(s, x, z, 0) then
+			inShikakuAny = true
+			break
+		end
+	end
+	if inShikakuAny then
+		-- 狭めの岩の中なら、岩の縁から yoyu までだけ中
+		for _, s in hani.sebame do
+			if inSebame(s, x, z, 0) then
+				local u, v = localOf(s, x, z)
+				return math.min(s.hu - math.abs(u), s.hv - math.abs(v)) <= yoyu
+			end
+		end
+		return true
+	end
+	-- 範囲の外は、範囲の縁（壁の区間）から yoyu まで
+	return nearKabe(hani, x, z, yoyu + EPS)
+end
+
+-- 範囲の外の点を、範囲の縁から fuchi 内側（狭めの岩からも fuchi 離れた所）の一番近い点へ寄せる。中ならそのまま返す
+function MichiShoheki.clamp(hani: TsukoHani, x: number, z: number, fuchi: number?): (number, number)
+	local f = math.max(fuchi or 0, 0)
+	if MichiShoheki.contains(hani, x, z, f) then
+		return x, z
+	end
+	local push = f + 0.02
+	local accept = math.max(f - 0.01, 0)
+	local bestX, bestZ, best = x, z, math.huge
+	local function consider(cx: number, cz: number)
+		local dx, dz = cx - x, cz - z
+		local d = dx * dx + dz * dz
+		if d < best and MichiShoheki.contains(hani, cx, cz, accept) then
+			bestX, bestZ, best = cx, cz, d
+		end
+	end
+	-- 一番近い縁の上の点を、範囲の内側へ fuchi だけ入れた点
+	for _, k in hani.kabe do
+		local sx, sz = nearestOnSegment(x, z, { x = k.ax, z = k.az }, { x = k.bx, z = k.bz })
+		consider(sx - k.nx * push, sz - k.nz * push)
+	end
+	-- 狭めの岩の縁から fuchi だけ外へ出した点
+	for _, s in hani.sebame do
+		local hu, hv = s.hu + push, s.hv + push
+		local u, v = localOf(s, x, z)
+		local cu, cv = math.clamp(u, -hu, hu), math.clamp(v, -hv, hv)
+		consider(worldOf(s, hu, cv))
+		consider(worldOf(s, -hu, cv))
+		consider(worldOf(s, cu, hv))
+		consider(worldOf(s, cu, -hv))
+	end
+	-- 四角を fuchi だけ縮めた中の一番近い点（出っ張った角の内側）
+	for _, s in hani.shikaku do
+		local hu, hv = s.hu - f, s.hv - f
+		if hu >= 0 and hv >= 0 then
+			local u, v = localOf(s, x, z)
+			consider(worldOf(s, math.clamp(u, -hu, hu), math.clamp(v, -hv, hv)))
+		end
+	end
+	if best < math.huge then
+		return bestX, bestZ
+	end
+	-- 縁から fuchi 内側に点が無い（細すぎる）ときは、一番近い四角の中心
+	for _, s in hani.shikaku do
+		local dx, dz = s.x - x, s.z - z
+		local d = dx * dx + dz * dz
+		if d < best then
+			bestX, bestZ, best = s.x, s.z, d
+		end
+	end
+	return bestX, bestZ
+end
+
+-- 線分 (ax, az) → (bx, bz) が範囲の中だけを通り、狭めの岩にかからず、fuchi（省くと 0。負は 0）が正なら
+-- 範囲の縁と狭めの岩から fuchi 以上離れているか
+function MichiShoheki.segmentClear(
+	hani: TsukoHani,
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number,
+	fuchi: number?
+): boolean
+	local f = math.max(fuchi or 0, 0)
+	local length = distance(ax, az, bx, bz)
+	if length < KUKAN_MIN then
+		return MichiShoheki.contains(hani, ax, az, f)
+	end
+	local tolerance = KUKAN_MIN / length
+	local intervals: { { number } } = {}
+	for _, s in hani.shikaku do
+		local t0, t1 = clipShikaku(s, ax, az, bx, bz, 0)
+		if t0 and t1 then
+			table.insert(intervals, { t0, t1 })
+		end
+	end
+	table.sort(intervals, function(p, q)
+		return p[1] < q[1]
+	end)
+	local covered = 0
+	for _, interval in intervals do
+		if interval[1] > covered + tolerance then
+			return false
+		end
+		covered = math.max(covered, interval[2])
+		if covered >= 1 - tolerance then
+			break
+		end
+	end
+	if covered < 1 - tolerance then
+		return false
+	end
+	for _, s in hani.sebame do
+		local t0, t1 = clipShikaku(s, ax, az, bx, bz, -f)
+		if t0 and t1 and (t1 - t0) > tolerance then
+			-- 縁をかすめるだけ（岩から fuchi の内を通らない）なら通れる
+			local middle = (t0 + t1) / 2
+			local mx, mz = ax + (bx - ax) * middle, az + (bz - az) * middle
+			if f > 0 then
+				if sebameKyori(s, mx, mz) < f - EPS then
+					return false
+				end
+			elseif inSebame(s, mx, mz, 0) then
+				return false
+			end
+		end
+	end
+	if f > 0 then
+		local f2 = f * f
+		local minX, maxX = math.min(ax, bx) - f, math.max(ax, bx) + f
+		local minZ, maxZ = math.min(az, bz) - f, math.max(az, bz) + f
+		for _, k in hani.kabe do
+			if
+				math.max(k.ax, k.bx) >= minX
+				and math.min(k.ax, k.bx) <= maxX
+				and math.max(k.az, k.bz) >= minZ
+				and math.min(k.az, k.bz) <= maxZ
+				and segmentSegment2(ax, az, bx, bz, k.ax, k.az, k.bx, k.bz) < f2 - EPS
+			then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- 点を含む四角の番号
+local function shikakuAt(hani: TsukoHani, x: number, z: number): { number }
+	local result = {}
+	for index, s in hani.shikaku do
+		if inShikaku(s, x, z, 0) then
+			table.insert(result, index)
+		end
+	end
+	return result
+end
+
+-- from を含む四角から to を含む四角への、道のりの短い道の口の並び（from と to は含まない）。同じ四角か、たどれなければ空
+local function kuchiNoNarabi(hani: TsukoHani, fx: number, fz: number, tx: number, tz: number, fuchi: number): { Point }
+	local sources = shikakuAt(hani, fx, fz)
+	local targets = shikakuAt(hani, tx, tz)
+	local bestS, bestG, best = 0, 0, math.huge
+	for _, i in sources do
+		local a = hani.shikaku[i]
+		for _, j in targets do
+			local b = hani.shikaku[j]
+			local cost = (if i == j then 0 else hani.michinori[i][j])
+				+ distance(fx, fz, a.x, a.z)
+				+ distance(b.x, b.z, tx, tz)
+			if cost < best then
+				bestS, bestG, best = i, j, cost
+			end
+		end
+	end
+	local result: { Point } = {}
+	if bestS == 0 or bestS == bestG or best == math.huge then
+		return result
+	end
+	local current = bestS
+	for _ = 1, #hani.shikaku do
+		local next = hani.tsugi[current][bestG]
+		if next == 0 then
+			break
+		end
+		local kuchi = hani.kuchi[current][next]
+		local kx, kz = kuchi.x, kuchi.z
+		if not MichiShoheki.contains(hani, kx, kz, fuchi) then
+			kx, kz = MichiShoheki.clamp(hani, kx, kz, fuchi)
+		end
+		table.insert(result, { x = kx, z = kz })
+		current = next
+		if current == bestG then
+			break
+		end
+	end
+	return result
+end
+
+-- 個体が (fx, fz) から (tx, tz) へ向かうときに、次に歩く点。範囲の外にいれば、まず範囲の中の一番近い点へ戻る。
+-- 行き先が範囲の外なら範囲の中へ寄せる。まっすぐ行けなければ、道のりの短い道の口のうち、まっすぐ行ける一番先の口
+-- （見るのは先の3つまで）
+function MichiShoheki.nextPoint(
+	hani: TsukoHani,
+	fx: number,
+	fz: number,
+	tx: number,
+	tz: number,
+	fuchi: number?
+): (number, number)
+	local f = fuchi or 0
+	if not MichiShoheki.contains(hani, fx, fz, f) then
+		return MichiShoheki.clamp(hani, fx, fz, f)
+	end
+	local gx, gz = MichiShoheki.clamp(hani, tx, tz, f)
+	if MichiShoheki.segmentClear(hani, fx, fz, gx, gz, f) then
+		return gx, gz
+	end
+	local narabi = kuchiNoNarabi(hani, fx, fz, gx, gz, f)
+	if #narabi == 0 then
+		-- 同じ四角の中で狭めの岩にさえぎられるときは、岩の間の通り道の中ほどを通る
+		local bestX, bestZ, best = gx, gz, math.huge
+		for _, kuchi in hani.sebameKuchi do
+			local cost = distance(fx, fz, kuchi.x, kuchi.z) + distance(kuchi.x, kuchi.z, gx, gz)
+			if
+				cost < best
+				and MichiShoheki.contains(hani, kuchi.x, kuchi.z, f)
+				and MichiShoheki.segmentClear(hani, fx, fz, kuchi.x, kuchi.z, f)
+				and MichiShoheki.segmentClear(hani, kuchi.x, kuchi.z, gx, gz, f)
+			then
+				bestX, bestZ, best = kuchi.x, kuchi.z, cost
+			end
+		end
+		return bestX, bestZ
+	end
+	for k = math.min(#narabi, 3), 2, -1 do
+		local kuchi = narabi[k]
+		if MichiShoheki.segmentClear(hani, fx, fz, kuchi.x, kuchi.z, f) then
+			return kuchi.x, kuchi.z
+		end
+	end
+	return narabi[1].x, narabi[1].z
+end
+
+-- 部隊のデータの道筋（points の順にたどる）を、(fx, fz) から範囲の中だけを通る道筋に直す。範囲の外の点は中へ寄せ、
+-- まっすぐ行けない区間には、道のりの短い道の口を挟む（まっすぐ行ける口は飛ばす）。返す道筋は (fx, fz) を含まない
+function MichiShoheki.route(hani: TsukoHani, fx: number, fz: number, points: { Point }, fuchi: number?): { Point }
+	local f = fuchi or 0
+	local result: { Point } = {}
+	local cx, cz = fx, fz
+	if not MichiShoheki.contains(hani, cx, cz, f) then
+		cx, cz = MichiShoheki.clamp(hani, cx, cz, f)
+		table.insert(result, { x = cx, z = cz })
+	end
+	for _, point in points do
+		local tx, tz = MichiShoheki.clamp(hani, point.x, point.z, f)
+		if not MichiShoheki.segmentClear(hani, cx, cz, tx, tz, f) then
+			local narabi = kuchiNoNarabi(hani, cx, cz, tx, tz, f)
+			table.insert(narabi, { x = tx, z = tz })
+			local k = 1
+			while k < #narabi do
+				-- 今の点からまっすぐ行ける一番先の点まで飛ばす
+				local reach = k
+				for candidate = #narabi, k + 1, -1 do
+					local p = narabi[candidate]
+					if MichiShoheki.segmentClear(hani, cx, cz, p.x, p.z, f) then
+						reach = candidate
+						break
+					end
+				end
+				if reach == #narabi then
+					break
+				end
+				local p = narabi[reach]
+				table.insert(result, { x = p.x, z = p.z })
+				cx, cz = p.x, p.z
+				k = reach + 1
+			end
+		end
+		table.insert(result, { x = tx, z = tz })
+		cx, cz = tx, tz
+	end
+	return result
+end
+
+-- 範囲の四角のうち、つながりとして作っていない重なり（近道）。拠点の外で重なる別のつながりの道どうしと、
+-- 両端でない拠点の四角に入る道を、「四角 ID と四角 ID」の文で返す
+function MichiShoheki.chikamichiOf(hani: TsukoHani): { string }
+	local result = {}
+	local list = hani.shikaku
+	for i = 1, #list do
+		for j = i + 1, #list do
+			local a, b = list[i], list[j]
+			if a.kind == "Michi" and b.kind == "Michi" and a.ref ~= b.ref then
+				local polygon = clipPolygon(cornersOf(a), b)
+				local area, centroid = areaAndCentroid(polygon)
+				if area >= KASANARI_MIN and centroid then
+					-- 重なりが拠点の四角の中に収まっていれば、拠点の中での重なりなので近道ではない
+					local inside = false
+					for _, k in list do
+						if k.kind == "Kyoten" then
+							local rest = clipPolygon(polygon, k)
+							local restArea = areaAndCentroid(rest)
+							if restArea >= area - KASANARI_MIN then
+								inside = true
+								break
+							end
+						end
+					end
+					if not inside then
+						table.insert(result, `{a.id} と {b.id}`)
+					end
+				end
+			elseif (a.kind == "Michi" and b.kind == "Kyoten") or (a.kind == "Kyoten" and b.kind == "Michi") then
+				local michi, kyoten = if a.kind == "Michi" then a else b, if a.kind == "Michi" then b else a
+				local ends = string.split(michi.ref, "-")
+				if not table.find(ends, kyoten.ref) then
+					local area = MichiShoheki.kasanariOf(michi, kyoten)
+					if area >= KASANARI_MIN then
+						table.insert(result, `{michi.id} と {kyoten.id}`)
+					end
+				end
+			end
+		end
+	end
+	return result
+end
+
+-- 岩の並ぶ線（(x, z) を通り、向き (acrossX, acrossZ)）の上で、通れる範囲が (x, z) から両側へどこまで続くか
+-- （狭めの岩を除いた長さ。範囲の外へ出たところで止める）。落石の岩で塞げるかを確かめるのに使う
+function MichiShoheki.habaAlong(
+	hani: TsukoHani,
+	x: number,
+	z: number,
+	acrossX: number,
+	acrossZ: number
+): (number, number)
+	local result = {}
+	for _, side in { 1, -1 } do
+		local reach = 0
+		local t = 0
+		while t <= 400 do
+			if not MichiShoheki.contains(hani, x + acrossX * side * t, z + acrossZ * side * t, 0) then
+				break
+			end
+			reach = t
+			t += 0.25
+		end
+		table.insert(result, reach)
+	end
+	return result[1], result[2]
+end
+
+-- 点 (px, pz) から一番近い壁の区間の上の点と距離（壁が無ければ nil）
+function MichiShoheki.nearestKabe(hani: TsukoHani, px: number, pz: number): (number?, Kabe?)
+	local best, found = math.huge, nil
+	for _, kabe in hani.kabe do
+		local x, z = nearestOnSegment(px, pz, { x = kabe.ax, z = kabe.az }, { x = kabe.bx, z = kabe.bz })
+		local d = distance(px, pz, x, z)
+		if d < best then
+			best, found = d, kabe
+		end
+	end
+	return if found then best else nil, found
+end
+
+return MichiShoheki
