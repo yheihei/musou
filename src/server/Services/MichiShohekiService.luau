@@ -20,6 +20,9 @@
 --   （nextPoint）・狙う相手（mitooshi。壁の向こうの相手は狙わない）を範囲に合わせ、範囲の外へ出た個体（isOutside）を範囲の中へ
 --   戻して noteFukki で知らせる。部隊のデータの道筋は ButaiService が route で範囲の中だけを通るように直し、足す部隊の位置を
 --   clamp で範囲の中に寄せる（伏兵部隊も）。使っていない間は、どの関数も今までの動きを変えない値を返す
+-- - 個体として出ていない上忍のデータの位置は、JoninService が aruku で、個体と同じ次の点（nextPoint）をたどって歩かせる
+--   （挑発で誘い出される間・部隊へ戻る間・部隊を失って拠点へ歩く間。#129 の PM判断 2026-10-21 22:20）。軍を止める落石の岩の
+--   並び（RakusekiService が setFusagiProvider で渡す）の手前で止まり、個体と同じく岩を越えない
 -- - 窓口の DumpMichiShoheki で、使っているか・設定・四角と壁の数・狭め・作るときの問題・近道・出撃メンバーの位置と範囲の中か・
 --   戻した数と最近の記録と、今の様子（データの位置が範囲の外の部隊、範囲の外にいる個体の数、部隊のデータの位置との間に壁を挟んで
 --   離れた下忍の個体）を返す。個体と部隊 ID の一覧は EnemyService が setKotaiLister で渡す
@@ -30,6 +33,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local MichiShoheki = require(ReplicatedStorage.Shared.MichiShoheki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -109,6 +113,8 @@ local fukkiCount: { [FukkiKind]: number } = { Player = 0, Genin = 0, Jonin = 0 }
 local kiroku: { Kiroku } = {}
 -- 出ている下忍の個体の一覧を返す関数（EnemyService が渡す）
 local kotaiLister: (() -> { KotaiItem })? = nil
+-- 軍を受け、その軍の個体を止める落石の岩の並び（越えられない四角）を返す関数（RakusekiService が渡す）
+local fusagiProvider: ((gun: Gun.Gun) -> { MichiShoheki.Shikaku })? = nil
 
 local function round(value: number): number
 	return math.round(value * 10) / 10
@@ -421,9 +427,55 @@ function MichiShohekiService.route(fromX: number, fromZ: number, points: { Michi
 	return MichiShoheki.route(placed.hani, fromX, fromZ, points, 0)
 end
 
+-- 個体として出ていない上忍のデータの位置を、(fromX, fromZ) から (toX, toZ) へ kyori だけ歩かせる（MichiShoheki.aruku）。
+-- 障壁を置いている間は、個体と同じ次の点（縁から KotaiFuchi 内側）をたどって壁を回り込み、範囲の外を横切らず、
+-- 軍 gun の個体を止める落石の岩の並びの手前で止まる。置いていなければまっすぐ歩く。行き先から tomari の距離で着いたとする。
+-- 歩いた後の位置・着いたか・余った距離を返す
+function MichiShohekiService.aruku(
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number,
+	kyori: number,
+	tomari: number,
+	gun: Gun.Gun?
+): (number, number, boolean, number)
+	local placed = current
+	if not placed then
+		return MichiShoheki.aruku(nil, fromX, fromZ, toX, toZ, kyori, tomari)
+	end
+	local fusagi: { MichiShoheki.Shikaku }? = nil
+	local provider = fusagiProvider
+	if gun and provider then
+		local ok, result = pcall(provider, gun)
+		if ok then
+			fusagi = result
+		else
+			warn(`MichiShohekiService: 落石の岩の並びを読めなかった: {result}`)
+		end
+	end
+	return MichiShoheki.aruku(
+		placed.hani,
+		fromX,
+		fromZ,
+		toX,
+		toZ,
+		kyori,
+		tomari,
+		Config.MichiShoheki.KotaiFuchi,
+		fusagi
+	)
+end
+
 -- 出ている下忍の個体と属する部隊 ID の一覧を返す関数を登録する（窓口の DumpMichiShoheki の確かめ用）
 function MichiShohekiService.setKotaiLister(lister: (() -> { KotaiItem })?)
 	kotaiLister = lister
+end
+
+-- 軍を受け、その軍の個体を止める落石の岩の並び（越えられない四角）を返す関数を登録する（RakusekiService が渡す）。
+-- 個体として出ていない上忍の歩き（aruku）が、岩を越えないのに使う
+function MichiShohekiService.setFusagiProvider(provider: ((gun: Gun.Gun) -> { MichiShoheki.Shikaku })?)
+	fusagiProvider = provider
 end
 
 -- 範囲の外から中へ戻した個体と人を数え、出力に出す

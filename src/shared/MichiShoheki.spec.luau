@@ -362,3 +362,119 @@ test(
 		expect(Config.MichiShoheki.SotoYoyu < Config.MichiShoheki.FukkiFuchi).toBe(true)
 	end
 )
+
+-- 個体として出ていない上忍のデータの歩き（aruku）を、1回に kyori ずつ max 回まで繰り返す。各区間がまっすぐ範囲の中だけを
+-- 通ったか（範囲の外にいた間の1回は除く）・着いたか・最後の位置・歩いた回数を返す
+local function arukiTsuzukeru(
+	hani: MichiShoheki.TsukoHani,
+	from: MichiShoheki.Point,
+	to: MichiShoheki.Point,
+	kyori: number,
+	tomari: number,
+	max: number,
+	fusagi: { MichiShoheki.Shikaku }?
+): (boolean, boolean, MichiShoheki.Point, number)
+	local x, z = from.x, from.z
+	local clear = true
+	for count = 1, max do
+		local inside = MichiShoheki.contains(hani, x, z, 0)
+		local nx, nz, arrived =
+			MichiShoheki.aruku(hani, x, z, to.x, to.z, kyori, tomari, Config.MichiShoheki.KotaiFuchi, fusagi)
+		if inside and not MichiShoheki.segmentClear(hani, x, z, nx, nz, 0) then
+			clear = false
+		end
+		x, z = nx, nz
+		if arrived then
+			return clear, true, { x = x, z = z }, count
+		end
+	end
+	return clear, false, { x = x, z = z }, max
+end
+
+test(
+	"aruku は、障壁が無ければ行き先へまっすぐ歩き、行き先から tomari で着く（今までの上忍の歩きと同じ）",
+	function()
+		local x, z, arrived, rest = MichiShoheki.aruku(nil, 0, 0, 0, -100, 30, 6)
+		expect({ x, z, arrived, rest }).toEqual({ 0, -30, false, 0 })
+		x, z, arrived, rest = MichiShoheki.aruku(nil, 0, 0, 0, -100, 200, 6)
+		expect({ x, z, arrived, rest }).toEqual({ 0, -94, true, 106 })
+		-- もう tomari の中なら動かずに着く
+		x, z, arrived = MichiShoheki.aruku(nil, 0, 0, 0, -5, 10, 6)
+		expect({ x, z, arrived }).toEqual({ 0, 0, true })
+	end
+)
+
+test(
+	"aruku は、まっすぐ行くと範囲の外を横切る行き先へ、個体と同じ次の点をたどり、範囲の中だけを通って着く",
+	function()
+		local hani = MichiShoheki.build(haichi(), SETTEI)
+		-- K1 の中心から K2 の中心へまっすぐ行くと、経由点 (100, -150) で曲がる道の外を横切る
+		expect(MichiShoheki.segmentClear(hani, 0, 0, 0, -300, 0)).toBe(false)
+		-- 上忍の歩く速さ 14 × 部隊を進める間隔 0.5 秒ずつ歩く
+		local clear, arrived, last, count = arukiTsuzukeru(hani, { x = 0, z = 0 }, { x = 0, z = -300 }, 7, 0, 200)
+		expect(clear).toBe(true)
+		expect(arrived).toBe(true)
+		expect(last).toEqual({ x = 0, z = -300 })
+		-- まっすぐの 300 より長い、道に沿った道のりを歩いた
+		expect(count * 7 > 340).toBe(true)
+	end
+)
+
+test(
+	"aruku は、範囲の外にいればまず範囲の中へ戻り、壁越しに近いだけでは着いたとしない",
+	function()
+		local hani = MichiShoheki.build(haichi(), SETTEI)
+		-- K1 の北西の外（拠点の四角と道の外。K1 の角まで約 25）から歩き始めると、一番近い範囲の中（K1 の北西の角）へ戻る
+		expect(MichiShoheki.contains(hani, -60, -60, 0)).toBe(false)
+		local x, z = MichiShoheki.aruku(hani, -60, -60, 0, -300, 7, 0, Config.MichiShoheki.KotaiFuchi)
+		expect(x > -60 and z > -60).toBe(true)
+		x, z = MichiShoheki.aruku(hani, -60, -60, 0, -300, 30, 0, Config.MichiShoheki.KotaiFuchi)
+		expect(MichiShoheki.contains(hani, x, z, 0)).toBe(true)
+		-- 南北の平行な2本の道（x = 0 と x = 100。間は壁）を、北の端の東西の道でつなぐ。西の道の上から東の道の上の点へは、
+		-- tomari（80）より近くても壁越しには着かず、北の道を回って、まっすぐ見通せる所で着く
+		local heiko: MichiShoheki.Nyuryoku = {
+			kyoten = {
+				{ id = "NW", x = 0, z = 0, sizeX = 80, sizeZ = 80 },
+				{ id = "NE", x = 100, z = 0, sizeX = 80, sizeZ = 80 },
+				{ id = "SW", x = 0, z = -400, sizeX = 80, sizeZ = 80 },
+				{ id = "SE", x = 100, z = -400, sizeX = 80, sizeZ = 80 },
+			},
+			tsunagari = {
+				{ kyotenA = "NW", kyotenB = "SW", keiyuten = {} },
+				{ kyotenA = "NE", kyotenB = "SE", keiyuten = {} },
+				{ kyotenA = "NW", kyotenB = "NE", keiyuten = {} },
+			},
+			shutsugeki = {},
+			taihi = {},
+			rakuseki = {},
+		}
+		local heikoHani = MichiShoheki.build(heiko, SETTEI)
+		local from, to = { x = 10, z = -200 }, { x = 90, z = -200 }
+		expect(MichiShoheki.segmentClear(heikoHani, from.x, from.z, to.x, to.z, 0)).toBe(false)
+		local clear, arrived, last, count = arukiTsuzukeru(heikoHani, from, to, 7, 80, 200)
+		expect(clear).toBe(true)
+		expect(arrived).toBe(true)
+		expect(MichiShoheki.segmentClear(heikoHani, last.x, last.z, to.x, to.z, 0)).toBe(true)
+		-- 北の東西の道まで上がって回った
+		expect(count * 7 > 2 * 150).toBe(true)
+	end
+)
+
+test(
+	"aruku は、越えられない四角（落石の岩の並び）の手前で止まって岩を越えず、渡さなければ通る",
+	function()
+		local hani = MichiShoheki.build(haichi(true), SETTEI)
+		-- 落石地点 R1（経由点 (100, -150)）の岩の並び。K1 → K2 の向きに直角（東西）に、左右の岩の外の端まで 16、太さ 14
+		local fusagi: { MichiShoheki.Shikaku } = {
+			{ id = "Fusagi:R1", kind = "Fusagi", x = 100, z = -150, ux = 1, uz = 0, hu = 16, hv = 7, ref = "R1" },
+		}
+		local clear, arrived, last = arukiTsuzukeru(hani, { x = 0, z = 0 }, { x = 0, z = -300 }, 7, 0, 200, fusagi)
+		expect(clear).toBe(true)
+		expect(arrived).toBe(false)
+		-- 岩の並びの南（K1 の側）の手前で止まっている
+		expect(last.z > -143).toBe(true)
+		expect(last.z < -130).toBe(true)
+		local _, through = arukiTsuzukeru(hani, { x = 0, z = 0 }, { x = 0, z = -300 }, 7, 0, 200)
+		expect(through).toBe(true)
+	end
+)

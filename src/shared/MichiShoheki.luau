@@ -26,12 +26,15 @@
 -- - nextPoint で、個体が歩く次の点を返す。まっすぐ行けなければ、四角のつながりを道のりの短い順にたどり、
 --   隣の四角との重なりの中ほど（口）へ向かう
 -- - route で、部隊のデータの道筋（経由点と目的地）を、範囲の中だけを通る道筋に直す
+-- - aruku で、個体として出ていない上忍のデータの位置を、個体と同じ nextPoint をたどって歩かせる（範囲の外を横切らず、
+--   落石の岩の並び（Fusagi）の手前で止まる。#129 の PM判断 2026-10-21 22:20）
 
 local Config = require("./Config")
 
 export type Point = { x: number, z: number }
 
-export type ShikakuKind = "Kyoten" | "Michi" | "Ashiba" | "Tsuro" | "Sebame"
+-- Fusagi は範囲の四角ではなく、aruku に渡す越えられない四角（落石の岩の並び。RakusekiService が作る）
+export type ShikakuKind = "Kyoten" | "Michi" | "Ashiba" | "Tsuro" | "Sebame" | "Fusagi"
 
 -- 向きのある四角。中心 (x, z)、長さの向き (ux, uz)（長さ 1）、その向きの半分の長さ hu、
 -- 直角な向き (-uz, ux) の半分の長さ hv
@@ -135,6 +138,9 @@ local SEBAME_STEP = 0.5
 local SEBAME_SAGASU = 3
 -- 出っ張った角で延ばす長さの上限（壁の厚みに対する倍率）
 local NOBASHI_MAX = 2
+-- aruku で、1回の歩きに次の点（nextPoint）をたどる回数の上限と、越えられない四角（落石の岩の並び）の手前で止まる距離（スタッド）
+local ARUKU_MAX = 8
+local FUSAGI_MAE = 1
 -- 道の帯を曲がり角で延ばす長さの下限（スタッド。まっすぐな角でも隣の帯と重ねる）と、上限（幅の半分に対する倍率）
 local MAGARI_MIN = 1
 local MAGARI_MAX = 2
@@ -1134,6 +1140,96 @@ function MichiShoheki.nextPoint(
 		end
 	end
 	return narabi[1].x, narabi[1].z
+end
+
+-- 線分 (ax, az) → (bx, bz) が、越えられない四角のどれかに入る一番手前の t（0〜1）。入らなければ nil。
+-- 始まりの点がもう中にある四角は見ない（岩が落ちてきた所にいても、出て行くのは止めない）
+local function fusagiT(fusagi: { Shikaku }, ax: number, az: number, bx: number, bz: number): number?
+	local best: number? = nil
+	for _, s in fusagi do
+		if inShikaku(s, ax, az, 0) then
+			continue
+		end
+		local t0, t1 = clipShikaku(s, ax, az, bx, bz, 0)
+		if t0 and t1 and (best == nil or t0 < best) then
+			best = t0
+		end
+	end
+	return best
+end
+
+-- 個体として出ていない上忍のデータの位置を、(fx, fz) から (tx, tz) へ kyori だけ歩かせる（#129 の PM判断 2026-10-21 22:20。
+-- 見ていない間だけ道を無視しない）。hani があれば、個体と同じ次の点（nextPoint。縁から fuchi 内側）をたどって壁を回り込み、
+-- 範囲の中から範囲の外を横切る区間へは進まない（範囲の外にいれば、まず範囲の中へ戻る）。行き先は範囲の中へ寄せ、
+-- 越えられない四角（fusagi。落石の岩の並び）の手前 FUSAGI_MAE で止まる。hani が無ければ (tx, tz) へまっすぐ歩く。
+-- 行き先から tomari の距離まで、まっすぐ見通せる所で近づいたら着いたとする（壁越しに近いだけでは着かない）。
+-- 歩いた後の位置と、着いたか、余った距離（着いたときに使わなかった距離）を返す
+function MichiShoheki.aruku(
+	hani: TsukoHani?,
+	fx: number,
+	fz: number,
+	tx: number,
+	tz: number,
+	kyori: number,
+	tomari: number?,
+	fuchi: number?,
+	fusagi: { Shikaku }?
+): (number, number, boolean, number)
+	local stop = math.max(tomari or 0, 0)
+	local rest = math.max(kyori, 0)
+	if not hani then
+		local gap = distance(fx, fz, tx, tz)
+		local remaining = gap - stop
+		if remaining <= EPS then
+			return fx, fz, true, rest
+		end
+		local ux, uz = (tx - fx) / gap, (tz - fz) / gap
+		if rest >= remaining - EPS then
+			return tx - ux * stop, tz - uz * stop, true, math.max(rest - remaining, 0)
+		end
+		return fx + ux * rest, fz + uz * rest, false, 0
+	end
+	local f = fuchi or 0
+	local gx, gz = MichiShoheki.clamp(hani, tx, tz, f)
+	local cx, cz = fx, fz
+	for _ = 1, ARUKU_MAX do
+		if distance(cx, cz, gx, gz) <= stop + EPS and MichiShoheki.segmentClear(hani, cx, cz, gx, gz, 0) then
+			return cx, cz, true, rest
+		end
+		if rest <= EPS then
+			break
+		end
+		local nx, nz = MichiShoheki.nextPoint(hani, cx, cz, gx, gz, f)
+		local d = distance(cx, cz, nx, nz)
+		if d < KUKAN_MIN then
+			break
+		end
+		if MichiShoheki.contains(hani, cx, cz, 0) and not MichiShoheki.segmentClear(hani, cx, cz, nx, nz, 0) then
+			break
+		end
+		local toGoal = distance(nx, nz, gx, gz) < KUKAN_MIN
+		local limit = if toGoal then math.max(d - stop, 0) else d
+		local step = math.min(rest, limit)
+		local ux, uz = (nx - cx) / d, (nz - cz) / d
+		if fusagi then
+			local t = fusagiT(fusagi, cx, cz, cx + ux * step, cz + uz * step)
+			if t then
+				local mae = math.max(step * t - FUSAGI_MAE, 0)
+				return cx + ux * mae, cz + uz * mae, false, 0
+			end
+		end
+		if step >= d - EPS then
+			-- 次の点まで歩き切ったら、計算の誤差を残さずその点に立つ
+			cx, cz = nx, nz
+		else
+			cx, cz = cx + ux * step, cz + uz * step
+		end
+		rest -= step
+		if toGoal and step >= limit - EPS then
+			return cx, cz, true, rest
+		end
+	end
+	return cx, cz, false, 0
 end
 
 -- 部隊のデータの道筋（points の順にたどる）を、(fx, fz) から範囲の中だけを通る道筋に直す。範囲の外の点は中へ寄せ、

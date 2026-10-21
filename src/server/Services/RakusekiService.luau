@@ -19,6 +19,8 @@
 --   衝突のグループにする（CollisionGroups.rakusekiGroupOf。プレイヤーはどちらの軍の岩でも止める）。
 --   当たり判定があると CanQuery が効かないので、タグ Ground.IGNORE_TAG を付けて地面の高さの計算に当てない
 --   （岩の上に下忍を出したり、草むらを浮かせたりしない）
+-- - 道の障壁（#129）を置いている間、個体として出ていない上忍のデータの歩きも岩を越えないよう、塞いだ軍ごとの岩の並びを
+--   MichiShohekiService.setFusagiProvider で渡す
 -- - 窓口の DumpRakuseki で、設定・地点ごとの岩と遮断・岩を落とした・決め直した・消えた記録を読む
 
 local CollectionService = game:GetService("CollectionService")
@@ -29,6 +31,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local MichiShoheki = require(ReplicatedStorage.Shared.MichiShoheki)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
@@ -37,6 +40,7 @@ local HaichiService = require(script.Parent.HaichiService)
 local HeitansenService = require(script.Parent.HeitansenService)
 local HikeiService = require(script.Parent.HikeiService)
 local KyotenService = require(script.Parent.KyotenService)
+local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local StageService = require(script.Parent.StageService)
 
 local RakusekiService = {}
@@ -213,6 +217,34 @@ local function buildRocks(chiten: HaichiService.LoadedRakuseki, blockedGun: Gun.
 	rock("Left", SIDE_DIAMETER, chiten.position - across * SIDE_OFFSET, group, model)
 	rock("Right", SIDE_DIAMETER, chiten.position + across * SIDE_OFFSET, group, model)
 	model.Parent = folder
+end
+
+-- 軍 gun の個体を止める岩を落とした落石地点の、岩の並び（左右の岩の外の端までと、真ん中の岩の太さの四角）。
+-- 道の障壁を置いている間に、個体として出ていない上忍の歩き（MichiShohekiService.aruku）が岩を越えないのに使う（#129）
+local function fusagiOf(gun: Gun.Gun): { MichiShoheki.Shikaku }
+	local result: { MichiShoheki.Shikaku } = {}
+	local hikei = HaichiService.getHikeiMejirushi()
+	if not hikei then
+		return result
+	end
+	for _, chiten in hikei.rakuseki do
+		local entry = active[chiten.id]
+		if entry and entry.blockedGun == gun then
+			local across = acrossOf(chiten.kyotenA, chiten.kyotenB)
+			table.insert(result, {
+				id = `Fusagi:{chiten.id}`,
+				kind = "Fusagi",
+				x = chiten.position.X,
+				z = chiten.position.Z,
+				ux = across.X,
+				uz = across.Z,
+				hu = SIDE_OFFSET + SIDE_DIAMETER / 2,
+				hv = ROCK_DIAMETER / 2,
+				ref = chiten.id,
+			})
+		end
+	end
+	return result
 end
 
 local function removeRocks(chitenId: string)
@@ -458,6 +490,7 @@ end
 
 function RakusekiService.start()
 	HikeiService.register(HIKEI_ID, { activate = activate, finish = finish })
+	MichiShohekiService.setFusagiProvider(fusagiOf)
 	StageService.started:Connect(function()
 		kai += 1
 		shutsugekiAt = os.clock()

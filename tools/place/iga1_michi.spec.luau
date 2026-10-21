@@ -222,3 +222,135 @@ test(
 		expect(across).toBe(0)
 	end
 )
+
+-- 個体として出ていない上忍のデータの歩き（MichiShoheki.aruku。JoninService が部隊を進める間隔ごとに呼ぶ）を、
+-- 1回に kyori ずつ max 回まで繰り返す。各区間がまっすぐ範囲の中だけを通ったか・着いたか・最後の位置・歩いた道のりを返す
+local function arukiTsuzukeru(
+	from: MichiShoheki.Point,
+	to: MichiShoheki.Point,
+	kyori: number,
+	tomari: number,
+	max: number,
+	fusagi: { MichiShoheki.Shikaku }?
+): (boolean, boolean, MichiShoheki.Point, number)
+	local x, z = from.x, from.z
+	local clear = true
+	local michinori = 0
+	for _ = 1, max do
+		local nx, nz, arrived =
+			MichiShoheki.aruku(hani, x, z, to.x, to.z, kyori, tomari, Config.MichiShoheki.KotaiFuchi, fusagi)
+		if not MichiShoheki.segmentClear(hani, x, z, nx, nz, 0) then
+			clear = false
+		end
+		michinori += math.sqrt((nx - x) ^ 2 + (nz - z) ^ 2)
+		x, z = nx, nz
+		if arrived then
+			return clear, true, { x = x, z = z }, michinori
+		end
+	end
+	return clear, false, { x = x, z = z }, michinori
+end
+
+-- 上忍（Stats 節の Jonin）が部隊を進める間隔（Butai 節の MoveInterval）に歩く距離
+local IPPO = Config.Stats.Jonin.WalkSpeed * Config.Butai.MoveInterval
+
+test(
+	"個体として出ていない上忍は、峠のふもと（中央）から川上（右上）へ、壁を横切らずに道を通って歩く（#129 の 10/21 22:20 の PM判断）",
+	function()
+		local kawakami = centerOf("Kawakami")
+		-- 峠のふもとの中心と、峠のふもとと川辺の間の道の途中（部隊を失った所）から。まっすぐ行くと壁を横切る
+		for _, from in { centerOf("Fumoto"), { x = 75, z = -140 } } do
+			expect(MichiShoheki.segmentClear(hani, from.x, from.z, kawakami.x, kawakami.z, 0)).toBe(false)
+			local clear, arrived, last, michinori = arukiTsuzukeru(from, kawakami, IPPO, 0, 400)
+			expect(clear).toBe(true)
+			expect(arrived).toBe(true)
+			expect(last).toEqual(kawakami)
+			local massugu = math.sqrt((kawakami.x - from.x) ^ 2 + (kawakami.z - from.z) ^ 2)
+			expect(michinori > massugu + 50).toBe(true)
+		end
+		-- 門前（中央の南）から川辺（右上）へも、経由点 (170, 220) の曲がり角を回る
+		local monzen, kawabe = centerOf("Monzen"), centerOf("Kawabe")
+		expect(MichiShoheki.segmentClear(hani, monzen.x, monzen.z, kawabe.x, kawabe.z, 0)).toBe(false)
+		local clear, arrived = arukiTsuzukeru(monzen, kawabe, IPPO, 0, 400)
+		expect(clear).toBe(true)
+		expect(arrived).toBe(true)
+	end
+)
+
+test(
+	"部隊を失った上忍の個体の戻る位置（次の経由点へ 20 先の点）は、道の上で壁の向こうへ向かない",
+	function()
+		local from, kawakami = { x = 75, z = -140 }, centerOf("Kawakami")
+		local x, z =
+			MichiShoheki.aruku(hani, from.x, from.z, kawakami.x, kawakami.z, 20, 0, Config.MichiShoheki.KotaiFuchi)
+		expect(MichiShoheki.contains(hani, x, z, Config.MichiShoheki.KotaiFuchi - 0.1)).toBe(true)
+		expect(MichiShoheki.segmentClear(hani, from.x, from.z, x, z, 0)).toBe(true)
+		expect(math.abs(math.sqrt((x - from.x) ^ 2 + (z - from.z) ^ 2) - 20) < 0.01).toBe(true)
+	end
+)
+
+test(
+	"部隊へ戻る上忍は、別の道の上の部隊の位置へ壁越しに飛ばず、道を通って HomeRadius まで近づく",
+	function()
+		-- 川辺と峠のふもとの間の道の経由点から、川辺と川上の間の道の経由点の部隊へ
+		local from, butai = { x = 150, z = -80 }, { x = 330, z = -130 }
+		expect(MichiShoheki.segmentClear(hani, from.x, from.z, butai.x, butai.z, 0)).toBe(false)
+		local tomari = Config.Jittaikaken.HomeRadius
+		local clear, arrived, last = arukiTsuzukeru(from, butai, IPPO, tomari, 400)
+		expect(clear).toBe(true)
+		expect(arrived).toBe(true)
+		expect(math.sqrt((last.x - butai.x) ^ 2 + (last.z - butai.z) ^ 2) <= tomari + 0.01).toBe(true)
+		expect(MichiShoheki.segmentClear(hani, last.x, last.z, butai.x, butai.z, 0)).toBe(true)
+	end
+)
+
+test(
+	"どの拠点からどの拠点へも、個体として出ていない上忍の歩きは壁を横切らずに着く",
+	function()
+		local list = Iga1Kari.HAICHI.kyoten
+		for _, a in list do
+			for _, b in list do
+				if a ~= b then
+					local clear, arrived, last = arukiTsuzukeru({ x = a.x, z = a.z }, { x = b.x, z = b.z }, 30, 0, 200)
+					expect(clear).toBe(true)
+					expect(arrived).toBe(true)
+					expect(last).toEqual({ x = b.x, z = b.z })
+				end
+			end
+		end
+	end
+)
+
+test(
+	"落石の岩（R5）で風魔を塞いだ川上と風魔の本陣の間の道は、風魔の上忍の歩きが岩の手前で止まってすり抜けない",
+	function()
+		local kawakami, honjin = centerOf("Kawakami"), centerOf("FumaHonjin")
+		-- RakusekiService の岩の並び（区間の向きに直角に、左右の岩の外の端まで 16、真ん中の岩の太さ 14）
+		local dx, dz = honjin.x - kawakami.x, honjin.z - kawakami.z
+		local length = math.sqrt(dx * dx + dz * dz)
+		local r5 = { x = 170, z = -450 }
+		local fusagi: { MichiShoheki.Shikaku } = {
+			{
+				id = "Fusagi:R5",
+				kind = "Fusagi",
+				x = r5.x,
+				z = r5.z,
+				ux = -dz / length,
+				uz = dx / length,
+				hu = ROCK_SIDE_OFFSET + ROCK_SIDE_DIAMETER / 2,
+				hv = 7,
+				ref = "R5",
+			},
+		}
+		local clear, arrived, last = arukiTsuzukeru(kawakami, honjin, IPPO, 0, 400, fusagi)
+		expect(clear).toBe(true)
+		expect(arrived).toBe(false)
+		-- 岩の並びの手前（川上の側）にいる
+		local along = ((last.x - r5.x) * dx + (last.z - r5.z) * dz) / length
+		expect(along < -7).toBe(true)
+		expect(along > -20).toBe(true)
+		-- 岩が無ければ通る
+		local _, through = arukiTsuzukeru(kawakami, honjin, IPPO, 0, 400)
+		expect(through).toBe(true)
+	end
+)
