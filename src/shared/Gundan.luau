@@ -37,6 +37,11 @@
 -- - 軍団ごとの、予備兵が 0 のまま補充か再編ができなかった秒数（補充を求められて予備兵が 0 だった間は呼ぶ側が渡し、
 --   再編先で予備兵が無く防備していた間はここで数える）、上忍が再起待ちだった秒数の合計、再編中断になった回数
 -- - 選んだ再編先ごとの、選んだ時刻・着いた時刻・諦めた（再編中断にした）理由と時刻
+-- - 経路なしの待ち（向かえる再編先が無く、理由を持って待つ帰還不能と再編中断）ごとの、待ちに入った時刻、場面
+--   （物理的に通れない道・相手の制圧・候補が全部危険。呼ぶ側が Hoshin.keiroShindan で求めて keiroKansoku で渡す）と
+--   候補を外した理由、向かえる先が戻った（復旧）時刻、次の判断で再編先を選んだ時刻、実際に動き出した時刻、着いた時刻、
+--   再編を再開した時刻（予備兵から最初に兵を移した時刻）と終わり方、待つ間の率いる部隊の交戦と兵力の会計（keiro）。
+--   再編を再開できた回（Saikai）だけを再開の成功に数え、決着で打ち切られた回（Uchikiri）は数えない（keiroMatome）
 --
 -- 上忍の軍団の状態（首領の軍団はいつも健在で、首領の撃破でも変えない。守備の軍団は健在と退場だけ）
 -- - 健在（Kenzai）: 上忍が部隊を率いている
@@ -51,7 +56,7 @@
 --   （Koritsu）・危険が続いた（相手の部隊が範囲に ChudanKikenTime 秒いた。Kiken）・道が切れた（NoRoute）。理由を chudan に
 --   持ち、再編先を外して、率いる部隊があれば率いたまま、生き残った上忍と残った部隊で新しい再編先へ向かう（呼ぶ側が選び直して
 --   setSaihensaki で渡す。向かえる先が無ければ理由を reason に持って待つ）。着いて安全を確かめた後だけ（tochaku の anzen）、
---   同じ予備兵から再編を再開する（予備兵を増やさず、自動で健在にしない）。中断の間は兵を移さない
+--   同じ予備兵から再編を再開する（予備兵を増やさず、自動で健在にしない）。中断の間は兵を移さない（拠点の補充も受けない）
 -- - 再起待ち（Saikimachi）: 残兵力のある軍団の上忍が撃破された。SaikiDelay 秒たったら、予備兵から SaikiSonmo
 --   （足りなければ残り全部）を損耗にして、上限の SaikiHealth の体力で再起先に戻り、再編に入る。予備兵が 0 なら再起しない。
 --   現在兵があって予備兵が 0 のときは、理由を NoYobihei にして待つ（残った部隊は戦い続け、現役の兵を予備兵へ移さない）
@@ -118,6 +123,113 @@ export type SakiKiroku = {
 	chudanAt: number?,
 }
 
+-- 経路なしの待ちの終わり方。着いて再編を再開した（Saikai）・着いて予備兵が無く今の兵数のまま健在に戻った（Kenzai）・
+-- 着いて上忍だけで防備に就いた（Bobi）・上忍が撃破された（Gekiha）・決着で観測が打ち切られた（Uchikiri）
+export type KeiroOwari = "Saikai" | "Kenzai" | "Bobi" | "Gekiha" | "Uchikiri"
+
+-- 軍団の兵の会計。現在兵・予備兵・損耗の合計
+export type Kaikei = { genzaihei: number, yobihei: number, sonmo: number }
+
+-- 経路なしの待ちの場面が変わった記録。bamen は場面（Hoshin.luau の Bamen）か、向かえる先が戻った Fukkyu
+export type BamenRireki = { at: number?, bamen: string }
+
+-- 経路なしの待ちの記録（時刻は呼ぶ側の時計の秒。渡さなければ nil）。待ちに入ってから、向かえる先が戻り（復旧）、
+-- 次の判断で再編先を選び、実際に動き出し、着いて、再編を再開するまでを1つに残す。選んだ後にまた向かえる先が無くなったら、
+-- 同じ記録のまま数えて（saisetsudan）、選んでからの時刻を外して待ち直す
+export type KeiroKiroku = {
+	gundan: string,
+	-- 待ちに入った時の状態（KikanFuno・SaihenChudan）と再編中断の理由、その前の再編先を諦めた（中断した）時刻、
+	-- 率いる部隊があったか（残った部隊あり）
+	jotai: Jotai,
+	chudan: Reason?,
+	chudanAt: number?,
+	butai: boolean,
+	-- 待ちに入った時の待つ理由（NoRoute・Kiken・NoCandidate）
+	riyu: Reason?,
+	kiretaAt: number?,
+	-- 最初に見た場面と、その時の候補を外した理由（拠点 ID から引く）と、取り返せば向かえる相手の拠点
+	bamen: string?,
+	kouho: { [string]: string }?,
+	torikaeshi: { string }?,
+	-- 場面が変わった順の記録（向かえる先が戻ったら Fukkyu）
+	rireki: { BamenRireki },
+	-- 向かえる先が戻った最後の時刻と、その時の判断の先、戻った回数
+	fukkyuAt: number?,
+	fukkyuSaki: string?,
+	fukkyuKaisu: number,
+	-- 待ちの後に、次の判断で再編先を選んだ時刻と、最後に選んだ先、選んだ回数
+	handanAt: number?,
+	saki: string?,
+	sentaku: number,
+	-- 選んだ後の最初の観測の位置と、そこから目的地へ IdoKyori より動いた時刻
+	handanIchi: { x: number, z: number }?,
+	idoAt: number?,
+	tochakuAt: number?,
+	-- 再編を再開した時刻（予備兵から最初に兵を移した時刻）
+	saihenAt: number?,
+	owari: KeiroOwari?,
+	owariAt: number?,
+	-- 待つ間（次の判断の前）に、率いる部隊が交戦していた秒数と交戦を始めた回数、前の観測で交戦していたか
+	kosenByo: number,
+	kosenKaisu: number,
+	kosenNow: boolean,
+	-- 残った部隊ありで待ちに入った後に、率いる部隊を失った時刻
+	butaiUshinaiAt: number?,
+	-- 諦めた再編先（拠点 ID の集まり）と、それをまた選んだ回数（往復）、選んだ後にまた向かえる先が無くなった回数
+	akirame: { [string]: boolean },
+	ofuku: number,
+	saisetsudan: number,
+	-- 待ちに入った時と、最後に観測した時か終わった時の会計。会計の問題（待つ間に現在兵か予備兵が増えた）
+	kaikeiMae: Kaikei,
+	kaikeiAto: Kaikei,
+	mondai: { string },
+	-- 前に観測した時刻
+	kansokuAt: number?,
+}
+
+-- 経路なしの待ちの観測（呼ぶ側が戦場から求めて、部隊を進める間隔ごとに keiroKansoku に渡す）
+export type KeiroKansoku = {
+	-- 合流先の判断の診断（Hoshin.keiroShindan）で、向かえる先が無い（true）か、ある（false）か。診断できなければ nil
+	kireta: boolean?,
+	-- 向かえる先が無いときの場面と候補を外した理由と、取り返せば向かえる相手の拠点
+	bamen: string?,
+	kouho: { [string]: string }?,
+	torikaeshi: { string }?,
+	-- 向かえる先があるときの、診断の判断の先
+	saki: string?,
+	-- 上忍（率いる部隊があれば部隊）の位置と、目的地へ動いているか（交戦中は動いていない）
+	position: { x: number, z: number }?,
+	idochu: boolean?,
+	-- 率いる部隊が交戦しているか
+	kosen: boolean?,
+}
+
+-- 経路なしの待ちの区切りの間の秒数（どちらかの時刻が無ければ nil）。machi は待ちに入ってから向かえる先が戻るまで、
+-- handan は戻ってから次の判断で選ぶまで、ido は選んでから動き出すまで、tochaku は選んでから着くまで、saihen は着いてから
+-- 再編を再開するまで、zentai は待ちに入ってから終わるまで
+export type KeiroJikan = {
+	machi: number?,
+	handan: number?,
+	ido: number?,
+	tochaku: number?,
+	saihen: number?,
+	zentai: number?,
+}
+
+-- 経路なしの待ちを、最初に見た場面と、残った部隊ありか上忍だけかで数えた行。saikai が再開の成功で、kenzai・bobi は着いたが
+-- 予備兵が無かった回、gekiha・uchikiri は再開の前に上忍が撃破されたか決着で打ち切られた回、keizoku はまだ終わっていない回
+export type KeiroKazu = {
+	bamen: string,
+	butai: boolean,
+	kaisu: number,
+	saikai: number,
+	kenzai: number,
+	bobi: number,
+	gekiha: number,
+	uchikiri: number,
+	keizoku: number,
+}
+
 -- 試験設定の比較で見る記録
 export type Kiroku = {
 	-- 陥落ごとの記録（陥落した順）
@@ -134,6 +246,8 @@ export type Kiroku = {
 	chudan: { [string]: number },
 	-- 選んだ再編先（選んだ順）
 	saki: { SakiKiroku },
+	-- 経路なしの待ち（待ちに入った順）
+	keiro: { KeiroKiroku },
 	-- 所属不整合の文（起きた順）
 	fuseigo: { string },
 	-- 伏兵の不発（予備兵が 0）の回数
@@ -253,6 +367,9 @@ Gundan.sonmoReasonList = { "Sento", "Haiso", "Kanraku", "Saiki" } :: { SonmoReas
 Gundan.reasonList = { "NoCandidate", "Kiken", "NoRoute", "NoYobihei", "Soshitsu", "Koritsu" } :: { Reason }
 -- 再編中断の理由になるもの
 Gundan.chudanReasonList = { "Soshitsu", "Koritsu", "Kiken", "NoRoute" } :: { Reason }
+Gundan.keiroOwariList = { "Saikai", "Kenzai", "Bobi", "Gekiha", "Uchikiri" } :: { KeiroOwari }
+-- 経路なしの待ちの場面を数える順（Hoshin.luau の Bamen の順と、最初の場面が分からない Fumei）
+Gundan.KEIRO_BAMEN_ORDER = { "Tsukodome", "Seiatsu", "Kiken", "Fukugo", "Nashi", "Fumei" }
 
 -- 部隊の無い守備の軍団の ID の頭
 Gundan.SHUBI_PREFIX = "Shubi"
@@ -281,6 +398,7 @@ local function newKiroku(): Kiroku
 		saikiMachi = {},
 		chudan = {},
 		saki = {},
+		keiro = {},
 		fuseigo = {},
 		fuhatsu = 0,
 		at = nil,
@@ -315,6 +433,119 @@ local function addSakiKiroku(state: State, gundanId: string, kyotenId: string, n
 		chudan = nil,
 		chudanAt = nil,
 	})
+end
+
+-- 軍団の今の会計（現在兵・予備兵・損耗の合計）
+local function kaikeiOf(gundan: Gundan): Kaikei
+	local genzaihei = 0
+	for _, value in gundan.heisu do
+		genzaihei += value
+	end
+	local sonmo = 0
+	for _, value in gundan.sonmo do
+		sonmo += value
+	end
+	return { genzaihei = genzaihei, yobihei = gundan.yobihei, sonmo = sonmo }
+end
+
+-- 軍団の、終わっていない経路なしの待ちの記録。無ければ nil
+local function keiroOf(state: State, gundanId: string): KeiroKiroku?
+	local list = state.kiroku.keiro
+	for index = #list, 1, -1 do
+		local record = list[index]
+		if record.gundan == gundanId then
+			return if record.owari == nil then record else nil
+		end
+	end
+	return nil
+end
+
+-- 向かえる再編先が無く、理由 reason を持って待つ。終わっていない記録があれば、選んだ後にまた向かえる先が無くなったとして
+-- 数え、選んでからの時刻を外して待ち直す（同じ記録のまま）。無ければ待ちに入ったとして記録を足す
+local function machiKeiro(state: State, gundan: Gundan, reason: Reason?, now: number?)
+	local record = keiroOf(state, gundan.id)
+	if record then
+		if record.handanAt ~= nil then
+			record.saisetsudan += 1
+			record.handanAt = nil
+			record.saki = nil
+			record.handanIchi = nil
+			record.idoAt = nil
+			record.tochakuAt = nil
+		end
+		return
+	end
+	-- 待ちの前に諦めた再編先（その軍団の最後に選んだ再編先）の時刻
+	local chudanAt: number? = nil
+	for index = #state.kiroku.saki, 1, -1 do
+		local saki = state.kiroku.saki[index]
+		if saki.gundan == gundan.id then
+			chudanAt = saki.chudanAt
+			break
+		end
+	end
+	local kaikei = kaikeiOf(gundan)
+	table.insert(state.kiroku.keiro, {
+		gundan = gundan.id,
+		jotai = gundan.jotai,
+		chudan = gundan.chudan,
+		chudanAt = chudanAt,
+		butai = gundan.butai ~= nil,
+		riyu = reason,
+		kiretaAt = now,
+		bamen = nil,
+		kouho = nil,
+		torikaeshi = nil,
+		rireki = {},
+		fukkyuAt = nil,
+		fukkyuSaki = nil,
+		fukkyuKaisu = 0,
+		handanAt = nil,
+		saki = nil,
+		sentaku = 0,
+		handanIchi = nil,
+		idoAt = nil,
+		tochakuAt = nil,
+		saihenAt = nil,
+		owari = nil,
+		owariAt = nil,
+		kosenByo = 0,
+		kosenKaisu = 0,
+		kosenNow = false,
+		butaiUshinaiAt = nil,
+		akirame = {},
+		ofuku = 0,
+		saisetsudan = 0,
+		kaikeiMae = kaikei,
+		kaikeiAto = table.clone(kaikei),
+		mondai = {},
+		kansokuAt = nil,
+	})
+end
+
+-- 待ちの後に、再編先 kyotenId を選んだ。最初に選んだ時刻を残し、前に諦めた先なら往復に数える
+local function sentakuKeiro(state: State, gundan: Gundan, kyotenId: string, now: number?)
+	local record = keiroOf(state, gundan.id)
+	if not record then
+		return
+	end
+	record.sentaku += 1
+	if record.akirame[kyotenId] then
+		record.ofuku += 1
+	end
+	record.saki = kyotenId
+	if record.handanAt == nil then
+		record.handanAt = now
+	end
+end
+
+-- 経路なしの待ちの記録を、終わり方 owari で閉じる
+local function closeKeiro(record: KeiroKiroku, gundan: Gundan?, owari: KeiroOwari, now: number?)
+	record.owari = owari
+	record.owariAt = now
+	if gundan then
+		record.kaikeiAto = kaikeiOf(gundan)
+	end
 end
 
 -- 空の帳簿
@@ -673,10 +904,12 @@ local function finishSaihen(gundan: Gundan)
 end
 
 -- 補充。部隊の軍団の予備兵から want まで（予備兵が足りなければある分だけ）部隊へ移し、移した兵数を返す。
--- 残兵力は変わらない。帳簿に無い部隊か、予備兵が 0 なら 0（別の軍団の予備兵は使わない）
+-- 残兵力は変わらない。帳簿に無い部隊か、予備兵が 0 なら 0（別の軍団の予備兵は使わない）。
+-- 再編中断の上忍の軍団は、中断の間は兵を移さないので 0（再編で作り直した部隊が、配置の防衛の部隊と同じ ID で拠点の補充を
+-- 受ける部隊に当たっていても、中断の間は補充しない）
 function Gundan.hoju(state: State, butaiId: string, want: number): number
 	local gundan = Gundan.ofButai(state, butaiId)
-	if not gundan then
+	if not gundan or (gundan.kind == "Jonin" and gundan.jotai == "SaihenChudan") then
 		return 0
 	end
 	local moved = math.min(count(want), gundan.yobihei)
@@ -844,6 +1077,10 @@ function Gundan.gekiha(state: State, gundanId: string, now: number): (Jotai?, bo
 	if gundan.jotai == "Saikimachi" or gundan.jotai == "Taijo" then
 		return gundan.jotai, false
 	end
+	local keiro = keiroOf(state, gundan.id)
+	if keiro then
+		closeKeiro(keiro, gundan, "Gekiha", now)
+	end
 	gundan.butai = nil
 	gundan.saihensaki = nil
 	gundan.saihenAt = nil
@@ -868,6 +1105,8 @@ end
 -- 再編中断の軍団は再編中断のまま、選び直した再編先へ向かうか（kyotenId）、理由を持って待つ（nil）。
 -- 率いる部隊のある再編・防備の軍団の再編先は変えない（先に chudan で再編中断にしてから選び直す。帰還と帰還不能は、
 -- 部隊を失った上忍だけの状態）。選んだ再編先は、時刻 now（省いてよい）と一緒に記録に残す。
+-- 向かえる先が無く待つ（kyotenId が nil）ときは経路なしの待ちの記録を始め（続いていればそのまま）、待ちの後に再編先を選んだら
+-- その時刻を記録に残す（keiro）。
 -- 健在・再起待ち・退場の軍団と、上忍の軍団でなければ変えない。軍団が無ければ nil
 function Gundan.setSaihensaki(state: State, gundanId: string, kyotenId: string?, reason: Reason?, now: number?): Jotai?
 	local gundan = state.gundan[gundanId]
@@ -889,6 +1128,7 @@ function Gundan.setSaihensaki(state: State, gundanId: string, kyotenId: string?,
 		gundan.saihenAt = nil
 		gundan.kikenAt = nil
 		gundan.reason = reason or "NoCandidate"
+		machiKeiro(state, gundan, gundan.reason, now)
 		return gundan.jotai
 	end
 	gundan.reason = nil
@@ -902,6 +1142,7 @@ function Gundan.setSaihensaki(state: State, gundanId: string, kyotenId: string?,
 	gundan.saihenAt = nil
 	gundan.kikenAt = nil
 	addSakiKiroku(state, gundan.id, kyotenId, now)
+	sentakuKeiro(state, gundan, kyotenId, now)
 	return gundan.jotai
 end
 
@@ -926,6 +1167,11 @@ function Gundan.chudan(state: State, gundanId: string, reason: Reason, now: numb
 	if record and record.chudan == nil then
 		record.chudan = reason
 		record.chudanAt = now
+	end
+	-- 経路なしの待ちの後に選んだ先を諦めた（もう一度選んだら往復に数える）
+	local keiro = keiroOf(state, gundan.id)
+	if keiro then
+		keiro.akirame[saki] = true
 	end
 	gundan.jotai = "SaihenChudan"
 	gundan.chudan = reason
@@ -997,6 +1243,16 @@ function Gundan.tochaku(state: State, gundanId: string, now: number, anzen: bool
 	else
 		finishSaihen(gundan)
 	end
+	-- 経路なしの待ちの後に着いた。予備兵が無ければ、今の兵数のまま健在か防備に就いて終わる（再開は最初に兵を移した時）
+	local keiro = keiroOf(state, gundan.id)
+	if keiro then
+		keiro.tochakuAt = now
+		if gundan.jotai == "Kenzai" then
+			closeKeiro(keiro, gundan, "Kenzai", now)
+		elseif gundan.jotai == "Bobi" then
+			closeKeiro(keiro, gundan, "Bobi", now)
+		end
+	end
 	return gundan.jotai
 end
 
@@ -1022,12 +1278,7 @@ end
 -- 率いる部隊があれば健在、無ければ防備に移る（進めてよくないときも、予備兵が尽きていれば終える）。
 -- 進めてよくないときは、移すのを次の間隔まで延ばす。防備の軍団に予備兵が戻っていれば、再編に戻してから進める。
 -- 移した兵（無ければ nil）を返す。同じ時刻に2回呼んでも1回しか移さない
-function Gundan.saihenStep(state: State, gundanId: string, now: number, susumeru: boolean, params: Params?): SaihenMove?
-	local p = paramsOf(params)
-	local gundan = state.gundan[gundanId]
-	if not gundan or gundan.kind ~= "Jonin" then
-		return nil
-	end
+local function saihenStepOf(state: State, gundan: Gundan, now: number, susumeru: boolean, p: Params): SaihenMove?
 	if gundan.jotai == "Bobi" and gundan.yobihei > 0 then
 		gundan.jotai = "Saihen"
 		gundan.saihenAt = now
@@ -1066,6 +1317,28 @@ function Gundan.saihenStep(state: State, gundanId: string, now: number, susumeru
 	gundan.saihenAt = now + p.SaihenInterval
 	if gundan.yobihei <= 0 or ledHeisuOf(gundan) >= gundan.saihenMax then
 		finishSaihen(gundan)
+	end
+	return move
+end
+
+-- 再編を進める（saihenStepOf）。経路なしの待ちの後に着いた軍団が、予備兵から最初に兵を移したら再開として記録を閉じる
+-- （移す前に再編を終えたら、その状態で閉じる）
+function Gundan.saihenStep(state: State, gundanId: string, now: number, susumeru: boolean, params: Params?): SaihenMove?
+	local gundan = state.gundan[gundanId]
+	if not gundan or gundan.kind ~= "Jonin" then
+		return nil
+	end
+	local move = saihenStepOf(state, gundan, now, susumeru, paramsOf(params))
+	local keiro = keiroOf(state, gundan.id)
+	if keiro and keiro.tochakuAt ~= nil then
+		if move then
+			keiro.saihenAt = now
+			closeKeiro(keiro, gundan, "Saikai", now)
+		elseif gundan.jotai == "Kenzai" then
+			closeKeiro(keiro, gundan, "Kenzai", now)
+		elseif gundan.jotai == "Bobi" then
+			closeKeiro(keiro, gundan, "Bobi", now)
+		end
 	end
 	return move
 end
@@ -1171,6 +1444,166 @@ function Gundan.kirokuStep(state: State, owners: { [string]: Gun.Gun }, now: num
 			kiroku.noYobihei[id] = (kiroku.noYobihei[id] or 0) + dt
 		end
 	end
+end
+
+-- 軍団の、終わっていない経路なしの待ちの記録（表はそのもの）。無ければ nil
+function Gundan.keiroOpenOf(state: State, gundanId: string): KeiroKiroku?
+	return keiroOf(state, gundanId)
+end
+
+-- 会計の問題を、同じ文を重ねずに足す
+local function addKeiroMondai(record: KeiroKiroku, message: string)
+	if not table.find(record.mondai, message) then
+		table.insert(record.mondai, message)
+	end
+end
+
+-- 経路なしの待ちの記録を、時刻 now の観測 kansoku で進める（部隊を進める間隔ごと）。終わっていない記録が無ければ何もしない。
+-- - 再編先を選ぶ前（待つ間）は、診断の場面が変わるたびに記録し（最初に見た場面と候補を外した理由を残す）、向かえる先が
+--   戻ったら復旧の時刻と判断の先を残す。率いる部隊が交戦していた秒数（前の観測から続いていた間）と始めた回数を数える
+-- - 選んだ後は、最初の観測の位置から、目的地へ動いている間に IdoKyori より離れたら動き出した時刻にする
+-- - 残った部隊ありで待ちに入った後に率いる部隊を失ったら、その時刻を残す
+-- - 着くまでの間に、待ちに入った時より現在兵か予備兵が増えていたら、会計の問題にする（中断の間は兵を移さず、無償で増やさない）
+function Gundan.keiroKansoku(state: State, gundanId: string, now: number, kansoku: KeiroKansoku, params: Params?)
+	local p = paramsOf(params)
+	local gundan = state.gundan[gundanId]
+	local record = if gundan then keiroOf(state, gundanId) else nil
+	if not gundan or not record then
+		return
+	end
+	local before = record.kansokuAt
+	local dt = if before then math.max(now - before, 0) else 0
+	record.kansokuAt = now
+	if record.handanAt == nil then
+		local kireta = kansoku.kireta
+		if kireta ~= nil then
+			local bamen = if kireta then kansoku.bamen or "Nashi" else "Fukkyu"
+			local last = record.rireki[#record.rireki]
+			if not last or last.bamen ~= bamen then
+				table.insert(record.rireki, { at = now, bamen = bamen })
+				if not kireta then
+					record.fukkyuAt = now
+					record.fukkyuSaki = kansoku.saki
+					record.fukkyuKaisu += 1
+				end
+			end
+			if kireta and record.bamen == nil then
+				record.bamen = bamen
+				record.kouho = if kansoku.kouho then table.clone(kansoku.kouho) else nil
+				record.torikaeshi = if kansoku.torikaeshi then table.clone(kansoku.torikaeshi) else nil
+			end
+		end
+		if record.kosenNow then
+			record.kosenByo += dt
+		end
+		if kansoku.kosen and not record.kosenNow then
+			record.kosenKaisu += 1
+		end
+		record.kosenNow = kansoku.kosen == true
+	elseif record.idoAt == nil and kansoku.position then
+		local position = kansoku.position
+		local ichi = record.handanIchi
+		if not ichi then
+			record.handanIchi = { x = position.x, z = position.z }
+		elseif kansoku.idochu then
+			local dx, dz = position.x - ichi.x, position.z - ichi.z
+			if dx * dx + dz * dz > p.IdoKyori * p.IdoKyori then
+				record.idoAt = now
+			end
+		end
+	end
+	if record.butai and gundan.butai == nil and record.butaiUshinaiAt == nil then
+		record.butaiUshinaiAt = now
+	end
+	local kaikei = kaikeiOf(gundan)
+	record.kaikeiAto = kaikei
+	if record.tochakuAt == nil then
+		local mae = record.kaikeiMae
+		if kaikei.genzaihei > mae.genzaihei then
+			addKeiroMondai(record, `待つ間に現在兵が {mae.genzaihei} から {kaikei.genzaihei} に増えた`)
+		end
+		if kaikei.yobihei > mae.yobihei then
+			addKeiroMondai(record, `待つ間に予備兵が {mae.yobihei} から {kaikei.yobihei} に増えた`)
+		end
+	end
+end
+
+-- 決着で、終わっていない経路なしの待ちの記録を、観測が打ち切られたとして閉じる（再開の成功に数えない）
+function Gundan.keiroUchikiri(state: State, now: number?)
+	for _, record in state.kiroku.keiro do
+		if record.owari == nil then
+			closeKeiro(record, state.gundan[record.gundan], "Uchikiri", now)
+		end
+	end
+end
+
+-- 経路なしの待ちの記録の、区切りの間の秒数（KeiroJikan）
+function Gundan.keiroJikanOf(record: KeiroKiroku): KeiroJikan
+	local function between(from: number?, to: number?): number?
+		if from == nil or to == nil then
+			return nil
+		end
+		return math.max(to - from, 0)
+	end
+	return {
+		machi = between(record.kiretaAt, record.fukkyuAt),
+		handan = between(record.fukkyuAt, record.handanAt),
+		ido = between(record.handanAt, record.idoAt),
+		tochaku = between(record.handanAt, record.tochakuAt),
+		saihen = between(record.tochakuAt, record.saihenAt),
+		zentai = between(record.kiretaAt, record.owariAt),
+	}
+end
+
+-- 経路なしの待ちを、最初に見た場面（KEIRO_BAMEN_ORDER の順。分からなければ Fumei）と、残った部隊ありか上忍だけかで数える
+-- （KeiroKazu の一覧。場面の順に、同じ場面では残った部隊ありを先に、数えた行だけ）
+function Gundan.keiroMatome(state: State): { KeiroKazu }
+	local rows: { [string]: KeiroKazu } = {}
+	for _, record in state.kiroku.keiro do
+		local bamen = record.bamen or "Fumei"
+		local key = `{bamen}/{if record.butai then "Butai" else "Jonin"}`
+		local row = rows[key]
+		if not row then
+			row = {
+				bamen = bamen,
+				butai = record.butai,
+				kaisu = 0,
+				saikai = 0,
+				kenzai = 0,
+				bobi = 0,
+				gekiha = 0,
+				uchikiri = 0,
+				keizoku = 0,
+			}
+			rows[key] = row
+		end
+		local kazu = row :: KeiroKazu
+		kazu.kaisu += 1
+		local owari = record.owari
+		if owari == "Saikai" then
+			kazu.saikai += 1
+		elseif owari == "Kenzai" then
+			kazu.kenzai += 1
+		elseif owari == "Bobi" then
+			kazu.bobi += 1
+		elseif owari == "Gekiha" then
+			kazu.gekiha += 1
+		elseif owari == "Uchikiri" then
+			kazu.uchikiri += 1
+		else
+			kazu.keizoku += 1
+		end
+	end
+	local result: { KeiroKazu } = {}
+	for _, bamen in Gundan.KEIRO_BAMEN_ORDER do
+		for _, kind in { "Butai", "Jonin" } do
+			local row = rows[`{bamen}/{kind}`]
+			if row then
+				table.insert(result, row)
+			end
+		end
+	end
+	return result
 end
 
 -- 再起先。軍 gun の拠点のうち、兵站線につながり安全な通常拠点で本陣に一番近いもの、無ければ安全な本陣。

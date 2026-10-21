@@ -681,6 +681,54 @@ local function stepJonin(current: Gundan.State, gundan: Gundan.Gundan, now: numb
 	end
 end
 
+-- 経路なしの待ち（向かえる再編先が無く待つ帰還不能と再編中断）の記録を、今の戦場の様子で進める。再編先を選ぶ前は
+-- 合流先の判断の診断（HoshinService.shindanOf。場面・候補を外した理由・取り返せば向かえる相手の拠点）を、選んだ後は
+-- 上忍（率いる部隊があれば部隊）の位置と、目的地へ動いているか（部隊は目的地があって交戦していない、上忍は歩いている）を渡す
+local function observeKeiro(current: Gundan.State, gundan: Gundan.Gundan, now: number)
+	local record = Gundan.keiroOpenOf(current, gundan.id)
+	local joninId = gundan.jonin
+	if not record or not joninId then
+		return
+	end
+	local led = gundan.butai
+	local ledButai = if led then ButaiService.get(led) else nil
+	local kansoku: Gundan.KeiroKansoku = { kosen = led ~= nil and ButaiService.aiteOf(led) ~= nil }
+	if gundan.saihensaki == nil then
+		local shindan = HoshinService.shindanOf(joninId, led)
+		if shindan then
+			-- 首領・挑発で差し替えられた上忍は場面を付けない（向かえる先の有無が分からない）
+			kansoku.kireta = if shindan.bamen then true elseif shindan.decision.kind == "Kyoten" then false else nil
+			kansoku.bamen = shindan.bamen
+			kansoku.kouho = shindan.kouho
+			kansoku.torikaeshi = shindan.torikaeshi
+			kansoku.saki = shindan.decision.kyoten
+		end
+	end
+	local jonin = JoninService.get(joninId)
+	if ledButai then
+		kansoku.position = ledButai.position
+		kansoku.idochu = ledButai.mokutekichi ~= nil and ButaiService.aiteOf(ledButai.id) == nil
+	elseif jonin then
+		kansoku.position = jonin.position
+		kansoku.idochu = JoninService.kikanKyotenOf(joninId) ~= nil
+	end
+	local bamen, fukkyu, ido = record.bamen, record.fukkyuKaisu, record.idoAt
+	Gundan.keiroKansoku(current, gundan.id, now, kansoku)
+	if record.bamen ~= bamen then
+		log(
+			`軍団 {gundan.id} は向かえる再編先が無く待つ（{record.bamen}・{record.riyu or "?"}、{if record.butai
+				then "残った部隊あり"
+				else "上忍だけ"}）`
+		)
+	end
+	if record.fukkyuKaisu ~= fukkyu then
+		log(`軍団 {gundan.id} の向かえる再編先が戻った（{record.fukkyuSaki or "?"}）`)
+	end
+	if record.idoAt ~= ido then
+		log(`軍団 {gundan.id} が再編先 {record.saki or "?"} へ動き出した`)
+	end
+end
+
 -- 拠点 ID から引く、今の持ち主の軍
 local function ownersOf(): { [string]: Gun.Gun }
 	local owners = {}
@@ -734,6 +782,7 @@ local function step()
 		local gundan = current.gundan[id]
 		if gundan.kind == "Jonin" then
 			stepJonin(current, gundan, now)
+			observeKeiro(current, gundan, now)
 		end
 	end
 	Gundan.kirokuStep(current, ownersOf(), now, hojuMachiOf(now))
@@ -819,6 +868,55 @@ local function describe(): { [string]: any }
 			saiki = record.saiki,
 		})
 	end
+	-- 経路なしの待ち（時刻は出撃からの秒数、区切りの間の秒数は小数1桁）
+	local keiro = {}
+	for _, record in kiroku.keiro do
+		local jikan = Gundan.keiroJikanOf(record)
+		local rireki = {}
+		for _, item in record.rireki do
+			table.insert(rireki, { jikoku = jikoku(item.at), bamen = item.bamen })
+		end
+		table.insert(keiro, {
+			gundan = record.gundan,
+			jotai = record.jotai,
+			chudan = record.chudan,
+			chudanJikoku = jikoku(record.chudanAt),
+			butai = record.butai,
+			riyu = record.riyu,
+			bamen = record.bamen,
+			kouho = record.kouho,
+			torikaeshi = record.torikaeshi,
+			rireki = rireki,
+			kireta = jikoku(record.kiretaAt),
+			fukkyu = jikoku(record.fukkyuAt),
+			fukkyuSaki = record.fukkyuSaki,
+			fukkyuKaisu = record.fukkyuKaisu,
+			handan = jikoku(record.handanAt),
+			saki = record.saki,
+			sentaku = record.sentaku,
+			ido = jikoku(record.idoAt),
+			tochaku = jikoku(record.tochakuAt),
+			saihen = jikoku(record.saihenAt),
+			owari = record.owari,
+			owariJikoku = jikoku(record.owariAt),
+			byo = {
+				machi = byosu(jikan.machi),
+				handan = byosu(jikan.handan),
+				ido = byosu(jikan.ido),
+				tochaku = byosu(jikan.tochaku),
+				saihen = byosu(jikan.saihen),
+				zentai = byosu(jikan.zentai),
+			},
+			kosenByo = round(record.kosenByo),
+			kosenKaisu = record.kosenKaisu,
+			butaiUshinai = jikoku(record.butaiUshinaiAt),
+			ofuku = record.ofuku,
+			saisetsudan = record.saisetsudan,
+			kaikeiMae = record.kaikeiMae,
+			kaikeiAto = record.kaikeiAto,
+			mondai = record.mondai,
+		})
+	end
 	local sonmo = {}
 	local shoki = {}
 	for _, gun in Gun.list do
@@ -876,6 +974,8 @@ local function describe(): { [string]: any }
 			fuseigo = table.clone(current.kiroku.fuseigo),
 			fuhatsu = current.kiroku.fuhatsu,
 			saki = saki,
+			keiro = keiro,
+			keiroMatome = Gundan.keiroMatome(current),
 		},
 		kensa = Gundan.kensa(current, actual),
 		mondai = table.clone(mondai),
@@ -894,7 +994,16 @@ local function registerDebugCommands()
 			.. "再編中断の回数 chudanKaisu・再編先の危険が続いている秒数 kiken、記録 kiroku（陥落ごとにまとめて減った量 kanraku、"
 			.. "陥落した拠点で守備を作れなかった秒数 shubiFuka、所属不整合 fuseigo、伏兵の不発の回数 fuhatsu、選んだ再編先 saki"
 			.. "（軍団 gundan・拠点 kyoten・選んだ sentaku・着いた tochaku・諦めた chudanJikoku の出撃からの秒数と、諦めた理由 chudan・"
-			.. "再起の先か saiki））、戦場との照合の問題 kensa、douki の問題 mondai",
+			.. "再起の先か saiki）、経路なしの待ち keiro（向かえる再編先が無く待つ帰還不能と再編中断ごとに、待ちに入った時の状態 jotai・"
+			.. "再編中断の理由 chudan と中断した時刻 chudanJikoku・残った部隊ありか butai・待つ理由 riyu、最初に見た場面 bamen"
+			.. "（Tsukodome 通れない道・Seiatsu 相手の制圧・"
+			.. "Kiken 候補が全部危険・Fukugo・Nashi）・候補を外した理由 kouho・取り返せば向かえる相手の拠点 torikaeshi・場面の移り rireki、"
+			.. "待ちに入った kireta・向かえる先が戻った fukkyu（先 fukkyuSaki・回数 fukkyuKaisu）・次の判断で選んだ handan（先 saki・"
+			.. "回数 sentaku）・動き出した ido・着いた tochaku・再編を再開した saihen・終わった owariJikoku の出撃からの秒数と終わり方 owari"
+			.. "（Saikai・Kenzai・Bobi・Gekiha・Uchikiri）、区切りの間の秒数 byo（machi・handan・ido・tochaku・saihen・zentai）、"
+			.. "待つ間の交戦 kosenByo・kosenKaisu、率いる部隊を失った butaiUshinai、往復 ofuku、選んだ後にまた切れた saisetsudan、"
+			.. "会計 kaikeiMae・kaikeiAto（genzaihei・yobihei・sonmo）と問題 mondai）と、場面と残った部隊ありかで数えた keiroMatome）、"
+			.. "戦場との照合の問題 kensa、douki の問題 mondai",
 		function()
 			return HttpService:JSONEncode(describe())
 		end
@@ -951,6 +1060,11 @@ end
 function GundanService.start()
 	StageService.started:Connect(onStarted)
 	StageService.finished:Connect(function()
+		-- 決着で、終わっていない経路なしの待ちを打ち切る（再開の成功に数えない）
+		local current = state
+		if current then
+			Gundan.keiroUchikiri(current, os.clock())
+		end
 		uninstall()
 		unpublish()
 	end)

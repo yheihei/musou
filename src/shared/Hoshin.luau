@@ -50,6 +50,9 @@
 --   理由を付けてその場で待つ（たどれる拠点がすべて危険なら Kiken、たどれなければ KeiroNashi）。
 --   首領と、挑発などで目的地を差し替えられた上忍は判断しない
 -- - 選んだ行き先は、使えなくなるまで変えない（previous。同じ拠点の間を行き来しない）
+-- - 向かえる合流先が無い（その場で待つ）ときの場面を、物理的に通れない道・相手の制圧・候補が全部危険に分け、候補ごとに
+--   外した理由を求める（keiroShindan。#181 の経路なしの記録。判断は decideJonin のまま。通れないつながり・相手の拠点・
+--   危険な拠点を通れるものとして扱い直したら使える候補ができるかで決める）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -208,6 +211,24 @@ export type JoninDecision = {
 	riyu: JoninRiyu?,
 }
 
+-- 部隊を失った上忍の合流先の候補を外した理由（keiroShindan。#181 の経路なしの記録）。孤立・通れないつながりの先・
+-- 相手の拠点の先・危険な自分の軍の拠点の先・どれか1つでは足りない・危険
+export type KouhoRiyu = "Koritsu" | "Tsukodome" | "Seiatsu" | "KikenKeiyu" | "Fukugo" | "Kiken"
+
+-- 向かえる合流先が無いときの場面（keiroShindan）。物理的に通れない道・相手の制圧で届かない・候補が全部危険と、
+-- 通れない道と制圧の両方・どれを戻しても候補が無い
+export type Bamen = "Tsukodome" | "Seiatsu" | "Kiken" | "Fukugo" | "Nashi"
+
+-- 経路なしの診断。decision は decideJonin と同じ判断、bamen は向かえる先が無いときの場面（向かえれば nil）、
+-- kouho は自分の軍の拠点 ID から引く候補を外した理由（使える候補は入れない）、torikaeshi は場面が制圧のとき、
+-- 取り返せば合流先に使える拠点ができる相手の拠点（一覧の順）
+export type KeiroShindan = {
+	decision: JoninDecision,
+	bamen: Bamen?,
+	kouho: { [string]: KouhoRiyu },
+	torikaeshi: { string },
+}
+
 local Hoshin = {}
 
 -- 理由の一覧（窓口と表示の確かめに使う）
@@ -231,6 +252,8 @@ Hoshin.riyuList = {
 	"Erabinaoshi",
 } :: { Riyu }
 Hoshin.joninRiyuList = { "Gouryu", "Bobi", "KeiroNashi", "Kiken", "Chohatsu", "Teishi" } :: { JoninRiyu }
+Hoshin.kouhoRiyuList = { "Koritsu", "Tsukodome", "Seiatsu", "KikenKeiyu", "Fukugo", "Kiken" } :: { KouhoRiyu }
+Hoshin.bamenList = { "Tsukodome", "Seiatsu", "Kiken", "Fukugo", "Nashi" } :: { Bamen }
 
 -- 目的地の差し替え（HoshinService の override）を外した部隊の、次の判断までの理由（#181）。hoshin は方針で動く部隊か、
 -- enabled は方針の判断が動いているか。方針で動く部隊は、判断が動いていれば選び直し（Erabinaoshi）、止めていれば停止（Teishi。
@@ -931,22 +954,35 @@ function Hoshin.canRidatsu(position: Point, nextPoint: Point, aite: Point, aiteI
 	return forwardX * aiteX + forwardZ * aiteZ <= 0
 end
 
--- 部隊を失った上忍が向かう拠点か、その場で待つ理由を決める。首領と、目的地を差し替えられた上忍（挑発）は判断しない
--- （首領は理由なしの Stay、差し替えは Chohatsu の Stay を返す）
-function Hoshin.decideJonin(
+-- 部隊を失った上忍から見た戦場（decideJonin と keiroShindan が使う）。たどれる拠点の道のり、本陣へつながった拠点、
+-- 本陣からの道のり、拠点の安全と、合流先に使えるか（本陣へつながった、相手の拠点と危険な拠点を通らずにたどれる自分の軍の拠点か）
+type JoninSekai = {
+	walker: Butai,
+	reach: { [string]: Reach },
+	connected: { [string]: boolean },
+	fromHonjin: { [string]: Reach },
+	honjin: string?,
+	safe: (id: string) -> boolean,
+	usable: (id: string?) -> boolean,
+}
+
+-- 経路なしの診断（keiroShindan）で、通れるものとして扱い直すもの。tsukodome は通れないつながり（落石・窓口）、
+-- seiatsu は相手の軍の拠点のうち、通り抜けられる自分の軍の拠点として扱う拠点 ID（相手の本陣は入れない）、
+-- kikenKeiyu は危険な自分の軍の拠点を通り抜けられるものとして扱うか。合流先の候補（自分の軍の拠点）と安全は変えない
+type Modoshi = {
+	tsukodome: boolean?,
+	seiatsu: { [string]: boolean }?,
+	kikenKeiyu: boolean?,
+}
+
+local function joninSekaiOf(
 	jonin: Jonin,
 	kyotenList: { Kyoten },
 	tsunagariList: { Tsunagari },
 	tekiList: { Teki },
-	params: Params?
-): JoninDecision
-	local p = params or Config.Hoshin
-	if jonin.shuryo then
-		return { kind = "Stay", kyoten = nil, next = nil, riyu = nil }
-	end
-	if jonin.override then
-		return { kind = "Stay", kyoten = nil, next = nil, riyu = "Chohatsu" }
-	end
+	p: Params,
+	modoshi: Modoshi?
+): JoninSekai
 	local gun = jonin.gun
 	local opponent = Gun.opponentOf(gun)
 	local byId = indexById(kyotenList)
@@ -966,15 +1002,33 @@ function Hoshin.decideJonin(
 		end
 		return true
 	end
-	-- 歩いて通る拠点。危険な自分の軍の拠点は、入れるが通り抜けない（相手の軍の拠点と同じに扱う。中にいる拠点からは出られる）
+	local tsunagari = tsunagariList
+	if modoshi and modoshi.tsukodome then
+		tsunagari = {}
+		for _, item in tsunagariList do
+			table.insert(tsunagari, { kyotenA = item.kyotenA, kyotenB = item.kyotenB, length = item.length })
+		end
+	end
+	local seiatsu = if modoshi then modoshi.seiatsu else nil
+	local kikenKeiyu = modoshi ~= nil and modoshi.kikenKeiyu == true
+	-- 歩いて通る拠点。危険な自分の軍の拠点は、入れるが通り抜けない（相手の軍の拠点と同じに扱う。中にいる拠点からは出られる）。
+	-- 本陣へのつながりと本陣からの道のりは、危険でも自分の軍の拠点を通って測る
 	local walkList: { Kyoten } = {}
+	local ownList: { Kyoten } = {}
 	for _, item in kyotenList do
-		if item.gun == gun and not safe(item.id) then
+		if item.gun ~= gun and seiatsu ~= nil and seiatsu[item.id] == true and not item.honjin then
+			local copy = table.clone(item)
+			copy.gun = gun
+			table.insert(walkList, copy)
+			table.insert(ownList, copy)
+		elseif item.gun == gun and not kikenKeiyu and not safe(item.id) then
 			local copy = table.clone(item)
 			copy.gun = nil
 			table.insert(walkList, copy)
+			table.insert(ownList, item)
 		else
 			table.insert(walkList, item)
+			table.insert(ownList, item)
 		end
 	end
 	local walker: Butai = {
@@ -987,16 +1041,45 @@ function Hoshin.decideJonin(
 		mokutekiKyoten = jonin.mokutekiKyoten,
 		atKyoten = jonin.atKyoten,
 	}
-	local reach = reachOf(walker, walkList, tsunagariList)
-	local connected = Hoshin.honjinConnected(kyotenList, tsunagariList, gun) or {}
+	local reach = reachOf(walker, walkList, tsunagari)
+	local connected = Hoshin.honjinConnected(ownList, tsunagari, gun) or {}
 	local honjin = honjinOf(kyotenList, gun)
-	local fromHonjin = if honjin then Hoshin.reach(kyotenList, tsunagariList, gun, honjin) else {}
-
-	-- 本陣へつながった、相手の拠点と危険な拠点を通らずにたどれる自分の軍の拠点か
+	local fromHonjin = if honjin then Hoshin.reach(ownList, tsunagari, gun, honjin) else {}
+	-- 合流先に使えるか。候補は今の自分の軍の拠点だけ（通り抜けられるものとして扱い直した相手の拠点は候補にしない）
 	local function usable(id: string?): boolean
 		local item = if id then byId[id] else nil
 		return item ~= nil and item.gun == gun and connected[item.id] == true and reach[item.id] ~= nil
 	end
+	return {
+		walker = walker,
+		reach = reach,
+		connected = connected,
+		fromHonjin = fromHonjin,
+		honjin = honjin,
+		safe = safe,
+		usable = usable,
+	}
+end
+
+-- 部隊を失った上忍が向かう拠点か、その場で待つ理由を決める。首領と、目的地を差し替えられた上忍（挑発）は判断しない
+-- （首領は理由なしの Stay、差し替えは Chohatsu の Stay を返す）
+function Hoshin.decideJonin(
+	jonin: Jonin,
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari },
+	tekiList: { Teki },
+	params: Params?
+): JoninDecision
+	local p = params or Config.Hoshin
+	if jonin.shuryo then
+		return { kind = "Stay", kyoten = nil, next = nil, riyu = nil }
+	end
+	if jonin.override then
+		return { kind = "Stay", kyoten = nil, next = nil, riyu = "Chohatsu" }
+	end
+	local sekai = joninSekaiOf(jonin, kyotenList, tsunagariList, tekiList, p, nil)
+	local reach, fromHonjin, honjin = sekai.reach, sekai.fromHonjin, sekai.honjin
+	local safe, usable = sekai.safe, sekai.usable
 	local function towardKyoten(target: string): JoninDecision
 		local entry = reach[target]
 		local hop = if entry then entry.next else target
@@ -1006,7 +1089,7 @@ function Hoshin.decideJonin(
 	-- 前に選んだ拠点は、使えるうちは変えない（着いていれば危険になってもとどまって防備する）
 	local previous = jonin.previous
 	local kept = if previous and previous.kind == "Kyoten" then previous.kyoten else nil
-	if kept and usable(kept) and (isArrived(walker, kept) or safe(kept)) then
+	if kept and usable(kept) and (isArrived(sekai.walker, kept) or safe(kept)) then
 		return towardKyoten(kept)
 	end
 
@@ -1037,6 +1120,115 @@ function Hoshin.decideJonin(
 		end
 	end
 	return { kind = "Stay", kyoten = nil, next = nil, riyu = "KeiroNashi" }
+end
+
+-- 軍 gun から見た相手の拠点（相手の本陣は除く。通り抜けられるものとして扱い直す候補）の ID の集まり
+local function aiteKyotenOf(kyotenList: { Kyoten }, gun: Gun.Gun): { [string]: boolean }
+	local result: { [string]: boolean } = {}
+	for _, item in kyotenList do
+		if item.gun ~= gun and not item.honjin then
+			result[item.id] = true
+		end
+	end
+	return result
+end
+
+-- 合流先に使える自分の軍の拠点が1つでもあるか（安全は問わない）
+local function anyUsable(kyotenList: { Kyoten }, gun: Gun.Gun, sekai: JoninSekai): boolean
+	for _, item in kyotenList do
+		if item.gun == gun and sekai.usable(item.id) then
+			return true
+		end
+	end
+	return false
+end
+
+-- 部隊を失った上忍（と、再編中断で合流先と同じ選び方で向かわせる部隊。#181）の、向かえる合流先が無いときの場面と、
+-- 合流先の候補を外した理由を求める（#181 の経路なしの記録。判断は decideJonin のまま変えない）。
+-- 候補（自分の軍の拠点。本陣も）を外した理由（kouho。使える候補は入れない）は、decideJonin が見る順に
+-- - Koritsu 本陣へつながっていない（孤立）
+-- - たどれない。通れないつながりを戻せばたどれる（Tsukodome）、危険な自分の軍の拠点を通り抜けられればたどれる
+--   （KikenKeiyu）、相手の拠点を通り抜けられればたどれる（Seiatsu）のうち、戻したときの道のりが一番短いもの。
+--   どれか1つでは足りなければ Fukugo
+-- - Kiken 危険（攻める軍が範囲の中にいるか、AnzenDistance の中に相手の部隊がいる）
+-- 判断が拠点へ向かうなら場面は nil。待つなら（decideJonin の Kiken・KeiroNashi）、場面（bamen）は
+-- - Kiken 候補が全部危険（たどれる候補はあるが、どれも危険。decideJonin の Kiken）
+-- - Tsukodome 物理的に通れない道（通れないつながりを戻せば、合流先に使える拠点がある）
+-- - Seiatsu 相手の制圧で安全な合流先へ届かない（相手の拠点を通り抜けられれば、使える拠点がある）。取り返せば使える拠点が
+--   できる相手の拠点を torikaeshi に一覧の順で入れる
+-- - Fukugo 通れないつながりと相手の拠点の両方を戻せば使える拠点がある、Nashi どれを戻しても無い（本陣が一覧に無いなど）
+-- の順に決める（Kiken を先に見る）。首領と挑発で差し替えられた上忍は場面を付けない
+function Hoshin.keiroShindan(
+	jonin: Jonin,
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari },
+	tekiList: { Teki },
+	params: Params?
+): KeiroShindan
+	local p = params or Config.Hoshin
+	local decision = Hoshin.decideJonin(jonin, kyotenList, tsunagariList, tekiList, p)
+	local result: KeiroShindan = { decision = decision, bamen = nil, kouho = {}, torikaeshi = {} }
+	if jonin.shuryo or jonin.override then
+		return result
+	end
+	local gun = jonin.gun
+	local aite = aiteKyotenOf(kyotenList, gun)
+	local function sekaiOf(modoshi: Modoshi?): JoninSekai
+		return joninSekaiOf(jonin, kyotenList, tsunagariList, tekiList, p, modoshi)
+	end
+	local sekai = sekaiOf(nil)
+	local tsukodome = sekaiOf({ tsukodome = true })
+	local seiatsu = sekaiOf({ seiatsu = aite })
+	-- たどれない候補は、1つだけ戻したときの道のりが一番短いものを理由にする（同じなら通れない道・危険な拠点・相手の拠点の順）
+	local modoshiList: { { riyu: KouhoRiyu, sekai: JoninSekai } } = {
+		{ riyu = "Tsukodome", sekai = tsukodome },
+		{ riyu = "KikenKeiyu", sekai = sekaiOf({ kikenKeiyu = true }) },
+		{ riyu = "Seiatsu", sekai = seiatsu },
+	}
+	for _, item in kyotenList do
+		if item.gun ~= gun then
+			continue
+		end
+		local id = item.id
+		local riyu: KouhoRiyu? = nil
+		if not sekai.connected[id] then
+			riyu = "Koritsu"
+		elseif sekai.reach[id] == nil then
+			riyu = "Fukugo"
+			local shortest = math.huge
+			for _, modoshi in modoshiList do
+				local entry = modoshi.sekai.reach[id]
+				if entry and entry.distance < shortest then
+					riyu = modoshi.riyu
+					shortest = entry.distance
+				end
+			end
+		elseif not sekai.safe(id) then
+			riyu = "Kiken"
+		end
+		result.kouho[id] = riyu
+	end
+	if decision.kind == "Kyoten" then
+		return result
+	end
+	-- 危険な拠点の先にしか候補が無いときは、手前の危険な拠点が使える候補になるので、判断は Kiken（候補が全部危険）になる
+	if decision.riyu == "Kiken" then
+		result.bamen = "Kiken"
+	elseif anyUsable(kyotenList, gun, tsukodome) then
+		result.bamen = "Tsukodome"
+	elseif anyUsable(kyotenList, gun, seiatsu) then
+		result.bamen = "Seiatsu"
+		for _, item in kyotenList do
+			if aite[item.id] and anyUsable(kyotenList, gun, sekaiOf({ seiatsu = { [item.id] = true } })) then
+				table.insert(result.torikaeshi, item.id)
+			end
+		end
+	elseif anyUsable(kyotenList, gun, sekaiOf({ tsukodome = true, seiatsu = aite })) then
+		result.bamen = "Fukugo"
+	else
+		result.bamen = "Nashi"
+	end
+	return result
 end
 
 -- 範囲の目印から見た位置（localX・localZ）を、大きさ sizeX・sizeZ の範囲の中へ寄せる。中ならそのまま

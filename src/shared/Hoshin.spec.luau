@@ -1478,3 +1478,177 @@ test(
 		end
 	end
 )
+
+-- 経路なしの診断（#181 の PM判断 10/21 朝。向かえる合流先が無いときの場面と、候補を外した理由）
+
+test(
+	"経路なしの診断: 物理的に通れない道（門前と本陣の間を塞いだ）。候補は孤立と通れない道の先で、塞ぎを戻すと門前を選び直す",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		block(tsunagariList, "IgaHonjin", "Monzen", "Mikatagun")
+		local jonin = joninIn(kyotenList, "Mikatagun", "Monzen")
+		local shindan = Hoshin.keiroShindan(jonin, kyotenList, tsunagariList, {}, PARAMS)
+		expect(shindan.decision).toEqual(Hoshin.decideJonin(jonin, kyotenList, tsunagariList, {}, PARAMS))
+		expect(shindan.decision).toEqual({ kind = "Stay", kyoten = nil, next = nil, riyu = "KeiroNashi" })
+		expect(shindan.bamen).toBe("Tsukodome")
+		expect(shindan.kouho).toEqual({
+			Monzen = "Koritsu",
+			Chikurin = "Koritsu",
+			Kawabe = "Koritsu",
+			IgaHonjin = "Tsukodome",
+		})
+		expect(shindan.torikaeshi).toEqual({})
+		-- 塞ぎを戻した次の判断で、今いる門前を選び直す（向かえる先があるので場面は無い）
+		for _, tsunagari in tsunagariList do
+			tsunagari.blocked = nil
+		end
+		jonin.previous = shindan.decision
+		local reopened = Hoshin.keiroShindan(jonin, kyotenList, tsunagariList, {}, PARAMS)
+		expect(reopened.decision).toEqual({ kind = "Kyoten", kyoten = "Monzen", next = nil, riyu = "Bobi" })
+		expect(reopened.bamen).toBe(nil)
+		expect(reopened.kouho).toEqual({})
+	end
+)
+
+test(
+	"経路なしの診断: 相手の制圧で届かない（門前を奪われた川辺）。取り返す拠点は門前で、取り返すと門前へ歩いて合流する",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Monzen", "Tekigun")
+		local jonin = joninIn(kyotenList, "Mikatagun", "Kawabe")
+		local shindan = Hoshin.keiroShindan(jonin, kyotenList, tsunagariList, {}, PARAMS)
+		expect(shindan.decision.riyu).toBe("KeiroNashi")
+		expect(shindan.bamen).toBe("Seiatsu")
+		expect(shindan.kouho).toEqual({ Chikurin = "Koritsu", Kawabe = "Koritsu", IgaHonjin = "Seiatsu" })
+		-- 峠のふもとなどを取り返しても、門前が相手の拠点のままでは本陣へつながらない
+		expect(shindan.torikaeshi).toEqual({ "Monzen" })
+		setGun(kyotenList, "Monzen", "Mikatagun")
+		jonin.previous = shindan.decision
+		local reopened = Hoshin.keiroShindan(jonin, kyotenList, tsunagariList, {}, PARAMS)
+		expect(reopened.decision).toEqual({ kind = "Kyoten", kyoten = "Monzen", next = "Monzen", riyu = "Gouryu" })
+		expect(reopened.bamen).toBe(nil)
+	end
+)
+
+test(
+	"経路なしの診断: 候補が全部危険。危険な門前の先の竹林と本陣は「危険な拠点の先」で、危険が去ると門前を選び直す",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		local tekiList: { Hoshin.Teki } = {
+			{ id = "Teki1", gun = "Tekigun", position = { x = 0, z = 250 } },
+		}
+		find(kyotenList, "Kawabe").kogeki = true
+		local jonin = joninIn(kyotenList, "Mikatagun", "Kawabe")
+		local shindan = Hoshin.keiroShindan(jonin, kyotenList, tsunagariList, tekiList, PARAMS)
+		expect(shindan.decision).toEqual({ kind = "Stay", kyoten = nil, next = nil, riyu = "Kiken" })
+		expect(shindan.bamen).toBe("Kiken")
+		-- 竹林は峠のふもと（相手の拠点）を通っても行けるが、門前を通る道のほうが短い
+		expect(shindan.kouho).toEqual({
+			Monzen = "Kiken",
+			Kawabe = "Kiken",
+			Chikurin = "KikenKeiyu",
+			IgaHonjin = "KikenKeiyu",
+		})
+		find(kyotenList, "Kawabe").kogeki = false
+		jonin.previous = shindan.decision
+		local reopened = Hoshin.keiroShindan(jonin, kyotenList, tsunagariList, {}, PARAMS)
+		expect(reopened.decision.kyoten).toBe("Monzen")
+		expect(reopened.bamen).toBe(nil)
+	end
+)
+
+test(
+	"経路なしの診断: 通れない道と相手の拠点の両方を戻さないと向かえなければ Fukugo、本陣が無ければ Nashi",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 崖下（相手の拠点）にいる味方軍の上忍。竹林も奪われ、竹林から門前・峠のふもとへの道が塞がれた
+		setGun(kyotenList, "Chikurin", "Tekigun")
+		block(tsunagariList, "Chikurin", "Monzen", "Mikatagun")
+		block(tsunagariList, "Chikurin", "Fumoto", "Mikatagun")
+		local jonin = joninIn(kyotenList, "Mikatagun", "Gakeshita")
+		local shindan = Hoshin.keiroShindan(jonin, kyotenList, tsunagariList, {}, PARAMS)
+		expect(shindan.decision.riyu).toBe("KeiroNashi")
+		expect(shindan.bamen).toBe("Fukugo")
+		expect(shindan.kouho).toEqual({ Monzen = "Fukugo", Kawabe = "Fukugo", IgaHonjin = "Fukugo" })
+		-- 本陣が一覧に無い（孤立を判断できない）
+		local noHonjin = {}
+		for _, item in kyotenList do
+			if item.id ~= "IgaHonjin" then
+				table.insert(noHonjin, item)
+			end
+		end
+		local nashi = Hoshin.keiroShindan(joninIn(noHonjin, "Mikatagun", "Kawabe"), noHonjin, {}, {}, PARAMS)
+		expect(nashi.decision.riyu).toBe("KeiroNashi")
+		expect(nashi.bamen).toBe("Nashi")
+	end
+)
+
+test(
+	"経路なしの診断: 向かえる先があれば場面は無く、判断は decideJonin と同じ。挑発と首領には場面も理由も付けない",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		local tekiList: { Hoshin.Teki } = {
+			{ id = "Teki1", gun = "Tekigun", position = { x = 0, z = 250 } },
+		}
+		for _, at in { "Kawabe", "Monzen", "Fumoto", "Chikurin" } do
+			local jonin = joninIn(kyotenList, "Mikatagun", at)
+			local shindan = Hoshin.keiroShindan(jonin, kyotenList, tsunagariList, tekiList, PARAMS)
+			expect(shindan.decision).toEqual(Hoshin.decideJonin(jonin, kyotenList, tsunagariList, tekiList, PARAMS))
+			expect(shindan.decision.kind).toBe("Kyoten")
+			expect(shindan.bamen).toBe(nil)
+		end
+		local lured = joninIn(kyotenList, "Mikatagun", "Kawabe")
+		lured.override = true
+		find(kyotenList, "Kawabe").kogeki = true
+		local chohatsu = Hoshin.keiroShindan(lured, kyotenList, tsunagariList, tekiList, PARAMS)
+		expect(chohatsu.decision.riyu).toBe("Chohatsu")
+		expect(chohatsu.bamen).toBe(nil)
+		expect(chohatsu.kouho).toEqual({})
+		local shuryo = joninIn(kyotenList, "Mikatagun", "IgaHonjin")
+		shuryo.shuryo = true
+		expect(Hoshin.keiroShindan(shuryo, kyotenList, tsunagariList, {}, PARAMS).bamen).toBe(nil)
+	end
+)
+
+test(
+	"経路なしの診断: 部隊（再編中断で合流先と同じ選び方で向かう部隊）が道の途中で前を塞がれたら、最後にいた拠点から測る",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 敵軍の部隊が崖下から風魔の本陣へ向かう途中。風魔の本陣と崖下の間を塞ぐと、崖下へ戻れても崖下は孤立する
+		local walker: Hoshin.Jonin = {
+			id = "Teki2",
+			gun = "Tekigun",
+			position = { x = -140, z = -435 },
+			kyoten = "Gakeshita",
+			mokutekiKyoten = "FumaHonjin",
+			atKyoten = false,
+		}
+		block(tsunagariList, "Gakeshita", "FumaHonjin", "Tekigun")
+		local shindan = Hoshin.keiroShindan(walker, kyotenList, tsunagariList, {}, PARAMS)
+		expect(shindan.decision.riyu).toBe("KeiroNashi")
+		expect(shindan.bamen).toBe("Tsukodome")
+		expect(shindan.kouho).toEqual({
+			Gakeshita = "Koritsu",
+			Fumoto = "Tsukodome",
+			Kawakami = "Tsukodome",
+			FumaHonjin = "Tsukodome",
+		})
+		for _, tsunagari in tsunagariList do
+			tsunagari.blocked = nil
+		end
+		walker.previous = shindan.decision
+		local reopened = Hoshin.keiroShindan(walker, kyotenList, tsunagariList, {}, PARAMS)
+		expect(reopened.decision.kind).toBe("Kyoten")
+		expect(reopened.bamen).toBe(nil)
+	end
+)
+
+test("診断の場面と候補の理由の一覧は重ならない", function()
+	for _, list in { Hoshin.bamenList, Hoshin.kouhoRiyuList } do
+		local seen: { [string]: boolean } = {}
+		for _, item in list :: { string } do
+			expect(seen[item]).toBe(nil)
+			seen[item] = true
+		end
+	end
+end)
