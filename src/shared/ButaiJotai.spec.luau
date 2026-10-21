@@ -378,9 +378,11 @@ test("部隊を失った上忍の詳細は、印と名前・動き・部隊な�
 end)
 
 local BattleStatus = require("./BattleStatus")
+local HudKankaku = require("./HudKankaku")
 
--- 詳細の行の幅（MinimapController の SHOSAI_WIDTH 200 から左右の余白 6 を引いた幅）と札の幅（FUDA_WIDTH 64 から余裕 4）
-local SHOSAI_ROW_WIDTH = 188
+-- 詳細の行の幅（MinimapController の SHOSAI_WIDTH 200 から、左右の余白 HudKankaku.SemaiWakuYoko を引いた幅）と
+-- 札の幅（FUDA_WIDTH 64 から余裕 4）
+local SHOSAI_ROW_WIDTH = 200 - HudKankaku.SemaiWakuYoko * 2
 local FUDA_TEXT_WIDTH = 60
 local SHOSAI_TEXT_SIZE = 14
 
@@ -705,6 +707,30 @@ test("予備兵を添えた兵数の行は、4桁の予備兵でも詳細の幅�
 		end
 	end
 end)
+
+test(
+	"交戦の相手と迎え撃つ相手を書く2行目は、どのキャラクターが率いる部隊の名前でも、左右の余白を広げた詳細の幅に入る",
+	function()
+		local Characters = require("./Characters")
+		for _, character in Characters.definitions do
+			local aite = ButaiJotai.nameOf("Teki1", character.displayName, false, nil)
+			for _, text in
+				{
+					ButaiJotai.shosaiOf(
+						input({ jotai = "Kosen", aite = aite, aiteHeisu = 25, heisu = 22, kijun = 30 })
+					).jotai,
+					ButaiJotai.shosaiOf(input({ jotai = "Shingun", ikisaki = aite, geigeki = true })).jotai,
+				}
+			do
+				local line = text or ""
+				expect(string.find(line, aite, 1, true) ~= nil).toBe(true)
+				if BattleStatus.textWidth(line, SHOSAI_TEXT_SIZE) > SHOSAI_ROW_WIDTH then
+					error(`「{line}」が詳細の幅に入らない`)
+				end
+			end
+		end
+	end
+)
 
 test(
 	"再編中・再編中断の2行目と予備兵なしの兵数の行は、伊賀1・軍団の帳簿のどの拠点の名前でも詳細の幅に入る",

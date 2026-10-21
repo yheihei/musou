@@ -26,4 +26,9 @@ HudKankaku.Kumi = 8
 -- 項目のまとまりどうしの間（中央の列と両脇の欄、ゲージと数の欄）
 HudKankaku.Retsu = 12
 
+-- 幅の狭い枠（ミニマップの下の見ている対象の詳細。幅はミニマップと同じ 200）の内側の左右（#182 の HUD 監査の 16）。
+-- 枠と帯の WakuYoko では、名前の行に札（幅 64）を並べる間の名前の欄が足りないので、小さい札と同じ段階にする。
+-- 上下はこの決まりに入れない（詳細の高さを変えると TouchLayout.luau の置き場所が動くので、今の 6 のまま）
+HudKankaku.SemaiWakuYoko = 8
+
 return HudKankaku

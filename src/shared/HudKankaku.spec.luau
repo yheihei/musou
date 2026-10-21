@@ -56,3 +56,29 @@ test(
 		end
 	end
 )
+
+test(
+	"幅の狭い枠（ミニマップの詳細）の内側の左右は、4 の倍数の段階で小さい札以上・枠と帯より狭く、詳細の行はこの値で並べる",
+	function()
+		local value = HudKankaku.SemaiWakuYoko
+		if not table.find({ 4, 8, 12, 16 }, value) then
+			error(`SemaiWakuYoko が {value}（4・8・12・16 のどれでもない）`)
+		end
+		expect(HudKankaku.FudaYoko <= value).toBe(true)
+		expect(value < HudKankaku.WakuYoko).toBe(true)
+		local minimap = testkit.readFile("src/client/Controllers/MinimapController.luau") :: string
+		expect(minimap ~= nil).toBe(true)
+		for _, line in
+			{
+				"local SHOSAI_YOKO = HudKankaku.SemaiWakuYoko",
+				"Position = UDim2.fromOffset(SHOSAI_YOKO, shosaiRowTop(index))",
+				"Size = UDim2.new(1, -SHOSAI_YOKO * 2, 0, SHOSAI_ROW)",
+				"Position = UDim2.new(1, -SHOSAI_YOKO, 0, shosaiRowTop(1))",
+			}
+		do
+			if not string.find(minimap, line, 1, true) then
+				error(`MinimapController.luau に「{line}」が無い`)
+			end
+		end
+	end
+)
