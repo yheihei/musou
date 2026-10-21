@@ -25,6 +25,11 @@
 
 ## 欄とボタン
 
+#127 の `599dc17`（PM判断 2026-10-21 の敗北の後の導線）から、リーダーに出すボタンを勝敗で決める（`ResultMessage.buttonsOf`）。
+勝利は今までどおり「もう一度挑む」と「ロビーへ戻る」を左右に、敗北は「ロビーへ戻る」だけを帯の中央に出す。
+サーバーの Retry は選んだステージを残してロビーへ戻るだけ（#62）なので、敗北の画面で表示が約束する行動と行き先をそろえた。
+ボタンの文と大きさは変わらない（出典の行は README の「差分の追跡」）。
+
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `Result.Elapsed` | 経過時間の行 | 経過時間　{time} | Time  {time} | `{time}` 経過時間（分:秒、`ResultMessage.formatElapsed`） | `src/client/Controllers/ResultController.luau:424` | 訳案 |  |
@@ -33,8 +38,8 @@
 | `Result.Section.Jukurendo` | 欄の見出し | 秘計の熟練度 | Stratagem Mastery | なし | `src/client/Controllers/ResultController.luau:200` | 訳案 | 用語 秘計・熟練度 |
 | `Result.Section.NewlyLearned` | 欄の見出し | 新しく覚えた秘計 | Newly Learned Stratagems | なし | `src/client/Controllers/ResultController.luau:201` | 訳案 | 用語 秘計 |
 | `Result.Section.NewlyUnlocked` | 欄の見出し | 新しく開放したステージ | Newly Unlocked Stages | なし | `src/client/Controllers/ResultController.luau:202` | 訳案 |  |
-| `Result.Retry` | リーダーのボタン | もう一度挑む | Try Again | なし | `src/client/Controllers/ResultController.luau:217` | 訳案 | 200×52px・24px |
-| `Result.ReturnToLobby` | リーダーのボタン | ロビーへ戻る | Back to Lobby | なし | `src/client/Controllers/ResultController.luau:225` | 訳案 | 200×52px・24px、英語は約173px |
+| `Result.Retry` | リーダーのボタン（`599dc17` から勝利のリザルトだけ） | もう一度挑む | Try Again | なし | `src/client/Controllers/ResultController.luau:217` | 訳案 | 200×52px・24px |
+| `Result.ReturnToLobby` | リーダーのボタン（`599dc17` から、敗北のリザルトでは帯の中央に1つだけ） | ロビーへ戻る | Back to Lobby | なし | `src/client/Controllers/ResultController.luau:225` | 訳案 | 200×52px・24px、英語は約173px |
 | `Result.WaitingFor` | リーダー以外への待ちの文 | リーダーの {leader} が次の行動を選んでいます | Leader {leader} is choosing what to do next | `{leader}` リーダーの名前（`Player.Name`） | `src/shared/ResultMessage.luau:76` | 訳案 |  |
 | `Result.WaitingForNoName` | リーダー以外への待ちの文（名前が分からない） | リーダーが次の行動を選んでいます | The leader is choosing what to do next | なし | `src/shared/ResultMessage.luau:78` | 訳案 |  |
 

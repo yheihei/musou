@@ -10,6 +10,9 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 `b2ffe19` で `CONTEXT.md` に足した再編中断も、`57a983f` からミニマップの詳細の札と2行目に出るので、訳案として足した（Disrupted。PM判断で決めた訳ではない）。
 `35e5a2b`（#119）からミニマップの詳細の2行目に「守備（{拠点}）」が出るので、守備の行に、守っている様子の形の Garrisoning を足した（訳案。PM判断で決めた訳ではない）。
 どれも `CONTEXT.md` の _Avoid_ に当たる英語（Corps・Respawn など）を避けた。
+`54b5fc5`（#119）で戦場の上忍と首領の名前の頭に付くようになった軍と役目の表記（味方将・敵将・味方首領・敵首領）は、上忍の Jonin・首領の Commander に軍の Allied・Enemy を前に付けた訳案として足した（names.md の「戦場の上忍と首領の名前」）。
+`ed7399d`（#181）で画面に出るようになった一時退避（上忍の軍団の知らせと、ミニマップの詳細の札の退避中）は、Withdraw の形で訳案として足した。
+同じ commit から、上忍の再起は画面では本人の言葉の「再出撃」と書く（`CONTEXT.md` の再起）ので、画面の英語も再出撃の Respawn 系にした（下の再起の行。開発の訳案で、PM判断で決めた訳ではない）。
 PM判断（2026-10-21）で、兵力差を Troop Gap、予備兵を Reserve Troops（短い欄では Reserves）、兵力（再出撃の残り回数）を Respawns（総兵力を出す間の残りの表示は Respawns Left）にして、比べる起点にした。
 予備兵は Reserves 系、再出撃は Respawns 系の語に分け、PM判断（2026-10-18）で兵力に仮採用した Reserves は兵力には使わない（下の「兵の数と再出撃の数の読み分け」）。
 PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮採用した（ミニマップの札・名札の2行目・伊賀1・敗北確認の名前。README の「はみ出しの推定と対処案」）。
@@ -133,6 +136,7 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 | 首領 | `Shuryo` | Commander | commander | 仮採用（PM判断 2026-10-18） | Warlord | Leader はリーダーと重なる |
 | 上忍 | `Jonin` | Jonin | Jonin | 仮採用（PM判断 2026-10-18） | Officer | Officer は `CONTEXT.md` の Avoid にある、複数でも Jonin |
 | 下忍 | `Genin` | Genin | Genin | 仮採用（PM判断 2026-10-18） | Grunt | 今の画面には出ない、Soldier は Avoid にある |
+| 軍と役目の表記 | `Characters.GUN_HYOKI` | Allied Jonin・Enemy Jonin・Allied Commander・Enemy Commander | Allied Jonin・Enemy Commander など | 訳案 |  | 戦場の上忍と首領の名前の頭の味方将・敵将・味方首領・敵首領（names.md の `Senjo.Hyoki.*`。`54b5fc5`）、将は上忍の短い表記なので Jonin にした（General は首領の Commander と紛れる）、軍は名札の2行目と同じく Forces を省いた、英語は表記と番号の間に空白を入れる（Enemy Jonin 1）、Enemy Commander と Allied Commander Hayate は頭上の名札（160px）を超える見込み（names.md） |
 | 部隊 | `Butai` | Unit | unit | 訳案 |  | Squad は Avoid にある |
 | 兵数 | `Heisu` | Troops | troops | 仮採用（PM判断 2026-10-18） |  | 画面には数だけが出る（伏兵の札） |
 | 士気 | `Shiki` | Morale | morale | 訳案 |  |  |
@@ -147,7 +151,7 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 | 救援 | `Kyuen` | Relief | relief | 仮採用（PM判断 2026-10-18） | Rescue | 系統の見出しの「救援で上がる」に出る |
 | 救援数 | `Kyuensu` | Relief KOs | relief KOs | 仮採用（PM判断 2026-10-18） | Rescues | 救った人数ではなく救援中の撃破数（上の「救援数の意味」）、Rescues は救った人数に読める |
 | 兵力 | `Heiryoku` | Respawns（総兵力を出す間の「再出撃 残り」は Respawns Left） | respawns | 仮採用（PM判断 2026-10-21） | Respawns Left（総兵力の無い戦いにも） | パーティーが共有する再出撃の残り回数、戦況の中央（hud.md の `BattleStatus.Heiryoku`・`BattleStatus.Saishutsugeki`）とリザルトの理由（result.md の `Result.Reason.HeiryokuZero`）、PM判断（2026-10-18）で仮採用した Reserves は、PM判断（2026-10-21）で予備兵の語にしたので兵力には使わない、Respawns だけで使った回数と読まれるなら Respawns Left にそろえる、Lives は Avoid の残機・ライフに当たる、Reinforcements は予備兵の _Avoid_ の増援に当たる |
-| 再出撃 | `Saishutsugeki` | Respawn | respawn | 仮採用（PM判断 2026-10-18） | Redeploy | 出撃（ロビーから戦場へ出る）は Deploy、再出撃（倒れた後に戦場へ戻る）は Respawn で意味を分ける、画面に語が出るのは再出撃の保護の表示（`Hud.Hogo.Time`）と、総兵力を出す間の「再出撃 残り」（`BattleStatus.Saishutsugeki` の Respawns Left。PM判断 2026-10-21）、Redeploy は出撃の Deploy とそろう、リスポーンは Avoid（日本語の用語として） |
+| 再出撃 | `Saishutsugeki` | Respawn | respawn | 仮採用（PM判断 2026-10-18） | Redeploy | 出撃（ロビーから戦場へ出る）は Deploy、再出撃（倒れた後に戦場へ戻る）は Respawn で意味を分ける、画面に語が出るのは再出撃の保護の表示（`Hud.Hogo.Time`）と、総兵力を出す間の「再出撃 残り」（`BattleStatus.Saishutsugeki` の Respawns Left。PM判断 2026-10-21）、`ed7399d` から上忍の再起も画面では再出撃と書くので、上忍の軍団の知らせ（`GundanNotice.*` の respawned・can't respawn）とミニマップの詳細の2行目（`Minimap.Shosai.Jotai.Saishutsugeki*` の Awaiting respawn・Can't respawn）にも出る（下の再起の行）、Redeploy は出撃の Deploy とそろう、リスポーンは Avoid（日本語の用語として） |
 | 再出撃の保護 | `SaishutsugekiHogo` | Respawn Protection | Respawn Protection | 仮採用（PM判断 2026-10-18） | Respawn Shield | HUD の保護の表示（`Hud.Hogo.Time`。`5277aa6`）で使う、状態の名前なので文の中でも大文字 |
 | 軍団 | `Gundan` | Division | division | 訳案 |  | 軍（Forces）の中の兵の数を持つまとまりで、部隊（Unit）より大きい、`CONTEXT.md` の _Avoid_ の Corps は使わない、画面には試験用ステージの名前（names.md の `Stage.Iga1Gundan.Name`）だけに出る |
 | 予備兵 | `Yobihei` | Reserve Troops（短い欄では Reserves） | reserve troops | 仮採用（PM判断 2026-10-21） |  | ミニマップの詳細の兵数の行（hud.md の `Minimap.Shosai.Heisu.*Yobi`）は短い欄なので Reserves、秘計の失敗の理由（`HikeiNotice.Failure.NoYobihei`）は文なので reserve troops、前の訳案の Standby と短い案の Spare は会計の語として使わない（PM判断 2026-10-21）、兵力（再出撃の残り回数）は Respawns にして分けた、控え・増援・援軍（`CONTEXT.md` の _Avoid_）に当たる Reinforcements・Backup も採らない |
@@ -155,9 +159,10 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 | 兵力差 | `Sa` | Troop Gap | troop gap | 仮採用（PM判断 2026-10-21） |  | `2a0f0a5`（#182）から画面に出さない（前は戦況の中央の `BattleStatus.Sa`。hud.md から消し、窓口 `SetSoheiryoku` の返す文と確認用の Attribute だけに残る）、味方軍の総兵力 − 敵軍の総兵力で勝率ではないので Lead・Advantage は採らない、日本語の「兵力差」は、PM判断（2026-10-21）で `CONTEXT.md` に総兵力の差を画面で短く書く語として定義した（`2a0f0a5` で定義から「画面で」を外した。再出撃の残り回数の差には使わない。前は総兵力の _Avoid_ にあった）、10万以上の差は ~{N}k に符号を付ける（+~249k） |
 | 再編 | `Saihen` | Regroup（再編中は Regrouping） | regroup | 訳案 |  | ミニマップの詳細の札（hud.md の `Minimap.Shosai.Fuda.Gundan.Saihen`）、部隊を失った上忍の合流（Joining）とは別の語、再編成・補充・回復（`CONTEXT.md` の _Avoid_）に当たる Reinforce・Heal は採らない |
 | 再編中断 | `SaihenChudan` | Disrupted | disrupted | 訳案 |  | ミニマップの詳細の札（hud.md の `Minimap.Shosai.Fuda.Gundan.SaihenChudan`）と、中断の理由が分からないときの2行目の頭（`Minimap.Shosai.Jotai.ChudanTo`・`Minimap.Shosai.Jotai.ChudanMachi` の `{chudan}`）、再編（Regroup）を止めて味方の拠点を選び直している状態、停止中（`Minimap.Shosai.Taiki.Teishi`。`35e5a2b` から語だけの Halted、前は括弧の中の halted）と重なる Halted は採らない、帰還の Returning・撤退の Retreating（`CONTEXT.md` の _Avoid_）とは別の語にし、再編失敗に当たる Failed も採らない、札の 64px に入らない見込みで、短い案は Stalled（README の「はみ出しの推定と対処案」） |
-| 再起 | `Saiki` | Rally（再起待ちは Rallying） | rally | 訳案 |  | ミニマップの詳細の札（hud.md の `Minimap.Shosai.Fuda.Gundan.Saikimachi`）、再出撃の Respawn・復活の Revive は使わない（`CONTEXT.md` の _Avoid_） |
+| 再起 | `Saiki` | Rally（画面に出すときは再出撃の Respawn 系） | rally | 訳案 |  | `ed7399d`（#181 の PM判断 2026-10-21 20:14）から、画面では本人の言葉に合わせて再起を「再出撃」と書き、撃破されて待つ間を「一時退避」「再出撃待ち」と書く（`CONTEXT.md` の再起）ので、画面の英訳案も再出撃の Respawn 系にした（hud.md の `GundanNotice.*` の {name} respawned・{name} can't respawn と、`Minimap.Shosai.Jotai.Saishutsugeki*` の Awaiting respawn・Can't respawn）、ミニマップの詳細の札の「再起待ち」（Rallying）は `ed7399d` で「退避中」（`Minimap.Shosai.Fuda.Gundan.Saikimachi` の Withdrawn）に替わり、Rally は画面に出なくなった、`CONTEXT.md` の再起の _Avoid_ の再出撃は、`74abb4b` からプレイヤーのほうだけで画面の文を除く、復活の Revive は使わない（`CONTEXT.md` の _Avoid_）、プレイヤーの再出撃と同じ語にしてよいかは README の「決めること」 |
+| 一時退避 | `Taihi` | Withdraw（退避中は Withdrawn） | withdraw | 訳案 |  | 撃破された上忍が再起を待つ間（`ed7399d`）、上忍の軍団の知らせの見出し（hud.md の `GundanNotice.Taihi.Title` の {name} withdrew）とミニマップの詳細の札の退避中（`Minimap.Shosai.Fuda.Gundan.Saikimachi` の Withdrawn）、撤退（#102 の部隊の後退の Retreating と、軍団の退場の知らせの retreated）と退場（Out）とは別の語にした、札の 64px には約69px で入らない見込みで、短い案は Away（約38px） |
 | 帰還と帰還不能 | `Kikan`・`KikanFuno` | Returning と Cut off | returning・cut off | 訳案 |  | ミニマップの詳細の札（hud.md の `Minimap.Shosai.Fuda.Gundan.*`）、帰還は動きの理由（`Minimap.Shosai.Idou.Kikan`）と同じ訳、帰還不能は孤立（Isolated）と別の語 |
-| 退場 | `Taijo` | Out | out | 訳案 |  | ミニマップの詳細の札（hud.md の `Minimap.Shosai.Fuda.Gundan.Taijo`）、消滅・全滅（`CONTEXT.md` の _Avoid_）に当たる Eliminated・Destroyed は採らない |
+| 退場 | `Taijo` | Out | out | 訳案 |  | ミニマップの詳細の札（hud.md の `Minimap.Shosai.Fuda.Gundan.Taijo`）、消滅・全滅（`CONTEXT.md` の _Avoid_）に当たる Eliminated・Destroyed は採らない、上忍の軍団の知らせでは日本語が「{name}が撤退」「再出撃不可（兵が尽きた）」と書くので、{name} retreated・Can't respawn (out of troops) にした（hud.md の `GundanNotice.Tettai.*`。`ed7399d`） |
 
 ## 戦闘
 
@@ -167,7 +172,7 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 | チャージ攻撃 | `ChargeKogeki` | Charge Attack | charge attack | 訳案 |  | タッチのボタンは Charge |
 | ガード | `Guard` | Guard | guard | 訳案 |  |  |
 | 奥義 | `Ougi` | Ougi | Ougi | 仮採用（PM判断 2026-10-18） | Secret Art | Musou は Avoid にある、Secret Art は HUD の 40px（`b58efe7` の前は 48px）とタッチの 94px に収まらない、Ougi も HUD の 40px では約43px で超える見込み（hud.md の `Hud.OugiLabel`） |
-| 撃破・撃破数 | `Gekiha`・`Gekihasu` | KOs | KOs | 仮採用（PM判断 2026-10-18） | Defeats | 系統の見出しの「撃破で上がる」も KOs、KO数は Avoid（日本語の用語として）、ADR 0005 で識別子の `KOs` を `Gekihasu` に改めた（表示名の KOs とは別）、勝敗の理由の「討ち取る・討たれる」は defeat、HUD の撃破の表示の見出し「撃破」（hud.md の `Hud.Gekihasu`。`b58efe7` で「撃破数」から直した）と節目の大見出しの「{value}撃破」も KOs |
+| 撃破・撃破数 | `Gekiha`・`Gekihasu` | KOs | KOs | 仮採用（PM判断 2026-10-18） | Defeats | 系統の見出しの「撃破で上がる」も KOs、KO数は Avoid（日本語の用語として）、ADR 0005 で識別子の `KOs` を `Gekihasu` に改めた（表示名の KOs とは別）、勝敗の理由の「討ち取る・討たれる」は defeat、HUD の撃破の表示の見出し「撃破」（hud.md の `Hud.Gekihasu`。`b58efe7` で「撃破数」から直した）と節目の大見出しの「{value}撃破」も KOs、`8386c6d` からの PC の縦書きの「撃\n破」（`Hud.GekihasuTate`）も KOs（英語は縦に積まない） |
 | 連続撃破 | `Renzoku` | KO Streak | KO streak | 訳案 |  | 連続撃破の札（hud.md の `Hud.Gekiha.Renzoku`。`b58efe7`）、撃破の KOs にそろえた、画面に勢いとして出すだけでダメージ・報酬には使わない、コンボ・ヒット数・CHAIN・キルストリークは Avoid（日本語の用語として） |
 | 制圧数 | `Seiatsusu` | Captures | captures | 訳案 |  |  |
 
@@ -183,7 +188,7 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 | 熟練度 | `Jukurendo` | Mastery | mastery | 仮採用（PM判断 2026-10-18） | Proficiency | Proficiency は系統の見出しの右（約238px）で切れやすい |
 | 強化の秘計 | `KyokaHikei` | Enhancement Stratagem | enhancement stratagem | 仮採用（PM判断 2026-10-18） | buff stratagem | バフは Avoid（日本語の用語として）、大喝の説明だけに出る |
 | 動揺 | `Doyo` | Shaken | Shaken | 訳案 |  | 大喝の説明と頭上の札、状態の名前なので文の中でも大文字 |
-| 落石地点 | `RakusekiChiten` | Rockfall Point | Rockfall point | 訳案 |  | 名札の1行目（hud.md の `Label.Rakuseki.Title`）、落石は秘計の名前の Rockfall、地点は秘計の説明の「決められた地点」（set point）と同じ Point、落石ポイントは Avoid（日本語の用語として） |
+| 落石地点 | `RakusekiChiten` | Rockfall Point | Rockfall point | 訳案 |  | 名札の1行目（hud.md の `Label.Rakuseki.Title`）、落石は秘計の名前の Rockfall、地点は秘計の説明の「決められた地点」（set point）と同じ Point にした、`887fc28` から秘計の説明（hikei-tokugi.md の `Hikei.Rakuseki.Description`）も「落石地点」と書くので、文の中の Rockfall point にした、落石ポイントは Avoid（日本語の用語として） |
 | 大火計地域 | `DaikakeiChiiki` | Great Fire Area | Great Fire area | 訳案 |  | 名札の1行目（hud.md の `Label.Daikakei.Title`）、大火計は秘計の名前の Great Fire、地域は秘計の説明の「決められた地域」（set area）と同じ Area、火計エリアは Avoid（日本語の用語として） |
 | 伏兵部隊 | `Fukuhei` | Ambush Unit | ambush unit | 訳案 |  | ミニマップの部隊の詳細の部隊名「伏兵部隊」（hud.md の `Minimap.Shosai.ButaiName.Fukuhei`）、伏兵は秘計の名前の Ambush、`0051735` から札を出す間の部隊名の欄（約116px）の9割を超える見込み（推定）、短い案の Ambushers は不採用（10/21 11:50 の PM判断）で、用語は Ambush Unit のまま（README の「はみ出しの推定と対処案」） |
 

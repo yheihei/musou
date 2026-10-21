@@ -1,10 +1,10 @@
 # 固有名の対訳
 
-キャラクター・クラン・奥義・武器・ステージ・拠点の名前の英訳案。
+キャラクター・クラン・奥義・武器・ステージ・拠点の名前と、戦場の上忍と首領の名前の英訳案。
 キャラクター・奥義・武器の英名は、NINJAMCP の `get_character` で照合した（2026-10-18）。
 クランの英名は NINJAMCP に無いので、本作の暫定表示にし、状態は未照合のまま残した。
 英名は表示名で、識別子（`Characters.luau` などの ID）とは別物である（ADR 0005）。
-出典の行は `210076b` の時点のもの（拠点の名前は `3ec2748`、`14f76de` で足した試験の上忍4・5と伊賀1・敗北確認は `2787d49` の時点。そのあとでずれた行は README の「差分の追跡」）。
+出典の行は `210076b` の時点のもの（拠点の名前は `3ec2748`、`14f76de` で足した試験の上忍4・5と伊賀1・敗北確認は `2787d49`、`54b5fc5` で足した戦場の上忍と首領の名前は `ed76ce1` の時点。そのあとでずれた行は README の「差分の追跡」）。
 列と状態の意味は [README](README.md) にある。
 
 ## キャラクター
@@ -25,6 +25,11 @@
 試験用ステージに加えて、`6cb9ed4`（#135）から伊賀1・敗北確認でも出る。
 `eda2f60`（#135）から、どちらのステージでも、上忍1は挑発・落石、上忍2は兵糧庫・爆破罠、首領は鬼神化・大喝・伏兵の知らせに入る。
 前の試験用ステージでは、上忍1が鬼神化の、上忍2が大喝の知らせにも入った。
+#119 の `54b5fc5` から、戦場の上忍と首領は、頭上の名札・ミニマップの詳細（部隊名と部隊を失った上忍の1行目）・交戦と迎え撃ちの相手・秘計の知らせの `{user}` に、この表の表示名でなく、軍と役目の表記を付けた戦場の名前（下の「戦場の上忍と首領の名前」）を出す。
+`c5be953`（#119）から、戦闘中の台詞の話者も、話者が今の戦場の上忍か首領なら同じ戦場の名前にする。
+試験の首領と試験の上忍1〜5は、戦場の名前では「試験の上忍」を番号に縮める（敵将1・味方将3・敵首領）ので、この表の表示名は今の戦場の画面には出ない（戦場にいない話者の台詞と、窓口の文に残る）。
+ハヤテは、戦場では正式な名前を残して「味方首領 ハヤテ」と出す。
+頭上の名札とミニマップの詳細の1行目の見積もりは、`54b5fc5` から戦場の名前の行（`Senjo.*`）で数える。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -33,10 +38,10 @@
 | `Character.Sekishusai.Name` | キャラクターの名前 | 石舟斎 | Sekishusai | なし | `src/shared/Characters.luau:71` | 訳案 | NINJAMCP #038、推定超過（札の名前 約94px・18px、英語は約96px） |
 | `Character.KanaOni.Name` | キャラクターの名前 | 金鬼 | Kana-Oni | なし | `src/shared/Characters.luau:80` | 訳案 | NINJAMCP #005、識別子は `KanaOni`（ハイフンなし） |
 | `Character.Hayate.Name` | キャラクターの名前 | ハヤテ | Hayate | なし | `src/shared/Characters.luau:89` | 訳案 | NINJAMCP #014、伊賀第1ステージでは味方軍の首領（NPC） |
-| `Character.ShikenShuryo.Name` | キャラクターの名前 | 試験の首領 | Test Commander | なし | `src/shared/Characters.luau:96` | 訳案 | 用語 首領、本作の試験用の NPC（NINJAMCP に無い）、ぎりぎり（推定。頭上の名札 160px・18px、英語は約150px） |
+| `Character.ShikenShuryo.Name` | キャラクターの名前 | 試験の首領 | Test Commander | なし | `src/shared/Characters.luau:96` | 訳案 | 用語 首領、本作の試験用の NPC（NINJAMCP に無い）、`54b5fc5` から戦場の頭上の名札には戦場の名前（下の `Senjo.Hyoki.Tekigun.Shuryo` の敵首領）を出すので、名札の見積もり（前はぎりぎり。160px・18px に英語は約150px）は当てはまらなくなり、印を外した |
 | `Character.ShikenJonin1.Name` | キャラクターの名前 | 試験の上忍1 | Test Jonin 1 | なし | `src/shared/Characters.luau:104` | 訳案 | 用語 上忍、本作の試験用の NPC |
 | `Character.ShikenJonin2.Name` | キャラクターの名前 | 試験の上忍2 | Test Jonin 2 | なし | `src/shared/Characters.luau:112` | 訳案 | 用語 上忍、本作の試験用の NPC |
-| `Character.ShikenJonin3.Name` | キャラクターの名前 | 試験の上忍3 | Test Jonin 3 | なし | `src/shared/Characters.luau:120` | 訳案 | 用語 上忍、本作の試験用の NPC、今のステージの味方軍の上忍、ぎりぎり（推定。部隊を失った上忍のミニマップの詳細の1行目で、帳簿の戦いで札を出す間は約116px・14px の太字で末尾を切る、◆ Test Jonin 3 で英語は約112px で9割の約104px を超える。`0051735` の前の約120px の欄でも9割の約108px を超えていた。札が無ければ約184px の1行に収まる、日本語は ◆ 試験の上忍3で約98px） |
+| `Character.ShikenJonin3.Name` | キャラクターの名前 | 試験の上忍3 | Test Jonin 3 | なし | `src/shared/Characters.luau:120` | 訳案 | 用語 上忍、本作の試験用の NPC、今のステージの味方軍の上忍、`54b5fc5` から部隊を失った上忍のミニマップの詳細の1行目には戦場の名前（下の `Senjo.NameBango` の味方将3）を出すので、詳細の見積もり（前はぎりぎり。札を出す間の約116px に ◆ Test Jonin 3 で英語は約112px）は当てはまらなくなり、印を外した |
 | `Character.ShikenJonin4.Name` | キャラクターの名前 | 試験の上忍4 | Test Jonin 4 | なし | `src/shared/Characters.luau:130` | 訳案 | 用語 上忍、本作の試験用の NPC、伊賀1・敗北確認（`Stage.Iga1Haiboku`）だけに出る |
 | `Character.ShikenJonin5.Name` | キャラクターの名前 | 試験の上忍5 | Test Jonin 5 | なし | `src/shared/Characters.luau:138` | 訳案 | 用語 上忍、本作の試験用の NPC、伊賀1・敗北確認（`Stage.Iga1Haiboku`）だけに出る |
 
@@ -53,6 +58,36 @@
 | `Character.ShikenJonin3.Initial` | ミニマップの頭文字 | 三 | 3 | なし | `src/shared/Characters.luau:124` | 訳案 |  |
 | `Character.ShikenJonin4.Initial` | ミニマップの頭文字 | 四 | 4 | なし | `src/shared/Characters.luau:134` | 訳案 |  |
 | `Character.ShikenJonin5.Initial` | ミニマップの頭文字 | 五 | 5 | なし | `src/shared/Characters.luau:142` | 訳案 |  |
+
+## 戦場の上忍と首領の名前
+
+#119 の `54b5fc5`（PM判断 2026-10-21 19:42、本人の「名前でわかりやすく味方か敵か判断できるように」）から、戦場の上忍と首領の名前の頭に、実際の軍と役目の短い表記を付ける（`Characters.senjoNameOf`）。
+色を見なくても、名前だけで味方か敵か、首領か上忍かを言い分けるためである。
+表記は顔ぶれの軍と首領かで決め、クランや番号から推し量らない。
+正式な名前は、表記の後ろに半角の空白で区切って残す（味方首領 ハヤテ）。
+試験用の NPC は「試験の上忍」を番号に縮めて表記にすぐ続け（敵将1・味方将3）、番号の無い試験の首領は表記だけにする（敵首領）。
+今のステージの戦場の名前は、敵将1・敵将2（伊賀1・敗北確認は敵将4・敵将5も）・味方将3・敵首領・味方首領 ハヤテである。
+上忍のデータの名前（`Jonin.luau` の displayName）をこの名前にし、再起しても変えない。
+出すのは、頭上の名札（`JoninKotaiService.luau` が個体を出すたびに `Appearance.setNameTagText` で書く）、ミニマップの詳細の部隊名（hud.md の `Minimap.Shosai.ButaiName.Jonin` の `{jonin}`）と部隊を失った上忍の1行目、交戦と迎え撃ちの相手（`Minimap.Shosai.Jotai.Kosen` の `{aite}`・`Minimap.Shosai.Jotai.Geigeki` の `{ikisaki}`）、秘計の知らせの `{user}` である。
+`ed7399d`（#181）からの上忍の一時退避と再出撃の知らせの `{name}`（hud.md の `GundanNotice.*`）と、`c5be953`（#119）からの戦闘中の台詞の話者にも出す。
+プレイヤーの名前・操作キャラクターの名札・ミニマップの丸の頭文字・出撃前の画面は、上の表の表示名のまま出す。
+`c5be953` から、頭上の名札の名前の文字が画面の上で重なるときだけ、各自の画面で名前を1段 24 ピクセルずつ2段まで上へずらし、収まらない名前は見ている対象と近い名前を残して文字を一時的に抑える（文と文字の大きさは変わらない）。
+
+英語の表記は、上忍の Jonin と首領の Commander（glossary.md）に、名札の2行目（hud.md の `Label.Kyoten.Detail.*`）と同じく Forces を省いた Allied・Enemy を前に付けた。
+将は上忍の短い表記なので、glossary.md の上忍の Jonin にした（General は首領の Commander と紛れる）。
+連結で組む文は文ごと1つの Key にする方がよいので（README の「英訳案の書き方」）、表記4つと、名前の付く形・番号の付く形の2つを行に分けた。
+英語は表記と番号の間に半角の空白を入れる（Enemy Jonin 1。日本語は空白を入れない）ので、連結の作りを言語で替える仕組みが要る。
+頭上の名札は 160px・18px の太字（`Appearance.luau` の GothamBold）で、縮めずに出す。
+台詞の枠の話者名（PC は約332px、タッチの配置は約264px、18px の太字）には、英語の一番長い Allied Commander Hayate（約232px）も収まる見込みなので、印は名札とミニマップの詳細で付けた。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Senjo.Hyoki.Mikatagun.Jonin` | 戦場の名前の頭の表記（味方軍の上忍） | 味方将 | Allied Jonin | なし | `src/shared/Characters.luau:194` | 訳案 | 用語 上忍・軍、今は試験の上忍3（`Senjo.NameBango` の味方将3）だけに付く |
+| `Senjo.Hyoki.Mikatagun.Shuryo` | 戦場の名前の頭の表記（味方軍の首領） | 味方首領 | Allied Commander | なし | `src/shared/Characters.luau:194` | 訳案 | 用語 首領・軍、今はハヤテ（`Senjo.Name` の味方首領 ハヤテ）だけに付く |
+| `Senjo.Hyoki.Tekigun.Jonin` | 戦場の名前の頭の表記（敵軍の上忍） | 敵将 | Enemy Jonin | なし | `src/shared/Characters.luau:195` | 訳案 | 用語 上忍・軍、今は試験の上忍1・2・4・5（`Senjo.NameBango` の敵将1など）に付く |
+| `Senjo.Hyoki.Tekigun.Shuryo` | 戦場の名前の頭の表記（敵軍の首領）。番号の無い試験の首領は、この表記だけを名前にする | 敵首領 | Enemy Commander | なし | `src/shared/Characters.luau:195` | 訳案 | 用語 首領・軍、試験の首領の頭上の名札と秘計の知らせの `{user}` はこの文だけになる、推定超過（頭上の名札 160px・18px の太字で縮めない、英語は約166px、日本語は約54px） |
+| `Senjo.Name` | 戦場の上忍と首領の名前（試験用でない NPC） | {hyoki} {name} | {hyoki} {name} | `{hyoki}` 軍と役目の表記（`Senjo.Hyoki.*`）、`{name}` キャラクターの名前（上の `Character.*.Name`。定義に無い ID はその ID） | `src/shared/Characters.luau:215` | 訳案 | 正式な名前を半角の空白で区切って後ろに残す、今は伊賀第1ステージの仮版などの味方首領 ハヤテだけ、推定超過（頭上の名札 160px・18px の太字で縮めない、Allied Commander Hayate で英語は約232px、日本語は味方首領 ハヤテで約131px） |
+| `Senjo.NameBango` | 戦場の上忍と首領の名前（試験用の NPC） | {hyoki}{bango} | {hyoki} {bango} | `{hyoki}` 軍と役目の表記（`Senjo.Hyoki.*`）、`{bango}` 試験用の NPC の番号（`Characters.luau` の bango。試験の上忍1〜5は 1〜5、試験の首領は持たないので `{hyoki}` だけ） | `src/shared/Characters.luau:212`（番号は `src/shared/Characters.luau:119,128,137,147,156`） | 訳案 | 「試験の」を落として番号だけを残すので、glossary.md の語順の Test {Term} は使わない、英語は表記と番号の間に半角の空白を入れる、頭上の名札は英語の Enemy Jonin 1 で約137px で収まる見込み（推定。9割の約144px に届かない）、推定超過（部隊を失った味方の上忍のミニマップの詳細の1行目で、札（`ed7399d` から全ステージの帳簿の戦いの軍団の状態）を出す間は約116px・14px の太字で末尾を切る、◆ Allied Jonin 3 で英語は約122px、日本語は ◆ 味方将3で約69px。札が無ければ約184px の1行に収まる） |
 
 ## クラン
 
