@@ -693,6 +693,7 @@ export type BattleStatusSection = {
 	TimeWarning: number,
 	TimeDanger: number,
 	ManMin: number,
+	Ichidan: boolean,
 }
 
 export type MinimapSection = {
@@ -2707,6 +2708,10 @@ local Config: Config = {
 		-- 丸めて書く。仮の値。今の帳簿の試作の総兵力は数百から数千なので、5 桁（99999）までは丸めずに書き、6 桁で上部の
 		-- 欄の幅に入らなくなる前に丸める
 		ManMin = 100000,
+		-- 帳簿の無い戦いのソロ（総兵力も2段目の中央の文も無い出撃）だけ、士気の名前と太いゲージと残り時間を1段に並べて帯を
+		-- 低くする案（#182 の監査の 5。PM判断 10/21 11:50 の比べる設定）を使うか。狭い画面の実描画を見て採否を決めるまでの
+		-- 既定は切（今の2段の形）。窓口の SetJokyoIchidan で、テストプレイの間だけ切り替えられる。並べ方は BattleStatus.luau
+		Ichidan = false,
 	},
 
 	-- ミニマップ。描き方の計算と見ている味方部隊の選び方は Minimap.luau、部隊の状態と苦戦の判断は ButaiJotai.luau にある

@@ -7,7 +7,7 @@ local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
-local PARAMS: Config.BattleStatusSection = { TimeWarning = 300, TimeDanger = 60, ManMin = 100000 }
+local PARAMS: Config.BattleStatusSection = { TimeWarning = 300, TimeDanger = 60, ManMin = 100000, Ichidan = false }
 
 test("戦況を出すのは戦闘のフェーズの出撃メンバーだけ", function()
 	expect(BattleStatus.isVisible("Battle", false, false)).toBe(true)
@@ -964,6 +964,273 @@ test(
 				if TouchLayout.overlaps(fuda, r, Config.TouchControls.Gap) then
 					error(`{label}: 試験値の札が {name} と重なる`)
 				end
+			end
+		end
+	end
+)
+
+-- 1段案（#182 の監査の 5 の比べる設定）の検査で使う倍率。PC と、タッチの配置で縮める狭い画面（スマホの横画面の 0.714・0.5 と
+-- SCREENS）と、今の形では2段が入らないほど縮めた画面
+local ICHIDAN_SCALES = { 1, 0.714, 0.5, 0.375, 0.34, 0.3, 0.25 }
+for _, screen in SCREENS do
+	table.insert(ICHIDAN_SCALES, screen.scale)
+end
+
+-- 1段案の士気の名前の書き方の組（前ほど長い。BattleStatus.luau の SHIKI_TITLE）と、ゲージを出す一番短い長さ（GAUGE_MIN）
+local ICHIDAN_SHIKI =
+	{ { "味方軍の士気", "敵軍の士気" }, { "味方の士気", "敵の士気" }, { "士気", "士気" } }
+local ICHIDAN_GAUGE_MIN = 24
+
+-- 2つの並べ方が、項目・札・帯・形の印のどれも同じか。違えば違う項目の名前
+local function haichiDiff(a: BattleStatus.Haichi, b: BattleStatus.Haichi): string?
+	local names = table.clone(KOUMOKU)
+	table.insert(names, "shikenchi")
+	for _, name in names do
+		local x, y = itemOf(a, name), itemOf(b, name)
+		for _, key in { "x", "y", "width", "height", "textSize", "visible", "text" } do
+			if (x :: any)[key] ~= (y :: any)[key] then
+				return `{name} の {key}`
+			end
+		end
+	end
+	if a.soheiryoku ~= b.soheiryoku or a.ichidanAn ~= b.ichidanAn then
+		return "形の印"
+	end
+	if a.obi.y ~= b.obi.y or a.obi.height ~= b.obi.height then
+		return "帯"
+	end
+	return nil
+end
+
+test(
+	"1段案は、帳簿の無い戦いのソロだけ、士気の名前と太いゲージと残り時間を1段に並べ、帯を枠より低くして上端にそろえる",
+	function()
+		for _, scale in ICHIDAN_SCALES do
+			local input = { scale = scale, remaining = "39:56", ichidanAn = true }
+			local haichi = BattleStatus.haichiOf(input)
+			local label = `1段案 倍率 {scale}`
+			-- 枠の中に収まり、重ならず、文字が読める下限を下回らず、文が幅に入る
+			checkHaichi(haichi, input, label)
+			expect(haichi.ichidanAn).toBe(true)
+			expect(haichi.soheiryoku).toBe(false)
+			-- 帯は枠の上端から、今の形（枠の高さ）より低く
+			local obi = haichi.obi
+			expect(obi.y).toBe(0)
+			if obi.height >= BattleStatus.PANEL_HEIGHT then
+				error(`{label}: 帯の高さが {obi.height} で低くならない`)
+			end
+			for _, name in { "remaining", "mikatagunGauge", "tekigunGauge", "mikatagunShiki", "tekigunShiki" } do
+				if not visibleOf(haichi, name) then
+					error(`{label}: {name} を出していない`)
+				end
+			end
+			for _, name in { "sub", "mikatagunKazu", "tekigunKazu", "mikatagunMei", "tekigunMei" } do
+				if visibleOf(haichi, name) then
+					error(`{label}: 帳簿の無いソロの1段案で {name} を出した`)
+				end
+			end
+			local middle = haichi.remaining.y + haichi.remaining.height / 2
+			local top, bottom = math.huge, -math.huge
+			for _, name in KOUMOKU do
+				local item = itemOf(haichi, name)
+				if item.visible then
+					-- 帯の中に収め、上下の真ん中を残り時間の段にそろえる（1段）
+					if item.y < obi.y - 1e-6 or item.y + item.height > obi.y + obi.height + 1e-6 then
+						error(`{label}: {name} が帯（高さ {obi.height}）の外に出る`)
+					end
+					expect(item.y + item.height / 2).toBeNear(middle)
+					-- 左右は WakuYoko あける
+					if
+						item.x < HudKankaku.WakuYoko - 1e-6
+						or item.x + item.width > BattleStatus.PANEL_WIDTH - HudKankaku.WakuYoko + 1e-6
+					then
+						error(`{label}: {name} が枠の左右の余白に入る`)
+					end
+					top = math.min(top, item.y)
+					bottom = math.max(bottom, item.y + item.height)
+				end
+			end
+			-- 帯の上下は WakuTate あける
+			expect(top - obi.y).toBe(HudKankaku.WakuTate)
+			expect(obi.y + obi.height - bottom).toBe(HudKankaku.WakuTate)
+			-- 外側から名前の札・ゲージ・残り時間の順に、Kumi と Retsu をあけて並べる（右の欄は折り返し）
+			expect(haichi.mikatagunShiki.x).toBe(HudKankaku.WakuYoko)
+			expect(haichi.mikatagunShiki.x + haichi.mikatagunShiki.width + HudKankaku.Kumi).toBeNear(
+				haichi.mikatagunGauge.x
+			)
+			expect(haichi.remaining.x - (haichi.mikatagunGauge.x + haichi.mikatagunGauge.width)).toBeNear(
+				HudKankaku.Retsu
+			)
+			expect(haichi.tekigunGauge.x - (haichi.remaining.x + haichi.remaining.width)).toBeNear(HudKankaku.Retsu)
+			expect(haichi.tekigunShiki.x + haichi.tekigunShiki.width).toBeNear(
+				BattleStatus.PANEL_WIDTH - HudKankaku.WakuYoko
+			)
+			-- 士気のゲージは太いまま（今の形の1段目と同じ高さ）
+			local current = BattleStatus.haichiOf({ scale = scale, remaining = "39:56" })
+			if current.mikatagunGauge.visible then
+				expect(haichi.mikatagunGauge.height).toBe(current.mikatagunGauge.height)
+			end
+			expect(haichi.mikatagunGauge.width >= ICHIDAN_GAUGE_MIN).toBe(true)
+		end
+	end
+)
+
+test(
+	"1段案の士気の名前は、ゲージと並べて入る一番長い書き方（「味方軍の士気」→「味方の士気」→「士気」）にする",
+	function()
+		local pc = BattleStatus.haichiOf({ scale = 1, remaining = "9:59", ichidanAn = true })
+		expect(pc.mikatagunShiki.text).toBe("味方軍の士気")
+		expect(pc.tekigunShiki.text).toBe("敵軍の士気")
+		local seen: { [string]: boolean } = {}
+		for _, scale in ICHIDAN_SCALES do
+			local haichi = BattleStatus.haichiOf({ scale = scale, remaining = "9:59", ichidanAn = true })
+			local label = `1段案 倍率 {scale}`
+			local mei = haichi.mikatagunShiki
+			-- 名前の札とゲージに使える幅（左の余白から残り時間の列の手前まで）
+			local room = haichi.remaining.x
+				- HudKankaku.Retsu
+				- HudKankaku.WakuYoko
+				- HudKankaku.Kumi
+				- ICHIDAN_GAUGE_MIN
+			local chosen: number? = nil
+			for index, kumi in ICHIDAN_SHIKI do
+				local width = math.max(
+					BattleStatus.textWidth(kumi[1], mei.textSize),
+					BattleStatus.textWidth(kumi[2], mei.textSize)
+				)
+				if width <= room + 1e-6 then
+					chosen = index
+					break
+				end
+			end
+			if chosen == nil then
+				error(`{label}: どの書き方も入らない`)
+			end
+			local kumi = ICHIDAN_SHIKI[chosen :: number]
+			expect(mei.text).toBe(kumi[1])
+			expect(haichi.tekigunShiki.text).toBe(kumi[2])
+			seen[kumi[1]] = true
+		end
+		-- 狭い画面ほど短い書き方になる（どの書き方も使う画面がある）
+		for _, kumi in ICHIDAN_SHIKI do
+			if not seen[kumi[1]] then
+				error(`「{kumi[1]}」を選ぶ画面が無い`)
+			end
+		end
+	end
+)
+
+test(
+	"1段案は、帳簿の有る戦い（試験値を含む）と中央の文がある出撃では、設定が入っていても今の並べ方のまま",
+	function()
+		local scales = table.clone(ICHIDAN_SCALES)
+		table.insert(scales, 0.2)
+		local forms: { BattleStatus.Soheiryoku | false } = { false }
+		for _, s in SOHEIRYOKU_CASES do
+			table.insert(forms, s)
+		end
+		for _, scale in scales do
+			for _, form in forms do
+				for _, value in { false, "兵力 10", "兵力 -", "再出撃 残り 25" } :: { string | false } do
+					local soheiryoku = if form then form else nil
+					-- 帳簿の無いソロだけが1段案の対象
+					if soheiryoku ~= nil or value then
+						for _, shikenchi in { false, true } do
+							local input = {
+								scale = scale,
+								remaining = "9:59",
+								sub = subOf(value),
+								soheiryoku = soheiryoku,
+								shikenchi = shikenchi,
+							}
+							local before = BattleStatus.haichiOf(input)
+							local on = table.clone(input) :: any
+							on.ichidanAn = true
+							local after = BattleStatus.haichiOf(on)
+							local label =
+								`倍率 {scale} {if soheiryoku then "帳簿あり" else "帳簿なし"} {labelOf(value)}`
+							local diff = haichiDiff(before, after)
+							if diff then
+								error(`{label}: 1段案の設定で {diff} が変わった`)
+							end
+							expect(after.ichidanAn).toBe(false)
+							expect(after.obi.height).toBe(BattleStatus.PANEL_HEIGHT)
+						end
+					end
+				end
+			end
+		end
+		expect(BattleStatus.usesIchidanAn(true, nil, nil)).toBe(true)
+		expect(BattleStatus.usesIchidanAn(true, { mikatagun = 1, tekigun = 1 }, nil)).toBe(false)
+		expect(BattleStatus.usesIchidanAn(true, nil, "兵力 3")).toBe(false)
+		expect(BattleStatus.usesIchidanAn(false, nil, nil)).toBe(false)
+		expect(BattleStatus.usesIchidanAn(nil, nil, nil)).toBe(false)
+	end
+)
+
+test(
+	"1段案の既定は切で、切っている間はどの形でも今の並べ方（帯は枠の高さ）のまま",
+	function()
+		expect(Config.BattleStatus.Ichidan).toBe(false)
+		local scales = table.clone(ICHIDAN_SCALES)
+		table.insert(scales, 0.2)
+		for _, scale in scales do
+			for _, s in { { mikatagun = 1200, tekigun = 950 }, nil } :: { BattleStatus.Soheiryoku? } do
+				for _, value in { false, "兵力 10" } :: { string | false } do
+					local input = { scale = scale, remaining = "39:56", sub = subOf(value), soheiryoku = s }
+					local nashi = BattleStatus.haichiOf(input)
+					local off = table.clone(input) :: any
+					off.ichidanAn = false
+					local label = `倍率 {scale} {if s then "帳簿あり" else "帳簿なし"} {labelOf(value)}`
+					local diff = haichiDiff(nashi, BattleStatus.haichiOf(off))
+					if diff then
+						error(`{label}: 1段案を切った並べ方で {diff} が変わった`)
+					end
+					expect(nashi.ichidanAn).toBe(false)
+					expect(nashi.obi.y).toBe(0)
+					expect(nashi.obi.height).toBe(BattleStatus.PANEL_HEIGHT)
+				end
+			end
+		end
+		-- 帳簿の無いソロの今の形は2段（1段目に太いゲージと残り時間、2段目に士気の名前）のまま
+		local solo = BattleStatus.haichiOf({ scale = 1, remaining = "39:56", ichidanAn = false })
+		expect(solo.mikatagunShiki.y >= solo.remaining.y + solo.remaining.height).toBe(true)
+		expect(solo.mikatagunShiki.text).toBe("味方軍の士気")
+	end
+)
+
+test(
+	"上部の戦況の表示は、1段案の切り替えの Attribute を読み、帯を並べ方の範囲に描いて、Panel の Attribute の Ichidan に書く",
+	function()
+		local source = testkit.readFile("src/client/Controllers/BattleStatusController.luau") :: string
+		for _, word in
+			{
+				"workspace:GetAttribute(BattleStatus.ICHIDAN_ATTRIBUTE) == true",
+				"GetAttributeChangedSignal(BattleStatus.ICHIDAN_ATTRIBUTE):Connect(relayout)",
+				'SetAttribute("Ichidan", haichi.ichidanAn)',
+				"gui.obiLeft.Size = UDim2.new(0.5, 0, 0, obi.height)",
+				"gui.obiRight.Size = UDim2.new(0.5, 0, 0, obi.height)",
+				"gui.senShita.Position = UDim2.fromOffset(0, obi.y + obi.height - 1)",
+				-- 枠の大きさは変えない
+				"Size = UDim2.fromOffset(BattleStatus.PANEL_WIDTH, BattleStatus.PANEL_HEIGHT)",
+			}
+		do
+			if not string.find(source, word, 1, true) then
+				error(`BattleStatusController.luau に「{word}」が無い`)
+			end
+		end
+		-- サーバーは起動したときと窓口で切り替えを書く
+		local stage = testkit.readFile("src/server/Services/StageService.luau") :: string
+		for _, word in
+			{
+				'"SetJokyoIchidan"',
+				"workspace:SetAttribute(BattleStatus.ICHIDAN_ATTRIBUTE, ichidanEnabled())",
+				"return Config.BattleStatus.Ichidan",
+				"\tpublishIchidan()\n\tregisterDebugCommands()",
+			}
+		do
+			if not string.find(stage, word, 1, true) then
+				error(`StageService.luau に「{word}」が無い`)
 			end
 		end
 	end

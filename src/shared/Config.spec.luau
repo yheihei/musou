@@ -1543,6 +1543,7 @@ local SNAPSHOT = {
 		TimeWarning = 300,
 		TimeDanger = 60,
 		ManMin = 100000,
+		Ichidan = false,
 	},
 	Minimap = {
 		UpdateInterval = 0.25,

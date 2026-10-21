@@ -39,6 +39,13 @@
 --   ②両軍の総兵力、③士気（BattleStatusController が描く飾りの帯と切り込みは段の場所を取らないので残す）。
 --   総兵力がある形の士気のゲージは「士気」の名前と一緒にだけ出し、総兵力と取り違えさせない。名前の札は幅に入る一番長い
 --   書き方を選ぶ（「味方軍」→「味方」など）。枠の大きさ（PANEL_WIDTH・PANEL_HEIGHT）は変えない
+-- - 1段案（#182 の監査の 5。PM判断 10/21 11:50 の比べる設定）。帳簿の無い戦いのソロ（総兵力も2段目の中央の文も無い出撃）
+--   だけ、士気の名前と太いゲージと残り時間を1段に並べ、帯（Haichi の obi）をその段と上下の余白（WakuTate）の高さまで低くして
+--   枠の上端にそろえる（ichidanAn）。比べる設定は workspace の Attribute（ICHIDAN_ATTRIBUTE。窓口の SetJokyoIchidan、
+--   既定は Config.luau の BattleStatus 節の Ichidan で切）で入り、帳簿の有る戦いと2人以上の出撃には効かない（情報を削らない。
+--   usesIchidanAn）。枠の大きさと置き場所（PANEL_WIDTH・PANEL_HEIGHT を使う TouchLayout の配置と固定札の置き場所）は
+--   変えず、見た目の帯だけを低くする。文字は今の形と同じく読める下限より小さくせず、名前の札は「味方軍の士気」→
+--   「味方の士気」→「士気」のうちゲージと並べて入る一番長い書き方にする。入らなければ③士気の名前、ゲージの順に省く
 
 local Config = require("./Config")
 local HudKankaku = require("./HudKankaku")
@@ -147,6 +154,10 @@ BattleStatus.SHIKENCHI_ATTRIBUTES = table.freeze({
 	Tekigun = "SoheiryokuShikenchiTekigun",
 })
 
+-- 比べる設定の1段案（#182 の監査の 5）を入れているかを、サーバーが workspace に置く Attribute の名前（true で入れている）。
+-- サーバーが起動したときと窓口の SetJokyoIchidan で書く
+BattleStatus.ICHIDAN_ATTRIBUTE = "JokyoIchidan"
+
 -- 兵力差の文の頭（窓口の返す文に使う。上部には出さない）
 BattleStatus.SA_TEXT = "兵力差"
 
@@ -161,6 +172,12 @@ BattleStatus.PANEL_HEIGHT = 68
 export type Soheiryoku = {
 	mikatagun: number,
 	tekigun: number,
+}
+
+-- 帯（地と上下の縁の線）を描く範囲。枠の上端からの位置と高さ（設計の大きさのピクセル）
+export type Obi = {
+	y: number,
+	height: number,
 }
 
 -- 枠の中の項目1つ。位置と大きさは枠の左上を (0, 0) とする設計の大きさのピクセル
@@ -188,12 +205,18 @@ export type HaichiInput = {
 	soheiryoku: Soheiryoku?,
 	-- soheiryoku が窓口の試験値か（「試験値」の札を添える）
 	shikenchi: boolean?,
+	-- 比べる設定の1段案（窓口の SetJokyoIchidan）を入れているか。帳簿の無い戦いのソロ（総兵力も中央の文も無い）でだけ効く
+	ichidanAn: boolean?,
 }
 
 -- 枠の中の並べ方
 export type Haichi = {
 	-- 総兵力を出す形か
 	soheiryoku: boolean,
+	-- 1段案で並べたか（帳簿の無い戦いのソロで、比べる設定が入っているときだけ）
+	ichidanAn: boolean,
+	-- 帯を描く範囲。1段案だけ枠より低く、ほかは枠と同じ（枠の大きさと置き場所は変えない）
+	obi: Obi,
 	remaining: Koumoku,
 	-- 2段目の中央の文（2人以上の出撃の再出撃の兵力）。1段だけの画面は残り時間の右
 	sub: Koumoku,
@@ -505,6 +528,42 @@ local function ichidan(
 	return result
 end
 
+-- 1段案で並べるか。比べる設定が入っていて、総兵力を出さず（帳簿の無い戦いで、試験値も無い）、2段目の中央の文も無い
+-- （ソロの初回死亡敗北が効いているソロ）ときだけ。帳簿の有る戦いと2人以上の出撃は今の並べ方のまま（情報を削らない）
+function BattleStatus.usesIchidanAn(ichidanAn: boolean?, soheiryoku: Soheiryoku?, sub: string?): boolean
+	return ichidanAn == true and soheiryoku == nil and sub == nil
+end
+
+-- 1段案の並べ方（usesIchidanAn のときだけ）。士気の名前と太いゲージと残り時間を1段に並べ、帯をその段の高さに上下の余白
+-- （WakuTate）を足した高さまで低くして、枠の上端にそろえる（枠の大きさは変えない）。名前の札は「味方軍の士気」→
+-- 「味方の士気」→「士気」のうち、ゲージ（GAUGE_MIN 以上）と並べて入る一番長い書き方にし、どれも入らなければ名前を省いて
+-- ゲージだけ、ゲージも短すぎれば残り時間だけにする（③士気から省く。shikiRow）。段が枠に入らなければ nil（今の並べ方に任せる）
+local function ichidanAn(
+	result: Haichi,
+	remainingText: string,
+	remainingSize: number,
+	shikiSize: number,
+	subSize: number
+): Haichi?
+	local height = math.max(remainingSize + ROW_PADDING, GAUGE_THICK, shikiSize + ROW_PADDING)
+	if height > BattleStatus.PANEL_HEIGHT then
+		return nil
+	end
+	-- 帯の上下の余白は WakuTate。枠に入らなければ余白から詰める
+	local obiHeight = math.min(height + HudKankaku.WakuTate * 2, BattleStatus.PANEL_HEIGHT)
+	local y = math.floor((obiHeight - height) / 2)
+	local width = centerWidthOf(remainingText, remainingSize, nil, subSize)
+	result.remaining = centerItem(width, y, height, remainingSize)
+	local mei, gauge, kumi = shikiRow(SHIKI_TITLE, shikiSize, y, height, GAUGE_THICK, sideRightOf(width), false)
+	result.mikatagunShiki = mei
+	result.tekigunShiki = mirror(mei, if kumi then kumi[2] else nil)
+	result.mikatagunGauge = gauge
+	result.tekigunGauge = mirror(gauge)
+	result.ichidanAn = true
+	result.obi = { y = 0, height = obiHeight }
+	return result
+end
+
 -- 「試験値」の札。枠の右の外側に、枠の上端にそろえて置く（枠の中の並べ方は変えない）。size は文字の大きさ
 local function shikenchiFuda(size: number): Koumoku
 	return koumoku(
@@ -518,7 +577,7 @@ local function shikenchiFuda(size: number): Koumoku
 end
 
 -- 枠の中の並べ方。総兵力がある形と無い形で2段の組み方を変え、文字は読める下限を倍率で割った大きさより小さくしない。
--- 2段が入らなければ ichidan
+-- 2段が入らなければ ichidan。比べる設定の1段案が効く出撃（usesIchidanAn）は ichidanAn
 function BattleStatus.haichiOf(input: HaichiInput, params: Config.SmallScreenSection?): Haichi
 	local minTextSize = (params or Config.SmallScreen).MinTextSize
 	local scale = if input.scale > 0 then math.min(input.scale, 1) else 1
@@ -529,6 +588,8 @@ function BattleStatus.haichiOf(input: HaichiInput, params: Config.SmallScreenSec
 	end
 	local result: Haichi = {
 		soheiryoku = input.soheiryoku ~= nil,
+		ichidanAn = false,
+		obi = { y = 0, height = BattleStatus.PANEL_HEIGHT },
 		remaining = hidden(),
 		sub = hidden(),
 		shikenchi = hidden(),
@@ -549,6 +610,13 @@ function BattleStatus.haichiOf(input: HaichiInput, params: Config.SmallScreenSec
 	local sub = input.sub
 	local subSize = sizeOf(TEXT_SIZE.Sub)
 	local shikiSize = sizeOf(TEXT_SIZE.Shiki)
+	-- 比べる設定の1段案（帳簿の無い戦いのソロだけ）。段が枠に入らないほど縮めた画面は、今の並べ方にする
+	if BattleStatus.usesIchidanAn(input.ichidanAn, input.soheiryoku, sub) then
+		local an = ichidanAn(result, remainingText, remainingSize, shikiSize, subSize)
+		if an then
+			return an
+		end
+	end
 	-- 中央の列の幅（残り時間と中央の文の広いほう）。両脇の欄の中央の側の端を、2段でこの幅にそろえる
 	local width = centerWidthOf(remainingText, remainingSize, sub, subSize)
 	local soheiryoku = input.soheiryoku

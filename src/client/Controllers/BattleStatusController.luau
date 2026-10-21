@@ -33,10 +33,15 @@
 --   縮めても文字が読める下限を下回らないよう、枠の中の文字の大きさと段の組み方を BattleStatus.haichiOf で決め直す
 --   （入らなければ上下の余白と段の間から詰め、2段も入らなければ残り時間と中央の文だけを1段に並べる。
 --   枠の大きさは変えないので、TouchLayout の配置と固定札の置き場所は変わらない）
+-- - 比べる設定の1段案（#182 の監査の 5。workspace の Attribute の JokyoIchidan が true。窓口の SetJokyoIchidan、既定は
+--   Config.luau の BattleStatus 節の Ichidan で切）が入っている間は、帳簿の無い戦いのソロ（総兵力も2段目の中央の文も無い
+--   出撃）だけ、士気の名前と太いゲージと残り時間を1段に並べ、帯の地と上下の縁の線を並べ方の範囲（BattleStatus の Haichi の
+--   obi）まで低くして枠の上端にそろえる。帳簿の有る戦いと2人以上の出撃は今の2段のまま。枠（Panel）の大きさと位置は変えない
 -- - テストプレイでの確認用に、文は PlayerGui.BattleStatus.Panel の Remaining・Heiryoku（ソロの初回死亡敗北の間は Visible が
 --   false）、総兵力は Mikatagun と Tekigun の Mei・Kazu、ゲージは Mikatagun と Tekigun の Gauge.Fill（Size の X の Scale が
---   長さの割合）、士気の名前は Mikatagun と Tekigun の Title、試験値の札は Shikenchi で読める。Panel の Attribute の
---   Soheiryoku（総兵力がある形か）・Sa（兵力差の数。画面には出さない）・Shikenchi（総兵力に試験値を出しているか）でも読める
+--   長さの割合）、士気の名前は Mikatagun と Tekigun の Title、試験値の札は Shikenchi、帯は ObiLeft・ObiRight・SenUe・SenShita
+--   で読める。Panel の Attribute の Soheiryoku（総兵力がある形か）・Sa（兵力差の数。画面には出さない）・Shikenchi（総兵力に
+--   試験値を出しているか）・Ichidan（1段案で並べているか）でも読める
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -110,6 +115,11 @@ type Side = {
 type Gui = {
 	screen: ScreenGui,
 	panel: Frame,
+	-- 帯の地（左右の半分）と上下の縁の線。1段案だけ枠より低く描く
+	obiLeft: Frame,
+	obiRight: Frame,
+	senUe: Frame,
+	senShita: Frame,
 	remaining: TextLabel,
 	-- 2段目の中央の兵力（2人以上の出撃だけ）
 	heiryoku: TextLabel,
@@ -243,21 +253,25 @@ local function buildGui(): Gui
 			)
 		)
 	end
+	-- 暗い半透明の帯。真ん中を濃く、両端へ薄れる。文字とゲージの下に描く
+	local obiLeft = HudIsho.obi({
+		Name = "ObiLeft",
+		Size = UDim2.fromScale(0.5, 1),
+		ZIndex = 0,
+	}, OBI_TRANSPARENCY, "Left")
+	local obiRight = HudIsho.obi({
+		Name = "ObiRight",
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.fromScale(0.5, 1),
+		ZIndex = 0,
+	}, OBI_TRANSPARENCY, "Right")
+	local senUe = sen("SenUe", 0)
+	local senShita = sen("SenShita", BattleStatus.PANEL_HEIGHT - 1)
 	local children: { Instance } = {
-		-- 暗い半透明の帯。真ん中を濃く、両端へ薄れる。文字とゲージの下に描く
-		HudIsho.obi({
-			Name = "ObiLeft",
-			Size = UDim2.fromScale(0.5, 1),
-			ZIndex = 0,
-		}, OBI_TRANSPARENCY, "Left"),
-		HudIsho.obi({
-			Name = "ObiRight",
-			Position = UDim2.fromScale(0.5, 0),
-			Size = UDim2.fromScale(0.5, 1),
-			ZIndex = 0,
-		}, OBI_TRANSPARENCY, "Right"),
-		sen("SenUe", 0),
-		sen("SenShita", BattleStatus.PANEL_HEIGHT - 1),
+		obiLeft,
+		obiRight,
+		senUe,
+		senShita,
 		remaining,
 		heiryoku,
 		shikenchi,
@@ -286,6 +300,10 @@ local function buildGui(): Gui
 	return {
 		screen = screen,
 		panel = panel,
+		obiLeft = obiLeft,
+		obiRight = obiRight,
+		senUe = senUe,
+		senShita = senShita,
 		remaining = remaining,
 		heiryoku = heiryoku,
 		shikenchi = shikenchi,
@@ -330,7 +348,16 @@ function BattleStatusController.start()
 			sub = subText,
 			soheiryoku = soheiryoku,
 			shikenchi = shikenchi,
+			ichidanAn = workspace:GetAttribute(BattleStatus.ICHIDAN_ATTRIBUTE) == true,
 		})
+		-- 帯の地と上下の縁の線は、並べ方の帯の範囲に描く（1段案だけ低い。枠の大きさと位置は変えない）
+		local obi = haichi.obi
+		gui.obiLeft.Position = UDim2.fromOffset(0, obi.y)
+		gui.obiLeft.Size = UDim2.new(0.5, 0, 0, obi.height)
+		gui.obiRight.Position = UDim2.new(0.5, 0, 0, obi.y)
+		gui.obiRight.Size = UDim2.new(0.5, 0, 0, obi.height)
+		gui.senUe.Position = UDim2.fromOffset(0, obi.y)
+		gui.senShita.Position = UDim2.fromOffset(0, obi.y + obi.height - 1)
 		place(gui.remaining, haichi.remaining)
 		place(gui.heiryoku, haichi.sub)
 		place(gui.shikenchi, haichi.shikenchi)
@@ -355,6 +382,7 @@ function BattleStatusController.start()
 		end
 		gui.panel:SetAttribute("Soheiryoku", haichi.soheiryoku)
 		gui.panel:SetAttribute("Shikenchi", shikenchi)
+		gui.panel:SetAttribute("Ichidan", haichi.ichidanAn)
 	end
 
 	local function refreshRemaining()
@@ -450,6 +478,8 @@ function BattleStatusController.start()
 	for _, attribute in BattleStatus.SHIKENCHI_ATTRIBUTES do
 		workspace:GetAttributeChangedSignal(attribute):Connect(refreshSoheiryoku)
 	end
+	-- 比べる設定の1段案を切り替えたら、すぐ並べ直す
+	workspace:GetAttributeChangedSignal(BattleStatus.ICHIDAN_ATTRIBUTE):Connect(relayout)
 	Ui.onTouchLayoutChanged(function()
 		relayout()
 	end)

@@ -35,6 +35,9 @@
 -- - 出撃したメンバーが全員抜けたら、ロビーのフェーズに戻す
 -- - 窓口の SetSoheiryoku が書いた総兵力の試験値（workspace の Attribute。BattleStatus.SHIKENCHI_ATTRIBUTES）は、
 --   出撃とロビーへの帰還（リザルトから戻る・挑み直す・全員が抜けた）で消し、次の出撃に持ち越さない
+-- - 画面上部の戦況の1段案（#182 の監査の 5 の比べる設定。帳簿の無い戦いのソロだけ1段に並べて帯を低くする）の切り替えは、
+--   起動したときと窓口の SetJokyoIchidan で workspace の Attribute（BattleStatus.ICHIDAN_ATTRIBUTE）に書く。
+--   既定は Config.luau の BattleStatus 節の Ichidan（切）で、窓口の上書きはテストプレイを止めれば消える
 -- - 片付けは各サービスが started・finished・phaseChanged を受けて行う
 
 local HttpService = game:GetService("HttpService")
@@ -49,6 +52,7 @@ local Progress = require(ReplicatedStorage.Shared.Progress)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
 local SkipVote = require(ReplicatedStorage.Shared.SkipVote)
+local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -105,6 +109,9 @@ local phase: StagePhase.Phase = "Lobby"
 local session: Session? = nil
 -- 人数による調整に使う人数の上書き（窓口の SetPartySize）。nil ならメンバーの数を使う
 local partySizeOverride: number? = nil
+-- 上部の戦況の1段案（#182 の監査の 5 の比べる設定）の上書き（窓口の SetJokyoIchidan）。nil なら Config.luau の
+-- BattleStatus 節の Ichidan
+local ichidanOverride: boolean? = nil
 local rejectedRemote: RemoteEvent
 local resultRemote: RemoteEvent
 local playEventSceneRemote: RemoteEvent
@@ -164,6 +171,42 @@ local function clearSoheiryokuShikenchi()
 	for _, name in BattleStatus.SHIKENCHI_ATTRIBUTES do
 		workspace:SetAttribute(name, nil)
 	end
+end
+
+-- 上部の戦況の1段案の切り替え。窓口の SetJokyoIchidan の上書きがあればそれ、無ければ Config.luau の BattleStatus 節の Ichidan
+local function ichidanEnabled(): boolean
+	if ichidanOverride ~= nil then
+		return ichidanOverride
+	end
+	return Config.BattleStatus.Ichidan
+end
+
+-- 上部の戦況の1段案の切り替えをクライアントへ複製する（クライアントの戦況の表示がすぐ並べ直す）
+local function publishIchidan()
+	workspace:SetAttribute(BattleStatus.ICHIDAN_ATTRIBUTE, ichidanEnabled())
+end
+
+-- 今の出撃に上部の戦況の1段案が効くかの文（窓口の返す文に使う）。画面と同じく workspace の Attribute で決める
+-- （BattleStatus.usesIchidanAn。総兵力は帳簿の値か試験値、2段目の中央の文はソロの初回死亡敗北が効いていなければ出す）
+local function ichidanKikuText(): string
+	if phase ~= "Battle" then
+		return `戦闘のフェーズで効く。今はフェーズ {phase}`
+	end
+	local soheiryoku = BattleStatus.hyojiSoheiryokuOf(
+		workspace:GetAttribute(BattleStatus.GUNDAN_SHIKEN_ATTRIBUTE),
+		workspace:GetAttribute(BattleStatus.SOHEIRYOKU_ATTRIBUTES.Mikatagun),
+		workspace:GetAttribute(BattleStatus.SOHEIRYOKU_ATTRIBUTES.Tekigun),
+		workspace:GetAttribute(BattleStatus.SHIKENCHI_ATTRIBUTES.Mikatagun),
+		workspace:GetAttribute(BattleStatus.SHIKENCHI_ATTRIBUTES.Tekigun)
+	)
+	if soheiryoku then
+		return "今の出撃は総兵力を出す（帳簿か試験値）ので、今の2段のまま"
+	elseif workspace:GetAttribute(Saishutsugeki.SOLO_SHIBO_ATTRIBUTE) ~= true then
+		return "今の出撃は2段目の中央に兵力を出す（2人以上か、ソロの初回死亡敗北が切）ので、今の2段のまま"
+	end
+	return if ichidanEnabled()
+		then "今の出撃は帳簿の無い戦いのソロなので、1段に並べる"
+		else "今の出撃は帳簿の無い戦いのソロなので、on で1段に並べる"
 end
 
 local function transition(event: StagePhase.Event): boolean
@@ -771,6 +814,35 @@ local function registerDebugCommands()
 			return `総兵力に試験値を書いた（味方軍 {mikata}・敵軍 {teki}・{sa}。帳簿の値ではない。画面に「試験値」の札を添える。出撃かロビーへの帰還で消える）`
 		end
 	)
+	-- 画面上部の戦況の1段案（#182 の監査の 5。PM判断 10/21 11:50 の比べる設定）を、今の2段の形と切り替えて見比べる窓口。
+	-- 効くのは帳簿の無い戦いのソロだけで、帳簿の有る戦いと2人以上の出撃は今の並べ方のまま（BattleStatus.usesIchidanAn）。
+	-- 戦闘の間に打っても、クライアントがすぐ並べ直す。テストプレイを止めれば消える
+	DebugCommand.register(
+		"SetJokyoIchidan",
+		"<on|off|default>",
+		"画面上部の戦況を、帳簿の無い戦いのソロ（総兵力も2段目の中央の文も無い出撃）だけ、士気の名前と太いゲージと残り時間の"
+			.. "1段に並べて帯を低くする案（on）と、今の2段の形（off）を切り替える。default で既定（Config.luau の BattleStatus 節の"
+			.. " Ichidan）に戻す。帳簿の有る戦いと2人以上の出撃は今の並べ方のまま。枠の大きさと置き場所は変えない。"
+			.. "テストプレイを止めれば消える（比べる確認用）",
+		function(value)
+			if value == "default" then
+				ichidanOverride = nil
+			elseif value == "on" or value == true or value == "true" then
+				ichidanOverride = true
+			elseif value == "off" or value == false or value == "false" then
+				ichidanOverride = false
+			else
+				error(`on・off・default のどれかで指定する（{tostring(value)}）`, 0)
+			end
+			publishIchidan()
+			local action = if ichidanOverride == nil
+				then `既定（Config.luau の BattleStatus 節の Ichidan = {tostring(Config.BattleStatus.Ichidan)}）に戻した`
+				elseif ichidanEnabled() then "入れた"
+				else "切った"
+			local form = if ichidanEnabled() then "帳簿の無い戦いのソロだけ1段" else "今の2段"
+			return `上部の戦況の1段案を{action}（{form}。{ichidanKikuText()}）`
+		end
+	)
 	DebugCommand.register(
 		"SetPartySize",
 		"<人数|0>",
@@ -836,6 +908,7 @@ function StageService.start()
 	local skipRemote = remotes:WaitForChild("SkipEventScene") :: RemoteEvent
 	skipRemote.OnServerEvent:Connect(onSkipEventScene)
 	PartyService.changed:Connect(onPartyChanged)
+	publishIchidan()
 	registerDebugCommands()
 	task.spawn(function()
 		while true do
