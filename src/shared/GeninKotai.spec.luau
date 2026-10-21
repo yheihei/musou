@@ -8,7 +8,8 @@ local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
--- Config.luau の値を調整してもテストが揺れないよう、半径・距離・上限・割合を固定する
+-- Config.luau の値を調整してもテストが揺れないよう、半径・距離・上限・割合を固定する。
+-- 上限は旧既定の 40 のまま（既定の上限での配分は、名前に「既定」を含むテストで Config.luau の値を使って確かめる）
 local PARAMS: GeninKotai.Params = {
 	jittaikaken = {
 		AppearRadius = 120,
@@ -710,6 +711,47 @@ test(
 	end
 )
 
+test(
+	"既定の上限 60・割合 0.25 では、離れた1人の取り分 60・味方軍の上限 15、2人は 30・7 ずつ、3人は 20・5 ずつ、4人は 15・3 ずつで、両軍の目標の合計は上限ちょうど（#76）",
+	function()
+		local p = Config.GeninKotai
+		expect(p.MaxKotai).toBe(60)
+		expect(p.MikataRate).toBe(0.25)
+		-- 人数ごとの { 取り分, 味方軍の上限 }。パーティーの上限の人数まで
+		local expected = { { 60, 15 }, { 30, 7 }, { 20, 5 }, { 15, 3 } }
+		expect(#expected).toBe(Config.Party.MaxMembers)
+		for count, pair in expected do
+			local share, mikataCap = pair[1], pair[2]
+			local members: { KotaiHaibun.Member } = {}
+			local butai: { GeninKotai.ButaiState } = {}
+			for index = 1, count do
+				local x = (index - 1) * 400
+				table.insert(members, { id = `P{index}`, x = x, z = 0 })
+				-- 1人ずつ、近くに味方軍の部隊（兵数 40）と敵軍の部隊（兵数 90）がいる
+				table.insert(butai, mikata(`m{index}`, x, 40, 40))
+				table.insert(butai, teki(`t{index}`, x, -40, 90))
+			end
+			local plan = GeninKotai.planWaku(butai, members, p.MaxKotai, p.MikataRate, PARAMS)
+			expect(#plan.groups).toBe(count)
+			local held = {}
+			for index, group in plan.groups do
+				expect(group.share).toBe(share)
+				expect(group.mikataCap).toBe(mikataCap)
+				expect(group.quota).toBe(share)
+				expect(group.mikataTarget).toBe(mikataCap)
+				held[index] = group.mikataTarget
+			end
+			-- 味方軍が目標まで押さえると、敵軍はまとまりの残りで、両軍の目標の合計は上限ちょうど
+			local tekiPlan = GeninKotai.tekiTargets(plan, held)
+			for index = 1, count do
+				expect(plan.mikataTargets[`m{index}`]).toBe(mikataCap)
+				expect(tekiPlan.targets[`t{index}`]).toBe(share - mikataCap)
+			end
+			expect(sum(plan.mikataTargets) + sum(tekiPlan.targets)).toBe(p.MaxKotai)
+		end
+	end
+)
+
 -- 乱数で混ぜた場面
 
 -- 出撃メンバー 1〜4 人と、両軍の部隊（出ている数と返却の求めを含む）を作る
@@ -919,12 +961,17 @@ test(
 
 type SimButai = { id: string, gun: Gun.Gun, x: number, z: number, heisu: number, present: number }
 
+-- 模擬の上限・味方軍の割合・返却の求めの増やし方・1回の判断で出す上限
+type SimSettei = { cap: number, rate: number, step: number, maxPerTick: number }
+
 type Sim = {
 	members: { KotaiHaibun.Member },
 	butai: { SimButai },
 	seen: { [string]: boolean },
 	farSeen: { [string]: boolean },
 	requests: GeninKotai.Requests,
+	-- 省くと、固定の CAP・RATE・STEP・MAX_PER_TICK
+	settei: SimSettei?,
 }
 
 -- 1回の判断で、まとまりの敵軍の個体を戻したときの様子（模擬の確かめ用）
@@ -986,11 +1033,12 @@ local function simStep(sim: Sim): (GeninKotai.WakuPlan, { boolean }, { SimReturn
 		)
 		present[entry.id] = entry.present
 	end
-	local plan = GeninKotai.planWaku(states, sim.members, CAP, RATE, PARAMS)
+	local settei = sim.settei or { cap = CAP, rate = RATE, step = STEP, maxPerTick = MAX_PER_TICK }
+	local plan = GeninKotai.planWaku(states, sim.members, settei.cap, settei.rate, PARAMS)
 	-- 出せる位置は、出し入れしてよい部隊にだけある（視界の中で近い部隊には無い）
 	sim.requests = GeninKotai.updateRequests(plan, present, sim.requests, function(id: string): boolean
 		return simCanPop(sim, id)
-	end, STEP)
+	end, settei.step)
 	local requests = sim.requests.counts
 	local tekiPlan = GeninKotai.tekiTargets(plan, GeninKotai.heldOf(plan, present, requests))
 	-- 目標より多い個体を戻す（サービスの returnExcess と同じ）。味方軍の部隊と、まとまりに入らない敵軍の部隊は、部隊ごとに
@@ -1039,14 +1087,15 @@ local function simStep(sim: Sim): (GeninKotai.WakuPlan, { boolean }, { SimReturn
 	for _, entry in sim.butai do
 		after[entry.id] = entry.present
 	end
-	GeninKotai.fill(plan, tekiPlan, after, requests, math.min(MAX_PER_TICK, CAP - simTotal(sim)), function(id, want)
+	local budget = math.min(settei.maxPerTick, settei.cap - simTotal(sim))
+	GeninKotai.fill(plan, tekiPlan, after, requests, budget, function(id, want)
 		if not simCanPop(sim, id) then
 			return 0
 		end
 		simButai(sim, id).present += want
 		return want
 	end)
-	expect(simTotal(sim) <= CAP).toBe(true)
+	expect(simTotal(sim) <= settei.cap).toBe(true)
 	return plan, GeninKotai.hojuStopped(plan, requests), returns
 end
 
@@ -1101,6 +1150,46 @@ test(
 			{ M = 10, T = 30 },
 		})
 		expect(sim.requests.counts.M).toBe(nil)
+	end
+)
+
+test(
+	"模擬: 既定の値（上限 60・割合 0.25・返却 2）では、1人の近くの敵軍が上限まで出ていると、味方軍は 2 体ずつ返させて 15 体まで出て敵軍は 45 体になり、撃破で空いた枠は味方軍に先に回る",
+	function()
+		local p = Config.GeninKotai
+		local sim = newSim(ONE, {
+			{ id = "M", gun = "Mikatagun", x = 0, z = 110, heisu = 40, present = 0 },
+			{ id = "T", gun = "Tekigun", x = 0, z = -110, heisu = 90, present = 60 },
+		})
+		sim.settei = { cap = p.MaxKotai, rate = p.MikataRate, step = p.MikataReclaimStep, maxPerTick = p.MaxPerTick }
+		local history = {}
+		for _ = 1, 9 do
+			simStep(sim)
+			table.insert(history, presentOf(sim))
+		end
+		-- 味方軍の目標 15 は step の倍数でないので、最後の判断は 1 体だけ返す
+		expect(history).toEqual({
+			{ M = 2, T = 58 },
+			{ M = 4, T = 56 },
+			{ M = 6, T = 54 },
+			{ M = 8, T = 52 },
+			{ M = 10, T = 50 },
+			{ M = 12, T = 48 },
+			{ M = 14, T = 46 },
+			{ M = 15, T = 45 },
+			{ M = 15, T = 45 },
+		})
+		expect(sim.requests.counts.M).toBe(nil)
+		-- 両軍の個体が倒れたら兵数も減る。空いた枠は味方軍に先に回り（その判断では敵軍を補充しない）、次の判断で敵軍が戻る
+		simKill(sim, "T", 5)
+		simKill(sim, "M", 3)
+		local _, stopped = simStep(sim)
+		expect(stopped).toEqual({ true })
+		expect(presentOf(sim)).toEqual({ M = 15, T = 40 })
+		simStep(sim)
+		expect(presentOf(sim)).toEqual({ M = 15, T = 45 })
+		expect(simButai(sim, "M").heisu).toBe(37)
+		expect(simButai(sim, "T").heisu).toBe(85)
 	end
 )
 

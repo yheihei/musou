@@ -1,5 +1,6 @@
 --!strict
--- 下忍の個体の上限を比べる負荷の記録（#76 の PM判断 2026-10-21。サーバー全体の上限 MaxKotai を 40 → 48 → 60 で段階的に比べる）。
+-- 下忍の個体の上限を比べる負荷の記録（#76 の PM判断 2026-10-21。サーバー全体の上限 MaxKotai を 40 → 48 → 60 で比べ、15:49 の
+-- 判断で既定を 60 にした。上げた後の負荷と、40・48 との比べにも使う）。
 -- 数え方は ReplicatedStorage.Shared.KotaiFuka、値は Config.luau の KotaiFuka 節にある。上限の切り替え（窓口の SetMaxKotai）は
 -- GeninKotaiService が持つ。ゲームの動きは変えず、数えるだけにする。
 --
@@ -23,7 +24,8 @@
 -- - 時間の内訳（#76 の PM判断 2026-10-21 11:50）: Interval ごとに、出撃メンバーごとの交戦・上忍と首領・移動・手待ちの秒と、
 --   空白の中の移動・手待ちの秒、撃破の後の空白（増援の再出現の時間）。出撃メンバーが近くの下忍を倒した時刻はメンバーごとに覚える
 -- - 上限の滞在と需要の山: 出し入れの判断ごとに、上限に届いた判断の続きと、需要がしきい値以上の回数・BamenJuyo を超えた場面
---   （場面の中で需要が一番多い判断の出撃メンバーの位置と一番近い拠点）
+--   （場面の中で需要が一番多い判断の出撃メンバーの位置と一番近い拠点）。上限に届いたかは判断のときの今の上限で数え、
+--   BamenJuyo（旧既定の上限 40。10/21 の記録と比べる値）を超えたことと分ける
 -- - クライアントの同時記録: 始めたら出撃メンバーの Player の Attribute の KotaiFukaBango（記録の番号）と KotaiFukaKiroku
 --   （ラベル）を書き、止めたら KotaiFukaKiroku を消す。クライアント（KotaiFukaController）は同じ区間の描画と入力の反応を数え、
 --   止まったらまとめを LocalPlayer の Attribute の KotaiFukaClient に書く（サーバーには送らない）
@@ -845,8 +847,10 @@ local function registerDebugCommands()
 			.. "上忍と首領 jonin の秒、shurui は始まりが撃破の後 Gekiha か Sonota か）、saishutsugen は撃破の後の空白の長さ"
 			.. "（増援の再出現の時間。uchikiri は記録の終わりで続いているもの）、jikan は出撃メンバーごとの時間の内訳"
 			.. "（交戦 sento・上忍と首領 jonin・移動 idou・手待ち machi。machiChikaku は近くに下忍がいた手待ち）、"
-			.. "waku の todoitaByo と renzokuByo は上限に届いた秒と続けて届いた一番長い秒、juyo は需要の山（しきい値ごとの"
-			.. "回数と秒、bamen は需要が BamenJuyo を超えた場面の始まり・終わり・需要と個体の数の最大・まとまりの数・"
+			.. "waku の todoitaByo と renzokuByo は判断のときの上限（settei の cap。記録の間に替えたら setteiRireki）に"
+			.. "届いた秒と続けて届いた一番長い秒、"
+			.. "juyo は需要の山（しきい値ごとの回数と秒、bamen は需要が BamenJuyo（旧既定の上限 40。10/21 の記録と比べる値で、"
+			.. "超えても今の上限に届いたことにはならない）を超えた場面の始まり・終わり・需要と個体の数の最大・まとまりの数・"
 			.. "出撃メンバーの位置と一番近い拠点）、teki.sento は交戦の間の周りの敵、client はクライアントの記録の Attribute、"
 			.. "gekiha は撃破/分、hantei は判定1つの当てた数と倒した数、"
 			.. "heartbeat はサーバーの Heartbeat の間隔（ミリ秒）、ai は下忍の体の考える処理の時間、stats と memory は Stats の値。"

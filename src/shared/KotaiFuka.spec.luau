@@ -83,7 +83,7 @@ test("分布を窓口に返すときは、値を桁で丸め、数はそのま�
 end)
 
 test(
-	"40 体と比べて p95 が割合以上大きければ悪いとみなし、どちらかが無ければ悪いとしない",
+	"基準（旧既定の 40 体など）と比べて p95 が割合以上大きければ悪いとみなし、どちらかが無ければ悪いとしない",
 	function()
 		expect(KotaiFuka.akka(16.7, 20.04, 0.2)).toBe(true)
 		expect(KotaiFuka.akka(16.7, 20, 0.2)).toBe(false)
@@ -484,6 +484,35 @@ test("需要が超えた場面が記録の終わりで続いていれば、終�
 	expect(juyo.bamen[1].present).toBe(35)
 	expect(juyo.bamen[1].basho).toBe(nil)
 end)
+
+test(
+	"既定の上限 60 では、需要が旧既定の上限 40（場面の需要）を超えても上限に届いたことにはせず、届いたかは今の上限で数える",
+	function()
+		local cap = Config.GeninKotai.MaxKotai
+		local p = Config.KotaiFuka
+		expect(cap).toBe(60)
+		local juyo = KotaiFuka.newJuyo(p.JuyoShikii)
+		local kiroku = KotaiFuka.newTodokanai()
+		local function add(t: number, demand: number, present: number)
+			-- 近くの兵数で決まるまとまりの枠は、需要と上限の小さいほう
+			local s = shindan({ cap = cap, demand = demand, present = present, quota = math.min(demand, cap) })
+			KotaiFuka.addTodokanai(kiroku, KotaiFuka.todokanai(s), 0.5)
+			KotaiFuka.addJuyo(juyo, t, s, p.BamenJuyo, p.BamenMax, nil)
+		end
+		-- 需要 50 で 46 体（旧既定の 40 は超えたが、今の上限 60 には兵が足りずに届かない）
+		add(0, 50, 46)
+		-- 需要 75 で上限の 60 体
+		add(0.5, 75, 60)
+		-- 場面は需要が 40 を超えた続きの1つ。上限に届いたのは 60 体の判断だけ
+		expect(#juyo.bamen).toBe(1)
+		expect(juyo.bamen[1].juyo).toBe(75)
+		expect(kiroku.kaisu).toBe(2)
+		expect(kiroku.todoita).toBe(1)
+		expect(kiroku.riyuByo.heisu).toBe(5)
+		-- 需要が今の上限以上だった判断も1回
+		expect(juyo.kaisu[table.find(p.JuyoShikii, cap) :: number]).toBe(1)
+	end
+)
 
 test(
 	"描画の様子は、1×1 の窓を最小化、RenderStepped 0 回を背面、Heartbeat より少ない描画を間引きとし、ほかを前面にする",

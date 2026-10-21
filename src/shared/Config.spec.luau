@@ -1022,7 +1022,7 @@ local SNAPSHOT = {
 		GroupDistance = 80,
 	},
 	GeninKotai = {
-		MaxKotai = 40,
+		MaxKotai = 60,
 		MikataRate = 0.25,
 		MikataReclaimStep = 2,
 		Interval = 0.5,
@@ -1037,12 +1037,12 @@ local SNAPSHOT = {
 	},
 	KotaiPool = {
 		Prewarm = {
-			Mikatagun = 10,
-			Tekigun = 40,
-		},
-		MaxIdle = {
 			Mikatagun = 15,
 			Tekigun = 60,
+		},
+		MaxIdle = {
+			Mikatagun = 23,
+			Tekigun = 90,
 		},
 		PrewarmPerFrame = 2,
 	},
@@ -1623,14 +1623,17 @@ test("値は数値・文字列・真偽値と表だけで、Roblox の型を含�
 end)
 
 test(
-	"負荷の記録の需要の山は、しきい値が小さい順で既定の上限から始まり、場面の需要は既定の上限、移動の速さは補充のテンポの記録と同じ",
+	"負荷の記録の需要の山は、しきい値が小さい順で場面の需要（旧既定の上限 40）から始まり、今の既定の上限も数え、移動の速さは補充のテンポの記録と同じ",
 	function()
 		local p = Config.KotaiFuka
-		expect(p.JuyoShikii[1]).toBe(Config.GeninKotai.MaxKotai)
+		-- 場面の需要は 10/21 の記録と比べる旧既定の上限 40 のまま。今の上限に届いたかとは別に数える
+		expect(p.BamenJuyo).toBe(40)
+		expect(p.JuyoShikii[1]).toBe(p.BamenJuyo)
 		for index = 2, #p.JuyoShikii do
 			expect(p.JuyoShikii[index] > p.JuyoShikii[index - 1]).toBe(true)
 		end
-		expect(p.BamenJuyo).toBe(Config.GeninKotai.MaxKotai)
+		-- 需要が今の既定の上限以上だった回数も数える
+		expect(table.find(p.JuyoShikii, Config.GeninKotai.MaxKotai) ~= nil).toBe(true)
 		expect(p.BamenMax >= 1).toBe(true)
 		expect(p.IdouSokudo).toBe(Config.HojuTempo.IdouSokudo)
 		-- 撃破の後とみなす秒は、数える間隔の数回分で、空白に数える秒以下
@@ -1728,20 +1731,21 @@ test("最初から覚えている秘計で、新規の人も持ち込みの上�
 end)
 
 test(
-	"下忍の個体の体の先読みの数は軍の個体の上限を超えず、プールに置ける数の上限は先読みの数以上",
+	"下忍の個体の体の先読みの数は軍の個体の上限と同数で、プールに置ける数の上限は先読みの数より多い",
 	function()
 		local pool = Config.KotaiPool
-		expect(pool.Prewarm.Tekigun <= Config.GeninKotai.MaxKotai).toBe(true)
-		-- 味方軍の個体は、まとまりごとの取り分 × MikataRate の切り捨ての合計なので、MaxKotai × MikataRate の切り捨てを超えない
-		expect(pool.Prewarm.Mikatagun <= math.floor(Config.GeninKotai.MaxKotai * Config.GeninKotai.MikataRate)).toBe(
-			true
-		)
+		local p = Config.GeninKotai
+		-- 敵軍は、近くに味方軍の部隊がいなければ上限まで出す
+		expect(pool.Prewarm.Tekigun).toBe(p.MaxKotai)
+		-- 味方軍の個体は、まとまりごとの取り分 × MikataRate の切り捨ての合計なので、1人（まとまりが1つ）の
+		-- MaxKotai × MikataRate の切り捨てが一番多い
+		expect(pool.Prewarm.Mikatagun).toBe(math.floor(p.MaxKotai * p.MikataRate + 1e-9))
 		for _, gun in Gun.list do
 			local prewarm = pool.Prewarm[gun]
 			local maxIdle = pool.MaxIdle[gun]
 			expect(prewarm >= 0 and prewarm == math.floor(prewarm)).toBe(true)
-			-- 上限が先読みの数より少ないと、先に作った体をプールに置ききれない
-			expect(maxIdle >= prewarm and maxIdle == math.floor(maxIdle)).toBe(true)
+			-- 上限が先読みの数以下だと、倒れた体を見せている間に作り足した体をプールに置ききれない
+			expect(maxIdle > prewarm and maxIdle == math.floor(maxIdle)).toBe(true)
 		end
 		expect(pool.PrewarmPerFrame >= 1).toBe(true)
 	end

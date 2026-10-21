@@ -1,4 +1,6 @@
 --!strict
+local Config = require("./Config")
+local Gun = require("./Gun")
 local KotaiPool = require("./KotaiPool")
 local testkit = require("@testkit")
 
@@ -101,6 +103,63 @@ test(
 		end
 		expect(made()).toBe(40)
 		expect(pool.destroyed).toBe(0)
+	end
+)
+
+test(
+	"既定の先読み（Config の KotaiPool 節）は、1フレームに両軍で合わせて PrewarmPerFrame 体まで作って1人の上限の数をそろえ、その数を出し入れしても作り足さず、倒れた体を見せている間に作り足した分もプールに置ける",
+	function()
+		local pool = Config.KotaiPool
+		local p = Config.GeninKotai
+		-- 1人のときに軍ごとに出せる一番多い数（敵軍は上限まで、味方軍は上限 × 割合の切り捨て）
+		local most = { Tekigun = p.MaxKotai, Mikatagun = math.floor(p.MaxKotai * p.MikataRate + 1e-9) }
+		local make, made = counter()
+		local pools: { [Gun.Gun]: KotaiPool.Pool<number> } = {}
+		for _, gun in Gun.list do
+			pools[gun] = KotaiPool.new(pool.MaxIdle[gun])
+		end
+		-- EnemyService の先読みと同じく、1フレームの数を両軍のひな形で分け合う
+		local frames = 0
+		while true do
+			local thisFrame = 0
+			for _, gun in Gun.list do
+				thisFrame += KotaiPool.fill(pools[gun], pool.Prewarm[gun], pool.PrewarmPerFrame - thisFrame, make)
+			end
+			if thisFrame == 0 then
+				break
+			end
+			expect(thisFrame <= pool.PrewarmPerFrame).toBe(true)
+			frames += 1
+		end
+		expect(made()).toBe(most.Tekigun + most.Mikatagun)
+		expect(frames).toBe(math.ceil((most.Tekigun + most.Mikatagun) / pool.PrewarmPerFrame))
+		for _, gun in Gun.list do
+			local bodies = pools[gun]
+			expect(KotaiPool.alive(bodies)).toBe(most[gun])
+			-- 1人の上限の数を出し入れしても作り足さない
+			for _ = 1, 3 do
+				local out = {}
+				for _ = 1, most[gun] do
+					local item, reused = KotaiPool.take(bodies, make)
+					expect(reused).toBe(true)
+					table.insert(out, item)
+				end
+				for _, item in out do
+					expect(KotaiPool.put(bodies, item)).toBe(true)
+				end
+			end
+			expect(KotaiPool.alive(bodies)).toBe(most[gun])
+			-- 上限の数が出ている間に、倒れた体を見せている分を置ける数まで作り足しても、返すときは全部プールに置ける
+			local out = {}
+			for _ = 1, pool.MaxIdle[gun] do
+				table.insert(out, (KotaiPool.take(bodies, make)))
+			end
+			expect(KotaiPool.alive(bodies)).toBe(pool.MaxIdle[gun])
+			for _, item in out do
+				expect(KotaiPool.put(bodies, item)).toBe(true)
+			end
+			expect(bodies.destroyed).toBe(0)
+		end
 	end
 )
 
