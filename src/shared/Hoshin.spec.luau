@@ -1738,6 +1738,32 @@ test(
 )
 
 test(
+	"実移動: 塞がれた道の途中から引き返す部隊は、塞がれた先の一番近い拠点（東）へ向き直らず、行き先が判断ごとに入れ替わらない",
+	function()
+		local kyotenList, tsunagariList = shiken()
+		-- 味方軍が中央を落とし、中央から東へ向かう途中（東の方が近い）で、中央と東の間を落石で塞がれた
+		setGun(kyotenList, "Chuo", "Mikatagun")
+		block(tsunagariList, "Chuo", "Higashi", "Mikatagun")
+		local data = butaiData(kyotenList, "Mikatagun", "Chuo")
+		local higashi = find(kyotenList, "Higashi")
+		Butai.setMokutekichi(data, { x = higashi.x, z = higashi.z }, {}, "Higashi")
+		data.position = { x = 155, z = -42 }
+		-- 中央へ着く前の 12 秒（判断 6 回）
+		local decisions, track = simulate(kyotenList, tsunagariList, shikenMichi(), data, "Nishi", nil, 12)
+		-- 引き返した後の判断でも、一番近い東へ岩を越えて向き直らず、中央を通って敵軍の本陣を目指し続ける
+		for _, decision in decisions do
+			expect(decision.kyoten).toBe("TekiHonjin")
+			expect(decision.next).toBe("Chuo")
+			expect(decision.riyu).toBe("Koryaku")
+		end
+		-- 東から離れ続ける（東と中央の間を行き来しない）
+		for index = 2, #track do
+			expect(gap(track[index], higashi) >= gap(track[index - 1], higashi) - 1e-6).toBe(true)
+		end
+	end
+)
+
+test(
 	"実移動: 川辺から門前へ向かう途中で川辺を奪い返されたら、門前へ進まずに川辺へ引き返して突破する",
 	function()
 		local kyotenList, tsunagariList = iga1()
