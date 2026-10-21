@@ -51,6 +51,18 @@ test("勝敗の見出しは勝利か敗北", function()
 	expect(ResultMessage.headline(false)).toBe("敗北")
 end)
 
+test(
+	"勝利のボタンは「もう一度挑む」と「ロビーへ戻る」、敗北は「ロビーへ戻る」だけ",
+	function()
+		expect(ResultMessage.buttonsOf(true)).toEqual({ "Retry", "ReturnToLobby" })
+		expect(ResultMessage.buttonsOf(false)).toEqual({ "ReturnToLobby" })
+		-- 呼ぶたびに新しい表を返す（前の結果の並びを書き換えても次の画面に持ち越さない）
+		local first = ResultMessage.buttonsOf(false)
+		table.insert(first, "Retry")
+		expect(ResultMessage.buttonsOf(false)).toEqual({ "ReturnToLobby" })
+	end
+)
+
 test("勝敗の理由を文にし、表に無い理由はそのまま返す", function()
 	expect(ResultMessage.reasonOf("TekigunShuryoGekiha")).toBe("敵軍の首領を討ち取った")
 	expect(ResultMessage.reasonOf("TimeUp")).toBe("時間切れ")

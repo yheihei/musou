@@ -1,7 +1,7 @@
 --!strict
 -- ステージの結果（Remotes.StageResult）を、リザルト画面に出す文に直す。Roblox の API は使わない。
 -- 勝敗の見出し、勝敗の理由（RemoteSchema.ResultReason）の文、経過時間、開放したステージの名前、得た巻物、
--- 上がった熟練度、新しく覚えた秘計の名前、リーダー以外への待ちの文を作り、届いた値の形を確かめる。
+-- 上がった熟練度、新しく覚えた秘計の名前、勝敗ごとのリーダーのボタン、リーダー以外への待ちの文を作り、届いた値の形を確かめる。
 --
 -- - 経過時間は「分:秒」で書く。分は桁をそろえず、60 分を超えても分で数える（0:05、12:34、75:00）
 -- - 秒の端数は切り捨てる。負の値と数でない値は 0 秒にする
@@ -69,6 +69,16 @@ end
 function ResultMessage.hikeiName(hikeiId: string): string
 	local definition = Hikei.get(hikeiId)
 	return if definition then definition.displayName else hikeiId
+end
+
+-- リーダーに出すボタン（次の行動）。左から並べる順
+export type Button = "Retry" | "ReturnToLobby"
+
+-- 勝敗ごとのボタン。勝利は「もう一度挑む」と「ロビーへ戻る」、敗北は「ロビーへ戻る」だけ。
+-- サーバーの Retry は選んだステージを残してロビーへ戻るだけ（#62）で、敗北の画面で「もう一度挑む」を選んでもロビーに
+-- 着くので、表示が約束する行動と行き先がそろうよう、敗北では出さない（#127 の PM判断 2026-10-21。勝利の画面は変えない）
+function ResultMessage.buttonsOf(victory: boolean): { Button }
+	return if victory then { "Retry", "ReturnToLobby" } else { "ReturnToLobby" }
 end
 
 -- リーダー以外に出す待ちの文。リーダーの名前が分からなければ名前を省く

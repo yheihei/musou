@@ -10,10 +10,13 @@
 -- - 得た巻物は、決着したときに使っていたキャラクターと数を出す。0 本でも出す
 -- - 熟練度は系統ごと（Jukurendo.keitoList の順）に、上がった分と上げた戦い方の数を出す。上がらなかった系統も +0 で出す
 -- - 新しく覚えた秘計が無ければ、その欄は出さない
--- - リーダーには「もう一度挑む」と「ロビーへ戻る」のボタン、ほかの人には待ちの文を出す。
+-- - リーダーには、勝利なら「もう一度挑む」と「ロビーへ戻る」、敗北なら「ロビーへ戻る」だけのボタン（ResultMessage.buttonsOf。
+--   #127 の PM判断 2026-10-21）、ほかの人には待ちの文を出す。ボタンが1つなら帯の中央に置く。
+--   出すボタンは結果を受けるたびに勝敗で決め直す（敗北の後の勝利に、前の並びを持ち越さない）。
 --   リーダーかは PartyState が届くたびに確かめ直す（リザルトの途中でリーダーが抜けたら、次のリーダーにボタンを出す）
--- - 押したら両方のボタンを止めて二重に送らない。PENDING_TIME 秒たってもリザルトのままなら（受け付けられなかったら）戻す
--- - ゲームパッドのときは、画面が開いたら最初のボタンを選ぶ（スティックで左右に移動、A で決定）。
+-- - 押したらボタンを止めて二重に送らない。PENDING_TIME 秒たってもリザルトのままなら（受け付けられなかったら）戻す
+-- - ゲームパッドのときは、画面が開いたら最初のボタン（敗北なら「ロビーへ戻る」）を選ぶ（勝利はスティックで左右に移動、
+--   A で決定。出していないボタンへは移らない）。
 --   押したら選択を外し、ロビーに戻ったときに出撃前の画面が最初のボタンを選べるようにする
 -- - 押した音は Confirm。ゲームパッドやキーの操作で選んでいるボタンが移ったら Cursor を鳴らす
 -- - 中身が画面の高さに収まらなければ、パネルの中をスクロールする（applyLayout）。
@@ -224,9 +227,7 @@ local function buildGui(): Gui
 		TextSize = Ui.TextSize.Large,
 		Text = "ロビーへ戻る",
 	})
-	-- ゲームパッドの左右で2つのボタンを行き来する
-	retry.NextSelectionRight = returnToLobby
-	returnToLobby.NextSelectionLeft = retry
+	-- 並べる位置とゲームパッドの左右の行き来は、結果を受けたときに出すボタンで決める（placeButtons）
 	local waiting = Ui.text({
 		Name = "Waiting",
 		Size = UDim2.fromScale(1, 1),
@@ -354,6 +355,27 @@ local function applyLayout(gui: Gui)
 	end
 end
 
+-- 出すボタンを帯に並べる（list は左から）。1つなら帯の中央、2つなら中央を BUTTON_GAP あけて左右に置く。
+-- ゲームパッドの左右は、並べたボタンの隣だけへ移る（出していないボタンへは移らない）
+local function placeButtons(gui: Gui, list: { TextButton })
+	for _, button in { gui.retry, gui.returnToLobby } do
+		button.NextSelectionLeft = nil
+		button.NextSelectionRight = nil
+	end
+	for index, button in list do
+		if #list == 1 then
+			button.AnchorPoint = Vector2.new(0.5, 0)
+			button.Position = UDim2.fromScale(0.5, 0)
+		else
+			local left = index == 1
+			button.AnchorPoint = Vector2.new(if left then 1 else 0, 0)
+			button.Position = UDim2.new(0.5, if left then -BUTTON_GAP / 2 else BUTTON_GAP / 2, 0, 0)
+		end
+		button.NextSelectionLeft = list[index - 1]
+		button.NextSelectionRight = list[index + 1]
+	end
+end
+
 -- PartyState の中のリーダーの名前。リーダーがいないか、メンバーに見つからなければ nil
 local function leaderNameOf(state: RemoteSchema.PartyState): string?
 	for _, member in state.members do
@@ -459,6 +481,13 @@ function ResultController.start()
 	local returnRemote = remotes:WaitForChild("ReturnToLobby") :: RemoteEvent
 	local gui = buildGui()
 	local buttons = { gui.retry, gui.returnToLobby }
+	local buttonOf: { [ResultMessage.Button]: TextButton } = {
+		Retry = gui.retry,
+		ReturnToLobby = gui.returnToLobby,
+	}
+	-- 今の結果で出すボタン（左から）。結果を受けるたびに勝敗で決め直す
+	local shown: { TextButton } = table.clone(buttons)
+	placeButtons(gui, shown)
 	-- 中身の高さ（結果を書いたとき）と画面の大きさが変わるたびに、パネルの大きさを決め直す
 	gui.list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
 		applyLayout(gui)
@@ -505,8 +534,8 @@ function ResultController.start()
 			then
 				return
 			end
-			if not GuiService.SelectedObject then
-				GuiService.SelectedObject = gui.retry
+			if not GuiService.SelectedObject and shown[1] then
+				GuiService.SelectedObject = shown[1]
 			end
 		end)
 	end
@@ -529,8 +558,8 @@ function ResultController.start()
 		end
 	end
 
-	local function press(remote: RemoteEvent)
-		if pending or not gui.screen.Enabled or not isLeader then
+	local function press(button: TextButton, remote: RemoteEvent)
+		if pending or not gui.screen.Enabled or not isLeader or not table.find(shown, button) then
 			return
 		end
 		pending = true
@@ -564,7 +593,7 @@ function ResultController.start()
 		gui.waiting.Text = ResultMessage.waitingFor(if state then leaderNameOf(state) else nil)
 		gui.waiting.Visible = not isLeader
 		for _, button in buttons do
-			button.Visible = isLeader
+			button.Visible = isLeader and table.find(shown, button) ~= nil
 		end
 		if not visible or not wasVisible then
 			-- 閉じたときと開いたときは、押した後の待ちを持ち越さない
@@ -592,6 +621,11 @@ function ResultController.start()
 		local received = value :: RemoteSchema.StageResult
 		result = received
 		fill(gui, received)
+		shown = {}
+		for _, id in ResultMessage.buttonsOf(received.victory) do
+			table.insert(shown, buttonOf[id])
+		end
+		placeButtons(gui, shown)
 		refresh()
 	end)
 	-- 渡される PartyState は、続けて届いたときに最新でないことがある（決着から結果までが同じフレームに届く）。
@@ -604,10 +638,10 @@ function ResultController.start()
 		refresh()
 	end)
 	gui.retry.Activated:Connect(function()
-		press(retryRemote)
+		press(gui.retry, retryRemote)
 	end)
 	gui.returnToLobby.Activated:Connect(function()
-		press(returnRemote)
+		press(gui.returnToLobby, returnRemote)
 	end)
 	Ui.onInputKindChanged(function(kind)
 		if kind == "Gamepad" and gui.screen.Enabled and isLeader and not pending and not GuiService.SelectedObject then
