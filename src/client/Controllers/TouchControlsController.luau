@@ -19,6 +19,9 @@
 --   弱い金属の色にし、体力が危ないときの赤と分ける（#182・#178 の PM判断 10/21 09:50。判断は ReplicatedStorage.Shared.OugiHyoji、
 --   色は HudIsho.jotaiIroOf）。秘計の枚は HUD と同じく名前を出し、使用済みの枚は暗くして
 --   「使用済み」を出す。持ち込みの無い枚は出さない。暗いボタンも押せば送る（使えるかはサーバーが決める）
+-- - ボタンと秘計の枚は、HUD の共通の意匠（#182 の PM判断 10/21 09:50。HUD の監査の 14）の暗い地（墨）と薄い金属の縁にし、
+--   PC の秘計の枚と同じ地と縁の透明度・角の丸み・使用済みの斜めの線にする（HudIsho.Mai）。押している間は地を濃くして
+--   縁を金で太くし、使えない見た目（ストックの無い奥義・使用済みの秘計）では地と縁を薄くして文字と縁を弱い金属の色にする
 -- - 画面は横向きに固定する（PlayerGui.ScreenOrientation）
 -- - テストプレイでの確認用に、ボタンは PlayerGui.TouchControls の Attack・ChargeKogeki・Guard・Ougi・Hikei1〜3（TextButton）で、
 --   位置と大きさは AbsolutePosition・AbsoluteSize で読める
@@ -33,6 +36,7 @@ local OugiHyoji = require(ReplicatedStorage.Shared.OugiHyoji)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local HudIsho = require(script.Parent.Parent.HudIsho)
+local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -44,10 +48,11 @@ local player = Players.LocalPlayer
 
 -- InputController に渡す、押している入力の元
 local SOURCE: InputController.Source = "Touch"
--- 背景の透明度。押していないとき、押している間、使えない見た目のとき（奥義のストックが無い・秘計を使った）
-local IDLE_TRANSPARENCY = 0.3
+-- 地の透明度。押していないとき、押している間、使えない見た目のとき（奥義のストックが無い・秘計を使った）。
+-- 押していないときと使えないときは、PC の秘計の枚と同じ（HudIsho.Mai）
+local IDLE_TRANSPARENCY = HudIsho.Mai.Chi
 local PRESSED_TRANSPARENCY = 0.05
-local DIM_TRANSPARENCY = 0.65
+local DIM_TRANSPARENCY = HudIsho.Mai.ChiTsukaenai
 -- 縁の太さ。押していないときと押している間
 local IDLE_STROKE = 2
 local PRESSED_STROKE = 4
@@ -69,11 +74,17 @@ type View = {
 	onRelease: (() -> ())?,
 }
 
+-- 秘計の枚の名前の上端と高さ（設計の大きさのピクセル）。使用済みの斜めの線は名前の真ん中を切る
+local HIKEI_NAME_Y = 10
+local HIKEI_NAME_HEIGHT = 44
+
 -- 秘計の枚1つ
 type HikeiCard = {
 	view: View,
 	name: TextLabel,
 	used: TextLabel,
+	-- 使用済みの印。枚を斜めに切る線
+	sen: Frame,
 }
 
 local screen: ScreenGui
@@ -88,14 +99,22 @@ local hikeiCards: { HikeiCard } = {}
 -- 収まらないと警告した画面の大きさ。同じ大きさで何度も警告しない
 local warnedSize: Vector2? = nil
 
+-- ボタンの見た目。押している間は地を濃くして縁を金で太くし、使えない見た目では地と縁を薄くして、文字と縁を弱い金属の色にする
 local function refreshLook(view: View)
 	local pressed = next(view.touches) ~= nil
 	view.button.BackgroundTransparency = if pressed
 		then PRESSED_TRANSPARENCY
 		elseif view.dimmed then DIM_TRANSPARENCY
 		else IDLE_TRANSPARENCY
-	view.button.TextColor3 = if view.dimmed and not pressed then Ui.Color.Disabled else Ui.Color.Text
-	view.stroke.Color = if pressed then Ui.Color.Selected elseif view.dimmed then Ui.Color.Disabled else Ui.Color.Accent
+	view.button.TextColor3 = if view.dimmed and not pressed then HudIsho.NibuKinzoku else Ui.Color.Text
+	view.stroke.Color = if pressed
+		then HudIsho.Color.Kin
+		elseif view.dimmed then HudIsho.NibuKinzoku
+		else HudIsho.Color.Kinzoku
+	view.stroke.Transparency = if pressed
+		then 0
+		elseif view.dimmed then HudIsho.Mai.FuchiTsukaenai
+		else HudIsho.Mai.Fuchi
 	view.stroke.Thickness = if pressed then PRESSED_STROKE else IDLE_STROKE
 end
 
@@ -146,7 +165,7 @@ local function bind(view: View)
 	end)
 end
 
--- ボタンを作る。round なら丸いボタンにする
+-- ボタンを作る。round なら丸いボタン、そうでなければ角を少し丸めた四角い枚にする。地は墨、縁は薄い金属（HudIsho.fuchi）
 local function newView(
 	name: string,
 	text: string,
@@ -155,17 +174,13 @@ local function newView(
 	onPress: () -> (),
 	onRelease: (() -> ())?
 ): View
-	local stroke: UIStroke = Ui.create("UIStroke", {
-		Color = Ui.Color.Accent,
-		Thickness = IDLE_STROKE,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-	})
+	local stroke: UIStroke = HudIsho.fuchi(IDLE_STROKE, HudIsho.Mai.Fuchi)
 	local scaler: UIScale = Ui.create("UIScale", { Name = "TouchScale" })
 	local button: TextButton = Ui.create("TextButton", {
 		Name = name,
 		AutoButtonColor = false,
 		Selectable = false,
-		BackgroundColor3 = Ui.Color.Panel,
+		BackgroundColor3 = HudIsho.Color.Sumi,
 		BackgroundTransparency = IDLE_TRANSPARENCY,
 		BorderSizePixel = 0,
 		Font = Ui.Font.Heavy,
@@ -175,7 +190,7 @@ local function newView(
 		Text = text,
 		Parent = screen,
 	}, {
-		Ui.create("UICorner", { CornerRadius = if round then UDim.new(0.5, 0) else UDim.new(0, 10) }),
+		Ui.create("UICorner", { CornerRadius = if round then UDim.new(0.5, 0) else UDim.new(0, HudIsho.Mai.Kado) }),
 		stroke,
 		scaler,
 	})
@@ -238,21 +253,22 @@ local function buildGui()
 			InputController.hikei(slot)
 		end)
 		view.button.Visible = false
+		-- 名前は PC の秘計の枚と同じ暗い縁取り。枚の内側の左右は小さい札の余白（HudKankaku.FudaYoko）
 		local name = Ui.text({
 			Name = "HikeiName",
-			Position = UDim2.fromOffset(6, 10),
-			Size = UDim2.new(1, -12, 0, 44),
+			Position = UDim2.fromOffset(HudKankaku.FudaYoko, HIKEI_NAME_Y),
+			Size = UDim2.new(1, -HudKankaku.FudaYoko * 2, 0, HIKEI_NAME_HEIGHT),
 			Font = Ui.Font.Heavy,
 			TextSize = Ui.TextSize.Title,
 			TextXAlignment = Enum.TextXAlignment.Center,
-			TextStrokeTransparency = 0.5,
 			Parent = view.button,
 		})
+		HudIsho.rinkaku(name, 1.5)
 		local used = Ui.text({
 			Name = "Used",
 			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 6, 1, -8),
-			Size = UDim2.new(1, -12, 0, 24),
+			Position = UDim2.new(0, HudKankaku.FudaYoko, 1, -8),
+			Size = UDim2.new(1, -HudKankaku.FudaYoko * 2, 0, 24),
 			Font = Ui.Font.Bold,
 			TextColor3 = Ui.Color.Disabled,
 			TextXAlignment = Enum.TextXAlignment.Center,
@@ -260,7 +276,15 @@ local function buildGui()
 			Visible = false,
 			Parent = view.button,
 		})
-		table.insert(hikeiCards, { view = view, name = name, used = used })
+		-- 使用済みの印。名前の真ん中を左下から右上へ斜めに切る線（PC の秘計の枚と同じ。入力は受け取らない）
+		local sen = HudIsho.kirikomi({
+			Name = "UsedSen",
+			Position = UDim2.new(0.5, 0, 0, HIKEI_NAME_Y + HIKEI_NAME_HEIGHT / 2),
+			Size = UDim2.new(1, -8, 0, 2),
+			Visible = false,
+			Parent = view.button,
+		}, Ui.Color.Disabled, HudIsho.Mai.SenKatamuki, "None")
+		table.insert(hikeiCards, { view = view, name = name, used = used, sen = sen })
 	end
 end
 
@@ -374,6 +398,7 @@ local function refreshHikei()
 			card.name.Text = definition.displayName
 			card.name.TextColor3 = if isUsed then Ui.Color.Disabled else Ui.Color.Text
 			card.used.Visible = isUsed
+			card.sen.Visible = isUsed
 			card.view.dimmed = isUsed
 			refreshLook(card.view)
 		end

@@ -106,3 +106,38 @@ test(
 		expect(TouchControls.isShown("On", device(), "Battle", false, false)).toBe(true)
 	end
 )
+
+test(
+	"タッチの操作ボタンと秘計の枚は、PC の秘計の枚と同じ HUD の意匠（墨の地と薄い金属の縁、使用済みの斜めの線）で作る",
+	function()
+		-- 古い意匠（灰色の地・金の縁・角の丸み 10）に戻さない（#182 の PM判断 10/21 09:50。HUD の監査の 14）
+		local source = testkit.readFile("src/client/Controllers/TouchControlsController.luau") :: string
+		expect(source ~= nil).toBe(true)
+		for _, word in
+			{
+				"HudIsho.fuchi(IDLE_STROKE, HudIsho.Mai.Fuchi)",
+				"BackgroundColor3 = HudIsho.Color.Sumi",
+				"UDim.new(0, HudIsho.Mai.Kado)",
+				'Name = "UsedSen"',
+				"HudIsho.rinkaku(name, 1.5)",
+			}
+		do
+			if not string.find(source, word, 1, true) then
+				error(`TouchControlsController.luau に「{word}」が無い`)
+			end
+		end
+		for _, word in { "Ui.Color.Panel", "Ui.Color.Accent", "Ui.Color.Selected" } do
+			if string.find(source, word, 1, true) then
+				error(`TouchControlsController.luau に「{word}」がある`)
+			end
+		end
+		-- PC の秘計の枚も同じ地と縁の透明度と角の丸みを使う
+		local hud = testkit.readFile("src/client/Controllers/HUDController.luau") :: string
+		expect(hud ~= nil).toBe(true)
+		for _, word in { "HudIsho.Mai.ChiTsukaenai", "HudIsho.Mai.FuchiTsukaenai", "UDim.new(0, HudIsho.Mai.Kado)" } do
+			if not string.find(hud, word, 1, true) then
+				error(`HUDController.luau に「{word}」が無い`)
+			end
+		end
+	end
+)

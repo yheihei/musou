@@ -180,12 +180,12 @@ type HikeiSlot = {
 	sen: Frame,
 }
 
--- 秘計の枚の地と縁の透明度（使えるときと使用済み）と、使用済みの印の線の傾き（度）
-local HIKEI_TRANSPARENCY = 0.3
-local HIKEI_USED_TRANSPARENCY = 0.72
-local HIKEI_FUCHI_TRANSPARENCY = 0.25
-local HIKEI_USED_FUCHI_TRANSPARENCY = 0.7
-local HIKEI_SEN_ROTATION = -14
+-- 秘計の枚の地と縁の透明度（使えるときと使用済み）と、使用済みの印の線の傾き（度）。スマホの秘計の枚と同じ値（HudIsho.Mai）
+local HIKEI_TRANSPARENCY = HudIsho.Mai.Chi
+local HIKEI_USED_TRANSPARENCY = HudIsho.Mai.ChiTsukaenai
+local HIKEI_FUCHI_TRANSPARENCY = HudIsho.Mai.Fuchi
+local HIKEI_USED_FUCHI_TRANSPARENCY = HudIsho.Mai.FuchiTsukaenai
+local HIKEI_SEN_ROTATION = HudIsho.Mai.SenKatamuki
 
 -- ストックの丸1つと、その縁
 type Pip = {
@@ -265,7 +265,9 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 			Size = UDim2.fromOffset(HIKEI_WIDTH, HIKEI_HEIGHT),
 			Visible = false,
 		}, HIKEI_TRANSPARENCY, "None")
-		for _, child in { Ui.create("UICorner", { CornerRadius = UDim.new(0, 4) }), fuchi, key, name, used, sen } do
+		for _, child in
+			{ Ui.create("UICorner", { CornerRadius = UDim.new(0, HudIsho.Mai.Kado) }), fuchi, key, name, used, sen }
+		do
 			child.Parent = frame
 		end
 		table.insert(slots, { frame = frame, fuchi = fuchi, key = key, name = name, used = used, sen = sen })

@@ -166,7 +166,8 @@ function HudIsho.shirase(props: { [string]: any }, children: { Instance }?): Fra
 	return Ui.create("Frame", base, list)
 end
 
--- ここから、使えるものと空・使えないものの塗り分け（#182・#178 の PM判断 10/21 09:50。HUD の監査の 8）。
+-- ここから、使えるものと空・使えないものの塗り分けと、秘計の枚とスマホの操作ボタンの地と縁（#182・#178 の PM判断
+-- 10/21 09:50。HUD の監査の 8・14）。
 -- 使える奥義のストックの丸・タッチの奥義のボタンの札・満タンの奥義ゲージは金の系統で塗り、空のストックの丸と 0 本の札は
 -- 塗らずに弱い金属の色の縁と数字にする（使えるかの判断は ReplicatedStorage.Shared.OugiHyoji）。体力の危険の赤
 -- （Ui.Color.HealthLow）と、ためている途中の奥義ゲージの橙（Ui.Color.Gauge）とは別の系統にする。
@@ -200,5 +201,18 @@ function HudIsho.jotaiIroOf(tsukaeru: boolean): JotaiIro
 		moji = HudIsho.NibuKinzoku,
 	}
 end
+
+-- 秘計の枚とスマホの操作ボタンの地と縁（HUD の監査の 14）。PC の秘計の枚（HUDController）と、スマホの秘計の枚と操作ボタン
+-- （TouchControlsController）を同じ見た目にする。地は墨（Color.Sumi）、縁は薄い金属（fuchi）で、使えないもの（使用済みの
+-- 秘計・ストックの無い奥義）は地と縁を薄くする。Chi と Fuchi は地と縁の透明度、Kado は四角い枚の角の丸み（ピクセル）、
+-- SenKatamuki は使用済みの枚を斜めに切る線の傾き（度）
+HudIsho.Mai = {
+	Chi = 0.3,
+	ChiTsukaenai = 0.72,
+	Fuchi = 0.25,
+	FuchiTsukaenai = 0.7,
+	Kado = 4,
+	SenKatamuki = -14,
+}
 
 return HudIsho
