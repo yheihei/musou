@@ -795,6 +795,35 @@ test(
 	end
 )
 
+test(
+	"制圧の後の再接続（#181 の比べる設定）で動く再編中断の部隊は、軍団の札を出さず、#102 の理由（再接続・帰還・戦力不足）で"
+		.. "2行目を書き、兵数の行に予備兵を残す",
+	function()
+		local chudan = { yobihei = 50, jotai = "SaihenChudan", chudan = "Koritsu", riyu = "NoRoute" }
+		local mukau = ButaiJotai.shosaiOf(hikiiru({
+			jotai = "Shingun",
+			ikisaki = "門前",
+			riyu = "Saisetsuzoku",
+			mokuhyo = "門前",
+			gundan = chudan,
+		}))
+		expect(mukau.fuda).toBe(nil)
+		expect(mukau.jotai).toBe("再接続 → 門前")
+		expect(mukau.heisu).toBe("兵 30 ・ 予備 50")
+		local sagaru = ButaiJotai.shosaiOf(hikiiru({
+			jotai = "Shingun",
+			ikisaki = "川辺",
+			riyu = "Kikan",
+			mokuhyo = "川辺",
+			gundan = chudan,
+		}))
+		expect(sagaru.jotai).toBe("帰還 → 川辺")
+		local matsu = ButaiJotai.shosaiOf(hikiiru({ riyu = "Senryoku", mokuhyo = "川辺", gundan = chudan }))
+		expect(matsu.fuda).toBe(nil)
+		expect(matsu.jotai).toBe("待機（戦力不足）")
+	end
+)
+
 -- 届く順の食い違い（#181 の 10/21 の PM判断）
 
 test(

@@ -42,6 +42,10 @@
 --   候補を外した理由、向かえる先が戻った（復旧）時刻、次の判断で再編先を選んだ時刻、実際に動き出した時刻、着いた時刻、
 --   再編を再開した時刻（予備兵から最初に兵を移した時刻）と終わり方、待つ間の率いる部隊の交戦と兵力の会計（keiro）。
 --   再編を再開できた回（Saikai）だけを再開の成功に数え、決着で打ち切られた回（Uchikiri）は数えない（keiroMatome）
+-- - 相手の制圧で待つ間の再接続（比べる設定。Hoshin.decideSeiatsuSaisetsuzoku）を使った待ちは、同じ記録に、再接続を選んだ・
+--   動き出した・再接続の拠点に入った・取り返した時刻と、戦力不足で下がるを選んだ・下がった先で待ち始めた時刻、往復と選び直しの
+--   回数を残す（keiroKansoku の saisetsuzoku・keiroTorikaeshi。数え方は saisetsuzokuMatome）。帳簿の決まり（中断の間は兵を移さない）
+--   は変えない
 --
 -- 上忍の軍団の状態（首領の軍団はいつも健在で、首領の撃破でも変えない。守備の軍団は健在と退場だけ）
 -- - 健在（Kenzai）: 上忍が部隊を率いている
@@ -133,6 +137,34 @@ export type Kaikei = { genzaihei: number, yobihei: number, sonmo: number }
 -- 経路なしの待ちの場面が変わった記録。bamen は場面（Hoshin.luau の Bamen）か、向かえる先が戻った Fukkyu
 export type BamenRireki = { at: number?, bamen: string }
 
+-- 相手の制圧で待つ間の再接続（#181 の比べる設定。Hoshin.decideSeiatsuSaisetsuzoku）の記録（時刻は呼ぶ側の時計の秒。
+-- 渡さなければ nil）。再接続（取り返しに向かう）と、戦力不足で下がる（帰還 Kikan・下がった先で待つ Senryoku）を数える
+export type SaisetsuzokuKiroku = {
+	-- 前の観測の判断（Saisetsuzoku・Kikan・Senryoku。使っていなければ nil）と、部隊がその先の拠点の範囲の中にいたか
+	riyu: string?,
+	naka: boolean,
+	-- 再接続を選んだ最初の時刻と回数（下がるか使わない判断から替わった回数）、最後に選んだ再接続の拠点と、選んだ時の位置
+	sentakuAt: number?,
+	kaisu: number,
+	saki: string?,
+	ichi: { x: number, z: number }?,
+	-- 再接続を選んだ後に、目的地へ動いていて IdoKyori より離れた最初の時刻と、再接続の拠点の範囲に入った最初の時刻
+	idoAt: number?,
+	tochakuAt: number?,
+	-- 選んだ再接続の拠点を自分の軍が制圧した（取り返した）最初の時刻と回数、そのとき部隊が範囲の中にいたか
+	torikaeshiAt: number?,
+	torikaeshiKaisu: number,
+	torikaeshiNaka: boolean?,
+	-- 戦力不足で下がるを選んだ最初の時刻と回数、最後の下がる先と、下がった先で待ち始めた最初の時刻
+	taikyakuAt: number?,
+	taikyakuKaisu: number,
+	taikyakuSaki: string?,
+	taikyakuTochakuAt: number?,
+	-- 下がった後にまた再接続を選んだ回数（往復）と、同じ判断のまま先を別の拠点へ替えた回数（選び直し）
+	ofuku: number,
+	erabinaoshi: number,
+}
+
 -- 経路なしの待ちの記録（時刻は呼ぶ側の時計の秒。渡さなければ nil）。待ちに入ってから、向かえる先が戻り（復旧）、
 -- 次の判断で再編先を選び、実際に動き出し、着いて、再編を再開するまでを1つに残す。選んだ後にまた向かえる先が無くなったら、
 -- 同じ記録のまま数えて（saisetsudan）、選んでからの時刻を外して待ち直す
@@ -185,6 +217,8 @@ export type KeiroKiroku = {
 	mondai: { string },
 	-- 前に観測した時刻
 	kansokuAt: number?,
+	-- 相手の制圧で待つ間の再接続（比べる設定）を使った記録。使っていなければ nil
+	saisetsuzoku: SaisetsuzokuKiroku?,
 }
 
 -- 経路なしの待ちの観測（呼ぶ側が戦場から求めて、部隊を進める間隔ごとに keiroKansoku に渡す）
@@ -202,6 +236,9 @@ export type KeiroKansoku = {
 	idochu: boolean?,
 	-- 率いる部隊が交戦しているか
 	kosen: boolean?,
+	-- 相手の制圧で待つ間の再接続（比べる設定）の今の判断。riyu は Saisetsuzoku・Kikan・Senryoku、saki はその先の拠点、
+	-- naka は部隊がその範囲の中にいるか。使っていなければ nil
+	saisetsuzoku: { riyu: string, saki: string?, naka: boolean? }?,
 }
 
 -- 経路なしの待ちの区切りの間の秒数（どちらかの時刻が無ければ nil）。machi は待ちに入ってから向かえる先が戻るまで、
@@ -228,6 +265,23 @@ export type KeiroKazu = {
 	gekiha: number,
 	uchikiri: number,
 	keizoku: number,
+}
+
+-- 相手の制圧で待つ間の再接続（比べる設定）を使った経路なしの待ちの数え方。kiroku は再接続か下がるを選んだ記録の数、
+-- saisetsuzoku・taikyaku はそれぞれを選んだ回数の合計、torikaeshi は再接続の拠点を取り返した記録の数（naka はそのうち部隊が
+-- 範囲の中にいた数）、saikai は取り返した記録のうち同じ予備兵から再編を再開できた数、ofuku・erabinaoshi は往復と選び直しの
+-- 回数の合計、saisetsudan は選んだ再編先がまた切れた回数の合計、mondai は会計の問題が残った記録の数
+export type SaisetsuzokuKazu = {
+	kiroku: number,
+	saisetsuzoku: number,
+	taikyaku: number,
+	torikaeshi: number,
+	naka: number,
+	saikai: number,
+	ofuku: number,
+	erabinaoshi: number,
+	saisetsudan: number,
+	mondai: number,
 }
 
 -- 試験設定の比較で見る記録
@@ -520,6 +574,7 @@ local function machiKeiro(state: State, gundan: Gundan, reason: Reason?, now: nu
 		kaikeiAto = table.clone(kaikei),
 		mondai = {},
 		kansokuAt = nil,
+		saisetsuzoku = nil,
 	})
 end
 
@@ -1458,11 +1513,109 @@ local function addKeiroMondai(record: KeiroKiroku, message: string)
 	end
 end
 
+-- 相手の制圧で待つ間の再接続の判断の種類。再接続（Saisetsuzoku）、戦力不足で下がる（Kikan・Senryoku をまとめて Taikyaku）、
+-- 使っていない（nil）
+local function saisetsuzokuModeOf(riyu: string?): string?
+	if riyu == "Saisetsuzoku" then
+		return "Saisetsuzoku"
+	elseif riyu == "Kikan" or riyu == "Senryoku" then
+		return "Taikyaku"
+	end
+	return nil
+end
+
+local function newSaisetsuzokuKiroku(): SaisetsuzokuKiroku
+	return {
+		riyu = nil,
+		naka = false,
+		sentakuAt = nil,
+		kaisu = 0,
+		saki = nil,
+		ichi = nil,
+		idoAt = nil,
+		tochakuAt = nil,
+		torikaeshiAt = nil,
+		torikaeshiKaisu = 0,
+		torikaeshiNaka = nil,
+		taikyakuAt = nil,
+		taikyakuKaisu = 0,
+		taikyakuSaki = nil,
+		taikyakuTochakuAt = nil,
+		ofuku = 0,
+		erabinaoshi = 0,
+	}
+end
+
+-- 相手の制圧で待つ間の再接続（比べる設定）の今の判断を、経路なしの待ちの記録に渡す（keiroKansoku から）。
+-- - 再接続に替わったら回数を足し（下がる判断から替わったら往復にも数える）、最初に選んだ時刻と、選んだ時の位置を残す。
+--   同じ再接続のまま先が替わったら選び直しに数える
+-- - 再接続を選んだ後に、目的地へ動いていて選んだ時の位置から IdoKyori より離れたら動き出し、先の範囲に入ったら着いたとする
+-- - 下がるに替わったら回数を足し、下がった先で待ち始めた（Senryoku）最初の時刻を残す。同じ下がるのまま先が替わったら選び直し
+local function kansokuSaisetsuzoku(record: KeiroKiroku, kansoku: KeiroKansoku, now: number, p: Params)
+	local value = kansoku.saisetsuzoku
+	local mode = saisetsuzokuModeOf(if value then value.riyu else nil)
+	if not value or not mode then
+		local open = record.saisetsuzoku
+		if open then
+			open.riyu = nil
+			open.naka = false
+		end
+		return
+	end
+	local kiroku = record.saisetsuzoku or newSaisetsuzokuKiroku()
+	record.saisetsuzoku = kiroku
+	local before = saisetsuzokuModeOf(kiroku.riyu)
+	local position = kansoku.position
+	if mode == "Saisetsuzoku" then
+		if before ~= "Saisetsuzoku" or value.saki ~= kiroku.saki then
+			if before ~= "Saisetsuzoku" then
+				kiroku.kaisu += 1
+				if kiroku.sentakuAt == nil then
+					kiroku.sentakuAt = now
+				end
+				if before == "Taikyaku" then
+					kiroku.ofuku += 1
+				end
+			else
+				kiroku.erabinaoshi += 1
+			end
+			kiroku.ichi = if position then { x = position.x, z = position.z } else nil
+		end
+		kiroku.saki = value.saki
+		local ichi = kiroku.ichi
+		if kiroku.idoAt == nil and ichi and position and kansoku.idochu then
+			local dx, dz = position.x - ichi.x, position.z - ichi.z
+			if dx * dx + dz * dz > p.IdoKyori * p.IdoKyori then
+				kiroku.idoAt = now
+			end
+		end
+		if value.naka and kiroku.tochakuAt == nil then
+			kiroku.tochakuAt = now
+		end
+	else
+		if before ~= "Taikyaku" then
+			kiroku.taikyakuKaisu += 1
+			if kiroku.taikyakuAt == nil then
+				kiroku.taikyakuAt = now
+			end
+		elseif value.saki ~= kiroku.taikyakuSaki then
+			kiroku.erabinaoshi += 1
+		end
+		kiroku.taikyakuSaki = value.saki
+		if value.riyu == "Senryoku" and kiroku.taikyakuTochakuAt == nil then
+			kiroku.taikyakuTochakuAt = now
+		end
+	end
+	kiroku.riyu = value.riyu
+	kiroku.naka = value.naka == true
+end
+
 -- 経路なしの待ちの記録を、時刻 now の観測 kansoku で進める（部隊を進める間隔ごと）。終わっていない記録が無ければ何もしない。
 -- - 再編先を選ぶ前（待つ間）は、診断の場面が変わるたびに記録し（最初に見た場面と候補を外した理由を残す）、向かえる先が
 --   戻ったら復旧の時刻と判断の先を残す。率いる部隊が交戦していた秒数（前の観測から続いていた間）と始めた回数を数える
 -- - 選んだ後は、最初の観測の位置から、目的地へ動いている間に IdoKyori より離れたら動き出した時刻にする
 -- - 残った部隊ありで待ちに入った後に率いる部隊を失ったら、その時刻を残す
+-- - 相手の制圧で待つ間の再接続（比べる設定）の判断を渡されたら、再接続と戦力不足で下がるの時刻と回数を数える（kansokuSaisetsuzoku）
 -- - 着くまでの間に、待ちに入った時より現在兵か予備兵が増えていたら、会計の問題にする（中断の間は兵を移さず、無償で増やさない）
 function Gundan.keiroKansoku(state: State, gundanId: string, now: number, kansoku: KeiroKansoku, params: Params?)
 	local p = paramsOf(params)
@@ -1515,6 +1668,7 @@ function Gundan.keiroKansoku(state: State, gundanId: string, now: number, kansok
 	if record.butai and gundan.butai == nil and record.butaiUshinaiAt == nil then
 		record.butaiUshinaiAt = now
 	end
+	kansokuSaisetsuzoku(record, kansoku, now, p)
 	local kaikei = kaikeiOf(gundan)
 	record.kaikeiAto = kaikei
 	if record.tochakuAt == nil then
@@ -1535,6 +1689,68 @@ function Gundan.keiroUchikiri(state: State, now: number?)
 			closeKeiro(record, state.gundan[record.gundan], "Uchikiri", now)
 		end
 	end
+end
+
+-- 拠点 kyotenId を軍 gun が制圧した（呼ぶ側が陥落の知らせで渡す。プレイヤーやほかの部隊が取っても同じ）。その拠点を最後に
+-- 再接続の拠点に選んでいた、軍 gun の終わっていない経路なしの待ちの記録に、取り返した回数と最初の時刻、そのとき部隊が
+-- 再接続で範囲の中にいたか（前の観測）を残す。取り返した後に再編先を選ぶ前に記録が閉じても数え漏らさないよう、観測を待たずに数える。
+-- 数えた記録の軍団 ID の一覧を返す
+function Gundan.keiroTorikaeshi(state: State, kyotenId: string, gun: Gun.Gun, now: number?): { string }
+	local result: { string } = {}
+	for _, record in state.kiroku.keiro do
+		local kiroku = record.saisetsuzoku
+		local gundan = state.gundan[record.gundan]
+		if record.owari == nil and kiroku and kiroku.saki == kyotenId and gundan and gundan.gun == gun then
+			kiroku.torikaeshiKaisu += 1
+			if kiroku.torikaeshiAt == nil then
+				kiroku.torikaeshiAt = now
+				kiroku.torikaeshiNaka = kiroku.riyu == "Saisetsuzoku" and kiroku.naka
+			end
+			table.insert(result, record.gundan)
+		end
+	end
+	return result
+end
+
+-- 経路なしの待ちのうち、相手の制圧で待つ間の再接続（比べる設定）を使った記録を数える（SaisetsuzokuKazu）
+function Gundan.saisetsuzokuMatome(state: State): SaisetsuzokuKazu
+	local kazu: SaisetsuzokuKazu = {
+		kiroku = 0,
+		saisetsuzoku = 0,
+		taikyaku = 0,
+		torikaeshi = 0,
+		naka = 0,
+		saikai = 0,
+		ofuku = 0,
+		erabinaoshi = 0,
+		saisetsudan = 0,
+		mondai = 0,
+	}
+	for _, record in state.kiroku.keiro do
+		local kiroku = record.saisetsuzoku
+		if not kiroku then
+			continue
+		end
+		kazu.kiroku += 1
+		kazu.saisetsuzoku += kiroku.kaisu
+		kazu.taikyaku += kiroku.taikyakuKaisu
+		if kiroku.torikaeshiKaisu > 0 then
+			kazu.torikaeshi += 1
+			if kiroku.torikaeshiNaka then
+				kazu.naka += 1
+			end
+			if record.owari == "Saikai" then
+				kazu.saikai += 1
+			end
+		end
+		kazu.ofuku += kiroku.ofuku
+		kazu.erabinaoshi += kiroku.erabinaoshi
+		kazu.saisetsudan += record.saisetsudan
+		if #record.mondai > 0 then
+			kazu.mondai += 1
+		end
+	end
+	return kazu
 end
 
 -- 経路なしの待ちの記録の、区切りの間の秒数（KeiroJikan）

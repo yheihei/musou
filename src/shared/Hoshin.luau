@@ -53,6 +53,9 @@
 -- - 向かえる合流先が無い（その場で待つ）ときの場面を、物理的に通れない道・相手の制圧・候補が全部危険に分け、候補ごとに
 --   外した理由を求める（keiroShindan。#181 の経路なしの記録。判断は decideJonin のまま。通れないつながり・相手の拠点・
 --   危険な拠点を通れるものとして扱い直したら使える候補ができるかで決める）
+-- - 再編中断で合流先と同じ選び方で向かう部隊が、相手の制圧で向かえる合流先を失って待つ間だけ、率いる兵が残っていれば
+--   孤立した攻略の部隊と同じ再接続・戦力不足の判断で動かす（decideSeiatsuSaisetsuzoku。#181 の比べる設定で、既定は使わない。
+--   通れない道・候補が全部危険・両方・候補なし・上忍だけは今のまま待つ）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -227,6 +230,13 @@ export type KeiroShindan = {
 	bamen: Bamen?,
 	kouho: { [string]: KouhoRiyu },
 	torikaeshi: { string },
+}
+
+-- 相手の制圧で切れた後の再接続（decideSeiatsuSaisetsuzoku）の判断。shindan は合流先の判断の診断（decision が帳簿の再編先に
+-- 渡す合流先の判断）、saisetsuzoku は再接続の判断（Saisetsuzoku・Kikan・Senryoku）。使わなければ nil で、合流先の判断に沿って動く
+export type SeiatsuSaisetsuzoku = {
+	shindan: KeiroShindan,
+	saisetsuzoku: Decision?,
 }
 
 local Hoshin = {}
@@ -1228,6 +1238,85 @@ function Hoshin.keiroShindan(
 	else
 		result.bamen = "Nashi"
 	end
+	return result
+end
+
+-- 相手の制圧で切れた後の再接続（#181 の PM判断 2026-10-21 09:52・占領切断後の再接続試験。比べる設定で、既定は使わない）。
+-- 再編中断で合流先と同じ選び方で向かう部隊（walker は部隊を上忍と同じ形にしたもの、heisu は兵数、previous は前の再接続の判断）の
+-- 合流先の判断の診断と、再接続の判断を返す。
+-- - 合流先へ向かえる（判断が拠点へ向かう）なら使わない。道や安全な先が戻ったら、今の再編先の選び方へ戻る
+-- - 前の判断で再接続の拠点に着いて（中にとどまって）いて、まだ相手の拠点なら、落とすまで攻め続ける（Saisetsuzoku。#102 の
+--   再接続の拠点に着いた後と同じ）。攻めている間は、その拠点の中にいないものとして合流先を測る（中にいる拠点から出られる決まりで、
+--   取り返す前にその拠点を通り抜けて合流しない）
+-- - 待つ（向かえる合流先が無い）ときは、場面が相手の制圧（Seiatsu）で、率いる兵が残り（heisu が 1 以上）、#102 のつなぎ直すための
+--   最初の相手の拠点（相手の本陣は除く）があるときだけ、孤立した攻略の部隊と同じ判断（decideKoritsu）で動かす。兵数が守備の
+--   SaisetsuzokuRate 倍以上の拠点を攻め（再接続）、足りなければたどれる一番近い自分の軍の拠点へ下がって（帰還 Kikan）待つ
+--   （戦力不足 Senryoku）。選んだ先は使えるうちは変えない
+-- - 通れない道・候補が全部危険・両方・候補なしの場面と、上忍だけ（兵が無い）、つなぎ直す拠点が無いときは使わない（今のまま待つ）
+function Hoshin.decideSeiatsuSaisetsuzoku(
+	walker: Jonin,
+	heisu: number?,
+	previous: Decision?,
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari },
+	tekiList: { Teki },
+	params: Params?
+): SeiatsuSaisetsuzoku
+	local p = params or Config.Hoshin
+	local byId = indexById(kyotenList)
+	local gun = walker.gun
+	-- 前の判断で着いて攻めている再接続の拠点（まだ相手の拠点のとき）
+	local target = if previous and previous.riyu == "Saisetsuzoku" then previous.kyoten else nil
+	local item = if target then byId[target] else nil
+	local attacking = item ~= nil
+		and item.gun ~= gun
+		and walker.kyoten == target
+		and walker.atKyoten
+		and not walker.mokutekiKyoten
+	local view = walker
+	if attacking then
+		view = table.clone(walker)
+		view.atKyoten = false
+	end
+	local shindan = Hoshin.keiroShindan(view, kyotenList, tsunagariList, tekiList, p)
+	local result: SeiatsuSaisetsuzoku = { shindan = shindan, saisetsuzoku = nil }
+	if shindan.decision.kind == "Kyoten" or heisu == nil or heisu <= 0 or walker.shuryo or walker.override then
+		return result
+	end
+	local connected = Hoshin.honjinConnected(kyotenList, tsunagariList, gun)
+	if not connected then
+		return result
+	end
+	local butai: Butai = {
+		id = walker.id,
+		gun = gun,
+		position = walker.position,
+		hoshin = "Koryaku",
+		-- 担当の拠点は使わない（下がる先は、たどれる一番近い自分の軍の拠点）
+		tanto = "",
+		kyoten = walker.kyoten,
+		mokutekiKyoten = walker.mokutekiKyoten,
+		atKyoten = walker.atKyoten,
+		heisu = heisu,
+		previous = previous,
+	}
+	local ctx: Context = {
+		butai = butai,
+		kyotenList = kyotenList,
+		tsunagariList = tsunagariList,
+		byId = byId,
+		reach = reachOf(butai, kyotenList, tsunagariList),
+		connected = connected,
+		params = p,
+	}
+	if attacking then
+		result.saisetsuzoku = toward(ctx.reach, target :: string, "Saisetsuzoku")
+		return result
+	end
+	if shindan.bamen ~= "Seiatsu" or closestConnected(ctx) ~= nil or next(saisetsuzokuCandidates(ctx)) == nil then
+		return result
+	end
+	result.saisetsuzoku = decideKoritsu(ctx)
 	return result
 end
 

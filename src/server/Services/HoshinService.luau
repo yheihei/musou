@@ -35,6 +35,11 @@
 --   決まりで、危険が続いた再編先に残らないように）。帳簿が部隊を外すときは、その部隊 ID の差し替え・判断・着いた拠点を
 --   捨てる（forgetButai。同じ部隊 ID で作り直す再編の部隊に、前の部隊の判断や本陣攻めの後方を引き継がせない）。
 --   向かえる再編先が無く待つ間の経路なしの記録には、次の判断と同じ入力の診断（Hoshin.keiroShindan）を渡す（shindanOf）
+-- - 相手の制圧で切れた後の再接続（#181 の比べる設定。GundanService が帳簿を使うステージの間だけ setSaisetsuzokuProvider で
+--   渡す）を使う間は、再編中断で向かわせる部隊を Hoshin.decideSeiatsuSaisetsuzoku で判断する。相手の制圧で向かえる合流先が無く、
+--   率いる兵が残り、つなぎ直す相手の通常拠点があれば、#102 の孤立した攻略の部隊と同じく、その拠点を取り返しに向かうか
+--   （理由は Saisetsuzoku）、戦力不足で自分の軍の拠点へ下がって待つ（Kikan・Senryoku）。合流先の判断は帳簿の再編先へ渡し続け
+--   （向かえる先が戻るまで待つ）、再接続の判断は saisetsuzokuOf で記録に渡す
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -89,7 +94,31 @@ local kyotenNames: { [string]: string } = {}
 local walkGapOf: { [string]: number } = {}
 -- 部隊 ID から引く、合流先と同じ選び方で向かわせている部隊（overrideGouryu）の最後の判断
 local gouryuDecisions: { [string]: Hoshin.JoninDecision } = {}
+-- 部隊 ID から引く、合流先と同じ選び方で向かわせている部隊の、相手の制圧で切れた後の再接続の最後の判断（使っていなければ nil）
+local saisetsuzokuDecisions: { [string]: Hoshin.Decision } = {}
+-- 相手の制圧で切れた後の再接続を使うか（軍団の帳簿の比べる設定。GundanService が帳簿を使うステージの間だけ渡す）
+local saisetsuzokuProvider: (() -> boolean)? = nil
 local enabled = true
+
+-- 相手の制圧で切れた後の再接続を使う関数を渡す（nil で外し、今までどおりその場で待たせる。#181）
+function HoshinService.setSaisetsuzokuProvider(provider: (() -> boolean)?)
+	saisetsuzokuProvider = provider
+	if not provider then
+		table.clear(saisetsuzokuDecisions)
+	end
+end
+
+-- 今、相手の制圧で切れた後の再接続を使うか
+local function saisetsuzokuEnabled(): boolean
+	local provider = saisetsuzokuProvider
+	return provider ~= nil and provider()
+end
+
+-- 合流先と同じ選び方で向かわせている部隊の、相手の制圧で切れた後の再接続の最後の判断（Saisetsuzoku・Kikan・Senryoku）。
+-- 使っていなければ nil（経路なしの記録に渡す。#181）
+function HoshinService.saisetsuzokuOf(butaiId: string): Hoshin.Decision?
+	return saisetsuzokuDecisions[butaiId]
+end
 
 -- 部隊を失った上忍の最後の判断（合流先の拠点 kyoten と理由 riyu）。判断していなければ nil（軍団の帳簿の再編先。#181）
 function HoshinService.joninDecisionOf(joninId: string): Hoshin.JoninDecision?
@@ -290,7 +319,9 @@ end
 
 -- 再編中断した上忍が率いる部隊（overrideGouryu。#181）を、部隊を失った上忍の合流先（#102）と同じ選び方で選んだ拠点へ、
 -- つながりの道に沿って次の拠点ずつ向かわせる。部隊の今の位置から測り、選んだ先は使えるうちは変えない（着いていれば危険でも
--- 変えない。危険が続いたら GundanService が選び直させる）。向かえる先が無ければその場で止める。理由と目指す拠点を部隊に渡す
+-- 変えない。危険が続いたら GundanService が選び直させる）。向かえる先が無ければその場で止める。理由と目指す拠点を部隊に渡す。
+-- 相手の制圧で切れた後の再接続を使う間は、相手の制圧で向かえる先が無ければ、再接続の判断（取り返しに向かうか、下がって待つ）で
+-- 動かし、理由（Saisetsuzoku・Kikan・Senryoku）と目指す拠点を部隊に渡す（合流先の判断は待つのまま帳簿に渡す）
 local function applyGouryu(
 	butai: Butai.Butai,
 	override: Override,
@@ -298,8 +329,30 @@ local function applyGouryu(
 	tsunagariList: { Hoshin.Tsunagari },
 	tekiList: { Hoshin.Teki }
 )
-	local decision = Hoshin.decideJonin(gouryuInputOf(butai), kyotenList, tsunagariList, tekiList)
+	local input = gouryuInputOf(butai)
+	local decision: Hoshin.JoninDecision
+	local saisetsuzoku: Hoshin.Decision? = nil
+	if saisetsuzokuEnabled() then
+		local handan = Hoshin.decideSeiatsuSaisetsuzoku(
+			input,
+			butai.heisu,
+			saisetsuzokuDecisions[butai.id],
+			kyotenList,
+			tsunagariList,
+			tekiList
+		)
+		decision = handan.shindan.decision
+		saisetsuzoku = handan.saisetsuzoku
+	else
+		decision = Hoshin.decideJonin(input, kyotenList, tsunagariList, tekiList)
+	end
 	gouryuDecisions[butai.id] = decision
+	saisetsuzokuDecisions[butai.id] = saisetsuzoku
+	if saisetsuzoku then
+		apply(butai, saisetsuzoku)
+		ButaiService.setRiyu(butai.id, saisetsuzoku.riyu, saisetsuzoku.kyoten)
+		return
+	end
 	if decision.kind == "Kyoten" and decision.kyoten then
 		apply(butai, { kind = "Kyoten", kyoten = decision.kyoten, next = decision.next })
 	elseif butai.mokutekichi then
@@ -543,7 +596,8 @@ end
 
 -- 経路なしの記録（軍団の帳簿の再編中断と帰還不能の待ち。#181）に使う、合流先の判断の診断（Hoshin.keiroShindan）。
 -- 再編中断で合流先と同じ選び方で向かわせている部隊 butaiId があればその部隊、無ければ部隊を失った上忍 joninId を、
--- 次の判断と同じ入力（今の拠点・つながり・相手の部隊と前の判断）で診断する。戦闘のフェーズでないか、どちらでもなければ nil
+-- 次の判断と同じ入力（今の拠点・つながり・相手の部隊と前の判断）で診断する。相手の制圧で切れた後の再接続を使う間の部隊は、
+-- 再接続の判断と同じ測り方（攻めている再接続の拠点を通り抜けない）で診断する。戦闘のフェーズでないか、どちらでもなければ nil
 function HoshinService.shindanOf(joninId: string, butaiId: string?): Hoshin.KeiroShindan?
 	if StageService.getPhase() ~= "Battle" then
 		return nil
@@ -552,6 +606,16 @@ function HoshinService.shindanOf(joninId: string, butaiId: string?): Hoshin.Keir
 	local jonin = if butai then nil else JoninService.get(joninId)
 	if not butai and not (jonin and JoninService.isStranded(joninId)) then
 		return nil
+	end
+	if butai and saisetsuzokuEnabled() then
+		return Hoshin.decideSeiatsuSaisetsuzoku(
+			gouryuInputOf(butai),
+			butai.heisu,
+			saisetsuzokuDecisions[butai.id],
+			kyotenInputs(),
+			tsunagariInputs(),
+			tekiInputs()
+		).shindan
 	end
 	local input = if butai then gouryuInputOf(butai) else joninInputOf(jonin :: Jonin.Jonin)
 	return Hoshin.keiroShindan(input, kyotenInputs(), tsunagariInputs(), tekiInputs())
@@ -571,6 +635,7 @@ function HoshinService.overrideKyoten(butaiId: string, kyotenId: string, seconds
 		gouryu = nil,
 	}
 	gouryuDecisions[butaiId] = nil
+	saisetsuzokuDecisions[butaiId] = nil
 	ButaiService.moveToKyoten(butaiId, kyotenId)
 	if riyu then
 		ButaiService.setRiyu(butaiId, riyu, kyotenId)
@@ -587,6 +652,7 @@ function HoshinService.overrideGouryu(butaiId: string, riyu: string?): boolean
 	end
 	overrides[butaiId] = { kyoten = nil, position = nil, untilTime = nil, riyu = riyu, gouryu = true }
 	gouryuDecisions[butaiId] = nil
+	saisetsuzokuDecisions[butaiId] = nil
 	decisions[butaiId] = nil
 	-- 判断を止めている間は選び直さないので、停止中と書く（再開した次の判断で riyu に戻す）
 	ButaiService.setRiyu(butaiId, if enabled then riyu or "Sashikae" else "Teishi", nil)
@@ -601,6 +667,7 @@ function HoshinService.overridePosition(butaiId: string, position: Butai.Point, 
 	local target = { x = position.x, z = position.z }
 	overrides[butaiId] = { kyoten = nil, position = target, untilTime = if seconds then os.clock() + seconds else nil }
 	gouryuDecisions[butaiId] = nil
+	saisetsuzokuDecisions[butaiId] = nil
 	ButaiService.setMokutekichi(butaiId, target)
 	return true
 end
@@ -610,6 +677,7 @@ end
 -- 理由（再編・再編中断など）と目指す拠点を残さない。差し替えていなければ何もせず false
 function HoshinService.release(butaiId: string): boolean
 	gouryuDecisions[butaiId] = nil
+	saisetsuzokuDecisions[butaiId] = nil
 	if not overrides[butaiId] then
 		return false
 	end
@@ -628,6 +696,7 @@ end
 function HoshinService.forgetButai(butaiId: string)
 	overrides[butaiId] = nil
 	gouryuDecisions[butaiId] = nil
+	saisetsuzokuDecisions[butaiId] = nil
 	decisions[butaiId] = nil
 	lastKyotenOf[butaiId] = nil
 	prevKyotenOf[butaiId] = nil
@@ -643,6 +712,7 @@ local function clear()
 	table.clear(kyotenNames)
 	table.clear(walkGapOf)
 	table.clear(gouryuDecisions)
+	table.clear(saisetsuzokuDecisions)
 end
 
 -- 出撃したステージの配置から、方針で動かす部隊と担当の拠点を読む
@@ -677,7 +747,11 @@ local function describe(): { [string]: any }
 		local ridatsu = ButaiService.ridatsuRemaining(butai.id)
 		local overrideText: string? = nil
 		local gouryu = gouryuDecisions[butai.id]
-		if override and override.gouryu then
+		local saisetsuzoku = saisetsuzokuDecisions[butai.id]
+		if override and override.gouryu and saisetsuzoku then
+			-- 相手の制圧で切れた後の再接続で動かしている（#181 の比べる設定）
+			overrideText = `{saisetsuzoku.riyu or "?"} → {saisetsuzoku.kyoten or "?"}`
+		elseif override and override.gouryu then
 			-- 合流先と同じ選び方で向かわせている（#181 の再編中断）
 			overrideText = `Gouryu → {if gouryu then gouryu.kyoten or gouryu.riyu or "?" else "?"}`
 		elseif override then
@@ -709,6 +783,15 @@ local function describe(): { [string]: any }
 			-- 合流先と同じ選び方の最後の判断（#181 の再編中断の部隊だけ）
 			gouryu = if gouryu
 				then { kind = gouryu.kind, kyoten = gouryu.kyoten, next = gouryu.next, riyu = gouryu.riyu }
+				else nil,
+			-- 相手の制圧で切れた後の再接続の最後の判断（#181 の比べる設定を使う間の、再編中断の部隊だけ）
+			saisetsuzoku = if saisetsuzoku
+				then {
+					kind = saisetsuzoku.kind,
+					kyoten = saisetsuzoku.kyoten,
+					next = saisetsuzoku.next,
+					riyu = saisetsuzoku.riyu,
+				}
 				else nil,
 			position = { round(butai.position.x), round(butai.position.z) },
 			kosen = ButaiService.aiteOf(butai.id),

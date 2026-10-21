@@ -44,7 +44,12 @@
 --   - 部隊を進める間隔の終わりに全部を書き直すほか、軍団の状態を変える間隔の外の出来事（部隊を外す・陥落・上忍の撃破・
 --     窓口の GundanSonmoYobihei）の処理の中でもすぐ書き直す（次の間隔まで古い状態を残さない）
 -- - 拠点の補充に使う軍団の予備兵を hojuYobiheiOf で返す（#134 の補充のテンポの記録の場面。予備兵ありか尽きたか）
--- - 窓口の DumpGundan・LogGundan・GundanSaikiNow・GundanSonmoYobihei（確認用）
+-- - 相手の制圧で切れた後の再接続（#181 の PM判断 2026-10-21 09:52 の比べる設定。既定は Config.luau の Gundan 節の
+--   SeiatsuSaisetsuzoku で切）。窓口の SetSeiatsuSaisetsuzoku で切り替え、帳簿を使うステージの間だけ HoshinService に渡す
+--   （setSaisetsuzokuProvider。通常版には効かない）。テストプレイを止めれば消える。再接続の判断は経路なしの待ちの記録に渡し
+--   （観測の saisetsuzoku）、選んだ再接続の拠点を自分の軍が制圧したら、陥落の知らせの中で取り返したことにする
+--   （Gundan.keiroTorikaeshi）。再編中断の間は今までどおり兵を移さない（拠点の補充も受けない）
+-- - 窓口の DumpGundan・LogGundan・GundanSaikiNow・GundanSonmoYobihei・SetSeiatsuSaisetsuzoku（確認用）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -109,6 +114,18 @@ local logEnabled = false
 -- 複製している Attribute があるか
 local published = false
 local elapsed = 0
+-- 窓口で切り替えた、相手の制圧で切れた後の再接続を使うか。nil なら Config.luau の Gundan 節の SeiatsuSaisetsuzoku
+local saisetsuzokuOverride: boolean? = nil
+-- この出撃の、相手の制圧で切れた後の再接続の設定の移り（出撃からの秒数と、使うか。最初は帳簿を作った時の設定）
+local setteiRireki: { { jikoku: number, seiatsuSaisetsuzoku: boolean } } = {}
+
+-- 今の設定で、相手の制圧で切れた後の再接続を使うか
+local function saisetsuzokuEnabled(): boolean
+	if saisetsuzokuOverride ~= nil then
+		return saisetsuzokuOverride
+	end
+	return Config.Gundan.SeiatsuSaisetsuzoku.Enabled
+end
 
 local function log(message: string)
 	if logEnabled then
@@ -350,6 +367,10 @@ local function onKanraku(kyotenId: string, previous: Gun.Gun, haisoButai: { stri
 			then record.haiso
 			else 0}・陥落 {if record then record.kanraku else 0}）`
 	)
+	-- 相手の制圧で切れた後の再接続で選んでいた拠点を取り返した（取った軍の、経路なしの待ちの記録に残す）
+	for _, id in Gundan.keiroTorikaeshi(current, kyotenId, Gun.opponentOf(previous), os.clock()) do
+		log(`軍団 {id} が再接続の拠点 {kyotenId} を取り返した`)
+	end
 	for _, gundan in affected do
 		if gundan.jotai == "SaihenChudan" then
 			onChudan(gundan, kyotenId, "Soshitsu")
@@ -683,7 +704,9 @@ end
 
 -- 経路なしの待ち（向かえる再編先が無く待つ帰還不能と再編中断）の記録を、今の戦場の様子で進める。再編先を選ぶ前は
 -- 合流先の判断の診断（HoshinService.shindanOf。場面・候補を外した理由・取り返せば向かえる相手の拠点）を、選んだ後は
--- 上忍（率いる部隊があれば部隊）の位置と、目的地へ動いているか（部隊は目的地があって交戦していない、上忍は歩いている）を渡す
+-- 上忍（率いる部隊があれば部隊）の位置と、目的地へ動いているか（部隊は目的地があって交戦していない、上忍は歩いている）を渡す。
+-- 相手の制圧で切れた後の再接続を使う間は、率いる部隊の再接続の判断（HoshinService.saisetsuzokuOf）と、部隊がその先の拠点の
+-- 範囲の中にいるかも渡す
 local function observeKeiro(current: Gundan.State, gundan: Gundan.Gundan, now: number)
 	local record = Gundan.keiroOpenOf(current, gundan.id)
 	local joninId = gundan.jonin
@@ -708,12 +731,39 @@ local function observeKeiro(current: Gundan.State, gundan: Gundan.Gundan, now: n
 	if ledButai then
 		kansoku.position = ledButai.position
 		kansoku.idochu = ledButai.mokutekichi ~= nil and ButaiService.aiteOf(ledButai.id) == nil
+		local saisetsuzoku = HoshinService.saisetsuzokuOf(ledButai.id)
+		if saisetsuzoku and saisetsuzoku.riyu then
+			local saki = saisetsuzoku.kyoten
+			kansoku.saisetsuzoku = {
+				riyu = saisetsuzoku.riyu,
+				saki = saki,
+				naka = saki ~= nil and KyotenService.contains(saki, ledButai.position),
+			}
+		end
 	elseif jonin then
 		kansoku.position = jonin.position
 		kansoku.idochu = JoninService.kikanKyotenOf(joninId) ~= nil
 	end
 	local bamen, fukkyu, ido = record.bamen, record.fukkyuKaisu, record.idoAt
+	-- 前の観測の再接続の判断と、その先の拠点（出来事を出力に出すときに比べる）
+	local function saisetsuzokuNow(): (string?, string?)
+		local kiroku = record.saisetsuzoku
+		local riyu = if kiroku then kiroku.riyu else nil
+		if not kiroku or not riyu then
+			return nil, nil
+		end
+		return riyu, if riyu == "Saisetsuzoku" then kiroku.saki else kiroku.taikyakuSaki
+	end
+	local riyuMae, sakiMae = saisetsuzokuNow()
 	Gundan.keiroKansoku(current, gundan.id, now, kansoku)
+	local riyuAto, sakiAto = saisetsuzokuNow()
+	if riyuAto ~= riyuMae or sakiAto ~= sakiMae then
+		log(
+			`軍団 {gundan.id} の再接続の判断: {riyuAto or "使わない"}{if sakiAto
+				then ` → {sakiAto}`
+				else ""}（前は {riyuMae or "なし"}）`
+		)
+	end
 	if record.bamen ~= bamen then
 		log(
 			`軍団 {gundan.id} は向かえる再編先が無く待つ（{record.bamen}・{record.riyu or "?"}、{if record.butai
@@ -744,6 +794,7 @@ local function uninstall()
 	KyotenService.setHojuProvider(nil)
 	KyotenService.setKanrakuHook(nil)
 	FukuheiService.setHeisuProvider(nil)
+	HoshinService.setSaisetsuzokuProvider(nil)
 end
 
 local function install()
@@ -751,6 +802,7 @@ local function install()
 	KyotenService.setHojuProvider(hojuOf)
 	KyotenService.setKanrakuHook(onKanraku)
 	FukuheiService.setHeisuProvider(fukuheiOf)
+	HoshinService.setSaisetsuzokuProvider(saisetsuzokuEnabled)
 end
 
 local function clear()
@@ -761,6 +813,7 @@ local function clear()
 	table.clear(mondai)
 	table.clear(kyotenNames)
 	table.clear(hojuMachiAt)
+	table.clear(setteiRireki)
 	elapsed = 0
 end
 
@@ -809,6 +862,7 @@ local function onStarted(info: StageService.StartInfo)
 	state = created
 	stageId = info.stageId
 	startedAt = os.clock()
+	table.insert(setteiRireki, { jikoku = 0, seiatsuSaisetsuzoku = saisetsuzokuEnabled() })
 	local haichi = Haichi.get(info.stageId)
 	for _, kyoten in if haichi then haichi.kyoten else {} do
 		kyotenNames[kyoten.id] = kyoten.name or kyoten.id
@@ -829,7 +883,12 @@ end
 local function describe(): { [string]: any }
 	local current = state
 	if not current then
-		return { active = false, stage = StageService.getStage(), mondai = table.clone(mondai) }
+		return {
+			active = false,
+			stage = StageService.getStage(),
+			settei = { seiatsuSaisetsuzoku = saisetsuzokuEnabled() },
+			mondai = table.clone(mondai),
+		}
 	end
 	local now = os.clock()
 	local kiroku = current.kiroku
@@ -867,6 +926,30 @@ local function describe(): { [string]: any }
 			chudanJikoku = jikoku(record.chudanAt),
 			saiki = record.saiki,
 		})
+	end
+	-- 相手の制圧で待つ間の再接続の記録（時刻は出撃からの秒数）。使っていなければ nil
+	local function saisetsuzokuOf(record: Gundan.KeiroKiroku): { [string]: any }?
+		local item = record.saisetsuzoku
+		if not item then
+			return nil
+		end
+		return {
+			riyu = item.riyu,
+			sentaku = jikoku(item.sentakuAt),
+			kaisu = item.kaisu,
+			saki = item.saki,
+			ido = jikoku(item.idoAt),
+			tochaku = jikoku(item.tochakuAt),
+			torikaeshi = jikoku(item.torikaeshiAt),
+			torikaeshiKaisu = item.torikaeshiKaisu,
+			torikaeshiNaka = item.torikaeshiNaka,
+			taikyaku = jikoku(item.taikyakuAt),
+			taikyakuKaisu = item.taikyakuKaisu,
+			taikyakuSaki = item.taikyakuSaki,
+			taikyakuTochaku = jikoku(item.taikyakuTochakuAt),
+			ofuku = item.ofuku,
+			erabinaoshi = item.erabinaoshi,
+		}
 	end
 	-- 経路なしの待ち（時刻は出撃からの秒数、区切りの間の秒数は小数1桁）
 	local keiro = {}
@@ -915,6 +998,7 @@ local function describe(): { [string]: any }
 			kaikeiMae = record.kaikeiMae,
 			kaikeiAto = record.kaikeiAto,
 			mondai = record.mondai,
+			saisetsuzoku = saisetsuzokuOf(record),
 		})
 	end
 	local sonmo = {}
@@ -976,13 +1060,67 @@ local function describe(): { [string]: any }
 			saki = saki,
 			keiro = keiro,
 			keiroMatome = Gundan.keiroMatome(current),
+			saisetsuzokuMatome = Gundan.saisetsuzokuMatome(current),
+		},
+		-- 比べる設定（相手の制圧で切れた後の再接続を今使うかと、この出撃の設定の移り）
+		settei = {
+			seiatsuSaisetsuzoku = saisetsuzokuEnabled(),
+			rireki = table.clone(setteiRireki),
 		},
 		kensa = Gundan.kensa(current, actual),
 		mondai = table.clone(mondai),
 	}
 end
 
+-- 窓口の on・off・default を真偽値にする（default は nil）。どれでもなければ失敗にする
+local function switchOf(value: any): (boolean?, boolean)
+	if value == "default" then
+		return nil, true
+	elseif value == "on" or value == true or value == "true" then
+		return true, false
+	elseif value == "off" or value == false or value == "false" then
+		return false, false
+	end
+	error(`on・off・default のどれかで指定する（{tostring(value)}）`, 0)
+end
+
+-- 相手の制圧で切れた後の再接続の設定が、今の出撃に効くかの文
+local function saisetsuzokuKikuText(): string
+	if not state then
+		return "帳簿を使うステージ（伊賀1・軍団の帳簿）の戦闘の間だけ効く（今は帳簿を使うステージに出撃していない）"
+	elseif StageService.getPhase() ~= "Battle" then
+		return "この出撃の戦闘のフェーズから効く（今は戦闘のフェーズでない）"
+	end
+	return "今の出撃にすぐ効く"
+end
+
 local function registerDebugCommands()
+	DebugCommand.register(
+		"SetSeiatsuSaisetsuzoku",
+		"<on|off|default>",
+		"相手の制圧で切れた後の再接続（#181 の比べる設定）を使うか。使う間は、再編中断で上忍が率いる部隊が、相手の制圧で向かえる"
+			.. "再編先を失って待つ間（経路なしの待ちの場面が Seiatsu）、率いる兵が残っていれば、#102 の孤立した攻略の部隊と同じく、"
+			.. "つなぎ直す相手の通常拠点（相手の本陣は除く）を兵数が守備の Hoshin 節の SaisetsuzokuRate 倍以上なら取り返しに向かい、"
+			.. "足りなければたどれる自分の軍の拠点へ下がって待つ。通れない道・候補が全部危険・両方・候補なし・上忍だけは今のまま待つ。"
+			.. "帳簿を使うステージ（伊賀1・軍団の帳簿）だけに効き、戦闘の間に打つとすぐ効く。default で既定（Config.luau の Gundan 節の"
+			.. " SeiatsuSaisetsuzoku）に戻す。テストプレイを止めれば消える（比べる確認用）",
+		function(value)
+			local enabled = switchOf(value)
+			saisetsuzokuOverride = enabled
+			if state then
+				table.insert(
+					setteiRireki,
+					{ jikoku = round(os.clock() - startedAt), seiatsuSaisetsuzoku = saisetsuzokuEnabled() }
+				)
+			end
+			if saisetsuzokuEnabled() then
+				return `相手の制圧で切れた後の再接続を使う（再編中断で上忍が率いる部隊が、相手の制圧で向かえる再編先を失って待つ間、`
+					.. `つなぎ直す相手の通常拠点を兵数が守備の {Config.Hoshin.SaisetsuzokuRate} 倍以上なら取り返しに向かい、足りなければ`
+					.. `たどれる自分の軍の拠点へ下がって待つ）。{saisetsuzokuKikuText()}`
+			end
+			return `相手の制圧で切れた後の再接続を使わない（今までどおり、向かえる再編先が戻るまでその場で待つ）。{saisetsuzokuKikuText()}`
+		end
+	)
 	DebugCommand.register(
 		"DumpGundan",
 		"",
@@ -1002,7 +1140,11 @@ local function registerDebugCommands()
 			.. "回数 sentaku）・動き出した ido・着いた tochaku・再編を再開した saihen・終わった owariJikoku の出撃からの秒数と終わり方 owari"
 			.. "（Saikai・Kenzai・Bobi・Gekiha・Uchikiri）、区切りの間の秒数 byo（machi・handan・ido・tochaku・saihen・zentai）、"
 			.. "待つ間の交戦 kosenByo・kosenKaisu、率いる部隊を失った butaiUshinai、往復 ofuku、選んだ後にまた切れた saisetsudan、"
-			.. "会計 kaikeiMae・kaikeiAto（genzaihei・yobihei・sonmo）と問題 mondai）と、場面と残った部隊ありかで数えた keiroMatome）、"
+			.. "会計 kaikeiMae・kaikeiAto（genzaihei・yobihei・sonmo）と問題 mondai、相手の制圧で切れた後の再接続 saisetsuzoku"
+			.. "（今の判断 riyu、再接続を選んだ sentaku と回数 kaisu・拠点 saki、動き出した ido、拠点に入った tochaku、取り返した torikaeshi"
+			.. " と回数 torikaeshiKaisu・そのとき中にいたか torikaeshiNaka、戦力不足で下がるを選んだ taikyaku と回数 taikyakuKaisu・先"
+			.. " taikyakuSaki、下がった先で待ち始めた taikyakuTochaku、往復 ofuku、選び直し erabinaoshi））と、場面と残った部隊ありかで"
+			.. "数えた keiroMatome、再接続を使った記録の数え方 saisetsuzokuMatome）、比べる設定 settei（seiatsuSaisetsuzoku と移り rireki）、"
 			.. "戦場との照合の問題 kensa、douki の問題 mondai",
 		function()
 			return HttpService:JSONEncode(describe())

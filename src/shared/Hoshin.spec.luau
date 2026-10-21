@@ -1652,3 +1652,231 @@ test("診断の場面と候補の理由の一覧は重ならない", function()
 		end
 	end
 end)
+
+-- 相手の制圧で切れた後の再接続（#181 の PM判断 2026-10-21 09:52。比べる設定）。再編中断で合流先と同じ選び方で向かう部隊が、
+-- 相手の制圧で向かえる合流先を失って待つ間だけ、#102 の孤立の判断（再接続・戦力不足）で動かす
+
+-- 拠点の間を進んでいる部隊（上忍と同じ形）。from から to へ向かっていて、位置は (x, z)
+local function walkerOnTheWay(gun: any, from: string, to: string, x: number, z: number): Hoshin.Jonin
+	return {
+		id = "Mikata1",
+		gun = gun,
+		position = { x = x, z = z },
+		kyoten = from,
+		mokutekiKyoten = to,
+		atKyoten = false,
+	}
+end
+
+test(
+	"制圧の後の再接続（味方軍）: 門前を奪われて川辺で待つ部隊は、兵数が守備以上なら門前を取り返しに向かい、足りなければ"
+		.. "川辺で待つ。道の途中なら川辺へ下がり、守備が減ったらまた攻める",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Monzen", "Tekigun")
+		local walker = joninIn(kyotenList, "Mikatagun", "Kawabe")
+		local handan = Hoshin.decideSeiatsuSaisetsuzoku(walker, 10, nil, kyotenList, tsunagariList, {}, PARAMS)
+		-- 合流先の判断は待つのまま（帳簿の再編先は決めない）
+		expect(handan.shindan.decision).toEqual({ kind = "Stay", kyoten = nil, next = nil, riyu = "KeiroNashi" })
+		expect(handan.shindan.bamen).toBe("Seiatsu")
+		expect(handan.shindan.torikaeshi).toEqual({ "Monzen" })
+		expect(handan.saisetsuzoku).toEqual({
+			kind = "Kyoten",
+			kyoten = "Monzen",
+			next = "Monzen",
+			riyu = "Saisetsuzoku",
+		})
+		-- 門前の守備が兵数より多ければ、川辺（たどれる一番近い自分の軍の拠点）で待つ
+		find(kyotenList, "Monzen").shubiHeisu = 20
+		local weak = Hoshin.decideSeiatsuSaisetsuzoku(walker, 10, nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(weak.saisetsuzoku).toEqual({ kind = "Kyoten", kyoten = "Kawabe", next = nil, riyu = "Senryoku" })
+		-- 門前へ向かう途中なら、川辺へ下がる（帰還）
+		local onTheWay = walkerOnTheWay("Mikatagun", "Kawabe", "Monzen", 150, 180)
+		local back = Hoshin.decideSeiatsuSaisetsuzoku(onTheWay, 10, nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(back.shindan.bamen).toBe("Seiatsu")
+		expect(back.saisetsuzoku).toEqual({ kind = "Kyoten", kyoten = "Kawabe", next = "Kawabe", riyu = "Kikan" })
+		-- 守備が減ったら、次の判断でまた攻める
+		find(kyotenList, "Monzen").shubiHeisu = 5
+		local retry =
+			Hoshin.decideSeiatsuSaisetsuzoku(walker, 10, weak.saisetsuzoku, kyotenList, tsunagariList, {}, PARAMS)
+		expect(retry.saisetsuzoku and retry.saisetsuzoku.kyoten).toBe("Monzen")
+		expect(retry.saisetsuzoku and retry.saisetsuzoku.riyu).toBe("Saisetsuzoku")
+		-- 兵数の倍率は Hoshin 節の SaisetsuzokuRate（守備のちょうど倍率倍なら攻める）
+		find(kyotenList, "Monzen").shubiHeisu = 10
+		local even = Hoshin.decideSeiatsuSaisetsuzoku(walker, 10, nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(even.saisetsuzoku and even.saisetsuzoku.riyu).toBe("Saisetsuzoku")
+	end
+)
+
+test(
+	"制圧の後の再接続: 着いて攻めている相手の拠点は、守備が多くても落とすまで攻め続け、取り返す前にその拠点を通り抜けて本陣へ"
+		.. "合流しない。取り返したら、その拠点を合流先にして再接続をやめる",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Monzen", "Tekigun")
+		find(kyotenList, "Monzen").shubiHeisu = 30
+		local walker = joninIn(kyotenList, "Mikatagun", "Monzen")
+		-- 前に再接続を選んでいなければ、中にいる拠点から出られる決まりで本陣へ合流する（今の決まり）
+		local passing = Hoshin.decideSeiatsuSaisetsuzoku(walker, 10, nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(passing.shindan.decision).toEqual({
+			kind = "Kyoten",
+			kyoten = "IgaHonjin",
+			next = "IgaHonjin",
+			riyu = "Gouryu",
+		})
+		expect(passing.saisetsuzoku).toBe(nil)
+		-- 再接続で着いて攻めている間は、門前の中にいないものとして測るので待つのまま、落とすまで攻め続ける
+		local previous: Hoshin.Decision = { kind = "Kyoten", kyoten = "Monzen", next = "Monzen", riyu = "Saisetsuzoku" }
+		local attacking = Hoshin.decideSeiatsuSaisetsuzoku(walker, 10, previous, kyotenList, tsunagariList, {}, PARAMS)
+		expect(attacking.shindan.decision.kind).toBe("Stay")
+		expect(attacking.shindan.bamen).toBe("Seiatsu")
+		expect(attacking.saisetsuzoku).toEqual({ kind = "Kyoten", kyoten = "Monzen", next = nil, riyu = "Saisetsuzoku" })
+		-- 取り返したら（門前が自分の軍の拠点）、門前を合流先にする（再編先として帳簿に渡す）
+		setGun(kyotenList, "Monzen", "Mikatagun")
+		find(kyotenList, "Monzen").shubiHeisu = 0
+		local retaken =
+			Hoshin.decideSeiatsuSaisetsuzoku(walker, 10, attacking.saisetsuzoku, kyotenList, tsunagariList, {}, PARAMS)
+		expect(retaken.shindan.decision).toEqual({ kind = "Kyoten", kyoten = "Monzen", next = nil, riyu = "Bobi" })
+		expect(retaken.shindan.bamen).toBe(nil)
+		expect(retaken.saisetsuzoku).toBe(nil)
+	end
+)
+
+test(
+	"制圧の後の再接続（敵軍）: 川辺を持つ敵軍の部隊が峠のふもとと川上を奪い返されたら、近い峠のふもとを取り返しに向かう。"
+		.. "峠のふもとの守備が多ければ川上を、どちらも多ければ川辺で待つ",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Kawabe", "Tekigun")
+		setGun(kyotenList, "Fumoto", "Mikatagun")
+		setGun(kyotenList, "Kawakami", "Mikatagun")
+		local walker = joninIn(kyotenList, "Tekigun", "Kawabe")
+		local handan = Hoshin.decideSeiatsuSaisetsuzoku(walker, 10, nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(handan.shindan.decision.riyu).toBe("KeiroNashi")
+		expect(handan.shindan.bamen).toBe("Seiatsu")
+		expect(handan.shindan.torikaeshi).toEqual({ "Fumoto", "Kawakami" })
+		expect(handan.saisetsuzoku).toEqual({
+			kind = "Kyoten",
+			kyoten = "Fumoto",
+			next = "Fumoto",
+			riyu = "Saisetsuzoku",
+		})
+		find(kyotenList, "Fumoto").shubiHeisu = 40
+		local other = Hoshin.decideSeiatsuSaisetsuzoku(walker, 10, nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(other.saisetsuzoku and other.saisetsuzoku.kyoten).toBe("Kawakami")
+		find(kyotenList, "Kawakami").shubiHeisu = 40
+		local weak = Hoshin.decideSeiatsuSaisetsuzoku(walker, 10, nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(weak.saisetsuzoku).toEqual({ kind = "Kyoten", kyoten = "Kawabe", next = nil, riyu = "Senryoku" })
+	end
+)
+
+test(
+	"制圧の後の再接続: 相手の拠点が2つ続くときは、帰り道で最初に通る相手の拠点を攻める（#102 の再接続と同じ。飛び越えない）",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 川上を取った味方軍の部隊。後ろの川辺と門前を奪われた
+		setGun(kyotenList, "Kawakami", "Mikatagun")
+		setGun(kyotenList, "Kawabe", "Tekigun")
+		setGun(kyotenList, "Monzen", "Tekigun")
+		local walker = joninIn(kyotenList, "Mikatagun", "Kawakami")
+		local handan = Hoshin.decideSeiatsuSaisetsuzoku(walker, 10, nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(handan.shindan.bamen).toBe("Seiatsu")
+		-- 1つ取り返しただけでは本陣へつながらない
+		expect(handan.shindan.torikaeshi).toEqual({})
+		expect(handan.saisetsuzoku and handan.saisetsuzoku.kyoten).toBe("Kawabe")
+		expect(handan.saisetsuzoku and handan.saisetsuzoku.riyu).toBe("Saisetsuzoku")
+	end
+)
+
+test(
+	"制圧の後の再接続は、通れない道・候補が全部危険・両方・候補なしの場面と、上忍だけ（兵が無い）のときは使わない（今のまま待つ）",
+	function()
+		-- 通れない道（伊賀の本陣と門前の間を塞いだ）
+		local blockedList, blockedTsunagari = iga1()
+		block(blockedTsunagari, "IgaHonjin", "Monzen", "Mikatagun")
+		local tsukodome = Hoshin.decideSeiatsuSaisetsuzoku(
+			joninIn(blockedList, "Mikatagun", "Monzen"),
+			10,
+			nil,
+			blockedList,
+			blockedTsunagari,
+			{},
+			PARAMS
+		)
+		expect(tsukodome.shindan.bamen).toBe("Tsukodome")
+		expect(tsukodome.saisetsuzoku).toBe(nil)
+		-- 候補が全部危険
+		local kikenList, kikenTsunagari = iga1()
+		find(kikenList, "Kawabe").kogeki = true
+		local tekiList: { Hoshin.Teki } = { { id = "Teki1", gun = "Tekigun", position = { x = 0, z = 250 } } }
+		local kiken = Hoshin.decideSeiatsuSaisetsuzoku(
+			joninIn(kikenList, "Mikatagun", "Kawabe"),
+			10,
+			nil,
+			kikenList,
+			kikenTsunagari,
+			tekiList,
+			PARAMS
+		)
+		expect(kiken.shindan.bamen).toBe("Kiken")
+		expect(kiken.saisetsuzoku).toBe(nil)
+		-- 通れない道と相手の拠点の両方（崖下にいる味方軍。竹林を奪われ、竹林の先の道を塞がれた）
+		local fukugoList, fukugoTsunagari = iga1()
+		setGun(fukugoList, "Chikurin", "Tekigun")
+		block(fukugoTsunagari, "Chikurin", "Monzen", "Mikatagun")
+		block(fukugoTsunagari, "Chikurin", "Fumoto", "Mikatagun")
+		local fukugo = Hoshin.decideSeiatsuSaisetsuzoku(
+			joninIn(fukugoList, "Mikatagun", "Gakeshita"),
+			10,
+			nil,
+			fukugoList,
+			fukugoTsunagari,
+			{},
+			PARAMS
+		)
+		expect(fukugo.shindan.bamen).toBe("Fukugo")
+		expect(fukugo.saisetsuzoku).toBe(nil)
+		-- 候補なし（本陣が一覧に無い）
+		local nashiList = {}
+		for _, item in (iga1()) do
+			if item.id ~= "IgaHonjin" then
+				table.insert(nashiList, item)
+			end
+		end
+		setGun(nashiList, "Monzen", "Tekigun")
+		local nashi = Hoshin.decideSeiatsuSaisetsuzoku(
+			joninIn(nashiList, "Mikatagun", "Kawabe"),
+			10,
+			nil,
+			nashiList,
+			{},
+			{},
+			PARAMS
+		)
+		expect(nashi.shindan.bamen).toBe("Nashi")
+		expect(nashi.saisetsuzoku).toBe(nil)
+		-- 上忍だけ（率いる兵が無い）は、相手の制圧でも待つ
+		local kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Monzen", "Tekigun")
+		local walker = joninIn(kyotenList, "Mikatagun", "Kawabe")
+		local zero = Hoshin.decideSeiatsuSaisetsuzoku(walker, 0, nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(zero.shindan.bamen).toBe("Seiatsu")
+		expect(zero.saisetsuzoku).toBe(nil)
+		local unknown = Hoshin.decideSeiatsuSaisetsuzoku(walker, nil, nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(unknown.saisetsuzoku).toBe(nil)
+		-- 向かえる合流先があれば使わない（判断は decideJonin と同じ）
+		local open = Hoshin.decideSeiatsuSaisetsuzoku(
+			joninIn(kyotenList, "Mikatagun", "IgaHonjin"),
+			10,
+			nil,
+			kyotenList,
+			tsunagariList,
+			{},
+			PARAMS
+		)
+		expect(open.shindan.decision).toEqual(
+			Hoshin.decideJonin(joninIn(kyotenList, "Mikatagun", "IgaHonjin"), kyotenList, tsunagariList, {}, PARAMS)
+		)
+		expect(open.saisetsuzoku).toBe(nil)
+	end
+)

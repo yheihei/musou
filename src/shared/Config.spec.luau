@@ -1306,6 +1306,9 @@ local SNAPSHOT = {
 		SaikiHealth = 0.5,
 		ChudanKikenTime = 10,
 		IdoKyori = 2,
+		SeiatsuSaisetsuzoku = {
+			Enabled = false,
+		},
 	},
 	HonjinBunri = {
 		Enabled = false,
