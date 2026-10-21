@@ -21,7 +21,8 @@
 --   「使用済み」を出す。持ち込みの無い枚は出さない。暗いボタンも押せば送る（使えるかはサーバーが決める）
 -- - ボタンと秘計の枚は、HUD の共通の意匠（#182 の PM判断 10/21 09:50。HUD の監査の 14）の暗い地（墨）と薄い金属の縁にし、
 --   PC の秘計の枚と同じ地と縁の透明度・角の丸み・使用済みの斜めの線にする（HudIsho.Mai）。押している間は地を濃くして
---   縁を金で太くし、使えない見た目（ストックの無い奥義・使用済みの秘計）では地と縁を薄くして文字と縁を弱い金属の色にする
+--   縁を金で太くし、使えない見た目（ストックの無い奥義・使用済みの秘計）では地を薄くして文字と縁を弱い金属の色にする
+--   （縁を薄くするのは秘計の枚だけ。ストックの無い奥義のボタンは場所が分かるよう縁の濃さを残す）
 -- - 画面は横向きに固定する（PlayerGui.ScreenOrientation）
 -- - テストプレイでの確認用に、ボタンは PlayerGui.TouchControls の Attack・ChargeKogeki・Guard・Ougi・Hikei1〜3（TextButton）で、
 --   位置と大きさは AbsolutePosition・AbsoluteSize で読める
@@ -69,6 +70,8 @@ type View = {
 	touches: { [InputObject]: boolean },
 	-- 使えない見た目にするか
 	dimmed: boolean,
+	-- 丸い操作ボタンか（秘計の枚でないか）
+	round: boolean,
 	onPress: () -> (),
 	-- 離したときに呼ぶ（押している間続く操作だけ）
 	onRelease: (() -> ())?,
@@ -99,7 +102,9 @@ local hikeiCards: { HikeiCard } = {}
 -- 収まらないと警告した画面の大きさ。同じ大きさで何度も警告しない
 local warnedSize: Vector2? = nil
 
--- ボタンの見た目。押している間は地を濃くして縁を金で太くし、使えない見た目では地と縁を薄くして、文字と縁を弱い金属の色にする
+-- ボタンの見た目。押している間は地を濃くして縁を金で太くし、使えない見た目では地を薄くして、文字と縁を弱い金属の色にする。
+-- 使えない見た目の縁は、秘計の枚では PC の使用済みの枚と同じに薄くし、丸い操作ボタン（ストックの無い奥義）では
+-- ボタンの場所が分かるよう、押していないときと同じ濃さに残す
 local function refreshLook(view: View)
 	local pressed = next(view.touches) ~= nil
 	view.button.BackgroundTransparency = if pressed
@@ -113,7 +118,7 @@ local function refreshLook(view: View)
 		else HudIsho.Color.Kinzoku
 	view.stroke.Transparency = if pressed
 		then 0
-		elseif view.dimmed then HudIsho.Mai.FuchiTsukaenai
+		elseif view.dimmed and not view.round then HudIsho.Mai.FuchiTsukaenai
 		else HudIsho.Mai.Fuchi
 	view.stroke.Thickness = if pressed then PRESSED_STROKE else IDLE_STROKE
 end
@@ -200,6 +205,7 @@ local function newView(
 		stroke = stroke,
 		touches = {},
 		dimmed = false,
+		round = round,
 		onPress = onPress,
 		onRelease = onRelease,
 	}
