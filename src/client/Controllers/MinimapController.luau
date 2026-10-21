@@ -66,7 +66,7 @@
 -- - タッチの配置では、詳細をミニマップの左の秘計の知らせの並びの下に、読める大きさで出す（Ui.touchLayout の placement の
 --   butaiShosai と butaiShosaiScale）。ボタンや台詞と重なる画面（TouchLayout が置けないとした画面）では出さない
 -- - タッチの配置でない画面（PC）では、詳細をミニマップの下に縮めずに出す。右下の秘計の枚・撃破数や左下の部品と重なる
---   高さの足りない窓（TouchLayout.pcButaiShosaiOf が置けないとした窓。秘計を持ち込んでいれば高さ 536 ピクセルより低い窓）では
+--   高さの足りない窓（TouchLayout.pcButaiShosaiOf が置けないとした窓。秘計を持ち込んでいれば高さ 562 ピクセルより低い窓）では
 --   出さない。どちらでも、ミニマップの部隊の状態の印と見ている味方部隊の輪は出したまま。詳細の形は PC とタッチの配置で同じ
 -- - 出している間は Config.luau の Minimap 節の UpdateInterval ごとに描き直す
 -- - テストプレイでの確認用に、PlayerGui.Minimap.Panel.Map の下の層（ShihaiArea・Tsunagari・Kyoten・Butai・Jonin・Members）の
