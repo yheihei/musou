@@ -6,7 +6,8 @@
 -- - 耐久は 0 から上限までの数で持つ。時間とともに減らすときのために端数も持つ
 -- - 制圧したら所属を相手の軍に変え、耐久を上限 × 制圧直後の割合にする。減らしきって余った分は持ち越さない
 -- - 画面と窓口に出す耐久は端数を切り上げる
--- - 守備（範囲の中にいるその拠点の軍の部隊）は、上限まで間隔ごとに補充する
+-- - 守備（範囲の中にいるその拠点の軍の部隊）は、兵数が 0 になってから HojuMachi 秒待って、1回に HojuHeisu まで補充する
+--   （#134 の PM判断 2026-10-21 15:52。守備が残る間は足さない。両軍・本陣も同じ）
 -- - 守備のいない拠点は、攻める軍が範囲の中にいる間、時間に比例して耐久が減る
 -- - 下忍の個体が倒れたら、倒れた位置が範囲の中の拠点の耐久を減らす。個体の出ていない兵数の減少（遠い交戦・秘計）は、
 --   個体が無いので部隊の位置で数える（#134。docs/design.md の「範囲内で倒れたとき」）
@@ -127,6 +128,21 @@ function Kyoten.hojuHeisu(shubiHeisu: number, honjin: boolean, params: Params?, 
 	local p = params or Config.Kyoten
 	local room = Kyoten.shubiMax(honjin, p) - math.max(shubiHeisu, 0)
 	return math.clamp(math.floor(room), 0, math.max(math.floor(heisu or p.HojuHeisu), 0))
+end
+
+-- 守備の補充の待ちを dt 秒進める（#134 の PM判断 2026-10-21 15:52）。machi は守備の兵数が 0 になってからの秒（守備がいる間は 0）、
+-- shubiHeisu は今の守備の兵数（データ）。守備がいれば数え直し（0）、0 の間は dt を足して、HojuMachi 秒たったら補充する。
+-- 補充するかと、次の machi を返す（補充する時は 0 から数え直すので、足せなかった時も HojuMachi ごとに求め直す）
+function Kyoten.stepHoju(machi: number, dt: number, shubiHeisu: number, params: Params?): (boolean, number)
+	local p = params or Config.Kyoten
+	if shubiHeisu > 0 then
+		return false, 0
+	end
+	local nextMachi = math.max(machi, 0) + math.max(dt, 0)
+	if nextMachi >= p.HojuMachi then
+		return true, 0
+	end
+	return false, nextMachi
 end
 
 -- 守備のいない拠点で dt 秒のあいだに減る耐久。守備の兵数 shubiHeisu が 1 以上か、

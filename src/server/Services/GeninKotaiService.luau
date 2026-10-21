@@ -49,7 +49,10 @@
 -- - 空待ち（敵軍の拠点の範囲の中に出撃メンバーがいて、その拠点の敵軍の部隊に兵数が残るのに、個体が1体も出ていない。
 --   GeninKotai.updateKaramachi）が KaramachiWait 秒続いたら、その拠点の敵軍の部隊の個体だけは、視界の中でも出撃メンバー
 --   全員から KaramachiMinDistance より離れた位置に、煙玉の見た目（Vfx.smoke）を添えて出す（#76。攻める相手も耐久の減りも
---   無いまま待たせない。拠点の外と味方軍の拠点では、視界の中に出さない）
+--   無いまま待たせない。拠点の外と味方軍の拠点では、視界の中に出さない）。
+--   守備が 0 になって補充した拠点（KyotenService.hojuDone）では、補充の待ち（Kyoten 節の HojuMachi）も空待ちに数え、空待ちの
+--   始まりを補充した時から HojuMachi さかのぼらせる（#134 の PM判断 2026-10-21 15:52。補充の待ちと空待ちを重ねない。
+--   補充した後の次の判断で、範囲の中に出撃メンバーがいて個体が1体も出ていなければ、待たずに視界の中にも出してよい）
 -- - 体の色は、出撃したステージの軍のクランの色（味方軍はストーリーのクラン、敵軍は敵軍のクラン。Stages.clanOf）
 -- - 味方軍の個体はプレイヤーを狙わず、いつも部隊の位置の周りの自分の位置へ戻る（部隊について歩く。EnemyService）
 -- - 個体を出すたびに、モデル・部隊 ID・軍・出した位置の種類（Near・Wide・Karamachi）を kotaiSpawned で知らせる
@@ -164,6 +167,9 @@ local karamachiButaiOf: { [string]: { string } } = {}
 local karamachiNoTarget: { [string]: boolean } = {}
 -- この戦闘で、拠点 ID ごとの一番長かった空待ちの秒数（終わった分。窓口の確認用）
 local karamachiLongest: { [string]: number } = {}
+-- 拠点 ID から引く、守備が 0 になって補充した時刻（os.clock。KyotenService.hojuDone）。次の判断の空待ちの始まりを、補充の待ち
+-- （Kyoten 節の HojuMachi）の分さかのぼらせる（#134。補充の待ちと空待ちを重ねない）。次の判断で使い切る
+local karamachiHoju: { [string]: number } = {}
 -- この戦闘で出した個体の数を、出した位置の種類ごとに数える（窓口の確認用）
 local spawnedBy: { [SpotKind]: number } = { Near = 0, Wide = 0, Karamachi = 0 }
 
@@ -811,6 +817,7 @@ local function forgetKaramachi()
 	table.clear(karamachiButai)
 	table.clear(karamachiButaiOf)
 	table.clear(karamachiNoTarget)
+	table.clear(karamachiHoju)
 end
 
 -- 拠点ごとの空待ちを1回の判断ぶん進め、視界の中にも出してよい部隊（karamachiButai）を決める（#76）。
@@ -849,11 +856,24 @@ local function updateKaramachi(butaiList: { Butai.Butai }, points: { KotaiHaibun
 			})
 		end
 	end
-	local nextSince, allowed =
-		GeninKotai.updateKaramachi(kyotenList, karamachiSince, now, Config.GeninKotai.KaramachiWait)
-	for id in nextSince do
+	-- 守備が 0 になって補充した拠点は、補充の待ちの分さかのぼって空待ちを始める（もう空待ちの拠点はそのまま）
+	local since = karamachiSince
+	if next(karamachiHoju) ~= nil then
+		since = table.clone(karamachiSince)
+		for id, at in karamachiHoju do
+			if since[id] == nil then
+				since[id] = at - Config.Kyoten.HojuMachi
+			end
+		end
+		table.clear(karamachiHoju)
+	end
+	local nextSince, allowed = GeninKotai.updateKaramachi(kyotenList, since, now, Config.GeninKotai.KaramachiWait)
+	for id, start in nextSince do
 		if karamachiSince[id] == nil then
-			log(`拠点 {id} が空待ちになった（範囲の中の敵軍の兵数 {heisuOf[id]}、個体 0）`)
+			local hojuText = if now - start > 0.05 then `、補充の待ちから {round(now - start)} 秒` else ""
+			log(
+				`拠点 {id} が空待ちになった（範囲の中の敵軍の兵数 {heisuOf[id]}、個体 0{hojuText}）`
+			)
 		end
 	end
 	for id in allowed do
@@ -1369,6 +1389,22 @@ function GeninKotaiService.start()
 
 	-- 交戦の損害で兵数が減ったら、その部隊の前線の個体を減った数だけ倒れさせる
 	ButaiService.addKosenLostListener(onKosenLost)
+	-- 守備が 0 になって補充した拠点は、次の判断で補充の待ちも空待ちに数える（#134。補充の待ちと空待ちを重ねない）
+	KyotenService.hojuDone:Connect(
+		function(
+			kyotenId: string,
+			_butaiId: string,
+			amount: number,
+			_want: number,
+			_kind: string,
+			_created: boolean,
+			shubiMae: number
+		)
+			if karamachiEnabled and amount > 0 and shubiMae <= 0 and StageService.getPhase() == "Battle" then
+				karamachiHoju[kyotenId] = os.clock()
+			end
+		end
+	)
 	-- 交戦を始めたら、両部隊の演出の記録を数え直す（部隊 ID を使い直した部隊が同じ相手と交戦しても前の数が混ざらない。
 	-- 交戦の損害は次の部隊の間隔から出るので、知らせが後の再開に回っても間に合う）
 	ButaiService.kosenStarted:Connect(function(a: string, b: string)

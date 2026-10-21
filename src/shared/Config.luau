@@ -398,7 +398,7 @@ export type KyotenSection = {
 		Kyoten: number,
 		Honjin: number,
 	},
-	HojuInterval: number,
+	HojuMachi: number,
 	HojuHeisu: number,
 	MushubiGensho: number,
 	TickInterval: number,
@@ -1966,8 +1966,10 @@ local Config: Config = {
 		ViewMargin = 3, -- 個体を出し入れする位置の周りのこの半径（スタッド。体の大きさ）が視界にかかれば、見えているとみなす
 		HomeRadius = 4, -- 戦う相手がいない個体は、部隊の中の自分の位置からこの距離（スタッド）より離れたら歩いて戻る
 		-- 空待ち（敵軍の拠点の範囲の中に出撃メンバーがいて、その拠点の敵軍の部隊に兵数が残るのに、個体が1体も出ていない）が
-		-- この秒数続いたら、その拠点の敵軍の部隊の個体を、視界の中でも煙玉の見た目を添えて出す（#76）
-		KaramachiWait = 1.5,
+		-- この秒数続いたら、その拠点の敵軍の部隊の個体を、視界の中でも煙玉の見た目を添えて出す（#76）。
+		-- 2026-10-21 15:52 の #134 の PM判断で 1.5 から縮めた。守備が 0 になって補充した拠点では、補充の待ち（Kyoten 節の
+		-- HojuMachi）をこの待ちに数え、補充の待ちとこの待ちを重ねない（補充した時に待ちを HojuMachi 秒たったところから数える）
+		KaramachiWait = 0.5,
 		-- 空待ちで視界の中に出すときは、出撃メンバー全員からこの距離（スタッド）より離れた位置に出す（目の前には出さない）
 		KaramachiMinDistance = 15,
 	},
@@ -2302,32 +2304,36 @@ local Config: Config = {
 		},
 		SeiatsuRate = 0.5, -- 制圧した直後の耐久。上限に掛ける割合
 		GeninGekiha = 1, -- 範囲の中でその拠点の軍の下忍が1人倒れたときに減る耐久
-		-- 守備の補充。耐久が残る間、守備の兵数が上限より少なければ、間隔ごとに守備の部隊へ足す
+		-- 守備の補充（#134 の PM判断 2026-10-21 15:52・本人の補充FB「拠点兵を倒し切ったら、すぐ次の群れと戦える」）。
+		-- 耐久が残る間、守備の兵数が 0 になったら、HojuMachi 秒待って守備の部隊へ1回に HojuHeisu まで足す（守備の上限を超えない）。
+		-- 守備が残る間は足さない。交戦の様子・首領の有無・本陣かで分けず、両軍の全部の拠点で同じ。仮の値
 		Shubi = {
 			Kyoten = 30, -- 通常拠点の守備の兵数の上限
 			Honjin = 40, -- 本陣の守備の兵数の上限
 		},
-		HojuInterval = 10, -- 守備を補充する間隔（秒）
-		HojuHeisu = 2, -- 1回に補充する兵数
+		HojuMachi = 0.5, -- 守備の兵数が 0 になってから補充するまでの秒数
+		HojuHeisu = 6, -- 1回に補充する兵数の上限
 		MushubiGensho = 1, -- 守備のいない拠点で、攻める軍が範囲の中にいる間に1秒あたり減る耐久
-		TickInterval = 0.5, -- 補充と守備のいない拠点の減少を進める間隔（秒）
+		-- 補充と守備のいない拠点の減少を進める間隔（秒）。補充の待ち（HojuMachi）をこの細かさで数える
+		TickInterval = 0.1,
 		-- 下忍の個体の撃破は、個体が倒れた位置が範囲の中の拠点の耐久を減らす（docs/design.md の「範囲内で倒れたとき」。#134）。
 		-- 個体の出ていない兵数の減少（遠い交戦・秘計）は部隊の位置で数える。false で部隊の位置に戻す（窓口の SetShiboIchi で比べる）
 		ShiboIchi = true,
 	},
 
 	-- 攻めている拠点の補充（B）と守備のいない拠点の制圧の加速（C）の比較（#134 の PM判断 2026-10-21・本人の補充テンポFB。
-	-- 一時の設定）。A は今の補充（Kyoten 節の HojuInterval 10 秒ごとに HojuHeisu 2）と守備のいない減り（MushubiGensho 毎秒 1）。
+	-- 一時の設定）。A は今の補充（Kyoten 節の、守備が 0 になってから HojuMachi 0.5 秒で HojuHeisu 6 まで。2026-10-21 15:52 の
+	-- PM判断で、10 秒ごとに 2 兵から替えた）と守備のいない減り（MushubiGensho 毎秒 1）。
 	-- 判断と記録の数え方は HojuTempo.luau、つなぐのは HojuTempoService（窓口の SetHojuTempo・SetMushubiKasoku・
 	-- SetHojuKumiawase・DumpHojuTempo）。B と C は別々に切り替えて比べ、組み合わせるときは本陣を外す（KumiawaseTaisho）。
 	-- テストプレイを止めれば既定（どちらも切）に戻る。実測と本人のプレイで見直す仮の値
 	HojuTempo = {
 		-- B 攻めている拠点の補充（窓口の SetHojuTempo）。範囲の中に攻める側（拠点の軍の相手の部隊と、敵軍の拠点では倒れていない
-		-- 出撃メンバー）がいる拠点だけ、補充の間隔と1回の兵数をこの値にする。攻められていない拠点は A のまま。
+		-- 出撃メンバー）がいる拠点だけ、守備が残っていても間隔ごとに、この兵数まで補充する。攻められていない拠点は A のまま。
 		-- 守備の上限（Kyoten 節の Shubi）・孤立・軍団の帳簿（同じ軍団の予備兵から移すだけ）と、個体の出し入れ
 		-- （GeninKotai 節の MaxKotai・MikataRate・視界の外）は変えない。帰還した上忍の再編（Gundan 節の Saihen）とは別の値
 		Kogeki = {
-			Enabled = false, -- 既定で使うか。false は A（どの拠点も HojuInterval ごとに HojuHeisu まで）
+			Enabled = false, -- 既定で使うか。false は A（どの拠点も守備が 0 になってから HojuMachi 秒で HojuHeisu まで）
 			Interval = 3, -- 攻めている拠点を補充する間隔（秒）
 			Heisu = 6, -- 攻めている拠点に1回に補充する兵数の上限
 			-- B を効かせる拠点（対象）。Zenbu は本陣も含む全部（10/21 朝の A・B・C の比較と同じ）、Kyoten は本陣を除く

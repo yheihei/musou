@@ -13,10 +13,10 @@ local PARAMS: Kyoten.Params = {
 	SeiatsuRate = 0.5,
 	GeninGekiha = 1,
 	Shubi = { Kyoten = 10, Honjin = 25 },
-	HojuInterval = 10,
+	HojuMachi = 0.5,
 	HojuHeisu = 3,
 	MushubiGensho = 2,
-	TickInterval = 0.5,
+	TickInterval = 0.1,
 	ShiboIchi = true,
 }
 
@@ -117,6 +117,48 @@ test("1回に足す兵数の上限を渡したら、その数まで足し、守�
 	expect(Kyoten.hojuHeisu(0, false, PARAMS, 2.5)).toBe(2)
 	expect(Kyoten.hojuHeisu(0, false, PARAMS, 0)).toBe(0)
 end)
+
+test(
+	"守備は 0 になってから HojuMachi 秒で補充し、守備が残る間は数えない（#134 の PM判断 10/21 15:52）",
+	function()
+		-- 守備がいる間は数えず、前の待ちも捨てる
+		expect({ Kyoten.stepHoju(0, 0.1, 5, PARAMS) }).toEqual({ false, 0 })
+		expect({ Kyoten.stepHoju(0.4, 0.1, 1, PARAMS) }).toEqual({ false, 0 })
+		-- 0 の間は足していき、HojuMachi に届いたら補充して 0 から数え直す
+		local machi = 0
+		local due = false
+		local count = 0
+		for _ = 1, 4 do
+			due, machi = Kyoten.stepHoju(machi, 0.125, 0, PARAMS)
+			count += if due then 1 else 0
+		end
+		expect(count).toBe(1)
+		expect(machi).toBe(0)
+		-- 補充の間隔のような長い待ちは無い（1回の間隔が HojuMachi 以上なら、その間隔で補充する）
+		expect({ Kyoten.stepHoju(0, 0.5, 0, PARAMS) }).toEqual({ true, 0 })
+		expect({ Kyoten.stepHoju(0, 2, 0, PARAMS) }).toEqual({ true, 0 })
+		-- 足せなかった（守備が 0 のまま）なら、次も HojuMachi たってから求め直す
+		due, machi = Kyoten.stepHoju(0, 0.25, 0, PARAMS)
+		expect(due).toBe(false)
+		expect(machi).toBe(0.25)
+		-- 負の値は 0 とみなす
+		expect({ Kyoten.stepHoju(-1, -1, 0, PARAMS) }).toEqual({ false, 0 })
+	end
+)
+
+test(
+	"既定の補充は、守備が 0 になってから 0.5 秒で最大 6 兵（2 兵ずつの長い待ちは無い）",
+	function()
+		expect(Config.Kyoten.HojuMachi).toBe(0.5)
+		expect(Config.Kyoten.HojuHeisu).toBe(6)
+		-- 待ちは進める間隔の細かさで数える（0.5 秒の待ちが 1 秒にずれない）
+		expect(Config.Kyoten.TickInterval <= Config.Kyoten.HojuMachi / 2).toBe(true)
+		-- 守備が 0 の拠点には上限まで 1 回で 6 兵まで足す
+		expect(Kyoten.hojuHeisu(0, false)).toBe(6)
+		expect(Kyoten.hojuHeisu(0, true)).toBe(6)
+		expect(Kyoten.hojuHeisu(27, false)).toBe(3)
+	end
+)
 
 test("守備のいない拠点は、攻める軍がいる間だけ時間に比例して耐久が減る", function()
 	expect(Kyoten.mushubiDamage(0, 1, 0.5, PARAMS)).toBe(1)

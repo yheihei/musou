@@ -1032,7 +1032,7 @@ local SNAPSHOT = {
 		PopDistance = 100,
 		ViewMargin = 3,
 		HomeRadius = 4,
-		KaramachiWait = 1.5,
+		KaramachiWait = 0.5,
 		KaramachiMinDistance = 15,
 	},
 	KotaiPool = {
@@ -1280,10 +1280,10 @@ local SNAPSHOT = {
 			Kyoten = 30,
 			Honjin = 40,
 		},
-		HojuInterval = 10,
-		HojuHeisu = 2,
+		HojuMachi = 0.5,
+		HojuHeisu = 6,
 		MushubiGensho = 1,
-		TickInterval = 0.5,
+		TickInterval = 0.1,
 		ShiboIchi = true,
 	},
 	HojuTempo = {

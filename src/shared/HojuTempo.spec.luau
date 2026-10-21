@@ -22,10 +22,10 @@ local KYOTEN_PARAMS: Kyoten.Params = {
 	SeiatsuRate = 0.5,
 	GeninGekiha = 1,
 	Shubi = { Kyoten = 30, Honjin = 40 },
-	HojuInterval = 10,
+	HojuMachi = 0.5,
 	HojuHeisu = 2,
 	MushubiGensho = 1,
-	TickInterval = 0.5,
+	TickInterval = 0.1,
 	ShiboIchi = true,
 }
 
@@ -97,34 +97,37 @@ test("既定の設定は HojuTempo 節の値で、B も C も切", function()
 end)
 
 test(
-	"B を使う設定で攻める側がいる拠点だけ、B の間隔と兵数で補充し、ほかは A のまま",
+	"B を使う設定で攻める側がいる拠点だけ、B の間隔と兵数で補充し、ほかは A（守備が 0 になってからの待ちと兵数）のまま",
 	function()
 		local on = settei({ kogeki = true, interval = 3, heisu = 6 })
 		expect({ HojuTempo.hojuOf(true, false, on, KYOTEN_PARAMS) }).toEqual({ 3, 6, "B" })
-		expect({ HojuTempo.hojuOf(false, false, on, KYOTEN_PARAMS) }).toEqual({ 10, 2, "A" })
-		expect({ HojuTempo.hojuOf(true, false, settei({}), KYOTEN_PARAMS) }).toEqual({ 10, 2, "A" })
-		expect({ HojuTempo.hojuOf(true, false, nil, KYOTEN_PARAMS) }).toEqual({ 10, 2, "A" })
+		expect({ HojuTempo.hojuOf(false, false, on, KYOTEN_PARAMS) }).toEqual({ 0.5, 2, "A" })
+		expect({ HojuTempo.hojuOf(true, false, settei({}), KYOTEN_PARAMS) }).toEqual({ 0.5, 2, "A" })
+		expect({ HojuTempo.hojuOf(true, false, nil, KYOTEN_PARAMS) }).toEqual({ 0.5, 2, "A" })
+		-- 既定（Config.luau）の A は、守備が 0 になってから 0.5 秒で最大 6 兵
+		expect({ HojuTempo.hojuOf(true, false, nil) }).toEqual({ 0.5, 6, "A" })
+		expect({ HojuTempo.hojuOf(true, true, HojuTempo.defaultSettei()) }).toEqual({ 0.5, 6, "A" })
 		-- 対象が Zenbu（10/21 朝の比較の B）なら、攻められている本陣も B
 		expect({ HojuTempo.hojuOf(true, true, on, KYOTEN_PARAMS) }).toEqual({ 3, 6, "B" })
 	end
 )
 
 test(
-	"補充の間隔の数え方は A だけなら今までと同じで、B に替わった直後は続けて補充しない",
+	"B の間隔の数え方（stepHoju）は間隔ごとに補充し、間隔が替わった直後は続けて補充しない",
 	function()
-		-- A: 0.5 秒ずつ進めて 10 秒で補充し、余りを持ち越す（サーバーが止まった分も、次の間隔で追いつく）
+		-- 間隔が替わらなければ、0.5 秒ずつ進めて 10 秒で補充し、余りを持ち越す（サーバーが止まった分も、次の間隔で追いつく）
 		local due, elapsed = HojuTempo.stepHoju(9.5, 0.5, 10, false)
 		expect({ due, elapsed }).toEqual({ true, 0 })
 		due, elapsed = HojuTempo.stepHoju(0, 25, 10, false)
 		expect({ due, elapsed }).toEqual({ true, 15 })
 		due, elapsed = HojuTempo.stepHoju(15, 0.5, 10, false)
 		expect({ due, elapsed }).toEqual({ true, 5.5 })
-		-- A で 7 秒数えた後に攻められて B（3 秒）に替わったら、すぐ1回だけ補充し、そこから 3 秒ごと
+		-- 長い間隔で 7 秒数えた後に攻められて B（3 秒）に替わったら、すぐ1回だけ補充し、そこから 3 秒ごと
 		due, elapsed = HojuTempo.stepHoju(7, 0.5, 3, true)
 		expect({ due, elapsed }).toEqual({ true, 0 })
 		due, elapsed = HojuTempo.stepHoju(elapsed, 0.5, 3, false)
 		expect({ due, elapsed }).toEqual({ false, 0.5 })
-		-- B から A に戻ったら、B で数えた分から A の間隔まで数える
+		-- 短い間隔から長い間隔に替わったら、前の間隔で数えた分から今の間隔まで数える
 		due, elapsed = HojuTempo.stepHoju(2, 0.5, 10, true)
 		expect({ due, elapsed }).toEqual({ false, 2.5 })
 	end
@@ -418,6 +421,44 @@ test(
 )
 
 test(
+	"補充から表示は、接敵を追っている補充を受けた部隊の個体が初めて出るまで（#134 の PM判断 10/21 15:52 の内訳）",
+	function()
+		local kiroku = HojuTempo.new(0)
+		HojuTempo.hoju(kiroku, 10, hojuSpec({ butai = "S1", kind = "A", amount = 6, kogeki = 1 }), PARAMS)
+		HojuTempo.hoju(
+			kiroku,
+			10,
+			hojuSpec({ butai = "S2", kind = "B", amount = 6, kogeki = 1, honjin = true }),
+			PARAMS
+		)
+		-- 攻める側のいない補充は追わないので、表示も数えない
+		HojuTempo.hoju(kiroku, 10, hojuSpec({ butai = "S3", kind = "A", amount = 6, kogeki = 0 }), PARAMS)
+		-- ほかの部隊の個体は数えず、同じ部隊の2体目からは最初の秒を変えない
+		HojuTempo.kotaiDeta(kiroku, 10.2, "S9", "Near")
+		HojuTempo.kotaiDeta(kiroku, 10.25, "S1", "Wide")
+		HojuTempo.kotaiDeta(kiroku, 10.75, "S1", "Near")
+		HojuTempo.kotaiDeta(kiroku, 10.5, "S3", "Near")
+		-- 表示の後の接敵は今までどおり数える
+		HojuTempo.setteki(kiroku, 11.25, { { butai = "S1", at = 10.25, kind = "Wide" } }, {}, {}, PARAMS)
+		local hoju = HojuTempo.describe(kiroku, 12).hoju
+		expect(hoju.list[1].hyoji).toBe(0.3)
+		expect(hoju.list[1].hyojiKind).toBe("Wide")
+		expect(hoju.list[1].setteki).toBe(1.3)
+		expect(hoju.list[2].hyoji).toBe(nil)
+		expect(hoju.list[3].hyoji).toBe(nil)
+		expect(hoju.toukei.A.hyoji).toEqual({ kaisu = 1, max = 0.3, heikin = 0.3 })
+		expect(hoju.toukei.B.hyoji).toEqual({ kaisu = 0 })
+		-- 決着の後は数えない
+		HojuTempo.kotaiDeta(kiroku, 13, "S2", "Near")
+		expect(HojuTempo.describe(kiroku, 13).hoju.toukei.B.hyoji).toEqual({ kaisu = 1, max = 3, heikin = 3 })
+		HojuTempo.kessan(kiroku, 14, PARAMS)
+		HojuTempo.hoju(kiroku, 15, hojuSpec({ butai = "S4", kind = "A", amount = 6, kogeki = 1 }), PARAMS)
+		HojuTempo.kotaiDeta(kiroku, 15.5, "S4", "Near")
+		expect(HojuTempo.describe(kiroku, 16).hoju.toukei.A.hyoji).toEqual({ kaisu = 1, max = 0.3, heikin = 0.3 })
+	end
+)
+
+test(
 	"部隊がいなくなった・上限の秒を過ぎた・拠点が制圧された・決着したら、接敵なしで追うのをやめる",
 	function()
 		local kiroku = HojuTempo.new(0)
@@ -569,14 +610,14 @@ test(
 			local kyoten = { HojuTempo.hojuOf(true, false, kumiawase, KYOTEN_PARAMS) }
 			local honjin = { HojuTempo.hojuOf(true, true, kumiawase, KYOTEN_PARAMS) }
 			expect({ gun, kyoten }).toEqual({ gun, { 3, 6, "B" } })
-			expect({ gun, honjin }).toEqual({ gun, { 10, 2, "A" } })
+			expect({ gun, honjin }).toEqual({ gun, { 0.5, 2, "A" } })
 		end
 		-- 攻められていない通常拠点は A
-		expect({ HojuTempo.hojuOf(false, false, kumiawase, KYOTEN_PARAMS) }).toEqual({ 10, 2, "A" })
+		expect({ HojuTempo.hojuOf(false, false, kumiawase, KYOTEN_PARAMS) }).toEqual({ 0.5, 2, "A" })
 		-- 間隔と兵数を1つずつ戻しても、対象は変わらない
 		local modoshi = settei({ kogeki = true, interval = 10, heisu = 6, kogekiTaisho = "Kyoten" })
 		expect({ HojuTempo.hojuOf(true, false, modoshi, KYOTEN_PARAMS) }).toEqual({ 10, 6, "B" })
-		expect({ HojuTempo.hojuOf(true, true, modoshi, KYOTEN_PARAMS) }).toEqual({ 10, 2, "A" })
+		expect({ HojuTempo.hojuOf(true, true, modoshi, KYOTEN_PARAMS) }).toEqual({ 0.5, 2, "A" })
 	end
 )
 

@@ -5,7 +5,9 @@
 -- 時刻は呼ぶ側が渡す（os.clock）。記録の時刻は戦闘のフェーズを始めてからの秒
 --
 -- 比べる設定（どちらも既定は切）
--- - B 攻めている拠点の補充: 範囲の中に攻める側がいる拠点だけ、補充の間隔と1回の兵数の上限を B の値にする。
+-- - A は今の補充（Kyoten 節）。守備の兵数が 0 になってから HojuMachi 秒で、1回に HojuHeisu まで足す（2026-10-21 15:52 の
+--   PM判断。待ちの数え方は Kyoten.stepHoju）。守備が残る間は足さない
+-- - B 攻めている拠点の補充: 範囲の中に攻める側がいる拠点だけ、守備が残っていても B の間隔ごとに、1回に B の兵数まで足す。
 --   攻められていない拠点は A。間隔が替わった直後は、前の間隔で数えた分を今の間隔までにする（stepHoju）。
 --   守備の上限・孤立・軍団の帳簿で出せる兵数は、呼ぶ側（KyotenService）が今までどおり決める
 -- - C 守備のいない拠点の制圧の加速: 守備のいない減りが起きる間（データの守備の兵数が 0 で、攻める側が範囲の中にいる）のうち、
@@ -26,7 +28,8 @@
 --   敵軍の拠点の範囲の中にいた間は、拠点ごとにも入ってから制圧までを分けて数え、制圧の記録に移す
 -- - 近くの敵の数（Kyori の内の下忍の個体の数）の最大と平均、倒した下忍の数と1分あたりの数（敵軍の拠点の中でも分ける）
 -- - 補充: 1回ごとの種類（A か B）・求めた兵数と足した兵数（帳簿の予備兵が無ければ 0）・補充の後の予備兵・場面。攻める側がいる
---   拠点に兵を足した補充は、その後に出た補充を受けた部隊の個体が出撃メンバーの近くに来るか、部隊が交戦するまでの秒（接敵）を数える。
+--   拠点に兵を足した補充は、その後に補充を受けた部隊の個体が初めて出るまでの秒（表示。#134 の PM判断 10/21 15:52 の内訳）と、
+--   出た個体が出撃メンバーの近くに来るか、部隊が交戦するまでの秒（接敵）を数える。
 --   部隊がいなくなった・拠点が制圧された・SettekiLimit 秒たった・決着したら、接敵なしで追うのをやめる
 -- - 制圧: 制圧した秒と軍、前の制圧（無ければ戦闘の始め）からの耐久の減りの内訳、出撃メンバーごとの入ってから制圧までの時間
 -- - 負荷の目安: 出ている下忍の個体の数（両軍・敵軍・味方軍）の最大と平均、出した個体の出し方ごとの数
@@ -212,6 +215,9 @@ export type Hoju = {
 	clock: number,
 	-- 接敵を追うか（攻める側がいる拠点に兵を足した補充だけ）
 	ou: boolean,
+	-- 補充から、補充を受けた部隊の個体が初めて出るまでの秒と、その個体の出し方（Near・Wide・Karamachi）
+	hyoji: number?,
+	hyojiKind: string?,
 	-- 補充から接敵までの秒と仕方、接敵した個体の出し方（Near・Wide・Karamachi）
 	setteki: number?,
 	settekiKind: SettekiKind?,
@@ -233,6 +239,8 @@ export type HojuToukei = {
 	-- 範囲の中に拠点の軍の相手の部隊がいた（敵軍の拠点では味方軍の部隊と共闘していた）補充の回数と、足した兵数の合計
 	kyotoKaisu: number,
 	kyotoHeisu: number,
+	-- 補充から、補充を受けた部隊の個体が初めて出るまでの秒
+	hyoji: Toukei,
 	-- 補充から接敵までの秒（全部と、個体が近くに来た接敵だけ）
 	setteki: Toukei,
 	settekiKotai: Toukei,
@@ -423,7 +431,8 @@ function HojuTempo.tekiyoOf(settei: Settei?): { [string]: Tekiyo }
 end
 
 -- 拠点を補充する間隔（秒）と、1回に足す兵数の上限と、補充の種類。kogeki は範囲の中に攻める側がいるか、honjin は本陣か。
--- B を使う設定で、その拠点が B の対象で、攻められていれば B。それ以外は A（Kyoten 節の HojuInterval・HojuHeisu）
+-- B を使う設定で、その拠点が B の対象で、攻められていれば B（間隔ごと）。それ以外は A で、間隔の代わりに守備が 0 になってから
+-- 補充するまでの秒（Kyoten 節の HojuMachi・HojuHeisu。待ちの数え方は Kyoten.stepHoju）
 function HojuTempo.hojuOf(
 	kogeki: boolean,
 	honjin: boolean,
@@ -434,12 +443,12 @@ function HojuTempo.hojuOf(
 	if settei and kogeki and HojuTempo.kogekiKikuOf(settei, honjin) then
 		return settei.interval, settei.heisu, "B"
 	end
-	return p.HojuInterval, p.HojuHeisu, "A"
+	return p.HojuMachi, p.HojuHeisu, "A"
 end
 
--- 補充の間隔を dt 秒進める。elapsed は前に補充してからの秒、interval は今の間隔（hojuOf）、kawatta は補充の種類が前の間隔から
--- 替わったか。替わったら、前の間隔で数えた分を今の間隔までにする（攻められて短い間隔に替わった直後に続けて補充しない）。
--- 補充するかと、次の elapsed を返す（補充したら間隔の分を引く。A だけなら今までの数え方と同じ）
+-- B の補充の間隔を dt 秒進める（A は守備が 0 になってからの待ちで、Kyoten.stepHoju で数える）。elapsed は前に補充してからの秒、
+-- interval は今の間隔（hojuOf）、kawatta は補充の種類が前の間隔から替わったか。替わったら、前の間隔で数えた分を今の間隔までにする
+-- （攻められて短い間隔に替わった直後に続けて補充しない）。補充するかと、次の elapsed を返す（補充したら間隔の分を引く）
 function HojuTempo.stepHoju(elapsed: number, dt: number, interval: number, kawatta: boolean): (boolean, number)
 	local nextElapsed = math.max(elapsed, 0) + math.max(dt, 0)
 	if kawatta then
@@ -593,6 +602,7 @@ local function newHojuToukei(): HojuToukei
 		kogekiHeisu = 0,
 		kyotoKaisu = 0,
 		kyotoHeisu = 0,
+		hyoji = newToukei(),
 		setteki = newToukei(),
 		settekiKotai = newToukei(),
 		shutsugen = {},
@@ -930,6 +940,8 @@ function HojuTempo.hoju(kiroku: Kiroku, now: number, spec: HojuSpec, params: Par
 		at = elapsedOf(kiroku, now),
 		clock = now,
 		ou = ou,
+		hyoji = nil,
+		hyojiKind = nil,
 		setteki = nil,
 		settekiKind = nil,
 		shutsugen = nil,
@@ -957,6 +969,23 @@ function HojuTempo.ouButai(kiroku: Kiroku): { string }
 		end
 	end
 	return result
+end
+
+-- 部隊 butai の下忍の個体を出した（出し方 kind）。接敵を追っている補充のうち、その部隊が受けて、まだ個体が出ていない補充に、
+-- 補充から初めて個体が出るまでの秒を残し、種類ごとと区分ごとの集計に足す
+function HojuTempo.kotaiDeta(kiroku: Kiroku, now: number, butai: string, kind: string)
+	if kiroku.kessanAt then
+		return
+	end
+	for _, hoju in kiroku.ouHoju do
+		if hoju.spec.butai == butai and hoju.hyoji == nil then
+			local byosu = math.max(now - hoju.clock, 0)
+			hoju.hyoji = byosu
+			hoju.hyojiKind = kind
+			addToukei(hojuToukeiIn(kiroku.hojuToukei, hoju.spec.kind).hyoji, byosu)
+			addToukei(hojuKubunOf(kiroku, hoju.spec).hyoji, byosu)
+		end
+	end
 end
 
 -- 追うのをやめた補充 hoju を集計 toukei に足す
@@ -1272,6 +1301,8 @@ local function describeHoju(hoju: Hoju): { [string]: any }
 		zaiko = math.max(spec.butaiMae - spec.kotaiMae, 0),
 		yobihei = spec.yobihei,
 		mikata = spec.mikata,
+		hyoji = round(hoju.hyoji),
+		hyojiKind = hoju.hyojiKind,
 		setteki = round(hoju.setteki),
 		settekiKind = hoju.settekiKind,
 		shutsugen = hoju.shutsugen,
@@ -1290,6 +1321,7 @@ local function describeHojuToukei(toukei: HojuToukei): { [string]: any }
 		kogekiHeikin = if toukei.kogekiKaisu > 0 then round(toukei.kogekiHeisu / toukei.kogekiKaisu) else nil,
 		kyotoKaisu = toukei.kyotoKaisu,
 		kyotoHeisu = toukei.kyotoHeisu,
+		hyoji = toukeiOf(toukei.hyoji, true),
 		setteki = toukeiOf(toukei.setteki, true),
 		settekiKotai = toukeiOf(toukei.settekiKotai, true),
 		shutsugen = table.clone(toukei.shutsugen),
