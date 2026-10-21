@@ -252,6 +252,14 @@ export type KotaiFukaSection = {
 	KeikaiHeartbeat: number,
 	KeikaiFrame: number,
 	KeikaiAkka: number,
+	IdouSokudo: number,
+	GekihaGo: number,
+	JuyoShikii: { number },
+	BamenJuyo: number,
+	BamenMax: number,
+	KanbikiWariai: number,
+	HannouKankaku: number,
+	HannouSaidai: number,
 }
 
 -- 攻撃トークン。1人のプレイヤーを同時に攻撃できる下忍の数と、渡し方
@@ -2001,6 +2009,24 @@ local Config: Config = {
 		-- クライアントの描画のフレーム時間の p95 の警戒線（ミリ秒）と、40 体と比べて p95 が悪いとみなす割合（測る道具が使う）
 		KeikaiFrame = 33.3,
 		KeikaiAkka = 0.2,
+		-- 時間の内訳（#76 の PM判断 2026-10-21 11:50。移動と、攻撃できる範囲に敵がいない待ちを分ける）。攻撃の届く範囲に
+		-- 下忍も上忍・首領もいない間、この速さ（スタッド/秒）より速く動いていれば移動、遅ければ手待ち（HojuTempo 節と同じ値）
+		IdouSokudo = 2,
+		-- 出撃メンバーが近くの下忍を倒してから、この秒数の内に近くの下忍がいなくなった空白を撃破の後（増援の再出現を待つ間）とみなす
+		-- （数える間隔 0.25 秒の 4 回分）
+		GekihaGo = 1,
+		-- 需要の山。出し入れの判断の需要がこの値以上だった回数を数える（上限を比べる 40・48・60）
+		JuyoShikii = { 40, 48, 60 },
+		-- 需要がこの値を超えた判断の続きを場面として一覧に残す（既定の上限 MaxKotai と同じ）。一覧はこの件数まで（超えた分は数だけ）
+		BamenJuyo = 40,
+		BamenMax = 20,
+		-- クライアントの同時記録（KotaiFukaController）。RenderStepped の回数が Heartbeat のこの割合より少なければ、描画を
+		-- 間引いているとみなす（Studio の窓が前面でないと 15 fps に落ちる。15 / 60 は 0.25）
+		KanbikiWariai = 0.9,
+		-- 入力の反応は、待機の間に前の送信からこの秒数以上空けて送った行動を測り、この秒数の内に行動の始まりが届かなければ
+		-- 届かなかったに数える
+		HannouKankaku = 0.5,
+		HannouSaidai = 1,
 	},
 
 	-- 実体化圏。プレイヤーの周りに入った上忍と首領（両軍）と両軍の部隊の下忍を個体として出し、全員のプレイヤーから離れたら

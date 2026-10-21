@@ -20,6 +20,13 @@
 -- - 下忍の体（EnemyService.setFukaListener）: 考える処理の時間と、プールが空で新しく作った体（先読みでない生成）と作るのにかかった時間
 -- - プレイヤーの攻撃の判定ごと（CombatService.setHanteiListener）: 当てた数と倒した下忍の数（技ごと・1回の技ごとにも）
 -- - プレイヤーが倒した体（EnemyService.gekiha）: 撃破/分と、1 秒の中の撃破の一番多い数
+-- - 時間の内訳（#76 の PM判断 2026-10-21 11:50）: Interval ごとに、出撃メンバーごとの交戦・上忍と首領・移動・手待ちの秒と、
+--   空白の中の移動・手待ちの秒、撃破の後の空白（増援の再出現の時間）。出撃メンバーが近くの下忍を倒した時刻はメンバーごとに覚える
+-- - 上限の滞在と需要の山: 出し入れの判断ごとに、上限に届いた判断の続きと、需要がしきい値以上の回数・BamenJuyo を超えた場面
+--   （場面の中で需要が一番多い判断の出撃メンバーの位置と一番近い拠点）
+-- - クライアントの同時記録: 始めたら出撃メンバーの Player の Attribute の KotaiFukaBango（記録の番号）と KotaiFukaKiroku
+--   （ラベル）を書き、止めたら KotaiFukaKiroku を消す。クライアント（KotaiFukaController）は同じ区間の描画と入力の反応を数え、
+--   止まったらまとめを LocalPlayer の Attribute の KotaiFukaClient に書く（サーバーには送らない）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +36,7 @@ local StatsService = game:GetService("Stats")
 local CameraView = require(ReplicatedStorage.Shared.CameraView)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local KotaiFuka = require(ReplicatedStorage.Shared.KotaiFuka)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -37,6 +45,7 @@ local CombatService = require(script.Parent.CombatService)
 local EnemyService = require(script.Parent.EnemyService)
 local GeninKotaiService = require(script.Parent.GeninKotaiService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
+local KyotenService = require(script.Parent.KyotenService)
 local StageService = require(script.Parent.StageService)
 
 local KotaiFukaService = {}
@@ -55,10 +64,17 @@ local STATS_NAMES = {
 local MEMORY_TAGS = { "Instances", "LuaHeap", "Script", "PhysicsCollision", "PhysicsParts", "Animation", "Signals" }
 -- 撃破と新しく作った体の山を数える幅（秒）
 local YAMA_HABA = 1
+-- クライアントの同時記録に知らせる Player の Attribute（記録の番号とラベル）と、クライアントがまとめを書く Attribute の名前
+local BANGO_ATTRIBUTE = "KotaiFukaBango"
+local KIROKU_ATTRIBUTE = "KotaiFukaKiroku"
+local CLIENT_ATTRIBUTE = "KotaiFukaClient"
 
 -- 1回の記録。時刻は os.clock、秒は記録を始めてからの秒
 type Kiroku = {
 	label: string,
+	-- 記録の番号（クライアントが同じラベルの記録を見分ける）と、始めや止めを知らせた出撃メンバー
+	bango: number,
+	players: { Player },
 	stage: string?,
 	startedAt: number,
 	stoppedAt: number?,
@@ -110,6 +126,15 @@ type Kiroku = {
 	-- Stats の値とメモリの標本（名前ごと）
 	stats: { [string]: { number } },
 	memory: { [string]: { number } },
+	-- 出撃メンバーの名前ごとの時間の内訳と、出撃メンバーがそのメンバーの近くの下忍を最後に倒した時刻（os.clock）
+	jikan: { [string]: KotaiFuka.Jikan },
+	gekihaChikaku: { [string]: number },
+	-- 標本（数）: 攻撃の届く範囲に下忍がいた間（交戦）の、攻撃の届く範囲と近くの敵軍の下忍の数
+	sentoKogeki: { number },
+	sentoChikaku: { number },
+	-- 需要の山と、場所を調べるときの拠点の名前（ステージの配置の構成から）
+	juyo: KotaiFuka.Juyo,
+	kyotenNames: { [string]: string },
 }
 
 -- 今の記録（止めた後も、次に始めるまで残す）
@@ -158,6 +183,12 @@ local function stop(k: Kiroku, reason: string)
 	end
 	k.stoppedAt = os.clock()
 	k.owari = reason
+	-- クライアントの同時記録を止める（クライアントがまとめを書く）
+	for _, player in k.players do
+		if player.Parent then
+			player:SetAttribute(KIROKU_ATTRIBUTE, nil)
+		end
+	end
 	if kiroku == k then
 		local connection = heartbeatConnection
 		if connection then
@@ -170,6 +201,41 @@ local function stop(k: Kiroku, reason: string)
 	end
 end
 
+-- 倒れていない出撃メンバーの位置と、一番近い拠点（需要の山の場面に残す）
+local function bashoOf(k: Kiroku): { { [string]: any } }
+	local kyoten: { KotaiFuka.KyotenIchi } = {}
+	for _, state in KyotenService.list() do
+		local center = KyotenService.centerOf(state.id)
+		if center then
+			table.insert(kyoten, {
+				id = state.id,
+				name = k.kyotenNames[state.id] or state.id,
+				gun = state.gun,
+				x = center.x,
+				z = center.z,
+			})
+		end
+	end
+	local result = {}
+	for _, member in StageService.getMembers() do
+		local character = member.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and humanoid and humanoid.Health > 0 then
+			local here = root.Position
+			local nearest, kyori = KotaiFuka.chikaiKyoten({ x = here.X, z = here.Z }, kyoten)
+			table.insert(result, {
+				name = member.Name,
+				x = round(here.X, 1),
+				z = round(here.Z, 1),
+				kyoten = if nearest then { id = nearest.id, name = nearest.name, gun = nearest.gun } else nil,
+				kyori = if kyori then round(kyori, 1) else nil,
+			})
+		end
+	end
+	return result
+end
+
 -- 出し入れの1回の判断の様子を足す
 local function onShindan(k: Kiroku, shindan: KotaiFuka.Shindan)
 	if shindan.cap ~= k.lastCap then
@@ -177,6 +243,10 @@ local function onShindan(k: Kiroku, shindan: KotaiFuka.Shindan)
 		table.insert(k.setteiRireki, { round(os.clock() - k.startedAt, 1), shindan.cap })
 	end
 	KotaiFuka.addTodokanai(k.todokanai, KotaiFuka.todokanai(shindan), Config.GeninKotai.Interval)
+	local params = Config.KotaiFuka
+	KotaiFuka.addJuyo(k.juyo, os.clock() - k.startedAt, shindan, params.BamenJuyo, params.BamenMax, function(): any
+		return bashoOf(k)
+	end)
 	table.insert(k.tickMs, shindan.ms)
 	table.insert(k.quota, shindan.quota)
 	table.insert(k.demand, shindan.demand)
@@ -232,16 +302,40 @@ local function sample(k: Kiroku)
 	for _, position in snapshot.tekiGenin do
 		table.insert(points, { x = position.X, z = position.Z })
 	end
+	-- 敵軍の上忍と首領の個体（攻撃の届く範囲にいれば、時間の内訳の上忍・首領）
+	local jonin: { KotaiFuka.Point } = {}
+	for _, target in JoninKotaiService.getTargets("Tekigun") do
+		table.insert(jonin, { x = target.position.X, z = target.position.Z })
+	end
+	local counted: { [string]: boolean } = {}
 	for _, member in StageService.getMembers() do
 		local character = member.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root and humanoid and humanoid.Health > 0 then
 			local here = root.Position
-			local kogeki, chikaku =
-				KotaiFuka.chikakuOf({ x = here.X, z = here.Z }, points, params.KogekiKyori, params.ChikakuKyori)
+			local point = { x = here.X, z = here.Z }
+			local kogeki, chikaku = KotaiFuka.chikakuOf(point, points, params.KogekiKyori, params.ChikakuKyori)
 			table.insert(k.kogeki, kogeki)
 			table.insert(k.chikaku, chikaku)
+			if kogeki > 0 then
+				table.insert(k.sentoKogeki, kogeki)
+				table.insert(k.sentoChikaku, chikaku)
+			end
+			local joninKogeki = KotaiFuka.chikakuOf(point, jonin, params.KogekiKyori, params.ChikakuKyori)
+			local jikan = k.jikan[member.Name]
+			if not jikan then
+				jikan = KotaiFuka.newJikan()
+				k.jikan[member.Name] = jikan
+			end
+			KotaiFuka.susumeJikan(
+				jikan,
+				{ t = now, x = here.X, z = here.Z, kogeki = kogeki, chikaku = chikaku, jonin = joninKogeki > 0 },
+				k.gekihaChikaku[member.Name],
+				params.IdouSokudo,
+				params.GekihaGo
+			)
+			counted[member.Name] = true
 			local view = CameraViewService.viewOf(member)
 			if view then
 				local gamen = 0
@@ -258,6 +352,12 @@ local function sample(k: Kiroku)
 				k.kuhaku[member.Name] = kuhaku
 			end
 			KotaiFuka.updateKuhaku(kuhaku, now, chikaku > 0, params.KuhakuMin)
+		end
+	end
+	-- 倒れたか区画の外にいて数えなかったメンバーは、次に数えるまで時間の内訳に入れない
+	for name, jikan in k.jikan do
+		if not counted[name] then
+			KotaiFuka.yasumuJikan(jikan)
 		end
 	end
 
@@ -308,16 +408,28 @@ local function newKiroku(label: unknown): Kiroku
 	kirokuCount += 1
 	local cap = GeninKotaiService.capOf()
 	local names = {}
+	local players = {}
 	for _, member in StageService.getMembers() do
 		table.insert(names, member.Name)
+		table.insert(players, member)
 	end
 	table.sort(names)
+	local stage = StageService.getStage()
+	local kyotenNames: { [string]: string } = {}
+	local definition = if stage then Haichi.get(stage) else nil
+	if definition then
+		for _, kyoten in definition.kyoten do
+			kyotenNames[kyoten.id] = kyoten.name or kyoten.id
+		end
+	end
 	local kotaiParams = Config.GeninKotai
 	local params = Config.KotaiFuka
 	local pool = Config.KotaiPool
 	return {
 		label = if type(label) == "string" and label ~= "" then label else `Kiroku{kirokuCount}`,
-		stage = StageService.getStage(),
+		bango = kirokuCount,
+		players = players,
+		stage = stage,
 		startedAt = os.clock(),
 		stoppedAt = nil,
 		owari = nil,
@@ -335,6 +447,10 @@ local function newKiroku(label: unknown): Kiroku
 			kogekiKyori = params.KogekiKyori,
 			chikakuKyori = params.ChikakuKyori,
 			kuhakuMin = params.KuhakuMin,
+			idouSokudo = params.IdouSokudo,
+			gekihaGo = params.GekihaGo,
+			juyoShikii = params.JuyoShikii,
+			bamenJuyo = params.BamenJuyo,
 			members = names,
 		},
 		setteiRireki = {},
@@ -372,6 +488,12 @@ local function newKiroku(label: unknown): Kiroku
 		hantei = KotaiFuka.newHantei(),
 		stats = {},
 		memory = {},
+		jikan = {},
+		gekihaChikaku = {},
+		sentoKogeki = {},
+		sentoChikaku = {},
+		juyo = KotaiFuka.newJuyo(params.JuyoShikii),
+		kyotenNames = kyotenNames,
 	}
 end
 
@@ -393,6 +515,75 @@ local function describe(k: Kiroku): { [string]: any }
 	local byo = now - k.startedAt
 	local params = Config.KotaiFuka
 
+	-- 時間の内訳（メンバーごとと合計）と、空白の中の内訳・増援の再出現の時間
+	local function ichiOf(ichi: KotaiFuka.KuhakuIchi): { [string]: any }
+		return {
+			byo = round(ichi.byo, 2),
+			shurui = ichi.shurui,
+			idou = round(ichi.idou, 2),
+			machi = round(ichi.machi, 2),
+			jonin = round(ichi.jonin, 2),
+		}
+	end
+	local jikanMembers, jikanMatome = {}, {}
+	local goukei: { [string]: number } =
+		{ byo = 0, sento = 0, jonin = 0, idou = 0, machi = 0, machiChikaku = 0, machiNashi = 0 }
+	local saishutsugen, uchikiri, sonota = {}, {}, {}
+	local saishutsugenUchiwake: { [string]: number } = { idou = 0, machi = 0, jonin = 0 }
+	local kuhakuShurui = { Gekiha = { kaisu = 0, goukei = 0 }, Sonota = { kaisu = 0, goukei = 0 } }
+	local function jikanOf(values: { [string]: number }): { [string]: any }
+		local result: { [string]: any } = {}
+		for _, name in { "byo", "sento", "jonin", "idou", "machi", "machiChikaku", "machiNashi" } do
+			result[name] = round(values[name], 2)
+		end
+		local total = values.byo
+		result.wariai = if total > 0
+			then {
+				sento = round(values.sento / total, 3),
+				jonin = round(values.jonin / total, 3),
+				idou = round(values.idou / total, 3),
+				machi = round(values.machi / total, 3),
+			}
+			else nil
+		return result
+	end
+	for name, jikan in k.jikan do
+		local matome = KotaiFuka.jikanOf(jikan, now, params.KuhakuMin)
+		jikanMatome[name] = matome
+		local values: { [string]: number } = {
+			byo = matome.byo,
+			sento = matome.sento,
+			jonin = matome.jonin,
+			idou = matome.idou,
+			machi = matome.machi,
+			machiChikaku = matome.machiChikaku,
+			machiNashi = matome.machiNashi,
+		}
+		for key, value in values do
+			goukei[key] += value
+		end
+		jikanMembers[name] = jikanOf(values)
+		for _, nagasa in matome.saishutsugen do
+			table.insert(saishutsugen, nagasa)
+		end
+		for _, nagasa in matome.uchikiri do
+			table.insert(uchikiri, round(nagasa, 2))
+		end
+		for _, nagasa in matome.sonota do
+			table.insert(sonota, nagasa)
+		end
+		for key, value in matome.saishutsugenUchiwake do
+			saishutsugenUchiwake[key] += value
+		end
+		for shurui, entry in matome.kuhaku.shurui do
+			kuhakuShurui[shurui].kaisu += entry.kaisu
+			kuhakuShurui[shurui].goukei += entry.goukei
+		end
+	end
+	for _, entry in kuhakuShurui do
+		entry.goukei = round(entry.goukei, 2)
+	end
+
 	local kuhakuMembers = {}
 	local kuhakuSaidai, kuhakuKaisu, kuhakuGoukei = 0, 0, 0
 	for name, kuhaku in k.kuhaku do
@@ -401,7 +592,7 @@ local function describe(k: Kiroku): { [string]: any }
 		kuhakuKaisu += matome.kaisu
 		kuhakuGoukei += matome.goukei
 		local heikin, ima = matome.heikin, matome.ima
-		kuhakuMembers[name] = {
+		local entry: { [string]: any } = {
 			kaisu = matome.kaisu,
 			heikin = if heikin then round(heikin, 2) else nil,
 			saidai = round(matome.saidai, 2),
@@ -409,6 +600,23 @@ local function describe(k: Kiroku): { [string]: any }
 			ima = if ima then round(ima, 2) else nil,
 			nagai = roundList(matome.nagai, 2),
 		}
+		-- 空白の中の移動・手待ち・上忍と首領の秒（KuhakuMin 秒以上の空白の合計）と、今の空白と長い順の空白の内訳
+		local detail = jikanMatome[name]
+		if detail then
+			entry.uchiwake = {
+				idou = round(detail.kuhaku.idou, 2),
+				machi = round(detail.kuhaku.machi, 2),
+				jonin = round(detail.kuhaku.jonin, 2),
+			}
+			local imaDetail = detail.ima
+			entry.imaUchiwake = if imaDetail then ichiOf(imaDetail) else nil
+			local nagai = {}
+			for _, ichi in detail.nagai do
+				table.insert(nagai, ichiOf(ichi))
+			end
+			entry.nagaiUchiwake = nagai
+		end
+		kuhakuMembers[name] = entry
 	end
 
 	local hantei = KotaiFuka.hanteiOf(k.hantei)
@@ -425,6 +633,30 @@ local function describe(k: Kiroku): { [string]: any }
 	end
 
 	local todokanai = k.todokanai
+	local interval = Config.GeninKotai.Interval
+	local juyo = k.juyo
+	local shikii = {}
+	for index, value in juyo.shikii do
+		table.insert(shikii, {
+			shikii = value,
+			kaisu = juyo.kaisu[index],
+			byo = round(juyo.kaisu[index] * interval, 1),
+			bamen = juyo.bamenKazu[index],
+		})
+	end
+	local bamen = {}
+	for _, entry in juyo.bamen do
+		local owari = entry.owari
+		table.insert(bamen, {
+			hajime = round(entry.hajime, 1),
+			owari = if owari then round(owari, 1) else nil,
+			byo = round((owari or byo) - entry.hajime, 1),
+			juyo = entry.juyo,
+			present = entry.present,
+			groups = entry.groups,
+			basho = entry.basho,
+		})
+	end
 	local riyuByo = {}
 	for _, name in KotaiFuka.RIYU do
 		riyuByo[name] = round(todokanai.riyuByo[name], 1)
@@ -486,6 +718,10 @@ local function describe(k: Kiroku): { [string]: any }
 				omo = todokanai.omo,
 				saidai = todokanai.saidai,
 			},
+			-- 上限の滞在（上限に届いた判断の秒と、続けて届いていた一番長い秒）
+			todoitaByo = round(todokanai.todoita * interval, 1),
+			renzokuSaidai = todokanai.renzokuSaidai,
+			renzokuByo = round(todokanai.renzokuSaidai * interval, 1),
 			quota = bunpuOf(k.quota, 1),
 			demand = bunpuOf(k.demand, 1),
 			mikataCap = bunpuOf(k.mikataCap, 1),
@@ -494,16 +730,42 @@ local function describe(k: Kiroku): { [string]: any }
 			modoshita = { goukei = k.modoshita, saidai = k.modoshitaSaidai, maiFun = maiFunOf(k.modoshita) },
 			ms = bunpuOf(k.tickMs, 2),
 		},
+		juyo = {
+			saidai = juyo.saidai,
+			shikii = shikii,
+			bamenJuyo = params.BamenJuyo,
+			bamen = bamen,
+			hoka = juyo.hoka,
+		},
 		teki = {
 			kogeki = bunpuOf(k.kogeki, 1),
 			chikaku = bunpuOf(k.chikaku, 1),
 			gamen = bunpuOf(k.gamen, 1),
+			sento = { kogeki = bunpuOf(k.sentoKogeki, 1), chikaku = bunpuOf(k.sentoChikaku, 1) },
+		},
+		jikan = {
+			idouSokudo = params.IdouSokudo,
+			goukei = jikanOf(goukei),
+			member = jikanMembers,
 		},
 		kuhaku = {
 			saidai = round(kuhakuSaidai, 2),
 			kaisu = kuhakuKaisu,
 			goukei = round(kuhakuGoukei, 2),
+			shurui = kuhakuShurui,
 			member = kuhakuMembers,
+		},
+		saishutsugen = {
+			gekihaGo = params.GekihaGo,
+			kaisu = #saishutsugen,
+			byo = bunpuOf(saishutsugen, 2),
+			uchiwake = {
+				idou = round(saishutsugenUchiwake.idou, 2),
+				machi = round(saishutsugenUchiwake.machi, 2),
+				jonin = round(saishutsugenUchiwake.jonin, 2),
+			},
+			uchikiri = { kaisu = #uchikiri, byo = uchikiri },
+			sonota = { kaisu = #sonota, byo = bunpuOf(sonota, 2) },
 		},
 		gekiha = {
 			genin = k.gekiha,
@@ -522,6 +784,12 @@ local function describe(k: Kiroku): { [string]: any }
 		ai = { think = bunpuOf(k.think, 2) },
 		stats = stats,
 		memory = memory,
+		-- クライアントの記録は出撃メンバーのクライアントにだけある（コマンドバーのクライアント表示で LocalPlayer の Attribute を読む）
+		client = {
+			zokusei = CLIENT_ATTRIBUTE,
+			bango = k.bango,
+			members = k.settei.members,
+		},
 		keikai = {
 			heartbeatSen = params.KeikaiHeartbeat,
 			heartbeatKoeta = heartbeatP95 ~= nil and heartbeatP95 > params.KeikaiHeartbeat,
@@ -536,7 +804,9 @@ local function registerDebugCommands()
 		"StartKotaiFuka",
 		"[ラベル]",
 		"下忍の個体の上限を比べる負荷の記録を始める（#76。前の記録は止めて捨てる）。暖機の後、比べる区間の頭で打つ。"
-			.. "戦闘のフェーズが終わるか MaxByo 秒で止まる。DumpKotaiFuka で読む（比べる確認用）",
+			.. "戦闘のフェーズが終わるか MaxByo 秒で止まる。DumpKotaiFuka で読む。出撃メンバーのクライアントも同じ区間の"
+			.. "描画のフレーム時間と入力の反応を数え、止まったらまとめを LocalPlayer の Attribute の KotaiFukaClient に"
+			.. "JSON で書く（コマンドバーのクライアント表示で読む。比べる確認用）",
 		function(label)
 			if StageService.getPhase() ~= "Battle" then
 				return "戦闘のフェーズでないので、負荷の記録を始めない（出撃してから打つ）"
@@ -549,9 +819,15 @@ local function registerDebugCommands()
 			kiroku = k
 			attach(k)
 			startLoop(k)
+			-- 出撃メンバーのクライアントにも同じ区間を数えさせる（番号を先に書き、同じラベルで始め直しても見分ける）
+			for _, player in k.players do
+				player:SetAttribute(BANGO_ATTRIBUTE, k.bango)
+				player:SetAttribute(KIROKU_ATTRIBUTE, k.label)
+			end
 			local settei = k.settei
 			return `負荷の記録 {k.label} を始めた（{k.stage or "ステージなし"}、上限 {settei.cap}（既定 {settei.capDefault}）、`
-				.. `1人の味方軍の枠 {settei.soloMikata}、出撃メンバー {#settei.members} 人）。DumpKotaiFuka で読む`
+				.. `1人の味方軍の枠 {settei.soloMikata}、出撃メンバー {#settei.members} 人、記録の番号 {k.bango}）。`
+				.. `DumpKotaiFuka で読む（クライアントの記録は止めた後に LocalPlayer の Attribute の {CLIENT_ATTRIBUTE}）`
 		end
 	)
 	DebugCommand.register(
@@ -565,7 +841,14 @@ local function registerDebugCommands()
 			.. "heisu 兵が足りない・shutsugen 出現待ち・waku 1回の上限・haibun 配分・nashi メンバーなし、omo は一番多い理由だった回数）・"
 			.. "まとまりの枠（quota）と需要（demand）・出した数（dashita）と戻した数（modoshita）・判断の時間（ms）、"
 			.. "teki は出撃メンバーの攻撃の届く範囲（kogeki）・近く（chikaku）・画面の中（gamen）の敵軍の下忍の数、"
-			.. "kuhaku は近くに攻撃できる下忍がいない連続の秒（空白）、gekiha は撃破/分、hantei は判定1つの当てた数と倒した数、"
+			.. "kuhaku は近くに攻撃できる下忍がいない連続の秒（空白。uchiwake はその中の移動 idou・手待ち machi・"
+			.. "上忍と首領 jonin の秒、shurui は始まりが撃破の後 Gekiha か Sonota か）、saishutsugen は撃破の後の空白の長さ"
+			.. "（増援の再出現の時間。uchikiri は記録の終わりで続いているもの）、jikan は出撃メンバーごとの時間の内訳"
+			.. "（交戦 sento・上忍と首領 jonin・移動 idou・手待ち machi。machiChikaku は近くに下忍がいた手待ち）、"
+			.. "waku の todoitaByo と renzokuByo は上限に届いた秒と続けて届いた一番長い秒、juyo は需要の山（しきい値ごとの"
+			.. "回数と秒、bamen は需要が BamenJuyo を超えた場面の始まり・終わり・需要と個体の数の最大・まとまりの数・"
+			.. "出撃メンバーの位置と一番近い拠点）、teki.sento は交戦の間の周りの敵、client はクライアントの記録の Attribute、"
+			.. "gekiha は撃破/分、hantei は判定1つの当てた数と倒した数、"
 			.. "heartbeat はサーバーの Heartbeat の間隔（ミリ秒）、ai は下忍の体の考える処理の時間、stats と memory は Stats の値。"
 			.. "分布は n・mean・min・max・p50・p95・p99（比べる確認用）",
 		function(option)
@@ -584,14 +867,27 @@ end
 function KotaiFukaService.start()
 	-- プレイヤーが倒した体を数える（記録の間だけ）
 	EnemyService.gekiha:Connect(
-		function(kind: string, _gun: Gun.Gun, _position: Vector3, attacker: Player?, _butai: string?)
+		function(kind: string, _gun: Gun.Gun, position: Vector3, attacker: Player?, _butai: string?)
 			local k = kiroku
 			if not k or k.stoppedAt or not attacker then
 				return
 			end
 			if kind == "Genin" then
 				k.gekiha += 1
-				table.insert(k.gekihaAt, os.clock() - k.startedAt)
+				local now = os.clock()
+				table.insert(k.gekihaAt, now - k.startedAt)
+				-- 倒した下忍が近くにいた出撃メンバーに、撃破の時刻を覚える（撃破の後の空白を見分ける）
+				local kyori = Config.KotaiFuka.ChikakuKyori
+				for _, member in StageService.getMembers() do
+					local character = member.Character
+					local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+					if root then
+						local offset = root.Position - position
+						if offset.X * offset.X + offset.Z * offset.Z <= kyori * kyori then
+							k.gekihaChikaku[member.Name] = now
+						end
+					end
+				end
 			else
 				k.gekihaSonota += 1
 			end

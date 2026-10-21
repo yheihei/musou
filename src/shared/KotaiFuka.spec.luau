@@ -277,6 +277,270 @@ test("1分あたりの数と、幅の中に入る出来事の一番多い数", f
 end)
 
 test(
+	"上限に届いた判断が続いた一番多い回数を、届かない判断で数え直して残す",
+	function()
+		local kiroku = KotaiFuka.newTodokanai()
+		local function add(present: number)
+			KotaiFuka.addTodokanai(
+				kiroku,
+				KotaiFuka.todokanai(shindan({ cap = 40, present = present, quota = 40 })),
+				0.5
+			)
+		end
+		add(40)
+		add(40)
+		add(38)
+		add(40)
+		add(41)
+		add(40)
+		expect(kiroku.todoita).toBe(5)
+		expect(kiroku.renzokuSaidai).toBe(3)
+		expect(kiroku.renzoku).toBe(3)
+		add(30)
+		expect(kiroku.renzoku).toBe(0)
+		expect(kiroku.renzokuSaidai).toBe(3)
+	end
+)
+
+test(
+	"時間の振り分けは、攻撃の届く範囲の下忍・上忍と首領・動く速さの順に決める",
+	function()
+		expect(KotaiFuka.jotaiOf(1, true, 10, 2)).toBe("Sento")
+		expect(KotaiFuka.jotaiOf(0, true, 10, 2)).toBe("Jonin")
+		expect(KotaiFuka.jotaiOf(0, false, 2.1, 2)).toBe("Idou")
+		-- 速さが IdouSokudo ちょうどは手待ち
+		expect(KotaiFuka.jotaiOf(0, false, 2, 2)).toBe("Machi")
+		expect(KotaiFuka.jotaiOf(0, false, 0, 2)).toBe("Machi")
+	end
+)
+
+-- 出撃メンバーの様子（省いた値は 0）
+local function yosu(t: number, x: number, values: { [string]: number }?, jonin: boolean?): KotaiFuka.Yosu
+	local v = values or {}
+	return { t = t, x = x, z = 0, kogeki = v.kogeki or 0, chikaku = v.chikaku or 0, jonin = jonin == true }
+end
+
+test(
+	"時間の内訳は、間隔の始めの様子と間隔の間に動いた速さで、交戦・上忍と首領・移動・手待ち（近くに下忍がいる・いない）に分ける",
+	function()
+		local jikan = KotaiFuka.newJikan()
+		-- 0〜1 秒は攻撃の届く範囲に下忍がいる（その場で斬る）
+		KotaiFuka.susumeJikan(jikan, yosu(0, 0, { kogeki = 2, chikaku = 3 }), nil, 2, 1)
+		KotaiFuka.susumeJikan(jikan, yosu(1, 0, { chikaku = 1 }), nil, 2, 1)
+		-- 1〜2 秒は近くに下忍がいて、その場で待つ（手待ち・近くにいる）
+		KotaiFuka.susumeJikan(jikan, yosu(2, 0.5, nil, true), nil, 2, 1)
+		-- 2〜3 秒は近くに下忍がいなくて、上忍が攻撃の届く範囲にいる
+		KotaiFuka.susumeJikan(jikan, yosu(3, 0.5), nil, 2, 1)
+		-- 3〜5 秒は下忍がいない。3〜4 秒は 5 スタッド動き（移動）、4〜5 秒は止まる（手待ち・近くにいない）
+		KotaiFuka.susumeJikan(jikan, yosu(4, 5.5), nil, 2, 1)
+		KotaiFuka.susumeJikan(jikan, yosu(5, 5.5, { chikaku = 2 }), nil, 2, 1)
+		local matome = KotaiFuka.jikanOf(jikan, 5, 1)
+		expect(matome.sento).toBe(1)
+		expect(matome.machiChikaku).toBe(1)
+		expect(matome.jonin).toBe(1)
+		expect(matome.idou).toBe(1)
+		expect(matome.machiNashi).toBe(1)
+		expect(matome.machi).toBe(2)
+		expect(matome.byo).toBe(5)
+		-- 空白は 2〜5 秒（上忍だけが近い 2〜3 秒も、近くに下忍がいないので空白）。始まりは撃破の後でない
+		expect(#jikan.owatta).toBe(1)
+		expect(jikan.owatta[1].byo).toBe(3)
+		expect(jikan.owatta[1].shurui).toBe("Sonota")
+		expect(jikan.owatta[1].uchiwake).toEqual({ idou = 1, machi = 1, jonin = 1 })
+		expect(matome.kuhaku.kaisu).toBe(1)
+		expect(matome.kuhaku.shurui.Sonota).toEqual({ kaisu = 1, goukei = 3 })
+		expect(matome.nagai).toEqual({ { byo = 3, shurui = "Sonota", idou = 1, machi = 1, jonin = 1 } })
+		expect(matome.ima).toBe(nil)
+		expect(matome.sonota).toEqual({ 3 })
+		-- 空白の中の内訳の合計は、空白の長さ
+		local uchiwake = jikan.owatta[1].uchiwake
+		expect(uchiwake.idou + uchiwake.machi + uchiwake.jonin).toBe(jikan.owatta[1].byo)
+	end
+)
+
+test(
+	"倒してから GekihaGo 秒の内に始まった空白は撃破の後の再出現の時間に数え、記録の終わりで続いているものは打ち切りにする",
+	function()
+		local jikan = KotaiFuka.newJikan()
+		KotaiFuka.susumeJikan(jikan, yosu(0, 0, { kogeki = 1, chikaku = 1 }), nil, 2, 1)
+		-- 0.1 秒に倒し、0.25 秒に近くの下忍がいなくなる（撃破の後）。2.25 秒に増援が近くに来る
+		KotaiFuka.susumeJikan(jikan, yosu(0.25, 0), 0.1, 2, 1)
+		KotaiFuka.susumeJikan(jikan, yosu(1.25, 0), 0.1, 2, 1)
+		KotaiFuka.susumeJikan(jikan, yosu(2.25, 4, { chikaku = 1 }), 0.1, 2, 1)
+		-- 倒してから 1 秒を過ぎて始まった空白は撃破の後でない（離れた）
+		KotaiFuka.susumeJikan(jikan, yosu(3.25, 4), 2.2, 2, 1)
+		KotaiFuka.susumeJikan(jikan, yosu(3.5, 4, { chikaku = 1 }), 2.2, 2, 1)
+		-- 短い撃破の後の空白（0.5 秒）も再出現の時間に入れる
+		KotaiFuka.susumeJikan(jikan, yosu(4, 4), 3.9, 2, 1)
+		KotaiFuka.susumeJikan(jikan, yosu(4.5, 4, { chikaku = 1 }), 3.9, 2, 1)
+		-- 最後の撃破の後の空白は記録の終わりで続いている
+		KotaiFuka.susumeJikan(jikan, yosu(5, 4), 4.8, 2, 1)
+		KotaiFuka.susumeJikan(jikan, yosu(6, 4), 4.8, 2, 1)
+		local matome = KotaiFuka.jikanOf(jikan, 6.5, 1)
+		expect(matome.saishutsugen).toEqual({ 2, 0.5 })
+		-- 0.25〜1.25 秒は止まって待ち、1.25〜2.25 秒は 4 スタッド動く
+		expect(matome.saishutsugenUchiwake).toEqual({ idou = 1, machi = 1.5, jonin = 0 })
+		expect(matome.sonota).toEqual({ 0.25 })
+		expect(matome.uchikiri).toEqual({ 1.5 })
+		expect(matome.ima).toEqual({ byo = 1.5, shurui = "Gekiha", idou = 0, machi = 1, jonin = 0 })
+		-- KuhakuMin 1 秒以上の空白は、撃破の後の 2 秒と続いている 1.5 秒
+		expect(matome.kuhaku.kaisu).toBe(2)
+		expect(matome.kuhaku.shurui.Gekiha).toEqual({ kaisu = 2, goukei = 3.5 })
+		expect(matome.kuhaku.shurui.Sonota).toEqual({ kaisu = 0, goukei = 0 })
+		expect(matome.nagai[1].byo).toBe(2)
+		expect(matome.nagai[2].byo).toBe(1.5)
+	end
+)
+
+test("倒れて数えなかった間は時間の内訳に入れず、次に数えた時から続ける", function()
+	local jikan = KotaiFuka.newJikan()
+	KotaiFuka.susumeJikan(jikan, yosu(0, 0, { kogeki = 1, chikaku = 1 }), nil, 2, 1)
+	KotaiFuka.susumeJikan(jikan, yosu(1, 0, { kogeki = 1, chikaku = 1 }), nil, 2, 1)
+	KotaiFuka.yasumuJikan(jikan)
+	KotaiFuka.susumeJikan(jikan, yosu(9, 50, { kogeki = 1, chikaku = 1 }), nil, 2, 1)
+	KotaiFuka.susumeJikan(jikan, yosu(10, 50, { kogeki = 1, chikaku = 1 }), nil, 2, 1)
+	local matome = KotaiFuka.jikanOf(jikan, 10, 1)
+	expect(matome.byo).toBe(2)
+	expect(matome.sento).toBe(2)
+	expect(matome.idou).toBe(0)
+end)
+
+test("一番近い拠点を水平の距離で選び、拠点が無ければ nil", function()
+	local kyoten = {
+		{ id = "K1", name = "西の砦", gun = "Tekigun", x = 100, z = 0 },
+		{ id = "K2", name = "本陣", gun = "Mikatagun", x = 0, z = 30 },
+	}
+	local best, kyori = KotaiFuka.chikaiKyoten({ x = 0, z = 0 }, kyoten)
+	expect(best and best.id).toBe("K2")
+	expect(kyori).toBe(30)
+	local none, noneKyori = KotaiFuka.chikaiKyoten({ x = 0, z = 0 }, {})
+	expect(none).toBe(nil)
+	expect(noneKyori).toBe(nil)
+end)
+
+test(
+	"需要の山は、しきい値以上の判断の回数と続いた場面の数を数え、BamenJuyo を超えた続きを場面にして始まりと終わりと最大を残す",
+	function()
+		local juyo = KotaiFuka.newJuyo({ 40, 48, 60 })
+		local calls = 0
+		local function basho(): any
+			calls += 1
+			return { kyoten = `K{calls}` }
+		end
+		local function add(t: number, demand: number, present: number, groups: number?)
+			KotaiFuka.addJuyo(
+				juyo,
+				t,
+				shindan({ demand = demand, present = present, groups = groups or 1 }),
+				40,
+				2,
+				basho
+			)
+		end
+		add(0, 30, 30)
+		add(0.5, 40, 38)
+		add(1, 44, 40, 2)
+		add(1.5, 52, 40, 3)
+		add(2, 50, 40, 3)
+		add(2.5, 40, 39)
+		add(3, 62, 40, 4)
+		add(3.5, 20, 20)
+		-- 3 つ目の場面は一覧の上限（2 件）を超えるので数だけ
+		add(4, 41, 41)
+		add(4.5, 45, 41)
+		expect(juyo.saidai).toBe(62)
+		expect(juyo.kaisu).toEqual({ 8, 3, 1 })
+		expect(juyo.bamenKazu).toEqual({ 2, 2, 1 })
+		expect(#juyo.bamen).toBe(2)
+		expect(juyo.bamen[1]).toEqual({
+			hajime = 1,
+			owari = 2.5,
+			juyo = 52,
+			present = 40,
+			groups = 3,
+			basho = { kyoten = "K2" },
+		})
+		expect(juyo.bamen[2]).toEqual({
+			hajime = 3,
+			owari = 3.5,
+			juyo = 62,
+			present = 40,
+			groups = 4,
+			basho = { kyoten = "K3" },
+		})
+		expect(juyo.hoka).toBe(1)
+		expect(juyo.naka).toBe(true)
+		-- 一覧に入れない場面では場所を調べない
+		expect(calls).toBe(3)
+	end
+)
+
+test("需要が超えた場面が記録の終わりで続いていれば、終わりの秒は nil のまま", function()
+	local juyo = KotaiFuka.newJuyo({ 40 })
+	KotaiFuka.addJuyo(juyo, 0, shindan({ demand = 41, present = 30 }), 40, 20, nil)
+	KotaiFuka.addJuyo(juyo, 0.5, shindan({ demand = 45, present = 35 }), 40, 20, nil)
+	expect(juyo.bamen[1].owari).toBe(nil)
+	expect(juyo.bamen[1].juyo).toBe(45)
+	expect(juyo.bamen[1].present).toBe(35)
+	expect(juyo.bamen[1].basho).toBe(nil)
+end)
+
+test(
+	"描画の様子は、1×1 の窓を最小化、RenderStepped 0 回を背面、Heartbeat より少ない描画を間引きとし、ほかを前面にする",
+	function()
+		expect(KotaiFuka.byogaOf(900, 3600, 0, 0.9)).toBe("Kanbiki")
+		expect(KotaiFuka.byogaOf(3590, 3600, 0, 0.9)).toBe("Zenmen")
+		expect(KotaiFuka.byogaOf(3600, 3600, 3, 0.9)).toBe("Saishoka")
+		expect(KotaiFuka.byogaOf(0, 3600, 0, 0.9)).toBe("Haimen")
+		-- 重くて両方が同じに落ちたときは前面のまま
+		expect(KotaiFuka.byogaOf(1800, 1800, 0, 0.9)).toBe("Zenmen")
+	end
+)
+
+test(
+	"入力の反応は、待機の間に空けて送った行動と次の行動の始まりを組にし、送り直しと行動の間の送信は測らない",
+	function()
+		local hannou = KotaiFuka.newHannou()
+		-- 10 秒に待機から送り、0.05 秒後に始まりが届く。押しっぱなしの送り直し（0.1 秒ごと）は測らない
+		KotaiFuka.soshin(hannou, 10, true, 0.5, 1)
+		KotaiFuka.hajimari(hannou, 10.05, 1)
+		KotaiFuka.soshin(hannou, 10.1, false, 0.5, 1)
+		KotaiFuka.soshin(hannou, 10.2, true, 0.5, 1)
+		KotaiFuka.hajimari(hannou, 10.4, 1)
+		-- 行動の間（待機でない）に空けて送った分は測らない
+		KotaiFuka.soshin(hannou, 12, false, 0.5, 1)
+		KotaiFuka.hajimari(hannou, 12.3, 1)
+		-- 始まりが 1 秒の内に届かなければ届かなかったに数え、次の送信を測る
+		KotaiFuka.soshin(hannou, 14, true, 0.5, 1)
+		KotaiFuka.soshin(hannou, 16, true, 0.5, 1)
+		KotaiFuka.hajimari(hannou, 16.08, 1)
+		-- 始まりを待っている間に送り直しても、最初の送信と組にする
+		KotaiFuka.soshin(hannou, 18, true, 0.5, 1)
+		KotaiFuka.soshin(hannou, 18.1, true, 0.5, 1)
+		KotaiFuka.hajimari(hannou, 18.12, 1)
+		-- 記録の終わりで待っている送信
+		KotaiFuka.soshin(hannou, 20, true, 0.5, 1)
+		local matome = KotaiFuka.hannouOf(hannou, 20.5, 1)
+		expect(matome.soshin).toBe(9)
+		expect(matome.taisho).toBe(5)
+		expect(matome.kumi).toBe(3)
+		expect(matome.nashi).toBe(1)
+		expect(matome.machi).toBe(1)
+		expect(KotaiFuka.marume(matome.ms, 1)).toEqual({
+			n = 3,
+			mean = 83.3,
+			min = 50,
+			max = 120,
+			p50 = 80,
+			p95 = 120,
+			p99 = 120,
+		})
+		-- 待っている送信も 1 秒を過ぎたら届かなかったに数える
+		expect(KotaiFuka.hannouOf(hannou, 21.5, 1).nashi).toBe(2)
+	end
+)
+
+test(
 	"Config の負荷の記録の値は、数える間隔が出し入れの判断の間隔以下で、攻撃の届く範囲が近くより狭い",
 	function()
 		local p = Config.KotaiFuka

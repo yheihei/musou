@@ -1056,6 +1056,14 @@ local SNAPSHOT = {
 		KeikaiHeartbeat = 20,
 		KeikaiFrame = 33.3,
 		KeikaiAkka = 0.2,
+		IdouSokudo = 2,
+		GekihaGo = 1,
+		JuyoShikii = { 40, 48, 60 },
+		BamenJuyo = 40,
+		BamenMax = 20,
+		KanbikiWariai = 0.9,
+		HannouKankaku = 0.5,
+		HannouSaidai = 1,
 	},
 	Jittaikaken = {
 		AppearRadius = 120,
@@ -1613,6 +1621,26 @@ test("値は数値・文字列・真偽値と表だけで、Roblox の型を含�
 	collectDisallowed(Config, "Config", found)
 	expect(found).toEqual({})
 end)
+
+test(
+	"負荷の記録の需要の山は、しきい値が小さい順で既定の上限から始まり、場面の需要は既定の上限、移動の速さは補充のテンポの記録と同じ",
+	function()
+		local p = Config.KotaiFuka
+		expect(p.JuyoShikii[1]).toBe(Config.GeninKotai.MaxKotai)
+		for index = 2, #p.JuyoShikii do
+			expect(p.JuyoShikii[index] > p.JuyoShikii[index - 1]).toBe(true)
+		end
+		expect(p.BamenJuyo).toBe(Config.GeninKotai.MaxKotai)
+		expect(p.BamenMax >= 1).toBe(true)
+		expect(p.IdouSokudo).toBe(Config.HojuTempo.IdouSokudo)
+		-- 撃破の後とみなす秒は、数える間隔の数回分で、空白に数える秒以下
+		expect(p.GekihaGo >= p.Interval * 2 and p.GekihaGo <= p.KuhakuMin).toBe(true)
+		-- 描画の間引きは、Studio の 15 fps（Heartbeat 60 回の 0.25）を間引きに、60 fps を前面にする割合
+		expect(p.KanbikiWariai > 0.25 and p.KanbikiWariai < 1).toBe(true)
+		-- 入力の反応は、押しっぱなしの送り直し（0.1 秒）より長く空けた送信を測り、空ける秒より長く始まりを待つ
+		expect(p.HannouKankaku > 0.1 and p.HannouSaidai >= p.HannouKankaku).toBe(true)
+	end
+)
 
 test(
 	"特技ツリーは操作キャラクター全員にあり、定義表の操作キャラクターにだけ置く",
