@@ -136,8 +136,9 @@ local HOGO_GAP = 6 -- HUDController の HOGO_GAP（左下の枠と保護の表�
 -- HUDController が再出撃の保護の間に、左下の操作の案内と台詞を上へ寄せる高さ（HOGO_HEIGHT + HOGO_GAP。Ui.hudLift の値）
 local HUD_LIFT = HOGO_HEIGHT + HOGO_GAP
 -- タッチの配置でない画面（PC）だけの部品の位置と大きさ（ピクセル）。各コントローラーの定数と同じ値にする（変えたらここも直す）
-local PC_HINT_WIDTH = 820 -- HUDController の操作の案内（Hint）の幅
-local PC_HINT_HEIGHT = 20 -- HUDController の操作の案内の高さ
+-- HUDController の操作の案内（Hint）の幅と高さ。案内が消えている間に出す「操作」の札（SosaFuda）も、この範囲の左端に置く
+local PC_HINT_WIDTH = 820
+local PC_HINT_HEIGHT = 20
 local PC_HINT_GAP = 8 -- HUDController の HINT_GAP（左下の枠と操作の案内の間）
 local PC_HIKEI_WIDTH = 112 -- HUDController の HIKEI_WIDTH（右下の撃破数の上に、右寄せで並べる秘計の枚）
 local PC_HIKEI_HEIGHT = 58 -- HUDController の HIKEI_HEIGHT

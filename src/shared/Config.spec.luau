@@ -1519,6 +1519,10 @@ local SNAPSHOT = {
 			},
 		},
 	},
+	SosaAnnai = {
+		ShowSeconds = 8,
+		FadeSeconds = 0.5,
+	},
 	Bgm = {
 		Volume = {
 			Lobby = 0.3,

@@ -20,12 +20,17 @@
 --   その下に名前。使用済みの枚は地と縁を薄くして文字を灰色にし、右上の「使用済み」の文字と、枚を斜めに切る線の印でも
 --   見分ける（色だけに頼らない）。持ち込みが無いときは出さない。使用回数・重複の禁止・発動の判定は HikeiService のまま
 -- - 体力のゲージの上に操作の案内。ボタン表記は入力の対応表から引き、入力の種類で切り替える（秘計の枚のボタンも）。
---   いつも出す説明なので、読める下限の大きさの金属の色の字にして、戦場と体力の枠より目立たせない（#182 の PM判断 10/21）
+--   読める下限の大きさの金属の色の字にして、戦場と体力の枠より目立たせない（#182 の PM判断 10/21）。
+--   案内はいつも出さず、出撃の開始と入力の種類が変わったときに出して時間で薄く消し、消えている間は同じ場所に小さい
+--   「操作」の札を出す。札をクリックかタッチで押すか、キーとボタン（InputMap.Sosa。InputController の sosaPressed）で
+--   出し直す（#182 の PM判断 10/21 09:50。判断は ReplicatedStorage.Shared.SosaAnnai、秒数は Config.luau の SosaAnnai 節）。
+--   見た目が変わる時刻だけ task.delay で待ち、毎フレームは見回らない。確かめる用に、案内（Hint）の Attribute に、
+--   この出撃で出した回数（AnnaiKaisu）・最後に出した理由（AnnaiRiyu）・今の表記（AnnaiHyoki）を書く
 -- - イベントシーンの再生中は setVisible で隠す
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、戦闘のフェーズの出撃メンバーにだけ出す。ロビー・リザルトと
 --   待機中の人には出さない（狭い画面を出撃前の画面と非公式の表記に使う。出す条件は画面上部の戦況と同じ BattleStatus.isVisible）
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間。Ui.touchLayout）では、右下を操作ボタンに空けるため、
---   操作の案内と秘計の枚を隠し（秘計の枚はタッチの操作ボタンが名前と使用済みを出す）、撃破数を左上
+--   操作の案内と「操作」の札と秘計の枚を隠し（秘計の枚はタッチの操作ボタンが名前と使用済みを出す）、撃破数を左上
 --   （ReplicatedStorage.Shared.TouchLayout の gekihasuOf）へ移して左に寄せる（並びは GekihaHyoji）。体力と奥義ゲージの枠と
 --   撃破数は、画面の大きさに合わせて縮める
 
@@ -42,11 +47,13 @@ local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local OugiHyoji = require(ReplicatedStorage.Shared.OugiHyoji)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
+local SosaAnnai = require(ReplicatedStorage.Shared.SosaAnnai)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
+local InputController = require(script.Parent.InputController)
 
 local HUDController = {}
 
@@ -97,9 +104,12 @@ local HOGO_WIDTH = 300
 local HOGO_HEIGHT = 46
 local HOGO_GAP = 6
 -- 操作の案内の、体力の枠からの間（ピクセル）と文字の大きさ（読める下限。Config.luau の SmallScreen 節の MinTextSize）。
--- 下限の大きさで、案内の行の長さを左下の枠の幅に近づける
+-- 字は下限より縮めず、案内の中身（InputMap.hints。Roblox 標準のジャンプを出さない）で行を左下の枠の幅に収める
 local HINT_GAP = 8
 local HINT_SIZE = Config.SmallScreen.MinTextSize
+-- 案内が消えている間に出す「操作」の札の高さ（案内の行と同じ。ReplicatedStorage.Shared.TouchLayout の PC_HINT_HEIGHT）。
+-- 札は案内の行の範囲の左端に置き、内側は小さい札の余白（HudKankaku.FudaYoko・FudaTate）
+local FUDA_HEIGHT = 20
 
 local TWEEN = TweenInfo.new(0.15)
 
@@ -110,6 +120,11 @@ local function hintText(): string
 		table.insert(parts, `{Ui.label(hint.labels)} {hint.name}`)
 	end
 	return table.concat(parts, "   ")
+end
+
+-- 「操作」の札の文。出し直すキーかボタンの表記を金（操作できるもの）で、「操作」を金属の色で書く（RichText）
+local function fudaText(): string
+	return `<font color="#{HudIsho.Color.Kin:ToHex()}">{Ui.label(InputMap.Sosa.labels)}</font> 操作`
 end
 
 local function label(props: { [string]: any }): TextLabel
@@ -184,6 +199,12 @@ type Gui = {
 	gaugeFill: Frame,
 	pips: { Pip },
 	hint: TextLabel,
+	-- 案内の文字の縁取りと、出しきっているときの透明度（薄くして消すときに文字と一緒に上げる）
+	hintRinkaku: UIStroke,
+	hintRinkakuTransparency: number,
+	-- 案内が消えている間に出す「操作」の札と、その縁
+	fuda: TextButton,
+	fudaFuchi: UIStroke,
 	hikeiRow: Frame,
 	hikeiSlots: { HikeiSlot },
 	-- 再出撃の保護の表示と、残りの秒数
@@ -390,6 +411,7 @@ local function buildGui(): Gui
 		hogo,
 	})
 
+	-- 操作の案内は、出撃の開始と入力の種類が変わったときだけ出す（作るときは隠す）
 	local hint = label({
 		Name = "Hint",
 		AnchorPoint = Vector2.new(0, 1),
@@ -399,15 +421,47 @@ local function buildGui(): Gui
 		TextSize = HINT_SIZE,
 		TextColor3 = HudIsho.Color.Kinzoku,
 		Text = hintText(),
+		Visible = false,
 	})
-	HudIsho.rinkaku(hint, 1)
+	local hintRinkaku = HudIsho.rinkaku(hint, 1)
+
+	-- 案内が消えている間に出す「操作」の札。案内の行の左端に、体力の枠と同じ意匠（暗い地と薄い金属の縁）で置き、
+	-- 押すと案内を出し直す。ゲームパッドで選ぶボタンにはしない（戦闘中の十字キーとスティックを画面に取られない）
+	local fudaFuchi = HudIsho.fuchi(1)
+	local fuda: TextButton = Ui.create("TextButton", {
+		Name = "SosaFuda",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = hint.Position,
+		Size = UDim2.fromOffset(0, FUDA_HEIGHT),
+		AutomaticSize = Enum.AutomaticSize.X,
+		AutoButtonColor = false,
+		Selectable = false,
+		BackgroundColor3 = HudIsho.Color.Sumi,
+		BackgroundTransparency = PANEL_TRANSPARENCY,
+		BorderSizePixel = 0,
+		Font = Ui.Font.Bold,
+		TextSize = HINT_SIZE,
+		TextColor3 = HudIsho.Color.Kinzoku,
+		RichText = true,
+		Text = fudaText(),
+		Visible = false,
+	}, {
+		Ui.create("UICorner", { CornerRadius = UDim.new(0, 4) }),
+		fudaFuchi,
+		Ui.create("UIPadding", {
+			PaddingLeft = UDim.new(0, HudKankaku.FudaYoko),
+			PaddingRight = UDim.new(0, HudKankaku.FudaYoko),
+			PaddingTop = UDim.new(0, HudKankaku.FudaTate),
+			PaddingBottom = UDim.new(0, HudKankaku.FudaTate),
+		}),
+	})
 
 	-- 撃破数の枠（右下）と、節目の大見出しと連続撃破の札の層（GekihaHyoji）
 	local gekihasu, gekihaEnshutsu = GekihaHyoji.build()
 
 	local hikeiRow, hikeiSlots = buildHikeiRow()
 
-	screen = Ui.screenGui("HUD", Ui.Layer.Hud, { panel, hint, gekihasu, hikeiRow, gekihaEnshutsu })
+	screen = Ui.screenGui("HUD", Ui.Layer.Hud, { panel, hint, fuda, gekihasu, hikeiRow, gekihaEnshutsu })
 
 	-- タッチの配置では、体力と奥義ゲージの枠を縮め、撃破数を左上へ移す
 	Ui.fitTouchLayout(panel)
@@ -420,6 +474,10 @@ local function buildGui(): Gui
 		gaugeFill = gaugeFill,
 		pips = pips,
 		hint = hint,
+		hintRinkaku = hintRinkaku,
+		hintRinkakuTransparency = hintRinkaku.Transparency,
+		fuda = fuda,
+		fudaFuchi = fudaFuchi,
 		hikeiRow = hikeiRow,
 		hikeiSlots = hikeiSlots,
 		hogo = hogo :: Frame,
@@ -534,10 +592,59 @@ function HUDController.start()
 	if player.Character then
 		task.spawn(watchHealth, player.Character)
 	end
-	-- タッチの配置では操作の案内を隠す（左上へ移した撃破数の並びは GekihaHyoji、枠の位置と縮めるのは Ui.fitTouchLayout）
+	-- 操作の案内（#182 の PM判断 10/21 09:50）。出す・消す時刻は SosaAnnai が決め、見た目が変わる時刻だけ task.delay で待つ
+	local annai = SosaAnnai.new()
+	local annaiToken = 0
+	local annaiTweens: { Tween } = {}
+	local function hyokiOf(layout: Ui.TouchLayout): SosaAnnai.Hyoki?
+		return SosaAnnai.hyokiOf(Ui.inputKind(), layout.active)
+	end
+	-- 案内の濃さと札を今の時刻の見た目にし、薄くしている間は消えきるまで薄くする
+	local function applyAnnai()
+		annaiToken += 1
+		local token = annaiToken
+		for _, tween in annaiTweens do
+			tween:Cancel()
+		end
+		table.clear(annaiTweens)
+		local now = os.clock()
+		local view = SosaAnnai.viewOf(annai, now)
+		local nextAt = SosaAnnai.nextChangeOf(annai, now)
+		gui.hint.Visible = view.koi > 0
+		gui.hint.TextTransparency = 1 - view.koi
+		gui.hintRinkaku.Transparency = 1 - view.koi * (1 - gui.hintRinkakuTransparency)
+		if view.usureru and nextAt then
+			local info = TweenInfo.new(nextAt - now, Enum.EasingStyle.Linear)
+			table.insert(annaiTweens, TweenService:Create(gui.hint, info, { TextTransparency = 1 }))
+			table.insert(annaiTweens, TweenService:Create(gui.hintRinkaku, info, { Transparency = 1 }))
+			for _, tween in annaiTweens do
+				tween:Play()
+			end
+		end
+		gui.fuda.Visible = view.fuda
+		gui.hint:SetAttribute("AnnaiKaisu", annai.kaisu)
+		gui.hint:SetAttribute("AnnaiRiyu", annai.riyu)
+		gui.hint:SetAttribute("AnnaiHyoki", annai.hyoki)
+		if nextAt then
+			task.delay(math.max(nextAt - now, 0), function()
+				if token == annaiToken then
+					applyAnnai()
+				end
+			end)
+		end
+	end
+	-- 札かキーとボタンで、出している案内を消し、消えている案内を出し直す
+	local function toggleAnnai()
+		SosaAnnai.toggle(annai, os.clock())
+		applyAnnai()
+	end
+
+	-- タッチの配置では操作の案内と「操作」の札を隠す（左上へ移した撃破数の並びは GekihaHyoji、枠の位置と縮めるのは
+	-- Ui.fitTouchLayout）
 	local function applyTouchLayout(layout: Ui.TouchLayout)
-		gui.hint.Visible = not layout.active
 		refreshHikei()
+		SosaAnnai.setHyoki(annai, os.clock(), hyokiOf(layout))
+		applyAnnai()
 	end
 
 	-- 再出撃の保護の残り。戦闘のフェーズで、倒れていなくて、サーバーが付けた保護の時刻が残っている間だけ出す
@@ -556,16 +663,48 @@ function HUDController.start()
 		end
 		if gui.hogo.Visible ~= visible then
 			gui.hogo.Visible = visible
-			-- 操作の案内を、保護の表示の上へ寄せる（タッチの配置では案内を出さない）。HUD の上の台詞も同じ高さだけ寄せる
+			-- 操作の案内と「操作」の札を、保護の表示の上へ寄せる（タッチの配置ではどちらも出さない）。
+			-- HUD の上の台詞も同じ高さだけ寄せる
 			local lift = if visible then HOGO_HEIGHT + HOGO_GAP else 0
-			gui.hint.Position = UDim2.new(0, MARGIN, 1, -(MARGIN + PANEL_HEIGHT + HINT_GAP + lift))
+			local position = UDim2.new(0, MARGIN, 1, -(MARGIN + PANEL_HEIGHT + HINT_GAP + lift))
+			gui.hint.Position = position
+			gui.fuda.Position = position
 			Ui.setHudLift(lift)
 		end
 	end
 
 	Ui.onInputKindChanged(function()
 		gui.hint.Text = hintText()
+		gui.fuda.Text = fudaText()
 		refreshHikei()
+		-- 表記が替わったら、この出撃でまだ自動で出していない表記の案内を出す
+		SosaAnnai.setHyoki(annai, os.clock(), hyokiOf(Ui.touchLayout()))
+		applyAnnai()
+	end)
+	-- 出撃の開始（戦闘の操作を受け付け始めた）で案内を出し、戦闘の外へ出たら案内も札も隠す。タッチの配置は同じ
+	-- PartyState の変化で TouchControlsController が決めるので、決め終わった後に表記を読む（タッチの配置で始めた出撃で、
+	-- まだ出していないキーボードの表記を出したことにしない）
+	InputController.activeChanged:Connect(function(active: boolean)
+		task.defer(function()
+			if active ~= InputController.isActive() then
+				return
+			end
+			if active then
+				SosaAnnai.start(annai, os.clock(), hyokiOf(Ui.touchLayout()))
+			else
+				SosaAnnai.stop(annai)
+			end
+			applyAnnai()
+		end)
+	end)
+	InputController.sosaPressed:Connect(toggleAnnai)
+	gui.fuda.Activated:Connect(toggleAnnai)
+	-- 札にマウスを載せている間は、縁を金にして押せることを見せる
+	gui.fuda.MouseEnter:Connect(function()
+		gui.fudaFuchi.Color = HudIsho.Color.Kin
+	end)
+	gui.fuda.MouseLeave:Connect(function()
+		gui.fudaFuchi.Color = HudIsho.Color.Kinzoku
 	end)
 	RunService.Heartbeat:Connect(refreshHogo)
 	Ui.onTouchLayoutChanged(applyTouchLayout)
@@ -576,6 +715,9 @@ function HUDController.start()
 		return eventVisible
 	end)
 	refreshOugi()
+	if InputController.isActive() then
+		SosaAnnai.start(annai, os.clock(), hyokiOf(Ui.touchLayout()))
+	end
 	applyTouchLayout(Ui.touchLayout())
 	refreshVisible()
 end

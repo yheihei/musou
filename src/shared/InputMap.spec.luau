@@ -15,7 +15,8 @@ test("入力はすべて KeyCode か UserInputType の名前で書く", function
 end)
 
 test("どの操作にも PC とゲームパッドの入力と表記がある", function()
-	local bindings = { InputMap.Attack, InputMap.ChargeKogeki, InputMap.Guard, InputMap.Ougi, InputMap.Skip }
+	local bindings =
+		{ InputMap.Attack, InputMap.ChargeKogeki, InputMap.Guard, InputMap.Ougi, InputMap.Sosa, InputMap.Skip }
 	for _, binding in InputMap.Hikei do
 		table.insert(bindings, binding :: any)
 	end
@@ -101,9 +102,22 @@ test("設計のボタン表どおりの割り当て", function()
 	expect(InputMap.Hikei[1].gamepad).toEqual({ "KeyCode.DPadLeft" })
 	expect(InputMap.Hikei[2].gamepad).toEqual({ "KeyCode.DPadUp" })
 	expect(InputMap.Hikei[3].gamepad).toEqual({ "KeyCode.DPadRight" })
+	expect(InputMap.Sosa.keyboard).toEqual({ "KeyCode.H" })
+	expect(InputMap.Sosa.gamepad).toEqual({ "KeyCode.DPadDown" })
 	expect(InputMap.Skip.keyboard).toEqual({ "KeyCode.F" })
 	expect(InputMap.Skip.gamepad).toEqual({ "KeyCode.ButtonR1" })
 end)
+
+test(
+	"操作の案内を出し直す入力は、押したときに1回だけで、表記は H と十字キー下（START・SELECT・右スティックの押し込みは使わない）",
+	function()
+		expect(InputMap.Sosa.trigger).toBe("Press")
+		expect(InputMap.Sosa.labels).toEqual({ Keyboard = "H", Gamepad = "十字キー下" })
+		for _, input in InputMap.Sosa.gamepad do
+			expect(table.find({ "KeyCode.ButtonStart", "KeyCode.ButtonSelect", "KeyCode.ButtonR3" }, input)).toBe(nil)
+		end
+	end
+)
 
 test("スキップは押したときに1回送り、取り消しの入力は無い", function()
 	expect(InputMap.Skip.trigger).toBe("Press")
@@ -178,7 +192,7 @@ test("決定は表記だけ、戻るは B、出撃へは Y", function()
 end)
 
 test(
-	"画面の操作の案内は設計のボタン表と同じ順で、どれにも PC とゲームパッドの表記がある",
+	"戦闘の HUD の操作の案内は設計のボタン表と同じ順で、どれにも PC とゲームパッドの表記がある（Roblox 標準のジャンプは出さない）",
 	function()
 		local names = {}
 		for _, hint in InputMap.hints() do
@@ -186,7 +200,7 @@ test(
 			expect(#hint.labels.Keyboard > 0).toBe(true)
 			expect(#hint.labels.Gamepad > 0).toBe(true)
 		end
-		expect(names).toEqual({ "通常攻撃", "チャージ攻撃", "ジャンプ", "ガード", "奥義", "秘計" })
+		expect(names).toEqual({ "通常攻撃", "チャージ攻撃", "ガード", "奥義", "秘計" })
 	end
 )
 
