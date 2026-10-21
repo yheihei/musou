@@ -354,3 +354,147 @@ test(
 		expect(through).toBe(true)
 	end
 )
+
+-- 落石の岩の並び（RakusekiService の fusagiOf）。区間の両端の拠点を結ぶ向きに直角に、左右の岩の外の端まで 16、真ん中の岩の太さ 14
+local function fusagiOf(item: any): MichiShoheki.Shikaku
+	local a, b = centerOf(item.a), centerOf(item.b)
+	local dx, dz = b.x - a.x, b.z - a.z
+	local length = math.sqrt(dx * dx + dz * dz)
+	return {
+		id = `Fusagi:{item.id}`,
+		kind = "Fusagi",
+		x = item.x,
+		z = item.z,
+		ux = -dz / length,
+		uz = dx / length,
+		hu = ROCK_SIDE_OFFSET + ROCK_SIDE_DIAMETER / 2,
+		hv = 7,
+		ref = item.id,
+	}
+end
+
+local function rakusekiOf(id: string): any
+	for _, item in Iga1Kari.HAICHI.rakuseki do
+		if item.id == id then
+			return item
+		end
+	end
+	error(`落石地点 {id} が無い`)
+end
+
+-- 個体の歩き（JoninKotaiService・GeninKotaiService・EnemyService が次の点へ歩かせる）を、次の点へ ippo ずつ近づく形で
+-- max 回まで繰り返す。どの一歩もまっすぐ範囲の中だけを通り狭めの岩にかからなかったか・着いたか・最後の位置を返す
+local function kotaiTsuzukeru(
+	from: MichiShoheki.Point,
+	to: MichiShoheki.Point,
+	ippo: number,
+	max: number
+): (boolean, boolean, MichiShoheki.Point)
+	local fuchi = Config.MichiShoheki.KotaiFuchi
+	local x, z = from.x, from.z
+	for _ = 1, max do
+		local nx, nz = MichiShoheki.nextPoint(hani, x, z, to.x, to.z, fuchi)
+		local d = math.sqrt((nx - x) ^ 2 + (nz - z) ^ 2)
+		local mx, mz = nx, nz
+		if d > ippo then
+			mx, mz = x + (nx - x) / d * ippo, z + (nz - z) / d * ippo
+		end
+		if not MichiShoheki.segmentClear(hani, x, z, mx, mz, 0) then
+			return false, false, { x = x, z = z }
+		end
+		x, z = mx, mz
+		if x == to.x and z == to.z then
+			return true, true, { x = x, z = z }
+		end
+	end
+	return true, false, { x = x, z = z }
+end
+
+test(
+	"九十九折りの道の R3 と風魔の本陣の間（10/22 の Studio で敵将2 を置いた所）から峠のふもとの部隊へ、上忍の歩きが R3 の曲がり角を回って着く",
+	function()
+		-- ワールドの (2985, -470)。部隊 Teki2 の位置はワールドの (3033.7, -173)
+		local from, butai = { x = -15, z = -470 }, { x = 33.7, z = -173 }
+		expect(MichiShoheki.segmentClear(hani, from.x, from.z, butai.x, butai.z, 0)).toBe(false)
+		local tomari = Config.Jittaikaken.HomeRadius
+		local clear, arrived, last = arukiTsuzukeru(from, butai, IPPO, tomari, 400)
+		expect(clear).toBe(true)
+		expect(arrived).toBe(true)
+		expect(math.sqrt((last.x - butai.x) ^ 2 + (last.z - butai.z) ^ 2) <= tomari + 0.02).toBe(true)
+		-- Studio で止まった所（ワールドの (2976.6, -412.8)）の次の点へは、まっすぐ行ける（前は北東の曲がり角の口へ替わり、
+		-- R3 の東の狭めの岩にかかった）
+		local fuchi = Config.MichiShoheki.KotaiFuchi
+		local nx, nz = MichiShoheki.nextPoint(hani, -23.4, -412.8, butai.x, butai.z, fuchi)
+		expect(MichiShoheki.segmentClear(hani, -23.4, -412.8, nx, nz, 0)).toBe(true)
+	end
+)
+
+test(
+	"落石の岩（R3）で風魔を塞ぐと、R3 と風魔の本陣の間の上忍の歩きは岩の並びの手前で止まり、岩が消えたら峠のふもとへ着く",
+	function()
+		local from, butai = { x = -15, z = -470 }, { x = 33.7, z = -173 }
+		local r3 = rakusekiOf("R3")
+		local tomari = Config.Jittaikaken.HomeRadius
+		local clear, arrived, last = arukiTsuzukeru(from, butai, IPPO, tomari, 400, { fusagiOf(r3) })
+		expect(clear).toBe(true)
+		expect(arrived).toBe(false)
+		-- 岩の並び（東西、z -407〜-393）の北（風魔の本陣の側）の手前にいる
+		expect(last.z < r3.z - 7).toBe(true)
+		expect(last.z > r3.z - 20).toBe(true)
+		local clear2, through = arukiTsuzukeru(last, butai, IPPO, tomari, 400)
+		expect(clear2).toBe(true)
+		expect(through).toBe(true)
+	end
+)
+
+test(
+	"九十九折りの道と、落石地点 R1〜R5 の曲がり角の近くのどこからでも、上忍の歩きも個体の歩きも、壁と狭めの岩を回って道の両端の拠点へ着く",
+	function()
+		local fuchi = Config.MichiShoheki.KotaiFuchi
+		local function tashikameru(from: MichiShoheki.Point, item: any)
+			for _, to in { centerOf(item.a), centerOf(item.b) } do
+				local clear, arrived = arukiTsuzukeru(from, to, IPPO, 0, 200)
+				local kotaiClear, kotaiArrived = kotaiTsuzukeru(from, to, 4, 400)
+				if not (clear and arrived and kotaiClear and kotaiArrived) then
+					error(`({from.x}, {from.z}) から {item.a}-{item.b} の ({to.x}, {to.z}) へ着かない`)
+				end
+			end
+		end
+		local count = 0
+		-- 落石地点の曲がり角の 30 四方
+		for _, item in Iga1Kari.HAICHI.rakuseki do
+			for dx = -30, 30, 6 do
+				for dz = -30, 30, 6 do
+					local from = { x = item.x + dx, z = item.z + dz }
+					if MichiShoheki.contains(hani, from.x, from.z, fuchi) then
+						tashikameru(from, item)
+						count += 1
+					end
+				end
+			end
+		end
+		-- 峠のふもとと風魔の本陣の間の九十九折りの道の上（道筋から左右へ 16 まで）
+		local tsuzura: any = nil
+		for _, item in Iga1Kari.HAICHI.tsunagari do
+			if item.a == "Fumoto" and item.b == "FumaHonjin" then
+				tsuzura = item
+			end
+		end
+		local points = michisujiOf(tsuzura)
+		for k = 1, #points - 1 do
+			local a, b = points[k], points[k + 1]
+			local length = math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2)
+			local ux, uz = (b.x - a.x) / length, (b.z - a.z) / length
+			for s = 0, length, 12 do
+				for _, offset in { -16, 0, 16 } do
+					local from = { x = a.x + ux * s - uz * offset, z = a.z + uz * s + ux * offset }
+					if MichiShoheki.contains(hani, from.x, from.z, fuchi) then
+						tashikameru(from, { a = tsuzura.a, b = tsuzura.b })
+						count += 1
+					end
+				end
+			end
+		end
+		expect(count > 200).toBe(true)
+	end
+)

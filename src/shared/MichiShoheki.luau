@@ -24,7 +24,7 @@
 -- - contains で点が範囲の中か、clamp で範囲の外の点を縁から fuchi 内側の一番近い点へ寄せる
 -- - segmentClear で、2点を結ぶ線分が範囲の中だけを通るか（狭めの岩にかからないか）を見る
 -- - nextPoint で、個体が歩く次の点を返す。まっすぐ行けなければ、四角のつながりを道のりの短い順にたどり、
---   隣の四角との重なりの中ほど（口）へ向かう
+--   隣の四角との重なりの中ほど（口）へ向かう。口が狭めの岩の向こうなら、岩の間の通り道の中ほどか岩の角を回る
 -- - route で、部隊のデータの道筋（経由点と目的地）を、範囲の中だけを通る道筋に直す
 -- - aruku で、個体として出ていない上忍のデータの位置を、個体と同じ nextPoint をたどって歩かせる（範囲の外を横切らず、
 --   落石の岩の並び（Fusagi）の手前で止まる。#129 の PM判断 2026-10-21 22:20）
@@ -141,6 +141,8 @@ local NOBASHI_MAX = 2
 -- aruku で、1回の歩きに次の点（nextPoint）をたどる回数の上限と、越えられない四角（落石の岩の並び）の手前で止まる距離（スタッド）
 local ARUKU_MAX = 8
 local FUSAGI_MAE = 1
+-- nextPoint で狭めの岩を回るときに向かう岩の角を、岩の縁から fuchi よりさらに外へ出す距離（スタッド）
+local MAWARI_YOYU = 0.5
 -- 道の帯を曲がり角で延ばす長さの下限（スタッド。まっすぐな角でも隣の帯と重ねる）と、上限（幅の半分に対する倍率）
 local MAGARI_MIN = 1
 local MAGARI_MAX = 2
@@ -1097,9 +1099,77 @@ local function kuchiNoNarabi(hani: TsukoHani, fx: number, fz: number, tx: number
 	return result
 end
 
+-- 狭めの岩の角（岩の中の座標の向き）
+local KADO = { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
+
+-- (fx, fz) から (px, pz) へまっすぐ行くと狭めの岩（縁から fuchi と MAWARI_YOYU まで）にかかるときに、岩を回って先に
+-- 向かう点。落石地点は道の曲がり角にあり、狭めの岩は曲がり角で重なる2本の道の帯の中をさえぎるので、帯の中でもまっすぐ
+-- 行けないことがある（#129 の 10/22 の Studio で、九十九折りの道の R3 と風魔の本陣の間で上忍が止まった）。
+-- 岩の間の通り道の中ほどか、さえぎる岩の角（縁から fuchi と MAWARI_YOYU だけ外）のうち、ここからも (px, pz) へも
+-- まっすぐ行ける、道のりの短い点。無ければ、ここからまっすぐ行ける岩の角のうち道のりの短い点（着いたら次の角を回る）。
+-- 岩にかからないか、向かえる点が無ければ nil
+local function sebameMawari(
+	hani: TsukoHani,
+	fx: number,
+	fz: number,
+	px: number,
+	pz: number,
+	f: number
+): (number?, number?)
+	local yoyu = f + MAWARI_YOYU
+	local iwa: { Shikaku } = {}
+	for _, s in hani.sebame do
+		if clipShikaku(s, fx, fz, px, pz, -yoyu) then
+			table.insert(iwa, s)
+		end
+	end
+	if #iwa == 0 then
+		return nil, nil
+	end
+	local function mukaeru(x: number, z: number): boolean
+		return distance(fx, fz, x, z) >= KUKAN_MIN
+			and MichiShoheki.contains(hani, x, z, f)
+			and MichiShoheki.segmentClear(hani, fx, fz, x, z, f)
+	end
+	local bestX: number?, bestZ: number?, best = nil, nil, math.huge
+	for _, kuchi in hani.sebameKuchi do
+		local cost = distance(fx, fz, kuchi.x, kuchi.z) + distance(kuchi.x, kuchi.z, px, pz)
+		if
+			cost < best
+			and mukaeru(kuchi.x, kuchi.z)
+			and MichiShoheki.segmentClear(hani, kuchi.x, kuchi.z, px, pz, f)
+		then
+			bestX, bestZ, best = kuchi.x, kuchi.z, cost
+		end
+	end
+	if bestX and bestZ then
+		return bestX, bestZ
+	end
+	local tochuX: number?, tochuZ: number?, tochu = nil, nil, math.huge
+	for _, s in iwa do
+		for _, kado in KADO do
+			local cx, cz = worldOf(s, kado[1] * (s.hu + yoyu), kado[2] * (s.hv + yoyu))
+			local cost = distance(fx, fz, cx, cz) + distance(cx, cz, px, pz)
+			if (cost < best or cost < tochu) and mukaeru(cx, cz) then
+				if MichiShoheki.segmentClear(hani, cx, cz, px, pz, f) then
+					if cost < best then
+						bestX, bestZ, best = cx, cz, cost
+					end
+				elseif cost < tochu then
+					tochuX, tochuZ, tochu = cx, cz, cost
+				end
+			end
+		end
+	end
+	if bestX and bestZ then
+		return bestX, bestZ
+	end
+	return tochuX, tochuZ
+end
+
 -- 個体が (fx, fz) から (tx, tz) へ向かうときに、次に歩く点。範囲の外にいれば、まず範囲の中の一番近い点へ戻る。
 -- 行き先が範囲の外なら範囲の中へ寄せる。まっすぐ行けなければ、道のりの短い道の口のうち、まっすぐ行ける一番先の口
--- （見るのは先の3つまで）
+-- （見るのは先の3つまで）。一番手前の口も狭めの岩にさえぎられていれば、岩を回る点（sebameMawari）
 function MichiShoheki.nextPoint(
 	hani: TsukoHani,
 	fx: number,
@@ -1110,7 +1180,12 @@ function MichiShoheki.nextPoint(
 ): (number, number)
 	local f = fuchi or 0
 	if not MichiShoheki.contains(hani, fx, fz, f) then
-		return MichiShoheki.clamp(hani, fx, fz, f)
+		local cx, cz = MichiShoheki.clamp(hani, fx, fz, f)
+		-- 縁や岩から fuchi のわずかに内に立っていて、寄せる先が今の位置と変わらなければ、寄せずに先へ進む
+		-- （寄せる先へ向かうだけでは動けない）
+		if distance(fx, fz, cx, cz) >= KUKAN_MIN then
+			return cx, cz
+		end
 	end
 	local gx, gz = MichiShoheki.clamp(hani, tx, tz, f)
 	if MichiShoheki.segmentClear(hani, fx, fz, gx, gz, f) then
@@ -1118,20 +1193,12 @@ function MichiShoheki.nextPoint(
 	end
 	local narabi = kuchiNoNarabi(hani, fx, fz, gx, gz, f)
 	if #narabi == 0 then
-		-- 同じ四角の中で狭めの岩にさえぎられるときは、岩の間の通り道の中ほどを通る
-		local bestX, bestZ, best = gx, gz, math.huge
-		for _, kuchi in hani.sebameKuchi do
-			local cost = distance(fx, fz, kuchi.x, kuchi.z) + distance(kuchi.x, kuchi.z, gx, gz)
-			if
-				cost < best
-				and MichiShoheki.contains(hani, kuchi.x, kuchi.z, f)
-				and MichiShoheki.segmentClear(hani, fx, fz, kuchi.x, kuchi.z, f)
-				and MichiShoheki.segmentClear(hani, kuchi.x, kuchi.z, gx, gz, f)
-			then
-				bestX, bestZ, best = kuchi.x, kuchi.z, cost
-			end
+		-- 同じ四角の中で狭めの岩にさえぎられるときは、岩の間の通り道の中ほどか岩の角を通る
+		local x, z = sebameMawari(hani, fx, fz, gx, gz, f)
+		if x and z then
+			return x, z
 		end
-		return bestX, bestZ
+		return gx, gz
 	end
 	for k = math.min(#narabi, 3), 2, -1 do
 		local kuchi = narabi[k]
@@ -1139,7 +1206,15 @@ function MichiShoheki.nextPoint(
 			return kuchi.x, kuchi.z
 		end
 	end
-	return narabi[1].x, narabi[1].z
+	local first = narabi[1]
+	if not MichiShoheki.segmentClear(hani, fx, fz, first.x, first.z, f) then
+		-- 曲がり角の落石地点で隣の道の帯に入ると、一番手前の口（帯の先の端）が狭めの岩の向こうになる
+		local x, z = sebameMawari(hani, fx, fz, first.x, first.z, f)
+		if x and z then
+			return x, z
+		end
+	end
+	return first.x, first.z
 end
 
 -- 線分 (ax, az) → (bx, bz) が、越えられない四角のどれかに入る一番手前の t（0〜1）。入らなければ nil。
@@ -1193,7 +1268,8 @@ function MichiShoheki.aruku(
 	local gx, gz = MichiShoheki.clamp(hani, tx, tz, f)
 	local cx, cz = fx, fz
 	for _ = 1, ARUKU_MAX do
-		if distance(cx, cz, gx, gz) <= stop + EPS and MichiShoheki.segmentClear(hani, cx, cz, gx, gz, 0) then
+		-- 前の歩きが行き先の KUKAN_MIN より手前で終わっていても着いたとする（次の点が近すぎて歩けず、止まったままにしない）
+		if distance(cx, cz, gx, gz) <= stop + KUKAN_MIN and MichiShoheki.segmentClear(hani, cx, cz, gx, gz, 0) then
 			return cx, cz, true, rest
 		end
 		if rest <= EPS then

@@ -477,3 +477,41 @@ test(
 		expect(through).toBe(true)
 	end
 )
+
+test(
+	"曲がり角の落石地点で、狭めの岩の陰や隣の道の帯の端からも、上忍の歩きと個体の次の点は岩を回って両方の拠点へ着く（#129 の 10/22）",
+	function()
+		local hani = MichiShoheki.build(haichi(true), SETTEI)
+		local fuchi = Config.MichiShoheki.KotaiFuchi
+		-- 西の狭めの岩（x 72〜86、z -154〜-146）のすぐ北と南、経由点の北西と南西の帯の重なり。前は、まっすぐ行くと岩に
+		-- かかる口（岩の向こうの帯の端）へ向かい、上忍の歩きが止まった
+		for _, from in { { x = 80, z = -156 }, { x = 70, z = -164 }, { x = 76, z = -144 }, { x = 70, z = -136 } } do
+			expect(MichiShoheki.contains(hani, from.x, from.z, fuchi)).toBe(true)
+			for _, to in { { x = 0, z = 0 }, { x = 0, z = -300 } } do
+				local clear, arrived, last = arukiTsuzukeru(hani, from, to, 7, 0, 200)
+				expect(clear).toBe(true)
+				expect(arrived).toBe(true)
+				expect(last).toEqual(to)
+				-- 個体の次の点へは、狭めの岩にかからずにまっすぐ行ける
+				local nx, nz = MichiShoheki.nextPoint(hani, from.x, from.z, to.x, to.z, fuchi)
+				expect(MichiShoheki.segmentClear(hani, from.x, from.z, nx, nz, 0)).toBe(true)
+			end
+		end
+	end
+)
+
+test(
+	"nextPoint と aruku は、縁から fuchi のわずかに内に立っていても先へ進み、行き先のごく近くで止まったままにならない",
+	function()
+		local hani = MichiShoheki.build(haichi(), SETTEI)
+		-- K1 の西の縁（x -42 の柵）から 1.995。寄せる先（縁から 2 内側の (-40, 0)）が今の位置とほとんど変わらない
+		expect(MichiShoheki.contains(hani, -40.005, 0, 2)).toBe(false)
+		expect({ MichiShoheki.nextPoint(hani, -40.005, 0, 30, 0, 2) }).toEqual({ 30, 0 })
+		local x, z = MichiShoheki.aruku(hani, -40.005, 0, 30, 0, 7, 0, 2)
+		expect(x).toBeNear(-33.005, 1e-6)
+		expect(z).toBeNear(0, 1e-6)
+		-- 前の歩きが行き先の 0.005 手前で終わっていても、次の歩きで着く
+		local _, _, arrived = MichiShoheki.aruku(hani, 0.005, 0, 0, 0, 7, 0, 2)
+		expect(arrived).toBe(true)
+	end
+)
