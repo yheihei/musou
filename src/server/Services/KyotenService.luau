@@ -72,9 +72,9 @@
 -- - 出撃している間、区画の装飾のうちタグ KyotenIro の部品（旗など。Attribute の Kyoten が拠点 ID）を、
 --   その拠点の今の所属の軍の色で塗る。制圧したら塗り直す（#179）
 -- - 窓口の WarpToKyoten で、プレイヤーを拠点の中心へ移す（秘計の確認用）
--- - 軍団の帳簿を使う試験用ステージ（#181）の間だけ、GundanService が setHojuProvider で補充と守備の部隊を作る量を帳簿で決め
---   （予備兵 0 なら補充しない、取った側には守備を作らない）、setKanrakuHook で陥落の後片付けの前に範囲の中の部隊を受け取る。
---   どちらも登録していなければ今までどおり（無償の補充）
+-- - 軍団の帳簿を使うステージ（#181。今は全ステージ）の間だけ、GundanService が setHojuProvider で補充と守備の部隊を作る量を
+--   帳簿で決め（予備兵 0 なら補充しない、取った側には守備を作らない）、setKanrakuHook で陥落の後片付けの前に範囲の中の部隊を
+--   受け取る。どちらも登録していなければ帳簿の外のまま（無償の補充）
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")

@@ -140,7 +140,7 @@ function BattleStatus.shikiRatio(shiki: number?, range: ShikiRange?): number
 	return if ratio > 0 then math.min(ratio, 1) else 0
 end
 
--- 帳簿（#181 の試作）が有効な戦闘の間だけ、サーバーが workspace に置く Attribute の名前。GundanShiken は true、
+-- 帳簿（#181。今は全ステージ）が有効な戦闘の間だけ、サーバーが workspace に置く Attribute の名前。GundanShiken は true、
 -- 総兵力は軍ごとの整数（その軍の全軍団の残兵力の合計）
 BattleStatus.GUNDAN_SHIKEN_ATTRIBUTE = "GundanShiken"
 BattleStatus.SOHEIRYOKU_ATTRIBUTES = table.freeze({
