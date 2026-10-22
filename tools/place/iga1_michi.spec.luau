@@ -6,6 +6,7 @@
 local Config = require("../../src/shared/Config")
 local Hoshin = require("../../src/shared/Hoshin")
 local MichiShoheki = require("../../src/shared/MichiShoheki")
+local Zoen = require("../../src/shared/Zoen")
 local Iga1Kari = require("./iga1_kari")
 local testkit = require("@testkit")
 
@@ -799,5 +800,122 @@ test(
 			end
 		end
 		expect(count > 40).toBe(true)
+	end
+)
+
+-- 増援（#181）の個体の歩き。将（データの位置 G にとどまる）の後ろの道に出した増援の部隊のデータを、道筋（ButaiService と同じ
+-- MichiShoheki.route）に沿って Zoen 節の Speed で進め、個体を考える間隔ごとにデータの位置＋自分の位置（offset）へ向かわせる
+-- （EnemyService の部隊について歩く動き。HomeRadius の内なら止まる）。個体は Humanoid:MoveTo のように、次の点（nextPoint）の
+-- TEMAE 手前で止まり、次の点が TEMAE より近ければ歩き出さない。個体が将から KotaiGouryuKyori の内に来たか・最後の位置・
+-- 歩き出さずにいた判断の回数の一番長い続きを返す
+local TEMAE = 0.8
+local function zoenKotaiTsuzukeru(
+	G: MichiShoheki.Point,
+	start: MichiShoheki.Point,
+	route: { MichiShoheki.Point },
+	from: MichiShoheki.Point,
+	offset: MichiShoheki.Point,
+	max: number
+): (boolean, MichiShoheki.Point, number)
+	local dt = Config.EnemyAI.AITickInterval
+	local ippo = Config.Zoen.Speed * dt
+	local dx, dz = start.x, start.z
+	local index = 1
+	local x, z = from.x, from.z
+	local tomatta, nagai = 0, 0
+	for _ = 1, max do
+		local rest = ippo
+		while rest > 0 and index <= #route do
+			local p = route[index]
+			local d = kyori({ x = dx, z = dz }, p)
+			if d <= rest then
+				dx, dz, rest, index = p.x, p.z, rest - d, index + 1
+			else
+				dx, dz, rest = dx + (p.x - dx) / d * rest, dz + (p.z - dz) / d * rest, 0
+			end
+		end
+		if kyori({ x = x, z = z }, G) <= Config.Zoen.KotaiGouryuKyori then
+			return true, { x = x, z = z }, nagai
+		end
+		local gx, gz = MichiShoheki.clamp(hani, dx + offset.x, dz + offset.z, FUCHI)
+		if kyori({ x = x, z = z }, { x = gx, z = gz }) > Config.GeninKotai.HomeRadius then
+			local nx, nz = MichiShoheki.nextPoint(hani, x, z, gx, gz, FUCHI)
+			local d = kyori({ x = x, z = z }, { x = nx, z = nz })
+			local susumu = if d <= TEMAE then 0 else math.min(ippo, d - TEMAE)
+			if susumu <= 0 then
+				tomatta += 1
+				nagai = math.max(nagai, tomatta)
+			else
+				tomatta = 0
+				local mx, mz = x + (nx - x) / d * susumu, z + (nz - z) / d * susumu
+				if not MichiShoheki.segmentClear(hani, x, z, mx, mz, 0) then
+					error(`増援の個体の一歩 ({x}, {z}) → ({mx}, {mz}) が壁を越えた`)
+				end
+				x, z = mx, mz
+			end
+		else
+			tomatta = 0
+		end
+	end
+	return false, { x = x, z = z }, nagai
+end
+
+test(
+	"川辺で止まった将へ、後ろの道（川辺と門前の間）に出た増援の個体は、Humanoid が次の点の手前で止まる歩きでも、道の縁の近くで止まり続けずに将の近くへ来る（#181。10/23 の Studio で1体が将から 51 で歩かずに止まった場面）",
+	function()
+		local kyotenList, tsunagariList = hoshinOf()
+		local count = 0
+		for _, G in { { x = 262, z = 34 }, { x = 280, z = 40 }, { x = 300, z = 60 } } do
+			local walker: Hoshin.Butai = {
+				id = "Mikata1",
+				gun = "Mikatagun",
+				position = G,
+				hoshin = "Koryaku",
+				tanto = "Monzen",
+				kyoten = "Kawabe",
+				atKyoten = true,
+			}
+			local michi = Hoshin.zoenMichi(walker, kyotenList, tsunagariList, Config.Zoen.Kyori) :: Hoshin.ZoenMichi
+			local shutsugen = Zoen.shutsugenOf(michi.points) :: Zoen.Shutsugen
+			local sx, sz = MichiShoheki.clamp(hani, shutsugen.position.x, shutsugen.position.z, FUCHI)
+			local waypoints = table.clone(shutsugen.keiyuten)
+			table.insert(waypoints, shutsugen.mokutekichi)
+			local route = MichiShoheki.route(hani, sx, sz, waypoints, FUCHI)
+			-- 個体を出す位置（GeninKotaiService。データの位置から WideSpread の円の中を範囲の中へ寄せた点）と、部隊の中の自分の位置
+			local spread = Config.GeninKotai.Spread
+			for ox = -40, 40, 10 do
+				for oz = -40, 40, 10 do
+					if ox * ox + oz * oz <= Config.GeninKotai.WideSpread ^ 2 then
+						local fx, fz = MichiShoheki.clamp(hani, sx + ox, sz + oz, FUCHI)
+						for _, offset in
+							{
+								{ x = 0, z = 0 },
+								{ x = spread * 0.7, z = -spread * 0.7 },
+								{ x = -spread * 0.7, z = spread * 0.7 },
+							}
+						do
+							count += 1
+							local tsuita, last, nagai = zoenKotaiTsuzukeru(
+								G,
+								{ x = sx, z = sz },
+								route,
+								{ x = fx, z = fz },
+								offset,
+								240
+							)
+							if not tsuita or nagai >= 2 then
+								error(
+									`将 ({G.x}, {G.z}) の増援の個体が ({fx}, {fz}) から将の近くへ来ない（最後 ({last.x}, {last.z})・将から {kyori(
+										last,
+										G
+									)}・歩き出さない続き {nagai}）`
+								)
+							end
+						end
+					end
+				end
+			end
+		end
+		expect(count > 300).toBe(true)
 	end
 )

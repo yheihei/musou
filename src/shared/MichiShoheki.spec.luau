@@ -701,3 +701,84 @@ test(
 		expect(arrived).toBe(true)
 	end
 )
+
+-- Humanoid:MoveTo の歩き（#181）。考える間隔（0.25 秒）ごとに次の点（nextPoint）へ向かわせ、その間に ippo まで進むが、
+-- 次の点の temae 手前で止まる（Studio で測ると、止まった状態から歩かせると 0.7〜0.8 手前で止まる。EnemyService の ARRIVAL_GAP）。
+-- 次の点が temae より近ければ歩き出さない。行き先から tomari の内でまっすぐ見通せれば着いたとする。
+-- 着いたか・最後の位置・歩き出さずにいた判断の回数の一番長い続き を返す
+local function humanoidTsuzukeru(
+	hani: MichiShoheki.TsukoHani,
+	from: MichiShoheki.Point,
+	to: MichiShoheki.Point,
+	ippo: number,
+	temae: number,
+	tomari: number,
+	max: number
+): (boolean, MichiShoheki.Point, number)
+	local fuchi = Config.MichiShoheki.KotaiFuchi
+	local x, z = from.x, from.z
+	local tomatta, nagai = 0, 0
+	for _ = 1, max do
+		if
+			math.sqrt((x - to.x) ^ 2 + (z - to.z) ^ 2) <= tomari
+			and MichiShoheki.segmentClear(hani, x, z, to.x, to.z, 0)
+		then
+			return true, { x = x, z = z }, nagai
+		end
+		local nx, nz = MichiShoheki.nextPoint(hani, x, z, to.x, to.z, fuchi)
+		local d = math.sqrt((nx - x) ^ 2 + (nz - z) ^ 2)
+		local susumu = if d <= temae then 0 else math.min(ippo, d - temae)
+		if susumu <= 0 then
+			tomatta += 1
+			nagai = math.max(nagai, tomatta)
+		else
+			tomatta = 0
+			local mx, mz = x + (nx - x) / d * susumu, z + (nz - z) / d * susumu
+			if not MichiShoheki.segmentClear(hani, x, z, mx, mz, 0) then
+				return false, { x = x, z = z }, nagai
+			end
+			x, z = mx, mz
+		end
+	end
+	return false, { x = x, z = z }, nagai
+end
+
+test(
+	"nextPoint は、縁から fuchi の内に立つ個体を中へ寄せるとき、寄せる先が近ければ同じ向きに 2 先の点へ延ばし、Humanoid が次の点の手前で止まる歩きでも縁の近くで止まり続けない（#181）",
+	function()
+		local hani = MichiShoheki.build(haichi(), SETTEI)
+		-- K1 の西の縁（x -42 の柵）から 1.7。寄せる先（縁から 2 内側の (-40, 0)）は 0.3 先で、Humanoid は歩き出さない
+		expect(MichiShoheki.contains(hani, -40.3, 0, 2)).toBe(false)
+		expect(MichiShoheki.contains(hani, -40.3, 0, 0)).toBe(true)
+		local x, z = MichiShoheki.nextPoint(hani, -40.3, 0, 30, 0, 2)
+		expect(x).toBeNear(-38.3, 1e-6)
+		expect(z).toBeNear(0, 1e-6)
+		expect(MichiShoheki.contains(hani, x, z, 2)).toBe(true)
+		-- 行き先が壁に沿った向き（北）でも、まず中へ 2 寄せる
+		x, z = MichiShoheki.nextPoint(hani, -40.3, 0, -38, -36, 2)
+		expect(x).toBeNear(-38.3, 1e-6)
+		expect(z).toBeNear(0, 1e-6)
+		-- 縁から 0.1〜1.9 の帯のどこからでも、壁に沿った行き先・拠点の中・道の先の K2 へ、手前 0.8 で止まる歩き
+		-- （速さ 16 × 0.25 秒）で着き、2 回続けて歩き出さないことが無い
+		for _, haba in { 0.1, 0.5, 1, 1.5, 1.7, 1.9, 1.99 } do
+			for _, zz in { -30, -10, 10, 30 } do
+				for _, to in { { x = -38, z = -36 }, { x = -38, z = 36 }, { x = 30, z = 0 }, { x = 0, z = -300 } } do
+					local arrived, _, nagai = humanoidTsuzukeru(
+						hani,
+						{ x = -42 + haba, z = zz },
+						to,
+						4,
+						0.8,
+						Config.GeninKotai.HomeRadius,
+						300
+					)
+					if not arrived or nagai >= 2 then
+						error(
+							`縁から {haba} の (-{42 - haba}, {zz}) から ({to.x}, {to.z}) へ着かない（歩き出さない続き {nagai}）`
+						)
+					end
+				end
+			end
+		end
+	end
+)

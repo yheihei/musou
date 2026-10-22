@@ -203,6 +203,11 @@ local ARUKU_MAX = 8
 local FUSAGI_MAE = 1
 -- nextPoint で狭めの岩を回るときに向かう岩の角を、岩の縁から fuchi よりさらに外へ出す距離（スタッド）
 local MAWARI_YOYU = 0.5
+-- nextPoint で、範囲の縁や岩から fuchi のわずかに内に立つ個体を中へ寄せるときに、少なくとも歩かせる距離（スタッド）。
+-- Humanoid:MoveTo は止まった状態から歩かせると目標の手前 0.7〜0.8 で止まる（EnemyService の ARRIVAL_GAP）ので、寄せる先が
+-- それより近いと歩き出さず、次の判断でも同じ寄せる先を返して止まり続ける（#181 の増援の個体が、将から 51 の所で歩かずに
+-- 止まった件）。歩き出して寄せきれなくても、判断ごとに 1 以上は内へ進む長さにする
+local YOSE_MIN = 2
 -- 道の帯を曲がり角で延ばす長さの下限（スタッド。まっすぐな角でも隣の帯と重ねる）と、上限（幅の半分に対する倍率）
 local MAGARI_MIN = 1
 local MAGARI_MAX = 2
@@ -1559,7 +1564,8 @@ local function iwaNextPoint(
 	return first.x, first.z
 end
 
--- 個体が (fx, fz) から (tx, tz) へ向かうときに、次に歩く点。範囲の外にいれば、まず範囲の中の一番近い点へ戻る。
+-- 個体が (fx, fz) から (tx, tz) へ向かうときに、次に歩く点。範囲の外にいれば、まず範囲の中の一番近い点へ戻る
+-- （縁や岩から fuchi の内に立っていて寄せる先が近ければ、同じ向きに YOSE_MIN 先の点へ。#181）。
 -- 行き先が範囲の外なら範囲の中へ寄せる。まっすぐ行けなければ、道のりの短い道の口のうち、まっすぐ行ける一番先の口
 -- （見るのは先の3つまで）。一番手前の口も狭めの岩にさえぎられていれば、岩を回る点（sebameMawari）。
 -- 決まり kisei に落石の岩の並びがあれば、岩の並びを除いた迂回路をたどり、迂回路も無ければ今の位置を返す（iwaNextPoint）
@@ -1573,16 +1579,30 @@ function MichiShoheki.nextPoint(
 	kisei: Kisei?
 ): (number, number)
 	local f = fuchi or 0
+	local gurafu = gurafuOfKisei(hani, kisei, f)
 	if not MichiShoheki.contains(hani, fx, fz, f) then
 		local cx, cz = MichiShoheki.clamp(hani, fx, fz, f)
+		local yose = distance(fx, fz, cx, cz)
 		-- 縁や岩から fuchi のわずかに内に立っていて、寄せる先が今の位置と変わらなければ、寄せずに先へ進む
 		-- （寄せる先へ向かうだけでは動けない）
-		if distance(fx, fz, cx, cz) >= KUKAN_MIN then
+		if yose >= KUKAN_MIN then
+			-- 範囲の中（縁や岩から fuchi の内）に立っていて寄せる先が YOSE_MIN より近ければ、同じ向きに YOSE_MIN 先の点へ寄せる
+			-- （#181。Humanoid:MoveTo は近すぎる点へは歩き出さず、次の判断でも同じ寄せる先を返して止まり続ける）。延ばした先が
+			-- 縁や岩から fuchi の内か、まっすぐ行けないか、落石の岩の並びにかかれば、今までどおり寄せる先へ
+			if yose < YOSE_MIN and MichiShoheki.contains(hani, fx, fz, 0) then
+				local ex, ez = fx + (cx - fx) / yose * YOSE_MIN, fz + (cz - fz) / yose * YOSE_MIN
+				if
+					MichiShoheki.contains(hani, ex, ez, f)
+					and MichiShoheki.segmentClear(hani, fx, fz, ex, ez, 0)
+					and not (gurafu and iwaKakaru(gurafu.iwa, fx, fz, ex, ez))
+				then
+					return ex, ez
+				end
+			end
 			return cx, cz
 		end
 	end
 	local gx, gz = MichiShoheki.clamp(hani, tx, tz, f)
-	local gurafu = gurafuOfKisei(hani, kisei, f)
 	if gurafu and kisei then
 		return iwaNextPoint(hani, gurafu, fx, fz, gx, gz, f, kisei.tooranai)
 	end
