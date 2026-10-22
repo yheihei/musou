@@ -508,6 +508,9 @@ PM判断（2026-10-22 11:45）で、この節と次の2つの節（上忍の一�
 #119 の `54b5fc5` から、上忍と首領の `{user}` は戦場の名前（names.md の `Senjo.*`）で、試験の上忍1は敵将1、試験の上忍2は敵将2、試験の首領は敵首領と出す。
 `{user}` の見積もりは、一番長いプレイヤーの名前（20字）を、英語も日本語も英字20字（文字の大きさの0.6倍。14px で約168px）として数えた。
 前の見積もり（`HikeiNotice.Uchikeshi` の約317px・日本語の約296px、`HikeiNotice.Kigengire` の約288px）は名前の幅がそろっていなかったので、PM判断（2026-10-22 11:45）の数え直しで同じ名前の幅にそろえた。
+PM判断（2026-10-22 13:45）で、狭まる幅で超える英語は、短い訳と意味を落とさない最大2行の案を先に比べ、操作やほかの通知に被るときだけ配置を見直すことにした。
+この節と次の2つの節の行を比べた表と仮案は、README の「狭まる幅の短い訳と2行の案」にある（推定。この表の英訳案の列は変えていない）。
+2行にすると知らせは約8px 高くなり、タッチの配置では並びのすぐ下の部隊の詳細との間が Gap より約2px 狭まるが、重ならない見込みである（推定）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -542,6 +545,7 @@ PM判断（2026-10-22 11:45）で、この節と次の2つの節（上忍の一�
 欄は秘計の知らせと同じく約294px・667×375 の約263px・560×320 の約210px で、PM判断（2026-10-22 11:45）で3つの幅に分けて数え直した（推定。上の「秘計の知らせ」）。
 見出しは縮めて収める部品なので、14px でも収まらないときだけ印を付けた。
 `{name}` は今のステージの戦場の名前で数え、`{saki}` は一番長い Foot of the Pass、`{yobihei}` は 80 で数えた。
+短い訳と2行の仮案（PM判断 2026-10-22 13:45）は、README の「狭まる幅の短い訳と2行の案」にある（再出撃不可の見出しと撤退の下の文は短い訳、一時退避と再出撃の下の文は約210px で区切りの「/」の後ろから2行に分ける）。
 出典は `ed76ce1` の時点の行である。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
@@ -576,6 +580,7 @@ PM判断（2026-10-22 11:45）で、この節と次の2つの節（上忍の一�
 英語の下の文は、名前を2つ並べる形からどの幅でも1行を超え、見出しの数を添える形は約210px を超える見込みである（推定。README の「はみ出しの推定と対処案」）。
 日本語も、名前を2つ並べる形は約210px を、残りを数で書く形は約263px を超える見込みである（推定）。
 タッチの配置では知らせを1件だけ出すので、制圧の知らせが出ると前の知らせは押し出される（README の「出る場面が変わった文言」）。
+短い訳と2行の仮案（PM判断 2026-10-22 13:45）は、README の「狭まる幅の短い訳と2行の案」にある（数を添える見出しは短い訳、名前を2つ並べる下の文と残りを数で書く下の文は名前の境目で2行に分ける）。
 出典は `9d375a1` の時点の行である。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
@@ -794,11 +799,19 @@ README の見積もりの決まり（日本語は文字の大きさの1倍）で
 伊賀1系の敵軍の 120/120 は、英語では 14px で入らず 13px に縮めて収まる見込みで、タッチの配置では画面で 12px を下回る（推定）。
 省スペース版の2行目は、英語は 12px でも Allied Durability 50/50 が約138px、Enemy Durability 120/120 が約157px で、内側の幅 124px を超える見込みである（`ead10a9` の前の孤立なしの見積もりと同じ。`KoteiFuda.CompactDetail` の推定超過）。
 
+PM判断（2026-10-22 13:45）で、固定札は拠点の名前・軍・状態の札・耐久の数とゲージを優先し、長い見出しを先に短くすることにした（README の「固定札の英語の優先順」）。
+名前の末尾の省略は許し、孤立・兵糧庫の札と耐久の数は消さない。
+仮案は、英語の2行目の見出しを `{gun}` だけにする形（Durability を省く）で、Key と日本語の文は変えない。
+通常の形は耐久のゲージが約58〜80px で出て、伊賀1系の敵軍の 120/120 も 14px のまま、省スペース版は Enemy 120/120 が 14px で約112px（余裕 2px を含む）で欄に入る見込みである（推定）。
+状態の札が出ると、名前は通常の形で Foot of the Pass・Fuma Main Camp、省スペース版でほとんどの名前の末尾が切れる（8つの名前の頭はどれも違う）。
+英語でゲージが消える見込みは未解決として残す（仮案で出るのは推定だけで、見出しを省いて耐久と読めるかも確かめていない）。
+下の表の英訳案の列は変えていない。
+
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `KoteiFuda.Taikyu` | 通常の固定札の2行目の左（ゲージと数の左の見出し） | {gun} 耐久 | {gun} Durability | `{gun}` 拠点の今の所属の軍の名前（`KoteiFuda.Gun.*`） | `src/shared/KoteiFuda.luau:157`（出すのは `src/client/Controllers/LabelSentakuController.luau:204-207,459`） | 訳案 | 用語 耐久・軍、`ead10a9` で足した、PM判断（2026-10-22 11:45）の決め方で見出しを1つのテンプレートにした、表示側が `{gun}` の値を軍の文字の色、ほかを金属の色で書く、右端の数の欄（`{taikyu}/{taikyuMax}`）は数なので訳さない、英語は 14px の太字で Allied Durability が約118px、Enemy Durability が約122px で、日本語（約77px と約63px）より長く、数の欄と合わせるとゲージの間（40px）が残らないので、英語ではゲージが出ない見込み（推定。敵軍の 120/120 は 13px に縮める）、文は収まるので印は付けない |
-| `KoteiFuda.CompactDetail` | 省スペース版の固定札の2行目 | {gun} 耐久 {taikyu}/{taikyuMax} | {gun} Durability {taikyu}/{taikyuMax} | `{gun}` 軍の名前（`KoteiFuda.Gun.*`）、`{taikyu}` 耐久（端数は切り上げ）、`{taikyuMax}` 今の所属の耐久の上限 | `src/shared/KoteiFuda.luau:165`（見出しと数は157・158行。出すのは `src/client/Controllers/LabelSentakuController.luau:457,459`） | 訳案 | 用語 耐久・軍、`ead10a9` で足した、孤立は足さない（1行目の札。ワールドの名札の `Label.Kyoten.Detail.*` は孤立を足す）、表示側が `{gun}` の値と `{taikyu}`（白）・`{taikyuMax}`（金属の色）に色を付ける、推定超過（124px・高さ 16px の欄で 14px から 12px まで縮め、入らなければ欄からはみ出す。英語は 12px で Allied Durability 50/50 が約138px、Enemy Durability 120/120 が約157px。日本語は 14px で約120〜124px で収まる） |
+| `KoteiFuda.Taikyu` | 通常の固定札の2行目の左（ゲージと数の左の見出し） | {gun} 耐久 | {gun} Durability | `{gun}` 拠点の今の所属の軍の名前（`KoteiFuda.Gun.*`） | `src/shared/KoteiFuda.luau:157`（出すのは `src/client/Controllers/LabelSentakuController.luau:204-207,459`） | 訳案 | 用語 耐久・軍、`ead10a9` で足した、PM判断（2026-10-22 11:45）の決め方で見出しを1つのテンプレートにした、表示側が `{gun}` の値を軍の文字の色、ほかを金属の色で書く、右端の数の欄（`{taikyu}/{taikyuMax}`）は数なので訳さない、英語は 14px の太字で Allied Durability が約118px、Enemy Durability が約122px で、日本語（約77px と約63px）より長く、数の欄と合わせるとゲージの間（40px）が残らないので、英語ではゲージが出ない見込み（推定。敵軍の 120/120 は 13px に縮める。未解決）、文は収まるので印は付けない、PM判断（2026-10-22 13:45）の仮案は英語を `{gun}` だけにする形（README の「固定札の英語の優先順」） |
+| `KoteiFuda.CompactDetail` | 省スペース版の固定札の2行目 | {gun} 耐久 {taikyu}/{taikyuMax} | {gun} Durability {taikyu}/{taikyuMax} | `{gun}` 軍の名前（`KoteiFuda.Gun.*`）、`{taikyu}` 耐久（端数は切り上げ）、`{taikyuMax}` 今の所属の耐久の上限 | `src/shared/KoteiFuda.luau:165`（見出しと数は157・158行。出すのは `src/client/Controllers/LabelSentakuController.luau:457,459`） | 訳案 | 用語 耐久・軍、`ead10a9` で足した、孤立は足さない（1行目の札。ワールドの名札の `Label.Kyoten.Detail.*` は孤立を足す）、表示側が `{gun}` の値と `{taikyu}`（白）・`{taikyuMax}`（金属の色）に色を付ける、推定超過（124px・高さ 16px の欄で 14px から 12px まで縮め、入らなければ欄からはみ出す。英語は 12px で Allied Durability 50/50 が約138px、Enemy Durability 120/120 が約157px。日本語は 14px で約120〜124px で収まる）、PM判断（2026-10-22 13:45）の仮案は英語を `{gun} {taikyu}/{taikyuMax}` にする形（14px で入る見込み。README の「固定札の英語の優先順」） |
 | `KoteiFuda.Gun.Mikatagun` | 固定札の2行目の `{gun}`（味方軍の拠点） | 味方軍 | Allied | なし | `src/shared/LabelSentaku.luau:162`（固定札に渡すのは `src/shared/KoteiFuda.luau:157`） | 訳案 | 用語 軍、`ead10a9` で足した、名札の2行目（`Label.Kyoten.Detail.Mikatagun`）と同じく Forces を省いた（PM判断 2026-10-19 09:45）、`BattleStatus.MeiShort.Mikatagun`（味方）と同じ Allied |
 | `KoteiFuda.Gun.Tekigun` | 固定札の2行目の `{gun}`（敵軍の拠点） | 敵軍 | Enemy | なし | `src/shared/LabelSentaku.luau:163`（固定札に渡すのは `src/shared/KoteiFuda.luau:157`） | 訳案 | 用語 軍、`ead10a9` で足した、名札の2行目（`Label.Kyoten.Detail.Tekigun`）と同じく Forces を省いた |
-| `KoteiFuda.Jotai.Koritsu` | 固定札の1行目の右端の状態の札（孤立した拠点） | 孤立 | Isolated | なし | `src/shared/LabelSentaku.luau:550`（札にするのは `src/shared/KoteiFuda.luau:143`、出すのは `src/client/Controllers/LabelSentakuController.luau:371`） | 訳案 | 用語 孤立、`ead10a9` で足した、名札の文の末尾の「 孤立」と同じ定数を引くが、状態の名前として訳せるように Key を分けた、孤立を色だけで示さない（PM判断 2026-10-19 09:45）、推定超過（札は 14px の太字で英語は約61px、日本語は約30px。名前の欄が通常の形で約105px、省スペース版で約53px に狭まり、名前は 14px まで縮めて末尾を切るので、通常の形は Foot of the Pass・Fuma Main Camp、省スペース版は Upriver のほかの名前の末尾が切れる見込み） |
+| `KoteiFuda.Jotai.Koritsu` | 固定札の1行目の右端の状態の札（孤立した拠点） | 孤立 | Isolated | なし | `src/shared/LabelSentaku.luau:550`（札にするのは `src/shared/KoteiFuda.luau:143`、出すのは `src/client/Controllers/LabelSentakuController.luau:371`） | 訳案 | 用語 孤立、`ead10a9` で足した、名札の文の末尾の「 孤立」と同じ定数を引くが、状態の名前として訳せるように Key を分けた、孤立を色だけで示さない（PM判断 2026-10-19 09:45）、推定超過（札は 14px の太字で英語は約61px、日本語は約30px。名前の欄が通常の形で約105px、省スペース版で約53px に狭まり、名前は 14px まで縮めて末尾を切るので、通常の形は Foot of the Pass・Fuma Main Camp、省スペース版は Upriver のほかの名前の末尾が切れる見込み）、PM判断（2026-10-22 13:45）で名前の末尾の省略は許し、札は消さない |
 | `KoteiFuda.Jotai.Hyoroko` | 固定札の1行目の右端の状態の札（兵糧庫にした拠点） | 兵糧庫 | Granary | なし | `src/shared/Hikei.luau:113`（札にするのは `src/shared/KoteiFuda.luau:146`、出すのは `src/client/Controllers/LabelSentakuController.luau:371`） | 訳案 | `ead10a9` で足した、秘計の兵糧庫の名前（hikei-tokugi.md の `Hikei.Hyoroko.Name`）を引くが、拠点の状態の名前として訳せるように Key を分けた（戦場の札の `Senjo.Hyoroko` も別の Key）、推定超過（札は 14px の太字で英語は約58px、日本語は約44px。名前の欄が通常の形で約108px、省スペース版で約56px に狭まり、切れる名前は `KoteiFuda.Jotai.Koritsu` と同じ） |
