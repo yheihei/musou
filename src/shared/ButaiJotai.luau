@@ -567,8 +567,9 @@ local function joninGundanOf(input: JoninShosaiInput): GundanInput?
 	return gundan
 end
 
--- 部隊を失った上忍の2行目。挑発に誘い出されている間は「挑発に乗った」、帳簿の戦闘で軍団が再編中か再編中断なら軍団の
--- 実際の状態（判断の停止中は除く。gundan は照らした軍団の様子）、動きのコード（jotai）が合流で行き先があれば
+-- 部隊を失った上忍の2行目。挑発に誘い出されている間は「挑発に乗った」、単騎で戦う上忍（#181）は単騎の動きと目指す拠点
+-- （「突破 → {拠点}」など）、帳簿の戦闘で軍団が再編中か再編中断なら軍団の実際の状態（判断の停止中は除く。gundan は照らした
+-- 軍団の様子）、動きのコード（jotai）が合流で行き先があれば
 -- 「合流 → {行き先}」、防備は「防備（{行き先}）」、それ以外は理由があれば待つ理由の書き方（「停止中」「待機（帰り道なし）」）、
 -- 何も無ければ「待機」（部隊を失ったことは3行目の「部隊なし」で書く）
 local function joninJotaiText(input: JoninShosaiInput, gundan: GundanInput?): (string, boolean)
@@ -576,13 +577,18 @@ local function joninJotaiText(input: JoninShosaiInput, gundan: GundanInput?): (s
 	if jotai == "Chohatsu" then
 		return "挑発に乗った", false
 	end
+	local idou = if jotai then ButaiJotai.IDOU[jotai] else nil
+	-- 単騎で戦う上忍（#181。合流のほかの動きのコードは単騎の判断だけが書く）は、軍団の再編中断の文より今の単騎の動き
+	-- （「突破 → {拠点}」など）を先に書く。再編中断は名前の行の札で示す
+	if idou and jotai ~= "Gouryu" then
+		return if ikisaki then `{idou} → {ikisaki}` else idou, false
+	end
 	if input.riyu ~= "Teishi" then
 		local text, taiki = gundanJotaiText(gundan, jotai == "Gouryu", ikisaki)
 		if text then
 			return text, taiki
 		end
 	end
-	local idou = if jotai then ButaiJotai.IDOU[jotai] else nil
 	if idou then
 		return if ikisaki then `{idou} → {ikisaki}` else idou, false
 	elseif jotai == "Bobi" then

@@ -736,6 +736,30 @@ test(
 		})
 		expect(toppa.fuda).toBe("帰還不能")
 		expect(toppa.jotai).toBe("突破 → 門前")
+		-- 再編先へ帰る途中で再編先を失い（再編中断）、単騎で帰り道を開く拠点へ向かう上忍も、2行目は軍団の中断の理由より
+		-- 今の単騎の動きを先に書き、再編中断は名前の行の札で示す（10/22 の Studio で「再編中断 / 拠点喪失・帰り道なし」が
+		-- 出て、向かう先が読めなかった）
+		local chudan = ButaiJotai.joninShosaiOf({
+			name = "味方将3",
+			jotai = "Toppa",
+			riyu = "Toppa",
+			ikisaki = "門前",
+			health = 300,
+			gundan = { yobihei = 60, zanheiryoku = 60, jotai = "SaihenChudan", chudan = "Soshitsu", riyu = "NoRoute" },
+		})
+		expect(chudan.fuda).toBe("再編中断")
+		expect(chudan.jotai).toBe("突破 → 門前")
+		expect(chudan.taiki).toBe(false)
+		-- 単騎の判断が待つ（通れる道が無い）間は、今までどおり軍団の中断の理由と待つ理由を書く
+		local machi = ButaiJotai.joninShosaiOf({
+			name = "味方将3",
+			jotai = "Taiki",
+			riyu = "KeiroNashi",
+			health = 300,
+			gundan = { yobihei = 60, zanheiryoku = 60, jotai = "SaihenChudan", chudan = "Soshitsu", riyu = "NoRoute" },
+		})
+		expect(machi.jotai).toBe(`{ButaiJotai.CHUDAN.Soshitsu}・{ButaiJotai.GUNDAN_RIYU.NoRoute}`)
+		expect(machi.taiki).toBe(true)
 	end
 )
 
