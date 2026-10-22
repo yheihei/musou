@@ -12,7 +12,8 @@ local test, expect = testkit.test, testkit.expect
 -- StageTaikyu と SeiatsuRate はこの試験だけの上書き（ゲームの既定は StageTaikyu が空、SeiatsuRate が 1。#134 の PM判断
 -- 2026-10-22 15:36）。ステージと軍で上限を替える引き方と、制圧した直後の上限への掛け算を確かめるために残す
 local PARAMS: Kyoten.Params = {
-	Taikyu = { Kyoten = 20, Honjin = 40 },
+	-- 両軍で同じ上限にして、ステージの上書きと掛け算だけを確かめる（ゲームの既定は味方軍の通常拠点だけ低い）
+	Taikyu = { Mikatagun = { Kyoten = 20, Honjin = 40 }, Tekigun = { Kyoten = 20, Honjin = 40 } },
 	-- 仮のステージ Katai の敵軍の拠点だけ硬くする（試験だけの上書き）
 	StageTaikyu = { Katai = { Tekigun = { Kyoten = 50, Honjin = 70 } } },
 	-- 制圧した直後は上限の半分（試験だけの上書き。掛け算を確かめる）
@@ -32,7 +33,9 @@ test("開始時の耐久は上限で、本陣は通常拠点より高い", funct
 	local honjin = Kyoten.new("TekiHonjin", true, "Tekigun", PARAMS)
 	expect(kyoten).toEqual({ id = "Chuo", honjin = false, gun = "Tekigun", taikyu = 20 })
 	expect(honjin.taikyu).toBe(40)
-	expect(Config.Kyoten.Taikyu.Honjin > Config.Kyoten.Taikyu.Kyoten).toBe(true)
+	for _, gun in Gun.list do
+		expect(Config.Kyoten.Taikyu[gun].Honjin > Config.Kyoten.Taikyu[gun].Kyoten).toBe(true)
+	end
 end)
 
 test("下忍が倒れた数だけ耐久が減り、0 になるまでは所属が変わらない", function()
@@ -172,14 +175,14 @@ test(
 )
 
 test(
-	"耐久の上限は両軍・全部のステージ（試験用ステージ Test も）で通常拠点 80・本陣 120（#134 の PM判断 10/22 15:36）",
+	"耐久の上限は全部のステージ（試験用ステージ Test も）で、通常拠点が敵軍 80・味方軍 60、本陣が両軍 120（#134 の PM判断 10/22 15:36・18:41 ごろ）",
 	function()
 		local count = 0
 		for stageId, haichi in Haichi.definitions do
 			for _, entry in haichi.kyoten do
 				for _, gun in Gun.list do
 					local kyoten = Kyoten.new(entry.id, entry.honjin, gun, nil, stageId)
-					local jogen = if entry.honjin then 120 else 80
+					local jogen = if entry.honjin then 120 elseif gun == "Mikatagun" then 60 else 80
 					expect(kyoten.taikyu).toBe(jogen)
 					expect(Kyoten.maxTaikyu(kyoten)).toBe(jogen)
 					count += 1
@@ -189,35 +192,39 @@ test(
 		expect(count > 0).toBe(true)
 		expect(Haichi.definitions.Test ~= nil and Haichi.definitions.Iga1 ~= nil).toBe(true)
 		-- ステージの無い拠点も同じ
+		expect(Kyoten.new("Chuo", false, "Tekigun").taikyu).toBe(80)
+		expect(Kyoten.new("Chuo", false, "Mikatagun").taikyu).toBe(60)
 		for _, gun in Gun.list do
-			expect(Kyoten.new("Chuo", false, gun).taikyu).toBe(80)
 			expect(Kyoten.new("TekiHonjin", true, gun).taikyu).toBe(120)
 		end
 	end
 )
 
 test(
-	"制圧と取り返しの直後は新しい所属の上限いっぱい（通常拠点 80/80・本陣 120/120。#134 の PM判断 10/22 15:36）",
+	"制圧と取り返しの直後は新しい所属の上限いっぱい（通常拠点は敵→味方 60/60・味方→敵 80/80、本陣 120/120。#134 の PM判断 10/22 15:36・18:41 ごろ）",
 	function()
 		local function jotai(kyoten: Kyoten.Kyoten): { any }
 			return { kyoten.gun, kyoten.taikyu, Kyoten.maxTaikyu(kyoten) }
 		end
 		for _, stageId in { "Iga1", "Iga1Haiboku", "Iga1Gundan" } do
-			-- 敵軍の通常拠点を味方軍が取ると 80/80、敵軍が取り返しても 80/80
+			-- 敵軍の通常拠点を味方軍が取ると 60/60、敵軍が取り返すと 80/80
 			local gakeshita = Kyoten.new("Gakeshita", false, "Tekigun", nil, stageId)
 			expect(Kyoten.damage(gakeshita, Kyoten.gekihaDamage(79))).toBe(false)
 			expect(jotai(gakeshita)).toEqual({ "Tekigun", 1, 80 })
 			expect(Kyoten.damage(gakeshita, Kyoten.gekihaDamage(1))).toBe(true)
-			expect(jotai(gakeshita)).toEqual({ "Mikatagun", 80, 80 })
-			expect(Kyoten.damage(gakeshita, 80)).toBe(true)
+			expect(jotai(gakeshita)).toEqual({ "Mikatagun", 60, 60 })
+			expect(Kyoten.damage(gakeshita, Kyoten.gekihaDamage(59))).toBe(false)
+			expect(jotai(gakeshita)).toEqual({ "Mikatagun", 1, 60 })
+			expect(Kyoten.damage(gakeshita, 1)).toBe(true)
 			expect(jotai(gakeshita)).toEqual({ "Tekigun", 80, 80 })
-			-- 味方軍の通常拠点を敵軍が取ると 80/80、味方軍が取り返しても 80/80（窓口の SetKyotenGun と同じ seiatsu）
+			-- 味方軍の通常拠点は 60/60 から始まり、敵軍が取ると 80/80、味方軍が取り返すと 60/60（窓口の SetKyotenGun と
+			-- 同じ seiatsu）
 			local monzen = Kyoten.new("Monzen", false, "Mikatagun", nil, stageId)
-			expect(jotai(monzen)).toEqual({ "Mikatagun", 80, 80 })
-			expect(Kyoten.damage(monzen, 80)).toBe(true)
+			expect(jotai(monzen)).toEqual({ "Mikatagun", 60, 60 })
+			expect(Kyoten.damage(monzen, 60)).toBe(true)
 			expect(jotai(monzen)).toEqual({ "Tekigun", 80, 80 })
 			Kyoten.seiatsu(monzen, "Mikatagun")
-			expect(jotai(monzen)).toEqual({ "Mikatagun", 80, 80 })
+			expect(jotai(monzen)).toEqual({ "Mikatagun", 60, 60 })
 			-- 本陣はどちらの軍が取っても 120/120
 			local fuma = Kyoten.new("FumaHonjin", true, "Tekigun", nil, stageId)
 			expect(Kyoten.damage(fuma, 119)).toBe(false)
@@ -231,14 +238,17 @@ test(
 			expect(Kyoten.setTaikyu(gakeshita, 999)).toBe(false)
 			expect(gakeshita.taikyu).toBe(80)
 			expect(Kyoten.setTaikyu(gakeshita, 0)).toBe(true)
-			expect(jotai(gakeshita)).toEqual({ "Mikatagun", 80, 80 })
+			expect(jotai(gakeshita)).toEqual({ "Mikatagun", 60, 60 })
+			expect(Kyoten.setTaikyu(gakeshita, 999)).toBe(false)
+			expect(gakeshita.taikyu).toBe(60)
 		end
 		-- 試験用ステージも同じ
 		local chuo = Kyoten.new("Chuo", false, "Tekigun", nil, "Test")
 		expect(Kyoten.damage(chuo, 80)).toBe(true)
-		expect(jotai(chuo)).toEqual({ "Mikatagun", 80, 80 })
+		expect(jotai(chuo)).toEqual({ "Mikatagun", 60, 60 })
 		local nishi = Kyoten.new("Nishi", false, "Mikatagun", nil, "Test")
-		expect(Kyoten.damage(nishi, 80)).toBe(true)
+		expect(jotai(nishi)).toEqual({ "Mikatagun", 60, 60 })
+		expect(Kyoten.damage(nishi, 60)).toBe(true)
 		expect(jotai(nishi)).toEqual({ "Tekigun", 80, 80 })
 		local tekiHonjin = Kyoten.new("TekiHonjin", true, "Tekigun", nil, "Test")
 		expect(Kyoten.damage(tekiHonjin, 120)).toBe(true)
@@ -247,9 +257,12 @@ test(
 )
 
 test(
-	"Kyoten 節は両軍で同じ上限 80・120 と満耐久の制圧（SeiatsuRate 1）で、ステージと軍の上書き（StageTaikyu）は無い",
+	"Kyoten 節は敵軍 80・120、味方軍 60・120 の上限と満耐久の制圧（SeiatsuRate 1）で、ステージと軍の上書き（StageTaikyu）は無い",
 	function()
-		expect(Config.Kyoten.Taikyu).toEqual({ Kyoten = 80, Honjin = 120 })
+		expect(Config.Kyoten.Taikyu).toEqual({
+			Mikatagun = { Kyoten = 60, Honjin = 120 },
+			Tekigun = { Kyoten = 80, Honjin = 120 },
+		})
 		expect(Config.Kyoten.SeiatsuRate).toBe(1)
 		expect(next(Config.Kyoten.StageTaikyu)).toBe(nil)
 	end
@@ -443,7 +456,7 @@ test(
 )
 
 test(
-	"通常拠点 80・本陣 120 の空の拠点は一度に制圧し、制圧した直後は新しい所属の上限いっぱい（両軍）",
+	"敵軍の通常拠点 80・本陣 120 の空の拠点は一度に制圧し、制圧した直後は新しい所属の上限いっぱい（両軍。味方軍の通常拠点は 60）",
 	function()
 		local kyoten = Kyoten.new("Gakeshita", false, "Tekigun", nil, "Iga1")
 		local honjin = Kyoten.new("FumaHonjin", true, "Tekigun", nil, "Iga1")
@@ -452,7 +465,7 @@ test(
 		local jokyo: Kyoten.MujinJokyo = { kogeki = 1, shubiHeisu = 0, mamori = 0, hojuFuno = "Koritsu" }
 		expect(Kyoten.damage(kyoten, Kyoten.mujinDamage(kyoten, jokyo))).toBe(true)
 		expect(Kyoten.damage(honjin, Kyoten.mujinDamage(honjin, jokyo))).toBe(true)
-		expect({ kyoten.gun, kyoten.taikyu }).toEqual({ "Mikatagun", 80 })
+		expect({ kyoten.gun, kyoten.taikyu }).toEqual({ "Mikatagun", 60 })
 		expect({ honjin.gun, honjin.taikyu }).toEqual({ "Mikatagun", 120 })
 		-- 取った側が空のまま敵軍に入られたら、敵軍が同じく一度に取り返し、敵軍の上限いっぱいから始まる
 		local yobihei: Kyoten.MujinJokyo = { kogeki = 1, shubiHeisu = 0, mamori = 0, hojuFuno = "Yobihei" }

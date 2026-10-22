@@ -18,7 +18,7 @@ local PARAMS: HojuTempo.Params = {
 }
 
 local KYOTEN_PARAMS: Kyoten.Params = {
-	Taikyu = { Kyoten = 30, Honjin = 50 },
+	Taikyu = { Mikatagun = { Kyoten = 30, Honjin = 50 }, Tekigun = { Kyoten = 30, Honjin = 50 } },
 	StageTaikyu = {},
 	SeiatsuRate = 0.5,
 	GeninGekiha = 1,

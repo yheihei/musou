@@ -5,7 +5,8 @@
 --
 -- - 耐久は 0 から上限までの数で持つ。時間とともに減らすときのために端数も持つ
 -- - 耐久の上限は今の所属の軍で決まる。出撃したステージと今の軍の上限が Kyoten 節の StageTaikyu（試験の上書き。今は無い）に
---   あればその値、無ければ Taikyu（両軍・全部のステージで同じ。#134 の PM判断 2026-10-22 15:36）
+--   あればその値、無ければ Taikyu の今の軍の上限（全部のステージで同じ。#134 の PM判断 2026-10-22 15:36。味方軍の通常拠点
+--   だけ 60 で、敵軍の通常拠点 80・両軍の本陣 120 は同じ。#134 の PM判断 2026-10-22 18:41 ごろ）
 -- - 制圧したら所属を相手の軍に変え、耐久を制圧した軍の上限 × 制圧直後の割合（SeiatsuRate。今は 1 で上限いっぱい）にする。
 --   減らしきって余った分は持ち越さない
 -- - 画面と窓口に出す耐久は端数を切り上げる
@@ -44,13 +45,13 @@ export type Kyoten = {
 local Kyoten = {}
 
 -- 拠点の今の耐久の上限。今の所属の軍で決まる（#134）。出撃したステージ（stageId）と今の軍の上限が Kyoten 節の
--- StageTaikyu（試験の上書き。今は無い）にあればその値、無ければ Taikyu（両軍・全部のステージで同じ。#134 の PM判断
--- 2026-10-22 15:36）
+-- StageTaikyu（試験の上書き。今は無い）にあればその値、無ければ Taikyu の今の軍の上限（全部のステージで同じ。味方軍の
+-- 通常拠点だけ 60。#134 の PM判断 2026-10-22 15:36・18:41 ごろ）
 function Kyoten.maxTaikyu(kyoten: Kyoten, params: Params?): number
 	local p = params or Config.Kyoten
 	local stageId = kyoten.stageId
 	local stage = if stageId then p.StageTaikyu[stageId] else nil
-	local jogen = (if stage then stage[kyoten.gun] else nil) or p.Taikyu
+	local jogen = (if stage then stage[kyoten.gun] else nil) or p.Taikyu[kyoten.gun]
 	return if kyoten.honjin then jogen.Honjin else jogen.Kyoten
 end
 

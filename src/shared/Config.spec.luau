@@ -1279,8 +1279,14 @@ local SNAPSHOT = {
 	},
 	Kyoten = {
 		Taikyu = {
-			Kyoten = 80,
-			Honjin = 120,
+			Mikatagun = {
+				Kyoten = 60,
+				Honjin = 120,
+			},
+			Tekigun = {
+				Kyoten = 80,
+				Honjin = 120,
+			},
 		},
 		StageTaikyu = {},
 		SeiatsuRate = 1,
