@@ -189,7 +189,7 @@ test(
 )
 
 test(
-	"柵と岩壁の部品は、面を 15 から切り立たせて丸い頂を載せ、頂も板も NPC の歩く所と戻す所にかからない（#129 の 10/22 11:45）",
+	"柵と岩壁の部品は、面を Takasa から切り立たせて丸い頂を載せ、頂も板も NPC の歩く所と戻す所にかからない（#129 の 10/22 11:45）",
 	function()
 		local buhin = MichiShoheki.kabeBuhinOf(hani)
 		local settei = Config.MichiShoheki
@@ -197,13 +197,13 @@ test(
 		local higashi = 0
 		for _, item in buhin do
 			kinds[item.kind] = (kinds[item.kind] or 0) + 1
-			expect(item.men >= 15).toBe(true)
+			expect(item.men >= settei.Takasa).toBe(true)
 			expect(item.itadaki).toBe(settei.Atsusa)
 			expect(item.ue).toBe(item.men + settei.Atsusa / 2)
-			-- 伊賀の本陣の東の柵（区画の x 59、ワールドの x 3059。10/22 の Studio の Saku1〜5）は面 15・上の端 17
+			-- 伊賀の本陣の東の柵（区画の x 59、ワールドの x 3059。10/22 の Studio の Saku1〜5）は面 17・上の端 19
 			if item.kind == "Saku" and math.abs(item.x - 59) < 1e-6 and item.z > 450 and item.z < 570 then
-				expect(item.men).toBe(15)
-				expect(item.ue).toBe(17)
+				expect(item.men).toBe(17)
+				expect(item.ue).toBe(19)
 				higashi += 1
 			end
 			-- 板と頂の下のどこも、個体を出す位置・歩く先（縁から KotaiFuchi 内側）と、プレイヤーを戻す所（縁から FukkiFuchi
@@ -225,8 +225,8 @@ test(
 		expect(kinds.Saku).toBe(110)
 		expect((kinds.Iwakabe or 0) > 0).toBe(true)
 		expect(higashi).toBe(5)
-		-- 落石地点の狭めの岩（上は平ら）は、高さ 5 の台の上から跳んだ足（およそ 14）より高い
-		expect(MichiShoheki.sebameTakasaOf()).toBe(18)
+		-- 落石地点の狭めの岩（上は平ら）は、高さ 5 の台の上から跳んだ体の中心（一番上で 17 前後）より高い
+		expect(MichiShoheki.sebameTakasaOf()).toBe(20)
 	end
 )
 

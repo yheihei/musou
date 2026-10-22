@@ -198,7 +198,7 @@ test(
 )
 
 -- 部品の高さを決める値（Config.luau の既定と同じ値）
-local BUHIN_SETTEI: MichiShoheki.BuhinSettei = { Takasa = 15, Atsusa = 4, KabeNagasa = 24 }
+local BUHIN_SETTEI: MichiShoheki.BuhinSettei = { Takasa = 17, Atsusa = 4, KabeNagasa = 24 }
 
 test(
 	"壁の部品は、面を Takasa から切り立たせた上に厚みと同じ太さの丸い頂を載せ、上に平らな足場を残さず、範囲へ出ない",
@@ -213,9 +213,9 @@ test(
 			kinds[item.kind] = (kinds[item.kind] or 0) + 1
 			-- 柵は Takasa、岩壁は Takasa に 0・0.75・1.5・2.25 を足した面
 			if item.kind == "Saku" then
-				expect(item.men).toBe(15)
+				expect(item.men).toBe(17)
 			else
-				local dan = (item.men - 15) / 0.75
+				local dan = (item.men - 17) / 0.75
 				expect(dan).toBeNear(math.round(dan), 1e-9)
 				expect(dan >= 0 and dan <= 3).toBe(true)
 				menList[item.men] = true
@@ -259,7 +259,7 @@ test(
 			expect(nagasa[id]).toBeNear(total, 1e-6)
 		end
 		-- 落石地点の狭めの岩は上が平らで、岩壁の一番高い面より高い
-		expect(MichiShoheki.sebameTakasaOf(BUHIN_SETTEI)).toBe(18)
+		expect(MichiShoheki.sebameTakasaOf(BUHIN_SETTEI)).toBe(20)
 	end
 )
 
