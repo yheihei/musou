@@ -4,6 +4,7 @@
 -- 8拠点・10のつながりと出撃・退避の地点を行き来でき、拠点の戦う広さを削らず、落石の岩で道を塞げ、
 -- 別の道の部隊が壁を挟んで交戦しないこと。Studio の歩きと戦いの確かめの代わりにはしない
 local Config = require("../../src/shared/Config")
+local Hoshin = require("../../src/shared/Hoshin")
 local MichiShoheki = require("../../src/shared/MichiShoheki")
 local Iga1Kari = require("./iga1_kari")
 local testkit = require("@testkit")
@@ -224,22 +225,23 @@ test(
 )
 
 -- 個体として出ていない上忍のデータの歩き（MichiShoheki.aruku。JoninService が部隊を進める間隔ごとに呼ぶ）を、
--- 1回に kyori ずつ max 回まで繰り返す。各区間がまっすぐ範囲の中だけを通ったか・着いたか・最後の位置・歩いた道のりを返す
+-- 1回に kyori ずつ max 回まで繰り返す。各区間がまっすぐ範囲の中だけを通ったか（kisei の落石の岩の線も越えなかったか）・
+-- 着いたか・最後の位置・歩いた道のりを返す
 local function arukiTsuzukeru(
 	from: MichiShoheki.Point,
 	to: MichiShoheki.Point,
 	kyori: number,
 	tomari: number,
 	max: number,
-	fusagi: { MichiShoheki.Shikaku }?
+	kisei: MichiShoheki.Kisei?
 ): (boolean, boolean, MichiShoheki.Point, number)
 	local x, z = from.x, from.z
 	local clear = true
 	local michinori = 0
 	for _ = 1, max do
 		local nx, nz, arrived =
-			MichiShoheki.aruku(hani, x, z, to.x, to.z, kyori, tomari, Config.MichiShoheki.KotaiFuchi, fusagi)
-		if not MichiShoheki.segmentClear(hani, x, z, nx, nz, 0) then
+			MichiShoheki.aruku(hani, x, z, to.x, to.z, kyori, tomari, Config.MichiShoheki.KotaiFuchi, kisei)
+		if not MichiShoheki.segmentClear(hani, x, z, nx, nz, 0) or MichiShoheki.iwaKoeru(hani, x, z, nx, nz, kisei) then
 			clear = false
 		end
 		michinori += math.sqrt((nx - x) ^ 2 + (nz - z) ^ 2)
@@ -321,40 +323,6 @@ test(
 	end
 )
 
-test(
-	"落石の岩（R5）で風魔を塞いだ川上と風魔の本陣の間の道は、風魔の上忍の歩きが岩の手前で止まってすり抜けない",
-	function()
-		local kawakami, honjin = centerOf("Kawakami"), centerOf("FumaHonjin")
-		-- RakusekiService の岩の並び（区間の向きに直角に、左右の岩の外の端まで 16、真ん中の岩の太さ 14）
-		local dx, dz = honjin.x - kawakami.x, honjin.z - kawakami.z
-		local length = math.sqrt(dx * dx + dz * dz)
-		local r5 = { x = 170, z = -450 }
-		local fusagi: { MichiShoheki.Shikaku } = {
-			{
-				id = "Fusagi:R5",
-				kind = "Fusagi",
-				x = r5.x,
-				z = r5.z,
-				ux = -dz / length,
-				uz = dx / length,
-				hu = ROCK_SIDE_OFFSET + ROCK_SIDE_DIAMETER / 2,
-				hv = 7,
-				ref = "R5",
-			},
-		}
-		local clear, arrived, last = arukiTsuzukeru(kawakami, honjin, IPPO, 0, 400, fusagi)
-		expect(clear).toBe(true)
-		expect(arrived).toBe(false)
-		-- 岩の並びの手前（川上の側）にいる
-		local along = ((last.x - r5.x) * dx + (last.z - r5.z) * dz) / length
-		expect(along < -7).toBe(true)
-		expect(along > -20).toBe(true)
-		-- 岩が無ければ通る
-		local _, through = arukiTsuzukeru(kawakami, honjin, IPPO, 0, 400)
-		expect(through).toBe(true)
-	end
-)
-
 -- 落石の岩の並び（RakusekiService の fusagiOf）。区間の両端の拠点を結ぶ向きに直角に、左右の岩の外の端まで 16、真ん中の岩の太さ 14
 local function fusagiOf(item: any): MichiShoheki.Shikaku
 	local a, b = centerOf(item.a), centerOf(item.b)
@@ -383,23 +351,27 @@ local function rakusekiOf(id: string): any
 end
 
 -- 個体の歩き（JoninKotaiService・GeninKotaiService・EnemyService が次の点へ歩かせる）を、次の点へ ippo ずつ近づく形で
--- max 回まで繰り返す。どの一歩もまっすぐ範囲の中だけを通り狭めの岩にかからなかったか・着いたか・最後の位置を返す
+-- max 回まで繰り返す。どの一歩もまっすぐ範囲の中だけを通り狭めの岩にかからなかったか（kisei の落石の岩の並びにも
+-- かからなかったか）・着いたか・最後の位置を返す
 local function kotaiTsuzukeru(
 	from: MichiShoheki.Point,
 	to: MichiShoheki.Point,
 	ippo: number,
-	max: number
+	max: number,
+	kisei: MichiShoheki.Kisei?
 ): (boolean, boolean, MichiShoheki.Point)
 	local fuchi = Config.MichiShoheki.KotaiFuchi
 	local x, z = from.x, from.z
 	for _ = 1, max do
-		local nx, nz = MichiShoheki.nextPoint(hani, x, z, to.x, to.z, fuchi)
+		local nx, nz = MichiShoheki.nextPoint(hani, x, z, to.x, to.z, fuchi, kisei)
 		local d = math.sqrt((nx - x) ^ 2 + (nz - z) ^ 2)
 		local mx, mz = nx, nz
 		if d > ippo then
 			mx, mz = x + (nx - x) / d * ippo, z + (nz - z) / d * ippo
 		end
-		if not MichiShoheki.segmentClear(hani, x, z, mx, mz, 0) then
+		if
+			not MichiShoheki.segmentClear(hani, x, z, mx, mz, 0) or MichiShoheki.iwaKakaru(hani, x, z, mx, mz, kisei)
+		then
 			return false, false, { x = x, z = z }
 		end
 		x, z = mx, mz
@@ -426,24 +398,6 @@ test(
 		local fuchi = Config.MichiShoheki.KotaiFuchi
 		local nx, nz = MichiShoheki.nextPoint(hani, -23.4, -412.8, butai.x, butai.z, fuchi)
 		expect(MichiShoheki.segmentClear(hani, -23.4, -412.8, nx, nz, 0)).toBe(true)
-	end
-)
-
-test(
-	"落石の岩（R3）で風魔を塞ぐと、R3 と風魔の本陣の間の上忍の歩きは岩の並びの手前で止まり、岩が消えたら峠のふもとへ着く",
-	function()
-		local from, butai = { x = -15, z = -470 }, { x = 33.7, z = -173 }
-		local r3 = rakusekiOf("R3")
-		local tomari = Config.Jittaikaken.HomeRadius
-		local clear, arrived, last = arukiTsuzukeru(from, butai, IPPO, tomari, 400, { fusagiOf(r3) })
-		expect(clear).toBe(true)
-		expect(arrived).toBe(false)
-		-- 岩の並び（東西、z -407〜-393）の北（風魔の本陣の側）の手前にいる
-		expect(last.z < r3.z - 7).toBe(true)
-		expect(last.z > r3.z - 20).toBe(true)
-		local clear2, through = arukiTsuzukeru(last, butai, IPPO, tomari, 400)
-		expect(clear2).toBe(true)
-		expect(through).toBe(true)
 	end
 )
 
@@ -496,5 +450,312 @@ test(
 			end
 		end
 		expect(count > 200).toBe(true)
+	end
+)
+
+-- 部隊から離れた上忍の帰還（#129 の PM判断 2026-10-22 09:45「永続落石を『消えるまで待つ』帰還にしない」）。
+-- 風魔を止める R3 の岩（試合の終わりまで残る）の、風魔の本陣の側に置いた敵将2（10/22 の Studio と同じ (2985, -470)）が、
+-- 峠のふもとの部隊 Teki2 へ戻る場合で確かめる
+
+-- 方針の判断に渡す伊賀1の仮版の拠点とつながり（HoshinService の kyotenInputs・tsunagariInputs と同じ形。道のりは経由点を
+-- たどった長さ）。gunOf で拠点の軍を書き換え、blocked で塞いだつながり（Haichi.pairKey と同じ「A-B」）を渡す
+local function hoshinOf(
+	gunOf: { [string]: string }?,
+	blocked: { [string]: { [string]: boolean } }?
+): ({ Hoshin.Kyoten }, { Hoshin.Tsunagari })
+	local kyotenList: { Hoshin.Kyoten } = {}
+	for _, item in Iga1Kari.HAICHI.kyoten do
+		local gun = if gunOf and gunOf[item.id] then gunOf[item.id] else item.gun
+		table.insert(kyotenList, {
+			id = item.id,
+			gun = gun :: any,
+			x = item.x,
+			z = item.z,
+			taikyuRate = 1,
+			kogeki = false,
+			honjin = item.honjin,
+		})
+	end
+	local tsunagariList: { Hoshin.Tsunagari } = {}
+	for _, item in Iga1Kari.HAICHI.tsunagari do
+		local points = michisujiOf(item)
+		local length = 0
+		for k = 1, #points - 1 do
+			length += math.sqrt((points[k + 1].x - points[k].x) ^ 2 + (points[k + 1].z - points[k].z) ^ 2)
+		end
+		local key = if item.a < item.b then `{item.a}-{item.b}` else `{item.b}-{item.a}`
+		table.insert(tsunagariList, {
+			kyotenA = item.a,
+			kyotenB = item.b,
+			length = length,
+			blocked = if blocked then blocked[key] :: any else nil,
+			keiyuten = item.keiyuten,
+		})
+	end
+	return kyotenList, tsunagariList
+end
+
+-- 軍 gun の上忍が中を通り抜けない拠点（HoshinService が MichiShohekiService.setTooranaiProvider で渡すものと同じ。自分の軍でない拠点）
+local function tooranaiOf(kyotenList: { Hoshin.Kyoten }, gun: string): { [string]: boolean }
+	local result: { [string]: boolean } = {}
+	for _, item in kyotenList do
+		if item.gun ~= gun then
+			result[item.id] = true
+		end
+	end
+	return result
+end
+
+local R3_TEKI = { ["FumaHonjin-Fumoto"] = { Tekigun = true } }
+local TOMARI = Config.Jittaikaken.HomeRadius
+local FUCHI = Config.MichiShoheki.KotaiFuchi
+-- 敵将2 を置いた所（ワールドの (2985, -470)）と、部隊 Teki2 の位置（ワールドの (3033.7, -173)。峠のふもとの中）
+local KEIKEN = { x = -15, z = -470 }
+local TEKI2 = { x = 33.7, z = -173 }
+
+local function kyori(a: MichiShoheki.Point, b: MichiShoheki.Point): number
+	return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+end
+
+test(
+	"迂回できない例: R3 の岩で風魔の本陣の側に切られた敵将2 は、峠のふもとの部隊へ行けず（迂回路は伊賀の拠点の中を通る）、"
+		.. "データの歩きも個体の次の点も岩へ向かわずにとどまる。岩のこちら側から測った合流先の判断で、風魔の本陣を通って"
+		.. "崖下か川上へ歩いて着き、その間ずっと部隊へは行けないままで行き先が替わらない",
+	function()
+		local kyotenList, tsunagariList = hoshinOf(nil, R3_TEKI)
+		local r3 = fusagiOf(rakusekiOf("R3"))
+		local kisei: MichiShoheki.Kisei = { fusagi = { r3 }, tooranai = tooranaiOf(kyotenList, "Tekigun") }
+		-- 岩が無ければ R3 の通り道を抜けて行ける
+		expect(MichiShoheki.tsujiru(hani, KEIKEN.x, KEIKEN.z, TEKI2.x, TEKI2.z, FUCHI, nil)).toBe(true)
+		-- 置いた所と、10/22 の Studio で岩の並びの手前に止まった所 (2974, -408) から、部隊へは行けない
+		for _, from in { KEIKEN, { x = -26, z = -408.5 } } do
+			expect(MichiShoheki.tsujiru(hani, from.x, from.z, TEKI2.x, TEKI2.z, FUCHI, kisei)).toBe(false)
+			local x, z, arrived = MichiShoheki.aruku(hani, from.x, from.z, TEKI2.x, TEKI2.z, IPPO, TOMARI, FUCHI, kisei)
+			expect({ x, z, arrived }).toEqual({ from.x, from.z, false })
+			expect({ MichiShoheki.nextPoint(hani, from.x, from.z, TEKI2.x, TEKI2.z, FUCHI, kisei) }).toEqual({
+				from.x,
+				from.z,
+			})
+			-- 岩を越えずに向かえる拠点は、岩のこちら側の風魔の本陣だけ
+			local hashi = MichiShoheki.hashiOf(hani, from.x, from.z, FUCHI, kisei) :: { [string]: number }
+			local ids = {}
+			for id in hashi do
+				table.insert(ids, id)
+			end
+			expect(ids).toEqual({ "FumaHonjin" })
+		end
+		-- 合流先の判断（HoshinService の joninInputOf と同じ形。まだどこにも着いていない）
+		local hashi = MichiShoheki.hashiOf(hani, KEIKEN.x, KEIKEN.z, FUCHI, kisei)
+		local jonin: Hoshin.Jonin = {
+			id = "ShikenJonin2",
+			gun = "Tekigun",
+			position = KEIKEN,
+			kyoten = nil,
+			mokutekiKyoten = nil,
+			atKyoten = false,
+			hashi = hashi,
+		}
+		local decision = Hoshin.decideJonin(jonin, kyotenList, tsunagariList, {})
+		local target = decision.kyoten :: string
+		expect(decision.kind).toBe("Kyoten")
+		expect(target == "Gakeshita" or target == "Kawakami").toBe(true)
+		expect(decision.next).toBe("FumaHonjin")
+		-- hashi を渡さなければ、今までどおり岩の向こうの峠のふもとから測って選ぶ（峠のふもとは本陣へつながらないので待つ）
+		local mukashi = table.clone(jonin)
+		mukashi.hashi = nil
+		mukashi.kyoten = "Fumoto"
+		expect(Hoshin.decideJonin(mukashi, kyotenList, tsunagariList, {}).kind).toBe("Stay")
+		-- HoshinService が道の次の拠点ずつ歩かせる（拠点の外からは次の拠点の中心へ、拠点の中からはつながりの経由点をたどる）
+		local here = { x = KEIKEN.x, z = KEIKEN.z }
+		local previous: Hoshin.JoninDecision? = decision
+		local kyoten: string? = nil
+		local hops = {}
+		for _ = 1, 4 do
+			local input: Hoshin.Jonin = {
+				id = "ShikenJonin2",
+				gun = "Tekigun",
+				position = here,
+				kyoten = kyoten,
+				mokutekiKyoten = nil,
+				atKyoten = kyoten ~= nil,
+				previous = previous,
+				hashi = MichiShoheki.hashiOf(hani, here.x, here.z, FUCHI, kisei),
+			}
+			local d = Hoshin.decideJonin(input, kyotenList, tsunagariList, {})
+			-- 状態が変わらない間は、行き先が替わらない（同じ拠点の間を行き来しない）
+			expect(d.kyoten).toBe(target)
+			previous = d
+			local hop = d.next
+			if not hop then
+				break
+			end
+			table.insert(hops, hop)
+			local points: { MichiShoheki.Point } = {}
+			if kyoten then
+				for _, item in Iga1Kari.HAICHI.tsunagari do
+					if item.a == kyoten and item.b == hop then
+						for _, point in item.keiyuten do
+							table.insert(points, point)
+						end
+					elseif item.a == hop and item.b == kyoten then
+						for index = #item.keiyuten, 1, -1 do
+							table.insert(points, item.keiyuten[index])
+						end
+					end
+				end
+			end
+			table.insert(points, centerOf(hop))
+			for _, point in points do
+				local clear, arrived, last = arukiTsuzukeru(here, point, IPPO, 0, 200, kisei)
+				expect(clear).toBe(true)
+				expect(arrived).toBe(true)
+				here = last
+				-- 歩いている間も、部隊へは行けないまま（行き先を往復しない）
+				expect(MichiShoheki.tsujiru(hani, here.x, here.z, TEKI2.x, TEKI2.z, FUCHI, kisei)).toBe(false)
+			end
+			kyoten = hop
+		end
+		expect(hops).toEqual({ "FumaHonjin", target })
+		expect(kyori(here, centerOf(target)) < 0.02).toBe(true)
+		-- 岩が消えたら（状態が変わったら）、着いた拠点から部隊へ行けて、峠のふもとへ着く
+		expect(MichiShoheki.tsujiru(hani, here.x, here.z, TEKI2.x, TEKI2.z, FUCHI, nil)).toBe(true)
+		local clear, arrived, last = arukiTsuzukeru(here, TEKI2, IPPO, TOMARI, 400, nil)
+		expect(clear).toBe(true)
+		expect(arrived).toBe(true)
+		expect(kyori(last, TEKI2) <= TOMARI + 0.02).toBe(true)
+	end
+)
+
+test(
+	"迂回できる例: 川辺が風魔の拠点なら、R3 の岩で切られた敵将2 は風魔の本陣・川上・川辺を回る迂回路で同じ部隊へ戻る。"
+		.. "データの歩きも個体の歩きも、途中で入れ替わっても、岩の線を越えずに着く",
+	function()
+		local kyotenList = hoshinOf({ Kawabe = "Tekigun" }, R3_TEKI)
+		local r3 = fusagiOf(rakusekiOf("R3"))
+		local kisei: MichiShoheki.Kisei = { fusagi = { r3 }, tooranai = tooranaiOf(kyotenList, "Tekigun") }
+		expect(kisei.tooranai).toEqual({ IgaHonjin = true, Monzen = true, Chikurin = true })
+		expect(MichiShoheki.tsujiru(hani, KEIKEN.x, KEIKEN.z, TEKI2.x, TEKI2.z, FUCHI, kisei)).toBe(true)
+		-- データの歩き（個体として出ていない上忍）
+		local clear, arrived, last, michinori = arukiTsuzukeru(KEIKEN, TEKI2, IPPO, TOMARI, 400, kisei)
+		expect(clear).toBe(true)
+		expect(arrived).toBe(true)
+		expect(kyori(last, TEKI2) <= TOMARI + 0.02).toBe(true)
+		-- R3 の通り道を抜ける道（岩が無ければ約 22 秒、300 ほど）より、ずっと長く回った（風魔の本陣・川上・川辺・峠のふもと）
+		expect(michinori > 900).toBe(true)
+		-- 個体の歩き
+		local kotaiClear, kotaiArrived, kotaiLast = kotaiTsuzukeru(KEIKEN, TEKI2, 4, 600, kisei)
+		expect(kotaiClear).toBe(true)
+		expect(kotaiArrived).toBe(true)
+		expect(kotaiLast).toEqual(TEKI2)
+		-- 遠く（データ）から近く（個体）へ、近くから遠くへ途中で入れ替わっても、同じ決まりで着く
+		local _, _, naka = arukiTsuzukeru(KEIKEN, TEKI2, IPPO, TOMARI, 40, kisei)
+		local c1, a1 = kotaiTsuzukeru(naka, TEKI2, 4, 600, kisei)
+		expect(c1 and a1).toBe(true)
+		local _, _, naka2 = kotaiTsuzukeru(KEIKEN, TEKI2, 4, 120, kisei)
+		local c2, a2 = arukiTsuzukeru(naka2, TEKI2, IPPO, TOMARI, 400, kisei)
+		expect(c2 and a2).toBe(true)
+		-- 迂回の途中でも、部隊へ行ける判断は替わらない
+		for _, point in { naka, naka2 } do
+			expect(MichiShoheki.tsujiru(hani, point.x, point.z, TEKI2.x, TEKI2.z, FUCHI, kisei)).toBe(true)
+		end
+	end
+)
+
+test(
+	"R5 の岩で風魔を塞ぐと、川上から風魔の本陣へ、伊賀の拠点を通り抜けない上忍の歩きは迂回路が無くとどまって岩をすり抜けず、"
+		.. "川辺が風魔の拠点なら川辺・峠のふもと・九十九折りの道を回って着く",
+	function()
+		local kawakami, honjin = centerOf("Kawakami"), centerOf("FumaHonjin")
+		local r5 = fusagiOf(rakusekiOf("R5"))
+		local kyotenList = hoshinOf()
+		local tozasu: MichiShoheki.Kisei = { fusagi = { r5 }, tooranai = tooranaiOf(kyotenList, "Tekigun") }
+		expect(MichiShoheki.tsujiru(hani, kawakami.x, kawakami.z, honjin.x, honjin.z, FUCHI, tozasu)).toBe(false)
+		local clear, arrived, last = arukiTsuzukeru(kawakami, honjin, IPPO, 0, 50, tozasu)
+		expect(clear).toBe(true)
+		expect(arrived).toBe(false)
+		expect(last).toEqual(kawakami)
+		local kawabeTeki = hoshinOf({ Kawabe = "Tekigun" })
+		local ukai: MichiShoheki.Kisei = { fusagi = { r5 }, tooranai = tooranaiOf(kawabeTeki, "Tekigun") }
+		local clear2, arrived2, last2, michinori = arukiTsuzukeru(kawakami, honjin, IPPO, 0, 400, ukai)
+		expect(clear2).toBe(true)
+		expect(arrived2).toBe(true)
+		expect(kyori(last2, honjin) < 0.02).toBe(true)
+		expect(michinori > 1000).toBe(true)
+	end
+)
+
+test(
+	"R3 の岩で風魔を塞ぐと、九十九折りの道と R3 の曲がり角の近くのどこからでも、上忍の歩きと個体の歩きは岩のこちら側の端の"
+		.. "拠点へだけ行けて着き、向こう側の端へは岩へ向かわずにとどまる（近くと遠くで同じ。hashi もこちら側の端だけ）",
+	function()
+		local kyotenList = hoshinOf()
+		local r3 = rakusekiOf("R3")
+		local kisei: MichiShoheki.Kisei = { fusagi = { fusagiOf(r3) }, tooranai = tooranaiOf(kyotenList, "Tekigun") }
+		local fumoto, honjin = centerOf("Fumoto"), centerOf("FumaHonjin")
+		local tsuzura: any = nil
+		for _, item in Iga1Kari.HAICHI.tsunagari do
+			if item.a == "Fumoto" and item.b == "FumaHonjin" then
+				tsuzura = item
+			end
+		end
+		local samples: { MichiShoheki.Point } = {}
+		for dx = -30, 30, 10 do
+			for dz = -30, 30, 10 do
+				table.insert(samples, { x = r3.x + dx, z = r3.z + dz })
+			end
+		end
+		local points = michisujiOf(tsuzura)
+		for k = 1, #points - 1 do
+			local a, b = points[k], points[k + 1]
+			local length = kyori(a, b)
+			local ux, uz = (b.x - a.x) / length, (b.z - a.z) / length
+			for t = 0, length, 20 do
+				for _, offset in { -14, 0, 14 } do
+					table.insert(samples, { x = a.x + ux * t - uz * offset, z = a.z + uz * t + ux * offset })
+				end
+			end
+		end
+		local count = 0
+		for _, from in samples do
+			-- 範囲の中で、岩の体（縁から KotaiFuchi まで）の外の点
+			if not MichiShoheki.contains(hani, from.x, from.z, FUCHI) then
+				continue
+			end
+			local dx, dz = from.x - r3.x, from.z - r3.z
+			if math.abs(dz) < 7 + FUCHI and math.abs(dx) < 16 + FUCHI then
+				continue
+			end
+			count += 1
+			local ikeru = {
+				Fumoto = MichiShoheki.tsujiru(hani, from.x, from.z, fumoto.x, fumoto.z, FUCHI, kisei),
+				FumaHonjin = MichiShoheki.tsujiru(hani, from.x, from.z, honjin.x, honjin.z, FUCHI, kisei),
+			}
+			if ikeru.Fumoto == ikeru.FumaHonjin then
+				error(`({from.x}, {from.z}) から行ける端が1つでない`)
+			end
+			for id, to in { Fumoto = fumoto, FumaHonjin = honjin } do
+				local clear, arrived, last = arukiTsuzukeru(from, to, IPPO, 0, 200, kisei)
+				local kotaiClear, kotaiArrived, kotaiLast = kotaiTsuzukeru(from, to, 4, 400, kisei)
+				if not (clear and kotaiClear) then
+					error(`({from.x}, {from.z}) から {id} への歩きが岩か壁を越えた`)
+				end
+				if ikeru[id] then
+					if not (arrived and kotaiArrived) then
+						error(`({from.x}, {from.z}) から行ける {id} へ着かない`)
+					end
+				elseif arrived or kotaiArrived or kyori(last, from) > 0 or kyori(kotaiLast, from) > 0 then
+					error(`({from.x}, {from.z}) から行けない {id} へ向かって歩いた`)
+				end
+			end
+			local hashi = MichiShoheki.hashiOf(hani, from.x, from.z, FUCHI, kisei)
+			if hashi then
+				local kochira = if ikeru.Fumoto then "Fumoto" else "FumaHonjin"
+				local muko = if ikeru.Fumoto then "FumaHonjin" else "Fumoto"
+				if hashi[kochira] == nil or hashi[muko] ~= nil then
+					error(`({from.x}, {from.z}) の hashi が岩のこちら側の端でない`)
+				end
+			end
+		end
+		expect(count > 40).toBe(true)
 	end
 )

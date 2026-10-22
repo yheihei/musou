@@ -22,7 +22,11 @@
 --   clamp で範囲の中に寄せる（伏兵部隊も）。使っていない間は、どの関数も今までの動きを変えない値を返す
 -- - 個体として出ていない上忍のデータの位置は、JoninService が aruku で、個体と同じ次の点（nextPoint）をたどって歩かせる
 --   （挑発で誘い出される間・部隊へ戻る間・部隊を失って拠点へ歩く間。#129 の PM判断 2026-10-21 22:20）。軍を止める落石の岩の
---   並び（RakusekiService が setFusagiProvider で渡す）の手前で止まり、個体と同じく岩を越えない
+--   並び（RakusekiService が setFusagiProvider で渡す）は越えない
+-- - 上忍の帰還の歩き（aruku と、軍を渡した nextPoint）は、軍を止める落石の岩の並びを道筋から除いた迂回路をたどる。迂回路は
+--   方針の道のりと同じく自分の軍の拠点だけを通り抜ける（通り抜けない拠点は HoshinService が setTooranaiProvider で渡す）。
+--   迂回路も無ければ、岩へ向かわずにその場にとどまる。tsujiru で行けるか、hashi で岩を越えずに向かえる拠点（方針の判断の
+--   測り始め）を返す（#129 の PM判断 2026-10-22 09:45「永続落石を『消えるまで待つ』帰還にしない」）。岩が無ければ今までの歩き
 -- - 窓口の DumpMichiShoheki で、使っているか・設定・四角と壁の数・狭め・作るときの問題・近道・出撃メンバーの位置と範囲の中か・
 --   戻した数と最近の記録と、今の様子（データの位置が範囲の外の部隊、範囲の外にいる個体の数、部隊のデータの位置との間に壁を挟んで
 --   離れた下忍の個体）を返す。個体と部隊 ID の一覧は EnemyService が setKotaiLister で渡す
@@ -115,6 +119,8 @@ local kiroku: { Kiroku } = {}
 local kotaiLister: (() -> { KotaiItem })? = nil
 -- 軍を受け、その軍の個体を止める落石の岩の並び（越えられない四角）を返す関数（RakusekiService が渡す）
 local fusagiProvider: ((gun: Gun.Gun) -> { MichiShoheki.Shikaku })? = nil
+-- 軍を受け、その軍の上忍が中を通り抜けない拠点（相手の軍と無所属の拠点）の ID を返す関数（HoshinService が渡す）
+local tooranaiProvider: ((gun: Gun.Gun) -> { [string]: boolean })? = nil
 
 local function round(value: number): number
 	return math.round(value * 10) / 10
@@ -381,14 +387,87 @@ function MichiShohekiService.clamp(x: number, z: number, fuchi: number?): (numbe
 	return MichiShoheki.clamp(placed.hani, x, z, fuchi or Config.MichiShoheki.KotaiFuchi)
 end
 
+-- 軍 gun の上忍の帰還の歩きの決まり（自分の軍を止める落石の岩の並びと、中を通り抜けない拠点。#129 の PM判断
+-- 2026-10-22 09:45）。軍を渡さないか、その軍を止める岩が無ければ nil（今までの歩き）
+local function kiseiOf(gun: Gun.Gun?): MichiShoheki.Kisei?
+	local provider = fusagiProvider
+	if not gun or not provider then
+		return nil
+	end
+	local ok, fusagi = pcall(provider, gun)
+	if not ok then
+		warn(`MichiShohekiService: 落石の岩の並びを読めなかった: {fusagi}`)
+		return nil
+	end
+	if #fusagi == 0 then
+		return nil
+	end
+	local tooranai: { [string]: boolean }? = nil
+	local lister = tooranaiProvider
+	if lister then
+		local listed, result = pcall(lister, gun)
+		if listed then
+			tooranai = result
+		else
+			warn(`MichiShohekiService: 通り抜けない拠点を読めなかった: {result}`)
+		end
+	end
+	return { fusagi = fusagi, tooranai = tooranai }
+end
+
 -- 個体が (fromX, fromZ) から (toX, toZ) へ向かうときに次に歩く点（縁から KotaiFuchi 内側で、壁を回り込む）。
+-- 軍 gun を渡すと、上忍の帰還の歩きの決まり（自分の軍を止める落石の岩の並びを除いた迂回路。迂回路が無ければ今の位置）にする。
 -- 障壁を置いていなければ行き先そのまま
-function MichiShohekiService.nextPoint(fromX: number, fromZ: number, toX: number, toZ: number): (number, number)
+function MichiShohekiService.nextPoint(
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number,
+	gun: Gun.Gun?
+): (number, number)
 	local placed = current
 	if not placed then
 		return toX, toZ
 	end
-	return MichiShoheki.nextPoint(placed.hani, fromX, fromZ, toX, toZ, Config.MichiShoheki.KotaiFuchi)
+	return MichiShoheki.nextPoint(placed.hani, fromX, fromZ, toX, toZ, Config.MichiShoheki.KotaiFuchi, kiseiOf(gun))
+end
+
+-- 軍 gun の上忍が (fromX, fromZ) から (toX, toZ) へ、帰還の歩き（nextPoint・aruku と同じ決まり）で行けるか。
+-- 自分の軍を止める落石の岩が無いか、障壁を置いていなければ true
+function MichiShohekiService.tsujiru(fromX: number, fromZ: number, toX: number, toZ: number, gun: Gun.Gun): boolean
+	local placed = current
+	if not placed then
+		return true
+	end
+	return MichiShoheki.tsujiru(placed.hani, fromX, fromZ, toX, toZ, Config.MichiShoheki.KotaiFuchi, kiseiOf(gun))
+end
+
+-- 軍 gun の上忍が (x, z) から、自分の軍を止める落石の岩を越えず、ほかの拠点を通らずに向かえる拠点と道のり（方針の判断の
+-- 測り始め。Hoshin の上忍の hashi）。障壁を置いていないか、岩が無いか、拠点の中なら nil
+function MichiShohekiService.hashi(x: number, z: number, gun: Gun.Gun): { [string]: number }?
+	local placed = current
+	if not placed then
+		return nil
+	end
+	return MichiShoheki.hashiOf(placed.hani, x, z, Config.MichiShoheki.KotaiFuchi, kiseiOf(gun))
+end
+
+-- 2点を結ぶ線が、軍 gun の個体を止める落石の岩の並びにかかるか。障壁を置いていないか、岩が無ければ false
+function MichiShohekiService.iwaKakaru(ax: number, az: number, bx: number, bz: number, gun: Gun.Gun): boolean
+	local placed = current
+	if not placed then
+		return false
+	end
+	return MichiShoheki.iwaKakaru(placed.hani, ax, az, bx, bz, kiseiOf(gun))
+end
+
+-- 2点を結ぶ線が、軍 gun の個体を止める落石の岩の並ぶ線を越えるか（岩をすり抜けたかの記録）。障壁を置いていないか、岩が無ければ false
+function MichiShohekiService.iwaKoeru(ax: number, az: number, bx: number, bz: number, gun: Gun.Gun): boolean
+	local placed = current
+	if not placed then
+		return false
+	end
+	return MichiShoheki.iwaKoeru(placed.hani, ax, az, bx, bz, kiseiOf(gun))
 end
 
 -- 2点の間に壁が無いか（線分が範囲の中だけを通り、狭めの岩にかからないか）。個体が壁の向こうの相手を狙わないのに使う。
@@ -429,8 +508,8 @@ end
 
 -- 個体として出ていない上忍のデータの位置を、(fromX, fromZ) から (toX, toZ) へ kyori だけ歩かせる（MichiShoheki.aruku）。
 -- 障壁を置いている間は、個体と同じ次の点（縁から KotaiFuchi 内側）をたどって壁を回り込み、範囲の外を横切らず、
--- 軍 gun の個体を止める落石の岩の並びの手前で止まる。置いていなければまっすぐ歩く。行き先から tomari の距離で着いたとする。
--- 歩いた後の位置・着いたか・余った距離を返す
+-- 軍 gun の個体を止める落石の岩の並びを除いた迂回路をたどる（迂回路が無ければその場にとどまり、岩の並びの手前で止まる）。
+-- 置いていなければまっすぐ歩く。行き先から tomari の距離で着いたとする。歩いた後の位置・着いたか・余った距離を返す
 function MichiShohekiService.aruku(
 	fromX: number,
 	fromZ: number,
@@ -444,16 +523,6 @@ function MichiShohekiService.aruku(
 	if not placed then
 		return MichiShoheki.aruku(nil, fromX, fromZ, toX, toZ, kyori, tomari)
 	end
-	local fusagi: { MichiShoheki.Shikaku }? = nil
-	local provider = fusagiProvider
-	if gun and provider then
-		local ok, result = pcall(provider, gun)
-		if ok then
-			fusagi = result
-		else
-			warn(`MichiShohekiService: 落石の岩の並びを読めなかった: {result}`)
-		end
-	end
 	return MichiShoheki.aruku(
 		placed.hani,
 		fromX,
@@ -463,7 +532,7 @@ function MichiShohekiService.aruku(
 		kyori,
 		tomari,
 		Config.MichiShoheki.KotaiFuchi,
-		fusagi
+		kiseiOf(gun)
 	)
 end
 
@@ -476,6 +545,12 @@ end
 -- 個体として出ていない上忍の歩き（aruku）が、岩を越えないのに使う
 function MichiShohekiService.setFusagiProvider(provider: ((gun: Gun.Gun) -> { MichiShoheki.Shikaku })?)
 	fusagiProvider = provider
+end
+
+-- 軍を受け、その軍の上忍が中を通り抜けない拠点（相手の軍と無所属の拠点）の ID を返す関数を登録する（HoshinService が渡す）。
+-- 岩の並びを除いた迂回路が、方針の道のりと同じく相手の拠点を通り抜けないのに使う
+function MichiShohekiService.setTooranaiProvider(provider: ((gun: Gun.Gun) -> { [string]: boolean })?)
+	tooranaiProvider = provider
 end
 
 -- 範囲の外から中へ戻した個体と人を数え、出力に出す

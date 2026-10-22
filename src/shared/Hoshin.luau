@@ -59,6 +59,8 @@
 --   （Gouryu）、着いたらそこで防備する（Bobi。着いた後に危険になってもとどまる）。無ければ安全な本陣、それも無ければ
 --   理由を付けてその場で待つ（たどれる拠点がすべて危険なら Kiken、たどれなければ KeiroNashi）。
 --   首領と、挑発などで目的地を差し替えられた上忍は判断しない
+--   今いる道が自分の軍を止める落石の岩で塞がれていれば、道の障壁（#129）の計算で求めた、岩を越えずに向かえる拠点（hashi）から
+--   測る（岩の向こうの最後に着いた拠点へ引き返すとみなして、岩の手前で待ち続けない。#129 の PM判断 2026-10-22 09:45）
 -- - 選んだ行き先は、使えなくなるまで変えない（previous。同じ拠点の間を行き来しない）
 -- - 向かえる合流先が無い（その場で待つ）ときの場面を、物理的に通れない道・相手の制圧・候補が全部危険に分け、候補ごとに
 --   外した理由を求める（keiroShindan。#181 の経路なしの記録。判断は decideJonin のまま。通れないつながり・相手の拠点・
@@ -185,6 +187,8 @@ export type Butai = {
 	prevKyoten: string?,
 	-- 前の判断（選んだ行き先を、使えなくなるまで変えない）
 	previous: Decision?,
+	-- 今の位置から、自分の軍を止める落石の岩を越えずに向かえる拠点と道のり（上忍の hashi。部隊には付けない）
+	hashi: { [string]: number }?,
 }
 
 -- 迎え撃つ候補の部隊（潜んでいる伏兵部隊は入れない）
@@ -217,6 +221,10 @@ export type Jonin = {
 	override: boolean?,
 	-- 前の判断
 	previous: JoninDecision?,
+	-- 道の障壁（#129）の上で、今の位置から自分の軍を止める落石の岩を越えず、ほかの拠点を通らずに向かえる拠点と、その中心までの
+	-- 道のり（MichiShoheki.hashiOf）。今いる道が自分の軍に塞がれているときだけ、これを測り始めにする（岩のどちら側にいるかで
+	-- 向かえる端を決める。#129 の PM判断 2026-10-22 09:45）。省くと今までどおり（塞がれた道では最後に着いた拠点へ引き返す）
+	hashi: { [string]: number }?,
 }
 
 -- 部隊を失った上忍の判断。Kyoten は拠点へ歩く（next は次に向かう拠点。着いていれば nil）、Stay はその場で待つ
@@ -541,6 +549,18 @@ local function sourcesOf(
 		return { [kyoten] = 0 }, kyoten, nil
 	end
 	local michi = nearestMichi(byId, tsunagariList, butai.position)
+	-- 今いる道が塞がれていて、岩のどちら側にいるか分かれば（上忍の hashi）、岩を越えずに向かえる拠点から測る（#129 の
+	-- PM判断 2026-10-22 09:45。最後に着いた拠点が岩の向こうでも、岩の手前で待ち続けない）
+	local hashi = butai.hashi
+	if hashi and michi and michi.tsunagari.blocked and michi.tsunagari.blocked[butai.gun] then
+		local sources: { [string]: number } = {}
+		for id, length in hashi do
+			if byId[id] then
+				sources[id] = length
+			end
+		end
+		return sources, nil, michi
+	end
 	local mokutekiKyoten = butai.mokutekiKyoten
 	if
 		kyoten
@@ -1214,6 +1234,7 @@ local function joninSekaiOf(
 		kyoten = jonin.kyoten,
 		mokutekiKyoten = jonin.mokutekiKyoten,
 		atKyoten = jonin.atKyoten,
+		hashi = jonin.hashi,
 	}
 	local reach = reachOf(walker, walkList, tsunagari)
 	local connected = Hoshin.honjinConnected(ownList, tsunagari, gun) or {}

@@ -28,6 +28,16 @@
 -- - route で、部隊のデータの道筋（経由点と目的地）を、範囲の中だけを通る道筋に直す
 -- - aruku で、個体として出ていない上忍のデータの位置を、個体と同じ nextPoint をたどって歩かせる（範囲の外を横切らず、
 --   落石の岩の並び（Fusagi）の手前で止まる。#129 の PM判断 2026-10-21 22:20）
+--
+-- 落石の岩を越えない歩き（Kisei。#129 の PM判断 2026-10-22 09:45「永続落石を『消えるまで待つ』帰還にしない」）
+-- - 上忍の帰還の歩き（nextPoint・aruku）に、自分の軍を止める落石の岩の並び（fusagi）と、中を通り抜けない拠点（tooranai。
+--   相手の軍と無所属の拠点。方針の道のりと同じく、入れるが先へは進まない）を渡すと、岩の並びを道筋から除いて回り道（迂回路）を
+--   探す。岩の並びは、岩の体（四角）と、岩の並ぶ線を同じ地点の狭めの岩の外の端まで延ばした線（岩の線）で切る。
+--   迂回路は、隣り合う四角の口を点にして、同じ四角の中の口どうしを岩にかからなければ結んだ図の、道のりの短い道。
+--   始まりと行き先のいる拠点は、通り抜けない拠点でも中を通ってよい（中にいる拠点からは出られ、行き先の拠点には入れる）
+-- - 迂回路も無ければ、nextPoint は今の位置を返す（岩へ向かって押し付けない。行き先は上忍の帰還先の選び直しで替える）。
+--   tsujiru で行き先へ行けるか、hashiOf で、岩を越えずほかの拠点を通らずに向かえる拠点（方針の判断の測り始め）を求める
+-- - 岩の並びを渡さないか空なら、今までの歩きのまま（今までと同じ値を返す）
 
 local Config = require("./Config")
 
@@ -119,7 +129,25 @@ export type TsukoHani = {
 	michinori: { { number } },
 	-- 作るときに見つけた問題（参照する拠点が無い・通れない拠点や地点がある、など）
 	mondai: { string },
+	-- 落石の岩の並びごとに作った岩の線と、迂回路を探す図（Kisei）の置き場。岩の並びが変われば別の鍵で作る
+	kyasshu: { [string]: any },
 }
+
+-- 上忍の帰還の歩きに加える決まり（#129 の PM判断 2026-10-22 09:45）。fusagi は自分の軍を止める落石の岩の並び、
+-- tooranai は中を通り抜けない拠点 ID（相手の軍と無所属の拠点。入れるが、その中を通って先へ進まない）
+export type Kisei = {
+	fusagi: { Shikaku },
+	tooranai: { [string]: boolean }?,
+}
+
+-- 岩の並び（体の四角 f）と、岩の並ぶ線を同じ地点の狭めの岩の外の端まで延ばした線（a → b）
+type Iwa = { f: Shikaku, ax: number, az: number, bx: number, bz: number }
+-- 迂回路を探す図の点（隣り合う四角の口）。kyoten は点を含む拠点の ID、kinshi は岩の体（縁から fuchi まで）の中か
+type Ten = { x: number, z: number, kyoten: { string }, kinshi: boolean }
+type Hen = { to: number, d: number }
+-- 迂回路を探す図。shikakuTen は四角の番号から引く、その四角の中の点の番号。hen は点から、同じ四角の中で岩にかからずに
+-- まっすぐ行ける点と道のり
+type Gurafu = { iwa: { Iwa }, ten: { Ten }, shikakuTen: { { number } }, hen: { { Hen } } }
 
 local MichiShoheki = {}
 
@@ -583,6 +611,7 @@ function MichiShoheki.build(nyuryoku: Nyuryoku, settei: Settei?): TsukoHani
 		tsugi = {},
 		michinori = {},
 		mondai = {},
+		kyasshu = {},
 	}
 	local centers: { [string]: Point } = {}
 	for _, kyoten in nyuryoku.kyoten do
@@ -1099,6 +1128,282 @@ local function kuchiNoNarabi(hani: TsukoHani, fx: number, fz: number, tx: number
 	return result
 end
 
+-- 落石の岩の並びの鍵（岩の並びの ID と位置。同じ並びなら同じ鍵）
+local function fusagiKey(fusagi: { Shikaku }): string
+	local parts = {}
+	for _, s in fusagi do
+		table.insert(parts, `{s.id}@{math.round(s.x * 100)},{math.round(s.z * 100)}`)
+	end
+	table.sort(parts)
+	return table.concat(parts, "|")
+end
+
+-- 岩の並びの体の四角と、岩の並ぶ線。線は、岩の並びの真ん中を通る並ぶ向きの線を、岩の並びの端と、同じ落石地点の狭めの岩の
+-- 外の端まで延ばしたもの（狭めの岩と落石の岩で、岩の並ぶ線の上の通れる幅を端から端まで塞ぐ）
+local function iwaOf(hani: TsukoHani, s: Shikaku): Iwa
+	local lo, hi = -s.hu, s.hu
+	for _, sebame in hani.sebame do
+		if sebame.ref == s.ref then
+			for _, corner in cornersOf(sebame) do
+				local u = localOf(s, corner.x, corner.z)
+				lo = math.min(lo, u)
+				hi = math.max(hi, u)
+			end
+		end
+	end
+	local ax, az = worldOf(s, lo, 0)
+	local bx, bz = worldOf(s, hi, 0)
+	return { f = s, ax = ax, az = az, bx = bx, bz = bz }
+end
+
+-- 岩の並びの一覧（岩の並びごとに1回だけ作る）
+local function iwaListOf(hani: TsukoHani, fusagi: { Shikaku }): { Iwa }
+	local key = `iwa:{fusagiKey(fusagi)}`
+	local cached = hani.kyasshu[key]
+	if cached then
+		return cached
+	end
+	local list: { Iwa } = {}
+	for _, s in fusagi do
+		table.insert(list, iwaOf(hani, s))
+	end
+	hani.kyasshu[key] = list
+	return list
+end
+
+-- 線分 a → b が岩の線を越えるか。終わりが線の上なら越える。始まりが線の上なら、離れる向きへは越えない
+local function senKoeru(ax: number, az: number, bx: number, bz: number, w: Iwa): boolean
+	local ex, ez = w.bx - w.ax, w.bz - w.az
+	local length = math.sqrt(ex * ex + ez * ez)
+	if length < EPS then
+		return false
+	end
+	local sa = (ex * (az - w.az) - ez * (ax - w.ax)) / length
+	local sb = (ex * (bz - w.az) - ez * (bx - w.ax)) / length
+	local function onLine(px: number, pz: number): boolean
+		local along = ((px - w.ax) * ex + (pz - w.az) * ez) / length
+		return along >= -EPS and along <= length + EPS
+	end
+	if math.abs(sb) <= EPS then
+		return onLine(bx, bz)
+	end
+	if math.abs(sa) <= EPS or (sa > 0) == (sb > 0) then
+		return false
+	end
+	local t = sa / (sa - sb)
+	return onLine(ax + (bx - ax) * t, az + (bz - az) * t)
+end
+
+-- 線分 a → b が岩の並びにかかるか（岩の線を越えるか、岩の体の中を通る）。始まりか終わりが岩の体の中なら、体は見ずに
+-- 線を越えるかだけを見る（体の中にいるデータの位置も、今いる側へは出られる）
+local function iwaKakaru(iwa: { Iwa }, ax: number, az: number, bx: number, bz: number): boolean
+	for _, w in iwa do
+		if senKoeru(ax, az, bx, bz, w) then
+			return true
+		end
+		local s = w.f
+		if not inShikaku(s, ax, az, 0) and not inShikaku(s, bx, bz, 0) then
+			local t0, t1 = clipShikaku(s, ax, az, bx, bz, 0)
+			if t0 and t1 and (t1 - t0) * distance(ax, az, bx, bz) > KUKAN_MIN then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- 点が岩の体の中か（体の縁から fuchi まで）
+local function iwaNoNaka(iwa: { Iwa }, x: number, z: number, fuchi: number): boolean
+	for _, w in iwa do
+		if inShikaku(w.f, x, z, -fuchi) then
+			return true
+		end
+	end
+	return false
+end
+
+-- 迂回路を探す図（岩の並びと fuchi ごとに1回だけ作る）。点は隣り合う四角の口（範囲の中へ fuchi だけ寄せる。kuchiNoNarabi と同じ）、
+-- 同じ四角の中の2つの点は、岩の並びにかからなければまっすぐ結ぶ（四角は凸なので、結んだ線は四角の中を通る）
+local function gurafuOf(hani: TsukoHani, fusagi: { Shikaku }, f: number): Gurafu
+	local key = `gurafu:{f}:{fusagiKey(fusagi)}`
+	local cached = hani.kyasshu[key]
+	if cached then
+		return cached
+	end
+	local iwa = iwaListOf(hani, fusagi)
+	local list = hani.shikaku
+	local n = #list
+	local ten: { Ten } = {}
+	local shikakuTen: { { number } } = table.create(n)
+	for index = 1, n do
+		shikakuTen[index] = {}
+	end
+	for i = 1, n do
+		for j = i + 1, n do
+			local kuchi = hani.kuchi[i][j]
+			if kuchi then
+				local kx, kz = kuchi.x, kuchi.z
+				if not MichiShoheki.contains(hani, kx, kz, f) then
+					kx, kz = MichiShoheki.clamp(hani, kx, kz, f)
+				end
+				local kyoten = {}
+				local naka = {}
+				for index, s in list do
+					if inShikaku(s, kx, kz, 0) then
+						table.insert(naka, index)
+						if s.kind == "Kyoten" then
+							table.insert(kyoten, s.ref)
+						end
+					end
+				end
+				table.insert(ten, { x = kx, z = kz, kyoten = kyoten, kinshi = iwaNoNaka(iwa, kx, kz, f) })
+				for _, index in naka do
+					table.insert(shikakuTen[index], #ten)
+				end
+			end
+		end
+	end
+	local hen: { { Hen } } = table.create(#ten)
+	for index = 1, #ten do
+		hen[index] = {}
+	end
+	local seen: { [number]: boolean } = {}
+	for index = 1, n do
+		local members = shikakuTen[index]
+		for p = 1, #members do
+			local a = members[p]
+			for q = p + 1, #members do
+				local b = members[q]
+				local pairId = math.min(a, b) * (#ten + 1) + math.max(a, b)
+				if not seen[pairId] and not ten[a].kinshi and not ten[b].kinshi then
+					seen[pairId] = true
+					local ta, tb = ten[a], ten[b]
+					if not iwaKakaru(iwa, ta.x, ta.z, tb.x, tb.z) then
+						local d = distance(ta.x, ta.z, tb.x, tb.z)
+						table.insert(hen[a], { to = b, d = d })
+						table.insert(hen[b], { to = a, d = d })
+					end
+				end
+			end
+		end
+	end
+	local gurafu: Gurafu = { iwa = iwa, ten = ten, shikakuTen = shikakuTen, hen = hen }
+	hani.kyasshu[key] = gurafu
+	return gurafu
+end
+
+-- 決まりに岩の並びがあれば、迂回路を探す図。無ければ nil（今までの歩き）
+local function gurafuOfKisei(hani: TsukoHani, kisei: Kisei?, f: number): Gurafu?
+	if not kisei or #kisei.fusagi == 0 then
+		return nil
+	end
+	return gurafuOf(hani, kisei.fusagi, f)
+end
+
+-- 図の上で、(fx, fz) から (gx, gz) への道のりの短い迂回路の点の並び（始まりと行き先は含まない）。始まりと行き先は範囲の中の点。
+-- 通り抜けない拠点（tooranai）の中の点は、始まりと行き先のいる拠点でなければ通らない。始まりから行き先へ同じ四角の中で
+-- 岩にかからずに行ければ空。迂回路が無ければ nil
+local function michisujiOf(
+	hani: TsukoHani,
+	gurafu: Gurafu,
+	fx: number,
+	fz: number,
+	gx: number,
+	gz: number,
+	tooranai: { [string]: boolean }?
+): { Point }?
+	local ten, iwa = gurafu.ten, gurafu.iwa
+	local n = #ten
+	local startNaka = shikakuAt(hani, fx, fz)
+	local goalNaka = shikakuAt(hani, gx, gz)
+	local yurusu: { [string]: boolean } = {}
+	for _, naka in { startNaka, goalNaka } do
+		for _, index in naka do
+			local s = hani.shikaku[index]
+			if s.kind == "Kyoten" then
+				yurusu[s.ref] = true
+			end
+		end
+	end
+	local function tooreru(i: number): boolean
+		local t = ten[i]
+		if t.kinshi then
+			return false
+		end
+		if tooranai then
+			for _, ref in t.kyoten do
+				if tooranai[ref] and not yurusu[ref] then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	local dist: { number } = table.create(n, math.huge)
+	local prev: { number } = table.create(n, 0)
+	local done: { boolean } = table.create(n, false)
+	for _, index in startNaka do
+		for _, i in gurafu.shikakuTen[index] do
+			local t = ten[i]
+			local d = distance(fx, fz, t.x, t.z)
+			if d < dist[i] and tooreru(i) and not iwaKakaru(iwa, fx, fz, t.x, t.z) then
+				dist[i] = d
+				prev[i] = 0
+			end
+		end
+	end
+	local toGoal: { [number]: number } = {}
+	for _, index in goalNaka do
+		for _, i in gurafu.shikakuTen[index] do
+			local t = ten[i]
+			if toGoal[i] == nil and tooreru(i) and not iwaKakaru(iwa, t.x, t.z, gx, gz) then
+				toGoal[i] = distance(t.x, t.z, gx, gz)
+			end
+		end
+	end
+	local best, last = math.huge, -1
+	for _, index in startNaka do
+		if table.find(goalNaka, index) and not iwaKakaru(iwa, fx, fz, gx, gz) then
+			best, last = distance(fx, fz, gx, gz), 0
+			break
+		end
+	end
+	for _ = 1, n do
+		local current, currentDist = 0, math.huge
+		for i = 1, n do
+			if not done[i] and dist[i] < currentDist then
+				current, currentDist = i, dist[i]
+			end
+		end
+		if current == 0 or currentDist >= best then
+			break
+		end
+		done[current] = true
+		local tail = toGoal[current]
+		if tail and currentDist + tail < best then
+			best, last = currentDist + tail, current
+		end
+		for _, item in gurafu.hen[current] do
+			local next = item.to
+			local total = currentDist + item.d
+			if not done[next] and total < dist[next] and tooreru(next) then
+				dist[next] = total
+				prev[next] = current
+			end
+		end
+	end
+	if last < 0 then
+		return nil
+	end
+	local result: { Point } = {}
+	local i = last
+	while i > 0 do
+		table.insert(result, 1, { x = ten[i].x, z = ten[i].z })
+		i = prev[i]
+	end
+	return result
+end
+
 -- 狭めの岩の角（岩の中の座標の向き）
 local KADO = { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
 
@@ -1107,14 +1412,15 @@ local KADO = { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
 -- 行けないことがある（#129 の 10/22 の Studio で、九十九折りの道の R3 と風魔の本陣の間で上忍が止まった）。
 -- 岩の間の通り道の中ほどか、さえぎる岩の角（縁から fuchi と MAWARI_YOYU だけ外）のうち、ここからも (px, pz) へも
 -- まっすぐ行ける、道のりの短い点。無ければ、ここからまっすぐ行ける岩の角のうち道のりの短い点（着いたら次の角を回る）。
--- 岩にかからないか、向かえる点が無ければ nil
+-- 岩にかからないか、向かえる点が無ければ nil。落石の岩の並び（ochiIwa）を渡すと、その並びにかかる線と、体の中の点は使わない
 local function sebameMawari(
 	hani: TsukoHani,
 	fx: number,
 	fz: number,
 	px: number,
 	pz: number,
-	f: number
+	f: number,
+	ochiIwa: { Iwa }?
 ): (number?, number?)
 	local yoyu = f + MAWARI_YOYU
 	local iwa: { Shikaku } = {}
@@ -1126,19 +1432,20 @@ local function sebameMawari(
 	if #iwa == 0 then
 		return nil, nil
 	end
+	local function tooreru(ax: number, az: number, bx: number, bz: number): boolean
+		return MichiShoheki.segmentClear(hani, ax, az, bx, bz, f)
+			and (ochiIwa == nil or not iwaKakaru(ochiIwa, ax, az, bx, bz))
+	end
 	local function mukaeru(x: number, z: number): boolean
 		return distance(fx, fz, x, z) >= KUKAN_MIN
 			and MichiShoheki.contains(hani, x, z, f)
-			and MichiShoheki.segmentClear(hani, fx, fz, x, z, f)
+			and (ochiIwa == nil or not iwaNoNaka(ochiIwa, x, z, f))
+			and tooreru(fx, fz, x, z)
 	end
 	local bestX: number?, bestZ: number?, best = nil, nil, math.huge
 	for _, kuchi in hani.sebameKuchi do
 		local cost = distance(fx, fz, kuchi.x, kuchi.z) + distance(kuchi.x, kuchi.z, px, pz)
-		if
-			cost < best
-			and mukaeru(kuchi.x, kuchi.z)
-			and MichiShoheki.segmentClear(hani, kuchi.x, kuchi.z, px, pz, f)
-		then
+		if cost < best and mukaeru(kuchi.x, kuchi.z) and tooreru(kuchi.x, kuchi.z, px, pz) then
 			bestX, bestZ, best = kuchi.x, kuchi.z, cost
 		end
 	end
@@ -1151,7 +1458,7 @@ local function sebameMawari(
 			local cx, cz = worldOf(s, kado[1] * (s.hu + yoyu), kado[2] * (s.hv + yoyu))
 			local cost = distance(fx, fz, cx, cz) + distance(cx, cz, px, pz)
 			if (cost < best or cost < tochu) and mukaeru(cx, cz) then
-				if MichiShoheki.segmentClear(hani, cx, cz, px, pz, f) then
+				if tooreru(cx, cz, px, pz) then
 					if cost < best then
 						bestX, bestZ, best = cx, cz, cost
 					end
@@ -1167,16 +1474,65 @@ local function sebameMawari(
 	return tochuX, tochuZ
 end
 
+-- 落石の岩の並びがあるときの次の点（nextPoint の続き）。行き先へまっすぐ行ければ行き先、行けなければ迂回路（michisujiOf）の
+-- 口のうち、まっすぐ行ける一番先の口（見るのは先の3つまで。今までと同じ）。一番手前の口が狭めの岩にさえぎられていれば岩を回る。
+-- 迂回路が無ければ今の位置（岩へ向かって押し付けない）
+local function iwaNextPoint(
+	hani: TsukoHani,
+	gurafu: Gurafu,
+	fx: number,
+	fz: number,
+	gx: number,
+	gz: number,
+	f: number,
+	tooranai: { [string]: boolean }?
+): (number, number)
+	local iwa = gurafu.iwa
+	local function mieru(x: number, z: number): boolean
+		return MichiShoheki.segmentClear(hani, fx, fz, x, z, f) and not iwaKakaru(iwa, fx, fz, x, z)
+	end
+	if mieru(gx, gz) then
+		return gx, gz
+	end
+	local narabi = michisujiOf(hani, gurafu, fx, fz, gx, gz, tooranai)
+	if not narabi then
+		return fx, fz
+	end
+	if #narabi == 0 then
+		local x, z = sebameMawari(hani, fx, fz, gx, gz, f, iwa)
+		if x and z then
+			return x, z
+		end
+		return gx, gz
+	end
+	for k = math.min(#narabi, 3), 2, -1 do
+		local kuchi = narabi[k]
+		if mieru(kuchi.x, kuchi.z) then
+			return kuchi.x, kuchi.z
+		end
+	end
+	local first = narabi[1]
+	if not mieru(first.x, first.z) then
+		local x, z = sebameMawari(hani, fx, fz, first.x, first.z, f, iwa)
+		if x and z then
+			return x, z
+		end
+	end
+	return first.x, first.z
+end
+
 -- 個体が (fx, fz) から (tx, tz) へ向かうときに、次に歩く点。範囲の外にいれば、まず範囲の中の一番近い点へ戻る。
 -- 行き先が範囲の外なら範囲の中へ寄せる。まっすぐ行けなければ、道のりの短い道の口のうち、まっすぐ行ける一番先の口
--- （見るのは先の3つまで）。一番手前の口も狭めの岩にさえぎられていれば、岩を回る点（sebameMawari）
+-- （見るのは先の3つまで）。一番手前の口も狭めの岩にさえぎられていれば、岩を回る点（sebameMawari）。
+-- 決まり kisei に落石の岩の並びがあれば、岩の並びを除いた迂回路をたどり、迂回路も無ければ今の位置を返す（iwaNextPoint）
 function MichiShoheki.nextPoint(
 	hani: TsukoHani,
 	fx: number,
 	fz: number,
 	tx: number,
 	tz: number,
-	fuchi: number?
+	fuchi: number?,
+	kisei: Kisei?
 ): (number, number)
 	local f = fuchi or 0
 	if not MichiShoheki.contains(hani, fx, fz, f) then
@@ -1188,6 +1544,10 @@ function MichiShoheki.nextPoint(
 		end
 	end
 	local gx, gz = MichiShoheki.clamp(hani, tx, tz, f)
+	local gurafu = gurafuOfKisei(hani, kisei, f)
+	if gurafu and kisei then
+		return iwaNextPoint(hani, gurafu, fx, fz, gx, gz, f, kisei.tooranai)
+	end
 	if MichiShoheki.segmentClear(hani, fx, fz, gx, gz, f) then
 		return gx, gz
 	end
@@ -1236,9 +1596,10 @@ end
 -- 個体として出ていない上忍のデータの位置を、(fx, fz) から (tx, tz) へ kyori だけ歩かせる（#129 の PM判断 2026-10-21 22:20。
 -- 見ていない間だけ道を無視しない）。hani があれば、個体と同じ次の点（nextPoint。縁から fuchi 内側）をたどって壁を回り込み、
 -- 範囲の中から範囲の外を横切る区間へは進まない（範囲の外にいれば、まず範囲の中へ戻る）。行き先は範囲の中へ寄せ、
--- 越えられない四角（fusagi。落石の岩の並び）の手前 FUSAGI_MAE で止まる。hani が無ければ (tx, tz) へまっすぐ歩く。
--- 行き先から tomari の距離まで、まっすぐ見通せる所で近づいたら着いたとする（壁越しに近いだけでは着かない）。
--- 歩いた後の位置と、着いたか、余った距離（着いたときに使わなかった距離）を返す
+-- 越えられない四角（kisei の fusagi。落石の岩の並び）の手前 FUSAGI_MAE で止まる。hani が無ければ (tx, tz) へまっすぐ歩く。
+-- kisei に岩の並びがあれば、次の点は岩の並びを除いた迂回路をたどり、迂回路も無ければその場にとどまる（#129 の PM判断
+-- 2026-10-22 09:45。岩の手前で待ち続けない）。行き先から tomari の距離まで、まっすぐ見通せる所（岩の並びにもかからない所）で
+-- 近づいたら着いたとする（壁越しに近いだけでは着かない）。歩いた後の位置と、着いたか、余った距離（着いたときに使わなかった距離）を返す
 function MichiShoheki.aruku(
 	hani: TsukoHani?,
 	fx: number,
@@ -1248,7 +1609,7 @@ function MichiShoheki.aruku(
 	kyori: number,
 	tomari: number?,
 	fuchi: number?,
-	fusagi: { Shikaku }?
+	kisei: Kisei?
 ): (number, number, boolean, number)
 	local stop = math.max(tomari or 0, 0)
 	local rest = math.max(kyori, 0)
@@ -1265,17 +1626,23 @@ function MichiShoheki.aruku(
 		return fx + ux * rest, fz + uz * rest, false, 0
 	end
 	local f = fuchi or 0
+	local fusagi = if kisei then kisei.fusagi else nil
+	local ochiIwa = if fusagi and #fusagi > 0 then iwaListOf(hani, fusagi) else nil
 	local gx, gz = MichiShoheki.clamp(hani, tx, tz, f)
 	local cx, cz = fx, fz
 	for _ = 1, ARUKU_MAX do
 		-- 前の歩きが行き先の KUKAN_MIN より手前で終わっていても着いたとする（次の点が近すぎて歩けず、止まったままにしない）
-		if distance(cx, cz, gx, gz) <= stop + KUKAN_MIN and MichiShoheki.segmentClear(hani, cx, cz, gx, gz, 0) then
+		if
+			distance(cx, cz, gx, gz) <= stop + KUKAN_MIN
+			and MichiShoheki.segmentClear(hani, cx, cz, gx, gz, 0)
+			and not (ochiIwa and iwaKakaru(ochiIwa, cx, cz, gx, gz))
+		then
 			return cx, cz, true, rest
 		end
 		if rest <= EPS then
 			break
 		end
-		local nx, nz = MichiShoheki.nextPoint(hani, cx, cz, gx, gz, f)
+		local nx, nz = MichiShoheki.nextPoint(hani, cx, cz, gx, gz, f, kisei)
 		local d = distance(cx, cz, nx, nz)
 		if d < KUKAN_MIN then
 			break
@@ -1306,6 +1673,141 @@ function MichiShoheki.aruku(
 		end
 	end
 	return cx, cz, false, 0
+end
+
+-- (fx, fz) から (tx, tz) へ、決まり kisei の歩き（nextPoint と同じ）で行けるか。岩の並びが無ければ true（今までどおり）。
+-- 範囲の外の点は nextPoint と同じく中へ寄せてから見る。行き先へまっすぐ行けるか、迂回路があれば true
+function MichiShoheki.tsujiru(
+	hani: TsukoHani,
+	fx: number,
+	fz: number,
+	tx: number,
+	tz: number,
+	fuchi: number?,
+	kisei: Kisei?
+): boolean
+	local f = fuchi or 0
+	local gurafu = gurafuOfKisei(hani, kisei, f)
+	if not gurafu or not kisei then
+		return true
+	end
+	local cx, cz = fx, fz
+	if not MichiShoheki.contains(hani, cx, cz, f) then
+		local kx, kz = MichiShoheki.clamp(hani, cx, cz, f)
+		if distance(cx, cz, kx, kz) >= KUKAN_MIN then
+			if iwaKakaru(gurafu.iwa, cx, cz, kx, kz) then
+				return false
+			end
+			cx, cz = kx, kz
+		end
+	end
+	local gx, gz = MichiShoheki.clamp(hani, tx, tz, f)
+	if MichiShoheki.segmentClear(hani, cx, cz, gx, gz, f) and not iwaKakaru(gurafu.iwa, cx, cz, gx, gz) then
+		return true
+	end
+	return michisujiOf(hani, gurafu, cx, cz, gx, gz, kisei.tooranai) ~= nil
+end
+
+-- (x, z) から、決まり kisei の岩の並びを越えず、ほかの拠点の中を通らずに向かえる拠点と、その中心までの道のり（方針の判断の
+-- 測り始め。Hoshin の上忍の hashi）。岩の並びが無いか、(x, z) が拠点の中なら nil（今までの測り方のまま）
+function MichiShoheki.hashiOf(
+	hani: TsukoHani,
+	x: number,
+	z: number,
+	fuchi: number?,
+	kisei: Kisei?
+): { [string]: number }?
+	local f = fuchi or 0
+	local gurafu = gurafuOfKisei(hani, kisei, f)
+	if not gurafu then
+		return nil
+	end
+	local fx, fz = x, z
+	local startNaka = shikakuAt(hani, fx, fz)
+	if #startNaka == 0 then
+		fx, fz = MichiShoheki.clamp(hani, fx, fz, f)
+		startNaka = shikakuAt(hani, fx, fz)
+	end
+	local centers: { [string]: Point } = {}
+	for _, s in hani.shikaku do
+		if s.kind == "Kyoten" then
+			centers[s.ref] = { x = s.x, z = s.z }
+		end
+	end
+	for _, index in startNaka do
+		if hani.shikaku[index].kind == "Kyoten" then
+			return nil
+		end
+	end
+	local ten, iwa = gurafu.ten, gurafu.iwa
+	local n = #ten
+	local dist: { number } = table.create(n, math.huge)
+	local done: { boolean } = table.create(n, false)
+	for _, index in startNaka do
+		for _, i in gurafu.shikakuTen[index] do
+			local t = ten[i]
+			local d = distance(fx, fz, t.x, t.z)
+			if d < dist[i] and not t.kinshi and not iwaKakaru(iwa, fx, fz, t.x, t.z) then
+				dist[i] = d
+			end
+		end
+	end
+	local result: { [string]: number } = {}
+	for _ = 1, n do
+		local current, currentDist = 0, math.huge
+		for i = 1, n do
+			if not done[i] and dist[i] < currentDist then
+				current, currentDist = i, dist[i]
+			end
+		end
+		if current == 0 then
+			break
+		end
+		done[current] = true
+		local t = ten[current]
+		if #t.kyoten > 0 then
+			-- 拠点に入った。その拠点の中心までの道のりを残し、先へは進まない
+			for _, ref in t.kyoten do
+				local center = centers[ref]
+				local total = currentDist + distance(t.x, t.z, center.x, center.z)
+				if total < (result[ref] or math.huge) then
+					result[ref] = total
+				end
+			end
+			continue
+		end
+		for _, item in gurafu.hen[current] do
+			local next = item.to
+			local total = currentDist + item.d
+			if not done[next] and total < dist[next] and not ten[next].kinshi then
+				dist[next] = total
+			end
+		end
+	end
+	return result
+end
+
+-- 線分 (ax, az) → (bx, bz) が、決まり kisei の落石の岩の並びにかかるか（岩の線を越えるか、岩の体の中を通る）。
+-- 岩の並びが無ければ false
+function MichiShoheki.iwaKakaru(hani: TsukoHani, ax: number, az: number, bx: number, bz: number, kisei: Kisei?): boolean
+	if not kisei or #kisei.fusagi == 0 then
+		return false
+	end
+	return iwaKakaru(iwaListOf(hani, kisei.fusagi), ax, az, bx, bz)
+end
+
+-- 線分 (ax, az) → (bx, bz) が、決まり kisei の落石の岩の線を越えるか（岩の並びの向こう側へ出たか。岩をすり抜けたかの記録に使う）。
+-- 岩の並びが無ければ false
+function MichiShoheki.iwaKoeru(hani: TsukoHani, ax: number, az: number, bx: number, bz: number, kisei: Kisei?): boolean
+	if not kisei or #kisei.fusagi == 0 then
+		return false
+	end
+	for _, w in iwaListOf(hani, kisei.fusagi) do
+		if senKoeru(ax, az, bx, bz, w) then
+			return true
+		end
+	end
+	return false
 end
 
 -- 部隊のデータの道筋（points の順にたどる）を、(fx, fz) から範囲の中だけを通る道筋に直す。範囲の外の点は中へ寄せ、

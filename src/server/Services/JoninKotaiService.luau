@@ -53,6 +53,8 @@
 -- - 窓口の SetJoninAI false で戦いと秘計の判断を止める（個体は戻る位置へ戻る）。UseKata で型を1回出させる
 -- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、出す位置を通れる範囲の中へ寄せ、歩く先（相手への
 --   間合い・戻る位置）を壁を回り込む次の点にし（MichiShohekiService.nextPoint）、壁の向こうの相手を狙わない。
+--   上忍が戻る位置へ歩くときは、データの歩きと同じく自分の軍を止める落石の岩の並びを除いた迂回路をたどる（#129 の PM判断
+--   2026-10-22 09:45。迂回路が無ければ JoninService が戻る位置を、今いる側から行ける拠点かとどまる位置に替える）。
 --   飛んでも倒れてもいない個体が範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻し、データの位置も合わせる
 
 local HttpService = game:GetService("HttpService")
@@ -852,7 +854,10 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	local hx, hz = MichiShohekiService.clamp(home.x, home.z)
 	local dx, dz = hx - position.X, hz - position.Z
 	if dx * dx + dz * dz > Config.Jittaikaken.HomeRadius ^ 2 then
-		local x, z = MichiShohekiService.nextPoint(position.X, position.Z, hx, hz)
+		-- 上忍は、データの歩きと同じく、自分の軍を止める落石の岩の並びを除いた迂回路で戻る（迂回路が無ければ岩へ押し付けずに
+		-- とどまり、JoninService が部隊へ戻る道を切られた上忍にして戻る位置を替える。#129 の PM判断 2026-10-22 09:45）
+		local gun = if jonin.shuryo then nil else kotai.gun
+		local x, z = MichiShohekiService.nextPoint(position.X, position.Z, hx, hz, gun)
 		kotai.humanoid:MoveTo(Vector3.new(x, position.Y, z))
 	else
 		-- 追いかけていた位置へ歩き続けないよう、歩く先も外す

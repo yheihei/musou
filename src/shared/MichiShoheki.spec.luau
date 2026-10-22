@@ -371,14 +371,14 @@ local function arukiTsuzukeru(
 	kyori: number,
 	tomari: number,
 	max: number,
-	fusagi: { MichiShoheki.Shikaku }?
+	kisei: MichiShoheki.Kisei?
 ): (boolean, boolean, MichiShoheki.Point, number)
 	local x, z = from.x, from.z
 	local clear = true
 	for count = 1, max do
 		local inside = MichiShoheki.contains(hani, x, z, 0)
 		local nx, nz, arrived =
-			MichiShoheki.aruku(hani, x, z, to.x, to.z, kyori, tomari, Config.MichiShoheki.KotaiFuchi, fusagi)
+			MichiShoheki.aruku(hani, x, z, to.x, to.z, kyori, tomari, Config.MichiShoheki.KotaiFuchi, kisei)
 		if inside and not MichiShoheki.segmentClear(hani, x, z, nx, nz, 0) then
 			clear = false
 		end
@@ -460,21 +460,131 @@ test(
 )
 
 test(
-	"aruku は、越えられない四角（落石の岩の並び）の手前で止まって岩を越えず、渡さなければ通る",
+	"迂回路の無い落石の岩の並び（越えられない四角）があると、aruku と nextPoint は岩へ向かって歩かずにその場にとどまり、"
+		.. "岩を越えない。渡さなければ通る（#129 の PM判断 2026-10-22 09:45）",
 	function()
 		local hani = MichiShoheki.build(haichi(true), SETTEI)
+		local fuchi = Config.MichiShoheki.KotaiFuchi
 		-- 落石地点 R1（経由点 (100, -150)）の岩の並び。K1 → K2 の向きに直角（東西）に、左右の岩の外の端まで 16、太さ 14
+		local kisei: MichiShoheki.Kisei = {
+			fusagi = {
+				{ id = "Fusagi:R1", kind = "Fusagi", x = 100, z = -150, ux = 1, uz = 0, hu = 16, hv = 7, ref = "R1" },
+			},
+		}
+		-- K1 の中心と、岩の並びの南（K1 の側）のすぐ手前から。道は1本だけなので迂回路が無い
+		for _, from in { { x = 0, z = 0 }, { x = 100, z = -135 } } do
+			expect(MichiShoheki.tsujiru(hani, from.x, from.z, 0, -300, fuchi, kisei)).toBe(false)
+			expect({ MichiShoheki.nextPoint(hani, from.x, from.z, 0, -300, fuchi, kisei) }).toEqual({ from.x, from.z })
+			local clear, arrived, last = arukiTsuzukeru(hani, from, { x = 0, z = -300 }, 7, 0, 50, kisei)
+			expect(clear).toBe(true)
+			expect(arrived).toBe(false)
+			expect(last).toEqual(from)
+			-- 同じ側の K1 へは行ける
+			expect(MichiShoheki.tsujiru(hani, from.x, from.z, 0, 0, fuchi, kisei)).toBe(true)
+		end
+		-- 岩の並びの北（K2 の側）からは K2 へ行ける
+		expect(MichiShoheki.tsujiru(hani, 100, -165, 0, -300, fuchi, kisei)).toBe(true)
+		local clear, arrived, last = arukiTsuzukeru(hani, { x = 100, z = -165 }, { x = 0, z = -300 }, 7, 0, 200, kisei)
+		expect(clear).toBe(true)
+		expect(arrived).toBe(true)
+		-- 前の歩きが行き先の 0.01 より手前で終わっても着いたとする（今までと同じ）
+		expect(math.sqrt(last.x ^ 2 + (last.z + 300) ^ 2) < 0.01).toBe(true)
+		-- 岩の並びを渡さなければ、今までどおり通る
+		expect(MichiShoheki.tsujiru(hani, 0, 0, 0, -300, fuchi, nil)).toBe(true)
+		local _, through = arukiTsuzukeru(hani, { x = 0, z = 0 }, { x = 0, z = -300 }, 7, 0, 200)
+		expect(through).toBe(true)
+	end
+)
+
+-- K1 (0, 0) と K2 (0, -300) を、東の経由点 (100, -150) で曲がる道（落石地点 R1 は曲がり角）と、西の拠点 K3 (-200, -150) を
+-- 通る2本の道でつなぐ（K1 → K2 の迂回路は K3 の中を通る）
+local function ukaiHaichi(): MichiShoheki.Nyuryoku
+	return {
+		kyoten = {
+			{ id = "K1", x = 0, z = 0, sizeX = 80, sizeZ = 80 },
+			{ id = "K2", x = 0, z = -300, sizeX = 80, sizeZ = 80 },
+			{ id = "K3", x = -200, z = -150, sizeX = 80, sizeZ = 80 },
+		},
+		tsunagari = {
+			{ kyotenA = "K1", kyotenB = "K2", keiyuten = { { x = 100, z = -150 } } },
+			{ kyotenA = "K1", kyotenB = "K3", keiyuten = {} },
+			{ kyotenA = "K3", kyotenB = "K2", keiyuten = {} },
+		},
+		shutsugeki = {},
+		taihi = {},
+		rakuseki = { { id = "R1", kyotenA = "K1", kyotenB = "K2", x = 100, z = -150 } },
+	}
+end
+
+test(
+	"落石の岩の並びがあっても迂回路があれば、aruku と nextPoint は岩を除いた迂回路で同じ行き先へ着く。通り抜けない拠点"
+		.. "（相手の拠点）の中しか通らない迂回路は使わない（#129 の PM判断 2026-10-22 09:45）",
+	function()
+		local hani = MichiShoheki.build(ukaiHaichi(), SETTEI)
+		expect(hani.mondai).toEqual({})
+		local fuchi = Config.MichiShoheki.KotaiFuchi
 		local fusagi: { MichiShoheki.Shikaku } = {
 			{ id = "Fusagi:R1", kind = "Fusagi", x = 100, z = -150, ux = 1, uz = 0, hu = 16, hv = 7, ref = "R1" },
 		}
-		local clear, arrived, last = arukiTsuzukeru(hani, { x = 0, z = 0 }, { x = 0, z = -300 }, 7, 0, 200, fusagi)
+		-- 岩の並びの南（K1 の側）の手前から K2 の中の点へ。K3 を通り抜けてよければ、西へ回って着く
+		local from, to = { x = 100, z = -130 }, { x = 0, z = -290 }
+		local ukai: MichiShoheki.Kisei = { fusagi = fusagi }
+		expect(MichiShoheki.tsujiru(hani, from.x, from.z, to.x, to.z, fuchi, ukai)).toBe(true)
+		local clear, arrived, last, count = arukiTsuzukeru(hani, from, to, 7, 0, 300, ukai)
 		expect(clear).toBe(true)
-		expect(arrived).toBe(false)
-		-- 岩の並びの南（K1 の側）の手前で止まっている
-		expect(last.z > -143).toBe(true)
-		expect(last.z < -130).toBe(true)
-		local _, through = arukiTsuzukeru(hani, { x = 0, z = 0 }, { x = 0, z = -300 }, 7, 0, 200)
-		expect(through).toBe(true)
+		expect(arrived).toBe(true)
+		expect(last).toEqual(to)
+		-- 岩の並びの線を越えず、まっすぐの道（約 190）よりずっと長く歩いた
+		expect(count * 7 > 450).toBe(true)
+		-- 個体の歩き（次の点へ 4 ずつ近づく）も、岩の並びにかからずに着く
+		local x, z = from.x, from.z
+		local kotaiArrived = false
+		for _ = 1, 400 do
+			local nx, nz = MichiShoheki.nextPoint(hani, x, z, to.x, to.z, fuchi, ukai)
+			local d = math.sqrt((nx - x) ^ 2 + (nz - z) ^ 2)
+			if d > 4 then
+				nx, nz = x + (nx - x) / d * 4, z + (nz - z) / d * 4
+			end
+			expect(MichiShoheki.segmentClear(hani, x, z, nx, nz, 0)).toBe(true)
+			expect(MichiShoheki.iwaKakaru(hani, x, z, nx, nz, ukai)).toBe(false)
+			x, z = nx, nz
+			if x == to.x and z == to.z then
+				kotaiArrived = true
+				break
+			end
+		end
+		expect(kotaiArrived).toBe(true)
+		-- K3 を通り抜けない決まりなら迂回路は無く、その場にとどまる。K3 の中へは入れる
+		local tooranai: MichiShoheki.Kisei = { fusagi = fusagi, tooranai = { K3 = true } }
+		expect(MichiShoheki.tsujiru(hani, from.x, from.z, to.x, to.z, fuchi, tooranai)).toBe(false)
+		expect({ MichiShoheki.nextPoint(hani, from.x, from.z, to.x, to.z, fuchi, tooranai) }).toEqual({ from.x, from.z })
+		expect(MichiShoheki.tsujiru(hani, from.x, from.z, -200, -150, fuchi, tooranai)).toBe(true)
+		-- K3 の中にいれば、通り抜けない拠点からも出られる
+		expect(MichiShoheki.tsujiru(hani, -200, -150, to.x, to.z, fuchi, tooranai)).toBe(true)
+	end
+)
+
+test(
+	"hashiOf は、岩の並びを越えずほかの拠点を通らずに向かえる拠点と道のりを返し、岩が無いか拠点の中なら nil を返す",
+	function()
+		local hani = MichiShoheki.build(ukaiHaichi(), SETTEI)
+		local fuchi = Config.MichiShoheki.KotaiFuchi
+		local kisei: MichiShoheki.Kisei = {
+			fusagi = {
+				{ id = "Fusagi:R1", kind = "Fusagi", x = 100, z = -150, ux = 1, uz = 0, hu = 16, hv = 7, ref = "R1" },
+			},
+		}
+		-- 岩の並びの南の手前からは K1 だけ（K2 は岩の向こう、K3 は K1 の先）、北の手前からは K2 だけ
+		local minami = MichiShoheki.hashiOf(hani, 100, -130, fuchi, kisei) :: { [string]: number }
+		expect(minami.K2).toBe(nil)
+		expect(minami.K3).toBe(nil)
+		expect(minami.K1 ~= nil and minami.K1 > 150 and minami.K1 < 250).toBe(true)
+		local kita = MichiShoheki.hashiOf(hani, 100, -170, fuchi, kisei) :: { [string]: number }
+		expect(kita.K1).toBe(nil)
+		expect(kita.K2 ~= nil).toBe(true)
+		-- 岩が無ければ、拠点の中なら nil
+		expect(MichiShoheki.hashiOf(hani, 100, -130, fuchi, nil)).toBe(nil)
+		expect(MichiShoheki.hashiOf(hani, 0, 0, fuchi, kisei)).toBe(nil)
 	end
 )
 

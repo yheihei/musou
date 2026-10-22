@@ -802,6 +802,50 @@ test(
 )
 
 test(
+	"今いる道が落石で塞がれた上忍は、岩を越えずに向かえる拠点（hashi）があればそこから測り、岩の向こうの最後に着いた拠点へ"
+		.. "引き返すとみなさない。道が塞がれていなければ hashi を使わない（#129 の PM判断 2026-10-22 09:45）",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		block(tsunagariList, "Fumoto", "FumaHonjin", "Tekigun")
+		-- 峠のふもとから風魔の本陣へ歩く途中で、岩の向こう（風魔の本陣の側）にいる上忍
+		local function tochu(): Hoshin.Jonin
+			return {
+				id = "ShikenJonin2",
+				gun = "Tekigun",
+				position = { x = 0, z = -470 },
+				kyoten = "Fumoto",
+				mokutekiKyoten = "FumaHonjin",
+				atKyoten = false,
+			}
+		end
+		local jonin = tochu()
+		-- 今までどおりなら峠のふもとへ引き返すとみなし、峠のふもとは本陣へつながらないので待つ
+		expect(Hoshin.decideJonin(jonin, kyotenList, tsunagariList, {}, PARAMS)).toEqual({
+			kind = "Stay",
+			kyoten = nil,
+			next = nil,
+			riyu = "KeiroNashi",
+		})
+		-- 岩を越えずに向かえるのは風魔の本陣だけ。風魔の本陣を通って、本陣に一番近い通常拠点（崖下・川上は同じ道のりで、
+		-- 一覧の先の崖下）へ合流する
+		jonin.hashi = { FumaHonjin = 70 }
+		expect(Hoshin.decideJonin(jonin, kyotenList, tsunagariList, {}, PARAMS)).toEqual({
+			kind = "Kyoten",
+			kyoten = "Gakeshita",
+			next = "FumaHonjin",
+			riyu = "Gouryu",
+		})
+		-- 道が塞がれていなければ、hashi は使わず今までどおり測る
+		local open = tochu()
+		open.hashi = { Gakeshita = 1 }
+		local _, unblocked = iga1()
+		expect(Hoshin.decideJonin(open, kyotenList, unblocked, {}, PARAMS)).toEqual(
+			Hoshin.decideJonin(tochu(), kyotenList, unblocked, {}, PARAMS)
+		)
+	end
+)
+
+test(
 	"部隊を失った上忍は、危険な拠点を合流先にせず通り抜けもしない。どこも危険なら理由（危険）を付けて待つ",
 	function()
 		local kyotenList, tsunagariList = iga1()

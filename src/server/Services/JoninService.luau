@@ -51,9 +51,17 @@
 --   同じ歩き方で次の経由点へ向けて求める
 -- - 部隊への追従で位置を写すのは、前の間隔に写した位置のまま（部隊と一緒に動いていた）か、部隊の位置との間に壁が無いときだけ。
 --   個体が消えた直後などで離れていて、間に壁があれば、写さずに部隊へ戻る途中にして、通れる道筋を歩いて戻らせる
---   （位置を写して壁を越えない）
+--   （位置を写して壁を越えない）。自分の軍を止める落石の岩の並びも、壁と同じく写さずに歩かせる
+-- - 自分の軍を止める落石の岩（#114 で試合の終わりまで残る）は、データの歩きも個体の歩きも、岩の並びを道筋から除いた迂回路で
+--   回る（相手の拠点は通り抜けない。迂回路があれば同じ部隊へ戻る）。迂回路も無ければ、部隊は率いたまま「部隊へ戻る道を切られた
+--   上忍」（kirihanashi）にして、部隊を失った上忍と同じ合流先の判断（HoshinService）で、今いる側から行ける自分の軍の拠点へ歩き、
+--   着いたら防備する。行ける安全な拠点が無ければ、その場で防備する（個体の戻る位置もそこ）。部隊の位置へ行けるか（tsujiru）は
+--   部隊を進める間隔ごとに確かめ、岩が消える・拠点を取り返す・部隊が来るなどで行けるようになったら部隊へ戻る（#129 の PM判断
+--   2026-10-22 09:45「永続落石を『消えるまで待つ』帰還にしない」。壁抜け・瞬間移動・岩の自動消去はしない）。
+--   個体が出ている間も、部隊の位置から HomeRadius より離れていて行けなければ同じにする（近くと遠くで同じ決まり）。
+--   切られている間は、部隊から離れているので上忍同士の戦いに加わらない
 -- - 窓口の DumpJoninAruki で、上忍ごとのデータの歩き（動き・位置・範囲の中か・行き先・次の点・残りの経由点・最近の位置）と、
---   個体が出ていない間に位置が壁を越えた回数（kabegoshi）を見る
+--   個体が出ていない間に位置が壁を越えた回数（kabegoshi）と、自分の軍を止める落石の岩の並びを越えた回数（iwagoshi）を見る
 -- - 軍団の帳簿を使うステージ（#181。2026-10-21 20:14 の PM判断で全ステージ）では、GundanService が倒れた上忍を再起先の
 --   拠点に戻し（saiki。体力は上限に割合を掛けた値（Config.luau の Gundan 節の SaikiHealth。今は 1 で上限いっぱい）で、
 --   部隊を失った上忍としてその拠点にとどまる）、再編で作った部隊を率いさせる（setButai）。首領は戻さない。
@@ -140,6 +148,9 @@ local kikanRiyuOf: { [string]: string } = {}
 local kikanIkisakiOf: { [string]: string } = {}
 -- 部隊への追従で、前の間隔に上忍へ写した部隊の位置（上忍の位置がこのままなら、部隊と一緒に動いている）
 local doukiOf: { [string]: Jonin.Point } = {}
+-- 部隊を率いているが、部隊へ戻る道を自分の軍を止める落石の岩に切られ、迂回路も無い上忍のキャラクター ID から引く、
+-- とどまる位置（切られた位置か、ほかの拠点へ歩いて着いた位置。個体が戻る位置。#129 の PM判断 2026-10-22 09:45）
+local kirihanashiOf: { [string]: Jonin.Point } = {}
 -- 窓口の DumpJoninAruki の記録。個体が出ていない間のデータの位置の動き（最近の ARUKI_KIROKU_MAX 回）と、
 -- その間に位置が壁を越えた回数と最後の記録
 type ArukiKiroku = { byo: number, ugoki: string, x: number, z: number }
@@ -148,6 +159,9 @@ local ARUKI_KIROKU_MAX = 5
 local arukiOf: { [string]: { ArukiKiroku } } = {}
 local kabegoshiOf: { [string]: number } = {}
 local kabegoshiReiOf: { [string]: KabegoshiKiroku } = {}
+-- 個体が出ていない間に、データの位置が自分の軍を止める落石の岩の並びを越えた回数と最後の記録（窓口の DumpJoninAruki）
+local iwagoshiOf: { [string]: number } = {}
+local iwagoshiReiOf: { [string]: KabegoshiKiroku } = {}
 -- 出撃した時刻（os.clock。記録の秒に使う）
 local startedAt = os.clock()
 
@@ -221,15 +235,39 @@ local function publish(jonin: Jonin.Jonin)
 	instance:SetAttribute("Ikisaki", if stranded and riyu ~= "Chohatsu" then kikanIkisakiOf[jonin.id] else nil)
 end
 
--- 部隊を失った上忍が道筋を歩き終えた。次に着く拠点を最後に着いた拠点にして、今の位置にとどめる。合流先なら理由を Bobi にする
+-- 部隊を失った上忍（と、部隊へ戻る道を切られた上忍）を、今の位置にとどめる
+local function todomeru(jonin: Jonin.Jonin)
+	local here = { x = jonin.position.x, z = jonin.position.z }
+	if jonin.butai and kirihanashiOf[jonin.id] then
+		kirihanashiOf[jonin.id] = here
+	else
+		strandedAt[jonin.id] = here
+	end
+end
+
+-- 部隊を失った上忍（と、部隊へ戻る道を切られた上忍）が道筋を歩き終えた。次に着く拠点を最後に着いた拠点にして、
+-- 今の位置にとどめる。合流先なら理由を Bobi にする
 local function arrive(jonin: Jonin.Jonin, kikan: Kikan)
 	kikanOf[jonin.id] = nil
 	joninKyotenOf[jonin.id] = kikan.kyoten
-	strandedAt[jonin.id] = { x = jonin.position.x, z = jonin.position.z }
+	todomeru(jonin)
 	if kikan.target == kikan.kyoten and kikanRiyuOf[jonin.id] == "Gouryu" then
 		kikanRiyuOf[jonin.id] = "Bobi"
 	end
 	publish(jonin)
+end
+
+-- 部隊へ戻る道を切られた上忍の、切られた様子と、ほかの拠点へ歩いている道筋・着いた拠点・理由を捨てる（部隊へ行けるように
+-- なった・挑発・倒れた・再編・窓口で位置を書き換えた）。切られていなければ何もしない
+local function suteruKirihanashi(id: string)
+	if not kirihanashiOf[id] then
+		return
+	end
+	kirihanashiOf[id] = nil
+	kikanOf[id] = nil
+	joninKyotenOf[id] = nil
+	kikanRiyuOf[id] = nil
+	kikanIkisakiOf[id] = nil
 end
 
 -- 軍と位置を受け、その軍の支配エリアの中かを返す関数を登録する
@@ -248,6 +286,7 @@ function JoninService.setHealth(id: string, value: number, attacker: Player?): b
 	local defeated = Jonin.setHealth(jonin, value)
 	if defeated then
 		local butai = jonin.butai
+		suteruKirihanashi(jonin.id)
 		jonin.butai = nil
 		poisonOf[jonin.id] = nil
 		overrideOf[jonin.id] = nil
@@ -352,9 +391,9 @@ function JoninService.isKotai(id: string): boolean
 	return kotaiOf[id] == true
 end
 
--- 個体が戻る位置。目的地を差し替えていればその目的地（関数が nil を返したら今の位置）、率いる部隊があればその位置、
--- 首領は本陣の中心（setShuryoIchi で差し替えていればその位置）、部隊を失った上忍は部隊を失ったときの位置
--- （分からなければ今の位置）。いなければ nil
+-- 個体が戻る位置。目的地を差し替えていればその目的地（関数が nil を返したら今の位置）、率いる部隊があればその位置
+-- （部隊へ戻る道を落石の岩に切られていれば、選び直した拠点へ向かう点か、とどまる位置）、首領は本陣の中心（setShuryoIchi で
+-- 差し替えていればその位置）、部隊を失った上忍は部隊を失ったときの位置（分からなければ今の位置）。いなければ nil
 function JoninService.homeOf(id: string): Jonin.Point?
 	local jonin = find(id)
 	if not jonin then
@@ -365,7 +404,25 @@ function JoninService.homeOf(id: string): Jonin.Point?
 		local target = override()
 		return if target then { x = target.x, z = target.z } else { x = jonin.position.x, z = jonin.position.z }
 	end
+	-- 部隊を失った上忍（と、部隊へ戻る道を切られた上忍）が歩いていれば、次の経由点へ向けて KIKAN_LEAD 先の点（経由点が
+	-- それより近ければ経由点）。道の障壁を置いている間は、データの歩きと同じく壁と自分の軍を止める落石の岩を回り込む道筋の上で
+	-- KIKAN_LEAD 先の点にする（壁や岩の向こうへ向けない）
+	local function kikanSaki(): Jonin.Point?
+		local kikan = kikanOf[id]
+		local point = if kikan then kikan.points[1] else nil
+		if not point then
+			return nil
+		end
+		local x, z =
+			MichiShohekiService.aruku(jonin.position.x, jonin.position.z, point.x, point.z, KIKAN_LEAD, 0, jonin.gun)
+		return { x = x, z = z }
+	end
 	local butai = if jonin.butai then ButaiService.get(jonin.butai) else nil
+	local kirihanashi = kirihanashiOf[id]
+	if butai and kirihanashi then
+		-- 部隊へ戻る道を切られた上忍は、選び直した拠点へ歩くか、とどまる位置で防備する（部隊の位置へ向かって岩に押し付けない）
+		return kikanSaki() or { x = kirihanashi.x, z = kirihanashi.z }
+	end
 	if butai then
 		return { x = butai.position.x, z = butai.position.z }
 	end
@@ -378,14 +435,9 @@ function JoninService.homeOf(id: string): Jonin.Point?
 		local center = range.cframe.Position
 		return { x = center.X, z = center.Z }
 	end
-	-- 部隊を失った上忍が歩いていれば、次の経由点へ向けて KIKAN_LEAD 先の点（経由点がそれより近ければ経由点）。
-	-- 道の障壁を置いている間は、データの歩きと同じく壁を回り込む道筋の上で KIKAN_LEAD 先の点にする（壁の向こうへ向けない）
-	local kikan = kikanOf[id]
-	local point = if kikan then kikan.points[1] else nil
-	if point then
-		local x, z =
-			MichiShohekiService.aruku(jonin.position.x, jonin.position.z, point.x, point.z, KIKAN_LEAD, 0, jonin.gun)
-		return { x = x, z = z }
+	local saki = kikanSaki()
+	if saki then
+		return saki
 	end
 	-- 戻る位置を今の位置にすると、個体の追いかける範囲が個体と一緒に動いてしまうので、部隊を失った位置にとどめる
 	local stranded = strandedAt[id]
@@ -404,6 +456,8 @@ function JoninService.overrideMokutekichi(id: string, mokutekichi: () -> Jonin.P
 	end
 	overrideOf[id] = mokutekichi
 	returningOf[id] = nil
+	-- 部隊へ戻る道を切られていた上忍も、挑発が先に効く（外れたら部隊へ戻る途中にし、また道を確かめる）
+	suteruKirihanashi(id)
 	publish(jonin)
 	return true
 end
@@ -431,9 +485,9 @@ function JoninService.releaseMokutekichi(id: string): boolean
 	return true
 end
 
--- 部隊から離れているか（目的地を差し替えているか、部隊へ戻る途中か）
+-- 部隊から離れているか（目的地を差し替えているか、部隊へ戻る途中か、部隊へ戻る道を切られているか）
 local function isAway(id: string): boolean
-	return overrideOf[id] ~= nil or returningOf[id] == true
+	return overrideOf[id] ~= nil or returningOf[id] == true or kirihanashiOf[id] ~= nil
 end
 
 -- 目的地を差し替えているか（秘計の挑発で誘い出されているか）
@@ -451,7 +505,19 @@ function JoninService.isStranded(id: string): boolean
 		and strandedAt[id] ~= nil
 end
 
--- 部隊を失った上忍が最後に着いた拠点（部隊を失ったときは、部隊が最後に着いた拠点）。分からなければ nil
+-- 部隊を率いているが、部隊へ戻る道を自分の軍を止める落石の岩に切られ、迂回路も無い上忍か（#129 の PM判断 2026-10-22 09:45）。
+-- この間は、部隊を失った上忍と同じ合流先の判断（HoshinService）で、今いる側から行ける自分の軍の拠点へ歩くか、とどまって防備する
+function JoninService.isKirihanashi(id: string): boolean
+	local jonin = find(id)
+	return jonin ~= nil
+		and jonin.butai ~= nil
+		and not jonin.shuryo
+		and not Jonin.isDefeated(jonin)
+		and kirihanashiOf[id] ~= nil
+end
+
+-- 部隊を失った上忍（と、部隊へ戻る道を切られた上忍）が最後に着いた拠点（部隊を失ったときは、部隊が最後に着いた拠点）。
+-- 分からなければ nil
 function JoninService.kyotenOf(id: string): string?
 	return joninKyotenOf[id]
 end
@@ -462,10 +528,11 @@ function JoninService.kikanKyotenOf(id: string): string?
 	return if kikan then kikan.kyoten else nil
 end
 
--- 部隊を失った上忍を、拠点 kyotenId へ points（経由点と、最後に拠点の中の着く位置）に沿って歩かせる。
--- target は合流先の拠点（kyotenId が合流先なら、着いたときに理由を Bobi にする）。部隊を失った上忍でないか、点が無ければ false
+-- 部隊を失った上忍（と、部隊へ戻る道を切られた上忍）を、拠点 kyotenId へ points（経由点と、最後に拠点の中の着く位置）に
+-- 沿って歩かせる。target は合流先の拠点（kyotenId が合流先なら、着いたときに理由を Bobi にする）。
+-- 部隊を失った上忍でも部隊へ戻る道を切られた上忍でもないか、点が無ければ false
 function JoninService.walkToKyoten(id: string, kyotenId: string, points: { Jonin.Point }, target: string?): boolean
-	if not JoninService.isStranded(id) or #points == 0 then
+	if not (JoninService.isStranded(id) or JoninService.isKirihanashi(id)) or #points == 0 then
 		return false
 	end
 	local copied = {}
@@ -488,14 +555,14 @@ function JoninService.finishKikan(id: string): boolean
 	return true
 end
 
--- 部隊を失った上忍の歩みを止め、今の位置にとどめる。歩いていなければ何もしない
+-- 部隊を失った上忍（と、部隊へ戻る道を切られた上忍）の歩みを止め、今の位置にとどめる。歩いていなければ何もしない
 function JoninService.stopKikan(id: string)
 	local jonin = find(id)
 	if not jonin or not kikanOf[id] then
 		return
 	end
 	kikanOf[id] = nil
-	strandedAt[id] = { x = jonin.position.x, z = jonin.position.z }
+	todomeru(jonin)
 	publish(jonin)
 end
 
@@ -520,6 +587,7 @@ function JoninService.saiki(id: string, kyotenId: string, position: Jonin.Point,
 	end
 	Jonin.setHealth(jonin, math.max(jonin.stats.MaxHealth * rate, 1))
 	jonin.butai = nil
+	kirihanashiOf[id] = nil
 	jonin.position = { x = position.x, z = position.z }
 	poisonOf[id] = nil
 	overrideOf[id] = nil
@@ -542,6 +610,7 @@ function JoninService.setButai(id: string, butaiId: string): boolean
 	end
 	jonin.butai = butaiId
 	returningOf[id] = nil
+	kirihanashiOf[id] = nil
 	kikanOf[id] = nil
 	strandedAt[id] = nil
 	joninKyotenOf[id] = nil
@@ -618,9 +687,12 @@ local function clear()
 	table.clear(kikanRiyuOf)
 	table.clear(kikanIkisakiOf)
 	table.clear(doukiOf)
+	table.clear(kirihanashiOf)
 	table.clear(arukiOf)
 	table.clear(kabegoshiOf)
 	table.clear(kabegoshiReiOf)
+	table.clear(iwagoshiOf)
+	table.clear(iwagoshiReiOf)
 	folder:ClearAllChildren()
 end
 
@@ -660,8 +732,8 @@ local function onStarted(info: StageService.StartInfo)
 end
 
 -- データの位置を、上忍の歩く速さで dt 秒ぶん target へ進める。target から HomeRadius 以内（間に壁の無い所）に着いたら true。
--- 道の障壁を置いている間は、個体と同じ次の点をたどって壁を回り込み、自分の軍を止める落石の岩の手前で止まる
--- （MichiShohekiService.aruku。置いていなければまっすぐ歩く）
+-- 道の障壁を置いている間は、個体と同じ次の点をたどって壁を回り込み、自分の軍を止める落石の岩の並びを除いた迂回路をたどる
+-- （迂回路が無ければその場にとどまる。MichiShohekiService.aruku。置いていなければまっすぐ歩く）
 local function walk(jonin: Jonin.Jonin, target: Jonin.Point, dt: number): boolean
 	local x, z, arrived = MichiShohekiService.aruku(
 		jonin.position.x,
@@ -678,8 +750,45 @@ local function walk(jonin: Jonin.Jonin, target: Jonin.Point, dt: number): boolea
 	return arrived
 end
 
+-- 部隊へ戻る道を、自分の軍を止める落石の岩に切られ、迂回路も無くなった上忍を、今の位置にとどめる（#129 の PM判断
+-- 2026-10-22 09:45）。部隊は率いたまま、部隊を失った上忍と同じ合流先の判断（HoshinService）で、今いる側から行ける自分の軍の拠点へ
+-- 歩くか、とどまって防備する。部隊へ行けるようになったら（tokeru）部隊へ戻る
+local function kirihanasu(jonin: Jonin.Jonin)
+	kirihanashiOf[jonin.id] = { x = jonin.position.x, z = jonin.position.z }
+	returningOf[jonin.id] = nil
+	kikanOf[jonin.id] = nil
+	joninKyotenOf[jonin.id] = nil
+	kikanRiyuOf[jonin.id] = nil
+	kikanIkisakiOf[jonin.id] = nil
+	publish(jonin)
+end
+
+-- 部隊へ戻る道を切られていた上忍が、部隊へ行けるようになった（岩が消えた・迂回路ができた・部隊が来た）。部隊へ戻る途中にする
+local function tokeru(jonin: Jonin.Jonin)
+	suteruKirihanashi(jonin.id)
+	returningOf[jonin.id] = true
+	publish(jonin)
+end
+
+-- 部隊の位置へ、帰還の歩き（自分の軍を止める落石の岩を除いた迂回路）で行けるか
+local function tsujiru(jonin: Jonin.Jonin, butai: Butai.Butai): boolean
+	return MichiShohekiService.tsujiru(
+		jonin.position.x,
+		jonin.position.z,
+		butai.position.x,
+		butai.position.z,
+		jonin.gun
+	)
+end
+
+-- 2点の間に、道の障壁の壁も、軍 gun の個体を止める落石の岩の並びも無いか（位置を写してよいか・経由点に着いたか）
+local function massugu(gun: Gun.Gun, ax: number, az: number, bx: number, bz: number): boolean
+	return MichiShohekiService.mitooshi(ax, az, bx, bz) and not MichiShohekiService.iwaKakaru(ax, az, bx, bz, gun)
+end
+
 -- 部隊へ戻る途中の上忍を進める。個体が出ていなければデータの位置を dt 秒ぶん歩かせる（個体は JoninKotaiService が歩かせる）。
--- 部隊の位置から HomeRadius 以内（個体が出ていれば ChaseRadius 以内）に着いたら戻る途中を終え、true を返す（部隊への追従に戻る）
+-- 部隊の位置から HomeRadius 以内（個体が出ていれば ChaseRadius 以内）に着いたら戻る途中を終え、true を返す（部隊への追従に戻る）。
+-- 部隊へ行けなければ（落石の岩に切られ、迂回路も無い）、部隊へ戻る道を切られた上忍にして false を返す
 local function walkBack(jonin: Jonin.Jonin, butai: Butai.Butai, dt: number): boolean
 	local arrived: boolean
 	if kotaiOf[jonin.id] then
@@ -687,6 +796,9 @@ local function walkBack(jonin: Jonin.Jonin, butai: Butai.Butai, dt: number): boo
 		-- その中に入ったら戻り終えたとみなす（戦っている間に戻る途中のまま残らないように）
 		local dx, dz = butai.position.x - jonin.position.x, butai.position.z - jonin.position.z
 		arrived = dx * dx + dz * dz <= Config.Kata.ChaseRadius ^ 2
+	elseif not tsujiru(jonin, butai) then
+		kirihanasu(jonin)
+		return false
 	else
 		arrived = walk(jonin, butai.position, dt)
 	end
@@ -696,9 +808,10 @@ local function walkBack(jonin: Jonin.Jonin, butai: Butai.Butai, dt: number): boo
 	return arrived
 end
 
--- 部隊を失った上忍を、歩いている道筋に沿って進める。個体が出ていなければデータの位置を dt 秒ぶん経由点に沿って歩かせ
--- （経由点の間も walk と同じ歩き方で、壁を回り込む）、出ていれば（個体が homeOf の点へ歩く）経由点に 0.5 秒で歩く距離
--- （と HomeRadius）まで、間に壁の無い所で近づいたら次の経由点へ移す（個体が経由点の手前で止まらないように）。着いたら arrive
+-- 部隊を失った上忍（と、部隊へ戻る道を切られた上忍）を、歩いている道筋に沿って進める。個体が出ていなければデータの位置を
+-- dt 秒ぶん経由点に沿って歩かせ（経由点の間も walk と同じ歩き方で、壁と自分の軍を止める落石の岩を回り込む）、出ていれば
+-- （個体が homeOf の点へ歩く）経由点に 0.5 秒で歩く距離（と HomeRadius）まで、間に壁も岩も無い所で近づいたら次の経由点へ移す
+-- （個体が経由点の手前で止まらないように）。着いたら arrive
 local function walkKikan(jonin: Jonin.Jonin, dt: number)
 	local kikan = kikanOf[jonin.id]
 	if not kikan then
@@ -711,7 +824,7 @@ local function walkKikan(jonin: Jonin.Jonin, dt: number)
 			local dx, dz = point.x - jonin.position.x, point.z - jonin.position.z
 			if
 				dx * dx + dz * dz > limit * limit
-				or not MichiShohekiService.mitooshi(jonin.position.x, jonin.position.z, point.x, point.z)
+				or not massugu(jonin.gun, jonin.position.x, jonin.position.z, point.x, point.z)
 			then
 				break
 			end
@@ -751,7 +864,12 @@ local function followOne(jonin: Jonin.Jonin, dt: number, battle: boolean)
 		jonin.butai = nil
 		returningOf[jonin.id] = nil
 		strandedAt[jonin.id] = { x = jonin.position.x, z = jonin.position.z }
-		joninKyotenOf[jonin.id] = butaiKyotenOf[jonin.id]
+		-- 部隊へ戻る道を切られてほかの拠点へ着いていた上忍は、その拠点を最後に着いた拠点のままにする（岩の向こうの、部隊の
+		-- 最後に着いた拠点にしない）。歩いている道筋はそのまま、部隊を失った上忍の歩きで続ける
+		if not (kirihanashiOf[jonin.id] and joninKyotenOf[jonin.id]) then
+			joninKyotenOf[jonin.id] = butaiKyotenOf[jonin.id]
+		end
+		kirihanashiOf[jonin.id] = nil
 		publish(jonin)
 	end
 	local override = overrideOf[jonin.id]
@@ -766,7 +884,24 @@ local function followOne(jonin: Jonin.Jonin, dt: number, battle: boolean)
 		walkKikan(jonin, dt)
 		return
 	end
+	-- 部隊へ戻る道を切られた上忍は、部隊へ行けるようになるまで、選び直した拠点へ歩くか、とどまる（個体もデータも同じ）
+	if butai and kirihanashiOf[jonin.id] then
+		if not tsujiru(jonin, butai) then
+			walkKikan(jonin, dt)
+			return
+		end
+		tokeru(jonin)
+	end
 	if not butai or kotaiOf[jonin.id] then
+		if butai and kotaiOf[jonin.id] then
+			-- 個体が戻る位置（部隊の位置）から離れていて、落石の岩に切られて行けなければ、データと同じく部隊へ戻る道を切られた
+			-- 上忍にする（個体を岩へ押し付けて待たせない）
+			local dx, dz = butai.position.x - jonin.position.x, butai.position.z - jonin.position.z
+			if dx * dx + dz * dz > Config.Jittaikaken.HomeRadius ^ 2 and not tsujiru(jonin, butai) then
+				kirihanasu(jonin)
+				return
+			end
+		end
 		if butai and returningOf[jonin.id] then
 			walkBack(jonin, butai, dt)
 		end
@@ -777,12 +912,13 @@ local function followOne(jonin: Jonin.Jonin, dt: number, battle: boolean)
 	end
 	if butai.position.x ~= jonin.position.x or butai.position.z ~= jonin.position.z then
 		-- 部隊と一緒に動いていた（前の間隔に写した位置のまま）なら、部隊の動きをそのまま写す。離れていた上忍（個体が消えた
-		-- 直後など）は、部隊の位置との間に壁があれば写さず、部隊へ戻る途中にして通れる道筋を歩かせる（位置を写して壁を越えない）
+		-- 直後など）は、部隊の位置との間に壁か自分の軍を止める落石の岩があれば写さず、部隊へ戻る途中にして通れる道筋を歩かせる
+		-- （位置を写して壁や岩を越えない）
 		local douki = doukiOf[jonin.id]
 		local together = douki ~= nil and douki.x == jonin.position.x and douki.z == jonin.position.z
 		if
 			not together
-			and not MichiShohekiService.mitooshi(jonin.position.x, jonin.position.z, butai.position.x, butai.position.z)
+			and not massugu(jonin.gun, jonin.position.x, jonin.position.z, butai.position.x, butai.position.z)
 		then
 			returningOf[jonin.id] = true
 			if not walkBack(jonin, butai, dt) then
@@ -796,13 +932,17 @@ local function followOne(jonin: Jonin.Jonin, dt: number, battle: boolean)
 end
 
 -- 個体が出ていない上忍のデータの動き（窓口の DumpJoninAruki の ugoki）。首領は Shuryo、挑発で誘い出されている間は Chohatsu、
--- 部隊へ戻る途中は Modori、部隊に合わせている間は Tsuiju、部隊を失って拠点へ歩いている間は Kikan、その場にとどまる間は Taiki
+-- 部隊へ戻る途中は Modori、部隊に合わせている間は Tsuiju、部隊へ戻る道を落石の岩に切られている間は Kirihanashi、
+-- 部隊を失って拠点へ歩いている間は Kikan、その場にとどまる間は Taiki
 local function ugokiOf(jonin: Jonin.Jonin): string
 	if jonin.shuryo then
 		return "Shuryo"
 	elseif overrideOf[jonin.id] then
 		return "Chohatsu"
 	elseif jonin.butai then
+		if kirihanashiOf[jonin.id] then
+			return "Kirihanashi"
+		end
 		return if returningOf[jonin.id] then "Modori" else "Tsuiju"
 	end
 	return if kikanOf[jonin.id] then "Kikan" else "Taiki"
@@ -813,7 +953,8 @@ local function round(value: number): number
 end
 
 -- 個体が出ていない間にデータの位置が (fromX, fromZ) から今の位置へ動いたことを、窓口の DumpJoninAruki 用に記録する。
--- 2点の間に道の障壁の壁があれば（範囲の外にいた位置から戻るときを含む）、壁を越えた回数に数える
+-- 2点の間に道の障壁の壁があれば（範囲の外にいた位置から戻るときを含む）、壁を越えた回数に数え、自分の軍を止める落石の岩の
+-- 並びがあれば、岩を越えた回数に数える
 local function noteAruki(jonin: Jonin.Jonin, fromX: number, fromZ: number)
 	local byo = round(os.clock() - startedAt)
 	local ugoki = ugokiOf(jonin)
@@ -830,6 +971,16 @@ local function noteAruki(jonin: Jonin.Jonin, fromX: number, fromZ: number)
 	if not MichiShohekiService.mitooshi(fromX, fromZ, x, z) then
 		kabegoshiOf[jonin.id] = (kabegoshiOf[jonin.id] or 0) + 1
 		kabegoshiReiOf[jonin.id] = {
+			byo = byo,
+			ugoki = ugoki,
+			from = { round(fromX), round(fromZ) },
+			to = { round(x), round(z) },
+		}
+	end
+	-- 自分の軍を止める落石の岩の並びを越えたら、岩を越えた回数に数える（#129 の PM判断 2026-10-22 09:45。岩をすり抜けない）
+	if MichiShohekiService.iwaKoeru(fromX, fromZ, x, z, jonin.gun) then
+		iwagoshiOf[jonin.id] = (iwagoshiOf[jonin.id] or 0) + 1
+		iwagoshiReiOf[jonin.id] = {
 			byo = byo,
 			ugoki = ugoki,
 			from = { round(fromX), round(fromZ) },
@@ -922,7 +1073,8 @@ local function registerDebugCommands()
 		"",
 		"出撃したステージの上忍と首領（体力・攻撃・防御・支配エリアの中か・秘計の効果の補正・個体として出ているか・毒の残り秒数・"
 			.. "差し替えた目的地・部隊へ戻る途中か・位置。部隊を失った上忍は、複製した状態 jotai・理由 riyu・合流先 ikisaki と、"
-			.. "最後に着いた拠点 joninKyoten・歩いて向かっている拠点と残りの経由点の数 kikan・とどまる位置 stranded）を JSON で返す",
+			.. "最後に着いた拠点 joninKyoten・歩いて向かっている拠点と残りの経由点の数 kikan・とどまる位置 stranded。部隊へ戻る道を"
+			.. "落石の岩に切られた上忍（#129）は、とどまる位置 kirihanashi・歩いている拠点 kikan・着いた拠点 joninKyoten）を JSON で返す",
 		function()
 			local result = {}
 			for _, jonin in joninList do
@@ -936,6 +1088,7 @@ local function registerDebugCommands()
 				local state = folder:FindFirstChild(jonin.id)
 				local kikan = kikanOf[jonin.id]
 				local stranded = if jonin.butai then nil else strandedAt[jonin.id]
+				local kirihanashi = if jonin.butai then kirihanashiOf[jonin.id] else nil
 				table.insert(result, {
 					id = jonin.id,
 					name = jonin.displayName,
@@ -963,9 +1116,11 @@ local function registerDebugCommands()
 					jotai = if state then state:GetAttribute("Jotai") else nil,
 					riyu = if state then state:GetAttribute("Riyu") else nil,
 					ikisaki = if state then state:GetAttribute("Ikisaki") else nil,
-					joninKyoten = if jonin.butai then nil else joninKyotenOf[jonin.id],
+					joninKyoten = if jonin.butai and not kirihanashi then nil else joninKyotenOf[jonin.id],
 					kikan = if kikan then { kyoten = kikan.kyoten, points = #kikan.points } else nil,
 					stranded = if stranded then { round(stranded.x), round(stranded.z) } else nil,
+					-- 部隊へ戻る道を落石の岩に切られた上忍（#129）
+					kirihanashi = if kirihanashi then { round(kirihanashi.x), round(kirihanashi.z) } else nil,
 				})
 			end
 			return HttpService:JSONEncode(result)
@@ -975,9 +1130,12 @@ local function registerDebugCommands()
 		"DumpJoninAruki",
 		"[キャラクター ID]",
 		"上忍と首領のデータの歩き（#129。道の障壁を置いているか shoheki と、上忍ごとの個体として出ているか kotai・動き ugoki"
-			.. "（Tsuiju・Modori・Chohatsu・Kikan・Taiki・Shuryo）・位置・範囲の中か naka・行き先 ikisaki・壁を回り込む次の点 tsugi・"
-			.. "残りの経由点 keiyuten・個体が出ていない間の最近の位置 kiseki（出撃からの秒・動き・x・z）と、その間に位置が壁を"
-			.. "越えた回数 kabegoshi と最後の記録 kabegoshiRei）を JSON で返す。ID を渡すとその上忍だけ",
+			.. "（Tsuiju・Modori・Kirihanashi・Chohatsu・Kikan・Taiki・Shuryo）・位置・範囲の中か naka・行き先 ikisaki・壁と自分の軍を"
+			.. "止める落石の岩を回り込む次の点 tsugi・残りの経由点 keiyuten・個体が出ていない間の最近の位置 kiseki（出撃からの秒・動き・"
+			.. "x・z）と、その間に位置が壁を越えた回数 kabegoshi と最後の記録 kabegoshiRei、落石の岩の並びを越えた回数 iwagoshi と"
+			.. "最後の記録 iwagoshiRei。部隊を率いる上忍は、部隊の位置へ岩を除いた迂回路で行けるか tsujiru。部隊へ戻る道を切られた上忍"
+			.. "（Kirihanashi）と部隊を失った上忍は、歩いている拠点 kikanSaki・理由 riyu・とどまる位置 todomaru）を JSON で返す。"
+			.. "ID を渡すとその上忍だけ",
 		function(only)
 			local list = {}
 			for _, jonin in joninList do
@@ -988,21 +1146,27 @@ local function registerDebugCommands()
 				local ikisaki: Jonin.Point? = nil
 				local override = overrideOf[jonin.id]
 				local kikan = kikanOf[jonin.id]
+				local butai = if jonin.butai then ButaiService.get(jonin.butai) else nil
+				local kirihanashi = if jonin.butai then kirihanashiOf[jonin.id] else nil
 				if override then
 					ikisaki = override()
-				elseif jonin.butai then
-					local butai = ButaiService.get(jonin.butai)
-					ikisaki = if butai then butai.position else nil
 				elseif kikan then
 					ikisaki = kikan.points[1]
+				elseif kirihanashi then
+					ikisaki = kirihanashi
+				elseif jonin.butai then
+					ikisaki = if butai then butai.position else nil
 				else
 					ikisaki = JoninService.homeOf(jonin.id)
 				end
 				local tsugi: { number }? = nil
 				if ikisaki then
-					local tx, tz = MichiShohekiService.nextPoint(x, z, ikisaki.x, ikisaki.z)
+					-- データの歩きと同じ決まり（首領は落石の岩を見ない。挑発・部隊へ戻る・拠点へ歩く上忍は見る）
+					local gun = if jonin.shuryo then nil else jonin.gun
+					local tx, tz = MichiShohekiService.nextPoint(x, z, ikisaki.x, ikisaki.z, gun)
 					tsugi = { round(tx), round(tz) }
 				end
+				local todomaru = kirihanashi or (if jonin.butai then nil else strandedAt[jonin.id])
 				local keiyuten = {}
 				for _, point in if kikan then kikan.points else {} do
 					table.insert(keiyuten, { round(point.x), round(point.z) })
@@ -1026,6 +1190,12 @@ local function registerDebugCommands()
 					kiseki = if #kiseki > 0 then kiseki else nil,
 					kabegoshi = kabegoshiOf[jonin.id] or 0,
 					kabegoshiRei = rei,
+					iwagoshi = iwagoshiOf[jonin.id] or 0,
+					iwagoshiRei = iwagoshiReiOf[jonin.id],
+					tsujiru = if butai then tsujiru(jonin, butai) else nil,
+					kikanSaki = if kikan then kikan.kyoten else nil,
+					riyu = kikanRiyuOf[jonin.id],
+					todomaru = if todomaru then { round(todomaru.x), round(todomaru.z) } else nil,
 				})
 			end
 			return HttpService:JSONEncode({ shoheki = MichiShohekiService.isActive(), jonin = list })
@@ -1035,7 +1205,8 @@ local function registerDebugCommands()
 		"SetJoninPosition",
 		"<キャラクター ID> <x> <z>",
 		"上忍か首領の位置を書き換える。首領は本陣の範囲の外へ出さず、範囲の縁へ寄せる。上忍は次の間隔で率いる部隊の位置へ戻る"
-			.. "（道の障壁を置いていて、部隊の位置との間に壁があれば、通れる道筋を歩いて戻る）。"
+			.. "（道の障壁を置いていて、部隊の位置との間に壁か自分の軍を止める落石の岩があれば、通れる道筋を歩いて戻る。"
+			.. "岩に切られて迂回路も無ければ、部隊へ戻る道を切られた上忍になる）。"
 			.. "部隊を失った上忍は、歩くのを止めてその位置にとどまり、次の判断で今の位置から道筋を決め直す（確認用）",
 		function(id, x, z)
 			local position = { x = DebugCommand.toNumber(x, "x"), z = DebugCommand.toNumber(z, "z") }
@@ -1046,6 +1217,10 @@ local function registerDebugCommands()
 			if JoninService.isStranded(id) then
 				kikanOf[id] = nil
 				strandedAt[id] = { x = jonin.position.x, z = jonin.position.z }
+			end
+			-- 部隊へ戻る道を切られていた上忍は、次の間隔で今の位置から部隊へ行けるかを確かめ直す
+			if jonin.butai then
+				suteruKirihanashi(id)
 			end
 			return `{jonin.displayName} の位置を ({round(jonin.position.x)}, {round(jonin.position.z)}) にした`
 		end

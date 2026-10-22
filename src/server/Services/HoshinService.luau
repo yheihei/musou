@@ -39,6 +39,10 @@
 --   （挑発の決まりのまま）。経路なしで待つ間、突破の拠点の中で攻める間、帰り道の上で交戦か順番待ちをしている間はふだんどおり
 -- - 部隊を失った上忍（#102）も同じ間隔で判断し（Hoshin.decideJonin）、合流先の拠点へ、つながりの道の経由点に沿って
 --   歩かせる（JoninService.walkToKyoten）。理由と合流先の名前は JoninService.setKikanRiyu で上忍の Attribute に渡す
+-- - 部隊を率いているが、部隊へ戻る道を自分の軍を止める落石の岩に切られ、迂回路も無い上忍（JoninService.isKirihanashi。#129 の
+--   PM判断 2026-10-22 09:45）も、部隊を失った上忍と同じ判断で、今いる側から行ける合流先の拠点へ歩かせるか、その場で防備させる。
+--   判断には、道の障壁の計算で求めた、岩を越えずに向かえる拠点（MichiShohekiService.hashi）を渡す（岩の向こうの拠点から測らない）。
+--   上忍が岩を回る迂回路で通り抜けない拠点（自分の軍でない拠点）は、MichiShohekiService.setTooranaiProvider で渡す
 -- - 軍団の帳簿の再編（#181）では、GundanService が目的地を差し替える。再編中は再編先にとどめ（overrideKyoten。理由は Saihen）、
 --   再編中断で上忍が部隊を率いていれば、部隊を失った上忍の合流先と同じ選び方（Hoshin.decideJonin を部隊の今の位置から）で
 --   選んだ拠点へ、同じ間隔で判断し直しながら道の次の拠点ずつ向かわせる（overrideGouryu。理由は SaihenChudan）。
@@ -69,6 +73,7 @@ local HeitansenService = require(script.Parent.HeitansenService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
+local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local StageService = require(script.Parent.StageService)
 
 -- 方針で動かす部隊の、配置で決めた方針と担当の拠点
@@ -333,9 +338,14 @@ local function gouryuInputOf(butai: Butai.Butai): Hoshin.Jonin
 	}
 end
 
--- 部隊を失った上忍を判断に渡す形にする（thinkJonin と shindanOf が使う）
+-- 部隊を失った上忍（と、部隊へ戻る道を落石の岩に切られた上忍）を判断に渡す形にする（thinkJonin と shindanOf が使う）。
+-- 道の障壁の上で自分の軍を止める落石の岩があれば、岩を越えずに向かえる拠点（hashi）も渡す（#129 の PM判断 2026-10-22 09:45）。
+-- 部隊へ戻る道を切られた上忍がまだどこにも着いていなければ、今いる拠点の中を最後に着いた拠点とみなす
 local function joninInputOf(jonin: Jonin.Jonin): Hoshin.Jonin
 	local kyoten = JoninService.kyotenOf(jonin.id)
+	if not kyoten and JoninService.isKirihanashi(jonin.id) then
+		kyoten = KyotenService.kyotenAt(jonin.position)
+	end
 	return {
 		id = jonin.id,
 		gun = jonin.gun,
@@ -346,7 +356,13 @@ local function joninInputOf(jonin: Jonin.Jonin): Hoshin.Jonin
 		atKyoten = kyoten ~= nil and KyotenService.contains(kyoten, jonin.position),
 		override = JoninService.isOverridden(jonin.id),
 		previous = joninDecisions[jonin.id],
+		hashi = MichiShohekiService.hashi(jonin.position.x, jonin.position.z, jonin.gun),
 	}
+end
+
+-- 合流先の判断で動かす上忍か（部隊を失った上忍と、部隊へ戻る道を落石の岩に切られた上忍）
+local function isGouryuJonin(id: string): boolean
+	return JoninService.isStranded(id) or JoninService.isKirihanashi(id)
 end
 
 -- 再編中断した上忍が率いる部隊（overrideGouryu。#181）を、部隊を失った上忍の合流先（#102）と同じ選び方で選んだ拠点へ、
@@ -566,10 +582,10 @@ local function applyJonin(jonin: Jonin.Jonin, decision: Hoshin.JoninDecision)
 	JoninService.setKikanRiyu(jonin.id, "Gouryu", name)
 end
 
--- 部隊を失った上忍の合流先を決め直す
+-- 部隊を失った上忍（と、部隊へ戻る道を落石の岩に切られた上忍。#129）の合流先を決め直す
 local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin.Tsunagari }, tekiList: { Hoshin.Teki })
 	for _, jonin in JoninService.list() do
-		if not JoninService.isStranded(jonin.id) then
+		if not isGouryuJonin(jonin.id) then
 			joninDecisions[jonin.id] = nil
 			walkGapOf[jonin.id] = nil
 			continue
@@ -585,7 +601,7 @@ end
 -- 部隊（overrideGouryu）の理由を Teishi にする
 local function markTeishi(now: number)
 	for _, jonin in JoninService.list() do
-		if JoninService.isStranded(jonin.id) and not JoninService.isOverridden(jonin.id) then
+		if isGouryuJonin(jonin.id) and not JoninService.isOverridden(jonin.id) then
 			JoninService.stopKikan(jonin.id)
 			JoninService.setKikanRiyu(jonin.id, "Teishi", nil)
 		end
@@ -922,7 +938,7 @@ local function describe(): { [string]: any }
 	local joninList = {}
 	for _, jonin in JoninService.list() do
 		local decision = joninDecisions[jonin.id]
-		if not decision and not JoninService.isStranded(jonin.id) then
+		if not decision and not isGouryuJonin(jonin.id) then
 			continue
 		end
 		table.insert(joninList, {
@@ -931,6 +947,8 @@ local function describe(): { [string]: any }
 			kyoten = JoninService.kyotenOf(jonin.id),
 			kikan = JoninService.kikanKyotenOf(jonin.id),
 			override = if JoninService.isOverridden(jonin.id) then true else nil,
+			-- 部隊を率いているが、部隊へ戻る道を落石の岩に切られた上忍（#129）
+			kirihanashi = if JoninService.isKirihanashi(jonin.id) then true else nil,
 			decision = if decision
 				then { kind = decision.kind, kyoten = decision.kyoten, next = decision.next, riyu = decision.riyu }
 				else nil,
@@ -1125,6 +1143,17 @@ function HoshinService.start()
 		local jonin = JoninService.get(joninId)
 		local butaiId = if jonin then jonin.butai else nil
 		return butaiId ~= nil and HoshinService.isTettaiIdo(butaiId)
+	end)
+	-- 上忍が落石の岩を回る迂回路は、方針の道のりと同じく、自分の軍の拠点だけを通り抜ける（相手の軍と無所属の拠点には入れるが、
+	-- 先へは進まない。#129 の PM判断 2026-10-22 09:45）
+	MichiShohekiService.setTooranaiProvider(function(gun): { [string]: boolean }
+		local result: { [string]: boolean } = {}
+		for _, kyoten in KyotenService.list() do
+			if kyoten.gun ~= gun then
+				result[kyoten.id] = true
+			end
+		end
+		return result
 	end)
 
 	task.spawn(function()
