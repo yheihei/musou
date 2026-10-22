@@ -739,6 +739,30 @@ test(
 		expect(zoen.jotai).toBe("攻略 → 川辺")
 		expect(zoen.heisu).toBe("兵力 60")
 		expect(zoen.shiki).toBe("部隊なし")
+		-- 増援を待つ防衛の上忍の迎え撃ち（#181）は、部隊の迎え撃ちと同じく「迎撃 → {相手}」、救援の上忍は「救援 → {拠点}」
+		-- （前は動きのコードが Taiki になり「待機」と出た）
+		local geigeki = ButaiJotai.joninShosaiOf({
+			name = "敵将2",
+			jotai = "Geigeki",
+			riyu = "Geigeki",
+			ikisaki = "味方将3の部隊",
+			health = 300,
+			gundan = { yobihei = 25, zanheiryoku = 30, jotai = "Zoen" },
+		})
+		expect(geigeki.fuda).toBe(nil)
+		expect(geigeki.jotai).toBe(`{ButaiJotai.GEIGEKI} → 味方将3の部隊`)
+		expect(geigeki.jotai).toBe("迎撃 → 味方将3の部隊")
+		expect(geigeki.taiki).toBe(false)
+		local kyuen = ButaiJotai.joninShosaiOf({
+			name = "敵将2",
+			jotai = "Kyuen",
+			riyu = "Kyuen",
+			ikisaki = "川上",
+			health = 300,
+			gundan = { yobihei = 25, zanheiryoku = 30, jotai = "Zoen" },
+		})
+		expect(kyuen.jotai).toBe("救援 → 川上")
+		expect(kyuen.taiki).toBe(false)
 		-- 予備兵はあるが帰る道が無く、帰り道を開く拠点を攻める上忍は、札が帰還不能で、2行目は突破
 		local toppa = ButaiJotai.joninShosaiOf({
 			name = "味方将3",
@@ -1780,6 +1804,33 @@ test(
 		expect(stranded.butai).toBe(nil)
 		expect((stranded.gundan :: ButaiJotai.GundanInput).butai).toBe(B_ID)
 		expect(ButaiJotai.joninShosaiInputOf(J_ID, attributesOf(joninSettei({ Health = 0 })))).toBe(nil)
+	end
+)
+
+test(
+	"部隊を失った上忍の動きのコードは、合流・防備・挑発と単騎の動き（迎え撃ち・救援も）は理由のまま、ほかはその場で待つ",
+	function()
+		for _, riyu in
+			{ "Gouryu", "Bobi", "Chohatsu", "Koryaku", "Geigeki", "Kyuen", "Saisetsuzoku", "Toppa", "Tettai", "Kikan" }
+		do
+			expect(ButaiJotai.joninJotaiCodeOf(riyu)).toBe(riyu)
+		end
+		for _, riyu in { "Shubi", "KeiroNashi", "Kiken", "Teishi", "Senryoku" } do
+			expect(ButaiJotai.joninJotaiCodeOf(riyu)).toBe("Taiki")
+		end
+		expect(ButaiJotai.joninJotaiCodeOf(nil)).toBe("Taiki")
+		-- 動きのコードがそのまま動きの文になる（単騎の動きのどれも「待機」にならない）
+		for _, riyu in { "Koryaku", "Geigeki", "Kyuen", "Saisetsuzoku", "Toppa", "Tettai", "Kikan" } do
+			local text = ButaiJotai.joninShosaiOf({
+				name = "敵将2",
+				jotai = ButaiJotai.joninJotaiCodeOf(riyu),
+				riyu = riyu,
+				ikisaki = "峠のふもと",
+				health = 300,
+			})
+			expect(text.taiki).toBe(false)
+			expect(string.find(text.jotai :: string, "待機", 1, true)).toBe(nil)
+		end
 	end
 )
 

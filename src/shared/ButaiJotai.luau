@@ -35,7 +35,8 @@
 --   待機は今までどおり（「進軍 → {行き先}」「待機」）。兵站の「孤立」、交戦の「苦戦」とは別に書く
 --   （回復の処理は無いので「回復待ち」とは書かない）
 -- - 部隊を失って生き残った味方の上忍の詳細（joninShosaiOf）は、印と上忍の名前・動き・兵力と「部隊なし」の3行（上忍の体力は
---   出さない）。理由の無い待機は「待機」だけ（3行目の「部隊なし」を2行目で繰り返さない）
+--   出さない）。理由の無い待機は「待機」だけ（3行目の「部隊なし」を2行目で繰り返さない）。動き（上忍の Attribute の Jotai）の
+--   コードは、サーバーが理由のコードから joninJotaiCodeOf で決める
 -- - 軍団の帳簿（#181）が有効な戦闘では、部隊と上忍の Configuration の Attribute（Gundan・GundanYobihei・GundanZanheiryoku・
 --   GundanJotai・GundanRiyu・GundanChudan・GundanSaki）から、兵力の行に軍団の残兵力を出し、健在でない軍団の状態
 --   （帰還・帰還不能・再編中・防備・再編中断・退避中（再起待ち）・退場）を名前の行の札に出す（#119・#182）。札は、上忍と上忍が
@@ -130,8 +131,8 @@ export type JoninShosaiInput = {
 	name: string,
 	-- 上忍の Attribute の率いる部隊 ID（Butai。上忍の側のつながり）。部隊を失っていれば nil
 	butai: string?,
-	-- サーバーが上忍の Attribute に書いた、部隊を失った後の動きのコード（Gouryu・Bobi・Chohatsu・Taiki）・
-	-- 理由のコード（TAIKI のキー）・行き先の名前。
+	-- サーバーが上忍の Attribute に書いた、部隊を失った後の動きのコード（Gouryu・Bobi・Chohatsu・Taiki と単騎の動き。
+	-- joninJotaiCodeOf）・理由のコード（TAIKI のキー）・行き先の名前。
 	-- 無ければ nil
 	jotai: string?,
 	riyu: string?,
@@ -240,6 +241,21 @@ ButaiJotai.IDOU = {
 	Toppa = "突破",
 	Gouryu = "合流",
 } :: { [string]: string }
+-- 迎え撃ちの2行目の頭（「迎撃 → {相手}」）。迎え撃ちに向かう部隊と、増援を待つ防衛の上忍の迎え撃ち（#181）に使う
+ButaiJotai.GEIGEKI = "迎撃"
+
+-- 部隊を失った上忍の動きのコード（上忍の Attribute の Jotai）に、理由のコードをそのまま使う単騎の動き（#181。HoshinService が
+-- 単騎の判断の理由を渡す）。攻略・迎え撃ち・救援・再接続・突破・撤退・帰還。迎え撃ちと救援は、増援を待つ防衛・救援の上忍
+-- （#181 の PM判断 2026-10-23 00:38 の続き。前は Taiki になり「待機」と出た）
+local TANKI_IDOU = {
+	Koryaku = true,
+	Geigeki = true,
+	Kyuen = true,
+	Saisetsuzoku = true,
+	Toppa = true,
+	Tettai = true,
+	Kikan = true,
+} :: { [string]: boolean }
 
 -- 待つ実理由のコードの文（サーバーが部隊と、部隊を失った上忍の Riyu に書く）。待機の詳細を、それ自体が待つ様子の語
 -- （TAIKI_TANDOKU）はその語だけ、ほかは「待機（{文}）」と書く。守備は守る拠点を添える（shubiText）
@@ -290,6 +306,16 @@ function ButaiJotai.jotaiOf(kosen: boolean, junban: boolean, mokutekichi: boolea
 		return "Kosen"
 	elseif mokutekichi and not junban then
 		return "Shingun"
+	end
+	return "Taiki"
+end
+
+-- 部隊を失った上忍の動きのコード（上忍の Attribute の Jotai。JoninService が書き、joninShosaiOf が読む）。riyu は上忍の理由
+-- （HoshinService が書いた理由か、挑発で誘い出されている間の Chohatsu）。合流・防備・挑発と単騎の動き（TANKI_IDOU）はそのコード、
+-- ほか（理由の無い待機・守備・経路なし・危険・停止中）はその場で待つ Taiki
+function ButaiJotai.joninJotaiCodeOf(riyu: string?): string
+	if riyu == "Gouryu" or riyu == "Bobi" or riyu == "Chohatsu" or (riyu ~= nil and TANKI_IDOU[riyu]) then
+		return riyu :: string
 	end
 	return "Taiki"
 end
@@ -488,7 +514,7 @@ local function jotaiText(input: ShosaiInput, gundan: GundanInput?, hikiiru: bool
 	if input.jotai == "Shingun" then
 		local ikisaki = input.ikisaki
 		if input.geigeki then
-			return if ikisaki then `迎撃 → {ikisaki}` else "進軍"
+			return if ikisaki then `{ButaiJotai.GEIGEKI} → {ikisaki}` else "進軍"
 		end
 		-- 攻略・帰還・撤退など、サーバーが動きの理由を書いた進軍は、その理由と目指す拠点で書く
 		local idou = if riyu then ButaiJotai.IDOU[riyu] else nil
@@ -577,14 +603,17 @@ local function joninGundanOf(input: JoninShosaiInput): GundanInput?
 end
 
 -- 部隊を失った上忍の2行目。挑発に誘い出されている間は「挑発に乗った」、単騎で戦う上忍（#181）は単騎の動きと目指す拠点
--- （「突破 → {拠点}」など）、帳簿の戦闘で軍団が再編中か再編中断なら軍団の実際の状態（判断の停止中は除く。gundan は照らした
--- 軍団の様子）、動きのコード（jotai）が合流で行き先があれば
+-- （「突破 → {拠点}」など。迎え撃ちは部隊と同じく「迎撃 → {相手}」）、帳簿の戦闘で軍団が再編中か再編中断なら軍団の実際の状態
+-- （判断の停止中は除く。gundan は照らした軍団の様子）、動きのコード（jotai）が合流で行き先があれば
 -- 「合流 → {行き先}」、防備は「防備（{行き先}）」、それ以外は理由があれば待つ理由の書き方（「停止中」「待機（帰り道なし）」）、
 -- 何も無ければ「待機」（部隊を失ったことは3行目の「部隊なし」で書く）
 local function joninJotaiText(input: JoninShosaiInput, gundan: GundanInput?): (string, boolean)
 	local jotai, ikisaki = input.jotai, input.ikisaki
 	if jotai == "Chohatsu" then
 		return "挑発に乗った", false
+	elseif jotai == "Geigeki" then
+		-- 増援を待つ防衛の上忍の迎え撃ち（#181）。行き先は迎え撃つ相手の部隊の名前で、部隊の迎え撃ちと同じ書き方
+		return if ikisaki then `{ButaiJotai.GEIGEKI} → {ikisaki}` else "進軍", false
 	end
 	local idou = if jotai then ButaiJotai.IDOU[jotai] else nil
 	-- 単騎で戦う上忍（#181。合流のほかの動きのコードは単騎の判断だけが書く）は、軍団の再編中断の文より今の単騎の動き

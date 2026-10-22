@@ -76,7 +76,8 @@
 --   通れないつながりと相手の拠点を飛び越えない
 -- - 率いる部隊を失ったが、予備兵か合流中の増援がある上忍（増援 Zoen。#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ
 --   駆けつける」）は、補充へ帰らずに、配置の部隊の方針と担当の拠点のまま（呼ぶ側が渡す。無ければ攻略）兵数を比べない部隊と同じ判断で
---   進軍・交戦を続ける（decideTanki の mode Zoen）
+--   進軍・交戦を続ける（decideTanki の mode Zoen）。防衛の上忍の迎え撃ちは、担当の拠点の中心から GeigekiDistance の外にいれば
+--   担当の拠点へ道に沿って向かい（相手の部隊は butai に残す）、中なら相手の部隊へ向かう。担当の拠点へたどれなければ迎え撃たない
 -- - 増援の道筋（zoenMichi。#181 の PM判断 2026-10-23 00:38）。将（率いる部隊があれば部隊）の今の位置から、部隊の判断と同じ道のりの
 --   測り方で、相手の拠点を通らずに自分の軍の本陣へ戻る道筋の点の並びを返す。本陣へたどれなければ孤立（#102 の攻略の部隊の孤立と同じ。
 --   相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれない）として nil。増援はこの道筋の上に出て、道筋を逆にたどって将へ走る
@@ -160,14 +161,17 @@ export type Riyu =
 -- - Gouryu 合流（防備する拠点へ歩いている）、Bobi 防備（着いた拠点にとどまる）、
 --   KeiroNashi 経路なし（たどれる本陣へつながった拠点が無い）、Kiken 危険（たどれる拠点がすべて危険）、
 --   Chohatsu 挑発（目的地を差し替えられて誘い出されている）、Teishi 判断の停止（窓口の SetHoshinAI false）
--- 上忍の Attribute の Jotai（動きのコード）は、Gouryu・Bobi・Chohatsu ならそのコード、ほかは Taiki（その場で待つ）
+-- 上忍の Attribute の Jotai（動きのコード）は、Gouryu・Bobi・Chohatsu と単騎の動きの理由（Koryaku・Geigeki・Kyuen・Saisetsuzoku・
+-- Toppa・Tettai・Kikan。#181）ならそのコード、ほかは Taiki（その場で待つ）。決めるのは ButaiJotai.joninJotaiCodeOf
 export type JoninRiyu = "Gouryu" | "Bobi" | "KeiroNashi" | "Kiken" | "Chohatsu" | "Teishi"
 
 -- 判断の結果。Kyoten は拠点を目指す（next は次に向かう拠点。道筋の上で着いていれば nil）、
 -- Butai は相手の部隊を迎え撃つ、Stay はその場にとどまる。riyu は待つか動く理由。
 -- tettai は撤退の続き（撤退・突破と、撤退の途中の経路なし）の判断か。行き先に着くまで続ける。
 -- semesaki は撤退の続きの判断で、後方を失った攻め先（相手の本陣か通常拠点。分かれば。経路なしで待つ間に後方が戻ったかを見る。
--- 離れる相手を決めるときの、元の攻め先）
+-- 離れる相手を決めるときの、元の攻め先）。
+-- 増援を待つ防衛の上忍の迎え撃ち（decideTanki の mode Zoen。理由は Geigeki）は、Butai でも kyoten に担当の拠点を添え、担当の拠点へ
+-- 道に沿って向かう間は Kyoten に迎え撃つ相手の butai と position を残す
 export type Decision = {
 	kind: "Kyoten" | "Butai" | "Stay",
 	kyoten: string?,
@@ -1524,12 +1528,47 @@ function Hoshin.decideSeiatsuSaisetsuzoku(
 	return result
 end
 
+-- 増援で進軍を続ける防衛の上忍（decideTanki の mode Zoen）の迎え撃ち（#181 の PM判断 2026-10-23 00:38「合流を待つ将の永久停止が
+-- ないこと」）。decision は部隊と同じ判断（decide）が返した迎え撃ち（kind Butai）。担当の拠点から離れた上忍を、相手の部隊へ
+-- まっすぐ向かわせない（離れた所から道の無い所を横切って近道しない）ので、
+-- - 担当の拠点の中か、担当の拠点の中心から GeigekiDistance の中（迎え撃つ相手のいる範囲）にいれば、部隊と同じく相手の部隊の今の
+--   位置へ向かう（kind Butai のまま。kyoten に担当の拠点を添える）
+-- - その外にいれば、担当の拠点へ道に沿って向かう（kind Kyoten、理由は Geigeki のまま。butai と position も残す。範囲に入れば相手へ）
+-- - 担当の拠点へたどれなければ、迎え撃たない判断（担当の拠点か、道のりが一番近い自分の軍の拠点へ戻る）にする
+-- 交戦の距離に入った相手と戦うのは呼ぶ側（JoninService）のまま
+local function geigekiTanki(
+	walker: Butai,
+	decision: Decision,
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari },
+	p: Params
+): Decision
+	local tanto = indexById(kyotenList)[walker.tanto]
+	decision.kyoten = walker.tanto
+	if tanto then
+		local naka = walker.atKyoten and walker.kyoten == walker.tanto
+		if naka or distance(walker.position.x, walker.position.z, tanto.x, tanto.z) <= p.GeigekiDistance then
+			return decision
+		end
+	end
+	local reach = reachOf(walker, kyotenList, tsunagariList)
+	if tanto and reach[walker.tanto] then
+		local toTanto = toward(reach, walker.tanto, "Geigeki")
+		toTanto.butai = decision.butai
+		toTanto.position = decision.position
+		return toTanto
+	end
+	return Hoshin.decide(walker, kyotenList, tsunagariList, {}, p)
+end
+
 -- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42。率いる部隊の無い上忍のうち、呼ぶ側が帳簿の状態から決めたもの）が向かう拠点か、
 -- その場で待つ理由を決める。mode は Zoen（増援。予備兵か合流中の増援がある）か Totsugeki（突撃。率いる兵も予備兵も無い）か
 -- Toppa（突破。旧仕様の、予備兵はあるが帰る道が無く待つ。今の帳簿は渡さない）、previous は前の単騎の判断。上忍を、兵数を比べない
 -- 部隊と同じ形にして判断する
 -- - 増援（#181 の PM判断 2026-10-23 00:38）は、hoshin（配置の部隊の方針と担当の拠点。無ければ攻略で、担当の拠点は最後に着いた拠点）の
---   部隊と同じ判断（decide）。補充へ帰らずに、今の方針で進軍・交戦を続け、増援の合流を受ける
+--   部隊と同じ判断（decide）。補充へ帰らずに、今の方針で進軍・交戦を続け、増援の合流を受ける。防衛の迎え撃ちは、担当の拠点から
+--   離れていれば担当の拠点へ道に沿って向かい、近ければ相手の部隊へ向かう（geigekiTanki。理由はどちらも Geigeki）。救援は部隊と同じく
+--   救援が要る拠点へ向かう（Kyuen）
 -- - 突撃は、攻略の部隊と同じ判断（decide）。相手の拠点を通らずにたどれる、道のりが一番近い相手の拠点を目指す（Koryaku。相手の
 --   拠点には入るが先へは進まない。中にとどまって落とすまで攻める）。孤立したら（相手の拠点を通らないと本陣へつながった自分の軍の
 --   拠点へ行けない）つなぎ直す最初の相手の拠点を攻めるか（Saisetsuzoku）、自分の軍の拠点へ下がる（Kikan・KeiroNashi）。
@@ -1572,7 +1611,14 @@ function Hoshin.decideTanki(
 		walker.hoshin = hoshin.hoshin
 		walker.tanto = hoshin.tanto
 	end
-	if mode == "Totsugeki" or mode == "Zoen" then
+	if mode == "Zoen" then
+		local decision = Hoshin.decide(walker, kyotenList, tsunagariList, tekiList, p)
+		if decision.kind == "Butai" then
+			return geigekiTanki(walker, decision, kyotenList, tsunagariList, p)
+		end
+		return decision
+	end
+	if mode == "Totsugeki" then
 		return Hoshin.decide(walker, kyotenList, tsunagariList, tekiList, p)
 	end
 	local connected = Hoshin.honjinConnected(kyotenList, tsunagariList, jonin.gun)

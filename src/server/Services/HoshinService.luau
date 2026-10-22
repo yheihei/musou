@@ -59,11 +59,14 @@
 --   GundanService が渡す）は、合流先の判断の代わりに単騎の判断（Hoshin.decideTanki）で歩かせる。突撃（率いる兵も予備兵も無い）は
 --   いつも、突破（予備兵はあるが帰る道が無い）は合流先の判断が待つ（向かえる先が無い）間だけ。合流先の判断は今までどおり求めて
 --   帳簿の再編先に渡す（突破の上忍は、帰る道が戻ったら合流先へ帰る）。道筋の次の拠点ずつ、つながりの経由点に沿って歩かせ、
---   相手の拠点の先へは進まない。理由（Koryaku・Saisetsuzoku・Toppa・Tettai・Kikan・Shubi・KeiroNashi）と目指す拠点の名前を
+--   相手の拠点の先へは進まない。理由（Koryaku・Geigeki・Kyuen・Saisetsuzoku・Toppa・Tettai・Kikan・Shubi・KeiroNashi）と
+--   目指す拠点の名前（迎え撃ちは相手の部隊の名前）を
 --   上忍の Attribute に渡す。戦うのは JoninService（交戦の距離に入った相手と戦い、戦う間は歩かない）
 -- - 増援（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）。率いる部隊を失ったが予備兵か合流中の増援がある
 --   上忍（JoninService.tankiOf が Zoen）は、補充へ帰らずに、配置の部隊（上忍の軍団 ID と同じ部隊 ID）の方針と担当の拠点のまま、
---   兵数を比べない部隊と同じ判断（Hoshin.decideTanki の mode Zoen）で進軍・交戦を続ける。将のもとへ走る増援の部隊
+--   兵数を比べない部隊と同じ判断（Hoshin.decideTanki の mode Zoen）で進軍・交戦を続ける。防衛の上忍の迎え撃ち（Geigeki）は、
+--   担当の拠点から離れていれば担当の拠点へ道に沿って、近ければ相手の部隊の今の位置へ歩かせ、救援（Kyuen）は救援が要る拠点へ
+--   歩かせる（applyTanki。動きのコードは理由のまま。前は止まって「待機」になった）。将のもとへ走る増援の部隊
 --   （ButaiService.zoenOf）は方針で動かさず（目的地と理由は GundanService の ZoenService が決める）、迎え撃つ相手にも数えない。
 --   増援の道筋（将から本陣へ戻る道筋と孤立）は zoenMichiOf で、判断と同じ入力（拠点・つながり・上忍の hashi）から求める
 
@@ -610,8 +613,21 @@ local function applyJonin(jonin: Jonin.Jonin, decision: Hoshin.JoninDecision)
 end
 
 -- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42）の判断（Hoshin.decideTanki）に沿って歩かせ、理由と目指す拠点の名前を渡す。
--- 目指す拠点の中にとどまる間（相手の拠点を攻めている・帰り道を開く拠点で戦っている）も、理由と拠点の名前はそのまま
+-- 目指す拠点の中にとどまる間（相手の拠点を攻めている・帰り道を開く拠点で戦っている）も、理由と拠点の名前はそのまま。
+-- 増援を待つ防衛の上忍の迎え撃ち（理由 Geigeki。#181 の PM判断 2026-10-23 00:38「合流を待つ将の永久停止…がないこと」）は、
+-- 行き先の名前を迎え撃つ相手の部隊の表示名にする（部隊の迎え撃ちと同じ「迎撃 → {相手}」）。担当の拠点の近く（kind Butai）なら
+-- 相手の部隊の今の位置へ、判断ごとに歩き直させる（防衛の部隊と同じ。壁は JoninService の歩きが回り込む）。離れていれば（kind
+-- Kyoten）担当の拠点へ道に沿って歩かせる。交戦の距離に入ったら JoninService が戦わせる（戦う間は歩かない）
 local function applyTanki(jonin: Jonin.Jonin, decision: Hoshin.Decision)
+	local aite = if decision.riyu == "Geigeki" then decision.butai else nil
+	local aiteName = if aite then ButaiService.displayNameOf(aite) or aite else nil
+	local position = decision.position
+	if decision.kind == "Butai" and position and decision.kyoten then
+		walkGapOf[jonin.id] = nil
+		JoninService.walkToKyoten(jonin.id, decision.kyoten, { { x = position.x, z = position.z } }, nil)
+		JoninService.setKikanRiyu(jonin.id, decision.riyu, aiteName)
+		return
+	end
 	local target = decision.kyoten
 	if decision.kind ~= "Kyoten" or not target then
 		JoninService.stopKikan(jonin.id)
@@ -625,7 +641,7 @@ local function applyTanki(jonin: Jonin.Jonin, decision: Hoshin.Decision)
 			JoninService.stopKikan(jonin.id)
 		end
 	end
-	JoninService.setKikanRiyu(jonin.id, decision.riyu, kyotenNames[target] or target)
+	JoninService.setKikanRiyu(jonin.id, decision.riyu, aiteName or kyotenNames[target] or target)
 end
 
 -- 部隊を失った上忍（と、部隊へ戻る道を落石の岩に切られた上忍。#129）の合流先を決め直す。単騎で戦う上忍（#181）は、突撃なら
@@ -643,6 +659,10 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 		-- 誘い出されている間は前の判断を消し、外れたら今の位置から最新の兵站で選び直す
 		joninDecisions[jonin.id] = if decision.riyu == "Chohatsu" then nil else decision
 		local tanki = JoninService.tankiOf(jonin.id)
+		-- 前の単騎の判断が、迎え撃つ相手の部隊へ歩く判断だったか（相手の位置への道筋は、拠点へ歩く判断に替わったら捨てる。
+		-- 同じ拠点へ歩く道筋とみなして、古い相手の位置へ歩き続けない）
+		local before = tankiDecisions[jonin.id]
+		local oikake = before ~= nil and before.kind == "Butai"
 		if
 			decision.riyu ~= "Chohatsu"
 			and JoninService.isStranded(jonin.id)
@@ -661,9 +681,15 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 				nil,
 				if entry then { hoshin = entry.hoshin, tanto = entry.tanto } else nil
 			)
+			if oikake and handan.kind ~= "Butai" then
+				JoninService.stopKikan(jonin.id)
+			end
 			tankiDecisions[jonin.id] = handan
 			applyTanki(jonin, handan)
 		else
+			if oikake then
+				JoninService.stopKikan(jonin.id)
+			end
 			tankiDecisions[jonin.id] = nil
 			applyJonin(jonin, decision)
 		end
@@ -1087,7 +1113,13 @@ local function describe(): { [string]: any }
 			-- 単騎で戦う上忍（#181）の様子と、単騎の判断（歩かせている先。突破は合流先の判断が待つ間だけ）
 			tanki = JoninService.tankiOf(jonin.id),
 			tankiDecision = if tanki
-				then { kind = tanki.kind, kyoten = tanki.kyoten, next = tanki.next, riyu = tanki.riyu }
+				then {
+					kind = tanki.kind,
+					kyoten = tanki.kyoten,
+					next = tanki.next,
+					riyu = tanki.riyu,
+					butai = tanki.butai,
+				}
 				else nil,
 			position = { round(jonin.position.x), round(jonin.position.z) },
 		})
@@ -1140,7 +1172,7 @@ local function registerDebugCommands()
 			.. "差し替えた目的地・位置と、撤退の続きを始めてからの秒数（tettaiByo）・離れた相手（tettaiAite）・行き先へ動いているか"
 			.. "（tettaiIdo。個体がプレイヤーを狙わずに部隊について歩く間）・今いる道（michi）と道のりを測り始める拠点までの道のり"
 			.. "（kiten）と、部隊を失った上忍の合流先の判断（jonin の decision）・単騎で戦う上忍（#181）の様子 tanki と単騎の判断"
-			.. " tankiDecision を JSON で返す",
+			.. " tankiDecision（迎え撃ちは相手の部隊 butai も）を JSON で返す",
 		function()
 			return HttpService:JSONEncode(describe())
 		end

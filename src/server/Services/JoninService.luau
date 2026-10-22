@@ -43,8 +43,10 @@
 --   次の経由点へ移る。着いたら、着いた拠点を最後に着いた拠点にしてその場にとどまる（合流先なら理由を Bobi にする）。
 --   目的地を差し替えている間（挑発）は歩くのを止め、外れたら次の判断で選び直す
 -- - 部隊を失った上忍だけ、Attribute で動き（Jotai。合流先へ歩いている間は Gouryu、着いて防備している間は Bobi、
---   挑発で誘い出されている間は Chohatsu、その場で待つ間は Taiki）・理由（Riyu。Hoshin.luau の JoninRiyu のコード）・
---   合流先の拠点の名前（Ikisaki。歩いている間と防備している間）を複製する（#119 の ButaiJotai.joninShosaiOf が読む）。
+--   挑発で誘い出されている間は Chohatsu、単騎（#181）の動きは理由のコード（Koryaku・Geigeki・Kyuen など）、その場で待つ間は Taiki。
+--   ButaiJotai.joninJotaiCodeOf）・理由（Riyu。Hoshin.luau の JoninRiyu のコード）・
+--   合流先の拠点の名前（Ikisaki。歩いている間と防備している間。単騎の迎え撃ちは相手の部隊の名前）を複製する（#119 の
+--   ButaiJotai.joninShosaiOf が読む）。
 --   部隊を率いる上忍・首領・倒れた上忍には付けない
 -- - 個体が出ていない上忍のデータの位置を歩かせるとき（挑発の目的地へ・部隊へ戻る・部隊を失って拠点へ）は、
 --   MichiShohekiService.aruku で歩かせる。道の障壁（#129）を置いている間は、個体と同じ次の点（nextPoint）をたどって壁を
@@ -83,6 +85,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Butai = require(ReplicatedStorage.Shared.Butai)
+local ButaiJotai = require(ReplicatedStorage.Shared.ButaiJotai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
@@ -186,15 +189,6 @@ local tankiAiteOf: { [string]: TankiAite } = {}
 local joninAiteOf: { [string]: string } = {}
 -- 単騎の上忍の士気に使う、軍全体の士気を引く関数（ShikiService が渡す。無ければ Shiki 節の開始時の値）
 local shikiProvider: ((gun: Gun.Gun) -> number)? = nil
--- 部隊を失った上忍の動きのコード（Attribute の Jotai）に、理由のコードをそのまま使う単騎の動き（HoshinService が setKikanRiyu で
--- 渡す。ButaiJotai.IDOU の動きの理由）。攻略・再接続・突破・撤退・帰還
-local TANKI_IDOU: { [string]: boolean } = {
-	Koryaku = true,
-	Saisetsuzoku = true,
-	Toppa = true,
-	Tettai = true,
-	Kikan = true,
-}
 
 -- 軍と位置を受け、その軍の支配エリアの中かを返す関数（ShihaiAreaService が渡す）
 local shihaiAreaProvider: ((gun: Gun.Gun, position: Jonin.Point) -> boolean)? = nil
@@ -256,11 +250,9 @@ local function publish(jonin: Jonin.Jonin)
 		and not Jonin.isDefeated(jonin)
 		and strandedAt[jonin.id] ~= nil
 	local riyu = if not stranded then nil elseif overrideOf[jonin.id] then "Chohatsu" else kikanRiyuOf[jonin.id]
-	-- 動きのコード。合流・防備・挑発と、単騎の動き（攻略・再接続・突破・撤退・帰還）はそのコード、ほかはその場で待つ（Taiki）
-	local jotai = if not stranded
-		then nil
-		elseif riyu == "Gouryu" or riyu == "Bobi" or riyu == "Chohatsu" or (riyu ~= nil and TANKI_IDOU[riyu]) then riyu
-		else "Taiki"
+	-- 動きのコード。合流・防備・挑発と、単騎の動き（攻略・迎え撃ち・救援・再接続・突破・撤退・帰還）はそのコード、ほかはその場で
+	-- 待つ（Taiki）。決めるのは ButaiJotai.joninJotaiCodeOf
+	local jotai = if stranded then ButaiJotai.joninJotaiCodeOf(riyu) else nil
 	instance:SetAttribute("Jotai", jotai)
 	instance:SetAttribute("Riyu", riyu)
 	instance:SetAttribute("Ikisaki", if stranded and riyu ~= "Chohatsu" then kikanIkisakiOf[jonin.id] else nil)
