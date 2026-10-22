@@ -197,6 +197,72 @@ test(
 	end
 )
 
+-- 部品の高さを決める値（Config.luau の既定と同じ値）
+local BUHIN_SETTEI: MichiShoheki.BuhinSettei = { Takasa = 15, Atsusa = 4, KabeNagasa = 24 }
+
+test(
+	"壁の部品は、面を Takasa から切り立たせた上に厚みと同じ太さの丸い頂を載せ、上に平らな足場を残さず、範囲へ出ない",
+	function()
+		local hani = MichiShoheki.build(haichi(true), SETTEI)
+		local buhin = MichiShoheki.kabeBuhinOf(hani, BUHIN_SETTEI)
+		local nagasa: { [string]: number } = {}
+		local kinds: { [string]: number } = {}
+		local menList: { [number]: boolean } = {}
+		for index, item in buhin do
+			expect(item.bango).toBe(index)
+			kinds[item.kind] = (kinds[item.kind] or 0) + 1
+			-- 柵は Takasa、岩壁は Takasa に 0・0.75・1.5・2.25 を足した面
+			if item.kind == "Saku" then
+				expect(item.men).toBe(15)
+			else
+				local dan = (item.men - 15) / 0.75
+				expect(dan).toBeNear(math.round(dan), 1e-9)
+				expect(dan >= 0 and dan <= 3).toBe(true)
+				menList[item.men] = true
+			end
+			-- 頂の直径は壁の厚みと同じ（板の上の平らな面を覆い、厚みの外へ出ない）。上の端は面に半径を足した高さ
+			expect(item.atsusa).toBe(4)
+			expect(item.itadaki).toBe(item.atsusa)
+			expect(item.ue).toBe(item.men + 2)
+			expect(item.nagasa <= BUHIN_SETTEI.KabeNagasa + 1e-9).toBe(true)
+			expect(item.ux * item.ux + item.uz * item.uz).toBeNear(1, 1e-9)
+			nagasa[item.shikaku] = (nagasa[item.shikaku] or 0) + item.nagasa
+			-- 部品の厚みと長さの中（頂の下）のどこも、NPC の個体を出す位置・歩く先（縁から KotaiFuchi 内側）にかからない
+			local vx, vz = -item.uz, item.ux
+			for t = -0.5, 0.5, 0.125 do
+				for d = -0.5, 0.5, 0.25 do
+					local x = item.x + item.ux * item.nagasa * t + vx * item.atsusa * d
+					local z = item.z + item.uz * item.nagasa * t + vz * item.atsusa * d
+					expect(MichiShoheki.contains(hani, x, z, 2)).toBe(false)
+				end
+			end
+			-- 部品の長さの中ほどの、厚みの真ん中（頂の一番高い所）は範囲の外（縁から SotoYoyu 1.5 より外）
+			expect(MichiShoheki.contains(hani, item.x, item.z, -1.5)).toBe(false)
+		end
+		expect((kinds.Saku or 0) > 0).toBe(true)
+		expect((kinds.Iwakabe or 0) > 0).toBe(true)
+		-- 岩壁の面は部品ごとに変わる（4 段のうち 2 段以上が出る）
+		local dansu = 0
+		for _ in menList do
+			dansu += 1
+		end
+		expect(dansu >= 2).toBe(true)
+		-- 部品は壁の区間を、出っ張った角で延ばした分まで隙間なく覆う
+		local kukan: { [string]: number } = {}
+		for _, kabe in hani.kabe do
+			local length = math.sqrt((kabe.bx - kabe.ax) ^ 2 + (kabe.bz - kabe.az) ^ 2)
+			if length >= 0.05 then
+				kukan[kabe.shikaku] = (kukan[kabe.shikaku] or 0) + length + kabe.nobashiA + kabe.nobashiB
+			end
+		end
+		for id, total in kukan do
+			expect(nagasa[id]).toBeNear(total, 1e-6)
+		end
+		-- 落石地点の狭めの岩は上が平らで、岩壁の一番高い面より高い
+		expect(MichiShoheki.sebameTakasaOf(BUHIN_SETTEI)).toBe(18)
+	end
+)
+
 test(
 	"出撃地点はまとめて1つの足場、拠点と道に重ならない足場は通路でつなぎ、拠点から歩いて行ける",
 	function()
@@ -352,8 +418,18 @@ test(
 		expect(#hani.mondai).toBe(0)
 		local k1 = find(hani, "Kyoten:K1") :: MichiShoheki.Shikaku
 		expect(k1.hu).toBe(40 + Config.MichiShoheki.KyotenYoyu)
-		-- ほかのプレイヤーの頭（およそ 5）の上からのジャンプでも越えない
+		-- ほかのプレイヤーの頭（およそ 5）の上からのジャンプでも越えない。切り立った面は、Studio で高さ 5 の台の上から 26 回に
+		-- 1 回しか越えなかった落石の岩（#114）の面より低くしない
 		expect(Config.MichiShoheki.Takasa > Config.Jump.Height + 5).toBe(true)
+		expect(Config.MichiShoheki.Takasa >= Config.Rakuseki.Iwa.Takasa).toBe(true)
+		-- settei を省くと Config.luau の値で部品を作り、柵の上の端は面に厚みの半分を足した高さ
+		for _, item in MichiShoheki.kabeBuhinOf(hani) do
+			expect(item.men >= Config.MichiShoheki.Takasa).toBe(true)
+			expect(item.itadaki).toBe(Config.MichiShoheki.Atsusa)
+			if item.kind == "Saku" then
+				expect(item.ue).toBe(Config.MichiShoheki.Takasa + Config.MichiShoheki.Atsusa / 2)
+			end
+		end
 		-- 部隊の下忍の広がりの円が道の幅に入る
 		expect(Config.MichiShoheki.MichiHaba >= Config.GeninKotai.Spread * 2).toBe(true)
 		-- 狭める幅は道の幅より狭く、足場は通路より狭くない

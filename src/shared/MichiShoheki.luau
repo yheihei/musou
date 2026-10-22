@@ -19,6 +19,9 @@
 -- - 拠点の四角の縁は柵（Saku）、ほかの縁は岩壁（Iwakabe）
 -- - 範囲の出っ張った角（範囲の内から見て凸の角）では、隣り合う壁の区間を延ばして角の外の隙間をふさぐ（nobashiA・nobashiB）。
 --   引っ込んだ角（門の脇）は延ばさない（通れる範囲へ壁を出さない）
+-- - kabeBuhinOf で、壁の区間を置く部品（KabeBuhin）に分ける。部品は、地面から切り立った面（厚み Atsusa の板）の上に、
+--   長さの向きに寝かせた同じ太さの円柱（丸い頂）を載せた形で、上に平らな足場を残さない（#129 の PM判断 2026-10-22 11:45
+--   「見える柵の上に立ち続けにくい形と高さの小変更」）。頂は壁の厚みの外へ出ないので、通れる範囲は変わらない
 --
 -- 範囲の中と外・寄せ・道筋（fuchi は範囲の縁から内側へ離す距離。負なら縁の外へ -fuchi までを中とみなす）
 -- - contains で点が範囲の中か、clamp で範囲の外の点を縁から fuchi 内側の一番近い点へ寄せる
@@ -79,6 +82,35 @@ export type Kabe = {
 	nobashiB: number,
 	-- 壁を出した四角の ID
 	shikaku: string,
+}
+
+-- 壁を置く部品の1つ（kabeBuhinOf が返す。MichiShohekiService が地面の高さを足して置く）。高さは部品の下の地面から測る
+export type KabeBuhin = {
+	kind: KabeKind,
+	-- 部品の番号（1 から、全部の壁の区間を通して数える。部品の名前と岩壁の高さの段に使う）
+	bango: number,
+	-- 部品の厚みと長さの真ん中の水平の位置と、長さの向き（長さ 1。壁の区間と同じ向き）
+	x: number,
+	z: number,
+	ux: number,
+	uz: number,
+	-- 長さ（隣の部品とのつなぎ目に足す分は含まない）と厚み
+	nagasa: number,
+	atsusa: number,
+	-- 切り立った面の高さ。この高さに頂の円柱の軸がある
+	men: number,
+	-- 頂の円柱の直径（壁の厚みと同じ）と、頂の上の端の高さ（men + 直径の半分）
+	itadaki: number,
+	ue: number,
+	-- 壁を出した四角の ID
+	shikaku: string,
+}
+
+-- 部品の高さと長さを決める値（Config.luau の MichiShoheki 節の一部）
+export type BuhinSettei = {
+	Takasa: number,
+	Atsusa: number,
+	KabeNagasa: number,
 }
 
 -- 範囲を作る入力。位置はワールドの水平の座標（x は東、z は南が +）
@@ -174,6 +206,12 @@ local MAWARI_YOYU = 0.5
 -- 道の帯を曲がり角で延ばす長さの下限（スタッド。まっすぐな角でも隣の帯と重ねる）と、上限（幅の半分に対する倍率）
 local MAGARI_MIN = 1
 local MAGARI_MAX = 2
+-- 部品を置く壁の区間の長さの下限（スタッド）
+local BUHIN_KUKAN_MIN = 0.05
+-- 岩壁の部品ごとに足す面の高さの段（スタッド）と段の数（部品ごとに少し変えて岩らしく見せる。一番低い部品は Takasa）。
+-- 落石地点の狭めの岩は、Takasa に段を段の数だけ足した高さ（sebameTakasaOf）
+local IWA_TAKASA_STEP = 0.75
+local IWA_TAKASA_KAZU = 4
 
 local function kiteiSettei(): Settei
 	local c = Config.MichiShoheki
@@ -1917,6 +1955,64 @@ function MichiShoheki.habaAlong(
 		table.insert(result, reach)
 	end
 	return result[1], result[2]
+end
+
+local function kiteiBuhinSettei(): BuhinSettei
+	local c = Config.MichiShoheki
+	return { Takasa = c.Takasa, Atsusa = c.Atsusa, KabeNagasa = c.KabeNagasa }
+end
+
+-- 壁の区間を、長さ KabeNagasa 以下の等しい長さの部品に分ける（出っ張った角で延ばした分を含む）。部品は、縁から外側へ
+-- 厚み Atsusa の板を地面から面の高さ men まで切り立たせ、その上に、長さの向きに寝かせた直径 Atsusa の円柱を、軸を面の上の端に
+-- 合わせて載せる（#129 の PM判断 2026-10-22 11:45。上が平らな高さ 13 の柵は、高さ 5 の台の上から跳ぶと 20 回とも上に乗れ、
+-- 立って跳び直せた。落石の岩（#114）と同じく、面を 15 まで切り立たせ、上に丸い頂を載せる）。
+-- - 頂の直径は壁の厚みと同じなので、板の上の平らな面は頂に覆われて残らず、頂は壁の厚みの外（通れる範囲の側）へ出ない
+-- - 面の高さは、柵は Takasa、岩壁は Takasa に段を足して部品ごとに少し変える（一番低い部品が Takasa）
+-- settei を省くと Config.luau の MichiShoheki 節の値
+function MichiShoheki.kabeBuhinOf(hani: TsukoHani, settei: BuhinSettei?): { KabeBuhin }
+	local s = settei or kiteiBuhinSettei()
+	local result: { KabeBuhin } = {}
+	local count = 0
+	for _, kabe in hani.kabe do
+		local dx, dz = kabe.bx - kabe.ax, kabe.bz - kabe.az
+		local length = math.sqrt(dx * dx + dz * dz)
+		if length < BUHIN_KUKAN_MIN then
+			continue
+		end
+		local ux, uz = dx / length, dz / length
+		local fromT, toT = -kabe.nobashiA, length + kabe.nobashiB
+		local pieces = math.max(1, math.ceil((toT - fromT) / s.KabeNagasa))
+		local step = (toT - fromT) / pieces
+		for k = 0, pieces - 1 do
+			local middle = fromT + step * (k + 0.5)
+			count += 1
+			local men = s.Takasa
+			if kabe.kind == "Iwakabe" then
+				men += ((count * 7) % IWA_TAKASA_KAZU) * IWA_TAKASA_STEP
+			end
+			table.insert(result, {
+				kind = kabe.kind,
+				bango = count,
+				x = kabe.ax + ux * middle + kabe.nx * s.Atsusa / 2,
+				z = kabe.az + uz * middle + kabe.nz * s.Atsusa / 2,
+				ux = ux,
+				uz = uz,
+				nagasa = step,
+				atsusa = s.Atsusa,
+				men = men,
+				itadaki = s.Atsusa,
+				ue = men + s.Atsusa / 2,
+				shikaku = kabe.shikaku,
+			})
+		end
+	end
+	return result
+end
+
+-- 落石地点の狭めの岩の、地面からの高さ（上は平ら。岩壁の一番高い部品の面より高い）。settei を省くと Config.luau の値
+function MichiShoheki.sebameTakasaOf(settei: BuhinSettei?): number
+	local s = settei or kiteiBuhinSettei()
+	return s.Takasa + IWA_TAKASA_STEP * IWA_TAKASA_KAZU
 end
 
 -- 点 (px, pz) から一番近い壁の区間の上の点と距離（壁が無ければ nil）

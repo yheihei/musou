@@ -12,7 +12,10 @@
 --   出撃したステージの目印（拠点・つながりの経由点・出撃地点・退避地点・落石地点）から範囲を作り、Workspace.MichiShoheki に
 --   壁を置く。決着（StageService.finished）とロビーのフェーズへの戻りで外す。出撃している間に窓口で切り替えると、すぐ置くか外す
 -- - 壁は当たり判定のある見た目の部品（拠点の縁は柵、道と足場の縁と落石地点の狭めは岩）で、見えない壁は置かない。
---   タグ MichiShoheki を付ける。地面の高さの計算（Ground）から外さないので、吹き飛んだ個体（Combat/Hanno）は壁に当たって止まる
+--   タグ MichiShoheki を付ける。地面の高さの計算（Ground）から外さないので、吹き飛んだ個体（Combat/Hanno）は壁に当たって止まる。
+--   柵と岩壁の部品は、地面から Takasa（岩壁は部品ごとに少し高く）まで切り立った板の上に、同じ太さの円柱の丸い頂（名前の末尾が
+--   Itadaki）を寝かせて載せ、上に平らな足場を残さない（#129 の PM判断 2026-10-22 11:45。上が平らな高さ 13 では、高さ 5 の台の
+--   上から跳ぶと柵の上に立てた）
 -- - 倒れていない出撃メンバーが、戦闘のフェーズの間に範囲の外（縁から SotoYoyu より外。壁の上や壁の中も外）に FukkiMachi 秒
 --   いたら、範囲の中の一番近い点（縁から FukkiFuchi 内側）へ戻す（閉じ込めを解く）。体力・兵力・再出撃・負けの決まりは変えない
 --   （倒れた人は動かさず、倒れたことも取り消さない）
@@ -68,9 +71,6 @@ local IWA_COLORS = {
 	Color3.fromRGB(132, 123, 108),
 }
 local SEBAME_COLOR = Color3.fromRGB(94, 88, 80)
--- 岩壁の部品ごとに足す高さの段（スタッド。部品ごとに少し変えて岩らしく見せる）
-local IWA_TAKASA_STEP = 0.75
-local IWA_TAKASA_KAZU = 4
 -- 隣り合う部品のつなぎ目に隙間を見せないよう、長さに足す分（スタッド）
 local TSUGIME = 0.1
 -- 壁を置く地面を探す光線の、床の上からの高さと長さ（スタッド）
@@ -87,6 +87,8 @@ type Current = {
 	hani: MichiShoheki.TsukoHani,
 	folder: Folder,
 	buhin: { Saku: number, Iwakabe: number, Sebame: number },
+	-- 壁の部品に載せた丸い頂の数
+	itadaki: number,
 	nagasa: { Saku: number, Iwakabe: number },
 }
 
@@ -203,9 +205,12 @@ local function nyuryokuOf(id: string): (MichiShoheki.Nyuryoku?, number)
 		yuka
 end
 
-local function newPart(name: string, size: Vector3, cframe: CFrame, parent: Instance): Part
+local function newPart(name: string, size: Vector3, cframe: CFrame, parent: Instance, shape: Enum.PartType?): Part
 	local part = Instance.new("Part")
 	part.Name = name
+	if shape then
+		part.Shape = shape
+	end
 	part.Anchored = true
 	part.CanCollide = true
 	part.CanTouch = false
@@ -218,7 +223,9 @@ local function newPart(name: string, size: Vector3, cframe: CFrame, parent: Inst
 	return part
 end
 
--- 範囲の壁と狭めの岩を、folder に置く。yuka は地面が見つからないときの床の高さ
+-- 範囲の壁と狭めの岩を、folder に置く。yuka は地面が見つからないときの床の高さ。
+-- 壁の部品（MichiShoheki.kabeBuhinOf）は、切り立った板の上に、同じ太さの円柱の丸い頂を寝かせて載せる（上に平らな足場を残さない。
+-- #129 の PM判断 2026-10-22 11:45）。板は Shizumi だけ地面の下へ沈め、地面から面の高さまで立てる
 local function placeKabe(hani: MichiShoheki.TsukoHani, folder: Folder, yuka: number): Current
 	local settei = Config.MichiShoheki
 	local excluded = Ground.excludedOf({ folder })
@@ -227,50 +234,53 @@ local function placeKabe(hani: MichiShoheki.TsukoHani, folder: Folder, yuka: num
 		return if result then result.Position.Y else yuka
 	end
 	local buhin = { Saku = 0, Iwakabe = 0, Sebame = 0 }
+	local itadaki = 0
 	local nagasa = { Saku = 0, Iwakabe = 0 }
-	local count = 0
 	for _, kabe in hani.kabe do
-		local dx, dz = kabe.bx - kabe.ax, kabe.bz - kabe.az
-		local length = math.sqrt(dx * dx + dz * dz)
-		if length < 0.05 then
-			continue
+		local length = math.sqrt((kabe.bx - kabe.ax) ^ 2 + (kabe.bz - kabe.az) ^ 2)
+		if length >= 0.05 then
+			nagasa[kabe.kind] += length
 		end
-		nagasa[kabe.kind] += length
-		local ux, uz = dx / length, dz / length
-		local fromT, toT = -kabe.nobashiA, length + kabe.nobashiB
-		local pieces = math.max(1, math.ceil((toT - fromT) / settei.KabeNagasa))
-		local step = (toT - fromT) / pieces
-		for k = 0, pieces - 1 do
-			local middle = fromT + step * (k + 0.5)
-			local x = kabe.ax + ux * middle + kabe.nx * settei.Atsusa / 2
-			local z = kabe.az + uz * middle + kabe.nz * settei.Atsusa / 2
-			local y = groundAt(x, z)
-			count += 1
-			local takasa = settei.Takasa
-			if kabe.kind == "Iwakabe" then
-				takasa += ((count * 7) % IWA_TAKASA_KAZU) * IWA_TAKASA_STEP
-			end
-			local center = Vector3.new(x, y - settei.Shizumi + (takasa + settei.Shizumi) / 2, z)
-			local part = newPart(
-				`{kabe.kind}{count}`,
-				Vector3.new(settei.Atsusa, takasa + settei.Shizumi, step + TSUGIME),
-				CFrame.lookAt(center, center + Vector3.new(ux, 0, uz)),
-				folder
-			)
-			if kabe.kind == "Saku" then
-				part.Material = Enum.Material.WoodPlanks
-				part.Color = SAKU_COLOR
-			else
-				part.Material = Enum.Material.Slate
-				part.Color = IWA_COLORS[count % #IWA_COLORS + 1]
-			end
-			part:SetAttribute("Shikaku", kabe.shikaku)
-			buhin[kabe.kind] += 1
+	end
+	for _, item in MichiShoheki.kabeBuhinOf(hani) do
+		local y = groundAt(item.x, item.z)
+		local along = Vector3.new(item.ux, 0, item.uz)
+		local center = Vector3.new(item.x, y - settei.Shizumi + (item.men + settei.Shizumi) / 2, item.z)
+		local name = `{item.kind}{item.bango}`
+		local part = newPart(
+			name,
+			Vector3.new(item.atsusa, item.men + settei.Shizumi, item.nagasa + TSUGIME),
+			CFrame.lookAt(center, center + along),
+			folder
+		)
+		-- 丸い頂。円柱の軸は部品の X の向きなので、X を壁の長さの向きに合わせ、軸を面の上の端の高さに置く
+		local cap = newPart(
+			`{name}Itadaki`,
+			Vector3.new(item.nagasa + TSUGIME, item.itadaki, item.itadaki),
+			CFrame.fromMatrix(Vector3.new(item.x, y + item.men, item.z), along, Vector3.yAxis),
+			folder,
+			Enum.PartType.Cylinder
+		)
+		if item.kind == "Saku" then
+			part.Material = Enum.Material.WoodPlanks
+			part.Color = SAKU_COLOR
+			cap.Material = Enum.Material.Wood
+			cap.Color = SAKU_COLOR
+		else
+			local color = IWA_COLORS[item.bango % #IWA_COLORS + 1]
+			part.Material = Enum.Material.Slate
+			part.Color = color
+			cap.Material = Enum.Material.Slate
+			cap.Color = color
 		end
+		part:SetAttribute("Shikaku", item.shikaku)
+		cap:SetAttribute("Shikaku", item.shikaku)
+		buhin[item.kind] += 1
+		itadaki += 1
 	end
 	for _, sebame in hani.sebame do
 		local y = groundAt(sebame.x, sebame.z)
-		local takasa = settei.Takasa + IWA_TAKASA_STEP * IWA_TAKASA_KAZU
+		local takasa = MichiShoheki.sebameTakasaOf()
 		local center = Vector3.new(sebame.x, y - settei.Shizumi + (takasa + settei.Shizumi) / 2, sebame.z)
 		local part = newPart(
 			sebame.id,
@@ -288,6 +298,7 @@ local function placeKabe(hani: MichiShoheki.TsukoHani, folder: Folder, yuka: num
 		hani = hani,
 		folder = folder,
 		buhin = buhin,
+		itadaki = itadaki,
 		nagasa = nagasa,
 	}
 end
@@ -704,6 +715,9 @@ local function describe(): { [string]: any }
 			ashiba = Config.MichiShoheki.AshibaHaba,
 			sebame = Config.MichiShoheki.SebameHaba,
 			takasa = Config.MichiShoheki.Takasa,
+			-- 壁の丸い頂の上の端（柵と、岩壁の一番低い部品）と、落石地点の狭めの岩の高さ
+			itadaki = Config.MichiShoheki.Takasa + Config.MichiShoheki.Atsusa / 2,
+			sebameTakasa = MichiShoheki.sebameTakasaOf(),
 		},
 		fukki = table.clone(fukkiCount),
 		saikin = kiroku,
@@ -718,6 +732,7 @@ local function describe(): { [string]: any }
 		result.kabe = {
 			kukan = #hani.kabe,
 			buhin = placed.buhin,
+			itadaki = placed.itadaki,
 			nagasa = { Saku = round(placed.nagasa.Saku), Iwakabe = round(placed.nagasa.Iwakabe) },
 		}
 		local sebame: { [string]: number } = {}
