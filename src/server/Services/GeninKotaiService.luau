@@ -85,8 +85,8 @@
 -- - DumpGeninKotai で両軍の部隊ごとの軍・兵数・個体の数・目標・まとまりの番号・返却の求めと軍ごとの個体の数、
 --   DumpKotaiHaibun でまとまりごとの取り分・枠・味方軍の上限と目標・押さえている数・敵軍の枠・補充の停止を出す
 -- - DumpKosenKotai で、交戦の組ごとに両部隊の個体戦の様子（個体ごとの相手と距離、相手を持つ数・プレイヤーを狙う数）と、
---   交戦を始めたときの兵数・交戦の損害の内訳（交戦の計算・個体戦）・それ以外の減り（プレイヤーの撃破など）を出す。
---   SetKosenAggro で、交戦中の敵軍の個体がプレイヤーを狙うかを切り替える
+--   交戦を始めたときの兵数・交戦の損害の内訳（交戦の計算・個体戦）・それ以外の減り（プレイヤーの撃破など）・今の個体戦の1撃の
+--   ダメージと下忍を倒す回数を出す。SetKosenAggro で、交戦中の敵軍の個体がプレイヤーを狙うかを切り替える
 -- - SetKaramachi で、空待ちの対策（輪の視界の外と、空待ちが続いたときの視界の中の煙玉）を使うかを切り替える（使わなければ
 --   #76 の前と同じ）。DumpGeninKotai に、今の空待ちの秒数・この戦闘で一番長かった空待ちの秒数・出した位置の種類ごとの数を出す
 --
@@ -1131,12 +1131,14 @@ local function tick()
 	end
 end
 
--- 交戦の組の片側の部隊の様子（交戦の計算に使う形。個体戦のダメージを決めるのに使う）
+-- 交戦の組の片側の部隊の様子（交戦の計算に使う形。個体戦のダメージを決めるのに使う）。軍の強さは、交戦の計算の倍率
+-- （Kosen 節の GunStrength。ButaiService の sideOf）でなく、個体どうしの1撃の倍率（Zensen 節の GunStrength。#89 の
+-- PM判断 2026-10-22 09:45 で両軍 1）
 local function kosenSideOf(butai: Butai.Butai)
 	return {
 		heisu = butai.heisu,
 		shiki = butai.shiki,
-		strength = Config.Kosen.GunStrength[butai.gun],
+		strength = Kotaisen.strengthOf(butai.gun),
 		shihaiArea = ButaiService.shihaiAreaOf(butai),
 	}
 end
@@ -1144,7 +1146,8 @@ end
 -- 交戦中の部隊の片側の様子（窓口の DumpKosenKotai）。個体ごとの個体戦の相手と距離、相手を持つ数（kirikomi）・プレイヤーを
 -- 狙う数（player）・どちらでもない数（hoka）と、交戦を始めたときの兵数（kaishi）・交戦の損害の合計（songai）とその内訳
 -- （交戦の計算の損害 shukei・個体戦で倒された数 kotaisen）・それ以外の減り（sonota = kaishi − heisu − songai。プレイヤーの撃破や
--- 秘計。補充で兵数が増えると負になる）・計算の担当の兵数（tanto = heisu − kirikomi）・交戦の計算の損害で倒れさせた数（taoshita）
+-- 秘計。補充で兵数が増えると負になる）・計算の担当の兵数（tanto = heisu − kirikomi）・交戦の計算の損害で倒れさせた数（taoshita）・
+-- 今の個体戦の1撃のダメージ（ichigeki）と、体力の満ちた下忍を倒す1撃の回数（kaisu）
 local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]: any }
 	local kotaiList = {}
 	local kirikomi, player, hoka = 0, 0, 0
@@ -1169,10 +1172,13 @@ local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]:
 	local songai = ButaiService.kosenLoss(butai.id) or 0
 	local record = kosenRecords[butai.id]
 	local current = if record and record.aite == aite.id then record else nil
+	local ichigeki = Kotaisen.damage(kosenSideOf(butai), kosenSideOf(aite))
 	return {
 		id = butai.id,
 		gun = butai.gun,
 		heisu = butai.heisu,
+		ichigeki = math.round(ichigeki * 1000) / 1000,
+		kaisu = if ichigeki > 0 then Kotaisen.kaisuOf(ichigeki, Config.Genin.MaxHealth) else nil,
 		kotai = prune(butai.id),
 		kaishi = if detail then detail.kaishi else nil,
 		songai = songai,
@@ -1394,7 +1400,8 @@ local function registerDebugCommands()
 			.. "相手を持つ個体の数（kirikomi）・プレイヤーを狙う数（player）・どちらでもない数（hoka）・交戦を始めたときの兵数（kaishi）・"
 			.. "交戦の損害の合計（songai）とその内訳（交戦の計算の損害 shukei・個体戦で倒された数 kotaisen）・それ以外の減り"
 			.. "（sonota = kaishi − heisu − songai。プレイヤーの撃破など）・計算の担当の兵数（tanto = heisu − kirikomi）・"
-			.. "交戦の計算の損害で倒れさせた数（taoshita）と倒さなかった数（fusoku）を JSON で返す",
+			.. "交戦の計算の損害で倒れさせた数（taoshita）と倒さなかった数（fusoku）・今の個体戦の1撃のダメージ（ichigeki。"
+			.. "Zensen 節の軍の強さと支配エリア・士気の差の倍率込み）と体力の満ちた下忍を倒す1撃の回数（kaisu）を JSON で返す",
 		function()
 			local result = {}
 			local seen: { [string]: boolean } = {}
@@ -1439,7 +1446,8 @@ function GeninKotaiService.start()
 	end)
 
 	-- 交戦中の部隊の個体は、交戦の相手の部隊の個体と個体戦をする（交戦が決着したら、部隊について歩く動きに戻る）。
-	-- 1回の攻撃のダメージは、交戦の押す力と同じ軍の強さ・支配エリア・士気の差の倍率を掛けたもの
+	-- 1回の攻撃のダメージは、個体どうしの1撃の軍の強さ（Zensen 節の GunStrength）と、交戦の押す力と同じ支配エリア・士気の差の
+	-- 倍率を掛けたもの
 	EnemyService.setKosenProvider(function(butaiId: string): EnemyService.KosenInfo?
 		local aiteId = ButaiService.aiteOf(butaiId)
 		local butai = ButaiService.get(butaiId)

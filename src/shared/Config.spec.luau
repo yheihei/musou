@@ -4,6 +4,8 @@ local Config = require("./Config")
 local Gun = require("./Gun")
 local Hikei = require("./Hikei")
 local Jukurendo = require("./Jukurendo")
+local Kosen = require("./Kosen")
+local Kotaisen = require("./Kotaisen")
 local Stats = require("./Stats")
 local Tokugi = require("./Tokugi")
 local testkit = require("@testkit")
@@ -1206,6 +1208,10 @@ local SNAPSHOT = {
 		GiveUp = 6,
 		MaxPerAite = 1,
 		Damage = 3,
+		GunStrength = {
+			Mikatagun = 1,
+			Tekigun = 1,
+		},
 		AttackInterval = 1.5,
 		AttackRandom = 1,
 		AggroRange = 15,
@@ -1820,6 +1826,23 @@ test("個体どうしの1回の攻撃では倒れず、何回か斬り合って�
 	local damage = Config.Zensen.Damage
 	expect(damage > 0 and damage * 3 <= Config.Genin.MaxHealth).toBe(true)
 end)
+
+test(
+	"個体どうしの1撃の軍の強さは両軍で同じで、士気と支配エリアが同じなら下忍を倒す回数もそろう。交戦の計算の軍の強さ（味方軍がやや弱い）は変えない",
+	function()
+		-- #89 の PM判断 2026-10-22 09:45。近くで斬り合う個体どうしの1撃だけ、交戦の計算の固定の差（味方軍 0.9）を外す
+		expect(Kotaisen.strengthOf("Mikatagun")).toBe(Kotaisen.strengthOf("Tekigun"))
+		local function side(gun: Gun.Gun): Kosen.Side
+			return { heisu = 30, shiki = 50, strength = Kotaisen.strengthOf(gun), shihaiArea = 1 }
+		end
+		local mikata = Kotaisen.damage(side("Mikatagun"), side("Tekigun"))
+		local teki = Kotaisen.damage(side("Tekigun"), side("Mikatagun"))
+		expect(mikata).toBe(teki)
+		expect(Kotaisen.kaisuOf(mikata, Config.Genin.MaxHealth)).toBe(Kotaisen.kaisuOf(teki, Config.Genin.MaxHealth))
+		-- 遠くの交戦（交戦の計算）は味方軍を敵軍よりやや弱くしたまま
+		expect(Config.Kosen.GunStrength.Mikatagun < Config.Kosen.GunStrength.Tekigun).toBe(true)
+	end
+)
 
 test(
 	"交戦中の敵軍の個体がプレイヤーを狙う距離は、攻撃トークンを受け取れる距離以下",

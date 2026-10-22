@@ -24,12 +24,17 @@
 -- - 選んだ相手は、倒れた・消えた・KeepRange より離れた・見通せなくなった（壁の向こうへ回られて届かない）・GiveUp 秒のあいだ
 --   攻撃が届く距離に入れなかったときだけ選び直す（毎回取り替えてうろつかない）。GiveUp で替えるときは、その相手を外して選ぶ
 --
--- 攻撃（todoku・damage）
+-- 攻撃（todoku・damage・strengthOf）
 -- - 攻撃は、相手までの水平の距離が攻撃の届く距離（下忍の AttackRange）以内で、間に壁が無く、攻撃の間隔
---   （AttackInterval と乱数の秒数）が空いたときだけ当てる。1回のダメージは Damage に、交戦の押す力と同じ軍の強さ・
---   支配エリア・士気の差の倍率を掛けたもの
+--   （AttackInterval と乱数の秒数）が空いたときだけ当てる。1回のダメージは Damage に、Zensen 節の軍の強さ（strengthOf）と、
+--   交戦の押す力と同じ支配エリア・士気の差の倍率を掛けたもの
+-- - 軍の強さの倍率は、近くで斬り合う個体どうしの1撃と、交戦の計算で別に持つ（#89 の PM判断 2026-10-22 09:45）。個体どうしの
+--   1撃は Zensen 節の GunStrength（両軍 1）、交戦の計算（遠くの交戦と、近くの交戦の個体戦の相手を持たない兵どうし）は
+--   Kosen 節の GunStrength（味方軍 0.9）。味方軍 0.9 を1撃に掛けると、体力 30 の下忍を倒す回数が 10 回と 12 回に開き、
+--   同じ条件の1対1の勝ち負けがほぼ決まるため
 
 local Config = require("./Config")
+local Gun = require("./Gun")
 local Kosen = require("./Kosen")
 
 export type Params = Config.ZensenSection
@@ -138,8 +143,24 @@ function Kotaisen.todoku(jibun: Point, aite: Point, range: number, mitooshi: Mit
 	return distanceOf(jibun, aite) <= range and sees(mitooshi, jibun, aite)
 end
 
--- side の個体が opponent の個体に与える1回の攻撃のダメージ。Damage に、交戦の押す力と同じ軍の強さ・支配エリア・
--- 士気の差の倍率を掛ける（兵数は使わない）
+-- 個体どうしの1撃に掛ける、軍 gun の強さの倍率（Zensen 節の GunStrength）。交戦の計算の軍の強さ（Kosen 節の
+-- GunStrength）とは別に持つ。damage に渡す side の strength はこれにする
+function Kotaisen.strengthOf(gun: Gun.Gun, params: Params?): number
+	local p = params or Config.Zensen
+	return p.GunStrength[gun] or 1
+end
+
+-- 体力 maxHealth の個体を倒すのに要る、1撃 damage の攻撃の回数（端数は切り上げ。damage が 0 以下なら math.huge）
+function Kotaisen.kaisuOf(damage: number, maxHealth: number): number
+	if damage <= 0 then
+		return math.huge
+	end
+	-- 3 × 10 = 30 のように割り切れる値を、小数の誤差で1回多く数えない
+	return math.max(math.ceil(maxHealth / damage - 1e-9), 1)
+end
+
+-- side の個体が opponent の個体に与える1回の攻撃のダメージ。Damage に、side の軍の強さ（strengthOf で決めた strength）と、
+-- 交戦の押す力と同じ支配エリア・士気の差の倍率を掛ける（兵数は使わない）
 function Kotaisen.damage(side: Kosen.Side, opponent: Kosen.Side, params: Params?, kosenParams: Kosen.Params?): number
 	local p = params or Config.Zensen
 	return p.Damage

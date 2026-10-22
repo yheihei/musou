@@ -961,6 +961,8 @@ local function onStarted(info: StageService.StartInfo)
 	end
 end
 
+-- 交戦の計算に渡す部隊の片側の様子。軍の強さは交戦の計算の倍率（Kosen 節の GunStrength。味方軍 0.9）で、近くで斬り合う
+-- 個体どうしの1撃の倍率（Zensen 節の GunStrength。GeninKotaiService）とは別
 local function sideOf(butai: Butai.Butai, fraction: number): Kosen.Side
 	return {
 		heisu = butai.heisu,

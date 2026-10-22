@@ -13,6 +13,7 @@ local PARAMS: Kotaisen.Params = {
 	GiveUp = 6,
 	MaxPerAite = 1,
 	Damage = 3,
+	GunStrength = { Mikatagun = 1, Tekigun = 1 },
 	AttackInterval = 1.5,
 	AttackRandom = 1,
 	AggroRange = 15,
@@ -206,13 +207,63 @@ test(
 )
 
 test(
-	"個体どうしのダメージには、交戦の押す力と同じ軍の強さ・支配エリア・士気の差の倍率を掛ける",
+	"個体どうしのダメージには、side の軍の強さと、交戦の押す力と同じ支配エリア・士気の差の倍率を掛ける",
 	function()
 		expect(Kotaisen.damage(side(30), side(30), PARAMS, KOSEN)).toBe(3)
 		local mikata: Kosen.Side = { heisu = 30, shiki = 50, strength = 0.9, shihaiArea = 1.2 }
 		expect(math.abs(Kotaisen.damage(mikata, side(30), PARAMS, KOSEN) - 3 * 0.9 * 1.2) < 1e-9).toBe(true)
 		-- 士気の差 20 で 1.2 倍、兵数は効かない
 		expect(math.abs(Kotaisen.damage(side(5, 70), side(30, 50), PARAMS, KOSEN) - 3 * 1.2) < 1e-9).toBe(true)
+	end
+)
+
+-- 部隊の片側の様子を、交戦の計算（ButaiService の sideOf。Kosen 節の GunStrength）と個体戦の1撃（GeninKotaiService の
+-- kosenSideOf。Zensen 節の GunStrength）の形で作る
+local function keisanSide(gun: "Mikatagun" | "Tekigun", heisu: number): Kosen.Side
+	return { heisu = heisu, shiki = 50, strength = KOSEN.GunStrength[gun], shihaiArea = 1 }
+end
+local function kotaiSide(gun: "Mikatagun" | "Tekigun", params: Kotaisen.Params): Kosen.Side
+	return { heisu = 30, shiki = 50, strength = Kotaisen.strengthOf(gun, params), shihaiArea = 1 }
+end
+
+test(
+	"個体どうしの1撃の軍の強さは Zensen 節の GunStrength で、交戦の計算の軍の強さ（Kosen 節の GunStrength）とは別に持つ",
+	function()
+		-- 個体戦は両軍 1 なので、同じ士気・支配エリアなら1撃も倒す回数もそろう（#89 の PM判断 2026-10-22 09:45）
+		expect(Kotaisen.strengthOf("Mikatagun", PARAMS)).toBe(1)
+		expect(Kotaisen.strengthOf("Tekigun", PARAMS)).toBe(1)
+		local mikata = Kotaisen.damage(kotaiSide("Mikatagun", PARAMS), kotaiSide("Tekigun", PARAMS), PARAMS, KOSEN)
+		local teki = Kotaisen.damage(kotaiSide("Tekigun", PARAMS), kotaiSide("Mikatagun", PARAMS), PARAMS, KOSEN)
+		expect(mikata).toBe(3)
+		expect(teki).toBe(3)
+		expect(Kotaisen.kaisuOf(mikata, 30)).toBe(10)
+		expect(Kotaisen.kaisuOf(teki, 30)).toBe(10)
+		-- 交戦の計算の倍率（味方軍 0.9）を1撃に掛けていた前は、味方軍の1撃が 2.7 で倒す回数が 12 回に開いた
+		local mae = table.clone(PARAMS)
+		mae.GunStrength = { Mikatagun = 0.9, Tekigun = 1 }
+		local maeMikata = Kotaisen.damage(kotaiSide("Mikatagun", mae), kotaiSide("Tekigun", mae), mae, KOSEN)
+		expect(math.abs(maeMikata - 2.7) < 1e-9).toBe(true)
+		expect(Kotaisen.kaisuOf(maeMikata, 30)).toBe(12)
+		-- 交戦の計算は Kosen 節の倍率のまま（味方軍 0.9）。同じ兵数・士気でも味方軍が多く減る
+		local result = Kotaisen.step(keisanSide("Tekigun", 30), keisanSide("Mikatagun", 30), nil, nil, 4, KOSEN)
+		local only = Kosen.step(keisanSide("Tekigun", 30), keisanSide("Mikatagun", 30), 4, KOSEN)
+		expect(result.a.loss).toBe(only.a.loss)
+		expect(result.b.loss).toBe(only.b.loss)
+		expect(result.b.loss > result.a.loss).toBe(true)
+	end
+)
+
+test(
+	"下忍を倒す1撃の回数は、体力を1撃で割って切り上げ、割り切れる値を誤差で1回多く数えない",
+	function()
+		expect(Kotaisen.kaisuOf(3, 30)).toBe(10)
+		expect(Kotaisen.kaisuOf(3 * 1 * 1, 30)).toBe(10)
+		expect(Kotaisen.kaisuOf(3 * 0.9, 30)).toBe(12)
+		expect(Kotaisen.kaisuOf(3 * 0.91, 30)).toBe(11)
+		expect(Kotaisen.kaisuOf(3 * 0.95, 30)).toBe(11)
+		expect(Kotaisen.kaisuOf(3 * 1.12, 30)).toBe(9)
+		expect(Kotaisen.kaisuOf(40, 30)).toBe(1)
+		expect(Kotaisen.kaisuOf(0, 30)).toBe(math.huge)
 	end
 )
 
