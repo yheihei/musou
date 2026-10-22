@@ -623,9 +623,11 @@ local function showTag(fuda: GekihaEnshutsu.Fuda, pop: boolean): boolean
 	g.renzokuSuuji.Text = moji.suuji
 	g.renzokuSuuji.TextSize = moji.suujiSize
 	g.renzokuSuuji.TextColor3 = RENZOKU_IRO[moji.iro]
-	-- 数は下の真ん中を要にして広げる。箱は縮めて描く字の丸めの分だけ左右に広げる（GekihaEnshutsu.suujiHakoOf）
+	-- 数は下の真ん中を要にして広げる。箱は縮めて描く字の丸めの分だけ左右に広げ、28px の数は文字の高さまで上へ広げる
+	-- （GekihaEnshutsu.suujiHakoOf。下端は同じ）
+	local suujiHako = GekihaEnshutsu.suujiHakoOf(fudaSuuji, moji.suuji, moji.suujiSize)
 	g.renzokuSuuji.Position = UDim2.fromOffset(fudaSuuji.x + fudaSuuji.width / 2, fudaSuuji.y + fudaSuuji.height)
-	g.renzokuSuuji.Size = UDim2.fromOffset(GekihaEnshutsu.suujiHakoOf(fudaSuuji, moji.suuji).width, fudaSuuji.height)
+	g.renzokuSuuji.Size = UDim2.fromOffset(suujiHako.width, suujiHako.height)
 	g.renzokuSuuji.TextTransparency = 0
 	g.renzokuSuujiStroke.Transparency = 0.05
 	g.renzokuSuujiPop.Scale = 1

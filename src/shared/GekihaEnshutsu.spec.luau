@@ -1214,6 +1214,43 @@ test(
 )
 
 test(
+	"撃破の表示の札の数の箱は、文字の大きさを渡すと、字を小さくせず下端を変えずに文字の高さまで上へ広げる（28px の数）",
+	function()
+		local sizes = GekihaEnshutsu.RENZOKU_SUUJI_SIZES
+		for _, case in { { 3, "3" }, { 10, "10" }, { 20, "20" }, { 100, "100" } } do
+			local fuda = { renzoku = case[1], dankai = GekihaEnshutsu.dankaiOf(case[1]) }
+			local moji = GekihaEnshutsu.fudaMojiOf(fuda)
+			local narabi = GekihaEnshutsu.fudaNarabiOf(30, 40)
+			local suuji = narabi.suuji
+			local hako = GekihaEnshutsu.suujiHakoOf(suuji, case[2], moji.suujiSize)
+			-- 並びの数の箱は札の高さ 28 から細線の上の 4 を除いた 24
+			expect(suuji.height).toBe(GekihaEnshutsu.RENZOKU_HEIGHT - 4)
+			-- 箱は文字より低くならず、広げるのは文字の高さまで（24px 以下の数の箱は 24 のまま）
+			expect(hako.height).toBe(math.max(suuji.height, moji.suujiSize))
+			-- 下端と真ん中（字の位置）と幅は変えない
+			expect(hako.y + hako.height).toBe(suuji.y + suuji.height)
+			expect(hako.x + hako.width / 2).toBe(suuji.x + suuji.width / 2)
+			expect(hako.width).toBe(GekihaEnshutsu.suujiHakoOf(suuji, case[2]).width)
+		end
+		-- 3段階（20体から）の 28px の数だけが 24 から 28 になる（字の大きさは変えない）
+		expect(sizes).toEqual({ 20, 24, 28 })
+		local hako = GekihaEnshutsu.suujiHakoOf(GekihaEnshutsu.fudaNarabiOf(42, 40).suuji, "100", 28)
+		expect(hako.height).toBe(28)
+		expect(hako.y).toBe(-4)
+		-- 端に縮めた節目の文（20px）と、文字の大きさを渡さない知らせの並びの枠の箱はそのまま
+		expect(GekihaEnshutsu.suujiHakoOf({ x = 0, y = 0, width = 80, height = 24 }, "千人撃破", 20).height).toBe(
+			24
+		)
+		expect(GekihaEnshutsu.suujiHakoOf({ x = 0, y = 4, width = 42, height = 28 }, "100").height).toBe(28)
+		-- 撃破の表示の札は文字の大きさを渡す
+		local source = testkit.readFile("src/client/GekihaHyoji.luau") :: string
+		if not string.find(source, "GekihaEnshutsu.suujiHakoOf(fudaSuuji, moji.suuji, moji.suujiSize)", 1, true) then
+			error("撃破の表示の札の数の箱に文字の大きさを渡していない")
+		end
+	end
+)
+
+test(
 	"知らせの並びの倍率 0.857 で「20」「100」の数が箱から左右にはみ出していたのを、広げた箱では収める（Studio の値の見込み）",
 	function()
 		local shita = TouchLayout.hikeiNoticeScaleOf(0.1)
