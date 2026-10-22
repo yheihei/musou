@@ -68,7 +68,7 @@
 試験用の NPC は「試験の上忍」を番号に縮めて表記にすぐ続け（敵将1・味方将3）、番号の無い試験の首領は表記だけにする（敵首領）。
 今のステージの戦場の名前は、敵将1・敵将2（伊賀1・敗北確認は敵将4・敵将5も）・味方将3・敵首領・味方首領 ハヤテである。
 上忍のデータの名前（`Jonin.luau` の displayName）をこの名前にし、再起しても変えない。
-出すのは、頭上の名札（`JoninKotaiService.luau` が個体を出すたびに `Appearance.setNameTagText` で書く）、ミニマップの詳細の部隊名（hud.md の `Minimap.Shosai.ButaiName.Jonin` の `{jonin}`。`c62fef9` から増援の部隊名の `Minimap.Shosai.ButaiName.Zoen` の `{jonin}` も）と部隊を失った上忍の1行目、交戦と迎え撃ちの相手（`Minimap.Shosai.Jotai.Kosen` の `{aite}`・`Minimap.Shosai.Jotai.Geigeki` の `{ikisaki}`）、`c62fef9` から将のもとへ走る増援の部隊の2行目の合流先（`Minimap.Shosai.Jotai.IdouTo` の「合流 → {上忍の名前}」の `{mokuhyo}`）、秘計の知らせの `{user}` である。
+出すのは、頭上の名札（`JoninKotaiService.luau` が個体を出すたびに `Appearance.setNameTagText` で書く）、ミニマップの詳細の部隊名（hud.md の `Minimap.Shosai.ButaiName.Jonin` の `{jonin}`。`c62fef9` から増援の部隊名の `Minimap.Shosai.ButaiName.Zoen` の `{jonin}` も）と部隊を失った上忍の1行目、交戦と迎え撃ちの相手（`Minimap.Shosai.Jotai.Kosen` の `{aite}`・`Minimap.Shosai.Jotai.Geigeki` の `{ikisaki}`。`441f09e` から、増援を待つ防衛の上忍の迎え撃ちの相手も）、`c62fef9` から将のもとへ走る増援の部隊の2行目の合流先（`Minimap.Shosai.Jotai.IdouTo` の「合流 → {上忍の名前}」の `{mokuhyo}`）、秘計の知らせの `{user}` である。
 `ed7399d`（#181）からの上忍の一時退避と再出撃の知らせの `{name}`（hud.md の `GundanNotice.*`。`d2035c6` から `a02297d` の前までは補充の帰還の知らせも）と、`c5be953`（#119）からの戦闘中の台詞の話者にも出す。
 プレイヤーの名前・操作キャラクターの名札・ミニマップの丸の頭文字・出撃前の画面は、上の表の表示名のまま出す。
 `c5be953` から、頭上の名札の名前の文字が画面の上で重なるときだけ、各自の画面で名前を1段 24 ピクセルずつ2段まで上へずらし、収まらない名前は見ている対象と近い名前を残して文字を一時的に抑える（文と文字の大きさは変わらない）。
