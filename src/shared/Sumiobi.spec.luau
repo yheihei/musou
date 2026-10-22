@@ -435,7 +435,7 @@ local function scaled(r: Rect, s: number): Rect
 end
 
 test(
-	"PC の窓では、戦況・左下の体力の枠と操作の案内・右下の撃破と秘計の枚と間をあけ、画面の高さの 55% より下へ出さない",
+	"PC の窓では、戦況・左下の体力の枠・右下の撃破と秘計の枚と間をあけ、画面の高さの 55% より下へ出さない",
 	function()
 		local failures = {}
 		for _, count in { 0, 3 } do

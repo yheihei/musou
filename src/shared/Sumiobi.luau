@@ -301,12 +301,13 @@ function Sumiobi.kakuOkibaOf(shurui: Shurui, okiba: Okiba, kakuScale: number): O
 	}
 end
 
--- PC の窓で避ける部品（安全な範囲のピクセル）。戦況・左下の体力の枠と操作の案内・右下の撃破と連続撃破の帯と秘計の枚。
+-- PC の窓で避ける部品（安全な範囲のピクセル）。戦況・左下の体力の枠・右下の撃破と連続撃破の帯と秘計の枚（左下の枠の上の
+-- 操作の案内は #182 の PM判断 2026-10-22 18:46 で消した）。
 -- ミニマップ・秘計の知らせ・台詞・固定札・部隊の詳細には重ねてよい（見本の帯もミニマップに重なる）
 function Sumiobi.pcObstaclesOf(width: number, height: number, hikeiCount: number): { Rect }
 	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
 	local list: { Rect } = {}
-	for _, name in { "BattleStatus", "Status", "Hint", "Gekihasu", "Renzoku", "Hikei" } do
+	for _, name in { "BattleStatus", "Status", "Gekihasu", "Renzoku", "Hikei" } do
 		local r = screens[name]
 		if r then
 			table.insert(list, r)

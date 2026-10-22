@@ -119,7 +119,7 @@ local RENZOKU_IRO: { [GekihaEnshutsu.RenzokuIro]: Color3 } = {
 	UsuKin = HudIsho.Color.UsuKin,
 	Kin = HudIsho.Color.Kin,
 }
--- 再出撃の保護の間に、左下の操作の案内と台詞を上へ寄せる高さ（HUDController の HOGO_HEIGHT 46 と、左下の枠と保護の表示の
+-- 再出撃の保護の間に、左下の台詞を上へ寄せる高さ（HUDController の HOGO_HEIGHT 46 と、左下の枠と保護の表示の
 -- 間 HudKankaku.TsumiHogo の和。Ui.hudLift の値）
 local HUD_LIFT = 46 + HudKankaku.TsumiHogo
 -- 連続撃破が途切れる時刻から、途切れたかを確かめるまでに足す秒数

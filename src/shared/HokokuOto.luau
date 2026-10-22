@@ -61,6 +61,8 @@ HokokuOto.GUNDAN_KEI = {
 	Fuka = "Akuho",
 	Tettai = "Akuho",
 	Saishutsugeki = "Ryoho",
+	-- 兵を失った生存将が補充のため戻り始めた（#181 の PM判断 2026-10-22 18:46。味方の戦線離脱は悪報、敵は良報）
+	Kikan = "Akuho",
 } :: { [string]: Kei }
 
 -- 同じ上忍の撃破から続く知らせの種類（最初の1件だけを音の候補にする）と、まとめを解く種類
