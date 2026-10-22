@@ -1183,13 +1183,21 @@ test(
 	function()
 		expect(GekihaEnshutsu.SUUJI_YOYU_JI).toBe(1.5)
 		expect(GekihaEnshutsu.SUUJI_YOYU).toBe(1)
+		-- 足す幅は 1.5 × 字数 + 1 を、箱の幅が整数になるよう切り上げる（部品の Size の Offset は整数で、端数は落ちる）
 		local suuji = { x = 64, y = 10, width = 30, height = 28 }
-		for _, case in { { "3", 2.5 }, { "20", 4 }, { "100", 5.5 }, { "9999", 7 }, { "300撃破", 8.5 } } do
+		for _, case in { { "3", 3 }, { "20", 4 }, { "100", 6 }, { "9999", 7 }, { "300撃破", 9 } } do
 			local hako = GekihaEnshutsu.suujiHakoOf(suuji, case[1])
 			expect(hako.width - suuji.width).toBe(case[2])
 			expect(hako.x + hako.width / 2).toBe(suuji.x + suuji.width / 2)
 			expect(hako.y).toBe(suuji.y)
 			expect(hako.height).toBe(suuji.height)
+		end
+		-- 測った幅に端数があっても、箱の幅は整数で、1.5 × 字数 + 1 より狭くならない
+		for _, width in { 30.2, 30.5, 30.9 } do
+			local hako = GekihaEnshutsu.suujiHakoOf({ x = 64, y = 10, width = width, height = 28 }, "20")
+			expect(hako.width).toBe(math.floor(hako.width))
+			expect(hako.width - width >= 4).toBe(true)
+			expect(hako.x + hako.width / 2).toBe(64 + width / 2)
 		end
 		-- 並びの数の箱（飾りと広げる倍率を決める）は測った幅のまま
 		local waku = { width = 320, height = SHIRASE_HEIGHT, obi = SHIRASE_OBI }
@@ -1218,6 +1226,10 @@ test(
 		expect(suujiHabaOf("10", 24)).toBe(24)
 		expect(suujiHabaOf("10", 24 * shita)).toBe(20)
 		expect(hakoGaSemai(24, shita, 20)).toBe(false)
+		-- 639fcea の足す幅（1.5 × 字数 + 1）は端数が Size で落ち、10/22 の Studio で「3」は 11 + 2.5 が 13、「100」は 42 + 5.5 が 47
+		-- だった。今の箱は 14・48
+		expect(GekihaEnshutsu.suujiHakoOf({ x = 64, y = 0, width = 11, height = 20 }, "3").width).toBe(14)
+		expect(GekihaEnshutsu.suujiHakoOf({ x = 64, y = 0, width = 42, height = 28 }, "100").width).toBe(48)
 		for _, case in { { 20, "20", 28 }, { 100, "100", 28 } } do
 			local renzoku, text, size = case[1], case[2], case[3]
 			local fuda = { renzoku = renzoku, dankai = GekihaEnshutsu.dankaiOf(renzoku) }
@@ -1231,9 +1243,10 @@ test(
 			local ji = suujiHabaOf(text, size * shita)
 			-- 前は測った幅の箱（「20」は 25.7 に 26、「100」は 36 に 37）で字が箱より広い
 			expect(narabi.suuji.width * shita < ji).toBe(true)
-			-- 広げた箱は、箱の丸めを見込んでも字より広い
+			-- 広げた箱は、箱の丸めを見込んでも字より広い。幅は整数で、Size に入れても端数は落ちない
 			local hako = GekihaEnshutsu.suujiHakoOf(narabi.suuji, text)
 			expect(hakoGaSemai(hako.width, shita, ji)).toBe(false)
+			expect(hako.width).toBe(math.floor(hako.width))
 			-- 数の真ん中（字の位置）は変えない
 			expect(hako.x + hako.width / 2).toBe(narabi.suuji.x + narabi.suuji.width / 2)
 		end
@@ -1340,37 +1353,46 @@ test(
 			end
 			return found
 		end
-		-- 足す幅を yoyuOf（文 → 足す幅）にしたとき、箱が字より狭くなる文と倍率（無ければ nil）
-		local function semaiOf(yoyuOf: (string) -> number): string?
+		-- 足す幅を yoyuOf（文 → 足す幅）にしたとき、どの文と倍率でも残る、箱を縮めた幅と字の幅の差の一番小さい値（負なら箱が
+		-- 字より狭い）と、その文と倍率。測った幅（TextService の幅）は整数で、部品の Size の Offset も整数なので、足す幅の端数は落ちる
+		local function amariOf(yoyuOf: (string) -> number): (number, string)
+			local amari, doko = math.huge, ""
 			for _, mon in mons do
-				local yoyu = yoyuOf(mon.text)
+				local yoyu = math.floor(yoyuOf(mon.text))
 				for index, s in scales do
 					for _, seisu in { false, true } do
 						local h = hirogariMemo(mon.size, index, seisu)
 						-- 箱（測った幅 + 足す幅）を縮めた幅と字の幅の差は、測った幅によらず、足す幅を縮めた幅と字ごとの広がりの差
-						if yoyu * s - 0.5 < mon.suuji * h[1] + mon.hoka * h[2] then
-							return `{mon.text}（{mon.size}px）・倍率 {s}・{if seisu
+						local a = yoyu * s - 0.5 - (mon.suuji * h[1] + mon.hoka * h[2])
+						if a < amari then
+							amari = a
+							doko = `{mon.text}（{mon.size}px）・倍率 {s}・{if seisu
 								then "整数の大きさ"
 								else "縮めた大きさ"}`
 						end
 					end
 				end
 			end
-			return nil
+			return amari, doko
 		end
 		local hako = { x = 0, y = 0, width = 0, height = 20 }
-		local semai = semaiOf(function(text)
+		local amari, doko = amariOf(function(text)
 			return GekihaEnshutsu.suujiHakoOf(hako, text).width
 		end)
-		if semai then
-			error(`数の箱が字より狭い: {semai}`)
+		if amari < 0.3 then
+			error(`数の箱の余りが小さい（{amari}）: {doko}`)
 		end
+		-- 639fcea の足す幅（1.5 × 字数 + 1 の端数を落とす）は、1字で見込みの一番悪い場合とほぼ同じ幅で余りが無い
+		local mae = amariOf(function(text)
+			return 1.5 * (utf8.len(text) :: number) + 1
+		end)
+		expect(mae >= 0 and mae < 0.05).toBe(true)
 		-- 1字ごとの幅を減らすか、箱の端の丸めの分を省くと狭くなる（どれも 0.857〜0.875 付近）
 		for _, hikui in { { 1.25, 1 }, { 1.5, 0 } } do
 			local yoyuOf = function(text: string): number
-				return hikui[1] * (utf8.len(text) :: number) + hikui[2]
+				return math.ceil(hikui[1] * (utf8.len(text) :: number) + hikui[2])
 			end
-			expect(semaiOf(yoyuOf) ~= nil).toBe(true)
+			expect((amariOf(yoyuOf)) < 0).toBe(true)
 		end
 	end
 )

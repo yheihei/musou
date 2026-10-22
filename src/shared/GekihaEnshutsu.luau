@@ -508,10 +508,12 @@ GekihaEnshutsu.SUUJI_YOYU_JI = 1.5
 GekihaEnshutsu.SUUJI_YOYU = 1
 
 -- 並び（fudaNarabiOf・shiraseNarabiOf）の数の箱 suuji（測った文字の幅）に文 text を出す部品の箱。真ん中・上端・高さは変えず、
--- 左右に同じだけ広げる（数は真ん中寄せなので字の位置は動かない）。並びの数の箱と、それで決める飾りと広げる倍率は測った幅のまま
+-- 左右に同じだけ広げる（数は真ん中寄せなので字の位置は動かない）。並びの数の箱と、それで決める飾りと広げる倍率は測った幅のまま。
+-- 部品の Size の Offset は整数で、幅の端数は落ちる（10/22 の Studio で「100」は 42 + 5.5 が 47）ので、幅を整数へ切り上げる
 function GekihaEnshutsu.suujiHakoOf(suuji: Rect, text: string): Rect
 	local yoyu = GekihaEnshutsu.SUUJI_YOYU_JI * (utf8.len(text) or #text) + GekihaEnshutsu.SUUJI_YOYU
-	return rect(suuji.x - yoyu / 2, suuji.y, suuji.width + yoyu, suuji.height)
+	local width = math.ceil(suuji.width + yoyu)
+	return rect(suuji.x + (suuji.width - width) / 2, suuji.y, width, suuji.height)
 end
 
 -- 時刻 now の窓の残りの割合（細線の長さの割合）。made は連続撃破が途切れる時刻（無ければ 0）
