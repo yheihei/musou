@@ -971,6 +971,10 @@ local SNAPSHOT = {
 		Damage = 6,
 		AttackRange = 4.5,
 		AttackCooldown = 1.5,
+		KiruMa = 0.3,
+		FumikomiJikan = 0.15,
+		Fumikomi = 0.5,
+		KiruKakudo = 120,
 		Reaction = "Flinch",
 		Scale = 1,
 	},
@@ -981,6 +985,10 @@ local SNAPSHOT = {
 		Damage = 20,
 		AttackRange = 6,
 		AttackCooldown = 1.8,
+		KiruMa = 0.3,
+		FumikomiJikan = 0.15,
+		Fumikomi = 1,
+		KiruKakudo = 120,
 		Reaction = "Knockback",
 		Scale = 1.4,
 	},
@@ -1087,6 +1095,9 @@ local SNAPSHOT = {
 		Maai = 5,
 		Interval = 1.2,
 		IntervalRandom = 0.8,
+		FumikomiJikan = 0.12,
+		NeraiKotei = 0.3,
+		TsuibiSokudo = 120,
 		Jonin = {
 			Kesagiri = {
 				Maai = 7,
@@ -1094,6 +1105,8 @@ local SNAPSHOT = {
 				YobiDosa = 0.5,
 				Active = 0.1,
 				Recovery = 0.6,
+				Fumikomi = 1,
+				Tsuibi = 20,
 				Hits = {
 					{
 						Shape = { Kind = "Box", Range = 8, Width = 7 },
@@ -1109,6 +1122,8 @@ local SNAPSHOT = {
 				YobiDosa = 0.6,
 				Active = 0.5,
 				Recovery = 0.7,
+				Fumikomi = 1,
+				Tsuibi = 20,
 				Hits = {
 					{
 						Shape = { Kind = "Box", Range = 8, Width = 8 },
@@ -1930,5 +1945,19 @@ test(
 		expect(params.IdleDelay > Config.EnemyAI.AITickInterval).toBe(true)
 		expect(params.RunSpeed > 0).toBe(true)
 		expect(params.LocomotionFade >= 0 and params.ActionFade >= 0).toBe(true)
+	end
+)
+
+test(
+	"下忍と窓口の上忍の斬りは、攻撃の間隔の中で斬り、踏み込みは斬る瞬間に終わる区間に収まる",
+	function()
+		-- #99 の PM判断 2026-10-23。一般兵の斬りの踏み込みは仮 0.5 スタッド
+		expect(Config.Genin.Fumikomi).toBe(0.5)
+		for _, def in { Config.Genin, Config.Jonin } do
+			expect(def.KiruMa > 0 and def.KiruMa < def.AttackCooldown).toBe(true)
+			expect(def.FumikomiJikan >= 0 and def.FumikomiJikan <= def.KiruMa).toBe(true)
+			expect(def.Fumikomi >= 0).toBe(true)
+			expect(def.KiruKakudo > 0 and def.KiruKakudo <= 360).toBe(true)
+		end
 	end
 )

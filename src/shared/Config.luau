@@ -183,6 +183,12 @@ export type EnemySection = {
 	Damage: number,
 	AttackRange: number,
 	AttackCooldown: number,
+	-- 斬り（#99）。攻撃を始めてから斬る（届くかを確かめて当てる）までの秒、斬る前に踏み込む秒と距離（スタッド）、
+	-- 当てる扇の開き（度）
+	KiruMa: number,
+	FumikomiJikan: number,
+	Fumikomi: number,
+	KiruKakudo: number,
 	-- 攻撃を受けたプレイヤーの反応
 	Reaction: Reaction,
 	Scale: number,
@@ -313,6 +319,10 @@ export type KataDef = {
 	Active: number,
 	Recovery: number,
 	Hits: { HitDef },
+	-- 判定の時刻ごとの1打の踏み込み（スタッド。#99）。無ければ踏み込まない
+	Fumikomi: number?,
+	-- 予備動作の前半に狙う相手の方へ向き直れる、始めの向きからの左右の上限（度。#99）。無ければ始めから狙いを固定する
+	Tsuibi: number?,
 }
 
 -- 上忍と首領の個体の戦い方。狙う相手を選んで間合いまで近づき、型を出す
@@ -324,6 +334,10 @@ export type KataSection = {
 	Maai: number,
 	Interval: number,
 	IntervalRandom: number,
+	-- 踏み込みと狙いの固定（#99）。1打の踏み込みの秒、狙いを固定する最初の判定の前の秒、向き直る速さの上限（度/秒）
+	FumikomiJikan: number,
+	NeraiKotei: number,
+	TsuibiSokudo: number,
 	-- 上忍と首領が出す型。型 ID ごとに置く
 	Jonin: { [string]: KataDef },
 	-- 首領だけが出す型。型 ID は Jonin と重ねない
@@ -1997,6 +2011,15 @@ local Config: Config = {
 		Damage = 6,
 		AttackRange = 4.5,
 		AttackCooldown = 1.5,
+		-- 斬り（#99 の PM判断 2026-10-23。仮の値）。攻撃を始めてから KiruMa 秒の斬る瞬間に、届く相手にだけ当てる（モーションの
+		-- 頭では当てない）。斬る前の FumikomiJikan 秒で、始めに向いた相手の方向へ Fumikomi スタッド踏み込む（壁・道の障壁・
+		-- 落石の岩の手前で打ち切る）。届くのは、斬る瞬間の位置から AttackRange 以内で、正面から左右 KiruKakudo / 2 度の中の相手
+		-- （向きは始めに固定するので、避けた相手へ向き直って当てない）。KiruMa は攻撃のモーション（Motions.luau の Genin の
+		-- Attack。ID はまだ 0）が入ったら、斬る瞬間に合わせる
+		KiruMa = 0.3,
+		FumikomiJikan = 0.15,
+		Fumikomi = 0.5,
+		KiruKakudo = 120,
 		Reaction = "Flinch",
 		Scale = 1,
 	},
@@ -2009,6 +2032,11 @@ local Config: Config = {
 		Damage = 20,
 		AttackRange = 6,
 		AttackCooldown = 1.8,
+		-- 斬り（#99）。下忍と同じ決まりで、踏み込みは将の仮の値（1打 1 スタッド）
+		KiruMa = 0.3,
+		FumikomiJikan = 0.15,
+		Fumikomi = 1,
+		KiruKakudo = 120,
 		Reaction = "Knockback",
 		Scale = 1.4,
 	},
@@ -2193,15 +2221,25 @@ local Config: Config = {
 		Maai = 5, -- 狙う相手の中心からこの距離（スタッド）の位置まで近づいて止まる。型の Maai はこれより長くする
 		Interval = 1.2, -- 型を出し終えてから、次の型を選ぶまでの秒数
 		IntervalRandom = 0.8, -- 次の型を選ぶまでの秒数に、0 からこの秒数までを乱数で足す（型を出す拍子を読ませない）
+		-- 踏み込みと狙いの固定（#99 の PM判断 2026-10-23。仮の値。計算は Fumikomi.luau）。型の Fumikomi（1打の踏み込み、スタッド）は、
+		-- 判定の時刻に終わる FumikomiJikan 秒で前へ進む（判定は踏み込んだ後の位置から出る。壁・道の障壁・落石の岩の手前で
+		-- 打ち切る）。型の Tsuibi（度）は、予備動作の前半に相手の方へ向き直れる始めの向きからの左右の上限で、最初の判定の
+		-- NeraiKotei 秒前から狙いを固定する（避けた相手へ急に向き直らない）。向き直る速さは TsuibiSokudo 度/秒まで。
+		-- 予備動作の足元の範囲は、踏み込んだ後の判定の位置に描く
+		FumikomiJikan = 0.12,
+		NeraiKotei = 0.3,
+		TsuibiSokudo = 120,
 		-- 上忍と首領が出す型
 		Jonin = {
-			-- 袈裟斬り。素早く前を斬る
+			-- 袈裟斬り。素早く前を斬る。1 スタッド踏み込んで斬る
 			Kesagiri = {
 				Maai = 7,
 				Weight = 4,
 				YobiDosa = 0.5,
 				Active = 0.1,
 				Recovery = 0.6,
+				Fumikomi = 1,
+				Tsuibi = 20,
 				Hits = {
 					{
 						Shape = { Kind = "Box", Range = 8, Width = 7 },
@@ -2211,13 +2249,15 @@ local Config: Config = {
 					},
 				},
 			},
-			-- 連斬。前を2回斬り、3回目で吹き飛ばす
+			-- 連斬。前を2回斬り、3回目で吹き飛ばす。1回ごとに 1 スタッド踏み込む
 			Renzan = {
 				Maai = 7,
 				Weight = 3,
 				YobiDosa = 0.6,
 				Active = 0.5,
 				Recovery = 0.7,
+				Fumikomi = 1,
+				Tsuibi = 20,
 				Hits = {
 					{
 						Shape = { Kind = "Box", Range = 8, Width = 8 },

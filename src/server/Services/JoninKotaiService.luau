@@ -37,6 +37,13 @@
 -- - 型を選べる時刻になったら、間合いに入っている型から重みで1つ選ぶ（首領は首領だけの型も選ぶ）。
 --   狙う相手の方を向いて止まり、予備動作の間は足元に判定の範囲を描いて体を光らせる（敵軍は赤、味方軍は青）。
 --   向きは変えないので、範囲を見て避けられる
+-- - 踏み込みと狙いの固定（#99 の PM判断 2026-10-23。計算は ReplicatedStorage.Shared.Fumikomi、体を動かすのは Combat/FumikomiDosa）。
+--   踏み込みのある型（袈裟斬り・連斬）は、判定の時刻ごとに、判定の時刻に終わる区間で狙いの向きへ1打ぶん踏み込み、判定は
+--   踏み込んだ後の位置から出す（判定の直前に踏み込みを済ませる）。壁・道の障壁・その軍を止める落石の岩・崖の縁の手前で
+--   距離だけを打ち切り、狙う相手の体へ食い込む手前でも止める。追従のある型は、予備動作の前半（最初の判定の NeraiKotei 秒前まで）
+--   だけ、始めの向きから左右 Tsuibi 度の中で相手の方へゆっくり向き直り（範囲も一緒に回る）、そこから狙いを固定する
+--   （避けた相手へ向き直らない）。予備動作の足元の範囲は、判定ごとに踏み込んだ後の位置（打ち切った距離まで）へずらして描き、
+--   繰り返す判定は一番先まで伸ばす（移動を含む最終到達範囲）。踏み込みも追従も無い型は、今までどおり始めから固定してその場で出す
 -- - 判定は攻撃判定の形（HitShape）で出し、プレイヤーへのダメージは被ダメージの窓口（DamageService.damage）を通す。
 --   威力は 型の倍率 × 攻撃（支配エリアと秘計の補正込み）で、防御の軽減・無敵・ガードは窓口が決める。後隙の間も動かない
 -- - 型の時間は攻撃の速さで割る。型を出し終えたら、Interval 秒（に乱数の秒数を足した後）に次の型を選ぶ
@@ -71,6 +78,7 @@ local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jittaikaken = require(ReplicatedStorage.Shared.Jittaikaken)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local Fumikomi = require(ReplicatedStorage.Shared.Fumikomi)
 local Kata = require(ReplicatedStorage.Shared.Kata)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
@@ -79,6 +87,7 @@ local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
+local FumikomiDosa = require(script.Parent.Parent.Combat.FumikomiDosa)
 local Hanno = require(script.Parent.Parent.Combat.Hanno)
 local Hitbox = require(script.Parent.Parent.Combat.Hitbox)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
@@ -121,12 +130,32 @@ export type Situation = {
 type Run = {
 	-- 型 ID
 	id: string,
-	-- 判定を出す向き（予備動作を始めたときに、狙う相手の方を向いた向き）
+	-- 判定を出す向き（予備動作を始めたときに、狙う相手の方を向いた向き。追従のある型は、狙いを固定するまで相手の方へ向き直る）
 	look: Vector3,
-	-- 予備動作の足元の範囲と体の光
+	-- 予備動作の体の光
 	marks: { Instance },
+	-- 予備動作の足元の範囲（追従で一緒に回し、踏み込める距離が変わったら描き直す）
+	areas: { BasePart },
 	-- 再生しているモーション
 	track: AnimationTrack?,
+	-- 型と、攻撃の速さで割ったタイムライン、型を出し始めた時刻（os.clock）、足元の範囲を描く地面の高さ
+	entry: Kata.Entry,
+	timeline: ActionState.Timeline,
+	startedAt: number,
+	groundY: number,
+	-- 踏み込みの計画と、打ち切った踏み込みの距離（#99）
+	plan: Fumikomi.Plan,
+	allowed: number,
+	-- 踏み込みと追従（踏み込みも追従も無い型は nil）
+	dosa: FumikomiDosa.Dosa?,
+	-- 足元の範囲を描き終えたか（描く前の向きの知らせは受けない）
+	drawn: boolean,
+}
+
+-- 最後に出した型の踏み込み（確認用）
+type FumikomiRecord = {
+	kata: string,
+	dosa: FumikomiDosa.Dosa,
 }
 
 -- 最後に型の判定を当てた結果（確認用）
@@ -165,6 +194,8 @@ type Kotai = {
 	run: Run?,
 	-- 最後に型の判定を当てた結果（確認用）
 	lastHit: HitRecord?,
+	-- 最後に出した型の踏み込み（確認用）
+	lastFumikomi: FumikomiRecord?,
 	-- 最後に反応の最中でなく立っていた水平の位置（奈落に落ちたときに戻す先）
 	groundPoint: Kata.Point?,
 	-- モーションの ID から引く、読み込んだトラック
@@ -276,6 +307,21 @@ local function rootOf(player: Player): BasePart?
 		return nil
 	end
 	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+-- 狙う相手（Aite の候補の ref。プレイヤーか、体のモデル）の HumanoidRootPart。踏み込みで向き直る先と、食い込む手前で止める相手
+local function aiteRootOf(ref: Instance): BasePart?
+	if ref:IsA("Player") then
+		return rootOf(ref)
+	end
+	if ref:IsA("Model") then
+		local root = ref:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			return root
+		end
+		return ref.PrimaryPart
+	end
+	return nil
 end
 
 -- 敵軍の個体の相手。出撃して残っているメンバーのうち倒れていない人に、被ダメージの窓口で攻撃を当てる
@@ -435,8 +481,15 @@ local function cancelRun(kotai: Kotai, now: number)
 		return
 	end
 	kotai.run = nil
+	local dosa = run.dosa
+	if dosa then
+		FumikomiDosa.stop(dosa)
+	end
 	for _, mark in run.marks do
 		mark:Destroy()
+	end
+	for _, area in run.areas do
+		area:Destroy()
 	end
 	local track = run.track
 	if track then
@@ -565,6 +618,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		nextKataAt = Kata.nextTime(now, random:NextNumber()),
 		run = nil,
 		lastHit = nil,
+		lastFumikomi = nil,
 		groundPoint = nil,
 		tracks = {},
 	}
@@ -692,6 +746,11 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	if not jonin or Jonin.isDefeated(jonin) then
 		return
 	end
+	-- 判定は、この判定までの踏み込みを済ませた位置から出す（#99）
+	local dosa = run.dosa
+	if dosa then
+		FumikomiDosa.settle(dosa, os.clock())
+	end
 	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
 	local origin = HitShape.rotate({ position = kotai.root.Position, look = run.look }, hit.Yaw or 0)
 	Vfx.shape(shape, origin, KATA_COLOR)
@@ -721,15 +780,61 @@ local function finishRun(kotai: Kotai, run: Run)
 	kotai.nextKataAt = Kata.nextTime(os.clock(), random:NextNumber())
 end
 
+-- 予備動作の足元の範囲を描く（描いていた範囲は消す）。判定ごとに、向き look で踏み込んだ後の位置（打ち切った距離 allowed まで）へ
+-- ずらし、繰り返す判定は一番先の位置まで箱と直線を伸ばす（移動を含む最終到達範囲。#99）。予備動作が明けるまで残す
+local function drawAreas(kotai: Kotai, run: Run, look: Vector3, allowed: number)
+	for _, area in run.areas do
+		area:Destroy()
+	end
+	table.clear(run.areas)
+	local lifetime = run.startedAt + run.timeline.Startup - os.clock()
+	if lifetime <= 0 then
+		return
+	end
+	local color = YOBIDOSA_COLORS[kotai.gun]
+	local position = kotai.root.Position
+	local times = Kata.hitTimesOf(run.timeline)
+	for index, hit in run.entry.def.Hits do
+		local hani = Fumikomi.haniOf(run.plan, times[index] or {}, allowed)
+		local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
+		if hani.extend > 0 then
+			if shape.kind == "Box" then
+				shape.range += hani.extend
+			elseif shape.kind == "Line" then
+				shape.length += hani.extend
+			end
+		end
+		local origin = HitShape.rotate({ position = position + look * hani.offset, look = look }, hit.Yaw or 0)
+		for _, part in Vfx.area(shape, origin, run.groundY, color, lifetime) do
+			table.insert(run.areas, part)
+		end
+	end
+end
+
+-- 予備動作の足元の範囲を、個体の位置を軸に、向き from から to へ水平に回す（追従で向き直ったとき）
+local function turnAreas(kotai: Kotai, run: Run, from: Vector3, to: Vector3)
+	local position = kotai.root.Position
+	local pivot = Vector3.new(position.X, run.groundY, position.Z)
+	local before = CFrame.lookAt(pivot, pivot + from)
+	local after = CFrame.lookAt(pivot, pivot + to)
+	for _, area in run.areas do
+		if area.Parent then
+			area.CFrame = after * before:ToObjectSpace(area.CFrame)
+		end
+	end
+end
+
 -- 型 entry を出す。狙う相手の位置 targetPosition の方を向いて止まり、予備動作の間は足元に判定の範囲を描いて体を光らせる。
--- 判定の時刻ごとに相手 aite へ判定を当て、後隙が明けたら次の型を選べる時刻を決める
+-- 判定の時刻ごとに相手 aite へ判定を当て、後隙が明けたら次の型を選べる時刻を決める。
+-- 踏み込みか追従のある型は、狙う相手 aiteRef（の体）の方へ踏み込み、予備動作の前半だけ向き直る（#99。相手の体へ食い込む手前で止める）
 local function startRun(
 	kotai: Kotai,
 	jonin: Jonin.Jonin,
 	entry: Kata.Entry,
 	targetPosition: Vector3,
 	aite: Aite,
-	now: number
+	now: number,
+	aiteRef: Instance?
 )
 	cancelRun(kotai, now)
 	Hanno.stopWalking(kotai.body)
@@ -739,20 +844,73 @@ local function startRun(
 	local yobiDosa = timeline.Startup
 	local origin = Hitbox.originOf(kotai.root)
 	local look: Vector3 = origin.look
-	local run: Run = { id = entry.id, look = look, marks = {}, track = nil }
+	local plan, lockAt = Kata.fumikomiOf(entry.def, timeline)
+	local run: Run = {
+		id = entry.id,
+		look = look,
+		marks = {},
+		areas = {},
+		track = nil,
+		entry = entry,
+		timeline = timeline,
+		startedAt = os.clock(),
+		groundY = kotai.root.Position.Y - kotai.body.standHeight,
+		plan = plan,
+		allowed = 0,
+		dosa = nil,
+		drawn = false,
+	}
 	kotai.run = run
 	-- 見た目やモーションの用意で失敗しても型の最中のまま残らないよう、終わりは先に予約する
 	task.delay(duration, finishRun, kotai, run)
+	-- 踏み込みと、予備動作の前半の追従（#99）
+	local tsuibi = entry.def.Tsuibi or 0
+	if #plan > 0 or (tsuibi > 0 and lockAt > 0) then
+		local flatLook = Vector3.new(look.X, 0, look.Z)
+		local target = if aiteRef then aiteRootOf(aiteRef) else nil
+		local dosa = FumikomiDosa.start({
+			root = kotai.root,
+			radius = kotai.radius,
+			standHeight = kotai.body.standHeight,
+			group = CollisionGroups.kotaiGroupOf(kotai.gun),
+			look = if flatLook.Magnitude > 1e-6 then flatLook.Unit else Vector3.new(0, 0, -1),
+			startedAt = run.startedAt,
+			plan = plan,
+			aite = target,
+			tsuibi = tsuibi,
+			tsuibiSokudo = Config.Kata.TsuibiSokudo,
+			lockAt = lockAt,
+			passable = if MichiShohekiService.isActive()
+				then function(x: number, z: number): boolean
+					return MichiShohekiService.contains(x, z)
+				end
+				else nil,
+			alive = function(): boolean
+				return kotai.run == run and not kotai.dying and kotaiOf[kotai.id] == kotai
+			end,
+			onAim = function(newLook: Vector3, allowed: number?)
+				if kotai.run ~= run or not run.drawn then
+					return
+				end
+				local previous = run.look
+				run.look = newLook
+				if allowed ~= nil and math.abs(allowed - run.allowed) > 1e-3 then
+					run.allowed = allowed
+					drawAreas(kotai, run, newLook, allowed)
+				elseif previous ~= newLook then
+					turnAreas(kotai, run, previous, newLook)
+				end
+			end,
+		})
+		run.dosa = dosa
+		run.look = dosa.look
+		run.allowed = dosa.allowed
+		kotai.lastFumikomi = { kata = entry.id, dosa = dosa }
+	end
 	-- 予備動作の見た目。判定ごとに足元へ範囲を描き、体を光らせる
 	local color = YOBIDOSA_COLORS[kotai.gun]
-	local groundY = kotai.root.Position.Y - kotai.body.standHeight
-	for _, hit in entry.def.Hits do
-		local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
-		local rotated = HitShape.rotate(origin, hit.Yaw or 0)
-		for _, part in Vfx.area(shape, rotated, groundY, color, yobiDosa) do
-			table.insert(run.marks, part)
-		end
-	end
+	drawAreas(kotai, run, run.look, run.allowed)
+	run.drawn = true
 	table.insert(run.marks, Vfx.glow(kotai.model, color, yobiDosa))
 	run.track = playMotion(kotai, entry.id, duration)
 	task.delay(yobiDosa, swing, kotai, run)
@@ -805,8 +963,8 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	if now >= kotai.nextKataAt then
 		local kataId = Kata.choose(Kata.listOf(jonin.shuryo), Kata.distance(here, center), random:NextNumber())
 		local entry = if kataId then Kata.get(kataId) else nil
-		if entry then
-			startRun(kotai, jonin, entry, targetPosition, aite, now)
+		if entry and chosen then
+			startRun(kotai, jonin, entry, targetPosition, aite, now, chosen)
 		end
 	end
 	return true
@@ -999,6 +1157,26 @@ local function round(value: number): number
 	return math.round(value * 10) / 10
 end
 
+-- 最後に出した型の踏み込み（確認用。#99）。計画の距離 keikaku・打ち切った距離 kyoka・動いた距離 ugoita・打ち切った理由 riyu
+-- （Kabe・Ashiba・Hani）・始めの向きから向き直った角度 tsuibi（度）・狙いを固定したか kotei・終えたか owari
+local function fumikomiOf(kotai: Kotai): { [string]: any }?
+	local record = kotai.lastFumikomi
+	if not record then
+		return nil
+	end
+	local dosa = record.dosa
+	return {
+		kata = record.kata,
+		keikaku = round(Fumikomi.total(dosa.options.plan)),
+		kyoka = math.round(dosa.allowed * 100) / 100,
+		ugoita = math.round(dosa.moved * 100) / 100,
+		riyu = dosa.riyu,
+		tsuibi = round(FumikomiDosa.turnedOf(dosa)),
+		kotei = dosa.locked,
+		owari = dosa.done,
+	}
+end
+
 -- 型 ID を ID の順に並べる（首領だけの型も含む）
 local function kataIds(): { string }
 	local ids = {}
@@ -1016,7 +1194,8 @@ local function registerDebugCommands()
 			.. "（oshi。押し戻す距離 kyori・壁で打ち切った後の距離 ugoki・踏ん張ったか funbari・受けてからの秒数 mae）・"
 			.. "倒れて消えるのを待つか・位置・一番近いメンバーまでの距離・"
 			.. "狙っている相手・出している型・型のモーションを流している間はその ID と位置（秒）と速さ（motion）・"
-			.. "最後に当てた型の結果）を JSON で返す",
+			.. "最後に当てた型の結果・最後に出した型の踏み込み fumikomi（計画 keikaku・打ち切った距離 kyoka・動いた距離 ugoita・"
+			.. "打ち切った理由 riyu・向き直った角度 tsuibi・狙いを固定したか kotei・終えたか owari））を JSON で返す",
 		function()
 			local points = memberPoints()
 			local now = os.clock()
@@ -1047,6 +1226,7 @@ local function registerDebugCommands()
 					target = if kotai.target then kotai.target.Name else nil,
 					kata = if kotai.run then kotai.run.id else nil,
 					motion = motion,
+					fumikomi = fumikomiOf(kotai),
 					lastHit = if lastHit
 						then {
 							kata = lastHit.kata,
@@ -1131,7 +1311,7 @@ local function registerDebugCommands()
 					else `{jonin.displayName} の戦う相手がいない`
 			end
 			setTarget(kotai, chosen.ref)
-			startRun(kotai, jonin, entry, chosen.position, aite, now)
+			startRun(kotai, jonin, entry, chosen.position, aite, now, chosen.ref)
 			local yobiDosa = round(Kata.timelineOf(entry.def, jonin.stats.AttackSpeed).Startup)
 			local away = round(best)
 			return `{jonin.displayName} が {chosen.ref.Name} へ型 {entry.id} を出した（予備動作 {yobiDosa} 秒、{away} スタッド先）`

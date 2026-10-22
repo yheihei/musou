@@ -15,6 +15,9 @@ local PARAMS: Kata.Params = {
 	Maai = 5,
 	Interval = 1,
 	IntervalRandom = 0.5,
+	FumikomiJikan = 0.12,
+	NeraiKotei = 0.3,
+	TsuibiSokudo = 120,
 	Jonin = {
 		Kiri = {
 			Maai = 7,
@@ -22,6 +25,8 @@ local PARAMS: Kata.Params = {
 			YobiDosa = 0.5,
 			Active = 0.1,
 			Recovery = 0.6,
+			Fumikomi = 1,
+			Tsuibi = 20,
 			Hits = {
 				{ Shape = { Kind = "Box", Range = 8, Width = 7 }, Power = 1.2, Reaction = "Flinch", Knockback = 8 },
 			},
@@ -279,6 +284,70 @@ test(
 			for _, scheduled in hits do
 				expect(scheduled.at >= def.YobiDosa).toBe(true)
 				expect(scheduled.at <= def.YobiDosa + def.Active + 1e-9).toBe(true)
+			end
+		end
+	end
+)
+
+test("判定ごとの時刻は、Hits の順に、繰り返す回数だけ並べる", function()
+	local def = (Kata.get("Ookiri", PARAMS) :: Kata.Entry).def
+	local times = Kata.hitTimesOf(Kata.timelineOf(def))
+	expect(#times).toBe(1)
+	expect(#times[1]).toBe(2)
+	expect(times[1][1]).toBeNear(1.1, 1e-9)
+	expect(times[1][2]).toBeNear(1.3, 1e-9)
+end)
+
+test(
+	"踏み込む型は、判定の時刻に終わる区間で1打ぶん踏み込み、狙いは最初の判定の決めた秒前に固定する",
+	function()
+		local def = (Kata.get("Kiri", PARAMS) :: Kata.Entry).def
+		local plan, lockAt = Kata.fumikomiOf(def, Kata.timelineOf(def), PARAMS)
+		expect(lockAt).toBeNear(0.2, 1e-9)
+		expect(#plan).toBe(1)
+		expect(plan[1].start).toBeNear(0.38, 1e-9)
+		expect(plan[1].finish).toBeNear(0.5, 1e-9)
+		expect(plan[1].distance).toBe(1)
+		-- 攻撃の速さで判定が早まっても、固定より前には踏み込まない
+		local fast, fastLock = Kata.fumikomiOf(def, Kata.timelineOf(def, 2), PARAMS)
+		expect(fastLock).toBe(0)
+		expect(fast[1].start).toBeNear(0.13, 1e-9)
+		expect(fast[1].finish).toBeNear(0.25, 1e-9)
+	end
+)
+
+test(
+	"踏み込みと追従の無い型は踏み込まず、始めから狙いを固定する（今までどおり）",
+	function()
+		local def = (Kata.get("Ookiri", PARAMS) :: Kata.Entry).def
+		local plan, lockAt = Kata.fumikomiOf(def, Kata.timelineOf(def), PARAMS)
+		expect(#plan).toBe(0)
+		expect(lockAt).toBe(0)
+	end
+)
+
+test(
+	"Config の型は、袈裟斬りと連斬だけが1打 1 スタッド踏み込み、狙いの固定は予備動作の中で、踏み込みより前",
+	function()
+		local params = Config.Kata
+		expect(params.NeraiKotei >= params.FumikomiJikan).toBe(true)
+		expect(params.FumikomiJikan > 0 and params.TsuibiSokudo > 0).toBe(true)
+		for _, entry in Kata.listOf(true, params) do
+			local def = entry.def
+			local fumikomi = def.Fumikomi or 0
+			if entry.id == "Kesagiri" or entry.id == "Renzan" then
+				expect(fumikomi).toBe(1)
+			else
+				-- ほかの型は今のまま（#99 の PM判断 2026-10-23 は袈裟斬りと連斬から試す）
+				expect(fumikomi).toBe(0)
+				expect(def.Tsuibi or 0).toBe(0)
+			end
+			expect((def.Tsuibi or 0) >= 0 and (def.Tsuibi or 0) <= 45).toBe(true)
+			local timeline = Kata.timelineOf(def)
+			local plan, lockAt = Kata.fumikomiOf(def, timeline, params)
+			expect(lockAt <= timeline.Startup).toBe(true)
+			for _, kukan in plan do
+				expect(kukan.start >= lockAt - 1e-9).toBe(true)
 			end
 		end
 	end

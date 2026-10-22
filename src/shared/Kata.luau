@@ -14,10 +14,13 @@
 -- - 型は、間合い（型の Maai）に入っている型から、重み（Weight）に比例した確率で1つ選ぶ。首領は首領だけの型も選ぶ
 -- - 型は、予備動作（YobiDosa）の後に判定を出し（Active）、後隙（Recovery）の間は動かない。時間は攻撃の速さで割る
 -- - 型を出し終えたら、Interval 秒に 0〜IntervalRandom 秒を足した後に、次の型を選ぶ
+-- - 踏み込みのある型（Fumikomi）は、判定の時刻ごとに、判定の時刻に終わる FumikomiJikan 秒で前へ踏み込む。追従のある型（Tsuibi）は、
+--   最初の判定の NeraiKotei 秒前まで相手の方へ向き直り、そこから狙いを固定する（#99 の PM判断 2026-10-23。計算は Fumikomi.luau）
 -- - 位置は水平の (x, z) で扱う
 
 local ActionState = require("./ActionState")
 local Config = require("./Config")
+local Fumikomi = require("./Fumikomi")
 
 export type Params = Config.KataSection
 export type Def = Config.KataDef
@@ -207,6 +210,34 @@ function Kata.timelineOf(def: Def, attackSpeed: number?): ActionState.Timeline
 		Hits = def.Hits,
 	}
 	return ActionState.scale(timeline, attackSpeed or 1)
+end
+
+-- 型のタイムライン timeline の判定ごと（Hits の順）の、判定が出る時刻（型を出し始めてからの秒）の並び。繰り返す判定は回数だけ並べる
+function Kata.hitTimesOf(timeline: ActionState.Timeline): { { number } }
+	local list: { { number } } = {}
+	for index, hit in timeline.Hits or {} do
+		local times: { number } = {}
+		for count = 1, hit.Repeat or 1 do
+			table.insert(times, timeline.Startup + (hit.Delay or 0) + (count - 1) * (hit.Interval or 0))
+		end
+		list[index] = times
+	end
+	return list
+end
+
+-- 型 def をタイムライン timeline（timelineOf。攻撃の速さで割ったもの）で出すときの、踏み込みの計画と、狙いを固定する時刻
+-- （型を出し始めてからの秒）。判定の時刻ごとに型の Fumikomi スタッドを、判定の時刻に終わる FumikomiJikan 秒で踏み込む。
+-- 狙いは最初の判定の NeraiKotei 秒前に固定し（型の Tsuibi が無ければ始めから）、踏み込みはその前には始めない。
+-- Fumikomi の無い型は踏み込まない（空の計画）
+function Kata.fumikomiOf(def: Def, timeline: ActionState.Timeline, params: Params?): (Fumikomi.Plan, number)
+	local p = params or Config.Kata
+	local times: { number } = {}
+	for _, scheduled in ActionState.hits(timeline) do
+		table.insert(times, scheduled.at)
+	end
+	local first = times[1] or timeline.Startup
+	local lockAt = Fumikomi.lockAt(first, p.NeraiKotei, def.Tsuibi or 0)
+	return Fumikomi.plan(times, def.Fumikomi or 0, p.FumikomiJikan, lockAt), lockAt
 end
 
 -- 型を出し終えた時刻 finishedAt から、次の型を選べる時刻。Interval 秒に roll（0 以上 1 未満の乱数）× IntervalRandom 秒を足す

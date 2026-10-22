@@ -18,6 +18,13 @@
 --   AggroRange 以内）へ近づいて攻撃するだけである。
 --   プレイヤーへの攻撃は DamageService の被ダメージの窓口に渡す。重ならないよう、プレイヤーの手前で止まり、
 --   ほかの体とも離れて囲む（立ち位置の計算は EnemySpacing）
+-- - 斬り（プレイヤーへの攻撃と個体戦の攻撃。#99 の PM判断 2026-10-23。数値は Config.luau の Genin 節・Jonin 節、計算は
+--   ReplicatedStorage.Shared.Fumikomi、体を動かすのは Combat/FumikomiDosa）は、相手の方を向いて止まり、攻撃のモーションを流し、
+--   KiruMa 秒の斬る瞬間に当てる（モーションの頭で先に当てない。1回の斬りで当てるのは1体に1回）。斬る前の FumikomiJikan 秒で、
+--   始めに向いた向きへ Fumikomi スタッド踏み込む（壁・道の障壁・その軍を止める落石の岩・崖の縁の手前で距離だけを打ち切り、
+--   相手の体へ食い込む手前でも止める）。斬る瞬間に、踏み込んだ位置から AttackRange 以内で正面の扇（KiruKakudo）に相手がいれば
+--   当て、避けた（離れた・横や後ろへ回った）相手には向き直って当てない。斬る前に攻撃を受けて反応した・倒れた・消えた体は
+--   斬らない。斬りの最中は歩かない。攻撃のモーションが無い（ID が 0 の）間は、斬る瞬間に斬撃の仮エフェクト（Vfx.slash）を出す
 -- - 味方軍の下忍の個体は、プレイヤーを狙わず、プレイヤーを攻撃しない（攻撃トークンの候補にも入らない）。
 --   交戦中は、交戦の相手の部隊の敵軍の下忍の個体へ歩いて斬り合う（下の「交戦」）
 -- - 狙う相手がいない部隊の下忍の個体（味方軍はいつも）は、交戦していなければ、部隊の位置（setHomeProvider で登録した
@@ -45,8 +52,9 @@
 --   いれば、部隊へ戻らずにその相手へ歩いて応戦する（#89 の PM判断 2026-10-22 13:45）。その相手をほかの個体が片側だけで
 --   狙っていて MaxPerAite 体に達していれば、そのうち1体（相手から一番遠い個体。Kotaisen.hazusu）の相手を外し、同じ判断の中で
 --   選び直させる（1体の相手を狙う数は MaxPerAite のまま。互いに狙い合う斬り合いの組は外さない）
--- - 相手に攻撃が届く距離（下忍の AttackRange）で間に壁が無ければ、AttackInterval 秒（と乱数の秒数）ごとに斬る。
---   攻撃の動作は下忍の攻撃のモーション（Motions.Genin.Attack）で、ID が 0 の間は正面に小さな斬撃の仮エフェクト（Vfx.slash）。
+-- - 相手に攻撃が届く距離（下忍の AttackRange）で間に壁が無ければ、AttackInterval 秒（と乱数の秒数）ごとに斬る（上の「斬り」。
+--   斬る瞬間に、届く距離で間に壁が無く、正面の扇に相手がいるときだけ当てる）。
+--   攻撃の動作は下忍の攻撃のモーション（Motions.Genin.Attack）で、ID が 0 の間は斬る瞬間に正面に小さな斬撃の仮エフェクト（Vfx.slash）。
 --   当てた相手は体力を Kotaisen.damage（setKosenProvider の、相手の個体の部隊に当てるダメージ）だけ減らし、白く光ってのけぞる
 --   （1体は1回の攻撃で1体だけに当て、相手の部隊の数で攻撃を増やさない。吹き飛んでいる・倒れている
 --   体はのけぞらせない）。プレイヤーには当たらず、攻撃トークンも使わない
@@ -149,6 +157,7 @@ local Characters = require(ReplicatedStorage.Shared.Characters)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemySpacing = require(ReplicatedStorage.Shared.EnemySpacing)
+local Fumikomi = require(ReplicatedStorage.Shared.Fumikomi)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
@@ -166,6 +175,7 @@ local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local PlayerService = require(script.Parent.PlayerService)
 local StageService = require(script.Parent.StageService)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
+local FumikomiDosa = require(script.Parent.Parent.Combat.FumikomiDosa)
 local Hanno = require(script.Parent.Parent.Combat.Hanno)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 
@@ -224,6 +234,35 @@ type Enemy = {
 	kotaisenHit: boolean?,
 	-- 追跡を絞る部隊の個体の、追跡の様子（追っている・戻っている。とどまっていれば nil）
 	tsuiseki: HonjinBunri.TsuisekiJotai?,
+	-- 斬りの最中なら、その中身（#99。攻撃を始めてから斬る瞬間まで）
+	kiri: Kiri?,
+}
+
+-- 斬りの最中の中身（#99）
+type Kiri = {
+	-- 攻撃を始めた時刻（os.clock）と、始めに向いた相手の方向（水平の単位ベクトル。斬る瞬間まで変えない）
+	startedAt: number,
+	look: Vector3,
+	-- 攻撃のモーションを流したか（流していなければ、斬る瞬間に斬撃の仮エフェクトを出す）
+	motion: boolean,
+	-- 踏み込み
+	dosa: FumikomiDosa.Dosa,
+}
+
+-- 斬りの結果（窓口の DumpKiri の確認用）。Atari は当てた、Todokazu は斬る瞬間に届かなかった（避けられた）、
+-- Chudan は斬る前に攻撃を受けた反応・倒れた・消えた
+type KiriKekka = "Atari" | "Todokazu" | "Chudan"
+
+-- 最近の斬り1回の記録（窓口の DumpKiri）
+type KiriKiroku = {
+	name: string,
+	-- 個体戦の攻撃か（プレイヤーへの攻撃なら false）
+	kotaisen: boolean,
+	kekka: KiriKekka,
+	-- 打ち切った踏み込みの距離と、実際に動いた距離（スタッド）、打ち切った理由（Kabe・Ashiba・Hani）
+	kyoka: number,
+	ugoita: number,
+	riyu: string?,
 }
 
 -- 交戦中の部隊の個体が個体戦で攻める相手（Kotaisen）
@@ -449,6 +488,11 @@ local fukaListener: FukaListener? = nil
 local kirikomiKiroku: { [string]: KirikomiKiroku } = {}
 -- 最後に記録の時間を数えた時刻（os.clock）
 local lastKirokuAt: number? = nil
+-- 斬りの結果の数と、最近の斬りの記録（窓口の DumpKiri。#99 の踏み込みと斬る瞬間の命中を確かめる）
+local kiriKazu: { [KiriKekka]: number } = { Atari = 0, Todokazu = 0, Chudan = 0 }
+local kiriRireki: { KiriKiroku } = {}
+-- 最近の斬りの記録を残す数
+local KIRI_RIREKI_MAX = 20
 -- 攻撃が届く距離より、この距離（スタッド）だけ手前で止まる
 local STAND_OFF_MARGIN = 0.5
 -- Humanoid:MoveTo は、止まった状態から歩かせると目標の手前（スタッド。Studio で測ると 0.7〜0.8）で止まる。
@@ -460,8 +504,6 @@ local NEAR_RANGE = 10
 local STEP = 3
 -- 倒れているときの、地面から HumanoidRootPart の中心までの高さ（体の大きさの倍率を掛ける）
 local LIE_HEIGHT = 1
--- 個体戦で攻撃するときは、正面と相手の方の向きのずれがこの角度（度）より大きければ向き直す
-local TURN_THRESHOLD = 5
 -- 下忍のモーションの優先度の名前（Motions.geninPriorityOf）から引く、トラックの優先度
 local MOTION_PRIORITIES: { [Motions.GeninPriority]: Enum.AnimationPriority } = {
 	Idle = Enum.AnimationPriority.Idle,
@@ -697,17 +739,6 @@ local function updateTokens(candidates: { [Player]: { KogekiToken.Candidate } },
 	end
 end
 
--- 個体を水平の向き look（単位ベクトル）へ向ける。向きのずれが TURN_THRESHOLD（度）より小さければ向き直さない
-local function faceToward(enemy: Enemy, look: Vector3)
-	local current = enemy.root.CFrame.LookVector
-	local flat = Vector3.new(current.X, 0, current.Z)
-	if flat.Magnitude > 1e-3 and flat.Unit:Dot(look) >= math.cos(math.rad(TURN_THRESHOLD)) then
-		return
-	end
-	local here = enemy.root.Position
-	enemy.root.CFrame = CFrame.lookAt(here, here + look)
-end
-
 -- 体の Animator に、下忍のモーションの項目 item の今の ID（窓口で一時 ID に差し替えていればその一時 ID）のトラックを
 -- 読み込む。読み込んだものは体ごと・項目ごとに使い回し（プールをまたいでも残す）、ID が変わっていたら前のトラックを捨てて
 -- 読み込み直す。ID が 0 か、読み込めなければ nil
@@ -937,13 +968,96 @@ local function stopMotions(rig: Rig)
 	end
 end
 
--- 個体戦の攻撃の動作。下忍の攻撃のモーション（Motions.Genin.Attack）を個体の Animator で再生する。
--- モーションがまだ無い（ID が 0 か、読み込めない）間は、正面 look に小さな斬撃の仮エフェクトを出す。
--- どちらも見た目だけで、当たり判定は無い（ダメージは hitByKotai が相手の個体にだけ当てる）
-local function swing(enemy: Enemy, look: Vector3)
-	if not playAttack(enemy) then
-		Vfx.slash(enemy.root.Position, look)
+-- 斬りの結果を数え、最近の記録に残す（窓口の DumpKiri）
+local function noteKiri(enemy: Enemy, kiri: Kiri, kotaisen: boolean, kekka: KiriKekka)
+	kiriKazu[kekka] += 1
+	local dosa = kiri.dosa
+	table.insert(kiriRireki, {
+		name = enemy.model.Name,
+		kotaisen = kotaisen,
+		kekka = kekka,
+		kyoka = math.round(dosa.allowed * 100) / 100,
+		ugoita = math.round(dosa.moved * 100) / 100,
+		riyu = dosa.riyu,
+	})
+	if #kiriRireki > KIRI_RIREKI_MAX then
+		table.remove(kiriRireki, 1)
 	end
+end
+
+-- 斬る瞬間（#99）。斬りの最中のまま、反応せず生きていれば、踏み込みを済ませて onKiru(斬る位置, 向き) で当て、
+-- 当てたら true を返させる。モーションが無ければ斬撃の仮エフェクトを出す。斬れなければ踏み込みをやめる
+local function kiru(enemy: Enemy, kiri: Kiri, kotaisen: boolean, onKiru: (origin: Vector3, look: Vector3) -> boolean)
+	if enemy.kiri ~= kiri then
+		return
+	end
+	if enemies[enemy.model] ~= enemy or enemy.humanoid.Health <= 0 or Hanno.busy(enemy.body, os.clock()) then
+		enemy.kiri = nil
+		FumikomiDosa.stop(kiri.dosa)
+		noteKiri(enemy, kiri, kotaisen, "Chudan")
+		return
+	end
+	-- 斬りの最中のまま、斬る瞬間までの踏み込みを済ませてから、斬りを終える（踏み込みは斬りの最中だけ続けられる）
+	FumikomiDosa.settle(kiri.dosa, os.clock())
+	FumikomiDosa.stop(kiri.dosa)
+	enemy.kiri = nil
+	local origin = enemy.root.Position
+	if not kiri.motion then
+		Vfx.slash(origin, kiri.look)
+	end
+	local atari = onKiru(origin, kiri.look)
+	noteKiri(enemy, kiri, kotaisen, if atari then "Atari" else "Todokazu")
+end
+
+-- 斬り（プレイヤーへの攻撃と個体戦の攻撃。#99 の PM判断 2026-10-23）を始める。相手の体 aiteRoot の方を向いて止まり、
+-- 攻撃のモーションを流す。斬る瞬間（KiruMa 秒）までの FumikomiJikan 秒で、その向きへ Fumikomi スタッド踏み込み（壁・道の障壁・
+-- その軍を止める落石の岩・崖の縁の手前で打ち切り、相手の体へ食い込む手前で止める）、斬る瞬間に onKiru で当てる。
+-- 向きは始めに固定する（避けた相手へ向き直らない）。斬る前に反応した（のけぞった・飛んだ）・倒れた・消えた体は斬らない
+local function startKiri(
+	enemy: Enemy,
+	aiteRoot: BasePart,
+	kotaisen: boolean,
+	onKiru: (origin: Vector3, look: Vector3) -> boolean
+)
+	local def = enemy.def
+	local position = enemy.root.Position
+	local target = aiteRoot.Position
+	local toward = Vector3.new(target.X - position.X, 0, target.Z - position.Z)
+	local current = enemy.root.CFrame.LookVector
+	local look = if toward.Magnitude > 1e-3 then toward.Unit else Vector3.new(current.X, 0, current.Z).Unit
+	-- 同じ判断で歩かせ始めていても止める（踏み込みと取り合わない）
+	Hanno.stopWalking(enemy.body)
+	local startedAt = os.clock()
+	-- 踏み込みを始めた後に決まる、この斬りの中身（踏み込みを続けてよいかの確かめに使う）
+	local kiri: Kiri? = nil
+	local dosa = FumikomiDosa.start({
+		root = enemy.root,
+		radius = enemy.radius,
+		standHeight = enemy.body.standHeight,
+		group = CollisionGroups.kotaiGroupOf(enemy.gun),
+		look = look,
+		startedAt = startedAt,
+		plan = Fumikomi.plan({ def.KiruMa }, def.Fumikomi, def.FumikomiJikan),
+		aite = aiteRoot,
+		-- 下忍は始めから狙いを固定する（向き直らない）
+		tsuibi = 0,
+		tsuibiSokudo = 0,
+		lockAt = 0,
+		passable = if MichiShohekiService.isActive()
+			then function(x: number, z: number): boolean
+				return MichiShohekiService.contains(x, z)
+			end
+			else nil,
+		alive = function(): boolean
+			-- 攻撃を受けた反応（のけぞり・飛ぶ・倒れる）が始まったら、踏み込みをやめる
+			return kiri ~= nil and enemy.kiri == kiri and enemies[enemy.model] == enemy and enemy.body.state == nil
+		end,
+	})
+	local started: Kiri = { startedAt = startedAt, look = look, motion = false, dosa = dosa }
+	kiri = started
+	enemy.kiri = started
+	started.motion = playAttack(enemy)
+	task.delay(def.KiruMa, kiru, enemy, started, kotaisen, onKiru)
 end
 
 -- 次に攻撃する時刻。Zensen 節の間隔に、乱数の秒数を足す（個体がそろって振らないように）
@@ -1012,13 +1126,34 @@ local function kirikomu(enemy: Enemy, kirikomi: Kirikomi, now: number)
 		return
 	end
 	enemy.nextKirikomi = nextSwingTime(now)
-	local look = Vector3.new(target.X - position.X, 0, target.Z - position.Z)
-	if look.Magnitude > 1e-3 then
-		look = look.Unit
-		faceToward(enemy, look)
-	end
-	swing(enemy, look)
-	hitByKotai(aite, kirikomi.damage, position, now)
+	-- 斬る瞬間に、届く距離で間に壁が無く、正面の扇に相手がいれば当てる（#99。ダメージは攻撃を始めたときの値）
+	local damage = kirikomi.damage
+	local def = enemy.def
+	startKiri(enemy, aite.root, true, function(origin: Vector3, look: Vector3): boolean
+		if enemies[aite.model] ~= aite or aite.humanoid.Health <= 0 then
+			return false
+		end
+		local there = aite.root.Position
+		local jibun = { x = origin.X, z = origin.Z }
+		local aitePoint = { x = there.X, z = there.Z }
+		if
+			not Kotaisen.todoku(jibun, aitePoint, def.AttackRange, mitooshiOf())
+			or not Fumikomi.todoku(
+				origin.X,
+				origin.Z,
+				look.X,
+				look.Z,
+				there.X,
+				there.Z,
+				def.AttackRange,
+				def.KiruKakudo
+			)
+		then
+			return false
+		end
+		hitByKotai(aite, damage, origin, os.clock())
+		return true
+	end)
 end
 
 local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
@@ -1034,6 +1169,10 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 	end
 	-- のけぞりが明けたら動き出す。飛んでいる・倒れている・起き上がっている間は Hanno が進める
 	if Hanno.busy(enemy.body, now) then
+		return
+	end
+	-- 斬りの最中（斬る瞬間まで）は歩かない（踏み込みと取り合わない。#99）
+	if enemy.kiri then
 		return
 	end
 	if not aim then
@@ -1099,14 +1238,30 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 		return
 	end
 	enemy.lastAttack = now
-	-- 下忍は攻撃のモーションを流す（ID が 0 なら流さない）
-	playAttack(enemy)
-
-	DamageService.damage(targetPlayer, {
-		origin = enemy.root.Position,
-		power = enemy.def.Damage,
-		reaction = enemy.def.Reaction,
-	})
+	-- 斬る瞬間に、踏み込んだ位置から届く距離で、正面の扇にいるプレイヤーにだけ当てる（#99。モーションの頭で先に当てない）
+	local def = enemy.def
+	startKiri(enemy, targetRoot, false, function(origin: Vector3, look: Vector3): boolean
+		if not targetRoot.Parent then
+			return false
+		end
+		local there = targetRoot.Position
+		if
+			not Fumikomi.todoku(origin.X, origin.Z, look.X, look.Z, there.X, there.Z, def.AttackRange, def.KiruKakudo)
+		then
+			return false
+		end
+		if
+			MichiShohekiService.isActive() and not MichiShohekiService.mitooshi(origin.X, origin.Z, there.X, there.Z)
+		then
+			return false
+		end
+		DamageService.damage(targetPlayer, {
+			origin = origin,
+			power = def.Damage,
+			reaction = def.Reaction,
+		})
+		return true
+	end)
 	-- 攻撃した下忍は攻撃トークンを返し、しばらく休む
 	if enemy.kind == "Genin" and KogekiToken.attacked(tokens, key, enemy.model.Name, now) then
 		local count = KogekiToken.count(tokens, key)
@@ -2687,6 +2842,30 @@ function EnemyService.start()
 		function(value)
 			logTokens = value == true or value == "true"
 			return `攻撃トークンの記録を{if logTokens then "出す" else "止めた"}`
+		end
+	)
+
+	DebugCommand.register(
+		"DumpKiri",
+		"[reset]",
+		"下忍の斬り（プレイヤーへの攻撃と個体戦の攻撃。#99 の踏み込みと斬る瞬間の命中）の結果の数（当てた atari・斬る瞬間に"
+			.. "届かなかった todokazu・斬る前に反応した・倒れた・消えた chudan）と、最近の斬り（名前・個体戦か kotaisen・結果 kekka・"
+			.. "打ち切った踏み込みの距離 kyoka・動いた距離 ugoita・打ち切った理由 riyu（Kabe・Ashiba・Hani））を JSON で返す。"
+			.. "reset を渡すと数え直す（確認用）",
+		function(option)
+			if option == "reset" then
+				for kekka in kiriKazu do
+					kiriKazu[kekka] = 0
+				end
+				table.clear(kiriRireki)
+				return "斬りの記録を数え直した"
+			end
+			return HttpService:JSONEncode({
+				atari = kiriKazu.Atari,
+				todokazu = kiriKazu.Todokazu,
+				chudan = kiriKazu.Chudan,
+				saikin = kiriRireki,
+			})
 		end
 	)
 
