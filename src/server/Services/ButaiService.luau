@@ -13,12 +13,16 @@
 --   関数が無ければ、Config.luau の Shiki 節の開始時の値のまま（率いる上忍を失うと下がる）
 -- - 窓口の ShowButai で、部隊の位置に軍の色の柱と、部隊 ID と兵数を出す（確認用）
 -- - 敵味方の部隊が Config.luau の Kosen 節の StartDistance まで近づくと交戦を始め、両部隊はその場で止まる。
---   相手は1部隊ずつで、交戦中の敵の部隊に近づいた部隊はその手前で待つ（組み方は ReplicatedStorage.Shared.Kosen の match）。
---   交戦中は部隊を進める間隔ごとに Kosen.step で押し合わせて兵数を減らし、兵数 0 の部隊は消す。
---   決着したら残った部隊は目的地へ向けて動き出す。交戦の相手は Attribute の Kosen（相手の部隊 ID）で複製する
+--   交戦していない部隊は一番近い敵の部隊と交戦を始め、その敵が交戦中なら手前で待たずにその交戦に加わる（組み方は
+--   ReplicatedStorage.Shared.Kosen の match。#89 の PM判断 2026-10-22 18:41「複数軍団同時に戦ってほしい」。前は相手を1部隊ずつに
+--   して、交戦中の敵の部隊に近づいた部隊を手前で待たせていた）。1つの部隊が同時にいくつもの組に入る（組と部隊ごとの様子の帳簿は
+--   ReplicatedStorage.Shared.KosenKumi）。交戦中は部隊を進める間隔ごとに、交戦中の全部隊をまとめて Kotaisen.senjoStep で押し合わせて
+--   兵数を減らす（部隊の押す力は1回だけ求めて相手の兵数の比で分け、損害は部隊ごとに1回だけ受ける）。兵数 0 の部隊の組は決着にし、
+--   その部隊は消す。相手の残る部隊は交戦を続け、相手が1つも残らなくなった部隊は目的地へ向けて動き出す。
+--   交戦の最初の相手（組を始めた順で一番前）は Attribute の Kosen（相手の部隊 ID）で複製する
 -- - 交戦中の部隊の出ている下忍の個体のうち、相手の部隊の個体と斬り合っている個体（個体戦の相手を持つ個体。#89 の PM判断
 --   2026-10-21。数は setKotaiProvider で登録した関数で引く）は、Kosen.step に入れず、ほかの兵（計算の担当）どうしだけを
---   押し合わせる（Kotaisen.step）。斬り合っている個体の兵数は、個体どうしの攻撃で倒れたときだけ減る（GeninKotaiService が
+--   押し合わせる（Kotaisen.senjoStep）。斬り合っている個体の兵数は、個体どうしの攻撃で倒れたときだけ減る（GeninKotaiService が
 --   changeHeisu で減らし、noteKotaisen で交戦の損害に数える）。計算の損害は出ていない兵から先に受け、受けきれない分だけ
 --   相手を持たない出ている個体を倒れさせる。受け持ちの分け方と二重に減らさない決まりは ReplicatedStorage.Shared.Kotaisen にある
 -- - 兵数が減ったら（交戦と changeHeisu）、heisuLost で部隊 ID・軍・減った兵数・その時の部隊の位置を知らせる。
@@ -34,19 +38,20 @@
 -- - 交戦の押す力には、部隊のいる地点の支配エリアの倍率を掛ける。倍率は ShihaiAreaService が
 --   setShihaiAreaProvider で渡す関数で引き、関数が無ければ 1
 -- - ミニマップに出す部隊の状態（#119。判断は ReplicatedStorage.Shared.ButaiJotai）も Attribute で複製する。
---   表示名（DisplayName）・状態（Jotai。Shingun・Kosen・Taiki）・交戦中の敵の手前で待っているか（Junban）・
+--   表示名（DisplayName）・状態（Jotai。Shingun・Kosen・Taiki）・
 --   進軍の向き（Muki。北から時計回りの度）・行き先の名前（Ikisaki）と、それが迎え撃つ相手の部隊か（Geigeki）・
 --   苦戦の基準（KosenHeisu。交戦を始めたときの兵数）・苦戦か（Kusen）・最後の交戦が終わった時刻（KosenOwari。
 --   workspace:GetServerTimeNow()）。苦戦の基準は兵数を書くたびに決め直し、相手が替わったら取り直す
 -- - 表示名は足したときに決める（ButaiJotai.nameOf）。拠点の守備の部隊（AddSpec の shubi。配置で方針が防衛の
 --   上忍のいない部隊と、KyotenService の補充の部隊）は、拠点の名前（Haichi.luau の name。無ければ拠点 ID）を使う。
 --   上忍が率いる部隊は、上忍のデータと同じ戦場の名前（Characters.senjoNameOf。部隊の軍で決める）で「敵将1の部隊」にする（#119）
--- - 待つか動く理由（#102・#119。コードは Hoshin.luau の Riyu）を Attribute の Riyu で複製する。交戦中の敵の手前で待っていれば
---   Junban、潜んでいる伏兵部隊は Senpuku、ほかは方針の判断（HoshinService が setRiyu で渡す）。判断で動かさない守備の部隊が
+-- - 待つか動く理由（#102・#119。コードは Hoshin.luau の Riyu）を Attribute の Riyu で複製する。潜んでいる伏兵部隊は Senpuku、
+--   ほかは方針の判断（HoshinService が setRiyu で渡す）。交戦中の敵の手前で待つこと（Junban・Attribute の Junban）は、#89 の
+--   PM判断 2026-10-22 18:41 で交戦に加わるようにしたので、もう出さない。判断で動かさない守備の部隊が
 --   目的地を持たなければ Shubi。どれでもなければ無し。交戦中も判断の理由（攻略・突破など）を残す。
 --   判断が目指す拠点の名前を Attribute の Mokuhyo で複製する（再接続・撤退・突破の行き先など。次に向かう拠点の Ikisaki と別）
--- - 撤退する部隊は、ridatsu で交戦と順番待ちから離れる（#102）。離れた相手とは RidatsuTime の間、交戦を始めず、
---   手前で待つ理由にもしない（Kosen.match の apart）。ほかの相手（帰り道を塞ぐ相手）とはふだんどおり交戦する。
+-- - 撤退する部隊は、ridatsu で交戦から離れる（#102。その部隊の組をすべて外す。相手の部隊は、ほかの組が残れば交戦を続ける）。
+--   離れた相手とは RidatsuTime の間、交戦を始めない（Kosen.match の apart）。ほかの相手（帰り道を塞ぐ相手）とはふだんどおり交戦する。
 --   撤退か突破で動く間は、HoshinService が keepRidatsu で離れたままの間を判断ごとに延ばす（今の交戦はやめさせない）
 -- - 部隊を外す前に、setRemoveHook で登録した関数を、外す前の部隊と外し方（伏兵の期限は Henkyaku、ほかは Haiso）で呼ぶ
 --   （軍団の帳簿を使うステージ（今は全ステージ）の間だけ GundanService が登録する。#181。登録していなければ帳簿の外のまま）
@@ -70,6 +75,7 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
+local KosenKumi = require(ReplicatedStorage.Shared.KosenKumi)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -92,28 +98,6 @@ export type AddSpec = {
 	fukuhei: boolean?,
 	-- 拠点 kyoten の守備の部隊か（表示名を「{拠点の名前}の守備」にする。率いる上忍がいれば上忍の名前が先）
 	shubi: boolean?,
-}
-
--- 交戦中の組。端数は Kosen.step が次の計算へ持ち越す損害
-type KosenState = {
-	a: string,
-	b: string,
-	fractionA: number,
-	fractionB: number,
-	-- 交戦を始めてからの交戦の計算で減った兵数の合計
-	lossA: number,
-	lossB: number,
-	-- 交戦を始めてから、個体戦で相手の個体に倒された個体の数（GeninKotaiService が noteKotaisen で知らせる）
-	kotaiLossA: number,
-	kotaiLossB: number,
-	-- 交戦を始めたときの兵数（窓口の確認用）
-	kaishiA: number,
-	kaishiB: number,
-	-- 最後の計算の、出ている個体の数と、そのうち個体戦の相手を持つ数（窓口の確認用）
-	kotaiA: Kotaisen.Kotai,
-	kotaiB: Kotaisen.Kotai,
-	-- 交戦を始めた時刻（os.clock）
-	startedAt: number,
 }
 
 -- 部隊の交戦の様子（窓口の DumpKosenKotai の確認用。kosenDetail）
@@ -157,11 +141,8 @@ local markerFolder: Folder? = nil
 local showMarkers = false
 -- 窓口で足す部隊に振る番号
 local nextTsuika = 1
--- 交戦中の組と、部隊 ID から引く交戦の相手
-local kosenList: { KosenState } = {}
-local aiteOf: { [string]: string } = {}
--- 交戦中の敵の部隊の手前で待っている部隊
-local waiting: { [string]: boolean } = {}
+-- 交戦中の組と、交戦中の部隊ごとの様子（交戦の相手・端数・損害・交戦を始めたときの兵数。時刻は os.clock）
+local kumiState: KosenKumi.State = KosenKumi.new()
 -- 部隊の今の士気を返す関数（ShikiService が渡す）
 local shikiProvider: ((Butai.Butai) -> number)? = nil
 -- 部隊の交戦の押す力に掛ける支配エリアの倍率を返す関数（ShihaiAreaService が渡す）
@@ -301,10 +282,10 @@ local function updateMarker(butai: Butai.Butai)
 	end
 end
 
--- 部隊の今の状態（進軍・交戦・待機）と、交戦中の敵の手前で待っているか
-local function jotaiOf(butai: Butai.Butai): (ButaiJotai.Jotai, boolean)
-	local junban = waiting[butai.id] == true
-	return ButaiJotai.jotaiOf(aiteOf[butai.id] ~= nil, junban, butai.mokutekichi ~= nil), junban
+-- 部隊の今の状態（進軍・交戦・待機）。交戦中の敵の手前で待つこと（順番待ち）は、#89 の PM判断 2026-10-22 18:41 で交戦に
+-- 加わるようにしたので無い
+local function jotaiOf(butai: Butai.Butai): ButaiJotai.Jotai
+	return ButaiJotai.jotaiOf(KosenKumi.isKosen(kumiState, butai.id), false, butai.mokutekichi ~= nil)
 end
 
 -- 部隊の行き先の名前と、それが迎え撃つ相手の部隊か。目的地が無いか、名前の無い位置へ向かっていれば nil
@@ -323,11 +304,9 @@ local function ikisakiOf(butai: Butai.Butai): (string?, boolean)
 	return nil, false
 end
 
--- 部隊の待つか動く理由（Hoshin.luau の Riyu のコード）。順番待ち・潜伏・方針の判断の理由・守備の順に見る。無ければ nil
-local function riyuOfButai(butai: Butai.Butai, junban: boolean): string?
-	if junban then
-		return "Junban"
-	elseif butai.fukuhei then
+-- 部隊の待つか動く理由（Hoshin.luau の Riyu のコード）。潜伏・方針の判断の理由・守備の順に見る。無ければ nil
+local function riyuOfButai(butai: Butai.Butai): string?
+	if butai.fukuhei then
 		return "Senpuku"
 	end
 	local riyu = riyuOf[butai.id]
@@ -343,7 +322,7 @@ end
 -- 苦戦の基準を今の交戦の相手と兵数で決め直す。交戦が終わったら、終わった時刻を残す
 local function refreshKijun(butai: Butai.Butai): ButaiJotai.Kijun?
 	local before = kijunOf[butai.id]
-	local kijun = ButaiJotai.updateKijun(before, aiteOf[butai.id], butai.heisu)
+	local kijun = ButaiJotai.updateKijun(before, KosenKumi.aiteOf(kumiState, butai.id), butai.heisu)
 	kijunOf[butai.id] = kijun
 	if kijun then
 		owariAt[butai.id] = nil
@@ -368,12 +347,12 @@ local function publish(butai: Butai.Butai)
 	instance:SetAttribute("Heisu", butai.heisu)
 	instance:SetAttribute("Shiki", butai.shiki)
 	instance:SetAttribute("Jonin", butai.jonin)
-	instance:SetAttribute("Kosen", aiteOf[butai.id])
+	instance:SetAttribute("Kosen", KosenKumi.aiteOf(kumiState, butai.id))
 	instance:SetAttribute("Fukuhei", if butai.fukuhei then true else nil)
 	instance:SetAttribute("Doyo", if butai.doyo then true else nil)
 	-- ミニマップに出す部隊の状態
 	local kijun = refreshKijun(butai)
-	local jotai, junban = jotaiOf(butai)
+	local jotai = jotaiOf(butai)
 	local ikisaki, geigeki = ikisakiOf(butai)
 	-- 進軍の向きは、次にたどる経由点（無ければ目的地）への向き
 	local nextPoint = butai.keiyuten[1] or butai.mokutekichi
@@ -382,7 +361,6 @@ local function publish(butai: Butai.Butai)
 		else nil
 	instance:SetAttribute("DisplayName", displayNames[butai.id] or butai.id)
 	instance:SetAttribute("Jotai", jotai)
-	instance:SetAttribute("Junban", if junban then true else nil)
 	instance:SetAttribute("Muki", muki)
 	instance:SetAttribute("Ikisaki", ikisaki)
 	instance:SetAttribute("Geigeki", if geigeki then true else nil)
@@ -392,7 +370,7 @@ local function publish(butai: Butai.Butai)
 		if ButaiJotai.isKusen(jotai, butai.heisu, if kijun then kijun.heisu else nil) then true else nil
 	)
 	instance:SetAttribute("KosenOwari", owariAt[butai.id])
-	instance:SetAttribute("Riyu", riyuOfButai(butai, junban))
+	instance:SetAttribute("Riyu", riyuOfButai(butai))
 	local mokuhyo = mokuhyoOf[butai.id]
 	instance:SetAttribute("Mokuhyo", if mokuhyo then kyotenNames[mokuhyo] or mokuhyo else nil)
 	if showMarkers then
@@ -477,21 +455,15 @@ function ButaiService.shihaiAreaOf(butai: Butai.Butai): number
 	return if provider then provider(butai) else 1
 end
 
--- 部隊 ID の交戦をやめさせる。相手の部隊は交戦していない状態に戻す
+-- 部隊 ID の交戦をやめさせる（その部隊の組をすべて外す）。相手の部隊は、ほかの組が残れば交戦を続け、残らなければ交戦して
+-- いない状態に戻す
 local function stopKosen(id: string)
-	for index = #kosenList, 1, -1 do
-		local state = kosenList[index]
-		if state.a == id or state.b == id then
-			table.remove(kosenList, index)
-			aiteOf[state.a] = nil
-			aiteOf[state.b] = nil
-			local other = find(if state.a == id then state.b else state.a)
-			if other then
-				publish(other)
-			end
+	for _, otherId in KosenKumi.stop(kumiState, id) do
+		local other = find(otherId)
+		if other then
+			publish(other)
 		end
 	end
-	waiting[id] = nil
 end
 
 -- 部隊を外す前に呼ぶ関数を登録する（nil で外す）
@@ -499,7 +471,7 @@ function ButaiService.setRemoveHook(hook: RemoveHook?)
 	removeHook = hook
 end
 
--- 部隊を外す。交戦中なら相手の部隊を交戦していない状態に戻す。mode は外し方（省くと敗走）。いなければ false
+-- 部隊を外す。交戦中なら組を外す（相手の部隊は、ほかの組が残れば交戦を続ける）。mode は外し方（省くと敗走）。いなければ false
 function ButaiService.remove(id: string, mode: RemoveMode?): boolean
 	local butai, index = find(id)
 	if not butai or not index then
@@ -527,9 +499,23 @@ function ButaiService.remove(id: string, mode: RemoveMode?): boolean
 	return true
 end
 
--- 交戦の相手の部隊 ID。交戦していなければ nil
+-- 交戦の最初の相手の部隊 ID（相手がいくつもあれば、組を始めた順で一番前）。交戦していなければ nil
 function ButaiService.aiteOf(id: string): string?
-	return aiteOf[id]
+	return KosenKumi.aiteOf(kumiState, id)
+end
+
+-- 交戦の相手の部隊 ID（組を始めた順の写し）。交戦していなければ空（#89 の PM判断 2026-10-22 18:41。相手は同時にいくつもある）
+function ButaiService.aiteListOf(id: string): { string }
+	return KosenKumi.aiteListOf(kumiState, id)
+end
+
+-- 交戦中の組（部隊 ID の組を始めた順の写し。窓口の確認用）
+function ButaiService.kumiList(): { Kosen.Pair }
+	local list: { Kosen.Pair } = {}
+	for _, kumi in kumiState.kumi do
+		table.insert(list, { a = kumi.a, b = kumi.b })
+	end
+	return list
 end
 
 -- 部隊の表示名（ButaiJotai.nameOf）。足したことの無い部隊 ID なら nil
@@ -537,70 +523,50 @@ function ButaiService.displayNameOf(id: string): string?
 	return displayNames[id]
 end
 
--- 部隊の今の交戦の組と、部隊が組の a の側か
-local function kosenStateOf(id: string): (KosenState?, boolean)
-	for _, state in kosenList do
-		if state.a == id then
-			return state, true
-		elseif state.b == id then
-			return state, false
-		end
-	end
-	return nil, false
-end
-
 -- 部隊の今の交戦で、交戦を始めてからの交戦の損害（交戦の計算で減った兵数と、個体戦で相手の個体に倒された個体の数）の合計。
--- 交戦していなければ nil
+-- 相手がいくつもあっても部隊ごとに1つ（相手が加わる・外れるときは数え直さない）。交戦していなければ nil
 function ButaiService.kosenLoss(id: string): number?
-	local state, isA = kosenStateOf(id)
-	if not state then
+	local sento = kumiState.sento[id]
+	if not sento then
 		return nil
 	end
-	return if isA then state.lossA + state.kotaiLossA else state.lossB + state.kotaiLossB
+	return sento.loss + sento.kotaiLoss
 end
 
 -- 部隊の今の交戦の様子（窓口の確認用）。交戦していなければ nil
 function ButaiService.kosenDetail(id: string): KosenDetail?
-	local state, isA = kosenStateOf(id)
-	if not state then
+	local sento = kumiState.sento[id]
+	if not sento then
 		return nil
 	end
 	return {
-		kaishi = if isA then state.kaishiA else state.kaishiB,
-		shukei = if isA then state.lossA else state.lossB,
-		kotaisen = if isA then state.kotaiLossA else state.kotaiLossB,
-		kotai = if isA then state.kotaiA.deteiru else state.kotaiB.deteiru,
-		kirikomi = if isA then state.kotaiA.kirikomi else state.kotaiB.kirikomi,
+		kaishi = sento.kaishi,
+		shukei = sento.loss,
+		kotaisen = sento.kotaiLoss,
+		kotai = sento.kotai.deteiru,
+		kirikomi = sento.kotai.kirikomi,
 	}
 end
 
 -- 交戦中の部隊の個体が、個体戦で相手の個体に倒されたことを、交戦の損害に数える（兵数は changeHeisu で減らし済み。
 -- GeninKotaiService が呼ぶ）。交戦していなければ false
 function ButaiService.noteKotaisen(id: string): boolean
-	local state, isA = kosenStateOf(id)
-	if not state then
+	local sento = kumiState.sento[id]
+	if not sento then
 		return false
 	end
-	if isA then
-		state.kotaiLossA += 1
-	else
-		state.kotaiLossB += 1
-	end
+	sento.kotaiLoss += 1
 	return true
 end
 
 -- 交戦中の部隊へ戻した個体が受けていたダメージの割合（0〜1）を、交戦の計算の端数に足す（出ていない兵へ体力の減りを
--- 引き継ぐ。GeninKotaiService が個体を部隊へ戻すときに呼ぶ）。交戦していなければ false
+-- 引き継ぐ。GeninKotaiService が個体を部隊へ戻すときに呼ぶ。端数は部隊ごとに1つ）。交戦していなければ false
 function ButaiService.addKosenFraction(id: string, amount: number): boolean
-	local state, isA = kosenStateOf(id)
-	if not state or amount <= 0 then
+	local sento = kumiState.sento[id]
+	if not sento or amount <= 0 then
 		return false
 	end
-	if isA then
-		state.fractionA += amount
-	else
-		state.fractionB += amount
-	end
+	sento.fraction += amount
 	return true
 end
 
@@ -611,8 +577,8 @@ function ButaiService.setKotaiProvider(provider: (butaiId: string) -> Kotaisen.K
 end
 
 -- 交戦の計算の損害を、出ていない兵で受けきれずに出ている個体が受けるときに呼ぶ関数を登録する。部隊 ID・軍・個体が受ける数・
--- 交戦の相手の部隊 ID を受け取る。個体の撃破・秘計・changeHeisu の減少では呼ばない。決着した交戦の最後の損害でも呼ぶ
--- （そのとき aiteOf は nil で、兵数 0 の部隊もまだ消していない）。
+-- 交戦の最初の相手の部隊 ID（計算の前の）を受け取る。個体の撃破・秘計・changeHeisu の減少では呼ばない。決着した交戦の最後の
+-- 損害でも呼ぶ（相手が1つも残らなければ aiteOf は nil で、兵数 0 の部隊もまだ消していない）。
 -- BindableEvent ではなく兵数を減らした同じ処理の中で呼ぶ。知らせが後の再開に回ると、その間に個体の出し入れが、減った兵数と
 -- まだ倒れていない個体の数を比べて、多い分の個体を部隊へ戻してしまうため
 function ButaiService.addKosenLostListener(listener: KosenLostListener)
@@ -790,12 +756,7 @@ function ButaiService.setRiyu(id: string, riyu: string?, mokuhyo: string?): bool
 	return true
 end
 
--- 交戦中の敵の手前で待っているか（交戦の順番待ち）
-function ButaiService.isWaiting(id: string): boolean
-	return waiting[id] == true
-end
-
--- 部隊 id が aite の部隊と seconds 秒、交戦を始めず手前で待つ理由にもしないようにする（前の離れた相手は aite に置き換える）
+-- 部隊 id が aite の部隊と seconds 秒、交戦を始めないようにする（前の離れた相手は aite に置き換える）
 local function setRidatsu(id: string, seconds: number, aite: { string })
 	local set: { [string]: boolean } = {}
 	for _, aiteId in aite do
@@ -804,8 +765,9 @@ local function setRidatsu(id: string, seconds: number, aite: { string })
 	ridatsuOf[id] = { untilTime = os.clock() + seconds, aite = set }
 end
 
--- 撤退する部隊を、交戦と順番待ちから離す（#102）。今の交戦をやめさせ（相手は交戦していない状態に戻す）、aite の部隊とは
--- seconds 秒、交戦を始めず手前で待つ理由にもしない（その間は目的地へ進む）。ほかの相手とはふだんどおり交戦する。
+-- 撤退する部隊を、交戦から離す（#102）。今の交戦をやめさせ（その部隊の組をすべて外す。相手は、ほかの組が残れば交戦を続け、
+-- 残らなければ交戦していない状態に戻す）、aite の部隊とは seconds 秒、交戦を始めない（その間は目的地へ進む）。
+-- ほかの相手とはふだんどおり交戦する。
 -- 兵数・体力は変えない。部隊がいなければ false
 function ButaiService.ridatsu(id: string, seconds: number, aite: { string }): boolean
 	local butai = find(id)
@@ -818,7 +780,7 @@ function ButaiService.ridatsu(id: string, seconds: number, aite: { string }): bo
 	return true
 end
 
--- 撤退か突破で動く間、離れた相手 aite とは、今から seconds 秒は交戦を始めず手前で待つ理由にもしないままにする（#102 の
+-- 撤退か突破で動く間、離れた相手 aite とは、今から seconds 秒は交戦を始めないままにする（#102 の
 -- PM判断 2026-10-21 19:51。HoshinService が判断ごとに延ばし、元の交戦の相手に捕まり直さない）。ridatsu と違い、今の交戦は
 -- やめさせない（帰り道を塞ぐ前の相手との交戦は続ける）。兵数・体力は変えない。部隊がいなければ false
 function ButaiService.keepRidatsu(id: string, seconds: number, aite: { string }): boolean
@@ -829,7 +791,7 @@ function ButaiService.keepRidatsu(id: string, seconds: number, aite: { string })
 	return true
 end
 
--- 交戦と順番待ちから離れている残りの秒数。離れていなければ nil
+-- 交戦から離れている残りの秒数。離れていなければ nil
 function ButaiService.ridatsuRemaining(id: string): number?
 	local ridatsu = ridatsuOf[id]
 	if not ridatsu then
@@ -839,7 +801,7 @@ function ButaiService.ridatsuRemaining(id: string): number?
 	return if remaining > 0 then remaining else nil
 end
 
--- 部隊を拠点の中心へ移し、その拠点に着いたことにする（目的地を外し、交戦と順番待ちをやめさせる。確認用の窓口が使う）。
+-- 部隊を拠点の中心へ移し、その拠点に着いたことにする（目的地を外し、交戦をやめさせる。確認用の窓口が使う）。
 -- 部隊がいないか、拠点が出撃したステージの配置に無ければ false
 function ButaiService.placeAt(id: string, kyotenId: string): boolean
 	local butai = find(id)
@@ -858,7 +820,7 @@ function ButaiService.placeAt(id: string, kyotenId: string): boolean
 end
 
 -- 拠点 kyotenId の守備の部隊がとどまる位置を point に差し替える（nil で外し、拠点の中心に戻す。#134 の比較）。
--- その拠点に着いてとどまっている守備の部隊（交戦・順番待ち・目的地の無いもの）は、データの位置をすぐ移す
+-- その拠点に着いてとどまっている守備の部隊（交戦・目的地の無いもの）は、データの位置をすぐ移す
 -- （出ている下忍の個体は、部隊の位置の周りの自分の位置へ歩いて移る）。移した部隊 ID を返す。拠点が配置に無ければ空
 function ButaiService.setShubiIchi(kyotenId: string, point: Butai.Point?): { string }
 	local center = ButaiService.kyotenPosition(kyotenId)
@@ -871,8 +833,7 @@ function ButaiService.setShubiIchi(kyotenId: string, point: Butai.Point?): { str
 	for _, butai in butaiList do
 		local staying = butai.kyoten == kyotenId
 			and not butai.mokutekichi
-			and not aiteOf[butai.id]
-			and not waiting[butai.id]
+			and not KosenKumi.isKosen(kumiState, butai.id)
 			and not butai.fukuhei
 		if shubiKyotenOf[butai.id] == kyotenId and staying then
 			butai.position = { x = target.x, z = target.z }
@@ -897,9 +858,7 @@ end
 -- 部隊をすべて片付ける
 local function clear()
 	table.clear(butaiList)
-	table.clear(kosenList)
-	table.clear(aiteOf)
-	table.clear(waiting)
+	KosenKumi.clear(kumiState)
 	table.clear(displayNames)
 	table.clear(kyotenNames)
 	table.clear(kijunOf)
@@ -985,40 +944,54 @@ local function kotaiOf(id: string): Kotaisen.Kotai
 	return { deteiru = 0, kirikomi = 0 }
 end
 
--- 交戦中の組を dt 秒押し合わせ、兵数に反映する。個体戦の相手を持つ個体は交戦の計算に入れない（Kotaisen.step。
--- その個体は個体どうしの攻撃で倒れた分だけ兵数を減らすので、二重に減らさない）。決着した組は交戦をやめさせ、
--- 兵数の減少（heisuLost と、出ている個体が受ける交戦の損害）と決着は一覧を回し終えてから知らせる
+-- 交戦中の全部隊を組でまとめて dt 秒押し合わせ、兵数に反映する（Kotaisen.senjoStep。部隊の押す力は1回だけ求めて相手の兵数の
+-- 比で分け、損害は部隊ごとに1回だけ受ける。#89 の PM判断 2026-10-22 18:41）。個体戦の相手を持つ個体は交戦の計算に入れない
+-- （その個体は個体どうしの攻撃で倒れた分だけ兵数を減らすので、二重に減らさない）。兵数 0 の部隊の組は決着として外し（相手の残る
+-- 部隊は交戦を続ける）、兵数の減少（heisuLost と、出ている個体が受ける交戦の損害）と決着は全部隊を回し終えてから知らせる
 local function fightAll(dt: number)
-	local settled: { { a: string, b: string, winner: Kosen.Winner? } } = {}
-	local losses: { { butai: Butai.Butai, loss: number, kotai: number, aite: string } } = {}
-	for _, state in table.clone(kosenList) do
-		local a, b = find(state.a), find(state.b)
+	local sides: { [string]: Kosen.Side } = {}
+	local kotai: { [string]: Kotaisen.Kotai } = {}
+	local kumi: { Kosen.Pair } = {}
+	for _, item in kumiState.kumi do
+		local a, b = find(item.a), find(item.b)
 		if not a or not b then
 			continue
 		end
-		local kotaiA, kotaiB = kotaiOf(a.id), kotaiOf(b.id)
-		local result = Kotaisen.step(sideOf(a, state.fractionA), sideOf(b, state.fractionB), kotaiA, kotaiB, dt)
-		a.heisu = result.a.heisu
-		b.heisu = result.b.heisu
-		table.insert(losses, { butai = a, loss = result.a.loss, kotai = result.a.kotai, aite = b.id })
-		table.insert(losses, { butai = b, loss = result.b.loss, kotai = result.b.kotai, aite = a.id })
-		state.kotaiA = kotaiA
-		state.kotaiB = kotaiB
-		state.fractionA = result.a.fraction
-		state.fractionB = result.b.fraction
-		state.lossA += result.a.loss
-		state.lossB += result.b.loss
-		if result.settled then
-			local index = table.find(kosenList, state)
-			if index then
-				table.remove(kosenList, index)
+		for _, butai in { a, b } do
+			local sento = kumiState.sento[butai.id]
+			if sento and not sides[butai.id] then
+				sides[butai.id] = sideOf(butai, sento.fraction)
+				kotai[butai.id] = kotaiOf(butai.id)
 			end
-			aiteOf[a.id] = nil
-			aiteOf[b.id] = nil
-			table.insert(settled, { a = a.id, b = b.id, winner = result.winner })
 		end
-		publish(a)
-		publish(b)
+		table.insert(kumi, { a = a.id, b = b.id })
+	end
+	if #kumi == 0 then
+		return
+	end
+	local result = Kotaisen.senjoStep(sides, kotai, kumi, dt)
+	-- 部隊の順に反映する。知らせる相手は計算の前の最初の相手（決着で組を外す前に引く）
+	local losses: { { butai: Butai.Butai, loss: number, kotai: number, aite: string } } = {}
+	local fought: { Butai.Butai } = {}
+	for _, butai in butaiList do
+		local item = result[butai.id]
+		local sento = kumiState.sento[butai.id]
+		if not item or not sento then
+			continue
+		end
+		butai.heisu = item.heisu
+		sento.fraction = item.fraction
+		sento.loss += item.loss
+		sento.kotai = kotai[butai.id]
+		table.insert(losses, { butai = butai, loss = item.loss, kotai = item.kotai, aite = sento.aite[1] })
+		table.insert(fought, butai)
+	end
+	local settled = KosenKumi.settle(kumiState, function(id: string): number?
+		local butai = find(id)
+		return if butai then butai.heisu else nil
+	end)
+	for _, butai in fought do
+		publish(butai)
 	end
 	for _, item in losses do
 		notifyLost(item.butai, item.loss)
@@ -1057,49 +1030,34 @@ local function refreshShiki()
 	end
 end
 
--- 2つの部隊に交戦を始めさせる
-local function beginKosen(a: Butai.Butai, b: Butai.Butai)
-	aiteOf[a.id] = b.id
-	aiteOf[b.id] = a.id
-	waiting[a.id] = nil
-	waiting[b.id] = nil
-	table.insert(kosenList, {
-		a = a.id,
-		b = b.id,
-		fractionA = 0,
-		fractionB = 0,
-		lossA = 0,
-		lossB = 0,
-		kotaiLossA = 0,
-		kotaiLossB = 0,
-		kaishiA = a.heisu,
-		kaishiB = b.heisu,
-		kotaiA = { deteiru = 0, kirikomi = 0 },
-		kotaiB = { deteiru = 0, kirikomi = 0 },
-		startedAt = os.clock(),
-	})
+-- 2つの部隊の組を始める。交戦中の部隊は、今の交戦の様子のまま相手を足す（交戦に加わる）。もう組なら何もせず false
+local function beginKosen(a: Butai.Butai, b: Butai.Butai): boolean
+	if not KosenKumi.begin(kumiState, a.id, a.heisu, b.id, b.heisu, os.clock()) then
+		return false
+	end
 	publish(a)
 	publish(b)
 	kosenStartedEvent:Fire(a.id, b.id)
-end
-
--- 距離に関係なく、2つの部隊にすぐ交戦を始めさせる（伏兵の奇襲）。敵味方でないか、どちらかが交戦中か潜んでいるか、
--- 部隊がいなければ false
-function ButaiService.startKosen(idA: string, idB: string): boolean
-	local a, b = find(idA), find(idB)
-	if not a or not b or a.gun == b.gun or aiteOf[a.id] or aiteOf[b.id] or a.fukuhei or b.fukuhei then
-		return false
-	end
-	beginKosen(a, b)
 	return true
 end
 
--- 交戦していない部隊どうしで、近づいた敵味方に交戦を始めさせ、交戦中の敵の手前の部隊を待たせる。
+-- 距離に関係なく、2つの部隊にすぐ交戦を始めさせる（伏兵の奇襲）。相手がほかの部隊と交戦中でも、その交戦に加わる（#89 の
+-- PM判断 2026-10-22 18:41「発動後の伏兵が実際に参戦できる」。前は相手が空くまで始められなかった）。敵味方でないか、
+-- どちらかが潜んでいるか、もう組か、部隊がいなければ false
+function ButaiService.startKosen(idA: string, idB: string): boolean
+	local a, b = find(idA), find(idB)
+	if not a or not b or a.gun == b.gun or a.fukuhei or b.fukuhei then
+		return false
+	end
+	return beginKosen(a, b)
+end
+
+-- 交戦していない部隊に、近づいた一番近い敵の部隊と交戦を始めさせる（敵が交戦中なら、その交戦に加わる）。
 -- 潜んでいる伏兵部隊は数えない
 local function matchAll()
 	local units: { Kosen.Unit } = {}
 	local engaged: { [string]: boolean } = {}
-	-- 撤退で交戦と順番待ちから離れている部隊と、離れた相手の組（過ぎたものは外す）
+	-- 撤退で交戦から離れている部隊と、離れた相手の組（過ぎたものは外す）
 	local now = os.clock()
 	local apart: { [string]: { [string]: boolean } } = {}
 	for id, ridatsu in ridatsuOf do
@@ -1114,19 +1072,11 @@ local function matchAll()
 			continue
 		end
 		table.insert(units, { id = butai.id, gun = butai.gun, position = butai.position })
-		if aiteOf[butai.id] then
+		if KosenKumi.isKosen(kumiState, butai.id) then
 			engaged[butai.id] = true
 		end
 	end
 	local match = Kosen.match(units, engaged, Config.Kosen.StartDistance, apart)
-	local before = waiting
-	waiting = match.waiting
-	-- 待ち始めた部隊と待ち終えた部隊の状態（交戦の順番待ち）を複製し直す
-	for _, butai in butaiList do
-		if (before[butai.id] == true) ~= (waiting[butai.id] == true) then
-			publish(butai)
-		end
-	end
 	for _, pair in match.pairs do
 		local a, b = find(pair.a), find(pair.b)
 		if a and b then
@@ -1145,7 +1095,7 @@ local function tick(dt: number)
 	removeDefeated()
 	matchAll()
 	for _, butai in butaiList do
-		if not aiteOf[butai.id] and not waiting[butai.id] and Butai.step(butai, Config.Butai.Speed, dt) then
+		if not KosenKumi.isKosen(kumiState, butai.id) and Butai.step(butai, Config.Butai.Speed, dt) then
 			publish(butai)
 		end
 	end
@@ -1160,6 +1110,7 @@ local function describe(butai: Butai.Butai): { [string]: any }
 	local shihaiArea = ButaiService.shihaiAreaOf(butai)
 	local kijun = kijunOf[butai.id]
 	local jotai = jotaiOf(butai)
+	local aiteList = KosenKumi.aiteListOf(kumiState, butai.id)
 	local ridatsu = ButaiService.ridatsuRemaining(butai.id)
 	local ridatsuAite: { string }? = nil
 	local entry = ridatsuOf[butai.id]
@@ -1188,14 +1139,15 @@ local function describe(butai: Butai.Butai): { [string]: any }
 		mokutekiKyoten = butai.mokutekiKyoten,
 		mokutekichi = if mokutekichi then { round(mokutekichi.x), round(mokutekichi.z) } else nil,
 		keiyuten = #butai.keiyuten,
-		kosen = aiteOf[butai.id],
-		taiki = if waiting[butai.id] then true else nil,
+		-- 交戦の最初の相手と、相手がいくつもあればその全部（組を始めた順）
+		kosen = KosenKumi.aiteOf(kumiState, butai.id),
+		kosenAite = if #aiteList > 1 then aiteList else nil,
 		-- 交戦の押す力に掛ける支配エリアの倍率。1 のときは出さない
 		shihaiArea = if shihaiArea ~= 1 then round(shihaiArea) else nil,
 		fukuhei = butai.fukuhei,
 		doyo = butai.doyo,
-		-- 待つか動く理由（Attribute の Riyu）と判断が目指す拠点、撤退で交戦と順番待ちから離れている残りの秒数と離れた相手
-		riyu = riyuOfButai(butai, waiting[butai.id] == true),
+		-- 待つか動く理由（Attribute の Riyu）と判断が目指す拠点、撤退で交戦から離れている残りの秒数と離れた相手
+		riyu = riyuOfButai(butai),
 		mokuhyo = mokuhyoOf[butai.id],
 		ridatsu = if ridatsu then round(ridatsu) else nil,
 		ridatsuAite = ridatsuAite,
@@ -1262,46 +1214,136 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpKosen",
 		"",
-		"交戦中の組（両部隊の兵数と端数、交戦を始めてからの交戦の損害の合計 songai と、その内訳の交戦の計算の損害 shukei・"
-			.. "個体戦で倒された個体の数 kotaisen、交戦を始めたときの兵数 kaishi、最後の計算の出ている個体の数 kotai とそのうち"
-			.. "個体戦の相手を持つ数 kirikomi、計算の担当の押す力 push、支配エリアの倍率、経過秒数）と、手前で待っている部隊を "
-			.. "JSON で返す",
+		"交戦中の組（kosen。両部隊の ID・兵数、その組で互いに向ける計算の担当の押す力 push、経過秒数。組ごとの端数・損害などは"
+			.. "部隊ごとの値）と、交戦中の部隊（sento。部隊 ID・交戦の相手 aite（組を始めた順）・兵数・端数・交戦を始めてからの"
+			.. "交戦の損害の合計 songai と、その内訳の交戦の計算の損害 shukei・個体戦で倒された個体の数 kotaisen、交戦を始めたときの"
+			.. "兵数 kaishi、最後の計算の出ている個体の数 kotai とそのうち個体戦の相手を持つ数 kirikomi、相手ごとに分けた押す力の和 push、"
+			.. "支配エリアの倍率、交戦を始めてからの秒数）を JSON で返す。部隊の押す力は1回だけ求めて相手の兵数の比で分け、損害は部隊ごとに"
+			.. "1回だけ受ける（#89）",
 		function()
 			local now = os.clock()
-			local list = {}
-			for _, state in kosenList do
-				local a, b = find(state.a), find(state.b)
-				local push, shihaiArea = nil, nil
-				if a and b then
-					local sideA, sideB = sideOf(a, state.fractionA), sideOf(b, state.fractionB)
-					-- 個体戦の相手を持つ個体は、押す力に入れない
-					sideA.heisu = Kotaisen.tantoOf(a.heisu, state.kotaiA)
-					sideB.heisu = Kotaisen.tantoOf(b.heisu, state.kotaiB)
-					push = { round(Kosen.push(sideA, sideB)), round(Kosen.push(sideB, sideA)) }
-					shihaiArea = { round(sideA.shihaiArea or 1), round(sideB.shihaiArea or 1) }
+			-- 計算の担当（個体戦の相手を持つ個体を除いた兵）の、相手ごとに分けた押す力
+			local sides: { [string]: Kosen.Side } = {}
+			local kumi: { Kosen.Pair } = {}
+			for _, item in kumiState.kumi do
+				for _, id in { item.a, item.b } do
+					local butai = find(id)
+					local sento = kumiState.sento[id]
+					if butai and sento and not sides[id] then
+						local side = sideOf(butai, sento.fraction)
+						side.heisu = Kotaisen.tantoOf(butai.heisu, sento.kotai)
+						sides[id] = side
+					end
 				end
-				table.insert(list, {
-					a = state.a,
-					b = state.b,
+				table.insert(kumi, { a = item.a, b = item.b })
+			end
+			local push = Kosen.senjoPush(sides, kumi)
+			local function sentoValue(id: string, key: string): any
+				local sento = kumiState.sento[id]
+				if not sento then
+					return nil
+				end
+				if key == "songai" then
+					return sento.loss + sento.kotaiLoss
+				elseif key == "fraction" then
+					return round(sento.fraction)
+				elseif key == "kotai" then
+					return sento.kotai.deteiru
+				elseif key == "kirikomi" then
+					return sento.kotai.kirikomi
+				elseif key == "shukei" then
+					return sento.loss
+				elseif key == "kotaisen" then
+					return sento.kotaiLoss
+				end
+				return sento.kaishi
+			end
+			local list = {}
+			for _, item in kumiState.kumi do
+				local a, b = find(item.a), find(item.b)
+				local pushA = push[item.a]
+				local pushB = push[item.b]
+				local entry: { [string]: any } = {
+					a = item.a,
+					b = item.b,
 					heisu = { if a then a.heisu else 0, if b then b.heisu else 0 },
-					fraction = { round(state.fractionA), round(state.fractionB) },
-					songai = { state.lossA + state.kotaiLossA, state.lossB + state.kotaiLossB },
-					shukei = { state.lossA, state.lossB },
-					kotaisen = { state.kotaiLossA, state.kotaiLossB },
-					kaishi = { state.kaishiA, state.kaishiB },
-					kotai = { state.kotaiA.deteiru, state.kotaiB.deteiru },
-					kirikomi = { state.kotaiA.kirikomi, state.kotaiB.kirikomi },
-					push = push,
-					shihaiArea = shihaiArea,
-					elapsed = round(now - state.startedAt),
+					push = {
+						round(if pushA then pushA[item.b] or 0 else 0),
+						round(if pushB then pushB[item.a] or 0 else 0),
+					},
+					shihaiArea = {
+						round(if sides[item.a] then sides[item.a].shihaiArea or 1 else 1),
+						round(if sides[item.b] then sides[item.b].shihaiArea or 1 else 1),
+					},
+					elapsed = round(now - item.startedAt),
+				}
+				-- 前の形（組ごと）の項目は、部隊ごとの値を両側に並べて残す（相手がいくつもある部隊は、どの組にも同じ値が出る）
+				for _, key in { "fraction", "songai", "shukei", "kotaisen", "kaishi", "kotai", "kirikomi" } do
+					entry[key] = { sentoValue(item.a, key), sentoValue(item.b, key) }
+				end
+				table.insert(list, entry)
+			end
+			local sentoList = {}
+			for _, butai in butaiList do
+				local sento = kumiState.sento[butai.id]
+				if not sento then
+					continue
+				end
+				local total = 0
+				for _, amount in push[butai.id] or {} do
+					total += amount
+				end
+				table.insert(sentoList, {
+					id = butai.id,
+					aite = table.clone(sento.aite),
+					heisu = butai.heisu,
+					fraction = round(sento.fraction),
+					songai = sento.loss + sento.kotaiLoss,
+					shukei = sento.loss,
+					kotaisen = sento.kotaiLoss,
+					kaishi = sento.kaishi,
+					kotai = sento.kotai.deteiru,
+					kirikomi = sento.kotai.kirikomi,
+					push = round(total),
+					shihaiArea = round(ButaiService.shihaiAreaOf(butai)),
+					elapsed = round(now - sento.startedAt),
 				})
 			end
-			local taiki = {}
-			for id in waiting do
-				table.insert(taiki, id)
+			return HttpService:JSONEncode({ kosen = list, sento = sentoList })
+		end
+	)
+	DebugCommand.register(
+		"Ridatsu",
+		"<部隊 ID> [秒数]",
+		"部隊を今の交戦の相手すべてから離す（撤退の ridatsu と同じ。その部隊の組をすべて外し、離れた相手とは秒数（省くと "
+			.. "Hoshin 節の RidatsuTime）の間、交戦を始めない）。相手の部隊は、ほかの組が残れば交戦を続ける。部隊の目的地は"
+			.. "変えないので、止まっている部隊は SetButaiPosition か MoveButai で離す（援軍の途中撤退の確認用。#89）",
+		function(id, seconds)
+			if type(id) ~= "string" or not find(id) then
+				return `部隊 {tostring(id)} がいない`
 			end
-			table.sort(taiki)
-			return HttpService:JSONEncode({ kosen = list, taiki = taiki })
+			local duration = if seconds ~= nil
+				then DebugCommand.toNumber(seconds, "秒数")
+				else Config.Hoshin.RidatsuTime
+			local aite = KosenKumi.aiteListOf(kumiState, id)
+			if #aite == 0 then
+				return `部隊 {id} は交戦していない`
+			end
+			ButaiService.ridatsu(id, duration, aite)
+			local nokori = {}
+			for _, aiteId in aite do
+				local rest = KosenKumi.aiteListOf(kumiState, aiteId)
+				table.insert(
+					nokori,
+					if #rest > 0
+						then `{aiteId} は {table.concat(rest, "・")} と交戦を続ける`
+						else `{aiteId} は交戦を終えた`
+				)
+			end
+			return `部隊 {id} を {table.concat(aite, "・")} から {round(duration)} 秒離した（{table.concat(
+				nokori,
+				"、"
+			)}）`
 		end
 	)
 	DebugCommand.register(

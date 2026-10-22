@@ -233,12 +233,11 @@ local function logStep()
 		return
 	end
 	lastSample = now
-	for _, butai in ButaiService.list() do
-		local aiteId = ButaiService.aiteOf(butai.id)
-		local aite = if aiteId then ButaiService.get(aiteId) else nil
-		-- 組ごとに1行。部隊 ID の順で前の部隊の行にだけ出す
-		if aite and butai.id < aite.id then
-			print(`[交戦] {elapsed} 秒 {sideText(butai)} / {sideText(aite)}`)
+	-- 組ごとに1行（1つの部隊が同時にいくつもの組に入る。#89）
+	for _, kumi in ButaiService.kumiList() do
+		local a, b = ButaiService.get(kumi.a), ButaiService.get(kumi.b)
+		if a and b then
+			print(`[交戦] {elapsed} 秒 {sideText(a)} / {sideText(b)}`)
 		end
 	end
 end

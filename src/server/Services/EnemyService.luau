@@ -36,7 +36,8 @@
 --   飛んでも倒れてもいない体が範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻す（noteFukki で数える）
 --
 -- 交戦（#89。個体戦。相手の選び方と受け持ちの分け方は ReplicatedStorage.Shared.Kotaisen、数値は Config.luau の Zensen 節）
--- - 交戦中の部隊（setKosenProvider で登録した関数で引く）の個体のうち、プレイヤーを狙っていないものは、交戦の相手の部隊の
+-- - 交戦中の部隊（setKosenProvider で登録した関数で引く）の個体のうち、プレイヤーを狙っていないものは、交戦の相手の部隊
+--   （同時にいくつもあればそのどれでも。#89 の PM判断 2026-10-22 18:41。守備と援軍の個体が同じ敵の部隊の個体と斬り合う）の
 --   出ている個体から、近くで見通せる相手を1体選び（自分を狙っている相手を先に。1体の相手を狙えるのは、自分を狙う相手でも MaxPerAite 体まで）、
 --   その相手の手前へ歩く（立ち位置と重ならない位置は EnemySpacing。経路検索はせず、考える間隔ごとに歩く先を決め直すだけ）。
 --   選んだ相手は、倒れた・消えた・離れた・壁の向こうに回った・GiveUp 秒近づけなかったときだけ選び直す
@@ -46,7 +47,8 @@
 --   選び直させる（1体の相手を狙う数は MaxPerAite のまま。互いに狙い合う斬り合いの組は外さない）
 -- - 相手に攻撃が届く距離（下忍の AttackRange）で間に壁が無ければ、AttackInterval 秒（と乱数の秒数）ごとに斬る。
 --   攻撃の動作は下忍の攻撃のモーション（Motions.Genin.Attack）で、ID が 0 の間は正面に小さな斬撃の仮エフェクト（Vfx.slash）。
---   当てた相手は体力を Kotaisen.damage（setKosenProvider の damage）だけ減らし、白く光ってのけぞる（吹き飛んでいる・倒れている
+--   当てた相手は体力を Kotaisen.damage（setKosenProvider の、相手の個体の部隊に当てるダメージ）だけ減らし、白く光ってのけぞる
+--   （1体は1回の攻撃で1体だけに当て、相手の部隊の数で攻撃を増やさない。吹き飛んでいる・倒れている
 --   体はのけぞらせない）。プレイヤーには当たらず、攻撃トークンも使わない
 -- - 個体戦で倒れた個体は、倒した人がいないので撃破数・救援数に数えない。部隊の兵数は、ほかの倒れ方と同じく kotaiDefeated で
 --   1減らし、個体戦で倒れたこと（kotaisen）を添えて交戦の損害に数えさせる。相手を持つ個体の数（kirikomiCountOf）は
@@ -234,10 +236,9 @@ type Kirikomi = {
 
 -- 交戦中の部隊の様子（setKosenProvider で登録した関数が返す）
 export type KosenInfo = {
-	-- 交戦の相手の部隊 ID
-	aite: string,
-	-- 個体戦で、この部隊の個体が相手の個体に当てる1回の攻撃のダメージ（Kotaisen.damage）
-	damage: number,
+	-- 交戦の相手の部隊 ID から引く、個体戦でこの部隊の個体がその部隊の個体に当てる1回の攻撃のダメージ（Kotaisen.damage。
+	-- 士気の差の補正が相手ごとに違う）。相手は同時にいくつもある（#89 の PM判断 2026-10-22 18:41）
+	aite: { [string]: number },
 }
 
 -- 追跡を絞る部隊の様子（setTsuisekiProvider で登録した関数が返す。#134 の比べる設定）
@@ -252,8 +253,9 @@ export type TsuisekiInfo = {
 -- 交戦中の部隊の個体の様子（窓口の確認用。kosenKotaiOf）
 export type KosenKotai = {
 	name: string,
-	-- 個体戦で攻めている相手の個体の名前。いなければ nil
+	-- 個体戦で攻めている相手の個体の名前と、その個体の部隊 ID。いなければ nil
 	aite: string?,
+	aiteButai: string?,
 	-- 相手までの水平の距離（スタッド）と、攻撃が届く距離か。相手がいなければ nil
 	distance: number?,
 	todoku: boolean?,
@@ -1144,7 +1146,8 @@ local function noteKirikomiByo(aims: { [Enemy]: Target }, dt: number)
 end
 
 -- 個体戦（#89）の相手を決める。交戦中の部隊の生きている個体のうち、プレイヤーを狙っていないものは、今の相手を続けられれば
--- 続け（Kotaisen.tsuzukeru）、続けられなければ交戦の相手の部隊の生きている個体から選び直す（Kotaisen.erabu。近づけなかった
+-- 続け（Kotaisen.tsuzukeru。相手の部隊がまだ交戦の相手のどれかなら）、続けられなければ交戦の相手の部隊（同時にいくつもあれば
+-- その全部。#89 の PM判断 2026-10-22 18:41）の生きている個体から選び直す（Kotaisen.erabu。近づけなかった
 -- 相手は外す）。相手を続ける個体を先に数え、選び直す個体は、狙われている数が MaxPerAite 未満の相手のうち、自分を狙っている
 -- 相手を先に選ぶ（1対1の斬り合いの組にする）。交戦していない個体とプレイヤーを狙っている個体は、相手を持たない。
 -- 選び直す個体（相手を持たない控えと、相手を失った個体）は、自分を狙っている相手が届くところにいれば、その相手がほかの個体に
@@ -1211,7 +1214,11 @@ local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: stri
 		local nozoku: string? = nil
 		if kirikomi then
 			local aite = kirikomi.aite
-			local alive = enemies[aite.model] == aite and aite.humanoid.Health > 0 and aite.butai == info.aite
+			local aiteButai = aite.butai
+			local alive = enemies[aite.model] == aite
+				and aite.humanoid.Health > 0
+				and aiteButai ~= nil
+				and info.aite[aiteButai] ~= nil
 			local p = enemy.root.Position
 			local there: Kotaisen.Point? = nil
 			if alive then
@@ -1219,7 +1226,7 @@ local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: stri
 				there = { x = q.X, z = q.Z }
 			end
 			if Kotaisen.tsuzukeru({ x = p.X, z = p.Z }, there, now - kirikomi.since, mitooshi) then
-				kirikomi.damage = info.damage
+				kirikomi.damage = info.aite[aiteButai :: string]
 				nerau(enemy, aite)
 				continue
 			end
@@ -1233,7 +1240,7 @@ local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: stri
 		enemy.kirikomi = nil
 		table.insert(erabinaoshi, { enemy = enemy, info = info, nozoku = nozoku })
 	end
-	-- 交戦の相手の部隊ごとの候補（要るときだけ作る）
+	-- 自分の部隊ごとの候補（交戦の相手の部隊すべての生きている個体。要るときだけ作る）
 	local kouhoOf: { [string]: { Kotaisen.Kouho } } = {}
 	local byName: { [string]: Enemy } = {}
 	-- 応戦で外れた個体を後ろに足しながら、順に選び直す（応戦のたびに斬り合いの組が1つ増え、組は崩さないので終わる）
@@ -1241,18 +1248,20 @@ local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: stri
 	while index < #erabinaoshi do
 		index += 1
 		local item = erabinaoshi[index]
-		local aiteId = item.info.aite
-		local kouho = kouhoOf[aiteId]
+		local jibunButai = item.enemy.butai :: string
+		local kouho = kouhoOf[jibunButai]
 		if not kouho then
 			local list: { Kotaisen.Kouho } = {}
-			for _, other in byButai[aiteId] or {} do
-				if other.gun ~= item.enemy.gun then
-					local q = other.root.Position
-					table.insert(list, { id = other.model.Name, x = q.X, z = q.Z })
-					byName[other.model.Name] = other
+			for aiteId in item.info.aite do
+				for _, other in byButai[aiteId] or {} do
+					if other.gun ~= item.enemy.gun then
+						local q = other.root.Position
+						table.insert(list, { id = other.model.Name, x = q.X, z = q.Z })
+						byName[other.model.Name] = other
+					end
 				end
 			end
-			kouhoOf[aiteId] = list
+			kouhoOf[jibunButai] = list
 			kouho = list
 		end
 		local p = item.enemy.root.Position
@@ -1296,8 +1305,9 @@ local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: stri
 				aite = nil
 			end
 		end
-		if aite then
-			item.enemy.kirikomi = { aite = aite, since = now, damage = item.info.damage }
+		local damage = if aite and aite.butai then item.info.aite[aite.butai] else nil
+		if aite and damage then
+			item.enemy.kirikomi = { aite = aite, since = now, damage = damage }
 			item.enemy.nextKirikomi = nil
 			nerau(item.enemy, aite)
 		end
@@ -1836,8 +1846,8 @@ function EnemyService.setHomeProvider(provider: (butaiId: string) -> Vector3?)
 	homeProvider = provider
 end
 
--- 部隊 ID から交戦中の部隊の様子（交戦の相手の部隊 ID と、個体戦の1回の攻撃のダメージ）を引く関数を登録する。
--- 交戦していなければ nil を返す。交戦中の部隊の個体は、相手の部隊の個体と個体戦をする
+-- 部隊 ID から交戦中の部隊の様子（交戦の相手の部隊 ID ごとの、個体戦の1回の攻撃のダメージ）を引く関数を登録する。
+-- 交戦していなければ nil を返す。交戦中の部隊の個体は、相手の部隊（いくつもあればそのどれか）の個体と個体戦をする
 function EnemyService.setKosenProvider(provider: (butaiId: string) -> KosenInfo?)
 	kosenProvider = provider
 end
@@ -1972,6 +1982,7 @@ function EnemyService.kosenKotaiOf(butaiId: string): { KosenKotai }
 			table.insert(list, {
 				name = model.Name,
 				aite = if aite then aite.model.Name else nil,
+				aiteButai = if aite then aite.butai else nil,
 				distance = distance,
 				todoku = if distance then distance <= enemy.def.AttackRange else nil,
 				player = enemy.target,

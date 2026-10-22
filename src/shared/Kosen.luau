@@ -11,9 +11,15 @@
 --
 -- 前線幅・控えの重み・士気の効き方などは引数で受け取る。値は Config.luau の Kosen 節にある。
 --
--- 戦場でどの部隊どうしが交戦するかは match が決める。交戦していない敵味方の部隊が近づくと、近い組から交戦を始める。
--- 同時の相手は1部隊で、交戦中の敵の部隊に近づいた部隊はその手前で待つ。
--- 離れている組（apart。撤退で交戦から離れた部隊と、離れた相手。#102）は、交戦を始めず、手前で待つ理由にもしない。
+-- 戦場でどの部隊どうしが交戦するかは match が決める。交戦していない部隊は、近づいた一番近い敵の部隊と交戦を始める。
+-- 相手が交戦中でも、手前で待たずにその交戦に加わる（#89 の PM判断 2026-10-22 18:41「複数軍団同時に戦ってほしい」。
+-- 前は同時の相手を1部隊にして、交戦中の敵の部隊に近づいた部隊を手前で待たせていた）。
+-- 離れている組（apart。撤退で交戦から離れた部隊と、離れた相手。#102）は、交戦を始めない。
+--
+-- 1つの部隊が同時にいくつもの部隊と交戦するとき（senjoStep）は、部隊の押す力を部隊ごとに1回だけ求め（前線幅・控えの重み・
+-- 軍の強さ・支配エリアは部隊全体の兵数で）、相手の部隊の兵数の比で分けて向ける（相手ごとの士気の補正はその相手との差）。
+-- 相手の数だけ押す力を写して増やさない。部隊の損害は、向けられた押す力の和から1回だけ求め、部隊の兵数と端数に反映する。
+-- 相手が1部隊なら step と同じ値になる。
 --
 -- 両軍の上忍がいる部隊どうしの交戦では、上忍同士も戦う（joninStep）。
 -- 1秒あたりの与ダメージは、JoninPower を技の倍率にした Stats.damage に士気の補正を掛けたもの。
@@ -71,10 +77,18 @@ export type Unit = {
 export type Pair = { a: string, b: string }
 
 export type Match = {
-	-- 新しく交戦を始める組（部隊 ID）
+	-- 新しく交戦を始める組（部隊 ID）。片方が交戦中なら、もう片方がその交戦に加わる組
 	pairs: { Pair },
-	-- 交戦中の敵の部隊の手前で待つ部隊
-	waiting: { [string]: boolean },
+}
+
+-- 同時に交戦する部隊の片側の計算の結果（senjoStep）
+export type SenjoResult = {
+	-- 計算後の兵数（整数、0 以上）
+	heisu: number,
+	-- 次の計算へ持ち越す損害の端数
+	fraction: number,
+	-- この計算で減った兵数
+	loss: number,
 }
 
 -- 上忍同士の戦いの片側
@@ -172,6 +186,113 @@ function Kosen.step(a: Side, b: Side, dt: number, params: Params?): Result
 	}
 end
 
+-- 同時に交戦する部隊の組 kumi（sides の部隊 ID の組）のうち、両方の兵数が 1 以上の組で、部隊ごとに相手の部隊へ向ける
+-- 押す力を返す（push[自分][相手]）。部隊の押す力は push（相手との士気の差の補正込み）を部隊全体の兵数で1回だけ求め、
+-- 相手の部隊の兵数の比（相手の兵数 ÷ 両方の兵数が 1 以上の組の相手の兵数の和）を掛けて分ける。相手が1部隊なら比は 1 で
+-- push と同じ。同じ組を2回渡しても1回に数える。どの組も兵数が足りなければ空の表を返す。引数の表は書き換えない
+function Kosen.senjoPush(sides: { [string]: Side }, kumi: { Pair }, params: Params?): { [string]: { [string]: number } }
+	local p = params or Config.Kosen
+	local function heisuOf(id: string): number
+		local side = sides[id]
+		return if side then math.max(math.floor(side.heisu), 0) else 0
+	end
+	-- 部隊ごとの、両方の兵数が 1 以上の組の相手（渡した順。同じ相手は1回）
+	local aiteOf: { [string]: { string } } = {}
+	local seen: { [string]: { [string]: boolean } } = {}
+	local function add(id: string, aite: string)
+		local set = seen[id]
+		if not set then
+			set = {}
+			seen[id] = set
+			aiteOf[id] = {}
+		end
+		if not set[aite] then
+			set[aite] = true
+			table.insert(aiteOf[id], aite)
+		end
+	end
+	for _, item in kumi do
+		if item.a ~= item.b and heisuOf(item.a) > 0 and heisuOf(item.b) > 0 then
+			add(item.a, item.b)
+			add(item.b, item.a)
+		end
+	end
+	local result: { [string]: { [string]: number } } = {}
+	for id, list in aiteOf do
+		local side = sides[id]
+		local total = 0
+		for _, aite in list do
+			total += heisuOf(aite)
+		end
+		local push: { [string]: number } = {}
+		for _, aite in list do
+			push[aite] = Kosen.push(side, sides[aite], p) * (heisuOf(aite) / total)
+		end
+		result[id] = push
+	end
+	return result
+end
+
+-- 同時に交戦する部隊 sides（部隊 ID から引く）が、組 kumi で dt 秒押し合った後の部隊ごとの状態を返す。引数の表は書き換えない。
+-- 部隊の押す力は senjoPush で分け（相手の数だけ増やさない）、部隊の損害は向けられた押す力の和 × 損害の割合で、部隊ごとに
+-- 1回だけ兵数と端数へ反映する。dt が長いときは MaxStep 秒ずつ刻み、減った兵数を次の刻みの押す力と分け方に反映する。
+-- 兵数が 0 になった部隊の組はその刻みから計算に入れず、ほかの組は続ける。どの組にも入らない部隊は兵数も端数も変えない。
+-- 組が1つ（1対1）なら step と同じ値になる
+function Kosen.senjoStep(
+	sides: { [string]: Side },
+	kumi: { Pair },
+	dt: number,
+	params: Params?
+): { [string]: SenjoResult }
+	local p = params or Config.Kosen
+	-- 刻みごとに兵数を書き換えるので写しを使う
+	local work: { [string]: Side } = {}
+	local fraction: { [string]: number } = {}
+	for id, side in sides do
+		local copy = table.clone(side)
+		copy.heisu = math.max(math.floor(side.heisu), 0)
+		work[id] = copy
+		fraction[id] = side.fraction or 0
+	end
+
+	local elapsed = math.max(dt, 0)
+	local steps = math.max(math.ceil(elapsed / p.MaxStep), 1)
+	local h = elapsed / steps
+	for _ = 1, steps do
+		local push = Kosen.senjoPush(work, kumi, p)
+		if next(push) == nil then
+			break
+		end
+		-- 損害は全部の部隊で同時に求める
+		local loss: { [string]: number } = {}
+		for id in push do
+			loss[id] = fraction[id]
+		end
+		for _, out in push do
+			for aite, amount in out do
+				loss[aite] += amount * p.LossRate * h
+			end
+		end
+		for id, value in loss do
+			local side = work[id]
+			local whole = math.min(math.floor(value), side.heisu)
+			side.heisu -= whole
+			fraction[id] = if side.heisu == 0 then 0 else value - whole
+		end
+	end
+
+	local result: { [string]: SenjoResult } = {}
+	for id, side in sides do
+		local heisu = work[id].heisu
+		result[id] = {
+			heisu = heisu,
+			fraction = fraction[id],
+			loss = math.max(math.floor(side.heisu), 0) - heisu,
+		}
+	end
+	return result
+end
+
 -- 上忍 side が opponent に与える 1 秒あたりのダメージ。味方軍の上忍は、率いる部隊の士気が相手より
 -- JoninShikiThreshold 以上高くなければ 0。敵軍の上忍に士気の条件は無い
 function Kosen.joninDamage(side: JoninSide, opponent: JoninSide, params: Params?): number
@@ -207,10 +328,11 @@ local function distanceOf(a: Unit, b: Unit): number
 	return math.sqrt(dx * dx + dz * dz)
 end
 
--- 交戦していない部隊（engaged に無い部隊）どうしで、距離 distance 以内の敵味方を近い組から順に交戦させる。
--- 同時の相手は1部隊。組にならなかった部隊のうち、距離 distance 以内に敵の部隊がいるもの
--- （その敵は交戦中）は、その手前で待たせる。距離が同じ組は部隊 ID の順に決める。
--- apart は部隊 ID から引く、離れている相手の部隊 ID（どちらの側に書いても効く）。離れている組は交戦させず、待つ理由にもしない
+-- 交戦の相手を決める。交戦していない部隊（engaged に無い部隊）は、距離 distance 以内の一番近い敵の部隊と交戦を始める。
+-- その敵が交戦中か、同じ呼び出しで組を決めた部隊なら、手前で待たずにその交戦に加わる（#89 の PM判断 2026-10-22 18:41）。
+-- 互いに一番近い交戦していない部隊どうしは1つの組にする。1回の呼び出しで交戦していない部隊が足す組は1つ（一番近い相手）で、
+-- 交戦中の部隊どうしは組を足さない（同じ組を2回作らない）。距離が同じ組は部隊 ID の順に決める。
+-- apart は部隊 ID から引く、離れている相手の部隊 ID（どちらの側に書いても効く）。離れている組は交戦させない
 function Kosen.match(
 	units: { Unit },
 	engaged: { [string]: boolean },
@@ -228,7 +350,7 @@ function Kosen.match(
 	for i = 1, #units do
 		for j = i + 1, #units do
 			local a, b = units[i], units[j]
-			if a.gun ~= b.gun and not engaged[a.id] and not engaged[b.id] and not isApart(a.id, b.id) then
+			if a.gun ~= b.gun and not (engaged[a.id] and engaged[b.id]) and not isApart(a.id, b.id) then
 				local gap = distanceOf(a, b)
 				if gap <= distance then
 					-- 組の中の順も部隊 ID の順にそろえる
@@ -249,33 +371,17 @@ function Kosen.match(
 		return x.b.id < y.b.id
 	end)
 
+	-- 組を決めた（交戦中の）部隊。近い組から見て、交戦していない側が1つでもあれば組にする
 	local busy: { [string]: boolean } = table.clone(engaged)
 	local pairs: { Pair } = {}
 	for _, candidate in candidates do
-		if not busy[candidate.a.id] and not busy[candidate.b.id] then
+		if not busy[candidate.a.id] or not busy[candidate.b.id] then
 			busy[candidate.a.id] = true
 			busy[candidate.b.id] = true
 			table.insert(pairs, { a = candidate.a.id, b = candidate.b.id })
 		end
 	end
-
-	local waiting: { [string]: boolean } = {}
-	for _, unit in units do
-		if not busy[unit.id] then
-			for _, other in units do
-				if
-					other.gun ~= unit.gun
-					and busy[other.id]
-					and not isApart(unit.id, other.id)
-					and distanceOf(unit, other) <= distance
-				then
-					waiting[unit.id] = true
-					break
-				end
-			end
-		end
-	end
-	return { pairs = pairs, waiting = waiting }
+	return { pairs = pairs }
 end
 
 return Kosen

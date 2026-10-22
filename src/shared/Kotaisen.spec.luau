@@ -616,6 +616,103 @@ test("計算の担当が 0 の側があれば交戦の計算は止め、決着�
 	expect(Kotaisen.tantoOf(10, kotai(3, 7))).toBe(7)
 end)
 
+-- 同時に交戦する部隊（senjoStep。#89 の PM判断 2026-10-22 18:41「複数軍団同時に戦ってほしい」）
+
+test("組が1つ（1対1）なら、senjoStep は step と同じ値になる", function()
+	type Case = { a: Kosen.Side, b: Kosen.Side, ka: Kotaisen.Kotai?, kb: Kotaisen.Kotai? }
+	local cases: { Case } = {
+		{ a = side(30), b = side(30), ka = kotai(15, 10), kb = kotai(8, 5) },
+		{ a = side(30), b = side(30), ka = kotai(10, 0), kb = nil },
+		{ a = side(4), b = side(30), ka = kotai(4, 2), kb = kotai(0, 0) },
+		{ a = side(30), b = side(30), ka = kotai(2, 0), kb = nil },
+		{
+			a = { heisu = 4, fraction = 0.4, shiki = 50 },
+			b = { heisu = 20, fraction = 0.2, shiki = 50 },
+			ka = kotai(4, 4),
+			kb = kotai(6, 4),
+		},
+		{ a = side(0), b = side(12), ka = nil, kb = kotai(5, 0) },
+		{ a = keisanSide("Tekigun", 30), b = keisanSide("Mikatagun", 30), ka = nil, kb = nil },
+		{ a = side(9, 70), b = { heisu = 15, fraction = 1.3, shiki = 40 }, ka = kotai(9, 3), kb = kotai(15, 3) },
+	}
+	for _, case in cases do
+		for _, dt in { 0, 0.5, 4, 10 } do
+			local one = Kotaisen.step(case.a, case.b, case.ka, case.kb, dt, KOSEN)
+			local kotaiMap: { [string]: Kotaisen.Kotai } = {}
+			kotaiMap.A = case.ka :: Kotaisen.Kotai
+			kotaiMap.B = case.kb :: Kotaisen.Kotai
+			local many = Kotaisen.senjoStep({ A = case.a, B = case.b }, kotaiMap, { { a = "A", b = "B" } }, dt, KOSEN)
+			for _, pair in { { many.A, one.a }, { many.B, one.b } } do
+				expect(pair[1].heisu).toBe(pair[2].heisu)
+				expect(pair[1].loss).toBe(pair[2].loss)
+				expect(pair[1].fraction).toBe(pair[2].fraction)
+				expect(pair[1].kotai).toBe(pair[2].kotai)
+				expect(pair[1].tanto).toBe(pair[2].tanto)
+			end
+		end
+	end
+end)
+
+test(
+	"2対1でも、個体戦の相手を持つ個体は部隊ごとに1回だけ計算から除き、計算の担当どうしの押す力を相手の兵数の比で分ける",
+	function()
+		-- 敵 T（30、出ている 20・相手を持つ 12）を、守備 S（20、出ている 5・相手を持つ 5）と援軍 X（30、出ている 10・相手を持つ 7）が
+		-- 同時に攻める。T の個体 12 体は S と X のどちらの個体と斬り合っていても、T の計算の担当から1回だけ除く
+		local sides = { T = side(30), S = side(20), X = side(30) }
+		local kotaiMap = { T = kotai(20, 12), S = kotai(5, 5), X = kotai(10, 7) }
+		local kumi = { { a = "S", b = "T" }, { a = "T", b = "X" } }
+		local result = Kotaisen.senjoStep(sides, kotaiMap, kumi, 4, KOSEN)
+		expect(result.T.tanto).toBe(18)
+		expect(result.S.tanto).toBe(15)
+		expect(result.X.tanto).toBe(23)
+		-- 計算の担当だけで同時に押し合ったときと同じ損害
+		local only = Kosen.senjoStep({ T = side(18), S = side(15), X = side(23) }, kumi, 4, KOSEN)
+		for _, id in { "T", "S", "X" } do
+			expect(result[id].loss).toBe(only[id].loss)
+			expect(result[id].heisu).toBe(sides[id].heisu - only[id].loss)
+			-- 計算の損害は計算の担当を超えない
+			expect(result[id].loss <= result[id].tanto).toBe(true)
+		end
+		-- T は2つの部隊から受け、1対1（S とだけ）より多く減る
+		local single = Kotaisen.senjoStep(
+			{ T = side(30), S = side(20) },
+			{ T = kotai(20, 12), S = kotai(5, 5) },
+			{ { a = "S", b = "T" } },
+			4,
+			KOSEN
+		)
+		expect(result.T.loss > single.T.loss).toBe(true)
+		-- 出ていない兵（T は 10、S は 15、X は 20）で受けきれる分は、出ている個体を倒れさせない
+		expect(result.T.kotai).toBe(math.max(result.T.loss - 10, 0))
+		expect(result.S.kotai).toBe(math.max(result.S.loss - 15, 0))
+	end
+)
+
+test(
+	"計算の担当が 0 の部隊の組は計算に入れず、同じ相手とのほかの組は続ける。どの組にも入らない部隊は変えない",
+	function()
+		-- S は全員が個体戦の相手を持つ（計算の担当 0）。S と T の組は計算に入らず、X と T の組だけで押し合う
+		local sides = {
+			T = side(30),
+			S = { heisu = 4, fraction = 0.4, shiki = 50 },
+			X = side(30),
+		}
+		local kotaiMap = { T = kotai(6, 4), S = kotai(4, 4), X = kotai(0, 0) }
+		local result = Kotaisen.senjoStep(sides, kotaiMap, { { a = "S", b = "T" }, { a = "T", b = "X" } }, 4, KOSEN)
+		expect(result.S.tanto).toBe(0)
+		expect(result.S.loss).toBe(0)
+		expect(result.S.fraction).toBe(0.4)
+		local only = Kosen.senjoStep({ T = side(26), X = side(30) }, { { a = "T", b = "X" } }, 4, KOSEN)
+		expect(result.T.loss).toBe(only.T.loss)
+		expect(result.X.loss).toBe(only.X.loss)
+		-- 組の無い部隊は、兵数も端数もそのまま
+		local alone = Kotaisen.senjoStep({ Y = { heisu = 12, fraction = 0.3, shiki = 50 } }, {}, {}, 4, KOSEN)
+		expect(alone.Y.heisu).toBe(12)
+		expect(alone.Y.fraction).toBe(0.3)
+		expect(alone.Y.loss).toBe(0)
+	end
+)
+
 test("受けているダメージの割合は 0〜1 で、満タン・倒れている・上限 0 なら 0", function()
 	expect(Kotaisen.hidanOf(30, 30)).toBe(0)
 	expect(Kotaisen.hidanOf(12, 30)).toBeNear(0.6)

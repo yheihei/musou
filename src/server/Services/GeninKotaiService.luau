@@ -11,7 +11,8 @@
 --   （ButaiService.heisuLost を KyotenService が受ける）。倒れた位置を渡し、部隊の位置でなく倒れた位置が範囲の中の拠点を
 --   減らさせる（#134）。秘計の爆破罠のとどめは、拠点の耐久に数えない（silent）
 -- - 交戦中の部隊の出ている個体は、交戦の相手の部隊の個体と個体戦をする（#89 の PM判断 2026-10-21。動かすのは EnemyService、
---   相手の選び方と受け持ちの分け方は ReplicatedStorage.Shared.Kotaisen）。交戦の様子（相手の部隊と1回の攻撃のダメージ）は
+--   相手の選び方と受け持ちの分け方は ReplicatedStorage.Shared.Kotaisen）。相手の部隊は同時にいくつもある（#89 の PM判断
+--   2026-10-22 18:41。守備と援軍の個体が同じ敵の部隊の個体と斬り合う）。交戦の様子（相手の部隊ごとの1回の攻撃のダメージ）は
 --   EnemyService.setKosenProvider で渡し、部隊ごとの出ている個体の数と、そのうち個体戦の相手を持つ数
 --   （EnemyService.kirikomiCountOf）は ButaiService.setKotaiProvider で渡す。交戦の計算は相手を持つ個体を入れないので、
 --   その兵数は個体が倒れたときだけ減る（同じ兵を二重に減らさない）。個体戦で相手の個体に倒された個体は、兵数を1減らした
@@ -87,7 +88,8 @@
 --   倒れかけの個体は見送った数に入れない）
 -- - DumpGeninKotai で両軍の部隊ごとの軍・兵数・個体の数・目標・まとまりの番号・返却の求めと軍ごとの個体の数、
 --   DumpKotaiHaibun でまとまりごとの取り分・枠・味方軍の上限と目標・押さえている数・敵軍の枠・補充の停止を出す
--- - DumpKosenKotai で、交戦の組ごとに両部隊の個体戦の様子（個体ごとの相手と距離と体力、相手を持つ数・プレイヤーを狙う数、
+-- - DumpKosenKotai で、交戦の組ごとに両部隊の個体戦の様子（個体ごとの相手とその部隊と距離と体力、交戦の相手の部隊の一覧、
+--   相手を持つ数・プレイヤーを狙う数、
 --   体力の平均）と、交戦を始めたときの兵数・交戦の損害の内訳（交戦の計算・個体戦）・それ以外の減り（プレイヤーの撃破など）・
 --   計算の損害で倒れさせた個体が受けていたダメージの割合の和・今の個体戦の1撃のダメージと下忍を倒す回数を出す。
 --   SetKosenAggro で、交戦中の敵軍の個体がプレイヤーを狙うかを切り替える
@@ -1176,6 +1178,7 @@ local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]:
 		table.insert(kotaiList, {
 			name = entry.name,
 			aite = entry.aite,
+			aiteButai = entry.aiteButai,
 			distance = if distance then round(distance) else nil,
 			todoku = entry.todoku,
 			player = if entry.player then entry.player.Name else nil,
@@ -1213,6 +1216,8 @@ local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]:
 		id = butai.id,
 		gun = butai.gun,
 		heisu = butai.heisu,
+		-- 交戦の相手の部隊（組を始めた順。相手がいくつもあれば、この部隊はどの組の行にも出る）
+		aiteList = ButaiService.aiteListOf(butai.id),
 		ichigeki = math.round(ichigeki * 1000) / 1000,
 		kaisu = if ichigeki > 0 then Kotaisen.kaisuOf(ichigeki, Config.Genin.MaxHealth) else nil,
 		kotai = prune(butai.id),
@@ -1443,8 +1448,9 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpKosenKotai",
 		"",
-		"交戦中の組ごとに、両部隊の部隊 ID・軍・兵数・出している個体の数（kotai）・個体戦の様子（kotaiList。個体の名前、"
-			.. "攻めている相手の個体 aite、相手までの距離 distance、攻撃が届く距離か todoku、狙っているプレイヤー player、"
+		"交戦中の組ごとに、両部隊の部隊 ID・軍・兵数・交戦の相手の部隊の一覧（aiteList。相手がいくつもある部隊は、どの組の行にも"
+			.. "同じ値で出る）・出している個体の数（kotai）・個体戦の様子（kotaiList。個体の名前、"
+			.. "攻めている相手の個体 aite とその部隊 aiteButai、相手までの距離 distance、攻撃が届く距離か todoku、狙っているプレイヤー player、"
 			.. "体力 tairyoku）・出ている個体の体力の平均（tairyokuHeikin）とどちらでもない個体の体力の平均（hokaHeikin）・"
 			.. "相手を持つ個体の数（kirikomi）・プレイヤーを狙う数（player）・どちらでもない数（hoka）・交戦を始めたときの兵数（kaishi）・"
 			.. "交戦の損害の合計（songai）とその内訳（交戦の計算の損害 shukei・個体戦で倒された数 kotaisen）・それ以外の減り"
@@ -1459,17 +1465,12 @@ local function registerDebugCommands()
 			.. "狙われている数（nerawareta）・互いに狙い合うか（sogo）・控えを追っているか（oikake）を添える",
 		function()
 			local result = {}
-			local seen: { [string]: boolean } = {}
-			for _, butai in ButaiService.list() do
-				local aiteId = ButaiService.aiteOf(butai.id)
-				local aite = if aiteId then ButaiService.get(aiteId) else nil
-				if not aite or seen[butai.id] then
+			for _, kumi in ButaiService.kumiList() do
+				local first, second = ButaiService.get(kumi.a), ButaiService.get(kumi.b)
+				if not first or not second then
 					continue
 				end
-				seen[butai.id] = true
-				seen[aite.id] = true
 				-- 組の中の順は部隊 ID の順
-				local first, second = butai, aite
 				if second.id < first.id then
 					first, second = second, first
 				end
@@ -1504,13 +1505,21 @@ function GeninKotaiService.start()
 	-- 1回の攻撃のダメージは、個体どうしの1撃の軍の強さ（Zensen 節の GunStrength）と、交戦の押す力と同じ支配エリア・士気の差の
 	-- 倍率を掛けたもの
 	EnemyService.setKosenProvider(function(butaiId: string): EnemyService.KosenInfo?
-		local aiteId = ButaiService.aiteOf(butaiId)
 		local butai = ButaiService.get(butaiId)
-		local aite = if aiteId then ButaiService.get(aiteId) else nil
-		if not butai or not aite then
+		if not butai then
 			return nil
 		end
-		return { aite = aite.id, damage = Kotaisen.damage(kosenSideOf(butai), kosenSideOf(aite)) }
+		-- 相手の部隊は同時にいくつもある（#89 の PM判断 2026-10-22 18:41）。士気の差の補正は相手ごとに違う
+		local damages: { [string]: number } = {}
+		local found = false
+		for _, aiteId in ButaiService.aiteListOf(butaiId) do
+			local aite = ButaiService.get(aiteId)
+			if aite then
+				damages[aite.id] = Kotaisen.damage(kosenSideOf(butai), kosenSideOf(aite))
+				found = true
+			end
+		end
+		return if found then { aite = damages } else nil
 	end)
 
 	-- 交戦の計算は、個体戦の相手を持つ個体を入れない（同じ兵を二重に減らさない）。損害は出ていない兵から先に受ける
@@ -1555,14 +1564,17 @@ function GeninKotaiService.start()
 			end
 		end
 	)
-	-- 交戦を始めたら、両部隊の倒れさせた記録を数え直す（部隊 ID を使い直した部隊が同じ相手と交戦しても前の数が混ざらない。
-	-- 交戦の損害は次の部隊の間隔から出るので、知らせが後の再開に回っても間に合う）
+	-- 交戦を始めたら、交戦していなかった部隊（相手がこの組の1つだけの部隊）の倒れさせた記録を数え直す（部隊 ID を使い直した
+	-- 部隊が同じ相手と交戦しても前の数が混ざらない。交戦の損害は次の部隊の間隔から出るので、知らせが後の再開に回っても間に合う）。
+	-- 交戦中の部隊に相手が加わったときは、その部隊の記録を続ける（#89 の PM判断 2026-10-22 18:41。相手は同時にいくつもある）
 	ButaiService.kosenStarted:Connect(function(a: string, b: string)
-		kosenRecords[a] = nil
-		kosenRecords[b] = nil
-		-- 個体戦の相手の選び方の記録（応戦・相手を替えた回数・相手を持つ時間）も、この交戦の分から数える
-		EnemyService.resetKirikomiKiroku(a)
-		EnemyService.resetKirikomiKiroku(b)
+		for _, id in { a, b } do
+			if #ButaiService.aiteListOf(id) <= 1 then
+				kosenRecords[id] = nil
+				-- 個体戦の相手の選び方の記録（応戦・相手を替えた回数・相手を持つ時間）も、この交戦の分から数える
+				EnemyService.resetKirikomiKiroku(id)
+			end
+		end
 	end)
 
 	-- 個体が倒れたら、部隊の兵数を1減らす（部隊 ID を別の軍の部隊が使い直していたら減らさない）。

@@ -13,8 +13,9 @@
 --   出ていれば個体の位置（JoninKotaiService のモデルの HumanoidRootPart）、出ていなければデータの位置（JoninService）
 -- - 奇襲すると姿を現し（ButaiService.reveal）、相手の部隊があればその士気を KishuShiki だけずっと下げてから、すぐ交戦を始める
 --   （ButaiService.startKosen）。上忍か首領の本人で奇襲したら、その上忍が率いる部隊が相手（中心が遠くても）。首領と部隊を
---   失った上忍なら、相手の部隊は無く士気も下げない。相手がほかの部隊と交戦中でも、姿を現して士気を下げるのは待たない
---   （交戦は始められないので、近ければ相手が空いたときに交戦を始める）。奇襲は伏兵部隊ごとに1回で、兵を足しも使い直しもしない
+--   失った上忍なら、相手の部隊は無く士気も下げない。相手がほかの部隊と交戦中でも、待たずにその交戦に加わる（#89 の PM判断
+--   2026-10-22 18:41「発動後の伏兵が実際に参戦できる」。前は相手が空くまで交戦を始められなかった）。奇襲は伏兵部隊ごとに1回で、
+--   兵を足しも使い直しもしない
 -- - 奇襲した伏兵部隊は効果を終え、普通の部隊として残る。味方軍の伏兵部隊は、奇襲した位置に一番近い自分の軍の拠点を担当の拠点に
 --   して攻略の方針に1回だけ入れ（HoshinService.addHoshin。#113 の PM判断 2026-10-21 19:41）、交戦が終われば次の判断で
 --   道に沿って次の相手の拠点へ向かう（孤立・撤退も配置の部隊と同じ判断）。敵軍の伏兵部隊は今までどおり方針を持たず、
@@ -301,7 +302,7 @@ local function addKiroku(kiroku: Kiroku)
 end
 
 -- 奇襲する。姿を現し、相手の部隊がいれば士気を下げてから交戦を始め、効果を終える。味方軍の伏兵部隊は攻略の方針に入れる。
--- 相手の部隊がほかの部隊と交戦中でも、姿を現して士気を下げるのは待たない（交戦は始められない）。
+-- 相手の部隊がほかの部隊と交戦中でも、待たずにその交戦に加わる（記録の aiteKosen に、相手が交戦していた部隊を残す）。
 -- jonins は判定に渡した上忍と首領の本人、kotaiIds は本人の位置を個体から読んだ上忍と首領（記録に使う）
 local function kishu(
 	entry: Entry,
@@ -344,7 +345,7 @@ local function kishu(
 		honninKyori = if honnin then round(Butai.distance(butai.position, honnin.position)) else nil,
 		kotai = if joninId then kotaiIds[joninId] == true else nil,
 		kosen = kosen,
-		aiteKosen = if kosen then nil else aiteKosen,
+		aiteKosen = aiteKosen,
 		hoshin = if tanto then "Koryaku" else nil,
 		tanto = tanto,
 	})

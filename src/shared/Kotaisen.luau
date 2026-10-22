@@ -14,6 +14,10 @@
 -- - 個体戦の担当の兵は、個体どうしの攻撃（とプレイヤーの攻撃）で体力が 0 になったときだけ、倒れたことを知らせる処理で
 --   兵数を1減らす。決着は兵数全部で決める（どちらかの部隊の兵数が 0）
 -- - 両方の部隊に個体戦の担当がいなければ、今までどおり兵数全部で交戦の計算をする（遠くの交戦と、相手が出ていない交戦）
+-- - 1つの部隊が同時にいくつもの部隊と交戦するとき（senjoStep。#89 の PM判断 2026-10-22 18:41）も、受け持ちは部隊ごとに
+--   分ける。個体戦の担当はどの相手の部隊の個体と斬り合っていても部隊の兵数から1回だけ除き、計算の担当どうしを Kosen.senjoStep で
+--   押し合わせる（部隊の押す力は1回だけ求めて相手の兵数の比で分け、損害は部隊ごとに1回だけ受ける）。計算の担当が 0 の部隊の組は
+--   計算に入れず、ほかの組は続ける。組が1つなら step と同じ値になる
 -- - 体力: 出す個体はいつも体力が満タンの兵として出す（計算の端数は計算の担当に残す）。交戦中の部隊へ戻す個体が受けていた
 --   ダメージの割合は、計算の端数に足して引き継ぐ（GeninKotaiService。戻すことで受けたダメージを消さない）
 -- - 計算の損害で出ている個体を倒れさせるとき（taoresaseru）は、出ていない兵と同じく満ちた兵から1人ずつ受けさせる。
@@ -263,6 +267,44 @@ function Kotaisen.tantoOf(heisu: number, kotai: Kotai?): number
 	local whole = math.max(math.floor(heisu), 0)
 	local _, kirikomi = clampKotai(whole, kotai)
 	return whole - kirikomi
+end
+
+-- 同時に交戦する部隊 sides（部隊 ID から引く）を、組 kumi で dt 秒進める（上の「受け持ちの分け方」の senjoStep）。kotai は部隊 ID
+-- から引く、出ている個体の数と、そのうち個体戦の相手を持つ数（無い部隊は 0）。部隊ごとに、計算後の兵数・端数・計算の損害・
+-- そのうち出ている個体が受ける数・計算の前の計算の担当の兵数を返す（SideResult）。決着は呼ぶ側が兵数で決める。引数の表は書き換えない
+function Kotaisen.senjoStep(
+	sides: { [string]: Kosen.Side },
+	kotai: { [string]: Kotai },
+	kumi: { Kosen.Pair },
+	dt: number,
+	params: Kosen.Params?
+): { [string]: SideResult }
+	local tantoSides: { [string]: Kosen.Side } = {}
+	type Mae = { heisu: number, deteiru: number, tanto: number }
+	local mae: { [string]: Mae } = {}
+	for id, side in sides do
+		local heisu = math.max(math.floor(side.heisu), 0)
+		local deteiru, kirikomi = clampKotai(heisu, kotai[id])
+		local copy = table.clone(side)
+		copy.heisu = heisu - kirikomi
+		tantoSides[id] = copy
+		mae[id] = { heisu = heisu, deteiru = deteiru, tanto = heisu - kirikomi }
+	end
+	-- 計算の担当が 0 の部隊の組は、Kosen.senjoStep が押す力を分けない（兵数 1 以上の組だけを数える）ので計算に入らない
+	local calc = Kosen.senjoStep(tantoSides, kumi, dt, params)
+	local result: { [string]: SideResult } = {}
+	for id, before in mae do
+		local item = calc[id]
+		result[id] = {
+			heisu = before.heisu - item.loss,
+			fraction = item.fraction,
+			loss = item.loss,
+			-- 出ていない兵から先に受ける
+			kotai = math.max(item.loss - (before.heisu - before.deteiru), 0),
+			tanto = before.tanto,
+		}
+	end
+	return result
 end
 
 -- 交戦の組 a・b を dt 秒進める（上の「受け持ちの分け方」）。kotaiA・kotaiB は出ている個体の数と、そのうち個体戦の

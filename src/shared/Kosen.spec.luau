@@ -154,44 +154,74 @@ end
 test("距離以内の敵味方の部隊は交戦を始め、離れているか同じ軍なら始めない", function()
 	local near = Kosen.match({ unit("M1", "Mikatagun", 0), unit("T1", "Tekigun", 20) }, {}, 30)
 	expect(near.pairs).toEqual({ { a = "M1", b = "T1" } })
-	expect(near.waiting).toEqual({})
 
 	local far = Kosen.match({ unit("M1", "Mikatagun", 0), unit("T1", "Tekigun", 31) }, {}, 30)
 	expect(far.pairs).toEqual({})
 
 	local same = Kosen.match({ unit("M1", "Mikatagun", 0), unit("M2", "Mikatagun", 5) }, {}, 30)
 	expect(same.pairs).toEqual({})
-	expect(same.waiting).toEqual({})
 end)
 
-test("相手は1部隊で、近い組から決め、あぶれた3つ目の部隊は手前で待つ", function()
-	local result = Kosen.match({
-		unit("M1", "Mikatagun", 0),
-		unit("T1", "Tekigun", 25),
-		unit("T2", "Tekigun", 20),
-	}, {}, 30)
-	expect(result.pairs).toEqual({ { a = "M1", b = "T2" } })
-	expect(result.waiting).toEqual({ T1 = true })
-end)
+test(
+	"3つ目の部隊は待たずに、一番近い敵の交戦に加わる（#89 の PM判断 2026-10-22 18:41。前は手前で待った）",
+	function()
+		local result = Kosen.match({
+			unit("M1", "Mikatagun", 0),
+			unit("T1", "Tekigun", 25),
+			unit("T2", "Tekigun", 20),
+		}, {}, 30)
+		-- 近い組（M1・T2）から始め、T1 はその M1 の交戦に加わる
+		expect(result.pairs).toEqual({ { a = "M1", b = "T2" }, { a = "M1", b = "T1" } })
+		expect((result :: any).waiting).toBe(nil)
+	end
+)
 
-test("交戦中の部隊は組にせず、近づいた敵の部隊はその手前で待つ", function()
+test("交戦中の敵の部隊に近づいた部隊は、待たずにその交戦に加わる", function()
 	local result = Kosen.match({
 		unit("M1", "Mikatagun", 0),
 		unit("T1", "Tekigun", 10),
 		unit("T2", "Tekigun", -20),
 	}, { M1 = true, T1 = true }, 30)
-	expect(result.pairs).toEqual({})
-	expect(result.waiting).toEqual({ T2 = true })
+	expect(result.pairs).toEqual({ { a = "M1", b = "T2" } })
 end)
 
-test("交戦中の味方の近くにいるだけの部隊は待たない", function()
-	local result = Kosen.match({
-		unit("M1", "Mikatagun", 0),
-		unit("T1", "Tekigun", 10),
-		unit("M2", "Mikatagun", -50),
-	}, { M1 = true, T1 = true }, 30)
-	expect(result.waiting).toEqual({})
-end)
+test(
+	"交戦中の味方の近くにいるだけの部隊は組を作らず、交戦中の部隊どうしも組を足さない",
+	function()
+		local result = Kosen.match({
+			unit("M1", "Mikatagun", 0),
+			unit("T1", "Tekigun", 10),
+			unit("M2", "Mikatagun", -50),
+		}, { M1 = true, T1 = true }, 30)
+		expect(result.pairs).toEqual({})
+		-- 別の組で交戦中の M1 と T2 が近くても、組を足さない（交戦していない部隊が加わるときだけ組を足す）
+		local both = Kosen.match({
+			unit("M1", "Mikatagun", 0),
+			unit("T1", "Tekigun", 10),
+			unit("T2", "Tekigun", -10),
+			unit("M2", "Mikatagun", -20),
+		}, { M1 = true, T1 = true, T2 = true, M2 = true }, 30)
+		expect(both.pairs).toEqual({})
+	end
+)
+
+test(
+	"交戦していない部隊が足す組は1回に1つ（一番近い敵）で、互いに一番近い部隊どうしは1つの組にする",
+	function()
+		-- M1 は T1（交戦中）と T2（交戦していない）のどちらにも近い。一番近い T1 の交戦に加わるだけで、T2 とは組まない。
+		-- T2 は、一番近い敵の M1 がもう組を決めたので、M1 の交戦に加わる（M1 の相手は T1 と T2 の2つになる）
+		local result = Kosen.match({
+			unit("M1", "Mikatagun", 0),
+			unit("T1", "Tekigun", 10),
+			unit("T2", "Tekigun", -15),
+			unit("M9", "Mikatagun", 12),
+		}, { T1 = true, M9 = true }, 30)
+		expect(result.pairs).toEqual({ { a = "M1", b = "T1" }, { a = "M1", b = "T2" } })
+		-- 互いに一番近い交戦していない部隊どうしは、2つでなく1つの組
+		local mutual = Kosen.match({ unit("M1", "Mikatagun", 0), unit("T1", "Tekigun", 5) }, {}, 30)
+		expect(#mutual.pairs).toBe(1)
+	end
+)
 
 test("離れた場所の2組は同時に交戦を始める", function()
 	local result = Kosen.match({
@@ -209,12 +239,11 @@ test("距離が同じ組は部隊 ID の順に決める", function()
 		unit("M1", "Mikatagun", 0),
 		unit("T1", "Tekigun", -10),
 	}, {}, 30)
-	expect(result.pairs).toEqual({ { a = "M1", b = "T1" } })
-	expect(result.waiting).toEqual({ T2 = true })
+	expect(result.pairs).toEqual({ { a = "M1", b = "T1" }, { a = "M1", b = "T2" } })
 end)
 
 test(
-	"離れている組（撤退で交戦から離れた部隊と、離れた相手）は交戦を始めず、その相手のために手前で待たない。ほかの相手とは組む",
+	"離れている組（撤退で交戦から離れた部隊と、離れた相手）は交戦を始めず、その相手の交戦にも加わらない。ほかの相手とは組む",
 	function()
 		-- T1 は M1 から離れている。M1 とは組まず、もっと遠い M2 と組む
 		local result = Kosen.match({
@@ -223,20 +252,220 @@ test(
 			unit("M2", "Mikatagun", -20),
 		}, {}, 30, { T1 = { M1 = true } })
 		expect(result.pairs).toEqual({ { a = "M2", b = "T1" } })
-		expect(result.waiting).toEqual({})
-		-- 離れた相手（M1）が交戦中でも、その手前で待たない。離れていない交戦中の相手（M2）の手前では待つ
+		-- 離れた相手（M1）が交戦中でも、その交戦に加わらない
 		local busy = Kosen.match({
 			unit("T1", "Tekigun", 0),
 			unit("M1", "Mikatagun", 10),
 			unit("T9", "Tekigun", 15),
 		}, { M1 = true, T9 = true }, 30, { M1 = { T1 = true } })
-		expect(busy.waiting).toEqual({})
-		local blocked = Kosen.match({
+		expect(busy.pairs).toEqual({})
+		-- 離れていない交戦中の相手（M2）の交戦には加わる（前はその手前で待った）
+		local joined = Kosen.match({
 			unit("T1", "Tekigun", 0),
 			unit("M2", "Mikatagun", -10),
 			unit("T9", "Tekigun", -15),
 		}, { M2 = true, T9 = true }, 30, { T1 = { M1 = true } })
-		expect(blocked.waiting).toEqual({ T1 = true })
+		expect(joined.pairs).toEqual({ { a = "M2", b = "T1" } })
+	end
+)
+
+-- 同時に交戦する部隊（senjoStep・senjoPush。#89 の PM判断 2026-10-22 18:41「複数軍団同時に戦ってほしい」）
+
+local function sideWith(heisu: number, shiki: number?, fraction: number?, strength: number?): Kosen.Side
+	return { heisu = heisu, shiki = shiki or 50, fraction = fraction, strength = strength }
+end
+
+test("組が1つ（1対1）なら、senjoStep は step と同じ値になる", function()
+	local cases: { { Kosen.Side } } = {
+		{ sideWith(30), sideWith(30) },
+		{ sideWith(30, 70), sideWith(25, 50) },
+		{ sideWith(40, 50, 0.4), sideWith(20, 60, 0.9) },
+		{ sideWith(30, 50, 0, 0.9), sideWith(30, 50, 0, 1) },
+		{ sideWith(3), sideWith(3) },
+		{ sideWith(1), sideWith(50) },
+		{ sideWith(12.7, 55, 1.6), sideWith(30) },
+	}
+	for _, case in cases do
+		for _, dt in { 0, 0.3, 0.5, 1.7, 6, 1000 } do
+			local one = Kosen.step(case[1], case[2], dt, PARAMS)
+			local many = Kosen.senjoStep({ A = case[1], B = case[2] }, { { a = "A", b = "B" } }, dt, PARAMS)
+			expect(many.A.heisu).toBe(one.a.heisu)
+			expect(many.B.heisu).toBe(one.b.heisu)
+			expect(many.A.loss).toBe(one.a.loss)
+			expect(many.B.loss).toBe(one.b.loss)
+			expect(many.A.fraction).toBe(one.a.fraction)
+			expect(many.B.fraction).toBe(one.b.fraction)
+		end
+	end
+	-- 押す力も push と同じ（相手の兵数の比は 1）
+	local push = Kosen.senjoPush({ A = sideWith(30, 70), B = sideWith(25) }, { { a = "A", b = "B" } }, PARAMS)
+	expect(push.A.B).toBe(Kosen.push(sideWith(30, 70), sideWith(25), PARAMS))
+	expect(push.B.A).toBe(Kosen.push(sideWith(25), sideWith(30, 70), PARAMS))
+end)
+
+test(
+	"2対1では、1つの部隊の押す力を相手の兵数の比で分け、相手の数だけ増やさない。2つの部隊から受ける損害は和になる",
+	function()
+		-- 敵の部隊 T（30）が、味方の守備 S（20）と援軍 X（30）に同時に攻められる
+		local sides = { T = sideWith(30), S = sideWith(20), X = sideWith(30) }
+		local kumi = { { a = "S", b = "T" }, { a = "T", b = "X" } }
+		local push = Kosen.senjoPush(sides, kumi, PARAMS)
+		-- T の押す力は1回だけ（10 + 20 × 0.5 = 20）で、兵数の比 20:30 で S と X に分ける
+		expect(push.T.S).toBeNear(20 * 20 / 50)
+		expect(push.T.X).toBeNear(20 * 30 / 50)
+		expect(push.T.S + push.T.X).toBeNear(Kosen.push(sides.T, sides.S, PARAMS))
+		-- S と X は相手が T だけなので、それぞれの押す力を全部 T へ向ける
+		expect(push.S.T).toBe(Kosen.push(sides.S, sides.T, PARAMS))
+		expect(push.X.T).toBe(Kosen.push(sides.X, sides.T, PARAMS))
+		-- 1秒の損害は、T は S と X の和、S と X は T の分けた分（MaxStep の刻みで兵数が減る前の最初の 0.5 秒で見る）
+		local result = Kosen.senjoStep(sides, kumi, 0.5, PARAMS)
+		local lossT = (push.S.T + push.X.T) * PARAMS.LossRate * 0.5
+		expect(result.T.loss).toBe(math.floor(lossT))
+		expect(result.T.fraction).toBeNear(lossT - math.floor(lossT))
+		expect(result.S.fraction).toBeNear(push.T.S * PARAMS.LossRate * 0.5)
+		expect(result.X.fraction).toBeNear(push.T.X * PARAMS.LossRate * 0.5)
+		-- 同じ組を2回渡しても、押す力を2回数えない
+		local twice = Kosen.senjoPush(sides, { kumi[1], kumi[2], { a = "T", b = "S" } }, PARAMS)
+		expect(twice.T.S).toBeNear(push.T.S)
+		expect(twice.S.T).toBe(push.S.T)
+	end
+)
+
+-- 決着まで dt 秒ずつ戦わせ、組を外しながら（兵数 0 の部隊の組）、部隊ごとの兵数と、決着までの秒数を返す。
+-- join は秒数から引く、その秒に足す組、leave は秒数から引く、その秒に外す部隊（撤退）
+local function fight(
+	start: { [string]: number },
+	kumi: { Kosen.Pair },
+	seconds: number,
+	join: { [number]: Kosen.Pair }?,
+	leave: { [number]: string }?
+): ({ [string]: number }, { [string]: number })
+	local heisu = table.clone(start)
+	local fraction: { [string]: number } = {}
+	local lost: { [string]: number } = {}
+	for id in start do
+		fraction[id] = 0
+		lost[id] = 0
+	end
+	local active = table.clone(kumi)
+	local dt = 0.5
+	for step = 1, math.floor(seconds / dt) do
+		local t = step * dt
+		if join and join[t] then
+			table.insert(active, join[t])
+		end
+		if leave and leave[t] then
+			for index = #active, 1, -1 do
+				if active[index].a == leave[t] or active[index].b == leave[t] then
+					table.remove(active, index)
+				end
+			end
+		end
+		local sides: { [string]: Kosen.Side } = {}
+		for id, value in heisu do
+			sides[id] = { heisu = value, fraction = fraction[id], shiki = 50 }
+		end
+		local result = Kosen.senjoStep(sides, active, dt, PARAMS)
+		for id, item in result do
+			-- 兵数は増えず、受けた損害は兵数を超えない
+			expect(item.heisu <= heisu[id]).toBe(true)
+			expect(item.loss).toBe(heisu[id] - item.heisu)
+			heisu[id] = item.heisu
+			fraction[id] = item.fraction
+			lost[id] += item.loss
+		end
+		for index = #active, 1, -1 do
+			if heisu[active[index].a] <= 0 or heisu[active[index].b] <= 0 then
+				table.remove(active, index)
+			end
+		end
+	end
+	return heisu, lost
+end
+
+test(
+	"守備と援軍が同時に攻めると、守備だけのときより早く敵の部隊を削り、勝てない守備も勝てる",
+	function()
+		-- 守備 S（20）だけでは敵 T（30）に負ける
+		local alone = fight({ S = 20, T = 30 }, { { a = "S", b = "T" } }, 120)
+		expect(alone.S).toBe(0)
+		expect(alone.T > 0).toBe(true)
+		-- 援軍 X（20）も同時に攻めると勝ち、守備も残る
+		local together = fight({ S = 20, T = 30, X = 20 }, { { a = "S", b = "T" }, { a = "T", b = "X" } }, 120)
+		expect(together.T).toBe(0)
+		expect(together.S > 0).toBe(true)
+		expect(together.X > 0).toBe(true)
+		-- 10 秒の時点の T の減りも、守備だけより多い
+		local aloneT = fight({ S = 20, T = 30 }, { { a = "S", b = "T" } }, 10).T
+		local togetherT = fight({ S = 20, T = 30, X = 20 }, { { a = "S", b = "T" }, { a = "T", b = "X" } }, 10).T
+		expect(togetherT < aloneT).toBe(true)
+	end
+)
+
+test(
+	"援軍が途中で加わっても、それまでの交戦の兵数と端数を続け、加わった後に減りが速くなる",
+	function()
+		local before = fight({ S = 30, T = 30, X = 30 }, { { a = "S", b = "T" } }, 5)
+		-- 5 秒までは S と T だけ（X は加わる前なので減らない）
+		expect(before.X).toBe(30)
+		local joined, lost = fight(
+			{ S = 30, T = 30, X = 30 },
+			{ { a = "S", b = "T" } },
+			10,
+			{ [5.5] = { a = "T", b = "X" } }
+		)
+		local alone = fight({ S = 30, T = 30, X = 30 }, { { a = "S", b = "T" } }, 10)
+		-- 加わった後は T の減りが速く、S の減りは遅い（T の押す力が X にも分かれる）
+		expect(joined.T < alone.T).toBe(true)
+		expect(joined.S >= alone.S).toBe(true)
+		expect(joined.X < 30).toBe(true)
+		-- 兵数は始めの兵数 − 受けた損害で、二重に減らない
+		for id, value in joined do
+			expect(value).toBe(30 - lost[id])
+		end
+	end
+)
+
+test(
+	"援軍が途中で撤退しても、残る守備と敵の交戦は続き、撤退した援軍は減らなくなる",
+	function()
+		local leftAt, leftLost = fight({ S = 30, T = 40, X = 30 }, { { a = "S", b = "T" }, { a = "T", b = "X" } }, 6)
+		local after, lost = fight({ S = 30, T = 40, X = 30 }, { { a = "S", b = "T" }, { a = "T", b = "X" } }, 12, nil, {
+			[6.5] = "X",
+		})
+		-- 撤退した X は 6 秒の兵数のまま、S と T は減り続ける
+		expect(after.X).toBe(leftAt.X)
+		expect(lost.X).toBe(leftLost.X)
+		expect(after.S < leftAt.S).toBe(true)
+		expect(after.T < leftAt.T).toBe(true)
+		for id, value in after do
+			expect(value).toBe((if id == "T" then 40 else 30) - lost[id])
+		end
+	end
+)
+
+test(
+	"相手の1つが倒れても、ほかの組は同じ刻みから続ける。どの組にも入らない部隊は兵数も端数も変えない",
+	function()
+		-- S（1、端数 0.95）は最初の刻みで倒れる（T の押す力は兵数の比で S に 1/31 しか向かないが、端数と足して 1 を超える）。
+		-- X と T の組はそのまま続く
+		local sides = {
+			S = sideWith(1, 50, 0.95),
+			T = sideWith(30),
+			X = sideWith(30),
+			Y = sideWith(30, 50, 0.7),
+		}
+		local result = Kosen.senjoStep(sides, { { a = "S", b = "T" }, { a = "T", b = "X" } }, 3, PARAMS)
+		expect(result.S.heisu).toBe(0)
+		expect(result.S.fraction).toBe(0)
+		expect(result.X.loss > 0).toBe(true)
+		expect(result.T.loss > 0).toBe(true)
+		expect(result.Y.heisu).toBe(30)
+		expect(result.Y.loss).toBe(0)
+		expect(result.Y.fraction).toBe(0.7)
+		-- 引数の表は書き換えない
+		expect(sides.T.heisu).toBe(30)
+		expect(sides.S.fraction).toBe(0.95)
 	end
 )
 

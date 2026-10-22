@@ -421,8 +421,9 @@ local function trackKyoten(butai: Butai.Butai)
 	end
 end
 
--- 撤退か突破で行き先へ動く部隊を、交戦か順番待ちから離し、離れた相手とは撤退の続きの間は交戦を始めないままにする。
--- 交戦の相手と、手前で待たせている交戦中の相手が、元の攻め先の範囲の中にいるか進む向きの前にいなければ離れ、その相手と
+-- 撤退か突破で行き先へ動く部隊を、交戦から離し、離れた相手とは撤退の続きの間は交戦を始めないままにする。
+-- 交戦の相手（同時にいくつもあればその全部。#89 の PM判断 2026-10-22 18:41。交戦中の敵の手前で待つ順番待ちは無くなった）が、
+-- 元の攻め先の範囲の中にいるか進む向きの前にいなければ離れ、その相手と
 -- 元の攻め先の中の相手を、前の判断までに離れた相手に足す（Hoshin.ridatsuAite。ButaiService.ridatsu）。前にいる相手
 -- （帰り道を塞ぐ相手）とは戦い、順番を待つ（今の交戦はやめさせない）。どちらでも、離れた相手と交戦を始めない間を
 -- RidatsuTime だけ延ばす（ButaiService.keepRidatsu。判断の間隔ごとに延ばすので、行き先へ動いている間は切れない）。
@@ -440,8 +441,10 @@ local function ridatsuIfNeeded(butai: Butai.Butai, decision: Hoshin.Decision)
 	if semesaki == decision.kyoten then
 		semesaki = nil
 	end
-	local aiteId = ButaiService.aiteOf(butai.id)
-	local junban = ButaiService.isWaiting(butai.id)
+	local aiteSet: { [string]: boolean } = {}
+	for _, aiteId in ButaiService.aiteListOf(butai.id) do
+		aiteSet[aiteId] = true
+	end
 	local kosen: { Hoshin.RidatsuAite } = {}
 	local naka: { string } = {}
 	for _, other in ButaiService.list() do
@@ -449,10 +452,7 @@ local function ridatsuIfNeeded(butai: Butai.Butai, decision: Hoshin.Decision)
 			continue
 		end
 		local inSemesaki = semesaki ~= nil and KyotenService.contains(semesaki, other.position)
-		local blocking = junban
-			and ButaiService.aiteOf(other.id) ~= nil
-			and Butai.distance(other.position, butai.position) <= Config.Kosen.StartDistance
-		if other.id == aiteId or blocking then
+		if aiteSet[other.id] then
 			table.insert(kosen, { id = other.id, position = other.position, inSemesaki = inSemesaki })
 		elseif inSemesaki then
 			table.insert(naka, other.id)
@@ -472,7 +472,7 @@ local function ridatsuIfNeeded(butai: Butai.Butai, decision: Hoshin.Decision)
 end
 
 -- 部隊が撤退か突破で行き先へ動いている間か（攻め先の後方を失って離脱している間。#102）。判断を止めている間、経路なしで待つ間、
--- 突破の拠点の中で攻める間、帰り道の上で交戦か順番待ちをしている間（帰り道を塞ぐ相手や、突破の拠点の守備と戦う。Studio の
+-- 突破の拠点の中で攻める間、帰り道の上で交戦している間（帰り道を塞ぐ相手や、突破の拠点の守備と戦う。Studio の
 -- 確認で、突破の拠点の縁で守備と交戦する間も個体がプレイヤーを狙わなかったため）、戦闘のフェーズの外は false
 function HoshinService.isTettaiIdo(butaiId: string): boolean
 	local decision = decisions[butaiId]
@@ -482,7 +482,6 @@ function HoshinService.isTettaiIdo(butaiId: string): boolean
 		and decision.tettai == true
 		and decision.next ~= nil
 		and ButaiService.aiteOf(butaiId) == nil
-		and not ButaiService.isWaiting(butaiId)
 end
 
 -- 撤退の続きの判断を覚え、撤退の続きでなくなったら、離れた相手と始めた時刻を捨てる
@@ -1097,7 +1096,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"WarpButai",
 		"<部隊 ID> <拠点 ID> [一つ前の拠点 ID]",
-		"部隊を拠点の中心へ移し、その拠点に着いたことにする（交戦と順番待ちをやめさせ、前の判断を消す）。一つ前の拠点を渡すと、"
+		"部隊を拠点の中心へ移し、その拠点に着いたことにする（交戦をやめさせ、前の判断を消す）。一つ前の拠点を渡すと、"
 			.. "攻め先（本陣か通常拠点）の後方として覚える（#102 の撤退の確認用。方針の判断はそのまま続く）",
 		function(butaiId, kyotenId, prev)
 			if type(butaiId) ~= "string" or not ButaiService.get(butaiId) then
