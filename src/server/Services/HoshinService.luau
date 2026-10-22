@@ -61,6 +61,11 @@
 --   帳簿の再編先に渡す（突破の上忍は、帰る道が戻ったら合流先へ帰る）。道筋の次の拠点ずつ、つながりの経由点に沿って歩かせ、
 --   相手の拠点の先へは進まない。理由（Koryaku・Saisetsuzoku・Toppa・Tettai・Kikan・Shubi・KeiroNashi）と目指す拠点の名前を
 --   上忍の Attribute に渡す。戦うのは JoninService（交戦の距離に入った相手と戦い、戦う間は歩かない）
+-- - 増援（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）。率いる部隊を失ったが予備兵か合流中の増援がある
+--   上忍（JoninService.tankiOf が Zoen）は、補充へ帰らずに、配置の部隊（上忍の軍団 ID と同じ部隊 ID）の方針と担当の拠点のまま、
+--   兵数を比べない部隊と同じ判断（Hoshin.decideTanki の mode Zoen）で進軍・交戦を続ける。将のもとへ走る増援の部隊
+--   （ButaiService.zoenOf）は方針で動かさず（目的地と理由は GundanService の ZoenService が決める）、迎え撃つ相手にも数えない。
+--   増援の道筋（将から本陣へ戻る道筋と孤立）は zoenMichiOf で、判断と同じ入力（拠点・つながり・上忍の hashi）から求める
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -126,6 +131,8 @@ local gouryuDecisions: { [string]: Hoshin.JoninDecision } = {}
 local saisetsuzokuDecisions: { [string]: Hoshin.Decision } = {}
 -- 単騎で戦う上忍のキャラクター ID から引く、最後の単騎の判断（#181 の PM判断 2026-10-22 18:42。窓口で見る。次の判断に渡す）
 local tankiDecisions: { [string]: Hoshin.Decision } = {}
+-- 上忍のキャラクター ID から引く、配置で率いた部隊 ID（上忍の軍団 ID と同じ。増援で進軍を続ける上忍の方針と担当の拠点を引く。#181）
+local haichiButaiOf: { [string]: string } = {}
 -- 相手の制圧で切れた後の再接続を使うか（軍団の帳簿の比べる設定。GundanService が帳簿を使うステージの間だけ渡す）
 local saisetsuzokuProvider: (() -> boolean)? = nil
 local enabled = true
@@ -271,11 +278,12 @@ local function tsunagariInputs(): { Hoshin.Tsunagari }
 	return result
 end
 
--- 迎え撃つ候補の部隊（兵数のある部隊。潜んでいる伏兵部隊は見つけられないので入れない）
+-- 迎え撃つ候補の部隊（兵数のある部隊。潜んでいる伏兵部隊は見つけられないので入れない。将へ走る増援の部隊（#181）は交戦しない
+-- ので入れない）
 local function tekiInputs(): { Hoshin.Teki }
 	local result = {}
 	for _, butai in ButaiService.list() do
-		if butai.heisu > 0 and not butai.fukuhei then
+		if butai.heisu > 0 and not butai.fukuhei and not ButaiService.zoenOf(butai.id) then
 			table.insert(result, { id = butai.id, gun = butai.gun, position = butai.position })
 		end
 	end
@@ -638,15 +646,20 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 		if
 			decision.riyu ~= "Chohatsu"
 			and JoninService.isStranded(jonin.id)
-			and (tanki == "Totsugeki" or (tanki == "Toppa" and decision.kind ~= "Kyoten"))
+			and (tanki == "Zoen" or tanki == "Totsugeki" or (tanki == "Toppa" and decision.kind ~= "Kyoten"))
 		then
+			-- 増援で進軍を続ける上忍は、配置で率いた部隊の方針と担当の拠点のまま（#181 の PM判断 2026-10-23 00:38）
+			local butaiId = haichiButaiOf[jonin.id]
+			local entry = if butaiId then entries[butaiId] else nil
 			local handan = Hoshin.decideTanki(
 				input,
 				tanki :: string,
 				tankiDecisions[jonin.id],
 				kyotenList,
 				tsunagariList,
-				tekiList
+				tekiList,
+				nil,
+				if entry then { hoshin = entry.hoshin, tanto = entry.tanto } else nil
 			)
 			tankiDecisions[jonin.id] = handan
 			applyTanki(jonin, handan)
@@ -719,6 +732,10 @@ local function think()
 	local tekiList = tekiInputs()
 	local now = os.clock()
 	for _, butai in ButaiService.list() do
+		if ButaiService.zoenOf(butai.id) then
+			-- 将へ走る増援の部隊（#181）は、ZoenService が目的地と理由を決める
+			continue
+		end
 		trackKyoten(butai)
 		local override = overrides[butai.id]
 		if override and override.gouryu then
@@ -747,6 +764,55 @@ local function think()
 		trackTettai(butai, decision)
 	end
 	thinkJonin(kyotenList, tsunagariList, tekiList)
+end
+
+-- 増援の道筋（#181 の PM判断 2026-10-23 00:38。Hoshin.zoenMichi）。上忍 joninId が部隊 butaiId を率いていれば部隊の位置・最後に
+-- 着いた拠点・向かっている拠点から、率いていなければ上忍の位置から（部隊を失った上忍の判断と同じ入力。岩を越えずに向かえる拠点
+-- hashi も渡す）、相手の拠点を通らずに本陣へ戻る道筋を求める。kyori は増援を出す道のりの目安。孤立（本陣へたどれない）か、
+-- 上忍も部隊もいないか、戦闘のフェーズでなければ nil
+function HoshinService.zoenMichiOf(joninId: string, butaiId: string?, kyori: number): Hoshin.ZoenMichi?
+	if StageService.getPhase() ~= "Battle" then
+		return nil
+	end
+	local butai = if butaiId then ButaiService.get(butaiId) else nil
+	local walker: Hoshin.Butai
+	if butai then
+		local kyoten = butai.kyoten
+		walker = {
+			id = butai.id,
+			gun = butai.gun,
+			position = butai.position,
+			hoshin = "Koryaku",
+			tanto = kyoten or "",
+			kyoten = kyoten,
+			mokutekiKyoten = butai.mokutekiKyoten,
+			atKyoten = kyoten ~= nil and KyotenService.contains(kyoten, butai.position),
+			heisu = nil,
+			prevKyoten = nil,
+			previous = nil,
+		}
+	else
+		local jonin = JoninService.get(joninId)
+		if not jonin then
+			return nil
+		end
+		local input = joninInputOf(jonin)
+		walker = {
+			id = jonin.id,
+			gun = jonin.gun,
+			position = jonin.position,
+			hoshin = "Koryaku",
+			tanto = input.kyoten or "",
+			kyoten = input.kyoten,
+			mokutekiKyoten = input.mokutekiKyoten,
+			atKyoten = input.atKyoten,
+			heisu = nil,
+			prevKyoten = nil,
+			previous = nil,
+			hashi = input.hashi,
+		}
+	end
+	return Hoshin.zoenMichi(walker, kyotenInputs(), tsunagariInputs(), kyori)
 end
 
 -- 経路なしの記録（軍団の帳簿の再編中断と帰還不能の待ち。#181）に使う、合流先の判断の診断（Hoshin.keiroShindan）。
@@ -876,6 +942,7 @@ local function clear()
 	table.clear(gouryuDecisions)
 	table.clear(saisetsuzokuDecisions)
 	table.clear(tankiDecisions)
+	table.clear(haichiButaiOf)
 end
 
 -- 出撃したステージの配置から、方針で動かす部隊と担当の拠点を読む
@@ -887,6 +954,9 @@ local function onStarted(info: StageService.StartInfo)
 	end
 	for _, butai in haichi.butai do
 		entries[butai.id] = { hoshin = butai.hoshin, tanto = butai.kyoten }
+		if butai.jonin then
+			haichiButaiOf[butai.jonin] = butai.id
+		end
 	end
 	for _, kyoten in haichi.kyoten do
 		kyotenNames[kyoten.id] = kyoten.name or kyoten.id

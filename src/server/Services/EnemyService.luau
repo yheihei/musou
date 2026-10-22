@@ -2065,6 +2065,18 @@ function EnemyService.butaiOf(model: Model): string?
 	return if enemy then enemy.butai else nil
 end
 
+-- 出ている部隊の下忍の個体を、部隊 butaiId の個体にする（#181 の PM判断 2026-10-23 00:38。増援の部隊が将の部隊に合流したとき、
+-- 個体を消さずに、そのまま合流した部隊の位置の周りの自分の位置へ歩かせる。GeninKotaiService.transfer が呼ぶ）。
+-- 個体戦の相手は次に考えるときに合流した部隊の交戦で選び直す。部隊の個体でないか、出ていなければ false
+function EnemyService.setButaiOf(model: Model, butaiId: string): boolean
+	local enemy = enemies[model]
+	if not enemy or not enemy.butai then
+		return false
+	end
+	enemy.butai = butaiId
+	return true
+end
+
 -- 交戦中の部隊の敵軍の個体が、近くのプレイヤーを狙うかを切り替える（確認用。止めると、個体戦の攻撃が
 -- プレイヤーに当たらないことを、攻撃トークンの攻撃と分けて確かめられる）
 function EnemyService.setKosenAggro(enabled: boolean)

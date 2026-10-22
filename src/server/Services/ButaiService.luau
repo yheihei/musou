@@ -62,6 +62,10 @@
 --   通れる範囲の中だけを通る道筋に直し（範囲の外の点は中へ寄せ、まっすぐ行けない区間は壁を回り込む）、足す部隊の位置
 --   （add。伏兵部隊も）を範囲の中へ寄せる。部隊のデータが壁を越えて、近くの個体と壁を挟んで食い違わないようにする。
 --   障壁を置いたとき（MichiShohekiService.changed）は、今の道筋を直し直し、範囲の外で止まっている部隊を範囲の中へ向かわせる
+-- - 増援の部隊（AddSpec の zoen。#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」。GundanService の ZoenService が
+--   足す）は、合流するまで将のもとへ走る部隊で、交戦の相手を決める対象にしない（潜んでいる伏兵部隊と同じ。将へ走るのを交戦で止めない。
+--   合流する前に倒されるのは、出ている下忍の個体と、単騎で戦う相手の上忍と、秘計で）。表示名は「{上忍の名前}の増援」。
+--   部隊ごとの速さ（AddSpec の speed）で進め、印は setZoen で外せる（上忍が撃破されて、上忍なしの部隊として残すとき）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -98,6 +102,10 @@ export type AddSpec = {
 	fukuhei: boolean?,
 	-- 拠点 kyoten の守備の部隊か（表示名を「{拠点の名前}の守備」にする。率いる上忍がいれば上忍の名前が先）
 	shubi: boolean?,
+	-- 増援の部隊なら、合流する上忍のキャラクター ID（#181。交戦の相手を決める対象にせず、表示名を「{上忍の名前}の増援」にする）
+	zoen: string?,
+	-- 目的地へ進む速さ（スタッド/秒）。省くと Config.luau の Butai 節の Speed
+	speed: number?,
 }
 
 -- 部隊の交戦の様子（窓口の DumpKosenKotai の確認用。kosenDetail）
@@ -178,6 +186,10 @@ type Ridatsu = {
 	aite: { [string]: boolean },
 }
 local ridatsuOf: { [string]: Ridatsu } = {}
+-- 増援の部隊 ID から引く、合流する上忍のキャラクター ID（AddSpec の zoen。#181）
+local zoenOf: { [string]: string } = {}
+-- 部隊 ID から引く、目的地へ進む速さ（AddSpec の speed。無ければ Butai 節の Speed）
+local speedOf: { [string]: number } = {}
 
 local kosenStartedEvent = Instance.new("BindableEvent")
 -- 交戦を始めたときに、2つの部隊 ID で発火する
@@ -432,8 +444,14 @@ function ButaiService.add(spec: AddSpec): Butai.Butai?
 	local joninName = if spec.jonin then Characters.senjoNameOf(spec.jonin, spec.gun, false) else nil
 	local shubiKyoten = if spec.shubi and spec.kyoten then kyotenNames[spec.kyoten] or spec.kyoten else nil
 	displayNames[butaiId] = ButaiJotai.nameOf(butaiId, joninName, spec.fukuhei == true, shubiKyoten)
+	local zoen = spec.zoen
+	if zoen then
+		displayNames[butaiId] = ButaiJotai.zoenNameOf(Characters.senjoNameOf(zoen, spec.gun, false))
+	end
 	shubiOf[butaiId] = if spec.shubi then true else nil
 	shubiKyotenOf[butaiId] = if spec.shubi then spec.kyoten else nil
+	zoenOf[butaiId] = zoen
+	speedOf[butaiId] = spec.speed
 	table.insert(butaiList, butai)
 	publish(butai)
 	return butai
@@ -496,6 +514,28 @@ function ButaiService.remove(id: string, mode: RemoveMode?): boolean
 	shubiOf[id] = nil
 	shubiKyotenOf[id] = nil
 	ridatsuOf[id] = nil
+	zoenOf[id] = nil
+	speedOf[id] = nil
+	return true
+end
+
+-- 増援の部隊が合流する上忍のキャラクター ID（#181）。増援の部隊でなければ nil
+function ButaiService.zoenOf(id: string): string?
+	return zoenOf[id]
+end
+
+-- 増援の部隊の印を外す（joninId が nil）か付け直す（上忍が撃破されて、合流する前の増援を上忍なしの部隊として残すとき。#181）。
+-- 外すと交戦の相手を決める対象に戻り、速さも Butai 節の Speed に戻す（表示名は変えない）。部隊がいなければ false
+function ButaiService.setZoen(id: string, joninId: string?): boolean
+	local butai = find(id)
+	if not butai then
+		return false
+	end
+	zoenOf[id] = joninId
+	if not joninId then
+		speedOf[id] = nil
+	end
+	publish(butai)
 	return true
 end
 
@@ -870,6 +910,8 @@ local function clear()
 	table.clear(shubiKyotenOf)
 	table.clear(shubiIchi)
 	table.clear(ridatsuOf)
+	table.clear(zoenOf)
+	table.clear(speedOf)
 	folder:ClearAllChildren()
 	local container = markerFolder
 	if container then
@@ -1046,7 +1088,7 @@ end
 -- どちらかが潜んでいるか、もう組か、部隊がいなければ false
 function ButaiService.startKosen(idA: string, idB: string): boolean
 	local a, b = find(idA), find(idB)
-	if not a or not b or a.gun == b.gun or a.fukuhei or b.fukuhei then
+	if not a or not b or a.gun == b.gun or a.fukuhei or b.fukuhei or zoenOf[idA] or zoenOf[idB] then
 		return false
 	end
 	return beginKosen(a, b)
@@ -1068,7 +1110,8 @@ local function matchAll()
 		end
 	end
 	for _, butai in butaiList do
-		if butai.fukuhei then
+		-- 潜んでいる伏兵部隊と、将へ走る増援の部隊（#181）は数えない
+		if butai.fukuhei or zoenOf[butai.id] then
 			continue
 		end
 		table.insert(units, { id = butai.id, gun = butai.gun, position = butai.position })
@@ -1095,7 +1138,8 @@ local function tick(dt: number)
 	removeDefeated()
 	matchAll()
 	for _, butai in butaiList do
-		if not KosenKumi.isKosen(kumiState, butai.id) and Butai.step(butai, Config.Butai.Speed, dt) then
+		local speed = speedOf[butai.id] or Config.Butai.Speed
+		if not KosenKumi.isKosen(kumiState, butai.id) and Butai.step(butai, speed, dt) then
 			publish(butai)
 		end
 	end
@@ -1146,6 +1190,9 @@ local function describe(butai: Butai.Butai): { [string]: any }
 		shihaiArea = if shihaiArea ~= 1 then round(shihaiArea) else nil,
 		fukuhei = butai.fukuhei,
 		doyo = butai.doyo,
+		-- 増援の部隊なら合流する上忍（#181）と、部隊ごとの速さ
+		zoen = zoenOf[butai.id],
+		speed = speedOf[butai.id],
 		-- 待つか動く理由（Attribute の Riyu）と判断が目指す拠点、撤退で交戦から離れている残りの秒数と離れた相手
 		riyu = riyuOfButai(butai),
 		mokuhyo = mokuhyoOf[butai.id],

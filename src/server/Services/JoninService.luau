@@ -67,8 +67,9 @@
 --   部隊を失った上忍としてその拠点にとどまる）、再編で作った部隊を率いさせる（setButai）。首領は戻さない。
 --   再起は撃破に数えない（defeated は体力が 0 になったときだけ出す）
 -- - 単騎（#181 の PM判断 2026-10-22 18:42「兵力が尽きた生存将は戦い続ける」）。部隊を率いない上忍のうち、GundanService が
---   setTanki で渡した上忍（Totsugeki は率いる兵も予備兵も無く到達できる相手へ進んで戦う上忍、Toppa は予備兵はあるが帰る道が無く、
---   帰り道を開くために戦う上忍）は、部隊を進める間隔ごとに、交戦の距離（Kosen 節の StartDistance）に入った一番近い相手の部隊か、
+--   setTanki で渡した上忍（Zoen は率いる部隊を失ったが予備兵か合流中の増援があり、補充へ帰らずに今の方針で進軍・交戦を続け、
+--   増援の合流を受ける上忍（#181 の PM判断 2026-10-23 00:38）、Totsugeki は率いる兵も予備兵も無く到達できる相手へ進んで戦う上忍、
+--   Toppa は旧仕様の、予備兵はあるが帰る道が無く、帰り道を開くために戦う上忍（今は渡されない））は、部隊を進める間隔ごとに、交戦の距離（Kosen 節の StartDistance）に入った一番近い相手の部隊か、
 --   同じく単騎の相手の上忍と、今の体力・攻撃・防御のまま戦う（計算は ReplicatedStorage.Shared.Tanki。上忍同士は Kosen.joninStep）。
 --   部隊の兵は changeHeisu で減らし（拠点の耐久と軍団の帳簿の損耗も今までどおり数える）、上忍の体力は setHealth で減らす
 --   （0 なら倒れて、帳簿が退場か再起待ちを決める。兵も体力も足さない）。上忍の士気は軍全体の士気（ShikiService が
@@ -174,7 +175,7 @@ local iwagoshiOf: { [string]: number } = {}
 local iwagoshiReiOf: { [string]: KabegoshiKiroku } = {}
 -- 出撃した時刻（os.clock。記録の秒に使う）
 local startedAt = os.clock()
--- 単騎で戦う上忍のキャラクター ID から引く、単騎の様子（GundanService が setTanki で渡す。Totsugeki・Toppa）
+-- 単騎で戦う上忍のキャラクター ID から引く、単騎の様子（GundanService が setTanki で渡す。Zoen・Totsugeki・Toppa）
 local tankiOf: { [string]: string } = {}
 -- 単騎で戦っている相手（部隊 ID か、単騎の上忍のキャラクター ID）と、部隊に与える損害の端数（相手が替わったら 0 から）
 type TankiAite = { kind: "Butai" | "Jonin", id: string, fraction: number }
@@ -604,7 +605,7 @@ function JoninService.setKikanRiyu(id: string, riyu: string?, ikisaki: string?)
 	publish(jonin)
 end
 
--- 単騎で戦う上忍の様子 mode（Totsugeki・Toppa。外すなら nil）を書く（GundanService が軍団の帳簿の状態から決める。#181 の
+-- 単騎で戦う上忍の様子 mode（Zoen・Totsugeki・Toppa。外すなら nil）を書く（GundanService が軍団の帳簿の状態から決める。#181 の
 -- PM判断 2026-10-22 18:42）。外したら戦っている相手も外す。いなければ何もしない
 function JoninService.setTanki(id: string, mode: string?)
 	local jonin = find(id)
@@ -618,7 +619,7 @@ function JoninService.setTanki(id: string, mode: string?)
 	publish(jonin)
 end
 
--- 単騎の様子（Totsugeki・Toppa）。渡されていなければ nil
+-- 単騎の様子（Zoen・Totsugeki・Toppa）。渡されていなければ nil
 function JoninService.tankiOf(id: string): string?
 	return tankiOf[id]
 end
@@ -1252,7 +1253,7 @@ local function registerDebugCommands()
 			.. "差し替えた目的地・部隊へ戻る途中か・位置。部隊を失った上忍は、複製した状態 jotai・理由 riyu・合流先 ikisaki と、"
 			.. "最後に着いた拠点 joninKyoten・歩いて向かっている拠点と残りの経由点の数 kikan・とどまる位置 stranded。部隊へ戻る道を"
 			.. "落石の岩に切られた上忍（#129）は、とどまる位置 kirihanashi・歩いている拠点 kikan・着いた拠点 joninKyoten。単騎で戦う"
-			.. "上忍（#181）は、様子 tanki（Totsugeki 突撃・Toppa 突破）と戦っている相手 tankiAite）を JSON で返す",
+			.. "上忍（#181）は、様子 tanki（Zoen 増援・Totsugeki 突撃・Toppa 突破）と戦っている相手 tankiAite）を JSON で返す",
 		function()
 			local result = {}
 			for _, jonin in joninList do

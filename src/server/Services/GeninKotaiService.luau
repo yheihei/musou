@@ -73,7 +73,13 @@
 --   出す数と出し入れの決まりは変えない
 -- - 体の色は、出撃したステージの軍のクランの色（味方軍はストーリーのクラン、敵軍は敵軍のクラン。Stages.clanOf）
 -- - 味方軍の個体はプレイヤーを狙わず、いつも部隊の位置の周りの自分の位置へ戻る（部隊について歩く。EnemyService）
--- - 個体を出すたびに、モデル・部隊 ID・軍・出した位置の種類（Near・Wide・Karamachi）を kotaiSpawned で知らせる
+-- - 増援の部隊（ButaiService.zoenOf。#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）の個体は、部隊の周りと
+--   輪に視界の外の位置が無ければ、空待ちと同じく視界の中でも出撃メンバー全員から KaramachiMinDistance より離れた位置に、煙玉の
+--   見た目を添えて出す（出した位置の種類は Zoen。視界の外を待つだけで、走って合流する姿を出さずに終えない）。数と枠の決まり
+--   （MaxKotai・MikataRate）はほかの部隊と同じで、増援の部隊も枠に数える
+-- - 増援の部隊が将の部隊に合流したら（transfer）、出ている個体を消さずに、合流した部隊の個体にする（EnemyService.setButaiOf。
+--   個体はそのまま合流した部隊の位置の周りの自分の位置へ歩く）。合流した部隊の兵数は合流した兵の分だけ先に増えている
+-- - 個体を出すたびに、モデル・部隊 ID・軍・出した位置の種類（Near・Wide・Karamachi・Zoen）を kotaiSpawned で知らせる
 --   （HojuTempoService の補充のテンポの記録が、補充から接敵までと出し方ごとの数を数える。#134）
 -- - 戦闘のフェーズが終わったら、個体の表を空にする（体は EnemyService が片付ける）
 --
@@ -175,8 +181,8 @@ local stoppedGroups: { { string } } = {}
 local kosenRecords: { [string]: KosenRecord } = {}
 
 -- 出す位置の種類。Near は部隊の位置の周り（Spread の円）、Wide は Spread〜WideSpread の輪の視界の外、
--- Karamachi は空待ちが続いた拠点で視界の中に出した位置（#76）
-type SpotKind = "Near" | "Wide" | "Karamachi"
+-- Karamachi は空待ちが続いた拠点で視界の中に出した位置（#76）、Zoen は増援の部隊の個体を視界の中に出した位置（#181）
+type SpotKind = "Near" | "Wide" | "Karamachi" | "Zoen"
 
 -- 空待ちの対策（輪の視界の外と、空待ちが続いたときの視界の中の煙玉。#76）を使うか。窓口の SetKaramachi で切り替える
 local karamachiEnabled = true
@@ -200,7 +206,7 @@ local karamachiSakanobori: { [string]: number } = {}
 -- 守備が 0 になって補充した拠点の範囲の中に出撃メンバーがいたので、間隔の残りを待たずに次の判断をするか（#134）
 local hayameru = false
 -- この戦闘で出した個体の数を、出した位置の種類ごとに数える（窓口の確認用）
-local spawnedBy: { [SpotKind]: number } = { Near = 0, Wide = 0, Karamachi = 0 }
+local spawnedBy: { [SpotKind]: number } = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0 }
 
 -- 窓口の SetMaxKotai で替えたサーバー全体の上限（#76 の比べる設定）。nil なら Config.luau の MaxKotai
 local maxKotaiOverride: number? = nil
@@ -300,6 +306,36 @@ end
 -- 部隊の、今出している個体の数（秘計が部隊の兵数を割合で減らすとき、個体として出ていない分だけに掛けるのに使う。両軍）
 function GeninKotaiService.countOf(butaiId: string): number
 	return prune(butaiId)
+end
+
+-- 部隊 fromId の出ている個体を、同じ軍の部隊 toId の個体にする（#181 の PM判断 2026-10-23 00:38。増援の部隊が将の部隊に合流した
+-- とき、個体を消さずにそのまま合流した部隊について歩かせる）。呼ぶ側は toId の兵数を先に合流した兵の分だけ増やしておく
+-- （個体の数は兵数を超えない）。移した個体の数を返す。fromId に個体が無いか、toId の個体が別の軍なら 0
+function GeninKotaiService.transfer(fromId: string, toId: string): number
+	if prune(fromId) == 0 or fromId == toId then
+		return 0
+	end
+	local gun = kotaiGun[fromId]
+	if prune(toId) > 0 and kotaiGun[toId] ~= gun then
+		return 0
+	end
+	local list = kotai[fromId] :: { Model }
+	local target = kotai[toId] or {}
+	local moved = 0
+	for _, model in list do
+		if EnemyService.setButaiOf(model, toId) then
+			table.insert(target, model)
+			moved += 1
+		end
+	end
+	kotai[fromId] = nil
+	kotaiGun[fromId] = nil
+	if #target > 0 then
+		kotai[toId] = target
+		kotaiGun[toId] = gun
+	end
+	log(`増援の部隊 {fromId} の個体 {moved} 体を、合流した部隊 {toId} の個体にした`)
+	return moved
 end
 
 -- 今のサーバー全体の上限（窓口の SetMaxKotai で替えた値か、Config.luau の MaxKotai）
@@ -452,15 +488,15 @@ local function awayFromAll(position: Vector3, watchers: { KotaiHaibun.Member }):
 end
 
 -- 部隊の位置 center の周りから、個体を出す位置を1か所探す。部隊の周り（Spread の円）、次に Spread〜WideSpread の輪
--- （空待ちの対策を使うときだけ）から、出し入れしてよい位置（popSafe）を選ぶ。karamachi なら、どちらも視界の中のとき、
--- WideSpread の円の中の数か所から、戦場を見ているメンバー全員から KaramachiMinDistance より離れた位置のうち、
+-- （空待ちの対策を使うときだけ）から、出し入れしてよい位置（popSafe）を選ぶ。karamachi（空待ちの Karamachi か増援の Zoen）なら、
+-- どちらも視界の中のとき、WideSpread の円の中の数か所から、戦場を見ているメンバー全員から KaramachiMinDistance より離れた位置のうち、
 -- メンバーに一番近い位置を選ぶ（視界の中に出す。目の前は避け、早く攻めて来られる位置にする）。
 -- 見つからなければ nil。視界にかかって見送った位置の数を添える
 local function findSpot(
 	center: { x: number, z: number },
 	watchers: { KotaiHaibun.Member },
 	bounds: BasePart,
-	karamachi: boolean
+	karamachi: SpotKind?
 ): (Vector3?, SpotKind?, number)
 	local seen = 0
 	local near = pickSpot(center, bounds, 0, Config.GeninKotai.Spread)
@@ -493,7 +529,7 @@ local function findSpot(
 			end
 		end
 		if best then
-			return best, "Karamachi", seen
+			return best, karamachi, seen
 		end
 	end
 	return nil, nil, seen
@@ -507,15 +543,15 @@ local function canMaterialize(
 	bounds: BasePart
 ): boolean
 	for _ = 1, SPAWNABLE_TRIES do
-		if findSpot(center, watchers, bounds, false) then
+		if findSpot(center, watchers, bounds, nil) then
 			return true
 		end
 	end
 	return false
 end
 
--- 軍 gun の部隊の位置の周りに個体を count 体まで出す。karamachi なら、空待ちが続いた拠点の部隊として視界の中にも出す
--- （煙玉の見た目を添える）。出した数と、視界にかかって見送った位置の数と、出した位置の種類ごとの数を返す
+-- 軍 gun の部隊の位置の周りに個体を count 体まで出す。karamachi（空待ちが続いた拠点の部隊の Karamachi か、増援の部隊の Zoen）
+-- なら、視界の中にも出す（煙玉の見た目を添える）。出した数と、視界にかかって見送った位置の数と、出した位置の種類ごとの数を返す
 local function materialize(
 	butaiId: string,
 	gun: Gun.Gun,
@@ -524,7 +560,7 @@ local function materialize(
 	watchers: { KotaiHaibun.Member },
 	bounds: BasePart,
 	color: Color3?,
-	karamachi: boolean
+	karamachi: SpotKind?
 ): (number, number, { [SpotKind]: number })
 	local spawned, seen = 0, 0
 	local kinds: { [SpotKind]: number } = {}
@@ -547,7 +583,7 @@ local function materialize(
 				spawned += 1
 				kinds[kind] = (kinds[kind] or 0) + 1
 				spawnedBy[kind] += 1
-				if kind == "Karamachi" then
+				if kind == "Karamachi" or kind == "Zoen" then
 					Vfx.smoke(spot)
 				end
 				kotaiSpawnedEvent:Fire(model, butaiId, gun, kind)
@@ -1074,8 +1110,13 @@ local function tick()
 		budget,
 		function(id: string, want: number): number
 			local gun = gunOf[id]
+			-- 空待ちが続いた拠点の部隊と、将へ走る増援の部隊（#181）は、視界の外が無ければ視界の中にも煙玉で出す
+			local karamachi: SpotKind? = if karamachiButai[id] == true
+				then "Karamachi"
+				elseif ButaiService.zoenOf(id) ~= nil then "Zoen"
+				else nil
 			local spawned, seen, kinds =
-				materialize(id, gun, positions[id], want, watchers, bounds, kotaiColor(gun), karamachiButai[id] == true)
+				materialize(id, gun, positions[id], want, watchers, bounds, kotaiColor(gun), karamachi)
 			if spawned > 0 then
 				local parts = {}
 				if (kinds.Wide or 0) > 0 then
@@ -1083,6 +1124,9 @@ local function tick()
 				end
 				if (kinds.Karamachi or 0) > 0 then
 					table.insert(parts, `空待ちで視界の中に煙玉で {kinds.Karamachi} 体`)
+				end
+				if (kinds.Zoen or 0) > 0 then
+					table.insert(parts, `増援で視界の中に煙玉で {kinds.Zoen} 体`)
 				end
 				local detail = if #parts > 0 then `。うち{table.concat(parts, "、")}` else ""
 				log(`部隊 {id} から個体を {spawned} 体出した（出している数 {prune(id)}{detail}）`)
@@ -1330,7 +1374,7 @@ local function registerDebugCommands()
 			.. "まとまりの取り分のうち味方軍に回す割合（mikataRate）・軍ごとの個体の数（totals）・空待ちの対策を使うか"
 			.. "（karamachiEnabled）・拠点ごとの今の空待ちの秒数（karamachiNow）・この戦闘で一番長かった空待ちの秒数"
 			.. "（karamachiLongest。今の空待ちを含む）・この戦闘で出した個体の数の位置の種類ごとの内訳（spawnedBy。Near は部隊の周り、"
-			.. "Wide は輪の視界の外、Karamachi は空待ちの視界の中）を JSON で返す",
+			.. "Wide は輪の視界の外、Karamachi は空待ちの視界の中、Zoen は増援の部隊の視界の中（#181））を JSON で返す",
 		function()
 			local last = lastPlan
 			local list = {}
@@ -1630,7 +1674,7 @@ function GeninKotaiService.start()
 			forgetRequests("戦闘のフェーズが終わった")
 			forgetKaramachi()
 			table.clear(karamachiLongest)
-			spawnedBy = { Near = 0, Wide = 0, Karamachi = 0 }
+			spawnedBy = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0 }
 			lastPlan = nil
 		end
 	end)
