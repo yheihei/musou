@@ -5,6 +5,8 @@
 -- キーとゲームパッド（ContextActionService）と、タッチの操作ボタン（TouchControlsController）の両方から呼ぶ。
 --
 -- - 通常攻撃は押しっぱなしで連打扱いにする。実際の攻撃間隔はサーバーが決める
+-- - 通常攻撃とチャージ攻撃には、送ったときの移動の入力の水平の方向（Humanoid.MoveDirection）を添える。大きさが
+--   KogekiHosei.INPUT_MIN に届かなければ添えない。サーバーが段の始めの向きに使う（#99 の PM判断 2026-10-23）
 -- - 通常攻撃とガードは、押している入力の元（キーとタッチのボタン）ごとに覚え、全部を離すまで続ける
 -- - 右クリックは、ドラッグせずに離したときだけ送る（右ドラッグはカメラの回転に使う）
 -- - ガードは押したときと離したときに送り、ガード中に方向を入れ始めたら緊急回避を送る。方向は Humanoid.MoveDirection から
@@ -26,6 +28,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Actions = require(ReplicatedStorage.Shared.Actions)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
+local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 
 local InputController = {}
@@ -77,6 +80,18 @@ local function send(action: Actions.Action, argument: any?)
 	end
 end
 
+-- 通常攻撃とチャージ攻撃に添える、今の移動の入力の水平の方向。入れていなければ nil
+local function kogekiDirection(): Vector3?
+	local character = Players.LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return nil
+	end
+	local move = humanoid.MoveDirection
+	local flat = Vector3.new(move.X, 0, move.Z)
+	return if flat.Magnitude >= KogekiHosei.INPUT_MIN then flat else nil
+end
+
 local function isHeld(holders: { [Source]: boolean }): boolean
 	return next(holders) ~= nil
 end
@@ -92,7 +107,7 @@ function InputController.pressAttack(source: Source)
 	local loop = attackLoop
 	task.spawn(function()
 		while loop == attackLoop and isHeld(attackHolders) do
-			send(Actions.Attack)
+			send(Actions.Attack, kogekiDirection())
 			task.wait(HOLD_REPEAT_INTERVAL)
 		end
 	end)
@@ -129,7 +144,7 @@ function InputController.setSoshinListener(listener: ((action: Actions.Action) -
 end
 
 function InputController.chargeKogeki()
-	send(Actions.ChargeKogeki)
+	send(Actions.ChargeKogeki, kogekiDirection())
 end
 
 function InputController.ougi()

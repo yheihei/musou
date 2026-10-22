@@ -84,3 +84,20 @@ test("定義にない行動は引数によらず拒否する", function()
 	expect(Actions.validate("Jump", true)).toBe(false)
 	expect(Actions.validate(nil, nil)).toBe(false)
 end)
+
+test(
+	"攻撃とチャージ攻撃に添えた方向は、上下を捨てて長さ1にし、省いたか不正なら読まない（行動は受け付ける）",
+	function()
+		local direction = Actions.kogekiDirection(vector.create(3, 7, 4)) :: vector
+		expect(direction.x).toBeNear(0.6)
+		expect(direction.y).toBe(0)
+		expect(direction.z).toBeNear(0.8)
+		expect(Actions.kogekiDirection(nil)).toBe(nil)
+		expect(Actions.kogekiDirection("right")).toBe(nil)
+		expect(Actions.kogekiDirection(vector.create(0, 1, 0))).toBe(nil)
+		expect(Actions.kogekiDirection(vector.create(0 / 0, 0, 1))).toBe(nil)
+		expect(Actions.validate("Attack", vector.create(1, 0, 0))).toBe(true)
+		expect(Actions.validate("Attack", vector.create(0 / 0, 0, 1))).toBe(true)
+		expect(Actions.validate("ChargeKogeki", vector.create(0, 0, -1))).toBe(true)
+	end
+)

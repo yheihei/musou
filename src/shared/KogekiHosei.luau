@@ -6,7 +6,9 @@
 -- 向き（yaw）は度で、Roblox の CFrame.Angles(0, yaw, 0) と同じ（0 は -Z を向き、正は上から見て左回り。(-180, 180] に収める）。
 -- 方向の入力は水平の (x, z)（Humanoid.MoveDirection）で、大きさが INPUT_MIN に届かなければ入れていないとみなす。
 --
--- - 段の始め（start）: 方向を入れていれば、その向きを段の始めの向きにする（次の段の始めで向きを選び直せる）
+-- - 段の始め（start）: 方向を入れていれば、その向きを段の始めの向きにする（次の段の始めで向きを選び直せる）。
+--   段の始めの方向は、攻撃の入力（Remotes.Action）に添えた方向で、サーバーが決めて前進の拘束に書く
+-- - 当たりの向き（hitYaw）: サーバーに届いた向きを、段の始めの向きから TurnBefore + TurnAfter 度の中だけ使う
 -- - 発生の前（Startup の間）: 段の始めの向きから TurnBefore 度までの範囲で、入力の方向へ TurnSpeed 度/秒で回す
 -- - 振り始めてから（Active の間）: 振り始めたときの向きから TurnAfter 度までの範囲で、同じく回す
 -- - 持続が終わった後（硬直の間）は回さず、横にも動かさない
@@ -51,6 +53,9 @@ KogekiHosei.INPUT_MIN = 0.5
 KogekiHosei.INPUT_ATTRIBUTE = "KogekiHoseiInput"
 -- Player の Attribute。true なら、INPUT_ATTRIBUTE の向きを段の始めの選び直しには使わず、段の途中の補正にだけ使う（確認用）
 KogekiHosei.INPUT_TOCHU_ATTRIBUTE = "KogekiHoseiInputTochu"
+
+-- サーバーに届いた向きが、段の始めの向きから補正の範囲の中かを見るときに足す、複製の丸めの誤差（度）
+local FUKUSEI_GOSA = 0.5
 -- LocalPlayer の Attribute。段ごとの補正の記録（新しい順。クライアントの PushController が書く）
 KogekiHosei.LOG_ATTRIBUTE = "KogekiHoseiLog"
 
@@ -94,6 +99,22 @@ local function inputOf(input: Input?): Input?
 		return nil
 	end
 	return input
+end
+
+-- 方向の入力の向き（度）。入れていなければ nil
+function KogekiHosei.inputYawOf(input: Input?): number?
+	local given = inputOf(input)
+	return if given then KogekiHosei.yawOf(given.x, given.z) else nil
+end
+
+-- 当たりに使う向き（度。#99）。サーバーは段の始めの向き base を攻撃の入力に添えた方向から決め、クライアントの補正は
+-- 遅れて届く。届いた今の向き current が base から range 度（TurnBefore + TurnAfter）の中なら current を、外なら
+-- 段の始めの向き直しがまだ届いていないとみなして base を使う。base が無い（方向を入れずに出した）段は current のまま
+function KogekiHosei.hitYaw(base: number?, current: number, range: number): number
+	if base == nil or math.abs(KogekiHosei.angleDiff(current, base)) <= range + FUKUSEI_GOSA then
+		return current
+	end
+	return base
 end
 
 -- 段の補正の値。段の Steer があればそれ、無ければ武器種の Steer。その場で止まる段（InPlace）は横の調整をしない

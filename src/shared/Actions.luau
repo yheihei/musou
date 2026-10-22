@@ -4,7 +4,8 @@
 --
 -- | 行動 | 引数 |
 -- |---|---|
--- | Attack・ChargeKogeki・Ougi | なし |
+-- | Attack・ChargeKogeki | 省いてよい。送ったときの移動の入力の水平の方向（vector）。段の始めの向きに使う（#99）。不正な値は読まない |
+-- | Ougi | なし |
 -- | Guard | 押したら true、離したら false |
 -- | KinkyuKaihi | 水平の方向（vector、長さ0は不可、上下の成分は読まない） |
 -- | Hikei | 秘計の枚の番号（正の整数。持ち込みの範囲かは秘計の処理で判定する） |
@@ -53,7 +54,17 @@ function Actions.isSlot(value: unknown): boolean
 	return type(value) == "number" and isFinite(value) and value >= 1 and value == math.floor(value)
 end
 
--- 行動と引数の組を受け付けるか。引数の無い行動は、余分な引数が来ても受け付ける（読まないだけ）
+-- 攻撃とチャージ攻撃に添えた方向。方向として受け付ける値なら上下の成分を捨てて長さ1にし、省いたか不正なら nil（今の向きのまま）
+function Actions.kogekiDirection(value: unknown): vector?
+	if not Actions.isDirection(value) then
+		return nil
+	end
+	local direction = value :: vector
+	return vector.normalize(vector.create(direction.x, 0, direction.z))
+end
+
+-- 行動と引数の組を受け付けるか。引数の無い行動は、余分な引数が来ても受け付ける（読まないだけ）。
+-- 攻撃とチャージ攻撃の方向は省けて、不正でも行動は受け付ける（方向を読まないだけ。kogekiDirection）
 function Actions.validate(action: unknown, argument: unknown): boolean
 	if action == Actions.Attack or action == Actions.ChargeKogeki or action == Actions.Ougi then
 		return true

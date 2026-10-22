@@ -18,9 +18,11 @@ local Debris = game:GetService("Debris")
 local Push = {}
 
 -- 地上の攻撃の段の向きの補正と横の調整（steer）。turnBefore・turnAfter・turnSpeed・side は Config.luau の SteerDef と同じ。
--- startup は発生（秒）、label は記録に書く技の名前（Attack 3・ChargeKogeki 4 など）
+-- startup は発生（秒）、label は記録に書く技の名前（Attack 3・ChargeKogeki 4 など）。base は段の始めの向き（yaw、度）で、
+-- 攻撃の入力に方向を添えたときだけある（クライアントはその向きへ向き直る。無ければ今の向きのまま）
 export type Steer = {
 	startup: number,
+	base: number?,
 	turnBefore: number,
 	turnAfter: number,
 	turnSpeed: number,
@@ -108,6 +110,7 @@ function Push.steer(root: BasePart, direction: Vector3, distance: number, durati
 		TurnSpeed = steer.turnSpeed,
 		Side = steer.side,
 		Label = steer.label,
+		Base = steer.base,
 	})
 end
 

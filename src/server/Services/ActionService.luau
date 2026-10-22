@@ -11,6 +11,8 @@
 --   ジャンプ攻撃の最中はジャンプだけを止める。地上の攻撃の最中は、段の前進と、クライアントの入力の方向への小さな向きの補正と
 --   横の調整（CombatService が置く Push.steer の拘束。#99 の PM判断 2026-10-23）だけで動き、自由に走らない
 -- - 空中の通常攻撃はジャンプ攻撃（JumpAttack）にし、空中のチャージ攻撃は捨てる
+-- - 通常攻撃とチャージ攻撃の入力に添えた移動の方向は、最後に受け取ったものを kogekiDirectionOf で返す（#99。CombatService が
+--   段の始めの向きに使う）。方向を入れずに押したか不正なら nil
 -- - ガードは押している間続き、離すと終わる。攻撃の最中に押したガードはキャンセル受付から始まる。
 --   ほかの行動が終わったときにまだ押していれば、ガードに戻る
 -- - 緊急回避はガードの最中だけ出せ、入れた方向へサーバーの拘束で動かす。続けて出すほど後隙が伸びる
@@ -86,6 +88,8 @@ local machines: { [Player]: ActionState.State } = {}
 local guardHeld: { [Player]: boolean } = {}
 -- 緊急回避で動く水平の向きと、続けて出した回数
 local kaihiDirections: { [Player]: Vector3 } = {}
+-- 最後に受け取った攻撃・チャージ攻撃の入力に添えた方向（#99。段の始めの向きに使う）。方向を入れずに押したら nil
+local kogekiDirections: { [Player]: Vector3 } = {}
 local kaihiChains: { [Player]: KinkyuKaihi.Chain } = {}
 -- 秘計の枚の番号を受け取る関数（HikeiService が onHikei で登録する）
 local hikeiHandler: ((Player, number) -> ())? = nil
@@ -199,6 +203,11 @@ function ActionService.current(player: Player): (string?, number)
 		return nil, 0
 	end
 	return machine.action, machine.startedAt
+end
+
+-- 最後に受け取った攻撃・チャージ攻撃の入力に添えた水平の方向（長さ1）。方向を入れずに押したら nil（#99）
+function ActionService.kogekiDirectionOf(player: Player): Vector3?
+	return kogekiDirections[player]
 end
 
 -- 被弾の反応（のけぞり・ダウン・起き上がり・ガードで受けた硬直）の行動か
@@ -431,6 +440,9 @@ local function onAction(player: Player, action: unknown, argument: unknown): boo
 		guardHeld[player] = true
 	elseif action == Actions.KinkyuKaihi then
 		kaihiDirections[player] = Actions.horizontal(argument :: any)
+	elseif action == Actions.Attack or action == Actions.ChargeKogeki then
+		-- 先行入力の行動は、始まったときに最後に受け取った方向を使う
+		kogekiDirections[player] = Actions.kogekiDirection(argument) :: any
 	end
 	local input = action :: string
 	if ActionService.isAirborne(player) then
@@ -451,6 +463,7 @@ local function track(player: Player)
 		machines[player] = ActionState.new()
 		guardHeld[player] = false
 		kaihiChains[player] = nil
+		kogekiDirections[player] = nil
 	end)
 end
 
@@ -458,13 +471,21 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"Action",
 		"<プレイヤー名> <行動> [引数]",
-		"Remotes.Action と同じ処理に行動を渡す（Guard は true か false、KinkyuKaihi は x と z、Hikei は枚の番号）",
+		"Remotes.Action と同じ処理に行動を渡す（Guard は true か false、KinkyuKaihi は x と z、Hikei は枚の番号。"
+			.. "Attack と ChargeKogeki は x と z で、入力に添える移動の方向を渡せる（省くと方向なし））",
 		function(name, action, first, second)
 			local player = DebugCommand.findPlayer(name)
 			local argument: any = first
 			if action == Actions.Guard and type(first) == "string" then
 				argument = first == "true"
-			elseif action == Actions.KinkyuKaihi and typeof(first) ~= "Vector3" then
+			elseif
+				typeof(first) ~= "Vector3"
+				and (
+					action == Actions.KinkyuKaihi
+					or ((action == Actions.Attack or action == Actions.ChargeKogeki) and first ~= nil)
+				)
+			then
+				-- 緊急回避の方向と、攻撃とチャージ攻撃に添える方向（省ける）
 				argument = Vector3.new(DebugCommand.toNumber(first, "x"), 0, DebugCommand.toNumber(second, "z"))
 			elseif action == Actions.Hikei and type(first) == "string" then
 				argument = tonumber(first)
@@ -733,6 +754,7 @@ function ActionService.start()
 		guardHeld[player] = nil
 		kaihiDirections[player] = nil
 		kaihiChains[player] = nil
+		kogekiDirections[player] = nil
 		received[player] = nil
 	end)
 

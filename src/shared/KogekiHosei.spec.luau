@@ -316,3 +316,25 @@ test("向きの補正の値は、回せる角度が 0〜90 度、回す速さが
 	end
 	expect(wrong).toEqual({})
 end)
+
+test("方向の入力の向きは、入れていなければ nil", function()
+	expect(KogekiHosei.inputYawOf(toward(-90)) :: number).toBeNear(-90)
+	expect(KogekiHosei.inputYawOf({ x = 0.2, z = 0.1 })).toBe(nil)
+	expect(KogekiHosei.inputYawOf(nil)).toBe(nil)
+end)
+
+test(
+	"当たりの向きは、届いた向きが段の始めの向きから TurnBefore + TurnAfter 度の中ならそれ、外なら段の始めの向き",
+	function()
+		local range = STEER.TurnBefore + STEER.TurnAfter
+		-- 補正が届いている（右へ 30 度まで）
+		expect(KogekiHosei.hitYaw(-90, -120, range)).toBeNear(-120)
+		expect(KogekiHosei.hitYaw(-90, -65, range)).toBeNear(-65)
+		-- 段の始めの向き直し（-Z から真右）がまだ届いていない
+		expect(KogekiHosei.hitYaw(-90, 0, range)).toBeNear(-90)
+		-- 角度の差は一周をまたいでも測る
+		expect(KogekiHosei.hitYaw(170, -170, range)).toBeNear(-170)
+		-- 方向を入れずに出した段は、届いた向きのまま
+		expect(KogekiHosei.hitYaw(nil, 135, range)).toBeNear(135)
+	end
+)

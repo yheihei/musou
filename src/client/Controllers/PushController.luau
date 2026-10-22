@@ -5,14 +5,15 @@
 --
 -- 地上の攻撃の段の拘束（Push.steer。Attribute の Startup がある）は、外すまでの間、入力の方向への向きの補正と横の調整をする
 -- （#99 の PM判断 2026-10-23。計算は ReplicatedStorage.Shared.KogekiHosei、値は Config.luau の Bukishu 節の Steer）。
--- - 届いたときに方向を入れていれば、その向きへ向き直す（次の段の始めで向きを選び直せる）
+-- - 段の始めの向き（Attribute の Base。攻撃の入力に添えた方向からサーバーが決める）があれば、その向きへ向き直る
+--   （次の段の始めで向きを選び直せる）。無ければ今の向きのまま
 -- - 発生の前は段の始めの向きから TurnBefore 度まで、振り始めてからはそのときの向きからさらに TurnAfter 度まで、
 --   TurnSpeed 度/秒で入力の方向へ回す。HumanoidRootPart の回転だけを書き、位置は書かない
 -- - 拘束の速さ（前進）の向きを今の向きに合わせ、横の入力で、1段の合計 Side スタッドまで横の速さを足す。
 --   動かすのは拘束（物理）なので、壁・道の障壁・落石の岩は当たりで止まり、すり抜けない
 -- - 物理を進めた時間で Duration 秒たったら外す（前進の量をそろえる）
--- - 方向の入力は Humanoid.MoveDirection。Player の Attribute の KogekiHoseiInput（窓口の SetKogekiHoseiInput）があればそれを使う
---   （KogekiHoseiInputTochu が true なら段の途中だけ。段の始めの選び直しは実際の入力のまま）
+-- - 段の途中の方向の入力は Humanoid.MoveDirection。Player の Attribute の KogekiHoseiInput（窓口の SetKogekiHoseiInput）が
+--   あればそれを使う（段の始めの向きに使うかはサーバーが決めて Base に書く）
 -- - 段ごとの結果を新しい順に LocalPlayer の Attribute の KogekiHoseiLog に書く（確認用。README「設計メモ」）
 
 local Players = game:GetService("Players")
@@ -39,13 +40,10 @@ local function numberAttribute(instance: Instance, name: string): number
 	return if type(value) == "number" then value else 0
 end
 
--- 方向の入力（水平の x と z）。窓口で入力を決めていればそれを使う（途中だけの指定なら、段の始め hajime には使わない）
-local function inputOf(humanoid: Humanoid?, hajime: boolean): KogekiHosei.Input?
-	local player = Players.LocalPlayer
-	local test = player:GetAttribute(KogekiHosei.INPUT_ATTRIBUTE)
-	if
-		typeof(test) == "Vector3" and not (hajime and player:GetAttribute(KogekiHosei.INPUT_TOCHU_ATTRIBUTE) == true)
-	then
+-- 段の途中の方向の入力（水平の x と z）。窓口で入力を決めていればそれを使う
+local function inputOf(humanoid: Humanoid?): KogekiHosei.Input?
+	local test = Players.LocalPlayer:GetAttribute(KogekiHosei.INPUT_ATTRIBUTE)
+	if typeof(test) == "Vector3" then
 		return { x = test.X, z = test.Z }
 	end
 	if not humanoid then
@@ -142,7 +140,14 @@ local function steer(character: Model, root: BasePart, attachment: Instance)
 
 	steering = attachment
 	local origin = root.Position
-	local state = KogekiHosei.start(yawOfRoot(root), inputOf(humanoid, true), startup, duration - startup)
+	-- 段の始めの向きはサーバーが決めた Base（当たりと同じ向き）。無ければ今の向きのまま
+	local base = attachment:GetAttribute("Base")
+	local startInput: KogekiHosei.Input? = nil
+	if type(base) == "number" then
+		local x, z = KogekiHosei.lookOf(base)
+		startInput = { x = x, z = z }
+	end
+	local state = KogekiHosei.start(yawOfRoot(root), startInput, startup, duration - startup)
 	local faced = yawOfRoot(root)
 	-- share は前進の速さに掛ける割合（持続の終わりをまたぐフレームで縮める）
 	local function apply(side: number, share: number)
@@ -170,7 +175,7 @@ local function steer(character: Model, root: BasePart, attachment: Instance)
 			return
 		end
 		local side, share
-		state, side, share = KogekiHosei.update(state, params, dt, inputOf(humanoid, false))
+		state, side, share = KogekiHosei.update(state, params, dt, inputOf(humanoid))
 		apply(side, share)
 	end)
 end

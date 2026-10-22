@@ -11,6 +11,10 @@
 --   PM判断 2026-10-23）。その間はクライアントが入力の方向へ小さく向きを補正し、前進をその向きへ進め、横に少し動かす。
 --   値は武器種の Steer（段の Steer があればそれ）で、その場で止まる段（InPlace）は横に動かさない（KogekiHosei.steerOf）。
 --   最中は歩きと向きの変更を止めるので（ActionService）、前進と補正のほかでは動かない
+-- - 段の始めの向きは、攻撃の入力に添えた方向（ActionService.kogekiDirectionOf）からサーバーが決め、前進の拘束の向きと
+--   Attribute の Base に書く（クライアントはその向きへ向き直る）。方向を入れずに出した段は今の向きのまま。
+--   クライアントの補正は遅れて届くので、地上の攻撃の段の当たりの向きは、届いた向きが段の始めの向きから
+--   TurnBefore + TurnAfter 度の中ならそれを、外なら段の始めの向きを使う（KogekiHosei.hitYaw。開発の判断 2026-10-23）
 -- - 攻撃を当てる相手は、敵軍の下忍の個体と窓口で出した敵（EnemyService）と、敵軍の上忍・首領の個体（JoninKotaiService）。
 --   味方軍の下忍・上忍・首領の個体とほかのプレイヤーには当てない（どちらも getTargets に敵軍を渡して引く）
 -- - 与ダメージは Stats.damage（技の倍率 × 攻撃）。下忍の個体はまだ防御を持たない。
@@ -202,7 +206,8 @@ end
 -- 技の判定を1つ出し、形に入った敵に当てる。飛び道具のように時間差のある当たりは、その秒数だけ遅らせる
 -- （届くまでに下忍の個体の体が使い回されたら当てない）。
 -- once を渡すと、そこに入っている敵には当てず、当てた敵を入れる（同じ時刻の判定を1体に1回だけ当てる技）。
--- waza は技、hajime は行動を始めた時刻で、負荷の記録の間は判定の当てた数と倒した下忍の数を知らせる
+-- waza は技、hajime は行動を始めた時刻で、負荷の記録の間は判定の当てた数と倒した下忍の数を知らせる。
+-- look を渡すと、root の向きの代わりにその水平の向きへ出す（地上の攻撃の段。hitLookOf）
 local function doHit(
 	player: Player,
 	root: BasePart,
@@ -210,10 +215,15 @@ local function doHit(
 	style: Style,
 	once: { [Model]: boolean }?,
 	waza: string,
-	hajime: number
+	hajime: number,
+	look: Vector3?
 )
 	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
-	local origin = HitShape.rotate(Hitbox.originOf(root), hit.Yaw or 0)
+	local base = Hitbox.originOf(root)
+	if look then
+		base = { position = base.position, look = look }
+	end
+	local origin = HitShape.rotate(base, hit.Yaw or 0)
 	style.draw(shape, origin)
 	local attack = PlayerService.getStats(player).Attack
 	local position: Vector3 = origin.position
@@ -266,11 +276,39 @@ local function doHit(
 	report()
 end
 
+-- 段の始めの向き（yaw、度。#99）。攻撃の入力に添えた方向から決める。窓口の SetKogekiHoseiInput で段の始めにも使う向き
+-- （tochu でない）を決めていれば、それを使う。方向を入れていなければ nil（今の向きのまま）
+local function baseYawOf(player: Player): number?
+	local test = player:GetAttribute(KogekiHosei.INPUT_ATTRIBUTE)
+	local direction: Vector3? = ActionService.kogekiDirectionOf(player)
+	if typeof(test) == "Vector3" and player:GetAttribute(KogekiHosei.INPUT_TOCHU_ATTRIBUTE) ~= true then
+		direction = test
+	end
+	if not direction then
+		return nil
+	end
+	return KogekiHosei.inputYawOf({ x = direction.X, z = direction.Z })
+end
+
+-- 地上の攻撃の段の当たりの水平の向き（#99）。届いた向きが段の始めの向きから TurnBefore + TurnAfter 度の中ならそれを、
+-- 外なら段の始めの向きを使う（KogekiHosei.hitYaw）。段の始めの向きが無ければ nil（root の向きのまま）
+local function hitLookOf(root: BasePart, steer: Push.Steer): Vector3?
+	if steer.base == nil then
+		return nil
+	end
+	local current = root.CFrame.LookVector
+	local yaw =
+		KogekiHosei.hitYaw(steer.base, KogekiHosei.yawOf(current.X, current.Z), steer.turnBefore + steer.turnAfter)
+	local x, z = KogekiHosei.lookOf(yaw)
+	return Vector3.new(x, 0, z)
+end
+
 -- 地上の攻撃の段の向きの補正と横の調整（#99）。label は記録に書く技の名前
 local function steerOf(player: Player, timeline: ActionState.Timeline, label: string): Push.Steer
 	local steer = KogekiHosei.steerOf(bukishuOf(player), timeline)
 	return {
 		startup = timeline.Startup,
+		base = baseYawOf(player),
 		turnBefore = steer.TurnBefore,
 		turnAfter = steer.TurnAfter,
 		turnSpeed = steer.TurnSpeed,
@@ -294,7 +332,13 @@ local function perform(
 		SoundPlayer.playAt(style.sound, root)
 	end
 	if root and steer then
-		Push.steer(root, root.CFrame.LookVector, timeline.Advance, timeline.Startup + timeline.Active, steer)
+		local direction = root.CFrame.LookVector
+		local base = steer.base
+		if base then
+			local x, z = KogekiHosei.lookOf(base)
+			direction = Vector3.new(x, 0, z)
+		end
+		Push.steer(root, direction, timeline.Advance, timeline.Startup + timeline.Active, steer)
 	elseif root then
 		-- 地上の攻撃に割り込んだ奥義などは、前の段の前進と補正を引き継がない
 		Push.stopSteer(root)
@@ -314,7 +358,8 @@ local function perform(
 			local _, startedAt = ActionService.current(player)
 			local current = getRoot(player)
 			if startedAt == t and current then
-				doHit(player, current, scheduled.hit, style, once, waza, t)
+				local look = if steer then hitLookOf(current, steer) else nil
+				doHit(player, current, scheduled.hit, style, once, waza, t, look)
 			end
 		end
 		if scheduled.at <= 0 then
