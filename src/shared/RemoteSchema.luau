@@ -19,6 +19,7 @@
 -- | PlaySerifu | S→C | CharacterId、Hyojo、SerifuId、話者の名前（Serifu.speakerNameOf） |
 -- | StageResult | S→C | StageResult |
 -- | NotifyHikei | S→C | HikeiNotice.Notice（秘計の発動・打ち消し・期限切れ・失敗） |
+-- | NotifyHikeiHakka | S→C | HikeiHakka.Hakka（伏兵の奇襲・爆破罠の爆発。仕掛けた本人にだけ） |
 -- | NotifyGundan | S→C | GundanNotice.Notice（上忍の一時退避・再出撃・再出撃不可・撤退） |
 -- | TokugiState | S→C | Tokugi.State（本人のキャラクターごとの巻物と覚えた特技） |
 -- | JukurendoState | S→C | Jukurendo.State（本人の系統ごとの熟練度と覚えた秘計） |
@@ -202,6 +203,7 @@ RemoteSchema.serverToClient = {
 	"PlaySerifu",
 	"StageResult",
 	"NotifyHikei",
+	"NotifyHikeiHakka",
 	"NotifyGundan",
 	"TokugiState",
 	"JukurendoState",

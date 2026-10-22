@@ -12,6 +12,10 @@
 -- - 画像の素材は足さず、Frame・UICorner・UIGradient・UIStroke と傾けた線（HudIsho と同じ作り方）と、顔グラフィックの画像で描く。
 --   墨の払いの形は見本の SVG の道筋を縦に切った長方形の並びと、線と墨の粒で近づけた。筆の書体は無いので、大きい文字は
 --   ほかの HUD と同じ太字（Ui.Font.Heavy）に白から薄い金の色と暗い縁取りと影を付ける
+-- - 遅れて効く秘計（伏兵・爆破罠）の仕掛けが実際に決まったとき（実発火。#182 の PM判断 2026-10-22 18:47）も、設置した本人に
+--   自分の秘計と同じ帯を出す（HikeiHakkaController が hakka を呼ぶ）。大きい文字は実発火の短文（「奇襲開始」「罠が炸裂」）、札は
+--   秘計の名前、説明は何が起きたか（ReplicatedStorage.Shared.HikeiHakka）。設置の帯を薄れ始める前まで出していれば、2枚目の帯を
+--   重ねず、帯と顔はそのまま名前の段と説明だけを替えて左から出し直し、出しておく秒数を替えた時から数え直す（つなぎ）
 -- - 大演出は同時に1件で、危機を先にする（DaiEnshutsu）。呼ぶ側が DaiEnshutsuKanri で出せるかを決め、ここは出すだけ。上の大演出か
 --   危機で打ち切られたら（DaiEnshutsuKanri.onUchikiri）、その時の見え方から短く薄くして消す
 -- - 入力を受け取らない（Active は false）。ミニマップより上、台詞と秘計の知らせより下に描く（Ui.Layer.Sumiobi）。出している間だけ
@@ -19,8 +23,9 @@
 -- - 確認用に、PlayerGui.Sumiobi の Attribute に、出した回数（Kaisu。最後に書く）・最後の種類（SaigoShurui。Fushime か Hikei）・
 --   大きい文字（SaigoMoji）・系統の札（SaigoFuda）・説明（SaigoSetsumei）・顔を出したか（SaigoKao）・演出の軽減（SaigoKeigen）・
 --   消えきるまでの秒数（SaigoByo）・帯の範囲（SaigoObi。画面のピクセルの Rect）・大きい文字の画面での大きさ（SaigoMojiSize）・
---   倍率（SaigoScale）と、消えたときに書く、出していた秒数（SaigoMietaByo）・打ち切ったか（SaigoUchikiri）、打ち切った回数
---   （UchikiriKaisu）、今出しているか（Mieru）を書く
+--   倍率（SaigoScale）・実発火の種類（SaigoHakka。Kishu か Bakuhatsu。実発火でなければ空）・設置の帯からつないだか（SaigoTsunagi）と、
+--   消えたときに書く、出していた秒数（SaigoMietaByo。つないだ帯は設置の帯を出し始めてから）・打ち切ったか（SaigoUchikiri）、
+--   打ち切った回数（UchikiriKaisu）、今出しているか（Mieru）を書く
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
@@ -30,6 +35,7 @@ local TextService = game:GetService("TextService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local HikeiHakka = require(ReplicatedStorage.Shared.HikeiHakka)
 local Sumiobi = require(ReplicatedStorage.Shared.Sumiobi)
 local DaiEnshutsuKanri = require(script.Parent.DaiEnshutsuKanri)
 local HudIsho = require(script.Parent.HudIsho)
@@ -151,6 +157,8 @@ type Play = {
 	keigen: boolean,
 	-- 打ち切った時刻（打ち切っていなければ nil）
 	kirisuteAt: number?,
+	-- 秘計の帯で、実発火の文に替えてつないだ時刻（出し始めてからの秒。つないでいなければ nil）
+	tsunagi: number?,
 }
 
 local screen: ScreenGui? = nil
@@ -655,7 +663,10 @@ local function step(now: number)
 			applyKoi(g.shibukiFades, jotai.shibuki * wari)
 		else
 			local g = hikeiGui :: HikeiGui
-			local jotai = Sumiobi.hikeiJotaiOf(t, play.hold)
+			local tsunagi = play.tsunagi
+			local jotai = if tsunagi
+				then HikeiHakka.tsunagiJotaiOf(t, play.hold, tsunagi)
+				else Sumiobi.hikeiJotaiOf(t, play.hold)
 			if not jotai.mieru or wari <= 0 then
 				finish(shurui, now)
 				continue
@@ -693,10 +704,14 @@ local function record(
 	setsumei: string?,
 	kao: boolean,
 	keigen: boolean,
-	total: number
+	total: number,
+	hakka: string?,
+	tsunagi: boolean?
 )
 	local s = getScreen()
 	local obi = Sumiobi.obiOf(shurui, okiba)
+	s:SetAttribute("SaigoHakka", hakka or "")
+	s:SetAttribute("SaigoTsunagi", tsunagi == true)
 	s:SetAttribute("SaigoShurui", shurui)
 	s:SetAttribute("SaigoMoji", moji)
 	s:SetAttribute("SaigoFuda", fuda or "")
@@ -793,6 +808,61 @@ function SumiobiHyoji.hikei(id: string): number?
 	step(os.clock())
 	ensureStepping()
 	return total
+end
+
+-- 遅れて効く秘計の実発火（伏兵の奇襲・爆破罠の爆発。#182 の PM判断 2026-10-22 18:47）の帯を出す。kind は実発火の種類、moji は
+-- 帯に出す文（HikeiHakka.mojiOf）。顔は操作キャラクター（設置した本人）。自分の秘計の帯を薄れ始める前まで出していれば（打ち切って
+-- いなければ）、2枚目を重ねず、帯と顔はそのまま名前の段と説明だけを替えて左から出し直し、出しておく秒数を替えた時から数え直す
+-- （つなぎ。HikeiHakka.tsunagiJotaiOf）。出していなければ、自分の秘計の帯と同じ見え方で出す。今から消えきるまでの秒数と、つないだ
+-- なら設置の帯を出し始めてからの秒を返す（置けなければ出さずに nil）
+function SumiobiHyoji.hakka(kind: string, moji: Sumiobi.HikeiMoji): (number?, number?)
+	local g = hikeiGui
+	if not g then
+		return nil, nil
+	end
+	local hold, total = Sumiobi.jikanOf("Hikei")
+	local now = os.clock()
+	local play = plays.Hikei
+	if play and not play.kirisuteAt and HikeiHakka.tsunaguOf(now - play.startedAt, play.hold) then
+		local elapsed = now - play.startedAt
+		play.meiHaba = layoutHikei(g, play.okiba, moji)
+		play.tsunagi = elapsed
+		play.hold = elapsed + hold
+		play.total = elapsed + total
+		record("Hikei", play.okiba, moji.mei, moji.fuda, moji.setsumei, g.kao.Visible, false, play.total, kind, true)
+		step(now)
+		return total, elapsed
+	end
+	local okiba = SumiobiHyoji.okibaOf("Hikei")
+	if not okiba then
+		return nil, nil
+	end
+	local rowWidth = layoutHikei(g, okiba, moji)
+	local image = Sumiobi.kaoOf(player:GetAttribute("CharacterId"))
+	g.kaoImage.Image = image or ""
+	g.kao.Visible = image ~= nil
+	g.root.Position = UDim2.fromOffset(okiba.x, okiba.y)
+	g.scale.Scale = okiba.scale
+	g.obiClip.Size = UDim2.fromOffset(0, H.ObiTakasa)
+	g.meiClip.Size = UDim2.fromOffset(0, H.MeiTakasa)
+	applyKoi(g.fades, 0)
+	applyKoi(g.kaoFades, 0)
+	applyKoi(g.setsumeiFades, 0)
+	g.root.Visible = true
+	plays.Hikei = {
+		shurui = "Hikei",
+		okiba = okiba,
+		meiHaba = rowWidth,
+		startedAt = now,
+		hold = hold,
+		total = total,
+		keigen = false,
+		tsunagi = nil,
+	}
+	record("Hikei", okiba, moji.mei, moji.fuda, moji.setsumei, image ~= nil, false, total, kind, false)
+	step(os.clock())
+	ensureStepping()
+	return total, nil
 end
 
 -- 出している帯を打ち切る（上の大演出か危機が始まった）。その時の見え方から短く薄くして消す

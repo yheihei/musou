@@ -63,6 +63,9 @@
         "NotifyHikei": {
           "$className": "RemoteEvent"
         },
+        "NotifyHikeiHakka": {
+          "$className": "RemoteEvent"
+        },
         "NotifyGundan": {
           "$className": "RemoteEvent"
         },

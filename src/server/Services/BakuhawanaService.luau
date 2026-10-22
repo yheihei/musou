@@ -24,6 +24,9 @@
 -- - 罠の目印（樽と「爆破罠」の札）は、仕掛けた軍にだけ見せる。プレイヤーは味方軍なので、味方軍が仕掛けた罠だけ置く
 -- - 爆発の仮の見た目（Explosion と広がる火の玉）を拠点の中心に出す
 -- - 罠を仕掛けた拠点かを hasTrap で引ける（秘計の判断が、もう罠のある拠点に使わないために引く）
+-- - 爆発は爆破罠の実発火として HikeiService.hakka に渡し、仕掛けたプレイヤーの本人に秘計の墨帯のカットインを出させる
+--   （#182 の PM判断 2026-10-22 18:47。本人がその拠点を離れていても届く。上忍と首領の罠は送らない）。割合を越えずに制圧されて
+--   外したときとステージの終わりでは渡さない
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -255,6 +258,8 @@ local function explode(kyotenId: string, trap: Trap)
 	if center then
 		showBlast(center, blastRadiusOf(kyotenId))
 	end
+	-- 爆破罠の実発火（爆発した瞬間）。使用回数とダメージには触れず、仕掛けた本人へ知らせるだけ
+	HikeiService.hakka(trap.effect, "Bakuhatsu", kyotenId)
 	HikeiService.finishEffect(trap.effect, "Ended")
 end
 

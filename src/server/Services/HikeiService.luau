@@ -25,6 +25,10 @@
 -- - 同じものを Remotes.NotifyHikei（ReplicatedStorage.Shared.HikeiNotice）で画面に出させる。
 --   発動・打ち消し・期限切れは出撃メンバー全員に、失敗はプレイヤーの本人だけに送る。
 --   同じ発動者の同じ秘計の期限切れと打ち消しは、まとめて切れた分を1回だけ送る
+-- - 遅れて効く秘計（伏兵・爆破罠）の仕掛けが実際に決まったら（実発火。伏兵の奇襲・爆破罠の爆発）、各秘計の処理が hakka を呼ぶ
+--   （#182 の PM判断 2026-10-22 18:47）。設置した本人（プレイヤー）にだけ Remotes.NotifyHikeiHakka
+--   （ReplicatedStorage.Shared.HikeiHakka）を送り、その場を離れていても届ける。上忍と首領の仕掛けは送らない（敵の未発火の罠と
+--   潜伏場所を演出で知らせない）。同じ仕掛け（効果）は1回だけで、使用記録・効果・ダメージには触れない。右上の知らせは出さない
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -35,6 +39,7 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local HikeiHakka = require(ReplicatedStorage.Shared.HikeiHakka)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -88,6 +93,12 @@ local effects: { Hikei.Effect } = Hikei.newEffects()
 local noticeRemote: RemoteEvent
 -- 知らせの種類・発動者・秘計から引く、最後に送った時刻（os.clock）
 local lastNotice: { [string]: number } = {}
+-- 実発火の知らせ（Remotes.NotifyHikeiHakka）と、実発火を知らせた仕掛けの効果（同じ効果は1回だけ）
+local hakkaRemote: RemoteEvent
+local hakkaZumi = HikeiHakka.newZumi()
+-- 実発火の記録（窓口の DumpHikei の hakka。古い順に HAKKA_KIROKU_MAX 件。出撃ごとに空にする）
+local HAKKA_KIROKU_MAX = 20
+local hakkaKiroku: { { [string]: any } } = {}
 
 local activatedEvent = Instance.new("BindableEvent")
 -- 発動したときに、発動者の ID・発動者の名前・発動者の軍・秘計 ID で発火する
@@ -247,6 +258,40 @@ function HikeiService.dispelKyoka(gun: Gun.Gun, targets: { string }?): { Hikei.E
 	return taken
 end
 
+-- 遅れて効く秘計の仕掛け effect が実際に決まった（実発火。伏兵の奇襲・爆破罠の爆発）ことを知らせる（#182 の PM判断 2026-10-22 18:47）。
+-- kind は実発火の種類（HikeiHakka.kindOf と合うもの）、kyoten は爆破罠を仕掛けた拠点の ID。設置した人がプレイヤーなら、その本人にだけ
+-- Remotes.NotifyHikeiHakka を送る（どこにいても届ける）。上忍と首領の仕掛けは送らずに記録だけ残す。同じ仕掛けは1回だけで、
+-- 2回目からと種類が合わないときは何もせずに false。使用記録・効果・ダメージには触れない（各秘計の処理が効果を終える）
+function HikeiService.hakka(effect: Hikei.Effect, kind: HikeiHakka.Kind, kyoten: string?): boolean
+	if HikeiHakka.kindOf(effect.hikei) ~= kind then
+		warn(`HikeiService: {effect.hikei} に実発火 {kind} は無い`)
+		return false
+	end
+	if not HikeiHakka.ichidoDake(hakkaZumi, effect) then
+		return false
+	end
+	local player = playerOf(effect.user)
+	if player then
+		local hakka: HikeiHakka.Hakka = { hikei = effect.hikei, kind = kind, kyoten = kyoten }
+		hakkaRemote:FireClient(player, hakka)
+	end
+	table.insert(hakkaKiroku, {
+		hikei = effect.hikei,
+		kind = kind,
+		user = effect.user,
+		name = nameOf(effect.user),
+		target = effect.target,
+		kyoten = kyoten,
+		-- 仕掛けてから実発火までの秒と、本人へ送ったか
+		byo = math.round((HikeiService.now() - effect.startedAt) * 10) / 10,
+		okutta = player ~= nil,
+	})
+	while #hakkaKiroku > HAKKA_KIROKU_MAX do
+		table.remove(hakkaKiroku, 1)
+	end
+	return true
+end
+
 -- 残った効果をすべて解除する（ステージの終わり）
 local function finishAll()
 	local remaining = table.clone(effects)
@@ -396,6 +441,7 @@ local function onStarted(info: StageService.StartInfo)
 		end
 	end
 	HikeiService.resetUsage()
+	table.clear(hakkaKiroku)
 end
 
 -- ロビーのフェーズへ戻ったら、効果を解除し、持ち込みと使用記録を外す
@@ -403,6 +449,7 @@ local function onLobby()
 	finishAll()
 	table.clear(mochikomiOf)
 	table.clear(lastNotice)
+	table.clear(hakkaKiroku)
 	HikeiService.resetUsage()
 end
 
@@ -619,7 +666,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpHikei",
 		"",
-		"秘計の持ち込み・使用済み・効果・登録済みの処理を JSON で返す",
+		"秘計の持ち込み・使用済み・効果・登録済みの処理と、この出撃の実発火の記録（hakka。伏兵の奇襲・爆破罠の爆発。秘計 hikei・種類 kind・"
+			.. "仕掛けた人 user と name・対象 target・拠点 kyoten・仕掛けてからの秒 byo・本人へ送ったか okutta。新しい 20 件）を JSON で返す",
 		function()
 			local now = HikeiService.now()
 			local users = {}
@@ -646,13 +694,19 @@ local function registerDebugCommands()
 				table.insert(registered, if kariHandlers[id] then `{id}（仮）` else id)
 			end
 			table.sort(registered)
-			return HttpService:JSONEncode({ mochikomi = users, effects = list, handlers = registered })
+			return HttpService:JSONEncode({
+				mochikomi = users,
+				effects = list,
+				handlers = registered,
+				hakka = hakkaKiroku,
+			})
 		end
 	)
 end
 
 function HikeiService.start()
 	noticeRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NotifyHikei") :: RemoteEvent
+	hakkaRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NotifyHikeiHakka") :: RemoteEvent
 	connectNotices()
 	ActionService.onHikei(function(player: Player, slot: number)
 		HikeiService.useByPlayer(player, slot)

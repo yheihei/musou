@@ -28,6 +28,7 @@ local HikeiMejirushiController = require(Controllers:WaitForChild("HikeiMejirush
 local LabelSentakuController = require(Controllers:WaitForChild("LabelSentakuController"))
 local NafudaZurashiController = require(Controllers:WaitForChild("NafudaZurashiController"))
 local HikeiNoticeController = require(Controllers:WaitForChild("HikeiNoticeController"))
+local HikeiHakkaController = require(Controllers:WaitForChild("HikeiHakkaController"))
 local TouchControlsController = require(Controllers:WaitForChild("TouchControlsController"))
 local BgmController = require(Controllers:WaitForChild("BgmController"))
 local CameraViewController = require(Controllers:WaitForChild("CameraViewController"))
@@ -62,6 +63,8 @@ LabelSentakuController.start()
 -- 上忍・首領とプレイヤーの頭上の名前が画面の上で重なるときだけ、名前を上へずらすか文字を抑える（#119）
 NafudaZurashiController.start()
 HikeiNoticeController.start()
+-- 伏兵の奇襲と爆破罠の爆発（遅れて効く秘計の実発火）の墨帯のカットイン。仕掛けた本人にだけ届く（HUDController が帯を作った後）
+HikeiHakkaController.start()
 -- スマホの戦闘の操作ボタン。出している間は戦闘の画面をタッチの配置にする（Ui.setTouchLayout）
 TouchControlsController.start()
 -- BGM は PartyState と StageResult から場面を決めて流す。曲の読み込みは BgmController が別スレッドで行う
