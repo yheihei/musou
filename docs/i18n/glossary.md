@@ -147,7 +147,7 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 | 制圧と陥落 | `Seiatsu`・`Kanraku` | Capture と Fall | capture・fall | 訳案 |  |  |
 | 守備 | `Shubi` | Garrison（守っている様子は Garrisoning） | garrison | 訳案 |  | ミニマップの部隊の詳細の部隊名「{拠点の名前}の守備」（hud.md の `Minimap.Shosai.ButaiName.Shubi`）、`35e5a2b` から詳細の2行目の「守備（{拠点}）」と「守備」（`Minimap.Shosai.Jotai.ShubiAt`・`Minimap.Shosai.Taiki.Shubi`）は行の頭に出すので Garrisoning、Guarding はガードの Guard と重なるので採らない（`CONTEXT.md` の守備の _Avoid_ のガード。防備の `Minimap.Shosai.Jotai.BobiAt` の短い案の Guarding も不採用（10/21 11:50 の PM判断）） |
 | 兵站線 | `Heitansen` | Supply Line | supply line | 訳案 |  |  |
-| 孤立 | `Koritsu` | Isolated | isolated | 訳案 |  | ミニマップの字は I、名札の2行目（hud.md の `Label.Kyoten.Detail.*`）でも、色だけにせず Isolated と書く（PM判断 2026-10-19 09:45） |
+| 孤立 | `Koritsu` | Isolated | isolated | 訳案 |  | ミニマップの字は I、名札の2行目（hud.md の `Label.Kyoten.Detail.*`）でも、色だけにせず Isolated と書く（PM判断 2026-10-19 09:45）、`ead10a9` から中にいる拠点の固定札では1行目の右端の札（hud.md の `KoteiFuda.Jotai.Koritsu`）に書く |
 | 救援 | `Kyuen` | Relief | relief | 仮採用（PM判断 2026-10-18） | Rescue | 系統の見出しの「救援で上がる」に出る |
 | 救援数 | `Kyuensu` | Relief KOs | relief KOs | 仮採用（PM判断 2026-10-18） | Rescues | 救った人数ではなく救援中の撃破数（上の「救援数の意味」）、Rescues は救った人数に読める |
 | 兵力 | `Heiryoku` | Respawns（総兵力を出す間の「再出撃 残り」は Respawns Left） | respawns | 仮採用（PM判断 2026-10-21） | Respawns Left（総兵力の無い戦いにも） | パーティーが共有する再出撃の残り回数、戦況の中央（hud.md の `BattleStatus.Heiryoku`・`BattleStatus.Saishutsugeki`）とリザルトの理由（result.md の `Result.Reason.HeiryokuZero`）、PM判断（2026-10-18）で仮採用した Reserves は、PM判断（2026-10-21）で予備兵の語にしたので兵力には使わない、Respawns だけで使った回数と読まれるなら Respawns Left にそろえる、Lives は Avoid の残機・ライフに当たる、Reinforcements は予備兵の _Avoid_ の増援に当たる |
