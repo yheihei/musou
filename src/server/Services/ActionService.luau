@@ -7,7 +7,9 @@
 -- - 行動と引数は Actions.validate で確かめ、不正な値は捨てる
 -- - 行動を始めるたびに、キャラクターの Attribute の Action・ActionStep・ActionDuration・ActionStartedAt を書く。
 --   クライアントのモーションの再生は、最後に書く ActionStartedAt の変化を見て残りを読む
--- - 攻撃の最中はジャンプを、奥義・ガード・被弾の反応の最中は歩き・ジャンプ・向きの変更を止める
+-- - 地上の攻撃（通常攻撃とチャージ攻撃）・奥義・ガード・被弾の反応の最中は歩き・ジャンプ・向きの変更を止め、
+--   ジャンプ攻撃の最中はジャンプだけを止める。地上の攻撃の最中は、段の前進と、クライアントの入力の方向への小さな向きの補正と
+--   横の調整（CombatService が置く Push.steer の拘束。#99 の PM判断 2026-10-23）だけで動き、自由に走らない
 -- - 空中の通常攻撃はジャンプ攻撃（JumpAttack）にし、空中のチャージ攻撃は捨てる
 -- - ガードは押している間続き、離すと終わる。攻撃の最中に押したガードはキャンセル受付から始まる。
 --   ほかの行動が終わったときにまだ押していれば、ガードに戻る
@@ -130,10 +132,11 @@ local GUARD: ActionState.Timeline = { Startup = 0, Active = math.huge, Recovery 
 
 local FULL_LOCK: Lock = { walk = true, jump = true, turn = true }
 local JUMP_LOCK: Lock = { walk = false, jump = true, turn = false }
--- 最中に動きを止める行動。載っていない行動は何も止めない
+-- 最中に動きを止める行動。載っていない行動は何も止めない。
+-- 地上の攻撃は、走りと前進の拘束が競合しないよう歩きと向きの変更も止める（向きと横は Push.steer の間だけクライアントが補正する。#99）
 local LOCKS: { [string]: Lock } = {
-	Attack = JUMP_LOCK,
-	ChargeKogeki = JUMP_LOCK,
+	Attack = FULL_LOCK,
+	ChargeKogeki = FULL_LOCK,
 	JumpAttack = JUMP_LOCK,
 	Ougi = FULL_LOCK,
 	Guard = FULL_LOCK,

@@ -2,31 +2,192 @@
 -- サーバーが自分のキャラクターに置いた前進や緊急回避の拘束（HumanoidRootPart の子の Push）を、
 -- 届いてから Attribute の Duration 秒で外す。サーバーから届く時刻がずれても、動く時間を同じにするため。
 -- 拘束の中身は ServerScriptService.Server.Combat.Push が作る。
+--
+-- 地上の攻撃の段の拘束（Push.steer。Attribute の Startup がある）は、外すまでの間、入力の方向への向きの補正と横の調整をする
+-- （#99 の PM判断 2026-10-23。計算は ReplicatedStorage.Shared.KogekiHosei、値は Config.luau の Bukishu 節の Steer）。
+-- - 届いたときに方向を入れていれば、その向きへ向き直す（次の段の始めで向きを選び直せる）
+-- - 発生の前は段の始めの向きから TurnBefore 度まで、振り始めてからはそのときの向きからさらに TurnAfter 度まで、
+--   TurnSpeed 度/秒で入力の方向へ回す。HumanoidRootPart の回転だけを書き、位置は書かない
+-- - 拘束の速さ（前進）の向きを今の向きに合わせ、横の入力で、1段の合計 Side スタッドまで横の速さを足す。
+--   動かすのは拘束（物理）なので、壁・道の障壁・落石の岩は当たりで止まり、すり抜けない
+-- - 物理を進めた時間で Duration 秒たったら外す（前進の量をそろえる）
+-- - 方向の入力は Humanoid.MoveDirection。Player の Attribute の KogekiHoseiInput（窓口の SetKogekiHoseiInput）があればそれを使う
+--   （KogekiHoseiInputTochu が true なら段の途中だけ。段の始めの選び直しは実際の入力のまま）
+-- - 段ごとの結果を新しい順に LocalPlayer の Attribute の KogekiHoseiLog に書く（確認用。README「設計メモ」）
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
 
 local PushController = {}
 
 local NAME = "Push"
+-- 補正の記録を覚えておく件数
+local LOG_MAX = 20
+-- 拘束の中の LinearVelocity が届くのを待つ秒数
+local CONSTRAINT_WAIT = 1
+
+-- 補正の記録（新しい順）
+local logEntries: { string } = {}
+-- 今、向きを補正している拘束。新しい拘束が届いたら前の補正をやめる
+local steering: Instance? = nil
+
+local function numberAttribute(instance: Instance, name: string): number
+	local value = instance:GetAttribute(name)
+	return if type(value) == "number" then value else 0
+end
+
+-- 方向の入力（水平の x と z）。窓口で入力を決めていればそれを使う（途中だけの指定なら、段の始め hajime には使わない）
+local function inputOf(humanoid: Humanoid?, hajime: boolean): KogekiHosei.Input?
+	local player = Players.LocalPlayer
+	local test = player:GetAttribute(KogekiHosei.INPUT_ATTRIBUTE)
+	if
+		typeof(test) == "Vector3" and not (hajime and player:GetAttribute(KogekiHosei.INPUT_TOCHU_ATTRIBUTE) == true)
+	then
+		return { x = test.X, z = test.Z }
+	end
+	if not humanoid then
+		return nil
+	end
+	local move = humanoid.MoveDirection
+	return { x = move.X, z = move.Z }
+end
+
+local function yawOfRoot(root: BasePart): number
+	local look = root.CFrame.LookVector
+	return KogekiHosei.yawOf(look.X, look.Z)
+end
+
+-- 向きだけを yaw（度）にする。位置は変えない
+local function face(root: BasePart, yaw: number)
+	root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, math.rad(yaw), 0)
+end
+
+-- 符号つきで小数 digits 桁の文字列
+local function signed(value: number, digits: number): string
+	local text = string.format(`%.{digits}f`, value)
+	return if value > 0 and tonumber(text) ~= 0 then `+{text}` else text
+end
+
+local function addLog(line: string)
+	table.insert(logEntries, 1, `{string.format("%.1f", time())} {line}`)
+	while #logEntries > LOG_MAX do
+		table.remove(logEntries)
+	end
+	Players.LocalPlayer:SetAttribute(KogekiHosei.LOG_ATTRIBUTE, table.concat(logEntries, "\n"))
+end
+
+-- 1段の補正の結果を記録に書く。1件は「入室からの秒 技 選び直し 発生前 振り始め（回した角度。右回りが正、度）
+-- 横 動かした量の合計（右が正の差し引き） 実移動 前 右（段の始めの向きで測った実際の移動、スタッド） 前進（段の前進の量）
+-- [中断]」。中断は、持続の終わりより前に拘束が外れたか、次の拘束が届いたとき
+local function logResult(
+	label: string,
+	state: KogekiHosei.State,
+	origin: Vector3,
+	root: BasePart,
+	advance: number,
+	interrupted: boolean
+)
+	local reselect, before, after = KogekiHosei.turned(state)
+	local moved = root.Position - origin
+	local fx, fz = KogekiHosei.lookOf(state.base)
+	local rx, rz = KogekiHosei.rightOf(state.base)
+	addLog(
+		`{label} 選び直し {signed(reselect, 0)} 発生前 {signed(before, 1)} 振り始め {signed(after, 1)}`
+			.. ` 横 {string.format("%.2f", state.sideUsed)}（{signed(state.sideNet, 2)}）`
+			.. ` 実移動 前 {signed(moved.X * fx + moved.Z * fz, 2)} 右 {signed(moved.X * rx + moved.Z * rz, 2)}`
+			.. ` 前進 {string.format("%.2f", advance)}{if interrupted then " 中断" else ""}`
+	)
+end
+
+-- 拘束を、届いてから Duration 秒で外す
+local function removeLater(child: Instance)
+	local duration = child:GetAttribute("Duration")
+	if type(duration) ~= "number" then
+		return
+	end
+	task.delay(duration, function()
+		if child.Parent then
+			child:Destroy()
+		end
+	end)
+end
+
+-- 地上の攻撃の段の拘束の間、向きの補正と横の調整をする。届いてから物理を進めた時間で Duration 秒たったら外す
+local function steer(character: Model, root: BasePart, attachment: Instance)
+	local found = attachment:FindFirstChildWhichIsA("LinearVelocity")
+		or attachment:WaitForChild("LinearVelocity", CONSTRAINT_WAIT)
+	if not found or not found:IsA("LinearVelocity") or attachment.Parent ~= root then
+		removeLater(attachment)
+		return
+	end
+	local constraint = found :: LinearVelocity
+	local duration = numberAttribute(attachment, "Duration")
+	local startup = numberAttribute(attachment, "Startup")
+	local speed = numberAttribute(attachment, "Speed")
+	local params: KogekiHosei.Steer = {
+		TurnBefore = numberAttribute(attachment, "TurnBefore"),
+		TurnAfter = numberAttribute(attachment, "TurnAfter"),
+		TurnSpeed = numberAttribute(attachment, "TurnSpeed"),
+		Side = numberAttribute(attachment, "Side"),
+	}
+	local labelValue = attachment:GetAttribute("Label")
+	local label = if type(labelValue) == "string" then labelValue else "?"
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+
+	steering = attachment
+	local origin = root.Position
+	local state = KogekiHosei.start(yawOfRoot(root), inputOf(humanoid, true), startup, duration - startup)
+	local faced = yawOfRoot(root)
+	-- share は前進の速さに掛ける割合（持続の終わりをまたぐフレームで縮める）
+	local function apply(side: number, share: number)
+		if math.abs(KogekiHosei.angleDiff(state.yaw, faced)) > 1e-3 then
+			face(root, state.yaw)
+			faced = state.yaw
+		end
+		local x, z = KogekiHosei.velocity(state.yaw, speed * share, side)
+		constraint.PlaneVelocity = Vector2.new(x, z)
+	end
+	apply(0, 1)
+
+	local connection: RBXScriptConnection
+	connection = RunService.PreSimulation:Connect(function(dt: number)
+		local replaced = steering ~= attachment or attachment.Parent ~= root or root.Parent == nil
+		if replaced or KogekiHosei.isOver(state) then
+			connection:Disconnect()
+			if steering == attachment then
+				steering = nil
+			end
+			if not replaced then
+				attachment:Destroy()
+			end
+			logResult(label, state, origin, root, speed * duration, replaced)
+			return
+		end
+		local side, share
+		state, side, share = KogekiHosei.update(state, params, dt, inputOf(humanoid, false))
+		apply(side, share)
+	end)
+end
 
 local function watch(character: Model)
 	local root = character:WaitForChild("HumanoidRootPart", 10)
-	if not root then
+	if not root or not root:IsA("BasePart") then
 		return
 	end
 	root.ChildAdded:Connect(function(child)
 		if child.Name ~= NAME then
 			return
 		end
-		local duration = child:GetAttribute("Duration")
-		if type(duration) ~= "number" then
-			return
+		-- 新しい拘束が届いたら、前の段の補正はやめる
+		steering = nil
+		if type(child:GetAttribute("Startup")) == "number" then
+			task.spawn(steer, character, root, child)
+		else
+			removeLater(child)
 		end
-		task.delay(duration, function()
-			if child.Parent then
-				child:Destroy()
-			end
-		end)
 	end)
 end
 

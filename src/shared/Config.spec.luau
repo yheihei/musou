@@ -139,6 +139,7 @@ local SNAPSHOT = {
 	},
 	Bukishu = {
 		Shuriken = {
+			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
 			Attack = {
 				{
 					Startup = 0.05,
@@ -176,6 +177,7 @@ local SNAPSHOT = {
 					Recovery = 0.17,
 					CancelFrom = 0.3,
 					Advance = 0,
+					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 120 },
@@ -206,6 +208,7 @@ local SNAPSHOT = {
 					Recovery = 0.22,
 					CancelFrom = 0.36,
 					Advance = 0,
+					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Line", Length = 28, Width = 3, Speed = 120 },
@@ -282,6 +285,7 @@ local SNAPSHOT = {
 					Recovery = 0.4,
 					CancelFrom = 1.04,
 					Advance = 0,
+					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 8, Width = 8 },
@@ -306,6 +310,7 @@ local SNAPSHOT = {
 					Recovery = 0.5,
 					CancelFrom = 0.8,
 					Advance = 0,
+					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Sphere", Radius = 11 },
@@ -321,6 +326,7 @@ local SNAPSHOT = {
 					Recovery = 0.4,
 					CancelFrom = 0.97,
 					Advance = 0,
+					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -402,6 +408,7 @@ local SNAPSHOT = {
 					Recovery = 0.55,
 					CancelFrom = 1.3,
 					Advance = 0,
+					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Line", Length = 34, Width = 3, Speed = 120 },
@@ -470,6 +477,7 @@ local SNAPSHOT = {
 			},
 		},
 		Katana = {
+			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
 			Attack = {
 				{
 					Startup = 0.06,
@@ -623,6 +631,7 @@ local SNAPSHOT = {
 					Recovery = 0.5,
 					CancelFrom = 0.82,
 					Advance = 0,
+					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 11, Angle = 360 },

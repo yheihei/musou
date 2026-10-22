@@ -7,10 +7,26 @@
 -- 拘束を置く Attachment（名前 Push）の Attribute の Duration に動かす秒数を書く。
 -- クライアントの PushController が、届いてから Duration 秒で外す（複製の遅れで動く時間がぶれないため）。
 -- サーバーは Duration に余裕を足した秒数で消す。
+--
+-- 地上の攻撃の段（通常攻撃の段とチャージ攻撃）は steer で置く（#99 の PM判断 2026-10-23）。Attachment の Attribute に
+-- 発生の秒数と向きの補正・横の調整の値を書き、クライアントの PushController が、届いてから Duration 秒の間、入力の方向へ
+-- 向きを補正し、拘束の速さの向きを今の向きに合わせ、横の速さを足す（計算は ReplicatedStorage.Shared.KogekiHosei）。
+-- 前進は拘束の1回だけで、補正で量は増えない。壁や岩は物理の当たりで止まる（位置を直接書かない）
 
 local Debris = game:GetService("Debris")
 
 local Push = {}
+
+-- 地上の攻撃の段の向きの補正と横の調整（steer）。turnBefore・turnAfter・turnSpeed・side は Config.luau の SteerDef と同じ。
+-- startup は発生（秒）、label は記録に書く技の名前（Attack 3・ChargeKogeki 4 など）
+export type Steer = {
+	startup: number,
+	turnBefore: number,
+	turnAfter: number,
+	turnSpeed: number,
+	side: number,
+	label: string,
+}
 
 local NAME = "Push"
 -- 動かす時間の下限（秒）
@@ -28,11 +44,23 @@ function Push.stop(root: BasePart)
 	end
 end
 
--- 拘束を Attachment の子に置いて root に付ける。Attachment ごと消す
-local function attach(root: BasePart, constraint: LinearVelocity, seconds: number)
+-- 地上の攻撃の段の拘束（steer で置いたもの）だけを外す。ほかの拘束（ジャンプ攻撃の落下など）は残す
+function Push.stopSteer(root: BasePart)
+	local attachment = root:FindFirstChild(NAME)
+	if attachment and attachment:GetAttribute("Startup") ~= nil then
+		attachment:Destroy()
+	end
+end
+
+-- 拘束を Attachment の子に置いて root に付ける。Attachment ごと消す。attributes は Attachment に書き足す Attribute
+-- （クライアントが届いたときに読めるよう、root に付ける前に書く）
+local function attach(root: BasePart, constraint: LinearVelocity, seconds: number, attributes: { [string]: any }?)
 	local attachment = Instance.new("Attachment")
 	attachment.Name = NAME
 	attachment:SetAttribute("Duration", seconds)
+	for name, value in attributes or {} do
+		attachment:SetAttribute(name, value)
+	end
 	constraint.Attachment0 = attachment
 	constraint.RelativeTo = Enum.ActuatorRelativeTo.World
 	constraint.MaxForce = MAX_FORCE
@@ -56,6 +84,31 @@ function Push.move(root: BasePart, direction: Vector3, distance: number, duratio
 	constraint.SecondaryTangentAxis = Vector3.zAxis
 	constraint.PlaneVelocity = Vector2.new(velocity.X, velocity.Z)
 	attach(root, constraint, seconds)
+end
+
+-- 地上の攻撃の段。root を水平の向き direction へ、duration 秒（発生から持続の終わりまで）で distance スタッド動かす拘束を、
+-- 向きの補正と横の調整の値を添えて置く。distance が 0（その場で止まる段など）でも、速さ 0 の拘束を置いてその場に止める。
+-- 前の動きは止める
+function Push.steer(root: BasePart, direction: Vector3, distance: number, duration: number, steer: Steer)
+	Push.stop(root)
+	local flat = Vector3.new(direction.X, 0, direction.Z)
+	local seconds = math.max(duration, MIN_DURATION)
+	local velocity = if distance > 0 and flat.Magnitude > 1e-6 then flat.Unit * (distance / seconds) else Vector3.zero
+	local constraint = Instance.new("LinearVelocity")
+	constraint.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	constraint.PrimaryTangentAxis = Vector3.xAxis
+	constraint.SecondaryTangentAxis = Vector3.zAxis
+	constraint.PlaneVelocity = Vector2.new(velocity.X, velocity.Z)
+	-- Startup があることで、クライアントは地上の攻撃の段の拘束と見分ける。Speed は前進の速さ（スタッド/秒）
+	attach(root, constraint, seconds, {
+		Startup = math.clamp(steer.startup, 0, seconds),
+		Speed = velocity.Magnitude,
+		TurnBefore = steer.turnBefore,
+		TurnAfter = steer.turnAfter,
+		TurnSpeed = steer.turnSpeed,
+		Side = steer.side,
+		Label = steer.label,
+	})
 end
 
 -- root を duration 秒、speed スタッド/秒で真下へ落とす（ジャンプ攻撃の叩きつけ）。水平の動きは縛らない

@@ -7,6 +7,10 @@
 -- - 時間はキャラクターの攻撃の速さで伸び縮みさせる（ActionState.scale）
 -- - 判定はタイムラインの Hits の時刻に出し、それまでに行動が変わっていたら出さない
 -- - 前進量は、発生から持続の終わりまでにサーバーの拘束で前へ動かす
+-- - 地上の攻撃（通常攻撃の段とチャージ攻撃）は、前進の拘束に向きの補正と横の調整の値を添えて置く（Push.steer。#99 の
+--   PM判断 2026-10-23）。その間はクライアントが入力の方向へ小さく向きを補正し、前進をその向きへ進め、横に少し動かす。
+--   値は武器種の Steer（段の Steer があればそれ）で、その場で止まる段（InPlace）は横に動かさない（KogekiHosei.steerOf）。
+--   最中は歩きと向きの変更を止めるので（ActionService）、前進と補正のほかでは動かない
 -- - 攻撃を当てる相手は、敵軍の下忍の個体と窓口で出した敵（EnemyService）と、敵軍の上忍・首領の個体（JoninKotaiService）。
 --   味方軍の下忍・上忍・首領の個体とほかのプレイヤーには当てない（どちらも getTargets に敵軍を渡して引く）
 -- - 与ダメージは Stats.damage（技の倍率 × 攻撃）。下忍の個体はまだ防御を持たない。
@@ -34,6 +38,7 @@ local Combo = require(ReplicatedStorage.Shared.Combo)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
+local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
 local OugiHatsudo = require(ReplicatedStorage.Shared.OugiHatsudo)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -261,14 +266,41 @@ local function doHit(
 	report()
 end
 
--- 時刻 t に始めた行動 waza の前進と判定を出し、技の効果音を鳴らす。判定の時刻までに別の行動に変わっていたら出さない
-local function perform(player: Player, t: number, timeline: ActionState.Timeline, style: Style, waza: string)
+-- 地上の攻撃の段の向きの補正と横の調整（#99）。label は記録に書く技の名前
+local function steerOf(player: Player, timeline: ActionState.Timeline, label: string): Push.Steer
+	local steer = KogekiHosei.steerOf(bukishuOf(player), timeline)
+	return {
+		startup = timeline.Startup,
+		turnBefore = steer.TurnBefore,
+		turnAfter = steer.TurnAfter,
+		turnSpeed = steer.TurnSpeed,
+		side = steer.Side,
+		label = label,
+	}
+end
+
+-- 時刻 t に始めた行動 waza の前進と判定を出し、技の効果音を鳴らす。判定の時刻までに別の行動に変わっていたら出さない。
+-- steer を渡すと（地上の攻撃の段）、前進が 0 でも拘束を置き、クライアントが向きの補正と横の調整をする
+local function perform(
+	player: Player,
+	t: number,
+	timeline: ActionState.Timeline,
+	style: Style,
+	waza: string,
+	steer: Push.Steer?
+)
 	local root = getRoot(player)
 	if root and style.sound then
 		SoundPlayer.playAt(style.sound, root)
 	end
-	if root and timeline.Advance > 0 then
-		Push.move(root, root.CFrame.LookVector, timeline.Advance, timeline.Startup + timeline.Active)
+	if root and steer then
+		Push.steer(root, root.CFrame.LookVector, timeline.Advance, timeline.Startup + timeline.Active, steer)
+	elseif root then
+		-- 地上の攻撃に割り込んだ奥義などは、前の段の前進と補正を引き継がない
+		Push.stopSteer(root)
+		if timeline.Advance > 0 then
+			Push.move(root, root.CFrame.LookVector, timeline.Advance, timeline.Startup + timeline.Active)
+		end
 	end
 	-- 同じ時刻の判定を1体に1回だけ当てる技（HitOnce）は、時刻ごとに当てた敵を覚える
 	local hitOnce: { [number]: { [Model]: boolean } }? = if timeline.HitOnce then {} else nil
@@ -338,7 +370,7 @@ local function registerActions()
 			local steps = bukishuOf(player).Attack
 			local step = Combo.count(comboOf(player), t, #steps) + 1
 			combos[player] = Combo.advance(step, t, timeline.CancelFrom)
-			perform(player, t, timeline, SLASH, Actions.Attack)
+			perform(player, t, timeline, SLASH, Actions.Attack, steerOf(player, timeline, `Attack {step}`))
 			return step
 		end,
 	})
@@ -353,7 +385,14 @@ local function registerActions()
 			local set = bukishuOf(player)
 			local index = Combo.chargeIndex(comboOf(player), t, #set.Attack)
 			combos[player] = Combo.new()
-			perform(player, t, timeline, CHARGE_KOGEKI, Actions.ChargeKogeki)
+			perform(
+				player,
+				t,
+				timeline,
+				CHARGE_KOGEKI,
+				Actions.ChargeKogeki,
+				steerOf(player, timeline, `ChargeKogeki {index}`)
+			)
 			return index
 		end,
 	})
@@ -512,6 +551,35 @@ function CombatService.start()
 				action = ActionService.current(player),
 				log = list,
 			})
+		end
+	)
+	DebugCommand.register(
+		"SetKogekiHoseiInput",
+		"<プレイヤー名> <x> <z> [tochu] | <プレイヤー名> off",
+		"地上の攻撃の向きの補正と横の調整（#99）に、方向の入力の代わりにワールドの水平の向き (x, z) を使わせる（大きさは 1 まで。"
+			.. `{KogekiHosei.INPUT_MIN} 未満は入れていない扱い）。tochu を付けると段の途中の補正にだけ使い、段の始めの選び直しは`
+			.. "実際の入力のまま（上限まで回るかを見る用）。off で実際の入力に戻す。歩きには効かない。結果はクライアントの "
+			.. `LocalPlayer の Attribute の {KogekiHosei.LOG_ATTRIBUTE} で読む（確認用。テストプレイを止めれば消える）`,
+		function(name, first, second, third)
+			local player = DebugCommand.findPlayer(name)
+			if type(first) == "string" and string.lower(first) == "off" then
+				player:SetAttribute(KogekiHosei.INPUT_ATTRIBUTE, nil)
+				player:SetAttribute(KogekiHosei.INPUT_TOCHU_ATTRIBUTE, nil)
+				return `{player.Name} の攻撃の向きの補正を実際の入力に戻した`
+			end
+			local direction = Vector3.new(DebugCommand.toNumber(first, "x"), 0, DebugCommand.toNumber(second, "z"))
+			if direction.Magnitude > 1 then
+				direction = direction.Unit
+			end
+			if third ~= nil and third ~= "tochu" then
+				error(`3つ目は tochu か省く（{tostring(third)}）`, 0)
+			end
+			local tochu = third == "tochu"
+			player:SetAttribute(KogekiHosei.INPUT_ATTRIBUTE, direction)
+			player:SetAttribute(KogekiHosei.INPUT_TOCHU_ATTRIBUTE, if tochu then true else nil)
+			local x, z = string.format("%.2f", direction.X), string.format("%.2f", direction.Z)
+			local kind = if tochu then "段の途中だけ" else "段の始めと途中"
+			return `{player.Name} の攻撃の向きの補正の入力を ({x}, {z}) にした（{kind}）`
 		end
 	)
 	DebugCommand.register(

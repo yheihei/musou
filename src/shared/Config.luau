@@ -106,13 +106,32 @@ export type HitDef = {
 	Interval: number?,
 }
 
+-- プレイヤーの地上の攻撃（通常攻撃の段とチャージ攻撃）の、入力の方向への向きの補正と横の調整（#99 の PM判断 2026-10-23。
+-- 値は仮）。段の前進（Advance）と同じく、発生から持続の終わりまでの間だけ効く。計算は KogekiHosei.luau
+export type SteerDef = {
+	-- 発生の前（Startup の間）に、段の始めの向きから回せる角度（度、左右それぞれ）
+	TurnBefore: number,
+	-- 振り始めてから（Active の間）に、振り始めたときの向きからさらに回せる角度（度、左右それぞれ）
+	TurnAfter: number,
+	-- 回す速さ（度/秒）
+	TurnSpeed: number,
+	-- 横の入力で動かせる量の、1段の合計（スタッド）
+	Side: number,
+}
+
 -- 行動1回ぶんのタイムライン（秒）と前進量（スタッド）
 export type ActionTimeline = {
 	Startup: number,
 	Active: number,
 	Recovery: number,
 	CancelFrom: number,
+	-- 前進量（スタッド）。発生から持続の終わりまでに、向いている方へ動く
 	Advance: number,
+	-- その場で止まる段（#99）。手裏剣を投げる段と、その場で溜める・回る技。Advance を 0 にし、横の調整もしない
+	-- （向きの補正は残す）。プレイヤーの地上の攻撃で使う
+	InPlace: boolean?,
+	-- この段だけの向きの補正と横の調整（#99）。省くと武器種の Steer を使う
+	Steer: SteerDef?,
 	Interrupt: boolean?,
 	-- この行動が終わったときに続けて始める行動
 	Next: string?,
@@ -130,6 +149,8 @@ export type BukishuDef = {
 	ChargeKogeki: { ActionTimeline },
 	-- ジャンプ攻撃。空中の通常攻撃で、着地まで1回だけ出せる叩きつけ
 	JumpAttack: ActionTimeline,
+	-- 地上の攻撃（通常攻撃の段とチャージ攻撃）の向きの補正と横の調整（#99）。段の Steer で段ごとに替えられる
+	Steer: SteerDef,
 }
 
 export type BukishuSection = {
@@ -1112,10 +1133,15 @@ local Config: Config = {
 	},
 
 	-- 武器種ごとの技（通常攻撃6段、チャージ攻撃 C1〜C6、ジャンプ攻撃）。同じ武器種のキャラクターで共有する（ADR 0004）。
-	-- 行動のタイムラインに判定（Hits）を足したもの。時間はキャラクターの攻撃の速さ（Stats 節の AttackSpeed）で割る
+	-- 行動のタイムラインに判定（Hits）を足したもの。時間はキャラクターの攻撃の速さ（Stats 節の AttackSpeed）で割る。
+	-- 地上の攻撃の最中は歩かず、段の前進（Advance）と、入力の方向への小さな向きの補正と横の調整（Steer）だけで動く（#99）。
+	-- その場で止まる段（InPlace）は前進も横の調整もしない
 	Bukishu = {
 		-- 手裏剣セット（刃・酉花）。近くを斬り、ときどき手裏剣を投げる
 		Shuriken = {
+			-- 地上の攻撃（通常攻撃の段とチャージ攻撃）の向きの補正と横の調整（#99 の PM判断 2026-10-23 の仮値）。
+			-- 発生の前は段の始めの向きから ±20 度、振り始めてからさらに ±10 度まで 400 度/秒で回し、横の入力で1段に 0.5 スタッドまで動く
+			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
 			Attack = {
 				-- 1段目 斬り払い
 				{
@@ -1149,13 +1175,14 @@ local Config: Config = {
 						},
 					},
 				},
-				-- 3段目 手裏剣を1枚投げる
+				-- 3段目 手裏剣を1枚投げる。その場で止まって投げる
 				{
 					Startup = 0.08,
 					Active = 0.1,
 					Recovery = 0.17,
 					CancelFrom = 0.3,
 					Advance = 0,
+					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 120 },
@@ -1181,13 +1208,14 @@ local Config: Config = {
 						},
 					},
 				},
-				-- 5段目 手裏剣を3枚、扇に投げる
+				-- 5段目 手裏剣を3枚、扇に投げる。その場で止まって投げる
 				{
 					Startup = 0.08,
 					Active = 0.1,
 					Recovery = 0.22,
 					CancelFrom = 0.36,
 					Advance = 0,
+					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Line", Length = 28, Width = 3, Speed = 120 },
@@ -1261,13 +1289,14 @@ local Config: Config = {
 						},
 					},
 				},
-				-- C3 蹴り上げてから跳んで追い打ちする
+				-- C3 蹴り上げてから跳んで追い打ちする。その場で蹴り上げて跳ぶ
 				{
 					Startup = 0.14,
 					Active = 0.5,
 					Recovery = 0.4,
 					CancelFrom = 1.04,
 					Advance = 0,
+					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 8, Width = 8 },
@@ -1286,13 +1315,14 @@ local Config: Config = {
 						},
 					},
 				},
-				-- C4 煙玉を炸裂させて周りを吹き飛ばす
+				-- C4 煙玉を炸裂させて周りを吹き飛ばす。その場で溜めて炸裂させる
 				{
 					Startup = 0.2,
 					Active = 0.1,
 					Recovery = 0.5,
 					CancelFrom = 0.8,
 					Advance = 0,
+					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Sphere", Radius = 11 },
@@ -1302,13 +1332,14 @@ local Config: Config = {
 						},
 					},
 				},
-				-- C5 八方へ手裏剣を3回撒く
+				-- C5 八方へ手裏剣を3回撒く。その場で止まって撒く
 				{
 					Startup = 0.12,
 					Active = 0.45,
 					Recovery = 0.4,
 					CancelFrom = 0.97,
 					Advance = 0,
+					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -1384,13 +1415,14 @@ local Config: Config = {
 						},
 					},
 				},
-				-- C6 手裏剣の雨を前へ浴びせ、最後に周りを吹き飛ばす
+				-- C6 手裏剣の雨を前へ浴びせ、最後に周りを吹き飛ばす。その場で止まって投げる
 				{
 					Startup = 0.15,
 					Active = 0.6,
 					Recovery = 0.55,
 					CancelFrom = 1.3,
 					Advance = 0,
+					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Line", Length = 34, Width = 3, Speed = 120 },
@@ -1461,6 +1493,9 @@ local Config: Config = {
 		},
 		-- 刀セット（石舟斎・金鬼）。前方の箱と扇で斬る。金鬼の重さは攻撃の速さで出す
 		Katana = {
+			-- 地上の攻撃（通常攻撃の段とチャージ攻撃）の向きの補正と横の調整（#99 の PM判断 2026-10-23 の仮値）。
+			-- 発生の前は段の始めの向きから ±20 度、振り始めてからさらに ±10 度まで 400 度/秒で回し、横の入力で1段に 0.5 スタッドまで動く
+			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
 			Attack = {
 				-- 1段目 袈裟斬り
 				{
@@ -1617,13 +1652,14 @@ local Config: Config = {
 						},
 					},
 				},
-				-- C4 回転斬りで周りを吹き飛ばす
+				-- C4 回転斬りで周りを吹き飛ばす。その場で溜めて回る
 				{
 					Startup = 0.2,
 					Active = 0.12,
 					Recovery = 0.5,
 					CancelFrom = 0.82,
 					Advance = 0,
+					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 11, Angle = 360 },
