@@ -79,6 +79,10 @@
 --   （MaxKotai・MikataRate）はほかの部隊と同じで、増援の部隊も枠に数える
 -- - 増援の部隊が将の部隊に合流したら（transfer）、出ている個体を消さずに、合流した部隊の個体にする（EnemyService.setButaiOf。
 --   個体はそのまま合流した部隊の位置の周りの自分の位置へ歩く）。合流した部隊の兵数は合流した兵の分だけ先に増えている
+-- - 増援の部隊の個体の歩く速さは、走る間だけ増援の部隊の速さ（Zoen 節の Speed）にそろえ（EnemyService.setKotaiSpeed）、合流して
+--   将の部隊の個体になったら（上忍が撃破されて上忍なしの部隊になったときも）下忍の速さに戻す（#181 の PM判断 2026-10-23 朝
+--   「増援が本当に駆けつける」。データの部隊だけが先に着いて、見えている兵が取り残されないように。全下忍は速くしない）。
+--   出したとき・合流したとき・判断の間隔ごとにそろえる。窓口の SetZoenKotai off で比べるときはそろえない
 -- - 個体を出すたびに、モデル・部隊 ID・軍・出した位置の種類（Near・Wide・Karamachi・Zoen）を kotaiSpawned で知らせる
 --   （HojuTempoService の補充のテンポの記録が、補充から接敵までと出し方ごとの数を数える。#134）
 -- - 戦闘のフェーズが終わったら、個体の表を空にする（体は EnemyService が片付ける）
@@ -216,6 +220,10 @@ local MAX_KOTAI_LIMIT = 100
 local shindanListener: ((shindan: KotaiFuka.Shindan) -> ())? = nil
 -- 今の判断で部隊へ戻した個体の数（判断の様子に添える）
 local returnedThisTick = 0
+-- 増援の部隊の個体の歩く速さを、走る間だけ増援の部隊の速さにそろえるか（#181。窓口の SetZoenKotai で比べるときに切る）
+local zoenSpeedEnabled = true
+-- 歩く速さを増援の速さにした個体と、そのときの体を出した回の印（EnemyService.useOf。体を使い回したら別の個体とみなす）
+local zoenSpeedOf: { [Model]: number } = {}
 
 local function log(message: string)
 	if logEnabled then
@@ -308,6 +316,51 @@ function GeninKotaiService.countOf(butaiId: string): number
 	return prune(butaiId)
 end
 
+-- 部隊 butaiId の出ている個体の歩く速さを、増援の部隊なら増援の速さに、ほかの部隊なら下忍の速さにそろえる（#181。変えた個体だけ
+-- 戻す）
+local function syncZoenSpeed(butaiId: string)
+	local list = kotai[butaiId]
+	if not list then
+		return
+	end
+	local zoen = zoenSpeedEnabled and ButaiService.zoenOf(butaiId) ~= nil
+	for _, model in list do
+		local use = EnemyService.useOf(model)
+		local applied = use ~= nil and zoenSpeedOf[model] == use
+		if zoen and not applied then
+			if use and EnemyService.setKotaiSpeed(model, Config.Zoen.Speed) then
+				zoenSpeedOf[model] = use
+			end
+		elseif not zoen and applied then
+			EnemyService.setKotaiSpeed(model, nil)
+			zoenSpeedOf[model] = nil
+		end
+	end
+end
+
+-- 増援の部隊の個体の速さを増援の速さにそろえるか（#181 の比べる設定。窓口の SetZoenKotai）。切ったら、そろえていた個体を戻す
+function GeninKotaiService.setZoenSpeed(value: boolean)
+	zoenSpeedEnabled = value
+	for id in kotai do
+		syncZoenSpeed(id)
+	end
+	if not value then
+		table.clear(zoenSpeedOf)
+	end
+end
+
+-- 部隊 butaiId の出ている生きている個体の水平の位置（#181 の増援が、見えている兵が将に近づいたかを見る）。無ければ空
+function GeninKotaiService.kotaiPointsOf(butaiId: string): { { x: number, z: number } }
+	local points = {}
+	for _, model in kotai[butaiId] or {} do
+		local position = EnemyService.positionOf(model)
+		if position then
+			table.insert(points, { x = position.X, z = position.Z })
+		end
+	end
+	return points
+end
+
 -- 部隊 fromId の出ている個体を、同じ軍の部隊 toId の個体にする（#181 の PM判断 2026-10-23 00:38。増援の部隊が将の部隊に合流した
 -- とき、個体を消さずにそのまま合流した部隊について歩かせる）。呼ぶ側は toId の兵数を先に合流した兵の分だけ増やしておく
 -- （個体の数は兵数を超えない）。移した個体の数を返す。fromId に個体が無いか、toId の個体が別の軍なら 0
@@ -334,6 +387,8 @@ function GeninKotaiService.transfer(fromId: string, toId: string): number
 		kotai[toId] = target
 		kotaiGun[toId] = gun
 	end
+	-- 合流した個体の歩く速さを下忍の速さに戻す
+	syncZoenSpeed(toId)
 	log(`増援の部隊 {fromId} の個体 {moved} 体を、合流した部隊 {toId} の個体にした`)
 	return moved
 end
@@ -589,6 +644,10 @@ local function materialize(
 				kotaiSpawnedEvent:Fire(model, butaiId, gun, kind)
 			end
 		end
+	end
+	-- 増援の部隊の個体は、走る間だけ増援の速さにそろえる（#181）
+	if spawned > 0 then
+		syncZoenSpeed(butaiId)
 	end
 	return spawned, seen, kinds
 end
@@ -1047,6 +1106,8 @@ local function tick()
 					`部隊 {butai.id} の兵数 {butai.heisu} が個体の数より少ないので、{removed} 体を部隊へ戻した`
 				)
 			end
+			-- 増援の部隊の個体の歩く速さをそろえる（上忍の撃破で上忍なしの部隊になった増援の個体も、ここで戻す。#181）
+			syncZoenSpeed(butai.id)
 		end
 	end
 	if not enabled then
@@ -1671,6 +1732,7 @@ function GeninKotaiService.start()
 			table.clear(kotai)
 			table.clear(kotaiGun)
 			table.clear(kosenRecords)
+			table.clear(zoenSpeedOf)
 			forgetRequests("戦闘のフェーズが終わった")
 			forgetKaramachi()
 			table.clear(karamachiLongest)

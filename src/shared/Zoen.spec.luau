@@ -16,6 +16,8 @@ local PARAMS: Zoen.Params = {
 	GouryuKyori = 12,
 	Speed = 16,
 	AshiatoKyori = 4,
+	KotaiGouryuKyori = 22,
+	KotaiMachi = 6,
 }
 
 -- 便の判断の入力（省いた値は、率いる兵 20・合流中 0・定員 30・予備兵 60・孤立していない）
@@ -222,6 +224,61 @@ test("合流: 将の位置から GouryuKyori の内で合流する", function()
 end)
 
 test(
+	"合流: データが合流の距離に入っても、見えている兵が将から KotaiGouryuKyori より遠ければ待ち、近づいたら合流する。"
+		.. "KotaiMachi 秒待ったら遠い兵を残して合流する（#181 の PM判断 2026-10-23 朝）",
+	function()
+		local target = { x = 0, z = 0 }
+		local function gouryu(
+			position: Zoen.Point,
+			kotai: { Zoen.Point },
+			tochakuAt: number?,
+			now: number,
+			kotaiMachi: boolean?
+		): (boolean, Zoen.GouryuRiyu)
+			return Zoen.gouryuOf({
+				position = position,
+				target = target,
+				kotai = kotai,
+				tochakuAt = tochakuAt,
+				now = now,
+				kotaiMachi = kotaiMachi,
+			}, PARAMS)
+		end
+		-- データがまだ遠い
+		local ok, riyu = gouryu({ x = 0, z = 30 }, {}, nil, 0)
+		expect(ok).toBe(false)
+		expect(riyu).toBe("Tochu")
+		-- 個体が出ていなければ（プレイヤーから遠い）、データの位置だけで合流する
+		ok, riyu = gouryu({ x = 0, z = 10 }, {}, 0, 0)
+		expect(ok).toBe(true)
+		expect(riyu).toBe("Gouryu")
+		-- 見えている兵の1人が 30 後ろにいる間は待つ
+		local kotai = { { x = 0, z = 8 }, { x = 5, z = 12 }, { x = 0, z = 30 } }
+		ok, riyu = gouryu({ x = 0, z = 10 }, kotai, 0, 2)
+		expect(ok).toBe(false)
+		expect(riyu).toBe("KotaiMachi")
+		expect(Zoen.kotaiKyoriOf(kotai, target)).toBe(30)
+		-- その兵が 22 の内に来たら合流する
+		kotai[3] = { x = 0, z = 22 }
+		ok, riyu = gouryu({ x = 0, z = 10 }, kotai, 0, 3)
+		expect(ok).toBe(true)
+		expect(riyu).toBe("Gouryu")
+		-- 待つ秒数の上限を過ぎたら、遠い兵を残して合流する
+		kotai[3] = { x = 0, z = 60 }
+		ok, riyu = gouryu({ x = 0, z = 10 }, kotai, 0, 5.9)
+		expect(ok).toBe(false)
+		ok, riyu = gouryu({ x = 0, z = 10 }, kotai, 0, 6)
+		expect(ok).toBe(true)
+		expect(riyu).toBe("Machikiri")
+		-- 見えている兵を待たない比べる設定では、データの位置だけで合流する
+		ok, riyu = gouryu({ x = 0, z = 10 }, kotai, 0, 0, false)
+		expect(ok).toBe(true)
+		expect(riyu).toBe("Gouryu")
+		expect(Zoen.kotaiKyoriOf({}, target)).toBe(nil)
+	end
+)
+
+test(
 	"Config の Zoen 節: 便の兵数は 1 以上の整数、最初の便は通常の間隔より早く、出す距離は合流の距離・視界の外に出す輪・交戦の距離より"
 		.. "遠く実体化圏の内、足元に出さない距離は合流の距離の倍より遠く、走る速さは部隊と上忍の歩く速さより速い",
 	function()
@@ -238,5 +295,8 @@ test(
 		expect(p.Speed > Config.Butai.Speed).toBe(true)
 		expect(p.Speed > Config.Stats.Jonin.WalkSpeed).toBe(true)
 		expect(p.AshiatoKyori > 0 and p.AshiatoKyori < p.GouryuKyori).toBe(true)
+		-- 見えている兵を待つ距離は、合流の距離に部隊の広がりを足した距離以上。待つ秒数は正で、便の間隔より長くしすぎない
+		expect(p.KotaiGouryuKyori >= p.GouryuKyori + Config.GeninKotai.Spread).toBe(true)
+		expect(p.KotaiMachi > 0 and p.KotaiMachi <= p.Interval * 2).toBe(true)
 	end
 )

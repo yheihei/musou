@@ -2077,6 +2077,25 @@ function EnemyService.setButaiOf(model: Model, butaiId: string): boolean
 	return true
 end
 
+-- 出ている部隊の下忍の個体の歩く速さを speed（スタッド/秒）にする。nil なら種類の速さ（Genin 節の WalkSpeed）に戻す。
+-- #181 の PM判断 2026-10-23 朝: 将へ走る増援の部隊の個体だけ、走る間を増援の部隊の速さ（Zoen 節の Speed）にそろえ、合流したら戻す
+-- （GeninKotaiService が呼ぶ。全下忍は速くしない）。流している走りのモーションの再生の速さも、歩く速さに合わせ直す。
+-- 出ていなければ false
+function EnemyService.setKotaiSpeed(model: Model, speed: number?): boolean
+	local enemy = enemies[model]
+	if not enemy then
+		return false
+	end
+	local value = speed or enemy.def.WalkSpeed
+	enemy.humanoid.WalkSpeed = value
+	local rig = rigs[model]
+	local track = if rig then rig.motion.locomotionTrack else nil
+	if rig and track and rig.motion.locomotion == "Run" then
+		track:AdjustSpeed(Motions.geninRunPlaybackOf(value, Config.GeninMotion.RunSpeed))
+	end
+	return true
+end
+
 -- 交戦中の部隊の敵軍の個体が、近くのプレイヤーを狙うかを切り替える（確認用。止めると、個体戦の攻撃が
 -- プレイヤーに当たらないことを、攻撃トークンの攻撃と分けて確かめられる）
 function EnemyService.setKosenAggro(enabled: boolean)

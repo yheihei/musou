@@ -1375,6 +1375,8 @@ local SNAPSHOT = {
 		GouryuKyori = 12,
 		Speed = 16,
 		AshiatoKyori = 4,
+		KotaiGouryuKyori = 22,
+		KotaiMachi = 6,
 	},
 	HonjinBunri = {
 		Enabled = false,

@@ -15,8 +15,12 @@
 --   短ければ道筋の終わり。将からまっすぐ MinKyori より近ければ出さない（足元に湧かせない）。増援は、その点から道筋を逆にたどって
 --   将へ走る（道筋は相手の拠点と通れないつながりを通らないので、壁・岩・相手の拠点を越えない）
 -- - 追いかけ（oikake）: 将が動いたら、将の通った跡を AshiatoKyori ごとに経由点として足し、跡の上を走らせる（将が歩いた道は通れる道）
--- - 合流（isGouryu）: 増援の部隊が将（率いる部隊があれば部隊）の位置から GouryuKyori の内に入ったら合流する。合流する前の増援の兵は
---   将の部隊の兵数に入れない（先取りしない）
+-- - 合流（gouryuOf。#181 の PM判断 2026-10-23 朝「増援が本当に駆けつける」）: 増援の部隊のデータが将（率いる部隊があれば部隊）の
+--   位置から GouryuKyori の内に入り、出ている下忍の個体（見えている兵）がどれも将の位置から KotaiGouryuKyori の内に来たら合流する
+--   （帳簿の上で合流したのに見えている兵が遠くに残る、を避ける）。個体が出ていなければデータの位置だけで合流する。データが入ってから
+--   KotaiMachi 秒たったら、遠い個体が残っていても合流する（合流を止め続けない）。増援の個体の歩く速さは、走る間だけ増援の部隊の
+--   速さ（Speed）にそろえ、合流したら下忍の速さに戻す（GeninKotaiService。全下忍を速くしない）。合流する前の増援の兵は将の部隊の
+--   兵数に入れない（先取りしない）
 
 local Config = require("./Config")
 
@@ -53,6 +57,24 @@ export type Shutsugen = { position: Point, keiyuten: { Point }, mokutekichi: Poi
 
 -- 将を追いかける道筋。ashiato は最後に跡として残した将の位置
 export type Oikake = { keiyuten: { Point }, mokutekichi: Point, ashiato: Point }
+
+-- 合流の判断に渡す増援の部隊の様子
+export type GouryuInput = {
+	-- 増援の部隊のデータの位置と、将（率いる部隊があれば部隊）の位置
+	position: Point,
+	target: Point,
+	-- 出ている下忍の個体（見えている兵）の位置（生きているもの）
+	kotai: { Point },
+	-- データが GouryuKyori の内に入った時刻（入っていなければ nil）と今の時刻
+	tochakuAt: number?,
+	now: number,
+	-- 見えている兵を待つか（窓口の SetZoenKotai off で比べるときは false。省くと待つ）
+	kotaiMachi: boolean?,
+}
+
+-- 合流の判断の理由。Tochu はデータがまだ合流の距離の外、KotaiMachi は見えている兵を待っている、Gouryu は合流する、
+-- Machikiri は待つ秒数の上限で遠い兵を残して合流する
+export type GouryuRiyu = "Tochu" | "KotaiMachi" | "Gouryu" | "Machikiri"
 
 local Zoen = {}
 
@@ -168,6 +190,35 @@ end
 -- 増援の部隊の位置 position が、将（率いる部隊があれば部隊）の位置 target に合流したとみなす距離（GouryuKyori）の内か
 function Zoen.isGouryu(position: Point, target: Point, params: Params?): boolean
 	return distance(position, target) <= paramsOf(params).GouryuKyori
+end
+
+-- 見えている兵（kotai）のうち、将の位置 target から一番遠い兵までの距離。兵がいなければ nil
+function Zoen.kotaiKyoriOf(kotai: { Point }, target: Point): number?
+	local farthest: number? = nil
+	for _, point in kotai do
+		local gap = distance(point, target)
+		if farthest == nil or gap > farthest then
+			farthest = gap
+		end
+	end
+	return farthest
+end
+
+-- 合流するか（決まりは冒頭のコメント）。合流するかと、理由を返す
+function Zoen.gouryuOf(input: GouryuInput, params: Params?): (boolean, GouryuRiyu)
+	local p = paramsOf(params)
+	if not Zoen.isGouryu(input.position, input.target, p) then
+		return false, "Tochu"
+	end
+	local farthest = Zoen.kotaiKyoriOf(input.kotai, input.target)
+	if input.kotaiMachi == false or farthest == nil or farthest <= p.KotaiGouryuKyori then
+		return true, "Gouryu"
+	end
+	local tochakuAt = input.tochakuAt
+	if tochakuAt and input.now - tochakuAt >= p.KotaiMachi then
+		return true, "Machikiri"
+	end
+	return false, "KotaiMachi"
 end
 
 return Zoen

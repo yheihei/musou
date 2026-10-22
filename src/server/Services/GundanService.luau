@@ -73,7 +73,8 @@
 --   同じ複製のときに「{名前}が補充に戻る」（種類 Kikan。再編先の名前を添える）を帰還ごとに1回だけ送る（GundanNotice.kikanKaishiOf。
 --   帰還不能で待つ間・再編先が決まる前・突撃は送らず、再編中断の選び直しでは重ねない。再編に入るか健在・突撃・再起待ち・退場に
 --   移ったら帰還を終える）。両軍とも送り、知らせの gun が上忍の軍（音は #138 で陣営から良し悪しを決める）
--- - 窓口の DumpGundan・LogGundan・GundanSaikiNow・GundanSonmoYobihei・SetGundanYobihei・SetSeiatsuSaisetsuzoku・DamageZoen（確認用）
+-- - 窓口の DumpGundan・LogGundan・GundanSaikiNow・GundanSonmoYobihei・SetGundanYobihei・SetSeiatsuSaisetsuzoku・DamageZoen・
+--   DumpZoenKotai・SetZoenKotai（確認用）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -93,6 +94,7 @@ local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local FukuheiService = require(script.Parent.FukuheiService)
+local GeninKotaiService = require(script.Parent.GeninKotaiService)
 local HikeiService = require(script.Parent.HikeiService)
 local HoshinService = require(script.Parent.HoshinService)
 local JoninService = require(script.Parent.JoninService)
@@ -1372,6 +1374,47 @@ local function registerDebugCommands()
 			-- 拠点の耐久には数えない（確認用。帳簿の損耗は次の間隔の douki で数える）
 			local heisu = ButaiService.changeHeisu(butaiId, -amount, true) or 0
 			return `増援の部隊 {butaiId} の兵数を {heisu} にした（{amount} 減らした。次の間隔で損耗に数える）`
+		end
+	)
+	DebugCommand.register(
+		"DumpZoenKotai",
+		"",
+		"増援（#181）の見えている兵と将の距離を JSON で返す（PM判断 2026-10-23 朝の確かめ用）。上忍の軍団ごとに、状態 jotai・将（率いる"
+			.. "部隊があれば部隊）の位置 target・合流する前の増援の部隊ごとのデータの距離 data と出ている個体の距離 kotai（近い順）と"
+			.. "データが合流の距離に入ってからの秒 machi・率いる部隊の出ている個体の、部隊の位置からの距離 butai（近い順）。"
+			.. "見えている兵を待つか kotaiMachi も添える",
+		function()
+			local current = state
+			if not current then
+				return "帳簿を使うステージに出撃していない"
+			end
+			local now = os.clock()
+			local list = {}
+			for _, gundan in Gundan.list(current) do
+				local joninId = gundan.jonin
+				local jonin = if gundan.kind == "Jonin" and joninId then JoninService.get(joninId) else nil
+				if jonin and gundan.jotai ~= "Taijo" and gundan.jotai ~= "Saikimachi" then
+					table.insert(list, ZoenService.kotaiJokyoOf(gundan, jonin, now))
+				end
+			end
+			return HttpService:JSONEncode({ kotaiMachi = ZoenService.kotaiMachiEnabled(), gundan = list })
+		end
+	)
+	DebugCommand.register(
+		"SetZoenKotai",
+		"<on|off|default>",
+		"増援（#181）の見えている兵を、将の部隊に合流する前に近づかせるか（PM判断 2026-10-23 朝の比べる設定）。on（既定）は、走る間の"
+			.. "増援の個体の歩く速さを増援の部隊の速さ（Config.luau の Zoen 節の Speed）にそろえて合流したら戻し、データが合流の距離に入っても"
+			.. "見えている兵が将から KotaiGouryuKyori の内に来るまで（最大 KotaiMachi 秒）合流を待つ。off は前の決まり（個体は下忍の速さのまま、"
+			.. "データの位置だけで合流する）。テストプレイを止めれば消える（比べる確認用）",
+		function(value)
+			local enabled = switchOf(value)
+			local on = enabled ~= false
+			ZoenService.setKotaiMachi(on)
+			GeninKotaiService.setZoenSpeed(on)
+			return if on
+				then "増援の見えている兵を近づかせる（走る間の個体を増援の速さにそろえ、見えている兵が近づくまで合流を待つ）"
+				else "増援の見えている兵を待たない（前の決まり。個体は下忍の速さで、データの位置だけで合流する）"
 		end
 	)
 	DebugCommand.register(
