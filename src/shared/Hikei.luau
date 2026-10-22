@@ -24,6 +24,10 @@ export type Definition = {
 	displayName: string,
 	-- 選択画面に出す効果の説明。{秒} は Config.luau の効果時間に置き換える（describe）
 	description: string,
+	-- 墨帯のカットイン（Sumiobi）に出す、効果と対象が分かる短い一文（#182 の PM判断 2026-10-22 17:45）。帯の説明は1行で、狭い
+	-- 画面では読める 12px まで縮めても入らなければ末尾を切るので、選択画面の全文より短くし、秒数や落石の一本道の例外を末尾で
+	-- 失わない長さにする。{秒} は Config.luau の効果時間、{割合} は Config.luau の割合（WARIAI）に置き換える（tanbunOf）
+	tanbun: string,
 	-- 強化の秘計か。大喝で打ち消せる
 	kyoka: boolean,
 	target: TargetKind,
@@ -88,6 +92,7 @@ local definitions: { [string]: Definition } = {
 		id = "Fukuhei",
 		displayName = "伏兵",
 		description = "足元に味方の部隊を{秒}秒潜ませ、近づいた敵の部隊を奇襲して士気を下げる",
+		tanbun = "足元に部隊を{秒}秒潜ませ、近づく敵を奇襲する",
 		kyoka = false,
 		target = "Underfoot",
 		affects = "Own",
@@ -96,6 +101,7 @@ local definitions: { [string]: Definition } = {
 		id = "Rakuseki",
 		displayName = "落石",
 		description = "落石地点の道を岩で塞ぎ、戦いの終わりまで敵の兵站線を切る（一本道は{秒}秒）",
+		tanbun = "道を塞ぎ、敵の兵站線を切る（一本道は{秒}秒）",
 		kyoka = false,
 		target = "RakusekiChiten",
 		affects = "Opponent",
@@ -104,6 +110,7 @@ local definitions: { [string]: Definition } = {
 		id = "Daikakei",
 		displayName = "大火計",
 		description = "決められた地域にいる敵へ、まとめて大ダメージを与える",
+		tanbun = "大火計地域の敵にまとめて大ダメージを与える",
 		kyoka = false,
 		target = "DaikakeiChiiki",
 		affects = "Opponent",
@@ -112,6 +119,8 @@ local definitions: { [string]: Definition } = {
 		id = "Hyoroko",
 		displayName = "兵糧庫",
 		description = "中にいる味方の拠点を改築する。兵站線が切れても孤立しない",
+		-- 対象は自分の軍の通常拠点だけ（本陣は NoTarget）。#136 の PM判断 2026-10-22 18:39 の文
+		tanbun = "味方の通常拠点を、兵站が切れても孤立しない兵糧庫にする",
 		kyoka = false,
 		target = "OwnKyoten",
 		affects = "Own",
@@ -120,6 +129,7 @@ local definitions: { [string]: Definition } = {
 		id = "Bakuhawana",
 		displayName = "爆破罠",
 		description = "中にいる味方の拠点に仕掛ける。耐久が3分の1まで減ると爆発し、拠点内の敵を吹き飛ばす",
+		tanbun = "耐久が{割合}で爆発し、拠点内の敵を吹き飛ばす",
 		kyoka = false,
 		target = "OwnKyoten",
 		affects = "Own",
@@ -128,6 +138,7 @@ local definitions: { [string]: Definition } = {
 		id = "Chohatsu",
 		displayName = "挑発",
 		description = "近くの敵の上忍を、{秒}秒自分のところへ誘い出す",
+		tanbun = "近くの敵の上忍を、{秒}秒自分へ誘い出す",
 		kyoka = false,
 		target = "Nearby",
 		affects = "Opponent",
@@ -136,6 +147,7 @@ local definitions: { [string]: Definition } = {
 		id = "Kishinka",
 		displayName = "鬼神化",
 		description = "{秒}秒、自分の攻撃と防御が上がり、のけぞらなくなる",
+		tanbun = "{秒}秒、攻撃と防御が上がり、のけぞらない",
 		kyoka = true,
 		target = "Self",
 		affects = "Own",
@@ -144,6 +156,7 @@ local definitions: { [string]: Definition } = {
 		id = "Daikatsu",
 		displayName = "大喝",
 		description = "敵の強化の秘計を打ち消し、周りの敵を{秒}秒動揺させる",
+		tanbun = "周りの敵の強化を打ち消し、{秒}秒動揺させる",
 		kyoka = false,
 		target = "Nearby",
 		affects = "Opponent",
@@ -156,18 +169,58 @@ function Hikei.get(id: string): Definition?
 	return definitions[id]
 end
 
+-- 説明の {割合} に入れる Config.luau の割合（秘計ごと）。爆破罠は爆発する耐久の、耐久の上限に対する割合
+local WARIAI: { [string]: () -> number } = {
+	Bakuhawana = function()
+		return Config.Bakuhawana.Rate
+	end,
+}
+
+-- 割合 rate（0〜1）の文。1 を2以上の整数で割った割合は「N分の1」（1/3 は 3分の1）、ほかは百分率（0.4 は 40%）
+function Hikei.wariaiMojiOf(rate: number): string
+	if rate > 0 then
+		local n = 1 / rate
+		local rounded = math.round(n)
+		if rounded >= 2 and math.abs(n - rounded) < 1e-6 then
+			return `{rounded}分の1`
+		end
+	end
+	return `{math.round(rate * 100)}%`
+end
+
+-- 秘計 id の説明の文 text の {秒} を Config.luau の効果時間に、{割合} を割合の文（WARIAI・wariaiMojiOf）に置き換える
+local function fill(id: string, text: string): string
+	local duration = Config.Hikei.Duration[id]
+	if duration then
+		text = string.gsub(text, "{秒}", tostring(duration))
+	end
+	local wariai = WARIAI[id]
+	if wariai then
+		local moji = Hikei.wariaiMojiOf(wariai())
+		text = string.gsub(text, "{割合}", function()
+			return moji
+		end)
+	end
+	return text
+end
+
 -- 選択画面に出す効果の説明。{秒} を Config.luau の効果時間に置き換える。定義に無い秘計は空
 function Hikei.describe(id: string): string
 	local definition = definitions[id]
 	if not definition then
 		return ""
 	end
-	local duration = Config.Hikei.Duration[id]
-	local text = definition.description
-	if duration then
-		text = string.gsub(text, "{秒}", tostring(duration))
+	return fill(id, definition.description)
+end
+
+-- 墨帯のカットインに出す短い説明（定義の tanbun）。{秒} と {割合} を Config.luau の値に置き換える。定義に無い秘計は空。
+-- 選択画面の説明（describe）は変えない
+function Hikei.tanbunOf(id: string): string
+	local definition = definitions[id]
+	if not definition then
+		return ""
 	end
-	return text
+	return fill(id, definition.tanbun)
 end
 
 -- 定義にある秘計の ID を設計の表の順に返す。プレイヤーが選べるのは、このうち覚えた秘計（Jukurendo.learned）だけ

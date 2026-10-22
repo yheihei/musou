@@ -1,4 +1,5 @@
 --!strict
+local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local Hikei = require("./Hikei")
 local KaoGraphic = require("./KaoGraphic")
@@ -213,23 +214,30 @@ test("打ち切ったら、その時の見え方から 0.15 秒で薄くして�
 end)
 
 test(
-	"秘計の帯の文は、秘計の名前・熟練度の系統の札・効果時間を入れた説明。見本の兵糧庫は「堅牢」",
+	"秘計の帯の文は、秘計の名前・熟練度の系統の札・選択画面の全文でない短い説明。見本の兵糧庫は「堅牢」",
 	function()
 		local hyoroko = Sumiobi.hikeiMojiOf("Hyoroko") :: Sumiobi.HikeiMoji
 		expect(hyoroko.mei).toBe("兵糧庫")
 		expect(hyoroko.fuda).toBe("堅牢")
 		expect(hyoroko.setsumei).toBe(
-			"中にいる味方の拠点を改築する。兵站線が切れても孤立しない"
+			"味方の通常拠点を、兵站が切れても孤立しない兵糧庫にする"
 		)
 		local kishinka = Sumiobi.hikeiMojiOf("Kishinka") :: Sumiobi.HikeiMoji
 		expect(kishinka.fuda).toBe("武勇")
-		expect(kishinka.setsumei).toBe(Hikei.describe("Kishinka"))
+		expect(kishinka.setsumei).toBe(Hikei.tanbunOf("Kishinka"))
 		expect(string.find(kishinka.setsumei, "{秒}", 1, true)).toBe(nil)
 		for _, id in Hikei.selectable() do
 			local moji = Sumiobi.hikeiMojiOf(id) :: Sumiobi.HikeiMoji
 			expect(moji.mei).toBe((Hikei.get(id) :: Hikei.Definition).displayName)
 			expect(moji.fuda ~= nil).toBe(true)
+			expect(moji.setsumei).toBe(Hikei.tanbunOf(id))
+			expect(moji.setsumei ~= Hikei.describe(id)).toBe(true)
 		end
+		-- 発動のほかの場面の短い文を渡すと、説明はその文になる（名前と札は同じ）
+		local hoka = Sumiobi.hikeiMojiOf("Fukuhei", "ほかの短い文") :: Sumiobi.HikeiMoji
+		expect(hoka.mei).toBe("伏兵")
+		expect(hoka.fuda).toBe("堅牢")
+		expect(hoka.setsumei).toBe("ほかの短い文")
 		expect(Sumiobi.hikeiMojiOf("Nai")).toBe(nil)
 	end
 )
@@ -261,6 +269,148 @@ test("説明は帯の中に入る大きさまで縮め、実際の画面で 12px
 	size = Sumiobi.setsumeiSizeOf(long, 1400, 0.4, measure)
 	expect(size * 0.4).toBeNear(12)
 end)
+
+-- 説明の幅の見積もり（文字の大きさ size で測った幅）。広めの見積もりは、全角を文字の大きさで数える（BattleStatus.textWidth）
+local function hiroiHaba(text: string, size: number): number
+	return BattleStatus.textWidth(text, size)
+end
+
+local function emHaba(text: string, size: number, zenkaku: number, hankaku: number, kuhaku: number): number
+	local em = 0
+	for _, code in utf8.codes(text) do
+		if code == 32 then
+			em += kuhaku
+		elseif code < 128 then
+			em += hankaku
+		else
+			em += zenkaku
+		end
+	end
+	return em * size
+end
+
+-- Studio に近い見積もり（ShosaiWaku.spec と同じ。全角は文字の大きさの 0.72 倍、半角は 0.55 倍、空白は 0.28 倍）
+local function chikaiHaba(text: string, size: number): number
+	return emHaba(text, size, 0.72, 0.55, 0.28)
+end
+
+-- 墨帯の説明の Studio の実測に合わせた見積もり。8688a48 の Studio（窓 1179×761、倍率 0.921）で8種の説明（選択画面の全文）を
+-- 15.7px（見本の 17px × 0.921）の太字で出した幅は、どれも Studio に近い見積もりの 0.89〜0.90 倍だった（全角1字で約 0.64 倍。
+-- #136 の 10/22 の報告）。一番広い値を切り上げて、全角 0.65 倍・半角 0.5 倍・空白 0.25 倍にする
+local function jissokuHaba(text: string, size: number): number
+	return emHaba(text, size, 0.65, 0.5, 0.25)
+end
+
+test(
+	"墨帯の説明の実測に合わせた見積もりは、8688a48 の Studio で測った8種の説明の幅より狭くない",
+	function()
+		local okiba = Sumiobi.pcOkibaOf("Hikei", 1179, 761, 3) :: Sumiobi.Okiba
+		expect(okiba.scale).toBeNear(0.921, 1e-3)
+		local size = Config.Sumiobi.Hikei.SetsumeiSize * okiba.scale
+		-- #136 の報告の「説明の字の幅」（画面のピクセル）
+		local jissoku = {
+			Fukuhei = 353,
+			Rakuseki = 369,
+			Daikakei = 262,
+			Hyoroko = 282,
+			Bakuhawana = 417,
+			Chohatsu = 225,
+			Kishinka = 248,
+			Daikatsu = 259,
+		}
+		for id, width in jissoku do
+			local text = Hikei.describe(id)
+			expect(jissokuHaba(text, size) >= width).toBe(true)
+			-- Studio に近い見積もりは1割ほど広い
+			expect(chikaiHaba(text, size) > jissokuHaba(text, size)).toBe(true)
+		end
+	end
+)
+
+test(
+	"秘計の帯の短い説明は8種とも、PC の窓とタッチの配置の代表的な画面で、読める 12px 以上で末尾を切らずに入る",
+	function()
+		local h = Config.Sumiobi.Hikei
+		local minText = Config.SmallScreen.MinTextSize
+		local texts = {}
+		for _, id in Hikei.selectable() do
+			table.insert(texts, Hikei.tanbunOf(id))
+		end
+		local failures = {}
+		-- 置き場所 okiba に説明を出して、末尾を切るか 12px を下回るなら failures に足す。chijimenai なら縮めたときも足す
+		local function check(
+			name: string,
+			okiba: Sumiobi.Okiba,
+			measure: (string, number) -> number,
+			chijimenai: boolean
+		)
+			for _, text in texts do
+				local size, box = Sumiobi.setsumeiSizeOf(text, okiba.nagasa, okiba.scale, measure)
+				if measure(text, size) > box + 1e-6 then
+					table.insert(failures, `{name}: {text} の末尾を切る`)
+				end
+				if size * okiba.scale < minText - 1e-6 then
+					table.insert(failures, `{name}: {text} が 12px より小さい`)
+				end
+				if chijimenai and size < math.max(h.SetsumeiSize, minText / okiba.scale) - 1e-6 then
+					table.insert(failures, `{name}: {text} を縮める`)
+				end
+			end
+		end
+		-- PC の窓（右下の秘計の枚 0〜3 枚）は、広めの見積もりでも縮めずに入る
+		for count = 0, 3 do
+			for width = 800, 2600, 40 do
+				for height = 500, 1440, 20 do
+					if width < height then
+						continue
+					end
+					local okiba = Sumiobi.pcOkibaOf("Hikei", width, height, count)
+					if okiba then
+						check(`PC {width}x{height} 枚{count}`, okiba, hiroiHaba, true)
+					end
+				end
+			end
+		end
+		-- よく使うスマホとタブレットの横画面のタッチの配置は、Studio に近い見積もりで入る
+		for _, size in
+			{
+				{ 560, 240 },
+				{ 560, 285 },
+				{ 568, 320 },
+				{ 640, 360 },
+				{ 667, 317 },
+				{ 667, 375 },
+				{ 736, 414 },
+				{ 800, 360 },
+				{ 812, 375 },
+				{ 844, 390 },
+				{ 852, 393 },
+				{ 896, 414 },
+				{ 915, 412 },
+				{ 932, 430 },
+				{ 1024, 768 },
+				{ 1180, 820 },
+				{ 1366, 1024 },
+			}
+		do
+			local okiba = Sumiobi.touchOkibaOf("Hikei", TouchLayout.compute(size[1], size[2])) :: Sumiobi.Okiba
+			check(`タッチ {size[1]}x{size[2]}`, okiba, chikaiHaba, false)
+		end
+		-- 横長の 560x240〜2600x1100 のどのタッチの配置も、Studio の実測に合わせた見積もりで入る
+		for width = 560, 2600, 40 do
+			for height = 240, 1100, 20 do
+				if width < height then
+					continue
+				end
+				local okiba = Sumiobi.touchOkibaOf("Hikei", TouchLayout.compute(width, height))
+				if okiba then
+					check(`タッチ {width}x{height}`, okiba, jissokuHaba, false)
+				end
+			end
+		end
+		expect(failures).toEqual({})
+	end
+)
 
 -- 帯と顔（秘計）か箱（節目）の範囲（画面のピクセル）
 local function partsOf(shurui: Sumiobi.Shurui, okiba: Sumiobi.Okiba): { Rect }

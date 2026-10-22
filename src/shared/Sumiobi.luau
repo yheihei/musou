@@ -566,9 +566,10 @@ function Sumiobi.uchikiriOf(dt: number): number
 	return 1 - clamp01(dt / Config.Sumiobi.Uchikiri)
 end
 
--- 秘計 id の帯に出す文。名前、系統の札（熟練度の系統の名前。見本の兵糧庫の「堅牢」）、説明（効果時間を入れた選択画面の説明）。
--- 定義に無い秘計は nil
-function Sumiobi.hikeiMojiOf(id: string): HikeiMoji?
+-- 秘計 id の帯に出す文。名前、系統の札（熟練度の系統の名前。見本の兵糧庫の「堅牢」）、説明。説明は選択画面の全文
+-- （Hikei.describe）でなく、効果と対象が分かる短い一文（Hikei.tanbunOf。#182 の PM判断 2026-10-22 17:45）。発動のほかの
+-- 場面で別の短い文を出すときは setsumei に渡す。定義に無い秘計は nil
+function Sumiobi.hikeiMojiOf(id: string, setsumei: string?): HikeiMoji?
 	local definition = Hikei.get(id)
 	if not definition then
 		return nil
@@ -577,7 +578,7 @@ function Sumiobi.hikeiMojiOf(id: string): HikeiMoji?
 	return {
 		mei = definition.displayName,
 		fuda = if keito then Jukurendo.names[keito] else nil,
-		setsumei = Hikei.describe(id),
+		setsumei = setsumei or Hikei.tanbunOf(id),
 	}
 end
 

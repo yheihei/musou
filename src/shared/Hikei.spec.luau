@@ -402,10 +402,67 @@ end)
 
 test("{秒} を使う説明の秘計には効果時間がある", function()
 	for id, definition in Hikei.definitions do
-		if string.find(definition.description, "{秒}", 1, true) then
-			expect(Config.Hikei.Duration[id] ~= nil).toBe(true)
+		for _, text in { definition.description, definition.tanbun } do
+			if string.find(text, "{秒}", 1, true) then
+				expect(Config.Hikei.Duration[id] ~= nil).toBe(true)
+			end
 		end
 	end
+end)
+
+test(
+	"墨帯の短い説明は8種とも選択画面の説明より短く、{秒} と {割合} は Config.luau の値に置き換わる（選択画面の説明は変えない）",
+	function()
+		for _, id in M1_HIKEI do
+			local tanbun = Hikei.tanbunOf(id)
+			expect(#tanbun > 0).toBe(true)
+			expect(string.find(tanbun, "{", 1, true)).toBe(nil)
+			expect((utf8.len(tanbun) :: number) < (utf8.len(Hikei.describe(id)) :: number)).toBe(true)
+		end
+		local duration = Config.Hikei.Duration
+		-- 秒数は Config.luau の効果時間。落石は一本道の例外を末尾に残す
+		expect(Hikei.tanbunOf("Fukuhei")).toBe(
+			`足元に部隊を{duration.Fukuhei}秒潜ませ、近づく敵を奇襲する`
+		)
+		expect(Hikei.tanbunOf("Rakuseki")).toBe(
+			`道を塞ぎ、敵の兵站線を切る（一本道は{duration.Rakuseki}秒）`
+		)
+		expect(Hikei.tanbunOf("Chohatsu")).toBe(
+			`近くの敵の上忍を、{duration.Chohatsu}秒自分へ誘い出す`
+		)
+		expect(Hikei.tanbunOf("Kishinka")).toBe(
+			`{duration.Kishinka}秒、攻撃と防御が上がり、のけぞらない`
+		)
+		expect(Hikei.tanbunOf("Daikatsu")).toBe(
+			`周りの敵の強化を打ち消し、{duration.Daikatsu}秒動揺させる`
+		)
+		-- 爆破罠の爆発する割合は Config.luau の Bakuhawana 節の Rate（1/3 は「3分の1」）
+		expect(Hikei.tanbunOf("Bakuhawana")).toBe(
+			`耐久が{Hikei.wariaiMojiOf(Config.Bakuhawana.Rate)}で爆発し、拠点内の敵を吹き飛ばす`
+		)
+		-- 兵糧庫は本陣が対象の外なことが分かる文（#136 の PM判断 2026-10-22 18:39）
+		expect(Hikei.tanbunOf("Hyoroko")).toBe(
+			"味方の通常拠点を、兵站が切れても孤立しない兵糧庫にする"
+		)
+		expect(Hikei.tanbunOf("Daikakei")).toBe("大火計地域の敵にまとめて大ダメージを与える")
+		expect(Hikei.tanbunOf("Nowhere")).toBe("")
+		-- 選択画面の説明はそのまま
+		expect(Hikei.describe("Hyoroko")).toBe(
+			"中にいる味方の拠点を改築する。兵站線が切れても孤立しない"
+		)
+		expect(Hikei.describe("Bakuhawana")).toBe(
+			"中にいる味方の拠点に仕掛ける。耐久が3分の1まで減ると爆発し、拠点内の敵を吹き飛ばす"
+		)
+	end
+)
+
+test("割合の文は、1 を2以上の整数で割った割合なら「N分の1」、ほかは百分率", function()
+	expect(Hikei.wariaiMojiOf(1 / 3)).toBe("3分の1")
+	expect(Hikei.wariaiMojiOf(0.25)).toBe("4分の1")
+	expect(Hikei.wariaiMojiOf(0.5)).toBe("2分の1")
+	expect(Hikei.wariaiMojiOf(0.4)).toBe("40%")
+	expect(Hikei.wariaiMojiOf(2 / 3)).toBe("67%")
+	expect(Hikei.wariaiMojiOf(1)).toBe("100%")
 end)
 
 test("大火計地域までの距離は、範囲の中なら 0、外なら縁までの距離", function()
