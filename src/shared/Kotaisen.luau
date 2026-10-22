@@ -23,12 +23,20 @@
 --   済ませ、満ちた控えを残せた（出ていない兵は満ちた兵1人ずつ失う）。今は、損害が出ていない兵に当たっても出ている個体に
 --   当たっても、計算の担当の体力の合計（出ている個体の体力 + 出ていない兵の満ちた体力 − 端数）は計算が与えた分だけ減る
 --
--- 相手の選び方（erabu・tsuzukeru）
+-- 相手の選び方（erabu・tsuzukeru・hazusu）
 -- - 個体は、交戦の相手の部隊の出ている個体から、SearchRange 以内で見通せる（間に壁が無い）相手を選ぶ。自分を狙っている
 --   相手を先に（斬り合いの組にする）、ほかはほかの個体に狙われている数が MaxPerAite 未満の相手の近い順（同じなら ID の順）。
 --   1体の相手に群がらず、相手の数より多い側の個体は相手を持たずに控える（計算の担当）
+-- - 相手を持たない個体（控えと、相手を失って選び直す個体）は、自分を狙っている相手が届くところ（SearchRange 以内で見通せる）に
+--   いれば、その相手がほかの個体に MaxPerAite 体まで狙われていても応戦する（#89 の PM判断 2026-10-22 13:45「到達可能な相手から
+--   狙われた控えは帰隊よりその相手への接近・応戦を優先」）。自分を狙っている相手の相手は自分なので、その相手を狙うほかの個体は
+--   片側だけで狙っている（斬り合いの組でない）。呼ぶ側（EnemyService）はそのうち1体（hazusu。相手から一番遠い個体）の相手を
+--   外して選び直させ、1体の相手を狙う数は MaxPerAite のまま。外れた個体が、自分を狙う相手に応戦して同じことが続いても、1回ごとに
+--   斬り合いの組が1つ増え、組は崩さないので、1回の判断の中で終わる。前は、控えは狙われても相手が埋まっていれば相手を持たずに
+--   部隊へ戻って歩き、狙った個体は戻る控えを追いかけ、その個体をまた別の個体が片側だけで狙う（追いかけるだけの列になる）ことがあった
 -- - 選んだ相手は、倒れた・消えた・KeepRange より離れた・見通せなくなった（壁の向こうへ回られて届かない）・GiveUp 秒のあいだ
---   攻撃が届く距離に入れなかったときだけ選び直す（毎回取り替えてうろつかない）。GiveUp で替えるときは、その相手を外して選ぶ
+--   攻撃が届く距離に入れなかったときだけ選び直す（毎回取り替えてうろつかない）。GiveUp で替えるときは、その相手を外して選ぶ。
+--   続けている相手を替えるのは、ほかには上の応戦で外れるときだけ（斬り合いの組は外さない）
 --
 -- 攻撃（todoku・damage・strengthOf）
 -- - 攻撃は、相手までの水平の距離が攻撃の届く距離（下忍の AttackRange）以内で、間に壁が無く、攻撃の間隔
@@ -106,11 +114,13 @@ function Kotaisen.tsuzukeru(jibun: Point, aite: Point?, machi: number, mitooshi:
 	return sees(mitooshi, jibun, aite)
 end
 
--- 攻める相手を選び、その ID を返す（いなければ nil）。nerawareta は候補の ID ごとの、ほかの個体に狙われている数、
--- mukau は自分を狙っている候補の ID、nozoku は外す相手の ID（GiveUp で替えるとき）。SearchRange 以内で見通せて、狙われている
--- 数が MaxPerAite 未満の候補のうち、自分を狙っている候補を先に、ほかは近い順（同じなら ID の順）に選ぶ。自分を狙っている候補でも、
--- ほかの個体がもう狙っていれば選ばない（数の少ない側の個体に2体ずつ付いて、数の少ない側だけが個体戦で倒れ続けないように）。
--- 見通せるかは順に、見つかるまでだけ確かめる
+-- 攻める相手を選び、その ID と、選んだ相手がもうほかの個体に MaxPerAite 体まで狙われているか（応戦で取り返すか）を返す
+-- （いなければ nil, false）。nerawareta は候補の ID ごとの、ほかの個体に狙われている数、mukau は自分を狙っている候補の ID、
+-- nozoku は外す相手の ID（GiveUp で替えるとき）。SearchRange 以内で見通せる候補のうち、自分を狙っている候補を先に（狙われている
+-- 数が MaxPerAite 未満の候補を先に、近い順）、ほかは狙われている数が MaxPerAite 未満の候補の近い順（同じなら ID の順）に選ぶ。
+-- 自分を狙っている候補は、ほかの個体がもう MaxPerAite 体まで狙っていても選ぶ（応戦。#89 の PM判断 2026-10-22 13:45）。
+-- 2つ目の戻り値が true なら、呼ぶ側はその候補を狙うほかの個体を1体（hazusu）外して、1体の相手を狙う数を MaxPerAite に保つ
+-- （数の少ない側の個体に2体ずつ付いて、数の少ない側だけが個体戦で倒れ続けないように）。見通せるかは順に、見つかるまでだけ確かめる
 function Kotaisen.erabu(
 	jibun: Point,
 	kouho: { Kouho },
@@ -119,22 +129,25 @@ function Kotaisen.erabu(
 	mitooshi: Mitooshi?,
 	params: Params?,
 	nozoku: string?
-): string?
+): (string?, boolean)
 	local p = params or Config.Zensen
-	type Entry = { item: Kouho, mutual: boolean, distance: number }
+	type Entry = { item: Kouho, mutual: boolean, full: boolean, distance: number }
 	local order: { Entry } = {}
 	for _, item in kouho do
 		if item.id ~= nozoku then
 			local distance = distanceOf(jibun, item)
 			local mutual = mukau ~= nil and mukau[item.id] == true
-			if distance <= p.SearchRange and (nerawareta[item.id] or 0) < p.MaxPerAite then
-				table.insert(order, { item = item, mutual = mutual, distance = distance })
+			local full = (nerawareta[item.id] or 0) >= p.MaxPerAite
+			if distance <= p.SearchRange and (mutual or not full) then
+				table.insert(order, { item = item, mutual = mutual, full = full, distance = distance })
 			end
 		end
 	end
 	table.sort(order, function(a: Entry, b: Entry): boolean
 		if a.mutual ~= b.mutual then
 			return a.mutual
+		elseif a.full ~= b.full then
+			return not a.full
 		elseif a.distance ~= b.distance then
 			return a.distance < b.distance
 		end
@@ -142,10 +155,25 @@ function Kotaisen.erabu(
 	end)
 	for _, entry in order do
 		if sees(mitooshi, jibun, entry.item) then
-			return entry.item.id
+			return entry.item.id, entry.full
 		end
 	end
-	return nil
+	return nil, false
+end
+
+-- 応戦で取り返す相手 aite を狙っているほかの個体 nerau（自分を除く。どれも片側だけで狙っている）から、相手を外す1体を選び、
+-- その ID を返す（いなければ nil）。相手から一番遠い個体（同じなら ID の順）。近くで斬っている個体は残す
+function Kotaisen.hazusu(aite: Point, nerau: { Kouho }): string?
+	local best: Kouho? = nil
+	local bestDistance = -math.huge
+	for _, item in nerau do
+		local distance = distanceOf(aite, item)
+		if best == nil or distance > bestDistance or (distance == bestDistance and item.id < best.id) then
+			best = item
+			bestDistance = distance
+		end
+	end
+	return if best then best.id else nil
 end
 
 -- 相手に攻撃が届くか（水平の距離が range 以内で、間に壁が無い）

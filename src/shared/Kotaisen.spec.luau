@@ -133,7 +133,7 @@ test(
 )
 
 test(
-	"1体の相手は MaxPerAite 体までしか狙わず、自分を狙う相手は先に選んで斬り合いの組にする（ほかに狙われていれば選ばない）",
+	"1体の相手は MaxPerAite 体までしか狙わず、自分を狙う相手は先に選んで斬り合いの組にする",
 	function()
 		local jibun = { x = 0, z = 0 }
 		local kouho = { { id = "Genin1", x = 10, z = 0 }, { id = "Genin2", x = 20, z = 0 } }
@@ -142,11 +142,249 @@ test(
 		expect(Kotaisen.erabu(jibun, kouho, { Genin1 = 1 }, nil, nil, PARAMS)).toBe("Genin2")
 		-- 全員が狙われていれば相手を持たない（控えて交戦の計算に入る）
 		expect(Kotaisen.erabu(jibun, kouho, { Genin1 = 1, Genin2 = 1 }, nil, nil, PARAMS)).toBe(nil)
-		-- 自分を狙っている Genin2 は、遠くても先に選ぶ
-		expect(Kotaisen.erabu(jibun, kouho, {}, { Genin2 = true }, nil, PARAMS)).toBe("Genin2")
-		-- 自分を狙っていても、ほかの個体がもう狙っていれば選ばず、空いている近い Genin1 を選ぶ（2体で1体を囲まない）
-		expect(Kotaisen.erabu(jibun, kouho, { Genin2 = 1 }, { Genin2 = true }, nil, PARAMS)).toBe("Genin1")
-		expect(Kotaisen.erabu(jibun, kouho, { Genin1 = 1, Genin2 = 1 }, { Genin2 = true }, nil, PARAMS)).toBe(nil)
+		-- 自分を狙っている Genin2 は、遠くても先に選ぶ（取り返さなくてよいので2つ目は false）
+		local id, osen = Kotaisen.erabu(jibun, kouho, {}, { Genin2 = true }, nil, PARAMS)
+		expect(id).toBe("Genin2")
+		expect(osen).toBe(false)
+	end
+)
+
+test(
+	"相手を持たない個体は、自分を狙う相手がほかの個体に狙われていても応戦し、取り返すことを2つ目の戻り値で知らせる",
+	function()
+		local jibun = { x = 0, z = 0 }
+		local kouho = { { id = "Genin1", x = 10, z = 0 }, { id = "Genin2", x = 20, z = 0 } }
+		-- 前は、自分を狙う Genin2 がほかの個体に狙われていると選ばず、空いている Genin1 へ向かい（全員が狙われていれば相手を
+		-- 持たずに部隊へ戻り）、Genin2 は戻る個体を追いかけた。今は Genin2 に応戦し、2つ目の戻り値 true で、Genin2 を狙う
+		-- ほかの個体（片側だけで狙っている）を1体外させる
+		local id, osen = Kotaisen.erabu(jibun, kouho, { Genin2 = 1 }, { Genin2 = true }, nil, PARAMS)
+		expect(id).toBe("Genin2")
+		expect(osen).toBe(true)
+		id, osen = Kotaisen.erabu(jibun, kouho, { Genin1 = 1, Genin2 = 1 }, { Genin2 = true }, nil, PARAMS)
+		expect(id).toBe("Genin2")
+		expect(osen).toBe(true)
+		-- 自分を狙う相手が2体いれば、取り返さずに済む相手を先に（遠くても）選ぶ
+		id, osen = Kotaisen.erabu(jibun, kouho, { Genin1 = 1 }, { Genin1 = true, Genin2 = true }, nil, PARAMS)
+		expect(id).toBe("Genin2")
+		expect(osen).toBe(false)
+		-- 自分を狙っていない候補は、今までどおり狙われている数が MaxPerAite 未満のものだけ
+		id, osen = Kotaisen.erabu(jibun, kouho, { Genin1 = 1, Genin2 = 1 }, nil, nil, PARAMS)
+		expect(id).toBe(nil)
+		expect(osen).toBe(false)
+		-- 届かない（SearchRange より遠い）・GiveUp で外した相手には応戦しない
+		local toku = { { id = "Toku", x = 41, z = 0 } }
+		expect(Kotaisen.erabu(jibun, toku, { Toku = 1 }, { Toku = true }, nil, PARAMS)).toBe(nil)
+		expect(Kotaisen.erabu(jibun, kouho, { Genin2 = 1 }, { Genin2 = true }, nil, PARAMS, "Genin2")).toBe("Genin1")
+	end
+)
+
+test(
+	"応戦で相手を外すのは、取り返す相手から一番遠い個体（同じなら ID の順）",
+	function()
+		local aite = { x = 0, z = 0 }
+		expect(Kotaisen.hazusu(aite, {})).toBe(nil)
+		expect(Kotaisen.hazusu(aite, { { id = "Genin5", x = 3, z = 0 } })).toBe("Genin5")
+		local nerau = {
+			{ id = "Genin5", x = 3, z = 0 },
+			{ id = "Genin7", x = 0, z = 12 },
+			{ id = "Genin6", x = -12, z = 0 },
+		}
+		expect(Kotaisen.hazusu(aite, nerau)).toBe("Genin6")
+		expect(Kotaisen.hazusu(aite, { nerau[1] })).toBe("Genin5")
+	end
+)
+
+-- EnemyService.assignKirikomi の相手の決め方を、本物の erabu・tsuzukeru・hazusu でなぞる。heiList は両軍の個体（gun で軍、aite で
+-- 今の相手の ID）。今の相手を続けられる個体を先に数え、ほかは順に選び直す。応戦で外れた個体は後ろに足して同じ判断の中で選び直す。
+-- 1回の判断のあとの相手（ID ごと）と、応戦の回数を返す
+type Hei = { id: string, gun: string, x: number, z: number, aite: string? }
+local function assign(heiList: { Hei }): ({ [string]: string? }, number)
+	local byId: { [string]: Hei } = {}
+	for _, item in heiList do
+		byId[item.id] = item
+	end
+	local nerawareta: { [string]: number } = {}
+	local mukauOf: { [string]: { [string]: boolean } } = {}
+	local nerauOf: { [string]: { string } } = {}
+	local function nerau(attacker: Hei, aite: Hei)
+		nerawareta[aite.id] = (nerawareta[aite.id] or 0) + 1
+		mukauOf[aite.id] = mukauOf[aite.id] or {}
+		mukauOf[aite.id][attacker.id] = true
+		nerauOf[aite.id] = nerauOf[aite.id] or {}
+		table.insert(nerauOf[aite.id], attacker.id)
+	end
+	local queue: { Hei } = {}
+	for _, item in heiList do
+		local aite = if item.aite then byId[item.aite] else nil
+		if aite and Kotaisen.tsuzukeru(item, aite, 0, nil, PARAMS) then
+			nerau(item, aite)
+		else
+			item.aite = nil
+			table.insert(queue, item)
+		end
+	end
+	local osenCount = 0
+	local index = 0
+	while index < #queue do
+		index += 1
+		local item = queue[index]
+		local kouho: { Kotaisen.Kouho } = {}
+		for _, other in heiList do
+			if other.gun ~= item.gun then
+				table.insert(kouho, { id = other.id, x = other.x, z = other.z })
+			end
+		end
+		local id, osen = Kotaisen.erabu(item, kouho, nerawareta, mukauOf[item.id], nil, PARAMS)
+		local aite = if id then byId[id] else nil
+		if aite and osen then
+			local hoka: { Kotaisen.Kouho } = {}
+			for _, name in nerauOf[aite.id] or {} do
+				local other = byId[name]
+				table.insert(hoka, { id = other.id, x = other.x, z = other.z })
+			end
+			local hazureta = byId[Kotaisen.hazusu(aite, hoka) :: string]
+			nerawareta[aite.id] -= 1
+			mukauOf[aite.id][hazureta.id] = nil
+			table.remove(nerauOf[aite.id], table.find(nerauOf[aite.id], hazureta.id) :: number)
+			hazureta.aite = nil
+			table.insert(queue, hazureta)
+			osenCount += 1
+		end
+		if aite then
+			item.aite = aite.id
+			nerau(item, aite)
+		end
+	end
+	local result: { [string]: string? } = {}
+	for _, item in heiList do
+		result[item.id] = item.aite
+	end
+	return result, osenCount
+end
+
+test(
+	"控えを追いかけるだけの列は、控えの応戦から1回の判断で斬り合いの組に変わり、1体の相手を狙う数は 1 のまま",
+	function()
+		-- 10/22 の模擬で見えた列。満ちた敵 T24 → 味方 M33 → 敵 T1 → 味方 M44 → 敵 T25 → 味方 M32 → 敵の控え T7（相手なし。
+		-- 部隊へ戻って歩く）。前の決まりでは T7 は M32 に狙われても M32 が T25 に狙われているので応戦できず、列のまま
+		local heiList: { Hei } = {
+			{ id = "T24", gun = "Teki", x = 0, z = 0, aite = "M33" },
+			{ id = "M33", gun = "Mikata", x = 3, z = 0, aite = "T1" },
+			{ id = "T1", gun = "Teki", x = 6, z = 0, aite = "M44" },
+			{ id = "M44", gun = "Mikata", x = 9, z = 0, aite = "T25" },
+			{ id = "T25", gun = "Teki", x = 12, z = 0, aite = "M32" },
+			{ id = "M32", gun = "Mikata", x = 15, z = 0, aite = "T7" },
+			{ id = "T7", gun = "Teki", x = 18, z = 6 },
+			-- 斬り合いの組は崩さない
+			{ id = "T40", gun = "Teki", x = 0, z = 20, aite = "M41" },
+			{ id = "M41", gun = "Mikata", x = 3, z = 20, aite = "T40" },
+		}
+		local result, osen = assign(heiList)
+		-- 味方の個体は相手を続け、敵の個体が自分を狙う味方へ応戦する。外れた T24 は自分を狙う相手がいないので控えになる
+		expect(result.T7).toBe("M32")
+		expect(result.M32).toBe("T7")
+		expect(result.T25).toBe("M44")
+		expect(result.M44).toBe("T25")
+		expect(result.T1).toBe("M33")
+		expect(result.M33).toBe("T1")
+		expect(result.T24).toBe(nil)
+		expect(result.T40).toBe("M41")
+		expect(result.M41).toBe("T40")
+		expect(osen).toBe(3)
+		-- どの個体も、狙われている数は 1 まで
+		local count: { [string]: number } = {}
+		for _, aite in result do
+			count[aite] = (count[aite] or 0) + 1
+			expect(count[aite] <= PARAMS.MaxPerAite).toBe(true)
+		end
+		-- 次の判断では誰も替えない（組はそのまま続き、T24 は空いた相手がいないので控えのまま）
+		local again, osen2 = assign(heiList)
+		expect(osen2).toBe(0)
+		for id, aite in result do
+			expect(again[id]).toBe(aite)
+		end
+	end
+)
+
+test(
+	"控えの応戦は、乱れた並びでも1回の判断の中で終わり、狙われた控えは次の判断までに応戦し、斬り合いの組は減らない",
+	function()
+		local seed = 89
+		local function rand(): number
+			seed = (seed * 1103515245 + 12345) % 2147483648
+			return seed / 2147483648
+		end
+		-- 互いに狙い合う組の数と、1体の相手を狙う数が 1 を超えないこと
+		local function check(result: { [string]: string? }): number
+			local count: { [string]: number } = {}
+			local sogo = 0
+			for id, aite in result do
+				count[aite] = (count[aite] or 0) + 1
+				expect(count[aite] <= PARAMS.MaxPerAite).toBe(true)
+				if result[aite] == id then
+					sogo += 1
+				end
+			end
+			return sogo
+		end
+		for _ = 1, 200 do
+			-- 全員が SearchRange（40）以内に入る広さに、敵と味方を置く
+			local heiList: { Hei } = {}
+			local teki, mikata = 2 + math.floor(rand() * 20), 2 + math.floor(rand() * 12)
+			for i = 1, teki do
+				table.insert(heiList, { id = `T{i}`, gun = "Teki", x = rand() * 20, z = rand() * 20 })
+			end
+			for i = 1, mikata do
+				table.insert(heiList, { id = `M{i}`, gun = "Mikata", x = rand() * 20, z = 5 + rand() * 20 })
+			end
+			-- 1回目の判断のあと、一部の個体の相手を外し、一部を空いている相手の軍の個体へ替えて、片側だけで狙う並びを作る
+			assign(heiList)
+			local taken: { [string]: boolean } = {}
+			for _, item in heiList do
+				if item.aite then
+					taken[item.aite] = true
+				end
+			end
+			for _, item in heiList do
+				if rand() < 0.3 then
+					if item.aite then
+						taken[item.aite] = nil
+					end
+					item.aite = nil
+					for _, other in heiList do
+						if other.gun ~= item.gun and not taken[other.id] and rand() < 0.5 then
+							item.aite = other.id
+							taken[other.id] = true
+							break
+						end
+					end
+				end
+			end
+			local first = assign(heiList)
+			local sogo1 = check(first)
+			-- 狙われているのに相手を持たない控え（判断の中で後から狙われた個体）
+			local oikakerare: { string } = {}
+			for _, aite in first do
+				if first[aite] == nil then
+					table.insert(oikakerare, aite)
+				end
+			end
+			local second = assign(heiList)
+			local sogo2 = check(second)
+			-- 次の判断では、その控えは応戦するか、追われなくなっている
+			for _, id in oikakerare do
+				local nerawarete = false
+				for _, aite in second do
+					if aite == id then
+						nerawarete = true
+					end
+				end
+				expect(second[id] ~= nil or not nerawarete).toBe(true)
+			end
+			-- 斬り合いの組は崩さないので、判断を重ねても減らない
+			expect(sogo2 >= sogo1).toBe(true)
+			expect(check(assign(heiList)) >= sogo2).toBe(true)
+		end
 	end
 )
 

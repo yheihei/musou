@@ -40,6 +40,10 @@
 --   出ている個体から、近くで見通せる相手を1体選び（自分を狙っている相手を先に。1体の相手を狙えるのは、自分を狙う相手でも MaxPerAite 体まで）、
 --   その相手の手前へ歩く（立ち位置と重ならない位置は EnemySpacing。経路検索はせず、考える間隔ごとに歩く先を決め直すだけ）。
 --   選んだ相手は、倒れた・消えた・離れた・壁の向こうに回った・GiveUp 秒近づけなかったときだけ選び直す
+-- - 相手を持たない個体（控えと、相手を失って選び直す個体）は、自分を狙っている相手が届くところ（SearchRange 以内で見通せる）に
+--   いれば、部隊へ戻らずにその相手へ歩いて応戦する（#89 の PM判断 2026-10-22 13:45）。その相手をほかの個体が片側だけで
+--   狙っていて MaxPerAite 体に達していれば、そのうち1体（相手から一番遠い個体。Kotaisen.hazusu）の相手を外し、同じ判断の中で
+--   選び直させる（1体の相手を狙う数は MaxPerAite のまま。互いに狙い合う斬り合いの組は外さない）
 -- - 相手に攻撃が届く距離（下忍の AttackRange）で間に壁が無ければ、AttackInterval 秒（と乱数の秒数）ごとに斬る。
 --   攻撃の動作は下忍の攻撃のモーション（Motions.Genin.Attack）で、ID が 0 の間は正面に小さな斬撃の仮エフェクト（Vfx.slash）。
 --   当てた相手は体力を Kotaisen.damage（setKosenProvider の damage）だけ減らし、白く光ってのけぞる（吹き飛んでいる・倒れている
@@ -47,8 +51,8 @@
 -- - 個体戦で倒れた個体は、倒した人がいないので撃破数・救援数に数えない。部隊の兵数は、ほかの倒れ方と同じく kotaiDefeated で
 --   1減らし、個体戦で倒れたこと（kotaisen）を添えて交戦の損害に数えさせる。相手を持つ個体の数（kirikomiCountOf）は
 --   交戦の計算に入れないので（ButaiService・Kotaisen.step）、同じ兵を二重に減らさない
--- - 相手を持たない個体（相手の部隊の個体が近くにいない・出ていない・ほかの個体が狙っている）は、部隊について歩く
---   （交戦の計算の担当）
+-- - 相手を持たない個体（相手の部隊の個体が近くにいない・出ていない・ほかの個体が狙っていて、自分を狙う相手も届くところに
+--   いない）は、部隊について歩く（交戦の計算の担当）
 -- - 交戦中の部隊の敵軍の個体は、Zensen 節の AggroRange 以内のプレイヤーを狙い（攻撃トークンに従う）、狙っている間は
 --   個体戦の相手を持たない。プレイヤーが離れたら個体戦へ戻る（窓口の SetKosenAggro false の間は狙わない。確認用）。
 --   味方軍の個体は、プレイヤーを狙っている敵軍の個体も相手に選ぶ（プレイヤーと一緒に攻める）
@@ -257,6 +261,26 @@ export type KosenKotai = {
 	player: Player?,
 	-- 今の体力
 	health: number,
+	-- この個体を個体戦で狙っている相手の個体の数
+	nerawareta: number,
+	-- 相手と互いに狙い合っているか（斬り合いの組）。相手がいなければ false
+	sogo: boolean,
+	-- 相手が、個体戦の相手もプレイヤーも持たない個体（控え）か（控えを追っている）。相手がいなければ false
+	oikake: boolean,
+}
+
+-- 部隊の個体の、この交戦の個体戦の相手の選び方の記録（窓口の確認用。kirikomiKirokuOf）
+export type KirikomiKiroku = {
+	-- 自分を狙う相手に応戦した回数（その相手を片側だけで狙うほかの個体を外して取り返した回数。Kotaisen.erabu・hazusu）
+	osen: number,
+	-- 生きている相手を替えた回数（離れた・壁の向こうに回った・GiveUp 秒近づけなかった・応戦で外れた）
+	kae: number,
+	-- 相手を持つ時間・控え（相手もプレイヤーも持たない個体）を追う時間・互いに狙い合う組の時間・攻撃が届く距離にいる時間
+	-- （どれも個体の数 × 秒）
+	kirikomiByo: number,
+	oikakeByo: number,
+	sogoByo: number,
+	todokuByo: number,
 }
 
 -- 種類・軍・色ごとの体のひな形と、そのひな形の体のプール
@@ -416,6 +440,11 @@ local lastCandidates: { [string]: { KogekiToken.Candidate } } = {}
 local logTokens = false
 -- 負荷の記録に知らせる関数（記録の間だけ登録される）
 local fukaListener: FukaListener? = nil
+-- 部隊 ID ごとの、個体戦の相手の選び方の記録（窓口の DumpKosenKotai。#89 の PM判断 2026-10-22 13:45 の前後を比べる）。
+-- 交戦を始めたとき（resetKirikomiKiroku）と戦闘のフェーズの終わりに数え直す
+local kirikomiKiroku: { [string]: KirikomiKiroku } = {}
+-- 最後に記録の時間を数えた時刻（os.clock）
+local lastKirokuAt: number? = nil
 -- 攻撃が届く距離より、この距離（スタッド）だけ手前で止まる
 local STAND_OFF_MARGIN = 0.5
 -- Humanoid:MoveTo は、止まった状態から歩かせると目標の手前（スタッド。Studio で測ると 0.7〜0.8）で止まる。
@@ -1081,10 +1110,47 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 	end
 end
 
+-- 部隊の個体戦の相手の選び方の記録（なければ作る）
+local function kirokuOf(butaiId: string): KirikomiKiroku
+	local kiroku = kirikomiKiroku[butaiId]
+	if not kiroku then
+		kiroku = { osen = 0, kae = 0, kirikomiByo = 0, oikakeByo = 0, sogoByo = 0, todokuByo = 0 }
+		kirikomiKiroku[butaiId] = kiroku
+	end
+	return kiroku
+end
+
+-- 前に数えてから dt 秒の、相手を持つ個体の時間を記録に足す（相手が控えか・互いに狙い合うか・攻撃が届く距離か）
+local function noteKirikomiByo(aims: { [Enemy]: Target }, dt: number)
+	for _, enemy in enemies do
+		local kirikomi = enemy.kirikomi
+		local butaiId = enemy.butai
+		if not kirikomi or not butaiId or enemy.humanoid.Health <= 0 then
+			continue
+		end
+		local aite = kirikomi.aite
+		local kiroku = kirokuOf(butaiId)
+		kiroku.kirikomiByo += dt
+		local aiteKirikomi = aite.kirikomi
+		if not aiteKirikomi and not aims[aite] then
+			kiroku.oikakeByo += dt
+		elseif aiteKirikomi and aiteKirikomi.aite == enemy then
+			kiroku.sogoByo += dt
+		end
+		if horizontalDistance(enemy.root.Position, aite.root.Position) <= enemy.def.AttackRange then
+			kiroku.todokuByo += dt
+		end
+	end
+end
+
 -- 個体戦（#89）の相手を決める。交戦中の部隊の生きている個体のうち、プレイヤーを狙っていないものは、今の相手を続けられれば
 -- 続け（Kotaisen.tsuzukeru）、続けられなければ交戦の相手の部隊の生きている個体から選び直す（Kotaisen.erabu。近づけなかった
 -- 相手は外す）。相手を続ける個体を先に数え、選び直す個体は、狙われている数が MaxPerAite 未満の相手のうち、自分を狙っている
--- 相手を先に選ぶ（1対1の斬り合いの組にする）。交戦していない個体とプレイヤーを狙っている個体は、相手を持たない
+-- 相手を先に選ぶ（1対1の斬り合いの組にする）。交戦していない個体とプレイヤーを狙っている個体は、相手を持たない。
+-- 選び直す個体（相手を持たない控えと、相手を失った個体）は、自分を狙っている相手が届くところにいれば、その相手がほかの個体に
+-- MaxPerAite 体まで狙われていても応戦する（#89 の PM判断 2026-10-22 13:45）。その相手を片側だけで狙うほかの個体を1体
+-- （Kotaisen.hazusu）外し、外れた個体も同じ判断の中で選び直させる（1体の相手を狙う数は MaxPerAite のまま。斬り合いの組は
+-- 外さない）。撤退か突破で動いている部隊は交戦していない（kosenOf が nil）ので、応戦で足止めしない
 local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: string?) -> KosenInfo?, now: number)
 	local mitooshi = mitooshiOf()
 	-- 部隊 ID ごとの、生きている個体（相手の候補）
@@ -1100,9 +1166,10 @@ local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: stri
 			table.insert(list, enemy)
 		end
 	end
-	-- 相手の個体の名前ごとの、狙われている数と、狙っている個体の名前
+	-- 相手の個体の名前ごとの、狙われている数と、狙っている個体の名前と個体
 	local nerawareta: { [string]: number } = {}
 	local mukauOf: { [string]: { [string]: boolean } } = {}
+	local nerauKotai: { [string]: { Enemy } } = {}
 	local function nerau(attacker: Enemy, aite: Enemy)
 		local name = aite.model.Name
 		nerawareta[name] = (nerawareta[name] or 0) + 1
@@ -1112,6 +1179,25 @@ local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: stri
 			mukauOf[name] = mukau
 		end
 		mukau[attacker.model.Name] = true
+		local list = nerauKotai[name]
+		if not list then
+			list = {}
+			nerauKotai[name] = list
+		end
+		table.insert(list, attacker)
+	end
+	local function hanasu(attacker: Enemy, aite: Enemy)
+		local name = aite.model.Name
+		nerawareta[name] = math.max((nerawareta[name] or 0) - 1, 0)
+		local mukau = mukauOf[name]
+		if mukau then
+			mukau[attacker.model.Name] = nil
+		end
+		local list = nerauKotai[name]
+		local index = if list then table.find(list, attacker) else nil
+		if list and index then
+			table.remove(list, index)
+		end
 	end
 	type Erabinaoshi = { enemy: Enemy, info: KosenInfo, nozoku: string? }
 	local erabinaoshi: { Erabinaoshi } = {}
@@ -1139,6 +1225,9 @@ local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: stri
 			end
 			if alive then
 				nozoku = aite.model.Name
+				if enemy.butai then
+					kirokuOf(enemy.butai).kae += 1
+				end
 			end
 		end
 		enemy.kirikomi = nil
@@ -1147,7 +1236,11 @@ local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: stri
 	-- 交戦の相手の部隊ごとの候補（要るときだけ作る）
 	local kouhoOf: { [string]: { Kotaisen.Kouho } } = {}
 	local byName: { [string]: Enemy } = {}
-	for _, item in erabinaoshi do
+	-- 応戦で外れた個体を後ろに足しながら、順に選び直す（応戦のたびに斬り合いの組が1つ増え、組は崩さないので終わる）
+	local index = 0
+	while index < #erabinaoshi do
+		index += 1
+		local item = erabinaoshi[index]
 		local aiteId = item.info.aite
 		local kouho = kouhoOf[aiteId]
 		if not kouho then
@@ -1163,7 +1256,7 @@ local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: stri
 			kouho = list
 		end
 		local p = item.enemy.root.Position
-		local id = Kotaisen.erabu(
+		local id, osen = Kotaisen.erabu(
 			{ x = p.X, z = p.Z },
 			kouho :: { Kotaisen.Kouho },
 			nerawareta,
@@ -1173,11 +1266,47 @@ local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: stri
 			item.nozoku
 		)
 		local aite = if id then byName[id] else nil
+		if aite and osen then
+			-- 応戦。aite を片側だけで狙うほかの個体（aite の相手は自分）から1体外し、同じ判断の中で選び直させる
+			local hokaKouho: { Kotaisen.Kouho } = {}
+			local hokaByName: { [string]: Enemy } = {}
+			for _, other in nerauKotai[aite.model.Name] or {} do
+				if other ~= item.enemy then
+					local q = other.root.Position
+					table.insert(hokaKouho, { id = other.model.Name, x = q.X, z = q.Z })
+					hokaByName[other.model.Name] = other
+				end
+			end
+			local q = aite.root.Position
+			local hazusuName = Kotaisen.hazusu({ x = q.X, z = q.Z }, hokaKouho)
+			local hazureta = if hazusuName then hokaByName[hazusuName] else nil
+			local hazuretaInfo = if hazureta then kosenOf(hazureta.butai) else nil
+			if hazureta and hazuretaInfo then
+				hanasu(hazureta, aite)
+				hazureta.kirikomi = nil
+				if hazureta.butai then
+					kirokuOf(hazureta.butai).kae += 1
+				end
+				if item.enemy.butai then
+					kirokuOf(item.enemy.butai).osen += 1
+				end
+				table.insert(erabinaoshi, { enemy = hazureta, info = hazuretaInfo, nozoku = nil })
+			else
+				-- 外せる個体がいなければ（数え違い）、1体の相手を狙う数を超えないよう選ばない
+				aite = nil
+			end
+		end
 		if aite then
 			item.enemy.kirikomi = { aite = aite, since = now, damage = item.info.damage }
 			item.enemy.nextKirikomi = nil
 			nerau(item.enemy, aite)
 		end
+	end
+	-- 前に数えてからの、相手を持つ個体の時間を記録に足す（考える間隔の遅れで大きく足さないよう 1 秒までにする）
+	local last = lastKirokuAt
+	lastKirokuAt = now
+	if last then
+		noteKirikomiByo(aims, math.clamp(now - last, 0, 1))
 	end
 end
 
@@ -1822,15 +1951,24 @@ function EnemyService.defeatKotai(butaiId: string, count: number, toward: Vector
 	return fallen, hidan
 end
 
--- 部隊の生きている個体の、個体戦の様子（攻めている相手の個体・相手までの距離と攻撃が届く距離か・狙ったプレイヤー・今の体力）を
--- 名前の順に返す（窓口の確認用）
+-- 部隊の生きている個体の、個体戦の様子（攻めている相手の個体・相手までの距離と攻撃が届く距離か・狙ったプレイヤー・今の体力・
+-- 狙われている数・互いに狙い合うか・控えを追っているか）を名前の順に返す（窓口の確認用）
 function EnemyService.kosenKotaiOf(butaiId: string): { KosenKotai }
+	-- 個体ごとの、個体戦で狙っている相手の個体の数
+	local nerawareta: { [Enemy]: number } = {}
+	for _, other in enemies do
+		local kirikomi = other.kirikomi
+		if kirikomi and other.humanoid.Health > 0 then
+			nerawareta[kirikomi.aite] = (nerawareta[kirikomi.aite] or 0) + 1
+		end
+	end
 	local list: { KosenKotai } = {}
 	for model, enemy in enemies do
 		if enemy.butai == butaiId and enemy.humanoid.Health > 0 then
 			local kirikomi = enemy.kirikomi
 			local aite = if kirikomi then kirikomi.aite else nil
 			local distance = if aite then horizontalDistance(enemy.root.Position, aite.root.Position) else nil
+			local aiteKirikomi = if aite then aite.kirikomi else nil
 			table.insert(list, {
 				name = model.Name,
 				aite = if aite then aite.model.Name else nil,
@@ -1838,6 +1976,9 @@ function EnemyService.kosenKotaiOf(butaiId: string): { KosenKotai }
 				todoku = if distance then distance <= enemy.def.AttackRange else nil,
 				player = enemy.target,
 				health = enemy.humanoid.Health,
+				nerawareta = nerawareta[enemy] or 0,
+				sogo = aiteKirikomi ~= nil and aiteKirikomi.aite == enemy,
+				oikake = aite ~= nil and aiteKirikomi == nil and aite.target == nil,
 			})
 		end
 	end
@@ -1845,6 +1986,21 @@ function EnemyService.kosenKotaiOf(butaiId: string): { KosenKotai }
 		return a.name < b.name
 	end)
 	return list
+end
+
+-- 部隊の個体の、この交戦の個体戦の相手の選び方の記録（応戦した回数・相手を替えた回数・相手を持つ時間とその内訳）の写しを返す
+-- （窓口の確認用。まだ無ければ 0）
+function EnemyService.kirikomiKirokuOf(butaiId: string): KirikomiKiroku
+	local kiroku = kirikomiKiroku[butaiId]
+	if kiroku then
+		return table.clone(kiroku)
+	end
+	return { osen = 0, kae = 0, kirikomiByo = 0, oikakeByo = 0, sogoByo = 0, todokuByo = 0 }
+end
+
+-- 部隊の個体戦の相手の選び方の記録を数え直す（交戦を始めたとき。GeninKotaiService）
+function EnemyService.resetKirikomiKiroku(butaiId: string)
+	kirikomiKiroku[butaiId] = nil
 end
 
 -- 生きている体が受けているダメージの割合（0〜1。体力が満タンなら 0。Kotaisen.hidanOf）。いなければ 0。
@@ -1950,6 +2106,8 @@ local function removeAll()
 	nextNumber = 1
 	KogekiToken.reset(tokens)
 	table.clear(lastCandidates)
+	table.clear(kirikomiKiroku)
+	lastKirokuAt = nil
 end
 
 -- 出撃したステージの両軍の下忍の個体の体を、先読みの数（Prewarm）まで作ってプールに置く。

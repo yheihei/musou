@@ -1160,11 +1160,17 @@ end
 -- （交戦の計算の損害 shukei・個体戦で倒された数 kotaisen）・それ以外の減り（sonota = kaishi − heisu − songai。プレイヤーの撃破や
 -- 秘計。補充で兵数が増えると負になる）・計算の担当の兵数（tanto = heisu − kirikomi）・交戦の計算の損害で倒れさせた数（taoshita）と
 -- その個体が受けていたダメージの割合の和（hikitsugi。計算の端数に足した分）・出ている個体の体力の平均（tairyokuHeikin）と、
--- どちらでもない個体の体力の平均（hokaHeikin）・今の個体戦の1撃のダメージ（ichigeki）と、体力の満ちた下忍を倒す1撃の回数（kaisu）
+-- どちらでもない個体の体力の平均（hokaHeikin）・今の個体戦の1撃のダメージ（ichigeki）と、体力の満ちた下忍を倒す1撃の回数（kaisu）。
+-- 個体戦の相手の選び方（#89 の PM判断 2026-10-22 13:45 の前後を比べる）は、今の様子として互いに狙い合う個体の数（sogo）・
+-- 控え（相手もプレイヤーも持たない個体）を追っている個体の数（oikake）・狙われている控えの数（nerawareHoka）と、この交戦の記録
+-- として応戦した回数（osen）・生きている相手を替えた回数（kae）・相手を持つ時間（kirikomiByo）とそのうち控えを追う時間
+-- （oikakeByo）・互いに狙い合う時間（sogoByo）・攻撃が届く距離にいる時間（todokuByo。どれも個体の数 × 秒）。kotaiList の個体には
+-- 狙われている数（nerawareta）・互いに狙い合うか（sogo）・控えを追っているか（oikake）を添える
 local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]: any }
 	local kotaiList = {}
 	local kirikomi, player, hoka = 0, 0, 0
 	local tairyoku, hokaTairyoku = 0, 0
+	local sogo, oikake, nerawareHoka = 0, 0, 0
 	for _, entry in EnemyService.kosenKotaiOf(butai.id) do
 		local distance = entry.distance
 		table.insert(kotaiList, {
@@ -1174,6 +1180,9 @@ local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]:
 			todoku = entry.todoku,
 			player = if entry.player then entry.player.Name else nil,
 			tairyoku = round(entry.health),
+			nerawareta = entry.nerawareta,
+			sogo = entry.sogo,
+			oikake = entry.oikake,
 		})
 		tairyoku += entry.health
 		if entry.aite then
@@ -1183,8 +1192,18 @@ local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]:
 		else
 			hoka += 1
 			hokaTairyoku += entry.health
+			if entry.nerawareta > 0 then
+				nerawareHoka += 1
+			end
+		end
+		if entry.sogo then
+			sogo += 1
+		end
+		if entry.oikake then
+			oikake += 1
 		end
 	end
+	local kiroku = EnemyService.kirikomiKirokuOf(butai.id)
 	local detail = ButaiService.kosenDetail(butai.id)
 	local songai = ButaiService.kosenLoss(butai.id) or 0
 	local record = kosenRecords[butai.id]
@@ -1211,6 +1230,15 @@ local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]:
 		kirikomi = kirikomi,
 		player = player,
 		hoka = hoka,
+		sogo = sogo,
+		oikake = oikake,
+		nerawareHoka = nerawareHoka,
+		osen = kiroku.osen,
+		kae = kiroku.kae,
+		kirikomiByo = round(kiroku.kirikomiByo),
+		oikakeByo = round(kiroku.oikakeByo),
+		sogoByo = round(kiroku.sogoByo),
+		todokuByo = round(kiroku.todokuByo),
 		kotaiList = kotaiList,
 	}
 end
@@ -1423,7 +1451,12 @@ local function registerDebugCommands()
 			.. "（sonota = kaishi − heisu − songai。プレイヤーの撃破など）・計算の担当の兵数（tanto = heisu − kirikomi）・"
 			.. "交戦の計算の損害で倒れさせた数（taoshita）と倒さなかった数（fusoku）・倒れさせた個体が受けていたダメージの割合の和"
 			.. "（hikitsugi。交戦の計算の端数に足した分）・今の個体戦の1撃のダメージ（ichigeki。"
-			.. "Zensen 節の軍の強さと支配エリア・士気の差の倍率込み）と体力の満ちた下忍を倒す1撃の回数（kaisu）を JSON で返す",
+			.. "Zensen 節の軍の強さと支配エリア・士気の差の倍率込み）と体力の満ちた下忍を倒す1撃の回数（kaisu）・"
+			.. "互いに狙い合う個体の数（sogo）・控え（相手もプレイヤーも持たない個体）を追っている個体の数（oikake）・"
+			.. "狙われている控えの数（nerawareHoka）と、この交戦で自分を狙う相手に応戦した回数（osen）・生きている相手を替えた回数（kae）・"
+			.. "相手を持つ時間（kirikomiByo）とそのうち控えを追う時間（oikakeByo）・互いに狙い合う時間（sogoByo）・"
+			.. "攻撃が届く距離にいる時間（todokuByo。どれも個体の数 × 秒）を JSON で返す。kotaiList の個体には、"
+			.. "狙われている数（nerawareta）・互いに狙い合うか（sogo）・控えを追っているか（oikake）を添える",
 		function()
 			local result = {}
 			local seen: { [string]: boolean } = {}
@@ -1527,6 +1560,9 @@ function GeninKotaiService.start()
 	ButaiService.kosenStarted:Connect(function(a: string, b: string)
 		kosenRecords[a] = nil
 		kosenRecords[b] = nil
+		-- 個体戦の相手の選び方の記録（応戦・相手を替えた回数・相手を持つ時間）も、この交戦の分から数える
+		EnemyService.resetKirikomiKiroku(a)
+		EnemyService.resetKirikomiKiroku(b)
 	end)
 
 	-- 個体が倒れたら、部隊の兵数を1減らす（部隊 ID を別の軍の部隊が使い直していたら減らさない）。
