@@ -29,6 +29,9 @@ Ui.Layer = {
 	-- 中にいる拠点の固定札（LabelSentakuController）
 	KoteiFuda = 17,
 	Minimap = 20,
+	-- 撃破の節目と自分の秘計の墨帯のカットイン（SumiobiHyoji。#182 の PM判断 2026-10-22 15:37）。見本と同じくミニマップより上、
+	-- 台詞と秘計の知らせ（危機の知らせも出る）より下に描く
+	Sumiobi = 25,
 	BattleSerifu = 30,
 	HikeiNotice = 40,
 	UnofficialNotice = 50,

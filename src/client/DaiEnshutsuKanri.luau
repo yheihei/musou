@@ -1,6 +1,7 @@
 --!strict
--- 戦闘の HUD の大演出の順番（#182 の PM判断 10/21 20:52）。撃破の節目の大見出し（GekihaHyoji）・自分の秘計の枚の払い
--- （HUDController。タッチの配置では枚の金の光だけ。TouchControlsController）・拠点の制圧の知らせの払い（HikeiNoticeController。10/22 朝）を同時に1件にし、危機の間は端に縮める。判断は ReplicatedStorage.Shared.DaiEnshutsu、秒数は Config.luau の
+-- 戦闘の HUD の大演出の順番（#182 の PM判断 10/21 20:52）。撃破の節目の墨帯（GekihaHyoji が SumiobiHyoji に出させる）・自分の
+-- 秘計の枚の光と墨帯（HUDController。タッチの配置は TouchControlsController。2026-10-22 15:37 の PM判断で墨帯のカットインにした）・
+-- 拠点の制圧の知らせの払い（HikeiNoticeController。10/22 朝）を同時に1件にし、危機の間は端に縮める。判断は ReplicatedStorage.Shared.DaiEnshutsu、秒数は Config.luau の
 -- DaiEnshutsu 節にある。HUDController が start を呼ぶ。
 --
 -- - 危機の出来事は、画面にもう出ている事実から読む（新しい Remote と別系統の知らせは作らない）。味方軍の拠点の孤立

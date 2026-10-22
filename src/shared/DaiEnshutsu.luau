@@ -1,9 +1,11 @@
 --!strict
 -- 戦闘の HUD の大演出の順番（#182 の PM判断 2026-10-21 20:52。本人の資料の A「墨斬り」の演出表を移した仮の決まり）。
--- 大演出（撃破の節目の大見出し、自分の秘計の枚の払い、拠点の制圧の知らせの払い）は同時に1件にし、危機を祝賀より先にする。
+-- 大演出（撃破の節目の墨帯、自分の秘計の枚の光と墨帯、拠点の制圧の知らせの払い）は同時に1件にし、危機を祝賀より先にする。
+-- 節目と自分の秘計は、2026-10-22 15:37 の PM判断で画面の上寄りを横切る墨帯のカットイン（Sumiobi）にした。
 -- Roblox の API は使わない。
--- 判断はクライアントの DaiEnshutsuKanri が持ち、節目は GekihaHyoji、秘計の枚は HUDController、拠点の制圧は
--- HikeiNoticeController が出す。秒数は Config.luau の DaiEnshutsu 節と GekihaEnshutsu 節の FushimeTime にある。
+-- 判断はクライアントの DaiEnshutsuKanri が持ち、節目は GekihaHyoji、秘計の枚は HUDController（タッチの配置は
+-- TouchControlsController）、帯は SumiobiHyoji、拠点の制圧は HikeiNoticeController が出す。秒数は Config.luau の DaiEnshutsu 節と
+-- GekihaEnshutsu 節の FushimeTime にある。
 --
 -- - 順番は、危機（Kiki）・自分の秘計（Hikei）・拠点の制圧（Seiatsu）・節目（Fushime）の順。自分の入力の手応えを先にし、
 --   戦況の変化を撃破の祝賀より先にする。危機は画面に新しい大演出を出さず、今の表示（体力の赤・残り時間の赤・ミニマップ・

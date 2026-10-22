@@ -22,9 +22,9 @@
 -- - 味方軍が拠点を制圧したら（ReplicatedStorage.Kyoten の拠点ごとの Attribute の Gun が味方軍に変わった。制圧の効果音を鳴らす
 --   BattleStatusController と同じ事実。新しい Remote は作らない）、同じ並びに「拠点制圧」の知らせを味方軍の色の帯と金の見出しで
 --   出す（#182 の PM判断 10/22 朝。資料の A の「拠点制圧 1.4 + 0.3 秒」を、画面の真ん中でなく今ある知らせの並びに移した）。
---   大演出（ReplicatedStorage.Shared.DaiEnshutsu の Seiatsu。節目の大見出し・自分の秘計の払いと同時に1件）を出せるときだけ、
+--   大演出（ReplicatedStorage.Shared.DaiEnshutsu の Seiatsu。節目の墨帯・自分の秘計の墨帯と同時に1件）を出せるときだけ、
 --   墨の払い・金の線・金の飛沫を Config.luau の DaiEnshutsu 節の SeiatsuTime 秒添えて Kieru 秒で消し、危機の間と自分の秘計の
---   払いの間と演出の軽減の間は知らせだけを出す。出している間に危機か自分の秘計の払いが始まったら、飾りだけを打ち切る。
+--   帯の間と演出の軽減の間は知らせだけを出す。出している間に危機か自分の秘計の帯が始まったら、飾りだけを打ち切る。
 --   出撃で拠点を作ったとき・途中で読み込んだとき・戦闘の出撃メンバーでない間（GekihaHyoji.isActive）は出さない。
 --   知らせを出している間の次の制圧は、新しい知らせを積まずに同じ知らせへまとめる（同じ種類の知らせで並びを埋めない）。
 --   テストプレイでの確認用に、PlayerGui.HikeiNotice.List の Attribute に、出した制圧の回数（SeiatsuKaisu）・最後の添える文
@@ -910,7 +910,7 @@ function HikeiNoticeController.start()
 		showGundan(notice :: GundanNotice.Notice)
 	end)
 
-	-- 危機か自分の秘計の払いが始まったら、出している制圧の知らせの飾りだけを打ち切る（知らせは残す）
+	-- 危機か自分の秘計の帯が始まったら、出している制圧の知らせの飾りだけを打ち切る（知らせは残す）
 	DaiEnshutsuKanri.onUchikiri("Seiatsu", function()
 		local entry = seiatsu
 		if entry and entry.harai.Visible then

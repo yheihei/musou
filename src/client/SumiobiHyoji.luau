@@ -1,0 +1,862 @@
+--!strict
+-- 墨帯のカットインの表示（#182 の PM判断 2026-10-22 15:37・15:47）。撃破の節目（GekihaHyoji が呼ぶ）と自分の秘計の発動
+-- （PC は HUDController、タッチの配置は TouchControlsController が呼ぶ）に、本人提供の見本（HTML の A「墨斬り」の千人撃破・
+-- 秘計発動と、本人の GIF）の、画面の上寄りを横切る短い墨の帯を出す。置き場所・大きさ・時刻ごとの見え方は
+-- ReplicatedStorage.Shared.Sumiobi、値は Config.luau の Sumiobi 節にある。
+--
+-- - 節目は、墨の払い（両端が細い黒の帯と金の細線）が左から伸び、白から薄い金の大見出し（「千人撃破」「300撃破」など）が左から
+--   現れて少し縮み、金の飛沫が広がる。出しておく秒数の後に少し上へ動かしながら薄く消す。顔は出さない
+-- - 秘計は、画面の左端から右へ薄れる墨の帯（上に青緑の細線、下に金の細線）が伸び、左に操作キャラクターの顔（怒りの表情。
+--   帯の上へはみ出す）が左から寄り、朱の縦長の「秘計」の印・秘計の名前・系統の札（堅牢など）が左から現れ、その下に説明が
+--   現れる。出しておく秒数の後に右へ動かしながら薄く消す
+-- - 画像の素材は足さず、Frame・UICorner・UIGradient・UIStroke と傾けた線（HudIsho と同じ作り方）と、顔グラフィックの画像で描く。
+--   墨の払いの形は見本の SVG の道筋を、丸い端の太さの違う帯5本と線と墨の粒で近づけた。筆の書体は無いので、大きい文字は
+--   ほかの HUD と同じ太字（Ui.Font.Heavy）に白から薄い金の色と暗い縁取りと影を付ける
+-- - 大演出は同時に1件で、危機を先にする（DaiEnshutsu）。呼ぶ側が DaiEnshutsuKanri で出せるかを決め、ここは出すだけ。上の大演出か
+--   危機で打ち切られたら（DaiEnshutsuKanri.onUchikiri）、その時の見え方から短く薄くして消す
+-- - 入力を受け取らない（Active は false）。ミニマップより上、台詞と秘計の知らせより下に描く（Ui.Layer.Sumiobi）。出している間だけ
+--   Heartbeat で見え方を進め（見本の時間指定をそのまま計算するため。出していない間は見回らない）、終わったら外す
+-- - 確認用に、PlayerGui.Sumiobi の Attribute に、出した回数（Kaisu。最後に書く）・最後の種類（SaigoShurui。Fushime か Hikei）・
+--   大きい文字（SaigoMoji）・系統の札（SaigoFuda）・説明（SaigoSetsumei）・顔を出したか（SaigoKao）・演出の軽減（SaigoKeigen）・
+--   消えきるまでの秒数（SaigoByo）・帯の範囲（SaigoObi。画面のピクセルの Rect）・大きい文字の画面での大きさ（SaigoMojiSize）・
+--   倍率（SaigoScale）と、消えたときに書く、出していた秒数（SaigoMietaByo）・打ち切ったか（SaigoUchikiri）、打ち切った回数
+--   （UchikiriKaisu）、今出しているか（Mieru）を書く
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local Sumiobi = require(ReplicatedStorage.Shared.Sumiobi)
+local DaiEnshutsuKanri = require(script.Parent.DaiEnshutsuKanri)
+local HudIsho = require(script.Parent.HudIsho)
+local Ui = require(script.Parent.Ui)
+
+local SumiobiHyoji = {}
+
+local player = Players.LocalPlayer
+local F = Config.Sumiobi.Fushime
+local H = Config.Sumiobi.Hikei
+
+-- 見本の色。墨（#0d0a07）、金の線（#ffc850）、薄い金（#ffe6a8）、帯の上の青緑の線（#3fc1a8）、朱の印（#c8321e・縁 #e0412e・
+-- 文字 #fff6ec）、系統の札（文字 #9fe8da・縁 #3fc1a8）、説明（#f3eee4）
+local SUMI = Color3.fromRGB(13, 10, 7)
+local KIN = HudIsho.Color.Kin
+local USU_KIN = HudIsho.Color.UsuKin
+local AOMIDORI = Color3.fromRGB(63, 193, 168)
+local SHU = Color3.fromRGB(200, 50, 30)
+local SHU_FUCHI = Color3.fromRGB(224, 65, 46)
+local IN_MOJI = Color3.fromRGB(255, 246, 236)
+local FUDA_MOJI = Color3.fromRGB(159, 232, 218)
+local SETSUMEI_MOJI = Color3.fromRGB(243, 238, 228)
+
+-- 節目の墨の払いの形。見本の SVG（1100×130）の道筋を、中心線の両端（x1, y1, x2, y2）と太さで近づけた丸い端の帯（見本の 1100 の
+-- 長さに対する位置。帯の長さが変わったら横だけ伸ばす）。左の丸い端から真ん中が太く、右へ細くなって尖る。見本の墨の地の
+-- 不透明度は 0.9 だが、帯の重なりが濃く見えないよう不透明にする
+local OBI_SVG_WIDTH = 1100
+local OBI_KATACHI = {
+	{ 26, 86, 150, 76, 40 }, -- 左の丸い端
+	{ 130, 73, 560, 66, 56 }, -- 太い胴
+	{ 520, 64, 800, 59, 46 }, -- 右へ細くなる中ほど
+	{ 770, 57, 980, 54, 36 },
+	{ 950, 55, 1092, 57, 16 }, -- 右の細い先
+}
+local OBI_TRANSPARENCY = 0
+-- 金の細線（見本の 12,68 から 1088,50 へ上へふくらむ線を2本に分けた）と太さ
+local KIN_SEN = { { 12, 68, 512, 43 }, { 512, 43, 1088, 50 } }
+local KIN_SEN_THICKNESS = 2.5
+-- 墨の払いの上下の薄い墨の線（上は細く、下は太い）。端の位置、太さ、透明度
+local USU_SEN = { { 120, 28, 1010, 32, 2, 0.6 }, { 60, 110, 1040, 86, 4, 0.45 } }
+-- 墨の粒（中心と半径と透明度）
+local TSUBU = { { 1070, 96, 5, 0.15 }, { 1088, 82, 3, 0.15 }, { 24, 112, 4, 0.3 } }
+-- 金の飛沫（見本の 6px の点と box-shadow の10個。大見出しの真ん中からの位置、大きさ、薄い金か）
+local SHIBUKI: { { x: number, y: number, size: number, usuKin: boolean } } = {
+	{ x = 0, y = 0, size = 6, usuKin = true },
+	{ x = -300, y = -40, size = 8, usuKin = false },
+	{ x = -250, y = 40, size = 6, usuKin = true },
+	{ x = -190, y = -52, size = 4, usuKin = false },
+	{ x = 210, y = -46, size = 8, usuKin = false },
+	{ x = 270, y = 36, size = 6, usuKin = true },
+	{ x = 330, y = -20, size = 8, usuKin = false },
+	{ x = -360, y = 10, size = 6, usuKin = true },
+	{ x = 380, y = 44, size = 4, usuKin = true },
+	{ x = 120, y = 58, size = 6, usuKin = false },
+	{ x = -120, y = 60, size = 6, usuKin = false },
+}
+-- 金の飛沫の中心（見本の箱の真ん中から右へ 3・下へ 3）
+local SHIBUKI_ZURE = 3
+-- 大見出しと秘計の名前の影（見本の drop-shadow の下 3px）と縁取りの太さ
+local KAGE_Y = 3
+local RINKAKU = 2
+-- 秘計の帯の傾き（見本の左端 12%・右端 0% の台形を、左の端を下げて右へ上がる帯に近づけた。度）と、地の不透明度 0.88
+local HIKEI_KATAMUKI = -0.8
+local HIKEI_TRANSPARENCY = 0.12
+-- 秘計の帯の上の青緑の線と下の金の線の、帯の上端からの位置と太さと透明度
+local AO_SEN_Y, AO_SEN_THICKNESS = 14, 2
+local KIN_SEN_Y, KIN_SEN_THICKNESS2, KIN_SEN_TRANSPARENCY = 122, 1.5, 0.15
+-- 顔の後ろの青緑の淡い光（顔の中の位置と大きさ）と、一番濃いところの透明度
+local KAO_HIKARI = { 20, 80, 160, 120 }
+local KAO_HIKARI_TRANSPARENCY = 0.6
+-- 系統の札の内側の余白（横と縦）
+local FUDA_YOKO, FUDA_TATE = 7, 1
+
+type Fade = { object: Instance, prop: string, base: number }
+
+type FushimeGui = {
+	root: Frame,
+	scale: UIScale,
+	obiClip: Frame,
+	katachi: Frame,
+	mojiClip: Frame,
+	mojiWaku: Frame,
+	mojiScale: UIScale,
+	midashi: TextLabel,
+	kage: TextLabel,
+	shibuki: Frame,
+	shibukiScale: UIScale,
+	fades: { Fade },
+	shibukiFades: { Fade },
+}
+
+type HikeiGui = {
+	root: Frame,
+	scale: UIScale,
+	ugoki: Frame,
+	obiClip: Frame,
+	obi: Frame,
+	aoSen: Frame,
+	kinSen: Frame,
+	kao: Frame,
+	kaoImage: ImageLabel,
+	meiClip: Frame,
+	inFrame: Frame,
+	mei: TextLabel,
+	meiKage: TextLabel,
+	fuda: TextLabel,
+	setsumei: TextLabel,
+	fades: { Fade },
+	kaoFades: { Fade },
+	setsumeiFades: { Fade },
+}
+
+-- 出している帯1つ
+type Play = {
+	shurui: Sumiobi.Shurui,
+	okiba: Sumiobi.Okiba,
+	-- 秘計の名前の段の幅（見本のピクセル。節目は 0）
+	meiHaba: number,
+	startedAt: number,
+	hold: number,
+	total: number,
+	keigen: boolean,
+	-- 打ち切った時刻（打ち切っていなければ nil）
+	kirisuteAt: number?,
+}
+
+local screen: ScreenGui? = nil
+local fushimeGui: FushimeGui? = nil
+local hikeiGui: HikeiGui? = nil
+local plays: { [Sumiobi.Shurui]: Play } = {}
+local connection: RBXScriptConnection? = nil
+local kaisu = 0
+local uchikiriKaisu = 0
+
+-- 透明度を、濃さ koi（0〜1）に合わせる。元の透明度 base の部品を、koi が 0 なら見えなくする
+local function applyKoi(list: { Fade }, koi: number)
+	for _, fade in list do
+		(fade.object :: any)[fade.prop] = 1 - (1 - fade.base) * koi
+	end
+end
+
+local function remember(list: { Fade }, object: Instance, prop: string)
+	table.insert(list, { object = object, prop = prop, base = (object :: any)[prop] })
+end
+
+-- 中心線の両端と太さから、帯か線（丸い端なら round）を置く。stretch は帯の横の伸び（帯の長さ / 見本の長さ）
+local function placeSen(
+	frame: GuiObject,
+	x1: number,
+	y1: number,
+	x2: number,
+	y2: number,
+	thickness: number,
+	stretch: number
+)
+	local dx, dy = (x2 - x1) * stretch, y2 - y1
+	local length = math.sqrt(dx * dx + dy * dy)
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromOffset((x1 + x2) / 2 * stretch, (y1 + y2) / 2)
+	frame.Size = UDim2.fromOffset(length, thickness)
+	frame.Rotation = math.deg(math.atan2(dy, dx))
+end
+
+local function sen(name: string, color: Color3, transparency: number, round: boolean): Frame
+	local children: { Instance } = {}
+	if round then
+		table.insert(children, Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }))
+	end
+	return Ui.create("Frame", {
+		Name = name,
+		BackgroundColor3 = color,
+		BackgroundTransparency = transparency,
+		BorderSizePixel = 0,
+		Active = false,
+	}, children)
+end
+
+-- 大きい文字（白から薄い金、暗い縁取り）と、その影（下へ KAGE_Y ずらした墨の文字）と、縁取り
+local function ookiiMoji(name: string, size: number): (TextLabel, TextLabel, UIStroke)
+	local label = Ui.text({
+		Name = name,
+		Font = Ui.Font.Heavy,
+		TextSize = size,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Active = false,
+		ZIndex = 3,
+	})
+	local rinkaku = HudIsho.kinMoji(label, RINKAKU, USU_KIN)
+	local kage = Ui.text({
+		Name = `{name}Kage`,
+		Font = Ui.Font.Heavy,
+		TextSize = size,
+		TextColor3 = SUMI,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Active = false,
+		ZIndex = 2,
+	})
+	return label, kage, rinkaku
+end
+
+local function buildFushime(): FushimeGui
+	local fades: { Fade } = {}
+	local katachi = Ui.create("Frame", {
+		Name = "Katachi",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(F.Haba, F.ObiTakasa),
+		Active = false,
+	}) :: Frame
+	for index in OBI_KATACHI do
+		local part = sen(`Obi{index}`, SUMI, OBI_TRANSPARENCY, true)
+		part.Parent = katachi
+		remember(fades, part, "BackgroundTransparency")
+	end
+	for index in KIN_SEN do
+		local part = sen(`KinSen{index}`, KIN, 0, false)
+		part.ZIndex = 2
+		part.Parent = katachi
+		remember(fades, part, "BackgroundTransparency")
+	end
+	for index, spec in USU_SEN do
+		local part = sen(`UsuSen{index}`, SUMI, spec[6], true)
+		part.Parent = katachi
+		remember(fades, part, "BackgroundTransparency")
+	end
+	for index, spec in TSUBU do
+		local part = sen(`Tsubu{index}`, SUMI, spec[4], true)
+		part.AnchorPoint = Vector2.new(0.5, 0.5)
+		part.Size = UDim2.fromOffset(spec[3] * 2, spec[3] * 2)
+		part.Parent = katachi
+		remember(fades, part, "BackgroundTransparency")
+	end
+	local obiClip = Ui.create("Frame", {
+		Name = "Obi",
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Position = UDim2.fromOffset(0, F.ObiUe),
+		Size = UDim2.fromOffset(0, F.ObiTakasa),
+		Active = false,
+	}, { katachi }) :: Frame
+
+	local midashi, kage, midashiRinkaku = ookiiMoji("Midashi", F.MojiSize)
+	midashi.Size = UDim2.fromScale(1, 1)
+	kage.Size = UDim2.fromScale(1, 1)
+	kage.Position = UDim2.fromOffset(0, KAGE_Y)
+	remember(fades, midashi, "TextTransparency")
+	remember(fades, midashiRinkaku, "Transparency")
+	remember(fades, kage, "TextTransparency")
+	local mojiScale = Ui.create("UIScale", { Name = "Scale" }) :: UIScale
+	local mojiWaku = Ui.create("Frame", {
+		Name = "Waku",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(F.Haba, F.Takasa),
+		Position = UDim2.fromOffset(F.Haba / 2, F.Takasa / 2),
+		Active = false,
+	}, { mojiScale, kage, midashi }) :: Frame
+	local mojiClip = Ui.create("Frame", {
+		Name = "Moji",
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Size = UDim2.fromOffset(0, F.Takasa),
+		ZIndex = 2,
+		Active = false,
+	}, { mojiWaku }) :: Frame
+
+	local shibukiFades: { Fade } = {}
+	local shibukiScale = Ui.create("UIScale", { Name = "Scale" }) :: UIScale
+	local shibukiChildren: { Instance } = { shibukiScale }
+	for index, spec in SHIBUKI do
+		local dot = Ui.create("Frame", {
+			Name = `Shibuki{index}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(spec.x, spec.y),
+			Size = UDim2.fromOffset(spec.size, spec.size),
+			BackgroundColor3 = if spec.usuKin then USU_KIN else KIN,
+			BorderSizePixel = 0,
+			Active = false,
+		}, { Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+		remember(shibukiFades, dot, "BackgroundTransparency")
+		table.insert(shibukiChildren, dot)
+	end
+	local shibuki = Ui.create("Frame", {
+		Name = "Shibuki",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(0, 0),
+		ZIndex = 4,
+		Active = false,
+	}, shibukiChildren) :: Frame
+
+	local scale = Ui.create("UIScale", { Name = "Scale" }) :: UIScale
+	local root = Ui.create("Frame", {
+		Name = "Fushime",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(F.Haba, F.Takasa),
+		Visible = false,
+		Active = false,
+	}, { scale, obiClip, mojiClip, shibuki }) :: Frame
+	return {
+		root = root,
+		scale = scale,
+		obiClip = obiClip,
+		katachi = katachi,
+		mojiClip = mojiClip,
+		mojiWaku = mojiWaku,
+		mojiScale = mojiScale,
+		midashi = midashi,
+		kage = kage,
+		shibuki = shibuki,
+		shibukiScale = shibukiScale,
+		fades = fades,
+		shibukiFades = shibukiFades,
+	}
+end
+
+local function buildHikei(): HikeiGui
+	local fades: { Fade } = {}
+	local kaoFades: { Fade } = {}
+	local setsumeiFades: { Fade } = {}
+	-- 帯（右へ薄れる）と上下の線
+	local migiUsure = function(): UIGradient
+		return Ui.create("UIGradient", {
+			Name = "Usure",
+			Transparency = HudIsho.sequence({ { 0, 0 }, { H.ObiKoi, 0 }, { 1, 1 } }),
+		})
+	end
+	local obi = Ui.create("Frame", {
+		Name = "Chi",
+		BackgroundColor3 = SUMI,
+		BackgroundTransparency = HIKEI_TRANSPARENCY,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Rotation = HIKEI_KATAMUKI,
+		Active = false,
+	}, { migiUsure() }) :: Frame
+	local aoSen = Ui.create("Frame", {
+		Name = "AoSen",
+		BackgroundColor3 = AOMIDORI,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Rotation = HIKEI_KATAMUKI,
+		ZIndex = 2,
+		Active = false,
+	}, { migiUsure() }) :: Frame
+	local kinSen = Ui.create("Frame", {
+		Name = "KinSen",
+		BackgroundColor3 = KIN,
+		BackgroundTransparency = KIN_SEN_TRANSPARENCY,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Rotation = HIKEI_KATAMUKI,
+		ZIndex = 2,
+		Active = false,
+	}, { migiUsure() }) :: Frame
+	for _, part in { obi, aoSen, kinSen } do
+		remember(fades, part, "BackgroundTransparency")
+	end
+	local obiClip = Ui.create("Frame", {
+		Name = "Obi",
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Position = UDim2.fromOffset(0, H.ObiUe),
+		Size = UDim2.fromOffset(0, H.ObiTakasa),
+		Active = false,
+	}, { obi, aoSen, kinSen }) :: Frame
+
+	-- 朱の「秘計」の印・名前・系統の札（左から現れる）
+	local inMoji = Ui.text({
+		Name = "Moji",
+		Text = Sumiobi.IN_MOJI,
+		Font = Ui.Font.Heavy,
+		TextSize = H.InSize,
+		TextColor3 = IN_MOJI,
+		LineHeight = 1.05,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.fromScale(1, 1),
+		Active = false,
+	})
+	local inFuchi = Ui.create("UIStroke", {
+		Color = SHU_FUCHI,
+		Thickness = 2,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}) :: UIStroke
+	local inFrame = Ui.create("Frame", {
+		Name = "In",
+		BackgroundColor3 = SHU,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, (H.MeiTakasa - H.InTakasa) / 2),
+		Size = UDim2.fromOffset(H.InHaba, H.InTakasa),
+		Active = false,
+	}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, 3) }), inFuchi, inMoji }) :: Frame
+	remember(fades, inFrame, "BackgroundTransparency")
+	remember(fades, inFuchi, "Transparency")
+	remember(fades, inMoji, "TextTransparency")
+	local mei, meiKage, meiRinkaku = ookiiMoji("Mei", H.MeiSize)
+	mei.TextXAlignment = Enum.TextXAlignment.Left
+	meiKage.TextXAlignment = Enum.TextXAlignment.Left
+	remember(fades, mei, "TextTransparency")
+	remember(fades, meiRinkaku, "Transparency")
+	remember(fades, meiKage, "TextTransparency")
+	local fudaFuchi = Ui.create("UIStroke", {
+		Color = AOMIDORI,
+		Thickness = 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}) :: UIStroke
+	local fuda = Ui.text({
+		Name = "Fuda",
+		Font = Ui.Font.Heavy,
+		TextSize = H.FudaSize,
+		TextColor3 = FUDA_MOJI,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Active = false,
+	})
+	Ui.create("UICorner", { CornerRadius = UDim.new(0, 2), Parent = fuda })
+	fudaFuchi.Parent = fuda
+	remember(fades, fuda, "TextTransparency")
+	remember(fades, fudaFuchi, "Transparency")
+	local meiClip = Ui.create("Frame", {
+		Name = "Mei",
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Position = UDim2.fromOffset(H.MeiX, H.MeiY),
+		Size = UDim2.fromOffset(0, H.MeiTakasa),
+		ZIndex = 3,
+		Active = false,
+	}, { inFrame, meiKage, mei, fuda }) :: Frame
+	local setsumei = Ui.text({
+		Name = "Setsumei",
+		Font = Ui.Font.Bold,
+		TextSize = H.SetsumeiSize,
+		TextColor3 = SETSUMEI_MOJI,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Position = UDim2.fromOffset(H.MeiX, H.SetsumeiY),
+		ZIndex = 3,
+		Active = false,
+	})
+	remember(setsumeiFades, setsumei, "TextTransparency")
+	local ugoki = Ui.create("Frame", {
+		Name = "Ugoki",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Active = false,
+	}, { obiClip, meiClip, setsumei }) :: Frame
+
+	-- 顔（帯の上へはみ出し、下を KaoKiri 切る）と、後ろの青緑の淡い光
+	local kaoHikari = Ui.create("Frame", {
+		Name = "Hikari",
+		BackgroundColor3 = AOMIDORI,
+		BackgroundTransparency = KAO_HIKARI_TRANSPARENCY,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(KAO_HIKARI[1], KAO_HIKARI[2]),
+		Size = UDim2.fromOffset(KAO_HIKARI[3], KAO_HIKARI[4]),
+		Active = false,
+	}, {
+		Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
+		Ui.create("UIGradient", { Transparency = HudIsho.sequence({ { 0, 1 }, { 0.5, 0 }, { 1, 1 } }) }),
+	}) :: Frame
+	local kaoImage = Ui.create("ImageLabel", {
+		Name = "Image",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(H.KaoSize, H.KaoSize),
+		ScaleType = Enum.ScaleType.Fit,
+		ZIndex = 2,
+		Active = false,
+	}) :: ImageLabel
+	remember(kaoFades, kaoHikari, "BackgroundTransparency")
+	remember(kaoFades, kaoImage, "ImageTransparency")
+	local kao = Ui.create("Frame", {
+		Name = "Kao",
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Size = UDim2.fromOffset(H.KaoSize, H.Takasa),
+		ZIndex = 4,
+		Active = false,
+	}, { kaoHikari, kaoImage }) :: Frame
+
+	local scale = Ui.create("UIScale", { Name = "Scale" }) :: UIScale
+	local root = Ui.create("Frame", {
+		Name = "Hikei",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(H.Haba, H.Takasa),
+		Visible = false,
+		Active = false,
+	}, { scale, ugoki, kao }) :: Frame
+	return {
+		root = root,
+		scale = scale,
+		ugoki = ugoki,
+		obiClip = obiClip,
+		obi = obi,
+		aoSen = aoSen,
+		kinSen = kinSen,
+		kao = kao,
+		kaoImage = kaoImage,
+		meiClip = meiClip,
+		inFrame = inFrame,
+		mei = mei,
+		meiKage = meiKage,
+		fuda = fuda,
+		setsumei = setsumei,
+		fades = fades,
+		kaoFades = kaoFades,
+		setsumeiFades = setsumeiFades,
+	}
+end
+
+local function measure(text: string, size: number, font: Enum.Font): number
+	return TextService:GetTextSize(text, size, font, Vector2.new(8192, 8192)).X
+end
+
+-- 帯を置いた位置を見本のピクセルの箱に合わせて並べる（帯の長さ nagasa で横を伸ばす）
+local function layoutFushime(g: FushimeGui, okiba: Sumiobi.Okiba)
+	local stretch = okiba.nagasa / OBI_SVG_WIDTH
+	g.root.Size = UDim2.fromOffset(okiba.nagasa, F.Takasa)
+	g.katachi.Size = UDim2.fromOffset(okiba.nagasa, F.ObiTakasa)
+	for index, spec in OBI_KATACHI do
+		placeSen(g.katachi:FindFirstChild(`Obi{index}`) :: Frame, spec[1], spec[2], spec[3], spec[4], spec[5], stretch)
+	end
+	for index, spec in KIN_SEN do
+		placeSen(
+			g.katachi:FindFirstChild(`KinSen{index}`) :: Frame,
+			spec[1],
+			spec[2],
+			spec[3],
+			spec[4],
+			KIN_SEN_THICKNESS,
+			stretch
+		)
+	end
+	for index, spec in USU_SEN do
+		placeSen(
+			g.katachi:FindFirstChild(`UsuSen{index}`) :: Frame,
+			spec[1],
+			spec[2],
+			spec[3],
+			spec[4],
+			spec[5],
+			stretch
+		)
+	end
+	for index, spec in TSUBU do
+		local dot = g.katachi:FindFirstChild(`Tsubu{index}`) :: Frame
+		dot.Position = UDim2.fromOffset(spec[1] * stretch, spec[2])
+	end
+	g.mojiWaku.Size = UDim2.fromOffset(okiba.nagasa, F.Takasa)
+	g.mojiWaku.Position = UDim2.fromOffset(okiba.nagasa / 2, F.Takasa / 2)
+	g.shibuki.Position = UDim2.fromOffset(okiba.nagasa / 2 + SHIBUKI_ZURE, F.Takasa / 2 + SHIBUKI_ZURE)
+end
+
+-- 秘計の帯を並べる。名前の段の幅を返す
+local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.HikeiMoji): number
+	local nagasa = okiba.nagasa
+	local sin = math.sin(math.rad(-HIKEI_KATAMUKI))
+	g.root.Size = UDim2.fromOffset(nagasa, H.Takasa)
+	g.obi.Size = UDim2.fromOffset(nagasa, H.ObiTakasa)
+	g.obi.Position = UDim2.fromOffset(nagasa / 2, H.ObiTakasa / 2)
+	-- 見本の線は左の端を軸に傾けるので、真ん中を軸に傾ける Roblox では真ん中を上へずらす
+	g.aoSen.Size = UDim2.fromOffset(nagasa, AO_SEN_THICKNESS)
+	g.aoSen.Position = UDim2.fromOffset(nagasa / 2, AO_SEN_Y - nagasa / 2 * sin)
+	g.kinSen.Size = UDim2.fromOffset(nagasa, KIN_SEN_THICKNESS2)
+	g.kinSen.Position = UDim2.fromOffset(nagasa / 2, KIN_SEN_Y - nagasa / 2 * sin)
+	g.mei.Text = moji.mei
+	g.meiKage.Text = moji.mei
+	local meiWidth = measure(moji.mei, H.MeiSize, Ui.Font.Heavy)
+	local meiX = H.InHaba + H.Kan
+	g.mei.Position = UDim2.fromOffset(meiX, 0)
+	g.mei.Size = UDim2.fromOffset(meiWidth + RINKAKU * 2, H.MeiTakasa)
+	g.meiKage.Position = UDim2.fromOffset(meiX, KAGE_Y)
+	g.meiKage.Size = g.mei.Size
+	local rowWidth = meiX + meiWidth + RINKAKU * 2
+	local fuda = moji.fuda
+	g.fuda.Visible = fuda ~= nil
+	if fuda then
+		local fudaWidth = measure(fuda, H.FudaSize, Ui.Font.Heavy) + FUDA_YOKO * 2
+		local fudaHeight = H.FudaSize + FUDA_TATE * 2
+		g.fuda.Text = fuda
+		g.fuda.Size = UDim2.fromOffset(fudaWidth, fudaHeight)
+		g.fuda.Position = UDim2.fromOffset(rowWidth + H.Kan, H.MeiTakasa - H.FudaShita - fudaHeight)
+		rowWidth += H.Kan + fudaWidth + 1
+	end
+	local size, box = Sumiobi.setsumeiSizeOf(
+		moji.setsumei,
+		nagasa,
+		okiba.scale,
+		function(text: string, s: number): number
+			return measure(text, s, Ui.Font.Bold)
+		end
+	)
+	g.setsumei.Text = moji.setsumei
+	g.setsumei.TextSize = size
+	g.setsumei.Size = UDim2.fromOffset(box, size)
+	return rowWidth
+end
+
+local function getScreen(): ScreenGui
+	return screen :: ScreenGui
+end
+
+local function anyPlaying(): boolean
+	return next(plays) ~= nil
+end
+
+-- 帯を消して、出していた秒数と打ち切ったかを書く
+local function finish(shurui: Sumiobi.Shurui, now: number)
+	local play = plays[shurui]
+	if not play then
+		return
+	end
+	plays[shurui] = nil
+	local root = if shurui == "Fushime" then (fushimeGui :: FushimeGui).root else (hikeiGui :: HikeiGui).root
+	root.Visible = false
+	local s = getScreen()
+	s:SetAttribute("SaigoMietaByo", math.round((now - play.startedAt) * 100) / 100)
+	s:SetAttribute("SaigoUchikiri", play.kirisuteAt ~= nil)
+	s:SetAttribute("Mieru", anyPlaying())
+end
+
+-- 出している帯の見え方を、時刻 now に合わせる。消えきった帯は隠す
+local function step(now: number)
+	for shurui, play in plays do
+		local t = now - play.startedAt
+		local wari = if play.kirisuteAt then Sumiobi.uchikiriOf(now - play.kirisuteAt) else 1
+		if shurui == "Fushime" then
+			local g = fushimeGui :: FushimeGui
+			local jotai = Sumiobi.fushimeJotaiOf(t, play.hold, play.keigen)
+			if not jotai.mieru or wari <= 0 then
+				finish(shurui, now)
+				continue
+			end
+			local okiba = play.okiba
+			g.root.Position = UDim2.fromOffset(okiba.x, okiba.y + jotai.zureY * okiba.scale)
+			g.obiClip.Size = UDim2.fromOffset(okiba.nagasa * jotai.obi, F.ObiTakasa)
+			g.mojiClip.Size = UDim2.fromOffset(okiba.nagasa * jotai.moji, F.Takasa)
+			g.mojiScale.Scale = jotai.mojiScale
+			applyKoi(g.fades, jotai.koi * wari)
+			g.shibuki.Visible = jotai.shibuki > 0
+			g.shibukiScale.Scale = jotai.shibukiScale
+			applyKoi(g.shibukiFades, jotai.shibuki * wari)
+		else
+			local g = hikeiGui :: HikeiGui
+			local jotai = Sumiobi.hikeiJotaiOf(t, play.hold)
+			if not jotai.mieru or wari <= 0 then
+				finish(shurui, now)
+				continue
+			end
+			g.ugoki.Position = UDim2.fromOffset(jotai.zureX, 0)
+			g.obiClip.Size = UDim2.fromOffset(play.okiba.nagasa * jotai.obi, H.ObiTakasa)
+			g.meiClip.Size = UDim2.fromOffset(play.meiHaba * jotai.mei, H.MeiTakasa)
+			g.kao.Position = UDim2.fromOffset(H.KaoX + jotai.kaoX, 0)
+			applyKoi(g.fades, jotai.koi * wari)
+			applyKoi(g.kaoFades, jotai.kao * wari)
+			applyKoi(g.setsumeiFades, jotai.setsumei * jotai.koi * wari)
+		end
+	end
+	if not anyPlaying() and connection then
+		connection:Disconnect()
+		connection = nil
+	end
+end
+
+local function ensureStepping()
+	if connection then
+		return
+	end
+	connection = RunService.Heartbeat:Connect(function()
+		step(os.clock())
+	end)
+end
+
+-- 出し始めたことを書く（回数は最後に書く。その変化を見張れば、ほかの値はもう書けている）
+local function record(
+	shurui: Sumiobi.Shurui,
+	okiba: Sumiobi.Okiba,
+	moji: string,
+	fuda: string?,
+	setsumei: string?,
+	kao: boolean,
+	keigen: boolean,
+	total: number
+)
+	local s = getScreen()
+	local obi = Sumiobi.obiOf(shurui, okiba)
+	s:SetAttribute("SaigoShurui", shurui)
+	s:SetAttribute("SaigoMoji", moji)
+	s:SetAttribute("SaigoFuda", fuda or "")
+	s:SetAttribute("SaigoSetsumei", setsumei or "")
+	s:SetAttribute("SaigoKao", kao)
+	s:SetAttribute("SaigoKeigen", keigen)
+	s:SetAttribute("SaigoByo", total)
+	s:SetAttribute("SaigoObi", Rect.new(obi.x, obi.y, obi.x + obi.width, obi.y + obi.height))
+	s:SetAttribute("SaigoMojiSize", math.round(Sumiobi.mojiSizeOf(shurui) * okiba.scale * 10) / 10)
+	s:SetAttribute("SaigoScale", math.round(okiba.scale * 1000) / 1000)
+	s:SetAttribute("SaigoMietaByo", nil)
+	s:SetAttribute("SaigoUchikiri", nil)
+	s:SetAttribute("Mieru", true)
+	kaisu += 1
+	s:SetAttribute("Kaisu", kaisu)
+end
+
+-- 今の画面での帯の置き場所（タッチの配置は配置の結果から、PC は安全な範囲の実際の大きさと秘計の枚の数から）。置けなければ nil
+function SumiobiHyoji.okibaOf(shurui: Sumiobi.Shurui, kaku: number?): Sumiobi.Okiba?
+	local layout = Ui.touchLayout()
+	local placement = layout.placement
+	if layout.active and placement then
+		return Sumiobi.touchOkibaOf(shurui, placement, kaku)
+	end
+	local size = Ui.realSafeAreaSize()
+	local hikeiCount = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
+	return Sumiobi.pcOkibaOf(shurui, size.X, size.Y, hikeiCount, kaku)
+end
+
+-- 節目の帯を出す（text は大見出しの文、kaku は格、keigen は演出の軽減の間か）。置けなければ出さずに false
+function SumiobiHyoji.fushime(text: string, kaku: number, keigen: boolean): boolean
+	local g = fushimeGui
+	local okiba = SumiobiHyoji.okibaOf("Fushime", kaku)
+	if not g or not okiba then
+		return false
+	end
+	local hold, total = Sumiobi.jikanOf("Fushime", kaku)
+	g.midashi.Text = text
+	g.kage.Text = text
+	layoutFushime(g, okiba)
+	g.root.Position = UDim2.fromOffset(okiba.x, okiba.y)
+	g.scale.Scale = okiba.scale
+	g.obiClip.Size = UDim2.fromOffset(0, F.ObiTakasa)
+	g.mojiClip.Size = UDim2.fromOffset(0, F.Takasa)
+	applyKoi(g.fades, 0)
+	applyKoi(g.shibukiFades, 0)
+	g.root.Visible = true
+	plays.Fushime = {
+		shurui = "Fushime",
+		okiba = okiba,
+		meiHaba = 0,
+		startedAt = os.clock(),
+		hold = hold,
+		total = total,
+		keigen = keigen,
+	}
+	record("Fushime", okiba, text, nil, nil, false, keigen, total)
+	step(os.clock())
+	ensureStepping()
+	return true
+end
+
+-- 自分の秘計 id の帯を出す。消えきるまでの秒数を返す（置けなければ出さずに nil）
+function SumiobiHyoji.hikei(id: string): number?
+	local g = hikeiGui
+	local moji = Sumiobi.hikeiMojiOf(id)
+	local okiba = SumiobiHyoji.okibaOf("Hikei")
+	if not g or not moji or not okiba then
+		return nil
+	end
+	local hold, total = Sumiobi.jikanOf("Hikei")
+	local rowWidth = layoutHikei(g, okiba, moji)
+	local image = Sumiobi.kaoOf(player:GetAttribute("CharacterId"))
+	g.kaoImage.Image = image or ""
+	g.kao.Visible = image ~= nil
+	g.root.Position = UDim2.fromOffset(okiba.x, okiba.y)
+	g.scale.Scale = okiba.scale
+	g.obiClip.Size = UDim2.fromOffset(0, H.ObiTakasa)
+	g.meiClip.Size = UDim2.fromOffset(0, H.MeiTakasa)
+	applyKoi(g.fades, 0)
+	applyKoi(g.kaoFades, 0)
+	applyKoi(g.setsumeiFades, 0)
+	g.root.Visible = true
+	plays.Hikei = {
+		shurui = "Hikei",
+		okiba = okiba,
+		meiHaba = rowWidth,
+		startedAt = os.clock(),
+		hold = hold,
+		total = total,
+		keigen = false,
+	}
+	record("Hikei", okiba, moji.mei, moji.fuda, moji.setsumei, image ~= nil, false, total)
+	step(os.clock())
+	ensureStepping()
+	return total
+end
+
+-- 出している帯を打ち切る（上の大演出か危機が始まった）。その時の見え方から短く薄くして消す
+function SumiobiHyoji.uchikiri(shurui: Sumiobi.Shurui)
+	local play = plays[shurui]
+	if not play or play.kirisuteAt then
+		return
+	end
+	play.kirisuteAt = os.clock()
+	uchikiriKaisu += 1
+	getScreen():SetAttribute("UchikiriKaisu", uchikiriKaisu)
+end
+
+-- 出している帯をすぐ隠す（戦闘の外に出た・配置を替えたなど）。shurui を省くと両方
+function SumiobiHyoji.tomeru(shurui: Sumiobi.Shurui?)
+	local now = os.clock()
+	for _, each in { "Fushime", "Hikei" } :: { Sumiobi.Shurui } do
+		if shurui == nil or shurui == each then
+			finish(each, now)
+		end
+	end
+	if not anyPlaying() and connection then
+		connection:Disconnect()
+		connection = nil
+	end
+end
+
+-- 出している帯の種類があるか
+function SumiobiHyoji.isPlaying(shurui: Sumiobi.Shurui): boolean
+	return plays[shurui] ~= nil
+end
+
+function SumiobiHyoji.start()
+	if screen then
+		return
+	end
+	local fushime = buildFushime()
+	local hikei = buildHikei()
+	fushimeGui = fushime
+	hikeiGui = hikei
+	local created = Ui.screenGui("Sumiobi", Ui.Layer.Sumiobi, { fushime.root, hikei.root })
+	created:SetAttribute("Kaisu", 0)
+	created:SetAttribute("UchikiriKaisu", 0)
+	created:SetAttribute("Mieru", false)
+	screen = created
+	DaiEnshutsuKanri.onUchikiri("Fushime", function()
+		SumiobiHyoji.uchikiri("Fushime")
+	end)
+	DaiEnshutsuKanri.onUchikiri("Hikei", function()
+		SumiobiHyoji.uchikiri("Hikei")
+	end)
+end
+
+return SumiobiHyoji

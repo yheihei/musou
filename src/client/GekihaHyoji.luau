@@ -17,22 +17,24 @@
 --   （右上、ミニマップの左）の先頭の枠に一時に出す（#182 の PM判断 2026-10-22 09:45。枠は HikeiNoticeController が
 --   setShiraseWaku で渡す。危機の知らせを先にし、ほかの知らせを消さない決まりは DaiEnshutsu.gekihaWakuOf。枠でも見出しと数を
 --   分け、段階が上がったら数だけを広げて、払い・朱の斬線・飛沫を枠の中に出す）
--- - 節目：置き場所（GekihaEnshutsu の pcBashoOf・touchBashoOf）に大見出しを出す。墨の扇形が開き（約 0.12 秒で入る）、白から金の
---   大見出しと金の飛沫、500ごとから金色の切り返しと文字の残像、1000ごとは切り返しを2本にして数字の残像も出し、格の秒数
---   （FushimeTime）の後に DaiEnshutsu 節の Kieru 秒で消す。大演出は同時に1件で、危機（DaiEnshutsuKanri）・置けない画面・自分の
---   秘計の払い・拠点の制圧の払いの間は端に縮め、札に節目の文を金色で出し、数字を広げて金の斬線を引く。出している大見出しは、
---   自分の秘計の払いか拠点の制圧の払いか危機が始まったら打ち切って薄く消す
--- - 演出の軽減の間は、広げる・動かす・残像・光・扇形・斬線を止め、数字と「+N」と札と大見出しの文だけを出し入れする
+-- - 節目：画面の上寄りを横切る墨帯のカットイン（SumiobiHyoji。#182 の PM判断 2026-10-22 15:37・15:47。本人提供の見本の A の
+--   千人撃破と GIF）に大見出しを出す。墨の払いが左から伸び、白から薄い金の大見出しが現れて金の飛沫が広がり、格の秒数
+--   （FushimeTime）の後に DaiEnshutsu 節の Kieru 秒で消す（100ごと・500ごとは千人撃破より小さく出す）。撃破の数字の加算は
+--   並行してそのまま出す。大演出は同時に1件で、危機（DaiEnshutsuKanri）・帯を置けない画面・自分の秘計の帯・拠点の制圧の払いの
+--   間は端に縮め、札に節目の文を金色で出し、数字を広げて金の斬線を引く。出している帯は、自分の秘計の帯か拠点の制圧の払いか
+--   危機が始まったら打ち切って薄く消し、節目の文を札に縮めて出す
+-- - 演出の軽減の間は、広げる・動かす・残像・光・斬線を止め、数字と「+N」と札を出し入れする。節目の帯は、伸ばす・広げる・飛沫・
+--   動かすを止めて薄く出し入れする
 -- - 音は本人にだけ鳴らす（OtoMax 個の Sound を使い回す）。窓口の LogSound を入れている間は [Sound] の行を出す
--- - 部品は Config の数（大見出し・「+N」・飾り）だけ作り置きして使い回し、動かしている Tween は使い回す前に止める。
+-- - 部品は Config の数（「+N」・飾り）だけ作り置きして使い回し、動かしている Tween は使い回す前に止める。
 --   毎フレームの見回りはせず、窓を閉じる時刻と連続撃破が途切れる時刻だけ task.delay で待つ
 -- - 戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間だけ飾る。外れたら出している飾りと音を止める
 -- - どの部品も入力を受け取らない（Active は false）
 -- - テストプレイでの確認用に、数字は PlayerGui.HUD.Gekihasu.Count、札は PlayerGui.HUD.GekihaEnshutsu.Renzoku の Attribute の Moji（見出しは Midashi、数は Suuji、窓の残りの細線は Nokori）、
---   大見出しは PlayerGui.HUD.GekihaEnshutsu.Fushime の Midashi で読める。Gekihasu の Attribute に、出した加算の回数
+--   節目の帯は PlayerGui.Sumiobi（SumiobiHyoji）で読める。Gekihasu の Attribute に、出した加算の回数
 --   （KasanKaisu）・最後の加算の体数（SaigoKasan）・連続撃破の段階（RenzokuDankai）・出した節目の回数（FushimeKaisu）・
 --   最後の節目の文（SaigoFushime）と出し方（SaigoKatachi。Midashi か Hashi）・その時の危機（SaigoKiki）・演出の軽減（Keigen）・
---   打ち切った大見出しの回数（UchikiriKaisu）と、最後に札を出した場所（FudaOkiba。Fuda か Shirase）を書く
+--   打ち切った節目の帯の回数（UchikiriKaisu）と、最後に札を出した場所（FudaOkiba。Fuda か Shirase）を書く
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -51,6 +53,7 @@ local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local DaiEnshutsuKanri = require(script.Parent.DaiEnshutsuKanri)
 local HudIsho = require(script.Parent.HudIsho)
 local PartyClient = require(script.Parent.PartyClient)
+local SumiobiHyoji = require(script.Parent.SumiobiHyoji)
 local Ui = require(script.Parent.Ui)
 
 local GekihaHyoji = {}
@@ -96,31 +99,10 @@ local HIKARI_RISE = 0.05
 local HIKARI_SINGLE = 0.6
 local HIKARI_MATOME = 0.4
 local HIKARI_FUSHIME = 0.2
--- 大見出しの扇形（墨の筆の線）の要（右の端の真ん中）と長さ、1本ずつの開き（度）、格ごとの本数と太さ
-local SENKEI_PIVOT_X = GekihaEnshutsu.FUSHIME_WIDTH - 8
-local SENKEI_PIVOT_Y = GekihaEnshutsu.FUSHIME_HEIGHT / 2
-local SENKEI_LENGTH = 300
-local SENKEI_ANGLES = { 0, -3.5, 3.5, -7, 7 }
-local SENKEI_COUNTS = { 3, 4, 5 }
-local SENKEI_THICKNESS = { 12, 14, 16 }
--- 金色の切り返し（大見出しの文字を斜めに切る2本の線）の傾き・長さ・太さ・中心
-local KIN_ANGLES = { -10, 8 }
-local KIN_LENGTH = 260
-local KIN_THICKNESS = 4
-local KIN_CENTERS = { Vector2.new(150, 48), Vector2.new(176, 32) }
--- 大見出しの文字の右の余白、文字が入ってくる距離と秒数（資料の A の約 0.1〜0.12 秒）、文字の残像を流す距離、
--- 消すのにかける秒数（大演出の Kieru）と、打ち切ったときに消すのにかける秒数
-local MIDASHI_PADDING = 20
-local MIDASHI_SLIDE = 18
-local MIDASHI_IN = 0.12
-local MIDASHI_ZANZO_DRIFT = 22
-local FADE_OUT = Config.DaiEnshutsu.Kieru
-local UCHIKIRI_FADE = 0.15
--- 金の飛沫（小さい金の菱形）の大きさ・飛ぶ秒数・飛ぶ向き（ピクセル）と、大見出しで格ごとに出す数
+-- 金の飛沫（小さい金の菱形）の大きさ・飛ぶ秒数・飛ぶ向き（ピクセル）
 local SHIBUKI_SIZE = 6
 local SHIBUKI_TIME = 0.35
 local SHIBUKI_MUKI = { Vector2.new(-46, -24), Vector2.new(-58, 8), Vector2.new(-24, 28), Vector2.new(-30, -36) }
-local SHIBUKI_FUSHIME = { 2, 3, 4 }
 -- 連続撃破の札の、帯の透明度・消すのにかける秒数（出し直すときに数か節目の文を広げる倍率は GekihaEnshutsu.fudaPopOf）
 local RENZOKU_OBI_TRANSPARENCY = 0.3
 local RENZOKU_FADE = 0.4
@@ -195,15 +177,6 @@ type Gui = {
 	-- 連続撃破の札の短い朱の斬線と金の飛沫
 	renzokuShu: Frame,
 	renzokuShibuki: { Frame },
-	fushime: Frame,
-	fushimeScale: UIScale,
-	midashi: TextLabel,
-	midashiStroke: UIStroke,
-	zanzo: { TextLabel },
-	sumi: { Frame },
-	kin: { Frame },
-	-- 大見出しの金の飛沫
-	shibuki: { Frame },
 }
 
 local EMPTY_BASHO: GekihaEnshutsu.Basho = { fushime = nil, fushimeScale = 1, renzoku = nil, renzokuScale = 1 }
@@ -229,7 +202,8 @@ local touchScale = 1
 local waku = GekihaEnshutsu.wakuOf(false)
 local countText = ""
 local suuji: GekihaEnshutsu.Suuji = { size = COUNT_SIZE, left = waku.countRight, right = waku.countRight }
--- 大見出しと札の置き場所（再出撃の保護が無いときと、保護の間）
+-- 札の置き場所（再出撃の保護が無いときと、保護の間）。GekihaEnshutsu の置き場所の fushime（前の右下の大見出しの置き場所）は
+-- 使わないが、札の置き場所を変えないよう計算はそのままにしている
 local basho = EMPTY_BASHO
 local bashoLifted = EMPTY_BASHO
 -- 待っている処理の番号。止めたり出し直したりしたら進め、古い処理を捨てる
@@ -243,10 +217,9 @@ local punchTweens: Tweens = {}
 local hikariTweens: Tweens = {}
 local renzokuTweens: Tweens = {}
 local renzokuKazariTweens: Tweens = {}
-local fushimeTweens: Tweens = {}
 local punchToken = 0
 local hikariToken = 0
--- 大見出しに出している節目（打ち切ったら札に縮めて出す。出していなければ nil）
+-- 節目の帯に出している節目（打ち切ったら札に縮めて出す。出していなければ nil）
 local midashiFushime: GekihaEnshutsu.Fushime? = nil
 -- 札に出す連続撃破の数（途切れたら nil）と段階、札に節目の文を出しているか（出している間は連続撃破の数を後で出す）
 local renzokuCount: number? = nil
@@ -256,7 +229,7 @@ local renzokuFushime = false
 local fudaOkiba: GekihaEnshutsu.FudaOkiba? = nil
 local otoSlots: { OtoSlot } = {}
 local lastOtoAt: number? = nil
--- 出した加算と節目の回数と、打ち切った大見出しの回数（確認用の Attribute に書く）
+-- 出した加算と節目の回数と、打ち切った節目の帯の回数（確認用の Attribute に書く）
 local kasanKaisu = 0
 local fushimeKaisu = 0
 local uchikiriKaisu = 0
@@ -293,15 +266,6 @@ end
 -- 文の幅（設計の大きさのピクセル）
 local function measure(text: string, size: number, font: Enum.Font): number
 	return TextService:GetTextSize(text, size, font, Vector2.new(4096, 4096)).X
-end
-
--- text を幅 box に収める文字の大きさ。size で入らなければ、入る大きさまで（minSize まで）小さくする
-local function fitSize(text: string, size: number, box: number, font: Enum.Font, minSize: number): number
-	local width = measure(text, size, font)
-	if width <= box or width <= 0 then
-		return size
-	end
-	return math.max(minSize, math.floor(size * box / width))
 end
 
 -- 演出を軽減するか（窓口の SetEnshutsuKeigen。Auto なら Roblox の設定のモーションの軽減）
@@ -391,7 +355,7 @@ local function layoutFrame()
 	fitCount()
 end
 
--- 大見出しと札の置き場所を決め直す。タッチの配置は配置の結果から、PC は安全な範囲の実際の大きさと秘計の枚の数から
+-- 札の置き場所を決め直す。タッチの配置は配置の結果から、PC は安全な範囲の実際の大きさと秘計の枚の数から
 local function refreshBasho()
 	local layout = Ui.touchLayout()
 	local placement = layout.placement
@@ -406,7 +370,7 @@ local function refreshBasho()
 	bashoLifted = GekihaEnshutsu.pcBashoOf(size.X, size.Y, hikeiCount, HUD_LIFT)
 end
 
--- 大見出しか札を置き場所 r に置く。タッチの配置は設計の大きさなので、戦闘の画面の倍率を掛ける
+-- 札を置き場所 r に置く。タッチの配置は設計の大きさなので、戦闘の画面の倍率を掛ける
 local function placeOverlay(object: GuiObject, scaler: UIScale, r: GekihaEnshutsu.Rect, k: number)
 	local s = if touchActive then touchScale else 1
 	object.Position = UDim2.fromOffset(r.x * s, r.y * s)
@@ -880,213 +844,34 @@ local function showFushimeOnTag(fushime: GekihaEnshutsu.Fushime)
 	end)
 end
 
--- 大見出しを置き場所 r（倍率 k）に出す。軽減の間は文字だけを出し入れする
-local function showMidashi(fushime: GekihaEnshutsu.Fushime, r: GekihaEnshutsu.Rect, k: number, keigen: boolean)
-	local g = getGui()
-	cancel(fushimeTweens)
+-- 節目の帯（SumiobiHyoji）を出す。軽減の間は動かさずに薄く出し入れする。出しておく秒数の間は、打ち切られたら札に縮めて出す
+local function showMidashi(fushime: GekihaEnshutsu.Fushime, keigen: boolean): boolean
+	if not SumiobiHyoji.fushime(fushime.text, fushime.kaku, keigen) then
+		return false
+	end
 	fushimeToken += 1
 	local token = fushimeToken
 	midashiFushime = fushime
-	local kaku = math.clamp(fushime.kaku, 1, #GekihaEnshutsu.FUSHIME_TEXT_SIZES)
-	local textSize = fitSize(
-		fushime.text,
-		GekihaEnshutsu.FUSHIME_TEXT_SIZES[kaku],
-		GekihaEnshutsu.FUSHIME_WIDTH - MIDASHI_PADDING * 2,
-		Ui.Font.Heavy,
-		GekihaEnshutsu.FUSHIME_TEXT_SIZES[1]
-	)
-	placeOverlay(g.fushime, g.fushimeScale, r, k)
-	g.midashi.Text = fushime.text
-	g.midashi.TextSize = textSize
-	g.midashi.TextTransparency = 1
-	g.midashiStroke.Transparency = 1
-	for _, zanzo in g.zanzo do
-		zanzo.Visible = false
-	end
-	for _, bar in g.sumi do
-		bar.Visible = false
-	end
-	for _, line in g.kin do
-		line.Visible = false
-	end
-	for _, dot in g.shibuki do
-		dot.Visible = false
-	end
-	g.fushime.Visible = true
-	local home = UDim2.fromOffset(0, 0)
-	if keigen then
-		g.midashi.Position = home
-		track(fushimeTweens, g.midashi, MIDASHI_IN, { TextTransparency = 0 })
-		track(fushimeTweens, g.midashiStroke, MIDASHI_IN, { Transparency = 0.05 })
-	else
-		-- 墨の払い（扇形）が開き、白から金の大見出しが右から少し入ってきて（約 0.12 秒）、金の飛沫が飛ぶ
-		g.midashi.Position = home + UDim2.fromOffset(MIDASHI_SLIDE, 0)
-		task.delay(0.04, function()
-			if token ~= fushimeToken then
-				return
-			end
-			track(
-				fushimeTweens,
-				g.midashi,
-				MIDASHI_IN,
-				{ Position = home, TextTransparency = 0 },
-				Enum.EasingStyle.Back,
-				Enum.EasingDirection.Out
-			)
-			track(fushimeTweens, g.midashiStroke, MIDASHI_IN, { Transparency = 0.05 })
-		end)
-		tobasu(
-			g.shibuki,
-			fushimeTweens,
-			Vector2.new(GekihaEnshutsu.FUSHIME_WIDTH * 0.45, GekihaEnshutsu.FUSHIME_HEIGHT / 2),
-			SHIBUKI_FUSHIME[kaku],
-			MIDASHI_IN,
-			function(): boolean
-				return token == fushimeToken
-			end
-		)
-		-- 墨の扇形。右の端の要から、筆の線を少しずつずらして左へ開く
-		local thickness = SENKEI_THICKNESS[kaku]
-		for index, bar in g.sumi do
-			if index > SENKEI_COUNTS[kaku] then
-				continue
-			end
-			local angle = 180 + SENKEI_ANGLES[index]
-			local radians = math.rad(angle)
-			local length = SENKEI_LENGTH * (1 - (index - 1) * 0.06)
-			bar.Rotation = angle
-			bar.Size = UDim2.fromOffset(0, thickness)
-			bar.Position = UDim2.fromOffset(SENKEI_PIVOT_X, SENKEI_PIVOT_Y)
-			bar.BackgroundTransparency = 0.1
-			bar.Visible = true
-			local target = UDim2.fromOffset(
-				SENKEI_PIVOT_X + math.cos(radians) * length / 2,
-				SENKEI_PIVOT_Y + math.sin(radians) * length / 2
-			)
-			task.delay((index - 1) * 0.02, function()
-				if token == fushimeToken then
-					track(
-						fushimeTweens,
-						bar,
-						MIDASHI_IN,
-						{ Size = UDim2.fromOffset(length, thickness), Position = target },
-						Enum.EasingStyle.Quart,
-						Enum.EasingDirection.Out
-					)
-				end
-			end)
-		end
-		-- 金色の切り返し（500ごとから1本、1000ごとは2本）
-		for index, line in g.kin do
-			if index > kaku - 1 then
-				continue
-			end
-			local center = KIN_CENTERS[index]
-			line.Rotation = KIN_ANGLES[index]
-			line.Position = UDim2.fromOffset(center.X, center.Y)
-			line.Size = UDim2.fromOffset(0, KIN_THICKNESS)
-			line.BackgroundTransparency = 0
-			line.Visible = true
-			task.delay(0.08 + (index - 1) * 0.09, function()
-				if token ~= fushimeToken then
-					return
-				end
-				track(fushimeTweens, line, 0.08, { Size = UDim2.fromOffset(KIN_LENGTH, KIN_THICKNESS) })
-				track(
-					fushimeTweens,
-					line,
-					0.45,
-					{ BackgroundTransparency = 1 },
-					Enum.EasingStyle.Quad,
-					Enum.EasingDirection.In
-				)
-			end)
-		end
-		-- 文字の残像（500ごとから）。大見出しの文字から左へ流して消す
-		for index, zanzo in g.zanzo do
-			if index > kaku - 1 then
-				continue
-			end
-			zanzo.Text = fushime.text
-			zanzo.TextSize = textSize
-			zanzo.Position = home
-			zanzo.TextTransparency = 1
-			zanzo.Visible = true
-			task.delay(0.1 + (index - 1) * 0.06, function()
-				if token ~= fushimeToken then
-					return
-				end
-				zanzo.TextTransparency = 0.5
-				track(fushimeTweens, zanzo, 0.38, {
-					Position = home - UDim2.fromOffset(MIDASHI_ZANZO_DRIFT * index, 0),
-					TextTransparency = 1,
-				})
-			end)
-		end
-	end
-	-- 墨は出している間に少しずつ薄れ、出す秒数の後に FADE_OUT 秒（大演出の Kieru）で消す
-	for _, bar in g.sumi do
-		if bar.Visible then
-			track(
-				fushimeTweens,
-				bar,
-				fushime.duration,
-				{ BackgroundTransparency = 0.45 },
-				Enum.EasingStyle.Linear,
-				Enum.EasingDirection.Out
-			)
-		end
-	end
 	task.delay(fushime.duration, function()
-		if token ~= fushimeToken then
-			return
-		end
 		-- 消している間に打ち切っても、札には縮めない（出す秒数は終わった）
-		midashiFushime = nil
-		track(fushimeTweens, g.midashi, FADE_OUT, { TextTransparency = 1 })
-		track(fushimeTweens, g.midashiStroke, FADE_OUT, { Transparency = 1 })
-		for _, bar in g.sumi do
-			track(fushimeTweens, bar, FADE_OUT, { BackgroundTransparency = 1 })
-		end
-	end)
-	task.delay(fushime.duration + FADE_OUT, function()
 		if token == fushimeToken then
-			g.fushime.Visible = false
 			midashiFushime = nil
 		end
 	end)
+	return true
 end
 
--- 出している大見出しを打ち切る（自分の秘計の払いか危機が始まった。DaiEnshutsuKanri）。待たせずに短く薄く消し、節目の文は
--- 端（連続撃破の札）に縮めて出す
+-- 出している節目の帯を打ち切った（自分の秘計の帯か拠点の制圧の払いか危機が始まった。DaiEnshutsuKanri。帯は SumiobiHyoji が
+-- 短く薄く消す）。節目の文は端（連続撃破の札）に縮めて出す
 local function uchikiriMidashi()
 	local g = gui
 	local fushime = midashiFushime
 	midashiFushime = nil
-	if not g or not g.fushime.Visible then
+	fushimeToken += 1
+	if not g or not fushime then
 		return
 	end
-	if fushime then
-		showFushimeOnTag(fushime)
-	end
-	cancel(fushimeTweens)
-	fushimeToken += 1
-	local token = fushimeToken
-	track(fushimeTweens, g.midashi, UCHIKIRI_FADE, { TextTransparency = 1 })
-	track(fushimeTweens, g.midashiStroke, UCHIKIRI_FADE, { Transparency = 1 })
-	for _, list in { g.sumi, g.kin, g.shibuki } do
-		for _, bar in list do
-			track(fushimeTweens, bar, UCHIKIRI_FADE, { BackgroundTransparency = 1 })
-		end
-	end
-	for _, zanzo in g.zanzo do
-		zanzo.Visible = false
-	end
-	task.delay(UCHIKIRI_FADE, function()
-		if token == fushimeToken then
-			g.fushime.Visible = false
-		end
-	end)
+	showFushimeOnTag(fushime)
 	uchikiriKaisu += 1
 	g.frame:SetAttribute("UchikiriKaisu", uchikiriKaisu)
 end
@@ -1204,15 +989,19 @@ local function play(flush: GekihaEnshutsu.Flush)
 	local katachi: GekihaEnshutsu.Katachi? = nil
 	local kiki: boolean? = nil
 	if fushime then
-		local current = currentBasho()
-		local r = current.fushime
-		-- 大演出は同時に1件。危機（残り時間の赤・体力の危険・孤立などの出来事）と、自分の秘計の払いの間は端に縮める
+		-- 大演出は同時に1件。危機（残り時間の赤・体力の危険・孤立などの出来事）と、自分の秘計の帯の間と、帯を置けない画面では
+		-- 端に縮める
 		kiki = DaiEnshutsuKanri.isKiki()
-		katachi = GekihaEnshutsu.katachiOf(DaiEnshutsuKanri.katachiOf("Fushime") == "Hashi", r ~= nil)
+		local okiba = SumiobiHyoji.okibaOf("Fushime", fushime.kaku)
+		katachi = GekihaEnshutsu.katachiOf(DaiEnshutsuKanri.katachiOf("Fushime") == "Hashi", okiba ~= nil)
 		local kaku = math.clamp(fushime.kaku, 1, #params.FushimePunch)
-		if katachi == "Midashi" and r then
+		if katachi == "Midashi" then
 			DaiEnshutsuKanri.hajimeru("Fushime", DaiEnshutsu.jikanOf("Fushime", fushime.kaku))
-			showMidashi(fushime, r, current.fushimeScale, keigen)
+			if not showMidashi(fushime, keigen) then
+				katachi = "Hashi"
+				DaiEnshutsuKanri.owaru("Fushime")
+				showFushimeOnTag(fushime)
+			end
 		else
 			showFushimeOnTag(fushime)
 		end
@@ -1253,16 +1042,14 @@ local function stopAll()
 	cancel(hikariTweens)
 	cancel(renzokuTweens)
 	cancel(renzokuKazariTweens)
-	cancel(fushimeTweens)
 	DaiEnshutsuKanri.owaru("Fushime")
+	SumiobiHyoji.tomeru("Fushime")
 	g.countScale.Scale = 1
 	g.hikari.BackgroundTransparency = 1
 	g.renzokuObi.Size = UDim2.fromScale(1, 1)
 	g.renzokuShu.Visible = false
-	for _, list in { g.renzokuShibuki, g.shibuki } do
-		for _, dot in list do
-			dot.Visible = false
-		end
+	for _, dot in g.renzokuShibuki do
+		dot.Visible = false
 	end
 	for _, kasan in g.kasan do
 		cancel(kasan.tweens)
@@ -1277,7 +1064,6 @@ local function stopAll()
 		soshoku.frame.Visible = false
 		soshoku.zanzo.Visible = false
 	end
-	g.fushime.Visible = false
 	g.renzoku.Visible = false
 	if fudaOkiba == "Shirase" and shiraseWaku then
 		shiraseWaku.kesu(false)
@@ -1434,7 +1220,7 @@ local function buildSoshoku(index: number): Soshoku
 	return { frame = frame, zanzo = zanzo, tweens = {}, token = 0, busyUntil = 0 }
 end
 
--- 撃破の表示の枠（Gekihasu）と、大見出しと札を置く画面全体の層（GekihaEnshutsu）を作る。HUDController が HUD の
+-- 撃破の表示の枠（Gekihasu）と、連続撃破の札を置く画面全体の層（GekihaEnshutsu）を作る。HUDController が HUD の
 -- ScreenGui に入れる。枠は右下に置き、タッチの配置では左上へ移す（Ui.fitTouchLayout。TouchLayout.gekihasuOf）
 function GekihaHyoji.build(): (Frame, Frame)
 	local count = Ui.text({
@@ -1575,96 +1361,13 @@ function GekihaHyoji.build(): (Frame, Frame)
 		Active = false,
 	}, renzokuChildren)
 
-	-- 節目の大見出し。墨の扇形・金色の切り返し・文字の残像・文字
-	local midashi = Ui.text({
-		Name = "Midashi",
-		Size = UDim2.fromOffset(GekihaEnshutsu.FUSHIME_WIDTH - MIDASHI_PADDING, GekihaEnshutsu.FUSHIME_HEIGHT),
-		Font = Ui.Font.Heavy,
-		TextSize = GekihaEnshutsu.FUSHIME_TEXT_SIZES[1],
-		TextXAlignment = Enum.TextXAlignment.Right,
-		ZIndex = 4,
-		Active = false,
-	})
-	local midashiStroke = HudIsho.kinMoji(midashi, 3, HudIsho.Color.Kin)
-	local fushimeScale: UIScale = Ui.create("UIScale", { Name = "Scale" })
-	local fushimeChildren: { Instance } = { fushimeScale, midashi }
-	local sumi: { Frame } = {}
-	for index = 1, #SENKEI_ANGLES do
-		local bar: Frame = Ui.create("Frame", {
-			Name = `Sumi{index}`,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundColor3 = HudIsho.Color.Sumi,
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ZIndex = 1,
-			Visible = false,
-			Active = false,
-		}, {
-			-- 要の側を濃く、先を薄くする（傾きで線の左端が要の側になる）
-			Ui.create("UIGradient", {
-				Transparency = HudIsho.sequence({ { 0, 0.05 }, { 0.6, 0.35 }, { 1, 1 } }),
-			}),
-		})
-		table.insert(sumi, bar)
-		table.insert(fushimeChildren, bar)
-	end
-	local kin: { Frame } = {}
-	for index = 1, #KIN_ANGLES do
-		local line: Frame = Ui.create("Frame", {
-			Name = `Kin{index}`,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundColor3 = HudIsho.Color.Kin,
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ZIndex = 3,
-			Visible = false,
-			Active = false,
-		}, {
-			Ui.create("UIGradient", {
-				Transparency = HudIsho.sequence({ { 0, 1 }, { 0.15, 0 }, { 0.85, 0 }, { 1, 1 } }),
-			}),
-		})
-		table.insert(kin, line)
-		table.insert(fushimeChildren, line)
-	end
-	local zanzo: { TextLabel } = {}
-	for index = 1, 2 do
-		local copy = Ui.text({
-			Name = `Zanzo{index}`,
-			Size = midashi.Size,
-			Font = Ui.Font.Heavy,
-			TextSize = GekihaEnshutsu.FUSHIME_TEXT_SIZES[1],
-			TextColor3 = HudIsho.Color.Kohaku,
-			TextXAlignment = Enum.TextXAlignment.Right,
-			TextTransparency = 1,
-			ZIndex = 2,
-			Visible = false,
-			Active = false,
-		})
-		table.insert(zanzo, copy)
-		table.insert(fushimeChildren, copy)
-	end
-	local shibuki: { Frame } = {}
-	for index = 1, SHIBUKI_FUSHIME[#SHIBUKI_FUSHIME] do
-		local dot = buildShibuki(index, 5)
-		table.insert(shibuki, dot)
-		table.insert(fushimeChildren, dot)
-	end
-	local fushime: Frame = Ui.create("Frame", {
-		Name = "Fushime",
-		Size = UDim2.fromOffset(GekihaEnshutsu.FUSHIME_WIDTH, GekihaEnshutsu.FUSHIME_HEIGHT),
-		BackgroundTransparency = 1,
-		Visible = false,
-		Active = false,
-	}, fushimeChildren)
-
 	local overlay: Frame = Ui.create("Frame", {
 		Name = "GekihaEnshutsu",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		ZIndex = 5,
 		Active = false,
-	}, { renzoku, fushime })
+	}, { renzoku })
 
 	gui = {
 		frame = frame,
@@ -1689,14 +1392,6 @@ function GekihaHyoji.build(): (Frame, Frame)
 		renzokuNokori = renzokuNokori,
 		renzokuShu = renzokuShu,
 		renzokuShibuki = renzokuShibuki,
-		fushime = fushime,
-		fushimeScale = fushimeScale,
-		midashi = midashi,
-		midashiStroke = midashiStroke,
-		zanzo = zanzo,
-		sumi = sumi,
-		kin = kin,
-		shibuki = shibuki,
 	}
 	layoutFrame()
 	return frame, overlay
@@ -1722,7 +1417,7 @@ function GekihaHyoji.start(isEventVisible: () -> boolean)
 	PartyClient.changed:Connect(GekihaHyoji.refreshActive)
 	Ui.onTouchLayoutChanged(applyTouchLayout)
 	Ui.onSafeAreaChanged(refreshBasho)
-	-- 自分の秘計の払いか危機が始まったら、出している大見出しを打ち切る（大演出は同時に1件）
+	-- 自分の秘計の帯か拠点の制圧の払いか危機が始まったら、出している節目の帯を打ち切る（大演出は同時に1件）
 	DaiEnshutsuKanri.onUchikiri("Fushime", uchikiriMidashi)
 	applyTouchLayout(Ui.touchLayout())
 	local raw = player:GetAttribute("Gekihasu")

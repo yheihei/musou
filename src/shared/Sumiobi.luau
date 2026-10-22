@@ -1,0 +1,507 @@
+--!strict
+-- 墨帯のカットイン（#182 の PM判断 2026-10-22 15:37・15:47）。撃破の節目と自分の秘計の発動に、本人提供の見本（HTML の A
+-- 「墨斬り」の千人撃破・秘計発動と、本人の GIF）の、画面の上寄りを横切る短い墨の帯を出す。置き場所と大きさ、各段の時刻の
+-- 見え方、秘計の帯に出す文を決める。Roblox の API は使わない。表示はクライアントの SumiobiHyoji、値は Config.luau の Sumiobi 節。
+--
+-- - 位置と大きさは見本の画面（1280×720）のピクセルで持ち、画面の大きさに合わせた倍率（scale）を掛ける。帯の長さ（nagasa）は
+--   見本と同じく画面の幅の割合（節目は約 86%、秘計は約 82%）にする
+-- - 節目の帯は画面の真ん中にそろえ、見本の上から 187 の高さを箱の縦の真ん中にする。墨の払いが左から約 0.12 秒で伸び、
+--   0.08 秒から白から薄い金の大見出しが左から現れ（約 0.22 秒）、1.08 倍から戻る。0.12 秒から金の飛沫が広がって薄れる。
+--   出しておく秒数（GekihaEnshutsu 節の FushimeTime）の後に Kieru 秒で薄くしながら少し上へ動かして消す。100ごと・500ごとは
+--   見本の千人撃破より小さく出す（Kaku）
+-- - 秘計の帯は画面の左端から、見本の上から 200 の高さを帯の縦の真ん中にする。帯が左から約 0.12 秒で伸び、0.08 秒から顔が
+--   左から寄って現れ、0.14 秒から朱の「秘計」の印・秘計の名前・系統の札が左から現れ、0.26 秒から説明が現れる。HikeiTime 秒の後に
+--   Kieru 秒で薄くしながら右へ動かして消す
+-- - 置き場所は、ほかの部品（obstacles）と間をあけ、箱の下端を画面の高さの Soko の割合より下にしない（真ん中の主人公の体を
+--   覆わない）。見本の高さに置けなければ、ほかの部品の下へずらし、入らなければ帯を短くし（NagasaMin まで）、文字ごと縮める
+--   （大きい文字が TouchMojiMin を下回るまで）。それでも置けなければ nil（呼ぶ側は今までどおり端に縮める）
+-- - PC は戦況・左下の体力の枠・右下の撃破と秘計の枚などを避け、ミニマップ・秘計の知らせ・台詞・固定札・部隊の詳細には
+--   重ねてよい（見本の帯もミニマップと固定札の下の辺りに重なる。ミニマップより上、台詞と知らせより下に描く）。
+--   タッチの配置は、操作ボタン・ジャンプボタン・秘計の枚・撃破・戦況・体力の枠を避ける（秘計の枚が左上にあるので、帯は
+--   たいてい枚の下になる）
+-- - 演出の軽減の間（節目だけ）は、伸ばす・寄せる・広げる・飛沫・動かすを止め、KeigenIn 秒で薄く出して Kieru 秒で薄く消す
+-- - 上の大演出か危機で打ち切ったら、その時の見え方から Uchikiri 秒で薄くして消す
+
+local Config = require("./Config")
+local Hikei = require("./Hikei")
+local Jukurendo = require("./Jukurendo")
+local KaoGraphic = require("./KaoGraphic")
+local TouchLayout = require("./TouchLayout")
+
+export type Shurui = "Fushime" | "Hikei"
+export type Rect = TouchLayout.Rect
+
+-- 帯の置き場所
+export type Okiba = {
+	-- 箱の左上（画面のピクセル。安全な範囲の左上から）
+	x: number,
+	y: number,
+	-- 見本のピクセルに掛ける倍率（画面のピクセル / 見本のピクセル）
+	scale: number,
+	-- 箱の幅（見本のピクセル）。帯の長さ
+	nagasa: number,
+}
+
+-- 節目の帯の、時刻ごとの見え方
+export type FushimeJotai = {
+	-- 出しているか（消えきったら false）
+	mieru: boolean,
+	-- 全体の濃さ（0 は見えない、1 は見本どおり）
+	koi: number,
+	-- 墨の払いと大見出しの、左から見えている割合
+	obi: number,
+	moji: number,
+	-- 大見出しの倍率
+	mojiScale: number,
+	-- 箱を縦に動かす距離（見本のピクセル。上へは負）
+	zureY: number,
+	-- 金の飛沫の濃さ（0 なら出さない）と倍率
+	shibuki: number,
+	shibukiScale: number,
+}
+
+-- 秘計の帯の、時刻ごとの見え方
+export type HikeiJotai = {
+	mieru: boolean,
+	-- 帯・名前の段・説明の濃さ
+	koi: number,
+	-- 帯と名前の段の、左から見えている割合
+	obi: number,
+	mei: number,
+	-- 帯・名前の段・説明を横に動かす距離（見本のピクセル）
+	zureX: number,
+	-- 顔の濃さと、横に動かす距離（見本のピクセル）
+	kao: number,
+	kaoX: number,
+	-- 説明の濃さ（koi を掛ける前）
+	setsumei: number,
+}
+
+-- 秘計の帯に出す文
+export type HikeiMoji = {
+	-- 秘計の名前・系統の札（系統の無い秘計は nil）・説明
+	mei: string,
+	fuda: string?,
+	setsumei: string,
+}
+
+local Sumiobi = {}
+
+-- 秘計の帯の顔の表情（見本の GIF の金鬼は怒りの顔）
+Sumiobi.KAO_HYOJO = "Ikari" :: KaoGraphic.Hyojo
+-- 朱の印の文（縦に2字）
+Sumiobi.IN_MOJI = "秘\n計"
+-- 帯の長さが画面の幅に占める割合（見本の 1100 / 1280 と 1050 / 1280）
+local function habaOf(shurui: Shurui): number
+	local p = Config.Sumiobi
+	return (if shurui == "Fushime" then p.Fushime.Haba else p.Hikei.Haba) / p.MihonWidth
+end
+
+-- 箱の高さ（見本のピクセル）
+function Sumiobi.takasaOf(shurui: Shurui): number
+	local p = Config.Sumiobi
+	return if shurui == "Fushime" then p.Fushime.Takasa else p.Hikei.Takasa
+end
+
+-- 大きい文字（節目の大見出し・秘計の名前）の大きさ（見本のピクセル）
+function Sumiobi.mojiSizeOf(shurui: Shurui): number
+	local p = Config.Sumiobi
+	return if shurui == "Fushime" then p.Fushime.MojiSize else p.Hikei.MeiSize
+end
+
+-- 節目の格 kaku（GekihaEnshutsu.kakuOf）の大きさの割合。秘計は 1
+function Sumiobi.kakuScaleOf(shurui: Shurui, kaku: number?): number
+	if shurui ~= "Fushime" then
+		return 1
+	end
+	local list = Config.Sumiobi.Fushime.Kaku
+	return list[math.clamp(kaku or #list, 1, #list)]
+end
+
+-- 箱の縦の真ん中にあたる、見本の画面の高さ（節目は箱の真ん中、秘計は帯の真ん中）と、それが箱の上端から何ピクセル下か
+local function chushinOf(shurui: Shurui): (number, number)
+	local p = Config.Sumiobi
+	if shurui == "Fushime" then
+		return p.Fushime.Chushin, p.Fushime.Takasa / 2
+	end
+	return p.Hikei.Chushin, p.Hikei.ObiUe + p.Hikei.ObiTakasa / 2
+end
+
+-- 画面（幅 width、高さ height）に見本を合わせる倍率。見本の画面の幅と高さの比の小さいほう（ScaleMax まで）
+function Sumiobi.scaleOf(width: number, height: number): number
+	local p = Config.Sumiobi
+	return math.min(width / p.MihonWidth, height / p.MihonHeight, p.ScaleMax)
+end
+
+-- 箱の範囲（画面のピクセル）
+function Sumiobi.hakoOf(shurui: Shurui, okiba: Okiba): Rect
+	return {
+		x = okiba.x,
+		y = okiba.y,
+		width = okiba.nagasa * okiba.scale,
+		height = Sumiobi.takasaOf(shurui) * okiba.scale,
+	}
+end
+
+-- 帯の範囲（画面のピクセル）。節目は墨の払い、秘計は墨の帯
+function Sumiobi.obiOf(shurui: Shurui, okiba: Okiba): Rect
+	local p = Config.Sumiobi
+	local top, height
+	if shurui == "Fushime" then
+		top, height = p.Fushime.ObiUe, p.Fushime.ObiTakasa
+	else
+		top, height = p.Hikei.ObiUe, p.Hikei.ObiTakasa
+	end
+	return {
+		x = okiba.x,
+		y = okiba.y + top * okiba.scale,
+		width = okiba.nagasa * okiba.scale,
+		height = height * okiba.scale,
+	}
+end
+
+-- 横の範囲 left から right のうち、縦の範囲 y から y + h で obstacles と gap 以上あけられる区間（左から順）
+local function akiOf(
+	y: number,
+	h: number,
+	left: number,
+	right: number,
+	obstacles: { Rect },
+	gap: number
+): { { number } }
+	local spans: { { number } } = { { left, right } }
+	for _, o in obstacles do
+		if not (o.y < y + h + gap and y < o.y + o.height + gap) then
+			continue
+		end
+		local a, b = o.x - gap, o.x + o.width + gap
+		local nextSpans: { { number } } = {}
+		for _, span in spans do
+			if b <= span[1] or a >= span[2] then
+				table.insert(nextSpans, span)
+			else
+				if a > span[1] then
+					table.insert(nextSpans, { span[1], a })
+				end
+				if b < span[2] then
+					table.insert(nextSpans, { b, span[2] })
+				end
+			end
+		end
+		spans = nextSpans
+	end
+	return spans
+end
+
+-- 秘計の帯の顔の範囲（箱の左上 x, y、倍率 k。obstacles と同じ座標）。顔は帯の上へはみ出す
+local function kaoRectOf(x: number, y: number, k: number): Rect
+	local h = Config.Sumiobi.Hikei
+	return { x = x + h.KaoX * k, y = y, width = h.KaoSize * k, height = h.Takasa * k }
+end
+
+-- 画面（幅 width・高さ height。obstacles と同じ座標）に、見本の大きさ（節目は千人撃破の大きさ）の帯を置く。real は画面の
+-- ピクセルへ直す倍率（タッチの配置の倍率。PC は 1）。見本の大きさから Chijimi ずつ縦横そろえて縮め、大きい文字が実際の画面で
+-- TouchMojiMin を下回る手前まで試す。縦は見本の高さ（ほかの部品に掛かれば、その下へずらす）、横は節目は真ん中、秘計は左端から。
+-- 帯はほかの部品を避けて、見本の長さから NagasaMin まで短くしてよい。節目は箱（大見出しは帯より背が高い）、秘計は帯と顔
+-- （帯の上へはみ出す）がほかの部品と間をあける。置けなければ nil
+local function okibaOf(
+	shurui: Shurui,
+	width: number,
+	height: number,
+	obstacles: { Rect },
+	gap: number,
+	margin: number,
+	real: number
+): Okiba?
+	local p = Config.Sumiobi
+	local base = Sumiobi.scaleOf(width, height)
+	local chushin, chushinInHako = chushinOf(shurui)
+	local takasa = Sumiobi.takasaOf(shurui)
+	local mojiSize = Sumiobi.mojiSizeOf(shurui)
+	-- 避ける範囲の上端（箱の上端から）。節目は箱、秘計は帯（顔は別に確かめる）
+	local ue = if shurui == "Fushime" then 0 else p.Hikei.ObiUe
+	local soko = height * p.Soko
+	local f = 1
+	while f > 1e-9 do
+		local k = base * f
+		if mojiSize * k * real < p.TouchMojiMin - 1e-9 then
+			break
+		end
+		local h = takasa * k
+		-- 帯の長さ（このとき画面で占める幅）と、短くしてよい下限
+		local want = habaOf(shurui) * width * f
+		local least = want * p.NagasaMin
+		local preferred = chushin * (height / p.MihonHeight) - chushinInHako * k
+		local ys = { preferred }
+		for _, o in obstacles do
+			local below = o.y + o.height + gap
+			for _, offset in { 0, ue * k } do
+				if below - offset > preferred then
+					table.insert(ys, below - offset)
+				end
+			end
+		end
+		table.sort(ys)
+		for _, y in ys do
+			if y < 0 or y + h > soko + 1e-9 then
+				continue
+			end
+			if shurui == "Hikei" then
+				local kao = kaoRectOf(0, y, k)
+				local blocked = false
+				for _, o in obstacles do
+					if TouchLayout.overlaps(kao, o, gap - 1e-6) then
+						blocked = true
+						break
+					end
+				end
+				if blocked then
+					continue
+				end
+			end
+			local left = if shurui == "Fushime" then margin else 0
+			for _, span in akiOf(y + ue * k, h - ue * k, left, width - margin, obstacles, gap) do
+				local spanWidth = span[2] - span[1]
+				if spanWidth < least - 1e-9 then
+					continue
+				end
+				local w = math.min(want, spanWidth)
+				local x
+				if shurui == "Fushime" then
+					x = math.clamp((width - w) / 2, span[1], span[2] - w)
+				elseif span[1] > 0 then
+					-- 秘計の帯は画面の左端から出す
+					continue
+				else
+					x = 0
+				end
+				return { x = x * real, y = y * real, scale = k * real, nagasa = w / k }
+			end
+		end
+		f -= p.Chijimi
+	end
+	return nil
+end
+
+-- 節目の格の大きさ kakuScale の置き場所。千人撃破の大きさの置き場所 okiba の箱の真ん中を動かさずに、帯の長さ（見本の
+-- ピクセル）はそのままで縮める（小さい箱は千人撃破の箱の中に収まるので、ほかの部品にも掛からない）
+function Sumiobi.kakuOkibaOf(shurui: Shurui, okiba: Okiba, kakuScale: number): Okiba
+	if kakuScale == 1 then
+		return okiba
+	end
+	local takasa = Sumiobi.takasaOf(shurui)
+	local cx = okiba.x + okiba.nagasa * okiba.scale / 2
+	local cy = okiba.y + takasa * okiba.scale / 2
+	local scale = okiba.scale * kakuScale
+	return {
+		x = cx - okiba.nagasa * scale / 2,
+		y = cy - takasa * scale / 2,
+		scale = scale,
+		nagasa = okiba.nagasa,
+	}
+end
+
+-- PC の窓で避ける部品（安全な範囲のピクセル）。戦況・左下の体力の枠と操作の案内・右下の撃破と連続撃破の帯と秘計の枚。
+-- ミニマップ・秘計の知らせ・台詞・固定札・部隊の詳細には重ねてよい（見本の帯もミニマップに重なる）
+function Sumiobi.pcObstaclesOf(width: number, height: number, hikeiCount: number): { Rect }
+	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
+	local list: { Rect } = {}
+	for _, name in { "BattleStatus", "Status", "Hint", "Gekihasu", "Renzoku", "Hikei" } do
+		local r = screens[name]
+		if r then
+			table.insert(list, r)
+		end
+	end
+	return list
+end
+
+-- PC の窓（安全な範囲の実際の大きさ width x height）での帯の置き場所。hikeiCount は右下に出している秘計の枚の数、kaku は
+-- 節目の格（秘計は省く）
+function Sumiobi.pcOkibaOf(shurui: Shurui, width: number, height: number, hikeiCount: number, kaku: number?): Okiba?
+	local okiba = okibaOf(
+		shurui,
+		width,
+		height,
+		Sumiobi.pcObstaclesOf(width, height, hikeiCount),
+		Config.SmallScreen.Gap,
+		Config.SmallScreen.Margin,
+		1
+	)
+	return if okiba then Sumiobi.kakuOkibaOf(shurui, okiba, Sumiobi.kakuScaleOf(shurui, kaku)) else nil
+end
+
+-- タッチの配置で避ける部品（設計の大きさ）。操作ボタン・ジャンプボタン（右下の角まで）・秘計の枚・撃破・戦況・体力の枠
+function Sumiobi.touchObstaclesOf(layout: TouchLayout.Layout): { Rect }
+	local jump = layout.jump
+	local list: { Rect } = {
+		layout.attack,
+		layout.chargeKogeki,
+		layout.guard,
+		layout.ougi,
+		{ x = jump.x, y = jump.y, width = layout.width - jump.x, height = layout.height - jump.y },
+	}
+	for _, card in layout.hikei do
+		table.insert(list, card)
+	end
+	local screens = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale)
+	for _, name in { "BattleStatus", "Gekihasu", "Status" } do
+		table.insert(list, screens[name])
+	end
+	return list
+end
+
+-- タッチの配置（TouchLayout.compute の結果）での帯の置き場所（画面のピクセル）。置けなければ nil
+function Sumiobi.touchOkibaOf(shurui: Shurui, layout: TouchLayout.Layout, kaku: number?): Okiba?
+	local p = Config.TouchControls
+	local okiba =
+		okibaOf(shurui, layout.width, layout.height, Sumiobi.touchObstaclesOf(layout), p.Gap, p.Margin, layout.scale)
+	return if okiba then Sumiobi.kakuOkibaOf(shurui, okiba, Sumiobi.kakuScaleOf(shurui, kaku)) else nil
+end
+
+-- 出しておく秒数（消し始めるまで）と、消えきるまでの秒数。節目は格 kaku の秒数
+function Sumiobi.jikanOf(shurui: Shurui, kaku: number?): (number, number)
+	local kieru = Config.DaiEnshutsu.Kieru
+	if shurui == "Hikei" then
+		local hold = Config.DaiEnshutsu.HikeiTime
+		return hold, hold + kieru
+	end
+	local times = Config.GekihaEnshutsu.FushimeTime
+	local hold = times[math.clamp(kaku or #times, 1, #times)]
+	return hold, hold + kieru
+end
+
+local function clamp01(value: number): number
+	return math.clamp(value, 0, 1)
+end
+
+-- 見本の時間指定の、終わりへ向けて緩める動き（1 - (1 - u)^3。Roblox の Cubic の Out と同じ）
+function Sumiobi.easeOut(u: number): number
+	local v = clamp01(u)
+	return 1 - (1 - v) ^ 3
+end
+
+-- 節目の帯の、出し始めてから t 秒の見え方。hold は出しておく秒数、keigen は演出の軽減の間か
+function Sumiobi.fushimeJotaiOf(t: number, hold: number, keigen: boolean): FushimeJotai
+	local p = Config.Sumiobi
+	local f = p.Fushime
+	local kieru = Config.DaiEnshutsu.Kieru
+	local jotai: FushimeJotai = {
+		mieru = t >= 0 and t < hold + kieru,
+		koi = 0,
+		obi = 0,
+		moji = 0,
+		mojiScale = 1,
+		zureY = 0,
+		shibuki = 0,
+		shibukiScale = f.ShibukiScale[1],
+	}
+	if not jotai.mieru then
+		return jotai
+	end
+	local u = if t > hold then clamp01((t - hold) / kieru) else 0
+	if keigen then
+		jotai.obi, jotai.moji = 1, 1
+		jotai.koi = if t > hold then 1 - u else clamp01(t / p.KeigenIn)
+		return jotai
+	end
+	jotai.koi = 1 - u
+	jotai.zureY = -f.Zure * u
+	jotai.obi = Sumiobi.easeOut(t / f.ObiIn)
+	jotai.moji = Sumiobi.easeOut((t - f.MojiAt) / f.MojiIn)
+	jotai.mojiScale = f.MojiScale - (f.MojiScale - 1) * Sumiobi.easeOut((t - f.MojiAt) / f.MojiScaleTime)
+	if t >= f.ShibukiAt and t <= f.ShibukiAt + f.ShibukiTime then
+		local s = (t - f.ShibukiAt) / f.ShibukiTime
+		jotai.shibuki = 1 - s
+		jotai.shibukiScale = f.ShibukiScale[1] + (f.ShibukiScale[2] - f.ShibukiScale[1]) * Sumiobi.easeOut(s)
+	end
+	return jotai
+end
+
+-- 秘計の帯の、出し始めてから t 秒の見え方。hold は出しておく秒数
+function Sumiobi.hikeiJotaiOf(t: number, hold: number): HikeiJotai
+	local h = Config.Sumiobi.Hikei
+	local kieru = Config.DaiEnshutsu.Kieru
+	local jotai: HikeiJotai = {
+		mieru = t >= 0 and t < hold + kieru,
+		koi = 0,
+		obi = 0,
+		mei = 0,
+		zureX = 0,
+		kao = 0,
+		kaoX = -h.KaoZure,
+		setsumei = 0,
+	}
+	if not jotai.mieru then
+		return jotai
+	end
+	local kieteiru = t > hold
+	local u = if kieteiru then clamp01((t - hold) / kieru) else 0
+	local zure = if kieteiru then h.Zure * Sumiobi.easeOut(u) else 0
+	jotai.koi = 1 - u
+	jotai.zureX = zure
+	jotai.obi = Sumiobi.easeOut(t / h.ObiIn)
+	jotai.mei = Sumiobi.easeOut((t - h.MeiAt) / h.MeiIn)
+	jotai.setsumei = clamp01((t - h.SetsumeiAt) / h.SetsumeiFade)
+	if t < h.KaoAt then
+		jotai.kao = 0
+		jotai.kaoX = -h.KaoZure
+	elseif kieteiru then
+		jotai.kao = 1 - u
+		jotai.kaoX = zure
+	else
+		jotai.kao = clamp01((t - h.KaoAt) / h.KaoFade)
+		jotai.kaoX = -h.KaoZure + h.KaoZure * Sumiobi.easeOut((t - h.KaoAt) / h.KaoSlide)
+	end
+	return jotai
+end
+
+-- 打ち切ってから dt 秒の、濃さに掛ける割合（Uchikiri 秒で 0）
+function Sumiobi.uchikiriOf(dt: number): number
+	return 1 - clamp01(dt / Config.Sumiobi.Uchikiri)
+end
+
+-- 秘計 id の帯に出す文。名前、系統の札（熟練度の系統の名前。見本の兵糧庫の「堅牢」）、説明（効果時間を入れた選択画面の説明）。
+-- 定義に無い秘計は nil
+function Sumiobi.hikeiMojiOf(id: string): HikeiMoji?
+	local definition = Hikei.get(id)
+	if not definition then
+		return nil
+	end
+	local keito = Jukurendo.keitoOf(id)
+	return {
+		mei = definition.displayName,
+		fuda = if keito then Jukurendo.names[keito] else nil,
+		setsumei = Hikei.describe(id),
+	}
+end
+
+-- 秘計の帯の顔の画像。操作キャラクター characterId（Player の Attribute の CharacterId）の怒りの表情。登録の無いキャラクターは nil
+function Sumiobi.kaoOf(characterId: unknown): string?
+	if type(characterId) ~= "string" then
+		return nil
+	end
+	return KaoGraphic.imageOf(characterId, Sumiobi.KAO_HYOJO)
+end
+
+-- 説明の文字の大きさ（見本のピクセル）。text を、帯の長さ nagasa の SetsumeiHaba までに入れる。入らなければ実際の画面で読める
+-- 下限（SmallScreen 節の MinTextSize を scale で割った大きさ）まで縮め、それでも入らなければ下限のまま（呼ぶ側が末尾を省く）。
+-- measure は見本のピクセルの文字の大きさで測った文の幅。2つ目の戻り値は、説明を入れる幅（見本のピクセル）
+function Sumiobi.setsumeiSizeOf(
+	text: string,
+	nagasa: number,
+	scale: number,
+	measure: (string, number) -> number
+): (number, number)
+	local h = Config.Sumiobi.Hikei
+	local box = nagasa * h.SetsumeiHaba - h.MeiX
+	local size = h.SetsumeiSize
+	local floor = Config.SmallScreen.MinTextSize / scale
+	local least = math.max(size, floor)
+	local width = measure(text, least)
+	if width <= box or width <= 0 then
+		return least, box
+	end
+	return math.max(floor, math.floor(least * box / width)), box
+end
+
+return Sumiobi

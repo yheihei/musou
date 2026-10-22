@@ -24,9 +24,10 @@
 -- - 自分の秘計を使ったとき（使用済みが新しく増えた枚。初めて読んだ値と減ったときは出さない。DaiEnshutsu.shinkiShiyoOf）は、
 --   PC の枚（HUDController）と同じく、「済」の札を判子のように HikeiMai.SUMI_POP 倍から SUMI_POP_TIME 秒で戻し（枚からはみ出す
 --   倍率は下げる。HikeiMai.sumiPopOf。危機の間も出す）、大演出を出せるとき（DaiEnshutsuKanri。危機の間は出さない）は枚を金に
---   光らせて HIKARI_TIME 秒で引く（#182 の PM判断 10/22 09:45 の原案比較の続き）。枚の大きさ・位置・押せる範囲は変えない。
---   演出の軽減の間は広げず、光らせない。PC の枚の墨の払いと金の線（1.5 秒）は出さない（押す枚の上に長く重ねず、秘計の知らせの
---   並びの発動の知らせと光・判子で足りるため）。確認用に、PlayerGui.TouchControls の Attribute に光らせた回数（HikariKaisu）・
+--   光らせて HIKARI_TIME 秒で引き（#182 の PM判断 10/22 09:45 の原案比較の続き）、PC と同じ墨帯のカットイン（SumiobiHyoji。
+--   #182 の PM判断 2026-10-22 15:37・15:47）を、操作ボタンと秘計の枚に掛からない画面の上寄り（たいてい左上の枚の下）に、
+--   画面に合わせて縮めて出す。帯を置けない画面では光だけにする。枚の大きさ・位置・押せる範囲は変えない。
+--   演出の軽減の間は広げず、光らせず、帯も出さない。確認用に、PlayerGui.TouchControls の Attribute に光らせた回数（HikariKaisu）・
 --   最後の出し方（SaigoHikariKatachi。Midashi か Hashi）・最後の判子の倍率（SaigoSumiPop。広げなければ 1）を書く
 -- - ボタンと秘計の枚は、HUD の共通の意匠（#182 の PM判断 10/21 09:50。HUD の監査の 14）の暗い地（墨）と薄い金属の縁にし、
 --   PC の秘計の枚と同じ地と縁の透明度・角の丸み・使用済みの斜めの線にする（HudIsho.Mai）。押している間は地を濃くして
@@ -53,6 +54,7 @@ local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local PartyClient = require(script.Parent.Parent.PartyClient)
+local SumiobiHyoji = require(script.Parent.Parent.SumiobiHyoji)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
 local InputController = require(script.Parent.InputController)
@@ -486,9 +488,10 @@ local function playHikari(card: HikeiCard)
 	end)
 end
 
--- 自分の秘計を使った枚の「済」の判子と金の光（戦闘の出撃メンバーで操作ボタンを出している間だけ。演出の軽減の間は出さない）。
--- 判子は危機の間も出し、光は大演出を出せるとき（DaiEnshutsuKanri）だけ出して、光らせている間を自分の秘計の大演出にする
-local function playShiyo(card: HikeiCard)
+-- 自分の秘計 id を使った枚の「済」の判子と金の光と墨帯（戦闘の出撃メンバーで操作ボタンを出している間だけ。演出の軽減の間は
+-- 出さない）。判子は危機の間も出し、光と帯は大演出を出せるとき（DaiEnshutsuKanri）だけ出して、帯を出している間（置けなければ
+-- 光らせている間）を自分の秘計の大演出にする
+local function playShiyo(card: HikeiCard, id: string)
 	if GekihaHyoji.isKeigen() then
 		card.usedPop.Scale = 1
 		screen:SetAttribute("SaigoSumiPop", 1)
@@ -505,7 +508,8 @@ local function playShiyo(card: HikeiCard)
 	local katachi = DaiEnshutsuKanri.katachiOf("Hikei")
 	screen:SetAttribute("SaigoHikariKatachi", katachi)
 	if katachi == "Midashi" then
-		DaiEnshutsuKanri.hajimeru("Hikei", HikeiMai.HIKARI_TIME)
+		local jikan = SumiobiHyoji.hikei(id)
+		DaiEnshutsuKanri.hajimeru("Hikei", jikan or HikeiMai.HIKARI_TIME)
 		playHikari(card)
 		hikariKaisu += 1
 		screen:SetAttribute("HikariKaisu", hikariKaisu)
@@ -535,7 +539,7 @@ local function refreshHikei()
 		card.view.dimmed = isUsed
 		refreshLook(card.view)
 		if table.find(shinki, definition.id) and screen.Enabled and GekihaHyoji.isActive() then
-			playShiyo(card)
+			playShiyo(card, definition.id)
 		end
 	end
 end
@@ -574,7 +578,7 @@ function TouchControlsController.start()
 	player:GetAttributeChangedSignal("OugiStock"):Connect(refreshOugi)
 	player:GetAttributeChangedSignal(Hikei.MOCHIKOMI_ATTRIBUTE):Connect(refreshHikei)
 	player:GetAttributeChangedSignal(Hikei.USED_ATTRIBUTE):Connect(refreshHikei)
-	-- 危機が始まったら、光らせている枚の光を打ち切る（判子と使用済みの印はそのまま）
+	-- 危機が始まったら、光らせている枚の光を打ち切る（判子と使用済みの印はそのまま。帯は SumiobiHyoji が薄く消す）
 	DaiEnshutsuKanri.onUchikiri("Hikei", function()
 		for _, card in hikeiCards do
 			if card.hikari.Visible then

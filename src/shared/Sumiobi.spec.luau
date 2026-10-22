@@ -1,0 +1,414 @@
+--!strict
+local Config = require("./Config")
+local Hikei = require("./Hikei")
+local KaoGraphic = require("./KaoGraphic")
+local Sumiobi = require("./Sumiobi")
+local TouchLayout = require("./TouchLayout")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+type Rect = Sumiobi.Rect
+
+local function expectRect(r: Rect, x: number, y: number, width: number, height: number)
+	expect(r.x).toBeNear(x, 1e-6)
+	expect(r.y).toBeNear(y, 1e-6)
+	expect(r.width).toBeNear(width, 1e-6)
+	expect(r.height).toBeNear(height, 1e-6)
+end
+
+-- 見本（本人提供の HTML の A）の時間指定をそのまま書き写したもの。千人撃破（sp は節目からの秒）と秘計発動（T は見本の再生の
+-- 時刻。IN 0.36 から帯を出し、OUT 1.86 から消し始め、END 2.16 で消える）
+local function cl(v: number): number
+	return math.max(0, math.min(1, v))
+end
+local function eo(u: number): number
+	return 1 - (1 - cl(u)) ^ 3
+end
+local function mihonSen(sp: number)
+	local sen = { o = 0, y = 0, strokeClip = 100, textClip = 100, s = 1, splO = 0, splS = 0.4 }
+	if sp >= 0 and sp <= 1.9 then
+		sen.o = if sp > 1.6 then 1 - (sp - 1.6) / 0.3 else 1
+		sen.y = if sp > 1.6 then -6 * ((sp - 1.6) / 0.3) else 0
+		sen.strokeClip = 100 * (1 - eo(sp / 0.12))
+		sen.textClip = 100 * (1 - eo((sp - 0.08) / 0.22))
+		sen.s = 1.08 - 0.08 * eo((sp - 0.08) / 0.3)
+		if sp >= 0.12 and sp <= 0.7 then
+			local u = (sp - 0.12) / 0.58
+			sen.splO = 1 - u
+			sen.splS = 0.4 + 0.85 * eo(u)
+		end
+	end
+	return sen
+end
+local function mihonHikei(T: number)
+	local IN, OUT, END = 0.36, 1.86, 2.16
+	local b = { o = 0, x = 0, clip = 100 }
+	local p = { o = 0, x = -60 }
+	local n = { clip = 100, effO = 0 }
+	if T >= IN and T < END then
+		b.clip = 100 * (1 - eo((T - IN) / 0.12))
+		b.o = if T > OUT then 1 - (T - OUT) / 0.3 else 1
+		b.x = if T > OUT then 40 * eo((T - OUT) / 0.3) else 0
+		p.o = if T < IN + 0.08 then 0 elseif T > OUT then 1 - (T - OUT) / 0.3 else cl((T - IN - 0.08) / 0.1)
+		p.x = if T > OUT then 40 * eo((T - OUT) / 0.3) else -60 + 60 * eo((T - IN - 0.08) / 0.18)
+		n.clip = 100 * (1 - eo((T - 0.50) / 0.2))
+		n.effO = cl((T - 0.62) / 0.15)
+	end
+	return b, p, n
+end
+
+test(
+	"見本の画面（1280×720）では、節目と秘計の帯を見本の HTML の A と同じ位置と大きさに置く",
+	function()
+		local fushime = Sumiobi.pcOkibaOf("Fushime", 1280, 720, 3, 3) :: Sumiobi.Okiba
+		expect(fushime.scale).toBeNear(1)
+		expect(fushime.nagasa).toBeNear(1100)
+		-- 千人撃破の告知レーン（左 90・上 112・1100×150）と、その中の墨の払い（上 12・高さ 130）
+		expectRect(Sumiobi.hakoOf("Fushime", fushime), 90, 112, 1100, 150)
+		expectRect(Sumiobi.obiOf("Fushime", fushime), 90, 124, 1100, 130)
+		expect(Sumiobi.mojiSizeOf("Fushime") * fushime.scale).toBeNear(96)
+		-- 秘計の帯（左 0・上 136・1050×128）と、帯の上へはみ出す顔（上 72）
+		local hikei = Sumiobi.pcOkibaOf("Hikei", 1280, 720, 3) :: Sumiobi.Okiba
+		expect(hikei.scale).toBeNear(1)
+		expectRect(Sumiobi.hakoOf("Hikei", hikei), 0, 72, 1050, 192)
+		expectRect(Sumiobi.obiOf("Hikei", hikei), 0, 136, 1050, 128)
+		expect(Sumiobi.mojiSizeOf("Hikei") * hikei.scale).toBeNear(76)
+	end
+)
+
+test(
+	"PC の窓では、見本を画面の幅と高さの比の小さいほうで広げ、帯の長さは画面の幅の割合（約 86% と約 82%）にする",
+	function()
+		for _, size in { { 1920, 1080 }, { 1179, 819 }, { 996, 672 }, { 2560, 1080 }, { 1280, 542 } } do
+			local width, height = size[1], size[2]
+			local scale = Sumiobi.scaleOf(width, height)
+			expect(scale).toBeNear(math.min(width / 1280, height / 720, Config.Sumiobi.ScaleMax))
+			local fushime = Sumiobi.pcOkibaOf("Fushime", width, height, 3, 3) :: Sumiobi.Okiba
+			local hikei = Sumiobi.pcOkibaOf("Hikei", width, height, 3) :: Sumiobi.Okiba
+			expect(fushime.scale).toBeNear(scale)
+			expect(hikei.scale).toBeNear(scale)
+			local fushimeHako = Sumiobi.hakoOf("Fushime", fushime)
+			expect(fushimeHako.width / width).toBeNear(1100 / 1280)
+			-- 節目の帯は画面の真ん中にそろえる
+			expect(fushimeHako.x + fushimeHako.width / 2).toBeNear(width / 2)
+			local hikeiHako = Sumiobi.hakoOf("Hikei", hikei)
+			expect(hikeiHako.x).toBe(0)
+			expect(hikeiHako.width / width).toBeNear(1050 / 1280)
+		end
+		-- 大きい画面で広げる倍率は ScaleMax まで
+		expect(Sumiobi.scaleOf(3840, 2160)).toBe(Config.Sumiobi.ScaleMax)
+	end
+)
+
+test(
+	"節目の帯は、100ごと・500ごとを千人撃破の 0.8・0.9 倍にし、箱の真ん中は動かさない",
+	function()
+		expect(Sumiobi.kakuScaleOf("Fushime", 1)).toBe(0.8)
+		expect(Sumiobi.kakuScaleOf("Fushime", 2)).toBe(0.9)
+		expect(Sumiobi.kakuScaleOf("Fushime", 3)).toBe(1)
+		expect(Sumiobi.kakuScaleOf("Hikei", 1)).toBe(1)
+		for _, size in { { 1280, 720 }, { 1179, 819 } } do
+			local big = Sumiobi.hakoOf("Fushime", Sumiobi.pcOkibaOf("Fushime", size[1], size[2], 3, 3) :: Sumiobi.Okiba)
+			for kaku = 1, 2 do
+				local okiba = Sumiobi.pcOkibaOf("Fushime", size[1], size[2], 3, kaku) :: Sumiobi.Okiba
+				local small = Sumiobi.hakoOf("Fushime", okiba)
+				expect(small.x + small.width / 2).toBeNear(big.x + big.width / 2)
+				expect(small.y + small.height / 2).toBeNear(big.y + big.height / 2)
+				expect(small.width).toBeNear(big.width * Sumiobi.kakuScaleOf("Fushime", kaku))
+			end
+		end
+	end
+)
+
+test(
+	"出しておく秒数は、千人撃破 1.6 秒・秘計 1.5 秒で、消すのに 0.3 秒（見本の 1.9 秒と 1.8 秒）",
+	function()
+		local hold, total = Sumiobi.jikanOf("Fushime", 3)
+		expect(hold).toBeNear(1.6)
+		expect(total).toBeNear(1.9)
+		hold, total = Sumiobi.jikanOf("Fushime", 1)
+		expect(hold).toBeNear(0.9)
+		expect(total).toBeNear(1.2)
+		hold, total = Sumiobi.jikanOf("Hikei")
+		expect(hold).toBeNear(1.5)
+		expect(total).toBeNear(1.8)
+	end
+)
+
+test("節目の帯の各段の見え方は、見本の千人撃破の時間指定と同じ", function()
+	local hold = Sumiobi.jikanOf("Fushime", 3)
+	local t = -0.05
+	while t <= 2 do
+		local jotai = Sumiobi.fushimeJotaiOf(t, hold, false)
+		local sen = mihonSen(t)
+		expect(jotai.mieru).toBe(t >= 0 and t < 1.9)
+		if jotai.mieru then
+			expect(jotai.koi).toBeNear(sen.o)
+			expect(jotai.zureY).toBeNear(sen.y)
+			expect(jotai.obi).toBeNear(1 - sen.strokeClip / 100)
+			expect(jotai.moji).toBeNear(1 - sen.textClip / 100)
+			expect(jotai.mojiScale).toBeNear(sen.s)
+			expect(jotai.shibuki).toBeNear(sen.splO)
+			if sen.splO > 0 then
+				expect(jotai.shibukiScale).toBeNear(sen.splS)
+			end
+		end
+		t += 0.01
+	end
+	-- 墨の払いは 0.12 秒で伸びきり、大見出しは 0.3 秒で現れきる（GIF でも 0.1 秒で帯の左半分、0.2 秒で大見出しまで）
+	expect(Sumiobi.fushimeJotaiOf(0.12, hold, false).obi).toBeNear(1)
+	expect(Sumiobi.fushimeJotaiOf(0.3, hold, false).moji).toBeNear(1)
+	expect(Sumiobi.fushimeJotaiOf(0.05, hold, false).obi > 0.5).toBe(true)
+end)
+
+test(
+	"秘計の帯の各段の見え方は、見本の秘計発動の時間指定と同じ（帯を出し始めた時刻から）",
+	function()
+		local hold = Sumiobi.jikanOf("Hikei")
+		local IN = 0.36
+		local t = -0.05
+		while t <= 1.9 do
+			local jotai = Sumiobi.hikeiJotaiOf(t, hold)
+			local b, p, n = mihonHikei(IN + t)
+			expect(jotai.mieru).toBe(t >= 0 and t < 1.8 - 1e-9)
+			if jotai.mieru then
+				expect(jotai.obi).toBeNear(1 - b.clip / 100)
+				expect(jotai.koi).toBeNear(b.o)
+				expect(jotai.zureX).toBeNear(b.x)
+				expect(jotai.kao).toBeNear(p.o)
+				expect(jotai.kaoX).toBeNear(p.x)
+				expect(jotai.mei).toBeNear(1 - n.clip / 100)
+				expect(jotai.setsumei).toBeNear(n.effO)
+			end
+			t += 0.01
+		end
+	end
+)
+
+test(
+	"演出の軽減の間の節目の帯は、伸ばす・広げる・飛沫・動かすを止め、0.12 秒で薄く出して 0.3 秒で薄く消す",
+	function()
+		local hold = Sumiobi.jikanOf("Fushime", 3)
+		for _, t in { 0, 0.05, 0.12, 0.5, 1.6, 1.7, 1.85 } do
+			local jotai = Sumiobi.fushimeJotaiOf(t, hold, true)
+			expect(jotai.obi).toBe(1)
+			expect(jotai.moji).toBe(1)
+			expect(jotai.mojiScale).toBe(1)
+			expect(jotai.shibuki).toBe(0)
+			expect(jotai.zureY).toBe(0)
+		end
+		expect(Sumiobi.fushimeJotaiOf(0.06, hold, true).koi).toBeNear(0.5)
+		expect(Sumiobi.fushimeJotaiOf(0.5, hold, true).koi).toBe(1)
+		expect(Sumiobi.fushimeJotaiOf(1.75, hold, true).koi).toBeNear(0.5)
+		expect(Sumiobi.fushimeJotaiOf(1.9 + 1e-6, hold, true).mieru).toBe(false)
+	end
+)
+
+test("打ち切ったら、その時の見え方から 0.15 秒で薄くして消す", function()
+	expect(Sumiobi.uchikiriOf(0)).toBe(1)
+	expect(Sumiobi.uchikiriOf(0.075)).toBeNear(0.5)
+	expect(Sumiobi.uchikiriOf(0.15)).toBe(0)
+	expect(Sumiobi.uchikiriOf(1)).toBe(0)
+end)
+
+test(
+	"秘計の帯の文は、秘計の名前・熟練度の系統の札・効果時間を入れた説明。見本の兵糧庫は「堅牢」",
+	function()
+		local hyoroko = Sumiobi.hikeiMojiOf("Hyoroko") :: Sumiobi.HikeiMoji
+		expect(hyoroko.mei).toBe("兵糧庫")
+		expect(hyoroko.fuda).toBe("堅牢")
+		expect(hyoroko.setsumei).toBe(
+			"中にいる味方の拠点を改築する。兵站線が切れても孤立しない"
+		)
+		local kishinka = Sumiobi.hikeiMojiOf("Kishinka") :: Sumiobi.HikeiMoji
+		expect(kishinka.fuda).toBe("武勇")
+		expect(kishinka.setsumei).toBe(Hikei.describe("Kishinka"))
+		expect(string.find(kishinka.setsumei, "{秒}", 1, true)).toBe(nil)
+		for _, id in Hikei.selectable() do
+			local moji = Sumiobi.hikeiMojiOf(id) :: Sumiobi.HikeiMoji
+			expect(moji.mei).toBe((Hikei.get(id) :: Hikei.Definition).displayName)
+			expect(moji.fuda ~= nil).toBe(true)
+		end
+		expect(Sumiobi.hikeiMojiOf("Nai")).toBe(nil)
+	end
+)
+
+test(
+	"秘計の帯の顔は、操作キャラクターの怒りの表情（見本の GIF の金鬼）。登録の無いキャラクターは出さない",
+	function()
+		expect(Sumiobi.kaoOf("KanaOni")).toBe(KaoGraphic.imageOf("KanaOni", "Ikari"))
+		expect(Sumiobi.kaoOf("Jin")).toBe(KaoGraphic.imageOf("Jin", "Ikari"))
+		expect(Sumiobi.kaoOf("ShikenJonin1")).toBe(nil)
+		expect(Sumiobi.kaoOf(nil)).toBe(nil)
+	end
+)
+
+test("説明は帯の中に入る大きさまで縮め、実際の画面で 12px より小さくしない", function()
+	-- 1字を文字の大きさの幅とみなす
+	local function measure(text: string, size: number): number
+		return utf8.len(text) :: number * size
+	end
+	local short = "兵站線が切れても孤立しない"
+	local size, box = Sumiobi.setsumeiSizeOf(short, 1050, 1, measure)
+	expect(size).toBe(17)
+	expect(box).toBeNear(1050 * 0.93 - 336)
+	local long = string.rep("長", 60)
+	size = Sumiobi.setsumeiSizeOf(long, 1050, 1, measure)
+	expect(size).toBe(math.max(12, math.floor(17 * box / (60 * 17))))
+	expect(size * 1 >= 12).toBe(true)
+	-- 縮めた画面（倍率 0.4）では、見本のピクセルで 30（画面で 12px）より小さくしない
+	size = Sumiobi.setsumeiSizeOf(long, 1400, 0.4, measure)
+	expect(size * 0.4).toBeNear(12)
+end)
+
+-- 帯と顔（秘計）か箱（節目）の範囲（画面のピクセル）
+local function partsOf(shurui: Sumiobi.Shurui, okiba: Sumiobi.Okiba): { Rect }
+	if shurui == "Fushime" then
+		return { Sumiobi.hakoOf(shurui, okiba) }
+	end
+	local h = Config.Sumiobi.Hikei
+	return {
+		Sumiobi.obiOf(shurui, okiba),
+		{
+			x = okiba.x + h.KaoX * okiba.scale,
+			y = okiba.y,
+			width = h.KaoSize * okiba.scale,
+			height = h.Takasa * okiba.scale,
+		},
+	}
+end
+
+-- r を倍率 s で縮めた範囲（設計の大きさから画面のピクセルへ）
+local function scaled(r: Rect, s: number): Rect
+	return { x = r.x * s, y = r.y * s, width = r.width * s, height = r.height * s }
+end
+
+test(
+	"PC の窓では、戦況・左下の体力の枠と操作の案内・右下の撃破と秘計の枚と間をあけ、画面の高さの 55% より下へ出さない",
+	function()
+		local failures = {}
+		for _, count in { 0, 3 } do
+			for width = 800, 2600, 60 do
+				for height = 500, 1440, 20 do
+					if width < height then
+						continue
+					end
+					local obstacles = Sumiobi.pcObstaclesOf(width, height, count)
+					for _, shurui in { "Fushime", "Hikei" } :: { Sumiobi.Shurui } do
+						local okiba = Sumiobi.pcOkibaOf(shurui, width, height, count, 3)
+						if not okiba then
+							table.insert(failures, `{width}x{height} {shurui}: 置けない`)
+							continue
+						end
+						local hako = Sumiobi.hakoOf(shurui, okiba)
+						if hako.y + hako.height > height * Config.Sumiobi.Soko + 1e-6 or hako.y < 0 then
+							table.insert(failures, `{width}x{height} {shurui}: 高さの外`)
+						end
+						for _, part in partsOf(shurui, okiba) do
+							for _, o in obstacles do
+								if TouchLayout.overlaps(part, o, Config.SmallScreen.Gap - 1e-6) then
+									table.insert(failures, `{width}x{height} {shurui}: 部品に重なる`)
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+	end
+)
+
+test(
+	"タッチの配置では、操作ボタン・ジャンプボタン・秘計の枚・撃破・戦況・体力の枠に掛からず、大きい文字は 16px 以上で、横長の 560x240〜2600x1100 のどの画面にも置ける",
+	function()
+		local failures = {}
+		local placed = { Fushime = 0, Hikei = 0 }
+		local all = 0
+		for width = 560, 2600, 40 do
+			for height = 240, 1100, 20 do
+				if width < height then
+					continue
+				end
+				all += 1
+				local layout = TouchLayout.compute(width, height)
+				local obstacles = Sumiobi.touchObstaclesOf(layout)
+				for _, shurui in { "Fushime", "Hikei" } :: { Sumiobi.Shurui } do
+					local okiba = Sumiobi.touchOkibaOf(shurui, layout, 3)
+					if not okiba then
+						continue
+					end
+					placed[shurui] += 1
+					local hako = Sumiobi.hakoOf(shurui, okiba)
+					if hako.y < 0 or hako.y + hako.height > height * Config.Sumiobi.Soko + 1e-6 then
+						table.insert(failures, `{width}x{height} {shurui}: 高さの外`)
+					end
+					if hako.x < 0 or hako.x + hako.width > width + 1e-6 then
+						table.insert(failures, `{width}x{height} {shurui}: 横の外`)
+					end
+					if Sumiobi.mojiSizeOf(shurui) * okiba.scale < Config.Sumiobi.TouchMojiMin - 1e-6 then
+						table.insert(failures, `{width}x{height} {shurui}: 文字が小さい`)
+					end
+					for _, part in partsOf(shurui, okiba) do
+						for _, o in obstacles do
+							if
+								TouchLayout.overlaps(
+									part,
+									scaled(o, layout.scale),
+									Config.TouchControls.Gap * layout.scale - 1e-6
+								)
+							then
+								table.insert(failures, `{width}x{height} {shurui}: 部品に重なる`)
+							end
+						end
+					end
+					-- 100ごと・500ごとの帯は千人撃破の箱の中
+					if shurui == "Fushime" then
+						for kaku = 1, 2 do
+							local small =
+								Sumiobi.hakoOf(shurui, Sumiobi.touchOkibaOf(shurui, layout, kaku) :: Sumiobi.Okiba)
+							if
+								small.x < hako.x - 1e-6
+								or small.y < hako.y - 1e-6
+								or small.x + small.width > hako.x + hako.width + 1e-6
+								or small.y + small.height > hako.y + hako.height + 1e-6
+							then
+								table.insert(
+									failures,
+									`{width}x{height} 節目 {kaku}: 千人撃破の箱からはみ出す`
+								)
+							end
+						end
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+		-- どの画面にも置ける（置けない画面では、呼ぶ側は今までどおり端に縮める）
+		expect(placed.Fushime).toBe(all)
+		expect(placed.Hikei).toBe(all)
+		-- よく使うスマホの横画面には置ける
+		for _, size in { { 667, 375 }, { 667, 317 }, { 844, 390 }, { 932, 430 }, { 560, 285 }, { 560, 240 } } do
+			local layout = TouchLayout.compute(size[1], size[2])
+			expect(Sumiobi.touchOkibaOf("Fushime", layout, 3) ~= nil).toBe(true)
+			expect(Sumiobi.touchOkibaOf("Hikei", layout) ~= nil).toBe(true)
+		end
+	end
+)
+
+test(
+	"タッチの配置の秘計の帯は、左上の秘計の枚の下に置き、画面の左端から出す",
+	function()
+		local layout = TouchLayout.compute(667, 375)
+		local okiba = Sumiobi.touchOkibaOf("Hikei", layout) :: Sumiobi.Okiba
+		expect(okiba.x).toBe(0)
+		local cardBottom = 0
+		for _, card in layout.hikei do
+			cardBottom = math.max(cardBottom, card.y + card.height)
+		end
+		expect(okiba.y >= (cardBottom + Config.TouchControls.Gap) * layout.scale - 1e-6).toBe(true)
+		-- 帯の名前は 16px 以上（667×375 では見本の 76px が約 34px）
+		expect(Sumiobi.mojiSizeOf("Hikei") * okiba.scale >= 30).toBe(true)
+	end
+)

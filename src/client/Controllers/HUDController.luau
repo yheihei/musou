@@ -21,16 +21,19 @@
 --   時間切れ・攻撃・奥義・秘計（サーバーが Attribute を消す）・倒れたとき・戦闘のフェーズの外で消す。出す間は操作の案内を上へ寄せ、
 --   HUD の上の戦闘中の台詞も同じ高さだけ寄せる（Ui.setHudLift）
 -- - 右下に撃破数（GekihaHyoji）。その直上の連続撃破の帯の上に、持ち込んだ秘計の枚を枚の順に並べ、秘計→連続撃破→撃破の合計を
---   近い一群に見せる（#182 の PM判断 10/21 20:52。撃破の大見出しはさらにその上。GekihaEnshutsu）。枚は #182 の共通の意匠
+--   近い一群に見せる（#182 の PM判断 10/21 20:52。撃破の節目は画面の上寄りの墨帯。SumiobiHyoji）。枚は #182 の共通の意匠
 --   （暗い半透明の地と薄い金属の縁）で、名前（18px の太字）を主にし、切るボタンの表記を小さいキーの札（使えるときは金）にして
 --   名前の隣に置く（並びは ReplicatedStorage.Shared.HikeiMai。表記が長いゲームパッドではキーの札を名前の上）。使用済みの枚は
 --   キーの札に短い「済」の印を出し、地と縁を薄くして文字を灰色にし、枚を斜めに切る線でも見分ける（色だけに頼らない）。
 --   使用済みは秘計の使用済みの Attribute（サーバーの確定値）が変わったらすぐ出し、演出を待たない。持ち込みが無いときは出さない。
 --   使用回数・重複の禁止・発動の判定は HikeiService のまま
--- - 自分の秘計を使ったとき（使用済みが新しく増えたとき。初めて読んだ値と減ったときは出さない）は、その枚に短い墨の払いと
---   金の線を Config.luau の DaiEnshutsu 節の HikeiTime 秒出して Kieru 秒で消し、名前を少し広げる。大演出は同時に1件で、危機の
---   間は出さない（DaiEnshutsuKanri。出している節目の大見出しは打ち切る）。演出の軽減の間とタッチの配置では出さない
---   （タッチの配置の枚の金の光と「済」の判子は TouchControlsController が出す）
+-- - 自分の秘計を使ったとき（使用済みが新しく増えたとき。初めて読んだ値と減ったときは出さない）は、その枚を金に光らせて
+--   名前を少し広げ、画面の上寄りに墨帯のカットイン（SumiobiHyoji。顔・朱の「秘計」の印・秘計の名前・系統の札・説明。#182 の
+--   PM判断 2026-10-22 15:37・15:47）を Config.luau の DaiEnshutsu 節の HikeiTime 秒出して Kieru 秒で消す（前の枚の上の墨の払いと
+--   金の線は、帯に置き換えた）。使用済みの印はすぐ出し、帯を待たない。大演出は同時に1件で、危機の間は出さない
+--   （DaiEnshutsuKanri。出している節目の帯は打ち切る）。演出の軽減の間とタッチの配置では出さない（タッチの配置の枚の金の光と
+--   「済」の判子と帯は TouchControlsController が出す）。確かめる用に、枚の並び（Hikei）の Attribute に、光と帯を出した回数
+--   （HaraiKaisu）と最後の出し方（SaigoHaraiKatachi。Midashi か Hashi）を書く
 -- - 体力のゲージの上に操作の案内。ボタン表記は入力の対応表から引き、入力の種類で切り替える（秘計の枚のボタンも）。
 --   読める下限の大きさの金属の色の字にして、戦場と体力の枠より目立たせない（#182 の PM判断 10/21）。
 --   案内はいつも出さず、出撃の開始と入力の種類が変わったときに出して時間で薄く消し、消えている間は同じ場所に小さい
@@ -69,6 +72,7 @@ local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
+local SumiobiHyoji = require(script.Parent.Parent.SumiobiHyoji)
 local Ui = require(script.Parent.Parent.Ui)
 local InputController = require(script.Parent.InputController)
 
@@ -118,13 +122,7 @@ local HIKEI_WIDTH = HikeiMai.WIDTH
 local HIKEI_HEIGHT = HikeiMai.HEIGHT
 local HIKEI_GAP = HudKankaku.Narabi
 local HIKEI_ABOVE = HudKankaku.TonariRenzoku * 2 + GekihaEnshutsu.RENZOKU_HEIGHT
--- 自分の秘計の払い（墨の帯）の長さと太さ、金の線の長さと縦のずれ、伸ばす秒数、名前を広げる倍率。帯と線は枚の中に収め、
--- 隣の枚に掛けない
-local HARAI_LENGTH = HIKEI_WIDTH
-local HARAI_THICKNESS = 34
-local HARAI_SEN_LENGTH = HIKEI_WIDTH - 12
-local HARAI_SEN_Y = 15
-local HARAI_IN = 0.12
+-- 自分の秘計を使ったときに名前を広げる倍率（資料の A の秘計発動の、押した枚の 1.12 倍）
 local HARAI_POP = 1.12
 -- 再出撃の保護の表示の大きさと、体力の枠との間（ピクセル）。大きさを変えたら ReplicatedStorage.Shared.TouchLayout と
 -- GekihaEnshutsu の HOGO_WIDTH・HOGO_HEIGHT も直す（中にいる拠点の固定札と撃破の飾りは、保護の表示と、上へ寄せた操作の
@@ -218,14 +216,11 @@ type HikeiSlot = {
 	-- 「済」の判子を広げる倍率（自分の秘計を使ったとき）
 	keyPop: UIScale,
 	name: TextLabel,
-	-- 名前を広げる倍率（自分の秘計の払い）
+	-- 名前を広げる倍率（自分の秘計を使ったとき）
 	namePop: UIScale,
 	-- 枚を斜めに切る線の印（使用済み）
 	sen: Frame,
-	-- 自分の秘計の払い（墨の帯と金の線）と、動かしている Tween、出し直したら古い処理を捨てる番号
-	harai: Frame,
-	haraiSen: Frame,
-	-- 自分の秘計を使ったときに枚を金に光らせる地
+	-- 自分の秘計を使ったときに枚を金に光らせる地と、動かしている Tween、出し直したら古い処理を捨てる番号
 	hikari: Frame,
 	tweens: { Tween },
 	token: number,
@@ -316,24 +311,6 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 			ZIndex = 3,
 			Visible = false,
 		}, Ui.Color.Disabled, HIKEI_SEN_ROTATION, "None")
-		-- 自分の秘計の払い。枚の右端から左へ伸びる墨の帯（枚の中に収め、先を薄くする）と、その下の縁の金の線。
-		-- 文字より下に描く（ZIndex 0）
-		local harai = HudIsho.obi({
-			Name = "Harai",
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.fromScale(1, 0.5),
-			Size = UDim2.fromOffset(0, HARAI_THICKNESS),
-			ZIndex = 0,
-			Visible = false,
-		}, 0, "Left")
-		local haraiSen = HudIsho.kirikomi({
-			Name = "HaraiSen",
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, 0, 0.5, HARAI_SEN_Y),
-			Size = UDim2.fromOffset(0, 2),
-			ZIndex = 1,
-			Visible = false,
-		}, HudIsho.Color.Kin, -3, "Left")
 		-- 自分の秘計を使ったときに枚を金に光らせる地（文字の下。資料の A の秘計発動）
 		local hikari = Ui.create("Frame", {
 			Name = "Hikari",
@@ -355,8 +332,6 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 			{
 				Ui.create("UICorner", { CornerRadius = UDim.new(0, HudIsho.Mai.Kado) }),
 				fuchi,
-				harai,
-				haraiSen,
 				hikari,
 				key,
 				name,
@@ -374,8 +349,6 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 			name = name,
 			namePop = namePop,
 			sen = sen,
-			harai = harai,
-			haraiSen = haraiSen,
 			hikari = hikari,
 			tweens = {},
 			token = 0,
@@ -589,7 +562,7 @@ local function buildGui(): Gui
 		}),
 	})
 
-	-- 撃破数の枠（右下）と、節目の大見出しと連続撃破の札の層（GekihaHyoji）
+	-- 撃破数の枠（右下）と、連続撃破の札の層（GekihaHyoji）
 	local gekihasu, gekihaEnshutsu = GekihaHyoji.build()
 
 	local hikeiRow, hikeiSlots = buildHikeiRow()
@@ -698,78 +671,53 @@ function HUDController.start()
 		end
 	end
 
-	-- 自分の秘計の払いを止めて隠す
-	local function stopHarai(view: HikeiSlot)
+	-- 自分の秘計を使った枚の光を止めて隠す
+	local function stopHikari(view: HikeiSlot)
 		for _, tween in view.tweens do
 			tween:Cancel()
 		end
 		table.clear(view.tweens)
 		view.token += 1
-		view.harai.Visible = false
-		view.haraiSen.Visible = false
 		view.hikari.Visible = false
 		view.namePop.Scale = 1
 	end
 
-	local function haraiTween(view: HikeiSlot, object: Instance, time: number, goals: { [string]: any })
+	local function hikariTween(view: HikeiSlot, object: Instance, time: number, goals: { [string]: any })
 		local tween =
 			TweenService:Create(object, TweenInfo.new(time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), goals)
 		table.insert(view.tweens, tween)
 		tween:Play()
 	end
 
-	-- 自分の秘計を使った枚を金に光らせて HikeiMai.HIKARI_TIME 秒で引き（資料の A の秘計発動）、墨の払いと金の線を HikeiTime 秒
-	-- 出して Kieru 秒で消し、名前を少し広げて戻す
+	-- 自分の秘計を使った枚を金に光らせて HikeiMai.HIKARI_TIME 秒で引き、名前を少し広げて戻す（資料の A の秘計発動の押した枚）
 	local haraiKaisu = 0
-	local function playHarai(view: HikeiSlot)
-		stopHarai(view)
+	local function playHikari(view: HikeiSlot)
+		stopHikari(view)
 		local token = view.token
-		local p = Config.DaiEnshutsu
 		view.hikari.BackgroundTransparency = HikeiMai.HIKARI_TSUYOSA
 		view.hikari.Visible = true
-		haraiTween(view, view.hikari, HikeiMai.HIKARI_TIME, { BackgroundTransparency = 1 })
+		hikariTween(view, view.hikari, HikeiMai.HIKARI_TIME, { BackgroundTransparency = 1 })
 		task.delay(HikeiMai.HIKARI_TIME, function()
 			if token == view.token then
 				view.hikari.Visible = false
 			end
 		end)
-		view.harai.Size = UDim2.fromOffset(0, HARAI_THICKNESS)
-		view.harai.BackgroundTransparency = 0
-		view.harai.Visible = true
-		view.haraiSen.Size = UDim2.fromOffset(0, 2)
-		view.haraiSen.BackgroundTransparency = 0
-		view.haraiSen.Visible = true
-		haraiTween(view, view.harai, HARAI_IN, { Size = UDim2.fromOffset(HARAI_LENGTH, HARAI_THICKNESS) })
-		haraiTween(view, view.haraiSen, HARAI_IN, { Size = UDim2.fromOffset(HARAI_SEN_LENGTH, 2) })
 		view.namePop.Scale = HARAI_POP
-		haraiTween(view, view.namePop, 0.25, { Scale = 1 })
-		task.delay(p.HikeiTime, function()
-			if token ~= view.token then
-				return
-			end
-			haraiTween(view, view.harai, p.Kieru, { BackgroundTransparency = 1 })
-			haraiTween(view, view.haraiSen, p.Kieru, { BackgroundTransparency = 1 })
-		end)
-		task.delay(p.HikeiTime + p.Kieru, function()
-			if token == view.token then
-				view.harai.Visible = false
-				view.haraiSen.Visible = false
-			end
-		end)
+		hikariTween(view, view.namePop, 0.25, { Scale = 1 })
 		haraiKaisu += 1
 		gui.hikeiRow:SetAttribute("HaraiKaisu", haraiKaisu)
 	end
-	-- 自分の秘計の払いを打ち切る（危機が始まった。DaiEnshutsuKanri）
+	-- 自分の秘計の大演出を打ち切る（危機が始まった。DaiEnshutsuKanri。帯は SumiobiHyoji が薄く消す）
 	DaiEnshutsuKanri.onUchikiri("Hikei", function()
 		for _, view in gui.hikeiSlots do
-			if view.harai.Visible then
-				stopHarai(view)
+			if view.hikari.Visible then
+				stopHikari(view)
 			end
 		end
 	end)
 
 	-- 持ち込んだ秘計の枚に、名前と切るボタンのキーの札を出す（並びは HikeiMai）。使用済みの枚は暗くし、キーの札を「済」にする。
-	-- 使用済みが新しく増えた枚（自分の秘計を使った）には払いを出す。タッチの配置では、タッチの操作ボタンが枚を出すので隠す
+	-- 使用済みが新しく増えた枚（自分の秘計を使った）は光らせて墨帯を出す。タッチの配置では、タッチの操作ボタンが枚を出すので隠す
 	local lastUsed: { string }? = nil
 	local function refreshHikei()
 		local mochikomi = Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
@@ -783,7 +731,7 @@ function HUDController.start()
 			local definition = if id then Hikei.get(id) else nil
 			view.frame.Visible = definition ~= nil
 			if not definition then
-				stopHarai(view)
+				stopHikari(view)
 				continue
 			end
 			local isUsed = table.find(used, definition.id) ~= nil
@@ -805,7 +753,7 @@ function HUDController.start()
 			view.keyFuchi.Color = if isUsed then HudIsho.NibuKinzoku else HudIsho.Color.Kin
 			view.name.TextColor3 = if isUsed then Ui.Color.Disabled else Ui.Color.Text
 			view.sen.Visible = isUsed
-			-- 自分の秘計を使った枚の払い（戦闘の出撃メンバーの間だけ。軽減の間とタッチの配置では出さない）
+			-- 自分の秘計を使った枚の光と墨帯（戦闘の出撃メンバーの間だけ。軽減の間とタッチの配置では出さない）
 			if table.find(shinki, definition.id) and GekihaHyoji.isActive() and not touch then
 				-- 「済」の判子を広げてから戻す（使用済みはすぐ出したまま。危機の間も出す。軽減の間は広げない）
 				view.keyPop.Scale = 1
@@ -820,8 +768,10 @@ function HUDController.start()
 				local katachi = DaiEnshutsuKanri.katachiOf("Hikei")
 				gui.hikeiRow:SetAttribute("SaigoHaraiKatachi", katachi)
 				if katachi == "Midashi" and not GekihaHyoji.isKeigen() then
-					DaiEnshutsuKanri.hajimeru("Hikei", DaiEnshutsu.jikanOf("Hikei"))
-					playHarai(view)
+					-- 帯を置けない窓では、光らせている間だけを自分の秘計の大演出にする
+					local jikan = SumiobiHyoji.hikei(definition.id)
+					DaiEnshutsuKanri.hajimeru("Hikei", jikan or HikeiMai.HIKARI_TIME)
+					playHikari(view)
 				end
 			end
 		end
@@ -982,8 +932,10 @@ function HUDController.start()
 	Ui.onTouchLayoutChanged(applyTouchLayout)
 	PartyClient.changed:Connect(refreshVisible)
 	Ui.onSafeAreaChanged(refreshVisible)
-	-- 大演出の順番（危機の見張り）と、撃破数の表示と撃破の演出（HUD を出しているか、イベントシーンの再生中でないかを渡す）
+	-- 大演出の順番（危機の見張り）と、墨帯のカットインと、撃破数の表示と撃破の演出（HUD を出しているか、イベントシーンの
+	-- 再生中でないかを渡す）
 	DaiEnshutsuKanri.start()
+	SumiobiHyoji.start()
 	GekihaHyoji.start(function(): boolean
 		return eventVisible
 	end)

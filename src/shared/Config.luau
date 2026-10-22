@@ -739,6 +739,74 @@ export type DaiEnshutsuSection = {
 	KikiTime: number,
 }
 
+export type SumiobiFushime = {
+	Chushin: number,
+	Haba: number,
+	Takasa: number,
+	ObiUe: number,
+	ObiTakasa: number,
+	MojiSize: number,
+	Kaku: { number },
+	ObiIn: number,
+	MojiAt: number,
+	MojiIn: number,
+	MojiScale: number,
+	MojiScaleTime: number,
+	ShibukiAt: number,
+	ShibukiTime: number,
+	ShibukiScale: { number },
+	Zure: number,
+}
+
+export type SumiobiHikei = {
+	Chushin: number,
+	Haba: number,
+	Takasa: number,
+	ObiUe: number,
+	ObiTakasa: number,
+	ObiKoi: number,
+	KaoX: number,
+	KaoSize: number,
+	KaoKiri: number,
+	MeiX: number,
+	MeiY: number,
+	MeiTakasa: number,
+	InHaba: number,
+	InTakasa: number,
+	InSize: number,
+	MeiSize: number,
+	Kan: number,
+	FudaSize: number,
+	FudaShita: number,
+	SetsumeiY: number,
+	SetsumeiSize: number,
+	SetsumeiHaba: number,
+	ObiIn: number,
+	KaoAt: number,
+	KaoFade: number,
+	KaoSlide: number,
+	KaoZure: number,
+	MeiAt: number,
+	MeiIn: number,
+	SetsumeiAt: number,
+	SetsumeiFade: number,
+	Zure: number,
+}
+
+export type SumiobiSection = {
+	MihonWidth: number,
+	MihonHeight: number,
+	ScaleMax: number,
+	Soko: number,
+	NagasaMin: number,
+	Chijimi: number,
+	TouchMojiMin: number,
+	KeigenIn: number,
+	Uchikiri: number,
+	Fushime: SumiobiFushime,
+	Hikei: SumiobiHikei,
+}
+
 export type SosaAnnaiSection = {
 	ShowSeconds: number,
 	FadeSeconds: number,
@@ -861,6 +929,7 @@ export type Config = {
 	Sound: SoundSection,
 	GekihaEnshutsu: GekihaEnshutsuSection,
 	DaiEnshutsu: DaiEnshutsuSection,
+	Sumiobi: SumiobiSection,
 	SosaAnnai: SosaAnnaiSection,
 	Bgm: BgmSection,
 	BattleStatus: BattleStatusSection,
@@ -2903,6 +2972,77 @@ local Config: Config = {
 		-- （#182 の PM判断 10/22 朝。知らせそのものは Hikei 節の NoticeTime 秒出す）
 		SeiatsuTime = 1.4,
 		KikiTime = 1.6, -- 味方軍の拠点の孤立・味方部隊の苦戦・味方の上忍の退避と撤退の後、危機として祝賀を端に縮める秒数
+	},
+
+	-- 墨帯のカットイン（#182 の PM判断 2026-10-22 15:37・15:47）。撃破の節目と自分の秘計の発動に、画面の上寄りを横切る短い墨の帯を
+	-- 出す。位置と大きさは本人提供の見本（HTML の A「墨斬り」の千人撃破・秘計発動。1280×720 の画面）のピクセルで書き、画面の
+	-- 大きさに合わせて倍率を掛ける。時刻は見本の時間指定（節目の大演出を始めた時刻・自分の秘計の使用済みが届いた時刻からの秒）。
+	-- 出しておく秒数は GekihaEnshutsu 節の FushimeTime と DaiEnshutsu 節の HikeiTime、消すのは DaiEnshutsu 節の Kieru。
+	-- 計算は Sumiobi.luau、表示はクライアントの SumiobiHyoji にある。遊んで確かめた値ではない
+	Sumiobi = {
+		MihonWidth = 1280, -- 見本の画面の幅と高さ
+		MihonHeight = 720,
+		ScaleMax = 2, -- 大きい画面で見本を広げる倍率の上限
+		Soko = 0.55, -- 箱の下端を画面の高さのこの割合より下に置かない（真ん中の主人公の体を帯で覆わない）
+		NagasaMin = 0.75, -- ほかの部品を避けて帯を短くするときの、見本の長さに対する下限
+		Chijimi = 0.05, -- 置けないときに大きさを縮めていく刻み（見本の大きさに対する割合）
+		TouchMojiMin = 16, -- 大きい文字（節目の大見出し・秘計の名前）をこれより小さくしない（実際の画面のピクセル）
+		KeigenIn = 0.12, -- 演出の軽減の間に、動かさずに薄く出すのにかける秒数
+		Uchikiri = 0.15, -- 上の大演出か危機で打ち切ったときに、薄くして消すのにかける秒数
+		-- 節目（見本の「千人撃破」の告知レーン）。箱は画面の真ん中にそろえ、見本の左 90・上 112・1100×150
+		Fushime = {
+			Chushin = 187, -- 箱の縦の真ん中（見本の画面の上から）
+			Haba = 1100, -- 箱の幅（帯の長さ）と高さ
+			Takasa = 150,
+			ObiUe = 12, -- 墨の払いの上端（箱の中）と高さ
+			ObiTakasa = 130,
+			MojiSize = 96, -- 大見出しの文字
+			Kaku = { 0.8, 0.9, 1 }, -- 100ごと・500ごと・1000ごとの大きさ（見本は 1000ごとの千人撃破）
+			ObiIn = 0.12, -- 墨の払いが左から伸びきるまで
+			MojiAt = 0.08, -- 大見出しが左から現れ始める時刻と、現れきるまでの秒数
+			MojiIn = 0.22,
+			MojiScale = 1.08, -- 大見出しを広げて出す倍率と、元の大きさへ戻すまでの秒数
+			MojiScaleTime = 0.3,
+			ShibukiAt = 0.12, -- 金の飛沫を出す時刻と、薄れて消えるまでの秒数、広がる倍率（初めと終わり）
+			ShibukiTime = 0.58,
+			ShibukiScale = { 0.4, 1.25 },
+			Zure = 6, -- 消すときに上へ動かす距離
+		},
+		-- 自分の秘計（見本の秘計発動）。箱は画面の左端から、見本の上 72・1050×192（顔の上端から帯の下端まで）
+		Hikei = {
+			Chushin = 200, -- 帯の縦の真ん中（見本の画面の上から）
+			Haba = 1050, -- 箱の幅（帯の長さ）と高さ
+			Takasa = 192,
+			ObiUe = 64, -- 帯の上端（箱の中）と高さ
+			ObiTakasa = 128,
+			ObiKoi = 0.82, -- 帯をこの割合まで濃く出し、右の端へ薄れさせる
+			KaoX = 110, -- 顔の左端と大きさ、下を切る高さ
+			KaoSize = 200,
+			KaoKiri = 8,
+			MeiX = 336, -- 名前の段（朱の印・名前・系統の札）の左端と上端と高さ
+			MeiY = 74,
+			MeiTakasa = 76,
+			InHaba = 40, -- 朱の「秘計」の印の幅と高さと文字
+			InTakasa = 56,
+			InSize = 17,
+			MeiSize = 76, -- 秘計の名前の文字
+			Kan = 16, -- 印・名前・札の間
+			FudaSize = 13, -- 系統の札の文字と、名前の段の下端からの高さ
+			FudaShita = 10,
+			SetsumeiY = 154, -- 説明の上端と文字
+			SetsumeiSize = 17,
+			SetsumeiHaba = 0.93, -- 説明を入れる右端（帯の長さに対する割合）
+			ObiIn = 0.12, -- 帯が左から伸びきるまで
+			KaoAt = 0.08, -- 顔が現れ始める時刻と、濃くなるまでの秒数、左から寄せる秒数と距離
+			KaoFade = 0.1,
+			KaoSlide = 0.18,
+			KaoZure = 60,
+			MeiAt = 0.14, -- 名前の段が左から現れ始める時刻と、現れきるまでの秒数
+			MeiIn = 0.2,
+			SetsumeiAt = 0.26, -- 説明が現れ始める時刻と、濃くなるまでの秒数
+			SetsumeiFade = 0.15,
+			Zure = 40, -- 消すときに右へ動かす距離
+		},
 	},
 
 	-- 戦闘の HUD の操作の案内（#182 の PM判断 10/21 09:50。HUD の監査の 13）。出す・消す判断は SosaAnnai.luau、
