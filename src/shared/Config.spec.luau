@@ -1366,6 +1366,16 @@ local SNAPSHOT = {
 	Tanki = {
 		Power = 0.5,
 	},
+	Zoen = {
+		Heisu = 5,
+		Interval = 5,
+		FirstDelay = 0.5,
+		Kyori = 54,
+		MinKyori = 30,
+		GouryuKyori = 12,
+		Speed = 16,
+		AshiatoKyori = 4,
+	},
 	HonjinBunri = {
 		Enabled = false,
 		Kyori = 60,

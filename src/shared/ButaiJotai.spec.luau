@@ -725,6 +725,20 @@ test(
 		expect(totsugeki.jotai).toBe("攻略 → 川辺")
 		expect(totsugeki.heisu).toBe("兵力 0")
 		expect(totsugeki.shiki).toBe("部隊なし")
+		-- 率いる部隊を失ったが予備兵か合流中の増援がある上忍（増援。#181 の PM判断 2026-10-23 00:38）は、補充へ帰らずに今の方針で
+		-- 戦い続け、数秒で増援が合流するので札を出さない。2行目は動きの理由と目指す拠点、3行目は兵力と「部隊なし」
+		local zoen = ButaiJotai.joninShosaiOf({
+			name = "敵将2",
+			jotai = "Koryaku",
+			riyu = "Koryaku",
+			ikisaki = "川辺",
+			health = 300,
+			gundan = { yobihei = 55, zanheiryoku = 60, jotai = "Zoen" },
+		})
+		expect(zoen.fuda).toBe(nil)
+		expect(zoen.jotai).toBe("攻略 → 川辺")
+		expect(zoen.heisu).toBe("兵力 60")
+		expect(zoen.shiki).toBe("部隊なし")
 		-- 予備兵はあるが帰る道が無く、帰り道を開く拠点を攻める上忍は、札が帰還不能で、2行目は突破
 		local toppa = ButaiJotai.joninShosaiOf({
 			name = "味方将3",
@@ -804,6 +818,8 @@ test("軍団の状態の札は、健在以外の状態の文で、札の幅に�
 	expect(ButaiJotai.GUNDAN_JOTAI.Saikimachi).toBe("退避中")
 	expect(ButaiJotai.GUNDAN_JOTAI.Taijo).toBe("退場")
 	expect(ButaiJotai.GUNDAN_JOTAI.Kenzai).toBe(nil)
+	-- 増援（#181 の PM判断 2026-10-23 00:38）も札を出さない
+	expect(ButaiJotai.GUNDAN_JOTAI.Zoen).toBe(nil)
 	for _, text in ButaiJotai.GUNDAN_JOTAI do
 		if BattleStatus.textWidth(text, SHOSAI_TEXT_SIZE) > FUDA_TEXT_WIDTH then
 			error(`札「{text}」が札の幅に入らない`)
@@ -2306,24 +2322,56 @@ test(
 		tashikameruHeiryoku("伏兵を返した後", 83)
 		-- 率いる部隊を失う（敗走で残りが損耗）。部隊を失った上忍の詳細に、残った予備兵だけの兵力を出す
 		expect(Gundan.removeButai(state, B_ID, "Haiso")).toBe(35)
-		expect(gundan.jotai).toBe("Kikan")
+		-- 補充へ帰らずに増援になる（#181 の PM判断 2026-10-23 00:38）
+		expect(gundan.jotai).toBe("Zoen")
 		tashikameruHeiryoku("部隊を失った後", 48)
-		-- 再編（再編先に着いて、予備兵から部隊を立て直す）。立て直す間も兵力は変わらない
-		Gundan.setSaihensaki(state, B_ID, "Nishi")
-		expect(Gundan.tochaku(state, B_ID, 0)).toBe("Saihen")
-		local now = 0
-		local moves = 0
-		while gundan.jotai == "Saihen" and moves < 20 do
-			if Gundan.saihenStep(state, B_ID, now, true) then
-				moves += 1
-				tashikameruHeiryoku(`再編で {moves} 回移した後`, 48)
-			end
-			now += Config.Gundan.SaihenInterval
+		-- 増援（予備兵から増援の部隊を出し、将のもとで合流させる）。合流する前の増援の部隊の詳細も、合流で作り直した将の部隊の
+		-- 詳細も、出す間も合流する間も兵力は変わらない
+		local bin = 0
+		while gundan.yobihei > 0 and bin < 20 do
+			bin += 1
+			local zoenId = `{B_ID}Zoen{bin}`
+			expect(Gundan.zoen(state, B_ID, zoenId, Config.Zoen.Heisu) > 0).toBe(true)
+			tashikameruHeiryoku(`増援を {bin} 便出した後`, 48)
+			expect(Gundan.gouryu(state, zoenId) ~= nil).toBe(true)
+			tashikameruHeiryoku(`増援が {bin} 便合流した後`, 48)
 		end
-		expect(moves > 1).toBe(true)
+		expect(bin > 1).toBe(true)
 		expect(gundan.jotai).toBe("Kenzai")
-		tashikameruHeiryoku("再編を終えた後", 48)
+		tashikameruHeiryoku("増援を終えた後", 48)
 		-- 別の軍団の兵は変わらず、見ている軍団の兵力にも入らない
 		expect(Gundan.zanheiryokuOf(Gundan.get(state, "Mikata2") :: Gundan.Gundan)).toBe(60)
+	end
+)
+
+test(
+	"将のもとへ走る増援の部隊の表示名は「{上忍の名前}の増援」で、詳細の1行目と、合流の動きの2行目「合流 → {上忍の名前}」が"
+		.. "詳細の幅に入る（#181 の PM判断 2026-10-23 00:38）",
+	function()
+		expect(ButaiJotai.zoenNameOf("敵将1")).toBe("敵将1の増援")
+		expect(ButaiJotai.zoenNameOf("味方将3")).toBe("味方将3の増援")
+		local shosai = ButaiJotai.shosaiOf({
+			id = "Teki1Zoen1",
+			name = ButaiJotai.zoenNameOf("敵将1"),
+			jotai = "Shingun",
+			junban = false,
+			fukuhei = false,
+			ikisaki = nil,
+			geigeki = false,
+			aite = nil,
+			heisu = 5,
+			kusen = false,
+			owari = false,
+			shiki = 50,
+			joninHealth = nil,
+			riyu = "Gouryu",
+			mokuhyo = "敵将1",
+			gundan = nil,
+		})
+		expect(shosai.name).toBe("◆ 敵将1の増援")
+		expect(shosai.jotai).toBe("合流 → 敵将1")
+		for _, line in { shosai.name, shosai.jotai or "" } do
+			expect(BattleStatus.textWidth(line, SHOSAI_TEXT_SIZE) <= SHOSAI_ROW_WIDTH).toBe(true)
+		end
 	end
 )

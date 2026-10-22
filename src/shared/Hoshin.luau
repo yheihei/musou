@@ -74,6 +74,12 @@
 --   予備兵はあるが帰る道が無く待つ上忍（突破）は、相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれれば、危険でも
 --   その拠点へ向かい、たどれなければ帰り道を開く最初の相手の拠点を攻める（撤退の突破と同じ選び方）。どちらも無ければ待つ。
 --   通れないつながりと相手の拠点を飛び越えない
+-- - 率いる部隊を失ったが、予備兵か合流中の増援がある上忍（増援 Zoen。#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ
+--   駆けつける」）は、補充へ帰らずに、配置の部隊の方針と担当の拠点のまま（呼ぶ側が渡す。無ければ攻略）兵数を比べない部隊と同じ判断で
+--   進軍・交戦を続ける（decideTanki の mode Zoen）
+-- - 増援の道筋（zoenMichi。#181 の PM判断 2026-10-23 00:38）。将（率いる部隊があれば部隊）の今の位置から、部隊の判断と同じ道のりの
+--   測り方で、相手の拠点を通らずに自分の軍の本陣へ戻る道筋の点の並びを返す。本陣へたどれなければ孤立（#102 の攻略の部隊の孤立と同じ。
+--   相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれない）として nil。増援はこの道筋の上に出て、道筋を逆にたどって将へ走る
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -265,6 +271,13 @@ export type SeiatsuSaisetsuzoku = {
 	shindan: KeiroShindan,
 	saisetsuzoku: Decision?,
 }
+
+-- 増援の道筋（zoenMichi）。kyoten は道筋の終わりの自分の軍の拠点（ふだんは本陣）、points は将の位置（最初の点）から
+-- その拠点の中心（最後の点）までの点の並び（拠点の中心とつながりの経由点。拠点の中から出るときは中心を通らない）
+export type ZoenMichi = { kyoten: string, points: { Point } }
+
+-- 増援で進軍を続ける上忍（decideTanki の mode Zoen）が使う、配置の部隊の方針と担当の拠点
+export type TankiHoshin = { hoshin: Haichi.Hoshin, tanto: string }
 
 -- 撤退か突破で動く部隊の、今の交戦の相手か手前で待たせている交戦中の相手（ridatsuAite）。inSemesaki は相手が元の攻め先の
 -- 範囲の中にいるか
@@ -1512,8 +1525,11 @@ function Hoshin.decideSeiatsuSaisetsuzoku(
 end
 
 -- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42。率いる部隊の無い上忍のうち、呼ぶ側が帳簿の状態から決めたもの）が向かう拠点か、
--- その場で待つ理由を決める。mode は Totsugeki（突撃。率いる兵も予備兵も無い）か Toppa（突破。予備兵はあるが帰る道が無く待つ）、
--- previous は前の単騎の判断。上忍を、攻略の方針で兵数を比べない部隊と同じ形（担当の拠点は最後に着いた拠点）にして判断する
+-- その場で待つ理由を決める。mode は Zoen（増援。予備兵か合流中の増援がある）か Totsugeki（突撃。率いる兵も予備兵も無い）か
+-- Toppa（突破。旧仕様の、予備兵はあるが帰る道が無く待つ。今の帳簿は渡さない）、previous は前の単騎の判断。上忍を、兵数を比べない
+-- 部隊と同じ形にして判断する
+-- - 増援（#181 の PM判断 2026-10-23 00:38）は、hoshin（配置の部隊の方針と担当の拠点。無ければ攻略で、担当の拠点は最後に着いた拠点）の
+--   部隊と同じ判断（decide）。補充へ帰らずに、今の方針で進軍・交戦を続け、増援の合流を受ける
 -- - 突撃は、攻略の部隊と同じ判断（decide）。相手の拠点を通らずにたどれる、道のりが一番近い相手の拠点を目指す（Koryaku。相手の
 --   拠点には入るが先へは進まない。中にとどまって落とすまで攻める）。孤立したら（相手の拠点を通らないと本陣へつながった自分の軍の
 --   拠点へ行けない）つなぎ直す最初の相手の拠点を攻めるか（Saisetsuzoku）、自分の軍の拠点へ下がる（Kikan・KeiroNashi）。
@@ -1531,7 +1547,8 @@ function Hoshin.decideTanki(
 	kyotenList: { Kyoten },
 	tsunagariList: { Tsunagari },
 	tekiList: { Teki },
-	params: Params?
+	params: Params?,
+	hoshin: TankiHoshin?
 ): Decision
 	local p = params or Config.Hoshin
 	if jonin.shuryo or jonin.override then
@@ -1551,7 +1568,11 @@ function Hoshin.decideTanki(
 		previous = previous,
 		hashi = jonin.hashi,
 	}
-	if mode == "Totsugeki" then
+	if mode == "Zoen" and hoshin then
+		walker.hoshin = hoshin.hoshin
+		walker.tanto = hoshin.tanto
+	end
+	if mode == "Totsugeki" or mode == "Zoen" then
 		return Hoshin.decide(walker, kyotenList, tsunagariList, tekiList, p)
 	end
 	local connected = Hoshin.honjinConnected(kyotenList, tsunagariList, jonin.gun)
@@ -1582,6 +1603,190 @@ function Hoshin.decideTanki(
 		return toward(ctx.reach, target, "Toppa")
 	end
 	return stay("KeiroNashi")
+end
+
+-- 拠点 a から b へたどるつながりの経由点（a → b の順の写し）。つながりが無ければ空
+local function keiyutenBetween(tsunagariList: { Tsunagari }, a: string, b: string): { Point }
+	for _, tsunagari in tsunagariList do
+		local points = tsunagari.keiyuten or {}
+		if tsunagari.kyotenA == a and tsunagari.kyotenB == b then
+			local list: { Point } = {}
+			for _, point in points do
+				table.insert(list, { x = point.x, z = point.z })
+			end
+			return list
+		elseif tsunagari.kyotenA == b and tsunagari.kyotenB == a then
+			local list: { Point } = {}
+			for index = #points, 1, -1 do
+				table.insert(list, { x = points[index].x, z = points[index].z })
+			end
+			return list
+		end
+	end
+	return {}
+end
+
+-- 今いる道 tsunagari の上の位置 position から、道の端 endId の中心までたどる道の点（位置に一番近い区間の先の経由点と、端の中心。
+-- 位置そのものは入れない）
+local function michiToward(byId: { [string]: Kyoten }, tsunagari: Tsunagari, position: Point, endId: string): { Point }
+	local a, b = byId[tsunagari.kyotenA], byId[tsunagari.kyotenB]
+	local points: { Point } = { { x = a.x, z = a.z } }
+	for _, point in tsunagari.keiyuten or {} do
+		table.insert(points, { x = point.x, z = point.z })
+	end
+	table.insert(points, { x = b.x, z = b.z })
+	-- 位置に一番近い区間（points[segment] から points[segment + 1]）
+	local segment, gap = 1, math.huge
+	for index = 1, #points - 1 do
+		local from, to = points[index], points[index + 1]
+		local dx, dz = to.x - from.x, to.z - from.z
+		local length2 = dx * dx + dz * dz
+		local t = if length2 > 0
+			then math.clamp(((position.x - from.x) * dx + (position.z - from.z) * dz) / length2, 0, 1)
+			else 0
+		local here = distance(position.x, position.z, from.x + dx * t, from.z + dz * t)
+		if here < gap then
+			segment, gap = index, here
+		end
+	end
+	local result: { Point } = {}
+	if endId == tsunagari.kyotenB then
+		for index = segment + 1, #points do
+			table.insert(result, points[index])
+		end
+	else
+		for index = segment, 1, -1 do
+			table.insert(result, points[index])
+		end
+	end
+	return result
+end
+
+-- 点の並びの長さ
+local function lengthOf(points: { Point }): number
+	local total = 0
+	for index = 1, #points - 1 do
+		total += distance(points[index].x, points[index].z, points[index + 1].x, points[index + 1].z)
+	end
+	return total
+end
+
+-- 増援の道筋（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）。walker は将（率いる部隊があれば部隊の
+-- 位置・最後に着いた拠点・向かっている拠点。上忍の hashi も使う）、kyori は増援を出す道のりの目安（Config.luau の Zoen 節の Kyori）。
+-- - 道のりは部隊の判断と同じ測り方（sourcesOf。拠点の中にとどまっていればその拠点から、拠点の外なら今いる道の両端か、最後にいた
+--   拠点・向かっている拠点へ向かってから）で、自分の軍の拠点からだけ先へ進み、通れないつながり（落石）は通らない（中にとどまって
+--   いる拠点は、相手の拠点でも出られる）。相手の拠点は通り抜けない
+-- - 本陣へたどれなければ、孤立（#102 の攻略の部隊の孤立と同じ。相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれない）
+--   として nil。一覧に軍の本陣が無ければ（孤立を判断しない）、たどれる自分の軍の拠点から選ぶ
+-- - 本陣への道筋が kyori より長ければそれを返す（後方寄り）。将が本陣の近くにいて短ければ、たどれるほかの自分の軍の拠点のうち、
+--   道筋が kyori より長いものの道のりが一番近い拠点、それも無ければ一番長い道筋を返す（足元に湧かせない。決めるのは Zoen.shutsugenOf）
+-- - 点の並びは将の位置から始め、今いる道の上なら道の経由点に沿って端の拠点へ、まっすぐ向かう拠点ならその中心へ、拠点から次の拠点へは
+--   つながりの経由点と次の拠点の中心をたどる。拠点の中にとどまっていれば、その拠点の中心を通らずに、次の拠点へのつながりの経由点へ
+--   まっすぐ向かう（部隊が拠点を出るときと同じ）
+function Hoshin.zoenMichi(
+	walker: Butai,
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari },
+	kyori: number
+): ZoenMichi?
+	local byId = indexById(kyotenList)
+	local gun = walker.gun
+	local sources, start, michi = sourcesOf(walker, byId, kyotenList, tsunagariList)
+	local neighbors = neighborsOf(byId, tsunagariList, gun)
+	-- 道のりの一番短い拠点を毎回確定する（search と同じ。たどった前の拠点も残す）
+	local dist: { [string]: number } = {}
+	local prev: { [string]: string } = {}
+	local done: { [string]: boolean } = {}
+	for id, length in sources do
+		if byId[id] then
+			dist[id] = length
+		end
+	end
+	while true do
+		local current: string? = nil
+		local currentDistance = math.huge
+		for id, value in dist do
+			if not done[id] and value < currentDistance then
+				current, currentDistance = id, value
+			end
+		end
+		if not current then
+			break
+		end
+		local id = current :: string
+		done[id] = true
+		if id ~= start and byId[id].gun ~= gun then
+			continue
+		end
+		for _, neighbor in neighbors[id] or {} do
+			local total = currentDistance + neighbor.length
+			local known = dist[neighbor.id]
+			if not done[neighbor.id] and (not known or total < known) then
+				dist[neighbor.id] = total
+				prev[neighbor.id] = id
+			end
+		end
+	end
+	-- 拠点 target までの点の並び
+	local function pathTo(target: string): { Point }
+		local chain: { string } = {}
+		local id: string? = target
+		while id do
+			table.insert(chain, 1, id)
+			id = prev[id]
+		end
+		local points: { Point } = { { x = walker.position.x, z = walker.position.z } }
+		local first = chain[1]
+		if first ~= start then
+			local tsunagari = if michi then michi.tsunagari else nil
+			if tsunagari and (first == tsunagari.kyotenA or first == tsunagari.kyotenB) then
+				for _, point in michiToward(byId, tsunagari, walker.position, first) do
+					table.insert(points, point)
+				end
+			else
+				table.insert(points, { x = byId[first].x, z = byId[first].z })
+			end
+		end
+		for index = 2, #chain do
+			for _, point in keiyutenBetween(tsunagariList, chain[index - 1], chain[index]) do
+				table.insert(points, point)
+			end
+			local kyoten = byId[chain[index]]
+			table.insert(points, { x = kyoten.x, z = kyoten.z })
+		end
+		return points
+	end
+	local honjin = honjinOf(kyotenList, gun)
+	if honjin then
+		if dist[honjin] == nil then
+			-- 本陣へたどれない（孤立）
+			return nil
+		end
+		local points = pathTo(honjin)
+		if lengthOf(points) >= kyori then
+			return { kyoten = honjin, points = points }
+		end
+	end
+	-- 本陣が無いか、本陣への道筋が短い。たどれる自分の軍の拠点から選ぶ
+	local best: ZoenMichi? = nil
+	local bestDistance = math.huge
+	local longest: ZoenMichi? = nil
+	local longestLength = -1
+	for _, kyoten in kyotenList do
+		local value = dist[kyoten.id]
+		if kyoten.gun ~= gun or value == nil then
+			continue
+		end
+		local points = pathTo(kyoten.id)
+		local length = lengthOf(points)
+		if length >= kyori and value < bestDistance then
+			best, bestDistance = { kyoten = kyoten.id, points = points }, value
+		end
+		if length > longestLength then
+			longest, longestLength = { kyoten = kyoten.id, points = points }, length
+		end
+	end
+	return best or longest
 end
 
 -- 範囲の目印から見た位置（localX・localZ）を、大きさ sizeX・sizeZ の範囲の中へ寄せる。中ならそのまま

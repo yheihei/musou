@@ -1,0 +1,242 @@
+--!strict
+local Config = require("./Config")
+local Gundan = require("./Gundan")
+local Zoen = require("./Zoen")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+-- Config.luau の値を調整しても変わらないよう、テストでは決まった値を使う
+local PARAMS: Zoen.Params = {
+	Heisu = 5,
+	Interval = 5,
+	FirstDelay = 0.5,
+	Kyori = 54,
+	MinKyori = 30,
+	GouryuKyori = 12,
+	Speed = 16,
+	AshiatoKyori = 4,
+}
+
+-- 便の判断の入力（省いた値は、率いる兵 20・合流中 0・定員 30・予備兵 60・孤立していない）
+local function input(overrides: { [string]: any }): Zoen.PlanInput
+	local value: Zoen.PlanInput = {
+		now = 0,
+		nextAt = nil,
+		ledHeisu = 20,
+		transit = 0,
+		max = 30,
+		yobihei = 60,
+		koritsu = false,
+	}
+	for key, item in overrides do
+		(value :: any)[key] = item
+	end
+	return value
+end
+
+test(
+	"便: 定員まで足りている・予備兵が無い・孤立しているときは出さず、手配を外す",
+	function()
+		expect(Zoen.plan(input({ ledHeisu = 30 }), PARAMS)).toEqual({ amount = 0, nextAt = nil, riyu = "Mantan" })
+		-- 合流中の増援を差し引く（同じ空きに便を重ねない）
+		expect(Zoen.plan(input({ ledHeisu = 25, transit = 5, nextAt = 0 }), PARAMS)).toEqual({
+			amount = 0,
+			nextAt = nil,
+			riyu = "Mantan",
+		})
+		expect(Zoen.plan(input({ yobihei = 0, nextAt = 0 }), PARAMS)).toEqual({
+			amount = 0,
+			nextAt = nil,
+			riyu = "NoYobihei",
+		})
+		expect(Zoen.plan(input({ koritsu = true, nextAt = 0 }), PARAMS)).toEqual({
+			amount = 0,
+			nextAt = nil,
+			riyu = "Koritsu",
+		})
+	end
+)
+
+test(
+	"便: 足りなくなってから Interval 秒で出し、1便は Heisu・定員の空き・予備兵の小さいほう",
+	function()
+		-- 足りなくなった（手配していない）。Interval 秒後に手配する
+		local first = Zoen.plan(input({ now = 10 }), PARAMS)
+		expect(first).toEqual({ amount = 0, nextAt = 15, riyu = "Machi" })
+		expect(Zoen.plan(input({ now = 14.9, nextAt = first.nextAt }), PARAMS).riyu).toBe("Machi")
+		expect(Zoen.plan(input({ now = 15, nextAt = first.nextAt }), PARAMS)).toEqual({
+			amount = 5,
+			nextAt = 15,
+			riyu = "Bin",
+		})
+		-- 空きが 2 なら 2、予備兵が 3 なら 3
+		expect(Zoen.plan(input({ now = 15, nextAt = 15, ledHeisu = 28 }), PARAMS).amount).toBe(2)
+		expect(Zoen.plan(input({ now = 15, nextAt = 15, yobihei = 3 }), PARAMS).amount).toBe(3)
+		-- 便を出した後の次の便
+		expect(Zoen.tsugiOf(15, PARAMS)).toBe(20)
+	end
+)
+
+test(
+	"便: 率いる兵も合流中の増援も 0 なら、0 になってから FirstDelay 秒で最初の便を出す（待っている便も早める）",
+	function()
+		local zero = Zoen.plan(input({ now = 10, ledHeisu = 0 }), PARAMS)
+		expect(zero).toEqual({ amount = 0, nextAt = 10.5, riyu = "Machi" })
+		-- 次の間隔で判断し直しても、後ろへずらさない
+		expect(Zoen.plan(input({ now = 10.25, ledHeisu = 0, nextAt = zero.nextAt }), PARAMS).nextAt).toBe(10.5)
+		expect(Zoen.plan(input({ now = 10.5, ledHeisu = 0, nextAt = zero.nextAt }), PARAMS)).toEqual({
+			amount = 5,
+			nextAt = 10.5,
+			riyu = "Bin",
+		})
+		-- 5 秒後の便を待っている間に率いる兵が 0 になったら、0.5 秒後に早める
+		expect(Zoen.plan(input({ now = 12, ledHeisu = 0, nextAt = 17 }), PARAMS).nextAt).toBe(12.5)
+		-- 合流中の増援がいれば 0 ではない（通常の間隔のまま）
+		expect(Zoen.plan(input({ now = 12, ledHeisu = 0, transit = 5, nextAt = 17 }), PARAMS).nextAt).toBe(17)
+	end
+)
+
+test(
+	"便を帳簿と合わせて流すと、部隊を失った将は 0.5 秒で最初の増援を受け、5 秒ごとに 5 兵ずつ定員まで立て直し、予備兵の減りと"
+		.. "現在兵の増えが一致する（定員を超えず、合流中を二重に数えない）",
+	function()
+		local state = Gundan.new()
+		assert(Gundan.add(state, {
+			id = "Teki1",
+			gun = "Tekigun",
+			kind = "Jonin",
+			jonin = "ShikenJonin1",
+			saihenMax = 30,
+			heisu = { Teki1 = 30 },
+			butai = "Teki1",
+			yobihei = 60,
+		}))
+		local gundan = Gundan.get(state, "Teki1") :: Gundan.Gundan
+		expect(Gundan.douki(state, "Teki1", 0)).toBe(30)
+		expect(Gundan.removeButai(state, "Teki1", "Haiso")).toBe(0)
+		expect(gundan.jotai).toBe("Zoen")
+		local zanheiryoku = Gundan.zanheiryokuOf(gundan)
+		-- 増援は出してから 3 秒（6 回の間隔）で合流するものとし、0.5 秒ごとに判断する
+		local nextAt: number? = nil
+		local tochaku: { [string]: number } = {}
+		local bin = 0
+		local binAt: { number } = {}
+		local now = 0
+		while now <= 40 do
+			for id, at in table.clone(tochaku) do
+				if now >= at then
+					tochaku[id] = nil
+					expect(Gundan.gouryu(state, id) ~= nil).toBe(true)
+				end
+			end
+			local led = gundan.butai
+			local plan = Zoen.plan({
+				now = now,
+				nextAt = nextAt,
+				ledHeisu = if led then gundan.heisu[led] or 0 else 0,
+				transit = Gundan.zoenHeisuOf(gundan),
+				max = gundan.saihenMax,
+				yobihei = gundan.yobihei,
+				koritsu = false,
+			}, PARAMS)
+			nextAt = plan.nextAt
+			if plan.riyu == "Bin" then
+				bin += 1
+				local id = `Teki1Zoen{bin}`
+				local before = gundan.yobihei
+				expect(Gundan.zoen(state, "Teki1", id, plan.amount)).toBe(plan.amount)
+				expect(before - gundan.yobihei).toBe(plan.amount)
+				tochaku[id] = now + 3
+				table.insert(binAt, now)
+				nextAt = Zoen.tsugiOf(now, PARAMS)
+			end
+			-- 率いる兵と合流中の増援の和は定員を超えず、残兵力は変わらない
+			local led2 = gundan.butai
+			local genzai = (if led2 then gundan.heisu[led2] or 0 else 0) + Gundan.zoenHeisuOf(gundan)
+			expect(genzai <= gundan.saihenMax).toBe(true)
+			expect(Gundan.zanheiryokuOf(gundan)).toBe(zanheiryoku)
+			expect(#Gundan.kensa(state)).toBe(0)
+			now += 0.5
+		end
+		-- 最初の便は 0.5 秒、その後は 5 秒ごと。6 便で定員の 30
+		expect(binAt).toEqual({ 0.5, 5.5, 10.5, 15.5, 20.5, 25.5 })
+		expect(gundan.jotai).toBe("Kenzai")
+		expect(gundan.heisu).toEqual({ Teki1 = 30 })
+		expect(gundan.yobihei).toBe(30)
+	end
+)
+
+test(
+	"出す位置: 将から本陣へ戻る道筋に沿って Kyori 進んだ点に出し、通った点を逆にたどって将へ走る",
+	function()
+		-- 将 (0, 0) から東へ 30、そこから北へ 100 の道筋。54 進んだ点は (30, 24)
+		local points = { { x = 0, z = 0 }, { x = 30, z = 0 }, { x = 30, z = 100 } }
+		local shutsugen = Zoen.shutsugenOf(points, PARAMS) :: Zoen.Shutsugen
+		expect(shutsugen.position).toEqual({ x = 30, z = 24 })
+		expect(shutsugen.keiyuten).toEqual({ { x = 30, z = 0 } })
+		expect(shutsugen.mokutekichi).toEqual({ x = 0, z = 0 })
+		-- 1区間目の中なら経由点は無い
+		local straight = Zoen.shutsugenOf({ { x = 0, z = 0 }, { x = 100, z = 0 } }, PARAMS) :: Zoen.Shutsugen
+		expect(straight.position).toEqual({ x = 54, z = 0 })
+		expect(straight.keiyuten).toEqual({})
+		-- 道筋が Kyori より短ければ終わりの点に出す（将からまっすぐ MinKyori 以上離れていれば）
+		local short =
+			Zoen.shutsugenOf({ { x = 0, z = 0 }, { x = 20, z = 0 }, { x = 40, z = 0 } }, PARAMS) :: Zoen.Shutsugen
+		expect(short.position).toEqual({ x = 40, z = 0 })
+		expect(short.keiyuten).toEqual({ { x = 20, z = 0 } })
+	end
+)
+
+test(
+	"出す位置: 道筋が無いか、将からまっすぐ MinKyori より近い位置には出さない（足元に湧かせない）",
+	function()
+		expect(Zoen.shutsugenOf({}, PARAMS)).toBe(nil)
+		expect(Zoen.shutsugenOf({ { x = 0, z = 0 } }, PARAMS)).toBe(nil)
+		expect(Zoen.shutsugenOf({ { x = 0, z = 0 }, { x = 25, z = 0 } }, PARAMS)).toBe(nil)
+		-- 折り返す道筋で、道のりは 54 でも将から 14 ほどしか離れない（(10, 10) に出ることになる）
+		local back = { { x = 0, z = 0 }, { x = 27, z = 0 }, { x = 27, z = 10 }, { x = 0, z = 10 } }
+		expect(Zoen.shutsugenOf(back, PARAMS)).toBe(nil)
+	end
+)
+
+test(
+	"追いかけ: 将が AshiatoKyori 以上動いたら、前の目的地を経由点に足して将の今の位置を目指し、動かなければ変えない",
+	function()
+		local ashiato = { x = 0, z = 0 }
+		expect(Zoen.oikake({ { x = 30, z = 0 } }, ashiato, ashiato, { x = 3, z = 0 }, PARAMS)).toBe(nil)
+		local route = Zoen.oikake({ { x = 30, z = 0 } }, ashiato, ashiato, { x = 0, z = -10 }, PARAMS) :: Zoen.Oikake
+		expect(route.keiyuten).toEqual({ { x = 30, z = 0 }, { x = 0, z = 0 } })
+		expect(route.mokutekichi).toEqual({ x = 0, z = -10 })
+		expect(route.ashiato).toEqual({ x = 0, z = -10 })
+		-- 前の跡に着いて止まっていれば、そこから将の今の位置へ
+		local arrived = Zoen.oikake({}, nil, ashiato, { x = 0, z = -10 }, PARAMS) :: Zoen.Oikake
+		expect(arrived.keiyuten).toEqual({})
+		expect(arrived.mokutekichi).toEqual({ x = 0, z = -10 })
+	end
+)
+
+test("合流: 将の位置から GouryuKyori の内で合流する", function()
+	expect(Zoen.isGouryu({ x = 0, z = 12 }, { x = 0, z = 0 }, PARAMS)).toBe(true)
+	expect(Zoen.isGouryu({ x = 0, z = 12.1 }, { x = 0, z = 0 }, PARAMS)).toBe(false)
+end)
+
+test(
+	"Config の Zoen 節: 便の兵数は 1 以上の整数、最初の便は通常の間隔より早く、出す距離は合流の距離・視界の外に出す輪・交戦の距離より"
+		.. "遠く実体化圏の内、足元に出さない距離は合流の距離の倍より遠く、走る速さは部隊と上忍の歩く速さより速い",
+	function()
+		local p = Config.Zoen
+		expect(p.Heisu >= 1 and p.Heisu == math.floor(p.Heisu)).toBe(true)
+		expect(p.Interval > 0).toBe(true)
+		expect(p.FirstDelay > 0 and p.FirstDelay < p.Interval).toBe(true)
+		expect(p.Kyori > p.MinKyori).toBe(true)
+		expect(p.MinKyori > p.GouryuKyori * 2).toBe(true)
+		expect(p.Kyori > Config.GeninKotai.WideSpread).toBe(true)
+		expect(p.Kyori > Config.Kosen.StartDistance).toBe(true)
+		expect(p.Kyori < Config.Jittaikaken.AppearRadius).toBe(true)
+		expect(p.GouryuKyori > Config.GeninKotai.Spread).toBe(true)
+		expect(p.Speed > Config.Butai.Speed).toBe(true)
+		expect(p.Speed > Config.Stats.Jonin.WalkSpeed).toBe(true)
+		expect(p.AshiatoKyori > 0 and p.AshiatoKyori < p.GouryuKyori).toBe(true)
+	end
+)

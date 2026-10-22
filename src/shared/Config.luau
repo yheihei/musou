@@ -497,6 +497,18 @@ export type TankiSection = {
 	Power: number,
 }
 
+-- 増援（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）の便の兵数・間隔・出す距離・合流の距離・走る速さ
+export type ZoenSection = {
+	Heisu: number,
+	Interval: number,
+	FirstDelay: number,
+	Kyori: number,
+	MinKyori: number,
+	GouryuKyori: number,
+	Speed: number,
+	AshiatoKyori: number,
+}
+
 -- 本陣の守備と首領を離す比較（#134 の B 案）。既定で離すか、離す距離、範囲の縁から空ける距離、足場が無いときに縮める幅と、
 -- B を土台にした比べる設定（守備の追跡と戻り、首領の迎え撃ち）
 export type HonjinBunriSection = {
@@ -945,6 +957,7 @@ export type Config = {
 	HojuTempo: HojuTempoSection,
 	Gundan: GundanSection,
 	Tanki: TankiSection,
+	Zoen: ZoenSection,
 	HonjinBunri: HonjinBunriSection,
 	Shuryosen: ShuryosenSection,
 	LabelSentaku: LabelSentakuSection,
@@ -2677,6 +2690,36 @@ local Config: Config = {
 		-- 敵軍の上忍（体力 600）は約 20〜24 人、味方軍の上忍（0.9 倍）は約 15 人を倒して倒れる見込み（兵の尽きた上忍が1人で
 		-- 部隊を壊滅させ続けない。上忍同士の戦いの Kosen 節の JoninPower 0.6 より少し低い）
 		Power = 0.5,
+	},
+
+	-- 増援（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」。調整してよい PM の仮の値）。部隊を率いる上忍
+	-- （部隊を失って生きている上忍も）の率いる兵が部隊の定員（再編の上限。開始時の部隊の兵数）より少なく、同じ軍団に予備兵が
+	-- あれば、予備兵から増援の部隊を将の後方寄りの道の上に出し、将まで道に沿って走らせて、着いたら将の部隊に合流させる。
+	-- 判断は Zoen.luau（便の数と間隔・出す位置・合流）と Hoshin.luau の zoenMichi（将から本陣へ戻る道筋と孤立）、
+	-- 帳簿は Gundan.luau、戦場は ZoenService。増援が追いつかない・群れの空白が長い・湧きが唐突・兵が急に減って戦場が空く
+	-- ときは、まずこの値（人数・間隔・距離）を見直す（PM判断の見直し条件）
+	Zoen = {
+		Heisu = 5, -- 1便に出す兵数の上限（定員の空き・予備兵・合流中の兵を差し引いた数を超えない）
+		Interval = 5, -- 便の間隔（秒）。足りなくなってから最初の便まで・前の便から次の便までの秒
+		-- 率いる兵と合流中の増援がどちらも 0 になってから、最初の便を出すまでの秒（仮）。将を補充待ちで止めない
+		FirstDelay = 0.5,
+		-- 増援を出す位置の、将（率いる部隊があれば部隊）から本陣へ戻る道筋に沿った道のり（スタッド）。PM判断の目安の約 15m を、
+		-- Roblox の 1 スタッド = 0.28 m（下忍の個体は既定の大きさの体。Genin 節の Scale 1）で直した 54。部隊の広がり
+		-- （GeninKotai 節の Spread 10）と、個体を視界の外に出す輪（WideSpread 40）と、交戦を始める距離（Kosen 節の
+		-- StartDistance 30）より遠く、将の群れと離れた別の群れに見え、実体化圏（Jittaikaken 節の AppearRadius 120）と
+		-- 敵の体が狙う距離（EnemyAI 節の AggroRange 80）の内に収まる。拠点（試験用ステージの通常拠点は 80 四方）の中心にいる将なら、
+		-- 拠点の縁（40）を少し出た道の上になる
+		Kyori = 54,
+		-- 将からまっすぐの距離がこれより近い位置には出さない（足元に湧かせない）。合流の距離の倍より遠くし、出してすぐ合流させない
+		MinKyori = 30,
+		-- 増援の部隊が将（率いる部隊があれば部隊）のデータの位置にこの距離（スタッド）まで近づいたら合流する。部隊の広がり
+		-- （GeninKotai 節の Spread 10）に少し足した値（合流した後の個体は、将の部隊の周りの自分の位置へ歩いて入る）
+		GouryuKyori = 12,
+		-- 増援の部隊が走る速さ（スタッド/秒）。部隊の速さ（Butai 節の Speed 12）と上忍の歩く速さ（14）より速くし、進む将に
+		-- 追いつく。下忍の走りのモーションの足の運びが合う速さ（GeninMotion 節の RunSpeed 16）に合わせる
+		Speed = 16,
+		-- 増援の部隊が将の通った跡をたどるときに、将の位置を経由点として残す間隔（スタッド）。合流の距離より短くする
+		AshiatoKyori = 4,
 	},
 
 	-- 本陣の守備と首領を離す比較（#134 の PM判断 2026-10-21 の B 案。一時の設定）。敵軍の本陣の守備の部隊を入口側へ、首領を奥側へ、

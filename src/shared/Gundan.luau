@@ -10,8 +10,11 @@
 --   個体として姿を現した下忍もその中に数える（個体の出し入れでは帳簿を動かさない）
 -- - 残兵力が減るのは損耗だけ。戦闘（交戦・個体の撃破・秘計）、敗走（拠点の陥落で範囲の中にいた部隊の残り）、
 --   陥落（陥落した拠点の守備の軍団の予備兵）、再起（上忍が戻るたびに払う予備兵）の4つの理由で数える
--- - 補充・再編・伏兵の出し入れは、同じ軍団の予備兵と現在兵の間で移すだけで、残兵力は変わらない。
---   別の軍団の予備兵は使わない（融通しない）。予備兵が 0 なら補充も再編もしない
+-- - 補充・再編・増援・伏兵の出し入れは、同じ軍団の予備兵と現在兵の間で移すだけで、残兵力は変わらない。
+--   別の軍団の予備兵は使わない（融通しない）。予備兵が 0 なら補充も再編も増援もしない
+-- - 増援（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）は、予備兵から増援の部隊（zoen）へ移した時から
+--   同じ軍団の現在兵の内数で、合流（gouryu）で将の率いる部隊へ移しても数え直さない（合流中も二重に数えない）。合流する前の
+--   増援が倒れたら、ほかの部隊と同じく損耗で減る（将の部隊の兵数に先取りしない）
 -- - 部隊の兵数は douki で戦場の兵数に合わせる。帳簿より少なければ差を1回だけ損耗にし、同じ値をもう一度渡しても減らさない。
 --   帳簿より多い（補充を通していない）ときは合わせず、問題として返す
 -- - 開始時の残兵力から損耗の合計を引くと、今の残兵力になる（kensa で確かめる）
@@ -48,19 +51,29 @@
 --   は変えない
 --
 -- 上忍の軍団の状態（首領の軍団はいつも健在で、首領の撃破でも変えない。守備の軍団は健在と退場だけ）
--- - 健在（Kenzai）: 上忍が部隊を率いている
--- - 帰還（Kikan）: 率いる部隊を失った上忍（部隊喪失）が再編先へ向かう。再編先は呼ぶ側が決めて setSaihensaki で渡す
+-- #181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」で、部隊を失った生存将の補充のための帰還（帰還・帰還不能・
+-- 再編中断の待ち）をやめた。部隊を失っても、予備兵か合流中の増援があれば増援（Zoen）、どちらも無ければ突撃（Totsugeki）のまま
+-- 戦場に残り、増援が将のもとへ走って合流する（増援の判断は Zoen.luau）。帰還・帰還不能・再編中断の型と関数（setSaihensaki・
+-- tochaku・経路なしの記録）は窓口と記録の互換のために残すが、今の帳簿はこの3つの状態に入らない
+-- - 健在（Kenzai）: 上忍が部隊を率いている。率いる兵が定員（saihenMax）より少なく予備兵があれば、増援が来る
+-- - 増援（Zoen）: 率いる部隊を失った（全滅した）上忍が、予備兵か合流中の増援があるので、補充へ帰らずに今の方針で進軍・交戦を
+--   続け（単騎で戦う。行き先と戦い方は呼ぶ側。HoshinService と JoninService）、増援の合流を受ける。最初の増援が合流したら、その兵で
+--   率いる部隊を作り直して健在に戻る。予備兵も合流中の増援も尽きたら突撃へ
+-- - 帰還（Kikan）: 率いる部隊を失った上忍（部隊喪失）が再編先へ向かう（今は入らない）。再編先は呼ぶ側が決めて setSaihensaki で渡す
 --   （決まるまでは nil）。着いたことも呼ぶ側が tochaku で知らせる（瞬間移動で着いたことにしない）。率いる部隊は無い
--- - 帰還不能（KikanFuno）: 向かえる再編先が無く、理由を持ってその場で待つ。再編先が決まれば帰還へ。率いる部隊は無い
--- - 再編（Saihen）: 再編先で、予備兵から率いる部隊へ SaihenInterval ごとに SaihenHeisu を移す。進めてよいとき
---   （安全で交戦していない。呼ぶ側が決める）だけ移し、部隊が再編の上限に届くか予備兵が尽きたら健在（部隊が 0 なら突撃）
+-- - 帰還不能（KikanFuno）: 向かえる再編先が無く、理由を持ってその場で待つ（今は入らない）。再編先が決まれば帰還へ。率いる部隊は無い
+-- - 再編（Saihen）: 再起した上忍が再起先で、予備兵から率いる部隊へ SaihenInterval ごとに SaihenHeisu を移す（再出撃の決まりは
+--   変えない）。進めてよいとき（安全で交戦していない。呼ぶ側が決める）だけ移し、部隊が再編の上限に届くか予備兵が尽きたら健在
+--   （部隊が 0 なら突撃）。再編先を失った・孤立した・危険が続いたら、再編を打ち切って（chudan）、率いる部隊があれば健在、
+--   無ければ増援（予備兵があれば）か突撃に移る（ほかの拠点へ補充に帰らない）
 -- - 突撃（Totsugeki）: 率いる兵も予備兵も無い上忍が、補充を待たず、到達できる相手の拠点か相手の部隊へ進んで単騎で戦う
 --   （#181 の PM判断 2026-10-22 18:42「兵力が尽きた生存将は戦い続ける」。前の「上忍だけで拠点を守る防備」を置き換えた）。
 --   部隊を失ったときに予備兵が無い、帰還・帰還不能・再編中断（上忍だけ）の間に予備兵が尽きた、着いたときに予備兵が無い、
---   再起の損耗で予備兵が尽きた、再編中に部隊を失って予備兵も無い、のどれでも移る。再編先は持たない（行き先と戦い方は呼ぶ側。
---   HoshinService と JoninService）。兵を無償で足さず、体力も戻さない。上忍が撃破されたら、残兵力が 0 なら退場（無料で戻らない）。
---   予備兵が戻れば（伏兵の返却）帰還へ（再編先は呼ぶ側が選び直す）
--- - 再編中断（SaihenChudan）: 再編中（再編先へ向かう帰還・再編）に再編先を失った（陥落。Soshitsu）・孤立した
+--   再起の損耗で予備兵が尽きた、再編中に部隊を失って予備兵も無い、増援の間に予備兵も合流中の増援も尽きた、のどれでも移る。
+--   再編先は持たない（行き先と戦い方は呼ぶ側。HoshinService と JoninService）。兵を無償で足さず、体力も戻さない。上忍が撃破
+--   されたら、残兵力が 0 なら退場（無料で戻らない）。予備兵が戻れば（伏兵の返却）増援へ（#181 の PM判断 2026-10-23 00:38。
+--   前は帰還へ戻した）
+-- - 再編中断（SaihenChudan。今は入らない）: 再編中（再編先へ向かう帰還・再編）に再編先を失った（陥落。Soshitsu）・孤立した
 --   （Koritsu）・危険が続いた（相手の部隊が範囲に ChudanKikenTime 秒いた。Kiken）・道が切れた（NoRoute）。理由を chudan に
 --   持ち、再編先を外して、率いる部隊があれば率いたまま、生き残った上忍と残った部隊で新しい再編先へ向かう（呼ぶ側が選び直して
 --   setSaihensaki で渡す。向かえる先が無ければ理由を reason に持って待つ）。着いて安全を確かめた後だけ（tochaku の anzen）、
@@ -73,8 +86,16 @@
 -- - 撃破を数えるのは実際の撃破ごとに1回だけ（gekiha の2つ目の返り値）。再起待ち・退場の軍団への重ねての知らせは数えない
 -- - 退場（Taijo）: 残兵力が 0 の軍団の上忍が撃破された（再起待ちの間に残兵力が 0 になったときも。突撃の上忍が撃破されたときも）。
 --   戻らない
--- - 上忍が撃破された後に残った部隊は、上忍なしで同じ軍団に残る。再起した上忍は、その部隊でなく予備兵から部隊を立て直す
--- - 拠点が陥落したら、その拠点へ帰還・再編していた元の軍の軍団は、再編先を外して再編中断（拠点喪失）にする（選び直す）
+-- - 上忍が撃破された後に残った部隊は、上忍なしで同じ軍団に残る。合流する前の増援の部隊も、同じく上忍なしで残る（増援の印を外す。
+--   現役の兵を予備兵へ移さない）。再起した上忍は、その部隊でなく予備兵から部隊を立て直す
+-- - 拠点が陥落したら、その拠点で再編していた元の軍の軍団は、再編を打ち切る（拠点喪失。健在か増援か突撃に移る）
+--
+-- 増援の帳簿（#181 の PM判断 2026-10-23 00:38）
+-- - zoen: 健在か増援の上忍の軍団の予備兵から want まで（足りなければある分だけ）を、新しい増援の部隊として現在兵へ移す（印を付ける）。
+--   何人出すか・いつ出すかは呼ぶ側（Zoen.plan）が決める
+-- - gouryu: 増援の部隊を、将の率いる部隊へ移して帳簿から外す（残兵力は変わらない）。率いる部隊が無ければ（増援・突撃の上忍）、その兵で
+--   率いる部隊を新しく作り（再編の部隊と同じ ID の決め方）、健在に戻す
+-- - 増援の部隊が倒れたり陥落で敗走したりしたら、ほかの部隊と同じく損耗で減る（sonmo・douki・removeButai）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -87,7 +108,16 @@ export type Params = Config.GundanSection
 -- 軍団の種類。上忍の軍団・首領の軍団・守備の軍団
 export type Kind = "Jonin" | "Shuryo" | "Shubi"
 
-export type Jotai = "Kenzai" | "Kikan" | "KikanFuno" | "Saihen" | "Totsugeki" | "SaihenChudan" | "Saikimachi" | "Taijo"
+export type Jotai =
+	"Kenzai"
+	| "Zoen"
+	| "Kikan"
+	| "KikanFuno"
+	| "Saihen"
+	| "Totsugeki"
+	| "SaihenChudan"
+	| "Saikimachi"
+	| "Taijo"
 
 -- 損耗の理由。戦闘（交戦・個体の撃破・秘計）・敗走（陥落で範囲の中にいた部隊の残り）・陥落（守備の軍団の予備兵）・再起
 export type SonmoReason = "Sento" | "Haiso" | "Kanraku" | "Saiki"
@@ -348,6 +378,8 @@ export type Gundan = {
 	heisu: { [string]: number },
 	-- 上忍が率いている部隊 ID（heisu の中の1つ）。率いていなければ nil
 	butai: string?,
+	-- 合流する前の増援の部隊 ID の集まり（heisu の中。#181 の PM判断 2026-10-23 00:38）
+	zoen: { [string]: boolean },
 	-- 開始時の残兵力
 	shoki: number,
 	-- 理由ごとの損耗の合計
@@ -402,6 +434,10 @@ export type Shuryo = { Mikatagun: string?, Tekigun: string? }
 -- 再編で予備兵から部隊へ移した兵。created は部隊を新しく帳簿に入れたか（呼ぶ側が再編先に部隊を作る）
 export type SaihenMove = { butai: string, amount: number, created: boolean }
 
+-- 増援の合流で将の率いる部隊へ移した兵（gouryu）。butai は移した先の率いる部隊、zoen は外した増援の部隊、created は率いる部隊を
+-- 新しく帳簿に入れたか（呼ぶ側が将の位置に部隊を作り、将に率いさせる）
+export type GouryuMove = { butai: string, zoen: string, amount: number, created: boolean }
+
 -- 再編先の様子（呼ぶ側が戦場から求める。mitooshi に渡す）
 export type SakiJokyo = {
 	-- 再編先を自分の軍が持っている
@@ -417,6 +453,7 @@ local Gundan = {}
 Gundan.kindList = { "Jonin", "Shuryo", "Shubi" } :: { Kind }
 Gundan.jotaiList = {
 	"Kenzai",
+	"Zoen",
 	"Kikan",
 	"KikanFuno",
 	"Saihen",
@@ -646,6 +683,7 @@ function Gundan.add(state: State, spec: AddSpec): (Gundan?, string?)
 		yobihei = yobihei,
 		heisu = heisu,
 		butai = if spec.kind == "Jonin" then led else nil,
+		zoen = {},
 		shoki = genzaihei + yobihei,
 		sonmo = newSonmo(),
 		jotai = "Kenzai",
@@ -940,6 +978,7 @@ local function settle(gundan: Gundan)
 	if gundan.kind == "Shubi" or (gundan.kind == "Jonin" and gundan.jotai == "Saikimachi") then
 		gundan.jotai = "Taijo"
 		gundan.butai = nil
+		gundan.zoen = {}
 		gundan.saihensaki = nil
 		gundan.reason = nil
 		gundan.chudan = nil
@@ -970,6 +1009,30 @@ local function toTotsugeki(state: State?, gundan: Gundan, now: number?)
 	end
 end
 
+-- 合流する前の増援の兵の合計（増援の部隊の兵数の和。#181 の PM判断 2026-10-23 00:38）
+local function zoenHeisuOf(gundan: Gundan): number
+	local total = 0
+	for butaiId in gundan.zoen do
+		total += gundan.heisu[butaiId] or 0
+	end
+	return total
+end
+
+-- 率いる部隊の無い生存将を、予備兵か合流中の増援があれば増援（Zoen）、どちらも無ければ突撃（toTotsugeki）にする（#181 の
+-- PM判断 2026-10-23 00:38。補充へ帰らない）。再編先と理由を外す（行き先は呼ぶ側が決める）
+local function toTanki(state: State?, gundan: Gundan, now: number?)
+	if gundan.yobihei <= 0 and zoenHeisuOf(gundan) <= 0 then
+		toTotsugeki(state, gundan, now)
+		return
+	end
+	gundan.jotai = "Zoen"
+	gundan.saihensaki = nil
+	gundan.saihenAt = nil
+	gundan.reason = nil
+	gundan.chudan = nil
+	gundan.kikenAt = nil
+end
+
 -- 再編を終える。率いる部隊があれば健在（再編先を外す）、無ければ突撃（率いる兵も予備兵も無い。経路なしの待ちの記録は呼ぶ側が閉じる）
 local function finishSaihen(gundan: Gundan)
 	gundan.saihenAt = nil
@@ -981,20 +1044,22 @@ local function finishSaihen(gundan: Gundan)
 	end
 end
 
--- 部隊を率いていない上忍の軍団の、突撃を今の予備兵に合わせる（#181 の PM判断 2026-10-22 18:42）。帰還・帰還不能・再編中断の上忍
--- （部隊を率いていない）の予備兵が尽きていれば突撃にし、突撃の上忍に予備兵が戻っていれば（伏兵の返却）帰還に戻す（再編先は
--- 呼ぶ側が選び直す）。再編（予備兵から部隊を立て直している間）は、再編を進めるときと部隊を外すときに決める（finishSaihen）
+-- 部隊を率いていない上忍の軍団の、増援と突撃を今の予備兵と合流中の増援に合わせる（#181 の PM判断 2026-10-22 18:42・
+-- 2026-10-23 00:38）。増援の上忍の予備兵も合流中の増援も尽きたら突撃にし、突撃の上忍に予備兵が戻ったら（伏兵の返却）増援に戻す
+-- （前は帰還に戻した）。旧仕様の帰還・帰還不能・再編中断（今は入らない）の上忍の予備兵が尽きていれば突撃にする。
+-- 再編（予備兵から部隊を立て直している間）は、再編を進めるときと部隊を外すときに決める（finishSaihen）
 local function syncTotsugeki(state: State, gundan: Gundan)
 	if gundan.kind ~= "Jonin" or gundan.butai ~= nil then
 		return
 	end
 	local jotai = gundan.jotai
-	if gundan.yobihei <= 0 and (jotai == "Kikan" or jotai == "KikanFuno" or jotai == "SaihenChudan") then
+	if jotai == "Zoen" or jotai == "Totsugeki" then
+		local nokoru = gundan.yobihei > 0 or zoenHeisuOf(gundan) > 0
+		if nokoru ~= (jotai == "Zoen") then
+			toTanki(state, gundan)
+		end
+	elseif gundan.yobihei <= 0 and (jotai == "Kikan" or jotai == "KikanFuno" or jotai == "SaihenChudan") then
 		toTotsugeki(state, gundan)
-	elseif gundan.yobihei > 0 and jotai == "Totsugeki" then
-		gundan.jotai = "Kikan"
-		gundan.saihensaki = nil
-		gundan.saihenAt = nil
 	end
 end
 
@@ -1067,6 +1132,8 @@ function Gundan.sonmo(state: State, butaiId: string, amount: number, reason: Son
 	end
 	gundan.heisu[butaiId] = current - loss
 	addSonmo(gundan, loss, reason or "Sento")
+	-- 合流する前の増援が倒れて、予備兵も合流中の増援も尽きたら、増援の上忍は突撃に移る
+	syncTotsugeki(state, gundan)
 	settle(gundan)
 	return loss
 end
@@ -1107,11 +1174,11 @@ function Gundan.douki(state: State, butaiId: string, heisu: number, reason: Sonm
 end
 
 -- 部隊を帳簿から外し、残りの兵数を返す。残りは、敗走（Haiso）なら損耗、返却（Henkyaku）なら同じ軍団の予備兵に戻す。
--- 健在の上忍が率いる部隊を外したら、上忍は予備兵があれば帰還に移り（部隊喪失。再編先は呼ぶ側が setSaihensaki で決める）、
--- 無ければ突撃に移る（#181 の PM判断 2026-10-22 18:42。補充を待たずに戦い続ける）。
+-- 健在の上忍が率いる部隊を外したら、上忍は補充へ帰らずに、予備兵か合流中の増援があれば増援に、どちらも無ければ突撃に移る
+-- （#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」。前は予備兵があれば帰還に移した）。
+-- 合流する前の増援の部隊を外したら、増援の印も外す（敗走なら残りは損耗。増援の上忍の予備兵も合流中の増援も尽きたら突撃）。
 -- 再編中に率いる部隊を外したら、予備兵があれば再編を続け（次に移すときに部隊を作り直す）、無ければ突撃に移る。
--- 再編中断の間に率いる部隊を外したら、予備兵があれば上忍だけで再編中断を続け、無ければ突撃に移る。
--- 突撃の上忍の軍団に返却で予備兵が戻れば、帰還に戻る。帳簿に無い部隊なら 0
+-- 突撃の上忍の軍団に返却で予備兵が戻れば、増援に戻る。帳簿に無い部隊なら 0
 function Gundan.removeButai(state: State, butaiId: string, mode: RemoveMode): number
 	local gundan = Gundan.ofButai(state, butaiId)
 	if not gundan then
@@ -1119,6 +1186,7 @@ function Gundan.removeButai(state: State, butaiId: string, mode: RemoveMode): nu
 	end
 	local rest = gundan.heisu[butaiId]
 	gundan.heisu[butaiId] = nil
+	gundan.zoen[butaiId] = nil
 	state.butaiOf[butaiId] = nil
 	if rest > 0 then
 		if mode == "Henkyaku" then
@@ -1132,9 +1200,7 @@ function Gundan.removeButai(state: State, butaiId: string, mode: RemoveMode): nu
 	if gundan.butai == butaiId then
 		gundan.butai = nil
 		if gundan.jotai == "Kenzai" then
-			gundan.jotai = "Kikan"
-			gundan.saihensaki = nil
-			gundan.saihenAt = nil
+			toTanki(state, gundan)
 		elseif gundan.jotai == "Saihen" and gundan.yobihei <= 0 then
 			toTotsugeki(state, gundan)
 		end
@@ -1146,8 +1212,8 @@ end
 
 -- 拠点 kyotenId が軍 gun から陥落したときの帳簿。haisoButai は範囲の中にいた軍 gun の部隊（潜んでいる伏兵部隊は入れない）で、
 -- 残りを敗走の損耗にする。その拠点を守る軍 gun の守備の軍団（守備か首領の軍団）は予備兵を陥落の損耗にする
--- （範囲の外に出ていた部隊は残る）。その拠点へ帰還・再編していた（再編中断で向かっていた）軍 gun の上忍の軍団は、
--- 再編先を外して再編中断（Soshitsu。拠点喪失）にする（範囲の外にいて残った率いる部隊は、率いたまま選び直す）。
+-- （範囲の外に出ていた部隊は残る）。その拠点で再編していた軍 gun の上忍の軍団は、再編を打ち切る（chudan。Soshitsu。拠点喪失。
+-- 範囲の外にいて残った率いる部隊があれば健在、無ければ増援か突撃）。
 -- まとめて減った量を、時刻 now（省いてよい）と一緒に記録に残す。減った残兵力の合計を返す
 function Gundan.kanraku(state: State, kyotenId: string, gun: Gun.Gun, haisoButai: { string }, now: number?): number
 	local haiso = 0
@@ -1178,8 +1244,8 @@ function Gundan.kanraku(state: State, kyotenId: string, gun: Gun.Gun, haisoButai
 end
 
 -- 上忍の軍団の上忍が撃破された。残兵力があれば再起待ち（撃破された時刻 now から数える）、0 なら退場にして、状態と、
--- 実際の撃破として数えたか（撃破数と士気に数えてよいか）を返す。率いていた部隊は、上忍なしで同じ軍団に残る
--- （現役の兵を予備兵へ移さない）。予備兵が 0 なら理由を NoYobihei にする（残兵力があるので退場にしない）。
+-- 実際の撃破として数えたか（撃破数と士気に数えてよいか）を返す。率いていた部隊と、合流する前の増援の部隊（増援の印を外す）は、
+-- 上忍なしで同じ軍団に残る（現役の兵を予備兵へ移さない）。予備兵が 0 なら理由を NoYobihei にする（残兵力があるので退場にしない）。
 -- もう再起待ちか退場なら何もせず、数えない（撃破を二重に数えない）。首領と守備の軍団は変えない（首領の撃破は勝敗で決着し、
 -- 首領は再起しない。数えるかは呼ぶ側の決まりのまま）。軍団が無ければ nil
 function Gundan.gekiha(state: State, gundanId: string, now: number): (Jotai?, boolean)
@@ -1198,6 +1264,7 @@ function Gundan.gekiha(state: State, gundanId: string, now: number): (Jotai?, bo
 		closeKeiro(keiro, gundan, "Gekiha", now)
 	end
 	gundan.butai = nil
+	gundan.zoen = {}
 	gundan.saihensaki = nil
 	gundan.saihenAt = nil
 	gundan.reason = nil
@@ -1219,11 +1286,11 @@ end
 -- 帰還・帰還不能・再編・再編中断の上忍の軍団の再編先を決め、状態を返す。kyotenId が nil なら帰還不能にし、理由 reason
 -- （省くと NoCandidate）を持たせる。今と同じ再編先なら変えない（再編を始め直さない）。別の再編先なら帰還に移る。
 -- 再編中断の軍団は再編中断のまま、選び直した再編先へ向かうか（kyotenId）、理由を持って待つ（nil）。
--- 率いる部隊のある再編の軍団の再編先は変えない（先に chudan で再編中断にしてから選び直す。帰還と帰還不能は、
--- 部隊を失った上忍だけの状態）。選んだ再編先は、時刻 now（省いてよい）と一緒に記録に残す。
+-- 再編の軍団の再編先は変えない（先に chudan で打ち切る）。今の帳簿は帰還・帰還不能・再編中断に入らないので、この関数が状態を
+-- 変えるのは旧仕様の状態だけ（#181 の PM判断 2026-10-23 00:38）。選んだ再編先は、時刻 now（省いてよい）と一緒に記録に残す。
 -- 向かえる先が無く待つ（kyotenId が nil）ときは経路なしの待ちの記録を始め（続いていればそのまま）、待ちの後に再編先を選んだら
 -- その時刻を記録に残す（keiro）。
--- 健在・突撃・再起待ち・退場の軍団と、上忍の軍団でなければ変えない。軍団が無ければ nil
+-- 健在・増援・突撃・再起待ち・退場の軍団と、上忍の軍団でなければ変えない。軍団が無ければ nil
 function Gundan.setSaihensaki(state: State, gundanId: string, kyotenId: string?, reason: Reason?, now: number?): Jotai?
 	local gundan = state.gundan[gundanId]
 	if not gundan then
@@ -1233,7 +1300,9 @@ function Gundan.setSaihensaki(state: State, gundanId: string, kyotenId: string?,
 	if gundan.kind ~= "Jonin" or (jotai ~= "KikanFuno" and not isSaihenchu(jotai)) then
 		return jotai
 	end
-	if gundan.butai ~= nil and jotai == "Saihen" and kyotenId ~= gundan.saihensaki then
+	-- 再編（再起の後の再起先での再編）の再編先は替えない（先に chudan で打ち切る。#181 の PM判断 2026-10-23 00:38 で補充の帰還を
+	-- やめたので、部隊を失った上忍だけの再編でも帰還・帰還不能に移さない）
+	if jotai == "Saihen" and kyotenId ~= gundan.saihensaki then
 		return jotai
 	end
 	if kyotenId == nil then
@@ -1262,11 +1331,12 @@ function Gundan.setSaihensaki(state: State, gundanId: string, kyotenId: string?,
 	return gundan.jotai
 end
 
--- 再編中（再編先へ向かう帰還・再編と、再編中断で選び直した再編先へ向かう間）の上忍の軍団の再編先を諦めて、
--- 再編中断にし、理由 reason（Soshitsu・Koritsu・Kiken・NoRoute）を持たせて状態を返す。再編先を外し（呼ぶ側が選び直して
--- setSaihensaki で渡す）、率いる部隊と予備兵はそのまま（兵を動かさない。予備兵を増やさない）。再編中断になった回数と、
--- 諦めた再編先の理由と時刻 now（省いてよい）を記録に残す（中断の間に選び直した先を諦めたときは、回数に数えない）。
--- 再編先の無い軍団と、健在・帰還不能・突撃・再起待ち・退場の軍団、上忍の軍団でなければ変えない。軍団が無ければ nil
+-- 再編中（再起した上忍の再起先での再編。旧仕様の帰還・再編中断も）の上忍の軍団の再編を打ち切り、理由 reason（Soshitsu・
+-- Koritsu・Kiken・NoRoute）で状態を返す（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」。前は再編中断に
+-- して、ほかの再編先を選び直させた）。再編先を外し、率いる部隊があれば健在（再編の途中の兵数のまま。定員に足りない分は増援が来る）、
+-- 無ければ増援（予備兵がある）か突撃に移す。兵は動かさない（予備兵を増やさない）。打ち切った回数（再編中断の回数の記録）と、
+-- 打ち切った再編先の理由と時刻 now（省いてよい）を記録に残す（旧仕様の再編中断の間に選び直した先を諦めたときは、回数に数えない）。
+-- 再編先の無い軍団と、健在・増援・帰還不能・突撃・再起待ち・退場の軍団、上忍の軍団でなければ変えない。軍団が無ければ nil
 function Gundan.chudan(state: State, gundanId: string, reason: Reason, now: number?): Jotai?
 	local gundan = state.gundan[gundanId]
 	if not gundan then
@@ -1284,22 +1354,26 @@ function Gundan.chudan(state: State, gundanId: string, reason: Reason, now: numb
 		record.chudan = reason
 		record.chudanAt = now
 	end
-	-- 経路なしの待ちの後に選んだ先を諦めた（もう一度選んだら往復に数える）
+	-- 経路なしの待ちの後に選んだ先を諦めた（旧仕様。もう一度選んだら往復に数える）
 	local keiro = keiroOf(state, gundan.id)
 	if keiro then
 		keiro.akirame[saki] = true
 	end
-	gundan.jotai = "SaihenChudan"
-	gundan.chudan = reason
 	gundan.saihensaki = nil
 	gundan.saihenAt = nil
 	gundan.reason = nil
+	gundan.chudan = nil
 	gundan.kikenAt = nil
+	if gundan.butai ~= nil then
+		gundan.jotai = "Kenzai"
+	else
+		toTanki(state, gundan, now)
+	end
 	return gundan.jotai
 end
 
 -- 再編中の軍団の再編先を見直す。jokyo は再編先の様子。再編先を失った（Soshitsu）か孤立した（Koritsu）らすぐ、
--- 危険（Kiken）が ChudanKikenTime 秒続いたら（途切れたら数え直す）、再編中断（chudan）にして理由を返す。続けてよければ nil。
+-- 危険（Kiken）が ChudanKikenTime 秒続いたら（途切れたら数え直す）、再編を打ち切って（chudan）理由を返す。続けてよければ nil。
 -- 再編中でないか再編先が無ければ何もしない
 function Gundan.mitooshi(state: State, gundanId: string, jokyo: SakiJokyo, now: number, params: Params?): Reason?
 	local p = paramsOf(params)
@@ -1453,6 +1527,91 @@ function Gundan.saihenStep(state: State, gundanId: string, now: number, susumeru
 		end
 	end
 	return move
+end
+
+-- 合流する前の増援の兵の合計（増援の部隊の兵数の和。#181 の PM判断 2026-10-23 00:38）。同じ軍団の現在兵の内数
+function Gundan.zoenHeisuOf(gundan: Gundan): number
+	return zoenHeisuOf(gundan)
+end
+
+-- 合流する前の増援の部隊 ID の一覧（名前の順）
+function Gundan.zoenListOf(gundan: Gundan): { string }
+	local list: { string } = {}
+	for butaiId in gundan.zoen do
+		table.insert(list, butaiId)
+	end
+	table.sort(list)
+	return list
+end
+
+-- 部隊が合流する前の増援の部隊か
+function Gundan.isZoen(state: State, butaiId: string): boolean
+	local gundan = Gundan.ofButai(state, butaiId)
+	return gundan ~= nil and gundan.zoen[butaiId] == true
+end
+
+-- 増援を出す（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）。健在か増援の上忍の軍団の予備兵から
+-- want まで（足りなければある分だけ）出して、新しい増援の部隊 butaiId として現在兵へ移し（増援の印を付ける）、出した兵数を返す。
+-- 残兵力は変わらない。何人・いつ出すかは呼ぶ側（Zoen.plan。定員の空き・合流中の増援・孤立を見る）が決める。
+-- 軍団が無い・上忍の軍団でない・健在か増援でない・部隊 ID がもう帳簿にある・予備兵が 0 なら、部隊を入れずに 0
+function Gundan.zoen(state: State, gundanId: string, butaiId: string, want: number): number
+	local gundan = state.gundan[gundanId]
+	if
+		not gundan
+		or gundan.kind ~= "Jonin"
+		or (gundan.jotai ~= "Kenzai" and gundan.jotai ~= "Zoen")
+		or state.butaiOf[butaiId]
+	then
+		return 0
+	end
+	local moved = math.min(count(want), gundan.yobihei)
+	if moved <= 0 then
+		return 0
+	end
+	gundan.yobihei -= moved
+	gundan.heisu[butaiId] = moved
+	gundan.zoen[butaiId] = true
+	state.butaiOf[butaiId] = gundan.id
+	return moved
+end
+
+-- 増援の合流（#181 の PM判断 2026-10-23 00:38）。増援の部隊 butaiId の兵を、同じ軍団の将の率いる部隊へ移して、増援の部隊を帳簿から
+-- 外し、移した兵を返す。残兵力は変わらない（増援は出した時から現在兵の内数で、合流で数え直さない）。率いる部隊が無ければ（増援・
+-- 突撃の上忍）、その兵で率いる部隊を新しく帳簿に入れて（再編の部隊と同じ ID の決め方）率いさせ、健在に戻す（呼ぶ側が将の位置に
+-- 部隊を作る）。増援の部隊でない・兵数が 0（倒れ切った増援は、呼ぶ側が敗走で外す）・上忍の軍団が健在か増援か突撃でない
+-- （撃破された上忍の増援は、上忍なしの部隊として残る）なら nil
+function Gundan.gouryu(state: State, butaiId: string): GouryuMove?
+	local gundan = Gundan.ofButai(state, butaiId)
+	if not gundan or not gundan.zoen[butaiId] then
+		return nil
+	end
+	local jotai = gundan.jotai
+	if jotai ~= "Kenzai" and jotai ~= "Zoen" and jotai ~= "Totsugeki" then
+		return nil
+	end
+	local amount = gundan.heisu[butaiId] or 0
+	if amount <= 0 then
+		return nil
+	end
+	gundan.heisu[butaiId] = nil
+	gundan.zoen[butaiId] = nil
+	state.butaiOf[butaiId] = nil
+	local led = gundan.butai
+	if led and gundan.heisu[led] ~= nil then
+		gundan.heisu[led] += amount
+		return { butai = led, zoen = butaiId, amount = amount, created = false }
+	end
+	local id = newButaiId(state, gundan)
+	gundan.heisu[id] = amount
+	state.butaiOf[id] = gundan.id
+	gundan.butai = id
+	gundan.jotai = "Kenzai"
+	gundan.saihensaki = nil
+	gundan.saihenAt = nil
+	gundan.reason = nil
+	gundan.chudan = nil
+	gundan.kikenAt = nil
+	return { butai = id, zoen = butaiId, amount = amount, created = true }
 end
 
 -- 再起待ちの軍団が今再起できるか（撃破されてから SaikiDelay 秒たち、予備兵がある）
@@ -1914,8 +2073,10 @@ end
 
 -- 帳簿の検査。数が 0 以上の整数か、どの部隊も1つの軍団にだけ属するか、残兵力が開始時の残兵力から損耗の合計を
 -- 引いた数か、退場した軍団に兵が残っていないか、種類に合った状態か、率いる部隊が軍団の部隊にあるか、状態と率いる部隊が
--- 合うか（健在の上忍の軍団は部隊を率い、帰還・帰還不能・突撃・再起待ち・退場の軍団は率いない。クライアントは複製した率いる部隊
--- GundanButai と状態をこの決まりで照らす）、予備兵と突撃が合うか（突撃は予備兵が無く、帰還・帰還不能は予備兵がある）を確かめる。
+-- 合うか（健在の上忍の軍団は部隊を率い、増援・帰還・帰還不能・突撃・再起待ち・退場の軍団は率いない。クライアントは複製した率いる部隊
+-- GundanButai と状態をこの決まりで照らす）、予備兵と増援・突撃が合うか（突撃は予備兵も合流中の増援も無く、増援は予備兵か合流中の
+-- 増援がある。帰還・帰還不能は予備兵がある）、合流する前の増援の部隊が軍団の部隊にあり、率いる部隊でなく、健在か増援の軍団に
+-- だけあるかを確かめる。
 -- actual（戦場の部隊 ID から引く兵数）を渡すと、帳簿の部隊と戦場の部隊の食い違いも確かめる。問題の文の一覧を返す（並べ替え済み）
 function Gundan.kensa(state: State, actual: { [string]: number }?): { string }
 	local problems: { string } = {}
@@ -1985,16 +2146,42 @@ function Gundan.kensa(state: State, actual: { [string]: number }?): { string }
 				problems,
 				`軍団 {id} は突撃なのに部隊 {led} を率いている（突撃は率いる兵が尽きた上忍だけ）`
 			)
+		elseif led and gundan.jotai == "Zoen" then
+			table.insert(
+				problems,
+				`軍団 {id} は増援なのに部隊 {led} を率いている（増援は率いる部隊を失った上忍だけ）`
+			)
 		elseif not led and gundan.kind == "Jonin" and gundan.jotai == "Kenzai" then
 			table.insert(
 				problems,
-				`上忍の軍団 {id} は健在なのに部隊を率いていない（率いる部隊を失ったら帰還）`
+				`上忍の軍団 {id} は健在なのに部隊を率いていない（率いる部隊を失ったら増援か突撃）`
 			)
 		end
-		if gundan.jotai == "Totsugeki" and gundan.yobihei > 0 then
+		local zoenHeisu = zoenHeisuOf(gundan)
+		for butaiId in gundan.zoen do
+			if gundan.heisu[butaiId] == nil then
+				table.insert(problems, `軍団 {id} の増援の部隊 {butaiId} が軍団の部隊に無い`)
+			end
+			if butaiId == led then
+				table.insert(problems, `軍団 {id} の率いる部隊 {butaiId} に増援の印がある`)
+			end
+		end
+		local jotai = gundan.jotai
+		if zoenHeisu > 0 and jotai ~= "Kenzai" and jotai ~= "Zoen" and jotai ~= "Totsugeki" then
 			table.insert(
 				problems,
-				`軍団 {id} は突撃なのに予備兵が {gundan.yobihei} ある（予備兵があれば帰還）`
+				`軍団 {id} は {jotai} なのに合流する前の増援がある（増援は健在か増援の上忍の軍団だけ）`
+			)
+		end
+		if gundan.jotai == "Totsugeki" and (gundan.yobihei > 0 or zoenHeisu > 0) then
+			table.insert(
+				problems,
+				`軍団 {id} は突撃なのに予備兵が {gundan.yobihei}・合流中の増援が {zoenHeisu} ある（どちらかがあれば増援）`
+			)
+		elseif gundan.jotai == "Zoen" and gundan.yobihei <= 0 and zoenHeisu <= 0 then
+			table.insert(
+				problems,
+				`軍団 {id} は増援なのに予備兵も合流中の増援も無い（どちらも無ければ突撃）`
 			)
 		elseif
 			not led
@@ -2056,6 +2243,9 @@ function Gundan.describe(gundan: Gundan): { [string]: any }
 		zanheiryoku = Gundan.zanheiryokuOf(gundan),
 		butai = table.clone(gundan.heisu),
 		hikiiru = gundan.butai,
+		-- 合流する前の増援の部隊（名前の順）と、その兵の合計（現在兵の内数）
+		zoen = Gundan.zoenListOf(gundan),
+		zoenHeisu = zoenHeisuOf(gundan),
 		saihensaki = gundan.saihensaki,
 		reason = gundan.reason,
 		chudan = gundan.chudan,

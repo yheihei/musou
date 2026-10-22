@@ -1,0 +1,173 @@
+--!strict
+-- 増援（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）の判断。Roblox の API は使わない。
+-- 部隊を率いる上忍（部隊を失って生きている上忍も）の軍団の予備兵から、将の後方寄りの道の上に増援の部隊を出し、将まで道に沿って
+-- 走らせて合流させる。敵味方共通・全ステージ。生存する通常将は兵を失っただけでは補充へ帰らず、進軍・交戦を続ける。
+-- 値は Config.luau の Zoen 節、帳簿（予備兵から増援の部隊へ移す・合流で将の部隊へ移す）は Gundan.luau の zoen・gouryu、
+-- 将から本陣へ戻る道筋と孤立は Hoshin.luau の zoenMichi、戦場は ZoenService。
+--
+-- - 便（plan）: 率いる兵と合流中の増援の兵の和が定員（Gundan の saihenMax。開始時の部隊の兵数）より少なく、予備兵があれば手配する。
+--   1便は Heisu まで（定員の空き・予備兵を超えない。合流中の増援を差し引くので、同じ空きに便を重ねない）。足りなくなってから
+--   Interval 秒、前の便から Interval 秒で次の便。率いる兵と合流中の増援がどちらも 0 なら、0 になってから FirstDelay 秒で
+--   最初の便（将を補充待ちで止めない）。満ちた・予備兵が尽きた・孤立したら手配を外す（再接続したら、また足りなくなったときと
+--   同じに手配し直す）。出せなかった便（出す位置が無い・戦場に足せない）は、予備兵を減らさずに、次の機会に出し直す（呼ぶ側が
+--   次の便の時刻を進めない）。兵の無償の追加・体力の回復はしない
+-- - 出す位置（shutsugenOf）: 将から本陣へ戻る道筋（zoenMichi の点の並び。最初が将の位置）に沿って Kyori 進んだ点。道筋が Kyori より
+--   短ければ道筋の終わり。将からまっすぐ MinKyori より近ければ出さない（足元に湧かせない）。増援は、その点から道筋を逆にたどって
+--   将へ走る（道筋は相手の拠点と通れないつながりを通らないので、壁・岩・相手の拠点を越えない）
+-- - 追いかけ（oikake）: 将が動いたら、将の通った跡を AshiatoKyori ごとに経由点として足し、跡の上を走らせる（将が歩いた道は通れる道）
+-- - 合流（isGouryu）: 増援の部隊が将（率いる部隊があれば部隊）の位置から GouryuKyori の内に入ったら合流する。合流する前の増援の兵は
+--   将の部隊の兵数に入れない（先取りしない）
+
+local Config = require("./Config")
+
+export type Params = Config.ZoenSection
+
+export type Point = { x: number, z: number }
+
+-- 便の判断に渡す軍団の様子
+export type PlanInput = {
+	-- 今の時刻（秒）
+	now: number,
+	-- 前に決めた次の便の時刻。手配していなければ nil
+	nextAt: number?,
+	-- 将の率いる兵数（率いる部隊が無ければ 0）
+	ledHeisu: number,
+	-- 合流中の増援の兵の合計
+	transit: number,
+	-- 定員（再編の上限。開始時の部隊の兵数）
+	max: number,
+	yobihei: number,
+	-- 孤立しているか（本陣へ戻る道筋が無い。zoenMichi が nil）
+	koritsu: boolean,
+}
+
+-- 便の判断の理由。Bin は今出す、Machi は次の便の時刻を待つ、Mantan は定員まで足りている、NoYobihei は予備兵が無い、
+-- Koritsu は孤立している
+export type PlanRiyu = "Bin" | "Machi" | "Mantan" | "NoYobihei" | "Koritsu"
+
+-- 便の判断。amount は今出す兵数（Bin のときだけ 1 以上）、nextAt は次の便の時刻（手配を外したら nil）
+export type Plan = { amount: number, nextAt: number?, riyu: PlanRiyu }
+
+-- 増援を出す位置と、そこから将へ走る道筋（経由点と目的地。目的地は将の位置）
+export type Shutsugen = { position: Point, keiyuten: { Point }, mokutekichi: Point }
+
+-- 将を追いかける道筋。ashiato は最後に跡として残した将の位置
+export type Oikake = { keiyuten: { Point }, mokutekichi: Point, ashiato: Point }
+
+local Zoen = {}
+
+Zoen.planRiyuList = { "Bin", "Machi", "Mantan", "NoYobihei", "Koritsu" } :: { PlanRiyu }
+
+local function paramsOf(params: Params?): Params
+	return params or Config.Zoen
+end
+
+-- 0 以上の整数にする
+local function count(value: number): number
+	return math.max(math.floor(value), 0)
+end
+
+local function distance(a: Point, b: Point): number
+	local dx, dz = b.x - a.x, b.z - a.z
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+-- 便の判断（決まりは冒頭のコメント）。今出す兵数は Heisu（1 未満は 1）・定員の空き・予備兵の小さいほう
+function Zoen.plan(input: PlanInput, params: Params?): Plan
+	local p = paramsOf(params)
+	local led, transit = count(input.ledHeisu), count(input.transit)
+	local aki = count(input.max) - led - transit
+	if aki <= 0 then
+		return { amount = 0, nextAt = nil, riyu = "Mantan" }
+	end
+	local yobihei = count(input.yobihei)
+	if yobihei <= 0 then
+		return { amount = 0, nextAt = nil, riyu = "NoYobihei" }
+	end
+	if input.koritsu then
+		return { amount = 0, nextAt = nil, riyu = "Koritsu" }
+	end
+	local nextAt = input.nextAt or (input.now + p.Interval)
+	if led <= 0 and transit <= 0 then
+		-- 率いる兵も合流中の増援も無い将には、0 になってから FirstDelay 秒で最初の便を出す（待ち続けている便も早める）
+		nextAt = math.min(nextAt, input.now + p.FirstDelay)
+	end
+	if input.now < nextAt then
+		return { amount = 0, nextAt = nextAt, riyu = "Machi" }
+	end
+	local amount = math.min(math.max(count(p.Heisu), 1), aki, yobihei)
+	return { amount = amount, nextAt = nextAt, riyu = "Bin" }
+end
+
+-- 便を出した後の、次の便の時刻
+function Zoen.tsugiOf(now: number, params: Params?): number
+	return now + paramsOf(params).Interval
+end
+
+-- 増援を出す位置（決まりは冒頭のコメント）。points は将から本陣へ戻る道筋の点の並び（最初が将の位置）。
+-- 道筋が無いか、出す位置が将からまっすぐ MinKyori より近ければ nil
+function Zoen.shutsugenOf(points: { Point }, params: Params?): Shutsugen?
+	local p = paramsOf(params)
+	if #points < 2 then
+		return nil
+	end
+	local start = points[1]
+	local remaining = math.max(p.Kyori, 0)
+	-- 出す位置と、その位置の手前（将の側）の最後の点の番号。道筋が短ければ終わりの点
+	local position = points[#points]
+	local last = #points - 1
+	for index = 1, #points - 1 do
+		local a, b = points[index], points[index + 1]
+		local length = distance(a, b)
+		if length >= remaining then
+			local t = if length > 0 then remaining / length else 0
+			position = { x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t }
+			last = index
+			break
+		end
+		remaining -= length
+	end
+	if distance(start, position) < p.MinKyori then
+		return nil
+	end
+	-- 出す位置から将へ、通った点を逆にたどる（最初の点は将の位置なので目的地にする）
+	local keiyuten: { Point } = {}
+	for index = last, 2, -1 do
+		local point = points[index]
+		table.insert(keiyuten, { x = point.x, z = point.z })
+	end
+	return {
+		position = { x = position.x, z = position.z },
+		keiyuten = keiyuten,
+		mokutekichi = { x = start.x, z = start.z },
+	}
+end
+
+-- 将を追いかける道筋を、将の今の位置 target に合わせる（決まりは冒頭のコメント）。keiyuten と mokutekichi は増援の部隊の今の道筋
+-- （着いて止まっていれば mokutekichi は nil）、ashiato は最後に跡として残した将の位置。将が ashiato から AshiatoKyori 以上動いていれば、
+-- 今の目的地（前の跡）を経由点の後ろに足し、目的地と跡を target にした道筋を返す。動いていなければ nil（変えない）
+function Zoen.oikake(keiyuten: { Point }, mokutekichi: Point?, ashiato: Point, target: Point, params: Params?): Oikake?
+	local p = paramsOf(params)
+	if distance(ashiato, target) < p.AshiatoKyori then
+		return nil
+	end
+	local route: { Point } = {}
+	for _, point in keiyuten do
+		table.insert(route, { x = point.x, z = point.z })
+	end
+	if mokutekichi then
+		table.insert(route, { x = mokutekichi.x, z = mokutekichi.z })
+	end
+	return {
+		keiyuten = route,
+		mokutekichi = { x = target.x, z = target.z },
+		ashiato = { x = target.x, z = target.z },
+	}
+end
+
+-- 増援の部隊の位置 position が、将（率いる部隊があれば部隊）の位置 target に合流したとみなす距離（GouryuKyori）の内か
+function Zoen.isGouryu(position: Point, target: Point, params: Params?): boolean
+	return distance(position, target) <= paramsOf(params).GouryuKyori
+end
+
+return Zoen

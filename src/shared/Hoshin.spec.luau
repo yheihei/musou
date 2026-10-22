@@ -2775,3 +2775,153 @@ test("単騎の判断は、首領と挑発で差し替えられた上忍には�
 	lured.override = true
 	expect(Hoshin.decideTanki(lured, "Toppa", nil, kyotenList, tsunagariList, {}, PARAMS).kind).toBe("Stay")
 end)
+
+-- 増援（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）
+
+test(
+	"増援で進軍を続ける上忍（mode Zoen）は、配置の部隊の方針と担当の拠点のまま判断し、補充へ帰らない（方針が無ければ攻略）",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		local jonin = joninIn(kyotenList, "Tekigun", "Fumoto")
+		-- 防衛の上忍（峠のふもとを守る敵将2）は、相手が近くにいなければ担当の峠のふもとにとどまって守る
+		local boei = Hoshin.decideTanki(
+			jonin,
+			"Zoen",
+			nil,
+			kyotenList,
+			tsunagariList,
+			{},
+			PARAMS,
+			{ hoshin = "Boei", tanto = "Fumoto" }
+		)
+		expect(boei.kind).toBe("Kyoten")
+		expect(boei.kyoten).toBe("Fumoto")
+		expect(boei.riyu).toBe("Shubi")
+		-- 担当の拠点に近づいた相手の部隊は迎え撃つ
+		local teki = { { id = "Mikata1", gun = "Mikatagun" :: any, position = { x = 0, z = -150 } } }
+		local geigeki = Hoshin.decideTanki(
+			jonin,
+			"Zoen",
+			nil,
+			kyotenList,
+			tsunagariList,
+			teki,
+			PARAMS,
+			{ hoshin = "Boei", tanto = "Fumoto" }
+		)
+		expect(geigeki.kind).toBe("Butai")
+		expect(geigeki.butai).toBe("Mikata1")
+		-- 攻略の上忍と、方針が分からない上忍は、突撃と同じく一番近い相手の拠点を攻める
+		local koryaku = Hoshin.decideTanki(
+			jonin,
+			"Zoen",
+			nil,
+			kyotenList,
+			tsunagariList,
+			{},
+			PARAMS,
+			{ hoshin = "Koryaku", tanto = "Fumoto" }
+		)
+		local nashi = Hoshin.decideTanki(jonin, "Zoen", nil, kyotenList, tsunagariList, {}, PARAMS)
+		local totsugeki = Hoshin.decideTanki(jonin, "Totsugeki", nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(koryaku.kyoten).toBe("Kawabe")
+		expect(koryaku.riyu).toBe("Koryaku")
+		expect(nashi).toEqual(koryaku)
+		expect(totsugeki).toEqual(koryaku)
+	end
+)
+
+test(
+	"増援の道筋: 拠点の中にいる将からは、その拠点の中心を通らずに、つながりの経由点と拠点の中心をたどって本陣へ戻る",
+	function()
+		local kyotenList, tsunagariList = shiken()
+		-- 西の中心の味方軍の部隊。西から味方本陣へのつながりの経由点（-150, 220）を通る
+		local center = butaiIn(kyotenList, "Koryaku", "Mikatagun", "Nishi")
+		local michi = Hoshin.zoenMichi(center, kyotenList, tsunagariList, 54) :: Hoshin.ZoenMichi
+		expect(michi.kyoten).toBe("MikataHonjin")
+		expect(michi.points).toEqual({ { x = -220, z = 60 }, { x = -150, z = 220 }, { x = 0, z = 280 } })
+		-- 西の中の端にいれば、西の中心へ戻らずに経由点へまっすぐ向かう
+		local edge = butaiIn(kyotenList, "Koryaku", "Mikatagun", "Nishi")
+		edge.position = { x = -200, z = 90 }
+		local fromEdge = Hoshin.zoenMichi(edge, kyotenList, tsunagariList, 54) :: Hoshin.ZoenMichi
+		expect(fromEdge.points).toEqual({ { x = -200, z = 90 }, { x = -150, z = 220 }, { x = 0, z = 280 } })
+		-- 攻めている相手の拠点（中央）の中からも出られる。中央の中心を通らずに味方本陣へ
+		local seme = butaiIn(kyotenList, "Koryaku", "Mikatagun", "Chuo")
+		seme.position = { x = 10, z = 30 }
+		local fromSeme = Hoshin.zoenMichi(seme, kyotenList, tsunagariList, 54) :: Hoshin.ZoenMichi
+		expect(fromSeme.kyoten).toBe("MikataHonjin")
+		expect(fromSeme.points).toEqual({ { x = 10, z = 30 }, { x = 0, z = 280 } })
+	end
+)
+
+test(
+	"増援の道筋: 道の途中の将からは、今いる道に沿って後ろの自分の軍の拠点へ戻ってから本陣へ。相手の拠点は通り抜けない",
+	function()
+		local kyotenList, tsunagariList = shiken()
+		-- 西から中央（敵軍）へ攻め上がる途中の味方軍の部隊。中央の拠点を通って味方本陣へは戻らない
+		local walker = butaiIn(kyotenList, "Koryaku", "Mikatagun", "Nishi")
+		walker.position = { x = -80, z = 22 }
+		walker.atKyoten = false
+		walker.mokutekiKyoten = "Chuo"
+		local michi = Hoshin.zoenMichi(walker, kyotenList, tsunagariList, 54) :: Hoshin.ZoenMichi
+		expect(michi.kyoten).toBe("MikataHonjin")
+		expect(michi.points).toEqual({
+			{ x = -80, z = 22 },
+			{ x = -220, z = 60 },
+			{ x = -150, z = 220 },
+			{ x = 0, z = 280 },
+		})
+		-- 西と味方本陣の間を落石で塞ぐと、西からは本陣へ戻れない（中央は敵軍）。孤立なので nil
+		local closed = table.clone(tsunagariList)
+		for index, item in closed do
+			closed[index] = table.clone(item)
+		end
+		block(closed, "MikataHonjin", "Nishi", "Mikatagun")
+		expect(Hoshin.zoenMichi(walker, kyotenList, closed, 54)).toBe(nil)
+		-- 中央を取れば、中央を通って戻れる
+		setGun(kyotenList, "Chuo", "Mikatagun")
+		local again = Hoshin.zoenMichi(walker, kyotenList, closed, 54) :: Hoshin.ZoenMichi
+		expect(again.kyoten).toBe("MikataHonjin")
+		expect(again.points[#again.points]).toEqual({ x = 0, z = 280 })
+	end
+)
+
+test(
+	"増援の道筋: 孤立した将（相手の拠点を通らないと本陣へ戻れない）は nil で、つなぎ直せば道筋が戻る（両軍）",
+	function()
+		local kyotenList, tsunagariList = shiken()
+		-- 東を味方軍が取ったが、中央は敵軍のまま。東は中央とだけつながるので孤立
+		setGun(kyotenList, "Higashi", "Mikatagun")
+		local higashi = butaiIn(kyotenList, "Koryaku", "Mikatagun", "Higashi")
+		expect(Hoshin.zoenMichi(higashi, kyotenList, tsunagariList, 54)).toBe(nil)
+		setGun(kyotenList, "Chuo", "Mikatagun")
+		local michi = Hoshin.zoenMichi(higashi, kyotenList, tsunagariList, 54) :: Hoshin.ZoenMichi
+		expect(michi.kyoten).toBe("MikataHonjin")
+		expect(michi.points).toEqual({ { x = 220, z = -60 }, { x = 0, z = 0 }, { x = 0, z = 280 } })
+		-- 敵軍も同じ。中央を味方軍に取られた東の敵軍の部隊は孤立
+		local tekiList, tekiTsunagari = shiken()
+		setGun(tekiList, "Chuo", "Mikatagun")
+		local teki = butaiIn(tekiList, "Koryaku", "Tekigun", "Higashi")
+		expect(Hoshin.zoenMichi(teki, tekiList, tekiTsunagari, 54)).toBe(nil)
+		local tsunagatta = butaiIn(tekiList, "Koryaku", "Tekigun", "TekiHonjin")
+		tsunagatta.position = { x = 0, z = -200 }
+		local fromHonjin = Hoshin.zoenMichi(tsunagatta, tekiList, tekiTsunagari, 54) :: Hoshin.ZoenMichi
+		expect(fromHonjin ~= nil).toBe(true)
+	end
+)
+
+test(
+	"増援の道筋: 本陣の中の将は、本陣への道筋が短いので、たどれるほかの自分の軍の拠点への道筋を返す（足元に湧かせない）",
+	function()
+		local kyotenList, tsunagariList = shiken()
+		local honjin = butaiIn(kyotenList, "Boei", "Mikatagun", "MikataHonjin")
+		local michi = Hoshin.zoenMichi(honjin, kyotenList, tsunagariList, 54) :: Hoshin.ZoenMichi
+		expect(michi.kyoten).toBe("Nishi")
+		expect(michi.points).toEqual({ { x = 0, z = 280 }, { x = -150, z = 220 }, { x = -220, z = 60 } })
+		-- 中央も味方軍なら、道のりの近い中央へ
+		setGun(kyotenList, "Chuo", "Mikatagun")
+		local chuo = Hoshin.zoenMichi(honjin, kyotenList, tsunagariList, 54) :: Hoshin.ZoenMichi
+		expect(chuo.kyoten).toBe("Chuo")
+		expect(chuo.points).toEqual({ { x = 0, z = 280 }, { x = 0, z = 0 } })
+	end
+)
