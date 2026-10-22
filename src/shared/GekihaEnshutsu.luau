@@ -268,6 +268,11 @@ GekihaEnshutsu.SHIRASE_SHIBUKI_MUKI = {
 	{ x = 46, y = 4 },
 	{ x = 20, y = 18 },
 } :: { Ten }
+-- 知らせの並びの枠の見出しの箱に、測った文字の幅（設計の大きさ）より足す幅。並びは読める下限の倍率（12/14 = 0.857）まで縮め、
+-- 縮めた大きさで描く字は1字ごとに幅が整数へ丸まるので、測った幅を倍率で縮めた箱より広くなることがある（10/22 の Studio で
+-- 「連続撃破」は 14px で測って 40、0.857 で描いた字の幅が 36、箱が 34 で TextFits が false）。足した幅は数との間（Kumi）の中に
+-- 取り、数の左端と見出しの字の位置は変えない
+GekihaEnshutsu.SHIRASE_MIDASHI_YOYU = 6
 -- 札の窓の残りの細線（資料の A の「窓の残りを金の細線で減らす」）の長さと太さ。数の右端から左へ引き、連続撃破が途切れる
 -- まで（RenzokuWindow 秒）で 0 まで縮める
 GekihaEnshutsu.RENZOKU_NOKORI_LENGTH = 140
@@ -518,6 +523,7 @@ end
 -- 同じ強弱にする）。suujiWidth は数（か節目の文）の幅、midashiWidth は見出しの幅（見出しが無ければ nil）。左の帯の右に余白を
 -- あけて、小さい見出しの右に HUD の間隔の決まりの Kumi をあけて数を置き（数の左端は桁によらず動かさない）、どちらも枠の高さの
 -- 真ん中に一番大きい数（28px）が来る線に下端をそろえる。窓の残りの細線は下の縁の上に、左の余白から右の余白まで引く。
+-- 見出しの箱は、並びの倍率で縮めて描いた字の幅の丸めでも字が収まるよう、測った幅に SHIRASE_MIDASHI_YOYU を足す（数との間の中）。
 -- 段階が上がったら数だけを fudaPopOf の倍率まで広げるが、数の下の真ん中を要にして枠からはみ出すなら、はみ出さない倍率まで下げる
 function GekihaEnshutsu.shiraseNarabiOf(
 	waku: ShiraseWaku,
@@ -533,7 +539,7 @@ function GekihaEnshutsu.shiraseNarabiOf(
 	local midashi: Rect? = nil
 	if moji.midashi and midashiWidth then
 		local size = GekihaEnshutsu.RENZOKU_MIDASHI_SIZE
-		midashi = rect(left, bottom - size, midashiWidth, size)
+		midashi = rect(left, bottom - size, midashiWidth + GekihaEnshutsu.SHIRASE_MIDASHI_YOYU, size)
 		x = left + midashiWidth + HudKankaku.Kumi
 	end
 	local suuji = rect(x, bottom - moji.suujiSize, suujiWidth, moji.suujiSize)

@@ -1065,9 +1065,12 @@ test(
 					if not midashi then
 						error("見出しが無い")
 					end
-					-- 見出しは左の帯の右に、数はその右に Kumi あけ、下端をそろえる。数の左端は桁によらず同じ
+					-- 見出しは左の帯の右に、数はその右に Kumi あけ、下端をそろえる。数の左端は桁によらず同じ。見出しの箱は
+					-- 測った幅より SHIRASE_MIDASHI_YOYU 広く、数との間の中に取る
+					local yoyu = GekihaEnshutsu.SHIRASE_MIDASHI_YOYU
 					expect(midashi.x).toBe(SHIRASE_OBI + 10)
-					expect(suuji.x - (midashi.x + midashi.width)).toBe(HudKankaku.Kumi)
+					expect(suuji.x - (midashi.x + midashi.width - yoyu)).toBe(HudKankaku.Kumi)
+					expect(suuji.x - (midashi.x + midashi.width) > 0).toBe(true)
 					expect(midashi.y + midashi.height).toBe(suuji.y + suuji.height)
 					suujiLeft = suujiLeft or suuji.x
 					expect(suuji.x).toBe(suujiLeft)
@@ -1088,6 +1091,72 @@ test(
 		end
 		-- 一番狭い枠（560x240 などで左の秘計の枚に近づかない幅まで狭めた枠）でも上を満たした
 		expect(narrowest < 320).toBe(true)
+	end
+)
+
+-- 縮めて描く字の幅の見込み。全角1字の送りを文字の大きさの a 倍とし、1字ごとに整数のピクセルへ丸める（10/22 の Studio の
+-- 「連続撃破」は 14px で測って 40、並びの倍率 0.857 で描いて 36。a が 0.708〜0.75 なら両方に合う）
+local function marume(x: number): number
+	return math.floor(x + 0.5)
+end
+
+local function jiHabaOf(mojisu: number, a: number, size: number): number
+	return mojisu * marume(a * size)
+end
+
+test(
+	"狭い画面の知らせの並びの枠の見出しの箱は、測った幅に余白を足し、並びの倍率で縮めて描いた字の幅が丸めで広がっても字が収まる（数の左端は変えない）",
+	function()
+		local yoyu = GekihaEnshutsu.SHIRASE_MIDASHI_YOYU
+		-- 余白は数との間（Kumi）の中に取る
+		expect(yoyu > 0 and yoyu < HudKankaku.Kumi).toBe(true)
+		local size = GekihaEnshutsu.RENZOKU_MIDASHI_SIZE
+		local mojisu = utf8.len(GekihaEnshutsu.RENZOKU_MIDASHI) :: number
+		expect(mojisu).toBe(4)
+		-- 並びの倍率。読める下限（12/14 = 0.857）から 1 までを細かく刻んだものと、枠を使うタッチの画面の倍率
+		local shita = TouchLayout.hikeiNoticeScaleOf(0.1)
+		expect(math.abs(shita - 12 / 14) < 1e-9).toBe(true)
+		local scales: { number } = {}
+		for i = 0, 1000 do
+			table.insert(scales, shita + (1 - shita) * i / 1000)
+		end
+		for _, layout in shiraseLayouts() do
+			table.insert(scales, layout.hikeiNoticeScale)
+		end
+		-- 実際の画面で箱が字より狭いか。字は縮めた大きさのまま（小数）と整数に丸めた大きさの広い方、箱は画面のピクセルへの
+		-- 丸めで 0.5 狭くなる見込みで比べる
+		local function jiOf(s: number, a: number): number
+			return math.max(jiHabaOf(mojisu, a, size * s), jiHabaOf(mojisu, a, marume(size * s)))
+		end
+		local function hamidasu(hako: number, s: number, a: number): boolean
+			return hako * s - 0.5 < jiOf(s, a)
+		end
+		local waku = { width = 320, height = SHIRASE_HEIGHT, obi = SHIRASE_OBI }
+		local fuda = { renzoku = 20, dankai = 3 }
+		-- 10/22 の Studio の値（14px で測って 40、0.857 で描いて 36）。足す前の箱（約 34）は字が 2 はみ出し、足した後の箱は収まる
+		local a = 0.72
+		expect(jiHabaOf(mojisu, a, size)).toBe(40)
+		expect(jiHabaOf(mojisu, a, size * shita)).toBe(36)
+		expect(hamidasu(40, shita, a)).toBe(true)
+		local narabi = GekihaEnshutsu.shiraseNarabiOf(waku, fuda, 30, 40)
+		local midashi = narabi.midashi :: GekihaEnshutsu.Rect
+		expect(midashi.width).toBe(40 + yoyu)
+		expect(hamidasu(midashi.width, shita, a)).toBe(false)
+		-- 1字の送りが文字の大きさの 0.6〜0.85 倍のどの字でも、どの倍率でも収まり、数の左端は足す前と同じ（測った幅 + Kumi）
+		for step = 0, 100 do
+			local okuri = 0.6 + 0.25 * step / 100
+			local hakatta = jiHabaOf(mojisu, okuri, size)
+			local n = GekihaEnshutsu.shiraseNarabiOf(waku, fuda, 30, hakatta)
+			local m = n.midashi :: GekihaEnshutsu.Rect
+			expect(m.width).toBe(hakatta + yoyu)
+			expect(n.suuji.x).toBe(m.x + hakatta + HudKankaku.Kumi)
+			for _, s in scales do
+				if hamidasu(m.width, s, okuri) then
+					local ji = jiOf(s, okuri)
+					error(`送り {okuri}・倍率 {s} で見出しの箱 {m.width * s} が字 {ji} より狭い`)
+				end
+			end
+		end
 	end
 )
 
