@@ -10,6 +10,10 @@
 名前は、出撃前の秘計の欄・HUD の秘計の枚・タッチの秘計のボタン・秘計の知らせ・リザルトに出す。
 `ead10a9`（#182）から、兵糧庫の名前の文は、兵糧庫にした拠点の固定札の状態の札にも出る（hud.md の `KoteiFuda.Jotai.Hyoroko`。状態の名前として訳せるように Key は分けた）。
 説明は出撃前の秘計の欄の札に出す。
+#182 の `8688a48`（PM判断 2026-10-22 15:37）から、自分の秘計を使ったときの墨帯のカットインに、名前（76px の太字。縮めず、末尾も切らない）と系統の札（下の「系統と熟練度」の `Keito.*.Name`）と説明（同じ文を1行で）も出す（hud.md の「墨帯のカットイン」）。
+墨帯の名前の段は、英語で一番長い Demon Form と Valor の札で約581px（見本のピクセル）で、帯に入る見込みである（帯を短くするタッチの配置の 30 通りでは、Demon Form・Blast Trap・Great Fire の段が帯の右端を少し越える。推定）。
+墨帯の説明は、17px の太字から画面で 12px まで縮め、それでも入らなければ末尾を切るので、下の表の説明の8行の備考に、PC の窓（4368 通り）とタッチの配置（8177 通り）で末尾が切れる見込みの数を書いた（推定。README の見積もりの決まり。日本語は Studio に近い見積もりの数も添えた）。
+墨帯の説明で、英語は8つとも、日本語も8つとも、どこかの画面で末尾が切れる見込みなので、説明の8行は英語も日本語も推定超過にした（README の「はみ出しの推定と対処案」）。
 `{seconds}` は `Config.luau` の Hikei 節の Duration の秒数である。
 コードは説明の中の `{秒}` を置き換えている（`Hikei.describe`）。
 HUD の秘計の枚とタッチの秘計のボタンは、名前を枠の幅に合わせて縮めない。
@@ -27,33 +31,35 @@ HUD の枚で欄を超える見込みは大火計・爆破罠・鬼神化の3つ
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `Hikei.Fukuhei.Name` | 秘計の名前 | 伏兵 | Ambush | なし | `src/shared/Hikei.luau:79` | 訳案 |  |
-| `Hikei.Fukuhei.Description` | 出撃前の秘計の欄の札の説明 | 足元に味方の部隊を{seconds}秒潜ませ、近づいた敵の部隊を奇襲して士気を下げる | Hide an allied unit at your feet for {seconds}s. It ambushes enemy units that approach and lowers their morale | `{seconds}` 効果時間（120） | `src/shared/Hikei.luau:80` | 訳案 | 推定超過（説明の枠 約192×50px・14px で3行まで、英語は5行） |
+| `Hikei.Fukuhei.Description` | 出撃前の秘計の欄の札の説明と、`8688a48` からの墨帯のカットインの説明（1行） | 足元に味方の部隊を{seconds}秒潜ませ、近づいた敵の部隊を奇襲して士気を下げる | Hide an allied unit at your feet for {seconds}s. It ambushes enemy units that approach and lowers their morale | `{seconds}` 効果時間（120） | `src/shared/Hikei.luau:80` | 訳案 | 推定超過（説明の枠 約192×50px・14px で3行まで、英語は5行）、`8688a48` からの墨帯の説明（1行・17px の太字から画面で 12px まで縮め、入らなければ末尾を切る。欄は帯の長さの 93% から 336px を除いた幅で、1280×720 で約641px）では、1280×720 で英語は 12px で入る（約99%）、日本語は 17px で、PC の窓では英語は 1111 通り・日本語は 96 通り、タッチの配置では英語は 2326 通り・日本語は 772 通りで末尾が切れる見込み（推定。日本語は Studio に近い見積もりでも 179 通り）、墨帯で日本語も推定超過 |
 | `Hikei.Rakuseki.Name` | 秘計の名前 | 落石 | Rockfall | なし | `src/shared/Hikei.luau:87` | 訳案 | 推定超過（タッチの秘計のボタン 124px・32px で英語は約134px。HUD の秘計の枚は `8386c6d` から2段の名前の欄 96px・18px で約76px で収まる見込み。前の 96px・24px では約101px で超えた） |
-| `Hikei.Rakuseki.Description` | 出撃前の秘計の欄の札の説明 | 落石地点の道を岩で塞ぎ、戦いの終わりまで敵の兵站線を切る（一本道は{seconds}秒） | Block the road at a Rockfall point with rocks, cutting the enemy supply line until the battle ends ({seconds}s on the only road) | `{seconds}` 試合の終わりまで残さない岩の効果時間（90。一本道など） | `src/shared/Hikei.luau:98`（`ed76ce1` の時点） | 訳案 | `887fc28`（#114 の PM判断 2026-10-21 22:25）で直した（README の「直した文言」）、落石地点は glossary.md の Rockfall point、一本道（塞ぐと区間の両端がほかの道でつながらない道）は the only road にした、推定超過（説明の枠 約192×50px・14px で3行まで、英語は5行、日本語は約507px で3行ちょうど） |
+| `Hikei.Rakuseki.Description` | 出撃前の秘計の欄の札の説明と、`8688a48` からの墨帯のカットインの説明（1行） | 落石地点の道を岩で塞ぎ、戦いの終わりまで敵の兵站線を切る（一本道は{seconds}秒） | Block the road at a Rockfall point with rocks, cutting the enemy supply line until the battle ends ({seconds}s on the only road) | `{seconds}` 試合の終わりまで残さない岩の効果時間（90。一本道など） | `src/shared/Hikei.luau:98`（`ed76ce1` の時点） | 訳案 | `887fc28`（#114 の PM判断 2026-10-21 22:25）で直した（README の「直した文言」）、落石地点は glossary.md の Rockfall point、一本道（塞ぐと区間の両端がほかの道でつながらない道）は the only road にした、推定超過（説明の枠 約192×50px・14px で3行まで、英語は5行、日本語は約507px で3行ちょうど）、`8688a48` からの墨帯の説明（1行・17px の太字から画面で 12px まで縮め、入らなければ末尾を切る。欄は帯の長さの 93% から 336px を除いた幅で、1280×720 で約641px）では、1280×720 で英語は 12px でも末尾が切れる（約114%）、日本語は 17px（約96%）で、PC の窓では英語は 1508 通り・日本語は 192 通り、タッチの配置では英語は 3026 通り・日本語は 877 通りで末尾が切れる見込み（推定。日本語は Studio に近い見積もりでも 228 通り）、墨帯で日本語も推定超過（末尾の「（一本道は{seconds}秒）」が切れると、一本道の効果時間が読めない） |
 | `Hikei.Daikakei.Name` | 秘計の名前 | 大火計 | Great Fire | なし | `src/shared/Hikei.luau:95` | 訳案 | 推定超過（HUD の秘計の枚は `8386c6d` から2段の名前の欄 96px・18px で約99px（前の 96px・24px では約132px）、タッチの秘計のボタン 124px・32px で約175px） |
-| `Hikei.Daikakei.Description` | 出撃前の秘計の欄の札の説明 | 決められた地域にいる敵へ、まとめて大ダメージを与える | Deal heavy damage to all enemies in a set area | なし | `src/shared/Hikei.luau:96` | 訳案 |  |
+| `Hikei.Daikakei.Description` | 出撃前の秘計の欄の札の説明と、`8688a48` からの墨帯のカットインの説明（1行） | 決められた地域にいる敵へ、まとめて大ダメージを与える | Deal heavy damage to all enemies in a set area | なし | `src/shared/Hikei.luau:96` | 訳案 | 推定超過（`8688a48` からの墨帯だけ。出撃前の秘計の欄では収まる）、`8688a48` からの墨帯の説明（1行・17px の太字から画面で 12px まで縮め、入らなければ末尾を切る。欄は帯の長さの 93% から 336px を除いた幅で、1280×720 で約641px）では、1280×720 で英語は 17px、日本語は 17px で、PC の窓では切れない、タッチの配置では英語は 129 通り・日本語は 217 通りで末尾が切れる見込み（推定。日本語は Studio に近い見積もりでも 1 通り）、墨帯で日本語も推定超過 |
 | `Hikei.Hyoroko.Name` | 秘計の名前 | 兵糧庫 | Granary | なし | `src/shared/Hikei.luau:103` | 訳案 | 推定超過（タッチの秘計のボタン 124px・32px で英語は約134px。HUD の秘計の枚は `8386c6d` から2段の名前の欄 96px・18px で約75px で収まる見込み。前の 96px・24px では約100px で超えた） |
-| `Hikei.Hyoroko.Description` | 出撃前の秘計の欄の札の説明 | 中にいる味方の拠点を改築する。兵站線が切れても孤立しない | Rebuild the allied base you're in. It won't be isolated even if its supply line is cut | なし | `src/shared/Hikei.luau:104` | 訳案 | 推定超過（説明の枠 約192×50px・14px で3行まで、英語は4行） |
+| `Hikei.Hyoroko.Description` | 出撃前の秘計の欄の札の説明と、`8688a48` からの墨帯のカットインの説明（1行） | 中にいる味方の拠点を改築する。兵站線が切れても孤立しない | Rebuild the allied base you're in. It won't be isolated even if its supply line is cut | なし | `src/shared/Hikei.luau:104` | 訳案 | 推定超過（説明の枠 約192×50px・14px で3行まで、英語は4行）、`8688a48` からの墨帯の説明（1行・17px の太字から画面で 12px まで縮め、入らなければ末尾を切る。欄は帯の長さの 93% から 336px を除いた幅で、1280×720 で約641px）では、1280×720 で英語は 15px に縮めて入り、日本語は 17px で、PC の窓では英語は 523 通り・日本語は 0 通り、タッチの配置では英語は 1345 通り・日本語は 331 通りで末尾が切れる見込み（推定。日本語は Studio に近い見積もりでも 12 通り）、墨帯で日本語も推定超過 |
 | `Hikei.Bakuhawana.Name` | 秘計の名前 | 爆破罠 | Blast Trap | なし | `src/shared/Hikei.luau:111` | 訳案 | 推定超過（HUD の秘計の枚は `8386c6d` から2段の名前の欄 96px・18px で約99px（前の 96px・24px では約132px）、タッチの秘計のボタン 124px・32px で約175px） |
-| `Hikei.Bakuhawana.Description` | 出撃前の秘計の欄の札の説明 | 中にいる味方の拠点に仕掛ける。耐久が3分の1まで減ると爆発し、拠点内の敵を吹き飛ばす | Set a trap in the allied base you're in. When its durability falls to 1/3, it explodes and blasts away enemies inside | なし | `src/shared/Hikei.luau:112` | 訳案 | 推定超過（説明の枠 約192×50px・14px で3行まで、英語は5行、日本語でも4行） |
+| `Hikei.Bakuhawana.Description` | 出撃前の秘計の欄の札の説明と、`8688a48` からの墨帯のカットインの説明（1行） | 中にいる味方の拠点に仕掛ける。耐久が3分の1まで減ると爆発し、拠点内の敵を吹き飛ばす | Set a trap in the allied base you're in. When its durability falls to 1/3, it explodes and blasts away enemies inside | なし | `src/shared/Hikei.luau:112` | 訳案 | 推定超過（説明の枠 約192×50px・14px で3行まで、英語は5行、日本語でも4行）、`8688a48` からの墨帯の説明（1行・17px の太字から画面で 12px まで縮め、入らなければ末尾を切る。欄は帯の長さの 93% から 336px を除いた幅で、1280×720 で約641px）では、1280×720 で英語は 12px でも末尾が切れる（約109%）、日本語は 15px に縮めて入り、PC の窓では英語は 1379 通り・日本語は 476 通り、タッチの配置では英語は 2802 通り・日本語は 1277 通りで末尾が切れる見込み（推定。日本語は Studio に近い見積もりでも 450 通り）、墨帯で日本語も推定超過 |
 | `Hikei.Chohatsu.Name` | 秘計の名前 | 挑発 | Taunt | なし | `src/shared/Hikei.luau:119` | 訳案 |  |
-| `Hikei.Chohatsu.Description` | 出撃前の秘計の欄の札の説明 | 近くの敵の上忍を、{seconds}秒自分のところへ誘い出す | Lure a nearby enemy Jonin to you for {seconds}s | `{seconds}` 効果時間（15） | `src/shared/Hikei.luau:120` | 訳案 | 用語 上忍 |
+| `Hikei.Chohatsu.Description` | 出撃前の秘計の欄の札の説明と、`8688a48` からの墨帯のカットインの説明（1行） | 近くの敵の上忍を、{seconds}秒自分のところへ誘い出す | Lure a nearby enemy Jonin to you for {seconds}s | `{seconds}` 効果時間（15） | `src/shared/Hikei.luau:120` | 訳案 | 用語 上忍、推定超過（`8688a48` からの墨帯の 560×240・560×320 などの狭いタッチの配置だけ。出撃前の秘計の欄と 667×375 では収まる）、`8688a48` からの墨帯の説明（1行・17px の太字から画面で 12px まで縮め、入らなければ末尾を切る。欄は帯の長さの 93% から 336px を除いた幅で、1280×720 で約641px）では、1280×720 で英語は 17px、日本語は 17px で、PC の窓では切れない、タッチの配置では英語は 31 通り・日本語は 45 通りで末尾が切れる見込み（推定。日本語は Studio に近い見積もりでは切れない）、墨帯で日本語も推定超過 |
 | `Hikei.Kishinka.Name` | 秘計の名前 | 鬼神化 | Demon Form | なし | `src/shared/Hikei.luau:127` | 訳案 | 推定超過（HUD の秘計の枚は `8386c6d` から2段の名前の欄 96px・18px で約108px（前の 96px・24px では約144px）、タッチの秘計のボタン 124px・32px で約192px） |
-| `Hikei.Kishinka.Description` | 出撃前の秘計の欄の札の説明 | {seconds}秒、自分の攻撃と防御が上がり、のけぞらなくなる | For {seconds}s, your Attack and Defense rise and you stop flinching | `{seconds}` 効果時間（60） | `src/shared/Hikei.luau:128` | 訳案 | ぎりぎり（推定。説明の枠 約192×50px・14px で3行まで、英語は3行） |
+| `Hikei.Kishinka.Description` | 出撃前の秘計の欄の札の説明と、`8688a48` からの墨帯のカットインの説明（1行） | {seconds}秒、自分の攻撃と防御が上がり、のけぞらなくなる | For {seconds}s, your Attack and Defense rise and you stop flinching | `{seconds}` 効果時間（60） | `src/shared/Hikei.luau:128` | 訳案 | 推定超過（推定。説明の枠 約192×50px・14px で3行まで、英語は3行で、`8688a48` の前はぎりぎりだった。`8688a48` からの墨帯で超える）、`8688a48` からの墨帯の説明（1行・17px の太字から画面で 12px まで縮め、入らなければ末尾を切る。欄は帯の長さの 93% から 336px を除いた幅で、1280×720 で約641px）では、1280×720 で英語は 17px、日本語は 17px で、PC の窓では切れない、タッチの配置では英語は 558 通り・日本語は 129 通りで末尾が切れる見込み（推定。日本語は Studio に近い見積もりでは切れない）、墨帯で日本語も推定超過 |
 | `Hikei.Daikatsu.Name` | 秘計の名前 | 大喝 | War Cry | なし | `src/shared/Hikei.luau:135` | 訳案 | 推定超過（タッチの秘計のボタン 124px・32px で英語は約129px で、`624e5ac` で欄が 128px から狭まり、約5px 超える（前はぎりぎり）。HUD の秘計の枚は `8386c6d` から2段の名前の欄 96px・18px で約72px で収まる見込み（前の 96px・24px では約96px でぎりぎり）） |
-| `Hikei.Daikatsu.Description` | 出撃前の秘計の欄の札の説明 | 敵の強化の秘計を打ち消し、周りの敵を{seconds}秒動揺させる | Cancel enemy enhancement stratagems and leave nearby enemies Shaken for {seconds}s | `{seconds}` 効果時間（30） | `src/shared/Hikei.luau:136` | 訳案 | 用語 秘計・強化の秘計、推定超過（説明の枠 約192×50px・14px で3行まで、英語は4行） |
+| `Hikei.Daikatsu.Description` | 出撃前の秘計の欄の札の説明と、`8688a48` からの墨帯のカットインの説明（1行） | 敵の強化の秘計を打ち消し、周りの敵を{seconds}秒動揺させる | Cancel enemy enhancement stratagems and leave nearby enemies Shaken for {seconds}s | `{seconds}` 効果時間（30） | `src/shared/Hikei.luau:136` | 訳案 | 用語 秘計・強化の秘計、推定超過（説明の枠 約192×50px・14px で3行まで、英語は4行）、`8688a48` からの墨帯の説明（1行・17px の太字から画面で 12px まで縮め、入らなければ末尾を切る。欄は帯の長さの 93% から 336px を除いた幅で、1280×720 で約641px）では、1280×720 で英語は 15px に縮めて入り、日本語は 17px で、PC の窓では英語は 524 通り・日本語は 0 通り、タッチの配置では英語は 1352 通り・日本語は 177 通りで末尾が切れる見込み（推定。日本語は Studio に近い見積もりでも 1 通り）、墨帯で日本語も推定超過 |
 
 ## 系統と熟練度
 
 系統の名前と、熟練度を上げる戦い方の名前（`Jukurendo.luau`）。
 出撃前の秘計の欄の系統の見出しと、リザルトの熟練度の行に出す。
+#182 の `8688a48` から、系統の名前（`Keito.*.Name`）は、墨帯のカットインの秘計の名前の右の札（13px の太字、札の幅は測った文の幅と左右の 7px）にも出す（hud.md の「墨帯のカットイン」。縮めず、末尾も切らない）。
+札に出すのは秘計の系統で、伏兵・兵糧庫・爆破罠は堅牢、落石・大火計は知略、挑発・鬼神化・大喝は武勇である（`Jukurendo.keitoOf`）。
 見出しは左の系統（約194px）と右の熟練度（約238px）に分け、どちらも収まらなければ末尾を切る。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Keito.Buyu.Name` | 系統の名前 | 武勇 | Valor | なし | `src/shared/Jukurendo.luau:71` | 訳案 | 用語 武勇 |
-| `Keito.Chiryaku.Name` | 系統の名前 | 知略 | Cunning | なし | `src/shared/Jukurendo.luau:72` | 訳案 | 用語 知略 |
-| `Keito.Kenro.Name` | 系統の名前 | 堅牢 | Fortitude | なし | `src/shared/Jukurendo.luau:73` | 訳案 | 用語 堅牢 |
+| `Keito.Buyu.Name` | 系統の名前 | 武勇 | Valor | なし | `src/shared/Jukurendo.luau:71` | 訳案 | 用語 武勇、`8688a48` から墨帯のカットインの秘計の名前の右の札にも出す（13px の太字で縮めない。札は測った幅） |
+| `Keito.Chiryaku.Name` | 系統の名前 | 知略 | Cunning | なし | `src/shared/Jukurendo.luau:72` | 訳案 | 用語 知略、`8688a48` から墨帯のカットインの秘計の名前の右の札にも出す（13px の太字で縮めない。札は測った幅） |
+| `Keito.Kenro.Name` | 系統の名前 | 堅牢 | Fortitude | なし | `src/shared/Jukurendo.luau:73` | 訳案 | 用語 堅牢、`8688a48` から墨帯のカットインの秘計の名前の右の札にも出す（13px の太字で縮めない。札は測った幅） |
 | `Keito.Buyu.Source` | 系統の見出しの括弧の中 | 撃破 | KOs | なし | `src/shared/Jukurendo.luau:78` | 訳案 | 用語 撃破 |
 | `Keito.Chiryaku.Source` | 系統の見出しの括弧の中 | 拠点の制圧 | capturing bases | なし | `src/shared/Jukurendo.luau:79` | 訳案 |  |
 | `Keito.Kenro.Source` | 系統の見出しの括弧の中 | 救援 | relief | なし | `src/shared/Jukurendo.luau:80` | 訳案 | 用語 救援、救援が要る味方の拠点の範囲の中で敵を倒すこと（glossary.md の「救援数の意味」） |

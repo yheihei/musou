@@ -15,6 +15,7 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 同じ commit から、上忍の再起は画面では本人の言葉の「再出撃」と書く（`CONTEXT.md` の再起）ので、画面の英語も再出撃の Respawn 系にした（下の再起の行。開発の訳案で、PM判断で決めた訳ではない）。
 PM判断（2026-10-21）で、兵力差を Troop Gap、予備兵を Reserve Troops（短い欄では Reserves）、兵力（再出撃の残り回数）を Respawns（総兵力を出す間の残りの表示は Respawns Left）にして、比べる起点にした。
 予備兵は Reserves 系、再出撃は Respawns 系の語に分け、PM判断（2026-10-18）で兵力に仮採用した Reserves は兵力には使わない（下の「兵の数と再出撃の数の読み分け」）。
+`0713a02`（#119）からミニマップの詳細の3行目に、軍団の残兵力を日本語で「兵力 {N}」と出すので、残兵力の行を Troops の訳案として足した（開発の訳案で、PM判断で決めた訳ではない。下の「兵の数と再出撃の数の読み分け」）。
 PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮採用した（ミニマップの札・名札の2行目・伊賀1・敗北確認の名前。README の「はみ出しの推定と対処案」）。
 この表の用語の訳（交戦の Engagement など）と状態は変えず、交戦の英訳案の括弧の中（交戦終了の札）と、軍・交戦・孤立の備考を直した。
 仮採用は確定ではない。
@@ -93,7 +94,7 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 
 ## 兵の数と再出撃の数の読み分け
 
-総兵力・兵力差・現在兵・予備兵・兵力は、どれも「兵」の数に見えるが、数えるものが違う。
+総兵力・兵力差・現在兵・予備兵・残兵力・兵力は、どれも「兵」の数に見えるが、数えるものが違う。
 英語でも別の語にし、短い欄でも取り違えない形を残す（PM判断 2026-10-21）。
 現在兵は今の画面に出ないが、予備兵と対になる語なので案だけを置いた。
 日本語の画面の文は、この整理では変えていない。
@@ -102,11 +103,17 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 |---|---|---|---|---|---|
 | 総兵力 | 軍のすべての軍団の残兵力の合計 | Total Troops | 語を出さず、軍の名前と数を並べる（Allied Forces 1200、入らなければ Allied 1200） | 戦況の1段目（hud.md の `BattleStatus.Mei.*`・`BattleStatus.MeiShort.*`） | Reserves（予備兵の語）、Respawns（再出撃の語） |
 | 兵力差 | 味方軍の総兵力 − 敵軍の総兵力 | Troop Gap | Troop Gap +90 | 出ない（`2a0f0a5` の前は戦況の3段目の `BattleStatus.Sa`。今は窓口の返す文と確認用の Attribute だけ） | Lead・Advantage（勝ち負けの見込みと読める）。再出撃の回数の差には使わない |
-| 現在兵 | 軍団の兵のうち、部隊として戦場に出ている兵 | Active Troops | Active（Active 30 / Reserves 60 の形） | 出ない（ミニマップの詳細の「兵 {heisu}」は部隊1つの兵数で、Troops と書く） | Deployed（出撃の Deploy と重なる） |
-| 予備兵 | 軍団の兵のうち、まだ部隊に入っていない控えの兵 | Reserve Troops | Reserves（Troops 30 / Reserves 60） | ミニマップの詳細の3行目（`Minimap.Shosai.Heisu.*Yobi`）、秘計の失敗の理由（`HikeiNotice.Failure.NoYobihei`） | Standby・Spare（会計の語として増やさない） |
-| 兵力 | パーティーが共有する再出撃の残り回数 | Respawns | Respawns 10（総兵力を出す間は Respawns Left 10） | 戦況の中央（`BattleStatus.Heiryoku`・`BattleStatus.Saishutsugeki`）、リザルトの理由（result.md の `Result.Reason.HeiryokuZero`） | Reserves（予備兵の語）、Lives（残機・ライフ） |
+| 現在兵 | 軍団の兵のうち、部隊として戦場に出ている兵 | Active Troops | Active（Active 30 / Reserves 60 の形） | 出ない（`0713a02` の前のミニマップの詳細の「兵 {heisu}」は部隊1つの兵数で、Troops と書いていた。`0713a02` で消えた） | Deployed（出撃の Deploy と重なる） |
+| 予備兵 | 軍団の兵のうち、まだ部隊に入っていない控えの兵 | Reserve Troops | Reserves（Troops 30 / Reserves 60） | 上忍の軍団の知らせの下の文（hud.md の `GundanNotice.*`）、ミニマップの詳細の2行目の待つ理由の予備兵なし（`Minimap.Shosai.GundanRiyu.NoYobihei`）、秘計の失敗の理由（`HikeiNotice.Failure.NoYobihei`）。`0713a02` の前はミニマップの詳細の3行目（`Minimap.Shosai.Heisu.*Yobi`）にも出た | Standby・Spare（会計の語として増やさない） |
+| 残兵力 | 軍団に残っている兵の数。現在兵と予備兵の合計で、損耗でだけ減る | Troops | Troops 120（日本語の画面は「兵力 120」） | ミニマップの詳細の3行目の左（hud.md の `Minimap.Shosai.Heiryoku`。`0713a02`） | Respawns（日本語の画面の語は兵力だが、再出撃の残り回数ではない）、Reserves（予備兵の語）。部隊1つの兵数と読まれるなら Strength を比べる |
+| 兵力 | パーティーが共有する再出撃の残り回数 | Respawns | Respawns 10（総兵力を出す間は Respawns Left 10） | 戦況の中央（`BattleStatus.Heiryoku`・`BattleStatus.Saishutsugeki`）、リザルトの理由（result.md の `Result.Reason.HeiryokuZero`）。`0713a02` からのミニマップの詳細の「兵力 {N}」は残兵力で、この行の語ではない | Reserves（予備兵の語）、Lives（残機・ライフ） |
 
 総兵力と兵力差の大きい数は、10万以上を「~{N}k」と近い数と分かる形で書く（hud.md の「総兵力と兵力差の数の書き方」。兵力差は `2a0f0a5` から画面に出さない）。
+#119 の `0713a02`（PM判断 2026-10-22 15:54）から、ミニマップの詳細の3行目に、見ている部隊・上忍が属する軍団の残兵力を、日本語で「兵力 {N}」と出す。
+`CONTEXT.md` では兵力は再出撃の残り回数の語で、残兵力と総兵力の _Avoid_ にも兵力があるが、画面の日本語は PM判断の文のまま変えていない（README の「決めること」）。
+英語は日本語の語でなく数えるものの側で訳し、Respawns にしない。
+Troops にしたのは、総兵力の Total Troops（軍のすべての軍団の残兵力の合計）・現在兵の Active Troops・予備兵の Reserve Troops と同じ系統の語で、詳細の短い欄に入るからである（開発の訳案）。
+兵数（部隊1つの下忍の数）の Troops は、`0713a02` で詳細の「兵 {heisu}」が消え、今は画面に語として出ない。兵数をまた語で出すなら、残兵力の Troops と分ける。
 短い語が別の兵の数と読み違えられるか、近い数どうしから差が読み取りにくければ、値を変えずに語と桁の書き方を見直す。
 
 ## 見直すときの注意
@@ -114,7 +121,7 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 | 注意 | 中身 |
 |---|---|
 | 首領とリーダー | 首領の訳に Leader を使うと、リーダー（挑むステージを選ぶプレイヤー）と区別できない |
-| 兵力と兵数と予備兵 | 兵力（再出撃の残り回数）の Respawns と、兵数（部隊の下忍の数）の Troops と、予備兵（軍団の控えの兵）の Reserves は別の語にする（ADR 0005。兵力は PM判断 2026-10-18 の Reserves から、PM判断 2026-10-21 で Respawns に直した） |
+| 兵力と兵数と予備兵 | 兵力（再出撃の残り回数）の Respawns と、兵数（部隊の下忍の数）の Troops と、予備兵（軍団の控えの兵）の Reserves は別の語にする（ADR 0005。兵力は PM判断 2026-10-18 の Reserves から、PM判断 2026-10-21 で Respawns に直した）。`0713a02` からのミニマップの詳細の「兵力 {N}」は軍団の残兵力なので Troops にし、Respawns にしない（兵数の Troops は今は画面に語として出ない） |
 | 出撃と再出撃 | 出撃（ロビーから戦場へ出る）の Deploy と、再出撃（倒れた後に戦場へ戻る）の Respawn は意味を分ける（PM判断 2026-10-18） |
 | 奥義・極意・熟練度 | Mastery は熟練度だけに使う。極意は Pinnacle、奥義は Ougi |
 | 撃破数と救援数 | 救援数の Relief KOs は救援中の撃破の数で、救った人数ではない（上の「救援数の意味」） |
@@ -138,7 +145,7 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 | 下忍 | `Genin` | Genin | Genin | 仮採用（PM判断 2026-10-18） | Grunt | 今の画面には出ない、Soldier は Avoid にある |
 | 軍と役目の表記 | `Characters.GUN_HYOKI` | Allied Jonin・Enemy Jonin・Allied Commander・Enemy Commander | Allied Jonin・Enemy Commander など | 訳案 |  | 戦場の上忍と首領の名前の頭の味方将・敵将・味方首領・敵首領（names.md の `Senjo.Hyoki.*`。`54b5fc5`）、将は上忍の短い表記なので Jonin にした（General は首領の Commander と紛れる）、軍は名札の2行目と同じく Forces を省いた、英語は表記と番号の間に空白を入れる（Enemy Jonin 1）、Enemy Commander と Allied Commander Hayate は頭上の名札（160px）を超える見込み（names.md） |
 | 部隊 | `Butai` | Unit | unit | 訳案 |  | Squad は Avoid にある |
-| 兵数 | `Heisu` | Troops | troops | 仮採用（PM判断 2026-10-18） |  | 画面には数だけが出る（伏兵の札） |
+| 兵数 | `Heisu` | Troops | troops | 仮採用（PM判断 2026-10-18） |  | 画面には数だけが出る（伏兵の札）、`0713a02` の前はミニマップの詳細の「兵 {heisu}」にも出た、`0713a02` から同じ Troops を残兵力（詳細の「兵力 {N}」）に使う |
 | 士気 | `Shiki` | Morale | morale | 訳案 |  |  |
 | 交戦 | `Kosen` | Engagement（交戦中は Engaged、交戦終了の札は Ended） | engagement・engaged | 訳案 |  | ミニマップの部隊の詳細（hud.md の `Minimap.Shosai.*`。`3b1f015`）、衝突・乱戦は Avoid（日本語の用語として）、交戦終了の札の Ended は PM判断（2026-10-19 09:45）で仮採用した短い案（前の案の Disengaged は札の 64px に収まらない見込み） |
 | 拠点 | `Kyoten` | Base | base | 訳案 |  |  |
@@ -154,8 +161,9 @@ PM判断（2026-10-19 09:45）で、画面ごとの表の7行に短い案を仮�
 | 再出撃 | `Saishutsugeki` | Respawn | respawn | 仮採用（PM判断 2026-10-18） | Redeploy | 出撃（ロビーから戦場へ出る）は Deploy、再出撃（倒れた後に戦場へ戻る）は Respawn で意味を分ける、画面に語が出るのは再出撃の保護の表示（`Hud.Hogo.Time`）と、総兵力を出す間の「再出撃 残り」（`BattleStatus.Saishutsugeki` の Respawns Left。PM判断 2026-10-21）、`ed7399d` から上忍の再起も画面では再出撃と書くので、上忍の軍団の知らせ（`GundanNotice.*` の respawned・can't respawn）とミニマップの詳細の2行目（`Minimap.Shosai.Jotai.Saishutsugeki*` の Awaiting respawn・Can't respawn）にも出る（下の再起の行）、Redeploy は出撃の Deploy とそろう、リスポーンは Avoid（日本語の用語として） |
 | 再出撃の保護 | `SaishutsugekiHogo` | Respawn Protection | Respawn Protection | 仮採用（PM判断 2026-10-18） | Respawn Shield | HUD の保護の表示（`Hud.Hogo.Time`。`5277aa6`）で使う、状態の名前なので文の中でも大文字 |
 | 軍団 | `Gundan` | Division | division | 訳案 |  | 軍（Forces）の中の兵の数を持つまとまりで、部隊（Unit）より大きい、`CONTEXT.md` の _Avoid_ の Corps は使わない、画面には試験用ステージの名前（names.md の `Stage.Iga1Gundan.Name`）だけに出る |
-| 予備兵 | `Yobihei` | Reserve Troops（短い欄では Reserves） | reserve troops | 仮採用（PM判断 2026-10-21） |  | ミニマップの詳細の兵数の行（hud.md の `Minimap.Shosai.Heisu.*Yobi`）は短い欄なので Reserves、秘計の失敗の理由（`HikeiNotice.Failure.NoYobihei`）は文なので reserve troops、前の訳案の Standby と短い案の Spare は会計の語として使わない（PM判断 2026-10-21）、兵力（再出撃の残り回数）は Respawns にして分けた、控え・増援・援軍（`CONTEXT.md` の _Avoid_）に当たる Reinforcements・Backup も採らない |
+| 予備兵 | `Yobihei` | Reserve Troops（短い欄では Reserves） | reserve troops | 仮採用（PM判断 2026-10-21） |  | `0713a02` の前のミニマップの詳細の兵数の行（hud.md の `Minimap.Shosai.Heisu.*Yobi`。`0713a02` で消した）は短い欄なので Reserves、秘計の失敗の理由（`HikeiNotice.Failure.NoYobihei`）は文なので reserve troops、前の訳案の Standby と短い案の Spare は会計の語として使わない（PM判断 2026-10-21）、兵力（再出撃の残り回数）は Respawns にして分けた、控え・増援・援軍（`CONTEXT.md` の _Avoid_）に当たる Reinforcements・Backup も採らない |
 | 総兵力 | `Soheiryoku` | Total Troops | total troops | 訳案 |  | 画面には語を出さず、軍の名前と数を並べる（hud.md の `BattleStatus.Mei.*`）、兵力の Respawns（`CONTEXT.md` の総兵力の _Avoid_ にある兵力）と予備兵の Reserves は使わない、10万以上は ~{N}k（hud.md の `BattleStatus.Man`） |
+| 残兵力 | `Zanheiryoku` | Troops | troops | 訳案 | Strength | 軍団に残っている兵の数（現在兵と予備兵の合計で、損耗でだけ減る）、`0713a02`（#119）からミニマップの詳細の3行目の左に、日本語で「兵力 {N}」と出す（hud.md の `Minimap.Shosai.Heiryoku`）、日本語の画面の語は兵力だが、再出撃の残り回数の兵力（Respawns）ではないので Respawns にしない、予備兵を含むので Reserves も使わない、総兵力（Total Troops）は軍のすべての軍団の残兵力の合計、兵数（部隊1つの下忍の数）の Troops は今は画面に語として出ない、部隊1つの兵数と読まれるなら Strength を比べる（README の「決めること」） |
 | 兵力差 | `Sa` | Troop Gap | troop gap | 仮採用（PM判断 2026-10-21） |  | `2a0f0a5`（#182）から画面に出さない（前は戦況の中央の `BattleStatus.Sa`。hud.md から消し、窓口 `SetSoheiryoku` の返す文と確認用の Attribute だけに残る）、味方軍の総兵力 − 敵軍の総兵力で勝率ではないので Lead・Advantage は採らない、日本語の「兵力差」は、PM判断（2026-10-21）で `CONTEXT.md` に総兵力の差を画面で短く書く語として定義した（`2a0f0a5` で定義から「画面で」を外した。再出撃の残り回数の差には使わない。前は総兵力の _Avoid_ にあった）、10万以上の差は ~{N}k に符号を付ける（+~249k） |
 | 再編 | `Saihen` | Regroup（再編中は Regrouping） | regroup | 訳案 |  | ミニマップの詳細の札（hud.md の `Minimap.Shosai.Fuda.Gundan.Saihen`）、部隊を失った上忍の合流（Joining）とは別の語、再編成・補充・回復（`CONTEXT.md` の _Avoid_）に当たる Reinforce・Heal は採らない |
 | 再編中断 | `SaihenChudan` | Disrupted | disrupted | 訳案 |  | ミニマップの詳細の札（hud.md の `Minimap.Shosai.Fuda.Gundan.SaihenChudan`）と、中断の理由が分からないときの2行目の頭（`Minimap.Shosai.Jotai.ChudanTo`・`Minimap.Shosai.Jotai.ChudanMachi` の `{chudan}`）、再編（Regroup）を止めて味方の拠点を選び直している状態、停止中（`Minimap.Shosai.Taiki.Teishi`。`35e5a2b` から語だけの Halted、前は括弧の中の halted）と重なる Halted は採らない、帰還の Returning・撤退の Retreating（`CONTEXT.md` の _Avoid_）とは別の語にし、再編失敗に当たる Failed も採らない、札の 64px に入らない見込みで、短い案は Stalled（README の「はみ出しの推定と対処案」） |
