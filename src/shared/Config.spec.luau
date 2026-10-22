@@ -1659,10 +1659,6 @@ local SNAPSHOT = {
 			Zure = 40,
 		},
 	},
-	SosaAnnai = {
-		ShowSeconds = 8,
-		FadeSeconds = 0.5,
-	},
 	Bgm = {
 		Volume = {
 			Lobby = 0.3,

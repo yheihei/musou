@@ -1,22 +1,19 @@
 --!strict
--- 左下の体力と奥義の枠（HUDController の Status）の中の並び（#178・#182）。人物の丸い絵（#182 の PM判断 2026-10-22 09:45 の
--- 原案比較で見比べた A「墨斬り」の左下の顔）を出すかと、見出し・ゲージの左端とゲージの長さを決める。Roblox の API は使わない
--- （クライアントの HUDController が読み、並びの収まりを Lune で確かめる）。
+-- 左下の体力と奥義の枠（HUDController の Status）の大きさと中の並びと、地の薄れ方（#178・#182）。Roblox の API は使わない
+-- （クライアントの HUDController と配置の計算の TouchLayout が読み、並びの収まりを Lune で確かめる）。
 --
--- - 枠の大きさ（WIDTH×HEIGHT）は TouchLayout の STATUS_WIDTH・STATUS_HEIGHT と同じで、絵を出しても変えない。絵は枠の中に置くので、
---   タッチの配置の計算と固定札の置き場所、保護の表示と操作の案内の位置は動かない
--- - 絵は枠の内側の左上（左は HudKankaku.WakuYoko、上下は WakuTate）に、枠の高さから上下の余白を除いた直径（KAO_SIZE）の丸で置く。
---   見出し（体力・奥義）は絵の右に HudKankaku.Retsu あけて置き、その右にゲージを置く。体力の数の欄（SUU_WIDTH）と、体力の数と
---   ストックの丸の右端（右の余白。#178）は変えず、ゲージを縮める（GAUGE_MIN を下回るなら絵を出さない）
--- - 顔は顔グラフィックの登録表（KaoGraphic）の、操作キャラクターの通常の表情。登録の無いキャラクターは絵を出さず、絵の無い並び
---   （前の並び）にする
--- - タッチの配置で枠を縮め、画面の上で丸が KAO_MIN より小さくなる画面（一番小さいスマホ）では絵を出さず、ゲージを長くした絵の
---   無い並びにする（小さすぎる顔より、体力のゲージを読みやすくする）
--- - 丸の中は、見本の A の切り方（100×100 の絵を直径 80 の丸の左 -10・上 -6 に置き、頭と顔を大きく見せる）と同じ範囲を、
---   画像の範囲（ImageRectOffset・ImageRectSize）で切り出す（kiriOf）
+-- - #182 の PM判断 2026-10-22 18:46（常時 HUD の引き算）で、枠の左の人物の丸い絵（0a35a4a）と、枠の上の横長の操作の案内を
+--   消し、枠を組み直した。顔は秘計の発動の墨帯のカットイン（SumiobiHyoji）にだけ出す
+-- - 枠は右下の撃破の表示と左右で対になる墨の帯にする（見本の A「墨斬り」の左下の、右へ薄れる地と上の縁の細線）。地は左を濃く
+--   右へ薄れさせ（OBI_USURE）、上の縁に右へ薄れる金属の色の細線を引く。四角い縁取り・角の丸み・右上の斜めの切り込みは使わない
+--   （縁と切り込みが重なった飾りを減らし、通常の画面を静かにする）
+-- - 高さは右下の撃破の表示の枠（GekihaEnshutsu.WAKU_HEIGHT の 72）とそろえ、画面の下の2つの帯の上端を同じ高さにする
+-- - 1行目に体力の長いゲージと数、2行目に奥義の細いゲージとストックの丸。行の箱（ROW_HEIGHT）は上下の余白（WakuTate）の内に
+--   置く。見出し（体力・奥義）は左の余白から、ゲージは見出しの右に Kumi あけ、体力の数の欄とストックの丸は右の余白（migi）に
+--   右端をそろえ、ゲージは数の欄の左に Retsu あけて止める（#178）
+-- - 地は数とストックの丸の後ろでも薄れきらない濃さを残す（obiKoisaOf。明るい地面の上でも読めるように）
 
 local HudKankaku = require("./HudKankaku")
-local KaoGraphic = require("./KaoGraphic")
 
 export type Rect = {
 	x: number,
@@ -26,8 +23,9 @@ export type Rect = {
 }
 
 export type Narabi = {
-	-- 人物の丸い絵（出さないなら nil）
-	kao: Rect?,
+	-- 1行目（体力）と2行目（奥義）の縦の中心
+	row1Y: number,
+	row2Y: number,
 	-- 見出し（体力・奥義）の左端
 	midashiX: number,
 	-- 体力と奥義のゲージの左端と長さ
@@ -37,18 +35,15 @@ export type Narabi = {
 	migi: number,
 }
 
--- 画像の中の切り出す範囲（画像のピクセル）
-export type Kiri = {
-	x: number,
-	y: number,
-	size: number,
-}
-
 local TairyokuWaku = {}
 
--- 枠の大きさ（HUDController の PANEL_WIDTH・PANEL_HEIGHT。TouchLayout の STATUS_WIDTH・STATUS_HEIGHT と同じ値）
+-- 枠の大きさ（HUDController の PANEL_WIDTH・PANEL_HEIGHT。TouchLayout の STATUS_WIDTH・STATUS_HEIGHT もここを読む）
 TairyokuWaku.WIDTH = 460
-TairyokuWaku.HEIGHT = 84
+TairyokuWaku.HEIGHT = 72
+-- 行の箱の高さ（見出しと体力の数の欄）と、体力の長いゲージと奥義の細いゲージの太さ
+TairyokuWaku.ROW_HEIGHT = 24
+TairyokuWaku.HEALTH_BAR_HEIGHT = 20
+TairyokuWaku.GAUGE_HEIGHT = 12
 -- 見出し（体力・奥義）の文字の大きさ（Ui.TextSize.Small）と、欄の幅（2字ぶん）
 TairyokuWaku.MIDASHI_SIZE = 14
 TairyokuWaku.MIDASHI_WIDTH = TairyokuWaku.MIDASHI_SIZE * 2
@@ -57,38 +52,24 @@ TairyokuWaku.SUU_WIDTH = 96
 -- ストックの丸の大きさと間（HUDController の PIP_SIZE・PIP_GAP）
 TairyokuWaku.MARU = 18
 TairyokuWaku.MARU_KAN = 6
--- 人物の丸い絵の直径。枠の高さから上下の余白を除いた大きさ（見本の A は枠の高さ 98 に 80）
-TairyokuWaku.KAO_SIZE = TairyokuWaku.HEIGHT - HudKankaku.WakuTate * 2
--- 画面の上で丸がこれより小さくなる画面では絵を出さない（顔の見分けがつく大きさの下限。タッチの配置の倍率で縮めたとき）
-TairyokuWaku.KAO_MIN = 32
--- 絵を出したときのゲージの長さの下限（見本の A のゲージの長さ 170）
-TairyokuWaku.GAUGE_MIN = 170
--- 丸の中に写す画像の範囲の割合（見本の A の 100×100 の絵を直径 80 の丸の左 -10・上 -6 に置いた範囲。左右は 10〜90%、上下は 6〜86%）
-TairyokuWaku.KAO_KIRI = { x = 0.1, y = 0.06, size = 0.8 }
+-- 地の透明度（左の一番濃い所。前の四角い枠と同じ）と、左から右への薄れ方（UIGradient の Transparency の { 位置, 値 }）。
+-- 見本の A は右端で消えるが、体力の数とストックの丸を右の余白にそろえて置くので、右端にも少し残す
+TairyokuWaku.OBI_TRANSPARENCY = 0.3
+TairyokuWaku.OBI_USURE = { { 0, 0 }, { 0.7, 0.1 }, { 1, 0.7 } }
+-- 数とストックの丸の後ろに残す地の濃さの下限（不透明度。obiKoisaOf）
+TairyokuWaku.KOISA_MIN = 0.25
 
 -- 枠の中の、体力の数とストックの丸の右端（右の余白の内）
 local MIGI = TairyokuWaku.WIDTH - HudKankaku.WakuYoko
 
--- 操作キャラクター characterId（Player の Attribute の CharacterId）の通常の表情の顔の画像。登録の無いキャラクターと、
--- まだ決まっていない（文字でない）ときは nil
-function TairyokuWaku.kaoOf(characterId: unknown): string?
-	if type(characterId) ~= "string" then
-		return nil
-	end
-	return KaoGraphic.imageOf(characterId, "Tsujo")
-end
-
--- 枠の中の並び。kao は人物の丸い絵を出すか
-function TairyokuWaku.narabiOf(kao: boolean): Narabi
+-- 枠の中の並び
+function TairyokuWaku.narabi(): Narabi
 	local left = HudKankaku.WakuYoko
-	local maru: Rect? = nil
-	if kao then
-		maru = { x = left, y = HudKankaku.WakuTate, width = TairyokuWaku.KAO_SIZE, height = TairyokuWaku.KAO_SIZE }
-		left += TairyokuWaku.KAO_SIZE + HudKankaku.Retsu
-	end
 	local gaugeX = left + TairyokuWaku.MIDASHI_WIDTH + HudKankaku.Kumi
+	local half = TairyokuWaku.ROW_HEIGHT / 2
 	return {
-		kao = maru,
+		row1Y = HudKankaku.WakuTate + half,
+		row2Y = TairyokuWaku.HEIGHT - HudKankaku.WakuTate - half,
 		midashiX = left,
 		gaugeX = gaugeX,
 		gaugeWidth = MIGI - TairyokuWaku.SUU_WIDTH - HudKankaku.Retsu - gaugeX,
@@ -96,31 +77,25 @@ function TairyokuWaku.narabiOf(kao: boolean): Narabi
 	}
 end
 
--- 人物の丸い絵を出すか。image は顔の画像（kaoOf）、scale は枠を縮める倍率（タッチの配置の倍率。PC は 1）
-function TairyokuWaku.kaoMieruOf(image: string?, scale: number): boolean
-	if image == nil then
-		return false
-	end
-	if TairyokuWaku.KAO_SIZE * scale < TairyokuWaku.KAO_MIN - 1e-9 then
-		return false
-	end
-	return TairyokuWaku.narabiOf(true).gaugeWidth >= TairyokuWaku.GAUGE_MIN
-end
-
 -- ストックの丸の並びの幅（丸が maxStock 個）
 function TairyokuWaku.stockWidthOf(maxStock: number): number
 	return TairyokuWaku.MARU * maxStock + TairyokuWaku.MARU_KAN * math.max(maxStock - 1, 0)
 end
 
--- 丸の中に写す、顔の画像（1辺 KaoGraphic.SIZE）の範囲（ImageRectOffset と ImageRectSize に入れる）
-function TairyokuWaku.kiriOf(): Kiri
-	local size = KaoGraphic.SIZE
-	local kiri = TairyokuWaku.KAO_KIRI
-	return {
-		x = math.floor(size * kiri.x + 0.5),
-		y = math.floor(size * kiri.y + 0.5),
-		size = math.floor(size * kiri.size + 0.5),
-	}
+-- 枠の左端から x（ピクセル）の所の、地の不透明度（地の透明度と薄れ方を掛けたもの。0 なら透明、1 なら不透明）
+function TairyokuWaku.obiKoisaOf(x: number): number
+	local t = math.clamp(x / TairyokuWaku.WIDTH, 0, 1)
+	local points = TairyokuWaku.OBI_USURE
+	local usure = points[#points][2]
+	for index = 1, #points - 1 do
+		local a, b = points[index], points[index + 1]
+		if t <= b[1] then
+			local span = b[1] - a[1]
+			usure = if span > 0 then a[2] + (b[2] - a[2]) * (t - a[1]) / span else b[2]
+			break
+		end
+	end
+	return (1 - TairyokuWaku.OBI_TRANSPARENCY) * (1 - usure)
 end
 
 return TairyokuWaku

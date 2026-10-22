@@ -466,10 +466,13 @@ test(
 )
 
 test("PC の狭い窓では、左下の台詞の枠と重なるなら詳細を出さない", function()
-	-- 台詞の枠は左から 24〜464、窓の下から 148〜244。詳細の左端（窓の幅 - 224）が台詞の右端から 6 あけられなければ重なる
-	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224 - 1, 600, 0)).toBe(nil)
-	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224, 600, 0) ~= nil).toBe(true)
-	-- 高い窓なら、台詞の枠は詳細より下にあるので重ならない
+	-- 台詞の枠は左から 24〜464、窓の下から 108〜204（#182 の PM判断 2026-10-22 18:46 で左下の枠の上の操作の案内を消し、
+	-- 枠の上 12 まで下げた）。低い窓で、詳細の左端（窓の幅 - 224）が台詞の右端から 6 あけられなければ重なる
+	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224 - 1, 560, 0)).toBe(nil)
+	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224, 560, 0) ~= nil).toBe(true)
+	-- 台詞の上端と詳細の下端（290 + 76）が 6 あく高さからは、台詞の枠は詳細より下にあるので重ならない
+	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224 - 1, 366 + 6 + 204, 0) ~= nil).toBe(true)
+	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224 - 1, 366 + 6 + 204 - 1, 0)).toBe(nil)
 	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224 - 1, 720, 0) ~= nil).toBe(true)
 end)
 
@@ -521,7 +524,7 @@ test(
 -- 中にいる拠点の固定札の大きさ（PC では縮めない）と、PC での間
 local KOTEI_WIDTH, KOTEI_HEIGHT = 200, 50
 local PC_KOTEI_GAP = Config.LabelSentaku.KoteiGap
--- 再出撃の保護の間に、左下の操作の案内と台詞を上へ寄せる高さ（HUDController の保護の表示の高さ 46 と間 6）
+-- 再出撃の保護の間に、左下の HUD の上の台詞を上へ寄せる高さ（HUDController の保護の表示の高さ 46 と間 6）
 local HUD_LIFT = 46 + 6
 
 -- 再出撃の保護の表示（左下の枠の上に 6 あけて出す 300x46）
@@ -533,14 +536,13 @@ local function liftedOf(r: TouchLayout.Rect): TouchLayout.Rect
 	return { x = r.x, y = r.y - HUD_LIFT, width = r.width, height = r.height }
 end
 
--- PC の窓で、固定札が避ける部品（PC の部品、上へ寄せた操作の案内と台詞、保護の表示、置ける窓の詳細）
+-- PC の窓で、固定札が避ける部品（PC の部品、上へ寄せた台詞、保護の表示、置ける窓の詳細）
 local function pcAvoidedOf(width: number, height: number, count: number): { { name: string, rect: TouchLayout.Rect } }
 	local screens = TouchLayout.pcScreensOf(width, height, count)
 	local list = {}
 	for name, rect in screens do
 		table.insert(list, { name = name, rect = rect })
 	end
-	table.insert(list, { name = "LiftedHint", rect = liftedOf(screens.Hint) })
 	table.insert(list, { name = "LiftedSerifu", rect = liftedOf(screens.Serifu) })
 	table.insert(list, { name = "Hogo", rect = hogoOf(screens.Status) })
 	local shosai = TouchLayout.pcButaiShosaiOf(width, height, count)
@@ -586,14 +588,15 @@ test(
 test(
 	"PC の低い窓では、再出撃の保護の間に上へ寄せた台詞も避けて、置き場所を保護の有無で変えない",
 	function()
-		-- 高さ 420 の窓では、上へ寄せた台詞（窓の下から 296 が上端）が戦況の真下の固定札に近づくので、戦況の右に置く
-		expect(select(2, TouchLayout.pcKoteiFudaOf(1280, 420, 0, 0))).toBe("BelowStatusLeft")
-		local rect, basho = TouchLayout.pcKoteiFudaOf(1280, 420, 0)
+		-- 高さ 380 の窓では、上へ寄せた台詞（窓の下から 108 + 96 + 52 = 256 が上端）が戦況の真下の固定札に近づくので、
+		-- 戦況の右に置く
+		expect(select(2, TouchLayout.pcKoteiFudaOf(1280, 380, 0, 0))).toBe("BelowStatusLeft")
+		local rect, basho = TouchLayout.pcKoteiFudaOf(1280, 380, 0)
 		expect(basho).toBe("TopRight")
 		expect(rect and { rect.x, rect.y }).toEqual({ 1280 - 24 - KOTEI_WIDTH, 8 })
-		-- 境目は、寄せた台詞の上端（窓の下から 296）と固定札の下端（82 + 50）の間が 6 になる高さ
-		expect(select(2, TouchLayout.pcKoteiFudaOf(1280, 82 + 50 + 6 + 296, 0))).toBe("BelowStatusLeft")
-		expect(select(2, TouchLayout.pcKoteiFudaOf(1280, 82 + 50 + 6 + 296 - 1, 0))).toBe("TopRight")
+		-- 境目は、寄せた台詞の上端（窓の下から 256）と固定札の下端（82 + 50）の間が 6 になる高さ
+		expect(select(2, TouchLayout.pcKoteiFudaOf(1280, 82 + 50 + 6 + 256, 0))).toBe("BelowStatusLeft")
+		expect(select(2, TouchLayout.pcKoteiFudaOf(1280, 82 + 50 + 6 + 256 - 1, 0))).toBe("TopRight")
 	end
 )
 
@@ -616,8 +619,8 @@ test(
 	function()
 		-- 窓の大きさ、置き場所、左上の位置
 		local cases = {
-			{ 760, 480, "TopLeft", 24, 82 },
-			{ 900, 420, "TopRight", 900 - 24 - 132, 8 },
+			{ 760, 460, "TopLeft", 24, 82 },
+			{ 900, 380, "TopRight", 900 - 24 - 132, 8 },
 		}
 		for _, case in cases do
 			for count = 0, 3 do
@@ -633,7 +636,7 @@ test(
 )
 
 test(
-	"PC のどの大きさの窓でも、固定札は置けたら画面に収まり、ほかの部品・寄せた案内と台詞・保護の表示・詳細と間をあける",
+	"PC のどの大きさの窓でも、固定札は置けたら画面に収まり、ほかの部品・寄せた台詞・保護の表示・詳細と間をあける",
 	function()
 		local failures = {}
 		for count = 0, 3 do

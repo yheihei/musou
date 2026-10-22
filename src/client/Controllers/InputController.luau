@@ -15,8 +15,6 @@
 -- - 戦闘の操作は、戦闘のフェーズの出撃メンバー（待機中でない人）の間だけ割り当てて送る（PartyClient で決める）。
 --   ロビー・タイトル画面・リザルト・イベントシーンの間は割り当てを外し、B（奥義）・十字キー（秘計）・X・Y・L1 を画面の操作
 --   （Roblox 標準の選ぶボタンの移動と、InputMap の画面の操作）に回す。タイトル画面や出撃前の画面の後ろで奥義などが出ないように（#148）
--- - 操作の案内を出し直す入力（InputMap.Sosa。H と十字キーの下）も戦闘の操作と同じ間だけ割り当て、サーバーへは送らずに
---   sosaPressed を発火する（HUDController が案内を出し直す。#182 の PM判断 10/21 09:50）
 -- - 行動を送ったら、負荷の記録（#76）の間だけ登録される関数に知らせる（setSoshinListener。入力の反応を数える）
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -59,9 +57,6 @@ local activeChanged = Instance.new("BindableEvent")
 
 -- 戦闘の操作を受け付けているかが変わったときに、受け付けているかで発火する
 InputController.activeChanged = activeChanged.Event
--- 操作の案内を出し直す入力を押したときに発火する（戦闘の操作を受け付けている間だけ）
-local sosaPressed = Instance.new("BindableEvent")
-InputController.sosaPressed = sosaPressed.Event
 
 type InputEnum = Enum.KeyCode | Enum.UserInputType
 
@@ -296,7 +291,7 @@ end
 
 -- 戦闘の操作の割り当ての名前（外すときに使う）
 local function combatActionNames(): { string }
-	local names = { "Attack", "Guard", "ChargeKogeki", "Ougi", "Sosa" }
+	local names = { "Attack", "Guard", "ChargeKogeki", "Ougi" }
 	for slot in InputMap.Hikei do
 		table.insert(names, `Hikei{slot}`)
 	end
@@ -314,11 +309,6 @@ local function bindCombat()
 			InputController.hikei(slot)
 		end)
 	end
-	bindPress("Sosa", InputMap.Sosa, function()
-		if enabled and active then
-			sosaPressed:Fire()
-		end
-	end)
 end
 
 local function unbindCombat()

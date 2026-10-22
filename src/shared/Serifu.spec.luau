@@ -6,6 +6,7 @@ local Jonin = require("./Jonin")
 local SenkyoSerifu = require("./SenkyoSerifu")
 local Serifu = require("./Serifu")
 local Stages = require("./Stages")
+local TairyokuWaku = require("./TairyokuWaku")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -47,12 +48,11 @@ end)
 
 -- 戦闘中の台詞の枠の意匠（#182 の HUD 監査の 17）。枠を作るクライアントの部品の書き方を読んで確かめる
 test(
-	"戦闘中の台詞の枠は HUD の一時の知らせの意匠（墨の地・薄い金属の縁）で作り、地は左下の体力の枠と同じ透明度で、古い意匠（灰色の地・金の縁・角の丸み 8）を使わない",
+	"戦闘中の台詞の枠は HUD の一時の知らせの意匠（墨の地・薄い金属の縁）で作り、地は左下の体力の枠の一番濃い所と同じ透明度で、古い意匠（灰色の地・金の縁・角の丸み 8）を使わない",
 	function()
 		local serifu = testkit.readFile("src/client/Controllers/SerifuController.luau") :: string
 		local isho = testkit.readFile("src/client/HudIsho.luau") :: string
-		local hud = testkit.readFile("src/client/Controllers/HUDController.luau") :: string
-		expect(serifu ~= nil and isho ~= nil and hud ~= nil).toBe(true)
+		expect(serifu ~= nil and isho ~= nil).toBe(true)
 		expect(string.find(serifu, "local panel = HudIsho.shirase({", 1, true) ~= nil).toBe(true)
 		for _, old in { "Ui.Color.Panel", "UDim.new(0, 8)", '"UIStroke", { Color = Ui.Color.Accent' } do
 			if string.find(serifu, old, 1, true) then
@@ -60,9 +60,8 @@ test(
 			end
 		end
 		local shirase = string.match(isho, "HudIsho%.Shirase = {.-Transparency = ([%d%.]+)")
-		local panel = string.match(hud, "local PANEL_TRANSPARENCY = ([%d%.]+)")
 		expect(shirase ~= nil).toBe(true)
-		expect(shirase).toBe(panel)
+		expect(tonumber(shirase)).toBe(TairyokuWaku.OBI_TRANSPARENCY)
 	end
 )
 

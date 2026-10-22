@@ -1,6 +1,6 @@
 --!strict
 -- 操作と入力の対応表。PC（キーボードとマウス）とゲームパッドの割り当てと、画面に出すボタン表記を持つ。
--- 割り当てを変えるときは、この表だけを直す。InputController と HUD の操作の案内はここから引く。
+-- 割り当てを変えるときは、この表だけを直す。InputController と画面のボタン表記（秘計の枚・画面の操作の案内）はここから引く。
 -- 戦闘の操作（all）と画面の操作（menuAll。タイトル画面・出撃前の画面・窓）に分ける。戦闘の操作は戦闘のフェーズの出撃メンバー
 -- だけが送り、それ以外の間（ロビー・タイトル画面など）は割り当てを外して画面の操作に回す（InputController。#148）。
 --
@@ -10,7 +10,8 @@
 -- - ジャンプは Roblox 標準の割り当て（Space と A）のまま使うので、ここには置かない
 -- - 緊急回避はボタンではなく、ガード中の方向入力で出す
 -- - スマホの戦闘の操作ボタンは TouchControlsController が出す（ここには置かない。ジャンプはスマホも標準のジャンプボタン）
--- - 操作の案内を出し直す入力（Sosa）は戦闘の操作と同じ間だけ割り当て、サーバーへは送らない（HUD が案内を出し直す。#182）
+-- - 戦闘の HUD の操作の案内と、それを出し直す入力（H・十字キー下）は、#182 の PM判断 2026-10-22 18:46（常時 HUD の引き算）で
+--   消した。H と十字キー下は戦闘で使っていない
 
 export type Labels = {
 	Keyboard: string,
@@ -81,16 +82,6 @@ InputMap.Hikei = {
 	},
 } :: { Binding }
 
--- 戦闘の HUD の操作の案内を出し直す（#182 の PM判断 10/21 09:50。案内は出撃の開始と入力の種類が変わったときだけ出て消える）。
--- 戦闘のフェーズの出撃メンバーの間だけ受け付ける。左下の小さい「操作」の札をクリックかタッチで押しても同じ。
--- H は戦闘で使っていないキー、十字キーの下は秘計（左・上・右）の残り。START と SELECT は使わない
-InputMap.Sosa = {
-	trigger = "Press",
-	keyboard = { "KeyCode.H" },
-	gamepad = { "KeyCode.DPadDown" },
-	labels = { Keyboard = "H", Gamepad = "十字キー下" },
-} :: Operation
-
 -- イベントシーンのスキップ。再生中だけ受け付け、押したら取り消せない。
 -- Space と A は標準のジャンプと重なるので使わず、左手で押せる F と、戦闘で使わない R1 にする
 InputMap.Skip = {
@@ -140,27 +131,6 @@ InputMap.ShutsugekiHe = {
 -- ゲームパッドで選ぶボタンの扱いを、その入力の種類に決めて出す（Studio の模擬入力はキーボード扱いで届き、表記が切り替わらないため）
 InputMap.KIND_ATTRIBUTE = "InputKind"
 
--- 秘計の表記。操作の案内では枚をまとめて出す
-InputMap.HikeiLabels = { Keyboard = "1〜3", Gamepad = "十字キー" } :: Labels
-
-export type Hint = {
-	name: string,
-	labels: Labels,
-}
-
--- 戦闘の HUD の操作の案内。設計のボタン表と同じ順に、このゲームの戦闘の操作の名前とボタン表記を並べる（スキップは
--- イベントシーンの画面に出す）。Roblox 標準のジャンプ（Space・A）はどのゲームでも同じなので出さず、キーボードの行を
--- 左下の枠の幅に、字を縮めずに収める（#182 の PM判断 10/21 09:50）
-function InputMap.hints(): { Hint }
-	return {
-		{ name = "通常攻撃", labels = InputMap.Attack.labels },
-		{ name = "チャージ攻撃", labels = InputMap.ChargeKogeki.labels },
-		{ name = "ガード", labels = InputMap.Guard.labels },
-		{ name = "奥義", labels = InputMap.Ougi.labels },
-		{ name = "秘計", labels = InputMap.HikeiLabels },
-	}
-end
-
 -- 入力の文字列を Enum の種類と名前に分ける。形が違えば nil
 function InputMap.parse(input: string): (("KeyCode" | "UserInputType")?, string?)
 	local kind, name = string.match(input, "^(%a+)%.(%w+)$")
@@ -181,7 +151,7 @@ local function addEntries(result: { Entry }, name: string, binding: Binding)
 	end
 end
 
--- 戦闘の操作（と操作の案内の出し直しとイベントシーンのスキップ）のすべての入力を、操作の名前と一緒に列挙する
+-- 戦闘の操作（とイベントシーンのスキップ）のすべての入力を、操作の名前と一緒に列挙する
 -- （テストと重なりの確認に使う）
 function InputMap.all(): { Entry }
 	local result = {}
@@ -192,7 +162,6 @@ function InputMap.all(): { Entry }
 	for slot, binding in InputMap.Hikei do
 		addEntries(result, `Hikei{slot}`, binding)
 	end
-	addEntries(result, "Sosa", InputMap.Sosa)
 	addEntries(result, "Skip", InputMap.Skip)
 	return result
 end

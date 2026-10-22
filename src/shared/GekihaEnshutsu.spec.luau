@@ -567,7 +567,7 @@ local function hogoOf(status: TouchLayout.Rect): TouchLayout.Rect
 	return { x = status.x, y = status.y - 6 - 46, width = 300, height = 46 }
 end
 
--- PC の窓で避ける部品（PC の部品、見ている味方部隊の詳細、固定札、保護の間は保護の表示と上へ寄せた案内と台詞）
+-- PC の窓で避ける部品（PC の部品、見ている味方部隊の詳細、固定札、保護の間は保護の表示と上へ寄せた台詞）
 local function pcAvoidedOf(width: number, height: number, count: number, lift: number): { Named }
 	local screens = TouchLayout.pcScreensOf(width, height, count)
 	local list: { Named } = {}
@@ -576,7 +576,6 @@ local function pcAvoidedOf(width: number, height: number, count: number, lift: n
 	end
 	if lift > 0 then
 		table.insert(list, { name = "Hogo", rect = hogoOf(screens.Status) })
-		table.insert(list, { name = "LiftedHint", rect = shifted(screens.Hint, -lift) })
 		table.insert(list, { name = "LiftedSerifu", rect = shifted(screens.Serifu, -lift) })
 	end
 	local shosai = TouchLayout.pcButaiShosaiOf(width, height, count)
@@ -719,28 +718,37 @@ test(
 )
 
 test(
-	"PC の避ける部品には、再出撃の保護の間だけ保護の表示と上へ寄せた案内と台詞を入れる",
+	"PC の避ける部品には、再出撃の保護の間だけ保護の表示と上へ寄せた台詞を入れる",
 	function()
 		local normal = GekihaEnshutsu.pcObstaclesOf(1280, 720, 3, 0)
 		local lifted = GekihaEnshutsu.pcObstaclesOf(1280, 720, 3, 52)
-		expect(#lifted - #normal).toBe(3)
-		-- 本人の画面に近い 996x672 で秘計を持ち込んでいないとき、保護の間は上へ寄せた案内（窓の下から 136 + 52 が下端）に
-		-- 右の帯が掛かるので、大見出しを寄せた案内の上へずらす
-		local basho = GekihaEnshutsu.pcBashoOf(996, 672, 0, 52)
-		local fushime = basho.fushime
-		if not fushime then
-			error("保護の間に置けない")
+		expect(#lifted - #normal).toBe(2)
+		-- 保護の表示（左下の枠の上 6）と、52 上へ寄せた台詞（窓の下から 108 + 52 が下端）
+		local status = TouchLayout.pcScreensOf(1280, 720, 3).Status
+		local found = { hogo = false, serifu = false }
+		for _, r in lifted do
+			if r.x == 24 and r.y == status.y - 6 - 46 and r.width == 300 and r.height == 46 then
+				found.hogo = true
+			end
+			if r.x == 24 and r.y == 720 - 108 - 96 - 52 and r.width == 440 and r.height == 96 then
+				found.serifu = true
+			end
 		end
-		local liftedHintTop = 672 - 24 - 84 - 8 - 20 - 52
-		expect(fushime.y + fushime.height + 8).toBe(liftedHintTop)
-		expect(fushime.x).toBe(996 - 24 - 320)
-		-- 秘計の枚を出していれば、一群の上（窓の下から 190）に置いて寄せた案内と 8 以上あく
+		expect(found).toEqual({ hogo = true, serifu = true })
+		-- 本人の画面に近い 996x672 では、保護の間も大見出しを右下の一群の上に置き、保護の有無で置き場所を変えない
+		-- （#182 の PM判断 2026-10-22 18:46 で左下の枠の上の操作の案内を消したので、寄せた案内の上へずらさない）
+		for _, count in { 0, 3 } do
+			local nashi = GekihaEnshutsu.pcBashoOf(996, 672, count, 0).fushime
+			local ari = GekihaEnshutsu.pcBashoOf(996, 672, count, 52).fushime
+			if not nashi or not ari then
+				error(`枚{count}: 置けない`)
+			end
+			expect({ ari.x, ari.y }).toEqual({ nashi.x, nashi.y })
+			expect(ari.x).toBe(996 - 24 - 320)
+		end
+		-- 秘計の枚を出していれば、一群の上（窓の下から 190）に置く
 		local withHikei = GekihaEnshutsu.pcBashoOf(996, 672, 3, 52).fushime
-		if not withHikei then
-			error("秘計の枚を出した保護の間に置けない")
-		end
-		expect(withHikei.y).toBe(672 - 190 - 8 - 80)
-		expect(liftedHintTop - (withHikei.y + withHikei.height) >= 8).toBe(true)
+		expect(withHikei and withHikei.y).toBe(672 - 190 - 8 - 80)
 	end
 )
 
@@ -826,15 +834,16 @@ test(
 )
 
 test(
-	"PC の低い窓では、大見出しを操作の案内の上へずらし、画面の真ん中より上には置かない",
+	"PC の低い窓では、大見出しを右下の一群の上に置き、画面の真ん中より上には置かない",
 	function()
-		-- 秘計を持ち込んでいない 996x672 では、撃破の上の帯の下端が操作の案内（820 幅）に掛かるので、案内の上へずらす
+		-- 秘計を持ち込んでいない 996x672 では、連続撃破の帯（窓の下から 128 が上端）の上に 8 あけて置く（#182 の PM判断
+		-- 2026-10-22 18:46 で左下の枠の上の操作の案内を消したので、前のように案内の上へずらさない）
 		local basho = GekihaEnshutsu.pcBashoOf(996, 672, 0)
 		local fushime = basho.fushime
 		if not fushime then
 			error("置けない")
 		end
-		expect({ fushime.x, fushime.y }).toEqual({ 996 - 24 - 320, 672 - 24 - 84 - 8 - 20 - 8 - 80 })
+		expect({ fushime.x, fushime.y }).toEqual({ 996 - 24 - 320, 672 - 128 - 8 - 80 })
 		for count = 0, 3 do
 			for width = 640, 2600, 40 do
 				for height = 360, 1200, 20 do

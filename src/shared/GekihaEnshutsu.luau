@@ -936,7 +936,7 @@ local function hogoOf(status: Rect): Rect
 end
 
 -- PC の窓で、大見出しが避ける部品。PC の部品（TouchLayout.pcScreensOf。右下の一群の連続撃破の帯も）、見ている味方部隊の詳細、
--- 中にいる拠点の固定札。lift が 0 より大きければ（再出撃の保護の間）、保護の表示と、上へ寄せた操作の案内と台詞も避ける
+-- 中にいる拠点の固定札。lift が 0 より大きければ（再出撃の保護の間）、保護の表示と、上へ寄せた台詞も避ける
 function GekihaEnshutsu.pcObstaclesOf(width: number, height: number, hikeiCount: number, lift: number?): { Rect }
 	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
 	local obstacles: { Rect } = {}
@@ -946,7 +946,6 @@ function GekihaEnshutsu.pcObstaclesOf(width: number, height: number, hikeiCount:
 	local up = lift or 0
 	if up > 0 then
 		table.insert(obstacles, hogoOf(screens.Status))
-		table.insert(obstacles, lifted(screens.Hint, up))
 		table.insert(obstacles, lifted(screens.Serifu, up))
 	end
 	local shosai = TouchLayout.pcButaiShosaiOf(width, height, hikeiCount)
@@ -961,7 +960,7 @@ function GekihaEnshutsu.pcObstaclesOf(width: number, height: number, hikeiCount:
 end
 
 -- PC の窓（安全な範囲の実際の大きさ width x height）での、節目の大見出しと連続撃破の札の置き場所。hikeiCount は右下に出している
--- 秘計の枚の数、lift は再出撃の保護の間に左下の操作の案内と台詞を上へ寄せる高さ（Ui.hudLift。省くと 0）。
+-- 秘計の枚の数、lift は再出撃の保護の間に左下の HUD の上の台詞を上へ寄せる高さ（Ui.hudLift。省くと 0）。
 -- 札は撃破の直上に空けた帯（TouchLayout.pcScreensOf の Renzoku。撃破の表示と秘計の枚と同じく、いつも空けておく右下の一群）に
 -- 右端をそろえて置く。大見出しは右下の一群（秘計の枚を出していればその上端、なければ帯の上端）の上に右端をそろえて置き、
 -- 入らなければ撃破の左に置く。大見出しは縮めて試し（0.7 倍まで）、置けなければ nil
@@ -984,7 +983,7 @@ function GekihaEnshutsu.pcBashoOf(width: number, height: number, hikeiCount: num
 	}
 
 	-- 右の一群の上端（秘計の枚を出していればその上端、なければ連続撃破の帯の上端）と、撃破の左の下端。
-	-- 下端に置けなければ、掛かる部品（操作の案内など）の上へずらす。真ん中のプレイヤーと近くの敵を隠さないよう、
+	-- 下端に置けなければ、掛かる部品（左下の体力の枠など）の上へずらす。真ん中のプレイヤーと近くの敵を隠さないよう、
 	-- 右の帯は画面の上から PC_MIGI_TOP、撃破の左は PC_HIDARI_TOP の割合より上へはずらさない
 	local hikei = screens.Hikei
 	local stackTop = if hikei then hikei.y else obi.y

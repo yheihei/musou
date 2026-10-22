@@ -13,7 +13,7 @@
 --   GekihaEnshutsu.luau が同じ値を読むので、変えると PC とタッチの配置と固定札の置き場所が一緒に動く
 --   （TouchLayout.spec.luau と GekihaEnshutsu.spec.luau の配置の検査で確かめてから変える）
 -- - 役割が同じで値が違う所は、狭い画面の実描画を見てからそろえるかを決める（そろえる候補）。左下の枠の上に積む保護の表示
---   （TsumiHogo 6）と操作の案内（TsumiAnnai 8）、隣の部品との間（TonariShosai 6・TonariShirase 12・
+--   （TsumiHogo 6）と PC の台詞（TsumiSerifu 12）、隣の部品との間（TonariShosai 6・TonariShirase 12・
 --   TonariKazari 8・固定札の KoteiGap 6）、PC の秘計の枚どうし（Narabi 6）とタッチの配置の枚どうし（TouchControls 節の Gap 12）
 -- - PC の右下の秘計の枚・連続撃破の帯・撃破の合計は、近い一群に見せるため、間を TonariRenzoku（4）だけにする（#182 の PM判断
 --   10/21 20:52。本人の資料の A「墨斬り」の右下の並び）。そろえる候補には入れない
@@ -47,10 +47,11 @@ HudKankaku.SemaiWakuYoko = 8
 
 -- 画面の端と HUD の部品の間（左下の体力の枠・右下の撃破の表示・台詞・ミニマップの右。PC とタッチの配置で同じ）
 HudKankaku.Hashi = 24
--- 左下の体力の枠と、その上に積む部品の間。再出撃の保護の表示と、操作の案内（「操作」の札も同じ位置）。
--- 保護の間に操作の案内と台詞を上へ寄せる高さは、保護の表示の高さ + TsumiHogo
+-- 左下の体力の枠と、その上に積む部品の間。再出撃の保護の表示と、PC の戦闘中の台詞（SerifuController。#182 の PM判断
+-- 2026-10-22 18:46 で枠の上の操作の案内を消し、台詞を枠の上へ下げた。前の台詞と案内の間と同じ 12）。
+-- 保護の間に台詞を上へ寄せる高さは、保護の表示の高さ + TsumiHogo
 HudKankaku.TsumiHogo = 6
-HudKankaku.TsumiAnnai = 8
+HudKankaku.TsumiSerifu = 12
 -- 同じ部品を並べる間。PC の右下の秘計の枚どうしと、ミニマップの左に積む秘計の知らせどうし
 HudKankaku.Narabi = 6
 -- 隣の部品との間。ミニマップとその下の見ている部隊の詳細（PC の詳細はほかの部品ともこの幅をあける）、ミニマップとその左の

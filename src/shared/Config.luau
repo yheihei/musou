@@ -805,11 +805,6 @@ export type SumiobiSection = {
 	Hikei: SumiobiHikei,
 }
 
-export type SosaAnnaiSection = {
-	ShowSeconds: number,
-	FadeSeconds: number,
-}
-
 export type BgmSection = {
 	Volume: { [string]: number },
 	FadeTime: number,
@@ -928,7 +923,6 @@ export type Config = {
 	GekihaEnshutsu: GekihaEnshutsuSection,
 	DaiEnshutsu: DaiEnshutsuSection,
 	Sumiobi: SumiobiSection,
-	SosaAnnai: SosaAnnaiSection,
 	Bgm: BgmSection,
 	BattleStatus: BattleStatusSection,
 	Minimap: MinimapSection,
@@ -3056,14 +3050,6 @@ local Config: Config = {
 			SetsumeiFade = 0.15,
 			Zure = 40, -- 消すときに右へ動かす距離
 		},
-	},
-
-	-- 戦闘の HUD の操作の案内（#182 の PM判断 10/21 09:50。HUD の監査の 13）。出す・消す判断は SosaAnnai.luau、
-	-- 表示は HUDController にある。案内はいつも出さず、出撃の開始と、入力の種類が変わって案内の表記（キーボードとマウスか、
-	-- ゲームパッドか）が替わったときに出す。どちらも PM判断の仮の値で、遊んで確かめた値ではない
-	SosaAnnai = {
-		ShowSeconds = 8, -- 案内を出しておく秒数
-		FadeSeconds = 0.5, -- 案内を薄くして消すのにかける秒数。消えきったら小さい「操作」の札を出す
 	},
 
 	-- BGM。曲は Bgm.luau の登録表にあり、クライアントの BgmController が場面に合わせて流す

@@ -39,8 +39,7 @@ test(
 		for _, line in
 			{
 				"local PANEL_PADDING = HudKankaku.WakuYoko",
-				"local PANEL_PADDING_RIGHT = HudKankaku.WakuYoko",
-				"local narabi = TairyokuWaku.narabiOf(mieru)",
+				"local NARABI = TairyokuWaku.narabi()",
 				"local haichi = HikeiMai.haichiOf(keyText, definition.displayName)",
 				"Position = UDim2.fromOffset(PANEL_PADDING, 3)",
 			}
@@ -49,14 +48,15 @@ test(
 				error(`HUDController.luau に「{line}」が無い`)
 			end
 		end
-		-- 左下の枠の見出し・ゲージ・体力の数の欄（並びは TairyokuWaku.narabiOf。人物の丸い絵の右も Retsu）
+		-- 左下の枠の見出し・ゲージ・体力の数の欄と、2行の上下の余白（並びは TairyokuWaku.narabi）
 		local waku = testkit.readFile("src/shared/TairyokuWaku.luau") :: string
 		expect(waku ~= nil).toBe(true)
 		for _, line in
 			{
 				"local gaugeX = left + TairyokuWaku.MIDASHI_WIDTH + HudKankaku.Kumi",
 				"gaugeWidth = MIGI - TairyokuWaku.SUU_WIDTH - HudKankaku.Retsu - gaugeX",
-				"left += TairyokuWaku.KAO_SIZE + HudKankaku.Retsu",
+				"row1Y = HudKankaku.WakuTate + half,",
+				"row2Y = TairyokuWaku.HEIGHT - HudKankaku.WakuTate - half,",
 				"local MIGI = TairyokuWaku.WIDTH - HudKankaku.WakuYoko",
 			}
 		do
@@ -135,7 +135,7 @@ test(
 local KANKAKU_IMA = {
 	Hashi = 24,
 	TsumiHogo = 6,
-	TsumiAnnai = 8,
+	TsumiSerifu = 12,
 	Narabi = 6,
 	TonariRenzoku = 4,
 	TonariShosai = 6,
@@ -167,14 +167,12 @@ local YOMU_FILES: { { path: string, has: { string }, old: { string } } } = {
 			"local HIKEI_GAP = HudKankaku.Narabi",
 			"local HIKEI_ABOVE = HudKankaku.TonariRenzoku * 2 + GekihaEnshutsu.RENZOKU_HEIGHT",
 			"local HOGO_GAP = HudKankaku.TsumiHogo",
-			"local HINT_GAP = HudKankaku.TsumiAnnai",
 			"-(MARGIN + GEKIHASU_HEIGHT + HIKEI_ABOVE)",
 		},
 		old = {
 			"local MARGIN = 24",
 			"local HIKEI_GAP = 6",
 			"local HOGO_GAP = 6",
-			"local HINT_GAP = 8",
 			"GEKIHASU_HEIGHT + 10",
 		},
 	},
@@ -187,7 +185,7 @@ local YOMU_FILES: { { path: string, has: { string }, old: { string } } } = {
 			"local NOTICE_ITEM_HEIGHT = 56 + HudKankaku.Narabi",
 			"local SHOSAI_GAP = HudKankaku.TonariShosai",
 			"local HOGO_GAP = HudKankaku.TsumiHogo",
-			"local PC_HINT_GAP = HudKankaku.TsumiAnnai",
+			"local PC_SERIFU_BOTTOM = SCREEN_MARGIN + STATUS_HEIGHT + HudKankaku.TsumiSerifu",
 			"local PC_HIKEI_GAP = HudKankaku.Narabi",
 			"local PC_RENZOKU_GAP = HudKankaku.TonariRenzoku",
 			"local PC_HIKEI_ABOVE = PC_RENZOKU_GAP * 2 + PC_RENZOKU_HEIGHT",
@@ -198,7 +196,6 @@ local YOMU_FILES: { { path: string, has: { string }, old: { string } } } = {
 			"56 + 6",
 			"local SHOSAI_GAP = 6",
 			"local HOGO_GAP = 6",
-			"local PC_HINT_GAP = 8",
 			"local PC_HIKEI_GAP = 6",
 			"local PC_HIKEI_ABOVE = 10",
 		},
@@ -220,8 +217,12 @@ local YOMU_FILES: { { path: string, has: { string }, old: { string } } } = {
 	},
 	{
 		path = "src/client/Controllers/SerifuController.luau",
-		has = { "local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)", "local MARGIN = HudKankaku.Hashi" },
-		old = { "local MARGIN = 24" },
+		has = {
+			"local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)",
+			"local MARGIN = HudKankaku.Hashi",
+			"local BOTTOM = MARGIN + TairyokuWaku.HEIGHT + HudKankaku.TsumiSerifu",
+		},
+		old = { "local MARGIN = 24", "local BOTTOM = 148" },
 	},
 	{
 		path = "src/client/Controllers/MinimapController.luau",
@@ -295,15 +296,16 @@ end
 
 -- 代表の窓と端末の配置（x, y, 幅, 高さ）。HUD の間隔の決まりに移す前（ff42b35）の配置の計算と同じ値（PC の右下の一群は、
 -- #182 の PM判断 10/21 20:52 で連続撃破の帯を撃破数の直上に空けた後の値）。
--- Studio の窓（ViewportSize 1179x819）の安全な範囲は 1179x761（上のバーの 58 を除く）
+-- Studio の窓（ViewportSize 1179x819）の安全な範囲は 1179x761（上のバーの 58 を除く）。#182 の PM判断 2026-10-22 18:46 で、
+-- 左下の体力の枠を撃破の表示と同じ高さ 72 にし、枠の上の操作の案内を消して、台詞を枠の上 12（TsumiSerifu）まで下げた
 test(
 	"部品と部品の間と画面の端からの余白で決まる PC の配置は、Studio の窓で今の値のまま",
 	function()
 		local width, height = 1179, 761
 		local screens = TouchLayout.pcScreensOf(width, height, 3)
-		expectRect("左下の体力の枠", screens.Status, { 24, 653, 460, 84 })
-		expectRect("操作の案内", screens.Hint, { 24, 625, 820, 20 })
-		expectRect("台詞", screens.Serifu, { 24, 517, 440, 96 })
+		expectRect("左下の体力の枠", screens.Status, { 24, 665, 460, 72 })
+		expect(screens.Hint).toBe(nil)
+		expectRect("台詞", screens.Serifu, { 24, 557, 440, 96 })
 		expectRect("撃破の表示", screens.Gekihasu, { 915, 665, 240, 72 })
 		-- 秘計の枚の並びは、撃破数の直上の連続撃破の帯（4 + 28 + 4）の上に積む（#182 の PM判断 10/21 20:52 で 26 上がった）
 		expectRect("連続撃破の帯", screens.Renzoku, { 915, 633, 240, 28 })
@@ -314,9 +316,9 @@ test(
 		local card, basho = TouchLayout.pcKoteiFudaOf(width, height, 3)
 		expectRect("中にいる拠点の固定札", card, { 309.5, 82, 200, 50 })
 		expect(basho).toBe("BelowStatusLeft")
-		-- 再出撃の保護の間（52 上へ寄せる）の、保護の表示と、上へ寄せた操作の案内と台詞
+		-- 再出撃の保護の間（52 上へ寄せる）の、保護の表示と、上へ寄せた台詞
 		local obstacles = GekihaEnshutsu.pcObstaclesOf(width, height, 3, 52)
-		for _, expected in { { 24, 601, 300, 46 }, { 24, 573, 820, 20 }, { 24, 465, 440, 96 } } do
+		for _, expected in { { 24, 613, 300, 46 }, { 24, 505, 440, 96 } } do
 			if not hasRect(obstacles, expected) then
 				error(
 					`撃破の飾りが避ける部品に ({expected[1]}, {expected[2]}) の {expected[3]}x{expected[4]} が無い`

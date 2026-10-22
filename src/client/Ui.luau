@@ -449,7 +449,7 @@ function Ui.onTouchInputChanged(callback: (boolean) -> ()): RBXScriptConnection
 end
 
 -- 左下の HUD が上へ伸びている高さ（縮める前のピクセル）。再出撃の保護の表示を出している間だけ 0 より大きい（HUDController が決める）。
--- 左下の HUD の上に置く戦闘中の台詞（SerifuController）は、この高さだけ上へ寄せる（保護の表示と、上へ寄せた操作の案内に重ねない）
+-- 左下の HUD の上に置く戦闘中の台詞（SerifuController）は、この高さだけ上へ寄せる（保護の表示に重ねない）
 local hudLift = 0
 local hudLiftChanged = Instance.new("BindableEvent")
 

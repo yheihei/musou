@@ -5,16 +5,18 @@
 -- 続けて届いた台詞は順番に出し、順番待ちの上限を超えたら古い台詞から捨てる。
 -- 1本を出しておく秒数と順番待ちの上限は Config.luau の Serifu 節、文は ReplicatedStorage.Shared.Serifu にある。
 --
--- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、左下の体力の枠と同じ系統に
---   そろえる（HUD 監査の 17）。話者の名前は会話窓と同じ色のまま
+-- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、秘計の知らせと再出撃の保護の
+--   表示と同じ系統にそろえる（HUD 監査の 17）。話者の名前は会話窓と同じ色のまま
 -- - 顔は会話窓と同じ顔グラフィックの登録表から引く。登録の無い話者は顔の枠を出さない
 -- - 長い台詞は折り返し、枠に収まらなければ文字を小さくする（TEXT_SIZE_MIN まで）
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間）では、枠を少し狭く高くし（TOUCH_WIDTH x TOUCH_HEIGHT）、
 --   ReplicatedStorage.Shared.TouchLayout が決めた位置（ボタンと秘計の知らせを避ける）に、決めた倍率で縮めて出す。
 --   倍率は戦闘の画面の倍率より大きく、一番小さい文字（TEXT_SIZE_MIN）が読める下限（Config.luau の SmallScreen 節の
 --   MinTextSize）を下回らない（Ui.touchLayout の placement の serifu と serifuScale）
--- - 左下の HUD が上へ伸びている間（再出撃の保護の表示。Ui.hudLift）は、その高さだけ上へ寄せる（#117。保護の残りの秒数と
---   上へ寄せた操作の案内を隠さない）。タッチの配置では戦闘の画面の倍率を掛けて寄せる
+-- - PC では左下の体力の枠の上に HudKankaku.TsumiSerifu あけて置く（#182 の PM判断 2026-10-22 18:46 で枠の上の操作の案内を
+--   消したので、案内の分だけ下げた。ReplicatedStorage.Shared.TouchLayout の PC_SERIFU_BOTTOM と同じ値）
+-- - 左下の HUD が上へ伸びている間（再出撃の保護の表示。Ui.hudLift）は、その高さだけ上へ寄せる（#117。保護の残りの秒数を
+--   隠さない）。タッチの配置では戦闘の画面の倍率を掛けて寄せる
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
@@ -25,15 +27,16 @@ local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
+local TairyokuWaku = require(ReplicatedStorage.Shared.TairyokuWaku)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local Ui = require(script.Parent.Parent.Ui)
 
 local SerifuController = {}
 
--- 画面の端からの余白（HUD の間隔の決まりの HudKankaku.Hashi）、HUD（左下の枠と操作の案内）の上に置くための下の余白、
+-- 画面の端からの余白（HUD の間隔の決まりの HudKankaku.Hashi）、HUD（左下の体力の枠。TairyokuWaku）の上に置くための下の余白、
 -- 枠と顔の大きさ（ピクセル）
 local MARGIN = HudKankaku.Hashi
-local BOTTOM = 148
+local BOTTOM = MARGIN + TairyokuWaku.HEIGHT + HudKankaku.TsumiSerifu
 local WIDTH = 440
 local HEIGHT = 96
 local FACE_SIZE = 84

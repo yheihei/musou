@@ -29,7 +29,7 @@
 -- - 中にいる拠点の固定札（#180 の PM判断 10/19。選び方は LabelSentaku.luau）は、候補の位置を順に試し、ほかの部品と間を
 --   あけられる最初の位置に置く。候補は、戦況の真下の中央、戦況の真下で戦況の左端にそろえた位置、戦況の右（画面の右上。
 --   ミニマップの上）、画面の左端の戦況の真下の高さ、下の段の真ん中（左下の HUD と右下の部品の間）の順。
---   再出撃の保護の間に上へ寄せる操作の案内と台詞と、保護の表示も避ける（保護の有無で置き場所を変えないよう、寄せる前と
+--   再出撃の保護の間に上へ寄せる台詞と、保護の表示も避ける（保護の有無で置き場所を変えないよう、寄せる前と
 --   寄せた後の両方を避ける）。置ける候補が無い画面では nil（固定札を出さず、中にいる拠点はワールドの名札で出す）。
 --   PC（pcKoteiFudaOf）は縮めずに置き、間を Config.luau の LabelSentaku 節の KoteiGap あける。タッチの配置（compute）は
 --   読める下限（withReadableFloor）で止めた倍率で置き、ボタン・ジャンプボタン・台詞・ほかの部品・詳細・サムスティックの範囲と
@@ -45,6 +45,7 @@ local Config = require("./Config")
 local Hikei = require("./Hikei")
 local HudKankaku = require("./HudKankaku")
 local SmallScreen = require("./SmallScreen")
+local TairyokuWaku = require("./TairyokuWaku")
 
 export type Rect = {
 	x: number,
@@ -103,8 +104,8 @@ local TouchLayout = {}
 -- ほかの戦闘の画面の部品の位置と大きさ（設計の大きさのピクセル）。大きさは各コントローラーの定数と同じ値にする（変えたら
 -- ここも直す）。部品と部品の間と画面の端からの余白は、コントローラーと同じ HUD の間隔の決まり（HudKankaku.luau）を読む
 local SCREEN_MARGIN = HudKankaku.Hashi -- 画面の端（HUDController・SerifuController の MARGIN と、Ui.Minimap の Right）
-local STATUS_WIDTH = 460 -- HUDController の PANEL_WIDTH（左下の体力と奥義ゲージの枠）
-local STATUS_HEIGHT = 84 -- HUDController の PANEL_HEIGHT
+local STATUS_WIDTH = TairyokuWaku.WIDTH -- HUDController の PANEL_WIDTH（左下の体力と奥義ゲージの枠）
+local STATUS_HEIGHT = TairyokuWaku.HEIGHT -- HUDController の PANEL_HEIGHT
 local GEKIHASU_WIDTH = 240 -- HUDController の撃破数の枠
 local GEKIHASU_HEIGHT = 72 -- HUDController の GEKIHASU_HEIGHT
 local BATTLE_STATUS_TOP = 8 -- BattleStatusController の TOP
@@ -118,7 +119,9 @@ local NOTICE_WIDTH = 320 -- HikeiNoticeController の WIDTH（知らせ1件の�
 -- HikeiNoticeController の HEIGHT + 知らせどうしの間（知らせ1件。積む数は HikeiNoticeMax）
 local NOTICE_ITEM_HEIGHT = 56 + HudKankaku.Narabi
 local NOTICE_TEXT_MIN = 14 -- HikeiNoticeController の知らせの一番小さい文字（Detail の Ui.TextSize.Small）
-local SERIFU_BOTTOM = 148 -- SerifuController の BOTTOM（既定の位置の、画面の下端から枠の下端まで）
+-- タッチの配置で台詞を置く既定の位置（画面の下端から枠の下端まで。設計の大きさ）。PC の位置（PC_SERIFU_BOTTOM）は、#182 の
+-- PM判断 2026-10-22 18:46 で左下の枠の上の操作の案内を消したときに下げた。タッチの配置は案内を出していなかったので前の値のまま
+local SERIFU_BOTTOM = 148
 local SERIFU_WIDTH = 360 -- SerifuController の TOUCH_WIDTH（タッチの配置での枠の幅）
 local SERIFU_HEIGHT = 108 -- SerifuController の TOUCH_HEIGHT（タッチの配置での枠の高さ）
 local SERIFU_TEXT_MIN = 13 -- SerifuController の TEXT_SIZE_MIN（長い台詞を縮めて収めるときの一番小さい文字）
@@ -138,13 +141,11 @@ local KOTEI_COMPACT_HEIGHT = 38
 local HOGO_WIDTH = 300 -- HUDController の HOGO_WIDTH（再出撃の保護の表示。左下の枠の上に出す）
 local HOGO_HEIGHT = 46 -- HUDController の HOGO_HEIGHT
 local HOGO_GAP = HudKankaku.TsumiHogo -- 左下の枠と保護の表示の間（HUDController の HOGO_GAP と同じ値）
--- HUDController が再出撃の保護の間に、左下の操作の案内と台詞を上へ寄せる高さ（HOGO_HEIGHT + HOGO_GAP。Ui.hudLift の値）
+-- HUDController が再出撃の保護の間に、左下の HUD の上の台詞を上へ寄せる高さ（HOGO_HEIGHT + HOGO_GAP。Ui.hudLift の値）
 local HUD_LIFT = HOGO_HEIGHT + HOGO_GAP
 -- タッチの配置でない画面（PC）だけの部品の位置と大きさ（ピクセル）。各コントローラーの定数と同じ値にする（変えたらここも直す）
--- HUDController の操作の案内（Hint）の幅と高さ。案内が消えている間に出す「操作」の札（SosaFuda）も、この範囲の左端に置く
-local PC_HINT_WIDTH = 820
-local PC_HINT_HEIGHT = 20
-local PC_HINT_GAP = HudKankaku.TsumiAnnai -- 左下の枠と操作の案内の間（HUDController の HINT_GAP と同じ値）
+-- SerifuController の BOTTOM（PC の台詞の、画面の下端から枠の下端まで。左下の体力の枠の上に HudKankaku.TsumiSerifu あける）
+local PC_SERIFU_BOTTOM = SCREEN_MARGIN + STATUS_HEIGHT + HudKankaku.TsumiSerifu
 local PC_HIKEI_WIDTH = 112 -- HUDController の HIKEI_WIDTH（右下の撃破数の上に、右寄せで並べる秘計の枚）
 local PC_HIKEI_HEIGHT = 58 -- HUDController の HIKEI_HEIGHT
 local PC_HIKEI_GAP = HudKankaku.Narabi -- 秘計の枚どうしの間（HUDController の HIKEI_GAP と同じ値）
@@ -292,7 +293,7 @@ end
 -- タッチの配置でない画面（PC）の、戦闘の画面の部品の範囲（安全な範囲のピクセル。縮めない）。hikeiCount は右下に出している
 -- 秘計の枚の数（持ち込みの数。0 なら並びを出さないので Hikei を入れない）。秘計の知らせは出ていないときも、出たときの範囲
 -- （積める件数のすべて）を返す。撃破数の直上の連続撃破の帯（Renzoku）も、札を出していないときも空けた範囲を返す。
--- 再出撃の保護の間（最大3秒）に左下の操作の案内と台詞を上へ寄せる高さ（Ui.hudLift）は見ない
+-- 再出撃の保護の間（最大3秒）に左下の HUD の上の台詞を上へ寄せる高さ（Ui.hudLift）は見ない
 function TouchLayout.pcScreensOf(width: number, height: number, hikeiCount: number): { [string]: Rect }
 	local status = rect(SCREEN_MARGIN, height - SCREEN_MARGIN - STATUS_HEIGHT, STATUS_WIDTH, STATUS_HEIGHT)
 	local gekihasu = rect(
@@ -303,8 +304,7 @@ function TouchLayout.pcScreensOf(width: number, height: number, hikeiCount: numb
 	)
 	local screens: { [string]: Rect } = {
 		Status = status,
-		Hint = rect(SCREEN_MARGIN, status.y - PC_HINT_GAP - PC_HINT_HEIGHT, PC_HINT_WIDTH, PC_HINT_HEIGHT),
-		Serifu = rect(SCREEN_MARGIN, height - SERIFU_BOTTOM - PC_SERIFU_HEIGHT, PC_SERIFU_WIDTH, PC_SERIFU_HEIGHT),
+		Serifu = rect(SCREEN_MARGIN, height - PC_SERIFU_BOTTOM - PC_SERIFU_HEIGHT, PC_SERIFU_WIDTH, PC_SERIFU_HEIGHT),
 		Gekihasu = gekihasu,
 		Renzoku = rect(gekihasu.x, gekihasu.y - PC_RENZOKU_GAP - PC_RENZOKU_HEIGHT, GEKIHASU_WIDTH, PC_RENZOKU_HEIGHT),
 		BattleStatus = rect(
@@ -452,7 +452,7 @@ end
 
 -- タッチの配置でない画面（PC）での、中にいる拠点の固定札の範囲と候補の名前（安全な範囲のピクセル）。width と height は
 -- 安全な範囲の実際の大きさ、hikeiCount は右下に出している秘計の枚の数。固定札は縮めずに置き、PC の部品（pcScreensOf）・
--- 再出撃の保護の間に上へ寄せた操作の案内と台詞・保護の表示・見ている味方部隊の詳細（置ける窓だけ）と、Config.luau の
+-- 再出撃の保護の間に上へ寄せた台詞・保護の表示・見ている味方部隊の詳細（置ける窓だけ）と、Config.luau の
 -- LabelSentaku 節の KoteiGap 以上あけられる最初の候補を選ぶ。lift は保護の間に寄せる高さで、省くと HUDController の値
 -- （0 なら保護を出さない画面として測る。確かめる用）。通常の固定札をどこにも置けなければ、省スペース版の固定札を同じ順で
 -- 試す。3つ目の返り値は省スペース版を置いたか。どちらも置けなければ nil
@@ -469,7 +469,6 @@ function TouchLayout.pcKoteiFudaOf(
 		table.insert(obstacles, screen)
 	end
 	if up > 0 then
-		table.insert(obstacles, lifted(screens.Hint, up))
 		table.insert(obstacles, lifted(screens.Serifu, up))
 		table.insert(obstacles, hogoOf(screens.Status))
 	end
@@ -491,7 +490,7 @@ end
 
 -- タッチの配置での、ほかの戦闘の画面の部品の範囲（設計の大きさ）。width と height は設計の大きさ、
 -- scale は戦闘の画面を縮める倍率（省くと 1）。秘計の知らせは出ていないときも、出たときの範囲（積める件数のすべて）を返す。
--- 台詞はボタンを置いてから置くので含めない（compute の serifu）。HUD の秘計の枚と操作の案内はタッチの配置では隠すので含めない
+-- 台詞はボタンを置いてから置くので含めない（compute の serifu）。HUD の秘計の枚はタッチの配置では隠すので含めない
 function TouchLayout.screensOf(
 	width: number,
 	height: number,
