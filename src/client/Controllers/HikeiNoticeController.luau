@@ -4,7 +4,10 @@
 -- 文は ReplicatedStorage.Shared.HikeiNotice、出しておく秒数は Config.luau の Hikei 節の NoticeTime にある。
 -- 上忍の一時退避・再出撃・再出撃不可・撤退の知らせ（Remotes.NotifyGundan。#181 の PM判断 2026-10-21 20:14）も、同じ並びに
 -- 同じ枠と秒数で、上忍の軍の色の帯を付けて出す（文は ReplicatedStorage.Shared.GundanNotice。見出しは「{名前}が一時退避」の
--- 形で長くなるので、枠の幅に入らなければ添える文の大きさまで縮める。効果音は鳴らさない）
+-- 形で長くなるので、枠の幅に入らなければ添える文の大きさまで縮める）。軍団の知らせには、プレイヤーの側から見た良報（敵将の
+-- 一時退避・再出撃不可・撤退と味方の再出撃。拠点の制圧の法螺貝 Seiatsu）か悪報（味方将の一時退避・再出撃不可・撤退と敵の
+-- 再出撃。拠点の陥落の太鼓 Kanraku）の音を添える（#138 の PM判断 2026-10-22。判断と間隔は HokokuOtoKanri。同じ撃破の続きと
+-- 続けて届いた同じ系統の知らせは鳴らさず、戦闘の出撃メンバーでない間（GekihaHyoji.isActive）も鳴らさない）
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、戦闘中の台詞と同じ系統に
 --   そろえる（HUD 監査の 17）。消すときは地・帯・文字と一緒に縁も薄くする
@@ -13,7 +16,9 @@
 --   （ミニマップの下に積むと、低い画面で右下の HUD と重なるため）
 -- - 出しておけるのは MAX_NOTICES 件まで。超えたら古いものから消す
 -- - 入力を受け取らない表示だけなので、出している間も操作はそのまま
--- - 発動の知らせ（どちらの軍の秘計でも）には、秘計の発動の効果音（HikeiHatsudo）を添える。ほかの知らせは鳴らさない
+-- - 発動の知らせ（どちらの軍の秘計でも）には、秘計の発動の効果音（HikeiHatsudo）を添える（良報・悪報の音に替えない）。
+--   鳴らしたことを HokokuOtoKanri に知らせ、少しの間、良報・悪報の音を重ねない。秘計のほかの知らせ・拠点の制圧の知らせ
+--   （制圧の音は BattleStatusController が鳴らす）・撃破の札の枠には、ここでは音を足さない
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間）では、画面の大きさに合わせて並びごと縮める（Ui.fitTouchLayout）。
 --   ただし一番小さい文字（Detail の Ui.TextSize.Small）が読める下限（Config.luau の SmallScreen 節の MinTextSize）を
 --   下回るほどは縮めず（TouchLayout.hikeiNoticeScaleOf）、その分、出しておく件数を Config.luau の TouchControls 節の
@@ -62,6 +67,7 @@ local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local HudIsho = require(script.Parent.Parent.HudIsho)
+local HokokuOtoKanri = require(script.Parent.Parent.HokokuOtoKanri)
 local Ui = require(script.Parent.Parent.Ui)
 
 local HikeiNoticeController = {}
@@ -868,6 +874,7 @@ local function watchKyoten(kyoten: Instance)
 end
 
 function HikeiNoticeController.start()
+	HokokuOtoKanri.start()
 	list = Ui.create("Frame", {
 		Name = "List",
 		AnchorPoint = Vector2.new(1, 0),
@@ -899,6 +906,7 @@ function HikeiNoticeController.start()
 		show(received)
 		if received.kind == "Hatsudo" then
 			SoundPlayer.playUi("HikeiHatsudo")
+			HokokuOtoKanri.hikeiHatsudo()
 		end
 	end)
 	local gundanRemote = remotes:WaitForChild("NotifyGundan") :: RemoteEvent
@@ -907,7 +915,9 @@ function HikeiNoticeController.start()
 			warn("HikeiNoticeController: 上忍の軍団の知らせの形が正しくない")
 			return
 		end
-		showGundan(notice :: GundanNotice.Notice)
+		local received = notice :: GundanNotice.Notice
+		showGundan(received)
+		HokokuOtoKanri.gundan(received.kind, received.gun, received.name, GekihaHyoji.isActive())
 	end)
 
 	-- 危機か自分の秘計の帯が始まったら、出している制圧の知らせの飾りだけを打ち切る（知らせは残す）

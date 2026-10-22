@@ -691,6 +691,7 @@ export type SoundSection = {
 	RollOffMinDistance: number,
 	RollOffMaxDistance: number,
 	HitInterval: number,
+	HokokuKankaku: number,
 }
 
 -- 撃破の演出で鳴らす音1つ。Sounds.luau の登録表の名前、再生の速さ（1 より大きいと高い音）、音量
@@ -2911,6 +2912,10 @@ local Config: Config = {
 		RollOffMinDistance = 10, -- 戦闘の効果音が小さくなり始める距離（スタッド）
 		RollOffMaxDistance = 150, -- 戦闘の効果音が聞こえなくなる距離（スタッド）
 		HitInterval = 0.06, -- 1人の攻撃の命中の音を続けて鳴らす最短の間隔（秒）。まとめて当てたときに重ならないように
+		-- 右上の戦況報告の良報（Seiatsu）・悪報（Kanraku）の音を続けて鳴らす最短の間隔（秒。判断は HokokuOto.luau）。同じ系統は
+		-- この間に1回まで、悪報の後は良報も、秘計の発動の音（HikeiHatsudo）の後は両方とも鳴らさない。#138 の PM判断（10/22）の
+		-- 仮の 0.8 で、音を聞いて決めた値ではない
+		HokokuKankaku = 0.8,
 	},
 
 	-- 撃破の演出（#182）。判断は GekihaEnshutsu.luau、表示はクライアントの GekihaHyoji にある。撃破数の数字はいつも実数を

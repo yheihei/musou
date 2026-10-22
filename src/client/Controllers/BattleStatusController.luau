@@ -28,7 +28,9 @@
 -- - 残り時間はしきい値（Config.luau の BattleStatus 節）以下で黄色、さらに下で赤にする。兵力0は赤で出す
 -- - 拠点の軍が変わったら（ReplicatedStorage.Kyoten の拠点ごとの Attribute の Gun）、戦況を出している間だけ、
 --   自分の軍（味方軍）が制圧したときは Seiatsu、自分の軍の拠点が陥落したときは Kanraku の効果音を本人に鳴らす
---   （判断は ReplicatedStorage.Shared.Sounds の kyotenSceneFor）。出撃で拠点を作ったときと、途中で読み込んだときは鳴らさない
+--   （判断は ReplicatedStorage.Shared.Sounds の kyotenSceneFor）。出撃で拠点を作ったときと、途中で読み込んだときは鳴らさない。
+--   右上の上忍の軍団の知らせの良報・悪報の音（#138）と同じ音なので、HokokuOtoKanri に渡して1つの間隔の決まりで鳴らす
+--   （同時の制圧と敵将の撃破で法螺貝を重ねない。拠点の音は1回のまま）
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間）では、画面の大きさに合わせて枠ごと縮める（Ui.fitTouchLayout）。
 --   縮めても文字が読める下限を下回らないよう、枠の中の文字の大きさと段の組み方を BattleStatus.haichiOf で決め直す
 --   （入らなければ上下の余白と段の間から詰め、2段も入らなければ残り時間と中央の文だけを1段に並べる。
@@ -51,9 +53,8 @@ local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
-local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
-local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local HokokuOtoKanri = require(script.Parent.Parent.HokokuOtoKanri)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
@@ -65,8 +66,6 @@ local BattleStatusController = {}
 local SHIKI_STATE = "Shiki"
 -- 拠点ごとの Configuration を置くフォルダの名前（KyotenService.FOLDER）
 local KYOTEN_FOLDER = "Kyoten"
--- プレイヤーの軍。出撃メンバーはいつも味方軍
-local PLAYER_GUN: Gun.Gun = "Mikatagun"
 -- 画面の上端（Roblox のトップバーの下）からの余白（ピクセル）。変えたら TouchLayout の BATTLE_STATUS_TOP も直す。
 -- 枠の大きさは BattleStatus.PANEL_WIDTH・PANEL_HEIGHT
 local TOP = 8
@@ -490,16 +489,15 @@ function BattleStatusController.start()
 	end)
 	-- 拠点の軍が変わったら、制圧か陥落の効果音を鳴らす。拠点ごとに最後に見た軍を覚えておき、比べる。
 	-- 最初に見た軍（出撃で拠点を作ったときと、途中で読み込んだとき）は覚えるだけで鳴らさない。
+	-- 鳴らすかは HokokuOtoKanri が、右上の知らせの良報・悪報の音と合わせて決める（戦況を出していない間は鳴らさない）。
 	-- 拠点の Configuration は決着とロビーへの戻りで消えるので、つないだ接続も一緒に切れる
 	local function watchKyoten(kyoten: Instance)
 		local known = kyoten:GetAttribute("Gun")
 		kyoten:GetAttributeChangedSignal("Gun"):Connect(function()
 			local gun = kyoten:GetAttribute("Gun")
-			local scene = Sounds.kyotenSceneFor(known, gun, PLAYER_GUN)
+			local before = known
 			known = gun
-			if scene and gui.screen.Enabled then
-				SoundPlayer.playUi(scene)
-			end
+			HokokuOtoKanri.kyoten(before, gun, gui.screen.Enabled)
 		end)
 	end
 

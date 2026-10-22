@@ -1,0 +1,230 @@
+--!strict
+local Config = require("./Config")
+local Gun = require("./Gun")
+local GundanNotice = require("./GundanNotice")
+local HokokuOto = require("./HokokuOto")
+local Sounds = require("./Sounds")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+local MINE: Gun.Gun = "Mikatagun"
+local KANKAKU = Config.Sound.HokokuKankaku
+
+-- 上忍の軍団の知らせの報告を、時刻 now に鳴らせる状態で判断して、鳴らす音と結果を返す
+local function gundan(
+	state: HokokuOto.State,
+	kind: string,
+	gun: string,
+	name: string,
+	now: number,
+	kanou: boolean?
+): (string?, HokokuOto.Kekka)
+	return HokokuOto.handan(state, HokokuOto.gundanOf(kind, gun, name, MINE), now, kanou ~= false)
+end
+
+local function kyoten(state: HokokuOto.State, before: Gun.Gun, after: Gun.Gun, now: number): (string?, HokokuOto.Kekka)
+	return HokokuOto.handan(state, HokokuOto.kyotenOf(before, after, MINE) :: HokokuOto.Hokoku, now, true)
+end
+
+test(
+	"良報は拠点の制圧の法螺貝、悪報は拠点の陥落の太鼓を使い回し、新しい素材を足さない",
+	function()
+		expect(HokokuOto.OTO.Ryoho).toBe("Seiatsu")
+		expect(HokokuOto.OTO.Akuho).toBe("Kanraku")
+		expect((Sounds.get("Seiatsu") :: Sounds.Definition).id).toBe(9113890073)
+		expect((Sounds.get("Kanraku") :: Sounds.Definition).id).toBe(9125514393)
+	end
+)
+
+test("最短の間隔は Config.luau の Sound 節の HokokuKankaku で、PM判断の仮の 0.8 秒", function()
+	expect(KANKAKU).toBe(0.8)
+end)
+
+test(
+	"敵将の一時退避・再出撃不可・撤退は良報、味方将の一時退避・再出撃不可・撤退は悪報",
+	function()
+		for _, kind in { "Taihi", "Fuka", "Tettai" } do
+			expect(HokokuOto.keiOfGundan(kind, "Tekigun", MINE)).toBe("Ryoho")
+			expect(HokokuOto.keiOfGundan(kind, "Mikatagun", MINE)).toBe("Akuho")
+		end
+	end
+)
+
+test("味方の上忍の再出撃は良報、敵の上忍の再出撃は悪報", function()
+	expect(HokokuOto.keiOfGundan("Saishutsugeki", "Mikatagun", MINE)).toBe("Ryoho")
+	expect(HokokuOto.keiOfGundan("Saishutsugeki", "Tekigun", MINE)).toBe("Akuho")
+end)
+
+test("プレイヤーの軍が敵軍でも、その軍の側から見て決める", function()
+	expect(HokokuOto.keiOfGundan("Taihi", "Mikatagun", "Tekigun")).toBe("Ryoho")
+	expect(HokokuOto.keiOfGundan("Saishutsugeki", "Mikatagun", "Tekigun")).toBe("Akuho")
+end)
+
+test("表に無い種類と、軍の値でない軍の知らせは中立で、音を足さない", function()
+	expect(HokokuOto.keiOfGundan("Shiranai", "Tekigun", MINE)).toBe(nil)
+	expect(HokokuOto.keiOfGundan("Taihi", "Butai", MINE)).toBe(nil)
+	local state = HokokuOto.new()
+	local oto, kekka = gundan(state, "Shiranai", "Mikatagun", "味方将1", 0)
+	expect(oto).toBe(nil)
+	expect(kekka).toBe("Chuuritsu")
+	-- 中立の報告は間隔を使わない（すぐ後の悪報を鳴らす）
+	expect((gundan(state, "Taihi", "Mikatagun", "味方将1", 0.1))).toBe("Kanraku")
+end)
+
+test(
+	"上忍の軍団の知らせの種類は、どれも良し悪しの表にある（種類を足したら HokokuOto.GUNDAN_KEI に1行足す）",
+	function()
+		for _, kind in GundanNotice.kinds do
+			expect(HokokuOto.GUNDAN_KEI[kind] ~= nil).toBe(true)
+		end
+	end
+)
+
+test(
+	"自分の軍の制圧は良報、自分の軍の拠点の陥落は悪報で、前と同じ音を鳴らす",
+	function()
+		local seiatsu = HokokuOto.kyotenOf("Tekigun", "Mikatagun", MINE) :: HokokuOto.Hokoku
+		local kanraku = HokokuOto.kyotenOf("Mikatagun", "Tekigun", MINE) :: HokokuOto.Hokoku
+		expect(seiatsu.kei).toBe("Ryoho")
+		expect(kanraku.kei).toBe("Akuho")
+		expect(HokokuOto.OTO[seiatsu.kei :: HokokuOto.Kei]).toBe(Sounds.kyotenSceneFor("Tekigun", "Mikatagun", MINE))
+		expect(HokokuOto.OTO[kanraku.kei :: HokokuOto.Kei]).toBe(Sounds.kyotenSceneFor("Mikatagun", "Tekigun", MINE))
+	end
+)
+
+test(
+	"拠点の軍が変わっていない・最初に軍が届いた・軍の値でないときは報告にしない",
+	function()
+		expect(HokokuOto.kyotenOf("Mikatagun", "Mikatagun", MINE)).toBe(nil)
+		expect(HokokuOto.kyotenOf(nil, "Mikatagun", MINE)).toBe(nil)
+		expect(HokokuOto.kyotenOf(nil, "Tekigun", MINE)).toBe(nil)
+		expect(HokokuOto.kyotenOf("Tekigun", nil, MINE)).toBe(nil)
+		expect(HokokuOto.kyotenOf("Tekigun", "Butai", MINE)).toBe(nil)
+	end
+)
+
+test(
+	"敵将の撃破（一時退避）で法螺貝、味方将の撃破と撤退で太鼓、味方の再出撃で法螺貝を鳴らす",
+	function()
+		local state = HokokuOto.new()
+		local oto, kekka = gundan(state, "Taihi", "Tekigun", "敵将1", 0)
+		expect(oto).toBe("Seiatsu")
+		expect(kekka).toBe("Narasu")
+		expect((gundan(state, "Taihi", "Mikatagun", "味方将1", 2))).toBe("Kanraku")
+		expect((gundan(state, "Tettai", "Mikatagun", "味方将2", 4))).toBe("Kanraku")
+		expect((gundan(state, "Saishutsugeki", "Mikatagun", "味方将1", 6))).toBe("Seiatsu")
+		expect((gundan(state, "Saishutsugeki", "Tekigun", "敵将1", 8))).toBe("Kanraku")
+	end
+)
+
+test(
+	"同じ上忍の撃破から続く一時退避・再出撃不可・撤退は、間が空いても最初の1回だけ鳴らす",
+	function()
+		local state = HokokuOto.new()
+		expect((gundan(state, "Taihi", "Mikatagun", "味方将1", 0))).toBe("Kanraku")
+		-- 再起を待つ間に予備兵が尽きた（20 秒後）と、残兵力が尽きた（40 秒後）
+		local oto, kekka = gundan(state, "Fuka", "Mikatagun", "味方将1", 20)
+		expect(oto).toBe(nil)
+		expect(kekka).toBe("Matome")
+		expect((gundan(state, "Tettai", "Mikatagun", "味方将1", 40))).toBe(nil)
+		-- 撃破の時から予備兵が無く、すぐ撤退へ移った敵将も1回
+		expect((gundan(state, "Fuka", "Tekigun", "敵将2", 50))).toBe("Seiatsu")
+		expect((gundan(state, "Tettai", "Tekigun", "敵将2", 51))).toBe(nil)
+	end
+)
+
+test(
+	"再出撃でまとめを解き、次の撃破はまた鳴らす。別の上忍の撃破はまとめない",
+	function()
+		local state = HokokuOto.new()
+		expect((gundan(state, "Taihi", "Tekigun", "敵将1", 0))).toBe("Seiatsu")
+		expect((gundan(state, "Taihi", "Tekigun", "敵将3", 5))).toBe("Seiatsu")
+		expect((gundan(state, "Saishutsugeki", "Tekigun", "敵将1", 45))).toBe("Kanraku")
+		expect((gundan(state, "Taihi", "Tekigun", "敵将1", 60))).toBe("Seiatsu")
+		-- 同じ表示名でも軍が違えば別の上忍
+		expect((gundan(state, "Taihi", "Mikatagun", "敵将3", 62))).toBe("Kanraku")
+	end
+)
+
+test(
+	"同じ系統の音は間隔の中で1回にし、抑えた音は後から鳴らさない（間隔は最後に鳴らした時刻から数える）",
+	function()
+		local state = HokokuOto.new()
+		expect((kyoten(state, "Tekigun", "Mikatagun", 10))).toBe("Seiatsu")
+		-- 制圧と同時の敵将の撃破は、法螺貝を重ねない
+		local oto, kekka = gundan(state, "Taihi", "Tekigun", "敵将1", 10)
+		expect(oto).toBe(nil)
+		expect(kekka).toBe("Kankaku")
+		expect((gundan(state, "Taihi", "Tekigun", "敵将2", 10 + KANKAKU / 2))).toBe(nil)
+		-- 抑えた報告は覚えていないので、間隔の後の報告で鳴らすのは新しい1回だけ
+		expect((gundan(state, "Taihi", "Tekigun", "敵将3", 10 + KANKAKU))).toBe("Seiatsu")
+		expect((gundan(state, "Taihi", "Tekigun", "敵将4", 10 + KANKAKU + 0.01))).toBe(nil)
+		-- 抑えた撃破の続きもまとめる
+		expect((gundan(state, "Fuka", "Tekigun", "敵将1", 30))).toBe(nil)
+	end
+)
+
+test(
+	"良報を抑えている間でも新しい悪報は鳴らし、悪報の後の間隔の中は良報も鳴らさない",
+	function()
+		local state = HokokuOto.new()
+		expect((gundan(state, "Taihi", "Tekigun", "敵将1", 0))).toBe("Seiatsu")
+		expect((gundan(state, "Taihi", "Mikatagun", "味方将1", 0.2))).toBe("Kanraku")
+		expect((gundan(state, "Taihi", "Mikatagun", "味方将2", 0.4))).toBe(nil)
+		local oto, kekka = kyoten(state, "Tekigun", "Mikatagun", 0.2 + KANKAKU - 0.01)
+		expect(oto).toBe(nil)
+		expect(kekka).toBe("Kankaku")
+		expect((kyoten(state, "Tekigun", "Mikatagun", 0.2 + KANKAKU))).toBe("Seiatsu")
+	end
+)
+
+test("拠点の陥落と味方将の撃破が同時なら、太鼓は1回", function()
+	local state = HokokuOto.new()
+	expect((kyoten(state, "Mikatagun", "Tekigun", 3))).toBe("Kanraku")
+	expect((gundan(state, "Taihi", "Mikatagun", "味方将1", 3))).toBe(nil)
+end)
+
+test("秘計の発動の音の後の間隔の中は、良報も悪報も重ねない", function()
+	local state = HokokuOto.new()
+	HokokuOto.hikeiHatsudo(state, 0)
+	local oto, kekka = gundan(state, "Taihi", "Tekigun", "敵将1", 0.1)
+	expect(oto).toBe(nil)
+	expect(kekka).toBe("Hikei")
+	expect((gundan(state, "Taihi", "Mikatagun", "味方将1", KANKAKU - 0.01))).toBe(nil)
+	expect((gundan(state, "Taihi", "Mikatagun", "味方将2", KANKAKU))).toBe("Kanraku")
+	-- 秘計の発動の音の後に抑えた撃破も、続きはまとめる
+	expect((gundan(state, "Fuka", "Tekigun", "敵将1", 30))).toBe(nil)
+end)
+
+test(
+	"鳴らせない間（ロビー・待機中・イベントシーン）は鳴らさず、間隔も使わないが、撃破はまとめに数える",
+	function()
+		local state = HokokuOto.new()
+		local oto, kekka = gundan(state, "Taihi", "Mikatagun", "味方将1", 0, false)
+		expect(oto).toBe(nil)
+		expect(kekka).toBe("Mienai")
+		local seiatsu, seiatsuKekka =
+			HokokuOto.handan(state, HokokuOto.kyotenOf("Tekigun", "Mikatagun", MINE) :: HokokuOto.Hokoku, 0, false)
+		expect(seiatsu).toBe(nil)
+		expect(seiatsuKekka).toBe("Mienai")
+		-- 鳴らせるようになってすぐの報告は鳴らす（鳴らせない間の報告で間隔を使っていない）
+		expect((gundan(state, "Taihi", "Mikatagun", "味方将2", 0.1))).toBe("Kanraku")
+		-- 鳴らせない間に撃破された上忍の再出撃不可は、同じ出来事の続き
+		local _, fukaKekka = gundan(state, "Fuka", "Mikatagun", "味方将1", 10)
+		expect(fukaKekka).toBe("Matome")
+	end
+)
+
+test("新しい状態は、まとめも間隔も持たない（次の出撃に持ち越さない）", function()
+	local state = HokokuOto.new()
+	expect((gundan(state, "Taihi", "Mikatagun", "味方将1", 0))).toBe("Kanraku")
+	local next = HokokuOto.new()
+	expect((gundan(next, "Taihi", "Mikatagun", "味方将1", 0.1))).toBe("Kanraku")
+end)
+
+test("鳴らす音は、どれも登録表にある", function()
+	for _, name in HokokuOto.OTO do
+		expect(Sounds.get(name) ~= nil).toBe(true)
+	end
+end)

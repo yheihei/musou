@@ -59,9 +59,9 @@ local definitions: { [string]: Definition } = {
 	KinkyuKaihi = proSoundEffects(9120704940, "Whooshes Fast Wipes Quick Airy Slices 1 (SFX)", 0.35),
 	-- プレイヤーがダウンしたとき（土の上に倒れる音）
 	Down = proSoundEffects(9113469796, "Body Fall Dirt 4 (SFX)", 2.66),
-	-- 自分の軍が拠点を制圧したとき（法螺貝）
+	-- 自分の軍が拠点を制圧したとき（法螺貝）。右上の戦況報告の良報にも使い回す（#138。HokokuOto.luau）
 	Seiatsu = proSoundEffects(9113890073, "Conch Shell Long Notes Steady Blows 10 (SFX)", 2.88),
-	-- 自分の軍の拠点が陥落したとき（太鼓の一打）
+	-- 自分の軍の拠点が陥落したとき（太鼓の一打）。右上の戦況報告の悪報にも使い回す（#138。HokokuOto.luau）
 	Kanraku = proSoundEffects(9125514393, "Drum Tom Tom Single Hits Bent Drum Head Stri (SFX)", 2.48),
 	-- 秘計の発動の知らせ（銅鑼のような金属音の風切り）
 	HikeiHatsudo = proSoundEffects(9114631053, "Gong Whoosh 2 (SFX)", 3.63),

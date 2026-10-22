@@ -1546,6 +1546,7 @@ local SNAPSHOT = {
 		RollOffMinDistance = 10,
 		RollOffMaxDistance = 150,
 		HitInterval = 0.06,
+		HokokuKankaku = 0.8,
 	},
 	GekihaEnshutsu = {
 		Matome = 0.08,

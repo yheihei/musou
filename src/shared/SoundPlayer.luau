@@ -42,6 +42,11 @@ function SoundPlayer.setLogging(on: boolean)
 	script:SetAttribute(LOG_ATTRIBUTE, on)
 end
 
+-- 鳴らした効果音をコンソールに出しているか（戦況報告の音の判断の [Hokoku] の行も、同じ切り替えで出す）
+function SoundPlayer.isLogging(): boolean
+	return script:GetAttribute(LOG_ATTRIBUTE) == true
+end
+
 local function create(name: string, definition: Sounds.Definition): Sound
 	local sound = Instance.new("Sound")
 	sound.Name = name
