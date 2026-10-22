@@ -33,6 +33,8 @@ HudIsho.Color = {
 	KoritsuMoji = Color3.fromRGB(255, 156, 140),
 	-- 危険の体力の数の文字（左下の体力の数。見本の A の苦戦の体力の数と同じ、暗い地の上で読める薄い赤）
 	KikenMoji = Color3.fromRGB(255, 156, 140),
+	-- 左下の枠の人物の丸い絵の地（見本の A の顔の丸の地 #2a231b。顔の画像の透けた所に見せる）
+	KaoChi = Color3.fromRGB(42, 35, 27),
 }
 
 -- 帯の薄れる向き。Left は左へ、Right は右へ薄れる。None は薄れない

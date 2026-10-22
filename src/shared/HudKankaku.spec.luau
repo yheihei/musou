@@ -40,14 +40,28 @@ test(
 			{
 				"local PANEL_PADDING = HudKankaku.WakuYoko",
 				"local PANEL_PADDING_RIGHT = HudKankaku.WakuYoko",
-				"local BAR_X = PANEL_PADDING + HEADING_WIDTH + HudKankaku.Kumi",
-				"local BAR_GAP = HudKankaku.Retsu",
+				"local narabi = TairyokuWaku.narabiOf(mieru)",
 				"local haichi = HikeiMai.haichiOf(keyText, definition.displayName)",
 				"Position = UDim2.fromOffset(PANEL_PADDING, 3)",
 			}
 		do
 			if not string.find(hud, line, 1, true) then
 				error(`HUDController.luau に「{line}」が無い`)
+			end
+		end
+		-- 左下の枠の見出し・ゲージ・体力の数の欄（並びは TairyokuWaku.narabiOf。人物の丸い絵の右も Retsu）
+		local waku = testkit.readFile("src/shared/TairyokuWaku.luau") :: string
+		expect(waku ~= nil).toBe(true)
+		for _, line in
+			{
+				"local gaugeX = left + TairyokuWaku.MIDASHI_WIDTH + HudKankaku.Kumi",
+				"gaugeWidth = MIGI - TairyokuWaku.SUU_WIDTH - HudKankaku.Retsu - gaugeX",
+				"left += TairyokuWaku.KAO_SIZE + HudKankaku.Retsu",
+				"local MIGI = TairyokuWaku.WIDTH - HudKankaku.WakuYoko",
+			}
+		do
+			if not string.find(waku, line, 1, true) then
+				error(`TairyokuWaku.luau に「{line}」が無い`)
 			end
 		end
 		-- 秘計の枚の中は小さい札の余白（並びは HikeiMai.haichiOf）

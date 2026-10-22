@@ -8,6 +8,11 @@
 --   2行目に奥義ゲージの細いゲージとストックの本数（上限の数だけ丸を並べる）。枠の内側の余白と項目の間は HUD の間隔の決まり
 --   （ReplicatedStorage.Shared.HudKankaku。左右は同じ WakuYoko）で、体力の数とストックの右端を枠の右の余白でそろえ、
 --   2行とも枠の中に収める（#178）。見出し（体力・奥義）は小さい金属の色の字にして、ゲージと体力の数より弱く出す
+-- - 枠の左に、操作キャラクター（Player の Attribute の CharacterId）の顔グラフィックの通常の表情を丸い絵（Kao）で出す（#182 の
+--   PM判断 10/22 09:45 の原案比較で見比べた A「墨斬り」の左下）。絵は枠の中に置き、枠の大きさは変えずにゲージを縮める。
+--   登録の無いキャラクターと、タッチの配置で丸が小さくなりすぎる画面では出さず、絵の無い並びにする（並びと出すかは
+--   ReplicatedStorage.Shared.TairyokuWaku）。確かめる用に、枠（Status）の Attribute に KaoChara（読んだ CharacterId）と
+--   KaoMieru（絵を出しているか）を書く
 -- - 使えるストックの丸と満タンの奥義ゲージは金、空の丸は塗らずに弱い金属の色の縁だけにし、体力が危ないときの赤と分ける
 --   （#182・#178 の PM判断 10/21 09:50。判断は ReplicatedStorage.Shared.OugiHyoji、色は HudIsho.jotaiIroOf）。
 --   ためている途中のゲージは橙
@@ -58,6 +63,7 @@ local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local OugiHyoji = require(ReplicatedStorage.Shared.OugiHyoji)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local SosaAnnai = require(ReplicatedStorage.Shared.SosaAnnai)
+local TairyokuWaku = require(ReplicatedStorage.Shared.TairyokuWaku)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
@@ -74,25 +80,22 @@ local screen: ScreenGui? = nil
 local eventVisible = true
 
 -- 画面の端からの余白（HUD の間隔の決まりの HudKankaku.Hashi）と、左下の枠の大きさ（ピクセル）。枠の大きさは
--- ReplicatedStorage.Shared.TouchLayout の STATUS_WIDTH・STATUS_HEIGHT と同じ値にする
+-- ReplicatedStorage.Shared.TouchLayout の STATUS_WIDTH・STATUS_HEIGHT と同じ値（TairyokuWaku）
 local MARGIN = HudKankaku.Hashi
-local PANEL_WIDTH = 460
-local PANEL_HEIGHT = 84
--- 枠の内側の左と右の余白（HudKankaku.WakuYoko）。体力の数とストックの右端は、右の余白でそろえる（#178）
+local PANEL_WIDTH = TairyokuWaku.WIDTH
+local PANEL_HEIGHT = TairyokuWaku.HEIGHT
+-- 枠の内側の左と右の余白（HudKankaku.WakuYoko）。体力の数とストックの右端は、右の余白でそろえる（#178）。人物の丸い絵・見出し・
+-- ゲージの左端とゲージの長さは TairyokuWaku.narabiOf で決める（絵が無ければ見出しが左の余白から始まる）
 local PANEL_PADDING = HudKankaku.WakuYoko
 local PANEL_PADDING_RIGHT = HudKankaku.WakuYoko
 local CONTENT_RIGHT = PANEL_WIDTH - PANEL_PADDING_RIGHT
--- 見出し（体力・奥義）の文字の大きさと幅（2字ぶん）と、ゲージの左端（見出しとの間は HudKankaku.Kumi）
+-- 見出し（体力・奥義）の文字の大きさと幅（2字ぶん。TairyokuWaku.MIDASHI_WIDTH）
 local HEADING_SIZE = Ui.TextSize.Small
-local HEADING_WIDTH = HEADING_SIZE * 2
-local BAR_X = PANEL_PADDING + HEADING_WIDTH + HudKankaku.Kumi
--- 体力の数の欄の幅（「360 / 360」が右の余白の内に入る幅）と文字の大きさ（主の段の数として 20px 以上。#182 の PM判断
--- 10/21 20:52）、ゲージとの間（HudKankaku.Retsu）
-local HEALTH_TEXT_WIDTH = 96
+local HEADING_WIDTH = TairyokuWaku.MIDASHI_WIDTH
+-- 体力の数の欄の幅（「360 / 360」が右の余白の内に入る幅。TairyokuWaku.SUU_WIDTH）と文字の大きさ（主の段の数として 20px 以上。
+-- #182 の PM判断 10/21 20:52）
+local HEALTH_TEXT_WIDTH = TairyokuWaku.SUU_WIDTH
 local HEALTH_TEXT_SIZE = 20
-local BAR_GAP = HudKankaku.Retsu
--- 体力と奥義のゲージの幅。体力の数の欄の左で止める
-local BAR_WIDTH = CONTENT_RIGHT - HEALTH_TEXT_WIDTH - BAR_GAP - BAR_X
 -- 1行目（体力）と2行目（奥義）の縦の中心、体力の長いゲージと奥義の細いゲージの太さ
 local ROW1_Y = 26
 local ROW2_Y = 58
@@ -101,9 +104,12 @@ local GAUGE_HEIGHT = 12
 -- 枠の地の透明度
 local PANEL_TRANSPARENCY = 0.3
 -- ストックの丸の大きさと間隔と縁の太さ。丸は右の余白の内に、右端をそろえて並べる
-local PIP_SIZE = 18
-local PIP_GAP = 6
+local PIP_SIZE = TairyokuWaku.MARU
+local PIP_GAP = TairyokuWaku.MARU_KAN
 local PIP_STROKE = 1
+-- 人物の丸い絵の縁の太さと透明度（見本の A の 1.5px・不透明度 0.7 の金属の色）
+local KAO_FUCHI = 1.5
+local KAO_FUCHI_TRANSPARENCY = 0.3
 -- 撃破数の枠の高さ（GekihaHyoji の枠。TouchLayout の GEKIHASU_HEIGHT と同じ値）と、秘計の枚の大きさ（HikeiMai）と間隔。
 -- 枚どうしの間は HUD の間隔の決まり（HudKankaku.Narabi）。撃破数の枠と枚の並びの間には連続撃破の帯（GekihaEnshutsu の
 -- RENZOKU_HEIGHT）を挟み、帯の上と下を HudKankaku.TonariRenzoku あける（TouchLayout も読む）
@@ -174,8 +180,10 @@ local function healthTextOf(health: number, maxHealth: number): string
 	)}</font>`
 end
 
--- 横長のゲージ。縦の中心を centerY にして置き、中身（Fill）の幅を割合で変える
+-- 横長のゲージ。縦の中心を centerY にして置き、中身（Fill）の幅を割合で変える。左端と長さは絵の無い並びで作り、
+-- 人物の丸い絵を出すかで applyKao が置き直す
 local function bar(name: string, centerY: number, height: number, color: Color3): (Frame, Frame)
+	local narabi = TairyokuWaku.narabiOf(false)
 	local fill = Ui.create("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
@@ -185,8 +193,8 @@ local function bar(name: string, centerY: number, height: number, color: Color3)
 	local frame = Ui.create("Frame", {
 		Name = name,
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.fromOffset(BAR_X, centerY),
-		Size = UDim2.fromOffset(BAR_WIDTH, height),
+		Position = UDim2.fromOffset(narabi.gaugeX, centerY),
+		Size = UDim2.fromOffset(narabi.gaugeWidth, height),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 0.4,
 		BorderSizePixel = 0,
@@ -237,6 +245,13 @@ type Pip = {
 }
 
 type Gui = {
+	-- 左下の枠と、人物の丸い絵・見出し・ゲージ（絵を出すかで applyKao が置き直す）
+	panel: Frame,
+	kao: ImageLabel,
+	healthLabel: TextLabel,
+	ougiLabel: TextLabel,
+	healthBar: Frame,
+	gaugeBar: Frame,
 	healthFill: Frame,
 	healthText: TextLabel,
 	gaugeFill: Frame,
@@ -427,15 +442,12 @@ local function buildGui(): Gui
 		Name = "OugiStock",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.fromOffset(CONTENT_RIGHT, ROW2_Y),
-		Size = UDim2.fromOffset(
-			PIP_SIZE * Config.Ougi.MaxStock + PIP_GAP * math.max(Config.Ougi.MaxStock - 1, 0),
-			PIP_SIZE
-		),
+		Size = UDim2.fromOffset(TairyokuWaku.stockWidthOf(Config.Ougi.MaxStock), PIP_SIZE),
 		BackgroundTransparency = 1,
 	}, pipChildren)
 
 	-- 再出撃の保護の表示。体力の枠の上に置き、枠と一緒にタッチの配置で縮める。体力の枠と同じ意匠（薄い金属の縁）で、
-	-- 文の左端を体力の枠の見出しにそろえる（左右の余白は HudKankaku.WakuYoko）
+	-- 文の左端を体力の枠の内側の左端（人物の丸い絵の左端。絵が無ければ見出し）にそろえる（左右の余白は HudKankaku.WakuYoko）
 	local hogoTime = label({
 		Name = "Time",
 		Position = UDim2.fromOffset(PANEL_PADDING, 3),
@@ -466,6 +478,44 @@ local function buildGui(): Gui
 		}),
 	})
 
+	-- 人物の丸い絵。顔の画像の範囲を見本の A の切り方で切り出し（TairyokuWaku.kiriOf）、暗い地と薄い金属の縁の丸にする。
+	-- 作るときは隠し、出すかと顔は applyKao が決める
+	local kaoRect = TairyokuWaku.narabiOf(true).kao :: TairyokuWaku.Rect
+	local kiri = TairyokuWaku.kiriOf()
+	local kao = Ui.create("ImageLabel", {
+		Name = "Kao",
+		Position = UDim2.fromOffset(kaoRect.x, kaoRect.y),
+		Size = UDim2.fromOffset(kaoRect.width, kaoRect.height),
+		BackgroundColor3 = HudIsho.Color.KaoChi,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Image = "",
+		ImageRectOffset = Vector2.new(kiri.x, kiri.y),
+		ImageRectSize = Vector2.new(kiri.size, kiri.size),
+		Visible = false,
+	}, {
+		Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
+		HudIsho.fuchi(KAO_FUCHI, KAO_FUCHI_TRANSPARENCY),
+	})
+	local healthLabel = label({
+		Name = "HealthLabel",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromOffset(PANEL_PADDING, ROW1_Y),
+		Size = UDim2.fromOffset(HEADING_WIDTH, 24),
+		TextSize = HEADING_SIZE,
+		TextColor3 = HudIsho.Color.Kinzoku,
+		Text = "体力",
+	})
+	local ougiLabel = label({
+		Name = "OugiLabel",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromOffset(PANEL_PADDING, ROW2_Y),
+		Size = UDim2.fromOffset(HEADING_WIDTH, 24),
+		TextSize = HEADING_SIZE,
+		TextColor3 = HudIsho.Color.Kinzoku,
+		Text = "奥義",
+	})
+
 	-- 左下の枠。暗い半透明の地に薄い金属の縁を付け、右上の角に斜めの切り込みの線を入れる
 	local panel = Ui.create("Frame", {
 		Name = "Status",
@@ -484,24 +534,9 @@ local function buildGui(): Gui
 			Position = UDim2.fromOffset(PANEL_WIDTH - 8, 8),
 			Size = UDim2.fromOffset(20, 2),
 		}, HudIsho.Color.Kinzoku, -45, "None"),
-		label({
-			Name = "HealthLabel",
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromOffset(PANEL_PADDING, ROW1_Y),
-			Size = UDim2.fromOffset(HEADING_WIDTH, 24),
-			TextSize = HEADING_SIZE,
-			TextColor3 = HudIsho.Color.Kinzoku,
-			Text = "体力",
-		}),
-		label({
-			Name = "OugiLabel",
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromOffset(PANEL_PADDING, ROW2_Y),
-			Size = UDim2.fromOffset(HEADING_WIDTH, 24),
-			TextSize = HEADING_SIZE,
-			TextColor3 = HudIsho.Color.Kinzoku,
-			Text = "奥義",
-		}),
+		kao,
+		healthLabel,
+		ougiLabel,
 		healthBar,
 		healthText,
 		gaugeBar,
@@ -567,6 +602,12 @@ local function buildGui(): Gui
 	Ui.fitTouchLayout(gekihasu, UDim2.fromOffset(touchGekihasu.x, touchGekihasu.y), Vector2.zero)
 
 	return {
+		panel = panel :: Frame,
+		kao = kao :: ImageLabel,
+		healthLabel = healthLabel,
+		ougiLabel = ougiLabel,
+		healthBar = healthBar,
+		gaugeBar = gaugeBar,
 		healthFill = healthFill,
 		healthText = healthText,
 		gaugeFill = gaugeFill,
@@ -581,6 +622,26 @@ local function buildGui(): Gui
 		hogo = hogo :: Frame,
 		hogoTime = hogoTime,
 	}
+end
+
+-- 左下の枠の人物の丸い絵を、操作キャラクター（Player の Attribute の CharacterId）の通常の表情の顔で出すか決め、見出しと
+-- ゲージを置き直す（TairyokuWaku）。登録の無いキャラクターと、タッチの配置で丸が小さくなりすぎる倍率では出さない
+local function applyKao(gui: Gui)
+	local layout = Ui.touchLayout()
+	local characterId = player:GetAttribute("CharacterId")
+	local image = TairyokuWaku.kaoOf(characterId)
+	local mieru = TairyokuWaku.kaoMieruOf(image, if layout.active then layout.scale else 1)
+	local narabi = TairyokuWaku.narabiOf(mieru)
+	gui.kao.Image = if mieru and image then image else ""
+	gui.kao.Visible = mieru
+	gui.healthLabel.Position = UDim2.fromOffset(narabi.midashiX, ROW1_Y)
+	gui.ougiLabel.Position = UDim2.fromOffset(narabi.midashiX, ROW2_Y)
+	gui.healthBar.Position = UDim2.fromOffset(narabi.gaugeX, ROW1_Y)
+	gui.healthBar.Size = UDim2.fromOffset(narabi.gaugeWidth, HEALTH_BAR_HEIGHT)
+	gui.gaugeBar.Position = UDim2.fromOffset(narabi.gaugeX, ROW2_Y)
+	gui.gaugeBar.Size = UDim2.fromOffset(narabi.gaugeWidth, GAUGE_HEIGHT)
+	gui.panel:SetAttribute("KaoChara", if type(characterId) == "string" then characterId else "")
+	gui.panel:SetAttribute("KaoMieru", mieru)
 end
 
 -- Roblox 標準の体力表示を消す。読み込み直後は失敗することがあるので、通るまでやり直す
@@ -791,6 +852,9 @@ function HUDController.start()
 		refresh()
 	end
 
+	player:GetAttributeChangedSignal("CharacterId"):Connect(function()
+		applyKao(gui)
+	end)
 	player:GetAttributeChangedSignal("OugiStock"):Connect(refreshOugi)
 	player:GetAttributeChangedSignal("OugiGauge"):Connect(refreshOugi)
 	player:GetAttributeChangedSignal(Hikei.MOCHIKOMI_ATTRIBUTE):Connect(refreshHikei)
@@ -847,8 +911,9 @@ function HUDController.start()
 	end
 
 	-- タッチの配置では操作の案内と「操作」の札を隠す（左上へ移した撃破数の並びは GekihaHyoji、枠の位置と縮めるのは
-	-- Ui.fitTouchLayout）
+	-- Ui.fitTouchLayout）。左下の枠を縮める倍率で、人物の丸い絵を出すかを決め直す
 	local function applyTouchLayout(layout: Ui.TouchLayout)
+		applyKao(gui)
 		refreshHikei()
 		SosaAnnai.setHyoki(annai, os.clock(), hyokiOf(layout))
 		applyAnnai()
