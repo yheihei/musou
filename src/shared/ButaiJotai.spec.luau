@@ -712,6 +712,30 @@ test(
 		expect(lone.shiki).toBe("部隊なし")
 		expect(lone.heisu).toBe("兵力 0")
 		expect(lone.jotai).toBe("防備（門前）")
+		-- 率いる兵も予備兵も無く突撃する上忍（#181 の PM判断 2026-10-22 18:42）は、札が突撃で、2行目は動きの理由と目指す拠点
+		local totsugeki = ButaiJotai.joninShosaiOf({
+			name = "敵将1",
+			jotai = "Koryaku",
+			riyu = "Koryaku",
+			ikisaki = "川辺",
+			health = 300,
+			gundan = { yobihei = 0, zanheiryoku = 0, jotai = "Totsugeki" },
+		})
+		expect(totsugeki.fuda).toBe("突撃")
+		expect(totsugeki.jotai).toBe("攻略 → 川辺")
+		expect(totsugeki.heisu).toBe("兵力 0")
+		expect(totsugeki.shiki).toBe("部隊なし")
+		-- 予備兵はあるが帰る道が無く、帰り道を開く拠点を攻める上忍は、札が帰還不能で、2行目は突破
+		local toppa = ButaiJotai.joninShosaiOf({
+			name = "味方将3",
+			jotai = "Toppa",
+			riyu = "Toppa",
+			ikisaki = "門前",
+			health = 300,
+			gundan = { yobihei = 60, zanheiryoku = 60, jotai = "KikanFuno", riyu = "NoRoute" },
+		})
+		expect(toppa.fuda).toBe("帰還不能")
+		expect(toppa.jotai).toBe("突破 → 門前")
 	end
 )
 
@@ -746,11 +770,12 @@ test(
 	end
 )
 
-test("軍団の状態の札は、健在以外の7つの状態の文で、札の幅に入る", function()
+test("軍団の状態の札は、健在以外の状態の文で、札の幅に入る", function()
 	expect(ButaiJotai.GUNDAN_JOTAI.Kikan).toBe("帰還")
 	expect(ButaiJotai.GUNDAN_JOTAI.KikanFuno).toBe("帰還不能")
 	expect(ButaiJotai.GUNDAN_JOTAI.Saihen).toBe("再編中")
 	expect(ButaiJotai.GUNDAN_JOTAI.Bobi).toBe("防備")
+	expect(ButaiJotai.GUNDAN_JOTAI.Totsugeki).toBe("突撃")
 	expect(ButaiJotai.GUNDAN_JOTAI.SaihenChudan).toBe("再編中断")
 	expect(ButaiJotai.GUNDAN_JOTAI.Saikimachi).toBe("退避中")
 	expect(ButaiJotai.GUNDAN_JOTAI.Taijo).toBe("退場")

@@ -55,6 +55,12 @@
 --   率いる兵が残り、つなぎ直す相手の通常拠点があれば、#102 の孤立した攻略の部隊と同じく、その拠点を取り返しに向かうか
 --   （理由は Saisetsuzoku）、戦力不足で自分の軍の拠点へ下がって待つ（Kikan・Senryoku）。合流先の判断は帳簿の再編先へ渡し続け
 --   （向かえる先が戻るまで待つ）、再接続の判断は saisetsuzokuOf で記録に渡す
+-- - 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42「兵力が尽きた生存将は戦い続ける」。JoninService.tankiOf。軍団の帳簿の状態から
+--   GundanService が渡す）は、合流先の判断の代わりに単騎の判断（Hoshin.decideTanki）で歩かせる。突撃（率いる兵も予備兵も無い）は
+--   いつも、突破（予備兵はあるが帰る道が無い）は合流先の判断が待つ（向かえる先が無い）間だけ。合流先の判断は今までどおり求めて
+--   帳簿の再編先に渡す（突破の上忍は、帰る道が戻ったら合流先へ帰る）。道筋の次の拠点ずつ、つながりの経由点に沿って歩かせ、
+--   相手の拠点の先へは進まない。理由（Koryaku・Saisetsuzoku・Toppa・Tettai・Kikan・Shubi・KeiroNashi）と目指す拠点の名前を
+--   上忍の Attribute に渡す。戦うのは JoninService（交戦の距離に入った相手と戦い、戦う間は歩かない）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -118,6 +124,8 @@ local walkGapOf: { [string]: number } = {}
 local gouryuDecisions: { [string]: Hoshin.JoninDecision } = {}
 -- 部隊 ID から引く、合流先と同じ選び方で向かわせている部隊の、相手の制圧で切れた後の再接続の最後の判断（使っていなければ nil）
 local saisetsuzokuDecisions: { [string]: Hoshin.Decision } = {}
+-- 単騎で戦う上忍のキャラクター ID から引く、最後の単騎の判断（#181 の PM判断 2026-10-22 18:42。窓口で見る。次の判断に渡す）
+local tankiDecisions: { [string]: Hoshin.Decision } = {}
 -- 相手の制圧で切れた後の再接続を使うか（軍団の帳簿の比べる設定。GundanService が帳簿を使うステージの間だけ渡す）
 local saisetsuzokuProvider: (() -> boolean)? = nil
 local enabled = true
@@ -533,7 +541,43 @@ local function routeOf(joninId: string, position: Butai.Point, hop: string): { B
 	return points
 end
 
--- 部隊を失った上忍の判断に沿って歩かせ、理由と合流先の名前を渡す。同じ拠点へ歩いている間は道筋をたどり直さない
+-- 部隊を失った上忍を拠点 target へ、道筋の次の拠点 hop（道筋の上で着いていれば nil）ずつ歩かせる。gouryu は合流先の拠点
+-- （着いたときに理由を Bobi にする。JoninService.walkToKyoten）。同じ拠点へ歩いている間は道筋をたどり直さない。
+-- target の中にとどまっていれば Naka、着く拠点の範囲に入ったのに前の判断から中心へ近づいていない（物に阻まれた個体）ので着いた
+-- ことにして、それが target なら Tsuita、ほかは Aruku を返す
+local function walkJonin(jonin: Jonin.Jonin, target: string, hop: string?, gouryu: string?): "Naka" | "Tsuita" | "Aruku"
+	if not hop and KyotenService.contains(target, jonin.position) then
+		-- 着いている（中の着く位置まで歩いている途中なら、そのまま歩き終える）
+		return "Naka"
+	end
+	local step = hop or target
+	if JoninService.kikanKyotenOf(jonin.id) ~= step then
+		walkGapOf[jonin.id] = nil
+		local points = routeOf(jonin.id, jonin.position, step)
+		if points then
+			JoninService.walkToKyoten(jonin.id, step, points, gouryu)
+		end
+		return "Aruku"
+	end
+	local center = KyotenService.centerOf(step)
+	if center and KyotenService.contains(step, jonin.position) then
+		local gap = Butai.distance(jonin.position, center)
+		local before = walkGapOf[jonin.id]
+		walkGapOf[jonin.id] = gap
+		if before and gap >= before - 1 then
+			walkGapOf[jonin.id] = nil
+			JoninService.finishKikan(jonin.id)
+			if step == target then
+				return "Tsuita"
+			end
+		end
+	else
+		walkGapOf[jonin.id] = nil
+	end
+	return "Aruku"
+end
+
+-- 部隊を失った上忍の判断に沿って歩かせ、理由と合流先の名前を渡す
 local function applyJonin(jonin: Jonin.Jonin, decision: Hoshin.JoninDecision)
 	if decision.riyu == "Chohatsu" then
 		-- 誘い出されている間は、差し替えた目的地へ歩く（JoninService が理由を Chohatsu にする）
@@ -546,53 +590,70 @@ local function applyJonin(jonin: Jonin.Jonin, decision: Hoshin.JoninDecision)
 		return
 	end
 	local name = kyotenNames[target] or target
-	local hop = decision.next
-	if not hop and KyotenService.contains(target, jonin.position) then
-		-- 着いて防備している（中の着く位置まで歩いている途中なら、そのまま歩き終える）
+	local walked = walkJonin(jonin, target, decision.next, target)
+	if walked == "Naka" then
+		-- 着いて防備している
 		JoninService.setKikanRiyu(jonin.id, decision.riyu, name)
-		return
-	end
-	local step = hop or target
-	if JoninService.kikanKyotenOf(jonin.id) ~= step then
-		walkGapOf[jonin.id] = nil
-		local points = routeOf(jonin.id, jonin.position, step)
-		if points then
-			JoninService.walkToKyoten(jonin.id, step, points, target)
-		end
+	elseif walked == "Tsuita" then
+		JoninService.setKikanRiyu(jonin.id, "Bobi", name)
 	else
-		-- 着く拠点の範囲に入ったのに、前の判断から中心へ近づいていなければ（物に阻まれた個体）、着いたことにする
-		local center = KyotenService.centerOf(step)
-		if center and KyotenService.contains(step, jonin.position) then
-			local gap = Butai.distance(jonin.position, center)
-			local before = walkGapOf[jonin.id]
-			walkGapOf[jonin.id] = gap
-			if before and gap >= before - 1 then
-				walkGapOf[jonin.id] = nil
-				JoninService.finishKikan(jonin.id)
-				if step == target then
-					JoninService.setKikanRiyu(jonin.id, "Bobi", name)
-					return
-				end
-			end
-		else
-			walkGapOf[jonin.id] = nil
-		end
+		JoninService.setKikanRiyu(jonin.id, "Gouryu", name)
 	end
-	JoninService.setKikanRiyu(jonin.id, "Gouryu", name)
 end
 
--- 部隊を失った上忍（と、部隊へ戻る道を落石の岩に切られた上忍。#129）の合流先を決め直す
+-- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42）の判断（Hoshin.decideTanki）に沿って歩かせ、理由と目指す拠点の名前を渡す。
+-- 目指す拠点の中にとどまる間（相手の拠点を攻めている・帰り道を開く拠点で戦っている）も、理由と拠点の名前はそのまま
+local function applyTanki(jonin: Jonin.Jonin, decision: Hoshin.Decision)
+	local target = decision.kyoten
+	if decision.kind ~= "Kyoten" or not target then
+		JoninService.stopKikan(jonin.id)
+		JoninService.setKikanRiyu(jonin.id, decision.riyu, nil)
+		return
+	end
+	if walkJonin(jonin, target, decision.next, nil) == "Naka" then
+		-- 目指す拠点の中にいる。前の判断で別の拠点へ歩いていた道筋は止める（中の着く位置へ歩いている途中なら続ける）
+		local walking = JoninService.kikanKyotenOf(jonin.id)
+		if walking and walking ~= target then
+			JoninService.stopKikan(jonin.id)
+		end
+	end
+	JoninService.setKikanRiyu(jonin.id, decision.riyu, kyotenNames[target] or target)
+end
+
+-- 部隊を失った上忍（と、部隊へ戻る道を落石の岩に切られた上忍。#129）の合流先を決め直す。単騎で戦う上忍（#181）は、突撃なら
+-- いつも、突破なら合流先の判断が待つ間だけ、単騎の判断で歩かせる（合流先の判断は帳簿の再編先のために今までどおり残す）
 local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin.Tsunagari }, tekiList: { Hoshin.Teki })
 	for _, jonin in JoninService.list() do
 		if not isGouryuJonin(jonin.id) then
 			joninDecisions[jonin.id] = nil
+			tankiDecisions[jonin.id] = nil
 			walkGapOf[jonin.id] = nil
 			continue
 		end
-		local decision = Hoshin.decideJonin(joninInputOf(jonin), kyotenList, tsunagariList, tekiList)
+		local input = joninInputOf(jonin)
+		local decision = Hoshin.decideJonin(input, kyotenList, tsunagariList, tekiList)
 		-- 誘い出されている間は前の判断を消し、外れたら今の位置から最新の兵站で選び直す
 		joninDecisions[jonin.id] = if decision.riyu == "Chohatsu" then nil else decision
-		applyJonin(jonin, decision)
+		local tanki = JoninService.tankiOf(jonin.id)
+		if
+			decision.riyu ~= "Chohatsu"
+			and JoninService.isStranded(jonin.id)
+			and (tanki == "Totsugeki" or (tanki == "Toppa" and decision.kind ~= "Kyoten"))
+		then
+			local handan = Hoshin.decideTanki(
+				input,
+				tanki :: string,
+				tankiDecisions[jonin.id],
+				kyotenList,
+				tsunagariList,
+				tekiList
+			)
+			tankiDecisions[jonin.id] = handan
+			applyTanki(jonin, handan)
+		else
+			tankiDecisions[jonin.id] = nil
+			applyJonin(jonin, decision)
+		end
 	end
 end
 
@@ -814,6 +875,7 @@ local function clear()
 	table.clear(walkGapOf)
 	table.clear(gouryuDecisions)
 	table.clear(saisetsuzokuDecisions)
+	table.clear(tankiDecisions)
 end
 
 -- 出撃したステージの配置から、方針で動かす部隊と担当の拠点を読む
@@ -937,6 +999,7 @@ local function describe(): { [string]: any }
 	local joninList = {}
 	for _, jonin in JoninService.list() do
 		local decision = joninDecisions[jonin.id]
+		local tanki = tankiDecisions[jonin.id]
 		if not decision and not isGouryuJonin(jonin.id) then
 			continue
 		end
@@ -950,6 +1013,11 @@ local function describe(): { [string]: any }
 			kirihanashi = if JoninService.isKirihanashi(jonin.id) then true else nil,
 			decision = if decision
 				then { kind = decision.kind, kyoten = decision.kyoten, next = decision.next, riyu = decision.riyu }
+				else nil,
+			-- 単騎で戦う上忍（#181）の様子と、単騎の判断（歩かせている先。突破は合流先の判断が待つ間だけ）
+			tanki = JoninService.tankiOf(jonin.id),
+			tankiDecision = if tanki
+				then { kind = tanki.kind, kyoten = tanki.kyoten, next = tanki.next, riyu = tanki.riyu }
 				else nil,
 			position = { round(jonin.position.x), round(jonin.position.z) },
 		})
@@ -1001,7 +1069,8 @@ local function registerDebugCommands()
 		"方針で動く部隊ごとの方針・担当の拠点・今いる拠点・向かっている拠点・最後の判断（撤退の続きなら後方を失った攻め先 semesaki）・"
 			.. "差し替えた目的地・位置と、撤退の続きを始めてからの秒数（tettaiByo）・離れた相手（tettaiAite）・行き先へ動いているか"
 			.. "（tettaiIdo。個体がプレイヤーを狙わずに部隊について歩く間）・今いる道（michi）と道のりを測り始める拠点までの道のり"
-			.. "（kiten）を JSON で返す",
+			.. "（kiten）と、部隊を失った上忍の合流先の判断（jonin の decision）・単騎で戦う上忍（#181）の様子 tanki と単騎の判断"
+			.. " tankiDecision を JSON で返す",
 		function()
 			return HttpService:JSONEncode(describe())
 		end

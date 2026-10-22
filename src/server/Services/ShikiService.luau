@@ -174,6 +174,8 @@ function ShikiService.start()
 	publishGun()
 
 	ButaiService.setShikiProvider(ShikiService.ofButai)
+	-- 率いる部隊の無い単騎の上忍（#181）は、軍全体の士気で戦う
+	JoninService.setShikiProvider(ShikiService.ofGun)
 	JoninService.defeated:Connect(onJoninDefeated)
 	StageService.started:Connect(reset)
 	StageService.finished:Connect(reset)

@@ -34,7 +34,8 @@
 --   生きていて範囲の外にいる（迎え撃ちに出ている）間は、戻るまで補充しない。
 --   補充したら、足した兵数（帳簿の予備兵が無ければ 0）と、守備が 0 になってから補充するまでの秒を hojuDone で知らせる。
 --   足せなかった補充は、守備が 0 の間は最初の1回だけ知らせる（HojuMachi ごとに求め直すので、記録を同じ失敗で埋めない）
--- - 守備のいない拠点は、攻める軍（相手の軍の部隊と、敵軍の拠点では出撃したプレイヤー）が範囲の中にいる間、
+-- - 守備のいない拠点は、攻める軍（相手の軍の部隊と、単騎で戦う相手の軍の上忍（率いる兵の無い上忍。#181 の PM判断 2026-10-22 18:42。
+--   JoninService.isTanki）と、敵軍の拠点では出撃したプレイヤー）が範囲の中にいる間、
 --   時間に比例して耐久が減る。下忍の個体と窓口で出した敵は攻める軍に数えない（部隊のデータで数える）。
 --   減りは TickInterval ごとに積み、Kyoten 節の MushubiKankaku ごと・減りが止まったとき・耐久を減らしきるときにまとめて
 --   耐久に書く（補充の待ちを細かく数えるために TickInterval を短くしても、耐久の書き換えと複製は細かくしない）
@@ -524,12 +525,22 @@ local function membersIn(entry: Entry): { Player }
 	return result
 end
 
--- 範囲の中にいる攻める軍の数。相手の軍の部隊と、敵軍の拠点では生きている出撃したプレイヤー
+-- 範囲の中にいる攻める軍の数。相手の軍の部隊と、単騎で戦う相手の軍の上忍（率いる兵の無い上忍。#181 の PM判断 2026-10-22 18:42。
+-- データの位置で見る）と、敵軍の拠点では生きている出撃したプレイヤー
 local function kogekiCountOf(entry: Entry): number
 	local count = 0
 	local opponent = Gun.opponentOf(entry.state.gun)
 	for _, butai in ButaiService.list() do
 		if butai.gun == opponent and butai.heisu > 0 and presentIn(entry, butai) then
+			count += 1
+		end
+	end
+	for _, jonin in JoninService.list() do
+		if
+			jonin.gun == opponent
+			and JoninService.isTanki(jonin.id)
+			and contains(entry, jonin.position.x, jonin.position.z)
+		then
 			count += 1
 		end
 	end
@@ -563,7 +574,8 @@ local function creditKyuen(attacker: Player?, gun: Gun.Gun, x: number, z: number
 	end
 end
 
--- 範囲の中にいる攻める軍の数（相手の軍の部隊と、敵軍の拠点では生きている出撃したプレイヤー）。拠点が無ければ 0
+-- 範囲の中にいる攻める軍の数（相手の軍の部隊と、単騎で戦う相手の軍の上忍と、敵軍の拠点では生きている出撃したプレイヤー）。
+-- 拠点が無ければ 0
 function KyotenService.kogekiOf(id: string): number
 	local entry = find(id)
 	return if entry then kogekiCountOf(entry) else 0

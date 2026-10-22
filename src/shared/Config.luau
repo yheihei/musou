@@ -454,6 +454,11 @@ export type GundanSection = {
 	},
 }
 
+-- 単騎（#181 の PM判断 2026-10-22 18:42。率いる兵の無い上忍が自分で戦う）の交戦の値
+export type TankiSection = {
+	Power: number,
+}
+
 -- 本陣の守備と首領を離す比較（#134 の B 案）。既定で離すか、離す距離、範囲の縁から空ける距離、足場が無いときに縮める幅と、
 -- B を土台にした比べる設定（守備の追跡と戻り、首領の迎え撃ち）
 export type HonjinBunriSection = {
@@ -901,6 +906,7 @@ export type Config = {
 	Kyoten: KyotenSection,
 	HojuTempo: HojuTempoSection,
 	Gundan: GundanSection,
+	Tanki: TankiSection,
 	HonjinBunri: HonjinBunriSection,
 	Shuryosen: ShuryosenSection,
 	LabelSentaku: LabelSentakuSection,
@@ -2566,6 +2572,20 @@ local Config: Config = {
 		SeiatsuSaisetsuzoku = {
 			Enabled = false, -- 既定で使うか。false は今の動き（向かえる再編先が戻るまでその場で待つ）
 		},
+	},
+
+	-- 単騎（#181 の PM判断 2026-10-22 18:42「兵力が尽きた生存将は戦い続ける」）。率いる兵の無い上忍のうち、突撃（率いる兵も
+	-- 予備兵も無い）と突破（予備兵はあるが帰る道が無い）の上忍が、交戦の距離（Kosen 節の StartDistance）に入った相手の部隊か、
+	-- 同じく単騎の相手の上忍と、今の体力・攻撃・防御のまま戦う。計算は Tanki.luau。
+	-- 上忍が部隊に与える損害（1秒あたりの兵数）は、Power を技の倍率にした与ダメージ（下忍は防御を持たない）を下忍の体力
+	-- （Genin 節の MaxHealth）で割り、士気の差の補正を掛けたもの。部隊が上忍に与えるダメージは、部隊どうしの交戦の損害
+	-- （Kosen 節の LossRate）を下忍の体力で上忍の体力に直し、上忍の防御で軽減したもの（新しい値は持たない）。
+	-- 上忍同士の戦いは今の Kosen 節の JoninPower のまま
+	Tanki = {
+		-- 上忍が部隊に与える損害の技の倍率（仮の値）。敵軍の上忍（攻撃 14）で1秒に約 0.23 人。同じ士気の兵 30 の部隊と戦うと、
+		-- 敵軍の上忍（体力 600）は約 20〜24 人、味方軍の上忍（0.9 倍）は約 15 人を倒して倒れる見込み（兵の尽きた上忍が1人で
+		-- 部隊を壊滅させ続けない。上忍同士の戦いの Kosen 節の JoninPower 0.6 より少し低い）
+		Power = 0.5,
 	},
 
 	-- 本陣の守備と首領を離す比較（#134 の PM判断 2026-10-21 の B 案。一時の設定）。敵軍の本陣の守備の部隊を入口側へ、首領を奥側へ、

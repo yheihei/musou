@@ -68,6 +68,12 @@
 -- - 再編中断で合流先と同じ選び方で向かう部隊が、相手の制圧で向かえる合流先を失って待つ間だけ、率いる兵が残っていれば
 --   孤立した攻略の部隊と同じ再接続・戦力不足の判断で動かす（decideSeiatsuSaisetsuzoku。#181 の比べる設定で、既定は使わない。
 --   通れない道・候補が全部危険・両方・候補なし・上忍だけは今のまま待つ）
+-- - 単騎で戦う上忍（decideTanki。#181 の PM判断 2026-10-22 18:42「兵力が尽きた生存将は戦い続ける」）。部隊を失った上忍のうち、
+--   率いる兵も予備兵も無い上忍（突撃）は、攻略の部隊（兵数を比べない）と同じ判断で、到達できる相手の拠点へ進む（相手の拠点の先へは
+--   進まない。孤立したら再接続か自分の軍の拠点へ下がる、敵軍は攻め先の後方を失ったら撤退・突破する、の #102 の決まりのまま）。
+--   予備兵はあるが帰る道が無く待つ上忍（突破）は、相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれれば、危険でも
+--   その拠点へ向かい、たどれなければ帰り道を開く最初の相手の拠点を攻める（撤退の突破と同じ選び方）。どちらも無ければ待つ。
+--   通れないつながりと相手の拠点を飛び越えない
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -1503,6 +1509,79 @@ function Hoshin.decideSeiatsuSaisetsuzoku(
 	end
 	result.saisetsuzoku = decideKoritsu(ctx)
 	return result
+end
+
+-- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42。率いる部隊の無い上忍のうち、呼ぶ側が帳簿の状態から決めたもの）が向かう拠点か、
+-- その場で待つ理由を決める。mode は Totsugeki（突撃。率いる兵も予備兵も無い）か Toppa（突破。予備兵はあるが帰る道が無く待つ）、
+-- previous は前の単騎の判断。上忍を、攻略の方針で兵数を比べない部隊と同じ形（担当の拠点は最後に着いた拠点）にして判断する
+-- - 突撃は、攻略の部隊と同じ判断（decide）。相手の拠点を通らずにたどれる、道のりが一番近い相手の拠点を目指す（Koryaku。相手の
+--   拠点には入るが先へは進まない。中にとどまって落とすまで攻める）。孤立したら（相手の拠点を通らないと本陣へつながった自分の軍の
+--   拠点へ行けない）つなぎ直す最初の相手の拠点を攻めるか（Saisetsuzoku）、自分の軍の拠点へ下がる（Kikan・KeiroNashi）。
+--   TettaiGun の軍は、攻め先の後方を失ったら撤退・突破する（Tettai・Toppa）。目指す相手の拠点が無ければ最後に着いた拠点か
+--   一番近い自分の軍の拠点へ戻る（Shubi・Kikan）
+-- - 突破は、相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれれば（帰れない理由が危険だけ）、道のりが一番近いその拠点へ
+--   向かう（危険な拠点も通り、その場の相手と戦う）。たどれなければ（相手の制圧）、帰り道を開く最初の相手の拠点（撤退の突破・孤立の
+--   再接続と同じ候補。相手の本陣は除く）のうち、前の判断の拠点がまだ候補ならそれ、無ければ道のりが一番近い拠点を攻める。
+--   理由はどちらも Toppa。どちらも無ければ（通れない道など）その場で待つ（KeiroNashi）
+-- 首領と、挑発などで目的地を差し替えられた上忍は判断しない（理由なしの Stay）
+function Hoshin.decideTanki(
+	jonin: Jonin,
+	mode: string,
+	previous: Decision?,
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari },
+	tekiList: { Teki },
+	params: Params?
+): Decision
+	local p = params or Config.Hoshin
+	if jonin.shuryo or jonin.override then
+		return stay(nil)
+	end
+	local walker: Butai = {
+		id = jonin.id,
+		gun = jonin.gun,
+		position = jonin.position,
+		hoshin = "Koryaku",
+		tanto = jonin.kyoten or "",
+		kyoten = jonin.kyoten,
+		mokutekiKyoten = jonin.mokutekiKyoten,
+		atKyoten = jonin.atKyoten,
+		heisu = nil,
+		prevKyoten = nil,
+		previous = previous,
+		hashi = jonin.hashi,
+	}
+	if mode == "Totsugeki" then
+		return Hoshin.decide(walker, kyotenList, tsunagariList, tekiList, p)
+	end
+	local connected = Hoshin.honjinConnected(kyotenList, tsunagariList, jonin.gun)
+	if not connected then
+		return stay("KeiroNashi")
+	end
+	local ctx: Context = {
+		butai = walker,
+		kyotenList = kyotenList,
+		tsunagariList = tsunagariList,
+		byId = indexById(kyotenList),
+		reach = reachOf(walker, kyotenList, tsunagariList),
+		connected = connected,
+		params = p,
+	}
+	local home = closestConnected(ctx)
+	if home then
+		return toward(ctx.reach, home, "Toppa")
+	end
+	local candidates = saisetsuzokuCandidates(ctx)
+	local prefer = if previous and previous.riyu == "Toppa" then previous.kyoten else nil
+	local target = if prefer and candidates[prefer]
+		then prefer
+		else closest(kyotenList, ctx.reach, function(kyoten)
+			return candidates[kyoten.id] == true
+		end)
+	if target then
+		return toward(ctx.reach, target, "Toppa")
+	end
+	return stay("KeiroNashi")
 end
 
 -- 範囲の目印から見た位置（localX・localZ）を、大きさ sizeX・sizeZ の範囲の中へ寄せる。中ならそのまま

@@ -2602,3 +2602,176 @@ test(
 		expect(open.saisetsuzoku).toBe(nil)
 	end
 )
+
+-- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42「兵力が尽きた生存将は戦い続ける」）
+
+test(
+	"突撃: 率いる兵も予備兵も無い上忍は、相手の拠点を通らずにたどれる一番近い相手の拠点へ進み、相手の拠点の先へは進まない（両軍）",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 門前の味方軍の上忍。峠のふもと（川辺経由 791）が崖下・川上より近い。風魔の本陣は相手の拠点の先なので選ばない
+		local mikata = Hoshin.decideTanki(
+			joninIn(kyotenList, "Mikatagun", "Monzen"),
+			"Totsugeki",
+			nil,
+			kyotenList,
+			tsunagariList,
+			{},
+			PARAMS
+		)
+		expect(mikata.kind).toBe("Kyoten")
+		expect(mikata.kyoten).toBe("Fumoto")
+		expect(mikata.next).toBe("Kawabe")
+		expect(mikata.riyu).toBe("Koryaku")
+		-- 峠のふもとの敵軍の上忍は、道のりが一番近い川辺（397）へ。竹林（410）・門前・伊賀の本陣より先
+		local teki = Hoshin.decideTanki(
+			joninIn(kyotenList, "Tekigun", "Fumoto"),
+			"Totsugeki",
+			nil,
+			kyotenList,
+			tsunagariList,
+			{},
+			PARAMS
+		)
+		expect(teki.kyoten).toBe("Kawabe")
+		expect(teki.next).toBe("Kawabe")
+		expect(teki.riyu).toBe("Koryaku")
+		-- 相手の拠点の中にいれば、落とすまでその拠点を攻める（先へ抜けない）
+		local naka = Hoshin.decideTanki(
+			joninIn(kyotenList, "Mikatagun", "Kawakami"),
+			"Totsugeki",
+			nil,
+			kyotenList,
+			tsunagariList,
+			{},
+			PARAMS
+		)
+		expect(naka.kyoten).toBe("Kawakami")
+		expect(naka.next).toBe(nil)
+		expect(naka.riyu).toBe("Koryaku")
+		-- 目指せる相手の拠点が無ければ、最後に着いた拠点で待つ（落石で相手の拠点への道が全部塞がれた）
+		local closed = table.clone(tsunagariList)
+		for index, item in closed do
+			closed[index] = table.clone(item)
+		end
+		block(closed, "Monzen", "Chikurin", "Mikatagun")
+		block(closed, "Monzen", "Kawabe", "Mikatagun")
+		local stuck = Hoshin.decideTanki(
+			joninIn(kyotenList, "Mikatagun", "Monzen"),
+			"Totsugeki",
+			nil,
+			kyotenList,
+			closed,
+			{},
+			PARAMS
+		)
+		expect(stuck.kyoten).toBe("Monzen")
+		expect(stuck.next).toBe(nil)
+		expect(stuck.riyu).toBe("Shubi")
+	end
+)
+
+test(
+	"突撃: 孤立した上忍は、近い相手の拠点より、つなぎ直す最初の相手の拠点を攻める（#102 の孤立の決まりのまま）",
+	function()
+		-- 本陣 A─自軍 B─敵 C─自軍 E（孤立）─敵 D（近い）─敵の本陣 F
+		local kyotenList = {
+			kyoten("A", "Mikatagun", 0, 0),
+			kyoten("B", "Mikatagun", 100, 0),
+			kyoten("C", "Tekigun", 200, 0),
+			kyoten("E", "Mikatagun", 300, 0),
+			kyoten("D", "Tekigun", 350, 0),
+			kyoten("F", "Tekigun", 450, 0),
+		}
+		find(kyotenList, "A").honjin = true
+		find(kyotenList, "F").honjin = true
+		local tsunagariList: { Hoshin.Tsunagari } = {
+			{ kyotenA = "A", kyotenB = "B" },
+			{ kyotenA = "B", kyotenB = "C" },
+			{ kyotenA = "C", kyotenB = "E" },
+			{ kyotenA = "E", kyotenB = "D" },
+			{ kyotenA = "D", kyotenB = "F" },
+		}
+		local jonin = joninIn(kyotenList, "Mikatagun", "E")
+		local decision = Hoshin.decideTanki(jonin, "Totsugeki", nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("C")
+		expect(decision.riyu).toBe("Saisetsuzoku")
+		-- つながっていれば、近い相手の拠点を攻める
+		setGun(kyotenList, "C", "Mikatagun")
+		local connected = Hoshin.decideTanki(jonin, "Totsugeki", nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(connected.kyoten).toBe("D")
+		expect(connected.riyu).toBe("Koryaku")
+	end
+)
+
+test(
+	"突破: 帰る道の無い上忍の攻める先・向かう先は、帰れない理由（相手の制圧・候補が全部危険・通れない道）と一致する",
+	function()
+		-- 相手の制圧（門前を奪われた川辺）。取り返せば向かえる門前を攻める
+		local kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Monzen", "Tekigun")
+		local jonin = joninIn(kyotenList, "Mikatagun", "Kawabe")
+		local shindan = Hoshin.keiroShindan(jonin, kyotenList, tsunagariList, {}, PARAMS)
+		expect(shindan.bamen).toBe("Seiatsu")
+		local seiatsu = Hoshin.decideTanki(jonin, "Toppa", nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(seiatsu.kind).toBe("Kyoten")
+		expect(seiatsu.riyu).toBe("Toppa")
+		expect(table.find(shindan.torikaeshi, seiatsu.kyoten :: string) ~= nil).toBe(true)
+		expect(seiatsu.kyoten).toBe("Monzen")
+		-- 前の判断の拠点がまだ候補なら変えない
+		local kept = Hoshin.decideTanki(jonin, "Toppa", seiatsu, kyotenList, tsunagariList, {}, PARAMS)
+		expect(kept.kyoten).toBe("Monzen")
+
+		-- 候補が全部危険（攻められている川辺）。危険な川辺にとどまって、攻めてくる相手と戦う
+		local kikenList, kikenTsunagari = iga1()
+		local tekiList: { Hoshin.Teki } = {
+			{ id = "Teki1", gun = "Tekigun", position = { x = 0, z = 250 } },
+		}
+		find(kikenList, "Kawabe").kogeki = true
+		local kikenJonin = joninIn(kikenList, "Mikatagun", "Kawabe")
+		local kikenShindan = Hoshin.keiroShindan(kikenJonin, kikenList, kikenTsunagari, tekiList, PARAMS)
+		expect(kikenShindan.bamen).toBe("Kiken")
+		local kiken = Hoshin.decideTanki(kikenJonin, "Toppa", nil, kikenList, kikenTsunagari, tekiList, PARAMS)
+		expect(kiken.kyoten).toBe("Kawabe")
+		expect(kiken.next).toBe(nil)
+		expect(kiken.riyu).toBe("Toppa")
+		expect(kikenShindan.kouho.Kawabe).toBe("Kiken")
+		-- 川辺から門前へ帰る道の途中で、門前も攻められた。道のりの近い危険な門前へ向かう（危険な自分の軍の拠点も通る）
+		local road = joninIn(kikenList, "Mikatagun", "Kawabe")
+		road.position = { x = 50, z = 260 }
+		road.atKyoten = false
+		road.mokutekiKyoten = "Monzen"
+		find(kikenList, "Monzen").kogeki = true
+		expect(Hoshin.decideJonin(road, kikenList, kikenTsunagari, tekiList, PARAMS).riyu).toBe("Kiken")
+		local toward = Hoshin.decideTanki(road, "Toppa", nil, kikenList, kikenTsunagari, tekiList, PARAMS)
+		expect(toward.kyoten).toBe("Monzen")
+		expect(toward.riyu).toBe("Toppa")
+
+		-- 物理的に通れない道（門前と本陣の間を塞いだ）。岩を越えて帰らず、その場で待つ
+		local tsukodomeList, tsukodomeTsunagari = iga1()
+		block(tsukodomeTsunagari, "IgaHonjin", "Monzen", "Mikatagun")
+		local tsukodomeJonin = joninIn(tsukodomeList, "Mikatagun", "Monzen")
+		local tsukodomeShindan = Hoshin.keiroShindan(tsukodomeJonin, tsukodomeList, tsukodomeTsunagari, {}, PARAMS)
+		expect(tsukodomeShindan.bamen).toBe("Tsukodome")
+		local tsukodome =
+			Hoshin.decideTanki(tsukodomeJonin, "Toppa", nil, tsukodomeList, tsukodomeTsunagari, {}, PARAMS)
+		expect(tsukodome).toEqual({
+			kind = "Stay",
+			kyoten = nil,
+			next = nil,
+			butai = nil,
+			position = nil,
+			riyu = "KeiroNashi",
+		})
+	end
+)
+
+test("単騎の判断は、首領と挑発で差し替えられた上忍には動きを返さない", function()
+	local kyotenList, tsunagariList = iga1()
+	local shuryo = joninIn(kyotenList, "Tekigun", "FumaHonjin")
+	shuryo.shuryo = true
+	expect(Hoshin.decideTanki(shuryo, "Totsugeki", nil, kyotenList, tsunagariList, {}, PARAMS).kind).toBe("Stay")
+	local lured = joninIn(kyotenList, "Tekigun", "Fumoto")
+	lured.override = true
+	expect(Hoshin.decideTanki(lured, "Toppa", nil, kyotenList, tsunagariList, {}, PARAMS).kind).toBe("Stay")
+end)

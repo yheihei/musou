@@ -1334,6 +1334,9 @@ local SNAPSHOT = {
 			Enabled = false,
 		},
 	},
+	Tanki = {
+		Power = 0.5,
+	},
 	HonjinBunri = {
 		Enabled = false,
 		Kyori = 60,

@@ -121,6 +121,102 @@ test(
 		-- 予備兵の端数は切り捨て、0 未満は 0
 		expect(GundanNotice.detailOf(notice("Taihi", "敵将1", 12.7))).toBe("再出撃待ち ・ 予備兵 12")
 		expect(GundanNotice.detailOf(notice("Taihi", "敵将1", -3))).toBe("再出撃待ち ・ 予備兵 0")
+		-- 補充の帰還は、一時退避・撃破と違う文で、帰る再編先を添える（予備兵の数は書かない。#181 の PM判断 2026-10-22 18:46）
+		expect(GundanNotice.titleOf(notice("Kikan", "味方将3", 60, "門前"))).toBe("味方将3が補充に戻る")
+		expect(GundanNotice.detailOf(notice("Kikan", "味方将3", 60, "門前"))).toBe(
+			"門前で部隊を立て直す"
+		)
+		expect(GundanNotice.detailOf(notice("Kikan", "敵将1", 60))).toBe("部隊を立て直す")
+		for _, kind in { "Taihi", "Saishutsugeki", "Fuka", "Tettai" } :: { GundanNotice.Kind } do
+			expect(GundanNotice.titleOf(notice(kind, "味方将3", 60, "門前")) ~= "味方将3が補充に戻る").toBe(
+				true
+			)
+			expect(GundanNotice.detailOf(notice(kind, "味方将3", 60, "門前")) ~= "門前で部隊を立て直す").toBe(
+				true
+			)
+		end
+	end
+)
+
+-- 上忍の軍団の状態の並び（部隊を進める間隔ごとに見る状態と再編先）を流し、補充の帰還の知らせを出した回数を数える
+local function kikanCountOf(steps: { { any } }): number
+	local kikanchu = false
+	local count = 0
+	for _, step in steps do
+		local kaishi, next = GundanNotice.kikanKaishiOf(kikanchu, step[1], step[2])
+		if kaishi then
+			count += 1
+		end
+		kikanchu = next
+	end
+	return count
+end
+
+test(
+	"補充の帰還の知らせは、再編先を選んで帰り始めたときに帰還ごとに1回。同じ帰還の判断のやり直しと選び直しでは重ねず、戻り終えた後の別の帰還でまた出す",
+	function()
+		-- 部隊を失った直後（再編先が決まる前）は出さず、再編先が決まったら1回。帰る間の判断ごとの状態では重ねない
+		expect(kikanCountOf({
+			{ "Kenzai", nil },
+			{ "Kikan", nil },
+			{ "Kikan", "Monzen" },
+			{ "Kikan", "Monzen" },
+			{ "Kikan", "Monzen" },
+			-- 再編先を失って選び直し、待ち、別の再編先へ向かう（同じ帰還）
+			{ "SaihenChudan", nil },
+			{ "SaihenChudan", "Chikurin" },
+			{ "Saihen", "Chikurin" },
+			{ "Saihen", "Chikurin" },
+			{ "Kenzai", nil },
+		})).toBe(1)
+		-- 戻り終えた（再編を終えて健在）後に、また部隊を失った帰還では、もう1回出す
+		expect(kikanCountOf({
+			{ "Kikan", "Monzen" },
+			{ "Saihen", "Monzen" },
+			{ "Kenzai", nil },
+			{ "Kikan", nil },
+			{ "Kikan", "Monzen" },
+			{ "Kikan", "Monzen" },
+		})).toBe(2)
+		-- 部隊を失ったときにもう再編先の中にいて、帰らずに再編に入った（帰り始めていない）
+		expect(kikanCountOf({ { "Kenzai", nil }, { "Kikan", nil }, { "Saihen", "Monzen" } })).toBe(0)
+		-- 向かえる再編先が無く待つ間（帰還不能。帰れていない）は出さず、道が戻って再編先を選んだら出す
+		expect(kikanCountOf({
+			{ "Kikan", nil },
+			{ "KikanFuno", nil },
+			{ "KikanFuno", nil },
+			{ "KikanFuno", nil },
+		})).toBe(0)
+		expect(kikanCountOf({
+			{ "Kikan", nil },
+			{ "KikanFuno", nil },
+			{ "Kikan", "Monzen" },
+			{ "Kikan", "Monzen" },
+		})).toBe(1)
+		-- 帰る途中で道が切れて待ち、また同じ帰還で再編先を選んでも重ねない
+		expect(kikanCountOf({
+			{ "Kikan", "Monzen" },
+			{ "KikanFuno", nil },
+			{ "Kikan", "Monzen" },
+		})).toBe(1)
+		-- 率いる兵も予備兵も無い突撃（補充へ戻らずに戦う）と、撃破の後の再起（一時退避・再出撃は別の知らせ）では出さない
+		expect(kikanCountOf({
+			{ "Kenzai", nil },
+			{ "Totsugeki", nil },
+			{ "Totsugeki", nil },
+			{ "Saikimachi", nil },
+			{ "Saihen", "Monzen" },
+			{ "Kenzai", nil },
+			{ "Saikimachi", "NoYobihei" },
+			{ "Taijo", nil },
+		})).toBe(0)
+		-- 帰る途中で予備兵が尽きて突撃に移り、伏兵の返却で予備兵が戻って帰り直すのは、別の帰還として出す
+		expect(kikanCountOf({
+			{ "Kikan", "Monzen" },
+			{ "Totsugeki", nil },
+			{ "Kikan", nil },
+			{ "Kikan", "Monzen" },
+		})).toBe(2)
 	end
 )
 
@@ -236,6 +332,7 @@ test(
 			end
 			expect(yobiheiMax > 0).toBe(true)
 			for _, name in joninNamesOf(stageId, haichi) do
+				check(`{stageId} {name} 補充の帰還（再編先なし）`, notice("Kikan", name, yobiheiMax))
 				check(`{stageId} {name} 一時退避`, notice("Taihi", name, yobiheiMax))
 				check(`{stageId} {name} 再出撃不可`, notice("Fuka", name, 0))
 				check(`{stageId} {name} 撤退`, notice("Tettai", name, 0))
@@ -246,6 +343,11 @@ test(
 					check(
 						`{stageId} {name} 再出撃 {kyoten.id}`,
 						notice("Saishutsugeki", name, yobiheiMax, kyoten.name or kyoten.id)
+					)
+					-- 補充に戻る再編先も、自分の軍の拠点だが所属は制圧で替わるので、全部の拠点を見る
+					check(
+						`{stageId} {name} 補充の帰還 {kyoten.id}`,
+						notice("Kikan", name, yobiheiMax, kyoten.name or kyoten.id)
 					)
 				end
 			end
@@ -310,6 +412,7 @@ test("正しい形の知らせだけを受け付ける", function()
 	local noYobihei = notice("Taihi", "敵将1", 60) :: any
 	noYobihei.yobihei = nil
 	expect(GundanNotice.isNotice(noYobihei)).toBe(false)
+	expect(GundanNotice.isNotice(notice("Kikan", "敵将1", 60, "峠のふもと"))).toBe(true)
 	local wrongSaki = notice("Saishutsugeki", "敵将1", 60) :: any
 	wrongSaki.saki = 3
 	expect(GundanNotice.isNotice(wrongSaki)).toBe(false)

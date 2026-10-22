@@ -1,0 +1,137 @@
+--!strict
+local Config = require("./Config")
+local Kosen = require("./Kosen")
+local Stats = require("./Stats")
+local Tanki = require("./Tanki")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+local PARAMS: Tanki.Params = { Power = 0.5 }
+
+-- 敵軍の上忍の基本の能力値（Config.luau の Stats 節の Jonin）の単騎の上忍。士気は軍全体の開始時の値
+local function jonin(health: number?, shiki: number?): Tanki.JoninSide
+	local stats = Config.Stats.Jonin
+	return {
+		gun = "Tekigun",
+		health = health or stats.MaxHealth,
+		attack = stats.Attack,
+		defense = stats.Defense,
+		shiki = shiki or Config.Shiki.Initial,
+	}
+end
+
+local function butai(heisu: number, shiki: number?): Kosen.Side
+	return { heisu = heisu, shiki = shiki or Config.Shiki.Initial, strength = 1, shihaiArea = 1 }
+end
+
+test(
+	"単騎の上忍は、今の攻撃のまま部隊の兵を減らす（下忍の体力で兵数に直し、士気の差を掛ける）",
+	function()
+		local side = jonin()
+		local expected = Stats.damage(PARAMS.Power, side.attack, 0) / Config.Genin.MaxHealth
+		expect(Tanki.gekihaRate(side, butai(30), PARAMS)).toBeNear(expected)
+		-- 攻撃が高い上忍ほど速く減らす
+		local strong = jonin()
+		strong.attack *= 2
+		expect(Tanki.gekihaRate(strong, butai(30), PARAMS)).toBeNear(expected * 2)
+		-- 士気が相手より高ければ速く、低ければ遅く減らす
+		expect(Tanki.gekihaRate(jonin(nil, 70), butai(30), PARAMS) > expected).toBe(true)
+		expect(Tanki.gekihaRate(jonin(nil, 30), butai(30), PARAMS) < expected).toBe(true)
+	end
+)
+
+test(
+	"部隊は、部隊どうしの交戦と同じ速さで単騎の上忍の体力を削り、上忍の防御で軽減する",
+	function()
+		local side = jonin()
+		local opponent = butai(30)
+		-- 同じ兵数の部隊どうしの交戦で1秒に与える損害（兵数）を、下忍の体力で上忍の体力に直す
+		local push = Kosen.push(opponent, butai(0))
+		local reduction = Config.Stats.DefenseHalf / (Config.Stats.DefenseHalf + side.defense)
+		local expected = push * Config.Kosen.LossRate * Config.Genin.MaxHealth * reduction
+		expect(Tanki.hidanRate(side, opponent)).toBeNear(expected)
+		-- 防御が高いほど、兵の少ない部隊ほど、削れ方は小さい
+		local hard = jonin()
+		hard.defense *= 3
+		expect(Tanki.hidanRate(hard, opponent) < expected).toBe(true)
+		expect(Tanki.hidanRate(side, butai(5)) < expected).toBe(true)
+		-- 兵 0 の部隊は削らない（与ダメージの下限を付けない）
+		expect(Tanki.hidanRate(side, butai(0))).toBe(0)
+	end
+)
+
+test(
+	"単騎の交戦は兵数を整数で減らし、端数を持ち越す。体力は 0 で止まり、引数の表は書き換えない",
+	function()
+		local side = jonin()
+		local opponent = butai(30)
+		local first = Tanki.step(side, opponent, 0.5, PARAMS)
+		-- 0.5 秒では1人に満たない（敵軍の上忍で 1 秒に約 0.23 人）
+		expect(first.loss).toBe(0)
+		expect(first.heisu).toBe(30)
+		expect(first.fraction > 0).toBe(true)
+		expect(first.health < side.health).toBe(true)
+		expect(first.damage).toBeNear(side.health - first.health)
+		-- 端数を渡し続けると、合わせて1人を超えたところで減る
+		local heisu, fraction, health = 30, 0, side.health
+		local lost = 0
+		for _ = 1, 20 do
+			local current = jonin(health)
+			local result = Tanki.step(current, { heisu = heisu, fraction = fraction, shiki = 50 }, 0.5, PARAMS)
+			lost += result.loss
+			heisu, fraction, health = result.heisu, result.fraction, result.health
+		end
+		expect(lost).toBe(30 - heisu)
+		expect(lost >= 2 and lost <= 3).toBe(true)
+		expect(side.health).toBe(Config.Stats.Jonin.MaxHealth)
+		expect(opponent.heisu).toBe(30)
+		-- 長い時間をまとめて渡しても、上忍は兵 30 の部隊に倒されるまでに兵を削り、体力は 0 で止まる
+		local long = Tanki.step(jonin(), butai(30), 600, PARAMS)
+		expect(long.health).toBe(0)
+		expect(long.loss > 10 and long.loss < 30).toBe(true)
+		-- 経過 0 は何も変えない
+		local zero = Tanki.step(side, opponent, 0, PARAMS)
+		expect(zero.health).toBe(side.health)
+		expect(zero.loss).toBe(0)
+	end
+)
+
+test("兵の尽きた部隊と、体力の尽きた上忍は、それ以上戦わない", function()
+	local done = Tanki.step(jonin(), butai(0), 5, PARAMS)
+	expect(done.loss).toBe(0)
+	expect(done.health).toBe(Config.Stats.Jonin.MaxHealth)
+	local fallen = Tanki.step(jonin(0), butai(30), 5, PARAMS)
+	expect(fallen.loss).toBe(0)
+	expect(fallen.heisu).toBe(30)
+	expect(fallen.health).toBe(0)
+	-- 少ない兵の部隊は上忍に削りきられ、そこで止まる
+	local few = Tanki.step(jonin(), butai(1), 60, PARAMS)
+	expect(few.heisu).toBe(0)
+	expect(few.loss).toBe(1)
+	expect(few.fraction).toBe(0)
+	expect(few.health > 0).toBe(true)
+end)
+
+test(
+	"戦う相手は交戦の距離の中で一番近いもの（同じ距離なら部隊を先に、次に ID の順）。遠い相手とは戦わない",
+	function()
+		local candidates: { Tanki.Aite } = {
+			{ kind = "Jonin", id = "J1", position = { x = 10, z = 0 } },
+			{ kind = "Butai", id = "B2", position = { x = 0, z = 10 } },
+			{ kind = "Butai", id = "B1", position = { x = -10, z = 0 } },
+			{ kind = "Butai", id = "B0", position = { x = 40, z = 0 } },
+		}
+		local aite = Tanki.aiteOf({ x = 0, z = 0 }, candidates, 30) :: Tanki.Aite
+		expect(aite.id).toBe("B1")
+		expect(aite.kind).toBe("Butai")
+		local closer = table.clone(candidates)
+		table.insert(closer, { kind = "Jonin", id = "J0", position = { x = 0, z = -5 } })
+		expect((Tanki.aiteOf({ x = 0, z = 0 }, closer, 30) :: Tanki.Aite).id).toBe("J0")
+		expect(Tanki.aiteOf({ x = 100, z = 100 }, candidates, 30)).toBe(nil)
+		expect(Tanki.aiteOf({ x = 0, z = 0 }, {}, 30)).toBe(nil)
+		-- 交戦の距離ちょうどは戦う
+		expect((Tanki.aiteOf({ x = 10, z = 0 }, candidates, 30) :: Tanki.Aite).id).toBe("J1")
+		expect((Tanki.aiteOf({ x = 70, z = 0 }, candidates, 30) :: Tanki.Aite).id).toBe("B0")
+	end
+)

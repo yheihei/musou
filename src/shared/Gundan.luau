@@ -35,7 +35,7 @@
 -- - 現在兵が残り予備兵が 0 のまま、上忍が再起待ちだった秒数（残った部隊だけが戦っている間）
 -- - 所属不整合の文と、伏兵の不発の回数
 -- - 軍団ごとの、予備兵が 0 のまま補充か再編ができなかった秒数（補充を求められて予備兵が 0 だった間は呼ぶ側が渡し、
---   再編先で予備兵が無く防備していた間はここで数える）、上忍が再起待ちだった秒数の合計、再編中断になった回数
+--   率いる兵も予備兵も無く上忍が突撃していた間はここで数える）、上忍が再起待ちだった秒数の合計、再編中断になった回数
 -- - 選んだ再編先ごとの、選んだ時刻・着いた時刻・諦めた（再編中断にした）理由と時刻
 -- - 経路なしの待ち（向かえる再編先が無く、理由を持って待つ帰還不能と再編中断）ごとの、待ちに入った時刻、場面
 --   （物理的に通れない道・相手の制圧・候補が全部危険。呼ぶ側が Hoshin.keiroShindan で求めて keiroKansoku で渡す）と
@@ -53,10 +53,14 @@
 --   （決まるまでは nil）。着いたことも呼ぶ側が tochaku で知らせる（瞬間移動で着いたことにしない）。率いる部隊は無い
 -- - 帰還不能（KikanFuno）: 向かえる再編先が無く、理由を持ってその場で待つ。再編先が決まれば帰還へ。率いる部隊は無い
 -- - 再編（Saihen）: 再編先で、予備兵から率いる部隊へ SaihenInterval ごとに SaihenHeisu を移す。進めてよいとき
---   （安全で交戦していない。呼ぶ側が決める）だけ移し、部隊が再編の上限に届くか予備兵が尽きたら健在（部隊が 0 なら防備）
--- - 防備（Bobi）: 再編先にいるが予備兵が無く、上忍だけで拠点を守る（着いたときに予備兵が無い、再起の損耗で予備兵が
---   尽きた、再編中に部隊を失って予備兵も無い）。予備兵が戻れば（伏兵の返却）再編へ
--- - 再編中断（SaihenChudan）: 再編中（再編先へ向かう帰還・再編・防備）に再編先を失った（陥落。Soshitsu）・孤立した
+--   （安全で交戦していない。呼ぶ側が決める）だけ移し、部隊が再編の上限に届くか予備兵が尽きたら健在（部隊が 0 なら突撃）
+-- - 突撃（Totsugeki）: 率いる兵も予備兵も無い上忍が、補充を待たず、到達できる相手の拠点か相手の部隊へ進んで単騎で戦う
+--   （#181 の PM判断 2026-10-22 18:42「兵力が尽きた生存将は戦い続ける」。前の「上忍だけで拠点を守る防備」を置き換えた）。
+--   部隊を失ったときに予備兵が無い、帰還・帰還不能・再編中断（上忍だけ）の間に予備兵が尽きた、着いたときに予備兵が無い、
+--   再起の損耗で予備兵が尽きた、再編中に部隊を失って予備兵も無い、のどれでも移る。再編先は持たない（行き先と戦い方は呼ぶ側。
+--   HoshinService と JoninService）。兵を無償で足さず、体力も戻さない。上忍が撃破されたら、残兵力が 0 なら退場（無料で戻らない）。
+--   予備兵が戻れば（伏兵の返却）帰還へ（再編先は呼ぶ側が選び直す）
+-- - 再編中断（SaihenChudan）: 再編中（再編先へ向かう帰還・再編）に再編先を失った（陥落。Soshitsu）・孤立した
 --   （Koritsu）・危険が続いた（相手の部隊が範囲に ChudanKikenTime 秒いた。Kiken）・道が切れた（NoRoute）。理由を chudan に
 --   持ち、再編先を外して、率いる部隊があれば率いたまま、生き残った上忍と残った部隊で新しい再編先へ向かう（呼ぶ側が選び直して
 --   setSaihensaki で渡す。向かえる先が無ければ理由を reason に持って待つ）。着いて安全を確かめた後だけ（tochaku の anzen）、
@@ -67,9 +71,10 @@
 --   待つ間に残った部隊の補充などで予備兵が尽きたときも NoYobihei にし、伏兵の返却で予備兵が戻ったら外す（画面に「再出撃待ち」と
 --   出し続けて、戻れない上忍を戻るように見せない）
 -- - 撃破を数えるのは実際の撃破ごとに1回だけ（gekiha の2つ目の返り値）。再起待ち・退場の軍団への重ねての知らせは数えない
--- - 退場（Taijo）: 残兵力が 0 の軍団の上忍が撃破された（再起待ちの間に残兵力が 0 になったときも）。戻らない
+-- - 退場（Taijo）: 残兵力が 0 の軍団の上忍が撃破された（再起待ちの間に残兵力が 0 になったときも。突撃の上忍が撃破されたときも）。
+--   戻らない
 -- - 上忍が撃破された後に残った部隊は、上忍なしで同じ軍団に残る。再起した上忍は、その部隊でなく予備兵から部隊を立て直す
--- - 拠点が陥落したら、その拠点へ帰還・再編・防備していた元の軍の軍団は、再編先を外して再編中断（拠点喪失）にする（選び直す）
+-- - 拠点が陥落したら、その拠点へ帰還・再編していた元の軍の軍団は、再編先を外して再編中断（拠点喪失）にする（選び直す）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -82,7 +87,7 @@ export type Params = Config.GundanSection
 -- 軍団の種類。上忍の軍団・首領の軍団・守備の軍団
 export type Kind = "Jonin" | "Shuryo" | "Shubi"
 
-export type Jotai = "Kenzai" | "Kikan" | "KikanFuno" | "Saihen" | "Bobi" | "SaihenChudan" | "Saikimachi" | "Taijo"
+export type Jotai = "Kenzai" | "Kikan" | "KikanFuno" | "Saihen" | "Totsugeki" | "SaihenChudan" | "Saikimachi" | "Taijo"
 
 -- 損耗の理由。戦闘（交戦・個体の撃破・秘計）・敗走（陥落で範囲の中にいた部隊の残り）・陥落（守備の軍団の予備兵）・再起
 export type SonmoReason = "Sento" | "Haiso" | "Kanraku" | "Saiki"
@@ -130,8 +135,8 @@ export type SakiKiroku = {
 }
 
 -- 経路なしの待ちの終わり方。着いて再編を再開した（Saikai）・着いて予備兵が無く今の兵数のまま健在に戻った（Kenzai）・
--- 着いて上忍だけで防備に就いた（Bobi）・上忍が撃破された（Gekiha）・決着で観測が打ち切られた（Uchikiri）
-export type KeiroOwari = "Saikai" | "Kenzai" | "Bobi" | "Gekiha" | "Uchikiri"
+-- 予備兵が尽きて上忍だけで突撃に移った（Totsugeki）・上忍が撃破された（Gekiha）・決着で観測が打ち切られた（Uchikiri）
+export type KeiroOwari = "Saikai" | "Kenzai" | "Totsugeki" | "Gekiha" | "Uchikiri"
 
 -- 軍団の兵の会計。現在兵・予備兵・損耗の合計
 export type Kaikei = { genzaihei: number, yobihei: number, sonmo: number }
@@ -255,15 +260,16 @@ export type KeiroJikan = {
 	zentai: number?,
 }
 
--- 経路なしの待ちを、最初に見た場面と、残った部隊ありか上忍だけかで数えた行。saikai が再開の成功で、kenzai・bobi は着いたが
--- 予備兵が無かった回、gekiha・uchikiri は再開の前に上忍が撃破されたか決着で打ち切られた回、keizoku はまだ終わっていない回
+-- 経路なしの待ちを、最初に見た場面と、残った部隊ありか上忍だけかで数えた行。saikai が再開の成功で、kenzai は着いたが
+-- 予備兵が無かった回、totsugeki は予備兵が尽きて突撃に移った回、gekiha・uchikiri は再開の前に上忍が撃破されたか決着で
+-- 打ち切られた回、keizoku はまだ終わっていない回
 export type KeiroKazu = {
 	bamen: string,
 	butai: boolean,
 	kaisu: number,
 	saikai: number,
 	kenzai: number,
-	bobi: number,
+	totsugeki: number,
 	gekiha: number,
 	uchikiri: number,
 	keizoku: number,
@@ -347,7 +353,7 @@ export type Gundan = {
 	-- 理由ごとの損耗の合計
 	sonmo: { [SonmoReason]: number },
 	jotai: Jotai,
-	-- 帰還・再編・防備・再編中断の行き先の拠点 ID
+	-- 帰還・再編・再編中断の行き先の拠点 ID
 	saihensaki: string?,
 	-- 帰還不能か、再編中断で向かえる先が無いか、再起待ちで再起できない理由
 	reason: Reason?,
@@ -414,7 +420,7 @@ Gundan.jotaiList = {
 	"Kikan",
 	"KikanFuno",
 	"Saihen",
-	"Bobi",
+	"Totsugeki",
 	"SaihenChudan",
 	"Saikimachi",
 	"Taijo",
@@ -423,7 +429,7 @@ Gundan.sonmoReasonList = { "Sento", "Haiso", "Kanraku", "Saiki" } :: { SonmoReas
 Gundan.reasonList = { "NoCandidate", "Kiken", "NoRoute", "NoYobihei", "Soshitsu", "Koritsu" } :: { Reason }
 -- 再編中断の理由になるもの
 Gundan.chudanReasonList = { "Soshitsu", "Koritsu", "Kiken", "NoRoute" } :: { Reason }
-Gundan.keiroOwariList = { "Saikai", "Kenzai", "Bobi", "Gekiha", "Uchikiri" } :: { KeiroOwari }
+Gundan.keiroOwariList = { "Saikai", "Kenzai", "Totsugeki", "Gekiha", "Uchikiri" } :: { KeiroOwari }
 -- 経路なしの待ちの場面を数える順（Hoshin.luau の Bamen の順と、最初の場面が分からない Fumei）
 Gundan.KEIRO_BAMEN_ORDER = { "Tsukodome", "Seiatsu", "Kiken", "Fukugo", "Nashi", "Fumei" }
 
@@ -461,9 +467,9 @@ local function newKiroku(): Kiroku
 	}
 end
 
--- 再編先へ向かう帰還・再編・防備と、再編中断（再編先を見直す状態）か
+-- 再編先へ向かう帰還・再編と、再編中断（再編先を見直す状態）か
 local function isSaihenchu(jotai: Jotai): boolean
-	return jotai == "Kikan" or jotai == "Saihen" or jotai == "Bobi" or jotai == "SaihenChudan"
+	return jotai == "Kikan" or jotai == "Saihen" or jotai == "SaihenChudan"
 end
 
 -- 軍団の、選んだ再編先 kyotenId の一番新しい記録。無ければ nil
@@ -949,14 +955,46 @@ local function ledHeisuOf(gundan: Gundan): number
 	return if led then gundan.heisu[led] or 0 else 0
 end
 
--- 再編を終える。率いる部隊があれば健在（再編先を外す）、無ければ防備（再編先にとどまる）
+-- 突撃に移す（率いる兵も予備兵も無い上忍。#181 の PM判断 2026-10-22 18:42）。再編先と理由を外す（行き先は呼ぶ側が決める）。
+-- 終わっていない経路なしの待ちの記録があれば、突撃で閉じる（時刻 now は省いてよい）
+local function toTotsugeki(state: State?, gundan: Gundan, now: number?)
+	gundan.jotai = "Totsugeki"
+	gundan.saihensaki = nil
+	gundan.saihenAt = nil
+	gundan.reason = nil
+	gundan.chudan = nil
+	gundan.kikenAt = nil
+	local keiro = if state then keiroOf(state, gundan.id) else nil
+	if keiro then
+		closeKeiro(keiro, gundan, "Totsugeki", now)
+	end
+end
+
+-- 再編を終える。率いる部隊があれば健在（再編先を外す）、無ければ突撃（率いる兵も予備兵も無い。経路なしの待ちの記録は呼ぶ側が閉じる）
 local function finishSaihen(gundan: Gundan)
 	gundan.saihenAt = nil
 	if ledHeisuOf(gundan) > 0 then
 		gundan.jotai = "Kenzai"
 		gundan.saihensaki = nil
 	else
-		gundan.jotai = "Bobi"
+		toTotsugeki(nil, gundan)
+	end
+end
+
+-- 部隊を率いていない上忍の軍団の、突撃を今の予備兵に合わせる（#181 の PM判断 2026-10-22 18:42）。帰還・帰還不能・再編中断の上忍
+-- （部隊を率いていない）の予備兵が尽きていれば突撃にし、突撃の上忍に予備兵が戻っていれば（伏兵の返却）帰還に戻す（再編先は
+-- 呼ぶ側が選び直す）。再編（予備兵から部隊を立て直している間）は、再編を進めるときと部隊を外すときに決める（finishSaihen）
+local function syncTotsugeki(state: State, gundan: Gundan)
+	if gundan.kind ~= "Jonin" or gundan.butai ~= nil then
+		return
+	end
+	local jotai = gundan.jotai
+	if gundan.yobihei <= 0 and (jotai == "Kikan" or jotai == "KikanFuno" or jotai == "SaihenChudan") then
+		toTotsugeki(state, gundan)
+	elseif gundan.yobihei > 0 and jotai == "Totsugeki" then
+		gundan.jotai = "Kikan"
+		gundan.saihensaki = nil
+		gundan.saihenAt = nil
 	end
 end
 
@@ -990,6 +1028,8 @@ function Gundan.hoju(state: State, butaiId: string, want: number): number
 	gundan.heisu[butaiId] += moved
 	-- 再起待ちの上忍の残った部隊を補充して予備兵が尽きたら、再起できない理由を付ける
 	syncNoYobihei(gundan)
+	-- 部隊を失って帰る上忍の予備兵を、上忍の撃破の後に残った部隊の補充で使い切ったら、突撃に移る
+	syncTotsugeki(state, gundan)
 	return moved
 end
 
@@ -1009,6 +1049,7 @@ function Gundan.addButai(state: State, gundanId: string, butaiId: string, want: 
 	gundan.heisu[butaiId] = moved
 	state.butaiOf[butaiId] = gundan.id
 	syncNoYobihei(gundan)
+	syncTotsugeki(state, gundan)
 	return moved
 end
 
@@ -1044,6 +1085,7 @@ function Gundan.sonmoYobihei(state: State, gundanId: string, amount: number, rea
 	gundan.yobihei -= loss
 	addSonmo(gundan, loss, reason or "Sento")
 	syncNoYobihei(gundan)
+	syncTotsugeki(state, gundan)
 	settle(gundan)
 	return loss
 end
@@ -1065,9 +1107,11 @@ function Gundan.douki(state: State, butaiId: string, heisu: number, reason: Sonm
 end
 
 -- 部隊を帳簿から外し、残りの兵数を返す。残りは、敗走（Haiso）なら損耗、返却（Henkyaku）なら同じ軍団の予備兵に戻す。
--- 健在の上忍が率いる部隊を外したら、上忍は帰還に移る（部隊喪失。再編先は呼ぶ側が setSaihensaki で決める）。
--- 再編中に率いる部隊を外したら、予備兵があれば再編を続け（次に移すときに部隊を作り直す）、無ければ防備に移る。
--- 再編中断の間に率いる部隊を外したら、上忍だけで再編中断を続ける。帳簿に無い部隊なら 0
+-- 健在の上忍が率いる部隊を外したら、上忍は予備兵があれば帰還に移り（部隊喪失。再編先は呼ぶ側が setSaihensaki で決める）、
+-- 無ければ突撃に移る（#181 の PM判断 2026-10-22 18:42。補充を待たずに戦い続ける）。
+-- 再編中に率いる部隊を外したら、予備兵があれば再編を続け（次に移すときに部隊を作り直す）、無ければ突撃に移る。
+-- 再編中断の間に率いる部隊を外したら、予備兵があれば上忍だけで再編中断を続け、無ければ突撃に移る。
+-- 突撃の上忍の軍団に返却で予備兵が戻れば、帰還に戻る。帳簿に無い部隊なら 0
 function Gundan.removeButai(state: State, butaiId: string, mode: RemoveMode): number
 	local gundan = Gundan.ofButai(state, butaiId)
 	if not gundan then
@@ -1092,17 +1136,17 @@ function Gundan.removeButai(state: State, butaiId: string, mode: RemoveMode): nu
 			gundan.saihensaki = nil
 			gundan.saihenAt = nil
 		elseif gundan.jotai == "Saihen" and gundan.yobihei <= 0 then
-			gundan.jotai = "Bobi"
-			gundan.saihenAt = nil
+			toTotsugeki(state, gundan)
 		end
 	end
+	syncTotsugeki(state, gundan)
 	settle(gundan)
 	return rest
 end
 
 -- 拠点 kyotenId が軍 gun から陥落したときの帳簿。haisoButai は範囲の中にいた軍 gun の部隊（潜んでいる伏兵部隊は入れない）で、
 -- 残りを敗走の損耗にする。その拠点を守る軍 gun の守備の軍団（守備か首領の軍団）は予備兵を陥落の損耗にする
--- （範囲の外に出ていた部隊は残る）。その拠点へ帰還・再編・防備していた（再編中断で向かっていた）軍 gun の上忍の軍団は、
+-- （範囲の外に出ていた部隊は残る）。その拠点へ帰還・再編していた（再編中断で向かっていた）軍 gun の上忍の軍団は、
 -- 再編先を外して再編中断（Soshitsu。拠点喪失）にする（範囲の外にいて残った率いる部隊は、率いたまま選び直す）。
 -- まとめて減った量を、時刻 now（省いてよい）と一緒に記録に残す。減った残兵力の合計を返す
 function Gundan.kanraku(state: State, kyotenId: string, gun: Gun.Gun, haisoButai: { string }, now: number?): number
@@ -1172,14 +1216,14 @@ function Gundan.gekiha(state: State, gundanId: string, now: number): (Jotai?, bo
 	return gundan.jotai, true
 end
 
--- 帰還・帰還不能・再編・防備・再編中断の上忍の軍団の再編先を決め、状態を返す。kyotenId が nil なら帰還不能にし、理由 reason
+-- 帰還・帰還不能・再編・再編中断の上忍の軍団の再編先を決め、状態を返す。kyotenId が nil なら帰還不能にし、理由 reason
 -- （省くと NoCandidate）を持たせる。今と同じ再編先なら変えない（再編を始め直さない）。別の再編先なら帰還に移る。
 -- 再編中断の軍団は再編中断のまま、選び直した再編先へ向かうか（kyotenId）、理由を持って待つ（nil）。
--- 率いる部隊のある再編・防備の軍団の再編先は変えない（先に chudan で再編中断にしてから選び直す。帰還と帰還不能は、
+-- 率いる部隊のある再編の軍団の再編先は変えない（先に chudan で再編中断にしてから選び直す。帰還と帰還不能は、
 -- 部隊を失った上忍だけの状態）。選んだ再編先は、時刻 now（省いてよい）と一緒に記録に残す。
 -- 向かえる先が無く待つ（kyotenId が nil）ときは経路なしの待ちの記録を始め（続いていればそのまま）、待ちの後に再編先を選んだら
 -- その時刻を記録に残す（keiro）。
--- 健在・再起待ち・退場の軍団と、上忍の軍団でなければ変えない。軍団が無ければ nil
+-- 健在・突撃・再起待ち・退場の軍団と、上忍の軍団でなければ変えない。軍団が無ければ nil
 function Gundan.setSaihensaki(state: State, gundanId: string, kyotenId: string?, reason: Reason?, now: number?): Jotai?
 	local gundan = state.gundan[gundanId]
 	if not gundan then
@@ -1189,7 +1233,7 @@ function Gundan.setSaihensaki(state: State, gundanId: string, kyotenId: string?,
 	if gundan.kind ~= "Jonin" or (jotai ~= "KikanFuno" and not isSaihenchu(jotai)) then
 		return jotai
 	end
-	if gundan.butai ~= nil and (jotai == "Saihen" or jotai == "Bobi") and kyotenId ~= gundan.saihensaki then
+	if gundan.butai ~= nil and jotai == "Saihen" and kyotenId ~= gundan.saihensaki then
 		return jotai
 	end
 	if kyotenId == nil then
@@ -1218,11 +1262,11 @@ function Gundan.setSaihensaki(state: State, gundanId: string, kyotenId: string?,
 	return gundan.jotai
 end
 
--- 再編中（再編先へ向かう帰還・再編・防備と、再編中断で選び直した再編先へ向かう間）の上忍の軍団の再編先を諦めて、
+-- 再編中（再編先へ向かう帰還・再編と、再編中断で選び直した再編先へ向かう間）の上忍の軍団の再編先を諦めて、
 -- 再編中断にし、理由 reason（Soshitsu・Koritsu・Kiken・NoRoute）を持たせて状態を返す。再編先を外し（呼ぶ側が選び直して
 -- setSaihensaki で渡す）、率いる部隊と予備兵はそのまま（兵を動かさない。予備兵を増やさない）。再編中断になった回数と、
 -- 諦めた再編先の理由と時刻 now（省いてよい）を記録に残す（中断の間に選び直した先を諦めたときは、回数に数えない）。
--- 再編先の無い軍団と、健在・帰還不能・再起待ち・退場の軍団、上忍の軍団でなければ変えない。軍団が無ければ nil
+-- 再編先の無い軍団と、健在・帰還不能・突撃・再起待ち・退場の軍団、上忍の軍団でなければ変えない。軍団が無ければ nil
 function Gundan.chudan(state: State, gundanId: string, reason: Reason, now: number?): Jotai?
 	local gundan = state.gundan[gundanId]
 	if not gundan then
@@ -1288,7 +1332,7 @@ function Gundan.mitooshi(state: State, gundanId: string, jokyo: SakiJokyo, now: 
 end
 
 -- 帰還していた上忍が再編先に着いた。予備兵があって率いる部隊が再編の上限より少なければ再編（最初の兵は now から移せる）、
--- 予備兵が無いか部隊が上限に届いていれば、率いる部隊があれば健在、無ければ防備に移り、状態を返す。
+-- 予備兵が無いか部隊が上限に届いていれば、率いる部隊があれば健在、無ければ突撃に移り、状態を返す。
 -- 再編中断で選び直した再編先に着いたときは、安全を確かめた後（anzen が true）だけ、同じ予備兵から再編を再開する
 -- （anzen が false なら再編中断のまま待つ）。着いた時刻を記録に残す。
 -- 帰還中か再編中断でないか、再編先が無ければ何もしない（再編を重ねて始めない）。軍団が無ければ nil
@@ -1315,14 +1359,14 @@ function Gundan.tochaku(state: State, gundanId: string, now: number, anzen: bool
 	else
 		finishSaihen(gundan)
 	end
-	-- 経路なしの待ちの後に着いた。予備兵が無ければ、今の兵数のまま健在か防備に就いて終わる（再開は最初に兵を移した時）
+	-- 経路なしの待ちの後に着いた。予備兵が無ければ、今の兵数のまま健在か突撃に移って終わる（再開は最初に兵を移した時）
 	local keiro = keiroOf(state, gundan.id)
 	if keiro then
 		keiro.tochakuAt = now
 		if gundan.jotai == "Kenzai" then
 			closeKeiro(keiro, gundan, "Kenzai", now)
-		elseif gundan.jotai == "Bobi" then
-			closeKeiro(keiro, gundan, "Bobi", now)
+		elseif gundan.jotai == "Totsugeki" then
+			closeKeiro(keiro, gundan, "Totsugeki", now)
 		end
 	end
 	return gundan.jotai
@@ -1347,14 +1391,10 @@ end
 -- 再編を進める。再編中の軍団で、進めてよい（susumeru。安全で交戦していない）ときに、前に移してから SaihenInterval
 -- たっていれば、予備兵から率いる部隊へ SaihenHeisu（1 未満は 1）まで（再編の上限と予備兵を超えない）移す。
 -- 率いる部隊が無ければ、新しい部隊として帳簿に入れて率いる。部隊が上限に届くか予備兵が尽きたら再編を終え、
--- 率いる部隊があれば健在、無ければ防備に移る（進めてよくないときも、予備兵が尽きていれば終える）。
--- 進めてよくないときは、移すのを次の間隔まで延ばす。防備の軍団に予備兵が戻っていれば、再編に戻してから進める。
+-- 率いる部隊があれば健在、無ければ突撃に移る（進めてよくないときも、予備兵が尽きていれば終える）。
+-- 進めてよくないときは、移すのを次の間隔まで延ばす。
 -- 移した兵（無ければ nil）を返す。同じ時刻に2回呼んでも1回しか移さない
 local function saihenStepOf(state: State, gundan: Gundan, now: number, susumeru: boolean, p: Params): SaihenMove?
-	if gundan.jotai == "Bobi" and gundan.yobihei > 0 then
-		gundan.jotai = "Saihen"
-		gundan.saihenAt = now
-	end
 	if gundan.jotai ~= "Saihen" then
 		return nil
 	end
@@ -1408,8 +1448,8 @@ function Gundan.saihenStep(state: State, gundanId: string, now: number, susumeru
 			closeKeiro(keiro, gundan, "Saikai", now)
 		elseif gundan.jotai == "Kenzai" then
 			closeKeiro(keiro, gundan, "Kenzai", now)
-		elseif gundan.jotai == "Bobi" then
-			closeKeiro(keiro, gundan, "Bobi", now)
+		elseif gundan.jotai == "Totsugeki" then
+			closeKeiro(keiro, gundan, "Totsugeki", now)
 		end
 	end
 	return move
@@ -1423,7 +1463,7 @@ function Gundan.isSaikiReady(gundan: Gundan, now: number, params: Params?): bool
 end
 
 -- 再起待ちの上忍を、再起先の拠点 kyotenId に戻す。予備兵から SaikiSonmo（1 未満は 1。足りなければ残り全部）を
--- 再起の損耗にし、予備兵が残れば再編（最初の兵は now から移せる）、尽きたら防備に移る。
+-- 再起の損耗にし、予備兵が残れば再編（最初の兵は now から移せる）、尽きたら突撃に移る（再起先の記録は残す）。
 -- 戻した上忍の体力の、上限に対する割合（SaikiHealth）を返す。再起できなければ nil と理由を返し、
 -- 予備兵が無いか再起先が無いときは理由を軍団に残す（再起先が無いときの理由は reason。省くと NoCandidate）
 function Gundan.saiki(
@@ -1464,8 +1504,7 @@ function Gundan.saiki(
 		gundan.jotai = "Saihen"
 		gundan.saihenAt = now
 	else
-		gundan.jotai = "Bobi"
-		gundan.saihenAt = nil
+		toTotsugeki(state, gundan, now)
 	end
 	return p.SaikiHealth, nil
 end
@@ -1479,7 +1518,7 @@ end
 
 -- 記録の時間を now まで進める。owners は拠点 ID から引く今の持ち主の軍。陥落したことのある拠点を持つ軍が守備の部隊を
 -- 作れない間と、現在兵が残り予備兵が 0 のまま上忍が再起待ちの間と、上忍が再起待ちの間と、予備兵が 0 のまま補充か再編が
--- できない間（hojuMachi は補充を求められて予備兵が 0 だった軍団 ID の集まり。再編先で予備兵が無く防備している上忍の軍団は
+-- できない間（hojuMachi は補充を求められて予備兵が 0 だった軍団 ID の集まり。率いる兵も予備兵も無く突撃している上忍の軍団は
 -- ここで数える）を、前に進めた時刻からの秒数だけ足す（初回は数えない）
 function Gundan.kirokuStep(state: State, owners: { [string]: Gun.Gun }, now: number, hojuMachi: { [string]: boolean }?)
 	local kiroku = state.kiroku
@@ -1495,7 +1534,7 @@ function Gundan.kirokuStep(state: State, owners: { [string]: Gun.Gun }, now: num
 			kiroku.saikiMachi[id] = (kiroku.saikiMachi[id] or 0) + dt
 		end
 		local fuka = (hojuMachi ~= nil and hojuMachi[id] == true and gundan.yobihei <= 0)
-			or (gundan.jotai == "Bobi" and gundan.yobihei <= 0)
+			or (gundan.jotai == "Totsugeki" and gundan.yobihei <= 0)
 		if fuka then
 			kiroku.hojuFuka[id] = (kiroku.hojuFuka[id] or 0) + dt
 		end
@@ -1803,7 +1842,7 @@ function Gundan.keiroMatome(state: State): { KeiroKazu }
 				kaisu = 0,
 				saikai = 0,
 				kenzai = 0,
-				bobi = 0,
+				totsugeki = 0,
 				gekiha = 0,
 				uchikiri = 0,
 				keizoku = 0,
@@ -1817,8 +1856,8 @@ function Gundan.keiroMatome(state: State): { KeiroKazu }
 			kazu.saikai += 1
 		elseif owari == "Kenzai" then
 			kazu.kenzai += 1
-		elseif owari == "Bobi" then
-			kazu.bobi += 1
+		elseif owari == "Totsugeki" then
+			kazu.totsugeki += 1
 		elseif owari == "Gekiha" then
 			kazu.gekiha += 1
 		elseif owari == "Uchikiri" then
@@ -1875,8 +1914,8 @@ end
 
 -- 帳簿の検査。数が 0 以上の整数か、どの部隊も1つの軍団にだけ属するか、残兵力が開始時の残兵力から損耗の合計を
 -- 引いた数か、退場した軍団に兵が残っていないか、種類に合った状態か、率いる部隊が軍団の部隊にあるか、状態と率いる部隊が
--- 合うか（健在の上忍の軍団は部隊を率い、帰還・帰還不能・再起待ち・退場の軍団は率いない。クライアントは複製した率いる部隊
--- GundanButai と状態をこの決まりで照らす）を確かめる。
+-- 合うか（健在の上忍の軍団は部隊を率い、帰還・帰還不能・突撃・再起待ち・退場の軍団は率いない。クライアントは複製した率いる部隊
+-- GundanButai と状態をこの決まりで照らす）、予備兵と突撃が合うか（突撃は予備兵が無く、帰還・帰還不能は予備兵がある）を確かめる。
 -- actual（戦場の部隊 ID から引く兵数）を渡すと、帳簿の部隊と戦場の部隊の食い違いも確かめる。問題の文の一覧を返す（並べ替え済み）
 function Gundan.kensa(state: State, actual: { [string]: number }?): { string }
 	local problems: { string } = {}
@@ -1941,10 +1980,30 @@ function Gundan.kensa(state: State, actual: { [string]: number }?): { string }
 				problems,
 				`軍団 {id} は {gundan.jotai} なのに部隊 {led} を率いている（上忍の撃破で率いる部隊を外す）`
 			)
+		elseif led and gundan.jotai == "Totsugeki" then
+			table.insert(
+				problems,
+				`軍団 {id} は突撃なのに部隊 {led} を率いている（突撃は率いる兵が尽きた上忍だけ）`
+			)
 		elseif not led and gundan.kind == "Jonin" and gundan.jotai == "Kenzai" then
 			table.insert(
 				problems,
 				`上忍の軍団 {id} は健在なのに部隊を率いていない（率いる部隊を失ったら帰還）`
+			)
+		end
+		if gundan.jotai == "Totsugeki" and gundan.yobihei > 0 then
+			table.insert(
+				problems,
+				`軍団 {id} は突撃なのに予備兵が {gundan.yobihei} ある（予備兵があれば帰還）`
+			)
+		elseif
+			not led
+			and gundan.yobihei <= 0
+			and (gundan.jotai == "Kikan" or gundan.jotai == "KikanFuno" or gundan.jotai == "SaihenChudan")
+		then
+			table.insert(
+				problems,
+				`軍団 {id} は {gundan.jotai} なのに予備兵が無い（率いる兵も予備兵も無ければ突撃）`
 			)
 		end
 		if (gundan.jotai == "SaihenChudan") ~= (gundan.chudan ~= nil) then
