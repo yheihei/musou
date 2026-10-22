@@ -16,6 +16,12 @@
 -- - 両方の部隊に個体戦の担当がいなければ、今までどおり兵数全部で交戦の計算をする（遠くの交戦と、相手が出ていない交戦）
 -- - 体力: 出す個体はいつも体力が満タンの兵として出す（計算の端数は計算の担当に残す）。交戦中の部隊へ戻す個体が受けていた
 --   ダメージの割合は、計算の端数に足して引き継ぐ（GeninKotaiService。戻すことで受けたダメージを消さない）
+-- - 計算の損害で出ている個体を倒れさせるとき（taoresaseru）は、出ていない兵と同じく満ちた兵から1人ずつ受けさせる。
+--   プレイヤーを狙っていない個体の体力の多い順に選び、選んだ個体が受けていたダメージの割合を計算の端数に足す（#89 の PM判断
+--   2026-10-22 11:45「見えている人数で負傷処理が不自然に偏る部分を先に直す」）。前は体力の少ない個体から倒れさせ、受けていた
+--   ダメージを捨てていた。全員が出ている側（味方軍の枠 25% のため、ふつうは敵軍）だけ、計算の損害1人を傷んだ個体の残りの体力で
+--   済ませ、満ちた控えを残せた（出ていない兵は満ちた兵1人ずつ失う）。今は、損害が出ていない兵に当たっても出ている個体に
+--   当たっても、計算の担当の体力の合計（出ている個体の体力 + 出ていない兵の満ちた体力 − 端数）は計算が与えた分だけ減る
 --
 -- 相手の選び方（erabu・tsuzukeru）
 -- - 個体は、交戦の相手の部隊の出ている個体から、SearchRange 以内で見通せる（間に壁が無い）相手を選ぶ。自分を狙っている
@@ -49,6 +55,10 @@ export type Mitooshi = (ax: number, az: number, bx: number, bz: number) -> boole
 
 -- 交戦する部隊の片側の、出ている個体の数と、そのうち個体戦の相手を持つ数
 export type Kotai = { deteiru: number, kirikomi: number }
+
+-- 交戦の計算の損害で倒れさせる個体の候補（部隊の、個体戦の相手を持たない生きている個体）。health・maxHealth は今の体力と
+-- 上限、player はプレイヤーを狙っているか、distance は交戦の相手の部隊の位置までの水平の距離
+export type Taoresaseru = { id: string, health: number, maxHealth: number, player: boolean, distance: number }
 
 -- 交戦の組の片側の計算の結果
 export type SideResult = {
@@ -167,6 +177,48 @@ function Kotaisen.damage(side: Kosen.Side, opponent: Kosen.Side, params: Params?
 		* (side.strength or 1)
 		* (side.shihaiArea or 1)
 		* Kosen.shikiHosei(side.shiki, opponent.shiki, kosenParams)
+end
+
+-- 体力 health（上限 maxHealth）の個体が受けているダメージの割合（0〜1。満タンなら 0、倒れている・上限が 0 以下なら 0）。
+-- 出ている個体を部隊へ戻すときと、計算の損害で倒れさせるときに、計算の端数へ足す分
+function Kotaisen.hidanOf(health: number, maxHealth: number): number
+	if health <= 0 or maxHealth <= 0 then
+		return 0
+	end
+	return math.clamp(1 - health / maxHealth, 0, 1)
+end
+
+-- 交戦の計算の損害のうち、出ていない兵で受けきれずに出ている個体が受ける count 人分（step の kotai）を、候補 kouho から選ぶ
+-- （足りなければいる分だけ）。プレイヤーを狙っていない個体を先に、体力の多い順（満ちた個体から。出ていない兵が満ちた兵1人
+-- ずつ損害を受けるのと同じ）、同じなら相手の部隊に近い順、ID の順。選んだ個体の ID と、選んだ個体が受けていたダメージの
+-- 割合の和を返す。和は計算の端数に足す（計算の損害1人は満ちた兵1人分なので、傷んだ個体が倒れて余った分を残りの兵へ
+-- 引き継ぎ、受けていたダメージを消さない）。引数の表は書き換えない
+function Kotaisen.taoresaseru(kouho: { Taoresaseru }, count: number): ({ string }, number)
+	-- 体力の残りの割合（上限が 0 以下なら 0）
+	local function nokori(item: Taoresaseru): number
+		return if item.maxHealth > 0 then math.clamp(item.health / item.maxHealth, 0, 1) else 0
+	end
+	local order = table.clone(kouho)
+	table.sort(order, function(a: Taoresaseru, b: Taoresaseru): boolean
+		if a.player ~= b.player then
+			return not a.player
+		end
+		local ha, hb = nokori(a), nokori(b)
+		if ha ~= hb then
+			return ha > hb
+		elseif a.distance ~= b.distance then
+			return a.distance < b.distance
+		end
+		return a.id < b.id
+	end)
+	local ids: { string } = {}
+	local hidan = 0
+	for index = 1, math.min(math.max(math.floor(count), 0), #order) do
+		local item = order[index]
+		table.insert(ids, item.id)
+		hidan += Kotaisen.hidanOf(item.health, item.maxHealth)
+	end
+	return ids, hidan
 end
 
 -- 兵数 heisu の部隊の、出ている個体の数と個体戦の相手を持つ数を、兵数と出ている数を超えない整数にそろえる

@@ -52,8 +52,9 @@
 -- - 交戦中の部隊の敵軍の個体は、Zensen 節の AggroRange 以内のプレイヤーを狙い（攻撃トークンに従う）、狙っている間は
 --   個体戦の相手を持たない。プレイヤーが離れたら個体戦へ戻る（窓口の SetKosenAggro false の間は狙わない。確認用）。
 --   味方軍の個体は、プレイヤーを狙っている敵軍の個体も相手に選ぶ（プレイヤーと一緒に攻める）
--- - 交戦の計算の損害を出ていない兵で受けきれない分は、defeatKotai で部隊の相手を持たない個体を倒れさせる（兵数は計算で
---   減らし済みなので、撃破数・兵数・拠点の耐久・救援数に数えない）
+-- - 交戦の計算の損害を出ていない兵で受けきれない分は、defeatKotai で部隊の相手を持たない個体を、体力の多い個体から
+--   倒れさせる（兵数は計算で減らし済みなので、撃破数・兵数・拠点の耐久・救援数に数えない。倒れさせた個体が受けていた
+--   ダメージの割合は、GeninKotaiService が交戦の計算の端数に足す）
 -- - 交戦が決着したら（交戦の様子を引けなくなったら）、部隊について歩く動きと、プレイヤーを狙う動きに戻る
 --
 -- モーション（#88。項目と ID は ReplicatedStorage.Shared.Motions の Genin、数値は Config.luau の GeninMotion 節）
@@ -254,6 +255,8 @@ export type KosenKotai = {
 	todoku: boolean?,
 	-- 最後の判断で狙ったプレイヤー
 	player: Player?,
+	-- 今の体力
+	health: number,
 }
 
 -- 種類・軍・色ごとの体のひな形と、そのひな形の体のプール
@@ -1782,48 +1785,44 @@ function EnemyService.kirikomiCountOf(butaiId: string): number
 end
 
 -- 交戦の計算の損害を出ていない兵で受けきれない分（Kotaisen.step の kotai）だけ、部隊の生きている個体のうち個体戦の相手を
--- 持たない個体（交戦の計算の担当）を count 体まで倒れさせ、倒れさせた個体のモデルを返す（足りなければいる分だけ）。
--- プレイヤーを狙っていない個体を先に、体力の少ない順（受けていたダメージを先に数える）、同じなら相手の部隊の位置 toward に
--- 近い順に選ぶ。部隊の兵数は交戦の計算で減らし終えているので、倒れても撃破数・兵数・拠点の耐久・救援数に数えない
--- （倒した人を持たせず、kotaiDefeated でも知らせない）
-function EnemyService.defeatKotai(butaiId: string, count: number, toward: Vector3): { Model }
-	type Entry = { enemy: Enemy, player: boolean, health: number, distance: number }
-	local order: { Entry } = {}
-	for _, enemy in enemies do
+-- 持たない個体（交戦の計算の担当）を count 体まで倒れさせ、倒れさせた個体のモデルと、その個体が受けていたダメージの割合の和を
+-- 返す（足りなければいる分だけ）。選び方は Kotaisen.taoresaseru（プレイヤーを狙っていない個体を先に、体力の多い順、同じなら
+-- 相手の部隊の位置 toward に近い順。#89 の PM判断 2026-10-22 11:45）。割合の和は、呼んだ側が交戦の計算の端数に足す
+-- （GeninKotaiService。計算の損害1人を満ちた兵1人分に数え、受けていたダメージを消さない）。部隊の兵数は交戦の計算で
+-- 減らし終えているので、倒れても撃破数・兵数・拠点の耐久・救援数に数えない（倒した人を持たせず、kotaiDefeated でも知らせない）
+function EnemyService.defeatKotai(butaiId: string, count: number, toward: Vector3): ({ Model }, number)
+	local kouho: { Kotaisen.Taoresaseru } = {}
+	local byName: { [string]: Enemy } = {}
+	for model, enemy in enemies do
 		if enemy.butai == butaiId and not enemy.kirikomi and enemy.humanoid.Health > 0 then
-			table.insert(order, {
-				enemy = enemy,
-				player = enemy.target ~= nil,
+			table.insert(kouho, {
+				id = model.Name,
 				health = enemy.humanoid.Health,
+				maxHealth = enemy.humanoid.MaxHealth,
+				player = enemy.target ~= nil,
 				distance = horizontalDistance(enemy.root.Position, toward),
 			})
+			byName[model.Name] = enemy
 		end
 	end
-	table.sort(order, function(a: Entry, b: Entry): boolean
-		if a.player ~= b.player then
-			return not a.player
-		elseif a.health ~= b.health then
-			return a.health < b.health
-		elseif a.distance ~= b.distance then
-			return a.distance < b.distance
-		end
-		return a.enemy.model.Name < b.enemy.model.Name
-	end)
+	local ids, hidan = Kotaisen.taoresaseru(kouho, count)
 	local fallen = {}
-	for index = 1, math.min(math.max(math.floor(count), 0), #order) do
-		local enemy = order[index].enemy
-		Vfx.hit(enemy.model)
-		enemy.kosenSongai = true
-		enemy.lastHitBy = nil
-		enemy.lastHitSilent = false
-		enemy.kotaisenHit = false
-		enemy.humanoid.Health = 0
-		table.insert(fallen, enemy.model)
+	for _, id in ids do
+		local enemy = byName[id]
+		if enemy then
+			Vfx.hit(enemy.model)
+			enemy.kosenSongai = true
+			enemy.lastHitBy = nil
+			enemy.lastHitSilent = false
+			enemy.kotaisenHit = false
+			enemy.humanoid.Health = 0
+			table.insert(fallen, enemy.model)
+		end
 	end
-	return fallen
+	return fallen, hidan
 end
 
--- 部隊の生きている個体の、個体戦の様子（攻めている相手の個体・相手までの距離と攻撃が届く距離か・狙ったプレイヤー）を
+-- 部隊の生きている個体の、個体戦の様子（攻めている相手の個体・相手までの距離と攻撃が届く距離か・狙ったプレイヤー・今の体力）を
 -- 名前の順に返す（窓口の確認用）
 function EnemyService.kosenKotaiOf(butaiId: string): { KosenKotai }
 	local list: { KosenKotai } = {}
@@ -1838,6 +1837,7 @@ function EnemyService.kosenKotaiOf(butaiId: string): { KosenKotai }
 				distance = distance,
 				todoku = if distance then distance <= enemy.def.AttackRange else nil,
 				player = enemy.target,
+				health = enemy.humanoid.Health,
 			})
 		end
 	end
@@ -1847,14 +1847,14 @@ function EnemyService.kosenKotaiOf(butaiId: string): { KosenKotai }
 	return list
 end
 
--- 生きている体が受けているダメージの割合（0〜1。体力が満タンなら 0）。いなければ 0。
+-- 生きている体が受けているダメージの割合（0〜1。体力が満タンなら 0。Kotaisen.hidanOf）。いなければ 0。
 -- 交戦中の部隊へ戻す個体の体力の減りを、交戦の計算の端数へ引き継ぐのに使う（GeninKotaiService）
 function EnemyService.hidanOf(model: Model): number
 	local enemy = enemies[model]
-	if not enemy or enemy.humanoid.Health <= 0 or enemy.humanoid.MaxHealth <= 0 then
+	if not enemy then
 		return 0
 	end
-	return math.clamp(1 - enemy.humanoid.Health / enemy.humanoid.MaxHealth, 0, 1)
+	return Kotaisen.hidanOf(enemy.humanoid.Health, enemy.humanoid.MaxHealth)
 end
 
 -- 攻撃側から呼ばれる被ダメージ処理。撃破数はとどめを刺したプレイヤーに付く。

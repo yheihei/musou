@@ -377,3 +377,249 @@ test("計算の担当が 0 の側があれば交戦の計算は止め、決着�
 	expect(Kotaisen.tantoOf(5, kotai(9, 9))).toBe(0)
 	expect(Kotaisen.tantoOf(10, kotai(3, 7))).toBe(7)
 end)
+
+test("受けているダメージの割合は 0〜1 で、満タン・倒れている・上限 0 なら 0", function()
+	expect(Kotaisen.hidanOf(30, 30)).toBe(0)
+	expect(Kotaisen.hidanOf(12, 30)).toBeNear(0.6)
+	expect(Kotaisen.hidanOf(0, 30)).toBe(0)
+	expect(Kotaisen.hidanOf(-3, 30)).toBe(0)
+	expect(Kotaisen.hidanOf(10, 0)).toBe(0)
+	expect(Kotaisen.hidanOf(40, 30)).toBe(0)
+end)
+
+test(
+	"計算の損害で倒れさせる個体は、プレイヤーを狙っていない個体の体力の多い順で、受けていたダメージの割合の和を返す",
+	function()
+		local kouho: { Kotaisen.Taoresaseru } = {
+			{ id = "Genin1", health = 30, maxHealth = 30, player = false, distance = 5 },
+			{ id = "Genin2", health = 6, maxHealth = 30, player = false, distance = 1 },
+			{ id = "Genin3", health = 30, maxHealth = 30, player = false, distance = 2 },
+			{ id = "Genin4", health = 30, maxHealth = 30, player = true, distance = 0 },
+			{ id = "Genin5", health = 15, maxHealth = 30, player = false, distance = 3 },
+		}
+		-- 満ちた個体から（同じなら相手の部隊に近い順）。傷んだ個体（Genin2・Genin5）は残る
+		local ids, hidan = Kotaisen.taoresaseru(kouho, 2)
+		expect(ids).toEqual({ "Genin3", "Genin1" })
+		expect(hidan).toBe(0)
+		-- 満ちた個体が尽きたら、体力の多い個体から倒れさせ、受けていたダメージの割合（0.5 と 0.8）を返す
+		ids, hidan = Kotaisen.taoresaseru(kouho, 4)
+		expect(ids).toEqual({ "Genin3", "Genin1", "Genin5", "Genin2" })
+		expect(hidan).toBeNear(1.3)
+		-- プレイヤーを狙っている個体は最後。候補より多くは選ばない
+		ids = Kotaisen.taoresaseru(kouho, 9)
+		expect(ids).toEqual({ "Genin3", "Genin1", "Genin5", "Genin2", "Genin4" })
+		-- 0 人以下なら選ばない。引数の表は並べ替えない
+		ids, hidan = Kotaisen.taoresaseru(kouho, 0)
+		expect(#ids).toBe(0)
+		expect(hidan).toBe(0)
+		expect(kouho[1].id).toBe("Genin1")
+	end
+)
+
+-- 交戦の計算の担当と出ている個体の体力の勘定の小さな模型。GeninKotaiService・EnemyService・ButaiService の、個体の出し入れ
+-- （戻す個体の受けていたダメージを端数へ）・交戦の計算（Kotaisen.step）・計算の損害で出ている個体を倒れさせること
+-- （taoresaseru と、受けていたダメージを端数へ）・個体戦の攻撃をなぞる。kotai は出ている個体の体力で、先頭の kirikomi 体が
+-- 個体戦の相手を持つ
+type Mokei = { heisu: number, fraction: number, kotai: { number }, kirikomi: number, keisan: number, kotaisen: number }
+
+local MAX_HEALTH = 30
+
+local function mokei(heisu: number, fraction: number, healths: { number }): Mokei
+	return { heisu = heisu, fraction = fraction, kotai = healths, kirikomi = 0, keisan = 0, kotaisen = 0 }
+end
+
+-- 部隊の体力の合計（出ている個体の体力 + 出ていない兵の満ちた体力 − 端数の兵数分の体力）
+local function tairyokuOf(b: Mokei): number
+	local sum = 0
+	for _, health in b.kotai do
+		sum += health
+	end
+	return sum + (b.heisu - #b.kotai) * MAX_HEALTH - b.fraction * MAX_HEALTH
+end
+
+-- 出ている個体を全部部隊へ戻す（GeninKotaiService の returnKotai。受けていたダメージの割合を端数へ）
+local function modosu(b: Mokei)
+	for _, health in b.kotai do
+		b.fraction += Kotaisen.hidanOf(health, MAX_HEALTH)
+	end
+	table.clear(b.kotai)
+	b.kirikomi = 0
+end
+
+-- 満ちた個体を count 体まで出す（兵数を超えない）
+local function dasu(b: Mokei, count: number)
+	for _ = 1, math.min(count, b.heisu - #b.kotai) do
+		table.insert(b.kotai, MAX_HEALTH)
+	end
+end
+
+-- 計算の損害のうち出ている個体が受ける count 人分を倒れさせ（相手を持たない個体から taoresaseru で選ぶ）、受けていた
+-- ダメージの割合を端数へ足す
+local function ukeru(b: Mokei, count: number)
+	local kouho: { Kotaisen.Taoresaseru } = {}
+	for index = b.kirikomi + 1, #b.kotai do
+		table.insert(kouho, {
+			id = string.format("%03d", index),
+			health = b.kotai[index],
+			maxHealth = MAX_HEALTH,
+			player = false,
+			distance = index,
+		})
+	end
+	local ids, hidan = Kotaisen.taoresaseru(kouho, count)
+	expect(#ids).toBe(count)
+	local indexes = {}
+	for _, id in ids do
+		table.insert(indexes, tonumber(id) :: number)
+	end
+	table.sort(indexes, function(x, y)
+		return x > y
+	end)
+	for _, index in indexes do
+		table.remove(b.kotai, index)
+	end
+	b.fraction += hidan
+end
+
+-- 交戦の計算を dt 秒（KOSEN の MaxStep 以下）進め、両部隊が計算から受けたダメージ（体力）を返す
+local function keisan(a: Mokei, b: Mokei, dt: number): (number, number)
+	local result = Kotaisen.step(
+		{ heisu = a.heisu, fraction = a.fraction, shiki = 50 },
+		{ heisu = b.heisu, fraction = b.fraction, shiki = 50 },
+		kotai(#a.kotai, a.kirikomi),
+		kotai(#b.kotai, b.kirikomi),
+		dt,
+		KOSEN
+	)
+	local dealtA, dealtB = 0, 0
+	if result.a.tanto > 0 and result.b.tanto > 0 then
+		local tantoA: Kosen.Side = { heisu = result.a.tanto, shiki = 50 }
+		local tantoB: Kosen.Side = { heisu = result.b.tanto, shiki = 50 }
+		dealtA = Kosen.push(tantoB, tantoA, KOSEN) * KOSEN.LossRate * dt * MAX_HEALTH
+		dealtB = Kosen.push(tantoA, tantoB, KOSEN) * KOSEN.LossRate * dt * MAX_HEALTH
+		-- この模型では計算の担当を使い切らない（使い切ると端数を捨てるため、勘定の確かめから外れる）
+		expect(result.a.heisu > a.kirikomi and result.b.heisu > b.kirikomi).toBe(true)
+	end
+	for _, item in { { a, result.a }, { b, result.b } } do
+		local butai, kekka = item[1], item[2]
+		butai.heisu = kekka.heisu
+		butai.fraction = kekka.fraction
+		butai.keisan += kekka.loss
+		ukeru(butai, kekka.kotai)
+	end
+	return dealtA, dealtB
+end
+
+-- 個体戦の1撃。b の index 番目の個体の体力を damage 減らし、倒れたら兵数を1減らす。減った体力を返す
+local function kiru(b: Mokei, index: number, damage: number): number
+	local health = b.kotai[index]
+	local dealt = math.min(damage, health)
+	if health - damage <= 0 then
+		table.remove(b.kotai, index)
+		b.kirikomi -= 1
+		b.heisu -= 1
+		b.kotaisen += 1
+	else
+		b.kotai[index] = health - damage
+	end
+	return dealt
+end
+
+test(
+	"計算の損害は、出ていない兵が受けても傷んだ出ている個体が受けても、計算が与えた分だけ体力の合計を減らす",
+	function()
+		-- 同じ体力の合計（兵 20 人で、受けたダメージの合計 270）を、全員出ていない兵（端数 9）と、全員が出て傷んだ個体で持つ
+		local itami = { 27, 24, 21, 18, 15, 12, 9, 27, 24, 21, 18, 15, 12, 9, 27, 24, 21, 18, 15, 12 }
+		local soto = mokei(20, 0, {})
+		local mie = mokei(20, 0, itami)
+		local itamiGoukei = 0
+		for _, health in itami do
+			itamiGoukei += MAX_HEALTH - health
+		end
+		soto.fraction = itamiGoukei / MAX_HEALTH
+		expect(tairyokuOf(soto)).toBeNear(tairyokuOf(mie))
+		for _, a in { soto, mie } do
+			local b = mokei(30, 0, {})
+			local losses = 0
+			for _ = 1, 12 do
+				local before = tairyokuOf(a)
+				local dealt = keisan(a, b, 0.5)
+				-- 計算が与えたダメージと、減った体力の合計が等しい（受けていたダメージが消えない・回復しない）
+				expect(before - tairyokuOf(a)).toBeNear(dealt, 1e-6)
+				losses = a.keisan
+				-- 二重に減らない（兵数の減りは計算の損害だけ）
+				expect(a.heisu).toBe(20 - a.keisan)
+			end
+			expect(losses > 0).toBe(true)
+		end
+		-- 傷んだ個体が倒れた分、受けていたダメージを端数へ引き継いでいる（出ている個体は体力の多い順に倒れる）
+		expect(#mie.kotai).toBe(mie.heisu)
+		expect(mie.kotai[#mie.kotai] <= 12).toBe(true)
+	end
+)
+
+test(
+	"近くと遠くを切り替えながら斬り合っても、体力の合計は計算と個体戦で与えた分だけ減り、切り替えだけでは回復しない",
+	function()
+		-- a は全員出ている側（30 体）、b は 15 体だけ出す側。近い間は 15 組が斬り合い、遠い間は全部戻して計算だけ
+		local a = mokei(30, 0, {})
+		local b = mokei(30, 0, {})
+		local dealtTotalA, dealtTotalB = 0, 0
+		local near = false
+		local turn = 0
+		for step = 1, 80 do
+			local wantNear = math.floor((step - 1) / 12) % 2 == 0
+			if wantNear ~= near then
+				local beforeA, beforeB = tairyokuOf(a), tairyokuOf(b)
+				local heisuA, heisuB = a.heisu, b.heisu
+				if wantNear then
+					dasu(a, 30)
+					dasu(b, 15)
+				else
+					modosu(a)
+					modosu(b)
+				end
+				-- 出し入れでは体力の合計も兵数も変わらない
+				expect(tairyokuOf(a)).toBeNear(beforeA, 1e-9)
+				expect(tairyokuOf(b)).toBeNear(beforeB, 1e-9)
+				expect(a.heisu).toBe(heisuA)
+				expect(b.heisu).toBe(heisuB)
+				near = wantNear
+			end
+			local beforeA, beforeB = tairyokuOf(a), tairyokuOf(b)
+			local duelA, duelB = 0, 0
+			if near then
+				-- 出ている個体が足りれば補い、出ている数の少ない方まで組にして斬り合う（a と b が交互に先に当てる）
+				dasu(a, 30 - #a.kotai)
+				dasu(b, 15 - #b.kotai)
+				local pairs = math.min(#a.kotai, #b.kotai)
+				a.kirikomi, b.kirikomi = pairs, pairs
+				turn += 1
+				for index = pairs, 1, -1 do
+					if (index + turn) % 2 == 0 then
+						duelA += kiru(a, index, 6)
+					else
+						duelB += kiru(b, index, 6)
+					end
+				end
+			end
+			if a.heisu - a.kirikomi < 3 or b.heisu - b.kirikomi < 3 then
+				-- 計算の担当を使い切る手前で止める（斬り合いの分は数えてから）
+				dealtTotalA += duelA
+				dealtTotalB += duelB
+				break
+			end
+			local calcA, calcB = keisan(a, b, 0.5)
+			dealtTotalA += calcA + duelA
+			dealtTotalB += calcB + duelB
+			expect(beforeA - tairyokuOf(a)).toBeNear(calcA + duelA, 1e-6)
+			expect(beforeB - tairyokuOf(b)).toBeNear(calcB + duelB, 1e-6)
+			-- 兵数の減りは、計算の損害と個体戦で倒れた数の和（二重に減らない）
+			expect(a.heisu).toBe(30 - a.keisan - a.kotaisen)
+			expect(b.heisu).toBe(30 - b.keisan - b.kotaisen)
+		end
+		expect(a.kotaisen > 0 and b.kotaisen > 0 and a.keisan > 0 and b.keisan > 0).toBe(true)
+		expect(30 * MAX_HEALTH - tairyokuOf(a)).toBeNear(dealtTotalA, 1e-6)
+		expect(30 * MAX_HEALTH - tairyokuOf(b)).toBeNear(dealtTotalB, 1e-6)
+	end
+)
