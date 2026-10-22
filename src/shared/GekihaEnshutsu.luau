@@ -498,6 +498,22 @@ function GekihaEnshutsu.fudaNarabiOf(suujiWidth: number, midashiWidth: number?):
 	return { suuji = suuji, midashi = midashi, nokori = nokori }
 end
 
+-- 連続撃破の数（か端に縮めた節目の文）の部品の箱に、測った文字の幅（設計の大きさ）より足す幅。1字ごとに SUUJI_YOYU_JI、
+-- ほかに SUUJI_YOYU（箱の端の丸めの分）。知らせの並びの枠とタッチの配置の撃破の表示の札は読める下限の倍率（12/14 = 0.857）
+-- まで縮め、縮めた大きさで描く字は1字ごとに幅が整数へ丸まるので、測った幅を倍率で縮めた箱より広くなることがある（10/22 の
+-- Studio で並びの倍率 0.857 の「20」は箱 25.7 に字 26、「100」は箱 36 に字 37 で TextFits が false。数は真ん中寄せなので
+-- 左右に 0.5 ずつ出る）。丸めは字の数だけ重なるので、足す幅は字数に比例させる（1字は、見込みの一番大きい広がり約 1.43 の
+-- 切り上げ。PC の札は縮めないので、広げても字の位置と見え方は変わらない）
+GekihaEnshutsu.SUUJI_YOYU_JI = 1.5
+GekihaEnshutsu.SUUJI_YOYU = 1
+
+-- 並び（fudaNarabiOf・shiraseNarabiOf）の数の箱 suuji（測った文字の幅）に文 text を出す部品の箱。真ん中・上端・高さは変えず、
+-- 左右に同じだけ広げる（数は真ん中寄せなので字の位置は動かない）。並びの数の箱と、それで決める飾りと広げる倍率は測った幅のまま
+function GekihaEnshutsu.suujiHakoOf(suuji: Rect, text: string): Rect
+	local yoyu = GekihaEnshutsu.SUUJI_YOYU_JI * (utf8.len(text) or #text) + GekihaEnshutsu.SUUJI_YOYU
+	return rect(suuji.x - yoyu / 2, suuji.y, suuji.width + yoyu, suuji.height)
+end
+
 -- 時刻 now の窓の残りの割合（細線の長さの割合）。made は連続撃破が途切れる時刻（無ければ 0）
 function GekihaEnshutsu.nokoriOf(made: number?, now: number, params: Params?): number
 	local p = params or Config.GekihaEnshutsu

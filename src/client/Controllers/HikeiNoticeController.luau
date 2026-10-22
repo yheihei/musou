@@ -680,9 +680,9 @@ local function gekihaDasu(fuda: GekihaEnshutsu.Fuda, pop: boolean)
 	gekiha.suuji.Text = moji.suuji
 	gekiha.suuji.TextSize = moji.suujiSize
 	gekiha.suuji.TextColor3 = GekihaHyoji.renzokuIroOf(moji.iro)
-	-- 数は下の真ん中を要にして広げる
+	-- 数は下の真ん中を要にして広げる。箱は縮めて描く字の丸めの分だけ左右に広げる（GekihaEnshutsu.suujiHakoOf）
 	gekiha.suuji.Position = UDim2.fromOffset(suuji.x + suuji.width / 2, suuji.y + suuji.height)
-	gekiha.suuji.Size = UDim2.fromOffset(suuji.width, suuji.height)
+	gekiha.suuji.Size = UDim2.fromOffset(GekihaEnshutsu.suujiHakoOf(suuji, moji.suuji).width, suuji.height)
 	gekiha.suuji.TextTransparency = 0
 	gekiha.suujiRinkaku.Transparency = 0.05
 	local midashi = narabi.midashi

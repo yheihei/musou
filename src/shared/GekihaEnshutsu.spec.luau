@@ -1160,6 +1160,221 @@ test(
 	end
 )
 
+-- 縮めて描く数の字の幅の見込み（上の jiHabaOf と同じく、1字の送りを文字の大きさの a 倍として1字ごとに整数のピクセルへ丸め、
+-- a は字ごとに変える）。10/22 の Studio の値（28px で測って「20」は 30・「100」は 42、知らせの並びの倍率 0.857 で描いて 26・37。
+-- 「10」は 24px で、0.857 で描いても箱に収まった）に合う送りを数字ごとに置く
+local SUUJI_OKURI: { [string]: number } = { ["0"] = 15 / 28, ["1"] = 0.44, ["2"] = 15 / 28 }
+
+local function suujiHabaOf(text: string, size: number): number
+	local width = 0
+	for _, code in utf8.codes(text) do
+		width += marume(SUUJI_OKURI[utf8.char(code)] * size)
+	end
+	return width
+end
+
+-- 箱 hako（設計の大きさ）を倍率 s で縮めると、字 ji より狭いか（箱は画面のピクセルへの丸めで 0.5 狭くなる見込みで比べる）
+local function hakoGaSemai(hako: number, s: number, ji: number): boolean
+	return hako * s - 0.5 < ji
+end
+
+test(
+	"連続撃破の数の部品の箱は、字数に合わせて測った幅より広げ、真ん中・上端・高さは並びの数の箱と同じにする",
+	function()
+		expect(GekihaEnshutsu.SUUJI_YOYU_JI).toBe(1.5)
+		expect(GekihaEnshutsu.SUUJI_YOYU).toBe(1)
+		local suuji = { x = 64, y = 10, width = 30, height = 28 }
+		for _, case in { { "3", 2.5 }, { "20", 4 }, { "100", 5.5 }, { "9999", 7 }, { "300撃破", 8.5 } } do
+			local hako = GekihaEnshutsu.suujiHakoOf(suuji, case[1])
+			expect(hako.width - suuji.width).toBe(case[2])
+			expect(hako.x + hako.width / 2).toBe(suuji.x + suuji.width / 2)
+			expect(hako.y).toBe(suuji.y)
+			expect(hako.height).toBe(suuji.height)
+		end
+		-- 並びの数の箱（飾りと広げる倍率を決める）は測った幅のまま
+		local waku = { width = 320, height = SHIRASE_HEIGHT, obi = SHIRASE_OBI }
+		expect(GekihaEnshutsu.shiraseNarabiOf(waku, { renzoku = 20, dankai = 3 }, 30, 40).suuji.width).toBe(30)
+		expect(GekihaEnshutsu.fudaNarabiOf(30, 40).suuji.width).toBe(30)
+		-- 知らせの並びの枠と撃破の表示の札の数の部品は、どちらもこの箱の幅で出す
+		for _, path in { "src/client/Controllers/HikeiNoticeController.luau", "src/client/GekihaHyoji.luau" } do
+			local source = testkit.readFile(path) :: string
+			if not string.find(source, "GekihaEnshutsu.suujiHakoOf(", 1, true) then
+				error(`{path} が数の箱を GekihaEnshutsu.suujiHakoOf で広げない`)
+			end
+		end
+	end
+)
+
+test(
+	"知らせの並びの倍率 0.857 で「20」「100」の数が箱から左右にはみ出していたのを、広げた箱では収める（Studio の値の見込み）",
+	function()
+		local shita = TouchLayout.hikeiNoticeScaleOf(0.1)
+		local waku = { width = 320, height = SHIRASE_HEIGHT, obi = SHIRASE_OBI }
+		-- 見込みが 10/22 の Studio の値に合う
+		expect(suujiHabaOf("20", 28)).toBe(30)
+		expect(suujiHabaOf("20", 28 * shita)).toBe(26)
+		expect(suujiHabaOf("100", 28)).toBe(42)
+		expect(suujiHabaOf("100", 28 * shita)).toBe(37)
+		expect(suujiHabaOf("10", 24)).toBe(24)
+		expect(suujiHabaOf("10", 24 * shita)).toBe(20)
+		expect(hakoGaSemai(24, shita, 20)).toBe(false)
+		for _, case in { { 20, "20", 28 }, { 100, "100", 28 } } do
+			local renzoku, text, size = case[1], case[2], case[3]
+			local fuda = { renzoku = renzoku, dankai = GekihaEnshutsu.dankaiOf(renzoku) }
+			expect(GekihaEnshutsu.fudaMojiOf(fuda)).toEqual({
+				midashi = "連続撃破",
+				suuji = text,
+				suujiSize = size,
+				iro = "Kin",
+			})
+			local narabi = GekihaEnshutsu.shiraseNarabiOf(waku, fuda, suujiHabaOf(text, size), 40)
+			local ji = suujiHabaOf(text, size * shita)
+			-- 前は測った幅の箱（「20」は 25.7 に 26、「100」は 36 に 37）で字が箱より広い
+			expect(narabi.suuji.width * shita < ji).toBe(true)
+			-- 広げた箱は、箱の丸めを見込んでも字より広い
+			local hako = GekihaEnshutsu.suujiHakoOf(narabi.suuji, text)
+			expect(hakoGaSemai(hako.width, shita, ji)).toBe(false)
+			-- 数の真ん中（字の位置）は変えない
+			expect(hako.x + hako.width / 2).toBe(narabi.suuji.x + narabi.suuji.width / 2)
+		end
+	end
+)
+
+-- 1字の送りが lo〜hi 倍（文字の大きさに対して）のどれかの字を、大きさ size で測り、倍率 s で縮めて描いたときに、測った幅を
+-- 縮めた幅より広がる分の一番大きい値（画面のピクセル）。seisu なら縮めた大きさを整数に丸めて描く。広がる分は送りについて
+-- 段々に変わるので、段の変わり目の間の真ん中と両端で調べれば一番大きい値が出る
+local function hirogariOf(lo: number, hi: number, size: number, s: number, seisu: boolean): number
+	local kaku = if seisu then marume(size * s) else size * s
+	local ten = { lo, hi }
+	for _, ookisa in { size, kaku } do
+		for k = math.floor(lo * ookisa), math.ceil(hi * ookisa) do
+			local a = (k + 0.5) / ookisa
+			if a > lo and a < hi then
+				table.insert(ten, a)
+			end
+		end
+	end
+	table.sort(ten)
+	local function hirogari(a: number): number
+		return marume(a * kaku) - s * marume(a * size)
+	end
+	local best = math.max(hirogari(lo), hirogari(hi))
+	for i = 1, #ten - 1 do
+		best = math.max(best, hirogari((ten[i] + ten[i + 1]) / 2))
+	end
+	return best
+end
+
+test(
+	"連続撃破の数の箱は、1〜4桁と段階ごとの大きさと端に縮めた節目の文で、並びと札の倍率で縮めて描いた字が丸めで広がっても収まる",
+	function()
+		local shita = TouchLayout.hikeiNoticeScaleOf(0.1)
+		expect(math.abs(shita - 12 / 14) < 1e-9).toBe(true)
+		-- 倍率。読める下限から 1 までを細かく刻んだものと、知らせの並びの枠を使う画面の並びの倍率と、撃破の右に札を置く
+		-- タッチの画面の札の倍率（どれも読める下限から 1 まで）。PC の札は縮めない（倍率 1）
+		local scales: { number } = {}
+		for i = 0, 1000 do
+			table.insert(scales, shita + (1 - shita) * i / 1000)
+		end
+		for _, layout in shiraseLayouts() do
+			table.insert(scales, layout.hikeiNoticeScale)
+		end
+		local fudaCount = 0
+		for width = 560, 2600, 40 do
+			for height = 240, 1100, 20 do
+				if width >= height then
+					local layout = TouchLayout.compute(width, height)
+					local basho = GekihaEnshutsu.touchBashoOf(layout)
+					if basho.renzoku then
+						fudaCount += 1
+						table.insert(scales, basho.renzokuScale * layout.scale)
+					end
+				end
+			end
+		end
+		expect(fudaCount > 0).toBe(true)
+		for _, s in scales do
+			expect(s > shita - 1e-9 and s < 1 + 1e-9).toBe(true)
+		end
+		expect(GekihaEnshutsu.pcBashoOf(1920, 1080, 3, 0).renzokuScale).toBe(1)
+		-- 出す文。連続撃破の数は 1〜4 桁をどの段階の大きさでも、端に縮めた節目の文は 100〜99900 の節目の文の字の組み合わせ
+		-- （数字の数と、ほかの字の数）。数字の送りは 0.4〜0.7 倍（Studio の「0」「2」は約 0.54、「1」は約 0.44）、ほかの字
+		-- （「撃破」「千」など）は 0.6〜0.85 倍とみる
+		type Mon = { suuji: number, hoka: number, size: number, text: string }
+		local mons: { Mon } = {}
+		for _, size in GekihaEnshutsu.RENZOKU_SUUJI_SIZES do
+			for keta = 1, 4 do
+				table.insert(mons, { suuji = keta, hoka = 0, size = size, text = string.rep("8", keta) })
+			end
+		end
+		local mita: { [string]: boolean } = {}
+		for value = 100, 99900, 100 do
+			local text = GekihaEnshutsu.fushimeText(value, GekihaEnshutsu.kakuOf(value))
+			local suuji, hoka = 0, 0
+			for _, code in utf8.codes(text) do
+				if code >= 48 and code <= 57 then
+					suuji += 1
+				else
+					hoka += 1
+				end
+			end
+			local key = `{suuji},{hoka}`
+			if not mita[key] then
+				mita[key] = true
+				table.insert(
+					mons,
+					{ suuji = suuji, hoka = hoka, size = GekihaEnshutsu.RENZOKU_FUSHIME_SIZE, text = text }
+				)
+			end
+		end
+		expect(mita["3,2"] and mita["0,4"] and mita["0,7"]).toBe(true)
+		-- 大きさと倍率ごとの、数字1字とほかの字1字の広がる分の一番大きい値
+		local memo: { [string]: { number } } = {}
+		local function hirogariMemo(size: number, index: number, seisu: boolean): { number }
+			local key = `{size}:{index}:{seisu}`
+			local found = memo[key]
+			if not found then
+				local s = scales[index]
+				found = { hirogariOf(0.4, 0.7, size, s, seisu), hirogariOf(0.6, 0.85, size, s, seisu) }
+				memo[key] = found
+			end
+			return found
+		end
+		-- 足す幅を yoyuOf（文 → 足す幅）にしたとき、箱が字より狭くなる文と倍率（無ければ nil）
+		local function semaiOf(yoyuOf: (string) -> number): string?
+			for _, mon in mons do
+				local yoyu = yoyuOf(mon.text)
+				for index, s in scales do
+					for _, seisu in { false, true } do
+						local h = hirogariMemo(mon.size, index, seisu)
+						-- 箱（測った幅 + 足す幅）を縮めた幅と字の幅の差は、測った幅によらず、足す幅を縮めた幅と字ごとの広がりの差
+						if yoyu * s - 0.5 < mon.suuji * h[1] + mon.hoka * h[2] then
+							return `{mon.text}（{mon.size}px）・倍率 {s}・{if seisu
+								then "整数の大きさ"
+								else "縮めた大きさ"}`
+						end
+					end
+				end
+			end
+			return nil
+		end
+		local hako = { x = 0, y = 0, width = 0, height = 20 }
+		local semai = semaiOf(function(text)
+			return GekihaEnshutsu.suujiHakoOf(hako, text).width
+		end)
+		if semai then
+			error(`数の箱が字より狭い: {semai}`)
+		end
+		-- 1字ごとの幅を減らすか、箱の端の丸めの分を省くと狭くなる（どれも 0.857〜0.875 付近）
+		for _, hikui in { { 1.25, 1 }, { 1.5, 0 } } do
+			local yoyuOf = function(text: string): number
+				return hikui[1] * (utf8.len(text) :: number) + hikui[2]
+			end
+			expect(semaiOf(yoyuOf) ~= nil).toBe(true)
+		end
+	end
+)
+
 test(
 	"狭い画面の知らせの並びの枠の、段階が上がったときの払い・朱の斬線・金の飛沫は、枠の中に収める",
 	function()
