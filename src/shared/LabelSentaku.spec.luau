@@ -916,8 +916,8 @@ test(
 		expect(koteiStripe <= KoteiFuda.COMPACT.paddingX).toBe(true)
 		expect(stripe >= 2 and koteiStripe >= 2).toBe(true)
 
-		-- 拠点の名札の2行（全部のステージの拠点。所属は制圧で替わるので両軍、耐久は今の所属の桁の多い上限（伊賀1系の
-		-- 敵軍の拠点は 80・120。#134）、孤立あり・なし、拠点 ID を添える確認用も）
+		-- 拠点の名札の2行（全部のステージの拠点。所属は制圧で替わるので両軍、耐久は今の所属の桁の多い上限（両軍とも
+		-- 通常拠点 80・本陣 120。#134 の PM判断 10/22 15:36）、孤立あり・なし、拠点 ID を添える確認用も）
 		local titles: { string } = {}
 		local details: { string } = {}
 		for _, haichi in Haichi.definitions do
@@ -941,8 +941,10 @@ test(
 				end
 			end
 		end
-		expect(table.find(details, "味方軍 耐久 30/30 孤立") ~= nil).toBe(true)
+		-- 一番長い2行目は、味方軍の本陣の「味方軍 耐久 120/120 孤立」（10/22 15:36 の前は 30/30 と 50/50 だった）
+		expect(table.find(details, "味方軍 耐久 120/120 孤立") ~= nil).toBe(true)
 		expect(table.find(details, "敵軍 耐久 120/120 孤立") ~= nil).toBe(true)
+		expect(table.find(details, "味方軍 耐久 30/30 孤立")).toBe(nil)
 		-- 秘計の地点の名札の2行（役割と、今使える地点の説明）
 		local chitenTitles: { string } = {}
 		local chitenDetails: { string } = {}

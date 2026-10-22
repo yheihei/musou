@@ -4,9 +4,10 @@
 -- 耐久の上限・制圧直後の割合・下忍1人ぶんの減り方は Config.luau の Kyoten 節にある。Roblox の API は使わない。
 --
 -- - 耐久は 0 から上限までの数で持つ。時間とともに減らすときのために端数も持つ
--- - 耐久の上限は今の所属の軍で決まる。出撃したステージと今の軍の上限が Kyoten 節の StageTaikyu にあればその値、無ければ
---   Taikyu（#134 の PM判断 2026-10-21 19:45。伊賀1系の敵軍の拠点だけ硬くし、味方軍の拠点は Taikyu のまま）
--- - 制圧したら所属を相手の軍に変え、耐久を制圧した軍の上限 × 制圧直後の割合にする。減らしきって余った分は持ち越さない
+-- - 耐久の上限は今の所属の軍で決まる。出撃したステージと今の軍の上限が Kyoten 節の StageTaikyu（試験の上書き。今は無い）に
+--   あればその値、無ければ Taikyu（両軍・全部のステージで同じ。#134 の PM判断 2026-10-22 15:36）
+-- - 制圧したら所属を相手の軍に変え、耐久を制圧した軍の上限 × 制圧直後の割合（SeiatsuRate。今は 1 で上限いっぱい）にする。
+--   減らしきって余った分は持ち越さない
 -- - 画面と窓口に出す耐久は端数を切り上げる
 -- - 守備（範囲の中にいるその拠点の軍の部隊）は、兵数が 0 になってから HojuMachi 秒待って、1回に HojuHeisu まで補充する
 --   （#134 の PM判断 2026-10-21 15:52。守備が残る間は足さない。両軍・本陣も同じ）
@@ -36,14 +37,15 @@ export type Kyoten = {
 	gun: Gun.Gun,
 	-- 今の耐久
 	taikyu: number,
-	-- 出撃したステージの ID。耐久の上限を Kyoten 節の StageTaikyu で引く（#134）。無ければ Taikyu
+	-- 出撃したステージの ID。耐久の上限を Kyoten 節の StageTaikyu（試験の上書き）で引く（#134）。無ければ Taikyu
 	stageId: string?,
 }
 
 local Kyoten = {}
 
--- 拠点の今の耐久の上限。今の所属の軍で決まる（#134 の PM判断 2026-10-21 19:45）。出撃したステージ（stageId）と今の軍の
--- 上限が Kyoten 節の StageTaikyu にあればその値（伊賀1系の敵軍の拠点）、無ければ Taikyu（両軍で同じ）
+-- 拠点の今の耐久の上限。今の所属の軍で決まる（#134）。出撃したステージ（stageId）と今の軍の上限が Kyoten 節の
+-- StageTaikyu（試験の上書き。今は無い）にあればその値、無ければ Taikyu（両軍・全部のステージで同じ。#134 の PM判断
+-- 2026-10-22 15:36）
 function Kyoten.maxTaikyu(kyoten: Kyoten, params: Params?): number
 	local p = params or Config.Kyoten
 	local stageId = kyoten.stageId
@@ -52,7 +54,8 @@ function Kyoten.maxTaikyu(kyoten: Kyoten, params: Params?): number
 	return if kyoten.honjin then jogen.Honjin else jogen.Kyoten
 end
 
--- 制圧した直後の耐久。今の所属（制圧した軍）の上限に SeiatsuRate を掛ける
+-- 制圧した直後の耐久。今の所属（制圧した軍）の上限に SeiatsuRate を掛ける（今は 1 で上限いっぱい。#134 の PM判断
+-- 2026-10-22 15:36。前は 0.5）
 function Kyoten.seiatsuTaikyu(kyoten: Kyoten, params: Params?): number
 	local p = params or Config.Kyoten
 	return Kyoten.maxTaikyu(kyoten, p) * p.SeiatsuRate

@@ -5,9 +5,10 @@
 --
 -- - 出撃（StageService.started）で、配置の拠点を開始時の軍と耐久の上限で作る。配置の構成が無いステージでは作らない。
 --   決着（StageService.finished）とロビーのフェーズへの戻りで片付ける
--- - 耐久の上限は、出撃したステージと拠点の今の所属の軍で決まる（Kyoten.maxTaikyu。伊賀1系の敵軍の拠点は Kyoten 節の
---   StageTaikyu、ほかは Taikyu。#134 の PM判断 2026-10-21 19:45）。初めの耐久・制圧した直後の耐久・窓口で書き換える耐久の
---   上限・複製する耐久の上限・救援が要るかの割合は、どれも今の所属の上限で数える
+-- - 耐久の上限は、出撃したステージと拠点の今の所属の軍で決まる（Kyoten.maxTaikyu。Kyoten 節の Taikyu で、両軍・全部の
+--   ステージで同じ。試験のために StageTaikyu へステージと軍の上限を書いたときだけその値。#134 の PM判断 2026-10-22 15:36）。
+--   初めの耐久・制圧した直後の耐久・窓口で書き換える耐久の上限・複製する耐久の上限・救援が要るかの割合は、どれも今の所属の
+--   上限で数える
 -- - 拠点の範囲は拠点の目印のパーツの中心・向き・大きさで、水平だけを見る
 -- - 耐久を減らすのは、戦闘のフェーズの間に、範囲の中でその拠点の軍の下忍が倒れたとき。
 --   部隊の兵数の減少（交戦や、実体化圏の下忍の個体の撃破など。ButaiService.heisuLost）で減らす。
@@ -21,7 +22,7 @@
 --   部隊に属さない窓口で出した下忍（SpawnEnemy・SpawnEnemies）の撃破だけ、gekiha で数える
 -- - 守備の部隊は、拠点の軍の部隊のうち範囲の中にいるもの。配置の部隊は方針（HoshinService）に沿って拠点を出入りする
 -- - 耐久が 0 になったら相手の軍が制圧する。範囲の中にいた元の軍の部隊は敗走して消え、耐久は制圧直後の値
---   （制圧した軍の上限 × Kyoten 節の SeiatsuRate）になる。
+--   （制圧した軍の上限 × Kyoten 節の SeiatsuRate。1 で上限いっぱい。#134 の PM判断 2026-10-22 15:36）になる。
 --   制圧は拠点の陥落の出来事として、拠点の中心で、制圧した軍が得をする形で士気に知らせる（ShikiService.notify）
 -- - 戦闘のフェーズの間、守備の兵数が 0 になったら、Config.luau の Kyoten 節の HojuMachi 秒待って、1回に HojuHeisu まで補充する
 --   （#134 の PM判断 2026-10-21 15:52。拠点兵を倒し切ったら、すぐ次の群れと戦える。守備が残る間は足さない。交戦の様子・
@@ -1261,8 +1262,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetKyotenTaikyu",
 		"<拠点 ID> <耐久>",
-		"拠点の耐久を書き換える（0 から今の所属の耐久の上限までに収める。上限は Config.luau の Kyoten 節の StageTaikyu か"
-			.. " Taikyu）。0 にすると相手の軍が制圧する（確認用）",
+		"拠点の耐久を書き換える（0 から今の所属の耐久の上限までに収める。上限は Config.luau の Kyoten 節の Taikyu か、"
+			.. "試験の上書きの StageTaikyu）。0 にすると相手の軍が制圧し、耐久は制圧直後の値になる（確認用）",
 		function(id, value)
 			if type(id) ~= "string" or not find(id) then
 				return `拠点 {tostring(id)} が出撃したステージに無い（出撃してから使う）`
@@ -1278,7 +1279,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetKyotenGun",
 		"<拠点 ID> <Mikatagun|Tekigun>",
-		"拠点をその軍に制圧させる。範囲の中の元の軍の部隊は敗走して消え、耐久は制圧した軍の上限の半分になる（確認用）",
+		"拠点をその軍に制圧させる。範囲の中の元の軍の部隊は敗走して消え、耐久は制圧直後の値（制圧した軍の上限 × Config.luau の"
+			.. " Kyoten 節の SeiatsuRate。今は 1 で上限いっぱい）になる（確認用）",
 		function(id, gun)
 			if type(id) ~= "string" or not find(id) then
 				return `拠点 {tostring(id)} が出撃したステージに無い（出撃してから使う）`
