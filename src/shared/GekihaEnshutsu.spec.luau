@@ -774,7 +774,7 @@ test(
 						for _, problem in problemsOf("札", renzoku, layout.width, layout.height, obstacles, gap) do
 							table.insert(problems, problem)
 						end
-						if 18 * basho.renzokuScale * layout.scale < minText - 1e-9 then
+						if GekihaEnshutsu.RENZOKU_MIDASHI_SIZE * basho.renzokuScale * layout.scale < minText - 1e-9 then
 							table.insert(problems, "札の文字が読める下限より小さい")
 						end
 					end
@@ -894,5 +894,76 @@ test(
 		expect(GekihaEnshutsu.fudaTextOf({ fushime = "千人撃破", dankai = 0 })).toBe("千人撃破")
 		expect(GekihaEnshutsu.fudaIroOf({ fushime = "千人撃破", dankai = 0 })).toBe("Kin")
 		expect(GekihaEnshutsu.fudaIroOf({ fushime = "200撃破", renzoku = 5, dankai = 1 })).toBe("Kin")
+	end
+)
+
+test(
+	"連続撃破の札は資料の A の大量撃破にそろえ、小さい見出しの右に段階ごとに大きくする数を出し、節目の文は見出しなしの金",
+	function()
+		local function mojiOf(count: number): GekihaEnshutsu.FudaMoji
+			return GekihaEnshutsu.fudaMojiOf({ renzoku = count, dankai = GekihaEnshutsu.dankaiOf(count) })
+		end
+		expect(GekihaEnshutsu.RENZOKU_MIDASHI_SIZE).toBe(14)
+		expect(GekihaEnshutsu.RENZOKU_MIDASHI_SIZE >= Config.SmallScreen.MinTextSize).toBe(true)
+		expect(mojiOf(3)).toEqual({ midashi = "連続撃破", suuji = "3", suujiSize = 20, iro = "Shiro" })
+		expect(mojiOf(12)).toEqual({ midashi = "連続撃破", suuji = "12", suujiSize = 24, iro = "UsuKin" })
+		expect(mojiOf(47)).toEqual({ midashi = "連続撃破", suuji = "47", suujiSize = 28, iro = "Kin" })
+		-- 数はどの段階でも見出しより大きい
+		for _, size in GekihaEnshutsu.RENZOKU_SUUJI_SIZES do
+			expect(size > GekihaEnshutsu.RENZOKU_MIDASHI_SIZE).toBe(true)
+		end
+		expect(GekihaEnshutsu.fudaMojiOf({ fushime = "千人撃破", renzoku = 5, dankai = 1 })).toEqual({
+			midashi = nil,
+			suuji = "千人撃破",
+			suujiSize = 20,
+			iro = "Kin",
+		})
+		-- 段階が上がったときは数だけを 1.5 倍から 0.25 秒で戻す
+		expect(GekihaEnshutsu.RENZOKU_SUUJI_POP).toBe(1.5)
+		expect(GekihaEnshutsu.RENZOKU_SUUJI_POP_TIME).toBe(0.25)
+	end
+)
+
+test(
+	"連続撃破の札の数は右の余白の内に右寄せし、見出しはその左に Kumi あけ、どれも札の幅と高さに収まる",
+	function()
+		local w, h = GekihaEnshutsu.RENZOKU_WIDTH, GekihaEnshutsu.RENZOKU_HEIGHT
+		-- 「連続撃破」14px の太字は約 56、数は 1 桁 20px から 3 桁 28px まで（太字の数字は 1 字を大きさの 0.6 倍とみる）
+		for _, case in { { "3", 20 }, { "47", 28 }, { "120", 28 } } do
+			local suujiWidth = measureDigits(case[1], case[2])
+			local narabi = GekihaEnshutsu.fudaNarabiOf(suujiWidth, 56)
+			local midashi = narabi.midashi
+			if not midashi then
+				error("見出しが無い")
+			end
+			expect(narabi.suuji.x + narabi.suuji.width).toBe(w - 10)
+			expect(narabi.suuji.x - (midashi.x + midashi.width)).toBe(HudKankaku.Kumi)
+			expect(midashi.x >= 0).toBe(true)
+			-- 見出しと数は下端をそろえ、窓の残りの細線の上に置く
+			expect(midashi.y + midashi.height).toBe(narabi.suuji.y + narabi.suuji.height)
+			expect(narabi.suuji.y + narabi.suuji.height <= narabi.nokori.y).toBe(true)
+			expect(narabi.nokori.y + narabi.nokori.height).toBe(h)
+			expect(narabi.nokori.x + narabi.nokori.width).toBe(w - 10)
+			expect(narabi.nokori.x >= 0).toBe(true)
+		end
+		-- 節目の文は見出しなし
+		expect(GekihaEnshutsu.fudaNarabiOf(100, nil).midashi).toBe(nil)
+	end
+)
+
+test(
+	"窓の残りの細線は、最後の撃破の直後に満ち、連続撃破が途切れる時刻に 0 になる",
+	function()
+		expect(GekihaEnshutsu.nokoriOf(10 + p.RenzokuWindow, 10)).toBe(1)
+		expect(GekihaEnshutsu.nokoriOf(10 + p.RenzokuWindow, 10 + p.RenzokuWindow / 2)).toBeNear(0.5)
+		expect(GekihaEnshutsu.nokoriOf(10 + p.RenzokuWindow, 10 + p.RenzokuWindow)).toBe(0)
+		expect(GekihaEnshutsu.nokoriOf(10 + p.RenzokuWindow, 20)).toBe(0)
+		expect(GekihaEnshutsu.nokoriOf(nil, 10)).toBe(0)
+		-- 撃破が続けば時刻が延びて満ち直す（GekihaEnshutsu.renzokuDeadline）
+		local state = activeAt(0)
+		addAt(state, 3, 10)
+		expect(GekihaEnshutsu.nokoriOf(GekihaEnshutsu.renzokuDeadline(state), 10)).toBe(1)
+		addAt(state, 5, 12)
+		expect(GekihaEnshutsu.nokoriOf(GekihaEnshutsu.renzokuDeadline(state), 12)).toBe(1)
 	end
 )

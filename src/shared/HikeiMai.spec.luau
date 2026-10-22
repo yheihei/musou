@@ -155,3 +155,36 @@ test(
 		end
 	end
 )
+
+test(
+	"自分の秘計を使った枚の「済」の判子は、キーボードの札は 1.6 倍から戻し、長い表記の札は枚からはみ出さない倍率まで下げる",
+	function()
+		expect(HikeiMai.SUMI_POP).toBe(1.6)
+		expect(HikeiMai.SUMI_POP_TIME).toBe(0.15)
+		expect(HikeiMai.HIKARI_TIME).toBe(0.25)
+		local function within(key: HikeiMai.Rect, k: number): boolean
+			local cx, cy = key.x + key.width / 2, key.y + key.height / 2
+			local w, h = key.width * k, key.height * k
+			return cx - w / 2 >= -1e-9
+				and cx + w / 2 <= HikeiMai.WIDTH + 1e-9
+				and cy - h / 2 >= -1e-9
+				and cy + h / 2 <= HikeiMai.HEIGHT + 1e-9
+		end
+		-- キーボードの「1」（1行）は 1.6 倍まで広げても枚に収まる
+		local yoko = HikeiMai.haichiOf("1", "鬼神化")
+		expect(yoko.kata).toBe("Yoko")
+		expect(HikeiMai.sumiPopOf(yoko.key)).toBe(1.6)
+		-- ゲームパッドの長い表記（2段）は、枚に収まる倍率まで下げ、1 より小さくしない
+		for _, keyText in { "十字キー左", "十字キー上", "十字キー右", "ButtonX" } do
+			for _, name in { "鬼神化", "大喝", "伏兵", "兵糧庫" } do
+				local haichi = HikeiMai.haichiOf(keyText, name)
+				local k = HikeiMai.sumiPopOf(haichi.key)
+				expect(k >= 1 and k <= 1.6).toBe(true)
+				expect(within(haichi.key, k)).toBe(true)
+			end
+		end
+		local tate = HikeiMai.haichiOf("十字キー左", "鬼神化")
+		expect(tate.kata).toBe("Tate")
+		expect(HikeiMai.sumiPopOf(tate.key) < 1.6).toBe(true)
+	end
+)

@@ -61,13 +61,25 @@ test(
 	end
 )
 
-test("HUD の体力のゲージを赤くする割合は、危機の割合と同じ値を読む", function()
-	local hud = testkit.readFile("src/client/Controllers/HUDController.luau") :: string
-	expect(hud ~= nil).toBe(true)
-	if not string.find(hud, "local LOW_HEALTH = DaiEnshutsu.KIKEN_TAIRYOKU", 1, true) then
-		error("HUDController.luau の LOW_HEALTH が DaiEnshutsu.KIKEN_TAIRYOKU を読まない")
+test(
+	"HUD の体力のゲージと体力の数を赤くする割合は、危機の割合と同じ値を読む",
+	function()
+		local hud = testkit.readFile("src/client/Controllers/HUDController.luau") :: string
+		expect(hud ~= nil).toBe(true)
+		if not string.find(hud, "DaiEnshutsu.kikenTairyokuOf(humanoid.Health, humanoid.MaxHealth)", 1, true) then
+			error("HUDController.luau の体力の色が DaiEnshutsu.kikenTairyokuOf を読まない")
+		end
+		-- 体力 30% 以下（と倒れている間・上限 0）は危険。資料の A の 25% には変えない
+		expect(DaiEnshutsu.kikenTairyokuOf(312, 312)).toBe(false)
+		expect(DaiEnshutsu.kikenTairyokuOf(94, 312)).toBe(false)
+		expect(DaiEnshutsu.kikenTairyokuOf(93.6, 312)).toBe(true)
+		expect(DaiEnshutsu.kikenTairyokuOf(60, 312)).toBe(true)
+		expect(DaiEnshutsu.kikenTairyokuOf(0, 312)).toBe(true)
+		expect(DaiEnshutsu.kikenTairyokuOf(0, 0)).toBe(true)
+		expect(DaiEnshutsu.kikenTairyokuOf(90, 360)).toBe(true)
+		expect(DaiEnshutsu.kikenTairyokuOf(109, 360)).toBe(false)
 	end
-end)
+)
 
 test(
 	"危機の出来事にするのは、味方の上忍の一時退避・再出撃不可・撤退だけ（再出撃と敵の上忍は危機にしない）",

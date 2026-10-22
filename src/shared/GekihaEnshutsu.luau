@@ -21,6 +21,9 @@
 --   墨の払い・短い朱の斬線・金の飛沫を足す（renzokuMieOf）。タッチの配置は撃破の右に置き、置けない画面（スマホの多く）では
 --   知らせの並びの先頭の枠を一時に使う（fudaOkibaOf。#182 の PM判断 2026-10-22 09:45。危機の知らせを先にする決まりは
 --   DaiEnshutsu.gekihaWakuOf）
+-- - 連続撃破の札の文字と並び（fudaMojiOf・fudaNarabiOf）。資料の A の大量撃破にそろえ、小さい「連続撃破」の見出しの右に、段階
+--   ごとに大きくする数を出し、段階が上がったら数だけを 1.5 倍から戻す。札の下に、連続撃破が途切れるまでの窓の残りを金の細線で
+--   減らして見せる（nokoriOf）
 -- - 撃破の表示の枠の中の並び（wakuOf・suujiOf）。PC は数字の右に縦書きの「撃破」を寄せ、数字の右端を桁によらず動かさない。
 --   タッチの配置は左に横書きの「撃破」（読める大きさ）、数字の左端を動かさない。琥珀の短い斜線は数字の動かない端に添える
 -- - 演出の軽減（KEIGEN_ATTRIBUTE。Auto なら Roblox の設定のモーションの軽減）の間は、広げる・動かす・残像・閃光を抑える
@@ -129,11 +132,29 @@ export type Basho = {
 	renzokuScale: number,
 }
 
--- 連続撃破の札に出す中身。連続撃破（renzoku の体数と段階 dankai）か、端に縮めた節目の文（fushime。renzoku は nil）
+-- 連続撃破の札に出す中身。連続撃破（renzoku の体数と段階 dankai、途切れる時刻 made）か、端に縮めた節目の文
+-- （fushime。renzoku は nil）
 export type Fuda = {
 	renzoku: number?,
 	dankai: number,
 	fushime: string?,
+	made: number?,
+}
+
+-- 札の文字。見出し（「連続撃破」。節目の文では nil）と、大きく出す数（か節目の文）とその大きさと色
+export type FudaMoji = {
+	midashi: string?,
+	suuji: string,
+	suujiSize: number,
+	iro: RenzokuIro,
+}
+
+-- 札の中の並び（札の左上からのピクセル。設計の大きさ）。数と見出しの箱（下端をそろえる。見出しが無ければ nil）と、窓の残りの
+-- 細線（長さは一番長いとき）
+export type FudaNarabi = {
+	suuji: Rect,
+	midashi: Rect?,
+	nokori: Rect,
 }
 
 -- 連続撃破の札を出す場所。Fuda は撃破の表示の札（PC は撃破の直上の帯、タッチの配置は置ける画面だけ撃破の右）、Shirase は
@@ -184,9 +205,26 @@ GekihaEnshutsu.FUSHIME_WIDTH = 320
 GekihaEnshutsu.FUSHIME_HEIGHT = 80
 GekihaEnshutsu.RENZOKU_WIDTH = 168
 GekihaEnshutsu.RENZOKU_HEIGHT = 28
--- 大見出しの格ごとの文字の大きさ（100ごと・500ごと・1000ごと）と、札の文字の大きさ（GekihaHyoji が使う）
+-- 大見出しの格ごとの文字の大きさ（100ごと・500ごと・1000ごと）
 GekihaEnshutsu.FUSHIME_TEXT_SIZES = { 40, 48, 56 }
-GekihaEnshutsu.RENZOKU_TEXT_SIZE = 18
+-- 連続撃破の札の文字（資料の A「墨斬り」の大量撃破にそろえ、見出しを小さく、数を大きく出す。#182 の PM判断 10/22 09:45 の
+-- 原案比較）。「連続撃破」の見出しは項目の名前と同じ大きさ（Ui.TextSize.Small。縮めた画面でも読める下限を下回らない）、数は
+-- 段階（3/10/20 体）ごとに資料の A の 20・24・28px、端に縮めた節目の文は数の一番小さい大きさ
+GekihaEnshutsu.RENZOKU_MIDASHI = "連続撃破"
+GekihaEnshutsu.RENZOKU_MIDASHI_SIZE = 14
+GekihaEnshutsu.RENZOKU_SUUJI_SIZES = { 20, 24, 28 }
+GekihaEnshutsu.RENZOKU_FUSHIME_SIZE = 20
+-- 段階が上がったときに札の数を広げる倍率（資料の A の 1.5 倍から 0.25 秒で戻す。数だけを広げ、札は動かさない）と、
+-- 戻すまでの秒数
+GekihaEnshutsu.RENZOKU_SUUJI_POP = 1.5
+GekihaEnshutsu.RENZOKU_SUUJI_POP_TIME = 0.25
+-- 札の窓の残りの細線（資料の A の「窓の残りを金の細線で減らす」）の長さと太さ。数の右端から左へ引き、連続撃破が途切れる
+-- まで（RenzokuWindow 秒）で 0 まで縮める
+GekihaEnshutsu.RENZOKU_NOKORI_LENGTH = 140
+GekihaEnshutsu.RENZOKU_NOKORI_THICKNESS = 2
+-- 札の右の余白と、細線の上に空ける高さ
+local RENZOKU_PADDING = 10
+local RENZOKU_NOKORI_SPACE = 4
 
 -- 撃破の表示の枠（設計の大きさ。TouchLayout の GEKIHASU_WIDTH・GEKIHASU_HEIGHT と同じ値）と、数字の文字の大きさ（平常時と、
 -- 桁が多くて枠に入らないときに縮める下限。タッチの一番小さい倍率 0.375 でも 12 ピクセル）、数字の縦の中心
@@ -262,7 +300,7 @@ end
 
 -- 連続撃破の札の文
 function GekihaEnshutsu.renzokuText(count: number): string
-	return `連続撃破 {count}`
+	return `{GekihaEnshutsu.RENZOKU_MIDASHI} {count}`
 end
 
 -- 1〜9999 を漢数字にする（千・百・十の位の 1 には「一」を付けない）
@@ -365,6 +403,47 @@ function GekihaEnshutsu.fudaIroOf(fuda: Fuda): RenzokuIro
 		return "Kin"
 	end
 	return GekihaEnshutsu.renzokuMieOf(fuda.dankai).iro
+end
+
+-- 札の文字（資料の A の大量撃破の連続撃破の帯）。連続撃破は小さい「連続撃破」の見出しと、段階ごとに大きくする数（段階の色）。
+-- 端に縮めた節目は見出しを出さず、節目の文を金で出す
+function GekihaEnshutsu.fudaMojiOf(fuda: Fuda): FudaMoji
+	local fushime = fuda.fushime
+	if fushime then
+		return { midashi = nil, suuji = fushime, suujiSize = GekihaEnshutsu.RENZOKU_FUSHIME_SIZE, iro = "Kin" }
+	end
+	local sizes = GekihaEnshutsu.RENZOKU_SUUJI_SIZES
+	return {
+		midashi = GekihaEnshutsu.RENZOKU_MIDASHI,
+		suuji = tostring(fuda.renzoku or 0),
+		suujiSize = sizes[math.clamp(fuda.dankai, 1, #sizes)],
+		iro = GekihaEnshutsu.fudaIroOf(fuda),
+	}
+end
+
+-- 札の中の並び。suujiWidth は数（か節目の文）の幅、midashiWidth は見出しの幅（見出しが無ければ nil）。数は札の右の余白の内に
+-- 右寄せ、見出しは数の左に HUD の間隔の決まりの Kumi をあけて置き、どちらも細線の上に下端をそろえる（大きさの違う文字の
+-- 下をそろえる）。細線は数の右端から左へ RENZOKU_NOKORI_LENGTH 引く
+function GekihaEnshutsu.fudaNarabiOf(suujiWidth: number, midashiWidth: number?): FudaNarabi
+	local right = GekihaEnshutsu.RENZOKU_WIDTH - RENZOKU_PADDING
+	local height = GekihaEnshutsu.RENZOKU_HEIGHT - RENZOKU_NOKORI_SPACE
+	local suuji = rect(right - suujiWidth, 0, suujiWidth, height)
+	local midashi = if midashiWidth
+		then rect(suuji.x - HudKankaku.Kumi - midashiWidth, 0, midashiWidth, height)
+		else nil
+	local length = GekihaEnshutsu.RENZOKU_NOKORI_LENGTH
+	local thickness = GekihaEnshutsu.RENZOKU_NOKORI_THICKNESS
+	local nokori = rect(right - length, GekihaEnshutsu.RENZOKU_HEIGHT - thickness, length, thickness)
+	return { suuji = suuji, midashi = midashi, nokori = nokori }
+end
+
+-- 時刻 now の窓の残りの割合（細線の長さの割合）。made は連続撃破が途切れる時刻（無ければ 0）
+function GekihaEnshutsu.nokoriOf(made: number?, now: number, params: Params?): number
+	local p = params or Config.GekihaEnshutsu
+	if not made or p.RenzokuWindow <= 0 then
+		return 0
+	end
+	return math.clamp((made - now) / p.RenzokuWindow, 0, 1)
 end
 
 -- 連続撃破の札（端に縮めた節目も）を出す場所。置き場所 basho に札の場所があれば撃破の表示の札、無ければ（タッチの配置の多くの
@@ -883,7 +962,7 @@ function GekihaEnshutsu.touchBashoOf(layout: TouchLayout.Layout, lift: number?):
 		table.insert(obstacles, fushime)
 	end
 
-	for _, k in touchScalesOf(RENZOKU_SCALES, GekihaEnshutsu.RENZOKU_TEXT_SIZE, layout.scale) do
+	for _, k in touchScalesOf(RENZOKU_SCALES, GekihaEnshutsu.RENZOKU_MIDASHI_SIZE, layout.scale) do
 		local w, h = GekihaEnshutsu.RENZOKU_WIDTH * k, GekihaEnshutsu.RENZOKU_HEIGHT * k
 		local candidate = rect(gekihasu.x + gekihasu.width + gap, gekihasu.y + gekihasu.height - h, w, h)
 		if fits(candidate, layout.width, layout.height, p.Margin, obstacles, gap) then

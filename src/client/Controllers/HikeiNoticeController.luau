@@ -116,6 +116,8 @@ type Gekiha = {
 	label: TextLabel,
 	rinkaku: UIStroke,
 	pop: UIScale,
+	-- 窓の残りの金の細線（連続撃破が途切れるまでに縮める）
+	nokori: Frame,
 	fuda: GekihaEnshutsu.Fuda?,
 	tweens: { Tween },
 	token: number,
@@ -505,14 +507,40 @@ local function gekihaStop()
 	gekiha.token += 1
 end
 
--- 撃破の札の枠に中身 fuda を出す（出している枠を書き換える）。pop なら文を少し広げてから戻す
+-- 撃破の札の枠の文（RichText）。撃破の表示の札と同じく、小さい金属の色の「連続撃破」の見出しと、段階ごとに大きくする数
+-- （GekihaEnshutsu.fudaMojiOf。文字の大きさは数の大きさ）。端に縮めた節目は文だけ
+local function gekihaRichOf(moji: GekihaEnshutsu.FudaMoji): string
+	local midashi = moji.midashi
+	if not midashi then
+		return moji.suuji
+	end
+	return `<font size="{GekihaEnshutsu.RENZOKU_MIDASHI_SIZE}" color="#{HudIsho.Color.Kinzoku:ToHex()}">{midashi}</font> {moji.suuji}`
+end
+
+-- 撃破の札の枠に中身 fuda を出す（出している枠を書き換える）。pop なら文を少し広げてから戻す。連続撃破は、途切れる時刻まで
+-- 窓の残りの細線を縮める
 local function gekihaDasu(fuda: GekihaEnshutsu.Fuda, pop: boolean)
 	gekihaStop()
 	gekiha.fuda = fuda
 	local text = GekihaEnshutsu.fudaTextOf(fuda)
-	gekiha.label.Text = text
-	gekiha.label.TextColor3 = GekihaHyoji.renzokuIroOf(GekihaEnshutsu.fudaIroOf(fuda))
+	local moji = GekihaEnshutsu.fudaMojiOf(fuda)
+	gekiha.label.Text = gekihaRichOf(moji)
+	gekiha.label.TextSize = moji.suujiSize
+	gekiha.label.TextColor3 = GekihaHyoji.renzokuIroOf(moji.iro)
 	gekiha.label.TextTransparency = 0
+	local wariai = GekihaEnshutsu.nokoriOf(fuda.made, os.clock())
+	local nokoriLength = noticeWidth() - STRIPE - 20
+	gekiha.nokori.Visible = fuda.fushime == nil and wariai > 0
+	gekiha.nokori.Size = UDim2.fromOffset(nokoriLength * wariai, GekihaEnshutsu.RENZOKU_NOKORI_THICKNESS)
+	gekiha.nokori.BackgroundTransparency = 0
+	if gekiha.nokori.Visible then
+		gekihaTween(
+			gekiha.nokori,
+			wariai * Config.GekihaEnshutsu.RenzokuWindow,
+			{ Size = UDim2.fromOffset(0, GekihaEnshutsu.RENZOKU_NOKORI_THICKNESS) },
+			Enum.EasingStyle.Linear
+		)
+	end
 	gekiha.rinkaku.Transparency = 0.05
 	gekiha.panel.BackgroundTransparency = HudIsho.Shirase.Transparency
 	gekiha.fuchi.Transparency = 0.25
@@ -542,6 +570,7 @@ local function gekihaKesu(fade: boolean)
 	gekihaTween(gekiha.panel, GEKIHA_FADE, { BackgroundTransparency = 1 })
 	gekihaTween(gekiha.fuchi, GEKIHA_FADE, { Transparency = 1 })
 	gekihaTween(gekiha.stripe, GEKIHA_FADE, { BackgroundTransparency = 1 })
+	gekihaTween(gekiha.nokori, GEKIHA_FADE, { BackgroundTransparency = 1 })
 	task.delay(GEKIHA_FADE, function()
 		if token == gekiha.token then
 			gekiha.fuda = nil
@@ -550,8 +579,8 @@ local function gekihaKesu(fade: boolean)
 	end)
 end
 
--- 撃破の札の枠を作る。知らせと同じ枠（HudIsho.shirase）で、左端の帯は琥珀（撃破の光の色）、文は1行を縦の真ん中に置く。
--- 並びの一番上に置き、出さない間は隠す（UIListLayout は隠した枠を並べない）
+-- 撃破の札の枠を作る。知らせと同じ枠（HudIsho.shirase）で、左端の帯は琥珀（撃破の光の色）、文は1行を縦の真ん中に置き、
+-- 下の縁の上に窓の残りの金の細線を引く。並びの一番上に置き、出さない間は隠す（UIListLayout は隠した枠を並べない）
 local function buildGekiha(): Gekiha
 	local stripe: Frame = Ui.create("Frame", {
 		Name = "Stripe",
@@ -565,16 +594,25 @@ local function buildGekiha(): Gekiha
 		Position = UDim2.new(0, STRIPE + 10, 0.5, 0),
 		Size = UDim2.new(1, -(STRIPE + 20), 0, 32),
 		Font = Ui.Font.Heavy,
-		TextSize = Ui.TextSize.Large,
+		TextSize = GekihaEnshutsu.RENZOKU_SUUJI_SIZES[1],
+		RichText = true,
 	})
 	local rinkaku = HudIsho.rinkaku(label, 1.5)
 	local pop: UIScale = Ui.create("UIScale", { Name = "Pop", Parent = label })
+	local nokori = HudIsho.kirikomi({
+		Name = "Nokori",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 1, -SEN_BOTTOM),
+		Size = UDim2.fromOffset(0, GekihaEnshutsu.RENZOKU_NOKORI_THICKNESS),
+		ZIndex = 2,
+		Visible = false,
+	}, HudIsho.Color.Kin, 0, "Left")
 	local panel = HudIsho.shirase({
 		Name = "Gekiha",
 		LayoutOrder = GEKIHA_ORDER,
 		Size = UDim2.fromOffset(noticeWidth(), HEIGHT),
 		Visible = false,
-	}, { stripe, label })
+	}, { stripe, label, nokori })
 	panel.Parent = list
 	return {
 		panel = panel,
@@ -583,6 +621,7 @@ local function buildGekiha(): Gekiha
 		label = label,
 		rinkaku = rinkaku,
 		pop = pop,
+		nokori = nokori,
 		fuda = nil,
 		tweens = {},
 		token = 0,

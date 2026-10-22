@@ -39,6 +39,13 @@ DaiEnshutsu.KIKEN_TAIRYOKU = 0.3
 -- 大演出の順番（大きいほど先）
 DaiEnshutsu.YUSEN = { Fushime = 1, Seiatsu = 2, Hikei = 3 } :: { [Shurui]: number }
 
+-- 体力 health（上限 maxHealth）が危険か（HUD の体力のゲージと体力の数を赤くする。危険の割合は KIKEN_TAIRYOKU。上限が 0 なら
+-- 危険とみなす）。大演出の危機（isKiki）と違い、倒れている間（体力 0）も危険にする
+function DaiEnshutsu.kikenTairyokuOf(health: number, maxHealth: number): boolean
+	local ratio = if maxHealth > 0 then math.clamp(health / maxHealth, 0, 1) else 0
+	return ratio <= DaiEnshutsu.KIKEN_TAIRYOKU
+end
+
 -- 危機にする上忍の軍団の知らせの種類（一時退避・再出撃不可・撤退。再出撃は危機にしない）
 local KIKI_GUNDAN: { [GundanNotice.Kind]: boolean } = { Taihi = true, Fuka = true, Tettai = true }
 

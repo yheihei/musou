@@ -99,8 +99,6 @@ local HEALTH_BAR_HEIGHT = 20
 local GAUGE_HEIGHT = 12
 -- 枠の地の透明度
 local PANEL_TRANSPARENCY = 0.3
--- 体力の割合がこれ以下なら体力のゲージを赤くする（大演出の危機の割合と同じ値。DaiEnshutsu）
-local LOW_HEALTH = DaiEnshutsu.KIKEN_TAIRYOKU
 -- ストックの丸の大きさと間隔と縁の太さ。丸は右の余白の内に、右端をそろえて並べる
 local PIP_SIZE = 18
 local PIP_GAP = 6
@@ -121,6 +119,8 @@ local HARAI_SEN_LENGTH = HIKEI_WIDTH - 12
 local HARAI_SEN_Y = 15
 local HARAI_IN = 0.12
 local HARAI_POP = 1.12
+-- 自分の秘計を使った枚を金に光らせるときの、一番明るいときの透明度（HikeiMai.HIKARI_TIME 秒で引く）
+local HIKARI_TSUYOSA = 0.2
 -- 再出撃の保護の表示の大きさと、体力の枠との間（ピクセル）。大きさを変えたら ReplicatedStorage.Shared.TouchLayout と
 -- GekihaEnshutsu の HOGO_WIDTH・HOGO_HEIGHT も直す（中にいる拠点の固定札と撃破の飾りは、保護の表示と、上へ寄せた操作の
 -- 案内と台詞を避ける）。枠との間は HUD の間隔の決まり（HudKankaku.TsumiHogo。TouchLayout と GekihaEnshutsu も読む）
@@ -208,6 +208,8 @@ type HikeiSlot = {
 	-- キーの札（切るボタンの表記か、使用済みの「済」）とその縁
 	key: TextLabel,
 	keyFuchi: UIStroke,
+	-- 「済」の判子を広げる倍率（自分の秘計を使ったとき）
+	keyPop: UIScale,
 	name: TextLabel,
 	-- 名前を広げる倍率（自分の秘計の払い）
 	namePop: UIScale,
@@ -216,6 +218,8 @@ type HikeiSlot = {
 	-- 自分の秘計の払い（墨の帯と金の線）と、動かしている Tween、出し直したら古い処理を捨てる番号
 	harai: Frame,
 	haraiSen: Frame,
+	-- 自分の秘計を使ったときに枚を金に光らせる地
+	hikari: Frame,
 	tweens: { Tween },
 	token: number,
 }
@@ -281,6 +285,7 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 		})
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, 3), Parent = key })
 		keyFuchi.Parent = key
+		local keyPop: UIScale = Ui.create("UIScale", { Name = "Pop", Parent = key })
 		local name = label({
 			Name = "HikeiName",
 			Font = Ui.Font.Heavy,
@@ -315,6 +320,16 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 			ZIndex = 1,
 			Visible = false,
 		}, HudIsho.Color.Kin, -3, "Left")
+		-- 自分の秘計を使ったときに枚を金に光らせる地（文字の下。資料の A の秘計発動）
+		local hikari = Ui.create("Frame", {
+			Name = "Hikari",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = HudIsho.Color.Kin,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 1,
+			Visible = false,
+		}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, HudIsho.Mai.Kado) }) })
 		local fuchi = HudIsho.fuchi(1, HIKEI_FUCHI_TRANSPARENCY)
 		local frame = HudIsho.obi({
 			Name = `Hikei{slot}`,
@@ -328,6 +343,7 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 				fuchi,
 				harai,
 				haraiSen,
+				hikari,
 				key,
 				name,
 				sen,
@@ -340,11 +356,13 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 			fuchi = fuchi,
 			key = key,
 			keyFuchi = keyFuchi,
+			keyPop = keyPop,
 			name = name,
 			namePop = namePop,
 			sen = sen,
 			harai = harai,
 			haraiSen = haraiSen,
+			hikari = hikari,
 			tweens = {},
 			token = 0,
 		})
@@ -629,6 +647,7 @@ function HUDController.start()
 		view.token += 1
 		view.harai.Visible = false
 		view.haraiSen.Visible = false
+		view.hikari.Visible = false
 		view.namePop.Scale = 1
 	end
 
@@ -639,12 +658,21 @@ function HUDController.start()
 		tween:Play()
 	end
 
-	-- 自分の秘計を使った枚に、墨の払いと金の線を HikeiTime 秒出して Kieru 秒で消し、名前を少し広げて戻す
+	-- 自分の秘計を使った枚を金に光らせて HikeiMai.HIKARI_TIME 秒で引き（資料の A の秘計発動）、墨の払いと金の線を HikeiTime 秒
+	-- 出して Kieru 秒で消し、名前を少し広げて戻す
 	local haraiKaisu = 0
 	local function playHarai(view: HikeiSlot)
 		stopHarai(view)
 		local token = view.token
 		local p = Config.DaiEnshutsu
+		view.hikari.BackgroundTransparency = HIKARI_TSUYOSA
+		view.hikari.Visible = true
+		haraiTween(view, view.hikari, HikeiMai.HIKARI_TIME, { BackgroundTransparency = 1 })
+		task.delay(HikeiMai.HIKARI_TIME, function()
+			if token == view.token then
+				view.hikari.Visible = false
+			end
+		end)
 		view.harai.Size = UDim2.fromOffset(0, HARAI_THICKNESS)
 		view.harai.BackgroundTransparency = 0
 		view.harai.Visible = true
@@ -701,7 +729,10 @@ function HUDController.start()
 			local isUsed = table.find(used, definition.id) ~= nil
 			local keyText = Ui.label(InputMap.Hikei[slot].labels)
 			local haichi = HikeiMai.haichiOf(keyText, definition.displayName)
-			view.key.Position = UDim2.fromOffset(haichi.key.x, haichi.key.y)
+			-- キーの札は真ん中を要に置く（「済」の判子を真ん中から広げる）
+			view.key.AnchorPoint = Vector2.new(0.5, 0.5)
+			view.key.Position =
+				UDim2.fromOffset(haichi.key.x + haichi.key.width / 2, haichi.key.y + haichi.key.height / 2)
 			view.key.Size = UDim2.fromOffset(haichi.key.width, haichi.key.height)
 			view.key.Text = HikeiMai.keyTextOf(keyText, isUsed)
 			view.name.Position = UDim2.fromOffset(haichi.name.x, haichi.name.y)
@@ -716,6 +747,16 @@ function HUDController.start()
 			view.sen.Visible = isUsed
 			-- 自分の秘計を使った枚の払い（戦闘の出撃メンバーの間だけ。軽減の間とタッチの配置では出さない）
 			if table.find(shinki, definition.id) and GekihaHyoji.isActive() and not touch then
+				-- 「済」の判子を広げてから戻す（使用済みはすぐ出したまま。危機の間も出す。軽減の間は広げない）
+				view.keyPop.Scale = 1
+				if not GekihaHyoji.isKeigen() then
+					view.keyPop.Scale = HikeiMai.sumiPopOf(haichi.key)
+					TweenService:Create(
+						view.keyPop,
+						TweenInfo.new(HikeiMai.SUMI_POP_TIME, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out),
+						{ Scale = 1 }
+					):Play()
+				end
 				local katachi = DaiEnshutsuKanri.katachiOf("Hikei")
 				gui.hikeiRow:SetAttribute("SaigoHaraiKatachi", katachi)
 				if katachi == "Midashi" and not GekihaHyoji.isKeigen() then
@@ -739,7 +780,11 @@ function HUDController.start()
 		local function refresh()
 			local ratio = if humanoid.MaxHealth > 0 then math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) else 0
 			TweenService:Create(gui.healthFill, TWEEN, { Size = UDim2.fromScale(ratio, 1) }):Play()
-			gui.healthFill.BackgroundColor3 = if ratio <= LOW_HEALTH then Ui.Color.HealthLow else Ui.Color.Health
+			-- 危険の体力（DaiEnshutsu.kikenTairyokuOf）は、ゲージを赤くし、体力の数も薄い赤にする（資料の A の苦戦。上限の
+			-- 「/ 上限」は金属の色のまま）
+			local kiken = DaiEnshutsu.kikenTairyokuOf(humanoid.Health, humanoid.MaxHealth)
+			gui.healthFill.BackgroundColor3 = if kiken then Ui.Color.HealthLow else Ui.Color.Health
+			gui.healthText.TextColor3 = if kiken then HudIsho.Color.KikenMoji else Ui.Color.Text
 			gui.healthText.Text = healthTextOf(humanoid.Health, humanoid.MaxHealth)
 		end
 		table.insert(healthConnections, humanoid.HealthChanged:Connect(refresh))

@@ -27,7 +27,7 @@
 --   毎フレームの見回りはせず、窓を閉じる時刻と連続撃破が途切れる時刻だけ task.delay で待つ
 -- - 戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間だけ飾る。外れたら出している飾りと音を止める
 -- - どの部品も入力を受け取らない（Active は false）
--- - テストプレイでの確認用に、数字は PlayerGui.HUD.Gekihasu.Count、札は PlayerGui.HUD.GekihaEnshutsu.Renzoku の Text、
+-- - テストプレイでの確認用に、数字は PlayerGui.HUD.Gekihasu.Count、札は PlayerGui.HUD.GekihaEnshutsu.Renzoku の Attribute の Moji（見出しは Midashi、数は Suuji、窓の残りの細線は Nokori）、
 --   大見出しは PlayerGui.HUD.GekihaEnshutsu.Fushime の Midashi で読める。Gekihasu の Attribute に、出した加算の回数
 --   （KasanKaisu）・最後の加算の体数（SaigoKasan）・連続撃破の段階（RenzokuDankai）・出した節目の回数（FushimeKaisu）・
 --   最後の節目の文（SaigoFushime）と出し方（SaigoKatachi。Midashi か Hashi）・その時の危機（SaigoKiki）・演出の軽減（Keigen）・
@@ -120,8 +120,8 @@ local SHIBUKI_SIZE = 6
 local SHIBUKI_TIME = 0.35
 local SHIBUKI_MUKI = { Vector2.new(-46, -24), Vector2.new(-58, 8), Vector2.new(-24, 28), Vector2.new(-30, -36) }
 local SHIBUKI_FUSHIME = { 2, 3, 4 }
--- 連続撃破の札の、文字の右の余白・帯の透明度・消すのにかける秒数・段階が上がったときに広げる倍率
-local RENZOKU_PADDING = 10
+-- 連続撃破の札の、帯の透明度・消すのにかける秒数・端に縮めた節目の文を出すときに広げる倍率（段階が上がったときに数を広げる
+-- 倍率は GekihaEnshutsu.RENZOKU_SUUJI_POP）
 local RENZOKU_OBI_TRANSPARENCY = 0.3
 local RENZOKU_FADE = 0.4
 local RENZOKU_POP = 1.18
@@ -185,9 +185,13 @@ type Gui = {
 	renzoku: Frame,
 	renzokuScale: UIScale,
 	renzokuObi: Frame,
-	renzokuKirikomi: Frame,
-	renzokuText: TextLabel,
-	renzokuStroke: UIStroke,
+	-- 札の見出し（「連続撃破」）と数（か節目の文）とその縁取り、数を広げる倍率、窓の残りの細線
+	renzokuMidashi: TextLabel,
+	renzokuMidashiStroke: UIStroke,
+	renzokuSuuji: TextLabel,
+	renzokuSuujiStroke: UIStroke,
+	renzokuSuujiPop: UIScale,
+	renzokuNokori: Frame,
 	-- 連続撃破の札の短い朱の斬線と金の飛沫
 	renzokuShu: Frame,
 	renzokuShibuki: { Frame },
@@ -644,17 +648,62 @@ local function showTag(fuda: GekihaEnshutsu.Fuda, pop: boolean): boolean
 	end
 	fudaOkiba = "Fuda"
 	placeOverlay(g.renzoku, g.renzokuScale, r, current.renzokuScale)
-	g.renzokuText.Text = GekihaEnshutsu.fudaTextOf(fuda)
-	g.renzokuText.TextColor3 = RENZOKU_IRO[GekihaEnshutsu.fudaIroOf(fuda)]
-	g.renzokuText.TextTransparency = 0
-	g.renzokuStroke.Transparency = 0.05
+	-- 小さい「連続撃破」の見出しと、段階ごとに大きくする数（GekihaEnshutsu.fudaMojiOf・fudaNarabiOf）。端に縮めた節目は文だけ
+	local moji = GekihaEnshutsu.fudaMojiOf(fuda)
+	local midashiText = moji.midashi
+	local narabi = GekihaEnshutsu.fudaNarabiOf(
+		measure(moji.suuji, moji.suujiSize, Ui.Font.Heavy),
+		if midashiText then measure(midashiText, GekihaEnshutsu.RENZOKU_MIDASHI_SIZE, Ui.Font.Bold) else nil
+	)
+	local fudaSuuji = narabi.suuji
+	g.renzokuSuuji.Text = moji.suuji
+	g.renzokuSuuji.TextSize = moji.suujiSize
+	g.renzokuSuuji.TextColor3 = RENZOKU_IRO[moji.iro]
+	-- 数は下の真ん中を要にして広げる
+	g.renzokuSuuji.Position = UDim2.fromOffset(fudaSuuji.x + fudaSuuji.width / 2, fudaSuuji.y + fudaSuuji.height)
+	g.renzokuSuuji.Size = UDim2.fromOffset(fudaSuuji.width, fudaSuuji.height)
+	g.renzokuSuuji.TextTransparency = 0
+	g.renzokuSuujiStroke.Transparency = 0.05
+	g.renzokuSuujiPop.Scale = 1
+	local midashi = narabi.midashi
+	g.renzokuMidashi.Visible = midashi ~= nil
+	if midashi then
+		g.renzokuMidashi.Text = midashiText or ""
+		g.renzokuMidashi.Position = UDim2.fromOffset(midashi.x, midashi.y)
+		g.renzokuMidashi.Size = UDim2.fromOffset(midashi.width, midashi.height)
+		g.renzokuMidashi.TextTransparency = 0
+		g.renzokuMidashiStroke.Transparency = 0.05
+	end
 	g.renzokuObi.BackgroundTransparency = RENZOKU_OBI_TRANSPARENCY
-	g.renzokuKirikomi.BackgroundTransparency = 0
+	-- 窓の残りの細線。連続撃破が途切れる時刻まで、残りの割合の長さから 0 へ縮める（節目の文では出さない）
+	local nokori = narabi.nokori
+	local wariai = GekihaEnshutsu.nokoriOf(fuda.made, os.clock())
+	g.renzokuNokori.Visible = fuda.fushime == nil and wariai > 0
+	g.renzokuNokori.Position = UDim2.fromOffset(nokori.x + nokori.width, nokori.y + nokori.height / 2)
+	g.renzokuNokori.Size = UDim2.fromOffset(nokori.width * wariai, nokori.height)
+	g.renzokuNokori.BackgroundTransparency = 0
+	if g.renzokuNokori.Visible then
+		track(
+			renzokuTweens,
+			g.renzokuNokori,
+			wariai * params.RenzokuWindow,
+			{ Size = UDim2.fromOffset(0, nokori.height) },
+			Enum.EasingStyle.Linear
+		)
+	end
+	g.renzoku:SetAttribute("Moji", GekihaEnshutsu.fudaTextOf(fuda))
 	g.renzoku.Visible = true
 	if pop and not isKeigen() then
-		local base = g.renzokuScale.Scale
-		g.renzokuScale.Scale = base * RENZOKU_POP
-		track(renzokuTweens, g.renzokuScale, 0.2, { Scale = base }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		-- 段階が上がったときは数だけを 1.5 倍から戻す（資料の A）。端に縮めた節目の文は少しだけ広げる
+		g.renzokuSuujiPop.Scale = if fuda.fushime then RENZOKU_POP else GekihaEnshutsu.RENZOKU_SUUJI_POP
+		track(
+			renzokuTweens,
+			g.renzokuSuujiPop,
+			GekihaEnshutsu.RENZOKU_SUUJI_POP_TIME,
+			{ Scale = 1 },
+			Enum.EasingStyle.Cubic,
+			Enum.EasingDirection.Out
+		)
 	end
 	return true
 end
@@ -678,10 +727,12 @@ local function fadeTag()
 	end
 	fudaOkiba = nil
 	local token = renzokuToken
-	track(renzokuTweens, g.renzokuText, RENZOKU_FADE, { TextTransparency = 1 })
-	track(renzokuTweens, g.renzokuStroke, RENZOKU_FADE, { Transparency = 1 })
+	track(renzokuTweens, g.renzokuMidashi, RENZOKU_FADE, { TextTransparency = 1 })
+	track(renzokuTweens, g.renzokuMidashiStroke, RENZOKU_FADE, { Transparency = 1 })
+	track(renzokuTweens, g.renzokuSuuji, RENZOKU_FADE, { TextTransparency = 1 })
+	track(renzokuTweens, g.renzokuSuujiStroke, RENZOKU_FADE, { Transparency = 1 })
 	track(renzokuTweens, g.renzokuObi, RENZOKU_FADE, { BackgroundTransparency = 1 })
-	track(renzokuTweens, g.renzokuKirikomi, RENZOKU_FADE, { BackgroundTransparency = 1 })
+	track(renzokuTweens, g.renzokuNokori, RENZOKU_FADE, { BackgroundTransparency = 1 })
 	task.delay(RENZOKU_FADE, function()
 		if token == renzokuToken then
 			g.renzoku.Visible = false
@@ -793,7 +844,8 @@ local function showRenzoku(count: number, dankai: number, agatta: boolean)
 		return
 	end
 	local mie = GekihaEnshutsu.renzokuMieOf(dankai)
-	if showTag({ renzoku = count, dankai = dankai }, agatta) and fudaOkiba == "Fuda" and agatta and not isKeigen() then
+	local fuda: GekihaEnshutsu.Fuda = { renzoku = count, dankai = dankai, made = GekihaEnshutsu.renzokuDeadline(state) }
+	if showTag(fuda, agatta) and fudaOkiba == "Fuda" and agatta and not isKeigen() then
 		renzokuKazari(mie)
 	end
 end
@@ -821,7 +873,7 @@ local function showFushimeOnTag(fushime: GekihaEnshutsu.Fushime)
 		renzokuFushime = false
 		local count = renzokuCount
 		if count then
-			showTag({ renzoku = count, dankai = renzokuDankai }, false)
+			showTag({ renzoku = count, dankai = renzokuDankai, made = GekihaEnshutsu.renzokuDeadline(state) }, false)
 		else
 			fadeTag()
 		end
@@ -1459,20 +1511,31 @@ function GekihaHyoji.build(): (Frame, Frame)
 		Active = false,
 	}, children)
 
-	-- 連続撃破の札。暗い帯に右寄せの文と、下に琥珀の斜めの線。帯は右端を要にして、段階が上がると右から左へ伸びる（墨の払い）。
-	-- 10 体からの短い朱の斬線と、20 体からの金の飛沫を作り置く
-	local renzokuText = Ui.text({
-		Name = "Text",
-		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.new(1, -RENZOKU_PADDING, 1, 0),
+	-- 連続撃破の札。暗い帯に、小さい「連続撃破」の見出しと大きい数（資料の A の大量撃破）、下に窓の残りの金の細線。帯は右端を
+	-- 要にして、段階が上がると右から左へ伸びる（墨の払い）。10 体からの短い朱の斬線と、20 体からの金の飛沫を作り置く
+	local renzokuMidashi = Ui.text({
+		Name = "Midashi",
 		Font = Ui.Font.Bold,
-		TextSize = GekihaEnshutsu.RENZOKU_TEXT_SIZE,
-		TextColor3 = HudIsho.Color.UsuKin,
+		TextSize = GekihaEnshutsu.RENZOKU_MIDASHI_SIZE,
+		TextColor3 = HudIsho.Color.Kinzoku,
 		TextXAlignment = Enum.TextXAlignment.Right,
+		TextYAlignment = Enum.TextYAlignment.Bottom,
 		ZIndex = 3,
 		Active = false,
 	})
-	local renzokuStroke = HudIsho.rinkaku(renzokuText, 1.5)
+	local renzokuMidashiStroke = HudIsho.rinkaku(renzokuMidashi, 1.5)
+	local renzokuSuuji = Ui.text({
+		Name = "Suuji",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Font = Ui.Font.Heavy,
+		TextSize = GekihaEnshutsu.RENZOKU_SUUJI_SIZES[1],
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Bottom,
+		ZIndex = 3,
+		Active = false,
+	})
+	local renzokuSuujiStroke = HudIsho.rinkaku(renzokuSuuji, 1.5)
+	local renzokuSuujiPop: UIScale = Ui.create("UIScale", { Name = "Pop", Parent = renzokuSuuji })
 	local renzokuObi = HudIsho.obi({
 		Name = "Obi",
 		AnchorPoint = Vector2.new(1, 0),
@@ -1480,12 +1543,14 @@ function GekihaHyoji.build(): (Frame, Frame)
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 1,
 	}, RENZOKU_OBI_TRANSPARENCY, "Left")
-	local renzokuKirikomi = HudIsho.kirikomi({
-		Name = "Kirikomi",
-		Position = UDim2.new(0.55, 0, 1, -2),
-		Size = UDim2.new(0.9, 0, 0, 2),
+	-- 窓の残りの細線（右端を要にして左へ縮める。左へ薄れる金）
+	local renzokuNokori = HudIsho.kirikomi({
+		Name = "Nokori",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Size = UDim2.fromOffset(0, GekihaEnshutsu.RENZOKU_NOKORI_THICKNESS),
 		ZIndex = 2,
-	}, HudIsho.Color.Kohaku, -3, "Left")
+		Visible = false,
+	}, HudIsho.Color.Kin, 0, "Left")
 	local renzokuShu = HudIsho.kirikomi({
 		Name = "Shu",
 		Position = UDim2.fromOffset(GekihaEnshutsu.RENZOKU_WIDTH * 0.32, GekihaEnshutsu.RENZOKU_HEIGHT / 2),
@@ -1494,7 +1559,8 @@ function GekihaHyoji.build(): (Frame, Frame)
 		Visible = false,
 	}, HudIsho.Color.Shu, SHU_ANGLE, "None")
 	local renzokuScale: UIScale = Ui.create("UIScale", { Name = "Scale" })
-	local renzokuChildren: { Instance } = { renzokuScale, renzokuObi, renzokuKirikomi, renzokuText, renzokuShu }
+	local renzokuChildren: { Instance } =
+		{ renzokuScale, renzokuObi, renzokuNokori, renzokuMidashi, renzokuSuuji, renzokuShu }
 	local renzokuShibuki: { Frame } = {}
 	for index = 1, 3 do
 		local dot = buildShibuki(index, 4)
@@ -1615,9 +1681,12 @@ function GekihaHyoji.build(): (Frame, Frame)
 		renzoku = renzoku,
 		renzokuScale = renzokuScale,
 		renzokuObi = renzokuObi,
-		renzokuKirikomi = renzokuKirikomi,
-		renzokuText = renzokuText,
-		renzokuStroke = renzokuStroke,
+		renzokuMidashi = renzokuMidashi,
+		renzokuMidashiStroke = renzokuMidashiStroke,
+		renzokuSuuji = renzokuSuuji,
+		renzokuSuujiStroke = renzokuSuujiStroke,
+		renzokuSuujiPop = renzokuSuujiPop,
+		renzokuNokori = renzokuNokori,
 		renzokuShu = renzokuShu,
 		renzokuShibuki = renzokuShibuki,
 		fushime = fushime,

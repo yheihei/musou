@@ -31,6 +31,8 @@ HudIsho.Color = {
 	TekiMoji = Color3.fromRGB(255, 179, 166),
 	-- 孤立の文字（固定札の2行目。見本の「孤立」の札の文字の色）
 	KoritsuMoji = Color3.fromRGB(255, 156, 140),
+	-- 危険の体力の数の文字（左下の体力の数。見本の A の苦戦の体力の数と同じ、暗い地の上で読める薄い赤）
+	KikenMoji = Color3.fromRGB(255, 156, 140),
 }
 
 -- 帯の薄れる向き。Left は左へ、Right は右へ薄れる。None は薄れない
