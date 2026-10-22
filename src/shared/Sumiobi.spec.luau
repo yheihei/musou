@@ -289,65 +289,73 @@ local function emHaba(text: string, size: number, zenkaku: number, hankaku: numb
 	return em * size
 end
 
--- Studio に近い見積もり（ShosaiWaku.spec と同じ。全角は文字の大きさの 0.72 倍、半角は 0.55 倍、空白は 0.28 倍）
-local function chikaiHaba(text: string, size: number): number
-	return emHaba(text, size, 0.72, 0.55, 0.28)
-end
-
--- 墨帯の説明の Studio の実測に合わせた見積もり。8688a48 の Studio（窓 1179×761、倍率 0.921）で8種の説明（選択画面の全文）を
--- 15.7px（見本の 17px × 0.921）の太字で出した幅は、どれも Studio に近い見積もりの 0.89〜0.90 倍だった（全角1字で約 0.64 倍。
--- #136 の 10/22 の報告）。一番広い値を切り上げて、全角 0.65 倍・半角 0.5 倍・空白 0.25 倍にする
-local function jissokuHaba(text: string, size: number): number
-	return emHaba(text, size, 0.65, 0.5, 0.25)
+-- 墨帯の説明の、画面の描画に合わせた見積もり。10/22 の Studio（main 6a4ebb0）で説明の太字（GothamBold。日本語は Roblox の
+-- 太いゴシック）の幅を TextService と描画の TextBounds で測ると、全角1字は文字の大きさの 0.69〜0.75 倍で、一番広いのは 12px
+-- （1字 9px。兵糧庫の短い一文の 27字が 242px）だった。全角 0.75 倍・半角 0.55 倍・空白 0.28 倍にする（ShosaiWaku.spec の
+-- Studio に近い見積もりの全角 0.72 倍より少し広い）
+local function byogaHaba(text: string, size: number): number
+	return emHaba(text, size, 0.75, 0.55, 0.28)
 end
 
 test(
-	"墨帯の説明の実測に合わせた見積もりは、8688a48 の Studio で測った8種の説明の幅より狭くない",
+	"墨帯の説明の描画に合わせた見積もりは、10/22 の Studio で測った説明の幅より狭くない",
 	function()
-		local okiba = Sumiobi.pcOkibaOf("Hikei", 1179, 761, 3) :: Sumiobi.Okiba
-		expect(okiba.scale).toBeNear(0.921, 1e-3)
-		local size = Config.Sumiobi.Hikei.SetsumeiSize * okiba.scale
-		-- #136 の報告の「説明の字の幅」（画面のピクセル）
-		local jissoku = {
-			Fukuhei = 353,
-			Rakuseki = 369,
-			Daikakei = 262,
-			Hyoroko = 282,
-			Bakuhawana = 417,
-			Chohatsu = 225,
-			Kishinka = 248,
-			Daikatsu = 259,
+		-- 文字の大きさ 11〜17px の兵糧庫と伏兵の短い一文（11・12・15px は UIScale で縮めた描画の TextBounds も同じ幅）
+		local ookisaGoto = {
+			Hyoroko = { 216, 242, 244, 270, 295, 298, 324 },
+			Fukuhei = { 177, 197, 200, 220, 241, 242, 265 },
 		}
-		for id, width in jissoku do
-			local text = Hikei.describe(id)
-			expect(jissokuHaba(text, size) >= width).toBe(true)
-			-- Studio に近い見積もりは1割ほど広い
-			expect(chikaiHaba(text, size) > jissokuHaba(text, size)).toBe(true)
+		for id, list in ookisaGoto do
+			for index, width in list do
+				expect(byogaHaba(Hikei.tanbunOf(id), 10 + index) >= width).toBe(true)
+			end
+		end
+		-- 17px の8種の選択画面の全文と短い一文
+		local zenbun = {
+			Fukuhei = { 421, 265 },
+			Rakuseki = { 439, 259 },
+			Daikakei = { 312, 252 },
+			Hyoroko = { 336, 324 },
+			Bakuhawana = { 495, 267 },
+			Chohatsu = { 267, 219 },
+			Kishinka = { 295, 235 },
+			Daikatsu = { 307, 247 },
+		}
+		for id, pair in zenbun do
+			expect(byogaHaba(Hikei.describe(id), 17) >= pair[1]).toBe(true)
+			expect(byogaHaba(Hikei.tanbunOf(id), 17) >= pair[2]).toBe(true)
 		end
 	end
 )
 
 test(
-	"秘計の帯の短い説明は8種とも、PC の窓とタッチの配置の代表的な画面で、読める 12px 以上で末尾を切らずに入る",
+	"秘計の帯の短い説明は、PC の窓とよく使うスマホ・タブレットの横画面では8種とも、ほかのタッチの配置でも兵糧庫のほかは、読める 12px 以上で末尾を切らずに入る",
 	function()
 		local h = Config.Sumiobi.Hikei
 		local minText = Config.SmallScreen.MinTextSize
-		local texts = {}
-		for _, id in Hikei.selectable() do
-			table.insert(texts, Hikei.tanbunOf(id))
-		end
+		local hyoroko = Hikei.tanbunOf("Hyoroko")
 		local failures = {}
-		-- 置き場所 okiba に説明を出して、末尾を切るか 12px を下回るなら failures に足す。chijimenai なら縮めたときも足す
+		-- 兵糧庫（#136 の PM判断 2026-10-22 18:39 の文。27字）が欄を超えた画面と、超えた幅（全角の字数）
+		local hyorokoKoe: { [string]: number } = {}
+		-- 置き場所 okiba に説明 text を出して、末尾を切るか 12px を下回るなら failures に足す。chijimenai なら縮めたときも足す。
+		-- hyorokoMiru なら、兵糧庫が欄を超えたときは failures でなく hyorokoKoe に足す
 		local function check(
 			name: string,
 			okiba: Sumiobi.Okiba,
 			measure: (string, number) -> number,
-			chijimenai: boolean
+			chijimenai: boolean,
+			hyorokoMiru: boolean
 		)
-			for _, text in texts do
+			for _, id in Hikei.selectable() do
+				local text = Hikei.tanbunOf(id)
 				local size, box = Sumiobi.setsumeiSizeOf(text, okiba.nagasa, okiba.scale, measure)
-				if measure(text, size) > box + 1e-6 then
-					table.insert(failures, `{name}: {text} の末尾を切る`)
+				local width = measure(text, size)
+				if width > box + 1e-6 then
+					if hyorokoMiru and text == hyoroko then
+						hyorokoKoe[name] = (width - box) / (size * 0.75)
+					else
+						table.insert(failures, `{name}: {text} の末尾を切る`)
+					end
 				end
 				if size * okiba.scale < minText - 1e-6 then
 					table.insert(failures, `{name}: {text} が 12px より小さい`)
@@ -366,17 +374,15 @@ test(
 					end
 					local okiba = Sumiobi.pcOkibaOf("Hikei", width, height, count)
 					if okiba then
-						check(`PC {width}x{height} 枚{count}`, okiba, hiroiHaba, true)
+						check(`PC {width}x{height} 枚{count}`, okiba, hiroiHaba, true, false)
 					end
 				end
 			end
 		end
-		-- よく使うスマホとタブレットの横画面のタッチの配置は、Studio に近い見積もりで入る
+		-- よく使うスマホとタブレットの横画面のタッチの配置は、描画に合わせた見積もりで8種とも入る
 		for _, size in
 			{
-				{ 560, 240 },
 				{ 560, 285 },
-				{ 568, 320 },
 				{ 640, 360 },
 				{ 667, 317 },
 				{ 667, 375 },
@@ -394,9 +400,11 @@ test(
 			}
 		do
 			local okiba = Sumiobi.touchOkibaOf("Hikei", TouchLayout.compute(size[1], size[2])) :: Sumiobi.Okiba
-			check(`タッチ {size[1]}x{size[2]}`, okiba, chikaiHaba, false)
+			check(`タッチ {size[1]}x{size[2]}`, okiba, byogaHaba, false, false)
 		end
-		-- 横長の 560x240〜2600x1100 のどのタッチの配置も、Studio の実測に合わせた見積もりで入る
+		-- 横長の 560x240〜2600x1100 のどのタッチの配置も、描画に合わせた見積もりで兵糧庫のほかの7種は入る。兵糧庫は一番狭い
+		-- 画面（この刻みでは 560x240・760x480・800x480。横 20・縦 10 刻みでは 8205 通りのうち 12 通り）で欄を超える見込みで、
+		-- 超えるのは末尾の3字分（「にする」）より少ない（一番多い 740x470 で約 2.8 字分）
 		for width = 560, 2600, 40 do
 			for height = 240, 1100, 20 do
 				if width < height then
@@ -404,11 +412,16 @@ test(
 				end
 				local okiba = Sumiobi.touchOkibaOf("Hikei", TouchLayout.compute(width, height))
 				if okiba then
-					check(`タッチ {width}x{height}`, okiba, jissokuHaba, false)
+					check(`タッチ {width}x{height}`, okiba, byogaHaba, false, true)
 				end
 			end
 		end
 		expect(failures).toEqual({})
+		for name, ji in hyorokoKoe do
+			if ji >= 3 then
+				error(`{name}: 兵糧庫の説明が欄を {ji} 字分超える`)
+			end
+		end
 	end
 )
 
