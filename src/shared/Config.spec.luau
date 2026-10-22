@@ -1614,7 +1614,6 @@ local SNAPSHOT = {
 		KusenRate = 0.5,
 		KusenBlink = 0.5,
 		KosenOwariTime = 5,
-		JoninHealthLow = 0.5,
 		ChumokuAngle = 20,
 		ChumokuMinDistance = 15,
 		ChumokuDelay = 0.6,

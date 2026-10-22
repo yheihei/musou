@@ -762,7 +762,6 @@ export type MinimapSection = {
 	KusenRate: number,
 	KusenBlink: number,
 	KosenOwariTime: number,
-	JoninHealthLow: number,
 	-- 詳細を出す、見ている味方部隊の選び方（Minimap.luau）
 	ChumokuAngle: number,
 	ChumokuMinDistance: number,
@@ -2949,7 +2948,6 @@ local Config: Config = {
 		KusenRate = 0.5,
 		KusenBlink = 0.5, -- 苦戦の部隊の縁を、赤と黄色で切り替える間隔（秒）
 		KosenOwariTime = 5, -- 交戦が終わってから、部隊の詳細に「交戦終了」を出しておく秒数
-		JoninHealthLow = 0.5, -- 部隊の詳細で、率いる上忍の体力が上限のこの割合以下なら「低下」を添える
 		-- 詳細を出す、見ている味方部隊。自分のキャラクターの位置から測って、カメラの水平の向きからこの角度（度）以内の
 		-- 味方部隊のうち、向きの差が一番小さい部隊。角度の中にいない間は今の部隊のままにし、まだ選んでいないか今の部隊が
 		-- いなくなったら、自分に一番近い味方部隊にする

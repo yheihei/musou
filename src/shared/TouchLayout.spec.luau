@@ -398,7 +398,7 @@ test(
 			local screens = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale)
 			expect(shosai.x + shosai.width + p.Gap).toBeNear(screens.Minimap.x)
 			expect(shosai.y).toBeNear(layout.hikeiNotice.y + layout.hikeiNotice.height + p.Gap)
-			-- 詳細の一番小さい文字は 14（Ui.TextSize.Small）
+			-- 詳細の字の大きさの下限は 14（ShosaiWaku.TEXT_MIN）
 			local text = 14 * layout.butaiShosaiScale
 			if text < minText - 1e-9 then
 				error(`{phone.name}: 部隊の詳細の文字は {text} ピクセル`)
@@ -435,7 +435,8 @@ test("大きい画面では、見ている味方部隊の詳細もほかの部�
 end)
 
 -- PC の窓の詳細の位置（ミニマップの一辺 200・上の余白 84・右の余白 24、ミニマップとの間 6、詳細の 200x76。
--- PC の詳細もタッチの配置と同じ4行。#119・#182 の PM判断 10/21 06:57 で見出しの行を外した）
+-- PC の詳細もタッチの配置と同じ枠。#119・#182 の PM判断 10/21 06:57 で見出しの行を、#119 の PM判断 10/22 15:54 で上忍の体力の
+-- 行を外し、同じ枠に3行を大きい字で並べる。ShosaiWaku.HEIGHT）
 local PC_SHOSAI_TOP = 84 + 200 + 6
 local PC_SHOSAI_BOTTOM = PC_SHOSAI_TOP + 76
 

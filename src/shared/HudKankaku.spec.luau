@@ -92,14 +92,35 @@ test(
 		end
 		expect(HudKankaku.FudaYoko <= value).toBe(true)
 		expect(value < HudKankaku.WakuYoko).toBe(true)
+		-- 詳細の行は ShosaiWaku が並べ、MinimapController はその並べ方で置く（#119 の PM判断 10/22 15:54 で3行にした）
+		local ShosaiWaku = require("./ShosaiWaku")
+		expect(ShosaiWaku.YOKO).toBe(value)
+		local kumi = ShosaiWaku.kumiOf({
+			name = "◆ 味方将3の部隊",
+			fuda = "苦戦",
+			jotai = "交戦 vs 敵将1の部隊",
+			heisu = "兵力 90",
+			shiki = "士気 50",
+		}, function(text: string, size: number): number
+			return (utf8.len(text) :: number) * size * 0.6
+		end)
+		for name, ran in { butai = kumi.butai, jotai = kumi.jotai, heiryoku = kumi.heiryoku } do
+			if not ran or ran.x ~= value then
+				error(`詳細の {name} の左端が SemaiWakuYoko でない`)
+			end
+		end
+		for name, ran in { fuda = kumi.fuda, shiki = kumi.shiki } do
+			if not ran or ShosaiWaku.WIDTH - (ran.x + ran.width) ~= value then
+				error(`詳細の {name} の右端が SemaiWakuYoko でない`)
+			end
+		end
 		local minimap = testkit.readFile("src/client/Controllers/MinimapController.luau") :: string
 		expect(minimap ~= nil).toBe(true)
 		for _, line in
 			{
-				"local SHOSAI_YOKO = HudKankaku.SemaiWakuYoko",
-				"Position = UDim2.fromOffset(SHOSAI_YOKO, shosaiRowTop(index))",
-				"Size = UDim2.new(1, -SHOSAI_YOKO * 2, 0, SHOSAI_ROW)",
-				"Position = UDim2.new(1, -SHOSAI_YOKO, 0, shosaiRowTop(1))",
+				"local kumi = ShosaiWaku.kumiOf(text, measure)",
+				"label.Position = UDim2.fromOffset(ran.x, ran.y)",
+				"label.Size = UDim2.fromOffset(ran.width, ran.height)",
 			}
 		do
 			if not string.find(minimap, line, 1, true) then

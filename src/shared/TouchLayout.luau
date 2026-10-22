@@ -124,9 +124,9 @@ local SERIFU_HEIGHT = 108 -- SerifuController の TOUCH_HEIGHT（タッチの配
 local SERIFU_TEXT_MIN = 13 -- SerifuController の TEXT_SIZE_MIN（長い台詞を縮めて収めるときの一番小さい文字）
 -- 台詞を読める下限の倍率で置けないときに、戦闘の画面の倍率へ近づける段階の数
 local SERIFU_SHRINK_STEPS = 8
-local SHOSAI_WIDTH = 200 -- MinimapController の SHOSAI_WIDTH（見ている味方部隊の詳細の幅。ミニマップの一辺と同じ）
-local SHOSAI_HEIGHT = 76 -- MinimapController の詳細の4行の高さ（PC とタッチの配置で同じ。2行目を出さない間も4行で置く）
-local SHOSAI_TEXT_MIN = 14 -- MinimapController の詳細の一番小さい文字（Ui.TextSize.Small）
+local SHOSAI_WIDTH = 200 -- ShosaiWaku.WIDTH（見ている味方部隊の詳細の幅。ミニマップの一辺と同じ）
+local SHOSAI_HEIGHT = 76 -- ShosaiWaku.HEIGHT（詳細の3行の高さ。PC とタッチの配置で同じ。2行目を出さない間も3行で置く）
+local SHOSAI_TEXT_MIN = 14 -- ShosaiWaku.TEXT_MIN（詳細の字の大きさの下限。字は欄に入れば 16〜20 に上げる）
 -- PC でのミニマップと詳細の間（MinimapController の SHOSAI_GAP と同じ値。ほかの部品ともこの幅をあける）
 local SHOSAI_GAP = HudKankaku.TonariShosai
 local KOTEI_FUDA_WIDTH = 200 -- LabelSentakuController の KOTEI_WIDTH（中にいる拠点の固定札の幅）
