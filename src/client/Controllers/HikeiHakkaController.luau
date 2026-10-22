@@ -26,6 +26,7 @@ local HikeiHakka = require(ReplicatedStorage.Shared.HikeiHakka)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
+local HokokuOtoKanri = require(script.Parent.Parent.HokokuOtoKanri)
 local SumiobiHyoji = require(script.Parent.Parent.SumiobiHyoji)
 
 local HikeiHakkaController = {}
@@ -82,6 +83,8 @@ local function dasu(hakka: HikeiHakka.Hakka, machi: number)
 	local oto = os.clock() - setchiAt >= KANE_AKI
 	if oto then
 		SoundPlayer.playUi("HikeiHatsudo")
+		-- 右上の良報・悪報の音を、秘計の発動の音の直後に重ねない（#138。秘計の知らせと同じ）
+		HokokuOtoKanri.hikeiHatsudo()
 	end
 	if GekihaHyoji.isKeigen() then
 		kiroku(hakka, "Keigen", oto, machi)
