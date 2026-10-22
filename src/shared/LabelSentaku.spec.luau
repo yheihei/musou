@@ -3,6 +3,7 @@ local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local Gun = require("./Gun")
 local Haichi = require("./Haichi")
+local KoteiFuda = require("./KoteiFuda")
 local Kyoten = require("./Kyoten")
 local LabelSentaku = require("./LabelSentaku")
 local testkit = require("@testkit")
@@ -832,7 +833,7 @@ test(
 		for _, line in
 			{
 				'local panel = HudIsho.shirase({ Name = "Panel", Size = UDim2.fromScale(1, 1) }, { stripe, title, detail })',
-				"}, { stripe, scaler, title, detail, gauge })",
+				"}, { stripe, scaler, title, fuda.Koritsu, fuda.Hyoroko, detail, gauge, suuji })",
 				'Name = "Stripe",',
 				"local stripe = newStripe(STRIPE_WIDTH)",
 				"local stripe = newStripe(KOTEI_STRIPE_WIDTH)",
@@ -847,7 +848,21 @@ test(
 				error(`LabelSentakuController.luau に「{line}」が無い`)
 			end
 		end
-		-- 角の丸みと縁は自分で作らず（HudIsho.shirase の UICorner と HudIsho.fuchi の UIStroke）、古い地と透明度も残さない
+		-- 角の丸みと縁は自分で作らず（HudIsho.shirase の UICorner と HudIsho.fuchi の UIStroke）、古い地と透明度も残さない。
+		-- 固定札の1行目の状態の札（孤立・兵糧庫。#182 の 10/22 の見本）は枠でなく小さい文字の札なので、自分で角の丸みと縁を
+		-- 付ける。札の作り方（newJotaiFuda）を除いて探す
+		local fudaStart = string.find(source, "local function newJotaiFuda", 1, true)
+		local fudaEnd = if fudaStart then string.find(source, "\nend\n", fudaStart, true) else nil
+		if not fudaStart or not fudaEnd then
+			error("LabelSentakuController.luau に状態の札の作り方（newJotaiFuda）が無い")
+		end
+		local fudaSource = string.sub(source, fudaStart, fudaEnd)
+		for _, line in { 'Ui.create("UICorner"', 'Ui.create("UIStroke"', "Thickness = KoteiFuda.FUCHI," } do
+			if not string.find(fudaSource, line, 1, true) then
+				error(`状態の札の作り方に「{line}」が無い`)
+			end
+		end
+		local rest = string.sub(source, 1, fudaStart - 1) .. string.sub(source, fudaEnd)
 		for _, old in
 			{
 				"Color3.fromRGB(20, 20, 20)",
@@ -859,7 +874,7 @@ test(
 				"stroke.Color",
 			}
 		do
-			if string.find(source, old, 1, true) then
+			if string.find(rest, old, 1, true) then
 				error(`LabelSentakuController.luau に古い意匠の「{old}」が残る`)
 			end
 		end
@@ -895,9 +910,10 @@ test(
 		local koteiStripe = constantOf(source, "KOTEI_STRIPE_WIDTH")
 
 		-- 文の行は内側の余白から始まるので、帯の幅が余白以下なら行と帯は重ならない。固定札は形を変えても同じ帯にする
+		-- （固定札の中の並べ方は KoteiFuda.luau。文の行と状態の札は内側の余白の内に置く。KoteiFuda.spec.luau）
 		expect(stripe <= padding).toBe(true)
-		expect(koteiStripe <= constantOf(source, "KOTEI_PADDING_X")).toBe(true)
-		expect(koteiStripe <= constantOf(source, "KOTEI_COMPACT_PADDING_X")).toBe(true)
+		expect(koteiStripe <= KoteiFuda.TSUJO.paddingX).toBe(true)
+		expect(koteiStripe <= KoteiFuda.COMPACT.paddingX).toBe(true)
 		expect(stripe >= 2 and koteiStripe >= 2).toBe(true)
 
 		-- 拠点の名札の2行（全部のステージの拠点。所属は制圧で替わるので両軍、耐久は今の所属の桁の多い上限（伊賀1系の
@@ -958,48 +974,46 @@ test(
 		fits("拠点の名札", details, wide, padding)
 		fits("秘計の地点の名札", chitenTitles, constantOf(source, "SHORT_WIDTH"), padding)
 		fits("秘計の地点の名札", chitenDetails, wide, padding)
-		local kotei = constantOf(source, "KOTEI_WIDTH")
-		local koteiPadding = constantOf(source, "KOTEI_PADDING_X")
-		fits("固定札", titles, kotei, koteiPadding)
-		fits("固定札", details, kotei, koteiPadding)
-		-- 省スペース版（行の幅 124）はこの見積もりでは2行目が収まらない（12 ピクセルで 136）が、実際の幅は狭い
-		-- （10/20 の Studio で「味方軍 耐久 30/30 孤立」が 14 ピクセルで 114×14、TextFits）。帯は行の外にあるので、
-		-- 文が行に収まる限り重ならない（上の余白の検査）。名前だけは見積もりでも収める
-		local compactTitles: { string } = {}
-		for _, haichi in Haichi.definitions do
-			for _, entry in haichi.kyoten do
-				table.insert(compactTitles, entry.name or entry.id)
-			end
-		end
-		fits(
-			"省スペース版の固定札",
-			compactTitles,
-			constantOf(source, "KOTEI_COMPACT_WIDTH"),
-			constantOf(source, "KOTEI_COMPACT_PADDING_X")
-		)
+		-- 固定札の名前・状態の札・2行目の収まりは、並べ方（KoteiFuda.luau）の検査（KoteiFuda.spec.luau）で確かめる
 		expect(small >= minText and body >= small).toBe(true)
+		expect(small).toBe(KoteiFuda.MOJI)
 	end
 )
 
 test(
-	"固定札の耐久のゲージは2行の下に収まって枠の下の縁から離れ、1行目は文字の上限の大きさが入る高さを残す",
+	"固定札は KoteiFuda の並べ方で、文の幅を TextService で測って置き、ゲージと数の欄は並べ方が出すときだけ見せる",
 	function()
 		local source = readSource(CONTROLLER)
 		local ui = readSource("src/client/Ui.luau")
 		local body = tonumber(string.match(ui, "Ui%.TextSize = {.-Body = (%d+)")) :: number
-		local rows = constantOf(source, "KOTEI_PADDING_Y")
-			+ constantOf(source, "KOTEI_TITLE_HEIGHT")
-			+ constantOf(source, "KOTEI_DETAIL_HEIGHT")
-		local bottom = rows + constantOf(source, "KOTEI_GAUGE_GAP") + constantOf(source, "KOTEI_GAUGE_HEIGHT")
-		-- 下の縁との間は上の余白より狭くしない（縁に付けない）。大きさは TouchLayout と同じ 200x50 のまま
-		expect(constantOf(source, "KOTEI_HEIGHT") - bottom >= constantOf(source, "KOTEI_PADDING_Y") - 1).toBe(true)
-		expect(constantOf(source, "KOTEI_HEIGHT")).toBe(50)
-		expect(constantOf(source, "KOTEI_WIDTH")).toBe(200)
-		expect(constantOf(source, "KOTEI_TITLE_HEIGHT") >= body).toBe(true)
-		expect(constantOf(source, "KOTEI_GAUGE_HEIGHT") >= 2).toBe(true)
-		-- 省スペース版には出さない
-		if not string.find(source, "kotei.gauge.Visible = not compact", 1, true) then
-			error("LabelSentakuController.luau が省スペース版でゲージを隠さない")
+		-- 通常の形の1行目は文字の上限（Ui.TextSize.Body）が入る高さで、大きさは TouchLayout と同じ 200x50 のまま
+		expect(KoteiFuda.TSUJO.titleMax).toBe(body)
+		expect(KoteiFuda.TSUJO.titleHeight >= body).toBe(true)
+		expect(KoteiFuda.TSUJO.width).toBe(200)
+		expect(KoteiFuda.TSUJO.height).toBe(50)
+		for _, line in
+			{
+				"return TextService:GetTextSize(text, size, Ui.Font.Bold, MEASURE_BOUNDS).X + MEASURE_YOYUU",
+				"applyKumi(KoteiFuda.kumiOf(text.input, kotei.compact, measure))",
+				"kotei.gauge.Visible = gauge ~= nil",
+				"kotei.suuji.Visible = suuji ~= nil",
+				"label.Visible = shown[kind] == true",
+				"Size = UDim2.fromOffset(KoteiFuda.TSUJO.width, KoteiFuda.TSUJO.height),",
+				'input = KoteiFuda.inputOf(title, parts, config:GetAttribute("NeverIsolated") == true),',
+				-- 省スペース版は2行目の文に数も入れる（KoteiFuda.compactDetailOf と同じ並び）
+				"local detail = if kotei.compact then `{midashi} {suuji}` else midashi",
+			}
+		do
+			if not string.find(source, line, 1, true) then
+				error(`LabelSentakuController.luau に「{line}」が無い`)
+			end
+		end
+		-- 固定札の文は大きさを並べ方で決めるので、TextScaled の行（textRow）で作らない。孤立は2行目に書かない
+		if string.find(source, "local title, titleSize = textRow(", 1, true) then
+			error("LabelSentakuController.luau の固定札が TextScaled の行で作られている")
+		end
+		if string.find(source, "HudIsho.Color.KoritsuMoji, parts.koritsuMoji", 1, true) then
+			error("LabelSentakuController.luau の固定札の2行目に孤立が残る")
 		end
 	end
 )

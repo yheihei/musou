@@ -18,14 +18,18 @@
 --   HUD 監査の 17、PM判断 10/21 11:50）。軍の色は縁でなく、秘計の知らせと同じく左端の縦の帯で示す。帯は内側の左の余白の幅に
 --   収め、文の行の位置と大きさを変えずに文と重ねない
 -- - 中にいる拠点は、1つだけを固定札（カメラの向きによらず画面の決まった位置に出す札。#180 の PM判断 10/19）にも、名札と同じ
---   2行と帯の色で出す（選び方は LabelSentaku.chooseKotei。範囲を出ても少しの間は残す）。拠点の板を出している間だけ。
+--   文と帯の色で出す（選び方は LabelSentaku.chooseKotei。範囲を出ても少しの間は残す）。拠点の板を出している間だけ。
 --   置き場所は ReplicatedStorage.Shared.TouchLayout が決める。PC では安全な範囲の実際の大きさと右下の秘計の枚の数から
 --   縮めずに（pcKoteiFudaOf）、タッチの配置では Ui.touchLayout の placement の koteiFuda に koteiFudaScale で縮めて置き、
 --   画面の大きさ・タッチの配置・秘計の持ち込みが変わったら置き直す。通常の固定札を置けない画面（低いスマホの横画面）では、
 --   TouchLayout が選んだ省スペース版（幅・高さ・内側の余白を詰めた形。2行と文は同じ。#180 の PM判断 10/20）にする
--- - 固定札は2行の下に耐久の細いゲージを足し、拠点の軍の色で今の耐久の割合（2行目の数と同じ値。LabelSentaku.taikyuWariaiOf）を
---   塗る（#182 の PM判断 10/21 20:52 の「固定札は陣営の左帯＋名前＋耐久ゲージ/実数」。10/22 朝の原案との差を直した1件）。
---   大きさと置き場所は変えず、1行目の高さと上の余白を詰めて下に入れる。省スペース版には出さない（入らない画面では飾りを省く）
+-- - 固定札の中の並べ方は ReplicatedStorage.Shared.KoteiFuda が決め、文の幅は TextService で測る（#182 の PM判断
+--   2026-10-22 09:45 で見比べた A「墨斬り」の固定札にそろえた形）。1行目は左に名前、右端に拠点の状態の枠付きの小さい札
+--   （孤立は薄い赤の文字と赤の縁、兵糧庫は薄い金の文字と金の縁。拠点の Attribute の Koritsu・NeverIsolated）。
+--   通常の固定札の2行目は「耐久」＋ゲージ＋数の1行で、左に軍の名前と「耐久」、右端に今の耐久と上限の数、間に拠点の軍の色で
+--   今の耐久の割合（2行目の数と同じ値。LabelSentaku.taikyuWariaiOf）を塗った細いゲージを置く（#182 の PM判断 10/21 20:52 の
+--   「固定札は陣営の左帯＋名前＋耐久ゲージ/実数」）。省スペース版の2行目は軍の名前・耐久・数の1行の文で、ゲージは出さない。
+--   枠の大きさと置き場所は変えない。中身（名前・状態・2行目の文）か形が変わったときだけ並べ直す
 -- - 固定札を出している間は、その拠点のワールドの名札を出さず、名札は固定札と合わせて合計の上限までにする
 --   （LabelSentaku.chooseWithKotei）。置き場所の無い画面と、固定札を止めている間（Config.luau の KoteiFuda か、窓口の
 --   SetKoteiFuda が書く Player の Attribute の KoteiFuda）は固定札を出さず、中にいる拠点は今までどおりワールドの名札で出す
@@ -43,12 +47,14 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 
 local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local KoteiFuda = require(ReplicatedStorage.Shared.KoteiFuda)
 local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local HudIsho = require(script.Parent.Parent.HudIsho)
@@ -76,35 +82,26 @@ local ONE_LINE_HEIGHT = 26
 local PADDING = 3
 local TITLE_HEIGHT = 20
 local DETAIL_HEIGHT = 18
--- 中にいる拠点の固定札の大きさ（ピクセル。タッチの配置では縮める前の大きさ）と、内側の左右と上下の余白、1行目と2行目の高さ。
--- 大きさを変えたら ReplicatedStorage.Shared.TouchLayout の KOTEI_FUDA_WIDTH・KOTEI_FUDA_HEIGHT も直す
-local KOTEI_WIDTH = 200
-local KOTEI_HEIGHT = 50
-local KOTEI_PADDING_X = 8
-local KOTEI_PADDING_Y = 4
-local KOTEI_TITLE_HEIGHT = 20
-local KOTEI_DETAIL_HEIGHT = 18
--- 固定札の耐久のゲージの、2行目との間と太さ（ピクセル）。下の余白は残りの 3。左右は文の行と同じ内側の余白の間。
--- 地は弱い金属の色を薄く、塗りは拠点の軍の色（左端の帯と同じ）
-local KOTEI_GAUGE_GAP = 2
-local KOTEI_GAUGE_HEIGHT = 3
+-- 中にいる拠点の固定札の大きさ・内側の余白・行の高さと中の並べ方は ReplicatedStorage.Shared.KoteiFuda にある（通常の形
+-- 200x50 と省スペース版 132x38。大きさを変えたら TouchLayout の KOTEI_FUDA_WIDTH などと一緒に直す）。
+-- 耐久のゲージの地は弱い金属の色を薄く、塗りは拠点の軍の色（左端の帯と同じ）
 local KOTEI_GAUGE_TRANSPARENCY = 0.55
--- 省スペース版の固定札（#180 の PM判断 10/20。通常の固定札を置けない画面だけで使う）の大きさと余白と行の高さと、1行目の
--- 文字の上限。2行と文と2行目の文字の上限（Ui.TextSize.Small）は通常の固定札と同じで、どの拠点の文も上限の大きさで収まる
--- （読める下限で止めた倍率で縮めて 12 ピクセル。2行目の一番長い「味方軍 耐久 30/30 孤立」で 10/20 に Studio で確かめた）。
--- 大きさを変えたら TouchLayout の KOTEI_COMPACT_WIDTH・KOTEI_COMPACT_HEIGHT も直す
-local KOTEI_COMPACT_WIDTH = 132
-local KOTEI_COMPACT_HEIGHT = 38
-local KOTEI_COMPACT_PADDING_X = 4
-local KOTEI_COMPACT_PADDING_Y = 2
-local KOTEI_COMPACT_TITLE_HEIGHT = 18
-local KOTEI_COMPACT_DETAIL_HEIGHT = 16
-local KOTEI_COMPACT_TITLE_TEXT = 16
+-- 固定札の1行目の右端の状態の札の角の丸み（ピクセル）と、札の文字と縁の色。孤立は見本の薄い赤の文字（#ff9c8c）と赤の縁
+-- （#e0412e）、兵糧庫は薄い金の文字（#ffe6a8）と金の縁（#ffc850）
+local KOTEI_FUDA_CORNER = 2
+local JOTAI_IRO: { [KoteiFuda.JotaiKind]: { moji: Color3, fuchi: Color3 } } = {
+	Koritsu = { moji = HudIsho.Color.KoritsuMoji, fuchi = Color3.fromRGB(224, 65, 46) },
+	Hyoroko = { moji = HudIsho.Color.UsuKin, fuchi = HudIsho.Color.Kin },
+}
 -- 名札と固定札の枠の左端の、軍の色（秘計の地点は旗の布と枠の色）の帯の幅（ピクセル）。文の行に重ねないよう、内側の左の余白
--- （名札は PADDING、固定札は通常の形の KOTEI_PADDING_X と省スペース版の KOTEI_COMPACT_PADDING_X の小さいほう）を超えない。
+-- （名札は PADDING、固定札は KoteiFuda の通常の形と省スペース版の paddingX の小さいほう）を超えない。
 -- 固定札は形を変えても同じ幅にする
 local STRIPE_WIDTH = 3
 local KOTEI_STRIPE_WIDTH = 4
+-- 固定札の文の幅を測る範囲（1行に書いた幅を測るので、十分に広くする）と、測った幅に足す余裕（タッチの配置の UIScale で
+-- 縮めて描いたときの丸めで、欄からはみ出したり名前の末尾を省いたりしないように）
+local MEASURE_BOUNDS = Vector2.new(4096, 4096)
+local MEASURE_YOYUU = 2
 -- 2行目の文字の色
 local DETAIL_COLOR = Color3.fromRGB(225, 225, 225)
 
@@ -130,25 +127,30 @@ type Kotei = {
 	panel: Frame,
 	-- タッチの配置で縮める倍率
 	scaler: UIScale,
+	-- 1行目の名前と、右端の状態の札（孤立・兵糧庫。出すときだけ見せる）
 	title: TextLabel,
+	fuda: { [KoteiFuda.JotaiKind]: TextLabel },
+	-- 2行目。通常の形は軍の名前と「耐久」、省スペース版は数まで入れた1行（RichText）
 	detail: TextLabel,
-	-- 1行目の文字の大きさの上限と下限
-	titleSize: UITextSizeConstraint,
+	-- 2行目の右端の今の耐久と上限の数（RichText。通常の形だけ）
+	suuji: TextLabel,
 	-- 枠の左端の、拠点の軍の色の帯
 	stripe: Frame,
-	-- 2行の下の耐久のゲージと、その塗り（省スペース版では隠す）
+	-- 2行目の耐久のゲージと、その塗り（省スペース版と、入らないときは隠す）
 	gauge: Frame,
 	gaugeFill: Frame,
 	-- 省スペース版の形にしているか
 	compact: boolean,
+	-- 今の並べ方を決めた形と中身（kumiKeyOf。変わったときだけ並べ直す）
+	kumiKey: string,
 }
 
--- 固定札に出す、拠点の名札の2行と帯の色と、耐久のゲージの長さの割合
+-- 固定札に出す、拠点の名札の1行目と2行目の部分と帯の色と、耐久のゲージの長さの割合。input は固定札に並べる中身
 type KyotenText = {
 	title: string,
-	detail: string,
-	-- 固定札の2行目（RichText。koteiDetailOf）
-	koteiDetail: string,
+	parts: LabelSentaku.KyotenDetailParts,
+	gun: Gun.Gun,
+	input: KoteiFuda.Input,
 	color: Color3,
 	ratio: number,
 }
@@ -165,8 +167,8 @@ local koteiState = LabelSentaku.newKoteiState()
 -- 今の画面での固定札の置き場所の候補の名前。置ける場所が無い画面では nil（固定札を出さない）
 local koteiBasho: TouchLayout.KoteiFudaBasho? = nil
 
--- 名札と固定札の文の1行。枠に収まるよう、maxTextSize から読める下限（Config.luau の SmallScreen 節の MinTextSize）まで縮める。
--- 文字の大きさの上限と下限（UITextSizeConstraint）も返す
+-- 名札の文の1行。枠に収まるよう、maxTextSize から読める下限（Config.luau の SmallScreen 節の MinTextSize）まで縮める。
+-- 文字の大きさの上限と下限（UITextSizeConstraint）も返す。固定札の文の行は koteiText（大きさは KoteiFuda が決める）
 local function textRow(
 	name: string,
 	position: UDim2,
@@ -192,20 +194,26 @@ local function textRow(
 end
 
 -- 固定札の2行目（RichText）。#182 の PM判断 2026-10-22 朝で見比べた A「墨斬り」の固定札にそろえ、軍の名前を軍の文字の色、
--- 「耐久」と上限を金属の色（項目の名前と上限は弱く）、今の耐久を白（値は強く）、孤立を薄い赤で書く。文と文字の大きさは名札の
--- 2行目と同じ（色だけ変える）
+-- 「耐久」と上限を金属の色（項目の名前と上限は弱く）、今の耐久を白（値は強く）で書く。孤立は2行目に書かず、1行目の右端の
+-- 状態の札にする（KoteiFuda）。文は名札の2行目と同じ部分（LabelSentaku.kyotenDetailParts）
 local function moji(color: Color3, text: string): string
 	return `<font color="#{color:ToHex()}">{text}</font>`
 end
 
-local function koteiDetailOf(parts: LabelSentaku.KyotenDetailParts, gun: Gun.Gun): string
+-- 2行目の軍の名前と「耐久」
+local function koteiMidashiOf(parts: LabelSentaku.KyotenDetailParts, gun: Gun.Gun): string
 	local gunColor = if gun == "Mikatagun" then HudIsho.Color.MikataMoji else HudIsho.Color.TekiMoji
-	local text = `{moji(gunColor, parts.gun)} {moji(HudIsho.Color.Kinzoku, parts.taikyuMidashi)} `
-		.. `{moji(Ui.Color.Text, parts.taikyu)}{moji(HudIsho.Color.Kinzoku, "/" .. parts.maxTaikyu)}`
-	if parts.koritsu then
-		text ..= ` {moji(HudIsho.Color.KoritsuMoji, parts.koritsuMoji)}`
-	end
-	return text
+	return `{moji(gunColor, parts.gun)} {moji(HudIsho.Color.Kinzoku, parts.taikyuMidashi)}`
+end
+
+-- 2行目の今の耐久と上限の数
+local function koteiSuujiOf(parts: LabelSentaku.KyotenDetailParts): string
+	return `{moji(Ui.Color.Text, parts.taikyu)}{moji(HudIsho.Color.Kinzoku, "/" .. parts.maxTaikyu)}`
+end
+
+-- 固定札の文の幅（Ui.Font.Bold で1行に書いた幅に MEASURE_YOYUU を足す）。KoteiFuda の並べ方に渡す
+local function measure(text: string, size: number): number
+	return TextService:GetTextSize(text, size, Ui.Font.Bold, MEASURE_BOUNDS).X + MEASURE_YOYUU
 end
 
 -- 枠の左端の、軍の色の帯。色は文を書くとき（setContent・showKotei）に塗る
@@ -247,24 +255,49 @@ local function newLabel(key: string, parent: BasePart, height: number): Label
 	return { key = key, billboard = billboard, title = title, detail = detail, stripe = stripe }
 end
 
--- 中にいる拠点の固定札を作る。名札と同じ2行と枠で、作ったときは出さない（中にいる拠点を選んだら出す）。
--- 形は通常の固定札で作り、省スペース版にするときは setKoteiForm で変える
+-- 固定札の文の1行。大きさと位置と文字の大きさは並べ方（applyKumi）で決める（文の幅に MEASURE_YOYUU を足した欄に置く）
+local function koteiText(name: string, alignment: Enum.TextXAlignment, color: Color3?): TextLabel
+	return Ui.text({
+		Name = name,
+		Font = Ui.Font.Bold,
+		TextSize = KoteiFuda.MOJI,
+		TextColor3 = color or Ui.Color.Text,
+		TextXAlignment = alignment,
+	})
+end
+
+-- 固定札の1行目の右端の状態の札（孤立・兵糧庫）。地は透かし、文字と縁（外側に KoteiFuda.FUCHI）を JOTAI_IRO で塗った
+-- 枠付きの小さい札。出すかと位置は並べ方（applyKumi）で決める
+local function newJotaiFuda(kind: KoteiFuda.JotaiKind): TextLabel
+	local iro = JOTAI_IRO[kind]
+	local label = koteiText(kind, Enum.TextXAlignment.Center, iro.moji)
+	label.Visible = false
+	Ui.create("UICorner", { CornerRadius = UDim.new(0, KOTEI_FUDA_CORNER), Parent = label })
+	Ui.create("UIStroke", {
+		Name = "Fuchi",
+		Color = iro.fuchi,
+		Thickness = KoteiFuda.FUCHI,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Parent = label,
+	})
+	return label
+end
+
+-- 中にいる拠点の固定札を作る。名札と同じ枠で、作ったときは出さない（中にいる拠点を選んだら出す）。
+-- 形は通常の固定札で作り、省スペース版にするときは setKoteiForm で変える。中の並べ方は拠点の文を書くとき（showKotei）に決める
 local function newKotei(): Kotei
-	local title, titleSize = textRow(
-		"Title",
-		UDim2.fromOffset(KOTEI_PADDING_X, KOTEI_PADDING_Y),
-		UDim2.new(1, -KOTEI_PADDING_X * 2, 0, KOTEI_TITLE_HEIGHT),
-		Ui.TextSize.Body
-	)
-	local detail = textRow(
-		"Detail",
-		UDim2.fromOffset(KOTEI_PADDING_X, KOTEI_PADDING_Y + KOTEI_TITLE_HEIGHT),
-		UDim2.new(1, -KOTEI_PADDING_X * 2, 0, KOTEI_DETAIL_HEIGHT),
-		Ui.TextSize.Small,
-		DETAIL_COLOR
-	)
-	-- 2行目は強弱を付けて書き分ける（koteiDetailOf）
+	-- 名前は、読める下限の大きさでも欄に入らなければ末尾を省く（拠点 ID を添える確認用の長い名前など）
+	local title = koteiText("Title", Enum.TextXAlignment.Left)
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	local fuda = {
+		Koritsu = newJotaiFuda("Koritsu"),
+		Hyoroko = newJotaiFuda("Hyoroko"),
+	}
+	-- 2行目は強弱を付けて書き分ける（koteiMidashiOf・koteiSuujiOf）
+	local detail = koteiText("Detail", Enum.TextXAlignment.Left, DETAIL_COLOR)
 	detail.RichText = true
+	local suuji = koteiText("Suuji", Enum.TextXAlignment.Right)
+	suuji.RichText = true
 	local stripe = newStripe(KOTEI_STRIPE_WIDTH)
 	local scaler: UIScale = Ui.create("UIScale", { Name = "TouchScale" })
 	-- 耐久のゲージ。塗りの色と長さは拠点の文を書くとき（showKotei）に決める
@@ -275,11 +308,6 @@ local function newKotei(): Kotei
 	})
 	local gauge: Frame = Ui.create("Frame", {
 		Name = "Gauge",
-		Position = UDim2.fromOffset(
-			KOTEI_PADDING_X,
-			KOTEI_PADDING_Y + KOTEI_TITLE_HEIGHT + KOTEI_DETAIL_HEIGHT + KOTEI_GAUGE_GAP
-		),
-		Size = UDim2.new(1, -KOTEI_PADDING_X * 2, 0, KOTEI_GAUGE_HEIGHT),
 		BackgroundColor3 = HudIsho.NibuKinzoku,
 		BackgroundTransparency = KOTEI_GAUGE_TRANSPARENCY,
 		BorderSizePixel = 0,
@@ -287,8 +315,8 @@ local function newKotei(): Kotei
 	-- 枠は名札と同じ HUD の共通の意匠（HudIsho.shirase）と左端の帯
 	local panel = HudIsho.shirase({
 		Name = "Panel",
-		Size = UDim2.fromOffset(KOTEI_WIDTH, KOTEI_HEIGHT),
-	}, { stripe, scaler, title, detail, gauge })
+		Size = UDim2.fromOffset(KoteiFuda.TSUJO.width, KoteiFuda.TSUJO.height),
+	}, { stripe, scaler, title, fuda.Koritsu, fuda.Hyoroko, detail, gauge, suuji })
 	local screen = Ui.screenGui("KoteiFuda", Ui.Layer.KoteiFuda, { panel })
 	screen.Enabled = false
 	return {
@@ -296,35 +324,86 @@ local function newKotei(): Kotei
 		panel = panel,
 		scaler = scaler,
 		title = title,
+		fuda = fuda,
 		detail = detail,
-		titleSize = titleSize,
+		suuji = suuji,
 		stripe = stripe,
 		gauge = gauge,
 		gaugeFill = gaugeFill,
 		compact = false,
+		kumiKey = "",
 	}
 end
 
--- 固定札の形を、通常の固定札か省スペース版にする（変わるときだけ書く）。大きさ・内側の余白・行の高さと1行目の文字の上限を
--- 変え、文と枠と帯（幅も）と文字の下限はそのまま（下限を上げると、タッチの配置の UIScale で縮めたときに収まりの判定が崩れる）
+-- 固定札の形を、通常の固定札か省スペース版にする（変わるときだけ書く）。枠の大きさだけ先に変え、中の並べ方は次に拠点の文を
+-- 書くとき（showKotei）にこの形で決め直す。枠と帯（幅も）はそのまま
 local function setKoteiForm(compact: boolean)
 	if kotei.compact == compact then
 		return
 	end
 	kotei.compact = compact
-	local width = if compact then KOTEI_COMPACT_WIDTH else KOTEI_WIDTH
-	local height = if compact then KOTEI_COMPACT_HEIGHT else KOTEI_HEIGHT
-	local paddingX = if compact then KOTEI_COMPACT_PADDING_X else KOTEI_PADDING_X
-	local paddingY = if compact then KOTEI_COMPACT_PADDING_Y else KOTEI_PADDING_Y
-	local titleHeight = if compact then KOTEI_COMPACT_TITLE_HEIGHT else KOTEI_TITLE_HEIGHT
-	local detailHeight = if compact then KOTEI_COMPACT_DETAIL_HEIGHT else KOTEI_DETAIL_HEIGHT
-	kotei.panel.Size = UDim2.fromOffset(width, height)
-	kotei.title.Position = UDim2.fromOffset(paddingX, paddingY)
-	kotei.title.Size = UDim2.new(1, -paddingX * 2, 0, titleHeight)
-	kotei.detail.Position = UDim2.fromOffset(paddingX, paddingY + titleHeight)
-	kotei.detail.Size = UDim2.new(1, -paddingX * 2, 0, detailHeight)
-	kotei.titleSize.MaxTextSize = if compact then KOTEI_COMPACT_TITLE_TEXT else Ui.TextSize.Body
-	kotei.gauge.Visible = not compact
+	local katachi = if compact then KoteiFuda.COMPACT else KoteiFuda.TSUJO
+	kotei.panel.Size = UDim2.fromOffset(katachi.width, katachi.height)
+	kotei.kumiKey = ""
+end
+
+-- 部品を並べ方の範囲（枠の左上からのピクセル）に置く（変わるときだけ書く）
+local function place(object: GuiObject, rect: KoteiFuda.Rect)
+	local position = UDim2.fromOffset(rect.x, rect.y)
+	if object.Position ~= position then
+		object.Position = position
+	end
+	local size = UDim2.fromOffset(rect.width, rect.height)
+	if object.Size ~= size then
+		object.Size = size
+	end
+end
+
+-- 固定札の中を、KoteiFuda が決めた並べ方にする。出さない状態の札とゲージと数の欄は隠す
+local function applyKumi(kumi: KoteiFuda.Kumi)
+	kotei.panel.Size = UDim2.fromOffset(kumi.width, kumi.height)
+	place(kotei.title, kumi.title)
+	kotei.title.TextSize = kumi.titleSize
+	local shown: { [string]: boolean } = {}
+	for _, item in kumi.fuda do
+		local label = kotei.fuda[item.kind]
+		place(label, item.rect)
+		label.Text = item.moji
+		label.Visible = true
+		shown[item.kind] = true
+	end
+	for kind, label in kotei.fuda do
+		label.Visible = shown[kind] == true
+	end
+	place(kotei.detail, kumi.detail)
+	kotei.detail.TextSize = kumi.detailSize
+	local gauge = kumi.gauge
+	kotei.gauge.Visible = gauge ~= nil
+	if gauge then
+		place(kotei.gauge, gauge)
+	end
+	local suuji = kumi.suuji
+	kotei.suuji.Visible = suuji ~= nil
+	if suuji then
+		place(kotei.suuji, suuji)
+		kotei.suuji.TextSize = kumi.detailSize
+	end
+end
+
+-- 並べ方を決めた形と中身を見分ける文（同じなら並べ直さない）
+local function kumiKeyOf(input: KoteiFuda.Input, compact: boolean): string
+	local kinds = {}
+	for _, jotai in input.jotai do
+		table.insert(kinds, jotai.kind)
+	end
+	return table.concat({
+		if compact then "Compact" else "Tsujo",
+		input.title,
+		table.concat(kinds, ","),
+		input.midashi,
+		input.suuji,
+		input.suujiHaba,
+	}, "\n")
 end
 
 -- 名札の文と大きさを変える（変わったときだけ書く）。detail が nil なら1行目だけにする
@@ -361,14 +440,26 @@ local function hideAll()
 	end
 end
 
--- 固定札に拠点の2行と帯の色を出す（変わったときだけ書く）。text が nil なら隠す
+-- 固定札に拠点の2行と状態の札と帯の色を出す（変わったときだけ書く）。text が nil なら隠す
 local function showKotei(text: KyotenText?)
 	if text then
+		local key = kumiKeyOf(text.input, kotei.compact)
+		if kotei.kumiKey ~= key then
+			kotei.kumiKey = key
+			applyKumi(KoteiFuda.kumiOf(text.input, kotei.compact, measure))
+		end
 		if kotei.title.Text ~= text.title then
 			kotei.title.Text = text.title
 		end
-		if kotei.detail.Text ~= text.koteiDetail then
-			kotei.detail.Text = text.koteiDetail
+		local midashi = koteiMidashiOf(text.parts, text.gun)
+		local suuji = koteiSuujiOf(text.parts)
+		-- 省スペース版は2行目の文に数も入れる（KoteiFuda.compactDetailOf と同じ並び）
+		local detail = if kotei.compact then `{midashi} {suuji}` else midashi
+		if kotei.detail.Text ~= detail then
+			kotei.detail.Text = detail
+		end
+		if kotei.suuji.Text ~= suuji then
+			kotei.suuji.Text = suuji
 		end
 		if kotei.stripe.BackgroundColor3 ~= text.color then
 			kotei.stripe.BackgroundColor3 = text.color
@@ -642,10 +733,13 @@ local function update()
 				TWO_LINE_HEIGHT
 			)
 			table.insert(koteiKoho, { id = config.Name, distance = distance, inside = inside })
+			-- 固定札は2行目の部分を書き分け、孤立と兵糧庫（孤立しない拠点。NeverIsolated）を1行目の状態の札にする
+			local parts = LabelSentaku.kyotenDetailParts(info)
 			kyotenTexts[config.Name] = {
 				title = title,
-				detail = detail,
-				koteiDetail = koteiDetailOf(LabelSentaku.kyotenDetailParts(info), gun :: Gun.Gun),
+				parts = parts,
+				gun = gun :: Gun.Gun,
+				input = KoteiFuda.inputOf(title, parts, config:GetAttribute("NeverIsolated") == true),
 				color = color,
 				ratio = LabelSentaku.taikyuWariaiOf(taikyu, maxTaikyu),
 			}
