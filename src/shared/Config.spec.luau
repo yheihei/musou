@@ -1016,6 +1016,7 @@ local SNAPSHOT = {
 		FlinchPush = 0.5,
 		JoninFlinchPush = 0.25,
 		FlinchPushTime = 0.12,
+		RockSlideOff = 10,
 	},
 	EnemyAI = {
 		AggroRange = 80,

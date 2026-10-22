@@ -22,6 +22,12 @@
 --   そこに着地し、壁や天井なら面から少し離して、面へ向かう速さを消して面に沿って滑らせる（壁や屋根を通り抜けない）。
 --   急な面（壁）の上には着地しない。床の無い急な面の間などで MAX_FLIGHT_TIME 秒たっても着地しなければ、その場に倒れる。
 --   光線は当たり判定の無い部品（CanCollide が false）と、excludeFolder で渡したフォルダ（個体を置くフォルダ）には当てない
+-- - 秘計の落石の岩（タグ Ground.IGNORE_TAG。地面の高さの計算から外してあるので Ground.raycast は当たらない）は、飛んでいる体の
+--   衝突のグループで当てるもう1本の光線で探し、その体の軍を止める岩だけを壁にする（使った軍の体は今までどおり通り抜ける。
+--   #99 の PM判断 2026-10-23「壁・道の障壁・永続落石を抜けない」）。岩は上に足場の無い作りなので、岩には着地しない
+--   （Trajectory.contactOf）。柱の切り立った面に当たったら、体の半径だけ岩から離して面に沿って落とし（岩の前に倒れる）、
+--   頂の上を向いた面に当たったら、面に沿って滑らせ、岩から離れる水平の速さを EnemyReaction 節の RockSlideOff 以上にして
+--   岩の外へ滑り落とす。着地の床は今までどおり Ground.raycast で探す（岩を床にしない）。岩の光線は、岩が1つも無ければ当てない
 -- - 倒された個体（Humanoid の体力が 0）は、飛んでいれば着地まで飛び、倒れたまま残る。
 --   倒れている間か起き上がる途中で倒されても、倒れたまま残る
 -- - 奈落に落ちたら、個体の onFell を呼ぶ（無ければ体力を 0 にしてモデルを消す）
@@ -34,6 +40,7 @@
 --   使うと、仰向けに寝かせた時点で FallingDown に入って固定の間も残り、起き上がって固定を外した後に物理でもう一度倒れ込む
 --   （約 1.3 秒、胴が 60〜75 度傾いて床へ沈む。#88 の 10/17 の計測）。固定を外すときにその状態が残っていれば立ち直らせる
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -170,6 +177,13 @@ local pushing: { [Body]: boolean } = {}
 local wallParams = RaycastParams.new()
 wallParams.FilterType = Enum.RaycastFilterType.Exclude
 wallParams.RespectCanCollide = true
+-- 飛んでいる体が落石の岩（タグ Ground.IGNORE_TAG の部品）を探す光線の設定（使い回す）。岩だけに当て、衝突のグループは
+-- 当てるたびに体のグループにする（その体の軍を止める岩だけに当たる）
+local rockParams = RaycastParams.new()
+rockParams.FilterType = Enum.RaycastFilterType.Include
+rockParams.RespectCanCollide = true
+-- このフレームの落石の岩の部品の数。0 なら岩の光線を当てない
+local rockCount = 0
 -- 光線を当てないフォルダ（個体を置くフォルダ）
 local excludedFolders: { Instance } = {}
 local heartbeat: RBXScriptConnection? = nil
@@ -321,28 +335,61 @@ local function landIfGrounded(body: Body, position: vector, now: number, exclude
 	return true
 end
 
--- 飛んでいる途中で壁か天井に当たったら、面から少し離し、面へ向かう速さを消して面に沿って滑らせ直す。
--- 面の外へ離すと別の面にぶつかるとき（鋭い角）は、代わりに来た向きへ少し戻す。heading は動いてきた向きの単位ベクトル
+-- 飛んでいる体が origin から direction へ当てる光線。地面や壁（Ground.raycast）と、その体の軍を止める落石の岩（地面の計算から
+-- 外してあるので Ground.raycast は当たらない）のうち、近い方に当たった結果を返す。岩に当たったら2つ目の値が true
+local function castFlight(
+	body: Body,
+	origin: Vector3,
+	direction: Vector3,
+	excluded: { Instance }
+): (RaycastResult?, boolean)
+	local hit = Ground.raycast(origin, direction, excluded, true)
+	if rockCount == 0 then
+		return hit, false
+	end
+	rockParams.CollisionGroup = body.root.CollisionGroup
+	local rock = workspace:Raycast(origin, direction, rockParams)
+	if rock and (not hit or rock.Distance < hit.Distance) then
+		return rock, true
+	end
+	return hit, false
+end
+
+-- 飛んでいる途中で壁か天井か落石の岩に当たったら、面から少し離し、面へ向かう速さを消して面に沿って滑らせ直す。
+-- 岩の切り立った面（RockWall）では体の半径だけ岩から離し、岩の頂（RockTop）では岩から離れる水平の速さを RockSlideOff 以上にする。
+-- 離す先との間に別の面があるとき（鋭い角）は、もっと近い位置を試し、どれもだめなら来た向きへ少し戻す。
+-- heading は動いてきた向きの単位ベクトル
 local function slide(
 	body: Body,
 	state: State,
 	hit: RaycastResult,
+	contact: Trajectory.Contact,
 	heading: Vector3,
 	velocity: vector,
 	now: number,
 	excluded: { Instance }
 )
 	local normal = hit.Normal
+	local away = if contact == "Wall" then nil else Trajectory.awayFrom(normal, heading, body.facing.LookVector)
 	local before = hit.Position - heading * 0.01
-	local position = hit.Position + normal * SURFACE_GAP
-	if Ground.raycast(before, position - before, excluded, true) then
-		position = hit.Position - heading * CONTACT_OFFSET
+	local candidates = { hit.Position + normal * SURFACE_GAP }
+	if contact == "RockWall" and away then
+		table.insert(candidates, 1, hit.Position + away * body.radius)
 	end
-	local into = velocity:Dot(normal)
-	local along = if into < 0 then velocity - normal * into else velocity
-	if along.Magnitude > MAX_SLIDE_SPEED then
-		along = along.Unit * MAX_SLIDE_SPEED
+	local position = hit.Position - heading * CONTACT_OFFSET
+	for _, candidate in candidates do
+		if not castFlight(body, before, candidate - before, excluded) then
+			position = candidate
+			break
+		end
 	end
+	local along = Trajectory.slideVelocity(
+		velocity,
+		normal,
+		MAX_SLIDE_SPEED,
+		if contact == "RockTop" then away else nil,
+		Config.EnemyReaction.RockSlideOff
+	)
 	state.trajectory = Trajectory.new(position, along)
 	state.startedAt = now
 	body.root.CFrame = CFrame.new(position) * body.facing
@@ -374,14 +421,15 @@ local function updateFlight(body: Body, state: State, now: number, excluded: { I
 	local velocity = Trajectory.velocityAt(trajectory, elapsed)
 	local step = position - from
 	if step.Magnitude > 1e-3 then
-		local hit = Ground.raycast(from, step, excluded, true)
+		local hit, rock = castFlight(body, from, step, excluded)
 		if hit then
-			if hit.Normal.Y >= FLOOR_NORMAL_Y then
+			local contact = Trajectory.contactOf(hit.Normal.Y, rock, FLOOR_NORMAL_Y)
+			if contact == "Land" then
 				land(body, hit.Position.X, hit.Position.Y, hit.Position.Z, now)
 				return
 			end
-			slide(body, state, hit, step.Unit, velocity, now, excluded)
-			-- 滑らせた先の足の下に地面があれば、そこで着地する（斜めの天井と床の間で床を抜けない）
+			slide(body, state, hit, contact, step.Unit, velocity, now, excluded)
+			-- 滑らせた先の足の下に地面があれば、そこで着地する（斜めの天井と床の間で床を抜けない。岩の上は地面に数えない）
 			landIfGrounded(body, body.root.Position, now, excluded)
 			return
 		end
@@ -453,6 +501,12 @@ local function onHeartbeat()
 	local now = os.clock()
 	-- 光線を当てない部品の一覧はフレームごとに1回だけ作る。個体どうしには当てない
 	local excluded = Ground.excludedOf(excludedFolders)
+	-- 落石の岩の一覧もフレームごとに1回だけ読む（岩が無ければ岩の光線を当てない）
+	local rocks = CollectionService:GetTagged(Ground.IGNORE_TAG)
+	rockCount = #rocks
+	if rockCount > 0 then
+		rockParams.FilterDescendantsInstances = rocks
+	end
 	for body in reacting do
 		if not body.model.Parent then
 			reacting[body] = nil

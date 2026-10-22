@@ -8,6 +8,9 @@
 -- - 空中で攻撃を受けたら、その位置から軌道をやり直す（追撃で再び浮く）。空中でののけぞりは AirLift で浮かせ直す
 -- - 地上でののけぞりと、反応の無い攻撃は軌道を作らない
 -- - 着地は、落ちている途中で地面の高さ以下になったとき。地面の高さは呼ぶ側が地点ごとに渡す（傾斜と段差に合わせる）
+-- - 飛んでいる途中で物に当たったら、面の向きと、地面に数えない物（秘計の落石の岩。上に足場の無い作り）かで扱いを決める
+--   （contactOf）。岩には着地せず、切り立った面では体を岩から離して面に沿って滑らせ、頂（上を向いた面）では岩から離れる向き
+--   （awayFrom）へ滑り落とす（slideVelocity。#99 の PM判断 2026-10-23「壁・道の障壁・永続落石を抜けない」）
 
 local Config = require("./Config")
 
@@ -22,9 +25,16 @@ export type Trajectory = {
 	gravity: number,
 }
 
+-- 飛んでいる途中で当たった面の扱い。Land は着地、Wall は面に沿って滑る（壁と天井）。地面に数えない物（落石の岩）には
+-- 着地せず、RockWall（切り立った面）は体を岩から離して面に沿って滑り、RockTop（床とみなす向きの面。岩の頂の上の方）は
+-- 岩から離れる向きへ滑り落ちる
+export type Contact = "Land" | "Wall" | "RockWall" | "RockTop"
+
 local Trajectory = {}
 
 local ZERO = vector.create(0, 0, 0)
+-- 水平の成分がこれより短い向きは、水平の向きが決まらないとみなす（岩の頂の真上の面など）
+local FLAT_MIN = 0.05
 
 -- 向きの水平成分の単位ベクトル。長さが無ければ 0
 local function flatUnit(direction: vector): vector
@@ -101,6 +111,50 @@ function Trajectory.landingTime(trajectory: Trajectory, groundY: number): number
 	end
 	local t = (vy + math.sqrt(discriminant)) / g
 	return if t >= 0 then t else nil
+end
+
+-- 飛んでいる途中で当たった面の扱い。normalY は面の向きの上向きの成分、rock は地面に数えない物（落石の岩）か、
+-- floorNormalY は床とみなす面の向きの上向きの成分の下限
+function Trajectory.contactOf(normalY: number, rock: boolean, floorNormalY: number): Contact
+	if normalY >= floorNormalY then
+		return if rock then "RockTop" else "Land"
+	end
+	return if rock then "RockWall" else "Wall"
+end
+
+-- 岩から離れる水平の向き（単位ベクトル）。当たった面の向き normal の水平の成分を使い、それが短ければ（頂の真上）来た向き
+-- heading の逆、それも短ければ（真上から落ちてきた）fallback（攻撃元の方）。どれも決まらなければ 0
+function Trajectory.awayFrom(normal: vector, heading: vector, fallback: vector): vector
+	for _, candidate in { normal, -heading, fallback } do
+		local flat = vector.create(candidate.x, 0, candidate.z)
+		if vector.magnitude(flat) >= FLAT_MIN then
+			return vector.normalize(flat)
+		end
+	end
+	return ZERO
+end
+
+-- 面に当たったときに滑らせ直す速さ。面の向き normal へ向かう速さを消して面に沿わせ、away と minAway を渡すと away へ
+-- 向かう水平の速さを minAway 以上にする（岩の頂に止まらずに滑り落ちる）。最後に maxSpeed で打ち切る
+function Trajectory.slideVelocity(
+	velocity: vector,
+	normal: vector,
+	maxSpeed: number,
+	away: vector?,
+	minAway: number?
+): vector
+	local into = vector.dot(velocity, normal)
+	local along = if into < 0 then velocity - normal * into else velocity
+	if away and minAway then
+		local out = vector.dot(along, away)
+		if out < minAway then
+			along += away * (minAway - out)
+		end
+	end
+	if vector.magnitude(along) > maxSpeed then
+		along = vector.normalize(along) * maxSpeed
+	end
+	return along
 end
 
 return Trajectory
