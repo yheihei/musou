@@ -11,7 +11,9 @@
 -- - 同じ発動者にはもう効果が出ていれば重ねて使えない（AlreadyActive）
 -- - 効果時間が過ぎるか、発動者が倒れるか、大喝で打ち消されるか、ステージが終わったら解除する。
 --   プレイヤーは、生きたまま姿が入れ替わったとき（キャラクターの変更や出現し直し）にも解除する
--- - 効果中のプレイヤーには、赤い縁取り（Highlight）の仮の見た目を付ける
+-- - 効果中のプレイヤーには、赤い縁取り（Highlight）の仮の見た目を付ける。のけぞりの攻撃を受けて踏ん張ったら
+--   （DamageService.onFunbari）、縁取りと塗りを FUNBARI_SECONDS 秒だけ明るい色にして「当たったが耐えた」を見せる
+--   （#99 の PM判断 2026-10-23。押し戻さない。新しい素材とモーションは足さない）
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,6 +34,13 @@ local HIKEI_ID = "Kishinka"
 -- 効果中のプレイヤーに付ける仮の見た目の名前と色
 local HIGHLIGHT_NAME = "Kishinka"
 local HIGHLIGHT_COLOR = Color3.fromRGB(255, 60, 40)
+local HIGHLIGHT_FILL_TRANSPARENCY = 0.75
+-- 踏ん張ったときに縁取りと塗りを明るくする色・塗りの透明度・秒数
+local FUNBARI_COLOR = Color3.fromRGB(255, 225, 170)
+local FUNBARI_FILL_TRANSPARENCY = 0.3
+local FUNBARI_SECONDS = 0.2
+-- 踏ん張った回数を書く縁取りの Attribute。重なったときは最後の1回の後に色を戻す
+local FUNBARI_ATTRIBUTE = "Funbari"
 
 -- 発動者の ID（プレイヤーは UserId の文字列、上忍と首領はキャラクター ID）から引く、鬼神化の効果
 local active: { [string]: Hikei.Effect } = {}
@@ -56,7 +65,7 @@ local function addHighlight(player: Player)
 	local highlight = Instance.new("Highlight")
 	highlight.Name = HIGHLIGHT_NAME
 	highlight.FillColor = HIGHLIGHT_COLOR
-	highlight.FillTransparency = 0.75
+	highlight.FillTransparency = HIGHLIGHT_FILL_TRANSPARENCY
 	highlight.OutlineColor = HIGHLIGHT_COLOR
 	highlight.OutlineTransparency = 0
 	highlight.Parent = character
@@ -68,6 +77,29 @@ local function removeHighlight(player: Player)
 	if highlight then
 		highlight:Destroy()
 	end
+end
+
+-- 踏ん張ったプレイヤーの縁取りと塗りを FUNBARI_SECONDS 秒だけ明るくして、元の色に戻す
+local function flashFunbari(player: Player)
+	local character = player.Character
+	local found = character and character:FindFirstChild(HIGHLIGHT_NAME)
+	if not found or not found:IsA("Highlight") then
+		return
+	end
+	local highlight = found :: Highlight
+	local count = ((highlight:GetAttribute(FUNBARI_ATTRIBUTE) :: number?) or 0) + 1
+	highlight:SetAttribute(FUNBARI_ATTRIBUTE, count)
+	highlight.FillColor = FUNBARI_COLOR
+	highlight.FillTransparency = FUNBARI_FILL_TRANSPARENCY
+	highlight.OutlineColor = FUNBARI_COLOR
+	task.delay(FUNBARI_SECONDS, function()
+		if not highlight.Parent or highlight:GetAttribute(FUNBARI_ATTRIBUTE) ~= count then
+			return
+		end
+		highlight.FillColor = HIGHLIGHT_COLOR
+		highlight.FillTransparency = HIGHLIGHT_FILL_TRANSPARENCY
+		highlight.OutlineColor = HIGHLIGHT_COLOR
+	end)
 end
 
 -- 発動者が倒れたら効果を終える
@@ -147,6 +179,7 @@ end
 
 function KishinkaService.start()
 	HikeiService.register(HIKEI_ID, { activate = activate, finish = finish })
+	DamageService.onFunbari(flashFunbari)
 	PlayerService.addModifierProvider(function(player: Player): { Stats.Modifier }
 		return if active[userIdOf(player)] then Kishinka.modifiers() else {}
 	end)

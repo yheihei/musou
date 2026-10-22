@@ -7,7 +7,11 @@
 --   ガードできない攻撃（秘計の火や爆発）は、ガードの最中でも受ける
 -- - 与ダメージは Stats.damage で求め、威力を受ける側の防御で軽減する
 -- - のけぞりは、明けてから FlinchImmunity 秒の間は起こさない（ダメージは受ける）
--- - のけぞらない状態（秘計の鬼神化）では、のけぞりを起こさない（ダメージは受け、吹き飛びと打ち上げはダウンになる）
+-- - のけぞらない状態（秘計の鬼神化）では、のけぞりを起こさない（ダメージは受け、吹き飛びと打ち上げはダウンになる）。
+--   のけぞりの攻撃を受けたら踏ん張ったこと（funbari）を返し、窓口が「当たったが耐えた」の見た目を出す
+-- - 地上でのけぞりを始めた当たりだけ、攻撃元から離れる水平の向き（oshimodoshi）を返し、窓口が小さく押し戻す
+--   （#99 の PM判断 2026-10-23）。のけぞらない間・鬼神化・ガード・無敵・ダウン・空中・反応の無い攻撃では押し戻さないので、
+--   囲まれて続けて当たっても、押し戻しはのけぞり1回に1回で、動けない時間（のけぞり）を延ばさない
 -- - 吹き飛びと打ち上げはダウンにする。ダウンと起き上がりの間と、その後の GetUpInvulnerable 秒は無敵
 -- - 奥義ゲージは、受けたダメージ × GainPerDamageTaken だけ溜まる
 -- 数値は Config.luau の Damage 節・Guard 節・KinkyuKaihi 節・Action 節にある。
@@ -44,9 +48,11 @@ export type Defender = {
 	flinchImmuneUntil: number,
 	-- のけぞらない状態か（秘計の鬼神化）。省くと false
 	noFlinch: boolean?,
-	-- 受ける側の位置と向き。ガードの正面の判定に使う
+	-- 受ける側の位置と向き。ガードの正面の判定と押し戻す向きに使う
 	position: vector,
 	facing: vector,
+	-- ジャンプや落下で空中にいるか。省くと false（地上）。押し戻すのは地上だけ
+	airborne: boolean?,
 }
 
 export type Result = "Hit" | "Invulnerable" | "Guard"
@@ -62,11 +68,18 @@ export type Outcome = {
 	-- この攻撃を受けた後の、無敵とのけぞらない間が切れる時刻
 	invulnerableUntil: number,
 	flinchImmuneUntil: number,
+	-- 押し戻す水平の向き（長さ 1）。押し戻さないなら nil。距離と秒数は Config.luau の Damage 節の
+	-- OshimodoshiDistance・OshimodoshiDuration
+	oshimodoshi: vector?,
+	-- のけぞらない状態（鬼神化）で、のけぞりの攻撃を受けて踏ん張ったか（「当たったが耐えた」の見た目を出す）
+	funbari: boolean,
 }
 
 local Damage = {}
 
 Damage.reactions = { "None", "Flinch", "Knockback", "Launch" } :: { Reaction }
+
+local EPSILON = 1e-6
 
 -- 最中は無敵になる行動
 local INVULNERABLE_ACTIONS: { [string]: boolean } = {
@@ -98,6 +111,20 @@ function Damage.isInvulnerable(defender: Defender, now: number): boolean
 	return defender.action ~= nil and INVULNERABLE_ACTIONS[defender.action] == true
 end
 
+-- position に立って facing を向いている受ける側を、攻撃元 origin から離す水平の向き（長さ 1）。
+-- 攻撃元と重なっているときは向いている向きの後ろ。どちらも決まらなければ nil
+function Damage.oshimodoshiMuki(position: vector, facing: vector, origin: vector): vector?
+	local away = vector.create(position.x - origin.x, 0, position.z - origin.z)
+	if vector.magnitude(away) >= EPSILON then
+		return vector.normalize(away)
+	end
+	local back = vector.create(-facing.x, 0, -facing.z)
+	if vector.magnitude(back) >= EPSILON then
+		return vector.normalize(back)
+	end
+	return nil
+end
+
 -- 攻撃を受けた結果。引数の表は書き換えない
 function Damage.resolve(defender: Defender, attack: Attack, now: number): Outcome
 	local outcome: Outcome = {
@@ -107,6 +134,8 @@ function Damage.resolve(defender: Defender, attack: Attack, now: number): Outcom
 		gauge = 0,
 		invulnerableUntil = defender.invulnerableUntil,
 		flinchImmuneUntil = defender.flinchImmuneUntil,
+		oshimodoshi = nil,
+		funbari = false,
 	}
 	if Damage.isInvulnerable(defender, now) then
 		return outcome
@@ -123,9 +152,15 @@ function Damage.resolve(defender: Defender, attack: Attack, now: number): Outcom
 
 	local reaction = attack.reaction
 	if reaction == "Flinch" then
-		if now >= defender.flinchImmuneUntil and not defender.noFlinch then
+		if defender.noFlinch then
+			-- 鬼神化は踏ん張る。のけぞらず、押し戻さない
+			outcome.funbari = true
+		elseif now >= defender.flinchImmuneUntil then
 			outcome.action = "Flinch"
 			outcome.flinchImmuneUntil = now + ActionState.duration(Config.Action.Flinch) + Config.Damage.FlinchImmunity
+			if not defender.airborne then
+				outcome.oshimodoshi = Damage.oshimodoshiMuki(defender.position, defender.facing, attack.origin)
+			end
 		end
 	elseif reaction == "Knockback" or reaction == "Launch" then
 		outcome.action = "Down"

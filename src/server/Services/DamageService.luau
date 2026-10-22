@@ -4,7 +4,11 @@
 -- ここは体力を減らし、奥義ゲージを足し、のけぞり・ダウン・ガードの硬直を ActionService で始める。
 -- 効果音は、体力が減ったときに被弾（Hurt）、ガードで受けたときに Guard、ダウンしたときに Down を、プレイヤーの位置で鳴らす。
 -- 吹き飛びと打ち上げでは、被弾とダウンの音が一緒に鳴る。
--- のけぞらない状態（秘計の鬼神化）かは、addNoFlinchProvider で登録した関数に聞く。
+-- のけぞらない状態（秘計の鬼神化）かは、addNoFlinchProvider で登録した関数に聞く。のけぞらない状態でのけぞりの攻撃を
+-- 受けたら（踏ん張ったら）、onFunbari で登録した関数を呼ぶ（鬼神化が「当たったが耐えた」の光を出す。#99 の PM判断 2026-10-23）。
+-- 地上でのけぞりを始めた当たりでは、攻撃元から離れる向きへ Config.luau の Damage 節の OshimodoshiDistance を
+-- OshimodoshiDuration 秒で押し戻す（攻撃の前進と同じ拘束。Combat/Push）。のけぞりは前進を止める（CombatService が
+-- ActionService.started で Push.stop する）ので、押し戻しはその後に置く。窓口の SetOshimodoshi で距離と秒数を上書きできる
 -- 再出撃の保護（protect）は、キャラクターに ForceField（見える泡）を付けて無敵にする（Damage.luau の forceField）。
 -- 決めた秒数で切れ、攻撃・奥義・秘計を始めると決まったら、中身より先に外す（ActionService.onOffense）。
 -- 出せなかった入力では外さない。秘計の発動に失敗したら、外した保護を残りの秒数で戻す。
@@ -14,12 +18,14 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Damage = require(ReplicatedStorage.Shared.Damage)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ActionService = require(script.Parent.ActionService)
 local PlayerService = require(script.Parent.PlayerService)
+local Push = require(script.Parent.Parent.Combat.Push)
 
 -- 無敵とのけぞらない間が切れる時刻
 type Record = {
@@ -32,6 +38,10 @@ local DamageService = {}
 local records: { [Player]: Record } = {}
 -- プレイヤーがのけぞらない状態かを返す関数（秘計の鬼神化が登録する）
 local noFlinchProviders: { (Player) -> boolean } = {}
+-- 踏ん張ったとき（のけぞらない状態でのけぞりの攻撃を受けたとき）に呼ぶ関数（秘計の鬼神化が登録する）
+local funbariHandlers: { (Player) -> () } = {}
+-- 窓口の SetOshimodoshi で上書きした押し戻しの距離（スタッド）と秒数。nil なら Config.luau の Damage 節
+local oshimodoshiUwagaki: { distance: number, duration: number }? = nil
 
 -- 窓口の Damage で攻撃元を置く、プレイヤーからの距離（スタッド）
 local DEBUG_ORIGIN_DISTANCE = 5
@@ -98,6 +108,38 @@ function DamageService.addNoFlinchProvider(provider: (Player) -> boolean)
 	table.insert(noFlinchProviders, provider)
 end
 
+-- 踏ん張ったとき（のけぞらない状態でのけぞりの攻撃を受けたとき）に呼ぶ関数を登録する
+function DamageService.onFunbari(handler: (Player) -> ())
+	table.insert(funbariHandlers, handler)
+end
+
+-- 地上でのけぞったときに押し戻す距離（スタッド）と秒数
+function DamageService.oshimodoshi(): (number, number)
+	local uwagaki = oshimodoshiUwagaki
+	if uwagaki then
+		return uwagaki.distance, uwagaki.duration
+	end
+	return Config.Damage.OshimodoshiDistance, Config.Damage.OshimodoshiDuration
+end
+
+-- のけぞりを始めたプレイヤーを、水平の向き direction へ押し戻す。のけぞりで前進を止める処理（CombatService の
+-- ActionService.started の Push.stop）より後にするため、今の再開の終わりに回す（シグナルが即時でも遅延でも、止める処理の後に
+-- なる）。それまでにのけぞりが別の行動（奥義の割り込みなど）に変わっていたら押さない
+local function oshimodosu(player: Player, root: BasePart, direction: Vector3)
+	local distance, duration = DamageService.oshimodoshi()
+	if distance <= 0 then
+		return
+	end
+	local _, flinchedAt = ActionService.current(player)
+	task.defer(function()
+		local action, startedAt = ActionService.current(player)
+		if action ~= "Flinch" or startedAt ~= flinchedAt or not root.Parent then
+			return
+		end
+		Push.move(root, direction, distance, duration)
+	end)
+end
+
 local function isNoFlinch(player: Player): boolean
 	for _, provider in noFlinchProviders do
 		if provider(player) then
@@ -133,6 +175,7 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 		noFlinch = isNoFlinch(player),
 		position = root.Position,
 		facing = root.CFrame.LookVector,
+		airborne = ActionService.isAirborne(player),
 	}, attack, t)
 	record.invulnerableUntil = outcome.invulnerableUntil
 	record.flinchImmuneUntil = outcome.flinchImmuneUntil
@@ -146,11 +189,20 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 	if outcome.gauge > 0 then
 		PlayerService.addOugiGauge(player, outcome.gauge)
 	end
-	-- 体力が尽きて倒れたときは、反応を始めず、ダウンの音も鳴らさない
+	-- 体力が尽きて倒れたときは、反応を始めず、ダウンの音も鳴らさず、押し戻さない
 	if outcome.action and humanoid.Health > 0 then
 		ActionService.interrupt(player, outcome.action)
 		if outcome.action == "Down" then
 			SoundPlayer.playAt("Down", root)
+		end
+		local muki = outcome.oshimodoshi
+		if muki and outcome.action == "Flinch" then
+			oshimodosu(player, root, Vector3.new(muki.x, 0, muki.z))
+		end
+	end
+	if outcome.funbari and humanoid.Health > 0 then
+		for _, handler in funbariHandlers do
+			handler(player)
 		end
 	end
 	return outcome
@@ -203,15 +255,49 @@ local function registerDebugCommands()
 			if not outcome then
 				return `{player.Name} は倒れている`
 			end
+			local distance, duration = DamageService.oshimodoshi()
+			local oshimodoshi = if outcome.oshimodoshi
+					and humanoid.Health > 0
+					and distance > 0
+				then string.format("%.2f スタッド %.2f 秒", distance, duration)
+				else "なし"
 			return string.format(
-				"%s: %s（ダメージ %.2f、反応 %s、体力 %.1f → %.1f、行動 %s）",
+				"%s: %s（ダメージ %.2f、反応 %s、押し戻し %s%s、体力 %.1f → %.1f、行動 %s）",
 				player.Name,
 				outcome.result,
 				outcome.amount,
 				outcome.action or "なし",
+				oshimodoshi,
+				if outcome.funbari then "、踏ん張り" else "",
 				before,
 				humanoid.Health,
 				tostring(ActionService.current(player))
+			)
+		end
+	)
+	DebugCommand.register(
+		"SetOshimodoshi",
+		"<距離|default> [秒数]",
+		"地上でのけぞったときに押し戻す距離（スタッド）と秒数を上書きする。0 なら押し戻さない。default で Config.luau の Damage 節に戻す（テストプレイを止めれば消える）",
+		function(value, seconds)
+			if value == "default" then
+				oshimodoshiUwagaki = nil
+			else
+				local distance = DebugCommand.toNumber(value, "距離")
+				local duration = if seconds ~= nil
+					then DebugCommand.toNumber(seconds, "秒数")
+					else Config.Damage.OshimodoshiDuration
+				if distance < 0 or duration <= 0 then
+					error("距離は 0 以上、秒数は 0 より大きい数", 0)
+				end
+				oshimodoshiUwagaki = { distance = distance, duration = duration }
+			end
+			local distance, duration = DamageService.oshimodoshi()
+			return string.format(
+				"押し戻しを %.2f スタッド %.2f 秒にした（%s）",
+				distance,
+				duration,
+				if oshimodoshiUwagaki then "上書き" else "Config"
 			)
 		end
 	)

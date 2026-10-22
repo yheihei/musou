@@ -178,6 +178,136 @@ test("奥義ゲージは受けたダメージ × GainPerDamageTaken だけ溜ま
 	expect(outcome.gauge).toBeNear(40 * Config.Ougi.GainPerDamageTaken)
 end)
 
+-- 押し戻し（#99 の PM判断 2026-10-23）
+
+local function near(a: vector, b: vector): boolean
+	return vector.magnitude(a - b) < 1e-6
+end
+
+test(
+	"地上でのけぞりを始めた当たりは、攻撃元から離れる水平の向きに押し戻す",
+	function()
+		-- 攻撃は正面（-Z）から来るので、後ろ（+Z）へ押し戻す
+		local outcome = Damage.resolve(defender(), attack(10, "Flinch"), 10)
+		expect(outcome.action).toBe("Flinch")
+		local muki = outcome.oshimodoshi :: vector
+		expect(muki ~= nil).toBe(true)
+		expect(near(muki, vector.create(0, 0, 1))).toBe(true)
+
+		-- 斜め上の右から来たら、高さを除いて左下へ（長さ 1）
+		local fromRight =
+			Damage.resolve(defender(), { origin = vector.create(3, 6, -3), power = 10, reaction = "Flinch" }, 10)
+		local diagonal = fromRight.oshimodoshi :: vector
+		expect(diagonal.y).toBe(0)
+		expect(vector.magnitude(diagonal)).toBeNear(1)
+		expect(near(diagonal, vector.normalize(vector.create(-1, 0, 1)))).toBe(true)
+	end
+)
+
+test("攻撃元と重なっているときは、向いている向きの後ろへ押し戻す", function()
+	local outcome = Damage.resolve(
+		defender({ facing = vector.create(1, 0, 0) }),
+		{ origin = vector.create(0, 3, 0), power = 10, reaction = "Flinch" },
+		10
+	)
+	expect(near(outcome.oshimodoshi :: vector, vector.create(-1, 0, 0))).toBe(true)
+	expect(Damage.oshimodoshiMuki(vector.zero, vector.create(0, 1, 0), vector.zero)).toBe(nil)
+end)
+
+test(
+	"のけぞらない間・鬼神化・ガード・無敵・ダウン・空中・反応の無い攻撃では押し戻さない",
+	function()
+		local cases: { { name: string, state: { [string]: any }, reaction: Damage.Reaction } } = {
+			{ name = "のけぞらない間", state = { flinchImmuneUntil = 20 }, reaction = "Flinch" },
+			{ name = "鬼神化", state = { noFlinch = true }, reaction = "Flinch" },
+			{ name = "ガード", state = { action = "Guard" }, reaction = "Flinch" },
+			{ name = "ガードで受けた硬直", state = { action = "GuardHit" }, reaction = "Flinch" },
+			{ name = "奥義", state = { action = "Ougi" }, reaction = "Flinch" },
+			{ name = "緊急回避", state = { action = "KinkyuKaihi", startedAt = 10 }, reaction = "Flinch" },
+			{ name = "無敵", state = { invulnerableUntil = 20 }, reaction = "Flinch" },
+			{ name = "ForceField", state = { forceField = true }, reaction = "Flinch" },
+			{ name = "空中", state = { airborne = true }, reaction = "Flinch" },
+			{ name = "吹き飛び", state = {}, reaction = "Knockback" },
+			{ name = "打ち上げ", state = {}, reaction = "Launch" },
+			{ name = "反応なし", state = {}, reaction = "None" },
+		}
+		for _, case in cases do
+			local outcome = Damage.resolve(defender(case.state), attack(10, case.reaction), 10)
+			if outcome.oshimodoshi ~= nil then
+				error(`{case.name} で押し戻した`)
+			end
+		end
+		-- 空中でものけぞりは今までどおり起こす（押し戻さないだけ）
+		expect(Damage.resolve(defender({ airborne = true }), attack(10, "Flinch"), 10).action).toBe("Flinch")
+	end
+)
+
+test(
+	"攻撃中に当たってのけぞったら押し戻し、のけぞらない間に当たったら攻撃を止めず押し戻さない",
+	function()
+		local first = Damage.resolve(defender({ action = "Attack", startedAt = 9.9 }), attack(10, "Flinch"), 10)
+		expect(first.action).toBe("Flinch")
+		expect(first.oshimodoshi ~= nil).toBe(true)
+		local during = Damage.resolve(
+			defender({ action = "Attack", startedAt = 11, flinchImmuneUntil = first.flinchImmuneUntil }),
+			attack(10, "Flinch"),
+			11.1
+		)
+		expect(during.action).toBe(nil)
+		expect(during.oshimodoshi).toBe(nil)
+	end
+)
+
+test(
+	"囲まれて続けて当たっても、押し戻しはのけぞり1回に1回で、動けない時間を延ばさない",
+	function()
+		-- 0.1 秒ごとに 3 秒間当て続ける
+		local state = defender()
+		local pushedAt: { number } = {}
+		for i = 0, 30 do
+			local now = 10 + i * 0.1
+			local outcome = Damage.resolve(state, attack(1, "Flinch"), now)
+			state = defender({ flinchImmuneUntil = outcome.flinchImmuneUntil })
+			if outcome.oshimodoshi then
+				expect(outcome.action).toBe("Flinch")
+				table.insert(pushedAt, now)
+			end
+		end
+		-- のけぞり（0.35 秒）と、明けてからのけぞらない間（1 秒）を合わせた間隔より詰めて押さない
+		local interval = ActionState.duration(Config.Action.Flinch) + Config.Damage.FlinchImmunity
+		expect(#pushedAt >= 2).toBe(true)
+		expect(#pushedAt <= math.floor(3 / interval) + 1).toBe(true)
+		for i = 2, #pushedAt do
+			expect(pushedAt[i] - pushedAt[i - 1] >= interval - 1e-9).toBe(true)
+		end
+		-- 押し戻している間はのけぞりの中に収まる（動けない時間はのけぞりのまま）
+		expect(Config.Damage.OshimodoshiDistance > 0).toBe(true)
+		expect(Config.Damage.OshimodoshiDuration > 0).toBe(true)
+		expect(Config.Damage.OshimodoshiDuration < ActionState.duration(Config.Action.Flinch)).toBe(true)
+	end
+)
+
+test("鬼神化でのけぞりの攻撃を受けたら踏ん張り、ほかでは踏ん張らない", function()
+	local kishinka = Damage.resolve(defender({ noFlinch = true }), attack(10, "Flinch"), 10)
+	expect(kishinka.funbari).toBe(true)
+	expect(kishinka.action).toBe(nil)
+	expect(kishinka.amount > 0).toBe(true)
+	-- のけぞらない間に重なっていても踏ん張る
+	expect(Damage.resolve(defender({ noFlinch = true, flinchImmuneUntil = 20 }), attack(10, "Flinch"), 10).funbari).toBe(
+		true
+	)
+
+	expect(Damage.resolve(defender(), attack(10, "Flinch"), 10).funbari).toBe(false)
+	expect(Damage.resolve(defender({ flinchImmuneUntil = 20 }), attack(10, "Flinch"), 10).funbari).toBe(false)
+	for _, reaction in { "Knockback", "Launch", "None" } :: { Damage.Reaction } do
+		expect(Damage.resolve(defender({ noFlinch = true }), attack(10, reaction), 10).funbari).toBe(false)
+	end
+	expect(Damage.resolve(defender({ noFlinch = true, action = "Guard" }), attack(10, "Flinch"), 10).funbari).toBe(
+		false
+	)
+	expect(Damage.resolve(defender({ noFlinch = true, action = "Ougi" }), attack(10, "Flinch"), 10).funbari).toBe(false)
+end)
+
 test("引数の状態は書き換えない", function()
 	local state = defender()
 	Damage.resolve(state, attack(10, "Knockback"), 10)

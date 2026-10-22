@@ -956,6 +956,8 @@ local SNAPSHOT = {
 	Damage = {
 		FlinchImmunity = 1,
 		GetUpInvulnerable = 0.8,
+		OshimodoshiDistance = 0.5,
+		OshimodoshiDuration = 0.12,
 	},
 	Hitbox = {
 		Height = 8,
