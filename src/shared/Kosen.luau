@@ -21,7 +21,8 @@
 -- 相手の数だけ押す力を写して増やさない。部隊の損害は、向けられた押す力の和から1回だけ求め、部隊の兵数と端数に反映する。
 -- 相手が1部隊なら step と同じ値になる。
 --
--- 両軍の上忍がいる部隊どうしの交戦では、上忍同士も戦う（joninStep）。
+-- 両軍の上忍がいる部隊どうしの交戦では、上忍同士も戦う（joninStep）。戦わせる上忍の組は joninKumi が決める。
+-- 相手の部隊がいくつもあれば、最初の相手の上忍を先に、組めなければ交戦の相手すべてから選ぶ（1人の上忍は1回に1組）。
 -- 1秒あたりの与ダメージは、JoninPower を技の倍率にした Stats.damage に士気の補正を掛けたもの。
 -- 味方軍の上忍は、率いる部隊の士気が相手より JoninShikiThreshold 以上高いときだけ敵の上忍を削れる。
 -- 敵軍の上忍に士気の条件は無い。
@@ -108,6 +109,14 @@ export type JoninResult = {
 	b: number,
 	-- どちらかの体力が 0 になったときの勝者。両方同時に 0 になったら Draw
 	winner: Winner?,
+}
+
+-- 上忍同士の戦いの組を決めるときの上忍（joninKumi）
+export type JoninKoho = {
+	-- 上忍のキャラクター ID
+	id: string,
+	-- 率いる部隊の交戦の相手の部隊 ID（組を始めた順）
+	aite: { string },
 }
 
 local Kosen = {}
@@ -318,6 +327,48 @@ function Kosen.joninStep(a: JoninSide, b: JoninSide, dt: number, params: Params?
 		winner = "B"
 	end
 	return { a = healthA, b = healthB, winner = winner }
+end
+
+-- 交戦中の部隊を率いる上忍 list（呼ぶ順）のうち、この間隔に戦わせる上忍同士の組を返す（a は list の上忍、b は相手の部隊を
+-- 率いる上忍）。joninOf は部隊 ID から、その部隊を率いて戦える上忍（倒れていない・部隊から離れていない）のキャラクター ID を
+-- 引く（いなければ nil）。1人の上忍が1回に入る組は1つだけ（a の側でも b の側でも）。
+-- まず list の順に、最初の相手（aite[1]）の部隊の上忍と組ませる（前の、最初の相手の上忍とだけ戦う決まりと同じ組）。
+-- そこで組めなかった上忍だけ、もう一度 list の順に、相手の一覧の順で、まだ組んでいない上忍が率いる次の相手と組ませる。
+-- 後の巡で、ほかの上忍の最初の相手の上忍を取らない。引数の表は書き換えない。
+-- #89 の PM判断 2026-10-22 18:41 で1つの部隊が同時にいくつもの部隊と交戦し、#181 の PM判断 2026-10-23 00:38 で部隊を失った
+-- 生存将が前線に残るので、最初の相手に上忍がいない・倒れている・離れている・もう戦っているだけで上忍どうしが戦わないことを
+-- 避け、同じ上忍を1回に2つの組で戦わせる（上忍の攻撃を相手の数だけ写す）ことも避ける
+function Kosen.joninKumi(list: { JoninKoho }, joninOf: (butaiId: string) -> string?): { Pair }
+	local kunda: { [string]: boolean } = {}
+	local result: { Pair } = {}
+	local function kumu(koho: JoninKoho, butaiId: string): boolean
+		local other = joninOf(butaiId)
+		if other == nil or other == koho.id or kunda[other] then
+			return false
+		end
+		kunda[koho.id] = true
+		kunda[other] = true
+		table.insert(result, { a = koho.id, b = other })
+		return true
+	end
+	for _, koho in list do
+		local saisho = koho.aite[1]
+		if saisho ~= nil and not kunda[koho.id] then
+			kumu(koho, saisho)
+		end
+	end
+	for _, koho in list do
+		if kunda[koho.id] then
+			continue
+		end
+		-- 最初の相手は前の巡で組めなかった（組んだ上忍は増えるだけなので、もう一度見ても組めない）
+		for index = 2, #koho.aite do
+			if kumu(koho, koho.aite[index]) then
+				break
+			end
+		end
+	end
+	return result
 end
 
 -- 交戦を始められる敵味方の組の候補

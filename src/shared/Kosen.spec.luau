@@ -531,3 +531,114 @@ test(
 		expect(b.health).toBe(600)
 	end
 )
+
+-- 部隊 ID から、率いて戦える上忍を引く関数（表に無い部隊は上忍がいないか、倒れているか離れている）
+local function leaders(map: { [string]: string }): (butaiId: string) -> string?
+	return function(butaiId: string): string?
+		return map[butaiId]
+	end
+end
+
+local function kumiText(pairs: { Kosen.Pair }): string
+	local list = {}
+	for _, pair in pairs do
+		table.insert(list, `{pair.a}-{pair.b}`)
+	end
+	return table.concat(list, ",")
+end
+
+test("上忍同士の組: 1対1 の交戦では、互いの部隊の上忍が1組だけ戦う", function()
+	local list: { Kosen.JoninKoho } = {
+		{ id = "J1", aite = { "Mikata1" } },
+		{ id = "J3", aite = { "Teki1" } },
+	}
+	local pairs = Kosen.joninKumi(list, leaders({ Teki1 = "J1", Mikata1 = "J3" }))
+	expect(kumiText(pairs)).toBe("J1-J3")
+end)
+
+test(
+	"上忍同士の組: 交戦の相手が無いか、相手の部隊に戦える上忍がいなければ組まない",
+	function()
+		expect(#Kosen.joninKumi({}, leaders({}))).toBe(0)
+		local list: { Kosen.JoninKoho } = {
+			{ id = "J1", aite = {} },
+			-- 相手の守備（上忍なし）とだけ交戦している
+			{ id = "J3", aite = { "Shubi" } },
+		}
+		expect(#Kosen.joninKumi(list, leaders({ Teki1 = "J1", Mikata1 = "J3" }))).toBe(0)
+	end
+)
+
+test(
+	"上忍同士の組: 両方の部隊がほかの部隊と先に組んでいても、交戦の相手すべてから選んで戦う",
+	function()
+		-- Teki1（J1）は守備 Mikata2（上忍なし）、Mikata1（J3）は守備 Teki3（上忍なし）と先に組み、後で Teki1 と Mikata1 も組んだ
+		local list: { Kosen.JoninKoho } = {
+			{ id = "J1", aite = { "Mikata2", "Mikata1" } },
+			{ id = "J3", aite = { "Teki3", "Teki1" } },
+		}
+		local pairs = Kosen.joninKumi(list, leaders({ Teki1 = "J1", Mikata1 = "J3" }))
+		expect(kumiText(pairs)).toBe("J1-J3")
+	end
+)
+
+test(
+	"上忍同士の組: 最初の相手の上忍が倒れているか離れていれば、次の相手の上忍と戦う",
+	function()
+		-- Teki1（J1）の最初の相手 Mikata2 の上忍 J2 と、Mikata1（J3）の最初の相手 Teki3 の上忍 J5 は、倒れているか部隊から
+		-- 離れている（joninOf が引かず、list にも入らない）
+		local list: { Kosen.JoninKoho } = {
+			{ id = "J1", aite = { "Mikata2", "Mikata1" } },
+			{ id = "J3", aite = { "Teki3", "Teki1" } },
+		}
+		local pairs = Kosen.joninKumi(list, leaders({ Teki1 = "J1", Mikata1 = "J3" }))
+		expect(kumiText(pairs)).toBe("J1-J3")
+		-- 相手の上忍が最初の相手として先に選べば、組は同じ2人で、向きだけが替わる
+		local first: { Kosen.JoninKoho } = {
+			{ id = "J1", aite = { "Mikata2", "Mikata1" } },
+			{ id = "J3", aite = { "Teki1" } },
+		}
+		expect(kumiText(Kosen.joninKumi(first, leaders({ Teki1 = "J1", Mikata1 = "J3" })))).toBe("J3-J1")
+	end
+)
+
+test(
+	"上忍同士の組: 最初の相手の上忍がこの間隔にもう戦っていれば、次の相手の上忍と戦う",
+	function()
+		-- Teki1（J1）は Mikata2（J2）と Mikata1（J3）、Mikata1 は Teki1 と Teki2（J4）、Teki2 は守備 Mikata4（上忍なし）と Mikata1
+		local list: { Kosen.JoninKoho } = {
+			{ id = "J1", aite = { "Mikata2", "Mikata1" } },
+			{ id = "J2", aite = { "Teki1" } },
+			{ id = "J3", aite = { "Teki1", "Teki2" } },
+			{ id = "J4", aite = { "Mikata4", "Mikata1" } },
+		}
+		local pairs = Kosen.joninKumi(list, leaders({ Teki1 = "J1", Mikata2 = "J2", Mikata1 = "J3", Teki2 = "J4" }))
+		-- J1 は最初の相手の J2 と。J3 の最初の相手の J1 はもう戦ったので、J3 は次の相手の J4 と
+		expect(kumiText(pairs)).toBe("J1-J2,J3-J4")
+	end
+)
+
+test("上忍同士の組: 1人の上忍が1回に入る組は1つだけ", function()
+	-- Mikata1（J3）と Mikata2（J2）が同じ Teki1（J1）と交戦している
+	local list: { Kosen.JoninKoho } = {
+		{ id = "J3", aite = { "Teki1" } },
+		{ id = "J2", aite = { "Teki1" } },
+		{ id = "J1", aite = { "Mikata1", "Mikata2" } },
+	}
+	local pairs = Kosen.joninKumi(list, leaders({ Teki1 = "J1", Mikata2 = "J2", Mikata1 = "J3" }))
+	expect(kumiText(pairs)).toBe("J3-J1")
+end)
+
+test("上忍同士の組: 後の巡で、ほかの上忍の最初の相手の上忍を取らない", function()
+	-- J1 の最初の相手 X には上忍がいない。2番目の相手 Teki2 の上忍 J4 は、J3 の最初の相手の上忍
+	local list: { Kosen.JoninKoho } = {
+		{ id = "J1", aite = { "X", "Teki2" } },
+		{ id = "J3", aite = { "Teki2" } },
+		{ id = "J4", aite = { "Mikata1", "Mikata3" } },
+	}
+	local pairs = Kosen.joninKumi(list, leaders({ Mikata3 = "J1", Mikata1 = "J3", Teki2 = "J4" }))
+	expect(kumiText(pairs)).toBe("J3-J4")
+	-- 引数の表は書き換えない
+	expect(#list[1].aite).toBe(2)
+	expect(list[1].aite[1]).toBe("X")
+end)
