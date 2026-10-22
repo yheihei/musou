@@ -455,6 +455,112 @@ function Sumiobi.hikeiJotaiOf(t: number, hold: number): HikeiJotai
 	return jotai
 end
 
+-- 節目の墨の払いの形（見本の HTML の千人撃破の SVG。幅 1100・高さ 130 の中の道筋）。上の縁は左端 (0, 74) から 2本の3次ベジェで
+-- 右端 (1100, 48) へ、右の先は (1090, 66) へ折り返し、下の縁は3本の3次ベジェで左端へ戻る。左が丸く太く、右へ細く尖る
+local OBI_UE: { { number } } = {
+	{ 0, 74, 120, 44, 300, 34, 520, 38 },
+	{ 520, 38, 760, 42, 960, 30, 1100, 48 },
+}
+local OBI_SHITA: { { number } } = {
+	{ 1090, 66, 960, 74, 820, 82, 640, 88 },
+	{ 640, 88, 420, 96, 200, 102, 30, 104 },
+	{ 30, 104, 14, 102, 4, 90, 0, 74 },
+}
+-- 金の細線（見本の M12 68 C300 36, 700 40, 1088 50）
+local KIN_SEN: { number } = { 12, 68, 300, 36, 700, 40, 1088, 50 }
+-- 墨の払いを縦に切る幅。両端の丸みと尖りは細かく、真ん中は粗く切る（見本の SVG のピクセル）
+local KIRI_HASHI = 6
+local KIRI_HASHI_HABA = 60
+local KIRI_NAKA = 20
+
+-- 見本の SVG の幅（墨の払いの形の横の長さ）
+Sumiobi.OBI_SVG_HABA = 1100
+
+-- 3次ベジェ（c は始点・2つの制御点・終点の x, y を並べたもの）の t の点
+local function bezier(c: { number }, t: number): (number, number)
+	local u = 1 - t
+	local a, b, d, e = u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t
+	return a * c[1] + b * c[3] + d * c[5] + e * c[7], a * c[2] + b * c[4] + d * c[6] + e * c[8]
+end
+
+-- 曲線の並び curves をたどった点（x の順）
+local function tenOf(curves: { { number } }, extra: { { number } }?): { { number } }
+	local list: { { number } } = {}
+	for _, c in curves do
+		for step = 0, 40 do
+			local x, y = bezier(c, step / 40)
+			table.insert(list, { x, y })
+		end
+	end
+	for _, point in extra or {} do
+		table.insert(list, point)
+	end
+	table.sort(list, function(a, b)
+		return a[1] < b[1]
+	end)
+	return list
+end
+
+-- 点の並び（x の順）の、横の位置 x の高さ（線でつなぐ）
+local function takasaAt(list: { { number } }, x: number): number
+	if x <= list[1][1] then
+		return list[1][2]
+	end
+	for index = 2, #list do
+		local a, b = list[index - 1], list[index]
+		if x <= b[1] then
+			if b[1] - a[1] < 1e-9 then
+				return b[2]
+			end
+			return a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1])
+		end
+	end
+	return list[#list][2]
+end
+
+export type Kiri = {
+	-- 縦に切った1枚の左端と幅、上端と下端（見本の SVG のピクセル）
+	x: number,
+	width: number,
+	top: number,
+	bottom: number,
+}
+
+-- 節目の墨の払いの形を、縦に切った長方形の並びにしたもの（左から順。隣とすき間なく並ぶ）。1枚の上端と下端は、その幅の中の
+-- 縁の一番外側（形を少し大きめに覆う）
+function Sumiobi.fushimeKatachiOf(): { Kiri }
+	local ue = tenOf(OBI_UE)
+	local shita = tenOf(OBI_SHITA, { { 1100, 48 } })
+	local xs: { number } = {}
+	local x = 0
+	while x < Sumiobi.OBI_SVG_HABA - 1e-9 do
+		table.insert(xs, x)
+		local hashi = x < KIRI_HASHI_HABA or x >= Sumiobi.OBI_SVG_HABA - KIRI_HASHI_HABA
+		x = math.min(x + (if hashi then KIRI_HASHI else KIRI_NAKA), Sumiobi.OBI_SVG_HABA)
+	end
+	table.insert(xs, Sumiobi.OBI_SVG_HABA)
+	local list: { Kiri } = {}
+	for index = 1, #xs - 1 do
+		local a, b = xs[index], xs[index + 1]
+		local top = math.min(takasaAt(ue, a), takasaAt(ue, b), takasaAt(ue, (a + b) / 2))
+		local bottom = math.max(takasaAt(shita, a), takasaAt(shita, b), takasaAt(shita, (a + b) / 2))
+		table.insert(list, { x = a, width = b - a, top = top, bottom = math.max(bottom, top) })
+	end
+	return list
+end
+
+-- 節目の金の細線を count 本の直線に分けた、それぞれの端（x1, y1, x2, y2。見本の SVG のピクセル）
+function Sumiobi.fushimeKinSenOf(count: number): { { number } }
+	local list: { { number } } = {}
+	local px, py = bezier(KIN_SEN, 0)
+	for step = 1, count do
+		local x, y = bezier(KIN_SEN, step / count)
+		table.insert(list, { px, py, x, y })
+		px, py = x, y
+	end
+	return list
+end
+
 -- 打ち切ってから dt 秒の、濃さに掛ける割合（Uchikiri 秒で 0）
 function Sumiobi.uchikiriOf(dt: number): number
 	return 1 - clamp01(dt / Config.Sumiobi.Uchikiri)

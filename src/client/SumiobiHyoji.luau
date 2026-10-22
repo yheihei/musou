@@ -10,7 +10,7 @@
 --   帯の上へはみ出す）が左から寄り、朱の縦長の「秘計」の印・秘計の名前・系統の札（堅牢など）が左から現れ、その下に説明が
 --   現れる。出しておく秒数の後に右へ動かしながら薄く消す
 -- - 画像の素材は足さず、Frame・UICorner・UIGradient・UIStroke と傾けた線（HudIsho と同じ作り方）と、顔グラフィックの画像で描く。
---   墨の払いの形は見本の SVG の道筋を、丸い端の太さの違う帯5本と線と墨の粒で近づけた。筆の書体は無いので、大きい文字は
+--   墨の払いの形は見本の SVG の道筋を縦に切った長方形の並びと、線と墨の粒で近づけた。筆の書体は無いので、大きい文字は
 --   ほかの HUD と同じ太字（Ui.Font.Heavy）に白から薄い金の色と暗い縁取りと影を付ける
 -- - 大演出は同時に1件で、危機を先にする（DaiEnshutsu）。呼ぶ側が DaiEnshutsuKanri で出せるかを決め、ここは出すだけ。上の大演出か
 --   危機で打ち切られたら（DaiEnshutsuKanri.onUchikiri）、その時の見え方から短く薄くして消す
@@ -22,6 +22,7 @@
 --   倍率（SaigoScale）と、消えたときに書く、出していた秒数（SaigoMietaByo）・打ち切ったか（SaigoUchikiri）、打ち切った回数
 --   （UchikiriKaisu）、今出しているか（Mieru）を書く
 
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -52,21 +53,17 @@ local IN_MOJI = Color3.fromRGB(255, 246, 236)
 local FUDA_MOJI = Color3.fromRGB(159, 232, 218)
 local SETSUMEI_MOJI = Color3.fromRGB(243, 238, 228)
 
--- 節目の墨の払いの形。見本の SVG（1100×130）の道筋を、中心線の両端（x1, y1, x2, y2）と太さで近づけた丸い端の帯（見本の 1100 の
--- 長さに対する位置。帯の長さが変わったら横だけ伸ばす）。左の丸い端から真ん中が太く、右へ細くなって尖る。見本の墨の地の
--- 不透明度は 0.9 だが、帯の重なりが濃く見えないよう不透明にする
-local OBI_SVG_WIDTH = 1100
-local OBI_KATACHI = {
-	{ 26, 86, 150, 76, 40 }, -- 左の丸い端
-	{ 130, 73, 560, 66, 56 }, -- 太い胴
-	{ 520, 64, 800, 59, 46 }, -- 右へ細くなる中ほど
-	{ 770, 57, 980, 54, 36 },
-	{ 950, 55, 1092, 57, 16 }, -- 右の細い先
-}
+-- 節目の墨の払いの形は、見本の SVG（1100×130）の道筋を縦に切った長方形の並び（Sumiobi.fushimeKatachiOf）。帯の長さが変わったら
+-- 横だけ伸ばす。隣と重ねて置いて継ぎ目を見せないよう、横に KIRI_KASANE 広げ、地は不透明にする（見本の不透明度は 0.9）。
+-- 薄くするのは入れ物の CanvasGroup ごと
+local KATACHI = Sumiobi.fushimeKatachiOf()
+local KIRI_KASANE = 1
 local OBI_TRANSPARENCY = 0
--- 金の細線（見本の 12,68 から 1088,50 へ上へふくらむ線を2本に分けた）と太さ
-local KIN_SEN = { { 12, 68, 512, 43 }, { 512, 43, 1088, 50 } }
+-- 金の細線（見本の 12,68 から 1088,50 へ上へふくらむ曲線を 8本の直線に分けた）と太さ。傾けた細い線は画面で 2px を
+-- 下回ると途切れて見えるので、縮めた画面では太くする
+local KIN_SEN = Sumiobi.fushimeKinSenOf(8)
 local KIN_SEN_THICKNESS = 2.5
+local SEN_MIN = 2
 -- 墨の払いの上下の薄い墨の線（上は細く、下は太い）。端の位置、太さ、透明度
 local USU_SEN = { { 120, 28, 1010, 32, 2, 0.6 }, { 60, 110, 1040, 86, 4, 0.45 } }
 -- 墨の粒（中心と半径と透明度）
@@ -90,12 +87,13 @@ local SHIBUKI_ZURE = 3
 -- 大見出しと秘計の名前の影（見本の drop-shadow の下 3px）と縁取りの太さ
 local KAGE_Y = 3
 local RINKAKU = 2
--- 秘計の帯の傾き（見本の左端 12%・右端 0% の台形を、左の端を下げて右へ上がる帯に近づけた。度）と、地の不透明度 0.88
-local HIKEI_KATAMUKI = -0.8
+-- 秘計の帯の地の不透明度 0.88。見本の帯は左端 12%・右端 0% の台形（約 0.8 度）だが、傾けた細い線が画面で途切れて見えるので、
+-- 傾けない長方形にする
 local HIKEI_TRANSPARENCY = 0.12
--- 秘計の帯の上の青緑の線と下の金の線の、帯の上端からの位置と太さと透明度
-local AO_SEN_Y, AO_SEN_THICKNESS = 14, 2
-local KIN_SEN_Y, KIN_SEN_THICKNESS2, KIN_SEN_TRANSPARENCY = 122, 1.5, 0.15
+-- 秘計の帯の上の青緑の線（帯の上の縁）と下の金の線（下の縁から 6 上）の、帯の上端からの位置と太さと透明度。画面で 1px を
+-- 下回らない太さにする
+local AO_SEN_Y, AO_SEN_THICKNESS = 0, 2
+local KIN_SEN_Y, KIN_SEN_THICKNESS2, KIN_SEN_TRANSPARENCY = 121, 1.5, 0.15
 -- 顔の後ろの青緑の淡い光（顔の中の位置と大きさ）と、一番濃いところの透明度
 local KAO_HIKARI = { 20, 80, 160, 120 }
 local KAO_HIKARI_TRANSPARENCY = 0.6
@@ -108,7 +106,7 @@ type FushimeGui = {
 	root: Frame,
 	scale: UIScale,
 	obiClip: Frame,
-	katachi: Frame,
+	katachi: CanvasGroup,
 	mojiClip: Frame,
 	mojiWaku: Frame,
 	mojiScale: UIScale,
@@ -231,34 +229,32 @@ end
 
 local function buildFushime(): FushimeGui
 	local fades: { Fade } = {}
-	local katachi = Ui.create("Frame", {
+	-- 墨の払いの切れ端と線は1枚の絵（CanvasGroup）にまとめて薄くする（切れ端の重なりを薄くしたときに縦の筋に見せない）
+	local katachi = Ui.create("CanvasGroup", {
 		Name = "Katachi",
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(F.Haba, F.ObiTakasa),
 		Active = false,
-	}) :: Frame
-	for index in OBI_KATACHI do
-		local part = sen(`Obi{index}`, SUMI, OBI_TRANSPARENCY, true)
+	}) :: CanvasGroup
+	remember(fades, katachi, "GroupTransparency")
+	for index in KATACHI do
+		local part = sen(`Obi{index}`, SUMI, OBI_TRANSPARENCY, false)
 		part.Parent = katachi
-		remember(fades, part, "BackgroundTransparency")
 	end
 	for index in KIN_SEN do
 		local part = sen(`KinSen{index}`, KIN, 0, false)
 		part.ZIndex = 2
 		part.Parent = katachi
-		remember(fades, part, "BackgroundTransparency")
 	end
 	for index, spec in USU_SEN do
 		local part = sen(`UsuSen{index}`, SUMI, spec[6], true)
 		part.Parent = katachi
-		remember(fades, part, "BackgroundTransparency")
 	end
 	for index, spec in TSUBU do
 		local part = sen(`Tsubu{index}`, SUMI, spec[4], true)
 		part.AnchorPoint = Vector2.new(0.5, 0.5)
 		part.Size = UDim2.fromOffset(spec[3] * 2, spec[3] * 2)
 		part.Parent = katachi
-		remember(fades, part, "BackgroundTransparency")
 	end
 	local obiClip = Ui.create("Frame", {
 		Name = "Obi",
@@ -359,16 +355,12 @@ local function buildHikei(): HikeiGui
 		BackgroundColor3 = SUMI,
 		BackgroundTransparency = HIKEI_TRANSPARENCY,
 		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Rotation = HIKEI_KATAMUKI,
 		Active = false,
 	}, { migiUsure() }) :: Frame
 	local aoSen = Ui.create("Frame", {
 		Name = "AoSen",
 		BackgroundColor3 = AOMIDORI,
 		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Rotation = HIKEI_KATAMUKI,
 		ZIndex = 2,
 		Active = false,
 	}, { migiUsure() }) :: Frame
@@ -377,8 +369,6 @@ local function buildHikei(): HikeiGui
 		BackgroundColor3 = KIN,
 		BackgroundTransparency = KIN_SEN_TRANSPARENCY,
 		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Rotation = HIKEI_KATAMUKI,
 		ZIndex = 2,
 		Active = false,
 	}, { migiUsure() }) :: Frame
@@ -540,22 +530,20 @@ end
 
 -- 帯を置いた位置を見本のピクセルの箱に合わせて並べる（帯の長さ nagasa で横を伸ばす）
 local function layoutFushime(g: FushimeGui, okiba: Sumiobi.Okiba)
-	local stretch = okiba.nagasa / OBI_SVG_WIDTH
+	local stretch = okiba.nagasa / Sumiobi.OBI_SVG_HABA
 	g.root.Size = UDim2.fromOffset(okiba.nagasa, F.Takasa)
 	g.katachi.Size = UDim2.fromOffset(okiba.nagasa, F.ObiTakasa)
-	for index, spec in OBI_KATACHI do
-		placeSen(g.katachi:FindFirstChild(`Obi{index}`) :: Frame, spec[1], spec[2], spec[3], spec[4], spec[5], stretch)
+	for index, kiri in KATACHI do
+		local part = g.katachi:FindFirstChild(`Obi{index}`) :: Frame
+		part.Position = UDim2.fromOffset(kiri.x * stretch - KIRI_KASANE / 2, kiri.top)
+		part.Size = UDim2.fromOffset(kiri.width * stretch + KIRI_KASANE, kiri.bottom - kiri.top)
 	end
+	local thickness = math.max(KIN_SEN_THICKNESS, SEN_MIN / okiba.scale)
 	for index, spec in KIN_SEN do
-		placeSen(
-			g.katachi:FindFirstChild(`KinSen{index}`) :: Frame,
-			spec[1],
-			spec[2],
-			spec[3],
-			spec[4],
-			KIN_SEN_THICKNESS,
-			stretch
-		)
+		-- つなぎ目にすき間が出ないよう、線の長さに太さの分を足す
+		local line = g.katachi:FindFirstChild(`KinSen{index}`) :: Frame
+		placeSen(line, spec[1], spec[2], spec[3], spec[4], thickness, stretch)
+		line.Size += UDim2.fromOffset(thickness, 0)
 	end
 	for index, spec in USU_SEN do
 		placeSen(
@@ -580,15 +568,14 @@ end
 -- 秘計の帯を並べる。名前の段の幅を返す
 local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.HikeiMoji): number
 	local nagasa = okiba.nagasa
-	local sin = math.sin(math.rad(-HIKEI_KATAMUKI))
+	local hitoPx = 1 / okiba.scale
 	g.root.Size = UDim2.fromOffset(nagasa, H.Takasa)
 	g.obi.Size = UDim2.fromOffset(nagasa, H.ObiTakasa)
-	g.obi.Position = UDim2.fromOffset(nagasa / 2, H.ObiTakasa / 2)
-	-- 見本の線は左の端を軸に傾けるので、真ん中を軸に傾ける Roblox では真ん中を上へずらす
-	g.aoSen.Size = UDim2.fromOffset(nagasa, AO_SEN_THICKNESS)
-	g.aoSen.Position = UDim2.fromOffset(nagasa / 2, AO_SEN_Y - nagasa / 2 * sin)
-	g.kinSen.Size = UDim2.fromOffset(nagasa, KIN_SEN_THICKNESS2)
-	g.kinSen.Position = UDim2.fromOffset(nagasa / 2, KIN_SEN_Y - nagasa / 2 * sin)
+	g.obi.Position = UDim2.fromOffset(0, 0)
+	g.aoSen.Size = UDim2.fromOffset(nagasa, math.max(AO_SEN_THICKNESS, hitoPx))
+	g.aoSen.Position = UDim2.fromOffset(0, AO_SEN_Y)
+	g.kinSen.Size = UDim2.fromOffset(nagasa, math.max(KIN_SEN_THICKNESS2, hitoPx))
+	g.kinSen.Position = UDim2.fromOffset(0, KIN_SEN_Y)
 	g.mei.Text = moji.mei
 	g.meiKage.Text = moji.mei
 	local meiWidth = measure(moji.mei, H.MeiSize, Ui.Font.Heavy)
@@ -851,6 +838,21 @@ function SumiobiHyoji.start()
 	created:SetAttribute("UchikiriKaisu", 0)
 	created:SetAttribute("Mieru", false)
 	screen = created
+	-- 操作キャラクターの顔の画像を先に読み込んでおく（初めて出す帯で顔が読み込み待ちで欠けないように）
+	local function preloadKao()
+		local image = Sumiobi.kaoOf(player:GetAttribute("CharacterId"))
+		if not image or plays.Hikei then
+			return
+		end
+		hikei.kaoImage.Image = image
+		task.spawn(function()
+			pcall(function()
+				ContentProvider:PreloadAsync({ hikei.kaoImage })
+			end)
+		end)
+	end
+	player:GetAttributeChangedSignal("CharacterId"):Connect(preloadKao)
+	preloadKao()
 	DaiEnshutsuKanri.onUchikiri("Fushime", function()
 		SumiobiHyoji.uchikiri("Fushime")
 	end)

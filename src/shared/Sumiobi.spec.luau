@@ -412,3 +412,38 @@ test(
 		expect(Sumiobi.mojiSizeOf("Hikei") * okiba.scale >= 30).toBe(true)
 	end
 )
+
+test(
+	"節目の墨の払いの形は、見本の SVG の道筋を縦に切った並びで、すき間なく左の丸い端から右の尖った先まで覆う",
+	function()
+		local katachi = Sumiobi.fushimeKatachiOf()
+		expect(katachi[1].x).toBe(0)
+		local last = katachi[#katachi]
+		expect(last.x + last.width).toBeNear(Sumiobi.OBI_SVG_HABA)
+		local thickest, thickestX = 0, 0
+		for index, kiri in katachi do
+			if index > 1 then
+				local prev = katachi[index - 1]
+				expect(kiri.x).toBeNear(prev.x + prev.width)
+			end
+			expect(kiri.bottom > kiri.top).toBe(true)
+			-- 見本の SVG の高さ 130 の中
+			expect(kiri.top >= 0 and kiri.bottom <= 130).toBe(true)
+			if kiri.bottom - kiri.top > thickest then
+				thickest, thickestX = kiri.bottom - kiri.top, kiri.x
+			end
+		end
+		-- 一番太いのは左寄りの胴（見本の道筋で約 60）、両端は細い
+		expect(thickest > 55 and thickest < 62).toBe(true)
+		expect(thickestX > 200 and thickestX < 500).toBe(true)
+		expect(katachi[1].bottom - katachi[1].top < 20).toBe(true)
+		expect(last.bottom - last.top < 15).toBe(true)
+		-- 金の細線は見本の両端（12,68 と 1088,50）をつなぐ
+		local kin = Sumiobi.fushimeKinSenOf(8)
+		expect(#kin).toBe(8)
+		expect(kin[1][1]).toBeNear(12)
+		expect(kin[1][2]).toBeNear(68)
+		expect(kin[8][3]).toBeNear(1088)
+		expect(kin[8][4]).toBeNear(50)
+	end
+)
