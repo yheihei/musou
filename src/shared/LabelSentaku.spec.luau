@@ -660,6 +660,45 @@ test(
 	end
 )
 
+test("固定札の2行目の部分は、つなげると名札の2行目と同じ文になる", function()
+	for _, info: LabelSentaku.KyotenInfo in
+		{
+			{
+				id = "Fumoto",
+				name = "峠のふもと",
+				gun = "Tekigun",
+				taikyu = 29.2,
+				maxTaikyu = 30,
+				koritsu = false,
+			},
+			{ id = "Chikurin", name = "竹林", gun = "Mikatagun", taikyu = 12, maxTaikyu = 30, koritsu = true },
+			{
+				id = "FumaHonjin",
+				name = "風魔の本陣",
+				gun = "Tekigun",
+				taikyu = 0.4,
+				maxTaikyu = 120,
+				koritsu = false,
+			},
+		}
+	do
+		local parts = LabelSentaku.kyotenDetailParts(info)
+		local joined = `{parts.gun} {parts.taikyuMidashi} {parts.taikyu}/{parts.maxTaikyu}`
+		if parts.koritsu then
+			joined ..= ` {parts.koritsuMoji}`
+		end
+		local _, detail = LabelSentaku.kyotenText(info, false)
+		expect(joined).toBe(detail)
+	end
+	expect(LabelSentaku.kyotenDetailParts({
+		id = "Fumoto",
+		gun = "Tekigun",
+		taikyu = 29.2,
+		maxTaikyu = 30,
+		koritsu = false,
+	}).taikyu).toBe("30")
+end)
+
 test("固定札の耐久のゲージは2行目の数と同じ値で割合を数え、0〜1 に収める", function()
 	expect(LabelSentaku.taikyuWariaiOf(30, 30)).toBe(1)
 	-- 2行目は 29.2 を 30 と出すので、ゲージも満ちる

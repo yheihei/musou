@@ -147,6 +147,8 @@ type Kotei = {
 type KyotenText = {
 	title: string,
 	detail: string,
+	-- 固定札の2行目（RichText。koteiDetailOf）
+	koteiDetail: string,
 	color: Color3,
 	ratio: number,
 }
@@ -187,6 +189,23 @@ local function textRow(
 		Parent = row,
 	})
 	return row, constraint
+end
+
+-- 固定札の2行目（RichText）。#182 の PM判断 2026-10-22 朝で見比べた A「墨斬り」の固定札にそろえ、軍の名前を軍の文字の色、
+-- 「耐久」と上限を金属の色（項目の名前と上限は弱く）、今の耐久を白（値は強く）、孤立を薄い赤で書く。文と文字の大きさは名札の
+-- 2行目と同じ（色だけ変える）
+local function moji(color: Color3, text: string): string
+	return `<font color="#{color:ToHex()}">{text}</font>`
+end
+
+local function koteiDetailOf(parts: LabelSentaku.KyotenDetailParts, gun: Gun.Gun): string
+	local gunColor = if gun == "Mikatagun" then HudIsho.Color.MikataMoji else HudIsho.Color.TekiMoji
+	local text = `{moji(gunColor, parts.gun)} {moji(HudIsho.Color.Kinzoku, parts.taikyuMidashi)} `
+		.. `{moji(Ui.Color.Text, parts.taikyu)}{moji(HudIsho.Color.Kinzoku, "/" .. parts.maxTaikyu)}`
+	if parts.koritsu then
+		text ..= ` {moji(HudIsho.Color.KoritsuMoji, parts.koritsuMoji)}`
+	end
+	return text
 end
 
 -- 枠の左端の、軍の色の帯。色は文を書くとき（setContent・showKotei）に塗る
@@ -244,6 +263,8 @@ local function newKotei(): Kotei
 		Ui.TextSize.Small,
 		DETAIL_COLOR
 	)
+	-- 2行目は強弱を付けて書き分ける（koteiDetailOf）
+	detail.RichText = true
 	local stripe = newStripe(KOTEI_STRIPE_WIDTH)
 	local scaler: UIScale = Ui.create("UIScale", { Name = "TouchScale" })
 	-- 耐久のゲージ。塗りの色と長さは拠点の文を書くとき（showKotei）に決める
@@ -346,8 +367,8 @@ local function showKotei(text: KyotenText?)
 		if kotei.title.Text ~= text.title then
 			kotei.title.Text = text.title
 		end
-		if kotei.detail.Text ~= text.detail then
-			kotei.detail.Text = text.detail
+		if kotei.detail.Text ~= text.koteiDetail then
+			kotei.detail.Text = text.koteiDetail
 		end
 		if kotei.stripe.BackgroundColor3 ~= text.color then
 			kotei.stripe.BackgroundColor3 = text.color
@@ -585,14 +606,15 @@ local function update()
 				continue
 			end
 			local name = config:GetAttribute("DisplayName")
-			local title, detail = LabelSentaku.kyotenText({
+			local info: LabelSentaku.KyotenInfo = {
 				id = config.Name,
 				name = if type(name) == "string" then name else nil,
 				gun = gun :: Gun.Gun,
 				taikyu = taikyu,
 				maxTaikyu = maxTaikyu,
 				koritsu = config:GetAttribute("Koritsu") == true,
-			}, showId)
+			}
+			local title, detail = LabelSentaku.kyotenText(info, showId)
 			local color = Colors.Gun[gun :: Gun.Gun]
 			setContent(entry.label, title, detail, WIDE_WIDTH, TWO_LINE_HEIGHT, color)
 			local size = config:GetAttribute("Size")
@@ -623,6 +645,7 @@ local function update()
 			kyotenTexts[config.Name] = {
 				title = title,
 				detail = detail,
+				koteiDetail = koteiDetailOf(LabelSentaku.kyotenDetailParts(info), gun :: Gun.Gun),
 				color = color,
 				ratio = LabelSentaku.taikyuWariaiOf(taikyu, maxTaikyu),
 			}

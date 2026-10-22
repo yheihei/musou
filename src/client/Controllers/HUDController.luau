@@ -167,6 +167,14 @@ local function label(props: { [string]: any }): TextLabel
 	return Ui.create("TextLabel", base)
 end
 
+-- 体力の数（RichText）。#182 の PM判断 2026-10-22 朝で見比べた A「墨斬り」にそろえ、今の体力を大きく白で、上限を項目の名前と
+-- 同じ大きさ（HEADING_SIZE）の金属の色で弱く書く
+local function healthTextOf(health: number, maxHealth: number): string
+	return `{math.ceil(health)}<font size="{HEADING_SIZE}" color="#{HudIsho.Color.Kinzoku:ToHex()}"> / {math.ceil(
+		maxHealth
+	)}</font>`
+end
+
 -- 横長のゲージ。縦の中心を centerY にして置き、中身（Fill）の幅を割合で変える
 local function bar(name: string, centerY: number, height: number, color: Color3): (Frame, Frame)
 	local fill = Ui.create("Frame", {
@@ -365,6 +373,7 @@ local function buildGui(): Gui
 		Font = Ui.Font.Heavy,
 		TextSize = HEALTH_TEXT_SIZE,
 		TextXAlignment = Enum.TextXAlignment.Right,
+		RichText = true,
 		Text = "0",
 	})
 
@@ -731,7 +740,7 @@ function HUDController.start()
 			local ratio = if humanoid.MaxHealth > 0 then math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) else 0
 			TweenService:Create(gui.healthFill, TWEEN, { Size = UDim2.fromScale(ratio, 1) }):Play()
 			gui.healthFill.BackgroundColor3 = if ratio <= LOW_HEALTH then Ui.Color.HealthLow else Ui.Color.Health
-			gui.healthText.Text = `{math.ceil(humanoid.Health)} / {math.ceil(humanoid.MaxHealth)}`
+			gui.healthText.Text = healthTextOf(humanoid.Health, humanoid.MaxHealth)
 		end
 		table.insert(healthConnections, humanoid.HealthChanged:Connect(refresh))
 		table.insert(healthConnections, humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(refresh))

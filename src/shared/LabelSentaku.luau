@@ -521,11 +521,34 @@ function LabelSentaku.kyotenText(info: KyotenInfo, showId: boolean): (string, st
 	if name and name ~= "" then
 		title = if showId then `{name} {info.id}` else name
 	end
-	local detail = `{GUN_NAMES[info.gun]} 耐久 {Kyoten.displayTaikyu(info.taikyu)}/{info.maxTaikyu}`
-	if info.koritsu then
-		detail ..= " 孤立"
+	local parts = LabelSentaku.kyotenDetailParts(info)
+	local detail = `{parts.gun} {parts.taikyuMidashi} {parts.taikyu}/{parts.maxTaikyu}`
+	if parts.koritsu then
+		detail ..= ` {parts.koritsuMoji}`
 	end
 	return title, detail
+end
+
+-- 拠点の名札の2行目を、強弱を付けて書き分けるための部分（固定札の RichText。#182 の PM判断 2026-10-22 朝で見比べた
+-- A「墨斬り」の固定札にそろえ、軍の名前と「耐久」と上限と今の耐久を別の色にする）。つなげると kyotenText の2行目と同じ文
+export type KyotenDetailParts = {
+	gun: string,
+	taikyuMidashi: string,
+	taikyu: string,
+	maxTaikyu: string,
+	koritsu: boolean,
+	koritsuMoji: string,
+}
+
+function LabelSentaku.kyotenDetailParts(info: KyotenInfo): KyotenDetailParts
+	return {
+		gun = GUN_NAMES[info.gun],
+		taikyuMidashi = "耐久",
+		taikyu = tostring(Kyoten.displayTaikyu(info.taikyu)),
+		maxTaikyu = tostring(info.maxTaikyu),
+		koritsu = info.koritsu,
+		koritsuMoji = "孤立",
+	}
 end
 
 -- 中にいる拠点の固定札の耐久のゲージの長さの割合（0〜1。#182 の PM判断 10/21 20:52 の「固定札は陣営の左帯＋名前＋耐久ゲージ/

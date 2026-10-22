@@ -26,6 +26,11 @@ HudIsho.Color = {
 	Rinkaku = Color3.fromRGB(18, 12, 6),
 	-- 朱。連続撃破の 10 体からの短い斬線だけに使う（#182 の PM判断 10/21 20:52。体力の危険の赤より橙へ寄せ、面では使わない）
 	Shu = Color3.fromRGB(240, 96, 32),
+	-- 軍の名前の文字。暗い地の上で読める、軍の色を薄めた色（固定札の2行目。A「墨斬り」の見本の味方・敵の文字の色）
+	MikataMoji = Color3.fromRGB(207, 224, 248),
+	TekiMoji = Color3.fromRGB(255, 179, 166),
+	-- 孤立の文字（固定札の2行目。見本の「孤立」の札の文字の色）
+	KoritsuMoji = Color3.fromRGB(255, 156, 140),
 }
 
 -- 帯の薄れる向き。Left は左へ、Right は右へ薄れる。None は薄れない
