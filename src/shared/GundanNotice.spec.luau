@@ -252,7 +252,8 @@ test(
 		end
 		expect(count > 100).toBe(true)
 		expect(hairanai).toEqual({})
-		-- 名前の無い拠点の ID を出していたときの文（試験用ステージ）は、一番狭い行に入らなかった
+		-- 名前の無い拠点の ID を出していたときの文（試験用ステージ）は、見積もりでは一番狭い行に入らない（見積もりは実際より広い。
+		-- 2026-10-22 の Studio で一番狭い知らせをまねると、画面の欄 179 に TextBounds 148 で入った。直したのは ID が出ることのほう）
 		expect(BattleStatus.textWidth("MikataHonjinから ・ 予備兵 90", CHIISAI) > rowWidth).toBe(true)
 		expect(GundanNotice.detailOf(notice("Saishutsugeki", "味方将3", 50, "味方本陣"))).toBe(
 			"味方本陣から ・ 予備兵 50"
