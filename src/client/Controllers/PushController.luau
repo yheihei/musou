@@ -65,10 +65,13 @@ local function face(root: BasePart, yaw: number)
 	root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, math.rad(yaw), 0)
 end
 
--- 符号つきで小数 digits 桁の文字列
+-- 符号つきで小数 digits 桁の文字列。丸めて 0 になる値は符号を付けない（-0 と出さない）
 local function signed(value: number, digits: number): string
 	local text = string.format(`%.{digits}f`, value)
-	return if value > 0 and tonumber(text) ~= 0 then `+{text}` else text
+	if tonumber(text) == 0 then
+		return string.format(`%.{digits}f`, 0)
+	end
+	return if value > 0 then `+{text}` else text
 end
 
 local function addLog(line: string)
