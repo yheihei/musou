@@ -12,7 +12,10 @@
 -- - 加算：1体は数字を小さく広げ、琥珀の光と短い斬線。2体以上は「+N」が短く動いて数字へ吸い込まれ、数字を大きく広げる。
 --   連続撃破の段階が上がるほど斬線を増やし（2段階から数字の残像）、札に「連続撃破 N」を出して、途切れたら静かに消す。
 --   札は PC では撃破の直上の帯（右下の秘計の枚→連続撃破→撃破の一群）、タッチの配置では撃破の右。段階（3/10/20 体）で文字を
---   白→薄い金→金にし、段階が上がったときに墨の払い・短い朱の斬線・金の飛沫を足す（GekihaEnshutsu.renzokuMieOf）
+--   白→薄い金→金にし、段階が上がったときに墨の払い・短い朱の斬線・金の飛沫を足す（GekihaEnshutsu.renzokuMieOf）。
+--   札を置けない画面（タッチの配置の多く。GekihaEnshutsu.fudaOkibaOf）では、連続撃破と端に縮めた節目の文を、知らせの並び
+--   （右上、ミニマップの左）の先頭の枠に一時に出す（#182 の PM判断 2026-10-22 09:45。枠は HikeiNoticeController が
+--   setShiraseWaku で渡す。危機の知らせを先にし、ほかの知らせを消さない決まりは DaiEnshutsu.gekihaWakuOf）
 -- - 節目：置き場所（GekihaEnshutsu の pcBashoOf・touchBashoOf）に大見出しを出す。墨の扇形が開き（約 0.12 秒で入る）、白から金の
 --   大見出しと金の飛沫、500ごとから金色の切り返しと文字の残像、1000ごとは切り返しを2本にして数字の残像も出し、格の秒数
 --   （FushimeTime）の後に DaiEnshutsu 節の Kieru 秒で消す。大演出は同時に1件で、危機（DaiEnshutsuKanri）・置けない画面・自分の
@@ -28,7 +31,7 @@
 --   大見出しは PlayerGui.HUD.GekihaEnshutsu.Fushime の Midashi で読める。Gekihasu の Attribute に、出した加算の回数
 --   （KasanKaisu）・最後の加算の体数（SaigoKasan）・連続撃破の段階（RenzokuDankai）・出した節目の回数（FushimeKaisu）・
 --   最後の節目の文（SaigoFushime）と出し方（SaigoKatachi。Midashi か Hashi）・その時の危機（SaigoKiki）・演出の軽減（Keigen）・
---   打ち切った大見出しの回数（UchikiriKaisu）を書く
+--   打ち切った大見出しの回数（UchikiriKaisu）と、最後に札を出した場所（FudaOkiba。Fuda か Shirase）を書く
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -201,8 +204,16 @@ type Gui = {
 
 local EMPTY_BASHO: GekihaEnshutsu.Basho = { fushime = nil, fushimeScale = 1, renzoku = nil, renzokuScale = 1 }
 
+-- 知らせの並びの先頭の枠（撃破の表示の札を置けない画面で、札の代わりに一時に使う。HikeiNoticeController が渡す）。
+-- dasu は札の中身を出す（pop は段階が上がったか節目で、少し広げるか）。kesu は消す（fade なら静かに薄くして消す）
+export type ShiraseWaku = {
+	dasu: (fuda: GekihaEnshutsu.Fuda, pop: boolean) -> (),
+	kesu: (fade: boolean) -> (),
+}
+
 local gui: Gui? = nil
 local state = GekihaEnshutsu.new()
+local shiraseWaku: ShiraseWaku? = nil
 -- HUD を出しているか（イベントシーンの再生中でないか。HUDController が渡す）
 local eventVisibleOf: () -> boolean = function(): boolean
 	return true
@@ -237,6 +248,8 @@ local midashiFushime: GekihaEnshutsu.Fushime? = nil
 local renzokuCount: number? = nil
 local renzokuDankai = 0
 local renzokuFushime = false
+-- 札を出している場所（撃破の表示の札か、知らせの並びの先頭の枠か。GekihaEnshutsu.fudaOkibaOf）。出していなければ nil
+local fudaOkiba: GekihaEnshutsu.FudaOkiba? = nil
 local otoSlots: { OtoSlot } = {}
 local lastOtoAt: number? = nil
 -- 出した加算と節目の回数と、打ち切った大見出しの回数（確認用の Attribute に書く）
@@ -604,20 +617,35 @@ local function showKasan(count: number, landing: number, keigen: boolean)
 	end)
 end
 
--- 札に text を color で出す。置き場所が無ければ出さずに false。pop なら（軽減の間を除いて）少し広げてから戻す
-local function showTag(text: string, color: Color3, pop: boolean): boolean
+-- 札の中身 fuda を出す。撃破の表示の札を置けない画面（タッチの配置の多く）では、知らせの並びの先頭の枠
+-- （HikeiNoticeController が渡す setShiraseWaku）に出す。どちらにも出せなければ false。pop なら（軽減の間を除いて）少し広げて
+-- から戻す
+local function showTag(fuda: GekihaEnshutsu.Fuda, pop: boolean): boolean
 	local g = getGui()
 	local current = currentBasho()
 	local r = current.renzoku
 	cancel(renzokuTweens)
 	renzokuToken += 1
+	g.frame:SetAttribute("FudaOkiba", GekihaEnshutsu.fudaOkibaOf(current))
 	if not r then
+		-- 札を置けない画面。知らせの並びの先頭の枠を一時に使う（#182 の PM判断 2026-10-22 09:45）
 		g.renzoku.Visible = false
-		return false
+		local shirase = shiraseWaku
+		if not shirase then
+			fudaOkiba = nil
+			return false
+		end
+		fudaOkiba = "Shirase"
+		shirase.dasu(fuda, pop and not isKeigen())
+		return true
 	end
+	if fudaOkiba == "Shirase" and shiraseWaku then
+		shiraseWaku.kesu(false)
+	end
+	fudaOkiba = "Fuda"
 	placeOverlay(g.renzoku, g.renzokuScale, r, current.renzokuScale)
-	g.renzokuText.Text = text
-	g.renzokuText.TextColor3 = color
+	g.renzokuText.Text = GekihaEnshutsu.fudaTextOf(fuda)
+	g.renzokuText.TextColor3 = RENZOKU_IRO[GekihaEnshutsu.fudaIroOf(fuda)]
 	g.renzokuText.TextTransparency = 0
 	g.renzokuStroke.Transparency = 0.05
 	g.renzokuObi.BackgroundTransparency = RENZOKU_OBI_TRANSPARENCY
@@ -631,11 +659,24 @@ local function showTag(text: string, color: Color3, pop: boolean): boolean
 	return true
 end
 
+-- 札を出しているか（撃破の表示の札か、知らせの並びの先頭の枠に）
+local function isTagShown(): boolean
+	return fudaOkiba == "Shirase" or getGui().renzoku.Visible
+end
+
 -- 札を静かに消す
 local function fadeTag()
 	local g = getGui()
 	cancel(renzokuTweens)
 	renzokuToken += 1
+	if fudaOkiba == "Shirase" then
+		fudaOkiba = nil
+		if shiraseWaku then
+			shiraseWaku.kesu(true)
+		end
+		return
+	end
+	fudaOkiba = nil
 	local token = renzokuToken
 	track(renzokuTweens, g.renzokuText, RENZOKU_FADE, { TextTransparency = 1 })
 	track(renzokuTweens, g.renzokuStroke, RENZOKU_FADE, { Transparency = 1 })
@@ -744,7 +785,7 @@ local function renzokuKazari(mie: GekihaEnshutsu.RenzokuMie)
 end
 
 -- 札に連続撃破の数を出す（節目の文を出している間は、節目の後に出す）。文字の色は段階 dankai で白→薄い金→金にし、段階が
--- 上がったとき（agatta）は札を少し広げて飾りを足す
+-- 上がったとき（agatta）は札を少し広げて飾りを足す（飾りは撃破の表示の札だけ）
 local function showRenzoku(count: number, dankai: number, agatta: boolean)
 	renzokuCount = count
 	renzokuDankai = dankai
@@ -752,7 +793,7 @@ local function showRenzoku(count: number, dankai: number, agatta: boolean)
 		return
 	end
 	local mie = GekihaEnshutsu.renzokuMieOf(dankai)
-	if showTag(GekihaEnshutsu.renzokuText(count), RENZOKU_IRO[mie.iro], agatta) and agatta and not isKeigen() then
+	if showTag({ renzoku = count, dankai = dankai }, agatta) and fudaOkiba == "Fuda" and agatta and not isKeigen() then
 		renzokuKazari(mie)
 	end
 end
@@ -760,7 +801,7 @@ end
 -- 連続撃破が途切れたので札を消す（節目の文を出している間は、節目の後に消す）
 local function endRenzoku()
 	renzokuCount = nil
-	if not renzokuFushime and getGui().renzoku.Visible then
+	if not renzokuFushime and isTagShown() then
 		fadeTag()
 	end
 end
@@ -769,7 +810,7 @@ end
 local function showFushimeOnTag(fushime: GekihaEnshutsu.Fushime)
 	tagFushimeToken += 1
 	local token = tagFushimeToken
-	renzokuFushime = showTag(fushime.text, HudIsho.Color.Kin, true)
+	renzokuFushime = showTag({ fushime = fushime.text, dankai = renzokuDankai }, true)
 	if not renzokuFushime then
 		return
 	end
@@ -780,8 +821,7 @@ local function showFushimeOnTag(fushime: GekihaEnshutsu.Fushime)
 		renzokuFushime = false
 		local count = renzokuCount
 		if count then
-			local mie = GekihaEnshutsu.renzokuMieOf(renzokuDankai)
-			showTag(GekihaEnshutsu.renzokuText(count), RENZOKU_IRO[mie.iro], false)
+			showTag({ renzoku = count, dankai = renzokuDankai }, false)
 		else
 			fadeTag()
 		end
@@ -1187,6 +1227,10 @@ local function stopAll()
 	end
 	g.fushime.Visible = false
 	g.renzoku.Visible = false
+	if fudaOkiba == "Shirase" and shiraseWaku then
+		shiraseWaku.kesu(false)
+	end
+	fudaOkiba = nil
 	midashiFushime = nil
 	renzokuCount = nil
 	renzokuDankai = 0
@@ -1264,6 +1308,16 @@ end
 -- 演出を軽減するか（HUDController の秘計の払いも同じ決め方にする）
 function GekihaHyoji.isKeigen(): boolean
 	return isKeigen()
+end
+
+-- 札の文字の色（GekihaEnshutsu.fudaIroOf の段階の色）。知らせの並びの先頭の枠も同じ色で出す
+function GekihaHyoji.renzokuIroOf(iro: GekihaEnshutsu.RenzokuIro): Color3
+	return RENZOKU_IRO[iro]
+end
+
+-- 撃破の表示の札を置けない画面で、札の代わりに使う知らせの並びの先頭の枠を渡す（HikeiNoticeController.start）
+function GekihaHyoji.setShiraseWaku(shirase: ShiraseWaku)
+	shiraseWaku = shirase
 end
 
 -- 金の飛沫の小さい菱形1つ（入力は受け取らない）

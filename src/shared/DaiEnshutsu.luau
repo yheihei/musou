@@ -150,6 +150,26 @@ function DaiEnshutsu.seiatsuTextOf(names: { string }): (string, string)
 	return title, `{shown}を制圧した`
 end
 
+-- 知らせの並び（右上、ミニマップの左。HikeiNoticeController）に出している知らせの種類。Kiki は危機の知らせ（自分の軍の上忍の
+-- 一時退避・再出撃不可・撤退。isKikiGundan）、Tsujo はほか（秘計・拠点の制圧・上忍の再出撃・敵軍の上忍の知らせ）
+export type ShiraseShurui = "Kiki" | "Tsujo"
+
+-- 上忍の軍団の知らせ（Remotes.NotifyGundan）の、知らせの並びでの種類
+function DaiEnshutsu.shiraseShuruiOfGundan(kind: GundanNotice.Kind, gun: string, playerGun: string): ShiraseShurui
+	return if DaiEnshutsu.isKikiGundan(kind, gun, playerGun) then "Kiki" else "Tsujo"
+end
+
+-- 撃破の札（連続撃破と、端に縮めた節目）を、知らせの並びの先頭の枠に一時に出してよいか（#182 の PM判断 2026-10-22 09:45。
+-- 撃破の札を置けない狭い画面だけで使う。GekihaEnshutsu.fudaOkibaOf）。shirase は並びに出しているほかの知らせの種類、max は
+-- 並びに積める数。危機の知らせが1件でもあれば出さず（危機を押し流さず、先頭も譲らない）、ほかの知らせで並びが埋まって
+-- いれば出さない（撃破の札でほかの知らせを消さない）。ほかの知らせが来て埋まったら隠し、空いたらまた出す
+function DaiEnshutsu.gekihaWakuOf(shirase: { ShiraseShurui }, max: number): boolean
+	if #shirase >= max then
+		return false
+	end
+	return table.find(shirase, "Kiki") == nil
+end
+
 -- 秘計の使用済みの一覧が mae から ima に変わったときに、新しく使った秘計（ima にあって mae に無い ID）。初めて読んだとき
 -- （mae が nil）は無し（出撃の初期化・途中参加・使用記録を空にしたときに大演出を出さない）
 function DaiEnshutsu.shinkiShiyoOf(mae: { string }?, ima: { string }): { string }

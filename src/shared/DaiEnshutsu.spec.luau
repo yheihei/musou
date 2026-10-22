@@ -185,3 +185,26 @@ test(
 		})
 	end
 )
+
+test(
+	"撃破の札は、危機の知らせが出ている間と、ほかの知らせで並びが埋まっている間は知らせの並びの先頭の枠に出さない",
+	function()
+		-- 自分の軍の上忍の一時退避・再出撃不可・撤退は危機の知らせ。再出撃と敵軍の上忍の知らせは危機にしない
+		expect(DaiEnshutsu.shiraseShuruiOfGundan("Taihi", "Mikatagun", "Mikatagun")).toBe("Kiki")
+		expect(DaiEnshutsu.shiraseShuruiOfGundan("Fuka", "Mikatagun", "Mikatagun")).toBe("Kiki")
+		expect(DaiEnshutsu.shiraseShuruiOfGundan("Tettai", "Mikatagun", "Mikatagun")).toBe("Kiki")
+		expect(DaiEnshutsu.shiraseShuruiOfGundan("Saishutsugeki", "Mikatagun", "Mikatagun")).toBe("Tsujo")
+		expect(DaiEnshutsu.shiraseShuruiOfGundan("Taihi", "Tekigun", "Mikatagun")).toBe("Tsujo")
+
+		-- スマホの並び（1件）。空いていれば出し、ほかの知らせ（秘計・制圧）が来たら隠す（知らせを消さない）
+		local touchMax = Config.TouchControls.HikeiNoticeMax
+		expect(touchMax).toBe(1)
+		expect(DaiEnshutsu.gekihaWakuOf({}, touchMax)).toBe(true)
+		expect(DaiEnshutsu.gekihaWakuOf({ "Tsujo" }, touchMax)).toBe(false)
+		expect(DaiEnshutsu.gekihaWakuOf({ "Kiki" }, touchMax)).toBe(false)
+		-- 積める数に空きがあっても、危機の知らせが出ている間は出さない（危機を押し流さず、先頭を譲らない）
+		expect(DaiEnshutsu.gekihaWakuOf({ "Tsujo" }, 4)).toBe(true)
+		expect(DaiEnshutsu.gekihaWakuOf({ "Tsujo", "Kiki" }, 4)).toBe(false)
+		expect(DaiEnshutsu.gekihaWakuOf({ "Tsujo", "Tsujo", "Tsujo", "Tsujo" }, 4)).toBe(false)
+	end
+)

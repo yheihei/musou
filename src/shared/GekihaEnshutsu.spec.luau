@@ -846,3 +846,53 @@ test(
 		end
 	end
 )
+
+test(
+	"連続撃破の札は、PC ではいつも撃破の表示の札に、札を置けないスマホでは知らせの並びの先頭の枠に出す",
+	function()
+		-- PC は札の帯をいつも空けているので、どの窓でも撃破の表示の札（PC の配置は変えない）
+		for count = 0, 3 do
+			for width = 640, 2600, 80 do
+				for height = 360, 1200, 40 do
+					expect(GekihaEnshutsu.fudaOkibaOf(GekihaEnshutsu.pcBashoOf(width, height, count))).toBe("Fuda")
+				end
+			end
+		end
+		-- PM判断 10/22 09:45 の狭い画面（スマホの横画面）。札と大見出しの置き場所が無く、知らせの並びの先頭の枠に出す。
+		-- 並び（1件）は画面に置けて、文字は読める大きさ
+		for _, size in { { 667, 317 }, { 560, 285 }, { 560, 240 } } do
+			local layout = TouchLayout.compute(size[1], size[2])
+			local basho = GekihaEnshutsu.touchBashoOf(layout)
+			expect(basho.renzoku).toBe(nil)
+			expect(basho.fushime).toBe(nil)
+			expect(GekihaEnshutsu.fudaOkibaOf(basho)).toBe("Shirase")
+			local notice = layout.hikeiNotice
+			expect(notice.x >= 0 and notice.x + notice.width <= layout.width).toBe(true)
+			expect(Config.TouchControls.HikeiNoticeMax >= 1).toBe(true)
+			expect(14 * layout.hikeiNoticeScale >= Config.SmallScreen.MinTextSize - 1e-9).toBe(true)
+		end
+		-- 札を置けるタッチの画面では撃破の右の札のまま
+		for width = 560, 2600, 40 do
+			for height = 240, 1100, 20 do
+				if width >= height then
+					local basho = GekihaEnshutsu.touchBashoOf(TouchLayout.compute(width, height))
+					expect(GekihaEnshutsu.fudaOkibaOf(basho)).toBe(if basho.renzoku then "Fuda" else "Shirase")
+				end
+			end
+		end
+	end
+)
+
+test(
+	"札の中身は、連続撃破なら「連続撃破 N」を段階の色で、端に縮めた節目なら節目の文を金で出す",
+	function()
+		expect(GekihaEnshutsu.fudaTextOf({ renzoku = 3, dankai = 1 })).toBe("連続撃破 3")
+		expect(GekihaEnshutsu.fudaIroOf({ renzoku = 3, dankai = 1 })).toBe("Shiro")
+		expect(GekihaEnshutsu.fudaIroOf({ renzoku = 12, dankai = 2 })).toBe("UsuKin")
+		expect(GekihaEnshutsu.fudaIroOf({ renzoku = 25, dankai = 3 })).toBe("Kin")
+		-- 節目の文は連続撃破の段階によらず金（連続撃破が途切れていても出す）
+		expect(GekihaEnshutsu.fudaTextOf({ fushime = "千人撃破", dankai = 0 })).toBe("千人撃破")
+		expect(GekihaEnshutsu.fudaIroOf({ fushime = "千人撃破", dankai = 0 })).toBe("Kin")
+		expect(GekihaEnshutsu.fudaIroOf({ fushime = "200撃破", renzoku = 5, dankai = 1 })).toBe("Kin")
+	end
+)

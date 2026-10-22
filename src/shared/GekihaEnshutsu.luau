@@ -18,7 +18,9 @@
 --   警告（isKeikoku）と危機（DaiEnshutsu）の間は撃破の表示の端に縮める（文は連続撃破の札に出す）
 -- - PC の右下は、秘計の枚・連続撃破の帯・撃破の合計を近い一群にする（#182 の PM判断 10/21 20:52。本人の資料の A「墨斬り」）。
 --   連続撃破の札は撃破の直上に空けた帯（TouchLayout.pcScreensOf の Renzoku）に右端をそろえて置き、3/10/20 の段階で白から金へ、
---   墨の払い・短い朱の斬線・金の飛沫を足す（renzokuMieOf）。タッチの配置は今までどおり撃破の右に置く
+--   墨の払い・短い朱の斬線・金の飛沫を足す（renzokuMieOf）。タッチの配置は撃破の右に置き、置けない画面（スマホの多く）では
+--   知らせの並びの先頭の枠を一時に使う（fudaOkibaOf。#182 の PM判断 2026-10-22 09:45。危機の知らせを先にする決まりは
+--   DaiEnshutsu.gekihaWakuOf）
 -- - 撃破の表示の枠の中の並び（wakuOf・suujiOf）。PC は数字の右に縦書きの「撃破」を寄せ、数字の右端を桁によらず動かさない。
 --   タッチの配置は左に横書きの「撃破」（読める大きさ）、数字の左端を動かさない。琥珀の短い斜線は数字の動かない端に添える
 -- - 演出の軽減（KEIGEN_ATTRIBUTE。Auto なら Roblox の設定のモーションの軽減）の間は、広げる・動かす・残像・閃光を抑える
@@ -126,6 +128,17 @@ export type Basho = {
 	renzoku: Rect?,
 	renzokuScale: number,
 }
+
+-- 連続撃破の札に出す中身。連続撃破（renzoku の体数と段階 dankai）か、端に縮めた節目の文（fushime。renzoku は nil）
+export type Fuda = {
+	renzoku: number?,
+	dankai: number,
+	fushime: string?,
+}
+
+-- 連続撃破の札を出す場所。Fuda は撃破の表示の札（PC は撃破の直上の帯、タッチの配置は置ける画面だけ撃破の右）、Shirase は
+-- 札を置けない画面で一時に使う知らせの並び（右上、ミニマップの左）の先頭の枠（#182 の PM判断 2026-10-22 09:45）
+export type FudaOkiba = "Fuda" | "Shirase"
 
 -- まとめている途中の加算
 type Matome = {
@@ -335,6 +348,29 @@ function GekihaEnshutsu.renzokuMieOf(dankai: number): RenzokuMie
 		shuZan = dankai >= 2,
 		kinShibuki = dankai >= 3,
 	}
+end
+
+-- 札の文（確認用の Attribute と、知らせの並びの枠の文）。節目なら節目の文、連続撃破なら「連続撃破 N」
+function GekihaEnshutsu.fudaTextOf(fuda: Fuda): string
+	local fushime = fuda.fushime
+	if fushime then
+		return fushime
+	end
+	return GekihaEnshutsu.renzokuText(fuda.renzoku or 0)
+end
+
+-- 札の文字の色。端に縮めた節目は金、連続撃破は段階の色（renzokuMieOf）
+function GekihaEnshutsu.fudaIroOf(fuda: Fuda): RenzokuIro
+	if fuda.fushime then
+		return "Kin"
+	end
+	return GekihaEnshutsu.renzokuMieOf(fuda.dankai).iro
+end
+
+-- 連続撃破の札（端に縮めた節目も）を出す場所。置き場所 basho に札の場所があれば撃破の表示の札、無ければ（タッチの配置の多くの
+-- 画面）知らせの並びの先頭の枠。PC は札の帯をいつも空けているので、いつも撃破の表示の札（PC の配置は変えない）
+function GekihaEnshutsu.fudaOkibaOf(basho: Basho): FudaOkiba
+	return if basho.renzoku then "Fuda" else "Shirase"
 end
 
 -- 撃破の表示の枠の中の並び。touch はタッチの配置か、touchScale はその倍率（横書きの「撃破」を読める大きさにする）。

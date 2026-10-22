@@ -30,6 +30,12 @@
 --   テストプレイでの確認用に、PlayerGui.HikeiNotice.List の Attribute に、出した制圧の回数（SeiatsuKaisu）・最後の添える文
 --   （SaigoSeiatsu）と出し方（SaigoSeiatsuKatachi。Midashi か Hashi）・その時の危機（SaigoSeiatsuKiki）・打ち切った飾りの回数
 --   （SeiatsuUchikiriKaisu）を書く
+-- - 撃破の表示の連続撃破の札を置けない画面（タッチの配置の多く。GekihaEnshutsu.fudaOkibaOf）では、連続撃破と端に縮めた節目の文を、
+--   並びの先頭の枠に一時に出す（#182 の PM判断 2026-10-22 09:45。GekihaHyoji.setShiraseWaku で渡す）。枠は1つを書き換えて使い
+--   （知らせを積まない）、連続撃破が途切れたら静かに消す。危機の知らせ（自分の軍の上忍の一時退避・再出撃不可・撤退）が出ている
+--   間と、ほかの知らせで並びが埋まっている間は出さない（DaiEnshutsu.gekihaWakuOf。撃破の札でほかの知らせを消さず、知らせが
+--   来たら隠して、空いたら連続撃破が続いていればまた出す）。確認用に、List の Attribute に出した回数（GekihaWakuKaisu）・
+--   最後の文（SaigoGekihaWaku）・今見えているか（GekihaWakuMieru）を書く
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
@@ -38,6 +44,7 @@ local TweenService = game:GetService("TweenService")
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DaiEnshutsu = require(ReplicatedStorage.Shared.DaiEnshutsu)
+local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
@@ -80,6 +87,11 @@ local SHIBUKI_SIZE = 6
 local SHIBUKI_TIME = 0.35
 local SHIBUKI_MUKI = { Vector2.new(30, -14), Vector2.new(46, 4), Vector2.new(20, 18) }
 local UCHIKIRI_FADE = 0.15
+-- 撃破の札の枠。並びの一番上に置く LayoutOrder（知らせの LayoutOrder より小さい）、静かに消す秒数（撃破の表示の札と同じ）、
+-- 段階が上がったときと節目で文を広げる倍率
+local GEKIHA_ORDER = -2 ^ 30
+local GEKIHA_FADE = 0.4
+local GEKIHA_POP = 1.18
 
 -- 出している拠点の制圧の知らせ。消し始めたら nil にし、出している間の次の制圧はこの知らせにまとめる
 type Seiatsu = {
@@ -96,25 +108,31 @@ type Seiatsu = {
 	token: number,
 }
 
+-- 撃破の札の枠（1つを書き換えて使う）。fuda は出す中身（出さないときは nil）
+type Gekiha = {
+	panel: Frame,
+	fuchi: UIStroke,
+	stripe: Frame,
+	label: TextLabel,
+	rinkaku: UIStroke,
+	pop: UIScale,
+	fuda: GekihaEnshutsu.Fuda?,
+	tweens: { Tween },
+	token: number,
+}
+
 local list: Frame
--- 出している知らせ（新しい順）
+-- 出している知らせ（新しい順）と、その種類（危機の知らせか）
 local shown: { Frame } = {}
+local shuruiOf: { [Frame]: DaiEnshutsu.ShiraseShurui } = {}
+local gekiha: Gekiha
+-- 撃破の札の枠に出した回数（確認用の Attribute に書く）
+local gekihaKaisu = 0
 local order = 0
 local seiatsu: Seiatsu? = nil
 -- 出した制圧の知らせの回数（まとめた制圧も数える）と、打ち切った飾りの回数（確認用の Attribute に書く）
 local seiatsuKaisu = 0
 local seiatsuUchikiriKaisu = 0
-
-local function remove(panel: Frame)
-	if seiatsu and seiatsu.panel == panel then
-		seiatsu = nil
-	end
-	local index = table.find(shown, panel)
-	if index then
-		table.remove(shown, index)
-	end
-	panel:Destroy()
-end
 
 -- 出しておける件数と、知らせ1件の幅。タッチの配置では読める大きさで出すので、件数を減らし、狭い画面では幅も狭める
 local function maxNotices(): number
@@ -127,6 +145,30 @@ local function noticeWidth(): number
 	return if layout.active and placement then placement.hikeiNoticeWidth else WIDTH
 end
 
+-- 撃破の札の枠を出すか決め直す。中身があり、危機の知らせが無く、ほかの知らせで並びが埋まっていなければ出す
+local function refreshGekiha()
+	local shurui: { DaiEnshutsu.ShiraseShurui } = {}
+	for _, panel in shown do
+		table.insert(shurui, shuruiOf[panel] or "Tsujo")
+	end
+	local mieru = gekiha.fuda ~= nil and DaiEnshutsu.gekihaWakuOf(shurui, maxNotices())
+	gekiha.panel.Visible = mieru
+	list:SetAttribute("GekihaWakuMieru", mieru)
+end
+
+local function remove(panel: Frame)
+	if seiatsu and seiatsu.panel == panel then
+		seiatsu = nil
+	end
+	local index = table.find(shown, panel)
+	if index then
+		table.remove(shown, index)
+	end
+	shuruiOf[panel] = nil
+	panel:Destroy()
+	refreshGekiha()
+end
+
 -- 並びの幅と、出している知らせの幅と件数を、今の配置に合わせる
 local function applyLayout()
 	local width = noticeWidth()
@@ -134,9 +176,11 @@ local function applyLayout()
 	for _, panel in shown do
 		panel.Size = UDim2.fromOffset(width, HEIGHT)
 	end
+	gekiha.panel.Size = UDim2.fromOffset(width, HEIGHT)
 	while #shown > maxNotices() do
 		remove(shown[#shown])
 	end
+	refreshGekiha()
 end
 
 local function fadeOut(panel: Frame)
@@ -178,13 +222,15 @@ local function scheduleFade(panel: Frame)
 end
 
 -- 知らせ1件を並びの一番上に出す。color は左端の帯の色（見出しは shippai でなければ白へ寄せた同じ色）、shippai は失敗の知らせか、
--- scaled は見出しを枠の幅に入らなければ縮めるか（上忍の軍団の知らせ。名前を切らない）。枠と見出しと添える文を返す
+-- scaled は見出しを枠の幅に入らなければ縮めるか（上忍の軍団の知らせ。名前を切らない）、shurui は危機の知らせか（撃破の札の枠を
+-- 出すかを決める）。枠と見出しと添える文を返す
 local function showPanel(
 	title: string,
 	detail: string,
 	color: Color3,
 	shippai: boolean,
-	scaled: boolean
+	scaled: boolean,
+	shurui: DaiEnshutsu.ShiraseShurui
 ): (Frame, TextLabel, TextLabel)
 	order -= 1
 	local titleLabel = Ui.text({
@@ -232,9 +278,11 @@ local function showPanel(
 	})
 	panel.Parent = list
 	table.insert(shown, 1, panel)
+	shuruiOf[panel] = shurui
 	while #shown > maxNotices() do
 		remove(shown[#shown])
 	end
+	refreshGekiha()
 	scheduleFade(panel)
 	return panel, titleLabel, detailLabel
 end
@@ -242,12 +290,20 @@ end
 local function show(notice: HikeiNotice.Notice)
 	local shippai = notice.kind == "Shippai"
 	local color = if shippai then FAILURE_COLOR else Colors.Gun[notice.gun]
-	showPanel(HikeiNotice.titleOf(notice), HikeiNotice.detailOf(notice), color, shippai, false)
+	showPanel(HikeiNotice.titleOf(notice), HikeiNotice.detailOf(notice), color, shippai, false, "Tsujo")
 end
 
--- 上忍の軍団の知らせ（一時退避・再出撃・再出撃不可・撤退）。帯は上忍の軍の色
+-- 上忍の軍団の知らせ（一時退避・再出撃・再出撃不可・撤退）。帯は上忍の軍の色。自分の軍の上忍の一時退避・再出撃不可・撤退は
+-- 危機の知らせ（撃破の札の枠より先にする）
 local function showGundan(notice: GundanNotice.Notice)
-	showPanel(GundanNotice.titleOf(notice), GundanNotice.detailOf(notice), Colors.Gun[notice.gun], false, true)
+	showPanel(
+		GundanNotice.titleOf(notice),
+		GundanNotice.detailOf(notice),
+		Colors.Gun[notice.gun],
+		false,
+		true,
+		DaiEnshutsu.shiraseShuruiOfGundan(notice.kind, notice.gun, PLAYER_GUN)
+	)
 end
 
 local function seiatsuTween(entry: Seiatsu, object: Instance, time: number, goals: { [string]: any })
@@ -407,7 +463,7 @@ local function showSeiatsu(name: string)
 		table.insert(shown, 1, entry.panel)
 		scheduleFade(entry.panel)
 	else
-		local panel, title, detail = showPanel("", "", Colors.Gun[PLAYER_GUN], false, false)
+		local panel, title, detail = showPanel("", "", Colors.Gun[PLAYER_GUN], false, false, "Tsujo")
 		entry = newSeiatsu(panel, title, detail)
 		table.insert(entry.names, name)
 		seiatsu = entry
@@ -429,6 +485,108 @@ local function showSeiatsu(name: string)
 	list:SetAttribute("SaigoSeiatsu", detailText)
 	list:SetAttribute("SaigoSeiatsuKatachi", katachi)
 	list:SetAttribute("SaigoSeiatsuKiki", kiki)
+end
+
+local function gekihaTween(object: Instance, time: number, goals: { [string]: any }, style: Enum.EasingStyle?)
+	local tween = TweenService:Create(
+		object,
+		TweenInfo.new(time, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		goals
+	)
+	table.insert(gekiha.tweens, tween)
+	tween:Play()
+end
+
+local function gekihaStop()
+	for _, tween in gekiha.tweens do
+		tween:Cancel()
+	end
+	table.clear(gekiha.tweens)
+	gekiha.token += 1
+end
+
+-- 撃破の札の枠に中身 fuda を出す（出している枠を書き換える）。pop なら文を少し広げてから戻す
+local function gekihaDasu(fuda: GekihaEnshutsu.Fuda, pop: boolean)
+	gekihaStop()
+	gekiha.fuda = fuda
+	local text = GekihaEnshutsu.fudaTextOf(fuda)
+	gekiha.label.Text = text
+	gekiha.label.TextColor3 = GekihaHyoji.renzokuIroOf(GekihaEnshutsu.fudaIroOf(fuda))
+	gekiha.label.TextTransparency = 0
+	gekiha.rinkaku.Transparency = 0.05
+	gekiha.panel.BackgroundTransparency = HudIsho.Shirase.Transparency
+	gekiha.fuchi.Transparency = 0.25
+	gekiha.stripe.BackgroundTransparency = 0
+	gekiha.pop.Scale = 1
+	refreshGekiha()
+	if pop and gekiha.panel.Visible then
+		gekiha.pop.Scale = GEKIHA_POP
+		gekihaTween(gekiha.pop, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+	gekihaKaisu += 1
+	list:SetAttribute("GekihaWakuKaisu", gekihaKaisu)
+	list:SetAttribute("SaigoGekihaWaku", text)
+end
+
+-- 撃破の札の枠を消す。fade なら（見えていれば）静かに薄くして消す
+local function gekihaKesu(fade: boolean)
+	gekihaStop()
+	if not (fade and gekiha.panel.Visible) then
+		gekiha.fuda = nil
+		refreshGekiha()
+		return
+	end
+	local token = gekiha.token
+	gekihaTween(gekiha.label, GEKIHA_FADE, { TextTransparency = 1 })
+	gekihaTween(gekiha.rinkaku, GEKIHA_FADE, { Transparency = 1 })
+	gekihaTween(gekiha.panel, GEKIHA_FADE, { BackgroundTransparency = 1 })
+	gekihaTween(gekiha.fuchi, GEKIHA_FADE, { Transparency = 1 })
+	gekihaTween(gekiha.stripe, GEKIHA_FADE, { BackgroundTransparency = 1 })
+	task.delay(GEKIHA_FADE, function()
+		if token == gekiha.token then
+			gekiha.fuda = nil
+			refreshGekiha()
+		end
+	end)
+end
+
+-- 撃破の札の枠を作る。知らせと同じ枠（HudIsho.shirase）で、左端の帯は琥珀（撃破の光の色）、文は1行を縦の真ん中に置く。
+-- 並びの一番上に置き、出さない間は隠す（UIListLayout は隠した枠を並べない）
+local function buildGekiha(): Gekiha
+	local stripe: Frame = Ui.create("Frame", {
+		Name = "Stripe",
+		Size = UDim2.new(0, STRIPE, 1, 0),
+		BackgroundColor3 = HudIsho.Color.Kohaku,
+		BorderSizePixel = 0,
+	})
+	local label = Ui.text({
+		Name = "Text",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, STRIPE + 10, 0.5, 0),
+		Size = UDim2.new(1, -(STRIPE + 20), 0, 32),
+		Font = Ui.Font.Heavy,
+		TextSize = Ui.TextSize.Large,
+	})
+	local rinkaku = HudIsho.rinkaku(label, 1.5)
+	local pop: UIScale = Ui.create("UIScale", { Name = "Pop", Parent = label })
+	local panel = HudIsho.shirase({
+		Name = "Gekiha",
+		LayoutOrder = GEKIHA_ORDER,
+		Size = UDim2.fromOffset(noticeWidth(), HEIGHT),
+		Visible = false,
+	}, { stripe, label })
+	panel.Parent = list
+	return {
+		panel = panel,
+		fuchi = panel:FindFirstChildOfClass("UIStroke") :: UIStroke,
+		stripe = stripe,
+		label = label,
+		rinkaku = rinkaku,
+		pop = pop,
+		fuda = nil,
+		tweens = {},
+		token = 0,
+	}
 end
 
 -- 拠点の Configuration の軍を見張り、味方軍が制圧したら知らせを出す。最初に見た軍（出撃で拠点を作ったときと、途中で
@@ -460,9 +618,12 @@ function HikeiNoticeController.start()
 		}),
 	})
 	Ui.screenGui("HikeiNotice", Ui.Layer.HikeiNotice, { list })
+	gekiha = buildGekiha()
 	Ui.fitTouchLayout(list, nil, nil, TouchLayout.hikeiNoticeScaleOf)
 	Ui.onTouchLayoutChanged(applyLayout)
 	applyLayout()
+	-- 撃破の表示の札を置けない画面で、札の代わりに並びの先頭の枠を使わせる
+	GekihaHyoji.setShiraseWaku({ dasu = gekihaDasu, kesu = gekihaKesu })
 
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local remote = remotes:WaitForChild("NotifyHikei") :: RemoteEvent
