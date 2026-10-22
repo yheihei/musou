@@ -109,6 +109,8 @@
 -- 攻撃を受けた敵の反応（のけぞり・吹き飛び・打ち上げ・ダウン・起き上がり）は Combat/Hanno が動かす。
 -- 上忍は Config.luau の EnemyReaction 節の JoninScale を掛けた初速で短く飛び、JoninFlinchScale を掛けた秒数だけのけぞる
 -- （0 ならのけぞらない）。反応の最中は、近づくことも攻撃することもしない。
+-- 地上でのけぞりの攻撃を受けたら、攻撃元から離れる向きへ下忍は FlinchPush、上忍は JoninFlinchPush だけ押し戻される
+-- （#99 の PM判断 2026-10-23。プレイヤーの攻撃でも、個体戦の下忍・味方軍の上忍と首領の攻撃でも同じ）。
 -- 上忍と首領の個体（データの上忍と首領。JoninKotaiService）とは別。窓口で出した上忍は確かめ用の仮の敵である
 --
 -- 毒（酉花の奥義「毒手裏剣」。数値は Config.luau の Poison 節）
@@ -1736,6 +1738,8 @@ local function spawnEnemy(kind: string, gun: Gun.Gun, x: number, z: number, buta
 		lieHeight = LIE_HEIGHT * def.Scale,
 		scale = if kind == "Jonin" then reaction.JoninScale else 1,
 		flinchScale = if kind == "Jonin" then reaction.JoninFlinchScale else 1,
+		pushDistance = if kind == "Jonin" then reaction.JoninFlinchPush else reaction.FlinchPush,
+		radius = radii[kind],
 	})
 	local enemy: Enemy = {
 		kind = kind,
@@ -2247,7 +2251,9 @@ function EnemyService.start()
 		"DumpEnemies",
 		"",
 		"生きている体（両軍の下忍の個体と窓口で出した敵。名前・種類・軍・体の色の RGB・部隊の下忍の個体なら部隊 ID・体力・"
-			.. "受けた攻撃の数・最初に受けてからの秒数・反応の状態・毒の残り秒数・攻撃トークンを持っている相手のプレイヤー・"
+			.. "受けた攻撃の数・最初に受けてからの秒数・反応の状態・最後に地上でのけぞりの攻撃を受けたときの押し戻し（oshi。"
+			.. "押し戻す距離 kyori・壁で打ち切った後の距離 ugoki・踏ん張ったか funbari・受けてからの秒数 mae）・"
+			.. "毒の残り秒数・攻撃トークンを持っている相手のプレイヤー・"
 			.. "最後の判断で狙ったプレイヤー（target。撤退か突破で動く部隊の個体は狙わない。#102）・位置・"
 			.. "体を出した回数（uses。2 以上ならプールから使い回した体）・Humanoid の状態（state）・固定しているか（anchored））を"
 			.. " JSON で返す",
@@ -2273,6 +2279,7 @@ function EnemyService.start()
 						hits = enemy.hits,
 						firstHitAgo = if firstHitAt then math.round((now - firstHitAt) * 100) / 100 else nil,
 						hanno = Hanno.kindOf(enemy.body),
+						oshi = Hanno.oshiKirokuOf(enemy.body, now),
 						poison = if poison then math.max(math.round((poison.untilTime - now) * 10) / 10, 0) else nil,
 						token = if holder then holder.Name else nil,
 						target = if enemy.target then enemy.target.Name else nil,

@@ -53,6 +53,15 @@ local SMOKE_END_SIZE = 6.5
 local SMOKE_RISE = 2
 local SMOKE_TRANSPARENCY = 0.2
 local SMOKE_LIFETIME = 0.6
+-- 踏ん張りの色・足元の輪の厚みと広げる幅（スタッド）・火花の板の長さと太さ（スタッド）・体の縁から攻撃元の側へ出す距離
+-- （スタッド）・残す秒数（のけぞらない状態の上忍・首領が、地上で通常の当たりを受けて耐えたときの見た目。#99）
+local FUNBARI_COLOR = Color3.fromRGB(255, 205, 90)
+local FUNBARI_RING_THICKNESS = 0.2
+local FUNBARI_RING_SPREAD = 1.5
+local FUNBARI_SPARK_LENGTH = 2.2
+local FUNBARI_SPARK_WIDTH = 0.25
+local FUNBARI_SPARK_OUT = 0.3
+local FUNBARI_LIFETIME = 0.2
 -- 炎の塊の数と色
 local FLAME_COUNT = 7
 local FLAME_COLORS = {
@@ -311,6 +320,40 @@ function Vfx.smoke(position: Vector3)
 			Size = Vector3.one * SMOKE_END_SIZE,
 			Transparency = 1,
 		}):Play()
+	end
+end
+
+-- 踏ん張りの仮エフェクト（#99 の PM判断 2026-10-23。のけぞらない状態の上忍・首領が、地上で通常の当たりを受けて
+-- 押し戻されずに耐えたとき）。足元 feet に体の半径 radius の輪を出して外へ広げながら消し、胸 chest から攻撃元の側
+-- toward（水平の単位ベクトル）の体の縁に、交差した2枚の短い板（受け止めた火花）を一瞬出す。
+-- 体の Highlight は使わない（上忍と首領の型の予備動作の光を隠さないため）。見た目だけで、当たり判定は持たない
+function Vfx.funbari(feet: Vector3, chest: Vector3, toward: Vector3, radius: number)
+	local ring = Instance.new("Part")
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(FUNBARI_RING_THICKNESS, radius * 2, radius * 2)
+	ring.CFrame = CFrame.new(feet + Vector3.new(0, FUNBARI_RING_THICKNESS, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Color = FUNBARI_COLOR
+	ring.CastShadow = false
+	flash(ring, FUNBARI_LIFETIME)
+	local spread = (radius + FUNBARI_RING_SPREAD) * 2
+	TweenService:Create(ring, TweenInfo.new(FUNBARI_LIFETIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(FUNBARI_RING_THICKNESS, spread, spread),
+		Transparency = 1,
+	}):Play()
+	local flat = Vector3.new(toward.X, 0, toward.Z)
+	if flat.Magnitude < 1e-6 then
+		return
+	end
+	local forward = flat.Unit
+	local center = chest + forward * (radius + FUNBARI_SPARK_OUT)
+	for _, tilt in { 45, -45 } do
+		local spark = Instance.new("Part")
+		spark.Size = Vector3.new(FUNBARI_SPARK_LENGTH, FUNBARI_SPARK_WIDTH, FUNBARI_SPARK_WIDTH)
+		-- 攻撃元の側を向けた横長の板を、正面の軸の周りに傾けて X の形にする
+		spark.CFrame = CFrame.lookAt(center, center + forward) * CFrame.Angles(0, 0, math.rad(tilt))
+		spark.Color = FUNBARI_COLOR
+		spark.CastShadow = false
+		flash(spark, FUNBARI_LIFETIME)
 	end
 end
 

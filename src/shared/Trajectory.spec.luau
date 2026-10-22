@@ -21,6 +21,9 @@ local PARAMS: Trajectory.Params = {
 	GetUp = 0.5,
 	JoninScale = 0.5,
 	JoninFlinchScale = 0,
+	FlinchPush = 0.5,
+	JoninFlinchPush = 0.25,
+	FlinchPushTime = 0.12,
 }
 
 local EAST = v(1, 0, 0)

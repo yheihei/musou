@@ -188,7 +188,7 @@ export type EnemySection = {
 	Scale: number,
 }
 
--- 敵が攻撃を受けたときの反応（のけぞり・吹き飛び・打ち上げ・ダウン・起き上がり）
+-- 敵が攻撃を受けたときの反応（のけぞり・地上の押し戻し・吹き飛び・打ち上げ・ダウン・起き上がり）
 export type EnemyReactionSection = {
 	Gravity: number,
 	KnockbackLift: number,
@@ -201,6 +201,9 @@ export type EnemyReactionSection = {
 	GetUp: number,
 	JoninScale: number,
 	JoninFlinchScale: number,
+	FlinchPush: number,
+	JoninFlinchPush: number,
+	FlinchPushTime: number,
 }
 
 -- 下忍の体（実体化圏の両軍の下忍の個体と、窓口で出した敵）の動き
@@ -2011,7 +2014,8 @@ local Config: Config = {
 	},
 
 	-- 敵が攻撃を受けたときの反応。吹き飛びと打ち上げは物理演算に任せず、初速と重力から軌道を決める（Trajectory.luau）。
-	-- 着地したらダウンし、しばらくして起き上がる。上忍は反応を弱める倍率で短く飛び、のけぞりにくい
+	-- 着地したらダウンし、しばらくして起き上がる。上忍は反応を弱める倍率で短く飛び、のけぞりにくい。
+	-- 地上ののけぞりの攻撃では、攻撃元から離れる向きへ小さく押し戻す（下忍より上忍・首領を短く）
 	EnemyReaction = {
 		Gravity = 120, -- 吹き飛びと打ち上げで落ちる加速度（スタッド/秒²）
 		KnockbackLift = 0.4, -- 吹き飛びの上向きの初速。技の吹き飛ばす強さ（Knockback）に掛ける
@@ -2024,6 +2028,12 @@ local Config: Config = {
 		GetUp = 0.5, -- 起き上がりの秒数
 		JoninScale = 0.5, -- 上忍の吹き飛び・打ち上げ・浮かせ直しの初速に掛ける倍率（飛ぶ距離は下忍の 0.25 倍）
 		JoninFlinchScale = 0, -- 上忍ののけぞりの秒数に掛ける倍率。0 なら通常攻撃ではのけぞらない
+		-- 地上でのけぞりの攻撃（通常の当たり）を受けたときの押し戻し（#99 の PM判断 2026-10-23。PM の未検証の仮の値）。
+		-- 攻撃元から離れる向きへ FlinchPushTime 秒で動かす（Oshimodoshi.luau）。動かすだけで、攻撃の中断は Flinch と
+		-- JoninFlinchScale が決める（上忍と首領はのけぞらず、型も続ける）。のけぞらない状態（鬼神化）は押し戻さずに踏ん張る
+		FlinchPush = 0.5, -- 下忍（両軍の下忍の個体と窓口で出した下忍）を押し戻す距離（スタッド）
+		JoninFlinchPush = 0.25, -- 上忍と首領（と窓口で出した上忍）を押し戻す距離（スタッド）
+		FlinchPushTime = 0.12, -- 押し戻す秒数
 	},
 
 	-- 下忍の体（実体化圏の両軍の下忍の個体と、窓口で出した敵）の動き。敵軍の体は近くのプレイヤーへ近づいて攻撃する。

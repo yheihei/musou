@@ -4,6 +4,15 @@
 --
 -- - のけぞりの攻撃を地上で受けると、Flinch 秒だけ動かず攻撃もしない。秒数には個体ごとの倍率（flinchScale）を掛け、
 --   0 ならのけぞらない（上忍と首領は Config.luau の JoninFlinchScale）
+-- - のけぞりの攻撃を地上で受けると、のけぞるかによらず、攻撃元から離れる向きへ個体ごとの距離（pushDistance。下忍は
+--   EnemyReaction 節の FlinchPush、上忍と首領は JoninFlinchPush）を FlinchPushTime 秒で押し戻す（#99 の PM判断 2026-10-23。
+--   計算は ReplicatedStorage.Shared.Oshimodoshi）。押し戻しは移動だけで、反応の状態（busy）にしないので、上忍と首領の型は
+--   続く。固定せずに、HumanoidRootPart にフレームごとの差分を足して動かす（歩く・向き直すほかの書き込みと重なっても打ち消さない）。
+--   押し戻す向きの壁（受ける側の衝突のグループで止まる面。地面や建物・道の障壁・受ける側の軍を止める落石の岩）までの距離を
+--   始めに1回だけ光線で測り、体の半径を残して打ち切る（壁を抜けない。打ち切るのは距離だけで、ダメージは足さない）。
+--   押し戻しの間に次の当たりを受けたら、そこから押し直す。飛ぶ・倒れる・消えるときは押し戻しをやめる
+-- - のけぞらない状態（noFlinch。秘計の鬼神化の上忍と首領）は、地上でのけぞりの攻撃を受けても押し戻さずに踏ん張り、
+--   足元の輪と攻撃元の側の火花の仮エフェクト（Vfx.funbari）で、当たったが耐えたことを見せる
 -- - 吹き飛びと打ち上げは、物理演算に任せず、初速と重力から決めた軌道で動かす。初速には個体ごとの倍率（scale）を掛ける。
 --   飛んでいる間は HumanoidRootPart を固定し、フレームごとに軌道の位置へ置く
 -- - 空中で攻撃を受けたら、その位置から軌道をやり直す（追撃で再び浮く）。空中でののけぞりは浮かせ直す
@@ -30,7 +39,9 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local Oshimodoshi = require(ReplicatedStorage.Shared.Oshimodoshi)
 local Trajectory = require(ReplicatedStorage.Shared.Trajectory)
+local Vfx = require(script.Parent.Vfx)
 
 -- 反応の種類。Flinch はのけぞり、Air は吹き飛びか打ち上げで飛んでいる間、Down は着地して倒れている間、GetUp は起き上がり
 export type Kind = "Flinch" | "Air" | "Down" | "GetUp"
@@ -50,6 +61,30 @@ export type State = {
 	reaction: Config.Reaction?,
 }
 
+-- 押し戻しの最中の中身
+type Oshi = {
+	-- 押し戻す水平の向き（単位ベクトル）
+	direction: Vector3,
+	-- 押し戻す距離（スタッド。壁で打ち切った後）
+	distance: number,
+	-- 押し戻しを始めた時刻（os.clock）
+	startedAt: number,
+	-- ここまでに動かした距離（スタッド）
+	moved: number,
+}
+
+-- 最後にのけぞりの攻撃を地上で受けたときの、押し戻しか踏ん張りの記録（窓口の確認用）
+export type OshiKiroku = {
+	-- 押し戻す距離（スタッド。壁で打ち切る前。踏ん張ったら 0）
+	kyori: number,
+	-- 壁で打ち切った後の、動かす距離（スタッド）
+	ugoki: number,
+	-- 押し戻さずに踏ん張ったか
+	funbari: boolean,
+	-- 受けた時刻（os.clock）
+	at: number,
+}
+
 -- 反応を受ける個体
 export type Body = {
 	model: Model,
@@ -63,6 +98,16 @@ export type Body = {
 	scale: number,
 	-- のけぞりの秒数に掛ける倍率。0 ならのけぞらない
 	flinchScale: number,
+	-- 地上でのけぞりの攻撃を受けたときに押し戻す距離（スタッド）。0 なら押し戻さない
+	pushDistance: number,
+	-- 水平の半径（押し戻しで壁の手前に残す）
+	radius: number,
+	-- 押し戻しの最中なら、その中身
+	oshi: Oshi?,
+	-- 最後にのけぞりの攻撃を地上で受けたときの、押し戻しか踏ん張りの記録
+	oshiKiroku: OshiKiroku?,
+	-- 最後に踏ん張りの仮エフェクトを出した時刻（os.clock）
+	funbariAt: number,
 	-- 反応の最中なら、その状態
 	state: State?,
 	-- 飛んでいる間と倒れている間に保つ向き（回転だけの CFrame）
@@ -90,6 +135,10 @@ export type Options = {
 	lieHeight: number?,
 	scale: number?,
 	flinchScale: number?,
+	-- 押し戻す距離。省くと EnemyReaction 節の FlinchPush（下忍）
+	pushDistance: number?,
+	-- 水平の半径。省くと HumanoidRootPart の幅の半分
+	radius: number?,
 	onFell: (() -> ())?,
 	onStateChanged: ((state: State?, previous: State?) -> ())?,
 }
@@ -110,9 +159,17 @@ local MAX_FLIGHT_TIME = 5
 local BELOW_MARGIN = 0.1
 -- 倒れているときの、地面から HumanoidRootPart の中心までの高さの既定値
 local LIE_HEIGHT = 1
+-- 踏ん張りの仮エフェクトを続けて出さない秒数（多段の当たりで部品を重ねない）
+local FUNBARI_INTERVAL = 0.1
 
 -- 飛んでいるか、倒れているか、起き上がっている個体。フレームごとに動かす（倒された個体も着地するまで入る）
 local reacting: { [Body]: boolean } = {}
+-- 押し戻しの最中の個体。フレームごとに動かす
+local pushing: { [Body]: boolean } = {}
+-- 押し戻す向きの壁を探す光線の設定（使い回す）
+local wallParams = RaycastParams.new()
+wallParams.FilterType = Enum.RaycastFilterType.Exclude
+wallParams.RespectCanCollide = true
 -- 光線を当てないフォルダ（個体を置くフォルダ）
 local excludedFolders: { Instance } = {}
 local heartbeat: RBXScriptConnection? = nil
@@ -138,6 +195,11 @@ function Hanno.newBody(model: Model, humanoid: Humanoid, root: BasePart, options
 		lieHeight = o.lieHeight or LIE_HEIGHT,
 		scale = o.scale or 1,
 		flinchScale = o.flinchScale or 1,
+		pushDistance = o.pushDistance or Config.EnemyReaction.FlinchPush,
+		radius = o.radius or math.max(root.Size.X, root.Size.Z) / 2,
+		oshi = nil,
+		oshiKiroku = nil,
+		funbariAt = -math.huge,
 		state = nil,
 		facing = root.CFrame.Rotation,
 		groundY = nil,
@@ -187,6 +249,33 @@ local function release(body: Body)
 	pcall(function()
 		body.root:SetNetworkOwner(nil)
 	end)
+end
+
+-- 押し戻しをやめる（飛ぶ・消えるとき）
+local function stopPush(body: Body)
+	body.oshi = nil
+	pushing[body] = nil
+end
+
+-- 押し戻しの最中の個体を、経過時間の分だけ押し戻す。前のフレームから進めた分の差分を HumanoidRootPart に足す
+-- （固定しないので、歩く・向き直すほかの書き込みと重なっても打ち消さない）
+local function updatePush(body: Body, now: number)
+	local oshi = body.oshi
+	if not oshi or body.root.Anchored or body.humanoid.Health <= 0 then
+		stopPush(body)
+		return
+	end
+	local duration = Config.EnemyReaction.FlinchPushTime
+	local elapsed = now - oshi.startedAt
+	local moved = Oshimodoshi.progress(oshi.distance, duration, elapsed)
+	local step = moved - oshi.moved
+	if step > 0 then
+		body.root.CFrame += oshi.direction * step
+		oshi.moved = moved
+	end
+	if elapsed >= duration then
+		stopPush(body)
+	end
 end
 
 -- 攻撃元 origin の方を向く向き（回転だけ）。向きが決まらなければ今の向き
@@ -344,6 +433,20 @@ local function update(body: Body, now: number, excluded: { Instance })
 end
 
 local function onHeartbeat()
+	if next(pushing) ~= nil then
+		local now = os.clock()
+		for body in pushing do
+			if not body.model.Parent then
+				stopPush(body)
+				continue
+			end
+			local ok, err = pcall(updatePush, body, now)
+			if not ok then
+				stopPush(body)
+				warn(`Hanno: {body.model.Name} を押し戻せなかった: {err}`)
+			end
+		end
+	end
 	if next(reacting) == nil then
 		return
 	end
@@ -365,6 +468,13 @@ local function onHeartbeat()
 	end
 end
 
+-- フレームごとに動かす接続を、まだ無ければ作る
+local function ensureHeartbeat()
+	if not heartbeat then
+		heartbeat = RunService.Heartbeat:Connect(onHeartbeat)
+	end
+end
+
 -- position から初速 velocity で飛ばす。reaction は飛ばした攻撃の反応（吹き飛びか打ち上げ）
 local function startFlight(
 	body: Body,
@@ -375,6 +485,7 @@ local function startFlight(
 	reaction: Config.Reaction
 )
 	body.facing = facingToward(body, attackOrigin)
+	stopPush(body)
 	anchor(body)
 	body.root.CFrame = CFrame.new(position) * body.facing
 	setState(body, {
@@ -386,12 +497,60 @@ local function startFlight(
 		reaction = reaction,
 	})
 	reacting[body] = true
-	if not heartbeat then
-		heartbeat = RunService.Heartbeat:Connect(onHeartbeat)
-	end
+	ensureHeartbeat()
 end
 
--- 攻撃を受けた反応を始める。noFlinch なら、のけぞりの反応だけ起こさない（吹き飛びと打ち上げは受ける）
+-- 押し戻す向き direction の壁までの、HumanoidRootPart の中心からの距離（length まで探す）。受ける側の衝突のグループで
+-- 止まる面（地面や建物・道の障壁・受ける側の軍を止める落石の岩）だけに当て、体どうし・プレイヤー・当たり判定の無い部品と、
+-- 床とみなす面（上を向いた面。坂）には当てない。落石の岩は地面の高さの計算（Ground）から外してあるので、Ground.raycast は
+-- 使わない。無ければ nil
+local function wallDistance(body: Body, direction: Vector3, length: number): number?
+	wallParams.FilterDescendantsInstances = { body.model }
+	wallParams.CollisionGroup = body.root.CollisionGroup
+	local result = workspace:Raycast(body.root.Position, direction * length, wallParams)
+	if not result or result.Normal.Y >= FLOOR_NORMAL_Y then
+		return nil
+	end
+	return result.Distance
+end
+
+-- 攻撃元 origin から離れる向きへの押し戻しを始める。押し戻しの最中なら、今の位置から押し直す。
+-- 壁までの距離は始めに1回だけ測り、体の半径を残して打ち切る（打ち切って 0 なら動かさない）
+local function startPush(body: Body, origin: Vector3, now: number)
+	local root = body.root
+	local direction = Oshimodoshi.direction(origin, root.Position, -root.CFrame.LookVector)
+	local kyori = body.pushDistance
+	local ugoki = 0
+	if kyori > 0 and direction.Magnitude > 0.5 then
+		local length = kyori + body.radius + Oshimodoshi.GAP
+		ugoki = Oshimodoshi.clamp(kyori, wallDistance(body, direction, length), body.radius)
+	end
+	body.oshiKiroku = { kyori = kyori, ugoki = ugoki, funbari = false, at = now }
+	if ugoki <= 0 then
+		stopPush(body)
+		return
+	end
+	body.oshi = { direction = direction, distance = ugoki, startedAt = now, moved = 0 }
+	pushing[body] = true
+	ensureHeartbeat()
+end
+
+-- のけぞらない個体が、地上でのけぞりの攻撃を受けて踏ん張る。押し戻さずに、足元の輪と攻撃元の側の火花で
+-- 当たったが耐えたことを見せる（多段の当たりでは FUNBARI_INTERVAL 秒に1回だけ出す）
+local function funbari(body: Body, origin: Vector3, now: number)
+	body.oshiKiroku = { kyori = 0, ugoki = 0, funbari = true, at = now }
+	if now - body.funbariAt < FUNBARI_INTERVAL then
+		return
+	end
+	body.funbariAt = now
+	local root = body.root
+	local position = root.Position
+	local toward = Oshimodoshi.direction(position, origin, root.CFrame.LookVector)
+	Vfx.funbari(position - Vector3.new(0, body.standHeight, 0), position, toward, body.radius)
+end
+
+-- 攻撃を受けた反応を始める。noFlinch なら、のけぞりの反応だけ起こさない（吹き飛びと打ち上げは受ける）。
+-- 地上でのけぞりの攻撃を受けたら押し戻す（noFlinch なら押し戻さずに踏ん張る。Oshimodoshi.kimeru）
 function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?)
 	local state = body.state
 	local airborne = state ~= nil and state.kind == "Air"
@@ -412,16 +571,22 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?)
 		startFlight(body, velocity, from, hit.origin, now, reaction)
 		return
 	end
-	if hit.reaction ~= "Flinch" or noFlinch or body.humanoid.Health <= 0 then
+	local kind = if state then state.kind else nil
+	local kimekata = Oshimodoshi.kimeru(hit.reaction, kind, body.humanoid.Health > 0, noFlinch == true)
+	if kimekata == "Funbari" then
+		funbari(body, hit.origin, now)
+		return
+	elseif kimekata ~= "Oshi" then
 		return
 	end
-	if state ~= nil and state.kind ~= "Flinch" then
-		return
-	end
+	-- 攻撃の中断（のけぞり）と移動（押し戻し）は別に決める。上忍と首領はのけぞらず（型も続け）、押し戻しだけ受ける
 	local seconds = params.Flinch * body.flinchScale
 	if seconds > 0 then
 		Hanno.stopWalking(body)
 		setState(body, { kind = "Flinch", startedAt = now, untilTime = now + seconds, trajectory = nil })
+	end
+	if not body.root.Anchored then
+		startPush(body, hit.origin, now)
 	end
 end
 
@@ -444,9 +609,28 @@ function Hanno.kindOf(body: Body): Kind?
 	return if state then state.kind else nil
 end
 
+-- 最後にのけぞりの攻撃を地上で受けたときの、押し戻しか踏ん張りの記録（窓口の確認用）。距離 kyori・ugoki は 0.01 スタッド、
+-- 受けてからの秒数 mae は 0.01 秒で丸める。まだ受けていなければ nil
+function Hanno.oshiKirokuOf(body: Body, now: number): { kyori: number, ugoki: number, funbari: boolean, mae: number }?
+	local kiroku = body.oshiKiroku
+	if not kiroku then
+		return nil
+	end
+	local function round(value: number): number
+		return math.round(value * 100) / 100
+	end
+	return {
+		kyori = round(kiroku.kyori),
+		ugoki = round(kiroku.ugoki),
+		funbari = kiroku.funbari,
+		mae = round(now - kiroku.at),
+	}
+end
+
 -- フレームごとに動かす対象から外す（個体を消すとき）
 function Hanno.forget(body: Body)
 	reacting[body] = nil
+	stopPush(body)
 end
 
 return Hanno
