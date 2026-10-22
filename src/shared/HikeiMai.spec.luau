@@ -188,3 +188,82 @@ test(
 		expect(HikeiMai.sumiPopOf(tate.key) < 1.6).toBe(true)
 	end
 )
+
+test(
+	"スマホの秘計の枚の「済」の判子は、枚の大きさと位置を変えずに、枚からはみ出さない倍率で広げる",
+	function()
+		local minText = Config.SmallScreen.MinTextSize
+		local minTouch = Config.SmallScreen.MinTouchSize
+		local checked = 0
+		for width = 560, 2600, 80 do
+			for height = 240, 1100, 40 do
+				if width < height then
+					continue
+				end
+				local layout = TouchLayout.compute(width, height)
+				for slot, card in layout.hikei do
+					local where = `{width}x{height} の {slot} 枚目`
+					-- 枚は押せる大きさのまま（判子と光は枚の中だけで、枚を広げない）
+					if math.min(card.width, card.height) * layout.scale < minTouch - 1e-9 then
+						error(`{where}: 枚の短い辺が押せる大きさより小さい`)
+					end
+					local textSize, sumi = HikeiMai.touchSumiOf(card.width, card.height, layout.scale)
+					local k = HikeiMai.sumiPopOf(sumi, card.width, card.height)
+					expect(k >= 1 and k <= HikeiMai.SUMI_POP).toBe(true)
+					local cx, cy = sumi.x + sumi.width / 2, sumi.y + sumi.height / 2
+					local w, h = sumi.width * k, sumi.height * k
+					if
+						cx - w / 2 < -1e-9
+						or cx + w / 2 > card.width + 1e-9
+						or cy - h / 2 < -1e-9
+						or cy + h / 2 > card.height + 1e-9
+					then
+						error(`{where}: 「済」の判子（{k} 倍）が枚からはみ出す`)
+					end
+					expect(textSize * layout.scale >= minText - 1e-9).toBe(true)
+					checked += 1
+				end
+			end
+		end
+		expect(checked > 100).toBe(true)
+		-- 枚の下に寄せた札なので、一番小さいスマホでは 1.6 倍まで広げられず、枚の下端に届く倍率まで下げる
+		local small = TouchLayout.compute(560, 240)
+		local card = small.hikei[1]
+		local _, sumi = HikeiMai.touchSumiOf(card.width, card.height, small.scale)
+		local k = HikeiMai.sumiPopOf(sumi, card.width, card.height)
+		expect(k < HikeiMai.SUMI_POP).toBe(true)
+		expect(sumi.y + sumi.height / 2 + sumi.height * k / 2).toBeNear(card.height)
+		-- 枚の大きさを渡さなければ PC の枚（WIDTH x HEIGHT）で決める
+		local key = HikeiMai.haichiOf("1", "鬼神化").key
+		expect(HikeiMai.sumiPopOf(key)).toBe(HikeiMai.sumiPopOf(key, HikeiMai.WIDTH, HikeiMai.HEIGHT))
+	end
+)
+
+test(
+	"スマホの秘計の枚も、自分の秘計を使ったら PC の枚と同じ強さで金に光らせ、「済」を判子で広げる",
+	function()
+		expect(HikeiMai.HIKARI_TSUYOSA).toBe(0.2)
+		local touch = testkit.readFile("src/client/Controllers/TouchControlsController.luau") :: string
+		local hud = testkit.readFile("src/client/Controllers/HUDController.luau") :: string
+		expect(touch ~= nil and hud ~= nil).toBe(true)
+		for _, word in
+			{
+				"DaiEnshutsu.shinkiShiyoOf(",
+				"HikeiMai.sumiPopOf(sumi, rect.width, rect.height)",
+				"HikeiMai.SUMI_POP_TIME",
+				"HikeiMai.HIKARI_TIME",
+				"HikeiMai.HIKARI_TSUYOSA",
+				'DaiEnshutsuKanri.katachiOf("Hikei")',
+				"GekihaHyoji.isKeigen()",
+				'Name = "Hikari"',
+			}
+		do
+			if not string.find(touch, word, 1, true) then
+				error(`TouchControlsController.luau に「{word}」が無い`)
+			end
+		end
+		if not string.find(hud, "HikeiMai.HIKARI_TSUYOSA", 1, true) then
+			error("HUDController.luau の光の強さが HikeiMai.HIKARI_TSUYOSA でない")
+		end
+	end
+)

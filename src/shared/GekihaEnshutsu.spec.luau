@@ -1,4 +1,5 @@
 --!strict
+local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local GekihaEnshutsu = require("./GekihaEnshutsu")
 local HudKankaku = require("./HudKankaku")
@@ -965,5 +966,200 @@ test(
 		expect(GekihaEnshutsu.nokoriOf(GekihaEnshutsu.renzokuDeadline(state), 10)).toBe(1)
 		addAt(state, 5, 12)
 		expect(GekihaEnshutsu.nokoriOf(GekihaEnshutsu.renzokuDeadline(state), 12)).toBe(1)
+	end
+)
+
+-- 知らせの並びの先頭の枠の大きさ（HikeiNoticeController の HEIGHT と STRIPE。並びの倍率で縮める前）と、枠を使うタッチの画面
+-- （撃破の右に札を置けない画面）の配置。横長の画面を 560x240 から 2600x1100 まで調べる
+local SHIRASE_HEIGHT = 56
+local SHIRASE_OBI = 6
+local function shiraseLayouts(): { TouchLayout.Layout }
+	local list: { TouchLayout.Layout } = {}
+	for width = 560, 2600, 40 do
+		for height = 240, 1100, 20 do
+			if width >= height then
+				local layout = TouchLayout.compute(width, height)
+				if GekihaEnshutsu.fudaOkibaOf(GekihaEnshutsu.touchBashoOf(layout)) == "Shirase" then
+					table.insert(list, layout)
+				end
+			end
+		end
+	end
+	return list
+end
+
+-- 枠に出す中身（連続撃破の数と、端に縮めた節目の文）。幅は太字の見積もり（BattleStatus.textWidth）で数える
+local SHIRASE_FUDA: { GekihaEnshutsu.Fuda } = {
+	{ renzoku = 3, dankai = 1 },
+	{ renzoku = 12, dankai = 2 },
+	{ renzoku = 47, dankai = 3 },
+	{ renzoku = 120, dankai = 3 },
+	{ renzoku = 9999, dankai = 3 },
+	{ fushime = "100撃破", dankai = 0 },
+	{ fushime = "千人撃破", dankai = 1 },
+	{ fushime = "九万九千人撃破", dankai = 3 },
+}
+
+local function shiraseNarabiOf(
+	waku: GekihaEnshutsu.ShiraseWaku,
+	fuda: GekihaEnshutsu.Fuda
+): GekihaEnshutsu.ShiraseNarabi
+	local moji = GekihaEnshutsu.fudaMojiOf(fuda)
+	local midashi = moji.midashi
+	return GekihaEnshutsu.shiraseNarabiOf(
+		waku,
+		fuda,
+		BattleStatus.textWidth(moji.suuji, moji.suujiSize),
+		if midashi then BattleStatus.textWidth(midashi, GekihaEnshutsu.RENZOKU_MIDASHI_SIZE) else nil
+	)
+end
+
+test(
+	"札を出し直すとき、連続撃破は数だけを 1.5 倍、端に縮めた節目の文は 1.18 倍から戻す",
+	function()
+		expect(GekihaEnshutsu.fudaPopOf({ renzoku = 3, dankai = 1 })).toBe(1.5)
+		expect(GekihaEnshutsu.fudaPopOf({ renzoku = 25, dankai = 3 })).toBe(1.5)
+		expect(GekihaEnshutsu.fudaPopOf({ fushime = "300撃破", renzoku = 5, dankai = 1 })).toBe(1.18)
+		expect(GekihaEnshutsu.RENZOKU_FUSHIME_POP < GekihaEnshutsu.RENZOKU_SUUJI_POP).toBe(true)
+	end
+)
+
+test(
+	"狭い画面の知らせの並びの枠は、撃破の表示の札と同じく見出しと数を分け、数の左端を動かさず、どの画面でも枠に収める",
+	function()
+		local layouts = shiraseLayouts()
+		-- PM判断 10/22 09:45 の3つの狭い画面を含む
+		expect(#layouts > 100).toBe(true)
+		local minText = Config.SmallScreen.MinTextSize
+		local narrowest = math.huge
+		for _, layout in layouts do
+			local waku = { width = layout.hikeiNoticeWidth, height = SHIRASE_HEIGHT, obi = SHIRASE_OBI }
+			narrowest = math.min(narrowest, waku.width)
+			local where = `{layout.width * layout.scale}x{layout.height * layout.scale}`
+			-- 一番小さい文字（見出しの 14px）も、並びの倍率で縮めて読める下限を下回らない
+			if GekihaEnshutsu.RENZOKU_MIDASHI_SIZE * layout.hikeiNoticeScale < minText - 1e-9 then
+				error(`{where}: 見出しが読める下限より小さい`)
+			end
+			local suujiLeft: number? = nil
+			for _, fuda in SHIRASE_FUDA do
+				local narabi = shiraseNarabiOf(waku, fuda)
+				local suuji = narabi.suuji
+				local moji = GekihaEnshutsu.fudaMojiOf(fuda)
+				expect(suuji.height).toBe(moji.suujiSize)
+				if moji.suujiSize * layout.hikeiNoticeScale < minText - 1e-9 then
+					error(`{where}: 数が読める下限より小さい`)
+				end
+				-- 数（か節目の文）は左の帯の右の余白から枠の右の余白までに入り、窓の残りの細線の上に置く
+				if suuji.x < SHIRASE_OBI + 10 or suuji.x + suuji.width > waku.width - 10 or suuji.y < 0 then
+					error(`{where}: {moji.suuji} が枠からはみ出す`)
+				end
+				expect(suuji.y + suuji.height <= narabi.nokori.y).toBe(true)
+				expect(narabi.nokori.x).toBe(SHIRASE_OBI + 10)
+				expect(narabi.nokori.x + narabi.nokori.width).toBe(waku.width - 10)
+				expect(narabi.nokori.y + narabi.nokori.height <= SHIRASE_HEIGHT).toBe(true)
+				local midashi = narabi.midashi
+				if fuda.fushime then
+					expect(midashi).toBe(nil)
+					expect(suuji.x).toBe(SHIRASE_OBI + 10)
+				else
+					if not midashi then
+						error("見出しが無い")
+					end
+					-- 見出しは左の帯の右に、数はその右に Kumi あけ、下端をそろえる。数の左端は桁によらず同じ
+					expect(midashi.x).toBe(SHIRASE_OBI + 10)
+					expect(suuji.x - (midashi.x + midashi.width)).toBe(HudKankaku.Kumi)
+					expect(midashi.y + midashi.height).toBe(suuji.y + suuji.height)
+					suujiLeft = suujiLeft or suuji.x
+					expect(suuji.x).toBe(suujiLeft)
+				end
+				-- 広げる倍率は fudaPopOf を上限にし、下の真ん中を要に広げた数が左の帯の右から枠の右端・上端までに収まる
+				local k = narabi.pop
+				expect(k >= 1 and k <= GekihaEnshutsu.fudaPopOf(fuda)).toBe(true)
+				local cx, bottom = suuji.x + suuji.width / 2, suuji.y + suuji.height
+				local w, h = suuji.width * k, suuji.height * k
+				if cx - w / 2 < SHIRASE_OBI - 1e-9 or cx + w / 2 > waku.width + 1e-9 or bottom - h < -1e-9 then
+					error(`{where}: {moji.suuji} を {k} 倍に広げると枠からはみ出す`)
+				end
+				-- 3 桁までの連続撃破は、どの画面でも資料の A の 1.5 倍のまま広げる
+				if fuda.renzoku and fuda.renzoku < 1000 then
+					expect(k).toBe(1.5)
+				end
+			end
+		end
+		-- 一番狭い枠（560x240 などで左の秘計の枚に近づかない幅まで狭めた枠）でも上を満たした
+		expect(narrowest < 320).toBe(true)
+	end
+)
+
+test(
+	"狭い画面の知らせの並びの枠の、段階が上がったときの払い・朱の斬線・金の飛沫は、枠の中に収める",
+	function()
+		local dot = GekihaEnshutsu.SHIRASE_SHIBUKI_SIZE * math.sqrt(2) / 2
+		for _, layout in shiraseLayouts() do
+			local waku = { width = layout.hikeiNoticeWidth, height = SHIRASE_HEIGHT, obi = SHIRASE_OBI }
+			for _, count in { 3, 12, 47, 120, 9999 } do
+				local fuda = { renzoku = count, dankai = GekihaEnshutsu.dankaiOf(count) }
+				local kazari = GekihaEnshutsu.shiraseKazariOf(waku, shiraseNarabiOf(waku, fuda))
+				-- 払いは左の帯の右から枠の右端まで、上下を少しあける
+				local harai = kazari.harai
+				expect(harai.x).toBe(SHIRASE_OBI)
+				expect(harai.x + harai.width).toBe(waku.width)
+				expect(harai.y > 0 and harai.y + harai.height < SHIRASE_HEIGHT).toBe(true)
+				-- 狭い画面のどの枠でも、斬線と飛沫は枠に収まって出せる
+				local shu = kazari.shu
+				local origin = kazari.shibuki
+				if not (shu and origin) then
+					error(`{waku.width} 幅の枠で {count} の斬線か飛沫が出せない`)
+				end
+				expect(#kazari.shibukiSaki).toBe(#GekihaEnshutsu.SHIRASE_SHIBUKI_MUKI)
+				for _, ten in { origin, table.unpack(kazari.shibukiSaki) } do
+					expect(ten.x - dot >= SHIRASE_OBI and ten.x + dot <= waku.width).toBe(true)
+					expect(ten.y - dot >= 0 and ten.y + dot <= SHIRASE_HEIGHT).toBe(true)
+				end
+			end
+		end
+		-- 斬線と飛沫が収まらない枠（狭すぎる枠）では出さない。払いは出す
+		local waku = { width = 90, height = SHIRASE_HEIGHT, obi = SHIRASE_OBI }
+		local kazari = GekihaEnshutsu.shiraseKazariOf(waku, shiraseNarabiOf(waku, { renzoku = 9999, dankai = 3 }))
+		expect(kazari.shibuki).toBe(nil)
+		expect(#kazari.shibukiSaki).toBe(0)
+		expect(kazari.harai.width).toBe(90 - SHIRASE_OBI)
+		-- 札の飾りと同じ長さ・太さ・傾き・秒数
+		expect({
+			GekihaEnshutsu.RENZOKU_SHU_LENGTH,
+			GekihaEnshutsu.RENZOKU_SHU_THICKNESS,
+			GekihaEnshutsu.RENZOKU_SHU_ANGLE,
+			GekihaEnshutsu.RENZOKU_HARAI_TIME,
+			GekihaEnshutsu.RENZOKU_SHU_TIME,
+		}).toEqual({ 56, 3, -18, 0.12, 0.3 })
+	end
+)
+
+test(
+	"知らせの並びの枠は HikeiNoticeController の枠の大きさで並べ、見出しと数を分けた部品で出す",
+	function()
+		local source = testkit.readFile("src/client/Controllers/HikeiNoticeController.luau") :: string
+		expect(source ~= nil).toBe(true)
+		for _, line in
+			{
+				`\nlocal HEIGHT = {SHIRASE_HEIGHT}\n`,
+				`\nlocal STRIPE = {SHIRASE_OBI}\n`,
+				"\nlocal SEN_BOTTOM = 5\n",
+				"GekihaEnshutsu.shiraseNarabiOf(",
+				"GekihaEnshutsu.shiraseKazariOf(",
+				'Name = "Midashi"',
+				'Name = "Suuji"',
+			}
+		do
+			if not string.find(source, line, 1, true) then
+				error(`HikeiNoticeController.luau に「{line}」が無い`)
+			end
+		end
+		-- 前の、文全体を 1.18 倍にする RichText の1行は残さない
+		for _, word in { "GEKIHA_POP", "gekihaRichOf" } do
+			if string.find(source, word, 1, true) then
+				error(`HikeiNoticeController.luau に「{word}」が残る`)
+			end
+		end
 	end
 )

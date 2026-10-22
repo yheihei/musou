@@ -1,6 +1,6 @@
 --!strict
 -- 戦闘の HUD の大演出の順番（#182 の PM判断 10/21 20:52）。撃破の節目の大見出し（GekihaHyoji）・自分の秘計の枚の払い
--- （HUDController）・拠点の制圧の知らせの払い（HikeiNoticeController。10/22 朝）を同時に1件にし、危機の間は端に縮める。判断は ReplicatedStorage.Shared.DaiEnshutsu、秒数は Config.luau の
+-- （HUDController。タッチの配置では枚の金の光だけ。TouchControlsController）・拠点の制圧の知らせの払い（HikeiNoticeController。10/22 朝）を同時に1件にし、危機の間は端に縮める。判断は ReplicatedStorage.Shared.DaiEnshutsu、秒数は Config.luau の
 -- DaiEnshutsu 節にある。HUDController が start を呼ぶ。
 --
 -- - 危機の出来事は、画面にもう出ている事実から読む（新しい Remote と別系統の知らせは作らない）。味方軍の拠点の孤立
@@ -27,8 +27,8 @@ local KYOTEN_FOLDER = "Kyoten"
 local BUTAI_FOLDER = "Butai"
 
 local state = DaiEnshutsu.new()
--- 大演出を打ち切るときに呼ぶ関数（大演出の種類ごと）
-local uchikiri: { [DaiEnshutsu.Shurui]: () -> () } = {}
+-- 大演出を打ち切るときに呼ぶ関数（大演出の種類ごと。自分の秘計は PC の枚とスマホの枚の2つ）
+local uchikiri: { [DaiEnshutsu.Shurui]: { () -> () } } = {}
 -- 自分の体力の割合（キャラクターがいなければ nil）
 local tairyoku: number? = nil
 local started = false
@@ -51,8 +51,7 @@ end
 
 local function cut(list: { DaiEnshutsu.Shurui })
 	for _, shurui in list do
-		local callback = uchikiri[shurui]
-		if callback then
+		for _, callback in uchikiri[shurui] or {} do
 			callback()
 		end
 	end
@@ -68,9 +67,14 @@ function DaiEnshutsuKanri.owaru(shurui: DaiEnshutsu.Shurui)
 	DaiEnshutsu.owaru(state, shurui)
 end
 
--- 大演出 shurui を打ち切るときに呼ぶ関数を渡す（呼ばれたら薄く消す）
+-- 大演出 shurui を打ち切るときに呼ぶ関数を渡す（呼ばれたら薄く消す）。同じ種類に何度か渡すと、打ち切るときに全部を呼ぶ
 function DaiEnshutsuKanri.onUchikiri(shurui: DaiEnshutsu.Shurui, callback: () -> ())
-	uchikiri[shurui] = callback
+	local list = uchikiri[shurui]
+	if not list then
+		list = {}
+		uchikiri[shurui] = list
+	end
+	table.insert(list, callback)
 end
 
 -- 危機の出来事が起きた。危機を始め（続いていれば延ばし）、出している大演出を打ち切る

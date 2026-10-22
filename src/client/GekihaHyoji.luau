@@ -15,7 +15,8 @@
 --   白→薄い金→金にし、段階が上がったときに墨の払い・短い朱の斬線・金の飛沫を足す（GekihaEnshutsu.renzokuMieOf）。
 --   札を置けない画面（タッチの配置の多く。GekihaEnshutsu.fudaOkibaOf）では、連続撃破と端に縮めた節目の文を、知らせの並び
 --   （右上、ミニマップの左）の先頭の枠に一時に出す（#182 の PM判断 2026-10-22 09:45。枠は HikeiNoticeController が
---   setShiraseWaku で渡す。危機の知らせを先にし、ほかの知らせを消さない決まりは DaiEnshutsu.gekihaWakuOf）
+--   setShiraseWaku で渡す。危機の知らせを先にし、ほかの知らせを消さない決まりは DaiEnshutsu.gekihaWakuOf。枠でも見出しと数を
+--   分け、段階が上がったら数だけを広げて、払い・朱の斬線・飛沫を枠の中に出す）
 -- - 節目：置き場所（GekihaEnshutsu の pcBashoOf・touchBashoOf）に大見出しを出す。墨の扇形が開き（約 0.12 秒で入る）、白から金の
 --   大見出しと金の飛沫、500ごとから金色の切り返しと文字の残像、1000ごとは切り返しを2本にして数字の残像も出し、格の秒数
 --   （FushimeTime）の後に DaiEnshutsu 節の Kieru 秒で消す。大演出は同時に1件で、危機（DaiEnshutsuKanri）・置けない画面・自分の
@@ -120,17 +121,16 @@ local SHIBUKI_SIZE = 6
 local SHIBUKI_TIME = 0.35
 local SHIBUKI_MUKI = { Vector2.new(-46, -24), Vector2.new(-58, 8), Vector2.new(-24, 28), Vector2.new(-30, -36) }
 local SHIBUKI_FUSHIME = { 2, 3, 4 }
--- 連続撃破の札の、帯の透明度・消すのにかける秒数・端に縮めた節目の文を出すときに広げる倍率（段階が上がったときに数を広げる
--- 倍率は GekihaEnshutsu.RENZOKU_SUUJI_POP）
+-- 連続撃破の札の、帯の透明度・消すのにかける秒数（出し直すときに数か節目の文を広げる倍率は GekihaEnshutsu.fudaPopOf）
 local RENZOKU_OBI_TRANSPARENCY = 0.3
 local RENZOKU_FADE = 0.4
-local RENZOKU_POP = 1.18
--- 連続撃破の札の墨の払い（帯が右から左へ伸びる秒数）と、短い朱の斬線の長さ・太さ・傾き（度）・出しておく秒数
-local RENZOKU_HARAI = 0.12
-local SHU_LENGTH = 56
-local SHU_THICKNESS = 3
-local SHU_ANGLE = -18
-local SHU_TIME = 0.3
+-- 連続撃破の札の墨の払い（帯が右から左へ伸びる秒数）と、短い朱の斬線の長さ・太さ・傾き（度）・出しておく秒数（知らせの並びの
+-- 枠の飾りと同じ値。GekihaEnshutsu）
+local RENZOKU_HARAI = GekihaEnshutsu.RENZOKU_HARAI_TIME
+local SHU_LENGTH = GekihaEnshutsu.RENZOKU_SHU_LENGTH
+local SHU_THICKNESS = GekihaEnshutsu.RENZOKU_SHU_THICKNESS
+local SHU_ANGLE = GekihaEnshutsu.RENZOKU_SHU_ANGLE
+local SHU_TIME = GekihaEnshutsu.RENZOKU_SHU_TIME
 -- 連続撃破の札の段階ごとの文字の色（GekihaEnshutsu.renzokuMieOf の iro）
 local RENZOKU_IRO: { [GekihaEnshutsu.RenzokuIro]: Color3 } = {
 	Shiro = Color3.new(1, 1, 1),
@@ -695,7 +695,7 @@ local function showTag(fuda: GekihaEnshutsu.Fuda, pop: boolean): boolean
 	g.renzoku.Visible = true
 	if pop and not isKeigen() then
 		-- 段階が上がったときは数だけを 1.5 倍から戻す（資料の A）。端に縮めた節目の文は少しだけ広げる
-		g.renzokuSuujiPop.Scale = if fuda.fushime then RENZOKU_POP else GekihaEnshutsu.RENZOKU_SUUJI_POP
+		g.renzokuSuujiPop.Scale = GekihaEnshutsu.fudaPopOf(fuda)
 		track(
 			renzokuTweens,
 			g.renzokuSuujiPop,
@@ -836,7 +836,7 @@ local function renzokuKazari(mie: GekihaEnshutsu.RenzokuMie)
 end
 
 -- 札に連続撃破の数を出す（節目の文を出している間は、節目の後に出す）。文字の色は段階 dankai で白→薄い金→金にし、段階が
--- 上がったとき（agatta）は札を少し広げて飾りを足す（飾りは撃破の表示の札だけ）
+-- 上がったとき（agatta）は数を広げて飾りを足す（知らせの並びの枠では、枠が数を広げて枠の中に飾りを出す）
 local function showRenzoku(count: number, dankai: number, agatta: boolean)
 	renzokuCount = count
 	renzokuDankai = dankai

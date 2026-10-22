@@ -23,7 +23,8 @@
 --   DaiEnshutsu.gekihaWakuOf）
 -- - 連続撃破の札の文字と並び（fudaMojiOf・fudaNarabiOf）。資料の A の大量撃破にそろえ、小さい「連続撃破」の見出しの右に、段階
 --   ごとに大きくする数を出し、段階が上がったら数だけを 1.5 倍から戻す。札の下に、連続撃破が途切れるまでの窓の残りを金の細線で
---   減らして見せる（nokoriOf）
+--   減らして見せる（nokoriOf）。知らせの並びの先頭の枠も、見出しと数を分けて同じ強弱と動きにし（shiraseNarabiOf。広げた数は
+--   枠からはみ出さない倍率まで）、段階が上がったときの払い・朱の斬線・金の飛沫は枠の中に収めて出す（shiraseKazariOf）
 -- - 撃破の表示の枠の中の並び（wakuOf・suujiOf）。PC は数字の右に縦書きの「撃破」を寄せ、数字の右端を桁によらず動かさない。
 --   タッチの配置は左に横書きの「撃破」（読める大きさ）、数字の左端を動かさない。琥珀の短い斜線は数字の動かない端に添える
 -- - 演出の軽減（KEIGEN_ATTRIBUTE。Auto なら Roblox の設定のモーションの軽減）の間は、広げる・動かす・残像・閃光を抑える
@@ -161,6 +162,39 @@ export type FudaNarabi = {
 -- 札を置けない画面で一時に使う知らせの並び（右上、ミニマップの左）の先頭の枠（#182 の PM判断 2026-10-22 09:45）
 export type FudaOkiba = "Fuda" | "Shirase"
 
+-- 知らせの並びの先頭の枠（HikeiNoticeController の Gekiha）の大きさ。並びの倍率で縮める前のピクセルで、obi は左端の帯の幅
+export type ShiraseWaku = {
+	width: number,
+	height: number,
+	obi: number,
+}
+
+-- 知らせの並びの枠の中の並び（枠の左上からのピクセル。並びの倍率で縮める前）。見出しと数（か節目の文）の箱（下端をそろえる。
+-- 見出しが無ければ nil）と、窓の残りの細線（一番長いとき）と、出し直すときに数を広げる倍率（fudaPopOf を上限に、数の下の
+-- 真ん中を要にして左の帯の右から枠の右端と上端までに収まる倍率。1 より小さくしない）
+export type ShiraseNarabi = {
+	midashi: Rect?,
+	suuji: Rect,
+	nokori: Rect,
+	pop: number,
+}
+
+-- 枠の中の点（ピクセル）
+export type Ten = {
+	x: number,
+	y: number,
+}
+
+-- 知らせの並びの枠の、段階が上がったときの飾りの置き場所（枠の左上からのピクセル）。墨の払いの帯（左の帯の右から枠の右端まで。
+-- 右端を要に伸ばす）、短い朱の斬線の中心（数の真ん中。長さと傾きは札と同じ）、金の飛沫の出る点（数の右）と飛んだ先
+-- （SHIRASE_SHIBUKI_MUKI の順）。斬線と飛沫は、枠の中（左の帯の右）に収まらなければ nil（出さない）
+export type ShiraseKazari = {
+	harai: Rect,
+	shu: Ten?,
+	shibuki: Ten?,
+	shibukiSaki: { Ten },
+}
+
 -- まとめている途中の加算
 type Matome = {
 	count: number,
@@ -218,6 +252,22 @@ GekihaEnshutsu.RENZOKU_FUSHIME_SIZE = 20
 -- 戻すまでの秒数
 GekihaEnshutsu.RENZOKU_SUUJI_POP = 1.5
 GekihaEnshutsu.RENZOKU_SUUJI_POP_TIME = 0.25
+-- 端に縮めた節目の文を札に出すときに、文を少しだけ広げる倍率（数だけを広げる連続撃破より弱く）
+GekihaEnshutsu.RENZOKU_FUSHIME_POP = 1.18
+-- 段階が上がったときの札の飾り。墨の払いが伸びる秒数と、短い朱の斬線の長さ・太さ・傾き（度）・出しておく秒数
+-- （撃破の表示の札 GekihaHyoji と、知らせの並びの枠 HikeiNoticeController で同じ値）
+GekihaEnshutsu.RENZOKU_HARAI_TIME = 0.12
+GekihaEnshutsu.RENZOKU_SHU_LENGTH = 56
+GekihaEnshutsu.RENZOKU_SHU_THICKNESS = 3
+GekihaEnshutsu.RENZOKU_SHU_ANGLE = -18
+GekihaEnshutsu.RENZOKU_SHU_TIME = 0.3
+-- 知らせの並びの枠の金の飛沫の大きさ（菱形の一辺）と飛ぶ向き（ピクセル。拠点制圧の知らせの飛沫と同じ向き）
+GekihaEnshutsu.SHIRASE_SHIBUKI_SIZE = 6
+GekihaEnshutsu.SHIRASE_SHIBUKI_MUKI = {
+	{ x = 30, y = -14 },
+	{ x = 46, y = 4 },
+	{ x = 20, y = 18 },
+} :: { Ten }
 -- 札の窓の残りの細線（資料の A の「窓の残りを金の細線で減らす」）の長さと太さ。数の右端から左へ引き、連続撃破が途切れる
 -- まで（RenzokuWindow 秒）で 0 まで縮める
 GekihaEnshutsu.RENZOKU_NOKORI_LENGTH = 140
@@ -225,6 +275,12 @@ GekihaEnshutsu.RENZOKU_NOKORI_THICKNESS = 2
 -- 札の右の余白と、細線の上に空ける高さ
 local RENZOKU_PADDING = 10
 local RENZOKU_NOKORI_SPACE = 4
+-- 知らせの並びの枠の、左の帯の右と枠の右の余白、窓の残りの細線の中心の枠の下端からの高さ（HikeiNoticeController の SEN_BOTTOM と
+-- 同じ値）、墨の払いの上下の余白の合計（拠点制圧の知らせの払いと同じ）、金の飛沫の出る点の数の右端からの離れ
+local SHIRASE_PADDING = 10
+local SHIRASE_NOKORI_BOTTOM = 5
+local SHIRASE_HARAI_INSET = 8
+local SHIRASE_SHIBUKI_GAP = 6
 
 -- 撃破の表示の枠（設計の大きさ。TouchLayout の GEKIHASU_WIDTH・GEKIHASU_HEIGHT と同じ値）と、数字の文字の大きさ（平常時と、
 -- 桁が多くて枠に入らないときに縮める下限。タッチの一番小さい倍率 0.375 でも 12 ピクセル）、数字の縦の中心
@@ -450,6 +506,87 @@ end
 -- 画面）知らせの並びの先頭の枠。PC は札の帯をいつも空けているので、いつも撃破の表示の札（PC の配置は変えない）
 function GekihaEnshutsu.fudaOkibaOf(basho: Basho): FudaOkiba
 	return if basho.renzoku then "Fuda" else "Shirase"
+end
+
+-- 札の中身 fuda を出し直すとき（段階が上がったか節目）に、数（か節目の文）を広げる倍率。連続撃破は資料の A の 1.5 倍、
+-- 端に縮めた節目の文は少しだけ（RENZOKU_FUSHIME_POP）
+function GekihaEnshutsu.fudaPopOf(fuda: Fuda): number
+	return if fuda.fushime then GekihaEnshutsu.RENZOKU_FUSHIME_POP else GekihaEnshutsu.RENZOKU_SUUJI_POP
+end
+
+-- 知らせの並びの先頭の枠 waku に札の中身 fuda を出すときの並び（#182 の PM判断 10/22 09:45 の狭い画面の枠を、撃破の表示の札と
+-- 同じ強弱にする）。suujiWidth は数（か節目の文）の幅、midashiWidth は見出しの幅（見出しが無ければ nil）。左の帯の右に余白を
+-- あけて、小さい見出しの右に HUD の間隔の決まりの Kumi をあけて数を置き（数の左端は桁によらず動かさない）、どちらも枠の高さの
+-- 真ん中に一番大きい数（28px）が来る線に下端をそろえる。窓の残りの細線は下の縁の上に、左の余白から右の余白まで引く。
+-- 段階が上がったら数だけを fudaPopOf の倍率まで広げるが、数の下の真ん中を要にして枠からはみ出すなら、はみ出さない倍率まで下げる
+function GekihaEnshutsu.shiraseNarabiOf(
+	waku: ShiraseWaku,
+	fuda: Fuda,
+	suujiWidth: number,
+	midashiWidth: number?
+): ShiraseNarabi
+	local moji = GekihaEnshutsu.fudaMojiOf(fuda)
+	local sizes = GekihaEnshutsu.RENZOKU_SUUJI_SIZES
+	local bottom = waku.height / 2 + sizes[#sizes] / 2
+	local left = waku.obi + SHIRASE_PADDING
+	local x = left
+	local midashi: Rect? = nil
+	if moji.midashi and midashiWidth then
+		local size = GekihaEnshutsu.RENZOKU_MIDASHI_SIZE
+		midashi = rect(left, bottom - size, midashiWidth, size)
+		x = left + midashiWidth + HudKankaku.Kumi
+	end
+	local suuji = rect(x, bottom - moji.suujiSize, suujiWidth, moji.suujiSize)
+	local thickness = GekihaEnshutsu.RENZOKU_NOKORI_THICKNESS
+	local nokori =
+		rect(left, waku.height - SHIRASE_NOKORI_BOTTOM - thickness / 2, waku.width - left - SHIRASE_PADDING, thickness)
+	local cx = suuji.x + suuji.width / 2
+	local pop = GekihaEnshutsu.fudaPopOf(fuda)
+	if suuji.width > 0 then
+		pop = math.min(pop, (cx - waku.obi) * 2 / suuji.width, (waku.width - cx) * 2 / suuji.width)
+	end
+	if suuji.height > 0 then
+		pop = math.min(pop, bottom / suuji.height)
+	end
+	return { midashi = midashi, suuji = suuji, nokori = nokori, pop = math.max(1, pop) }
+end
+
+-- 点 (x, y) を中心にした幅 halfX*2・高さ halfY*2 の範囲が、枠 waku の中（左の帯の右）に収まるか
+local function inShirase(waku: ShiraseWaku, x: number, y: number, halfX: number, halfY: number): boolean
+	return x - halfX >= waku.obi and x + halfX <= waku.width and y - halfY >= 0 and y + halfY <= waku.height
+end
+
+-- 知らせの並びの先頭の枠 waku の、段階が上がったときの飾りの置き場所（並びは shiraseNarabiOf）。撃破の表示の札の飾り
+-- （renzokuMieOf）を枠の中に移し、墨の払いは左の帯の右から枠の右端までの帯、短い朱の斬線は数の真ん中を斜めに切り、金の飛沫は
+-- 数の右から飛ばす。斬線と飛沫は、傾けた線と飛んだ菱形が枠の中に収まらなければ出さない（枠の外の操作ボタンやミニマップへ
+-- 掛けない）
+function GekihaEnshutsu.shiraseKazariOf(waku: ShiraseWaku, narabi: ShiraseNarabi): ShiraseKazari
+	local suuji = narabi.suuji
+	local harai = rect(waku.obi, SHIRASE_HARAI_INSET / 2, waku.width - waku.obi, waku.height - SHIRASE_HARAI_INSET)
+	-- 傾けた斬線を囲む範囲の半分
+	local angle = math.rad(GekihaEnshutsu.RENZOKU_SHU_ANGLE)
+	local half = GekihaEnshutsu.RENZOKU_SHU_LENGTH / 2
+	local thick = GekihaEnshutsu.RENZOKU_SHU_THICKNESS / 2
+	local shuHalfX = half * math.abs(math.cos(angle)) + thick * math.abs(math.sin(angle))
+	local shuHalfY = half * math.abs(math.sin(angle)) + thick * math.abs(math.cos(angle))
+	local shuX, shuY = suuji.x + suuji.width / 2, suuji.y + suuji.height / 2
+	local shu: Ten? = if inShirase(waku, shuX, shuY, shuHalfX, shuHalfY) then { x = shuX, y = shuY } else nil
+	-- 45 度に傾けた菱形を囲む範囲の半分
+	local dot = GekihaEnshutsu.SHIRASE_SHIBUKI_SIZE * math.sqrt(2) / 2
+	local origin = { x = suuji.x + suuji.width + SHIRASE_SHIBUKI_GAP, y = suuji.y + suuji.height / 2 }
+	local saki: { Ten } = {}
+	local fits = inShirase(waku, origin.x, origin.y, dot, dot)
+	for _, muki in GekihaEnshutsu.SHIRASE_SHIBUKI_MUKI do
+		local to = { x = origin.x + muki.x, y = origin.y + muki.y }
+		fits = fits and inShirase(waku, to.x, to.y, dot, dot)
+		table.insert(saki, to)
+	end
+	return {
+		harai = harai,
+		shu = shu,
+		shibuki = if fits then origin else nil,
+		shibukiSaki = if fits then saki else {},
+	}
 end
 
 -- 撃破の表示の枠の中の並び。touch はタッチの配置か、touchScale はその倍率（横書きの「撃破」を読める大きさにする）。

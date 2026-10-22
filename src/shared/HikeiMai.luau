@@ -12,7 +12,8 @@
 -- - 自分の秘計を使った枚は、資料の A の秘計発動にそろえて、枚を金に光らせて HIKARI_TIME 秒で引き、キーの札の「済」を判子のように
 --   広げてから戻す（sumiPopOf。#182 の PM判断 10/22 09:45 の原案比較）。使用済みはすぐ出す決まりのまま、出した瞬間に広げるだけ
 -- - スマホの秘計の枚（TouchControlsController。名前だけの大きい枚）の使用済みも、名前の下に同じ短い「済」の印を小さい札で出す
---   （touchSumiOf。#182 の PM判断 10/22 朝に、原案との差として直した）
+--   （touchSumiOf。#182 の PM判断 10/22 朝に、原案との差として直した）。自分の秘計を使った枚は PC と同じく金に光らせて引き、
+--   「済」を判子のように広げてから戻す（sumiPopOf に枚の大きさを渡す。枚の大きさと位置は変えない）
 
 local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
@@ -51,6 +52,8 @@ HikeiMai.SUMI_TEXT = "済"
 HikeiMai.SUMI_POP = 1.6
 HikeiMai.SUMI_POP_TIME = 0.15
 HikeiMai.HIKARI_TIME = 0.25
+-- 枚を金に光らせるときの、一番明るいときの地の透明度（PC の枚とスマホの枚で同じ）
+HikeiMai.HIKARI_TSUYOSA = 0.2
 
 -- キーの札の高さと、一番狭い幅、文字の左右の余白の合計
 local KEY_HEIGHT = 20
@@ -86,12 +89,14 @@ function HikeiMai.keyTextOf(keyText: string, used: boolean): string
 	return if used then HikeiMai.SUMI_TEXT else keyText
 end
 
--- 自分の秘計を使った枚のキーの札 key（「済」）を、札の真ん中を要にして広げる倍率。SUMI_POP まで広げ、札が枚からはみ出すなら
--- はみ出さない倍率まで下げる（ゲームパッドの長い表記の札も枚の内で広げる）。1 より小さくはしない
-function HikeiMai.sumiPopOf(key: Rect): number
+-- 自分の秘計を使った枚の「済」の札 key（PC はキーの札、スマホは touchSumiOf の札）を、札の真ん中を要にして広げる倍率。
+-- SUMI_POP まで広げ、札が枚（cardWidth x cardHeight。省くと PC の枚の WIDTH x HEIGHT）からはみ出すなら、はみ出さない倍率まで
+-- 下げる（ゲームパッドの長い表記の札と、スマホの枚の下に寄せた札も枚の内で広げる）。1 より小さくはしない
+function HikeiMai.sumiPopOf(key: Rect, cardWidth: number?, cardHeight: number?): number
+	local width, height = cardWidth or HikeiMai.WIDTH, cardHeight or HikeiMai.HEIGHT
 	local cx, cy = key.x + key.width / 2, key.y + key.height / 2
-	local fitX = if key.width > 0 then math.min(cx, HikeiMai.WIDTH - cx) * 2 / key.width else HikeiMai.SUMI_POP
-	local fitY = if key.height > 0 then math.min(cy, HikeiMai.HEIGHT - cy) * 2 / key.height else HikeiMai.SUMI_POP
+	local fitX = if key.width > 0 then math.min(cx, width - cx) * 2 / key.width else HikeiMai.SUMI_POP
+	local fitY = if key.height > 0 then math.min(cy, height - cy) * 2 / key.height else HikeiMai.SUMI_POP
 	return math.max(1, math.min(HikeiMai.SUMI_POP, fitX, fitY))
 end
 

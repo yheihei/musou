@@ -21,6 +21,13 @@
 --   印を名前の下に弱い金属の色の札で出す（#182 の PM判断 10/22 朝。大きさと位置は ReplicatedStorage.Shared.HikeiMai の
 --   touchSumiOf で、縮めた画面でも読める下限の大きさにする）。持ち込みの無い枚は出さない。暗いボタンも押せば送る
 --   （使えるかはサーバーが決める）
+-- - 自分の秘計を使ったとき（使用済みが新しく増えた枚。初めて読んだ値と減ったときは出さない。DaiEnshutsu.shinkiShiyoOf）は、
+--   PC の枚（HUDController）と同じく、「済」の札を判子のように HikeiMai.SUMI_POP 倍から SUMI_POP_TIME 秒で戻し（枚からはみ出す
+--   倍率は下げる。HikeiMai.sumiPopOf。危機の間も出す）、大演出を出せるとき（DaiEnshutsuKanri。危機の間は出さない）は枚を金に
+--   光らせて HIKARI_TIME 秒で引く（#182 の PM判断 10/22 09:45 の原案比較の続き）。枚の大きさ・位置・押せる範囲は変えない。
+--   演出の軽減の間は広げず、光らせない。PC の枚の墨の払いと金の線（1.5 秒）は出さない（押す枚の上に長く重ねず、秘計の知らせの
+--   並びの発動の知らせと光・判子で足りるため）。確認用に、PlayerGui.TouchControls の Attribute に光らせた回数（HikariKaisu）・
+--   最後の出し方（SaigoHikariKatachi。Midashi か Hashi）・最後の判子の倍率（SaigoSumiPop。広げなければ 1）を書く
 -- - ボタンと秘計の枚は、HUD の共通の意匠（#182 の PM判断 10/21 09:50。HUD の監査の 14）の暗い地（墨）と薄い金属の縁にし、
 --   PC の秘計の枚と同じ地と縁の透明度・角の丸み・使用済みの斜めの線にする（HudIsho.Mai）。押している間は地を濃くして
 --   縁を金で太くし、使えない見た目（ストックの無い奥義・使用済みの秘計）では地を薄くして文字と縁を弱い金属の色にする
@@ -32,13 +39,17 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local DaiEnshutsu = require(ReplicatedStorage.Shared.DaiEnshutsu)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HikeiMai = require(ReplicatedStorage.Shared.HikeiMai)
 local OugiHyoji = require(ReplicatedStorage.Shared.OugiHyoji)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
+local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
+local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local PartyClient = require(script.Parent.Parent.PartyClient)
@@ -89,8 +100,15 @@ type HikeiCard = {
 	view: View,
 	name: TextLabel,
 	used: TextLabel,
+	-- 「済」の判子を広げる倍率と、今の配置で広げてよい一番大きい倍率（HikeiMai.sumiPopOf）
+	usedPop: UIScale,
+	sumiPop: number,
 	-- 使用済みの印。枚を斜めに切る線
 	sen: Frame,
+	-- 自分の秘計を使ったときに枚を金に光らせる地と、その Tween、出し直したら古い処理を捨てる番号
+	hikari: Frame,
+	tweens: { Tween },
+	token: number,
 }
 
 local screen: ScreenGui
@@ -102,6 +120,9 @@ local ougi: View
 local ougiStock: TextLabel
 local ougiStockFuchi: UIStroke
 local hikeiCards: { HikeiCard } = {}
+-- 前に読んだ秘計の使用済み（自分の秘計を使った枚を見分ける。まだ読んでいなければ nil）と、光らせた回数（確認用の Attribute）
+local lastUsed: { string }? = nil
+local hikariKaisu = 0
 -- 収まらないと警告した画面の大きさ。同じ大きさで何度も警告しない
 local warnedSize: Vector2? = nil
 
@@ -263,6 +284,18 @@ local function buildGui()
 		end)
 		view.button.Visible = false
 		-- 名前は PC の秘計の枚と同じ暗い縁取り。枚の内側の左右は小さい札の余白（HudKankaku.FudaYoko）
+		-- 自分の秘計を使ったときに枚を金に光らせる地（PC の枚と同じ。名前と印の下に描く。入力は受け取らない）
+		local hikari = Ui.create("Frame", {
+			Name = "Hikari",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = HudIsho.Color.Kin,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Active = false,
+			ZIndex = 1,
+			Visible = false,
+			Parent = view.button,
+		}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, HudIsho.Mai.Kado) }) })
 		local name = Ui.text({
 			Name = "HikeiName",
 			Position = UDim2.fromOffset(HudKankaku.FudaYoko, HIKEI_NAME_Y),
@@ -270,16 +303,20 @@ local function buildGui()
 			Font = Ui.Font.Heavy,
 			TextSize = Ui.TextSize.Title,
 			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 2,
 			Parent = view.button,
 		})
 		HudIsho.rinkaku(name, 1.5)
-		-- 使用済みの「済」の札（PC の枚のキーの札と同じ短い印。赤くせず弱い金属の色）。大きさと位置は applyLayout が決める
+		-- 使用済みの「済」の札（PC の枚のキーの札と同じ短い印。赤くせず弱い金属の色）。大きさと位置は applyLayout が決め、
+		-- 判子を真ん中から広げるので真ん中を要に置く
 		local used = Ui.text({
 			Name = "Used",
+			AnchorPoint = Vector2.new(0.5, 0.5),
 			Font = Ui.Font.Heavy,
 			TextColor3 = HudIsho.NibuKinzoku,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Text = HikeiMai.SUMI_TEXT,
+			ZIndex = 2,
 			Visible = false,
 			Parent = view.button,
 		})
@@ -291,15 +328,27 @@ local function buildGui()
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			Parent = used,
 		})
+		local usedPop: UIScale = Ui.create("UIScale", { Name = "Pop", Parent = used })
 		-- 使用済みの印。名前の真ん中を左下から右上へ斜めに切る線（PC の秘計の枚と同じ。入力は受け取らない）
 		local sen = HudIsho.kirikomi({
 			Name = "UsedSen",
 			Position = UDim2.new(0.5, 0, 0, HIKEI_NAME_Y + HIKEI_NAME_HEIGHT / 2),
 			Size = UDim2.new(1, -8, 0, 2),
+			ZIndex = 2,
 			Visible = false,
 			Parent = view.button,
 		}, Ui.Color.Disabled, HudIsho.Mai.SenKatamuki, "None")
-		table.insert(hikeiCards, { view = view, name = name, used = used, sen = sen })
+		table.insert(hikeiCards, {
+			view = view,
+			name = name,
+			used = used,
+			usedPop = usedPop,
+			sumiPop = 1,
+			sen = sen,
+			hikari = hikari,
+			tweens = {},
+			token = 0,
+		})
 	end
 end
 
@@ -342,11 +391,12 @@ local function applyLayout(): TouchLayout.Layout
 	for slot, card in hikeiCards do
 		local rect = layout.hikei[slot]
 		place(card.view, rect, layout.scale)
-		-- 「済」の札は、縮めた画面でも読める大きさにして名前の下に置く
+		-- 「済」の札は、縮めた画面でも読める大きさにして名前の下に置く（真ん中を要にする）。判子を広げる倍率は枚に収まるまで
 		local textSize, sumi = HikeiMai.touchSumiOf(rect.width, rect.height, layout.scale)
 		card.used.TextSize = textSize
-		card.used.Position = UDim2.fromOffset(sumi.x, sumi.y)
+		card.used.Position = UDim2.fromOffset(sumi.x + sumi.width / 2, sumi.y + sumi.height / 2)
 		card.used.Size = UDim2.fromOffset(sumi.width, sumi.height)
+		card.sumiPop = HikeiMai.sumiPopOf(sumi, rect.width, rect.height)
 	end
 	if not layout.fits and size.X > 0 and size.Y > 0 and warnedSize ~= size then
 		warnedSize = size
@@ -406,22 +456,86 @@ local function refreshOugi()
 	refreshLook(ougi)
 end
 
--- 持ち込んだ秘計の枚に名前を出す。使用済みの枚は暗くして「済」の札を出し、持ち込みの無い枚は隠す
+-- 枚の金の光を止めて隠す
+local function stopHikari(card: HikeiCard)
+	for _, tween in card.tweens do
+		tween:Cancel()
+	end
+	table.clear(card.tweens)
+	card.token += 1
+	card.hikari.Visible = false
+end
+
+-- 自分の秘計を使った枚を金に光らせて HikeiMai.HIKARI_TIME 秒で引く（PC の枚と同じ光り方）
+local function playHikari(card: HikeiCard)
+	stopHikari(card)
+	local token = card.token
+	card.hikari.BackgroundTransparency = HikeiMai.HIKARI_TSUYOSA
+	card.hikari.Visible = true
+	local tween = TweenService:Create(
+		card.hikari,
+		TweenInfo.new(HikeiMai.HIKARI_TIME, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+		{ BackgroundTransparency = 1 }
+	)
+	table.insert(card.tweens, tween)
+	tween:Play()
+	task.delay(HikeiMai.HIKARI_TIME, function()
+		if token == card.token then
+			card.hikari.Visible = false
+		end
+	end)
+end
+
+-- 自分の秘計を使った枚の「済」の判子と金の光（戦闘の出撃メンバーで操作ボタンを出している間だけ。演出の軽減の間は出さない）。
+-- 判子は危機の間も出し、光は大演出を出せるとき（DaiEnshutsuKanri）だけ出して、光らせている間を自分の秘計の大演出にする
+local function playShiyo(card: HikeiCard)
+	if GekihaHyoji.isKeigen() then
+		card.usedPop.Scale = 1
+		screen:SetAttribute("SaigoSumiPop", 1)
+		screen:SetAttribute("SaigoHikariKatachi", DaiEnshutsuKanri.katachiOf("Hikei"))
+		return
+	end
+	card.usedPop.Scale = card.sumiPop
+	TweenService:Create(
+		card.usedPop,
+		TweenInfo.new(HikeiMai.SUMI_POP_TIME, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out),
+		{ Scale = 1 }
+	):Play()
+	screen:SetAttribute("SaigoSumiPop", card.sumiPop)
+	local katachi = DaiEnshutsuKanri.katachiOf("Hikei")
+	screen:SetAttribute("SaigoHikariKatachi", katachi)
+	if katachi == "Midashi" then
+		DaiEnshutsuKanri.hajimeru("Hikei", HikeiMai.HIKARI_TIME)
+		playHikari(card)
+		hikariKaisu += 1
+		screen:SetAttribute("HikariKaisu", hikariKaisu)
+	end
+end
+
+-- 持ち込んだ秘計の枚に名前を出す。使用済みの枚は暗くして「済」の札を出し、持ち込みの無い枚は隠す。使用済みが新しく増えた枚
+-- （自分の秘計を使った）は、操作ボタンを出していれば判子と光を出す
 local function refreshHikei()
 	local mochikomi = Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
 	local used = Hikei.decodeList(player:GetAttribute(Hikei.USED_ATTRIBUTE))
+	local shinki = DaiEnshutsu.shinkiShiyoOf(lastUsed, used)
+	lastUsed = used
 	for slot, card in hikeiCards do
 		local id = mochikomi[slot]
 		local definition = if id then Hikei.get(id) else nil
 		card.view.button.Visible = definition ~= nil
-		if definition then
-			local isUsed = table.find(used, definition.id) ~= nil
-			card.name.Text = definition.displayName
-			card.name.TextColor3 = if isUsed then Ui.Color.Disabled else Ui.Color.Text
-			card.used.Visible = isUsed
-			card.sen.Visible = isUsed
-			card.view.dimmed = isUsed
-			refreshLook(card.view)
+		if not definition then
+			stopHikari(card)
+			continue
+		end
+		local isUsed = table.find(used, definition.id) ~= nil
+		card.name.Text = definition.displayName
+		card.name.TextColor3 = if isUsed then Ui.Color.Disabled else Ui.Color.Text
+		card.used.Visible = isUsed
+		card.sen.Visible = isUsed
+		card.view.dimmed = isUsed
+		refreshLook(card.view)
+		if table.find(shinki, definition.id) and screen.Enabled and GekihaHyoji.isActive() then
+			playShiyo(card)
 		end
 	end
 end
@@ -460,6 +574,14 @@ function TouchControlsController.start()
 	player:GetAttributeChangedSignal("OugiStock"):Connect(refreshOugi)
 	player:GetAttributeChangedSignal(Hikei.MOCHIKOMI_ATTRIBUTE):Connect(refreshHikei)
 	player:GetAttributeChangedSignal(Hikei.USED_ATTRIBUTE):Connect(refreshHikei)
+	-- 危機が始まったら、光らせている枚の光を打ち切る（判子と使用済みの印はそのまま）
+	DaiEnshutsuKanri.onUchikiri("Hikei", function()
+		for _, card in hikeiCards do
+			if card.hikari.Visible then
+				stopHikari(card)
+			end
+		end
+	end)
 	refreshOugi()
 	refreshHikei()
 	refresh()

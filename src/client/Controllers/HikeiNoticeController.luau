@@ -36,6 +36,13 @@
 --   間と、ほかの知らせで並びが埋まっている間は出さない（DaiEnshutsu.gekihaWakuOf。撃破の札でほかの知らせを消さず、知らせが
 --   来たら隠して、空いたら連続撃破が続いていればまた出す）。確認用に、List の Attribute に出した回数（GekihaWakuKaisu）・
 --   最後の文（SaigoGekihaWaku）・今見えているか（GekihaWakuMieru）を書く
+-- - 撃破の札の枠も、撃破の表示の札と同じく小さい「連続撃破」の見出し（Midashi）と段階ごとに大きくする数（Suuji）に分け、段階が
+--   上がったら数だけを 1.5 倍から 0.25 秒で戻す（端に縮めた節目の文は少しだけ広げる。広げた数が枠からはみ出す倍率は下げる。
+--   並びは GekihaEnshutsu.shiraseNarabiOf）。段階が上がったときは、撃破の表示の札の墨の払い・短い朱の斬線（10 体から）・金の飛沫
+--   （20 体から）を枠の中に収めて出す（GekihaEnshutsu.shiraseKazariOf。枠は右上のミニマップの左で、画面の真ん中を占めず、
+--   操作ボタンは枠を避けて置かれている）。演出の軽減の間は広げず、飾りも出さない。確認用に、List の Attribute に最後に広げた
+--   倍率（GekihaWakuPop。広げなければ 1）・飾りを出した回数（GekihaWakuKazariKaisu）・最後の飾り（SaigoGekihaWakuKazari。
+--   Harai・Shu・Shibuki を + でつなぐ）を書く
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
@@ -87,11 +94,9 @@ local SHIBUKI_SIZE = 6
 local SHIBUKI_TIME = 0.35
 local SHIBUKI_MUKI = { Vector2.new(30, -14), Vector2.new(46, 4), Vector2.new(20, 18) }
 local UCHIKIRI_FADE = 0.15
--- 撃破の札の枠。並びの一番上に置く LayoutOrder（知らせの LayoutOrder より小さい）、静かに消す秒数（撃破の表示の札と同じ）、
--- 段階が上がったときと節目で文を広げる倍率
+-- 撃破の札の枠。並びの一番上に置く LayoutOrder（知らせの LayoutOrder より小さい）、静かに消す秒数（撃破の表示の札と同じ）
 local GEKIHA_ORDER = -2 ^ 30
 local GEKIHA_FADE = 0.4
-local GEKIHA_POP = 1.18
 
 -- 出している拠点の制圧の知らせ。消し始めたら nil にし、出している間の次の制圧はこの知らせにまとめる
 type Seiatsu = {
@@ -113,14 +118,24 @@ type Gekiha = {
 	panel: Frame,
 	fuchi: UIStroke,
 	stripe: Frame,
-	label: TextLabel,
-	rinkaku: UIStroke,
+	-- 小さい「連続撃破」の見出しと、段階ごとに大きくする数（か端に縮めた節目の文）とその縁取り、数を広げる倍率
+	midashi: TextLabel,
+	midashiRinkaku: UIStroke,
+	suuji: TextLabel,
+	suujiRinkaku: UIStroke,
 	pop: UIScale,
 	-- 窓の残りの金の細線（連続撃破が途切れるまでに縮める）
 	nokori: Frame,
+	-- 段階が上がったときの飾り。墨の払い・短い朱の斬線・金の飛沫
+	harai: Frame,
+	shu: Frame,
+	shibuki: { Frame },
 	fuda: GekihaEnshutsu.Fuda?,
 	tweens: { Tween },
 	token: number,
+	-- 飾りの Tween と、出し直したら古い処理を捨てる番号（文を書き換えても飾りは止めない）
+	kazariTweens: { Tween },
+	kazariToken: number,
 }
 
 local list: Frame
@@ -128,8 +143,9 @@ local list: Frame
 local shown: { Frame } = {}
 local shuruiOf: { [Frame]: DaiEnshutsu.ShiraseShurui } = {}
 local gekiha: Gekiha
--- 撃破の札の枠に出した回数（確認用の Attribute に書く）
+-- 撃破の札の枠に出した回数と、飾りを出した回数（確認用の Attribute に書く）
 local gekihaKaisu = 0
+local gekihaKazariKaisu = 0
 local order = 0
 local seiatsu: Seiatsu? = nil
 -- 出した制圧の知らせの回数（まとめた制圧も数える）と、打ち切った飾りの回数（確認用の Attribute に書く）
@@ -507,29 +523,179 @@ local function gekihaStop()
 	gekiha.token += 1
 end
 
--- 撃破の札の枠の文（RichText）。撃破の表示の札と同じく、小さい金属の色の「連続撃破」の見出しと、段階ごとに大きくする数
--- （GekihaEnshutsu.fudaMojiOf。文字の大きさは数の大きさ）。端に縮めた節目は文だけ
-local function gekihaRichOf(moji: GekihaEnshutsu.FudaMoji): string
-	local midashi = moji.midashi
-	if not midashi then
-		return moji.suuji
-	end
-	return `<font size="{GekihaEnshutsu.RENZOKU_MIDASHI_SIZE}" color="#{HudIsho.Color.Kinzoku:ToHex()}">{midashi}</font> {moji.suuji}`
+-- 文の幅（並びの倍率で縮める前のピクセル）
+local function measure(text: string, size: number, font: Enum.Font): number
+	return TextService:GetTextSize(text, size, font, Vector2.new(4096, 4096)).X
 end
 
--- 撃破の札の枠に中身 fuda を出す（出している枠を書き換える）。pop なら文を少し広げてから戻す。連続撃破は、途切れる時刻まで
--- 窓の残りの細線を縮める
+-- 撃破の札の枠の大きさ（並びの倍率で縮める前。左端の帯の幅も）
+local function gekihaWakuOf(): GekihaEnshutsu.ShiraseWaku
+	return { width = noticeWidth(), height = HEIGHT, obi = STRIPE }
+end
+
+local function kazariTween(
+	object: Instance,
+	time: number,
+	goals: { [string]: any },
+	style: Enum.EasingStyle?,
+	direction: Enum.EasingDirection?
+)
+	local tween = TweenService:Create(
+		object,
+		TweenInfo.new(time, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out),
+		goals
+	)
+	table.insert(gekiha.kazariTweens, tween)
+	tween:Play()
+end
+
+-- 撃破の札の枠の飾りを止めて隠す
+local function gekihaKazariStop()
+	for _, tween in gekiha.kazariTweens do
+		tween:Cancel()
+	end
+	table.clear(gekiha.kazariTweens)
+	gekiha.kazariToken += 1
+	gekiha.harai.Visible = false
+	gekiha.shu.Visible = false
+	for _, dot in gekiha.shibuki do
+		dot.Visible = false
+	end
+end
+
+-- 段階が上がったときの撃破の札の枠の飾り（撃破の表示の札の飾り GekihaEnshutsu.renzokuMieOf を、枠の中に移した置き場所
+-- kazari に出す）。墨の払いが右から左へ伸びて薄れ、10 体からは数を斜めに切る短い朱の斬線、20 体からは数の右から金の飛沫。
+-- 置き場所が枠に収まらない斬線と飛沫は出さない
+local function gekihaKazari(mie: GekihaEnshutsu.RenzokuMie, kazari: GekihaEnshutsu.ShiraseKazari)
+	gekihaKazariStop()
+	local token = gekiha.kazariToken
+	local function isCurrent(): boolean
+		return token == gekiha.kazariToken
+	end
+	local haraiTime = GekihaEnshutsu.RENZOKU_HARAI_TIME
+	local shuTime = GekihaEnshutsu.RENZOKU_SHU_TIME
+	local parts: { string } = {}
+	if mie.harai then
+		local r = kazari.harai
+		local harai = gekiha.harai
+		harai.Position = UDim2.fromOffset(r.x + r.width, r.y)
+		harai.Size = UDim2.fromOffset(0, r.height)
+		harai.BackgroundTransparency = 0
+		harai.Visible = true
+		kazariTween(
+			harai,
+			haraiTime,
+			{ Size = UDim2.fromOffset(r.width, r.height) },
+			Enum.EasingStyle.Quart,
+			Enum.EasingDirection.Out
+		)
+		task.delay(haraiTime, function()
+			if isCurrent() then
+				kazariTween(harai, shuTime, { BackgroundTransparency = 1 })
+			end
+		end)
+		task.delay(haraiTime + shuTime, function()
+			if isCurrent() then
+				harai.Visible = false
+			end
+		end)
+		table.insert(parts, "Harai")
+	end
+	local shuAt = kazari.shu
+	if mie.shuZan and shuAt then
+		local shu = gekiha.shu
+		shu.Position = UDim2.fromOffset(shuAt.x, shuAt.y)
+		shu.Size = UDim2.fromOffset(0, GekihaEnshutsu.RENZOKU_SHU_THICKNESS)
+		shu.BackgroundTransparency = 0
+		shu.Visible = true
+		task.delay(haraiTime / 2, function()
+			if not isCurrent() then
+				return
+			end
+			kazariTween(
+				shu,
+				0.07,
+				{ Size = UDim2.fromOffset(GekihaEnshutsu.RENZOKU_SHU_LENGTH, GekihaEnshutsu.RENZOKU_SHU_THICKNESS) }
+			)
+			kazariTween(shu, shuTime, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		end)
+		task.delay(haraiTime / 2 + shuTime, function()
+			if isCurrent() then
+				shu.Visible = false
+			end
+		end)
+		table.insert(parts, "Shu")
+	end
+	local origin = kazari.shibuki
+	if mie.kinShibuki and origin then
+		for index, dot in gekiha.shibuki do
+			local saki = kazari.shibukiSaki[index]
+			if not saki then
+				continue
+			end
+			dot.Position = UDim2.fromOffset(origin.x, origin.y)
+			dot.BackgroundTransparency = 1
+			dot.Visible = true
+			task.delay(haraiTime, function()
+				if not isCurrent() then
+					return
+				end
+				dot.BackgroundTransparency = 0
+				kazariTween(dot, SHIBUKI_TIME, {
+					Position = UDim2.fromOffset(saki.x, saki.y),
+					BackgroundTransparency = 1,
+				})
+			end)
+			task.delay(haraiTime + SHIBUKI_TIME, function()
+				if isCurrent() then
+					dot.Visible = false
+				end
+			end)
+		end
+		table.insert(parts, "Shibuki")
+	end
+	gekihaKazariKaisu += 1
+	list:SetAttribute("GekihaWakuKazariKaisu", gekihaKazariKaisu)
+	list:SetAttribute("SaigoGekihaWakuKazari", table.concat(parts, "+"))
+end
+
+-- 撃破の札の枠に中身 fuda を出す（出している枠を書き換える）。撃破の表示の札と同じく、小さい金属の色の「連続撃破」の見出しと、
+-- 段階ごとに大きくする数（GekihaEnshutsu.fudaMojiOf）を分けて置き（GekihaEnshutsu.shiraseNarabiOf）、端に縮めた節目は文だけに
+-- する。pop（段階が上がったか節目。演出の軽減の間は来ない）なら数（か節目の文）だけを広げてから戻し、段階が上がったときは枠の
+-- 中に飾りを出す。連続撃破は、途切れる時刻まで窓の残りの細線を縮める
 local function gekihaDasu(fuda: GekihaEnshutsu.Fuda, pop: boolean)
 	gekihaStop()
 	gekiha.fuda = fuda
 	local text = GekihaEnshutsu.fudaTextOf(fuda)
 	local moji = GekihaEnshutsu.fudaMojiOf(fuda)
-	gekiha.label.Text = gekihaRichOf(moji)
-	gekiha.label.TextSize = moji.suujiSize
-	gekiha.label.TextColor3 = GekihaHyoji.renzokuIroOf(moji.iro)
-	gekiha.label.TextTransparency = 0
+	local midashiText = moji.midashi
+	local waku = gekihaWakuOf()
+	local narabi = GekihaEnshutsu.shiraseNarabiOf(
+		waku,
+		fuda,
+		measure(moji.suuji, moji.suujiSize, Ui.Font.Heavy),
+		if midashiText then measure(midashiText, GekihaEnshutsu.RENZOKU_MIDASHI_SIZE, Ui.Font.Bold) else nil
+	)
+	local suuji = narabi.suuji
+	gekiha.suuji.Text = moji.suuji
+	gekiha.suuji.TextSize = moji.suujiSize
+	gekiha.suuji.TextColor3 = GekihaHyoji.renzokuIroOf(moji.iro)
+	-- 数は下の真ん中を要にして広げる
+	gekiha.suuji.Position = UDim2.fromOffset(suuji.x + suuji.width / 2, suuji.y + suuji.height)
+	gekiha.suuji.Size = UDim2.fromOffset(suuji.width, suuji.height)
+	gekiha.suuji.TextTransparency = 0
+	gekiha.suujiRinkaku.Transparency = 0.05
+	local midashi = narabi.midashi
+	gekiha.midashi.Visible = midashi ~= nil
+	if midashi then
+		gekiha.midashi.Text = midashiText or ""
+		gekiha.midashi.Position = UDim2.fromOffset(midashi.x, midashi.y)
+		gekiha.midashi.Size = UDim2.fromOffset(midashi.width, midashi.height)
+	end
+	gekiha.midashi.TextTransparency = 0
+	gekiha.midashiRinkaku.Transparency = 0.05
 	local wariai = GekihaEnshutsu.nokoriOf(fuda.made, os.clock())
-	local nokoriLength = noticeWidth() - STRIPE - 20
+	local nokoriLength = narabi.nokori.width
 	gekiha.nokori.Visible = fuda.fushime == nil and wariai > 0
 	gekiha.nokori.Size = UDim2.fromOffset(nokoriLength * wariai, GekihaEnshutsu.RENZOKU_NOKORI_THICKNESS)
 	gekiha.nokori.BackgroundTransparency = 0
@@ -541,46 +707,58 @@ local function gekihaDasu(fuda: GekihaEnshutsu.Fuda, pop: boolean)
 			Enum.EasingStyle.Linear
 		)
 	end
-	gekiha.rinkaku.Transparency = 0.05
 	gekiha.panel.BackgroundTransparency = HudIsho.Shirase.Transparency
 	gekiha.fuchi.Transparency = 0.25
 	gekiha.stripe.BackgroundTransparency = 0
 	gekiha.pop.Scale = 1
 	refreshGekiha()
+	local popScale = 1
 	if pop and gekiha.panel.Visible then
-		gekiha.pop.Scale = GEKIHA_POP
-		gekihaTween(gekiha.pop, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
+		-- 段階が上がったときは数だけを 1.5 倍から戻す（資料の A。見出しと枠は動かさない）。端に縮めた節目の文は少しだけ広げる
+		popScale = narabi.pop
+		gekiha.pop.Scale = popScale
+		gekihaTween(gekiha.pop, GekihaEnshutsu.RENZOKU_SUUJI_POP_TIME, { Scale = 1 }, Enum.EasingStyle.Cubic)
+		if fuda.fushime == nil then
+			gekihaKazari(GekihaEnshutsu.renzokuMieOf(fuda.dankai), GekihaEnshutsu.shiraseKazariOf(waku, narabi))
+		end
 	end
+	-- 出した回数は最後に書く（回数の変化を見張れば、ほかの Attribute はもう書けている）
+	list:SetAttribute("SaigoGekihaWaku", text)
+	list:SetAttribute("GekihaWakuPop", popScale)
 	gekihaKaisu += 1
 	list:SetAttribute("GekihaWakuKaisu", gekihaKaisu)
-	list:SetAttribute("SaigoGekihaWaku", text)
 end
 
 -- 撃破の札の枠を消す。fade なら（見えていれば）静かに薄くして消す
 local function gekihaKesu(fade: boolean)
 	gekihaStop()
 	if not (fade and gekiha.panel.Visible) then
+		gekihaKazariStop()
 		gekiha.fuda = nil
 		refreshGekiha()
 		return
 	end
 	local token = gekiha.token
-	gekihaTween(gekiha.label, GEKIHA_FADE, { TextTransparency = 1 })
-	gekihaTween(gekiha.rinkaku, GEKIHA_FADE, { Transparency = 1 })
+	gekihaTween(gekiha.midashi, GEKIHA_FADE, { TextTransparency = 1 })
+	gekihaTween(gekiha.midashiRinkaku, GEKIHA_FADE, { Transparency = 1 })
+	gekihaTween(gekiha.suuji, GEKIHA_FADE, { TextTransparency = 1 })
+	gekihaTween(gekiha.suujiRinkaku, GEKIHA_FADE, { Transparency = 1 })
 	gekihaTween(gekiha.panel, GEKIHA_FADE, { BackgroundTransparency = 1 })
 	gekihaTween(gekiha.fuchi, GEKIHA_FADE, { Transparency = 1 })
 	gekihaTween(gekiha.stripe, GEKIHA_FADE, { BackgroundTransparency = 1 })
 	gekihaTween(gekiha.nokori, GEKIHA_FADE, { BackgroundTransparency = 1 })
 	task.delay(GEKIHA_FADE, function()
 		if token == gekiha.token then
+			gekihaKazariStop()
 			gekiha.fuda = nil
 			refreshGekiha()
 		end
 	end)
 end
 
--- 撃破の札の枠を作る。知らせと同じ枠（HudIsho.shirase）で、左端の帯は琥珀（撃破の光の色）、文は1行を縦の真ん中に置き、
--- 下の縁の上に窓の残りの金の細線を引く。並びの一番上に置き、出さない間は隠す（UIListLayout は隠した枠を並べない）
+-- 撃破の札の枠を作る。知らせと同じ枠（HudIsho.shirase）で、左端の帯は琥珀（撃破の光の色）、中に小さい見出しと大きい数を
+-- 置き（位置と大きさは gekihaDasu が決める）、下の縁の上に窓の残りの金の細線を引く。段階が上がったときの墨の払い（文字の下）・
+-- 短い朱の斬線と金の飛沫（文字の上）を作り置く。並びの一番上に置き、出さない間は隠す（UIListLayout は隠した枠を並べない）
 local function buildGekiha(): Gekiha
 	local stripe: Frame = Ui.create("Frame", {
 		Name = "Stripe",
@@ -588,17 +766,26 @@ local function buildGekiha(): Gekiha
 		BackgroundColor3 = HudIsho.Color.Kohaku,
 		BorderSizePixel = 0,
 	})
-	local label = Ui.text({
-		Name = "Text",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, STRIPE + 10, 0.5, 0),
-		Size = UDim2.new(1, -(STRIPE + 20), 0, 32),
+	local midashi = Ui.text({
+		Name = "Midashi",
+		Font = Ui.Font.Bold,
+		TextSize = GekihaEnshutsu.RENZOKU_MIDASHI_SIZE,
+		TextColor3 = HudIsho.Color.Kinzoku,
+		TextYAlignment = Enum.TextYAlignment.Bottom,
+		ZIndex = 2,
+	})
+	local midashiRinkaku = HudIsho.rinkaku(midashi, 1.5)
+	local suuji = Ui.text({
+		Name = "Suuji",
+		AnchorPoint = Vector2.new(0.5, 1),
 		Font = Ui.Font.Heavy,
 		TextSize = GekihaEnshutsu.RENZOKU_SUUJI_SIZES[1],
-		RichText = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Bottom,
+		ZIndex = 2,
 	})
-	local rinkaku = HudIsho.rinkaku(label, 1.5)
-	local pop: UIScale = Ui.create("UIScale", { Name = "Pop", Parent = label })
+	local suujiRinkaku = HudIsho.rinkaku(suuji, 1.5)
+	local pop: UIScale = Ui.create("UIScale", { Name = "Pop", Parent = suuji })
 	local nokori = HudIsho.kirikomi({
 		Name = "Nokori",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -607,24 +794,61 @@ local function buildGekiha(): Gekiha
 		ZIndex = 2,
 		Visible = false,
 	}, HudIsho.Color.Kin, 0, "Left")
+	local harai = HudIsho.obi({
+		Name = "Harai",
+		AnchorPoint = Vector2.new(1, 0),
+		ZIndex = 0,
+		Visible = false,
+	}, 0, "Left")
+	local shu = HudIsho.kirikomi({
+		Name = "Shu",
+		Size = UDim2.fromOffset(0, GekihaEnshutsu.RENZOKU_SHU_THICKNESS),
+		ZIndex = 3,
+		Visible = false,
+	}, HudIsho.Color.Shu, GekihaEnshutsu.RENZOKU_SHU_ANGLE, "None")
+	local children: { Instance } = { stripe, harai, midashi, suuji, nokori, shu }
+	local shibuki: { Frame } = {}
+	for index = 1, #GekihaEnshutsu.SHIRASE_SHIBUKI_MUKI do
+		local size = GekihaEnshutsu.SHIRASE_SHIBUKI_SIZE
+		local dot: Frame = Ui.create("Frame", {
+			Name = `Shibuki{index}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(size, size),
+			Rotation = 45,
+			BackgroundColor3 = HudIsho.Color.Kin,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+			Visible = false,
+		})
+		table.insert(shibuki, dot)
+		table.insert(children, dot)
+	end
 	local panel = HudIsho.shirase({
 		Name = "Gekiha",
 		LayoutOrder = GEKIHA_ORDER,
 		Size = UDim2.fromOffset(noticeWidth(), HEIGHT),
 		Visible = false,
-	}, { stripe, label, nokori })
+	}, children)
 	panel.Parent = list
 	return {
 		panel = panel,
 		fuchi = panel:FindFirstChildOfClass("UIStroke") :: UIStroke,
 		stripe = stripe,
-		label = label,
-		rinkaku = rinkaku,
+		midashi = midashi,
+		midashiRinkaku = midashiRinkaku,
+		suuji = suuji,
+		suujiRinkaku = suujiRinkaku,
 		pop = pop,
 		nokori = nokori,
+		harai = harai,
+		shu = shu,
+		shibuki = shibuki,
 		fuda = nil,
 		tweens = {},
 		token = 0,
+		kazariTweens = {},
+		kazariToken = 0,
 	}
 end
 

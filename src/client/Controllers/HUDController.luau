@@ -25,6 +25,7 @@
 -- - 自分の秘計を使ったとき（使用済みが新しく増えたとき。初めて読んだ値と減ったときは出さない）は、その枚に短い墨の払いと
 --   金の線を Config.luau の DaiEnshutsu 節の HikeiTime 秒出して Kieru 秒で消し、名前を少し広げる。大演出は同時に1件で、危機の
 --   間は出さない（DaiEnshutsuKanri。出している節目の大見出しは打ち切る）。演出の軽減の間とタッチの配置では出さない
+--   （タッチの配置の枚の金の光と「済」の判子は TouchControlsController が出す）
 -- - 体力のゲージの上に操作の案内。ボタン表記は入力の対応表から引き、入力の種類で切り替える（秘計の枚のボタンも）。
 --   読める下限の大きさの金属の色の字にして、戦場と体力の枠より目立たせない（#182 の PM判断 10/21）。
 --   案内はいつも出さず、出撃の開始と入力の種類が変わったときに出して時間で薄く消し、消えている間は同じ場所に小さい
@@ -119,8 +120,6 @@ local HARAI_SEN_LENGTH = HIKEI_WIDTH - 12
 local HARAI_SEN_Y = 15
 local HARAI_IN = 0.12
 local HARAI_POP = 1.12
--- 自分の秘計を使った枚を金に光らせるときの、一番明るいときの透明度（HikeiMai.HIKARI_TIME 秒で引く）
-local HIKARI_TSUYOSA = 0.2
 -- 再出撃の保護の表示の大きさと、体力の枠との間（ピクセル）。大きさを変えたら ReplicatedStorage.Shared.TouchLayout と
 -- GekihaEnshutsu の HOGO_WIDTH・HOGO_HEIGHT も直す（中にいる拠点の固定札と撃破の飾りは、保護の表示と、上へ寄せた操作の
 -- 案内と台詞を避ける）。枠との間は HUD の間隔の決まり（HudKankaku.TsumiHogo。TouchLayout と GekihaEnshutsu も読む）
@@ -665,7 +664,7 @@ function HUDController.start()
 		stopHarai(view)
 		local token = view.token
 		local p = Config.DaiEnshutsu
-		view.hikari.BackgroundTransparency = HIKARI_TSUYOSA
+		view.hikari.BackgroundTransparency = HikeiMai.HIKARI_TSUYOSA
 		view.hikari.Visible = true
 		haraiTween(view, view.hikari, HikeiMai.HIKARI_TIME, { BackgroundTransparency = 1 })
 		task.delay(HikeiMai.HIKARI_TIME, function()
