@@ -653,7 +653,7 @@ test(
 			koritsu = true,
 		}, false)
 		expect(isolated).toBe("味方軍 耐久 12/30 孤立")
-		-- 名前の無い拠点（試験用ステージ）は拠点 ID を出す
+		-- 名前を省いた拠点は拠点 ID を出す（今のステージの拠点には全部名前がある。Haichi.spec）
 		local noName: LabelSentaku.KyotenInfo =
 			{ id = "Chuo", gun = "Tekigun", taikyu = 0, maxTaikyu = 30, koritsu = false }
 		expect((LabelSentaku.kyotenText(noName, false))).toBe("Chuo")

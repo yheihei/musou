@@ -20,7 +20,8 @@ export type Kyoten = {
 	honjin: boolean,
 	-- 開始時の所属の軍
 	gun: Gun.Gun,
-	-- 拠点の名札（Stages.luau の kyotenBan）に出す名前。省くと拠点 ID
+	-- 画面に出す拠点の名前（拠点の名札と固定札・部隊の詳細の行き先・守備の部隊の名前・上忍の再出撃の知らせ・拠点制圧の知らせ）。
+	-- 省くと拠点 ID が出るので、今のステージは全部の拠点に付ける（Haichi.spec で確かめる）
 	name: string?,
 }
 
@@ -151,15 +152,18 @@ local definitions: { [string]: Haichi } = {
 		},
 	},
 	-- 試験用ステージ。南に味方軍の本陣、北に敵軍の本陣を置き、中央・東・西に通常拠点を置く。
-	-- 東は中央とだけつながるので、中央を制圧すると敵軍の東が孤立する
+	-- 東は中央とだけつながるので、中央を制圧すると敵軍の東が孤立する。
+	-- 拠点の名前は開始時の軍か位置を短く書く（#181。名前が無いと拠点 ID が再出撃の知らせ「MikataHonjinから ・ 予備兵 60」などに
+	-- 出ていた）。本陣は伊賀1の「伊賀の本陣」「風魔の本陣」と取り違えないよう軍で書き、上忍の表記（味方将・敵首領）と同じく
+	-- 「の」を入れない（拠点 ID を添える確認用の名札「味方本陣 MikataHonjin」も読める下限の文字で行に入る長さ）
 	Test = {
 		stageId = "Test",
 		kyoten = {
-			{ id = "MikataHonjin", honjin = true, gun = "Mikatagun" },
-			{ id = "Nishi", honjin = false, gun = "Mikatagun" },
-			{ id = "Chuo", honjin = false, gun = "Tekigun" },
-			{ id = "Higashi", honjin = false, gun = "Tekigun" },
-			{ id = "TekiHonjin", honjin = true, gun = "Tekigun" },
+			{ id = "MikataHonjin", honjin = true, gun = "Mikatagun", name = "味方本陣" },
+			{ id = "Nishi", honjin = false, gun = "Mikatagun", name = "西" },
+			{ id = "Chuo", honjin = false, gun = "Tekigun", name = "中央" },
+			{ id = "Higashi", honjin = false, gun = "Tekigun", name = "東" },
+			{ id = "TekiHonjin", honjin = true, gun = "Tekigun", name = "敵本陣" },
 		},
 		tsunagari = {
 			{ kyotenA = "MikataHonjin", kyotenB = "Nishi" },

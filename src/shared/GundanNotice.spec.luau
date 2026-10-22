@@ -1,8 +1,14 @@
 --!strict
 local BattleStatus = require("./BattleStatus")
 local Characters = require("./Characters")
+local Config = require("./Config")
 local Gun = require("./Gun")
+local Gundan = require("./Gundan")
 local GundanNotice = require("./GundanNotice")
+local Haichi = require("./Haichi")
+local Jonin = require("./Jonin")
+local Stages = require("./Stages")
+local TouchLayout = require("./TouchLayout")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -160,6 +166,130 @@ test(
 		for _, name in subete do
 			check(name, CHIISAI)
 		end
+	end
+)
+
+-- タッチの配置の知らせ1件の幅（TouchLayout.compute の hikeiNoticeWidth。左の秘計の枚に近づく画面で狭める）の一番狭いものと、
+-- 調べた配置。横長の画面を 560x240 から 2600x1100 まで調べる（HikeiNotice.spec・GekihaEnshutsu.spec と同じ範囲。
+-- 一番狭いのは 560x320 の約 235.7）。並びは読める下限で止めた倍率で縮めるので、設計の大きさで比べる
+local function touchNoticesOf(): (number, { TouchLayout.Layout })
+	local narrowest = math.huge
+	local layouts: { TouchLayout.Layout } = {}
+	for width = 560, 2600, 40 do
+		for height = 240, 1100, 20 do
+			if width >= height then
+				local layout = TouchLayout.compute(width, height)
+				table.insert(layouts, layout)
+				narrowest = math.min(narrowest, layout.hikeiNoticeWidth)
+			end
+		end
+	end
+	return narrowest, layouts
+end
+
+-- ステージで知らせを出す上忍（首領は再起しないので除く）の表示名（Jonin.new と同じ規則）
+local function joninNamesOf(stageId: string, haichi: Haichi.Haichi): { string }
+	local names: { string } = {}
+	for _, entry in Jonin.entriesOf(haichi, Stages.get(stageId) :: Stages.Stage) do
+		if not entry.shuryo then
+			table.insert(names, Jonin.new(entry, { x = 0, z = 0 }).displayName)
+		end
+	end
+	return names
+end
+
+test(
+	"添える文は、どのステージの知らせ（再出撃した拠点の名前と、予備兵の一番多い桁）でも、タッチの配置で一番狭い知らせの行に読める下限の文字で入る",
+	function()
+		local narrowest, layouts = touchNoticesOf()
+		local rowWidth = narrowest - 6 - 20
+		-- PC の欄より狭い画面がある（560x320 で約 209.7）
+		expect(rowWidth < MOJI_HABA).toBe(true)
+		-- 添える文（14px）は並びの倍率で縮めても、どの画面でも読める下限を下回らない
+		for _, layout in layouts do
+			if CHIISAI * layout.hikeiNoticeScale < Config.SmallScreen.MinTextSize - 1e-9 then
+				error(
+					`{layout.width * layout.scale}x{layout.height * layout.scale}: 添える文が読める下限より小さい`
+				)
+			end
+		end
+		local hairanai: { string } = {}
+		local count = 0
+		local function check(where: string, item: GundanNotice.Notice)
+			count += 1
+			local detail = GundanNotice.detailOf(item)
+			local width = BattleStatus.textWidth(detail, CHIISAI)
+			if width > rowWidth then
+				table.insert(hairanai, `{where}「{detail}」{width}`)
+			end
+		end
+		for stageId, haichi in Haichi.definitions do
+			local state = Gundan.forStage(stageId)
+			assert(state, stageId)
+			-- 予備兵は軍団の開始時の残兵力を超えない（総数は増えない）ので、知らせを出す上忍の軍団の一番多い開始時の残兵力を
+			-- 一番多い桁として数える
+			local yobiheiMax = 0
+			for _, gundan in Gundan.list(state) do
+				if gundan.kind == "Jonin" then
+					yobiheiMax = math.max(yobiheiMax, gundan.shoki)
+				end
+			end
+			expect(yobiheiMax > 0).toBe(true)
+			for _, name in joninNamesOf(stageId, haichi) do
+				check(`{stageId} {name} 一時退避`, notice("Taihi", name, yobiheiMax))
+				check(`{stageId} {name} 再出撃不可`, notice("Fuka", name, 0))
+				check(`{stageId} {name} 撤退`, notice("Tettai", name, 0))
+				check(`{stageId} {name} 再出撃（拠点なし）`, notice("Saishutsugeki", name, yobiheiMax))
+				-- 再起先は自分の軍の拠点だが、所属は制圧で替わるので、全部の拠点を見る。名前は GundanService と同じく、
+				-- 無ければ拠点 ID
+				for _, kyoten in haichi.kyoten do
+					check(
+						`{stageId} {name} 再出撃 {kyoten.id}`,
+						notice("Saishutsugeki", name, yobiheiMax, kyoten.name or kyoten.id)
+					)
+				end
+			end
+		end
+		expect(count > 100).toBe(true)
+		expect(hairanai).toEqual({})
+		-- 名前の無い拠点の ID を出していたときの文（試験用ステージ）は、一番狭い行に入らなかった
+		expect(BattleStatus.textWidth("MikataHonjinから ・ 予備兵 90", CHIISAI) > rowWidth).toBe(true)
+		expect(GundanNotice.detailOf(notice("Saishutsugeki", "味方将3", 50, "味方本陣"))).toBe(
+			"味方本陣から ・ 予備兵 50"
+		)
+	end
+)
+
+test(
+	"見出しは、タッチの配置で一番狭い知らせでも、どの名前（上忍のデータが引けないときのキャラクター ID を含む）も縮める下限で入る",
+	function()
+		local narrowest = touchNoticesOf()
+		local rowWidth = narrowest - 6 - 20
+		local names: { [string]: boolean } = {}
+		for stageId, haichi in Haichi.definitions do
+			for _, name in joninNamesOf(stageId, haichi) do
+				names[name] = true
+			end
+		end
+		expect(names["味方将3"]).toBe(true)
+		for id in Characters.definitions do
+			-- GundanService は上忍のデータが引けなければキャラクター ID を名前にする
+			names[id] = true
+			for _, gun in Gun.list do
+				names[Characters.senjoNameOf(id, gun, false)] = true
+			end
+		end
+		local hairanai: { string } = {}
+		for name in names do
+			for _, kind in GundanNotice.kinds do
+				local title = GundanNotice.titleOf(notice(kind, name, 0))
+				local width = BattleStatus.textWidth(title, CHIISAI)
+				if width > rowWidth then
+					table.insert(hairanai, `「{title}」{width}`)
+				end
+			end
+		end
+		expect(hairanai).toEqual({})
 	end
 )
 

@@ -55,6 +55,39 @@ test("試験用ステージは拠点5つで、両軍に本陣が1つずつある
 end)
 
 test(
+	"どのステージの拠点にも画面に出す名前があり、同じステージの中で重ならず、拠点 ID をそのまま名前にしない",
+	function()
+		local missing: { string } = {}
+		for stageId, haichi in Haichi.definitions do
+			local seen: { [string]: string } = {}
+			for _, kyoten in haichi.kyoten do
+				local name = kyoten.name
+				if not name or name == "" or name == kyoten.id then
+					table.insert(missing, `{stageId} {kyoten.id}`)
+				elseif seen[name] then
+					error(`{stageId} の拠点 {seen[name]} と {kyoten.id} の名前「{name}」が重なる`)
+				else
+					seen[name] = kyoten.id
+				end
+			end
+		end
+		expect(missing).toEqual({})
+		-- 試験用ステージは位置と開始時の軍の短い名前（伊賀1の本陣の名前と取り違えない）
+		local names: { [string]: string } = {}
+		for _, kyoten in (Haichi.get("Test") :: Haichi.Haichi).kyoten do
+			names[kyoten.id] = kyoten.name :: string
+		end
+		expect(names).toEqual({
+			MikataHonjin = "味方本陣",
+			Nishi = "西",
+			Chuo = "中央",
+			Higashi = "東",
+			TekiHonjin = "敵本陣",
+		})
+	end
+)
+
+test(
 	"伊賀第1ステージの仮版は、両軍に本陣1つと通常拠点3つ、敵軍に首領と上忍2人、味方軍に攻略の1部隊と本陣の守備がある",
 	function()
 		local haichi = Haichi.get("Iga1") :: Haichi.Haichi

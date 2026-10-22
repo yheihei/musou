@@ -288,7 +288,7 @@ test(
 				if case.real and not showId then
 					count += 1
 					expect(#kumi.fuda).toBe(#input.jotai)
-					-- 名前の無い試験用ステージの拠点 ID も、状態の札と並べて 14 ピクセル以上で入る
+					-- どの拠点の名前も、状態の札と並べて 14 ピクセル以上で入る
 					if not kumi.titleFits then
 						error(`{case.where}: 名前「{input.title}」が入らない`)
 					end
