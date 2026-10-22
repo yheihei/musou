@@ -4,7 +4,7 @@
 キャラクター・奥義・武器の英名は、NINJAMCP の `get_character` で照合した（2026-10-18）。
 クランの英名は NINJAMCP に無いので、本作の暫定表示にし、状態は未照合のまま残した。
 英名は表示名で、識別子（`Characters.luau` などの ID）とは別物である（ADR 0005）。
-出典の行は `210076b` の時点のもの（拠点の名前は `3ec2748`、`14f76de` で足した試験の上忍4・5と伊賀1・敗北確認は `2787d49`、`54b5fc5` で足した戦場の上忍と首領の名前は `ed76ce1` の時点。そのあとでずれた行は README の「差分の追跡」）。
+出典の行は `210076b` の時点のもの（拠点の名前は `3ec2748`、`dddeaa4` で足した試験用ステージの拠点の名前は `0697f7a`、`14f76de` で足した試験の上忍4・5と伊賀1・敗北確認は `2787d49`、`54b5fc5` で足した戦場の上忍と首領の名前は `ed76ce1` の時点。そのあとでずれた行は README の「差分の追跡」）。
 列と状態の意味は [README](README.md) にある。
 
 ## キャラクター
@@ -152,12 +152,17 @@
 `557d1a9`（#182）から、味方軍が制圧した拠点の名前は、拠点制圧の知らせの下の文（hud.md の `SeiatsuNotice.Detail*`）にも入る。
 `66675f3` で、伊賀第1ステージの仮版（#179）の構成（`Haichi.luau` の `Iga1`）に名前が入った。
 伊賀1・敗北確認（`14f76de`、#134）と伊賀1・軍団の帳簿（試作）（`761741f`、#181）は仮版の拠点の表をそのまま引くので、同じ名前を出す。
-試験用ステージの拠点には名前が無く、名札には拠点の識別子（`MikataHonjin` など）を出す。
+試験用ステージの拠点は、`dddeaa4`（#181 #180）で名前（味方本陣・西・中央・東・敵本陣）を持った。
+前は名前が無く、名札・固定札・守備の部隊名・上忍の再出撃の知らせ・拠点制圧の知らせなどに拠点の識別子（`MikataHonjin` など）を出していた。
+名前の無い拠点に拠点 ID を出す作りは残るが、今のステージに名前の無い拠点は無い。
+試験用ステージは、出撃前の画面の開発確認用の欄（`Stages.SHIKEN_ENTRY`）か窓口の `Shutsugeki` から出撃するステージで、一般公開（#163）の前に出撃前の画面から外す（`Stage.Test.Name`）。
 伊賀の本陣・門前・竹林・川辺は開始時に味方軍、峠のふもと・崖下・川上・風魔の本陣は敵軍の拠点である。
 名前は本作の配置図（`docs/map/iga-1.md`）のもので、NINJAMCP には無い。
 `search_lore` で門前・本陣・竹林・峠・川・崖を引いて、どれも0件だった（2026-10-18）。
 拠点 ID はステージの構成の中の ID なので、ID（仮）にステージ ID も入れた。
 「{clan}の本陣」は、クランの名前を前に置き、's を付けない（glossary.md の語順の {分類}の{用語}。{clan} Story と同じ形）。
+試験用ステージの味方本陣・敵本陣は、伊賀の本陣・風魔の本陣と取り違えないよう日本語も軍で書いた形（`dddeaa4`）なので、英語も軍を前に置いた Allied Main Camp・Enemy Main Camp にした（本陣は glossary.md の Main Camp。軍は上忍の表記と同じく Forces を省いた Allied・Enemy。HQ は本陣の Avoid）。
+西・中央・東は、位置の語の West・Center・East にした。
 名札の1行目は、18px から 12px まで縮めて収める（`TextScaled`）。
 英語で一番長い Foot of the Pass は、18px で約155px と内側の幅（約154px）をわずかに超える。
 少し縮めれば収まる見込みなので（12px なら約103px）、はみ出しの印は付けていない（12px でも収まらない名札の文だけに印を付ける。README の「はみ出しの推定と対処案」）。
@@ -172,6 +177,15 @@ Foot of the Pass は 16px で約138px で内側の幅を超えるが、約14px �
 札が無ければ英語の名前はどれも収まる見込みで、通常の形は 18px、省スペース版は Foot of the Pass と Fuma Main Camp だけ 14px になる（推定）。
 英語の札（Isolated 約61px・Granary 約58px）を出すと、名前の欄は通常の形で約105〜108px、省スペース版で約53〜56px に狭まり、通常の形では Foot of the Pass と Fuma Main Camp、省スペース版では Upriver のほかの名前の末尾が切れる見込みである（推定。印は札の `KoteiFuda.Jotai.*` に付けた）。
 
+`dddeaa4` の試験用ステージの Enemy Main Camp は、英語の拠点の名前で一番長い（14px で約118px、Foot of the Pass は約112px）。
+見積もりの「一番長い名前」は、今までどおり伊賀1の名前（Foot of the Pass と Fuma Main Camp）で数えた（試験用ステージは開発確認用の欄から出撃するステージで、2つの名前を並べる文では伊賀1の名前のほうが長い）。
+Enemy Main Camp でも、ミニマップの詳細と知らせの並びの印は変わらない見込みである（推定。名前の入る行は前から推定超過か、`SeiatsuNotice.Detail` の Captured Enemy Main Camp で約182px のように約210px の9割に届かない）。
+名札の1行目は 18px の太字で約163px で、少し縮めて収まる見込みである（推定）。
+通常の固定札の1行目は、札が無ければ 18px で収まり、札が出ると Allied Main Camp と Enemy Main Camp も末尾が切れる見込みである（推定）。
+省スペース版の固定札の1行目は、札が無くても Enemy Main Camp が 14px で約128px（余裕 2px を含む）で 124px を超え、末尾が切れる見込みなので（Enemy Main Ca…）、`Kyoten.Test.TekiHonjin.Name` に推定超過の印を付けた（推定。名前の末尾の省略は PM判断 2026-10-22 13:45 で許す）。
+Allied Main Camp は 14px で約124px で、ちょうど入る見込みである（推定）。
+日本語の4字までの名前（味方本陣など）は、伊賀1の5字の名前より短い。
+
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `Kyoten.Iga1.IgaHonjin.Name` | 拠点の名前 | 伊賀の本陣 | Iga Main Camp | なし | `src/shared/Haichi.luau:121` | 未照合 | 伊賀は暫定表示の Iga（未照合） |
@@ -182,3 +196,8 @@ Foot of the Pass は 16px で約138px で内側の幅を超えるが、約14px �
 | `Kyoten.Iga1.Gakeshita.Name` | 拠点の名前 | 崖下 | Below the Cliff | なし | `src/shared/Haichi.luau:126` | 訳案 | 峠のふもと（Foot of the Pass）と紛れないよう、Foot を使わなかった |
 | `Kyoten.Iga1.Kawakami.Name` | 拠点の名前 | 川上 | Upriver | なし | `src/shared/Haichi.luau:127` | 訳案 | 仮版で足した拠点（配置図の「仮版」）、川辺の Riverside とそろえて river を含む語にした |
 | `Kyoten.Iga1.FumaHonjin.Name` | 拠点の名前 | 風魔の本陣 | Fuma Main Camp | なし | `src/shared/Haichi.luau:128` | 未照合 | 風魔は暫定表示の Fuma（未照合） |
+| `Kyoten.Test.MikataHonjin.Name` | 拠点の名前（試験用ステージ） | 味方本陣 | Allied Main Camp | なし | `src/shared/Haichi.luau:162` | 訳案 | `dddeaa4`（#181 #180）で足した、用語 本陣、軍は上忍の表記と同じく Forces を省いた、省スペース版の固定札の1行目は 14px で約124px で、札が無ければちょうど入る見込み（推定） |
+| `Kyoten.Test.Nishi.Name` | 拠点の名前（試験用ステージ） | 西 | West | なし | `src/shared/Haichi.luau:163` | 訳案 | `dddeaa4` で足した |
+| `Kyoten.Test.Chuo.Name` | 拠点の名前（試験用ステージ） | 中央 | Center | なし | `src/shared/Haichi.luau:164` | 訳案 | `dddeaa4` で足した |
+| `Kyoten.Test.Higashi.Name` | 拠点の名前（試験用ステージ） | 東 | East | なし | `src/shared/Haichi.luau:165` | 訳案 | `dddeaa4` で足した |
+| `Kyoten.Test.TekiHonjin.Name` | 拠点の名前（試験用ステージ） | 敵本陣 | Enemy Main Camp | なし | `src/shared/Haichi.luau:166` | 訳案 | `dddeaa4` で足した、用語 本陣、英語の拠点の名前で一番長い、推定超過（省スペース版の固定札の1行目 124px で、名前は 16px から 14px まで縮め、14px でも入らなければ末尾を切る。札が無くても 14px で約128px（余裕 2px を含む）で末尾が切れる見込み。日本語は約44px） |
