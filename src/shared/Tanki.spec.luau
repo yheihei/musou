@@ -8,7 +8,7 @@ local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
-local PARAMS: Tanki.Params = { Power = 0.5, Kogekisha = 4 }
+local PARAMS: Tanki.Params = { Power = 0.5, Kogekisha = 4, SemeBairitsu = 4 }
 
 -- 敵軍の上忍の基本の能力値（Config.luau の Stats 節の Jonin）の単騎の上忍。士気は軍全体の開始時の値
 local function jonin(health: number?, shiki: number?): Tanki.JoninSide
@@ -209,7 +209,7 @@ test(
 	"斬りかかっている個体は、続けられる間は同じ上忍を続け、後から近づいた個体に枠を奪われない",
 	function()
 		local mato: { Tanki.SemeMato } = { { id = "Jonin2", gun = "Tekigun", x = 0, z = 0 } }
-		local params: Tanki.Params = { Power = 0.5, Kogekisha = 1 }
+		local params: Tanki.Params = { Power = 0.5, Kogekisha = 1, SemeBairitsu = 4 }
 		-- 遠くから斬りかかっている G2 は、近くに来た G1 より先に続ける
 		local result = Tanki.semeOf({ kotai("G1", 3, 0), kotai("G2", 20, 0, "Jonin2", 1) }, mato, nil, params, ZENSEN)
 		expect(result.G2).toBe("Jonin2")
@@ -251,22 +251,18 @@ test("壁の向こうの上忍には斬りかからず、見通せなくなっ�
 end)
 
 test(
-	"下忍の個体が単騎の上忍へ当てる1撃は、個体どうしの1撃と同じ（上忍の防御で軽減する前）",
+	"下忍の個体が単騎の上忍へ当てる1撃は、個体どうしの1撃に SemeBairitsu を掛けたもの（上忍の防御で軽減する前）",
 	function()
 		local side: Kosen.Side = { heisu = 30, shiki = 50, strength = Kotaisen.strengthOf("Mikatagun"), shihaiArea = 1 }
 		local target = jonin(nil, 50)
-		expect(Tanki.semeDamage(side, target, ZENSEN)).toBeNear(
-			Kotaisen.damage(side, { heisu = 0, shiki = 50 }, ZENSEN)
-		)
-		expect(Tanki.semeDamage(side, target, ZENSEN)).toBeNear(ZENSEN.Damage)
+		local kotaisen = Kotaisen.damage(side, { heisu = 0, shiki = 50 }, ZENSEN)
+		expect(Tanki.semeDamage(side, target, PARAMS, ZENSEN)).toBeNear(kotaisen * PARAMS.SemeBairitsu)
+		expect(Tanki.semeDamage(side, target, PARAMS, ZENSEN)).toBeNear(ZENSEN.Damage * PARAMS.SemeBairitsu)
+		-- 倍率 1 なら個体どうしの1撃と同じ
+		local ichi: Tanki.Params = { Power = 0.5, Kogekisha = 4, SemeBairitsu = 1 }
+		expect(Tanki.semeDamage(side, target, ichi, ZENSEN)).toBeNear(kotaisen)
 		-- 士気が上忍の軍より高ければ強く、支配エリアの倍率も掛ける
 		local high: Kosen.Side = { heisu = 30, shiki = 70, strength = 1, shihaiArea = 1.2 }
-		expect(Tanki.semeDamage(high, target, ZENSEN) > ZENSEN.Damage * 1.2).toBe(true)
-		-- 上忍の防御で軽減すると、4 体で毎秒の削りが前線のそろった兵 10 の部隊と同じくらい
-		local perHit = Stats.damage(1, Tanki.semeDamage(side, target, ZENSEN), target.defense)
-		local interval = ZENSEN.AttackInterval + ZENSEN.AttackRandom / 2
-		local real = perHit / interval * Config.Tanki.Kogekisha
-		local data = Tanki.hidanRate(target, butai(10))
-		expect(math.abs(real - data) / data < 0.2).toBe(true)
+		expect(Tanki.semeDamage(high, target, ichi, ZENSEN) > ZENSEN.Damage * 1.2).toBe(true)
 	end
 )

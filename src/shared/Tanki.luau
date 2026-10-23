@@ -24,8 +24,9 @@
 -- - 相手の軍の下忍の個体は、個体戦の相手もプレイヤーも持たなければ、Zensen 節の SearchRange 以内で見通せる単騎の上忍の個体へ
 --   斬りかかる（semeOf。動かすのは EnemyService）。1人の上忍へ同時に斬りかかるのは Kogekisha 体まで。選んだ上忍は、倒れた・
 --   消えた・KeepRange より離れた・見通せなくなった・GiveUp 秒のあいだ攻撃が届く距離に入れなかったときだけ選び直す
---   （個体戦の相手と同じ。Kotaisen.tsuzukeru）。1撃の威力は個体どうしの1撃（semeDamage。Kotaisen.damage）で、上忍の防御で
---   軽減する（JoninService.damage）
+--   （個体戦の相手と同じ。Kotaisen.tsuzukeru）。1撃の威力は個体どうしの1撃（Kotaisen.damage）に SemeBairitsu を掛けたもの
+--   （semeDamage。上忍の型に飛ばされ倒されて当たる数が少ないので、倒すまでに失う兵の数をデータの戦いとそろえる）で、上忍の
+--   防御で軽減する（JoninService.damage）
 -- - 斬りかかっている個体は、部隊どうしの交戦の計算にも入れない（個体戦の相手を持つ個体と同じ。同じ兵を二重に数えない）
 
 local Config = require("./Config")
@@ -272,10 +273,11 @@ function Tanki.semeOf(
 end
 
 -- 部隊 butai の下忍の個体が、単騎の上忍 jonin の個体へ当てる1回の攻撃の威力（上忍の防御で軽減する前。軽減は
--- JoninService.damage）。個体どうしの1撃（Kotaisen.damage。Zensen 節の Damage に軍の強さ・支配エリア・士気の差の倍率）と同じ。
--- butai の strength は Kotaisen.strengthOf で決めた値にする
-function Tanki.semeDamage(butai: Kosen.Side, jonin: JoninSide, zensen: Kotaisen.Params?): number
-	return Kotaisen.damage(butai, { heisu = 0, shiki = jonin.shiki }, zensen)
+-- JoninService.damage）。個体どうしの1撃（Kotaisen.damage。Zensen 節の Damage に軍の強さ・支配エリア・士気の差の倍率）に
+-- SemeBairitsu を掛けたもの。butai の strength は Kotaisen.strengthOf で決めた値にする
+function Tanki.semeDamage(butai: Kosen.Side, jonin: JoninSide, params: Params?, zensen: Kotaisen.Params?): number
+	local p = params or Config.Tanki
+	return Kotaisen.damage(butai, { heisu = 0, shiki = jonin.shiki }, zensen) * p.SemeBairitsu
 end
 
 return Tanki
