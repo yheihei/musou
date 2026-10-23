@@ -13,10 +13,12 @@
 --     ZoenService.step で、率いる兵が定員より少なく予備兵があれば、予備兵から増援の部隊を将の後方寄りの道に出し、将まで走らせて
 --     合流させる（便の数と間隔・出す位置・合流は ReplicatedStorage.Shared.Zoen、孤立は Hoshin.zoenMichi）。部隊を失った生存将は
 --     補充へ帰らない（前の、#102 の合流先へ帰って再編先で再編する帰還・帰還不能・再編中断の待ちは、帳簿が入らなくなった。
---     下の帰還と再編中断の処理は、再起した上忍の再編のためと、窓口と記録の互換のために残す）。補充の帰還の知らせも出ない
+--     2026-10-23 20:00 の PM判断で再起した上忍の再編もやめたので、下の帰還・再編・再編中断の処理は、窓口と記録の互換のためだけに
+--     残す）。補充の帰還の知らせも出ない
 --   - 部隊を失った上忍（旧仕様の帰還。今は入らない）は、#102 の合流の判断（HoshinService）の合流先を再編先として渡し（setSaihensaki）、
 --     上忍が実際に道に沿って歩いて再編先の中に着いたときだけ着いたことにする（tochaku）
---   - 再編（再起した上忍が再起先で立て直す）の間は、再編先の中にいて、拠点を自分の軍が持ち、相手の部隊が範囲の中にいなくて、率いる部隊が交戦していない間だけ、
+--   - 再編（旧仕様の、再起した上忍が再起先で立て直す。今は入らない）の間は、再編先の中にいて、拠点を自分の軍が持ち、相手の部隊が
+--     範囲の中にいなくて、率いる部隊が交戦していない間だけ、
 --     SaihenInterval ごとに SaihenHeisu を予備兵から率いる部隊へ移す。率いる部隊が無ければ再編先に作り（上忍に率いさせ、
 --     元の部隊の方針を継がせる）、再編を終えるまで再編先にとどめる（HoshinService.overrideKyoten。部隊の理由は Saihen）
 --   - 再編中は再編先を見直し（Gundan.mitooshi）、失った・孤立した・相手の部隊が範囲に ChudanKikenTime 秒いた（危険）なら
@@ -30,7 +32,9 @@
 --     - 挑発・交戦・落石は今までどおり先に効く（交戦中の部隊は動かず、落石で塞がれた道は選ばない）。瞬間移動・無償の補充はしない
 --   - 再起待ちの上忍は、SaikiDelay 秒たち予備兵があれば、再起先（Gundan.saikisakiOf。兵站線につながり安全な通常拠点で
 --     本陣に一番近いもの、無ければ安全な本陣）に体力を上限の SaikiHealth（1。2026-10-21 20:14 の PM判断で 100%）で戻す
---     （JoninService.saiki。兵数は満たさず、再編で同じ予備兵から立て直す）
+--     （JoninService.saiki。兵数は満たさない）。再起先にとどまって再編せず（#181 の PM判断 2026-10-23 20:00「再起後も自然増援へ
+--     統一」）、予備兵が残れば増援、尽きれば突撃の単騎で今の方針のまま進軍・交戦し、同じ間隔から ZoenService.step が予備兵の
+--     増援を将へ走らせる（最初の便は FirstDelay 秒。上忍なしで残った部隊と、撃破の前に合流していなかった増援は数えない）
 --   - 単騎（#181 の PM判断 2026-10-22 18:42「兵力が尽きた生存将は戦い続ける」・2026-10-23 00:38）。部隊を率いない上忍の軍団のうち、
 --     増援（Zoen。予備兵か合流中の増援がある）と突撃（Totsugeki。率いる兵も予備兵も無い）の上忍を、JoninService.setTanki で単騎で
 --     戦う上忍にする（旧仕様の帰還不能・再編中断の突破 Toppa は今は入らない）。行き先は HoshinService（Hoshin.decideTanki。増援は
@@ -66,8 +70,8 @@
 -- - 上忍の一時退避と再出撃の知らせ（#181 の PM判断 2026-10-21 20:14。文は ReplicatedStorage.Shared.GundanNotice）。
 --   複製するたびに、上忍の軍団の様子（GundanNotice.yosuOf。戦場にいる・一時退避・予備兵なしの一時退避・撤退）を前に知らせた
 --   様子と比べ、移ったら Remotes.NotifyGundan で出撃メンバー全員に1回だけ送る（撃破の知らせが重なっても、状態が変わらなければ送らない）。
---   名前は上忍の表示名（Jonin の displayName）、再出撃は戻った拠点の名前を添える（再起の損耗で予備兵が尽きて突撃に移ったときも、
---   戻った拠点の記録から添える）。首領・守備の軍団は知らせない。送った知らせは窓口の DumpGundan の shirase に残す
+--   名前は上忍の表示名（Jonin の displayName）、再出撃は戻った拠点の名前を添える（再起した上忍は再編先を持たないので、戻った
+--   拠点の記録から添える）。首領・守備の軍団は知らせない。送った知らせは窓口の DumpGundan の shirase に残す
 -- - 再起できない敵将の最終撃破（#138 の PM判断 2026-10-23 20:10）。敵将の軍団が退場（Taijo）へ移ったら、撤退の代わりに
 --   「{名前}を撃破！」（種類 Uchitori。GundanNotice.kindFor）を送る。上忍の撃破のたびに撃破の帰属（JoninService.defeated の
 --   2つ目の値。体力を 0 にした攻撃のプレイヤー）を UchitoriService に渡し（帳簿が実際の撃破に数えたときだけ覚え直す）、撃破の
@@ -284,7 +288,7 @@ local function notifyChanges(current: Gundan.State)
 		if not kind then
 			continue
 		end
-		-- 再出撃は戻った拠点を添える（再起の損耗で予備兵が尽きて突撃に移った上忍は再編先を持たないので、再起の記録から）
+		-- 再出撃は戻った拠点を添える（再起した上忍は再編先を持たないので、再起の記録から。#181 の PM判断 2026-10-23 20:00）
 		local saki = if kind == "Saishutsugeki" then gundan.saihensaki or saikisakiOf(current, gundan.id) else nil
 		local notice = sendNotice(gundan, kind, saki)
 		if kind == "Uchitori" then
@@ -603,8 +607,9 @@ local function stepSaiki(current: Gundan.State, gundan: Gundan.Gundan, jonin: Jo
 	end
 	local center = KyotenService.centerOf(saki) or jonin.position
 	JoninService.saiki(jonin.id, saki, center, rate)
-	-- 再起先を #102 の合流先にもして、使えるうちは変えさせない（再起先と合流先の選び方の違いで、再編中断に見せない）
-	HoshinService.keepJonin(jonin.id, saki)
+	-- 再起先にとどめない（#181 の PM判断 2026-10-23 20:00「再起後も自然増援へ統一」。前は再起先を #102 の合流先にもして、
+	-- 再編を終えるまで再起先で予備兵から部隊を立て直した）。増援（予備兵が残った）か突撃の単騎の判断（HoshinService）で
+	-- 今の方針のまま進軍・交戦し、増援は ZoenService が送る
 	log(
 		`上忍 {jonin.id} が {saki} に再起（{gundan.saikiCount} 回目、予備兵 {gundan.yobihei}、状態 {gundan.jotai}）`
 	)
@@ -814,17 +819,18 @@ local function stepJonin(current: Gundan.State, gundan: Gundan.Gundan, now: numb
 		return
 	end
 	local jotai = gundan.jotai
+	if jotai == "Saikimachi" then
+		-- 再起したら、同じ間隔から増援の手配を始める（#181 の PM判断 2026-10-23 20:00。再起は増援か突撃に移る）
+		stepSaiki(current, gundan, jonin, now)
+		jotai = gundan.jotai
+	end
 	-- 健在・増援・突撃は再編先を持たず、増援が将へ駆けつける（#181 の PM判断 2026-10-23 00:38）。部隊を率いない上忍の行き先は
 	-- 単騎の判断（HoshinService）で決める
 	if jotai == "Kenzai" or jotai == "Zoen" or jotai == "Totsugeki" then
 		ZoenService.step(current, gundan, jonin, now)
 		return
 	end
-	if jotai == "Taijo" then
-		return
-	end
-	if jotai == "Saikimachi" then
-		stepSaiki(current, gundan, jonin, now)
+	if jotai == "Taijo" or jotai == "Saikimachi" then
 		return
 	end
 	-- 再編先を見直す（失った・孤立したらすぐ、危険が続いたら再編を打ち切る）
@@ -1365,7 +1371,7 @@ local function registerDebugCommands()
 			.. "kind が Gouryu なら合流した増援の部隊 zoen（butai は合流先）・便を出してから合流までの秒 hashiru・見えている兵が初めて"
 			.. "出るまでの秒 mieru・その間に将が動いたまっすぐの距離 susumi・便を出したときに将が部隊を率いていなければ butaiNashi）。"
 			.. "軍団の状態 jotai は Kenzai・Zoen（増援）・Kikan・KikanFuno・Saihen・Totsugeki（突撃）・SaihenChudan・Saikimachi・Taijo"
-			.. "（Kikan・KikanFuno・SaihenChudan は今は入らない）",
+			.. "（Kikan・KikanFuno・Saihen・SaihenChudan は今は入らない）",
 		function()
 			return HttpService:JSONEncode(describe())
 		end
@@ -1465,7 +1471,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"LogGundan",
 		"<true|false>",
-		"軍団の帳簿の出来事（損耗・補充・陥落・伏兵・撃破・再起・再編・再編中断と選び直し）を出力に出す（確認用）",
+		"軍団の帳簿の出来事（損耗・補充・陥落・伏兵・撃破・再起・増援と、旧仕様の再編・再編中断と選び直し）を出力に出す（確認用）",
 		function(value)
 			logEnabled = value == true or value == "true"
 			return `軍団の帳簿の記録を{if logEnabled then "出す" else "止めた"}`

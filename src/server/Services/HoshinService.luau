@@ -52,7 +52,9 @@
 --   PM判断 2026-10-22 09:45）も、部隊を失った上忍と同じ判断で、今いる側から行ける合流先の拠点へ歩かせるか、その場で防備させる。
 --   判断には、道の障壁の計算で求めた、岩を越えずに向かえる拠点（MichiShohekiService.hashi）を渡す（岩の向こうの拠点から測らない）。
 --   上忍が岩を回る迂回路で通り抜けない拠点（自分の軍でない拠点）は、MichiShohekiService.setTooranaiProvider で渡す
--- - 軍団の帳簿の再編（#181）では、GundanService が目的地を差し替える。再編中は再編先にとどめ（overrideKyoten。理由は Saihen）、
+-- - 軍団の帳簿の再編（#181。今は入らない。2026-10-23 00:38 の PM判断で補充の帰還を、2026-10-23 20:00 の PM判断で再起の後の
+--   再編をやめた。差し替えの仕組みは窓口と記録の互換のために残す）では、GundanService が目的地を差し替える。再編中は再編先に
+--   とどめ（overrideKyoten。理由は Saihen）、
 --   再編中断で上忍が部隊を率いていれば、部隊を失った上忍の合流先と同じ選び方（Hoshin.decideJonin を部隊の今の位置から）で
 --   選んだ拠点へ、同じ間隔で判断し直しながら道の次の拠点ずつ向かわせる（overrideGouryu。理由は SaihenChudan）。
 --   部隊を失った上忍の再編中断では、前の合流先の判断を捨てて選び直させる（forgetJonin。着いた後に危険になってもとどまる
@@ -180,13 +182,6 @@ end
 -- 部隊を失った上忍の前の合流先の判断を捨て、次の判断で今の様子から選び直させる（軍団の帳簿の再編中断。#181）
 function HoshinService.forgetJonin(joninId: string)
 	joninDecisions[joninId] = nil
-	walkGapOf[joninId] = nil
-end
-
--- 部隊を失った上忍の合流先を拠点 kyotenId（着いて防備している）にし、使えるうちは次の判断でも変えさせない
--- （軍団の帳簿の再起先。#181。再起先と合流先の選び方の違いで、戻った直後に別の拠点へ歩かせない）
-function HoshinService.keepJonin(joninId: string, kyotenId: string)
-	joninDecisions[joninId] = { kind = "Kyoten", kyoten = kyotenId, next = nil, riyu = "Bobi" }
 	walkGapOf[joninId] = nil
 end
 

@@ -169,6 +169,178 @@ test(
 	end
 )
 
+-- 再起の帳簿（Gundan 節。Config.luau の値を調整しても変わらないよう決まった値。損耗は最大 10、待ちは 45 秒）
+local GUNDAN_PARAMS: Gundan.Params = {
+	YobiheiRate = 2,
+	SaihenInterval = 5,
+	SaihenHeisu = 5,
+	SaikiDelay = 45,
+	SaikiSonmo = 10,
+	SaikiHealth = 1,
+	ChudanKikenTime = 10,
+	IdoKyori = 2,
+	SeiatsuSaisetsuzoku = { Enabled = false },
+}
+
+-- 敵軍の上忍の軍団 Teki1（部隊 Teki1 が 30・予備兵 yobihei）だけの帳簿
+local function saikiState(yobihei: number): Gundan.State
+	local state = Gundan.new()
+	assert(Gundan.add(state, {
+		id = "Teki1",
+		gun = "Tekigun",
+		kind = "Jonin",
+		jonin = "ShikenJonin1",
+		saihenMax = 30,
+		heisu = { Teki1 = 30 },
+		butai = "Teki1",
+		yobihei = yobihei,
+	}))
+	return state
+end
+
+-- 便の判断と帳簿を from から to まで 0.5 秒ごとに流し（増援は出してから 3 秒で合流するものとする）、出した便の時刻と兵数を返す。
+-- 増援の部隊 ID は出した時刻から付ける（流し直しても重ねない）。間隔ごとに、率いる兵と合流中の増援の和が定員を超えず、残兵力が
+-- 変わらず、検査に問題が無いことを確かめる
+local function nagasu(
+	state: Gundan.State,
+	gundanId: string,
+	from: number,
+	to: number
+): { { at: number, amount: number } }
+	local gundan = Gundan.get(state, gundanId) :: Gundan.Gundan
+	local zanheiryoku = Gundan.zanheiryokuOf(gundan)
+	local nextAt: number? = nil
+	local tochaku: { [string]: number } = {}
+	local bin: { { at: number, amount: number } } = {}
+	local now = from
+	while now <= to do
+		for id, at in table.clone(tochaku) do
+			if now >= at then
+				tochaku[id] = nil
+				expect(Gundan.gouryu(state, id) ~= nil).toBe(true)
+			end
+		end
+		local led = gundan.butai
+		local plan = Zoen.plan({
+			now = now,
+			nextAt = nextAt,
+			ledHeisu = if led then gundan.heisu[led] or 0 else 0,
+			transit = Gundan.zoenHeisuOf(gundan),
+			max = gundan.saihenMax,
+			yobihei = gundan.yobihei,
+			koritsu = false,
+		}, PARAMS)
+		nextAt = plan.nextAt
+		if plan.riyu == "Bin" then
+			local id = `{gundanId}Zoen{math.round(now * 10)}`
+			expect(Gundan.zoen(state, gundanId, id, plan.amount)).toBe(plan.amount)
+			tochaku[id] = now + 3
+			table.insert(bin, { at = now, amount = plan.amount })
+			nextAt = Zoen.tsugiOf(now, PARAMS)
+		end
+		local led2 = gundan.butai
+		local genzai = (if led2 then gundan.heisu[led2] or 0 else 0) + Gundan.zoenHeisuOf(gundan)
+		expect(genzai <= gundan.saihenMax).toBe(true)
+		expect(Gundan.zanheiryokuOf(gundan)).toBe(zanheiryoku)
+		expect(#Gundan.kensa(state)).toBe(0)
+		now += 0.5
+	end
+	return bin
+end
+
+test(
+	"再起（#181 の PM判断 2026-10-23 20:00「再起後も自然増援へ統一」）: 再起前の予備兵 1・10 は再起の損耗で 0 になって突撃し、"
+		.. "増援を出さない。11・40 は増援に移り、残った予備兵を 0.5 秒後から 5 秒ごとに 5 兵まで送る。上忍なしで残った部隊は"
+		.. "率いる兵にも合流中にも数えず、総兵力は再起の損耗の分だけ減る",
+	function()
+		local cases = {
+			{ yobihei = 1, sonmo = 1, jotai = "Totsugeki", owari = "Totsugeki", bin = {}, led = 0 },
+			{ yobihei = 10, sonmo = 10, jotai = "Totsugeki", owari = "Totsugeki", bin = {}, led = 0 },
+			{
+				yobihei = 11,
+				sonmo = 10,
+				jotai = "Zoen",
+				owari = "Kenzai",
+				bin = { { at = 45.5, amount = 1 } },
+				led = 1,
+			},
+			{
+				yobihei = 40,
+				sonmo = 10,
+				jotai = "Zoen",
+				owari = "Kenzai",
+				bin = {
+					{ at = 45.5, amount = 5 },
+					{ at = 50.5, amount = 5 },
+					{ at = 55.5, amount = 5 },
+					{ at = 60.5, amount = 5 },
+					{ at = 65.5, amount = 5 },
+					{ at = 70.5, amount = 5 },
+				},
+				led = 30,
+			},
+		}
+		for _, case in cases do
+			local state = saikiState(case.yobihei)
+			local gundan = Gundan.get(state, "Teki1") :: Gundan.Gundan
+			local before = Gundan.soheiryokuOf(state, "Tekigun")
+			expect(Gundan.gekiha(state, "Teki1", 0)).toBe("Saikimachi")
+			expect(Gundan.saiki(state, "Teki1", "Fumoto", 45, nil, GUNDAN_PARAMS)).toBe(1)
+			expect(gundan.sonmo.Saiki).toBe(case.sonmo)
+			expect(gundan.yobihei).toBe(case.yobihei - case.sonmo)
+			expect(gundan.jotai).toBe(case.jotai)
+			expect(gundan.saihensaki).toBe(nil)
+			expect(Gundan.soheiryokuOf(state, "Tekigun")).toBe(before - case.sonmo)
+			expect(nagasu(state, "Teki1", 45, 90)).toEqual(case.bin)
+			expect(gundan.jotai).toBe(case.owari)
+			-- 上忍なしで残った部隊は 30 のまま（合流させない）。増援で作った部隊は別の部隊
+			expect(gundan.heisu.Teki1).toBe(30)
+			local led = gundan.butai
+			expect(led == "Teki1").toBe(false)
+			expect(if led then gundan.heisu[led] else 0).toBe(case.led)
+			expect(gundan.yobihei).toBe(case.yobihei - case.sonmo - case.led)
+			expect(Gundan.soheiryokuOf(state, "Tekigun")).toBe(before - case.sonmo)
+			expect(#Gundan.kensa(state)).toBe(0)
+		end
+	end
+)
+
+test(
+	"再起を重ねても、合流する前だった増援と上忍なしで残った部隊を複製・二重加算せず、予備兵が尽きたら再起しない（無限再起なし）",
+	function()
+		local state = saikiState(40)
+		local gundan = Gundan.get(state, "Teki1") :: Gundan.Gundan
+		local before = Gundan.soheiryokuOf(state, "Tekigun")
+		expect(Gundan.gekiha(state, "Teki1", 0)).toBe("Saikimachi")
+		expect(Gundan.saiki(state, "Teki1", "Fumoto", 45, nil, GUNDAN_PARAMS)).toBe(1)
+		-- 最初の便が走っている間に、再起した上忍がまた倒れる
+		expect(nagasu(state, "Teki1", 45, 46)).toEqual({ { at = 45.5, amount = 5 } })
+		expect(Gundan.zoenHeisuOf(gundan)).toBe(5)
+		expect(Gundan.gekiha(state, "Teki1", 46)).toBe("Saikimachi")
+		expect(Gundan.zoenListOf(gundan)).toEqual({})
+		expect(gundan.heisu.Teki1Zoen455).toBe(5)
+		-- 2回目の再起。前の増援は合流中に数えず、残った予備兵 15 だけを送る
+		expect(Gundan.saiki(state, "Teki1", "Fumoto", 91, nil, GUNDAN_PARAMS)).toBe(1)
+		expect(gundan.yobihei).toBe(15)
+		expect(Gundan.zoenHeisuOf(gundan)).toBe(0)
+		expect(nagasu(state, "Teki1", 91, 120)).toEqual({
+			{ at = 91.5, amount = 5 },
+			{ at = 96.5, amount = 5 },
+			{ at = 101.5, amount = 5 },
+		})
+		expect(Gundan.gouryu(state, "Teki1Zoen455")).toBe(nil)
+		expect(gundan.heisu).toEqual({ Teki1 = 30, Teki1Zoen455 = 5, Teki1Saihen1 = 15 })
+		expect(gundan.yobihei).toBe(0)
+		expect(gundan.sonmo.Saiki).toBe(20)
+		expect(Gundan.soheiryokuOf(state, "Tekigun")).toBe(before - 20)
+		-- 予備兵が尽きたので、3回目は再起しない
+		expect(Gundan.gekiha(state, "Teki1", 130)).toBe("Saikimachi")
+		expect(select(2, Gundan.saiki(state, "Teki1", "Fumoto", 175, nil, GUNDAN_PARAMS))).toBe("NoYobihei")
+		expect(gundan.saikiCount).toBe(2)
+		expect(#Gundan.kensa(state)).toBe(0)
+	end
+)
+
 test(
 	"出す位置: 将から本陣へ戻る道筋に沿って Kyori 進んだ点に出し、通った点を逆にたどって将へ走る",
 	function()
