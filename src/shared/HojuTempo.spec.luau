@@ -29,6 +29,7 @@ local KYOTEN_PARAMS: Kyoten.Params = {
 	TickInterval = 0.1,
 	MushubiKankaku = 0.5,
 	ShiboIchi = true,
+	JoninKogeki = { Gensho = 6, Maai = 5, TsumariByo = 2 },
 }
 
 local function settei(fields: { [string]: any }): HojuTempo.Settei

@@ -39,9 +39,17 @@
 -- - 守備のいない拠点は、攻める軍（相手の軍の部隊と、倒れていない相手の軍の上忍・首領（率いる部隊が範囲の中にいればその部隊で
 --   数える。単騎で戦う上忍も、率いる部隊から離れて入った上忍も、拠点を攻める者として数える。#134 の PM判断 2026-10-24 JST）と、
 --   敵軍の拠点では出撃したプレイヤー）が範囲の中にいる間、時間に比例して耐久が減る。
---   下忍の個体と窓口で出した敵は攻める軍に数えない（部隊と上忍のデータの位置で数え、近くでも遠くでも同じに減る）。
+--   下忍の個体と窓口で出した敵は攻める軍に数えない（部隊と上忍のデータの位置で数える）。
 --   減りは TickInterval ごとに積み、Kyoten 節の MushubiKankaku ごと・減りが止まったとき・耐久を減らしきるときにまとめて
 --   耐久に書く（補充の待ちを細かく数えるために TickInterval を短くしても、耐久の書き換えと複製は細かくしない）
+-- - 近方の将の拠点の攻撃（#134 の PM判断 2026-10-24 朝「近方では将が実際に拠点へ攻撃し、その攻撃に対応して耐久が減る形を優先」。
+--   決まりは ReplicatedStorage.Shared.KyotenKogeki、値は Config.luau の Kyoten 節の JoninKogeki）。個体として出ている、部隊を率いない
+--   相手の軍の上忍（単騎を含む。首領・挑発で誘い出された上忍・ほかの拠点へ向かう上忍は除く）が、守備のいない拠点の範囲の中で
+--   ほかに戦う相手がいない間、JoninKotaiService が拠点の中心へ寄らせて型で攻撃させ、判定の時刻ごとに joninKogekiAtaru で
+--   耐久を JoninKogeki の Gensho 減らす（記録の理由 JoninKogeki）。構えて攻撃している将（setJoninKogeki で知らされ、間隔ごとに
+--   KyotenKogeki.fukaOf と個体が出ているかで確かめ直す）は、その拠点の時間に比例した減りの攻める軍から除く（二重に数えない。
+--   KyotenKogeki.jikanKogekiOf）。遠く（個体の無いデータの将）と、近くでも拠点を攻撃していない間（寄っている間・プレイヤーや
+--   ほかの相手と戦う間）は今までどおり時間の減りで、部隊とプレイヤーの攻めも今までどおり。守備のいる拠点は対象の外
 -- - 補充のテンポの比較（#134 の本人の補充テンポFB。判断は ReplicatedStorage.Shared.HojuTempo）。HojuTempoService が
 --   setTempoProvider で渡す設定を間隔ごとに引く（渡されていなければ Config.luau の HojuTempo 節の既定。B は切、C は入）
 --   - 攻めている拠点の補充（B）を使う間は、B の対象の拠点（本陣も含む全部か、本陣を除く通常拠点だけ）のうち、範囲の中に
@@ -88,7 +96,8 @@
 -- - 窓口の WarpToKyoten で、プレイヤーを拠点の中心へ移す（秘計の確認用）
 -- - 窓口の DumpKyoten は、拠点ごとに守備の帳簿（データの兵数・目標・補充元の軍団と予備兵）と、守備の部隊ごとの実体（出ている
 --   個体の数・最後の出し入れの判断の目標・足りない理由・出した位置の種類。GeninKotaiService が setJittaiProvider で渡す関数で
---   引く）を分けて返す（#134 の PM判断 2026-10-24 JST）
+--   引く）を分けて返す（#134 の PM判断 2026-10-24 JST）。近方で構えて攻撃している将と、この出撃で拠点を攻撃した将ごとの当たりの数と
+--   当たりで減った耐久も返す（#134 の PM判断 2026-10-24 朝）
 -- - 軍団の帳簿を使うステージ（#181。今は全ステージ）の間だけ、GundanService が setHojuProvider で補充と守備の部隊を作る量を
 --   帳簿で決め（予備兵 0 なら補充しない。陥落の後に取った拠点の守備は、取った軍の首領の軍団の予備兵から出す。#134 の PM判断
 --   2026-10-24 JST）、setKanrakuHook で陥落の後片付けの前に範囲の中の部隊を
@@ -108,6 +117,7 @@ local HojuTempo = require(ReplicatedStorage.Shared.HojuTempo)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
+local KyotenKogeki = require(ReplicatedStorage.Shared.KyotenKogeki)
 local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
@@ -203,6 +213,9 @@ local mushubiTame: { [string]: { amount: number, kasoku: number, elapsed: number
 local shubiZeroAt: { [string]: number } = {}
 -- 拠点 ID から引く、前の間隔で使った補充の種類（攻めている拠点の補充 B に替わったときに数え方を直す。#134）
 local hojuKind: { [string]: HojuTempo.HojuKind } = {}
+-- 上忍のキャラクター ID から引く、近方で構えて攻撃している拠点 ID（JoninKotaiService が setJoninKogeki で書く。#134 の PM判断
+-- 2026-10-24 朝。数えるときは KyotenKogeki.fukaOf と個体が出ているかで確かめ直す）
+local kogekiJonin: { [string]: string } = {}
 local folder: Folder
 local markerFolder: Folder? = nil
 -- 出撃したステージの区画のフォルダ（拠点の所属の色で塗る装飾を探す）。ロビーでは nil
@@ -229,8 +242,9 @@ local taikyuListeners: { (id: string, before: number, after: number) -> () } = {
 -- 耐久が減った理由（#134 の比べる記録）。Kotai は下忍の個体が倒れた位置で数えた撃破、Butai は部隊の位置で数えた兵数の減少
 -- （個体の出ていない遠い交戦・秘計と、ShiboIchi を切ったときの個体の撃破）、Madoguchi は窓口で出した部隊に属さない下忍の撃破、
 -- Mushubi は守備のいない拠点の減少、MushubiKasoku は守備のいない拠点の制圧の加速（C）の間の減少（前の、守る者のいない拠点で
--- 一度に減らした残りの耐久 Mujin は、#134 の PM判断 2026-10-24 JST で無くした）
-export type GenshoRiyu = "Kotai" | "Butai" | "Madoguchi" | "Mushubi" | "MushubiKasoku"
+-- 一度に減らした残りの耐久 Mujin は、#134 の PM判断 2026-10-24 JST で無くした）、JoninKogeki は近方の将の型の当たり
+-- （#134 の PM判断 2026-10-24 朝）
+export type GenshoRiyu = "Kotai" | "Butai" | "Madoguchi" | "Mushubi" | "MushubiKasoku" | "JoninKogeki"
 
 -- 出撃ごとの、拠点1つの耐久の減りの記録
 type Kiroku = {
@@ -243,6 +257,8 @@ type Kiroku = {
 	-- 制圧された時刻（出撃からの秒）と制圧した軍、守備（データ）が 0 になってから制圧までの秒（守備が残るうちに制圧したら無し）、
 	-- 制圧した減りの理由（窓口で制圧させたら無し）
 	seiatsu: { { at: number, gun: Gun.Gun, machi: number?, riyu: GenshoRiyu? } },
+	-- 上忍のキャラクター ID から引く、近方でこの拠点を攻撃した当たりの数と、当たりで減った耐久（制圧で余った分は数えない。#134）
+	joninKogeki: { [string]: { ataru: number, gensho: number } },
 }
 
 -- 下忍の個体の撃破を、個体が倒れた位置で拠点の耐久に数えるか（#134）。窓口の SetShiboIchi で切り替える（次の出撃も続く）
@@ -261,10 +277,11 @@ local function kirokuOf(id: string): Kiroku
 		return found
 	end
 	local created: Kiroku = {
-		gensho = { Kotai = 0, Butai = 0, Madoguchi = 0, Mushubi = 0, MushubiKasoku = 0 },
+		gensho = { Kotai = 0, Butai = 0, Madoguchi = 0, Mushubi = 0, MushubiKasoku = 0, JoninKogeki = 0 },
 		kotaiNomi = 0,
 		butaiNomi = 0,
 		seiatsu = {},
+		joninKogeki = {},
 	}
 	kiroku[id] = created
 	return created
@@ -758,6 +775,84 @@ local function mushubiOf(
 	return HojuTempo.mushubiDamage(shubi, kogeki, mamoru, honjin, dt, settei)
 end
 
+-- 拠点を攻める将の様子（KyotenKogeki.fukaOf に渡す。#134 の PM判断 2026-10-24 朝）
+local function shogunOf(jonin: Jonin.Jonin): KyotenKogeki.Shogun
+	return {
+		gun = jonin.gun,
+		shuryo = jonin.shuryo,
+		taoreta = Jonin.isDefeated(jonin),
+		butai = jonin.butai ~= nil,
+		chohatsu = JoninService.isOverridden(jonin.id),
+		ikisaki = JoninService.kikanKyotenOf(jonin.id),
+	}
+end
+
+-- 上忍 jonin が拠点 entry を近方で攻撃できない理由（攻撃してよければ nil。KyotenKogeki.fukaOf）
+local function kogekiFukaOf(entry: Entry, jonin: Jonin.Jonin): KyotenKogeki.Fuka?
+	return KyotenKogeki.fukaOf(shogunOf(jonin), {
+		id = entry.state.id,
+		gun = entry.state.gun,
+		shubi = shubiHeisuOf(entry),
+		naka = contains(entry, jonin.position.x, jonin.position.z),
+	})
+end
+
+-- 拠点 entry を近方で構えて攻撃している上忍のキャラクター ID（キャラクター ID の順）。JoninKotaiService が知らせた将のうち、
+-- 個体が出ていて、今もその拠点を攻撃してよい将だけ
+local function kamaeOf(entry: Entry): { string }
+	local result = {}
+	for joninId, kyotenId in kogekiJonin do
+		local jonin = if kyotenId == entry.state.id then JoninService.get(joninId) else nil
+		if jonin and JoninService.isKotai(joninId) and kogekiFukaOf(entry, jonin) == nil then
+			table.insert(result, joninId)
+		end
+	end
+	table.sort(result)
+	return result
+end
+
+-- 上忍 joninId が近方で構えて拠点 kyotenId を攻撃しているかを書く（nil で外す。JoninKotaiService が構えるたびと、やめるたびに
+-- 呼ぶ。#134 の PM判断 2026-10-24 朝）。構えている間は、その拠点の時間に比例した減りに数えない
+function KyotenService.setJoninKogeki(joninId: string, kyotenId: string?)
+	kogekiJonin[joninId] = kyotenId
+end
+
+-- 上忍 joninId が近方で攻撃してよい拠点の ID と中心（#134 の PM判断 2026-10-24 朝。KyotenKogeki.fukaOf。部隊を率いない相手の軍の
+-- 上忍が、守備のいない拠点の範囲の中にいるときだけ）。戦闘のフェーズの外か、攻撃してよい拠点が無ければ nil
+function KyotenService.joninKogekiSakiOf(joninId: string): (string?, Butai.Point?)
+	local jonin = JoninService.get(joninId)
+	if not jonin or StageService.getPhase() ~= "Battle" then
+		return nil, nil
+	end
+	for _, entry in entries do
+		-- 範囲の外の拠点は守備の兵数を数えずに飛ばす（個体ごとに考える間隔で呼ぶので）
+		if contains(entry, jonin.position.x, jonin.position.z) and kogekiFukaOf(entry, jonin) == nil then
+			local center = entry.cframe.Position
+			return entry.state.id, { x = center.X, z = center.Z }
+		end
+	end
+	return nil, nil
+end
+
+-- 近方の上忍 joninId の型の判定が拠点 kyotenId に当たった（JoninKotaiService が判定の時刻ごとに呼ぶ。#134 の PM判断 2026-10-24 朝）。
+-- 戦闘のフェーズの間で、将が今もその拠点を攻撃してよければ（KyotenKogeki.fukaOf）、耐久を Config.luau の Kyoten 節の JoninKogeki の
+-- Gensho 減らし（記録の理由 JoninKogeki）、将ごとの当たりの数と減った耐久を記録する。当たったら true
+function KyotenService.joninKogekiAtaru(kyotenId: string, joninId: string): boolean
+	local entry = find(kyotenId)
+	local jonin = JoninService.get(joninId)
+	if not entry or not jonin or StageService.getPhase() ~= "Battle" or kogekiFukaOf(entry, jonin) ~= nil then
+		return false
+	end
+	local before = entry.state.taikyu
+	local captured = KyotenService.damage(kyotenId, Config.Kyoten.JoninKogeki.Gensho, "JoninKogeki")
+	local record = kirokuOf(kyotenId)
+	local kogeki = record.joninKogeki[joninId] or { ataru = 0, gensho = 0 }
+	kogeki.ataru += 1
+	kogeki.gensho += if captured then before else before - entry.state.taikyu
+	record.joninKogeki[joninId] = kogeki
+	return true
+end
+
 -- 補充元の帳簿（#134 の窓口の確認用）。補充に使う軍団の ID と予備兵。補充を受ける守備の部隊がいればその部隊の軍団、いなければ
 -- 拠点の守備を出す軍団（開始時から持つ拠点はその拠点の守備の軍団、陥落の後に取った拠点は取った軍の首領の軍団。補充と同じ。
 -- GundanService.hojuYobiheiOf）。帳簿を使わないか引けなければ両方 nil
@@ -1046,7 +1141,10 @@ local function tick(dt: number)
 		-- 残りの耐久を一度に減らさず、守備のいない減りで減らす（#134 の PM判断 2026-10-24 JST。前の Mujin を撤回した）
 		local shubiAto = if due then shubiHeisuOf(entry) else shubi
 		markShubiZero(id, shubiAto)
-		local amount, kasoku = mushubiOf(entry, settei, shubiAto, kogeki, dt)
+		-- 近方で構えて攻撃している将は、攻撃の当たりで減らすので、時間に比例した減りの攻める軍に数えない（#134 の PM判断
+		-- 2026-10-24 朝。二重に数えない）
+		local jikanKogeki = KyotenKogeki.jikanKogekiOf(kogeki, #kamaeOf(entry))
+		local amount, kasoku = mushubiOf(entry, settei, shubiAto, jikanKogeki, dt)
 		-- 守備のいない減りは積んでおき、MushubiKankaku ごとか、減りが止まったときか、耐久を減らしきるときにまとめて書く
 		local tame = mushubiTame[id]
 		if amount > 0 then
@@ -1104,6 +1202,7 @@ local function clear()
 	table.clear(hojuFuka)
 	table.clear(mushubiTame)
 	table.clear(shubiZeroAt)
+	table.clear(kogekiJonin)
 	haichi = nil
 	stageBan = false
 	stageKukaku = nil
@@ -1166,6 +1265,18 @@ local function onStarted(info: StageService.StartInfo)
 	loadedEvent:Fire(info.stageId)
 end
 
+-- 近方で拠点を攻撃した将ごとの当たりの数と、当たりで減った耐久（キャラクター ID の順。#134）
+local function describeJoninKogeki(record: Kiroku): { { id: string, ataru: number, gensho: number } }
+	local list = {}
+	for id, kogeki in record.joninKogeki do
+		table.insert(list, { id = id, ataru = kogeki.ataru, gensho = round(kogeki.gensho) })
+	end
+	table.sort(list, function(a, b)
+		return a.id < b.id
+	end)
+	return list
+end
+
 -- 耐久の減りの記録を窓口に出す形にする（端数は小数1桁）
 local function describeGensho(record: Kiroku): { [string]: any }
 	return {
@@ -1175,10 +1286,12 @@ local function describeGensho(record: Kiroku): { [string]: any }
 			Madoguchi = round(record.gensho.Madoguchi),
 			Mushubi = round(record.gensho.Mushubi),
 			MushubiKasoku = round(record.gensho.MushubiKasoku),
+			JoninKogeki = round(record.gensho.JoninKogeki),
 		},
 		kotaiNomi = record.kotaiNomi,
 		butaiNomi = record.butaiNomi,
 		seiatsu = record.seiatsu,
+		joninKogeki = describeJoninKogeki(record),
 	}
 end
 
@@ -1214,8 +1327,11 @@ local function describe(entry: Entry): { [string]: any }
 			hojuIn = if hojuIn then math.min(hojuIn, kankaku) else kankaku
 		end
 	end
-	-- 今の守備のいない減りの種類（減っていなければ nil。C の対象で守る者がいなければ C、ほかは A）
-	local mushubi, kasoku = mushubiOf(entry, settei, shubiHeisu, kogeki, 1)
+	-- 今の守備のいない減りの種類（減っていなければ nil。C の対象で守る者がいなければ C、ほかは A）。近方で構えて攻撃している将は
+	-- 時間の減りに数えない（#134）
+	local kamae = kamaeOf(entry)
+	local jikanKogeki = KyotenKogeki.jikanKogekiOf(kogeki, #kamae)
+	local mushubi, kasoku = mushubiOf(entry, settei, shubiHeisu, jikanKogeki, 1)
 	local mamoruJonin, mamoruPlayer = mamoruNakaOf(entry)
 	local zeroAt = shubiZeroAt[state.id]
 	local motoYobihei, motoGundan = hojuMotoOf(entry)
@@ -1274,6 +1390,12 @@ local function describe(entry: Entry): { [string]: any }
 		-- 生きている出撃メンバーの数 player。1 人でもいれば守備のいない減りは C でなく A。#134 の PM判断 2026-10-24 朝）
 		mamoru = { jonin = mamoruJonin, player = mamoruPlayer },
 		kogeki = kogeki,
+		-- 近方で構えて拠点を攻撃している相手の軍の上忍（キャラクター ID の順）と、時間に比例した減りに数える攻める軍の数
+		-- （kogeki から構えている将を除く）と、この出撃でこの拠点を攻撃した将ごとの当たりの数 ataru と当たりで減った耐久 gensho
+		-- （#134 の PM判断 2026-10-24 朝）
+		kogekiJonin = kamae,
+		jikanKogeki = jikanKogeki,
+		joninKogeki = describeJoninKogeki(kirokuOf(state.id)),
 		-- 守備（データ）が 0 になってからの秒（守備がいれば無し）と、守備を補充できない理由（Koritsu か Yobihei。補充できれば
 		-- 無し。#134）
 		shubiNashi = if zeroAt then round(os.clock() - zeroAt) else nil,
@@ -1311,10 +1433,12 @@ local function registerDebugCommands()
 		"",
 		"この出撃（決着の後は最後の出撃）の拠点ごとの耐久の減りの記録を JSON で返す。gensho は理由ごとの減った耐久"
 			.. "（Kotai 個体が倒れた位置・Butai 部隊の位置・Madoguchi 窓口で出した下忍・Mushubi 守備のいない拠点・"
-			.. "MushubiKasoku 守備のいない拠点の制圧の加速の間。Mushubi と MushubiKasoku の和が守備のいない拠点の減りの全部）、"
+			.. "MushubiKasoku 守備のいない拠点の制圧の加速の間。Mushubi と MushubiKasoku の和が守備のいない拠点の時間の減りの全部・"
+			.. "JoninKogeki 近方の将の型の当たり）、"
 			.. "kotaiNomi・butaiNomi は倒れた位置だけ・部隊の位置だけでその拠点に数える撃破の兵数、seiatsu は制圧された時刻"
 			.. "（出撃からの秒）と制圧した軍と、守備（データ）が 0 になってから制圧までの秒 machi（守備が残るうちに制圧したら無し）と"
-			.. "制圧した減りの理由 riyu（窓口で制圧させたら無し）（#134 の比べる確認用）",
+			.. "制圧した減りの理由 riyu（窓口で制圧させたら無し）、joninKogeki は近方で拠点を攻撃した将ごとの id・当たりの数 ataru・"
+			.. "当たりで減った耐久 gensho（#134 の比べる確認用）",
 		function()
 			local ids = {}
 			for id in kiroku do
@@ -1353,7 +1477,9 @@ local function registerDebugCommands()
 			.. "孤立していない間だけ）と今の補充の種類 hojuKind（A か B）・今の守備のいない"
 			.. "減りの種類 mushubiKind（A か C。減っていなければ無い）・守備のいない拠点を守る者の内訳 mamoru（拠点の軍の"
 			.. "上忍・首領の数 jonin と、味方軍の拠点では生きている出撃メンバーの数 player。いれば C でなく A）・"
-			.. "守備（データ）が 0 になってからの秒 shubiNashi・"
+			.. "攻める軍の数 kogeki・近方で構えて拠点を攻撃している将 kogekiJonin（キャラクター ID）と、時間に比例した減りに数える攻める軍の"
+			.. "数 jikanKogeki（kogeki から構えている将を除く）・この出撃でこの拠点を攻撃した将ごとの id・当たりの数 ataru・当たりで減った"
+			.. "耐久 gensho の joninKogeki・守備（データ）が 0 になってからの秒 shubiNashi・"
 			.. "守備を補充できない理由 hojuFuno（Koritsu か Yobihei。補充できれば無い）・補充元の帳簿 hojuMoto（補充に使う軍団 gundan と"
 			.. "予備兵 yobihei。陥落の後に取った拠点は取った軍の首領の軍団）・救援が要るか）を JSON で返す",
 		function()

@@ -27,6 +27,7 @@ local PARAMS: Kyoten.Params = {
 	TickInterval = 0.1,
 	MushubiKankaku = 0.5,
 	ShiboIchi = true,
+	JoninKogeki = { Gensho = 6, Maai = 5, TsumariByo = 2 },
 }
 
 test("開始時の耐久は上限で、本陣は通常拠点より高い", function()

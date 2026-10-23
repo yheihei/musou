@@ -1331,6 +1331,11 @@ local SNAPSHOT = {
 		TickInterval = 0.1,
 		MushubiKankaku = 0.5,
 		ShiboIchi = true,
+		JoninKogeki = {
+			Gensho = 6,
+			Maai = 5,
+			TsumariByo = 2,
+		},
 	},
 	HojuTempo = {
 		Kogeki = {

@@ -81,6 +81,16 @@
 --   型の最中と同じく終わるまで動かず、飛んだらやめる。AI を止めている間は近づかず、その場で相手の方を向くだけにする。
 --   実際に戦っているか（狙う相手を持つか、下忍の体に斬りかかられている）は、狙う相手を決めるたびに JoninService.setKotaiNerai で
 --   知らせる（その間は、データの上では戦わない。同じ兵を二重に数えない）
+-- - 近方の将の拠点の攻撃（#134 の PM判断 2026-10-24 朝「近方では将が実際に拠点へ攻撃し、その攻撃に対応して耐久が減る形を優先」。
+--   決まりは ReplicatedStorage.Shared.KyotenKogeki、値は Config.luau の Kyoten 節の JoninKogeki）。型で狙う相手も、単騎のデータの
+--   戦いの相手もいない個体は、KyotenService.joninKogekiSakiOf が返す拠点（部隊を率いない上忍が範囲の中にいる、守備のいない相手の
+--   軍の拠点。首領・挑発で誘い出された上忍・ほかの拠点へ向かう上忍は返らない）があれば、戻る位置へ戻る代わりに、拠点の中心から
+--   JoninKogeki の Maai の手前へ寄り（KyotenKogeki.yoru。TsumariByo 秒近づけなければその場で）、構えて、型を選べる時刻ごとに
+--   間合いを問わず重みで選んだ型を中心へ出す（予備動作の範囲・体の光・踏み込み・モーション・振る音は相手と戦う型と同じで、
+--   範囲に入ったプレイヤーと体にもふだんどおり当たる）。判定の時刻ごとに KyotenService.joninKogekiAtaru で耐久を減らす
+--   （将がまだその拠点を攻撃してよいときだけ当たる）。構えている間は KyotenService.setJoninKogeki で知らせ、その拠点の時間に
+--   比例した減りに数えさせない（二重に数えない）。寄っている間・ほかの相手が来た・単騎のデータの戦いの相手が来た・飛ばされた・
+--   AI を止めた・撤退中・消えた・倒れたら、構えを外す（時間の減りに戻る）
 -- - 狙う相手が変わったら targetChanged、型を出し始めたら kataStarted で知らせる（首領戦の記録が受ける）
 -- - 窓口の SetJoninAI false で戦いと秘計の判断を止める（個体は戻る位置へ戻る）。UseKata で型を1回出させる
 -- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、出す位置を通れる範囲の中へ寄せ、歩く先（相手への
@@ -105,6 +115,7 @@ local Jittaikaken = require(ReplicatedStorage.Shared.Jittaikaken)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Fumikomi = require(ReplicatedStorage.Shared.Fumikomi)
 local Kata = require(ReplicatedStorage.Shared.Kata)
+local KyotenKogeki = require(ReplicatedStorage.Shared.KyotenKogeki)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
@@ -179,6 +190,8 @@ type Run = {
 	drawn: boolean,
 	-- 単騎でデータの上で戦う間の、見た目だけの型か（判定・範囲・光・踏み込みを出さない。#102・#181）
 	furi: boolean?,
+	-- 近方の将の拠点の攻撃の型なら、攻撃している拠点 ID（判定の時刻ごとに拠点の耐久を減らす。#134）
+	kyoten: string?,
 }
 
 -- 最後に出した型の踏み込み（確認用）
@@ -229,6 +242,8 @@ type Kotai = {
 	groundPoint: Kata.Point?,
 	-- モーションの ID から引く、読み込んだトラック
 	tracks: { [number]: AnimationTrack },
+	-- 近方で攻撃している拠点 ID と、中心へ寄る間の記録（KyotenKogeki.yoru）と、構えて攻撃しているか（#134。攻撃していなければ nil）
+	kyotenKogeki: { kyoten: string, yori: KyotenKogeki.Yori, kamae: boolean }?,
 }
 
 local JoninKotaiService = {}
@@ -572,6 +587,14 @@ local function cancelRun(kotai: Kotai, now: number)
 	kotai.nextKataAt = Kata.nextTime(now, random:NextNumber())
 end
 
+-- 近方の将の拠点の攻撃をやめる（#134）。構えていたら KyotenService に外したことを知らせ、その拠点の時間の減りに戻す
+local function yameKyotenKogeki(kotai: Kotai)
+	if kotai.kyotenKogeki then
+		kotai.kyotenKogeki = nil
+		KyotenService.setJoninKogeki(kotai.id, nil)
+	end
+end
+
 -- 個体を消す。データには、出ていないことだけを書く
 local function despawn(id: string)
 	local kotai = kotaiOf[id]
@@ -581,6 +604,7 @@ local function despawn(id: string)
 	kotaiOf[id] = nil
 	idOfModel[kotai.model] = nil
 	cancelRun(kotai, os.clock())
+	yameKyotenKogeki(kotai)
 	Hanno.forget(kotai.body)
 	kotai.model:Destroy()
 	JoninService.setKotai(id, false)
@@ -698,6 +722,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		lastFumikomi = nil,
 		groundPoint = nil,
 		tracks = {},
+		kyotenKogeki = nil,
 	}
 	kotaiOf[id] = kotai
 	idOfModel[model] = id
@@ -833,6 +858,11 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	Vfx.shape(shape, origin, KATA_COLOR)
 	local position: Vector3 = origin.position
 	local power = hit.Power * jonin.stats.Attack
+	-- 拠点を攻撃する型は、判定の時刻ごとに拠点の耐久を減らす（将がまだその拠点を攻撃してよいときだけ。#134 の PM判断 2026-10-24 朝）
+	local kyotenId = run.kyoten
+	if kyotenId then
+		KyotenService.joninKogekiAtaru(kyotenId, kotai.id)
+	end
 	for _, target in Hitbox.query(shape, origin, aite.list()) do
 		if target.delay > 0 then
 			-- 届くまでに体が使い回されたら（下忍の個体を部隊へ戻し、同じ体を別の場所に出し直していたら）当てない
@@ -903,7 +933,8 @@ end
 
 -- 型 entry を出す。狙う相手の位置 targetPosition の方を向いて止まり、予備動作の間は足元に判定の範囲を描いて体を光らせる。
 -- 判定の時刻ごとに相手 aite へ判定を当て、後隙が明けたら次の型を選べる時刻を決める。
--- 踏み込みか追従のある型は、狙う相手 aiteRef（の体）の方へ踏み込み、予備動作の前半だけ向き直る（#99。相手の体へ食い込む手前で止める）
+-- 踏み込みか追従のある型は、狙う相手 aiteRef（の体）の方へ踏み込み、予備動作の前半だけ向き直る（#99。相手の体へ食い込む手前で止める）。
+-- kyotenId を渡すと拠点を攻撃する型にし、判定の時刻ごとに拠点の耐久も減らす（#134）
 local function startRun(
 	kotai: Kotai,
 	jonin: Jonin.Jonin,
@@ -911,7 +942,8 @@ local function startRun(
 	targetPosition: Vector3,
 	aite: Aite,
 	now: number,
-	aiteRef: Instance?
+	aiteRef: Instance?,
+	kyotenId: string?
 )
 	cancelRun(kotai, now)
 	Hanno.stopWalking(kotai.body)
@@ -936,6 +968,7 @@ local function startRun(
 		allowed = 0,
 		dosa = nil,
 		drawn = false,
+		kyoten = kyotenId,
 	}
 	kotai.run = run
 	-- 見た目やモーションの用意で失敗しても型の最中のまま残らないよう、終わりは先に予約する
@@ -1061,6 +1094,46 @@ local function tankiSen(kotai: Kotai, jonin: Jonin.Jonin, aite: Jonin.Point, now
 	faceToward(kotai, aitePosition, TURN_THRESHOLD)
 end
 
+-- 近方の将の拠点の攻撃（#134 の PM判断 2026-10-24 朝。決まりは KyotenKogeki）。拠点 kyotenId の中心 center から Config.luau の
+-- Kyoten 節の JoninKogeki の Maai の手前へ寄り（KyotenKogeki.yoru）、着いたか近づけなくなったら構えて、型を選べる時刻ごとに
+-- 間合いを問わず重みで選んだ型を中心へ出す（判定の時刻ごとに耐久を減らす。範囲に入った相手 aite にもふだんどおり当たる）。
+-- 構えている間だけ KyotenService.setJoninKogeki で知らせ、その拠点の時間に比例した減りに数えさせない（寄っている間は数える）
+local function kyotenSen(
+	kotai: Kotai,
+	jonin: Jonin.Jonin,
+	aite: Aite,
+	kyotenId: string,
+	center: Kata.Point,
+	now: number
+)
+	local position = kotai.root.Position
+	local here: Kata.Point = { x = position.X, z = position.Z }
+	local before = kotai.kyotenKogeki
+	local yori = if before and before.kyoten == kyotenId then before.yori else nil
+	local goal, kamae, nextYori = KyotenKogeki.yoru(here, center, yori, now)
+	kotai.kyotenKogeki = { kyoten = kyotenId, yori = nextYori, kamae = kamae }
+	KyotenService.setJoninKogeki(kotai.id, if kamae then kyotenId else nil)
+	local centerPosition = Vector3.new(center.x, position.Y, center.z)
+	if not kamae then
+		-- 道の障壁と、自分の軍を止める落石の岩を回り込んで寄る
+		local gx, gz = MichiShohekiService.clamp(goal.x, goal.z)
+		local x, z = MichiShohekiService.nextPoint(here.x, here.z, gx, gz, kotai.gun)
+		kotai.humanoid:MoveTo(Vector3.new(x, position.Y, z))
+		return
+	end
+	Hanno.stopWalking(kotai.body)
+	if now >= kotai.nextKataAt then
+		-- 拠点は動かないので、型の間合いで選び分けず、重みで1つ選ぶ（首領は拠点を攻撃しないので、上忍の型だけ）
+		local kataId = Kata.choose(Kata.listOf(false), 0, random:NextNumber())
+		local entry = if kataId then Kata.get(kataId) else nil
+		if entry then
+			startRun(kotai, jonin, entry, centerPosition, aite, now, nil, kyotenId)
+			return
+		end
+	end
+	faceToward(kotai, centerPosition, TURN_THRESHOLD)
+end
+
 -- 相手 aite と戦う。狙う相手を選んで間合いまで近づき、型を選べる時刻なら型を出す。狙える相手がいなければ false を返す
 local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: Aite, now: number): boolean
 	local position = kotai.root.Position
@@ -1130,8 +1203,9 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		JoninService.setPosition(kotai.id, { x = position.X, z = position.Z })
 	end
 	if Hanno.busy(kotai.body, now) then
-		-- 飛んでいる・倒れている・起き上がる間は、型をやめて動かない
+		-- 飛んでいる・倒れている・起き上がる間は、型をやめて動かない（拠点の攻撃もやめ、時間の減りに戻す。#134）
 		cancelRun(kotai, now)
+		yameKyotenKogeki(kotai)
 		return
 	end
 	-- 道の障壁を置いている間に範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻す
@@ -1158,15 +1232,27 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	-- 率いる部隊が撤退か突破で行き先へ動いている間は、相手を狙わずに部隊へ戻る（#102。挑発の間は戦う）
 	local aite = if aiEnabled and not isTettai(kotai.id) then aiteOf(kotai) else nil
 	if aite and fight(kotai, jonin, home, aite, now) then
+		yameKyotenKogeki(kotai)
 		return
 	end
 	setTarget(kotai, nil)
 	-- 単騎でデータの上で戦っている間は、戻る位置へ歩かずに相手へ近づいて見た目だけの型を出す（#102・#181）
 	local tankiAite = JoninService.tankiAiteIchiOf(kotai.id)
 	if tankiAite then
+		yameKyotenKogeki(kotai)
 		tankiSen(kotai, jonin, tankiAite, now)
 		return
 	end
+	-- ほかに戦う相手がいなくて、守備のいない相手の拠点の範囲の中にいれば、戻る位置へ戻らずに拠点を攻撃する（#134 の PM判断
+	-- 2026-10-24 朝。AI を止めている間と撤退中は攻撃しない）
+	if aite then
+		local kyotenId, center = KyotenService.joninKogekiSakiOf(kotai.id)
+		if kyotenId and center then
+			kyotenSen(kotai, jonin, aite, kyotenId, center, now)
+			return
+		end
+	end
+	yameKyotenKogeki(kotai)
 	local hx, hz = MichiShohekiService.clamp(home.x, home.z)
 	local dx, dz = hx - position.X, hz - position.Z
 	if dx * dx + dz * dz > Config.Jittaikaken.HomeRadius ^ 2 then
@@ -1257,6 +1343,7 @@ local function onDefeated(id: string)
 	end
 	kotai.dying = true
 	cancelRun(kotai, os.clock())
+	yameKyotenKogeki(kotai)
 	setTarget(kotai, nil)
 	removePoisonLook(kotai)
 	kotai.barRate = 0
@@ -1390,7 +1477,9 @@ local function registerDebugCommands()
 		"出ている上忍と首領の個体（軍・名札の文 nafuda・体力・反応の状態・最後に地上でのけぞりの攻撃を受けたときの押し戻し"
 			.. "（oshi。押し戻す距離 kyori・壁で打ち切った後の距離 ugoki・踏ん張ったか funbari・受けてからの秒数 mae）・"
 			.. "倒れて消えるのを待つか・位置・一番近いメンバーまでの距離・"
-			.. "狙っている相手・出している型（単騎でデータの上で戦う間の見た目だけの型は furi も）・斬りかかっている下忍の体の数 seme（単騎の上忍。#102）・"
+			.. "狙っている相手・出している型（単騎でデータの上で戦う間の見た目だけの型は furi も、拠点を攻撃する型は kataKyoten に拠点 ID も）・"
+			.. "近方で攻撃している拠点 kyotenKogeki（拠点 ID kyoten と構えているか kamae。寄っている間は false。#134）・"
+			.. "斬りかかっている下忍の体の数 seme（単騎の上忍。#102）・"
 			.. "型のモーションを流している間はその ID と位置（秒）と速さ（motion）・"
 			.. "最後に当てた型の結果・最後に出した型の踏み込み fumikomi（計画 keikaku・打ち切った距離 kyoka・動いた距離 ugoita・"
 			.. "打ち切った理由 riyu・向き直った角度 tsuibi・狙いを固定したか kotei・終えたか owari））を JSON で返す",
@@ -1424,6 +1513,10 @@ local function registerDebugCommands()
 					target = if kotai.target then kotai.target.Name else nil,
 					kata = if kotai.run then kotai.run.id else nil,
 					furi = if kotai.run and kotai.run.furi then true else nil,
+					kataKyoten = if kotai.run then kotai.run.kyoten else nil,
+					kyotenKogeki = if kotai.kyotenKogeki
+						then { kyoten = kotai.kyotenKogeki.kyoten, kamae = kotai.kyotenKogeki.kamae }
+						else nil,
 					seme = if EnemyService.semeKazuOf(id) > 0 then EnemyService.semeKazuOf(id) else nil,
 					motion = motion,
 					fumikomi = fumikomiOf(kotai),
@@ -1455,6 +1548,7 @@ local function registerDebugCommands()
 				local now = os.clock()
 				for _, kotai in kotaiOf do
 					cancelRun(kotai, now)
+					yameKyotenKogeki(kotai)
 					setTarget(kotai, nil)
 				end
 			end
