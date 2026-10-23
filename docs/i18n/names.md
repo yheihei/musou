@@ -72,6 +72,9 @@
 `ed7399d`（#181）からの上忍の一時退避と再出撃の知らせの `{name}`（hud.md の `GundanNotice.*`。`d2035c6` から `a02297d` の前までは補充の帰還の知らせも）と、`c5be953`（#119）からの戦闘中の台詞の話者にも出す。
 `fb600bc`（#138）からは、敵将の撃破の知らせ（hud.md の `GundanNotice.Uchitori.Title`）の `{name}` にも出す。
 `e8ffeeb`（#119）からミニマップの詳細は上段に味方軍、下段に敵軍の2段になったので、敵軍の上忍の部隊名・増援の部隊名と、部隊を失った敵の上忍の1行目にも出す（前は味方の上忍だけ）。
+`31b71bc`（#119）から詳細の2段は武将（倒れていない上忍と首領）とその軍団だけになり、首領も段の1行目（「◆ 敵首領」「◆ 味方首領 ハヤテ」）に出す。
+走る間の増援の部隊は段に出ないので、増援の部隊名の `{jonin}` と、2行目の合流先の上忍の名前は、1行目と2行目に出なくなった（増援の印を外した部隊の名前として、交戦と迎え撃ちの相手に入るときだけ）。
+`8bdaf15`（#113）から、きっかけの敵将を追う味方軍の伏兵部隊の迎え撃ちの行き先にも上忍の名前を書くが、伏兵部隊は段に出ないので画面には出ない。
 プレイヤーの名前・操作キャラクターの名札・ミニマップの丸の頭文字・出撃前の画面は、上の表の表示名のまま出す。
 `c5be953` から、頭上の名札の名前の文字が画面の上で重なるときだけ、各自の画面で名前を1段 24 ピクセルずつ2段まで上へずらし、収まらない名前は見ている対象と近い名前を残して文字を一時的に抑える（文と文字の大きさは変わらない）。
 
@@ -87,9 +90,9 @@
 | `Senjo.Hyoki.Mikatagun.Jonin` | 戦場の名前の頭の表記（味方軍の上忍） | 味方将 | Allied Jonin | なし | `src/shared/Characters.luau:194` | 訳案 | 用語 上忍・軍、今は試験の上忍3（`Senjo.NameBango` の味方将3）だけに付く |
 | `Senjo.Hyoki.Mikatagun.Shuryo` | 戦場の名前の頭の表記（味方軍の首領） | 味方首領 | Allied Commander | なし | `src/shared/Characters.luau:194` | 訳案 | 用語 首領・軍、今はハヤテ（`Senjo.Name` の味方首領 ハヤテ）だけに付く |
 | `Senjo.Hyoki.Tekigun.Jonin` | 戦場の名前の頭の表記（敵軍の上忍） | 敵将 | Enemy Jonin | なし | `src/shared/Characters.luau:195` | 訳案 | 用語 上忍・軍、今は試験の上忍1・2・4・5（`Senjo.NameBango` の敵将1など）に付く |
-| `Senjo.Hyoki.Tekigun.Shuryo` | 戦場の名前の頭の表記（敵軍の首領）。番号の無い試験の首領は、この表記だけを名前にする | 敵首領 | Enemy Commander | なし | `src/shared/Characters.luau:195` | 訳案 | 用語 首領・軍、試験の首領の頭上の名札と秘計の知らせの `{user}` はこの文だけになる、推定超過（頭上の名札 160px・18px の太字で縮めない、英語は約166px、日本語は約54px） |
-| `Senjo.Name` | 戦場の上忍と首領の名前（試験用でない NPC） | {hyoki} {name} | {hyoki} {name} | `{hyoki}` 軍と役目の表記（`Senjo.Hyoki.*`）、`{name}` キャラクターの名前（上の `Character.*.Name`。定義に無い ID はその ID） | `src/shared/Characters.luau:215` | 訳案 | 正式な名前を半角の空白で区切って後ろに残す、今は伊賀第1ステージの仮版などの味方首領 ハヤテだけ、推定超過（頭上の名札 160px・18px の太字で縮めない、Allied Commander Hayate で英語は約232px、日本語は味方首領 ハヤテで約131px） |
-| `Senjo.NameBango` | 戦場の上忍と首領の名前（試験用の NPC） | {hyoki}{bango} | {hyoki} {bango} | `{hyoki}` 軍と役目の表記（`Senjo.Hyoki.*`）、`{bango}` 試験用の NPC の番号（`Characters.luau` の bango。試験の上忍1〜5は 1〜5、試験の首領は持たないので `{hyoki}` だけ） | `src/shared/Characters.luau:212`（番号は `src/shared/Characters.luau:119,128,137,147,156`） | 訳案 | 「試験の」を落として番号だけを残すので、glossary.md の語順の Test {Term} は使わない、英語は表記と番号の間に半角の空白を入れる、頭上の名札は英語の Enemy Jonin 1 で約137px で収まる見込み（推定。9割の約144px に届かない）、推定超過（部隊を失った味方の上忍（`e8ffeeb` からは下段の敵の上忍も）のミニマップの詳細の1行目で、札（`ed7399d` から全ステージの帳簿の戦いの軍団の状態）を出す間は約116px・14px の太字で末尾を切る、◆ Allied Jonin 3 で英語は約122px、日本語は ◆ 味方将3で約69px。`e8ffeeb` からの ◆ Enemy Jonin 1 は約126px（日本語の ◆ 敵将1は約56px）。札が無ければ約184px の1行に収まる）、`0713a02` から詳細の1行目は 18px から 14px まで縮めて選ぶ（欄は同じ。英語は札が無ければ 18px、札を出す間は 14px で末尾を切る。日本語の ◆ 味方将3はどちらも 18px） |
+| `Senjo.Hyoki.Tekigun.Shuryo` | 戦場の名前の頭の表記（敵軍の首領）。番号の無い試験の首領は、この表記だけを名前にする | 敵首領 | Enemy Commander | なし | `src/shared/Characters.luau:195` | 訳案 | 用語 首領・軍、試験の首領の頭上の名札と秘計の知らせの `{user}` はこの文だけになる、推定超過（頭上の名札 160px・18px の太字で縮めない、英語は約166px、日本語は約54px）、`31b71bc` から首領の段の1行目（約184px・18px から 14px の太字で、札は無い）にも出し、◆ Enemy Commander は 14px で約148px で、16px で入る見込み（日本語の ◆ 敵首領は約61px） |
+| `Senjo.Name` | 戦場の上忍と首領の名前（試験用でない NPC） | {hyoki} {name} | {hyoki} {name} | `{hyoki}` 軍と役目の表記（`Senjo.Hyoki.*`）、`{name}` キャラクターの名前（上の `Character.*.Name`。定義に無い ID はその ID） | `src/shared/Characters.luau:215` | 訳案 | 正式な名前を半角の空白で区切って後ろに残す、今は伊賀第1ステージの仮版などの味方首領 ハヤテだけ、推定超過（頭上の名札 160px・18px の太字で縮めない、Allied Commander Hayate で英語は約232px、日本語は味方首領 ハヤテで約131px）、`31b71bc` から首領の段の1行目（約184px・18px から 14px の太字で、札は無い）にも出し、◆ Allied Commander Hayate は 14px でも約199px で末尾を切る見込み（日本語の ◆ 味方首領 ハヤテは約121px で 18px で入る） |
+| `Senjo.NameBango` | 戦場の上忍と首領の名前（試験用の NPC） | {hyoki}{bango} | {hyoki} {bango} | `{hyoki}` 軍と役目の表記（`Senjo.Hyoki.*`）、`{bango}` 試験用の NPC の番号（`Characters.luau` の bango。試験の上忍1〜5は 1〜5、試験の首領は持たないので `{hyoki}` だけ） | `src/shared/Characters.luau:212`（番号は `src/shared/Characters.luau:119,128,137,147,156`） | 訳案 | 「試験の」を落として番号だけを残すので、glossary.md の語順の Test {Term} は使わない、英語は表記と番号の間に半角の空白を入れる、頭上の名札は英語の Enemy Jonin 1 で約137px で収まる見込み（推定。9割の約144px に届かない）、推定超過（部隊を失った味方の上忍（`e8ffeeb` からは下段の敵の上忍も）のミニマップの詳細の1行目で、札（`ed7399d` から全ステージの帳簿の戦いの軍団の状態。`31b71bc` から部隊を失った上忍の段に出る札は突撃だけ）を出す間は約116px・14px の太字で末尾を切る、◆ Allied Jonin 3 で英語は約122px、日本語は ◆ 味方将3で約69px。`e8ffeeb` からの ◆ Enemy Jonin 1 は約126px（日本語の ◆ 敵将1は約56px）。札が無ければ約184px の1行に収まる）、`0713a02` から詳細の1行目は 18px から 14px まで縮めて選ぶ（欄は同じ。英語は札が無ければ 18px、札を出す間は 14px で末尾を切る。日本語の ◆ 味方将3はどちらも 18px） |
 
 ## クラン
 
@@ -151,7 +154,8 @@
 `b0367d1`（#119）から `2dcbce7` までは、PC のミニマップの詳細の見出しの所在（`Minimap.Shosai.Midashi.Shozai` と `Minimap.Shosai.Shozai.*`）にも入っていたが、`35e5a2b`（#119 #182）で見出しと所在を外した（hud.md から消した。README の「消した文言」）。
 `5172960`（#119 #102）から、詳細の2行目の目指す拠点と合流先（hud.md の `Minimap.Shosai.Jotai.IdouTo`・`Minimap.Shosai.Jotai.BobiAt`）にも入る。
 `35e5a2b` から、詳細の2行目の守る拠点（hud.md の `Minimap.Shosai.Jotai.ShubiAt`）にも入る。
-`e8ffeeb`（#119）から、カメラで指した拠点を出す詳細の拠点の段の1行目（「◆ {拠点の名前}」。hud.md の `Minimap.Shosai.Fuda.Kyoten.*` の札と並ぶ）にも出す。
+`e8ffeeb`（#119）から `31b71bc`（#119）の前までは、カメラで指した拠点を出す詳細の拠点の段の1行目（「◆ {拠点の名前}」。hud.md から消した `Minimap.Shosai.Fuda.Kyoten.*` の札と並んだ）にも出た。
+`8ed17bf`（#134）から、陥落の後に取った拠点の守備の部隊名（hud.md の `Minimap.Shosai.ButaiName.Shubi`）にも入り、交戦の相手の名前に出うる。
 `557d1a9`（#182）から、味方軍が制圧した拠点の名前は、拠点制圧の知らせの下の文（hud.md の `SeiatsuNotice.Detail*`）にも入る。
 `f842cd1`（#182）から、爆破罠を仕掛けた拠点の名前は、爆破罠の実際の爆発の墨帯の説明（hud.md の `HikeiHakka.Setsumei.Bakuhatsu`）にも入る。
 `d2035c6`（#181）から `a02297d` の前までは、上忍が補充に戻る再編先の名前は、上忍の軍団の知らせの下の文（hud.md から消した `GundanNotice.Kikan.Detail`）にも入っていた。
@@ -181,8 +185,8 @@ Foot of the Pass は 16px で約138px で内側の幅を超えるが、約14px �
 `ead10a9`（#182）から、固定札の1行目は名前を左にそろえ、右端に孤立と兵糧庫の状態の札（hud.md の `KoteiFuda.Jotai.*`）を出し、札の左の欄に入る一番大きい文字（通常の形は 18〜14px、省スペース版は 16〜14px）で名前を出し、14px でも入らなければ末尾を切る（`TextScaled` で 12px まで縮めるのをやめた）。
 札が無ければ英語の名前はどれも収まる見込みで、通常の形は 18px、省スペース版は Foot of the Pass と Fuma Main Camp だけ 14px になる（推定）。
 英語の札（Isolated 約61px・Granary 約58px）を出すと、名前の欄は通常の形で約105〜108px、省スペース版で約53〜56px に狭まり、通常の形では Foot of the Pass と Fuma Main Camp、省スペース版では Upriver のほかの名前の末尾が切れる見込みである（推定。印は札の `KoteiFuda.Jotai.*` に付けた）。
-`e8ffeeb` からのミニマップの詳細の拠点の段の1行目は、頭に「◆ 」を付けて約184px の1行に 18px から 14px の太字で出し、孤立・兵糧庫の札（64px）を出す間は名前の欄が約116px に狭まる。
-札が無ければどの名前も入るが、札を出す間は 14px で ◆ Foot of the Pass（約140px）・◆ Fuma Main Camp（約137px）・◆ Iga Main Camp・◆ Bamboo Grove・◆ Below the Cliff（約122px）と、試験用ステージの ◆ Allied Main Camp・◆ Enemy Main Camp の末尾が切れる見込みである（推定。印は札の `Minimap.Shosai.Fuda.Kyoten.*` に付けた。日本語の ◆ 峠のふもとは約89px で入る）。
+`e8ffeeb` から `31b71bc` の前までのミニマップの詳細の拠点の段の1行目は、頭に「◆ 」を付けて約184px の1行に 18px から 14px の太字で出し、孤立・兵糧庫の札（64px）を出す間は名前の欄が約116px に狭まる。
+札が無ければどの名前も入るが、札を出す間は 14px で ◆ Foot of the Pass（約140px）・◆ Fuma Main Camp（約137px）・◆ Iga Main Camp・◆ Bamboo Grove・◆ Below the Cliff（約122px）と、試験用ステージの ◆ Allied Main Camp・◆ Enemy Main Camp の末尾が切れる見込みだった（推定。印は札の `Minimap.Shosai.Fuda.Kyoten.*` に付けたが、`31b71bc` で拠点の段を外したので、行ごと hud.md から消した。日本語の ◆ 峠のふもとは約89px で入る）。
 
 `dddeaa4` の試験用ステージの Enemy Main Camp は、英語の拠点の名前で一番長い（14px で約118px、Foot of the Pass は約112px）。
 見積もりの「一番長い名前」は、今までどおり伊賀1の名前（Foot of the Pass と Fuma Main Camp）で数えた（試験用ステージは開発確認用の欄から出撃するステージで、2つの名前を並べる文では伊賀1の名前のほうが長い）。
