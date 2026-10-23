@@ -94,6 +94,11 @@
 --   斬りかかる個体の攻撃は当たる（相手の切り替えで無効にしない）
 -- - 斬りかかる個体は、部隊どうしの交戦の計算に入れない（kirikomiCountOf に数え、計算の損害で倒れさせる個体にも選ばない）。
 --   将へ走る増援の部隊・撤退か突破で動いている部隊・窓口で出した敵は斬りかからない
+-- - きっかけの敵将を追う伏兵部隊（setTsuigekiProvider で登録した関数が追う将を返す部隊。FukuheiService。#113 の PM判断
+--   2026-10-24 朝「画面内の伏兵個体の接近・斬りかかり」）の個体は、その将の斬りかかる枠（Kogekisha）へほかの部隊の個体より先に入る
+--   （Tanki.semeOf の tsuigeki。ほかの部隊の個体が先に枠を埋めて斬り続けていても、追う伏兵の個体が近くに来たら入れ替わる）。
+--   選べる距離と見通しはほかの個体と同じ。個体戦の相手を持つ個体（伏兵部隊がほかの部隊と交戦している間の前線）は今までどおり
+--   個体戦を先にする
 --
 -- モーション（#88。項目と ID は ReplicatedStorage.Shared.Motions の Genin、数値は Config.luau の GeninMotion 節）
 -- - 下忍の体（両軍の部隊の下忍の個体と、窓口で出した下忍）に、サーバーから体の Animator で流す（#15 の案A。
@@ -521,6 +526,9 @@ local tettaiProvider: ((butaiId: string) -> boolean)? = nil
 local zoenProvider: ((butaiId: string) -> boolean)? = nil
 -- 斬りかかられる単騎の上忍の個体の一覧を返す関数（JoninKotaiService が登録する。#102）
 local tankiProvider: (() -> { TankiMato })? = nil
+-- 部隊 ID から、その部隊が追っている相手の軍の将のキャラクター ID を引く関数（きっかけの敵将を追う伏兵部隊。FukuheiService が
+-- 登録する。#113）。追っていなければ nil を返す
+local tsuigekiProvider: ((butaiId: string) -> string?)? = nil
 -- 最後の判断で引いた、キャラクター ID から引く単騎の上忍の個体
 local matoById: { [string]: TankiMato } = {}
 -- 軍と位置を受け、その軍の体を止める落石の岩の並びの中なら岩の外へ寄せた位置を返す関数（RakusekiService.sotoOf を
@@ -1660,6 +1668,21 @@ local function assignSeme(
 )
 	local list: { Tanki.SemeKotai } = {}
 	local byName: { [string]: Enemy } = {}
+	-- 部隊 ID ごとの、追っている将（伏兵の追撃。#113）。この判断の中で部隊ごとに1回だけ引く（追っていなければ false）
+	local tsuigekiCache: { [string]: string | false } = {}
+	local function tsuigekiOf(butaiId: string): string?
+		local provider = tsuigekiProvider
+		if not provider then
+			return nil
+		end
+		local cached = tsuigekiCache[butaiId]
+		if cached == nil then
+			local ok, result = pcall(provider, butaiId)
+			cached = if ok and type(result) == "string" then result else false
+			tsuigekiCache[butaiId] = cached
+		end
+		return if cached then cached else nil
+	end
 	for _, enemy in enemies do
 		local seme = enemy.seme
 		if
@@ -1682,6 +1705,7 @@ local function assignSeme(
 			z = p.Z,
 			ima = if seme then seme.id else nil,
 			machi = if seme then now - seme.since else 0,
+			tsuigeki = tsuigekiOf(enemy.butai :: string),
 		})
 		byName[enemy.model.Name] = enemy
 	end
@@ -2401,6 +2425,41 @@ function EnemyService.setTankiProvider(provider: (() -> { TankiMato })?)
 	if not provider then
 		table.clear(matoById)
 	end
+end
+
+-- 部隊 ID から、その部隊が追っている相手の軍の将のキャラクター ID を引く関数を登録する（nil で外す。FukuheiService が登録する。
+-- #113）。その部隊の個体は、追う将の斬りかかる枠へほかの部隊の個体より先に入る
+function EnemyService.setTsuigekiProvider(provider: ((butaiId: string) -> string?)?)
+	tsuigekiProvider = provider
+end
+
+-- 部隊 butaiId の生きている下忍の個体の数（de）と、そのうち単騎の上忍 joninId の個体へ斬りかかっている数（seme。そのうち攻撃が
+-- 届く距離にいる数 todoku）・ほかの上忍へ斬りかかっている数（hoka）・個体戦の相手を持つ数（kosen）（#113。窓口の DumpFukuhei の
+-- 追撃の確認用）
+function EnemyService.semeKazuOfButai(
+	butaiId: string,
+	joninId: string
+): { de: number, seme: number, todoku: number, hoka: number, kosen: number }
+	local result = { de = 0, seme = 0, todoku = 0, hoka = 0, kosen = 0 }
+	for _, enemy in enemies do
+		if enemy.butai ~= butaiId or enemy.humanoid.Health <= 0 then
+			continue
+		end
+		result.de += 1
+		local seme = enemy.seme
+		if seme and seme.id == joninId then
+			result.seme += 1
+			local mato = matoById[joninId]
+			if mato and horizontalDistance(enemy.root.Position, mato.root.Position) <= enemy.def.AttackRange then
+				result.todoku += 1
+			end
+		elseif seme then
+			result.hoka += 1
+		elseif enemy.kirikomi then
+			result.kosen += 1
+		end
+	end
+	return result
 end
 
 -- 単騎の上忍 id の個体へ斬りかかっている、生きている下忍の個体の数（#102。JoninKotaiService がデータの上の戦いを止めるかに使う）
@@ -3299,9 +3358,11 @@ function EnemyService.start()
 		"DumpTankiSeme",
 		"",
 		"単騎の上忍の個体へ斬りかかっている下忍の個体（#102）を、上忍ごとに JSON で返す。個体ごとに名前・部隊 butai・上忍までの"
-			.. "水平の距離 kyori・攻撃が届く距離か todoku・今の体力 health。斬りかかられる上忍の一覧 mato も返す（確認用）",
+			.. "水平の距離 kyori・攻撃が届く距離か todoku・今の体力 health・部隊がその上忍を追っている伏兵部隊か tsuigeki（#113）。"
+			.. "斬りかかられる上忍の一覧 mato も返す（確認用）",
 		function()
 			local byJonin: { [string]: { { [string]: any } } } = {}
+			local provider = tsuigekiProvider
 			for model, enemy in enemies do
 				local seme = enemy.seme
 				local mato = if seme then matoById[seme.id] else nil
@@ -3312,12 +3373,19 @@ function EnemyService.start()
 						byJonin[seme.id] = list
 					end
 					local kyori = if mato then horizontalDistance(enemy.root.Position, mato.root.Position) else nil
+					local butaiId = enemy.butai
+					local saki: string? = nil
+					if provider and butaiId then
+						local ok, result = pcall(provider, butaiId)
+						saki = if ok and type(result) == "string" then result else nil
+					end
 					table.insert(list, {
 						name = model.Name,
-						butai = enemy.butai,
+						butai = butaiId,
 						kyori = if kyori then math.round(kyori * 10) / 10 else nil,
 						todoku = if kyori then kyori <= enemy.def.AttackRange else nil,
 						health = math.round(enemy.humanoid.Health * 10) / 10,
+						tsuigeki = if saki == seme.id then true else nil,
 					})
 				end
 			end

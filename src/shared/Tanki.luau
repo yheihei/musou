@@ -27,6 +27,9 @@
 --   （個体戦の相手と同じ。Kotaisen.tsuzukeru）。1撃の威力は個体どうしの1撃（Kotaisen.damage）に SemeBairitsu を掛けたもの
 --   （semeDamage。上忍の型に飛ばされ倒されて当たる数が少ないので、倒すまでに失う兵の数をデータの戦いとそろえる）で、上忍の
 --   防御で軽減する（JoninService.damage）
+-- - 個体の部隊が将を追っている（伏兵の追撃。#113 の PM判断 2026-10-24 朝「画面内の伏兵個体の接近・斬りかかり」）なら、その将の
+--   Kogekisha 体の枠へほかの個体より先に入る（ほかの部隊の個体が先に枠を埋めて斬り続けていても、追う伏兵の個体が近くに来たら
+--   入れ替わる。選べる距離・見通し・続ける決まりはほかの個体と同じ）
 -- - 斬りかかっている個体は、部隊どうしの交戦の計算にも入れない（個体戦の相手を持つ個体と同じ。同じ兵を二重に数えない）
 
 local Config = require("./Config")
@@ -59,7 +62,8 @@ export type Aite = {
 }
 
 -- 単騎の上忍の個体へ斬りかかれる下忍の個体（semeOf）。id は個体の名前、ima は今斬りかかっている上忍のキャラクター ID、machi は
--- その上忍を選んでから（最後に攻撃が届く距離に入ってから）の秒数
+-- その上忍を選んでから（最後に攻撃が届く距離に入ってから）の秒数、tsuigeki は個体の部隊が追っている将のキャラクター ID（伏兵の
+-- 追撃。#113）
 export type SemeKotai = {
 	id: string,
 	gun: Gun.Gun,
@@ -67,6 +71,7 @@ export type SemeKotai = {
 	z: number,
 	ima: string?,
 	machi: number,
+	tsuigeki: string?,
 }
 
 -- 斬りかかられる単騎の上忍の個体（semeOf）。id はキャラクター ID
@@ -197,6 +202,9 @@ end
 -- 表を返す（#102 の PM判断 2026-10-23 13:45）。引数の表は書き換えない。呼ぶ側が、個体戦の相手もプレイヤーも持たない個体だけを渡す。
 -- - 今の上忍（ima）を続けられる個体（Kotaisen.tsuzukeru。相手の軍の上忍が今も mato にいて、KeepRange 以内・GiveUp 秒以内・
 --   見通せる）は続ける。1人の上忍に Kogekisha 体を超えるなら、近い個体から続ける
+-- - 部隊が将を追っている個体（tsuigeki。#113）は、その将の枠へ先に入る。その将を続ける個体を近い順に、次にその将を新しく選べる
+--   個体（ほかの個体と同じく SearchRange 以内で見通せる）を近い順に入れてから、ほかの続ける個体を入れる（枠が足りなければ、
+--   ほかの部隊の続ける個体が外れる）。追う将の枠に入れなかった個体は、ほかの個体と同じ決まりで選ぶ
 -- - ほかの個体は、相手の軍の上忍のうち SearchRange 以内で見通せて、斬りかかる数が Kogekisha 未満の上忍を選ぶ。上忍に近い個体
 --   から順に（同じ距離なら個体の名前、上忍の ID の順）。続けられなかった個体は、その上忍を外して選ぶ（GiveUp で替える）
 function Tanki.semeOf(
@@ -245,12 +253,44 @@ function Tanki.semeOf(
 		end
 	end
 	table.sort(tsuzuke, byDistance)
-	for _, pair in tsuzuke do
+	-- 枠が残っていれば組を入れる
+	local function ireru(pair: Pair)
 		local id = pair.mato.id
-		if (count[id] or 0) < p.Kogekisha then
+		if not result[pair.kotai.id] and (count[id] or 0) < p.Kogekisha then
 			result[pair.kotai.id] = id
 			count[id] = (count[id] or 0) + 1
 		end
+	end
+	-- 部隊が追っている将の枠へ、追う個体を先に入れる（その将を続ける個体 → 新しく選べる個体）
+	local oikake: { Pair } = {}
+	for _, item in kotai do
+		local saki = item.tsuigeki
+		local target = if saki then matoById[saki] else nil
+		if not target or target.gun == item.gun or item.ima == saki or nozoku[item.id] == saki then
+			continue
+		end
+		local distance = distanceOf(item, target)
+		if distance <= z.SearchRange then
+			table.insert(oikake, { kotai = item, mato = target, distance = distance })
+		end
+	end
+	table.sort(oikake, byDistance)
+	for _, pair in tsuzuke do
+		if pair.kotai.tsuigeki == pair.mato.id then
+			ireru(pair)
+		end
+	end
+	for _, pair in oikake do
+		if
+			not result[pair.kotai.id]
+			and (count[pair.mato.id] or 0) < p.Kogekisha
+			and (not mitooshi or mitooshi(pair.kotai.x, pair.kotai.z, pair.mato.x, pair.mato.z))
+		then
+			ireru(pair)
+		end
+	end
+	for _, pair in tsuzuke do
+		ireru(pair)
 	end
 	-- 選び直す個体
 	local kouho: { Pair } = {}

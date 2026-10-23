@@ -27,8 +27,10 @@
 --   交戦中の部隊でも加わる。随伴の兵が全滅して増援の部隊を率い直したら、その部隊と交戦し直す）、率いていなければ将の本人の位置へ
 --   まっすぐ向かう（道の障壁を置いている間は ButaiService が範囲の中を回り込む。理由は迎え撃ちの Geigeki、ミニマップの行き先は将の
 --   名前）。本人が交戦の距離の内に来たら JoninService がデータの上で将を攻めさせ（JoninService.setTsuigeki）、見えている所では
---   伏兵部隊の下忍の個体が単騎の将の個体へ斬りかかる（今までの EnemyService のまま）。将が倒れるか戦場にいない・離れた・岩の
---   手前で止められた・接しない間が続いたら、追うのをやめて攻略の方針の判断に戻す。追った記録と最後の攻める相手・向かう先は
+--   伏兵部隊の下忍の個体が単騎の将の個体へ斬りかかる（EnemyService の単騎の上忍への斬りかかり。追う将は EnemyService.setTsuigekiProvider
+--   で渡し、伏兵部隊の個体はその将の斬りかかる枠へほかの部隊の個体より先に入る。#113 の PM判断 2026-10-24 朝「画面内の伏兵個体の
+--   接近・斬りかかり」）。将が倒れるか戦場にいない・離れた・岩の手前で止められた・接しない間が続いたら、追うのをやめて攻略の方針の
+--   判断に戻す（個体も枠を先に取らなくなる）。追った記録と最後の攻める相手・向かう先・追う将を斬っている伏兵の個体の数は
 --   窓口の DumpFukuhei で見る
 -- - 奇襲は伏兵の実発火として HikeiService.hakka に渡し、伏兵を使ったプレイヤーの本人に秘計の墨帯のカットインを出させる
 --   （#182 の PM判断 2026-10-22 18:47。本人がその場を離れていても届く。上忍と首領の伏兵は送らない）。潜んだまま期限が切れたときと
@@ -53,6 +55,7 @@ local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
+local EnemyService = require(script.Parent.EnemyService)
 local HikeiService = require(script.Parent.HikeiService)
 local HoshinService = require(script.Parent.HoshinService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
@@ -638,7 +641,9 @@ local function describe(): { [string]: any }
 		})
 	end
 	-- 将を追っている伏兵部隊（#113 の PM判断 2026-10-24 00:40）。追い方 kind・攻める相手 aite・向かう位置 ikisaki・将の本人までの距離 kyori・
-	-- 追った秒 byo・最後に接してからの秒 hanare・交戦の相手 kosen・最後の間隔にデータの上で攻めた将 kogeki
+	-- 追った秒 byo・最後に接してからの秒 hanare・交戦の相手 kosen・最後の間隔にデータの上で攻めた将 kogeki・伏兵部隊の下忍の個体の様子
+	-- kotai（出ている数 de・追う将へ斬りかかっている数 seme とそのうち届く距離の数 todoku・ほかの将へ hoka・個体戦の相手を持つ数 kosen。
+	-- #113 の PM判断 2026-10-24 朝）
 	local tsuigekiList = {}
 	local tsuigekiIds: { string } = {}
 	for butaiId in tsuigekiOf do
@@ -649,6 +654,7 @@ local function describe(): { [string]: any }
 		local tsuigeki = tsuigekiOf[butaiId]
 		local ikisaki = tsuigeki.ikisaki
 		local kogeki = JoninService.tsuigekiKogekiOf(butaiId)
+		local kotai = EnemyService.semeKazuOfButai(butaiId, tsuigeki.jonin)
 		table.insert(tsuigekiList, {
 			butai = butaiId,
 			jonin = tsuigeki.jonin,
@@ -666,6 +672,7 @@ local function describe(): { [string]: any }
 					damage = if kogeki.damage then round(kogeki.damage) else nil,
 				}
 				else nil,
+			kotai = kotai,
 		})
 	end
 	-- 奇襲した伏兵部隊の今の動き（戦場に残っているもの。追う間も攻略に戻った後も）。交戦の相手 kosen・向かう位置 mokutekichi と
@@ -699,6 +706,11 @@ end
 
 function FukuheiService.start()
 	HikeiService.register(HIKEI_ID, { activate = activate, finish = finish })
+	-- 将を追う伏兵部隊の個体は、追う将の斬りかかる枠へほかの部隊の個体より先に入る（#113 の PM判断 2026-10-24 朝）
+	EnemyService.setTsuigekiProvider(function(butaiId: string): string?
+		local tsuigeki = tsuigekiOf[butaiId]
+		return if tsuigeki then tsuigeki.jonin else nil
+	end)
 	-- 伏兵部隊が追う将のミニマップの行き先の名前（「迎撃 → 敵将1」）
 	ButaiService.setAiteNameProvider(function(id: string): string?
 		local jonin = JoninService.get(id)
@@ -730,7 +742,9 @@ function FukuheiService.start()
 			.. "（tsuigeki。追う将 jonin・追い方 kind（Butai 将の部隊と交戦／Honnin 本人へ向かう）・攻める相手 aite・向かう位置 ikisaki・"
 			.. "将の本人までの距離 kyori・追った秒 byo・最後に接してからの秒 hanare・交戦の相手 kosen・最後の間隔にデータの上で攻めた将 "
 			.. "kogeki（将が選んだ相手でない加勢か kasei と、加勢で削った体力 damage。将が選んだ相手なら互いに戦う単騎の戦いの中で、"
-			.. "damage は無い））、追うのをやめた記録（owari。理由 riyu は Gekiha 将が倒れた・"
+			.. "damage は無い）・伏兵部隊の下忍の個体 kotai（出ている数 de・追う将の個体へ斬りかかっている数 seme とそのうち攻撃が届く"
+			.. "距離の数 todoku・ほかの単騎の将へ斬りかかっている数 hoka・個体戦の相手を持つ数 kosen））、追うのをやめた記録（owari。"
+			.. "理由 riyu は Gekiha 将が倒れた・"
 			.. "Hanare 離れた・Iwa 岩の手前で止められた・Jikan 接しない間が続いた・Zenmetsu 伏兵部隊が消えた、追った秒 byo・最後の距離 kyori。"
 			.. "新しい 20 件）と、奇襲した伏兵部隊の今の動き（butai。交戦の相手 kosen・向かう位置 mokutekichi と拠点 mokutekiKyoten・"
 			.. "理由 riyu・追っている将 tsuigeki）を JSON で返す（#113 の確認用）",

@@ -307,6 +307,104 @@ test("壁の向こうの上忍には斬りかからず、見通せなくなっ�
 	expect(result.G3).toBe(nil)
 end)
 
+-- 将を追う伏兵部隊（#113）の個体。saki は追う将
+local function oikake(id: string, x: number, z: number, saki: string, ima: string?, machi: number?): Tanki.SemeKotai
+	local item = kotai(id, x, z, ima, machi)
+	item.tsuigeki = saki
+	return item
+end
+
+test(
+	"将を追う伏兵の個体は、ほかの部隊の個体が先に埋めて斬り続けている枠へも入り、近い順に入れ替わる（#113）",
+	function()
+		local mato: { Tanki.SemeMato } = { { id = "Jonin2", gun = "Tekigun", x = 0, z = 0 } }
+		-- ほかの部隊の個体 G1〜G4 が先に枠 4 を埋めて斬り続けている
+		local hoka = {
+			kotai("G1", 3, 0, "Jonin2", 1),
+			kotai("G2", 0, 3, "Jonin2", 1),
+			kotai("G3", -6, 0, "Jonin2", 1),
+			kotai("G4", 0, -7, "Jonin2", 1),
+		}
+		-- 追う伏兵が無ければ、後から来た個体は枠に入れない（今までの決まり）
+		local mae = table.clone(hoka)
+		table.insert(mae, kotai("F1", 10, 0))
+		table.insert(mae, kotai("F2", 12, 0))
+		local before = Tanki.semeOf(mae, mato, nil, PARAMS, ZENSEN)
+		expect(before.F1).toBe(nil)
+		expect(before.F2).toBe(nil)
+		-- 伏兵部隊が Jonin2 を追っていれば、その個体が先に入り、遠いほかの部隊の個体から外れる
+		local ato = table.clone(hoka)
+		table.insert(ato, oikake("F1", 10, 0, "Jonin2"))
+		table.insert(ato, oikake("F2", 12, 0, "Jonin2"))
+		local after = Tanki.semeOf(ato, mato, nil, PARAMS, ZENSEN)
+		expect(after.F1).toBe("Jonin2")
+		expect(after.F2).toBe("Jonin2")
+		expect(after.G1).toBe("Jonin2")
+		expect(after.G2).toBe("Jonin2")
+		expect(after.G3).toBe(nil)
+		expect(after.G4).toBe(nil)
+		-- 追う個体どうしでは、その将を続ける個体を先に、次に近い個体から
+		local params: Tanki.Params = { Power = 0.5, Kogekisha = 2, SemeBairitsu = 4 }
+		local tsuzuke = Tanki.semeOf({
+			oikake("F1", 5, 0, "Jonin2"),
+			oikake("F2", 30, 0, "Jonin2", "Jonin2", 1),
+			oikake("F3", 8, 0, "Jonin2"),
+		}, mato, nil, params, ZENSEN)
+		expect(tsuzuke.F2).toBe("Jonin2")
+		expect(tsuzuke.F1).toBe("Jonin2")
+		expect(tsuzuke.F3).toBe(nil)
+	end
+)
+
+test(
+	"将を追う伏兵の個体は、近くのほかの単騎の上忍より追う将を選び、ほかの上忍を斬っていても追う将へ替える（#113）",
+	function()
+		local mato: { Tanki.SemeMato } = {
+			{ id = "Jonin2", gun = "Tekigun", x = 0, z = 0 },
+			{ id = "Jonin3", gun = "Tekigun", x = 30, z = 0 },
+		}
+		local result = Tanki.semeOf({
+			oikake("F1", 25, 0, "Jonin2"),
+			oikake("F2", 28, 0, "Jonin2", "Jonin3", 1),
+			kotai("G1", 25, 1),
+		}, mato, nil, PARAMS, ZENSEN)
+		expect(result.F1).toBe("Jonin2")
+		expect(result.F2).toBe("Jonin2")
+		expect(result.G1).toBe("Jonin3")
+		-- 追う将の枠に入れなかった個体は、ほかの個体と同じ決まりで選ぶ
+		local params: Tanki.Params = { Power = 0.5, Kogekisha = 1, SemeBairitsu = 4 }
+		local full =
+			Tanki.semeOf({ oikake("F1", 10, 0, "Jonin2"), oikake("F2", 26, 0, "Jonin2") }, mato, nil, params, ZENSEN)
+		expect(full.F1).toBe("Jonin2")
+		expect(full.F2).toBe("Jonin3")
+		-- 追う将が斬りかかられる上忍にいない（単騎でない・個体が出ていない）なら、ほかの個体と同じ決まり
+		expect(Tanki.semeOf({ oikake("F1", 5, 0, "Jonin9") }, mato, nil, PARAMS, ZENSEN).F1).toBe("Jonin2")
+		-- 自分の軍の将は、追っていても斬りかからない
+		local own: { Tanki.SemeMato } = { { id = "Jonin5", gun = "Mikatagun", x = 0, z = 0 } }
+		expect(Tanki.semeOf({ oikake("F1", 5, 0, "Jonin5") }, own, nil, PARAMS, ZENSEN).F1).toBe(nil)
+	end
+)
+
+test(
+	"将を追う伏兵の個体も、選べる距離・見通し・GiveUp はほかの個体と同じ（#113）",
+	function()
+		local mato: { Tanki.SemeMato } = { { id = "Jonin2", gun = "Tekigun", x = 0, z = 0 } }
+		local far = Tanki.semeOf({ oikake("F1", ZENSEN.SearchRange + 1, 0, "Jonin2") }, mato, nil, PARAMS, ZENSEN)
+		expect(far.F1).toBe(nil)
+		local slow =
+			Tanki.semeOf({ oikake("F1", 10, 0, "Jonin2", "Jonin2", ZENSEN.GiveUp + 0.1) }, mato, nil, PARAMS, ZENSEN)
+		expect(slow.F1).toBe(nil)
+		-- x = 5 の壁が、x が 0 と 10 の間を遮る
+		local kabe: Kotaisen.Mitooshi = function(ax: number, _az: number, bx: number, _bz: number): boolean
+			return not (math.min(ax, bx) < 5 and math.max(ax, bx) > 5)
+		end
+		local wall =
+			Tanki.semeOf({ oikake("F1", 10, 0, "Jonin2"), oikake("F2", -3, 0, "Jonin2") }, mato, kabe, PARAMS, ZENSEN)
+		expect(wall.F1).toBe(nil)
+		expect(wall.F2).toBe("Jonin2")
+	end
+)
+
 test(
 	"下忍の個体が単騎の上忍へ当てる1撃は、個体どうしの1撃に SemeBairitsu を掛けたもの（上忍の防御で軽減する前）",
 	function()
