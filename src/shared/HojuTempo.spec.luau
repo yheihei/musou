@@ -100,6 +100,19 @@ test("既定の設定は HojuTempo 節の値で、B も C も切", function()
 end)
 
 test(
+	"Config.luau の既定は B が切で C が入（#134 の PM判断 2026-10-24 JST。守る者のいない拠点の即制圧を撤回した代わり）",
+	function()
+		local default = HojuTempo.defaultSettei()
+		expect(default.kogeki).toBe(false)
+		expect(default.kasoku).toBe(true)
+		expect(default.gensho).toBe(3)
+		expect(default.kasokuTaisho).toBe("Zenbu")
+		local ac = { hoju = "A", mushubi = "C" }
+		expect(HojuTempo.tekiyoOf(default)).toEqual({ Honjin = ac, Kyoten = ac })
+	end
+)
+
+test(
 	"B を使う設定で攻める側がいる拠点だけ、B の間隔と兵数で補充し、ほかは A（守備が 0 になってからの待ちと兵数）のまま",
 	function()
 		local on = settei({ kogeki = true, interval = 3, heisu = 6 })

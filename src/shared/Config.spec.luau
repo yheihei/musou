@@ -1340,7 +1340,7 @@ local SNAPSHOT = {
 			Taisho = "Zenbu",
 		},
 		Mushubi = {
-			Enabled = false,
+			Enabled = true,
 			Gensho = 3,
 			Taisho = "Zenbu",
 		},

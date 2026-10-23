@@ -34,9 +34,10 @@
 --   生きていて範囲の外にいる（迎え撃ちに出ている）間は、戻るまで補充しない。
 --   補充したら、足した兵数（帳簿の予備兵が無ければ 0）と、守備が 0 になってから補充するまでの秒を hojuDone で知らせる。
 --   足せなかった補充は、守備が 0 の間は最初の1回だけ知らせる（HojuMachi ごとに求め直すので、記録を同じ失敗で埋めない）
--- - 守備のいない拠点は、攻める軍（相手の軍の部隊と、単騎で戦う相手の軍の上忍（率いる兵の無い上忍。#181 の PM判断 2026-10-22 18:42。
---   JoninService.isTanki）と、敵軍の拠点では出撃したプレイヤー）が範囲の中にいる間、
---   時間に比例して耐久が減る。下忍の個体と窓口で出した敵は攻める軍に数えない（部隊のデータで数える）。
+-- - 守備のいない拠点は、攻める軍（相手の軍の部隊と、倒れていない相手の軍の上忍・首領（率いる部隊が範囲の中にいればその部隊で
+--   数える。単騎で戦う上忍も、率いる部隊から離れて入った上忍も、拠点を攻める者として数える。#134 の PM判断 2026-10-24 JST）と、
+--   敵軍の拠点では出撃したプレイヤー）が範囲の中にいる間、時間に比例して耐久が減る。
+--   下忍の個体と窓口で出した敵は攻める軍に数えない（部隊と上忍のデータの位置で数え、近くでも遠くでも同じに減る）。
 --   減りは TickInterval ごとに積み、Kyoten 節の MushubiKankaku ごと・減りが止まったとき・耐久を減らしきるときにまとめて
 --   耐久に書く（補充の待ちを細かく数えるために TickInterval を短くしても、耐久の書き換えと複製は細かくしない）
 -- - 補充のテンポの比較（#134 の本人の補充テンポFB。判断は ReplicatedStorage.Shared.HojuTempo）。HojuTempoService が
@@ -45,18 +46,18 @@
 --     攻める軍がいる拠点だけ、守備が残っていても B の間隔ごとに B の兵数まで補充する（守備が 0 なら A と同じく HojuMachi 秒で
 --     足し、B の間隔はそこから数え直す。両軍の拠点。攻められていない拠点と対象の外の
 --     拠点は A のまま。短い間隔に替わったときに前の間隔で数えた分が余っても続けて補充しない）
---   - 守備のいない拠点の制圧の加速（C）を使う間は、C の対象の拠点のうち、守備のいない減りが起きていて、範囲の中に拠点の軍の
+--   - 守備のいない拠点の制圧の加速（C。#134 の PM判断 2026-10-24 JST で既定にした。窓口の SetMushubiKasoku off で前の A と
+--     比べる）を使う間は、C の対象の拠点のうち、守備のいない減りが起きていて、範囲の中に拠点の軍の
 --     倒れていない上忍・首領（データの位置）がいない拠点だけ、1秒あたりの減りを C の値にする。間隔ごとに今の守備と上忍・首領で
 --     決め直すので、帰還・増援・補充で守備が戻れば次の間隔で止まる。加速で減った耐久は、記録の理由を MushubiKasoku に
 --     分ける（Mushubi と合わせて守備のいない拠点の減りの全部）
 --   - B と C の組合せ（窓口の SetHojuKumiawase）は、どちらも本陣を除く通常拠点だけを対象にし、両軍の本陣は A のまま
--- - 守る者のいない拠点（#134 の PM判断 2026-10-21 21:17）は、残りの耐久を守備のいない減りで待たず、その間隔で制圧する。
---   攻める軍が範囲の中にいて、データの守備の兵数が 0 で、範囲の中に拠点の軍の倒れていない上忍・首領（味方軍の拠点では
---   倒れていない出撃メンバーも）がいなくて、補充できない（孤立しているか、軍団の帳簿の予備兵が尽きている）拠点（Kyoten.isMujin）。
---   補充をこの判断より先に求めるので、同じ間隔で補充が戻った拠点は守備がいて制圧しない。両軍・本陣も同じ。
---   補充に使う予備兵は GundanService が setYobiheiProvider で渡す関数で引く（帳簿を使わなければ予備兵では尽きない）。
---   一度に減らした耐久は、記録の理由を Mujin に分ける。制圧ごとに、守備（データ）が 0 になってから制圧までの秒を記録する
---   （守備が 0 になった時刻は、兵数の減少の知らせと TickInterval ごとに見る）
+-- - 守る者も補充も無い拠点（攻める軍が範囲の中にいて、データの守備の兵数が 0 で、守る上忍・首領がいなくて、孤立か予備兵切れで
+--   補充できない拠点）も、残りの耐久を一度に減らさず、守備のいない減りで減らす（#134 の PM判断 2026-10-24 JST。2026-10-21 21:17 の
+--   「次の更新で制圧する」を撤回した。満耐久の拠点が将の進入だけで次の更新に反転していた）。
+--   補充できない理由は窓口の DumpKyoten の hojuFuno で読む（予備兵は GundanService が setYobiheiProvider で渡す関数で引く）。
+--   制圧ごとに、守備（データ）が 0 になってから制圧までの秒を記録する（守備が 0 になった時刻は、兵数の減少の知らせと
+--   TickInterval ごとに見る）
 -- - 孤立した拠点は守備を補充しない。孤立は HeitansenService が setKoritsuProvider で渡す関数で引く
 -- - 潜んでいる伏兵部隊（Butai.fukuhei）は、守備にも攻める軍にも数えず、制圧のときも敗走させない
 -- - 拠点を作り終えたら loaded で知らせる（HeitansenService が兵站線を求め始める）
@@ -201,9 +202,9 @@ local taikyuListeners: { (id: string, before: number, after: number) -> () } = {
 
 -- 耐久が減った理由（#134 の比べる記録）。Kotai は下忍の個体が倒れた位置で数えた撃破、Butai は部隊の位置で数えた兵数の減少
 -- （個体の出ていない遠い交戦・秘計と、ShiboIchi を切ったときの個体の撃破）、Madoguchi は窓口で出した部隊に属さない下忍の撃破、
--- Mushubi は守備のいない拠点の減少、MushubiKasoku は守備のいない拠点の制圧の加速（C）の間の減少、
--- Mujin は守る者のいない拠点で一度に減らした残りの耐久（#134 の PM判断 2026-10-21 21:17）
-export type GenshoRiyu = "Kotai" | "Butai" | "Madoguchi" | "Mushubi" | "MushubiKasoku" | "Mujin"
+-- Mushubi は守備のいない拠点の減少、MushubiKasoku は守備のいない拠点の制圧の加速（C）の間の減少（前の、守る者のいない拠点で
+-- 一度に減らした残りの耐久 Mujin は、#134 の PM判断 2026-10-24 JST で無くした）
+export type GenshoRiyu = "Kotai" | "Butai" | "Madoguchi" | "Mushubi" | "MushubiKasoku"
 
 -- 出撃ごとの、拠点1つの耐久の減りの記録
 type Kiroku = {
@@ -234,7 +235,7 @@ local function kirokuOf(id: string): Kiroku
 		return found
 	end
 	local created: Kiroku = {
-		gensho = { Kotai = 0, Butai = 0, Madoguchi = 0, Mushubi = 0, MushubiKasoku = 0, Mujin = 0 },
+		gensho = { Kotai = 0, Butai = 0, Madoguchi = 0, Mushubi = 0, MushubiKasoku = 0 },
 		kotaiNomi = 0,
 		butaiNomi = 0,
 		seiatsu = {},
@@ -525,8 +526,10 @@ local function membersIn(entry: Entry): { Player }
 	return result
 end
 
--- 範囲の中にいる攻める軍の数。相手の軍の部隊と、単騎で戦う相手の軍の上忍（率いる兵の無い上忍。#181 の PM判断 2026-10-22 18:42。
--- データの位置で見る）と、敵軍の拠点では生きている出撃したプレイヤー
+-- 範囲の中にいる攻める軍の数。相手の軍の部隊と、倒れていない相手の軍の上忍・首領（データの位置で見る。率いる部隊が範囲の
+-- 中にいれば、その部隊で数えたので重ねない）と、敵軍の拠点では生きている出撃したプレイヤー。
+-- 上忍は、単騎で戦う上忍（率いる兵の無い上忍。#181 の PM判断 2026-10-22 18:42）も、率いる部隊から離れて入った上忍も、
+-- 拠点を攻める者として数える（#134 の PM判断 2026-10-24 JST「無守備の将対拠点も能動攻撃として扱う」）
 local function kogekiCountOf(entry: Entry): number
 	local count = 0
 	local opponent = Gun.opponentOf(entry.state.gun)
@@ -538,10 +541,14 @@ local function kogekiCountOf(entry: Entry): number
 	for _, jonin in JoninService.list() do
 		if
 			jonin.gun == opponent
-			and JoninService.isTanki(jonin.id)
+			and not Jonin.isDefeated(jonin)
 			and contains(entry, jonin.position.x, jonin.position.z)
 		then
-			count += 1
+			local ledId = jonin.butai
+			local led = if ledId then ButaiService.get(ledId) else nil
+			if not (led and led.gun == opponent and led.heisu > 0 and presentIn(entry, led)) then
+				count += 1
+			end
 		end
 	end
 	if entry.state.gun == Gun.opponentOf(PLAYER_GUN) then
@@ -700,17 +707,8 @@ local function mushubiOf(
 	return HojuTempo.mushubiDamage(shubi, kogeki, joninNaka, honjin, dt, settei)
 end
 
--- 範囲の中にいる、拠点を守る倒れていない者の数（拠点の軍の上忍・首領。味方軍の拠点では出撃メンバーも。#134）
-local function mamoriOf(entry: Entry): number
-	local count = joninNakaOf(entry)
-	if entry.state.gun == PLAYER_GUN then
-		count += #membersIn(entry)
-	end
-	return count
-end
-
--- 守備を補充できない理由（孤立か、補充に使う帳簿の予備兵が尽きたか。補充できれば nil。#134）。予備兵は、補充を受ける守備の
--- 部隊がいればその部隊の軍団、いなければ拠点の守備の軍団で引く（補充と同じ。GundanService.hojuYobiheiOf）
+-- 守備を補充できない理由（孤立か、補充に使う帳簿の予備兵が尽きたか。補充できれば nil。#134 の窓口の確認用）。予備兵は、補充を
+-- 受ける守備の部隊がいればその部隊の軍団、いなければ拠点の守備の軍団で引く（補充と同じ。GundanService.hojuYobiheiOf）
 local function hojuFunoOf(entry: Entry): Kyoten.HojuFuno?
 	local id = entry.state.id
 	local koritsu = koritsuOf(id)
@@ -723,20 +721,11 @@ local function hojuFunoOf(entry: Entry): Kyoten.HojuFuno?
 		if ok then
 			yobihei = result
 		else
-			-- 帳簿の失敗では補充できるとみなす（守る者のいない拠点の制圧を、帳簿の失敗で早めない）
+			-- 帳簿の失敗では補充できるとみなす（窓口に出す理由なので、警告だけにして止めない）
 			warn(`KyotenService: 拠点 {id} の補充に使う予備兵を帳簿で引けなかった: {result}`)
 		end
 	end
 	return Kyoten.hojuFunoOf(koritsu, yobihei)
-end
-
--- 守る者のいない拠点かを決める様子（#134 の PM判断 2026-10-21 21:17）。shubi は今の守備の兵数（データ）、kogeki は範囲の中の
--- 攻める軍の数。攻める軍がいないか守備が残れば、守る者と補充を調べない
-local function mujinJokyoOf(entry: Entry, shubi: number, kogeki: number): Kyoten.MujinJokyo
-	if kogeki <= 0 or shubi > 0 then
-		return { kogeki = kogeki, shubiHeisu = shubi, mamori = 0, hojuFuno = nil }
-	end
-	return { kogeki = kogeki, shubiHeisu = shubi, mamori = mamoriOf(entry), hojuFuno = hojuFunoOf(entry) }
 end
 
 -- 拠点の守備（データ）の兵数 shubi を見て、0 になった時刻を残すか外す（守備がいれば外し、0 で残っていなければ今にする）
@@ -992,17 +981,10 @@ local function tick(dt: number)
 		if due then
 			hoju(entry, heisu, kind, machiByo)
 		end
-		-- 補充の後の守備で決める（この間隔で補充した兵がいれば、守備のいない減りは起きない）
+		-- 補充の後の守備で決める（この間隔で補充した兵がいれば、守備のいない減りは起きない）。守る者も補充も無い拠点も、
+		-- 残りの耐久を一度に減らさず、守備のいない減りで減らす（#134 の PM判断 2026-10-24 JST。前の Mujin を撤回した）
 		local shubiAto = if due then shubiHeisuOf(entry) else shubi
 		markShubiZero(id, shubiAto)
-		-- 守る者のいない拠点は、残りの耐久を守備のいない減りで待たず、この間隔で制圧する（#134 の PM判断 2026-10-21 21:17）。
-		-- 補充を先に求めたので、この間隔で補充が戻った拠点（兵站線がつながった・予備兵がある）は守備がいて制圧しない
-		local mujin = Kyoten.mujinDamage(entry.state, mujinJokyoOf(entry, shubiAto, kogeki))
-		if mujin > 0 then
-			mushubiTame[id] = nil
-			KyotenService.damage(id, mujin, "Mujin")
-			continue
-		end
 		local amount, kasoku = mushubiOf(entry, settei, shubiAto, kogeki, dt)
 		-- 守備のいない減りは積んでおき、MushubiKankaku ごとか、減りが止まったときか、耐久を減らしきるときにまとめて書く
 		local tame = mushubiTame[id]
@@ -1132,7 +1114,6 @@ local function describeGensho(record: Kiroku): { [string]: any }
 			Madoguchi = round(record.gensho.Madoguchi),
 			Mushubi = round(record.gensho.Mushubi),
 			MushubiKasoku = round(record.gensho.MushubiKasoku),
-			Mujin = round(record.gensho.Mujin),
 		},
 		kotaiNomi = record.kotaiNomi,
 		butaiNomi = record.butaiNomi,
@@ -1192,7 +1173,7 @@ local function describe(entry: Entry): { [string]: any }
 		mushubiKind = if mushubi > 0 then (if kasoku then "C" else "A") else nil,
 		kogeki = kogeki,
 		-- 守備（データ）が 0 になってからの秒（守備がいれば無し）と、守備を補充できない理由（Koritsu か Yobihei。補充できれば
-		-- 無し）。守る者のいない拠点は、この2つがそろい、攻める軍がいて、守る上忍・首領がいなければ次の更新で制圧する（#134）
+		-- 無し。#134）
 		shubiNashi = if zeroAt then round(os.clock() - zeroAt) else nil,
 		hojuFuno = hojuFunoOf(entry),
 		-- 拠点の軍から見て救援が要る拠点か（味方軍の拠点なら、中で倒した敵はプレイヤーの救援数に数える）
@@ -1225,8 +1206,7 @@ local function registerDebugCommands()
 		"",
 		"この出撃（決着の後は最後の出撃）の拠点ごとの耐久の減りの記録を JSON で返す。gensho は理由ごとの減った耐久"
 			.. "（Kotai 個体が倒れた位置・Butai 部隊の位置・Madoguchi 窓口で出した下忍・Mushubi 守備のいない拠点・"
-			.. "MushubiKasoku 守備のいない拠点の制圧の加速の間。Mushubi と MushubiKasoku の和が守備のいない拠点の減りの全部。"
-			.. "Mujin 守る者のいない拠点で一度に減らした残りの耐久）、"
+			.. "MushubiKasoku 守備のいない拠点の制圧の加速の間。Mushubi と MushubiKasoku の和が守備のいない拠点の減りの全部）、"
 			.. "kotaiNomi・butaiNomi は倒れた位置だけ・部隊の位置だけでその拠点に数える撃破の兵数、seiatsu は制圧された時刻"
 			.. "（出撃からの秒）と制圧した軍と、守備（データ）が 0 になってから制圧までの秒 machi（守備が残るうちに制圧したら無し）と"
 			.. "制圧した減りの理由 riyu（窓口で制圧させたら無し）（#134 の比べる確認用）",
