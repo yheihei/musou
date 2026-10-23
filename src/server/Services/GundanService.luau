@@ -1341,8 +1341,10 @@ local function registerDebugCommands()
 			.. "増援の様子 zoenJokyo（次の便までの秒 tsugi・最後の便の判断の理由 riyu（Bin・Machi・Mantan・NoYobihei・Koritsu・Ichinashi・"
 			.. "Shippai）・続いている出せない理由 fusei（Koritsu・Ichinashi・Shippai）・便と合流の数 kazu（bin・binHei・gouryu・gouryuHei・shippai））と、最近の出来事 zoenKiroku（出撃からの秒数 jikoku・"
 			.. "軍団 gundan・種類 kind（Bin・Gouryu・Ichinashi・Shippai・Koritsu・Hanare）・部隊 butai・兵数 heisu・将からの距離 kyori・"
-			.. "合流の待った秒 machi・見えている兵 kotai・一番遠い兵 kotaiKyori・合流の理由 riyu（Gouryu・Machikiri）と、Machikiri なら"
-			.. "将から遠く残った兵 tooi（名前 name・距離 kyori・狙い nerai・被弾の反応 hanno・届かなかった理由の手がかり riyu））。"
+			.. "合流の待った秒 machi・見えている兵 kotai・一番遠い兵 kotaiKyori・合流の理由 riyu（Gouryu・Machikiri）・走る間に見えていた"
+			.. "兵の最多 saidai と、Machikiri なら将から遠く残った兵 tooi（名前 name・距離 kyori・狙い nerai・被弾の反応 hanno・"
+			.. "届かなかった理由の手がかり riyu）、見えている兵 0 なら見えない理由の手がかり mienai（Kengai 実体化圏の外・Mokuhyo0 個体の"
+			.. "目標 0・Dasenai 目標はあるが出せていない）・データの位置から一番近いプレイヤーまでの距離 purei・個体の目標 mokuhyo）。"
 			.. "軍団の状態 jotai は Kenzai・Zoen（増援）・Kikan・KikanFuno・Saihen・Totsugeki（突撃）・SaihenChudan・Saikimachi・Taijo"
 			.. "（Kikan・KikanFuno・SaihenChudan は今は入らない）",
 		function()

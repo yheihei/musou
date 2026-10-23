@@ -340,6 +340,41 @@ test(
 )
 
 test(
+	"見えている兵 0 の手がかり: データの位置が出す半径より遠いかプレイヤーがいなければ実体化圏の外（Kengai）、圏の中で目標 0 なら"
+		.. " Mokuhyo0、目標があれば Dasenai。兵が見えていれば付けない",
+	function()
+		local jittaikaken = {
+			AppearRadius = 120,
+			DisappearRadius = 160,
+			Interval = 0.25,
+			HomeRadius = 6,
+			CorpseLifetime = 3,
+		}
+		local function riyu(kotai: number, kyori: number?, mokuhyo: number): Zoen.MienaiRiyu?
+			return Zoen.mienaiRiyuOf(kotai, kyori, mokuhyo, jittaikaken)
+		end
+		-- 兵が見えていれば、圏の外でも付けない
+		expect(riyu(3, 80, 2)).toBe(nil)
+		expect(riyu(1, 200, 0)).toBe(nil)
+		-- 10/23 の Studio の残件の見積もり: 進む将（12）を追う増援は、将の後ろ 55 に残ったプレイヤーから約 169 の所で合流の距離に入る
+		-- （出ていた兵は 160 を越えたときに戻す）
+		expect(riyu(0, 169, 0)).toBe("Kengai")
+		-- 兵が 0 なので、消す半径（160）の内でも、出す半径（120）より遠ければ圏の外（出ていない部隊は出す対象にしない）
+		expect(riyu(0, 121, 2)).toBe("Kengai")
+		expect(riyu(0, 120, 2)).toBe("Dasenai")
+		-- 区画の中に倒れていないプレイヤーがいない
+		expect(riyu(0, nil, 2)).toBe("Kengai")
+		-- 圏の中で、枠の分け方で目標が 0
+		expect(riyu(0, 80, 0)).toBe("Mokuhyo0")
+		-- 圏の中で目標はあるのに出ていない（全体の上限・味方軍の枠・視界の決まり）
+		expect(riyu(0, 55, 2)).toBe("Dasenai")
+		-- 省いた値は Config.luau の Jittaikaken 節
+		expect(Zoen.mienaiRiyuOf(0, Config.Jittaikaken.AppearRadius, 1)).toBe("Dasenai")
+		expect(Zoen.mienaiRiyuOf(0, Config.Jittaikaken.AppearRadius + 1, 1)).toBe("Kengai")
+	end
+)
+
+test(
 	"Config の Zoen 節: 便の兵数は 1 以上の整数、最初の便は通常の間隔より早く、出す距離は合流の距離・視界の外に出す輪・交戦の距離より"
 		.. "遠く実体化圏の内、足元に出さない距離は合流の距離の倍より遠く、走る速さは部隊と上忍の歩く速さより速い",
 	function()

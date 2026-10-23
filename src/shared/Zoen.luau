@@ -28,8 +28,12 @@
 -- - 届かなかった兵の手がかり（todokanaiRiyuOf）: 待つ上限で合流した（Machikiri）ときに、将から KotaiGouryuKyori より遠く残った
 --   見えている兵の様子（狙い・反応・斬り・道の障壁・自分の位置までの距離・速さ）から、届かなかった理由の手がかりを1つ選ぶ（窓口と
 --   出力に残す。動きは変えない）
+-- - 見えている兵 0 の手がかり（mienaiRiyuOf。#181 の残件）: 見えている兵が 0 で合流したときに、増援の部隊のデータの位置と
+--   一番近いプレイヤーの距離と、下忍の個体の枠の目標から、兵が見えない理由の手がかりを1つ選ぶ（出力と記録に残す。動きは変えない）。
+--   増援の部隊の個体もほかの部隊と同じく、データの位置がプレイヤーの実体化圏（Jittaikaken 節）の外なら出さず、出ていれば戻す
 
 local Config = require("./Config")
+local Jittaikaken = require("./Jittaikaken")
 
 export type Params = Config.ZoenSection
 
@@ -105,6 +109,11 @@ export type KotaiYosu = {
 -- 最中、Shoheki は将との間を道の障壁が隔てる、Ichi は自分の位置に着いて止まっているがその位置が将から遠い、Tomaru は自分の位置の
 -- 手前で止まっている（物・崖の縁・岩に阻まれたなど）、Hashiru は自分の位置へまだ走っている
 export type TodokanaiRiyu = "Nerai" | "Hanno" | "Kiri" | "Shoheki" | "Ichi" | "Tomaru" | "Hashiru"
+
+-- 見えている兵 0 で合流したときの手がかり。Kengai はデータの位置がどのプレイヤーからも実体化圏の出す半径（AppearRadius）より遠い
+-- （実体化圏の外。出ていた兵は消す半径 DisappearRadius を越えたときに部隊へ戻した）か、区画の中に倒れていないプレイヤーがいない、
+-- Mokuhyo0 は実体化圏の中だが下忍の個体の枠の目標が 0、Dasenai は目標はあるが、全体の上限・味方軍の枠・視界の決まりで出せていない
+export type MienaiRiyu = "Kengai" | "Mokuhyo0" | "Dasenai"
 
 local Zoen = {}
 
@@ -278,6 +287,26 @@ function Zoen.todokanaiRiyuOf(yosu: KotaiYosu, homeRadius: number?, moveThreshol
 		return "Tomaru"
 	end
 	return "Hashiru"
+end
+
+-- 見えている兵 0 の手がかり（決まりは冒頭のコメント）。kotai は合流したときの見えている兵の数、kyori は増援の部隊のデータの位置から
+-- 一番近いプレイヤー（区画の中の倒れていない出撃メンバー）までの距離（いなければ nil）、mokuhyo はその部隊の下忍の個体の目標。
+-- 兵が見えていれば nil。見えている兵は 0 なので、出す半径（出ていない部隊を出す対象にする AppearRadius）で圏の外かを見る
+function Zoen.mienaiRiyuOf(
+	kotai: number,
+	kyori: number?,
+	mokuhyo: number,
+	jittaikaken: Config.JittaikakenSection?
+): MienaiRiyu?
+	if kotai > 0 then
+		return nil
+	end
+	if kyori == nil or not Jittaikaken.shouldAppear(false, kyori, jittaikaken) then
+		return "Kengai"
+	elseif mokuhyo <= 0 then
+		return "Mokuhyo0"
+	end
+	return "Dasenai"
 end
 
 return Zoen

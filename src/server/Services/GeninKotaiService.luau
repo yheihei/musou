@@ -98,7 +98,8 @@
 --   「増援として移動中の兵は、敵味方共通で合流を優先し、近くのプレイヤーや他部隊を自発的に追って攻撃しない」。決まりは
 --   ReplicatedStorage.Shared.Zoen の neraiOsaeOf、動かすのは EnemyService.setZoenProvider）。被弾・反応・撃破はふだんどおりで、
 --   合流したら今までの狙いと個体戦に戻る。窓口の SetZoenYusen off で、前の決まり（敵軍の増援の個体も近くのプレイヤーを狙う）と比べる。
---   合流を待つ上限で合流したとき（Machikiri）の、届かなかった兵の狙いと様子は kotaiYosuOf で ZoenService に渡す
+--   合流を待つ上限で合流したとき（Machikiri）の、届かなかった兵の狙いと様子は kotaiYosuOf で ZoenService に渡す。
+--   見えている兵 0 で合流したときの手がかりに、最後の判断の部隊ごとの一番近いメンバーまでの距離と目標を wakuOf で渡す（#181 の残件）
 -- - 個体を出すたびに、モデル・部隊 ID・軍・出した位置の種類（Near・Wide・Karamachi・Zoen）を kotaiSpawned で知らせる
 --   （HojuTempoService の補充のテンポの記録が、補充から接敵までと出し方ごとの数を数える。#134）
 -- - 戦闘のフェーズが終わったら、個体の表を空にする（体は EnemyService が片付ける）
@@ -379,6 +380,18 @@ function GeninKotaiService.kotaiPointsOf(butaiId: string): { { x: number, z: num
 		end
 	end
 	return points
+end
+
+-- 最後の出し入れの判断での、部隊 butaiId の一番近い出撃メンバー（区画の中の倒れていない人）までの距離 kyori（いなければ nil）と
+-- 個体の目標 mokuhyo（#181 の残件。見えている兵 0 で合流した増援の手がかり Zoen.mienaiRiyuOf に使う。動きは変えない）。
+-- まだ判断していないか、出し入れを止めているか、最後の判断の後に足した部隊なら nil
+function GeninKotaiService.wakuOf(butaiId: string): { kyori: number?, mokuhyo: number }?
+	local last = lastPlan
+	if not last or last.plan.heisuOf[butaiId] == nil then
+		return nil
+	end
+	local mokuhyo = last.plan.mikataTargets[butaiId] or last.teki.targets[butaiId] or 0
+	return { kyori = last.plan.distances[butaiId], mokuhyo = mokuhyo }
 end
 
 -- 増援の部隊の個体が、合流するまで狙いを抑えて将へ走るか（#181 の比べる設定。窓口の SetZoenYusen）。次に考えるときから効く
