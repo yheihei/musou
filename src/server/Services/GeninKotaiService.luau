@@ -85,6 +85,11 @@
 --   岩の中の個体が岩の面へ寄り集まらないように）。増援の部隊の個体も同じ。岩に止められない軍は変えない。方針で動く部隊のデータは
 --   岩を越えない（HoshinService・ButaiService。#99 の PM判断 2026-10-23 15:45）ので、データが岩の向こうへ動いて個体が岩の手前に
 --   残ることは無い。岩を落とす前から岩の向こうで戦っていた個体は、今までどおり岩の面で止まる
+-- - 部隊の位置から見てその部隊の軍を止める落石の岩の並びの向こうにいる個体（岩を落としたときに部隊のデータと反対の側にいた
+--   個体など。岩に止められて部隊へ戻れない）は、出し入れの決まり（popSafe。視界の外か、戦場を見ているメンバー全員から
+--   PopDistance より遠い）で部隊へ戻す（returnMukou。#99 の PM判断 2026-10-23 15:45 の見直し条件「岩の両側に部隊と兵が分離し
+--   続ける」）。目標の数は変えないので、同じ判断で部隊の側へ出し直す（出す位置は岩の向こうを選ばない）。視界の中の近い個体
+--   （目の前のプレイヤーと戦っている個体など）は残す。増援の部隊の個体も同じ。岩に止められない軍は変えない
 -- - 増援の部隊（ButaiService.zoenOf。#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）の個体は、部隊の周りと
 --   輪に視界の外の位置が無ければ、空待ちと同じく視界の中でも出撃メンバー全員から KaramachiMinDistance より離れた位置に、煙玉の
 --   見た目を添えて出す（出した位置の種類は Zoen。視界の外を待つだけで、走って合流する姿を出さずに終えない）。数と枠の決まり
@@ -231,6 +236,8 @@ local karamachiSakanobori: { [string]: number } = {}
 local hayameru = false
 -- この戦闘で出した個体の数を、出した位置の種類ごとに数える（窓口の確認用）
 local spawnedBy: { [SpotKind]: number } = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0 }
+-- この戦闘で、部隊の位置から見て落石の岩の向こうにいたので部隊へ戻した個体の数（returnMukou。窓口の確認用）
+local iwaMukouModoshi = 0
 
 -- 窓口の SetMaxKotai で替えたサーバー全体の上限（#76 の比べる設定）。nil なら Config.luau の MaxKotai
 local maxKotaiOverride: number? = nil
@@ -1001,6 +1008,36 @@ local function returnExcess(
 	end
 end
 
+-- 部隊の位置から見て、その部隊の軍を止める落石の岩の並びの向こうにいる個体を、出し入れの決まり（popSafe）で部隊へ戻す
+-- （#99 の PM判断 2026-10-23 15:45 の見直し条件「岩の両側に部隊と兵が分離し続ける」）。岩を落としたときにデータと反対の側に
+-- いた個体は、岩に止められて部隊へ戻れず、目標の数の中なので returnExcess でも戻らない。見られていないときに戻し、目標の数の
+-- まま部隊の側へ出し直す（pickSpot は岩の向こうを選ばない）。視界の中の近い個体（目の前のプレイヤーと戦っている個体など）は残す
+local function returnMukou(butaiList: { Butai.Butai }, watchers: { KotaiHaibun.Member })
+	for _, butai in butaiList do
+		local list = kotai[butai.id]
+		if list and #list > 0 then
+			local removed = 0
+			for _, model in table.clone(list) do
+				local position = EnemyService.positionOf(model)
+				if
+					position
+					and RakusekiService.yokogiru(butai.gun, butai.position.x, butai.position.z, position.X, position.Z)
+					and popSafe(position, watchers)
+					and returnKotai(model)
+				then
+					removed += 1
+					returnedThisTick += 1
+				end
+			end
+			if removed > 0 then
+				prune(butai.id)
+				iwaMukouModoshi += removed
+				log(`部隊 {butai.id} の、岩の向こうにいた個体を {removed} 体部隊へ戻した`)
+			end
+		end
+	end
+end
+
 -- 部隊の今の交戦で出ている個体を倒れさせた記録。交戦の相手が替わっていたら数え直す
 local function kosenRecordOf(butaiId: string, aiteId: string): KosenRecord
 	local record = kosenRecords[butaiId]
@@ -1220,6 +1257,9 @@ local function tick()
 		forgetKaramachi()
 		return
 	end
+
+	-- 部隊から見て落石の岩の向こうにいる個体を、見られていなければ戻す（目標の数のまま、下で部隊の側へ出し直す）
+	returnMukou(butaiList, watchers)
 
 	-- 個体の数は、区画の中にいる倒れていないメンバーとの距離で決める。両軍の合計の上限を先にまとまりへ分け、
 	-- まとまりの取り分の MikataRate までを味方軍にする（敵軍の目標は、味方軍が押さえている数を引いた残り）
@@ -1539,7 +1579,8 @@ local function registerDebugCommands()
 			.. "まとまりの取り分のうち味方軍に回す割合（mikataRate）・軍ごとの個体の数（totals）・空待ちの対策を使うか"
 			.. "（karamachiEnabled）・拠点ごとの今の空待ちの秒数（karamachiNow）・この戦闘で一番長かった空待ちの秒数"
 			.. "（karamachiLongest。今の空待ちを含む）・この戦闘で出した個体の数の位置の種類ごとの内訳（spawnedBy。Near は部隊の周り、"
-			.. "Wide は輪の視界の外、Karamachi は空待ちの視界の中、Zoen は増援の部隊の視界の中（#181））を JSON で返す",
+			.. "Wide は輪の視界の外、Karamachi は空待ちの視界の中、Zoen は増援の部隊の視界の中（#181））・この戦闘で部隊から見て"
+			.. "落石の岩の向こうにいたので部隊へ戻した個体の数（iwaMukou。#99）を JSON で返す",
 		function()
 			local last = lastPlan
 			local list = {}
@@ -1592,6 +1633,7 @@ local function registerDebugCommands()
 				karamachiNow = karamachiNow,
 				karamachiLongest = karamachiMost,
 				spawnedBy = spawnedBy,
+				iwaMukou = iwaMukouModoshi,
 				butai = list,
 			})
 		end
@@ -1851,6 +1893,7 @@ function GeninKotaiService.start()
 			forgetKaramachi()
 			table.clear(karamachiLongest)
 			spawnedBy = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0 }
+			iwaMukouModoshi = 0
 			lastPlan = nil
 		end
 	end)
