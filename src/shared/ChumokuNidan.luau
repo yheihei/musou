@@ -5,7 +5,7 @@
 -- （周辺の距離）にある。Roblox の API は使わない。
 --
 -- - 候補は両軍の武将だけ（21:14 の PM判断で、20:01 の「軍団または拠点」から拠点を外した）。部隊を率いる上忍・部隊を率いない
---   上忍（単騎）・首領で、ID は、部隊を率いる上忍は率いる部隊 ID、ほかは Minimap.joninChumokuIdOf。位置は、部隊を率いる上忍は
+--   上忍（単騎）・首領で、ID は武将ごとの Minimap.joninChumokuIdOf（率いる部隊 ID でなく、将の ID）。位置は、部隊を率いる上忍は
 --   率いる部隊の位置、ほかは上忍の位置。拠点と、武将のいない部隊（拠点の守備・伏兵部隊・上忍の撃破の後に残った部隊）は、
 --   武将の代わりに出さない（拠点の耐久は、中にいる拠点の固定札と名札が別の場所に出す）
 -- - 注目（直接ポイントした武将）は、今までの見ている味方部隊と同じ選び方（Minimap.chumokuKohoOf・nextChumoku）を両軍の武将に
@@ -25,6 +25,11 @@
 --   近さが入れ替わるたびに替えない）
 -- - 段は軍で決まる。上段が空でも下段を上へ繰り上げない（MinimapController が段ごとに出し分ける）。武将が1人もいなければ
 --   2段とも出さない
+-- - 同じ将・軍団への注目を引き継ぐ（21:14 の PM判断。10/23 の Studio で、部隊なしの将を注目にした直後に、その将が増援の合流で
+--   新しい部隊（Teki2Saihen1）を持つと、注目がカメラの向きの別の対象へ移った）。候補 ID を将の ID にしているので、単騎の将が
+--   増援の合流で新しい部隊を持っても、部隊を失って単騎になっても、同じ将が注目の範囲（注目は倒れるまで、反対側の段は交戦相手か
+--   周辺の武将でいる間）にいる間は同じ段に出し続け、部隊 ID が替わっただけで別の将へ移さない。将が倒れたか範囲の外へ出たとき
+--   と、カメラの向きで別の武将を選んだときは、上の切り替えの決まりのまま
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -35,7 +40,7 @@ export type Params = Config.MinimapSection
 
 -- 候補の武将1人。位置は水平の (x, z)
 export type Koho = {
-	-- 候補 ID（部隊を率いる上忍は率いる部隊 ID、部隊を率いない上忍と首領は Minimap.joninChumokuIdOf）
+	-- 候補 ID（武将の Minimap.joninChumokuIdOf。率いる部隊が替わっても同じ）
 	id: string,
 	-- 武将のキャラクター ID（上忍と首領の ID）
 	joninId: string,
@@ -248,7 +253,8 @@ function ChumokuNidan.next(state: State, input: Input, params: Params?, shuhen: 
 	return { chumoku = chumoku, aite = aite, dan = dan }
 end
 
--- 確認用の文（「Chumoku=Teki1;Mikatagun=Mikata1;Tekigun=Teki1」。出さない段と注目の無いときは「-」）
+-- 確認用の文（「Chumoku=Jonin:ShikenJonin1;Mikatagun=Jonin:ShikenJonin3;Tekigun=Jonin:ShikenJonin1」。出さない段と注目の
+-- 無いときは「-」）
 function ChumokuNidan.describe(state: State): string
 	local parts = { `Chumoku={state.chumoku.current or "-"}` }
 	for _, gun in ChumokuNidan.DAN_JUN do

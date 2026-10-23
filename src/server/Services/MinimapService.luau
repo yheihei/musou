@@ -17,7 +17,7 @@
 --     （両部隊の兵数と苦戦の基準、率いる上忍の体力、下忍の個体の数）を出力に出す
 --   - SetChumoku で、プレイヤーのミニマップの詳細の2段（#119 の PM判断 2026-10-23 20:01・21:14）の注目にする武将（倒れていない
 --     上忍と首領）を、上忍 ID か武将が率いる部隊 ID で決める（Player の Attribute の MinimapChumoku に ChumokuNidan の候補 ID。
---     部隊を率いる上忍は率いる部隊 ID、部隊を率いない上忍と首領は Minimap.joninChumokuIdOf）。両軍のどちらでもよく、反対側の段は
+--     将の Minimap.joninChumokuIdOf なので、決めた将が後で別の部隊を率いても同じ将のまま）。両軍のどちらでもよく、反対側の段は
 --     クライアントが同じ地点の相手の武将から選ぶ。拠点と、武将のいない部隊（拠点の守備など）は段に出さないので決めない
 
 local HttpService = game:GetService("HttpService")
@@ -305,9 +305,8 @@ local function registerDebugCommands()
 				end
 				return `武将・部隊 {key} がいない`
 			end
-			-- 部隊を率いる上忍は率いる部隊 ID、部隊を率いない上忍と首領は上忍の候補 ID（ChumokuNidan の候補 ID と同じ）
-			local hikiiru = if jonin.butai then ButaiService.get(jonin.butai) else nil
-			local chumoku = if hikiiru then hikiiru.id else Minimap.joninChumokuIdOf(jonin.id)
+			-- 将の候補 ID（ChumokuNidan の候補 ID と同じ。率いる部隊が替わっても同じ将を追う）
+			local chumoku = Minimap.joninChumokuIdOf(jonin.id)
 			player:SetAttribute(Minimap.CHUMOKU_ATTRIBUTE, chumoku)
 			return `{player.Name} の注目を {jonin.displayName}（{chumoku}・{jonin.gun}）にした`
 		end

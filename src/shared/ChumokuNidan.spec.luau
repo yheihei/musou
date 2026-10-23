@@ -26,12 +26,20 @@ end
 -- 周辺の距離（Kosen 節の StartDistance の今の値）
 local SHUHEN = 30
 
--- 部隊 butai を率いる上忍 jonin（候補 ID は部隊 ID）。kosen は率いる部隊の交戦の相手の部隊 ID
+-- 部隊 butai を率いる上忍 jonin。kosen は率いる部隊の交戦の相手の部隊 ID。候補 ID は将の Minimap.joninChumokuIdOf
 local function hikiiru(jonin: string, butai: string, gun: Gun.Gun, x: number, z: number, kosen: string?): Koho
-	return { id = butai, joninId = jonin, gun = gun, x = x, z = z, butai = butai, kosen = kosen }
+	return {
+		id = Minimap.joninChumokuIdOf(jonin),
+		joninId = jonin,
+		gun = gun,
+		x = x,
+		z = z,
+		butai = butai,
+		kosen = kosen,
+	}
 end
 
--- 部隊を率いない上忍（単騎）か首領（候補 ID は Minimap.joninChumokuIdOf）
+-- 部隊を率いない上忍（単騎）か首領
 local function tanki(jonin: string, gun: Gun.Gun, x: number, z: number): Koho
 	return { id = Minimap.joninChumokuIdOf(jonin), joninId = jonin, gun = gun, x = x, z = z }
 end
@@ -77,8 +85,8 @@ test(
 			hikiiru("ShikenJonin4", "Mikata2", "Mikatagun", 5, -190),
 		}
 		local state = step(ChumokuNidan.newState(), list, 0)
-		expect(state.chumoku.current).toBe("Teki1")
-		expect(state.dan).toEqual({ Mikatagun = "Mikata1", Tekigun = "Teki1" })
+		expect(state.chumoku.current).toBe("Jonin:ShikenJonin1")
+		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenJonin1" })
 	end
 )
 
@@ -90,8 +98,8 @@ test(
 			hikiiru("ShikenJonin1", "Teki1", "Tekigun", 20, -200, "Mikata1"),
 			hikiiru("ShikenJonin2", "Teki2", "Tekigun", 3, -195),
 		}
-		local state = step(ChumokuNidan.newState(), list, 0, { pinned = "Mikata1" })
-		expect(state.dan).toEqual({ Mikatagun = "Mikata1", Tekigun = "Teki1" })
+		local state = step(ChumokuNidan.newState(), list, 0, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenJonin1" })
 		expect(
 			#ChumokuNidan.aiteListOf(
 				{ hikiiru("A", "A1", "Mikatagun", 0, 0, "B1"), hikiiru("B", "B1", "Mikatagun", 1, 0) },
@@ -112,15 +120,15 @@ test(
 			hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 15, -225),
 		}
 		expect(ChumokuNidan.kyoriOf(list[1], list[2]) > SHUHEN).toBe(true)
-		local state = step(ChumokuNidan.newState(), list, 0, { pinned = "Teki2", kyoten = { monzen } })
-		expect(state.dan).toEqual({ Mikatagun = "Mikata1", Tekigun = "Teki2" })
+		local state = step(ChumokuNidan.newState(), list, 0, { pinned = "Jonin:ShikenJonin2", kyoten = { monzen } })
+		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenJonin2" })
 		-- 注目を味方将3の部隊にしても、両段とも武将
-		state = step(ChumokuNidan.newState(), list, 0, { pinned = "Mikata1", kyoten = { monzen } })
-		expect(state.dan).toEqual({ Mikatagun = "Mikata1", Tekigun = "Teki2" })
+		state = step(ChumokuNidan.newState(), list, 0, { pinned = "Jonin:ShikenJonin3", kyoten = { monzen } })
+		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenJonin2" })
 		-- 範囲の外へ出たら、周辺の距離の外なので反対側の段は出さない（拠点で埋めない）
 		local soto = { list[1], hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 15, -250) }
-		state = step(state, soto, 0.25, { pinned = "Mikata1", kyoten = { monzen } })
-		expect(state.dan).toEqual({ Mikatagun = "Mikata1" })
+		state = step(state, soto, 0.25, { pinned = "Jonin:ShikenJonin3", kyoten = { monzen } })
+		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3" })
 	end
 )
 
@@ -132,8 +140,8 @@ test(
 			hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 40, -260, "FumaHonjinShubi"),
 			tanki("ShikenShuryo", "Tekigun", 0, -300),
 		}
-		local state = step(ChumokuNidan.newState(), list, 0, { pinned = "Mikata1", kyoten = { honjin } })
-		expect(state.dan).toEqual({ Mikatagun = "Mikata1", Tekigun = "Jonin:ShikenShuryo" })
+		local state = step(ChumokuNidan.newState(), list, 0, { pinned = "Jonin:ShikenJonin3", kyoten = { honjin } })
+		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenShuryo" })
 	end
 )
 
@@ -145,11 +153,11 @@ test("率いる部隊どうしの交戦を、同じ拠点の範囲の中にい�
 		-- 同じ拠点の中で、もっと近い敵将2（交戦していない）
 		tanki("ShikenJonin2", "Tekigun", 5, -200),
 	}
-	local state = step(ChumokuNidan.newState(), list, 0, { pinned = "Mikata1", kyoten = { toge } })
-	expect(state.dan).toEqual({ Mikatagun = "Mikata1", Tekigun = "Teki1" })
+	local state = step(ChumokuNidan.newState(), list, 0, { pinned = "Jonin:ShikenJonin3", kyoten = { toge } })
+	expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenJonin1" })
 	-- 敵将1の部隊が倒れたら、同じ拠点の中の敵将2
-	state = step(state, { list[1], list[3] }, 0.25, { pinned = "Mikata1", kyoten = { toge } })
-	expect(state.dan).toEqual({ Mikatagun = "Mikata1", Tekigun = "Jonin:ShikenJonin2" })
+	state = step(state, { list[1], list[3] }, 0.25, { pinned = "Jonin:ShikenJonin3", kyoten = { toge } })
+	expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenJonin2" })
 end)
 
 test("同じ拠点の中かは、拠点の範囲の向きも見る", function()
@@ -178,8 +186,8 @@ test(
 			hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 0, -225),
 			hikiiru("ShikenJonin4", "Mikata2", "Mikatagun", 0, -170),
 		}
-		local state = step(ChumokuNidan.newState(), list, 0, { pinned = "Teki1" })
-		expect(state.dan).toEqual({ Mikatagun = "Mikata1", Tekigun = "Teki1" })
+		local state = step(ChumokuNidan.newState(), list, 0, { pinned = "Jonin:ShikenJonin1" })
+		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenJonin1" })
 		-- ちょうど周辺の距離（30）は入れる。周辺の距離を省くと Kosen 節の StartDistance
 		local kyokai = ChumokuNidan.next(ChumokuNidan.newState(), {
 			kohoList = { list[1], list[3] },
@@ -187,18 +195,18 @@ test(
 			originZ = 0,
 			lookX = 0,
 			lookZ = -1,
-			pinned = "Teki1",
+			pinned = "Jonin:ShikenJonin1",
 			now = 0,
 		}, params())
-		expect(kyokai.dan).toEqual({ Mikatagun = "Mikata2", Tekigun = "Teki1" })
+		expect(kyokai.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin4", Tekigun = "Jonin:ShikenJonin1" })
 		-- 味方の武将が周辺の距離の外へ離れたら、上段は出さない（敵を上段へ繰り上げない）
 		local far = {
 			hikiiru("ShikenJonin1", "Teki1", "Tekigun", 0, -200),
 			hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 0, -240),
 			hikiiru("ShikenJonin4", "Mikata2", "Mikatagun", 0, -140),
 		}
-		state = step(state, far, 0.25, { pinned = "Teki1" })
-		expect(state.dan).toEqual({ Tekigun = "Teki1" })
+		state = step(state, far, 0.25, { pinned = "Jonin:ShikenJonin1" })
+		expect(state.dan).toEqual({ Tekigun = "Jonin:ShikenJonin1" })
 		expect(state.dan.Mikatagun).toBe(nil)
 	end
 )
@@ -211,7 +219,7 @@ test("単騎の武将も候補にし、反対側の段は周辺の距離以内�
 	}
 	local state = step(ChumokuNidan.newState(), list, 0)
 	expect(state.chumoku.current).toBe("Jonin:ShikenJonin1")
-	expect(state.dan).toEqual({ Mikatagun = "Mikata1", Tekigun = "Jonin:ShikenJonin1" })
+	expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenJonin1" })
 end)
 
 test(
@@ -224,14 +232,14 @@ test(
 				hikiiru("ShikenJonin2", "Teki2", "Tekigun", teki2X, -200, "Mikata1"),
 			}
 		end
-		local state = step(ChumokuNidan.newState(), list(-20), 0, { pinned = "Mikata1" })
-		expect(state.dan.Tekigun).toBe("Teki1")
-		state = step(ChumokuNidan.newState(), list(-5), 0, { pinned = "Mikata1" })
-		expect(state.dan.Tekigun).toBe("Teki2")
+		local state = step(ChumokuNidan.newState(), list(-20), 0, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan.Tekigun).toBe("Jonin:ShikenJonin1")
+		state = step(ChumokuNidan.newState(), list(-5), 0, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan.Tekigun).toBe("Jonin:ShikenJonin2")
 		-- Teki2 が Teki1 と同じ近さになっても、出している Teki2 のまま（ID の順の Teki1 へ替えない）
 		for index = 1, 8 do
-			state = step(state, list(-10), index * 0.25, { pinned = "Mikata1" })
-			expect(state.dan.Tekigun).toBe("Teki2")
+			state = step(state, list(-10), index * 0.25, { pinned = "Jonin:ShikenJonin3" })
+			expect(state.dan.Tekigun).toBe("Jonin:ShikenJonin2")
 		end
 		expect(
 			ChumokuNidan.chikaiOf(
@@ -253,18 +261,18 @@ test(
 				hikiiru("ShikenJonin2", "Teki2", "Tekigun", teki2X, -200, "Mikata1"),
 			}
 		end
-		local state = step(ChumokuNidan.newState(), list(20), 0, { pinned = "Mikata1" })
-		expect(state.dan.Tekigun).toBe("Teki1")
-		state = step(state, list(5), 0.25, { pinned = "Mikata1" })
-		expect(state.dan.Tekigun).toBe("Teki1")
-		state = step(state, list(5), 0.5, { pinned = "Mikata1" })
-		expect(state.dan.Tekigun).toBe("Teki1")
-		state = step(state, list(5), 0.85, { pinned = "Mikata1" })
-		expect(state.dan.Tekigun).toBe("Teki2")
+		local state = step(ChumokuNidan.newState(), list(20), 0, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan.Tekigun).toBe("Jonin:ShikenJonin1")
+		state = step(state, list(5), 0.25, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan.Tekigun).toBe("Jonin:ShikenJonin1")
+		state = step(state, list(5), 0.5, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan.Tekigun).toBe("Jonin:ShikenJonin1")
+		state = step(state, list(5), 0.85, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan.Tekigun).toBe("Jonin:ShikenJonin2")
 		-- 一番が途中で元に戻れば、待ちを取り直す
-		state = step(state, list(-12), 1, { pinned = "Mikata1" })
-		state = step(state, list(12), 1.25, { pinned = "Mikata1" })
-		expect(state.dan.Tekigun).toBe("Teki2")
+		state = step(state, list(-12), 1, { pinned = "Jonin:ShikenJonin3" })
+		state = step(state, list(12), 1.25, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan.Tekigun).toBe("Jonin:ShikenJonin2")
 	end
 )
 
@@ -275,27 +283,27 @@ test(
 			hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 0, -200),
 			hikiiru("ShikenJonin1", "Teki1", "Tekigun", 10, -200, "Mikata1"),
 			hikiiru("ShikenJonin2", "Teki2", "Tekigun", 20, -200),
-		}, 0, { pinned = "Mikata1" })
-		expect(state.dan.Tekigun).toBe("Teki1")
+		}, 0, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan.Tekigun).toBe("Jonin:ShikenJonin1")
 		-- 敵将1が倒れた。交戦していない敵将2が周辺にいるので、すぐ Teki2
 		state = step(state, {
 			hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 0, -200),
 			hikiiru("ShikenJonin2", "Teki2", "Tekigun", 20, -200),
-		}, 0.1, { pinned = "Mikata1" })
-		expect(state.dan.Tekigun).toBe("Teki2")
+		}, 0.1, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan.Tekigun).toBe("Jonin:ShikenJonin2")
 		-- 敵将5の部隊が Mikata1 と交戦を始めた。周辺の武将だった Teki2 は選べる武将から外れるので、すぐ Teki3
 		state = step(state, {
 			hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 0, -200),
 			hikiiru("ShikenJonin2", "Teki2", "Tekigun", 20, -200),
 			hikiiru("ShikenJonin5", "Teki3", "Tekigun", 25, -200, "Mikata1"),
-		}, 0.2, { pinned = "Mikata1" })
-		expect(state.dan.Tekigun).toBe("Teki3")
+		}, 0.2, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan.Tekigun).toBe("Jonin:ShikenJonin5")
 		-- 敵将5も倒れ、Teki2 も周辺の外へ離れた。反対側の段は出さない（兵力 0 などの古い数を残さない）
 		state = step(state, {
 			hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 0, -200),
 			hikiiru("ShikenJonin2", "Teki2", "Tekigun", 60, -200),
-		}, 0.3, { pinned = "Mikata1" })
-		expect(state.dan).toEqual({ Mikatagun = "Mikata1" })
+		}, 0.3, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3" })
 	end
 )
 
@@ -306,12 +314,12 @@ test(
 			hikiiru("ShikenJonin1", "Teki1", "Tekigun", 0, -200, "Mikata1"),
 			hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 30, -200, "Teki1"),
 		}, 0)
-		expect(state.chumoku.current).toBe("Teki1")
-		expect(state.dan).toEqual({ Mikatagun = "Mikata1", Tekigun = "Teki1" })
+		expect(state.chumoku.current).toBe("Jonin:ShikenJonin1")
+		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenJonin1" })
 		-- 敵将1が倒れ、カメラは何も無い南を向いている。同じ地点の相手だった味方の武将を注目にする
 		state = step(state, { hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 30, -200) }, 1, { look = MINAMI })
-		expect(state.chumoku.current).toBe("Mikata1")
-		expect(state.dan).toEqual({ Mikatagun = "Mikata1" })
+		expect(state.chumoku.current).toBe("Jonin:ShikenJonin3")
+		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3" })
 		-- その味方の武将もいなくなった。自分に一番近い味方軍の武将へ（もっと近い敵将は選ばない）
 		state = step(state, {
 			hikiiru("ShikenJonin4", "Mikata3", "Mikatagun", 100, 50),
@@ -333,13 +341,13 @@ test(
 		-- 武将のいない拠点（西の川上）。拠点は候補にしない
 		local kawakami = kyoten("Kawakami", -200, -200, 80)
 		local state = step(ChumokuNidan.newState(), list, 0, { kyoten = { kawakami } })
-		expect(state.dan).toEqual({ Tekigun = "Teki1" })
+		expect(state.dan).toEqual({ Tekigun = "Jonin:ShikenJonin1" })
 		-- 北東（味方将3の向き）へ振る
 		local hokuto = { math.sqrt(0.5), -math.sqrt(0.5) }
 		state = step(state, list, 0.1, { look = hokuto, kyoten = { kawakami } })
-		expect(state.dan).toEqual({ Tekigun = "Teki1" })
+		expect(state.dan).toEqual({ Tekigun = "Jonin:ShikenJonin1" })
 		state = step(state, list, 0.5, { look = hokuto, kyoten = { kawakami } })
-		expect(state.dan).toEqual({ Tekigun = "Teki1" })
+		expect(state.dan).toEqual({ Tekigun = "Jonin:ShikenJonin1" })
 		state = step(state, list, 0.75, { look = hokuto, kyoten = { kawakami } })
 		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3" })
 		-- 武将のいない拠点（北西の川上）を見ても、拠点は段に出さず、今の注目のまま
@@ -365,7 +373,7 @@ test("注目が交戦の相手どうしで行き来しても、2段の武将は�
 	}
 	local state = step(ChumokuNidan.newState(), list, 0)
 	local first = table.clone(state.dan)
-	expect(first).toEqual({ Mikatagun = "Mikata1", Tekigun = "Teki1" })
+	expect(first).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenJonin1" })
 	-- 1 秒ずつ左右へ振る（ChumokuDelay より長いので、注目は入れ替わる）
 	local seen: { [string]: boolean } = {}
 	for index = 1, 16 do
@@ -374,7 +382,7 @@ test("注目が交戦の相手どうしで行き来しても、2段の武将は�
 		seen[state.chumoku.current :: string] = true
 		expect(state.dan).toEqual(first)
 	end
-	expect(seen).toEqual({ Mikata1 = true, Teki1 = true })
+	expect(seen).toEqual({ ["Jonin:ShikenJonin3"] = true, ["Jonin:ShikenJonin1"] = true })
 end)
 
 test(
@@ -388,7 +396,7 @@ test(
 		expect(state.dan).toEqual({})
 		-- 敵軍の武将だけ（初めは自分に一番近い味方軍の武将を選ぶが、いないのでカメラの向きの先の敵軍の武将）
 		state = step(state, { hikiiru("ShikenJonin1", "Teki1", "Tekigun", 0, -200) }, 0.25)
-		expect(state.dan).toEqual({ Tekigun = "Teki1" })
+		expect(state.dan).toEqual({ Tekigun = "Jonin:ShikenJonin1" })
 		-- カメラの向きの先に何も無く、味方軍の武将もいなければ出さない
 		state = step(ChumokuNidan.newState(), { hikiiru("ShikenJonin1", "Teki1", "Tekigun", 0, -200) }, 0, {
 			look = MINAMI,
@@ -406,9 +414,80 @@ test(
 			hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 310, 290),
 		}
 		local state = step(ChumokuNidan.newState(), list, 0, { pinned = "Jonin:ShikenJonin1" })
-		expect(state.dan).toEqual({ Mikatagun = "Mikata1", Tekigun = "Jonin:ShikenJonin1" })
+		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenJonin1" })
 		state = step(state, { list[1], list[3] }, 0.25, { pinned = "Jonin:ShikenJonin1" })
-		expect(state.dan).toEqual({ Tekigun = "Teki2" })
+		expect(state.dan).toEqual({ Tekigun = "Jonin:ShikenJonin2" })
+	end
+)
+
+test(
+	"単騎の将を注目にした直後に、その将が増援の合流で新しい部隊を持っても、同じ将の段のまま（カメラの向きの別の武将へ移らない）",
+	function()
+		-- 10/23 の Studio の場面。窓口で部隊なしの敵将2を注目にし、カメラの向きの先（北）には敵首領がいる
+		local shuryo = tanki("ShikenShuryo", "Tekigun", 0, -300)
+		local before = {
+			tanki("ShikenJonin2", "Tekigun", 60, -100),
+			shuryo,
+		}
+		local state = step(ChumokuNidan.newState(), before, 0, { pinned = "Jonin:ShikenJonin2" })
+		expect(state.dan).toEqual({ Tekigun = "Jonin:ShikenJonin2" })
+		-- 増援が合流して、別の部隊 ID の部隊（Teki2Saihen1）を率いた
+		local after = {
+			hikiiru("ShikenJonin2", "Teki2Saihen1", "Tekigun", 62, -100),
+			shuryo,
+		}
+		for index = 1, 8 do
+			state = step(state, after, index * 0.25, { pinned = "Jonin:ShikenJonin2" })
+			expect(state.chumoku.current).toBe("Jonin:ShikenJonin2")
+			expect(state.dan).toEqual({ Tekigun = "Jonin:ShikenJonin2" })
+		end
+		-- 窓口で決めていなくても同じ。カメラで選んだ将を見続けている間（南を向いて角度の中に武将がいない間）は替えない
+		state = step(ChumokuNidan.newState(), before, 0, { look = { 0.6, -0.8 } })
+		expect(state.chumoku.current).toBe("Jonin:ShikenJonin2")
+		for index = 1, 8 do
+			state = step(state, after, index * 0.25, { look = MINAMI })
+			expect(state.chumoku.current).toBe("Jonin:ShikenJonin2")
+		end
+	end
+)
+
+test(
+	"反対側の段の将が、単騎から増援の合流で部隊を持っても、部隊を失って単騎になっても、周辺にいる間は待たずにそのまま出す",
+	function()
+		local mikata = hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 0, -200)
+		local state = step(ChumokuNidan.newState(), {
+			mikata,
+			tanki("ShikenJonin1", "Tekigun", 12, -200),
+			-- もっと遠い周辺の敵将2（同じ近さにならない限り替えない）
+			hikiiru("ShikenJonin2", "Teki2", "Tekigun", 25, -200),
+		}, 0, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenJonin1" })
+		-- 敵将1が増援の合流で Teki1Saihen1 を率いた
+		state = step(state, {
+			mikata,
+			hikiiru("ShikenJonin1", "Teki1Saihen1", "Tekigun", 13, -200),
+			hikiiru("ShikenJonin2", "Teki2", "Tekigun", 25, -200),
+		}, 0.25, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan.Tekigun).toBe("Jonin:ShikenJonin1")
+		expect(state.aite.pending).toBe(nil)
+		-- その部隊も失って単騎に戻った
+		state = step(state, {
+			mikata,
+			tanki("ShikenJonin1", "Tekigun", 14, -200),
+			hikiiru("ShikenJonin2", "Teki2", "Tekigun", 25, -200),
+		}, 0.5, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan.Tekigun).toBe("Jonin:ShikenJonin1")
+		-- 敵将1が倒れたら、既存の決まりのまま待たずに周辺の敵将2へ替え、周辺の外へ離れたら段を出さない
+		state = step(state, {
+			mikata,
+			hikiiru("ShikenJonin2", "Teki2", "Tekigun", 25, -200),
+		}, 0.6, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan.Tekigun).toBe("Jonin:ShikenJonin2")
+		state = step(state, {
+			mikata,
+			hikiiru("ShikenJonin2", "Teki2", "Tekigun", 45, -200),
+		}, 0.7, { pinned = "Jonin:ShikenJonin3" })
+		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3" })
 	end
 )
 
@@ -418,6 +497,8 @@ test("確認用の文", function()
 		hikiiru("ShikenJonin1", "Teki1", "Tekigun", 0, -200, "Mikata1"),
 		hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 30, -200),
 	}, 0)
-	expect(ChumokuNidan.describe(state)).toBe("Chumoku=Teki1;Mikatagun=Mikata1;Tekigun=Teki1")
+	expect(ChumokuNidan.describe(state)).toBe(
+		"Chumoku=Jonin:ShikenJonin1;Mikatagun=Jonin:ShikenJonin3;Tekigun=Jonin:ShikenJonin1"
+	)
 	expect(ChumokuNidan.DAN_JUN).toEqual({ "Mikatagun", "Tekigun" })
 end)

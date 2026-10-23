@@ -45,8 +45,9 @@
 --   戦力を比べさせる。拠点と、武将のいない部隊（拠点の守備など）は武将の代わりに出さない（拠点の耐久は、中にいる拠点の固定札と
 --   名札が出す）。選び方は ChumokuNidan.next（自分のキャラクターの位置から測ったカメラの向きの先の武将を注目にして、その軍の
 --   段に出し、反対側の段には同じ地点の交戦相手の武将（率いる部隊どうしの交戦の相手と、同じ拠点の範囲の中の武将）か、注目の
---   周辺の近い武将を出す。遠くの関係の無い武将では埋めない）。窓口の SetChumoku で Player の Attribute の MinimapChumoku に
---   武将の候補 ID（ChumokuNidan の ID）があれば、それを注目にする（確認用）。対象の無い段は出さず、下段を上段へ繰り上げない。
+--   周辺の近い武将を出す。遠くの関係の無い武将では埋めない）。候補 ID は将ごとなので、単騎の将が増援の合流で新しい部隊を
+--   持っても同じ将の段のまま。窓口の SetChumoku で Player の Attribute の MinimapChumoku に武将の候補 ID（ChumokuNidan の ID）が
+--   あれば、それを注目にする（確認用）。対象の無い段は出さず、下段を上段へ繰り上げない。
 --   両段とも無ければ詳細を出さない。「対象なし」「注目中」「味方/敵」の見出しは足さない
 -- - 両段は同じ形と文字の階層にする。部隊を率いる上忍の段は「◆」と部隊名と札・状態と行き先か交戦の相手か待つ理由・兵力と士気の
 --   3行（文は ButaiJotai.shosaiOf。敵軍も同じ）。兵力は軍団の残兵力の数1つ（#119 の PM判断 2026-10-22 15:54。部隊の兵数の
@@ -92,7 +93,8 @@
 --   部隊と上忍の Frame の下の Arrow（進軍の三角）・Cross（交戦の×）・Alert（苦戦の「!」）・Ring（段に出している武将の輪）の
 --   Visible と、PlayerGui.Minimap.Shosai の段（Mikatagun が上段、Tekigun が下段。出さない段は Visible が false）の下の
 --   Butai・Fuda・Jotai・Heisu・Shiki の Text・TextSize・TextFits（2行目を出さない間は Jotai の Visible が false）でも読める。
---   選んだ対象は LocalPlayer の Attribute の MinimapNidan（ChumokuNidan.describe。「Chumoku=Teki1;Mikatagun=Mikata1;Tekigun=Teki1」。
+--   選んだ対象は LocalPlayer の Attribute の MinimapNidan（ChumokuNidan.describe。将の候補 ID で
+--   「Chumoku=Jonin:ShikenJonin1;Mikatagun=Jonin:ShikenJonin3;Tekigun=Jonin:ShikenJonin1」。
 --   サーバーへは複製しないので Client で読む）。ワールドの印は workspace.ChumokuMejirushi（クライアントだけの Folder）の
 --   Mikatagun・Tekigun の部品の Position と、子の BillboardGui の Mark の Enabled で読める
 
@@ -856,9 +858,9 @@ local function configOf(folderName: string, name: string?): Instance?
 	return if folder and name then folder:FindFirstChild(name) else nil
 end
 
--- 詳細の2段の対象を決める（ChumokuNidan.next）。候補は両軍の武将（倒れていない上忍と首領）。部隊を率いる上忍（上忍の
--- Attribute の Butai の部隊が届いている）は率いる部隊の ID・位置・交戦の相手で、部隊を率いない上忍（単騎）と首領は上忍の
--- 候補 ID（Minimap.joninChumokuIdOf）と上忍の位置で選ぶ。拠点は候補に入れず、範囲だけを同じ地点の交戦相手を決めるのに渡す。
+-- 詳細の2段の対象を決める（ChumokuNidan.next）。候補は両軍の武将（倒れていない上忍と首領）で、候補 ID は将の
+-- Minimap.joninChumokuIdOf（率いる部隊が替わっても同じ将を追う。#119 の PM判断 2026-10-23 21:14）。部隊を率いる上忍（上忍の
+-- Attribute の Butai の部隊が届いている）は率いる部隊の位置と交戦の相手で、部隊を率いない上忍（単騎）と首領は上忍の位置で選ぶ。拠点は候補に入れず、範囲だけを同じ地点の交戦相手を決めるのに渡す。
 -- 向きと近さは自分のキャラクターの位置から測る（ズームでカメラが前後しても候補を変えない。キャラクターがいなければ（倒れている
 -- 間など）カメラの位置から測る）。窓口の SetChumoku で決めた武将がいればそれを注目にする。段ごとの候補 ID を返す
 local function chooseNidan(): ChumokuNidan.Dan
@@ -876,7 +878,7 @@ local function chooseNidan(): ChumokuNidan.Dan
 		local at: Vector2 = if typeof(butaiPosition) == "Vector2" then butaiPosition else position
 		local led = butai ~= nil and typeof(butaiPosition) == "Vector2"
 		table.insert(kohoList, {
-			id = if led and butaiId then butaiId else Minimap.joninChumokuIdOf(config.Name),
+			id = Minimap.joninChumokuIdOf(config.Name),
 			joninId = config.Name,
 			gun = gun :: Gun.Gun,
 			x = at.X,
