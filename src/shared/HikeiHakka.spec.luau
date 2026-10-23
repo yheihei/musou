@@ -181,3 +181,28 @@ test(
 		expect(countOf(service, "hakkaRemote:FireClient(")).toBe(1)
 	end
 )
+
+test(
+	"実発火の帯だけが味方部隊の苦戦を危機に数えず、設置の帯は今までどおり苦戦も危機に数える",
+	function()
+		local controller = sourceOf("src/client/Controllers/HikeiHakkaController.luau")
+		-- 出すかと出し始めは、実発火の帯として DaiEnshutsuKanri に伝える
+		expect(countOf(controller, 'DaiEnshutsuKanri.katachiOf("Hikei", true)')).toBe(1)
+		expect(countOf(controller, 'DaiEnshutsuKanri.hajimeru("Hikei", jikan, true)')).toBe(1)
+		expect(countOf(controller, "DaiEnshutsuKanri.hajimeru(")).toBe(1)
+		-- 設置の帯（PC の枚とスマホの枚）は実発火の帯として伝えない
+		for _, path in
+			{ "src/client/Controllers/HUDController.luau", "src/client/Controllers/TouchControlsController.luau" }
+		do
+			local source = sourceOf(path)
+			expect(countOf(source, 'DaiEnshutsuKanri.hajimeru("Hikei", jikan or HikeiMai.HIKARI_TIME)')).toBe(1)
+			expect(countOf(source, 'DaiEnshutsuKanri.katachiOf("Hikei", true)')).toBe(0)
+		end
+		-- 苦戦は部隊の Kusen の出来事として見張り、孤立と上忍の退避・撤退はほかの出来事。体力は苦戦を数えずに見る
+		local kanri = sourceOf("src/client/DaiEnshutsuKanri.luau")
+		expect(countOf(kanri, 'watchFolder(BUTAI_FOLDER, "Kusen", "Kusen")')).toBe(1)
+		expect(countOf(kanri, 'watchFolder(KYOTEN_FOLDER, "Koritsu", "Koritsu")')).toBe(1)
+		expect(countOf(kanri, 'dekigoto("Gundan")')).toBe(1)
+		expect(countOf(kanri, "DaiEnshutsu.tairyokuUchikiri(")).toBe(1)
+	end
+)

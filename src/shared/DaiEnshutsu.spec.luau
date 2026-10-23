@@ -220,3 +220,141 @@ test(
 		expect(DaiEnshutsu.gekihaWakuOf({ "Tsujo", "Tsujo", "Tsujo", "Tsujo" }, 4)).toBe(false)
 	end
 )
+
+test(
+	"実発火の帯は、味方部隊の苦戦の間でも出す。孤立・上忍の退避と撤退・体力・残り時間の危機の間は今までどおり出さない",
+	function()
+		local untilOf = function(at: number): number
+			return at + p.KikiTime + p.Kieru
+		end
+		-- 苦戦の間は、設置の帯とほかの大演出は端、実発火の帯だけは大見出し
+		local kusen = DaiEnshutsu.new()
+		DaiEnshutsu.kikiDekigoto(kusen, 10, "Kusen")
+		expect(DaiEnshutsu.isKiki(kusen, 10, nil, nil)).toBe(true)
+		expect(DaiEnshutsu.isKiki(kusen, 10, nil, nil, true)).toBe(false)
+		expect(DaiEnshutsu.isKiki(kusen, 10, nil, nil, false)).toBe(true)
+		for _, shurui in { "Fushime", "Hikei", "Seiatsu" } :: { DaiEnshutsu.Shurui } do
+			expect(DaiEnshutsu.katachiOf(kusen, shurui, 11, DaiEnshutsu.isKiki(kusen, 11, nil, nil))).toBe("Hashi")
+		end
+		expect(DaiEnshutsu.katachiOf(kusen, "Hikei", 11, DaiEnshutsu.isKiki(kusen, 11, nil, nil, true))).toBe("Midashi")
+		-- 苦戦の危機の長さは今までどおり（KikiTime + Kieru 秒。続けて起きれば延ばす）
+		expect(DaiEnshutsu.isKiki(kusen, untilOf(10) - 0.01, nil, nil)).toBe(true)
+		expect(DaiEnshutsu.isKiki(kusen, untilOf(10), nil, nil)).toBe(false)
+		DaiEnshutsu.kikiDekigoto(kusen, 11, "Kusen")
+		expect(DaiEnshutsu.isKiki(kusen, untilOf(10) + 0.5, nil, nil)).toBe(true)
+
+		-- 苦戦の間でも、孤立・上忍の退避と撤退は実発火の帯の危機にする
+		for _, dekigoto in { "Koritsu", "Gundan" } :: { DaiEnshutsu.KikiDekigoto } do
+			local state = DaiEnshutsu.new()
+			DaiEnshutsu.kikiDekigoto(state, 10, "Kusen")
+			DaiEnshutsu.kikiDekigoto(state, 10.5, dekigoto)
+			expect(DaiEnshutsu.isKiki(state, 11, nil, nil, true)).toBe(true)
+			expect(DaiEnshutsu.katachiOf(state, "Hikei", 11, DaiEnshutsu.isKiki(state, 11, nil, nil, true))).toBe(
+				"Hashi"
+			)
+			expect(DaiEnshutsu.isKiki(state, untilOf(10.5), nil, nil, true)).toBe(false)
+		end
+		-- 出来事を省いたときは、苦戦のほかの出来事として扱う（実発火の帯も出さない）
+		local hoka = DaiEnshutsu.new()
+		DaiEnshutsu.kikiDekigoto(hoka, 10)
+		expect(DaiEnshutsu.isKiki(hoka, 10, nil, nil, true)).toBe(true)
+
+		-- 体力の危機と残り時間の危険の赤は、実発火の帯も出さない。倒れている間（体力 0）と戦闘の外は危機にしない
+		local tsuzuku = DaiEnshutsu.new()
+		expect(DaiEnshutsu.isKiki(tsuzuku, 0, 2000, 0.3, true)).toBe(true)
+		expect(DaiEnshutsu.isKiki(tsuzuku, 0, 2000, 0.31, true)).toBe(false)
+		expect(DaiEnshutsu.isKiki(tsuzuku, 0, 2000, 0, true)).toBe(false)
+		expect(DaiEnshutsu.isKiki(tsuzuku, 0, Config.BattleStatus.TimeDanger, 1, true)).toBe(true)
+		expect(DaiEnshutsu.isKiki(tsuzuku, 0, nil, nil, true)).toBe(false)
+	end
+)
+
+test(
+	"実発火の帯を出している間に苦戦が始まっても打ち切らず、孤立・上忍の退避と撤退では打ち切る。設置の帯とほかの大演出は苦戦でも打ち切る",
+	function()
+		local jikan = DaiEnshutsu.jikanOf("Hikei")
+		-- 実発火の帯は苦戦では残し、出している間は大演出1件のまま（節目は端）
+		local state = DaiEnshutsu.new()
+		expect(DaiEnshutsu.hajimeru(state, "Hikei", 0, jikan, true)).toEqual({})
+		expect(DaiEnshutsu.hakkaDashiteOf(state, 0.5)).toBe(true)
+		DaiEnshutsu.kikiDekigoto(state, 0.5, "Kusen")
+		expect(DaiEnshutsu.kikiUchikiri(state, 0.5, "Kusen")).toEqual({})
+		expect(DaiEnshutsu.hakkaDashiteOf(state, 0.6)).toBe(true)
+		expect(DaiEnshutsu.katachiOf(state, "Fushime", 0.6, false)).toBe("Hashi")
+		-- 続けて苦戦が起きても残し、消えきるまで出す（約 1.8 秒）
+		DaiEnshutsu.kikiDekigoto(state, 1.2, "Kusen")
+		expect(DaiEnshutsu.kikiUchikiri(state, 1.2, "Kusen")).toEqual({})
+		expect(DaiEnshutsu.hakkaDashiteOf(state, jikan - 0.01)).toBe(true)
+		expect(DaiEnshutsu.hakkaDashiteOf(state, jikan)).toBe(false)
+		-- 苦戦のほかの出来事では打ち切る（後から出し直さない）
+		for _, dekigoto in { "Koritsu", "Gundan" } :: { DaiEnshutsu.KikiDekigoto } do
+			local other = DaiEnshutsu.new()
+			DaiEnshutsu.hajimeru(other, "Hikei", 0, jikan, true)
+			DaiEnshutsu.kikiDekigoto(other, 0.5, "Kusen")
+			expect(DaiEnshutsu.kikiUchikiri(other, 0.5, "Kusen")).toEqual({})
+			DaiEnshutsu.kikiDekigoto(other, 0.8, dekigoto)
+			expect(DaiEnshutsu.kikiUchikiri(other, 0.8, dekigoto)).toEqual({ "Hikei" })
+			expect(DaiEnshutsu.hakkaDashiteOf(other, 0.9)).toBe(false)
+			expect(DaiEnshutsu.kikiUchikiri(other, 0.9, "Kusen")).toEqual({})
+		end
+
+		-- 設置の帯（実発火でない自分の秘計）と節目・制圧は、苦戦で今までどおり打ち切る
+		local setchi = DaiEnshutsu.new()
+		DaiEnshutsu.hajimeru(setchi, "Hikei", 0, jikan)
+		expect(DaiEnshutsu.hakkaDashiteOf(setchi, 0.5)).toBe(false)
+		expect(DaiEnshutsu.kikiUchikiri(setchi, 0.5, "Kusen")).toEqual({ "Hikei" })
+		for _, shurui in { "Fushime", "Seiatsu" } :: { DaiEnshutsu.Shurui } do
+			local other = DaiEnshutsu.new()
+			DaiEnshutsu.hajimeru(other, shurui, 0, DaiEnshutsu.jikanOf(shurui, 3))
+			expect(DaiEnshutsu.kikiUchikiri(other, 0.5, "Kusen")).toEqual({ shurui })
+		end
+
+		-- 設置の帯から実発火の帯へつないだら、苦戦では打ち切らない
+		local tsunagi = DaiEnshutsu.new()
+		DaiEnshutsu.hajimeru(tsunagi, "Hikei", 0, jikan)
+		DaiEnshutsu.hajimeru(tsunagi, "Hikei", 0.2, jikan, true)
+		expect(DaiEnshutsu.kikiUchikiri(tsunagi, 1.4, "Kusen")).toEqual({})
+		expect(DaiEnshutsu.hakkaDashiteOf(tsunagi, 0.2 + jikan - 0.01)).toBe(true)
+		-- 実発火の帯の間に自分の秘計を新しく使ったら、設置の帯として苦戦で打ち切る
+		local tsugi = DaiEnshutsu.new()
+		DaiEnshutsu.hajimeru(tsugi, "Hikei", 0, jikan, true)
+		DaiEnshutsu.hajimeru(tsugi, "Hikei", 0.5, jikan)
+		expect(DaiEnshutsu.kikiUchikiri(tsugi, 0.7, "Kusen")).toEqual({ "Hikei" })
+		-- 止めた実発火の帯は出していない扱い
+		local tometa = DaiEnshutsu.new()
+		DaiEnshutsu.hajimeru(tometa, "Hikei", 0, jikan, true)
+		DaiEnshutsu.owaru(tometa, "Hikei")
+		expect(DaiEnshutsu.hakkaDashiteOf(tometa, 0.5)).toBe(false)
+	end
+)
+
+test(
+	"体力の危機が始まったら、苦戦の間に出している実発火の帯も打ち切る。体力の危機が続く間と、危機でない体力の変化では打ち切らない",
+	function()
+		local jikan = DaiEnshutsu.jikanOf("Hikei")
+		-- 苦戦の間に出した実発火の帯は、体力が 30% 以下になったら打ち切る
+		local state = DaiEnshutsu.new()
+		DaiEnshutsu.kikiDekigoto(state, 0, "Kusen")
+		DaiEnshutsu.hajimeru(state, "Hikei", 0.1, jikan, true)
+		expect(DaiEnshutsu.tairyokuUchikiri(state, 0.3, 2000, 1, 0.5)).toEqual({})
+		expect(DaiEnshutsu.hakkaDashiteOf(state, 0.3)).toBe(true)
+		expect(DaiEnshutsu.tairyokuUchikiri(state, 0.5, 2000, 0.5, 0.2)).toEqual({ "Hikei" })
+		expect(DaiEnshutsu.hakkaDashiteOf(state, 0.5)).toBe(false)
+
+		-- 苦戦の無いときは今までどおり（危機が始まったら全部を打ち切り、続く間は打ち切らない）
+		local fushime = DaiEnshutsu.new()
+		DaiEnshutsu.hajimeru(fushime, "Fushime", 0, DaiEnshutsu.jikanOf("Fushime", 3))
+		expect(DaiEnshutsu.tairyokuUchikiri(fushime, 0.1, 2000, 0.25, 0.2)).toEqual({})
+		expect(DaiEnshutsu.tairyokuUchikiri(fushime, 0.2, 2000, 0.5, 0.2)).toEqual({ "Fushime" })
+		local setchi = DaiEnshutsu.new()
+		DaiEnshutsu.hajimeru(setchi, "Hikei", 0, jikan)
+		expect(DaiEnshutsu.tairyokuUchikiri(setchi, 0.2, 2000, 0.6, 0.29)).toEqual({ "Hikei" })
+		-- 倒れたとき（体力 0）・キャラクターがいないとき・残り時間の危険の赤の間は、体力では打ち切らない
+		local hakka = DaiEnshutsu.new()
+		DaiEnshutsu.hajimeru(hakka, "Hikei", 0, jikan, true)
+		expect(DaiEnshutsu.tairyokuUchikiri(hakka, 0.2, 2000, 0.5, 0)).toEqual({})
+		expect(DaiEnshutsu.tairyokuUchikiri(hakka, 0.2, 2000, 0.5, nil)).toEqual({})
+		expect(DaiEnshutsu.tairyokuUchikiri(hakka, 0.2, Config.BattleStatus.TimeDanger, 0.5, 0.2)).toEqual({})
+		expect(DaiEnshutsu.hakkaDashiteOf(hakka, 0.2)).toBe(true)
+	end
+)

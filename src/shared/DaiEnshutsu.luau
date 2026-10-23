@@ -18,6 +18,11 @@
 -- - 大演出を出すときに、それより上の大演出か危機があれば端に縮める（Hashi。節目の文は連続撃破の札に出し、秘計は使用済みの
 --   印だけを出す）。上の大演出を始めたら、出している下の大演出は打ち切って薄く消す（待たせて後から出さない）
 -- - 撃破数の実数・秘計の使用済みの印は、大演出の順番によらずすぐ出す（ここで決めるのは飾りだけ）
+-- - 遅れて効く秘計の実発火の帯（伏兵の奇襲・爆破罠の爆発。HikeiHakka。順番は自分の秘計）だけは、危機のうち味方部隊の苦戦
+--   （出来事の Kusen）を数えない（#182 の PM判断 2026-10-23 11:45。奇襲した伏兵部隊自身がすぐ苦戦になって見せ場が消えるため）。
+--   苦戦の間でも出し（isKiki の hakka）、出している間に苦戦が始まっても打ち切らない（kikiUchikiri の Kusen）。孤立・味方の上忍の
+--   一時退避・再出撃不可・撤退・自分の体力・残り時間の危険の赤は今までどおり危機で、出さず、出していれば打ち切る。設置の帯と
+--   ほかの大演出は苦戦も危機に数える。苦戦の知らせ（ミニマップの「!」など）はそのまま
 
 local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
@@ -25,12 +30,18 @@ local GundanNotice = require("./GundanNotice")
 
 export type Shurui = "Hikei" | "Seiatsu" | "Fushime"
 export type Katachi = "Midashi" | "Hashi"
+-- 危機の出来事の種類。味方軍の拠点の孤立（Koritsu）、味方部隊の苦戦（Kusen）、味方の上忍の一時退避・再出撃不可・撤退（Gundan）
+export type KikiDekigoto = "Koritsu" | "Kusen" | "Gundan"
 
 export type State = {
 	-- 出している大演出と、消えきる時刻
 	dashite: { [Shurui]: number },
-	-- 出来事の危機が続く時刻
+	-- 苦戦のほかの出来事の危機が続く時刻
 	kikiUntil: number,
+	-- 味方部隊の苦戦の危機が続く時刻
+	kusenUntil: number,
+	-- 出している自分の秘計の大演出が、遅れて効く秘計の実発火の帯か
+	hakka: boolean,
 }
 
 local DaiEnshutsu = {}
@@ -52,7 +63,7 @@ end
 local KIKI_GUNDAN: { [GundanNotice.Kind]: boolean } = { Taihi = true, Fuka = true, Tettai = true }
 
 function DaiEnshutsu.new(): State
-	return { dashite = {}, kikiUntil = -math.huge }
+	return { dashite = {}, kikiUntil = -math.huge, kusenUntil = -math.huge, hakka = false }
 end
 
 -- 大演出 shurui を出す秒数（消すのにかける Kieru 秒を足した、消えきるまでの秒数）。節目は格 kaku の秒数
@@ -67,15 +78,24 @@ function DaiEnshutsu.jikanOf(shurui: Shurui, kaku: number?): number
 	return times[math.clamp(kaku or 1, 1, #times)] + p.Kieru
 end
 
--- 時刻 now に出来事の危機を始める（KikiTime + Kieru 秒続ける。続いている間に起きたら延ばす）
-function DaiEnshutsu.kikiDekigoto(state: State, now: number)
+-- 時刻 now に出来事 dekigoto（省くと苦戦のほか）の危機を始める（KikiTime + Kieru 秒続ける。続いている間に起きたら延ばす）
+function DaiEnshutsu.kikiDekigoto(state: State, now: number, dekigoto: KikiDekigoto?)
 	local p = Config.DaiEnshutsu
-	state.kikiUntil = math.max(state.kikiUntil, now + p.KikiTime + p.Kieru)
+	local untilAt = now + p.KikiTime + p.Kieru
+	if dekigoto == "Kusen" then
+		state.kusenUntil = math.max(state.kusenUntil, untilAt)
+	else
+		state.kikiUntil = math.max(state.kikiUntil, untilAt)
+	end
 end
 
--- 時刻 now が危機か。remaining は戦闘の残り時間（秒。戦闘の外は nil）、tairyoku は自分の体力の割合（キャラクターがいなければ nil）
-function DaiEnshutsu.isKiki(state: State, now: number, remaining: number?, tairyoku: number?): boolean
+-- 時刻 now が危機か。remaining は戦闘の残り時間（秒。戦闘の外は nil）、tairyoku は自分の体力の割合（キャラクターがいなければ nil）。
+-- hakka は遅れて効く秘計の実発火の帯の判定で、味方部隊の苦戦を数えない
+function DaiEnshutsu.isKiki(state: State, now: number, remaining: number?, tairyoku: number?, hakka: boolean?): boolean
 	if now < state.kikiUntil then
+		return true
+	end
+	if not hakka and now < state.kusenUntil then
 		return true
 	end
 	if BattleStatus.remainingEmphasis(remaining) == "Danger" then
@@ -110,36 +130,76 @@ function DaiEnshutsu.katachiOf(state: State, shurui: Shurui, now: number, kiki: 
 	return "Midashi"
 end
 
+-- 大演出 shurui を出していない扱いにする（自分の秘計なら、実発火の帯の印も外す）
+local function nozoku(state: State, shurui: Shurui)
+	state.dashite[shurui] = nil
+	if shurui == "Hikei" then
+		state.hakka = false
+	end
+end
+
 -- 時刻 now に大演出 shurui を duration 秒（消えきるまで）出し始める。出している下の大演出を打ち切り、その種類を返す
--- （呼ぶ側が薄く消す）
-function DaiEnshutsu.hajimeru(state: State, shurui: Shurui, now: number, duration: number): { Shurui }
+-- （呼ぶ側が薄く消す）。hakka は自分の秘計の大演出が遅れて効く秘計の実発火の帯か（設置の帯からつないだときも真。設置の帯と
+-- ほかの大演出は偽か省く）
+function DaiEnshutsu.hajimeru(state: State, shurui: Shurui, now: number, duration: number, hakka: boolean?): { Shurui }
 	local cut: { Shurui } = {}
 	local yusen = DaiEnshutsu.YUSEN[shurui]
 	for other, otherYusen in DaiEnshutsu.YUSEN do
 		if other ~= shurui and otherYusen < yusen and isDashite(state, other, now) then
-			state.dashite[other] = nil
+			nozoku(state, other)
 			table.insert(cut, other)
 		end
 	end
 	state.dashite[shurui] = now + duration
-	return cut
-end
-
--- 時刻 now に危機になったときに打ち切る、出している大演出（呼ぶ側が薄く消す）
-function DaiEnshutsu.kikiUchikiri(state: State, now: number): { Shurui }
-	local cut: { Shurui } = {}
-	for shurui in DaiEnshutsu.YUSEN do
-		if isDashite(state, shurui, now) then
-			state.dashite[shurui] = nil
-			table.insert(cut, shurui)
-		end
+	if shurui == "Hikei" then
+		state.hakka = hakka == true
 	end
 	return cut
 end
 
+-- 時刻 now に遅れて効く秘計の実発火の帯を出しているか
+function DaiEnshutsu.hakkaDashiteOf(state: State, now: number): boolean
+	return state.hakka and isDashite(state, "Hikei", now)
+end
+
+-- 時刻 now に危機になったときに打ち切る、出している大演出（呼ぶ側が薄く消す）。dekigoto は危機にした出来事（体力などの続く危機は
+-- 省く）。味方部隊の苦戦（Kusen）では、出している実発火の帯は打ち切らない
+function DaiEnshutsu.kikiUchikiri(state: State, now: number, dekigoto: KikiDekigoto?): { Shurui }
+	local cut: { Shurui } = {}
+	for shurui in DaiEnshutsu.YUSEN do
+		if not isDashite(state, shurui, now) then
+			continue
+		end
+		if dekigoto == "Kusen" and shurui == "Hikei" and state.hakka then
+			continue
+		end
+		nozoku(state, shurui)
+		table.insert(cut, shurui)
+	end
+	return cut
+end
+
+-- 自分の体力の割合が mae から ima に変わったときに打ち切る、出している大演出（呼ぶ側が薄く消す）。体力の危機が始まって、
+-- 実発火の帯の危機（味方部隊の苦戦を数えない）が新しく始まったら全部を打ち切る。苦戦の間に体力の危機が始まっても、出している
+-- 実発火の帯を打ち切る。remaining は戦闘の残り時間
+function DaiEnshutsu.tairyokuUchikiri(
+	state: State,
+	now: number,
+	remaining: number?,
+	mae: number?,
+	ima: number?
+): { Shurui }
+	if
+		DaiEnshutsu.isKiki(state, now, remaining, mae, true) or not DaiEnshutsu.isKiki(state, now, remaining, ima, true)
+	then
+		return {}
+	end
+	return DaiEnshutsu.kikiUchikiri(state, now)
+end
+
 -- 大演出 shurui を止める（戦闘の外に出た・配置を替えたなど）
 function DaiEnshutsu.owaru(state: State, shurui: Shurui)
-	state.dashite[shurui] = nil
+	nozoku(state, shurui)
 end
 
 -- 拠点の制圧の知らせの見出し

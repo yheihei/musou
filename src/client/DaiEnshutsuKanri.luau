@@ -10,6 +10,9 @@
 --   #181 の知らせと同じ）。どれも初めて読んだ値は基準にするだけで、偽から真に変わったときだけ危機にする
 -- - 続く危機は、自分の体力（HUD の体力のゲージを赤くする割合 DaiEnshutsu.KIKEN_TAIRYOKU 以下）と、残り時間の危険の赤
 -- - 危機になったら、出している大演出を打ち切る（onUchikiri で渡された関数を呼ぶ。待たせて後から出さない）
+-- - 遅れて効く秘計の実発火の帯（HikeiHakkaController）は、味方部隊の苦戦を危機に数えない（#182 の PM判断 2026-10-23 11:45）。
+--   出すかは katachiOf の hakka、出し始めは hajimeru の hakka で伝える。出している間に苦戦が始まっても打ち切らず、onKusenMushi で
+--   渡された関数を呼ぶ（確認用）。孤立・上忍の退避と撤退・体力の危機では今までどおり打ち切る
 -- - 入力を受け取る部品は持たない。毎フレームの見回りはしない
 
 local Players = game:GetService("Players")
@@ -30,6 +33,8 @@ local BUTAI_FOLDER = "Butai"
 local state = DaiEnshutsu.new()
 -- 大演出を打ち切るときに呼ぶ関数（大演出の種類ごと。自分の秘計は PC の枚とスマホの枚の2つ）
 local uchikiri: { [DaiEnshutsu.Shurui]: { () -> () } } = {}
+-- 実発火の帯を出している間に苦戦が始まり、打ち切らなかったときに呼ぶ関数
+local kusenMushi: { () -> () } = {}
 -- 自分の体力の割合（キャラクターがいなければ nil）
 local tairyoku: number? = nil
 local started = false
@@ -40,14 +45,14 @@ local function remaining(): number?
 	return if type(deadline) == "number" then deadline - workspace:GetServerTimeNow() else nil
 end
 
--- 今が危機か
-function DaiEnshutsuKanri.isKiki(): boolean
-	return DaiEnshutsu.isKiki(state, os.clock(), remaining(), tairyoku)
+-- 今が危機か。hakka は遅れて効く秘計の実発火の帯の判定（味方部隊の苦戦を数えない）
+function DaiEnshutsuKanri.isKiki(hakka: boolean?): boolean
+	return DaiEnshutsu.isKiki(state, os.clock(), remaining(), tairyoku, hakka)
 end
 
--- 大演出 shurui を今出すときの出し方（危機か、上の大演出を出している間は Hashi）
-function DaiEnshutsuKanri.katachiOf(shurui: DaiEnshutsu.Shurui): DaiEnshutsu.Katachi
-	return DaiEnshutsu.katachiOf(state, shurui, os.clock(), DaiEnshutsuKanri.isKiki())
+-- 大演出 shurui を今出すときの出し方（危機か、上の大演出を出している間は Hashi）。hakka は遅れて効く秘計の実発火の帯
+function DaiEnshutsuKanri.katachiOf(shurui: DaiEnshutsu.Shurui, hakka: boolean?): DaiEnshutsu.Katachi
+	return DaiEnshutsu.katachiOf(state, shurui, os.clock(), DaiEnshutsuKanri.isKiki(hakka))
 end
 
 local function cut(list: { DaiEnshutsu.Shurui })
@@ -58,9 +63,10 @@ local function cut(list: { DaiEnshutsu.Shurui })
 	end
 end
 
--- 大演出 shurui を duration 秒（消えきるまで）出し始める。出している下の大演出は打ち切る
-function DaiEnshutsuKanri.hajimeru(shurui: DaiEnshutsu.Shurui, duration: number)
-	cut(DaiEnshutsu.hajimeru(state, shurui, os.clock(), duration))
+-- 大演出 shurui を duration 秒（消えきるまで）出し始める。出している下の大演出は打ち切る。hakka は遅れて効く秘計の実発火の帯
+-- （設置の帯からつないだときも）
+function DaiEnshutsuKanri.hajimeru(shurui: DaiEnshutsu.Shurui, duration: number, hakka: boolean?)
+	cut(DaiEnshutsu.hajimeru(state, shurui, os.clock(), duration, hakka))
 end
 
 -- 大演出 shurui を止めた（戦闘の外に出た・配置を替えたなど）
@@ -78,16 +84,26 @@ function DaiEnshutsuKanri.onUchikiri(shurui: DaiEnshutsu.Shurui, callback: () ->
 	table.insert(list, callback)
 end
 
--- 危機の出来事が起きた。危機を始め（続いていれば延ばし）、出している大演出を打ち切る
-local function dekigoto()
-	local now = os.clock()
-	DaiEnshutsu.kikiDekigoto(state, now)
-	cut(DaiEnshutsu.kikiUchikiri(state, now))
+-- 実発火の帯を出している間に味方部隊の苦戦が始まり、打ち切らなかったときに呼ぶ関数を渡す（確認用）
+function DaiEnshutsuKanri.onKusenMushi(callback: () -> ())
+	table.insert(kusenMushi, callback)
 end
 
--- Configuration の「味方軍のもので、attribute が真」を見張り、偽から真に変わったときに危機の出来事にする。
+-- 危機の出来事 kind が起きた。危機を始め（続いていれば延ばし）、出している大演出を打ち切る（苦戦では実発火の帯を残す）
+local function dekigoto(kind: DaiEnshutsu.KikiDekigoto)
+	local now = os.clock()
+	DaiEnshutsu.kikiDekigoto(state, now, kind)
+	cut(DaiEnshutsu.kikiUchikiri(state, now, kind))
+	if kind == "Kusen" and DaiEnshutsu.hakkaDashiteOf(state, now) then
+		for _, callback in kusenMushi do
+			callback()
+		end
+	end
+end
+
+-- Configuration の「味方軍のもので、attribute が真」を見張り、偽から真に変わったときに危機の出来事 kind にする。
 -- 初めて読んだ値は基準にするだけ（出撃で拠点と部隊を作ったときと、途中で読み込んだときに危機にしない）
-local function watchConfig(config: Instance, attribute: string)
+local function watchConfig(config: Instance, attribute: string, kind: DaiEnshutsu.KikiDekigoto)
 	local function current(): boolean
 		return config:GetAttribute("Gun") == PLAYER_GUN and config:GetAttribute(attribute) == true
 	end
@@ -95,7 +111,7 @@ local function watchConfig(config: Instance, attribute: string)
 	local function refresh()
 		local now = current()
 		if now and not was then
-			dekigoto()
+			dekigoto(kind)
 		end
 		was = now
 	end
@@ -103,19 +119,19 @@ local function watchConfig(config: Instance, attribute: string)
 	config:GetAttributeChangedSignal(attribute):Connect(refresh)
 end
 
-local function watchFolder(name: string, attribute: string)
+local function watchFolder(name: string, attribute: string, kind: DaiEnshutsu.KikiDekigoto)
 	task.spawn(function()
 		local folder = ReplicatedStorage:WaitForChild(name)
 		folder.ChildAdded:Connect(function(child)
-			watchConfig(child, attribute)
+			watchConfig(child, attribute, kind)
 		end)
 		for _, child in folder:GetChildren() do
-			watchConfig(child, attribute)
+			watchConfig(child, attribute, kind)
 		end
 	end)
 end
 
--- 自分の体力を見張る。危機の割合を下回ったら、出している大演出を打ち切る
+-- 自分の体力を見張る。危機の割合を下回ったら、出している大演出を打ち切る（苦戦の間に下回ったら、出している実発火の帯を打ち切る）
 local healthConnections: { RBXScriptConnection } = {}
 local function watchHealth(character: Model)
 	for _, connection in healthConnections do
@@ -128,11 +144,9 @@ local function watchHealth(character: Model)
 		return
 	end
 	local function refresh()
-		local wasKiki = DaiEnshutsuKanri.isKiki()
+		local mae = tairyoku
 		tairyoku = if humanoid.MaxHealth > 0 then math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) else nil
-		if not wasKiki and DaiEnshutsuKanri.isKiki() then
-			cut(DaiEnshutsu.kikiUchikiri(state, os.clock()))
-		end
+		cut(DaiEnshutsu.tairyokuUchikiri(state, os.clock(), remaining(), mae, tairyoku))
 	end
 	table.insert(healthConnections, humanoid.HealthChanged:Connect(refresh))
 	table.insert(healthConnections, humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(refresh))
@@ -144,8 +158,8 @@ function DaiEnshutsuKanri.start()
 		return
 	end
 	started = true
-	watchFolder(KYOTEN_FOLDER, "Koritsu")
-	watchFolder(BUTAI_FOLDER, "Kusen")
+	watchFolder(KYOTEN_FOLDER, "Koritsu", "Koritsu")
+	watchFolder(BUTAI_FOLDER, "Kusen", "Kusen")
 	player.CharacterAdded:Connect(watchHealth)
 	player.CharacterRemoving:Connect(function()
 		tairyoku = nil
@@ -161,7 +175,7 @@ function DaiEnshutsuKanri.start()
 			end
 			local received = notice :: GundanNotice.Notice
 			if DaiEnshutsu.isKikiGundan(received.kind, received.gun, PLAYER_GUN) then
-				dekigoto()
+				dekigoto("Gundan")
 			end
 		end)
 	end)

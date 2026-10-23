@@ -6,6 +6,10 @@
 --
 -- - 出す決まりは自分の秘計の帯と同じ。戦闘の出撃メンバーの間（GekihaHyoji.isActive）だけ、演出の軽減の間は出さず、大演出は同時に
 --   1件で危機の間は出さない（DaiEnshutsuKanri の Hikei。出している節目の帯と制圧の払いは打ち切る）。入力を受け取る部品は持たない
+-- - ただし危機のうち味方部隊の苦戦だけは数えない（#182 の PM判断 2026-10-23 11:45。奇襲した伏兵部隊自身がすぐ苦戦になって
+--   見せ場が消えるため）。苦戦の間でも出し、出している間に苦戦が始まっても打ち切らない（DaiEnshutsuKanri の katachiOf と
+--   hajimeru の hakka）。孤立・味方の上忍の一時退避・再出撃不可・撤退・自分の体力・残り時間の危険の赤では今までどおり出さず、
+--   出していれば打ち切る
 -- - 秘計の枚は光らせず、「済」の判子も押し直さない（使用回数を消費していないので、使い直したように見せない）。右上の秘計の知らせも
 --   出さない
 -- - 設置の帯を出している間に届いたら、SumiobiHyoji が2枚目を重ねずに実発火の文へつなぐ。設置と同じ瞬間の実発火で、設置の使用済み
@@ -16,7 +20,8 @@
 -- - テストプレイでの確認用に、PlayerGui.Sumiobi の Attribute に、届いた実発火の回数（HakkaKaisu。最後に書く）・最後の種類
 --   （SaigoHakkaKind）・出し方（SaigoHakkaKatachi。Midashi は新しい帯、Tsunagi は設置の帯からつないだ、Hashi は危機などで出さない、
 --   Keigen は軽減で出さない、Okenai は置けない、Soto は戦闘の出撃メンバーでない）・音を鳴らしたか（SaigoHakkaOto）・設置の使用済みを
---   待った秒（SaigoHakkaMachi）を書く
+--   待った秒（SaigoHakkaMachi）・苦戦の危機を数えずに出したか（SaigoHakkaKusen。数えていれば出さなかった）と、実発火の帯を出して
+--   いる間に苦戦が始まって打ち切らなかった回数（HakkaKusenKaisu）を書く
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -60,9 +65,14 @@ local function kyotenNameOf(kyotenId: string?): string?
 	return if type(name) == "string" and name ~= "" then name else nil
 end
 
-local function kiroku(hakka: HikeiHakka.Hakka, katachi: string, oto: boolean, machi: number)
+local function sumiobiOf(): Instance?
 	local screen = player:FindFirstChildOfClass("PlayerGui")
-	local sumiobi = screen and screen:FindFirstChild("Sumiobi")
+	return screen and screen:FindFirstChild("Sumiobi")
+end
+
+-- kusen は、苦戦の危機を数えずに出したか（数えていれば出さなかった）
+local function kiroku(hakka: HikeiHakka.Hakka, katachi: string, oto: boolean, machi: number, kusen: boolean?)
+	local sumiobi = sumiobiOf()
 	if not sumiobi then
 		return
 	end
@@ -71,6 +81,7 @@ local function kiroku(hakka: HikeiHakka.Hakka, katachi: string, oto: boolean, ma
 	sumiobi:SetAttribute("SaigoHakkaKatachi", katachi)
 	sumiobi:SetAttribute("SaigoHakkaOto", oto)
 	sumiobi:SetAttribute("SaigoHakkaMachi", math.round(machi * 100) / 100)
+	sumiobi:SetAttribute("SaigoHakkaKusen", kusen == true)
 	sumiobi:SetAttribute("HakkaKaisu", kaisu)
 end
 
@@ -90,23 +101,25 @@ local function dasu(hakka: HikeiHakka.Hakka, machi: number)
 		kiroku(hakka, "Keigen", oto, machi)
 		return
 	end
-	local katachi = DaiEnshutsuKanri.katachiOf("Hikei")
+	-- 味方部隊の苦戦は危機に数えない（孤立・上忍の退避と撤退・体力・残り時間の危機は数える）
+	local katachi = DaiEnshutsuKanri.katachiOf("Hikei", true)
 	if katachi ~= "Midashi" then
 		kiroku(hakka, katachi, oto, machi)
 		return
 	end
+	local kusen = DaiEnshutsuKanri.katachiOf("Hikei") ~= "Midashi"
 	local moji = HikeiHakka.mojiOf(hakka, kyotenNameOf(hakka.kyoten))
 	if not moji then
-		kiroku(hakka, "Okenai", oto, machi)
+		kiroku(hakka, "Okenai", oto, machi, kusen)
 		return
 	end
 	local jikan, tsunagi = SumiobiHyoji.hakka(hakka.kind, moji)
 	if not jikan then
-		kiroku(hakka, "Okenai", oto, machi)
+		kiroku(hakka, "Okenai", oto, machi, kusen)
 		return
 	end
-	DaiEnshutsuKanri.hajimeru("Hikei", jikan)
-	kiroku(hakka, if tsunagi then "Tsunagi" else "Midashi", oto, machi)
+	DaiEnshutsuKanri.hajimeru("Hikei", jikan, true)
+	kiroku(hakka, if tsunagi then "Tsunagi" else "Midashi", oto, machi, kusen)
 end
 
 local function onHakka(value: unknown)
@@ -124,6 +137,14 @@ local function onHakka(value: unknown)
 end
 
 function HikeiHakkaController.start()
+	local kusenKaisu = 0
+	DaiEnshutsuKanri.onKusenMushi(function()
+		local sumiobi = sumiobiOf()
+		if sumiobi then
+			kusenKaisu += 1
+			sumiobi:SetAttribute("HakkaKusenKaisu", kusenKaisu)
+		end
+	end)
 	player:GetAttributeChangedSignal(Hikei.USED_ATTRIBUTE):Connect(function()
 		local used = usedList()
 		for _, id in used do
