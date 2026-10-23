@@ -85,6 +85,12 @@
 --   判定は Tanki.fightsInData。両軍同じ）。見えている所では、上忍の個体の型と下忍の個体の斬りが互いに当たる（semeDamageOf）。
 --   データの上で戦う間の個体の見た目（相手へ近づいて型のモーションを振る）は JoninKotaiService が tankiAiteIchiOf で決める。
 --   挑発で誘い出されている間・倒れた上忍・首領・部隊を率いる上忍は単騎で戦わない。行き先は HoshinService が決める
+-- - 伏兵の追撃（#113 の PM判断 2026-10-24 00:40「敵将が単騎・兵0でも本人へ接近して攻撃する」）。奇襲のきっかけの敵将を追う伏兵部隊
+--   （FukuheiService が setTsuigeki で渡す）は、部隊を率いない将（首領は除く）の本人が交戦の距離（Kosen 節の StartDistance）の内に
+--   いれば、部隊を進める間隔ごとに将をデータの上で攻める。将が戦う相手にその伏兵部隊を選んでいれば単騎の戦い（Tanki.step）のまま、
+--   ほかの相手を選んでいれば加勢として将の体力だけを削る（Tanki.kaseiDamage。将の攻撃は選んだ相手へだけ向く）。単騎の様子を
+--   渡されていない将も削る。個体が実際に戦っている将（kotaiNerai）は、個体の戦い（伏兵部隊の下忍の個体も単騎の上忍の個体へ
+--   斬りかかる）に任せ、データの上では削らない（二重に戦わない）。最後の間隔に攻めた将は窓口の DumpFukuhei で見る
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -200,6 +206,12 @@ local joninAiteOf: { [string]: string } = {}
 local joninKogekishaOf: { [string]: { string } } = {}
 -- 単騎の上忍の士気に使う、軍全体の士気を引く関数（ShikiService が渡す。無ければ Shiki 節の開始時の値）
 local shikiProvider: ((gun: Gun.Gun) -> number)? = nil
+-- 伏兵部隊 ID から引く、追っている敵将のキャラクター ID（FukuheiService が setTsuigeki で渡す。#113 の PM判断 2026-10-24 00:40）
+local tsuigekiOf: { [string]: string } = {}
+-- 伏兵部隊 ID から引く、最後の間隔にデータの上で攻めた将と、加勢か（将が選んだ相手でなく、片方向に削った）と、加勢で削った体力
+-- （将が選んだ相手として互いに戦ったなら nil。その減りは単騎の戦いの中）
+export type TsuigekiKogeki = { jonin: string, kasei: boolean, damage: number? }
+local tsuigekiKogekiOf: { [string]: TsuigekiKogeki } = {}
 
 -- 軍と位置を受け、その軍の支配エリアの中かを返す関数（ShihaiAreaService が渡す）
 local shihaiAreaProvider: ((gun: Gun.Gun, position: Jonin.Point) -> boolean)? = nil
@@ -677,6 +689,21 @@ function JoninService.setShikiProvider(provider: (gun: Gun.Gun) -> number)
 	shikiProvider = provider
 end
 
+-- 伏兵部隊 butaiId が追う敵将 joninId を渡す（nil で外す。FukuheiService が渡す。#113 の PM判断 2026-10-24 00:40）。部隊を率いない将の
+-- 本人が交戦の距離の内にいれば、部隊を進める間隔ごとにデータの上で攻めさせる
+function JoninService.setTsuigeki(butaiId: string, joninId: string?)
+	tsuigekiOf[butaiId] = joninId
+	if not joninId then
+		tsuigekiKogekiOf[butaiId] = nil
+	end
+end
+
+-- 伏兵部隊 butaiId が最後の間隔にデータの上で攻めた将と、加勢かと、加勢で削った体力。攻めていなければ nil（窓口の DumpFukuhei）
+function JoninService.tsuigekiKogekiOf(butaiId: string): TsuigekiKogeki?
+	local kogeki = tsuigekiKogekiOf[butaiId]
+	return if kogeki then table.clone(kogeki) else nil
+end
+
 -- 倒れた上忍を、拠点 kyotenId の位置 position に、体力の上限に rate を掛けた体力で戻す（軍団の帳簿の再起。#181）。
 -- 部隊は率いず、部隊を失った上忍としてその拠点にとどまる（次の判断で合流先を選ぶ）。撃破と体力の知らせは出さない。
 -- 倒れていない上忍か、首領か、いなければ false
@@ -800,6 +827,8 @@ local function clear()
 	table.clear(kotaiNeraiOf)
 	table.clear(joninAiteOf)
 	table.clear(joninKogekishaOf)
+	table.clear(tsuigekiOf)
+	table.clear(tsuigekiKogekiOf)
 	folder:ClearAllChildren()
 end
 
@@ -1309,6 +1338,59 @@ local function fightTanki(dt: number)
 	end
 end
 
+-- きっかけの敵将を追う伏兵部隊（#113 の PM判断 2026-10-24 00:40）に、交戦の距離の内にいる部隊を率いない将（首領は除く）を dt 秒攻めさせる。
+-- 将が戦う相手にその伏兵部隊を選んでいれば、単騎の戦い（fightTanki）でもう互いに戦ったので記録だけ。ほかの相手を選んでいるか、
+-- 単騎の様子を渡されていない将は、加勢として将の体力だけを削る（Tanki.kaseiDamage）。個体が実際に戦っている将はデータの上で
+-- 削らない（個体の戦いに任せる。fightTanki と同じ）。戦闘のフェーズの外では攻めさせない。体力は setHealth で減らす（0 なら倒れる）
+local function fightTsuigeki(dt: number)
+	table.clear(tsuigekiKogekiOf)
+	if StageService.getPhase() ~= "Battle" or dt <= 0 then
+		return
+	end
+	local butaiIds: { string } = {}
+	for butaiId in tsuigekiOf do
+		table.insert(butaiIds, butaiId)
+	end
+	table.sort(butaiIds)
+	for _, butaiId in butaiIds do
+		local jonin = find(tsuigekiOf[butaiId])
+		local butai = ButaiService.get(butaiId)
+		if
+			not jonin
+			or not butai
+			or Jonin.isDefeated(jonin)
+			or jonin.shuryo
+			or jonin.butai ~= nil
+			or butai.gun == jonin.gun
+			or butai.heisu <= 0
+			or butai.fukuhei
+		then
+			continue
+		end
+		if kotaiOf[jonin.id] and kotaiNeraiOf[jonin.id] then
+			continue
+		end
+		if Butai.distance(butai.position, jonin.position) > Config.Kosen.StartDistance then
+			continue
+		end
+		local aite = tankiAiteOf[jonin.id]
+		if aite and aite.kind == "Butai" and aite.id == butaiId then
+			tsuigekiKogekiOf[butaiId] = { jonin = jonin.id, kasei = false, damage = nil }
+			continue
+		end
+		local damage = Tanki.kaseiDamage(tankiSide(jonin), {
+			heisu = butai.heisu,
+			shiki = butai.shiki,
+			strength = Config.Kosen.GunStrength[butai.gun],
+			shihaiArea = ButaiService.shihaiAreaOf(butai),
+		}, dt)
+		tsuigekiKogekiOf[butaiId] = { jonin = jonin.id, kasei = true, damage = damage }
+		if damage > 0 then
+			JoninService.setHealth(jonin.id, jonin.health - damage)
+		end
+	end
+end
+
 -- 窓口の DamageJonin で反応を付けるときの、吹き飛ばす強さ（技の Knockback と同じ。刀セットの C1 ほど）
 local DEBUG_KNOCKBACK = 50
 
@@ -1602,6 +1684,10 @@ function JoninService.start()
 			local tankiOk, tankiErr = pcall(fightTanki, now - last)
 			if not tankiOk then
 				warn(`JoninService: 単騎の上忍を戦わせられなかった: {tankiErr}`)
+			end
+			local tsuigekiOk, tsuigekiErr = pcall(fightTsuigeki, now - last)
+			if not tsuigekiOk then
+				warn(`JoninService: 将を追う伏兵部隊に攻めさせられなかった: {tsuigekiErr}`)
 			end
 			local poisonOk, poisonErr = pcall(updatePoison, now)
 			if not poisonOk then

@@ -129,6 +129,18 @@ function Tanki.step(jonin: JoninSide, butai: Kosen.Side, dt: number, params: Par
 	}
 end
 
+-- 単騎の上忍 jonin を、上忍が戦う相手に選んでいない部隊 butai が dt 秒攻める（加勢する）ときに、上忍が失う体力（#113 の
+-- PM判断 2026-10-24 00:40。きっかけの敵将を追う伏兵部隊が、将がほかの部隊と戦っていても加わる）。部隊の与えるダメージは
+-- hidanRate のまま。上忍の攻撃は選んだ相手へだけ向くので、部隊の兵数は減らない（#89 の上忍同士の戦いで、2人が1人を攻め、
+-- 攻められた側の攻撃は選んだ1人へだけ向くのと同じ）。今の体力より多くは減らさない
+function Tanki.kaseiDamage(jonin: JoninSide, butai: Kosen.Side, dt: number): number
+	local health = math.max(jonin.health, 0)
+	if butai.heisu <= 0 or dt <= 0 then
+		return 0
+	end
+	return math.min(Tanki.hidanRate(jonin, butai) * dt, health)
+end
+
 -- 位置 position の単騎の上忍が戦う相手。候補 candidates（呼ぶ側が相手の軍だけに絞る）のうち、距離 distance 以内で一番近いもの。
 -- 同じ距離なら部隊を先に、次に ID の順。いなければ nil
 function Tanki.aiteOf(position: { x: number, z: number }, candidates: { Aite }, distance: number): Aite?

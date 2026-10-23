@@ -151,6 +151,27 @@ test("兵の尽きた部隊と、体力の尽きた上忍は、それ以上戦�
 end)
 
 test(
+	"上忍が選んでいない部隊の加勢は、相手に選ばれた部隊と同じ速さで体力を削り、部隊の兵は減らさない（#113 の PM判断 2026-10-24 00:40）",
+	function()
+		local side = jonin()
+		local fukuhei = butai(20)
+		-- 上忍が選んだ相手として戦うときの、部隊が上忍に与えるダメージと同じ速さ
+		local damage = Tanki.kaseiDamage(side, fukuhei, 0.5)
+		expect(damage).toBeNear(Tanki.hidanRate(side, fukuhei) * 0.5)
+		expect(damage > 0).toBe(true)
+		local step = Tanki.step(side, fukuhei, 0.5, PARAMS)
+		expect(damage).toBeNear(step.damage)
+		-- 兵の多い部隊ほど速く削る
+		expect(Tanki.kaseiDamage(side, butai(40), 0.5) > damage).toBe(true)
+		-- 体力より多くは減らさず、兵の無い部隊と経過時間 0 では削らない
+		expect(Tanki.kaseiDamage(jonin(1), butai(40), 60)).toBe(1)
+		expect(Tanki.kaseiDamage(side, butai(0), 0.5)).toBe(0)
+		expect(Tanki.kaseiDamage(side, fukuhei, 0)).toBe(0)
+		expect(Tanki.kaseiDamage(jonin(0), fukuhei, 0.5)).toBe(0)
+	end
+)
+
+test(
 	"戦う相手は交戦の距離の中で一番近いもの（同じ距離なら部隊を先に、次に ID の順）。遠い相手とは戦わない",
 	function()
 		local candidates: { Tanki.Aite } = {

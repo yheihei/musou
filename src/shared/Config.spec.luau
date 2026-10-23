@@ -1476,6 +1476,8 @@ local SNAPSHOT = {
 		KishuRadius = 40,
 		JoninKishuRadius = 40,
 		KishuShiki = 15,
+		TsuigekiRadius = 80,
+		TsuigekiTimeout = 15,
 	},
 	Kishinka = {
 		Attack = 1.5,

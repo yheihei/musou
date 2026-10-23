@@ -176,8 +176,11 @@ local kyotenNames: { [string]: string } = {}
 local kijunOf: { [string]: ButaiJotai.Kijun } = {}
 -- 部隊 ID から引く、最後の交戦が終わった時刻（workspace:GetServerTimeNow()）
 local owariAt: { [string]: number } = {}
--- 部隊 ID から引く、迎え撃ちに向かっている相手の部隊 ID（方針の判断が setMokutekichi で渡す）
+-- 部隊 ID から引く、迎え撃ちに向かっている相手の部隊 ID（方針の判断が setMokutekichi で渡す。伏兵部隊がきっかけの敵将を追う間は
+-- 将のキャラクター ID。#113）
 local geigekiOf: { [string]: string } = {}
+-- 迎え撃ちに向かっている相手が部隊でないとき（将のキャラクター ID）に名前を引く関数（FukuheiService が渡す。#113）
+local aiteNameProvider: ((id: string) -> string?)? = nil
 -- 部隊 ID から引く、方針の判断の待つか動く理由と、判断が目指す拠点 ID（HoshinService が setRiyu で渡す。#102）
 local riyuOf: { [string]: string } = {}
 local mokuhyoOf: { [string]: string } = {}
@@ -328,9 +331,17 @@ local function ikisakiOf(butai: Butai.Butai): (string?, boolean)
 	end
 	local target = geigekiOf[butai.id]
 	if target then
-		return displayNames[target] or target, true
+		local provider = aiteNameProvider
+		local name = displayNames[target] or (if provider then provider(target) else nil)
+		return name or target, true
 	end
 	return nil, false
+end
+
+-- 迎え撃ちに向かっている相手が部隊でないとき（伏兵部隊が追う将のキャラクター ID。#113）に、ミニマップの行き先に出す名前を引く
+-- 関数を登録する（FukuheiService が渡す）
+function ButaiService.setAiteNameProvider(provider: ((id: string) -> string?)?)
+	aiteNameProvider = provider
 end
 
 -- 部隊の待つか動く理由（Hoshin.luau の Riyu のコード）。潜伏・方針の判断の理由・守備の順に見る。無ければ nil

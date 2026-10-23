@@ -11,14 +11,24 @@ local PARAMS: Fukuhei.Params = {
 	KishuRadius = 40,
 	JoninKishuRadius = 40,
 	KishuShiki = 15,
+	TsuigekiRadius = 80,
+	TsuigekiTimeout = 15,
 }
 
 local function unit(id: string, gun: any, x: number, z: number, heisu: number?, fukuhei: boolean?): Fukuhei.Unit
 	return { id = id, gun = gun, position = { x = x, z = z }, heisu = heisu or 30, fukuhei = fukuhei }
 end
 
-local function jonin(id: string, gun: any, x: number, z: number, butai: string?, defeated: boolean?): Fukuhei.Jonin
-	return { id = id, gun = gun, position = { x = x, z = z }, butai = butai, defeated = defeated }
+local function jonin(
+	id: string,
+	gun: any,
+	x: number,
+	z: number,
+	butai: string?,
+	defeated: boolean?,
+	shuryo: boolean?
+): Fukuhei.Jonin
+	return { id = id, gun = gun, position = { x = x, z = z }, butai = butai, defeated = defeated, shuryo = shuryo }
 end
 
 local MIKATA_FUKUHEI = unit("Fukuhei1", "Mikatagun", 0, 0, 20, true)
@@ -86,12 +96,55 @@ test(
 )
 
 test(
-	"部隊を率いた上忍の部隊の中心も半径の中なら、部隊の接近として奇襲する",
+	"部隊を率いた上忍の部隊の中心も半径の中なら、上忍の本人の接近として奇襲し、相手はその上忍の部隊（#113 の PM判断 2026-10-24 00:40）",
 	function()
 		local units = { unit("Teki1", "Tekigun", 30, 0) }
 		local kishu = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, { jonin("Jonin1", "Tekigun", 10, 0, "Teki1") }) :: Fukuhei.Kishu
-		expect(kishu.kikkake).toBe("Butai")
+		expect(kishu.kikkake).toBe("Jonin")
+		expect(kishu.jonin).toBe("Jonin1")
 		expect(kishu.target).toBe("Teki1")
+	end
+)
+
+test(
+	"近くに無関係な守備の部隊の中心が来ていても、40 の内の上忍の本人を先にきっかけにする（#113 の PM判断 2026-10-24 00:40）",
+	function()
+		local units = { unit("Shubi", "Tekigun", 5, 0), unit("Teki1", "Tekigun", 0, 120) }
+		local jonins = { jonin("Jonin1", "Tekigun", 0, 38, "Teki1") }
+		local kishu = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, jonins) :: Fukuhei.Kishu
+		expect(kishu.kikkake).toBe("Jonin")
+		expect(kishu.jonin).toBe("Jonin1")
+		expect(kishu.target).toBe("Teki1")
+		-- 部隊を失った上忍でも、守備の部隊より先（交戦する部隊は無い）
+		local tanki = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, { jonin("Jonin2", "Tekigun", 0, 38, nil) }) :: Fukuhei.Kishu
+		expect(tanki.kikkake).toBe("Jonin")
+		expect(tanki.jonin).toBe("Jonin2")
+		expect(tanki.target).toBe(nil)
+		-- 上忍が 40 の外なら、今までどおり守備の部隊
+		local far = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, { jonin("Jonin1", "Tekigun", 0, 41, "Teki1") }) :: Fukuhei.Kishu
+		expect(far.kikkake).toBe("Butai")
+		expect(far.target).toBe("Shubi")
+	end
+)
+
+test(
+	"首領の本人より、近くに来た相手の部隊（本陣の守備）を先にきっかけにする",
+	function()
+		local units = { unit("Teki3", "Tekigun", 0, 30) }
+		local jonins = { jonin("Shuryo1", "Tekigun", 0, 10, nil, false, true) }
+		local kishu = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, jonins) :: Fukuhei.Kishu
+		expect(kishu.kikkake).toBe("Butai")
+		expect(kishu.target).toBe("Teki3")
+		-- 部隊が来ていなければ首領の本人
+		local shuryo = Fukuhei.kishuOf(MIKATA_FUKUHEI, {}, {}, PARAMS, jonins) :: Fukuhei.Kishu
+		expect(shuryo.kikkake).toBe("Jonin")
+		expect(shuryo.jonin).toBe("Shuryo1")
+		-- 上忍と首領が両方来ていれば、首領が近くても上忍
+		local both = Fukuhei.kishuOf(MIKATA_FUKUHEI, {}, {}, PARAMS, {
+			jonin("Shuryo1", "Tekigun", 0, 10, nil, false, true),
+			jonin("Jonin1", "Tekigun", 0, 39, nil),
+		}) :: Fukuhei.Kishu
+		expect(both.jonin).toBe("Jonin1")
 	end
 )
 
@@ -105,7 +158,13 @@ test("部隊を失った上忍と首領の本人でも奇襲する（交戦す�
 	expect(zero.target).toBe(nil)
 	local gone = Fukuhei.kishuOf(MIKATA_FUKUHEI, {}, {}, PARAMS, { jonin("Jonin3", "Tekigun", 20, 0, "Kieta") }) :: Fukuhei.Kishu
 	expect(gone.target).toBe(nil)
-	local shuryo = Fukuhei.kishuOf(MIKATA_FUKUHEI, {}, {}, PARAMS, { jonin("Shuryo1", "Tekigun", 0, -38, nil) }) :: Fukuhei.Kishu
+	local shuryo = Fukuhei.kishuOf(
+		MIKATA_FUKUHEI,
+		{},
+		{},
+		PARAMS,
+		{ jonin("Shuryo1", "Tekigun", 0, -38, nil, false, true) }
+	) :: Fukuhei.Kishu
 	expect(shuryo.kikkake).toBe("Jonin")
 	expect(shuryo.jonin).toBe("Shuryo1")
 end)
@@ -115,7 +174,8 @@ test("上忍の本人は JoninKishuRadius ちょうどまでで奇襲し、外�
 	expect(inside ~= nil).toBe(true)
 	expect(Fukuhei.kishuOf(MIKATA_FUKUHEI, {}, {}, PARAMS, { jonin("Jonin1", "Tekigun", 40.01, 0, nil) })).toBe(nil)
 	-- 範囲だけを変えられる（部隊の中心の KishuRadius とは別）
-	local wide: Fukuhei.Params = { Heisu = 20, KishuRadius = 40, JoninKishuRadius = 60, KishuShiki = 15 }
+	local wide: Fukuhei.Params = table.clone(PARAMS)
+	wide.JoninKishuRadius = 60
 	local far = Fukuhei.kishuOf(MIKATA_FUKUHEI, {}, {}, wide, { jonin("Jonin1", "Tekigun", 55, 0, nil) })
 	expect(far ~= nil).toBe(true)
 	expect(Fukuhei.kishuOf(MIKATA_FUKUHEI, { unit("Teki1", "Tekigun", 55, 0) }, {}, wide)).toBe(nil)
@@ -144,6 +204,168 @@ test("敵軍の伏兵部隊は、味方軍の上忍の本人では奇襲しな�
 	local teki = unit("Fukuhei2", "Tekigun", 0, 0, 20, true)
 	expect(Fukuhei.kishuOf(teki, {}, {}, PARAMS, { jonin("Mikata1", "Mikatagun", 5, 0, nil) })).toBe(nil)
 end)
+
+-- 追撃（#113 の PM判断 2026-10-24 00:40「伏兵は発動のきっかけとなった敵将を初期優先標的にし…」）
+
+test(
+	"追う将は、きっかけの上忍の本人か、きっかけの部隊を率いる上忍。首領・倒れた上忍・上忍のいない部隊・敵軍の伏兵部隊は追わない",
+	function()
+		local jonins = {
+			jonin("Jonin1", "Tekigun", 0, 30, "Teki1"),
+			jonin("Jonin2", "Tekigun", 0, 60, nil),
+			jonin("Taoreta", "Tekigun", 0, 20, "Teki9", true),
+			jonin("Shuryo1", "Tekigun", 0, 10, nil, false, true),
+			jonin("Mikata3", "Mikatagun", 0, 5, "Mikata1"),
+		}
+		local function kishu(kikkake: Fukuhei.Kikkake, target: string?, joninId: string?): Fukuhei.Kishu
+			return { kikkake = kikkake, target = target, jonin = joninId, distance = 10 }
+		end
+		expect(Fukuhei.tsuigekiSakiOf(MIKATA_FUKUHEI, kishu("Jonin", "Teki1", "Jonin1"), jonins)).toBe("Jonin1")
+		expect(Fukuhei.tsuigekiSakiOf(MIKATA_FUKUHEI, kishu("Jonin", nil, "Jonin2"), jonins)).toBe("Jonin2")
+		-- 部隊の接近でも、その部隊を率いる上忍を追う
+		expect(Fukuhei.tsuigekiSakiOf(MIKATA_FUKUHEI, kishu("Butai", "Teki1", nil), jonins)).toBe("Jonin1")
+		-- 上忍のいない守備の部隊・倒れた上忍の部隊・首領・プレイヤー
+		expect(Fukuhei.tsuigekiSakiOf(MIKATA_FUKUHEI, kishu("Butai", "Shubi", nil), jonins)).toBe(nil)
+		expect(Fukuhei.tsuigekiSakiOf(MIKATA_FUKUHEI, kishu("Butai", "Teki9", nil), jonins)).toBe(nil)
+		expect(Fukuhei.tsuigekiSakiOf(MIKATA_FUKUHEI, kishu("Jonin", nil, "Shuryo1"), jonins)).toBe(nil)
+		expect(Fukuhei.tsuigekiSakiOf(MIKATA_FUKUHEI, kishu("Player", nil, nil), jonins)).toBe(nil)
+		-- 敵軍の伏兵部隊には広げない
+		local teki = unit("Fukuhei2", "Tekigun", 0, 0, 20, true)
+		expect(Fukuhei.tsuigekiSakiOf(teki, kishu("Butai", "Mikata1", nil), jonins)).toBe(nil)
+	end
+)
+
+-- 伏兵部隊（原点）から見た追撃の判断の入力
+local function tsuigekiInput(
+	honnin: Fukuhei.Jonin?,
+	joninButai: string?,
+	aiteList: { string }?,
+	hanareByo: number?,
+	iwaTomari: boolean?
+): Fukuhei.TsuigekiInput
+	return {
+		position = { x = 0, z = 0 },
+		aiteList = aiteList or {},
+		iwaTomari = iwaTomari == true,
+		jonin = honnin,
+		joninButai = joninButai,
+		hanareByo = hanareByo or 0,
+	}
+end
+
+test(
+	"将が兵数のある部隊を率いていれば、その部隊と交戦する（ほかの部隊と交戦中でも加わる。交戦していれば接している）",
+	function()
+		local result =
+			Fukuhei.tsuigekiOf(tsuigekiInput(jonin("Jonin1", "Tekigun", 0, 50, "Teki1"), "Teki1"), PARAMS, 30)
+		expect(result.owari).toBe(nil)
+		expect(result.kind).toBe("Butai")
+		expect(result.butai).toBe("Teki1")
+		expect(result.sesshoku).toBe(false)
+		expect(result.kyori).toBe(50)
+		local joined = Fukuhei.tsuigekiOf(
+			tsuigekiInput(jonin("Jonin1", "Tekigun", 0, 50, "Teki1"), "Teki1", { "Shubi", "Teki1" }),
+			PARAMS,
+			30
+		)
+		expect(joined.kind).toBe("Butai")
+		expect(joined.sesshoku).toBe(true)
+	end
+)
+
+test(
+	"将が単騎（兵 0・部隊なし）なら本人の位置へ向かい、交戦を始める距離の内で接する",
+	function()
+		local result = Fukuhei.tsuigekiOf(tsuigekiInput(jonin("Jonin1", "Tekigun", 30, 40, nil)), PARAMS, 30)
+		expect(result.kind).toBe("Honnin")
+		expect(result.position).toEqual({ x = 30, z = 40 })
+		expect(result.kyori).toBe(50)
+		expect(result.sesshoku).toBe(false)
+		expect(Fukuhei.tsuigekiOf(tsuigekiInput(jonin("Jonin1", "Tekigun", 0, 30, nil)), PARAMS, 30).sesshoku).toBe(
+			true
+		)
+		expect(Fukuhei.tsuigekiOf(tsuigekiInput(jonin("Jonin1", "Tekigun", 0, 30.01, nil)), PARAMS, 30).sesshoku).toBe(
+			false
+		)
+	end
+)
+
+test(
+	"随伴の兵が全滅しても同じ将を本人で追い、増援が合流して部隊 ID が変わればその部隊と交戦する",
+	function()
+		-- 部隊ありで交戦 → 部隊が消えて単騎 → 増援の新しい部隊を率いる
+		local honnin = jonin("Jonin1", "Tekigun", 0, 20, "Teki1")
+		expect(Fukuhei.tsuigekiOf(tsuigekiInput(honnin, "Teki1", { "Teki1" }), PARAMS, 30).kind).toBe("Butai")
+		local tanki = jonin("Jonin1", "Tekigun", 0, 20, nil)
+		local alone = Fukuhei.tsuigekiOf(tsuigekiInput(tanki), PARAMS, 30)
+		expect(alone.kind).toBe("Honnin")
+		expect(alone.sesshoku).toBe(true)
+		local zoen = jonin("Jonin1", "Tekigun", 0, 20, "Zoen3")
+		local again = Fukuhei.tsuigekiOf(tsuigekiInput(zoen, "Zoen3", {}), PARAMS, 30)
+		expect(again.kind).toBe("Butai")
+		expect(again.butai).toBe("Zoen3")
+	end
+)
+
+test("将が倒れたか戦場にいなければ、追うのをやめる（Gekiha）", function()
+	expect(Fukuhei.tsuigekiOf(tsuigekiInput(nil), PARAMS, 30).owari).toBe("Gekiha")
+	local taoreta = jonin("Jonin1", "Tekigun", 0, 10, nil, true)
+	local result = Fukuhei.tsuigekiOf(tsuigekiInput(taoreta), PARAMS, 30)
+	expect(result.owari).toBe("Gekiha")
+	expect(result.kind).toBe(nil)
+end)
+
+test(
+	"将の本人が TsuigekiRadius より離れたら追うのをやめる（Hanare。ちょうどなら追う）",
+	function()
+		expect(Fukuhei.tsuigekiOf(tsuigekiInput(jonin("Jonin1", "Tekigun", 0, 80, nil)), PARAMS, 30).kind).toBe(
+			"Honnin"
+		)
+		local far = Fukuhei.tsuigekiOf(tsuigekiInput(jonin("Jonin1", "Tekigun", 0, 80.01, nil)), PARAMS, 30)
+		expect(far.owari).toBe("Hanare")
+		expect(far.kyori).toBe(80.01)
+		-- 将の部隊と交戦していても、本人が離れたらやめる（部隊との交戦はそのまま残る）
+		local butai = Fukuhei.tsuigekiOf(
+			tsuigekiInput(jonin("Jonin1", "Tekigun", 0, 90, "Teki1"), "Teki1", { "Teki1" }),
+			PARAMS,
+			30
+		)
+		expect(butai.owari).toBe("Hanare")
+	end
+)
+
+test(
+	"本人へ向かう一歩が落石の岩の手前で止められたら、追うのをやめる（Iwa。岩を越えない）",
+	function()
+		local result =
+			Fukuhei.tsuigekiOf(tsuigekiInput(jonin("Jonin1", "Tekigun", 0, 50, nil), nil, {}, 1, true), PARAMS, 30)
+		expect(result.owari).toBe("Iwa")
+		-- 将の部隊と交戦している間は動かないので見ない
+		local butai = Fukuhei.tsuigekiOf(
+			tsuigekiInput(jonin("Jonin1", "Tekigun", 0, 50, "Teki1"), "Teki1", { "Teki1" }, 1, true),
+			PARAMS,
+			30
+		)
+		expect(butai.kind).toBe("Butai")
+	end
+)
+
+test(
+	"接しない間が TsuigekiTimeout 秒続いたらやめる（Jikan）。接しているか、ほかの部隊と交戦している間はやめない",
+	function()
+		local far = jonin("Jonin1", "Tekigun", 0, 60, nil)
+		expect(Fukuhei.tsuigekiOf(tsuigekiInput(far, nil, {}, 14.9), PARAMS, 30).kind).toBe("Honnin")
+		expect(Fukuhei.tsuigekiOf(tsuigekiInput(far, nil, {}, 15), PARAMS, 30).owari).toBe("Jikan")
+		-- ほかの部隊（守備など）と交戦している
+		expect(Fukuhei.tsuigekiOf(tsuigekiInput(far, nil, { "Shubi" }, 30), PARAMS, 30).kind).toBe("Honnin")
+		-- 接している
+		local near = jonin("Jonin1", "Tekigun", 0, 20, nil)
+		expect(Fukuhei.tsuigekiOf(tsuigekiInput(near, nil, {}, 30), PARAMS, 30).kind).toBe("Honnin")
+		-- 将の部隊とまだ交戦を始められていない
+		local led = jonin("Jonin1", "Tekigun", 0, 20, "Teki1")
+		expect(Fukuhei.tsuigekiOf(tsuigekiInput(led, "Teki1", {}, 15), PARAMS, 30).owari).toBe("Jikan")
+	end
+)
 
 -- 攻略の方針に入る担当の拠点
 

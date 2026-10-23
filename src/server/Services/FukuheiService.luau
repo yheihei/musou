@@ -20,6 +20,16 @@
 --   して攻略の方針に1回だけ入れ（HoshinService.addHoshin。#113 の PM判断 2026-10-21 19:41）、交戦が終われば次の判断で
 --   道に沿って次の相手の拠点へ向かう（孤立・撤退も配置の部隊と同じ判断）。敵軍の伏兵部隊は今までどおり方針を持たず、
 --   その場にとどまる。奇襲したことは kishu で知らせ、きっかけ・距離・交戦・方針を記録に残す（窓口の DumpFukuhei）
+-- - 追撃（#113 の PM判断 2026-10-24 00:40「伏兵は発動のきっかけとなった敵将を初期優先標的にし、その将が近くに生存しているのに他拠点へ
+--   攻略移動しない。敵将が単騎・兵0でも本人へ接近して攻撃する」）。奇襲した味方軍の伏兵部隊は、きっかけの敵将（Fukuhei.tsuigekiSakiOf。
+--   首領は除く）をキャラクター ID で持って追う。追う間は方針の判断を止め（HoshinService.setTsuigeki）、部隊を進める間隔ごとに
+--   Fukuhei.tsuigekiOf で追い方を決める。将が兵数のある部隊を率いていればその部隊と交戦し（ButaiService.startKosen。ほかの部隊と
+--   交戦中の部隊でも加わる。随伴の兵が全滅して増援の部隊を率い直したら、その部隊と交戦し直す）、率いていなければ将の本人の位置へ
+--   まっすぐ向かう（道の障壁を置いている間は ButaiService が範囲の中を回り込む。理由は迎え撃ちの Geigeki、ミニマップの行き先は将の
+--   名前）。本人が交戦の距離の内に来たら JoninService がデータの上で将を攻めさせ（JoninService.setTsuigeki）、見えている所では
+--   伏兵部隊の下忍の個体が単騎の将の個体へ斬りかかる（今までの EnemyService のまま）。将が倒れるか戦場にいない・離れた・岩の
+--   手前で止められた・接しない間が続いたら、追うのをやめて攻略の方針の判断に戻す。追った記録と最後の攻める相手・向かう先は
+--   窓口の DumpFukuhei で見る
 -- - 奇襲は伏兵の実発火として HikeiService.hakka に渡し、伏兵を使ったプレイヤーの本人に秘計の墨帯のカットインを出させる
 --   （#182 の PM判断 2026-10-22 18:47。本人がその場を離れていても届く。上忍と首領の伏兵は送らない）。潜んだまま期限が切れたときと
 --   ステージの終わりでは渡さない
@@ -107,10 +117,41 @@ type Kiroku = {
 	-- 入れた方針と担当の拠点（味方軍の伏兵部隊だけ）
 	hoshin: string?,
 	tanto: string?,
+	-- 追い始めた将（味方軍の伏兵部隊だけ。#113 の PM判断 2026-10-24 00:40）
+	tsuigeki: string?,
 }
 
 -- 奇襲の記録を残す数（出撃ごとに空にする）
 local KIROKU_MAX = 20
+
+-- 将を追っている伏兵部隊（#113 の PM判断 2026-10-24 00:40）。時刻は HikeiService.now
+type Tsuigeki = {
+	-- 追う将のキャラクター ID
+	jonin: string,
+	-- 追い始めた時刻と、最後に接した（将の部隊と交戦したか、本人が交戦の距離の内にいたか、ほかの部隊と交戦していた）時刻
+	kaishiAt: number,
+	sesshokuAt: number,
+	-- 最後の間隔の追い方・攻める相手（Butai は将の部隊 ID、Honnin は将のキャラクター ID）・向かう位置・将の本人までの距離
+	kind: Fukuhei.TsuigekiKind?,
+	aite: string?,
+	ikisaki: Fukuhei.Point?,
+	kyori: number?,
+}
+
+-- 追うのをやめた理由。Fukuhei.TsuigekiOwari と、伏兵部隊が全滅したか外された（Zenmetsu）
+type OwariRiyu = Fukuhei.TsuigekiOwari | "Zenmetsu"
+
+-- 追うのをやめた記録（窓口の DumpFukuhei の owari）。byo は追った秒、kyori は最後の将の本人までの距離
+type OwariKiroku = {
+	butai: string,
+	jonin: string,
+	riyu: OwariRiyu,
+	byo: number,
+	kyori: number?,
+}
+
+-- 本人の位置へ向かう伏兵部隊の目的地を、将がこの距離（スタッド）より動いたら置き直す
+local SAKI_ZURE = 3
 
 -- 伏兵部隊の ID から引く、潜んでいる伏兵部隊
 local hidden: { [string]: Entry } = {}
@@ -120,6 +161,9 @@ local heisuProvider: HeisuProvider? = nil
 local nextNumber = 1
 -- 奇襲の記録（古い順）
 local kirokuList: { Kiroku } = {}
+-- 伏兵部隊の ID から引く、将を追っている様子と、追うのをやめた記録（古い順。KIROKU_MAX まで）
+local tsuigekiOf: { [string]: Tsuigeki } = {}
+local owariList: { OwariKiroku } = {}
 
 local function removeVisual(butaiId: string)
 	local folder = HikeiService.folderOf(HIKEI_ID)
@@ -253,25 +297,37 @@ local function round(value: number): number
 	return math.round(value * 10) / 10
 end
 
--- 上忍と首領の本人（倒れた上忍と首領も入れる。判定が外す）。位置は、個体が出ていれば個体の位置（モデルの HumanoidRootPart）、
--- 出ていなければデータの位置。kotaiIds に、個体の位置を読んだ上忍と首領のキャラクター ID を入れる
+local function unitOf(butai: Butai.Butai): Fukuhei.Unit
+	return { id = butai.id, gun = butai.gun, position = butai.position, heisu = butai.heisu, fukuhei = butai.fukuhei }
+end
+
+-- 上忍か首領の本人。位置は、個体が出ていれば個体の位置（モデルの HumanoidRootPart）、出ていなければデータの位置。
+-- 個体の位置を読んだら kotaiIds（渡していれば）にキャラクター ID を入れる
+local function honninOf(jonin: Jonin.Jonin, kotaiIds: { [string]: boolean }?): Fukuhei.Jonin
+	local position = { x = jonin.position.x, z = jonin.position.z }
+	local model = JoninKotaiService.modelOf(jonin.id)
+	local root = if model then model:FindFirstChild("HumanoidRootPart") else nil
+	if root and root:IsA("BasePart") then
+		position = { x = root.Position.X, z = root.Position.Z }
+		if kotaiIds then
+			kotaiIds[jonin.id] = true
+		end
+	end
+	return {
+		id = jonin.id,
+		gun = jonin.gun,
+		position = position,
+		butai = jonin.butai,
+		defeated = Jonin.isDefeated(jonin),
+		shuryo = jonin.shuryo,
+	}
+end
+
+-- 上忍と首領の本人（倒れた上忍と首領も入れる。判定が外す）。kotaiIds に、個体の位置を読んだ上忍と首領のキャラクター ID を入れる
 local function joninsOf(kotaiIds: { [string]: boolean }): { Fukuhei.Jonin }
 	local result: { Fukuhei.Jonin } = {}
 	for _, jonin in JoninService.list() do
-		local position = { x = jonin.position.x, z = jonin.position.z }
-		local model = JoninKotaiService.modelOf(jonin.id)
-		local root = if model then model:FindFirstChild("HumanoidRootPart") else nil
-		if root and root:IsA("BasePart") then
-			position = { x = root.Position.X, z = root.Position.Z }
-			kotaiIds[jonin.id] = true
-		end
-		table.insert(result, {
-			id = jonin.id,
-			gun = jonin.gun,
-			position = position,
-			butai = jonin.butai,
-			defeated = Jonin.isDefeated(jonin),
-		})
+		table.insert(result, honninOf(jonin, kotaiIds))
 	end
 	return result
 end
@@ -301,7 +357,106 @@ local function addKiroku(kiroku: Kiroku)
 	end
 end
 
--- 奇襲する。姿を現し、相手の部隊がいれば士気を下げてから交戦を始め、効果を終える。味方軍の伏兵部隊は攻略の方針に入れる。
+-- 伏兵部隊 butaiId が将を追うのをやめる。方針の判断に戻し（HoshinService.setTsuigeki。その場で止まり、次の判断から攻略）、
+-- データの上で将を攻めるのもやめさせ、記録に残す。追っていなければ何もしない
+local function endTsuigeki(butaiId: string, riyu: OwariRiyu, now: number)
+	local tsuigeki = tsuigekiOf[butaiId]
+	if not tsuigeki then
+		return
+	end
+	tsuigekiOf[butaiId] = nil
+	JoninService.setTsuigeki(butaiId, nil)
+	HoshinService.setTsuigeki(butaiId, false)
+	table.insert(owariList, {
+		butai = butaiId,
+		jonin = tsuigeki.jonin,
+		riyu = riyu,
+		byo = round(now - tsuigeki.kaishiAt),
+		kyori = if tsuigeki.kyori then round(tsuigeki.kyori) else nil,
+	})
+	while #owariList > KIROKU_MAX do
+		table.remove(owariList, 1)
+	end
+end
+
+-- 将を追う伏兵部隊の、この間隔の追い方を決めて動かす（Fukuhei.tsuigekiOf。決まりは冒頭）
+local function stepTsuigeki(butaiId: string, tsuigeki: Tsuigeki, now: number)
+	local butai = ButaiService.get(butaiId)
+	if not butai then
+		endTsuigeki(butaiId, "Zenmetsu", now)
+		return
+	end
+	local jonin = JoninService.get(tsuigeki.jonin)
+	local honnin = if jonin then honninOf(jonin, nil) else nil
+	-- 将が率いる兵数のある部隊（随伴の兵が全滅したら無く、増援を率い直したらその部隊）
+	local led = if jonin and jonin.butai then ButaiService.get(jonin.butai) else nil
+	local joninButai = if led and led.heisu > 0 and led.gun ~= butai.gun and not led.fukuhei then led.id else nil
+	local aiteList = ButaiService.aiteListOf(butaiId)
+	local result = Fukuhei.tsuigekiOf({
+		position = butai.position,
+		aiteList = aiteList,
+		iwaTomari = ButaiService.isIwaTomari(butaiId),
+		jonin = honnin,
+		joninButai = joninButai,
+		hanareByo = now - tsuigeki.sesshokuAt,
+	})
+	tsuigeki.kyori = result.kyori
+	local owari = result.owari
+	if owari then
+		endTsuigeki(butaiId, owari, now)
+		return
+	end
+	if result.sesshoku or #aiteList > 0 then
+		tsuigeki.sesshokuAt = now
+	end
+	tsuigeki.kind = result.kind
+	if result.kind == "Butai" then
+		-- 将の部隊と交戦する（ほかの部隊と交戦中の部隊でも加わる）。交戦している間は動かない
+		local aite = result.butai :: string
+		tsuigeki.aite = aite
+		tsuigeki.ikisaki = nil
+		if not result.sesshoku then
+			ButaiService.startKosen(butaiId, aite)
+		end
+		if butai.mokutekichi then
+			ButaiService.setMokutekichi(butaiId, nil)
+		end
+	else
+		-- 将の本人の位置へ向かう。ほかの部隊と交戦している間は動かず、交戦が終わったら向かう
+		local position = result.position :: Fukuhei.Point
+		tsuigeki.aite = tsuigeki.jonin
+		tsuigeki.ikisaki = position
+		local current = butai.mokutekichi
+		if
+			Butai.distance(butai.position, position) > SAKI_ZURE
+			and (not current or Butai.distance(current, position) > SAKI_ZURE)
+		then
+			ButaiService.setMokutekichi(butaiId, position, nil, nil, tsuigeki.jonin)
+		end
+	end
+	ButaiService.setRiyu(butaiId, "Geigeki", nil)
+end
+
+-- 奇襲した伏兵部隊 butaiId に将 joninId を追わせ始める（方針の判断を止め、データの上で将を攻めさせ、すぐ1回動かす）
+local function startTsuigeki(butaiId: string, joninId: string)
+	local now = HikeiService.now()
+	local tsuigeki: Tsuigeki = {
+		jonin = joninId,
+		kaishiAt = now,
+		sesshokuAt = now,
+		kind = nil,
+		aite = nil,
+		ikisaki = nil,
+		kyori = nil,
+	}
+	tsuigekiOf[butaiId] = tsuigeki
+	HoshinService.setTsuigeki(butaiId, true)
+	JoninService.setTsuigeki(butaiId, joninId)
+	stepTsuigeki(butaiId, tsuigeki, now)
+end
+
+-- 奇襲する。姿を現し、相手の部隊がいれば士気を下げてから交戦を始め、効果を終える。味方軍の伏兵部隊は攻略の方針に入れ、
+-- きっかけの敵将がいれば先にその将を追わせる（#113 の PM判断 2026-10-24 00:40）。
 -- 相手の部隊がほかの部隊と交戦中でも、待たずにその交戦に加わる（記録の aiteKosen に、相手が交戦していた部隊を残す）。
 -- jonins は判定に渡した上忍と首領の本人、kotaiIds は本人の位置を個体から読んだ上忍と首領（記録に使う）
 local function kishu(
@@ -324,6 +479,11 @@ local function kishu(
 	end
 	HikeiService.finishEffect(entry.effect, "Ended")
 	local tanto = if entry.effect.gun == Fukuhei.PLAYER_GUN then joinKoryaku(butai) else nil
+	-- きっかけの敵将（きっかけの上忍か、きっかけの部隊を率いる上忍。首領は除く）を追わせる。攻略の方針は追うのをやめてから
+	local tsuigeki = Fukuhei.tsuigekiSakiOf(unitOf(butai), result, jonins)
+	if tsuigeki then
+		startTsuigeki(entry.butai, tsuigeki)
+	end
 	-- 記録の上忍か首領は、きっかけの本人か、相手の部隊を率いる上忍
 	local joninId = result.jonin or (if aite then aite.jonin else nil)
 	local honnin: Fukuhei.Jonin? = nil
@@ -348,6 +508,7 @@ local function kishu(
 		aiteKosen = aiteKosen,
 		hoshin = if tanto then "Koryaku" else nil,
 		tanto = tanto,
+		tsuigeki = tsuigeki,
 	})
 	kishuEvent:Fire(entry.effect.user, entry.effect.gun, entry.butai, target)
 	-- 伏兵の実発火（奇襲した瞬間）。使用回数・兵・交戦には触れず、設置した本人へ知らせるだけ
@@ -368,13 +529,24 @@ local function playerPositions(): { Fukuhei.Point }
 	return result
 end
 
-local function unitOf(butai: Butai.Butai): Fukuhei.Unit
-	return { id = butai.id, gun = butai.gun, position = butai.position, heisu = butai.heisu, fukuhei = butai.fukuhei }
-end
-
--- 潜んでいる伏兵部隊ごとに、近づいた相手がいれば奇襲する
+-- 将を追う伏兵部隊を動かしてから、潜んでいる伏兵部隊ごとに、近づいた相手がいれば奇襲する
 local function watch()
-	if StageService.getPhase() ~= "Battle" or next(hidden) == nil then
+	if StageService.getPhase() ~= "Battle" then
+		return
+	end
+	local now = HikeiService.now()
+	local butaiIds: { string } = {}
+	for butaiId in tsuigekiOf do
+		table.insert(butaiIds, butaiId)
+	end
+	table.sort(butaiIds)
+	for _, butaiId in butaiIds do
+		local tsuigeki = tsuigekiOf[butaiId]
+		if tsuigeki then
+			stepTsuigeki(butaiId, tsuigeki, now)
+		end
+	end
+	if next(hidden) == nil then
 		return
 	end
 	local units: { Fukuhei.Unit } = {}
@@ -465,19 +637,85 @@ local function describe(): { [string]: any }
 			jonin = nearJonin,
 		})
 	end
-	return { senpuku = senpuku, kishu = kirokuList }
+	-- 将を追っている伏兵部隊（#113 の PM判断 2026-10-24 00:40）。追い方 kind・攻める相手 aite・向かう位置 ikisaki・将の本人までの距離 kyori・
+	-- 追った秒 byo・最後に接してからの秒 hanare・交戦の相手 kosen・最後の間隔にデータの上で攻めた将 kogeki
+	local tsuigekiList = {}
+	local tsuigekiIds: { string } = {}
+	for butaiId in tsuigekiOf do
+		table.insert(tsuigekiIds, butaiId)
+	end
+	table.sort(tsuigekiIds)
+	for _, butaiId in tsuigekiIds do
+		local tsuigeki = tsuigekiOf[butaiId]
+		local ikisaki = tsuigeki.ikisaki
+		local kogeki = JoninService.tsuigekiKogekiOf(butaiId)
+		table.insert(tsuigekiList, {
+			butai = butaiId,
+			jonin = tsuigeki.jonin,
+			kind = tsuigeki.kind,
+			aite = tsuigeki.aite,
+			ikisaki = if ikisaki then { round(ikisaki.x), round(ikisaki.z) } else nil,
+			kyori = if tsuigeki.kyori then round(tsuigeki.kyori) else nil,
+			byo = round(now - tsuigeki.kaishiAt),
+			hanare = round(now - tsuigeki.sesshokuAt),
+			kosen = ButaiService.aiteListOf(butaiId),
+			kogeki = if kogeki
+				then {
+					jonin = kogeki.jonin,
+					kasei = kogeki.kasei,
+					damage = if kogeki.damage then round(kogeki.damage) else nil,
+				}
+				else nil,
+		})
+	end
+	-- 奇襲した伏兵部隊の今の動き（戦場に残っているもの。追う間も攻略に戻った後も）。交戦の相手 kosen・向かう位置 mokutekichi と
+	-- 拠点 mokutekiKyoten・理由 riyu（部隊の Attribute）・追っている将 tsuigeki
+	local butaiFolder = ReplicatedStorage:FindFirstChild(ButaiService.FOLDER)
+	local ugoki = {}
+	local seen: { [string]: boolean } = {}
+	for _, kiroku in kirokuList do
+		local butai = if seen[kiroku.butai] then nil else ButaiService.get(kiroku.butai)
+		seen[kiroku.butai] = true
+		if not butai then
+			continue
+		end
+		local config = if butaiFolder then butaiFolder:FindFirstChild(butai.id) else nil
+		local mokutekichi = butai.mokutekichi
+		local tsuigeki = tsuigekiOf[butai.id]
+		table.insert(ugoki, {
+			id = butai.id,
+			gun = butai.gun,
+			heisu = butai.heisu,
+			position = { round(butai.position.x), round(butai.position.z) },
+			kosen = ButaiService.aiteListOf(butai.id),
+			mokutekichi = if mokutekichi then { round(mokutekichi.x), round(mokutekichi.z) } else nil,
+			mokutekiKyoten = butai.mokutekiKyoten,
+			riyu = if config then config:GetAttribute("Riyu") else nil,
+			tsuigeki = if tsuigeki then tsuigeki.jonin else nil,
+		})
+	end
+	return { senpuku = senpuku, kishu = kirokuList, tsuigeki = tsuigekiList, owari = owariList, butai = ugoki }
 end
 
 function FukuheiService.start()
 	HikeiService.register(HIKEI_ID, { activate = activate, finish = finish })
+	-- 伏兵部隊が追う将のミニマップの行き先の名前（「迎撃 → 敵将1」）
+	ButaiService.setAiteNameProvider(function(id: string): string?
+		local jonin = JoninService.get(id)
+		return if jonin then jonin.displayName else nil
+	end)
 	StageService.started:Connect(function()
 		table.clear(kirokuList)
+		table.clear(tsuigekiOf)
+		table.clear(owariList)
 	end)
 	StageService.phaseChanged:Connect(function(nextPhase: StagePhase.Phase)
 		-- 次の出撃の伏兵部隊は 1 から数え直す（部隊は ButaiService が片付ける）
 		if nextPhase == "Lobby" then
 			table.clear(hidden)
 			table.clear(kirokuList)
+			table.clear(tsuigekiOf)
+			table.clear(owariList)
 			nextNumber = 1
 		end
 	end)
@@ -488,7 +726,14 @@ function FukuheiService.start()
 			.. "首領の本人までの距離 jonin.honnin とその上忍の部隊の中心までの距離 jonin.butaiKyori、本人の位置を個体から読んだか jonin.kotai）"
 			.. "と、この出撃の奇襲の記録（kishu。きっかけ kikkake・その距離 kyori・交戦の相手 aite と中心までの距離 aiteKyori・"
 			.. "上忍か首領 jonin と本人までの距離 honninKyori・交戦を始めたか kosen・相手が交戦していた部隊 aiteKosen・"
-			.. "入れた方針 hoshin と担当の拠点 tanto。新しい 20 件）を JSON で返す（#113 の確認用）",
+			.. "入れた方針 hoshin と担当の拠点 tanto・追い始めた将 tsuigeki。新しい 20 件）、きっかけの敵将を追っている伏兵部隊"
+			.. "（tsuigeki。追う将 jonin・追い方 kind（Butai 将の部隊と交戦／Honnin 本人へ向かう）・攻める相手 aite・向かう位置 ikisaki・"
+			.. "将の本人までの距離 kyori・追った秒 byo・最後に接してからの秒 hanare・交戦の相手 kosen・最後の間隔にデータの上で攻めた将 "
+			.. "kogeki（将が選んだ相手でない加勢か kasei と、加勢で削った体力 damage。将が選んだ相手なら互いに戦う単騎の戦いの中で、"
+			.. "damage は無い））、追うのをやめた記録（owari。理由 riyu は Gekiha 将が倒れた・"
+			.. "Hanare 離れた・Iwa 岩の手前で止められた・Jikan 接しない間が続いた・Zenmetsu 伏兵部隊が消えた、追った秒 byo・最後の距離 kyori。"
+			.. "新しい 20 件）と、奇襲した伏兵部隊の今の動き（butai。交戦の相手 kosen・向かう位置 mokutekichi と拠点 mokutekiKyoten・"
+			.. "理由 riyu・追っている将 tsuigeki）を JSON で返す（#113 の確認用）",
 		function()
 			return HttpService:JSONEncode(describe())
 		end

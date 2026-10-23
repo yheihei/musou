@@ -6,6 +6,10 @@
 --   補充で作った守備の部隊、秘計や窓口で足した部隊は動かさない。ただし、奇襲した味方軍の伏兵部隊は、FukuheiService が
 --   addHoshin で攻略の方針に1回だけ入れ、配置の部隊と同じ判断（孤立・撤退も含む）で動かす（#113 の PM判断 2026-10-21 19:41）。
 --   潜んでいる間は入れない
+-- - 奇襲した味方軍の伏兵部隊がきっかけの敵将を追う間（setTsuigeki。#113 の PM判断 2026-10-24 00:40）は、方針の判断で目的地を変えない。
+--   追う先と交戦は FukuheiService が決める（理由は迎え撃ちの Geigeki）。方針の判断を止めていても止めず、進む一歩が自分の軍を止める
+--   落石の岩を横切るなら ButaiService が岩の手前で止める（FukuheiService が追うのをやめる）。追うのをやめたら、前の判断を
+--   引き継がずに次の判断から攻略に戻す（それまでの理由は差し替えを外したときと同じ Hoshin.releasedRiyuOf）
 -- - 担当の拠点は、配置で部隊が始まる拠点（伏兵部隊は、奇襲した位置に一番近い自分の軍の拠点。Fukuhei.tantoOf）。
 --   最後に着いた拠点の無い部隊（拠点の外に置いた伏兵部隊）は、どこかの拠点に着くまで担当の拠点から来たものとして判断に渡す
 -- - 戦闘のフェーズの間、Config.luau の Hoshin 節の Interval ごとに判断し直す
@@ -155,6 +159,8 @@ local tankiDecisions: { [string]: Hoshin.Decision } = {}
 local haichiButaiOf: { [string]: string } = {}
 -- 相手の制圧で切れた後の再接続を使うか（軍団の帳簿の比べる設定。GundanService が帳簿を使うステージの間だけ渡す）
 local saisetsuzokuProvider: (() -> boolean)? = nil
+-- きっかけの敵将を追っている伏兵部隊の ID（FukuheiService が setTsuigeki で渡す。#113 の PM判断 2026-10-24 00:40）
+local tsuigekiOf: { [string]: boolean } = {}
 local enabled = true
 
 -- 相手の制圧で切れた後の再接続を使う関数を渡す（nil で外し、今までどおりその場で待たせる。#181）
@@ -814,6 +820,10 @@ local function think()
 			continue
 		end
 		trackKyoten(butai)
+		if tsuigekiOf[butai.id] then
+			-- きっかけの敵将を追っている伏兵部隊（#113）は、FukuheiService が追う先と理由を決める
+			continue
+		end
 		local override = overrides[butai.id]
 		if override and override.gouryu then
 			applyGouryu(butai, override, kyotenList, tsunagariList, tekiList)
@@ -839,9 +849,9 @@ local function think()
 	thinkJonin(kyotenList, tsunagariList, tekiList)
 end
 
--- 岩を落として軍 gun を塞いだら（RakusekiService.otoshita）、その軍の方針で動く部隊（目的地を差し替えた部隊と将へ走る増援の部隊を
--- 除く）の行き先を、次の判断を待たずに決め直す（#99 の PM判断 2026-10-23 15:45。岩を越えた所で岩を落とされた部隊が、前の道筋の
--- まま岩の向こうへ戻らない）。部隊を失った上忍は次の判断のまま（歩く道筋の決め直しは上忍の歩きが岩を見て行う。#129）
+-- 岩を落として軍 gun を塞いだら（RakusekiService.otoshita）、その軍の方針で動く部隊（目的地を差し替えた部隊と将へ走る増援の部隊と、
+-- きっかけの敵将を追っている伏兵部隊を除く）の行き先を、次の判断を待たずに決め直す（#99 の PM判断 2026-10-23 15:45。岩を越えた所で
+-- 岩を落とされた部隊が、前の道筋のまま岩の向こうへ戻らない）。部隊を失った上忍は次の判断のまま（歩く道筋の決め直しは上忍の歩きが岩を見て行う。#129）
 local function rethinkIwa(gun: Gun.Gun)
 	if StageService.getPhase() ~= "Battle" or not enabled then
 		return
@@ -851,7 +861,13 @@ local function rethinkIwa(gun: Gun.Gun)
 	local tekiList = tekiInputs()
 	for _, butai in ButaiService.list() do
 		local entry = entries[butai.id]
-		if butai.gun ~= gun or not entry or overrides[butai.id] or ButaiService.zoenOf(butai.id) then
+		if
+			butai.gun ~= gun
+			or not entry
+			or overrides[butai.id]
+			or ButaiService.zoenOf(butai.id)
+			or tsuigekiOf[butai.id]
+		then
 			continue
 		end
 		trackKyoten(butai)
@@ -1067,10 +1083,28 @@ function HoshinService.release(butaiId: string): boolean
 	return true
 end
 
+-- 部隊 butaiId（奇襲した味方軍の伏兵部隊）がきっかけの敵将を追う間か（active）を渡す（#113 の PM判断 2026-10-24 00:40）。追う間は方針の
+-- 判断で目的地を変えない（追う先は FukuheiService が ButaiService で決める）。やめたら（false）その場で止め、前の判断を引き継がずに
+-- 次の判断から方針に戻す（それまでの理由は Hoshin.releasedRiyuOf。方針で動く部隊は選び直し）。同じ値なら何もせず false
+function HoshinService.setTsuigeki(butaiId: string, active: boolean): boolean
+	if (tsuigekiOf[butaiId] == true) == active then
+		return false
+	end
+	tsuigekiOf[butaiId] = if active then true else nil
+	decisions[butaiId] = nil
+	forgetTettai(butaiId)
+	if not active then
+		ButaiService.setMokutekichi(butaiId, nil)
+		ButaiService.setRiyu(butaiId, Hoshin.releasedRiyuOf(entries[butaiId] ~= nil, enabled), nil)
+	end
+	return true
+end
+
 -- 外す部隊 ID の差し替え・判断・最後に着いた拠点と一つ前に着いた拠点を捨てる（軍団の帳簿が部隊を外す前に呼ぶ。#181）。
 -- 方針と担当の拠点（entries）は残す（同じ部隊 ID で作り直す再編の部隊が inheritHoshin で継ぐ）。理由は書かない（部隊は消える）
 function HoshinService.forgetButai(butaiId: string)
 	overrides[butaiId] = nil
+	tsuigekiOf[butaiId] = nil
 	gouryuDecisions[butaiId] = nil
 	saisetsuzokuDecisions[butaiId] = nil
 	decisions[butaiId] = nil
@@ -1094,6 +1128,7 @@ local function clear()
 	table.clear(saisetsuzokuDecisions)
 	table.clear(tankiDecisions)
 	table.clear(haichiButaiOf)
+	table.clear(tsuigekiOf)
 end
 
 -- 出撃したステージの配置から、方針で動かす部隊と担当の拠点を読む
@@ -1220,6 +1255,8 @@ local function describe(): { [string]: any }
 			-- 兵数と、一つ前に着いた拠点（中にいる攻め先の後方）と、撤退で交戦と順番待ちから離れている残りの秒数（#102）
 			heisu = butai.heisu,
 			prevKyoten = prevKyotenOf[butai.id],
+			-- きっかけの敵将を追っている伏兵部隊（#113 の PM判断 2026-10-24 00:40。追う先は窓口の DumpFukuhei）
+			tsuigeki = if tsuigekiOf[butai.id] then true else nil,
 			ridatsu = if ridatsu then round(ridatsu) else nil,
 			-- 撤退の続きを始めてからの秒数、撤退の続きの間に離れた相手、撤退か突破で行き先へ動いているか（個体がプレイヤーを
 			-- 狙わずに部隊について歩く間。#102 の PM判断 2026-10-21 19:51）
@@ -1309,7 +1346,8 @@ local function registerDebugCommands()
 			.. "差し替えた目的地・位置と、撤退の続きを始めてからの秒数（tettaiByo）・離れた相手（tettaiAite）・行き先へ動いているか"
 			.. "（tettaiIdo。個体がプレイヤーを狙わずに部隊について歩く間）・今いる道（michi）と道のりを測り始める拠点までの道のり"
 			.. "（kiten）・部隊の軍を止める落石の岩ごとの、部隊の位置の岩の並びの真ん中の線から区間の向き（kyotenA から kyotenB）への"
-			.. "距離（iwa。#99）と、部隊を失った上忍の合流先の判断（jonin の decision）・単騎で戦う上忍（#181）の様子 tanki と単騎の判断"
+			.. "距離（iwa。#99）・きっかけの敵将を追っている伏兵部隊か（tsuigeki。#113。追う間は判断しない）と、部隊を失った上忍の"
+			.. "合流先の判断（jonin の decision）・単騎で戦う上忍（#181）の様子 tanki と単騎の判断"
 			.. " tankiDecision（迎え撃ちは相手の部隊 butai も）を JSON で返す",
 		function()
 			return HttpService:JSONEncode(describe())
@@ -1328,7 +1366,8 @@ local function registerDebugCommands()
 			local stopped = 0
 			for _, butai in ButaiService.list() do
 				local override = overrides[butai.id]
-				if entries[butai.id] and not override then
+				-- きっかけの敵将を追っている伏兵部隊（#113）は、FukuheiService が動かすので止めない
+				if entries[butai.id] and not override and not tsuigekiOf[butai.id] then
 					ButaiService.setRiyu(butai.id, "Teishi")
 					if butai.mokutekichi then
 						ButaiService.setMokutekichi(butai.id, nil)
@@ -1459,7 +1498,8 @@ function HoshinService.start()
 		if StageService.getPhase() ~= "Battle" then
 			return false
 		end
-		if ButaiService.zoenOf(butaiId) ~= nil then
+		-- きっかけの敵将を追っている伏兵部隊も、方針の判断を止めていても止める（#113 の PM判断 2026-10-24 00:40。岩を越えて追わない）
+		if ButaiService.zoenOf(butaiId) ~= nil or tsuigekiOf[butaiId] then
 			return true
 		end
 		return enabled and entries[butaiId] ~= nil and overrides[butaiId] == nil
