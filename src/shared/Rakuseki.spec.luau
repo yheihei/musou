@@ -266,3 +266,205 @@ test(
 		expect(Rakuseki.taishoOf("Iga1")).toEqual({ "R1", "R2", "R3", "R4", "R5" })
 	end
 )
+
+-- 岩の並びの外へ寄せる（#114 の岩を置くときの移し方と、#99 の個体を出す位置）
+
+-- RakusekiService の岩の形（真ん中の岩の直径 14、左右の岩の直径 10、真ん中から左右の岩の中心まで 11）と、寄せる余裕 2
+local HU = 11 + 10 / 2
+local HV = 14 / 2
+local YOYU = 2
+local MARU: { Rakuseki.Maru } = { { u = 0, r = 7 }, { u = -11, r = 5 }, { u = 11, r = 5 } }
+
+-- 区間の両端の拠点の中心 a から b へ向かう区間の、落石地点 (x, z) の岩の並び（RakusekiService と同じ向き）
+local function narabiOf(x: number, z: number, a: { x: number, z: number }, b: { x: number, z: number }): Rakuseki.Narabi
+	local dx, dz = b.x - a.x, b.z - a.z
+	local length = math.sqrt(dx * dx + dz * dz)
+	local ux, uz = dx / length, dz / length
+	return { x = x, z = z, ux = -uz, uz = ux, hu = HU, hv = HV }
+end
+
+-- 試験用ステージの R1（中央と東の間）の岩の並び
+local function testR1(): Rakuseki.Narabi
+	local mejirushi = (Haichi.get("Test") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi
+	local chuo, higashi = mejirushi.kyoten.Chuo, mejirushi.kyoten.Higashi
+	return narabiOf(110, -30, { x = chuo.x, z = chuo.z }, { x = higashi.x, z = higashi.z })
+end
+
+-- 並びの中心から、岩の並ぶ向きに u、区間の向きに v の点
+local function pointOf(narabi: Rakuseki.Narabi, u: number, v: number): (number, number)
+	return narabi.x + narabi.ux * u + narabi.uz * v, narabi.z + narabi.uz * u - narabi.ux * v
+end
+
+-- 点の、並びの中の座標（岩の並ぶ向き u、区間の向き v）
+local function localOf(narabi: Rakuseki.Narabi, x: number, z: number): (number, number)
+	local dx, dz = x - narabi.x, z - narabi.z
+	return dx * narabi.ux + dz * narabi.uz, dx * narabi.uz - dz * narabi.ux
+end
+
+test(
+	"岩の並びの側は区間の向き（kyotenA から kyotenB）で決まり、真ん中の線の上は 0",
+	function()
+		local narabi = testR1()
+		-- 中央（kyotenA）の側は -1、東（kyotenB）の側は 1
+		expect(Rakuseki.gawaOf(narabi, 0, 0)).toBe(-1)
+		expect(Rakuseki.gawaOf(narabi, 220, -60)).toBe(1)
+		local x, z = pointOf(narabi, 5, 0)
+		expect(Rakuseki.gawaOf(narabi, x, z)).toBe(0)
+	end
+)
+
+test("岩の並びの中は、縁から外へ余裕までで、縁の上は外", function()
+	local narabi = testR1()
+	local cases: { { u: number, v: number, naka: boolean } } = {
+		{ u = 0, v = 0, naka = true },
+		{ u = 15.9, v = 6.9, naka = true },
+		-- 余裕 2 の内
+		{ u = 17.5, v = 0, naka = true },
+		{ u = 0, v = -8.5, naka = true },
+		-- 縁の上と外
+		{ u = 18, v = 0, naka = false },
+		{ u = 0, v = 9, naka = false },
+		{ u = 30, v = 1, naka = false },
+	}
+	for _, item in cases do
+		local x, z = pointOf(narabi, item.u, item.v)
+		expect(Rakuseki.narabiNoNaka(narabi, x, z, YOYU)).toBe(item.naka)
+	end
+	-- 余裕 0 なら岩の並びの四角そのもの
+	local x, z = pointOf(narabi, 17, 0)
+	expect(Rakuseki.narabiNoNaka(narabi, x, z, 0)).toBe(false)
+end)
+
+test(
+	"並びの中の点は、岩の並ぶ向きの位置を変えずに、区間の向きに今いる側の並びの外（縁から余裕）へ移し、外の点は動かさない",
+	function()
+		local narabi = testR1()
+		for _, item in { { u = 3, v = 2, side = 1 }, { u = -14, v = -6, side = -1 }, { u = 17, v = 8.5, side = 1 } } do
+			local x, z = pointOf(narabi, item.u, item.v)
+			local nx, nz, moved = Rakuseki.oshidasu(narabi, x, z, YOYU)
+			expect(moved).toBe(true)
+			local u, v = localOf(narabi, nx, nz)
+			expect(u).toBeNear(item.u)
+			expect(v).toBeNear(item.side * (HV + YOYU))
+			-- 移した点はもう中でなく、もう一度移さない
+			expect(Rakuseki.narabiNoNaka(narabi, nx, nz, YOYU)).toBe(false)
+			local _, _, again = Rakuseki.oshidasu(narabi, nx, nz, YOYU)
+			expect(again).toBe(false)
+		end
+		local x, z = pointOf(narabi, 20, 3)
+		local nx, nz, moved = Rakuseki.oshidasu(narabi, x, z, YOYU)
+		expect(moved).toBe(false)
+		expect(nx).toBe(x)
+		expect(nz).toBe(z)
+	end
+)
+
+test(
+	"移す側を渡すとその側へ、真ん中の線の上で渡さなければ区間の向きの側へ移す",
+	function()
+		local narabi = testR1()
+		local x, z = pointOf(narabi, 4, 3)
+		local ax, az = Rakuseki.oshidasu(narabi, x, z, YOYU, -1)
+		local _, v = localOf(narabi, ax, az)
+		expect(v).toBeNear(-(HV + YOYU))
+		-- 0 は渡さないのと同じ（今いる側）
+		local bx, bz = Rakuseki.oshidasu(narabi, x, z, YOYU, 0)
+		local _, same = localOf(narabi, bx, bz)
+		expect(same).toBeNear(HV + YOYU)
+		local lx, lz = pointOf(narabi, -2, 0)
+		local cx, cz = Rakuseki.oshidasu(narabi, lx, lz, YOYU)
+		local _, onLine = localOf(narabi, cx, cz)
+		expect(onLine).toBeNear(HV + YOYU)
+	end
+)
+
+test(
+	"部隊の位置の周りの円（Spread・WideSpread）に出す位置を部隊の側へ寄せると、岩の柱に埋まる位置は無くなり、岩の向こうへも移さない",
+	function()
+		local narabi = testR1()
+		local genin = Config.GeninKotai
+		-- 岩の東の側で、真ん中の線から 6（岩の並びの中）と 15（外）に立つ部隊
+		for _, butaiV in { 6, 15 } do
+			local bx, bz = pointOf(narabi, 2, butaiV)
+			for _, radius in { genin.Spread, genin.WideSpread } do
+				local umatta, yoseta = 0, 0
+				for step = 0, 359, 3 do
+					for _, rate in { 0.2, 0.5, 0.8, 1 } do
+						local angle = math.rad(step)
+						local x, z = bx + math.cos(angle) * radius * rate, bz + math.sin(angle) * radius * rate
+						if Rakuseki.iwaNiUmaru(narabi, MARU, x, z) then
+							umatta += 1
+						end
+						local nx, nz, moved = Rakuseki.sotoOf({ narabi }, x, z, YOYU, bx, bz)
+						expect(Rakuseki.iwaNiUmaru(narabi, MARU, nx, nz)).toBe(false)
+						expect(Rakuseki.narabiNoNaka(narabi, nx, nz, YOYU)).toBe(false)
+						if moved then
+							yoseta += 1
+							-- 部隊のいる東の側へ寄せる
+							expect(Rakuseki.gawaOf(narabi, nx, nz)).toBe(1)
+						end
+					end
+				end
+				-- 寄せる前は、柱に埋まる位置がある（地面の高さの計算は岩を数えないので、そこに出していた）
+				expect(umatta > 0).toBe(true)
+				expect(yoseta >= umatta).toBe(true)
+			end
+		end
+	end
+)
+
+test(
+	"側を決める点を渡さなければ今いる側へ寄せ、その点が真ん中の線の上でも今いる側へ寄せる（上忍と首領の個体を出す位置）",
+	function()
+		local narabi = testR1()
+		local x, z = pointOf(narabi, -9, -3)
+		local nx, nz, moved = Rakuseki.sotoOf({ narabi }, x, z, YOYU)
+		expect(moved).toBe(true)
+		local _, v = localOf(narabi, nx, nz)
+		expect(v).toBeNear(-(HV + YOYU))
+		local rx, rz = pointOf(narabi, 30, 0)
+		local ox, oz = Rakuseki.sotoOf({ narabi }, x, z, YOYU, rx, rz)
+		local _, onLine = localOf(narabi, ox, oz)
+		expect(onLine).toBeNear(-(HV + YOYU))
+		-- 岩が無ければそのまま
+		local sx, sz, none = Rakuseki.sotoOf({}, x, z, YOYU)
+		expect(none).toBe(false)
+		expect(sx).toBe(x)
+		expect(sz).toBe(z)
+	end
+)
+
+test("寄せた先がほかの岩の並びの中なら、そこからまた寄せる", function()
+	local a = narabiOf(0, 0, { x = 0, z = -100 }, { x = 0, z = 100 })
+	-- 区間の向きに 5 ずらして重なる並び。a の外へ寄せた先（a の線から 9）は b の中
+	local b = narabiOf(0, 5, { x = 0, z = -100 }, { x = 0, z = 100 })
+	local x, z = pointOf(a, 0, 2)
+	local nx, nz, moved = Rakuseki.sotoOf({ a, b }, x, z, YOYU)
+	expect(moved).toBe(true)
+	expect(Rakuseki.narabiNoNaka(a, nx, nz, YOYU)).toBe(false)
+	expect(Rakuseki.narabiNoNaka(b, nx, nz, YOYU)).toBe(false)
+	local _, v = localOf(b, nx, nz)
+	expect(v).toBeNear(HV + YOYU)
+	-- 部隊の側を渡しても同じ（並びごとに、その点の側へ寄せる）
+	local rx, rz = pointOf(a, 0, 40)
+	local ox, oz = Rakuseki.sotoOf({ a, b }, x, z, YOYU, rx, rz)
+	expect(ox).toBeNear(nx)
+	expect(oz).toBeNear(nz)
+end)
+
+test(
+	"体の中心が岩の柱に埋まっているかは、3つの岩の円で見る（並びの四角の角は埋まらない）",
+	function()
+		local narabi = testR1()
+		for _, item in
+			{ { u = 0, v = 6.5, umaru = true }, { u = 11, v = 4.5, umaru = true }, { u = -14.5, v = 0, umaru = true } }
+		do
+			local x, z = pointOf(narabi, item.u, item.v)
+			expect(Rakuseki.iwaNiUmaru(narabi, MARU, x, z)).toBe(item.umaru)
+		end
+		for _, item in { { u = 15, v = 6 }, { u = 5.5, v = 6.5 }, { u = 0, v = 7.5 } } do
+			local x, z = pointOf(narabi, item.u, item.v)
+			expect(Rakuseki.iwaNiUmaru(narabi, MARU, x, z)).toBe(false)
+		end
+	end
+)

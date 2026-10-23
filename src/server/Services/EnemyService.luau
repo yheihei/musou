@@ -41,6 +41,9 @@
 --   （MichiShohekiService.nextPoint）。敵軍の体は、壁の向こう（間の線分が範囲の外を通る）のプレイヤーを狙わない。
 --   個体戦でも、壁の向こうの個体は相手に選ばず、攻撃も当てない。
 --   飛んでも倒れてもいない体が範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻す（noteFukki で数える）
+-- - 体を出す位置と、範囲の外から戻す位置が、その体の軍を止める秘計の落石の岩の並びの中なら、岩の外へ寄せる（#99。
+--   setIwaSotoProvider で RakusekiService が渡す関数で寄せる。地面の高さの計算は岩を数えないので、そのままだと柱の中に出て
+--   地面の下へ落ちる）。戻す位置は、戻す前にいた側へ寄せる
 --
 -- 交戦（#89。個体戦。相手の選び方と受け持ちの分け方は ReplicatedStorage.Shared.Kotaisen、数値は Config.luau の Zensen 節）
 -- - 交戦中の部隊（setKosenProvider で登録した関数で引く）の個体のうち、プレイヤーを狙っていないものは、交戦の相手の部隊
@@ -167,6 +170,7 @@ local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KotaiPool = require(ReplicatedStorage.Shared.KotaiPool)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
+local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -411,6 +415,17 @@ export type FukaSnapshot = {
 	tekiGenin: { Vector3 },
 }
 
+-- 軍 gun の体を出す・置き直す位置 (x, z) を、その軍を止める落石の岩の外へ寄せる関数（RakusekiService.sotoOf）。
+-- (refX, refZ) を渡すとその点の側へ寄せ、dare は窓口の記録の種類
+export type IwaSotoProvider = (
+	gun: Gun.Gun,
+	x: number,
+	z: number,
+	refX: number?,
+	refZ: number?,
+	dare: Rakuseki.Yose?
+) -> (number, number)
+
 local EnemyService = {}
 
 -- プレイヤー（味方軍）を狙って攻撃する体の軍。窓口で出した敵もこの軍にする
@@ -455,6 +470,9 @@ local kosenProvider: ((butaiId: string) -> KosenInfo?)? = nil
 local tsuisekiProvider: ((butaiId: string) -> TsuisekiInfo?)? = nil
 -- 部隊 ID から、撤退か突破で行き先へ動いている部隊か（個体がプレイヤーを狙わない）を引く関数（HoshinService が登録する。#102）
 local tettaiProvider: ((butaiId: string) -> boolean)? = nil
+-- 軍と位置を受け、その軍の体を止める落石の岩の並びの中なら岩の外へ寄せた位置を返す関数（RakusekiService.sotoOf を
+-- RakusekiService が登録する。RakusekiService は KyotenService を通してこのモジュールを読むので、ここからは読めない）
+local iwaSotoProvider: IwaSotoProvider? = nil
 -- 交戦中の部隊の敵軍の個体がプレイヤーを狙うか。窓口の SetKosenAggro で切り替える（確認用）
 local kosenAggro = true
 local enemies: { [Model]: Enemy } = {}
@@ -667,6 +685,28 @@ end
 local function horizontalDistance(a: Vector3, b: Vector3): number
 	local dx, dz = a.X - b.X, a.Z - b.Z
 	return math.sqrt(dx * dx + dz * dz)
+end
+
+-- 軍 gun の体を出す・置き直す位置 (x, z) が、その軍を止める落石の岩の並びの中なら、岩の外へ寄せた位置（(refX, refZ) を渡すと
+-- その点の側）。寄せる関数が登録されていないか、失敗したらそのまま
+local function iwaSoto(
+	gun: Gun.Gun,
+	x: number,
+	z: number,
+	refX: number?,
+	refZ: number?,
+	dare: Rakuseki.Yose
+): (number, number)
+	local provider = iwaSotoProvider
+	if not provider then
+		return x, z
+	end
+	local ok, nx, nz = pcall(provider, gun, x, z, refX, refZ, dare)
+	if not ok then
+		warn(`EnemyService: 落石の岩の外へ寄せられなかった: {nx}`)
+		return x, z
+	end
+	return nx, nz
 end
 
 -- 道の障壁を置いている間、体が position から (x, z) へ向かうときに歩く点（範囲の中へ寄せ、壁を回り込む次の点）。
@@ -1499,6 +1539,8 @@ local function michiFukki(enemy: Enemy, now: number)
 		return
 	end
 	local x, z = MichiShohekiService.clamp(position.X, position.Z)
+	-- その軍を止める落石の岩の並びの中なら、戻す前にいた側の岩の外へ寄せる
+	x, z = iwaSoto(enemy.gun, x, z, position.X, position.Z, "Fukki")
 	if Ground.placeCharacter(enemy.model, x, z) then
 		Hanno.stopWalking(enemy.body)
 		MichiShohekiService.noteFukki(
@@ -1843,9 +1885,10 @@ local function cleanBody(model: Model, group: string)
 end
 
 -- (x, z) の地面の上に、軍 gun の体を1体出す。体はひな形のプールから取り出し、無ければ作る。
--- 地面が無ければ出さずに nil を返す。
+-- その軍を止める落石の岩の並びの中なら、岩の外へ寄せて出す（#99）。地面が無ければ出さずに nil を返す。
 -- butai を渡すと部隊の下忍の個体にする（戦う相手がいなければ部隊の位置の周りへ戻る）。color は体の色
 local function spawnEnemy(kind: string, gun: Gun.Gun, x: number, z: number, butai: string?, color: Color3?): Model?
+	x, z = iwaSoto(gun, x, z, nil, nil, "Karada")
 	-- 地面が無ければ、体を取り出さない
 	if not Ground.heightAt(x, z) then
 		return nil
@@ -2003,6 +2046,12 @@ end
 -- 部隊 ID から部隊の位置（水平。高さは問わない）を引く関数を登録する。戦う相手がいない部隊の下忍の個体はそこへ戻る
 function EnemyService.setHomeProvider(provider: (butaiId: string) -> Vector3?)
 	homeProvider = provider
+end
+
+-- 軍と位置を受け、その軍の体を止める落石の岩の並びの中なら岩の外へ寄せた位置を返す関数を登録する（RakusekiService が
+-- sotoOf を渡す。nil で外す）。体を出す位置と、道の障壁の範囲の外から戻す位置を寄せる（#99）
+function EnemyService.setIwaSotoProvider(provider: IwaSotoProvider?)
+	iwaSotoProvider = provider
 end
 
 -- 部隊 ID から交戦中の部隊の様子（交戦の相手の部隊 ID ごとの、個体戦の1回の攻撃のダメージ）を引く関数を登録する。

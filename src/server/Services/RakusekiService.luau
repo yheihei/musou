@@ -18,6 +18,10 @@
 -- - 岩は区間の向きに直角に並べ、地面の高さに合わせて置く。岩は切り立った縦の柱の上に丸い頂を載せた形で、柱の面に足場が
 --   無いので、プレイヤーは跳んでも乗れない（#114 の PM判断 2026-10-22 朝。高さは Config.luau の Rakuseki 節の Iwa）。
 --   置くときに並びの中にいた、岩に止められる体は岩の外へ移す（oshidasu）。
+--   岩がある間に、個体を出す・置き直す位置（下忍と増援の個体を部隊の周りに出す・上忍と首領の個体をデータの位置に出す・道の障壁の
+--   外から戻す・窓口で敵を出す）が、その個体の軍を止める岩の並びの中なら、同じ決まり（Rakuseki.sotoOf）で岩の外へ寄せる
+--   （sotoOf。#99。地面の高さの計算は岩を数えないので、そのままだと柱の中に出て地面の下へ落ちる）。EnemyService は、このモジュールが
+--   KyotenService を通して読んでいて、向こうからは読めないので、setIwaSotoProvider で渡す。
 --   当たり判定は、相手の軍の下忍と上忍の個体だけを止める
 --   衝突のグループにする（CollisionGroups.rakusekiGroupOf。プレイヤーはどちらの軍の岩でも止める）。
 --   当たり判定があると CanQuery が効かないので、タグ Ground.IGNORE_TAG を付けて地面の高さの計算に当てない
@@ -40,6 +44,7 @@ local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local EnemyService = require(script.Parent.EnemyService)
 local HaichiService = require(script.Parent.HaichiService)
 local HeitansenService = require(script.Parent.HeitansenService)
 local HikeiService = require(script.Parent.HikeiService)
@@ -55,11 +60,19 @@ local HIKEI_ID = "Rakuseki"
 local ROCK_DIAMETER = 14
 local SIDE_DIAMETER = 10
 local SIDE_OFFSET = 11
--- 岩を置くときに岩の並びの中にいた体を、岩の外のこの距離（スタッド）まで移す
+-- 岩を置くときに岩の並びの中にいた体を、岩の外のこの距離（スタッド）まで移す。個体を出す位置も、岩の外のこの距離まで寄せる
 local OSHIDASU_YOYU = 2
+-- 岩の並びの3つの岩の、上から見た円（窓口の DumpRakuseki で、体の中心が柱に埋まっているかを見る）
+local MARU: { Rakuseki.Maru } = {
+	{ u = 0, r = ROCK_DIAMETER / 2 },
+	{ u = -SIDE_OFFSET, r = SIDE_DIAMETER / 2 },
+	{ u = SIDE_OFFSET, r = SIDE_DIAMETER / 2 },
+}
 local ROCK_COLOR = Color3.fromRGB(112, 104, 94)
 -- 窓口の DumpRakuseki に残す記録の数の上限（古いものから捨てる）
 local KIROKU_MAX = 40
+-- 窓口の DumpRakuseki に残す、出す・置き直す位置を岩の外へ寄せた記録の数の上限（古いものから捨てる）
+local YOSE_MAX = 20
 
 -- 岩を落とした落石地点
 type Active = {
@@ -88,6 +101,9 @@ local kai = 0
 local shutsugekiAt = os.clock()
 -- 岩を落とした（Otoshita）・決め直した（Kimenaoshi）・消えた（Kieta）記録。出撃をまたいで残す
 local kiroku: { { [string]: any } } = {}
+-- この出撃で、個体を出す・置き直す位置を岩の外へ寄せた数（種類ごと）と、最近の記録
+local yoseKazu: { [Rakuseki.Yose]: number } = {}
+local yoseSaikin: { { [string]: any } } = {}
 
 -- 残さない理由の文（窓口の返り値）
 local RIYU_TEXT: { [Rakuseki.Riyu]: string } = {
@@ -230,19 +246,30 @@ local function rock(name: string, diameter: number, position: Vector3, group: st
 	)
 end
 
--- 岩の並びの中にいる人（プレイヤーと NPC の体）のうち、岩に止められる体を、今いる側の岩の外へ移す。柱は地面の下まで
--- あるので、重なったままだと地面の下へ押し出されて奈落へ落ちる（#114 の 10/22 の Studio。落石地点に立ったまま使うと落ちた）。
--- 並びのちょうど真ん中の線の上にいれば、発動者のいる側へ移す。岩に止められない体（発動した軍の個体）は動かさない
-local function oshidasu(chiten: HaichiService.LoadedRakuseki, across: Vector3, group: string, userPosition: Vector3)
-	local center = Vector3.new(chiten.position.X, 0, chiten.position.Z)
-	-- 区間の向き（kyotenA から kyotenB）。across はこれを水平に 90 度回したもの
-	local along = Vector3.new(across.Z, 0, -across.X)
-	local hu = SIDE_OFFSET + SIDE_DIAMETER / 2 + OSHIDASU_YOYU
-	local hv = ROCK_DIAMETER / 2 + OSHIDASU_YOYU
-	local y = Ground.heightAt(center.X, center.Z) or chiten.position.Y
-	local box = CFrame.fromMatrix(Vector3.new(center.X, y + 5, center.Z), across, Vector3.yAxis)
-	local userSide = if (Vector3.new(userPosition.X, 0, userPosition.Z) - center):Dot(along) < 0 then -1 else 1
+-- 落石地点の岩の並び（左右の岩の外の端までと、真ん中の岩の太さの四角。上から見た形）
+local function narabiOf(chiten: HaichiService.LoadedRakuseki): Rakuseki.Narabi
+	local across = acrossOf(chiten.kyotenA, chiten.kyotenB)
+	return {
+		x = chiten.position.X,
+		z = chiten.position.Z,
+		ux = across.X,
+		uz = across.Z,
+		hu = SIDE_OFFSET + SIDE_DIAMETER / 2,
+		hv = ROCK_DIAMETER / 2,
+	}
+end
+
+type Karada = { model: Model, root: BasePart }
+
+-- 岩の並び narabi の中（縁から外へ OSHIDASU_YOYU まで）にいる人（プレイヤーと NPC の体）のうち、岩のグループ group に
+-- 止められる体。y は落石地点の地面の高さ
+local function karadaInNarabi(narabi: Rakuseki.Narabi, y: number, group: string): { Karada }
+	local hu = narabi.hu + OSHIDASU_YOYU
+	local hv = narabi.hv + OSHIDASU_YOYU
+	local box =
+		CFrame.fromMatrix(Vector3.new(narabi.x, y + 5, narabi.z), Vector3.new(narabi.ux, 0, narabi.uz), Vector3.yAxis)
 	local seen: { [Model]: boolean } = {}
+	local result: { Karada } = {}
 	for _, part in workspace:GetPartBoundsInBox(box, Vector3.new(hu * 2, 40, hv * 2)) do
 		local model = part:FindFirstAncestorWhichIsA("Model")
 		while model and not model:FindFirstChildOfClass("Humanoid") do
@@ -251,17 +278,32 @@ local function oshidasu(chiten: HaichiService.LoadedRakuseki, across: Vector3, g
 		local root = if model then model:FindFirstChild("HumanoidRootPart") else nil
 		if model and not seen[model] and root and root:IsA("BasePart") then
 			seen[model] = true
-			local flat = Vector3.new(root.Position.X, 0, root.Position.Z) - center
-			local u = flat:Dot(across)
-			local v = flat:Dot(along)
 			if
-				math.abs(u) < hu
-				and math.abs(v) < hv
+				Rakuseki.narabiNoNaka(narabi, root.Position.X, root.Position.Z, OSHIDASU_YOYU)
 				and PhysicsService:CollisionGroupsAreCollidable(root.CollisionGroup, group)
 			then
-				local side = if math.abs(v) < 0.01 then userSide elseif v < 0 then -1 else 1
-				model:PivotTo(model:GetPivot() + along * (side * hv - v))
+				table.insert(result, { model = model, root = root })
 			end
+		end
+	end
+	return result
+end
+
+-- 岩の並びの中にいる人（プレイヤーと NPC の体）のうち、岩に止められる体を、今いる側の岩の外へ移す（Rakuseki.oshidasu）。
+-- 柱は地面の下まであるので、重なったままだと地面の下へ押し出されて奈落へ落ちる（#114 の 10/22 の Studio。落石地点に立ったまま
+-- 使うと落ちた）。並びのちょうど真ん中の線の上にいれば、発動者のいる側へ移す。岩に止められない体（発動した軍の個体）は動かさない
+local function oshidasu(chiten: HaichiService.LoadedRakuseki, group: string, userPosition: Vector3)
+	local narabi = narabiOf(chiten)
+	local y = Ground.heightAt(narabi.x, narabi.z) or chiten.position.Y
+	for _, karada in karadaInNarabi(narabi, y, group) do
+		local x, z = karada.root.Position.X, karada.root.Position.Z
+		local gawa = Rakuseki.gawaOf(narabi, x, z)
+		if gawa == 0 then
+			gawa = Rakuseki.gawaOf(narabi, userPosition.X, userPosition.Z)
+		end
+		local nx, nz, moved = Rakuseki.oshidasu(narabi, x, z, OSHIDASU_YOYU, gawa)
+		if moved then
+			karada.model:PivotTo(karada.model:GetPivot() + Vector3.new(nx - x, 0, nz - z))
 		end
 	end
 end
@@ -278,39 +320,87 @@ local function buildRocks(chiten: HaichiService.LoadedRakuseki, blockedGun: Gun.
 	model:SetAttribute("BlockedGun", blockedGun)
 	local group = CollisionGroups.rakusekiGroupOf(blockedGun)
 	local across = acrossOf(chiten.kyotenA, chiten.kyotenB)
-	oshidasu(chiten, across, group, userPosition)
+	oshidasu(chiten, group, userPosition)
 	rock("Center", ROCK_DIAMETER, chiten.position, group, model)
 	rock("Left", SIDE_DIAMETER, chiten.position - across * SIDE_OFFSET, group, model)
 	rock("Right", SIDE_DIAMETER, chiten.position + across * SIDE_OFFSET, group, model)
 	model.Parent = folder
 end
 
--- 軍 gun の個体を止める岩を落とした落石地点の、岩の並び（左右の岩の外の端までと、真ん中の岩の太さの四角）。
--- 道の障壁を置いている間に、個体として出ていない上忍の歩き（MichiShohekiService.aruku）が岩を越えないのに使う（#129）
-local function fusagiOf(gun: Gun.Gun): { MichiShoheki.Shikaku }
-	local result: { MichiShoheki.Shikaku } = {}
+type FusagiChiten = { chiten: HaichiService.LoadedRakuseki, narabi: Rakuseki.Narabi }
+
+-- 軍 gun の個体を止める岩を落とした落石地点と、その岩の並び
+local function fusagiChitenOf(gun: Gun.Gun): { FusagiChiten }
+	local result: { FusagiChiten } = {}
 	local hikei = HaichiService.getHikeiMejirushi()
-	if not hikei then
+	if not hikei or next(active) == nil then
 		return result
 	end
 	for _, chiten in hikei.rakuseki do
 		local entry = active[chiten.id]
 		if entry and entry.blockedGun == gun then
-			local across = acrossOf(chiten.kyotenA, chiten.kyotenB)
-			table.insert(result, {
-				id = `Fusagi:{chiten.id}`,
-				kind = "Fusagi",
-				x = chiten.position.X,
-				z = chiten.position.Z,
-				ux = across.X,
-				uz = across.Z,
-				hu = SIDE_OFFSET + SIDE_DIAMETER / 2,
-				hv = ROCK_DIAMETER / 2,
-				ref = chiten.id,
-			})
+			table.insert(result, { chiten = chiten, narabi = narabiOf(chiten) })
 		end
 	end
 	return result
+end
+
+-- 軍 gun の個体を止める岩を落とした落石地点の、岩の並び（左右の岩の外の端までと、真ん中の岩の太さの四角）。
+-- 道の障壁を置いている間に、個体として出ていない上忍の歩き（MichiShohekiService.aruku）が岩を越えないのに使う（#129）
+local function fusagiOf(gun: Gun.Gun): { MichiShoheki.Shikaku }
+	local result: { MichiShoheki.Shikaku } = {}
+	for _, item in fusagiChitenOf(gun) do
+		local narabi = item.narabi
+		table.insert(result, {
+			id = `Fusagi:{item.chiten.id}`,
+			kind = "Fusagi",
+			x = narabi.x,
+			z = narabi.z,
+			ux = narabi.ux,
+			uz = narabi.uz,
+			hu = narabi.hu,
+			hv = narabi.hv,
+			ref = item.chiten.id,
+		})
+	end
+	return result
+end
+
+-- 個体を出す・置き直す位置 (x, z) が、軍 gun の個体を止める落石の岩の並びの中（縁から外へ OSHIDASU_YOYU まで）なら、
+-- 岩を置くときに並びの中の体を移すのと同じ決まり（Rakuseki.sotoOf）で、岩の外（縁から OSHIDASU_YOYU）へ寄せた位置を返す
+-- （#99。地面の高さの計算は岩を数えないので、そのまま出すと柱の中に出て地面の下へ落ちる）。(refX, refZ) を渡すとその点の側へ、
+-- 渡さなければ今いる側へ寄せる。その軍を止める岩が無いか、並びの中でなければそのまま。
+-- dare を渡すと、寄せたことを窓口の DumpRakuseki の yose に数える
+function RakusekiService.sotoOf(
+	gun: Gun.Gun,
+	x: number,
+	z: number,
+	refX: number?,
+	refZ: number?,
+	dare: Rakuseki.Yose?
+): (number, number)
+	local list: { Rakuseki.Narabi } = {}
+	for _, item in fusagiChitenOf(gun) do
+		table.insert(list, item.narabi)
+	end
+	if #list == 0 then
+		return x, z
+	end
+	local nx, nz, moved = Rakuseki.sotoOf(list, x, z, OSHIDASU_YOYU, refX, refZ)
+	if moved and dare then
+		yoseKazu[dare] = (yoseKazu[dare] or 0) + 1
+		table.insert(yoseSaikin, {
+			dare = dare,
+			gun = gun,
+			mae = { round(x), round(z) },
+			ato = { round(nx), round(nz) },
+			jikoku = round(os.clock() - shutsugekiAt),
+		})
+		while #yoseSaikin > YOSE_MAX do
+			table.remove(yoseSaikin, 1)
+		end
+	end
+	return nx, nz
 end
 
 local function removeRocks(chitenId: string)
@@ -463,6 +553,20 @@ local function rockCount(): number
 	return if folder then #folder:GetChildren() else 0
 end
 
+-- 落石地点の岩に止められる体のうち、体の中心（HumanoidRootPart）が岩の柱（上から見た円）に埋まっている体の名前
+local function umattaOf(chiten: HaichiService.LoadedRakuseki, blockedGun: Gun.Gun): { string }
+	local narabi = narabiOf(chiten)
+	local y = Ground.heightAt(narabi.x, narabi.z) or chiten.position.Y
+	local names = {}
+	for _, karada in karadaInNarabi(narabi, y, CollisionGroups.rakusekiGroupOf(blockedGun)) do
+		if Rakuseki.iwaNiUmaru(narabi, MARU, karada.root.Position.X, karada.root.Position.Z) then
+			table.insert(names, karada.model.Name)
+		end
+	end
+	table.sort(names)
+	return names
+end
+
 local function describe(): { [string]: any }
 	local now = HikeiService.now()
 	local taisho, kukaku = taishoNow()
@@ -492,6 +596,7 @@ local function describe(): { [string]: any }
 					riyu = entry.riyu,
 					keika = round(now - entry.effect.startedAt),
 					nokori = nokoriOf(entry.effect, now),
+					umatta = umattaOf(chiten, entry.blockedGun),
 				}
 				else nil,
 		})
@@ -508,6 +613,7 @@ local function describe(): { [string]: any }
 		taisho = taisho,
 		chiten = chitenList,
 		iwaKazu = rockCount(),
+		yose = { kazu = yoseKazu, saikin = yoseSaikin },
 		kai = kai,
 		kiroku = kiroku,
 	}
@@ -545,7 +651,10 @@ local function registerDebugCommands()
 		"落石の比べる設定と岩を JSON で返す。設定 settei（今の eizoku・既定 kitei・窓口の切り替え kirikae）、効果時間 duration、"
 			.. "出撃しているステージ stage と区画 kukaku、区画の残してよい地点 taisho、落石地点ごとの chiten（地点 id・塞ぐ区間 kukan・"
 			.. "残してよい地点か taisho・塞いでも迂回できるか ukai・区間を通れない軍 blocked・岩 iwa（塞いだ軍 gun・落とした人 user・"
-			.. "試合の終わりまで残すか nokosu・残さない理由 riyu・落としてからの秒 keika・残りの秒 nokori））、ワールドの岩の数 iwaKazu、"
+			.. "試合の終わりまで残すか nokosu・残さない理由 riyu・落としてからの秒 keika・残りの秒 nokori・岩に止められる体のうち体の中心が"
+			.. "岩の柱に埋まっている体の名前 umatta））、ワールドの岩の数 iwaKazu、この出撃で個体を出す・置き直す位置を岩の外へ寄せた"
+			.. "記録 yose（種類ごとの数 kazu。下忍と増援の個体の出す位置の候補 Genin・体を出す位置 Karada・上忍と首領の個体を出す位置"
+			.. " Jonin・道の障壁の外から戻す位置 Fukki。新しい 20 件 saikin の寄せる前 mae と後 ato と出撃からの秒 jikoku）、"
 			.. "出撃の回数 kai、記録 kiroku（落とした Otoshita・決め直した Kimenaoshi・消えた Kieta。消えた理由 reason、落としてから"
 			.. "消えるまでの秒 keika、出撃からの秒 jikoku。出撃をまたいで新しい 40 件を残す）",
 		function()
@@ -557,9 +666,12 @@ end
 function RakusekiService.start()
 	HikeiService.register(HIKEI_ID, { activate = activate, finish = finish })
 	MichiShohekiService.setFusagiProvider(fusagiOf)
+	EnemyService.setIwaSotoProvider(RakusekiService.sotoOf)
 	StageService.started:Connect(function()
 		kai += 1
 		shutsugekiAt = os.clock()
+		yoseKazu = {}
+		yoseSaikin = {}
 	end)
 	registerDebugCommands()
 end

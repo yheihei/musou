@@ -9,7 +9,9 @@
 --   （倒れて消えるのを待つ個体は、決着の後も CorpseLifetime 秒だけ残す）
 -- - 見た目は仮の見た目の共通関数（Appearance.createModel）の名札と武器に、軍の色の体力バーを足す。
 --   名札の文は、上忍のデータの名前（軍と役目の表記つきの「敵将1」「味方首領 ハヤテ」。Appearance.setNameTagText。#119）にする。
---   出す位置の高さは地面の高さの共通関数（Ground.placeCharacter）で決める
+--   出す位置の高さは地面の高さの共通関数（Ground.placeCharacter）で決める。出す位置がその個体の軍を止める秘計の落石の岩の並びの
+--   中なら、今いる側の岩の外へ寄せて出す（RakusekiService.sotoOf。#99。地面の高さの計算は岩を数えないので、そのままだと柱の中に
+--   出て地面の下へ落ちる）
 -- - 体はプレイヤーにもほかの個体にもぶつからない（CollisionGroups の Enemy と Mikatagun）
 -- - 体力はデータに持つ。個体の Humanoid の体力とバーは、データの体力に合わせる。消えて出直しても体力は残る
 -- - 出ている間は、個体の位置をデータの位置へ写す（JoninService.setPosition。首領は本陣の範囲に収まる）。
@@ -63,7 +65,8 @@
 --   間合い・戻る位置）を壁を回り込む次の点にし（MichiShohekiService.nextPoint）、壁の向こうの相手を狙わない。
 --   上忍が戻る位置へ歩くときは、データの歩きと同じく自分の軍を止める落石の岩の並びを除いた迂回路をたどる（#129 の PM判断
 --   2026-10-22 09:45。迂回路が無ければ JoninService が戻る位置を、今いる側から行ける拠点かとどまる位置に替える）。
---   飛んでも倒れてもいない個体が範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻し、データの位置も合わせる
+--   飛んでも倒れてもいない個体が範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻し、データの位置も合わせる。
+--   戻す点がその個体の軍を止める落石の岩の並びの中なら、戻す前にいた側の岩の外へ寄せる
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -96,6 +99,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
+local RakusekiService = require(script.Parent.RakusekiService)
 local StageService = require(script.Parent.StageService)
 
 -- 攻撃を当てた結果。result は被ダメージの窓口の結果（Hit・Invulnerable・Guard）、amount は与えたダメージ、
@@ -577,8 +581,9 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 	Appearance.attachHealthBar(model, Colors.Gun[jonin.gun], Config.Jittaikaken.DisappearRadius)
 	model:SetAttribute("Gun", jonin.gun)
 	CollisionGroups.apply(model, CollisionGroups.kotaiGroupOf(jonin.gun))
-	-- 道の障壁を置いている間は、通れる範囲の中に出す
+	-- 道の障壁を置いている間は、通れる範囲の中に出す。その軍を止める落石の岩の並びの中なら、今いる側の岩の外へ寄せる
 	local x, z = MichiShohekiService.clamp(jonin.position.x, jonin.position.z)
+	x, z = RakusekiService.sotoOf(jonin.gun, x, z, nil, nil, "Jonin")
 	if not Ground.placeCharacter(model, x, z) then
 		model:Destroy()
 		spawnFailedAt[jonin.id] = now
@@ -991,6 +996,8 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	-- 道の障壁を置いている間に範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻す
 	if MichiShohekiService.isOutside(position.X, position.Z) then
 		local x, z = MichiShohekiService.clamp(position.X, position.Z)
+		-- その軍を止める落石の岩の並びの中なら、戻す前にいた側の岩の外へ寄せる
+		x, z = RakusekiService.sotoOf(kotai.gun, x, z, position.X, position.Z, "Fukki")
 		if Ground.placeCharacter(kotai.model, x, z) then
 			Hanno.stopWalking(kotai.body)
 			JoninService.setPosition(kotai.id, { x = x, z = z })

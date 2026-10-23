@@ -1,5 +1,5 @@
 --!strict
--- 秘計の落石の岩を試合の終わりまで残すか（#114 の PM判断 2026-10-21 20:03 の比べる設定）の判断。
+-- 秘計の落石の岩を試合の終わりまで残すか（#114 の PM判断 2026-10-21 20:03 の比べる設定）の判断と、岩の並びの外へ寄せる計算。
 -- 値は Config.luau の Rakuseki 節にある。岩を落とす・消す・区間を塞ぐのはサーバーの RakusekiService。
 -- Roblox の API は使わない。
 --
@@ -11,6 +11,13 @@
 --   残すかは岩を落とした順に決めるので、先に残した岩は後から落とした岩で変わらない
 -- - 迂回できるかは、ステージのつながりの形だけで決める（拠点の所属・時間で消える岩・兵糧庫は見ない）。
 --   相手の拠点を取り返さないと通れない道も迂回路に数える。占領を込みにした部隊の迂回と帰還は、テストプレイで確かめる
+--
+-- 岩の並びの外へ寄せる（#114 の岩を置くときの移し方と、#99 の個体を出す位置）
+-- - 岩の並び（Narabi）は、落石地点の真ん中の岩と左右の岩を上から見て囲む、向きのある四角（RakusekiService が岩の形から作る）
+-- - 並びの中（縁から外へ余裕まで）の点は、区間の向きに沿って、並びの外（縁から余裕）へ移す（oshidasu）。移す側は、渡した側か、
+--   無ければ今いる側（真ん中の線の上なら区間の向きの側）。岩の柱は地面の下まであり、重なったままだと地面の下へ押し出されるため
+-- - sotoOf は、いくつもの並びのどれの中にも無い位置へ寄せる。側を決める点を渡すと、その点の側へ移す（下忍の個体は部隊の位置の
+--   側に出す。岩の向こうに出して部隊から切り離さない）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -37,6 +44,25 @@ export type Iwa = {
 
 -- 岩ごとに決めたこと。残さないときは理由を添える
 export type Kekka = { nokosu: boolean, riyu: Riyu? }
+
+-- 落石地点の岩の並び（真ん中の岩と左右の岩を上から見て囲む、向きのある四角）。中心 (x, z)、岩の並ぶ向き (ux, uz)（長さ 1。
+-- 区間の向きに直角）とその向きの半分の長さ hu、区間の向き (uz, -ux)（kyotenA から kyotenB）の半分の長さ hv
+export type Narabi = { x: number, z: number, ux: number, uz: number, hu: number, hv: number }
+
+-- 並びの中の岩の、上から見た円。並ぶ向きの位置 u と半径 r
+export type Maru = { u: number, r: number }
+
+-- 個体を出す・置き直す位置を岩の外へ寄せた所（窓口の DumpRakuseki の記録の種類）
+-- - Genin 下忍の個体（増援の個体を含む）を部隊の周りに出す位置の候補（GeninKotaiService）
+-- - Karada 体を出す位置（EnemyService。部隊の下忍の個体は Genin で寄せた後なので、ふつうは窓口で出す敵だけ）
+-- - Jonin 上忍と首領の個体を、データの位置に出す位置（JoninKotaiService）
+-- - Fukki 道の障壁の範囲の外にいた個体を、範囲の中へ戻す位置（EnemyService・JoninKotaiService）
+export type Yose = "Genin" | "Karada" | "Jonin" | "Fukki"
+
+-- 真ん中の線の上とみなす、区間の向きの距離（スタッド）
+local SEN = 0.01
+-- 縁の上を外とみなすための誤差（寄せた点をもう一度寄せない）
+local EPS = 1e-6
 
 local Rakuseki = {}
 
@@ -118,6 +144,83 @@ function Rakuseki.kigenOf(expiresAt: number, startedAt: number, nokosu: boolean,
 		return startedAt + duration
 	end
 	return expiresAt
+end
+
+-- 並びの中の座標（岩の並ぶ向き u と、区間の向き v）
+local function localOf(narabi: Narabi, x: number, z: number): (number, number)
+	local dx, dz = x - narabi.x, z - narabi.z
+	return dx * narabi.ux + dz * narabi.uz, dx * narabi.uz - dz * narabi.ux
+end
+
+-- 点 (x, z) が、区間の向きに見て岩の並びのどちら側か。区間の向きの側は 1、逆は -1、真ん中の線の上（SEN 未満）は 0
+function Rakuseki.gawaOf(narabi: Narabi, x: number, z: number): number
+	local _, v = localOf(narabi, x, z)
+	if math.abs(v) < SEN then
+		return 0
+	end
+	return if v < 0 then -1 else 1
+end
+
+-- 点 (x, z) が岩の並びの中か（縁から外へ yoyu までを中とみなす。縁の上は外）
+function Rakuseki.narabiNoNaka(narabi: Narabi, x: number, z: number, yoyu: number): boolean
+	local u, v = localOf(narabi, x, z)
+	return math.abs(u) < narabi.hu + yoyu - EPS and math.abs(v) < narabi.hv + yoyu - EPS
+end
+
+-- 点 (x, z) が岩の並びの中（縁から外へ yoyu まで）なら、区間の向きに沿って、gawa の側（1 か -1。省くか 0 なら今いる側、
+-- 真ん中の線の上なら区間の向きの側）の並びの外（縁から yoyu）へ移した点を返す。中でなければそのまま。3つ目は移したか
+function Rakuseki.oshidasu(narabi: Narabi, x: number, z: number, yoyu: number, gawa: number?): (number, number, boolean)
+	if not Rakuseki.narabiNoNaka(narabi, x, z, yoyu) then
+		return x, z, false
+	end
+	local _, v = localOf(narabi, x, z)
+	local side = if gawa and gawa ~= 0 then gawa else Rakuseki.gawaOf(narabi, x, z)
+	if side == 0 then
+		side = 1
+	end
+	local dv = side * (narabi.hv + yoyu) - v
+	return x + narabi.uz * dv, z - narabi.ux * dv, true
+end
+
+-- 点 (x, z) を、岩の並びの一覧 list のどれの中（縁から外へ yoyu まで）にも無い位置へ寄せる（並びごとに oshidasu）。
+-- (refX, refZ) を渡すと、並びごとにその点の側へ移す（その点が真ん中の線の上なら今いる側）。移した先がほかの並びの中なら、
+-- そこからまた移す（並びの数だけ繰り返す）。3つ目は移したか
+function Rakuseki.sotoOf(
+	list: { Narabi },
+	x: number,
+	z: number,
+	yoyu: number,
+	refX: number?,
+	refZ: number?
+): (number, number, boolean)
+	local moved = false
+	for _ = 1, #list do
+		local again = false
+		for _, narabi in list do
+			local gawa = if refX and refZ then Rakuseki.gawaOf(narabi, refX, refZ) else nil
+			local nx, nz, oshita = Rakuseki.oshidasu(narabi, x, z, yoyu, gawa)
+			if oshita then
+				x, z = nx, nz
+				again, moved = true, true
+			end
+		end
+		if not again then
+			break
+		end
+	end
+	return x, z, moved
+end
+
+-- 点 (x, z) が、岩の並び narabi の岩（maru の円）のどれかの中か（体の中心が岩の柱に埋まっているか。窓口の確かめ用）
+function Rakuseki.iwaNiUmaru(narabi: Narabi, maru: { Maru }, x: number, z: number): boolean
+	local u, v = localOf(narabi, x, z)
+	for _, item in maru do
+		local du = u - item.u
+		if du * du + v * v < item.r * item.r then
+			return true
+		end
+	end
+	return false
 end
 
 return Rakuseki

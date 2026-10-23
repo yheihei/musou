@@ -71,6 +71,9 @@
 -- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、個体を出す位置を通れる範囲の中（縁から
 --   MichiShoheki 節の KotaiFuchi 内側）へ寄せてから、区画・地面・視界を確かめる（壁の外や壁の上に出さない）。
 --   出す数と出し入れの決まりは変えない
+-- - 出す位置がその部隊の軍を止める秘計の落石の岩の並びの中なら、部隊の位置の側の岩の外へ寄せてから、区画・地面・視界を確かめる
+--   （RakusekiService.sotoOf。#99。地面の高さの計算は岩を数えないので、そのままだと柱の中に出て地面の下へ落ちる。部隊の側へ
+--   寄せて、岩の向こうに出して部隊から切り離さない）。増援の部隊の個体も同じ。岩に止められない軍（落石を使った軍）は変えない
 -- - 体の色は、出撃したステージの軍のクランの色（味方軍はストーリーのクラン、敵軍は敵軍のクラン。Stages.clanOf）
 -- - 味方軍の個体はプレイヤーを狙わず、いつも部隊の位置の周りの自分の位置へ戻る（部隊について歩く。EnemyService）
 -- - 増援の部隊（ButaiService.zoenOf。#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）の個体は、部隊の周りと
@@ -138,6 +141,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local KukakuService = require(script.Parent.KukakuService)
 local KyotenService = require(script.Parent.KyotenService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
+local RakusekiService = require(script.Parent.RakusekiService)
 local StageService = require(script.Parent.StageService)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 
@@ -516,16 +520,23 @@ local function dematerialize(
 	return removed, kept
 end
 
--- 部隊の位置 center から距離 inner〜outer の輪の中（inner が 0 なら円の中）から、個体を出す位置を1か所選ぶ。
--- 道の障壁を置いている間は、通れる範囲の中へ寄せる。
+-- 軍 gun の部隊の位置 center から距離 inner〜outer の輪の中（inner が 0 なら円の中）から、個体を出す位置を1か所選ぶ。
+-- 道の障壁を置いている間は、通れる範囲の中へ寄せる。その軍を止める落石の岩の並びの中なら、部隊の位置の側の岩の外へ寄せる。
 -- 区画の外か、地面が無ければ nil。返す位置の高さは、視界にかかるかを確かめる高さ（地面から体の中ほど）
-local function pickSpot(center: { x: number, z: number }, bounds: BasePart, inner: number, outer: number): Vector3?
+local function pickSpot(
+	center: { x: number, z: number },
+	gun: Gun.Gun,
+	bounds: BasePart,
+	inner: number,
+	outer: number
+): Vector3?
 	local angle = math.random() * math.pi * 2
 	local reach = GeninKotai.ringReach(math.random(), inner, outer)
 	local x, z = center.x + math.cos(angle) * reach, center.z + math.sin(angle) * reach
 	if MichiShohekiService.isActive() then
 		x, z = MichiShohekiService.clamp(x, z)
 	end
+	x, z = RakusekiService.sotoOf(gun, x, z, center.x, center.z, "Genin")
 	local groundY = if insideBounds(bounds, Vector3.new(x, 0, z)) then Ground.heightAt(x, z) else nil
 	return if groundY then Vector3.new(x, groundY + BODY_CENTER_HEIGHT, z) else nil
 end
@@ -542,19 +553,21 @@ local function awayFromAll(position: Vector3, watchers: { KotaiHaibun.Member }):
 	return true
 end
 
--- 部隊の位置 center の周りから、個体を出す位置を1か所探す。部隊の周り（Spread の円）、次に Spread〜WideSpread の輪
--- （空待ちの対策を使うときだけ）から、出し入れしてよい位置（popSafe）を選ぶ。karamachi（空待ちの Karamachi か増援の Zoen）なら、
--- どちらも視界の中のとき、WideSpread の円の中の数か所から、戦場を見ているメンバー全員から KaramachiMinDistance より離れた位置のうち、
--- メンバーに一番近い位置を選ぶ（視界の中に出す。目の前は避け、早く攻めて来られる位置にする）。
+-- 軍 gun の部隊の位置 center の周りから、個体を出す位置を1か所探す（pickSpot）。部隊の周り（Spread の円）、次に
+-- Spread〜WideSpread の輪（空待ちの対策を使うときだけ）から、出し入れしてよい位置（popSafe）を選ぶ。karamachi（空待ちの
+-- Karamachi か増援の Zoen）なら、どちらも視界の中のとき、WideSpread の円の中の数か所から、戦場を見ているメンバー全員から
+-- KaramachiMinDistance より離れた位置のうち、メンバーに一番近い位置を選ぶ（視界の中に出す。目の前は避け、早く攻めて来られる
+-- 位置にする）。
 -- 見つからなければ nil。視界にかかって見送った位置の数を添える
 local function findSpot(
 	center: { x: number, z: number },
+	gun: Gun.Gun,
 	watchers: { KotaiHaibun.Member },
 	bounds: BasePart,
 	karamachi: SpotKind?
 ): (Vector3?, SpotKind?, number)
 	local seen = 0
-	local near = pickSpot(center, bounds, 0, Config.GeninKotai.Spread)
+	local near = pickSpot(center, gun, bounds, 0, Config.GeninKotai.Spread)
 	if near then
 		if popSafe(near, watchers) then
 			return near, "Near", seen
@@ -564,7 +577,7 @@ local function findSpot(
 	if not karamachiEnabled then
 		return nil, nil, seen
 	end
-	local wide = pickSpot(center, bounds, Config.GeninKotai.Spread, Config.GeninKotai.WideSpread)
+	local wide = pickSpot(center, gun, bounds, Config.GeninKotai.Spread, Config.GeninKotai.WideSpread)
 	if wide then
 		if popSafe(wide, watchers) then
 			return wide, "Wide", seen
@@ -575,7 +588,7 @@ local function findSpot(
 		local best: Vector3? = nil
 		local bestDistance = math.huge
 		for _ = 1, KARAMACHI_CANDIDATES do
-			local spot = pickSpot(center, bounds, 0, Config.GeninKotai.WideSpread)
+			local spot = pickSpot(center, gun, bounds, 0, Config.GeninKotai.WideSpread)
 			if spot and awayFromAll(spot, watchers) then
 				local distance = nearestDistance(spot, watchers)
 				if distance < bestDistance then
@@ -590,15 +603,16 @@ local function findSpot(
 	return nil, nil, seen
 end
 
--- 部隊の位置 center の周りに、個体を出し入れしてよい位置があるか（materialize と同じ選び方で数か所を試すだけで、出さない。
--- 空待ちの視界の中は数えない）。味方軍の部隊が、個体を出すために敵軍の個体に枠の返却を求めるかを決めるのに使う
+-- 軍 gun の部隊の位置 center の周りに、個体を出し入れしてよい位置があるか（materialize と同じ選び方で数か所を試すだけで、
+-- 出さない。空待ちの視界の中は数えない）。味方軍の部隊が、個体を出すために敵軍の個体に枠の返却を求めるかを決めるのに使う
 local function canMaterialize(
 	center: { x: number, z: number },
+	gun: Gun.Gun,
 	watchers: { KotaiHaibun.Member },
 	bounds: BasePart
 ): boolean
 	for _ = 1, SPAWNABLE_TRIES do
-		if findSpot(center, watchers, bounds, nil) then
+		if findSpot(center, gun, watchers, bounds, nil) then
 			return true
 		end
 	end
@@ -623,7 +637,7 @@ local function materialize(
 		if spawned >= count then
 			break
 		end
-		local spot, kind, seenHere = findSpot(center, watchers, bounds, karamachi)
+		local spot, kind, seenHere = findSpot(center, gun, watchers, bounds, karamachi)
 		seen += seenHere
 		if spot and kind then
 			local model = EnemyService.spawnKotai(butaiId, gun, spot.X, spot.Z, color)
@@ -681,12 +695,14 @@ local function updateRequests(
 )
 	local present: { [string]: number } = {}
 	local centers: { [string]: { x: number, z: number } } = {}
+	local guns: { [string]: Gun.Gun } = {}
 	for _, state in states do
 		present[state.id] = state.present
 		centers[state.id] = { x = state.x, z = state.z }
+		guns[state.id] = state.gun
 	end
 	local nextRequests, notes = GeninKotai.updateRequests(plan, present, requests, function(id: string): boolean
-		return canMaterialize(centers[id], watchers, bounds)
+		return canMaterialize(centers[id], guns[id], watchers, bounds)
 	end, Config.GeninKotai.MikataReclaimStep)
 
 	for id, note in notes do
