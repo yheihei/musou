@@ -759,23 +759,26 @@ test(
 		expect(x).toBeNear(-38.3, 1e-6)
 		expect(z).toBeNear(0, 1e-6)
 		-- 縁から 0.1〜1.9 の帯のどこからでも、壁に沿った行き先・拠点の中・道の先の K2 へ、手前 0.8 で止まる歩き
-		-- （速さ 16 × 0.25 秒）で着き、2 回続けて歩き出さないことが無い
-		for _, haba in { 0.1, 0.5, 1, 1.5, 1.7, 1.9, 1.99 } do
-			for _, zz in { -30, -10, 10, 30 } do
-				for _, to in { { x = -38, z = -36 }, { x = -38, z = 36 }, { x = 30, z = 0 }, { x = 0, z = -300 } } do
-					local arrived, _, nagai = humanoidTsuzukeru(
-						hani,
-						{ x = -42 + haba, z = zz },
-						to,
-						4,
-						0.8,
-						Config.GeninKotai.HomeRadius,
-						300
-					)
-					if not arrived or nagai >= 2 then
-						error(
-							`縁から {haba} の (-{42 - haba}, {zz}) から ({to.x}, {to.z}) へ着かない（歩き出さない続き {nagai}）`
+		-- （速さ 16 と、今の増援の速さ（Zoen 節の Speed。#181 の PM判断 2026-10-23 15:45 で 24）× 考える間隔 0.25 秒）で着き、
+		-- 2 回続けて歩き出さないことが無い
+		for _, ippo in { 16 * 0.25, Config.Zoen.Speed * Config.EnemyAI.AITickInterval } do
+			for _, haba in { 0.1, 0.5, 1, 1.5, 1.7, 1.9, 1.99 } do
+				for _, zz in { -30, -10, 10, 30 } do
+					for _, to in { { x = -38, z = -36 }, { x = -38, z = 36 }, { x = 30, z = 0 }, { x = 0, z = -300 } } do
+						local arrived, _, nagai = humanoidTsuzukeru(
+							hani,
+							{ x = -42 + haba, z = zz },
+							to,
+							ippo,
+							0.8,
+							Config.GeninKotai.HomeRadius,
+							300
 						)
+						if not arrived or nagai >= 2 then
+							error(
+								`一歩 {ippo} で、縁から {haba} の (-{42 - haba}, {zz}) から ({to.x}, {to.z}) へ着かない（歩き出さない続き {nagai}）`
+							)
+						end
 					end
 				end
 			end

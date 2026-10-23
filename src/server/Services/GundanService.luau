@@ -1344,7 +1344,9 @@ local function registerDebugCommands()
 			.. "合流の待った秒 machi・見えている兵 kotai・一番遠い兵 kotaiKyori・合流の理由 riyu（Gouryu・Machikiri）・走る間に見えていた"
 			.. "兵の最多 saidai と、Machikiri なら将から遠く残った兵 tooi（名前 name・距離 kyori・狙い nerai・被弾の反応 hanno・"
 			.. "届かなかった理由の手がかり riyu）、見えている兵 0 なら見えない理由の手がかり mienai（Kengai 実体化圏の外・Mokuhyo0 個体の"
-			.. "目標 0・Dasenai 目標はあるが出せていない）・データの位置から一番近いプレイヤーまでの距離 purei・個体の目標 mokuhyo）。"
+			.. "目標 0・Dasenai 目標はあるが出せていない）・データの位置から一番近いプレイヤーまでの距離 purei・個体の目標 mokuhyo、"
+			.. "kind が Gouryu なら合流した増援の部隊 zoen（butai は合流先）・便を出してから合流までの秒 hashiru・見えている兵が初めて"
+			.. "出るまでの秒 mieru・その間に将が動いたまっすぐの距離 susumi・便を出したときに将が部隊を率いていなければ butaiNashi）。"
 			.. "軍団の状態 jotai は Kenzai・Zoen（増援）・Kikan・KikanFuno・Saihen・Totsugeki（突撃）・SaihenChudan・Saikimachi・Taijo"
 			.. "（Kikan・KikanFuno・SaihenChudan は今は入らない）",
 		function()

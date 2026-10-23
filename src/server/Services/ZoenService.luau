@@ -23,7 +23,10 @@
 --   残った兵の名前・距離・狙い・届かなかった理由の手がかり（Zoen.todokanaiRiyuOf）を記録と出力に添える（上限は詰まりの対策として残す）。
 --   見えている兵 0 で合流したときは、見えない理由の手がかり（Zoen.mienaiRiyuOf。Kengai 実体化圏の外・Mokuhyo0 個体の目標 0・
 --   Dasenai 目標はあるが出せていない）と、データの位置から一番近いプレイヤーまでの距離・個体の目標（GeninKotaiService.wakuOf。
---   最後の出し入れの判断の値）・走る間に見えていた兵の最多を記録と出力に添える（#181 の残件。動きは変えない）
+--   最後の出し入れの判断の値）・走る間に見えていた兵の最多を記録と出力に添える（#181 の残件。動きは変えない）。どの合流にも、
+--   合流した増援の部隊 ID・便を出してから合流までの秒・見えている兵が初めて出るまでの秒・その間に将（率いる部隊があれば部隊）が
+--   動いたまっすぐの距離・便を出したときに将が率いる部隊を持っていなかったかを記録と出力に添える（#181 の PM判断 2026-10-23 15:45 の
+--   確認条件「出現→実合流時間」。止まっている将・部隊を率いて進む将・部隊を失って歩く将を分けて見る。動きは変えない）
 -- - 合流: Gundan.gouryu で将の率いる部隊へ移し（合流する前に倒れた分は、間隔の初めの douki で損耗にしてある）、戦場の率いる部隊の
 --   兵数を同じだけ増やし（ButaiService.changeHeisu）、出ている個体を合流した部隊の個体にして（GeninKotaiService.transfer。個体を
 --   消さずに歩かせる）、増援の部隊を外す。率いる部隊が無ければ（増援・突撃の上忍）、その兵で将の位置に率いる部隊を作り、将に
@@ -76,6 +79,16 @@ export type Dekigoto = {
 	mienai: string?,
 	purei: number?,
 	mokuhyo: number?,
+	-- 合流したときの、合流した増援の部隊 ID（butai は合流先の将の部隊）と、便を出してから合流までの秒 hashiru・便を出してから見えている
+	-- 兵が初めて出るまでの秒 mieru（帳簿を進める間隔ごとに数える。出なければ nil）・便を出したときの将（率いる部隊があれば部隊）の位置
+	-- から合流したときの将の位置までのまっすぐの距離 susumi・便を出したときに将が率いる部隊を持っていなかったら butaiNashi（true。
+	-- 部隊を失って単騎で歩く将を、部隊を率いて進む将・止まっている将と分ける）（#181 の PM判断 2026-10-23 15:45 の確認条件
+	-- 「出現→実合流時間」。動きは変えない）
+	zoen: string?,
+	hashiru: number?,
+	mieru: number?,
+	susumi: number?,
+	butaiNashi: boolean?,
 }
 
 -- 待つ上限で合流したときに遠く残った見えている兵1体（Dekigoto の tooi）
@@ -100,6 +113,11 @@ local ashiatoOf: { [string]: Butai.Point } = {}
 local tochakuAtOf: { [string]: number } = {}
 -- 増援の部隊 ID から引く、走る間に見えていた兵の数の最多（帳簿を進める間隔ごとに数える。#181 の残件）
 local saidaiOf: { [string]: number } = {}
+-- 増援の部隊 ID から引く、便を出した時刻（os.clock）と、そのときの将（率いる部隊があれば部隊）の位置と、将が率いる部隊を持って
+-- いなかったか（#181 の PM判断 2026-10-23 15:45 の確認条件の記録。動きは変えない）
+local binOf: { [string]: { at: number, sho: Butai.Point, butaiNashi: boolean } } = {}
+-- 増援の部隊 ID から引く、見えている兵が初めて出た時刻（os.clock。帳簿を進める間隔ごとに数える）
+local mieAtOf: { [string]: number } = {}
 -- 見えている兵が近づくまで合流を待つか（#181 の PM判断 2026-10-23 朝。窓口の SetZoenKotai で比べるときに切る）
 local kotaiMachiEnabled = true
 -- 軍団 ID から引く、増援の部隊に振った番号
@@ -150,6 +168,8 @@ function ZoenService.clear(now: number?)
 	table.clear(ashiatoOf)
 	table.clear(tochakuAtOf)
 	table.clear(saidaiOf)
+	table.clear(binOf)
+	table.clear(mieAtOf)
 	table.clear(numberOf)
 	table.clear(kiroku)
 	startedAt = now or os.clock()
@@ -160,6 +180,8 @@ function ZoenService.forget(butaiId: string)
 	ashiatoOf[butaiId] = nil
 	tochakuAtOf[butaiId] = nil
 	saidaiOf[butaiId] = nil
+	binOf[butaiId] = nil
+	mieAtOf[butaiId] = nil
 end
 
 -- 見えている兵が近づくまで合流を待つかを切り替える（#181 の比べる設定。窓口の SetZoenKotai。個体の速さは GeninKotaiService.setZoenSpeed）
@@ -215,7 +237,8 @@ end
 
 -- 増援の部隊を将の部隊に合流させる（決まりは冒頭のコメント）
 -- kansoku は合流したときの様子（待った秒数・見えている兵の数・一番遠い兵までの距離・理由と、待つ上限で合流したときの遠く残った兵と、
--- 走る間に見えていた兵の最多と、見えている兵 0 のときの手がかり・一番近いプレイヤーまでの距離・個体の目標。記録に残す）
+-- 走る間に見えていた兵の最多と、見えている兵 0 のときの手がかり・一番近いプレイヤーまでの距離・個体の目標と、便を出してから合流までの
+-- 秒・見えている兵が出るまでの秒・その間に将が動いた距離。記録に残す）
 local function gouryu(
 	current: Gundan.State,
 	gundan: Gundan.Gundan,
@@ -232,6 +255,10 @@ local function gouryu(
 		mienai: Zoen.MienaiRiyu?,
 		purei: number?,
 		mokuhyo: number?,
+		hashiru: number?,
+		mieru: number?,
+		susumi: number?,
+		butaiNashi: boolean?,
 	}
 )
 	local move = Gundan.gouryu(current, butai.id)
@@ -265,6 +292,8 @@ local function gouryu(
 	ashiatoOf[butai.id] = nil
 	tochakuAtOf[butai.id] = nil
 	saidaiOf[butai.id] = nil
+	binOf[butai.id] = nil
+	mieAtOf[butai.id] = nil
 	-- 増援の部隊は帳簿からもう外れている（部隊を外す前の関数は、帳簿に無い部隊を何もせずに通す）
 	ButaiService.remove(butai.id, "Henkyaku")
 	local kazu = kazuFor(gundan.id)
@@ -285,6 +314,11 @@ local function gouryu(
 		mienai = kansoku.mienai,
 		purei = if kansoku.purei then round(kansoku.purei) else nil,
 		mokuhyo = kansoku.mokuhyo,
+		zoen = butai.id,
+		hashiru = if kansoku.hashiru then round(kansoku.hashiru) else nil,
+		mieru = if kansoku.mieru then round(kansoku.mieru) else nil,
+		susumi = if kansoku.susumi then round(kansoku.susumi) else nil,
+		butaiNashi = kansoku.butaiNashi,
 	})
 	local tooi = kansoku.tooi
 	local tooiPart = if tooi and #tooi > 0 then `。届かなかった兵 {tooiText(tooi)}` else ""
@@ -293,12 +327,22 @@ local function gouryu(
 	local mienaiPart = if mienai
 		then `（{mienai}・プレイヤーから {if kansoku.purei then round(kansoku.purei) else "-"}・目標 {kansoku.mokuhyo or "-"}・走る間の最多 {kansoku.saidai}）`
 		else ""
+	-- 便を出してから合流までの秒・見えている兵が出てから合流までの秒・その間に将が動いた距離（#181 の PM判断 2026-10-23 15:45）
+	local hashiru = kansoku.hashiru
+	local mieru = kansoku.mieru
+	local jikanPart = if hashiru
+		then `。出してから {round(hashiru)} 秒（見えてから {if mieru then round(hashiru - mieru) else "-"} 秒）・将が動いた {if kansoku.susumi
+			then round(kansoku.susumi)
+			else "-"}{if kansoku.butaiNashi then "（出したとき部隊なし）" else ""}`
+		else ""
 	log(
 		`増援 {butai.id} が上忍 {jonin.id} に合流した（{move.amount} 兵を部隊 {move.butai} へ{if move.created
 			then "。部隊を作り直した"
 			else ""}。待った秒 {if kansoku.machi then round(kansoku.machi) else 0}・見えている兵 {kansoku.kotai}{mienaiPart}・一番遠い兵 {if kansoku.kotaiKyori
 			then round(kansoku.kotaiKyori)
-			else "-"}・{kansoku.riyu}{tooiPart}。予備兵 {gundan.yobihei}・合流中 {Gundan.zoenHeisuOf(gundan)}）`
+			else "-"}・{kansoku.riyu}{tooiPart}{jikanPart}。予備兵 {gundan.yobihei}・合流中 {Gundan.zoenHeisuOf(
+			gundan
+		)}）`
 	)
 end
 
@@ -315,13 +359,16 @@ local function oikake(butai: Butai.Butai, target: Butai.Point)
 	end
 end
 
--- 増援の便を1つ出す。出せたら true
+-- 増援の便を1つ出す。sho は出すときの将（率いる部隊があれば部隊）の位置、butaiNashi は将が率いる部隊を持っていないか（記録に使う）。
+-- 出せたら true
 local function dispatch(
 	current: Gundan.State,
 	gundan: Gundan.Gundan,
 	jonin: Jonin.Jonin,
 	amount: number,
 	shutsugen: Zoen.Shutsugen,
+	sho: Butai.Point,
+	butaiNashi: boolean,
 	now: number
 ): boolean
 	local id = newZoenId(current, gundan)
@@ -346,6 +393,7 @@ local function dispatch(
 	ButaiService.setMokutekichi(id, shutsugen.mokutekichi, shutsugen.keiyuten)
 	ButaiService.setRiyu(id, "Gouryu", jonin.displayName)
 	ashiatoOf[id] = shutsugen.mokutekichi
+	binOf[id] = { at = now, sho = { x = sho.x, z = sho.z }, butaiNashi = butaiNashi }
 	local kyori = Butai.distance(created.position, shutsugen.mokutekichi)
 	local kazu = kazuFor(gundan.id)
 	kazu.bin += 1
@@ -399,6 +447,9 @@ function ZoenService.step(current: Gundan.State, gundan: Gundan.Gundan, jonin: J
 		local kotai = GeninKotaiService.kotaiPointsOf(zoenId)
 		local saidai = math.max(saidaiOf[zoenId] or 0, #kotai)
 		saidaiOf[zoenId] = saidai
+		if #kotai > 0 and not mieAtOf[zoenId] then
+			mieAtOf[zoenId] = now
+		end
 		local tochakuAt = tochakuAtOf[zoenId]
 		local ok, riyu = Zoen.gouryuOf({
 			position = butai.position,
@@ -411,6 +462,9 @@ function ZoenService.step(current: Gundan.State, gundan: Gundan.Gundan, jonin: J
 		if ok then
 			-- 見えている兵 0 なら、最後の出し入れの判断のデータの位置からプレイヤーまでの距離と目標で手がかりを選ぶ（#181 の残件）
 			local waku = if #kotai == 0 then GeninKotaiService.wakuOf(zoenId) else nil
+			-- 便を出してから合流までの秒・見えている兵が出るまでの秒・将が動いた距離（#181 の PM判断 2026-10-23 15:45 の確認の記録）
+			local bin = binOf[zoenId]
+			local mieAt = mieAtOf[zoenId]
 			gouryu(current, gundan, jonin, butai, now, {
 				machi = if tochakuAt then now - tochakuAt else nil,
 				kotai = #kotai,
@@ -422,6 +476,10 @@ function ZoenService.step(current: Gundan.State, gundan: Gundan.Gundan, jonin: J
 				mienai = if waku then Zoen.mienaiRiyuOf(#kotai, waku.kyori, waku.mokuhyo) else nil,
 				purei = if waku then waku.kyori else nil,
 				mokuhyo = if waku then waku.mokuhyo else nil,
+				hashiru = if bin then now - bin.at else nil,
+				mieru = if bin and mieAt then mieAt - bin.at else nil,
+				susumi = if bin then Butai.distance(bin.sho, target) else nil,
+				butaiNashi = if bin and bin.butaiNashi then true else nil,
 			})
 		else
 			-- 見えている兵を待つ間も、将が動けば追いかける
@@ -444,7 +502,7 @@ function ZoenService.step(current: Gundan.State, gundan: Gundan.Gundan, jonin: J
 	if plan.riyu ~= "Bin" then
 		return
 	end
-	local _, ledId = targetOf()
+	local sho, ledId = targetOf()
 	-- 出せなかった理由を、替わったときだけ記録と出力に出す
 	local function fusei(kind: string, message: string)
 		riyuOf[gundan.id] = kind
@@ -476,7 +534,7 @@ function ZoenService.step(current: Gundan.State, gundan: Gundan.Gundan, jonin: J
 		)
 		return
 	end
-	if dispatch(current, gundan, jonin, plan.amount, shutsugen, now) then
+	if dispatch(current, gundan, jonin, plan.amount, shutsugen, sho, ledId == nil, now) then
 		nextAtOf[gundan.id] = Zoen.tsugiOf(now)
 		fuseiOf[gundan.id] = nil
 	else
@@ -496,6 +554,8 @@ function ZoenService.onGekiha(gundan: Gundan.Gundan, zoenIds: { string }, now: n
 	for _, id in zoenIds do
 		ashiatoOf[id] = nil
 		saidaiOf[id] = nil
+		binOf[id] = nil
+		mieAtOf[id] = nil
 		if ButaiService.setZoen(id, nil) then
 			ButaiService.setMokutekichi(id, nil)
 			ButaiService.setRiyu(id, nil)
