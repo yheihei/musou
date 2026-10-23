@@ -49,13 +49,14 @@
 --     同じく HojuMachi 秒で目標までの不足分を足し、B の間隔はそこから数え直す。両軍の拠点。攻められていない拠点と対象の外の
 --     拠点は A のまま。短い間隔に替わったときに前の間隔で数えた分が余っても続けて補充しない）
 --   - 守備のいない拠点の制圧の加速（C。#134 の PM判断 2026-10-24 JST で既定にした。窓口の SetMushubiKasoku off で前の A と
---     比べる）を使う間は、C の対象の拠点のうち、守備のいない減りが起きていて、範囲の中に拠点の軍の
---     倒れていない上忍・首領（データの位置）がいない拠点だけ、1秒あたりの減りを C の値にする。間隔ごとに今の守備と上忍・首領で
---     決め直すので、帰還・増援・補充で守備が戻れば次の間隔で止まる。加速で減った耐久は、記録の理由を MushubiKasoku に
---     分ける（Mushubi と合わせて守備のいない拠点の減りの全部）
+--     比べる）を使う間は、C の対象の拠点のうち、守備のいない減りが起きていて、範囲の中に守る者（拠点の軍の倒れていない
+--     上忍・首領（データの位置）と、味方軍の拠点では生きている出撃したプレイヤー。HojuTempo.mamoruOf。プレイヤーは #134 の
+--     PM判断 2026-10-24 朝で足した）がいない拠点だけ、1秒あたりの減りを C の値にする。守る者がいる間は A の減りが続く
+--     （存在だけで無敵にしない）。間隔ごとに今の守備と守る者で決め直すので、帰還・増援・補充で守備が戻れば次の間隔で止まる。
+--     加速で減った耐久は、記録の理由を MushubiKasoku に分ける（Mushubi と合わせて守備のいない拠点の減りの全部）
 --   - B と C の組合せ（窓口の SetHojuKumiawase）は、どちらも本陣を除く通常拠点だけを対象にし、両軍の本陣は A のまま
--- - 守る者も補充も無い拠点（攻める軍が範囲の中にいて、データの守備の兵数が 0 で、守る上忍・首領がいなくて、孤立か予備兵切れで
---   補充できない拠点）も、残りの耐久を一度に減らさず、守備のいない減りで減らす（#134 の PM判断 2026-10-24 JST。2026-10-21 21:17 の
+-- - 守る者も補充も無い拠点（攻める軍が範囲の中にいて、データの守備の兵数が 0 で、守る者（上忍・首領と、味方軍の拠点では
+--   プレイヤー）がいなくて、孤立か予備兵切れで補充できない拠点）も、残りの耐久を一度に減らさず、守備のいない減りで減らす（#134 の PM判断 2026-10-24 JST。2026-10-21 21:17 の
 --   「次の更新で制圧する」を撤回した。満耐久の拠点が将の進入だけで次の更新に反転していた）。
 --   補充できない理由は窓口の DumpKyoten の hojuFuno で読む（予備兵は GundanService が setYobiheiProvider で渡す関数で引く）。
 --   制圧ごとに、守備（データ）が 0 になってから制圧までの秒を記録する（守備が 0 になった時刻は、兵数の減少の知らせと
@@ -730,8 +731,16 @@ local function joninNakaOf(entry: Entry): number
 	return count
 end
 
+-- 守備のいない拠点を守る者の内訳（#134 の PM判断 2026-10-24 朝）。範囲の中の拠点の軍の倒れていない上忍・首領の数と、
+-- 味方軍の拠点なら範囲の中の生きている出撃メンバーの数（敵軍の拠点のプレイヤーは攻める側なので 0）
+local function mamoruNakaOf(entry: Entry): (number, number)
+	local playerGun = entry.state.gun == PLAYER_GUN
+	return joninNakaOf(entry), if playerGun then #membersIn(entry) else 0
+end
+
 -- 守備のいない拠点で dt 秒のあいだに減る耐久と、C で加速したか。shubi は守備の兵数、kogeki は範囲の中の攻める軍の数。
--- 補充のテンポの比較の設定 settei で、C の対象の拠点で守備のいない減りが起きる間だけ、範囲の中の上忍・首領を数える（#134）
+-- 補充のテンポの比較の設定 settei で、C の対象の拠点で守備のいない減りが起きる間だけ、範囲の中の守る者（上忍・首領と、
+-- 味方軍の拠点ではプレイヤー。HojuTempo.mamoruOf）を数える（#134）
 local function mushubiOf(
 	entry: Entry,
 	settei: HojuTempo.Settei,
@@ -741,8 +750,12 @@ local function mushubiOf(
 ): (number, boolean)
 	local honjin = entry.state.honjin
 	local kasokuKiku = HojuTempo.kasokuKikuOf(settei, honjin) and shubi <= 0 and kogeki > 0
-	local joninNaka = if kasokuKiku then joninNakaOf(entry) else 0
-	return HojuTempo.mushubiDamage(shubi, kogeki, joninNaka, honjin, dt, settei)
+	local mamoru = 0
+	if kasokuKiku then
+		local joninNaka, memberNaka = mamoruNakaOf(entry)
+		mamoru = HojuTempo.mamoruOf(joninNaka, memberNaka, entry.state.gun == PLAYER_GUN)
+	end
+	return HojuTempo.mushubiDamage(shubi, kogeki, mamoru, honjin, dt, settei)
 end
 
 -- 補充元の帳簿（#134 の窓口の確認用）。補充に使う軍団の ID と予備兵。補充を受ける守備の部隊がいればその部隊の軍団、いなければ
@@ -1201,8 +1214,9 @@ local function describe(entry: Entry): { [string]: any }
 			hojuIn = if hojuIn then math.min(hojuIn, kankaku) else kankaku
 		end
 	end
-	-- 今の守備のいない減りの種類（減っていなければ nil。C の対象で上忍・首領がいなければ C、ほかは A）
+	-- 今の守備のいない減りの種類（減っていなければ nil。C の対象で守る者がいなければ C、ほかは A）
 	local mushubi, kasoku = mushubiOf(entry, settei, shubiHeisu, kogeki, 1)
+	local mamoruJonin, mamoruPlayer = mamoruNakaOf(entry)
 	local zeroAt = shubiZeroAt[state.id]
 	local motoYobihei, motoGundan = hojuMotoOf(entry)
 	-- 守備の部隊ごとの帳簿（データの兵数と属する軍団）と実体（出ている個体の数・最後の判断の目標・足りない理由・出した位置の
@@ -1256,6 +1270,9 @@ local function describe(entry: Entry): { [string]: any }
 		hojuIn = hojuIn,
 		hojuKind = kind,
 		mushubiKind = if mushubi > 0 then (if kasoku then "C" else "A") else nil,
+		-- 守備のいない拠点を守る者の内訳（範囲の中の拠点の軍の倒れていない上忍・首領の数 jonin と、味方軍の拠点では範囲の中の
+		-- 生きている出撃メンバーの数 player。1 人でもいれば守備のいない減りは C でなく A。#134 の PM判断 2026-10-24 朝）
+		mamoru = { jonin = mamoruJonin, player = mamoruPlayer },
 		kogeki = kogeki,
 		-- 守備（データ）が 0 になってからの秒（守備がいれば無し）と、守備を補充できない理由（Koritsu か Yobihei。補充できれば
 		-- 無し。#134）
@@ -1334,7 +1351,9 @@ local function registerDebugCommands()
 			.. "一番近い出撃メンバーまでの距離 kyori・この戦闘で出した位置の種類ごとの数 dashikata（Near・Wide・Karamachi・Zoen））と"
 			.. "出ている個体の合計 jittai・次の補充までの秒 hojuIn（A は守備が目標を下回り"
 			.. "孤立していない間だけ）と今の補充の種類 hojuKind（A か B）・今の守備のいない"
-			.. "減りの種類 mushubiKind（A か C。減っていなければ無い）・守備（データ）が 0 になってからの秒 shubiNashi・"
+			.. "減りの種類 mushubiKind（A か C。減っていなければ無い）・守備のいない拠点を守る者の内訳 mamoru（拠点の軍の"
+			.. "上忍・首領の数 jonin と、味方軍の拠点では生きている出撃メンバーの数 player。いれば C でなく A）・"
+			.. "守備（データ）が 0 になってからの秒 shubiNashi・"
 			.. "守備を補充できない理由 hojuFuno（Koritsu か Yobihei。補充できれば無い）・補充元の帳簿 hojuMoto（補充に使う軍団 gundan と"
 			.. "予備兵 yobihei。陥落の後に取った拠点は取った軍の首領の軍団）・救援が要るか）を JSON で返す",
 		function()

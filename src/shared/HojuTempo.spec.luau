@@ -248,6 +248,32 @@ test(
 	end
 )
 
+test(
+	"守る者には、味方軍の拠点の範囲の中の生きているプレイヤーも数え、いれば C でなく A の減りが続く（#134 の 2026-10-24 朝）",
+	function()
+		-- 味方軍の拠点: 上忍・首領がいなくても、プレイヤーが1人いれば守る者
+		expect(HojuTempo.mamoruOf(0, 1, true)).toBe(1)
+		expect(HojuTempo.mamoruOf(1, 2, true)).toBe(3)
+		expect(HojuTempo.mamoruOf(0, 0, true)).toBe(0)
+		-- 敵軍の拠点のプレイヤーは攻める側なので数えない（上忍・首領だけ）
+		expect(HojuTempo.mamoruOf(0, 2, false)).toBe(0)
+		expect(HojuTempo.mamoruOf(1, 2, false)).toBe(1)
+		local on = settei({ kasoku = true, gensho = 3 })
+		-- 本人が守っている味方軍の拠点は A（毎秒 1）で減り続け（無敵にはしない）、離れると C（毎秒 3）
+		local mamoru = HojuTempo.mamoruOf(0, 1, true)
+		expect({ HojuTempo.mushubiDamage(0, 1, mamoru, false, 1, on, KYOTEN_PARAMS) }).toEqual({ 1, false })
+		expect({ HojuTempo.mushubiDamage(0, 1, HojuTempo.mamoruOf(0, 0, true), false, 1, on, KYOTEN_PARAMS) }).toEqual({
+			3,
+			true,
+		})
+		-- 敵軍の拠点でプレイヤーが攻めている間は、上忍・首領がいなければ C のまま
+		expect({ HojuTempo.mushubiDamage(0, 1, HojuTempo.mamoruOf(0, 1, false), false, 1, on, KYOTEN_PARAMS) }).toEqual({
+			3,
+			true,
+		})
+	end
+)
+
 test("C でも耐久は間隔ごとに少しずつ減り、一度に 0 にならない", function()
 	local kyoten = Kyoten.new("Chuo", false, "Tekigun", KYOTEN_PARAMS)
 	kyoten.taikyu = 6

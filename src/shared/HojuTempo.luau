@@ -13,8 +13,9 @@
 --   攻められていない拠点は A。間隔が替わった直後は、前の間隔で数えた分を今の間隔までにする（stepHoju）。
 --   守備の上限・孤立・軍団の帳簿で出せる兵数は、呼ぶ側（KyotenService）が今までどおり決める
 -- - C 守備のいない拠点の制圧の加速: 守備のいない減りが起きる間（データの守備の兵数が 0 で、攻める側が範囲の中にいる）のうち、
---   範囲の中に拠点の軍の倒れていない上忍・首領がいない間だけ、1秒あたりの減りを C の値にする。いる間は A。
---   前の判断を持ち越さず、呼ぶ側が間隔ごとに今の守備と上忍・首領で決め直すので、帰還・増援・補充で守備が戻れば次の間隔で止まる
+--   範囲の中に守る者（拠点の軍の倒れていない上忍・首領と、味方軍の拠点では生きている出撃したプレイヤー。mamoruOf。
+--   プレイヤーは 2026-10-24 朝の PM判断で足した）がいない間だけ、1秒あたりの減りを C の値にする。いる間は A。
+--   前の判断を持ち越さず、呼ぶ側が間隔ごとに今の守備と守る者で決め直すので、帰還・増援・補充で守備が戻れば次の間隔で止まる
 -- - B と C は、それぞれ効かせる拠点（対象 Taisho）を持つ。Zenbu は本陣も含む全部の拠点、Kyoten は本陣を除く通常拠点だけで、
 --   対象の外の拠点は A のまま。どちらも両軍の拠点に同じ決まりで効く
 -- - B と C の組合せ（2026-10-21 09:50 の PM判断）: 本陣を除く通常拠点だけに B と C を両方効かせ、両軍の本陣は A のままにする
@@ -426,7 +427,7 @@ function HojuTempo.kubunOf(honjin: boolean): Kubun
 	return if honjin then "Honjin" else "Kyoten"
 end
 
--- 設定 settei で、区分ごとに効く補充（攻められている間）と守備のいない減り（上忍・首領がいない間）の種類
+-- 設定 settei で、区分ごとに効く補充（攻められている間）と守備のいない減り（守る者がいない間）の種類
 function HojuTempo.tekiyoOf(settei: Settei?): { [string]: Tekiyo }
 	local result: { [string]: Tekiyo } = {}
 	for _, kubun in HojuTempo.KUBUN do
@@ -500,14 +501,22 @@ function HojuTempo.stepTick(
 	return kankaku, nextMachi, nextElapsed, nil
 end
 
+-- 守備のいない拠点を守る者の数（C を止めて A にする者。#134 の PM判断 2026-10-24 朝「無守備判定の『守る者』には、範囲内の
+-- 生存している所属側プレイヤーも含める」）。joninNaka は範囲の中の拠点の軍の倒れていない上忍・首領の数、memberNaka は範囲の中の
+-- 生きている出撃メンバーの数、playerGun は拠点がプレイヤーの軍（味方軍）の拠点か。敵軍の拠点のプレイヤーは攻める側なので
+-- 数えない。守る者がいても A の減りは続く（存在だけで拠点を無敵にしない）
+function HojuTempo.mamoruOf(joninNaka: number, memberNaka: number, playerGun: boolean): number
+	return math.max(joninNaka, 0) + (if playerGun then math.max(memberNaka, 0) else 0)
+end
+
 -- 守備のいない拠点で dt 秒のあいだに減る耐久と、C で加速したか。shubiHeisu はデータの守備の兵数、kogeki は範囲の中の
--- 攻める側の数、joninNaka は範囲の中の拠点の軍の倒れていない上忍・首領の数、honjin は本陣か。守備のいない減りが起きない
--- （守備がいるか、攻める側がいない）なら 0。C を使う設定でも、C の対象でない拠点と、上忍・首領がいる間は A の減り
+-- 攻める側の数、mamoru は範囲の中の守る者の数（mamoruOf）、honjin は本陣か。守備のいない減りが起きない
+-- （守備がいるか、攻める側がいない）なら 0。C を使う設定でも、C の対象でない拠点と、守る者がいる間は A の減り
 -- （Kyoten.mushubiDamage）。前の判断を持ち越さないので、守備が戻った間隔から減らない
 function HojuTempo.mushubiDamage(
 	shubiHeisu: number,
 	kogeki: number,
-	joninNaka: number,
+	mamoru: number,
 	honjin: boolean,
 	dt: number,
 	settei: Settei?,
@@ -517,7 +526,7 @@ function HojuTempo.mushubiDamage(
 	if base <= 0 then
 		return 0, false
 	end
-	if settei and joninNaka <= 0 and HojuTempo.kasokuKikuOf(settei, honjin) then
+	if settei and mamoru <= 0 and HojuTempo.kasokuKikuOf(settei, honjin) then
 		return math.max(settei.gensho, 0) * math.max(dt, 0), true
 	end
 	return base, false
