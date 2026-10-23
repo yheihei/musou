@@ -1,13 +1,14 @@
 --!strict
 local Config = require("./Config")
 local Kosen = require("./Kosen")
+local Kotaisen = require("./Kotaisen")
 local Stats = require("./Stats")
 local Tanki = require("./Tanki")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
-local PARAMS: Tanki.Params = { Power = 0.5 }
+local PARAMS: Tanki.Params = { Power = 0.5, Kogekisha = 4 }
 
 -- 敵軍の上忍の基本の能力値（Config.luau の Stats 節の Jonin）の単騎の上忍。士気は軍全体の開始時の値
 local function jonin(health: number?, shiki: number?): Tanki.JoninSide
@@ -137,13 +138,13 @@ test(
 )
 
 test(
-	"単騎の上忍は、個体として出ていても、個体が型で狙う相手を持たない間はデータの上で戦う（狙う相手を持つ間だけ個体に任せる）",
+	"単騎の上忍は、個体として出ていても、個体が実際に戦っていない間はデータの上で戦う（型で狙う相手を持つか、下忍の個体に斬りかかられている間だけ個体に任せる）",
 	function()
 		-- 個体が出ていない
 		expect(Tanki.fightsInData(true, false, false)).toBe(true)
 		-- 個体が出ているが、型で狙う相手がいない（敵軍の個体の近くにプレイヤーがいない、味方軍の個体の近くに敵軍の下忍の体がいない）
 		expect(Tanki.fightsInData(true, true, false)).toBe(true)
-		-- 個体が型で狙う相手を持つ間は、データの上では戦わない（二重に戦わない）
+		-- 個体が型で狙う相手を持つか、相手の軍の下忍の個体に斬りかかられている間は、データの上では戦わない（二重に戦わない）
 		expect(Tanki.fightsInData(true, true, true)).toBe(false)
 		-- 単騎でない上忍は、データの上で単騎の戦いをしない
 		expect(Tanki.fightsInData(false, false, false)).toBe(false)
@@ -165,5 +166,107 @@ test(
 		expect(Tanki.chikazukuIchi({ x = 5, z = 0 }, { x = 0, z = 0 }, 10)).toBe(nil)
 		expect(Tanki.chikazukuIchi({ x = 10, z = 0 }, { x = 0, z = 0 }, 10)).toBe(nil)
 		expect(Tanki.chikazukuIchi({ x = 0, z = 0 }, { x = 0, z = 0 }, 10)).toBe(nil)
+	end
+)
+
+-- 斬りかかる個体の候補（semeOf）
+local function kotai(id: string, x: number, z: number, ima: string?, machi: number?, gun: string?): Tanki.SemeKotai
+	return { id = id, gun = (gun or "Mikatagun") :: any, x = x, z = z, ima = ima, machi = machi or 0 }
+end
+
+local ZENSEN = Config.Zensen
+
+test(
+	"相手の軍の下忍の個体は、SearchRange 以内の単騎の上忍の個体へ、近い個体から Kogekisha 体まで斬りかかる",
+	function()
+		local mato: { Tanki.SemeMato } = { { id = "Jonin2", gun = "Tekigun", x = 0, z = 0 } }
+		local list = {
+			kotai("G1", 5, 0),
+			kotai("G2", 6, 0),
+			kotai("G3", 0, 7),
+			kotai("G4", 8, 0),
+			kotai("G5", 9, 0),
+			kotai("G6", ZENSEN.SearchRange + 1, 0),
+		}
+		local result = Tanki.semeOf(list, mato, nil, PARAMS, ZENSEN)
+		expect(result.G1).toBe("Jonin2")
+		expect(result.G2).toBe("Jonin2")
+		expect(result.G3).toBe("Jonin2")
+		expect(result.G4).toBe("Jonin2")
+		-- 4 体で埋まったので、5 体目は斬りかからない（部隊について歩く）
+		expect(result.G5).toBe(nil)
+		-- 遠い個体は選ばない
+		expect(result.G6).toBe(nil)
+		-- 自分の軍の上忍には斬りかからない
+		local own = Tanki.semeOf({ kotai("G1", 5, 0, nil, nil, "Tekigun") }, mato, nil, PARAMS, ZENSEN)
+		expect(own.G1).toBe(nil)
+		-- 上忍がいなければ誰も斬りかからない
+		expect(next(Tanki.semeOf(list, {}, nil, PARAMS, ZENSEN))).toBe(nil)
+	end
+)
+
+test(
+	"斬りかかっている個体は、続けられる間は同じ上忍を続け、後から近づいた個体に枠を奪われない",
+	function()
+		local mato: { Tanki.SemeMato } = { { id = "Jonin2", gun = "Tekigun", x = 0, z = 0 } }
+		local params: Tanki.Params = { Power = 0.5, Kogekisha = 1 }
+		-- 遠くから斬りかかっている G2 は、近くに来た G1 より先に続ける
+		local result = Tanki.semeOf({ kotai("G1", 3, 0), kotai("G2", 20, 0, "Jonin2", 1) }, mato, nil, params, ZENSEN)
+		expect(result.G2).toBe("Jonin2")
+		expect(result.G1).toBe(nil)
+		-- KeepRange より離れた・GiveUp 秒を過ぎた個体は続けず、その上忍を外して選ぶ（ほかの上忍がいなければ斬りかからない）
+		local far = Tanki.semeOf({ kotai("G2", ZENSEN.KeepRange + 1, 0, "Jonin2", 1) }, mato, nil, params, ZENSEN)
+		expect(far.G2).toBe(nil)
+		local slow = Tanki.semeOf({ kotai("G2", 10, 0, "Jonin2", ZENSEN.GiveUp + 0.1) }, mato, nil, params, ZENSEN)
+		expect(slow.G2).toBe(nil)
+		-- GiveUp で外した上忍の代わりに、ほかの上忍を選べる
+		local two: { Tanki.SemeMato } = {
+			{ id = "Jonin2", gun = "Tekigun", x = 0, z = 0 },
+			{ id = "Jonin3", gun = "Tekigun", x = 20, z = 0 },
+		}
+		local other = Tanki.semeOf({ kotai("G2", 10, 0, "Jonin2", ZENSEN.GiveUp + 0.1) }, two, nil, params, ZENSEN)
+		expect(other.G2).toBe("Jonin3")
+		-- 上忍が消えたら（倒れた・個体が消えた）、続けない
+		local gone = Tanki.semeOf({ kotai("G2", 10, 0, "Jonin9", 1) }, mato, nil, params, ZENSEN)
+		expect(gone.G2).toBe("Jonin2")
+	end
+)
+
+test("壁の向こうの上忍には斬りかからず、見通せなくなったら続けない", function()
+	local mato: { Tanki.SemeMato } = { { id = "Jonin2", gun = "Tekigun", x = 0, z = 0 } }
+	-- x が 0 と 10 の間を通る線を、x = 5 の壁が遮る
+	local kabe: Kotaisen.Mitooshi = function(ax: number, _az: number, bx: number, _bz: number): boolean
+		return not (math.min(ax, bx) < 5 and math.max(ax, bx) > 5)
+	end
+	local result = Tanki.semeOf(
+		{ kotai("G1", 10, 0), kotai("G2", -3, 0), kotai("G3", 8, 0, "Jonin2", 1) },
+		mato,
+		kabe,
+		PARAMS,
+		ZENSEN
+	)
+	expect(result.G1).toBe(nil)
+	expect(result.G2).toBe("Jonin2")
+	expect(result.G3).toBe(nil)
+end)
+
+test(
+	"下忍の個体が単騎の上忍へ当てる1撃は、個体どうしの1撃と同じ（上忍の防御で軽減する前）",
+	function()
+		local side: Kosen.Side = { heisu = 30, shiki = 50, strength = Kotaisen.strengthOf("Mikatagun"), shihaiArea = 1 }
+		local target = jonin(nil, 50)
+		expect(Tanki.semeDamage(side, target, ZENSEN)).toBeNear(
+			Kotaisen.damage(side, { heisu = 0, shiki = 50 }, ZENSEN)
+		)
+		expect(Tanki.semeDamage(side, target, ZENSEN)).toBeNear(ZENSEN.Damage)
+		-- 士気が上忍の軍より高ければ強く、支配エリアの倍率も掛ける
+		local high: Kosen.Side = { heisu = 30, shiki = 70, strength = 1, shihaiArea = 1.2 }
+		expect(Tanki.semeDamage(high, target, ZENSEN) > ZENSEN.Damage * 1.2).toBe(true)
+		-- 上忍の防御で軽減すると、4 体で毎秒の削りが前線のそろった兵 10 の部隊と同じくらい
+		local perHit = Stats.damage(1, Tanki.semeDamage(side, target, ZENSEN), target.defense)
+		local interval = ZENSEN.AttackInterval + ZENSEN.AttackRandom / 2
+		local real = perHit / interval * Config.Tanki.Kogekisha
+		local data = Tanki.hidanRate(target, butai(10))
+		expect(math.abs(real - data) / data < 0.2).toBe(true)
 	end
 )

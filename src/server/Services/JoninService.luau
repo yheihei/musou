@@ -80,8 +80,9 @@
 --   （0 なら倒れて、帳簿が退場か再起待ちを決める。兵も体力も足さない）。上忍の士気は軍全体の士気（ShikiService が
 --   setShikiProvider で渡す）。戦っている間はデータの歩きを止め（交戦中の部隊と同じ）、相手が倒れるか離れたら歩き直す。
 --   個体として出ている間も、データの上で戦う（#102・#181。敵軍の個体はプレイヤーしか狙わないので、任せると相手の部隊と誰とも
---   戦わなかった）。個体が型で狙う相手を持つ間（JoninKotaiService が setKotaiNerai で書く。敵軍はプレイヤー、味方軍は敵軍の
---   下忍の体）だけは個体の戦いに任せ、データの上では戦わない（二重に戦わない。判定は Tanki.fightsInData。両軍同じ）。
+--   戦わなかった）。個体が実際に戦う間（JoninKotaiService が setKotaiNerai で書く。型で狙う相手を持つか、相手の軍の下忍の
+--   個体に斬りかかられている。#102 の PM判断 2026-10-23 13:45）だけは個体の戦いに任せ、データの上では戦わない（二重に戦わない。
+--   判定は Tanki.fightsInData。両軍同じ）。見えている所では、上忍の個体の型と下忍の個体の斬りが互いに当たる（semeDamageOf）。
 --   データの上で戦う間の個体の見た目（相手へ近づいて型のモーションを振る）は JoninKotaiService が tankiAiteIchiOf で決める。
 --   挑発で誘い出されている間・倒れた上忍・首領・部隊を率いる上忍は単騎で戦わない。行き先は HoshinService が決める
 
@@ -97,6 +98,7 @@ local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
+local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Stats = require(ReplicatedStorage.Shared.Stats)
@@ -189,8 +191,8 @@ local tankiOf: { [string]: string } = {}
 -- 単騎で戦っている相手（部隊 ID か、単騎の上忍のキャラクター ID）と、部隊に与える損害の端数（相手が替わったら 0 から）
 type TankiAite = { kind: "Butai" | "Jonin", id: string, fraction: number }
 local tankiAiteOf: { [string]: TankiAite } = {}
--- 個体として出ている上忍と首領のうち、個体が型で狙う相手を持っている上忍のキャラクター ID（JoninKotaiService が setKotaiNerai で
--- 書く）。単騎の上忍は、この間だけデータの上で戦わない
+-- 個体として出ている上忍と首領のうち、個体が実際に戦っている（型で狙う相手を持つか、相手の軍の下忍の個体に斬りかかられている）
+-- 上忍のキャラクター ID（JoninKotaiService が setKotaiNerai で書く）。単騎の上忍は、この間だけデータの上で戦わない
 local kotaiNeraiOf: { [string]: boolean } = {}
 -- 部隊の交戦で、最後の間隔に上忍同士の戦いで攻撃した相手の上忍のキャラクター ID（窓口の DumpJonin の joninAite）と、攻撃してきた
 -- 上忍のキャラクター ID（joninKogekisha。攻撃してきた順）。間隔ごとに数え直す
@@ -425,8 +427,8 @@ function JoninService.isKotai(id: string): boolean
 	return kotaiOf[id] == true
 end
 
--- 個体が型で狙う相手を持っているか（nerai）を書く（JoninKotaiService が狙う相手を決めるたびに呼ぶ）。単騎の上忍は、
--- 個体が狙う相手を持つ間だけデータの上で戦わない（Tanki.fightsInData）
+-- 個体が実際に戦っているか（nerai。型で狙う相手を持つか、相手の軍の下忍の個体に斬りかかられている）を書く（JoninKotaiService が
+-- 狙う相手を決めるたびに呼ぶ）。単騎の上忍は、個体が実際に戦う間だけデータの上で戦わない（Tanki.fightsInData。#102）
 function JoninService.setKotaiNerai(id: string, nerai: boolean)
 	kotaiNeraiOf[id] = if nerai then true else nil
 end
@@ -1212,7 +1214,24 @@ local function tankiSide(jonin: Jonin.Jonin): Kosen.JoninSide
 	}
 end
 
--- 単騎で戦う上忍のうち、データの上で戦わせる上忍か（個体として出ていないか、出ていても個体が型で狙う相手を持たない。
+-- 部隊 butaiId の下忍の個体が、単騎の上忍 id の個体へ当てる1撃の威力（上忍の防御で軽減する前。Tanki.semeDamage。#102 の
+-- PM判断 2026-10-23 13:45）。個体どうしの1撃と同じく、部隊の士気・支配エリアと軍の強さ（Kotaisen.strengthOf）に、上忍の軍全体の
+-- 士気との差の倍率を掛ける。軽減と体力の減りは damage が受け持つ。上忍か部隊がいないか、上忍が倒れていれば nil
+function JoninService.semeDamageOf(id: string, butaiId: string): number?
+	local jonin = find(id)
+	local butai = ButaiService.get(butaiId)
+	if not jonin or not butai or Jonin.isDefeated(jonin) then
+		return nil
+	end
+	return Tanki.semeDamage({
+		heisu = butai.heisu,
+		shiki = butai.shiki,
+		strength = Kotaisen.strengthOf(butai.gun),
+		shihaiArea = ButaiService.shihaiAreaOf(butai),
+	}, tankiSide(jonin))
+end
+
+-- 単騎で戦う上忍のうち、データの上で戦わせる上忍か（個体として出ていないか、出ていても個体が実際に戦っていない。
 -- Tanki.fightsInData）
 local function tankiFighter(jonin: Jonin.Jonin): boolean
 	return Tanki.fightsInData(JoninService.isTanki(jonin.id), kotaiOf[jonin.id] == true, kotaiNeraiOf[jonin.id] == true)
@@ -1301,8 +1320,8 @@ local function registerDebugCommands()
 			.. "差し替えた目的地・部隊へ戻る途中か・位置。部隊を失った上忍は、複製した状態 jotai・理由 riyu・合流先 ikisaki と、"
 			.. "最後に着いた拠点 joninKyoten・歩いて向かっている拠点と残りの経由点の数 kikan・とどまる位置 stranded。部隊へ戻る道を"
 			.. "落石の岩に切られた上忍（#129）は、とどまる位置 kirihanashi・歩いている拠点 kikan・着いた拠点 joninKyoten。単騎で戦う"
-			.. "上忍（#181）は、様子 tanki（Zoen 増援・Totsugeki 突撃・Toppa 突破）と戦っている相手 tankiAite。個体が型で狙う相手を"
-			.. "持っている上忍（単騎ならデータの上で戦わない）は kotaiNerai。部隊を率いる上忍は、"
+			.. "上忍（#181）は、様子 tanki（Zoen 増援・Totsugeki 突撃・Toppa 突破）と戦っている相手 tankiAite。個体が実際に戦っている"
+			.. "（型で狙う相手を持つか、下忍の個体に斬りかかられている。単騎ならデータの上で戦わない）上忍は kotaiNerai。部隊を率いる上忍は、"
 			.. "部隊の交戦で最後の間隔に上忍同士の戦いで攻撃した相手の上忍 joninAite と、攻撃してきた上忍の並び joninKogekisha（#89））を"
 			.. " JSON で返す",
 		function()

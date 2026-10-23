@@ -13,12 +13,25 @@
 --   長い経過時間は Kosen 節の MaxStep 秒ずつ刻み、減った兵数を次の刻みの押す力に反映する
 -- - 戦う相手は、交戦の距離（Kosen 節の StartDistance）以内で一番近い相手（同じ距離なら部隊を先に、次に ID の順）
 -- - 単騎の上忍同士は、今の上忍同士の戦い（Kosen.joninStep）で戦う（呼ぶ側）
--- - 個体として出ている単騎の上忍も、データの上で戦う。個体が型で狙う相手（敵軍はプレイヤー、味方軍は敵軍の下忍の体）を持つ間
---   だけは個体の戦いに任せ、データの上では戦わない（fightsInData。同じ上忍を個体とデータで二重に戦わせない。両軍同じ）。
---   データの上で戦う間、個体は相手の位置から決めた距離まで近づいて止まる（chikazukuIchi。動かすのは JoninKotaiService）
+-- - 個体として出ている単騎の上忍も、データの上で戦う。個体が実際に戦う間（型で狙う相手を持つか、相手の軍の下忍の個体に
+--   斬りかかられている間）だけは個体の戦いに任せ、データの上では戦わない（fightsInData。同じ上忍・同じ兵を個体とデータで
+--   二重に戦わせない。両軍同じ）。データの上で戦う間、個体は相手の位置から決めた距離まで近づいて止まる（chikazukuIchi。
+--   動かすのは JoninKotaiService）
+--
+-- 見えている所の斬り合い（#102 の PM判断 2026-10-23 13:45「近くに実体のある将と兵が互いを攻撃できる形へ」。両軍同じ）
+-- - 単騎の上忍の個体は、相手の軍の下忍の個体を型で狙って当てる（JoninKotaiService。敵軍の上忍は出撃メンバーも狙う）。当たった
+--   個体は倒れたときに部隊の兵数を1減らす（ほかの倒れ方と同じ。帳簿は1回だけ減る）
+-- - 相手の軍の下忍の個体は、個体戦の相手もプレイヤーも持たなければ、Zensen 節の SearchRange 以内で見通せる単騎の上忍の個体へ
+--   斬りかかる（semeOf。動かすのは EnemyService）。1人の上忍へ同時に斬りかかるのは Kogekisha 体まで。選んだ上忍は、倒れた・
+--   消えた・KeepRange より離れた・見通せなくなった・GiveUp 秒のあいだ攻撃が届く距離に入れなかったときだけ選び直す
+--   （個体戦の相手と同じ。Kotaisen.tsuzukeru）。1撃の威力は個体どうしの1撃（semeDamage。Kotaisen.damage）で、上忍の防御で
+--   軽減する（JoninService.damage）
+-- - 斬りかかっている個体は、部隊どうしの交戦の計算にも入れない（個体戦の相手を持つ個体と同じ。同じ兵を二重に数えない）
 
 local Config = require("./Config")
+local Gun = require("./Gun")
 local Kosen = require("./Kosen")
+local Kotaisen = require("./Kotaisen")
 local Stats = require("./Stats")
 
 export type Params = Config.TankiSection
@@ -42,6 +55,25 @@ export type Aite = {
 	kind: "Butai" | "Jonin",
 	id: string,
 	position: { x: number, z: number },
+}
+
+-- 単騎の上忍の個体へ斬りかかれる下忍の個体（semeOf）。id は個体の名前、ima は今斬りかかっている上忍のキャラクター ID、machi は
+-- その上忍を選んでから（最後に攻撃が届く距離に入ってから）の秒数
+export type SemeKotai = {
+	id: string,
+	gun: Gun.Gun,
+	x: number,
+	z: number,
+	ima: string?,
+	machi: number,
+}
+
+-- 斬りかかられる単騎の上忍の個体（semeOf）。id はキャラクター ID
+export type SemeMato = {
+	id: string,
+	gun: Gun.Gun,
+	x: number,
+	z: number,
 }
 
 local Tanki = {}
@@ -126,8 +158,8 @@ function Tanki.aiteOf(position: { x: number, z: number }, candidates: { Aite }, 
 end
 
 -- 単騎で戦う上忍（tanki。JoninService.isTanki）を、データの上で戦わせるか（#181 の PM判断 2026-10-22 18:42・#102）。
--- 個体として出ていても（kotai）データの上で戦う。個体が型で狙う相手を持つ間（nerai。敵軍はプレイヤー、味方軍は敵軍の
--- 下忍の体）だけは個体の戦いに任せる（下忍の個体戦の相手を持つ個体を交戦の計算に入れないのと同じ。二重に戦わない）
+-- 個体として出ていても（kotai）データの上で戦う。個体が実際に戦う間（nerai。型で狙う相手を持つか、相手の軍の下忍の個体に
+-- 斬りかかられている）だけは個体の戦いに任せる（下忍の個体戦の相手を持つ個体を交戦の計算に入れないのと同じ。二重に戦わない）
 function Tanki.fightsInData(tanki: boolean, kotai: boolean, nerai: boolean): boolean
 	return tanki and not (kotai and nerai)
 end
@@ -146,6 +178,104 @@ function Tanki.chikazukuIchi(
 	end
 	local rate = distance / gap
 	return { x = aite.x + dx * rate, z = aite.z + dz * rate }
+end
+
+-- 相手の軍の下忍の個体 kotai のうち、単騎の上忍の個体 mato へ斬りかかる個体を決め、個体の名前から上忍のキャラクター ID を引く
+-- 表を返す（#102 の PM判断 2026-10-23 13:45）。引数の表は書き換えない。呼ぶ側が、個体戦の相手もプレイヤーも持たない個体だけを渡す。
+-- - 今の上忍（ima）を続けられる個体（Kotaisen.tsuzukeru。相手の軍の上忍が今も mato にいて、KeepRange 以内・GiveUp 秒以内・
+--   見通せる）は続ける。1人の上忍に Kogekisha 体を超えるなら、近い個体から続ける
+-- - ほかの個体は、相手の軍の上忍のうち SearchRange 以内で見通せて、斬りかかる数が Kogekisha 未満の上忍を選ぶ。上忍に近い個体
+--   から順に（同じ距離なら個体の名前、上忍の ID の順）。続けられなかった個体は、その上忍を外して選ぶ（GiveUp で替える）
+function Tanki.semeOf(
+	kotai: { SemeKotai },
+	mato: { SemeMato },
+	mitooshi: Kotaisen.Mitooshi?,
+	params: Params?,
+	zensen: Kotaisen.Params?
+): { [string]: string }
+	local p = params or Config.Tanki
+	local z = zensen or Config.Zensen
+	local matoById: { [string]: SemeMato } = {}
+	for _, item in mato do
+		matoById[item.id] = item
+	end
+	local function distanceOf(a: SemeKotai, b: SemeMato): number
+		local dx, dz = b.x - a.x, b.z - a.z
+		return math.sqrt(dx * dx + dz * dz)
+	end
+	type Pair = { kotai: SemeKotai, mato: SemeMato, distance: number }
+	local function byDistance(a: Pair, b: Pair): boolean
+		if a.distance ~= b.distance then
+			return a.distance < b.distance
+		end
+		if a.kotai.id ~= b.kotai.id then
+			return a.kotai.id < b.kotai.id
+		end
+		return a.mato.id < b.mato.id
+	end
+	local result: { [string]: string } = {}
+	local count: { [string]: number } = {}
+	local nozoku: { [string]: string } = {}
+	-- 続ける個体
+	local tsuzuke: { Pair } = {}
+	for _, item in kotai do
+		local ima = item.ima
+		if not ima then
+			continue
+		end
+		local target = matoById[ima]
+		local there = if target and target.gun ~= item.gun then { x = target.x, z = target.z } else nil
+		if target and Kotaisen.tsuzukeru({ x = item.x, z = item.z }, there, item.machi, mitooshi, z) then
+			table.insert(tsuzuke, { kotai = item, mato = target, distance = distanceOf(item, target) })
+		else
+			nozoku[item.id] = ima
+		end
+	end
+	table.sort(tsuzuke, byDistance)
+	for _, pair in tsuzuke do
+		local id = pair.mato.id
+		if (count[id] or 0) < p.Kogekisha then
+			result[pair.kotai.id] = id
+			count[id] = (count[id] or 0) + 1
+		end
+	end
+	-- 選び直す個体
+	local kouho: { Pair } = {}
+	for _, item in kotai do
+		if result[item.id] then
+			continue
+		end
+		for _, target in mato do
+			if target.gun == item.gun or nozoku[item.id] == target.id then
+				continue
+			end
+			local distance = distanceOf(item, target)
+			if distance <= z.SearchRange then
+				table.insert(kouho, { kotai = item, mato = target, distance = distance })
+			end
+		end
+	end
+	table.sort(kouho, byDistance)
+	for _, pair in kouho do
+		local id = pair.mato.id
+		if result[pair.kotai.id] or (count[id] or 0) >= p.Kogekisha then
+			continue
+		end
+		-- 見通せるかは、選べる組だけを確かめる
+		if mitooshi and not mitooshi(pair.kotai.x, pair.kotai.z, pair.mato.x, pair.mato.z) then
+			continue
+		end
+		result[pair.kotai.id] = id
+		count[id] = (count[id] or 0) + 1
+	end
+	return result
+end
+
+-- 部隊 butai の下忍の個体が、単騎の上忍 jonin の個体へ当てる1回の攻撃の威力（上忍の防御で軽減する前。軽減は
+-- JoninService.damage）。個体どうしの1撃（Kotaisen.damage。Zensen 節の Damage に軍の強さ・支配エリア・士気の差の倍率）と同じ。
+-- butai の strength は Kotaisen.strengthOf で決めた値にする
+function Tanki.semeDamage(butai: Kosen.Side, jonin: JoninSide, zensen: Kotaisen.Params?): number
+	return Kotaisen.damage(butai, { heisu = 0, shiki = jonin.shiki }, zensen)
 end
 
 return Tanki

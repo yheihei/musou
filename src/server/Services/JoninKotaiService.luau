@@ -59,14 +59,25 @@
 -- - 率いる部隊が撤退か突破で行き先へ動いている上忍（setTettaiProvider で登録した関数が true を返す上忍。HoshinService。#102）は、
 --   相手を狙わず、戻る位置（率いる部隊の位置）へ歩いて部隊と一緒に下がる（型の最中なら出し終えてから）。攻撃は受ける。
 --   挑発で誘い出されている上忍には登録した関数が false を返し、挑発の決まりのまま戦う
--- - 単騎で戦う上忍（#181。JoninService.isTanki）の個体は、型で狙う相手（上の Aite）がいない間は、JoninService がデータの上で
---   相手の部隊か単騎の相手の上忍と戦わせる（#102・#181。敵軍の個体はプレイヤーしか狙わないので、前はプレイヤーが追いかける
---   範囲の外にいる間、誰とも戦わずに立っていた）。その間の個体は、データの相手の位置（JoninService.tankiAiteIchiOf）から
+-- - 単騎で戦う上忍（#181。JoninService.isTanki）の個体は、近くの相手の軍の下忍の体と実際に斬り合う（#102 の PM判断
+--   2026-10-23 13:45「近くに実体のある将と兵が互いを攻撃できる形へ」。両軍同じ）。敵軍の単騎の上忍も、出撃メンバーに加えて
+--   味方軍の下忍の体を狙って型を当てる（当てた体は倒れたら部隊の兵数を1減らす。誰の撃破数にも数えない）。体は、追いかける
+--   範囲（戻る位置の円）でなく、個体の今の位置から ChaseRadius の円の中を狙う（戻る位置が部隊を失った位置のままでも、目の前の
+--   兵と戦う）。プレイヤーを狙う範囲は今までどおり
+--   相手の軍の下忍の体も、近くの単騎の上忍の個体へ斬りかかる（EnemyService.setTankiProvider に、単騎の上忍の個体と当て方を
+--   渡す。選び方は Tanki.semeOf）。当たったら個体どうしの1撃（JoninService.semeDamageOf）を上忍の防御で軽減して体力を減らし
+--   （JoninService.damage）、白く光らせ、のけぞりの攻撃として押し戻す（型は続ける）。斬りかかった体は最後に攻撃してきた相手として
+--   覚えて狙う（プレイヤーに AttackerMemory 秒以内に攻撃されていれば、プレイヤーを先に狙う）。上忍がプレイヤーを狙っていても、
+--   体の攻撃は当たる
+-- - 単騎で戦う上忍の個体は、実際に戦っていない間（型で狙う相手がいなく、下忍の体に斬りかかられてもいない間）は、JoninService が
+--   データの上で相手の部隊か単騎の相手の上忍と戦わせる（#102・#181。相手の部隊の体が出ていないときなど）。その間の個体は、
+--   データの相手の位置（JoninService.tankiAiteIchiOf）から
 --   相手の部隊の下忍の個体が出る半径（GeninKotai 節の Spread）の手前まで歩いて近づき（間に道の障壁があるか、通れる範囲の縁や
 --   自分の軍を止める落石の岩でその先へ進めなければ近づかない。計算は Tanki.chikazukuIchi）、相手の方を向いて、型を選べる時刻ごとに見た目だけの型（furi）を出す。見た目だけの型は
 --   型のモーションと振る音だけで、判定・予備動作の範囲・体の光・踏み込みは出さない（損害はデータの計算が数え、二重に数えない）。
 --   型の最中と同じく終わるまで動かず、飛んだらやめる。AI を止めている間は近づかず、その場で相手の方を向くだけにする。
---   狙う相手を持つかは、狙う相手を決めるたびに JoninService.setKotaiNerai で知らせる（持つ間は、データの上では戦わない）
+--   実際に戦っているか（狙う相手を持つか、下忍の体に斬りかかられている）は、狙う相手を決めるたびに JoninService.setKotaiNerai で
+--   知らせる（その間は、データの上では戦わない。同じ兵を二重に数えない）
 -- - 狙う相手が変わったら targetChanged、型を出し始めたら kataStarted で知らせる（首領戦の記録が受ける）
 -- - 窓口の SetJoninAI false で戦いと秘計の判断を止める（個体は戻る位置へ戻る）。UseKata で型を1回出させる
 -- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、出す位置を通れる範囲の中へ寄せ、歩く先（相手への
@@ -366,40 +377,52 @@ local MEMBER_AITE: Aite = {
 	end,
 }
 
--- 味方軍の個体の命中の音を最後に鳴らした時刻（os.clock）
+-- 下忍の体と単騎の上忍の個体への命中の音を最後に鳴らした時刻（os.clock）
 local lastEnemyHitSoundAt = -math.huge
 
--- 味方軍の個体の相手。敵軍の下忍の個体と、窓口で出した敵（下忍と上忍）に攻撃を当てる。
--- プレイヤーと味方軍の下忍の個体と上忍・首領の個体は候補に入れない。下忍の個体は防御を持たないので、与ダメージは威力のまま
--- （Stats.damage の防御 0）。攻撃したプレイヤーを渡さないので、倒しても誰の撃破数にも数えない（倒れた個体は部隊の兵数を1減らす）
+-- 命中の音を、まとめて当てたときに重ならないよう間隔を空けて position で鳴らす
+local function playHitSound(position: Vector3)
+	local now = os.clock()
+	if now - lastEnemyHitSoundAt >= Config.Sound.HitInterval then
+		lastEnemyHitSoundAt = now
+		SoundPlayer.playAt("Hit", position)
+	end
+end
+
+-- 下忍の個体（EnemyService の体）に型の判定を当てる。下忍の個体は防御を持たないので、与ダメージは威力のまま（Stats.damage の
+-- 防御 0）。攻撃したプレイヤーを渡さないので、倒しても誰の撃破数にも数えない（倒れた個体は部隊の兵数を1減らす）
+local function hitKarada(ref: Instance, origin: Vector3, power: number, hit: Config.HitDef): HitResult?
+	if not ref:IsA("Model") then
+		return nil
+	end
+	local model = ref :: Model
+	local amount = Stats.damage(1, power, 0)
+	local reaction = { reaction = hit.Reaction, origin = origin, force = hit.Knockback }
+	if not EnemyService.damage(model, amount, nil, reaction) then
+		return nil
+	end
+	Vfx.hit(model)
+	playHitSound(model:GetPivot().Position)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	return { result = "Hit", amount = amount, health = if humanoid then humanoid.Health else nil }
+end
+
+-- 軍 gun の相手の軍の下忍の体（と、敵軍なら窓口で出した敵）。ref は体のモデル
+local function karadaOf(gun: Gun.Gun): { HitShape.Target<Instance> }
+	local targets: { HitShape.Target<Instance> } = {}
+	for _, target in EnemyService.getTargets(Gun.opponentOf(gun)) do
+		table.insert(targets, { ref = target.ref, position = target.position, radius = target.radius })
+	end
+	return targets
+end
+
+-- 味方軍の個体の相手。敵軍の下忍の個体と、窓口で出した敵（下忍と上忍）に攻撃を当てる（hitKarada）。
+-- プレイヤーと味方軍の下忍の個体と上忍・首領の個体は候補に入れない
 local ENEMY_AITE: Aite = {
 	list = function(): { HitShape.Target<Instance> }
-		local targets: { HitShape.Target<Instance> } = {}
-		for _, target in EnemyService.getTargets(Gun.opponentOf("Mikatagun")) do
-			table.insert(targets, { ref = target.ref, position = target.position, radius = target.radius })
-		end
-		return targets
+		return karadaOf("Mikatagun")
 	end,
-	hit = function(ref: Instance, origin: Vector3, power: number, hit: Config.HitDef): HitResult?
-		if not ref:IsA("Model") then
-			return nil
-		end
-		local model = ref :: Model
-		local amount = Stats.damage(1, power, 0)
-		local reaction = { reaction = hit.Reaction, origin = origin, force = hit.Knockback }
-		if not EnemyService.damage(model, amount, nil, reaction) then
-			return nil
-		end
-		Vfx.hit(model)
-		-- まとめて当てたときに重ならないよう、命中の音は間隔を空けて鳴らす
-		local now = os.clock()
-		if now - lastEnemyHitSoundAt >= Config.Sound.HitInterval then
-			lastEnemyHitSoundAt = now
-			SoundPlayer.playAt("Hit", model:GetPivot().Position)
-		end
-		local humanoid = model:FindFirstChildOfClass("Humanoid")
-		return { result = "Hit", amount = amount, health = if humanoid then humanoid.Health else nil }
-	end,
+	hit = hitKarada,
 }
 
 -- 軍から引く、個体が戦う相手
@@ -448,12 +471,36 @@ local function isTettai(id: string): boolean
 	return ok and result == true
 end
 
+-- 個体の戦う相手。単騎で戦う上忍（#102 の PM判断 2026-10-23 13:45）は、軍の相手（aiteByGun）に相手の軍の下忍の体を足す
+-- （味方軍の相手はもともと敵軍の下忍の体）。当て方は、プレイヤーには軍の相手の当て方、体には hitKarada
+local function aiteOf(kotai: Kotai): Aite?
+	local base = aiteByGun[kotai.gun]
+	if not base or kotai.gun == "Mikatagun" or not JoninService.isTanki(kotai.id) then
+		return base
+	end
+	return {
+		list = function(): { HitShape.Target<Instance> }
+			local targets = base.list()
+			for _, target in karadaOf(kotai.gun) do
+				table.insert(targets, target)
+			end
+			return targets
+		end,
+		hit = function(ref: Instance, origin: Vector3, power: number, hit: Config.HitDef): HitResult?
+			if ref:IsA("Player") then
+				return base.hit(ref, origin, power, hit)
+			end
+			return hitKarada(ref, origin, power, hit)
+		end,
+	}
+end
+
 -- 個体の狙う相手を target にする。変わったら targetChanged で知らせる
 local function setTarget(kotai: Kotai, target: Instance?, geigeki: boolean?)
 	local previous = kotai.target
 	kotai.target = target
-	-- 単騎の上忍は、型で狙う相手を持つ間だけデータの上で戦わない（#102・#181）
-	JoninService.setKotaiNerai(kotai.id, target ~= nil)
+	-- 単騎の上忍は、実際に戦う間（型で狙う相手を持つか、下忍の体に斬りかかられている）だけデータの上で戦わない（#102・#181）
+	JoninService.setKotaiNerai(kotai.id, target ~= nil or EnemyService.semeKazuOf(kotai.id) > 0)
 	if previous ~= target then
 		targetChangedEvent:Fire(kotai.id, target, previous, geigeki == true)
 	end
@@ -1008,16 +1055,21 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	local position = kotai.root.Position
 	local here: Kata.Point = { x = position.X, z = position.Z }
 	local zone = zoneOf(jonin, home)
+	-- 単騎で戦う上忍は、下忍の体を個体の今の位置の周りで狙う（#102。戻る位置が部隊を失った位置のままでも、目の前の兵と戦う）
+	local karadaZone = if JoninService.isTanki(kotai.id) then Kata.circle(here, Config.Kata.ChaseRadius) else zone
 	local candidates: { Kata.Candidate<Instance> } = {}
 	local positionOf: { [Instance]: Vector3 } = {}
+	local zoneOfRef: { [Instance]: Kata.Clamp } = {}
 	for _, target in aite.list() do
 		local at: Vector3 = target.position
 		-- 道の障壁を置いている間は、壁の向こうの相手を狙わない
 		if not MichiShohekiService.mitooshi(here.x, here.z, at.X, at.Z) then
 			continue
 		end
+		local clamp = if target.ref:IsA("Player") then zone else karadaZone
 		positionOf[target.ref] = at
-		table.insert(candidates, Kata.candidateOf(target.ref, here, { x = at.X, z = at.Z }, zone))
+		zoneOfRef[target.ref] = clamp
+		table.insert(candidates, Kata.candidateOf(target.ref, here, { x = at.X, z = at.Z }, clamp))
 	end
 	local attacker = kotai.lastAttacker
 	local remembered: Kata.Attacker<Instance>? = if attacker then { key = attacker, at = kotai.lastAttackedAt } else nil
@@ -1031,7 +1083,7 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 		return false
 	end
 	local center: Kata.Point = { x = targetPosition.X, z = targetPosition.Z }
-	local goal = Kata.approachPoint(here, center, zone)
+	local goal = Kata.approachPoint(here, center, if chosen then zoneOfRef[chosen] or zone else zone)
 	if MichiShohekiService.isActive() then
 		local gx, gz = MichiShohekiService.clamp(goal.x, goal.z)
 		goal = { x = gx, z = gz }
@@ -1093,7 +1145,7 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		return
 	end
 	-- 率いる部隊が撤退か突破で行き先へ動いている間は、相手を狙わずに部隊へ戻る（#102。挑発の間は戦う）
-	local aite = if aiEnabled and not isTettai(kotai.id) then aiteByGun[kotai.gun] else nil
+	local aite = if aiEnabled and not isTettai(kotai.id) then aiteOf(kotai) else nil
 	if aite and fight(kotai, jonin, home, aite, now) then
 		return
 	end
@@ -1116,6 +1168,49 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		-- 追いかけていた位置へ歩き続けないよう、歩く先も外す
 		Hanno.stopWalking(kotai.body)
 	end
+end
+
+-- 単騎で戦う上忍の個体に、部隊 butaiId の下忍の体 model の1撃を、攻撃元の位置 origin から当てる（#102。EnemyService の
+-- 斬りかかりが斬る瞬間に呼ぶ）。威力は個体どうしの1撃（JoninService.semeDamageOf）、防御での軽減と体力の減りは
+-- JoninService.damage。白く光らせ、のけぞりの攻撃として押し戻す（onDamaged。型は続ける）。斬りかかった体を最後に攻撃してきた
+-- 相手として覚える（プレイヤーに AttackerMemory 秒以内に攻撃されていれば、プレイヤーを覚えたままにする）。当てたら true
+local function semeAtaru(kotai: Kotai, butaiId: string, origin: Vector3, model: Model): boolean
+	if kotaiOf[kotai.id] ~= kotai or kotai.dying or StageService.getPhase() ~= "Battle" then
+		return false
+	end
+	local power = JoninService.semeDamageOf(kotai.id, butaiId)
+	if not power then
+		return false
+	end
+	local now = os.clock()
+	local last = kotai.lastAttacker
+	if not (last and last:IsA("Player") and now - kotai.lastAttackedAt <= Config.Kata.AttackerMemory) then
+		kotai.lastAttacker = model
+		kotai.lastAttackedAt = now
+	end
+	Vfx.hit(kotai.model)
+	playHitSound(kotai.root.Position)
+	JoninService.damage(kotai.id, power, nil, { reaction = "Flinch", origin = origin, force = 0 })
+	return true
+end
+
+-- 斬りかかられる単騎の上忍の個体の一覧（EnemyService.setTankiProvider に渡す。#102）。倒れて消えるのを待つ個体は入れない
+local function tankiMatoList(): { EnemyService.TankiMato }
+	local list: { EnemyService.TankiMato } = {}
+	for id, kotai in kotaiOf do
+		if not kotai.dying and kotai.humanoid.Health > 0 and JoninService.isTanki(id) then
+			table.insert(list, {
+				id = id,
+				gun = kotai.gun,
+				root = kotai.root,
+				radius = kotai.radius,
+				ataru = function(butaiId: string, origin: Vector3, model: Model): boolean
+					return semeAtaru(kotai, butaiId, origin, model)
+				end,
+			})
+		end
+	end
+	return list
 end
 
 -- 攻撃を受けたら、体力を合わせてから反応を始める。攻撃したプレイヤーを覚え（狙う相手の選択に使う）、
@@ -1284,7 +1379,7 @@ local function registerDebugCommands()
 		"出ている上忍と首領の個体（軍・名札の文 nafuda・体力・反応の状態・最後に地上でのけぞりの攻撃を受けたときの押し戻し"
 			.. "（oshi。押し戻す距離 kyori・壁で打ち切った後の距離 ugoki・踏ん張ったか funbari・受けてからの秒数 mae）・"
 			.. "倒れて消えるのを待つか・位置・一番近いメンバーまでの距離・"
-			.. "狙っている相手・出している型（単騎でデータの上で戦う間の見た目だけの型は furi も）・"
+			.. "狙っている相手・出している型（単騎でデータの上で戦う間の見た目だけの型は furi も）・斬りかかっている下忍の体の数 seme（単騎の上忍。#102）・"
 			.. "型のモーションを流している間はその ID と位置（秒）と速さ（motion）・"
 			.. "最後に当てた型の結果・最後に出した型の踏み込み fumikomi（計画 keikaku・打ち切った距離 kyoka・動いた距離 ugoita・"
 			.. "打ち切った理由 riyu・向き直った角度 tsuibi・狙いを固定したか kotei・終えたか owari））を JSON で返す",
@@ -1318,6 +1413,7 @@ local function registerDebugCommands()
 					target = if kotai.target then kotai.target.Name else nil,
 					kata = if kotai.run then kotai.run.id else nil,
 					furi = if kotai.run and kotai.run.furi then true else nil,
+					seme = if EnemyService.semeKazuOf(id) > 0 then EnemyService.semeKazuOf(id) else nil,
 					motion = motion,
 					fumikomi = fumikomiOf(kotai),
 					lastHit = if lastHit
@@ -1422,6 +1518,8 @@ function JoninKotaiService.start()
 
 	JoninService.damaged:Connect(onDamaged)
 	JoninService.defeated:Connect(onDefeated)
+	-- 相手の軍の下忍の体が、近くの単騎の上忍の個体へ斬りかかる（#102）
+	EnemyService.setTankiProvider(tankiMatoList)
 	-- 出撃したら、上忍と首領の個体の雛形を先に作っておく（初めて出すときに出し入れを待たせない）
 	StageService.started:Connect(function()
 		task.spawn(function()

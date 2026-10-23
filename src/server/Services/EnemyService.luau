@@ -79,6 +79,20 @@
 --   ダメージの割合は、GeninKotaiService が交戦の計算の端数に足す）
 -- - 交戦が決着したら（交戦の様子を引けなくなったら）、部隊について歩く動きと、プレイヤーを狙う動きに戻る
 --
+-- 単騎の上忍への斬りかかり（#102 の PM判断 2026-10-23 13:45「近くに実体のある将と兵が互いを攻撃できる形へ」。両軍同じ。
+-- 選び方は ReplicatedStorage.Shared.Tanki の semeOf、数値は Config.luau の Tanki 節の Kogekisha と Zensen 節）
+-- - 部隊を失って単騎で戦う上忍の個体（setTankiProvider で登録した関数で引く。JoninKotaiService）は、相手の軍の部隊の下忍の
+--   個体の斬る相手になる。個体戦の相手もプレイヤーも持たない個体（控えと、交戦していない部隊の個体）のうち、上忍の個体から
+--   Zensen 節の SearchRange 以内で見通せる個体が、1人の上忍に Kogekisha 体まで斬りかかる（ほかは部隊について歩く）。
+--   選んだ上忍は、倒れた・消えた・離れた・壁の向こうに回った・GiveUp 秒近づけなかったときだけ選び直す
+-- - 斬りかかる個体は、個体戦と同じく上忍の手前へ歩き、攻撃の間隔ごとに斬る（上の「斬り」）。当たったら登録した関数（ataru）が
+--   上忍に個体どうしの1撃（Tanki.semeDamage）を上忍の防御で軽減して当てる（JoninService.damage。上忍は押し戻され、白く光る）
+-- - 敵軍の個体は、単騎の味方軍の上忍の個体が SearchRange 以内にいれば、交戦中の部隊の個体と同じく Zensen 節の AggroRange 以内の
+--   プレイヤーだけを狙う（遠くのプレイヤーへ寄って、目の前の上忍を放っておかない）。上忍がプレイヤーを狙っていても、
+--   斬りかかる個体の攻撃は当たる（相手の切り替えで無効にしない）
+-- - 斬りかかる個体は、部隊どうしの交戦の計算に入れない（kirikomiCountOf に数え、計算の損害で倒れさせる個体にも選ばない）。
+--   将へ走る増援の部隊・撤退か突破で動いている部隊・窓口で出した敵は斬りかからない
+--
 -- モーション（#88。項目と ID は ReplicatedStorage.Shared.Motions の Genin、数値は Config.luau の GeninMotion 節）
 -- - 下忍の体（両軍の部隊の下忍の個体と、窓口で出した下忍）に、サーバーから体の Animator で流す（#15 の案A。
 --   トラックはクライアントへ複製される）。ID が 0 の項目は流さない。窓口で出した上忍には流さない
@@ -178,6 +192,7 @@ local Motions = require(ReplicatedStorage.Shared.Motions)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
+local Tanki = require(ReplicatedStorage.Shared.Tanki)
 local Zoen = require(ReplicatedStorage.Shared.Zoen)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local DamageService = require(script.Parent.DamageService)
@@ -246,6 +261,16 @@ type Enemy = {
 	tsuiseki: HonjinBunri.TsuisekiJotai?,
 	-- 斬りの最中なら、その中身（#99。攻撃を始めてから斬る瞬間まで）
 	kiri: Kiri?,
+	-- 単騎の上忍の個体へ斬りかかっているなら、その中身（#102）
+	seme: Seme?,
+}
+
+-- 単騎の上忍の個体への斬りかかり（#102）
+type Seme = {
+	-- 上忍のキャラクター ID
+	id: string,
+	-- 上忍を選んだ時刻か、最後に攻撃が届く距離に入った時刻（os.clock）。GiveUp 秒を過ぎたら選び直す
+	since: number,
 }
 
 -- 斬りの最中の中身（#99）
@@ -290,6 +315,18 @@ export type KosenInfo = {
 	-- 交戦の相手の部隊 ID から引く、個体戦でこの部隊の個体がその部隊の個体に当てる1回の攻撃のダメージ（Kotaisen.damage。
 	-- 士気の差の補正が相手ごとに違う）。相手は同時にいくつもある（#89 の PM判断 2026-10-22 18:41）
 	aite: { [string]: number },
+}
+
+-- 斬りかかられる単騎の上忍の個体（setTankiProvider で登録した関数が返す。#102）
+export type TankiMato = {
+	-- キャラクター ID と軍
+	id: string,
+	gun: Gun.Gun,
+	-- 個体の HumanoidRootPart と、攻撃判定で使う水平の半径
+	root: BasePart,
+	radius: number,
+	-- 部隊 butaiId の下忍の個体 model の1撃を、攻撃元の位置 origin から当てる。当てたら true
+	ataru: (butaiId: string, origin: Vector3, model: Model) -> boolean,
 }
 
 -- 追跡を絞る部隊の様子（setTsuisekiProvider で登録した関数が返す。#134 の比べる設定）
@@ -478,6 +515,10 @@ local tsuisekiProvider: ((butaiId: string) -> TsuisekiInfo?)? = nil
 local tettaiProvider: ((butaiId: string) -> boolean)? = nil
 -- 部隊 ID から、将へ走る増援の部隊（合流する前）で個体の狙いを抑えるかを引く関数（GeninKotaiService が登録する。#181）
 local zoenProvider: ((butaiId: string) -> boolean)? = nil
+-- 斬りかかられる単騎の上忍の個体の一覧を返す関数（JoninKotaiService が登録する。#102）
+local tankiProvider: (() -> { TankiMato })? = nil
+-- 最後の判断で引いた、キャラクター ID から引く単騎の上忍の個体
+local matoById: { [string]: TankiMato } = {}
 -- 軍と位置を受け、その軍の体を止める落石の岩の並びの中なら岩の外へ寄せた位置を返す関数（RakusekiService.sotoOf を
 -- RakusekiService が登録する。RakusekiService は KyotenService を通してこのモジュールを読むので、ここからは読めない）
 local iwaSotoProvider: IwaSotoProvider? = nil
@@ -1204,6 +1245,74 @@ local function kirikomu(enemy: Enemy, kirikomi: Kirikomi, now: number)
 	end)
 end
 
+-- 単騎の上忍の個体への斬りかかり（#102）。個体戦と同じく、上忍の手前（ほかの体と重ならない位置。EnemySpacing）へ歩き、攻撃が
+-- 届けば攻撃の間隔ごとに斬る。斬る瞬間に、届く距離で間に壁が無く、正面の扇に上忍がいれば、上忍の個体の ataru で当てる
+local function semeru(enemy: Enemy, seme: Seme, mato: TankiMato, now: number)
+	local root = mato.root
+	if not root.Parent then
+		enemy.seme = nil
+		enemy.humanoid:Move(Vector3.zero)
+		return
+	end
+	local position = enemy.root.Position
+	local target = root.Position
+	local here = { x = position.X, z = position.Z }
+	local center = { x = target.X, z = target.Z }
+	local range = enemy.def.AttackRange
+	local standOff = range - STAND_OFF_MARGIN - ARRIVAL_GAP
+	local goal = EnemySpacing.goal(here, enemy.radius, center, standOff, neighborsOf(enemy, false), enemy.spin)
+	if goal.shifted or goal.distance > standOff + EnemySpacing.TOLERANCE then
+		local point = goal.point
+		if goal.distance < NEAR_RANGE then
+			point = EnemySpacing.stepToward(here, point, center, standOff, STEP)
+		end
+		local x, z = michiGoal(position, point.x, point.z)
+		enemy.humanoid:MoveTo(Vector3.new(x, position.Y, z))
+	else
+		enemy.humanoid:Move(Vector3.zero)
+	end
+	if not Kotaisen.todoku(here, center, range, mitooshiOf()) then
+		return
+	end
+	seme.since = now
+	local nextAt = enemy.nextKirikomi
+	if not nextAt then
+		-- 届いたら、間隔の中のばらけた時刻に最初の攻撃をする
+		enemy.nextKirikomi = now + math.random() * (Config.Zensen.AttackInterval + Config.Zensen.AttackRandom)
+		return
+	end
+	if now < nextAt then
+		return
+	end
+	enemy.nextKirikomi = nextSwingTime(now)
+	local def = enemy.def
+	local butaiId = enemy.butai :: string
+	startKiri(enemy, root, true, function(origin: Vector3, look: Vector3): boolean
+		if not root.Parent then
+			return false
+		end
+		local there = root.Position
+		local jibun = { x = origin.X, z = origin.Z }
+		local aitePoint = { x = there.X, z = there.Z }
+		if
+			not Kotaisen.todoku(jibun, aitePoint, def.AttackRange, mitooshiOf())
+			or not Fumikomi.todoku(
+				origin.X,
+				origin.Z,
+				look.X,
+				look.Z,
+				there.X,
+				there.Z,
+				def.AttackRange,
+				def.KiruKakudo
+			)
+		then
+			return false
+		end
+		return mato.ataru(butaiId, origin, enemy.model)
+	end)
+end
+
 local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 	updatePoison(enemy, now)
 	if enemy.humanoid.Health <= 0 then
@@ -1228,6 +1337,13 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 		local kirikomi = enemy.kirikomi
 		if kirikomi then
 			kirikomu(enemy, kirikomi, now)
+			return
+		end
+		-- 単騎の上忍の個体へ斬りかかる個体は、上忍へ歩いて斬る（#102）
+		local seme = enemy.seme
+		local mato = if seme then matoById[seme.id] else nil
+		if seme and mato then
+			semeru(enemy, seme, mato, now)
 			return
 		end
 		-- 狙う相手がいない（味方軍の下忍の個体はいつも）部隊の下忍の個体は、部隊の位置の周りの自分の位置へ戻る
@@ -1525,6 +1641,63 @@ local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: stri
 	end
 end
 
+-- 個体戦の相手もプレイヤーも持たない部隊の下忍の個体のうち、単騎の上忍の個体 matos へ斬りかかる個体を決める（#102。決め方は
+-- Tanki.semeOf）。将へ走る増援の部隊と撤退か突破で動いている部隊（osae が true）の個体と、倒れている・反応の最中の個体は
+-- 斬りかからない（反応の最中の個体は今の上忍を続ける）
+local function assignSeme(
+	aims: { [Enemy]: Target },
+	matos: { TankiMato },
+	osae: (butaiId: string?) -> boolean,
+	now: number
+)
+	local list: { Tanki.SemeKotai } = {}
+	local byName: { [string]: Enemy } = {}
+	for _, enemy in enemies do
+		local seme = enemy.seme
+		if
+			enemy.kind ~= "Genin"
+			or not enemy.butai
+			or enemy.humanoid.Health <= 0
+			or aims[enemy]
+			or enemy.kirikomi
+			or #matos == 0
+			or osae(enemy.butai)
+		then
+			enemy.seme = nil
+			continue
+		end
+		local p = enemy.root.Position
+		table.insert(list, {
+			id = enemy.model.Name,
+			gun = enemy.gun,
+			x = p.X,
+			z = p.Z,
+			ima = if seme then seme.id else nil,
+			machi = if seme then now - seme.since else 0,
+		})
+		byName[enemy.model.Name] = enemy
+	end
+	if #list == 0 then
+		return
+	end
+	local semeMato: { Tanki.SemeMato } = {}
+	for _, mato in matos do
+		local q = mato.root.Position
+		table.insert(semeMato, { id = mato.id, gun = mato.gun, x = q.X, z = q.Z })
+	end
+	local kekka = Tanki.semeOf(list, semeMato, mitooshiOf())
+	for name, enemy in byName do
+		local id = kekka[name]
+		local seme = enemy.seme
+		if not id then
+			enemy.seme = nil
+		elseif not seme or seme.id ~= id then
+			enemy.seme = { id = id, since = now }
+			enemy.nextKirikomi = nil
+		end
+	end
+end
+
 -- 追跡を絞る部隊の個体の追跡の様子を、この判断でプレイヤーを追うか ou で決め直し、変わったら知らせる。
 -- 担当の位置の周りの自分の位置から HomeRadius の内にいれば、戻り終えたとみなす
 local function updateTsuiseki(enemy: Enemy, tsuiseki: TsuisekiInfo, ou: boolean)
@@ -1628,12 +1801,44 @@ local function thinkOnce(now: number)
 		end
 		return cached == true
 	end
+	-- 斬りかかられる単騎の上忍の個体（#102）。この判断の中で1回だけ引く
+	local matos: { TankiMato } = {}
+	local provider = tankiProvider
+	if provider then
+		local ok, result = pcall(provider)
+		if ok and type(result) == "table" then
+			matos = result
+		end
+	end
+	table.clear(matoById)
+	for _, mato in matos do
+		matoById[mato.id] = mato
+	end
+	-- 位置 position から SearchRange 以内で見通せる、軍 gun の相手の軍の単騎の上忍の個体がいるか
+	local function matoChikaku(gun: Gun.Gun, position: Vector3): boolean
+		for _, mato in matos do
+			if mato.gun ~= gun then
+				local q = mato.root.Position
+				if
+					horizontalDistance(position, q) <= Config.Zensen.SearchRange
+					and (
+						not MichiShohekiService.isActive()
+						or MichiShohekiService.mitooshi(position.X, position.Z, q.X, q.Z)
+					)
+				then
+					return true
+				end
+			end
+		end
+		return false
+	end
 	if aiEnabled then
 		for _, enemy in enemies do
 			if enemy.gun == AITE_GUN and enemy.humanoid.Health > 0 then
-				-- 交戦中の部隊の個体は、近くのプレイヤーだけを狙う（窓口の SetKosenAggro false の間は狙わない）
+				-- 交戦中の部隊の個体と、単騎の味方軍の上忍の個体の近くの部隊の個体（#102）は、近くのプレイヤーだけを狙う
+				-- （窓口の SetKosenAggro false の間は狙わない）
 				local range = Config.EnemyAI.AggroRange
-				if kosenOf(enemy.butai) then
+				if kosenOf(enemy.butai) or (enemy.butai and matoChikaku(enemy.gun, enemy.root.Position)) then
 					range = if kosenAggro then Config.Zensen.AggroRange else 0
 				end
 				-- 撤退か突破で行き先へ動いている部隊の個体は、プレイヤーを狙わずに部隊について歩く（#102）。将へ走る増援の部隊の
@@ -1687,6 +1892,14 @@ local function thinkOnce(now: number)
 		end
 		updateTokens(candidates, now)
 		assignKirikomi(aims, kosenOf, now)
+		assignSeme(aims, matos, function(butaiId: string?): boolean
+			return zoenOf(butaiId) or tettaiOf(butaiId)
+		end, now)
+	else
+		-- 動きを止めている間は斬りかからない（上忍がデータの上の戦いを止めたままにならないよう、選んだ上忍も外す）
+		for _, enemy in enemies do
+			enemy.seme = nil
+		end
 	end
 	for _, enemy in enemies do
 		michiFukki(enemy, now)
@@ -2148,6 +2361,27 @@ function EnemyService.setZoenProvider(provider: ((butaiId: string) -> boolean)?)
 	zoenProvider = provider
 end
 
+-- 斬りかかられる単騎の上忍の個体の一覧を返す関数を登録する（nil で外す。JoninKotaiService が登録する。#102）。相手の軍の部隊の
+-- 下忍の個体のうち、個体戦の相手もプレイヤーも持たない個体が、近くの上忍の個体へ Tanki 節の Kogekisha 体まで斬りかかる
+function EnemyService.setTankiProvider(provider: (() -> { TankiMato })?)
+	tankiProvider = provider
+	if not provider then
+		table.clear(matoById)
+	end
+end
+
+-- 単騎の上忍 id の個体へ斬りかかっている、生きている下忍の個体の数（#102。JoninKotaiService がデータの上の戦いを止めるかに使う）
+function EnemyService.semeKazuOf(id: string): number
+	local count = 0
+	for _, enemy in enemies do
+		local seme = enemy.seme
+		if seme and seme.id == id and enemy.humanoid.Health > 0 then
+			count += 1
+		end
+	end
+	return count
+end
+
 -- 負荷の記録に知らせる関数を登録する（nil で外す。記録の間だけ KotaiFukaService が登録する）
 function EnemyService.setFukaListener(listener: FukaListener?)
 	fukaListener = listener
@@ -2227,11 +2461,12 @@ function EnemyService.setKosenAggro(enabled: boolean)
 	kosenAggro = enabled
 end
 
--- 部隊の生きている個体のうち、個体戦の相手を持つ個体の数（交戦の計算に入れない兵の数。ButaiService が引く）
+-- 部隊の生きている個体のうち、個体戦の相手を持つ個体と単騎の上忍の個体へ斬りかかる個体（#102）の数（交戦の計算に入れない兵の数。
+-- ButaiService が引く）
 function EnemyService.kirikomiCountOf(butaiId: string): number
 	local count = 0
 	for _, enemy in enemies do
-		if enemy.butai == butaiId and enemy.kirikomi and enemy.humanoid.Health > 0 then
+		if enemy.butai == butaiId and (enemy.kirikomi or enemy.seme) and enemy.humanoid.Health > 0 then
 			count += 1
 		end
 	end
@@ -2248,7 +2483,7 @@ function EnemyService.defeatKotai(butaiId: string, count: number, toward: Vector
 	local kouho: { Kotaisen.Taoresaseru } = {}
 	local byName: { [string]: Enemy } = {}
 	for model, enemy in enemies do
-		if enemy.butai == butaiId and not enemy.kirikomi and enemy.humanoid.Health > 0 then
+		if enemy.butai == butaiId and not enemy.kirikomi and not enemy.seme and enemy.humanoid.Health > 0 then
 			table.insert(kouho, {
 				id = model.Name,
 				health = enemy.humanoid.Health,
@@ -3023,6 +3258,46 @@ function EnemyService.start()
 				chudan = kiriKazu.Chudan,
 				saikin = kiriRireki,
 			})
+		end
+	)
+
+	DebugCommand.register(
+		"DumpTankiSeme",
+		"",
+		"単騎の上忍の個体へ斬りかかっている下忍の個体（#102）を、上忍ごとに JSON で返す。個体ごとに名前・部隊 butai・上忍までの"
+			.. "水平の距離 kyori・攻撃が届く距離か todoku・今の体力 health。斬りかかられる上忍の一覧 mato も返す（確認用）",
+		function()
+			local byJonin: { [string]: { { [string]: any } } } = {}
+			for model, enemy in enemies do
+				local seme = enemy.seme
+				local mato = if seme then matoById[seme.id] else nil
+				if seme and enemy.humanoid.Health > 0 then
+					local list = byJonin[seme.id]
+					if not list then
+						list = {}
+						byJonin[seme.id] = list
+					end
+					local kyori = if mato then horizontalDistance(enemy.root.Position, mato.root.Position) else nil
+					table.insert(list, {
+						name = model.Name,
+						butai = enemy.butai,
+						kyori = if kyori then math.round(kyori * 10) / 10 else nil,
+						todoku = if kyori then kyori <= enemy.def.AttackRange else nil,
+						health = math.round(enemy.humanoid.Health * 10) / 10,
+					})
+				end
+			end
+			for _, list in byJonin do
+				table.sort(list, function(a, b)
+					return a.name < b.name
+				end)
+			end
+			local ids = {}
+			for id in matoById do
+				table.insert(ids, id)
+			end
+			table.sort(ids)
+			return HttpService:JSONEncode({ mato = ids, seme = byJonin })
 		end
 	)
 
