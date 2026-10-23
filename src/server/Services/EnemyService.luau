@@ -89,7 +89,8 @@
 -- - 斬りかかる個体は、個体戦と同じく上忍の手前へ歩き、攻撃の間隔ごとに斬る（上の「斬り」）。当たったら登録した関数（ataru）が
 --   上忍に個体どうしの1撃（Tanki.semeDamage）を上忍の防御で軽減して当てる（JoninService.damage。上忍は押し戻され、白く光る）
 -- - 敵軍の個体は、単騎の味方軍の上忍の個体が SearchRange 以内にいれば、交戦中の部隊の個体と同じく Zensen 節の AggroRange 以内の
---   プレイヤーだけを狙う（遠くのプレイヤーへ寄って、目の前の上忍を放っておかない）。上忍がプレイヤーを狙っていても、
+--   プレイヤーだけを狙う（遠くのプレイヤーへ寄って、目の前の上忍を放っておかない）。斬りかかる枠に入らなかった体は、同じ判断の
+--   中でふだんの距離（EnemyAI 節の AggroRange）のプレイヤーを狙い直す（上忍のそばで棒立ちにしない）。上忍がプレイヤーを狙っていても、
 --   斬りかかる個体の攻撃は当たる（相手の切り替えで無効にしない）
 -- - 斬りかかる個体は、部隊どうしの交戦の計算に入れない（kirikomiCountOf に数え、計算の損害で倒れさせる個体にも選ばない）。
 --   将へ走る増援の部隊・撤退か突破で動いている部隊・窓口で出した敵は斬りかからない
@@ -1833,69 +1834,92 @@ local function thinkOnce(now: number)
 		end
 		return false
 	end
+	-- 敵軍の体 enemy が、距離 range までのプレイヤーを狙う（見つかれば aims と攻撃トークンの候補に入れる）。追跡を絞る部隊の個体の
+	-- 追跡の様子は、狙うプレイヤーが見つかったときか、kakutei のとき（この判断の最後の狙い直し）に決め直す。見つかれば true
+	local function nerau(enemy: Enemy, range: number, kakutei: boolean): boolean
+		-- 追跡を絞る部隊の個体は、担当の位置から追う範囲の内のプレイヤーだけを追う（追っているプレイヤーは幅の分まで）
+		local tsuiseki = tsuisekiOf(enemy.butai)
+		local allow: ((player: Player, root: BasePart) -> boolean)? = nil
+		if tsuiseki then
+			allow = function(player: Player, root: BasePart): boolean
+				local oitsuzuke = enemy.tsuiseki == "Tsuiseki" and enemy.target == player
+				local distance = horizontalDistance(root.Position, tsuiseki.tanto)
+				return HonjinBunri.canOu(distance, oitsuzuke, tsuiseki.hani, tsuiseki.haba)
+			end
+		end
+		-- 道の障壁を置いている間は、壁の向こうのプレイヤーを狙わない
+		if MichiShohekiService.isActive() then
+			local inner = allow
+			local here = enemy.root.Position
+			allow = function(player: Player, root: BasePart): boolean
+				if inner and not inner(player, root) then
+					return false
+				end
+				local there = root.Position
+				return MichiShohekiService.mitooshi(here.X, here.Z, there.X, there.Z)
+			end
+		end
+		local player, root = findNearestTarget(enemy.root.Position, range, allow)
+		if player or kakutei then
+			if tsuiseki then
+				updateTsuiseki(enemy, tsuiseki, player ~= nil)
+			else
+				enemy.tsuiseki = nil
+			end
+		end
+		if not (player and root) then
+			return false
+		end
+		aims[enemy] = { player = player, root = root }
+		if enemy.kind == "Genin" and not isDowned(enemy) then
+			local list = candidates[player]
+			if not list then
+				list = {}
+				candidates[player] = list
+			end
+			table.insert(list, {
+				id = enemy.model.Name,
+				distance = horizontalDistance(enemy.root.Position, root.Position),
+			})
+		end
+		return true
+	end
 	if aiEnabled then
+		-- 単騎の味方軍の上忍の個体の近くで、近くのプレイヤーを狙わなかった体（斬りかかる枠に入らなければ、ふだんの距離で狙い直す）
+		local yobi: { Enemy } = {}
 		for _, enemy in enemies do
 			if enemy.gun == AITE_GUN and enemy.humanoid.Health > 0 then
 				-- 交戦中の部隊の個体と、単騎の味方軍の上忍の個体の近くの部隊の個体（#102）は、近くのプレイヤーだけを狙う
-				-- （窓口の SetKosenAggro false の間は狙わない）
+				-- （窓口の SetKosenAggro false の間は、交戦中の部隊の個体は狙わない）
 				local range = Config.EnemyAI.AggroRange
-				if kosenOf(enemy.butai) or (enemy.butai and matoChikaku(enemy.gun, enemy.root.Position)) then
+				local kosen = kosenOf(enemy.butai) ~= nil
+				local chikaku = not kosen and enemy.butai ~= nil and matoChikaku(enemy.gun, enemy.root.Position)
+				if kosen then
 					range = if kosenAggro then Config.Zensen.AggroRange else 0
+				elseif chikaku then
+					range = Config.Zensen.AggroRange
 				end
 				-- 撤退か突破で行き先へ動いている部隊の個体は、プレイヤーを狙わずに部隊について歩く（#102）。将へ走る増援の部隊の
 				-- 個体も、合流するまでプレイヤーを狙わずに部隊について将へ走る（#181）
 				if tettaiOf(enemy.butai) or zoenOf(enemy.butai) then
 					range = 0
+					chikaku = false
 				end
-				-- 追跡を絞る部隊の個体は、担当の位置から追う範囲の内のプレイヤーだけを追う（追っているプレイヤーは幅の分まで）
-				local tsuiseki = tsuisekiOf(enemy.butai)
-				local allow: ((player: Player, root: BasePart) -> boolean)? = nil
-				if tsuiseki then
-					allow = function(player: Player, root: BasePart): boolean
-						local oitsuzuke = enemy.tsuiseki == "Tsuiseki" and enemy.target == player
-						local distance = horizontalDistance(root.Position, tsuiseki.tanto)
-						return HonjinBunri.canOu(distance, oitsuzuke, tsuiseki.hani, tsuiseki.haba)
-					end
-				end
-				-- 道の障壁を置いている間は、壁の向こうのプレイヤーを狙わない
-				if MichiShohekiService.isActive() then
-					local inner = allow
-					local here = enemy.root.Position
-					allow = function(player: Player, root: BasePart): boolean
-						if inner and not inner(player, root) then
-							return false
-						end
-						local there = root.Position
-						return MichiShohekiService.mitooshi(here.X, here.Z, there.X, there.Z)
-					end
-				end
-				local player, root = findNearestTarget(enemy.root.Position, range, allow)
-				if tsuiseki then
-					updateTsuiseki(enemy, tsuiseki, player ~= nil)
-				else
-					enemy.tsuiseki = nil
-				end
-				if player and root then
-					aims[enemy] = { player = player, root = root }
-					if enemy.kind == "Genin" and not isDowned(enemy) then
-						local list = candidates[player]
-						if not list then
-							list = {}
-							candidates[player] = list
-						end
-						table.insert(list, {
-							id = enemy.model.Name,
-							distance = horizontalDistance(enemy.root.Position, root.Position),
-						})
-					end
+				if not nerau(enemy, range, not chikaku) and chikaku then
+					table.insert(yobi, enemy)
 				end
 			end
 		end
-		updateTokens(candidates, now)
 		assignKirikomi(aims, kosenOf, now)
 		assignSeme(aims, matos, function(butaiId: string?): boolean
 			return zoenOf(butaiId) or tettaiOf(butaiId)
 		end, now)
+		-- 単騎の味方軍の上忍の近くでも、斬りかかる枠（Tanki 節の Kogekisha）に入らなかった体は、ふだんの距離のプレイヤーを狙う
+		-- （#102。上忍のそばで棒立ちにしない）。斬りかかる体は狙わない
+		for _, enemy in yobi do
+			nerau(enemy, if enemy.seme then 0 else Config.EnemyAI.AggroRange, true)
+		end
+		updateTokens(candidates, now)
 	else
 		-- 動きを止めている間は斬りかからない（上忍がデータの上の戦いを止めたままにならないよう、選んだ上忍も外す）
 		for _, enemy in enemies do
