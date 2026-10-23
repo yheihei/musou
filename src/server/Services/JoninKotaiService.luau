@@ -39,7 +39,8 @@
 --   上忍は戻る位置から ChaseRadius の円の中、首領は本陣の範囲の中を追いかけ、外へは出ない（縁へ寄せる）。
 --   狙える相手がいなければ、戻る位置へ戻る
 -- - 型を選べる時刻になったら、間合いに入っている型から重みで1つ選ぶ（首領は首領だけの型も選ぶ）。
---   狙う相手の方を向いて止まり、予備動作の間は足元に判定の範囲を描いて体を光らせる（敵軍は赤、味方軍は青）。
+--   狙う相手の方を向いて止まり、予備動作の間は足元に判定の範囲を描いて体を光らせる（範囲は敵軍は赤、味方軍は青。体の光は
+--   敵軍は赤い体に埋もれない明るい黄白、味方軍は青。#142）。
 --   向きは変えないので、範囲を見て避けられる
 -- - 踏み込みと狙いの固定（#99 の PM判断 2026-10-23。計算は ReplicatedStorage.Shared.Fumikomi、体を動かすのは Combat/FumikomiDosa）。
 --   踏み込みのある型（袈裟斬り・連斬）は、判定の時刻ごとに、判定の時刻に終わる区間で狙いの向きへ1打ぶん踏み込み、判定は
@@ -250,11 +251,18 @@ local POISON_SECONDARY_COLOR = Color3.fromRGB(40, 110, 30)
 -- 地面が見つからず出せなかった個体を、出し直すまで待つ秒数（警告を出し続けないため）
 local SPAWN_RETRY_TIME = 5
 
--- 予備動作で地面に描く範囲と体の光の色、判定を出したときの仮エフェクトの色。
+-- 予備動作で地面に描く範囲の色と体の光の色、判定を出したときの仮エフェクトの色。
 -- 予備動作は軍で色を分ける（味方軍の型はプレイヤーに当たらないので、避ける合図の赤にしない）
 local YOBIDOSA_COLORS: { [Gun.Gun]: Color3 } = {
 	Tekigun = Color3.fromRGB(255, 60, 40),
 	Mikatagun = Color3.fromRGB(60, 150, 255),
+}
+-- 予備動作の体の光の色。敵軍の上忍・首領の体は軍の赤（Colors.Body。220, 60, 50）なので、範囲と同じ赤で光らせると
+-- 塗りを重ねても (239, 60, 45) ほどにしか変わらず光が体に埋もれる。敵軍は明るい黄白で光らせ、避ける合図の赤は足元の
+-- 範囲に残す（#142 の PM判断 2026-10-24 朝「首領・既定キャラの赤系色と予備動作の見分けやすさ」。仮の色）。味方軍は範囲と同じ青
+local GLOW_COLORS: { [Gun.Gun]: Color3 } = {
+	Tekigun = Color3.fromRGB(255, 235, 150),
+	Mikatagun = YOBIDOSA_COLORS.Mikatagun,
 }
 local KATA_COLOR = Color3.fromRGB(255, 160, 80)
 -- プレイヤーの体の水平の半径（型の判定に使う。胴の幅の半分に少し足す）
@@ -977,10 +985,9 @@ local function startRun(
 		kotai.lastFumikomi = { kata = entry.id, dosa = dosa }
 	end
 	-- 予備動作の見た目。判定ごとに足元へ範囲を描き、体を光らせる
-	local color = YOBIDOSA_COLORS[kotai.gun]
 	drawAreas(kotai, run, run.look, run.allowed)
 	run.drawn = true
-	table.insert(run.marks, Vfx.glow(kotai.model, color, yobiDosa))
+	table.insert(run.marks, Vfx.glow(kotai.model, GLOW_COLORS[kotai.gun], yobiDosa))
 	run.track = playMotion(kotai, entry.id, duration)
 	task.delay(yobiDosa, swing, kotai, run)
 	for _, scheduled in ActionState.hits(timeline) do
