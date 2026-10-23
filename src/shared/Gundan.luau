@@ -26,6 +26,11 @@
 -- - 上忍のいない部隊は、始まる拠点の守備の軍団の部隊。本陣なら首領の軍団（軍団長は首領）
 -- - 上忍のいない部隊が始まらない拠点には、部隊の無い守備の軍団（Shubi<拠点 ID>。本陣なら首領の軍団）を作る
 -- - 開始時の予備兵は、部隊の開始時の兵数 × YobiheiRate。部隊の無い守備の軍団は、守備の上限 × (1 + YobiheiRate)
+-- - 陥落の後にその拠点を取った軍（取り返した軍も）の守備は、取った軍の首領の軍団の予備兵から出す（hojuMotoOf。#134 の PM判断
+--   2026-10-24 JST。前は取った側に守備の軍団が無く、補充も予備兵も 0 のままだった）。守備の部隊は首領の軍団の部隊として数え、
+--   取った拠点のための新しい軍団や無償の兵は作らない（軍団の間で兵を移さない）。陥落で予備兵を失うのは、その拠点を守る守備・
+--   首領の軍団（kyoten がその拠点）だけなので、取った拠点を失っても首領の軍団の予備兵は失わない（範囲の中の守備の部隊の残りは
+--   敗走で失う）。孤立した拠点は補充しない（呼ぶ側）
 -- - 伏兵部隊は、使った上忍か首領の軍団の予備兵から出す（プレイヤーが使ったら味方軍の首領の軍団。fukuheiGundanOf）。
 --   上忍か首領の軍団が無いか退場していたら、首領の軍団へ振り替えずに所属不整合として記録し、出さない（fukuhei）。
 --   予備兵が 0 なら出さず、不発の理由（NoYobihei）を返す（呼ぶ側は使用回数を消費しない）。
@@ -33,8 +38,8 @@
 --
 -- 記録（kiroku。#134 のプレイ比較で見る）
 -- - 拠点の陥落ごとに、範囲の中の部隊の残り（敗走）と守備の軍団の予備兵（陥落）がまとめて減った量と時刻
--- - 陥落した拠点を今持つ軍が、守備の部隊を作れなかった秒数（取った側には守備の軍団が無く、取り返した側の守備の軍団は
---   陥落で予備兵を失っている）
+-- - 陥落した拠点を今持つ軍が、守備の部隊を作れなかった秒数（守備を出す軍団（hojuMotoOf。取った軍の首領の軍団）の予備兵が
+--   尽きた間）
 -- - 現在兵が残り予備兵が 0 のまま、上忍が再起待ちだった秒数（残った部隊だけが戦っている間）
 -- - 所属不整合の文と、伏兵の不発の回数
 -- - 軍団ごとの、予備兵が 0 のまま補充か再編ができなかった秒数（補充を求められて予備兵が 0 だった間は呼ぶ側が渡し、
@@ -406,6 +411,9 @@ export type Gundan = {
 	saihenCount: number,
 }
 
+-- 陥落の後にその拠点を取った軍の守備を出す軍団（#134 の PM判断 2026-10-24 JST）。gun は取った軍、gundan は取った軍の首領の軍団 ID
+export type HojuMoto = { gun: Gun.Gun, gundan: string }
+
 export type State = {
 	-- 軍団 ID から引く軍団
 	gundan: { [string]: Gundan },
@@ -413,6 +421,8 @@ export type State = {
 	order: { string },
 	-- 部隊 ID から引く、属する軍団 ID
 	butaiOf: { [string]: string },
+	-- 拠点 ID から引く、陥落の後にその拠点を取った軍の守備を出す軍団（hojuMotoOf。陥落したことの無い拠点は無い）
+	hojuMoto: { [string]: HojuMoto },
 	kiroku: Kiroku,
 }
 
@@ -653,7 +663,7 @@ end
 
 -- 空の帳簿
 function Gundan.new(): State
-	return { gundan = {}, order = {}, butaiOf = {}, kiroku = newKiroku() }
+	return { gundan = {}, order = {}, butaiOf = {}, hojuMoto = {}, kiroku = newKiroku() }
 end
 
 -- 軍団を足す。同じ ID の軍団がいるか、部隊がもうほかの軍団に属していれば足さずに nil と理由を返す
@@ -714,6 +724,18 @@ function Gundan.shubiOf(state: State, kyotenId: string, gun: Gun.Gun): Gundan?
 		if gundan.kind ~= "Jonin" and gundan.kyoten == kyotenId and gundan.gun == gun then
 			return gundan
 		end
+	end
+	return nil
+end
+
+-- 拠点 kyotenId を持つ軍 gun が、そこに守備の部隊を作るときと、補充を受ける部隊がいない拠点の補充に使う予備兵を出す軍団
+-- （#134 の PM判断 2026-10-24 JST）。陥落の後に gun が取った（取り返した）拠点なら、取った時に決めた gun の首領の軍団
+-- （kanraku）。開始時から持つ拠点なら、その拠点の守備の軍団（shubiOf。本陣は首領の軍団）。退場した軍団と、どちらも無ければ nil
+function Gundan.hojuMotoOf(state: State, kyotenId: string, gun: Gun.Gun): Gundan?
+	local moto = state.hojuMoto[kyotenId]
+	local gundan = if moto and moto.gun == gun then state.gundan[moto.gundan] else Gundan.shubiOf(state, kyotenId, gun)
+	if gundan and gundan.jotai ~= "Taijo" then
+		return gundan
 	end
 	return nil
 end
@@ -1217,6 +1239,8 @@ end
 -- 残りを敗走の損耗にする。その拠点を守る軍 gun の守備の軍団（守備か首領の軍団）は予備兵を陥落の損耗にする
 -- （範囲の外に出ていた部隊は残る）。その拠点で再編していた軍 gun の上忍の軍団は、再編を打ち切る（chudan。Soshitsu。拠点喪失。
 -- 範囲の外にいて残った率いる部隊があれば健在、無ければ増援か突撃）。
+-- 取った軍（gun の相手）の守備は、取った軍の首領の軍団の予備兵から出す（hojuMotoOf。#134 の PM判断 2026-10-24 JST）。
+-- 前に取った軍 gun の首領の軍団は、拠点を守る軍団ではないので予備兵を失わない（範囲の中の守備の部隊は haisoButai で敗走する）。
 -- まとめて減った量を、時刻 now（省いてよい）と一緒に記録に残す。減った残兵力の合計を返す
 function Gundan.kanraku(state: State, kyotenId: string, gun: Gun.Gun, haisoButai: { string }, now: number?): number
 	local haiso = 0
@@ -1243,6 +1267,10 @@ function Gundan.kanraku(state: State, kyotenId: string, gun: Gun.Gun, haisoButai
 		end
 	end
 	table.insert(state.kiroku.kanraku, { kyoten = kyotenId, gun = gun, at = now, haiso = haiso, kanraku = kanraku })
+	-- 取った軍の守備を出す軍団を、取った軍の首領の軍団にする（首領の軍団が無ければ、前の決まりのまま守備の軍団で引く）
+	local toru = Gun.opponentOf(gun)
+	local shuryo = Gundan.shuryoOf(state, toru)
+	state.hojuMoto[kyotenId] = if shuryo then { gun = toru, gundan = shuryo.id } else nil
 	return haiso + kanraku
 end
 
@@ -1668,11 +1696,11 @@ function Gundan.saiki(
 	return p.SaikiHealth, nil
 end
 
--- 拠点 kyotenId を持つ軍 gun が、そこに守備の部隊を作れるか。その拠点の軍 gun の守備の軍団（守備か首領の軍団）があり、
--- 退場しておらず予備兵があれば true（取った側には守備の軍団が無く、陥落した側の守備の軍団は予備兵を失っている）
+-- 拠点 kyotenId を持つ軍 gun が、そこに守備の部隊を作れるか。守備を出す軍団（hojuMotoOf。陥落の後に取った拠点は取った軍の
+-- 首領の軍団、開始時から持つ拠点はその拠点の守備の軍団）があり、退場しておらず予備兵があれば true
 function Gundan.canCreateShubi(state: State, kyotenId: string, gun: Gun.Gun): boolean
-	local shubi = Gundan.shubiOf(state, kyotenId, gun)
-	return shubi ~= nil and shubi.jotai ~= "Taijo" and shubi.yobihei > 0
+	local moto = Gundan.hojuMotoOf(state, kyotenId, gun)
+	return moto ~= nil and moto.yobihei > 0
 end
 
 -- 記録の時間を now まで進める。owners は拠点 ID から引く今の持ち主の軍。陥落したことのある拠点を持つ軍が守備の部隊を

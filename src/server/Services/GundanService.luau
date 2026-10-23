@@ -43,7 +43,9 @@
 --     再編中断の回数・選んだ再編先と着いた時刻）を進め、複製する
 -- - 部隊を外す前に、外す前の兵数で douki してから removeButai（伏兵の期限は返却、ほかは敗走）。その部隊 ID の方針の
 --   差し替え・判断・着いた拠点を捨てる（HoshinService.forgetButai。同じ部隊 ID で作り直す再編の部隊に残さない）
--- - 拠点の補充と守備の部隊を作る量を帳簿で決める（予備兵 0 なら補充しない。取った側には守備の軍団が無いので作らない）
+-- - 拠点の補充と守備の部隊を作る量を帳簿で決める（予備兵 0 なら補充しない）。守備の部隊を作る予備兵は、開始時から持つ拠点は
+--   その拠点の守備の軍団、陥落の後に取った（取り返した）拠点は取った軍の首領の軍団から出す（Gundan.hojuMotoOf。#134 の PM判断
+--   2026-10-24 JST。前は取った側に守備の軍団が無いので作らず、永久に補充できなかった）
 -- - 拠点の陥落で kanraku（範囲の中の部隊の敗走と、守備の軍団の予備兵の陥落。まとめて減った量を記録する）
 -- - 伏兵は出所の軍団の予備兵から出す（プレイヤーは首領の軍団。0 兵なら不発 NoYobihei で、使用回数を消費しない。
 --   NPC の所属が合わなければ首領の軍団へ振り替えず、所属不整合として記録する）
@@ -60,8 +62,8 @@
 --     食い違っている間は軍団の状態を札にも2行目にも出さない（再編を終えた後の「再編中」、部隊を失った後の古い再編先を出さない）
 --   - 部隊を進める間隔の終わりに全部を書き直すほか、軍団の状態を変える間隔の外の出来事（部隊を外す・陥落・上忍の撃破・
 --     窓口の GundanSonmoYobihei・SetGundanYobihei）の処理の中でもすぐ書き直す（次の間隔まで古い状態を残さない）
--- - 拠点の補充に使う軍団の予備兵を hojuYobiheiOf で返す（#134 の補充のテンポの記録の場面。予備兵ありか尽きたか）。
---   KyotenService にも setYobiheiProvider で渡し、予備兵の尽きた空の拠点を次の更新で制圧させる（#134 の PM判断 2026-10-21 21:17）
+-- - 拠点の補充に使う軍団の予備兵と軍団 ID を hojuYobiheiOf で返す（#134 の補充のテンポの記録の場面。予備兵ありか尽きたか）。
+--   KyotenService にも setYobiheiProvider で渡し、窓口の DumpKyoten の補充できない理由と補充元の帳簿に出す
 -- - 相手の制圧で切れた後の再接続（#181 の PM判断 2026-10-21 09:52 の比べる設定。既定は Config.luau の Gundan 節の
 --   SeiatsuSaisetsuzoku で切）。窓口の SetSeiatsuSaisetsuzoku で切り替え、帳簿を使うステージの間だけ HoshinService に渡す
 --   （setSaisetsuzokuProvider。帳簿が全ステージの仕様になっても既定は切のまま）。テストプレイを止めれば消える。
@@ -396,15 +398,16 @@ local function hojuOf(kyotenId: string, gun: Gun.Gun, butaiId: string, want: num
 		return want
 	end
 	if create then
-		-- 取った側には守備の軍団が無いので作らない。陥落した側の守備の軍団は予備兵を失っている
-		local shubi = Gundan.shubiOf(current, kyotenId, gun)
-		local moved = if shubi then Gundan.addButai(current, shubi.id, butaiId, want) else 0
-		if shubi then
-			markHoju(shubi, want, moved)
+		-- 守備を出す軍団。開始時から持つ拠点はその拠点の守備の軍団、陥落の後に取った拠点は取った軍の首領の軍団（#134 の PM判断
+		-- 2026-10-24 JST）。陥落した側の守備の軍団は予備兵を失っている
+		local moto = Gundan.hojuMotoOf(current, kyotenId, gun)
+		local moved = if moto then Gundan.addButai(current, moto.id, butaiId, want) else 0
+		if moto then
+			markHoju(moto, want, moved)
 		end
 		if moved > 0 then
 			log(
-				`拠点 {kyotenId} の守備の部隊 {butaiId} を軍団 {(shubi :: Gundan.Gundan).id} の予備兵から {moved} で作った`
+				`拠点 {kyotenId} の守備の部隊 {butaiId} を軍団 {(moto :: Gundan.Gundan).id} の予備兵から {moved} で作った`
 			)
 		end
 		return moved
@@ -427,17 +430,22 @@ function GundanService.isActive(): boolean
 	return state ~= nil
 end
 
--- 拠点 kyotenId の補充に使う軍団の予備兵（帳簿を使うステージだけ。#134 の補充のテンポの記録の場面）。補充を受ける部隊 butaiId が
--- 帳簿にあればその部隊の軍団、無ければ拠点の軍 gun の守備の軍団（本陣は首領の軍団）。帳簿を使うのに軍団が無ければ
--- （拠点を取った側）0、帳簿を使わないステージでは nil
-function GundanService.hojuYobiheiOf(kyotenId: string, gun: Gun.Gun, butaiId: string?): number?
+-- 拠点 kyotenId の補充に使う軍団の予備兵と軍団 ID（帳簿を使うステージだけ。#134 の補充のテンポの記録の場面と、窓口の
+-- DumpKyoten の補充元の帳簿）。補充を受ける部隊 butaiId が帳簿にあればその部隊の軍団、無ければ拠点の軍 gun の守備を出す軍団
+-- （Gundan.hojuMotoOf。開始時から持つ拠点はその拠点の守備の軍団（本陣は首領の軍団）、陥落の後に取った拠点は取った軍の首領の
+-- 軍団。#134 の PM判断 2026-10-24 JST）。帳簿を使うのに軍団が無いか退場していれば予備兵 0（軍団 ID は nil）、帳簿を使わない
+-- ステージでは両方 nil
+function GundanService.hojuYobiheiOf(kyotenId: string, gun: Gun.Gun, butaiId: string?): (number?, string?)
 	local current = state
 	if not current then
-		return nil
+		return nil, nil
 	end
 	local gundan = if butaiId then Gundan.ofButai(current, butaiId) else nil
-	gundan = gundan or Gundan.shubiOf(current, kyotenId, gun)
-	return if gundan then gundan.yobihei else 0
+	gundan = gundan or Gundan.hojuMotoOf(current, kyotenId, gun)
+	if not gundan then
+		return 0, nil
+	end
+	return gundan.yobihei, gundan.id
 end
 
 -- 補充を求められて予備兵が 0 だった軍団 ID の集まり。KyotenService は守備が 0 の拠点の補充を Kyoten 節の HojuMachi ごとに

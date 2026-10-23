@@ -84,7 +84,8 @@
 --   その拠点の今の所属の軍の色で塗る。制圧したら塗り直す（#179）
 -- - 窓口の WarpToKyoten で、プレイヤーを拠点の中心へ移す（秘計の確認用）
 -- - 軍団の帳簿を使うステージ（#181。今は全ステージ）の間だけ、GundanService が setHojuProvider で補充と守備の部隊を作る量を
---   帳簿で決め（予備兵 0 なら補充しない、取った側には守備を作らない）、setKanrakuHook で陥落の後片付けの前に範囲の中の部隊を
+--   帳簿で決め（予備兵 0 なら補充しない。陥落の後に取った拠点の守備は、取った軍の首領の軍団の予備兵から出す。#134 の PM判断
+--   2026-10-24 JST）、setKanrakuHook で陥落の後片付けの前に範囲の中の部隊を
 --   受け取る。どちらも登録していなければ帳簿の外のまま（無償の補充）
 
 local CollectionService = game:GetService("CollectionService")
@@ -124,8 +125,8 @@ export type HojuProvider = (kyotenId: string, gun: Gun.Gun, butaiId: string, wan
 export type KanrakuHook = (kyotenId: string, previous: Gun.Gun, haisoButai: { string }) -> ()
 
 -- 拠点の補充に使う軍団の予備兵を返す関数。拠点 ID・拠点の軍・補充を受ける部隊 ID（いなければ nil）を受け取り、
--- 予備兵（帳簿を使わなければ nil）を返す（GundanService.hojuYobiheiOf）
-export type YobiheiProvider = (kyotenId: string, gun: Gun.Gun, butaiId: string?) -> number?
+-- 予備兵（帳簿を使わなければ nil）と、補充元の軍団 ID（無ければ nil）を返す（GundanService.hojuYobiheiOf）
+export type YobiheiProvider = (kyotenId: string, gun: Gun.Gun, butaiId: string?) -> (number?, string?)
 
 -- 戦場の拠点。計算の状態に、範囲（拠点の目印のパーツの中心・向き・大きさ）と、名札に出す名前を添える
 type Entry = {
@@ -707,24 +708,30 @@ local function mushubiOf(
 	return HojuTempo.mushubiDamage(shubi, kogeki, joninNaka, honjin, dt, settei)
 end
 
--- 守備を補充できない理由（孤立か、補充に使う帳簿の予備兵が尽きたか。補充できれば nil。#134 の窓口の確認用）。予備兵は、補充を
--- 受ける守備の部隊がいればその部隊の軍団、いなければ拠点の守備の軍団で引く（補充と同じ。GundanService.hojuYobiheiOf）
-local function hojuFunoOf(entry: Entry): Kyoten.HojuFuno?
-	local id = entry.state.id
-	local koritsu = koritsuOf(id)
-	local yobihei: number? = nil
+-- 補充元の帳簿（#134 の窓口の確認用）。補充に使う軍団の ID と予備兵。補充を受ける守備の部隊がいればその部隊の軍団、いなければ
+-- 拠点の守備を出す軍団（開始時から持つ拠点はその拠点の守備の軍団、陥落の後に取った拠点は取った軍の首領の軍団。補充と同じ。
+-- GundanService.hojuYobiheiOf）。帳簿を使わないか引けなければ両方 nil
+local function hojuMotoOf(entry: Entry): (number?, string?)
 	local provider = yobiheiProvider
-	if not koritsu and provider then
-		local designated = hojuButai[id]
-		local butaiId = if designated and ButaiService.get(designated) then designated else nil
-		local ok, result = pcall(provider, id, entry.state.gun, butaiId)
-		if ok then
-			yobihei = result
-		else
-			-- 帳簿の失敗では補充できるとみなす（窓口に出す理由なので、警告だけにして止めない）
-			warn(`KyotenService: 拠点 {id} の補充に使う予備兵を帳簿で引けなかった: {result}`)
-		end
+	if not provider then
+		return nil, nil
 	end
+	local id = entry.state.id
+	local designated = hojuButai[id]
+	local butaiId = if designated and ButaiService.get(designated) then designated else nil
+	local ok, yobihei, gundan = pcall(provider, id, entry.state.gun, butaiId)
+	if not ok then
+		-- 帳簿の失敗では補充できるとみなす（窓口に出す理由なので、警告だけにして止めない）
+		warn(`KyotenService: 拠点 {id} の補充に使う予備兵を帳簿で引けなかった: {yobihei}`)
+		return nil, nil
+	end
+	return yobihei, gundan
+end
+
+-- 守備を補充できない理由（孤立か、補充に使う帳簿の予備兵が尽きたか。補充できれば nil。#134 の窓口の確認用）
+local function hojuFunoOf(entry: Entry): Kyoten.HojuFuno?
+	local koritsu = koritsuOf(entry.state.id)
+	local yobihei = if koritsu then nil else (hojuMotoOf(entry))
 	return Kyoten.hojuFunoOf(koritsu, yobihei)
 end
 
@@ -1155,6 +1162,7 @@ local function describe(entry: Entry): { [string]: any }
 	-- 今の守備のいない減りの種類（減っていなければ nil。C の対象で上忍・首領がいなければ C、ほかは A）
 	local mushubi, kasoku = mushubiOf(entry, settei, shubiHeisu, kogeki, 1)
 	local zeroAt = shubiZeroAt[state.id]
+	local motoYobihei, motoGundan = hojuMotoOf(entry)
 	return {
 		id = state.id,
 		honjin = state.honjin,
@@ -1176,6 +1184,9 @@ local function describe(entry: Entry): { [string]: any }
 		-- 無し。#134）
 		shubiNashi = if zeroAt then round(os.clock() - zeroAt) else nil,
 		hojuFuno = hojuFunoOf(entry),
+		-- 補充元の帳簿（補充に使う軍団の ID と予備兵。帳簿を使わないステージでは無し。#134 の PM判断 2026-10-24 JST）。陥落の後に
+		-- 取った拠点は、取った軍の首領の軍団
+		hojuMoto = if motoGundan then { gundan = motoGundan, yobihei = motoYobihei } else nil,
 		-- 拠点の軍から見て救援が要る拠点か（味方軍の拠点なら、中で倒した敵はプレイヤーの救援数に数える）
 		kyuen = needsKyuen(entry),
 		koritsu = koritsu,
@@ -1243,7 +1254,8 @@ local function registerDebugCommands()
 		"拠点の一覧（軍・耐久・今の所属の耐久の上限 maxTaikyu・範囲・守備の部隊・次の補充までの秒 hojuIn（A は守備が 0 で"
 			.. "孤立していない間だけ）と今の補充の種類 hojuKind（A か B）・今の守備のいない"
 			.. "減りの種類 mushubiKind（A か C。減っていなければ無い）・守備（データ）が 0 になってからの秒 shubiNashi・"
-			.. "守備を補充できない理由 hojuFuno（Koritsu か Yobihei。補充できれば無い）・救援が要るか）を JSON で返す",
+			.. "守備を補充できない理由 hojuFuno（Koritsu か Yobihei。補充できれば無い）・補充元の帳簿 hojuMoto（補充に使う軍団 gundan と"
+			.. "予備兵 yobihei。陥落の後に取った拠点は取った軍の首領の軍団）・救援が要るか）を JSON で返す",
 		function()
 			local result = {}
 			for _, entry in entries do
