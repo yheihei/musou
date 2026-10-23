@@ -2,12 +2,14 @@
 -- 秘計の知らせ。Remotes.NotifyHikei を受けて、画面の右端に秘計の名前と、誰の秘計がどうなったかを出す。
 -- 発動・打ち消し・期限切れは発動者の軍の色、失敗（本人にだけ届く）は灰色の帯を付ける。
 -- 文は ReplicatedStorage.Shared.HikeiNotice、出しておく秒数は Config.luau の Hikei 節の NoticeTime にある。
--- 上忍の一時退避・再出撃・再出撃不可・撤退の知らせ（Remotes.NotifyGundan。#181 の PM判断 2026-10-21 20:14）も、同じ並びに
+-- 上忍の一時退避・再出撃・撤退と敵将の撃破の知らせ（Remotes.NotifyGundan。#181 の PM判断 2026-10-21 20:14）も、同じ並びに
 -- 同じ枠と秒数で、上忍の軍の色の帯を付けて出す（文は ReplicatedStorage.Shared.GundanNotice。見出しは「{名前}が一時退避」の
--- 形で長くなるので、枠の幅に入らなければ添える文の大きさまで縮める）。軍団の知らせには、プレイヤーの側から見た良報（敵将の
--- 一時退避・再出撃不可・撤退と味方の再出撃。拠点の制圧の法螺貝 Seiatsu）か悪報（味方将の一時退避・再出撃不可・撤退と敵の
--- 再出撃。拠点の陥落の太鼓 Kanraku）の音を添える（#138 の PM判断 2026-10-22。判断と間隔は HokokuOtoKanri。同じ撃破の続きと
--- 続けて届いた同じ系統の知らせは鳴らさず、戦闘の出撃メンバーでない間（GekihaHyoji.isActive）も鳴らさない）
+-- 形で長くなるので、枠の幅に入らなければ添える文の大きさまで縮める。添える文の無い敵将の撃破「{名前}を撃破！」は、見出しを
+-- 枠の高さの真ん中に置く）。軍団の知らせには、プレイヤーの側から見た良報（敵将の一時退避・予備兵なしと味方の再出撃。拠点の
+-- 制圧の法螺貝 Seiatsu）か悪報（味方将の一時退避・予備兵なし・撤退と敵の再出撃。拠点の陥落の太鼓 Kanraku）の音を添え、
+-- 再起できない敵将の最終撃破には専用の短い金属音を添える（#138 の PM判断 2026-10-22・2026-10-23 20:10。判断と間隔は
+-- HokokuOtoKanri。同じ撃破の続きと続けて届いた同じ系統の知らせは鳴らさず、戦闘の出撃メンバーでない間（GekihaHyoji.isActive）も
+-- 鳴らさない。撃破したプレイヤーの台詞はサーバーの UchitoriService が戦闘中の台詞で出す）
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、戦闘中の台詞と同じ系統に
 --   そろえる（HUD 監査の 17）。消すときは地・帯・文字と一緒に縁も薄くする
@@ -317,17 +319,22 @@ local function show(notice: HikeiNotice.Notice)
 	showPanel(HikeiNotice.titleOf(notice), HikeiNotice.detailOf(notice), color, shippai, false, "Tsujo")
 end
 
--- 上忍の軍団の知らせ（一時退避・再出撃・再出撃不可・撤退）。帯は上忍の軍の色。自分の軍の上忍の一時退避・再出撃不可・撤退は
--- 危機の知らせ（撃破の札の枠より先にする）
+-- 上忍の軍団の知らせ（一時退避・再出撃・撤退・敵将の撃破）。帯は上忍の軍の色。自分の軍の上忍の一時退避・予備兵なし・撤退は
+-- 危機の知らせ（撃破の札の枠より先にする）。添える文の無い知らせ（敵将の撃破）は、見出しを枠の高さの真ん中に置く
 local function showGundan(notice: GundanNotice.Notice)
-	showPanel(
+	local detail = GundanNotice.detailOf(notice)
+	local _, title, detailLabel = showPanel(
 		GundanNotice.titleOf(notice),
-		GundanNotice.detailOf(notice),
+		detail,
 		Colors.Gun[notice.gun],
 		false,
 		true,
 		DaiEnshutsu.shiraseShuruiOfGundan(notice.kind, notice.gun, PLAYER_GUN)
 	)
+	if detail == "" then
+		title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
+		detailLabel.Visible = false
+	end
 end
 
 local function seiatsuTween(entry: Seiatsu, object: Instance, time: number, goals: { [string]: any })

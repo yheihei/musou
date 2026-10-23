@@ -761,6 +761,13 @@ export type GekihaOto = {
 	Volume: number,
 }
 
+-- 再起できない敵将の最終撃破（討ち取り）の演出（#138 の PM判断 2026-10-23 20:10）
+export type UchitoriSection = {
+	Oto: GekihaOto,
+	SerifuDelay: number,
+	SerifuMatome: number,
+}
+
 export type GekihaEnshutsuSection = {
 	Matome: number,
 	Punch: number,
@@ -982,6 +989,7 @@ export type Config = {
 	Serifu: SerifuSection,
 	SenkyoSerifu: SenkyoSerifuSection,
 	Sound: SoundSection,
+	Uchitori: UchitoriSection,
 	GekihaEnshutsu: GekihaEnshutsuSection,
 	DaiEnshutsu: DaiEnshutsuSection,
 	Sumiobi: SumiobiSection,
@@ -3100,6 +3108,19 @@ local Config: Config = {
 		-- この間に1回まで、悪報の後は良報も、秘計の発動の音（HikeiHatsudo）の後は両方とも鳴らさない。#138 の PM判断（10/22）の
 		-- 仮の 0.8 で、音を聞いて決めた値ではない
 		HokokuKankaku = 0.8,
+	},
+
+	-- 再起できない敵将の最終撃破（討ち取り）の演出（#138 の PM判断 2026-10-23 20:10）。右上の「{名前}を撃破！」に専用の短い音を
+	-- 添え、撃破したプレイヤーのキャラクターに「敵将、討ち取った！！」を言わせる。判断は Uchitori.luau（台詞）と HokokuOto.luau
+	-- （音）、鳴らすのはクライアントの HokokuOtoKanri、台詞を出すのはサーバーの UchitoriService。どれも音を聞いて決める前の仮の値
+	Uchitori = {
+		-- 専用の短い金属音。新しい素材は足さず、Sounds.luau に登録済みの Guard（盾を剣で打つ金属音）を、Guard の登録と音量
+		-- （Sound 節の Volume）を変えずに、この速さと音量で鳴らす（撃破の演出の音と同じ書き方）
+		Oto = { Sound = "Guard", Speed = 1, Volume = 0.6 },
+		SerifuDelay = 0.6, -- 撃破の知らせ（と専用の音）から、撃破したプレイヤーのキャラクターの台詞を出すまでの秒数（音の後に出す）
+		-- 討ち取りの台詞を出す最短の間隔（秒）。この間の最終撃破は台詞を1本にまとめる（同時の撃破で同じ台詞を重ねず、戦闘中の
+		-- 台詞の順番待ちに積まない）。戦闘中の台詞を出しておく秒数（Serifu 節の BattleTime）と同じ
+		SerifuMatome = 4,
 	},
 
 	-- 撃破の演出（#182）。判断は GekihaEnshutsu.luau、表示はクライアントの GekihaHyoji にある。撃破数の数字はいつも実数を

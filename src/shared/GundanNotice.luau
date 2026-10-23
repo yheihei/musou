@@ -1,14 +1,18 @@
 --!strict
 -- 上忍の一時退避と再出撃の知らせ（Remotes.NotifyGundan。#181 の PM判断 2026-10-21 20:14・本人の「退避したことが分かる表示」）の
 -- 中身と、画面に出す文。Roblox の API は使わない。
--- サーバーの GundanService が上忍の軍団の状態の移りから種類を決め（yosuOf・kindOf）、出撃メンバー全員に送る。画面は秘計の知らせと
+-- サーバーの GundanService が上忍の軍団の状態の移りから種類を決め（yosuOf・kindFor）、出撃メンバー全員に送る。画面は秘計の知らせと
 -- 同じ並び（HikeiNoticeController）に、上忍の軍の色の帯を付けて出す。
 --
 -- - 上忍が撃破されて再起待ちになったら「{名前}が一時退避」、再起したら「{名前}が再出撃」を、移りごとに1回だけ出す
 --   （撃破の知らせが重なっても、状態が変わらなければ出さない）
--- - 予備兵が無くて再起できない（再起待ち・予備兵なし。撃破の時から予備兵が無い場合と、待つ間に尽きた場合）は
---   「{名前}は再出撃不可」と「予備兵なし」、残兵力が尽きて軍団が退場したら「{名前}が撤退」と「再出撃不可（兵が尽きた）」。
---   必ず戻るようには書かない
+-- - 予備兵が無くて今は再起できない（再起待ち・予備兵なし。撃破の時から予備兵が無い場合と、待つ間に尽きた場合）は、伏兵の返却で
+--   予備兵が戻れば再起できるので、一時退避のまま「{名前}が一時退避」と「予備兵なし」を出す（再出撃不可と断定しない。#138 の
+--   PM判断 2026-10-23 20:10）。必ず戻るようにも書かない
+-- - 残兵力が尽きて軍団が退場した（再起できない最終の離脱が確定した）ら、相手の軍の上忍（敵将）は「{名前}を撃破！」（添える文は
+--   無し。種類は Uchitori。kindFor）、自分の軍の上忍は「{名前}が撤退」と「再出撃不可（兵が尽きた）」。確定の根拠は帳簿の
+--   退場（Gundan.gekiha か残兵力の減りで Taijo）だけで、一時退避・予備兵なし・安全な再起先が無い待ちは確定にしない。
+--   残った兵が戦場にいる間は退場が遅れ、撃破の知らせもそれまで出ない（再起の決まりのまま）
 -- - 部隊を失って生きたまま、補充（再編）のため再編先へ帰り始めた上忍は「{名前}が補充に戻る」と「{再編先}で部隊を立て直す」を、
 --   帰還ごとに1回だけ出す（#181 の PM判断 2026-10-22 18:46。種類は Kikan。kikanKaishiOf）。画面の文は本人の言葉に合わせて
 --   「補充」と書く（コードと CONTEXT.md では再編。撃破の後の再起の「再出撃」と同じ扱い）。再編先を選んで帰還に入ったときに出し、
@@ -18,15 +22,16 @@
 --   #181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」で、部隊を失った生存将は補充へ帰らず（帳簿が帰還に
 --   入らない）、この知らせは今は出ない。増援（Zoen）の間と、増援が合流するたびにも知らせない（戦場にいる Ikiteru のまま）
 -- - 名前は上忍の表示名（Jonin の displayName）をそのまま使い、陣営の語を足さない（表示名が陣営を持つ。#119）
--- - 予備兵が戻って再起を待ち直した（再出撃不可から一時退避へ）ときは知らせ直さない（戻ったときに「再出撃」を出す）
+-- - 予備兵が戻って再起を待ち直した（予備兵なしから一時退避へ）ときは知らせ直さない（戻ったときに「再出撃」を出す）
 
 local Gun = require("./Gun")
 
--- 知らせの種類。一時退避・再出撃・再出撃不可（予備兵なし）・撤退（退場）・補充の帰還（部隊を失って再編先へ帰り始めた）
-export type Kind = "Taihi" | "Saishutsugeki" | "Fuka" | "Tettai" | "Kikan"
+-- 知らせの種類。一時退避・再出撃・予備兵なしの一時退避（Fuka）・撤退（自分の軍の上忍の退場）・補充の帰還（部隊を失って
+-- 再編先へ帰り始めた）・敵将の撃破（Uchitori。相手の軍の上忍の退場）
+export type Kind = "Taihi" | "Saishutsugeki" | "Fuka" | "Tettai" | "Kikan" | "Uchitori"
 
 -- 知らせで見る上忍の軍団の様子。戦場にいる（Ikiteru。健在・帰還・再編など）・一時退避（再起待ちで予備兵がある）・
--- 再出撃不可（再起待ちで予備兵が無い）・撤退（退場）
+-- 予備兵なしの一時退避（Fuka。再起待ちで予備兵が無い。伏兵の返却で戻れば一時退避へ）・撤退（退場。戻らない）
 export type Yosu = "Ikiteru" | "Taihi" | "Fuka" | "Tettai"
 
 export type Notice = {
@@ -43,7 +48,7 @@ export type Notice = {
 
 local GundanNotice = {}
 
-GundanNotice.kinds = { "Taihi", "Saishutsugeki", "Fuka", "Tettai", "Kikan" } :: { Kind }
+GundanNotice.kinds = { "Taihi", "Saishutsugeki", "Fuka", "Tettai", "Kikan", "Uchitori" } :: { Kind }
 GundanNotice.yosuList = { "Ikiteru", "Taihi", "Fuka", "Tettai" } :: { Yosu }
 
 -- 上忍の軍団の状態のコード（Gundan.luau の Jotai）と理由のコード（Reason）から、知らせで見る様子を決める
@@ -57,10 +62,10 @@ function GundanNotice.yosuOf(jotai: string, riyu: string?): Yosu
 end
 
 -- 前に知らせた様子 mae から今の様子 ima へ移ったときに出す知らせの種類。出さなければ nil
--- - 戦場から一時退避へ: 一時退避。戦場から直接、再出撃不可・撤退へ: それぞれの知らせ
--- - 一時退避から再出撃不可・撤退へ: それぞれの知らせ。再出撃不可から撤退へ: 撤退
--- - 一時退避か再出撃不可から戦場へ（再起）: 再出撃
--- - 再出撃不可から一時退避へ（伏兵の返却で予備兵が戻った）: 出さない。撤退は戻らないので、そこからの移りも出さない
+-- - 戦場から一時退避へ: 一時退避。戦場から直接、予備兵なし・撤退へ: それぞれの知らせ
+-- - 一時退避から予備兵なし・撤退へ: それぞれの知らせ。予備兵なしから撤退へ: 撤退
+-- - 一時退避か予備兵なしから戦場へ（再起）: 再出撃
+-- - 予備兵なしから一時退避へ（伏兵の返却で予備兵が戻った）: 出さない。撤退は戻らないので、そこからの移りも出さない
 function GundanNotice.kindOf(mae: Yosu, ima: Yosu): Kind?
 	if mae == ima or mae == "Tettai" then
 		return nil
@@ -73,6 +78,18 @@ function GundanNotice.kindOf(mae: Yosu, ima: Yosu): Kind?
 		return "Tettai"
 	end
 	return "Saishutsugeki"
+end
+
+-- 前に知らせた様子 mae から今の様子 ima へ移ったときに、軍 gun の上忍について、軍 playerGun のプレイヤーへ出す知らせの種類。
+-- 出さなければ nil（#138 の PM判断 2026-10-23 20:10）。撤退（退場）への移りは、再起できない最終の離脱が確定したときで、相手の
+-- 軍の上忍（敵将）なら撃破（Uchitori）、自分の軍の上忍なら撤退のまま。ほかは kindOf と同じ（一時退避・予備兵なし・安全な
+-- 再起先が無い待ちは確定にしない）
+function GundanNotice.kindFor(mae: Yosu, ima: Yosu, gun: string, playerGun: string): Kind?
+	local kind = GundanNotice.kindOf(mae, ima)
+	if kind == "Tettai" and gun ~= playerGun then
+		return "Uchitori"
+	end
+	return kind
 end
 
 -- 補充の帰還の知らせ（Kikan）を今出すか。kikanchu はこの帰還（部隊を失って帰り始めてから、再編先で再編に入るまで）でもう
@@ -105,15 +122,18 @@ function GundanNotice.titleOf(notice: Notice): string
 	elseif notice.kind == "Saishutsugeki" then
 		return `{notice.name}が再出撃`
 	elseif notice.kind == "Fuka" then
-		return `{notice.name}は再出撃不可`
+		-- 予備兵なしでも、伏兵の返却で戻れば再起できるので一時退避と書く（#138 の PM判断 2026-10-23 20:10）
+		return `{notice.name}が一時退避`
 	elseif notice.kind == "Kikan" then
 		return `{notice.name}が補充に戻る`
+	elseif notice.kind == "Uchitori" then
+		return `{notice.name}を撃破！`
 	end
 	return `{notice.name}が撤退`
 end
 
--- 見出しに添える文。一時退避は再出撃を待つことと予備兵、再出撃は出た拠点と予備兵、再出撃不可と撤退は理由、補充の帰還は
--- 帰る再編先（予備兵の数は書かない。#181 の PM判断 2026-10-22 18:46）
+-- 見出しに添える文。一時退避は再出撃を待つことと予備兵、再出撃は出た拠点と予備兵、予備兵なしの一時退避と撤退は理由、補充の
+-- 帰還は帰る再編先（予備兵の数は書かない。#181 の PM判断 2026-10-22 18:46）。敵将の撃破は添えない（空の文。見出しだけを出す）
 function GundanNotice.detailOf(notice: Notice): string
 	if notice.kind == "Taihi" then
 		return `再出撃待ち ・ 予備兵 {heisuText(notice.yobihei)}`
@@ -124,6 +144,8 @@ function GundanNotice.detailOf(notice: Notice): string
 		return "予備兵なし"
 	elseif notice.kind == "Kikan" then
 		return if notice.saki then `{notice.saki}で部隊を立て直す` else "部隊を立て直す"
+	elseif notice.kind == "Uchitori" then
+		return ""
 	end
 	return "再出撃不可（兵が尽きた）"
 end

@@ -5,17 +5,23 @@
 --
 -- - 素材は足さず、良報は拠点の制圧の法螺貝（Sounds.luau の Seiatsu）、悪報は拠点の陥落の太鼓（Kanraku）を使い回す
 -- - 良し悪しは、知らせの陣営と出来事の種類で決める（画面の文では決めない）。上忍の軍団の知らせ（Remotes.NotifyGundan）は、
---   その上忍の軍から見た良し悪し（GUNDAN_KEI。撃破から続く一時退避・再出撃不可・撤退は悪く、再出撃は良い）を、上忍が
---   プレイヤーの軍でなければ裏返す。敵将の撃破（一時退避）・再出撃不可・撤退と味方の再出撃は良報、味方将の撃破（一時退避）・
---   再出撃不可・撤退と敵の再出撃は悪報
+--   その上忍の軍から見た良し悪し（GUNDAN_KEI。撃破から続く一時退避・予備兵なしの一時退避（Fuka）・撤退と最終撃破は悪く、
+--   再出撃は良い）を、上忍がプレイヤーの軍でなければ裏返す。敵将の撃破（一時退避）・予備兵なし・最終撃破と味方の再出撃は良報、
+--   味方将の撃破（一時退避）・予備兵なし・撤退と敵の再出撃は悪報
 -- - 拠点は、自分の軍が制圧したら良報、自分の軍の拠点が陥落したら悪報（Sounds.kyotenSceneFor と同じ事実で、前と同じ音）
 -- - 表に無い種類（知らない上忍の軍団の知らせ。秘計の知らせや撃破の札はここへ渡さない）は中立で、音を足さない
--- - 同じ上忍の撃破から続く一時退避・再出撃不可・撤退は同じ出来事として、最初の1件だけを音の候補にする（再出撃でまとめを解く）
+-- - 同じ上忍の撃破から続く一時退避・予備兵なし・撤退は同じ出来事として、最初の1件だけを音の候補にする（再出撃でまとめを解く）
 -- - 同じ系統の音は HokokuKankaku 秒に1回まで。悪報を良報より先にし、良報を抑えている間でも新しい悪報は鳴らす（悪報を鳴らした
 --   後の HokokuKankaku 秒は良報も鳴らさない）。秘計の発動の音（HikeiHatsudo）は今までどおり鳴らし、その後の HokokuKankaku 秒は
 --   良報も悪報も重ねない
 -- - 抑えた音は待たせず、後から鳴らさない（知らせの文は消さない）
 -- - 鳴らせない間（戦闘の出撃メンバーでない間・イベントシーンの間）は鳴らさないが、そのときの撃破もまとめには数える
+-- - 再起できない敵将の最終撃破（上忍の軍団の知らせの Uchitori。「{名前}を撃破！」。#138 の PM判断 2026-10-23 20:10）は、法螺貝
+--   でなく専用の短い金属音（Config.luau の Uchitori 節の Oto。登録済みの Guard を仮に使う）を、上忍ごとに1回だけの候補にする。
+--   撃破から続く知らせのまとめ（先に一時退避の法螺貝を鳴らした後）と、良報・悪報と秘計の発動の音の間隔では消さず、別の単位で
+--   数える（専用の音どうしは HokokuKankaku 秒に1回まで。同時の最終撃破でも1回）。退避を経ずにすぐ退場した敵将にも法螺貝は
+--   重ねない（同じ最終撃破に法螺貝と専用の音を二重に鳴らさない）。専用の音を鳴らした後の HokokuKankaku 秒は良報も鳴らさない
+--   （悪報は今までどおり鳴らす）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -35,6 +41,8 @@ export type Hokoku = {
 	matome: string?,
 	-- まとめを解く鍵（上忍の再出撃）。nil なら解かない
 	tokeru: string?,
+	-- 最終撃破の鍵（上忍の軍と表示名。敵将の Uchitori）。あれば良報・悪報の音でなく専用の音の候補にする。nil なら普通の報告
+	uchitori: string?,
 }
 
 export type State = {
@@ -44,12 +52,17 @@ export type State = {
 	hikei: number,
 	-- 撃破から続く知らせを1件にまとめている上忍の鍵
 	matome: { [string]: boolean },
+	-- 専用の音の候補にした最終撃破の鍵（上忍ごとに1回）と、最後に専用の音を鳴らした時刻
+	uchitori: { [string]: boolean },
+	uchitoriAt: number,
 }
 
 local HokokuOto = {}
 
 -- 系統ごとの音（Sounds.luau の登録表の名前）
 HokokuOto.OTO = { Ryoho = "Seiatsu", Akuho = "Kanraku" } :: { [Kei]: string }
+-- 最終撃破の専用の音（Sounds.luau の登録表の名前。速さと音量は Config.luau の Uchitori 節の Oto）
+HokokuOto.UCHITORI_OTO = Config.Uchitori.Oto.Sound
 
 -- 系統の順（大きいほど先。先の系統を鳴らした後の間隔の中は、後の系統も鳴らさない）
 local SAKI: { [Kei]: number } = { Ryoho = 1, Akuho = 2 }
@@ -63,16 +76,20 @@ HokokuOto.GUNDAN_KEI = {
 	Saishutsugeki = "Ryoho",
 	-- 兵を失った生存将が補充のため戻り始めた（#181 の PM判断 2026-10-22 18:46。味方の戦線離脱は悪報、敵は良報）
 	Kikan = "Akuho",
+	-- 再起できない最終の離脱（敵将の撃破。#138 の PM判断 2026-10-23 20:10）。プレイヤーにとっての良報だけ専用の音にする
+	Uchitori = "Akuho",
 } :: { [string]: Kei }
 
 -- 同じ上忍の撃破から続く知らせの種類（最初の1件だけを音の候補にする）と、まとめを解く種類
-HokokuOto.GEKIHA_TSUZUKI = { Taihi = true, Fuka = true, Tettai = true } :: { [string]: boolean }
+HokokuOto.GEKIHA_TSUZUKI = { Taihi = true, Fuka = true, Tettai = true, Uchitori = true } :: { [string]: boolean }
 HokokuOto.MATOME_KAIJO = { Saishutsugeki = true } :: { [string]: boolean }
+-- 専用の音の候補にする、最終撃破の知らせの種類（撃破から続く知らせのまとめとは別に数える）
+HokokuOto.UCHITORI = { Uchitori = true } :: { [string]: boolean }
 
 local URAGAESHI: { [Kei]: Kei } = { Ryoho = "Akuho", Akuho = "Ryoho" }
 
 function HokokuOto.new(): State
-	return { naratta = {}, hikei = -math.huge, matome = {} }
+	return { naratta = {}, hikei = -math.huge, matome = {}, uchitori = {}, uchitoriAt = -math.huge }
 end
 
 -- 上忍の軍団の知らせ（種類 kind、上忍の軍 gun）が、軍 playerGun のプレイヤーにとって良報か悪報か。中立は nil
@@ -84,13 +101,16 @@ function HokokuOto.keiOfGundan(kind: string, gun: string, playerGun: string): Ke
 	return if gun == playerGun then kei else URAGAESHI[kei]
 end
 
--- 上忍の軍団の知らせ（種類 kind、上忍の軍 gun と表示名 name）の報告。同じ上忍の撃破の続きは軍と表示名でまとめる
+-- 上忍の軍団の知らせ（種類 kind、上忍の軍 gun と表示名 name）の報告。同じ上忍の撃破の続きは軍と表示名でまとめる。
+-- 最終撃破（Uchitori）は、プレイヤーにとっての良報（敵将）なら専用の音の候補にする
 function HokokuOto.gundanOf(kind: string, gun: string, name: string, playerGun: string): Hokoku
 	local kagi = `{gun}/{name}`
+	local kei = HokokuOto.keiOfGundan(kind, gun, playerGun)
 	return {
-		kei = HokokuOto.keiOfGundan(kind, gun, playerGun),
+		kei = kei,
 		matome = if HokokuOto.GEKIHA_TSUZUKI[kind] then kagi else nil,
 		tokeru = if HokokuOto.MATOME_KAIJO[kind] then kagi else nil,
+		uchitori = if HokokuOto.UCHITORI[kind] and kei == "Ryoho" then kagi else nil,
 	}
 end
 
@@ -121,6 +141,37 @@ local function kankakuNoNaka(state: State, kei: Kei, now: number, kankaku: numbe
 	return false
 end
 
+-- 最終撃破の報告 hokoku（鍵 kagi、系統 kei）に鳴らす専用の音と、判断の結果。同じ最終撃破は1回だけ候補にし（撃破から続く
+-- 知らせのまとめにも数えて、この後に法螺貝を足さない）、撃破から続く知らせのまとめ・良報と悪報の間隔・秘計の発動の音の間隔
+-- では消さない。専用の音どうしは interval 秒に1回まで。鳴らしたら、その系統の音を鳴らしたことにする（間隔の中の法螺貝を重ねない）
+local function uchitoriHandan(
+	state: State,
+	hokoku: Hokoku,
+	kagi: string,
+	kei: Kei,
+	now: number,
+	kanou: boolean,
+	interval: number
+): (string?, Kekka)
+	if state.uchitori[kagi] then
+		return nil, "Matome"
+	end
+	state.uchitori[kagi] = true
+	local matome = hokoku.matome
+	if matome then
+		state.matome[matome] = true
+	end
+	if not kanou then
+		return nil, "Mienai"
+	end
+	if now - state.uchitoriAt < interval then
+		return nil, "Kankaku"
+	end
+	state.uchitoriAt = now
+	state.naratta[kei] = now
+	return HokokuOto.UCHITORI_OTO, "Narasu"
+end
+
 -- 時刻 now に届いた報告 hokoku に鳴らす音（Sounds.luau の登録表の名前。鳴らさなければ nil）と、判断の結果。kanou は今鳴らせるか
 -- （戦闘の出撃メンバーで、イベントシーンの外）。鳴らすと決めたら、その系統の鳴らした時刻を覚える。kankaku は最短の間隔
 -- （省くと Config.luau の Sound 節の HokokuKankaku）
@@ -133,6 +184,10 @@ function HokokuOto.handan(state: State, hokoku: Hokoku, now: number, kanou: bool
 	local kei = hokoku.kei
 	if not kei then
 		return nil, "Chuuritsu"
+	end
+	local uchitori = hokoku.uchitori
+	if uchitori then
+		return uchitoriHandan(state, hokoku, uchitori, kei, now, kanou, interval)
 	end
 	local matome = hokoku.matome
 	if matome then

@@ -66,6 +66,31 @@ test(
 )
 
 test(
+	"退場（再起できない最終の離脱）への移りは、相手の軍の上忍なら撃破、自分の軍の上忍なら撤退。ほかの移りは軍によらない（#138）",
+	function()
+		for _, mae in GundanNotice.yosuList do
+			for _, ima in GundanNotice.yosuList do
+				local kind = GundanNotice.kindOf(mae, ima)
+				local teki = GundanNotice.kindFor(mae, ima, "Tekigun", "Mikatagun")
+				local mikata = GundanNotice.kindFor(mae, ima, "Mikatagun", "Mikatagun")
+				expect(mikata).toBe(kind)
+				expect(teki).toBe(if kind == "Tettai" then "Uchitori" else kind)
+			end
+		end
+		-- 撃破は退場へ移った1回だけ（予備兵なし・一時退避・戦場からの退場）。撤退の後の重ねての知らせは出さない
+		expect(GundanNotice.kindFor("Ikiteru", "Tettai", "Tekigun", "Mikatagun")).toBe("Uchitori")
+		expect(GundanNotice.kindFor("Taihi", "Tettai", "Tekigun", "Mikatagun")).toBe("Uchitori")
+		expect(GundanNotice.kindFor("Fuka", "Tettai", "Tekigun", "Mikatagun")).toBe("Uchitori")
+		expect(GundanNotice.kindFor("Tettai", "Tettai", "Tekigun", "Mikatagun")).toBe(nil)
+		-- 予備兵なしと、安全な再起先が無く待つ一時退避は確定にしない
+		expect(GundanNotice.kindFor("Ikiteru", "Fuka", "Tekigun", "Mikatagun")).toBe("Fuka")
+		expect(
+			GundanNotice.kindFor("Ikiteru", GundanNotice.yosuOf("Saikimachi", "NoCandidate"), "Tekigun", "Mikatagun")
+		).toBe("Taihi")
+	end
+)
+
+test(
 	"撃破→一時退避→再出撃→撃破→再出撃不可→撤退の流れで、知らせは移りごとに1回ずつ",
 	function()
 		local yosu: GundanNotice.Yosu = "Ikiteru"
@@ -110,8 +135,12 @@ test(
 			"峠のふもとから ・ 予備兵 50"
 		)
 		expect(GundanNotice.detailOf(notice("Saishutsugeki", "敵将1", 0))).toBe("予備兵 0")
-		expect(GundanNotice.titleOf(notice("Fuka", "敵将2", 0))).toBe("敵将2は再出撃不可")
+		-- 予備兵なしは、伏兵の返却で戻れば再起できるので一時退避と書く（再出撃不可と断定しない。#138 の PM判断 2026-10-23 20:10）
+		expect(GundanNotice.titleOf(notice("Fuka", "敵将2", 0))).toBe("敵将2が一時退避")
 		expect(GundanNotice.detailOf(notice("Fuka", "敵将2", 0))).toBe("予備兵なし")
+		-- 敵将の最終の離脱（退場）は、添える文の無い「{名前}を撃破！」
+		expect(GundanNotice.titleOf(notice("Uchitori", "敵将1", 0))).toBe("敵将1を撃破！")
+		expect(GundanNotice.detailOf(notice("Uchitori", "敵将1", 0))).toBe("")
 		expect(GundanNotice.titleOf(notice("Tettai", "味方将 ハヤテ", 0))).toBe("味方将 ハヤテが撤退")
 		expect(GundanNotice.detailOf(notice("Tettai", "味方将 ハヤテ", 0))).toBe(
 			"再出撃不可（兵が尽きた）"
@@ -413,6 +442,7 @@ test("正しい形の知らせだけを受け付ける", function()
 	noYobihei.yobihei = nil
 	expect(GundanNotice.isNotice(noYobihei)).toBe(false)
 	expect(GundanNotice.isNotice(notice("Kikan", "敵将1", 60, "峠のふもと"))).toBe(true)
+	expect(GundanNotice.isNotice(notice("Uchitori", "敵将1", 0))).toBe(true)
 	local wrongSaki = notice("Saishutsugeki", "敵将1", 60) :: any
 	wrongSaki.saki = 3
 	expect(GundanNotice.isNotice(wrongSaki)).toBe(false)

@@ -20,7 +20,7 @@
 -- | StageResult | S→C | StageResult |
 -- | NotifyHikei | S→C | HikeiNotice.Notice（秘計の発動・打ち消し・期限切れ・失敗） |
 -- | NotifyHikeiHakka | S→C | HikeiHakka.Hakka（伏兵の奇襲・爆破罠の爆発。仕掛けた本人にだけ） |
--- | NotifyGundan | S→C | GundanNotice.Notice（上忍の一時退避・再出撃・再出撃不可・撤退・補充の帰還） |
+-- | NotifyGundan | S→C | GundanNotice.Notice（上忍の一時退避・再出撃・予備兵なしの一時退避・撤退・補充の帰還・敵将の撃破） |
 -- | TokugiState | S→C | Tokugi.State（本人のキャラクターごとの巻物と覚えた特技） |
 -- | JukurendoState | S→C | Jukurendo.State（本人の系統ごとの熟練度と覚えた秘計） |
 -- | ReportCameraView | C→S | カメラの位置（Vector3）、向き（Vector3）、縦の画角（度）、画面の横と縦の比。検証は CameraView.validate |

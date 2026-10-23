@@ -1595,6 +1595,11 @@ local SNAPSHOT = {
 		HitInterval = 0.06,
 		HokokuKankaku = 0.8,
 	},
+	Uchitori = {
+		Oto = { Sound = "Guard", Speed = 1, Volume = 0.6 },
+		SerifuDelay = 0.6,
+		SerifuMatome = 4,
+	},
 	GekihaEnshutsu = {
 		Matome = 0.08,
 		Punch = 1.12,

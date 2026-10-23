@@ -64,10 +64,14 @@
 --   再接続の判断は経路なしの待ちの記録に渡し（観測の saisetsuzoku）、選んだ再接続の拠点を自分の軍が制圧したら、陥落の知らせの
 --   中で取り返したことにする（Gundan.keiroTorikaeshi）。再編中断の間は今までどおり兵を移さない（拠点の補充も受けない）
 -- - 上忍の一時退避と再出撃の知らせ（#181 の PM判断 2026-10-21 20:14。文は ReplicatedStorage.Shared.GundanNotice）。
---   複製するたびに、上忍の軍団の様子（GundanNotice.yosuOf。戦場にいる・一時退避・再出撃不可・撤退）を前に知らせた様子と比べ、
---   移ったら Remotes.NotifyGundan で出撃メンバー全員に1回だけ送る（撃破の知らせが重なっても、状態が変わらなければ送らない）。
+--   複製するたびに、上忍の軍団の様子（GundanNotice.yosuOf。戦場にいる・一時退避・予備兵なしの一時退避・撤退）を前に知らせた
+--   様子と比べ、移ったら Remotes.NotifyGundan で出撃メンバー全員に1回だけ送る（撃破の知らせが重なっても、状態が変わらなければ送らない）。
 --   名前は上忍の表示名（Jonin の displayName）、再出撃は戻った拠点の名前を添える（再起の損耗で予備兵が尽きて突撃に移ったときも、
 --   戻った拠点の記録から添える）。首領・守備の軍団は知らせない。送った知らせは窓口の DumpGundan の shirase に残す
+-- - 再起できない敵将の最終撃破（#138 の PM判断 2026-10-23 20:10）。敵将の軍団が退場（Taijo）へ移ったら、撤退の代わりに
+--   「{名前}を撃破！」（種類 Uchitori。GundanNotice.kindFor）を送る。上忍の撃破のたびに撃破の帰属（JoninService.defeated の
+--   2つ目の値。体力を 0 にした攻撃のプレイヤー）を UchitoriService に渡し（帳簿が実際の撃破に数えたときだけ覚え直す）、撃破の
+--   知らせを送ったら UchitoriService が帰属のプレイヤーのキャラクターの台詞を出す。撃破数・士気・勝敗は足さない
 -- - 補充へ戻る開始の知らせ（#181 の PM判断 2026-10-22 18:46。2026-10-23 00:38 の PM判断で補充の帰還をやめたので、今は出ない。
 --   増援のたびの知らせも出さない）。部隊を失って生きたまま、再編先を選んで帰還に入った上忍の軍団は、
 --   同じ複製のときに「{名前}が補充に戻る」（種類 Kikan。再編先の名前を添える）を帰還ごとに1回だけ送る（GundanNotice.kikanKaishiOf。
@@ -100,9 +104,13 @@ local HoshinService = require(script.Parent.HoshinService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
 local StageService = require(script.Parent.StageService)
+local UchitoriService = require(script.Parent.UchitoriService)
 local ZoenService = require(script.Parent.ZoenService)
 
 local GundanService = {}
+
+-- プレイヤーの軍（出撃メンバーはいつも味方軍。上忍の軍団の知らせの種類を、プレイヤーの側から決める）
+local PLAYER_GUN: Gun.Gun = "Mikatagun"
 
 -- workspace に置く Attribute の名前
 GundanService.SHIKEN_ATTRIBUTE = "GundanShiken"
@@ -219,8 +227,8 @@ local function saikisakiOf(current: Gundan.State, gundanId: string): string?
 	return nil
 end
 
--- 上忍の軍団の知らせ（種類 kind、添える拠点 ID saki）を記録に残し、出撃メンバー全員に送る
-local function sendNotice(gundan: Gundan.Gundan, kind: GundanNotice.Kind, saki: string?)
+-- 上忍の軍団の知らせ（種類 kind、添える拠点 ID saki）を記録に残し、出撃メンバー全員に送って、送った知らせを返す
+local function sendNotice(gundan: Gundan.Gundan, kind: GundanNotice.Kind, saki: string?): GundanNotice.Notice
 	local joninId = gundan.jonin
 	local jonin = if joninId then JoninService.get(joninId) else nil
 	local notice: GundanNotice.Notice = {
@@ -241,13 +249,14 @@ local function sendNotice(gundan: Gundan.Gundan, kind: GundanNotice.Kind, saki: 
 	while #shiraseKiroku > SHIRASE_MAX do
 		table.remove(shiraseKiroku, 1)
 	end
-	log(`知らせ（軍団 {gundan.id}）: {title}（{detail}）`)
+	log(`知らせ（軍団 {gundan.id}）: {title}{if detail ~= "" then `（{detail}）` else ""}`)
 	local remote = noticeRemote
 	if remote then
 		for _, member in StageService.getMembers() do
 			remote:FireClient(member, notice)
 		end
 	end
+	return notice
 end
 
 -- 上忍の軍団の様子が前に知らせた様子から移っていたら、知らせ（GundanNotice）を出撃メンバー全員に送る。
@@ -270,13 +279,18 @@ local function notifyChanges(current: Gundan.State)
 			continue
 		end
 		noticeYosu[gundan.id] = ima
-		local kind = GundanNotice.kindOf(mae, ima)
+		-- 敵将の退場（再起できない最終の離脱）は撃破の知らせ（#138 の PM判断 2026-10-23 20:10）
+		local kind = GundanNotice.kindFor(mae, ima, gundan.gun, PLAYER_GUN)
 		if not kind then
 			continue
 		end
 		-- 再出撃は戻った拠点を添える（再起の損耗で予備兵が尽きて突撃に移った上忍は再編先を持たないので、再起の記録から）
 		local saki = if kind == "Saishutsugeki" then gundan.saihensaki or saikisakiOf(current, gundan.id) else nil
-		sendNotice(gundan, kind, saki)
+		local notice = sendNotice(gundan, kind, saki)
+		if kind == "Uchitori" then
+			-- 撃破したプレイヤーのキャラクターの台詞（帰属は退場の前の最後の撃破）
+			UchitoriService.kakutei(gundan.id, notice.name)
+		end
 	end
 end
 
@@ -511,8 +525,8 @@ local function fukuheiOf(context: HikeiService.Context, butaiId: string, want: n
 	return moved, nil
 end
 
--- 上忍と首領が倒れた（JoninService.defeated）
-local function onDefeated(id: string, _attacker: Player?)
+-- 上忍と首領が倒れた（JoninService.defeated）。attacker は撃破の帰属（体力を 0 にした攻撃のプレイヤー。AI なら nil）
+local function onDefeated(id: string, attacker: Player?)
 	local current = state
 	if not current then
 		return
@@ -528,6 +542,8 @@ local function onDefeated(id: string, _attacker: Player?)
 	if counted then
 		ZoenService.onGekiha(gundan, zoen, os.clock())
 	end
+	-- 最終撃破の台詞に使う撃破の帰属を、退場の知らせ（publishNow）より先に渡す（重ねての知らせでは覚え直さない。#138）
+	UchitoriService.gekiha(gundan.id, attacker, counted)
 	if led then
 		-- 再編の間に再編先にとどめていた部隊と、再編中断で向かわせていた部隊は、上忍なしで方針に戻す（とどめていなければ
 		-- 何もしない。理由は次の判断まで選び直しにして、再編・再編中断を残さない）
@@ -1334,7 +1350,8 @@ local function registerDebugCommands()
 			.. " taikyakuSaki、下がった先で待ち始めた taikyakuTochaku、往復 ofuku、選び直し erabinaoshi））と、場面と残った部隊ありかで"
 			.. "数えた keiroMatome、再接続を使った記録の数え方 saisetsuzokuMatome）、比べる設定 settei（seiatsuSaisetsuzoku と移り rireki）、"
 			.. "戦場との照合の問題 kensa、douki の問題 mondai、送った上忍の一時退避・再出撃の知らせ shirase（出撃からの秒数 jikoku・"
-			.. "軍団 gundan・種類 kind（Taihi 一時退避・Saishutsugeki 再出撃・Fuka 再出撃不可・Tettai 撤退・Kikan 補充の帰還）・見出し title・"
+			.. "軍団 gundan・種類 kind（Taihi 一時退避・Saishutsugeki 再出撃・Fuka 予備兵なしの一時退避・Tettai 味方将の撤退・Kikan 補充の帰還・"
+			.. "Uchitori 敵将の撃破（再起できない最終の離脱））・見出し title・"
 			.. "添える文 detail）と、軍団ごとの今の知らせの様子 shiraseYosu（Taihi・Fuka・Tettai。戦場にいる上忍の軍団は無いか Ikiteru）・"
 			.. "補充の帰還を知らせた帰還の途中の軍団 shiraseKikan・単騎で戦う上忍の軍団の様子 tanki（Zoen 増援・Totsugeki 突撃・Toppa 突破）。"
 			.. "増援（#181 の PM判断 2026-10-23 00:38）は、軍団ごとの合流する前の増援の部隊 zoen とその兵の合計 zoenHeisu（現在兵の内数）・"

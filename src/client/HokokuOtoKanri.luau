@@ -7,16 +7,22 @@
 -- - 鳴らせるかは呼ぶ側が渡す（戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間）
 -- - 秘計の発動の音（HikeiHatsudo）は呼ぶ側が今までどおり鳴らし、鳴らした時刻だけをここに知らせる
 -- - 戦闘のフェーズの外に出たら、撃破のまとめと間隔を忘れる（次の出撃に持ち越さない）
+-- - 再起できない敵将の最終撃破（上忍の軍団の知らせの Uchitori。「{名前}を撃破！」。#138 の PM判断 2026-10-23 20:10）には、法螺貝
+--   でなく専用の短い金属音を鳴らす（判断は HokokuOto の最終撃破の単位）。音は Config.luau の Uchitori 節の Oto（登録済みの Guard を、
+--   Guard の登録と音量を変えずに、その速さと音量で）で、このモジュールが SoundService に置く自分の Sound（Uchitori）で鳴らす
 -- - テストプレイでの確認用に、このモジュール（PlayerScripts.Client.HokokuOtoKanri）の Attribute に、良報・悪報の音を鳴らした回数
 --   （NarashitaKaisu）・系統のある報告を鳴らさなかった回数（OsaetaKaisu）・最後の判断（SaigoHokoku）・最後の KIROKU_MAX 件の判断
 --   （HokokuKiroku。1行に「{workspace:GetServerTimeNow の時刻} {出所} {系統} {結果} {音}」。秘計の発動の音も Hikei.Hatsudo の行で
 --   残す）を書く。窓口の LogSound true の間は、同じ行を [Hokoku] の行でも出す（鳴らした音は SoundPlayer の [Sound] の行にも出る）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local HokokuOto = require(ReplicatedStorage.Shared.HokokuOto)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local PartyClient = require(script.Parent.PartyClient)
 
 local HokokuOtoKanri = {}
@@ -31,6 +37,8 @@ local narashitaKaisu = 0
 local osaetaKaisu = 0
 local kiroku: { string } = {}
 local started = false
+-- 最終撃破の専用の音を鳴らす Sound（初めて鳴らすときに作る）
+local uchitoriSound: Sound? = nil
 
 -- 判断1行（時刻・出所・系統・結果・音）を確認用の Attribute に足す。窓口の LogSound true の間は [Hokoku] の行でも出す
 local function kaku(dedokoro: string, kei: string, kekka: string, oto: string)
@@ -46,6 +54,33 @@ local function kaku(dedokoro: string, kei: string, kekka: string, oto: string)
 	end
 end
 
+-- 最終撃破の専用の音（Config.luau の Uchitori 節の Oto）を本人にだけ鳴らす。登録済みの音の登録と音量を変えないよう、自分の
+-- Sound に決めた速さと音量を置いて鳴らす（撃破の演出の音と同じ書き方）
+local function playUchitori()
+	local oto = Config.Uchitori.Oto
+	local definition = Sounds.get(oto.Sound)
+	if not definition then
+		warn(`HokokuOtoKanri: 最終撃破の音 {oto.Sound} は登録表に無い`)
+		return
+	end
+	local sound = uchitoriSound
+	if not sound then
+		local created = Instance.new("Sound")
+		created.Name = "Uchitori"
+		created.Parent = SoundService
+		uchitoriSound = created
+		sound = created
+	end
+	local playing = sound :: Sound
+	playing.SoundId = `rbxassetid://{definition.id}`
+	playing.Volume = oto.Volume
+	playing.PlaybackSpeed = oto.Speed
+	playing:Play()
+	if SoundPlayer.isLogging() then
+		print(string.format("[Sound] %s クライアント %.2f 討ち取り", oto.Sound, workspace:GetServerTimeNow()))
+	end
+end
+
 -- 報告を判断して、鳴らすと決めたら鳴らす。中立（系統の無い報告）は記録しない
 local function handan(dedokoro: string, hokoku: HokokuOto.Hokoku, kanou: boolean)
 	local oto, kekka = HokokuOto.handan(state, hokoku, os.clock(), kanou)
@@ -53,7 +88,11 @@ local function handan(dedokoro: string, hokoku: HokokuOto.Hokoku, kanou: boolean
 		return
 	end
 	if oto then
-		SoundPlayer.playUi(oto)
+		if hokoku.uchitori then
+			playUchitori()
+		else
+			SoundPlayer.playUi(oto)
+		end
 		narashitaKaisu += 1
 		script:SetAttribute("NarashitaKaisu", narashitaKaisu)
 	else
