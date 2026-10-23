@@ -21,8 +21,9 @@
 -- 相手の数だけ押す力を写して増やさない。部隊の損害は、向けられた押す力の和から1回だけ求め、部隊の兵数と端数に反映する。
 -- 相手が1部隊なら step と同じ値になる。
 --
--- 両軍の上忍がいる部隊どうしの交戦では、上忍同士も戦う（joninStep）。戦わせる上忍の組は joninKumi が決める。
--- 相手の部隊がいくつもあれば、最初の相手の上忍を先に、組めなければ交戦の相手すべてから選ぶ（1人の上忍は1回に1組）。
+-- 両軍の上忍がいる部隊どうしの交戦では、上忍同士も戦う（joninStep）。上忍ごとに攻撃を向ける相手の上忍を1人選び（joninNerai。
+-- 最初の相手の上忍を先に、引けなければ交戦の相手すべてから）、片方向の攻撃を1回ずつ数える（joninSenjoStep）。同じ上忍を
+-- 何人が選んでもよく、選ばれた上忍の攻撃は自分が選んだ1人へだけ向く（相手の数だけ写さない）。
 -- 1秒あたりの与ダメージは、JoninPower を技の倍率にした Stats.damage に士気の補正を掛けたもの。
 -- 味方軍の上忍は、率いる部隊の士気が相手より JoninShikiThreshold 以上高いときだけ敵の上忍を削れる。
 -- 敵軍の上忍に士気の条件は無い。
@@ -111,7 +112,7 @@ export type JoninResult = {
 	winner: Winner?,
 }
 
--- 上忍同士の戦いの組を決めるときの上忍（joninKumi）
+-- 上忍同士の戦いで攻撃を向ける相手を選ぶときの上忍（joninNerai）
 export type JoninKoho = {
 	-- 上忍のキャラクター ID
 	id: string,
@@ -329,44 +330,48 @@ function Kosen.joninStep(a: JoninSide, b: JoninSide, dt: number, params: Params?
 	return { a = healthA, b = healthB, winner = winner }
 end
 
--- 交戦中の部隊を率いる上忍 list（呼ぶ順）のうち、この間隔に戦わせる上忍同士の組を返す（a は list の上忍、b は相手の部隊を
--- 率いる上忍）。joninOf は部隊 ID から、その部隊を率いて戦える上忍（倒れていない・部隊から離れていない）のキャラクター ID を
--- 引く（いなければ nil）。1人の上忍が1回に入る組は1つだけ（a の側でも b の側でも）。
--- まず list の順に、最初の相手（aite[1]）の部隊の上忍と組ませる（前の、最初の相手の上忍とだけ戦う決まりと同じ組）。
--- そこで組めなかった上忍だけ、もう一度 list の順に、相手の一覧の順で、まだ組んでいない上忍が率いる次の相手と組ませる。
--- 後の巡で、ほかの上忍の最初の相手の上忍を取らない。引数の表は書き換えない。
--- #89 の PM判断 2026-10-22 18:41 で1つの部隊が同時にいくつもの部隊と交戦し、#181 の PM判断 2026-10-23 00:38 で部隊を失った
--- 生存将が前線に残るので、最初の相手に上忍がいない・倒れている・離れている・もう戦っているだけで上忍どうしが戦わないことを
--- 避け、同じ上忍を1回に2つの組で戦わせる（上忍の攻撃を相手の数だけ写す）ことも避ける
-function Kosen.joninKumi(list: { JoninKoho }, joninOf: (butaiId: string) -> string?): { Pair }
-	local kunda: { [string]: boolean } = {}
+-- 交戦中の部隊を率いる上忍 list のそれぞれが、この間隔に攻撃を向ける相手の上忍を返す（a は攻撃する list の上忍、b は攻撃される
+-- 相手の部隊を率いる上忍。片方向で、list の順）。joninOf は部隊 ID から、その部隊を率いて戦える上忍（倒れていない・部隊から
+-- 離れていない）のキャラクター ID を引く（いなければ nil）。上忍ごとに相手は1人だけで、最初の相手（aite[1]）の部隊の上忍を先に、
+-- 引けなければ相手の一覧の順（組を始めた順）で次の相手の部隊の上忍を選ぶ。同じ上忍を何人が選んでもよい。引数の表は書き換えない。
+-- #89 の PM判断 2026-10-23「各将の攻撃は1更新に1回は攻撃する側の制限であり、攻撃される側を1人に限定しない」。前（28d9f26）は
+-- 1人の上忍が1回に入る組を1つにしていたので、2人の将が1人の将の部隊を攻めると、加勢した将が余って戦わなかった
+function Kosen.joninNerai(list: { JoninKoho }, joninOf: (butaiId: string) -> string?): { Pair }
 	local result: { Pair } = {}
-	local function kumu(koho: JoninKoho, butaiId: string): boolean
-		local other = joninOf(butaiId)
-		if other == nil or other == koho.id or kunda[other] then
-			return false
-		end
-		kunda[koho.id] = true
-		kunda[other] = true
-		table.insert(result, { a = koho.id, b = other })
-		return true
-	end
 	for _, koho in list do
-		local saisho = koho.aite[1]
-		if saisho ~= nil and not kunda[koho.id] then
-			kumu(koho, saisho)
-		end
-	end
-	for _, koho in list do
-		if kunda[koho.id] then
-			continue
-		end
-		-- 最初の相手は前の巡で組めなかった（組んだ上忍は増えるだけなので、もう一度見ても組めない）
-		for index = 2, #koho.aite do
-			if kumu(koho, koho.aite[index]) then
+		for _, butaiId in koho.aite do
+			local other = joninOf(butaiId)
+			if other ~= nil and other ~= koho.id then
+				table.insert(result, { a = koho.id, b = other })
 				break
 			end
 		end
+	end
+	return result
+end
+
+-- 上忍同士の戦いで、片方向の攻撃 nerai（a が b を攻撃する。joninNerai）を dt 秒続けた後の、攻撃された上忍の体力を返す
+-- （キャラクター ID から体力。攻撃されなかった上忍は入らない）。与ダメージは sides の今の体力・攻撃・防御・士気で一度に求め
+-- （攻撃の順で結果が変わらない）、攻撃1つにつき1回だけ数え、同じ上忍への攻撃は足し合わせる。sides に無い上忍の攻撃と、
+-- sides に無い上忍への攻撃は数えない。互いを選び合う1対1なら joninStep と同じ値。引数の表は書き換えない
+function Kosen.joninSenjoStep(
+	sides: { [string]: JoninSide },
+	nerai: { Pair },
+	dt: number,
+	params: Params?
+): { [string]: number }
+	local p = params or Config.Kosen
+	local elapsed = math.max(dt, 0)
+	local damage: { [string]: number } = {}
+	for _, pair in nerai do
+		local attacker, target = sides[pair.a], sides[pair.b]
+		if attacker and target then
+			damage[pair.b] = (damage[pair.b] or 0) + Kosen.joninDamage(attacker, target, p) * elapsed
+		end
+	end
+	local result: { [string]: number } = {}
+	for id, amount in damage do
+		result[id] = math.max(sides[id].health - amount, 0)
 	end
 	return result
 end

@@ -29,8 +29,9 @@
 -- - 交戦中の部隊どうしが両方とも上忍に率いられていれば、部隊を進める間隔ごとに上忍同士も戦わせる
 --   （ReplicatedStorage.Shared.Kosen の joninStep。味方軍の上忍は士気の差がしきい値以上のときだけ削れる）。
 --   目的地を差し替えている上忍と、部隊へ戻る途中の上忍は、部隊から離れているので戦わせない。
---   部隊の交戦の相手がいくつもあれば、最初の相手の上忍を先に、組めなければ交戦の相手すべてから、まだ戦っていない上忍を選ぶ
---   （Kosen.joninKumi。#89）。1人の上忍が1回の間隔に戦うのは1組だけ。最後の間隔の相手は窓口の DumpJonin の joninAite
+--   上忍ごとに攻撃を向ける相手の上忍を1人選び（最初の相手の上忍を先に、引けなければ交戦の相手すべてから。Kosen.joninNerai）、
+--   片方向の攻撃を1回ずつ数える（Kosen.joninSenjoStep。#89）。2人の上忍が1人の上忍を同時に攻めてよく、攻められた上忍の攻撃は
+--   自分が選んだ1人へだけ向く。最後の間隔に攻撃した相手と攻撃してきた上忍は窓口の DumpJonin の joninAite・joninKogekisha
 -- - 部隊を進める間隔ごとに、上忍と首領が自分の軍の支配エリアの中かを確かめ、中なら攻撃と防御を上げる（Jonin.setShihaiArea）。
 --   中かどうかは ShihaiAreaService が setShihaiAreaProvider で渡す関数で引き、関数が無ければ外とみなす
 -- - 秘計の効果（鬼神化など）の補正は、各秘計の処理が setHikeiHosei で足し外しする
@@ -185,8 +186,10 @@ local tankiOf: { [string]: string } = {}
 -- 単騎で戦っている相手（部隊 ID か、単騎の上忍のキャラクター ID）と、部隊に与える損害の端数（相手が替わったら 0 から）
 type TankiAite = { kind: "Butai" | "Jonin", id: string, fraction: number }
 local tankiAiteOf: { [string]: TankiAite } = {}
--- 部隊の交戦で、最後の間隔に上忍同士で戦った相手の上忍のキャラクター ID（窓口の DumpJonin の joninAite。間隔ごとに数え直す）
+-- 部隊の交戦で、最後の間隔に上忍同士の戦いで攻撃した相手の上忍のキャラクター ID（窓口の DumpJonin の joninAite）と、攻撃してきた
+-- 上忍のキャラクター ID（joninKogekisha。攻撃してきた順）。間隔ごとに数え直す
 local joninAiteOf: { [string]: string } = {}
+local joninKogekishaOf: { [string]: { string } } = {}
 -- 単騎の上忍の士気に使う、軍全体の士気を引く関数（ShikiService が渡す。無ければ Shiki 節の開始時の値）
 local shikiProvider: ((gun: Gun.Gun) -> number)? = nil
 
@@ -765,6 +768,7 @@ local function clear()
 	table.clear(tankiOf)
 	table.clear(tankiAiteOf)
 	table.clear(joninAiteOf)
+	table.clear(joninKogekishaOf)
 	folder:ClearAllChildren()
 end
 
@@ -1114,12 +1118,14 @@ end
 
 -- 交戦中の部隊どうしが両方とも上忍に率いられていれば、上忍同士を dt 秒戦わせる。戦闘のフェーズの外では戦わせない。
 -- 部隊から離れている上忍（目的地を差し替えているか、部隊へ戻る途中）は戦わせない。
--- 相手の部隊がいくつもあれば、最初の相手の上忍を先に、組めなければ交戦の相手すべてから、まだ戦っていない上忍を選ぶ
--- （Kosen.joninKumi。#89 の PM判断 2026-10-22 18:41 で同じ敵の部隊と同時に交戦する部隊が増え、#181 の PM判断 2026-10-23 00:38
--- で部隊を失った生存将が前線に残るため）。1人の上忍が1回の間隔に戦うのは1組だけ（相手の側として選ばれるときも。前は、
--- もう戦った上忍を、同じ部隊と交戦するほかの部隊の上忍が相手に選んで、1回に2組で戦わせることがあった）
+-- 上忍ごとに攻撃を向ける相手の上忍を1人選び（最初の相手の上忍を先に、引けなければ交戦の相手すべてから。Kosen.joninNerai）、
+-- 片方向の攻撃を1回ずつ、間隔の始めの体力・攻撃・防御・士気で一度に数える（Kosen.joninSenjoStep）。
+-- #89 の PM判断 2026-10-23「攻撃される側を1人に限定しない」で、2人の上忍が1人の上忍を同時に攻めてよい。攻められた上忍の攻撃は
+-- 自分が選んだ1人へだけ向き、相手の数だけ写さない（前の 28d9f26 は1人の上忍が1回に入る組を1つにしていて、加勢した上忍が
+-- 余って戦わなかった）
 local function fightJonin(dt: number)
 	table.clear(joninAiteOf)
+	table.clear(joninKogekishaOf)
 	if StageService.getPhase() ~= "Battle" or dt <= 0 then
 		return
 	end
@@ -1130,22 +1136,27 @@ local function fightJonin(dt: number)
 			table.insert(koho, { id = jonin.id, aite = ButaiService.aiteListOf(butaiId) })
 		end
 	end
-	for _, kumi in Kosen.joninKumi(koho, joninOfButai) do
-		-- 前の組の決着（倒れた上忍の部隊の士気を下げるなど）の後で、両方がまだ戦えるか確かめ直す
-		local jonin, other = find(kumi.a), find(kumi.b)
-		local butai = if jonin and jonin.butai then ButaiService.get(jonin.butai) else nil
-		local aite = if other and other.butai then ButaiService.get(other.butai) else nil
-		if not jonin or not other or not butai or not aite or Jonin.isDefeated(jonin) or Jonin.isDefeated(other) then
-			continue
+	local nerai = Kosen.joninNerai(koho, joninOfButai)
+	local sides: { [string]: Kosen.JoninSide } = {}
+	for _, pair in nerai do
+		for _, id in { pair.a, pair.b } do
+			local jonin = if sides[id] then nil else find(id)
+			local butai = if jonin and jonin.butai then ButaiService.get(jonin.butai) else nil
+			if jonin and butai then
+				sides[id] = joninSide(jonin, butai)
+			end
 		end
-		joninAiteOf[jonin.id] = other.id
-		joninAiteOf[other.id] = jonin.id
-		local result = Kosen.joninStep(joninSide(jonin, butai), joninSide(other, aite), dt)
-		if result.a ~= jonin.health then
-			JoninService.setHealth(jonin.id, result.a)
-		end
-		if result.b ~= other.health then
-			JoninService.setHealth(other.id, result.b)
+		joninAiteOf[pair.a] = pair.b
+		local kogekisha = joninKogekishaOf[pair.b] or {}
+		table.insert(kogekisha, pair.a)
+		joninKogekishaOf[pair.b] = kogekisha
+	end
+	local health = Kosen.joninSenjoStep(sides, nerai, dt)
+	-- 倒れた上忍の決着（部隊の士気を下げるなど）で並びが変わっても、上忍の並びの順に1回ずつ書く
+	for _, jonin in table.clone(joninList) do
+		local value = health[jonin.id]
+		if value and value ~= jonin.health and not Jonin.isDefeated(jonin) then
+			JoninService.setHealth(jonin.id, value)
 		end
 	end
 end
@@ -1261,7 +1272,8 @@ local function registerDebugCommands()
 			.. "最後に着いた拠点 joninKyoten・歩いて向かっている拠点と残りの経由点の数 kikan・とどまる位置 stranded。部隊へ戻る道を"
 			.. "落石の岩に切られた上忍（#129）は、とどまる位置 kirihanashi・歩いている拠点 kikan・着いた拠点 joninKyoten。単騎で戦う"
 			.. "上忍（#181）は、様子 tanki（Zoen 増援・Totsugeki 突撃・Toppa 突破）と戦っている相手 tankiAite。部隊を率いる上忍は、"
-			.. "部隊の交戦で最後の間隔に上忍同士で戦った相手の上忍 joninAite（#89））を JSON で返す",
+			.. "部隊の交戦で最後の間隔に上忍同士の戦いで攻撃した相手の上忍 joninAite と、攻撃してきた上忍の並び joninKogekisha（#89））を"
+			.. " JSON で返す",
 		function()
 			local result = {}
 			for _, jonin in joninList do
@@ -1311,8 +1323,9 @@ local function registerDebugCommands()
 					-- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42）の様子（Totsugeki・Toppa）と、戦っている相手
 					tanki = tankiOf[jonin.id],
 					tankiAite = JoninService.tankiAiteOf(jonin.id),
-					-- 部隊の交戦で、最後の間隔に上忍同士で戦った相手の上忍（#89）
+					-- 部隊の交戦で、最後の間隔に上忍同士の戦いで攻撃した相手の上忍と、攻撃してきた上忍（#89）
 					joninAite = joninAiteOf[jonin.id],
+					joninKogekisha = joninKogekishaOf[jonin.id],
 				})
 			end
 			return HttpService:JSONEncode(result)

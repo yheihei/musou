@@ -539,106 +539,141 @@ local function leaders(map: { [string]: string }): (butaiId: string) -> string?
 	end
 end
 
-local function kumiText(pairs: { Kosen.Pair }): string
+local function neraiText(pairs: { Kosen.Pair }): string
 	local list = {}
 	for _, pair in pairs do
-		table.insert(list, `{pair.a}-{pair.b}`)
+		table.insert(list, `{pair.a}>{pair.b}`)
 	end
 	return table.concat(list, ",")
 end
 
-test("上忍同士の組: 1対1 の交戦では、互いの部隊の上忍が1組だけ戦う", function()
+local function count(map: { [string]: number }): number
+	local n = 0
+	for _ in map do
+		n += 1
+	end
+	return n
+end
+
+test("上忍同士の狙い: 1対1 の交戦では、互いの部隊の上忍を狙い合う", function()
 	local list: { Kosen.JoninKoho } = {
 		{ id = "J1", aite = { "Mikata1" } },
 		{ id = "J3", aite = { "Teki1" } },
 	}
-	local pairs = Kosen.joninKumi(list, leaders({ Teki1 = "J1", Mikata1 = "J3" }))
-	expect(kumiText(pairs)).toBe("J1-J3")
+	local nerai = Kosen.joninNerai(list, leaders({ Teki1 = "J1", Mikata1 = "J3" }))
+	expect(neraiText(nerai)).toBe("J1>J3,J3>J1")
 end)
 
 test(
-	"上忍同士の組: 交戦の相手が無いか、相手の部隊に戦える上忍がいなければ組まない",
+	"上忍同士の狙い: 交戦の相手が無いか、相手の部隊に戦える上忍がいなければ狙わない",
 	function()
-		expect(#Kosen.joninKumi({}, leaders({}))).toBe(0)
+		expect(#Kosen.joninNerai({}, leaders({}))).toBe(0)
 		local list: { Kosen.JoninKoho } = {
 			{ id = "J1", aite = {} },
 			-- 相手の守備（上忍なし）とだけ交戦している
 			{ id = "J3", aite = { "Shubi" } },
 		}
-		expect(#Kosen.joninKumi(list, leaders({ Teki1 = "J1", Mikata1 = "J3" }))).toBe(0)
+		expect(#Kosen.joninNerai(list, leaders({ Teki1 = "J1", Mikata1 = "J3" }))).toBe(0)
 	end
 )
 
 test(
-	"上忍同士の組: 両方の部隊がほかの部隊と先に組んでいても、交戦の相手すべてから選んで戦う",
+	"上忍同士の狙い: 最初の相手の上忍を先に、いなければ相手の一覧の順で次の相手の上忍を狙う",
 	function()
-		-- Teki1（J1）は守備 Mikata2（上忍なし）、Mikata1（J3）は守備 Teki3（上忍なし）と先に組み、後で Teki1 と Mikata1 も組んだ
+		-- Teki1（J1）は守備 Mikata2（上忍なし）と Mikata1（J3）、Mikata1 は Teki3（上忍が倒れたか離れた）と Teki1
 		local list: { Kosen.JoninKoho } = {
 			{ id = "J1", aite = { "Mikata2", "Mikata1" } },
 			{ id = "J3", aite = { "Teki3", "Teki1" } },
 		}
-		local pairs = Kosen.joninKumi(list, leaders({ Teki1 = "J1", Mikata1 = "J3" }))
-		expect(kumiText(pairs)).toBe("J1-J3")
-	end
-)
-
-test(
-	"上忍同士の組: 最初の相手の上忍が倒れているか離れていれば、次の相手の上忍と戦う",
-	function()
-		-- Teki1（J1）の最初の相手 Mikata2 の上忍 J2 と、Mikata1（J3）の最初の相手 Teki3 の上忍 J5 は、倒れているか部隊から
-		-- 離れている（joninOf が引かず、list にも入らない）
-		local list: { Kosen.JoninKoho } = {
-			{ id = "J1", aite = { "Mikata2", "Mikata1" } },
-			{ id = "J3", aite = { "Teki3", "Teki1" } },
-		}
-		local pairs = Kosen.joninKumi(list, leaders({ Teki1 = "J1", Mikata1 = "J3" }))
-		expect(kumiText(pairs)).toBe("J1-J3")
-		-- 相手の上忍が最初の相手として先に選べば、組は同じ2人で、向きだけが替わる
+		expect(neraiText(Kosen.joninNerai(list, leaders({ Teki1 = "J1", Mikata1 = "J3" })))).toBe("J1>J3,J3>J1")
+		-- 最初の相手に上忍がいれば、2番目の相手の上忍は狙わない
 		local first: { Kosen.JoninKoho } = {
-			{ id = "J1", aite = { "Mikata2", "Mikata1" } },
-			{ id = "J3", aite = { "Teki1" } },
+			{ id = "J1", aite = { "Mikata1", "Mikata2" } },
 		}
-		expect(kumiText(Kosen.joninKumi(first, leaders({ Teki1 = "J1", Mikata1 = "J3" })))).toBe("J3-J1")
+		expect(neraiText(Kosen.joninNerai(first, leaders({ Mikata1 = "J3", Mikata2 = "J2" })))).toBe("J1>J3")
+		-- 引数の表は書き換えない
+		expect(#list[1].aite).toBe(2)
+		expect(list[1].aite[1]).toBe("Mikata2")
 	end
 )
 
 test(
-	"上忍同士の組: 最初の相手の上忍がこの間隔にもう戦っていれば、次の相手の上忍と戦う",
+	"上忍同士の狙い: 2人の上忍が1人の上忍を同時に狙ってよく、狙われた上忍は自分の最初の相手の1人だけを狙う",
 	function()
-		-- Teki1（J1）は Mikata2（J2）と Mikata1（J3）、Mikata1 は Teki1 と Teki2（J4）、Teki2 は守備 Mikata4（上忍なし）と Mikata1
+		-- Mikata1（J3）と Mikata2（J2）が同じ Teki1（J1）と交戦している
 		local list: { Kosen.JoninKoho } = {
-			{ id = "J1", aite = { "Mikata2", "Mikata1" } },
+			{ id = "J3", aite = { "Teki1" } },
 			{ id = "J2", aite = { "Teki1" } },
-			{ id = "J3", aite = { "Teki1", "Teki2" } },
-			{ id = "J4", aite = { "Mikata4", "Mikata1" } },
+			{ id = "J1", aite = { "Mikata1", "Mikata2" } },
 		}
-		local pairs = Kosen.joninKumi(list, leaders({ Teki1 = "J1", Mikata2 = "J2", Mikata1 = "J3", Teki2 = "J4" }))
-		-- J1 は最初の相手の J2 と。J3 の最初の相手の J1 はもう戦ったので、J3 は次の相手の J4 と
-		expect(kumiText(pairs)).toBe("J1-J2,J3-J4")
+		local nerai = Kosen.joninNerai(list, leaders({ Teki1 = "J1", Mikata2 = "J2", Mikata1 = "J3" }))
+		expect(neraiText(nerai)).toBe("J3>J1,J2>J1,J1>J3")
 	end
 )
 
-test("上忍同士の組: 1人の上忍が1回に入る組は1つだけ", function()
-	-- Mikata1（J3）と Mikata2（J2）が同じ Teki1（J1）と交戦している
-	local list: { Kosen.JoninKoho } = {
-		{ id = "J3", aite = { "Teki1" } },
-		{ id = "J2", aite = { "Teki1" } },
-		{ id = "J1", aite = { "Mikata1", "Mikata2" } },
-	}
-	local pairs = Kosen.joninKumi(list, leaders({ Teki1 = "J1", Mikata2 = "J2", Mikata1 = "J3" }))
-	expect(kumiText(pairs)).toBe("J3-J1")
+test(
+	"上忍同士の狙い: 狙っていた上忍が倒れたら、交戦の相手のうち残る上忍を狙う",
+	function()
+		local list: { Kosen.JoninKoho } = {
+			{ id = "J2", aite = { "Teki1" } },
+			{ id = "J1", aite = { "Mikata1", "Mikata2" } },
+		}
+		-- Mikata1 の上忍 J3 は倒れた（joninOf が引かない）
+		local nerai = Kosen.joninNerai(list, leaders({ Teki1 = "J1", Mikata2 = "J2" }))
+		expect(neraiText(nerai)).toBe("J2>J1,J1>J2")
+	end
+)
+
+test("上忍同士の攻撃: 互いを狙い合う1対1なら joninStep と同じ値", function()
+	local a, b = jonin("Mikatagun", 90), jonin("Tekigun", 50)
+	local sides = { J3 = a, J1 = b }
+	local health = Kosen.joninSenjoStep(sides, { { a = "J3", b = "J1" }, { a = "J1", b = "J3" } }, 2, PARAMS)
+	local step = Kosen.joninStep(a, b, 2, PARAMS)
+	expect(health.J3).toBe(step.a)
+	expect(health.J1).toBe(step.b)
+	expect(count(health)).toBe(2)
 end)
 
-test("上忍同士の組: 後の巡で、ほかの上忍の最初の相手の上忍を取らない", function()
-	-- J1 の最初の相手 X には上忍がいない。2番目の相手 Teki2 の上忍 J4 は、J3 の最初の相手の上忍
-	local list: { Kosen.JoninKoho } = {
-		{ id = "J1", aite = { "X", "Teki2" } },
-		{ id = "J3", aite = { "Teki2" } },
-		{ id = "J4", aite = { "Mikata1", "Mikata3" } },
-	}
-	local pairs = Kosen.joninKumi(list, leaders({ Mikata3 = "J1", Mikata1 = "J3", Teki2 = "J4" }))
-	expect(kumiText(pairs)).toBe("J3-J4")
-	-- 引数の表は書き換えない
-	expect(#list[1].aite).toBe(2)
-	expect(list[1].aite[1]).toBe("X")
+test(
+	"上忍同士の攻撃: 2人が1人を攻めると、攻めた2人の攻撃は1回ずつ数え、攻められた上忍の攻撃は狙った1人へ1回だけ向く",
+	function()
+		local mikata1, mikata2, teki = jonin("Mikatagun", 90), jonin("Mikatagun", 90, 0.9), jonin("Tekigun", 50)
+		local sides = { J3 = mikata1, J2 = mikata2, J1 = teki }
+		local nerai = { { a = "J3", b = "J1" }, { a = "J2", b = "J1" }, { a = "J1", b = "J3" } }
+		local health = Kosen.joninSenjoStep(sides, nerai, 2, PARAMS)
+		local damageToTeki = (Kosen.joninDamage(mikata1, teki, PARAMS) + Kosen.joninDamage(mikata2, teki, PARAMS)) * 2
+		expect(math.abs(health.J1 - (teki.health - damageToTeki)) < 1e-9).toBe(true)
+		-- 1対1 の J3 と同じだけ削られ、J2 は攻められない
+		expect(health.J3).toBe(Kosen.joninStep(mikata1, teki, 2, PARAMS).a)
+		expect(health.J2).toBe(nil)
+		-- 1対1 より敵の上忍が早く削れる
+		expect(health.J1 < Kosen.joninStep(mikata1, teki, 2, PARAMS).b).toBe(true)
+	end
+)
+
+test(
+	"上忍同士の攻撃: 経過時間が 0 なら体力が変わらず、表に無い上忍の攻撃は数えず、引数の表も書き換えない",
+	function()
+		local a, b = jonin("Mikatagun", 90), jonin("Tekigun", 50)
+		local sides = { J3 = a, J1 = b }
+		local nerai = { { a = "J3", b = "J1" }, { a = "J1", b = "J3" }, { a = "X", b = "J1" }, { a = "J1", b = "Y" } }
+		local still = Kosen.joninSenjoStep(sides, nerai, 0, PARAMS)
+		expect(still.J3).toBe(600)
+		expect(still.J1).toBe(600)
+		local health = Kosen.joninSenjoStep(sides, nerai, 2, PARAMS)
+		local step = Kosen.joninStep(a, b, 2, PARAMS)
+		expect(health.J1).toBe(step.b)
+		expect(health.J3).toBe(step.a)
+		expect(health.Y).toBe(nil)
+		expect(a.health).toBe(600)
+		expect(b.health).toBe(600)
+		expect(#nerai).toBe(4)
+	end
+)
+
+test("上忍同士の攻撃: 体力は 0 より下がらない", function()
+	local a, b = jonin("Mikatagun", 90), jonin("Tekigun", 50)
+	local health = Kosen.joninSenjoStep({ J3 = a, J1 = b }, { { a = "J1", b = "J3" } }, 10000, PARAMS)
+	expect(health.J3).toBe(0)
+	expect(health.J1).toBe(nil)
 end)
