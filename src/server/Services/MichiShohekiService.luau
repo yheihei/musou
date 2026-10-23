@@ -18,7 +18,9 @@
 --   上から跳ぶと柵の上に立てた。面 15 の丸い頂では頂に乗り上げたので、面は 17）
 -- - 倒れていない出撃メンバーが、戦闘のフェーズの間に範囲の外（縁から SotoYoyu より外。壁の上や壁の中も外）に FukkiMachi 秒
 --   いたら、範囲の中の一番近い点（縁から FukkiFuchi 内側）へ戻す（閉じ込めを解く）。体力・兵力・再出撃・負けの決まりは変えない
---   （倒れた人は動かさず、倒れたことも取り消さない）
+--   （倒れた人は動かさず、倒れたことも取り消さない）。戻す点が秘計の落石の岩の並びの中なら、戻す前にいた側の岩の外へ寄せる
+--   （#99。プレイヤーはどちらの軍の岩にも止まり、地面の高さの計算は岩を数えないので、そのままだと柱の中に立たせて地面の下へ
+--   落とす。落石地点の狭めの道へ戻す点は岩の並びの中になりうる。寄せる関数は RakusekiService が setPlayerSotoProvider で渡す）
 -- - 両軍の個体（下忍・上忍・首領）は、EnemyService・GeninKotaiService・JoninKotaiService が、出す位置（clamp）・歩く先
 --   （nextPoint）・狙う相手（mitooshi。壁の向こうの相手は狙わない）を範囲に合わせ、範囲の外へ出た個体（isOutside）を範囲の中へ
 --   戻して noteFukki で知らせる。部隊のデータの道筋は ButaiService が route で範囲の中だけを通るように直し、足す部隊の位置を
@@ -43,6 +45,7 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local MichiShoheki = require(ReplicatedStorage.Shared.MichiShoheki)
+local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -123,6 +126,9 @@ local kotaiLister: (() -> { KotaiItem })? = nil
 local fusagiProvider: ((gun: Gun.Gun) -> { MichiShoheki.Shikaku })? = nil
 -- 軍を受け、その軍の上忍が中を通り抜けない拠点（相手の軍と無所属の拠点）の ID を返す関数（HoshinService が渡す）
 local tooranaiProvider: ((gun: Gun.Gun) -> { [string]: boolean })? = nil
+-- プレイヤーを戻す位置 (x, z) と戻す前にいた位置を受け、落石の岩の並びの中なら、戻す前にいた側の岩の外へ寄せた位置を返す関数
+-- （RakusekiService.sotoOfPlayer を RakusekiService が渡す。RakusekiService はこのモジュールを読むので、ここからは読めない）
+local playerSotoProvider: Rakuseki.PlayerSoto? = nil
 
 local function round(value: number): number
 	return math.round(value * 10) / 10
@@ -564,6 +570,27 @@ function MichiShohekiService.setTooranaiProvider(provider: ((gun: Gun.Gun) -> { 
 	tooranaiProvider = provider
 end
 
+-- プレイヤーを戻す位置 (x, z) と戻す前にいた位置を受け、落石の岩の並びの中なら岩の外へ寄せた位置を返す関数を登録する
+-- （RakusekiService が sotoOfPlayer を渡す。nil で外す）
+function MichiShohekiService.setPlayerSotoProvider(provider: Rakuseki.PlayerSoto?)
+	playerSotoProvider = provider
+end
+
+-- プレイヤーを戻す位置 (x, z) が落石の岩の並びの中なら、戻す前にいた位置 (refX, refZ) の側の岩の外へ寄せた位置。
+-- 寄せる関数が登録されていないか、失敗したらそのまま
+local function playerSoto(x: number, z: number, refX: number, refZ: number): (number, number)
+	local provider = playerSotoProvider
+	if not provider then
+		return x, z
+	end
+	local ok, nx, nz = pcall(provider, x, z, refX, refZ)
+	if not ok then
+		warn(`MichiShohekiService: 落石の岩の外へ寄せられなかった: {nx}`)
+		return x, z
+	end
+	return nx, nz
+end
+
 -- 範囲の外から中へ戻した個体と人を数え、出力に出す
 function MichiShohekiService.noteFukki(
 	kind: FukkiKind,
@@ -627,6 +654,8 @@ local function fukkiMembers()
 		end
 		sotoSince[member] = nil
 		local x, z = MichiShoheki.clamp(placed.hani, position.X, position.Z, settei.FukkiFuchi)
+		-- 落石の岩の並びの中なら、戻す前にいた側の岩の外へ寄せる（柱の中に立たせない）
+		x, z = playerSoto(x, z, position.X, position.Z)
 		Push.stop(root)
 		if Ground.placeCharacter(character, x, z) then
 			root.AssemblyLinearVelocity = Vector3.zero

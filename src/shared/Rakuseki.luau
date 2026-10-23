@@ -57,7 +57,13 @@ export type Maru = { u: number, r: number }
 -- - Karada 体を出す位置（EnemyService。部隊の下忍の個体は Genin で寄せた後なので、ふつうは窓口で出す敵だけ）
 -- - Jonin 上忍と首領の個体を、データの位置に出す位置（JoninKotaiService）
 -- - Fukki 道の障壁の範囲の外にいた個体を、範囲の中へ戻す位置（EnemyService・JoninKotaiService）
-export type Yose = "Genin" | "Karada" | "Jonin" | "Fukki"
+-- - Player プレイヤーを道の障壁の範囲の外から戻す位置（MichiShohekiService）と、窓口の WarpToHikeiChiten で移す位置
+--   （HaichiService）。プレイヤーはどちらの軍の岩にも止まるので、すべての岩の並びの外へ寄せる
+export type Yose = "Genin" | "Karada" | "Jonin" | "Fukki" | "Player"
+
+-- プレイヤーを戻す・移す位置 (x, z) と、戻す・移す前にいた位置 (refX, refZ) を受け、落石の岩の並びの中なら、前にいた側の
+-- 岩の外へ寄せた位置を返す関数（RakusekiService.sotoOfPlayer を、MichiShohekiService と HaichiService に渡す）
+export type PlayerSoto = (x: number, z: number, refX: number?, refZ: number?) -> (number, number)
 
 -- 真ん中の線の上とみなす、区間の向きの距離（スタッド）
 local SEN = 0.01

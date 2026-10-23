@@ -16,6 +16,9 @@
 -- - 秘計の発動者から Config.luau の距離（Hikei 節の TargetRange）以内で一番近い落石地点と大火計地域を返す
 -- - 再出撃の退避地点（<区画>.Mejirushi.TaihiChiten。#117）も目印だけで完結させ、出撃したときに読む。
 --   Attribute の Kyoten が本陣を指す地点だけ使う（Haichi.checkTaihiChiten）。パーツの位置と向きが立つ場所と向き
+-- - 窓口の WarpToHikeiChiten で移す先が秘計の落石の岩の並びの中なら（岩を落とした地点の中心へ移すとき）、移す前にいた側の岩の
+--   外へ寄せる（#99。プレイヤーはどちらの軍の岩にも止まり、地面の高さの計算は岩を数えないので、そのままだと柱の中に立たせて
+--   地面の下へ落とす。寄せる関数は RakusekiService が setPlayerSotoProvider で渡す）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +30,7 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
+local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -133,6 +137,9 @@ local TAIHI_COLOR = Color3.fromRGB(120, 200, 255)
 local currentHikei: LoadedHikeiMejirushi? = nil
 -- 出撃しているステージの退避地点。ロビーでは nil
 local currentTaihi: LoadedTaihiChiten? = nil
+-- プレイヤーを移す位置 (x, z) と移す前にいた位置を受け、落石の岩の並びの中なら、移す前にいた側の岩の外へ寄せた位置を返す関数
+-- （RakusekiService.sotoOfPlayer を RakusekiService が渡す。RakusekiService はこのモジュールを読むので、ここからは読めない）
+local playerSotoProvider: Rakuseki.PlayerSoto? = nil
 
 local function makeMarker(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -777,8 +784,18 @@ local function registerDebugCommands()
 				return `地点 {tostring(id)} は出撃しているステージの落石地点にも大火計地域にも無い`
 			end
 			local point = target :: Vector3
-			local y = Ground.heightAt(point.X, point.Z) or point.Y
-			character:PivotTo(CFrame.new(point.X, y + 5, point.Z))
+			local x, z = point.X, point.Z
+			-- 岩を落とした地点の中心なら、移す前にいた側の岩の外へ寄せる（柱の中に立たせない。#99）
+			local provider = playerSotoProvider
+			local before = character:GetPivot().Position
+			if provider then
+				x, z = provider(x, z, before.X, before.Z)
+			end
+			local y = Ground.heightAt(x, z) or point.Y
+			character:PivotTo(CFrame.new(x, y + 5, z))
+			if x ~= point.X or z ~= point.Z then
+				return `{player.Name} を {id} の落石の岩の外 ({round(x)}, {round(z)}) へ移した`
+			end
 			return `{player.Name} を {id} へ移した`
 		end
 	)
@@ -831,6 +848,12 @@ local function registerDebugCommands()
 			return HttpService:JSONEncode(summarize(loaded))
 		end
 	)
+end
+
+-- プレイヤーを移す位置 (x, z) と移す前にいた位置を受け、落石の岩の並びの中なら岩の外へ寄せた位置を返す関数を登録する
+-- （RakusekiService が sotoOfPlayer を渡す。nil で外す）。窓口の WarpToHikeiChiten で移す位置を寄せる（#99）
+function HaichiService.setPlayerSotoProvider(provider: Rakuseki.PlayerSoto?)
+	playerSotoProvider = provider
 end
 
 function HaichiService.start()

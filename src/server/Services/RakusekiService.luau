@@ -22,6 +22,9 @@
 --   外から戻す・窓口で敵を出す）が、その個体の軍を止める岩の並びの中なら、同じ決まり（Rakuseki.sotoOf）で岩の外へ寄せる
 --   （sotoOf。#99。地面の高さの計算は岩を数えないので、そのままだと柱の中に出て地面の下へ落ちる）。EnemyService は、このモジュールが
 --   KyotenService を通して読んでいて、向こうからは読めないので、setIwaSotoProvider で渡す。
+--   プレイヤーはどちらの軍の岩にも止まるので、道の障壁の範囲の外から戻す位置（MichiShohekiService）と窓口の WarpToHikeiChiten で
+--   移す位置（HaichiService）は、すべての岩の並びの外の、戻す・移す前にいた側へ寄せる（sotoOfPlayer。どちらもこのモジュールから
+--   読まれているので、setPlayerSotoProvider で渡す）。出撃・再出撃の位置は変えない（出撃地点と退避地点は落石地点から離れている）。
 --   当たり判定は、相手の軍の下忍と上忍の個体だけを止める
 --   衝突のグループにする（CollisionGroups.rakusekiGroupOf。プレイヤーはどちらの軍の岩でも止める）。
 --   当たり判定があると CanQuery が効かないので、タグ Ground.IGNORE_TAG を付けて地面の高さの計算に当てない
@@ -329,8 +332,9 @@ end
 
 type FusagiChiten = { chiten: HaichiService.LoadedRakuseki, narabi: Rakuseki.Narabi }
 
--- 軍 gun の個体を止める岩を落とした落石地点と、その岩の並び
-local function fusagiChitenOf(gun: Gun.Gun): { FusagiChiten }
+-- 軍 gun の個体を止める岩を落とした落石地点と、その岩の並び。gun を省くと、どちらの軍を止める岩もすべて（プレイヤーは
+-- どちらの軍の岩にも止まる）
+local function fusagiChitenOf(gun: Gun.Gun?): { FusagiChiten }
 	local result: { FusagiChiten } = {}
 	local hikei = HaichiService.getHikeiMejirushi()
 	if not hikei or next(active) == nil then
@@ -338,11 +342,20 @@ local function fusagiChitenOf(gun: Gun.Gun): { FusagiChiten }
 	end
 	for _, chiten in hikei.rakuseki do
 		local entry = active[chiten.id]
-		if entry and entry.blockedGun == gun then
+		if entry and (gun == nil or entry.blockedGun == gun) then
 			table.insert(result, { chiten = chiten, narabi = narabiOf(chiten) })
 		end
 	end
 	return result
+end
+
+-- 軍 gun の個体を止める岩の並びの一覧（gun を省くとすべての岩の並び）
+local function narabiListOf(gun: Gun.Gun?): { Rakuseki.Narabi }
+	local list: { Rakuseki.Narabi } = {}
+	for _, item in fusagiChitenOf(gun) do
+		table.insert(list, item.narabi)
+	end
+	return list
 end
 
 -- 軍 gun の個体を止める岩を落とした落石地点の、岩の並び（左右の岩の外の端までと、真ん中の岩の太さの四角）。
@@ -366,6 +379,37 @@ local function fusagiOf(gun: Gun.Gun): { MichiShoheki.Shikaku }
 	return result
 end
 
+-- 窓口の DumpRakuseki の記録に足し、新しい YOSE_MAX 件だけを残す
+local function addSaikin(list: { { [string]: any } }, item: { [string]: any })
+	item.jikoku = round(os.clock() - shutsugekiAt)
+	table.insert(list, item)
+	while #list > YOSE_MAX do
+		table.remove(list, 1)
+	end
+end
+
+-- 岩の並びの一覧 list の中の位置 (x, z) を、岩の外（縁から OSHIDASU_YOYU）へ寄せる（Rakuseki.sotoOf）。寄せたら、窓口の
+-- DumpRakuseki の yose に dare で数える。gun は記録に添える軍（プレイヤーは nil）
+local function yoseru(
+	list: { Rakuseki.Narabi },
+	gun: Gun.Gun?,
+	x: number,
+	z: number,
+	refX: number?,
+	refZ: number?,
+	dare: Rakuseki.Yose?
+): (number, number)
+	if #list == 0 then
+		return x, z
+	end
+	local nx, nz, moved = Rakuseki.sotoOf(list, x, z, OSHIDASU_YOYU, refX, refZ)
+	if moved and dare then
+		yoseKazu[dare] = (yoseKazu[dare] or 0) + 1
+		addSaikin(yoseSaikin, { dare = dare, gun = gun, mae = { round(x), round(z) }, ato = { round(nx), round(nz) } })
+	end
+	return nx, nz
+end
+
 -- 個体を出す・置き直す位置 (x, z) が、軍 gun の個体を止める落石の岩の並びの中（縁から外へ OSHIDASU_YOYU まで）なら、
 -- 岩を置くときに並びの中の体を移すのと同じ決まり（Rakuseki.sotoOf）で、岩の外（縁から OSHIDASU_YOYU）へ寄せた位置を返す
 -- （#99。地面の高さの計算は岩を数えないので、そのまま出すと柱の中に出て地面の下へ落ちる）。(refX, refZ) を渡すとその点の側へ、
@@ -379,28 +423,14 @@ function RakusekiService.sotoOf(
 	refZ: number?,
 	dare: Rakuseki.Yose?
 ): (number, number)
-	local list: { Rakuseki.Narabi } = {}
-	for _, item in fusagiChitenOf(gun) do
-		table.insert(list, item.narabi)
-	end
-	if #list == 0 then
-		return x, z
-	end
-	local nx, nz, moved = Rakuseki.sotoOf(list, x, z, OSHIDASU_YOYU, refX, refZ)
-	if moved and dare then
-		yoseKazu[dare] = (yoseKazu[dare] or 0) + 1
-		table.insert(yoseSaikin, {
-			dare = dare,
-			gun = gun,
-			mae = { round(x), round(z) },
-			ato = { round(nx), round(nz) },
-			jikoku = round(os.clock() - shutsugekiAt),
-		})
-		while #yoseSaikin > YOSE_MAX do
-			table.remove(yoseSaikin, 1)
-		end
-	end
-	return nx, nz
+	return yoseru(narabiListOf(gun), gun, x, z, refX, refZ, dare)
+end
+
+-- プレイヤーを戻す・移す位置 (x, z) が、落石の岩の並び（どちらの軍の岩もプレイヤーを止める）の中なら、sotoOf と同じ決まりで
+-- 岩の外へ寄せた位置を返す（#99。道の障壁の範囲の外から戻す位置と、窓口の WarpToHikeiChiten で移す位置）。(refX, refZ) には
+-- 戻す・移す前にいた位置を渡し、その側へ寄せる。寄せたら窓口の DumpRakuseki の yose に Player で数える
+function RakusekiService.sotoOfPlayer(x: number, z: number, refX: number?, refZ: number?): (number, number)
+	return yoseru(narabiListOf(nil), nil, x, z, refX, refZ, "Player")
 end
 
 local function removeRocks(chitenId: string)
@@ -654,7 +684,8 @@ local function registerDebugCommands()
 			.. "試合の終わりまで残すか nokosu・残さない理由 riyu・落としてからの秒 keika・残りの秒 nokori・岩に止められる体のうち体の中心が"
 			.. "岩の柱に埋まっている体の名前 umatta））、ワールドの岩の数 iwaKazu、この出撃で個体を出す・置き直す位置を岩の外へ寄せた"
 			.. "記録 yose（種類ごとの数 kazu。下忍と増援の個体の出す位置の候補 Genin・体を出す位置 Karada・上忍と首領の個体を出す位置"
-			.. " Jonin・道の障壁の外から戻す位置 Fukki。新しい 20 件 saikin の寄せる前 mae と後 ato と出撃からの秒 jikoku）、"
+			.. " Jonin・道の障壁の外から戻す位置 Fukki・プレイヤーを道の障壁の外から戻す位置と WarpToHikeiChiten で移す位置 Player。"
+			.. "新しい 20 件 saikin の寄せる前 mae と後 ato と出撃からの秒 jikoku）、"
 			.. "出撃の回数 kai、記録 kiroku（落とした Otoshita・決め直した Kimenaoshi・消えた Kieta。消えた理由 reason、落としてから"
 			.. "消えるまでの秒 keika、出撃からの秒 jikoku。出撃をまたいで新しい 40 件を残す）",
 		function()
@@ -666,6 +697,8 @@ end
 function RakusekiService.start()
 	HikeiService.register(HIKEI_ID, { activate = activate, finish = finish })
 	MichiShohekiService.setFusagiProvider(fusagiOf)
+	MichiShohekiService.setPlayerSotoProvider(RakusekiService.sotoOfPlayer)
+	HaichiService.setPlayerSotoProvider(RakusekiService.sotoOfPlayer)
 	EnemyService.setIwaSotoProvider(RakusekiService.sotoOf)
 	StageService.started:Connect(function()
 		kai += 1

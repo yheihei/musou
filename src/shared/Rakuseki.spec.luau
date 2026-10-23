@@ -2,6 +2,7 @@
 local Config = require("./Config")
 local Haichi = require("./Haichi")
 local Hikei = require("./Hikei")
+local MichiShoheki = require("./MichiShoheki")
 local Rakuseki = require("./Rakuseki")
 local Stages = require("./Stages")
 local testkit = require("@testkit")
@@ -466,5 +467,55 @@ test(
 			local x, z = pointOf(narabi, item.u, item.v)
 			expect(Rakuseki.iwaNiUmaru(narabi, MARU, x, z)).toBe(false)
 		end
+	end
+)
+
+-- #99 の残件（プレイヤーを戻す・移す位置、寄せた先の重なり、部隊から見て岩の向こう）
+
+test(
+	"道の障壁の外から戻すプレイヤーの点は、落石地点の狭めた道で岩の柱に埋まることがあり、戻す前にいた側の岩の外へ寄せると並びの外で範囲の中になる",
+	function()
+		-- 南の拠点 K1 (0, 0) から北の拠点 K2 (0, -300) へ、経由点 (100, -150) で曲がる道。落石地点は経由点（MichiShoheki の検査と同じ形）
+		local hani = MichiShoheki.build({
+			kyoten = {
+				{ id = "K1", x = 0, z = 0, sizeX = 80, sizeZ = 80 },
+				{ id = "K2", x = 0, z = -300, sizeX = 80, sizeZ = 80 },
+			},
+			tsunagari = { { kyotenA = "K1", kyotenB = "K2", keiyuten = { { x = 100, z = -150 } } } },
+			shutsugeki = {},
+			taihi = {},
+			rakuseki = { { id = "R1", kyotenA = "K1", kyotenB = "K2", x = 100, z = -150 } },
+		})
+		local narabi = narabiOf(100, -150, { x = 0, z = 0 }, { x = 0, z = -300 })
+		local settei = Config.MichiShoheki
+		local umatta, yoseta = 0, 0
+		for px = 60, 140, 2 do
+			for pz = -176, -124, 2 do
+				-- MichiShohekiService の戻し方（範囲の外にいたら、範囲の中の縁から FukkiFuchi 内側の一番近い点）
+				if not MichiShoheki.contains(hani, px, pz, -settei.SotoYoyu) then
+					local x, z = MichiShoheki.clamp(hani, px, pz, settei.FukkiFuchi)
+					if Rakuseki.iwaNiUmaru(narabi, MARU, x, z) then
+						umatta += 1
+					end
+					local nx, nz, moved = Rakuseki.sotoOf({ narabi }, x, z, YOYU, px, pz)
+					expect(Rakuseki.narabiNoNaka(narabi, nx, nz, YOYU)).toBe(false)
+					expect(MichiShoheki.contains(hani, nx, nz, 0)).toBe(true)
+					local gawa = Rakuseki.gawaOf(narabi, px, pz)
+					if moved then
+						yoseta += 1
+						-- 戻す前にいた側（その点が真ん中の線の上なら、戻す点の側か区間の向きの側）
+						if gawa ~= 0 then
+							expect(Rakuseki.gawaOf(narabi, nx, nz)).toBe(gawa)
+						end
+					end
+				end
+			end
+		end
+		-- 寄せる前は、戻す点が岩の柱の中になる場所がある（地面の高さの計算は岩を数えないので、そこに立たせていた）
+		expect(umatta > 0).toBe(true)
+		expect(yoseta >= umatta).toBe(true)
+		-- 例: 道の西の壁の外の、岩の並ぶ線の上 (64, -150) から戻す点は、左の岩の柱の中
+		local x, z = MichiShoheki.clamp(hani, 64, -150, settei.FukkiFuchi)
+		expect(Rakuseki.iwaNiUmaru(narabi, MARU, x, z)).toBe(true)
 	end
 )
