@@ -86,16 +86,32 @@ local function problemsOf(kumi: ShosaiWaku.Kumi): { string }
 end
 
 test(
-	"詳細の枠は前と同じ 200×76 で、TouchLayout が置き場所を決める大きさと字の下限と同じ値",
+	"詳細の段の枠は前と同じ 200×76（省スペースの形は 56）で、2段の間はミニマップとの間と同じ。TouchLayout が置き場所を決める大きさと字の下限と同じ値",
 	function()
 		expect(ShosaiWaku.WIDTH).toBe(200)
 		expect(ShosaiWaku.HEIGHT).toBe(76)
-		expect(ShosaiWaku.HEIGHT_NO_JOTAI).toBe(ShosaiWaku.HEIGHT - ShosaiWaku.GYO.Jotai.height)
+		expect(ShosaiWaku.HEIGHT_COMPACT).toBe(ShosaiWaku.HEIGHT - ShosaiWaku.GYO.Jotai.height)
+		expect(ShosaiWaku.HEIGHT_COMPACT).toBe(56)
+		expect(ShosaiWaku.DAN_KAN).toBe(HudKankaku.TonariShosai)
 		expect(ShosaiWaku.YOKO).toBe(HudKankaku.SemaiWakuYoko)
-		-- PC の窓の詳細の範囲は、この枠の大きさ（TouchLayout の SHOSAI_WIDTH・SHOSAI_HEIGHT）
-		local pc = TouchLayout.pcButaiShosaiOf(1920, 1080, 0) :: TouchLayout.Rect
+		expect(ShosaiWaku.nidanHeightOf(false)).toBe(76 * 2 + 6)
+		expect(ShosaiWaku.nidanHeightOf(true)).toBe(56 * 2 + 6)
+		expect(ShosaiWaku.gedanTopOf(false)).toBe(76 + 6)
+		expect(ShosaiWaku.gedanTopOf(true)).toBe(56 + 6)
+		-- PC の窓の詳細の範囲は、この枠の2段の大きさ（TouchLayout の SHOSAI_WIDTH・SHOSAI_HEIGHT・SHOSAI_COMPACT_HEIGHT）
+		local pc, pcCompact = TouchLayout.pcButaiShosaiOf(1920, 1080, 0)
+		if not pc then
+			error("1920x1080 の窓に詳細を置けない")
+		end
 		expect(pc.width).toBe(ShosaiWaku.WIDTH)
-		expect(pc.height).toBe(ShosaiWaku.HEIGHT)
+		expect(pc.height).toBe(ShosaiWaku.nidanHeightOf(false))
+		expect(pcCompact).toBe(false)
+		local low, lowCompact = TouchLayout.pcButaiShosaiOf(1280, 720, 3)
+		if not low then
+			error("1280x720 の窓に詳細を置けない")
+		end
+		expect(lowCompact).toBe(true)
+		expect(low.height).toBe(ShosaiWaku.nidanHeightOf(true))
 		-- タッチの配置の倍率は、この字の下限が読める下限を下回らない倍率（TouchLayout の SHOSAI_TEXT_MIN）
 		for _, scale in { 0.3, 0.5, 0.7, 0.9 } do
 			expect(TouchLayout.butaiShosaiScaleOf(scale)).toBe(
@@ -228,6 +244,51 @@ local function bamenOf(): { { name: string, shosai: ButaiJotai.Shosai } }
 				gundan = { yobihei = 0, zanheiryoku = 25, jotai = "Saikimachi", riyu = "NoYobihei" },
 			})),
 		},
+		-- 2段の下段（#119 の PM判断 2026-10-23 20:01）。敵軍も同じ書き方
+		{
+			name = "敵軍の部隊の交戦",
+			shosai = ButaiJotai.shosaiOf(input({
+				id = "Teki1",
+				name = "敵将1の部隊",
+				jotai = "Kosen",
+				aite = "味方将3の部隊",
+				gundan = { yobihei = 60, zanheiryoku = 88, jotai = "Kenzai", butai = "Teki1" },
+			})),
+		},
+		{
+			name = "再出撃した直後の兵 0 の敵将（部隊なし）",
+			shosai = ButaiJotai.joninShosaiOf({
+				name = "敵将1",
+				jotai = "Toppa",
+				ikisaki = "九十九折りの道",
+				health = 540,
+				gundan = { yobihei = 0, zanheiryoku = 0, jotai = "Totsugeki" },
+			}),
+		},
+		{
+			name = "敵軍の拠点（孤立の札）",
+			shosai = ButaiJotai.kyotenShosaiOf({
+				id = "Tsuzura",
+				name = "九十九折りの道",
+				gun = "Tekigun",
+				taikyu = 79.2,
+				maxTaikyu = 100,
+				koritsu = true,
+				hyoroko = false,
+			}),
+		},
+		{
+			name = "味方軍の本陣",
+			shosai = ButaiJotai.kyotenShosaiOf({
+				id = "IgaHonjin",
+				name = "伊賀の本陣",
+				gun = "Mikatagun",
+				taikyu = 400,
+				maxTaikyu = 400,
+				koritsu = false,
+				hyoroko = false,
+			}),
+		},
 	}
 end
 
@@ -259,16 +320,32 @@ test(
 			if not kumi.fuda then
 				expect(kumi.butai.textSize).toBe(18)
 			end
-			-- 2行目が無ければ枠を低くし、兵力の行を詰める
+			-- 段の高さは2行目の有無で変えず（2段の間と下段の位置を動かさない）、2行目が無ければ2行を上下の真ん中に寄せる
+			expect(kumi.height).toBe(ShosaiWaku.HEIGHT)
 			if shosai.jotai then
-				expect(kumi.height).toBe(ShosaiWaku.HEIGHT)
+				expect(kumi.butai.y).toBe(ShosaiWaku.TATE)
 				expect(kumi.heiryoku.y).toBe(
 					ShosaiWaku.TATE + ShosaiWaku.GYO.Butai.height + ShosaiWaku.GYO.Jotai.height
 				)
 			else
 				expect(kumi.jotai).toBe(nil)
-				expect(kumi.height).toBe(ShosaiWaku.HEIGHT_NO_JOTAI)
-				expect(kumi.heiryoku.y).toBe(ShosaiWaku.TATE + ShosaiWaku.GYO.Butai.height)
+				local naka = ShosaiWaku.GYO.Jotai.height / 2
+				expect(kumi.butai.y).toBe(ShosaiWaku.TATE + naka)
+				expect(kumi.heiryoku.y).toBe(ShosaiWaku.TATE + naka + ShosaiWaku.GYO.Butai.height)
+				expect(kumi.height - (kumi.heiryoku.y + kumi.heiryoku.height)).toBe(kumi.butai.y)
+			end
+			-- 省スペースの形は2行目を出さず、高さ HEIGHT_COMPACT に名前と兵力の行を詰める。字は通常の形と同じ
+			local compact = ShosaiWaku.kumiOf(shosai, chikai, true)
+			expect(compact.jotai).toBe(nil)
+			expect(compact.height).toBe(ShosaiWaku.HEIGHT_COMPACT)
+			expect(compact.butai.y).toBe(ShosaiWaku.TATE)
+			expect(compact.heiryoku.y).toBe(ShosaiWaku.TATE + ShosaiWaku.GYO.Butai.height)
+			expect(compact.butai.textSize).toBe(kumi.butai.textSize)
+			expect(compact.heiryoku.textSize).toBe(kumi.heiryoku.textSize)
+			expect(compact.shiki.textSize).toBe(kumi.shiki.textSize)
+			local compactProblems = problemsOf(compact)
+			if #compactProblems > 0 then
+				error(`{bamen.name}（省スペース）: {table.concat(compactProblems, "、")}`)
 			end
 		end
 	end
@@ -349,8 +426,10 @@ test(
 				if ShosaiWaku.TEXT_MIN * scale < minText - 1e-9 then
 					error(`{size[1]}x{size[2]}: 詳細の下限の字が {ShosaiWaku.TEXT_MIN * scale}`)
 				end
-				-- 縮める前の大きさの枠で並べるので、行の高さと字の比は PC と同じ
-				expect(shosai.height).toBeNear(ShosaiWaku.HEIGHT * scale / layout.scale)
+				-- 縮める前の大きさの枠の2段で並べるので、行の高さと字の比は PC と同じ
+				expect(shosai.height).toBeNear(
+					ShosaiWaku.nidanHeightOf(layout.butaiShosaiCompact) * scale / layout.scale
+				)
 			end
 		end
 		expect(placed > 0).toBe(true)

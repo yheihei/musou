@@ -173,6 +173,28 @@ test("見ている対象は、前に抑えていても、近い名前を押し�
 	expect(NafudaZurashi.assign(list, wariate, PARAMS)).toEqual(wariate)
 end)
 
+test(
+	"詳細の上段と下段に出している味方と敵の上忍は、どちらも近い名前より先に残し、2人の間は近い順にする（#119 の PM判断 2026-10-23 20:01）",
+	function()
+		local list = {
+			fuda("Near1", 400, 300, 10),
+			fuda("Near2", 401, 300, 12),
+			fuda("Mikata", 402, 300, 60, { chumoku = true }),
+			fuda("Teki", 403, 300, 50, { chumoku = true }),
+		}
+		local ordered = NafudaZurashi.orderOf(list, {}, PARAMS)
+		expect({ ordered[1].id, ordered[2].id, ordered[3].id, ordered[4].id }).toEqual({
+			"Teki",
+			"Mikata",
+			"Near1",
+			"Near2",
+		})
+		local wariate = NafudaZurashi.assign(list, {}, PARAMS)
+		expect(wariate).toEqual({ Teki = 0, Mikata = 1, Near1 = 2 })
+		expect(noOverlap(list, wariate)).toBe(true)
+	end
+)
+
 test("新しく来た名前は、出していた名前を押し上げず、空いている段に入る", function()
 	local previous = { A = 0, B = 1 }
 	local list = { fuda("A", 400, 300, 20), fuda("B", 401, 300, 30), fuda("C", 402, 300, 5) }

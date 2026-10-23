@@ -624,8 +624,9 @@ end
 test(
 	"PC の窓では、右下に秘計の枚→連続撃破の帯→撃破の合計を 4 ずつあけて積み、大見出しをその上に右端をそろえて置く",
 	function()
-		-- 1920x1080・1366x768・1280x720・本人の画面に近い 996x672。秘計の枚 3 枚、再出撃の保護なし
-		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1280, 720 }, { 996, 672 } } do
+		-- 1920x1080・1366x768・1280x720。秘計の枚 3 枚、再出撃の保護なし（本人の画面に近い 996x672 は下の検査。ミニマップの下の
+		-- 詳細の2段（#119 の PM判断 2026-10-23 20:01）が省スペースの形でも入りきらず、大見出しを縮める）
+		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1280, 720 } } do
 			local width, height = size[1], size[2]
 			local screens = TouchLayout.pcScreensOf(width, height, 3)
 			local gekihasu, obi, hikei = screens.Gekihasu, screens.Renzoku, screens.Hikei
@@ -651,6 +652,14 @@ test(
 				height - 190 - 8 - 80,
 				320,
 				80,
+			})
+			-- 詳細の2段が空けておく大見出しの定位置（TouchLayout.pcFushimeTeiichiOf）と同じ
+			local teiichi = TouchLayout.pcFushimeTeiichiOf(width, height, 3)
+			expect({ teiichi.x, teiichi.y, teiichi.width, teiichi.height }).toEqual({
+				fushime.x,
+				fushime.y,
+				fushime.width,
+				fushime.height,
 			})
 			-- 札は帯の中に、右端を撃破の右端にそろえて置く（撃破の直上）
 			expect(basho.renzokuScale).toBe(1)
@@ -735,7 +744,7 @@ test(
 			end
 		end
 		expect(found).toEqual({ hogo = true, serifu = true })
-		-- 本人の画面に近い 996x672 では、保護の間も大見出しを右下の一群の上に置き、保護の有無で置き場所を変えない
+		-- 本人の画面に近い 996x672 では、保護の間も大見出しを右下の一群の上に右端をそろえて置き、保護の有無で置き場所を変えない
 		-- （#182 の PM判断 2026-10-22 18:46 で左下の枠の上の操作の案内を消したので、寄せた案内の上へずらさない）
 		for _, count in { 0, 3 } do
 			local nashi = GekihaEnshutsu.pcBashoOf(996, 672, count, 0).fushime
@@ -743,12 +752,20 @@ test(
 			if not nashi or not ari then
 				error(`枚{count}: 置けない`)
 			end
-			expect({ ari.x, ari.y }).toEqual({ nashi.x, nashi.y })
-			expect(ari.x).toBe(996 - 24 - 320)
+			expect({ ari.x, ari.y, ari.width }).toEqual({ nashi.x, nashi.y, nashi.width })
+			expect(ari.x + ari.width).toBe(996 - 24)
 		end
-		-- 秘計の枚を出していれば、一群の上（窓の下から 190）に置く
-		local withHikei = GekihaEnshutsu.pcBashoOf(996, 672, 3, 52).fushime
-		expect(withHikei and withHikei.y).toBe(672 - 190 - 8 - 80)
+		-- 秘計を持ち込んでいなければ、詳細の通常の2段の下に縮めずに置ける
+		local noHikei = GekihaEnshutsu.pcBashoOf(996, 672, 0, 52)
+		expect(noHikei.fushimeScale).toBe(1)
+		-- 秘計の枚を出していれば、一群の上（窓の下から 190 の上 8）に置く。ミニマップの下の詳細の2段（#119 の PM判断
+		-- 2026-10-23 20:01。この窓では省スペースの2段で、下端は 290 + 118）と 8 あけるので、0.7 倍に縮める
+		local withHikei = GekihaEnshutsu.pcBashoOf(996, 672, 3, 52)
+		local fushime = withHikei.fushime
+		expect(fushime and fushime.y + fushime.height).toBe(672 - 190 - 8)
+		expect(withHikei.fushimeScale).toBe(0.7)
+		local _, compact = TouchLayout.pcButaiShosaiOf(996, 672, 3)
+		expect(compact).toBe(true)
 	end
 )
 

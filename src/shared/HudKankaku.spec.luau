@@ -118,7 +118,7 @@ test(
 		expect(minimap ~= nil).toBe(true)
 		for _, line in
 			{
-				"local kumi = ShosaiWaku.kumiOf(text, measure)",
+				"local kumi = ShosaiWaku.kumiOf(text, measure, shosaiCompact)",
 				"label.Position = UDim2.fromOffset(ran.x, ran.y)",
 				"label.Size = UDim2.fromOffset(ran.width, ran.height)",
 			}
@@ -312,7 +312,8 @@ test(
 		expectRect("秘計の枚の並び", screens.Hikei, { 807, 571, 348, 58 })
 		expectRect("ミニマップ", screens.Minimap, { 955, 84, 200, 200 })
 		expectRect("秘計の知らせの並び", screens.HikeiNotice, { 623, 84, 320, 248 })
-		expectRect("見ている部隊の詳細", TouchLayout.pcButaiShosaiOf(width, height, 3), { 955, 290, 200, 76 })
+		-- 詳細は上段と下段の2段（#119 の PM判断 2026-10-23 20:01。段 76 と間 6）
+		expectRect("見ている部隊の詳細", TouchLayout.pcButaiShosaiOf(width, height, 3), { 955, 290, 200, 158 })
 		local card, basho = TouchLayout.pcKoteiFudaOf(width, height, 3)
 		expectRect("中にいる拠点の固定札", card, { 309.5, 82, 200, 50 })
 		expect(basho).toBe("BelowStatusLeft")
@@ -345,7 +346,8 @@ test(
 		expectRect("秘計の枚 3", layout.hikei[3], { 328, 92, 140, 96 })
 		expectRect("台詞", layout.serifu, { 24, 505, 360, 108 })
 		expectRect("秘計の知らせの並び", layout.hikeiNotice, { 623, 84, 320, 62 })
-		expectRect("見ている部隊の詳細", layout.butaiShosai, { 743, 158, 200, 76 })
+		expectRect("見ている部隊の詳細", layout.butaiShosai, { 743, 158, 200, 158 })
+		expect(layout.butaiShosaiCompact).toBe(false)
 		expectRect("中にいる拠点の固定札", layout.koteiFuda, { 955, 8, 200, 50 })
 		expect(layout.koteiFudaBasho).toBe("TopRight")
 
@@ -362,16 +364,20 @@ test(
 			se.hikeiNotice,
 			{ 556.861649, 84, 553.762956, 107.291573 }
 		)
+		-- iPhone SE の詳細は省スペースの2段（段 56 と間 6。2行目を出さない）。前（1段の詳細）の下の空き領域を2段が使うので、
+		-- 固定札は省スペース版を下の段の真ん中に置く
 		expectRect(
 			"iPhone SE の見ている部隊の詳細",
 			se.butaiShosai,
-			{ 764.522758, 203.291573, 346.101848, 131.518702 }
+			{ 764.522758, 203.291573, 346.101848, 204.20009 }
 		)
+		expect(se.butaiShosaiCompact).toBe(true)
 		expectRect(
 			"iPhone SE の中にいる拠点の固定札",
 			se.koteiFuda,
-			{ 706.90512, 346.810275, 346.101848, 86.525462 }
+			{ 559.098693, 550.240649, 228.427219, 65.759351 }
 		)
-		expect(se.koteiFudaBasho).toBe("FreeSpace")
+		expect(se.koteiFudaBasho).toBe("BottomCenter")
+		expect(se.koteiFudaCompact).toBe(true)
 	end
 )

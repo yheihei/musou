@@ -383,7 +383,7 @@ test(
 )
 
 test(
-	"PC と 667x317・560x240 の画面の固定札は、名前・状態の札・2行目の文字が画面で 12 ピクセル以上で、560x285 は今までどおり置かない",
+	"PC と 667x317・667x375・560x240 の画面の固定札は、名前・状態の札・2行目の文字が画面で 12 ピクセル以上で、560x285 は今までどおり置かない",
 	function()
 		-- 置き場所と形と倍率（PC は縮めない）
 		type Screen = { where: string, compact: boolean, scale: number }
@@ -395,7 +395,9 @@ test(
 			end
 			table.insert(screens, { where = `PC {size[1]}x{size[2]}`, compact = compact, scale = 1 })
 		end
-		for _, size in { { 667, 317, false }, { 560, 240, true } } do
+		-- 667x317 は、秘計の知らせの下の空きを詳細の2段（#119 の PM判断 2026-10-23 20:01）が使うので省スペース版。
+		-- 通常の固定札は 667x375 で確かめる
+		for _, size in { { 667, 317, true }, { 667, 375, false }, { 560, 240, true } } do
 			local layout = TouchLayout.compute(size[1], size[2])
 			if not layout.koteiFuda then
 				error(`{size[1]}x{size[2]}: 固定札を置けない`)

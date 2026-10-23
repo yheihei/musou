@@ -1,14 +1,21 @@
 --!strict
--- ミニマップの下の、見ている対象の詳細（#119。文は ButaiJotai.shosaiOf・joninShosaiOf）の枠の中の並べ方と、文字の大きさの
--- 選び方。Roblox の API は使わない（MinimapController がこの並べ方で置き、TouchLayout.luau が同じ大きさで置き場所を決める）。
--- 文の幅は呼ぶ側が測る（measure(文, 文字の大きさ, 太さ)。クライアントは TextService で、Lune のテストは BattleStatus.textWidth の
--- 見積もりで測る）。位置と大きさは詳細の枠の左上からのピクセル（タッチの配置で UIScale で縮める前の大きさ）。
+-- ミニマップの下の、見ている対象の詳細（#119。文は ButaiJotai.shosaiOf・joninShosaiOf・kyotenShosaiOf）の1段の枠の中の
+-- 並べ方と、文字の大きさの選び方。Roblox の API は使わない（MinimapController がこの並べ方で置き、TouchLayout.luau が同じ大きさで
+-- 置き場所を決める）。文の幅は呼ぶ側が測る（measure(文, 文字の大きさ, 太さ)。クライアントは TextService で、Lune のテストは
+-- BattleStatus.textWidth の見積もりで測る）。位置と大きさは段の枠の左上からのピクセル（タッチの配置で UIScale で縮める前の大きさ）。
 --
--- - 詳細は3行（#119 の PM判断 2026-10-22 15:54。兵数の内訳・予備兵の数・上忍の体力の行を外した）。1行目は「◆」と名前と札、
---   2行目は状態（行き先・交戦の相手・待つ理由など）、3行目は左に「兵力 N」、右に士気（部隊を失った上忍は「部隊なし」）
--- - 枠の大きさは前の4行（14 ピクセルの字・16 ピクセルの行）の枠と同じ幅 WIDTH・高さ HEIGHT（200×76）にして、TouchLayout の
---   置き場所（PC の窓とタッチの配置の詳細と、それを避ける固定札・撃破の飾り）を動かさない。外した1行の分を、残る字と行の
---   高さに回す。2行目を出さない間（拠点の守備の部隊が担当の拠点を守っているだけ）は HEIGHT_NO_JOTAI に縮め、上端は変えない
+-- - 詳細は上段（味方軍）と下段（敵軍）の2段（#119 の PM判断 2026-10-23 20:01）。両段は同じ形と文字の階層で、間を DAN_KAN
+--   （ミニマップと詳細の間と同じ HudKankaku.TonariShosai）あけて縦に積む（nidanHeightOf）。段の位置は軍で決め、上段が空でも
+--   下段を繰り上げない
+-- - 1段は3行（#119 の PM判断 2026-10-22 15:54。兵数の内訳・予備兵の数・上忍の体力の行を外した）。1行目は「◆」と名前と札、
+--   2行目は状態（行き先・交戦の相手・待つ理由など）、3行目は左に「兵力 N」、右に士気（部隊を失った上忍は「部隊なし」。
+--   拠点は左に「耐久 N/M」、右に所属の軍の名前）
+-- - 段の枠の大きさは前の4行（14 ピクセルの字・16 ピクセルの行）の枠と同じ幅 WIDTH・高さ HEIGHT（200×76）にし、外した1行の分を
+--   残る字と行の高さに回す。2行目を出さない段（拠点の守備の部隊が担当の拠点を守っているだけ・拠点）も同じ高さのまま、2行を
+--   枠の上下の真ん中に寄せる（2段の間と下段の位置を、上段の行の数で動かさない）
+-- - 通常の2段を縦に置けない画面（タッチの配置の多くのスマホと、PC の低い窓。どちらの形にするかは TouchLayout が決める）では、
+--   どちらの段も2行目を出さない省スペースの形（compact。高さ HEIGHT_COMPACT）にする。字の大きさと名前・札・兵力・士気の行は
+--   同じで、状態の行だけを出さない（2段の並びで交戦の相手が分かり、軍団の状態は札で残る）
 -- - 字の大きさは行ごとに大きい順の段階を持ち、測った幅に余裕（FIT_RATE 倍と FIT_PAD）を足して欄に入る一番大きい段階にする。
 --   名前・状態・士気は 18、兵力は 20、札は 16 から（PM判断の目安。名前・士気は 18 前後、兵力は 20 前後）。どの行も一番小さい
 --   段階は TEXT_MIN（14。前の詳細の字と同じ）で、それでも入らなければ TEXT_MIN のまま末尾を省く（fits が false）。
@@ -93,12 +100,14 @@ ShosaiWaku.FUDA = {
 ShosaiWaku.FIT_RATE = 1.05
 ShosaiWaku.FIT_PAD = 2
 
--- 枠の高さ。2行目を出すときと出さないとき
+-- 段の枠の高さ。通常の形（2行目を出さない段も同じ高さ）と、2行目を出さない省スペースの形
 ShosaiWaku.HEIGHT = ShosaiWaku.TATE * 2
 	+ ShosaiWaku.GYO.Butai.height
 	+ ShosaiWaku.GYO.Jotai.height
 	+ ShosaiWaku.GYO.Heiryoku.height
-ShosaiWaku.HEIGHT_NO_JOTAI = ShosaiWaku.HEIGHT - ShosaiWaku.GYO.Jotai.height
+ShosaiWaku.HEIGHT_COMPACT = ShosaiWaku.HEIGHT - ShosaiWaku.GYO.Jotai.height
+-- 上段と下段の間（ミニマップと詳細の間と同じ。TouchLayout の SHOSAI_DAN_KAN）
+ShosaiWaku.DAN_KAN = HudKankaku.TonariShosai
 
 -- 内側の幅（左右の余白を除く）
 ShosaiWaku.INNER = ShosaiWaku.WIDTH - ShosaiWaku.YOKO * 2
@@ -153,10 +162,30 @@ local function sanGyoOf(heisu: string, shiki: string, measure: Measure): (number
 	return heiryokuSize, heiryokuFits, shikiSize, shikiFits, shikiBox
 end
 
--- 詳細の文 bun の並べ方
-function ShosaiWaku.kumiOf(bun: Bun, measure: Measure): Kumi
+-- 1段の枠の高さ。compact なら省スペースの形
+function ShosaiWaku.danHeightOf(compact: boolean?): number
+	return if compact then ShosaiWaku.HEIGHT_COMPACT else ShosaiWaku.HEIGHT
+end
+
+-- 2段（上段と下段と間）の高さ。compact なら省スペースの形
+function ShosaiWaku.nidanHeightOf(compact: boolean?): number
+	return ShosaiWaku.danHeightOf(compact) * 2 + ShosaiWaku.DAN_KAN
+end
+
+-- 下段の枠の上端（2段の枠の上端から）。上段を出さないときも同じ
+function ShosaiWaku.gedanTopOf(compact: boolean?): number
+	return ShosaiWaku.danHeightOf(compact) + ShosaiWaku.DAN_KAN
+end
+
+-- 詳細の1段の文 bun の並べ方。compact なら省スペースの形（2行目を出さない）。通常の形で2行目が無ければ、
+-- 2行を枠の上下の真ん中に寄せる
+function ShosaiWaku.kumiOf(bun: Bun, measure: Measure, compact: boolean?): Kumi
 	local yoko, inner = ShosaiWaku.YOKO, ShosaiWaku.INNER
+	local jotaiText = if compact then nil else bun.jotai
 	local y = ShosaiWaku.TATE
+	if not compact and not jotaiText then
+		y += ShosaiWaku.GYO.Jotai.height / 2
+	end
 
 	-- 1行目。札を出す間は、名前の欄を札の左までにする
 	local butaiGyo = ShosaiWaku.GYO.Butai
@@ -189,7 +218,6 @@ function ShosaiWaku.kumiOf(bun: Bun, measure: Measure): Kumi
 
 	-- 2行目
 	local jotai: Ran? = nil
-	local jotaiText = bun.jotai
 	if jotaiText then
 		local gyo = ShosaiWaku.GYO.Jotai
 		local size, fits = ShosaiWaku.fitSize(jotaiText, inner, gyo.sizes, "Body", measure)
@@ -216,10 +244,8 @@ function ShosaiWaku.kumiOf(bun: Bun, measure: Measure): Kumi
 		textSize = shikiSize,
 		fits = shikiFits,
 	}
-	y += heiryokuGyo.height
-
 	return {
-		height = y + ShosaiWaku.TATE,
+		height = ShosaiWaku.danHeightOf(compact),
 		butai = butai,
 		fuda = fuda,
 		jotai = jotai,

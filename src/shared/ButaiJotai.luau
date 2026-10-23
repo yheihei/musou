@@ -15,7 +15,7 @@
 --   将のもとへ走る増援の部隊は「{上忍の名前}の増援」（zoenNameOf。#181 の PM判断 2026-10-23 00:38）、どれでもなければ部隊 ID。部隊を足したときに決め、率いる上忍が倒れても変えない。上忍の名前は、上忍のデータと同じ
 --   軍と役目の表記つきの戦場の名前（Characters.senjoNameOf。「敵将1の部隊」「味方将3の部隊」。#119 の PM判断 10/21 19:42）で、
 --   交戦の相手と迎え撃つ相手の名前（2行目）もこの表示名で書く
--- - 詳細は見ている対象1つの2〜3行（並べ方と字の大きさは ShosaiWaku.luau）。1行目は見ている対象の印「◆」（ミニマップの輪の上と
+-- - 詳細の1段は見ている対象1つの2〜3行（並べ方と字の大きさは ShosaiWaku.luau）。1行目は見ている対象の印「◆」（ミニマップの輪の上と
 --   ワールドの対象の上と同じ印。CHUMOKU_MARK）と部隊名と札、2行目は状態（進軍は行き先、迎え撃ちは相手、交戦は相手、待機は理由）、
 --   3行目は「兵力 N」と士気。「注目中」の見出しと所在の行は出さない（#119・#182 の PM判断 10/21 06:57。見ている対象は印と輪で示し、
 --   対象の名前は1度だけ書く）。2行目が名前と同じことしか言わないとき（拠点の守備の部隊が担当の拠点を守っているだけ）は、
@@ -59,10 +59,19 @@
 --   軍団の状態から決まる部隊の理由（Saihen・SaihenChudan）も、上忍が率いる部隊で、照らした軍団が同じ状態のときだけ使う。
 --   再編を終えた後・上忍の撃破の後・帳簿の無い戦いで、古い理由や古い再編先から「再編中」「再編 → …」と書かない。
 --   差し替えを外して次の判断を待つ部隊（Erabinaoshi）は「選び直し中」（動いていれば今の進軍のまま）
--- - Attribute から詳細の様子を読むのも、ここで行う（shosaiInputOf・joninShosaiInputOf・gundanInputOf。MinimapController と
---   検査が同じ読み方をする）
+-- - 詳細は上段に味方軍、下段に敵軍の2段（#119 の PM判断 2026-10-23 20:01。対象の選び方は ChumokuNidan.luau）で、敵軍の部隊と
+--   部隊を失った上忍も同じ書き方（名前・必要な実際の状態・軍団の残兵力の数1つ・士気）にする。予備兵の内訳・部隊の兵数・
+--   上忍の体力は敵軍にも出さない
+-- - 拠点の詳細（kyotenShosaiOf）は、部隊と同じ外形に、印と拠点の名前と状態の札（孤立・兵糧庫。中にいる拠点の固定札と同じ
+--   KoteiFuda.jotaiOf）・耐久の数（「耐久 80/100」。名札と同じ LabelSentaku.kyotenDetailParts）・所属の軍の名前（「敵軍」）の
+--   2行で書く。拠点の耐久を兵力の行の言葉で書かない（兵力の数と取り違えさせない）
+-- - Attribute から詳細の様子を読むのも、ここで行う（shosaiInputOf・joninShosaiInputOf・kyotenShosaiInputOf・gundanInputOf。
+--   MinimapController と検査が同じ読み方をする）
 
 local Config = require("./Config")
+local Gun = require("./Gun")
+local KoteiFuda = require("./KoteiFuda")
+local LabelSentaku = require("./LabelSentaku")
 
 export type Params = Config.MinimapSection
 
@@ -123,8 +132,8 @@ export type GundanInput = {
 	butai: string?,
 }
 
--- 名前の行の札の種類。苦戦・交戦終了・軍団の状態
-export type FudaKind = "Kusen" | "Owari" | "Gundan"
+-- 名前の行の札の種類。苦戦・交戦終了・軍団の状態と、拠点の状態（孤立・兵糧庫）
+export type FudaKind = "Kusen" | "Owari" | "Gundan" | "Koritsu" | "Hyoroko"
 
 -- 部隊を失って生き残った味方の上忍の詳細に出す様子（#119・#102）
 export type JoninShosaiInput = {
@@ -141,6 +150,20 @@ export type JoninShosaiInput = {
 	health: number,
 	-- 上忍の軍団の様子（帳簿が有効な戦闘だけ）。無ければ nil
 	gundan: GundanInput?,
+}
+
+-- 拠点の詳細に出す様子（#119 の PM判断 2026-10-23 20:01）
+export type KyotenShosaiInput = {
+	id: string,
+	-- 拠点の名前（拠点の Attribute の DisplayName）。無ければ拠点 ID
+	name: string?,
+	gun: Gun.Gun,
+	-- 今の耐久（端数を含む）と、今の所属の耐久の上限
+	taikyu: number,
+	maxTaikyu: number,
+	koritsu: boolean,
+	-- 兵糧庫（兵站線が切れても孤立しない拠点。Attribute の NeverIsolated）か
+	hyoroko: boolean,
 }
 
 -- 詳細の行（並べ方は ShosaiWaku.kumiOf）
@@ -653,6 +676,29 @@ function ButaiJotai.joninShosaiOf(input: JoninShosaiInput): Shosai
 	}
 end
 
+-- 拠点の詳細の2行（2行目の状態は出さない）。1行目は印と拠点の名前と状態の札（孤立か兵糧庫）、3行目の左は耐久の数
+-- （「耐久 80/100」。端数は切り上げる）、右は所属の軍の名前（「敵軍」。段の位置と左端の帯の色だけに頼らずに軍を書く）
+function ButaiJotai.kyotenShosaiOf(input: KyotenShosaiInput): Shosai
+	local parts = LabelSentaku.kyotenDetailParts({
+		id = input.id,
+		name = input.name,
+		gun = input.gun,
+		taikyu = input.taikyu,
+		maxTaikyu = input.maxTaikyu,
+		koritsu = input.koritsu,
+	})
+	local jotai = KoteiFuda.jotaiOf(parts, input.hyoroko)[1]
+	local name = input.name
+	return {
+		name = nameRow(if name and name ~= "" then name else input.id),
+		fuda = if jotai then jotai.moji else nil,
+		fudaKind = if jotai then jotai.kind else nil,
+		jotai = nil,
+		heisu = `{parts.taikyuMidashi} {parts.taikyu}/{parts.maxTaikyu}`,
+		shiki = parts.gun,
+	}
+end
+
 -- Attribute の値を名前で引く関数（MinimapController は Configuration の GetAttribute、検査は表から引く）
 export type Attributes = (name: string) -> any
 
@@ -717,6 +763,26 @@ function ButaiJotai.shosaiInputOf(
 		riyu = stringOf(attributes, "Riyu"),
 		mokuhyo = stringOf(attributes, "Mokuhyo"),
 		gundan = ButaiJotai.gundanInputOf(attributes),
+	}
+end
+
+-- 拠点 id の Attribute（KyotenService が複製する Gun・Taikyu・MaxTaikyu・DisplayName・Koritsu・NeverIsolated）から、拠点の詳細に
+-- 出す様子を読む。軍か耐久が無ければ nil
+function ButaiJotai.kyotenShosaiInputOf(id: string, attributes: Attributes): KyotenShosaiInput?
+	local gun = attributes("Gun")
+	local taikyu = numberOf(attributes, "Taikyu")
+	local maxTaikyu = numberOf(attributes, "MaxTaikyu")
+	if not Gun.isGun(gun) or taikyu == nil or maxTaikyu == nil then
+		return nil
+	end
+	return {
+		id = id,
+		name = stringOf(attributes, "DisplayName"),
+		gun = gun :: Gun.Gun,
+		taikyu = taikyu,
+		maxTaikyu = maxTaikyu,
+		koritsu = attributes("Koritsu") == true,
+		hyoroko = attributes("NeverIsolated") == true,
 	}
 end
 

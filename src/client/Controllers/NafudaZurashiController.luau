@@ -7,8 +7,9 @@
 -- - 変えるのは、名札の中の名前の TextLabel の位置と文字の透明度だけ（このクライアントの中だけで、サーバーへは複製しない）。
 --   名札の BillboardGui の位置、軍の色の体力バー、個体、AI や物理の位置は変えない。名前の複製や説明の札は出さず、
 --   文字の大きさも変えない
--- - 見ている対象（ミニマップの詳細の対象。MinimapController.chumokuOf）の部隊を率いる上忍か、部隊を失った上忍の名前を
---   一番先に残し、次に自分のキャラクターから近い名前、自分の名札を最後にする
+-- - 見ている対象（ミニマップの詳細の上段と下段に出している味方軍と敵軍の対象。MinimapController.chumokuListOf。#119 の PM判断
+--   2026-10-23 20:01）の部隊を率いる上忍か、部隊を失った上忍の名前を一番先に残し（両段の上忍どうしは近い順）、次に自分の
+--   キャラクターから近い名前、自分の名札を最後にする。拠点の段は名札の上忍を持たない
 -- - 毎フレーム（カメラを動かした後）決め直すが、前のフレームの段を先に試すので、重なった名前の上下は入れ替わらない。
 --   重なりが解けたら元の位置へ戻し、抑えた文字も戻す
 -- - 名札が画面の外・カメラの後ろ・名札を見せる距離（MaxDistance）の外にあるときと、戦闘の画面の外（BattleStatus.isVisible）
@@ -71,20 +72,19 @@ local function isVisible(): boolean
 	)
 end
 
--- 見ている対象の上忍のキャラクター ID。見ている部隊を率いる上忍か、見ている部隊を失った上忍。無ければ nil
-local function chumokuJonin(): string?
-	local chumoku = MinimapController.chumokuOf()
-	if not chumoku then
-		return nil
-	end
-	local jonin = Minimap.joninOfChumoku(chumoku)
-	if jonin then
-		return jonin
-	end
+-- 見ている対象の上忍のキャラクター ID の集まり。詳細の両段に出している部隊を率いる上忍か、部隊を失った上忍（拠点の段は除く）
+local function chumokuJonin(): { [string]: boolean }
+	local set: { [string]: boolean } = {}
 	local folder = ReplicatedStorage:FindFirstChild(BUTAI_FOLDER)
-	local butai = folder and folder:FindFirstChild(chumoku)
-	local id = butai and butai:GetAttribute("Jonin")
-	return if type(id) == "string" then id else nil
+	for _, chumoku in MinimapController.chumokuListOf() do
+		local jonin = Minimap.joninOfChumoku(chumoku)
+		local butai = if jonin == nil and folder then folder:FindFirstChild(chumoku) else nil
+		local id = if jonin then jonin elseif butai then butai:GetAttribute("Jonin") else nil
+		if type(id) == "string" then
+			set[id] = true
+		end
+	end
+	return set
 end
 
 -- モデルの名札を、今のフレームの名札にする。名札が見えていなければ nil
@@ -151,7 +151,7 @@ local function collect(camera: Camera): { Kouho }
 		for _, model in folder:GetChildren() do
 			local kouho = kouhoOf(model, `Jonin/{model.Name}`, camera, origin)
 			if kouho then
-				kouho.fuda.chumoku = model.Name == chumoku
+				kouho.fuda.chumoku = chumoku[model.Name] == true
 				table.insert(list, kouho)
 			end
 		end

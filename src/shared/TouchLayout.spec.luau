@@ -398,6 +398,12 @@ test(
 			local screens = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale)
 			expect(shosai.x + shosai.width + p.Gap).toBeNear(screens.Minimap.x)
 			expect(shosai.y).toBeNear(layout.hikeiNotice.y + layout.hikeiNotice.height + p.Gap)
+			-- 詳細は2段（#119 の PM判断 2026-10-23 20:01）。iPhone 15 Pro Max だけは3行の段の2段が入り、ほかのスマホは
+			-- 2行目を出さない省スペースの2段（段 56 と間 6）にする
+			local compact = not string.find(phone.name, "15 Pro Max", 1, true)
+			expect(layout.butaiShosaiCompact).toBe(compact)
+			local danHeight = if compact then 56 else 76
+			expect(shosai.height).toBeNear((danHeight * 2 + 6) * layout.butaiShosaiScale / layout.scale)
 			-- 詳細の字の大きさの下限は 14（ShosaiWaku.TEXT_MIN）
 			local text = 14 * layout.butaiShosaiScale
 			if text < minText - 1e-9 then
@@ -426,6 +432,28 @@ test(
 	end
 )
 
+test(
+	"タッチの配置では、通常の2段の詳細で中にいる拠点の固定札が省スペース版に落ちる画面なら、省スペースの2段にして固定札を通常の形で置く",
+	function()
+		-- 667x375 は通常の2段も置けるが、そうすると固定札の通常の形の空きが無くなり、省スペース版を戦況の右に置くことになる。
+		-- 省スペースの2段にすれば、その下に通常の固定札を置ける
+		local layout = TouchLayout.compute(667, 375)
+		expect(layout.butaiShosai ~= nil).toBe(true)
+		expect(layout.butaiShosaiCompact).toBe(true)
+		expect(layout.koteiFuda ~= nil).toBe(true)
+		expect(layout.koteiFudaCompact).toBe(false)
+		local shosai = layout.butaiShosai :: TouchLayout.Rect
+		local kotei = layout.koteiFuda :: TouchLayout.Rect
+		expect(TouchLayout.overlaps(shosai, kotei, Config.TouchControls.Gap - 1e-6)).toBe(false)
+		-- 固定札の形が変わらない画面（大きい画面と、どちらの2段でも固定札が通常の形の iPhone 15 Pro Max）は、通常の2段のまま
+		for _, size in { { 1179, 761 }, { 814, 351 }, { 1024, 710 } } do
+			local big = TouchLayout.compute(size[1], size[2])
+			expect(big.butaiShosaiCompact).toBe(false)
+			expect(big.koteiFudaCompact).toBe(false)
+		end
+	end
+)
+
 test("大きい画面では、見ている味方部隊の詳細もほかの部品と同じ倍率", function()
 	for _, size in { { 1366, 966 }, { 1920, 1022 }, { 1280, 742 }, { 1024, 710 } } do
 		local layout = TouchLayout.compute(size[1], size[2])
@@ -434,34 +462,58 @@ test("大きい画面では、見ている味方部隊の詳細もほかの部�
 	end
 end)
 
--- PC の窓の詳細の位置（ミニマップの一辺 200・上の余白 84・右の余白 24、ミニマップとの間 6、詳細の 200x76。
+-- PC の窓の詳細の位置（ミニマップの一辺 200・上の余白 84・右の余白 24、ミニマップとの間 6）。詳細は上段と下段の2段
+-- （#119 の PM判断 2026-10-23 20:01）で、段は 200x76（省スペースの形は 200x56）、段の間は 6（ShosaiWaku.nidanHeightOf）。
 -- PC の詳細もタッチの配置と同じ枠。#119・#182 の PM判断 10/21 06:57 で見出しの行を、#119 の PM判断 10/22 15:54 で上忍の体力の
--- 行を外し、同じ枠に3行を大きい字で並べる。ShosaiWaku.HEIGHT）
+-- 行を外し、同じ枠に3行を大きい字で並べる
 local PC_SHOSAI_TOP = 84 + 200 + 6
-local PC_SHOSAI_BOTTOM = PC_SHOSAI_TOP + 76
+local PC_SHOSAI_BOTTOM = PC_SHOSAI_TOP + 76 * 2 + 6
+local PC_SHOSAI_COMPACT_BOTTOM = PC_SHOSAI_TOP + 56 * 2 + 6
 
 test(
-	"PC の窓では、見ている味方部隊の詳細をミニマップの下に縮めずに置き、秘計の枚を出していれば高さ 562 ピクセルより低い窓では出さない",
+	"PC の窓では、詳細の2段をミニマップの下に縮めずに置き、大見出しの定位置を空けられない窓では省スペースの2段、秘計の枚を出していれば高さ 604 ピクセルより低い窓では出さない",
 	function()
-		local shosai = TouchLayout.pcButaiShosaiOf(1280, 720, 3)
+		local shosai, compact = TouchLayout.pcButaiShosaiOf(1280, 768, 3)
 		if not shosai then
-			error("1280x720 の窓に部隊の詳細を置けない")
+			error("1280x768 の窓に詳細を置けない")
 		end
 		expect(shosai.x).toBe(1280 - 24 - 200)
 		expect(shosai.y).toBe(PC_SHOSAI_TOP)
 		expect(shosai.width).toBe(200)
-		expect(shosai.height).toBe(76)
+		expect(shosai.height).toBe(76 * 2 + 6)
+		expect(compact).toBe(false)
 		-- 右下の秘計の枚の上端は、窓の下から 24（余白）+ 72（撃破数）+ 4 + 28（連続撃破の帯）+ 4 + 58（枚）= 190。
-		-- 詳細の下端から 6 あけられれば置く
+		-- 節目の大見出し（320x80）の定位置はその上 8。通常の2段は、下端から 8 あけて大見出しの定位置を空けられる窓だけ
 		for count = 1, 3 do
-			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 190, count) ~= nil).toBe(true)
-			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 190 - 1, count)).toBe(nil)
+			local _, full = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 8 + 80 + 8 + 190, count)
+			expect(full).toBe(false)
+			local low, lowCompact = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 8 + 80 + 8 + 190 - 1, count)
+			expect(low and low.height).toBe(56 * 2 + 6)
+			expect(lowCompact).toBe(true)
+			-- 省スペースの2段は、下端から 6 あけられれば置く（大見出しの定位置は見ない。大見出しが避ける）
+			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 6 + 190, count) ~= nil).toBe(true)
+			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 6 + 190 - 1, count)).toBe(nil)
 		end
-		expect(PC_SHOSAI_BOTTOM + 6 + 190).toBe(562)
-		-- 秘計を持ち込んでいなければ枚を出さないので、連続撃破の帯（上端は窓の下から 128）と 6 あけられる高さまで置ける
-		expect(TouchLayout.pcButaiShosaiOf(1280, 561, 0) ~= nil).toBe(true)
-		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 128, 0) ~= nil).toBe(true)
-		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 128 - 1, 0)).toBe(nil)
+		expect(PC_SHOSAI_BOTTOM + 8 + 80 + 8 + 190).toBe(734)
+		expect(PC_SHOSAI_COMPACT_BOTTOM + 6 + 190).toBe(604)
+		-- 1280x720 は省スペースの2段（大見出しを定位置から押しのけない）
+		local _, at720 = TouchLayout.pcButaiShosaiOf(1280, 720, 3)
+		expect(at720).toBe(true)
+		-- 秘計を持ち込んでいなければ枚を出さないので、連続撃破の帯（上端は窓の下から 128）を基準にする
+		local _, noHikei = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 8 + 80 + 8 + 128, 0)
+		expect(noHikei).toBe(false)
+		local _, noHikeiLow = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 8 + 80 + 8 + 128 - 1, 0)
+		expect(noHikeiLow).toBe(true)
+		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 6 + 128, 0) ~= nil).toBe(true)
+		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 6 + 128 - 1, 0)).toBe(nil)
+		-- 大見出しの定位置は GekihaEnshutsu が縮めずに置く一番目の位置
+		local fushime = TouchLayout.pcFushimeTeiichiOf(1280, 720, 3)
+		expect({ fushime.x, fushime.y, fushime.width, fushime.height }).toEqual({
+			1280 - 24 - 320,
+			720 - 190 - 8 - 80,
+			320,
+			80,
+		})
 	end
 )
 
@@ -470,10 +522,11 @@ test("PC の狭い窓では、左下の台詞の枠と重なるなら詳細を�
 	-- 枠の上 12 まで下げた）。低い窓で、詳細の左端（窓の幅 - 224）が台詞の右端から 6 あけられなければ重なる
 	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224 - 1, 560, 0)).toBe(nil)
 	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224, 560, 0) ~= nil).toBe(true)
-	-- 台詞の上端と詳細の下端（290 + 76）が 6 あく高さからは、台詞の枠は詳細より下にあるので重ならない
-	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224 - 1, 366 + 6 + 204, 0) ~= nil).toBe(true)
-	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224 - 1, 366 + 6 + 204 - 1, 0)).toBe(nil)
-	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224 - 1, 720, 0) ~= nil).toBe(true)
+	-- 台詞の上端と省スペースの2段の下端（290 + 118）が 6 あく高さからは、台詞の枠は詳細より下にあるので重ならない
+	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224 - 1, 408 + 6 + 204, 0) ~= nil).toBe(true)
+	expect(TouchLayout.pcButaiShosaiOf(464 + 6 + 224 - 1, 408 + 6 + 204 - 1, 0)).toBe(nil)
+	local _, compact = TouchLayout.pcButaiShosaiOf(464 + 6 + 224 - 1, 720, 0)
+	expect(compact).toBe(false)
 end)
 
 test(
@@ -523,6 +576,8 @@ test(
 
 -- 中にいる拠点の固定札の大きさ（PC では縮めない）と、PC での間
 local KOTEI_WIDTH, KOTEI_HEIGHT = 200, 50
+-- 省スペース版の固定札の大きさ（縮める前。LabelSentakuController の KOTEI_COMPACT_WIDTH・KOTEI_COMPACT_HEIGHT）
+local KOTEI_COMPACT_WIDTH, KOTEI_COMPACT_HEIGHT = 132, 38
 local PC_KOTEI_GAP = Config.LabelSentaku.KoteiGap
 -- 再出撃の保護の間に、左下の HUD の上の台詞を上へ寄せる高さ（HUDController の保護の表示の高さ 46 と間 6）
 local HUD_LIFT = 46 + 6
@@ -725,12 +780,14 @@ test(
 		local gap = Config.TouchControls.Gap - 1e-6
 		local minText = Config.SmallScreen.MinTextSize
 		-- 置き場所・省スペース版か・左上の位置（実際の画面のピクセル）。下の段の真ん中（BottomCenter）の通常の固定札は、
-		-- どのスマホでもサムスティックの範囲に重なるので使わない
+		-- どのスマホでもサムスティックの範囲に重なるので使わない。秘計の知らせの下の空きは詳細の2段（#119 の PM判断
+		-- 2026-10-23 20:01）が使うので、iPhone SE では通常の固定札の空き領域が無く、省スペース版を下の段の真ん中に置く。
+		-- iPhone 14・15 Pro Max は、前（詳細が1段の 10/20）より下の空き領域に通常の固定札を置く
 		local expected = {
-			["iPhone SE"] = { "FreeSpace", false, 350.1, 171.8 },
+			["iPhone SE"] = { "BottomCenter", true, 276.9, 272.5 },
 			["小さい Android"] = { "BottomCenter", true, 263.4, 258.1 },
-			["iPhone 14（ノッチとホームバーを除く）"] = { "FreeSpace", false, 349.8, 170.8 },
-			["iPhone 15 Pro Max（ノッチとホームバーを除く）"] = { "FreeSpace", false, 352.1, 177.5 },
+			["iPhone 14（ノッチとホームバーを除く）"] = { "FreeSpace", false, 305.8, 244.9 },
+			["iPhone 15 Pro Max（ノッチとホームバーを除く）"] = { "FreeSpace", false, 352.1, 247.8 },
 			["横長の Android"] = { "FreeSpace", false, 226.5, 41.5 },
 			["iPhone SE（第1世代）"] = { "FreeSpace", true, 232.1, 206.3 },
 		}
@@ -766,7 +823,7 @@ test(
 )
 
 test(
-	"667x317 では、下の段の真ん中の通常の固定札がサムスティックの範囲に重なるので、範囲の外の空き領域に通常の固定札を置く",
+	"667x317 では、下の段の真ん中の通常の固定札がサムスティックの範囲に重なり、範囲の外の空き領域は詳細の2段が使うので、省スペース版を置く",
 	function()
 		local layout = TouchLayout.compute(667, 317)
 		local s = layout.scale
@@ -794,14 +851,17 @@ test(
 		expect(bottomCenter.x * s).toBeNear(247.8, 0.05)
 		expect((thumbstick.x + thumbstick.width) * s).toBeNear(266.8, 0.05)
 		expect(TouchLayout.overlaps(bottomCenter, thumbstick)).toBe(true)
-		-- 置くのは範囲の外。大きさは通常の固定札のまま
+		-- 前（詳細が1段の 10/20）は範囲の外の空き領域に通常の固定札を置いた。詳細の2段（#119 の PM判断 2026-10-23 20:01。
+		-- 省スペースの2段）がその空きを使うので、通常の固定札は置けず、省スペース版を下の段の真ん中の範囲の外に置く
 		local rect = layout.koteiFuda
 		if not rect then
 			error("固定札を置けない")
 		end
-		expect(layout.koteiFudaBasho).toBe("FreeSpace")
-		expect(layout.koteiFudaCompact).toBe(false)
-		expect(rect.width * s).toBeNear(KOTEI_WIDTH * layout.koteiFudaScale)
+		expect(layout.butaiShosai ~= nil).toBe(true)
+		expect(layout.butaiShosaiCompact).toBe(true)
+		expect(layout.koteiFudaBasho).toBe("BottomCenter")
+		expect(layout.koteiFudaCompact).toBe(true)
+		expect(rect.width * s).toBeNear(KOTEI_COMPACT_WIDTH * layout.koteiFudaScale)
 		expect(TouchLayout.overlaps(rect, thumbstick, Config.TouchControls.Gap - 1e-6)).toBe(false)
 	end
 )
@@ -810,8 +870,9 @@ test(
 	"サムスティックの範囲と離れていた固定札の置き場所は変えない（667x375・560x240・567x261・タブレット）",
 	function()
 		-- 画面の大きさ、置き場所、省スペース版か、左上の位置（実際の画面のピクセル）。#180 の 10/19・10/20 朝の値
+		-- （667x375 は、詳細の2段（#119 の PM判断 2026-10-23 20:01）の下に通常の固定札を置くので、前の 181.6 より下）
 		local cases = {
-			{ 667, 375, "FreeSpace", false, 353.4, 181.6 },
+			{ 667, 375, "FreeSpace", false, 353.4, 217.6 },
 			{ 560, 240, "FreeSpace", true, 228.5, 193.3 },
 			{ 567, 261, "FreeSpace", true, 231.7, 205.5 },
 			{ 1179, 761, "TopRight", false, 955, 8 },
@@ -829,9 +890,6 @@ test(
 		end
 	end
 )
-
--- 省スペース版の固定札の大きさ（縮める前。LabelSentakuController の KOTEI_COMPACT_WIDTH・KOTEI_COMPACT_HEIGHT）
-local KOTEI_COMPACT_WIDTH, KOTEI_COMPACT_HEIGHT = 132, 38
 
 test(
 	"通常の固定札を置けない一番低いスマホの横画面では、省スペース版を下の段の真ん中の空きに、読める大きさで置く",
