@@ -73,7 +73,9 @@
 --   出す数と出し入れの決まりは変えない
 -- - 出す位置がその部隊の軍を止める秘計の落石の岩の並びの中なら、部隊の位置の側の岩の外へ寄せてから、区画・地面・視界を確かめる
 --   （RakusekiService.sotoOf。#99。地面の高さの計算は岩を数えないので、そのままだと柱の中に出て地面の下へ落ちる。部隊の側へ
---   寄せて、岩の向こうに出して部隊から切り離さない）。増援の部隊の個体も同じ。岩に止められない軍（落石を使った軍）は変えない
+--   寄せて、岩の向こうに出して部隊から切り離さない）。増援の部隊の個体も同じ。岩に止められない軍（落石を使った軍）は変えない。
+--   岩の外へ寄せた先がほかの体に重なる位置（EnemyService.kasanaru。寄せた先は並びの縁の外の線に集まる）は選ばず、ほかの候補を
+--   探す（選ばなかった数は窓口の DumpRakuseki の miokuri の Kasanari）
 -- - 体の色は、出撃したステージの軍のクランの色（味方軍はストーリーのクラン、敵軍は敵軍のクラン。Stages.clanOf）
 -- - 味方軍の個体はプレイヤーを狙わず、いつも部隊の位置の周りの自分の位置へ戻る（部隊について歩く。EnemyService）
 -- - 増援の部隊（ButaiService.zoenOf。#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）の個体は、部隊の周りと
@@ -574,7 +576,8 @@ end
 
 -- 軍 gun の部隊の位置 center から距離 inner〜outer の輪の中（inner が 0 なら円の中）から、個体を出す位置を1か所選ぶ。
 -- 道の障壁を置いている間は、通れる範囲の中へ寄せる。その軍を止める落石の岩の並びの中なら、部隊の位置の側の岩の外へ寄せる。
--- 区画の外か、地面が無ければ nil。返す位置の高さは、視界にかかるかを確かめる高さ（地面から体の中ほど）
+-- 岩の外へ寄せた先がほかの体に重なるか、区画の外か、地面が無ければ nil。
+-- 返す位置の高さは、視界にかかるかを確かめる高さ（地面から体の中ほど）
 local function pickSpot(
 	center: { x: number, z: number },
 	gun: Gun.Gun,
@@ -588,7 +591,15 @@ local function pickSpot(
 	if MichiShohekiService.isActive() then
 		x, z = MichiShohekiService.clamp(x, z)
 	end
-	x, z = RakusekiService.sotoOf(gun, x, z, center.x, center.z, "Genin")
+	local yx, yz = RakusekiService.sotoOf(gun, x, z, center.x, center.z, "Genin")
+	local yoseta = yx ~= x or yz ~= z
+	x, z = yx, yz
+	-- 岩の外へ寄せた先がほかの体に重なるなら選ばない（寄せた先は並びの縁の外の線に集まるので、そこに体を重ねない。
+	-- 重なった体の上から地面の高さを探すと、光線が体を外し直す上限を越えて地面が見つからないことがある）
+	if yoseta and EnemyService.kasanaru(x, z) then
+		RakusekiService.noteMiokuri("Kasanari", gun, center.x, center.z, x, z)
+		return nil
+	end
 	local groundY = if insideBounds(bounds, Vector3.new(x, 0, z)) then Ground.heightAt(x, z) else nil
 	return if groundY then Vector3.new(x, groundY + BODY_CENTER_HEIGHT, z) else nil
 end

@@ -22,6 +22,8 @@
 --   外から戻す・窓口で敵を出す）が、その個体の軍を止める岩の並びの中なら、同じ決まり（Rakuseki.sotoOf）で岩の外へ寄せる
 --   （sotoOf。#99。地面の高さの計算は岩を数えないので、そのままだと柱の中に出て地面の下へ落ちる）。EnemyService は、このモジュールが
 --   KyotenService を通して読んでいて、向こうからは読めないので、setIwaSotoProvider で渡す。
+--   下忍と増援の個体を出す位置の候補は、寄せた先がほかの体に重なるなら選ばない（GeninKotaiService。選ばなかった数は
+--   noteMiokuri で窓口に数える）。
 --   プレイヤーはどちらの軍の岩にも止まるので、道の障壁の範囲の外から戻す位置（MichiShohekiService）と窓口の WarpToHikeiChiten で
 --   移す位置（HaichiService）は、すべての岩の並びの外の、戻す・移す前にいた側へ寄せる（sotoOfPlayer。どちらもこのモジュールから
 --   読まれているので、setPlayerSotoProvider で渡す）。出撃・再出撃の位置は変えない（出撃地点と退避地点は落石地点から離れている）。
@@ -74,7 +76,8 @@ local MARU: { Rakuseki.Maru } = {
 local ROCK_COLOR = Color3.fromRGB(112, 104, 94)
 -- 窓口の DumpRakuseki に残す記録の数の上限（古いものから捨てる）
 local KIROKU_MAX = 40
--- 窓口の DumpRakuseki に残す、出す・置き直す位置を岩の外へ寄せた記録の数の上限（古いものから捨てる）
+-- 窓口の DumpRakuseki に残す、出す・置き直す位置を岩の外へ寄せた記録と、出す位置の候補を選ばなかった記録の数の上限
+-- （古いものから捨てる）
 local YOSE_MAX = 20
 
 -- 岩を落とした落石地点
@@ -107,6 +110,9 @@ local kiroku: { { [string]: any } } = {}
 -- この出撃で、個体を出す・置き直す位置を岩の外へ寄せた数（種類ごと）と、最近の記録
 local yoseKazu: { [Rakuseki.Yose]: number } = {}
 local yoseSaikin: { { [string]: any } } = {}
+-- この出撃で、下忍の個体を出す位置の候補を落石の岩のために選ばなかった数（理由ごと）と、最近の記録
+local miokuriKazu: { [Rakuseki.Miokuri]: number } = {}
+local miokuriSaikin: { { [string]: any } } = {}
 
 -- 残さない理由の文（窓口の返り値）
 local RIYU_TEXT: { [Rakuseki.Riyu]: string } = {
@@ -433,6 +439,23 @@ function RakusekiService.sotoOfPlayer(x: number, z: number, refX: number?, refZ:
 	return yoseru(narabiListOf(nil), nil, x, z, refX, refZ, "Player")
 end
 
+-- 軍 gun の部隊の位置 (ax, az) の周りに下忍の個体を出す位置の候補 (bx, bz) を、落石の岩のために選ばなかったことを、窓口の
+-- DumpRakuseki の miokuri に riyu で数える
+function RakusekiService.noteMiokuri(
+	riyu: Rakuseki.Miokuri,
+	gun: Gun.Gun,
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number
+)
+	miokuriKazu[riyu] = (miokuriKazu[riyu] or 0) + 1
+	addSaikin(
+		miokuriSaikin,
+		{ riyu = riyu, gun = gun, butai = { round(ax), round(az) }, kouho = { round(bx), round(bz) } }
+	)
+end
+
 local function removeRocks(chitenId: string)
 	local folder = HikeiService.folderOf(HIKEI_ID)
 	local model = folder:FindFirstChild(chitenId)
@@ -644,6 +667,7 @@ local function describe(): { [string]: any }
 		chiten = chitenList,
 		iwaKazu = rockCount(),
 		yose = { kazu = yoseKazu, saikin = yoseSaikin },
+		miokuri = { kazu = miokuriKazu, saikin = miokuriSaikin },
 		kai = kai,
 		kiroku = kiroku,
 	}
@@ -685,7 +709,9 @@ local function registerDebugCommands()
 			.. "岩の柱に埋まっている体の名前 umatta））、ワールドの岩の数 iwaKazu、この出撃で個体を出す・置き直す位置を岩の外へ寄せた"
 			.. "記録 yose（種類ごとの数 kazu。下忍と増援の個体の出す位置の候補 Genin・体を出す位置 Karada・上忍と首領の個体を出す位置"
 			.. " Jonin・道の障壁の外から戻す位置 Fukki・プレイヤーを道の障壁の外から戻す位置と WarpToHikeiChiten で移す位置 Player。"
-			.. "新しい 20 件 saikin の寄せる前 mae と後 ato と出撃からの秒 jikoku）、"
+			.. "新しい 20 件 saikin の寄せる前 mae と後 ato と出撃からの秒 jikoku）、この出撃で下忍と増援の個体を出す位置の候補を"
+			.. "落石の岩のために選ばなかった記録 miokuri（理由ごとの数 kazu。岩の外へ寄せた先がほかの体に重なる Kasanari。"
+			.. "新しい 20 件 saikin の部隊の位置 butai と候補 kouho と jikoku）、"
 			.. "出撃の回数 kai、記録 kiroku（落とした Otoshita・決め直した Kimenaoshi・消えた Kieta。消えた理由 reason、落としてから"
 			.. "消えるまでの秒 keika、出撃からの秒 jikoku。出撃をまたいで新しい 40 件を残す）",
 		function()
@@ -705,6 +731,8 @@ function RakusekiService.start()
 		shutsugekiAt = os.clock()
 		yoseKazu = {}
 		yoseSaikin = {}
+		miokuriKazu = {}
+		miokuriSaikin = {}
 	end)
 	registerDebugCommands()
 end

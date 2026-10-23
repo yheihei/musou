@@ -2060,6 +2060,24 @@ function EnemyService.useOf(ref: Instance): number?
 	return if rig and enemies[ref] then rig.uses else nil
 end
 
+-- 下忍の体を (x, z) に出すと、出ている生きている体（両軍の下忍の個体と窓口で出した敵）のどれかに重なるか（体の中心の
+-- 水平の距離が半径の和より近い。Rakuseki.kasanaru）。下忍の個体を出す位置を落石の岩の外へ寄せた先に、体を集めて重ねないのに
+-- 使う（#99。GeninKotaiService）
+function EnemyService.kasanaru(x: number, z: number): boolean
+	local radius = radii.Genin or 0
+	local list: { Rakuseki.Karada } = {}
+	for _, enemy in enemies do
+		if enemy.humanoid.Health > 0 then
+			local p = enemy.root.Position
+			local reach = enemy.radius + radius
+			if math.abs(p.X - x) < reach and math.abs(p.Z - z) < reach then
+				table.insert(list, { x = p.X, z = p.Z, r = enemy.radius })
+			end
+		end
+	end
+	return Rakuseki.kasanaru(list, x, z, radius)
+end
+
 -- 生きている敵の位置。いなければ nil
 function EnemyService.positionOf(model: Model): Vector3?
 	local enemy = enemies[model]

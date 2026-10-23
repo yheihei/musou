@@ -1,5 +1,6 @@
 --!strict
 local Config = require("./Config")
+local GeninKotai = require("./GeninKotai")
 local Haichi = require("./Haichi")
 local Hikei = require("./Hikei")
 local MichiShoheki = require("./MichiShoheki")
@@ -517,5 +518,86 @@ test(
 		-- 例: 道の西の壁の外の、岩の並ぶ線の上 (64, -150) から戻す点は、左の岩の柱の中
 		local x, z = MichiShoheki.clamp(hani, 64, -150, settei.FukkiFuchi)
 		expect(Rakuseki.iwaNiUmaru(narabi, MARU, x, z)).toBe(true)
+	end
+)
+
+test(
+	"体が重なるかは、体の中心の水平の距離と半径の和で決め、縁が触れるだけは重ならない",
+	function()
+		local karada: { Rakuseki.Karada } = { { x = 0, z = 0, r = 2 }, { x = 10, z = 0, r = 1 } }
+		expect(Rakuseki.kasanaru(karada, 3.9, 0, 2)).toBe(true)
+		expect(Rakuseki.kasanaru(karada, 4, 0, 2)).toBe(false)
+		expect(Rakuseki.kasanaru(karada, 0, -4.5, 2)).toBe(false)
+		expect(Rakuseki.kasanaru(karada, 10, 2.5, 2)).toBe(true)
+		expect(Rakuseki.kasanaru({}, 0, 0, 2)).toBe(false)
+	end
+)
+
+test(
+	"部隊の位置が岩の並びの中のとき、寄せた先は並びの縁の外の線に集まって重なるが、寄せた先がほかの体に重なる候補を選ばなければ、寄せた体は重ならずに部隊の側に出る",
+	function()
+		local narabi = testR1()
+		local genin = Config.GeninKotai
+		-- 下忍の体の半径の例
+		local radius = 2
+		-- 10/23 の Studio で窓口で岩の中へ移した Teki2 の (-2886, -31)（R1 の並びの中、真ん中の線から東へ約 4）
+		local bx, bz = pointOf(narabi, 0, 4)
+		-- GeninKotaiService.materialize のように、部隊の周り（Spread の円）の候補から 1 体ずつ出す。check なら、寄せた先が
+		-- それまでに出した体に重なる候補を選ばない。決まった並びの乱数（線形合同法）で候補を作る
+		local function spawn(check: boolean): ({ Rakuseki.Karada }, { boolean }, number)
+			local seed = 12345
+			local function rand(): number
+				seed = (seed * 1103515245 + 12345) % 2147483648
+				return seed / 2147483648
+			end
+			local bodies: { Rakuseki.Karada } = {}
+			local yoseta: { boolean } = {}
+			local kasanatta = 0
+			for _ = 1, 400 do
+				if #bodies >= 24 then
+					break
+				end
+				local angle = rand() * math.pi * 2
+				local reach = GeninKotai.ringReach(rand(), 0, genin.Spread)
+				local x, z, moved = Rakuseki.sotoOf(
+					{ narabi },
+					bx + math.cos(angle) * reach,
+					bz + math.sin(angle) * reach,
+					YOYU,
+					bx,
+					bz
+				)
+				local kasanaru = moved and Rakuseki.kasanaru(bodies, x, z, radius)
+				if kasanaru then
+					kasanatta += 1
+				end
+				if not (check and kasanaru) then
+					table.insert(bodies, { x = x, z = z, r = radius })
+					table.insert(yoseta, moved)
+				end
+			end
+			return bodies, yoseta, kasanatta
+		end
+
+		-- 選ばなければ、寄せた体が前に出した体に重なる
+		local _, _, before = spawn(false)
+		expect(before > 0).toBe(true)
+
+		local bodies, yoseta, _ = spawn(true)
+		local yoseKazu = 0
+		for index, body in bodies do
+			if yoseta[index] then
+				yoseKazu += 1
+				-- 部隊のいる東の側の、並びの外
+				expect(Rakuseki.gawaOf(narabi, body.x, body.z)).toBe(1)
+				expect(Rakuseki.narabiNoNaka(narabi, body.x, body.z, YOYU)).toBe(false)
+				-- 先に出した体のどれにも重ならない
+				for other = 1, index - 1 do
+					local dx, dz = bodies[other].x - body.x, bodies[other].z - body.z
+					expect(math.sqrt(dx * dx + dz * dz) >= radius * 2 - 1e-6).toBe(true)
+				end
+			end
+		end
+		expect(yoseKazu > 1).toBe(true)
 	end
 )

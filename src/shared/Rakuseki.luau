@@ -18,6 +18,7 @@
 --   無ければ今いる側（真ん中の線の上なら区間の向きの側）。岩の柱は地面の下まであり、重なったままだと地面の下へ押し出されるため
 -- - sotoOf は、いくつもの並びのどれの中にも無い位置へ寄せる。側を決める点を渡すと、その点の側へ移す（下忍の個体は部隊の位置の
 --   側に出す。岩の向こうに出して部隊から切り離さない）
+-- - kasanaru は、寄せた先がほかの体に重なるか（並びの縁の外の線に寄せた体が集まって重ならないよう、その候補を選ばない）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -64,6 +65,14 @@ export type Yose = "Genin" | "Karada" | "Jonin" | "Fukki" | "Player"
 -- プレイヤーを戻す・移す位置 (x, z) と、戻す・移す前にいた位置 (refX, refZ) を受け、落石の岩の並びの中なら、前にいた側の
 -- 岩の外へ寄せた位置を返す関数（RakusekiService.sotoOfPlayer を、MichiShohekiService と HaichiService に渡す）
 export type PlayerSoto = (x: number, z: number, refX: number?, refZ: number?) -> (number, number)
+
+-- 下忍の個体（増援の個体を含む）を出す位置の候補を、落石の岩のために選ばなかった理由（窓口の DumpRakuseki の記録の種類。
+-- GeninKotaiService）
+-- - Kasanari 岩の外へ寄せた先が、ほかの体に重なる（kasanaru）
+export type Miokuri = "Kasanari"
+
+-- 寄せた先と重なるかを見るほかの体。体の中心の水平の位置 (x, z) と、体の水平の半径 r
+export type Karada = { x: number, z: number, r: number }
 
 -- 真ん中の線の上とみなす、区間の向きの距離（スタッド）
 local SEN = 0.01
@@ -215,6 +224,19 @@ function Rakuseki.sotoOf(
 		end
 	end
 	return x, z, moved
+end
+
+-- 半径 r の体を (x, z) に置くと、ほかの体の一覧 karada のどれかに重なるか（体の中心の水平の距離が半径の和より近い。
+-- 縁が触れるだけは重ならない）
+function Rakuseki.kasanaru(karada: { Karada }, x: number, z: number, r: number): boolean
+	for _, item in karada do
+		local dx, dz = item.x - x, item.z - z
+		local reach = item.r + r
+		if dx * dx + dz * dz < reach * reach - EPS then
+			return true
+		end
+	end
+	return false
 end
 
 -- 点 (x, z) が、岩の並び narabi の岩（maru の円）のどれかの中か（体の中心が岩の柱に埋まっているか。窓口の確かめ用）
