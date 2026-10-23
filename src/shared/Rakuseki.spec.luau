@@ -788,81 +788,268 @@ local function hoshinShiken(
 	return kyotenList, tsunagariList, michi
 end
 
+-- HoshinService の判断（岩に止められる軍の部隊に岩を落とした区間と並びを渡す）と ButaiService の動き（進む一歩が岩を横切るか
+-- 並びの中へ入るなら止める）をまねて、試験用ステージの R1 の岩のそばの部隊のデータを steps 回（0.5 秒ごと）動かす（#99 の
+-- PM判断 2026-10-23 15:45）。R1 は軍 blockedGun を止める。sokuji は岩を落としたときにすぐ判断し直すか（HoshinService の
+-- rethinkIwa。false は、判断した直後に岩を落とされ、次の判断までは ButaiService が止めるだけ）。mikata に書いた拠点は味方軍の
+-- 拠点にする。0.5 秒ごとの位置と、岩の手前で止めた回数と、判断の一覧を返す
+local function simulateR1(
+	data: Butai.Butai,
+	hoshin: Haichi.Hoshin,
+	tanto: string,
+	blockedGun: "Mikatagun" | "Tekigun",
+	sokuji: boolean,
+	steps: number,
+	mikata: { string }?
+): ({ Hoshin.Point }, number, { Hoshin.Decision })
+	local narabi = testR1()
+	local kyotenList, tsunagariList, michi = hoshinShiken(blockedGun)
+	local byId: { [string]: Hoshin.Kyoten } = {}
+	for _, item in kyotenList do
+		byId[item.id] = item
+	end
+	for _, id in mikata or {} do
+		byId[id].gun = "Mikatagun"
+	end
+	-- 岩に止められない軍の部隊には、岩を渡さず止めもしない（HoshinService・ButaiService と同じ）
+	local tomeru = data.gun == blockedGun
+	local fusagi: { Rakuseki.Fusagi }? = if tomeru
+		then { { chiten = "R1", kyotenA = "Chuo", kyotenB = "Higashi", narabi = narabi } }
+		else nil
+	local speed, dt = Config.Butai.Speed, Config.Butai.MoveInterval
+	local per = math.round(Config.Hoshin.Interval / dt)
+	local function naka(id: string): boolean
+		local item = byId[id]
+		return math.abs(data.position.x - item.x) <= 40 and math.abs(data.position.z - item.z) <= 40
+	end
+	-- ButaiService.moveToKyoten と同じ（道の途中からは、通り過ぎた経由点へ戻らない）
+	local function moveTo(id: string)
+		local center = byId[id]
+		local from = data.kyoten
+		local keiyuten = if from then Butai.keiyutenBetween(michi, from, id) else nil
+		if keiyuten and #keiyuten > 0 and from then
+			local start = byId[from]
+			keiyuten = Butai.keiyutenAhead(
+				{ x = start.x, z = start.z },
+				keiyuten,
+				{ x = center.x, z = center.z },
+				data.position
+			)
+		end
+		Butai.setMokutekichi(data, { x = center.x, z = center.z }, keiyuten or {}, id)
+	end
+	local track: { Hoshin.Point } = {}
+	local decisions: { Hoshin.Decision } = {}
+	local tomari, tomatta = 0, false
+	local function decide()
+		local decision = Hoshin.decide({
+			id = data.id,
+			gun = data.gun,
+			position = { x = data.position.x, z = data.position.z },
+			hoshin = hoshin,
+			tanto = tanto,
+			kyoten = data.kyoten,
+			mokutekiKyoten = data.mokutekiKyoten,
+			atKyoten = data.kyoten ~= nil and naka(data.kyoten),
+			iwa = fusagi,
+		}, kyotenList, tsunagariList, {})
+		table.insert(decisions, decision)
+		-- HoshinService の apply と同じ（岩の手前で止められた部隊は、同じ拠点へ向かう判断でも道筋を決め直す）
+		if decision.kind == "Kyoten" then
+			local target = decision.kyoten :: string
+			local hop = decision.next
+			if hop then
+				if data.mokutekiKyoten ~= hop or tomatta then
+					moveTo(hop)
+				end
+			elseif not naka(target) then
+				if data.mokutekiKyoten ~= target or tomatta then
+					moveTo(target)
+				end
+			elseif data.mokutekichi then
+				Butai.setMokutekichi(data, nil)
+			end
+		elseif data.mokutekichi then
+			Butai.setMokutekichi(data, nil)
+		end
+	end
+	for step = 0, steps - 1 do
+		if (sokuji and step == 0) or (step > 0 and step % per == 0) then
+			decide()
+		end
+		local path = Butai.stepPath(data, speed, dt)
+		if
+			tomeru
+			and #path > 0
+			and Rakuseki.yokogiruMichi({ narabi }, data.position.x, data.position.z, path, 0, true)
+		then
+			tomari += 1
+			tomatta = true
+		else
+			tomatta = false
+			Butai.step(data, speed, dt)
+		end
+		table.insert(track, { x = data.position.x, z = data.position.z })
+	end
+	return track, tomari, decisions
+end
+
+-- R1 の真ん中の線から区間の向きに v（中央の側が -）の所で、拠点 kyoten から mokutekiKyoten へ向かっている部隊のデータ
+local function r1Data(gun: "Mikatagun" | "Tekigun", v: number, kyoten: string, mokutekiKyoten: string): Butai.Butai
+	local narabi = testR1()
+	local mejirushi = (Haichi.get("Test") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi
+	local goal = mejirushi.kyoten[mokutekiKyoten]
+	local bx, bz = pointOf(narabi, 0, v)
+	return {
+		id = "Teki2",
+		gun = gun,
+		position = { x = bx, z = bz },
+		heisu = 30,
+		shiki = 50,
+		shikiHosei = 0,
+		mokutekichi = { x = goal.x, z = goal.z },
+		keiyuten = {},
+		kyoten = kyoten,
+		mokutekiKyoten = mokutekiKyoten,
+	}
+end
+
 test(
-	"試験用ステージで中央から東へ向かう敵軍の部隊の道を R1 の岩で塞ぐと、部隊のデータの位置は岩を見ずに並びの中を通る"
-		.. "（次の判断までは前の道筋を進み、岩を越えた部隊も中央へ引き返して並びを通り抜ける）が、下忍の個体が戻る位置は並びにかからず、"
-		.. "データの位置の側に出る",
+	"R1 の岩を越えた所で岩を落とされた敵軍の部隊のデータは、岩の向こうの最後にいた拠点（東）へ引き返さずに今いる側の中央へ向かい、"
+		.. "岩を横切らない。下忍の個体が戻る位置もデータの側で並びの外（#99 の PM判断 2026-10-23 15:45。前は東へ並びを通り抜けた）",
 	function()
 		local narabi = testR1()
 		local spread = Config.GeninKotai.Spread
-		local kyotenList, tsunagariList, michi = hoshinShiken("Tekigun")
-		local mejirushi = (Haichi.get("Test") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi
-		local chuo, higashi = mejirushi.kyoten.Chuo, mejirushi.kyoten.Higashi
-		local speed, dt = Config.Butai.Speed, Config.Butai.MoveInterval
-		-- 岩を落とした直後に判断したばかりなら、次の判断までは Hoshin 節の Interval だけ前の道筋を進む
-		local per = math.round(Config.Hoshin.Interval / dt)
-		-- 岩の手前（中央の側、真ん中の線から 20）と、岩を越えた所（東の側、12）で岩を落とされた部隊
-		for _, item in { { v = -20, koeta = 2 }, { v = 12, koeta = 1 } } do
-			local bx, bz = pointOf(narabi, 0, item.v)
-			local data: Butai.Butai = {
-				id = "Teki2",
-				gun = "Tekigun",
-				position = { x = bx, z = bz },
-				heisu = 30,
-				shiki = 50,
-				shikiHosei = 0,
-				mokutekichi = { x = higashi.x, z = higashi.z },
-				keiyuten = {},
-				kyoten = "Chuo",
-				mokutekiKyoten = "Higashi",
-			}
-			local naka, koeta = 0, 0
-			local mae = Rakuseki.gawaOf(narabi, bx, bz)
-			for step = 1, 20 do
-				Butai.step(data, speed, dt)
-				if step % per == 0 then
-					-- HoshinService と同じく、判断の次の拠点へ向かわせる（東へは岩を越えないので、最後にいた中央へ引き返す）
-					local decision = Hoshin.decide({
-						id = data.id,
-						gun = data.gun,
-						position = { x = data.position.x, z = data.position.z },
-						hoshin = "Boei",
-						tanto = "Higashi",
-						kyoten = data.kyoten,
-						mokutekiKyoten = data.mokutekiKyoten,
-						atKyoten = false,
-					}, kyotenList, tsunagariList, {})
-					expect(decision.next).toBe("Chuo")
-					if data.mokutekiKyoten ~= "Chuo" then
-						-- 最後にいた拠点へ戻るときは経由点が無く、まっすぐ向かう（ButaiService.moveToKyoten）
-						local keiyuten = Butai.keiyutenBetween(michi, data.kyoten :: string, "Chuo")
-						expect(keiyuten).toBe(nil)
-						Butai.setMokutekichi(data, { x = chuo.x, z = chuo.z }, {}, "Chuo")
-					end
-				end
-				local x, z = data.position.x, data.position.z
-				if Rakuseki.narabiNoNaka(narabi, x, z, YOYU) then
-					naka += 1
-				end
-				local gawa = Rakuseki.gawaOf(narabi, x, z)
-				if gawa ~= 0 and gawa ~= mae then
-					koeta += 1
-					mae = gawa
-				end
+		-- 東から中央へ向かい、岩を 12 越えた所（すぐ判断し直す・判断の間に落とされる、の両方）
+		for _, sokuji in { true, false } do
+			local data = r1Data("Tekigun", -12, "Higashi", "Chuo")
+			local track, tomari, decisions = simulateR1(data, "Boei", "Higashi", "Tekigun", sokuji, 30)
+			expect(tomari).toBe(0)
+			for _, decision in decisions do
+				expect(decision.kyoten).toBe("Chuo")
+			end
+			expect(decisions[1].next).toBe("Chuo")
+			for _, point in track do
+				expect(Rakuseki.gawaOf(narabi, point.x, point.z)).toBe(-1)
 				-- 下忍の個体が戻る位置（中心 + 自分の位置のずれ）は、どれも並びの外で、データの位置の側
-				local mx, mz = Rakuseki.modoriOf({ narabi }, x, z, YOYU, spread)
-				if gawa ~= 0 then
-					expect(Rakuseki.gawaOf(narabi, mx, mz)).toBe(gawa)
-				end
+				local mx, mz = Rakuseki.modoriOf({ narabi }, point.x, point.z, YOYU, spread)
+				expect(Rakuseki.gawaOf(narabi, mx, mz)).toBe(-1)
 				for angle = 0, 345, 15 do
 					local ox, oz = math.cos(math.rad(angle)) * spread, math.sin(math.rad(angle)) * spread
 					expect(Rakuseki.narabiNoNaka(narabi, mx + ox, mz + oz, YOYU)).toBe(false)
 				end
 			end
-			-- データの位置は並びの中を通り、真ん中の線を越える（岩の手前の部隊は越えて戻り、岩を越えた部隊は中央の側へ越える）
-			expect(naka > 0).toBe(true)
-			expect(koeta).toBe(item.koeta)
-			expect(mae).toBe(-1)
+			-- 中央に着いてとどまる（同じ側の到達先）
+			expect(data.kyoten).toBe("Chuo")
+			expect(data.mokutekiKyoten).toBe(nil)
 		end
+		-- 岩を渡さなければ（前の判断）、岩の向こうの東へ引き返す
+		local before = r1Data("Tekigun", -12, "Higashi", "Chuo")
+		local kyotenList, tsunagariList = hoshinShiken("Tekigun")
+		local old = Hoshin.decide({
+			id = before.id,
+			gun = before.gun,
+			position = before.position,
+			hoshin = "Boei",
+			tanto = "Higashi",
+			kyoten = before.kyoten,
+			mokutekiKyoten = before.mokutekiKyoten,
+			atKyoten = false,
+		}, kyotenList, tsunagariList, {})
+		expect(old.kyoten).toBe("Higashi")
+	end
+)
+
+test(
+	"R1 の岩の手前で岩を落とされた敵軍の部隊のデータは、岩の手前で止まり（判断の間に落とされたとき）、今いる側の東へ戻る。"
+		.. "岩を横切らず、岩の体の中へも入らない（#99 の PM判断 2026-10-23 15:45）",
+	function()
+		local narabi = testR1()
+		-- 東から中央へ向かい、岩の手前 15 の所
+		for _, sokuji in { true, false } do
+			local data = r1Data("Tekigun", 15, "Higashi", "Chuo")
+			local track, tomari, decisions = simulateR1(data, "Boei", "Higashi", "Tekigun", sokuji, 30)
+			for _, decision in decisions do
+				expect(decision.kyoten).toBe("Higashi")
+			end
+			if sokuji then
+				-- すぐ判断し直せば、岩へ向かわない
+				expect(tomari).toBe(0)
+			else
+				-- 判断の間は岩の手前で止まり、次の判断で東へ向かい直す（止まり続けない）
+				expect(tomari > 0 and tomari < 4).toBe(true)
+			end
+			for _, point in track do
+				expect(Rakuseki.gawaOf(narabi, point.x, point.z)).toBe(1)
+				expect(Rakuseki.narabiNoNaka(narabi, point.x, point.z, 0)).toBe(false)
+			end
+			expect(data.kyoten).toBe("Higashi")
+			expect(data.mokutekiKyoten).toBe(nil)
+		end
+	end
+)
+
+test(
+	"R1 の岩の向こうにしか行き先が無い部隊は、岩を越えずに今いる側で待ち（経路なし）、判断し直し続ける（#99 の PM判断 2026-10-23 15:45）",
+	function()
+		local narabi = testR1()
+		-- 味方軍が中央を落とした後、中央から東へ向かい岩を越えた所で、味方軍を止める岩を落とされた。今いる側の東は敵軍の拠点で、
+		-- 東の先は中央への道だけ（孤立して、つなぎ直す拠点も無い）
+		local data = r1Data("Mikatagun", 12, "Chuo", "Higashi")
+		local track, tomari, decisions = simulateR1(data, "Koryaku", "Nishi", "Mikatagun", true, 24, { "Chuo" })
+		expect(tomari).toBe(0)
+		for _, decision in decisions do
+			expect(decision.kind).toBe("Stay")
+			expect(decision.riyu).toBe("KeiroNashi")
+		end
+		for _, point in track do
+			expect(Rakuseki.gawaOf(narabi, point.x, point.z)).toBe(1)
+		end
+	end
+)
+
+test(
+	"岩に止められない軍の部隊のデータは、今までどおり岩を通り抜けて進む（#99 の PM判断 2026-10-23 15:45。使った軍の側は変えない）",
+	function()
+		local narabi = testR1()
+		-- 敵軍を止める R1 の岩の東から、味方軍の部隊が中央を攻めに向かう（東は味方軍が取った）
+		local data = r1Data("Mikatagun", 15, "Higashi", "Chuo")
+		local track, tomari, decisions = simulateR1(data, "Koryaku", "Nishi", "Tekigun", true, 24, { "Higashi" })
+		expect(tomari).toBe(0)
+		expect(decisions[1].kyoten).toBe("Chuo")
+		local koeta = false
+		for _, point in track do
+			if Rakuseki.gawaOf(narabi, point.x, point.z) == -1 then
+				koeta = true
+			end
+		end
+		expect(koeta).toBe(true)
+	end
+)
+
+test(
+	"道筋が岩の並びを横切るかは区間ごとに見て、hairu では並びの外から中へ入る区間も数える（並びの中から今いる側へ動くのは数えない）",
+	function()
+		local narabi = testR1()
+		local function at(u: number, v: number): { x: number, z: number }
+			local x, z = pointOf(narabi, u, v)
+			return { x = x, z = z }
+		end
+		local from = at(0, 20)
+		-- 中央の側へ越える道筋は横切る（2つ目の区間で越えても）
+		expect(Rakuseki.yokogiruMichi({ narabi }, from.x, from.z, { at(0, 12), at(0, -12) }, 0)).toBe(true)
+		-- 今いる側だけを通る道筋は横切らない。並びの端の外を回れば横切らない
+		expect(Rakuseki.yokogiruMichi({ narabi }, from.x, from.z, { at(0, 10), at(10, 30) }, 0)).toBe(false)
+		expect(Rakuseki.yokogiruMichi({ narabi }, from.x, from.z, { at(25, 20), at(25, -20) }, 0)).toBe(false)
+		-- 並びの中へ入るだけ（真ん中の線の手前まで）は、横切らないが入る
+		expect(Rakuseki.yokogiruMichi({ narabi }, from.x, from.z, { at(0, 3) }, 0)).toBe(false)
+		expect(Rakuseki.yokogiruMichi({ narabi }, from.x, from.z, { at(0, 3) }, 0, true)).toBe(true)
+		-- 並びの中から今いる側へ出るのは入らない。真ん中の線を越えて出るのは横切る
+		local inside = at(0, 3)
+		expect(Rakuseki.yokogiruMichi({ narabi }, inside.x, inside.z, { at(0, 15) }, 0, true)).toBe(false)
+		expect(Rakuseki.yokogiruMichi({ narabi }, inside.x, inside.z, { at(0, -15) }, 0, true)).toBe(true)
+		-- 道筋が空か、岩が無ければ横切らない
+		expect(Rakuseki.yokogiruMichi({ narabi }, from.x, from.z, {}, 0, true)).toBe(false)
+		expect(Rakuseki.yokogiruMichi({}, from.x, from.z, { at(0, -20) }, 0, true)).toBe(false)
 	end
 )

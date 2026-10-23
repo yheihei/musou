@@ -17,15 +17,19 @@
 -- - 相手の部隊は、塞いだ区間を経路に使わない（HoshinService の道のりは、その軍が通れないつながりを通らない）
 -- - 岩は区間の向きに直角に並べ、地面の高さに合わせて置く。岩は切り立った縦の柱の上に丸い頂を載せた形で、柱の面に足場が
 --   無いので、プレイヤーは跳んでも乗れない（#114 の PM判断 2026-10-22 朝。高さは Config.luau の Rakuseki 節の Iwa）。
---   置くときに並びの中にいた、岩に止められる体は岩の外へ移す（oshidasu）。
+--   置くときに並びの中にいた、岩に止められる体は岩の外へ移す（oshidasu。岩に止められる軍の部隊の下忍の個体は、部隊のデータの
+--   位置の側へ。#99）。
 --   岩がある間に、個体を出す・置き直す位置（下忍と増援の個体を部隊の周りに出す・上忍と首領の個体をデータの位置に出す・道の障壁の
 --   外から戻す・窓口で敵を出す）が、その個体の軍を止める岩の並びの中なら、同じ決まり（Rakuseki.sotoOf）で岩の外へ寄せる
 --   （sotoOf。#99。地面の高さの計算は岩を数えないので、そのままだと柱の中に出て地面の下へ落ちる）。EnemyService は、このモジュールが
 --   KyotenService を通して読んでいて、向こうからは読めないので、setIwaSotoProvider で渡す。
 --   下忍と増援の個体を出す位置の候補は、部隊の位置から見て岩の向こう（yokogiru）なら選ばず、寄せた先がほかの体に重なるときも
 --   選ばない（GeninKotaiService。選ばなかった数は noteMiokuri で窓口に数える）。
---   部隊のデータの位置は岩を見ずに動く（岩を落としてから次の方針の判断までは前の道筋を進み、岩を越えた所から最後にいた拠点へ
---   引き返すときは並びを通り抜ける）ので、並びの中や縁に来ることがある。そのとき下忍と増援の個体が戦う相手のいないときに戻る
+--   岩を落としたら、塞いだ軍で otoshita を発火する。HoshinService が、その軍の方針で動く部隊の行き先を次の判断を待たずに決め直し、
+--   部隊のデータを岩を越えずに今いる側から動かす（#99 の PM判断 2026-10-23 15:45。方針の判断には iwaListOf で岩を落とした区間と
+--   並びを渡し、ButaiService には setIwaProvider で並びを渡して、データが進む一歩が岩を横切るなら止める）。
+--   部隊のデータの位置は岩の並びの手前まで来たり、岩を落とした所にいたりして、並びの中や縁に来ることがある。そのとき下忍と増援の
+--   個体が戦う相手のいないときに戻る
 --   位置（部隊の周りの GeninKotai 節の Spread の円）が岩の中にならないよう、戻る位置の中心を、円が並びにかからない所まで
 --   部隊の側へ寄せる（modoriOf。Rakuseki.modoriOf。#99。GeninKotaiService が EnemyService.setHomeProvider に渡す）。
 --   プレイヤーはどちらの軍の岩にも止まるので、道の障壁の範囲の外から戻す位置（MichiShohekiService）と窓口の WarpToHikeiChiten で
@@ -104,6 +108,11 @@ type Active = {
 
 -- 落石地点 ID から引く、岩を落とした落石地点
 local active: { [string]: Active } = {}
+
+local otoshitaEvent = Instance.new("BindableEvent")
+-- 岩を落として区間を塞いだときに、塞いだ軍（Gun.Gun）で発火する（HoshinService が、その軍の方針で動く部隊の行き先を、次の判断を
+-- 待たずに決め直す。#99 の PM判断 2026-10-23 15:45）
+RakusekiService.otoshita = otoshitaEvent.Event
 -- 最後に落とした岩の番号
 local lastJun = 0
 -- 窓口で切り替えた、岩を試合の終わりまで残すか。nil なら Config.luau の Rakuseki 節の Eizoku.Enabled
@@ -306,13 +315,24 @@ end
 
 -- 岩の並びの中にいる人（プレイヤーと NPC の体）のうち、岩に止められる体を、今いる側の岩の外へ移す（Rakuseki.oshidasu）。
 -- 柱は地面の下まであるので、重なったままだと地面の下へ押し出されて奈落へ落ちる（#114 の 10/22 の Studio。落石地点に立ったまま
--- 使うと落ちた）。並びのちょうど真ん中の線の上にいれば、発動者のいる側へ移す。岩に止められない体（発動した軍の個体）は動かさない
-local function oshidasu(chiten: HaichiService.LoadedRakuseki, group: string, userPosition: Vector3)
+-- 使うと落ちた）。並びのちょうど真ん中の線の上にいれば、発動者のいる側へ移す。岩に止められない体（発動した軍の個体）は動かさない。
+-- 岩に止められる軍 blockedGun の部隊の下忍の個体（増援の個体を含む）は、部隊のデータの位置の側へ移す（#99 の PM判断
+-- 2026-10-23 15:45。部隊のデータは岩を越えずに今いる側から動くので、データと反対の側に移すと、岩の面で止まって部隊から
+-- 切り離される。データの位置が真ん中の線の上なら今いる側）
+local function oshidasu(chiten: HaichiService.LoadedRakuseki, group: string, userPosition: Vector3, blockedGun: Gun.Gun)
 	local narabi = narabiOf(chiten)
 	local y = Ground.heightAt(narabi.x, narabi.z) or chiten.position.Y
 	for _, karada in karadaInNarabi(narabi, y, group) do
 		local x, z = karada.root.Position.X, karada.root.Position.Z
 		local gawa = Rakuseki.gawaOf(narabi, x, z)
+		local butaiId = EnemyService.butaiOf(karada.model)
+		local butai = if butaiId then ButaiService.get(butaiId) else nil
+		if butai and butai.gun == blockedGun then
+			local butaiGawa = Rakuseki.gawaOf(narabi, butai.position.x, butai.position.z)
+			if butaiGawa ~= 0 then
+				gawa = butaiGawa
+			end
+		end
 		if gawa == 0 then
 			gawa = Rakuseki.gawaOf(narabi, userPosition.X, userPosition.Z)
 		end
@@ -335,7 +355,7 @@ local function buildRocks(chiten: HaichiService.LoadedRakuseki, blockedGun: Gun.
 	model:SetAttribute("BlockedGun", blockedGun)
 	local group = CollisionGroups.rakusekiGroupOf(blockedGun)
 	local across = acrossOf(chiten.kyotenA, chiten.kyotenB)
-	oshidasu(chiten, group, userPosition)
+	oshidasu(chiten, group, userPosition, blockedGun)
 	rock("Center", ROCK_DIAMETER, chiten.position, group, model)
 	rock("Left", SIDE_DIAMETER, chiten.position - across * SIDE_OFFSET, group, model)
 	rock("Right", SIDE_DIAMETER, chiten.position + across * SIDE_OFFSET, group, model)
@@ -366,6 +386,21 @@ local function narabiListOf(gun: Gun.Gun?): { Rakuseki.Narabi }
 	local list: { Rakuseki.Narabi } = {}
 	for _, item in fusagiChitenOf(gun) do
 		table.insert(list, item.narabi)
+	end
+	return list
+end
+
+-- 軍 gun を止める岩を落とした落石地点（地点 ID・塞いだ区間・岩の並び）。方針の判断（HoshinService が Hoshin の部隊の iwa に渡す）が、
+-- 岩に止められる軍の部隊のデータを岩を越えずに動かすのに使う（#99 の PM判断 2026-10-23 15:45）。無ければ空
+function RakusekiService.iwaListOf(gun: Gun.Gun): { Rakuseki.Fusagi }
+	local list: { Rakuseki.Fusagi } = {}
+	for _, item in fusagiChitenOf(gun) do
+		table.insert(list, {
+			chiten = item.chiten.id,
+			kyotenA = item.chiten.kyotenA,
+			kyotenB = item.chiten.kyotenB,
+			narabi = item.narabi,
+		})
 	end
 	return list
 end
@@ -448,7 +483,7 @@ end
 -- 軍 gun の部隊の位置 (x, z) から、その部隊の下忍の個体（増援の個体を含む）が戦う相手のいないときに戻る位置の中心
 -- （EnemyService が個体ごとの自分の位置のずれを足す）。自分の位置の円（部隊の周りの GeninKotai 節の Spread）が、その軍を止める
 -- 落石の岩の並び（縁から外へ OSHIDASU_YOYU まで）にかかるなら、かからない所まで部隊の側へ寄せる（Rakuseki.modoriOf。#99。
--- 部隊のデータの位置は岩を見ずに動くので、並びの中や縁に来ると、自分の位置が岩の中の個体が岩の面へ寄り集まる）。
+-- 部隊のデータの位置が並びの中や縁に来ると、自分の位置が岩の中の個体が岩の面へ寄り集まる）。
 -- その軍を止める岩が無いか、円がかからなければ部隊の位置のまま
 function RakusekiService.modoriOf(gun: Gun.Gun, x: number, z: number): (number, number)
 	local list = narabiListOf(gun)
@@ -559,6 +594,7 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 	}
 	HeitansenService.block(chiten.kyotenA, chiten.kyotenB, blockedGun)
 	buildRocks(chiten, blockedGun, context.position)
+	otoshitaEvent:Fire(blockedGun)
 	addKiroku({
 		kind = "Otoshita",
 		chiten = chiten.id,
@@ -781,6 +817,8 @@ function RakusekiService.start()
 	MichiShohekiService.setPlayerSotoProvider(RakusekiService.sotoOfPlayer)
 	HaichiService.setPlayerSotoProvider(RakusekiService.sotoOfPlayer)
 	EnemyService.setIwaSotoProvider(RakusekiService.sotoOf)
+	-- 部隊のデータが進む一歩がその軍を止める岩を横切らないかを、ButaiService が見る（#99 の PM判断 2026-10-23 15:45）
+	ButaiService.setIwaProvider(narabiListOf)
 	StageService.started:Connect(function()
 		kai += 1
 		shutsugekiAt = os.clock()

@@ -19,10 +19,13 @@
 -- - sotoOf は、いくつもの並びのどれの中にも無い位置へ寄せる。側を決める点を渡すと、その点の側へ移す（下忍の個体は部隊の位置の
 --   側に出す。岩の向こうに出して部隊から切り離さない）
 -- - yokogiru は、2点を結ぶ線分が並びを横切るか（部隊の位置から見て、下忍の個体を出す位置の候補が岩の向こうか）。
---   kasanaru は、寄せた先がほかの体に重なるか（並びの縁の外の線に寄せた体が集まって重ならないよう、その候補を選ばない）
+--   kasanaru は、寄せた先がほかの体に重なるか（並びの縁の外の線に寄せた体が集まって重ならないよう、その候補を選ばない）。
+--   yokogiruMichi は、点の並びをたどる道筋のどこかの区間が並びを横切るか（部隊のデータが進む一歩と、方針の判断でまっすぐ向かう
+--   道筋が、その軍を止める岩を横切らないか。#99 の PM判断 2026-10-23 15:45）
 -- - modoriOf は、部隊の下忍の個体が戦う相手のいないときに戻る位置の中心（部隊の位置）を、個体ごとの自分の位置（部隊の周りの
 --   半径 spread の円）が並びにかからない所まで、sotoOf と同じ決まりで部隊の今いる側へ寄せる（余裕に円の半径を足す）。
---   部隊のデータの位置は岩を見ずに動くので、並びの中や縁へ来ると、自分の位置が岩の中になった個体が岩の面へ寄り集まるため（#99）
+--   部隊のデータの位置は岩の並びの手前まで来たり、岩を落とした所にいたりして並びの中や縁へ来るので、自分の位置が岩の中になった
+--   個体が岩の面へ寄り集まらないように（#99）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -53,6 +56,10 @@ export type Kekka = { nokosu: boolean, riyu: Riyu? }
 -- 落石地点の岩の並び（真ん中の岩と左右の岩を上から見て囲む、向きのある四角）。中心 (x, z)、岩の並ぶ向き (ux, uz)（長さ 1。
 -- 区間の向きに直角）とその向きの半分の長さ hu、区間の向き (uz, -ux)（kyotenA から kyotenB）の半分の長さ hv
 export type Narabi = { x: number, z: number, ux: number, uz: number, hu: number, hv: number }
+
+-- ある軍を止める岩を落とした落石地点（方針の判断に渡す。#99 の PM判断 2026-10-23 15:45）。chiten は落石地点 ID、
+-- kyotenA・kyotenB は塞いだ区間（つながりの両端の拠点 ID）、narabi は岩の並び
+export type Fusagi = { chiten: string, kyotenA: string, kyotenB: string, narabi: Narabi }
 
 -- 並びの中の岩の、上から見た円。並ぶ向きの位置 u と半径 r
 export type Maru = { u: number, r: number }
@@ -286,6 +293,38 @@ function Rakuseki.yokogiru(list: { Narabi }, ax: number, az: number, bx: number,
 		if yokogiruNarabi(narabi, ax, az, bx, bz, yoyu) then
 			return true
 		end
+	end
+	return false
+end
+
+-- (fromX, fromZ) から点の並び points を順にたどる道筋のどこかの区間が、岩の並びの一覧 list のどれか（縁から外へ yoyu まで）を
+-- 横切るか（区間ごとに yokogiru）。方針の判断でまっすぐ向かう道筋が、その軍を止める岩を横切らないかを見る（#99 の PM判断
+-- 2026-10-23 15:45）。hairu を渡すと、並びの外から並びの中へ入る区間も数える（部隊のデータが進む一歩。岩の体の中へ進まず、
+-- 岩の手前で止まる。並びの中にいるデータが今いる側へ動くのは数えない）。points が空なら false
+function Rakuseki.yokogiruMichi(
+	list: { Narabi },
+	fromX: number,
+	fromZ: number,
+	points: { { x: number, z: number } },
+	yoyu: number,
+	hairu: boolean?
+): boolean
+	local cx, cz = fromX, fromZ
+	for _, point in points do
+		if Rakuseki.yokogiru(list, cx, cz, point.x, point.z, yoyu) then
+			return true
+		end
+		if hairu then
+			for _, narabi in list do
+				if
+					not Rakuseki.narabiNoNaka(narabi, cx, cz, yoyu)
+					and Rakuseki.narabiNoNaka(narabi, point.x, point.z, yoyu)
+				then
+					return true
+				end
+			end
+		end
+		cx, cz = point.x, point.z
 	end
 	return false
 end

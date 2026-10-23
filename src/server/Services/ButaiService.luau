@@ -62,6 +62,12 @@
 --   通れる範囲の中だけを通る道筋に直し（範囲の外の点は中へ寄せ、まっすぐ行けない区間は壁を回り込む）、足す部隊の位置
 --   （add。伏兵部隊も）を範囲の中へ寄せる。部隊のデータが壁を越えて、近くの個体と壁を挟んで食い違わないようにする。
 --   障壁を置いたとき（MichiShohekiService.changed）は、今の道筋を直し直し、範囲の外で止まっている部隊を範囲の中へ向かわせる
+-- - 秘計の落石の岩（#99 の PM判断 2026-10-23 15:45）。部隊を進める一歩がその軍を止める岩の並び（RakusekiService が setIwaProvider で
+--   渡す）を横切るか並びの中へ入るなら、方針の判断で動く部隊（HoshinService が setIwaTomeProvider で渡す）はその間隔は進めずに
+--   岩の手前で止め、目的地は残す（次の判断が、岩を越えずに今いる側から行ける先へ向かい直させる。isIwaTomari）。ほかの部隊
+--   （目的地の差し替え・再編中断・増援・窓口で動かす部隊）は今までどおり進め、横切った回数を数える（窓口の DumpButai の
+--   iwaTomari・iwaGoshi）。
+--   道の途中から拠点へ向かい直すときは、通り過ぎた経由点へ戻らない（moveToKyoten。Butai.keiyutenAhead）
 -- - 増援の部隊（AddSpec の zoen。#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」。GundanService の ZoenService が
 --   足す）は、合流するまで将のもとへ走る部隊で、交戦の相手を決める対象にしない（潜んでいる伏兵部隊と同じ。将へ走るのを交戦で止めない。
 --   合流する前に倒されるのは、出ている下忍の個体と、単騎で戦う相手の上忍と、秘計で）。表示名は「{上忍の名前}の増援」。
@@ -82,6 +88,7 @@ local Kosen = require(ReplicatedStorage.Shared.Kosen)
 local KosenKumi = require(ReplicatedStorage.Shared.KosenKumi)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
+local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local HaichiService = require(script.Parent.HaichiService)
@@ -190,6 +197,16 @@ local ridatsuOf: { [string]: Ridatsu } = {}
 local zoenOf: { [string]: string } = {}
 -- 部隊 ID から引く、目的地へ進む速さ（AddSpec の speed。無ければ Butai 節の Speed）
 local speedOf: { [string]: number } = {}
+-- 軍を受け、その軍を止める落石の岩の並びを返す関数（RakusekiService が登録する。#99）
+local iwaProvider: ((gun: Gun.Gun) -> { Rakuseki.Narabi })? = nil
+-- 部隊 ID を受け、進む一歩が自分の軍を止める落石の岩を横切るときに止めるかを返す関数（方針の判断で動く部隊だけ止める。
+-- HoshinService が登録する。#99）
+local iwaTomeProvider: ((butaiId: string) -> boolean)? = nil
+-- 部隊 ID から引く、この出撃で進む一歩が岩を横切るので止めた回数と、岩を横切って進んだ回数（窓口の確かめ用。#99）。
+-- 最後の間隔で岩の手前で止めたか
+local iwaTomariOf: { [string]: number } = {}
+local iwaGoshiOf: { [string]: number } = {}
+local iwaTomattaOf: { [string]: boolean } = {}
 
 local kosenStartedEvent = Instance.new("BindableEvent")
 -- 交戦を始めたときに、2つの部隊 ID で発火する
@@ -516,6 +533,8 @@ function ButaiService.remove(id: string, mode: RemoveMode?): boolean
 	ridatsuOf[id] = nil
 	zoenOf[id] = nil
 	speedOf[id] = nil
+	-- 岩の手前で止めた回数と横切った回数は、窓口で読めるよう出撃の終わりまで残す（同じ部隊 ID で作り直す部隊は続けて数える）
+	iwaTomattaOf[id] = nil
 	return true
 end
 
@@ -761,7 +780,8 @@ function ButaiService.setMokutekichi(
 end
 
 -- 拠点へ向かわせる。今いる拠点とつながりで結ばれていれば道の経由点をたどり、結ばれていなければまっすぐ向かう。
--- 部隊がいないか、拠点が出撃したステージの配置に無ければ false
+-- 道の途中から向かい直すときは、通り過ぎた経由点へ戻らずに、今の位置より先の経由点からたどる（Butai.keiyutenAhead。#99。
+-- 戻ると、後ろに落とされた落石の岩を横切る）。部隊がいないか、拠点が出撃したステージの配置に無ければ false
 function ButaiService.moveToKyoten(id: string, kyotenId: string): boolean
 	local butai = find(id)
 	local target = ButaiService.kyotenPosition(kyotenId)
@@ -774,6 +794,10 @@ function ButaiService.moveToKyoten(id: string, kyotenId: string): boolean
 		target = { x = ichi.x, z = ichi.z }
 	end
 	local keiyuten = if butai.kyoten then Butai.keiyutenBetween(tsunagariList(), butai.kyoten, kyotenId) else nil
+	local start = if butai.kyoten then ButaiService.kyotenPosition(butai.kyoten) else nil
+	if keiyuten and #keiyuten > 0 and start then
+		keiyuten = Butai.keiyutenAhead(start, keiyuten, target, butai.position)
+	end
 	local michiTarget, michiKeiyuten = michiOf(butai, target, keiyuten or {})
 	Butai.setMokutekichi(butai, michiTarget, michiKeiyuten or {}, kyotenId)
 	geigekiOf[id] = nil
@@ -912,6 +936,9 @@ local function clear()
 	table.clear(ridatsuOf)
 	table.clear(zoenOf)
 	table.clear(speedOf)
+	table.clear(iwaTomariOf)
+	table.clear(iwaGoshiOf)
+	table.clear(iwaTomattaOf)
 	folder:ClearAllChildren()
 	local container = markerFolder
 	if container then
@@ -1128,7 +1155,30 @@ local function matchAll()
 	end
 end
 
--- 戦闘のフェーズの間、交戦を進め、交戦していない部隊を目的地へ進める
+-- 部隊を進める一歩（Butai.stepPath）が、その軍を止める落石の岩の並びを横切るかと、横切るか並びの外から中へ入るか（#99。並びの縁に
+-- 触れるだけ・並びの中から今いる側へ動くのは数えない。Rakuseki.yokogiruMichi）。岩の並びを渡す関数が無いか、その軍を止める岩が
+-- 無ければ false, false
+local function stepIwa(butai: Butai.Butai, speed: number, dt: number): (boolean, boolean)
+	local provider = iwaProvider
+	if not provider then
+		return false, false
+	end
+	local list = provider(butai.gun)
+	if #list == 0 then
+		return false, false
+	end
+	local path = Butai.stepPath(butai, speed, dt)
+	if #path == 0 then
+		return false, false
+	end
+	local x, z = butai.position.x, butai.position.z
+	local koeru = Rakuseki.yokogiruMichi(list, x, z, path, 0)
+	return koeru, koeru or Rakuseki.yokogiruMichi(list, x, z, path, 0, true)
+end
+
+-- 戦闘のフェーズの間、交戦を進め、交戦していない部隊を目的地へ進める。進む一歩がその軍を止める落石の岩を横切るか岩の並びの中へ
+-- 入る部隊は、方針の判断で動く部隊（iwaTomeProvider）ならその間隔は進めずに岩の手前で止め（目的地は残し、次の判断で道筋を
+-- 決め直させる。#99 の PM判断 2026-10-23 15:45）、ほかの部隊（差し替え・増援など）は今までどおり進めて横切った回数を数える
 local function tick(dt: number)
 	if StageService.getPhase() ~= "Battle" then
 		return
@@ -1139,10 +1189,43 @@ local function tick(dt: number)
 	matchAll()
 	for _, butai in butaiList do
 		local speed = speedOf[butai.id] or Config.Butai.Speed
-		if not KosenKumi.isKosen(kumiState, butai.id) and Butai.step(butai, speed, dt) then
+		if KosenKumi.isKosen(kumiState, butai.id) then
+			continue
+		end
+		local koeru, hairu = stepIwa(butai, speed, dt)
+		if hairu then
+			local tome = iwaTomeProvider
+			if tome and tome(butai.id) then
+				iwaTomariOf[butai.id] = (iwaTomariOf[butai.id] or 0) + 1
+				iwaTomattaOf[butai.id] = true
+				continue
+			end
+		end
+		if koeru then
+			iwaGoshiOf[butai.id] = (iwaGoshiOf[butai.id] or 0) + 1
+		end
+		iwaTomattaOf[butai.id] = nil
+		if Butai.step(butai, speed, dt) then
 			publish(butai)
 		end
 	end
+end
+
+-- 軍を受け、その軍を止める落石の岩の並びを返す関数を登録する（RakusekiService が登録する。#99）
+function ButaiService.setIwaProvider(provider: ((gun: Gun.Gun) -> { Rakuseki.Narabi })?)
+	iwaProvider = provider
+end
+
+-- 部隊 ID を受け、進む一歩が自分の軍を止める落石の岩を横切るときに止めるかを返す関数を登録する（HoshinService が、方針の判断で
+-- 動く部隊だけ true を返す関数を登録する。#99）
+function ButaiService.setIwaTomeProvider(provider: ((butaiId: string) -> boolean)?)
+	iwaTomeProvider = provider
+end
+
+-- 部隊が最後の間隔で、進む一歩が自分の軍を止める落石の岩を横切るので止められたか（HoshinService が、同じ拠点へ向かう判断でも
+-- 道筋を決め直す。#99）
+function ButaiService.isIwaTomari(id: string): boolean
+	return iwaTomattaOf[id] == true
 end
 
 local function round(value: number): number
@@ -1198,6 +1281,10 @@ local function describe(butai: Butai.Butai): { [string]: any }
 		mokuhyo = mokuhyoOf[butai.id],
 		ridatsu = if ridatsu then round(ridatsu) else nil,
 		ridatsuAite = ridatsuAite,
+		-- この出撃で、進む一歩が自分の軍を止める落石の岩を横切るので止めた回数と、岩を横切って進んだ回数（#99。方針の判断で動く
+		-- 部隊は止めるので iwaGoshi は増えない。差し替え・増援などで動く部隊は止めずに数える）。無ければ出さない
+		iwaTomari = iwaTomariOf[butai.id],
+		iwaGoshi = iwaGoshiOf[butai.id],
 	}
 end
 

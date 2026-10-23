@@ -143,3 +143,47 @@ test("奇襲などで士気をずっと下げると、部隊ごとの補正に�
 	expect(butai.shiki).toBe(0)
 	expect(butai.shikiHosei).toBe(-115)
 end)
+
+test(
+	"進める一歩が通る点は、step と同じ進み方でたどり着く経由点と止まる位置（今の位置は含まず、部隊は書き換えない。#99）",
+	function()
+		local butai = newButai({ x = 0, z = 0 })
+		Butai.setMokutekichi(butai, { x = 10, z = 10 }, { { x = 10, z = 0 } }, "Higashi")
+		-- 経由点を越えて進む一歩は、経由点と止まる位置を通る
+		local path = Butai.stepPath(butai, 12, 1)
+		expect(#path).toBe(2)
+		expect(path[1]).toEqual({ x = 10, z = 0 })
+		expect(rounded(path[2])).toEqual({ 10, 2 })
+		expect(butai.position).toEqual({ x = 0, z = 0 })
+		expect(#butai.keiyuten).toBe(1)
+		-- 経由点の手前で止まる一歩は、止まる位置だけ。step と同じ位置
+		local short = Butai.stepPath(butai, 4, 1)
+		expect(#short).toBe(1)
+		Butai.step(butai, 4, 1)
+		expect(rounded(short[1])).toEqual(rounded(butai.position))
+		-- 目的地にちょうど着く一歩は、目的地を2度入れない
+		local goal = newButai({ x = 10, z = 4 })
+		Butai.setMokutekichi(goal, { x = 10, z = 10 }, {}, nil)
+		expect(Butai.stepPath(goal, 6, 1)).toEqual({ { x = 10, z = 10 } })
+		-- 目的地が無ければ空
+		expect(Butai.stepPath(newButai({ x = 0, z = 0 }), 12, 1)).toEqual({})
+	end
+)
+
+test(
+	"道の途中から道の先の拠点へ向かい直すときは、通り過ぎた経由点へ戻らない（拠点の近くなら経由点の写しのまま。#99）",
+	function()
+		local start, goal = { x = 0, z = 0 }, { x = 200, z = 0 }
+		local keiyuten = { { x = 50, z = 30 }, { x = 100, z = 30 }, { x = 150, z = 30 } }
+		-- 拠点の中心の近くにいれば、全部の経由点をたどる
+		expect(Butai.keiyutenAhead(start, keiyuten, goal, { x = 5, z = 1 })).toEqual(keiyuten)
+		-- 2つ目と3つ目の経由点の間にいれば、3つ目から
+		expect(Butai.keiyutenAhead(start, keiyuten, goal, { x = 120, z = 32 })).toEqual({ { x = 150, z = 30 } })
+		-- 最後の経由点を過ぎていれば、経由点は無い
+		expect(Butai.keiyutenAhead(start, keiyuten, goal, { x = 180, z = 10 })).toEqual({})
+		-- 経由点が無ければ空
+		expect(Butai.keiyutenAhead(start, {}, goal, { x = 100, z = 0 })).toEqual({})
+		-- 渡した表は書き換えない
+		expect(#keiyuten).toBe(3)
+	end
+)

@@ -5,7 +5,8 @@
 --
 -- - 攻略は、今いる拠点からつながりをたどった先の、道のりが一番近い相手の軍の拠点を目指す
 -- - 防衛は、担当の拠点（配置で始まる拠点）の中心から GeigekiDistance 以内に来た相手の部隊のうち、
---   拠点に一番近い部隊を迎え撃つ。いなければ担当の拠点へ戻ってとどまる
+--   拠点に一番近い部隊を迎え撃つ（まっすぐ向かう道筋が自分の軍を止める落石の岩を横切る相手は除く。#99）。
+--   いなければ担当の拠点へ戻ってとどまる
 -- - 救援は、耐久が上限の KyuenRate 以下に減り、攻める軍が範囲の中にいる自分の軍の拠点（救援が要る拠点。needsKyuen）のうち、
 --   道のりが一番近い拠点へ向かう。なければ担当の拠点へ戻ってとどまる
 -- - 攻略で目指せる相手の拠点が無いときも、担当の拠点へ戻ってとどまる
@@ -20,6 +21,11 @@
 -- - 進んでいる道が落石で塞がれたら、最後にいた拠点へ引き返してから測る（岩を越えて進まない）。引き返している間も、
 --   最後にいた拠点との間を塞がれた拠点へはまっすぐ向かわない。今いる道が塞がれていれば、その道の先の拠点も測り始めに
 --   入れない（行き先が判断ごとに入れ替わらない）
+-- - 自分の軍を止める落石の岩（部隊の iwa。HoshinService が岩に止められる軍の部隊にだけ渡す）が今いる道にあれば、道に沿って
+--   岩を越えずに向かえる端の拠点から測る（#99 の PM判断 2026-10-23 15:45。#129 で上忍に入れた「岩を越えずに向かえる側から測る」を
+--   部隊にも使う）。岩を越えた所で岩を落とされた部隊は、岩の向こうの最後にいた拠点へ引き返さずに、今いる側の端の拠点から先を
+--   測る。今いる側から行ける先が無ければ、その場で待つ（経路なし）。まっすぐ向かう拠点（最後にいた拠点・向かっている拠点）と
+--   迎え撃つ相手の部隊も、まっすぐ向かう道筋が岩の並びを横切るものは選ばない。岩に止められない軍は今までどおり
 -- - たどれるのは自分の軍の拠点と、自分の軍が通れるつながり（落石で塞がれたつながりは通らない）。
 --   相手の軍の拠点には入れるが、その先へは進まない（落としてから次を目指す）。中にとどまっている拠点からは、
 --   相手の軍の拠点でも先へ進める
@@ -86,6 +92,7 @@ local Config = require("./Config")
 local Gun = require("./Gun")
 local Haichi = require("./Haichi")
 local Heitansen = require("./Heitansen")
+local Rakuseki = require("./Rakuseki")
 
 export type Params = Config.HoshinSection
 
@@ -203,8 +210,17 @@ export type Butai = {
 	prevKyoten: string?,
 	-- 前の判断（選んだ行き先を、使えなくなるまで変えない）
 	previous: Decision?,
-	-- 今の位置から、自分の軍を止める落石の岩を越えずに向かえる拠点と道のり（上忍の hashi。部隊には付けない）
+	-- 今の位置から、自分の軍を止める落石の岩を越えずに向かえる拠点と道のり（上忍の hashi。道の障壁の計算 MichiShoheki.hashiOf で
+	-- 求める。部隊は渡さず、iwa から道に沿って求める）
 	hashi: { [string]: number }?,
+	-- 自分の軍を止める落石の岩（岩を落とした区間と岩の並び。#99 の PM判断 2026-10-23 15:45）。hashi を渡していなければ、今いる道に
+	-- 岩があるとき、道に沿って岩を越えずに向かえる端の拠点から測る（岩の向こうの最後にいた拠点へ引き返すとみなさない）。
+	-- まっすぐ向かう拠点（最後にいた拠点・向かっている拠点）と迎え撃つ相手の部隊は、まっすぐ向かう道筋が岩の並びを横切らない
+	-- ものだけにする。省くか空なら今までどおり（岩に止められない軍は渡さない）
+	iwa: { Rakuseki.Fusagi }?,
+	-- 今の位置から to へまっすぐ向かう部隊のデータの道筋が、自分の軍を止める落石の岩の並びを横切るか。省くと iwa の並びを
+	-- 線分で見る（HoshinService は、道の障壁を置いている間は、障壁の範囲の中だけを通るように直した道筋で見る関数を渡す）
+	yokogiru: ((to: Point) -> boolean)?,
 }
 
 -- 迎え撃つ候補の部隊（潜んでいる伏兵部隊は入れない）
@@ -515,42 +531,128 @@ end
 -- 着くまでの道のり、gap は道へ出るまでの距離
 type Michi = { tsunagari: Tsunagari, toA: number, toB: number, gap: number }
 
--- 位置に一番近い道（両端の拠点の中心と経由点を結んだ線）。道のりは、道へ出る距離と、道に沿った長さ（つながりの道のりに
--- 合わせて伸び縮みさせる）の和。同じ近さなら一覧の先のつながり。両端の拠点が一覧に無いつながりは見ない。無ければ nil
+-- 位置から見た道 tsunagari（両端の拠点の中心と経由点を結んだ線）。道のりは、道へ出る距離と、道に沿った長さ（つながりの道のりに
+-- 合わせて伸び縮みさせる）の和。両端の拠点が一覧に無ければ nil
+local function michiAt(byId: { [string]: Kyoten }, tsunagari: Tsunagari, position: Point): Michi?
+	local a, b = byId[tsunagari.kyotenA], byId[tsunagari.kyotenB]
+	if not a or not b then
+		return nil
+	end
+	local points: { Point } = { { x = a.x, z = a.z } }
+	for _, point in tsunagari.keiyuten or {} do
+		table.insert(points, point)
+	end
+	table.insert(points, { x = b.x, z = b.z })
+	local total = 0
+	local gap, along = math.huge, 0
+	for index = 1, #points - 1 do
+		local from, to = points[index], points[index + 1]
+		local dx, dz = to.x - from.x, to.z - from.z
+		local length = math.sqrt(dx * dx + dz * dz)
+		local t = if length > 0
+			then math.clamp(((position.x - from.x) * dx + (position.z - from.z) * dz) / (length * length), 0, 1)
+			else 0
+		local here = distance(position.x, position.z, from.x + dx * t, from.z + dz * t)
+		if here < gap then
+			gap = here
+			along = total + length * t
+		end
+		total += length
+	end
+	local scale = if total > 0 then (tsunagari.length or distance(a.x, a.z, b.x, b.z)) / total else 0
+	return { tsunagari = tsunagari, gap = gap, toA = gap + along * scale, toB = gap + (total - along) * scale }
+end
+
+-- 位置に一番近い道（michiAt）。同じ近さなら一覧の先のつながり。両端の拠点が一覧に無いつながりは見ない。無ければ nil
 local function nearestMichi(byId: { [string]: Kyoten }, tsunagariList: { Tsunagari }, position: Point): Michi?
 	local best: Michi? = nil
 	for _, tsunagari in tsunagariList do
-		local a, b = byId[tsunagari.kyotenA], byId[tsunagari.kyotenB]
-		if not a or not b then
-			continue
-		end
-		local points: { Point } = { { x = a.x, z = a.z } }
-		for _, point in tsunagari.keiyuten or {} do
-			table.insert(points, point)
-		end
-		table.insert(points, { x = b.x, z = b.z })
-		local total = 0
-		local gap, along = math.huge, 0
-		for index = 1, #points - 1 do
-			local from, to = points[index], points[index + 1]
-			local dx, dz = to.x - from.x, to.z - from.z
-			local length = math.sqrt(dx * dx + dz * dz)
-			local t = if length > 0
-				then math.clamp(((position.x - from.x) * dx + (position.z - from.z) * dz) / (length * length), 0, 1)
-				else 0
-			local here = distance(position.x, position.z, from.x + dx * t, from.z + dz * t)
-			if here < gap then
-				gap = here
-				along = total + length * t
-			end
-			total += length
-		end
-		if not best or gap < best.gap then
-			local scale = if total > 0 then (tsunagari.length or distance(a.x, a.z, b.x, b.z)) / total else 0
-			best = { tsunagari = tsunagari, gap = gap, toA = gap + along * scale, toB = gap + (total - along) * scale }
+		local michi = michiAt(byId, tsunagari, position)
+		if michi and (not best or michi.gap < best.gap) then
+			best = michi
 		end
 	end
 	return best
+end
+
+-- 道に沿った位置を比べるときの誤差の許し（スタッド）
+local ALONG_EPS = 1e-6
+
+-- 部隊の今いる道 michi に、自分の軍を止める落石の岩（butai.iwa）があれば、道に沿って岩を越えずに向かえる端の拠点と、そこまでの
+-- 道に沿った道のり（#99 の PM判断 2026-10-23 15:45。上忍の hashi と同じ使い方）。岩の位置は、岩の並びの中心を道へ寄せた所の
+-- 道に沿った位置で比べ、部隊より kyotenA の側に岩があれば kyotenA へ、kyotenB の側にあれば kyotenB へは向かえない（岩の
+-- 真ん中の線の上ならどちらへも向かえる）。両側に岩があれば空。今いる道に岩が無ければ nil
+local function iwaHashiOf(butai: Butai, byId: { [string]: Kyoten }, michi: Michi?): { [string]: number }?
+	local iwa = butai.iwa
+	if not iwa or #iwa == 0 or not michi then
+		return nil
+	end
+	local tsunagari = michi.tsunagari
+	local key = Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)
+	local here = michi.toA - michi.gap
+	local toA, toB = true, true
+	local found = false
+	for _, item in iwa do
+		if Haichi.pairKey(item.kyotenA, item.kyotenB) ~= key then
+			continue
+		end
+		local at = michiAt(byId, tsunagari, { x = item.narabi.x, z = item.narabi.z })
+		if not at then
+			continue
+		end
+		found = true
+		local along = at.toA - at.gap
+		if along < here - ALONG_EPS then
+			toA = false
+		elseif along > here + ALONG_EPS then
+			toB = false
+		end
+	end
+	if not found then
+		return nil
+	end
+	local result: { [string]: number } = {}
+	if toA and byId[tsunagari.kyotenA] then
+		result[tsunagari.kyotenA] = michi.toA
+	end
+	if toB and byId[tsunagari.kyotenB] then
+		result[tsunagari.kyotenB] = michi.toB
+	end
+	return result
+end
+
+-- 部隊が今の位置から to へまっすぐ向かう道筋が、自分の軍を止める落石の岩の並びを横切るか（butai.yokogiru。無ければ butai.iwa の
+-- 並びを線分で見る。並びの縁に触れるだけは横切らない）。岩が無ければ false
+local function yokogiruOf(butai: Butai, to: Point): boolean
+	local check = butai.yokogiru
+	if check then
+		return check(to)
+	end
+	local iwa = butai.iwa
+	if not iwa or #iwa == 0 then
+		return false
+	end
+	local list: { Rakuseki.Narabi } = {}
+	for _, item in iwa do
+		table.insert(list, item.narabi)
+	end
+	return Rakuseki.yokogiru(list, butai.position.x, butai.position.z, to.x, to.z, 0)
+end
+
+-- 部隊を止める落石の岩の並び（窓口の確かめ用。HoshinService の DumpHoshin）。落石地点 ID から引く、部隊の位置の、岩の並びの
+-- 真ん中の線から区間の向き（kyotenA から kyotenB）への距離。岩が無ければ nil
+function Hoshin.iwaKyoriOf(butai: Butai): { [string]: number }?
+	local iwa = butai.iwa
+	if not iwa or #iwa == 0 then
+		return nil
+	end
+	local result: { [string]: number } = {}
+	for _, item in iwa do
+		local narabi = item.narabi
+		local dx, dz = butai.position.x - narabi.x, butai.position.z - narabi.z
+		result[item.chiten] = dx * narabi.uz - dz * narabi.ux
+	end
+	return result
 end
 
 -- 部隊の今の位置から、まっすぐか道に沿って向かえる拠点とそこまでの道のり。拠点の中にとどまっていれば、その拠点（start）だけ。
@@ -561,6 +663,10 @@ end
 -- - 進んでいる道（最後にいた拠点と向かっている拠点の間）が塞がれたら、最後にいた拠点だけ（引き返す）
 -- - 今いる道が塞がれていれば、その道の端は最後にいた拠点だけを入れ、最後にいた拠点との間を塞がれた拠点も入れない
 --   （岩を越えない。引き返している途中で、塞がれた道の先へ向き直らない）
+-- - 今いる道に自分の軍を止める落石の岩があれば（部隊の iwa。#99 の PM判断 2026-10-23 15:45）、道に沿って岩を越えずに向かえる
+--   端の拠点だけ（iwaHashiOf。岩を越えた所で岩を落とされた部隊は、岩の向こうの最後にいた拠点へ引き返さず、今いる側の端から測る）
+-- - まっすぐ向かう拠点（最後にいた拠点・向かっている拠点）は、まっすぐ向かう道筋が自分の軍を止める落石の岩の並びを横切るなら
+--   入れない（yokogiruOf）
 local function sourcesOf(
 	butai: Butai,
 	byId: { [string]: Kyoten },
@@ -584,12 +690,20 @@ local function sourcesOf(
 		end
 		return sources, nil, michi
 	end
+	-- 部隊は、今いる道の岩のどちら側にいるかで向かえる端を決める（#99 の PM判断 2026-10-23 15:45。上忍の hashi と同じ考え）
+	if not hashi then
+		local iwaHashi = iwaHashiOf(butai, byId, michi)
+		if iwaHashi then
+			return iwaHashi, nil, michi
+		end
+	end
 	local mokutekiKyoten = butai.mokutekiKyoten
 	if
 		kyoten
 		and byId[kyoten]
 		and mokutekiKyoten
 		and blockedBetween(tsunagariList, kyoten, mokutekiKyoten, butai.gun)
+		and not yokogiruOf(butai, { x = byId[kyoten].x, z = byId[kyoten].z })
 	then
 		local item = byId[kyoten]
 		return { [kyoten] = distance(butai.position.x, butai.position.z, item.x, item.z) }, nil, michi
@@ -607,6 +721,10 @@ local function sourcesOf(
 			and item.id ~= kyoten
 			and blockedBetween(tsunagariList, kyoten, item.id, butai.gun)
 		then
+			return
+		end
+		-- まっすぐ向かう道筋が、自分の軍を止める落石の岩の並びを横切る拠点へは向かわない（#99）
+		if item and length == nil and yokogiruOf(butai, { x = item.x, z = item.z }) then
 			return
 		end
 		if item and sources[item.id] == nil then
@@ -1084,7 +1202,9 @@ function Hoshin.decide(
 			for _, teki in tekiList do
 				if teki.gun == opponent then
 					local gap = distance(tanto.x, tanto.z, teki.position.x, teki.position.z)
-					if gap <= p.GeigekiDistance and gap < bestDistance then
+					-- まっすぐ向かう道筋が自分の軍を止める落石の岩の並びを横切る相手は、迎え撃たない（#99 の PM判断
+					-- 2026-10-23 15:45。部隊のデータが岩を通り抜けて迎え撃ちに行かない）
+					if gap <= p.GeigekiDistance and gap < bestDistance and not yokogiruOf(butai, teki.position) then
 						best = teki
 						bestDistance = gap
 					end

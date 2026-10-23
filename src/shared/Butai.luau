@@ -91,6 +91,25 @@ function Butai.advance(position: Point, route: { Point }, distance: number): (Po
 	return current, rest
 end
 
+-- 部隊を dt 秒ぶん、速さ speed（スタッド/秒）で動かすときに通る点（step と同じ進み方で、たどり着く経由点と止まる位置。
+-- 今の位置は含まない）。目的地が無ければ空。部隊は書き換えない（進める前に、その一歩が落石の岩を横切らないかを見る。#99）
+function Butai.stepPath(butai: Butai, speed: number, dt: number): { Point }
+	local route = Butai.routeOf(butai)
+	if #route == 0 then
+		return {}
+	end
+	local position, rest = Butai.advance(butai.position, route, speed * dt)
+	local path: { Point } = {}
+	for index = 1, #route - #rest do
+		table.insert(path, { x = route[index].x, z = route[index].z })
+	end
+	local last = path[#path]
+	if not last or last.x ~= position.x or last.z ~= position.z then
+		table.insert(path, position)
+	end
+	return path
+end
+
 -- 部隊を dt 秒ぶん、速さ speed（スタッド/秒）で目的地へ向けて動かす。目的地に着いたら目的地を外して止まる。
 -- 動かしたら true。目的地が無ければ何もしない
 function Butai.step(butai: Butai, speed: number, dt: number): boolean
@@ -159,6 +178,36 @@ function Butai.keiyutenBetween(tsunagariList: { Tsunagari }, from: string, to: s
 		end
 	end
 	return nil
+end
+
+-- 拠点の中心 start から経由点 keiyuten をたどって goal へ向かう道のうち、position より先の経由点（start → keiyuten → goal を
+-- 結んだ線で position に一番近い区間の、終わりの点から後の経由点。同じ近さなら前の区間）。道の途中にいる部隊を道の先の拠点へ
+-- 向かわせ直すときに、通り過ぎた経由点へ戻らない（#99。戻ると、後ろに落とされた落石の岩を横切る）。start の近くにいれば
+-- keiyuten の写しのまま
+function Butai.keiyutenAhead(start: Point, keiyuten: { Point }, goal: Point, position: Point): { Point }
+	local points: { Point } = { start }
+	for _, point in keiyuten do
+		table.insert(points, point)
+	end
+	table.insert(points, goal)
+	local best, bestGap = 1, math.huge
+	for index = 1, #points - 1 do
+		local a, b = points[index], points[index + 1]
+		local dx, dz = b.x - a.x, b.z - a.z
+		local length2 = dx * dx + dz * dz
+		local t = if length2 > 0
+			then math.clamp(((position.x - a.x) * dx + (position.z - a.z) * dz) / length2, 0, 1)
+			else 0
+		local gap = Butai.distance(position, { x = a.x + dx * t, z = a.z + dz * t })
+		if gap < bestGap then
+			best, bestGap = index, gap
+		end
+	end
+	local result: { Point } = {}
+	for index = best, #keiyuten do
+		table.insert(result, { x = keiyuten[index].x, z = keiyuten[index].z })
+	end
+	return result
 end
 
 return Butai

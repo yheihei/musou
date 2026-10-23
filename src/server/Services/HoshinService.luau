@@ -15,6 +15,15 @@
 --   なければ、そこへもまっすぐ向かえるものとする。#113 の PM判断 2026-10-21 21:35）。今いる道を探すため、つながりの経由点も
 --   判断に渡す。窓口の DumpHoshin の michi・kiten で、今いる道と測り始める拠点までの道のりを見る
 -- - 迎え撃つときは、相手の部隊の今の位置へまっすぐ向かう。判断し直すたびに向かう先を相手の位置に合わせる
+-- - 秘計の落石の岩（#99 の PM判断 2026-10-23 15:45。#129 で上忍に入れた「岩を越えずに向かえる側から測る」を部隊にも使う）。
+--   部隊の軍を止める岩があれば、判断に岩を落とした区間と並び（RakusekiService.iwaListOf）と、まっすぐ向かう道筋（道の障壁を
+--   置いている間は、範囲の中だけを通るように直した道筋）が岩を横切るかを見る関数を渡す。今いる道に岩があれば道に沿って岩を越えずに
+--   向かえる端の拠点から測り（岩を越えた所で岩を落とされた部隊も、岩の向こうの最後にいた拠点へ引き返さない）、岩を横切る迎え撃ちの
+--   相手とまっすぐ向かう拠点は選ばない。今いる側から行ける先が無ければその場で待ち、判断の間隔ごとに判断し直す。
+--   岩を落としたら（RakusekiService.otoshita）、塞いだ軍の方針で動く部隊を次の判断を待たずに判断し直す。判断の間は、進む一歩が
+--   岩を横切る部隊を ButaiService が止め（方針で動く部隊を setIwaTomeProvider で渡す。目的地を差し替えた部隊と将へ走る増援の部隊は
+--   止めない）、止められた部隊は同じ拠点へ向かう判断でも道筋を決め直す。岩に止められない軍は今までどおり。
+--   窓口の DumpHoshin の部隊の iwa で、岩ごとの部隊の位置の、岩の並びの真ん中の線からの距離を見る
 -- - 交戦中と、交戦中の敵の手前で待っている間、部隊は動かない（ButaiService）。目的地だけを決めておく
 -- - 道のりはつながりの経由点を含めた長さで測る。その軍が通れないつながり（落石）は通らない
 -- - 外から目的地を差し替えた部隊（override）は、差し替えている間は判断で目的地を変えない（秘計などに使う。
@@ -75,10 +84,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
+local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
@@ -88,6 +99,7 @@ local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
+local RakusekiService = require(script.Parent.RakusekiService)
 local StageService = require(script.Parent.StageService)
 
 -- 方針で動かす部隊の、配置で決めた方針と担当の拠点
@@ -293,18 +305,21 @@ local function tekiInputs(): { Hoshin.Teki }
 	return result
 end
 
--- 判断に沿って部隊の目的地を決める。同じ先へ向かっている間は決め直さない（経由点をたどり直さない）
+-- 判断に沿って部隊の目的地を決める。同じ先へ向かっている間は決め直さない（経由点をたどり直さない）。
+-- ただし、進む一歩が自分の軍を止める落石の岩を横切るので止められた部隊（ButaiService.isIwaTomari）は、同じ拠点へ向かう判断でも
+-- 今の位置から道筋を決め直す（#99。岩の手前で止まり続けない）
 local function apply(butai: Butai.Butai, decision: Hoshin.Decision)
+	local tomatta = ButaiService.isIwaTomari(butai.id)
 	if decision.kind == "Kyoten" then
 		local target = decision.kyoten :: string
 		local next = decision.next
 		if next then
-			if butai.mokutekiKyoten ~= next then
+			if butai.mokutekiKyoten ~= next or tomatta then
 				ButaiService.moveToKyoten(butai.id, next)
 			end
 		elseif not KyotenService.contains(target, butai.position) then
 			-- 道筋の上では着いているが、迎え撃った帰りなどで拠点の範囲の外にいる
-			if butai.mokutekiKyoten ~= target then
+			if butai.mokutekiKyoten ~= target or tomatta then
 				ButaiService.moveToKyoten(butai.id, target)
 			end
 		elseif butai.mokutekichi then
@@ -724,11 +739,32 @@ local function markTeishi(now: number)
 	end
 end
 
+-- 部隊が今の位置 (x, z) から to へまっすぐ向かうときの部隊のデータの道筋（道の障壁を置いている間は、ButaiService が
+-- setMokutekichi で直すのと同じく、範囲の中だけを通るように直した道筋）が、岩の並びの一覧 list を横切るかを見る関数
+-- （Hoshin の部隊の yokogiru。#99）。道の障壁を置いていなければ nil（Hoshin が線分で見る）
+local function yokogiruInputOf(x: number, z: number, list: { Rakuseki.Fusagi }): ((to: Hoshin.Point) -> boolean)?
+	if not MichiShohekiService.isActive() then
+		return nil
+	end
+	local narabi: { Rakuseki.Narabi } = {}
+	for _, item in list do
+		table.insert(narabi, item.narabi)
+	end
+	return function(to: Hoshin.Point): boolean
+		local route = MichiShohekiService.route(x, z, { { x = to.x, z = to.z } })
+		return Rakuseki.yokogiruMichi(narabi, x, z, route, 0)
+	end
+end
+
 -- 方針で動かす部隊を判断に渡す形にする（think と窓口の DumpHoshin が使う）。最後に着いた拠点の無い部隊（拠点の外に置いて
 -- 奇襲した伏兵部隊。#113）は、担当の拠点（奇襲した位置に一番近い自分の軍の拠点）から来たものとして渡す（道のりは今いる道の
--- 両端から測り、担当の拠点へもまっすぐ向かえるものとする）
+-- 両端から測り、担当の拠点へもまっすぐ向かえるものとする）。
+-- 部隊の軍を止める落石の岩があれば、岩を落とした区間と並び（iwa）と、まっすぐ向かう道筋が岩を横切るかを見る関数（yokogiru）も
+-- 渡す（#99 の PM判断 2026-10-23 15:45。岩を越えずに今いる側から測り、岩の向こうへまっすぐ向かわない。岩に止められない軍は渡さない）
 local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 	local kyoten = butai.kyoten or entry.tanto
+	local iwa = RakusekiService.iwaListOf(butai.gun)
+	local iwaInput = if #iwa > 0 then iwa else nil
 	return {
 		id = butai.id,
 		gun = butai.gun,
@@ -741,7 +777,24 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		heisu = butai.heisu,
 		prevKyoten = prevKyotenOf[butai.id],
 		previous = decisions[butai.id],
+		iwa = iwaInput,
+		yokogiru = if iwaInput then yokogiruInputOf(butai.position.x, butai.position.z, iwaInput) else nil,
 	}
+end
+
+-- 方針で動かす部隊 butai の行き先を判断し、目的地と理由を渡す（think と、岩を落としたときの rethinkIwa が使う）
+local function decideButai(
+	butai: Butai.Butai,
+	entry: Entry,
+	kyotenList: { Hoshin.Kyoten },
+	tsunagariList: { Hoshin.Tsunagari },
+	tekiList: { Hoshin.Teki }
+)
+	local decision = Hoshin.decide(butaiInputOf(butai, entry), kyotenList, tsunagariList, tekiList)
+	decisions[butai.id] = decision
+	apply(butai, decision)
+	ButaiService.setRiyu(butai.id, decision.riyu, if decision.kind == "Kyoten" then decision.kyoten else nil)
+	trackTettai(butai, decision)
 end
 
 -- 方針で動かす部隊の目的地と、部隊を失った上忍の合流先を決め直す
@@ -783,13 +836,29 @@ local function think()
 			ButaiService.setRiyu(butai.id, nil)
 			continue
 		end
-		local decision = Hoshin.decide(butaiInputOf(butai, entry), kyotenList, tsunagariList, tekiList)
-		decisions[butai.id] = decision
-		apply(butai, decision)
-		ButaiService.setRiyu(butai.id, decision.riyu, if decision.kind == "Kyoten" then decision.kyoten else nil)
-		trackTettai(butai, decision)
+		decideButai(butai, entry, kyotenList, tsunagariList, tekiList)
 	end
 	thinkJonin(kyotenList, tsunagariList, tekiList)
+end
+
+-- 岩を落として軍 gun を塞いだら（RakusekiService.otoshita）、その軍の方針で動く部隊（目的地を差し替えた部隊と将へ走る増援の部隊を
+-- 除く）の行き先を、次の判断を待たずに決め直す（#99 の PM判断 2026-10-23 15:45。岩を越えた所で岩を落とされた部隊が、前の道筋の
+-- まま岩の向こうへ戻らない）。部隊を失った上忍は次の判断のまま（歩く道筋の決め直しは上忍の歩きが岩を見て行う。#129）
+local function rethinkIwa(gun: Gun.Gun)
+	if StageService.getPhase() ~= "Battle" or not enabled then
+		return
+	end
+	local kyotenList = kyotenInputs()
+	local tsunagariList = tsunagariInputs()
+	local tekiList = tekiInputs()
+	for _, butai in ButaiService.list() do
+		local entry = entries[butai.id]
+		if butai.gun ~= gun or not entry or overrides[butai.id] or ButaiService.zoenOf(butai.id) then
+			continue
+		end
+		trackKyoten(butai)
+		decideButai(butai, entry, kyotenList, tsunagariList, tekiList)
+	end
 end
 
 -- 増援の道筋（#181 の PM判断 2026-10-23 00:38。Hoshin.zoenMichi）。上忍 joninId が部隊 butaiId を率いていれば部隊の位置・最後に
@@ -1005,7 +1074,18 @@ local function describe(): { [string]: any }
 			continue
 		end
 		-- 今の位置から測る起点（#113。方針で動く部隊だけ）。今いる道と、まっすぐか道に沿って向かえる拠点までの道のり
-		local kiten = if entry then Hoshin.kitenOf(butaiInputOf(butai, entry), kyotenList, tsunagariList) else nil
+		local input = if entry then butaiInputOf(butai, entry) else nil
+		local kiten = if input then Hoshin.kitenOf(input, kyotenList, tsunagariList) else nil
+		-- 部隊の軍を止める落石の岩ごとの、部隊の位置の岩の並びの真ん中の線からの距離（#99。+ は区間の kyotenB の側）
+		local iwaKyori: { [string]: number }? = nil
+		local kyori = if input then Hoshin.iwaKyoriOf(input) else nil
+		if kyori then
+			local rounded = {}
+			for chiten, value in kyori do
+				rounded[chiten] = round(value)
+			end
+			iwaKyori = rounded
+		end
 		local kitenDorori: { [string]: number }? = nil
 		if kiten then
 			local dorori = {}
@@ -1065,6 +1145,7 @@ local function describe(): { [string]: any }
 			override = overrideText,
 			michi = if kiten then kiten.michi else nil,
 			kiten = kitenDorori,
+			iwa = iwaKyori,
 			-- 合流先と同じ選び方の最後の判断（#181 の再編中断の部隊だけ）
 			gouryu = if gouryu
 				then { kind = gouryu.kind, kyoten = gouryu.kyoten, next = gouryu.next, riyu = gouryu.riyu }
@@ -1171,7 +1252,8 @@ local function registerDebugCommands()
 		"方針で動く部隊ごとの方針・担当の拠点・今いる拠点・向かっている拠点・最後の判断（撤退の続きなら後方を失った攻め先 semesaki）・"
 			.. "差し替えた目的地・位置と、撤退の続きを始めてからの秒数（tettaiByo）・離れた相手（tettaiAite）・行き先へ動いているか"
 			.. "（tettaiIdo。個体がプレイヤーを狙わずに部隊について歩く間）・今いる道（michi）と道のりを測り始める拠点までの道のり"
-			.. "（kiten）と、部隊を失った上忍の合流先の判断（jonin の decision）・単騎で戦う上忍（#181）の様子 tanki と単騎の判断"
+			.. "（kiten）・部隊の軍を止める落石の岩ごとの、部隊の位置の岩の並びの真ん中の線から区間の向き（kyotenA から kyotenB）への"
+			.. "距離（iwa。#99）と、部隊を失った上忍の合流先の判断（jonin の decision）・単騎で戦う上忍（#181）の様子 tanki と単騎の判断"
 			.. " tankiDecision（迎え撃ちは相手の部隊 butai も）を JSON で返す",
 		function()
 			return HttpService:JSONEncode(describe())
@@ -1313,6 +1395,21 @@ function HoshinService.start()
 		local jonin = JoninService.get(joninId)
 		local butaiId = if jonin then jonin.butai else nil
 		return butaiId ~= nil and HoshinService.isTettaiIdo(butaiId)
+	end)
+	-- 方針の判断で動く部隊（目的地を差し替えた部隊と将へ走る増援の部隊を除く）は、進む一歩が自分の軍を止める落石の岩を横切るなら
+	-- 止め、岩を落としたら次の判断を待たずに行き先を決め直す（#99 の PM判断 2026-10-23 15:45）
+	ButaiService.setIwaTomeProvider(function(butaiId: string): boolean
+		return enabled
+			and StageService.getPhase() == "Battle"
+			and entries[butaiId] ~= nil
+			and overrides[butaiId] == nil
+			and ButaiService.zoenOf(butaiId) == nil
+	end)
+	RakusekiService.otoshita:Connect(function(gun: Gun.Gun)
+		local ok, err = pcall(rethinkIwa, gun)
+		if not ok then
+			warn(`HoshinService: 岩を落とした後の判断をできなかった: {err}`)
+		end
 	end)
 	-- 上忍が落石の岩を回る迂回路は、方針の道のりと同じく、自分の軍の拠点だけを通り抜ける（相手の軍と無所属の拠点には入れるが、
 	-- 先へは進まない。#129 の PM判断 2026-10-22 09:45）
