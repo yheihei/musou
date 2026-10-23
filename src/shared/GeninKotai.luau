@@ -43,13 +43,25 @@
 --   味方軍によらない分（normal。まとまりの枠が減ったなど）と、味方軍の枠を空ける分（reclaim。h のために減った分）に分ける
 --   （returnCounts）。まとまりの敵軍の全部隊の個体を出撃メンバーから遠い順に並べ、reclaim は視界の外の個体だけから
 --   （canReclaim。遠くても視界の中の個体は消さない）、normal は出し入れの決まり（canPop。視界の外か、全員から PopDistance
---   より遠い）で戻す（pickGroupReturns）。片方の部隊の個体がすべて視界の中でも、ほかの部隊の視界の外の個体から返せる
+--   より遠い）で戻す（pickGroupReturns）。片方の部隊の個体がすべて視界の中でも、ほかの部隊の視界の外の個体から返せる。
+--   将へ走る増援の個体は、ほかの個体の後に見る（#181）
 -- - 敵軍の部隊ごとの目標は、出す側（fill の足りない数）にだけ使う。戻した結果、目標より多い部隊と少ない部隊が
 --   残ってよい（まとまりの予算で出しすぎない）。味方軍の部隊と、どのまとまりにも入らない部隊は、部隊ごとに戻す
 -- - 返却を求めている（今出せる）味方軍の部隊がいるまとまりでは、敵軍の補充を止める。空いた枠は待っている味方軍に先に回す
 -- - 出す順（fill）は、味方軍の足りない部隊が先で、次に敵軍。まとまりの予算（Q − まとまりの出ている数）、味方軍の予算
 --   （a − まとまりの味方軍の出ている数）、全体の予算（呼ぶ側が渡す）を超えない。出しに行った数・出した数・出す位置が無く
 --   出せなかった数・全体の予算が尽きて出しに行かなかった数を内訳（FillNote）に添える（#76 の負荷の記録が使う。出し方は変えない）
+--
+-- 将へ走る増援の部隊（ButaiState の zoen。#181 の PM判断 2026-10-23 17:45「空いた枠を近傍の増援へ優先配分する。目の前の交戦兵を
+-- 消して枠を作らない」）。全体の上限・味方軍の割合・まとまりの枠・返却の数（normal・reclaim）の決まりは変えない
+-- - 部隊ごとの目標（味方軍の目標の合計 a と、敵軍の枠 C の分け方）は、まとまりの中の増援の部隊へ先に兵数まで分け（増援の部隊が
+--   いくつもあれば、その間は兵数の比）、残りをほかの部隊へ兵数の比で分ける（bunpai）。目標の合計は変わらないので、敵軍が
+--   まとまりで戻す数も変わらない（空いた枠をどの部隊へ出すかだけが変わる）。味方軍の将の部隊は目標より多い個体を出し入れの
+--   決まり（canPop）で戻すので、視界の中の近い個体は消えない
+-- - 出す順（fill）は、軍ごとに増援の部隊を先にする（味方軍が先なのは今までどおり）
+-- - 目標より多い個体を戻すとき（pickReturns）は、走っている増援の個体（ReturnCandidate の zoen）を、ほかの個体より後に見る
+--   （遠い順のままだと、将の後ろから走る増援の個体が先に戻る）
+-- - 増援の部隊は、部隊の周りに視界の外が無くても視界の中に煙玉で出せる（kemuriOf）。返却の求めを決める「今出せるか」にも数える
 --
 -- 出す位置と空待ち（ringReach・updateKaramachi。#76）
 -- - 出す位置は部隊の位置の周り（Spread の円）から選び、出し入れしてよい位置（canPop）が無ければ、Spread〜WideSpread の輪の
@@ -68,8 +80,16 @@ export type Params = {
 	haibun: Config.KotaiHaibunSection?,
 }
 
--- 部隊の今の様子。present は今出している個体の数
-export type ButaiState = { id: string, gun: Gun.Gun, x: number, z: number, heisu: number, present: number }
+-- 部隊の今の様子。present は今出している個体の数、zoen は将へ走る増援の部隊か（目標と出す順を先にする。#181）
+export type ButaiState = {
+	id: string,
+	gun: Gun.Gun,
+	x: number,
+	z: number,
+	heisu: number,
+	present: number,
+	zoen: boolean?,
+}
 
 -- まとまりの枠（窓口の確認用の値も含む）
 export type WakuGroup = {
@@ -104,6 +124,8 @@ export type WakuPlan = {
 	heisuOf: { [string]: number },
 	-- 敵軍の部隊 ID（出す対象でない部隊も含む。渡した順）
 	tekiButai: { string },
+	-- 将へ走る増援の部隊 ID（ButaiState の zoen。#181）
+	zoen: { [string]: boolean },
 	groups: { WakuGroup },
 }
 
@@ -154,6 +176,43 @@ export type RequestNote = {
 
 local GeninKotai = {}
 
+-- まとまりの中の部隊 ids へ total を分ける（部隊の目標は兵数を超えない。ids と同じ並びで返す）。将へ走る増援の部隊（zoen）があれば
+-- 先に兵数まで分け（増援の部隊どうしは兵数の比）、残りをほかの部隊へ兵数の比で分ける（#181）。増援の部隊が無ければ、全部の部隊へ
+-- 兵数の比で分ける（KotaiHaibun.split と同じ）。どちらでも合計は min(total, 兵数の合計)
+local function bunpai(
+	ids: { string },
+	heisuOf: { [string]: number },
+	zoen: { [string]: boolean },
+	total: number
+): { number }
+	local yusen, hoka = {}, {}
+	for position, id in ids do
+		table.insert(if zoen[id] then yusen else hoka, position)
+	end
+	local function splitOf(positions: { number }, amount: number): ({ number }, number)
+		local heisuList = {}
+		for _, position in positions do
+			table.insert(heisuList, heisuOf[ids[position]])
+		end
+		local shares = KotaiHaibun.split(heisuList, heisuList, amount)
+		local given = 0
+		for _, share in shares do
+			given += share
+		end
+		return shares, given
+	end
+	local result: { number } = {}
+	local yusenShares, given = splitOf(yusen, total)
+	for index, position in yusen do
+		result[position] = yusenShares[index]
+	end
+	local hokaShares = splitOf(hoka, math.max(math.floor(total), 0) - given)
+	for index, position in hoka do
+		result[position] = hokaShares[index]
+	end
+	return result
+end
+
 -- 両軍の部隊の目標を決めるための枠の計画。cap は両軍とパーティー全体の合計の上限、rate はまとまりの取り分のうち
 -- 味方軍に回す割合の上限（0〜1）。敵軍の目標は、味方軍が押さえている数を渡して tekiTargets で決める
 function GeninKotai.planWaku(
@@ -177,11 +236,15 @@ function GeninKotai.planWaku(
 	local heisuOf: { [string]: number } = {}
 	local gunOf: { [string]: Gun.Gun } = {}
 	local tekiButai: { string } = {}
+	local zoen: { [string]: boolean } = {}
 	local eligible: { KotaiHaibun.ButaiInput } = {}
 	for _, entry in butai do
 		local heisu = math.max(math.floor(entry.heisu), 0)
 		heisuOf[entry.id] = heisu
 		gunOf[entry.id] = entry.gun
+		if entry.zoen then
+			zoen[entry.id] = true
+		end
 		if entry.gun == "Mikatagun" then
 			mikataTargets[entry.id] = 0
 		else
@@ -253,11 +316,8 @@ function GeninKotai.planWaku(
 	for index, group in groups do
 		group.quota = quotas[index]
 		group.mikataTarget = math.min(group.mikataHeisu, group.mikataCap, group.quota)
-		local heisuList = {}
-		for _, id in group.mikataButai do
-			table.insert(heisuList, heisuOf[id])
-		end
-		local targets = KotaiHaibun.split(heisuList, heisuList, group.mikataTarget)
+		-- 増援の部隊へ先に分ける（#181）
+		local targets = bunpai(group.mikataButai, heisuOf, zoen, group.mikataTarget)
 		for position, id in group.mikataButai do
 			mikataTargets[id] = targets[position]
 		end
@@ -269,6 +329,7 @@ function GeninKotai.planWaku(
 		groupOf = groupOf,
 		heisuOf = heisuOf,
 		tekiButai = tekiButai,
+		zoen = zoen,
 		groups = groups,
 	}
 end
@@ -291,7 +352,8 @@ function GeninKotai.heldOf(plan: WakuPlan, present: { [string]: number }, reques
 end
 
 -- 敵軍の部隊ごとの目標。held はまとまりごとの味方軍が押さえている数（heldOf）で、0〜Q に収めて使う。
--- 敵軍の枠 C = Q − h を、まとまりの中の敵軍の部隊へ兵数の比で分ける（部隊の目標は兵数を超えない）
+-- 敵軍の枠 C = Q − h を、まとまりの中の敵軍の部隊へ兵数の比で分ける（部隊の目標は兵数を超えない。将へ走る増援の部隊へ先に
+-- 兵数まで分ける。#181）
 function GeninKotai.tekiTargets(plan: WakuPlan, held: { number }): TekiPlan
 	local targets: { [string]: number } = {}
 	for _, id in plan.tekiButai do
@@ -304,11 +366,7 @@ function GeninKotai.tekiTargets(plan: WakuPlan, held: { number }): TekiPlan
 		local quota = group.quota - h
 		heldResult[index] = h
 		quotas[index] = quota
-		local heisuList = {}
-		for _, id in group.tekiButai do
-			table.insert(heisuList, plan.heisuOf[id])
-		end
-		local shares = KotaiHaibun.split(heisuList, heisuList, quota)
+		local shares = bunpai(group.tekiButai, plan.heisuOf, plan.zoen, quota)
 		for position, id in group.tekiButai do
 			targets[id] = shares[position]
 		end
@@ -463,13 +521,15 @@ function GeninKotai.updateRequests(
 end
 
 -- 目標より多い個体を戻すときの候補。item は呼ぶ側の個体（体のモデルなど）、butai はその部隊 ID、
--- distance は戦場を見ている出撃メンバーまでの一番近い水平の距離
-export type ReturnCandidate<T> = { item: T, butai: string, distance: number }
+-- distance は戦場を見ている出撃メンバーまでの一番近い水平の距離、zoen は将へ走る増援の部隊の個体か（ほかの候補より後に見る。#181）
+export type ReturnCandidate<T> = { item: T, butai: string, distance: number, zoen: boolean? }
 
 -- 戻す個体を、出撃メンバーから遠い順に count 体まで選ぶ（同じ距離なら部隊 ID の順、同じ部隊なら渡した順）。
+-- 将へ走る増援の個体（zoen）は、ほかの候補をすべて見た後に、その中で遠い順に見る（#181 の PM判断 2026-10-23 17:45。遠い順だけだと、
+-- 将の後ろから走って来る増援の個体が先に戻る）。
 -- canReturn が false の候補（戻してはいけない個体。決まりは pickGroupReturns の canPop と canReclaim）は飛ばして、
 -- 次に遠い候補を見る。
--- 戻せる候補が足りなければ、戻せる分だけを選ぶ。count 体を選び終えたら canReturn を呼ばない。選んだ候補を遠い順に返す
+-- 戻せる候補が足りなければ、戻せる分だけを選ぶ。count 体を選び終えたら canReturn を呼ばない。選んだ候補を見た順に返す
 function GeninKotai.pickReturns<T>(
 	candidates: { ReturnCandidate<T> },
 	count: number,
@@ -480,6 +540,10 @@ function GeninKotai.pickReturns<T>(
 		table.insert(order, { candidate = candidate, index = index })
 	end
 	table.sort(order, function(a, b)
+		local zoenA, zoenB = a.candidate.zoen == true, b.candidate.zoen == true
+		if zoenA ~= zoenB then
+			return zoenB
+		end
 		if a.candidate.distance ~= b.candidate.distance then
 			return a.candidate.distance > b.candidate.distance
 		end
@@ -558,6 +622,56 @@ function GeninKotai.canReclaim(seen: boolean): boolean
 	return not seen
 end
 
+-- 部隊の周りと輪に視界の外の位置が無いときに、視界の中にも煙玉で出してよい理由。Karamachi は空待ちが続いた拠点の敵軍の部隊（#76）、
+-- Zoen は将へ走る増援の部隊（#181）
+export type Kemuri = "Karamachi" | "Zoen"
+
+-- 視界の中にも煙玉で出してよいか（karamachi は空待ちが続いた拠点の部隊か、zoen は将へ走る増援の部隊か）。出してよければその理由、
+-- だめなら nil。個体を出すときと、味方軍の部隊が返却を求めるかを決める「今出せるか」の両方で同じ決まりを使う（#181 の PM判断
+-- 2026-10-23 17:45。前は「今出せるか」が煙玉を数えず、周りがすべて視界の中の増援の部隊は、出せるのに返却を求めなかった）
+function GeninKotai.kemuriOf(karamachi: boolean, zoen: boolean): Kemuri?
+	if karamachi then
+		return "Karamachi"
+	end
+	return if zoen then "Zoen" else nil
+end
+
+-- 将へ走る増援の部隊の個体が目標に足りない理由の手がかり（#181 の PM判断 2026-10-23 17:45 の確認用。窓口の DumpZoenWaku。動きは変えない）。
+-- Taru は目標まで出ている、Mokuhyo0 は目標が 0（実体化圏の外など）、Zentai は全体の上限まで出ている、Matomari はまとまりの枠が
+-- 埋まっている、Mikata は味方軍の枠が埋まっている（味方軍だけ）、Dasenai は枠は空いているのに出ていない（出す位置が無いか、
+-- 次の判断を待っている）
+export type AkiRiyu = "Taru" | "Mokuhyo0" | "Zentai" | "Matomari" | "Mikata" | "Dasenai"
+
+export type AkiInput = {
+	target: number,
+	present: number,
+	-- 全体の空き（上限 − 出ている総数）、まとまりの空き（枠 Q − まとまりの出ている数）、味方軍の空き（味方軍の目標の合計 a −
+	-- まとまりの味方軍の出ている数。敵軍の部隊は nil）
+	zentai: number,
+	matomari: number,
+	mikata: number?,
+}
+
+function GeninKotai.akiRiyuOf(input: AkiInput): AkiRiyu
+	if input.target <= 0 then
+		return "Mokuhyo0"
+	end
+	if input.present >= input.target then
+		return "Taru"
+	end
+	if input.zentai <= 0 then
+		return "Zentai"
+	end
+	if input.matomari <= 0 then
+		return "Matomari"
+	end
+	local mikata = input.mikata
+	if mikata and mikata <= 0 then
+		return "Mikata"
+	end
+	return "Dasenai"
+end
+
 -- まとまり index の敵軍の個体を部隊へ戻す数の内訳。present はまとまりの敵軍の部隊の出ている数の合計（倒れかけの個体を含む）、
 -- dying はそのうちの倒れかけの個体の数（すぐに表から外れるので戻さない）。
 -- - normal: 味方軍が何も押さえていないとき（h = 0）の敵軍の目標の合計（枠 Q を兵数の比で分けた数の合計）より多い分。
@@ -582,7 +696,8 @@ function GeninKotai.returnCounts(
 		table.insert(heisuList, plan.heisuOf[id])
 		target += teki.targets[id] or 0
 	end
-	-- 味方軍が押さえていないときの敵軍の目標の合計（tekiTargets と同じ分け方で、枠 Q をそのまま分けた合計）
+	-- 味方軍が押さえていないときの敵軍の目標の合計（tekiTargets と同じ分け方で、枠 Q をそのまま分けた合計。増援の部隊へ先に
+	-- 分けても合計は同じ）
 	local free = 0
 	for _, share in KotaiHaibun.split(heisuList, heisuList, group.quota) do
 		free += share
@@ -598,14 +713,15 @@ end
 -- - normal 体は、残りの候補のうち、出し入れしてよい候補（canPop）から選ぶ
 -- reclaim を先に選ぶ（どちらにも使える視界の外の候補を normal に先に取られ、reclaim に視界の中の候補しか残らないのを防ぐ）。
 -- isSeen と isFar は候補ごとの視界と遠さで、呼ぶ側が決める（見る必要のある候補にだけ、1回ずつ呼ぶ）。
--- 選んだ候補を遠い順に返し、そのうち reclaim で選んだ数を添える
+-- 将へ走る増援の個体（zoen）は、どちらでもほかの候補の後に見る（#181）。
+-- 選んだ候補を遠い順に返し、そのうち reclaim で選んだ数と、reclaim で選んだ候補の集合を添える
 function GeninKotai.pickGroupReturns<T>(
 	candidates: { ReturnCandidate<T> },
 	normal: number,
 	reclaim: number,
 	isSeen: (ReturnCandidate<T>) -> boolean,
 	isFar: (ReturnCandidate<T>) -> boolean
-): ({ ReturnCandidate<T> }, number)
+): ({ ReturnCandidate<T> }, number, { [ReturnCandidate<T>]: boolean })
 	local seenOf: { [ReturnCandidate<T>]: boolean } = {}
 	local function seen(candidate: ReturnCandidate<T>): boolean
 		local cached = seenOf[candidate]
@@ -650,10 +766,10 @@ function GeninKotai.pickGroupReturns<T>(
 		end
 		return order[a] < order[b]
 	end)
-	return picked, #reclaimed
+	return picked, #reclaimed, taken
 end
 
-type Need = { id: string, group: number, mikata: boolean, missing: number }
+type Need = { id: string, group: number, mikata: boolean, zoen: boolean, missing: number }
 
 -- 1回の fill の内訳（#76 の負荷の記録が、上限に届かない理由を数えるのに使う）。want は出しに行った数、spawned は出した数、
 -- miokuri は出す位置が無く出せなかった数（spawn が少なく返した分と、その部隊の全体の予算で抑えた分）、yosan は全体の予算が
@@ -664,7 +780,8 @@ export type FillNote = { want: number, spawned: number, miokuri: number, yosan: 
 -- 目標に足りない部隊へ出す数を決め、spawn(部隊 ID, 出したい数) を呼ぶ。spawn は実際に出した数を返す
 -- （視界の外に出せる位置が無ければ少ない）。present は部隊 ID ごとの今出ている数、budget は全体の予算
 -- （1回の判断の上限と、cap − 出ている総数の小さい方）。
--- 味方軍の足りない部隊を先に（足りない数の多い順、同じなら ID の順）、次に敵軍の足りない部隊を同じ順に回る。
+-- 味方軍の足りない部隊を先に（将へ走る増援の部隊を先に。次に足りない数の多い順、同じなら ID の順。#181）、次に敵軍の足りない
+-- 部隊を同じ順に回る（空いた枠は、近くの増援の部隊へ先に出す）。
 -- まとまりの予算（Q − まとまりの出ている数）、味方軍の予算（a − まとまりの味方軍の出ている数）、全体の予算を超えない。
 -- 補充を止めているまとまり（hojuStopped）の敵軍には出さない。部隊 ID ごとに出した数と、内訳（FillNote）を返す
 function GeninKotai.fill(
@@ -685,14 +802,20 @@ function GeninKotai.fill(
 			mikataPresent += present[id] or 0
 			local missing = (plan.mikataTargets[id] or 0) - (present[id] or 0)
 			if missing > 0 then
-				table.insert(needs, { id = id, group = index, mikata = true, missing = missing })
+				table.insert(
+					needs,
+					{ id = id, group = index, mikata = true, zoen = plan.zoen[id] == true, missing = missing }
+				)
 			end
 		end
 		for _, id in group.tekiButai do
 			tekiPresent += present[id] or 0
 			local missing = (teki.targets[id] or 0) - (present[id] or 0)
 			if missing > 0 and not stopped[index] then
-				table.insert(needs, { id = id, group = index, mikata = false, missing = missing })
+				table.insert(
+					needs,
+					{ id = id, group = index, mikata = false, zoen = plan.zoen[id] == true, missing = missing }
+				)
 			end
 		end
 		groupBudget[index] = math.max(group.quota - mikataPresent - tekiPresent, 0)
@@ -702,6 +825,9 @@ function GeninKotai.fill(
 	table.sort(needs, function(a, b)
 		if a.mikata ~= b.mikata then
 			return a.mikata
+		end
+		if a.zoen ~= b.zoen then
+			return a.zoen
 		end
 		if a.missing ~= b.missing then
 			return a.missing > b.missing

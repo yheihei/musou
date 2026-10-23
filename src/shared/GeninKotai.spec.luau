@@ -958,6 +958,9 @@ test(
 -- - seen の部隊は、個体と周りが出撃メンバーの視界の中で、メンバーから PopDistance 以内（戻すことも出すこともできない）
 -- - farSeen の部隊は、視界の中だが、メンバー全員から PopDistance より遠い（出し入れの決まりでは出し入れできるが、
 --   味方軍の枠を空けるためには戻さない）
+-- - zoen の部隊は、将へ走る増援の部隊（#181）。視界の中でも煙玉で出せる（GeninKotai.kemuriOf）。maeNoKimari なら、目標と出す順を
+--   先にせず、戻すときも後に見ず、返却を求める「今出せるか」に煙玉を数えない（#181 の PM判断 2026-10-23 17:45 の前の決まり。
+--   出すときの煙玉は前から使っている）
 
 type SimButai = { id: string, gun: Gun.Gun, x: number, z: number, heisu: number, present: number }
 
@@ -972,6 +975,8 @@ type Sim = {
 	requests: GeninKotai.Requests,
 	-- 省くと、固定の CAP・RATE・STEP・MAX_PER_TICK
 	settei: SimSettei?,
+	zoen: { [string]: boolean },
+	maeNoKimari: boolean?,
 }
 
 -- 1回の判断で、まとまりの敵軍の個体を戻したときの様子（模擬の確かめ用）
@@ -987,7 +992,14 @@ type SimReturn = {
 }
 
 local function newSim(members: { KotaiHaibun.Member }, butai: { SimButai }): Sim
-	return { members = members, butai = butai, seen = {}, farSeen = {}, requests = { counts = {}, members = {} } }
+	return {
+		members = members,
+		butai = butai,
+		seen = {},
+		farSeen = {},
+		requests = { counts = {}, members = {} },
+		zoen = {},
+	}
 end
 
 -- 部隊の個体と周りが、出撃メンバーの視界にかかるか
@@ -1003,6 +1015,16 @@ end
 -- 出し入れしてよいか（サービスの popSafe と同じ決まり）
 local function simCanPop(sim: Sim, id: string): boolean
 	return GeninKotai.canPop(simSeen(sim, id), simFar(sim, id))
+end
+
+-- 部隊が将へ走る増援の部隊で、目標と出す順と戻す順を先・後にする決まりを使うか
+local function simZoen(sim: Sim, id: string): boolean?
+	return if sim.zoen[id] and not sim.maeNoKimari then true else nil
+end
+
+-- 個体を出せる位置があるか（出し入れしてよいか、増援の部隊なら視界の中の煙玉）
+local function simCanSpawn(sim: Sim, id: string): boolean
+	return simCanPop(sim, id) or GeninKotai.kemuriOf(false, sim.zoen[id] == true) ~= nil
 end
 
 local function simButai(sim: Sim, id: string): SimButai
@@ -1027,17 +1049,23 @@ local function simStep(sim: Sim): (GeninKotai.WakuPlan, { boolean }, { SimReturn
 	local states: { GeninKotai.ButaiState } = {}
 	local present: { [string]: number } = {}
 	for _, entry in sim.butai do
-		table.insert(
-			states,
-			{ id = entry.id, gun = entry.gun, x = entry.x, z = entry.z, heisu = entry.heisu, present = entry.present }
-		)
+		table.insert(states, {
+			id = entry.id,
+			gun = entry.gun,
+			x = entry.x,
+			z = entry.z,
+			heisu = entry.heisu,
+			present = entry.present,
+			zoen = simZoen(sim, entry.id),
+		})
 		present[entry.id] = entry.present
 	end
 	local settei = sim.settei or { cap = CAP, rate = RATE, step = STEP, maxPerTick = MAX_PER_TICK }
 	local plan = GeninKotai.planWaku(states, sim.members, settei.cap, settei.rate, PARAMS)
-	-- 出せる位置は、出し入れしてよい部隊にだけある（視界の中で近い部隊には無い）
+	-- 出せる位置は、出し入れしてよい部隊にだけある（視界の中で近い部隊には無い）。増援の部隊は視界の中の煙玉も数える
+	-- （前の決まりでは数えない）
 	sim.requests = GeninKotai.updateRequests(plan, present, sim.requests, function(id: string): boolean
-		return simCanPop(sim, id)
+		return if sim.maeNoKimari then simCanPop(sim, id) else simCanSpawn(sim, id)
 	end, settei.step)
 	local requests = sim.requests.counts
 	local tekiPlan = GeninKotai.tekiTargets(plan, GeninKotai.heldOf(plan, present, requests))
@@ -1061,7 +1089,10 @@ local function simStep(sim: Sim): (GeninKotai.WakuPlan, { boolean }, { SimReturn
 			local entry = simButai(sim, id)
 			groupPresent += entry.present
 			for _ = 1, entry.present do
-				table.insert(candidates, { item = entry, butai = id, distance = plan.distances[id] })
+				table.insert(
+					candidates,
+					{ item = entry, butai = id, distance = plan.distances[id], zoen = simZoen(sim, id) }
+				)
 			end
 		end
 		local normal, reclaim = GeninKotai.returnCounts(plan, tekiPlan, index, groupPresent, 0)
@@ -1089,7 +1120,7 @@ local function simStep(sim: Sim): (GeninKotai.WakuPlan, { boolean }, { SimReturn
 	end
 	local budget = math.min(settei.maxPerTick, settei.cap - simTotal(sim))
 	GeninKotai.fill(plan, tekiPlan, after, requests, budget, function(id, want)
-		if not simCanPop(sim, id) then
+		if not simCanSpawn(sim, id) then
 			return 0
 		end
 		simButai(sim, id).present += want
@@ -1897,5 +1928,324 @@ test(
 		-- PM判断（#76）の仮の目標「攻撃できる敵も制圧の進みもない状態を 3 秒より長く続けない」
 		expect(p.KaramachiWait >= 0 and p.KaramachiWait + p.Interval < 3).toBe(true)
 		expect(p.KaramachiMinDistance > 0 and p.KaramachiMinDistance < p.WideSpread).toBe(true)
+	end
+)
+
+-- 将へ走る増援の部隊（#181 の PM判断 2026-10-23 17:45「空いた枠を近傍の増援へ優先配分する。目の前の交戦兵を消して枠を作らない」）
+
+local function zoenOf(state: GeninKotai.ButaiState): GeninKotai.ButaiState
+	state.zoen = true
+	return state
+end
+
+test(
+	"増援の部隊は、視界の外が無くても視界の中に煙玉で出せる。空待ちの拠点の部隊は Karamachi",
+	function()
+		expect(GeninKotai.kemuriOf(false, true)).toBe("Zoen")
+		expect(GeninKotai.kemuriOf(true, false)).toBe("Karamachi")
+		expect(GeninKotai.kemuriOf(true, true)).toBe("Karamachi")
+		expect(GeninKotai.kemuriOf(false, false)).toBe(nil)
+	end
+)
+
+test(
+	"味方軍の目標の合計は、まとまりの中の増援の部隊へ先に兵数まで分け、残りを将の部隊へ分ける（前は兵数の比で 9・1）",
+	function()
+		local plan = planOf({ mikata("m1", 0, 50, 30, 10), zoenOf(mikata("z1", 0, -50, 5)) })
+		expect(plan.groups[1].mikataTarget).toBe(10)
+		expect(plan.mikataTargets).toEqual({ m1 = 5, z1 = 5 })
+		expect(plan.zoen).toEqual({ z1 = true })
+		-- 増援の印が無ければ前と同じ
+		local mae = planOf({ mikata("m1", 0, 50, 30, 10), mikata("z1", 0, -50, 5) })
+		expect(mae.mikataTargets).toEqual({ m1 = 9, z1 = 1 })
+	end
+)
+
+test(
+	"敵軍の枠も増援の部隊へ先に分け、増援の部隊が枠より多ければ増援の部隊どうしで兵数の比。合計と戻す数は変わらない",
+	function()
+		local plan = planOf({ teki("t1", 0, -50, 60), zoenOf(teki("tz", 0, 50, 5)) })
+		expect(GeninKotai.tekiTargets(plan, { 0 }).targets).toEqual({ t1 = 35, tz = 5 })
+		local mae = planOf({ teki("t1", 0, -50, 60), teki("tz", 0, 50, 5) })
+		expect(GeninKotai.tekiTargets(mae, { 0 }).targets).toEqual({ t1 = 37, tz = 3 })
+		-- 目標の合計は同じなので、まとまりで戻す数（normal・reclaim）も同じ
+		for _, held in { 0, 2 } do
+			local tekiPlan = GeninKotai.tekiTargets(plan, { held })
+			local tekiMae = GeninKotai.tekiTargets(mae, { held })
+			expect({ GeninKotai.returnCounts(plan, tekiPlan, 1, 45, 0) }).toEqual({
+				GeninKotai.returnCounts(mae, tekiMae, 1, 45, 0),
+			})
+		end
+		-- 敵軍の枠 6 を増援の部隊 5・3 で分ける（兵数の比で 4・2）。将の部隊は 0
+		local many = planOf({ teki("t1", 0, -50, 60), zoenOf(teki("tz1", 0, 50, 5)), zoenOf(teki("tz2", 50, 0, 3)) })
+		expect(GeninKotai.tekiTargets(many, { 34 }).targets).toEqual({ t1 = 0, tz1 = 4, tz2 = 2 })
+	end
+)
+
+test(
+	"出す順は、軍ごとに増援の部隊が先（味方軍が先なのは今までどおり）。空いた1枠は、足りない数の多い将の部隊より近くの増援へ先に回る",
+	function()
+		local butai = {
+			mikata("m1", 0, 50, 30),
+			zoenOf(mikata("mz", 0, 80, 5)),
+			teki("t1", 0, -50, 60),
+			zoenOf(teki("tz", 0, -80, 5)),
+		}
+		local plan = planOf(butai)
+		local teki0 = GeninKotai.tekiTargets(plan, { 0 })
+		expect(plan.mikataTargets).toEqual({ m1 = 5, mz = 5 })
+		expect(teki0.targets).toEqual({ t1 = 35, tz = 5 })
+		local calls, spawn = recorder()
+		GeninKotai.fill(plan, teki0, {}, {}, MAX_PER_TICK, spawn)
+		expect(calls).toEqual({ { id = "mz", want = 5 }, { id = "m1", want = 3 } })
+		local calls2, spawn2 = recorder()
+		GeninKotai.fill(plan, teki0, { mz = 5, m1 = 5 }, {}, MAX_PER_TICK, spawn2)
+		expect(calls2).toEqual({ { id = "tz", want = 5 }, { id = "t1", want = 3 } })
+		-- 全体が埋まっていて、敵軍の将の部隊が1体倒れて空いた1枠は増援へ
+		local teki10 = GeninKotai.tekiTargets(plan, { 10 })
+		local calls3, spawn3 = recorder()
+		GeninKotai.fill(plan, teki10, { mz = 5, m1 = 5, t1 = 29 }, {}, MAX_PER_TICK, spawn3)
+		expect(calls3).toEqual({ { id = "tz", want = 1 } })
+		-- 将の部隊が 5 体倒れて空いた 5 枠も、全部増援へ
+		local calls4, spawn4 = recorder()
+		GeninKotai.fill(plan, teki10, { mz = 5, m1 = 5, t1 = 25 }, {}, MAX_PER_TICK, spawn4)
+		expect(calls4).toEqual({ { id = "tz", want = 5 } })
+		-- 前の決まり（増援の印なし）では、増援の目標は兵数の比で 2 で、足りない数の多い将の部隊へ先に回っていた
+		local mae =
+			planOf({ mikata("m1", 0, 50, 30), mikata("mz", 0, 80, 5), teki("t1", 0, -50, 60), teki("tz", 0, -80, 5) })
+		local maeTeki = GeninKotai.tekiTargets(mae, { 10 })
+		expect(maeTeki.targets).toEqual({ t1 = 28, tz = 2 })
+		local calls5, spawn5 = recorder()
+		GeninKotai.fill(mae, maeTeki, { mz = 1, m1 = 9, t1 = 25 }, {}, MAX_PER_TICK, spawn5)
+		expect(calls5).toEqual({ { id = "t1", want = 3 }, { id = "tz", want = 2 } })
+	end
+)
+
+local function zoenLookedOf(
+	label: string,
+	distance: number,
+	seen: boolean,
+	far: boolean
+): GeninKotai.ReturnCandidate<Looked>
+	return { item = { label = label, seen = seen, far = far }, butai = "Z", distance = distance, zoen = true }
+end
+
+test(
+	"戻す個体は、将の後ろから走る増援の個体をほかの個体の後に見る（遠い順だけだと先に戻った）。ほかに戻せる個体が無ければ増援の個体も戻す",
+	function()
+		local function always(_: GeninKotai.ReturnCandidate<Looked>): boolean
+			return true
+		end
+		local candidates = {
+			zoenLookedOf("増援90", 90, false, false),
+			lookedOf("視界の外60", 60, false, false),
+			lookedOf("視界の外40", 40, false, false),
+		}
+		expect(labelsOf(GeninKotai.pickReturns(candidates, 2, always))).toEqual({ "視界の外60", "視界の外40" })
+		expect(labelsOf(GeninKotai.pickReturns(candidates, 3, always))).toEqual({
+			"視界の外60",
+			"視界の外40",
+			"増援90",
+		})
+		-- ほかの個体が視界の中で近く、戻せなければ増援の個体を戻す
+		local inView = {
+			zoenLookedOf("増援90", 90, false, false),
+			lookedOf("近い視界の中", 20, true, false),
+		}
+		local picked = GeninKotai.pickReturns(inView, 1, function(candidate): boolean
+			return GeninKotai.canPop(candidate.item.seen, candidate.item.far)
+		end)
+		expect(labelsOf(picked)).toEqual({ "増援90" })
+		-- まとまりの返却（reclaim と normal）でも同じ。reclaim で選んだ候補の集合を添える
+		local function isSeen(candidate: GeninKotai.ReturnCandidate<Looked>): boolean
+			return candidate.item.seen
+		end
+		local function isFar(candidate: GeninKotai.ReturnCandidate<Looked>): boolean
+			return candidate.item.far
+		end
+		local groupPicked, reclaimed, reclaimedSet = GeninKotai.pickGroupReturns(candidates, 1, 1, isSeen, isFar)
+		expect(labelsOf(groupPicked)).toEqual({ "視界の外60", "視界の外40" })
+		expect(reclaimed).toBe(1)
+		expect(reclaimedSet[candidates[2]]).toBe(true)
+		expect(reclaimedSet[candidates[3]]).toBe(nil)
+		-- 増援の印が無ければ、前と同じく遠い順で増援の個体が先に戻る
+		local mae = { lookedOf("増援90", 90, false, false), lookedOf("視界の外60", 60, false, false) }
+		expect(labelsOf(GeninKotai.pickReturns(mae, 1, always))).toEqual({ "増援90" })
+	end
+)
+
+test(
+	"増援の個体が足りない理由の手がかりは、目標・全体・まとまり・味方軍の枠の順に見る",
+	function()
+		expect(GeninKotai.akiRiyuOf({ target = 0, present = 0, zentai = 5, matomari = 5, mikata = 5 })).toBe("Mokuhyo0")
+		expect(GeninKotai.akiRiyuOf({ target = 5, present = 5, zentai = 0, matomari = 0, mikata = 0 })).toBe("Taru")
+		expect(GeninKotai.akiRiyuOf({ target = 5, present = 0, zentai = 0, matomari = 0, mikata = 0 })).toBe("Zentai")
+		expect(GeninKotai.akiRiyuOf({ target = 5, present = 0, zentai = 3, matomari = 0, mikata = 0 })).toBe("Matomari")
+		expect(GeninKotai.akiRiyuOf({ target = 5, present = 0, zentai = 3, matomari = 2, mikata = 0 })).toBe("Mikata")
+		expect(GeninKotai.akiRiyuOf({ target = 5, present = 0, zentai = 3, matomari = 2, mikata = 1 })).toBe("Dasenai")
+		-- 敵軍の部隊には味方軍の枠を見ない
+		expect(GeninKotai.akiRiyuOf({ target = 5, present = 0, zentai = 3, matomari = 2 })).toBe("Dasenai")
+	end
+)
+
+-- 視界の中で戦う敵軍の部隊 T（40 体で上限が埋まっている）のまとまりへ、敵軍の増援の部隊 Z が来る
+local function zoenKosenSim(maeNoKimari: boolean): Sim
+	local sim = newSim(ONE, {
+		{ id = "T", gun = "Tekigun", x = 0, z = -30, heisu = 60, present = 40 },
+		{ id = "Z", gun = "Tekigun", x = 0, z = 90, heisu = 5, present = 0 },
+	})
+	sim.seen.T = true
+	sim.zoen.Z = true
+	sim.maeNoKimari = maeNoKimari
+	return sim
+end
+
+test(
+	"模擬: 全体が見えている兵で埋まった交戦中は、増援の個体は出ない（目の前の交戦兵を消さない）。撃破で空いた枠は増援へ先に回り、5 体まで見える（前の決まりは 3 体まで）",
+	function()
+		local sim = zoenKosenSim(false)
+		for _ = 1, 3 do
+			local _, _, returns = simStep(sim)
+			expect(returns[1].picked).toBe(0)
+		end
+		-- 満枠で見える兵だけの場面は、この修正だけでは解決しない
+		expect(presentOf(sim)).toEqual({ T = 40, Z = 0 })
+		local history = {}
+		for _ = 1, 6 do
+			simKill(sim, "T", 1)
+			local _, _, returns = simStep(sim)
+			expect(returns[1].near).toBe(0)
+			table.insert(history, presentOf(sim))
+		end
+		expect(history).toEqual({
+			{ T = 39, Z = 1 },
+			{ T = 38, Z = 2 },
+			{ T = 37, Z = 3 },
+			{ T = 36, Z = 4 },
+			{ T = 35, Z = 5 },
+			-- 増援が目標まで出たら、空いた枠は将の部隊のもの（視界の中で近い T は、ここでは出す位置が無い）
+			{ T = 34, Z = 5 },
+		})
+		local mae = zoenKosenSim(true)
+		for _ = 1, 6 do
+			simKill(mae, "T", 1)
+			simStep(mae)
+		end
+		expect(simButai(mae, "Z").present).toBe(3)
+	end
+)
+
+test(
+	"模擬: 味方軍の枠 10 が将の部隊で埋まった移動中は、視界の外の将の部隊の個体だけ戻して増援に回す。将の部隊が見えていれば戻さず、増援は出ない",
+	function()
+		local function idouSim(seen: boolean, maeNoKimari: boolean): Sim
+			local sim = newSim(ONE, {
+				{ id = "M", gun = "Mikatagun", x = 0, z = 30, heisu = 30, present = 10 },
+				{ id = "Z", gun = "Mikatagun", x = 0, z = 80, heisu = 5, present = 0 },
+			})
+			sim.seen.M = seen
+			sim.zoen.Z = true
+			sim.maeNoKimari = maeNoKimari
+			for _ = 1, 3 do
+				simStep(sim)
+			end
+			return sim
+		end
+		expect(presentOf(idouSim(false, false))).toEqual({ M = 5, Z = 5 })
+		-- 前の決まりでは、増援の目標が兵数の比で 1
+		expect(presentOf(idouSim(false, true))).toEqual({ M = 9, Z = 1 })
+		-- 将の部隊が視界の中で近ければ、目の前の兵を消して枠を作らない（満枠の問題は残る）
+		local seen = idouSim(true, false)
+		expect(presentOf(seen)).toEqual({ M = 10, Z = 0 })
+		expect(seen.requests.counts.Z).toBe(nil)
+	end
+)
+
+-- 視界の外で控える敵軍の部隊 T が上限 40 を埋めたまとまりへ、周りがすべて視界の中の味方軍の増援の部隊 Z が来る
+local function mikataZoenSim(maeNoKimari: boolean, tekiSeen: boolean): Sim
+	local sim = newSim(ONE, {
+		{ id = "T", gun = "Tekigun", x = 0, z = -60, heisu = 60, present = 40 },
+		{ id = "Z", gun = "Mikatagun", x = 0, z = 60, heisu = 5, present = 0 },
+	})
+	sim.seen.Z = true
+	sim.seen.T = tekiSeen
+	sim.zoen.Z = true
+	sim.maeNoKimari = maeNoKimari
+	return sim
+end
+
+test(
+	"模擬: 味方軍の増援の部隊は周りが視界の中でも煙玉で出せるので、敵軍に枠の返却を求め、視界の外の敵軍から返させて出る（前の決まりは求めずに出なかった）",
+	function()
+		local sim = mikataZoenSim(false, false)
+		local history = {}
+		for _ = 1, 4 do
+			simStep(sim)
+			table.insert(history, presentOf(sim))
+		end
+		expect(history).toEqual({
+			{ T = 38, Z = 2 },
+			{ T = 36, Z = 4 },
+			{ T = 35, Z = 5 },
+			{ T = 35, Z = 5 },
+		})
+		expect(sim.requests.counts.Z).toBe(nil)
+		local mae = mikataZoenSim(true, false)
+		for _ = 1, 4 do
+			local _, stopped = simStep(mae)
+			expect(stopped).toEqual({ false })
+		end
+		expect(presentOf(mae)).toEqual({ T = 40, Z = 0 })
+		expect(mae.requests.counts.Z).toBe(nil)
+	end
+)
+
+test(
+	"模擬: 敵軍が視界の中で戦っていれば、味方軍の増援の部隊は求めても敵軍を消さずに待ち、撃破で空いた枠を先にもらう",
+	function()
+		local sim = mikataZoenSim(false, true)
+		for _ = 1, 3 do
+			local _, stopped, returns = simStep(sim)
+			expect(stopped).toEqual({ true })
+			expect(returns[1].picked).toBe(0)
+		end
+		expect(presentOf(sim)).toEqual({ T = 40, Z = 0 })
+		expect(sim.requests.counts.Z).toBe(2)
+		simKill(sim, "T", 1)
+		simStep(sim)
+		expect(presentOf(sim)).toEqual({ T = 39, Z = 1 })
+	end
+)
+
+test(
+	"模擬: 味方軍の枠を空ける返却で、将の後ろから走る敵軍の増援の個体を先に戻さず、将の部隊の視界の外の個体から返す（前の決まりは増援から戻した）",
+	function()
+		local function reclaimSim(maeNoKimari: boolean): Sim
+			local sim = newSim(ONE, {
+				{ id = "M", gun = "Mikatagun", x = 0, z = 110, heisu = 40, present = 0 },
+				{ id = "T", gun = "Tekigun", x = 0, z = -40, heisu = 60, present = 35 },
+				{ id = "Z", gun = "Tekigun", x = 0, z = -100, heisu = 5, present = 5 },
+			})
+			sim.zoen.Z = true
+			sim.maeNoKimari = maeNoKimari
+			return sim
+		end
+		local sim = reclaimSim(false)
+		local history = {}
+		for _ = 1, 6 do
+			simStep(sim)
+			table.insert(history, presentOf(sim))
+		end
+		expect(history).toEqual({
+			{ M = 2, T = 33, Z = 5 },
+			{ M = 4, T = 31, Z = 5 },
+			{ M = 6, T = 29, Z = 5 },
+			{ M = 8, T = 27, Z = 5 },
+			{ M = 10, T = 25, Z = 5 },
+			{ M = 10, T = 25, Z = 5 },
+		})
+		local mae = reclaimSim(true)
+		simStep(mae)
+		expect(presentOf(mae)).toEqual({ M = 2, T = 35, Z = 3 })
 	end
 )

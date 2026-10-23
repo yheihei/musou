@@ -106,6 +106,12 @@
 --   合流したら今までの狙いと個体戦に戻る。窓口の SetZoenYusen off で、前の決まり（敵軍の増援の個体も近くのプレイヤーを狙う）と比べる。
 --   合流を待つ上限で合流したとき（Machikiri）の、届かなかった兵の狙いと様子は kotaiYosuOf で ZoenService に渡す。
 --   見えている兵 0 で合流したときの手がかりに、最後の判断の部隊ごとの一番近いメンバーまでの距離と目標を wakuOf で渡す（#181 の残件）
+-- - 空いた枠は、近くの増援の部隊へ先に回す（#181 の PM判断 2026-10-23 17:45「増援速度24を維持、不可視便は別に直す」。決まりは
+--   ReplicatedStorage.Shared.GeninKotai の bunpai・fill・pickReturns・kemuriOf）。増援の部隊の目標は、まとまりの中で先に兵数まで分け、
+--   出す順も軍ごとに先にする。目標より多い個体を戻すときは、走っている増援の個体をほかの個体の後に見る。味方軍の増援の部隊が
+--   枠の返却を求めるかを決める「今出せるか」には、出すときと同じく視界の中の煙玉の位置も数える。全体の上限（MaxKotai）・味方軍の
+--   割合（MikataRate）・出し入れの決まり（視界の中の近い個体は戻さない）は変えないので、見えている兵で枠が埋まっている間は、
+--   増援の個体は今までどおり出ない（目の前の交戦兵を消して枠を作らない）。窓口の SetZoenWaku off で前の決まりと比べる
 -- - 個体を出すたびに、モデル・部隊 ID・軍・出した位置の種類（Near・Wide・Karamachi・Zoen）を kotaiSpawned で知らせる
 --   （HojuTempoService の補充のテンポの記録が、補充から接敵までと出し方ごとの数を数える。#134）
 -- - 戦闘のフェーズが終わったら、個体の表を空にする（体は EnemyService が片付ける）
@@ -120,6 +126,8 @@
 --   重なるまとまりは同じまとまりとみなす。敵軍の個体を戻した・見送ったことは、まとまりごとに部隊ごとの数を添えて出し、
 --   倒れかけの個体は見送った数に入れない）
 -- - DumpGeninKotai で両軍の部隊ごとの軍・兵数・個体の数・目標・まとまりの番号・返却の求めと軍ごとの個体の数、
+--   この戦闘で部隊へ戻した個体の理由ごとの数（そのうち走っている増援の個体の数も）、
+--   DumpZoenWaku で増援の部隊ごとの目標・出ている数・空き・足りない理由の手がかりとメンバーのカメラの向き（#181）、
 --   DumpKotaiHaibun でまとまりごとの取り分・枠・味方軍の上限と目標・押さえている数・敵軍の枠・補充の停止を出す
 -- - DumpKosenKotai で、交戦の組ごとに両部隊の個体戦の様子（個体ごとの相手とその部隊と距離と体力、交戦の相手の部隊の一覧、
 --   相手を持つ数・プレイヤーを狙う数、
@@ -253,6 +261,19 @@ local zoenSpeedEnabled = true
 local zoenSpeedOf: { [Model]: number } = {}
 -- 増援の部隊の個体が、合流するまで狙いを抑えて将へ走るか（#181 の PM判断 2026-10-23 11:45。窓口の SetZoenYusen で比べるときに切る）
 local zoenYusenEnabled = true
+-- 空いた枠を近くの増援の部隊へ先に回すか（#181 の PM判断 2026-10-23 17:45。目標と出す順を先にし、戻すときは後に見て、返却を求める
+-- 「今出せるか」に煙玉の位置を数える。窓口の SetZoenWaku で前の決まりと比べるときに切る）
+local zoenWakuEnabled = true
+
+-- 個体を部隊へ戻した理由。Mokuhyo は目標より多い（味方軍によらない分）、Reclaim は味方軍の枠を空ける、Heisu は兵数が個体の数より
+-- 少ない、Kieta は部隊がいなくなったか軍が替わった、Mukou は部隊から見て落石の岩の向こう
+type ModoshiRiyu = "Mokuhyo" | "Reclaim" | "Heisu" | "Kieta" | "Mukou"
+local function newModoshi(): { [ModoshiRiyu]: number }
+	return { Mokuhyo = 0, Reclaim = 0, Heisu = 0, Kieta = 0, Mukou = 0 }
+end
+-- この戦闘で部隊へ戻した個体の数を理由ごとに数える。zoenModoshiBy はそのうち将へ走る増援の部隊の個体（窓口の確認用。#181）
+local modoshiBy = newModoshi()
+local zoenModoshiBy = newModoshi()
 
 local function log(message: string)
 	if logEnabled then
@@ -547,8 +568,8 @@ local function nearestDistance(position: Vector3, points: { KotaiHaibun.Member }
 end
 
 -- 個体を部隊へ戻す（出ている兵を出ていない兵に移す）。交戦中の部隊なら、個体が受けていたダメージの割合を交戦の計算の端数に
--- 足して引き継ぐ（#89。戻すことで個体戦などのダメージを消さない）。戻したら true
-local function returnKotai(model: Model): boolean
+-- 足して引き継ぐ（#89。戻すことで個体戦などのダメージを消さない）。戻した理由 riyu を数える（窓口の確認用）。戻したら true
+local function returnKotai(model: Model, riyu: ModoshiRiyu): boolean
 	local butaiId = EnemyService.butaiOf(model)
 	local hidan = EnemyService.hidanOf(model)
 	if not EnemyService.remove(model) then
@@ -557,17 +578,22 @@ local function returnKotai(model: Model): boolean
 	if butaiId and hidan > 0 then
 		ButaiService.addKosenFraction(butaiId, hidan)
 	end
+	modoshiBy[riyu] += 1
+	if butaiId and ButaiService.zoenOf(butaiId) ~= nil then
+		zoenModoshiBy[riyu] += 1
+	end
 	return true
 end
 
 -- 部隊の個体を count 体まで部隊へ戻す。戦場を見ているメンバー（watchers）から遠い個体から戻す。
--- force なら視界によらず戻す（兵数が個体の数より少なくなったとき、部隊がいなくなったとき）。
+-- force なら視界によらず戻す（兵数が個体の数より少なくなったとき、部隊がいなくなったとき）。riyu は戻した理由（数えるだけ）。
 -- 戻した数と、視界にかかって残した数を返す
 local function dematerialize(
 	butaiId: string,
 	count: number,
 	watchers: { KotaiHaibun.Member },
-	force: boolean
+	force: boolean,
+	riyu: ModoshiRiyu
 ): (number, number)
 	local list = kotai[butaiId]
 	if not list or count <= 0 then
@@ -589,7 +615,7 @@ local function dematerialize(
 			break
 		end
 		if force or popSafe(entry.position, watchers) then
-			if returnKotai(entry.model) then
+			if returnKotai(entry.model, riyu) then
 				removed += 1
 				returnedThisTick += 1
 			end
@@ -698,16 +724,25 @@ local function findSpot(
 	return nil, nil, seen
 end
 
--- 軍 gun の部隊の位置 center の周りに、個体を出し入れしてよい位置があるか（materialize と同じ選び方で数か所を試すだけで、
--- 出さない。空待ちの視界の中は数えない）。味方軍の部隊が、個体を出すために敵軍の個体に枠の返却を求めるかを決めるのに使う
+-- 部隊 id の個体を、部隊の周りと輪に視界の外の位置が無いときに、視界の中にも煙玉で出してよい理由（GeninKotai.kemuriOf。空待ちが
+-- 続いた拠点の部隊は Karamachi、将へ走る増援の部隊は Zoen）。だめなら nil
+local function kemuriOf(id: string): SpotKind?
+	return GeninKotai.kemuriOf(karamachiButai[id] == true, ButaiService.zoenOf(id) ~= nil)
+end
+
+-- 軍 gun の部隊の位置 center の周りに、個体を出せる位置があるか（materialize と同じ選び方で数か所を試すだけで、出さない）。
+-- karamachi（煙玉の理由。GeninKotai.kemuriOf）を渡せば、出すときと同じく視界の中の煙玉の位置も数える（#181 の PM判断 2026-10-23
+-- 17:45。増援の部隊は周りがすべて視界の中でも煙玉で出せる）。味方軍の部隊が、個体を出すために敵軍の個体に枠の返却を求めるかを
+-- 決めるのに使う
 local function canMaterialize(
 	center: { x: number, z: number },
 	gun: Gun.Gun,
 	watchers: { KotaiHaibun.Member },
-	bounds: BasePart
+	bounds: BasePart,
+	karamachi: SpotKind?
 ): boolean
 	for _ = 1, SPAWNABLE_TRIES do
-		if findSpot(center, gun, watchers, bounds, nil) then
+		if findSpot(center, gun, watchers, bounds, karamachi) then
 			return true
 		end
 	end
@@ -797,7 +832,8 @@ local function updateRequests(
 		guns[state.id] = state.gun
 	end
 	local nextRequests, notes = GeninKotai.updateRequests(plan, present, requests, function(id: string): boolean
-		return canMaterialize(centers[id], guns[id], watchers, bounds)
+		-- 出すときと同じく、増援の部隊は視界の中の煙玉の位置も数える（#181。SetZoenWaku off なら前の決まり）
+		return canMaterialize(centers[id], guns[id], watchers, bounds, if zoenWakuEnabled then kemuriOf(id) else nil)
 	end, Config.GeninKotai.MikataReclaimStep)
 
 	for id, note in notes do
@@ -917,7 +953,7 @@ local function returnExcess(
 				then plan.mikataTargets[butai.id] or 0
 				else teki.targets[butai.id] or 0
 			if count > target then
-				local removed, kept = dematerialize(butai.id, count - target, watchers, false)
+				local removed, kept = dematerialize(butai.id, count - target, watchers, false, "Mokuhyo")
 				if removed > 0 then
 					log(`部隊 {butai.id} の個体を {removed} 体部隊へ戻した（目標 {target}）`)
 				end
@@ -945,6 +981,8 @@ local function returnExcess(
 							item = { model = model, position = position },
 							butai = id,
 							distance = nearestDistance(position, watchers),
+							-- 将へ走る増援の個体は、ほかの個体の後に見る（#181）
+							zoen = if zoenWakuEnabled and ButaiService.zoenOf(id) ~= nil then true else nil,
 						})
 					end
 				end
@@ -955,7 +993,7 @@ local function returnExcess(
 			-- 味方軍によらない分（normal）は出し入れの決まりで、味方軍の枠を空ける分（reclaim）は視界の外の個体だけを戻す
 			local normal, reclaim = GeninKotai.returnCounts(plan, teki, index, present, dying)
 			local count = normal + reclaim
-			local picked, reclaimed = GeninKotai.pickGroupReturns(
+			local picked, reclaimed, reclaimedSet = GeninKotai.pickGroupReturns(
 				candidates,
 				normal,
 				reclaim,
@@ -969,7 +1007,7 @@ local function returnExcess(
 			local removedOf: { [string]: number } = {}
 			local removed = 0
 			for _, candidate in picked do
-				if returnKotai(candidate.item.model) then
+				if returnKotai(candidate.item.model, if reclaimedSet[candidate] then "Reclaim" else "Mokuhyo") then
 					removedOf[candidate.butai] = (removedOf[candidate.butai] or 0) + 1
 					removed += 1
 					returnedThisTick += 1
@@ -1023,7 +1061,7 @@ local function returnMukou(butaiList: { Butai.Butai }, watchers: { KotaiHaibun.M
 					position
 					and RakusekiService.yokogiru(butai.gun, butai.position.x, butai.position.z, position.X, position.Z)
 					and popSafe(position, watchers)
-					and returnKotai(model)
+					and returnKotai(model, "Mukou")
 				then
 					removed += 1
 					returnedThisTick += 1
@@ -1220,7 +1258,7 @@ local function tick()
 	for id in table.clone(kotai) do
 		local butai = ButaiService.get(id)
 		if prune(id) > 0 and (not butai or butai.gun ~= kotaiGun[id]) then
-			dematerialize(id, math.huge, watchers, true)
+			dematerialize(id, math.huge, watchers, true, "Kieta")
 			if butai then
 				-- 倒れかけ（体力 0 で、倒れたことを知らせる前）の前の軍の個体は消せずに残るので、表から外す。
 				-- 残すと、使い直した部隊の個体の数に混ざり、新しい軍の個体が前の軍の表に入る。
@@ -1242,7 +1280,7 @@ local function tick()
 			table.insert(butaiList, butai)
 			local present = prune(butai.id)
 			if present > butai.heisu then
-				local removed = dematerialize(butai.id, present - butai.heisu, watchers, true)
+				local removed = dematerialize(butai.id, present - butai.heisu, watchers, true, "Heisu")
 				log(
 					`部隊 {butai.id} の兵数 {butai.heisu} が個体の数より少ないので、{removed} 体を部隊へ戻した`
 				)
@@ -1280,6 +1318,8 @@ local function tick()
 			z = butai.position.z,
 			heisu = butai.heisu,
 			present = count,
+			-- 将へ走る増援の部隊は、目標と出す順を先にする（#181。SetZoenWaku off なら前の決まり）
+			zoen = if zoenWakuEnabled and ButaiService.zoenOf(butai.id) ~= nil then true else nil,
 		})
 	end
 	-- 拠点ごとの空待ち（視界の中にも出してよい部隊）を決める
@@ -1316,12 +1356,8 @@ local function tick()
 		function(id: string, want: number): number
 			local gun = gunOf[id]
 			-- 空待ちが続いた拠点の部隊と、将へ走る増援の部隊（#181）は、視界の外が無ければ視界の中にも煙玉で出す
-			local karamachi: SpotKind? = if karamachiButai[id] == true
-				then "Karamachi"
-				elseif ButaiService.zoenOf(id) ~= nil then "Zoen"
-				else nil
 			local spawned, seen, kinds =
-				materialize(id, gun, positions[id], want, watchers, bounds, kotaiColor(gun), karamachi)
+				materialize(id, gun, positions[id], want, watchers, bounds, kotaiColor(gun), kemuriOf(id))
 			if spawned > 0 then
 				local parts = {}
 				if (kinds.Wide or 0) > 0 then
@@ -1580,7 +1616,10 @@ local function registerDebugCommands()
 			.. "（karamachiEnabled）・拠点ごとの今の空待ちの秒数（karamachiNow）・この戦闘で一番長かった空待ちの秒数"
 			.. "（karamachiLongest。今の空待ちを含む）・この戦闘で出した個体の数の位置の種類ごとの内訳（spawnedBy。Near は部隊の周り、"
 			.. "Wide は輪の視界の外、Karamachi は空待ちの視界の中、Zoen は増援の部隊の視界の中（#181））・この戦闘で部隊から見て"
-			.. "落石の岩の向こうにいたので部隊へ戻した個体の数（iwaMukou。#99）を JSON で返す",
+			.. "落石の岩の向こうにいたので部隊へ戻した個体の数（iwaMukou。#99）・この戦闘で部隊へ戻した個体の理由ごとの数（modoshi。"
+			.. "Mokuhyo 目標より多い・Reclaim 味方軍の枠を空ける・Heisu 兵数より多い・Kieta 部隊がいない・Mukou 岩の向こう）と、そのうち"
+			.. "将へ走る増援の部隊の個体（zoenModoshi）・空いた枠を増援へ先に回すか（zoenWaku。#181）を JSON で返す。部隊ごとの zoen は、"
+			.. "将へ走る増援の部隊の向かう上忍",
 		function()
 			local last = lastPlan
 			local list = {}
@@ -1603,6 +1642,8 @@ local function registerDebugCommands()
 					request = if butai.gun == "Mikatagun" then requests.counts[butai.id] or 0 else nil,
 					karamachi = if karamachiButai[butai.id] then true else nil,
 					fukuhei = butai.fukuhei,
+					-- 将へ走る増援の部隊なら、向かう上忍の ID（#181）
+					zoen = ButaiService.zoenOf(butai.id),
 				})
 			end
 			table.sort(list, function(a, b)
@@ -1634,6 +1675,9 @@ local function registerDebugCommands()
 				karamachiLongest = karamachiMost,
 				spawnedBy = spawnedBy,
 				iwaMukou = iwaMukouModoshi,
+				modoshi = modoshiBy,
+				zoenModoshi = zoenModoshiBy,
+				zoenWaku = zoenWakuEnabled,
 				butai = list,
 			})
 		end
@@ -1728,6 +1772,121 @@ local function registerDebugCommands()
 				table.insert(result, { butai = { describeKosen(first, second), describeKosen(second, first) } })
 			end
 			return HttpService:JSONEncode({ kosen = result })
+		end
+	)
+
+	DebugCommand.register(
+		"SetZoenWaku",
+		"<true|false>",
+		"空いた枠を近くの増援の部隊へ先に回すか（#181 の PM判断 2026-10-23 17:45。増援の部隊の目標をまとまりの中で先に兵数まで分けて"
+			.. "出す順も先にし、目標より多い個体を戻すときは走っている増援の個体を後に見て、味方軍の増援の部隊が枠の返却を求める"
+			.. "「今出せるか」に視界の中の煙玉の位置を数える）を切り替える。false で前の決まりと比べる。次の出し入れの判断から効き、"
+			.. "出撃し直しても続き、テストプレイを止めれば消える（比べる確認用）",
+		function(value)
+			zoenWakuEnabled = value == true or value == "true" or value == "on"
+			local state = if zoenWakuEnabled then "使う" else "止めた（前の決まり）"
+			return `空いた枠を近くの増援の部隊へ先に回すのを{state}`
+		end
+	)
+
+	DebugCommand.register(
+		"DumpZoenWaku",
+		"",
+		"将へ走る増援の部隊ごとの個体の枠（#181 の PM判断 2026-10-23 17:45 の確認用）を JSON で返す。増援の部隊（zoen）ごとに、部隊 ID・"
+			.. "軍・向かう上忍（jonin）・兵数・最後の判断の目標（target）・出している個体の数（kotai）・一番近い出撃メンバーまでの距離"
+			.. "（kyori）・データの位置が出撃メンバーの視界にかかるか（shikai）・まとまりの番号（group）・まとまりの空き（matomariAki。"
+			.. "枠 − まとまりの出ている数）・味方軍の空き（mikataAki。味方軍の目標の合計 − まとまりの味方軍の出ている数。味方軍だけ）・"
+			.. "枠の返却の求め（request。味方軍だけ）・足りない理由の手がかり（riyu。Taru 足りている・Mokuhyo0 目標 0・Zentai 全体の上限・"
+			.. "Matomari まとまりの枠・Mikata 味方軍の枠・Dasenai 枠は空いているのに出ていない）と、全体の空き（zentaiAki。上限 − 出ている"
+			.. "総数）・上限（cap）・軍ごとの個体の数（totals）・この戦闘で部隊へ戻した個体の理由ごとの数（modoshi）とそのうち増援の個体"
+			.. "（zoenModoshi）・出撃メンバーのカメラ（kamera。名前・出どころ・水平の向き look と方位角 hoi。-Z を 0、+X を 90）・空いた枠を"
+			.. "増援へ先に回すか（zoenWaku）",
+		function()
+			local last = lastPlan
+			local cap = capOf()
+			local total = totalCount()
+			local zentaiAki = cap - total
+			local zoenList = {}
+			for _, butai in ButaiService.list() do
+				local jonin = ButaiService.zoenOf(butai.id)
+				if jonin then
+					local kotaiCount = prune(butai.id)
+					local index = if last then last.plan.groupOf[butai.id] else nil
+					local group = if last and index then last.plan.groups[index] else nil
+					local target = 0
+					if last then
+						target = if butai.gun == "Mikatagun"
+							then last.plan.mikataTargets[butai.id] or 0
+							else last.teki.targets[butai.id] or 0
+					end
+					local matomariAki = 0
+					local mikataAki: number? = nil
+					if group then
+						local mikataKotai, tekiKotai = 0, 0
+						for _, id in group.mikataButai do
+							mikataKotai += prune(id)
+						end
+						for _, id in group.tekiButai do
+							tekiKotai += prune(id)
+						end
+						matomariAki = group.quota - mikataKotai - tekiKotai
+						if butai.gun == "Mikatagun" then
+							mikataAki = group.mikataTarget - mikataKotai
+						end
+					end
+					local x, z = butai.position.x, butai.position.z
+					local groundY = Ground.heightAt(x, z)
+					local distance = if last then last.plan.distances[butai.id] else nil
+					table.insert(zoenList, {
+						id = butai.id,
+						gun = butai.gun,
+						jonin = jonin,
+						heisu = butai.heisu,
+						target = target,
+						kotai = kotaiCount,
+						kyori = if distance then math.round(distance) else nil,
+						shikai = if groundY then seenByAnyone(Vector3.new(x, groundY + BODY_CENTER_HEIGHT, z)) else nil,
+						group = index,
+						matomariAki = matomariAki,
+						mikataAki = mikataAki,
+						request = if butai.gun == "Mikatagun" then requests.counts[butai.id] or 0 else nil,
+						riyu = GeninKotai.akiRiyuOf({
+							target = target,
+							present = kotaiCount,
+							zentai = zentaiAki,
+							matomari = matomariAki,
+							mikata = mikataAki,
+						}),
+					})
+				end
+			end
+			table.sort(zoenList, function(a, b)
+				return a.id < b.id
+			end)
+			local kamera = {}
+			for _, member in StageService.getMembers() do
+				local view, source = CameraViewService.viewOf(member)
+				if view then
+					local lx, lz = view.look.x, view.look.z
+					table.insert(kamera, {
+						name = member.Name,
+						source = source,
+						look = { math.round(lx * 100) / 100, math.round(lz * 100) / 100 },
+						hoi = if lx * lx + lz * lz > 1e-6 then math.round(math.deg(math.atan2(lx, -lz)) % 360) else nil,
+					})
+				end
+			end
+			return HttpService:JSONEncode({
+				zoenWaku = zoenWakuEnabled,
+				cap = cap,
+				total = total,
+				zentaiAki = zentaiAki,
+				totals = { Mikatagun = countOfGun("Mikatagun"), Tekigun = countOfGun("Tekigun") },
+				modoshi = modoshiBy,
+				zoenModoshi = zoenModoshiBy,
+				kamera = kamera,
+				zoen = zoenList,
+			})
 		end
 	)
 
@@ -1894,6 +2053,8 @@ function GeninKotaiService.start()
 			table.clear(karamachiLongest)
 			spawnedBy = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0 }
 			iwaMukouModoshi = 0
+			modoshiBy = newModoshi()
+			zoenModoshiBy = newModoshi()
 			lastPlan = nil
 		end
 	end)
