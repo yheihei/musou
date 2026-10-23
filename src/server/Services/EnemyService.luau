@@ -97,8 +97,9 @@
 -- - きっかけの敵将を追う伏兵部隊（setTsuigekiProvider で登録した関数が追う将を返す部隊。FukuheiService。#113 の PM判断
 --   2026-10-24 朝「画面内の伏兵個体の接近・斬りかかり」）の個体は、その将の斬りかかる枠（Kogekisha）へほかの部隊の個体より先に入る
 --   （Tanki.semeOf の tsuigeki。ほかの部隊の個体が先に枠を埋めて斬り続けていても、追う伏兵の個体が近くに来たら入れ替わる）。
---   選べる距離と見通しはほかの個体と同じ。個体戦の相手を持つ個体（伏兵部隊がほかの部隊と交戦している間の前線）は今までどおり
---   個体戦を先にする
+--   選べる距離と見通しはほかの個体と同じ。その枠に入った個体は、続けられる間は個体戦の相手を新しく持たない（Tanki.semeKotei。
+--   伏兵部隊が将のいる拠点の守備と交戦していても、自分から守備の個体を選ばず、守備の個体に狙われても応戦の組にしない。守備の個体が
+--   その個体を斬るのは今までどおり）。枠に入らなかった伏兵の個体は、今までどおり個体戦を先にする
 --
 -- モーション（#88。項目と ID は ReplicatedStorage.Shared.Motions の Genin、数値は Config.luau の GeninMotion 節）
 -- - 下忍の体（両軍の部隊の下忍の個体と、窓口で出した下忍）に、サーバーから体の Animator で流す（#15 の案A。
@@ -1490,8 +1491,15 @@ end
 -- 選び直す個体（相手を持たない控えと、相手を失った個体）は、自分を狙っている相手が届くところにいれば、その相手がほかの個体に
 -- MaxPerAite 体まで狙われていても応戦する（#89 の PM判断 2026-10-22 13:45）。その相手を片側だけで狙うほかの個体を1体
 -- （Kotaisen.hazusu）外し、外れた個体も同じ判断の中で選び直させる（1体の相手を狙う数は MaxPerAite のまま。斬り合いの組は
--- 外さない）。撤退か突破で動いている部隊は交戦していない（kosenOf が nil）ので、応戦で足止めしない
-local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: string?) -> KosenInfo?, now: number)
+-- 外さない）。撤退か突破で動いている部隊は交戦していない（kosenOf が nil）ので、応戦で足止めしない。
+-- 追う将の斬りかかる枠に入った伏兵の個体（kotei が true。Tanki.semeKotei。#113）は、相手を持たない（自分から選ばず、応戦もしない。
+-- ほかの個体の相手の候補には残る）
+local function assignKirikomi(
+	aims: { [Enemy]: Target },
+	kosenOf: (butaiId: string?) -> KosenInfo?,
+	kotei: (enemy: Enemy) -> boolean,
+	now: number
+)
 	local mitooshi = mitooshiOf()
 	-- 部隊 ID ごとの、生きている個体（相手の候補）
 	local byButai: { [string]: { Enemy } } = {}
@@ -1543,7 +1551,7 @@ local function assignKirikomi(aims: { [Enemy]: Target }, kosenOf: (butaiId: stri
 	local erabinaoshi: { Erabinaoshi } = {}
 	for _, enemy in enemies do
 		local info = kosenOf(enemy.butai)
-		if not info or aims[enemy] or enemy.humanoid.Health <= 0 then
+		if not info or aims[enemy] or enemy.humanoid.Health <= 0 or kotei(enemy) then
 			enemy.kirikomi = nil
 			continue
 		end
@@ -1664,25 +1672,11 @@ local function assignSeme(
 	aims: { [Enemy]: Target },
 	matos: { TankiMato },
 	osae: (butaiId: string?) -> boolean,
+	tsuigekiOf: (butaiId: string) -> string?,
 	now: number
 )
 	local list: { Tanki.SemeKotai } = {}
 	local byName: { [string]: Enemy } = {}
-	-- 部隊 ID ごとの、追っている将（伏兵の追撃。#113）。この判断の中で部隊ごとに1回だけ引く（追っていなければ false）
-	local tsuigekiCache: { [string]: string | false } = {}
-	local function tsuigekiOf(butaiId: string): string?
-		local provider = tsuigekiProvider
-		if not provider then
-			return nil
-		end
-		local cached = tsuigekiCache[butaiId]
-		if cached == nil then
-			local ok, result = pcall(provider, butaiId)
-			cached = if ok and type(result) == "string" then result else false
-			tsuigekiCache[butaiId] = cached
-		end
-		return if cached then cached else nil
-	end
 	for _, enemy in enemies do
 		local seme = enemy.seme
 		if
@@ -1833,6 +1827,21 @@ local function thinkOnce(now: number)
 		end
 		return cached == true
 	end
+	-- 部隊 ID ごとの、追っている将（伏兵の追撃。#113）。この判断の中で部隊ごとに1回だけ引く（追っていなければ false）
+	local tsuigekiCache: { [string]: string | false } = {}
+	local function tsuigekiOf(butaiId: string): string?
+		local provider = tsuigekiProvider
+		if not provider then
+			return nil
+		end
+		local cached = tsuigekiCache[butaiId]
+		if cached == nil then
+			local ok, result = pcall(provider, butaiId)
+			cached = if ok and type(result) == "string" then result else false
+			tsuigekiCache[butaiId] = cached
+		end
+		return if cached then cached else nil
+	end
 	-- 斬りかかられる単騎の上忍の個体（#102）。この判断の中で1回だけ引く
 	local matos: { TankiMato } = {}
 	local provider = tankiProvider
@@ -1940,10 +1949,17 @@ local function thinkOnce(now: number)
 				end
 			end
 		end
-		assignKirikomi(aims, kosenOf, now)
+		-- 追う将の斬りかかる枠に入った伏兵の個体は、個体戦の相手を新しく持たずに斬りかかりを続ける（#113）
+		assignKirikomi(aims, kosenOf, function(enemy: Enemy): boolean
+			local seme = enemy.seme
+			local butaiId = enemy.butai
+			return seme ~= nil
+				and butaiId ~= nil
+				and Tanki.semeKotei(tsuigekiOf(butaiId), seme.id, matoById[seme.id] ~= nil)
+		end, now)
 		assignSeme(aims, matos, function(butaiId: string?): boolean
 			return zoenOf(butaiId) or tettaiOf(butaiId)
-		end, now)
+		end, tsuigekiOf, now)
 		-- 単騎の味方軍の上忍の近くでも、斬りかかる枠（Tanki 節の Kogekisha）に入らなかった体は、ふだんの距離のプレイヤーを狙う
 		-- （#102。上忍のそばで棒立ちにしない）。斬りかかる体は狙わない
 		for _, enemy in yobi do

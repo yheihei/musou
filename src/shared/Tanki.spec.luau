@@ -406,6 +406,33 @@ test(
 )
 
 test(
+	"追う将の枠に入った伏兵の個体だけが、個体戦の相手を新しく持たずに斬りかかりを続ける（#113）",
+	function()
+		-- 追う将 Jonin2 を斬ると決めた伏兵の個体は、将が今も単騎の上忍の一覧にいる間は個体戦を持たない
+		expect(Tanki.semeKotei("Jonin2", "Jonin2", true)).toBe(true)
+		-- 将が倒れた・退避した・単騎でなくなった（一覧にいない）なら、今までどおり個体戦を先にする
+		expect(Tanki.semeKotei("Jonin2", "Jonin2", false)).toBe(false)
+		-- 追う将の枠に入らなかった伏兵の個体（ほかの将を斬る・斬りかかっていない）は、今までどおり
+		expect(Tanki.semeKotei("Jonin2", "Jonin3", true)).toBe(false)
+		expect(Tanki.semeKotei("Jonin2", nil, true)).toBe(false)
+		-- ほかの部隊の個体（将を追っていない）は、単騎の上忍を斬っていても今までどおり
+		expect(Tanki.semeKotei(nil, "Jonin2", true)).toBe(false)
+		-- 枠に入った個体は、次の判断でも続けられる間はその将の枠を保つ（後から近づいた伏兵の個体に奪われない）
+		local mato: { Tanki.SemeMato } = { { id = "Jonin2", gun = "Tekigun", x = 0, z = 0 } }
+		local params: Tanki.Params = { Power = 0.5, Kogekisha = 1, SemeBairitsu = 4 }
+		local kept = Tanki.semeOf(
+			{ oikake("F1", 25, 0, "Jonin2", "Jonin2", 1), oikake("F2", 3, 0, "Jonin2") },
+			mato,
+			nil,
+			params,
+			ZENSEN
+		)
+		expect(kept.F1).toBe("Jonin2")
+		expect(kept.F2).toBe(nil)
+	end
+)
+
+test(
 	"下忍の個体が単騎の上忍へ当てる1撃は、個体どうしの1撃に SemeBairitsu を掛けたもの（上忍の防御で軽減する前）",
 	function()
 		local side: Kosen.Side = { heisu = 30, shiki = 50, strength = Kotaisen.strengthOf("Mikatagun"), shihaiArea = 1 }
