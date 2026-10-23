@@ -13,6 +13,9 @@
 --   長い経過時間は Kosen 節の MaxStep 秒ずつ刻み、減った兵数を次の刻みの押す力に反映する
 -- - 戦う相手は、交戦の距離（Kosen 節の StartDistance）以内で一番近い相手（同じ距離なら部隊を先に、次に ID の順）
 -- - 単騎の上忍同士は、今の上忍同士の戦い（Kosen.joninStep）で戦う（呼ぶ側）
+-- - 個体として出ている単騎の上忍も、データの上で戦う。個体が型で狙う相手（敵軍はプレイヤー、味方軍は敵軍の下忍の体）を持つ間
+--   だけは個体の戦いに任せ、データの上では戦わない（fightsInData。同じ上忍を個体とデータで二重に戦わせない。両軍同じ）。
+--   データの上で戦う間、個体は相手の位置から決めた距離まで近づいて止まる（chikazukuIchi。動かすのは JoninKotaiService）
 
 local Config = require("./Config")
 local Kosen = require("./Kosen")
@@ -120,6 +123,29 @@ function Tanki.aiteOf(position: { x: number, z: number }, candidates: { Aite }, 
 		end
 	end
 	return best
+end
+
+-- 単騎で戦う上忍（tanki。JoninService.isTanki）を、データの上で戦わせるか（#181 の PM判断 2026-10-22 18:42・#102）。
+-- 個体として出ていても（kotai）データの上で戦う。個体が型で狙う相手を持つ間（nerai。敵軍はプレイヤー、味方軍は敵軍の
+-- 下忍の体）だけは個体の戦いに任せる（下忍の個体戦の相手を持つ個体を交戦の計算に入れないのと同じ。二重に戦わない）
+function Tanki.fightsInData(tanki: boolean, kotai: boolean, nerai: boolean): boolean
+	return tanki and not (kotai and nerai)
+end
+
+-- データの上で戦う単騎の上忍の個体が、今の位置 here から相手の位置 aite へ近づいて止まる位置。相手から distance だけ手前
+-- （個体の側）の点。もう distance の中にいれば nil（その場で戦う）
+function Tanki.chikazukuIchi(
+	here: { x: number, z: number },
+	aite: { x: number, z: number },
+	distance: number
+): { x: number, z: number }?
+	local dx, dz = here.x - aite.x, here.z - aite.z
+	local gap = math.sqrt(dx * dx + dz * dz)
+	if gap <= distance then
+		return nil
+	end
+	local rate = distance / gap
+	return { x = aite.x + dx * rate, z = aite.z + dz * rate }
 end
 
 return Tanki

@@ -79,7 +79,10 @@
 --   部隊の兵は changeHeisu で減らし（拠点の耐久と軍団の帳簿の損耗も今までどおり数える）、上忍の体力は setHealth で減らす
 --   （0 なら倒れて、帳簿が退場か再起待ちを決める。兵も体力も足さない）。上忍の士気は軍全体の士気（ShikiService が
 --   setShikiProvider で渡す）。戦っている間はデータの歩きを止め（交戦中の部隊と同じ）、相手が倒れるか離れたら歩き直す。
---   個体として出ている間は、個体の戦い（JoninKotaiService）に任せてデータの上では戦わない（近くの個体と二重に戦わない）。
+--   個体として出ている間も、データの上で戦う（#102・#181。敵軍の個体はプレイヤーしか狙わないので、任せると相手の部隊と誰とも
+--   戦わなかった）。個体が型で狙う相手を持つ間（JoninKotaiService が setKotaiNerai で書く。敵軍はプレイヤー、味方軍は敵軍の
+--   下忍の体）だけは個体の戦いに任せ、データの上では戦わない（二重に戦わない。判定は Tanki.fightsInData。両軍同じ）。
+--   データの上で戦う間の個体の見た目（相手へ近づいて型のモーションを振る）は JoninKotaiService が tankiAiteIchiOf で決める。
 --   挑発で誘い出されている間・倒れた上忍・首領・部隊を率いる上忍は単騎で戦わない。行き先は HoshinService が決める
 
 local HttpService = game:GetService("HttpService")
@@ -186,6 +189,9 @@ local tankiOf: { [string]: string } = {}
 -- 単騎で戦っている相手（部隊 ID か、単騎の上忍のキャラクター ID）と、部隊に与える損害の端数（相手が替わったら 0 から）
 type TankiAite = { kind: "Butai" | "Jonin", id: string, fraction: number }
 local tankiAiteOf: { [string]: TankiAite } = {}
+-- 個体として出ている上忍と首領のうち、個体が型で狙う相手を持っている上忍のキャラクター ID（JoninKotaiService が setKotaiNerai で
+-- 書く）。単騎の上忍は、この間だけデータの上で戦わない
+local kotaiNeraiOf: { [string]: boolean } = {}
 -- 部隊の交戦で、最後の間隔に上忍同士の戦いで攻撃した相手の上忍のキャラクター ID（窓口の DumpJonin の joninAite）と、攻撃してきた
 -- 上忍のキャラクター ID（joninKogekisha。攻撃してきた順）。間隔ごとに数え直す
 local joninAiteOf: { [string]: string } = {}
@@ -404,6 +410,7 @@ function JoninService.setKotai(id: string, present: boolean)
 		kotaiOf[id] = true
 	else
 		kotaiOf[id] = nil
+		kotaiNeraiOf[id] = nil
 	end
 	if jonin then
 		publish(jonin)
@@ -416,6 +423,12 @@ end
 -- 個体として出ているか
 function JoninService.isKotai(id: string): boolean
 	return kotaiOf[id] == true
+end
+
+-- 個体が型で狙う相手を持っているか（nerai）を書く（JoninKotaiService が狙う相手を決めるたびに呼ぶ）。単騎の上忍は、
+-- 個体が狙う相手を持つ間だけデータの上で戦わない（Tanki.fightsInData）
+function JoninService.setKotaiNerai(id: string, nerai: boolean)
+	kotaiNeraiOf[id] = if nerai then true else nil
 end
 
 -- 個体が戻る位置。目的地を差し替えていればその目的地（関数が nil を返したら今の位置）、率いる部隊があればその位置
@@ -642,6 +655,21 @@ function JoninService.tankiAiteOf(id: string): string?
 	return if aite then aite.id else nil
 end
 
+-- 単騎でデータの上で戦っている相手の位置（部隊の位置か、単騎の上忍の位置）。戦っていなければ nil
+-- （JoninKotaiService が、データの上で戦う間の個体を相手へ近づけて向けるのに使う）
+function JoninService.tankiAiteIchiOf(id: string): Jonin.Point?
+	local aite = tankiAiteOf[id]
+	if not aite then
+		return nil
+	end
+	if aite.kind == "Butai" then
+		local butai = ButaiService.get(aite.id)
+		return if butai then { x = butai.position.x, z = butai.position.z } else nil
+	end
+	local other = find(aite.id)
+	return if other then { x = other.position.x, z = other.position.z } else nil
+end
+
 -- 軍全体の士気を引く関数を登録する（単騎の上忍の士気に使う。ShikiService が渡す）
 function JoninService.setShikiProvider(provider: (gun: Gun.Gun) -> number)
 	shikiProvider = provider
@@ -767,6 +795,7 @@ local function clear()
 	table.clear(iwagoshiReiOf)
 	table.clear(tankiOf)
 	table.clear(tankiAiteOf)
+	table.clear(kotaiNeraiOf)
 	table.clear(joninAiteOf)
 	table.clear(joninKogekishaOf)
 	folder:ClearAllChildren()
@@ -1183,9 +1212,10 @@ local function tankiSide(jonin: Jonin.Jonin): Kosen.JoninSide
 	}
 end
 
--- 単騎で戦う上忍のうち、データの上で戦わせる上忍か（個体として出ていない）
+-- 単騎で戦う上忍のうち、データの上で戦わせる上忍か（個体として出ていないか、出ていても個体が型で狙う相手を持たない。
+-- Tanki.fightsInData）
 local function tankiFighter(jonin: Jonin.Jonin): boolean
-	return JoninService.isTanki(jonin.id) and not kotaiOf[jonin.id]
+	return Tanki.fightsInData(JoninService.isTanki(jonin.id), kotaiOf[jonin.id] == true, kotaiNeraiOf[jonin.id] == true)
 end
 
 -- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42）を、交戦の距離に入った一番近い相手の部隊か単騎の相手の上忍と dt 秒戦わせる。
@@ -1271,7 +1301,8 @@ local function registerDebugCommands()
 			.. "差し替えた目的地・部隊へ戻る途中か・位置。部隊を失った上忍は、複製した状態 jotai・理由 riyu・合流先 ikisaki と、"
 			.. "最後に着いた拠点 joninKyoten・歩いて向かっている拠点と残りの経由点の数 kikan・とどまる位置 stranded。部隊へ戻る道を"
 			.. "落石の岩に切られた上忍（#129）は、とどまる位置 kirihanashi・歩いている拠点 kikan・着いた拠点 joninKyoten。単騎で戦う"
-			.. "上忍（#181）は、様子 tanki（Zoen 増援・Totsugeki 突撃・Toppa 突破）と戦っている相手 tankiAite。部隊を率いる上忍は、"
+			.. "上忍（#181）は、様子 tanki（Zoen 増援・Totsugeki 突撃・Toppa 突破）と戦っている相手 tankiAite。個体が型で狙う相手を"
+			.. "持っている上忍（単騎ならデータの上で戦わない）は kotaiNerai。部隊を率いる上忍は、"
 			.. "部隊の交戦で最後の間隔に上忍同士の戦いで攻撃した相手の上忍 joninAite と、攻撃してきた上忍の並び joninKogekisha（#89））を"
 			.. " JSON で返す",
 		function()
@@ -1323,6 +1354,8 @@ local function registerDebugCommands()
 					-- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42）の様子（Totsugeki・Toppa）と、戦っている相手
 					tanki = tankiOf[jonin.id],
 					tankiAite = JoninService.tankiAiteOf(jonin.id),
+					-- 個体が型で狙う相手を持っているか（単騎の上忍は、この間だけデータの上で戦わない。#102・#181）
+					kotaiNerai = if kotaiNeraiOf[jonin.id] then true else nil,
 					-- 部隊の交戦で、最後の間隔に上忍同士の戦いで攻撃した相手の上忍と、攻撃してきた上忍（#89）
 					joninAite = joninAiteOf[jonin.id],
 					joninKogekisha = joninKogekishaOf[jonin.id],

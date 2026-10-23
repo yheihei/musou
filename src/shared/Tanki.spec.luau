@@ -135,3 +135,35 @@ test(
 		expect((Tanki.aiteOf({ x = 70, z = 0 }, candidates, 30) :: Tanki.Aite).id).toBe("B0")
 	end
 )
+
+test(
+	"単騎の上忍は、個体として出ていても、個体が型で狙う相手を持たない間はデータの上で戦う（狙う相手を持つ間だけ個体に任せる）",
+	function()
+		-- 個体が出ていない
+		expect(Tanki.fightsInData(true, false, false)).toBe(true)
+		-- 個体が出ているが、型で狙う相手がいない（敵軍の個体の近くにプレイヤーがいない、味方軍の個体の近くに敵軍の下忍の体がいない）
+		expect(Tanki.fightsInData(true, true, false)).toBe(true)
+		-- 個体が型で狙う相手を持つ間は、データの上では戦わない（二重に戦わない）
+		expect(Tanki.fightsInData(true, true, true)).toBe(false)
+		-- 単騎でない上忍は、データの上で単騎の戦いをしない
+		expect(Tanki.fightsInData(false, false, false)).toBe(false)
+		expect(Tanki.fightsInData(false, true, false)).toBe(false)
+	end
+)
+
+test(
+	"データの上で戦う個体は、相手から決めた距離の手前まで近づき、もう中にいればその場で戦う",
+	function()
+		local goal = Tanki.chikazukuIchi({ x = 30, z = 0 }, { x = 0, z = 0 }, 10) :: { x: number, z: number }
+		expect(goal.x).toBeNear(10)
+		expect(goal.z).toBeNear(0)
+		-- 斜めでも、相手から個体の側へ同じ距離
+		local slant = Tanki.chikazukuIchi({ x = 100 + 18, z = 50 + 24 }, { x = 100, z = 50 }, 10) :: { x: number, z: number }
+		expect(slant.x).toBeNear(100 + 6)
+		expect(slant.z).toBeNear(50 + 8)
+		-- 距離の中か、ちょうどならその場
+		expect(Tanki.chikazukuIchi({ x = 5, z = 0 }, { x = 0, z = 0 }, 10)).toBe(nil)
+		expect(Tanki.chikazukuIchi({ x = 10, z = 0 }, { x = 0, z = 0 }, 10)).toBe(nil)
+		expect(Tanki.chikazukuIchi({ x = 0, z = 0 }, { x = 0, z = 0 }, 10)).toBe(nil)
+	end
+)

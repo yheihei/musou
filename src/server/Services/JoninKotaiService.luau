@@ -59,6 +59,14 @@
 -- - 率いる部隊が撤退か突破で行き先へ動いている上忍（setTettaiProvider で登録した関数が true を返す上忍。HoshinService。#102）は、
 --   相手を狙わず、戻る位置（率いる部隊の位置）へ歩いて部隊と一緒に下がる（型の最中なら出し終えてから）。攻撃は受ける。
 --   挑発で誘い出されている上忍には登録した関数が false を返し、挑発の決まりのまま戦う
+-- - 単騎で戦う上忍（#181。JoninService.isTanki）の個体は、型で狙う相手（上の Aite）がいない間は、JoninService がデータの上で
+--   相手の部隊か単騎の相手の上忍と戦わせる（#102・#181。敵軍の個体はプレイヤーしか狙わないので、前はプレイヤーが追いかける
+--   範囲の外にいる間、誰とも戦わずに立っていた）。その間の個体は、データの相手の位置（JoninService.tankiAiteIchiOf）から
+--   相手の部隊の下忍の個体が出る半径（GeninKotai 節の Spread）の手前まで歩いて近づき（間に道の障壁があるか、通れる範囲の縁や
+--   自分の軍を止める落石の岩でその先へ進めなければ近づかない。計算は Tanki.chikazukuIchi）、相手の方を向いて、型を選べる時刻ごとに見た目だけの型（furi）を出す。見た目だけの型は
+--   型のモーションと振る音だけで、判定・予備動作の範囲・体の光・踏み込みは出さない（損害はデータの計算が数え、二重に数えない）。
+--   型の最中と同じく終わるまで動かず、飛んだらやめる。AI を止めている間は近づかず、その場で相手の方を向くだけにする。
+--   狙う相手を持つかは、狙う相手を決めるたびに JoninService.setKotaiNerai で知らせる（持つ間は、データの上では戦わない）
 -- - 狙う相手が変わったら targetChanged、型を出し始めたら kataStarted で知らせる（首領戦の記録が受ける）
 -- - 窓口の SetJoninAI false で戦いと秘計の判断を止める（個体は戻る位置へ戻る）。UseKata で型を1回出させる
 -- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、出す位置を通れる範囲の中へ寄せ、歩く先（相手への
@@ -88,6 +96,7 @@ local Motions = require(ReplicatedStorage.Shared.Motions)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stats = require(ReplicatedStorage.Shared.Stats)
+local Tanki = require(ReplicatedStorage.Shared.Tanki)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local FumikomiDosa = require(script.Parent.Parent.Combat.FumikomiDosa)
@@ -154,6 +163,8 @@ type Run = {
 	dosa: FumikomiDosa.Dosa?,
 	-- 足元の範囲を描き終えたか（描く前の向きの知らせは受けない）
 	drawn: boolean,
+	-- 単騎でデータの上で戦う間の、見た目だけの型か（判定・範囲・光・踏み込みを出さない。#102・#181）
+	furi: boolean?,
 }
 
 -- 最後に出した型の踏み込み（確認用）
@@ -441,6 +452,8 @@ end
 local function setTarget(kotai: Kotai, target: Instance?, geigeki: boolean?)
 	local previous = kotai.target
 	kotai.target = target
+	-- 単騎の上忍は、型で狙う相手を持つ間だけデータの上で戦わない（#102・#181）
+	JoninService.setKotaiNerai(kotai.id, target ~= nil)
 	if previous ~= target then
 		targetChangedEvent:Fire(kotai.id, target, previous, geigeki == true)
 	end
@@ -925,6 +938,71 @@ local function startRun(
 	kataStartedEvent:Fire(kotai.id, entry.id)
 end
 
+-- 単騎でデータの上で戦う間の、見た目だけの型を出す（#102・#181）。相手の位置 aitePosition の方を向いて、型のモーションと
+-- 振る音だけを出す（判定・予備動作の範囲・体の光・踏み込みは出さない。損害はデータの計算が数える）。型の最中と同じく、
+-- 終わるまで動かず、攻撃を受けて飛んだらやめる（cancelRun）。出せる型が無ければ出さない
+local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3)
+	-- 間合いを問わず、重みで1つ選ぶ
+	local kataId = Kata.choose(Kata.listOf(jonin.shuryo), 0, random:NextNumber())
+	local entry = if kataId then Kata.get(kataId) else nil
+	if not entry then
+		return
+	end
+	Hanno.stopWalking(kotai.body)
+	faceToward(kotai, aitePosition)
+	local timeline = Kata.timelineOf(entry.def, jonin.stats.AttackSpeed)
+	local duration = ActionState.duration(timeline)
+	local run: Run = {
+		id = entry.id,
+		look = kotai.root.CFrame.LookVector,
+		marks = {},
+		areas = {},
+		track = nil,
+		entry = entry,
+		timeline = timeline,
+		startedAt = os.clock(),
+		groundY = kotai.root.Position.Y - kotai.body.standHeight,
+		plan = {},
+		allowed = 0,
+		dosa = nil,
+		drawn = true,
+		furi = true,
+	}
+	kotai.run = run
+	task.delay(duration, finishRun, kotai, run)
+	run.track = playMotion(kotai, entry.id, duration)
+	task.delay(timeline.Startup, swing, kotai, run)
+end
+
+-- 単騎でデータの上で戦う間（#102・#181。型で狙う相手がいない間）の個体。データの相手の位置 aite から GeninKotai 節の Spread の
+-- 手前まで歩いて近づき（間に道の障壁があるか、その先へ進めなければ近づかない）、着いたら相手の方を向いて、型を選べる時刻ごとに
+-- 見た目だけの型を出す。AI を止めている間は、その場で相手の方を向くだけにする
+local function tankiSen(kotai: Kotai, jonin: Jonin.Jonin, aite: Jonin.Point, now: number)
+	local position = kotai.root.Position
+	local aitePosition = Vector3.new(aite.x, position.Y, aite.z)
+	if aiEnabled then
+		local here: Kata.Point = { x = position.X, z = position.Z }
+		local goal = Tanki.chikazukuIchi(here, aite, Config.GeninKotai.Spread)
+		if goal and MichiShohekiService.mitooshi(here.x, here.z, aite.x, aite.z) then
+			local gx, gz = MichiShohekiService.clamp(goal.x, goal.z)
+			local x, z = MichiShohekiService.nextPoint(here.x, here.z, gx, gz, kotai.gun)
+			-- 着いたか、その先へ進めなければ（通れる範囲の縁・自分の軍を止める落石の岩）、その場で振る
+			if Kata.distance(here, { x = x, z = z }) > STOP_TOLERANCE then
+				kotai.humanoid:MoveTo(Vector3.new(x, position.Y, z))
+				return
+			end
+		end
+		Hanno.stopWalking(kotai.body)
+		if now >= kotai.nextKataAt then
+			startFuri(kotai, jonin, aitePosition)
+			return
+		end
+	else
+		Hanno.stopWalking(kotai.body)
+	end
+	faceToward(kotai, aitePosition, TURN_THRESHOLD)
+end
+
 -- 相手 aite と戦う。狙う相手を選んで間合いまで近づき、型を選べる時刻なら型を出す。狙える相手がいなければ false を返す
 local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: Aite, now: number): boolean
 	local position = kotai.root.Position
@@ -1020,6 +1098,12 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		return
 	end
 	setTarget(kotai, nil)
+	-- 単騎でデータの上で戦っている間は、戻る位置へ歩かずに相手へ近づいて見た目だけの型を出す（#102・#181）
+	local tankiAite = JoninService.tankiAiteIchiOf(kotai.id)
+	if tankiAite then
+		tankiSen(kotai, jonin, tankiAite, now)
+		return
+	end
 	local hx, hz = MichiShohekiService.clamp(home.x, home.z)
 	local dx, dz = hx - position.X, hz - position.Z
 	if dx * dx + dz * dz > Config.Jittaikaken.HomeRadius ^ 2 then
@@ -1200,7 +1284,8 @@ local function registerDebugCommands()
 		"出ている上忍と首領の個体（軍・名札の文 nafuda・体力・反応の状態・最後に地上でのけぞりの攻撃を受けたときの押し戻し"
 			.. "（oshi。押し戻す距離 kyori・壁で打ち切った後の距離 ugoki・踏ん張ったか funbari・受けてからの秒数 mae）・"
 			.. "倒れて消えるのを待つか・位置・一番近いメンバーまでの距離・"
-			.. "狙っている相手・出している型・型のモーションを流している間はその ID と位置（秒）と速さ（motion）・"
+			.. "狙っている相手・出している型（単騎でデータの上で戦う間の見た目だけの型は furi も）・"
+			.. "型のモーションを流している間はその ID と位置（秒）と速さ（motion）・"
 			.. "最後に当てた型の結果・最後に出した型の踏み込み fumikomi（計画 keikaku・打ち切った距離 kyoka・動いた距離 ugoita・"
 			.. "打ち切った理由 riyu・向き直った角度 tsuibi・狙いを固定したか kotei・終えたか owari））を JSON で返す",
 		function()
@@ -1232,6 +1317,7 @@ local function registerDebugCommands()
 					distance = if distance then round(distance) else nil,
 					target = if kotai.target then kotai.target.Name else nil,
 					kata = if kotai.run then kotai.run.id else nil,
+					furi = if kotai.run and kotai.run.furi then true else nil,
 					motion = motion,
 					fumikomi = fumikomiOf(kotai),
 					lastHit = if lastHit
