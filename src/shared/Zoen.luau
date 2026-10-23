@@ -13,7 +13,8 @@
 --   次の便の時刻を進めない）。兵の無償の追加・体力の回復はしない
 -- - 出す位置（shutsugenOf）: 将から本陣へ戻る道筋（zoenMichi の点の並び。最初が将の位置）に沿って Kyori 進んだ点。道筋が Kyori より
 --   短ければ道筋の終わり。将からまっすぐ MinKyori より近ければ出さない（足元に湧かせない）。増援は、その点から道筋を逆にたどって
---   将へ走る（道筋は相手の拠点と通れないつながりを通らないので、壁・岩・相手の拠点を越えない）
+--   将へ走る（道筋は相手の拠点と通れないつながりを通らず、将の今いる道の岩も越えずに測るので、壁・岩・相手の拠点を越えない。
+--   出した後に落ちた岩は下の「落石の岩」）
 -- - 追いかけ（oikake）: 将が動いたら、将の通った跡を AshiatoKyori ごとに経由点として足し、跡の上を走らせる（将が歩いた道は通れる道）
 -- - 合流（gouryuOf。#181 の PM判断 2026-10-23 朝「増援が本当に駆けつける」）: 増援の部隊のデータが将（率いる部隊があれば部隊）の
 --   位置から GouryuKyori の内に入り、出ている下忍の個体（見えている兵）がどれも将の位置から KotaiGouryuKyori の内に来たら合流する
@@ -31,9 +32,17 @@
 -- - 見えている兵 0 の手がかり（mienaiRiyuOf。#181 の残件）: 見えている兵が 0 で合流したときに、増援の部隊のデータの位置と
 --   一番近いプレイヤーの距離と、下忍の個体の枠の目標から、兵が見えない理由の手がかりを1つ選ぶ（出力と記録に残す。動きは変えない）。
 --   増援の部隊の個体もほかの部隊と同じく、データの位置がプレイヤーの実体化圏（Jittaikaken 節）の外なら出さず、出ていれば戻す
+-- - 落石の岩（#99 の PM判断 2026-10-23 17:45「増援の部隊データを同じ通行判定へつなぐ」）。増援の軍を止める岩（Rakuseki.Narabi）を、
+--   方針で動く部隊と同じ通行判定で見る。出す位置から将への道筋が岩を横切るか並びの中へ入るなら出さない（michiYokogiru。道筋は
+--   岩を越えずに測った zoenMichi から作るので、ふだんは横切らない。予備兵を減らさずに次の間隔で出し直す）。走る間に、残りの
+--   道筋が岩を横切るようになったら（出した後に岩が落ちた・将の跡が岩の向こうを通る）、迂回路（Hoshin.zoenUkairo）へ引き直し、
+--   迂回路も無ければ今いる側の、今の位置（岩の手前）で止めて待つ（iwaHandanOf）。待つ間も間隔ごとに迂回路を求め直し、岩が消えるか
+--   将が向かえる所へ動いて道筋ができたら、その道筋で走り出す（止めたままにしない）。将は増援を待たない。岩を挟んで合流の距離に
+--   入っても合流しない（gouryuOf の iwagoshi。岩越しの合流をしない）。兵は返さず、合流するまで合流中の増援のまま数える
 
 local Config = require("./Config")
 local Jittaikaken = require("./Jittaikaken")
+local Rakuseki = require("./Rakuseki")
 
 export type Params = Config.ZoenSection
 
@@ -81,11 +90,17 @@ export type GouryuInput = {
 	now: number,
 	-- 見えている兵を待つか（窓口の SetZoenKotai off で比べるときは false。省くと待つ）
 	kotaiMachi: boolean?,
+	-- データの位置から将の位置へのまっすぐの線が、増援の軍を止める落石の岩の並びを横切るか（#99。岩越しに合流しない）。省くと横切らない
+	iwagoshi: boolean?,
 }
 
 -- 合流の判断の理由。Tochu はデータがまだ合流の距離の外、KotaiMachi は見えている兵を待っている、Gouryu は合流する、
--- Machikiri は待つ秒数の上限で遠い兵を残して合流する
-export type GouryuRiyu = "Tochu" | "KotaiMachi" | "Gouryu" | "Machikiri"
+-- Machikiri は待つ秒数の上限で遠い兵を残して合流する、Iwagoshi は合流の距離の内だが将との間を落石の岩が隔てる（合流しない。#99）
+export type GouryuRiyu = "Tochu" | "KotaiMachi" | "Gouryu" | "Machikiri" | "Iwagoshi"
+
+-- 走る増援の、落石の岩の通行判定（iwaHandanOf。#99 の PM判断 2026-10-23 17:45）。Susumu は今の道筋のまま走る、Hikinaoshi は
+-- 迂回路へ引き直す、Matsu は迂回路が無いので今いる側の今の位置で待つ
+export type IwaHandan = "Susumu" | "Hikinaoshi" | "Matsu"
 
 -- 見えている兵（増援の部隊の下忍の個体）1体の様子（EnemyService.kotaiYosuOf）
 export type KotaiYosu = {
@@ -243,11 +258,15 @@ function Zoen.kotaiKyoriOf(kotai: { Point }, target: Point): number?
 	return farthest
 end
 
--- 合流するか（決まりは冒頭のコメント）。合流するかと、理由を返す
+-- 合流するか（決まりは冒頭のコメント）。合流するかと、理由を返す。将との間を落石の岩が隔てていれば（iwagoshi）、合流の距離の内でも
+-- 見えている兵を待つ上限でも合流しない（#99 の PM判断 2026-10-23 17:45。岩越しに合流させない）
 function Zoen.gouryuOf(input: GouryuInput, params: Params?): (boolean, GouryuRiyu)
 	local p = paramsOf(params)
 	if not Zoen.isGouryu(input.position, input.target, p) then
 		return false, "Tochu"
+	end
+	if input.iwagoshi then
+		return false, "Iwagoshi"
 	end
 	local farthest = Zoen.kotaiKyoriOf(input.kotai, input.target)
 	if input.kotaiMachi == false or farthest == nil or farthest <= p.KotaiGouryuKyori then
@@ -258,6 +277,37 @@ function Zoen.gouryuOf(input: GouryuInput, params: Params?): (boolean, GouryuRiy
 		return true, "Machikiri"
 	end
 	return false, "KotaiMachi"
+end
+
+-- 位置 position から点の並び route を順にたどる道筋が、増援の軍を止める落石の岩の並びの一覧 narabi のどれかを横切るか、並びの外から
+-- 中へ入るか（ButaiService が部隊のデータの一歩を止めるのと同じ判定。Rakuseki.yokogiruMichi の hairu。#99）。岩か道筋が無ければ false
+function Zoen.michiYokogiru(position: Point, route: { Point }, narabi: { Rakuseki.Narabi }): boolean
+	return #narabi > 0 and #route > 0 and Rakuseki.yokogiruMichi(narabi, position.x, position.z, route, 0, true)
+end
+
+-- 走る増援の、落石の岩の通行判定（決まりは冒頭のコメント。#99 の PM判断 2026-10-23 17:45）。position は増援の部隊のデータの位置、
+-- route は今の残りの道筋（経由点と目的地。止まっていれば空）、narabi は増援の軍を止める岩の並び、matsu は前の判断で岩のために
+-- 待っているか、ukairo は迂回路（最初の点が増援の位置、最後の点が将の位置。Hoshin.zoenUkairo）を求める関数（要るときだけ呼ぶ）。
+-- 待っていなくて今の道筋が岩を横切らなければ Susumu。横切るか待っている間は、迂回路があり、それも岩を横切らなければ Hikinaoshi と
+-- 迂回路（最初の点を除いた、たどる点の並び）、無ければ Matsu（今の位置で止める。岩が消えたり将が動いたりして迂回路ができたら走り出す）
+function Zoen.iwaHandanOf(
+	position: Point,
+	route: { Point },
+	narabi: { Rakuseki.Narabi },
+	matsu: boolean,
+	ukairo: () -> { Point }?
+): (IwaHandan, { Point }?)
+	if not matsu and not Zoen.michiYokogiru(position, route, narabi) then
+		return "Susumu", nil
+	end
+	local michi = ukairo()
+	if michi and #michi >= 2 then
+		local rest = table.move(michi, 2, #michi, 1, {})
+		if not Zoen.michiYokogiru(position, rest, narabi) then
+			return "Hikinaoshi", rest
+		end
+	end
+	return "Matsu", nil
 end
 
 -- 個体の狙いを抑えるか（決まりは冒頭のコメント）。zoen は個体の部隊が合流する前の増援の部隊なら合流先の上忍の ID（ButaiService.zoenOf。

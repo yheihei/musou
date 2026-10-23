@@ -63,10 +63,10 @@
 --   （add。伏兵部隊も）を範囲の中へ寄せる。部隊のデータが壁を越えて、近くの個体と壁を挟んで食い違わないようにする。
 --   障壁を置いたとき（MichiShohekiService.changed）は、今の道筋を直し直し、範囲の外で止まっている部隊を範囲の中へ向かわせる
 -- - 秘計の落石の岩（#99 の PM判断 2026-10-23 15:45）。部隊を進める一歩がその軍を止める岩の並び（RakusekiService が setIwaProvider で
---   渡す）を横切るか並びの中へ入るなら、方針の判断で動く部隊（HoshinService が setIwaTomeProvider で渡す）はその間隔は進めずに
---   岩の手前で止め、目的地は残す（次の判断が、岩を越えずに今いる側から行ける先へ向かい直させる。isIwaTomari）。ほかの部隊
---   （目的地の差し替え・再編中断・増援・窓口で動かす部隊）は今までどおり進め、横切った回数を数える（窓口の DumpButai の
---   iwaTomari・iwaGoshi）。
+--   渡す）を横切るか並びの中へ入るなら、方針の判断で動く部隊と将へ走る増援の部隊（HoshinService が setIwaTomeProvider で渡す。
+--   増援は #99 の PM判断 2026-10-23 17:45 から）はその間隔は進めずに岩の手前で止め、目的地は残す（方針の部隊は次の判断が、増援は
+--   ZoenService が次の間隔で、岩を越えずに今いる側から行ける道筋へ向かい直させる。isIwaTomari）。ほかの部隊（目的地の差し替え・
+--   再編中断・窓口で動かす部隊）は今までどおり進め、横切った回数を数える（窓口の DumpButai の iwaTomari・iwaGoshi）。
 --   道の途中から拠点へ向かい直すときは、通り過ぎた経由点へ戻らない（moveToKyoten。Butai.keiyutenAhead）
 -- - 増援の部隊（AddSpec の zoen。#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」。GundanService の ZoenService が
 --   足す）は、合流するまで将のもとへ走る部隊で、交戦の相手を決める対象にしない（潜んでいる伏兵部隊と同じ。将へ走るのを交戦で止めない。
@@ -1177,8 +1177,9 @@ local function stepIwa(butai: Butai.Butai, speed: number, dt: number): (boolean,
 end
 
 -- 戦闘のフェーズの間、交戦を進め、交戦していない部隊を目的地へ進める。進む一歩がその軍を止める落石の岩を横切るか岩の並びの中へ
--- 入る部隊は、方針の判断で動く部隊（iwaTomeProvider）ならその間隔は進めずに岩の手前で止め（目的地は残し、次の判断で道筋を
--- 決め直させる。#99 の PM判断 2026-10-23 15:45）、ほかの部隊（差し替え・増援など）は今までどおり進めて横切った回数を数える
+-- 入る部隊は、方針の判断で動く部隊と将へ走る増援の部隊（iwaTomeProvider）ならその間隔は進めずに岩の手前で止め（目的地は残し、
+-- 次の判断で道筋を決め直させる。#99 の PM判断 2026-10-23 15:45・17:45）、ほかの部隊（差し替えなど）は今までどおり進めて横切った
+-- 回数を数える
 local function tick(dt: number)
 	if StageService.getPhase() ~= "Battle" then
 		return
@@ -1282,7 +1283,7 @@ local function describe(butai: Butai.Butai): { [string]: any }
 		ridatsu = if ridatsu then round(ridatsu) else nil,
 		ridatsuAite = ridatsuAite,
 		-- この出撃で、進む一歩が自分の軍を止める落石の岩を横切るので止めた回数と、岩を横切って進んだ回数（#99。方針の判断で動く
-		-- 部隊は止めるので iwaGoshi は増えない。差し替え・増援などで動く部隊は止めずに数える）。無ければ出さない
+		-- 部隊と増援の部隊は止めるので iwaGoshi は増えない。差し替えなどで動く部隊は止めずに数える）。無ければ出さない
 		iwaTomari = iwaTomariOf[butai.id],
 		iwaGoshi = iwaGoshiOf[butai.id],
 	}

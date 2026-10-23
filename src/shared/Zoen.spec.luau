@@ -1,6 +1,7 @@
 --!strict
 local Config = require("./Config")
 local Gundan = require("./Gundan")
+local Rakuseki = require("./Rakuseki")
 local Zoen = require("./Zoen")
 local testkit = require("@testkit")
 
@@ -566,5 +567,87 @@ test(
 		-- 見えている兵を待つ距離は、合流の距離に部隊の広がりを足した距離以上。待つ秒数は正で、便の間隔より長くしすぎない
 		expect(p.KotaiGouryuKyori >= p.GouryuKyori + Config.GeninKotai.Spread).toBe(true)
 		expect(p.KotaiMachi > 0 and p.KotaiMachi <= p.Interval * 2).toBe(true)
+	end
+)
+
+-- 落石の岩（#99 の PM判断 2026-10-23 17:45「増援の部隊データを同じ通行判定へつなぐ」）。岩の並びは原点を中心に x の向きへ並び
+-- （並ぶ向きの半分 16・区間の向きの太さの半分 7）、z が + の側と - の側を隔てる
+local NARABI: { Rakuseki.Narabi } = { { x = 0, z = 0, ux = 1, uz = 0, hu = 16, hv = 7 } }
+
+test(
+	"岩: 道筋が岩の並びを横切るか並びの中へ入れば michiYokogiru、脇を通るか岩が無ければ横切らない",
+	function()
+		expect(Zoen.michiYokogiru({ x = 0, z = 20 }, { { x = 0, z = -20 } }, NARABI)).toBe(true)
+		-- 経由点の先の区間で横切る
+		expect(Zoen.michiYokogiru({ x = 40, z = 20 }, { { x = 0, z = 20 }, { x = 0, z = -20 } }, NARABI)).toBe(true)
+		-- 並びの中へ入るだけでも（岩の体の中へ進まない）
+		expect(Zoen.michiYokogiru({ x = 0, z = 20 }, { { x = 0, z = 5 } }, NARABI)).toBe(true)
+		-- 並びの端の外を回る・同じ側を進む・岩が無い・道筋が無い
+		expect(Zoen.michiYokogiru({ x = 30, z = 20 }, { { x = 30, z = -20 } }, NARABI)).toBe(false)
+		expect(Zoen.michiYokogiru({ x = -40, z = 20 }, { { x = 40, z = 20 } }, NARABI)).toBe(false)
+		expect(Zoen.michiYokogiru({ x = 0, z = 20 }, { { x = 0, z = -20 } }, {})).toBe(false)
+		expect(Zoen.michiYokogiru({ x = 0, z = 20 }, {}, NARABI)).toBe(false)
+	end
+)
+
+test(
+	"岩: 走る増援の道筋が岩を横切らなければ今のまま走り（迂回路は求めない）、横切れば迂回路へ引き直し、迂回路も無いか迂回路も"
+		.. "岩を横切れば今の位置で待つ。待つ間は迂回路を求め直し、できたら走り出す",
+	function()
+		local position = { x = 0, z = 20 }
+		local yobareta = 0
+		local function ukairo(michi: { Zoen.Point }?): () -> { Zoen.Point }?
+			return function()
+				yobareta += 1
+				return michi
+			end
+		end
+		local mawari = { position, { x = 40, z = 20 }, { x = 40, z = -20 }, { x = 0, z = -20 } }
+		-- 横切らない（同じ側を進む・岩が無い）
+		expect(Zoen.iwaHandanOf(position, { { x = 40, z = 20 } }, NARABI, false, ukairo(mawari))).toBe("Susumu")
+		expect(Zoen.iwaHandanOf(position, { { x = 0, z = -20 } }, {}, false, ukairo(mawari))).toBe("Susumu")
+		expect(yobareta).toBe(0)
+		-- 横切る道筋は迂回路へ（迂回路の最初の点は増援の位置なので除く）
+		local handan, michi = Zoen.iwaHandanOf(position, { { x = 0, z = -20 } }, NARABI, false, ukairo(mawari))
+		expect(handan).toBe("Hikinaoshi")
+		expect(michi).toEqual({ { x = 40, z = 20 }, { x = 40, z = -20 }, { x = 0, z = -20 } })
+		-- 迂回路が無いか、迂回路も岩を横切るなら待つ
+		local nashi, nashiMichi = Zoen.iwaHandanOf(position, { { x = 0, z = -20 } }, NARABI, false, ukairo(nil))
+		expect(nashi).toBe("Matsu")
+		expect(nashiMichi).toBe(nil)
+		expect(
+			Zoen.iwaHandanOf(position, { { x = 0, z = -20 } }, NARABI, false, ukairo({ position, { x = 0, z = -20 } }))
+		).toBe("Matsu")
+		-- 待つ間（止まっていて道筋は空）は、迂回路ができるまで待ち、できたら走り出す。岩が消えても迂回路（ふつうの道筋）で走り出す
+		expect(Zoen.iwaHandanOf(position, {}, NARABI, true, ukairo(nil))).toBe("Matsu")
+		expect(Zoen.iwaHandanOf(position, {}, NARABI, true, ukairo(mawari))).toBe("Hikinaoshi")
+		local kieta, kietaMichi = Zoen.iwaHandanOf(position, {}, {}, true, ukairo({ position, { x = 0, z = -20 } }))
+		expect(kieta).toBe("Hikinaoshi")
+		expect(kietaMichi).toEqual({ { x = 0, z = -20 } })
+	end
+)
+
+test(
+	"岩: 将との間を岩が隔てていれば、合流の距離の内でも、見えている兵を待つ上限を過ぎても合流しない（岩越しの合流をしない）",
+	function()
+		local ok, riyu = Zoen.gouryuOf({
+			position = { x = 0, z = 10 },
+			target = { x = 0, z = -1 },
+			kotai = {},
+			tochakuAt = 0,
+			now = 100,
+			iwagoshi = true,
+		}, PARAMS)
+		expect(ok).toBe(false)
+		expect(riyu).toBe("Iwagoshi")
+		-- 隔てていなければ今までどおり
+		expect(Zoen.gouryuOf({
+			position = { x = 0, z = 10 },
+			target = { x = 0, z = -1 },
+			kotai = {},
+			tochakuAt = 0,
+			now = 100,
+			iwagoshi = false,
+		}, PARAMS)).toBe(true)
 	end
 )

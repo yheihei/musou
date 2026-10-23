@@ -1362,8 +1362,12 @@ local function registerDebugCommands()
 			.. "補充の帰還を知らせた帰還の途中の軍団 shiraseKikan・単騎で戦う上忍の軍団の様子 tanki（Zoen 増援・Totsugeki 突撃・Toppa 突破）。"
 			.. "増援（#181 の PM判断 2026-10-23 00:38）は、軍団ごとの合流する前の増援の部隊 zoen とその兵の合計 zoenHeisu（現在兵の内数）・"
 			.. "増援の様子 zoenJokyo（次の便までの秒 tsugi・最後の便の判断の理由 riyu（Bin・Machi・Mantan・NoYobihei・Koritsu・Ichinashi・"
-			.. "Shippai）・続いている出せない理由 fusei（Koritsu・Ichinashi・Shippai）・便と合流の数 kazu（bin・binHei・gouryu・gouryuHei・shippai））と、最近の出来事 zoenKiroku（出撃からの秒数 jikoku・"
-			.. "軍団 gundan・種類 kind（Bin・Gouryu・Ichinashi・Shippai・Koritsu・Hanare）・部隊 butai・兵数 heisu・将からの距離 kyori・"
+			.. "Iwa・Shippai）・続いている出せない理由 fusei（Koritsu・Ichinashi・Iwa 出す位置から将への道筋が落石の岩を横切る・Shippai）・"
+			.. "便と合流の数 kazu（bin・binHei・gouryu・gouryuHei・shippai と、#99 の岩のために迂回路へ引き直した回数 ukai・岩の手前で"
+			.. "待ち始めた回数 iwaMachi））と、最近の出来事 zoenKiroku（出撃からの秒数 jikoku・"
+			.. "軍団 gundan・種類 kind（Bin・Gouryu・Ichinashi・Iwa・Shippai・Koritsu・Hanare・Ukai 迂回路へ引き直した・IwaMachi 迂回路が"
+			.. "無いので岩の手前で待ち始めた）・部隊 butai・兵数 heisu・将からの距離 kyori（Ukai は迂回路の道のり。Ukai の machi は岩の手前で"
+			.. "待っていた秒）・"
 			.. "合流の待った秒 machi・見えている兵 kotai・一番遠い兵 kotaiKyori・合流の理由 riyu（Gouryu・Machikiri）・走る間に見えていた"
 			.. "兵の最多 saidai と、Machikiri なら将から遠く残った兵 tooi（名前 name・距離 kyori・狙い nerai・被弾の反応 hanno・"
 			.. "届かなかった理由の手がかり riyu）、見えている兵 0 なら見えない理由の手がかり mienai（Kengai 実体化圏の外・Mokuhyo0 個体の"
@@ -1413,7 +1417,9 @@ local function registerDebugCommands()
 			.. "データが合流の距離に入ってからの秒 machi と、狙う相手を持つ個体の名前と狙い nerai（PM判断 2026-10-23 11:45 の合流を"
 			.. "優先する間は空）と、将から KotaiGouryuKyori より遠い個体の名前・距離 kyori・狙い nerai・被弾の反応 hanno・届かなかった"
 			.. "理由の手がかり riyu（Nerai・Hanno・Kiri・Shoheki・Ichi・Tomaru・Hashiru。遠い順）tooi・率いる部隊の出ている個体の、"
-			.. "部隊の位置からの距離 butai（近い順）。見えている兵を待つか kotaiMachi と、走る間の狙いを抑えるか yusen も添える",
+			.. "部隊の位置からの距離 butai（近い順）。見えている兵を待つか kotaiMachi と、走る間の狙いを抑えるか yusen も添える。"
+			.. "#99 の落石の岩の確かめに、増援ごとの、迂回路が無いので岩の手前で待っている秒 iwaMachi と、将と増援ごとの、軍を止める"
+			.. "岩ごとの岩の並びの真ん中の線からの距離 iwa（+ は区間の kyotenB の側。将と増援の符号が同じなら岩の同じ側）",
 		function()
 			local current = state
 			if not current then

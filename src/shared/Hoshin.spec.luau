@@ -1,10 +1,12 @@
 --!strict
 local Butai = require("./Butai")
+local Gundan = require("./Gundan")
 local Haichi = require("./Haichi")
 local Heitansen = require("./Heitansen")
 local Hoshin = require("./Hoshin")
 local Kosen = require("./Kosen")
 local Rakuseki = require("./Rakuseki")
+local Zoen = require("./Zoen")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -3381,5 +3383,333 @@ test(
 		local chuo = Hoshin.zoenMichi(honjin, kyotenList, tsunagariList, 54) :: Hoshin.ZoenMichi
 		expect(chuo.kyoten).toBe("Chuo")
 		expect(chuo.points).toEqual({ { x = 0, z = 280 }, { x = 0, z = 0 } })
+	end
+)
+
+-- 増援と落石の岩（#99 の PM判断 2026-10-23 17:45「増援の部隊データを同じ通行判定へつなぐ」）
+
+-- 伊賀1の仮版の拠点とつながりに、確かめに使う道の経由点を渡したもの（HoshinService と同じ）
+local function iga1Michi(): ({ Hoshin.Kyoten }, { Hoshin.Tsunagari })
+	local kyotenList, tsunagariList = iga1()
+	for _, tsunagari in tsunagariList do
+		for _, michi in IGA1_MICHI do
+			if Haichi.pairKey(michi.kyotenA, michi.kyotenB) == Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB) then
+				tsunagari.keiyuten = michi.keiyuten
+			end
+		end
+	end
+	return kyotenList, tsunagariList
+end
+
+-- 伊賀1の R2（門前と川辺の間の道の曲がり角 (170, 220)）の岩
+local function iga1R2(kyotenList: { Hoshin.Kyoten }): Rakuseki.Fusagi
+	return iwaOf(kyotenList, "R2", "Monzen", "Kawabe", 170, 220)
+end
+
+-- R2 を越えて門前の手前まで攻め上がった敵軍の将（部隊を失って歩く上忍。川辺から来て門前へ向かう）と、川辺の側の道を将へ走る増援の
+-- 位置（どちらも門前と川辺の間の道の上）
+local R2_SHO = { x = 100, z = 252.9 }
+local R2_ZOEN = { x = 209, z = 172 }
+
+local function r2Sho(iwa: { Rakuseki.Fusagi }?): Hoshin.Butai
+	return {
+		id = "ShikenJonin1",
+		gun = "Tekigun",
+		position = { x = R2_SHO.x, z = R2_SHO.z },
+		hoshin = "Koryaku",
+		tanto = "Kawabe",
+		kyoten = "Kawabe",
+		mokutekiKyoten = "Monzen",
+		atKyoten = false,
+		iwa = iwa,
+	}
+end
+
+-- 増援の部隊を、HoshinService.zoenUkairoOf と同じ形にする（拠点の範囲の中ならその拠点の中にいるものとする）
+local function zoenWalker(
+	kyotenList: { Hoshin.Kyoten },
+	position: Hoshin.Point,
+	iwa: { Rakuseki.Fusagi }?
+): Hoshin.Butai
+	local naka: string? = nil
+	for _, item in kyotenList do
+		if inside(item, position) then
+			naka = item.id
+		end
+	end
+	return {
+		id = "Teki1Zoen1",
+		gun = "Tekigun",
+		position = { x = position.x, z = position.z },
+		hoshin = "Koryaku",
+		tanto = naka or "",
+		kyoten = naka,
+		mokutekiKyoten = nil,
+		atKyoten = naka ~= nil,
+		iwa = iwa,
+	}
+end
+
+-- 点の並びのどこかの区間が岩の並びを横切るか
+local function michiYokogiru(points: { Hoshin.Point }, fusagi: Rakuseki.Fusagi): boolean
+	local rest = table.move(points, 2, #points, 1, {})
+	return Rakuseki.yokogiruMichi({ fusagi.narabi }, points[1].x, points[1].z, rest, 0)
+end
+
+test(
+	"増援の道筋: 岩を越えた所の将からは、岩の向こうの最後にいた拠点へ戻る道筋にせず、増援を岩の向こうに出さない。今いる側から本陣へ"
+		.. "戻れなければ孤立で出さず、ほかの道で戻れればその道筋に出す（両軍。#99 の PM判断 2026-10-23 17:45）",
+	function()
+		-- 味方軍: 試験用ステージで中央を落とし、東へ向かう途中で R1 を越えた所で、中央と東の間を岩で塞がれた部隊
+		local kyotenList, tsunagariList = shiken()
+		setGun(kyotenList, "Chuo", "Mikatagun")
+		block(tsunagariList, "Chuo", "Higashi", "Mikatagun")
+		local r1 = shikenR1(kyotenList)
+		local mikata = butai("Koryaku", "Mikatagun", "Chuo")
+		mikata.position = { x = 155, z = -42 }
+		mikata.atKyoten = false
+		mikata.mokutekiKyoten = "Higashi"
+		expect(gawaKyori(r1, mikata.position) > 0).toBe(true)
+		-- 前（岩を渡さない）は、岩の向こうの中央へまっすぐ戻る道筋で、54 進んだ出す位置は岩の向こう（中央の側）だった
+		local mae = Hoshin.zoenMichi(mikata, kyotenList, tsunagariList, 54) :: Hoshin.ZoenMichi
+		expect(mae.points[2]).toEqual({ x = 0, z = 0 })
+		local maeShutsugen = Zoen.shutsugenOf(mae.points) :: Zoen.Shutsugen
+		expect(gawaKyori(r1, maeShutsugen.position) < 0).toBe(true)
+		expect(Zoen.michiYokogiru(maeShutsugen.position, { maeShutsugen.mokutekichi }, { r1.narabi })).toBe(true)
+		-- 今: 東の側からは本陣へ戻れない（東は敵軍の拠点で、ほかへつながらない）ので孤立。増援を出さない
+		mikata.iwa = { r1 }
+		expect(Hoshin.zoenMichi(mikata, kyotenList, tsunagariList, 54)).toBe(nil)
+		-- 敵軍: 伊賀1で川辺を取り、R2 を越えて門前の手前まで来た将。川辺へ戻る道を岩で塞がれた
+		local igaList, igaTsunagari = iga1Michi()
+		setGun(igaList, "Kawabe", "Tekigun")
+		block(igaTsunagari, "Monzen", "Kawabe", "Tekigun")
+		local r2 = iga1R2(igaList)
+		local sho = r2Sho({ r2 })
+		expect(gawaKyori(r2, sho.position) < 0).toBe(true)
+		-- 今いる側の門前は味方軍の拠点で、通り抜けられないので孤立
+		expect(Hoshin.zoenMichi(sho, igaList, igaTsunagari, 54)).toBe(nil)
+		-- 門前と竹林を取っていれば、門前・竹林・峠のふもとを通って戻る道筋に出す（岩を横切らない。出す位置は将と同じ側）
+		setGun(igaList, "Monzen", "Tekigun")
+		setGun(igaList, "Chikurin", "Tekigun")
+		local michi = Hoshin.zoenMichi(sho, igaList, igaTsunagari, 54) :: Hoshin.ZoenMichi
+		expect(michi.kyoten).toBe("FumaHonjin")
+		expect(michi.points[2]).toEqual({ x = 0, z = 300 })
+		expect(michiYokogiru(michi.points, r2)).toBe(false)
+		local shutsugen = Zoen.shutsugenOf(michi.points) :: Zoen.Shutsugen
+		expect(gawaKyori(r2, shutsugen.position) < 0).toBe(true)
+	end
+)
+
+test(
+	"走る増援の迂回路: R2 を越えた将と川辺の側の増援の間に岩が落ちたら、峠のふもと・竹林・門前を回って将へ向かう道筋を返し、R2 を"
+		.. "横切らない。竹林を通り抜けられなければ（味方軍の拠点）迂回路は無い。同じ道の同じ側ならまっすぐ",
+	function()
+		local kyotenList, tsunagariList = iga1Michi()
+		setGun(kyotenList, "Kawabe", "Tekigun")
+		block(tsunagariList, "Monzen", "Kawabe", "Tekigun")
+		local r2 = iga1R2(kyotenList)
+		expect(gawaKyori(r2, R2_ZOEN) > 0).toBe(true)
+		-- 竹林は味方軍のまま: 川辺から先は峠のふもと・川上・崖下までで、門前へは戻れない
+		expect(Hoshin.zoenUkairo(zoenWalker(kyotenList, R2_ZOEN, { r2 }), r2Sho({ r2 }), kyotenList, tsunagariList)).toBe(
+			nil
+		)
+		-- 竹林を取っていれば回れる
+		setGun(kyotenList, "Chikurin", "Tekigun")
+		local ukairo = Hoshin.zoenUkairo(
+			zoenWalker(kyotenList, R2_ZOEN, { r2 }),
+			r2Sho({ r2 }),
+			kyotenList,
+			tsunagariList
+		) :: { Hoshin.Point }
+		expect(ukairo).toEqual({
+			R2_ZOEN,
+			{ x = 300, z = 60 },
+			{ x = 0, z = -200 },
+			{ x = -300, z = 80 },
+			{ x = -170, z = 230 },
+			{ x = 0, z = 300 },
+			R2_SHO,
+		})
+		expect(michiYokogiru(ukairo, r2)).toBe(false)
+		-- 岩が無ければ（同じ道で、間に岩が無い）、将へまっすぐ
+		local unblocked = table.clone(tsunagariList)
+		for index, item in unblocked do
+			unblocked[index] = table.clone(item)
+			unblocked[index].blocked = nil
+		end
+		expect(Hoshin.zoenUkairo(zoenWalker(kyotenList, R2_ZOEN, nil), r2Sho(nil), kyotenList, unblocked)).toEqual({
+			R2_ZOEN,
+			R2_SHO,
+		})
+		-- 岩があっても、将と増援が岩の同じ側（川辺の側）なら、まっすぐ
+		local onaji = r2Sho({ r2 })
+		onaji.position = { x = 250, z = 120 }
+		expect(Hoshin.zoenUkairo(zoenWalker(kyotenList, R2_ZOEN, { r2 }), onaji, kyotenList, tsunagariList)).toEqual({
+			R2_ZOEN,
+			{ x = 250, z = 120 },
+		})
+	end
+)
+
+-- 走る増援を ZoenService と ButaiService と同じ決め方で 0.5 秒ごとに動かす（速さは Zoen 節の Speed 24、将は止まっている）。
+-- ButaiService: 進む一歩が岩を横切るか並びの中へ入るなら止める。ZoenService: 将との間を岩が隔てていなければ合流の距離で合流し、
+-- 待っていなければ将を追い、Zoen.iwaHandanOf で迂回路へ引き直すか待つ
+local function zoenSim(
+	kyotenList: { Hoshin.Kyoten },
+	tsunagariList: { Hoshin.Tsunagari },
+	data: Butai.Butai,
+	sho: Hoshin.Butai
+)
+	local self = {
+		t = 0,
+		matsu = false,
+		gouryu = false,
+		track = { { x = data.position.x, z = data.position.z } } :: { Hoshin.Point },
+		handan = {} :: { string },
+		ashiato = { x = sho.position.x, z = sho.position.z },
+	}
+	-- iwa は増援の軍を止める岩（無ければ nil）。seconds 秒か合流するまで動かす
+	function self.run(seconds: number, iwa: { Rakuseki.Fusagi }?)
+		local narabi: { Rakuseki.Narabi } = {}
+		for _, item in iwa or {} do
+			table.insert(narabi, item.narabi)
+		end
+		sho.iwa = iwa
+		for _ = 1, math.floor(seconds / 0.5) do
+			self.t += 0.5
+			if not Zoen.michiYokogiru(data.position, Butai.stepPath(data, 24, 0.5), narabi) then
+				Butai.step(data, 24, 0.5)
+			end
+			table.insert(self.track, { x = data.position.x, z = data.position.z })
+			local iwagoshi = #narabi > 0
+				and Rakuseki.yokogiru(narabi, data.position.x, data.position.z, sho.position.x, sho.position.z, 0)
+			if
+				Zoen.gouryuOf({
+					position = data.position,
+					target = sho.position,
+					kotai = {},
+					tochakuAt = nil,
+					now = self.t,
+					iwagoshi = iwagoshi,
+				})
+			then
+				self.gouryu = true
+				return
+			end
+			if not self.matsu then
+				local route = Zoen.oikake(data.keiyuten, data.mokutekichi, self.ashiato, sho.position)
+				if route then
+					Butai.setMokutekichi(data, route.mokutekichi, route.keiyuten)
+					self.ashiato = route.ashiato
+				elseif not data.mokutekichi then
+					Butai.setMokutekichi(data, sho.position)
+				end
+			end
+			local handan, michi = Zoen.iwaHandanOf(data.position, Butai.routeOf(data), narabi, self.matsu, function()
+				return Hoshin.zoenUkairo(zoenWalker(kyotenList, data.position, iwa), sho, kyotenList, tsunagariList)
+			end)
+			table.insert(self.handan, handan)
+			if handan == "Hikinaoshi" and michi then
+				Butai.setMokutekichi(data, michi[#michi], table.move(michi, 1, #michi - 1, 1, {}))
+				self.ashiato = { x = sho.position.x, z = sho.position.z }
+				self.matsu = false
+			elseif handan == "Matsu" then
+				Butai.setMokutekichi(data, nil)
+				self.matsu = true
+			end
+		end
+	end
+	return self
+end
+
+-- 伊賀1の敵軍の上忍1の軍団（部隊を失って増援を受ける将）と、R2 の川辺の側を将へ走る増援 Teki1Zoen1 の帳簿とデータ
+local function r2Zoen(): (Gundan.State, Gundan.Gundan, Butai.Butai)
+	local state = Gundan.new()
+	assert(Gundan.add(state, {
+		id = "Teki1",
+		gun = "Tekigun",
+		kind = "Jonin",
+		jonin = "ShikenJonin1",
+		saihenMax = 30,
+		heisu = { Teki1 = 30 },
+		butai = "Teki1",
+		yobihei = 60,
+	}))
+	local gundan = Gundan.get(state, "Teki1") :: Gundan.Gundan
+	Gundan.douki(state, "Teki1", 0)
+	Gundan.removeButai(state, "Teki1", "Haiso")
+	assert(Gundan.zoen(state, "Teki1", "Teki1Zoen1", 5) == 5, "増援を出せなかった")
+	-- 岩が落ちる前の道筋（道の曲がり角を通って将へ）
+	local data: Butai.Butai = {
+		id = "Teki1Zoen1",
+		gun = "Tekigun",
+		position = { x = R2_ZOEN.x, z = R2_ZOEN.z },
+		heisu = 5,
+		shiki = 50,
+		shikiHosei = 0,
+		mokutekichi = nil,
+		keiyuten = {},
+		kyoten = nil,
+		mokutekiKyoten = nil,
+	}
+	Butai.setMokutekichi(data, R2_SHO, { { x = 170, z = 220 } })
+	return state, gundan, data
+end
+
+test(
+	"実移動（伊賀1の代表の道。増援が出た後の落石）: 迂回路があれば R2 を横切らずに回って将に合流し、無ければ岩の手前（川辺の側）で"
+		.. "待ち、岩が消えたら走り出して合流する。将は待たず、兵は返さず、合流は1回だけで残兵力は変わらない（#99 の PM判断 2026-10-23 17:45）",
+	function()
+		-- 迂回路あり（竹林も敵軍）
+		do
+			local kyotenList, tsunagariList = iga1Michi()
+			setGun(kyotenList, "Kawabe", "Tekigun")
+			setGun(kyotenList, "Chikurin", "Tekigun")
+			block(tsunagariList, "Monzen", "Kawabe", "Tekigun")
+			local r2 = iga1R2(kyotenList)
+			local state, gundan, data = r2Zoen()
+			local zanheiryoku = Gundan.zanheiryokuOf(gundan)
+			local sim = zoenSim(kyotenList, tsunagariList, data, r2Sho({ r2 }))
+			sim.run(120, { r2 })
+			expect(sim.gouryu).toBe(true)
+			expect(table.find(sim.handan, "Hikinaoshi") ~= nil).toBe(true)
+			expect(table.find(sim.handan, "Matsu")).toBe(nil)
+			expect(michiYokogiru(sim.track, r2)).toBe(false)
+			-- 合流は帳簿で1回だけ（もう一度は合流しない）。残兵力は変わらない
+			expect((Gundan.gouryu(state, "Teki1Zoen1") :: Gundan.GouryuMove).amount).toBe(5)
+			expect(Gundan.gouryu(state, "Teki1Zoen1")).toBe(nil)
+			expect(Gundan.zanheiryokuOf(gundan)).toBe(zanheiryoku)
+			expect(#Gundan.kensa(state)).toBe(0)
+		end
+		-- 迂回路なし（竹林は味方軍）
+		do
+			local kyotenList, tsunagariList = iga1Michi()
+			setGun(kyotenList, "Kawabe", "Tekigun")
+			block(tsunagariList, "Monzen", "Kawabe", "Tekigun")
+			local r2 = iga1R2(kyotenList)
+			local state, gundan, data = r2Zoen()
+			local zanheiryoku = Gundan.zanheiryokuOf(gundan)
+			local sim = zoenSim(kyotenList, tsunagariList, data, r2Sho({ r2 }))
+			sim.run(30, { r2 })
+			expect(sim.gouryu).toBe(false)
+			expect(sim.matsu).toBe(true)
+			-- 岩の手前（川辺の側）にとどまり、岩を横切らない。待つ間も合流中の増援のまま（予備兵へ返さない）
+			for _, point in sim.track do
+				expect(gawaKyori(r2, point) > 0).toBe(true)
+			end
+			expect(michiYokogiru(sim.track, r2)).toBe(false)
+			expect(Gundan.zoenHeisuOf(gundan)).toBe(5)
+			expect(gundan.yobihei).toBe(55)
+			-- 岩が消えたら（効果時間の終わり。塞いだつながりも戻る）、次の間隔で道筋を求め直して走り出し、合流する
+			for _, item in tsunagariList do
+				item.blocked = nil
+			end
+			sim.run(30, nil)
+			expect(sim.gouryu).toBe(true)
+			expect(sim.t <= 40).toBe(true)
+			expect((Gundan.gouryu(state, "Teki1Zoen1") :: Gundan.GouryuMove).amount).toBe(5)
+			expect(Gundan.gouryu(state, "Teki1Zoen1")).toBe(nil)
+			expect(Gundan.zanheiryokuOf(gundan)).toBe(zanheiryoku)
+		end
 	end
 )

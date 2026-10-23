@@ -21,8 +21,9 @@
 --   向かえる端の拠点から測り（岩を越えた所で岩を落とされた部隊も、岩の向こうの最後にいた拠点へ引き返さない）、岩を横切る迎え撃ちの
 --   相手とまっすぐ向かう拠点は選ばない。今いる側から行ける先が無ければその場で待ち、判断の間隔ごとに判断し直す。
 --   岩を落としたら（RakusekiService.otoshita）、塞いだ軍の方針で動く部隊を次の判断を待たずに判断し直す。判断の間は、進む一歩が
---   岩を横切る部隊を ButaiService が止め（方針で動く部隊を setIwaTomeProvider で渡す。目的地を差し替えた部隊と将へ走る増援の部隊は
---   止めない）、止められた部隊は同じ拠点へ向かう判断でも道筋を決め直す。岩に止められない軍は今までどおり。
+--   岩を横切る部隊を ButaiService が止め（方針で動く部隊と将へ走る増援の部隊を setIwaTomeProvider で渡す。目的地を差し替えた部隊は
+--   止めない。増援は #99 の PM判断 2026-10-23 17:45 から）、止められた部隊は同じ拠点へ向かう判断でも道筋を決め直す。
+--   岩に止められない軍は今までどおり。
 --   窓口の DumpHoshin の部隊の iwa で、岩ごとの部隊の位置の、岩の並びの真ん中の線からの距離を見る
 -- - 交戦中と、交戦中の敵の手前で待っている間、部隊は動かない（ButaiService）。目的地だけを決めておく
 -- - 道のりはつながりの経由点を含めた長さで測る。その軍が通れないつながり（落石）は通らない
@@ -79,7 +80,9 @@
 --   担当の拠点から離れていれば担当の拠点へ道に沿って、近ければ相手の部隊の今の位置へ歩かせ、救援（Kyuen）は救援が要る拠点へ
 --   歩かせる（applyTanki。動きのコードは理由のまま。前は止まって「待機」になった）。将のもとへ走る増援の部隊
 --   （ButaiService.zoenOf）は方針で動かさず（目的地と理由は GundanService の ZoenService が決める）、迎え撃つ相手にも数えない。
---   増援の道筋（将から本陣へ戻る道筋と孤立）は zoenMichiOf で、判断と同じ入力（拠点・つながり・上忍の hashi）から求める
+--   増援の道筋（将から本陣へ戻る道筋と孤立）は zoenMichiOf で、判断と同じ入力（拠点・つながり・上忍の hashi・将の軍を止める落石の
+--   岩）から求める。走る増援の道筋が岩を横切るようになったときの迂回路は zoenUkairoOf で、増援と将の両方から岩を越えずに測って
+--   求める（#99 の PM判断 2026-10-23 17:45）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -856,19 +859,26 @@ local function rethinkIwa(gun: Gun.Gun)
 	end
 end
 
--- 増援の道筋（#181 の PM判断 2026-10-23 00:38。Hoshin.zoenMichi）。上忍 joninId が部隊 butaiId を率いていれば部隊の位置・最後に
--- 着いた拠点・向かっている拠点から、率いていなければ上忍の位置から（部隊を失った上忍の判断と同じ入力。岩を越えずに向かえる拠点
--- hashi も渡す）、相手の拠点を通らずに本陣へ戻る道筋を求める。kyori は増援を出す道のりの目安。孤立（本陣へたどれない）か、
--- 上忍も部隊もいないか、戦闘のフェーズでなければ nil
-function HoshinService.zoenMichiOf(joninId: string, butaiId: string?, kyori: number): Hoshin.ZoenMichi?
-	if StageService.getPhase() ~= "Battle" then
-		return nil
+-- 軍 gun を止める落石の岩（iwa）と、(x, z) からまっすぐ向かう道筋が岩を横切るかを見る関数（yokogiru）。岩が無ければ nil, nil
+-- （増援の道筋と走る増援の迂回路の入力。方針で動く部隊の butaiInputOf と同じ。#99）
+local function iwaInputOf(gun: Gun.Gun, x: number, z: number): ({ Rakuseki.Fusagi }?, ((to: Hoshin.Point) -> boolean)?)
+	local iwa = RakusekiService.iwaListOf(gun)
+	if #iwa == 0 then
+		return nil, nil
 	end
+	return iwa, yokogiruInputOf(x, z, iwa)
+end
+
+-- 増援の道筋と走る増援の迂回路の、将の側の入力。上忍 joninId が部隊 butaiId を率いていれば部隊の位置・最後に着いた拠点・向かっている
+-- 拠点、率いていなければ上忍の位置（部隊を失った上忍の判断と同じ入力。岩を越えずに向かえる拠点 hashi も）。どちらも、将の軍を止める
+-- 落石の岩（iwa・yokogiru）を渡す（#99 の PM判断 2026-10-23 17:45。今いる道に岩があれば岩を越えずに向かえる端の拠点から測る）。
+-- 上忍も部隊もいなければ nil
+local function shoWalkerOf(joninId: string, butaiId: string?): Hoshin.Butai?
 	local butai = if butaiId then ButaiService.get(butaiId) else nil
-	local walker: Hoshin.Butai
 	if butai then
 		local kyoten = butai.kyoten
-		walker = {
+		local iwa, yokogiru = iwaInputOf(butai.gun, butai.position.x, butai.position.z)
+		return {
 			id = butai.id,
 			gun = butai.gun,
 			position = butai.position,
@@ -880,29 +890,80 @@ function HoshinService.zoenMichiOf(joninId: string, butaiId: string?, kyori: num
 			heisu = nil,
 			prevKyoten = nil,
 			previous = nil,
-		}
-	else
-		local jonin = JoninService.get(joninId)
-		if not jonin then
-			return nil
-		end
-		local input = joninInputOf(jonin)
-		walker = {
-			id = jonin.id,
-			gun = jonin.gun,
-			position = jonin.position,
-			hoshin = "Koryaku",
-			tanto = input.kyoten or "",
-			kyoten = input.kyoten,
-			mokutekiKyoten = input.mokutekiKyoten,
-			atKyoten = input.atKyoten,
-			heisu = nil,
-			prevKyoten = nil,
-			previous = nil,
-			hashi = input.hashi,
+			iwa = iwa,
+			yokogiru = yokogiru,
 		}
 	end
+	local jonin = JoninService.get(joninId)
+	if not jonin then
+		return nil
+	end
+	local input = joninInputOf(jonin)
+	local iwa, yokogiru = iwaInputOf(jonin.gun, jonin.position.x, jonin.position.z)
+	return {
+		id = jonin.id,
+		gun = jonin.gun,
+		position = jonin.position,
+		hoshin = "Koryaku",
+		tanto = input.kyoten or "",
+		kyoten = input.kyoten,
+		mokutekiKyoten = input.mokutekiKyoten,
+		atKyoten = input.atKyoten,
+		heisu = nil,
+		prevKyoten = nil,
+		previous = nil,
+		hashi = input.hashi,
+		iwa = iwa,
+		yokogiru = yokogiru,
+	}
+end
+
+-- 増援の道筋（#181 の PM判断 2026-10-23 00:38。Hoshin.zoenMichi）。将の側の入力（shoWalkerOf。率いる部隊があれば部隊、無ければ上忍）
+-- から、相手の拠点を通らずに本陣へ戻る道筋を求める。将の今いる道に、将の軍を止める落石の岩があれば、岩を越えずに向かえる側から
+-- 測る（#99 の PM判断 2026-10-23 17:45。増援を岩の向こうに出さない）。kyori は増援を出す道のりの目安。孤立（本陣へたどれない）か、
+-- 上忍も部隊もいないか、戦闘のフェーズでなければ nil
+function HoshinService.zoenMichiOf(joninId: string, butaiId: string?, kyori: number): Hoshin.ZoenMichi?
+	if StageService.getPhase() ~= "Battle" then
+		return nil
+	end
+	local walker = shoWalkerOf(joninId, butaiId)
+	if not walker then
+		return nil
+	end
 	return Hoshin.zoenMichi(walker, kyotenInputs(), tsunagariInputs(), kyori)
+end
+
+-- 将へ走る増援の部隊 zoenId の迂回路（#99 の PM判断 2026-10-23 17:45。Hoshin.zoenUkairo）。増援の今の位置（拠点の範囲の中なら
+-- その拠点の中にいるものとする）から、将の側の入力（shoWalkerOf）の位置まで、部隊の判断と同じ通行判定（岩を越えずに向かえる側から
+-- 測り、落石で塞がれたつながりと相手の拠点を通り抜けない）でたどる点の並び（最初が増援の位置、最後が将の位置）。たどれないか、
+-- 増援・上忍・部隊がいないか、戦闘のフェーズでなければ nil
+function HoshinService.zoenUkairoOf(zoenId: string, joninId: string, butaiId: string?): { Hoshin.Point }?
+	if StageService.getPhase() ~= "Battle" then
+		return nil
+	end
+	local zoen = ButaiService.get(zoenId)
+	local target = shoWalkerOf(joninId, butaiId)
+	if not zoen or not target then
+		return nil
+	end
+	local kyoten = KyotenService.kyotenAt(zoen.position)
+	local iwa, yokogiru = iwaInputOf(zoen.gun, zoen.position.x, zoen.position.z)
+	local walker: Hoshin.Butai = {
+		id = zoen.id,
+		gun = zoen.gun,
+		position = zoen.position,
+		hoshin = "Koryaku",
+		tanto = kyoten or "",
+		kyoten = kyoten,
+		mokutekiKyoten = nil,
+		atKyoten = kyoten ~= nil,
+		heisu = nil,
+		prevKyoten = nil,
+		previous = nil,
+		iwa = iwa,
+		yokogiru = yokogiru,
+	}
+	return Hoshin.zoenUkairo(walker, target, kyotenInputs(), tsunagariInputs())
 end
 
 -- 経路なしの記録（軍団の帳簿の再編中断と帰還不能の待ち。#181）に使う、合流先の判断の診断（Hoshin.keiroShindan）。
@@ -1391,14 +1452,17 @@ function HoshinService.start()
 		local butaiId = if jonin then jonin.butai else nil
 		return butaiId ~= nil and HoshinService.isTettaiIdo(butaiId)
 	end)
-	-- 方針の判断で動く部隊（目的地を差し替えた部隊と将へ走る増援の部隊を除く）は、進む一歩が自分の軍を止める落石の岩を横切るなら
-	-- 止め、岩を落としたら次の判断を待たずに行き先を決め直す（#99 の PM判断 2026-10-23 15:45）
+	-- 方針の判断で動く部隊（目的地を差し替えた部隊を除く）と将へ走る増援の部隊は、進む一歩が自分の軍を止める落石の岩を横切るなら
+	-- 止め、岩を落としたら方針の判断で動く部隊は次の判断を待たずに行き先を決め直す（#99 の PM判断 2026-10-23 15:45）。増援の部隊は
+	-- 方針の判断を止めていても止め、ZoenService が次の間隔で迂回路へ引き直すか、今いる側で待たせる（#99 の PM判断 2026-10-23 17:45）
 	ButaiService.setIwaTomeProvider(function(butaiId: string): boolean
-		return enabled
-			and StageService.getPhase() == "Battle"
-			and entries[butaiId] ~= nil
-			and overrides[butaiId] == nil
-			and ButaiService.zoenOf(butaiId) == nil
+		if StageService.getPhase() ~= "Battle" then
+			return false
+		end
+		if ButaiService.zoenOf(butaiId) ~= nil then
+			return true
+		end
+		return enabled and entries[butaiId] ~= nil and overrides[butaiId] == nil
 	end)
 	RakusekiService.otoshita:Connect(function(gun: Gun.Gun)
 		local ok, err = pcall(rethinkIwa, gun)
