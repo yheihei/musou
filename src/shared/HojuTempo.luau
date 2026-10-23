@@ -5,9 +5,11 @@
 -- 時刻は呼ぶ側が渡す（os.clock）。記録の時刻は戦闘のフェーズを始めてからの秒
 --
 -- 比べる設定（B は既定で切。C は 2026-10-24 JST の PM判断で、守る者のいない拠点の即制圧を撤回した代わりに既定にした）
--- - A は今の補充（Kyoten 節）。守備の兵数が 0 になってから HojuMachi 秒で、1回に HojuHeisu まで足す（2026-10-21 15:52 の
---   PM判断。待ちの数え方は Kyoten.stepHoju）。守備が残る間は足さない
--- - B 攻めている拠点の補充: 範囲の中に攻める側がいる拠点だけ、守備が残っていても B の間隔ごとに、1回に B の兵数まで足す。
+-- - A は今の補充（Kyoten 節）。守備の兵数が目標（ShubiMokuhyo）を下回ってから HojuMachi 秒で、目標までの不足分を足す
+--   （2026-10-24 JST の PM判断。前は 2026-10-21 15:52 の「0 になってから最大 HojuHeisu 6 兵」。待ちの数え方は Kyoten.stepHoju）。
+--   目標以上の間は足さない
+-- - B 攻めている拠点の補充: 範囲の中に攻める側がいる拠点だけ、守備が目標以上でも B の間隔ごとに、1回に B の兵数まで足す
+--   （守備の上限まで）。目標を下回ったときは A と同じく HojuMachi 秒で目標までの不足分を足す。
 --   攻められていない拠点は A。間隔が替わった直後は、前の間隔で数えた分を今の間隔までにする（stepHoju）。
 --   守備の上限・孤立・軍団の帳簿で出せる兵数は、呼ぶ側（KyotenService）が今までどおり決める
 -- - C 守備のいない拠点の制圧の加速: 守備のいない減りが起きる間（データの守備の兵数が 0 で、攻める側が範囲の中にいる）のうち、
@@ -206,7 +208,7 @@ export type HojuSpec = {
 	yobihei: number?,
 	-- 範囲の中に拠点の軍の相手の部隊がいるか
 	mikata: boolean,
-	-- 守備の兵数が 0 になってから補充するまでの秒（守備が 0 で足したときだけ。B の間隔で足したときは nil）
+	-- 守備の兵数が目標を下回ってから補充するまでの秒（目標を下回って足したときだけ。B の間隔で足したときは nil）
 	machi: number?,
 }
 
@@ -242,7 +244,7 @@ export type HojuToukei = {
 	-- 範囲の中に拠点の軍の相手の部隊がいた（敵軍の拠点では味方軍の部隊と共闘していた）補充の回数と、足した兵数の合計
 	kyotoKaisu: number,
 	kyotoHeisu: number,
-	-- 守備の兵数が 0 になってから補充するまでの秒（守備が 0 で足した補充だけ）
+	-- 守備の兵数が目標を下回ってから補充するまでの秒（目標を下回って足した補充だけ）
 	machi: Toukei,
 	-- 補充から、補充を受けた部隊の個体が初めて出るまでの秒
 	hyoji: Toukei,
@@ -438,8 +440,9 @@ function HojuTempo.tekiyoOf(settei: Settei?): { [string]: Tekiyo }
 end
 
 -- 拠点を補充する間隔（秒）と、1回に足す兵数の上限と、補充の種類。kogeki は範囲の中に攻める側がいるか、honjin は本陣か。
--- B を使う設定で、その拠点が B の対象で、攻められていれば B（間隔ごと）。それ以外は A で、間隔の代わりに守備が 0 になってから
--- 補充するまでの秒（Kyoten 節の HojuMachi・HojuHeisu。待ちの数え方は Kyoten.stepHoju）
+-- B を使う設定で、その拠点が B の対象で、攻められていれば B（間隔ごとに B の兵数まで）。それ以外は A で、間隔の代わりに守備が
+-- 目標を下回ってから補充するまでの秒と、兵数の代わりに守備の目標（Kyoten 節の HojuMachi・ShubiMokuhyo。目標までの不足分を足す。
+-- 待ちの数え方は Kyoten.stepHoju）
 function HojuTempo.hojuOf(
 	kogeki: boolean,
 	honjin: boolean,
@@ -450,10 +453,10 @@ function HojuTempo.hojuOf(
 	if settei and kogeki and HojuTempo.kogekiKikuOf(settei, honjin) then
 		return settei.interval, settei.heisu, "B"
 	end
-	return p.HojuMachi, p.HojuHeisu, "A"
+	return p.HojuMachi, Kyoten.shubiMokuhyo(honjin, p), "A"
 end
 
--- B の補充の間隔を dt 秒進める（A は守備が 0 になってからの待ちで、Kyoten.stepHoju で数える）。elapsed は前に補充してからの秒、
+-- B の補充の間隔を dt 秒進める（A は守備が目標を下回ってからの待ちで、Kyoten.stepHoju で数える）。elapsed は前に補充してからの秒、
 -- interval は今の間隔（hojuOf）、kawatta は補充の種類が前の間隔から替わったか。替わったら、前の間隔で数えた分を今の間隔までにする
 -- （攻められて短い間隔に替わった直後に続けて補充しない）。補充するかと、次の elapsed を返す（補充したら間隔の分を引く）
 function HojuTempo.stepHoju(elapsed: number, dt: number, interval: number, kawatta: boolean): (boolean, number)
@@ -467,28 +470,31 @@ function HojuTempo.stepHoju(elapsed: number, dt: number, interval: number, kawat
 	return false, nextElapsed
 end
 
--- 拠点1つの補充の待ちを dt 秒進める（KyotenService が TickInterval ごとに呼ぶ）。machi は守備の兵数が 0 になってからの秒、
--- elapsed は B で前に補充してからの秒、shubiHeisu は今の守備の兵数（データ）、kind は今の補充の種類、interval は B の間隔、
--- kawatta は補充の種類が前の間隔から替わったか。守備が 0 なら A も B も HojuMachi 秒で補充する（Kyoten.stepHoju）。B は守備が
--- 残っていても B の間隔ごとに補充し、守備が 0 で補充したら B の間隔はそこから数え直す（続けて補充しない）。
--- 補充するか・次の machi・次の elapsed・守備が 0 になってから補充するまでの秒（守備が 0 で補充するときだけ）を返す
+-- 拠点1つの補充の待ちを dt 秒進める（KyotenService が TickInterval ごとに呼ぶ）。machi は守備の兵数が目標を下回ってからの秒、
+-- elapsed は B で前に補充してからの秒、shubiHeisu は今の守備の兵数（データ）、honjin は本陣か（目標を引く）、kind は今の補充の
+-- 種類、interval は B の間隔、kawatta は補充の種類が前の間隔から替わったか。守備が目標を下回れば A も B も HojuMachi 秒で
+-- 補充する（Kyoten.stepHoju。目標までの不足分）。B は目標以上でも B の間隔ごとに補充し、目標を下回って補充したら B の間隔は
+-- そこから数え直す（続けて補充しない）。
+-- 補充するか・次の machi・次の elapsed・守備が目標を下回ってから補充するまでの秒（目標を下回って補充するときだけ。呼ぶ側は、
+-- この秒があれば目標までの不足分、無ければ B の兵数を足す）を返す
 function HojuTempo.stepTick(
 	machi: number,
 	elapsed: number,
 	dt: number,
 	shubiHeisu: number,
+	honjin: boolean,
 	kind: HojuKind,
 	interval: number,
 	kawatta: boolean,
 	kyotenParams: Kyoten.Params?
 ): (boolean, number, number, number?)
-	local zero, nextMachi = Kyoten.stepHoju(machi, dt, shubiHeisu, kyotenParams)
-	local machiByo = if zero then math.max(machi, 0) + math.max(dt, 0) else nil
+	local kesson, nextMachi = Kyoten.stepHoju(machi, dt, shubiHeisu, honjin, kyotenParams)
+	local machiByo = if kesson then math.max(machi, 0) + math.max(dt, 0) else nil
 	if kind ~= "B" then
-		return zero, nextMachi, 0, machiByo
+		return kesson, nextMachi, 0, machiByo
 	end
 	local kankaku, nextElapsed = HojuTempo.stepHoju(elapsed, dt, interval, kawatta)
-	if zero then
+	if kesson then
 		return true, nextMachi, 0, machiByo
 	end
 	return kankaku, nextMachi, nextElapsed, nil

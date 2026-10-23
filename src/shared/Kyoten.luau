@@ -10,8 +10,9 @@
 -- - 制圧したら所属を相手の軍に変え、耐久を制圧した軍の上限 × 制圧直後の割合（SeiatsuRate。今は 1 で上限いっぱい）にする。
 --   減らしきって余った分は持ち越さない
 -- - 画面と窓口に出す耐久は端数を切り上げる
--- - 守備（範囲の中にいるその拠点の軍の部隊）は、兵数が 0 になってから HojuMachi 秒待って、1回に HojuHeisu まで補充する
---   （#134 の PM判断 2026-10-21 15:52。守備が残る間は足さない。両軍・本陣も同じ）
+-- - 守備（範囲の中にいるその拠点の軍の部隊）は、兵数が目標（ShubiMokuhyo）を下回ってから HojuMachi 秒待って、目標までの
+--   不足分をまとめて補充する（#134 の PM判断 2026-10-24 JST。目標以上の間は足さない。両軍・本陣も同じ。前は 2026-10-21 15:52 の
+--   「0 になってから最大 HojuHeisu 6 兵」）
 -- - 守備のいない拠点は、攻める軍が範囲の中にいる間、時間に比例して耐久が減る（攻める軍の攻撃として数える。速さは
 --   HojuTempo.luau の C。守る上忍・首領が範囲の中にいる間は MushubiGensho）。守る者も補充も無い拠点でも、残りの耐久を一度に
 --   減らして制圧しない（#134 の PM判断 2026-10-24 JST。2026-10-21 21:17 の「次の更新で制圧する」を撤回した）
@@ -138,20 +139,38 @@ function Kyoten.shubiMax(honjin: boolean, params: Params?): number
 	return if honjin then p.Shubi.Honjin else p.Shubi.Kyoten
 end
 
--- 1回の補充で守備に足す兵数。今の守備の兵数 shubiHeisu が上限に届いていれば 0。上限は超えない。
--- heisu は1回に足す兵数の上限（省くと HojuHeisu。攻めている拠点の補充の比べる設定が渡す。#134）
-function Kyoten.hojuHeisu(shubiHeisu: number, honjin: boolean, params: Params?, heisu: number?): number
+-- 守備の目標の兵数（#134 の PM判断 2026-10-24 JST）。ShubiMokuhyo で、守備の上限を超えない（両軍・通常拠点と本陣で同じ）
+function Kyoten.shubiMokuhyo(honjin: boolean, params: Params?): number
 	local p = params or Config.Kyoten
-	local room = Kyoten.shubiMax(honjin, p) - math.max(shubiHeisu, 0)
-	return math.clamp(math.floor(room), 0, math.max(math.floor(heisu or p.HojuHeisu), 0))
+	return math.max(math.min(math.floor(p.ShubiMokuhyo), Kyoten.shubiMax(honjin, p)), 0)
 end
 
--- 守備の補充の待ちを dt 秒進める（#134 の PM判断 2026-10-21 15:52）。machi は守備の兵数が 0 になってからの秒（守備がいる間は 0）、
--- shubiHeisu は今の守備の兵数（データ）。守備がいれば数え直し（0）、0 の間は dt を足して、HojuMachi 秒たったら補充する。
--- 補充するかと、次の machi を返す（補充する時は 0 から数え直すので、足せなかった時も HojuMachi ごとに求め直す）
-function Kyoten.stepHoju(machi: number, dt: number, shubiHeisu: number, params: Params?): (boolean, number)
+-- 1回の補充で守備に足す兵数。heisu を省くと（今の補充 A）、今の守備の兵数 shubiHeisu から目標までの不足分（目標以上なら 0。
+-- #134 の PM判断 2026-10-24 JST）。heisu を渡すと（攻めている拠点の補充の比べる設定 B の間隔の補充）、その数まで、守備の
+-- 上限を超えない数（上限に届いていれば 0）
+function Kyoten.hojuHeisu(shubiHeisu: number, honjin: boolean, params: Params?, heisu: number?): number
 	local p = params or Config.Kyoten
-	if shubiHeisu > 0 then
+	local ima = math.max(shubiHeisu, 0)
+	if heisu == nil then
+		return math.max(math.floor(Kyoten.shubiMokuhyo(honjin, p) - ima), 0)
+	end
+	local room = Kyoten.shubiMax(honjin, p) - ima
+	return math.clamp(math.floor(room), 0, math.max(math.floor(heisu), 0))
+end
+
+-- 守備の補充の待ちを dt 秒進める（#134 の PM判断 2026-10-24 JST）。machi は守備の兵数が目標を下回ってからの秒（目標以上の間は 0）、
+-- shubiHeisu は今の守備の兵数（データ）、honjin は本陣か（目標を引く）。目標以上なら数え直し（0）、下回る間は dt を足して、
+-- HojuMachi 秒たったら補充する。補充するかと、次の machi を返す（補充する時は 0 から数え直すので、足せなかった時も
+-- HojuMachi ごとに求め直す）
+function Kyoten.stepHoju(
+	machi: number,
+	dt: number,
+	shubiHeisu: number,
+	honjin: boolean,
+	params: Params?
+): (boolean, number)
+	local p = params or Config.Kyoten
+	if shubiHeisu >= Kyoten.shubiMokuhyo(honjin, p) then
 		return false, 0
 	end
 	local nextMachi = math.max(machi, 0) + math.max(dt, 0)

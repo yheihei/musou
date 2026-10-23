@@ -65,7 +65,8 @@
 --   全員から KaramachiMinDistance より離れた位置に、煙玉の見た目（Vfx.smoke）を添えて出す（#76。攻める相手も耐久の減りも
 --   無いまま待たせない。拠点の外と味方軍の拠点では、視界の中に出さない）。
 --   守備が 0 になって補充した拠点（KyotenService.hojuDone）では、補充の待ちも空待ちに数え、空待ちの始まりを補充した時から
---   守備が 0 になってから補充するまでの秒（およそ Kyoten 節の HojuMachi）さかのぼらせる（#134 の PM判断 2026-10-21 15:52。
+--   守備が目標を下回ってから補充するまでの秒（およそ Kyoten 節の HojuMachi。2026-10-24 JST の PM判断で補充は目標 10 を
+--   下回ったときになったが、さかのぼらせるのは守備が 0 から補充した拠点だけのまま）さかのぼらせる（#134 の PM判断 2026-10-21 15:52。
 --   補充の待ちと空待ちを重ねない。補充した後の次の判断で、範囲の中に出撃メンバーがいて個体が1体も出ていなければ、待たずに
 --   視界の中にも出してよい）。さかのぼった分は空待ちの記録（karamachiLongest・窓口の秒・出力）に数えない
 -- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、個体を出す位置を通れる範囲の中（縁から
@@ -129,6 +130,9 @@
 --   この戦闘で部隊へ戻した個体の理由ごとの数（そのうち走っている増援の個体の数も）、
 --   DumpZoenWaku で増援の部隊ごとの目標・出ている数・空き・足りない理由の手がかりとメンバーのカメラの向き（#181）、
 --   DumpKotaiHaibun でまとまりごとの取り分・枠・味方軍の上限と目標・押さえている数・敵軍の枠・補充の停止を出す
+-- - 拠点の守備の部隊の個体の様子（出ている数・最後の判断の目標・足りない理由の手がかり・一番近いメンバーまでの距離・この戦闘で
+--   出した位置の種類ごとの数。jittaiOf）を KyotenService.setJittaiProvider で渡し、KyotenService の DumpKyoten の shubiButai に
+--   出す（#134 の PM判断 2026-10-24 JST。帳簿の守備と、実体の数・出現の位置・枠不足を分けて読む）
 -- - DumpKosenKotai で、交戦の組ごとに両部隊の個体戦の様子（個体ごとの相手とその部隊と距離と体力、交戦の相手の部隊の一覧、
 --   相手を持つ数・プレイヤーを狙う数、
 --   体力の平均）と、交戦を始めたときの兵数・交戦の損害の内訳（交戦の計算・個体戦）・それ以外の減り（プレイヤーの撃破など）・
@@ -235,7 +239,7 @@ local karamachiButaiOf: { [string]: { string } } = {}
 local karamachiNoTarget: { [string]: boolean } = {}
 -- この戦闘で、拠点 ID ごとの一番長かった空待ちの秒数（終わった分。窓口の確認用）
 local karamachiLongest: { [string]: number } = {}
--- 拠点 ID から引く、守備が 0 になって補充した時刻（os.clock。KyotenService.hojuDone）と、守備が 0 になってから補充するまでの秒。
+-- 拠点 ID から引く、守備が 0 になって補充した時刻（os.clock。KyotenService.hojuDone）と、守備が目標を下回ってから補充するまでの秒。
 -- 次の判断の空待ちの始まりを、その秒だけさかのぼらせる（#134。補充の待ちと空待ちを重ねない）。次の判断で使い切る
 local karamachiHoju: { [string]: { at: number, machi: number } } = {}
 -- 拠点 ID から引く、今の空待ちの始まりをさかのぼらせた秒（空待ちの記録には数えない）
@@ -244,6 +248,9 @@ local karamachiSakanobori: { [string]: number } = {}
 local hayameru = false
 -- この戦闘で出した個体の数を、出した位置の種類ごとに数える（窓口の確認用）
 local spawnedBy: { [SpotKind]: number } = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0 }
+-- この戦闘で、部隊 ID ごとに出した個体の数を、出した位置の種類ごとに数える（#134 の窓口 DumpKyoten の守備の出現の位置）。
+-- 部隊 ID を別の軍の部隊が使い直したら（取った拠点の守備の部隊 Shubi<拠点 ID> など）、数え直す
+local spawnedByButai: { [string]: { gun: Gun.Gun, kinds: { [SpotKind]: number } } } = {}
 -- この戦闘で、部隊の位置から見て落石の岩の向こうにいたので部隊へ戻した個体の数（returnMukou。窓口の確認用）
 local iwaMukouModoshi = 0
 
@@ -782,6 +789,12 @@ local function materialize(
 				spawned += 1
 				kinds[kind] = (kinds[kind] or 0) + 1
 				spawnedBy[kind] += 1
+				local byButai = spawnedByButai[butaiId]
+				if not byButai or byButai.gun ~= gun then
+					byButai = { gun = gun, kinds = {} }
+					spawnedByButai[butaiId] = byButai
+				end
+				byButai.kinds[kind] = (byButai.kinds[kind] or 0) + 1
 				if kind == "Karamachi" or kind == "Zoen" then
 					Vfx.smoke(spot)
 				end
@@ -1533,6 +1546,82 @@ local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]:
 	}
 end
 
+-- 部隊の最後の出し入れの判断の枠（窓口の DumpZoenWaku と、#134 の DumpKyoten の守備の実体）。目標・まとまりの番号・まとまりの空き
+-- （枠 − まとまりの出ている数）・味方軍の空き（味方軍の目標の合計 − まとまりの味方軍の出ている数。味方軍だけ）と、出ている個体の数
+-- kotaiCount と全体の空き zentaiAki から決めた足りない理由の手がかり（GeninKotai.akiRiyuOf）
+type WakuYosu = {
+	target: number,
+	group: number?,
+	matomariAki: number,
+	mikataAki: number?,
+	riyu: GeninKotai.AkiRiyu,
+}
+
+local function wakuYosuOf(butai: Butai.Butai, kotaiCount: number, zentaiAki: number): WakuYosu
+	local last = lastPlan
+	local index = if last then last.plan.groupOf[butai.id] else nil
+	local group = if last and index then last.plan.groups[index] else nil
+	local target = 0
+	if last then
+		target = if butai.gun == "Mikatagun"
+			then last.plan.mikataTargets[butai.id] or 0
+			else last.teki.targets[butai.id] or 0
+	end
+	local matomariAki = 0
+	local mikataAki: number? = nil
+	if group then
+		local mikataKotai, tekiKotai = 0, 0
+		for _, id in group.mikataButai do
+			mikataKotai += prune(id)
+		end
+		for _, id in group.tekiButai do
+			tekiKotai += prune(id)
+		end
+		matomariAki = group.quota - mikataKotai - tekiKotai
+		if butai.gun == "Mikatagun" then
+			mikataAki = group.mikataTarget - mikataKotai
+		end
+	end
+	return {
+		target = target,
+		group = index,
+		matomariAki = matomariAki,
+		mikataAki = mikataAki,
+		riyu = GeninKotai.akiRiyuOf({
+			target = target,
+			present = kotaiCount,
+			zentai = zentaiAki,
+			matomari = matomariAki,
+			mikata = mikataAki,
+		}),
+	}
+end
+
+-- 部隊の下忍の個体の様子（#134 の PM判断 2026-10-24 JST。窓口の DumpKyoten で、拠点の守備の帳簿の兵数と、実体の数・出現の位置・
+-- 枠不足を分けて読む）。出ている個体の数・最後の判断の目標・足りない理由の手がかり・一番近い出撃メンバーまでの距離・この戦闘で
+-- 出した個体の数の出した位置の種類ごとの内訳。部隊がいなければ nil
+function GeninKotaiService.jittaiOf(butaiId: string): KyotenService.JittaiYosu?
+	local butai = ButaiService.get(butaiId)
+	if not butai then
+		return nil
+	end
+	local kotaiCount = prune(butaiId)
+	local waku = wakuYosuOf(butai, kotaiCount, capOf() - totalCount())
+	local last = lastPlan
+	local distance = if last then last.plan.distances[butaiId] else nil
+	local byButai = spawnedByButai[butaiId]
+	local dashikata: { [string]: number } = if byButai and byButai.gun == butai.gun
+		then table.clone(byButai.kinds) :: any
+		else {}
+	return {
+		kotai = kotaiCount,
+		target = waku.target,
+		riyu = waku.riyu,
+		kyori = if distance then math.round(distance) else nil,
+		dashikata = dashikata,
+	}
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"SetSpawning",
@@ -1811,29 +1900,7 @@ local function registerDebugCommands()
 				local jonin = ButaiService.zoenOf(butai.id)
 				if jonin then
 					local kotaiCount = prune(butai.id)
-					local index = if last then last.plan.groupOf[butai.id] else nil
-					local group = if last and index then last.plan.groups[index] else nil
-					local target = 0
-					if last then
-						target = if butai.gun == "Mikatagun"
-							then last.plan.mikataTargets[butai.id] or 0
-							else last.teki.targets[butai.id] or 0
-					end
-					local matomariAki = 0
-					local mikataAki: number? = nil
-					if group then
-						local mikataKotai, tekiKotai = 0, 0
-						for _, id in group.mikataButai do
-							mikataKotai += prune(id)
-						end
-						for _, id in group.tekiButai do
-							tekiKotai += prune(id)
-						end
-						matomariAki = group.quota - mikataKotai - tekiKotai
-						if butai.gun == "Mikatagun" then
-							mikataAki = group.mikataTarget - mikataKotai
-						end
-					end
+					local waku = wakuYosuOf(butai, kotaiCount, zentaiAki)
 					local x, z = butai.position.x, butai.position.z
 					local groundY = Ground.heightAt(x, z)
 					local distance = if last then last.plan.distances[butai.id] else nil
@@ -1842,21 +1909,15 @@ local function registerDebugCommands()
 						gun = butai.gun,
 						jonin = jonin,
 						heisu = butai.heisu,
-						target = target,
+						target = waku.target,
 						kotai = kotaiCount,
 						kyori = if distance then math.round(distance) else nil,
 						shikai = if groundY then seenByAnyone(Vector3.new(x, groundY + BODY_CENTER_HEIGHT, z)) else nil,
-						group = index,
-						matomariAki = matomariAki,
-						mikataAki = mikataAki,
+						group = waku.group,
+						matomariAki = waku.matomariAki,
+						mikataAki = waku.mikataAki,
 						request = if butai.gun == "Mikatagun" then requests.counts[butai.id] or 0 else nil,
-						riyu = GeninKotai.akiRiyuOf({
-							target = target,
-							present = kotaiCount,
-							zentai = zentaiAki,
-							matomari = matomariAki,
-							mikata = mikataAki,
-						}),
+						riyu = waku.riyu,
 					})
 				end
 			end
@@ -1954,6 +2015,8 @@ function GeninKotaiService.start()
 
 	-- 交戦の計算の損害を出ていない兵で受けきれなければ、その部隊の相手を持たない個体を同じ数だけ倒れさせる
 	ButaiService.addKosenLostListener(onKosenLost)
+	-- 窓口の DumpKyoten に、拠点の守備の部隊の個体の様子を渡す（#134。帳簿の守備と実体の数・出現の位置・枠不足を分けて読む）
+	KyotenService.setJittaiProvider(GeninKotaiService.jittaiOf)
 	-- 守備が 0 になって補充した拠点は、次の判断で補充の待ちも空待ちに数える（#134。補充の待ちと空待ちを重ねない）
 	KyotenService.hojuDone:Connect(
 		function(
@@ -2052,6 +2115,7 @@ function GeninKotaiService.start()
 			forgetKaramachi()
 			table.clear(karamachiLongest)
 			spawnedBy = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0 }
+			table.clear(spawnedByButai)
 			iwaMukouModoshi = 0
 			modoshiBy = newModoshi()
 			zoenModoshiBy = newModoshi()

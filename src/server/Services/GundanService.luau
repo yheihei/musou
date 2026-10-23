@@ -448,6 +448,14 @@ function GundanService.hojuYobiheiOf(kyotenId: string, gun: Gun.Gun, butaiId: st
 	return gundan.yobihei, gundan.id
 end
 
+-- 部隊が属する軍団の ID（帳簿を使うステージだけ。帳簿に無い部隊（窓口の AddButai など）と、帳簿を使わないステージでは nil。
+-- 窓口の DumpKyoten の守備の部隊ごとの帳簿。#134）
+function GundanService.gundanIdOf(butaiId: string): string?
+	local current = state
+	local gundan = if current then Gundan.ofButai(current, butaiId) else nil
+	return if gundan then gundan.id else nil
+end
+
 -- 補充を求められて予備兵が 0 だった軍団 ID の集まり。KyotenService は守備が 0 の拠点の補充を Kyoten 節の HojuMachi ごとに
 -- （攻めている拠点の補充（#134 の比べる設定の B）の間は今の B の間隔ごとにも）求め直すので、最後に求められてから、その一番長い
 -- 間隔（KyotenService.hojuMotomeKankaku）と進める間隔（TickInterval）を過ぎていなければ、まだ求めているとみなす
@@ -989,6 +997,7 @@ local function uninstall()
 	KyotenService.setHojuProvider(nil)
 	KyotenService.setKanrakuHook(nil)
 	KyotenService.setYobiheiProvider(nil)
+	KyotenService.setGundanOfProvider(nil)
 	FukuheiService.setHeisuProvider(nil)
 	HoshinService.setSaisetsuzokuProvider(nil)
 end
@@ -998,6 +1007,7 @@ local function install()
 	KyotenService.setHojuProvider(hojuOf)
 	KyotenService.setKanrakuHook(onKanraku)
 	KyotenService.setYobiheiProvider(GundanService.hojuYobiheiOf)
+	KyotenService.setGundanOfProvider(GundanService.gundanIdOf)
 	FukuheiService.setHeisuProvider(fukuheiOf)
 	HoshinService.setSaisetsuzokuProvider(saisetsuzokuEnabled)
 end

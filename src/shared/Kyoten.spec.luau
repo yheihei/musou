@@ -21,8 +21,8 @@ local PARAMS: Kyoten.Params = {
 	SeiatsuRate = 0.5,
 	GeninGekiha = 1,
 	Shubi = { Kyoten = 10, Honjin = 25 },
+	ShubiMokuhyo = 6,
 	HojuMachi = 0.5,
-	HojuHeisu = 3,
 	MushubiGensho = 2,
 	TickInterval = 0.1,
 	MushubiKankaku = 0.5,
@@ -276,64 +276,86 @@ test("画面に出す耐久は端数を切り上げ、0 は制圧した瞬間だ
 	expect(Kyoten.displayTaikyu(0)).toBe(0)
 end)
 
-test("守備は上限まで1回に決まった兵数ずつ補充し、上限を超えない", function()
-	expect(Kyoten.hojuHeisu(0, false, PARAMS)).toBe(3)
-	expect(Kyoten.hojuHeisu(8, false, PARAMS)).toBe(2)
-	expect(Kyoten.hojuHeisu(10, false, PARAMS)).toBe(0)
-	expect(Kyoten.hojuHeisu(15, false, PARAMS)).toBe(0)
-	expect(Kyoten.hojuHeisu(20, true, PARAMS)).toBe(3)
-	expect(Kyoten.shubiMax(true, PARAMS)).toBe(25)
-end)
-
-test("1回に足す兵数の上限を渡したら、その数まで足し、守備の上限は超えない", function()
-	expect(Kyoten.hojuHeisu(0, false, PARAMS, 6)).toBe(6)
-	expect(Kyoten.hojuHeisu(6, false, PARAMS, 6)).toBe(4)
-	expect(Kyoten.hojuHeisu(10, false, PARAMS, 6)).toBe(0)
-	expect(Kyoten.hojuHeisu(20, true, PARAMS, 6)).toBe(5)
-	-- 端数は切り捨て、0 以下なら足さない
-	expect(Kyoten.hojuHeisu(0, false, PARAMS, 2.5)).toBe(2)
-	expect(Kyoten.hojuHeisu(0, false, PARAMS, 0)).toBe(0)
-end)
-
 test(
-	"守備は 0 になってから HojuMachi 秒で補充し、守備が残る間は数えない（#134 の PM判断 10/21 15:52）",
+	"守備は目標までの不足分を補充し、目標以上なら足さない（目標は守備の上限を超えない）",
 	function()
-		-- 守備がいる間は数えず、前の待ちも捨てる
-		expect({ Kyoten.stepHoju(0, 0.1, 5, PARAMS) }).toEqual({ false, 0 })
-		expect({ Kyoten.stepHoju(0.4, 0.1, 1, PARAMS) }).toEqual({ false, 0 })
-		-- 0 の間は足していき、HojuMachi に届いたら補充して 0 から数え直す
-		local machi = 0
-		local due = false
-		local count = 0
-		for _ = 1, 4 do
-			due, machi = Kyoten.stepHoju(machi, 0.125, 0, PARAMS)
-			count += if due then 1 else 0
-		end
-		expect(count).toBe(1)
-		expect(machi).toBe(0)
-		-- 補充の間隔のような長い待ちは無い（1回の間隔が HojuMachi 以上なら、その間隔で補充する）
-		expect({ Kyoten.stepHoju(0, 0.5, 0, PARAMS) }).toEqual({ true, 0 })
-		expect({ Kyoten.stepHoju(0, 2, 0, PARAMS) }).toEqual({ true, 0 })
-		-- 足せなかった（守備が 0 のまま）なら、次も HojuMachi たってから求め直す
-		due, machi = Kyoten.stepHoju(0, 0.25, 0, PARAMS)
-		expect(due).toBe(false)
-		expect(machi).toBe(0.25)
-		-- 負の値は 0 とみなす
-		expect({ Kyoten.stepHoju(-1, -1, 0, PARAMS) }).toEqual({ false, 0 })
+		expect(Kyoten.shubiMokuhyo(false, PARAMS)).toBe(6)
+		expect(Kyoten.shubiMokuhyo(true, PARAMS)).toBe(6)
+		expect(Kyoten.hojuHeisu(0, false, PARAMS)).toBe(6)
+		expect(Kyoten.hojuHeisu(5, false, PARAMS)).toBe(1)
+		expect(Kyoten.hojuHeisu(2, true, PARAMS)).toBe(4)
+		expect(Kyoten.hojuHeisu(6, false, PARAMS)).toBe(0)
+		expect(Kyoten.hojuHeisu(9, false, PARAMS)).toBe(0)
+		expect(Kyoten.shubiMax(true, PARAMS)).toBe(25)
+		-- 目標が守備の上限より多くても、上限までにする
+		local takai = table.clone(PARAMS)
+		takai.ShubiMokuhyo = 40
+		expect(Kyoten.shubiMokuhyo(false, takai)).toBe(10)
+		expect(Kyoten.shubiMokuhyo(true, takai)).toBe(25)
+		expect(Kyoten.hojuHeisu(3, false, takai)).toBe(7)
 	end
 )
 
 test(
-	"既定の補充は、守備が 0 になってから 0.5 秒で最大 6 兵（2 兵ずつの長い待ちは無い）",
+	"1回に足す兵数の上限を渡したら（比べる設定 B の間隔の補充）、その数まで足し、守備の上限は超えない",
 	function()
+		expect(Kyoten.hojuHeisu(0, false, PARAMS, 6)).toBe(6)
+		expect(Kyoten.hojuHeisu(6, false, PARAMS, 6)).toBe(4)
+		expect(Kyoten.hojuHeisu(10, false, PARAMS, 6)).toBe(0)
+		expect(Kyoten.hojuHeisu(20, true, PARAMS, 6)).toBe(5)
+		-- 端数は切り捨て、0 以下なら足さない
+		expect(Kyoten.hojuHeisu(0, false, PARAMS, 2.5)).toBe(2)
+		expect(Kyoten.hojuHeisu(0, false, PARAMS, 0)).toBe(0)
+	end
+)
+
+test(
+	"守備は目標を下回ってから HojuMachi 秒で補充し、目標以上の間は数えない（#134 の PM判断 2026-10-24 JST）",
+	function()
+		-- 目標以上の間は数えず、前の待ちも捨てる
+		expect({ Kyoten.stepHoju(0, 0.1, 6, false, PARAMS) }).toEqual({ false, 0 })
+		expect({ Kyoten.stepHoju(0.4, 0.1, 9, true, PARAMS) }).toEqual({ false, 0 })
+		-- 1人欠けた（目標 6 から 5）時点から足していき、HojuMachi に届いたら補充して 0 から数え直す
+		local machi = 0
+		local due = false
+		local count = 0
+		for _ = 1, 4 do
+			due, machi = Kyoten.stepHoju(machi, 0.125, 5, false, PARAMS)
+			count += if due then 1 else 0
+		end
+		expect(count).toBe(1)
+		expect(machi).toBe(0)
+		-- 守備が 0 でも同じ待ち（補充の間隔のような長い待ちは無い）
+		expect({ Kyoten.stepHoju(0, 0.5, 0, false, PARAMS) }).toEqual({ true, 0 })
+		expect({ Kyoten.stepHoju(0, 2, 3, true, PARAMS) }).toEqual({ true, 0 })
+		-- 足せなかった（目標を下回ったまま）なら、次も HojuMachi たってから求め直す
+		due, machi = Kyoten.stepHoju(0, 0.25, 0, false, PARAMS)
+		expect(due).toBe(false)
+		expect(machi).toBe(0.25)
+		-- 負の値は 0 とみなす
+		expect({ Kyoten.stepHoju(-1, -1, 0, false, PARAMS) }).toEqual({ false, 0 })
+	end
+)
+
+test(
+	"既定の補充は、両軍の通常拠点と本陣で、守備が目標 10 を下回ってから 0.5 秒で不足分（前の守備 0 から最大 6 兵ではない）",
+	function()
+		expect(Config.Kyoten.ShubiMokuhyo).toBe(10)
 		expect(Config.Kyoten.HojuMachi).toBe(0.5)
-		expect(Config.Kyoten.HojuHeisu).toBe(6)
 		-- 待ちは進める間隔の細かさで数える（0.5 秒の待ちが 1 秒にずれない）
 		expect(Config.Kyoten.TickInterval <= Config.Kyoten.HojuMachi / 2).toBe(true)
-		-- 守備が 0 の拠点には上限まで 1 回で 6 兵まで足す
-		expect(Kyoten.hojuHeisu(0, false)).toBe(6)
-		expect(Kyoten.hojuHeisu(0, true)).toBe(6)
-		expect(Kyoten.hojuHeisu(27, false)).toBe(3)
+		for _, honjin in { false, true } do
+			expect(Kyoten.shubiMokuhyo(honjin)).toBe(10)
+			-- 10 → 9 なら 1、まとめて欠けたら不足分を1回で、守備が 0 なら 10
+			expect(Kyoten.hojuHeisu(9, honjin)).toBe(1)
+			expect(Kyoten.hojuHeisu(4, honjin)).toBe(6)
+			expect(Kyoten.hojuHeisu(0, honjin)).toBe(10)
+			-- 目標以上（開始時の守備 30・本陣 40 など）は足さない
+			expect(Kyoten.hojuHeisu(10, honjin)).toBe(0)
+			expect(Kyoten.hojuHeisu(30, honjin)).toBe(0)
+			-- 目標は守備の上限（30・40）より少ない
+			expect(Kyoten.shubiMokuhyo(honjin) < Kyoten.shubiMax(honjin)).toBe(true)
+		end
 	end
 )
 
@@ -404,7 +426,7 @@ local function stepSim(sim: Sim): boolean
 	local dt = p.TickInterval
 	local due = false
 	if not sim.koritsu then
-		due, sim.machi = Kyoten.stepHoju(sim.machi, dt, sim.shubi, sim.params)
+		due, sim.machi = Kyoten.stepHoju(sim.machi, dt, sim.shubi, sim.kyoten.honjin, sim.params)
 	end
 	local yobihei = sim.yobihei
 	if due and (yobihei == nil or yobihei > 0) then
@@ -545,11 +567,11 @@ test(
 test(
 	"補充できる拠点は 0.5 秒の待ちで補充し、補充した兵がいる間は守備のいない減りが止まる",
 	function()
-		-- 予備兵が残る拠点は、守備が 0 になってから 5 回目の更新（0.5 秒）で補充し、制圧しない
+		-- 予備兵が残る拠点は、守備が 0 になってから 5 回目の更新（0.5 秒）で目標（この試験の 6）まで補充し、制圧しない
 		local kano = simOf(Kyoten.new("Gakeshita", false, "Tekigun", PARAMS, "Katai"), false, 60, PARAMS)
 		expect(stepsUntilSeiatsu(kano, 50)).toBe(nil)
-		expect(kano.shubi).toBe(3)
-		expect(kano.yobihei).toBe(57)
+		expect(kano.shubi).toBe(6)
+		expect(kano.yobihei).toBe(54)
 		expect(kano.kyoten.gun).toBe("Tekigun")
 		-- 補充の待ちの 0.4 秒だけ減り、補充した後は減らない
 		expect(kano.kyoten.taikyu).toBeNear(50 - 0.4 * 3)
@@ -575,6 +597,141 @@ test(
 		expect(stepsUntilSeiatsu(sim, 20)).toBe(nil)
 		expect(sim.kyoten.gun).toBe("Mikatagun")
 		expect(sim.kyoten.taikyu).toBe(10)
+	end
+)
+
+-- 守備の目標 10 と欠員の補充（#134 の PM判断 2026-10-24 JST）。Config.luau の値で、伊賀1の拠点を進める
+
+-- 範囲の中でその拠点の軍の下忍が count 人倒れた（守備の兵数と耐久を撃破の分だけ減らす）。制圧したら true
+local function gekiha(sim: Sim, count: number): boolean
+	sim.shubi = math.max(sim.shubi - count, 0)
+	return Kyoten.damage(sim.kyoten, Kyoten.gekihaDamage(count, sim.params), sim.params)
+end
+
+-- 守備 shubi・予備兵 yobihei の伊賀1の拠点（攻める軍が範囲の中にいる）
+local function iga1Sim(id: string, honjin: boolean, gun: Gun.Gun, shubi: number, yobihei: number?): Sim
+	local sim = simOf(Kyoten.new(id, honjin, gun, nil, "Iga1"), false, yobihei)
+	sim.shubi = shubi
+	return sim
+end
+
+test(
+	"両軍の通常拠点と本陣で、守備が 10 から 9 に欠けたら 0.5 秒で 1 を予備兵から足し、補充で耐久は戻らない",
+	function()
+		for _, case in
+			{
+				{ id = "Gakeshita", honjin = false, gun = "Tekigun" },
+				{ id = "Kawabe", honjin = false, gun = "Mikatagun" },
+				{ id = "FumaHonjin", honjin = true, gun = "Tekigun" },
+				{ id = "IgaHonjin", honjin = true, gun = "Mikatagun" },
+			}
+		do
+			local sim = iga1Sim(case.id, case.honjin, case.gun :: Gun.Gun, 10, 60)
+			local max = sim.kyoten.taikyu
+			-- 目標どおりなら何回進めても足さない
+			expect(stepsUntilSeiatsu(sim, 10)).toBe(nil)
+			expect({ sim.shubi, sim.yobihei }).toEqual({ 10, 60 })
+			expect(gekiha(sim, 1)).toBe(false)
+			expect(sim.kyoten.taikyu).toBe(max - 1)
+			-- 4 回目（0.4 秒）まではまだ 9、5 回目（0.5 秒）で 10 に戻る
+			expect(stepsUntilSeiatsu(sim, 4)).toBe(nil)
+			expect(sim.shubi).toBe(9)
+			expect(stepsUntilSeiatsu(sim, 1)).toBe(nil)
+			expect({ case.id, sim.shubi, sim.yobihei }).toEqual({ case.id, 10, 59 })
+			expect(sim.kyoten.taikyu).toBe(max - 1)
+		end
+	end
+)
+
+test(
+	"複数の欠員は、最初に欠けてから 0.5 秒で不足分をまとめて足す（2 体ずつ・6 体ずつに分けない）",
+	function()
+		local sim = iga1Sim("Gakeshita", false, "Tekigun", 10, 60)
+		gekiha(sim, 3)
+		stepsUntilSeiatsu(sim, 2)
+		gekiha(sim, 2)
+		expect(sim.shubi).toBe(5)
+		stepsUntilSeiatsu(sim, 2)
+		expect(sim.shubi).toBe(5)
+		-- 最初に欠けてから 5 回目の更新（0.5 秒）で 5 をまとめて足す
+		stepsUntilSeiatsu(sim, 1)
+		expect({ sim.shubi, sim.yobihei }).toEqual({ 10, 55 })
+		expect(sim.kyoten.taikyu).toBe(75)
+		-- 全部倒れても 0.5 秒で 10 に戻る
+		gekiha(sim, 10)
+		stepsUntilSeiatsu(sim, 5)
+		expect({ sim.shubi, sim.yobihei }).toEqual({ 10, 45 })
+	end
+)
+
+test(
+	"開始時の守備（30・本陣 40）は目標より多いまま始まり、目標を下回ってから補充する",
+	function()
+		local sim = iga1Sim("Gakeshita", false, "Tekigun", 30, 60)
+		gekiha(sim, 20)
+		stepsUntilSeiatsu(sim, 10)
+		expect({ sim.shubi, sim.yobihei }).toEqual({ 10, 60 })
+		gekiha(sim, 1)
+		stepsUntilSeiatsu(sim, 5)
+		expect({ sim.shubi, sim.yobihei }).toEqual({ 10, 59 })
+		local honjin = iga1Sim("FumaHonjin", true, "Tekigun", 40, 80)
+		gekiha(honjin, 25)
+		stepsUntilSeiatsu(honjin, 10)
+		expect({ honjin.shubi, honjin.yobihei }).toEqual({ 15, 80 })
+	end
+)
+
+test(
+	"補充している間も撃破の分だけ耐久が減り、予備兵が残っていても制圧できる（耐久 80 を 1 秒に 2 人の撃破で 40 秒）",
+	function()
+		local sim = iga1Sim("Gakeshita", false, "Tekigun", 10, 200)
+		local tick = Config.Kyoten.TickInterval
+		local captured = false
+		local byo = 0
+		local saisho = math.huge
+		for count = 1, 1000 do
+			-- 0.5 秒ごとに 1 人ずつ倒す（1 秒に 2 人）
+			if count % 5 == 0 then
+				captured = gekiha(sim, 1)
+			end
+			if not captured then
+				captured = stepSim(sim)
+			end
+			saisho = math.min(saisho, sim.shubi)
+			if captured then
+				byo = count * tick
+				break
+			end
+		end
+		expect(captured).toBe(true)
+		expect(math.abs(byo - 40) <= 0.5).toBe(true)
+		expect(sim.kyoten.gun).toBe("Mikatagun")
+		-- 守備は 0 にならず（守備のいない減りは起きず）、撃破の 80 だけで落ちた。予備兵は撃破の分（最後の1人を除く）だけ減った
+		expect(saisho >= 9).toBe(true)
+		expect(sim.yobihei).toBe(200 - 79)
+	end
+)
+
+test(
+	"予備兵が尽きた・孤立した拠点は欠けても補充せず、撃破の分は減り、守備が 0 になれば守備のいない減りで落ちる",
+	function()
+		-- 予備兵 3 で 5 欠けたら 3 だけ足す。その後は足さない
+		local sukunai = iga1Sim("Gakeshita", false, "Tekigun", 10, 3)
+		gekiha(sukunai, 5)
+		stepsUntilSeiatsu(sukunai, 10)
+		expect({ sukunai.shubi, sukunai.yobihei }).toEqual({ 8, 0 })
+		gekiha(sukunai, 8)
+		expect(sukunai.kyoten.taikyu).toBe(80 - 13)
+		-- 守備が 0 になったら C（毎秒 3）で減る
+		expect(stepsUntilSeiatsu(sukunai, 10)).toBe(nil)
+		expect(sukunai.kyoten.taikyu).toBeNear(80 - 13 - 3)
+		-- 孤立した拠点は予備兵があっても足さない
+		local koritsu = iga1Sim("Kawabe", false, "Mikatagun", 10, 60)
+		koritsu.koritsu = true
+		gekiha(koritsu, 4)
+		stepsUntilSeiatsu(koritsu, 10)
+		expect({ koritsu.shubi, koritsu.yobihei }).toEqual({ 6, 60 })
+		expect(koritsu.kyoten.taikyu).toBe(60 - 4)
 	end
 )
 

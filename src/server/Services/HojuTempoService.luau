@@ -1,7 +1,8 @@
 --!strict
 -- 攻めている拠点の補充（B）と守備のいない拠点の制圧の加速（C）の比較（#134 の PM判断 2026-10-21・本人の補充テンポFB）の
 -- 一時の設定と、補充のテンポの記録。判断と記録の数え方は ReplicatedStorage.Shared.HojuTempo、仮の値は Config.luau の
--- HojuTempo 節（今の補充 A は Kyoten 節。2026-10-21 15:52 の PM判断で、守備が 0 になってから HojuMachi 秒で HojuHeisu まで）
+-- HojuTempo 節（今の補充 A は Kyoten 節。2026-10-24 JST の PM判断で、守備が目標 ShubiMokuhyo を下回ってから HojuMachi 秒で
+-- 目標までの不足分）
 -- にある。恒久の値（Kyoten 節）・配置・個体の出し入れは変えず、保存もしない。
 --
 -- 比べる設定（B は既定で切、C は 2026-10-24 JST の #134 の PM判断で既定にした。別々に切り替えて比べ、組み合わせるときは本陣を外す）
@@ -29,7 +30,7 @@
 -- - 敵軍の下忍の個体が倒れた（EnemyService.kotaiDefeated と、交戦の損害の演出の zensenDefeated）ら、倒したプレイヤーの撃破を数え、
 --   倒れた位置から Kyori の内にいた出撃メンバーのうち、ほかに攻撃できる下忍がいなくなった人の下忍待ちを始める
 -- - 補充（KyotenService.hojuDone）ごとに、補充の種類・数・補充の後の予備兵・場面を残す。攻める側がいる拠点に兵を足した補充は、
---   守備が 0 になってから補充するまでの秒と、補充を受けた部隊の個体が初めて出る（GeninKotaiService.kotaiSpawned）までの秒
+--   守備が目標を下回ってから補充するまでの秒と、補充を受けた部隊の個体が初めて出る（GeninKotaiService.kotaiSpawned）までの秒
 --   （表示。補充の前にその部隊の個体が出ていなかった補充だけ）と、その後に出た個体が出撃メンバーの近くに来るか、部隊が交戦する
 --   （ButaiService.aiteOf）までの秒（接敵）を数える
 -- - 拠点の制圧（KyotenService.seiatsu）ごとに、出撃メンバーの入ってから制圧までの時間と、前の制圧からの耐久の減りの内訳
@@ -148,7 +149,7 @@ local function describeSettei(): { [string]: any }
 		tekiyo = HojuTempo.tekiyoOf(settei),
 		a = {
 			machi = Config.Kyoten.HojuMachi,
-			heisu = Config.Kyoten.HojuHeisu,
+			mokuhyo = Config.Kyoten.ShubiMokuhyo,
 			mushubi = Config.Kyoten.MushubiGensho,
 		},
 		hoka = hokaOf(),
@@ -605,7 +606,7 @@ end
 
 -- A の補充と守備のいない減り（Kyoten 節）と、B の補充の文
 local function aText(): string
-	return `守備が 0 になってから {round(Config.Kyoten.HojuMachi)} 秒で最大 {Config.Kyoten.HojuHeisu} 兵`
+	return `守備が目標 {Config.Kyoten.ShubiMokuhyo} を下回ってから {round(Config.Kyoten.HojuMachi)} 秒で目標までの不足分`
 end
 
 local function amText(): string
@@ -706,7 +707,7 @@ local function registerDebugCommands()
 		"<on|off|default> [間隔] [兵数] [対象 Zenbu|Kyoten]",
 		"攻めている拠点の補充（#134 の比べる設定の B）を使うか。使う間は、対象の拠点のうち範囲の中に攻める側（拠点の軍の相手の"
 			.. "部隊と、敵軍の拠点では倒れていない出撃メンバー）がいる拠点だけ、間隔（秒）ごとに兵数まで補充する（両軍の拠点。攻められて"
-			.. "いない拠点と対象の外の拠点は今までどおり、守備が 0 になってから Kyoten 節の HojuMachi 秒で HojuHeisu まで）。対象は Zenbu（本陣も含む"
+			.. "いない拠点と対象の外の拠点は今までどおり、守備が目標 ShubiMokuhyo を下回ってから Kyoten 節の HojuMachi 秒で目標まで）。対象は Zenbu（本陣も含む"
 			.. "全部の拠点）か Kyoten（本陣を除く通常拠点だけ）。間隔・兵数・対象を省くと Config.luau の HojuTempo 節の Kogeki。"
 			.. "守備の上限・孤立・軍団の帳簿の決まりと個体の出し入れは変えない。戦闘の間に打つとすぐ効く。default で既定に戻す。"
 			.. "テストプレイを止めれば消える（比べる確認用）",
@@ -833,7 +834,7 @@ local function registerDebugCommands()
 			.. "（交戦 sento・上忍と首領 jonin・移動 idou・手待ち machi）・近くの敵の数 kinrin・撃破 gekiha と1分あたり・下忍待ち machi"
 			.. "（次の下忍へ攻撃できるようになった待ち setteki、終えた理由ごと owari、始めた場面ごと bamen）・まだ制圧していない拠点の"
 			.. "時間 kyoten・本陣と通常拠点に分けた時間 kubun、machi.list は下忍待ちの一覧、hoju は補充の種類ごとの集計 toukei"
-			.. "（回数・兵数・足せなかった回数・攻める側がいた補充・共闘の補充・守備が 0 になってから補充までの秒 machi・補充から表示"
+			.. "（回数・兵数・足せなかった回数・攻める側がいた補充・共闘の補充・守備が目標を下回ってから補充までの秒 machi・補充から表示"
 			.. " hyoji と接敵の秒と出し方）と、拠点と拠点の軍ごとの補充の数と"
 			.. "予備兵の推移 kyoten（最初の補充の前 mae・最後の補充の後 ato・差 sa・補充で移した heisu・補充のほかに動いた zure）と"
 			.. "一覧 list、seiatsu は制圧ごとの耐久の減りの内訳と入ってから制圧までの時間、kubun は本陣 Honjin と通常拠点 Kyoten に"
