@@ -1,7 +1,8 @@
 --!strict
 -- 墨帯のカットイン（#182 の PM判断 2026-10-22 15:37・15:47）。撃破の節目と自分の秘計の発動に、本人提供の見本（HTML の A
 -- 「墨斬り」の千人撃破・秘計発動と、本人の GIF）の、画面の上寄りを横切る短い墨の帯を出す。置き場所と大きさ、各段の時刻の
--- 見え方、秘計の帯に出す文を決める。Roblox の API は使わない。表示はクライアントの SumiobiHyoji、値は Config.luau の Sumiobi 節。
+-- 見え方、秘計の帯に出す文と名前の段の並べ方を決める。Roblox の API は使わない。表示はクライアントの SumiobiHyoji、値は
+-- Config.luau の Sumiobi 節。
 --
 -- - 位置と大きさは見本の画面（1280×720）のピクセルで持ち、画面の大きさに合わせた倍率（scale）を掛ける。帯の長さ（nagasa）は
 --   見本と同じく画面の幅の割合（節目は約 86%、秘計は約 82%）にする
@@ -85,12 +86,28 @@ export type HikeiMoji = {
 	setsumei: string,
 }
 
+-- 秘計の帯の名前の段（朱の印・名前・系統の札）の並べ方（見本のピクセル）
+export type MeiDan = {
+	-- 左から出す切り抜きの左端（名前の段の左端 MeiX から。左へは負）と幅
+	kiriX: number,
+	kiriHaba: number,
+	-- 切り抜きの中の、朱の印・名前・札の左端（札が無ければ fudaX は nil）
+	inX: number,
+	meiX: number,
+	fudaX: number?,
+}
+
 local Sumiobi = {}
 
 -- 秘計の帯の顔の表情（見本の GIF の金鬼は怒りの顔）
 Sumiobi.KAO_HYOJO = "Ikari" :: KaoGraphic.Hyojo
 -- 朱の印の文（縦に2字）
 Sumiobi.IN_MOJI = "秘\n計"
+-- 朱の印と系統の札の縁（UIStroke の Border。枠の外へ太さの分を描く）の太さ（見本のピクセル）
+Sumiobi.IN_FUCHI = 2
+Sumiobi.FUDA_FUCHI = 1
+-- 名前の段の切り抜きで、縁の外に足す余裕（画面のピクセル）。部品の左端と大きさを画面のピクセルへ丸めると、端が 1 ずつずれる
+local KIRI_YOYU = 2
 -- 帯の長さが画面の幅に占める割合（見本の 1100 / 1280 と 1050 / 1280）
 local function habaOf(shurui: Shurui): number
 	local p = Config.Sumiobi
@@ -589,6 +606,37 @@ function Sumiobi.kaoOf(characterId: unknown): string?
 		return nil
 	end
 	return KaoGraphic.imageOf(characterId, Sumiobi.KAO_HYOJO)
+end
+
+-- 太さ fuchi（見本のピクセル）の縁を、倍率 scale の画面で切り抜きの内に入れる余白（見本のピクセル）。縁の画面での太さに
+-- KIRI_YOYU を足して倍率で割り戻す。縁が UIScale で細くならない場合も入るよう、倍率が 1 より小さい画面でも縁は縮めずに数える
+local function kiriYoyuOf(fuchi: number, scale: number): number
+	return (math.ceil(fuchi * math.max(scale, 1)) + KIRI_YOYU) / scale
+end
+
+-- 秘計の帯の名前の段を並べる。meiHaba は名前の欄の幅（文の幅と縁取りの分）、fudaHaba は系統の札の幅（文の幅と内側の余白。
+-- 縁を含まない。札が無ければ nil）、scale は倍率。印・名前・札は MeiX から Kan ずつあけて詰める。左から出す切り抜きは、
+-- 印の左の縁と札の右の縁（札が無ければ名前の右端）の外に余白をとり、画面のピクセルへ丸めても縁を切らない（#182。前は印の左に
+-- 余白が無く、札の右は見本の 1 ピクセルで、縁の外側が切れた）。切り抜きを左へ広げた分だけ中の部品を右へずらし、画面での
+-- 位置は変えない
+function Sumiobi.meiDanOf(meiHaba: number, fudaHaba: number?, scale: number): MeiDan
+	local h = Config.Sumiobi.Hikei
+	local hidari = kiriYoyuOf(Sumiobi.IN_FUCHI, scale)
+	local meiX = hidari + h.InHaba + h.Kan
+	local migi = meiX + meiHaba
+	local fudaX: number? = nil
+	if fudaHaba then
+		local x = migi + h.Kan
+		fudaX = x
+		migi = x + fudaHaba
+	end
+	return {
+		kiriX = -hidari,
+		kiriHaba = migi + kiriYoyuOf(Sumiobi.FUDA_FUCHI, scale),
+		inX = hidari,
+		meiX = meiX,
+		fudaX = fudaX,
+	}
 end
 
 -- 説明の文字の大きさ（見本のピクセル）。text を、帯の長さ nagasa の SetsumeiHaba までに入れる。入らなければ実際の画面で読める

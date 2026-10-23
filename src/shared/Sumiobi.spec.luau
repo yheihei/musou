@@ -2,6 +2,7 @@
 local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local Hikei = require("./Hikei")
+local HikeiHakka = require("./HikeiHakka")
 local KaoGraphic = require("./KaoGraphic")
 local Sumiobi = require("./Sumiobi")
 local TouchLayout = require("./TouchLayout")
@@ -608,5 +609,166 @@ test(
 		expect(kin[1][2]).toBeNear(68)
 		expect(kin[8][3]).toBeNear(1088)
 		expect(kin[8][4]).toBeNear(50)
+	end
+)
+
+-- 秘計の帯の名前の段に並べる文（8種の秘計と、伏兵・爆破罠の実発火）の、名前の欄の幅と札の幅（見本のピクセル）。幅は全角を
+-- 文字の大きさで数える見積もり（BattleStatus.textWidth）に、SumiobiHyoji の名前の縁取り（RINKAKU 2）と札の内側の余白
+-- （FUDA_YOKO 7）の両側を足す
+local function meiDanHabaOf(): { { meiHaba: number, fudaHaba: number } }
+	local h = Config.Sumiobi.Hikei
+	local list = {}
+	local function add(mei: string, fuda: string)
+		table.insert(list, {
+			meiHaba = BattleStatus.textWidth(mei, h.MeiSize) + 2 * 2,
+			fudaHaba = BattleStatus.textWidth(fuda, h.FudaSize) + 7 * 2,
+		})
+	end
+	for _, id in Hikei.selectable() do
+		local moji = Sumiobi.hikeiMojiOf(id) :: Sumiobi.HikeiMoji
+		add(moji.mei, moji.fuda :: string)
+	end
+	for id, kind in HikeiHakka.KIND_OF do
+		add(HikeiHakka.MEI[kind], (Hikei.get(id) :: Hikei.Definition).displayName)
+	end
+	return list
+end
+
+test(
+	"秘計の帯の名前の段は、印・名前・札を前と同じ位置に Kan ずつあけて並べ、切り抜きを印の左と札の右の外へ広げる",
+	function()
+		local h = Config.Sumiobi.Hikei
+		for _, s in { 0.25, 0.5, 0.921, 1, 1.5, 2 } do
+			local dan = Sumiobi.meiDanOf(232, 40, s)
+			-- 名前の段の左端（MeiX）からの位置は、前と同じ（印 0、名前は印と Kan の後、札は名前と Kan の後）
+			expect(dan.kiriX + dan.inX).toBeNear(0)
+			expect(dan.kiriX + dan.meiX).toBeNear(h.InHaba + h.Kan)
+			expect(dan.kiriX + (dan.fudaX :: number)).toBeNear(h.InHaba + h.Kan + 232 + h.Kan)
+			-- 切り抜きは印の左の縁と札の右の縁の外まで（縁の太さより広い）
+			expect(-dan.kiriX > Sumiobi.IN_FUCHI).toBe(true)
+			local migi = dan.kiriHaba - ((dan.fudaX :: number) + 40)
+			expect(migi > Sumiobi.FUDA_FUCHI).toBe(true)
+			-- 余白は画面で数ピクセル（見えない余白で、名前の段が左から現れる速さはほとんど変わらない）
+			expect(-dan.kiriX * s <= 6 + 1e-9).toBe(true)
+			expect(migi * s <= 6 + 1e-9).toBe(true)
+		end
+		-- 札の無い秘計は、名前の右端の外まで
+		local nashi = Sumiobi.meiDanOf(232, nil, 1)
+		expect(nashi.fudaX).toBe(nil)
+		expect(nashi.kiriHaba > nashi.meiX + 232).toBe(true)
+	end
+)
+
+-- 画面のピクセルへの丸め（左端と幅を別々に四捨五入する）。左端と右端
+local function marume(left: number, width: number): (number, number)
+	local l = math.floor(left + 0.5)
+	return l, l + math.floor(width + 0.5)
+end
+
+-- 名前の段 dan（札の幅 fudaHaba）を倍率 s で画面の x0 から描いたとき、切り抜きで欠ける縁（"左" は朱の印の左の縁、"右" は
+-- 札の右の縁）。縁は枠の外へ太さの分を描き、端のピクセルに少しでも掛かれば描く。切り抜きは端を画面のピクセルへ丸める。
+-- 部品を画面のピクセルへ丸めてから描く場合と丸めない場合、縁の太さが UIScale で縮む場合と縮まない場合を、それぞれ数える
+local function kakeruFuchiOf(dan: Sumiobi.MeiDan, fudaHaba: number, s: number, x0: number): { string }
+	local h = Config.Sumiobi.Hikei
+	local kiri = x0 + (h.MeiX + dan.kiriX) * s
+	local fudaX = dan.fudaX :: number
+	local kakeru = {}
+	for _, marumeru in { true, false } do
+		local kiriL, kiriR, inL, fudaR
+		if marumeru then
+			kiriL, kiriR = marume(kiri, dan.kiriHaba * s)
+			inL = marume(kiri + dan.inX * s, h.InHaba * s)
+			local _, right = marume(kiri + fudaX * s, fudaHaba * s)
+			fudaR = right
+		else
+			kiriL, kiriR = math.floor(kiri + 0.5), math.floor(kiri + dan.kiriHaba * s + 0.5)
+			inL, fudaR = kiri + dan.inX * s, kiri + (fudaX + fudaHaba) * s
+		end
+		for _, chijimu in { true, false } do
+			local inFuchi = if chijimu then Sumiobi.IN_FUCHI * s else Sumiobi.IN_FUCHI
+			local fudaFuchi = if chijimu then Sumiobi.FUDA_FUCHI * s else Sumiobi.FUDA_FUCHI
+			if math.floor(inL - inFuchi + 1e-9) < kiriL then
+				table.insert(kakeru, "左")
+			end
+			if math.ceil(fudaR + fudaFuchi - 1e-9) > kiriR then
+				table.insert(kakeru, "右")
+			end
+		end
+	end
+	return kakeru
+end
+
+test(
+	"名前の段の切り抜きは、画面のピクセルへ丸めても朱の印の左の縁と系統の札の右の縁を切らない（前の切り抜きは切った）",
+	function()
+		local h = Config.Sumiobi.Hikei
+		local habaList = meiDanHabaOf()
+		expect(#habaList).toBe(#Hikei.selectable() + 2)
+		-- 倍率 0.2〜2（PC の窓とタッチの配置の帯の倍率を含む）と、画面の 1 ピクセルの中のずれ
+		local failures = {}
+		for step = 0, 360 do
+			local s = 0.2 + step * 0.005
+			for zure = 0, 19 do
+				for _, haba in habaList do
+					local dan = Sumiobi.meiDanOf(haba.meiHaba, haba.fudaHaba, s)
+					local kakeru = kakeruFuchiOf(dan, haba.fudaHaba, s, zure / 20)
+					if #kakeru > 0 and #failures < 10 then
+						table.insert(failures, `倍率 {s} ずれ {zure / 20}: {table.concat(kakeru, "・")}`)
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+		-- 前の切り抜き（印の左に余白なし、札の右に見本の 1 ピクセル）は、10/22 の Studio の窓 1179×819（帯の倍率 0.921）で、
+		-- 印の左の縁がいつも切れ、札の右の縁も画面のずれによって切れた
+		local hidari, migi, kazu = 0, 0, 0
+		for zure = 0, 19 do
+			for _, haba in habaList do
+				local fudaX = h.InHaba + h.Kan + haba.meiHaba + h.Kan
+				local mae: Sumiobi.MeiDan = {
+					kiriX = 0,
+					kiriHaba = fudaX + haba.fudaHaba + 1,
+					inX = 0,
+					meiX = h.InHaba + h.Kan,
+					fudaX = fudaX,
+				}
+				local kakeru = kakeruFuchiOf(mae, haba.fudaHaba, 0.921, zure / 20)
+				kazu += 1
+				if table.find(kakeru, "左") then
+					hidari += 1
+				end
+				if table.find(kakeru, "右") then
+					migi += 1
+				end
+			end
+		end
+		expect(hidari).toBe(kazu)
+		expect(migi > 0).toBe(true)
+	end
+)
+
+test(
+	"墨帯の表示は、印と札の縁の太さと名前の段の並べ方を Sumiobi から使う（設置・実発火・自分の発動の帯は同じ並べ方）",
+	function()
+		local source = testkit.readFile("src/client/SumiobiHyoji.luau") :: string
+		expect(source ~= nil).toBe(true)
+		for _, line in
+			{
+				"Thickness = Sumiobi.IN_FUCHI,",
+				"Thickness = Sumiobi.FUDA_FUCHI,",
+				"local dan = Sumiobi.meiDanOf(meiHaba, fudaHaba, okiba.scale)",
+				"g.meiClip.Position = UDim2.fromOffset(H.MeiX + dan.kiriX, H.MeiY)",
+				"g.inFrame.Position = UDim2.fromOffset(dan.inX, (H.MeiTakasa - H.InTakasa) / 2)",
+				"return dan.kiriHaba",
+			}
+		do
+			if not string.find(source, line, 1, true) then
+				error(`SumiobiHyoji.luau に「{line}」が無い`)
+			end
+		end
+		-- 名前の段の切り抜きの幅は layoutHikei の戻り値だけから決める（自分の秘計の帯・実発火の帯・つなぎの3か所）
+		local _, count = string.gsub(source, "layoutHikei%(g, [%w%.]+, moji%)", "")
+		expect(count).toBe(3)
+		expect(string.find(source, "fudaWidth + 1", 1, true)).toBe(nil)
 	end
 )

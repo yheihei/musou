@@ -149,7 +149,7 @@ type HikeiGui = {
 type Play = {
 	shurui: Sumiobi.Shurui,
 	okiba: Sumiobi.Okiba,
-	-- 秘計の名前の段の幅（見本のピクセル。節目は 0）
+	-- 秘計の名前の段の切り抜きの幅（見本のピクセル。節目は 0）
 	meiHaba: number,
 	startedAt: number,
 	hold: number,
@@ -406,7 +406,7 @@ local function buildHikei(): HikeiGui
 	})
 	local inFuchi = Ui.create("UIStroke", {
 		Color = SHU_FUCHI,
-		Thickness = 2,
+		Thickness = Sumiobi.IN_FUCHI,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	}) :: UIStroke
 	local inFrame = Ui.create("Frame", {
@@ -428,7 +428,7 @@ local function buildHikei(): HikeiGui
 	remember(fades, meiKage, "TextTransparency")
 	local fudaFuchi = Ui.create("UIStroke", {
 		Color = AOMIDORI,
-		Thickness = 1,
+		Thickness = Sumiobi.FUDA_FUCHI,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	}) :: UIStroke
 	local fuda = Ui.text({
@@ -573,7 +573,7 @@ local function layoutFushime(g: FushimeGui, okiba: Sumiobi.Okiba)
 	g.shibuki.Position = UDim2.fromOffset(okiba.nagasa / 2 + SHIBUKI_ZURE, F.Takasa / 2 + SHIBUKI_ZURE)
 end
 
--- 秘計の帯を並べる。名前の段の幅を返す
+-- 秘計の帯を並べる。名前の段の切り抜きの幅を返す
 local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.HikeiMoji): number
 	local nagasa = okiba.nagasa
 	local hitoPx = 1 / okiba.scale
@@ -586,22 +586,24 @@ local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.Hike
 	g.kinSen.Position = UDim2.fromOffset(0, KIN_SEN_Y)
 	g.mei.Text = moji.mei
 	g.meiKage.Text = moji.mei
-	local meiWidth = measure(moji.mei, H.MeiSize, Ui.Font.Heavy)
-	local meiX = H.InHaba + H.Kan
-	g.mei.Position = UDim2.fromOffset(meiX, 0)
-	g.mei.Size = UDim2.fromOffset(meiWidth + RINKAKU * 2, H.MeiTakasa)
-	g.meiKage.Position = UDim2.fromOffset(meiX, KAGE_Y)
-	g.meiKage.Size = g.mei.Size
-	local rowWidth = meiX + meiWidth + RINKAKU * 2
+	-- 印・名前・札の並びと、印と札の縁を切らない切り抜き（Sumiobi.meiDanOf）
+	local meiHaba = measure(moji.mei, H.MeiSize, Ui.Font.Heavy) + RINKAKU * 2
 	local fuda = moji.fuda
+	local fudaHaba = if fuda then measure(fuda, H.FudaSize, Ui.Font.Heavy) + FUDA_YOKO * 2 else nil
+	local dan = Sumiobi.meiDanOf(meiHaba, fudaHaba, okiba.scale)
+	g.meiClip.Position = UDim2.fromOffset(H.MeiX + dan.kiriX, H.MeiY)
+	g.inFrame.Position = UDim2.fromOffset(dan.inX, (H.MeiTakasa - H.InTakasa) / 2)
+	g.mei.Position = UDim2.fromOffset(dan.meiX, 0)
+	g.mei.Size = UDim2.fromOffset(meiHaba, H.MeiTakasa)
+	g.meiKage.Position = UDim2.fromOffset(dan.meiX, KAGE_Y)
+	g.meiKage.Size = g.mei.Size
 	g.fuda.Visible = fuda ~= nil
-	if fuda then
-		local fudaWidth = measure(fuda, H.FudaSize, Ui.Font.Heavy) + FUDA_YOKO * 2
+	local fudaX = dan.fudaX
+	if fuda and fudaHaba and fudaX then
 		local fudaHeight = H.FudaSize + FUDA_TATE * 2
 		g.fuda.Text = fuda
-		g.fuda.Size = UDim2.fromOffset(fudaWidth, fudaHeight)
-		g.fuda.Position = UDim2.fromOffset(rowWidth + H.Kan, H.MeiTakasa - H.FudaShita - fudaHeight)
-		rowWidth += H.Kan + fudaWidth + 1
+		g.fuda.Size = UDim2.fromOffset(fudaHaba, fudaHeight)
+		g.fuda.Position = UDim2.fromOffset(fudaX, H.MeiTakasa - H.FudaShita - fudaHeight)
 	end
 	local size, box = Sumiobi.setsumeiSizeOf(
 		moji.setsumei,
@@ -614,7 +616,7 @@ local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.Hike
 	g.setsumei.Text = moji.setsumei
 	g.setsumei.TextSize = size
 	g.setsumei.Size = UDim2.fromOffset(box, size)
-	return rowWidth
+	return dan.kiriHaba
 end
 
 local function getScreen(): ScreenGui
