@@ -74,7 +74,7 @@
 --   帰還不能で待つ間・再編先が決まる前・突撃は送らず、再編中断の選び直しでは重ねない。再編に入るか健在・突撃・再起待ち・退場に
 --   移ったら帰還を終える）。両軍とも送り、知らせの gun が上忍の軍（音は #138 で陣営から良し悪しを決める）
 -- - 窓口の DumpGundan・LogGundan・GundanSaikiNow・GundanSonmoYobihei・SetGundanYobihei・SetSeiatsuSaisetsuzoku・DamageZoen・
---   DumpZoenKotai・SetZoenKotai（確認用）
+--   DumpZoenKotai・SetZoenKotai・SetZoenYusen（確認用）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1340,7 +1340,9 @@ local function registerDebugCommands()
 			.. "増援（#181 の PM判断 2026-10-23 00:38）は、軍団ごとの合流する前の増援の部隊 zoen とその兵の合計 zoenHeisu（現在兵の内数）・"
 			.. "増援の様子 zoenJokyo（次の便までの秒 tsugi・最後の便の判断の理由 riyu（Bin・Machi・Mantan・NoYobihei・Koritsu・Ichinashi・"
 			.. "Shippai）・続いている出せない理由 fusei（Koritsu・Ichinashi・Shippai）・便と合流の数 kazu（bin・binHei・gouryu・gouryuHei・shippai））と、最近の出来事 zoenKiroku（出撃からの秒数 jikoku・"
-			.. "軍団 gundan・種類 kind（Bin・Gouryu・Ichinashi・Shippai・Koritsu・Hanare）・部隊 butai・兵数 heisu・将からの距離 kyori）。"
+			.. "軍団 gundan・種類 kind（Bin・Gouryu・Ichinashi・Shippai・Koritsu・Hanare）・部隊 butai・兵数 heisu・将からの距離 kyori・"
+			.. "合流の待った秒 machi・見えている兵 kotai・一番遠い兵 kotaiKyori・合流の理由 riyu（Gouryu・Machikiri）と、Machikiri なら"
+			.. "将から遠く残った兵 tooi（名前 name・距離 kyori・狙い nerai・被弾の反応 hanno・届かなかった理由の手がかり riyu））。"
 			.. "軍団の状態 jotai は Kenzai・Zoen（増援）・Kikan・KikanFuno・Saihen・Totsugeki（突撃）・SaihenChudan・Saikimachi・Taijo"
 			.. "（Kikan・KikanFuno・SaihenChudan は今は入らない）",
 		function()
@@ -1381,8 +1383,10 @@ local function registerDebugCommands()
 		"",
 		"増援（#181）の見えている兵と将の距離を JSON で返す（PM判断 2026-10-23 朝の確かめ用）。上忍の軍団ごとに、状態 jotai・将（率いる"
 			.. "部隊があれば部隊）の位置 target・合流する前の増援の部隊ごとのデータの距離 data と出ている個体の距離 kotai（近い順）と"
-			.. "データが合流の距離に入ってからの秒 machi・率いる部隊の出ている個体の、部隊の位置からの距離 butai（近い順）。"
-			.. "見えている兵を待つか kotaiMachi も添える",
+			.. "データが合流の距離に入ってからの秒 machi と、狙う相手を持つ個体の名前と狙い nerai（PM判断 2026-10-23 11:45 の合流を"
+			.. "優先する間は空）と、将から KotaiGouryuKyori より遠い個体の名前・距離 kyori・狙い nerai・被弾の反応 hanno・届かなかった"
+			.. "理由の手がかり riyu（Nerai・Hanno・Kiri・Shoheki・Ichi・Tomaru・Hashiru。遠い順）tooi・率いる部隊の出ている個体の、"
+			.. "部隊の位置からの距離 butai（近い順）。見えている兵を待つか kotaiMachi と、走る間の狙いを抑えるか yusen も添える",
 		function()
 			local current = state
 			if not current then
@@ -1397,7 +1401,27 @@ local function registerDebugCommands()
 					table.insert(list, ZoenService.kotaiJokyoOf(gundan, jonin, now))
 				end
 			end
-			return HttpService:JSONEncode({ kotaiMachi = ZoenService.kotaiMachiEnabled(), gundan = list })
+			return HttpService:JSONEncode({
+				kotaiMachi = ZoenService.kotaiMachiEnabled(),
+				yusen = GeninKotaiService.zoenYusenEnabled(),
+				gundan = list,
+			})
+		end
+	)
+	DebugCommand.register(
+		"SetZoenYusen",
+		"<on|off|default>",
+		"増援（#181）の走る間の個体が、合流を優先するか（PM判断 2026-10-23 11:45 の比べる設定）。on（既定）は、合流する前の増援の"
+			.. "部隊の個体が両軍ともプレイヤーも個体戦の相手も狙わず、増援の部隊について将へ走る（被弾・反応・撃破はふだんどおり。合流したら"
+			.. "今までの狙いに戻る）。off は前の決まり（敵軍の増援の個体も近くのプレイヤーを狙う）。次に考えるときから効き、テストプレイを"
+			.. "止めれば消える（比べる確認用）",
+		function(value)
+			local enabled = switchOf(value)
+			local on = enabled ~= false
+			GeninKotaiService.setZoenYusen(on)
+			return if on
+				then "増援の走る間の個体は合流を優先する（プレイヤーも個体戦の相手も狙わない）"
+				else "増援の走る間の個体の狙いを抑えない（前の決まり。敵軍の増援の個体も近くのプレイヤーを狙う）"
 		end
 	)
 	DebugCommand.register(

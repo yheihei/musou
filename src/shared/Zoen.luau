@@ -21,6 +21,13 @@
 --   KotaiMachi 秒たったら、遠い個体が残っていても合流する（合流を止め続けない）。増援の個体の歩く速さは、走る間だけ増援の部隊の
 --   速さ（Speed）にそろえ、合流したら下忍の速さに戻す（GeninKotaiService。全下忍を速くしない）。合流する前の増援の兵は将の部隊の
 --   兵数に入れない（先取りしない）
+-- - 走る間の狙い（neraiOsaeOf。#181 の PM判断 2026-10-23 11:45「増援として移動中の兵は、敵味方共通で合流を優先し、近くの
+--   プレイヤーや他部隊を自発的に追って攻撃しない」）: 合流する前の増援の部隊の個体は、プレイヤーも個体戦の相手も狙わず、増援の
+--   部隊について将へ走る（EnemyService）。被弾・のけぞり・撃破はふだんどおり。合流したら（将の部隊の個体になったら）今までの
+--   狙いと個体戦に戻る。合流を待つ上限（KotaiMachi）は詰まりの対策として残す
+-- - 届かなかった兵の手がかり（todokanaiRiyuOf）: 待つ上限で合流した（Machikiri）ときに、将から KotaiGouryuKyori より遠く残った
+--   見えている兵の様子（狙い・反応・斬り・道の障壁・自分の位置までの距離・速さ）から、届かなかった理由の手がかりを1つ選ぶ（窓口と
+--   出力に残す。動きは変えない）
 
 local Config = require("./Config")
 
@@ -75,6 +82,29 @@ export type GouryuInput = {
 -- 合流の判断の理由。Tochu はデータがまだ合流の距離の外、KotaiMachi は見えている兵を待っている、Gouryu は合流する、
 -- Machikiri は待つ秒数の上限で遠い兵を残して合流する
 export type GouryuRiyu = "Tochu" | "KotaiMachi" | "Gouryu" | "Machikiri"
+
+-- 見えている兵（増援の部隊の下忍の個体）1体の様子（EnemyService.kotaiYosuOf）
+export type KotaiYosu = {
+	-- 将（率いる部隊があれば部隊）の位置からの距離
+	kyori: number,
+	-- 狙っているもの（プレイヤーの名前か、個体戦の相手の個体の名前）。無ければ nil
+	nerai: string?,
+	-- 被弾の反応の種類（Flinch・Air・Down・GetUp）。反応の最中でなければ nil
+	hanno: string?,
+	-- 斬りの最中か
+	kiri: boolean,
+	-- 水平の速さ（スタッド/秒）
+	hayasa: number,
+	-- 自分の位置（増援の部隊の位置の周り）までの距離。部隊の位置が分からなければ nil
+	ichiKyori: number?,
+	-- 将の位置との間を道の障壁が隔てているか
+	shoheki: boolean,
+}
+
+-- 届かなかった理由の手がかり。Nerai は狙う相手（プレイヤーか個体戦の相手）を追っている、Hanno は被弾の反応の最中、Kiri は斬りの
+-- 最中、Shoheki は将との間を道の障壁が隔てる、Ichi は自分の位置に着いて止まっているがその位置が将から遠い、Tomaru は自分の位置の
+-- 手前で止まっている（物・崖の縁・岩に阻まれたなど）、Hashiru は自分の位置へまだ走っている
+export type TodokanaiRiyu = "Nerai" | "Hanno" | "Kiri" | "Shoheki" | "Ichi" | "Tomaru" | "Hashiru"
 
 local Zoen = {}
 
@@ -219,6 +249,35 @@ function Zoen.gouryuOf(input: GouryuInput, params: Params?): (boolean, GouryuRiy
 		return true, "Machikiri"
 	end
 	return false, "KotaiMachi"
+end
+
+-- 個体の狙いを抑えるか（決まりは冒頭のコメント）。zoen は個体の部隊が合流する前の増援の部隊なら合流先の上忍の ID（ButaiService.zoenOf。
+-- 増援の部隊でなければ nil）、yusen は合流を優先するか（窓口の SetZoenYusen off で前の決まりと比べるときは false）。
+-- true なら、プレイヤーも個体戦の相手も狙わない（敵味方共通。プレイヤーを狙う距離を 0 にし、個体戦の相手を持たせない）
+function Zoen.neraiOsaeOf(zoen: string?, yusen: boolean): boolean
+	return yusen and zoen ~= nil
+end
+
+-- 届かなかった理由の手がかり（決まりは冒頭のコメント）。狙い・被弾の反応・斬り・道の障壁を先に見て、どれも無ければ、自分の位置から
+-- homeRadius（省くと GeninKotai 節の HomeRadius。個体が自分の位置に着いたとみなす距離）の内なら Ichi、速さが moveThreshold
+-- （省くと GeninMotion 節の MoveThreshold）以下なら Tomaru、ほかは Hashiru
+function Zoen.todokanaiRiyuOf(yosu: KotaiYosu, homeRadius: number?, moveThreshold: number?): TodokanaiRiyu
+	if yosu.nerai ~= nil then
+		return "Nerai"
+	elseif yosu.hanno ~= nil then
+		return "Hanno"
+	elseif yosu.kiri then
+		return "Kiri"
+	elseif yosu.shoheki then
+		return "Shoheki"
+	end
+	local ichiKyori = yosu.ichiKyori
+	if ichiKyori and ichiKyori <= (homeRadius or Config.GeninKotai.HomeRadius) then
+		return "Ichi"
+	elseif yosu.hayasa <= (moveThreshold or Config.GeninMotion.MoveThreshold) then
+		return "Tomaru"
+	end
+	return "Hashiru"
 end
 
 return Zoen

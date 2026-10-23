@@ -36,6 +36,11 @@
 -- - 撤退か突破で行き先へ動いている部隊（setTettaiProvider で登録した関数で引く。HoshinService。#102）の敵軍の個体は、
 --   プレイヤーを狙わず（攻撃トークンの候補にも入らない）、部隊について歩く（攻め先の後方を失った部隊の兵も一緒に下がる）。
 --   攻撃は受ける（被弾と反応はふだんどおり）
+-- - 将へ走る増援の部隊（合流する前。setZoenProvider で登録した関数で引く。GeninKotaiService。#181 の PM判断 2026-10-23 11:45
+--   「増援として移動中の兵は、敵味方共通で合流を優先し、近くのプレイヤーや他部隊を自発的に追って攻撃しない」）の個体は、両軍とも
+--   プレイヤーを狙わず（攻撃トークンの候補にも入らない）、個体戦の相手も持たず（相手に選ばれもしない。増援の部隊は交戦しない）、
+--   部隊について将へ走る。攻撃は受ける（被弾・反応・撃破はふだんどおり）。合流して将の部隊の個体になったら（setButaiOf）、
+--   次に考えるときから今までの狙いと個体戦に戻る。合流を待つ上限で合流したときの手がかりは kotaiYosuOf で渡す
 -- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、体が歩く先（部隊の位置の周りの自分の位置・
 --   個体戦の相手の手前・プレイヤーを囲む位置）を通れる範囲の中へ寄せ、まっすぐ行けなければ壁を回り込む次の点へ歩かせる
 --   （MichiShohekiService.nextPoint）。敵軍の体は、壁の向こう（間の線分が範囲の外を通る）のプレイヤーを狙わない。
@@ -173,6 +178,7 @@ local Motions = require(ReplicatedStorage.Shared.Motions)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
+local Zoen = require(ReplicatedStorage.Shared.Zoen)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local DamageService = require(script.Parent.DamageService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
@@ -470,6 +476,8 @@ local kosenProvider: ((butaiId: string) -> KosenInfo?)? = nil
 local tsuisekiProvider: ((butaiId: string) -> TsuisekiInfo?)? = nil
 -- 部隊 ID から、撤退か突破で行き先へ動いている部隊か（個体がプレイヤーを狙わない）を引く関数（HoshinService が登録する。#102）
 local tettaiProvider: ((butaiId: string) -> boolean)? = nil
+-- 部隊 ID から、将へ走る増援の部隊（合流する前）で個体の狙いを抑えるかを引く関数（GeninKotaiService が登録する。#181）
+local zoenProvider: ((butaiId: string) -> boolean)? = nil
 -- 軍と位置を受け、その軍の体を止める落石の岩の並びの中なら岩の外へ寄せた位置を返す関数（RakusekiService.sotoOf を
 -- RakusekiService が登録する。RakusekiService は KyotenService を通してこのモジュールを読むので、ここからは読めない）
 local iwaSotoProvider: IwaSotoProvider? = nil
@@ -1556,11 +1564,28 @@ end
 
 -- 考える間隔ごとに、敵軍の体ごとに狙うプレイヤーを決め、攻撃トークンを渡し、交戦中の部隊の個体の個体戦の相手を決めてから
 -- 動かす。味方軍の下忍の個体はプレイヤーを狙わず、攻撃トークンの候補にも入らない（部隊について歩くか、交戦中なら個体戦）。
--- 交戦中の部隊の敵軍の個体は、Zensen 節の AggroRange 以内のプレイヤーだけを狙い、狙っている間は個体戦の相手を持たない
+-- 交戦中の部隊の敵軍の個体は、Zensen 節の AggroRange 以内のプレイヤーだけを狙い、狙っている間は個体戦の相手を持たない。
+-- 将へ走る増援の部隊の個体は、両軍ともプレイヤーも個体戦の相手も狙わない（#181）
 local function thinkOnce(now: number)
 	local aims: { [Enemy]: Target } = {}
 	local candidates: { [Player]: { KogekiToken.Candidate } } = {}
-	-- 部隊 ID ごとの交戦の様子。この判断の中で部隊ごとに1回だけ引く（交戦していなければ false）
+	-- 部隊 ID ごとの、将へ走る増援の部隊で個体の狙いを抑えるか。この判断の中で部隊ごとに1回だけ引く
+	local zoenCache: { [string]: boolean } = {}
+	local function zoenOf(butaiId: string?): boolean
+		local provider = zoenProvider
+		if not butaiId or not provider then
+			return false
+		end
+		local cached = zoenCache[butaiId]
+		if cached == nil then
+			local ok, result = pcall(provider, butaiId)
+			cached = ok and result == true
+			zoenCache[butaiId] = cached
+		end
+		return cached == true
+	end
+	-- 部隊 ID ごとの交戦の様子。この判断の中で部隊ごとに1回だけ引く（交戦していなければ false）。将へ走る増援の部隊の個体は
+	-- 個体戦の相手を持たないので、交戦していないとみなす（#181）
 	local kosenCache: { [string]: KosenInfo | false } = {}
 	local function kosenOf(butaiId: string?): KosenInfo?
 		local provider = kosenProvider
@@ -1569,7 +1594,7 @@ local function thinkOnce(now: number)
 		end
 		local cached = kosenCache[butaiId]
 		if cached == nil then
-			cached = provider(butaiId) or false
+			cached = if zoenOf(butaiId) then false else provider(butaiId) or false
 			kosenCache[butaiId] = cached
 		end
 		return if cached then cached else nil
@@ -1611,8 +1636,9 @@ local function thinkOnce(now: number)
 				if kosenOf(enemy.butai) then
 					range = if kosenAggro then Config.Zensen.AggroRange else 0
 				end
-				-- 撤退か突破で行き先へ動いている部隊の個体は、プレイヤーを狙わずに部隊について歩く（#102）
-				if tettaiOf(enemy.butai) then
+				-- 撤退か突破で行き先へ動いている部隊の個体は、プレイヤーを狙わずに部隊について歩く（#102）。将へ走る増援の部隊の
+				-- 個体も、合流するまでプレイヤーを狙わずに部隊について将へ走る（#181）
+				if tettaiOf(enemy.butai) or zoenOf(enemy.butai) then
 					range = 0
 				end
 				-- 追跡を絞る部隊の個体は、担当の位置から追う範囲の内のプレイヤーだけを追う（追っているプレイヤーは幅の分まで）
@@ -2043,6 +2069,32 @@ function EnemyService.positionOf(model: Model): Vector3?
 	return enemy.root.Position
 end
 
+-- 生きている部隊の下忍の個体の、点 (x, z)（将の位置）から見た様子（#181 の合流を待つ上限で合流したときの、届かなかった理由の
+-- 手がかり。Zoen.todokanaiRiyuOf）。狙いは最後の判断で狙ったプレイヤーの名前か個体戦の相手の個体の名前、自分の位置までの距離は
+-- 部隊の位置の周りの戻る位置（道の障壁の範囲の中へ寄せた点）まで、道の障壁は置いている間に点との間を壁が隔てるか。
+-- 部隊の個体でないか、出ていなければ nil。動きは変えない
+function EnemyService.kotaiYosuOf(model: Model, x: number, z: number): Zoen.KotaiYosu?
+	local enemy = enemies[model]
+	if not enemy or not enemy.butai or enemy.humanoid.Health <= 0 then
+		return nil
+	end
+	local position = enemy.root.Position
+	local kirikomi = enemy.kirikomi
+	local nerai = if enemy.target then enemy.target.Name elseif kirikomi then kirikomi.aite.model.Name else nil
+	local butaiId = enemy.butai :: string
+	local home = if homeProvider then homeProvider(butaiId) else nil
+	local dx, dz = position.X - x, position.Z - z
+	return {
+		kyori = math.sqrt(dx * dx + dz * dz),
+		nerai = nerai,
+		hanno = Hanno.kindOf(enemy.body),
+		kiri = enemy.kiri ~= nil,
+		hayasa = horizontalSpeedOf(enemy.root),
+		ichiKyori = if home then horizontalDistance(position, michiPoint(home + enemy.offset)) else nil,
+		shoheki = MichiShohekiService.isActive() and not MichiShohekiService.mitooshi(position.X, position.Z, x, z),
+	}
+end
+
 -- 部隊 ID から部隊の位置（水平。高さは問わない）を引く関数を登録する。戦う相手がいない部隊の下忍の個体はそこへ戻る
 function EnemyService.setHomeProvider(provider: (butaiId: string) -> Vector3?)
 	homeProvider = provider
@@ -2070,6 +2122,12 @@ end
 -- プレイヤーを狙わず、部隊の位置の周りの自分の位置へ戻って部隊について歩く（交戦中なら個体戦）
 function EnemyService.setTettaiProvider(provider: ((butaiId: string) -> boolean)?)
 	tettaiProvider = provider
+end
+
+-- 部隊 ID から、将へ走る増援の部隊（合流する前）で個体の狙いを抑えるか（#181。Zoen.neraiOsaeOf）を引く関数を登録する（nil で外す）。
+-- true の部隊の個体は、両軍ともプレイヤーも個体戦の相手も狙わず、部隊の位置の周りの自分の位置へ戻って部隊について歩く
+function EnemyService.setZoenProvider(provider: ((butaiId: string) -> boolean)?)
+	zoenProvider = provider
 end
 
 -- 負荷の記録に知らせる関数を登録する（nil で外す。記録の間だけ KotaiFukaService が登録する）
@@ -2489,7 +2547,8 @@ function EnemyService.start()
 			.. "受けた攻撃の数・最初に受けてからの秒数・反応の状態・最後に地上でのけぞりの攻撃を受けたときの押し戻し（oshi。"
 			.. "押し戻す距離 kyori・壁で打ち切った後の距離 ugoki・踏ん張ったか funbari・受けてからの秒数 mae）・"
 			.. "毒の残り秒数・攻撃トークンを持っている相手のプレイヤー・"
-			.. "最後の判断で狙ったプレイヤー（target。撤退か突破で動く部隊の個体は狙わない。#102）・位置・"
+			.. "最後の判断で狙ったプレイヤー（target。撤退か突破で動く部隊の個体（#102）と、将へ走る合流する前の増援の部隊の"
+			.. "個体（#181）は狙わない）・位置・"
 			.. "体を出した回数（uses。2 以上ならプールから使い回した体）・Humanoid の状態（state）・固定しているか（anchored））を"
 			.. " JSON で返す",
 		function()

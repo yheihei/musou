@@ -86,6 +86,11 @@
 --   将の部隊の個体になったら（上忍が撃破されて上忍なしの部隊になったときも）下忍の速さに戻す（#181 の PM判断 2026-10-23 朝
 --   「増援が本当に駆けつける」。データの部隊だけが先に着いて、見えている兵が取り残されないように。全下忍は速くしない）。
 --   出したとき・合流したとき・判断の間隔ごとにそろえる。窓口の SetZoenKotai off で比べるときはそろえない
+-- - 増援の部隊の個体は、合流するまで両軍ともプレイヤーも個体戦の相手も狙わず、部隊について将へ走る（#181 の PM判断 2026-10-23 11:45
+--   「増援として移動中の兵は、敵味方共通で合流を優先し、近くのプレイヤーや他部隊を自発的に追って攻撃しない」。決まりは
+--   ReplicatedStorage.Shared.Zoen の neraiOsaeOf、動かすのは EnemyService.setZoenProvider）。被弾・反応・撃破はふだんどおりで、
+--   合流したら今までの狙いと個体戦に戻る。窓口の SetZoenYusen off で、前の決まり（敵軍の増援の個体も近くのプレイヤーを狙う）と比べる。
+--   合流を待つ上限で合流したとき（Machikiri）の、届かなかった兵の狙いと様子は kotaiYosuOf で ZoenService に渡す
 -- - 個体を出すたびに、モデル・部隊 ID・軍・出した位置の種類（Near・Wide・Karamachi・Zoen）を kotaiSpawned で知らせる
 --   （HojuTempoService の補充のテンポの記録が、補充から接敵までと出し方ごとの数を数える。#134）
 -- - 戦闘のフェーズが終わったら、個体の表を空にする（体は EnemyService が片付ける）
@@ -134,6 +139,7 @@ local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
+local Zoen = require(ReplicatedStorage.Shared.Zoen)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local CameraViewService = require(script.Parent.CameraViewService)
@@ -228,6 +234,8 @@ local returnedThisTick = 0
 local zoenSpeedEnabled = true
 -- 歩く速さを増援の速さにした個体と、そのときの体を出した回の印（EnemyService.useOf。体を使い回したら別の個体とみなす）
 local zoenSpeedOf: { [Model]: number } = {}
+-- 増援の部隊の個体が、合流するまで狙いを抑えて将へ走るか（#181 の PM判断 2026-10-23 11:45。窓口の SetZoenYusen で比べるときに切る）
+local zoenYusenEnabled = true
 
 local function log(message: string)
 	if logEnabled then
@@ -363,6 +371,50 @@ function GeninKotaiService.kotaiPointsOf(butaiId: string): { { x: number, z: num
 		end
 	end
 	return points
+end
+
+-- 増援の部隊の個体が、合流するまで狙いを抑えて将へ走るか（#181 の比べる設定。窓口の SetZoenYusen）。次に考えるときから効く
+function GeninKotaiService.setZoenYusen(value: boolean)
+	zoenYusenEnabled = value
+end
+
+function GeninKotaiService.zoenYusenEnabled(): boolean
+	return zoenYusenEnabled
+end
+
+-- 見えている兵1体の、将の位置から見た様子と、届かなかった理由の手がかり（#181。窓口と出力の確認用）
+export type ZoenKotai = {
+	name: string,
+	-- 将の位置からの距離
+	kyori: number,
+	-- 狙っているもの（プレイヤーの名前か、個体戦の相手の個体の名前）。無ければ nil
+	nerai: string?,
+	-- 被弾の反応の種類。反応の最中でなければ nil
+	hanno: string?,
+	-- 届かなかった理由の手がかり（Zoen.todokanaiRiyuOf。将の近くにいる兵にも付けるが、使うのは遠い兵だけ）
+	riyu: Zoen.TodokanaiRiyu,
+}
+
+-- 部隊 butaiId の出ている生きている個体の、将の位置 target から見た様子（EnemyService.kotaiYosuOf）と届かなかった理由の手がかりを、
+-- 将から遠い順に返す（#181 の合流を待つ上限で合流したときの記録と、窓口の DumpZoenKotai。動きは変えない）
+function GeninKotaiService.kotaiYosuOf(butaiId: string, target: { x: number, z: number }): { ZoenKotai }
+	local list: { ZoenKotai } = {}
+	for _, model in kotai[butaiId] or {} do
+		local yosu = EnemyService.kotaiYosuOf(model, target.x, target.z)
+		if yosu then
+			table.insert(list, {
+				name = model.Name,
+				kyori = yosu.kyori,
+				nerai = yosu.nerai,
+				hanno = yosu.hanno,
+				riyu = Zoen.todokanaiRiyuOf(yosu),
+			})
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.kyori > b.kyori
+	end)
+	return list
 end
 
 -- 部隊 fromId の出ている個体を、同じ軍の部隊 toId の個体にする（#181 の PM判断 2026-10-23 00:38。増援の部隊が将の部隊に合流した
@@ -1620,6 +1672,11 @@ function GeninKotaiService.start()
 	EnemyService.setHomeProvider(function(butaiId: string): Vector3?
 		local butai = ButaiService.get(butaiId)
 		return if butai then Vector3.new(butai.position.x, 0, butai.position.z) else nil
+	end)
+
+	-- 将へ走る増援の部隊の個体は、合流するまで両軍ともプレイヤーも個体戦の相手も狙わず、部隊について将へ走る（#181）
+	EnemyService.setZoenProvider(function(butaiId: string): boolean
+		return Zoen.neraiOsaeOf(ButaiService.zoenOf(butaiId), zoenYusenEnabled)
 	end)
 
 	-- 交戦中の部隊の個体は、交戦の相手の部隊の個体と個体戦をする（交戦が決着したら、部隊について歩く動きに戻る）。

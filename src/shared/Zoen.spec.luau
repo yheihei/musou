@@ -279,6 +279,67 @@ test(
 )
 
 test(
+	"走る間の狙い: 合流する前の増援の部隊の個体は、合流を優先する間（既定）は狙いを抑え、増援の部隊でない個体（合流した後）と、"
+		.. "前の決まりと比べる設定では抑えない（敵味方で同じ決まり）",
+	function()
+		expect(Zoen.neraiOsaeOf("ShikenJonin1", true)).toBe(true)
+		expect(Zoen.neraiOsaeOf("ShikenJonin3", true)).toBe(true)
+		-- 合流して将の部隊の個体になった（増援の印が無い）
+		expect(Zoen.neraiOsaeOf(nil, true)).toBe(false)
+		-- 窓口の SetZoenYusen off（前の決まり）
+		expect(Zoen.neraiOsaeOf("ShikenJonin1", false)).toBe(false)
+		expect(Zoen.neraiOsaeOf(nil, false)).toBe(false)
+	end
+)
+
+test(
+	"届かなかった兵の手がかり: 狙い・被弾の反応・斬り・道の障壁の順に先に見て、どれも無ければ自分の位置に着いている（Ichi）・"
+		.. "止まっている（Tomaru）・走っている（Hashiru）を選ぶ",
+	function()
+		local function yosu(overrides: { [string]: any }): Zoen.KotaiYosu
+			local value: Zoen.KotaiYosu = {
+				kyori = 30,
+				nerai = nil,
+				hanno = nil,
+				kiri = false,
+				hayasa = 16,
+				ichiKyori = 20,
+				shoheki = false,
+			}
+			for key, item in overrides do
+				(value :: any)[key] = item
+			end
+			return value
+		end
+		local function riyu(overrides: { [string]: any }): Zoen.TodokanaiRiyu
+			return Zoen.todokanaiRiyuOf(yosu(overrides), 4, 1)
+		end
+		-- 10/23 の Studio の Machikiri: プレイヤーを狙って斬りかかっていた（斬りの最中・のけぞりの最中でも、狙いを先に出す）
+		expect(riyu({ nerai = "yhei_hei" })).toBe("Nerai")
+		expect(riyu({ nerai = "yhei_hei", kiri = true, hanno = "Flinch" })).toBe("Nerai")
+		expect(riyu({ nerai = "Genin12" })).toBe("Nerai")
+		-- 狙いが無ければ、被弾の反応・斬り・道の障壁の順
+		expect(riyu({ hanno = "Down", kiri = true, shoheki = true })).toBe("Hanno")
+		expect(riyu({ kiri = true, shoheki = true })).toBe("Kiri")
+		expect(riyu({ shoheki = true, hayasa = 0 })).toBe("Shoheki")
+		-- 自分の位置から 4 の内で止まっている（自分の位置が将から遠い）
+		expect(riyu({ ichiKyori = 4, hayasa = 0 })).toBe("Ichi")
+		expect(riyu({ ichiKyori = 2, hayasa = 16 })).toBe("Ichi")
+		-- 自分の位置の手前で止まっている（速さ 1 以下）
+		expect(riyu({ ichiKyori = 4.1, hayasa = 1 })).toBe("Tomaru")
+		expect(riyu({ ichiKyori = nil, hayasa = 0 })).toBe("Tomaru")
+		-- まだ走っている
+		expect(riyu({ ichiKyori = 20, hayasa = 15.5 })).toBe("Hashiru")
+		expect(riyu({ ichiKyori = nil, hayasa = 1.1 })).toBe("Hashiru")
+		-- 省いた値は Config.luau（自分の位置に着いたとみなす距離と、移動のモーションにする速さ）
+		local params = yosu({ ichiKyori = Config.GeninKotai.HomeRadius, hayasa = 0 })
+		expect(Zoen.todokanaiRiyuOf(params)).toBe("Ichi")
+		params = yosu({ ichiKyori = Config.GeninKotai.HomeRadius + 1, hayasa = Config.GeninMotion.MoveThreshold })
+		expect(Zoen.todokanaiRiyuOf(params)).toBe("Tomaru")
+	end
+)
+
+test(
 	"Config の Zoen 節: 便の兵数は 1 以上の整数、最初の便は通常の間隔より早く、出す距離は合流の距離・視界の外に出す輪・交戦の距離より"
 		.. "遠く実体化圏の内、足元に出さない距離は合流の距離の倍より遠く、走る速さは部隊と上忍の歩く速さより速い",
 	function()
