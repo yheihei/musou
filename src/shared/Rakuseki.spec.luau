@@ -522,6 +522,92 @@ test(
 )
 
 test(
+	"部隊の位置から見て岩の向こうかは、線分が岩の並びを横切るかで決め、並びの外へ寄せた点・並びの端の外を通る線・縁に沿う線は横切らない",
+	function()
+		local narabi = testR1()
+		local cases: { { a: { number }, b: { number }, kosu: boolean } } = {
+			-- 両端が並びの外。区間の向きの側（v が正）に立つ部隊から
+			{ a = { 2, 15 }, b = { 0, -15 }, kosu = true },
+			{ a = { 2, 15 }, b = { 10, -30 }, kosu = true },
+			{ a = { 2, 15 }, b = { -5, 30 }, kosu = false },
+			-- 並びの外（縁の上）へ寄せた点へは横切らない
+			{ a = { 2, 15 }, b = { 8, 9 }, kosu = false },
+			-- 並びの端の外を通る・縁に沿う・縁の線の上を通る
+			{ a = { 25, 15 }, b = { 25, -15 }, kosu = false },
+			{ a = { -20, 9 }, b = { 20, 9 }, kosu = false },
+			{ a = { 18, 15 }, b = { 18, -15 }, kosu = false },
+			-- 終わりが並びの中で、真ん中の線の向こう
+			{ a = { 2, 15 }, b = { 0, -4 }, kosu = true },
+			-- 部隊の位置が並びの中（窓口で部隊を岩の中へ移したとき）。真ん中の線を並びの幅の中で越えるか
+			{ a = { 0, 4 }, b = { 3, -20 }, kosu = true },
+			{ a = { 0, 4 }, b = { 3, 20 }, kosu = false },
+			{ a = { 0, 4 }, b = { 3, 9 }, kosu = false },
+			-- 真ん中の線の上から出る向きと、並びの端の外で真ん中の線を越える向き
+			{ a = { 5, 0 }, b = { 3, -20 }, kosu = false },
+			{ a = { 10, 4 }, b = { 40, -2 }, kosu = false },
+		}
+		for _, item in cases do
+			local ax, az = pointOf(narabi, item.a[1], item.a[2])
+			local bx, bz = pointOf(narabi, item.b[1], item.b[2])
+			expect(Rakuseki.yokogiru({ narabi }, ax, az, bx, bz, YOYU)).toBe(item.kosu)
+		end
+		-- 岩が無ければ横切らない。並びが2つなら、どちらかを横切れば横切る
+		local ax, az = pointOf(narabi, 2, 15)
+		local bx, bz = pointOf(narabi, 0, -15)
+		expect(Rakuseki.yokogiru({}, ax, az, bx, bz, YOYU)).toBe(false)
+		local far = narabiOf(500, 500, { x = 0, z = 0 }, { x = 220, z = -60 })
+		expect(Rakuseki.yokogiru({ far }, ax, az, bx, bz, YOYU)).toBe(false)
+		expect(Rakuseki.yokogiru({ far, narabi }, ax, az, bx, bz, YOYU)).toBe(true)
+	end
+)
+
+test(
+	"部隊の周りの輪（Spread〜WideSpread）の位置を部隊の側へ寄せても岩の向こうの位置は残るが、岩の並びを横切る位置を選ばなければ、岩の向こうには出さない",
+	function()
+		local narabi = testR1()
+		local genin = Config.GeninKotai
+		-- 岩の東の手前（真ん中の線から 15）、岩の中（10/23 の Studio で窓口で移した Teki2 の (-2886, -31) は v 約 4）、
+		-- 並びの端寄りの手前に立つ部隊
+		for _, butai in { { u = 2, v = 15 }, { u = 0, v = 4 }, { u = -12, v = 11 } } do
+			local bx, bz = pointOf(narabi, butai.u, butai.v)
+			local mukou, eranda = 0, 0
+			for step = 0, 359, 3 do
+				for _, rate in { 0.1, 0.3, 0.5, 0.7, 0.9, 1 } do
+					local angle = math.rad(step)
+					local reach = GeninKotai.ringReach(rate, genin.Spread, genin.WideSpread)
+					local x, z, moved = Rakuseki.sotoOf(
+						{ narabi },
+						bx + math.cos(angle) * reach,
+						bz + math.sin(angle) * reach,
+						YOYU,
+						bx,
+						bz
+					)
+					-- 岩の向こう（真ん中の線の向こうで、並びの幅の中）
+					local u, v = localOf(narabi, x, z)
+					local ushiro = v < 0 and math.abs(u) < HU + YOYU
+					if ushiro then
+						mukou += 1
+					end
+					local kosu = Rakuseki.yokogiru({ narabi }, bx, bz, x, z, YOYU)
+					if not kosu then
+						eranda += 1
+						expect(ushiro).toBe(false)
+					end
+					-- 部隊の側へ寄せた点は選べる
+					if moved then
+						expect(kosu).toBe(false)
+					end
+				end
+			end
+			-- 寄せる前は、輪が岩の向こうへはみ出して、そこに出していた
+			expect(mukou > 0).toBe(true)
+			expect(eranda > 0).toBe(true)
+		end
+	end
+)
+
+test(
 	"体が重なるかは、体の中心の水平の距離と半径の和で決め、縁が触れるだけは重ならない",
 	function()
 		local karada: { Rakuseki.Karada } = { { x = 0, z = 0, r = 2 }, { x = 10, z = 0, r = 1 } }

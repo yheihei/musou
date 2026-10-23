@@ -22,8 +22,8 @@
 --   外から戻す・窓口で敵を出す）が、その個体の軍を止める岩の並びの中なら、同じ決まり（Rakuseki.sotoOf）で岩の外へ寄せる
 --   （sotoOf。#99。地面の高さの計算は岩を数えないので、そのままだと柱の中に出て地面の下へ落ちる）。EnemyService は、このモジュールが
 --   KyotenService を通して読んでいて、向こうからは読めないので、setIwaSotoProvider で渡す。
---   下忍と増援の個体を出す位置の候補は、寄せた先がほかの体に重なるなら選ばない（GeninKotaiService。選ばなかった数は
---   noteMiokuri で窓口に数える）。
+--   下忍と増援の個体を出す位置の候補は、部隊の位置から見て岩の向こう（yokogiru）なら選ばず、寄せた先がほかの体に重なるときも
+--   選ばない（GeninKotaiService。選ばなかった数は noteMiokuri で窓口に数える）。
 --   プレイヤーはどちらの軍の岩にも止まるので、道の障壁の範囲の外から戻す位置（MichiShohekiService）と窓口の WarpToHikeiChiten で
 --   移す位置（HaichiService）は、すべての岩の並びの外の、戻す・移す前にいた側へ寄せる（sotoOfPlayer。どちらもこのモジュールから
 --   読まれているので、setPlayerSotoProvider で渡す）。出撃・再出撃の位置は変えない（出撃地点と退避地点は落石地点から離れている）。
@@ -439,6 +439,13 @@ function RakusekiService.sotoOfPlayer(x: number, z: number, refX: number?, refZ:
 	return yoseru(narabiListOf(nil), nil, x, z, refX, refZ, "Player")
 end
 
+-- 軍 gun の部隊の位置 (ax, az) から見て、下忍の個体を出す位置の候補 (bx, bz) が、その軍を止める落石の岩の並び（縁から外へ
+-- OSHIDASU_YOYU まで）の向こうか（Rakuseki.yokogiru。#99。出すと岩に止められて部隊へ戻れない）。岩が無ければ false
+function RakusekiService.yokogiru(gun: Gun.Gun, ax: number, az: number, bx: number, bz: number): boolean
+	local list = narabiListOf(gun)
+	return #list > 0 and Rakuseki.yokogiru(list, ax, az, bx, bz, OSHIDASU_YOYU)
+end
+
 -- 軍 gun の部隊の位置 (ax, az) の周りに下忍の個体を出す位置の候補 (bx, bz) を、落石の岩のために選ばなかったことを、窓口の
 -- DumpRakuseki の miokuri に riyu で数える
 function RakusekiService.noteMiokuri(
@@ -710,8 +717,8 @@ local function registerDebugCommands()
 			.. "記録 yose（種類ごとの数 kazu。下忍と増援の個体の出す位置の候補 Genin・体を出す位置 Karada・上忍と首領の個体を出す位置"
 			.. " Jonin・道の障壁の外から戻す位置 Fukki・プレイヤーを道の障壁の外から戻す位置と WarpToHikeiChiten で移す位置 Player。"
 			.. "新しい 20 件 saikin の寄せる前 mae と後 ato と出撃からの秒 jikoku）、この出撃で下忍と増援の個体を出す位置の候補を"
-			.. "落石の岩のために選ばなかった記録 miokuri（理由ごとの数 kazu。岩の外へ寄せた先がほかの体に重なる Kasanari。"
-			.. "新しい 20 件 saikin の部隊の位置 butai と候補 kouho と jikoku）、"
+			.. "落石の岩のために選ばなかった記録 miokuri（理由ごとの数 kazu。部隊の位置から見て岩の向こう Mukou・岩の外へ寄せた先が"
+			.. "ほかの体に重なる Kasanari。新しい 20 件 saikin の部隊の位置 butai と候補 kouho と jikoku）、"
 			.. "出撃の回数 kai、記録 kiroku（落とした Otoshita・決め直した Kimenaoshi・消えた Kieta。消えた理由 reason、落としてから"
 			.. "消えるまでの秒 keika、出撃からの秒 jikoku。出撃をまたいで新しい 40 件を残す）",
 		function()

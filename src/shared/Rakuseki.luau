@@ -18,7 +18,8 @@
 --   無ければ今いる側（真ん中の線の上なら区間の向きの側）。岩の柱は地面の下まであり、重なったままだと地面の下へ押し出されるため
 -- - sotoOf は、いくつもの並びのどれの中にも無い位置へ寄せる。側を決める点を渡すと、その点の側へ移す（下忍の個体は部隊の位置の
 --   側に出す。岩の向こうに出して部隊から切り離さない）
--- - kasanaru は、寄せた先がほかの体に重なるか（並びの縁の外の線に寄せた体が集まって重ならないよう、その候補を選ばない）
+-- - yokogiru は、2点を結ぶ線分が並びを横切るか（部隊の位置から見て、下忍の個体を出す位置の候補が岩の向こうか）。
+--   kasanaru は、寄せた先がほかの体に重なるか（並びの縁の外の線に寄せた体が集まって重ならないよう、その候補を選ばない）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -68,8 +69,9 @@ export type PlayerSoto = (x: number, z: number, refX: number?, refZ: number?) ->
 
 -- 下忍の個体（増援の個体を含む）を出す位置の候補を、落石の岩のために選ばなかった理由（窓口の DumpRakuseki の記録の種類。
 -- GeninKotaiService）
+-- - Mukou 部隊の位置から見て、その軍を止める岩の並びの向こう（yokogiru。出すと岩に止められて部隊へ戻れない）
 -- - Kasanari 岩の外へ寄せた先が、ほかの体に重なる（kasanaru）
-export type Miokuri = "Kasanari"
+export type Miokuri = "Mukou" | "Kasanari"
 
 -- 寄せた先と重なるかを見るほかの体。体の中心の水平の位置 (x, z) と、体の水平の半径 r
 export type Karada = { x: number, z: number, r: number }
@@ -224,6 +226,51 @@ function Rakuseki.sotoOf(
 		end
 	end
 	return x, z, moved
+end
+
+-- 線分 (ax, az) → (bx, bz) が、岩の並び narabi（縁から外へ yoyu まで）を横切るか
+local function yokogiruNarabi(narabi: Narabi, ax: number, az: number, bx: number, bz: number, yoyu: number): boolean
+	local au, av = localOf(narabi, ax, az)
+	local bu, bv = localOf(narabi, bx, bz)
+	local hu, hv = narabi.hu + yoyu, narabi.hv + yoyu
+	if Rakuseki.narabiNoNaka(narabi, ax, az, yoyu) or Rakuseki.narabiNoNaka(narabi, bx, bz, yoyu) then
+		-- 端が並びの中なら、真ん中の線を並びの幅の中で越えるか（線の上から出る・線の上で終わるのは越えない）
+		if math.abs(av) < SEN or math.abs(bv) < SEN or (av > 0) == (bv > 0) then
+			return false
+		end
+		local u = au + (bu - au) * (av / (av - bv))
+		return math.abs(u) < hu - EPS
+	end
+	-- 両端が並びの外なら、線分を並びの四角で切り取った長さがあるか（縁に触れるだけ・縁に沿うだけは横切らない）
+	local du, dv = bu - au, bv - av
+	local t0, t1 = 0, 1
+	for _, item in { { -du, au + hu }, { du, hu - au }, { -dv, av + hv }, { dv, hv - av } } do
+		local p, q = item[1], item[2]
+		if math.abs(p) < EPS then
+			if q <= EPS then
+				return false
+			end
+		elseif p < 0 then
+			t0 = math.max(t0, q / p)
+		else
+			t1 = math.min(t1, q / p)
+		end
+	end
+	return (t1 - t0) * math.sqrt(du * du + dv * dv) > EPS
+end
+
+-- 線分 (ax, az) → (bx, bz) が、岩の並びの一覧 list のどれか（縁から外へ yoyu まで）を横切るか。a から見て b が岩の向こうかを見る
+-- （下忍の個体を出す位置の候補が、部隊の位置から見て岩の向こうなら選ばない。#99）。
+-- - 両端が並びの外なら、線分が並びの中を通るか。縁に触れるだけ、縁に沿うだけは横切らない（並びの外へ寄せた点へは横切らない）
+-- - 端が並びの中なら、並びの真ん中の線を、並ぶ向きの幅（縁から外へ yoyu まで）の中で越えるか。線の上から出る向きと、線の上で
+--   終わる向きは越えない（並びの中の部隊の位置からも、今いる側へは出せる）
+function Rakuseki.yokogiru(list: { Narabi }, ax: number, az: number, bx: number, bz: number, yoyu: number): boolean
+	for _, narabi in list do
+		if yokogiruNarabi(narabi, ax, az, bx, bz, yoyu) then
+			return true
+		end
+	end
+	return false
 end
 
 -- 半径 r の体を (x, z) に置くと、ほかの体の一覧 karada のどれかに重なるか（体の中心の水平の距離が半径の和より近い。
