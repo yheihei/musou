@@ -1,8 +1,10 @@
 --!strict
+local Butai = require("./Butai")
 local Config = require("./Config")
 local GeninKotai = require("./GeninKotai")
 local Haichi = require("./Haichi")
 local Hikei = require("./Hikei")
+local Hoshin = require("./Hoshin")
 local MichiShoheki = require("./MichiShoheki")
 local Rakuseki = require("./Rakuseki")
 local Stages = require("./Stages")
@@ -685,5 +687,182 @@ test(
 			end
 		end
 		expect(yoseKazu > 1).toBe(true)
+	end
+)
+
+test(
+	"部隊の周りの自分の位置（Spread の円）が岩の並びにかかるなら、戻る位置の中心を部隊の側へ寄せ、寄せた中心の周りの円は並びに"
+		.. "かからない。かからなければ部隊の位置のまま",
+	function()
+		local narabi = testR1()
+		local spread = Config.GeninKotai.Spread
+		local kakatta, yoseta = 0, 0
+		for bu = -36, 36, 3 do
+			for bv = -30, 30, 1.5 do
+				local bx, bz = pointOf(narabi, bu, bv)
+				local mx, mz, moved = Rakuseki.modoriOf({ narabi }, bx, bz, YOYU, spread)
+				local mu, mv = localOf(narabi, mx, mz)
+				local kakaru = false
+				for step = 0, 345, 15 do
+					for _, rate in { 0, 0.5, 1 } do
+						local angle = math.rad(step)
+						local ox, oz = math.cos(angle) * spread * rate, math.sin(angle) * spread * rate
+						if Rakuseki.narabiNoNaka(narabi, bx + ox, bz + oz, YOYU) then
+							kakaru = true
+						end
+						-- 寄せた中心の周りの自分の位置は、どれも並びの外
+						expect(Rakuseki.narabiNoNaka(narabi, mx + ox, mz + oz, YOYU)).toBe(false)
+					end
+				end
+				if kakaru then
+					-- 寄せる前は、自分の位置が岩の並びの中（岩の面の向こう）になる個体がいる
+					kakatta += 1
+					expect(moved).toBe(true)
+				end
+				if moved then
+					-- 岩の並ぶ向きの位置は変えず、区間の向きに部隊の側（真ん中の線の上なら区間の向きの側）の、縁から余裕と円の半径の外
+					yoseta += 1
+					local side = if bv < 0 then -1 else 1
+					expect(mu).toBeNear(bu)
+					expect(mv).toBeNear(side * (HV + YOYU + spread))
+				else
+					expect(mx).toBe(bx)
+					expect(mz).toBe(bz)
+				end
+			end
+		end
+		expect(kakatta > 0).toBe(true)
+		expect(yoseta >= kakatta).toBe(true)
+		-- 10/23 の Studio で窓口で岩の中へ移した Teki2 のワールドの (-2886, -31)（区画の座標で (114, -31)。R1 の並びの中、
+		-- 真ん中の線から東へ約 4）は、東の側の真ん中の線から 19 へ寄せる
+		local tx, tz = 114, -31
+		local _, tv = localOf(narabi, tx, tz)
+		expect(Rakuseki.narabiNoNaka(narabi, tx, tz, YOYU)).toBe(true)
+		expect(tv > 0 and tv < HV).toBe(true)
+		local mx, mz = Rakuseki.modoriOf({ narabi }, tx, tz, YOYU, spread)
+		local _, mv = localOf(narabi, mx, mz)
+		expect(mv).toBeNear(HV + YOYU + spread)
+		-- その軍を止める岩が無ければ、部隊の位置のまま
+		local nx, nz, none = Rakuseki.modoriOf({}, tx, tz, YOYU, spread)
+		expect(none).toBe(false)
+		expect(nx).toBe(tx)
+		expect(nz).toBe(tz)
+	end
+)
+
+-- 試験用ステージの拠点とつながり（方針の判断に渡す形）。中央と東の間（R1）は、軍 blockedGun に塞がれている
+local function hoshinShiken(
+	blockedGun: "Mikatagun" | "Tekigun"
+): ({ Hoshin.Kyoten }, { Hoshin.Tsunagari }, { Butai.Tsunagari })
+	local haichi = Haichi.get("Test") :: Haichi.Haichi
+	local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
+	local kyotenList: { Hoshin.Kyoten } = {}
+	for _, item in haichi.kyoten do
+		local at = mejirushi.kyoten[item.id]
+		table.insert(kyotenList, {
+			id = item.id,
+			gun = item.gun,
+			x = at.x,
+			z = at.z,
+			taikyuRate = 1,
+			kogeki = false,
+			honjin = item.honjin,
+		})
+	end
+	local tsunagariList: { Hoshin.Tsunagari } = {}
+	local michi: { Butai.Tsunagari } = {}
+	for _, item in mejirushi.tsunagari do
+		local keiyuten = {}
+		for _, point in item.keiyuten do
+			table.insert(keiyuten, { x = point.x, z = point.z })
+		end
+		local fusagu = Haichi.pairKey(item.kyotenA, item.kyotenB) == Haichi.pairKey("Chuo", "Higashi")
+		table.insert(tsunagariList, {
+			kyotenA = item.kyotenA,
+			kyotenB = item.kyotenB,
+			blocked = if fusagu then { [blockedGun] = true } else nil,
+			keiyuten = keiyuten,
+		})
+		table.insert(michi, { kyotenA = item.kyotenA, kyotenB = item.kyotenB, keiyuten = keiyuten })
+	end
+	return kyotenList, tsunagariList, michi
+end
+
+test(
+	"試験用ステージで中央から東へ向かう敵軍の部隊の道を R1 の岩で塞ぐと、部隊のデータの位置は岩を見ずに並びの中を通る"
+		.. "（次の判断までは前の道筋を進み、岩を越えた部隊も中央へ引き返して並びを通り抜ける）が、下忍の個体が戻る位置は並びにかからず、"
+		.. "データの位置の側に出る",
+	function()
+		local narabi = testR1()
+		local spread = Config.GeninKotai.Spread
+		local kyotenList, tsunagariList, michi = hoshinShiken("Tekigun")
+		local mejirushi = (Haichi.get("Test") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi
+		local chuo, higashi = mejirushi.kyoten.Chuo, mejirushi.kyoten.Higashi
+		local speed, dt = Config.Butai.Speed, Config.Butai.MoveInterval
+		-- 岩を落とした直後に判断したばかりなら、次の判断までは Hoshin 節の Interval だけ前の道筋を進む
+		local per = math.round(Config.Hoshin.Interval / dt)
+		-- 岩の手前（中央の側、真ん中の線から 20）と、岩を越えた所（東の側、12）で岩を落とされた部隊
+		for _, item in { { v = -20, koeta = 2 }, { v = 12, koeta = 1 } } do
+			local bx, bz = pointOf(narabi, 0, item.v)
+			local data: Butai.Butai = {
+				id = "Teki2",
+				gun = "Tekigun",
+				position = { x = bx, z = bz },
+				heisu = 30,
+				shiki = 50,
+				shikiHosei = 0,
+				mokutekichi = { x = higashi.x, z = higashi.z },
+				keiyuten = {},
+				kyoten = "Chuo",
+				mokutekiKyoten = "Higashi",
+			}
+			local naka, koeta = 0, 0
+			local mae = Rakuseki.gawaOf(narabi, bx, bz)
+			for step = 1, 20 do
+				Butai.step(data, speed, dt)
+				if step % per == 0 then
+					-- HoshinService と同じく、判断の次の拠点へ向かわせる（東へは岩を越えないので、最後にいた中央へ引き返す）
+					local decision = Hoshin.decide({
+						id = data.id,
+						gun = data.gun,
+						position = { x = data.position.x, z = data.position.z },
+						hoshin = "Boei",
+						tanto = "Higashi",
+						kyoten = data.kyoten,
+						mokutekiKyoten = data.mokutekiKyoten,
+						atKyoten = false,
+					}, kyotenList, tsunagariList, {})
+					expect(decision.next).toBe("Chuo")
+					if data.mokutekiKyoten ~= "Chuo" then
+						-- 最後にいた拠点へ戻るときは経由点が無く、まっすぐ向かう（ButaiService.moveToKyoten）
+						local keiyuten = Butai.keiyutenBetween(michi, data.kyoten :: string, "Chuo")
+						expect(keiyuten).toBe(nil)
+						Butai.setMokutekichi(data, { x = chuo.x, z = chuo.z }, {}, "Chuo")
+					end
+				end
+				local x, z = data.position.x, data.position.z
+				if Rakuseki.narabiNoNaka(narabi, x, z, YOYU) then
+					naka += 1
+				end
+				local gawa = Rakuseki.gawaOf(narabi, x, z)
+				if gawa ~= 0 and gawa ~= mae then
+					koeta += 1
+					mae = gawa
+				end
+				-- 下忍の個体が戻る位置（中心 + 自分の位置のずれ）は、どれも並びの外で、データの位置の側
+				local mx, mz = Rakuseki.modoriOf({ narabi }, x, z, YOYU, spread)
+				if gawa ~= 0 then
+					expect(Rakuseki.gawaOf(narabi, mx, mz)).toBe(gawa)
+				end
+				for angle = 0, 345, 15 do
+					local ox, oz = math.cos(math.rad(angle)) * spread, math.sin(math.rad(angle)) * spread
+					expect(Rakuseki.narabiNoNaka(narabi, mx + ox, mz + oz, YOYU)).toBe(false)
+				end
+			end
+			-- データの位置は並びの中を通り、真ん中の線を越える（岩の手前の部隊は越えて戻り、岩を越えた部隊は中央の側へ越える）
+			expect(naka > 0).toBe(true)
+			expect(koeta).toBe(item.koeta)
+			expect(mae).toBe(-1)
+		end
 	end
 )

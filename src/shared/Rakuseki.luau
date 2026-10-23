@@ -20,6 +20,9 @@
 --   側に出す。岩の向こうに出して部隊から切り離さない）
 -- - yokogiru は、2点を結ぶ線分が並びを横切るか（部隊の位置から見て、下忍の個体を出す位置の候補が岩の向こうか）。
 --   kasanaru は、寄せた先がほかの体に重なるか（並びの縁の外の線に寄せた体が集まって重ならないよう、その候補を選ばない）
+-- - modoriOf は、部隊の下忍の個体が戦う相手のいないときに戻る位置の中心（部隊の位置）を、個体ごとの自分の位置（部隊の周りの
+--   半径 spread の円）が並びにかからない所まで、sotoOf と同じ決まりで部隊の今いる側へ寄せる（余裕に円の半径を足す）。
+--   部隊のデータの位置は岩を見ずに動くので、並びの中や縁へ来ると、自分の位置が岩の中になった個体が岩の面へ寄り集まるため（#99）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -226,6 +229,20 @@ function Rakuseki.sotoOf(
 		end
 	end
 	return x, z, moved
+end
+
+-- 部隊の位置 (x, z) から、部隊の下忍の個体が戦う相手のいないときに戻る位置の中心（個体はこれに自分の位置のずれを足した所へ戻る。
+-- ずれは半径 spread の円の中）。円が岩の並びの一覧 list のどれかの中（縁から外へ yoyu まで）にかかるなら、かからない所まで
+-- 部隊の位置を sotoOf と同じ決まりで区間の向きに沿って部隊の今いる側へ寄せる（余裕を yoyu + spread にする。真ん中の線の上なら
+-- 区間の向きの側）。寄せた中心から spread 以内の点は、どれも並びの外になる。3つ目は寄せたか
+function Rakuseki.modoriOf(
+	list: { Narabi },
+	x: number,
+	z: number,
+	yoyu: number,
+	spread: number
+): (number, number, boolean)
+	return Rakuseki.sotoOf(list, x, z, yoyu + spread, x, z)
 end
 
 -- 線分 (ax, az) → (bx, bz) が、岩の並び narabi（縁から外へ yoyu まで）を横切るか

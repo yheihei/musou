@@ -79,6 +79,11 @@
 --   探す（選ばなかった数は窓口の DumpRakuseki の miokuri。Mukou・Kasanari）
 -- - 体の色は、出撃したステージの軍のクランの色（味方軍はストーリーのクラン、敵軍は敵軍のクラン。Stages.clanOf）
 -- - 味方軍の個体はプレイヤーを狙わず、いつも部隊の位置の周りの自分の位置へ戻る（部隊について歩く。EnemyService）
+-- - 戦う相手がいない個体が戻る自分の位置（部隊の周りの Spread の円）が、その部隊の軍を止める落石の岩の並びにかかるときは、
+--   円がかからない所まで部隊の側へ寄せた位置の周りへ戻る（RakusekiService.modoriOf を EnemyService.setHomeProvider で渡す。
+--   #99。部隊のデータの位置は岩を見ずに動き、並びの中や縁に来ることがあるので、自分の位置が岩の中の個体が岩の面へ寄り集まらない
+--   ように）。増援の部隊の個体も同じ。岩に止められない軍は変えない。部隊のデータの位置は変えないので、データが岩を越えて動いた後に
+--   岩の手前に残った個体は、今までどおり岩の面で止まる
 -- - 増援の部隊（ButaiService.zoenOf。#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）の個体は、部隊の周りと
 --   輪に視界の外の位置が無ければ、空待ちと同じく視界の中でも出撃メンバー全員から KaramachiMinDistance より離れた位置に、煙玉の
 --   見た目を添えて出す（出した位置の種類は Zoen。視界の外を待つだけで、走って合流する姿を出さずに終えない）。数と枠の決まり
@@ -1685,10 +1690,15 @@ local function registerDebugCommands()
 end
 
 function GeninKotaiService.start()
-	-- 戦う相手がいない個体は、部隊の位置の周りへ戻る
+	-- 戦う相手がいない個体は、部隊の位置の周りへ戻る。部隊の周りの自分の位置（Spread の円）がその軍を止める落石の岩の並びに
+	-- かかるときは、かからない所まで部隊の側へ寄せた位置の周りへ戻る（RakusekiService.modoriOf。#99。岩の面へ寄り集まらない）
 	EnemyService.setHomeProvider(function(butaiId: string): Vector3?
 		local butai = ButaiService.get(butaiId)
-		return if butai then Vector3.new(butai.position.x, 0, butai.position.z) else nil
+		if not butai then
+			return nil
+		end
+		local x, z = RakusekiService.modoriOf(butai.gun, butai.position.x, butai.position.z)
+		return Vector3.new(x, 0, z)
 	end)
 
 	-- 将へ走る増援の部隊の個体は、合流するまで両軍ともプレイヤーも個体戦の相手も狙わず、部隊について将へ走る（#181）

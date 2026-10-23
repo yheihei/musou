@@ -24,6 +24,10 @@
 --   KyotenService を通して読んでいて、向こうからは読めないので、setIwaSotoProvider で渡す。
 --   下忍と増援の個体を出す位置の候補は、部隊の位置から見て岩の向こう（yokogiru）なら選ばず、寄せた先がほかの体に重なるときも
 --   選ばない（GeninKotaiService。選ばなかった数は noteMiokuri で窓口に数える）。
+--   部隊のデータの位置は岩を見ずに動く（岩を落としてから次の方針の判断までは前の道筋を進み、岩を越えた所から最後にいた拠点へ
+--   引き返すときは並びを通り抜ける）ので、並びの中や縁に来ることがある。そのとき下忍と増援の個体が戦う相手のいないときに戻る
+--   位置（部隊の周りの GeninKotai 節の Spread の円）が岩の中にならないよう、戻る位置の中心を、円が並びにかからない所まで
+--   部隊の側へ寄せる（modoriOf。Rakuseki.modoriOf。#99。GeninKotaiService が EnemyService.setHomeProvider に渡す）。
 --   プレイヤーはどちらの軍の岩にも止まるので、道の障壁の範囲の外から戻す位置（MichiShohekiService）と窓口の WarpToHikeiChiten で
 --   移す位置（HaichiService）は、すべての岩の並びの外の、戻す・移す前にいた側へ寄せる（sotoOfPlayer。どちらもこのモジュールから
 --   読まれているので、setPlayerSotoProvider で渡す）。出撃・再出撃の位置は変えない（出撃地点と退避地点は落石地点から離れている）。
@@ -33,7 +37,8 @@
 --   （岩の上に下忍を出したり、草むらを浮かせたりしない）
 -- - 道の障壁（#129）を置いている間、個体として出ていない上忍のデータの歩きも岩を越えないよう、塞いだ軍ごとの岩の並びを
 --   MichiShohekiService.setFusagiProvider で渡す
--- - 窓口の DumpRakuseki で、設定・地点ごとの岩と遮断・岩を落とした・決め直した・消えた記録を読む
+-- - 窓口の DumpRakuseki で、設定・地点ごとの岩と遮断・岩を落とした・決め直した・消えた記録と、下忍の個体が戻る位置の中心を
+--   岩の外へ寄せている部隊（modori）を読む
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -49,6 +54,7 @@ local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local ButaiService = require(script.Parent.ButaiService)
 local EnemyService = require(script.Parent.EnemyService)
 local HaichiService = require(script.Parent.HaichiService)
 local HeitansenService = require(script.Parent.HeitansenService)
@@ -439,6 +445,45 @@ function RakusekiService.sotoOfPlayer(x: number, z: number, refX: number?, refZ:
 	return yoseru(narabiListOf(nil), nil, x, z, refX, refZ, "Player")
 end
 
+-- 軍 gun の部隊の位置 (x, z) から、その部隊の下忍の個体（増援の個体を含む）が戦う相手のいないときに戻る位置の中心
+-- （EnemyService が個体ごとの自分の位置のずれを足す）。自分の位置の円（部隊の周りの GeninKotai 節の Spread）が、その軍を止める
+-- 落石の岩の並び（縁から外へ OSHIDASU_YOYU まで）にかかるなら、かからない所まで部隊の側へ寄せる（Rakuseki.modoriOf。#99。
+-- 部隊のデータの位置は岩を見ずに動くので、並びの中や縁に来ると、自分の位置が岩の中の個体が岩の面へ寄り集まる）。
+-- その軍を止める岩が無いか、円がかからなければ部隊の位置のまま
+function RakusekiService.modoriOf(gun: Gun.Gun, x: number, z: number): (number, number)
+	local list = narabiListOf(gun)
+	if #list == 0 then
+		return x, z
+	end
+	local mx, mz = Rakuseki.modoriOf(list, x, z, OSHIDASU_YOYU, Config.GeninKotai.Spread)
+	return mx, mz
+end
+
+-- 岩に止められる軍の部隊のうち、下忍の個体が戻る位置の中心を岩の外へ寄せている部隊（窓口の DumpRakuseki の modori）。
+-- 部隊 ID の順
+local function modoriNow(): { { [string]: any } }
+	local list = {}
+	for _, butai in ButaiService.list() do
+		local narabi = narabiListOf(butai.gun)
+		if #narabi > 0 then
+			local x, z = butai.position.x, butai.position.z
+			local mx, mz, moved = Rakuseki.modoriOf(narabi, x, z, OSHIDASU_YOYU, Config.GeninKotai.Spread)
+			if moved then
+				table.insert(list, {
+					butai = butai.id,
+					gun = butai.gun,
+					ichi = { round(x), round(z) },
+					modori = { round(mx), round(mz) },
+				})
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.butai < b.butai
+	end)
+	return list
+end
+
 -- 軍 gun の部隊の位置 (ax, az) から見て、下忍の個体を出す位置の候補 (bx, bz) が、その軍を止める落石の岩の並び（縁から外へ
 -- OSHIDASU_YOYU まで）の向こうか（Rakuseki.yokogiru。#99。出すと岩に止められて部隊へ戻れない）。岩が無ければ false
 function RakusekiService.yokogiru(gun: Gun.Gun, ax: number, az: number, bx: number, bz: number): boolean
@@ -675,6 +720,7 @@ local function describe(): { [string]: any }
 		iwaKazu = rockCount(),
 		yose = { kazu = yoseKazu, saikin = yoseSaikin },
 		miokuri = { kazu = miokuriKazu, saikin = miokuriSaikin },
+		modori = modoriNow(),
 		kai = kai,
 		kiroku = kiroku,
 	}
@@ -719,6 +765,8 @@ local function registerDebugCommands()
 			.. "新しい 20 件 saikin の寄せる前 mae と後 ato と出撃からの秒 jikoku）、この出撃で下忍と増援の個体を出す位置の候補を"
 			.. "落石の岩のために選ばなかった記録 miokuri（理由ごとの数 kazu。部隊の位置から見て岩の向こう Mukou・岩の外へ寄せた先が"
 			.. "ほかの体に重なる Kasanari。新しい 20 件 saikin の部隊の位置 butai と候補 kouho と jikoku）、"
+			.. "岩に止められる軍の部隊のうち、下忍の個体が戦う相手のいないときに戻る位置の中心を、部隊の周りの自分の位置（Spread の円）が"
+			.. "岩の並びにかからない所まで寄せている部隊 modori（部隊 ID butai・軍 gun・部隊の位置 ichi・戻る位置の中心 modori）、"
 			.. "出撃の回数 kai、記録 kiroku（落とした Otoshita・決め直した Kimenaoshi・消えた Kieta。消えた理由 reason、落としてから"
 			.. "消えるまでの秒 keika、出撃からの秒 jikoku。出撃をまたいで新しい 40 件を残す）",
 		function()
