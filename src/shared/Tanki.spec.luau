@@ -43,6 +43,42 @@ test(
 )
 
 test(
+	"Config の Power では、遠く（データの戦い）の単騎の上忍が同じ士気の兵 30 を倒しきり、近くの斬り合いの速さにそろう（#102）",
+	function()
+		-- #102 の PM判断 2026-10-23 17:45。10/23 の Studio で、近くの斬り合いの将は兵 30 を 42〜55 秒（毎秒 0.54〜0.71 人）で
+		-- 倒して残った。遠くもそれに近い速さで倒し、将が先に倒れない（見に行くかどうかで勝敗が逆にならない）
+		local function tatakau(side: Tanki.JoninSide, params: Tanki.Params?): (number, Tanki.Result)
+			local opponent = butai(30)
+			local t = 0
+			local result = Tanki.step(side, opponent, 0, params)
+			while t < 300 do
+				result = Tanki.step(side, opponent, 0.5, params)
+				side = table.clone(side)
+				side.health = result.health
+				opponent = table.clone(opponent)
+				opponent.heisu = result.heisu
+				opponent.fraction = result.fraction
+				t += 0.5
+				if result.heisu == 0 or result.health == 0 then
+					break
+				end
+			end
+			return t, result
+		end
+		local rate = Tanki.gekihaRate(jonin(), butai(30))
+		expect(rate >= 0.5 and rate <= 0.71).toBe(true)
+		local t, result = tatakau(jonin())
+		expect(result.heisu).toBe(0)
+		expect(result.health > 0).toBe(true)
+		expect(t >= 42 and t <= 60).toBe(true)
+		-- 前の 0.5 では、将が兵を残して先に倒れた（Studio の遠くの 78 秒・兵 11〜13）
+		local _, before = tatakau(jonin(), PARAMS)
+		expect(before.health).toBe(0)
+		expect(before.heisu > 0).toBe(true)
+	end
+)
+
+test(
 	"部隊は、部隊どうしの交戦と同じ速さで単騎の上忍の体力を削り、上忍の防御で軽減する",
 	function()
 		local side = jonin()

@@ -1365,7 +1365,7 @@ local SNAPSHOT = {
 		},
 	},
 	Tanki = {
-		Power = 0.5,
+		Power = 1.25,
 		Kogekisha = 4,
 		SemeBairitsu = 4,
 	},
