@@ -300,7 +300,7 @@ local function insideBounds(bounds: BasePart, position: Vector3): boolean
 end
 
 -- 出撃したステージの軍 gun のクランの色（味方軍はストーリーのクラン、敵軍は敵軍のクラン）。
--- 分からなければ nil（EnemyService の既定の色）
+-- 分からなければ nil（EnemyService の既定の色）。敵軍の体は、EnemyService が渡した色によらず軍の色（Colors.Body。#142）で塗る
 local function kotaiColor(gun: Gun.Gun): Color3?
 	local stageId = StageService.getStage()
 	local stage = if stageId then Stages.get(stageId) else nil

@@ -2,6 +2,8 @@
 -- キャラクターの仮の見た目。標準の R15 体型をキャラクターの色で塗り、頭上に名札を出し、右手に武器を持たせる。
 -- 待機と移動のモーションは Motions.luau の Ninja パックにする。
 -- 操作キャラクターにも、NPC の上忍・首領・役者にも同じ関数を使う。M2 で本番の見た目に差し替える。
+-- 敵軍の上忍と首領の個体は、胴と腕をキャラクターの色の代わりに軍の色（Colors.Body）で塗る（createModel の color。#142）。
+-- 名札の縁取りはキャラクターの色のまま。
 -- 名札の文はキャラクターの表示名。戦場に出る上忍と首領の個体は、軍と役目の表記つきの名前（上忍のデータの displayName）に
 -- 替え（setNameTagText。#119）、名札の下に体力バーを足す（attachHealthBar）。
 -- 色は Colors.luau から、武器のモデルは ReplicatedStorage.Weapons（Buki.luau）から引く。
@@ -38,9 +40,10 @@ local BUKI_NAME = "Buki"
 -- X 軸まわりに 90 度回して、武器の刃先（Grip の前）を拳の前へ、峰（Grip の上）を腕の上へ向ける
 local BUKI_MOUNT = CFrame.Angles(math.rad(90), 0, 0)
 
--- キャラクター ID から、服も装飾も無く、待機と移動が Ninja パックの HumanoidDescription を作る
-function Appearance.describe(characterId: string): HumanoidDescription
-	local color = Colors.Character[characterId] or FALLBACK_COLOR
+-- キャラクター ID から、服も装飾も無く、待機と移動が Ninja パックの HumanoidDescription を作る。
+-- bodyColor を渡すと、キャラクターの色の代わりにその色で胴と腕を塗る（脚はその色を暗くする）
+function Appearance.describe(characterId: string, bodyColor: Color3?): HumanoidDescription
+	local color = bodyColor or Colors.Character[characterId] or FALLBACK_COLOR
 	local legColor = color:Lerp(Color3.new(0, 0, 0), LEG_SHADE)
 	local description = Instance.new("HumanoidDescription")
 	description.HeadColor = SKIN_COLOR
@@ -209,9 +212,13 @@ function Appearance.attachBuki(model: Model, characterId: string)
 	buki.Parent = model
 end
 
--- NPC（上忍・首領・役者）のモデルを作る。置き場所は呼び出し側が決める
-function Appearance.createModel(characterId: string): Model
-	local model = Players:CreateHumanoidModelFromDescription(Appearance.describe(characterId), Enum.HumanoidRigType.R15)
+-- NPC（上忍・首領・役者）のモデルを作る。置き場所は呼び出し側が決める。
+-- bodyColor を渡すと、胴と腕をキャラクターの色の代わりにその色で塗る（敵軍の上忍と首領の個体。名札と武器は同じ）
+function Appearance.createModel(characterId: string, bodyColor: Color3?): Model
+	local model = Players:CreateHumanoidModelFromDescription(
+		Appearance.describe(characterId, bodyColor),
+		Enum.HumanoidRigType.R15
+	)
 	model.Name = characterId
 	model:SetAttribute("CharacterId", characterId)
 	Appearance.attachNameTag(model, characterId)

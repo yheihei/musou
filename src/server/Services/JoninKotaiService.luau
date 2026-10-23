@@ -8,6 +8,8 @@
 --   AppearRadius 以内に入ったら出し、全員から DisappearRadius より離れたら消す。戦闘のフェーズが終わったら全部消す
 --   （倒れて消えるのを待つ個体は、決着の後も CorpseLifetime 秒だけ残す）
 -- - 見た目は仮の見た目の共通関数（Appearance.createModel）の名札と武器に、軍の色の体力バーを足す。
+--   敵軍の個体は、胴と腕をキャラクターの色の代わりに軍の色（Colors.Body。#142 の PM判断 2026-10-23「本番モデル導入までの
+--   敵味方識別を先行」）で塗る。味方軍の個体はキャラクターの色のまま。雛形はキャラクターと軍ごとに作る。
 --   名札の文は、上忍のデータの名前（軍と役目の表記つきの「敵将1」「味方首領 ハヤテ」。Appearance.setNameTagText。#119）にする。
 --   出す位置の高さは地面の高さの共通関数（Ground.placeCharacter）で決める。出す位置がその個体の軍を止める秘計の落石の岩の並びの
 --   中なら、今いる側の岩の外へ寄せて出す（RakusekiService.sotoOf。#99。地面の高さの計算は岩を数えないので、そのままだと柱の中に
@@ -265,7 +267,7 @@ local TURN_THRESHOLD = 20
 local MOTION_FADE_TIME = 0.1
 
 local folder: Folder
--- キャラクター ID から引く、個体の雛形（仮の見た目の名札と武器まで付けたもの）
+-- 軍とキャラクター ID（「Tekigun/ShikenJonin1」）から引く、個体の雛形（仮の見た目の名札と武器まで付けたもの）
 local templates: { [string]: Model } = {}
 -- キャラクター ID から引く、地面が見つからず出せなかった時刻（os.clock）
 local spawnFailedAt: { [string]: number } = {}
@@ -604,12 +606,14 @@ local function onFell(id: string)
 	end
 end
 
--- キャラクターの個体の雛形。初めて出すときに作る
-local function templateOf(id: string): Model
-	local template = templates[id]
+-- 軍 gun のキャラクターの個体の雛形。初めて出すときに作る。敵軍は胴と腕を軍の色（Colors.Body）で塗る（#142）。
+-- 軍ごとに分けるので、同じキャラクターが別のステージで別の軍に付いても、前の軍の色の雛形を使わない
+local function templateOf(id: string, gun: Gun.Gun): Model
+	local key = `{gun}/{id}`
+	local template = templates[key]
 	if not template then
-		template = Appearance.createModel(id)
-		templates[id] = template
+		template = Appearance.createModel(id, Colors.Body[gun])
+		templates[key] = template
 	end
 	return template :: Model
 end
@@ -621,7 +625,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		return nil
 	end
 	-- 雛形の作成（HumanoidDescription の読み込み）は失敗することがある。失敗したら間を空けて作り直す
-	local ok, template = pcall(templateOf, jonin.id)
+	local ok, template = pcall(templateOf, jonin.id, jonin.gun)
 	if not ok then
 		warn(`JoninKotaiService: {jonin.id} の個体の見た目を作れなかった: {template}`)
 		spawnFailedAt[jonin.id] = now
@@ -1524,7 +1528,7 @@ function JoninKotaiService.start()
 	StageService.started:Connect(function()
 		task.spawn(function()
 			for _, jonin in JoninService.list() do
-				local ok, err = pcall(templateOf, jonin.id)
+				local ok, err = pcall(templateOf, jonin.id, jonin.gun)
 				if not ok then
 					warn(`JoninKotaiService: {jonin.id} の個体の見た目を作れなかった: {err}`)
 				end

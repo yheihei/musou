@@ -3,6 +3,7 @@
 -- Color3 を使うので、Lune のテストからは読まない。
 
 local Characters = require("./Characters")
+local Gun = require("./Gun")
 
 local Colors = {}
 
@@ -12,7 +13,16 @@ Colors.Gun = {
 	Tekigun = Color3.fromRGB(220, 60, 50),
 }
 
--- クランの色。下忍の見た目など、クランを見分けるところで使う
+-- 仮モデルの体を、クランとキャラクターの色の代わりに軍で塗る色（#142 の PM判断 2026-10-23「本番モデル導入までの
+-- 敵味方識別を先行」）。敵軍の下忍の体（部隊の下忍の個体と窓口で出した敵。EnemyService）の頭巾・胴・腕と、敵軍の上忍・
+-- 首領の個体（JoninKotaiService）の胴と腕をこの色で塗り、味方軍の青と名札を読む前に見分けさせる。
+-- 味方軍は載せない（クランとキャラクターの色のまま）。操作キャラクター・役者・名札の縁取り・本番の4クランのモデルの色
+-- （Colors.Clan）には使わない。本番モデルを採るとき、または赤が背景や演出に埋もれるときは、ここの色だけを見直す
+Colors.Body = {
+	Tekigun = Colors.Gun.Tekigun,
+} :: { [Gun.Gun]: Color3? }
+
+-- クランの色。下忍の見た目など、クランを見分けるところで使う（仮モデルの敵軍の下忍の体は Colors.Body）
 Colors.Clan = {
 	Iga = Color3.fromRGB(40, 60, 130),
 	Koga = Color3.fromRGB(80, 130, 60),
@@ -20,7 +30,7 @@ Colors.Clan = {
 	Saika = Color3.fromRGB(200, 120, 40),
 } :: { [Characters.ClanId]: Color3 }
 
--- キャラクターの色。仮置きの見た目の色分けに使う。NINJAMCP のイラストの背景色に合わせた
+-- キャラクターの色。仮置きの見た目の色分けに使う（敵軍の上忍・首領の個体の体は Colors.Body）。NINJAMCP のイラストの背景色に合わせた
 Colors.Character = {
 	Jin = Color3.fromRGB(139, 30, 35),
 	Torika = Color3.fromRGB(106, 46, 122),

@@ -150,7 +150,8 @@
 -- - 毒の間にもう一度付けると、残りの時間を Duration に戻す。毒の間は緑の煙（Fire）の仮の見た目を出す
 --
 -- プール（#83。数え方は ReplicatedStorage.Shared.KotaiPool、数値は Config.luau の KotaiPool 節）
--- - 使い終えた体は、ひな形（種類・軍・色。部隊の下忍の個体は軍のクランの色）ごとのプールへ返し、次に出すときに取り出す。
+-- - 使い終えた体は、ひな形（種類・軍・色。敵軍の体は軍の色（Colors.Body。#142）、味方軍の部隊の下忍の個体は軍のクランの色）
+--   ごとのプールへ返し、次に出すときに取り出す。
 --   返すのは、部隊へ戻したとき（remove・ClearEnemies）、倒れた姿を見せ終えたとき、戦闘のフェーズが終わって片付けるとき。
 --   プールが MaxIdle まで埋まっていれば、返した体は壊す
 -- - 取り出した体は、新しく作った体と同じ状態に戻してから出す（名前・体力・速さ・頭上の表示・Humanoid の状態・反応・毒の煙・
@@ -208,7 +209,8 @@ local Vfx = require(script.Parent.Parent.Combat.Vfx)
 
 type EnemyDef = Config.EnemySection
 
--- 敵の種類。能力値は Config.luau、窓口で出した敵を見分けるための色はここに置く（部隊の下忍の個体はクランの色）
+-- 敵の種類。能力値は Config.luau に置く。ENEMY_COLORS は、軍の色（Colors.Body）の無い軍の体を色を渡さずに出すときの色。
+-- 窓口で出した敵は敵軍なので、#142 からは種類によらず軍の色で塗る（部隊の下忍の個体は、味方軍はクランの色、敵軍は軍の色）
 local ENEMY_DEFS: { [string]: EnemyDef } = {
 	Genin = Config.Genin,
 	Jonin = Config.Jonin,
@@ -502,7 +504,7 @@ local enemiesFolder: Folder
 -- プールの体を置くフォルダと位置（start で決める）
 local poolFolder: Folder
 local parkCFrame = CFrame.identity
--- 種類・軍・色ごとの体のひな形とプール。色を渡さなければ ENEMY_COLORS の色
+-- 種類・軍・色ごとの体のひな形とプール。色は templateFor が決める
 local templates: { [string]: Template } = {}
 -- 作って、まだ壊していない体
 local rigs: { [Model]: Rig } = {}
@@ -625,9 +627,13 @@ local function buildTemplate(kind: string, def: EnemyDef, color: Color3): Model
 	return model
 end
 
--- 種類・軍・色の体のひな形。初めて使う組み合わせなら、ひな形と空のプールを作って覚える
+-- 種類・軍・色の体のひな形。初めて使う組み合わせなら、ひな形と空のプールを作って覚える。
+-- 色は、敵軍なら種類と渡した色（クランの色）によらず軍の色（Colors.Body。#142 の PM判断 2026-10-23「本番モデル導入までの
+-- 敵味方識別を先行」）、味方軍は渡した色、渡さなければ ENEMY_COLORS の色。体はひな形を複製して作り、使い回すときも
+-- 同じひな形のプールへ返すので、初期配置・補充・増援・出し直し・先読みの体のどれも、敵軍は軍の色で出る
+-- （部隊 ID を別の軍の部隊が使い直したら、GeninKotaiService が前の軍の体を消し、新しい軍のひな形から出し直す）
 local function templateFor(kind: string, gun: Gun.Gun, color: Color3?): Template
-	local paint = color or ENEMY_COLORS[kind]
+	local paint = Colors.Body[gun] or color or ENEMY_COLORS[kind]
 	local key = `{kind}/{gun}/{paint:ToHex()}`
 	local existing = templates[key]
 	if existing then
@@ -2260,7 +2266,8 @@ local function removeEnemy(enemy: Enemy)
 	recycle(enemy)
 end
 
--- 軍 gun の部隊の下忍の個体を1体、(x, z) の地面の上に出す。color は体の色（クランの色）。地面が無ければ出さずに nil
+-- 軍 gun の部隊の下忍の個体を1体、(x, z) の地面の上に出す。color は体の色（クランの色。敵軍は渡しても軍の色で塗る）。
+-- 地面が無ければ出さずに nil
 function EnemyService.spawnKotai(butaiId: string, gun: Gun.Gun, x: number, z: number, color: Color3?): Model?
 	return spawnEnemy("Genin", gun, x, z, butaiId, color)
 end
@@ -2700,7 +2707,8 @@ end
 -- 出撃したステージの両軍の下忍の個体の体を、先読みの数（Prewarm）まで作ってプールに置く。
 -- まとめて作って負荷の山を作らないよう、1フレームに PrewarmPerFrame 体ずつ作る。ひな形は起動時に作ってあるので、
 -- 複製するだけで待たない。出し入れの判断が先に体を使っても、作ってまだ壊していない体を数えて足りない分だけ作る。
--- そのステージで使わないひな形（ほかのクランの色や窓口で出した敵）のプールの体は壊す
+-- そのステージで使わないひな形（味方軍のほかのクランの色や窓口で出した上忍）のプールの体は壊す。窓口で出した下忍は
+-- 敵軍の部隊の下忍の個体と同じ軍の色のひな形なので、同じプールを使う
 local function prewarm(stageId: string)
 	local stage = Stages.get(stageId)
 	if not stage then
@@ -2788,7 +2796,7 @@ function EnemyService.start()
 		local size = templateFor(kind, AITE_GUN).model:GetExtentsSize()
 		radii[kind] = math.max(size.X, size.Z) / 2
 	end
-	-- 部隊の下忍の個体の体のひな形（ステージごとの両軍のクランの色）を先に作る
+	-- 部隊の下忍の個体の体のひな形（ステージごとの両軍のクランの色。敵軍はどのステージも軍の色の1つ）を先に作る
 	-- （ひな形を作る処理は待つことがあり、出し入れの判断と先読みの途中で待たないように）
 	for _, stage in Stages.definitions do
 		for _, gun in Gun.list do
