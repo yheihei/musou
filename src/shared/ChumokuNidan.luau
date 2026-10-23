@@ -1,64 +1,67 @@
 --!strict
--- ミニマップの下の、見ている対象の詳細の2段（#119 の PM判断 2026-10-23 20:01。本人の追加の UI の要望）に出す対象の選び方。
--- 上段に味方軍、下段に敵軍の軍団か拠点を1件ずつ選び、今ポイントしている場所の両軍の戦力を並べて比べさせる。
--- 表示はクライアントの MinimapController、値は Config.luau の Minimap 節（注目の角度と猶予）と Kosen 節（周辺の距離）にある。
--- Roblox の API は使わない。
+-- ミニマップの下の、見ている対象の詳細の2段（#119 の PM判断 2026-10-23 20:01・21:14。本人の UI の要望）に出す対象の選び方。
+-- 上段に味方軍、下段に敵軍の武将（倒れていない上忍と首領）を1人ずつ選び、今ポイントしている場所の両軍の武将の軍団の戦力を
+-- 並べて比べさせる。表示はクライアントの MinimapController、値は Config.luau の Minimap 節（注目の角度と猶予）と Kosen 節
+-- （周辺の距離）にある。Roblox の API は使わない。
 --
--- - 候補は、両軍の部隊（敵軍の潜んでいる伏兵部隊は地図にも出さないので入れない）、部隊を失って生き残った上忍（首領は除く）、
---   拠点。ID は部隊 ID、上忍は Minimap.joninChumokuIdOf、拠点は kyotenIdOf（KYOTEN_PREFIX を付けて部隊 ID と重ならないように
---   する）。軍団は、部隊か部隊を失った上忍で表す（兵力の数は軍団の残兵力。ButaiJotai）
--- - 注目（直接ポイントした対象）は、今までの見ている味方部隊と同じ選び方（Minimap.chumokuKohoOf・nextChumoku）を両軍の候補と
---   拠点に広げて決める。自分のキャラクターから測ったカメラの向きの ChumokuAngle 度以内で向きの差が一番小さい候補へ、
---   ChumokuDelay 秒（そばの上忍は ChumokuNearDelay 秒）の猶予を置いて移り、角度の中に候補がいない間は今の注目のまま。
---   注目がいなくなったら、反対側の段に出していた対象（同じ地点の相手）へ、それもいなければ自分に一番近い味方軍の軍団
---   （部隊か部隊を失った上忍。今までの初めの選び方と同じ）へすぐ移る。窓口の SetChumoku で決めた対象（pinned）がいれば、
---   カメラの向きより先にそれを注目にする
--- - 注目の軍の段には注目を出す。反対側の段は、注目と同じ地点の交戦相手（aiteListOf）を先にし、いなければ注目から周辺の距離
---   （Kosen 節の StartDistance。敵味方の部隊が交戦を始める距離）以内の反対側の候補を選ぶ。どちらも注目に近いものを選び、
---   同じ近さなら今その段に出している対象を残す（それも同じなら ID の順）。どちらもいなければ、その段は出さない
---   （遠くの関係の無い対象で2段を埋めない）
--- - 交戦相手は、部隊どうしの交戦の相手（Kosen。どちらの部隊から見ても）と、相手の軍の拠点の範囲の中にいる部隊と上忍
---   （拠点を攻めている。潜んでいる伏兵部隊は数えない。KyotenService の攻める軍と同じ）。部隊どうしの交戦を、拠点を攻めて
---   いることより先にする
--- - 近さは、部隊と上忍どうしは位置の間、拠点が入るときは拠点の範囲の縁から測る（範囲の中なら 0。向きは LabelSentaku.insideKyoten
---   と同じ）
--- - 反対側の段は、注目が替わったときと、今の対象がいなくなるか選べる候補（交戦相手がいればその中、いなければ周辺の候補）から
---   外れたとき（所属が替わったときも）はすぐ替え、古い対象の数を残さない。ほかは、別の対象が ChumokuDelay 秒続けて一番に
---   なってから替える（動く部隊の近さが入れ替わるたびに替えない）
--- - 段は軍で決まる。上段が空でも下段を上へ繰り上げない（MinimapController が段ごとに出し分ける）
+-- - 候補は両軍の武将だけ（21:14 の PM判断で、20:01 の「軍団または拠点」から拠点を外した）。部隊を率いる上忍・部隊を率いない
+--   上忍（単騎）・首領で、ID は、部隊を率いる上忍は率いる部隊 ID、ほかは Minimap.joninChumokuIdOf。位置は、部隊を率いる上忍は
+--   率いる部隊の位置、ほかは上忍の位置。拠点と、武将のいない部隊（拠点の守備・伏兵部隊・上忍の撃破の後に残った部隊）は、
+--   武将の代わりに出さない（拠点の耐久は、中にいる拠点の固定札と名札が別の場所に出す）
+-- - 注目（直接ポイントした武将）は、今までの見ている味方部隊と同じ選び方（Minimap.chumokuKohoOf・nextChumoku）を両軍の武将に
+--   広げて決める。自分のキャラクターから測ったカメラの向きの ChumokuAngle 度以内で向きの差が一番小さい武将へ、
+--   ChumokuDelay 秒（そばの武将は ChumokuNearDelay 秒）の猶予を置いて移り、角度の中に武将がいない間（武将のいない拠点だけを
+--   見ているときも）は今の注目のまま。注目がいなくなったら、反対側の段に出していた武将（同じ地点の相手）へ、それもいなければ
+--   自分に一番近い味方軍の武将へすぐ移る。窓口の SetChumoku で決めた武将（pinned）がいれば、カメラの向きより先にそれを注目にする
+-- - 注目の軍の段には注目を出す。反対側の段は、注目と同じ地点の交戦相手の武将（aiteListOf）を先にし、いなければ注目から周辺の
+--   距離（Kosen 節の StartDistance。敵味方の部隊が交戦を始める距離）以内の反対側の武将を選ぶ。どちらも注目に近いものを選び、
+--   同じ近さなら今その段に出している武将を残す（それも同じなら ID の順）。どちらもいなければ、その段は出さない
+--   （遠くの関係の無い武将で2段を埋めない）
+-- - 同じ地点の交戦相手は、率いる部隊どうしが交戦している（部隊の Attribute の Kosen。どちらの部隊から見ても）武将と、同じ拠点の
+--   範囲の中にいる（片方が相手の軍の拠点を攻め、もう片方が守る）武将。部隊どうしの交戦を、同じ拠点の中にいることより先にする。
+--   拠点は候補でなく、範囲だけを使う（範囲の向きは LabelSentaku.insideKyoten と同じ）
+-- - 反対側の段は、注目が替わったときと、今の武将がいなくなるか選べる武将（交戦相手がいればその中、いなければ周辺の武将）から
+--   外れたときはすぐ替え、古い武将の数を残さない。ほかは、別の武将が ChumokuDelay 秒続けて一番になってから替える（動く部隊の
+--   近さが入れ替わるたびに替えない）
+-- - 段は軍で決まる。上段が空でも下段を上へ繰り上げない（MinimapController が段ごとに出し分ける）。武将が1人もいなければ
+--   2段とも出さない
 
 local Config = require("./Config")
 local Gun = require("./Gun")
+local LabelSentaku = require("./LabelSentaku")
 local Minimap = require("./Minimap")
 
 export type Params = Config.MinimapSection
 
--- 候補の種類。部隊・部隊を失った上忍・拠点
-export type Kind = "Butai" | "Jonin" | "Kyoten"
-
--- 候補1つ。位置は水平の (x, z)（拠点は範囲の中心）
+-- 候補の武将1人。位置は水平の (x, z)
 export type Koho = {
+	-- 候補 ID（部隊を率いる上忍は率いる部隊 ID、部隊を率いない上忍と首領は Minimap.joninChumokuIdOf）
 	id: string,
-	kind: Kind,
+	-- 武将のキャラクター ID（上忍と首領の ID）
+	joninId: string,
 	gun: Gun.Gun,
 	x: number,
 	z: number,
-	-- 倒れていない上忍に率いられた部隊か、部隊を失った上忍（Minimap.chumokuKohoOf のそばの上忍の例外）
-	jonin: boolean?,
-	-- 部隊の交戦の相手の部隊 ID（部隊の Attribute の Kosen）。部隊だけ
+	-- 率いる部隊 ID と、その部隊の交戦の相手の部隊 ID（部隊の Attribute の Kosen）。部隊を率いない上忍と首領は nil
+	butai: string?,
 	kosen: string?,
-	-- 潜んでいる伏兵部隊か（拠点を攻める軍に数えない）
-	senpuku: boolean?,
-	-- 拠点の範囲の大きさと向き（拠点の Attribute の Size・Yaw）。拠点だけ
-	sizeX: number?,
-	sizeZ: number?,
-	yaw: number?,
+}
+
+-- 拠点の範囲（同じ地点の交戦相手を決めるのに使う。候補にはしない）。中心は水平の (x, z)、大きさと向きは拠点の Attribute の
+-- Size・Yaw
+export type Kyoten = {
+	id: string,
+	x: number,
+	z: number,
+	sizeX: number,
+	sizeZ: number,
+	yaw: number,
 }
 
 -- 軍ごとの段に出す候補 ID（上段は Mikatagun、下段は Tekigun）。出さない段は入れない
 export type Dan = { [Gun.Gun]: string }
 
--- 選び方の状態。chumoku は注目（直接ポイントした対象）、aite は反対側の段の選び方（Minimap.nextChumoku と同じ形）、
+-- 選び方の状態。chumoku は注目（直接ポイントした武将）、aite は反対側の段の選び方（Minimap.nextChumoku と同じ形）、
 -- dan は今出している段
 export type State = {
 	chumoku: Minimap.Chumoku,
@@ -69,21 +72,20 @@ export type State = {
 -- 選び直す材料
 export type Input = {
 	kohoList: { Koho },
+	-- 拠点の範囲。省くと同じ拠点の中の武将を交戦相手に数えない
+	kyotenList: { Kyoten }?,
 	-- 向きと近さを測る起点（自分のキャラクターの位置。いなければカメラの位置）と、カメラの水平の向き
 	originX: number,
 	originZ: number,
 	lookX: number,
 	lookZ: number,
-	-- 窓口の SetChumoku で決めた対象の候補 ID。無ければ nil
+	-- 窓口の SetChumoku で決めた武将の候補 ID。無ければ nil
 	pinned: string?,
 	-- 今の時刻（秒）
 	now: number,
 }
 
 local ChumokuNidan = {}
-
--- 拠点の候補 ID の頭（部隊 ID と重ならないように付ける）
-ChumokuNidan.KYOTEN_PREFIX = "Kyoten:"
 
 -- 段の並び（上段・下段の順）
 ChumokuNidan.DAN_JUN = { "Mikatagun", "Tekigun" } :: { Gun.Gun }
@@ -97,76 +99,47 @@ function ChumokuNidan.newState(): State
 	}
 end
 
--- 拠点 id を、候補の ID にする
-function ChumokuNidan.kyotenIdOf(id: string): string
-	return ChumokuNidan.KYOTEN_PREFIX .. id
-end
-
--- 候補の ID が拠点なら、その拠点の ID。ほかの ID か nil なら nil
-function ChumokuNidan.kyotenOfChumoku(chumoku: string?): string?
-	local prefix = ChumokuNidan.KYOTEN_PREFIX
-	if chumoku == nil or string.sub(chumoku, 1, #prefix) ~= prefix or #chumoku == #prefix then
-		return nil
-	end
-	return string.sub(chumoku, #prefix + 1)
-end
-
--- (x, z) から拠点 kyoten の範囲の縁までの距離（範囲の中なら 0）。範囲の向きは LabelSentaku.insideKyoten と同じ
--- （北から時計回りの度。前は北が z の -、右は前を時計回りに 90 度回した向き）
-local function kyoriToHani(x: number, z: number, kyoten: Koho): number
-	local angle = math.rad(kyoten.yaw or 0)
-	local lookX, lookZ = math.sin(angle), -math.cos(angle)
-	local dx, dz = x - kyoten.x, z - kyoten.z
-	local localX = dx * -lookZ + dz * lookX
-	local localZ = -(dx * lookX + dz * lookZ)
-	local outX = math.max(math.abs(localX) - (kyoten.sizeX or 0) / 2, 0)
-	local outZ = math.max(math.abs(localZ) - (kyoten.sizeZ or 0) / 2, 0)
-	return math.sqrt(outX * outX + outZ * outZ)
-end
-
--- 2つの候補の近さ。拠点が入るときは拠点の範囲の縁から測る（両方が拠点なら a の中心から b の範囲まで）
+-- 2人の武将の近さ（位置の間）
 function ChumokuNidan.kyoriOf(a: Koho, b: Koho): number
-	if b.kind == "Kyoten" then
-		return kyoriToHani(a.x, a.z, b)
-	elseif a.kind == "Kyoten" then
-		return kyoriToHani(b.x, b.z, a)
-	end
 	local dx, dz = a.x - b.x, a.z - b.z
 	return math.sqrt(dx * dx + dz * dz)
 end
 
--- koho が相手の軍の拠点 kyoten を攻めているか（範囲の中にいる部隊か上忍。潜んでいる伏兵部隊は数えない）
-local function semeteiru(koho: Koho, kyoten: Koho): boolean
-	return koho.kind ~= "Kyoten"
-		and kyoten.kind == "Kyoten"
-		and koho.gun ~= kyoten.gun
-		and koho.senpuku ~= true
-		and kyoriToHani(koho.x, koho.z, kyoten) <= 0
+-- 武将 koho が拠点 kyoten の範囲の中にいるか（縁の上は中に含める）
+local function inside(koho: Koho, kyoten: Kyoten): boolean
+	return LabelSentaku.insideKyoten(koho.x, koho.z, kyoten.x, kyoten.z, kyoten.sizeX, kyoten.sizeZ, kyoten.yaw)
 end
 
--- 注目 chumoku と同じ地点の交戦相手（反対側の軍の候補）。部隊どうしの交戦の相手（Kosen。どちらから見ても）がいればそれだけ、
--- いなければ、注目が攻めている拠点か、注目の拠点を攻めている部隊と上忍。いなければ空
-function ChumokuNidan.aiteListOf(kohoList: { Koho }, chumoku: Koho): { Koho }
+-- 2人の武将が同じ拠点の範囲の中にいるか
+local function onajiKyoten(a: Koho, b: Koho, kyotenList: { Kyoten }): boolean
+	for _, kyoten in kyotenList do
+		if inside(a, kyoten) and inside(b, kyoten) then
+			return true
+		end
+	end
+	return false
+end
+
+-- 注目 chumoku と同じ地点の交戦相手（反対側の軍の武将）。率いる部隊どうしが交戦している（Kosen。どちらの部隊から見ても）武将が
+-- いればそれだけ、いなければ注目と同じ拠点の範囲の中にいる武将。いなければ空
+function ChumokuNidan.aiteListOf(kohoList: { Koho }, chumoku: Koho, kyotenList: { Kyoten }?): { Koho }
 	local kosen: { Koho } = {}
-	local semeru: { Koho } = {}
+	local onaji: { Koho } = {}
 	for _, koho in kohoList do
 		if koho.gun == chumoku.gun then
 			continue
 		end
-		if
-			chumoku.kind == "Butai"
-			and koho.kind == "Butai"
-			and (chumoku.kosen == koho.id or koho.kosen == chumoku.id)
-		then
+		local mine, theirs = chumoku.butai, koho.butai
+		if mine and theirs and (chumoku.kosen == theirs or koho.kosen == mine) then
 			table.insert(kosen, koho)
-		elseif semeteiru(chumoku, koho) or semeteiru(koho, chumoku) then
-			table.insert(semeru, koho)
+		elseif kyotenList and onajiKyoten(chumoku, koho, kyotenList) then
+			table.insert(onaji, koho)
 		end
 	end
-	return if #kosen > 0 then kosen else semeru
+	return if #kosen > 0 then kosen else onaji
 end
 
--- 注目 chumoku から周辺の距離 shuhen 以内の、反対側の軍の候補
+-- 注目 chumoku から周辺の距離 shuhen 以内の、反対側の軍の武将
 function ChumokuNidan.shuhenListOf(kohoList: { Koho }, chumoku: Koho, shuhen: number): { Koho }
 	local list: { Koho } = {}
 	for _, koho in kohoList do
@@ -177,7 +150,7 @@ function ChumokuNidan.shuhenListOf(kohoList: { Koho }, chumoku: Koho, shuhen: nu
 	return list
 end
 
--- list のうち注目 chumoku に一番近い候補の ID。同じ近さなら keep（今その段に出している対象）、それも同じなら ID の順。
+-- list のうち注目 chumoku に一番近い武将の ID。同じ近さなら keep（今その段に出している武将）、それも同じなら ID の順。
 -- 空なら nil
 function ChumokuNidan.chikaiOf(list: { Koho }, chumoku: Koho, keep: string?): string?
 	local best: Koho? = nil
@@ -200,7 +173,7 @@ function ChumokuNidan.chikaiOf(list: { Koho }, chumoku: Koho, keep: string?): st
 	return if best then best.id else nil
 end
 
--- 選び直す。state は前の状態（書き換えない）、input は今の候補とカメラ。params を省くと Config.luau の Minimap 節、
+-- 選び直す。state は前の状態（書き換えない）、input は今の武将と拠点の範囲とカメラ。params を省くと Config.luau の Minimap 節、
 -- shuhen を省くと Kosen 節の StartDistance を周辺の距離にする
 function ChumokuNidan.next(state: State, input: Input, params: Params?, shuhen: number?): State
 	local p = params or Config.Minimap
@@ -209,18 +182,19 @@ function ChumokuNidan.next(state: State, input: Input, params: Params?, shuhen: 
 	local byId: { [string]: Koho } = {}
 	local alive: { [string]: boolean } = {}
 	local mukiList: { Minimap.ChumokuKoho } = {}
-	local mikataGundan: { Minimap.ChumokuKoho } = {}
+	local mikata: { Minimap.ChumokuKoho } = {}
 	for _, koho in input.kohoList do
 		byId[koho.id] = koho
 		alive[koho.id] = true
-		local muki: Minimap.ChumokuKoho = { id = koho.id, x = koho.x, z = koho.z, jonin = koho.jonin }
+		-- どの候補も武将なので、そばでも画面の中央に捉え続ければ選べる（Minimap.chumokuKohoOf のそばの上忍の例外）
+		local muki: Minimap.ChumokuKoho = { id = koho.id, x = koho.x, z = koho.z, jonin = true }
 		table.insert(mukiList, muki)
-		if koho.gun == "Mikatagun" and koho.kind ~= "Kyoten" then
-			table.insert(mikataGundan, muki)
+		if koho.gun == "Mikatagun" then
+			table.insert(mikata, muki)
 		end
 	end
 
-	-- 注目。窓口で決めた対象がいればそれ、いなければカメラの向きの先へ猶予を置いて移る
+	-- 注目。窓口で決めた武将がいればそれ、いなければカメラの向きの先へ猶予を置いて移る
 	local before = state.chumoku.current
 	local chumoku: Minimap.Chumoku
 	local pinned = input.pinned
@@ -229,7 +203,7 @@ function ChumokuNidan.next(state: State, input: Input, params: Params?, shuhen: 
 	else
 		local koho, kohoNear =
 			Minimap.chumokuKohoOf(mukiList, input.originX, input.originZ, input.lookX, input.lookZ, p)
-		-- 注目がいなくなったときに移る先。反対側の段に出していた対象（同じ地点の相手）、いなければ自分に一番近い味方軍の軍団
+		-- 注目がいなくなったときに移る先。反対側の段に出していた武将（同じ地点の相手）、いなければ自分に一番近い味方軍の武将
 		local partner: string? = nil
 		for gun, id in state.dan do
 			if id == before then
@@ -238,7 +212,7 @@ function ChumokuNidan.next(state: State, input: Input, params: Params?, shuhen: 
 		end
 		local fallback = if partner and alive[partner]
 			then partner
-			else Minimap.nearestOf(mikataGundan, input.originX, input.originZ)
+			else Minimap.nearestOf(mikata, input.originX, input.originZ)
 		chumoku = Minimap.nextChumoku(state.chumoku, koho, fallback, alive, now, p, kohoNear)
 	end
 	local focus = if chumoku.current then byId[chumoku.current] else nil
@@ -246,9 +220,9 @@ function ChumokuNidan.next(state: State, input: Input, params: Params?, shuhen: 
 		return { chumoku = chumoku, aite = { current = nil, pending = nil, since = now }, dan = {} }
 	end
 
-	-- 反対側の段。交戦相手を先にし、いなければ周辺の候補から、注目に近いもの
+	-- 反対側の段。交戦相手を先にし、いなければ周辺の武将から、注目に近いもの
 	local hantai = Gun.opponentOf(focus.gun)
-	local list = ChumokuNidan.aiteListOf(input.kohoList, focus)
+	local list = ChumokuNidan.aiteListOf(input.kohoList, focus, input.kyotenList)
 	if #list == 0 then
 		list = ChumokuNidan.shuhenListOf(input.kohoList, focus, distance)
 	end
@@ -260,7 +234,7 @@ function ChumokuNidan.next(state: State, input: Input, params: Params?, shuhen: 
 	local current = state.aite.current
 	local aite: Minimap.Chumoku
 	if focus.id ~= before or current == nil or not eraberu[current] then
-		-- 注目が替わったか、今の対象がいなくなったか選べなくなった（所属が替わったときも）。待たずに替える
+		-- 注目が替わったか、今の武将がいなくなったか選べなくなった。待たずに替える
 		aite = { current = best, pending = nil, since = now }
 	else
 		aite = Minimap.nextChumoku(state.aite, best, nil, eraberu, now, p)

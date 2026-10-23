@@ -7,9 +7,9 @@
 -- - 変えるのは、名札の中の名前の TextLabel の位置と文字の透明度だけ（このクライアントの中だけで、サーバーへは複製しない）。
 --   名札の BillboardGui の位置、軍の色の体力バー、個体、AI や物理の位置は変えない。名前の複製や説明の札は出さず、
 --   文字の大きさも変えない
--- - 見ている対象（ミニマップの詳細の上段と下段に出している味方軍と敵軍の対象。MinimapController.chumokuListOf。#119 の PM判断
---   2026-10-23 20:01）の部隊を率いる上忍か、部隊を失った上忍の名前を一番先に残し（両段の上忍どうしは近い順）、次に自分の
---   キャラクターから近い名前、自分の名札を最後にする。拠点の段は名札の上忍を持たない
+-- - 見ている対象（ミニマップの詳細の上段と下段に出している味方軍と敵軍の武将。MinimapController.chumokuListOf。#119 の PM判断
+--   2026-10-23 20:01・21:14）の上忍と首領の名前を一番先に残し（両段の武将どうしは近い順）、次に自分のキャラクターから近い名前、
+--   自分の名札を最後にする
 -- - 毎フレーム（カメラを動かした後）決め直すが、前のフレームの段を先に試すので、重なった名前の上下は入れ替わらない。
 --   重なりが解けたら元の位置へ戻し、抑えた文字も戻す
 -- - 名札が画面の外・カメラの後ろ・名札を見せる距離（MaxDistance）の外にあるときと、戦闘の画面の外（BattleStatus.isVisible）
@@ -24,7 +24,6 @@ local RunService = game:GetService("RunService")
 
 local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Config = require(ReplicatedStorage.Shared.Config)
-local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local NafudaZurashi = require(ReplicatedStorage.Shared.NafudaZurashi)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -34,11 +33,9 @@ local NafudaZurashiController = {}
 
 local player = Players.LocalPlayer
 
--- 名札の名前（Appearance.luau）、上忍と首領の個体を置くフォルダ（JoninKotaiService.FOLDER）、
--- 部隊の状態を複製するフォルダ（ButaiService）、確認用の Attribute の名前
+-- 名札の名前（Appearance.luau）、上忍と首領の個体を置くフォルダ（JoninKotaiService.FOLDER）、確認用の Attribute の名前
 local NAME_TAG = "NameTag"
 local KOTAI_FOLDER = "JoninKotai"
-local BUTAI_FOLDER = "Butai"
 local ATTRIBUTE = "NafudaZurashi"
 
 -- 名前の TextLabel の、ずらす前の位置と文字の透明度
@@ -72,17 +69,11 @@ local function isVisible(): boolean
 	)
 end
 
--- 見ている対象の上忍のキャラクター ID の集まり。詳細の両段に出している部隊を率いる上忍か、部隊を失った上忍（拠点の段は除く）
+-- 見ている対象の武将のキャラクター ID の集まり。詳細の両段に出している上忍と首領
 local function chumokuJonin(): { [string]: boolean }
 	local set: { [string]: boolean } = {}
-	local folder = ReplicatedStorage:FindFirstChild(BUTAI_FOLDER)
-	for _, chumoku in MinimapController.chumokuListOf() do
-		local jonin = Minimap.joninOfChumoku(chumoku)
-		local butai = if jonin == nil and folder then folder:FindFirstChild(chumoku) else nil
-		local id = if jonin then jonin elseif butai then butai:GetAttribute("Jonin") else nil
-		if type(id) == "string" then
-			set[id] = true
-		end
+	for _, id in MinimapController.chumokuListOf() do
+		set[id] = true
 	end
 	return set
 end

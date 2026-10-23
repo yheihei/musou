@@ -184,7 +184,7 @@ test(
 -- input の上書きで値を外す印
 local NASHI = {}
 
--- 確かめる詳細の文（ButaiJotai の書き方で作る）。通常の部隊（交戦・苦戦の札・守備で2行目なし）と、部隊を失った上忍
+-- 確かめる詳細の文（ButaiJotai の書き方で作る）。通常の部隊（交戦・苦戦の札・守備で2行目なし）と、部隊を失った上忍と、首領
 local function bamenOf(): { { name: string, shosai: ButaiJotai.Shosai } }
 	local function input(over: { [string]: any }): ButaiJotai.ShosaiInput
 		local base: { [string]: any } = {
@@ -265,35 +265,28 @@ local function bamenOf(): { { name: string, shosai: ButaiJotai.Shosai } }
 				gundan = { yobihei = 0, zanheiryoku = 0, jotai = "Totsugeki" },
 			}),
 		},
+		-- 首領の段（#119 の PM判断 2026-10-23 21:14。2行目なし）
 		{
-			name = "敵軍の拠点（孤立の札）",
-			shosai = ButaiJotai.kyotenShosaiOf({
-				id = "Tsuzura",
-				name = "九十九折りの道",
-				gun = "Tekigun",
-				taikyu = 79.2,
-				maxTaikyu = 100,
-				koritsu = true,
-				hyoroko = false,
+			name = "敵軍の首領",
+			shosai = ButaiJotai.shuryoShosaiOf({
+				name = "敵首領",
+				shiki = 45,
+				gundan = { yobihei = 120, zanheiryoku = 160, jotai = "Kenzai" },
 			}),
 		},
 		{
-			name = "味方軍の本陣",
-			shosai = ButaiJotai.kyotenShosaiOf({
-				id = "IgaHonjin",
-				name = "伊賀の本陣",
-				gun = "Mikatagun",
-				taikyu = 400,
-				maxTaikyu = 400,
-				koritsu = false,
-				hyoroko = false,
+			name = "味方軍の首領",
+			shosai = ButaiJotai.shuryoShosaiOf({
+				name = "味方首領 ハヤテ",
+				shiki = 100,
+				gundan = { yobihei = 240, zanheiryoku = 300, jotai = "Kenzai" },
 			}),
 		},
 	}
 end
 
 test(
-	"通常の部隊と部隊を失った上忍の詳細は、Studio に近い見積もりで前より大きい字のまま省かずに入り、欄が重ならない",
+	"通常の部隊と部隊を失った上忍と首領の詳細は、Studio に近い見積もりで前より大きい字のまま省かずに入り、欄が重ならない",
 	function()
 		for _, bamen in bamenOf() do
 			local shosai = bamen.shosai

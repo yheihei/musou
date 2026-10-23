@@ -15,9 +15,10 @@
 --     （0 なら個体を出さずにデータだけで進めている交戦）を JSON で返す
 --   - LogButaiJotai で、部隊の状態の移り変わり（状態・交戦の相手・苦戦の基準・苦戦・行き先）と、間隔ごとの交戦の様子
 --     （両部隊の兵数と苦戦の基準、率いる上忍の体力、下忍の個体の数）を出力に出す
---   - SetChumoku で、プレイヤーのミニマップの詳細の2段（#119 の PM判断 2026-10-23 20:01）の注目にする部隊・部隊を失った
---     上忍・拠点を決める（Player の Attribute の MinimapChumoku。上忍は Minimap.joninChumokuIdOf、拠点は
---     ChumokuNidan.kyotenIdOf の ID）。両軍のどちらでもよく、反対側の段はクライアントが同じ地点の相手から選ぶ
+--   - SetChumoku で、プレイヤーのミニマップの詳細の2段（#119 の PM判断 2026-10-23 20:01・21:14）の注目にする武将（倒れていない
+--     上忍と首領）を、上忍 ID か武将が率いる部隊 ID で決める（Player の Attribute の MinimapChumoku に ChumokuNidan の候補 ID。
+--     部隊を率いる上忍は率いる部隊 ID、部隊を率いない上忍と首領は Minimap.joninChumokuIdOf）。両軍のどちらでもよく、反対側の段は
+--     クライアントが同じ地点の相手の武将から選ぶ。拠点と、武将のいない部隊（拠点の守備など）は段に出さないので決めない
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -25,7 +26,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Butai = require(ReplicatedStorage.Shared.Butai)
 local ButaiJotai = require(ReplicatedStorage.Shared.ButaiJotai)
-local ChumokuNidan = require(ReplicatedStorage.Shared.ChumokuNidan)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -283,38 +283,33 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"SetChumoku",
-		"<プレイヤー名> <部隊 ID|上忍 ID|拠点 ID|off>",
-		"プレイヤーのミニマップの詳細の2段で、注目（直接ポイントした対象）にする部隊・部隊を失った上忍・拠点を決める"
-			.. "（両軍のどちらでもよい。注目の軍の段に出し、反対側の段は同じ地点の交戦相手か周辺の近い対象をクライアントが選ぶ）。"
-			.. "off でカメラの向きで選ぶのに戻す。決めた対象がいなくなったら、カメラの向きで選ぶ（確認用）",
+		"<プレイヤー名> <上忍 ID|部隊 ID|off>",
+		"プレイヤーのミニマップの詳細の2段で、注目（直接ポイントした武将）にする武将（倒れていない上忍と首領）を、上忍 ID か"
+			.. "武将が率いる部隊 ID で決める（両軍のどちらでもよい。注目の軍の段に出し、反対側の段は同じ地点の交戦相手か周辺の"
+			.. "近い武将をクライアントが選ぶ）。拠点と、武将のいない部隊は段に出さないので決めない。off でカメラの向きで選ぶのに"
+			.. "戻す。決めた武将がいなくなったら、カメラの向きで選ぶ（確認用）",
 		function(name, id)
 			local player = DebugCommand.findPlayer(name)
 			if id == nil or id == "off" then
 				player:SetAttribute(Minimap.CHUMOKU_ATTRIBUTE, nil)
 				return `{player.Name} の注目を、カメラの向きで選ぶのに戻した`
 			end
-			local butai = if type(id) == "string" then ButaiService.get(id) else nil
-			local jonin = if type(id) == "string" and not butai then JoninService.get(id) else nil
-			local kyoten = if type(id) == "string" and not butai and not jonin then KyotenService.get(id) else nil
-			if jonin then
-				if jonin.shuryo or jonin.butai ~= nil or jonin.health <= 0 then
-					return `上忍 {jonin.id} は、部隊を失って生き残った上忍でない（首領と部隊を率いる上忍は部隊の方で決める）`
+			local key = tostring(id)
+			local butai = ButaiService.get(key)
+			local jonin = JoninService.get(if butai then butai.jonin or "" else key)
+			if not jonin or jonin.health <= 0 then
+				if butai then
+					return `部隊 {butai.id} は武将の率いる部隊でない（詳細の2段は武将とその軍団だけ）`
+				elseif KyotenService.get(key) then
+					return `{key} は拠点（詳細の2段は武将とその軍団だけ）`
 				end
-				player:SetAttribute(Minimap.CHUMOKU_ATTRIBUTE, Minimap.joninChumokuIdOf(jonin.id))
-				return `{player.Name} の注目を、部隊を失った上忍 {jonin.id}（{jonin.displayName}・{jonin.gun}）にした`
+				return `武将・部隊 {key} がいない`
 			end
-			if kyoten then
-				player:SetAttribute(Minimap.CHUMOKU_ATTRIBUTE, ChumokuNidan.kyotenIdOf(kyoten.id))
-				return `{player.Name} の注目を、拠点 {kyoten.id}（{kyoten.gun}）にした`
-			end
-			if not butai then
-				return `部隊・上忍・拠点 {tostring(id)} がいない`
-			end
-			if butai.fukuhei and butai.gun ~= "Mikatagun" then
-				return `部隊 {butai.id} は潜んでいる敵軍の伏兵部隊（地図にも詳細にも出さない）`
-			end
-			player:SetAttribute(Minimap.CHUMOKU_ATTRIBUTE, butai.id)
-			return `{player.Name} の注目を {butai.id}（{ButaiService.displayNameOf(butai.id) or butai.id}・{butai.gun}）にした`
+			-- 部隊を率いる上忍は率いる部隊 ID、部隊を率いない上忍と首領は上忍の候補 ID（ChumokuNidan の候補 ID と同じ）
+			local hikiiru = if jonin.butai then ButaiService.get(jonin.butai) else nil
+			local chumoku = if hikiiru then hikiiru.id else Minimap.joninChumokuIdOf(jonin.id)
+			player:SetAttribute(Minimap.CHUMOKU_ATTRIBUTE, chumoku)
+			return `{player.Name} の注目を {jonin.displayName}（{chumoku}・{jonin.gun}）にした`
 		end
 	)
 end

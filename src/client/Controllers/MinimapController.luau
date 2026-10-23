@@ -10,13 +10,14 @@
 -- | 兵站線とつながり | ReplicatedStorage.Tsunagari のつながりごと | KyotenA・KyotenB・Heitansen・BlockedMikatagun・BlockedTekigun・KeiyutenCount・Keiyuten1… |
 -- | 拠点と本陣 | ReplicatedStorage.Kyoten の拠点ごと | Gun・Honjin・Position・Size・Koritsu・NeverIsolated |
 -- | 部隊 | ReplicatedStorage.Butai の部隊ごと | Gun・Position・Kosen・Fukuhei・Jotai・Muki・Kusen |
--- | 部隊の詳細 | ReplicatedStorage.Butai の段に出す部隊と交戦の相手 | DisplayName・Jotai・Junban・Ikisaki・Geigeki・Heisu・Kusen・KosenOwari・Shiki・Jonin・Riyu・Mokuhyo・Gundan・GundanYobihei・GundanZanheiryoku・GundanJotai・GundanRiyu・GundanChudan・GundanSaki・GundanButai |
+-- | 部隊の詳細 | ReplicatedStorage.Butai の段に出す武将が率いる部隊と交戦の相手 | DisplayName・Jotai・Junban・Ikisaki・Geigeki・Heisu・Kusen・KosenOwari・Shiki・Jonin・Riyu・Mokuhyo・Gundan・GundanYobihei・GundanZanheiryoku・GundanJotai・GundanRiyu・GundanChudan・GundanSaki・GundanButai |
 -- | 部隊を失った上忍の詳細 | ReplicatedStorage.Jonin の段に出す上忍 | DisplayName・Butai・Jotai・Riyu・Ikisaki・Health・Gundan・GundanYobihei・GundanZanheiryoku・GundanJotai・GundanRiyu・GundanChudan・GundanSaki・GundanButai |
--- | 拠点の詳細 | ReplicatedStorage.Kyoten の段に出す拠点 | DisplayName・Gun・Taikyu・MaxTaikyu・Koritsu・NeverIsolated |
+-- | 首領の詳細 | ReplicatedStorage.Jonin の段に出す首領と、ReplicatedStorage.Shiki | 首領の DisplayName・Health・Gundan・GundanYobihei・GundanZanheiryoku・GundanJotai と、軍の士気（Mikatagun・Tekigun） |
+-- | 詳細の2段の候補 | ReplicatedStorage.Jonin の上忍と首領・率いる部隊と、ReplicatedStorage.Kyoten の拠点の範囲 | Gun・Position・Health・Butai と、部隊の Position・Kosen と、拠点の Gun・Position・Size・Yaw |
 -- | 上忍と首領 | ReplicatedStorage.Jonin のキャラクターごと | Gun・Position・Shuryo・Health・MaxHealth・Butai |
 --
--- 計算は ReplicatedStorage.Shared.Minimap、詳細の2段の対象の選び方は ReplicatedStorage.Shared.ChumokuNidan、部隊と拠点の詳細の
--- 文は ReplicatedStorage.Shared.ButaiJotai、詳細の並べ方と字の大きさは ReplicatedStorage.Shared.ShosaiWaku、大きさは Ui.Minimap、
+-- 計算は ReplicatedStorage.Shared.Minimap、詳細の2段の対象の選び方は ReplicatedStorage.Shared.ChumokuNidan、部隊と上忍と首領の
+-- 詳細の文は ReplicatedStorage.Shared.ButaiJotai、詳細の並べ方と字の大きさは ReplicatedStorage.Shared.ShosaiWaku、大きさは Ui.Minimap、
 -- 描き直す間隔と苦戦・見ている味方部隊の値は Config.luau の Minimap 節にある。
 --
 -- - 出すのは戦闘のフェーズの出撃メンバーだけ（画面上部の戦況と同じ条件。BattleStatus.isVisible）。
@@ -39,26 +40,26 @@
 --   率いる味方部隊が苦戦していれば部隊と同じく赤と黄色に切り替わる縁にする。倒れた上忍は出さない。小さい丸には頭文字だけを出し、
 --   軍と役目の表記つきの名前（「味方将3」。#119）は詳細の行に出す（詳細の部隊名・上忍の名前・交戦の相手はサーバーが複製した表示名）
 -- - 自分は黄色の大きい丸、仲間は白い丸で、どちらも向きを示す針を付ける。範囲の外にいる仲間は地図の縁に出す
--- - 見ている対象の詳細を、ミニマップの下に上段（味方軍）と下段（敵軍）の2段で出す（#119 の PM判断 2026-10-23 20:01。
---   本人の追加の UI の要望）。どちらの段も軍団（部隊か部隊を失った上忍）か拠点を1件ずつで、今ポイントしている場所の両軍の
---   戦力を比べさせる。選び方は ChumokuNidan.next（自分のキャラクターの位置から測ったカメラの向きの先の候補を注目にして、その軍の
---   段に出し、反対側の段には同じ地点の交戦相手か、注目の周辺の近い候補を出す。遠くの関係の無い対象では埋めない）。
---   窓口の SetChumoku で Player の Attribute の MinimapChumoku に候補 ID（部隊 ID・Minimap.joninChumokuIdOf・
---   ChumokuNidan.kyotenIdOf）があれば、それを注目にする（確認用）。対象の無い段は出さず、下段を上段へ繰り上げない。
+-- - 見ている対象の詳細を、ミニマップの下に上段（味方軍）と下段（敵軍）の2段で出す（#119 の PM判断 2026-10-23 20:01・21:14。
+--   本人の UI の要望）。どちらの段も武将（倒れていない上忍と首領）とその軍団を1件ずつで、今ポイントしている場所の両軍の武将の
+--   戦力を比べさせる。拠点と、武将のいない部隊（拠点の守備など）は武将の代わりに出さない（拠点の耐久は、中にいる拠点の固定札と
+--   名札が出す）。選び方は ChumokuNidan.next（自分のキャラクターの位置から測ったカメラの向きの先の武将を注目にして、その軍の
+--   段に出し、反対側の段には同じ地点の交戦相手の武将（率いる部隊どうしの交戦の相手と、同じ拠点の範囲の中の武将）か、注目の
+--   周辺の近い武将を出す。遠くの関係の無い武将では埋めない）。窓口の SetChumoku で Player の Attribute の MinimapChumoku に
+--   武将の候補 ID（ChumokuNidan の ID）があれば、それを注目にする（確認用）。対象の無い段は出さず、下段を上段へ繰り上げない。
 --   両段とも無ければ詳細を出さない。「対象なし」「注目中」「味方/敵」の見出しは足さない
--- - 両段は同じ形と文字の階層にする。軍団の段は「◆」と名前と札・状態と行き先か交戦の相手か待つ理由・兵力と士気の3行
---   （文は ButaiJotai.shosaiOf・joninShosaiOf。敵軍も同じ）。兵力は軍団の残兵力の数1つ（#119 の PM判断 2026-10-22 15:54。
---   部隊の兵数の変化・相手の兵数・予備兵の数・上忍の体力は敵軍にも出さない）。拠点の段は「◆」と拠点の名前と状態の札
---   （孤立・兵糧庫）、耐久の数と所属の軍の名前の2行（ButaiJotai.kyotenShosaiOf。耐久を兵力と書かない）。
---   段の左端に軍の色の帯（固定札と同じ幅）を付け、段の位置と、名前の軍と役目の表記（「敵将1の部隊」）・拠点の所属の軍の名前でも
---   軍を書き分ける（色だけに頼らない。所属の軍の名前は固定札と同じ軍の文字の色）
--- - 段に出している対象を白い輪で囲み（部隊・上忍・拠点）、輪の上と、ワールドの対象の上（地面から ChumokuMarkHeight の高さ）
---   にも、詳細の1行目の頭と同じ「◆」（ButaiJotai.CHUMOKU_MARK）を出し、色だけに頼らずに対応させる（#119）。
---   「注目中」の見出しと所在の行は出さない（#119・#182 の PM判断 10/21 06:57。見ている対象は印と輪で示し、対象の名前は1度だけ
---   書く）。2行目が名前と同じことしか言わないとき（拠点の守備の部隊が担当の拠点を守っているだけ）と拠点の段は2行目を出さず、
---   2行を段の枠の上下の真ん中に寄せる（段の高さは変えない）。
---   部隊を失って生き残った上忍の段は、上忍の動き・理由・行き先と、兵力と「部隊なし」を出す（ButaiJotai.joninShosaiOf。動きと
---   理由はサーバーが #102 の判断で上忍の Attribute に書く）
+-- - 両段は同じ形と文字の階層にする。部隊を率いる上忍の段は「◆」と部隊名と札・状態と行き先か交戦の相手か待つ理由・兵力と士気の
+--   3行（文は ButaiJotai.shosaiOf。敵軍も同じ）。兵力は軍団の残兵力の数1つ（#119 の PM判断 2026-10-22 15:54。部隊の兵数の
+--   変化・相手の兵数・予備兵の数・上忍の体力は敵軍にも出さない）。首領の段は「◆」と首領の名前、兵力（首領の軍団の残兵力）と
+--   士気（軍全体の士気。ReplicatedStorage.Shiki）の2行（ButaiJotai.shuryoShosaiOf。本陣にとどまるので2行目を出さない）。
+--   段の左端に軍の色の帯（固定札と同じ幅）を付け、段の位置と、名前の軍と役目の表記（「敵将1の部隊」「敵首領」）でも軍を
+--   書き分ける（色だけに頼らない）
+-- - 段に出している武将を白い輪で囲み（部隊を率いる上忍は率いる部隊の点、ほかは上忍と首領の丸）、輪の上と、ワールドの武将の上
+--   （地面から ChumokuMarkHeight の高さ）にも、詳細の1行目の頭と同じ「◆」（ButaiJotai.CHUMOKU_MARK）を出し、色だけに頼らずに
+--   対応させる（#119）。「注目中」の見出しと所在の行は出さない（#119・#182 の PM判断 10/21 06:57。見ている対象は印と輪で示し、
+--   対象の名前は1度だけ書く）。2行目を出さない段（首領）は、2行を段の枠の上下の真ん中に寄せる（段の高さは変えない）。
+--   部隊を率いない上忍（部隊を失って生き残った上忍・単騎）の段は、上忍の動き・理由・行き先と、兵力と「部隊なし」を出す
+--   （ButaiJotai.joninShosaiOf。動きと理由はサーバーが #102 の判断で上忍の Attribute に書く）
 -- - 軍団の帳簿（#181）が有効な戦闘では、見ている部隊・上忍の軍団の残兵力（GundanZanheiryoku）を兵力の行に出し、健在でない
 --   軍団の状態（帰還・帰還不能・再編中・防備・再編中断・退避中（再起待ち）・退場）を名前の行の札に、苦戦（赤）と交戦終了（灰色）と
 --   別の色（鋼の青）で出す。上忍の率いない部隊には上忍の状態（退避中・退場）の札だけを出し（撃破の後に残った部隊の2行目は、
@@ -88,7 +89,7 @@
 -- - 出している間は Config.luau の Minimap 節の UpdateInterval ごとに描き直す
 -- - テストプレイでの確認用に、PlayerGui.Minimap.Panel.Map の下の層（ShihaiArea・Tsunagari・Kyoten・Butai・Jonin・Members）の
 --   Frame（名前は拠点 ID・つながりのキー・部隊 ID・キャラクター ID・プレイヤー名）の Position・BackgroundColor3 で読める。
---   部隊・上忍・拠点の Frame の下の Arrow（進軍の三角）・Cross（交戦の×）・Alert（苦戦の「!」）・Ring（段に出している対象の輪）の
+--   部隊と上忍の Frame の下の Arrow（進軍の三角）・Cross（交戦の×）・Alert（苦戦の「!」）・Ring（段に出している武将の輪）の
 --   Visible と、PlayerGui.Minimap.Shosai の段（Mikatagun が上段、Tekigun が下段。出さない段は Visible が false）の下の
 --   Butai・Fuda・Jotai・Heisu・Shiki の Text・TextSize・TextFits（2行目を出さない間は Jotai の Visible が false）でも読める。
 --   選んだ対象は LocalPlayer の Attribute の MinimapNidan（ChumokuNidan.describe。「Chumoku=Teki1;Mikatagun=Mikata1;Tekigun=Teki1」。
@@ -124,6 +125,8 @@ local player = Players.LocalPlayer
 -- 戦場の Attribute を置くフォルダ（ReplicatedStorage の下。各サービスの FOLDER）
 local KYOTEN_FOLDER = "Kyoten"
 local SHIHAI_AREA_FOLDER = "ShihaiArea"
+-- 軍全体の士気を置く Configuration（ShikiService.STATE。首領の詳細の士気）
+local SHIKI_STATE = "Shiki"
 local TSUNAGARI_FOLDER = "Tsunagari"
 local BUTAI_FOLDER = "Butai"
 local JONIN_FOLDER = "Jonin"
@@ -157,11 +160,8 @@ local ALERT_OFFSET = 6
 local ALERT_OFFSET_LARGE = 9
 local RING_SIZE = 18
 local RING_SIZE_LARGE = 26
--- 部隊を失った上忍の丸を囲む、見ている対象の輪の大きさ（ピクセル）
-local RING_SIZE_JONIN = JONIN_DOT + 8
--- 拠点の四角を囲む、見ている対象の輪の、四角の長い辺に掛ける倍率と足す幅（ピクセル。四角の角まで囲む）
-local RING_KYOTEN_RATE = 1.42
-local RING_KYOTEN_PAD = 4
+-- 部隊を率いない上忍と首領の丸を囲む、見ている対象の輪の、丸の大きさに足す幅（ピクセル）
+local RING_PAD_JONIN = 8
 -- 見ている対象の印（#119。ButaiJotai.CHUMOKU_MARK）。ミニマップの輪の上・詳細の1行目の頭・ワールドの対象の上に同じ字を出し、
 -- 色だけに頼らずに対応させる。輪の上の印の大きさ、ワールドの印の大きさ（ピクセル）
 local CHUMOKU_MARK = ButaiJotai.CHUMOKU_MARK
@@ -201,20 +201,11 @@ local HOSOKU_TEXT_COLOR = HudIsho.Color.Kinzoku
 local OWARI_COLOR = Ui.Color.Disabled
 -- 軍団の状態（帰還・再編中・退避中など）の札の地の色。苦戦の赤・交戦終了の灰色と見分ける鋼の青
 local GUNDAN_FUDA_COLOR = Color3.fromRGB(52, 86, 122)
--- 札の種類ごとの地と文字と縁の色。拠点の状態（孤立・兵糧庫）は中にいる拠点の固定札の状態の札と同じ、墨の地に薄い赤（孤立）か
--- 薄い金（兵糧庫）の文字と縁（LabelSentakuController の JOTAI_IRO）
-type FudaIro = { nuri: Color3, moji: Color3, fuchi: Color3? }
-local FUDA_IRO: { [ButaiJotai.FudaKind]: FudaIro } = {
-	Kusen = { nuri = KUSEN_COLOR, moji = Ui.Color.Text },
-	Owari = { nuri = OWARI_COLOR, moji = Ui.Color.Text },
-	Gundan = { nuri = GUNDAN_FUDA_COLOR, moji = Ui.Color.Text },
-	Koritsu = { nuri = HudIsho.Color.Sumi, moji = HudIsho.Color.KoritsuMoji, fuchi = Color3.fromRGB(224, 65, 46) },
-	Hyoroko = { nuri = HudIsho.Color.Sumi, moji = HudIsho.Color.UsuKin, fuchi = HudIsho.Color.Kin },
-}
--- 拠点の段の所属の軍の名前の色（固定札の2行目の軍の名前と同じ、暗い地の上で読める軍の文字の色）
-local GUN_MOJI_COLOR: { [Gun.Gun]: Color3 } = {
-	Mikatagun = HudIsho.Color.MikataMoji,
-	Tekigun = HudIsho.Color.TekiMoji,
+-- 札の種類ごとの地の色
+local FUDA_IRO: { [ButaiJotai.FudaKind]: Color3 } = {
+	Kusen = KUSEN_COLOR,
+	Owari = OWARI_COLOR,
+	Gundan = GUNDAN_FUDA_COLOR,
 }
 -- 選んだ対象を確認用に書く LocalPlayer の Attribute（ChumokuNidan.describe）
 local NIDAN_ATTRIBUTE = "MinimapNidan"
@@ -244,7 +235,8 @@ type Jokyo = {
 	kusen: { [string]: boolean },
 	-- 倒れていない上忍に率いられた部隊の ID（上忍の丸が上に重なるので、状態の印を丸の外まで出す）
 	large: { [string]: boolean },
-	-- 詳細の段に出している対象の候補 ID（ChumokuNidan の ID。輪で囲む）
+	-- 詳細の段に出している武将の輪で囲む印の ID（部隊を率いる上忍は率いる部隊 ID、ほかは上忍と首領の
+	-- Minimap.joninChumokuIdOf）
 	chumoku: { [string]: boolean },
 	-- 苦戦の縁を赤くする間か（KusenBlink 秒ごとに切り替える）
 	blink: boolean,
@@ -255,11 +247,9 @@ type Dan = {
 	panel: Frame,
 	-- 左端の軍の色の帯
 	stripe: Frame,
-	-- 1行目（「◆」と名前）と札と札の縁、2行目（状態）、3行目の兵力と士気（部隊を失った上忍は「部隊なし」、拠点は耐久の数と
-	-- 所属の軍の名前）
+	-- 1行目（「◆」と名前）と札、2行目（状態）、3行目の兵力と士気（部隊を失った上忍は「部隊なし」）
 	butai: TextLabel,
 	fuda: TextLabel,
-	fudaFuchi: UIStroke,
 	jotai: TextLabel,
 	heisu: TextLabel,
 	shiki: TextLabel,
@@ -291,8 +281,9 @@ local worldMarks: { [Gun.Gun]: WorldMark }
 -- ワールドの印の高さを決める、地面を探す光線（自分と仲間のキャラクターと印の部品は通り抜ける）
 local markRay = RaycastParams.new()
 markRay.FilterType = Enum.RaycastFilterType.Exclude
--- 詳細の2段の対象の選び方の状態（ChumokuNidan.next）
+-- 詳細の2段の対象の選び方の状態（ChumokuNidan.next）と、最後に選んだときの候補 ID から引く候補の武将
 local nidanState: ChumokuNidan.State = ChumokuNidan.newState()
+local nidanKoho: { [string]: ChumokuNidan.Koho } = {}
 -- 今の配置で詳細を出せるか（TouchLayout が置けないとした画面では出さない）と、省スペースの2段にするか
 local shosaiPlaceable = true
 local shosaiCompact = false
@@ -496,8 +487,6 @@ local function newKyoten(honjin: boolean): Frame
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BorderSizePixel = 0,
 	}, {
-		-- 段に出している拠点の輪（大きさと向きは描き直すときに決める）
-		newChumokuRing(0),
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, 2) }),
 		Ui.create("UIStroke", {
 			Color = if honjin then Color3.new(1, 1, 1) else OUTLINE_COLOR,
@@ -516,9 +505,8 @@ local function newKyoten(honjin: boolean): Frame
 	})
 end
 
--- 拠点と本陣を軍の色で描く。本陣は「本」、兵糧庫は「糧」、孤立した拠点は薄く塗って「孤」を出す。
--- 詳細の段に出している拠点は、四角の角まで囲む白い輪と「◆」で囲む（輪の「◆」は拠点の向きで回さない）
-local function drawKyoten(view: View, jokyo: Jokyo)
+-- 拠点と本陣を軍の色で描く。本陣は「本」、兵糧庫は「糧」、孤立した拠点は薄く塗って「孤」を出す
+local function drawKyoten(view: View)
 	local layer = gui.layers.Kyoten
 	local seen: { [string]: boolean } = {}
 	for _, config in configsOf(KYOTEN_FOLDER) do
@@ -546,13 +534,6 @@ local function drawKyoten(view: View, jokyo: Jokyo)
 		local label = frame:FindFirstChild("Label") :: TextLabel?
 		if label then
 			label.Text = if honjin then "本" elseif hyoroko then "糧" elseif koritsu then "孤" else ""
-		end
-		local ring = frame:FindFirstChild("Ring") :: Frame?
-		if ring then
-			ring.Visible = jokyo.chumoku[ChumokuNidan.kyotenIdOf(config.Name)] == true
-			local ringSize = math.max(frame.Size.X.Offset, frame.Size.Y.Offset) * RING_KYOTEN_RATE + RING_KYOTEN_PAD
-			ring.Size = UDim2.fromOffset(ringSize, ringSize)
-			ring.Rotation = -frame.Rotation
 		end
 	end
 	removeUnseen(layer, seen)
@@ -753,9 +734,10 @@ local function drawJonin(view: View, jokyo: Jokyo)
 		local shuryo = config:GetAttribute("Shuryo") == true
 		seen[config.Name] = true
 		local dot = childOf(layer, config.Name, function()
-			return newDot(if shuryo then SHURYO_DOT else JONIN_DOT, {
+			local size = if shuryo then SHURYO_DOT else JONIN_DOT
+			return newDot(size, {
 				Ui.create("UIStroke", { Name = "Stroke" }),
-				newChumokuRing(RING_SIZE_JONIN),
+				newChumokuRing(size + RING_PAD_JONIN),
 				Ui.text({
 					Name = "Initial",
 					Size = UDim2.fromScale(1, 1),
@@ -781,7 +763,7 @@ local function drawJonin(view: View, jokyo: Jokyo)
 				else Color3.new(1, 1, 1)
 			stroke.Thickness = if engaged or shuryo then 2 else 1
 		end
-		-- 部隊を失った上忍を段に出しているときは、部隊と同じ白い輪と「◆」で囲む
+		-- 部隊を率いない上忍と首領を段に出しているときは、部隊と同じ白い輪と「◆」で囲む
 		local ring = dot:FindFirstChild("Ring") :: Frame?
 		if ring then
 			ring.Visible = jokyo.chumoku[Minimap.joninChumokuIdOf(config.Name)] == true
@@ -868,67 +850,49 @@ local function stringOf(instance: Instance, name: string): string?
 	return if type(value) == "string" then value else nil
 end
 
--- 詳細の2段の対象を決める（ChumokuNidan.next）。候補は両軍の部隊（潜んでいる敵軍の伏兵部隊は地図にも出さないので除く）・
--- 部隊を失って生き残った上忍（首領は除く）・拠点。向きと近さは自分のキャラクターの位置から測る（ズームでカメラが前後しても
--- 候補を変えない。キャラクターがいなければ（倒れている間など）カメラの位置から測る）。窓口の SetChumoku で決めた対象がいれば
--- それを注目にする。段ごとの候補 ID を返す
-local function chooseNidan(jokyo: Jokyo): ChumokuNidan.Dan
+-- ReplicatedStorage の下のフォルダの、name の子。無ければ nil
+local function configOf(folderName: string, name: string?): Instance?
+	local folder = ReplicatedStorage:FindFirstChild(folderName)
+	return if folder and name then folder:FindFirstChild(name) else nil
+end
+
+-- 詳細の2段の対象を決める（ChumokuNidan.next）。候補は両軍の武将（倒れていない上忍と首領）。部隊を率いる上忍（上忍の
+-- Attribute の Butai の部隊が届いている）は率いる部隊の ID・位置・交戦の相手で、部隊を率いない上忍（単騎）と首領は上忍の
+-- 候補 ID（Minimap.joninChumokuIdOf）と上忍の位置で選ぶ。拠点は候補に入れず、範囲だけを同じ地点の交戦相手を決めるのに渡す。
+-- 向きと近さは自分のキャラクターの位置から測る（ズームでカメラが前後しても候補を変えない。キャラクターがいなければ（倒れている
+-- 間など）カメラの位置から測る）。窓口の SetChumoku で決めた武将がいればそれを注目にする。段ごとの候補 ID を返す
+local function chooseNidan(): ChumokuNidan.Dan
 	local kohoList: { ChumokuNidan.Koho } = {}
-	for _, config in configsOf(BUTAI_FOLDER) do
-		local gun = config:GetAttribute("Gun")
-		local position = config:GetAttribute("Position")
-		if not Gun.isGun(gun) or typeof(position) ~= "Vector2" then
-			continue
-		end
-		local senpuku = config:GetAttribute("Fukuhei") == true
-		if senpuku and gun ~= PLAYER_GUN then
-			continue
-		end
-		-- 倒れていない上忍に率いられた部隊は、そばでも画面の中央に捉え続ければ選べる（Minimap.chumokuKohoOf）
-		table.insert(kohoList, {
-			id = config.Name,
-			kind = "Butai",
-			gun = gun :: Gun.Gun,
-			x = position.X,
-			z = position.Y,
-			jonin = jokyo.large[config.Name] == true,
-			kosen = stringOf(config, "Kosen"),
-			senpuku = senpuku,
-		})
-	end
-	-- 部隊を失って生き残った上忍（首領と、部隊を率いる上忍は部隊の方で選ぶ）
 	for _, config in configsOf(JONIN_FOLDER) do
 		local gun = config:GetAttribute("Gun")
 		local position = config:GetAttribute("Position")
 		local health = config:GetAttribute("Health")
-		if
-			Gun.isGun(gun)
-			and config:GetAttribute("Shuryo") ~= true
-			and type(config:GetAttribute("Butai")) ~= "string"
-			and type(health) == "number"
-			and health > 0
-			and typeof(position) == "Vector2"
-		then
-			table.insert(kohoList, {
-				id = Minimap.joninChumokuIdOf(config.Name),
-				kind = "Jonin",
-				gun = gun :: Gun.Gun,
-				x = position.X,
-				z = position.Y,
-				jonin = true,
-			})
+		if not Gun.isGun(gun) or typeof(position) ~= "Vector2" or type(health) ~= "number" or health <= 0 then
+			continue
 		end
+		local butaiId = stringOf(config, "Butai")
+		local butai = configOf(BUTAI_FOLDER, butaiId)
+		local butaiPosition = if butai then butai:GetAttribute("Position") else nil
+		local at: Vector2 = if typeof(butaiPosition) == "Vector2" then butaiPosition else position
+		local led = butai ~= nil and typeof(butaiPosition) == "Vector2"
+		table.insert(kohoList, {
+			id = if led and butaiId then butaiId else Minimap.joninChumokuIdOf(config.Name),
+			joninId = config.Name,
+			gun = gun :: Gun.Gun,
+			x = at.X,
+			z = at.Y,
+			butai = if led then butaiId else nil,
+			kosen = if led and butai then stringOf(butai, "Kosen") else nil,
+		})
 	end
+	local kyotenList: { ChumokuNidan.Kyoten } = {}
 	for _, config in configsOf(KYOTEN_FOLDER) do
-		local gun = config:GetAttribute("Gun")
 		local position = config:GetAttribute("Position")
 		local size = config:GetAttribute("Size")
 		local yaw = config:GetAttribute("Yaw")
-		if Gun.isGun(gun) and typeof(position) == "Vector2" and typeof(size) == "Vector2" then
-			table.insert(kohoList, {
-				id = ChumokuNidan.kyotenIdOf(config.Name),
-				kind = "Kyoten",
-				gun = gun :: Gun.Gun,
+		if typeof(position) == "Vector2" and typeof(size) == "Vector2" then
+			table.insert(kyotenList, {
+				id = config.Name,
 				x = position.X,
 				z = position.Y,
 				sizeX = size.X,
@@ -947,6 +911,7 @@ local function chooseNidan(jokyo: Jokyo): ChumokuNidan.Dan
 	local pinned = player:GetAttribute(Minimap.CHUMOKU_ATTRIBUTE)
 	nidanState = ChumokuNidan.next(nidanState, {
 		kohoList = kohoList,
+		kyotenList = kyotenList,
 		originX = if selfPosition then selfPosition.X else eye.X,
 		originZ = if selfPosition then selfPosition.Y else eye.Z,
 		lookX = look.X,
@@ -954,17 +919,15 @@ local function chooseNidan(jokyo: Jokyo): ChumokuNidan.Dan
 		pinned = if type(pinned) == "string" then pinned else nil,
 		now = os.clock(),
 	})
+	table.clear(nidanKoho)
+	for _, koho in kohoList do
+		nidanKoho[koho.id] = koho
+	end
 	local describe = ChumokuNidan.describe(nidanState)
 	if player:GetAttribute(NIDAN_ATTRIBUTE) ~= describe then
 		player:SetAttribute(NIDAN_ATTRIBUTE, describe)
 	end
 	return nidanState.dan
-end
-
--- ReplicatedStorage の下のフォルダの、name の子。無ければ nil
-local function configOf(folderName: string, name: string?): Instance?
-	local folder = ReplicatedStorage:FindFirstChild(folderName)
-	return if folder and name then folder:FindFirstChild(name) else nil
 end
 
 -- Configuration の Attribute を名前で引く関数（ButaiJotai が詳細の様子を読む）。Configuration が無ければ nil
@@ -1009,71 +972,69 @@ local function placeLabel(label: TextLabel, ran: ShosaiWaku.Ran?, text: string)
 	label.Visible = true
 end
 
--- 詳細の1段に、決めた文を書く（部隊・部隊を失った上忍・拠点で同じ書き方）。kosen は交戦中の部隊か（2行目を黄色にする）、
--- shikiColor は3行目の右の字の色（拠点の所属の軍の名前は軍の文字の色。省くと士気と同じ一段弱い金属の色）。
+-- 詳細の1段に、決めた文を書く（部隊・部隊を失った上忍・首領で同じ書き方）。kosen は交戦中の部隊か（2行目を黄色にする）。
 -- 並べ方と字の大きさは ShosaiWaku.kumiOf（測った文の幅で決める。省スペースの2段では2行目を出さない）
-local function writeDan(dan: Dan, gun: Gun.Gun, text: ButaiJotai.Shosai, kosen: boolean, shikiColor: Color3?)
+local function writeDan(dan: Dan, gun: Gun.Gun, text: ButaiJotai.Shosai, kosen: boolean)
 	local kumi = ShosaiWaku.kumiOf(text, measure, shosaiCompact)
 	placeLabel(dan.butai, kumi.butai, text.name)
 	placeLabel(dan.fuda, kumi.fuda, text.fuda or "")
-	local iro = FUDA_IRO[text.fudaKind or "Owari"]
-	dan.fuda.BackgroundColor3 = iro.nuri
-	dan.fuda.TextColor3 = iro.moji
-	local fuchi = iro.fuchi
-	dan.fudaFuchi.Enabled = fuchi ~= nil
-	if fuchi then
-		dan.fudaFuchi.Color = fuchi
-	end
+	dan.fuda.BackgroundColor3 = FUDA_IRO[text.fudaKind or "Owari"]
 	placeLabel(dan.jotai, kumi.jotai, text.jotai or "")
 	dan.jotai.TextColor3 = if kosen then KOSEN_COLOR else HOSOKU_TEXT_COLOR
 	placeLabel(dan.heisu, kumi.heiryoku, text.heisu)
 	placeLabel(dan.shiki, kumi.shiki, text.shiki)
-	dan.shiki.TextColor3 = shikiColor or HOSOKU_TEXT_COLOR
 	dan.stripe.BackgroundColor3 = Colors.Gun[gun]
 	dan.panel.Size = UDim2.fromOffset(ShosaiWaku.WIDTH, kumi.height)
 	dan.panel.Visible = true
 end
 
--- 段に出す対象 chumoku（ChumokuNidan の候補 ID）の文を、Attribute から読んで書く。部隊は部隊と率いる上忍と交戦の相手の
--- Attribute、部隊を失った上忍は上忍の Attribute（サーバーが #102 の判断で書く動き・理由・行き先）、拠点は拠点の Attribute から。
--- 書けたか（対象がいて、Attribute が届いていたか）を返す
-local function writeDanOf(dan: Dan, gun: Gun.Gun, chumoku: string): boolean
-	local kyotenId = ChumokuNidan.kyotenOfChumoku(chumoku)
-	if kyotenId then
-		local config = configOf(KYOTEN_FOLDER, kyotenId)
+-- 段に出す武将 koho（ChumokuNidan の候補）の文を、Attribute から読んで書く。部隊を率いる上忍は率いる部隊と上忍と交戦の相手の
+-- Attribute、部隊を率いない上忍は上忍の Attribute（サーバーが #102 の判断で書く動き・理由・行き先）、首領は首領の Attribute と
+-- 軍全体の士気から。書けたか（武将がいて、Attribute が届いていたか）を返す
+local function writeDanOf(dan: Dan, gun: Gun.Gun, koho: ChumokuNidan.Koho): boolean
+	local butai = koho.butai
+	if butai then
+		local config = configOf(BUTAI_FOLDER, butai)
 		local attributes = attributesOf(config)
-		local input = if attributes then ButaiJotai.kyotenShosaiInputOf(kyotenId, attributes) else nil
+		local input = if config and attributes
+			then ButaiJotai.shosaiInputOf(
+				config.Name,
+				attributes,
+				attributesOf(configOf(JONIN_FOLDER, stringOf(config, "Jonin"))),
+				attributesOf(configOf(BUTAI_FOLDER, stringOf(config, "Kosen"))),
+				workspace:GetServerTimeNow()
+			)
+			else nil
 		if not input then
 			return false
 		end
-		writeDan(dan, gun, ButaiJotai.kyotenShosaiOf(input), false, GUN_MOJI_COLOR[input.gun])
+		writeDan(dan, gun, ButaiJotai.shosaiOf(input), input.jotai == "Kosen")
 		return true
 	end
-	local joninId = Minimap.joninOfChumoku(chumoku)
-	if joninId then
-		local attributes = attributesOf(configOf(JONIN_FOLDER, joninId))
-		local input = if attributes then ButaiJotai.joninShosaiInputOf(joninId, attributes) else nil
-		if not input then
-			return false
-		end
-		writeDan(dan, gun, ButaiJotai.joninShosaiOf(input), false)
-		return true
-	end
-	local config = configOf(BUTAI_FOLDER, chumoku)
+	local config = configOf(JONIN_FOLDER, koho.joninId)
 	local attributes = attributesOf(config)
-	local input = if config and attributes
-		then ButaiJotai.shosaiInputOf(
-			config.Name,
+	if not config or not attributes then
+		return false
+	end
+	if config:GetAttribute("Shuryo") == true then
+		local state = ReplicatedStorage:FindFirstChild(SHIKI_STATE)
+		local gunShiki = if state then state:GetAttribute(koho.gun) else nil
+		local input = ButaiJotai.shuryoShosaiInputOf(
+			koho.joninId,
 			attributes,
-			attributesOf(configOf(JONIN_FOLDER, stringOf(config, "Jonin"))),
-			attributesOf(configOf(BUTAI_FOLDER, stringOf(config, "Kosen"))),
-			workspace:GetServerTimeNow()
+			if type(gunShiki) == "number" then gunShiki else nil
 		)
-		else nil
+		if not input then
+			return false
+		end
+		writeDan(dan, gun, ButaiJotai.shuryoShosaiOf(input), false)
+		return true
+	end
+	local input = ButaiJotai.joninShosaiInputOf(koho.joninId, attributes)
 	if not input then
 		return false
 	end
-	writeDan(dan, gun, ButaiJotai.shosaiOf(input), input.jotai == "Kosen")
+	writeDan(dan, gun, ButaiJotai.joninShosaiOf(input), false)
 	return true
 end
 
@@ -1084,8 +1045,9 @@ local function drawShosai(dan: ChumokuNidan.Dan)
 	local shown = false
 	for _, gun in ChumokuNidan.DAN_JUN do
 		local waku = shosai.dan[gun]
-		local chumoku = dan[gun]
-		if shosaiPlaceable and chumoku and writeDanOf(waku, gun, chumoku) then
+		local id = dan[gun]
+		local koho = if id then nidanKoho[id] else nil
+		if shosaiPlaceable and koho and writeDanOf(waku, gun, koho) then
 			shown = true
 		else
 			waku.panel.Visible = false
@@ -1094,20 +1056,8 @@ local function drawShosai(dan: ChumokuNidan.Dan)
 	shosai.panel.Visible = shown
 end
 
--- 段に出す対象の位置（部隊・部隊を失った上忍・拠点の中心の Position）。いなければ nil
-local function chumokuPositionOf(chumoku: string?): Vector2?
-	local kyotenId = ChumokuNidan.kyotenOfChumoku(chumoku)
-	local joninId = Minimap.joninOfChumoku(chumoku)
-	local config = if kyotenId
-		then configOf(KYOTEN_FOLDER, kyotenId)
-		elseif joninId then configOf(JONIN_FOLDER, joninId)
-		else configOf(BUTAI_FOLDER, chumoku)
-	local position = if config then config:GetAttribute("Position") else nil
-	return if typeof(position) == "Vector2" then position else nil
-end
-
--- 段に出している対象の上に「◆」を出す（段ごとに1つ）。高さは、その位置の地面（自分と仲間のキャラクターと印の部品は
--- 通り抜ける）から ChumokuMarkHeight 上。対象がいなければ消す
+-- 段に出している武将の上（部隊を率いる上忍は率いる部隊の位置）に「◆」を出す（段ごとに1つ）。高さは、その位置の地面（自分と
+-- 仲間のキャラクターと印の部品は通り抜ける）から ChumokuMarkHeight 上。武将がいなければ消す
 local function drawWorldMarks(dan: ChumokuNidan.Dan)
 	local filter: { Instance } = {}
 	for _, mark in worldMarks do
@@ -1120,14 +1070,15 @@ local function drawWorldMarks(dan: ChumokuNidan.Dan)
 	end
 	markRay.FilterDescendantsInstances = filter
 	for gun, mark in worldMarks do
-		local position = chumokuPositionOf(dan[gun])
-		if not position then
+		local id = dan[gun]
+		local koho = if id then nidanKoho[id] else nil
+		if not koho then
 			mark.billboard.Enabled = false
 			continue
 		end
-		local hit = workspace:Raycast(Vector3.new(position.X, 400, position.Y), Vector3.new(0, -800, 0), markRay)
+		local hit = workspace:Raycast(Vector3.new(koho.x, 400, koho.z), Vector3.new(0, -800, 0), markRay)
 		local ground = if hit then hit.Position.Y else 0
-		mark.part.Position = Vector3.new(position.X, ground + Config.Minimap.ChumokuMarkHeight, position.Y)
+		mark.part.Position = Vector3.new(koho.x, ground + Config.Minimap.ChumokuMarkHeight, koho.z)
 		mark.billboard.Enabled = true
 	end
 end
@@ -1142,6 +1093,7 @@ local function clearDrawn()
 		mark.billboard.Enabled = false
 	end
 	nidanState = ChumokuNidan.newState()
+	table.clear(nidanKoho)
 	player:SetAttribute(NIDAN_ATTRIBUTE, nil)
 end
 
@@ -1168,14 +1120,18 @@ local function redraw()
 		return
 	end
 	local jokyo = jokyoOf()
-	local dan = chooseNidan(jokyo)
+	local dan = chooseNidan()
 	for _, id in dan do
-		jokyo.chumoku[id] = true
+		-- 部隊を率いる上忍は率いる部隊の点、ほかは上忍と首領の丸を輪で囲む
+		local koho = nidanKoho[id]
+		if koho then
+			jokyo.chumoku[koho.butai or Minimap.joninChumokuIdOf(koho.joninId)] = true
+		end
 	end
 	drawField(view)
 	drawShihaiArea(view)
 	drawTsunagari(view)
-	drawKyoten(view, jokyo)
+	drawKyoten(view)
 	drawButai(view, jokyo)
 	drawJonin(view, jokyo)
 	drawMembers(view)
@@ -1205,7 +1161,7 @@ local function buildDan(name: Gun.Gun): Dan
 	-- 1行目。ミニマップの輪とワールドの印と同じ「◆」を頭に付けた名前で、見ている対象の詳細だと分かるようにする。
 	-- 白の太字にして、一段弱い色の2行目（状態）と士気、太字の数字の見た目の兵力と読み分けさせる
 	local butai = shosaiLabel("Butai", Ui.Font.Bold, Ui.Color.Text)
-	-- 苦戦と交戦終了と軍団の状態と拠点の状態の札。名前の行の右端に出す。縁は拠点の状態の札だけに付ける（FUDA_IRO）
+	-- 苦戦と交戦終了と軍団の状態の札。名前の行の右端に出す
 	local fuda = shosaiLabel("Fuda", Ui.Font.Bold, Ui.Color.Text, {
 		BackgroundColor3 = KUSEN_COLOR,
 		BackgroundTransparency = 0,
@@ -1215,13 +1171,6 @@ local function buildDan(name: Gun.Gun): Dan
 		Visible = false,
 	})
 	Ui.create("UICorner", { CornerRadius = UDim.new(0, 4), Parent = fuda })
-	local fudaFuchi: UIStroke = Ui.create("UIStroke", {
-		Name = "Fuchi",
-		Thickness = 1,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		Enabled = false,
-		Parent = fuda,
-	})
 	local jotai = shosaiLabel("Jotai", Ui.Font.Body, HOSOKU_TEXT_COLOR)
 	-- 3行目。左に兵力（#182 の太字の数字の見た目）、右に士気。大きさの違う字の下の線をそろえるよう、下端に寄せる
 	local heisu = shosaiLabel("Heisu", Ui.Font.Bold, Ui.Color.Text, { TextYAlignment = Enum.TextYAlignment.Bottom })
@@ -1261,7 +1210,6 @@ local function buildDan(name: Gun.Gun): Dan
 		stripe = stripe,
 		butai = butai,
 		fuda = fuda,
-		fudaFuchi = fudaFuchi,
 		jotai = jotai,
 		heisu = heisu,
 		shiki = shiki,
@@ -1420,15 +1368,15 @@ local function buildWorldMark(gun: Gun.Gun, parent: Instance): WorldMark
 	return { part = part, billboard = billboard }
 end
 
--- 詳細の段に出している対象（ChumokuNidan の候補 ID。部隊 ID・部隊を失った上忍の Minimap.joninChumokuIdOf の ID・
--- 拠点の ChumokuNidan.kyotenIdOf の ID）。上段・下段の順で、出していない段は入れない。
--- 頭上の名札の重なりで、段に出している上忍の名前を先に残すのに使う（NafudaZurashiController。#119）
+-- 詳細の段に出している武将のキャラクター ID（上忍と首領の ID）。上段・下段の順で、出していない段は入れない。
+-- 頭上の名札の重なりで、段に出している武将の名前を先に残すのに使う（NafudaZurashiController。#119）
 function MinimapController.chumokuListOf(): { string }
 	local list: { string } = {}
 	for _, gun in ChumokuNidan.DAN_JUN do
 		local id = nidanState.dan[gun]
-		if id then
-			table.insert(list, id)
+		local koho = if id then nidanKoho[id] else nil
+		if koho then
+			table.insert(list, koho.joninId)
 		end
 	end
 	return list

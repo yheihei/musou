@@ -48,7 +48,8 @@ Minimap.SIZE_ATTRIBUTE = "MinimapSize"
 -- 出撃メンバーの位置（Vector2 の X と Y にワールドの X と Z）と向き（北から時計回りの度）。Player の Attribute
 Minimap.POSITION_ATTRIBUTE = "MinimapPosition"
 Minimap.FACING_ATTRIBUTE = "MinimapFacing"
--- 窓口の SetChumoku が決める、見ている味方部隊の部隊 ID（確認用）。Player の Attribute で、あればカメラの向きより先に使う
+-- 窓口の SetChumoku が決める、詳細の2段の注目にする武将の候補 ID（ChumokuNidan の ID。確認用）。Player の Attribute で、
+-- あればカメラの向きより先に使う
 Minimap.CHUMOKU_ATTRIBUTE = "MinimapChumoku"
 
 -- 見ている対象の候補に入れる、部隊を失った味方の上忍の ID の頭（部隊 ID と重ならないように付ける）

@@ -2428,88 +2428,52 @@ test(
 )
 
 test(
-	"拠点の詳細は、印と名前と状態の札（孤立・兵糧庫）、耐久の数と所属の軍の名前の2行で、耐久を兵力と書かない（#119 の PM判断 2026-10-23 20:01）",
+	"首領の詳細は、印と名前、首領の軍団の残兵力と軍全体の士気の2行で、軍団の状態の札と上忍の体力は出さない（#119 の PM判断 2026-10-23 21:14）",
 	function()
-		local teki = ButaiJotai.kyotenShosaiOf({
-			id = "Tsuzura",
-			name = "九十九折りの道",
-			gun = "Tekigun",
-			taikyu = 79.2,
-			maxTaikyu = 100,
-			koritsu = true,
-			hyoroko = false,
+		local teki = ButaiJotai.shuryoShosaiOf({
+			name = "敵首領",
+			shiki = 44.6,
+			gundan = { yobihei = 120, zanheiryoku = 160, jotai = "Kenzai" },
 		})
 		expect(teki).toEqual({
-			name = "◆ 九十九折りの道",
-			fuda = "孤立",
-			fudaKind = "Koritsu",
-			heisu = "耐久 80/100",
-			shiki = "敵軍",
+			name = "◆ 敵首領",
+			heisu = "兵力 160",
+			shiki = "士気 45",
 		})
-		local hyoroko = ButaiJotai.kyotenShosaiOf({
-			id = "Kura",
-			name = nil,
-			gun = "Mikatagun",
-			taikyu = 60,
-			maxTaikyu = 60,
-			koritsu = false,
-			hyoroko = true,
-		})
-		-- 名前の無い拠点は拠点 ID。兵糧庫の札は秘計の兵糧庫の名前
-		expect(hyoroko.name).toBe("◆ Kura")
-		expect(hyoroko.fuda).toBe("兵糧庫")
-		expect(hyoroko.fudaKind).toBe("Hyoroko")
-		expect(hyoroko.jotai).toBe(nil)
-		expect(hyoroko.heisu).toBe("耐久 60/60")
-		expect(hyoroko.shiki).toBe("味方軍")
-		-- 状態の札が無ければ出さない。「兵力」の語は使わない
-		local futsu = ButaiJotai.kyotenShosaiOf({
-			id = "Monzen",
-			name = "門前",
-			gun = "Mikatagun",
-			taikyu = 0.4,
-			maxTaikyu = 60,
-			koritsu = false,
-			hyoroko = false,
-		})
-		expect(futsu.fuda).toBe(nil)
-		expect(futsu.heisu).toBe("耐久 1/60")
-		for _, shosai in { teki, hyoroko, futsu } do
-			expect(string.find(shosai.heisu, ButaiJotai.HEIRYOKU, 1, true)).toBe(nil)
-		end
+		-- 帳簿の無い戦いでは 0。士気が届いていなければ士気の欄は空
+		local nashi = ButaiJotai.shuryoShosaiOf({ name = "味方首領", shiki = nil, gundan = nil })
+		expect(nashi.heisu).toBe("兵力 0")
+		expect(nashi.shiki).toBe("")
+		expect(nashi.jotai).toBe(nil)
+		expect(nashi.fuda).toBe(nil)
 	end
 )
 
-test(
-	"拠点の詳細の様子は、拠点の Attribute から読み、軍か耐久が届いていなければ読まない",
-	function()
-		local values: { [string]: any } = {
-			Gun = "Tekigun",
-			Taikyu = 45,
-			MaxTaikyu = 100,
-			DisplayName = "峠のふもと",
-			Koritsu = true,
-			NeverIsolated = false,
-		}
-		local function attributes(name: string): any
-			return values[name]
-		end
-		expect(ButaiJotai.kyotenShosaiInputOf("Toge", attributes)).toEqual({
-			id = "Toge",
-			name = "峠のふもと",
-			gun = "Tekigun",
-			taikyu = 45,
-			maxTaikyu = 100,
-			koritsu = true,
-			hyoroko = false,
-		})
-		values.Gun = nil
-		expect(ButaiJotai.kyotenShosaiInputOf("Toge", attributes)).toBe(nil)
-		values.Gun = "Tekigun"
-		values.Taikyu = nil
-		expect(ButaiJotai.kyotenShosaiInputOf("Toge", attributes)).toBe(nil)
+test("首領の詳細の様子は、首領の Attribute から読み、倒れていれば読まない", function()
+	local values: { [string]: any } = {
+		DisplayName = "敵首領",
+		Health = 1500,
+		Shuryo = true,
+		Gundan = "TekiShuryo",
+		GundanYobihei = 120,
+		GundanZanheiryoku = 160,
+		GundanJotai = "Kenzai",
+	}
+	local function attributes(name: string): any
+		return values[name]
 	end
-)
+	expect(ButaiJotai.shuryoShosaiInputOf("ShikenShuryo", attributes, 45)).toEqual({
+		name = "敵首領",
+		shiki = 45,
+		gundan = { yobihei = 120, zanheiryoku = 160, jotai = "Kenzai" },
+	})
+	values.DisplayName = nil
+	expect((ButaiJotai.shuryoShosaiInputOf("ShikenShuryo", attributes, nil) :: any).name).toBe("ShikenShuryo")
+	values.Health = 0
+	expect(ButaiJotai.shuryoShosaiInputOf("ShikenShuryo", attributes, 45)).toBe(nil)
+	values.Health = nil
+	expect(ButaiJotai.shuryoShosaiInputOf("ShikenShuryo", attributes, 45)).toBe(nil)
+end)
 
 test(
 	"敵軍の部隊と部隊を失った上忍も、兵力は軍団の残兵力の数1つで、再出撃した直後の 0 も「兵力 0」と出す（#119 の PM判断 2026-10-23 20:01）",
