@@ -9,7 +9,10 @@ local testkit = require("@testkit")
 local test, expect = testkit.test, testkit.expect
 
 -- Config.luau の値を調整してもテストが揺れないよう、半径・距離・上限・割合を固定する。
--- 上限は旧既定の 40 のまま（既定の上限での配分は、名前に「既定」を含むテストで Config.luau の値を使って確かめる）
+-- 上限は旧既定の 40 のまま（既定の上限での配分は、名前に「既定」を含むテストで Config.luau の値を使って確かめる）。
+-- 共用枠は 0（共用枠の前の f422f7d と同じ配分。窓口の SetKyoyoWaku off）。共用枠のテストは KYOYO で、既定の共用枠のテストは
+-- 名前に「既定」を含むテストで DEFAULT_KYOYO_PARAMS を使う
+local NO_KYOYO: GeninKotai.Kyoyo = { waku = 0, wariai = 0 }
 local PARAMS: GeninKotai.Params = {
 	jittaikaken = {
 		AppearRadius = 120,
@@ -19,7 +22,12 @@ local PARAMS: GeninKotai.Params = {
 		CorpseLifetime = 3,
 	},
 	haibun = { GroupDistance = 80 },
+	kyoyo = NO_KYOYO,
 }
+-- 共用枠の仮の値（Config.luau の KyoyoWaku 4・KyoyoWariai 0.2 と同じ数を固定したもの）
+local KYOYO: GeninKotai.Kyoyo = { waku = 4, wariai = 0.2 }
+-- 共用枠を Config.luau の値にする（kyoyo を省く）
+local DEFAULT_KYOYO_PARAMS: GeninKotai.Params = { jittaikaken = PARAMS.jittaikaken, haibun = PARAMS.haibun }
 local CAP = 40
 local RATE = 0.25
 local STEP = 2
@@ -712,7 +720,7 @@ test(
 )
 
 test(
-	"既定の上限 80・割合 0.25 では、離れた1人の取り分 80・味方軍の上限 20、2人は 40・10 ずつ、3人は 27・27・26 で 6 ずつ、4人は 20・5 ずつで、両軍の目標の合計は上限ちょうど（#76 の PM判断 2026-10-24 09:38）",
+	"既定の上限 80・割合 0.25 では、離れた1人の取り分 80・味方軍の上限 20、2人は 40・10 ずつ、3人は 27・27・26 で 6 ずつ、4人は 20・5 ずつで、両軍の目標の合計は上限ちょうど（#76 の PM判断 2026-10-24 09:38）。既定の共用枠は 4・2・1・1 で、増援・伏兵のいない間の味方軍の目標は 16・8・5・4（#181 の PM判断 2026-10-24 09:52 の見直し条件）",
 	function()
 		local p = Config.GeninKotai
 		expect(p.MaxKotai).toBe(80)
@@ -720,10 +728,10 @@ test(
 		-- 人数ごとの、まとまりの順の取り分と味方軍の上限。パーティーの上限の人数まで。
 		-- 3人は 80 を割り切れず、端数の 2 は先のまとまりから1つずつ足す（KotaiHaibun.split）
 		local expected = {
-			{ shares = { 80 }, mikataCap = 20 },
-			{ shares = { 40, 40 }, mikataCap = 10 },
-			{ shares = { 27, 27, 26 }, mikataCap = 6 },
-			{ shares = { 20, 20, 20, 20 }, mikataCap = 5 },
+			{ shares = { 80 }, mikataCap = 20, kyoyo = 4 },
+			{ shares = { 40, 40 }, mikataCap = 10, kyoyo = 2 },
+			{ shares = { 27, 27, 26 }, mikataCap = 6, kyoyo = 1 },
+			{ shares = { 20, 20, 20, 20 }, mikataCap = 5, kyoyo = 1 },
 		}
 		expect(#expected).toBe(Config.Party.MaxMembers)
 		for count, case in expected do
@@ -754,6 +762,22 @@ test(
 				expect(tekiPlan.targets[`t{index}`]).toBe(case.shares[index] - mikataCap)
 			end
 			expect(sum(plan.mikataTargets) + sum(tekiPlan.targets)).toBe(p.MaxKotai)
+			-- 既定の共用枠（Config.luau の KyoyoWaku・KyoyoWariai）では、増援・伏兵のいない間の味方軍は味方軍の上限 − 共用枠までで、
+			-- 使われていない共用枠は敵軍へ回るので、両軍の目標の合計は上限ちょうどのまま
+			local kitei = GeninKotai.planWaku(butai, members, p.MaxKotai, p.MikataRate, DEFAULT_KYOYO_PARAMS)
+			local keiHeld = {}
+			for index, group in kitei.groups do
+				expect(group.mikataCap).toBe(mikataCap)
+				expect(group.kyoyo).toBe(case.kyoyo)
+				expect(group.mikataTarget).toBe(mikataCap - case.kyoyo)
+				keiHeld[index] = group.mikataTarget
+			end
+			local keiTeki = GeninKotai.tekiTargets(kitei, keiHeld)
+			for index = 1, count do
+				expect(kitei.mikataTargets[`m{index}`]).toBe(mikataCap - case.kyoyo)
+				expect(keiTeki.targets[`t{index}`]).toBe(case.shares[index] - mikataCap + case.kyoyo)
+			end
+			expect(sum(kitei.mikataTargets) + sum(keiTeki.targets)).toBe(p.MaxKotai)
 		end
 	end
 )
@@ -967,6 +991,8 @@ test(
 -- - zoen の部隊は、将へ走る増援の部隊（#181）。視界の中でも煙玉で出せる（GeninKotai.kemuriOf）。maeNoKimari なら、目標と出す順を
 --   先にせず、戻すときも後に見ず、返却を求める「今出せるか」に煙玉を数えない（#181 の PM判断 2026-10-23 17:45 の前の決まり。
 --   出すときの煙玉は前から使っている）
+-- - kishu の部隊は、奇襲の戦いの間の伏兵部隊（#181・#113）。目標と出す順を先にし、味方軍なら共用枠を使える。煙玉では出さない
+-- - kyoyo は共用枠の決まり（省くと 0。共用枠の前と同じ）
 
 type SimButai = { id: string, gun: Gun.Gun, x: number, z: number, heisu: number, present: number }
 
@@ -983,6 +1009,8 @@ type Sim = {
 	settei: SimSettei?,
 	zoen: { [string]: boolean },
 	maeNoKimari: boolean?,
+	kishu: { [string]: boolean },
+	kyoyo: GeninKotai.Kyoyo?,
 }
 
 -- 1回の判断で、まとまりの敵軍の個体を戻したときの様子（模擬の確かめ用）
@@ -1005,6 +1033,7 @@ local function newSim(members: { KotaiHaibun.Member }, butai: { SimButai }): Sim
 		farSeen = {},
 		requests = { counts = {}, members = {} },
 		zoen = {},
+		kishu = {},
 	}
 end
 
@@ -1063,11 +1092,15 @@ local function simStep(sim: Sim): (GeninKotai.WakuPlan, { boolean }, { SimReturn
 			heisu = entry.heisu,
 			present = entry.present,
 			zoen = simZoen(sim, entry.id),
+			kishu = if sim.kishu[entry.id] then true else nil,
 		})
 		present[entry.id] = entry.present
 	end
 	local settei = sim.settei or { cap = CAP, rate = RATE, step = STEP, maxPerTick = MAX_PER_TICK }
-	local plan = GeninKotai.planWaku(states, sim.members, settei.cap, settei.rate, PARAMS)
+	local params = if sim.kyoyo
+		then { jittaikaken = PARAMS.jittaikaken, haibun = PARAMS.haibun, kyoyo = sim.kyoyo }
+		else PARAMS
+	local plan = GeninKotai.planWaku(states, sim.members, settei.cap, settei.rate, params)
 	-- 出せる位置は、出し入れしてよい部隊にだけある（視界の中で近い部隊には無い）。増援の部隊は視界の中の煙玉も数える
 	-- （前の決まりでは数えない）
 	sim.requests = GeninKotai.updateRequests(plan, present, sim.requests, function(id: string): boolean
@@ -1191,7 +1224,7 @@ test(
 )
 
 test(
-	"模擬: 既定の値（上限 80・割合 0.25・返却 2）では、1人の近くの敵軍が上限まで出ていると、味方軍は 2 体ずつ返させて 20 体まで出て敵軍は 60 体になり、撃破で空いた枠は味方軍に先に回る（#76 の PM判断 2026-10-24 09:38）",
+	"模擬: 既定の値（上限 80・割合 0.25・返却 2）で共用枠を切ると（SetKyoyoWaku off）、1人の近くの敵軍が上限まで出ていると、味方軍は 2 体ずつ返させて 20 体まで出て敵軍は 60 体になり、撃破で空いた枠は味方軍に先に回る（#76 の PM判断 2026-10-24 09:38）",
 	function()
 		local p = Config.GeninKotai
 		local sim = newSim(ONE, {
@@ -1236,7 +1269,7 @@ test(
 )
 
 test(
-	"模擬: 上限を 60（10/24 までの既定。窓口の SetMaxKotai 60）にすると、1人の近くの敵軍が上限まで出ていても、味方軍は 2 体ずつ返させて 15 体まで出て敵軍は 45 体になり、撃破で空いた枠は味方軍に先に回る",
+	"模擬: 上限を 60（10/24 までの既定。窓口の SetMaxKotai 60）にして共用枠を切ると、1人の近くの敵軍が上限まで出ていても、味方軍は 2 体ずつ返させて 15 体まで出て敵軍は 45 体になり、撃破で空いた枠は味方軍に先に回る",
 	function()
 		local sim = newSim(ONE, {
 			{ id = "M", gun = "Mikatagun", x = 0, z = 110, heisu = 40, present = 0 },
@@ -2297,5 +2330,379 @@ test(
 		local mae = reclaimSim(true)
 		simStep(mae)
 		expect(presentOf(mae)).toEqual({ M = 2, T = 35, Z = 3 })
+	end
+)
+
+-- 共用枠（#181 の PM判断 2026-10-24 09:52 の見直し条件「20枠でも便全体が不可視のまま合流、または発動した伏兵が枠待ちで攻撃できない
+-- 場合は、上限をさらに増やさず、同じ20枠内の少数の共用枠（増援・伏兵）の配分を次の修正対象にする」。開発者の Studio（試験用ステージ・
+-- 上限 80）で、味方の部隊 Tsuika1 の見えている個体が味方軍の枠 20 を押さえ、発動した伏兵 Fukuhei1（兵 20）の個体が 24 秒出なかった）
+
+local function kishuOf(state: GeninKotai.ButaiState): GeninKotai.ButaiState
+	state.kishu = true
+	return state
+end
+
+-- 上限 80・割合 0.25・共用枠 KYOYO の計画（1人なら味方軍の上限 20・共用枠 4）
+local function kyoyoPlanOf(butai: { GeninKotai.ButaiState }, members: { KotaiHaibun.Member }?, kyoyo: GeninKotai.Kyoyo?)
+	return GeninKotai.planWaku(
+		butai,
+		members or ONE,
+		80,
+		RATE,
+		{ jittaikaken = PARAMS.jittaikaken, haibun = PARAMS.haibun, kyoyo = kyoyo or KYOYO }
+	)
+end
+
+-- 既定の上限 80・割合 0.25・返却 2・1回の判断で 8 体の模擬。kyoyo を省くと共用枠なし（共用枠の前と同じ）
+local function kyoyoSim(butai: { SimButai }, kyoyo: GeninKotai.Kyoyo?): Sim
+	local sim = newSim(ONE, butai)
+	sim.settei = { cap = 80, rate = RATE, step = STEP, maxPerTick = MAX_PER_TICK }
+	sim.kyoyo = kyoyo
+	return sim
+end
+
+test(
+	"共用枠の数は min(上限, floor(味方軍の上限 × 割合))。既定（4・0.2）では味方軍の上限 20 で 4、15 で 3、10 で 2、6 と 5 で 1",
+	function()
+		expect(Config.GeninKotai.KyoyoWaku).toBe(4)
+		expect(Config.GeninKotai.KyoyoWariai).toBe(0.2)
+		for mikataCap, kazu in { [25] = 4, [20] = 4, [15] = 3, [10] = 2, [6] = 1, [5] = 1, [4] = 0, [0] = 0 } do
+			expect(GeninKotai.kyoyoOf(mikataCap, KYOYO)).toBe(kazu)
+			-- 省くと Config.luau の値
+			expect(GeninKotai.kyoyoOf(mikataCap)).toBe(kazu)
+		end
+		-- 窓口で替えた数と割合でも同じ決まりで、味方軍の上限を超えない。0 なら共用枠は無い
+		expect(GeninKotai.kyoyoOf(20, { waku = 6, wariai = 0.3 })).toBe(6)
+		expect(GeninKotai.kyoyoOf(20, { waku = 6, wariai = 0.2 })).toBe(4)
+		expect(GeninKotai.kyoyoOf(20, { waku = 30, wariai = 1 })).toBe(20)
+		expect(GeninKotai.kyoyoOf(20, NO_KYOYO)).toBe(0)
+	end
+)
+
+test(
+	"離れた2〜4人のまとまり（味方軍の上限 10・6・5）の共用枠は 2・1・1 で、増援・伏兵のいない間のほかの部隊の目標は 8・5・4",
+	function()
+		for count, case in
+			{
+				[2] = { mikataCap = 10, kyoyo = 2 },
+				[3] = { mikataCap = 6, kyoyo = 1 },
+				[4] = { mikataCap = 5, kyoyo = 1 },
+			}
+		do
+			local members: { KotaiHaibun.Member } = {}
+			local butai: { GeninKotai.ButaiState } = {}
+			for index = 1, count do
+				local x = (index - 1) * 400
+				table.insert(members, { id = `P{index}`, x = x, z = 0 })
+				table.insert(butai, mikata(`m{index}`, x, 40, 30))
+				table.insert(butai, teki(`t{index}`, x, -40, 90))
+			end
+			local plan = kyoyoPlanOf(butai, members)
+			expect(#plan.groups).toBe(count)
+			for _, group in plan.groups do
+				expect(group.mikataCap).toBe(case.mikataCap)
+				expect(group.kyoyo).toBe(case.kyoyo)
+				expect(group.mikataTarget).toBe(case.mikataCap - case.kyoyo)
+			end
+		end
+		-- 離れた2人の片方に、兵の残り 3 の奇襲中の伏兵が来ると、伏兵へ先に 3、残りの 7 をほかの部隊へ（味方軍の上限 10 は超えない）
+		local pair = { { id = "A", x = 0, z = 0 }, { id = "B", x = 400, z = 0 } }
+		local plan = kyoyoPlanOf({
+			mikata("m1", 0, 40, 30),
+			kishuOf(mikata("f1", 0, 20, 3)),
+			teki("t1", 0, -40, 90),
+			teki("t2", 400, -40, 90),
+		}, pair)
+		expect(plan.mikataTargets).toEqual({ m1 = 7, f1 = 3 })
+		expect(plan.groups[plan.groupOf.f1].yusenButai).toEqual({ "f1" })
+		expect(plan.groups[plan.groupOf.f1].yusenHeisu).toBe(3)
+	end
+)
+
+test(
+	"1人で、ほかの味方の部隊（兵 25）の目標は共用枠を除いた 16。奇襲中の伏兵（兵 20）が来ると、伏兵へ先に 20 で、ほかの部隊は 0（共用枠を切ると兵数の比で 11・9）",
+	function()
+		local before = kyoyoPlanOf({ mikata("Tsuika1", 0, 30, 25, 20), teki("Teki1", 0, -30, 30, 30) })
+		local group = before.groups[1]
+		expect(group.mikataCap).toBe(20)
+		expect(group.kyoyo).toBe(4)
+		expect(group.mikataTarget).toBe(16)
+		expect(before.mikataTargets.Tsuika1).toBe(16)
+		-- 需要の味方軍の分も 16 までで数える
+		expect(group.demand).toBe(30 + 16)
+		local butai = {
+			mikata("Tsuika1", 0, 30, 25, 20),
+			kishuOf(mikata("Fukuhei1", 0, -20, 20)),
+			teki("Teki1", 0, -30, 30, 30),
+		}
+		local plan = kyoyoPlanOf(butai)
+		expect(plan.groups[1].mikataTarget).toBe(20)
+		expect(plan.groups[1].demand).toBe(30 + 20)
+		expect(plan.mikataTargets).toEqual({ Tsuika1 = 0, Fukuhei1 = 20 })
+		expect(plan.kishu).toEqual({ Fukuhei1 = true })
+		expect(plan.yusen).toEqual({ Fukuhei1 = true })
+		expect(plan.zoen).toEqual({})
+		-- 目標より多く見えている Tsuika1 の 20 体は押さえている数に数え、敵軍の枠はその残り（見えている個体は消さない）
+		local held = GeninKotai.heldOf(plan, { Tsuika1 = 20, Teki1 = 30 }, {})
+		expect(held).toEqual({ 20 })
+		expect(GeninKotai.tekiTargets(plan, held).targets).toEqual({ Teki1 = 30 })
+		-- 共用枠 0（窓口の SetKyoyoWaku 0）では、ほかの部隊は 20 まで出し、伏兵を先にすることだけが残る
+		local zero = { waku = 0, wariai = KYOYO.wariai }
+		expect(
+			kyoyoPlanOf({ mikata("Tsuika1", 0, 30, 25, 20), teki("Teki1", 0, -30, 30, 30) }, nil, zero).mikataTargets
+		).toEqual({
+			Tsuika1 = 20,
+		})
+		expect(kyoyoPlanOf(butai, nil, zero).mikataTargets).toEqual({ Tsuika1 = 0, Fukuhei1 = 20 })
+		-- 共用枠を切ると（伏兵の印も無い）、共用枠の前と同じく兵数の比で分ける
+		local mae = GeninKotai.planWaku({
+			mikata("Tsuika1", 0, 30, 25, 20),
+			mikata("Fukuhei1", 0, -20, 20),
+			teki("Teki1", 0, -30, 30, 30),
+		}, ONE, 80, RATE, PARAMS)
+		expect(mae.groups[1].kyoyo).toBe(0)
+		expect(mae.mikataTargets).toEqual({ Tsuika1 = 11, Fukuhei1 = 9 })
+	end
+)
+
+test(
+	"敵軍の奇襲中の伏兵も、目標と出す順は増援と同じく先（共用枠は味方軍だけ）",
+	function()
+		local plan = kyoyoPlanOf({ teki("t1", 0, -50, 120), kishuOf(teki("tf", 0, 50, 5)) })
+		expect(plan.groups[1].kyoyo).toBe(4)
+		local teki0 = GeninKotai.tekiTargets(plan, { 0 })
+		expect(teki0.targets).toEqual({ t1 = 75, tf = 5 })
+		local calls, spawn = recorder()
+		GeninKotai.fill(plan, teki0, {}, {}, MAX_PER_TICK, spawn)
+		expect(calls).toEqual({ { id = "tf", want = 5 }, { id = "t1", want = 3 } })
+	end
+)
+
+-- 試験用ステージの伏兵の場面。敵将1の部隊 Teki1（兵 30、全部が視界の中で交戦）と、味方の部隊 Tsuika1（兵 25）
+local function fukuheiSim(kyoyo: GeninKotai.Kyoyo?, tsuikaPresent: number): Sim
+	local sim = kyoyoSim({
+		{ id = "Tsuika1", gun = "Mikatagun", x = 0, z = 30, heisu = 25, present = tsuikaPresent },
+		{ id = "Teki1", gun = "Tekigun", x = 0, z = -30, heisu = 30, present = 30 },
+	}, kyoyo)
+	sim.seen.Teki1 = true
+	return sim
+end
+
+-- 伏兵 Fukuhei1（兵 20）が奇襲する（潜んでいる間は部隊の一覧に入らない）。周りに視界の外の位置がある。
+-- kishu なら奇襲の戦いの間の印を付ける（窓口の SetKyoyoWaku off では付けない）
+local function fukuheiHatsudo(sim: Sim, kishu: boolean)
+	table.insert(sim.butai, { id = "Fukuhei1", gun = "Mikatagun", x = 0, z = -20, heisu = 20, present = 0 })
+	sim.kishu.Fukuhei1 = if kishu then true else nil
+end
+
+test(
+	"模擬: Studio の場面（Tsuika1 の見えている 20 体が味方軍の枠を押さえている）では、伏兵が奇襲すると Tsuika1 の目標は 0 になるが見えている個体は消さず、倒れた分だけ伏兵が出て、Tsuika1 が視界の外へ出たら伏兵が 20 体まで出る",
+	function()
+		local sim = fukuheiSim(KYOYO, 20)
+		sim.seen.Tsuika1 = true
+		local plan = simStep(sim)
+		-- 伏兵の前でも目標は 16（共用枠の前に 20 まで出ていた個体は、見えている間は残る）
+		expect(plan.mikataTargets.Tsuika1).toBe(16)
+		expect(presentOf(sim)).toEqual({ Tsuika1 = 20, Teki1 = 30 })
+		fukuheiHatsudo(sim, true)
+		for _ = 1, 3 do
+			local after = simStep(sim)
+			expect(after.mikataTargets).toEqual({ Tsuika1 = 0, Fukuhei1 = 20 })
+		end
+		-- 見えている兵で味方軍の枠が埋まっている間は、伏兵も出ない（目の前の兵を消さない）
+		expect(presentOf(sim)).toEqual({ Tsuika1 = 20, Teki1 = 30, Fukuhei1 = 0 })
+		-- Tsuika1 の個体が倒れた分だけ、伏兵が先に出る
+		simKill(sim, "Tsuika1", 1)
+		simStep(sim)
+		expect(presentOf(sim)).toEqual({ Tsuika1 = 19, Teki1 = 30, Fukuhei1 = 1 })
+		simKill(sim, "Tsuika1", 2)
+		simStep(sim)
+		expect(presentOf(sim)).toEqual({ Tsuika1 = 17, Teki1 = 30, Fukuhei1 = 3 })
+		-- Tsuika1 が視界の外へ出たら、目標 0 の個体を部隊へ戻し、伏兵が1回の判断で 8 体ずつ 20 体まで出る
+		sim.seen.Tsuika1 = false
+		local history = {}
+		for _ = 1, 3 do
+			simStep(sim)
+			table.insert(history, presentOf(sim))
+		end
+		expect(history).toEqual({
+			{ Tsuika1 = 0, Teki1 = 30, Fukuhei1 = 11 },
+			{ Tsuika1 = 0, Teki1 = 30, Fukuhei1 = 19 },
+			{ Tsuika1 = 0, Teki1 = 30, Fukuhei1 = 20 },
+		})
+		-- 共用枠の前（伏兵の印なし）では、伏兵の目標は兵数の比で 9 までで、Tsuika1 が視界の外へ出ても 9 体
+		local mae = fukuheiSim(nil, 20)
+		mae.seen.Tsuika1 = true
+		simStep(mae)
+		fukuheiHatsudo(mae, false)
+		simStep(mae)
+		expect(simButai(mae, "Fukuhei1").present).toBe(0)
+		mae.seen.Tsuika1 = false
+		for _ = 1, 3 do
+			simStep(mae)
+		end
+		expect(simButai(mae, "Fukuhei1").present).toBe(9)
+	end
+)
+
+test(
+	"模擬: ほかの味方の部隊が始めから 16 体までしか出ていなければ、伏兵が奇襲した直後の判断で共用枠の 4 体が出る（共用枠の前は 20 体が先に出ていて 0 体）",
+	function()
+		local sim = fukuheiSim(KYOYO, 0)
+		for _ = 1, 3 do
+			simStep(sim)
+		end
+		expect(presentOf(sim)).toEqual({ Tsuika1 = 16, Teki1 = 30 })
+		-- Tsuika1 は視界の中で交戦している（戻せない）
+		sim.seen.Tsuika1 = true
+		fukuheiHatsudo(sim, true)
+		simStep(sim)
+		expect(presentOf(sim)).toEqual({ Tsuika1 = 16, Teki1 = 30, Fukuhei1 = 4 })
+		-- 味方軍の枠 20 は超えない。Tsuika1 が倒れた分は伏兵へ
+		simStep(sim)
+		expect(simButai(sim, "Fukuhei1").present).toBe(4)
+		simKill(sim, "Tsuika1", 1)
+		simStep(sim)
+		expect(presentOf(sim)).toEqual({ Tsuika1 = 15, Teki1 = 30, Fukuhei1 = 5 })
+		-- 共用枠を切ると、Tsuika1 が 20 体まで出ていて、伏兵は出ない
+		local mae = fukuheiSim(NO_KYOYO, 0)
+		for _ = 1, 3 do
+			simStep(mae)
+		end
+		expect(presentOf(mae)).toEqual({ Tsuika1 = 20, Teki1 = 30 })
+		mae.seen.Tsuika1 = true
+		fukuheiHatsudo(mae, false)
+		simStep(mae)
+		expect(simButai(mae, "Fukuhei1").present).toBe(0)
+	end
+)
+
+test(
+	"模擬: 増援でも同じで、ほかの部隊が 16 体までなら増援（5 兵）が来た直後に 4 体、ほかの部隊の個体が倒れたら 5 体目が出る",
+	function()
+		local sim = fukuheiSim(KYOYO, 0)
+		for _ = 1, 3 do
+			simStep(sim)
+		end
+		sim.seen.Tsuika1 = true
+		table.insert(sim.butai, { id = "Zoen1", gun = "Mikatagun", x = 0, z = 80, heisu = 5, present = 0 })
+		sim.zoen.Zoen1 = true
+		local plan = simStep(sim)
+		expect(plan.mikataTargets).toEqual({ Tsuika1 = 15, Zoen1 = 5 })
+		expect(presentOf(sim)).toEqual({ Tsuika1 = 16, Teki1 = 30, Zoen1 = 4 })
+		simKill(sim, "Tsuika1", 1)
+		simStep(sim)
+		expect(presentOf(sim)).toEqual({ Tsuika1 = 15, Teki1 = 30, Zoen1 = 5 })
+		-- 共用枠を切ると、Tsuika1 が 20 体で埋めていて増援は出ない
+		local mae = fukuheiSim(NO_KYOYO, 0)
+		for _ = 1, 3 do
+			simStep(mae)
+		end
+		mae.seen.Tsuika1 = true
+		table.insert(mae.butai, { id = "Zoen1", gun = "Mikatagun", x = 0, z = 80, heisu = 5, present = 0 })
+		mae.zoen.Zoen1 = true
+		simStep(mae)
+		expect(simButai(mae, "Zoen1").present).toBe(0)
+	end
+)
+
+test(
+	"模擬: 既定の値（上限 80・割合 0.25・返却 2・共用枠 4）では、増援・伏兵のいない間、1人の近くの味方軍は 2 体ずつ返させて 16 体まで出て、使われていない共用枠の分も敵軍が使い 64 体（両軍の合計は 80 のまま）。伏兵が来たら視界の外の敵軍から 2 体ずつ返させて 4 体出る",
+	function()
+		local p = Config.GeninKotai
+		local sim = kyoyoSim({
+			{ id = "M", gun = "Mikatagun", x = 0, z = 110, heisu = 40, present = 0 },
+			{ id = "T", gun = "Tekigun", x = 0, z = -110, heisu = 120, present = 80 },
+		}, { waku = p.KyoyoWaku, wariai = p.KyoyoWariai })
+		sim.settei = { cap = p.MaxKotai, rate = p.MikataRate, step = p.MikataReclaimStep, maxPerTick = p.MaxPerTick }
+		local history = {}
+		for _ = 1, 9 do
+			simStep(sim)
+			table.insert(history, presentOf(sim))
+			expect(simTotal(sim)).toBe(p.MaxKotai)
+		end
+		expect(history).toEqual({
+			{ M = 2, T = 78 },
+			{ M = 4, T = 76 },
+			{ M = 6, T = 74 },
+			{ M = 8, T = 72 },
+			{ M = 10, T = 70 },
+			{ M = 12, T = 68 },
+			{ M = 14, T = 66 },
+			{ M = 16, T = 64 },
+			{ M = 16, T = 64 },
+		})
+		-- M は視界の中で戦っていて戻せない。伏兵 F（兵 20）が奇襲すると、視界の外の敵軍から 2 体ずつ返させて共用枠の 4 体まで出る
+		sim.seen.M = true
+		table.insert(sim.butai, { id = "F", gun = "Mikatagun", x = 0, z = 90, heisu = 20, present = 0 })
+		sim.kishu.F = true
+		local after = {}
+		for _ = 1, 3 do
+			simStep(sim)
+			table.insert(after, presentOf(sim))
+			expect(simTotal(sim)).toBe(p.MaxKotai)
+		end
+		expect(after).toEqual({
+			{ M = 16, T = 62, F = 2 },
+			{ M = 16, T = 60, F = 4 },
+			{ M = 16, T = 60, F = 4 },
+		})
+	end
+)
+
+test(
+	"どんな場面でも、共用枠を使うとほかの味方軍の部隊の目標の合計は味方軍の上限 − 共用枠まで、増援・伏兵の部隊へ先に兵数まで分け、両軍の目標の合計は上限以下。共用枠を切ると共用枠の前の需要と目標の式のまま",
+	function()
+		local nextNumber = random(181)
+		for _ = 1, 400 do
+			local members, butai, present, requested = randomScene(nextNumber)
+			for _, entry in butai do
+				local mark = nextNumber(4)
+				if mark < 1 then
+					entry.kishu = true
+				elseif mark < 2 then
+					entry.zoen = true
+				end
+			end
+			local cap = math.floor(nextNumber(100))
+			local plan = GeninKotai.planWaku(
+				butai,
+				members,
+				cap,
+				RATE,
+				{ jittaikaken = PARAMS.jittaikaken, haibun = PARAMS.haibun, kyoyo = KYOYO }
+			)
+			for _, group in plan.groups do
+				expect(group.kyoyo).toBe(GeninKotai.kyoyoOf(group.mikataCap, KYOYO))
+				local hoka, yusen, yusenHeisu = 0, 0, 0
+				for _, id in group.mikataButai do
+					if plan.yusen[id] then
+						yusen += plan.mikataTargets[id]
+						yusenHeisu += plan.heisuOf[id]
+					else
+						hoka += plan.mikataTargets[id]
+					end
+				end
+				expect(yusenHeisu).toBe(group.yusenHeisu)
+				expect(hoka <= group.mikataCap - group.kyoyo).toBe(true)
+				expect(hoka + yusen).toBe(group.mikataTarget)
+				expect(group.mikataTarget <= group.mikataCap and group.mikataTarget <= group.quota).toBe(true)
+				-- 増援・伏兵の部隊へ先に兵数まで（足りなければ目標の合計の全部）
+				expect(yusen).toBe(math.min(group.yusenHeisu, group.mikataTarget))
+			end
+			local tekiPlan = GeninKotai.tekiTargets(plan, GeninKotai.heldOf(plan, present, requested))
+			expect(sum(tekiPlan.held) + sum(tekiPlan.targets) <= cap).toBe(true)
+			expect(sum(plan.mikataTargets) <= math.floor(cap * RATE + 1e-9)).toBe(true)
+			-- 共用枠を切ると（伏兵の印も無い）、需要と味方軍の目標は共用枠の前の式
+			for _, entry in butai do
+				entry.kishu = nil
+			end
+			local mae = GeninKotai.planWaku(butai, members, cap, RATE, PARAMS)
+			for _, group in mae.groups do
+				expect(group.kyoyo).toBe(0)
+				expect(group.demand).toBe(group.tekiHeisu + math.min(group.mikataHeisu, group.mikataCap))
+				expect(group.mikataTarget).toBe(math.min(group.mikataHeisu, group.mikataCap, group.quota))
+			end
+		end
 	end
 )

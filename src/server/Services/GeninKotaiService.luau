@@ -113,6 +113,13 @@
 --   枠の返却を求めるかを決める「今出せるか」には、出すときと同じく視界の中の煙玉の位置も数える。全体の上限（MaxKotai）・味方軍の
 --   割合（MikataRate）・出し入れの決まり（視界の中の近い個体は戻さない）は変えないので、見えている兵で枠が埋まっている間は、
 --   増援の個体は今までどおり出ない（目の前の交戦兵を消して枠を作らない）。窓口の SetZoenWaku off で前の決まりと比べる
+-- - まとまりの味方軍の枠のうち少数（共用枠。Config.luau の GeninKotai 節の KyoyoWaku・KyoyoWariai で、1人なら 20 のうち 4）を、
+--   増援の部隊と奇襲の戦いの間の伏兵部隊だけが使える枠にする（#181 の PM判断 2026-10-24 09:52 の見直し条件「20枠でも伏兵が枠待ちで
+--   出ない」。決まりは ReplicatedStorage.Shared.GeninKotai の冒頭の「共用枠」）。ほかの味方軍の部隊の目標の合計は、味方軍の枠 − 共用枠
+--   まで。奇襲の戦いの間の伏兵部隊（きっかけの敵将を追う間か、奇襲で交戦を始めた相手とまだ交戦している間）は、FukuheiService が
+--   setKishuProvider で渡す関数で見分け、増援と同じく目標と出す順を先にする（GeninKotai.ButaiState の kishu）。全体の上限・
+--   味方軍の割合・見えている個体を戻さない決まり・兵数の会計は変えない。窓口の SetKyoyoWaku で共用枠の数を替え、off で共用枠の前
+--   （共用枠 0、伏兵の印なし）と比べる
 -- - 個体を出すたびに、モデル・部隊 ID・軍・出した位置の種類（Near・Wide・Karamachi・Zoen）を kotaiSpawned で知らせる
 --   （HojuTempoService の補充のテンポの記録が、補充から接敵までと出し方ごとの数を数える。#134）
 -- - 戦闘のフェーズが終わったら、個体の表を空にする（体は EnemyService が片付ける）
@@ -129,7 +136,8 @@
 -- - DumpGeninKotai で両軍の部隊ごとの軍・兵数・個体の数・目標・まとまりの番号・返却の求めと軍ごとの個体の数、
 --   この戦闘で部隊へ戻した個体の理由ごとの数（そのうち走っている増援の個体の数も）、
 --   DumpZoenWaku で増援の部隊ごとの目標・出ている数・空き・足りない理由の手がかりとメンバーのカメラの向き（#181）、
---   DumpKotaiHaibun でまとまりごとの取り分・枠・味方軍の上限と目標・押さえている数・敵軍の枠・補充の停止を出す
+--   DumpKotaiHaibun でまとまりごとの取り分・枠・味方軍の上限と目標・共用枠と増援・伏兵の部隊の目標と出ている数・押さえている数・
+--   敵軍の枠・補充の停止を出す
 -- - 拠点の守備の部隊の個体の様子（出ている数・最後の判断の目標・足りない理由の手がかり・一番近いメンバーまでの距離・この戦闘で
 --   出した位置の種類ごとの数。jittaiOf）を KyotenService.setJittaiProvider で渡し、KyotenService の DumpKyoten の shubiButai に
 --   出す（#134 の PM判断 2026-10-24 JST。帳簿の守備と、実体の数・出現の位置・枠不足を分けて読む）
@@ -272,6 +280,12 @@ local zoenYusenEnabled = true
 -- 空いた枠を近くの増援の部隊へ先に回すか（#181 の PM判断 2026-10-23 17:45。目標と出す順を先にし、戻すときは後に見て、返却を求める
 -- 「今出せるか」に煙玉の位置を数える。窓口の SetZoenWaku で前の決まりと比べるときに切る）
 local zoenWakuEnabled = true
+-- 共用枠を使うか（#181 の PM判断 2026-10-24 09:52 の見直し条件。窓口の SetKyoyoWaku off で、共用枠 0・奇襲中の伏兵の印なしの前の
+-- 配分と比べるときに切る）と、窓口で替えた共用枠の決まり（nil なら Config.luau の KyoyoWaku・KyoyoWariai）
+local kyoyoEnabled = true
+local kyoyoOverride: GeninKotai.Kyoyo? = nil
+-- 部隊が奇襲の戦いの間の伏兵部隊かを返す関数（FukuheiService が setKishuProvider で登録する）
+local kishuProvider: ((butaiId: string) -> boolean)? = nil
 
 -- 個体を部隊へ戻した理由。Mokuhyo は目標より多い（味方軍によらない分）、Reclaim は味方軍の枠を空ける、Heisu は兵数が個体の数より
 -- 少ない、Kieta は部隊がいなくなったか軍が替わった、Mukou は部隊から見て落石の岩の向こう
@@ -523,6 +537,25 @@ end
 
 function GeninKotaiService.soloMikataOf(cap: number): number
 	return soloMikataOf(cap)
+end
+
+-- 今の共用枠の決まり（窓口の SetKyoyoWaku で替えた値か、Config.luau の KyoyoWaku・KyoyoWariai。off なら共用枠 0）
+local function kyoyoOf(): GeninKotai.Kyoyo
+	if not kyoyoEnabled then
+		return { waku = 0, wariai = 0 }
+	end
+	return kyoyoOverride or { waku = Config.GeninKotai.KyoyoWaku, wariai = Config.GeninKotai.KyoyoWariai }
+end
+
+-- 部隊が奇襲の戦いの間の伏兵部隊かを返す関数を登録する（nil で外す。FukuheiService が登録する。#181・#113 の共用枠）
+function GeninKotaiService.setKishuProvider(provider: ((butaiId: string) -> boolean)?)
+	kishuProvider = provider
+end
+
+-- 部隊を奇襲の戦いの間の伏兵部隊として、目標と出す順を先にし、共用枠を使わせるか（窓口の SetKyoyoWaku off なら使わない）
+local function kishuOf(butaiId: string): boolean
+	local provider = kishuProvider
+	return kyoyoEnabled and provider ~= nil and provider(butaiId)
 end
 
 -- 出し入れの判断ごとに様子を渡す関数を登録する（nil で外す。負荷の記録の間だけ KotaiFukaService が登録する）
@@ -1334,6 +1367,8 @@ local function tick()
 			present = count,
 			-- 将へ走る増援の部隊は、目標と出す順を先にする（#181。SetZoenWaku off なら前の決まり）
 			zoen = if zoenWakuEnabled and ButaiService.zoenOf(butai.id) ~= nil then true else nil,
+			-- 奇襲の戦いの間の伏兵部隊も先にし、味方軍なら増援と同じく共用枠を使える（#181・#113。SetKyoyoWaku off なら前の決まり）
+			kishu = if kishuOf(butai.id) then true else nil,
 		})
 	end
 	-- 拠点ごとの空待ち（視界の中にも出してよい部隊）を決める
@@ -1343,7 +1378,7 @@ local function tick()
 		forgetKaramachi()
 	end
 	local cap = capOf()
-	local plan = GeninKotai.planWaku(states, points, cap, Config.GeninKotai.MikataRate)
+	local plan = GeninKotai.planWaku(states, points, cap, Config.GeninKotai.MikataRate, { kyoyo = kyoyoOf() })
 	-- 味方軍の部隊の返却の求めを増やし（減らし）てから、押さえている数で敵軍の目標を決める
 	updateRequests(states, plan, watchers, bounds)
 	local teki = GeninKotai.tekiTargets(plan, GeninKotai.heldOf(plan, present, requests.counts))
@@ -1623,6 +1658,76 @@ function GeninKotaiService.jittaiOf(butaiId: string): KyotenService.JittaiYosu?
 	}
 end
 
+-- 最後の判断のまとまり index の共用枠の様子（#181・#113。窓口の DumpKotaiHaibun・DumpZoenWaku）。共用枠の数 kyoyo、
+-- 増援・奇襲中の伏兵でない味方軍の部隊の目標の合計 hokaTarget と出ている数 hokaKotai、増援・奇襲中の伏兵の部隊ごとの
+-- 理由（Zoen 増援・Kishu 奇襲の戦いの間の伏兵）・兵数・目標・出ている数 kyoyoButai
+local function kyoyoYosuOf(plan: GeninKotai.WakuPlan, index: number): { [string]: any }?
+	local group = plan.groups[index]
+	if not group then
+		return nil
+	end
+	local hokaTarget, hokaKotai = 0, 0
+	local kyoyoButai = {}
+	for _, id in group.mikataButai do
+		local target = plan.mikataTargets[id] or 0
+		local count = prune(id)
+		if plan.yusen[id] then
+			table.insert(kyoyoButai, {
+				id = id,
+				riyu = if plan.zoen[id] then "Zoen" else "Kishu",
+				heisu = plan.heisuOf[id],
+				target = target,
+				kotai = count,
+			})
+		else
+			hokaTarget += target
+			hokaKotai += count
+		end
+	end
+	return { kyoyo = group.kyoyo, hokaTarget = hokaTarget, hokaKotai = hokaKotai, kyoyoButai = kyoyoButai }
+end
+
+-- 今の共用枠の決まり（窓口の確認用）。使うか enabled・まとまりの共用枠の上限 waku・味方軍の上限のうちの割合 wariai と既定の値
+local function kyoyoSetteiOf(): { [string]: any }
+	local kyoyo = kyoyoOf()
+	return {
+		enabled = kyoyoEnabled,
+		waku = kyoyo.waku,
+		wariai = kyoyo.wariai,
+		wakuDefault = Config.GeninKotai.KyoyoWaku,
+		wariaiDefault = Config.GeninKotai.KyoyoWariai,
+	}
+end
+
+-- 上限 cap で離れた1〜4人のときの、まとまりごとの共用枠の数（窓口 SetKyoyoWaku の返す文。「1人 4、離れた2人 2 ずつ」の形）
+local function kyoyoKazuOf(cap: number, kyoyo: GeninKotai.Kyoyo): string
+	local parts = {}
+	for count = 1, Config.Party.MaxMembers do
+		local weights, unlimited = {}, {}
+		for index = 1, count do
+			weights[index] = 1
+			unlimited[index] = math.huge
+		end
+		local values: { string } = {}
+		local same = true
+		for index, share in KotaiHaibun.split(weights, unlimited, cap) do
+			local mikataCap = math.floor(share * math.clamp(Config.GeninKotai.MikataRate, 0, 1) + 1e-9)
+			values[index] = tostring(GeninKotai.kyoyoOf(mikataCap, kyoyo))
+			if values[index] ~= values[1] then
+				same = false
+			end
+		end
+		if count == 1 then
+			table.insert(parts, `1人 {values[1]}`)
+		elseif same then
+			table.insert(parts, `離れた{count}人 {values[1]} ずつ`)
+		else
+			table.insert(parts, `離れた{count}人 {table.concat(values, "・")}`)
+		end
+	end
+	return table.concat(parts, "、")
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"SetSpawning",
@@ -1709,7 +1814,8 @@ local function registerDebugCommands()
 			.. "落石の岩の向こうにいたので部隊へ戻した個体の数（iwaMukou。#99）・この戦闘で部隊へ戻した個体の理由ごとの数（modoshi。"
 			.. "Mokuhyo 目標より多い・Reclaim 味方軍の枠を空ける・Heisu 兵数より多い・Kieta 部隊がいない・Mukou 岩の向こう）と、そのうち"
 			.. "将へ走る増援の部隊の個体（zoenModoshi）・空いた枠を増援へ先に回すか（zoenWaku。#181）を JSON で返す。部隊ごとの zoen は、"
-			.. "将へ走る増援の部隊の向かう上忍",
+			.. "将へ走る増援の部隊の向かう上忍、kishu は最後の判断で奇襲の戦いの間の伏兵部隊として目標と出す順を先にし、味方軍なら"
+			.. "共用枠を使ったか（#181 の PM判断 2026-10-24 09:52 の見直し条件）",
 		function()
 			local last = lastPlan
 			local list = {}
@@ -1734,6 +1840,8 @@ local function registerDebugCommands()
 					fukuhei = butai.fukuhei,
 					-- 将へ走る増援の部隊なら、向かう上忍の ID（#181）
 					zoen = ButaiService.zoenOf(butai.id),
+					-- 最後の判断で奇襲の戦いの間の伏兵部隊として先にしたか（#181・#113 の共用枠）
+					kishu = if last and last.plan.kishu[butai.id] then true else nil,
 				})
 			end
 			table.sort(list, function(a, b)
@@ -1778,10 +1886,15 @@ local function registerDebugCommands()
 		"",
 		"実体化圏の下忍の個体の枠を、最後の判断で出撃メンバーのまとまりに分けた結果を JSON で返す。まとまりごとに、"
 			.. "番号（group）・メンバー（members）・人数の比の取り分（share）・味方軍の上限（mikataCap。share × mikataRate の切り捨て）・"
-			.. "近くの部隊の兵数（mikataHeisu・tekiHeisu）・需要（demand。tekiHeisu + min(mikataHeisu, mikataCap)）・枠（quota）・"
-			.. "味方軍の目標（mikataTarget）・味方軍が押さえている数（held）・敵軍の枠（tekiQuota。quota − held）・"
+			.. "そのうち増援・奇襲中の伏兵の部隊だけが使える共用枠（kyoyo。#181 の PM判断 2026-10-24 09:52 の見直し条件）・"
+			.. "近くの部隊の兵数（mikataHeisu・tekiHeisu と、そのうち増援・奇襲中の伏兵の味方軍の部隊の yusenHeisu）・需要（demand。"
+			.. "tekiHeisu + min(yusenHeisu + min(mikataHeisu − yusenHeisu, mikataCap − kyoyo), mikataCap)）・枠（quota）・"
+			.. "味方軍の目標（mikataTarget）・増援・奇襲中の伏兵でない味方軍の部隊の目標の合計（hokaTarget。mikataCap − kyoyo まで）と"
+			.. "出ている数（hokaKotai）・増援・奇襲中の伏兵の部隊ごとの理由（Zoen・Kishu）・兵数・目標・出ている数（kyoyoButai）・"
+			.. "味方軍が押さえている数（held）・敵軍の枠（tekiQuota。quota − held）・"
 			.. "返却の求めの合計（request）・敵軍の補充を止めているか（tekiHojuStopped）・出している個体の数（kotai・"
-			.. "mikataKotai・tekiKotai）・部隊（mikataButai・tekiButai）と、上限（cap。窓口の SetMaxKotai で替えた値）",
+			.. "mikataKotai・tekiKotai）・部隊（mikataButai・tekiButai）と、上限（cap。窓口の SetMaxKotai で替えた値）・共用枠の決まり"
+			.. "（kyoyoSettei。窓口の SetKyoyoWaku）",
 		function()
 			local last = lastPlan
 			if not last then
@@ -1799,16 +1912,22 @@ local function registerDebugCommands()
 				for _, id in group.tekiButai do
 					tekiKotai += prune(id)
 				end
+				local kyoyo = kyoyoYosuOf(last.plan, index) or {}
 				table.insert(groups, {
 					group = index,
 					members = group.members,
 					share = group.share,
 					mikataCap = group.mikataCap,
+					kyoyo = group.kyoyo,
 					mikataHeisu = group.mikataHeisu,
 					tekiHeisu = group.tekiHeisu,
+					yusenHeisu = group.yusenHeisu,
 					demand = group.demand,
 					quota = group.quota,
 					mikataTarget = group.mikataTarget,
+					hokaTarget = kyoyo.hokaTarget,
+					hokaKotai = kyoyo.hokaKotai,
+					kyoyoButai = kyoyo.kyoyoButai,
 					held = last.teki.held[index],
 					tekiQuota = last.teki.quotas[index],
 					request = request,
@@ -1824,6 +1943,7 @@ local function registerDebugCommands()
 				enabled = enabled,
 				cap = capOf(),
 				mikataRate = Config.GeninKotai.MikataRate,
+				kyoyoSettei = kyoyoSetteiOf(),
 				total = totalCount(),
 				groups = groups,
 			})
@@ -1880,6 +2000,57 @@ local function registerDebugCommands()
 	)
 
 	DebugCommand.register(
+		"SetKyoyoWaku",
+		"<数|off|default> [割合]",
+		"まとまりの味方軍の枠のうち、将へ走る増援の部隊と奇襲の戦いの間の伏兵部隊だけが使える共用枠（#181 の PM判断 2026-10-24 09:52 の"
+			.. "見直し条件。Config.luau の GeninKotai 節の KyoyoWaku・KyoyoWariai。まとまりごとに min(数, floor(味方軍の上限 × 割合))。"
+			.. "ほかの味方軍の部隊の目標の合計は味方軍の上限 − 共用枠まで）を替える。数は 0〜"
+			.. `{MAX_KOTAI_LIMIT} の整数、割合は 0〜1（省くと今の割合）。0 なら共用枠は無く、奇襲の戦いの間の伏兵の部隊の目標と出す順を`
+			.. "先にすることだけを使う。off で共用枠の前の配分（共用枠 0・伏兵を先にしない。増援を先にするかは SetZoenWaku のまま）、"
+			.. "default で既定に戻す。次の出し入れの判断から効き、出撃し直しても続き、テストプレイを止めれば消える（比べる確認用）",
+		function(value, rate)
+			local text = if type(value) == "string" then string.lower(value) else nil
+			if text == "off" then
+				kyoyoEnabled = false
+			elseif text == "default" then
+				kyoyoEnabled = true
+				kyoyoOverride = nil
+			else
+				local waku = tonumber(value)
+				if waku == nil or waku ~= math.floor(waku) or waku < 0 or waku > MAX_KOTAI_LIMIT then
+					error(
+						`数は 0〜{MAX_KOTAI_LIMIT} の整数か off・default で指定する（{tostring(value)}）`,
+						0
+					)
+				end
+				local current = kyoyoOverride
+				local wariai = if rate == nil
+					then (if current then current.wariai else Config.GeninKotai.KyoyoWariai)
+					else tonumber(rate)
+				if wariai == nil or wariai < 0 or wariai > 1 then
+					error(`割合は 0〜1 で指定する（{tostring(rate)}）`, 0)
+				end
+				kyoyoEnabled = true
+				kyoyoOverride = { waku = waku, wariai = wariai }
+			end
+			local when = if StageService.getPhase() == "Battle"
+				then "今の出撃の次の出し入れの判断から効く"
+				else "次の出撃から効く（今は戦闘のフェーズでない）"
+			if not kyoyoEnabled then
+				local zoen = if zoenWakuEnabled then "使う" else "止めている"
+				return "共用枠を止めた（共用枠 0、奇襲の戦いの間の伏兵を先にしない。増援を先にするのは SetZoenWaku のまま"
+					.. `{zoen}）。{when}`
+			end
+			local kyoyo = kyoyoOf()
+			local default = `既定 {Config.GeninKotai.KyoyoWaku}・{Config.GeninKotai.KyoyoWariai}`
+			local head = if kyoyoOverride == nil
+				then `共用枠を既定の {kyoyo.waku} まで（味方軍の枠の {kyoyo.wariai} まで）に戻した`
+				else `共用枠を {kyoyo.waku} まで（味方軍の枠の {kyoyo.wariai} まで）にした（{default}）`
+			return `{head}。上限 {capOf()} で {kyoyoKazuOf(capOf(), kyoyo)}。{when}`
+		end
+	)
+
+	DebugCommand.register(
 		"DumpZoenWaku",
 		"",
 		"将へ走る増援の部隊ごとの個体の枠（#181 の PM判断 2026-10-23 17:45 の確認用）を JSON で返す。増援の部隊（zoen）ごとに、部隊 ID・"
@@ -1890,7 +2061,9 @@ local function registerDebugCommands()
 			.. "Matomari まとまりの枠・Mikata 味方軍の枠・Dasenai 枠は空いているのに出ていない）と、全体の空き（zentaiAki。上限 − 出ている"
 			.. "総数）・上限（cap）・軍ごとの個体の数（totals）・この戦闘で部隊へ戻した個体の理由ごとの数（modoshi）とそのうち増援の個体"
 			.. "（zoenModoshi）・出撃メンバーのカメラ（kamera。名前・出どころ・水平の向き look と方位角 hoi。-Z を 0、+X を 90）・空いた枠を"
-			.. "増援へ先に回すか（zoenWaku）",
+			.. "増援へ先に回すか（zoenWaku）と、味方軍の増援の部隊ごとのまとまりの共用枠の数（kyoyo）・増援・奇襲中の伏兵でない味方軍の"
+			.. "部隊の出ている数（hokaKotai。#181 の PM判断 2026-10-24 09:52 の見直し条件）・共用枠の決まり（kyoyoSettei。窓口の"
+			.. "SetKyoyoWaku）",
 		function()
 			local last = lastPlan
 			local cap = capOf()
@@ -1905,6 +2078,7 @@ local function registerDebugCommands()
 					local x, z = butai.position.x, butai.position.z
 					local groundY = Ground.heightAt(x, z)
 					local distance = if last then last.plan.distances[butai.id] else nil
+					local kyoyo = if last and waku.group then kyoyoYosuOf(last.plan, waku.group) else nil
 					table.insert(zoenList, {
 						id = butai.id,
 						gun = butai.gun,
@@ -1919,6 +2093,8 @@ local function registerDebugCommands()
 						mikataAki = waku.mikataAki,
 						request = if butai.gun == "Mikatagun" then requests.counts[butai.id] or 0 else nil,
 						riyu = waku.riyu,
+						kyoyo = if kyoyo and butai.gun == "Mikatagun" then kyoyo.kyoyo else nil,
+						hokaKotai = if kyoyo and butai.gun == "Mikatagun" then kyoyo.hokaKotai else nil,
 					})
 				end
 			end
@@ -1940,6 +2116,7 @@ local function registerDebugCommands()
 			end
 			return HttpService:JSONEncode({
 				zoenWaku = zoenWakuEnabled,
+				kyoyoSettei = kyoyoSetteiOf(),
 				cap = cap,
 				total = total,
 				zentaiAki = zentaiAki,

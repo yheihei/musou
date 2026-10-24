@@ -16,10 +16,12 @@
 -- 枠の分け方（planWaku）。両軍の合計の上限 cap を先にまとまりへ分け、まとまりの取り分の rate までを味方軍にする
 -- - 取り分 S: cap をまとまりの人数の比で分けた数（兵数の制限なし）
 -- - 味方軍の上限 c = floor(S × rate)。既定（cap 80・rate 0.25）で離れた2人なら S は 40 ずつで、味方軍は 10 ずつまで
--- - 需要 D = 敵軍の兵数の合計 E + min(味方軍の兵数の合計 A, c)
+-- - 共用枠 k = min(kyoyo.waku, floor(c × kyoyo.wariai))（kyoyoOf。下の「共用枠」）。既定で1人なら 4、離れた2人なら 2 ずつ
+-- - 需要 D = 敵軍の兵数の合計 E + min(Y + min(A − Y, c − k), c)。A は味方軍の兵数の合計、Y はそのうち増援・奇襲中の伏兵の
+--   部隊の兵数（k = 0 なら E + min(A, c)）
 -- - 枠 Q: cap をまとまりの人数の比で、D を超えないように分けた数（#85 と同じ。余った分はほかのまとまりへ人数の比で回す。
 --   味方軍だけのまとまりは味方軍の分しか取らず、残りはほかのまとまりの敵軍へ回る）
--- - 味方軍の目標の合計 a = min(A, c, Q)。まとまりの中の味方軍の部隊へ兵数の比で分ける
+-- - 味方軍の目標の合計 a = min(Y + min(A − Y, c − k), c, Q)。まとまりの中の味方軍の部隊へ兵数の比で分ける
 -- - 敵軍の枠 C = Q − h。h は味方軍が押さえている数（heldOf。0〜Q に収める）。C をまとまりの中の敵軍の部隊へ兵数の比で分ける
 --   （tekiTargets）。まだ出ていない味方軍の目標は h に入らない（同じまとまりの敵軍を、味方軍の予約だけでは減らさない）。
 --   目標より多く出ている味方軍の個体（視界の中で戻せない個体）は h に数え、同じまとまりの敵軍が返す（ほかのまとまりは減らない）
@@ -63,6 +65,22 @@
 --   （遠い順のままだと、将の後ろから走る増援の個体が先に戻る）
 -- - 増援の部隊は、部隊の周りに視界の外が無くても視界の中に煙玉で出せる（kemuriOf）。返却の求めを決める「今出せるか」にも数える
 --
+-- 共用枠（ButaiState の zoen・kishu。#181 の PM判断 2026-10-24 09:52 の見直し条件「20枠でも便全体が不可視のまま合流、または
+-- 発動した伏兵が枠待ちで攻撃できない場合は、上限をさらに増やさず、同じ20枠内の少数の共用枠（増援・伏兵）の配分を次の修正対象に
+-- する」）。開発者の Studio（試験用ステージ・上限 80）で、味方の部隊の見えている個体が味方軍の枠 20 を押さえ、発動した伏兵の個体が
+-- 24 秒出なかった（#113）
+-- - まとまりの味方軍の上限 c のうち k を、増援の部隊（zoen）と奇襲の戦いの間の伏兵部隊（kishu）だけが使える共用枠にする。
+--   ほかの味方軍の部隊の目標の合計は c − k まで（需要 D の味方軍の分も、ほかの部隊は c − k までで数える）。ほかの部隊が先に
+--   c − k まで出していれば、増援・伏兵が来た直後に共用枠の k 体を出せる
+-- - 増援・伏兵の部隊は今までどおり先に兵数まで分ける（bunpai。共用枠を超えて、ほかの部隊の分まで使ってもよい）。出す順（fill）も
+--   軍ごとに先（敵軍の増援・伏兵も、目標と出す順は同じく先。共用枠は味方軍だけ）
+-- - 使われていない共用枠の分は、需要に数えないので、今までどおり敵軍の目標へ回る（両軍の合計の上限 cap・味方軍の上限 c は変えない）。
+--   敵軍が使っている間に増援・伏兵が来たら、今までどおり敵軍に視界の外の個体から枠を返させる（返却の求め）
+-- - 見えている個体は急に消さない。目標が減ったほかの部隊の個体は、今までどおり視界の外へ出るか倒れるまで残り、その間は
+--   増援・伏兵も出ない（目標より多い味方軍の個体は押さえている数 h に数える）。兵数・借り出し・返却・撃破の数え方は変えない
+-- - 目標より多い個体を戻すとき（pickReturns）に後に見るのは、走っている増援の個体だけ（伏兵の個体は将のそばで戦うので遠い順のまま）
+-- - k = 0 で伏兵の印（kishu）も無ければ、共用枠の前（f422f7d）と同じ配分（窓口の SetKyoyoWaku off。増援の印は SetZoenWaku のまま）
+--
 -- 出す位置と空待ち（ringReach・updateKaramachi。#76）
 -- - 出す位置は部隊の位置の周り（Spread の円）から選び、出し入れしてよい位置（canPop）が無ければ、Spread〜WideSpread の輪の
 --   視界の外から選ぶ（出撃メンバーの近くで正面を向いていても、横や後ろから歩いて来る）
@@ -75,12 +93,18 @@ local Gun = require("./Gun")
 local Jittaikaken = require("./Jittaikaken")
 local KotaiHaibun = require("./KotaiHaibun")
 
+-- 共用枠の決まり（冒頭の「共用枠」）。waku はまとまりの共用枠の上限、wariai はまとまりの味方軍の上限のうち共用枠にする割合の上限（0〜1）
+export type Kyoyo = { waku: number, wariai: number }
+
 export type Params = {
 	jittaikaken: Config.JittaikakenSection?,
 	haibun: Config.KotaiHaibunSection?,
+	-- 省くと Config.luau の GeninKotai 節の KyoyoWaku・KyoyoWariai
+	kyoyo: Kyoyo?,
 }
 
--- 部隊の今の様子。present は今出している個体の数、zoen は将へ走る増援の部隊か（目標と出す順を先にする。#181）
+-- 部隊の今の様子。present は今出している個体の数、zoen は将へ走る増援の部隊か（目標と出す順を先にする。#181）、
+-- kishu は奇襲の戦いの間の伏兵部隊か（増援と同じく先にする。#181・#113）。どちらも味方軍なら共用枠を使える
 export type ButaiState = {
 	id: string,
 	gun: Gun.Gun,
@@ -89,6 +113,7 @@ export type ButaiState = {
 	heisu: number,
 	present: number,
 	zoen: boolean?,
+	kishu: boolean?,
 }
 
 -- まとまりの枠（窓口の確認用の値も含む）
@@ -99,18 +124,22 @@ export type WakuGroup = {
 	share: number,
 	-- 味方軍の上限 c = floor(S × rate)
 	mikataCap: number,
-	-- まとまりに数えた出す対象の部隊の兵数の合計（味方軍 A・敵軍 E）
+	-- 共用枠 k = min(kyoyo.waku, floor(c × kyoyo.wariai))
+	kyoyo: number,
+	-- まとまりに数えた出す対象の部隊の兵数の合計（味方軍 A・敵軍 E）と、そのうち増援・奇襲中の伏兵の味方軍の部隊の兵数 Y
 	mikataHeisu: number,
 	tekiHeisu: number,
-	-- 需要 D = E + min(A, c)
+	yusenHeisu: number,
+	-- 需要 D = E + min(Y + min(A − Y, c − k), c)
 	demand: number,
 	-- 枠 Q
 	quota: number,
-	-- 味方軍の目標の合計 a = min(A, c, Q)
+	-- 味方軍の目標の合計 a = min(Y + min(A − Y, c − k), c, Q)
 	mikataTarget: number,
-	-- まとまりに数えた出す対象の部隊の ID（名前の順）
+	-- まとまりに数えた出す対象の部隊の ID（名前の順）。yusenButai は mikataButai のうちの増援・奇襲中の伏兵の部隊
 	mikataButai: { string },
 	tekiButai: { string },
+	yusenButai: { string },
 }
 
 export type WakuPlan = {
@@ -124,8 +153,11 @@ export type WakuPlan = {
 	heisuOf: { [string]: number },
 	-- 敵軍の部隊 ID（出す対象でない部隊も含む。渡した順）
 	tekiButai: { string },
-	-- 将へ走る増援の部隊 ID（ButaiState の zoen。#181）
+	-- 将へ走る増援の部隊 ID（ButaiState の zoen。#181）と、奇襲の戦いの間の伏兵部隊 ID（kishu）と、そのどちらか（yusen。目標と
+	-- 出す順を先にする）
 	zoen: { [string]: boolean },
+	kishu: { [string]: boolean },
+	yusen: { [string]: boolean },
 	groups: { WakuGroup },
 }
 
@@ -176,18 +208,28 @@ export type RequestNote = {
 
 local GeninKotai = {}
 
--- まとまりの中の部隊 ids へ total を分ける（部隊の目標は兵数を超えない。ids と同じ並びで返す）。将へ走る増援の部隊（zoen）があれば
--- 先に兵数まで分け（増援の部隊どうしは兵数の比）、残りをほかの部隊へ兵数の比で分ける（#181）。増援の部隊が無ければ、全部の部隊へ
--- 兵数の比で分ける（KotaiHaibun.split と同じ）。どちらでも合計は min(total, 兵数の合計)
+-- まとまりの味方軍の上限 mikataCap のうちの共用枠の数 min(waku, floor(mikataCap × wariai))（冒頭の「共用枠」。#181 の PM判断
+-- 2026-10-24 09:52 の見直し条件）。kyoyo を省くと Config.luau の GeninKotai 節の KyoyoWaku・KyoyoWariai。mikataCap を超えない
+function GeninKotai.kyoyoOf(mikataCap: number, kyoyo: Kyoyo?): number
+	local waku = if kyoyo then kyoyo.waku else Config.GeninKotai.KyoyoWaku
+	local wariai = if kyoyo then kyoyo.wariai else Config.GeninKotai.KyoyoWariai
+	local cap = math.max(math.floor(mikataCap), 0)
+	-- 割合の掛け算の誤差で1つ少なくならないよう、わずかに足してから切り捨てる
+	return math.min(math.max(math.floor(waku), 0), math.floor(cap * math.clamp(wariai, 0, 1) + 1e-9))
+end
+
+-- まとまりの中の部隊 ids へ total を分ける（部隊の目標は兵数を超えない。ids と同じ並びで返す）。将へ走る増援の部隊と奇襲の戦いの間の
+-- 伏兵部隊（yusen）があれば先に兵数まで分け（その部隊どうしは兵数の比）、残りをほかの部隊へ兵数の比で分ける（#181・#113）。
+-- 先にする部隊が無ければ、全部の部隊へ兵数の比で分ける（KotaiHaibun.split と同じ）。どちらでも合計は min(total, 兵数の合計)
 local function bunpai(
 	ids: { string },
 	heisuOf: { [string]: number },
-	zoen: { [string]: boolean },
+	yusenOf: { [string]: boolean },
 	total: number
 ): { number }
 	local yusen, hoka = {}, {}
 	for position, id in ids do
-		table.insert(if zoen[id] then yusen else hoka, position)
+		table.insert(if yusenOf[id] then yusen else hoka, position)
 	end
 	local function splitOf(positions: { number }, amount: number): ({ number }, number)
 		local heisuList = {}
@@ -213,8 +255,16 @@ local function bunpai(
 	return result
 end
 
+-- まとまりの味方軍の需要 min(Y + min(A − Y, c − k), c)。増援・奇襲中の伏兵の部隊（兵数 Y）は味方軍の上限 c まで、ほかの部隊は
+-- 共用枠 k を除いた c − k までで数える
+local function mikataJuyoOf(group: WakuGroup): number
+	local hoka = math.min(group.mikataHeisu - group.yusenHeisu, group.mikataCap - group.kyoyo)
+	return math.min(group.yusenHeisu + math.max(hoka, 0), group.mikataCap)
+end
+
 -- 両軍の部隊の目標を決めるための枠の計画。cap は両軍とパーティー全体の合計の上限、rate はまとまりの取り分のうち
--- 味方軍に回す割合の上限（0〜1）。敵軍の目標は、味方軍が押さえている数を渡して tekiTargets で決める
+-- 味方軍に回す割合の上限（0〜1）。共用枠の決まりは params.kyoyo（省くと Config.luau）。敵軍の目標は、味方軍が押さえている数を
+-- 渡して tekiTargets で決める
 function GeninKotai.planWaku(
 	butai: { ButaiState },
 	members: { KotaiHaibun.Member },
@@ -224,6 +274,7 @@ function GeninKotai.planWaku(
 ): WakuPlan
 	local jittaikaken = if params and params.jittaikaken then params.jittaikaken else Config.Jittaikaken
 	local haibun = if params and params.haibun then params.haibun else Config.KotaiHaibun
+	local kyoyo = if params then params.kyoyo else nil
 	local whole = math.max(math.floor(cap), 0)
 	local mikataRate = math.clamp(rate, 0, 1)
 	local points = {}
@@ -237,6 +288,8 @@ function GeninKotai.planWaku(
 	local gunOf: { [string]: Gun.Gun } = {}
 	local tekiButai: { string } = {}
 	local zoen: { [string]: boolean } = {}
+	local kishu: { [string]: boolean } = {}
+	local yusen: { [string]: boolean } = {}
 	local eligible: { KotaiHaibun.ButaiInput } = {}
 	for _, entry in butai do
 		local heisu = math.max(math.floor(entry.heisu), 0)
@@ -244,6 +297,12 @@ function GeninKotai.planWaku(
 		gunOf[entry.id] = entry.gun
 		if entry.zoen then
 			zoen[entry.id] = true
+		end
+		if entry.kishu then
+			kishu[entry.id] = true
+		end
+		if entry.zoen or entry.kishu then
+			yusen[entry.id] = true
 		end
 		if entry.gun == "Mikatagun" then
 			mikataTargets[entry.id] = 0
@@ -277,18 +336,22 @@ function GeninKotai.planWaku(
 		for _, member in group do
 			table.insert(ids, member.id)
 		end
+		-- 割合の掛け算の誤差で1つ少なくならないよう、わずかに足してから切り捨てる
+		local mikataCap = math.floor(shares[index] * mikataRate + 1e-9)
 		groups[index] = {
 			members = ids,
 			share = shares[index],
-			-- 割合の掛け算の誤差で1つ少なくならないよう、わずかに足してから切り捨てる
-			mikataCap = math.floor(shares[index] * mikataRate + 1e-9),
+			mikataCap = mikataCap,
+			kyoyo = GeninKotai.kyoyoOf(mikataCap, kyoyo),
 			mikataHeisu = 0,
 			tekiHeisu = 0,
+			yusenHeisu = 0,
 			demand = 0,
 			quota = 0,
 			mikataTarget = 0,
 			mikataButai = {},
 			tekiButai = {},
+			yusenButai = {},
 		}
 	end
 	for _, entry in eligible do
@@ -298,6 +361,10 @@ function GeninKotai.planWaku(
 			if gunOf[entry.id] == "Mikatagun" then
 				group.mikataHeisu += entry.heisu
 				table.insert(group.mikataButai, entry.id)
+				if yusen[entry.id] then
+					group.yusenHeisu += entry.heisu
+					table.insert(group.yusenButai, entry.id)
+				end
 			else
 				group.tekiHeisu += entry.heisu
 				table.insert(group.tekiButai, entry.id)
@@ -309,15 +376,17 @@ function GeninKotai.planWaku(
 	for index, group in groups do
 		table.sort(group.mikataButai)
 		table.sort(group.tekiButai)
-		group.demand = group.tekiHeisu + math.min(group.mikataHeisu, group.mikataCap)
+		table.sort(group.yusenButai)
+		-- ほかの味方軍の部隊は共用枠を除いた分までで数える（使われていない共用枠は需要に入らず、敵軍へ回る）
+		group.demand = group.tekiHeisu + mikataJuyoOf(group)
 		demands[index] = group.demand
 	end
 	local quotas = KotaiHaibun.split(weights, demands, whole)
 	for index, group in groups do
 		group.quota = quotas[index]
-		group.mikataTarget = math.min(group.mikataHeisu, group.mikataCap, group.quota)
-		-- 増援の部隊へ先に分ける（#181）
-		local targets = bunpai(group.mikataButai, heisuOf, zoen, group.mikataTarget)
+		group.mikataTarget = math.min(mikataJuyoOf(group), group.quota)
+		-- 増援・奇襲中の伏兵の部隊へ先に分ける（#181・#113）。ほかの部隊の分は mikataJuyoOf で c − k までになっている
+		local targets = bunpai(group.mikataButai, heisuOf, yusen, group.mikataTarget)
 		for position, id in group.mikataButai do
 			mikataTargets[id] = targets[position]
 		end
@@ -330,6 +399,8 @@ function GeninKotai.planWaku(
 		heisuOf = heisuOf,
 		tekiButai = tekiButai,
 		zoen = zoen,
+		kishu = kishu,
+		yusen = yusen,
 		groups = groups,
 	}
 end
@@ -352,8 +423,8 @@ function GeninKotai.heldOf(plan: WakuPlan, present: { [string]: number }, reques
 end
 
 -- 敵軍の部隊ごとの目標。held はまとまりごとの味方軍が押さえている数（heldOf）で、0〜Q に収めて使う。
--- 敵軍の枠 C = Q − h を、まとまりの中の敵軍の部隊へ兵数の比で分ける（部隊の目標は兵数を超えない。将へ走る増援の部隊へ先に
--- 兵数まで分ける。#181）
+-- 敵軍の枠 C = Q − h を、まとまりの中の敵軍の部隊へ兵数の比で分ける（部隊の目標は兵数を超えない。将へ走る増援の部隊と奇襲の戦いの
+-- 間の伏兵部隊へ先に兵数まで分ける。#181・#113）
 function GeninKotai.tekiTargets(plan: WakuPlan, held: { number }): TekiPlan
 	local targets: { [string]: number } = {}
 	for _, id in plan.tekiButai do
@@ -366,7 +437,7 @@ function GeninKotai.tekiTargets(plan: WakuPlan, held: { number }): TekiPlan
 		local quota = group.quota - h
 		heldResult[index] = h
 		quotas[index] = quota
-		local shares = bunpai(group.tekiButai, plan.heisuOf, plan.zoen, quota)
+		local shares = bunpai(group.tekiButai, plan.heisuOf, plan.yusen, quota)
 		for position, id in group.tekiButai do
 			targets[id] = shares[position]
 		end
@@ -769,7 +840,7 @@ function GeninKotai.pickGroupReturns<T>(
 	return picked, #reclaimed, taken
 end
 
-type Need = { id: string, group: number, mikata: boolean, zoen: boolean, missing: number }
+type Need = { id: string, group: number, mikata: boolean, yusen: boolean, missing: number }
 
 -- 1回の fill の内訳（#76 の負荷の記録が、上限に届かない理由を数えるのに使う）。want は出しに行った数、spawned は出した数、
 -- miokuri は出す位置が無く出せなかった数（spawn が少なく返した分と、その部隊の全体の予算で抑えた分）、yosan は全体の予算が
@@ -780,8 +851,8 @@ export type FillNote = { want: number, spawned: number, miokuri: number, yosan: 
 -- 目標に足りない部隊へ出す数を決め、spawn(部隊 ID, 出したい数) を呼ぶ。spawn は実際に出した数を返す
 -- （視界の外に出せる位置が無ければ少ない）。present は部隊 ID ごとの今出ている数、budget は全体の予算
 -- （1回の判断の上限と、cap − 出ている総数の小さい方）。
--- 味方軍の足りない部隊を先に（将へ走る増援の部隊を先に。次に足りない数の多い順、同じなら ID の順。#181）、次に敵軍の足りない
--- 部隊を同じ順に回る（空いた枠は、近くの増援の部隊へ先に出す）。
+-- 味方軍の足りない部隊を先に（将へ走る増援の部隊と奇襲の戦いの間の伏兵部隊を先に。次に足りない数の多い順、同じなら ID の順。
+-- #181・#113）、次に敵軍の足りない部隊を同じ順に回る（空いた枠は、近くの増援・伏兵の部隊へ先に出す）。
 -- まとまりの予算（Q − まとまりの出ている数）、味方軍の予算（a − まとまりの味方軍の出ている数）、全体の予算を超えない。
 -- 補充を止めているまとまり（hojuStopped）の敵軍には出さない。部隊 ID ごとに出した数と、内訳（FillNote）を返す
 function GeninKotai.fill(
@@ -804,7 +875,7 @@ function GeninKotai.fill(
 			if missing > 0 then
 				table.insert(
 					needs,
-					{ id = id, group = index, mikata = true, zoen = plan.zoen[id] == true, missing = missing }
+					{ id = id, group = index, mikata = true, yusen = plan.yusen[id] == true, missing = missing }
 				)
 			end
 		end
@@ -814,7 +885,7 @@ function GeninKotai.fill(
 			if missing > 0 and not stopped[index] then
 				table.insert(
 					needs,
-					{ id = id, group = index, mikata = false, zoen = plan.zoen[id] == true, missing = missing }
+					{ id = id, group = index, mikata = false, yusen = plan.yusen[id] == true, missing = missing }
 				)
 			end
 		end
@@ -826,8 +897,8 @@ function GeninKotai.fill(
 		if a.mikata ~= b.mikata then
 			return a.mikata
 		end
-		if a.zoen ~= b.zoen then
-			return a.zoen
+		if a.yusen ~= b.yusen then
+			return a.yusen
 		end
 		if a.missing ~= b.missing then
 			return a.missing > b.missing

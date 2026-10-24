@@ -32,6 +32,10 @@
 --   斬り続ける。#113 の PM判断 2026-10-24 朝「画面内の伏兵個体の接近・斬りかかり」）。将が倒れるか戦場にいない・離れた・岩の手前で止められた・接しない間が続いたら、追うのをやめて攻略の方針の
 --   判断に戻す（個体も枠を先に取らなくなる）。追った記録と最後の攻める相手・向かう先・追う将を斬っている伏兵の個体の数は
 --   窓口の DumpFukuhei で見る
+-- - 奇襲の戦いの間（きっかけの敵将を追う間か、奇襲で交戦を始めた相手とまだ交戦している間。kishuChuOf）の伏兵部隊は、
+--   GeninKotaiService.setKishuProvider で知らせ、下忍の個体の目標と出す順を増援と同じく先にさせ、味方軍の伏兵なら味方軍の枠の
+--   共用枠を使わせる（#181 の PM判断 2026-10-24 09:52 の見直し条件「発動した伏兵が枠待ちで攻撃できない」。ほかの味方の部隊の
+--   見えている兵が味方軍の枠を押さえて、伏兵の兵が出なかった）。交戦が終わって攻略の方針に戻った後は、ほかの部隊と同じ
 -- - 奇襲は伏兵の実発火として HikeiService.hakka に渡し、伏兵を使ったプレイヤーの本人に秘計の墨帯のカットインを出させる
 --   （#182 の PM判断 2026-10-22 18:47。本人がその場を離れていても届く。上忍と首領の伏兵は送らない）。潜んだまま期限が切れたときと
 --   ステージの終わりでは渡さない
@@ -56,6 +60,7 @@ local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local EnemyService = require(script.Parent.EnemyService)
+local GeninKotaiService = require(script.Parent.GeninKotaiService)
 local HikeiService = require(script.Parent.HikeiService)
 local HoshinService = require(script.Parent.HoshinService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
@@ -167,6 +172,9 @@ local kirokuList: { Kiroku } = {}
 -- 伏兵部隊の ID から引く、将を追っている様子と、追うのをやめた記録（古い順。KIROKU_MAX まで）
 local tsuigekiOf: { [string]: Tsuigeki } = {}
 local owariList: { OwariKiroku } = {}
+-- 伏兵部隊の ID から引く、奇襲で交戦を始めた相手の部隊の ID（その相手と交戦している間は奇襲の戦いの間。kishuChuOf）。
+-- 交戦が終わったら、部隊を進める間隔ごとに外す（同じ相手とまた交戦しても、奇襲の戦いには数えない）
+local kishuAiteOf: { [string]: string } = {}
 
 local function removeVisual(butaiId: string)
 	local folder = HikeiService.folderOf(HIKEI_ID)
@@ -479,6 +487,9 @@ local function kishu(
 	if target then
 		ButaiService.lowerShiki(target, Config.Fukuhei.KishuShiki)
 		kosen = ButaiService.startKosen(entry.butai, target)
+		if kosen then
+			kishuAiteOf[entry.butai] = target
+		end
 	end
 	HikeiService.finishEffect(entry.effect, "Ended")
 	local tanto = if entry.effect.gun == Fukuhei.PLAYER_GUN then joinKoryaku(butai) else nil
@@ -532,6 +543,16 @@ local function playerPositions(): { Fukuhei.Point }
 	return result
 end
 
+-- 伏兵部隊 butaiId が奇襲の戦いの間か（#181 の PM判断 2026-10-24 09:52 の見直し条件の共用枠。GeninKotaiService.setKishuProvider）。
+-- きっかけの敵将を追っている間か、奇襲で交戦を始めた相手の部隊とまだ交戦している間
+function FukuheiService.kishuChuOf(butaiId: string): boolean
+	if tsuigekiOf[butaiId] then
+		return true
+	end
+	local aite = kishuAiteOf[butaiId]
+	return aite ~= nil and table.find(ButaiService.aiteListOf(butaiId), aite) ~= nil
+end
+
 -- 将を追う伏兵部隊を動かしてから、潜んでいる伏兵部隊ごとに、近づいた相手がいれば奇襲する
 local function watch()
 	if StageService.getPhase() ~= "Battle" then
@@ -547,6 +568,12 @@ local function watch()
 		local tsuigeki = tsuigekiOf[butaiId]
 		if tsuigeki then
 			stepTsuigeki(butaiId, tsuigeki, now)
+		end
+	end
+	-- 奇襲で交戦を始めた相手との交戦が終わった（部隊が消えたか、相手が替わった）伏兵部隊は、奇襲の戦いの間から外す
+	for butaiId, aite in table.clone(kishuAiteOf) do
+		if not table.find(ButaiService.aiteListOf(butaiId), aite) then
+			kishuAiteOf[butaiId] = nil
 		end
 	end
 	if next(hidden) == nil then
@@ -676,7 +703,7 @@ local function describe(): { [string]: any }
 		})
 	end
 	-- 奇襲した伏兵部隊の今の動き（戦場に残っているもの。追う間も攻略に戻った後も）。交戦の相手 kosen・向かう位置 mokutekichi と
-	-- 拠点 mokutekiKyoten・理由 riyu（部隊の Attribute）・追っている将 tsuigeki
+	-- 拠点 mokutekiKyoten・理由 riyu（部隊の Attribute）・追っている将 tsuigeki・奇襲の戦いの間か kishuChu
 	local butaiFolder = ReplicatedStorage:FindFirstChild(ButaiService.FOLDER)
 	local ugoki = {}
 	local seen: { [string]: boolean } = {}
@@ -699,6 +726,8 @@ local function describe(): { [string]: any }
 			mokutekiKyoten = butai.mokutekiKyoten,
 			riyu = if config then config:GetAttribute("Riyu") else nil,
 			tsuigeki = if tsuigeki then tsuigeki.jonin else nil,
+			-- 奇襲の戦いの間か（下忍の個体の目標と出す順を先にし、味方軍の共用枠を使う。#181・#113）
+			kishuChu = if FukuheiService.kishuChuOf(butai.id) then true else nil,
 		})
 	end
 	return { senpuku = senpuku, kishu = kirokuList, tsuigeki = tsuigekiList, owari = owariList, butai = ugoki }
@@ -711,6 +740,8 @@ function FukuheiService.start()
 		local tsuigeki = tsuigekiOf[butaiId]
 		return if tsuigeki then tsuigeki.jonin else nil
 	end)
+	-- 奇襲の戦いの間の伏兵部隊は、下忍の個体の目標と出す順を先にし、味方軍なら共用枠を使う（#181 の PM判断 2026-10-24 09:52 の見直し条件）
+	GeninKotaiService.setKishuProvider(FukuheiService.kishuChuOf)
 	-- 伏兵部隊が追う将のミニマップの行き先の名前（「迎撃 → 敵将1」）
 	ButaiService.setAiteNameProvider(function(id: string): string?
 		local jonin = JoninService.get(id)
@@ -720,6 +751,7 @@ function FukuheiService.start()
 		table.clear(kirokuList)
 		table.clear(tsuigekiOf)
 		table.clear(owariList)
+		table.clear(kishuAiteOf)
 	end)
 	StageService.phaseChanged:Connect(function(nextPhase: StagePhase.Phase)
 		-- 次の出撃の伏兵部隊は 1 から数え直す（部隊は ButaiService が片付ける）
@@ -728,6 +760,7 @@ function FukuheiService.start()
 			table.clear(kirokuList)
 			table.clear(tsuigekiOf)
 			table.clear(owariList)
+			table.clear(kishuAiteOf)
 			nextNumber = 1
 		end
 	end)
@@ -747,7 +780,8 @@ function FukuheiService.start()
 			.. "理由 riyu は Gekiha 将が倒れた・"
 			.. "Hanare 離れた・Iwa 岩の手前で止められた・Jikan 接しない間が続いた・Zenmetsu 伏兵部隊が消えた、追った秒 byo・最後の距離 kyori。"
 			.. "新しい 20 件）と、奇襲した伏兵部隊の今の動き（butai。交戦の相手 kosen・向かう位置 mokutekichi と拠点 mokutekiKyoten・"
-			.. "理由 riyu・追っている将 tsuigeki）を JSON で返す（#113 の確認用）",
+			.. "理由 riyu・追っている将 tsuigeki・奇襲の戦いの間で下忍の個体を先に出し味方軍の共用枠を使うか kishuChu。#181 の PM判断 "
+			.. "2026-10-24 09:52 の見直し条件）を JSON で返す（#113 の確認用）",
 		function()
 			return HttpService:JSONEncode(describe())
 		end
