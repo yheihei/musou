@@ -1808,6 +1808,44 @@ test(
 )
 
 test(
+	"見えている所の見通しは、岩の並びを横切る2点を見通せないとし、岩のこちら側と並びの端の外は今までどおり、岩が無ければ元の見通しのまま（#114）",
+	function()
+		local narabi = testR1()
+		local function at(u: number, v: number): (number, number)
+			return pointOf(narabi, u, v)
+		end
+		local mitooshi = Rakuseki.mitooshiOf({ narabi }, nil) :: Rakuseki.Mitooshi
+		local ax, az = at(0, HV + 5)
+		-- 岩の向こう（真ん中の線を越える）は見通せない
+		local bx, bz = at(2, -(HV + 5))
+		expect(mitooshi(ax, az, bx, bz)).toBe(false)
+		expect(mitooshi(bx, bz, ax, az)).toBe(false)
+		-- 岩のこちら側どうしは見通せる
+		local cx, cz = at(10, HV + 1)
+		expect(mitooshi(ax, az, cx, cz)).toBe(true)
+		-- 並びの端の外を回る線は横切らない
+		local dx, dz = at(narabi.hu + 3, HV + 5)
+		local ex, ez = at(narabi.hu + 3, -(HV + 5))
+		expect(mitooshi(dx, dz, ex, ez)).toBe(true)
+		-- 岩が無ければ（並びが空なら）、元の見通しのまま（無ければ nil）
+		expect(Rakuseki.mitooshiOf({}, nil)).toBe(nil)
+		local kabe: Rakuseki.Mitooshi = function(_ax: number, _az: number, _bx: number, _bz: number): boolean
+			return false
+		end
+		expect(Rakuseki.mitooshiOf({}, kabe)).toBe(kabe)
+		-- 道の障壁の壁もあれば、両方を見る（壁で見通せなければ、岩のこちら側でも見通せない）
+		local both = Rakuseki.mitooshiOf({ narabi }, kabe) :: Rakuseki.Mitooshi
+		expect(both(ax, az, cx, cz)).toBe(false)
+		local aru: Rakuseki.Mitooshi = function(_ax: number, _az: number, _bx: number, _bz: number): boolean
+			return true
+		end
+		local iwaDake = Rakuseki.mitooshiOf({ narabi }, aru) :: Rakuseki.Mitooshi
+		expect(iwaDake(ax, az, cx, cz)).toBe(true)
+		expect(iwaDake(ax, az, bx, bz)).toBe(false)
+	end
+)
+
+test(
 	"道筋が岩の並びを横切るかは区間ごとに見て、hairu では並びの外から中へ入る区間も数える（並びの中から今いる側へ動くのは数えない）",
 	function()
 		local narabi = testR1()

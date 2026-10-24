@@ -50,6 +50,11 @@
 -- - 体を出す位置と、範囲の外から戻す位置が、その体の軍を止める秘計の落石の岩の並びの中なら、岩の外へ寄せる（#99。
 --   setIwaSotoProvider で RakusekiService が渡す関数で寄せる。地面の高さの計算は岩を数えないので、そのままだと柱の中に出て
 --   地面の下へ落ちる）。戻す位置は、戻す前にいた側へ寄せる
+-- - 体の軍を止める落石の岩の並びを、体と相手を結ぶ線分が横切るなら（Rakuseki.mitooshiOf。並びは setIwaProvider で RakusekiService が
+--   渡す）、その相手を見通せないとみなす（#114 の PM判断 2026-10-24 15:45・17:45「岩を挟んだまま相互ダメージを継続しない」）。
+--   個体戦の相手・単騎の上忍への斬りかかりの相手・狙うプレイヤーに選ばず、選んでいた相手との間に岩が来たら続けず（次の判断で
+--   選び直す）、攻撃も当てない。前は道の障壁だけを見ていて、岩の向こうの将を選んだ個体が岩の面まで寄って、攻撃が届かないまま
+--   立ち止まりえた
 --
 -- 交戦（#89。個体戦。相手の選び方と受け持ちの分け方は ReplicatedStorage.Shared.Kotaisen、数値は Config.luau の Zensen 節）
 -- - 交戦中の部隊（setKosenProvider で登録した関数で引く）の個体のうち、プレイヤーを狙っていないものは、交戦の相手の部隊
@@ -542,6 +547,11 @@ local matoById: { [string]: TankiMato } = {}
 -- 軍と位置を受け、その軍の体を止める落石の岩の並びの中なら岩の外へ寄せた位置を返す関数（RakusekiService.sotoOf を
 -- RakusekiService が登録する。RakusekiService は KyotenService を通してこのモジュールを読むので、ここからは読めない）
 local iwaSotoProvider: IwaSotoProvider? = nil
+-- 軍を受け、その軍の体を止める落石の岩の並びを返す関数（RakusekiService が登録する。#114。iwaSotoProvider と同じ理由で、ここからは
+-- RakusekiService を読めない）
+local iwaProvider: ((gun: Gun.Gun) -> { Rakuseki.Narabi })? = nil
+-- 最後に考えたときに引いた、軍ごとの、その軍の体を止める落石の岩の並び（見通しの mitooshiOf が見る。#114）
+local iwaByGun: { [Gun.Gun]: { Rakuseki.Narabi } } = { Mikatagun = {}, Tekigun = {} }
 -- 交戦中の部隊の敵軍の個体がプレイヤーを狙うか。窓口の SetKosenAggro で切り替える（確認用）
 local kosenAggro = true
 local enemies: { [Model]: Enemy } = {}
@@ -803,12 +813,37 @@ local function michiPoint(point: Vector3): Vector3
 	return point
 end
 
--- 道の障壁を置いている間の、2点の間に壁が無いかを確かめる関数（個体戦の相手選びと攻撃）。置いていなければ nil
-local function mitooshiOf(): Kotaisen.Mitooshi?
+-- 道の障壁を置いている間の、2点の間に壁が無いかを確かめる関数。置いていなければ nil
+local function shohekiMitooshi(): Kotaisen.Mitooshi?
 	if MichiShohekiService.isActive() then
 		return MichiShohekiService.mitooshi
 	end
 	return nil
+end
+
+-- 軍 gun の体が、2点の間を見通せるかを確かめる関数（個体戦の相手選びと攻撃・単騎の上忍への斬りかかりの攻撃・狙うプレイヤーと
+-- プレイヤーへの攻撃）。道の障壁を置いている間は壁が無いか（shohekiMitooshi）、その軍を止める落石の岩があれば、岩の並びを
+-- 横切らないか（Rakuseki.mitooshiOf。#114 の PM判断 2026-10-24 15:45・17:45「岩を挟んだまま相互ダメージを継続しない」。前は道の
+-- 障壁だけを見ていて、岩の向こうの相手を選んだ個体が岩の面まで寄って立ち止まりえた）。どちらも無ければ nil
+local function mitooshiOf(gun: Gun.Gun): Kotaisen.Mitooshi?
+	return Rakuseki.mitooshiOf(iwaByGun[gun] or {}, shohekiMitooshi())
+end
+
+-- 軍ごとの、その軍の体を止める落石の岩の並びを引き直す（考える間隔の始めに1回。関数が無いか失敗したら岩は無いとみなす）
+local function refreshIwa()
+	local provider = iwaProvider
+	for _, gun in Gun.list do
+		local list: { Rakuseki.Narabi } = {}
+		if provider then
+			local ok, result = pcall(provider, gun)
+			if ok and type(result) == "table" then
+				list = result
+			elseif not ok then
+				warn(`EnemyService: 落石の岩の並びを引けなかった: {result}`)
+			end
+		end
+		iwaByGun[gun] = list
+	end
 end
 
 -- 吹き飛んで飛んでいる・倒れている・起き上がっている下忍は、攻撃トークンを持たない（のけぞりの間は持ったまま）
@@ -1228,7 +1263,7 @@ local function kirikomu(enemy: Enemy, kirikomi: Kirikomi, now: number)
 	else
 		enemy.humanoid:Move(Vector3.zero)
 	end
-	if not Kotaisen.todoku(here, center, range, mitooshiOf()) then
+	if not Kotaisen.todoku(here, center, range, mitooshiOf(enemy.gun)) then
 		return
 	end
 	kirikomi.since = now
@@ -1253,7 +1288,7 @@ local function kirikomu(enemy: Enemy, kirikomi: Kirikomi, now: number)
 		local jibun = { x = origin.X, z = origin.Z }
 		local aitePoint = { x = there.X, z = there.Z }
 		if
-			not Kotaisen.todoku(jibun, aitePoint, def.AttackRange, mitooshiOf())
+			not Kotaisen.todoku(jibun, aitePoint, def.AttackRange, mitooshiOf(enemy.gun))
 			or not Fumikomi.todoku(
 				origin.X,
 				origin.Z,
@@ -1298,7 +1333,7 @@ local function semeru(enemy: Enemy, seme: Seme, mato: TankiMato, now: number)
 	else
 		enemy.humanoid:Move(Vector3.zero)
 	end
-	if not Kotaisen.todoku(here, center, range, mitooshiOf()) then
+	if not Kotaisen.todoku(here, center, range, mitooshiOf(enemy.gun)) then
 		return
 	end
 	seme.since = now
@@ -1322,7 +1357,7 @@ local function semeru(enemy: Enemy, seme: Seme, mato: TankiMato, now: number)
 		local jibun = { x = origin.X, z = origin.Z }
 		local aitePoint = { x = there.X, z = there.Z }
 		if
-			not Kotaisen.todoku(jibun, aitePoint, def.AttackRange, mitooshiOf())
+			not Kotaisen.todoku(jibun, aitePoint, def.AttackRange, mitooshiOf(enemy.gun))
 			or not Fumikomi.todoku(
 				origin.X,
 				origin.Z,
@@ -1441,9 +1476,9 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 		then
 			return false
 		end
-		if
-			MichiShohekiService.isActive() and not MichiShohekiService.mitooshi(origin.X, origin.Z, there.X, there.Z)
-		then
+		-- 道の障壁の壁と、自分の軍を止める落石の岩の向こうには当てない（#114）
+		local mitooshi = mitooshiOf(enemy.gun)
+		if mitooshi and not mitooshi(origin.X, origin.Z, there.X, there.Z) then
 			return false
 		end
 		DamageService.damage(targetPlayer, {
@@ -1510,7 +1545,11 @@ local function assignKirikomi(
 	kotei: (enemy: Enemy) -> boolean,
 	now: number
 )
-	local mitooshi = mitooshiOf()
+	-- 軍ごとの見通し（道の障壁と、その軍を止める落石の岩。#114）
+	local mitooshiByGun: { [Gun.Gun]: Kotaisen.Mitooshi? } = {
+		Mikatagun = mitooshiOf("Mikatagun"),
+		Tekigun = mitooshiOf("Tekigun"),
+	}
 	-- 部隊 ID ごとの、生きている個体（相手の候補）
 	local byButai: { [string]: { Enemy } } = {}
 	for _, enemy in enemies do
@@ -1580,7 +1619,7 @@ local function assignKirikomi(
 				local q = aite.root.Position
 				there = { x = q.X, z = q.Z }
 			end
-			if Kotaisen.tsuzukeru({ x = p.X, z = p.Z }, there, now - kirikomi.since, mitooshi) then
+			if Kotaisen.tsuzukeru({ x = p.X, z = p.Z }, there, now - kirikomi.since, mitooshiByGun[enemy.gun]) then
 				kirikomi.damage = info.aite[aiteButai :: string]
 				nerau(enemy, aite)
 				continue
@@ -1625,7 +1664,7 @@ local function assignKirikomi(
 			kouho :: { Kotaisen.Kouho },
 			nerawareta,
 			mukauOf[item.enemy.model.Name],
-			mitooshi,
+			mitooshiByGun[item.enemy.gun],
 			nil,
 			item.nozoku
 		)
@@ -1731,7 +1770,8 @@ local function assignSeme(
 		local q = mato.root.Position
 		table.insert(semeMato, { id = mato.id, gun = mato.gun, x = q.X, z = q.Z })
 	end
-	local kekka = Tanki.semeOf(list, semeMato, mitooshiOf())
+	-- 見通しは道の障壁の壁と、個体の軍を止める落石の岩（#114）
+	local kekka = Tanki.semeOf(list, semeMato, shohekiMitooshi(), nil, nil, iwaByGun)
 	-- 個体戦の組を外して追う将の斬りかかりへ回る個体
 	local mawaru: { [Enemy]: boolean } = {}
 	local mawaruAru = false
@@ -1810,6 +1850,8 @@ end
 -- 交戦中の部隊の敵軍の個体は、Zensen 節の AggroRange 以内のプレイヤーだけを狙い、狙っている間は個体戦の相手を持たない。
 -- 将へ走る増援の部隊の個体は、両軍ともプレイヤーも個体戦の相手も狙わない（#181）
 local function thinkOnce(now: number)
+	-- 落石の岩の並びは、この判断の間（と、次の判断までの攻撃の当たり）で同じものを使う
+	refreshIwa()
 	local aims: { [Enemy]: Target } = {}
 	local candidates: { [Player]: { KogekiToken.Candidate } } = {}
 	-- 部隊 ID ごとの、将へ走る増援の部隊で個体の狙いを抑えるか。この判断の中で部隊ごとに1回だけ引く
@@ -1899,17 +1941,16 @@ local function thinkOnce(now: number)
 	for _, mato in matos do
 		matoById[mato.id] = mato
 	end
-	-- 位置 position から SearchRange 以内で見通せる、軍 gun の相手の軍の単騎の上忍の個体がいるか
+	-- 位置 position から SearchRange 以内で見通せる（道の障壁の壁と、軍 gun を止める落石の岩の向こうでない）、軍 gun の相手の軍の
+	-- 単騎の上忍の個体がいるか
 	local function matoChikaku(gun: Gun.Gun, position: Vector3): boolean
+		local mitooshi = mitooshiOf(gun)
 		for _, mato in matos do
 			if mato.gun ~= gun then
 				local q = mato.root.Position
 				if
 					horizontalDistance(position, q) <= Config.Zensen.SearchRange
-					and (
-						not MichiShohekiService.isActive()
-						or MichiShohekiService.mitooshi(position.X, position.Z, q.X, q.Z)
-					)
+					and (not mitooshi or mitooshi(position.X, position.Z, q.X, q.Z))
 				then
 					return true
 				end
@@ -1930,8 +1971,9 @@ local function thinkOnce(now: number)
 				return HonjinBunri.canOu(distance, oitsuzuke, tsuiseki.hani, tsuiseki.haba)
 			end
 		end
-		-- 道の障壁を置いている間は、壁の向こうのプレイヤーを狙わない
-		if MichiShohekiService.isActive() then
+		-- 道の障壁を置いている間は壁の向こうの、自分の軍を止める落石の岩があれば岩の向こうのプレイヤーを狙わない（#114）
+		local mitooshi = mitooshiOf(enemy.gun)
+		if mitooshi then
 			local inner = allow
 			local here = enemy.root.Position
 			allow = function(player: Player, root: BasePart): boolean
@@ -1939,7 +1981,7 @@ local function thinkOnce(now: number)
 					return false
 				end
 				local there = root.Position
-				return MichiShohekiService.mitooshi(here.X, here.Z, there.X, there.Z)
+				return mitooshi(here.X, here.Z, there.X, there.Z)
 			end
 		end
 		local player, root = findNearestTarget(enemy.root.Position, range, allow)
@@ -2453,6 +2495,15 @@ end
 -- sotoOf を渡す。nil で外す）。体を出す位置と、道の障壁の範囲の外から戻す位置を寄せる（#99）
 function EnemyService.setIwaSotoProvider(provider: IwaSotoProvider?)
 	iwaSotoProvider = provider
+end
+
+-- 軍を受け、その軍の体を止める落石の岩の並びを返す関数を登録する（RakusekiService が登録する。#114）。個体が相手を選ぶ・続ける・
+-- 攻撃を当てるときに、岩の向こうの相手を見通せないとみなす（mitooshiOf）
+function EnemyService.setIwaProvider(provider: ((gun: Gun.Gun) -> { Rakuseki.Narabi })?)
+	iwaProvider = provider
+	if not provider then
+		iwaByGun = { Mikatagun = {}, Tekigun = {} }
+	end
 end
 
 -- 部隊 ID から交戦中の部隊の様子（交戦の相手の部隊 ID ごとの、個体戦の1回の攻撃のダメージ）を引く関数を登録する。

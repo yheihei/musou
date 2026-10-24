@@ -39,6 +39,10 @@
 --   #113 の 2026-10-24 18 時台の Studio で、枠の 4 体が倒れた後、残りの伏兵の個体が全員将のいる拠点の守備の個体と個体戦の組を
 --   持っていて、枠が空いたまま斬りかかる個体が 0 体になり、将の体力が止まった）。続ける個体と、個体戦の相手を持たない追う個体と、
 --   ほかの部隊の続ける個体で枠が埋まっている間は、今の個体戦を続ける。追う将でない将の枠には入らない
+-- - 個体の軍を止める落石の岩の並びを、個体と将を結ぶ線分が横切るなら、その将へは斬りかからない（semeOf の iwa。Rakuseki.mitooshiOf。
+--   #114 の PM判断 2026-10-24 15:45・17:45「岩を挟んだまま相互ダメージを継続しない」。前は岩の向こうの将を選んだ個体が岩の面まで
+--   寄って、攻撃が届かないまま立ち止まりえた）。斬りかかっている将との間に岩が来たら続けず、次の判断で岩のこちら側の将から選び直す。
+--   データの上の戦いの相手（aiteOf の iwa）と同じ岩を見る
 -- - 斬りかかっている個体は、部隊どうしの交戦の計算にも入れない（個体戦の相手を持つ個体と同じ。同じ兵を二重に数えない）
 
 local Config = require("./Config")
@@ -234,15 +238,33 @@ end
 --   （選べる距離・見通しはほかの個体と同じ。近い順）。ほかの将の枠には入らない（選ばれなければ今の個体戦を続ける）
 -- - ほかの個体は、相手の軍の上忍のうち SearchRange 以内で見通せて、斬りかかる数が Kogekisha 未満の上忍を選ぶ。上忍に近い個体
 --   から順に（同じ距離なら個体の名前、上忍の ID の順）。続けられなかった個体は、その上忍を外して選ぶ（GiveUp で替える）
+-- - 見通せるのは、mitooshi（道の障壁の壁が無いか）に加えて、iwa（軍ごとの、その軍を止める落石の岩の並び）を渡せば、個体の軍の
+--   岩の並びを横切らないとき（Rakuseki.mitooshiOf。続ける・新しく選ぶ・追う将の枠のどれも同じ）
 function Tanki.semeOf(
 	kotai: { SemeKotai },
 	mato: { SemeMato },
 	mitooshi: Kotaisen.Mitooshi?,
 	params: Params?,
-	zensen: Kotaisen.Params?
+	zensen: Kotaisen.Params?,
+	iwa: { [Gun.Gun]: { Rakuseki.Narabi } }?
 ): { [string]: string }
 	local p = params or Config.Tanki
 	local z = zensen or Config.Zensen
+	-- 軍ごとの見通し（その軍を止める岩の並びを足す。岩が無ければ mitooshi のまま）
+	local mitooshiByGun: { [Gun.Gun]: Kotaisen.Mitooshi | false } = {}
+	local function mitooshiOf(gun: Gun.Gun): Kotaisen.Mitooshi?
+		local cached = mitooshiByGun[gun]
+		if cached == nil then
+			local list = if iwa then iwa[gun] else nil
+			cached = (if list then Rakuseki.mitooshiOf(list, mitooshi) else mitooshi) or false
+			mitooshiByGun[gun] = cached
+		end
+		return if cached then cached else nil
+	end
+	local function mieru(item: SemeKotai, target: SemeMato): boolean
+		local m = mitooshiOf(item.gun)
+		return not m or m(item.x, item.z, target.x, target.z)
+	end
 	local matoById: { [string]: SemeMato } = {}
 	for _, item in mato do
 		matoById[item.id] = item
@@ -273,7 +295,7 @@ function Tanki.semeOf(
 		end
 		local target = matoById[ima]
 		local there = if target and target.gun ~= item.gun then { x = target.x, z = target.z } else nil
-		if target and Kotaisen.tsuzukeru({ x = item.x, z = item.z }, there, item.machi, mitooshi, z) then
+		if target and Kotaisen.tsuzukeru({ x = item.x, z = item.z }, there, item.machi, mitooshiOf(item.gun), z) then
 			table.insert(tsuzuke, { kotai = item, mato = target, distance = distanceOf(item, target) })
 		else
 			nozoku[item.id] = ima
@@ -314,7 +336,7 @@ function Tanki.semeOf(
 			if
 				not result[pair.kotai.id]
 				and (count[pair.mato.id] or 0) < p.Kogekisha
-				and (not mitooshi or mitooshi(pair.kotai.x, pair.kotai.z, pair.mato.x, pair.mato.z))
+				and mieru(pair.kotai, pair.mato)
 			then
 				ireru(pair)
 			end
@@ -353,7 +375,7 @@ function Tanki.semeOf(
 			continue
 		end
 		-- 見通せるかは、選べる組だけを確かめる
-		if mitooshi and not mitooshi(pair.kotai.x, pair.kotai.z, pair.mato.x, pair.mato.z) then
+		if not mieru(pair.kotai, pair.mato) then
 			continue
 		end
 		result[pair.kotai.id] = id

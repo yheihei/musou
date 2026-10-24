@@ -2,6 +2,7 @@
 local Config = require("./Config")
 local Kosen = require("./Kosen")
 local Kotaisen = require("./Kotaisen")
+local Rakuseki = require("./Rakuseki")
 local Stats = require("./Stats")
 local Tanki = require("./Tanki")
 local testkit = require("@testkit")
@@ -643,6 +644,77 @@ test(
 		}, mato, nil, PARAMS, ZENSEN)
 		expect(go.F5).toBe("Jonin2")
 		expect(go.F6).toBe(nil)
+	end
+)
+
+-- 落石の岩の並び（#114）。z = 0 を中心に x の向きに並ぶ（x が -20〜20、z が -7〜7）。z > 7 と z < -7 が岩の両側
+local IWA: Rakuseki.Narabi = { x = 0, z = 0, ux = 1, uz = 0, hu = 20, hv = 7 }
+
+test(
+	"下忍の個体は、自分の軍を止める落石の岩の向こうの単騎の将へは斬りかからず、岩が消えたら選べる（#114）",
+	function()
+		local mato: { Tanki.SemeMato } = {
+			{ id = "Jonin2", gun = "Tekigun", x = 0, z = -12 },
+			{ id = "Jonin3", gun = "Tekigun", x = 20, z = 30 },
+		}
+		local mikata = { Mikatagun = { IWA }, Tekigun = { IWA } }
+		-- 岩が無ければ、近い Jonin2 へ斬りかかる
+		expect(Tanki.semeOf({ kotai("G1", 0, 12) }, mato, nil, PARAMS, ZENSEN).G1).toBe("Jonin2")
+		-- 岩の向こうの Jonin2 は選ばず、岩のこちら側の Jonin3 を選ぶ（こちら側の将は今までどおり）
+		expect(Tanki.semeOf({ kotai("G1", 0, 12) }, mato, nil, PARAMS, ZENSEN, mikata).G1).toBe("Jonin3")
+		-- 岩のこちら側に将がいなければ斬りかからない
+		expect(Tanki.semeOf({ kotai("G1", 0, 12) }, { mato[1] }, nil, PARAMS, ZENSEN, mikata).G1).toBe(nil)
+		-- 岩が消えたら（並びが空なら）選べる
+		local kieta = { Mikatagun = {}, Tekigun = {} }
+		expect(Tanki.semeOf({ kotai("G1", 0, 12) }, { mato[1] }, nil, PARAMS, ZENSEN, kieta).G1).toBe("Jonin2")
+		-- 並びの端の外を回る線（x が 20 より外）は横切らない
+		local soto: { Tanki.SemeMato } = { { id = "Jonin4", gun = "Tekigun", x = 25, z = -12 } }
+		expect(Tanki.semeOf({ kotai("G1", 25, 12) }, soto, nil, PARAMS, ZENSEN, mikata).G1).toBe("Jonin4")
+		-- 見るのは個体の軍を止める岩（相手の軍だけを止める岩なら、今までどおり選ぶ）
+		local tekiDake = { Mikatagun = {}, Tekigun = { IWA } }
+		expect(Tanki.semeOf({ kotai("G1", 0, 12) }, { mato[1] }, nil, PARAMS, ZENSEN, tekiDake).G1).toBe("Jonin2")
+		-- 道の障壁の壁もあれば、両方を見る
+		local kabe: Kotaisen.Mitooshi = function(ax: number, _az: number, bx: number, _bz: number): boolean
+			return not (math.min(ax, bx) < 5 and math.max(ax, bx) > 5)
+		end
+		expect(Tanki.semeOf({ kotai("G1", 0, 12) }, mato, kabe, PARAMS, ZENSEN, mikata).G1).toBe(nil)
+	end
+)
+
+test(
+	"斬りかかっている将との間に岩が来たら続けず、岩のこちら側の将を選び直す。追う伏兵の個体も岩の向こうの追う将へは入らない（#114 #113）",
+	function()
+		local mato: { Tanki.SemeMato } = {
+			{ id = "Jonin2", gun = "Tekigun", x = 0, z = -12 },
+			{ id = "Jonin3", gun = "Tekigun", x = 20, z = 30 },
+		}
+		local mikata = { Mikatagun = { IWA }, Tekigun = {} }
+		-- 岩が無い間は、続けられる将を続ける
+		expect(Tanki.semeOf({ kotai("G1", 0, 12, "Jonin2", 1) }, mato, nil, PARAMS, ZENSEN).G1).toBe("Jonin2")
+		-- 岩が来たら続けず、次に選べるこちら側の将へ替える（無ければ斬りかからない）
+		expect(Tanki.semeOf({ kotai("G1", 0, 12, "Jonin2", 1) }, mato, nil, PARAMS, ZENSEN, mikata).G1).toBe("Jonin3")
+		expect(Tanki.semeOf({ kotai("G1", 0, 12, "Jonin2", 1) }, { mato[1] }, nil, PARAMS, ZENSEN, mikata).G1).toBe(nil)
+		-- 岩の向こうの将を追う伏兵の個体は、追う将の枠へ入らない（個体戦の相手を持つ個体も回らない）。こちら側の追う個体は入る
+		local tsuigeki = Tanki.semeOf({
+			oikake("F1", 0, 12, "Jonin2"),
+			kosenKotai("F2", 2, 12, "Jonin2"),
+			oikake("F3", 0, -20, "Jonin2"),
+			kosenKotai("F4", 2, -20, "Jonin2"),
+		}, { mato[1] }, nil, PARAMS, ZENSEN, mikata)
+		expect(tsuigeki.F1).toBe(nil)
+		expect(tsuigeki.F2).toBe(nil)
+		expect(tsuigeki.F3).toBe("Jonin2")
+		expect(tsuigeki.F4).toBe("Jonin2")
+		-- 追う将の枠を続けている伏兵の個体も、間に岩が来たら続けない
+		local tsuzuke = Tanki.semeOf(
+			{ oikake("F1", 0, 12, "Jonin2", "Jonin2", 1) },
+			{ mato[1] },
+			nil,
+			PARAMS,
+			ZENSEN,
+			mikata
+		)
+		expect(tsuzuke.F1).toBe(nil)
 	end
 )
 

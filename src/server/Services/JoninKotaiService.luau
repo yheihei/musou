@@ -95,6 +95,8 @@
 -- - 窓口の SetJoninAI false で戦いと秘計の判断を止める（個体は戻る位置へ戻る）。UseKata で型を1回出させる
 -- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、出す位置を通れる範囲の中へ寄せ、歩く先（相手への
 --   間合い・戻る位置）を壁を回り込む次の点にし（MichiShohekiService.nextPoint）、壁の向こうの相手を狙わない。
+--   自分の軍を止める落石の岩の向こうの相手も、型で狙わない（Rakuseki.mitooshiOf。データの上の戦いの相手と同じ岩。#114 の PM判断
+--   2026-10-24 15:45・17:45「岩を挟んだまま相互ダメージを継続しない」。狙っている相手との間に岩が来たら次の判断で選び直す）。
 --   上忍が戻る位置へ歩くときは、データの歩きと同じく自分の軍を止める落石の岩の並びを除いた迂回路をたどる（#129 の PM判断
 --   2026-10-22 09:45。迂回路が無ければ JoninService が戻る位置を、今いる側から行ける拠点かとどまる位置に替える）。
 --   飛んでも倒れてもいない個体が範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻し、データの位置も合わせる。
@@ -118,6 +120,7 @@ local Kata = require(ReplicatedStorage.Shared.Kata)
 local KyotenKogeki = require(ReplicatedStorage.Shared.KyotenKogeki)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
+local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stats = require(ReplicatedStorage.Shared.Stats)
@@ -128,6 +131,7 @@ local FumikomiDosa = require(script.Parent.Parent.Combat.FumikomiDosa)
 local Hanno = require(script.Parent.Parent.Combat.Hanno)
 local Hitbox = require(script.Parent.Parent.Combat.Hitbox)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
+local ButaiService = require(script.Parent.ButaiService)
 local DamageService = require(script.Parent.DamageService)
 local EnemyService = require(script.Parent.EnemyService)
 local JoninService = require(script.Parent.JoninService)
@@ -1151,10 +1155,12 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	local candidates: { Kata.Candidate<Instance> } = {}
 	local positionOf: { [Instance]: Vector3 } = {}
 	local zoneOfRef: { [Instance]: Kata.Clamp } = {}
+	-- 道の障壁を置いている間は壁の向こうの、自分の軍を止める落石の岩があれば岩の向こうの相手を狙わない（#114）
+	local mitooshi = Rakuseki.mitooshiOf(ButaiService.iwaOf(kotai.gun), MichiShohekiService.mitooshi)
+		or MichiShohekiService.mitooshi
 	for _, target in aite.list() do
 		local at: Vector3 = target.position
-		-- 道の障壁を置いている間は、壁の向こうの相手を狙わない
-		if not MichiShohekiService.mitooshi(here.x, here.z, at.X, at.Z) then
+		if not mitooshi(here.x, here.z, at.X, at.Z) then
 			continue
 		end
 		local clamp = if target.ref:IsA("Player") then zone else karadaZone

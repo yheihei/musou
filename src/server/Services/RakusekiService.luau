@@ -34,7 +34,8 @@
 --   岩がある間に、個体を出す・置き直す位置（下忍と増援の個体を部隊の周りに出す・上忍と首領の個体をデータの位置に出す・道の障壁の
 --   外から戻す・窓口で敵を出す）が、その個体の軍を止める岩の並びの中なら、同じ決まり（Rakuseki.sotoOf）で岩の外へ寄せる
 --   （sotoOf。#99。地面の高さの計算は岩を数えないので、そのままだと柱の中に出て地面の下へ落ちる）。EnemyService は、このモジュールが
---   KyotenService を通して読んでいて、向こうからは読めないので、setIwaSotoProvider で渡す。
+--   KyotenService を通して読んでいて、向こうからは読めないので、setIwaSotoProvider で渡す。見えている所の個体が岩の向こうの相手を
+--   選ばず、岩越しに攻撃を当てないのに使う岩の並びも、同じ理由で setIwaProvider で渡す（#114 の PM判断 2026-10-24 15:45・17:45）。
 --   下忍と増援の個体を出す位置の候補は、部隊の位置から見て岩の向こう（yokogiru）なら選ばず、寄せた先がほかの体に重なるときも
 --   選ばない（GeninKotaiService。選ばなかった数は noteMiokuri で窓口に数える）。
 --   岩を落としたら、岩が移動を止める軍（両軍）ごとに otoshita を発火する。HoshinService が、その軍の方針で動く部隊の行き先を
@@ -875,6 +876,9 @@ function RakusekiService.start()
 	MichiShohekiService.setPlayerSotoProvider(RakusekiService.sotoOfPlayer)
 	HaichiService.setPlayerSotoProvider(RakusekiService.sotoOfPlayer)
 	EnemyService.setIwaSotoProvider(RakusekiService.sotoOf)
+	-- 見えている所の下忍の個体が、岩の向こうの相手を選ばず、岩越しに攻撃を当てないのに、EnemyService が見る（#114 の PM判断
+	-- 2026-10-24 15:45・17:45）
+	EnemyService.setIwaProvider(narabiListOf)
 	-- 部隊のデータが進む一歩がその軍を止める岩を横切らないかを、ButaiService が見る（#99 の PM判断 2026-10-23 15:45）
 	ButaiService.setIwaProvider(narabiListOf)
 	StageService.started:Connect(function()
