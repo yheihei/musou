@@ -1047,7 +1047,7 @@ local SNAPSHOT = {
 		GroupDistance = 80,
 	},
 	GeninKotai = {
-		MaxKotai = 60,
+		MaxKotai = 80,
 		MikataRate = 0.25,
 		MikataReclaimStep = 2,
 		Interval = 0.5,
@@ -1062,12 +1062,12 @@ local SNAPSHOT = {
 	},
 	KotaiPool = {
 		Prewarm = {
-			Mikatagun = 15,
-			Tekigun = 60,
+			Mikatagun = 20,
+			Tekigun = 80,
 		},
 		MaxIdle = {
-			Mikatagun = 23,
-			Tekigun = 90,
+			Mikatagun = 30,
+			Tekigun = 120,
 		},
 		PrewarmPerFrame = 2,
 	},
@@ -1083,7 +1083,7 @@ local SNAPSHOT = {
 		KeikaiAkka = 0.2,
 		IdouSokudo = 2,
 		GekihaGo = 1,
-		JuyoShikii = { 40, 48, 60 },
+		JuyoShikii = { 40, 48, 60, 80 },
 		BamenJuyo = 40,
 		BamenMax = 20,
 		KanbikiWariai = 0.9,

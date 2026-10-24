@@ -683,10 +683,10 @@ test(
 )
 
 test(
-	"上限を 48・60 に替えても、味方軍の枠は取り分の MikataRate（1人で 12・15、離れた2人で 6・7 ずつ）で、まとまりの配分は同じ決まり（#76）",
+	"上限を 48・60・80 に替えても、味方軍の枠は取り分の MikataRate（1人で 12・15・20、離れた2人で 6・7・10 ずつ）で、まとまりの配分は同じ決まり（#76）",
 	function()
 		local butai = { mikata("m1", 0, 40, 30), teki("t1", 0, -40, 90) }
-		for cap, solo in { [40] = 10, [48] = 12, [60] = 15 } do
+		for cap, solo in { [40] = 10, [48] = 12, [60] = 15, [80] = 20 } do
 			local plan = planOf(butai, nil, cap)
 			local group = plan.groups[1]
 			expect(group.share).toBe(cap)
@@ -700,7 +700,7 @@ test(
 		local pair = { { id = "A", x = 0, z = 0 }, { id = "B", x = 400, z = 0 } }
 		local pairButai =
 			{ mikata("m1", 0, 40, 30), teki("t1", 0, -40, 90), mikata("m2", 400, 40, 30), teki("t2", 400, -40, 90) }
-		for cap, each in { [40] = 5, [48] = 6, [60] = 7 } do
+		for cap, each in { [40] = 5, [48] = 6, [60] = 7, [80] = 10 } do
 			local plan = planOf(pairButai, pair, cap)
 			expect(#plan.groups).toBe(2)
 			for _, group in plan.groups do
@@ -712,16 +712,22 @@ test(
 )
 
 test(
-	"既定の上限 60・割合 0.25 では、離れた1人の取り分 60・味方軍の上限 15、2人は 30・7 ずつ、3人は 20・5 ずつ、4人は 15・3 ずつで、両軍の目標の合計は上限ちょうど（#76）",
+	"既定の上限 80・割合 0.25 では、離れた1人の取り分 80・味方軍の上限 20、2人は 40・10 ずつ、3人は 27・27・26 で 6 ずつ、4人は 20・5 ずつで、両軍の目標の合計は上限ちょうど（#76 の PM判断 2026-10-24 09:38）",
 	function()
 		local p = Config.GeninKotai
-		expect(p.MaxKotai).toBe(60)
+		expect(p.MaxKotai).toBe(80)
 		expect(p.MikataRate).toBe(0.25)
-		-- 人数ごとの { 取り分, 味方軍の上限 }。パーティーの上限の人数まで
-		local expected = { { 60, 15 }, { 30, 7 }, { 20, 5 }, { 15, 3 } }
+		-- 人数ごとの、まとまりの順の取り分と味方軍の上限。パーティーの上限の人数まで。
+		-- 3人は 80 を割り切れず、端数の 2 は先のまとまりから1つずつ足す（KotaiHaibun.split）
+		local expected = {
+			{ shares = { 80 }, mikataCap = 20 },
+			{ shares = { 40, 40 }, mikataCap = 10 },
+			{ shares = { 27, 27, 26 }, mikataCap = 6 },
+			{ shares = { 20, 20, 20, 20 }, mikataCap = 5 },
+		}
 		expect(#expected).toBe(Config.Party.MaxMembers)
-		for count, pair in expected do
-			local share, mikataCap = pair[1], pair[2]
+		for count, case in expected do
+			local mikataCap = case.mikataCap
 			local members: { KotaiHaibun.Member } = {}
 			local butai: { GeninKotai.ButaiState } = {}
 			for index = 1, count do
@@ -735,9 +741,9 @@ test(
 			expect(#plan.groups).toBe(count)
 			local held = {}
 			for index, group in plan.groups do
-				expect(group.share).toBe(share)
+				expect(group.share).toBe(case.shares[index])
 				expect(group.mikataCap).toBe(mikataCap)
-				expect(group.quota).toBe(share)
+				expect(group.quota).toBe(case.shares[index])
 				expect(group.mikataTarget).toBe(mikataCap)
 				held[index] = group.mikataTarget
 			end
@@ -745,7 +751,7 @@ test(
 			local tekiPlan = GeninKotai.tekiTargets(plan, held)
 			for index = 1, count do
 				expect(plan.mikataTargets[`m{index}`]).toBe(mikataCap)
-				expect(tekiPlan.targets[`t{index}`]).toBe(share - mikataCap)
+				expect(tekiPlan.targets[`t{index}`]).toBe(case.shares[index] - mikataCap)
 			end
 			expect(sum(plan.mikataTargets) + sum(tekiPlan.targets)).toBe(p.MaxKotai)
 		end
@@ -1185,14 +1191,58 @@ test(
 )
 
 test(
-	"模擬: 既定の値（上限 60・割合 0.25・返却 2）では、1人の近くの敵軍が上限まで出ていると、味方軍は 2 体ずつ返させて 15 体まで出て敵軍は 45 体になり、撃破で空いた枠は味方軍に先に回る",
+	"模擬: 既定の値（上限 80・割合 0.25・返却 2）では、1人の近くの敵軍が上限まで出ていると、味方軍は 2 体ずつ返させて 20 体まで出て敵軍は 60 体になり、撃破で空いた枠は味方軍に先に回る（#76 の PM判断 2026-10-24 09:38）",
 	function()
 		local p = Config.GeninKotai
 		local sim = newSim(ONE, {
 			{ id = "M", gun = "Mikatagun", x = 0, z = 110, heisu = 40, present = 0 },
-			{ id = "T", gun = "Tekigun", x = 0, z = -110, heisu = 90, present = 60 },
+			{ id = "T", gun = "Tekigun", x = 0, z = -110, heisu = 120, present = 80 },
 		})
 		sim.settei = { cap = p.MaxKotai, rate = p.MikataRate, step = p.MikataReclaimStep, maxPerTick = p.MaxPerTick }
+		local history = {}
+		for _ = 1, 11 do
+			simStep(sim)
+			table.insert(history, presentOf(sim))
+			-- 両軍の合計は上限を、味方軍は 1人の味方軍の枠を超えない
+			expect(sim.butai[1].present + sim.butai[2].present <= p.MaxKotai).toBe(true)
+			expect(sim.butai[1].present <= math.floor(p.MaxKotai * p.MikataRate + 1e-9)).toBe(true)
+		end
+		-- 味方軍の目標 20 は step の倍数なので、10 回の判断で 2 体ずつ返させて届く
+		expect(history).toEqual({
+			{ M = 2, T = 78 },
+			{ M = 4, T = 76 },
+			{ M = 6, T = 74 },
+			{ M = 8, T = 72 },
+			{ M = 10, T = 70 },
+			{ M = 12, T = 68 },
+			{ M = 14, T = 66 },
+			{ M = 16, T = 64 },
+			{ M = 18, T = 62 },
+			{ M = 20, T = 60 },
+			{ M = 20, T = 60 },
+		})
+		expect(sim.requests.counts.M).toBe(nil)
+		-- 両軍の個体が倒れたら兵数も減る。空いた枠は味方軍に先に回り（その判断では敵軍を補充しない）、次の判断で敵軍が戻る
+		simKill(sim, "T", 5)
+		simKill(sim, "M", 3)
+		local _, stopped = simStep(sim)
+		expect(stopped).toEqual({ true })
+		expect(presentOf(sim)).toEqual({ M = 20, T = 55 })
+		simStep(sim)
+		expect(presentOf(sim)).toEqual({ M = 20, T = 60 })
+		expect(simButai(sim, "M").heisu).toBe(37)
+		expect(simButai(sim, "T").heisu).toBe(115)
+	end
+)
+
+test(
+	"模擬: 上限を 60（10/24 までの既定。窓口の SetMaxKotai 60）にすると、1人の近くの敵軍が上限まで出ていても、味方軍は 2 体ずつ返させて 15 体まで出て敵軍は 45 体になり、撃破で空いた枠は味方軍に先に回る",
+	function()
+		local sim = newSim(ONE, {
+			{ id = "M", gun = "Mikatagun", x = 0, z = 110, heisu = 40, present = 0 },
+			{ id = "T", gun = "Tekigun", x = 0, z = -110, heisu = 90, present = 60 },
+		})
+		sim.settei = { cap = 60, rate = RATE, step = STEP, maxPerTick = MAX_PER_TICK }
 		local history = {}
 		for _ = 1, 9 do
 			simStep(sim)
