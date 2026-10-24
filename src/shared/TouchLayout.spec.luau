@@ -1,6 +1,8 @@
 --!strict
 local Config = require("./Config")
+local GekihaEnshutsu = require("./GekihaEnshutsu")
 local Hikei = require("./Hikei")
+local HudKankaku = require("./HudKankaku")
 local TouchLayout = require("./TouchLayout")
 local testkit = require("@testkit")
 
@@ -1244,5 +1246,153 @@ test(
 		local before = TouchLayout.pcKoteiFudaOf(640, 620, 0)
 		local after = TouchLayout.pcKoteiFudaOf(640, 620, 0, nil, true)
 		expect(sameRect(before, after)).toBe(false)
+	end
+)
+
+-- スマホの小さい画面の代表の寸法（#119 の PM判断 2026-10-24 17:45 の確認条件）。PHONES に、ノッチを除かない横画面の全体と、
+-- 左右のノッチだけを除いた iPhone 14 を足す
+local SUMAHO_PHONES = table.clone(PHONES)
+table.insert(SUMAHO_PHONES, { name = "iPhone 14 の横画面の全体", width = 844, height = 390 })
+table.insert(SUMAHO_PHONES, { name = "iPhone 15 Pro Max の横画面の全体", width = 932, height = 430 })
+table.insert(SUMAHO_PHONES, { name = "iPhone 14（左右のノッチを除く）", width = 750, height = 390 })
+
+-- 2つの範囲の間（横と縦の離れの大きいほう。重なれば 0 以下）。overlaps(a, b, g) が false になるのは、この値が g 以上のとき
+local function kankakuOf(a: TouchLayout.Rect, b: TouchLayout.Rect): number
+	local dx = math.max(b.x - (a.x + a.width), a.x - (b.x + b.width))
+	local dy = math.max(b.y - (a.y + a.height), a.y - (b.y + b.height))
+	return math.max(dx, dy)
+end
+
+-- タッチの操作（7つのボタン・標準のジャンプボタン・移動のサムスティックの範囲）の名前
+local SOSA = {
+	Attack = true,
+	ChargeKogeki = true,
+	Guard = true,
+	Ougi = true,
+	Hikei1 = true,
+	Hikei2 = true,
+	Hikei3 = true,
+	Jump = true,
+	Thumbstick = true,
+}
+
+test(
+	"スマホの小さい画面の省スペース版の固定札は、代表のスマホで、重要な情報（戦況・ミニマップ・秘計の知らせ・撃破・左下の体力・台詞と保護の間に寄せた台詞・保護の表示・節目の大見出しと連続撃破の札）とも、タッチの操作（7つのボタン・ジャンプボタン・サムスティックの範囲）とも Gap 以上離れる（#119 の PM判断 2026-10-24 17:45）",
+	function()
+		local gap = Config.TouchControls.Gap
+		-- 置き場所と、重要な情報・タッチの操作との一番近い間（実際の画面のピクセル。下限は Gap に倍率を掛けた値）。
+		-- 下の段の真ん中は台詞とサムスティックの範囲、戦況の真下の左は戦況（ちょうど Gap）と秘計の3枚目かサムスティックの範囲、
+		-- 戦況の右はミニマップ（と秘計の知らせ）とガード・奥義が一番近い
+		local expected = {
+			["iPhone SE"] = { "BottomCenter", 28.85, 10.13 },
+			["小さい Android"] = { "BottomCenter", 25.94, 7.43 },
+			["iPhone 14（ノッチとホームバーを除く）"] = { "BelowStatusLeft", 5.83, 11.52 },
+			["iPhone 15 Pro Max（ノッチとホームバーを除く）"] = { "TopRight", 9.11, 165.91 },
+			["横長の Android"] = { "BelowStatusLeft", 5.66, 26.57 },
+			["iPhone SE（第1世代）"] = { "FreeSpace", 4.91, 4.91 },
+			["iPhone 14 の横画面の全体"] = { "TopRight", 13.74, 188.02 },
+			["iPhone 15 Pro Max の横画面の全体"] = { "TopRight", 18.49, 210.65 },
+			["iPhone 14（左右のノッチを除く）"] = { "TopRight", 13.74, 188.02 },
+		}
+		local failures = {}
+		for _, phone in SUMAHO_PHONES do
+			local layout = TouchLayout.compute(phone.width, phone.height, nil, true)
+			local kotei = layout.koteiFuda
+			if not kotei then
+				error(`{phone.name}: 固定札を置けない`)
+			end
+			local parts = touchAvoidedOf(layout)
+			-- 撃破の表示の節目の大見出しと連続撃破の札（置ける画面だけ）。再出撃の保護の前と後の両方の置き場所
+			for _, lift in { 0, HUD_LIFT } do
+				local basho = GekihaEnshutsu.touchBashoOf(layout, lift)
+				if basho.fushime then
+					table.insert(parts, { name = `Fushime{lift}`, rect = basho.fushime })
+				end
+				if basho.renzoku then
+					table.insert(parts, { name = `Renzoku{lift}`, rect = basho.renzoku })
+				end
+			end
+			local joho, sosa = math.huge, math.huge
+			for _, part in parts do
+				local kankaku = kankakuOf(kotei, part.rect)
+				if kankaku < gap - 1e-6 then
+					table.insert(failures, `{phone.name}: {part.name} との間が {kankaku}`)
+				end
+				if SOSA[part.name] then
+					sosa = math.min(sosa, kankaku * layout.scale)
+				else
+					joho = math.min(joho, kankaku * layout.scale)
+				end
+			end
+			local case = expected[phone.name]
+			expect(layout.koteiFudaBasho).toBe(case[1])
+			expect(layout.koteiFudaCompact).toBe(true)
+			expect(joho).toBeNear(case[2], 0.01)
+			expect(sosa).toBeNear(case[3], 0.01)
+		end
+		expect(failures).toEqual({})
+	end
+)
+
+test(
+	"スマホの小さい画面の固定札は、同じ画面の大きさなら戦闘中に変わる入力で動かない。秘計の枚は持ち込みの数によらず持ち込める数ぶん、秘計の知らせは積める件数ぶんの範囲を避け、節目の大見出しと連続撃破の札は固定札を避けて置くので、置き直さない。ゲームパッドで PC の配置に替えたときだけ PC の配置の位置へ移るか、出さない（#119 の PM判断 2026-10-24 17:45）",
+	function()
+		local gap = Config.TouchControls.Gap - 1e-6
+		-- スマホにゲームパッドをつないで PC の配置になったときの置き場所と左上（安全な範囲のピクセル）。無い画面は固定札を出さず、
+		-- 中にいる拠点はワールドの名札で出す
+		local pcExpected = {
+			["iPhone 14 の横画面の全体"] = { "BelowStatusLeft", 142, 82 },
+			["iPhone 15 Pro Max の横画面の全体"] = { "BelowStatusLeft", 186, 82 },
+			["iPhone 14（左右のノッチを除く）"] = { "TopLeft", 24, 82 },
+		}
+		for _, phone in SUMAHO_PHONES do
+			local width, height = phone.width, phone.height
+			local layout = TouchLayout.compute(width, height, nil, true)
+			local kotei = layout.koteiFuda
+			if not kotei then
+				error(`{phone.name}: 固定札を置けない`)
+			end
+			local before = table.clone(kotei)
+			-- 配置は画面の大きさとスマホの小さい画面かだけで決まり、何度決めても同じ
+			expect(sameRect(TouchLayout.compute(width, height, nil, true).koteiFuda, before)).toBe(true)
+			-- 秘計の枚は、持ち込んだ数によらず持ち込める数のすべての枚の範囲を置く（使っても数えても動かない）
+			expect(#layout.hikei).toBe(Hikei.MOCHIKOMI_MAX)
+			-- 秘計の知らせは、出ていないときも積める件数のすべての範囲（実際の画面の高さ）
+			expect(layout.hikeiNotice.height * layout.scale).toBeNear(
+				(56 + HudKankaku.Narabi) * Config.TouchControls.HikeiNoticeMax * layout.hikeiNoticeScale,
+				1e-6
+			)
+			-- 節目の大見出しと連続撃破の札は、再出撃の保護の前と後のどちらでも固定札を避けて置き、配置の固定札を書き換えない
+			for _, lift in { 0, HUD_LIFT } do
+				local basho = GekihaEnshutsu.touchBashoOf(layout, lift)
+				for _, r in { basho.fushime, basho.renzoku } do
+					if r and TouchLayout.overlaps(kotei, r, gap) then
+						error(`{phone.name}: 保護 {lift} の撃破の表示が固定札と重なる`)
+					end
+				end
+			end
+			expect(sameRect(layout.koteiFuda, before)).toBe(true)
+			-- ゲームパッドで PC の配置になったとき。持ち込みの数（0〜3 枚）では動かない
+			local pcKotei, pcBasho, pcCompact = TouchLayout.pcKoteiFudaOf(width, height, 0, nil, true)
+			for count = 1, Hikei.MOCHIKOMI_MAX do
+				expect(sameRect(TouchLayout.pcKoteiFudaOf(width, height, count, nil, true), pcKotei)).toBe(true)
+			end
+			local case = pcExpected[phone.name]
+			if case then
+				if not pcKotei then
+					error(`{phone.name}: PC の配置で固定札を置けない`)
+				end
+				expect(pcBasho).toBe(case[1])
+				expect(pcCompact).toBe(true)
+				expect({ pcKotei.x, pcKotei.y, pcKotei.width, pcKotei.height }).toEqual({
+					case[2],
+					case[3],
+					KOTEI_COMPACT_WIDTH,
+					KOTEI_COMPACT_HEIGHT,
+				})
+			else
+				expect(pcKotei).toBe(nil)
+			end
+		end
 	end
 )
