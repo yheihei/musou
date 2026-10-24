@@ -420,10 +420,8 @@ test(
 			expect((utf8.len(tanbun) :: number) < (utf8.len(Hikei.describe(id)) :: number)).toBe(true)
 		end
 		local duration = Config.Hikei.Duration
-		-- 秒数は Config.luau の効果時間。落石は一本道の例外を末尾に残す
-		expect(Hikei.tanbunOf("Fukuhei")).toBe(
-			`足元に部隊を{duration.Fukuhei}秒潜ませ、近づく敵を奇襲する`
-		)
+		-- 秒数は Config.luau の効果時間。伏兵は期限が無いので秒数を出さない（#113）。落石は一本道の例外を末尾に残す
+		expect(Hikei.tanbunOf("Fukuhei")).toBe("足元に部隊を潜ませ、近づく敵を奇襲する")
 		expect(Hikei.tanbunOf("Rakuseki")).toBe(
 			`道を塞ぎ、敵の兵站を切る（一本道は{duration.Rakuseki}秒）`
 		)

@@ -962,6 +962,9 @@ export type MinimapSection = {
 	-- 見ている対象のワールドの印（MinimapController）
 	ChumokuMarkHeight: number,
 	ChumokuMarkMaxDistance: number,
+	-- 仕掛けた秘計の×の強調（Shikake.luau）
+	ShikakeKyochoTime: number,
+	ShikakeKyochoScale: number,
 }
 
 export type TouchControlsSection = {
@@ -3106,9 +3109,9 @@ local Config: Config = {
 
 	-- 秘計。持ち込みの上限枚数はボタンの数に合わせた仕様値なので Hikei.luau に置く
 	Hikei = {
-		-- 効果時間（秒）。ここに無い秘計の効果は期限なし（兵糧庫と爆破罠は拠点を失うまで残る）
+		-- 効果時間（秒）。ここに無い秘計の効果は期限なし（兵糧庫と爆破罠は拠点を失うまで残り、伏兵はその戦闘で奇襲するまで潜む。
+		-- 伏兵の 120 秒は #113 の PM判断 2026-10-24 で撤廃した）
 		Duration = {
-			Fukuhei = 120, -- 伏兵部隊が潜んでいられる時間
 			Rakuseki = 90, -- 岩が道を塞いでいる時間
 			Chohatsu = 15, -- 相手の上忍を誘い出す時間
 			Kishinka = 60,
@@ -3124,8 +3127,9 @@ local Config: Config = {
 	},
 
 	-- 秘計の伏兵。発動者の足元に潜ませる伏兵部隊と、近づいた相手への奇襲。判定は Fukuhei.luau にある。
-	-- 潜んでいられる時間は Hikei 節の Duration.Fukuhei。奇襲した味方軍の伏兵部隊は攻略の方針に入る（#113）。きっかけの敵将が
-	-- 近くにいる間は、先にその将を追って攻める（#113 の PM判断 2026-10-24 00:40）
+	-- 潜んでいられる時間の期限は無く、その戦闘で奇襲するまで潜む（#113 の PM判断 2026-10-24。前は Hikei 節の Duration.Fukuhei の
+	-- 120 秒）。奇襲した味方軍の伏兵部隊は攻略の方針に入る（#113）。きっかけの敵将が近くにいる間は、先にその将を追って攻める
+	-- （#113 の PM判断 2026-10-24 00:40）
 	Fukuhei = {
 		Heisu = 20, -- 伏兵部隊の兵数
 		KishuRadius = 40, -- 相手の部隊の中心かプレイヤーがこの距離（スタッド）まで近づくと奇襲する
@@ -3563,6 +3567,10 @@ local Config: Config = {
 		-- 見ている対象の上に出す、ワールドの印「◆」の地面からの高さ（スタッド）と、印を出す一番遠い距離（スタッド。仮の値）
 		ChumokuMarkHeight = 11,
 		ChumokuMarkMaxDistance = 600,
+		-- 仕掛けた秘計（伏兵・爆破罠）の×（#113・#116 の PM判断 2026-10-24。判断は Shikake.luau）。爆破罠が爆発したら、
+		-- 元の×をこの秒数だけ強調してから消す（仮の値）。強調の間は×をこの倍率まで大きくしてから薄れさせる（仮の値）
+		ShikakeKyochoTime = 1.2,
+		ShikakeKyochoScale = 2,
 	},
 
 	-- スマホ横画面の戦闘の操作ボタン（タッチの操作）。配置の計算は TouchLayout.luau、出すかの判断は TouchControls.luau にある。

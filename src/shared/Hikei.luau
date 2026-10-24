@@ -93,8 +93,9 @@ local definitions: { [string]: Definition } = {
 	Fukuhei = {
 		id = "Fukuhei",
 		displayName = "伏兵",
-		description = "足元に味方の部隊を{秒}秒潜ませ、近づいた敵の部隊を奇襲して士気を下げる",
-		tanbun = "足元に部隊を{秒}秒潜ませ、近づく敵を奇襲する",
+		-- 期限は無く、その戦闘で奇襲するまで潜む（#113 の PM判断 2026-10-24。前は {秒} に 120 秒を入れていた）
+		description = "足元に味方の部隊を潜ませ、近づいた敵の部隊を奇襲して士気を下げる",
+		tanbun = "足元に部隊を潜ませ、近づく敵を奇襲する",
 		kyoka = false,
 		target = "Underfoot",
 		affects = "Own",

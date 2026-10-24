@@ -1496,7 +1496,6 @@ local SNAPSHOT = {
 	},
 	Hikei = {
 		Duration = {
-			Fukuhei = 120,
 			Rakuseki = 90,
 			Chohatsu = 15,
 			Kishinka = 60,
@@ -1814,6 +1813,8 @@ local SNAPSHOT = {
 		ChumokuKeepDistance = 160,
 		ChumokuMarkHeight = 11,
 		ChumokuMarkMaxDistance = 600,
+		ShikakeKyochoTime = 1.2,
+		ShikakeKyochoScale = 2,
 	},
 	TouchControls = {
 		DesignWidth = 1120,

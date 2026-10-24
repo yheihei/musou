@@ -1,8 +1,8 @@
 --!strict
 -- 秘計の伏兵。発動者の足元に味方の部隊（伏兵部隊）を潜ませ、近づいた相手の部隊・上忍か首領・プレイヤーを奇襲して士気を下げる。
 -- 伏兵部隊は部隊のデータ（ButaiService）で持ち、潜んでいる間は印（Butai.fukuhei）を付ける。
--- 奇襲の判定は ReplicatedStorage.Shared.Fukuhei、兵数と距離は Config.luau の Fukuhei 節、潜んでいられる時間は
--- Hikei 節の Duration.Fukuhei にある。発動の入口・使用記録・効果の時間管理は HikeiService にある。
+-- 奇襲の判定は ReplicatedStorage.Shared.Fukuhei、兵数と距離は Config.luau の Fukuhei 節にある。潜んでいられる時間の期限は無い
+-- （#113 の PM判断 2026-10-24。前は Hikei 節の Duration.Fukuhei の 120 秒）。発動の入口・使用記録・効果の管理は HikeiService にある。
 --
 -- - 設計の表の「指定地点」は、発動者の足元とする。置いた位置が拠点の範囲の中なら、その拠点を最後にいた拠点として持つ
 -- - 設置地点の SecchiKinshiRadius 以内に生きている相手がいれば、兵を引き出す前と部隊を作る前に断り、理由（NearTeki）を返す
@@ -43,13 +43,16 @@
 --   共用枠を使わせる（#181 の PM判断 2026-10-24 09:52 の見直し条件「発動した伏兵が枠待ちで攻撃できない」。ほかの味方の部隊の
 --   見えている兵が味方軍の枠を押さえて、伏兵の兵が出なかった）。交戦が終わって攻略の方針に戻った後は、ほかの部隊と同じ
 -- - 奇襲は伏兵の実発火として HikeiService.hakka に渡し、伏兵を使ったプレイヤーの本人に秘計の墨帯のカットインを出させる
---   （#182 の PM判断 2026-10-22 18:47。本人がその場を離れていても届く。上忍と首領の伏兵は送らない）。潜んだまま期限が切れたときと
+--   （#182 の PM判断 2026-10-22 18:47。本人がその場を離れていても届く。上忍と首領の伏兵は送らない）。潜んだまま撤去されたときと
 --   ステージの終わりでは渡さない
--- - 奇襲せずに潜んでいられる時間が過ぎるか、ステージが終わったら、伏兵部隊は消える（兵数の減少には数えない）
--- - 潜んでいる間は、味方軍の伏兵部隊なら足元に仮の見た目（草むらと「伏兵」の札）を置く。高さは地面に合わせる。
---   敵軍の伏兵部隊はプレイヤーに見つからないよう見た目を出さない。奇襲したら見た目を片付ける
+-- - 潜む時間の期限は無く、その戦闘で奇襲するまで潜む（#113 の PM判断 2026-10-24。敵軍の伏兵部隊も同じ。戦闘をまたいで残さない）。
+--   奇襲せずにステージが終わったら、伏兵部隊は消える（兵数の減少には数えない）
+-- - 世界には置物も札も出さない（#113 の PM判断 2026-10-24。前は味方軍の伏兵部隊の足元に草むらと「伏兵 N」の札を置いていた）。
+--   味方軍の伏兵部隊の場所は、ミニマップに×だけを出す（MinimapService.setShikake。敵軍の伏兵部隊は出さない。潜んでいる伏兵部隊は
+--   どちらの軍でも ReplicatedStorage.Butai にも置かない（ButaiService））。×は、奇襲したとき・兵が 0 になって消えたなどで
+--   撤去したとき（部隊を進める間隔ごとに確かめる）・ステージが終わったときに外す（MinimapService.removeShikake）
 -- - 軍団の帳簿を使うステージ（#181。今は全ステージ）の間だけ、GundanService が setHeisuProvider で伏兵部隊の兵数を出所の軍団の
---   予備兵から決める。0 兵なら発動せず、理由（NoYobihei）を返す（使用回数を消費しない）。潜んだまま期限が切れたら、
+--   予備兵から決める。0 兵なら発動せず、理由（NoYobihei）を返す（使用回数を消費しない）。潜んだままステージが終わったら、
 --   伏兵部隊を返却（ButaiService.remove の Henkyaku）で外し、生き残りを同じ軍団の予備兵へ戻す。登録していなければ今までどおり
 
 local HttpService = game:GetService("HttpService")
@@ -58,10 +61,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fukuhei = require(ReplicatedStorage.Shared.Fukuhei)
-local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local Shikake = require(ReplicatedStorage.Shared.Shikake)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
@@ -72,29 +75,17 @@ local HoshinService = require(script.Parent.HoshinService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
+local MinimapService = require(script.Parent.MinimapService)
 local StageService = require(script.Parent.StageService)
 
 local FukuheiService = {}
 
-local HIKEI_ID = "Fukuhei"
+local HIKEI_ID: Shikake.HikeiId = "Fukuhei"
 
 local kishuEvent = Instance.new("BindableEvent")
 -- 伏兵部隊が奇襲したときに、伏兵を使った人の ID（プレイヤーは UserId の文字列、上忍と首領はその ID）・その軍・
 -- 伏兵部隊の ID・奇襲した相手の部隊の ID（プレイヤーを奇襲したなら nil）で発火する（戦況の台詞が受ける）
 FukuheiService.kishu = kishuEvent.Event
-
--- 草むらの玉の直径と色、札の高さ（スタッド）
-local BUSH_DIAMETER = 3.5
-local BUSH_COLOR = Color3.fromRGB(70, 120, 55)
-local LABEL_HEIGHT = 6
--- 草むらの玉の置き方（足元からのずれ。x は東、z は南）
-local BUSH_OFFSETS = {
-	Vector3.new(0, 0, 0),
-	Vector3.new(2.5, 0, 1),
-	Vector3.new(-2.2, 0, 1.5),
-	Vector3.new(0.8, 0, -2.4),
-	Vector3.new(-1.6, 0, -1.8),
-}
 
 -- 潜んでいる伏兵部隊
 type Entry = {
@@ -182,59 +173,9 @@ local owariList: { OwariKiroku } = {}
 -- 交戦が終わったら、部隊を進める間隔ごとに外す（同じ相手とまた交戦しても、奇襲の戦いには数えない）
 local kishuAiteOf: { [string]: string } = {}
 
-local function removeVisual(butaiId: string)
-	local folder = HikeiService.folderOf(HIKEI_ID)
-	local model = folder:FindFirstChild(butaiId)
-	if model then
-		model:Destroy()
-	end
-end
-
--- 足元に草むらと札を置く
-local function buildVisual(butaiId: string, position: Vector3, heisu: number)
-	local folder = HikeiService.folderOf(HIKEI_ID)
-	removeVisual(butaiId)
-	local model = Instance.new("Model")
-	model.Name = butaiId
-	local top: Part? = nil
-	for index, offset in BUSH_OFFSETS do
-		local x, z = position.X + offset.X, position.Z + offset.Z
-		local y = Ground.heightAt(x, z) or position.Y
-		local part = Instance.new("Part")
-		part.Name = `Kusa{index}`
-		part.Shape = Enum.PartType.Ball
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanTouch = false
-		part.CanQuery = false
-		part.Material = Enum.Material.Grass
-		part.Color = BUSH_COLOR
-		part.Size = Vector3.one * BUSH_DIAMETER
-		part.Position = Vector3.new(x, y + BUSH_DIAMETER * 0.35, z)
-		part.Parent = model
-		if index == 1 then
-			top = part
-		end
-	end
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "Label"
-	billboard.Size = UDim2.fromOffset(120, 32)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, LABEL_HEIGHT, 0)
-	billboard.AlwaysOnTop = true
-	billboard.MaxDistance = 250
-	local text = Instance.new("TextLabel")
-	text.Name = "Text"
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.Font = Enum.Font.GothamBold
-	text.TextScaled = true
-	text.TextColor3 = Color3.new(1, 1, 1)
-	text.TextStrokeTransparency = 0.3
-	text.Text = `伏兵 {heisu}`
-	text.Parent = billboard
-	billboard.Adornee = top
-	billboard.Parent = model
-	model.Parent = folder
+-- 伏兵部隊 butaiId のミニマップの×を、理由 riyu で外す（×が無ければ何もしない）
+local function removeBatsu(butaiId: string, riyu: Shikake.Riyu)
+	MinimapService.removeShikake(HIKEI_ID, butaiId, riyu)
 end
 
 local function newButaiId(): string
@@ -319,6 +260,7 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		target = butai.id,
 		targetGun = context.gun,
 		now = context.now,
+		-- 期限は無い（Config.luau の Hikei 節の Duration に伏兵を置かない。#113 の PM判断 2026-10-24）
 		duration = nil,
 	})
 	if not effect then
@@ -326,17 +268,17 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		return false, "NoTarget"
 	end
 	hidden[butai.id] = { effect = effect, butai = butai.id }
-	-- 敵軍の伏兵部隊はプレイヤーに見つからないよう、見た目を出さない
-	if context.gun == Fukuhei.PLAYER_GUN then
-		buildVisual(butai.id, context.position, butai.heisu)
-	end
+	-- 世界には何も置かず、ミニマップに×だけを出す。位置は伏兵部隊のデータの位置（道の障壁の範囲へ寄せた後）。
+	-- 敵軍の伏兵部隊は MinimapService が出さない
+	MinimapService.setShikake(HIKEI_ID, butai.id, context.gun, butai.position.x, butai.position.z)
 	return true, nil
 end
 
--- 効果が終わったら見た目を片付け、潜んだままなら伏兵部隊を消す（奇襲した伏兵部隊は残す）
-local function finish(effect: Hikei.Effect, _reason: HikeiService.FinishReason)
+-- 効果が終わったらミニマップの×を外し、潜んだままなら伏兵部隊を消す（奇襲した伏兵部隊は残す）。×は奇襲で先に外している。
+-- ステージの終わりのほかは、伏兵部隊が兵 0 で消えたなどで撤去したとき（watch。期限は無い）
+local function finish(effect: Hikei.Effect, reason: HikeiService.FinishReason)
 	local butaiId = effect.target
-	removeVisual(butaiId)
+	removeBatsu(butaiId, if reason == "StageEnd" then "StageEnd" else "Tekkyo")
 	local entry = hidden[butaiId]
 	if not entry or entry.effect ~= effect then
 		return
@@ -521,7 +463,7 @@ local function kishu(
 )
 	hidden[entry.butai] = nil
 	ButaiService.reveal(entry.butai)
-	removeVisual(entry.butai)
+	removeBatsu(entry.butai, "Kishu")
 	local target = result.target
 	local aite = if target then ButaiService.get(target) else nil
 	local aiteKosen = if target then ButaiService.aiteOf(target) else nil
@@ -669,6 +611,8 @@ local function watch()
 			HikeiService.finishEffect(entry.effect, "Ended")
 			continue
 		end
+		-- 窓口などで動かされたら、ミニマップの×も動かす（ふだん潜んでいる伏兵部隊は動かない）
+		MinimapService.moveShikake(HIKEI_ID, id, butai.position.x, butai.position.z)
 		local result = Fukuhei.kishuOf(unitOf(butai), units, players, nil, jonins)
 		if result then
 			kishu(entry, butai, result, jonins, kotaiIds)
@@ -686,7 +630,7 @@ function FukuheiService.hiddenList(): { string }
 	return ids
 end
 
--- 潜んでいる伏兵部隊ごとの残りの秒と、一番近い相手の部隊の中心までの距離、味方軍の伏兵部隊なら一番近い倒れていない相手の
+-- 潜んでいる伏兵部隊ごとの置いてからの秒と、一番近い相手の部隊の中心までの距離、味方軍の伏兵部隊なら一番近い倒れていない相手の
 -- 上忍か首領の本人とその上忍の部隊の中心までの距離（窓口の DumpFukuhei。奇襲の内と外を確かめる）と、奇襲の記録
 local function describe(): { [string]: any }
 	local now = HikeiService.now()
@@ -737,7 +681,8 @@ local function describe(): { [string]: any }
 			heisu = butai.heisu,
 			kyoten = butai.kyoten,
 			position = { round(butai.position.x), round(butai.position.z) },
-			nokori = round(math.max(entry.effect.expiresAt - now, 0)),
+			-- 置いてからの秒（期限は無い。#113 の PM判断 2026-10-24。前は残りの秒 nokori）
+			byo = round(now - entry.effect.startedAt),
 			butai = nearButai,
 			jonin = nearJonin,
 		})
@@ -937,7 +882,8 @@ function FukuheiService.start()
 	DebugCommand.register(
 		"DumpFukuhei",
 		"",
-		"潜んでいる伏兵部隊（senpuku。残りの秒 nokori と、一番近い相手の部隊の中心までの距離 butai、味方軍なら一番近い敵軍の上忍か"
+		"潜んでいる伏兵部隊（senpuku。置いてからの秒 byo（期限は無い）と、一番近い相手の部隊の中心までの距離 butai、味方軍なら"
+			.. "一番近い敵軍の上忍か"
 			.. "首領の本人までの距離 jonin.honnin とその上忍の部隊の中心までの距離 jonin.butaiKyori、本人の位置を個体から読んだか jonin.kotai）"
 			.. "と、この出撃の奇襲の記録（kishu。きっかけ kikkake・その距離 kyori・交戦の相手 aite と中心までの距離 aiteKyori・"
 			.. "上忍か首領 jonin と本人までの距離 honninKyori・交戦を始めたか kosen・相手が交戦していた部隊 aiteKosen・"

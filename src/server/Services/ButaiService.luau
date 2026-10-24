@@ -33,7 +33,8 @@
 --   出ている個体をその数だけ倒れさせる）。交戦ごとに、交戦を始めてからの交戦の損害（交戦の計算の損害と、個体戦で倒れた個体の数）
 --   の合計を持つ（kosenLoss。窓口の DumpKosen の songai）
 -- - 潜んでいる伏兵部隊（Butai.fukuhei）は、交戦の相手を決める対象にしない。姿を現したら（reveal）対象にする。
---   潜んでいる間は Attribute の Fukuhei を true にする
+--   潜んでいる間は、どちらの軍の伏兵部隊も ReplicatedStorage.Butai に置かない（#113 の PM判断 2026-10-24。敵軍の潜伏場所を
+--   クライアントへ出さない。味方軍の伏兵部隊の場所は、MinimapService がミニマップの×で出す）。姿を現したら置く
 -- - 大喝で動揺している部隊は、動揺の間だけ士気を下げる（setDoyo。Butai.doyo）。動揺の間は Attribute の Doyo を true にする
 -- - 交戦の押す力には、部隊のいる地点の支配エリアの倍率を掛ける。倍率は ShihaiAreaService が
 --   setShihaiAreaProvider で渡す関数で引き、関数が無ければ 1
@@ -45,7 +46,8 @@
 -- - 表示名は足したときに決める（ButaiJotai.nameOf）。拠点の守備の部隊（AddSpec の shubi。配置で方針が防衛の
 --   上忍のいない部隊と、KyotenService の補充の部隊）は、拠点の名前（Haichi.luau の name。無ければ拠点 ID）を使う。
 --   上忍が率いる部隊は、上忍のデータと同じ戦場の名前（Characters.senjoNameOf。部隊の軍で決める）で「敵将1の部隊」にする（#119）
--- - 待つか動く理由（#102・#119。コードは Hoshin.luau の Riyu）を Attribute の Riyu で複製する。潜んでいる伏兵部隊は Senpuku、
+-- - 待つか動く理由（#102・#119。コードは Hoshin.luau の Riyu）を Attribute の Riyu で複製する。潜んでいる伏兵部隊は Senpuku
+--   （複製はしないが、窓口の記録には出す）、
 --   ほかは方針の判断（HoshinService が setRiyu で渡す）。交戦中の敵の手前で待つこと（Junban・Attribute の Junban）は、#89 の
 --   PM判断 2026-10-22 18:41 で交戦に加わるようにしたので、もう出さない。判断で動かさない守備の部隊が
 --   目的地を持たなければ Shubi。どれでもなければ無し。交戦中も判断の理由（攻略・突破など）を残す。
@@ -53,7 +55,8 @@
 -- - 撤退する部隊は、ridatsu で交戦から離れる（#102。その部隊の組をすべて外す。相手の部隊は、ほかの組が残れば交戦を続ける）。
 --   離れた相手とは RidatsuTime の間、交戦を始めない（Kosen.match の apart）。ほかの相手（帰り道を塞ぐ相手）とはふだんどおり交戦する。
 --   撤退か突破で動く間は、HoshinService が keepRidatsu で離れたままの間を判断ごとに延ばす（今の交戦はやめさせない）
--- - 部隊を外す前に、setRemoveHook で登録した関数を、外す前の部隊と外し方（伏兵の期限は Henkyaku、ほかは Haiso）で呼ぶ
+-- - 部隊を外す前に、setRemoveHook で登録した関数を、外す前の部隊と外し方（潜んだまま戦闘が終わった伏兵は Henkyaku、
+--   ほかは Haiso）で呼ぶ
 --   （軍団の帳簿を使うステージ（今は全ステージ）の間だけ GundanService が登録する。#181。登録していなければ帳簿の外のまま）
 -- - 拠点の守備の部隊がとどまる位置を、拠点の中心から差し替えられる（setShubiIchi。#134 の本陣の守備と首領を離す比較で
 --   HonjinBunriService が使う）。差し替えている拠点へ守備の部隊を向かわせるとき（moveToKyoten）はその位置を目指し、
@@ -136,7 +139,8 @@ export type KosenDetail = {
 -- 交戦の計算の損害のうち、出ている個体が受ける分を受ける関数。部隊 ID・軍・個体が受ける数・交戦の相手の部隊 ID を受け取る
 export type KosenLostListener = (id: string, gun: Gun.Gun, loss: number, aite: string) -> ()
 
--- 部隊を外すときの残りの扱い。敗走（Haiso。兵数 0・陥落・窓口）か、返却（Henkyaku。潜んだまま期限が切れた伏兵部隊）
+-- 部隊を外すときの残りの扱い。敗走（Haiso。兵数 0・陥落・窓口）か、返却（Henkyaku。潜んだまま戦闘が終わった伏兵部隊。
+-- 伏兵の期限は #113 の PM判断 2026-10-24 で撤廃した）
 export type RemoveMode = "Haiso" | "Henkyaku"
 
 -- 部隊を外す前に呼ぶ関数。外す前の部隊と外し方を受け取る
@@ -377,8 +381,19 @@ local function refreshKijun(butai: Butai.Butai): ButaiJotai.Kijun?
 	return kijun
 end
 
--- 部隊の今の状態を Attribute に書いてクライアントへ複製する。確認用の柱を出していれば動かす
+-- 部隊の今の状態を Attribute に書いてクライアントへ複製する。確認用の柱を出していれば動かす。
+-- 潜んでいる伏兵部隊は、どちらの軍でも複製しない（置いていれば外す。#113 の PM判断 2026-10-24）
 local function publish(butai: Butai.Butai)
+	if butai.fukuhei then
+		local hidden = folder:FindFirstChild(butai.id)
+		if hidden then
+			hidden:Destroy()
+		end
+		if showMarkers then
+			updateMarker(butai)
+		end
+		return
+	end
 	local state = folder:FindFirstChild(butai.id)
 	if not state then
 		local created = Instance.new("Configuration")
@@ -393,7 +408,6 @@ local function publish(butai: Butai.Butai)
 	instance:SetAttribute("Shiki", butai.shiki)
 	instance:SetAttribute("Jonin", butai.jonin)
 	instance:SetAttribute("Kosen", KosenKumi.aiteOf(kumiState, butai.id))
-	instance:SetAttribute("Fukuhei", if butai.fukuhei then true else nil)
 	instance:SetAttribute("Doyo", if butai.doyo then true else nil)
 	-- ミニマップに出す部隊の状態
 	local kijun = refreshKijun(butai)

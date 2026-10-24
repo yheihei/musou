@@ -298,6 +298,25 @@ local function byogaHaba(text: string, size: number): number
 	return emHaba(text, size, 0.75, 0.55, 0.28)
 end
 
+-- 10/22 の Studio で測ったときの文。伏兵は、#113 の PM判断 2026-10-24 で待機の期限を撤廃して秒数を外す前の文（120 秒を入れた文）で
+-- 測ったので、その文で見積もりと比べる。ほかは今の文（Hikei.describe・Hikei.tanbunOf）
+local SOKUTEI_BUN: { [string]: { describe: string, tanbun: string } } = {
+	Fukuhei = {
+		describe = "足元に味方の部隊を120秒潜ませ、近づいた敵の部隊を奇襲して士気を下げる",
+		tanbun = "足元に部隊を120秒潜ませ、近づく敵を奇襲する",
+	},
+}
+
+local function sokuteiDescribe(id: string): string
+	local bun = SOKUTEI_BUN[id]
+	return if bun then bun.describe else Hikei.describe(id)
+end
+
+local function sokuteiTanbun(id: string): string
+	local bun = SOKUTEI_BUN[id]
+	return if bun then bun.tanbun else Hikei.tanbunOf(id)
+end
+
 test(
 	"墨帯の説明の描画に合わせた見積もりは、10/22 の Studio で測った説明の幅より狭くない",
 	function()
@@ -308,7 +327,7 @@ test(
 		}
 		for id, list in ookisaGoto do
 			for index, width in list do
-				expect(byogaHaba(Hikei.tanbunOf(id), 10 + index) >= width).toBe(true)
+				expect(byogaHaba(sokuteiTanbun(id), 10 + index) >= width).toBe(true)
 			end
 		end
 		-- 17px の8種の選択画面の全文と短い一文
@@ -323,8 +342,8 @@ test(
 			Daikatsu = { 307, 247 },
 		}
 		for id, pair in zenbun do
-			expect(byogaHaba(Hikei.describe(id), 17) >= pair[1]).toBe(true)
-			expect(byogaHaba(Hikei.tanbunOf(id), 17) >= pair[2]).toBe(true)
+			expect(byogaHaba(sokuteiDescribe(id), 17) >= pair[1]).toBe(true)
+			expect(byogaHaba(sokuteiTanbun(id), 17) >= pair[2]).toBe(true)
 		end
 	end
 )

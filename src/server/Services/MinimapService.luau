@@ -20,6 +20,12 @@
 --     将の Minimap.joninChumokuIdOf なので、決めた将が後で別の部隊を率いても同じ将のまま）。両軍のどちらでもよく、反対側の段は
 --     クライアントが同じ地点の相手の武将から選ぶ。拠点と、武将のいない部隊（拠点の守備など）は段に出さないので決めない。
 --     カメラの向きで選ぶ注目と違い、プレイヤーからの距離（Minimap 節の ChumokuMaxDistance・ChumokuKeepDistance）を問わない
+-- - 仕掛けた秘計（伏兵・爆破罠）の×（#113・#116 の PM判断 2026-10-24。帳簿と決まりは ReplicatedStorage.Shared.Shikake）。
+--   FukuheiService と BakuhawanaService が setShikake・removeShikake を呼び、ここが ReplicatedStorage.Shikake の下に仕掛けごとの
+--   Configuration（名前は Shikake.nameOf。Attribute の Hikei・Position、爆発した×は Kyocho）を置いて複製する。仕掛けた軍が
+--   味方軍のときだけ置き、敵軍の伏兵と罠の位置は複製しない。爆破罠が爆発したら Kyocho に強調を始めた時刻を書き、Minimap 節の
+--   ShikakeKyochoTime 秒の後に消す。決着とロビーのフェーズへの戻りで全部消し、出撃で記録を空にする
+--   - DumpShikake で、出している×と、この出撃の×を外した記録（理由と強調したか）を JSON で返す
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -28,7 +34,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Butai = require(ReplicatedStorage.Shared.Butai)
 local ButaiJotai = require(ReplicatedStorage.Shared.ButaiJotai)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Gun = require(ReplicatedStorage.Shared.Gun)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
+local Shikake = require(ReplicatedStorage.Shared.Shikake)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -48,6 +56,10 @@ local logStarted = 0
 local lastSample = 0
 -- 部隊 ID から引く、最後に出した部隊の状態の文（移り変わったときだけ出す）
 local lastSeen: { [string]: string } = {}
+-- 仕掛けた秘計の×の帳簿（出撃ごとに作り直す）と、強調の秒数が過ぎてから消すまでの余り（秒。強調の終わりを確かめる時計の
+-- ずれで、消し損なわないように）
+local shikake = Shikake.newState()
+local KYOCHO_YOYU = 0.1
 
 local function clearPlayer(player: Player)
 	player:SetAttribute(Minimap.POSITION_ATTRIBUTE, nil)
@@ -246,7 +258,126 @@ local function logStep()
 	end
 end
 
+-- 仕掛けの×の Configuration を置く ReplicatedStorage のフォルダ。無ければ作る
+local function shikakeFolderOf(): Instance
+	local folder = ReplicatedStorage:FindFirstChild(Shikake.FOLDER)
+	if folder then
+		return folder
+	end
+	local created = Instance.new("Folder")
+	created.Name = Shikake.FOLDER
+	created.Parent = ReplicatedStorage
+	return created
+end
+
+local function destroyShikake(name: string)
+	local config = shikakeFolderOf():FindFirstChild(name)
+	if config then
+		config:Destroy()
+	end
+end
+
+-- 強調の秒数が過ぎた×を消す
+local function endKyocho()
+	for _, entry in Shikake.kyochoOwari(shikake, workspace:GetServerTimeNow()) do
+		destroyShikake(entry.name)
+	end
+end
+
+-- 秘計 hikei を軍 gun が対象 target に仕掛けた×を、ワールドの (x, z) に出す（#113・#116）。味方軍の仕掛けだけ複製する
+-- （Shikake.miseru。敵軍の仕掛けは何もしない）。同じ対象の×があれば置き換える
+function MinimapService.setShikake(hikei: Shikake.HikeiId, target: string, gun: Gun.Gun, x: number, z: number)
+	local entry = Shikake.oku(shikake, hikei, target, gun, x, z, workspace:GetServerTimeNow())
+	if not entry then
+		return
+	end
+	destroyShikake(entry.name)
+	local config = Instance.new("Configuration")
+	config.Name = entry.name
+	config:SetAttribute(Shikake.HIKEI_ATTRIBUTE, hikei)
+	config:SetAttribute(Shikake.POSITION_ATTRIBUTE, Vector2.new(x, z))
+	config.Parent = shikakeFolderOf()
+end
+
+-- 秘計 hikei の対象 target の×を、ワールドの (x, z) へ動かす（潜んでいる伏兵部隊が窓口などで動かされたとき。Shikake.ugokasu）。
+-- ×が無いか強調しているか、同じ位置なら何もしない
+function MinimapService.moveShikake(hikei: Shikake.HikeiId, target: string, x: number, z: number)
+	local entry = Shikake.ugokasu(shikake, hikei, target, x, z)
+	local config = if entry then shikakeFolderOf():FindFirstChild(entry.name) else nil
+	if config then
+		config:SetAttribute(Shikake.POSITION_ATTRIBUTE, Vector2.new(x, z))
+	end
+end
+
+-- 秘計 hikei の対象 target の×を、理由 riyu で外す（Shikake.hazusu）。爆破罠の爆発（Bakuhatsu）なら、強調を始めた時刻を Kyocho に
+-- 書いて、強調の秒数の後に消す。ほかは今消す。強調している×は、撤去では消さない。×が無ければ何もしない
+function MinimapService.removeShikake(hikei: Shikake.HikeiId, target: string, riyu: Shikake.Riyu)
+	local entry = Shikake.hazusu(shikake, hikei, target, riyu, workspace:GetServerTimeNow())
+	if not entry then
+		return
+	end
+	local kyochoAt = entry.kyochoAt
+	if kyochoAt then
+		local config = shikakeFolderOf():FindFirstChild(entry.name)
+		if config then
+			config:SetAttribute(Shikake.KYOCHO_ATTRIBUTE, kyochoAt)
+		end
+		task.delay(Config.Minimap.ShikakeKyochoTime + KYOCHO_YOYU, endKyocho)
+	else
+		destroyShikake(entry.name)
+	end
+end
+
+-- 戦闘の終わり。強調している×も含めて全部消す
+local function clearShikake()
+	Shikake.hazusuAll(shikake, workspace:GetServerTimeNow())
+	shikakeFolderOf():ClearAllChildren()
+end
+
+-- 出している×（Configuration があるか、置いてからの秒、強調を始めてからの秒）と、この出撃の×を外した記録（窓口の DumpShikake）
+local function describeShikake(): { [string]: any }
+	local now = workspace:GetServerTimeNow()
+	local folder = shikakeFolderOf()
+	local names: { string } = {}
+	for name in shikake.entries do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	local list = {}
+	for _, name in names do
+		local entry = shikake.entries[name]
+		local kyochoAt = entry.kyochoAt
+		table.insert(list, {
+			name = name,
+			hikei = entry.hikei,
+			target = entry.target,
+			position = { round(entry.x), round(entry.z) },
+			byo = round(now - entry.okuAt),
+			kyocho = if kyochoAt then round(now - kyochoAt) else nil,
+			replicated = folder:FindFirstChild(name) ~= nil,
+		})
+	end
+	local replicated: { string } = {}
+	for _, child in folder:GetChildren() do
+		table.insert(replicated, child.Name)
+	end
+	table.sort(replicated)
+	return { shikake = list, folder = replicated, kiroku = shikake.kiroku }
+end
+
 local function registerDebugCommands()
+	DebugCommand.register(
+		"DumpShikake",
+		"",
+		"仕掛けた秘計（伏兵・爆破罠）のミニマップの×（#113・#116）。出している×（shikake。秘計 hikei・対象 target（伏兵部隊 ID か"
+			.. "拠点 ID）・位置 position・置いてからの秒 byo・爆発で強調を始めてからの秒 kyocho・複製したか replicated）と、"
+			.. "ReplicatedStorage.Shikake の子の名前（folder。味方軍の仕掛けだけ）と、この出撃の×を外した記録（kiroku。理由 riyu は Kishu "
+			.. "奇襲・Bakuhatsu 爆発・Tekkyo 発動せずに外した・StageEnd 戦闘の終わり、強調したか kyocho、置いてからの秒 byo。新しい 20 件）"
+			.. "を JSON で返す",
+		function()
+			return HttpService:JSONEncode(describeShikake())
+		end
+	)
 	DebugCommand.register(
 		"DumpButaiJotai",
 		"",
@@ -315,13 +446,18 @@ local function registerDebugCommands()
 end
 
 function MinimapService.start()
+	shikakeFolderOf()
 	StageService.started:Connect(function(info: StageService.StartInfo)
 		publishBounds(info.stageId)
+		shikake = Shikake.newState()
+		shikakeFolderOf():ClearAllChildren()
 	end)
+	StageService.finished:Connect(clearShikake)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then
 			workspace:SetAttribute(Minimap.CENTER_ATTRIBUTE, nil)
 			workspace:SetAttribute(Minimap.SIZE_ATTRIBUTE, nil)
+			clearShikake()
 		end
 	end)
 	registerDebugCommands()

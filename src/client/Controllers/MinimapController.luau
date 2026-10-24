@@ -9,7 +9,8 @@
 -- | 支配エリア | ReplicatedStorage.ShihaiArea の拠点ごと | Gun・Position・Radius |
 -- | 兵站線とつながり | ReplicatedStorage.Tsunagari のつながりごと | KyotenA・KyotenB・Heitansen・BlockedMikatagun・BlockedTekigun・KeiyutenCount・Keiyuten1… |
 -- | 拠点と本陣 | ReplicatedStorage.Kyoten の拠点ごと | Gun・Honjin・Position・Size・Koritsu・NeverIsolated |
--- | 部隊 | ReplicatedStorage.Butai の部隊ごと | Gun・Position・Kosen・Fukuhei・Jotai・Muki・Kusen |
+-- | 部隊 | ReplicatedStorage.Butai の部隊ごと | Gun・Position・Kosen・Jotai・Muki・Kusen |
+-- | 仕掛けた秘計の× | ReplicatedStorage.Shikake の仕掛けごと（Shikake.FOLDER） | Hikei・Position・Kyocho |
 -- | 部隊の詳細 | ReplicatedStorage.Butai の段に出す武将が率いる部隊と交戦の相手 | DisplayName・Jotai・Junban・Ikisaki・Geigeki・Heisu・Kusen・KosenOwari・Shiki・Jonin・Riyu・Mokuhyo・Gundan・GundanYobihei・GundanZanheiryoku・GundanJotai・GundanRiyu・GundanChudan・GundanSaki・GundanButai |
 -- | 部隊を失った上忍の詳細 | ReplicatedStorage.Jonin の段に出す上忍 | DisplayName・Butai・Jotai・Riyu・Ikisaki・Health・Gundan・GundanYobihei・GundanZanheiryoku・GundanJotai・GundanRiyu・GundanChudan・GundanSaki・GundanButai |
 -- | 首領の詳細 | ReplicatedStorage.Jonin の段に出す首領と、ReplicatedStorage.Shiki | 首領の DisplayName・Health・Gundan・GundanYobihei・GundanZanheiryoku・GundanJotai と、軍の士気（Mikatagun・Tekigun） |
@@ -35,7 +36,13 @@
 --   進軍は向かう先（Muki）へ向けた三角を点の前に、交戦は黄色い×と黄色い縁、待機は点だけ。
 --   味方軍の苦戦は、赤い丸の「!」を添え、縁を Config.luau の Minimap 節の KusenBlink 秒ごとに赤と黄色で切り替える。
 --   倒れていない上忍に率いられた部隊は上忍の丸が上に重なるので、三角・×・「!」・輪を丸の外まで出す。
---   部隊のデータから描き、下忍の個体は見ない。潜んでいる伏兵部隊は、味方軍のものだけ薄く出し、敵軍のものは出さない
+--   部隊のデータから描き、下忍の個体は見ない。潜んでいる伏兵部隊は、どちらの軍のものもサーバーが複製しないので出ない
+-- - 味方軍が仕掛けた秘計（潜んでいる伏兵・爆破罠）の場所は、白い×だけで出す（#113・#116 の PM判断 2026-10-24。世界には置物も
+--   札も出さない）。サーバーの MinimapService が味方軍の仕掛けだけを複製するので、敵軍の伏兵と罠の位置は届かない。交戦の黄色い×
+--   （部隊の点に付く細い×）と見分けられるよう、点を伴わない太い白の×に黒い縁を付け、拠点の四角の上・部隊の点の下に重ねる。
+--   説明のラベルは付けない。伏兵の×は奇襲・撤去・戦闘の終わりで、爆破罠の×は爆発・制圧での撤去・戦闘の終わりでサーバーが消す。
+--   爆破罠が爆発したら（Attribute の Kyocho に強調を始めた時刻）、元の×を橙にして大きくしてから薄れさせ、1回だけ強調する
+--   （見え方は Shikake.kyochoOf、秒数と倍率は Config.luau の Minimap 節の ShikakeKyochoTime・ShikakeKyochoScale）
 -- - 上忍と首領は軍の色の丸に頭文字（Characters.initialOf）を添える。首領は大きく、率いる部隊が交戦中なら黄色い縁、
 --   率いる味方部隊が苦戦していれば部隊と同じく赤と黄色に切り替わる縁にする。倒れた上忍は出さない。小さい丸には頭文字だけを出し、
 --   軍と役目の表記つきの名前（「味方将3」。#119）は詳細の行に出す（詳細の部隊名・上忍の名前・交戦の相手はサーバーが複製した表示名）
@@ -95,8 +102,10 @@
 --   画面上部の両軍の総兵力と士気・ミニマップ（状態の印と輪も）・中にいる拠点の固定札・左下の体力・操作ボタンは出したまま。
 --   対象の選び方（MinimapNidan）は変えない。タブレットと PC は今のまま
 -- - 出している間は Config.luau の Minimap 節の UpdateInterval ごとに描き直す
--- - テストプレイでの確認用に、PlayerGui.Minimap.Panel.Map の下の層（ShihaiArea・Tsunagari・Kyoten・Butai・Jonin・Members）の
---   Frame（名前は拠点 ID・つながりのキー・部隊 ID・キャラクター ID・プレイヤー名）の Position・BackgroundColor3 で読める。
+-- - テストプレイでの確認用に、PlayerGui.Minimap.Panel.Map の下の層（ShihaiArea・Tsunagari・Kyoten・Shikake・Butai・Jonin・Members）の
+--   Frame（名前は拠点 ID・つながりのキー・仕掛けの名前（Shikake.nameOf。「Fukuhei_Fukuhei1」「Bakuhawana_Nishi」）・部隊 ID・
+--   キャラクター ID・プレイヤー名）の Position・BackgroundColor3 で読める。仕掛けの×は、強調を始めたら Frame の Attribute の
+--   Kyocho が true になり、強調を終えたら Visible が false になる。
 --   部隊と上忍の Frame の下の Arrow（進軍の三角）・Cross（交戦の×）・Alert（苦戦の「!」）・Ring（段に出している武将の輪）の
 --   Visible と、PlayerGui.Minimap.Shosai の段（Mikatagun が上段、Tekigun が下段。出さない段は Visible が false）の下の
 --   Butai・Fuda・Jotai・Heisu・Shiki の Text・TextSize・TextFits（2行目を出さない間は Jotai の Visible が false）でも読める。
@@ -107,6 +116,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local TextService = game:GetService("TextService")
 
@@ -120,6 +130,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
+local Shikake = require(ReplicatedStorage.Shared.Shikake)
 local ShosaiWaku = require(ReplicatedStorage.Shared.ShosaiWaku)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local HudIsho = require(script.Parent.Parent.HudIsho)
@@ -169,6 +180,10 @@ local ALERT_OFFSET = 6
 local ALERT_OFFSET_LARGE = 9
 local RING_SIZE = 18
 local RING_SIZE_LARGE = 26
+-- 仕掛けた秘計の×（#113・#116）の枠の一辺と、棒の長さと太さ（ピクセル）。交戦の×（CROSS_LENGTH・CROSS_WIDTH）より太く短い
+local BATSU_SIZE = 12
+local BATSU_LENGTH = 14
+local BATSU_WIDTH = 3
 -- 部隊を率いない上忍と首領の丸を囲む、見ている対象の輪の、丸の大きさに足す幅（ピクセル）
 local RING_PAD_JONIN = 8
 -- 見ている対象の印（#119。ButaiJotai.CHUMOKU_MARK）。ミニマップの輪の上・詳細の1行目の頭・ワールドの対象の上に同じ字を出し、
@@ -197,6 +212,10 @@ local MEMBER_COLOR = Color3.new(1, 1, 1)
 local OUTLINE_COLOR = Color3.new(0, 0, 0)
 -- 交戦中の部隊と上忍の縁の色
 local KOSEN_COLOR = Ui.Color.Selected
+-- 仕掛けた秘計の×の色（交戦の黄色と見分ける白）と、爆破罠が爆発して強調する間の色、×の黒い縁の透明度
+local BATSU_COLOR = Color3.new(1, 1, 1)
+local BATSU_KYOCHO_COLOR = Ui.Color.Gauge
+local BATSU_STROKE_TRANSPARENCY = 0.1
 -- どちらの兵站線にも入っていないつながりの線の色
 local NEUTRAL_LINE_COLOR = Color3.fromRGB(150, 150, 150)
 -- 苦戦の印の色と、見ている味方部隊の輪の色
@@ -225,9 +244,9 @@ local FUCHI_TRANSPARENCY = 0.25
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
 
 -- 地図の層。後に並べたものほど上に重ねる
-local LAYERS = { "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Butai", "Jonin", "Members", "North" }
+local LAYERS = { "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Shikake", "Butai", "Jonin", "Members", "North" }
 -- 描き直すたびに中身を作り直す層（北の印は作ったまま残す）
-local DRAWN_LAYERS = { "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Butai", "Jonin", "Members" }
+local DRAWN_LAYERS = { "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Shikake", "Butai", "Jonin", "Members" }
 
 -- 描くときの範囲。中心と縮尺
 type View = {
@@ -703,7 +722,7 @@ local function drawButaiJotai(dot: Frame, config: Instance, gun: Gun.Gun, jokyo:
 	end
 end
 
--- 部隊を軍の色の点で描き、状態を形で添える（drawButaiJotai）。潜んでいる伏兵部隊は味方軍のものだけ薄く出す
+-- 部隊を軍の色の点で描き、状態を形で添える（drawButaiJotai）。潜んでいる伏兵部隊はサーバーが複製しないので出ない
 local function drawButai(view: View, jokyo: Jokyo)
 	local layer = gui.layers.Butai
 	local seen: { [string]: boolean } = {}
@@ -713,17 +732,95 @@ local function drawButai(view: View, jokyo: Jokyo)
 		if not Gun.isGun(gun) or typeof(position) ~= "Vector2" then
 			continue
 		end
-		local fukuhei = config:GetAttribute("Fukuhei") == true
-		if fukuhei and gun ~= PLAYER_GUN then
-			continue
-		end
 		seen[config.Name] = true
 		local dot = childOf(layer, config.Name, newButai)
 		local px, py = mapPoint(view, position)
 		dot.Position = UDim2.fromOffset(px, py)
 		dot.BackgroundColor3 = Colors.Gun[gun :: Gun.Gun]
-		dot.BackgroundTransparency = if fukuhei then 0.5 else 0
 		drawButaiJotai(dot, config, gun :: Gun.Gun, jokyo)
+	end
+	removeUnseen(layer, seen)
+end
+
+-- 仕掛けた秘計の×の棒。×の枠の中心に、rotation 度回して置く
+local function newBatsuBar(name: string, rotation: number): Frame
+	return Ui.create("Frame", {
+		Name = name,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(BATSU_LENGTH, BATSU_WIDTH),
+		Rotation = rotation,
+		BackgroundColor3 = BATSU_COLOR,
+		BorderSizePixel = 0,
+	}, {
+		Ui.create("UIStroke", { Color = OUTLINE_COLOR, Thickness = 1, Transparency = BATSU_STROKE_TRANSPARENCY }),
+	})
+end
+
+-- 仕掛けた秘計の×。棒2本と、強調で大きくする UIScale を持つ透明の枠
+local function newBatsu(): Frame
+	return Ui.create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(BATSU_SIZE, BATSU_SIZE),
+		BackgroundTransparency = 1,
+	}, {
+		Ui.create("UIScale", { Name = "Scale" }),
+		newBatsuBar("A", 45),
+		newBatsuBar("B", -45),
+	})
+end
+
+-- 爆破罠が爆発した×を、強調を始めた時刻 at（サーバーの時計）から Shikake.kyochoOf の見え方で1回だけ強調し、終わったら隠す。
+-- 消すのはサーバー（ShikakeKyochoTime 秒の後に複製を外す）で、次に描き直すときに Frame も消える
+local function playKyocho(batsu: Frame, at: number)
+	batsu:SetAttribute("Kyocho", true)
+	local scaler = batsu:FindFirstChild("Scale") :: UIScale?
+	local bars: { Frame } = {}
+	for _, child in batsu:GetChildren() do
+		if child:IsA("Frame") then
+			child.BackgroundColor3 = BATSU_KYOCHO_COLOR
+			table.insert(bars, child)
+		end
+	end
+	task.spawn(function()
+		while batsu.Parent do
+			local scale, transparency = Shikake.kyochoOf(workspace:GetServerTimeNow() - at)
+			if not scale or not transparency then
+				break
+			end
+			if scaler then
+				scaler.Scale = scale
+			end
+			for _, bar in bars do
+				bar.BackgroundTransparency = transparency
+				local stroke = bar:FindFirstChildOfClass("UIStroke")
+				if stroke then
+					stroke.Transparency = math.max(transparency, BATSU_STROKE_TRANSPARENCY)
+				end
+			end
+			RunService.RenderStepped:Wait()
+		end
+		batsu.Visible = false
+	end)
+end
+
+-- 味方軍が仕掛けた秘計（潜んでいる伏兵・爆破罠）の場所を白い×で描く。爆発した×は1回だけ強調する（playKyocho）
+local function drawShikake(view: View)
+	local layer = gui.layers.Shikake
+	local seen: { [string]: boolean } = {}
+	for _, config in configsOf(Shikake.FOLDER) do
+		local position = config:GetAttribute(Shikake.POSITION_ATTRIBUTE)
+		if typeof(position) ~= "Vector2" then
+			continue
+		end
+		seen[config.Name] = true
+		local batsu = childOf(layer, config.Name, newBatsu)
+		local px, py = mapPoint(view, position)
+		batsu.Position = UDim2.fromOffset(px, py)
+		local at = config:GetAttribute(Shikake.KYOCHO_ATTRIBUTE)
+		if type(at) == "number" and batsu:GetAttribute("Kyocho") ~= true then
+			playKyocho(batsu, at)
+		end
 	end
 	removeUnseen(layer, seen)
 end
@@ -1141,6 +1238,7 @@ local function redraw()
 	drawShihaiArea(view)
 	drawTsunagari(view)
 	drawKyoten(view)
+	drawShikake(view)
 	drawButai(view, jokyo)
 	drawJonin(view, jokyo)
 	drawMembers(view)

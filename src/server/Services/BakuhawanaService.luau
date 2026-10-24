@@ -21,7 +21,10 @@
 --   相手の部隊の兵数を割合で減らす（潜んでいる伏兵部隊も含む）。同じ軍は無傷
 -- - 発動者がプレイヤーなら、減らした兵数を撃破数に足す。倒した上忍・首領は受け口が、下忍の個体と窓口で出した敵はとどめとして、
 --   発動者の撃破に数える
--- - 罠の目印（樽と「爆破罠」の札）は、仕掛けた軍にだけ見せる。プレイヤーは味方軍なので、味方軍が仕掛けた罠だけ置く
+-- - 世界には罠の置物も札も出さない（#116 の PM判断 2026-10-24。前は拠点の中心の東に樽と「爆破罠」の札を置いていた）。
+--   罠の場所は、仕掛けた軍のミニマップに×で出す（MinimapService.setShikake。位置は拠点の中心。プレイヤーは味方軍なので、
+--   味方軍が仕掛けた罠だけ出し、敵軍の罠の位置はクライアントへ出さない）。×は、爆発したら1回だけ短く強調してから消し
+--   （MinimapService.removeShikake の Bakuhatsu）、爆発せずに制圧されて外したときとステージの終わりでは強調せずに消す
 -- - 爆発した瞬間の現地の演出（閃光の玉と縦の柱・拠点の範囲の端まで広がる輪・墨の煙。#116 の PM判断 2026-10-24）は、
 --   Remotes.NotifyBakuhatsu（ReplicatedStorage.Shared.BakuhatsuEnshutsu）で出撃メンバー全員に1回だけ送り、各自の画面の戦場の中に
 --   BakuhatsuController が描く。中心は拠点の範囲の中心の地面。仕掛けた軍を問わず送る（爆発した後の場所は隠さない）。割合を越えずに
@@ -37,11 +40,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BakuhatsuEnshutsu = require(ReplicatedStorage.Shared.BakuhatsuEnshutsu)
 local Bakuhawana = require(ReplicatedStorage.Shared.Bakuhawana)
 local Config = require(ReplicatedStorage.Shared.Config)
-local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
+local Shikake = require(ReplicatedStorage.Shared.Shikake)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
@@ -51,20 +54,14 @@ local GeninKotaiService = require(script.Parent.GeninKotaiService)
 local HikeiService = require(script.Parent.HikeiService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
+local MinimapService = require(script.Parent.MinimapService)
 local PlayerService = require(script.Parent.PlayerService)
 local StageService = require(script.Parent.StageService)
 
 local BakuhawanaService = {}
 
-local HIKEI_ID = "Bakuhawana"
+local HIKEI_ID: Shikake.HikeiId = "Bakuhawana"
 
--- 罠の目印を拠点の中心からずらす量（兵糧庫の米俵と重ならないよう東へ）と、樽の大きさと色、札の高さ（スタッド）
-local MARKER_OFFSET = 8
-local BARREL_HEIGHT = 3
-local BARREL_DIAMETER = 2.4
-local BARREL_COLOR = Color3.fromRGB(70, 50, 40)
-local BAND_COLOR = Color3.fromRGB(200, 40, 30)
-local LABEL_HEIGHT = 6
 -- 爆発の現地の演出の記録（窓口の DumpBakuhatsu）を残す件数
 local ENSHUTSU_KIROKU_MAX = 20
 
@@ -84,69 +81,17 @@ local traps: { [string]: Trap } = {}
 local enshutsuRemote: RemoteEvent
 local enshutsuKiroku: { { [string]: any } } = {}
 
-local function markerFolder(): Folder
-	return HikeiService.folderOf(HIKEI_ID)
-end
-
--- 罠の目印（樽と札）を拠点の中心の東に置く
-local function buildMarker(kyotenId: string)
+-- 罠のミニマップの×を拠点の中心に出す（仕掛けた軍が味方軍のときだけ MinimapService が出す）
+local function addBatsu(kyotenId: string, gun: Gun.Gun)
 	local center = KyotenService.centerOf(kyotenId)
-	if not center then
-		return
+	if center then
+		MinimapService.setShikake(HIKEI_ID, kyotenId, gun, center.x, center.z)
 	end
-	local old = markerFolder():FindFirstChild(kyotenId)
-	if old then
-		old:Destroy()
-	end
-	local x, z = center.x + MARKER_OFFSET, center.z
-	local y = Ground.heightAt(x, z) or (KyotenService.positionOf(kyotenId) or Vector3.zero).Y
-	local model = Instance.new("Model")
-	model.Name = kyotenId
-	local barrel = Instance.new("Part")
-	barrel.Name = "Taru"
-	barrel.Shape = Enum.PartType.Cylinder
-	barrel.Anchored = true
-	barrel.CanCollide = false
-	barrel.CanTouch = false
-	barrel.CanQuery = false
-	barrel.Material = Enum.Material.Wood
-	barrel.Color = BARREL_COLOR
-	barrel.Size = Vector3.new(BARREL_HEIGHT, BARREL_DIAMETER, BARREL_DIAMETER)
-	-- 円柱の軸（X）を縦にして立てる
-	barrel.CFrame = CFrame.new(x, y + BARREL_HEIGHT / 2, z) * CFrame.Angles(0, 0, math.rad(90))
-	barrel.Parent = model
-	local band = barrel:Clone()
-	band.Name = "Obi"
-	band.Material = Enum.Material.SmoothPlastic
-	band.Color = BAND_COLOR
-	band.Size = Vector3.new(0.5, BARREL_DIAMETER + 0.1, BARREL_DIAMETER + 0.1)
-	band.Parent = model
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "Label"
-	billboard.Size = UDim2.fromOffset(120, 32)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, LABEL_HEIGHT - BARREL_HEIGHT / 2, 0)
-	billboard.AlwaysOnTop = true
-	billboard.MaxDistance = 300
-	local text = Instance.new("TextLabel")
-	text.Name = "Text"
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.Font = Enum.Font.GothamBold
-	text.TextScaled = true
-	text.TextColor3 = Color3.fromRGB(255, 200, 190)
-	text.TextStrokeTransparency = 0.3
-	text.Text = "爆破罠"
-	text.Parent = billboard
-	billboard.Adornee = barrel
-	billboard.Parent = model
-	model.Parent = markerFolder()
 end
 
-local function removeMarker(kyotenId: string)
-	local model = markerFolder():FindFirstChild(kyotenId)
-	if model then
-		model:Destroy()
-	end
+-- 罠のミニマップの×を、理由 riyu で外す（爆発の Bakuhatsu は強調してから消す。×が無ければ何もしない）
+local function removeBatsu(kyotenId: string, riyu: Shikake.Riyu)
+	MinimapService.removeShikake(HIKEI_ID, kyotenId, riyu)
 end
 
 -- 爆発の現地の演出を、出撃メンバー全員の画面に1回出させる。中心は拠点の範囲の中心の地面（拠点の目印の下の面）、輪は拠点の範囲の
@@ -252,6 +197,8 @@ local function explode(kyotenId: string, trap: Trap)
 	end
 	-- 爆破罠の実発火（爆発した瞬間）。使用回数とダメージには触れず、仕掛けた本人へ知らせるだけ
 	HikeiService.hakka(trap.effect, "Bakuhatsu", kyotenId)
+	-- ミニマップの元の×を1回だけ短く強調してから消す（効果を終えるときの撤去では打ち切らない）
+	removeBatsu(kyotenId, "Bakuhatsu")
 	HikeiService.finishEffect(trap.effect, "Ended")
 end
 
@@ -290,20 +237,19 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		return false, "NoTarget"
 	end
 	traps[kyotenId] = { effect = effect, gun = context.gun, player = context.player }
-	-- 目印は仕掛けた軍にだけ見せる。プレイヤーは味方軍なので、敵軍の罠の目印は置かない
-	if context.gun == "Mikatagun" then
-		buildMarker(kyotenId)
-	end
+	-- 世界には何も置かず、仕掛けた軍のミニマップに×だけを出す。プレイヤーは味方軍なので、敵軍の罠の位置は出さない
+	addBatsu(kyotenId, context.gun)
 	return true, nil
 end
 
-local function finish(effect: Hikei.Effect, _reason: HikeiService.FinishReason)
+-- 罠を外す。ミニマップの×は、爆発せずに外したとき（制圧）とステージの終わりに強調せずに消す（爆発の×は強調を続ける）
+local function finish(effect: Hikei.Effect, reason: HikeiService.FinishReason)
 	local kyotenId = effect.target
 	local trap = traps[kyotenId]
 	if trap and trap.effect == effect then
 		traps[kyotenId] = nil
 	end
-	removeMarker(kyotenId)
+	removeBatsu(kyotenId, if reason == "StageEnd" then "StageEnd" else "Tekkyo")
 end
 
 -- 耐久が割合を上から下へ越えるなら、書き換える前（制圧の前）に爆発させる
