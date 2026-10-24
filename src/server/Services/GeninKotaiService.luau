@@ -39,20 +39,21 @@
 --   1人なら 20 体、離れた2人なら 10 体ずつ）。まとまりの枠は近くの部隊の兵数（味方軍はその上限まで）を超えず、余りはほかのまとまりへ回す
 -- - 敵軍の目標は、まとまりの枠から味方軍が押さえている数（部隊ごとの max(出ている数, min(目標, 出ている数 + 返却の求め))
 --   の和）を引いた残りで決める。まだ出ていない味方軍の目標だけでは、同じまとまりの敵軍を減らさない（ほかのまとまりへ回す
---   余りからは除く）。目標より多く視界の中に残る味方軍の個体は、同じまとまりの敵軍が返す（ほかのまとまりは減らさない）
+--   余りからは除く）。目標より多く視界の中に残る味方軍の個体は、同じまとまりの敵軍が返す（ほかのまとまりは減らさない。
+--   使われていない共用枠に入った分は、下の共用枠のはみ出しとして需要に数えるので返さない）
 -- - 返却の求めは、今出せる味方軍の部隊だけが持つ（GeninKotai.updateRequests）。今出せる = 部隊の周りに出し入れしてよい位置が
---   あり、まとまりの味方軍の予算（味方軍の目標 − まとまりの味方軍の出ている数）が 1 以上。今出せなくなったら求めを取り下げ、
---   敵軍の補充も止めない。求めは足りない数とまとまりの味方軍の予算を超えず、MikataReclaimStep 増やすのは、まとまりの前の返却が
---   済んでいるとき（敵軍の出ている数 ≤ 今の求めで決めた敵軍の目標）の1部隊だけ。目標が 0 になったら（部隊が離れたら）、
---   部隊がいなくなったら取り消し、足りたら外す。メンバーが1人も重ならないまとまりへ移ったら 0 から積み直す。
---   返却を求めている味方軍の部隊がいるまとまりでは、敵軍を補充しない
+--   あり、まとまりの味方軍の予算（味方軍の目標 + はみ出し − まとまりの味方軍の出ている数。下の共用枠）が 1 以上。
+--   今出せなくなったら求めを取り下げ、敵軍の補充も止めない。求めは足りない数とまとまりの味方軍の予算を超えず、
+--   MikataReclaimStep 増やすのは、まとまりの前の返却が済んでいるとき（敵軍の出ている数 ≤ 今の求めで決めた敵軍の目標）の
+--   1部隊だけ。目標が 0 になったら（部隊が離れたら）、部隊がいなくなったら取り消し、足りたら外す。メンバーが1人も重ならない
+--   まとまりへ移ったら 0 から積み直す。返却を求めている味方軍の部隊がいるまとまりでは、敵軍を補充しない
 -- - 目標より多い個体は、出撃メンバーから遠い個体から部隊へ戻す。味方軍の枠を空けるために敵軍を戻す分は、視界の外の個体
 --   だけを戻す（遠くても視界の中の個体は消さないので、返せない間は味方軍が待つ）。
 --   味方軍の部隊と、どのまとまりにも入らない敵軍の部隊は部隊ごとに戻す。まとまりに入る敵軍は、まとまりごとに
 --   「敵軍の部隊の出ている数の合計 − 目標の合計」を、まとまりの敵軍の全部隊の個体から遠い順に戻す（returnExcess。
 --   ある部隊の個体がすべて視界の中でも、ほかの部隊の視界の外の個体から返す。目標より多い部隊と少ない部隊は残ってよい）
 -- - 目標に足りない部隊には、味方軍の部隊を先に、足りない数の多い部隊から順に、部隊の位置の周り（Spread の円の中、
---   区画の中、地面の上）に出す（GeninKotai.fill）。まとまりの枠の残り（味方軍は、まとまりの味方軍の目標の残りも）と、
+--   区画の中、地面の上）に出す（GeninKotai.fill）。まとまりの枠の残り（味方軍は、まとまりの味方軍の予算の残りも）と、
 --   MaxKotai の残りと、1回の判断の MaxPerTick 体を超えない。撃破などで空いた枠は、待っている味方軍に先に回る
 -- - 出し入れする位置は、出撃メンバーの視界の外に限る（CameraViewService。#81）。ただし、出撃メンバー全員から
 --   PopDistance より遠い位置なら、視界の中でも出し入れする（実体化圏の縁の遠くで、目立たないため。GeninKotai.canPop）。
@@ -123,6 +124,10 @@
 --   setKishuProvider で渡す関数で見分け、増援と同じく目標と出す順を先にする（GeninKotai.ButaiState の kishu）。全体の上限・
 --   味方軍の割合・見えている個体を戻さない決まり・兵数の会計は変えない。窓口の SetKyoyoWaku で共用枠の数を替え、off で共用枠の前
 --   （共用枠 0、伏兵の印なし）と比べる
+-- - 使われていない共用枠（共用枠 − 先取り）を、ほかの部隊の目標より多く見えている個体が埋めている分（はみ出し）は、味方軍の
+--   予算の上限と需要に数える（#181 の PM判断 2026-10-24 15:45「19/20なのに増援1人が見えずに合流は許容せず」。前は、その個体を
+--   味方軍の予算とまとまりの枠の両方から引いて、味方軍の枠に1つ空きがあっても兵 1 の増援が出なかった。決まりは
+--   ReplicatedStorage.Shared.GeninKotai の冒頭の「はみ出し」）。部隊ごとの目標は変えないので、ほかの部隊は共用枠へ出ない
 -- - 個体を出すたびに、モデル・部隊 ID・軍・出した位置の種類（Near・Wide・Karamachi・Zoen）を kotaiSpawned で知らせる
 --   （HojuTempoService の補充のテンポの記録が、補充から接敵までと出し方ごとの数を数える。#134）
 -- - 戦闘のフェーズが終わったら、個体の表を空にする（体は EnemyService が片付ける）
@@ -1586,7 +1591,8 @@ local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]:
 end
 
 -- 部隊の最後の出し入れの判断の枠（窓口の DumpZoenWaku と、#134 の DumpKyoten の守備の実体）。目標・まとまりの番号・まとまりの空き
--- （枠 − まとまりの出ている数）・味方軍の空き（味方軍の目標の合計 − まとまりの味方軍の出ている数。味方軍だけ）と、出ている個体の数
+-- （枠 − まとまりの出ている数）・味方軍の空き（味方軍の目標の合計 + はみ出し − まとまりの味方軍の出ている数。GeninKotai.mikataWakuOf。
+-- 味方軍だけ。#181）と、出ている個体の数
 -- kotaiCount と全体の空き zentaiAki から決めた足りない理由の手がかり（GeninKotai.akiRiyuOf）
 type WakuYosu = {
 	target: number,
@@ -1608,17 +1614,20 @@ local function wakuYosuOf(butai: Butai.Butai, kotaiCount: number, zentaiAki: num
 	end
 	local matomariAki = 0
 	local mikataAki: number? = nil
-	if group then
+	if last and index and group then
 		local mikataKotai, tekiKotai = 0, 0
+		local mikataPresent: { [string]: number } = {}
 		for _, id in group.mikataButai do
-			mikataKotai += prune(id)
+			local count = prune(id)
+			mikataPresent[id] = count
+			mikataKotai += count
 		end
 		for _, id in group.tekiButai do
 			tekiKotai += prune(id)
 		end
 		matomariAki = group.quota - mikataKotai - tekiKotai
 		if butai.gun == "Mikatagun" then
-			mikataAki = group.mikataTarget - mikataKotai
+			mikataAki = GeninKotai.mikataWakuOf(last.plan, index, mikataPresent) - mikataKotai
 		end
 	end
 	return {
@@ -1664,7 +1673,8 @@ end
 -- 最後の判断のまとまり index の共用枠の様子（#181・#113。窓口の DumpKotaiHaibun・DumpZoenWaku）。共用枠の数 kyoyo、
 -- 増援・奇襲中の伏兵でない味方軍の部隊の目標の合計 hokaTarget と出ている数 hokaKotai、増援・奇襲中の伏兵の部隊ごとの
 -- 理由（Zoen 増援・Kishu 奇襲の戦いの間の伏兵）・兵数・目標・目標のうち先に分けた数（先取り sakidori。#181・#113 の PM判断
--- 2026-10-24 11:52）・出ている数 kyoyoButai
+-- 2026-10-24 11:52）・出ている数 kyoyoButai、今の出ている数で数えたはみ出し hamidashi と味方軍の予算の上限 mikataWaku（#181 の
+-- PM判断 2026-10-24 15:45。GeninKotai.mikataWakuOf）
 local function kyoyoYosuOf(plan: GeninKotai.WakuPlan, index: number): { [string]: any }?
 	local group = plan.groups[index]
 	if not group then
@@ -1672,9 +1682,11 @@ local function kyoyoYosuOf(plan: GeninKotai.WakuPlan, index: number): { [string]
 	end
 	local hokaTarget, hokaKotai = 0, 0
 	local kyoyoButai = {}
+	local present: { [string]: number } = {}
 	for _, id in group.mikataButai do
 		local target = plan.mikataTargets[id] or 0
 		local count = prune(id)
+		present[id] = count
 		if plan.yusen[id] then
 			table.insert(kyoyoButai, {
 				id = id,
@@ -1689,7 +1701,15 @@ local function kyoyoYosuOf(plan: GeninKotai.WakuPlan, index: number): { [string]
 			hokaKotai += count
 		end
 	end
-	return { kyoyo = group.kyoyo, hokaTarget = hokaTarget, hokaKotai = hokaKotai, kyoyoButai = kyoyoButai }
+	local mikataWaku, hamidashi = GeninKotai.mikataWakuOf(plan, index, present)
+	return {
+		kyoyo = group.kyoyo,
+		hokaTarget = hokaTarget,
+		hokaKotai = hokaKotai,
+		kyoyoButai = kyoyoButai,
+		hamidashi = hamidashi,
+		mikataWaku = mikataWaku,
+	}
 end
 
 -- 今の共用枠の決まり（窓口の確認用）。使うか enabled・まとまりの共用枠の上限 waku・味方軍の上限のうちの割合 wariai と既定の値
@@ -1893,12 +1913,14 @@ local function registerDebugCommands()
 			.. "番号（group）・メンバー（members）・人数の比の取り分（share）・味方軍の上限（mikataCap。share × mikataRate の切り捨て）・"
 			.. "そのうち増援・奇襲中の伏兵の部隊だけが使える共用枠（kyoyo。#181 の PM判断 2026-10-24 09:52 の見直し条件）・"
 			.. "近くの部隊の兵数（mikataHeisu・tekiHeisu と、そのうち増援・奇襲中の伏兵の味方軍の部隊の yusenHeisu）・需要（demand。"
-			.. "tekiHeisu + min(p + min(mikataHeisu − p, mikataCap − kyoyo), mikataCap)。p は先取りの上限 min(yusenHeisu, kyoyo) で、"
-			.. "kyoyo 0 なら yusenHeisu）・枠（quota）・"
+			.. "tekiHeisu + min(p + min(mikataHeisu − p, mikataCap − kyoyo), mikataCap) + 計画のときのはみ出し。p は先取りの上限"
+			.. "min(yusenHeisu, kyoyo) で、kyoyo 0 なら yusenHeisu）・枠（quota）・"
 			.. "味方軍の目標（mikataTarget）・そのうち増援・奇襲中の伏兵の部隊へ先に分けた数（sakidori。p まで。#181・#113 の"
 			.. "PM判断 2026-10-24 11:52）・増援・奇襲中の伏兵でない味方軍の部隊の目標の合計（hokaTarget。mikataCap − kyoyo まで）と"
 			.. "出ている数（hokaKotai）・増援・奇襲中の伏兵の部隊ごとの理由（Zoen・Kishu）・兵数・目標・目標のうちの先取り（sakidori）・"
-			.. "出ている数（kyoyoButai）・"
+			.. "出ている数（kyoyoButai）・使われていない共用枠（kyoyo − sakidori）のうち、目標より多く出ている味方軍の個体が埋めている数"
+			.. "（hamidashi。今の出ている数で数える。#181 の PM判断 2026-10-24 15:45）と味方軍の予算の上限（mikataWaku。"
+			.. "mikataTarget + hamidashi。mikataWaku − mikataKotai が味方軍の空き）・"
 			.. "味方軍が押さえている数（held）・敵軍の枠（tekiQuota。quota − held）・"
 			.. "返却の求めの合計（request）・敵軍の補充を止めているか（tekiHojuStopped）・出している個体の数（kotai・"
 			.. "mikataKotai・tekiKotai）・部隊（mikataButai・tekiButai）と、上限（cap。窓口の SetMaxKotai で替えた値）・共用枠の決まり"
@@ -1937,6 +1959,8 @@ local function registerDebugCommands()
 					hokaTarget = kyoyo.hokaTarget,
 					hokaKotai = kyoyo.hokaKotai,
 					kyoyoButai = kyoyo.kyoyoButai,
+					hamidashi = kyoyo.hamidashi,
+					mikataWaku = kyoyo.mikataWaku,
 					held = last.teki.held[index],
 					tekiQuota = last.teki.quotas[index],
 					request = request,
@@ -2066,13 +2090,15 @@ local function registerDebugCommands()
 		"将へ走る増援の部隊ごとの個体の枠（#181 の PM判断 2026-10-23 17:45 の確認用）を JSON で返す。増援の部隊（zoen）ごとに、部隊 ID・"
 			.. "軍・向かう上忍（jonin）・兵数・最後の判断の目標（target）・出している個体の数（kotai）・一番近い出撃メンバーまでの距離"
 			.. "（kyori）・データの位置が出撃メンバーの視界にかかるか（shikai）・まとまりの番号（group）・まとまりの空き（matomariAki。"
-			.. "枠 − まとまりの出ている数）・味方軍の空き（mikataAki。味方軍の目標の合計 − まとまりの味方軍の出ている数。味方軍だけ）・"
+			.. "枠 − まとまりの出ている数）・味方軍の空き（mikataAki。味方軍の目標の合計 + はみ出し − まとまりの味方軍の出ている数。"
+			.. "味方軍だけ。#181 の PM判断 2026-10-24 15:45）・"
 			.. "枠の返却の求め（request。味方軍だけ）・足りない理由の手がかり（riyu。Taru 足りている・Mokuhyo0 目標 0・Zentai 全体の上限・"
 			.. "Matomari まとまりの枠・Mikata 味方軍の枠・Dasenai 枠は空いているのに出ていない）と、全体の空き（zentaiAki。上限 − 出ている"
 			.. "総数）・上限（cap）・軍ごとの個体の数（totals）・この戦闘で部隊へ戻した個体の理由ごとの数（modoshi）とそのうち増援の個体"
 			.. "（zoenModoshi）・出撃メンバーのカメラ（kamera。名前・出どころ・水平の向き look と方位角 hoi。-Z を 0、+X を 90）・空いた枠を"
 			.. "増援へ先に回すか（zoenWaku）と、味方軍の増援の部隊ごとのまとまりの共用枠の数（kyoyo）・増援・奇襲中の伏兵でない味方軍の"
-			.. "部隊の出ている数（hokaKotai。#181 の PM判断 2026-10-24 09:52 の見直し条件）・共用枠の決まり（kyoyoSettei。窓口の"
+			.. "部隊の出ている数（hokaKotai。#181 の PM判断 2026-10-24 09:52 の見直し条件）・はみ出し（hamidashi。使われていない共用枠を"
+			.. "目標より多く出ている味方軍の個体が埋めている数。#181 の PM判断 2026-10-24 15:45）・共用枠の決まり（kyoyoSettei。窓口の"
 			.. "SetKyoyoWaku）",
 		function()
 			local last = lastPlan
@@ -2105,6 +2131,7 @@ local function registerDebugCommands()
 						riyu = waku.riyu,
 						kyoyo = if kyoyo and butai.gun == "Mikatagun" then kyoyo.kyoyo else nil,
 						hokaKotai = if kyoyo and butai.gun == "Mikatagun" then kyoyo.hokaKotai else nil,
+						hamidashi = if kyoyo and butai.gun == "Mikatagun" then kyoyo.hamidashi else nil,
 					})
 				end
 			end

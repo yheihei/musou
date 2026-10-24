@@ -17,15 +17,16 @@
 -- - 取り分 S: cap をまとまりの人数の比で分けた数（兵数の制限なし）
 -- - 味方軍の上限 c = floor(S × rate)。既定（cap 80・rate 0.25）で離れた2人なら S は 40 ずつで、味方軍は 10 ずつまで
 -- - 共用枠 k = min(kyoyo.waku, floor(c × kyoyo.wariai))（kyoyoOf。下の「共用枠」）。既定で1人なら 4、離れた2人なら 2 ずつ
--- - 需要 D = 敵軍の兵数の合計 E + min(p + min(A − p, c − k), c)。A は味方軍の兵数の合計、p は増援・奇襲中の伏兵の部隊の
---   先取りの上限 min(Y, k)（Y はその部隊の兵数の合計。k = 0 なら p = Y で、D = E + min(A, c)）
+-- - 需要 D = 敵軍の兵数の合計 E + min(p + min(A − p, c − k), c) + x。A は味方軍の兵数の合計、p は増援・奇襲中の伏兵の部隊の
+--   先取りの上限 min(Y, k)（Y はその部隊の兵数の合計。k = 0 なら p = Y で、x = 0 なので D = E + min(A, c)）、x は下の「はみ出し」
 -- - 枠 Q: cap をまとまりの人数の比で、D を超えないように分けた数（#85 と同じ。余った分はほかのまとまりへ人数の比で回す。
 --   味方軍だけのまとまりは味方軍の分しか取らず、残りはほかのまとまりの敵軍へ回る）
 -- - 味方軍の目標の合計 a = min(p + min(A − p, c − k), c, Q)。まとまりの中の味方軍の部隊へ兵数の比で分ける（増援・奇襲中の
 --   伏兵の部隊には先取りを先に分ける。下の「共用枠」）
 -- - 敵軍の枠 C = Q − h。h は味方軍が押さえている数（heldOf。0〜Q に収める）。C をまとまりの中の敵軍の部隊へ兵数の比で分ける
 --   （tekiTargets）。まだ出ていない味方軍の目標は h に入らない（同じまとまりの敵軍を、味方軍の予約だけでは減らさない）。
---   目標より多く出ている味方軍の個体（視界の中で戻せない個体）は h に数え、同じまとまりの敵軍が返す（ほかのまとまりは減らない）
+--   目標より多く出ている味方軍の個体（視界の中で戻せない個体）は h に数え、同じまとまりの敵軍が返す（ほかのまとまりは減らない）。
+--   ただし、使われていない共用枠に入った分（はみ出し x）は D にも数えるので、その分は敵軍が返さない（#181）
 -- - ただし D は味方軍の上限までの兵数を含むので、まだ出ていない味方軍の分も、ほかのまとまりへ回す余りからは除く
 --   （味方軍は自分のまとまりの取り分から出し、ほかのまとまりの敵軍に返させない）
 -- - 端数は KotaiHaibun.split と同じく、切り捨てた残りの大きい順に1つずつ足す
@@ -33,8 +34,9 @@
 --
 -- 枠の返却（updateRequests・heldOf・hojuStopped・pickReturns・fill）
 -- - 返却の求めは、今出せる味方軍の部隊だけが持つ。今出せる = 部隊の周りに視界の外に出せる位置があり、
---   まとまりの味方軍の予算（a − まとまりの味方軍の出ている数）が 1 以上。今出せない部隊の求めは取り下げ（予約は数えず、
---   敵軍の補充も止めない）、また出せるようになったら step から積み直す。求めは足りない数とまとまりの味方軍の予算を超えない
+--   まとまりの味方軍の予算（a + x − まとまりの味方軍の出ている数。x は下の「はみ出し」）が 1 以上。今出せない部隊の求めは
+--   取り下げ（予約は数えず、敵軍の補充も止めない）、また出せるようになったら step から積み直す。求めは足りない数と
+--   まとまりの味方軍の予算を超えない
 -- - 求めを step 増やすのは、まとまりの前の返却が済んでいる（まとまりの敵軍の出ている数の合計 ≤ 今の求めで決めた敵軍の目標の
 --   合計）ときだけで、1回の判断で増やすのはまとまりの1部隊だけ（足りない数の多い部隊）。済んでいなければ増やさずに保つ。
 --   出た味方軍の個体は求めから引かないので、敵軍が返し続ける間は、1回の判断で返す数は step のまま（a = 15 なら 2 体ずつ）。
@@ -52,7 +54,7 @@
 --   残ってよい（まとまりの予算で出しすぎない）。味方軍の部隊と、どのまとまりにも入らない部隊は、部隊ごとに戻す
 -- - 返却を求めている（今出せる）味方軍の部隊がいるまとまりでは、敵軍の補充を止める。空いた枠は待っている味方軍に先に回す
 -- - 出す順（fill）は、味方軍の足りない部隊が先で、次に敵軍。まとまりの予算（Q − まとまりの出ている数）、味方軍の予算
---   （a − まとまりの味方軍の出ている数）、全体の予算（呼ぶ側が渡す）を超えない。出しに行った数・出した数・出す位置が無く
+--   （a + x − まとまりの味方軍の出ている数）、全体の予算（呼ぶ側が渡す）を超えない。出しに行った数・出した数・出す位置が無く
 --   出せなかった数・全体の予算が尽きて出しに行かなかった数を内訳（FillNote）に添える（#76 の負荷の記録が使う。出し方は変えない）
 --
 -- 将へ走る増援の部隊（ButaiState の zoen。#181 の PM判断 2026-10-23 17:45「空いた枠を近傍の増援へ優先配分する。目の前の交戦兵を
@@ -85,8 +87,21 @@
 --   兵数まで分ける（共用枠の前と同じ）
 -- - 使われていない共用枠の分は、需要に数えないので、今までどおり敵軍の目標へ回る（両軍の合計の上限 cap・味方軍の上限 c は変えない）。
 --   敵軍が使っている間に増援・伏兵が来たら、今までどおり敵軍に視界の外の個体から枠を返させる（返却の求め）
--- - 見えている個体は急に消さない。目標が減ったほかの部隊の個体は、今までどおり視界の外へ出るか倒れるまで残り、その間は
---   増援・伏兵も出ない（目標より多い味方軍の個体は押さえている数 h に数える）。兵数・借り出し・返却・撃破の数え方は変えない
+-- - 見えている個体は急に消さない。目標が減ったほかの部隊の個体は、今までどおり視界の外へ出るか倒れるまで残る（目標より多い
+--   味方軍の個体は押さえている数 h に数える）。兵数・借り出し・返却・撃破の数え方は変えない
+-- - はみ出し（#181 の PM判断 2026-10-24 15:45「19/20なのに増援1人が見えずに合流は許容せず。優先枠の予約と実体の空きの二重計上を
+--   含め原因確認。1枠空けば1人を見える増援に回し、残りの通常配分を奪い続けない」）。先取り s が共用枠 k より少ない（兵 1 の増援など）
+--   と、使われていない共用枠 k − s は、ほかの部隊の目標（c − k まで）にも味方軍の目標の合計 a にも需要 D にも入らない。そこへ
+--   ほかの部隊の目標より多く見えている個体（戻せない個体）が入ると、その個体を味方軍の予算（a − 味方軍の出ている数）とまとまりの
+--   枠（Q − まとまりの出ている数。h で敵軍の枠も減る）の両方から引くので、味方軍の枠 c に空きがあっても、増援の先取りの分が
+--   二重に埋まって出なかった（伊賀1で、見えている味方 19・ほかの部隊の目標 16 の所へ来た兵 1 の便が、0/1 Matomari のまま合流した）。
+--   そこで、ほかの部隊（と増援・伏兵の部隊の先取りの後の分）の出ている数のうち a − s を超える分を、k − s まで（と Q − a まで）
+--   はみ出し x とし、味方軍の予算の上限を a + x（mikataWakuOf。fill・updateRequests）、需要を D = E + min(p + min(A − p, c − k), c) + x
+--   にする。部隊ごとの目標と先取り（a の分け方）は変えない。x > 0 のときはほかの部隊が目標より多く出ているので、味方軍の予算
+--   a + x − 出ている数は増援・伏兵の先取りの足りない分を超えず、出す順の先の増援・伏兵が使う（ほかの部隊が共用枠へ出てこない。
+--   残りの通常配分は奪わない）。a + x ≤ c（味方軍の上限を超えない）、まとまりの枠と全体の上限の決まりは今までどおり。見えている
+--   味方軍がちょうど c なら今までどおり出ない。増援・伏兵のいない間も、はみ出しの分は需要に数える（増援が来た・合流したときに
+--   敵軍の枠が上下しない。前は、ほかの部隊の見えている個体のはみ出しの分だけ、同じまとまりの視界の外の敵軍が返していた）
 -- - 目標より多い個体を戻すとき（pickReturns）に後に見るのは、走っている増援の個体だけ（伏兵の個体は将のそばで戦うので遠い順のまま）
 -- - k = 0 で伏兵の印（kishu）も無ければ、共用枠の前（f422f7d）と同じ配分（窓口の SetKyoyoWaku off。増援の印は SetZoenWaku のまま）
 --
@@ -139,7 +154,7 @@ export type WakuGroup = {
 	mikataHeisu: number,
 	tekiHeisu: number,
 	yusenHeisu: number,
-	-- 需要 D = E + min(p + min(A − p, c − k), c)。p は先取りの上限 min(Y, k)（k = 0 なら Y）
+	-- 需要 D = E + min(p + min(A − p, c − k), c) + x。p は先取りの上限 min(Y, k)（k = 0 なら Y）、x は計画のときのはみ出し
 	demand: number,
 	-- 枠 Q
 	quota: number,
@@ -147,6 +162,10 @@ export type WakuGroup = {
 	mikataTarget: number,
 	-- 増援・奇襲中の伏兵の部隊へ先に分けた数の合計（min(p, a)）
 	sakidori: number,
+	-- 計画のときのはみ出し x（冒頭の「はみ出し」。ほかの部隊の目標より多く出ている個体が埋めている、使われていない共用枠の数）と、
+	-- 味方軍の予算の上限 a + x。出すときは今の出ている数で数え直す（mikataWakuOf）
+	hamidashi: number,
+	mikataWaku: number,
 	-- まとまりに数えた出す対象の部隊の ID（名前の順）。yusenButai は mikataButai のうちの増援・奇襲中の伏兵の部隊
 	mikataButai: { string },
 	tekiButai: { string },
@@ -199,7 +218,7 @@ export type RequestInput = {
 	present: number,
 	-- 部隊の周りに、視界の外に出せる位置があるか
 	spawnable: boolean,
-	-- まとまりの味方軍の予算（a − まとまりの味方軍の出ている数）
+	-- まとまりの味方軍の予算（a + はみ出し − まとまりの味方軍の出ている数）
 	budget: number,
 	-- この判断で求めを増やす番か（まとまりの前の返却が済んでいて、まとまりで増やす1部隊に選ばれた）
 	grow: boolean,
@@ -301,6 +320,33 @@ local function mikataJuyoOf(group: WakuGroup): number
 	return math.min(sakidori + math.max(tsujo, 0), group.mikataCap)
 end
 
+-- 味方軍の部隊 ids の出ている数のうち、先取りの分（部隊ごとに min(出ている数, 先取り)）を除いた数。増援・奇襲中の伏兵でない部隊は
+-- 出ている数のまま（sakidoriOf に入らない）
+local function hokaKotaiOf(ids: { string }, sakidoriOf: { [string]: number }, present: { [string]: number }): number
+	local total = 0
+	for _, id in ids do
+		local count = math.max(present[id] or 0, 0)
+		total += count - math.min(count, sakidoriOf[id] or 0)
+	end
+	return total
+end
+
+-- はみ出し x = clamp(hokaKotai − (a − s), 0, min(k − s, Q − a))（冒頭の「はみ出し」。k = 0 なら 0）。a は味方軍の目標の合計、s は先取りの
+-- 合計、hokaKotai は先取りの分を除いた味方軍の出ている数（hokaKotaiOf）
+local function hamidashiOf(
+	kyoyo: number,
+	mikataTarget: number,
+	sakidori: number,
+	hokaKotai: number,
+	quota: number
+): number
+	if kyoyo <= 0 then
+		return 0
+	end
+	local limit = math.max(math.min(kyoyo - sakidori, quota - mikataTarget), 0)
+	return math.clamp(hokaKotai - (mikataTarget - sakidori), 0, limit)
+end
+
 -- 両軍の部隊の目標を決めるための枠の計画。cap は両軍とパーティー全体の合計の上限、rate はまとまりの取り分のうち
 -- 味方軍に回す割合の上限（0〜1）。共用枠の決まりは params.kyoyo（省くと Config.luau）。敵軍の目標は、味方軍が押さえている数を
 -- 渡して tekiTargets で決める
@@ -324,6 +370,7 @@ function GeninKotai.planWaku(
 	local mikataTargets: { [string]: number } = {}
 	local distances: { [string]: number } = {}
 	local heisuOf: { [string]: number } = {}
+	local presentOf: { [string]: number } = {}
 	local gunOf: { [string]: Gun.Gun } = {}
 	local tekiButai: { string } = {}
 	local zoen: { [string]: boolean } = {}
@@ -333,6 +380,7 @@ function GeninKotai.planWaku(
 	for _, entry in butai do
 		local heisu = math.max(math.floor(entry.heisu), 0)
 		heisuOf[entry.id] = heisu
+		presentOf[entry.id] = math.max(math.floor(entry.present), 0)
 		gunOf[entry.id] = entry.gun
 		if entry.zoen then
 			zoen[entry.id] = true
@@ -389,6 +437,8 @@ function GeninKotai.planWaku(
 			quota = 0,
 			mikataTarget = 0,
 			sakidori = 0,
+			hamidashi = 0,
+			mikataWaku = 0,
 			mikataButai = {},
 			tekiButai = {},
 			yusenButai = {},
@@ -417,8 +467,22 @@ function GeninKotai.planWaku(
 		table.sort(group.mikataButai)
 		table.sort(group.tekiButai)
 		table.sort(group.yusenButai)
-		-- ほかの味方軍の部隊は共用枠を除いた分までで数える（使われていない共用枠は需要に入らず、敵軍へ回る）
-		group.demand = group.tekiHeisu + mikataJuyoOf(group)
+		-- ほかの味方軍の部隊は共用枠を除いた分までで数える（使われていない共用枠は需要に入らず、敵軍へ回る）。ただし、ほかの部隊の
+		-- 目標より多く出ている個体が埋めている共用枠の分（はみ出し。#181）は需要に数える。枠 Q がまだ無いので、a を需要の分とした
+		-- ときの先取りで数える
+		local juyo = mikataJuyoOf(group)
+		local _, sakidori =
+			bunpai(group.mikataButai, heisuOf, yusen, juyo, if group.kyoyo > 0 then group.kyoyo else nil)
+		local sakidoriMae: { [string]: number } = {}
+		local sakidoriSum = 0
+		for position, id in group.mikataButai do
+			if yusen[id] then
+				sakidoriMae[id] = sakidori[position]
+				sakidoriSum += sakidori[position]
+			end
+		end
+		local hokaKotai = hokaKotaiOf(group.mikataButai, sakidoriMae, presentOf)
+		group.demand = group.tekiHeisu + juyo + hamidashiOf(group.kyoyo, juyo, sakidoriSum, hokaKotai, math.huge)
 		demands[index] = group.demand
 	end
 	local quotas = KotaiHaibun.split(weights, demands, whole)
@@ -437,6 +501,14 @@ function GeninKotai.planWaku(
 				group.sakidori += sakidori[position]
 			end
 		end
+		group.hamidashi = hamidashiOf(
+			group.kyoyo,
+			group.mikataTarget,
+			group.sakidori,
+			hokaKotaiOf(group.mikataButai, sakidoriOf, presentOf),
+			group.quota
+		)
+		group.mikataWaku = group.mikataTarget + group.hamidashi
 	end
 
 	return {
@@ -451,6 +523,24 @@ function GeninKotai.planWaku(
 		sakidoriOf = sakidoriOf,
 		groups = groups,
 	}
+end
+
+-- まとまり index の味方軍の予算の上限 a + x と、はみ出し x（冒頭の「はみ出し」。#181 の PM判断 2026-10-24 15:45）。present は部隊 ID
+-- ごとの今出ている数（無ければ 0）で、x は今の出ている数で数え直す。味方軍の予算は a + x − まとまりの味方軍の出ている数
+-- （fill・updateRequests）。まとまりが無ければ 0, 0
+function GeninKotai.mikataWakuOf(plan: WakuPlan, index: number, present: { [string]: number }): (number, number)
+	local group = plan.groups[index]
+	if not group then
+		return 0, 0
+	end
+	local hamidashi = hamidashiOf(
+		group.kyoyo,
+		group.mikataTarget,
+		group.sakidori,
+		hokaKotaiOf(group.mikataButai, plan.sakidoriOf, present),
+		group.quota
+	)
+	return group.mikataTarget + hamidashi, hamidashi
 end
 
 -- まとまりごとの、味方軍が押さえている数。味方軍の部隊ごとの max(出ている数, min(目標, 出ている数 + 返却の求め)) の合計。
@@ -599,7 +689,8 @@ function GeninKotai.updateRequests(
 		for _, id in group.mikataButai do
 			mikataPresent += present[id] or 0
 		end
-		local budget = math.max(group.mikataTarget - mikataPresent, 0)
+		-- 予算の上限は a + はみ出し（#181。使われていない共用枠をほかの部隊の見えている個体が埋めていても、先取りの分を二重に引かない）
+		local budget = math.max(GeninKotai.mikataWakuOf(plan, index, present) - mikataPresent, 0)
 		-- 今出せる部隊を確かめ、まとまりで増やす1部隊を選ぶ
 		local grower: string? = nil
 		local growerShort = 0
@@ -764,8 +855,8 @@ export type AkiRiyu = "Taru" | "Mokuhyo0" | "Zentai" | "Matomari" | "Mikata" | "
 export type AkiInput = {
 	target: number,
 	present: number,
-	-- 全体の空き（上限 − 出ている総数）、まとまりの空き（枠 Q − まとまりの出ている数）、味方軍の空き（味方軍の目標の合計 a −
-	-- まとまりの味方軍の出ている数。敵軍の部隊は nil）
+	-- 全体の空き（上限 − 出ている総数）、まとまりの空き（枠 Q − まとまりの出ている数）、味方軍の空き（味方軍の目標の合計 a +
+	-- はみ出し − まとまりの味方軍の出ている数。mikataWakuOf。敵軍の部隊は nil）
 	zentai: number,
 	matomari: number,
 	mikata: number?,
@@ -901,7 +992,7 @@ export type FillNote = { want: number, spawned: number, miokuri: number, yosan: 
 -- （1回の判断の上限と、cap − 出ている総数の小さい方）。
 -- 味方軍の足りない部隊を先に（将へ走る増援の部隊と奇襲の戦いの間の伏兵部隊を先に。次に足りない数の多い順、同じなら ID の順。
 -- #181・#113）、次に敵軍の足りない部隊を同じ順に回る（空いた枠は、近くの増援・伏兵の部隊へ先に出す）。
--- まとまりの予算（Q − まとまりの出ている数）、味方軍の予算（a − まとまりの味方軍の出ている数）、全体の予算を超えない。
+-- まとまりの予算（Q − まとまりの出ている数）、味方軍の予算（a + はみ出し − まとまりの味方軍の出ている数）、全体の予算を超えない。
 -- 補充を止めているまとまり（hojuStopped）の敵軍には出さない。部隊 ID ごとに出した数と、内訳（FillNote）を返す
 function GeninKotai.fill(
 	plan: WakuPlan,
@@ -938,8 +1029,9 @@ function GeninKotai.fill(
 			end
 		end
 		groupBudget[index] = math.max(group.quota - mikataPresent - tekiPresent, 0)
-		-- 目標が減った味方軍の部隊の個体が視界の中で戻せずに残る間は、ほかの味方軍の部隊へ出さない
-		mikataBudget[index] = math.max(group.mikataTarget - mikataPresent, 0)
+		-- 目標が減った味方軍の部隊の個体が視界の中で戻せずに残る間は、ほかの味方軍の部隊へ出さない。上限は a + はみ出し（#181。
+		-- はみ出しがあるときの予算は増援・伏兵の先取りの足りない分を超えず、出す順の先の増援・伏兵が使う）
+		mikataBudget[index] = math.max(GeninKotai.mikataWakuOf(plan, index, present) - mikataPresent, 0)
 	end
 	table.sort(needs, function(a, b)
 		if a.mikata ~= b.mikata then
