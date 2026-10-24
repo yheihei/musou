@@ -38,6 +38,11 @@
 --   接近・斬りかかり」）。将が倒れるか戦場にいない・離れた・岩の手前で止められた・接しない間が続いたら、追うのをやめて攻略の方針の
 --   判断に戻す（個体も枠を先に取らなくなる）。追った記録と最後の攻める相手・向かう先・追う将を斬っている伏兵の個体の数は
 --   窓口の DumpFukuhei で見る
+-- - きっかけの敵将の隙（#113 の PM判断 2026-10-24 本人プレイFB「発動の引き金になった敵武将は、発動時点から30秒間、攻撃せず、
+--   その場の近くで極めてゆっくり後ずさる」）。味方軍の伏兵部隊が奇襲したら、きっかけの敵将の本人（Atozusari.taishoOf。上忍と首領。
+--   部隊がきっかけならその部隊を率いる上忍）の隙を JoninService.startAtozusari で始める。隙の間の攻撃の止め方と後ずさりは
+--   JoninService と JoninKotaiService、秒と速さと距離は Config.luau の Fukuhei 節の Atozusari*。追撃とは別に数え、追うのをやめても
+--   伏兵部隊が減っても隙は短くしない
 -- - 奇襲の戦いの間（きっかけの敵将を追う間か、奇襲で交戦を始めた相手とまだ交戦している間。kishuChuOf）の伏兵部隊は、
 --   GeninKotaiService.setKishuProvider で知らせ、下忍の個体の目標と出す順を増援と同じく先にさせ、味方軍の伏兵なら味方軍の枠の
 --   共用枠を使わせる（#181 の PM判断 2026-10-24 09:52 の見直し条件「発動した伏兵が枠待ちで攻撃できない」。ほかの味方の部隊の
@@ -58,6 +63,7 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Atozusari = require(ReplicatedStorage.Shared.Atozusari)
 local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fukuhei = require(ReplicatedStorage.Shared.Fukuhei)
@@ -481,6 +487,18 @@ local function kishu(
 	local tsuigeki = Fukuhei.tsuigekiSakiOf(unitOf(butai), result, jonins)
 	if tsuigeki then
 		startTsuigeki(entry.butai, tsuigeki)
+	end
+	-- きっかけの敵将の本人（首領も含む）は、奇襲から攻撃せずに伏兵部隊から離れる向きへ後ずさる（#113 の PM判断 2026-10-24 本人プレイFB）
+	local atozusari = Atozusari.taishoOf(unitOf(butai), result, jonins)
+	if atozusari then
+		local honninIchi: Fukuhei.Point? = nil
+		for _, jonin in jonins do
+			if jonin.id == atozusari then
+				honninIchi = jonin.position
+				break
+			end
+		end
+		JoninService.startAtozusari(atozusari, entry.butai, butai.position, honninIchi)
 	end
 	-- 記録の上忍か首領は、きっかけの本人か、相手の部隊を率いる上忍
 	local joninId = result.jonin or (if aite then aite.jonin else nil)

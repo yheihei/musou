@@ -661,6 +661,9 @@ export type FukuheiSection = {
 	TsuigekiRadius: number,
 	TsuigekiTimeout: number,
 	SecchiKinshiRadius: number,
+	AtozusariTime: number,
+	AtozusariSpeed: number,
+	AtozusariRange: number,
 }
 
 -- 秘計の鬼神化。効果中の発動者の能力値に掛ける倍率
@@ -3149,6 +3152,14 @@ local Config: Config = {
 		-- 仮採用。KishuRadius・JoninKishuRadius と同じ 40 にし、置いた直後に近くの相手で奇襲する状態を防ぐ（奇襲の距離より狭めると
 		-- 置いた直後の奇襲が残る）。仕込む場所がほとんど取れなければ、この距離だけを調整する
 		SecchiKinshiRadius = 40,
+		-- 味方軍の伏兵部隊の奇襲のきっかけの敵将（上忍と首領の本人。部隊がきっかけならその部隊を率いる上忍）の隙（#113 の PM判断
+		-- 2026-10-24 本人プレイFB）。判定は Atozusari.luau。奇襲からこの秒数のあいだ攻撃せず（30 は本人の指定。追撃の
+		-- TsuigekiTimeout とは別に数え、伏兵が先に減っても短くしない）、伏兵部隊から離れる向きへゆっくり後ずさる
+		AtozusariTime = 30,
+		-- 後ずさる速さ（スタッド/秒）と、後ずさる距離の上限（スタッド）。仮の値。上忍の歩く速さ（Stats 節の WalkSpeed 14）の
+		-- 50 分の 1 ほどで、30 秒で 9 スタッドぶん進む速さを 8 で止める（ほぼ 30 秒のあいだ、体1つ半ほどの短い範囲でじりじり下がる）
+		AtozusariSpeed = 0.3,
+		AtozusariRange = 8,
 	},
 
 	-- 秘計の鬼神化。効果中は発動者の攻撃と防御が上がり、のけぞらない（吹き飛びと打ち上げのダウンは受ける）。

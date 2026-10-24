@@ -14,6 +14,9 @@ local PARAMS: Fukuhei.Params = {
 	TsuigekiRadius = 80,
 	TsuigekiTimeout = 15,
 	SecchiKinshiRadius = 40,
+	AtozusariTime = 30,
+	AtozusariSpeed = 0.3,
+	AtozusariRange = 8,
 }
 
 local function unit(id: string, gun: any, x: number, z: number, heisu: number?, fukuhei: boolean?): Fukuhei.Unit

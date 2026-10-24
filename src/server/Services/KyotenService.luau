@@ -45,7 +45,8 @@
 -- - 守備のいない拠点は、攻める軍（相手の軍の部隊と、倒れていない相手の軍の上忍・首領（率いる部隊が範囲の中にいればその部隊で
 --   数える。単騎で戦う上忍も、率いる部隊から離れて入った上忍も、拠点を攻める者として数える。#134 の PM判断 2026-10-24 JST）と、
 --   敵軍の拠点では出撃したプレイヤー）が範囲の中にいる間、時間に比例して耐久が減る。
---   下忍の個体と窓口で出した敵は攻める軍に数えない（部隊と上忍のデータの位置で数える）。
+--   下忍の個体と窓口で出した敵は攻める軍に数えない（部隊と上忍のデータの位置で数える）。伏兵の奇襲のきっかけで攻撃しない隙の
+--   間の上忍・首領（JoninService.isAtozusari。#113）は、時間に比例した減りの攻める軍から除く（補充と救援の判断には数えたまま）。
 --   減りは TickInterval ごとに積み、Kyoten 節の MushubiKankaku ごと・減りが止まったとき・耐久を減らしきるときにまとめて
 --   耐久に書く（補充の待ちを細かく数えるために TickInterval を短くしても、耐久の書き換えと複製は細かくしない）
 -- - 近方の将の拠点の攻撃（#134 の PM判断 2026-10-24 朝「近方では将が実際に拠点へ攻撃し、その攻撃に対応して耐久が減る形を優先」。
@@ -598,6 +599,17 @@ end
 -- 中にいれば、その部隊で数えたので重ねない）と、敵軍の拠点では生きている出撃したプレイヤー。
 -- 上忍は、単騎で戦う上忍（率いる兵の無い上忍。#181 の PM判断 2026-10-22 18:42）も、率いる部隊から離れて入った上忍も、
 -- 拠点を攻める者として数える（#134 の PM判断 2026-10-24 JST「無守備の将対拠点も能動攻撃として扱う」）
+-- 上忍 jonin を、拠点 entry の範囲の中にいる攻める軍として数えるか（kogekiCountOf。率いる部隊が範囲の中にいれば部隊で数える）
+local function kogekiJoninKa(entry: Entry, jonin: Jonin.Jonin): boolean
+	local opponent = Gun.opponentOf(entry.state.gun)
+	if jonin.gun ~= opponent or Jonin.isDefeated(jonin) or not contains(entry, jonin.position.x, jonin.position.z) then
+		return false
+	end
+	local ledId = jonin.butai
+	local led = if ledId then ButaiService.get(ledId) else nil
+	return not (led and led.gun == opponent and led.heisu > 0 and presentIn(entry, led))
+end
+
 local function kogekiCountOf(entry: Entry): number
 	local count = 0
 	local opponent = Gun.opponentOf(entry.state.gun)
@@ -607,20 +619,25 @@ local function kogekiCountOf(entry: Entry): number
 		end
 	end
 	for _, jonin in JoninService.list() do
-		if
-			jonin.gun == opponent
-			and not Jonin.isDefeated(jonin)
-			and contains(entry, jonin.position.x, jonin.position.z)
-		then
-			local ledId = jonin.butai
-			local led = if ledId then ButaiService.get(ledId) else nil
-			if not (led and led.gun == opponent and led.heisu > 0 and presentIn(entry, led)) then
-				count += 1
-			end
+		if kogekiJoninKa(entry, jonin) then
+			count += 1
 		end
 	end
 	if entry.state.gun == Gun.opponentOf(PLAYER_GUN) then
 		count += #membersIn(entry)
+	end
+	return count
+end
+
+-- 範囲の中にいる攻める軍として数えた上忍・首領のうち、伏兵の奇襲のきっかけの隙の間（攻撃しない）の数（#113 の PM判断
+-- 2026-10-24 本人プレイFB「30秒間、攻撃せず」）。時間に比例した減りの攻める軍から除く（攻められている拠点の補充 B の判断と
+-- 救援が要るかには数えたまま）
+local function atozusariCountOf(entry: Entry): number
+	local count = 0
+	for _, jonin in JoninService.list() do
+		if kogekiJoninKa(entry, jonin) and JoninService.isAtozusari(jonin.id) then
+			count += 1
+		end
 	end
 	return count
 end
@@ -1162,7 +1179,8 @@ local function tick(dt: number)
 		markShubiZero(id, shubiAto)
 		-- 近方で構えて攻撃している将は、攻撃の当たりで減らすので、時間に比例した減りの攻める軍に数えない（#134 の PM判断
 		-- 2026-10-24 朝。二重に数えない）
-		local jikanKogeki = KyotenKogeki.jikanKogekiOf(kogeki, #kamaeOf(entry))
+		-- 伏兵の奇襲のきっかけの隙の間の将も、攻撃しないので数えない（#113）
+		local jikanKogeki = KyotenKogeki.jikanKogekiOf(kogeki - atozusariCountOf(entry), #kamaeOf(entry))
 		local amount, kasoku = mushubiOf(entry, settei, shubiAto, jikanKogeki, dt)
 		-- 守備のいない減りは積んでおき、MushubiKankaku ごとか、減りが止まったときか、耐久を減らしきるときにまとめて書く
 		local tame = mushubiTame[id]
@@ -1352,7 +1370,7 @@ local function describe(entry: Entry): { [string]: any }
 	-- 今の守備のいない減りの種類（減っていなければ nil。C の対象で守る者がいなければ C、ほかは A）。近方で構えて攻撃している将は
 	-- 時間の減りに数えない（#134）
 	local kamae = kamaeOf(entry)
-	local jikanKogeki = KyotenKogeki.jikanKogekiOf(kogeki, #kamae)
+	local jikanKogeki = KyotenKogeki.jikanKogekiOf(kogeki - atozusariCountOf(entry), #kamae)
 	local mushubi, kasoku = mushubiOf(entry, settei, shubiHeisu, jikanKogeki, 1)
 	local mamoruJonin, mamoruPlayer = mamoruNakaOf(entry)
 	local zeroAt = shubiZeroAt[state.id]

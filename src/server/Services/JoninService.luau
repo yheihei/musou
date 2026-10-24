@@ -92,10 +92,22 @@
 --   ほかの相手を選んでいれば加勢として将の体力だけを削る（Tanki.kaseiDamage。将の攻撃は選んだ相手へだけ向く）。単騎の様子を
 --   渡されていない将も削る。個体が実際に戦っている将（kotaiNerai）は、個体の戦い（伏兵部隊の下忍の個体も単騎の上忍の個体へ
 --   斬りかかる）に任せ、データの上では削らない（二重に戦わない）。最後の間隔に攻めた将は窓口の DumpFukuhei で見る
+-- - 伏兵の奇襲のきっかけの敵将の隙（#113 の PM判断 2026-10-24 本人プレイFB「発動時点から30秒間、攻撃せず、その場の近くで極めて
+--   ゆっくり後ずさる」。対象・秒・後ずさりの計算は ReplicatedStorage.Shared.Atozusari、値は Config.luau の Fukuhei 節の Atozusari*）。
+--   FukuheiService が startAtozusari で始めた将（上忍と首領）は、隙の間、データの上で攻撃しない。部隊の交戦の上忍同士の戦いでは
+--   隙の将が攻撃を向ける組を外し（Atozusari.neraiOf）、単騎の戦いでは相手の部隊・上忍を削らない（Atozusari.tankiStep・joninStep）。
+--   ほかの将と部隊からは今までどおり削られる（受けたダメージは記録の hidan）。率いる部隊と周りの兵は止めない。個体が出ていない間は、
+--   部隊への追従・挑発の目的地・拠点への歩きを止め、データの位置を伏兵部隊から離れる向きへ後ずさらせる（Atozusari.ippo。一歩ごとに
+--   道の障壁の壁と通れる範囲の外・自分の軍を止める落石の岩の並び・首領は本陣の範囲の外を確かめ、通れなければその場で止まる。
+--   回り込まない）。個体が出ていれば、JoninKotaiService が個体を同じ決まりで後ずさらせる（atozusariIppo）。隙は AtozusariTime 秒で
+--   終え（追撃の終わりや伏兵の減りでは短くしない）、通常の判断へ戻す（部隊を率いる上忍は部隊へ歩いて戻り、部隊を失った上忍は
+--   後ずさった位置にとどまる）。倒れたら（撃破・一時退避・撤退）その場で終え、出撃・決着・ロビーへの戻りで消す。隙の間の将と
+--   終えた理由は窓口の DumpJonin の atozusari・atozusariOwari で見る
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Atozusari = require(ReplicatedStorage.Shared.Atozusari)
 local Butai = require(ReplicatedStorage.Shared.Butai)
 local ButaiJotai = require(ReplicatedStorage.Shared.ButaiJotai)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -214,6 +226,11 @@ local tsuigekiOf: { [string]: string } = {}
 -- （将が選んだ相手として互いに戦ったなら nil。その減りは単騎の戦いの中）
 export type TsuigekiKogeki = { jonin: string, kasei: boolean, damage: number? }
 local tsuigekiKogekiOf: { [string]: TsuigekiKogeki } = {}
+-- キャラクター ID から引く、伏兵の奇襲のきっかけの敵将の隙（#113 の PM判断 2026-10-24 本人プレイFB。startAtozusari で始める）と、
+-- 最後に終えた隙の記録（窓口の DumpJonin の atozusariOwari）。riyu は Jikan 秒が過ぎた・Gekiha 倒れた・Madoguchi 窓口で外した
+type AtozusariOwari = { riyu: string, byo: number, aruita: number, tomatta: boolean?, hidan: number }
+local atozusariOf: { [string]: Atozusari.Jotai } = {}
+local atozusariOwariOf: { [string]: AtozusariOwari } = {}
 
 -- 軍と位置を受け、その軍の支配エリアの中かを返す関数（ShihaiAreaService が渡す）
 local shihaiAreaProvider: ((gun: Gun.Gun, position: Jonin.Point) -> boolean)? = nil
@@ -318,6 +335,107 @@ local function suteruKirihanashi(id: string)
 	kikanIkisakiOf[id] = nil
 end
 
+local function round(value: number): number
+	return math.round(value * 10) / 10
+end
+
+-- 上忍か首領 id の隙を、理由 riyu で終える（決まりは冒頭）。部隊を率いる上忍は、個体が出ていなければ部隊へ歩いて戻る途中にし
+-- （位置を写して跳ばない）、部隊を失った上忍は、後ずさった位置をとどまる位置にする。隙の間でなければ何もしない
+local function owaruAtozusari(id: string, riyu: string, now: number)
+	local jotai = atozusariOf[id]
+	if not jotai then
+		return
+	end
+	atozusariOf[id] = nil
+	atozusariOwariOf[id] = {
+		riyu = riyu,
+		byo = round(now - jotai.kaishiAt),
+		aruita = round(jotai.aruita),
+		tomatta = if jotai.tomatta then true else nil,
+		hidan = round(jotai.hidan),
+	}
+	local jonin = find(id)
+	if not jonin or Jonin.isDefeated(jonin) then
+		return
+	end
+	if jonin.butai and not kotaiOf[id] and not overrideOf[id] then
+		returningOf[id] = true
+	elseif not jonin.butai and not jonin.shuryo and strandedAt[id] then
+		strandedAt[id] = { x = jonin.position.x, z = jonin.position.z }
+	end
+end
+
+-- 上忍か首領 jonin が後ずさる一歩を通れるかを確かめる関数（Atozusari.ippo に渡す）。道の障壁の壁を横切らず、通れる範囲の外へ
+-- 出ず、自分の軍を止める落石の岩の並びを横切らず岩の体の中へも入らず（部隊のデータの一歩と同じ Rakuseki.yokogiruMichi）、
+-- 首領は本陣の範囲の外へ出ない
+local function atozusariTooreru(jonin: Jonin.Jonin): Atozusari.Tooreru
+	local iwa = ButaiService.iwaOf(jonin.gun)
+	local range = if jonin.shuryo then honjinRangeOf[jonin.id] else nil
+	return function(ax: number, az: number, bx: number, bz: number): boolean
+		if not MichiShohekiService.mitooshi(ax, az, bx, bz) or not MichiShohekiService.contains(bx, bz) then
+			return false
+		end
+		if Rakuseki.yokogiruMichi(iwa, ax, az, { { x = bx, z = bz } }, 0, true) then
+			return false
+		end
+		if range then
+			local offset = range.cframe:PointToObjectSpace(Vector3.new(bx, range.cframe.Position.Y, bz))
+			local x, z = Hoshin.clampToRange(offset.X, offset.Z, range.size.X, range.size.Z)
+			if math.abs(x - offset.X) > 1e-3 or math.abs(z - offset.Z) > 1e-3 then
+				return false
+			end
+		end
+		return true
+	end
+end
+
+-- 伏兵部隊 fukuheiId（位置 fukuheiIchi）の奇襲のきっかけになった敵将 id の隙を始める（#113 の PM判断 2026-10-24 本人プレイFB。
+-- FukuheiService が Atozusari.taishoOf で選んで呼ぶ）。honnin は将の本人の位置（個体が出ていれば個体の位置。省くとデータの位置）。
+-- 隙の間なら延ばして向きを替える（Atozusari.hajimeru）。戦闘のフェーズの外か、いないか倒れていれば false
+function JoninService.startAtozusari(
+	id: string,
+	fukuheiId: string,
+	fukuheiIchi: Jonin.Point,
+	honnin: Jonin.Point?
+): boolean
+	local jonin = find(id)
+	if not jonin or Jonin.isDefeated(jonin) or StageService.getPhase() ~= "Battle" then
+		return false
+	end
+	local now = os.clock()
+	local mae = atozusariOf[id]
+	if mae and not Atozusari.chuOf(mae, now) then
+		-- 秒が過ぎて、まだ終えていなかった隙は、終えてから始め直す
+		owaruAtozusari(id, "Jikan", now)
+		mae = nil
+	end
+	atozusariOf[id] = Atozusari.hajimeru(fukuheiId, fukuheiIchi, honnin or jonin.position, now, mae)
+	return true
+end
+
+-- 上忍か首領 id が、伏兵の奇襲のきっかけの隙の間か（攻撃しない。#113）
+function JoninService.isAtozusari(id: string): boolean
+	return Atozusari.chuOf(atozusariOf[id], os.clock())
+end
+
+-- 上忍か首領 id の隙の様子の写し。隙の間でなければ nil（JoninKotaiService が個体の向きと歩く先に使う）
+function JoninService.atozusariOf(id: string): Atozusari.Jotai?
+	local jotai = atozusariOf[id]
+	return if Atozusari.chuOf(jotai, os.clock()) then table.clone(jotai :: Atozusari.Jotai) else nil
+end
+
+-- 隙の間の上忍か首領 id の個体を、今の位置 here から dt 秒ぶん後ずさらせる一歩（JoninKotaiService が呼ぶ。決まりは冒頭）。
+-- 進んだ先の位置と、進めたかを返す（通れなければ here のまま false）。隙の間でなければ here のまま false
+function JoninService.atozusariIppo(id: string, here: Jonin.Point, dt: number): (Jonin.Point, boolean)
+	local jotai = atozusariOf[id]
+	local jonin = find(id)
+	if not jonin or not jotai or not Atozusari.chuOf(jotai, os.clock()) then
+		return { x = here.x, z = here.z }, false
+	end
+	local ichi = Atozusari.ippo(jotai, here, dt, atozusariTooreru(jonin))
+	return ichi, ichi.x ~= here.x or ichi.z ~= here.z
+end
+
 -- 軍と位置を受け、その軍の支配エリアの中かを返す関数を登録する
 function JoninService.setShihaiAreaProvider(provider: (gun: Gun.Gun, position: Jonin.Point) -> boolean)
 	shihaiAreaProvider = provider
@@ -332,7 +450,13 @@ function JoninService.setHealth(id: string, value: number, attacker: Player?): b
 	end
 	local before = jonin.health
 	local defeated = Jonin.setHealth(jonin, value)
+	-- 隙の間に受けたダメージ（#113。被ダメージは隙の間も今までどおり）
+	local jotai = atozusariOf[jonin.id]
+	if jotai and jonin.health < before then
+		jotai.hidan += before - jonin.health
+	end
 	if defeated then
+		owaruAtozusari(jonin.id, "Gekiha", os.clock())
 		local butai = jonin.butai
 		suteruKirihanashi(jonin.id)
 		jonin.butai = nil
@@ -831,6 +955,8 @@ local function clear()
 	table.clear(joninKogekishaOf)
 	table.clear(tsuigekiOf)
 	table.clear(tsuigekiKogekiOf)
+	table.clear(atozusariOf)
+	table.clear(atozusariOwariOf)
 	folder:ClearAllChildren()
 end
 
@@ -1014,6 +1140,18 @@ local function followOne(jonin: Jonin.Jonin, dt: number, battle: boolean)
 		kirihanashiOf[jonin.id] = nil
 		publish(jonin)
 	end
+	-- 伏兵の奇襲のきっかけの隙の間は、部隊への追従・挑発の目的地・拠点への歩きを止め、個体が出ていなければデータの位置を
+	-- 後ずさらせる（個体が出ていれば JoninKotaiService が個体を後ずさらせる。#113）
+	local jotai = atozusariOf[jonin.id]
+	if jotai and Atozusari.chuOf(jotai, os.clock()) then
+		if not kotaiOf[jonin.id] then
+			local ichi = Atozusari.ippo(jotai, jonin.position, dt, atozusariTooreru(jonin))
+			if ichi.x ~= jonin.position.x or ichi.z ~= jonin.position.z then
+				JoninService.setPosition(jonin.id, ichi)
+			end
+		end
+		return
+	end
 	local override = overrideOf[jonin.id]
 	if override then
 		local target = if kotaiOf[jonin.id] then nil else override()
@@ -1073,11 +1211,13 @@ local function followOne(jonin: Jonin.Jonin, dt: number, battle: boolean)
 	doukiOf[jonin.id] = { x = butai.position.x, z = butai.position.z }
 end
 
--- 個体が出ていない上忍のデータの動き（窓口の DumpJoninAruki の ugoki）。首領は Shuryo、挑発で誘い出されている間は Chohatsu、
--- 部隊へ戻る途中は Modori、部隊に合わせている間は Tsuiju、部隊へ戻る道を落石の岩に切られている間は Kirihanashi、
--- 部隊を失って拠点へ歩いている間は Kikan、その場にとどまる間は Taiki
+-- 個体が出ていない上忍のデータの動き（窓口の DumpJoninAruki の ugoki）。伏兵の奇襲のきっかけの隙で後ずさる間は Atozusari（#113）、
+-- 首領は Shuryo、挑発で誘い出されている間は Chohatsu、部隊へ戻る途中は Modori、部隊に合わせている間は Tsuiju、
+-- 部隊へ戻る道を落石の岩に切られている間は Kirihanashi、部隊を失って拠点へ歩いている間は Kikan、その場にとどまる間は Taiki
 local function ugokiOf(jonin: Jonin.Jonin): string
-	if jonin.shuryo then
+	if atozusariOf[jonin.id] then
+		return "Atozusari"
+	elseif jonin.shuryo then
 		return "Shuryo"
 	elseif overrideOf[jonin.id] then
 		return "Chohatsu"
@@ -1088,10 +1228,6 @@ local function ugokiOf(jonin: Jonin.Jonin): string
 		return if returningOf[jonin.id] then "Modori" else "Tsuiju"
 	end
 	return if kikanOf[jonin.id] then "Kikan" else "Taiki"
-end
-
-local function round(value: number): number
-	return math.round(value * 10) / 10
 end
 
 -- 個体が出ていない間にデータの位置が (fromX, fromZ) から今の位置へ動いたことを、窓口の DumpJoninAruki 用に記録する。
@@ -1128,6 +1264,18 @@ local function noteAruki(jonin: Jonin.Jonin, fromX: number, fromZ: number)
 			from = { round(fromX), round(fromZ) },
 			to = { round(x), round(z) },
 		}
+	end
+end
+
+-- 伏兵の奇襲のきっかけの隙のうち、AtozusariTime 秒が過ぎたもの（Jikan）と、将が倒れたかいなくなったもの（Gekiha）を終える（#113）
+local function updateAtozusari(now: number)
+	for id, jotai in table.clone(atozusariOf) do
+		local jonin = find(id)
+		if not jonin or Jonin.isDefeated(jonin) then
+			owaruAtozusari(id, "Gekiha", now)
+		elseif not Atozusari.chuOf(jotai, now) then
+			owaruAtozusari(id, "Jikan", now)
+		end
 	end
 end
 
@@ -1198,7 +1346,8 @@ local function fightJonin(dt: number)
 			table.insert(koho, { id = jonin.id, aite = ButaiService.aiteListOf(butaiId) })
 		end
 	end
-	local nerai = Kosen.joninNerai(koho, joninOfButai)
+	-- 伏兵の奇襲のきっかけの隙の間の上忍は攻撃しない（攻撃を向ける組を外す。攻められる組は残す。#113）
+	local nerai = Atozusari.neraiOf(Kosen.joninNerai(koho, joninOfButai), JoninService.isAtozusari)
 	local sides: { [string]: Kosen.JoninSide } = {}
 	for _, pair in nerai do
 		for _, id in { pair.a, pair.b } do
@@ -1271,7 +1420,8 @@ end
 -- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42）を、交戦の距離に入った一番近い相手の部隊か単騎の相手の上忍と dt 秒戦わせる。
 -- 間を落石の岩が隔てる相手は選ばない（#114 の PM判断 2026-10-24 15:45。Tanki.aiteOf）。
 -- 戦闘のフェーズの外では戦わせない。部隊の兵は changeHeisu で減らし（heisuLost を出すので、拠点の耐久と帳簿の損耗も数える）、
--- 上忍の体力は setHealth で減らす（0 なら倒れる）。兵も体力も足さない
+-- 上忍の体力は setHealth で減らす（0 なら倒れる）。兵も体力も足さない。伏兵の奇襲のきっかけの隙の間の上忍は、相手を選んで
+-- 削られるが、相手を削らない（#113）
 local function fightTanki(dt: number)
 	if StageService.getPhase() ~= "Battle" or dt <= 0 then
 		table.clear(tankiAiteOf)
@@ -1312,13 +1462,14 @@ local function fightTanki(dt: number)
 		local fraction = if before and before.kind == aite.kind and before.id == aite.id then before.fraction else 0
 		if aite.kind == "Butai" then
 			local butai = ButaiService.get(aite.id) :: Butai.Butai
-			local result = Tanki.step(tankiSide(jonin), {
+			-- 伏兵の奇襲のきっかけの隙の間の上忍は、部隊を削らずに削られるだけ（#113）
+			local result = Atozusari.tankiStep(tankiSide(jonin), {
 				heisu = butai.heisu,
 				fraction = fraction,
 				shiki = butai.shiki,
 				strength = Config.Kosen.GunStrength[butai.gun],
 				shihaiArea = ButaiService.shihaiAreaOf(butai),
-			}, dt)
+			}, dt, JoninService.isAtozusari(jonin.id))
 			tankiAiteOf[jonin.id] = { kind = "Butai", id = butai.id, fraction = result.fraction }
 			if result.loss > 0 then
 				ButaiService.changeHeisu(butai.id, -result.loss)
@@ -1332,7 +1483,14 @@ local function fightTanki(dt: number)
 			fought[other.id] = true
 			tankiAiteOf[jonin.id] = { kind = "Jonin", id = other.id, fraction = 0 }
 			tankiAiteOf[other.id] = { kind = "Jonin", id = jonin.id, fraction = 0 }
-			local result = Kosen.joninStep(tankiSide(jonin), tankiSide(other), dt)
+			-- 隙の間の側は相手を削らない（#113）
+			local result = Atozusari.joninStep(
+				tankiSide(jonin),
+				tankiSide(other),
+				dt,
+				JoninService.isAtozusari(jonin.id),
+				JoninService.isAtozusari(other.id)
+			)
 			if result.a ~= jonin.health then
 				JoninService.setHealth(jonin.id, result.a)
 			end
@@ -1413,6 +1571,21 @@ end
 -- 窓口の DamageJonin で反応を付けるときの、吹き飛ばす強さ（技の Knockback と同じ。刀セットの C1 ほど）
 local DEBUG_KNOCKBACK = 50
 
+-- 窓口の DumpJonin の、隙の間の将の様子（隙の間でなければ nil。#113）
+local function describeAtozusari(id: string, now: number): { [string]: any }?
+	local jotai = atozusariOf[id]
+	if not jotai or not Atozusari.chuOf(jotai, now) then
+		return nil
+	end
+	return {
+		nokori = round(Atozusari.nokoriOf(jotai, now)),
+		aruita = round(jotai.aruita),
+		tomatta = if jotai.tomatta then true else nil,
+		hidan = round(jotai.hidan),
+		fukuhei = jotai.fukuhei,
+	}
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpJonin",
@@ -1423,10 +1596,14 @@ local function registerDebugCommands()
 			.. "落石の岩に切られた上忍（#129）は、とどまる位置 kirihanashi・歩いている拠点 kikan・着いた拠点 joninKyoten。単騎で戦う"
 			.. "上忍（#181）は、様子 tanki（Zoen 増援・Totsugeki 突撃・Toppa 突破）と戦っている相手 tankiAite。個体が実際に戦っている"
 			.. "（型で狙う相手を持つか、下忍の個体に斬りかかられている。単騎ならデータの上で戦わない）上忍は kotaiNerai。部隊を率いる上忍は、"
-			.. "部隊の交戦で最後の間隔に上忍同士の戦いで攻撃した相手の上忍 joninAite と、攻撃してきた上忍の並び joninKogekisha（#89））を"
+			.. "部隊の交戦で最後の間隔に上忍同士の戦いで攻撃した相手の上忍 joninAite と、攻撃してきた上忍の並び joninKogekisha（#89）。"
+			.. "伏兵の奇襲のきっかけで攻撃せずに後ずさる隙の間の将（#113）は atozusari（残りの秒 nokori・後ずさった距離 aruita・最後の一歩を"
+			.. "壁か岩か範囲の外で止められたか tomatta・隙の間に受けたダメージ hidan・きっかけの伏兵部隊 fukuhei）、隙を終えた将は"
+			.. "atozusariOwari（理由 riyu は Jikan 秒が過ぎた・Gekiha 倒れた・Madoguchi 窓口で外した、隙の秒 byo・aruita・tomatta・hidan））を"
 			.. " JSON で返す",
 		function()
 			local result = {}
+			local now = os.clock()
 			for _, jonin in joninList do
 				local hikeiHosei = {}
 				for hikeiId in jonin.hikeiHosei do
@@ -1479,6 +1656,9 @@ local function registerDebugCommands()
 					-- 部隊の交戦で、最後の間隔に上忍同士の戦いで攻撃した相手の上忍と、攻撃してきた上忍（#89）
 					joninAite = joninAiteOf[jonin.id],
 					joninKogekisha = joninKogekishaOf[jonin.id],
+					-- 伏兵の奇襲のきっかけの隙（#113）と、最後に終えた隙
+					atozusari = describeAtozusari(jonin.id, now),
+					atozusariOwari = atozusariOwariOf[jonin.id],
 				})
 			end
 			return HttpService:JSONEncode(result)
@@ -1488,9 +1668,9 @@ local function registerDebugCommands()
 		"DumpJoninAruki",
 		"[キャラクター ID]",
 		"上忍と首領のデータの歩き（#129。道の障壁を置いているか shoheki と、上忍ごとの個体として出ているか kotai・動き ugoki"
-			.. "（Tsuiju・Modori・Kirihanashi・Chohatsu・Kikan・Taiki・Shuryo）・位置・範囲の中か naka・行き先 ikisaki・壁と自分の軍を"
-			.. "止める落石の岩を回り込む次の点 tsugi・残りの経由点 keiyuten・個体が出ていない間の最近の位置 kiseki（出撃からの秒・動き・"
-			.. "x・z）と、その間に位置が壁を越えた回数 kabegoshi と最後の記録 kabegoshiRei、落石の岩の並びを越えた回数 iwagoshi と"
+			.. "（Tsuiju・Modori・Kirihanashi・Chohatsu・Kikan・Taiki・Shuryo・伏兵の奇襲のきっかけの隙で後ずさる Atozusari。#113）・"
+			.. "位置・範囲の中か naka・行き先 ikisaki・壁と自分の軍を止める落石の岩を回り込む次の点 tsugi・残りの経由点 keiyuten・"
+			.. "個体が出ていない間の最近の位置 kiseki（出撃からの秒・動き・x・z）と、その間に位置が壁を越えた回数 kabegoshi と最後の記録 kabegoshiRei、落石の岩の並びを越えた回数 iwagoshi と"
 			.. "最後の記録 iwagoshiRei。部隊を率いる上忍は、部隊の位置へ岩を除いた迂回路で行けるか tsujiru。部隊へ戻る道を切られた上忍"
 			.. "（Kirihanashi）と部隊を失った上忍は、歩いている拠点 kikanSaki・理由 riyu・とどまる位置 todomaru）を JSON で返す。"
 			.. "ID を渡すとその上忍だけ",
@@ -1581,6 +1761,33 @@ local function registerDebugCommands()
 				suteruKirihanashi(id)
 			end
 			return `{jonin.displayName} の位置を ({round(jonin.position.x)}, {round(jonin.position.z)}) にした`
+		end
+	)
+	DebugCommand.register(
+		"SetAtozusari",
+		"<キャラクター ID> <x> <z>|off",
+		"上忍か首領に、位置 (x, z) に置いた伏兵部隊の奇襲のきっかけになったときと同じ隙を始める（Fukuhei 節の AtozusariTime 秒"
+			.. "攻撃せず、(x, z) から離れる向きへ後ずさる。#113）。off で今の隙を終える（記録の理由は Madoguchi）。"
+			.. "隙の間の様子は DumpJonin の atozusari（確認用）",
+		function(id, x, z)
+			local jonin = if type(id) == "string" then find(id) else nil
+			if not jonin then
+				return `{tostring(id)} は出撃したステージの上忍と首領にいない`
+			end
+			if x == "off" then
+				if not atozusariOf[jonin.id] then
+					return `{jonin.displayName} は隙の間でない`
+				end
+				owaruAtozusari(jonin.id, "Madoguchi", os.clock())
+				return `{jonin.displayName} の隙を終えた`
+			end
+			local point = { x = DebugCommand.toNumber(x, "x"), z = DebugCommand.toNumber(z, "z") }
+			if not JoninService.startAtozusari(jonin.id, "Madoguchi", point, nil) then
+				return `{jonin.displayName} は倒れているか、戦闘のフェーズでない`
+			end
+			local byo = Config.Fukuhei.AtozusariTime
+			local px, pz = round(point.x), round(point.z)
+			return `{jonin.displayName} の隙を始めた（{byo} 秒、({px}, {pz}) から離れる向きへ後ずさる）`
 		end
 	)
 	DebugCommand.register(
@@ -1688,6 +1895,10 @@ function JoninService.start()
 			task.wait(Config.Butai.MoveInterval)
 			local now = os.clock()
 			-- 1回の失敗で追従と戦いが止まらないよう、失敗は警告にして次の間隔で続ける
+			local atozusariOk, atozusariErr = pcall(updateAtozusari, now)
+			if not atozusariOk then
+				warn(`JoninService: 伏兵の奇襲のきっかけの隙を終えられなかった: {atozusariErr}`)
+			end
 			local ok, err = pcall(follow, now - last)
 			if not ok then
 				warn(`JoninService: 上忍を部隊に合わせられなかった: {err}`)
