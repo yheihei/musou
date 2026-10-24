@@ -26,6 +26,9 @@
 -- - 上忍のいない部隊は、始まる拠点の守備の軍団の部隊。本陣なら首領の軍団（軍団長は首領）
 -- - 上忍のいない部隊が始まらない拠点には、部隊の無い守備の軍団（Shubi<拠点 ID>。本陣なら首領の軍団）を作る
 -- - 開始時の予備兵は、部隊の開始時の兵数 × YobiheiRate。部隊の無い守備の軍団は、守備の上限 × (1 + YobiheiRate)
+-- - ステージと軍の倍率（Config.luau の Butai 節の HeisuBairitsu。#134 の PM判断 2026-10-24 で伊賀1の敵軍だけ 1.5）は、部隊の開始時の
+--   兵数（Haichi.heisuOf。予備兵はその兵数から出し、もう一度掛けない）と、部隊の無い守備の軍団の予備兵に掛ける（四捨五入）。
+--   上忍の軍団の定員（saihenMax。増援が目指す数）は倍率を掛けた部隊の兵数で、部隊の無い守備の軍団の定員は守備の上限のまま
 -- - 陥落の後にその拠点を取った軍（取り返した軍も）の守備は、取った軍の首領の軍団の予備兵から出す（hojuMotoOf。#134 の PM判断
 --   2026-10-24 JST。前は取った側に守備の軍団が無く、補充も予備兵も 0 のままだった）。守備の部隊は首領の軍団の部隊として数え、
 --   取った拠点のための新しい軍団や無償の兵は作らない（軍団の間で兵を移さない）。陥落で予備兵を失うのは、その拠点を守る守備・
@@ -815,7 +818,7 @@ function Gundan.fromHaichi(haichi: Haichi.Haichi, shuryo: Shuryo?, params: Param
 			saihenMax = max,
 			heisu = nil,
 			butai = nil,
-			yobihei = count(max * (1 + p.YobiheiRate)),
+			yobihei = count(Haichi.shokiHeiryokuOf(haichi.stageId, kyoten.gun, count(max * (1 + p.YobiheiRate)))),
 		})
 	end
 	return state, problems
@@ -2269,6 +2272,9 @@ function Gundan.describe(gundan: Gundan): { [string]: any }
 		genzaihei = Gundan.genzaiheiOf(gundan),
 		yobihei = gundan.yobihei,
 		zanheiryoku = Gundan.zanheiryokuOf(gundan),
+		-- 開始時の残兵力と、定員（saihenMax。増援が目指す率いる兵の数。#134 の PM判断 2026-10-24 の倍率の確かめ用）
+		shoki = gundan.shoki,
+		teiin = gundan.saihenMax,
 		butai = table.clone(gundan.heisu),
 		hikiiru = gundan.butai,
 		-- 合流する前の増援の部隊（名前の順）と、その兵の合計（現在兵の内数）

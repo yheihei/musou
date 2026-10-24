@@ -191,11 +191,13 @@ test(
 			ShubiKawabe = { "Mikatagun", "Shubi", "-", "Kawabe" },
 			ShubiFumoto = { "Tekigun", "Shubi", "-", "Fumoto" },
 		})
-		-- 配置の部隊は開始時の兵数が現在兵、予備兵はその倍率。部隊の無い守備の軍団は守備の上限 × (1 + 倍率)
+		-- 配置の部隊は開始時の兵数（Haichi.heisuOf。ステージと軍の倍率を掛けた数）が現在兵、予備兵はその倍率。
+		-- 部隊の無い守備の軍団は守備の上限 × (1 + 倍率) に、ステージと軍の倍率を掛けた数
 		local rate = Config.Gundan.YobiheiRate
 		local expected = { Mikatagun = 0, Tekigun = 0 }
-		for butaiId, value in Config.Butai.Heisu.Iga1 do
+		for butaiId in Config.Butai.Heisu.Iga1 do
 			local gundan = getOf(state, butaiId)
+			local value = Haichi.heisuOf("Iga1", butaiId) :: number
 			expect(Gundan.genzaiheiOf(gundan)).toBe(value)
 			expect(gundan.yobihei).toBe(math.floor(value * rate))
 			expected[gundan.gun] += value + math.floor(value * rate)
@@ -203,7 +205,9 @@ test(
 		for _, id in { "ShubiMonzen", "ShubiChikurin", "ShubiKawabe", "ShubiFumoto" } do
 			local gundan = getOf(state, id)
 			expect(Gundan.genzaiheiOf(gundan)).toBe(0)
-			expect(gundan.yobihei).toBe(math.floor(Config.Kyoten.Shubi.Kyoten * (1 + rate)))
+			expect(gundan.yobihei).toBe(
+				Haichi.shokiHeiryokuOf("Iga1", gundan.gun, math.floor(Config.Kyoten.Shubi.Kyoten * (1 + rate)))
+			)
 			expected[gundan.gun] += gundan.yobihei
 		end
 		expect(totalsOf(state)).toEqual({ expected.Mikatagun, expected.Tekigun })
@@ -232,6 +236,63 @@ local function rowsOf(state: Gundan.State): { [string]: { any } }
 	end
 	return rows
 end
+
+-- 軍ごとの開始時の配置兵（現在兵）と予備兵の合計
+local function uchiwakeOf(state: Gundan.State): { [string]: { haichi: number, yobihei: number } }
+	local result = { Mikatagun = { haichi = 0, yobihei = 0 }, Tekigun = { haichi = 0, yobihei = 0 } }
+	for _, gundan in Gundan.list(state) do
+		result[gundan.gun].haichi += Gundan.genzaiheiOf(gundan)
+		result[gundan.gun].yobihei += gundan.yobihei
+	end
+	return result
+end
+
+test(
+	"伊賀1の開始時の帳簿は敵軍だけ 1.5 倍（#134 の PM判断 2026-10-24）: 敵軍は配置 240・予備 615 の 855（Teki1・2・4・5 は 45・90、"
+		.. "Teki3 は 60・120、峠のふもとの部隊の無い守備は 0・135）で、味方軍は配置 70・予備 410 の 480 のまま",
+	function()
+		local state, problems = Gundan.forStage("Iga1", PARAMS)
+		expect(problems).toEqual({})
+		assert(state, "伊賀1の帳簿が作れない")
+		expect(rowsOf(state)).toEqual({
+			Mikata1 = { "Mikatagun", "Jonin", "ShikenJonin3", "-", 30, 60 },
+			Mikata2 = { "Mikatagun", "Shuryo", "Hayate", "IgaHonjin", 40, 80 },
+			Teki1 = { "Tekigun", "Jonin", "ShikenJonin1", "-", 45, 90 },
+			Teki2 = { "Tekigun", "Jonin", "ShikenJonin2", "-", 45, 90 },
+			Teki3 = { "Tekigun", "Shuryo", "ShikenShuryo", "FumaHonjin", 60, 120 },
+			Teki4 = { "Tekigun", "Shubi", "-", "Gakeshita", 45, 90 },
+			Teki5 = { "Tekigun", "Shubi", "-", "Kawakami", 45, 90 },
+			ShubiMonzen = { "Mikatagun", "Shubi", "-", "Monzen", 0, 90 },
+			ShubiChikurin = { "Mikatagun", "Shubi", "-", "Chikurin", 0, 90 },
+			ShubiKawabe = { "Mikatagun", "Shubi", "-", "Kawabe", 0, 90 },
+			ShubiFumoto = { "Tekigun", "Shubi", "-", "Fumoto", 0, 135 },
+		})
+		expect(uchiwakeOf(state)).toEqual({
+			Mikatagun = { haichi = 70, yobihei = 410 },
+			Tekigun = { haichi = 240, yobihei = 615 },
+		})
+		expect(totalsOf(state)).toEqual({ 480, 855 })
+		expect(Gundan.shokiOf(state, "Mikatagun")).toBe(480)
+		expect(Gundan.shokiOf(state, "Tekigun")).toBe(855)
+		expect(Gundan.saText(Gundan.saOf(state))).toBe("-375")
+		-- 倍率を掛ける前（同じ構成の伊賀1・軍団の帳簿）の敵軍 570 のちょうど 1.5 倍で、味方軍は同じ
+		local mae = Gundan.forStage("Iga1Gundan", PARAMS) :: Gundan.State
+		expect(Gundan.soheiryokuOf(state, "Tekigun")).toBe(Gundan.soheiryokuOf(mae, "Tekigun") * 1.5)
+		expect(rowsOf(state).Mikata1).toEqual(rowsOf(mae).Mikata1)
+		expect(rowsOf(state).Mikata2).toEqual(rowsOf(mae).Mikata2)
+		-- 上忍の軍団の定員（増援が目指す数）は新しい開始時の兵数。部隊の無い守備の軍団は守備の上限のまま
+		expect(getOf(state, "Teki1").saihenMax).toBe(45)
+		expect(getOf(state, "Teki2").saihenMax).toBe(45)
+		expect(getOf(state, "Mikata1").saihenMax).toBe(30)
+		expect(getOf(state, "ShubiFumoto").saihenMax).toBe(Config.Kyoten.Shubi.Kyoten)
+		-- 配置（戦場の部隊の兵数。ButaiService も Haichi.heisuOf で作る）と帳簿が合う
+		local actual: { [string]: number } = {}
+		for butaiId in Config.Butai.Heisu.Iga1 do
+			actual[butaiId] = Haichi.heisuOf("Iga1", butaiId) :: number
+		end
+		expectKensaOk(state, actual)
+	end
+)
 
 test(
 	"伊賀1・敗北確認の開始時の帳簿: 試験の上忍4・5の部隊はそれぞれの上忍の軍団で、上忍の出た崖下と川上には部隊の無い守備の軍団を作る",
@@ -1144,6 +1205,8 @@ test("様子（describe）は帳簿の数と状態をそのまま出す", functi
 	expect(description.genzaihei).toBe(30)
 	expect(description.yobihei).toBe(60)
 	expect(description.zanheiryoku).toBe(90)
+	expect(description.shoki).toBe(90)
+	expect(description.teiin).toBe(30)
 	expect(description.jotai).toBe("Saikimachi")
 	expect(description.hikiiru).toBe(nil)
 	expect(description.butai).toEqual({ TJonin = 30 })
@@ -1447,15 +1510,34 @@ test(
 )
 
 test(
-	"伊賀1・軍団の帳簿の開始時の帳簿は通常の伊賀1と同じ（味方軍 480・敵軍 570・差 -90）",
+	"伊賀1・軍団の帳簿の開始時の帳簿は、伊賀1の敵軍の倍率（#134 の PM判断 2026-10-24）を掛けない前の値のまま"
+		.. "（味方軍 480・敵軍 570・差 -90）で、味方軍は通常の伊賀1と同じ",
 	function()
 		local iga1 = Gundan.forStage("Iga1", PARAMS) :: Gundan.State
 		local state, problems = Gundan.forStage("Iga1Gundan", PARAMS)
 		expect(problems).toEqual({})
 		local gundan = state :: Gundan.State
-		expect(totalsOf(gundan)).toEqual(totalsOf(iga1))
 		expect(totalsOf(gundan)).toEqual({ 480, 570 })
+		expect(Gundan.soheiryokuOf(gundan, "Mikatagun")).toBe(Gundan.soheiryokuOf(iga1, "Mikatagun"))
 		expect(Gundan.saText(Gundan.saOf(gundan))).toBe("-90")
+		expect(rowsOf(gundan)).toEqual({
+			Mikata1 = { "Mikatagun", "Jonin", "ShikenJonin3", "-", 30, 60 },
+			Mikata2 = { "Mikatagun", "Shuryo", "Hayate", "IgaHonjin", 40, 80 },
+			Teki1 = { "Tekigun", "Jonin", "ShikenJonin1", "-", 30, 60 },
+			Teki2 = { "Tekigun", "Jonin", "ShikenJonin2", "-", 30, 60 },
+			Teki3 = { "Tekigun", "Shuryo", "ShikenShuryo", "FumaHonjin", 40, 80 },
+			Teki4 = { "Tekigun", "Shubi", "-", "Gakeshita", 30, 60 },
+			Teki5 = { "Tekigun", "Shubi", "-", "Kawakami", 30, 60 },
+			ShubiMonzen = { "Mikatagun", "Shubi", "-", "Monzen", 0, 90 },
+			ShubiChikurin = { "Mikatagun", "Shubi", "-", "Chikurin", 0, 90 },
+			ShubiKawabe = { "Mikatagun", "Shubi", "-", "Kawabe", 0, 90 },
+			ShubiFumoto = { "Tekigun", "Shubi", "-", "Fumoto", 0, 90 },
+		})
+		expect(uchiwakeOf(gundan)).toEqual({
+			Mikatagun = { haichi = 70, yobihei = 410 },
+			Tekigun = { haichi = 160, yobihei = 410 },
+		})
+		expect(getOf(gundan, "Teki1").saihenMax).toBe(30)
 		expectKensaOk(gundan)
 	end
 )

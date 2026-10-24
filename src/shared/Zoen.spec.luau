@@ -171,6 +171,93 @@ test(
 )
 
 test(
+	"伊賀1の敵将1（#134 の PM判断 2026-10-24 で敵軍だけ 1.5 倍）: 配置 45・予備 90 で始まり、損耗の後の増援は定員の新しい開始時の"
+		.. "兵数 45 まで立て直して止まり、予備兵の減りと現在兵の増えが一致して、敵軍の総兵力は 855 から損耗の分だけ減る"
+		.. "（予備兵にもう一度倍率を掛けず、無償の兵も足さない）",
+	function()
+		local state = (Gundan.forStage("Iga1")) :: Gundan.State
+		local gundan = Gundan.get(state, "Teki1") :: Gundan.Gundan
+		local function tekigun(): number
+			return Gundan.soheiryokuOf(state, "Tekigun")
+		end
+		expect(gundan.saihenMax).toBe(45)
+		expect(gundan.heisu).toEqual({ Teki1 = 45 })
+		expect(gundan.yobihei).toBe(90)
+		expect(tekigun()).toBe(855)
+		-- 便を帳簿と合わせて seconds 秒流す（0.5 秒ごとに判断し、出してから 3 秒で合流する）。出した便の数を返す
+		local bin = 0
+		local function nagasu(seconds: number): number
+			local count = 0
+			local nextAt: number? = nil
+			local tochaku: { [string]: number } = {}
+			local zanheiryoku = Gundan.zanheiryokuOf(gundan)
+			local now = 0
+			while now <= seconds do
+				for id, at in table.clone(tochaku) do
+					if now >= at then
+						tochaku[id] = nil
+						expect(Gundan.gouryu(state, id) ~= nil).toBe(true)
+					end
+				end
+				local led = gundan.butai
+				local plan = Zoen.plan({
+					now = now,
+					nextAt = nextAt,
+					ledHeisu = if led then gundan.heisu[led] or 0 else 0,
+					transit = Gundan.zoenHeisuOf(gundan),
+					max = gundan.saihenMax,
+					yobihei = gundan.yobihei,
+					koritsu = false,
+				}, PARAMS)
+				nextAt = plan.nextAt
+				if plan.riyu == "Bin" then
+					bin += 1
+					count += 1
+					local id = `Teki1Zoen{bin}`
+					local before = gundan.yobihei
+					expect(Gundan.zoen(state, "Teki1", id, plan.amount)).toBe(plan.amount)
+					expect(before - gundan.yobihei).toBe(plan.amount)
+					tochaku[id] = now + 3
+					nextAt = Zoen.tsugiOf(now, PARAMS)
+				end
+				-- 率いる兵と合流中の増援の和は定員の 45 を超えず、残兵力は変わらない
+				local led2 = gundan.butai
+				local genzai = (if led2 then gundan.heisu[led2] or 0 else 0) + Gundan.zoenHeisuOf(gundan)
+				expect(genzai <= gundan.saihenMax).toBe(true)
+				expect(Gundan.zanheiryokuOf(gundan)).toBe(zanheiryoku)
+				expect(#Gundan.kensa(state)).toBe(0)
+				now += 0.5
+			end
+			return count
+		end
+		-- 交戦で 20 減って 25。総兵力は損耗の 20 だけ減る
+		expect(Gundan.douki(state, "Teki1", 25)).toBe(20)
+		expect(tekigun()).toBe(835)
+		-- 5 兵ずつ 4 便で 45 に戻り（倍率前の定員 30 で止まらない）、定員に届いたら便を出さない
+		expect(nagasu(40)).toBe(4)
+		expect(gundan.heisu).toEqual({ Teki1 = 45 })
+		expect(gundan.yobihei).toBe(70)
+		expect(tekigun()).toBe(835)
+		expect(Zoen.plan(input({ ledHeisu = 45, max = gundan.saihenMax, yobihei = gundan.yobihei }), PARAMS).riyu).toBe(
+			"Mantan"
+		)
+		-- 部隊を失っても補充へ帰らず、予備兵 70 から 9 便で 45 まで立て直し、予備兵は 25 残る
+		expect(Gundan.douki(state, "Teki1", 0)).toBe(45)
+		expect(Gundan.removeButai(state, "Teki1", "Haiso")).toBe(0)
+		expect(gundan.jotai).toBe("Zoen")
+		expect(tekigun()).toBe(790)
+		expect(nagasu(60)).toBe(9)
+		expect(gundan.jotai).toBe("Kenzai")
+		expect(Gundan.genzaiheiOf(gundan)).toBe(45)
+		expect(gundan.yobihei).toBe(25)
+		-- 開始時の 855 から損耗の合計（交戦の 20 + 45）を引いた数が今の総兵力
+		expect(Gundan.gunSonmoOf(state, "Tekigun").Sento).toBe(65)
+		expect(Gundan.shokiOf(state, "Tekigun")).toBe(855)
+		expect(tekigun()).toBe(790)
+	end
+)
+
+test(
 	"#181 の 19/20 の兵 1 の便（PM判断 2026-10-24 17:45 の確認条件「合流の兵力移管が一度だけ」）: ZoenService と同じ順（便を出す"
 		.. " Gundan.zoen → 間隔の初めの douki → Gundan.gouryu → 増援の部隊を戦場から外す返却）で流すと、予備兵は便を出したときに"
 		.. "1回だけ減り、将の部隊の兵は合流で1回だけ増える。合流の後の返却・二度目の合流・douki では予備兵にも将の部隊にも戻らず、"

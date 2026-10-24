@@ -2,6 +2,7 @@
 local Config = require("./Config")
 local GeninKotai = require("./GeninKotai")
 local Gun = require("./Gun")
+local Haichi = require("./Haichi")
 local Jittaikaken = require("./Jittaikaken")
 local KotaiHaibun = require("./KotaiHaibun")
 local testkit = require("@testkit")
@@ -2766,6 +2767,50 @@ test(
 			{ M = 16, T = 60, F = 4 },
 			{ M = 16, T = 60, F = 4 },
 		})
+	end
+)
+
+test(
+	"模擬: 既定の値で、伊賀1の開始時の両軍の部隊（敵軍は #134 の PM判断 2026-10-24 で 1.5 倍の 45・60 で、配置 240）がみな1人の"
+		.. "近くにいても、出ている個体は両軍の合計で上限 80 を超えず、味方軍は共用枠を除く 16 体まで（敵軍の兵が増えても上限と"
+		.. "味方軍の枠は変わらない）",
+	function()
+		local p = Config.GeninKotai
+		local butai: { SimButai } = {}
+		local heisu = { Mikatagun = 0, Tekigun = 0 }
+		for index, item in (Haichi.get("Iga1") :: Haichi.Haichi).butai do
+			local value = Haichi.heisuOf("Iga1", item.id) :: number
+			heisu[item.gun] += value
+			-- 味方軍は北、敵軍は南に並べる（どれも出す半径の内）
+			table.insert(butai, {
+				id = item.id,
+				gun = item.gun,
+				x = index * 10 - 40,
+				z = if item.gun == "Mikatagun" then 60 else -60,
+				heisu = value,
+				present = 0,
+			})
+		end
+		expect(heisu).toEqual({ Mikatagun = 70, Tekigun = 240 })
+		local sim = kyoyoSim(butai, { waku = p.KyoyoWaku, wariai = p.KyoyoWariai })
+		sim.settei = { cap = p.MaxKotai, rate = p.MikataRate, step = p.MikataReclaimStep, maxPerTick = p.MaxPerTick }
+		local function mikataOf(): number
+			local total = 0
+			for _, entry in sim.butai do
+				if entry.gun == "Mikatagun" then
+					total += entry.present
+				end
+			end
+			return total
+		end
+		for _ = 1, 30 do
+			simStep(sim)
+			expect(simTotal(sim) <= p.MaxKotai).toBe(true)
+			expect(mikataOf() <= 16).toBe(true)
+		end
+		expect(p.MaxKotai).toBe(80)
+		expect(simTotal(sim)).toBe(80)
+		expect(mikataOf()).toBe(16)
 	end
 )
 

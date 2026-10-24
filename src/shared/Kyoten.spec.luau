@@ -1115,6 +1115,49 @@ test(
 )
 
 test(
+	"伊賀1の敵軍の守備は倍率（#134 の PM判断 2026-10-24）で守備の上限より多い 45・60 から始まり、上限で切り落とさず、"
+		.. "欠員の補充は目標の 10 まで（崖下の Teki4 と風魔の本陣の Teki3）",
+	function()
+		local state = (Gundan.forStage("Iga1")) :: Gundan.State
+		local cases: { { kyoten: string, honjin: boolean, butai: string, shoki: number } } = {
+			{ kyoten = "Gakeshita", honjin = false, butai = "Teki4", shoki = 45 },
+			{ kyoten = "FumaHonjin", honjin = true, butai = "Teki3", shoki = 60 },
+		}
+		for _, case in cases do
+			local heisu = Haichi.heisuOf("Iga1", case.butai) :: number
+			expect(heisu).toBe(case.shoki)
+			expect(heisu > Kyoten.shubiMax(case.honjin)).toBe(true)
+			expect(Kyoten.shubiMokuhyo(case.honjin)).toBe(10)
+			local gundan = Gundan.get(state, case.butai) :: Gundan.Gundan
+			expect(Gundan.genzaiheiOf(gundan)).toBe(case.shoki)
+			local yobihei = gundan.yobihei
+			local sim: HojuSim = {
+				state = state,
+				kyoten = Kyoten.new(case.kyoten, case.honjin, "Tekigun", nil, "Iga1"),
+				list = { butaiOf(case.butai, "Tekigun", heisu, true) },
+				shozoku = case.butai,
+				machi = 0,
+			}
+			-- 開始の直後は目標より多いので足さず、上限を超えた分も減らさない（今の補充 A と、比べる設定の B の足す数はどちらも 0）
+			expect(stepHojuSim(sim, 5)).toBe(0)
+			expect(sim.list[1].heisu).toBe(case.shoki)
+			expect(Kyoten.hojuHeisu(heisu, case.honjin)).toBe(0)
+			expect(Kyoten.hojuHeisu(heisu, case.honjin, nil, Config.HojuTempo.Kogeki.Heisu)).toBe(0)
+			-- 目標の 10 まで減る間は足さない
+			sonmoSim(sim, case.butai, heisu - 10)
+			expect(stepHojuSim(sim, 5)).toBe(0)
+			-- 目標を 3 下回ったら、0.5 秒で 3 だけ足して 10 にする（開始時の 45・60 へは戻さない）
+			sonmoSim(sim, case.butai, 3)
+			expect(stepHojuSim(sim, 0.5)).toBe(3)
+			expect(sim.list[1].heisu).toBe(10)
+			expect(gundan.yobihei).toBe(yobihei - 3)
+			expect(Gundan.genzaiheiOf(gundan)).toBe(10)
+		end
+		expect(#Gundan.kensa(state)).toBe(0)
+	end
+)
+
+test(
 	"制圧の直後は、取った軍の首領の軍団から守備を1回だけ 10 で作り、範囲の中に攻めた部隊がいても二重に使わない（伊賀1の川辺）",
 	function()
 		local state = (Gundan.forStage("Iga1")) :: Gundan.State

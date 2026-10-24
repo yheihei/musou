@@ -1354,7 +1354,8 @@ local function registerDebugCommands()
 		"",
 		"軍団の帳簿（#181。帳簿を使うステージ。今は全ステージ）を JSON で返す。出撃からの秒数 jikoku、両軍の総兵力 soheiryoku と差 sa、"
 			.. "開始時の総兵力 shoki と総兵力の減りの内訳 sonmo（理由ごとの損耗の合計 Sento・Haiso・Kanraku・Saiki と goukei）、"
-			.. "軍団ごとの状態 jotai・現在兵 genzaihei・予備兵 yobihei・残兵力 zanheiryoku・部隊の内訳 butai・率いる部隊 hikiiru・"
+			.. "軍団ごとの状態 jotai・現在兵 genzaihei・予備兵 yobihei・残兵力 zanheiryoku・開始時の残兵力 shoki・"
+			.. "定員（増援が目指す率いる兵の数）teiin・部隊の内訳 butai・率いる部隊 hikiiru・"
 			.. "再編先 saihensaki・理由 reason・再編中断の理由 chudan・損耗の内訳 sonmo・再起の回数 saikiCount・再起待ちの秒数 saikiMachi・"
 			.. "予備兵なしの再起待ちの秒数 noYobihei・予備兵 0 で補充か再編ができなかった秒数 hojuFuka・再起待ちの秒数の合計 saikiMachiGoukei・"
 			.. "再編中断の回数 chudanKaisu・再編先の危険が続いている秒数 kiken、記録 kiroku（陥落ごとにまとめて減った量 kanraku、"

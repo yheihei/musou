@@ -332,10 +332,38 @@ function Haichi.honjinOf(haichi: Haichi, gun: Gun.Gun): string?
 	return nil
 end
 
--- 部隊の開始時の兵数。Config.luau の Butai 節に無ければ nil
+-- 開始時の兵力の倍率（#134 の PM判断 2026-10-24。Config.luau の Butai 節の HeisuBairitsu）。ステージ ID と軍で引き、無ければ 1
+function Haichi.bairitsuOf(stageId: string, gun: Gun.Gun): number
+	local stage = Config.Butai.HeisuBairitsu[stageId]
+	local value = if stage then stage[gun] else nil
+	return if value then value else 1
+end
+
+-- 開始時の兵力 value（部隊の兵数か、部隊の無い守備の軍団の予備兵）に、ステージと軍の倍率を掛けて四捨五入した数（0 は 0）。
+-- 倍率が 1 なら value のまま
+function Haichi.shokiHeiryokuOf(stageId: string, gun: Gun.Gun, value: number): number
+	local bairitsu = Haichi.bairitsuOf(stageId, gun)
+	if bairitsu == 1 then
+		return value
+	end
+	return math.round(value * bairitsu)
+end
+
+-- 部隊の開始時の兵数。Config.luau の Butai 節の Heisu に、配置のその部隊の軍の倍率（shokiHeiryokuOf。伊賀1の敵軍は 1.5）を
+-- 掛けた数で、配置・帳簿・増援の定員はこの数を使う。Heisu に無ければ nil。配置に無い部隊には倍率を掛けない
 function Haichi.heisuOf(stageId: string, butaiId: string): number?
 	local stage = Config.Butai.Heisu[stageId]
-	return if stage then stage[butaiId] else nil
+	local value = if stage then stage[butaiId] else nil
+	if value == nil then
+		return nil
+	end
+	local haichi = definitions[stageId]
+	for _, butai in if haichi then haichi.butai else {} do
+		if butai.id == butaiId then
+			return Haichi.shokiHeiryokuOf(stageId, butai.gun, value)
+		end
+	end
+	return value
 end
 
 -- 拠点 ID から引く、開始時の所属の拠点兵の部隊 ID（拠点の補充を受ける守備の部隊。#134 の PM判断 2026-10-24 09:52）。

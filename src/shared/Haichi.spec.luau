@@ -1,5 +1,6 @@
 --!strict
 local Config = require("./Config")
+local Gun = require("./Gun")
 local Haichi = require("./Haichi")
 local Stages = require("./Stages")
 local testkit = require("@testkit")
@@ -158,7 +159,8 @@ test(
 		expect(Haichi.compareMejirushi(haiboku, names, iga1.tsunagari)).toEqual({})
 		expect(haiboku.shikenMejirushi).toBe(nil)
 
-		-- 部隊の顔ぶれ・開始の拠点・兵数は仮版と同じで、味方軍は仮版のまま
+		-- 部隊の顔ぶれ・開始の拠点は仮版と同じで、味方軍は仮版のまま。兵数は仮版の表の値（Config.luau の Butai 節の Heisu.Iga1）と
+		-- 同じで、伊賀1の敵軍の倍率（HeisuBairitsu。#134 の PM判断 2026-10-24）は掛けない
 		local byId: { [string]: Haichi.Butai } = {}
 		for _, butai in haiboku.butai do
 			byId[butai.id] = butai
@@ -169,7 +171,7 @@ test(
 			expect(same ~= nil).toBe(true)
 			expect(same.gun).toBe(butai.gun)
 			expect(same.kyoten).toBe(butai.kyoten)
-			expect(Haichi.heisuOf("Iga1Haiboku", butai.id)).toBe(Haichi.heisuOf("Iga1", butai.id))
+			expect(Haichi.heisuOf("Iga1Haiboku", butai.id)).toBe(Config.Butai.Heisu.Iga1[butai.id])
 			if butai.gun == "Mikatagun" then
 				expect(same).toEqual(butai)
 			end
@@ -453,6 +455,69 @@ test("兵数が Config.Butai.Heisu に無い部隊を見つける", function()
 	expect(Haichi.heisuOf("Nowhere", "Mikata1")).toBe(nil)
 end)
 
+test(
+	"伊賀1の敵軍だけ、部隊の開始時の兵数に倍率 1.5 を掛ける（#134 の PM判断 2026-10-24）: Teki1・2・4・5 は 45、Teki3 は 60、"
+		.. "味方軍と伊賀1・敗北確認・伊賀1・軍団の帳簿・試験用ステージは表の値のまま",
+	function()
+		expect(Haichi.bairitsuOf("Iga1", "Tekigun")).toBe(1.5)
+		expect(Haichi.bairitsuOf("Iga1", "Mikatagun")).toBe(1)
+		for _, stageId in { "Iga1Haiboku", "Iga1Gundan", "Test", "Nowhere" } do
+			expect(Haichi.bairitsuOf(stageId, "Tekigun")).toBe(1)
+			expect(Haichi.bairitsuOf(stageId, "Mikatagun")).toBe(1)
+		end
+		local iga1 = {}
+		for _, butai in (Haichi.get("Iga1") :: Haichi.Haichi).butai do
+			iga1[butai.id] = Haichi.heisuOf("Iga1", butai.id)
+		end
+		expect(iga1).toEqual({
+			Mikata1 = 30,
+			Mikata2 = 40,
+			Teki1 = 45,
+			Teki2 = 45,
+			Teki3 = 60,
+			Teki4 = 45,
+			Teki5 = 45,
+		})
+		for _, stageId in { "Iga1Haiboku", "Iga1Gundan", "Test" } do
+			for _, butai in (Haichi.get(stageId) :: Haichi.Haichi).butai do
+				expect(Haichi.heisuOf(stageId, butai.id)).toBe(Config.Butai.Heisu[stageId][butai.id])
+			end
+		end
+		-- 配置に無い部隊には倍率を掛けない
+		expect(Haichi.heisuOf("Nowhere", "Teki1")).toBe(nil)
+	end
+)
+
+test(
+	"開始時の兵力の倍率は四捨五入で整数にし（0 は 0）、倍率が 1 なら値のまま",
+	function()
+		-- 伊賀1の敵軍（1.5）
+		expect(Haichi.shokiHeiryokuOf("Iga1", "Tekigun", 0)).toBe(0)
+		expect(Haichi.shokiHeiryokuOf("Iga1", "Tekigun", 1)).toBe(2)
+		expect(Haichi.shokiHeiryokuOf("Iga1", "Tekigun", 3)).toBe(5)
+		expect(Haichi.shokiHeiryokuOf("Iga1", "Tekigun", 30)).toBe(45)
+		expect(Haichi.shokiHeiryokuOf("Iga1", "Tekigun", 40)).toBe(60)
+		expect(Haichi.shokiHeiryokuOf("Iga1", "Tekigun", 90)).toBe(135)
+		-- 倍率 1（伊賀1の味方軍・ほかのステージ）
+		expect(Haichi.shokiHeiryokuOf("Iga1", "Mikatagun", 90)).toBe(90)
+		expect(Haichi.shokiHeiryokuOf("Test", "Tekigun", 90)).toBe(90)
+	end
+)
+
+test(
+	"開始時の兵力の倍率（Config.luau の Butai 節の HeisuBairitsu）は、兵数の表と配置のあるステージに、軍の名前で 0 より大きく書く",
+	function()
+		for stageId, list in Config.Butai.HeisuBairitsu do
+			expect(Config.Butai.Heisu[stageId] ~= nil).toBe(true)
+			expect(Haichi.get(stageId) ~= nil).toBe(true)
+			for gun, value in list do
+				expect(table.find(Gun.list, gun :: Gun.Gun) ~= nil).toBe(true)
+				expect(value > 0).toBe(true)
+			end
+		end
+	end
+)
+
 test("つながりは向きに関係なく同じキーになる", function()
 	expect(Haichi.pairKey("Nishi", "Chuo")).toBe(Haichi.pairKey("Chuo", "Nishi"))
 	expect(Haichi.pairKey("Chuo", "Nishi")).toBe("Chuo-Nishi")
@@ -660,7 +725,7 @@ test(
 )
 
 test(
-	"伊賀1・軍団の帳簿は伊賀第1ステージの仮版と同じ拠点・つながり・部隊・兵数で、秘計を持ち込まない",
+	"伊賀1・軍団の帳簿は伊賀第1ステージの仮版と同じ拠点・つながり・部隊と、倍率を掛ける前の兵数で、秘計を持ち込まない",
 	function()
 		local iga1 = Haichi.get("Iga1") :: Haichi.Haichi
 		local gundan = Haichi.get("Iga1Gundan") :: Haichi.Haichi
@@ -668,8 +733,12 @@ test(
 		expect(gundan.kyoten).toEqual(iga1.kyoten)
 		expect(gundan.tsunagari).toEqual(iga1.tsunagari)
 		expect(gundan.butai).toEqual(iga1.butai)
+		-- 兵数は仮版の表の値と同じで、伊賀1の敵軍の倍率（#134 の PM判断 2026-10-24）は掛けない。味方軍は伊賀1と同じ数
 		for _, butai in iga1.butai do
-			expect(Haichi.heisuOf("Iga1Gundan", butai.id)).toBe(Haichi.heisuOf("Iga1", butai.id))
+			expect(Haichi.heisuOf("Iga1Gundan", butai.id)).toBe(Config.Butai.Heisu.Iga1[butai.id])
+			if butai.gun == "Mikatagun" then
+				expect(Haichi.heisuOf("Iga1Gundan", butai.id)).toBe(Haichi.heisuOf("Iga1", butai.id))
+			end
 		end
 		expect(Haichi.mochikomiOf("Iga1Gundan")).toEqual({})
 		expect(gundan.shikenMejirushi).toBe(nil)
