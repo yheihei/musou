@@ -30,6 +30,14 @@
 --   奥義は Ougi）を、当てたときに Hit を鳴らす。命中の音は1人の攻撃につき Config.Sound.HitInterval 秒に1回まで
 -- - 負荷の記録の間だけ（#76。KotaiFukaService が setHanteiListener で登録する）、判定1つごとに、技・行動を始めた時刻・
 --   当てた数・倒した下忍の数を知らせる（遅れて届く当たりは、届き終えてから知らせる。当たり方は変えない）
+-- - ガードカウンター（#56 の PM判断 2026-10-24 13:34）は、ガードを押している間のチャージ攻撃がガードの成功の受付の窓に
+--   入ったら ActionService が始める。手裏剣・刀で共通の技（Config.luau の GuardCounter 節の Timeline。前方の扇を通常攻撃1発の
+--   倍率で吹き飛ばす）を、攻撃の速さで伸び縮みさせずにその場で出し、出した後はコンボが途切れる。当て方・ダメージ・撃破の帰属・
+--   反応（Combat/Hanno。壁と落石の岩を抜けない）は通常の攻撃と同じ。下忍ははっきり吹き飛び、上忍と首領は反応を弱める倍率の
+--   まま短く飛ぶ。上忍と首領を反撃で吹き飛ばしてから JoninKankaku 秒の中と、飛んでいる・倒れている・起き上がる間の反撃は、
+--   ダメージだけを通して反応を延ばさない（プレイヤーを問わず上忍ごとに数える。GuardCounter.joninHanno）。
+--   見た目は扇の仮エフェクトと短い斬撃（Vfx.slash）、音は技の Swing（ガードで受けた音は DamageService が鳴らす）。
+--   最後の1回の結果は窓口の DumpGuardCounter で、受付の状態と一緒に返す
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -40,6 +48,7 @@ local Actions = require(ReplicatedStorage.Shared.Actions)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Combo = require(ReplicatedStorage.Shared.Combo)
 local Config = require(ReplicatedStorage.Shared.Config)
+local GuardCounter = require(ReplicatedStorage.Shared.GuardCounter)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
@@ -70,12 +79,14 @@ export type OugiEntry = {
 	onHit: OnHit?,
 }
 
--- 技の見せ方。仮エフェクトの描き方、当てたときに奥義ゲージを溜めるか、出したときに鳴らす効果音、当てた敵に付ける中身
+-- 技の見せ方。仮エフェクトの描き方、当てたときに奥義ゲージを溜めるか、出したときに鳴らす効果音、当てた敵に付ける中身。
+-- joninHanno を渡すと、上忍と首領に当てるときの反応をそれで決め直す（ガードカウンターで反応を延ばさない。#56）
 type Style = {
 	draw: Draw,
 	gauge: boolean,
 	sound: string?,
 	onHit: OnHit?,
+	joninHanno: ((player: Player, id: string, reaction: Config.Reaction) -> Config.Reaction)?,
 }
 
 -- 判定1つの結果を知らせる関数（負荷の記録の間だけ KotaiFukaService が登録する。#76）。waza は技（Attack・ChargeKogeki・
@@ -132,6 +143,55 @@ local MUTODORI_COLOR = Color3.fromRGB(220, 235, 255)
 local SLASH: Style = { draw = colored(Color3.fromRGB(255, 230, 150)), gauge = true, sound = "Swing" }
 local CHARGE_KOGEKI: Style = { draw = colored(Color3.fromRGB(120, 200, 255)), gauge = true, sound = "ChargeKogeki" }
 
+-- ガードカウンター（#56）の仮エフェクトの色
+local GUARD_COUNTER_COLOR = Color3.fromRGB(255, 250, 225)
+
+-- 上忍と首領を最後にガードカウンターで吹き飛ばした時刻（os.clock。キャラクター ID ごとで、プレイヤーを問わない）
+local counterFukitobashi: { [string]: number } = {}
+
+-- ガードカウンターの最後の1回の結果（窓口の DumpGuardCounter）。at は始めた時刻（os.clock）、ateta は当てた数、
+-- jonin は当てた上忍と首領ごとの反応（Knockback か、反応を延ばさずダメージだけにした None）
+type CounterKekka = {
+	at: number,
+	ateta: number,
+	jonin: { [string]: Config.Reaction },
+}
+local counterKekka: { [Player]: CounterKekka } = {}
+
+-- ガードカウンターの技の見せ方。扇の仮エフェクトに短い斬撃を重ね、上忍と首領には反応を延ばさない決まりを当てる
+local GUARD_COUNTER: Style = {
+	draw = function(shape: HitShape.Shape, origin: HitShape.Origin)
+		Vfx.shape(shape, origin, GUARD_COUNTER_COLOR)
+		Vfx.slash(origin.position, origin.look)
+	end,
+	gauge = true,
+	sound = "Swing",
+	onHit = function(player: Player, _model: Model)
+		local kekka = counterKekka[player]
+		if kekka then
+			kekka.ateta += 1
+		end
+	end,
+	joninHanno = function(player: Player, id: string, reaction: Config.Reaction): Config.Reaction
+		local now = os.clock()
+		local okosu = GuardCounter.joninHanno(
+			counterFukitobashi[id],
+			now,
+			Config.GuardCounter.JoninKankaku,
+			JoninKotaiService.hannoOf(id)
+		)
+		if okosu then
+			counterFukitobashi[id] = now
+		end
+		local chosen: Config.Reaction = if okosu then reaction else "None"
+		local kekka = counterKekka[player]
+		if kekka then
+			kekka.jonin[id] = chosen
+		end
+		return chosen
+	end,
+}
+
 local function getRoot(player: Player): BasePart?
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -177,8 +237,13 @@ local function hitOne(
 	style: Style
 ): (boolean, boolean)
 	-- 吹き飛びと打ち上げの軌道は、下忍の個体と上忍・首領の個体が、技の吹き飛ばす強さから決める（Combat/Hanno）
-	local reaction = { reaction = hit.Reaction, origin = origin, force = hit.Knockback }
 	local joninId = JoninKotaiService.idOf(model)
+	local hanno = hit.Reaction
+	local joninHanno = style.joninHanno
+	if joninId and joninHanno then
+		hanno = joninHanno(player, joninId, hanno)
+	end
+	local reaction = { reaction = hanno, origin = origin, force = hit.Knockback }
 	local landed
 	local killed = false
 	if joninId then
@@ -442,6 +507,20 @@ local function registerActions()
 		end,
 	})
 
+	-- ガードカウンター（#56 の PM判断 2026-10-24 13:34）。ActionService がガードかガードで受けた硬直から始める（どちらも地上）。
+	-- 手裏剣・刀で共通の技を、攻撃の速さで伸び縮みさせずにその場で出す。出した後はコンボが途切れる
+	ActionService.register(ActionService.GuardCounter, {
+		timeline = function()
+			return Config.GuardCounter.Timeline
+		end,
+		begin = function(player, t, timeline)
+			combos[player] = Combo.new()
+			counterKekka[player] = { at = os.clock(), ateta = 0, jonin = {} }
+			perform(player, t, timeline, GUARD_COUNTER, ActionService.GuardCounter)
+			return nil
+		end,
+	})
+
 	-- ジャンプ攻撃。空中の通常攻撃で、着地まで1回だけ出せる。発生までの間に真下へ落とす
 	ActionService.register(ActionService.JumpAttack, {
 		timeline = function(player)
@@ -599,6 +678,57 @@ function CombatService.start()
 		end
 	)
 	DebugCommand.register(
+		"DumpGuardCounter",
+		"<プレイヤー名>",
+		"ガードカウンター（#56）の受付を JSON で返す。guardHeld はガードを押しているか、action は今の行動、machi は先行の試行が"
+			.. "ガードの成功を待っているか、guard は後の入力で使えるガードの成功があるか、kankaku は次の反撃を出せるまでの秒、"
+			.. "oshita は最後にチャージ攻撃を押してからの秒。log は試行（Press）とガードの成功（Guard）の結果（新しい順に 20 件。"
+			.. "result は Hatsudo（反撃を出した）・Machi（先行の試行として待つ）・Renda（前の押下に近すぎて試行にしない）・"
+			.. "Kankaku（反撃の後の間隔の中）・Kiroku（後の入力のために覚えた）、ago は秒、action はそのときの行動）。"
+			.. "last は最後の反撃の結果（ago 秒前、当てた数 ateta、上忍と首領ごとの反応 jonin。None は反応を延ばさずダメージだけ）、"
+			.. "fukitobashi は上忍と首領を最後に反撃で吹き飛ばしてからの秒（確認用）",
+		function(name)
+			local player = DebugCommand.findPlayer(name)
+			local state, logs = ActionService.guardCounterOf(player)
+			local params = Config.GuardCounter
+			local now = ActionService.now()
+			local clock = os.clock()
+			local function round(value: number): number
+				return math.round(value * 100) / 100
+			end
+			local list = {}
+			for index = #logs, 1, -1 do
+				local entry = logs[index]
+				table.insert(list, {
+					kind = entry.kind,
+					result = entry.result,
+					ago = round(now - entry.at),
+					action = entry.action or "Idle",
+				})
+			end
+			local hatsudoAt = state.hatsudoAt
+			local oshitaAt = state.oshitaAt
+			local kekka = counterKekka[player]
+			local fukitobashi = {}
+			for id, at in counterFukitobashi do
+				fukitobashi[id] = round(clock - at)
+			end
+			return HttpService:JSONEncode({
+				guardHeld = ActionService.isGuardHeld(player),
+				action = ActionService.current(player) or "Idle",
+				machi = GuardCounter.isMachi(state, now, params),
+				guard = GuardCounter.hasGuard(state, now, params),
+				kankaku = if hatsudoAt then round(math.max(params.Kankaku - (now - hatsudoAt), 0)) else 0,
+				oshita = if oshitaAt then round(now - oshitaAt) else nil,
+				log = list,
+				last = if kekka
+					then { ago = round(clock - kekka.at), ateta = kekka.ateta, jonin = kekka.jonin }
+					else nil,
+				fukitobashi = fukitobashi,
+			})
+		end
+	)
+	DebugCommand.register(
 		"SetKogekiHoseiInput",
 		"<プレイヤー名> <x> <z> [tochu] | <プレイヤー名> off",
 		"地上の攻撃の向きの補正と横の調整（#99）に、方向の入力の代わりにワールドの水平の向き (x, z) を使わせる（大きさは 1 まで。"
@@ -679,6 +809,7 @@ function CombatService.start()
 		lastHitSound[player] = nil
 		ougiLogs[player] = nil
 		ougiFrom[player] = nil
+		counterKekka[player] = nil
 	end)
 end
 

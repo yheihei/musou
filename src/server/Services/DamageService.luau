@@ -4,6 +4,9 @@
 -- ここは体力を減らし、奥義ゲージを足し、のけぞり・ダウン・ガードの硬直を ActionService で始める。
 -- 効果音は、体力が減ったときに被弾（Hurt）、ガードで受けたときに Guard、ダウンしたときに Down を、プレイヤーの位置で鳴らす。
 -- 吹き飛びと打ち上げでは、被弾とダウンの音が一緒に鳴る。
+-- ガードで受けた（正面のガードが成り立った）ときは、ガードで受けた硬直を始めた後に ActionService.guardSeiko で知らせる
+-- （ガードカウンターの受付。#56 の PM判断 2026-10-24 13:34）。構えるだけ・背面と側面の被弾・ガードできない攻撃・無敵で
+-- 受けなかった攻撃は知らせない
 -- のけぞらない状態（秘計の鬼神化）かは、addNoFlinchProvider で登録した関数に聞く。のけぞらない状態でのけぞりの攻撃を
 -- 受けたら（踏ん張ったら）、onFunbari で登録した関数を呼ぶ（鬼神化が「当たったが耐えた」の光を出す。#99 の PM判断 2026-10-23）。
 -- 地上でのけぞりを始めた当たりでは、攻撃元から離れる向きへ Config.luau の Damage 節の OshimodoshiDistance を
@@ -198,6 +201,10 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 		local muki = outcome.oshimodoshi
 		if muki and outcome.action == "Flinch" then
 			oshimodosu(player, root, Vector3.new(muki.x, 0, muki.z))
+		end
+		if outcome.result == "Guard" then
+			-- 先行のガードカウンターの試行が待っていれば、ガードで受けた硬直を捨てて反撃を始める
+			ActionService.guardSeiko(player)
 		end
 	end
 	if outcome.funbari and humanoid.Health > 0 then

@@ -8,6 +8,7 @@
 -- - 行動のモーションは、クライアントの MotionController が行動の Attribute を見て、行動の長さに合わせた速さで再生する
 -- - 上忍と首領の型（Config.luau の Kata 節）は、武器種の行動のモーションを型ごとに行動と段で引いて流用する（forKata）。
 --   武器種の決まっていない NPC は KATA_BUKISHU の武器種から引く。サーバーの JoninKotaiService が個体に再生する
+-- - ガードカウンター（行動 GuardCounter。#56）は、専用のモーションが入るまで武器種の通常攻撃の1段目を流用する（GUARD_COUNTER）
 -- - 下忍のモーションは、サーバーの EnemyService が下忍の個体に再生する（#88）。待機と移動は体の速さで選び（geninLocomotionOf）、
 --   被弾の反応は反応（Hanno）の状態から引く（geninReactionOf）
 -- - 攻撃判定のタイミングと移動量は Config.luau に置く。モーションを差し替えても判定は変わらない
@@ -202,6 +203,18 @@ Motions.Kata = {
 
 -- 武器種の決まっていない NPC（試験用の上忍と首領など）が、型のモーションを引く武器種
 Motions.KATA_BUKISHU = "Katana"
+
+-- ガードカウンター（#56 の PM判断 2026-10-24 13:34。行動 GuardCounter）で流用する、武器種の行動の項目。
+-- 専用のモーションが入るまで、手裏剣・刀とも前を払う通常攻撃の1段目を仮に流す（行動の長さに合わせて速める）
+Motions.GUARD_COUNTER = { action = "Attack", step = 1 } :: KataMotion
+
+-- 行動 action と段 step のモーションを引く、武器種の行動の項目。ガードカウンターは GUARD_COUNTER、ほかはそのまま
+local function itemOf(action: string, step: number?): (string, number?)
+	if action == "GuardCounter" then
+		return Motions.GUARD_COUNTER.action, Motions.GUARD_COUNTER.step
+	end
+	return action, step
+end
 
 -- 下忍の共通のモーション（#88）。ID が 0 の項目は再生しない。
 -- - 待機と移動は Ninja アニメーションパッケージのアニメーション（LocomotionAnimations）を使う。持ち主が Roblox なので、
@@ -404,7 +417,7 @@ local REACTIONS = { Flinch = true, Down = true, GetUp = true, GuardHit = true }
 local LOOPED = { Guard = true }
 
 -- キャラクターの行動で再生するモーションの ID。奥義（Ougi）はキャラクターの奥義の項目から、
--- ほかはキャラクターの武器種の項目から step で引く。無ければ 0
+-- ほかはキャラクターの武器種の項目から step で引く（ガードカウンターは GUARD_COUNTER の項目）。無ければ 0
 function Motions.forAction(characterId: string, action: string, step: number?): number
 	local character = Characters.get(characterId)
 	if not character then
@@ -416,7 +429,7 @@ function Motions.forAction(characterId: string, action: string, step: number?): 
 	if not character.bukishu then
 		return 0
 	end
-	return Motions.actionOf(character.bukishu, action, step)
+	return Motions.actionOf(character.bukishu, itemOf(action, step))
 end
 
 -- 上忍か首領の型のモーションを引く武器種。キャラクターの武器種（無ければ KATA_BUKISHU）
@@ -460,7 +473,7 @@ function Motions.sourceForAction(characterId: string, action: string, step: numb
 	if not character.bukishu then
 		return nil
 	end
-	return Motions.sourceOf(character.bukishu, action, step)
+	return Motions.sourceOf(character.bukishu, itemOf(action, step))
 end
 
 -- 上忍か首領の型のモーションの取得元。forKata と同じ項目（流用する武器種の行動の項目）を引く。無ければ nil
@@ -500,7 +513,7 @@ function Motions.actionLabelOf(characterId: string, action: string, step: number
 	if not character.bukishu then
 		return nil
 	end
-	return Motions.labelOf(character.bukishu, action, step)
+	return Motions.labelOf(character.bukishu, itemOf(action, step))
 end
 
 -- 上忍か首領の型が流用する、武器種の行動の項目の名前。項目の無い型は nil

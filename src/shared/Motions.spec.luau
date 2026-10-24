@@ -71,6 +71,25 @@ test("キャラクターの行動のモーションは武器種の項目から�
 	end)
 end)
 
+test(
+	"ガードカウンターは、専用のモーションが入るまで手裏剣・刀とも通常攻撃の1段目のモーションと区間と項目を流用する",
+	function()
+		-- #56 の PM判断 2026-10-24 13:34「既存モーションを仮流用」
+		expect(Motions.GUARD_COUNTER).toEqual({ action = "Attack", step = 1 })
+		for _, id in { "Jin", "Torika", "Sekishusai", "KanaOni" } do
+			expect(Motions.forAction(id, "GuardCounter")).toBe(Motions.forAction(id, "Attack", 1))
+			expect(Motions.sourceForAction(id, "GuardCounter")).toEqual(Motions.sourceForAction(id, "Attack", 1))
+			expect(Motions.actionLabelOf(id, "GuardCounter")).toBe(Motions.actionLabelOf(id, "Attack", 1))
+		end
+		expect(Motions.actionLabelOf("Jin", "GuardCounter")).toBe("Shuriken Attack 1")
+		expect(Motions.actionLabelOf("Sekishusai", "GuardCounter")).toBe("Katana Attack 1")
+		-- 段を添えても1段目のまま。被弾の反応の優先度にはせず、くり返さない
+		expect(Motions.forAction("Jin", "GuardCounter", 4)).toBe(Motions.forAction("Jin", "Attack", 1))
+		expect(Motions.priorityOf("GuardCounter")).toBe("Action")
+		expect(Motions.isLooped("GuardCounter")).toBe(false)
+	end
+)
+
 test("奥義のモーションはキャラクターの奥義の項目から引く", function()
 	withMotion(Motions.Ougi, "Kinton", 333, function()
 		expect(Motions.forAction("KanaOni", "Ougi")).toBe(333)

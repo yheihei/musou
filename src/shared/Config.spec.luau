@@ -953,6 +953,30 @@ local SNAPSHOT = {
 	Guard = {
 		Angle = 140,
 	},
+	GuardCounter = {
+		Senko = 0.15,
+		Ato = 0.25,
+		Renda = 0.35,
+		Kankaku = 1,
+		Hogo = 0.2,
+		JoninKankaku = 2.5,
+		Timeline = {
+			Startup = 0.05,
+			Active = 0.08,
+			Recovery = 0.22,
+			CancelFrom = 0.3,
+			Advance = 0,
+			Next = "Guard",
+			Hits = {
+				{
+					Shape = { Kind = "Sector", Radius = 8, Angle = 140 },
+					Power = 1,
+					Reaction = "Knockback",
+					Knockback = 45,
+				},
+			},
+		},
+	},
 	KinkyuKaihi = {
 		Distance = 14,
 		Duration = 0.3,

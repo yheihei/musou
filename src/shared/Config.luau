@@ -170,6 +170,17 @@ export type GuardSection = {
 	Angle: number,
 }
 
+-- ガードカウンター（#56 の PM判断 2026-10-24 13:34）。受付の判断は GuardCounter.luau
+export type GuardCounterSection = {
+	Senko: number,
+	Ato: number,
+	Renda: number,
+	Kankaku: number,
+	Hogo: number,
+	JoninKankaku: number,
+	Timeline: ActionTimeline,
+}
+
 export type KinkyuKaihiSection = {
 	Distance: number,
 	Duration: number,
@@ -971,6 +982,7 @@ export type Config = {
 	Action: ActionSection,
 	Jump: JumpSection,
 	Guard: GuardSection,
+	GuardCounter: GuardCounterSection,
 	KinkyuKaihi: KinkyuKaihiSection,
 	Damage: DamageSection,
 	Hitbox: HitboxSection,
@@ -2061,6 +2073,40 @@ local Config: Config = {
 	-- ガード（Shift / L1）。押している間は動けず、向きも変わらない。正面の判定は Guard.luau が計算する
 	Guard = {
 		Angle = 140, -- 正面とみなす角度（度）。この内からの攻撃は被ダメージ 0 になる
+	},
+
+	-- ガードカウンター（#56 の PM判断 2026-10-24 13:34。値は PM の仮案で、原作の実測値ではない）。ガードを押している間に、
+	-- 正面からの攻撃をガードで受ける瞬間にチャージ攻撃を押すと、前方の敵を吹き飛ばす短い反撃を出す。
+	-- ガードを押している間のチャージ攻撃は反撃の試行だけで、外したらガードのまま。受付の判断は GuardCounter.luau
+	GuardCounter = {
+		Senko = 0.15, -- ガードの成功より前に押した入力を待つ秒数（先行）
+		Ato = 0.25, -- ガードの成功の後に押した入力を受け付ける秒数（ガードで受けた硬直の間も受け付ける）
+		Renda = 0.35, -- 前の押下からこの秒数の中の押し直しは試行にしない（窓を延ばさない）
+		Kankaku = 1, -- 反撃を出してから、次の反撃を出せるまでの秒数（続けて受けても反撃を重ねない）
+		Hogo = 0.2, -- 反撃を始めてから無敵の秒数（立ち上がりだけ。外れた試行では無敵にしない）
+		-- 上忍と首領を反撃で吹き飛ばしてから、次の反撃で反応を起こすまでの秒数（開発の仮の値）。その間と、上忍と首領が飛んでいる・
+		-- 倒れている・起き上がる間の反撃はダメージだけを通し、反応を延ばさない（複数のプレイヤーの交互の反撃で拘束し続けない）。
+		-- 反撃の吹き飛びから起き上がるまで（約 1.7 秒）より長くし、起き上がった後に型を出せる間を残す
+		JoninKankaku = 2.5,
+		-- 反撃の技。手裏剣・刀で共通。前方 140 度・半径 8 スタッドの扇を、通常攻撃1発（手裏剣・刀の1段目と同じ倍率 1）で
+		-- 吹き飛ばす（初速 45 を比べる起点）。その場で出し、攻撃の速さで伸び縮みさせない。終わったときにガードを押したままなら
+		-- ガードへ戻る。モーションは専用のものが入るまで武器種の通常攻撃の1段目を流用する（Motions.luau）
+		Timeline = {
+			Startup = 0.05,
+			Active = 0.08,
+			Recovery = 0.22,
+			CancelFrom = 0.3,
+			Advance = 0,
+			Next = "Guard",
+			Hits = {
+				{
+					Shape = { Kind = "Sector", Radius = 8, Angle = 140 },
+					Power = 1,
+					Reaction = "Knockback",
+					Knockback = 45,
+				},
+			},
+		},
 	},
 
 	-- 緊急回避。ガード中に方向を入れて出す。後隙の計算は KinkyuKaihi.luau にある

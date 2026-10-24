@@ -336,6 +336,13 @@ function JoninKotaiService.modelOf(id: string): Model?
 	return if kotai then kotai.model else nil
 end
 
+-- 出ている個体の、攻撃を受けた反応の種類（Combat/Hanno の Kind）。反応の外か、出ていなければ nil
+-- （ガードカウンターで反応を延ばさないため。#56）
+function JoninKotaiService.hannoOf(id: string): Hanno.Kind?
+	local kotai = kotaiOf[id]
+	return if kotai then Hanno.kindOf(kotai.body) else nil
+end
+
 -- 攻撃判定の対象にする、軍 gun の倒れていない個体の位置と半径。ref は個体のモデル
 function JoninKotaiService.getTargets(gun: Gun.Gun): { HitShape.Target<Model> }
 	local targets = {}

@@ -15,6 +15,12 @@
 --   段の始めの向きに使う）。方向を入れずに押したか不正なら nil
 -- - ガードは押している間続き、離すと終わる。攻撃の最中に押したガードはキャンセル受付から始まる。
 --   ほかの行動が終わったときにまだ押していれば、ガードに戻る
+-- - ガードを押している間のチャージ攻撃の入力は、ガードカウンターの試行だけにし、通常のチャージ攻撃にしない
+--   （#56 の PM判断 2026-10-24 13:34。受付の判断は ReplicatedStorage.Shared.GuardCounter、値は Config.luau の GuardCounter 節）。
+--   正面のガードの成功（DamageService が guardSeiko で知らせる）の先行 Senko 秒・後 Ato 秒に押したら、今の行動とガードで受けた
+--   硬直を捨てて反撃（GuardCounter。中身は CombatService が register で登録する）を始める。外れたらガードのまま。
+--   反撃が終わったときにガードを押したままならガードに戻る。ガードを離した後のチャージ攻撃は今までどおり C1〜C6。
+--   試行とガードの成功の結果は、プレイヤーごとに新しいものから COUNTER_LOG_MAX 件を覚える（guardCounterOf。窓口の DumpGuardCounter）
 -- - 緊急回避はガードの最中だけ出せ、入れた方向へサーバーの拘束で動かす。続けて出すほど後隙が伸びる
 --   （計算は ReplicatedStorage.Shared.KinkyuKaihi）。出したときにプレイヤーの位置で効果音（KinkyuKaihi）を鳴らす
 -- - イベントシーンのフェーズの間は行動を受け付けない。ガードを離す入力だけは受け、押したままにならないようにする。
@@ -47,6 +53,7 @@ local RunService = game:GetService("RunService")
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Actions = require(ReplicatedStorage.Shared.Actions)
 local Config = require(ReplicatedStorage.Shared.Config)
+local GuardCounter = require(ReplicatedStorage.Shared.GuardCounter)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local KinkyuKaihi = require(ReplicatedStorage.Shared.KinkyuKaihi)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
@@ -77,6 +84,8 @@ local ActionService = {}
 
 -- 空中の通常攻撃から始める行動。入力からは直接始めない
 ActionService.JumpAttack = "JumpAttack"
+-- ガードカウンター。ガードを押している間のチャージ攻撃の入力が、ガードの成功の受付の窓に入ったら始める（#56）
+ActionService.GuardCounter = GuardCounter.ACTION
 
 local started = Instance.new("BindableEvent")
 -- 行動を始めたとき（被弾の反応を含む）に、プレイヤー・行動・時刻で発火する
@@ -91,6 +100,8 @@ local kaihiDirections: { [Player]: Vector3 } = {}
 -- 最後に受け取った攻撃・チャージ攻撃の入力に添えた方向（#99。段の始めの向きに使う）。方向を入れずに押したら nil
 local kogekiDirections: { [Player]: Vector3 } = {}
 local kaihiChains: { [Player]: KinkyuKaihi.Chain } = {}
+-- ガードカウンターの受付の状態（#56）
+local counters: { [Player]: GuardCounter.State } = {}
 -- 秘計の枚の番号を受け取る関数（HikeiService が onHikei で登録する）
 local hikeiHandler: ((Player, number) -> ())? = nil
 -- 攻撃・奥義・秘計を始めると決まったときに、中身より先に呼ぶ関数（DamageService が onOffense で登録する）。
@@ -102,6 +113,7 @@ local OFFENSE: { [string]: boolean } = {
 	[Actions.Attack] = true,
 	[Actions.ChargeKogeki] = true,
 	[ActionService.JumpAttack] = true,
+	[ActionService.GuardCounter] = true,
 	[Actions.Ougi] = true,
 }
 
@@ -119,6 +131,20 @@ type Received = {
 
 -- 受け取った行動（古い順）
 local received: { [Player]: { Received } } = {}
+
+-- ガードカウンターの試行（Press）とガードの成功（Guard）の結果を覚えておく件数（プレイヤーごと）
+local COUNTER_LOG_MAX = 20
+
+-- ガードカウンターの試行かガードの成功の結果1件。at は ActionService.now の時刻。action はそのときの行動（待機は nil）
+export type CounterKiroku = {
+	kind: "Press" | "Guard",
+	result: GuardCounter.PressResult | GuardCounter.GuardResult,
+	at: number,
+	action: string?,
+}
+
+-- ガードカウンターの結果（古い順）
+local counterLogs: { [Player]: { CounterKiroku } } = {}
 
 -- 窓口の SetMotion で差し替えた行動のモーション（項目の名前ごと）。MotionPlayer.setTests でクライアントにも渡す
 local motionTests: { [string]: Motions.MotionTest } = {}
@@ -141,6 +167,7 @@ local JUMP_LOCK: Lock = { walk = false, jump = true, turn = false }
 local LOCKS: { [string]: Lock } = {
 	Attack = FULL_LOCK,
 	ChargeKogeki = FULL_LOCK,
+	GuardCounter = FULL_LOCK,
 	JumpAttack = JUMP_LOCK,
 	Ougi = FULL_LOCK,
 	Guard = FULL_LOCK,
@@ -336,9 +363,76 @@ local function advance(player: Player, input: string?)
 	end
 end
 
--- ガードを離す。ガードの最中なら待機に戻し、先行入力のガードは捨てる
+local function counterOf(player: Player): GuardCounter.State
+	return counters[player] or GuardCounter.new()
+end
+
+-- ガードカウンターの結果を覚える。古いものから捨てて COUNTER_LOG_MAX 件にする
+local function logCounter(player: Player, kiroku: CounterKiroku)
+	local list = counterLogs[player]
+	if not list then
+		list = {}
+		counterLogs[player] = list
+	end
+	table.insert(list, kiroku)
+	while #list > COUNTER_LOG_MAX do
+		table.remove(list, 1)
+	end
+end
+
+-- ガードカウンターを、今の行動（ガードかガードで受けた硬直）と先行入力を捨てて時刻 t に始める。始めたら true
+local function startCounter(player: Player, t: number): boolean
+	if not machines[player] or not getHumanoid(player) then
+		return false
+	end
+	local timeline = timelineFor(player, t)(ActionService.GuardCounter)
+	if not timeline then
+		return false
+	end
+	machines[player] = ActionState.interrupt(ActionService.GuardCounter, t, timeline)
+	onStarted(player, ActionService.GuardCounter, t, timeline)
+	return true
+end
+
+-- ガードを押している間に、チャージ攻撃を押した（ガードカウンターの試行）。受付の窓に入っていれば反撃を始める
+local function pressCounter(player: Player)
+	local t = ActionService.now()
+	local machine = machines[player]
+	local action = if machine then machine.action else nil
+	local state, result = GuardCounter.press(counterOf(player), t, GuardCounter.isKamae(action), Config.GuardCounter)
+	counters[player] = state
+	logCounter(player, { kind = "Press", result = result, at = t, action = action })
+	if result == "Hatsudo" then
+		startCounter(player, t)
+	end
+end
+
+-- 正面からの攻撃をガードで受けた（ガードの成功。DamageService がガードで受けた硬直を始めた後に呼ぶ）。
+-- ガードを押している間だけ覚え、先行の試行が待っていれば反撃を始める。反撃を始めたら true（#56）
+function ActionService.guardSeiko(player: Player): boolean
+	if not guardHeld[player] or not machines[player] then
+		return false
+	end
+	local t = ActionService.now()
+	local action = ActionService.current(player)
+	local state, result = GuardCounter.guard(counterOf(player), t, Config.GuardCounter)
+	counters[player] = state
+	logCounter(player, { kind = "Guard", result = result, at = t, action = action })
+	if result == "Hatsudo" then
+		return startCounter(player, t)
+	end
+	return false
+end
+
+-- ガードカウンターの受付の状態と、試行とガードの成功の結果（古い順）。窓口の確認用
+function ActionService.guardCounterOf(player: Player): (GuardCounter.State, { CounterKiroku })
+	return counterOf(player), counterLogs[player] or {}
+end
+
+-- ガードを離す。ガードの最中なら待機に戻し、先行入力のガードは捨てる。ガードカウンターの待っている試行とガードの成功も捨てる
 local function releaseGuard(player: Player)
 	guardHeld[player] = false
+	counters[player] = GuardCounter.release(counterOf(player))
 	local machine = machines[player]
 	if not machine then
 		return
@@ -438,6 +532,10 @@ local function onAction(player: Player, action: unknown, argument: unknown): boo
 	end
 	if action == Actions.Guard then
 		guardHeld[player] = true
+	elseif action == Actions.ChargeKogeki and GuardCounter.routeOf(guardHeld[player] == true) == "GuardCounter" then
+		-- ガードを押している間のチャージ攻撃は反撃の試行だけ。外れてもガードを解かない（#56 の PM判断 2026-10-24 13:34）
+		pressCounter(player)
+		return true
 	elseif action == Actions.KinkyuKaihi then
 		kaihiDirections[player] = Actions.horizontal(argument :: any)
 	elseif action == Actions.Attack or action == Actions.ChargeKogeki then
@@ -464,6 +562,7 @@ local function track(player: Player)
 		guardHeld[player] = false
 		kaihiChains[player] = nil
 		kogekiDirections[player] = nil
+		counters[player] = nil
 	end)
 end
 
@@ -472,7 +571,8 @@ local function registerDebugCommands()
 		"Action",
 		"<プレイヤー名> <行動> [引数]",
 		"Remotes.Action と同じ処理に行動を渡す（Guard は true か false、KinkyuKaihi は x と z、Hikei は枚の番号。"
-			.. "Attack と ChargeKogeki は x と z で、入力に添える移動の方向を渡せる（省くと方向なし））",
+			.. "Attack と ChargeKogeki は x と z で、入力に添える移動の方向を渡せる（省くと方向なし）。"
+			.. "Guard true の後の ChargeKogeki は、Guard false までガードカウンターの試行になる（#56。DumpGuardCounter で結果を読む））",
 		function(name, action, first, second)
 			local player = DebugCommand.findPlayer(name)
 			local argument: any = first
@@ -756,6 +856,8 @@ function ActionService.start()
 		kaihiChains[player] = nil
 		kogekiDirections[player] = nil
 		received[player] = nil
+		counters[player] = nil
+		counterLogs[player] = nil
 	end)
 
 	-- 終わった行動を待機に戻し、続きの行動と先行入力を始める。待機でガードを押したままならガードに戻る
