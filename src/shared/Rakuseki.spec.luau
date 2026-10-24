@@ -3,11 +3,14 @@ local Butai = require("./Butai")
 local Config = require("./Config")
 local GeninKotai = require("./GeninKotai")
 local Gun = require("./Gun")
+local Gundan = require("./Gundan")
 local Haichi = require("./Haichi")
 local Heitansen = require("./Heitansen")
 local Hikei = require("./Hikei")
+local HojuTempo = require("./HojuTempo")
 local Hoshin = require("./Hoshin")
 local Kosen = require("./Kosen")
+local Kyoten = require("./Kyoten")
 local KosenKumi = require("./KosenKumi")
 local Kotaisen = require("./Kotaisen")
 local MichiShoheki = require("./MichiShoheki")
@@ -1396,6 +1399,272 @@ test(
 			end
 		end
 		expect(Heitansen.compute(kyotenList, heitansen).Mikatagun.isolated.Nishi).toBe(true)
+	end
+)
+
+-- 自軍の岩だけで本陣から隔てられた拠点の現地補充（#114 の PM判断 2026-10-24 17:45「自軍の岩の先でも、拠点に元から備わる守備兵の
+-- 現地補充は継続してよい。岩を越えて移動する増援とは分ける」）
+
+-- 試験用ステージの兵站線の拠点とつながり（HeitansenService の形）。軍 userGun が落石地点 chitenId に岩を落としていれば、塞ぐ区間に
+-- 兵站線を切る軍（userGun の相手の軍。Rakuseki.koukaOf）だけを書く（RakusekiService が HeitansenService.block に渡す）。
+-- userGun を省くと岩が無い
+local function heitansenShiken(chitenId: string, userGun: Gun.Gun?): ({ Heitansen.Kyoten }, { Heitansen.Tsunagari })
+	local haichi = Haichi.get("Test") :: Haichi.Haichi
+	local _, kukan = shikenChiten(chitenId)
+	local kyotenList: { Heitansen.Kyoten } = {}
+	for _, item in haichi.kyoten do
+		table.insert(kyotenList, { id = item.id, gun = item.gun, honjin = item.honjin })
+	end
+	local tsunagariList: { Heitansen.Tsunagari } = {}
+	for _, item in haichi.tsunagari do
+		local fusagu = Haichi.pairKey(item.kyotenA, item.kyotenB) == Haichi.pairKey(kukan.kyotenA, kukan.kyotenB)
+		table.insert(tsunagariList, {
+			kyotenA = item.kyotenA,
+			kyotenB = item.kyotenB,
+			blocked = if fusagu and userGun then { [Rakuseki.koukaOf(userGun).heitansen] = true } else nil,
+		})
+	end
+	return kyotenList, tsunagariList
+end
+
+test(
+	"自軍が R2 に落とした岩だけで本陣から隔てられた西は孤立せず、拠点兵が目標を下回れば岩の無いときと同じ秒で、同じ不足分を"
+		.. "同じ守備の軍団の予備兵から足す（帳簿の上で移すだけで総兵力は増えず、目標に戻れば続けて足さない）。予備兵が尽きれば"
+		.. "岩の無いときと同じく足せない。敵軍が R2 に落とした岩では孤立して足さない（#114 の PM判断 2026-10-24 17:45「自軍岩のみ"
+		.. "では孤立せず、現地補充と岩越し通行禁止が両立」）",
+	function()
+		local dt = Config.Kyoten.TickInterval
+		local machiMax = Config.Kyoten.HojuMachi
+		-- KyotenService が西に作る守備の部隊 Shubi<拠点 ID>（防衛の部隊の無い西の守備の軍団と同じ名前）
+		local shubi = `{Gundan.SHUBI_PREFIX}Nishi`
+		-- KyotenService.tick と同じく TickInterval ごとに、所属の拠点兵が shozoku の西の補充の待ちを進め、補充するまでの秒を返す。
+		-- 孤立していれば待ちを進めない。5 秒たっても補充しなければ nil
+		local function machiOf(koritsu: boolean, shozoku: number): number?
+			local machi, t = 0, 0
+			while t < 5 do
+				t += dt
+				if not koritsu then
+					local due, nextMachi = HojuTempo.stepTick(machi, 0, dt, shozoku, false, "A", machiMax, false)
+					machi = nextMachi
+					if due then
+						return t
+					end
+				end
+			end
+			return nil
+		end
+		local function bamen(userGun: Gun.Gun?): { [string]: any }
+			local state = Gundan.forStage("Test") :: Gundan.State
+			local moto = Gundan.hojuMotoOf(state, "Nishi", "Mikatagun") :: Gundan.Gundan
+			-- 開始時（岩は無い）は、西に所属の拠点兵がいないので、拠点の中心に守備の部隊を作る
+			local kaishi = machiOf(false, 0)
+			local tsukutta = Gundan.addButai(state, moto.id, shubi, Kyoten.hojuHeisu(0, false))
+			-- 岩を落とした後に、守備が 3 欠けた
+			local kyotenList, tsunagariList = heitansenShiken("R2", userGun)
+			local koritsu = Heitansen.compute(kyotenList, tsunagariList).Mikatagun.isolated.Nishi == true
+			Gundan.sonmo(state, shubi, 3)
+			local sohei = Gundan.soheiryokuOf(state, "Mikatagun")
+			local zan = Gundan.zanheiryokuOf(moto)
+			local yobihei = moto.yobihei
+			local shozoku = moto.heisu[shubi]
+			local want = Kyoten.hojuHeisu(shozoku, false)
+			local byo = machiOf(koritsu, shozoku)
+			local result: { [string]: any } = {
+				kaishi = kaishi,
+				tsukutta = tsukutta,
+				koritsu = koritsu,
+				-- 窓口の DumpKyoten の hojuFuno（KyotenService.hojuFunoOf と同じく、孤立なら予備兵を見ない）
+				funo = Kyoten.hojuFunoOf(koritsu, if koritsu then nil else moto.yobihei),
+				want = want,
+				byo = byo,
+				tashita = if byo then Gundan.hoju(state, shubi, want) else 0,
+			}
+			result.shubi = moto.heisu[shubi]
+			result.yobiheiHeri = yobihei - moto.yobihei
+			result.soheiSa = Gundan.soheiryokuOf(state, "Mikatagun") - sohei
+			result.zanSa = Gundan.zanheiryokuOf(moto) - zan
+			-- 目標に戻ったら、下回るまで続けて足さない
+			result.tsuzuke = machiOf(koritsu, moto.heisu[shubi])
+			-- 予備兵が残り 2 で守備が 5 欠けたら、ある分だけ足し、尽きたら足せない（無制限に足さない）
+			Gundan.sonmoYobihei(state, moto.id, moto.yobihei - 2)
+			Gundan.sonmo(state, shubi, 5)
+			local want2 = Kyoten.hojuHeisu(moto.heisu[shubi], false)
+			result.tsukiByo = machiOf(koritsu, moto.heisu[shubi])
+			result.tsuki = if result.tsukiByo then Gundan.hoju(state, shubi, want2) else 0
+			result.tsukiAto = moto.heisu[shubi]
+			result.tsukiFuno = Kyoten.hojuFunoOf(koritsu, if koritsu then nil else moto.yobihei)
+			return result
+		end
+
+		local nashi = bamen(nil)
+		expect(nashi.koritsu).toBe(false)
+		expect(nashi.funo).toBe(nil)
+		expect(nashi.kaishi <= machiMax + dt + 1e-9).toBe(true)
+		expect(nashi.tsukutta).toBe(Config.Kyoten.ShubiMokuhyo)
+		expect(nashi.want).toBe(3)
+		expect(nashi.byo).toBeNear(nashi.kaishi)
+		expect(nashi.tashita).toBe(3)
+		expect(nashi.shubi).toBe(Config.Kyoten.ShubiMokuhyo)
+		expect(nashi.yobiheiHeri).toBe(3)
+		-- 予備兵から現在兵へ移すだけで、軍団の残兵力も軍の総兵力も増えない
+		expect(nashi.zanSa).toBe(0)
+		expect(nashi.soheiSa).toBe(0)
+		expect(nashi.tsuzuke).toBe(nil)
+		expect(nashi.tsuki).toBe(2)
+		expect(nashi.tsukiAto).toBe(Config.Kyoten.ShubiMokuhyo - 3)
+		expect(nashi.tsukiFuno).toBe("Yobihei")
+
+		-- 自軍の岩だけなら、秒も兵数も予備兵の減りも岩の無いときと同じ
+		expect(bamen("Mikatagun")).toEqual(nashi)
+
+		-- 敵軍の岩は兵站線を切るので、孤立して補充しない（今までどおり）
+		local tekigun = bamen("Tekigun")
+		expect(tekigun.koritsu).toBe(true)
+		expect(tekigun.funo).toBe("Koritsu")
+		expect(tekigun.kaishi).toBe(nashi.kaishi)
+		expect(tekigun.byo).toBe(nil)
+		expect(tekigun.tashita).toBe(0)
+		expect(tekigun.shubi).toBe(Config.Kyoten.ShubiMokuhyo - 3)
+		expect(tekigun.yobiheiHeri).toBe(0)
+		expect(tekigun.tsukiByo).toBe(nil)
+		expect(tekigun.tsuki).toBe(0)
+		expect(tekigun.tsukiFuno).toBe("Koritsu")
+	end
+)
+
+-- 区画の拠点の範囲（中心と大きさ。拠点の目印は向きを持たない）と落石地点（位置と塞ぐ区間）。試験用ステージは構成の目印、
+-- 伊賀1は仮版の道具の KYOTEN と RAKUSEKI の表から読む
+type ChizuKyoten = { x: number, z: number, sizeX: number, sizeZ: number }
+type ChizuChiten = { id: string, kyotenA: string, kyotenB: string, x: number, z: number }
+
+local function chizuOf(kukaku: string): ({ [string]: ChizuKyoten }, { ChizuChiten })
+	local kyoten: { [string]: ChizuKyoten } = {}
+	local chiten: { ChizuChiten } = {}
+	if kukaku == "Test" then
+		local mejirushi = (Haichi.get("Test") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi
+		for id, item in mejirushi.kyoten do
+			kyoten[id] = { x = item.x, z = item.z, sizeX = item.sizeX, sizeZ = item.sizeZ }
+		end
+		for _, item in mejirushi.rakusekiChiten do
+			table.insert(
+				chiten,
+				{ id = item.id, kyotenA = item.kyotenA, kyotenB = item.kyotenB, x = item.x, z = item.z }
+			)
+		end
+		return kyoten, chiten
+	end
+	local source = testkit.readFile(IGA1_KARI) :: string
+	local function hyoOf(head: string): string
+		local start = string.find(source, head, 1, true) :: number
+		local stop = string.find(source, "\n}", start, true) :: number
+		return string.sub(source, start, stop)
+	end
+	for id, x, z, size in
+		string.gmatch(
+			hyoOf("local KYOTEN: { Kyoten } = {"),
+			'{ id = "([%w_]+)", gun = "[%w_]+", honjin = %a+, x = (%-?%d+), z = (%-?%d+), size = (%d+) }'
+		)
+	do
+		local s = tonumber(size) :: number
+		kyoten[id] = { x = tonumber(x) :: number, z = tonumber(z) :: number, sizeX = s, sizeZ = s }
+	end
+	for id, a, b, x, z in
+		string.gmatch(
+			hyoOf("local RAKUSEKI = {"),
+			'{ id = "([%w_]+)", a = "([%w_]+)", b = "([%w_]+)", x = (%-?%d+), z = (%-?%d+) }'
+		)
+	do
+		table.insert(
+			chiten,
+			{ id = id, kyotenA = a, kyotenB = b, x = tonumber(x) :: number, z = tonumber(z) :: number }
+		)
+	end
+	return kyoten, chiten
+end
+
+test(
+	"補充で守備の部隊を作る拠点の中心と、その周り（WideSpread まで）に下忍の個体を出す・戻す位置は、どの落石地点の岩も横切らず、"
+		.. "岩の外へ寄せられもしない。区間の両端の拠点は範囲ごと岩のそれぞれの側にあり（守備は岩の向こうの本陣の側に出ない）、"
+		.. "拠点の範囲の中から岩までは交戦を始める距離より遠い（範囲の中の守備と岩越しの部隊は交戦の組にならない。試験用ステージと"
+		.. "伊賀1。#114 の PM判断 2026-10-24 17:45「自軍岩のみでは孤立せず、現地補充と岩越し通行禁止が両立」）",
+	function()
+		local genin = Config.GeninKotai
+		local distance = Config.Kosen.StartDistance
+		local mondai: { string } = {}
+		for _, kukaku in { "Test", "Iga1" } do
+			local kyotenOf, chitenList = chizuOf(kukaku)
+			-- 読んだ表が配置の構成と食い違っていない（道具の表の形が変わったら、ここで気づく）
+			local haichi = Haichi.get(kukaku) :: Haichi.Haichi
+			for _, item in haichi.kyoten do
+				if not kyotenOf[item.id] then
+					table.insert(mondai, `{kukaku} の拠点 {item.id} の範囲を読めない`)
+				end
+			end
+			local ids = {}
+			for _, chiten in chitenList do
+				table.insert(ids, chiten.id)
+			end
+			if #ids ~= (if kukaku == "Test" then 2 else 5) then
+				table.insert(mondai, `{kukaku} の落石地点を読めない（{table.concat(ids, "・")}）`)
+			end
+			for _, chiten in chitenList do
+				local a, b = kyotenOf[chiten.kyotenA], kyotenOf[chiten.kyotenB]
+				local narabi = narabiOf(chiten.x, chiten.z, { x = a.x, z = a.z }, { x = b.x, z = b.z })
+				for id, kyoten in kyotenOf do
+					local where = `{kukaku} の {chiten.id} と {id}`
+					-- 範囲の中（守備の部隊がとどまる所）は、岩の並びの四角から交戦を始める距離より遠い（範囲の中の部隊と岩越しの部隊を
+					-- 結ぶ線分は岩を通るので、その長さも交戦を始める距離より長い）
+					for i = 0, 10 do
+						for j = 0, 10 do
+							local x = kyoten.x + kyoten.sizeX * (i / 10 - 0.5)
+							local z = kyoten.z + kyoten.sizeZ * (j / 10 - 0.5)
+							if Rakuseki.narabiNoNaka(narabi, x, z, distance) then
+								table.insert(
+									mondai,
+									`{where}: 範囲の ({x}, {z}) が岩の並びから {distance} の内`
+								)
+							end
+						end
+					end
+					-- 中心（補充で守備の部隊を作る所）の周りに出す位置は、岩を横切らず（GeninKotaiService の yokogiru）、岩の外へ
+					-- 寄せられず（sotoOf）、戻る位置の中心も寄せない（modoriOf）
+					local _, _, modori = Rakuseki.modoriOf({ narabi }, kyoten.x, kyoten.z, YOYU, genin.Spread)
+					if modori then
+						table.insert(mondai, `{where}: 中心の戻る位置を岩の外へ寄せる`)
+					end
+					for _, reach in { genin.Spread, genin.WideSpread } do
+						for step = 0, 345, 15 do
+							local angle = math.rad(step)
+							local px, pz = kyoten.x + math.cos(angle) * reach, kyoten.z + math.sin(angle) * reach
+							if Rakuseki.yokogiru({ narabi }, kyoten.x, kyoten.z, px, pz, YOYU) then
+								table.insert(mondai, `{where}: 中心から {reach} の {step} 度が岩の向こう`)
+							end
+							local _, _, yoseta = Rakuseki.sotoOf({ narabi }, px, pz, YOYU, kyoten.x, kyoten.z)
+							if yoseta then
+								table.insert(
+									mondai,
+									`{where}: 中心から {reach} の {step} 度を岩の外へ寄せる`
+								)
+							end
+						end
+					end
+				end
+				-- 区間の両端の拠点は、範囲ごと岩のそれぞれの側（kyotenA の側は -1、kyotenB の側は 1）
+				for _, item in { { id = chiten.kyotenA, gawa = -1 }, { id = chiten.kyotenB, gawa = 1 } } do
+					local kyoten = kyotenOf[item.id]
+					for _, corner in { { 0, 0 }, { -0.5, -0.5 }, { -0.5, 0.5 }, { 0.5, -0.5 }, { 0.5, 0.5 } } do
+						local x, z = kyoten.x + kyoten.sizeX * corner[1], kyoten.z + kyoten.sizeZ * corner[2]
+						if Rakuseki.gawaOf(narabi, x, z) ~= item.gawa then
+							table.insert(
+								mondai,
+								`{kukaku} の {chiten.id}: {item.id} の ({x}, {z}) が岩の反対の側`
+							)
+						end
+					end
+				end
+			end
+		end
+		expect(mondai).toEqual({})
 	end
 )
 
