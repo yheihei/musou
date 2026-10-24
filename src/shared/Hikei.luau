@@ -101,7 +101,8 @@ local definitions: { [string]: Definition } = {
 		id = "Rakuseki",
 		displayName = "落石",
 		description = "落石地点の道を岩で塞ぎ、戦いの終わりまで敵の兵站線を切る（一本道は{秒}秒）",
-		tanbun = "道を塞ぎ、敵の兵站線を切る（一本道は{秒}秒）",
+		-- 短い文は「道を塞ぎ、敵の兵站を切る」を基準にする（#114 の PM判断 2026-10-24 15:45。名札の2行目と同じ）
+		tanbun = "道を塞ぎ、敵の兵站を切る（一本道は{秒}秒）",
 		kyoka = false,
 		target = "RakusekiChiten",
 		affects = "Opponent",

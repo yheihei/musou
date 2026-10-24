@@ -167,7 +167,9 @@ local GUN_NAMES: { [Gun.Gun]: string } = {
 type ChitenDef = { role: string, setsumei: string, hikei: string }
 
 local CHITEN: { [Kind]: ChitenDef } = {
-	Rakuseki = { role = "落石地点", setsumei = "落石で敵の道を塞げる", hikei = "Rakuseki" },
+	-- 落石の説明は「道を塞ぎ、敵の兵站を切る」を基準にする（#114 の PM判断 2026-10-24 15:45。前の「落石で敵の道を塞げる」は、
+	-- 岩が自軍も止めるのに自軍は通れるように読めた）
+	Rakuseki = { role = "落石地点", setsumei = "道を塞ぎ、敵の兵站を切る", hikei = "Rakuseki" },
 	Daikakei = { role = "大火計地域", setsumei = "大火計で中の敵を焼ける", hikei = "Daikakei" },
 }
 

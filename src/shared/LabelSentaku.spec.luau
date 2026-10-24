@@ -715,7 +715,7 @@ test("秘計の地点の名札は役割を出し、地点 ID は確認用のと�
 	expect({ LabelSentaku.chitenText("Rakuseki", "R3", false, false) }).toEqual({ "落石地点" })
 	expect({ LabelSentaku.chitenText("Rakuseki", "R3", true, false) }).toEqual({
 		"落石地点",
-		"落石で敵の道を塞げる",
+		"道を塞ぎ、敵の兵站を切る",
 	})
 	expect({ LabelSentaku.chitenText("Daikakei", "D1", true, false) }).toEqual({
 		"大火計地域",
@@ -758,7 +758,7 @@ test(
 			local usable = LabelSentaku.usable(kind, distance, LabelSentaku.holds(kind, mochikomi, used))
 			return select(2, LabelSentaku.chitenText(kind, "R3", usable, false))
 		end
-		expect(detailOf("Rakuseki", range, { "Rakuseki" }, {})).toBe("落石で敵の道を塞げる")
+		expect(detailOf("Rakuseki", range, { "Rakuseki" }, {})).toBe("道を塞ぎ、敵の兵站を切る")
 		expect(detailOf("Rakuseki", range + 100, { "Rakuseki" }, {})).toBe(nil)
 		expect(detailOf("Rakuseki", range, {}, {})).toBe(nil)
 		expect(detailOf("Rakuseki", 0, { "Rakuseki" }, { "Rakuseki" })).toBe(nil)

@@ -425,7 +425,7 @@ test(
 			`足元に部隊を{duration.Fukuhei}秒潜ませ、近づく敵を奇襲する`
 		)
 		expect(Hikei.tanbunOf("Rakuseki")).toBe(
-			`道を塞ぎ、敵の兵站線を切る（一本道は{duration.Rakuseki}秒）`
+			`道を塞ぎ、敵の兵站を切る（一本道は{duration.Rakuseki}秒）`
 		)
 		expect(Hikei.tanbunOf("Chohatsu")).toBe(
 			`近くの敵の上忍を、{duration.Chohatsu}秒自分へ誘い出す`
