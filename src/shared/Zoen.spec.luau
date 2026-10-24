@@ -170,6 +170,69 @@ test(
 	end
 )
 
+test(
+	"#181 の 19/20 の兵 1 の便（PM判断 2026-10-24 17:45 の確認条件「合流の兵力移管が一度だけ」）: ZoenService と同じ順（便を出す"
+		.. " Gundan.zoen → 間隔の初めの douki → Gundan.gouryu → 増援の部隊を戦場から外す返却）で流すと、予備兵は便を出したときに"
+		.. "1回だけ減り、将の部隊の兵は合流で1回だけ増える。合流の後の返却・二度目の合流・douki では予備兵にも将の部隊にも戻らず、"
+		.. "定員まで足りているので次の便を出さない",
+	function()
+		local state = Gundan.new()
+		assert(Gundan.add(state, {
+			id = "Mikata1",
+			gun = "Mikatagun",
+			kind = "Jonin",
+			jonin = "ShikenJonin3",
+			saihenMax = 30,
+			heisu = { Mikata1 = 30 },
+			butai = "Mikata1",
+			yobihei = 60,
+		}))
+		local gundan = Gundan.get(state, "Mikata1") :: Gundan.Gundan
+		-- 将の部隊の見えている兵が 1 人倒れた（戦場の兵数 29 に合わせて損耗 1）。定員の空き 1 なので便は 1 兵
+		expect(Gundan.douki(state, "Mikata1", 29)).toBe(1)
+		local zanheiryoku = Gundan.zanheiryokuOf(gundan)
+		local first = Zoen.plan(input({ now = 0, ledHeisu = 29 }), PARAMS)
+		local bin = Zoen.plan(input({ now = 5, nextAt = first.nextAt, ledHeisu = 29 }), PARAMS)
+		expect(bin).toEqual({ amount = 1, nextAt = 5, riyu = "Bin" })
+		expect(Gundan.zoen(state, "Mikata1", "Mikata1Zoen1", bin.amount)).toBe(1)
+		expect(gundan.yobihei).toBe(59)
+		expect(Gundan.zoenHeisuOf(gundan)).toBe(1)
+		-- 走る間は合流中の増援を差し引くので、同じ空きに便を重ねない。将の部隊の兵数に先取りしない
+		expect(
+			Zoen.plan(
+				input({ now = 10, nextAt = Zoen.tsugiOf(5, PARAMS), ledHeisu = 29, transit = 1, yobihei = 59 }),
+				PARAMS
+			).riyu
+		).toBe("Mantan")
+		expect(gundan.heisu.Mikata1).toBe(29)
+		-- 合流する間隔の初めの douki（戦場の兵数と帳簿が同じなので損耗も問題も無い）
+		expect({ Gundan.douki(state, "Mikata1Zoen1", 1) }).toEqual({ 0 })
+		expect({ Gundan.douki(state, "Mikata1", 29) }).toEqual({ 0 })
+		expect(Gundan.gouryu(state, "Mikata1Zoen1")).toEqual({
+			butai = "Mikata1",
+			zoen = "Mikata1Zoen1",
+			amount = 1,
+			created = false,
+		})
+		expect(gundan.heisu).toEqual({ Mikata1 = 30 })
+		expect(Gundan.zoenHeisuOf(gundan)).toBe(0)
+		-- 増援の部隊はもう帳簿に無い。戦場から外す ButaiService.remove の前の関数（GundanService の onRemoving）は帳簿に無い部隊を
+		-- 何もせずに通し、Gundan.removeButai を呼んでも 0 で、予備兵へ戻らない（返却で二重に戻さない）
+		expect(Gundan.ofButai(state, "Mikata1Zoen1")).toBe(nil)
+		expect(Gundan.removeButai(state, "Mikata1Zoen1", "Henkyaku")).toBe(0)
+		expect(gundan.yobihei).toBe(59)
+		-- 二度目の合流は無く、将の部隊は 30 のまま
+		expect(Gundan.gouryu(state, "Mikata1Zoen1")).toBe(nil)
+		expect(gundan.heisu).toEqual({ Mikata1 = 30 })
+		-- 合流で戦場の将の部隊の兵数も 1 だけ増やす（ButaiService.changeHeisu）ので、次の間隔の douki で損耗にも問題にもならない
+		expect({ Gundan.douki(state, "Mikata1", 30) }).toEqual({ 0 })
+		expect(Zoen.plan(input({ now = 15, ledHeisu = 30, yobihei = 59 }), PARAMS).riyu).toBe("Mantan")
+		expect(Gundan.zanheiryokuOf(gundan)).toBe(zanheiryoku)
+		expect(Gundan.genzaiheiOf(gundan)).toBe(30)
+		expect(#Gundan.kensa(state)).toBe(0)
+	end
+)
+
 -- 再起の帳簿（Gundan 節。Config.luau の値を調整しても変わらないよう決まった値。損耗は最大 10、待ちは 45 秒）
 local GUNDAN_PARAMS: Gundan.Params = {
 	YobiheiRate = 2,

@@ -3030,3 +3030,316 @@ test(
 		end
 	end
 )
+
+-- #181 の PM判断 2026-10-24 17:45（d34569a のはみ出しを需要にも数える方式で進める。上限 80・味方軍 20・見えている兵を消さない条件は
+-- 変えない）の確認条件「19/20では空いた1体が見え、20/20では超過せず、合流の兵力移管が一度だけ」を、全体の上限が効く場面と
+-- 複数のまとまりで確かめる模擬。members の出撃メンバーで、上限 80・割合 0.25・共用枠 KYOYO・1回の判断で 8 体
+local function kakuninSim(members: { KotaiHaibun.Member }, butai: { SimButai }): Sim
+	local sim = newSim(members, butai)
+	sim.settei = { cap = 80, rate = RATE, step = STEP, maxPerTick = MAX_PER_TICK }
+	sim.kyoyo = KYOYO
+	return sim
+end
+
+-- 位置 (x, z) から兵 heisu の増援の部隊 id が走って来る（視界の中なので、出すなら煙玉）
+local function zoenKuruAt(sim: Sim, id: string, heisu: number, x: number, z: number)
+	table.insert(sim.butai, { id = id, gun = "Mikatagun", x = x, z = z, heisu = heisu, present = 0 })
+	sim.zoen[id] = true
+	sim.seen[id] = true
+end
+
+-- 増援の部隊 id が将の部隊 shou に合流する。帳簿の兵は Gundan.gouryu で一度だけ将の部隊へ移り（兵数を足すのは1回）、見えている個体は
+-- GeninKotaiService.transfer で将の部隊の個体になる（消さず、二重にも数えない）。増援の部隊は戦場から外れる
+local function gouryuSim(sim: Sim, id: string, shou: string)
+	local zoen = simButai(sim, id)
+	table.remove(sim.butai, table.find(sim.butai, zoen) :: number)
+	sim.zoen[id] = nil
+	sim.seen[id] = nil
+	local target = simButai(sim, shou)
+	target.heisu += zoen.heisu
+	target.present += zoen.present
+end
+
+-- 計画 plan のまとまり index に数えた味方軍の部隊の、今の出ている数の合計（合流で外れた部隊は数えない）
+local function mikataKotaiOf(sim: Sim, plan: GeninKotai.WakuPlan, index: number): number
+	local total = 0
+	for _, entry in sim.butai do
+		if entry.gun == "Mikatagun" and plan.groupOf[entry.id] == index then
+			total += entry.present
+		end
+	end
+	return total
+end
+
+test(
+	"模擬: #181 の 19/20 で、敵軍の兵が多く全体の上限 80 まで出ていても、兵 1 の増援は視界の外の敵軍の個体 1 体が枠を返した判断で見え、"
+		.. "見えている味方軍は 20 体・全体は 80 体を超えない。敵軍の個体がすべて視界の中なら、見えている敵兵を消さずに待ち、敵兵が 1 体"
+		.. "倒れたら見える。合流しても見えている味方軍は 20 体・全体は 80 体のまま（#181 の PM判断 2026-10-24 17:45）",
+	function()
+		for _, tekiSeen in { false, true } do
+			local sim = kakuninSim(ONE, {
+				{ id = "Shou3", gun = "Mikatagun", x = 0, z = 30, heisu = 30, present = 19 },
+				{ id = "Teki1", gun = "Tekigun", x = 0, z = -30, heisu = 100, present = 61 },
+			})
+			sim.seen.Shou3 = true
+			sim.seen.Teki1 = tekiSeen
+			local plan = simStep(sim)
+			-- 需要 100 + 16 + 3 が上限を超えるので枠は 80。将の部隊の目標より多い 3 体は、はみ出しとして味方軍の予算の上限に入る
+			expect(plan.groups[1].quota).toBe(80)
+			expect(plan.groups[1].hamidashi).toBe(3)
+			expect(plan.groups[1].mikataWaku).toBe(19)
+			expect(presentOf(sim)).toEqual({ Shou3 = 19, Teki1 = 61 })
+			zoenKuru(sim, "Zoen7", 1)
+			local kita, stopped = simStep(sim)
+			expect(kita.groups[1].mikataWaku).toBe(20)
+			-- まとまりの枠が埋まっているので、増援が敵軍に枠の返却を求め、そのまとまりの敵軍の補充を止める
+			expect(stopped).toEqual({ true })
+			expect(sim.requests.counts.Zoen7).toBe(1)
+			if tekiSeen then
+				-- 視界の中の敵兵は味方軍の枠のためには消さない（全体 80 のまま、増援は見えずに待つ）
+				for _ = 1, 3 do
+					simStep(sim)
+					expect(presentOf(sim)).toEqual({ Shou3 = 19, Teki1 = 61, Zoen7 = 0 })
+				end
+				simKill(sim, "Teki1", 1)
+				simStep(sim)
+			end
+			expect(presentOf(sim)).toEqual({ Shou3 = 19, Teki1 = 60, Zoen7 = 1 })
+			expect(simTotal(sim)).toBe(80)
+			-- 見えたら返却の求めを外し、敵軍の補充も止めないが、味方軍の 20 体の分の枠は敵軍に戻さない
+			local mieta, stoppedAfter = simStep(sim)
+			expect(stoppedAfter).toEqual({ false })
+			expect(sim.requests.counts.Zoen7).toBe(nil)
+			expect(GeninKotai.mikataWakuOf(mieta, 1, presentOf(sim))).toBe(20)
+			expect(presentOf(sim)).toEqual({ Shou3 = 19, Teki1 = 60, Zoen7 = 1 })
+			-- 合流で見えている 1 体は将の部隊の個体になり、はみ出しが 3 から 4 になる（同じ個体を味方軍の予算に二重に数えない）
+			gouryuSim(sim, "Zoen7", "Shou3")
+			local gouryu = simStep(sim)
+			expect(gouryu.mikataTargets).toEqual({ Shou3 = 16 })
+			expect(gouryu.groups[1].hamidashi).toBe(4)
+			expect(GeninKotai.mikataWakuOf(gouryu, 1, presentOf(sim))).toBe(20)
+			expect(presentOf(sim)).toEqual({ Shou3 = 20, Teki1 = 60 })
+			expect(simTotal(sim)).toBe(80)
+		end
+	end
+)
+
+test(
+	"模擬: 離れた2人（まとまりが2つ。取り分 40・味方軍の上限 10・共用枠 2 ずつ）で、9/10 のまとまりへ来た兵 1 の増援は 1 体見え、"
+		.. "10/10 のまとまりへ来た兵 1 の増援は見えない。はみ出しはまとまりごとに数え、まとまりの味方軍の上限 10 と全体の上限 80 を"
+		.. "超えず、もう片方のまとまりの枠と敵軍を変えない。合流の前後で見えている味方軍の数は変わらず、10/10 の側も兵が倒れれば見える",
+	function()
+		local sim = kakuninSim({ { id = "A", x = 0, z = 0 }, { id = "B", x = 500, z = 0 } }, {
+			{ id = "ShouA", gun = "Mikatagun", x = 0, z = 30, heisu = 30, present = 9 },
+			{ id = "TekiA", gun = "Tekigun", x = 0, z = -30, heisu = 30, present = 30 },
+			{ id = "ShouB", gun = "Mikatagun", x = 500, z = 30, heisu = 30, present = 10 },
+			{ id = "TekiB", gun = "Tekigun", x = 500, z = -30, heisu = 30, present = 30 },
+		})
+		for _, id in { "ShouA", "TekiA", "ShouB", "TekiB" } do
+			sim.seen[id] = true
+		end
+		local plan = simStep(sim)
+		local a, b = plan.groupOf.ShouA, plan.groupOf.ShouB
+		expect({ a, b }).toEqual({ 1, 2 })
+		for _, group in plan.groups do
+			expect(group.share).toBe(40)
+			expect(group.mikataCap).toBe(10)
+			expect(group.kyoyo).toBe(2)
+		end
+		-- ほかの部隊の目標は 10 − 2 = 8。A は 9 体（はみ出し 1）、B は 10 体（はみ出し 2）
+		expect(plan.mikataTargets).toEqual({ ShouA = 8, ShouB = 8 })
+		expect({ plan.groups[a].hamidashi, plan.groups[b].hamidashi }).toEqual({ 1, 2 })
+		expect({ plan.groups[a].quota, plan.groups[b].quota }).toEqual({ 39, 40 })
+		expect(presentOf(sim)).toEqual({ ShouA = 9, TekiA = 30, ShouB = 10, TekiB = 30 })
+		-- 両方のまとまりに兵 1 の便が同時に来る
+		zoenKuruAt(sim, "ZoenA", 1, 0, 80)
+		zoenKuruAt(sim, "ZoenB", 1, 500, 80)
+		local kita = simStep(sim)
+		expect(kita.mikataTargets).toEqual({ ShouA = 8, ZoenA = 1, ShouB = 8, ZoenB = 1 })
+		expect({ kita.groups[a].hamidashi, kita.groups[b].hamidashi }).toEqual({ 1, 1 })
+		expect({ kita.groups[a].mikataWaku, kita.groups[b].mikataWaku }).toEqual({ 10, 10 })
+		expect({ kita.groups[a].quota, kita.groups[b].quota }).toEqual({ 40, 40 })
+		expect(presentOf(sim)).toEqual({ ShouA = 9, ZoenA = 1, TekiA = 30, ShouB = 10, ZoenB = 0, TekiB = 30 })
+		expect(sim.requests.counts.ZoenB).toBe(nil)
+		expect({ mikataKotaiOf(sim, kita, a), mikataKotaiOf(sim, kita, b) }).toEqual({ 10, 10 })
+		expect(simTotal(sim)).toBe(80)
+		-- A の増援が合流しても、A の見えている味方軍は 10 体のまま（はみ出しは 2）。B の枠と敵軍は変わらない
+		gouryuSim(sim, "ZoenA", "ShouA")
+		local gouryu = simStep(sim)
+		expect(gouryu.groups[a].hamidashi).toBe(2)
+		expect(mikataKotaiOf(sim, gouryu, a)).toBe(10)
+		expect(gouryu.groups[b].quota).toBe(40)
+		expect(presentOf(sim)).toEqual({ ShouA = 10, TekiA = 30, ShouB = 10, ZoenB = 0, TekiB = 30 })
+		-- B の将の部隊の兵が 1 体倒れて 9/10 になったら、B の増援が 1 体見える
+		simKill(sim, "ShouB", 1)
+		local taoreta = simStep(sim)
+		expect(presentOf(sim)).toEqual({ ShouA = 10, TekiA = 30, ShouB = 9, ZoenB = 1, TekiB = 30 })
+		expect({ mikataKotaiOf(sim, taoreta, a), mikataKotaiOf(sim, taoreta, b) }).toEqual({ 10, 10 })
+		expect(simTotal(sim)).toBe(80)
+	end
+)
+
+test(
+	"模擬: 人数の重み（近くの2人と離れた1人。取り分 53・27、味方軍の上限 13・6、共用枠 2・1）でも、はみ出しはまとまりの使われていない"
+		.. "共用枠の分だけで、12/13 の側の兵 1 の増援は視界の外の敵兵 1 体が返した枠で見え、共用枠 1 の側の 6/6 では見えない（先取りが"
+		.. "共用枠と同じで、はみ出しは 0）。取り分の小さいまとまりの枠 27 は、ほかのまとまりのはみ出しで減らない",
+	function()
+		local sim = kakuninSim(
+			{ { id = "A", x = 0, z = 0 }, { id = "A2", x = 20, z = 0 }, { id = "B", x = 500, z = 0 } },
+			{
+				{ id = "ShouA", gun = "Mikatagun", x = 0, z = 30, heisu = 30, present = 12 },
+				{ id = "TekiA", gun = "Tekigun", x = 0, z = -30, heisu = 60, present = 41 },
+				{ id = "ShouB", gun = "Mikatagun", x = 500, z = 30, heisu = 30, present = 6 },
+				{ id = "TekiB", gun = "Tekigun", x = 500, z = -30, heisu = 30, present = 21 },
+			}
+		)
+		sim.seen.ShouA = true
+		sim.seen.ShouB = true
+		sim.seen.TekiB = true
+		local plan = simStep(sim)
+		local a, b = plan.groupOf.ShouA, plan.groupOf.ShouB
+		expect({ plan.groups[a].share, plan.groups[b].share }).toEqual({ 53, 27 })
+		expect({ plan.groups[a].mikataCap, plan.groups[b].mikataCap }).toEqual({ 13, 6 })
+		expect({ plan.groups[a].kyoyo, plan.groups[b].kyoyo }).toEqual({ 2, 1 })
+		expect(plan.mikataTargets).toEqual({ ShouA = 11, ShouB = 5 })
+		expect({ plan.groups[a].hamidashi, plan.groups[b].hamidashi }).toEqual({ 1, 1 })
+		expect({ plan.groups[a].quota, plan.groups[b].quota }).toEqual({ 53, 27 })
+		expect(presentOf(sim)).toEqual({ ShouA = 12, TekiA = 41, ShouB = 6, TekiB = 21 })
+		expect(simTotal(sim)).toBe(80)
+		zoenKuruAt(sim, "ZoenA", 1, 0, 80)
+		zoenKuruAt(sim, "ZoenB", 1, 500, 80)
+		local kita = simStep(sim)
+		expect(kita.mikataTargets).toEqual({ ShouA = 11, ZoenA = 1, ShouB = 5, ZoenB = 1 })
+		expect({ kita.groups[a].hamidashi, kita.groups[b].hamidashi }).toEqual({ 1, 0 })
+		expect({ kita.groups[a].mikataWaku, kita.groups[b].mikataWaku }).toEqual({ 13, 6 })
+		expect({ kita.groups[a].quota, kita.groups[b].quota }).toEqual({ 53, 27 })
+		-- A は視界の外の敵兵 1 体が枠を返して増援が見える。B は味方軍の上限 6 まで見えているので出ない（返却も求めない）
+		expect(presentOf(sim)).toEqual({ ShouA = 12, ZoenA = 1, TekiA = 40, ShouB = 6, ZoenB = 0, TekiB = 21 })
+		expect(sim.requests.counts.ZoenB).toBe(nil)
+		expect({ mikataKotaiOf(sim, kita, a), mikataKotaiOf(sim, kita, b) }).toEqual({ 13, 6 })
+		expect(simTotal(sim)).toBe(80)
+		-- B の将の部隊の兵が倒れて 5/6 になったら、B の増援が 1 体見える（視界の中の敵兵は消さず、空いた枠を使う）
+		simKill(sim, "ShouB", 1)
+		local taoreta = simStep(sim)
+		expect(taoreta.groups[b].quota).toBe(27)
+		expect(presentOf(sim)).toEqual({ ShouA = 12, ZoenA = 1, TekiA = 40, ShouB = 5, ZoenB = 1, TekiB = 21 })
+		expect({ mikataKotaiOf(sim, taoreta, a), mikataKotaiOf(sim, taoreta, b) }).toEqual({ 13, 6 })
+		expect(simTotal(sim)).toBe(80)
+	end
+)
+
+test(
+	"模擬: どんな場面でも（出撃メンバー 1〜4 人・共用枠あり・増援の便が来て合流し、伏兵が奇襲し、兵が倒れ、視界が変わる）、まとまりの"
+		.. "見えている味方軍は味方軍の上限を、見えている全体は上限 80 を超えず、はみ出しは使われていない共用枠を、a + はみ出しは味方軍の"
+		.. "上限と枠を超えない。まとまりの枠の合計は 80 以下で、どのまとまりの枠も、需要と人数の比の取り分の小さい方を下回らない"
+		.. "（はみ出しは自分のまとまりの取り分と余りの中で数え、ほかのまとまりの取り分を奪わない。#181 の PM判断 2026-10-24 17:45）",
+	function()
+		local nextNumber = random(1817)
+		local hamidashiSteps, nigumiSteps = 0, 0
+		for _ = 1, 100 do
+			local members = {}
+			for index = 1, 1 + math.floor(nextNumber(4)) do
+				table.insert(members, { id = `P{index}`, x = nextNumber(600), z = nextNumber(600) })
+			end
+			-- 部隊は、だれかの近く（150 以内の四角）に置く。位置は流す間に変えない（まとまりと出す対象の決まりを固定する）
+			local butai: { SimButai } = {}
+			local shouList: { string } = {}
+			for index = 1, 2 + math.floor(nextNumber(6)) do
+				local gun: Gun.Gun = if nextNumber(2) < 1 then "Mikatagun" else "Tekigun"
+				local id = `{if gun == "Mikatagun" then "Shou" else "Teki"}{index}`
+				local near = members[1 + math.floor(nextNumber(#members))]
+				table.insert(butai, {
+					id = id,
+					gun = gun,
+					x = near.x + nextNumber(300) - 150,
+					z = near.z + nextNumber(300) - 150,
+					heisu = 5 + math.floor(nextNumber(50)),
+					present = 0,
+				})
+				if gun == "Mikatagun" then
+					table.insert(shouList, id)
+				end
+			end
+			local sim = kakuninSim(members, butai)
+			-- 視界の中で近い（戻せない）部隊を多めにする（目標より多い個体が残る場面を作る）
+			for _, entry in butai do
+				local view = nextNumber(3)
+				sim.seen[entry.id] = if view < 2 then true else nil
+				sim.farSeen[entry.id] = if view >= 2 and nextNumber(2) < 1 then true else nil
+			end
+			local gouryuSaki: { [string]: string } = {}
+			local bin = 0
+			for _ = 1, 60 do
+				local kind = nextNumber(10)
+				if kind < 2 and #shouList > 0 then
+					-- 便: 将の部隊と同じ位置へ兵 1〜5（1 が多い）の増援が来る
+					local shou = shouList[1 + math.floor(nextNumber(#shouList))]
+					local at = simButai(sim, shou)
+					bin += 1
+					local id = `Zoen{bin}`
+					zoenKuruAt(sim, id, if nextNumber(2) < 1 then 1 else 1 + math.floor(nextNumber(5)), at.x, at.z)
+					gouryuSaki[id] = shou
+				elseif kind < 4 then
+					-- 合流（将の部隊へ兵数と見えている個体を一度だけ移す）
+					local ids = {}
+					for id in gouryuSaki do
+						table.insert(ids, id)
+					end
+					table.sort(ids)
+					if #ids > 0 then
+						local id = ids[1 + math.floor(nextNumber(#ids))]
+						gouryuSim(sim, id, gouryuSaki[id])
+						gouryuSaki[id] = nil
+					end
+				elseif kind < 6 then
+					-- 見えている個体が 1 体倒れる
+					local alive = {}
+					for _, entry in sim.butai do
+						if entry.present > 0 then
+							table.insert(alive, entry.id)
+						end
+					end
+					if #alive > 0 then
+						simKill(sim, alive[1 + math.floor(nextNumber(#alive))], 1)
+					end
+				elseif kind < 7 and #shouList > 0 then
+					-- 奇襲の戦いの間の伏兵の印を付け外しする
+					local shou = shouList[1 + math.floor(nextNumber(#shouList))]
+					sim.kishu[shou] = if sim.kishu[shou] then nil else true
+				else
+					-- 視界が変わる（視界の中で近い・視界の中で遠い・視界の外）
+					local entry = sim.butai[1 + math.floor(nextNumber(#sim.butai))]
+					local view = nextNumber(3)
+					sim.seen[entry.id] = if view < 1 then true else nil
+					sim.farSeen[entry.id] = if view >= 1 and view < 2 then true else nil
+				end
+				local plan = simStep(sim)
+				local present = presentOf(sim)
+				local quotaSum = 0
+				local mitaHamidashi = false
+				for index, group in plan.groups do
+					quotaSum += group.quota
+					local waku, hamidashi = GeninKotai.mikataWakuOf(plan, index, present)
+					expect(mikataKotaiOf(sim, plan, index) <= group.mikataCap).toBe(true)
+					expect(hamidashi <= math.max(group.kyoyo - group.sakidori, 0)).toBe(true)
+					expect(waku <= group.mikataCap and waku <= group.quota).toBe(true)
+					expect(group.quota >= math.min(group.demand, group.share)).toBe(true)
+					if hamidashi > 0 then
+						mitaHamidashi = true
+					end
+				end
+				expect(quotaSum <= 80).toBe(true)
+				expect(simTotal(sim) <= 80).toBe(true)
+				if mitaHamidashi then
+					hamidashiSteps += 1
+					if #plan.groups >= 2 then
+						nigumiSteps += 1
+					end
+				end
+			end
+		end
+		-- はみ出しのある判断を、まとまりが2つ以上の場面でも通している
+		expect(hamidashiSteps > 0).toBe(true)
+		expect(nigumiSteps > 0).toBe(true)
+	end
+)
