@@ -11,7 +11,9 @@
 --   部隊どうしの交戦と同じ速さで削る
 -- - 兵数は整数で持ち、1人に満たない損害は端数として次の計算へ持ち越す（Kosen.step と同じ）。体力は 0 で止める。
 --   長い経過時間は Kosen 節の MaxStep 秒ずつ刻み、減った兵数を次の刻みの押す力に反映する
--- - 戦う相手は、交戦の距離（Kosen 節の StartDistance）以内で一番近い相手（同じ距離なら部隊を先に、次に ID の順）
+-- - 戦う相手は、交戦の距離（Kosen 節の StartDistance）以内で一番近い相手（同じ距離なら部隊を先に、次に ID の順）。間を落石の岩の
+--   並びが隔てる相手は選ばない（#114 の PM判断 2026-10-24 15:45。岩越しに戦わず、もう戦っていた相手との間に岩が来たら次の間隔で
+--   戦うのをやめる。Rakuseki.yokogiru）
 -- - 単騎の上忍同士は、今の上忍同士の戦い（Kosen.joninStep）で戦う（呼ぶ側）
 -- - 個体として出ている単騎の上忍も、データの上で戦う。個体が実際に戦う間（型で狙う相手を持つか、相手の軍の下忍の個体に
 --   斬りかかられている間）だけは個体の戦いに任せ、データの上では戦わない（fightsInData。同じ上忍・同じ兵を個体とデータで
@@ -39,6 +41,7 @@ local Config = require("./Config")
 local Gun = require("./Gun")
 local Kosen = require("./Kosen")
 local Kotaisen = require("./Kotaisen")
+local Rakuseki = require("./Rakuseki")
 local Stats = require("./Stats")
 
 export type Params = Config.TankiSection
@@ -150,14 +153,27 @@ function Tanki.kaseiDamage(jonin: JoninSide, butai: Kosen.Side, dt: number): num
 end
 
 -- 位置 position の単騎の上忍が戦う相手。候補 candidates（呼ぶ側が相手の軍だけに絞る）のうち、距離 distance 以内で一番近いもの。
--- 同じ距離なら部隊を先に、次に ID の順。いなければ nil
-function Tanki.aiteOf(position: { x: number, z: number }, candidates: { Aite }, distance: number): Aite?
+-- 同じ距離なら部隊を先に、次に ID の順。iwa（落石の岩の並び）を渡すと、位置との間を岩の並びが隔てる候補は選ばない（#114 の
+-- PM判断 2026-10-24 15:45）。いなければ nil
+function Tanki.aiteOf(
+	position: { x: number, z: number },
+	candidates: { Aite },
+	distance: number,
+	iwa: { Rakuseki.Narabi }?
+): Aite?
 	local best: Aite? = nil
 	local bestGap = math.huge
 	for _, candidate in candidates do
 		local dx, dz = candidate.position.x - position.x, candidate.position.z - position.z
 		local gap = math.sqrt(dx * dx + dz * dz)
 		if gap > distance then
+			continue
+		end
+		if
+			iwa
+			and #iwa > 0
+			and Rakuseki.yokogiru(iwa, position.x, position.z, candidate.position.x, candidate.position.z, 0)
+		then
 			continue
 		end
 		local current = best

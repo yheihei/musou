@@ -7,8 +7,8 @@
 -- - 交戦中の部隊の様子（Sento）は、組が1つでもある間だけ持つ。交戦の相手（組を始めた順）、交戦の計算の端数、交戦を始めてからの
 --   交戦の計算の損害と個体戦で倒された数、交戦を始めたときの兵数、最後の計算の出ている個体の数。損害は受けた部隊の兵数に1回だけ
 --   反映するので、端数と損害は組ごとでなく部隊ごと（Kotaisen.senjoStep）
--- - 交戦の相手が加わっても、倒れても、撤退で離れても（stop・settle）、相手の残る部隊は交戦を続け、様子（端数・損害・始めたときの
---   兵数）もそのまま。相手が1つも残らなくなった部隊だけが交戦を終える（様子を捨てる）
+-- - 交戦の相手が加わっても、倒れても、撤退で離れても、間に落石の岩が来て組を解いても（stop・settle・unlink）、相手の残る部隊は
+--   交戦を続け、様子（端数・損害・始めたときの兵数）もそのまま。相手が1つも残らなくなった部隊だけが交戦を終える（様子を捨てる）
 -- - 最初の相手（aiteOf）は、交戦の相手を1つだけ扱う処理（Attribute の Kosen・苦戦の基準・台詞）が使う。
 --   最初の相手が外れたら、次に組を始めた相手が最初の相手になる。上忍同士の戦いは、上忍ごとに最初の相手の上忍を先に、引けなければ
 --   交戦の相手すべて（aiteListOf）から攻撃する相手を1人選ぶ（Kosen.joninNerai。#89）
@@ -154,6 +154,18 @@ function KosenKumi.stop(state: State, id: string): { string }
 	end
 	state.sento[id] = nil
 	return others
+end
+
+-- 部隊 a と b の組だけを外す（向きは問わない。#114 の PM判断 2026-10-24 15:45。間に落石の岩が来た組を解く）。ほかの組は残し、
+-- 相手の残る部隊は交戦を続け、相手の無くなった部隊は交戦を終える。組が無ければ false
+function KosenKumi.unlink(state: State, a: string, b: string): boolean
+	for index, kumi in state.kumi do
+		if (kumi.a == a and kumi.b == b) or (kumi.a == b and kumi.b == a) then
+			removeAt(state, index)
+			return true
+		end
+	end
+	return false
 end
 
 -- 兵数が 0 以下の部隊（heisuOf が 0 以下を返す）の組を決着として外し、決着した組を組を始めた順に返す。heisuOf が nil を返す

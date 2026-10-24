@@ -116,6 +116,37 @@ test(
 	end
 )
 
+test(
+	"組を1つだけ外すと（unlink。間に落石の岩が来た組）、ほかの組と様子は残り、相手の無くなった部隊だけが交戦を終える（#114 の"
+		.. " PM判断 2026-10-24 15:45）",
+	function()
+		local state = KosenKumi.new()
+		KosenKumi.begin(state, "S", 20, "T", 30, 0)
+		KosenKumi.begin(state, "S", 20, "U", 25, 1)
+		KosenKumi.begin(state, "V", 10, "W", 10, 2)
+		local s = state.sento.S :: KosenKumi.Sento
+		s.fraction = 0.4
+		s.loss = 3
+		-- 向きは問わない
+		expect(KosenKumi.unlink(state, "T", "S")).toBe(true)
+		expect(KosenKumi.isKosen(state, "T")).toBe(false)
+		expect(KosenKumi.aiteListOf(state, "S")).toEqual({ "U" })
+		expect(s.fraction).toBe(0.4)
+		expect(s.loss).toBe(3)
+		expect(state.sento.S).toBe(s)
+		expect(KosenKumi.linked(state, "V", "W")).toBe(true)
+		expect(#state.kumi).toBe(2)
+		-- 組が無ければ外さない
+		expect(KosenKumi.unlink(state, "S", "T")).toBe(false)
+		expect(KosenKumi.unlink(state, "S", "W")).toBe(false)
+		-- 最後の組を外すと、その部隊も交戦を終える
+		expect(KosenKumi.unlink(state, "S", "U")).toBe(true)
+		expect(KosenKumi.isKosen(state, "S")).toBe(false)
+		expect(KosenKumi.isKosen(state, "U")).toBe(false)
+		expect(#state.kumi).toBe(1)
+	end
+)
+
 -- ButaiService の交戦の進め方の小さな模型。部隊の位置で match して組を始め（begin）、交戦中の全部隊をまとめて
 -- Kotaisen.senjoStep で 0.5 秒ずつ進め、兵数 0 の部隊の組を決着として外す（settle）。個体戦の撃破はときどき1体ずつ
 -- 兵数と様子の kotaiLoss に数える（GeninKotaiService の noteKotaisen と同じ）

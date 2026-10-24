@@ -9,7 +9,8 @@
 --   衝突のグループ）、部隊のデータの一歩（ButaiService）、方針の道のり（HoshinService が tsukoFukaOf で、岩のある区間を両軍とも
 --   通れないつながりにする）、個体を出す・置き直す位置と戻る位置（sotoOf・modoriOf・yokogiru）、上忍のデータの歩き
 --   （MichiShohekiService）、交戦を始める相手（ButaiService。岩越しに交戦を始めない）。どの軍を止める岩を引く関数も、
---   今はすべての岩を返す。
+--   今はすべての岩を返す。岩を落としたら、間に岩が来た交戦の組をすぐに解く（ButaiService.hanasuIwa。#114 の PM判断
+--   2026-10-24 15:45。記録の hanare に解いた組の数）。
 --   部隊の孤立・撤退は兵站線で決め、自軍の落石だけが理由なら起こさない（#114 の PM判断 2026-10-24 15:45「道を通れない」と
 --   「兵站が切れた」を分ける。iwaListOf の岩に兵站線を切る軍 heitansen を添え、Hoshin の兵站の見方で見る）
 --
@@ -636,6 +637,8 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 	}
 	HeitansenService.block(chiten.kyotenA, chiten.kyotenB, kouka.heitansen)
 	buildRocks(chiten, kouka, context.position)
+	-- 間に岩が来た交戦の組を、次の間隔を待たずに解く（#114 の PM判断 2026-10-24 15:45。岩越しに損害を与え合い続けない）
+	local hanare = ButaiService.hanasuIwa()
 	for _, gun in kouka.tomeru do
 		otoshitaEvent:Fire(gun)
 	end
@@ -647,6 +650,7 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		user = context.userName,
 		nokosu = kekka.nokosu,
 		riyu = kekka.riyu,
+		hanare = if hanare > 0 then hanare else nil,
 	})
 	return true, nil
 end
@@ -857,7 +861,7 @@ local function registerDebugCommands()
 			.. "部隊のうち、下忍の個体が戦う相手のいないときに戻る位置の中心を、部隊の周りの自分の位置（Spread の円）が"
 			.. "岩の並びにかからない所まで寄せている部隊 modori（部隊 ID butai・軍 gun・部隊の位置 ichi・戻る位置の中心 modori）、"
 			.. "出撃の回数 kai、記録 kiroku（落とした Otoshita・決め直した Kimenaoshi・消えた Kieta。兵站線を切った軍 heitansen、"
-			.. "消えた理由 reason、落としてから"
+			.. "落としたときに間に岩が来たので解いた交戦の組の数 hanare（#114。無ければ無し）、消えた理由 reason、落としてから"
 			.. "消えるまでの秒 keika、出撃からの秒 jikoku。出撃をまたいで新しい 40 件を残す）",
 		function()
 			return HttpService:JSONEncode(describe())

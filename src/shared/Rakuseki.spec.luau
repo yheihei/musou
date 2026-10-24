@@ -8,9 +8,12 @@ local Heitansen = require("./Heitansen")
 local Hikei = require("./Hikei")
 local Hoshin = require("./Hoshin")
 local Kosen = require("./Kosen")
+local KosenKumi = require("./KosenKumi")
+local Kotaisen = require("./Kotaisen")
 local MichiShoheki = require("./MichiShoheki")
 local Rakuseki = require("./Rakuseki")
 local Stages = require("./Stages")
+local Tanki = require("./Tanki")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -1434,6 +1437,104 @@ test(
 		end
 		-- 岩が無ければ空
 		expect(next(Rakuseki.hedateOf(units, {}, distance))).toBe(nil)
+	end
+)
+
+test(
+	"交戦中の組の間に R2 の岩が来たら、その組だけを解いて、岩越しの組は損害を与え合わず、同じ側の組は交戦を続ける。解いた組は"
+		.. "交戦の距離の内でも始め直さない（#114 の PM判断 2026-10-24 15:45「岩を挟んだまま相互ダメージを継続しないよう交戦を解消し、"
+		.. "通常の再探索へ戻す」）",
+	function()
+		local narabi = shikenChiten("R2")
+		local function at(u: number, v: number): { x: number, z: number }
+			local x, z = pointOf(narabi, u, v)
+			return { x = x, z = z }
+		end
+		-- 岩の本陣の側の味方の部隊 Mikata と、向こう側で交戦していた敵の部隊 Teki、同じ側で Mikata と交戦する TekiOnaji、
+		-- 岩から離れた所の組 MikataTooi・TekiTooi
+		local positions: { [string]: { x: number, z: number } } = {
+			Mikata = at(0, -(HV + 4)),
+			Teki = at(2, HV + 4),
+			TekiOnaji = at(6, -(HV + 9)),
+			MikataTooi = at(0, -(HV + 60)),
+			TekiTooi = at(4, -(HV + 70)),
+		}
+		local state = KosenKumi.new()
+		KosenKumi.begin(state, "Mikata", 30, "Teki", 30, 0)
+		KosenKumi.begin(state, "Mikata", 30, "TekiOnaji", 30, 0)
+		KosenKumi.begin(state, "MikataTooi", 20, "TekiTooi", 20, 0)
+		-- 岩が無ければ解かない
+		expect(#Rakuseki.hedateKumiOf(state.kumi, positions, {})).toBe(0)
+		-- 岩を落とすと、岩越しの組だけ
+		local hedate = Rakuseki.hedateKumiOf(state.kumi, positions, { narabi })
+		expect(hedate).toEqual({ { a = "Mikata", b = "Teki" } })
+		for _, item in hedate do
+			expect(KosenKumi.unlink(state, item.a, item.b)).toBe(true)
+		end
+		expect(KosenKumi.aiteListOf(state, "Mikata")).toEqual({ "TekiOnaji" })
+		expect(KosenKumi.isKosen(state, "Teki")).toBe(false)
+		expect(KosenKumi.isKosen(state, "TekiTooi")).toBe(true)
+		-- 次の間隔の交戦の計算に Teki は入らず、Mikata は TekiOnaji からだけ損害を受ける
+		local heisu: { [string]: number } = { Mikata = 30, Teki = 30, TekiOnaji = 30, MikataTooi = 20, TekiTooi = 20 }
+		local sides: { [string]: Kosen.Side } = {}
+		local kotai: { [string]: Kotaisen.Kotai } = {}
+		local kumi: { Kosen.Pair } = {}
+		for _, item in state.kumi do
+			for _, id in { item.a, item.b } do
+				sides[id] = { heisu = heisu[id], fraction = (state.sento[id] :: KosenKumi.Sento).fraction, shiki = 50 }
+				kotai[id] = { deteiru = 0, kirikomi = 0 }
+			end
+			table.insert(kumi, { a = item.a, b = item.b })
+		end
+		local result = Kotaisen.senjoStep(sides, kotai, kumi, 5)
+		expect(result.Teki).toBe(nil)
+		local onlyOnaji = Kotaisen.senjoStep(
+			{ Mikata = sides.Mikata, TekiOnaji = sides.TekiOnaji },
+			{ Mikata = kotai.Mikata, TekiOnaji = kotai.TekiOnaji },
+			{ { a = "Mikata", b = "TekiOnaji" } },
+			5
+		)
+		expect(result.Mikata.loss).toBe(onlyOnaji.Mikata.loss)
+		-- 解いた組は、交戦の距離の内でも岩越しには始め直さない（ButaiService の matchAll と同じく hedateOf を apart にする）
+		local units: { Kosen.Unit } = {}
+		local engaged: { [string]: boolean } = {}
+		for _, id in { "Mikata", "Teki", "TekiOnaji" } do
+			table.insert(units, {
+				id = id,
+				gun = if string.sub(id, 1, 4) == "Teki" then "Tekigun" else "Mikatagun",
+				position = positions[id],
+			})
+			engaged[id] = KosenKumi.isKosen(state, id) or nil
+		end
+		local function dx(a: string, b: string): number
+			local pa, pb = positions[a], positions[b]
+			return math.sqrt((pa.x - pb.x) ^ 2 + (pa.z - pb.z) ^ 2)
+		end
+		expect(dx("Mikata", "Teki") <= Config.Kosen.StartDistance).toBe(true)
+		local match = Kosen.match(
+			units,
+			engaged,
+			Config.Kosen.StartDistance,
+			Rakuseki.hedateOf(units, { narabi }, Config.Kosen.StartDistance)
+		)
+		for _, pair in match.pairs do
+			local ids = { pair.a, pair.b }
+			table.sort(ids)
+			expect(table.concat(ids, "-") == "Mikata-Teki").toBe(false)
+		end
+		-- 単騎の上忍の戦う相手も、岩越しの相手（近くても）は選ばず、同じ側の相手を選ぶ（Tanki.aiteOf）。岩越しの相手しか
+		-- いなければ戦わない
+		local sho = at(1, -(HV + 3))
+		local candidates: { Tanki.Aite } = {
+			{ kind = "Butai", id = "Teki", position = positions.Teki },
+			{ kind = "Jonin", id = "TekiSho", position = at(-1, HV + 3) },
+			{ kind = "Butai", id = "TekiOnaji2", position = at(0, -(HV + 28)) },
+		}
+		expect((Tanki.aiteOf(sho, candidates, Config.Kosen.StartDistance) :: Tanki.Aite).id).toBe("TekiSho")
+		expect((Tanki.aiteOf(sho, candidates, Config.Kosen.StartDistance, { narabi }) :: Tanki.Aite).id).toBe(
+			"TekiOnaji2"
+		)
+		expect(Tanki.aiteOf(sho, { candidates[1], candidates[2] }, Config.Kosen.StartDistance, { narabi })).toBe(nil)
 	end
 )
 

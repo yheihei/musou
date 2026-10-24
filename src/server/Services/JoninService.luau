@@ -76,6 +76,7 @@
 --   増援の合流を受ける上忍（#181 の PM判断 2026-10-23 00:38）、Totsugeki は率いる兵も予備兵も無く到達できる相手へ進んで戦う上忍、
 --   Toppa は旧仕様の、予備兵はあるが帰る道が無く、帰り道を開くために戦う上忍（今は渡されない））は、部隊を進める間隔ごとに、交戦の距離（Kosen 節の StartDistance）に入った一番近い相手の部隊か、
 --   同じく単騎の相手の上忍と、今の体力・攻撃・防御のまま戦う（計算は ReplicatedStorage.Shared.Tanki。上忍同士は Kosen.joninStep）。
+--   間を落石の岩が隔てる相手とは戦わず、戦っていた相手との間に岩が来たら次の間隔で戦うのをやめる（#114 の PM判断 2026-10-24 15:45）。
 --   部隊の兵は changeHeisu で減らし（拠点の耐久と軍団の帳簿の損耗も今までどおり数える）、上忍の体力は setHealth で減らす
 --   （0 なら倒れて、帳簿が退場か再起待ちを決める。兵も体力も足さない）。上忍の士気は軍全体の士気（ShikiService が
 --   setShikiProvider で渡す）。戦っている間はデータの歩きを止め（交戦中の部隊と同じ）、相手が倒れるか離れたら歩き直す。
@@ -105,6 +106,7 @@ local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
+local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Stats = require(ReplicatedStorage.Shared.Stats)
@@ -1267,6 +1269,7 @@ local function tankiFighter(jonin: Jonin.Jonin): boolean
 end
 
 -- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42）を、交戦の距離に入った一番近い相手の部隊か単騎の相手の上忍と dt 秒戦わせる。
+-- 間を落石の岩が隔てる相手は選ばない（#114 の PM判断 2026-10-24 15:45。Tanki.aiteOf）。
 -- 戦闘のフェーズの外では戦わせない。部隊の兵は changeHeisu で減らし（heisuLost を出すので、拠点の耐久と帳簿の損耗も数える）、
 -- 上忍の体力は setHealth で減らす（0 なら倒れる）。兵も体力も足さない
 local function fightTanki(dt: number)
@@ -1298,7 +1301,9 @@ local function fightTanki(dt: number)
 				table.insert(candidates, item)
 			end
 		end
-		local aite = Tanki.aiteOf(jonin.position, candidates, Config.Kosen.StartDistance)
+		-- 間を落石の岩が隔てる相手とは戦わない。もう戦っていた相手との間に岩が来たら、ここで戦うのをやめる（#114 の PM判断
+		-- 2026-10-24 15:45）
+		local aite = Tanki.aiteOf(jonin.position, candidates, Config.Kosen.StartDistance, ButaiService.iwaOf(jonin.gun))
 		if not aite then
 			tankiAiteOf[jonin.id] = nil
 			continue
@@ -1339,6 +1344,7 @@ local function fightTanki(dt: number)
 end
 
 -- きっかけの敵将を追う伏兵部隊（#113 の PM判断 2026-10-24 00:40）に、交戦の距離の内にいる部隊を率いない将（首領は除く）を dt 秒攻めさせる。
+-- 間を落石の岩が隔てる将は攻めない（#114 の PM判断 2026-10-24 15:45）。
 -- 将が戦う相手にその伏兵部隊を選んでいれば、単騎の戦い（fightTanki）でもう互いに戦ったので記録だけ。ほかの相手を選んでいるか、
 -- 単騎の様子を渡されていない将は、加勢として将の体力だけを削る（Tanki.kaseiDamage）。個体が実際に戦っている将はデータの上で
 -- 削らない（個体の戦いに任せる。fightTanki と同じ）。戦闘のフェーズの外では攻めさせない。体力は setHealth で減らす（0 なら倒れる）
@@ -1371,6 +1377,19 @@ local function fightTsuigeki(dt: number)
 			continue
 		end
 		if Butai.distance(butai.position, jonin.position) > Config.Kosen.StartDistance then
+			continue
+		end
+		-- 間を落石の岩が隔てる将は攻めない（#114 の PM判断 2026-10-24 15:45。岩越しに削らない）
+		if
+			Rakuseki.yokogiru(
+				ButaiService.iwaOf(butai.gun),
+				butai.position.x,
+				butai.position.z,
+				jonin.position.x,
+				jonin.position.z,
+				0
+			)
+		then
 			continue
 		end
 		local aite = tankiAiteOf[jonin.id]
