@@ -27,6 +27,16 @@ test("発動・打ち消し・期限切れは発動者の名前を、失敗は�
 	expect(HikeiNotice.detailOf(notice("Shippai", "Kishinka", "NotBattle"))).toBe("戦闘中だけ使えます")
 end)
 
+test(
+	"敵が近すぎて伏兵を置けなかったときは、見出しの「伏兵」に理由だけを添える（#113）",
+	function()
+		local nearTeki = notice("Shippai", "Fukuhei", "NearTeki")
+		expect(HikeiNotice.isNotice(nearTeki)).toBe(true)
+		expect(HikeiNotice.titleOf(nearTeki)).toBe("伏兵")
+		expect(HikeiNotice.detailOf(nearTeki)).toBe("敵が近すぎて設置できません")
+	end
+)
+
 test("正しい形の知らせだけを受け付ける", function()
 	expect(HikeiNotice.isNotice(notice("Hatsudo", "Kishinka"))).toBe(true)
 	expect(HikeiNotice.isNotice(notice("Shippai", nil, "NoSlot"))).toBe(true)

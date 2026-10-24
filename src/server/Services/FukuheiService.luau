@@ -5,6 +5,11 @@
 -- Hikei 節の Duration.Fukuhei にある。発動の入口・使用記録・効果の時間管理は HikeiService にある。
 --
 -- - 設計の表の「指定地点」は、発動者の足元とする。置いた位置が拠点の範囲の中なら、その拠点を最後にいた拠点として持つ
+-- - 設置地点の SecchiKinshiRadius 以内に生きている相手がいれば、兵を引き出す前と部隊を作る前に断り、理由（NearTeki）を返す
+--   （#113 の PM判断 2026-10-24 14:51「敵の目の前では伏兵を設置できない」。敵味方共通。判定は Fukuhei.secchiFukaOf）。
+--   使用回数・予備兵を消費せず、部隊・見た目・カットインも作らない。相手の部隊はデータの中心と出ている下忍の個体の位置
+--   （EnemyService の生きている体）、上忍と首領の本人は個体が出ていれば個体の位置、出ていなければデータの位置で見る。
+--   断った記録は窓口の DumpFukuheiSecchi で見る。置いた後に相手が来たら今までどおり奇襲する
 -- - 潜んでいる間は、交戦の相手を決める対象（ButaiService）にも、方針の迎え撃つ相手（HoshinService）にも、
 --   拠点の守備と攻める軍（KyotenService）にもならない。方針で動かさないので、その場から動かない
 -- - 部隊を進める間隔（Config.luau の Butai 節の MoveInterval）ごとに、潜んでいる伏兵部隊の KishuRadius 以内に
@@ -246,7 +251,44 @@ function FukuheiService.setHeisuProvider(provider: HeisuProvider?)
 	heisuProvider = provider
 end
 
+-- 伏兵の設置を断った記録（窓口の DumpFukuheiSecchi。#113 の PM判断 2026-10-24 14:51）。時刻は HikeiService.now
+type Kotowari = {
+	-- 使った人の ID（プレイヤーは UserId の文字列、上忍と首領はキャラクター ID）と画面の名前と軍
+	user: string,
+	name: string,
+	gun: Gun.Gun,
+	-- 設置地点と、一番近い近すぎた相手
+	position: Fukuhei.Point,
+	aite: Fukuhei.SecchiAite,
+	at: number,
+}
+
+-- 断った記録（古い順。KOTOWARI_MAX まで。出撃ごとに空にする）
+local KOTOWARI_MAX = 20
+local kotowariList: { Kotowari } = {}
+
+local function addKotowari(context: HikeiService.Context, position: Fukuhei.Point, aite: Fukuhei.SecchiAite)
+	table.insert(kotowariList, {
+		user = context.user,
+		name = context.userName,
+		gun = context.gun,
+		position = position,
+		aite = aite,
+		at = context.now,
+	})
+	while #kotowariList > KOTOWARI_MAX do
+		table.remove(kotowariList, 1)
+	end
+end
+
 local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailure?)
+	local point = { x = context.position.X, z = context.position.Z }
+	-- 設置地点の近くに生きている相手がいれば、兵を引き出す前に断る（使用回数・予備兵・部隊番号を使わない）
+	local aite = FukuheiService.secchiFukaOf(point, context.gun)
+	if aite then
+		addKotowari(context, point, aite)
+		return false, "NearTeki"
+	end
 	local id = newButaiId()
 	local heisu = Config.Fukuhei.Heisu
 	local provider = heisuProvider
@@ -257,7 +299,6 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		end
 		heisu = amount
 	end
-	local point = { x = context.position.X, z = context.position.Z }
 	local butai = ButaiService.add({
 		id = id,
 		gun = context.gun,
@@ -544,6 +585,39 @@ local function playerPositions(): { Fukuhei.Point }
 	return result
 end
 
+-- 軍 gun が地点 position に伏兵を置くときの、SecchiKinshiRadius 以内にいる相手の一覧（近い順。Fukuhei.secchiAiteOf。
+-- #113 の PM判断 2026-10-24 14:51）。部隊はデータの中心、下忍の個体は生きている体の位置（部隊に属さない窓口の敵も）、
+-- 上忍と首領の本人は個体が出ていれば個体の位置、プレイヤーは生きている出撃メンバー
+function FukuheiService.secchiAiteOf(position: Fukuhei.Point, gun: Gun.Gun): { Fukuhei.SecchiAite }
+	local opponent = Gun.opponentOf(gun)
+	local units: { Fukuhei.Unit } = {}
+	for _, butai in ButaiService.list() do
+		table.insert(units, unitOf(butai))
+	end
+	local kotai: { Fukuhei.Kotai } = {}
+	for _, target in EnemyService.getTargets(opponent) do
+		table.insert(kotai, {
+			gun = opponent,
+			position = { x = target.position.X, z = target.position.Z },
+			butai = EnemyService.butaiOf(target.ref),
+		})
+	end
+	return Fukuhei.secchiAiteOf({
+		position = position,
+		gun = gun,
+		units = units,
+		kotai = kotai,
+		joninList = joninsOf({}),
+		players = playerPositions(),
+	})
+end
+
+-- 軍 gun が地点 position に伏兵を置けないときの、一番近い相手。置けるなら nil（発動の activate と、敵軍の秘計の判断
+-- HikeiHandanService が同じ判定で使う）
+function FukuheiService.secchiFukaOf(position: Fukuhei.Point, gun: Gun.Gun): Fukuhei.SecchiAite?
+	return FukuheiService.secchiAiteOf(position, gun)[1]
+end
+
 -- 伏兵部隊 butaiId が奇襲の戦いの間か（#181 の PM判断 2026-10-24 09:52 の見直し条件の共用枠。GeninKotaiService.setKishuProvider）。
 -- きっかけの敵将を追っている間か、奇襲で交戦を始めた相手の部隊とまだ交戦している間
 function FukuheiService.kishuChuOf(butaiId: string): boolean
@@ -734,6 +808,101 @@ local function describe(): { [string]: any }
 	return { senpuku = senpuku, kishu = kirokuList, tsuigeki = tsuigekiList, owari = owariList, butai = ugoki }
 end
 
+-- 窓口の DumpFukuheiSecchi に出す、近すぎる相手1つ（種類 kind・部隊か上忍と首領の ID id・距離 kyori）
+local function secchiAiteJson(aite: Fukuhei.SecchiAite): { [string]: any }
+	return { kind = aite.kind, id = aite.id, kyori = round(aite.distance) }
+end
+
+-- 窓口の DumpFukuheiSecchi に一覧で出す、近すぎる相手の数の上限（近い順）
+local SECCHI_LIST_MAX = 12
+
+-- 窓口の DumpFukuheiSecchi の中身。who（プレイヤー名かキャラクター ID）を渡せば、その人が今の位置で伏兵を置けるか
+local function describeSecchi(who: unknown): { [string]: any } | string
+	local now = HikeiService.now()
+	local result: { [string]: any } = { kyori = Config.Fukuhei.SecchiKinshiRadius }
+	if who ~= nil then
+		local name = tostring(who)
+		local gun: Gun.Gun = Fukuhei.PLAYER_GUN
+		local position: Fukuhei.Point? = nil
+		local player = if type(who) == "string" then game:GetService("Players"):FindFirstChild(who) else nil
+		local jonin = if type(who) == "string" then JoninService.get(who) else nil
+		if player and player:IsA("Player") then
+			-- 発動の入口と同じく、キャラクターの位置
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				position = { x = root.Position.X, z = root.Position.Z }
+			end
+		elseif jonin then
+			-- 発動の入口と同じく、データの位置
+			name = jonin.displayName
+			gun = jonin.gun
+			position = { x = jonin.position.x, z = jonin.position.z }
+		else
+			return `{name} はプレイヤーにも出撃したステージの上忍と首領にもいない`
+		end
+		if not position then
+			return `{name} のキャラクターがいない`
+		end
+		local list = FukuheiService.secchiAiteOf(position, gun)
+		local chikai = {}
+		local kazu: { [string]: number } = {}
+		for index, aite in list do
+			kazu[aite.kind] = (kazu[aite.kind] or 0) + 1
+			if index <= SECCHI_LIST_MAX then
+				table.insert(chikai, secchiAiteJson(aite))
+			end
+		end
+		result.dare = {
+			name = name,
+			gun = gun,
+			position = { round(position.x), round(position.z) },
+			oku = #list == 0,
+			aite = if list[1] then secchiAiteJson(list[1]) else nil,
+			chikai = chikai,
+			kazu = kazu,
+		}
+	end
+	local kotowari = {}
+	for _, item in kotowariList do
+		local aite = secchiAiteJson(item.aite)
+		aite.name = item.name
+		aite.user = item.user
+		aite.gun = item.gun
+		aite.position = { round(item.position.x), round(item.position.z) }
+		aite.ago = round(now - item.at)
+		table.insert(kotowari, aite)
+	end
+	result.kotowari = kotowari
+	return result
+end
+
+-- 伏兵の設置の判定の窓口と、断った記録の片付け（#113 の PM判断 2026-10-24 14:51）
+local function startSecchi()
+	StageService.started:Connect(function()
+		table.clear(kotowariList)
+	end)
+	StageService.phaseChanged:Connect(function(nextPhase: StagePhase.Phase)
+		if nextPhase == "Lobby" then
+			table.clear(kotowariList)
+		end
+	end)
+	DebugCommand.register(
+		"DumpFukuheiSecchi",
+		"[プレイヤー名かキャラクター ID]",
+		"伏兵の設置の判定（#113 の PM判断 2026-10-24 14:51「敵の目の前では伏兵を設置できない」）を JSON で返す。kyori は断る距離"
+			.. "（Fukuhei 節の SecchiKinshiRadius）。名前を渡すと dare に、その人が今の位置（プレイヤーはキャラクター、上忍と首領は"
+			.. "データの位置。発動の入口と同じ）で伏兵を置けるか oku と、置けなければ一番近い相手 aite（種類 kind は Butai 部隊の中心・"
+			.. "Kotai 下忍の個体・Jonin 上忍か首領の本人・Player プレイヤー、id は部隊か上忍と首領の ID、距離 kyori）、"
+			.. `距離の内の相手を近い順に {SECCHI_LIST_MAX} まで chikai と種類ごとの数 kazu を出す。kotowari はこの出撃で断った記録`
+			.. "（使った人 name・user・軍 gun・設置地点 position・一番近い相手 kind・id・kyori・何秒前か ago。新しい 20 件）",
+		function(who)
+			local result = describeSecchi(who)
+			return if type(result) == "string" then result else HttpService:JSONEncode(result)
+		end
+	)
+end
+
 function FukuheiService.start()
 	HikeiService.register(HIKEI_ID, { activate = activate, finish = finish })
 	-- 将を追う伏兵部隊の個体は、追う将の斬りかかる枠へほかの部隊の個体より先に入る（#113 の PM判断 2026-10-24 朝）
@@ -788,6 +957,7 @@ function FukuheiService.start()
 			return HttpService:JSONEncode(describe())
 		end
 	)
+	startSecchi()
 
 	task.spawn(function()
 		while true do

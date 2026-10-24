@@ -11,7 +11,9 @@
 --   - 大喝は、大喝の半径以内に、強化の秘計の効果中の相手（プレイヤーか上忍・首領）がいるとき
 --   - 挑発は、挑発の半径以内に、誘い出されていない相手の上忍（首領は除く）がいるとき
 --   - 伏兵は、自分の軍の拠点の範囲の中にいて、その拠点の中心から FukuheiDistance 以内に相手の部隊かプレイヤーが
---     来たとき（迫ったとき）。その拠点の範囲の中に自分の軍の伏兵部隊がもう潜んでいれば、重ねて使わない
+--     来たとき（迫ったとき）。その拠点の範囲の中に自分の軍の伏兵部隊がもう潜んでいれば、重ねて使わない。
+--     今の位置の近くに相手がいて設置を断られる間（fukuheiFuka。サーバーが発動と同じ判定 FukuheiService.secchiFukaOf で決める。
+--     #113 の PM判断 2026-10-24 14:51）も使わない（断られる発動を試し直しの間隔ごとに繰り返さない）
 --   - 落石は、落石の届く距離（Hikei 節の TargetRange.Rakuseki）以内で一番近い落石地点の区間（つながり）が、
 --     相手の軍の兵站線に入っているとき。その地点に岩がもうあれば使わない（重ねて落とせない）
 --   - 大火計は、大火計の届く距離（TargetRange.Daikakei）以内で一番近い大火計地域の中の相手が DaikakeiAite 以上のとき
@@ -134,6 +136,9 @@ export type Situation = {
 	rakuseki: RakusekiChiten?,
 	-- 大火計の届く距離（TargetRange.Daikakei）以内で一番近い大火計地域。無ければ nil
 	daikakei: DaikakeiChiiki?,
+	-- 今の位置で伏兵を使うと、近くに相手がいて設置を断られるか（発動と同じ判定。#113 の PM判断 2026-10-24 14:51）。
+	-- 使える秘計に伏兵が無ければ見なくてよい（nil は断られないものとする）
+	fukuheiFuka: boolean?,
 }
 
 -- 判断の記録。敵軍全体で1つ持ち、ステージの開始ごとに作り直す
@@ -261,10 +266,10 @@ local conditions: { [string]: Condition } = {
 		end)
 	end,
 	-- 伏兵は、自分の軍の拠点の範囲の中にいて、その拠点の中心から FukuheiDistance 以内に相手の部隊かプレイヤーが来たとき。
-	-- その拠点の範囲の中に自分の軍の伏兵部隊がもう潜んでいれば、重ねて使わない
+	-- その拠点の範囲の中に自分の軍の伏兵部隊がもう潜んでいるときと、今の位置の近くに相手がいて設置を断られるときは使わない
 	Fukuhei = function(situation: Situation, params: Params): boolean
 		local kyoten = situation.kyoten
-		if kyoten == nil or kyoten.gun ~= situation.gun or kyoten.fukuhei then
+		if kyoten == nil or kyoten.gun ~= situation.gun or kyoten.fukuhei or situation.fukuheiFuka then
 			return false
 		end
 		local distance = HikeiHandan.kyotenAiteDistance(situation)

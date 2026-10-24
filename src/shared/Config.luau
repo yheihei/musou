@@ -660,6 +660,7 @@ export type FukuheiSection = {
 	KishuShiki: number,
 	TsuigekiRadius: number,
 	TsuigekiTimeout: number,
+	SecchiKinshiRadius: number,
 }
 
 -- 秘計の鬼神化。効果中の発動者の能力値に掛ける倍率
@@ -3139,6 +3140,11 @@ local Config: Config = {
 		-- 将に接しない（将の部隊と交戦せず、将の本人が交戦を始める距離（Kosen 節の StartDistance）の外で、ほかの部隊とも交戦して
 		-- いない）間がこの秒数続いたら、追うのをやめる。部隊の速さ（Butai 節の Speed 12）で 180 スタッド
 		TsuigekiTimeout = 15,
+		-- 設置地点からこの距離（スタッド。境界を含む）の内に生きている相手（部隊の中心・下忍の個体・上忍と首領の本人・
+		-- 相手のプレイヤー）がいれば、伏兵を置かない（#113 の PM判断 2026-10-24 14:51「敵の目の前では伏兵を設置できない」。敵味方共通）。
+		-- 仮採用。KishuRadius・JoninKishuRadius と同じ 40 にし、置いた直後に近くの相手で奇襲する状態を防ぐ（奇襲の距離より狭めると
+		-- 置いた直後の奇襲が残る）。仕込む場所がほとんど取れなければ、この距離だけを調整する
+		SecchiKinshiRadius = 40,
 	},
 
 	-- 秘計の鬼神化。効果中は発動者の攻撃と防御が上がり、のけぞらない（吹き飛びと打ち上げのダウンは受ける）。

@@ -45,6 +45,7 @@ export type UseFailure =
 	| "AlreadyActive" -- 対象にもう同じ秘計の効果が出ている（重ねがけはできない）
 	| "LowTaikyu" -- 対象の拠点の耐久が、爆破罠の爆発する割合をもう下回っている
 	| "NoYobihei" -- 兵を出す軍団の予備兵が無い（軍団の帳簿を使うステージの伏兵。#181）
+	| "NearTeki" -- 伏兵の設置地点の近くに生きている相手がいる（#113 の PM判断 2026-10-24 14:51）
 
 -- 秘計の効果。1つの対象に1つずつ持つ
 export type Effect = {
@@ -82,6 +83,7 @@ Hikei.useFailures = {
 	"AlreadyActive",
 	"LowTaikyu",
 	"NoYobihei",
+	"NearTeki",
 } :: { UseFailure }
 
 -- 設計の表の順。選択画面もこの順に並べる

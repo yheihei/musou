@@ -15,6 +15,14 @@
 --   生きているプレイヤーがいれば奇襲する（きっかけ Player。交戦する部隊は無い）
 -- - 奇襲した味方軍の伏兵部隊が攻略の方針に入るときの担当の拠点（tantoOf）は、奇襲した位置に一番近い自分の軍の拠点
 --
+-- 設置の制限（#113 の PM判断 2026-10-24 14:51「敵の目の前では伏兵を設置できない」）
+-- - 設置地点から SecchiKinshiRadius 以内（境界を含む）に生きている相手がいれば、伏兵を置かない（secchiFukaOf）。敵味方共通で、
+--   相手は相手の軍の、兵数のある潜んでいない部隊の中心・下忍の個体・倒れていない上忍と首領の本人（単騎・部隊を失った上忍も）と、
+--   相手の軍がプレイヤーの軍ならプレイヤー。兵数の無い部隊・潜んでいる伏兵部隊の個体・倒れた上忍と首領は数えない
+-- - 部隊は中心と出ている個体の両方を見る。中心は奇襲の判定と同じ位置で、置いた直後に部隊の中心で奇襲しないため。個体は、部隊の
+--   中心が遠くても目の前に出ている兵を取りこぼさないため。上忍と首領の本人の位置は呼ぶ側が渡す（個体が出ていれば個体の位置）
+-- - 置いた後に相手が来たら、今までどおり奇襲する（設置の後には見ない）
+--
 -- 追撃（#113 の PM判断 2026-10-24 00:40「伏兵は発動のきっかけとなった敵将を初期優先標的にし…敵将が単騎・兵0でも本人へ接近して攻撃する」）
 -- - 奇襲した味方軍の伏兵部隊は、きっかけの敵将（tsuigekiSakiOf。きっかけ Jonin の上忍か、きっかけ Butai の部隊を率いる上忍。
 --   首領と倒れた上忍は追わない）を追う。将を部隊 ID でなくキャラクター ID で持つので、随伴の兵が全滅しても、増援が合流して
@@ -69,6 +77,43 @@ export type Kishu = {
 	jonin: string?,
 	-- 伏兵部隊からきっかけまでの水平の距離（Butai は部隊の中心、Jonin は本人、Player はプレイヤーまで）
 	distance: number,
+}
+
+-- 伏兵の設置の判定（secchiAiteOf）に渡す、下忍の個体
+export type Kotai = {
+	gun: Gun.Gun,
+	-- 個体の水平の位置
+	position: Point,
+	-- 個体の部隊の ID。部隊に属さない個体（窓口で出した敵）は nil
+	butai: string?,
+}
+
+-- 伏兵の設置を断る相手の種類。Butai は部隊の中心、Kotai は下忍の個体、Jonin は上忍か首領の本人、Player はプレイヤー
+export type SecchiKind = "Butai" | "Kotai" | "Jonin" | "Player"
+
+-- 伏兵の設置を断る、設置地点の近くの相手
+export type SecchiAite = {
+	kind: SecchiKind,
+	-- 部隊 ID（Butai と、部隊の個体の Kotai）か、上忍か首領のキャラクター ID（Jonin）。プレイヤーと部隊に属さない個体は nil
+	id: string?,
+	-- 設置地点からの水平の距離
+	distance: number,
+}
+
+-- 伏兵の設置の判定に渡す、設置地点と戦場の様子
+export type SecchiInput = {
+	-- 設置地点（発動者の足元）
+	position: Point,
+	-- 伏兵を使う軍
+	gun: Gun.Gun,
+	-- 戦場の部隊（両軍。潜んでいる伏兵部隊と兵数の無い部隊も入れてよい。判定が外す）
+	units: { Unit },
+	-- 生きている下忍の個体（両軍を入れてよい。判定が軍で絞る）
+	kotai: { Kotai },
+	-- 上忍と首領の本人（倒れた上忍と首領も入れてよい。判定が外す）
+	joninList: { Jonin },
+	-- 生きているプレイヤーの位置
+	players: { Point },
 }
 
 -- 担当の拠点を選ぶ拠点。gun はどちらにも属さなければ nil
@@ -217,6 +262,66 @@ function Fukuhei.kishuOf(
 		end
 	end
 	return nil
+end
+
+-- 軍 input.gun が地点 input.position に伏兵を置くときの、SecchiKinshiRadius 以内（境界を含む）にいる相手の一覧（近い順。距離が
+-- 同じなら上忍と首領・部隊の中心・個体・プレイヤーの順）。空なら置ける（#113 の PM判断 2026-10-24 14:51。決まりは冒頭）
+function Fukuhei.secchiAiteOf(input: SecchiInput, params: Params?): { SecchiAite }
+	local p = params or Config.Fukuhei
+	local radius = p.SecchiKinshiRadius
+	local opponent = Gun.opponentOf(input.gun)
+	local result: { SecchiAite } = {}
+	local function add(kind: SecchiKind, id: string?, position: Point)
+		local gap = distance(input.position, position)
+		if gap <= radius then
+			table.insert(result, { kind = kind, id = id, distance = gap })
+		end
+	end
+	for _, jonin in input.joninList do
+		if jonin.gun == opponent and not jonin.defeated then
+			add("Jonin", jonin.id, jonin.position)
+		end
+	end
+	-- 兵数の無い部隊と潜んでいる伏兵部隊は、中心も個体も数えない
+	local excluded: { [string]: boolean } = {}
+	for _, unit in input.units do
+		if unit.gun ~= opponent then
+			continue
+		end
+		if isAite(unit, opponent) then
+			add("Butai", unit.id, unit.position)
+		else
+			excluded[unit.id] = true
+		end
+	end
+	for _, kotai in input.kotai do
+		local butai = kotai.butai
+		if kotai.gun == opponent and not (butai and excluded[butai]) then
+			add("Kotai", butai, kotai.position)
+		end
+	end
+	if opponent == Fukuhei.PLAYER_GUN then
+		for _, position in input.players do
+			add("Player", nil, position)
+		end
+	end
+	-- 近い順（table.sort は同じ距離の並びを保たないので、足した順を添えて比べる）
+	local order: { [SecchiAite]: number } = {}
+	for index, aite in result do
+		order[aite] = index
+	end
+	table.sort(result, function(a: SecchiAite, b: SecchiAite): boolean
+		if a.distance ~= b.distance then
+			return a.distance < b.distance
+		end
+		return order[a] < order[b]
+	end)
+	return result
+end
+
+-- 軍 input.gun が地点 input.position に伏兵を置けないときの、一番近い相手（secchiAiteOf の先頭）。置けるなら nil
+function Fukuhei.secchiFukaOf(input: SecchiInput, params: Params?): SecchiAite?
+	return Fukuhei.secchiAiteOf(input, params)[1]
 end
 
 -- 奇襲した伏兵部隊が攻略の方針に入るときの担当の拠点。位置 position に一番近い軍 gun の拠点（中心の距離）。

@@ -37,6 +37,8 @@ local failureMessages: { [Hikei.UseFailure]: string } = {
 	AlreadyActive = "すでに効果が出ています",
 	LowTaikyu = "拠点の耐久が減りすぎています",
 	NoYobihei = "予備兵がいません",
+	-- 見出しが秘計の名前（伏兵）なので、文には繰り返さない
+	NearTeki = "敵が近すぎて設置できません",
 }
 
 HikeiNotice.failureMessages = failureMessages

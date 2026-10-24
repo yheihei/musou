@@ -13,6 +13,7 @@ local PARAMS: Fukuhei.Params = {
 	KishuShiki = 15,
 	TsuigekiRadius = 80,
 	TsuigekiTimeout = 15,
+	SecchiKinshiRadius = 40,
 }
 
 local function unit(id: string, gun: any, x: number, z: number, heisu: number?, fukuhei: boolean?): Fukuhei.Unit
@@ -203,6 +204,203 @@ end)
 test("敵軍の伏兵部隊は、味方軍の上忍の本人では奇襲しない（広げない）", function()
 	local teki = unit("Fukuhei2", "Tekigun", 0, 0, 20, true)
 	expect(Fukuhei.kishuOf(teki, {}, {}, PARAMS, { jonin("Mikata1", "Mikatagun", 5, 0, nil) })).toBe(nil)
+end)
+
+-- 設置の制限（#113 の PM判断 2026-10-24 14:51「敵の目の前では伏兵を設置できない」）
+
+-- 原点に軍 gun が伏兵を置くときの判定の入力
+local function secchi(
+	gun: any,
+	units: { Fukuhei.Unit }?,
+	kotai: { Fukuhei.Kotai }?,
+	jonins: { Fukuhei.Jonin }?,
+	players: { Fukuhei.Point }?
+): Fukuhei.SecchiInput
+	return {
+		position = { x = 0, z = 0 },
+		gun = gun,
+		units = units or {},
+		kotai = kotai or {},
+		joninList = jonins or {},
+		players = players or {},
+	}
+end
+
+local function kotai(gun: any, x: number, z: number, butai: string?): Fukuhei.Kotai
+	return { gun = gun, position = { x = x, z = z }, butai = butai }
+end
+
+test("相手が誰もいなければ置ける", function()
+	expect(Fukuhei.secchiFukaOf(secchi("Mikatagun"), PARAMS)).toBe(nil)
+	expect(#Fukuhei.secchiAiteOf(secchi("Mikatagun"), PARAMS)).toBe(0)
+end)
+
+test(
+	"将だけ: 40 以内に倒れていない敵将（単騎・部隊を失った将も）か首領の本人がいれば断る。本人の位置で測る",
+	function()
+		-- 単騎の将（率いる部隊が無い）
+		local tanki =
+			Fukuhei.secchiFukaOf(secchi("Mikatagun", nil, nil, { jonin("Jonin1", "Tekigun", 0, 30, nil) }), PARAMS)
+		expect(tanki and tanki.kind).toBe("Jonin")
+		expect(tanki and tanki.id).toBe("Jonin1")
+		expect(tanki and tanki.distance).toBe(30)
+		-- 首領
+		local shuryo = Fukuhei.secchiFukaOf(
+			secchi("Mikatagun", nil, nil, { jonin("Shuryo1", "Tekigun", -20, 0, nil, false, true) }),
+			PARAMS
+		)
+		expect(shuryo and shuryo.id).toBe("Shuryo1")
+		-- 率いる部隊の中心が遠くても、本人が近ければ断る（部隊は兵数があっても中心が 40 の外）
+		local led = Fukuhei.secchiAiteOf(
+			secchi(
+				"Mikatagun",
+				{ unit("Teki1", "Tekigun", 0, 90) },
+				nil,
+				{ jonin("Jonin1", "Tekigun", 0, 35, "Teki1") }
+			),
+			PARAMS
+		)
+		expect(#led).toBe(1)
+		expect(led[1].kind).toBe("Jonin")
+	end
+)
+
+test(
+	"一般兵だけ: 40 以内に兵数のある敵の部隊の中心か、敵の下忍の個体がいれば断る。部隊の中心が遠くても個体が近ければ断る",
+	function()
+		local center = Fukuhei.secchiFukaOf(secchi("Mikatagun", { unit("Shubi", "Tekigun", 25, 0) }), PARAMS)
+		expect(center and center.kind).toBe("Butai")
+		expect(center and center.id).toBe("Shubi")
+		expect(center and center.distance).toBe(25)
+		-- 部隊の中心は 60 で外。前に出た個体だけが 38 にいる
+		local far = Fukuhei.secchiAiteOf(
+			secchi(
+				"Mikatagun",
+				{ unit("Teki2", "Tekigun", 60, 0) },
+				{ kotai("Tekigun", 38, 0, "Teki2"), kotai("Tekigun", 55, 0, "Teki2") }
+			),
+			PARAMS
+		)
+		expect(#far).toBe(1)
+		expect(far[1].kind).toBe("Kotai")
+		expect(far[1].id).toBe("Teki2")
+		expect(far[1].distance).toBe(38)
+		-- 部隊に属さない個体（窓口で出した敵）も生きている敵の兵として数える
+		local madoguchi = Fukuhei.secchiFukaOf(secchi("Mikatagun", nil, { kotai("Tekigun", 0, -10, nil) }), PARAMS)
+		expect(madoguchi and madoguchi.kind).toBe("Kotai")
+		expect(madoguchi and madoguchi.id).toBe(nil)
+	end
+)
+
+test("境界ちょうど 40 は断り、40 を少しでも超えれば置ける", function()
+	local function at(distance: number): Fukuhei.SecchiAite?
+		return Fukuhei.secchiFukaOf(
+			secchi(
+				"Mikatagun",
+				{ unit("Teki1", "Tekigun", distance, 0) },
+				{ kotai("Tekigun", 0, distance, "Teki1") },
+				{ jonin("Jonin1", "Tekigun", -distance, 0, nil) }
+			),
+			PARAMS
+		)
+	end
+	local edge = at(40)
+	expect(edge and edge.distance).toBe(40)
+	expect(
+		#Fukuhei.secchiAiteOf(
+			secchi(
+				"Mikatagun",
+				{ unit("Teki1", "Tekigun", 40, 0) },
+				{ kotai("Tekigun", 0, 40, "Teki1") },
+				{ jonin("Jonin1", "Tekigun", -40, 0, nil) }
+			),
+			PARAMS
+		)
+	).toBe(3)
+	expect(at(40.01)).toBe(nil)
+	-- 斜め（30, 30）は約 42.4 で外
+	expect(Fukuhei.secchiFukaOf(secchi("Mikatagun", { unit("Teki1", "Tekigun", 30, 30) }), PARAMS)).toBe(nil)
+	-- 距離は SecchiKinshiRadius だけで決まる（奇襲の距離とは別に変えられる）
+	local wide = table.clone(PARAMS)
+	wide.SecchiKinshiRadius = 60
+	expect(Fukuhei.secchiFukaOf(secchi("Mikatagun", { unit("Teki1", "Tekigun", 50, 0) }), wide) ~= nil).toBe(true)
+	expect(Fukuhei.secchiFukaOf(secchi("Mikatagun", { unit("Teki1", "Tekigun", 50, 0) }), PARAMS)).toBe(nil)
+end)
+
+test(
+	"兵数 0 の部隊（中心も個体も）・倒れた将・潜んでいる敵の伏兵部隊（中心も個体も）・味方の部隊と将と個体とプレイヤーでは断らない",
+	function()
+		local input = secchi("Mikatagun", {
+			unit("Empty", "Tekigun", 5, 0, 0),
+			unit("HiddenTeki", "Tekigun", 0, 5, 20, true),
+			unit("Mikata1", "Mikatagun", 3, 3),
+		}, {
+			kotai("Tekigun", 6, 0, "Empty"),
+			kotai("Tekigun", 0, 6, "HiddenTeki"),
+			kotai("Mikatagun", 2, 2, "Mikata1"),
+		}, {
+			jonin("Taoreta", "Tekigun", 1, 1, nil, true),
+			jonin("Taoreta2", "Tekigun", -1, 1, "Teki9", true, true),
+			jonin("Mikata3", "Mikatagun", 1, -1, "Mikata1"),
+		}, { { x = 0, z = 1 } })
+		expect(#Fukuhei.secchiAiteOf(input, PARAMS)).toBe(0)
+	end
+)
+
+test(
+	"敵軍の側の設置: 40 以内の味方のプレイヤー・味方の部隊の中心と個体・味方の将で断り、敵軍の部隊と将では断らない",
+	function()
+		local player =
+			Fukuhei.secchiFukaOf(secchi("Tekigun", nil, nil, nil, { { x = 100, z = 0 }, { x = 0, z = 30 } }), PARAMS)
+		expect(player and player.kind).toBe("Player")
+		expect(player and player.id).toBe(nil)
+		expect(player and player.distance).toBe(30)
+		expect(Fukuhei.secchiFukaOf(secchi("Tekigun", nil, nil, nil, { { x = 41, z = 0 } }), PARAMS)).toBe(nil)
+		local butai = Fukuhei.secchiFukaOf(secchi("Tekigun", { unit("Mikata1", "Mikatagun", 0, -20) }), PARAMS)
+		expect(butai and butai.id).toBe("Mikata1")
+		local kotaiOnly = Fukuhei.secchiFukaOf(
+			secchi("Tekigun", { unit("Mikata1", "Mikatagun", 80, 0) }, { kotai("Mikatagun", 39, 0, "Mikata1") }),
+			PARAMS
+		)
+		expect(kotaiOnly and kotaiOnly.kind).toBe("Kotai")
+		local mikataJonin =
+			Fukuhei.secchiFukaOf(secchi("Tekigun", nil, nil, { jonin("Mikata3", "Mikatagun", 10, 0, nil) }), PARAMS)
+		expect(mikataJonin and mikataJonin.id).toBe("Mikata3")
+		-- 自分の軍（敵軍）の部隊・個体・将・首領は相手ではない
+		local own = secchi(
+			"Tekigun",
+			{ unit("Teki1", "Tekigun", 5, 0) },
+			{ kotai("Tekigun", 3, 0, "Teki1") },
+			{ jonin("Jonin1", "Tekigun", 2, 0, "Teki1"), jonin("Shuryo1", "Tekigun", 0, 2, nil, false, true) }
+		)
+		expect(Fukuhei.secchiFukaOf(own, PARAMS)).toBe(nil)
+	end
+)
+
+test("近い順に並べ、先頭が一番近い相手", function()
+	local list = Fukuhei.secchiAiteOf(
+		secchi(
+			"Mikatagun",
+			{ unit("Teki1", "Tekigun", 35, 0) },
+			{ kotai("Tekigun", 12, 0, "Teki1") },
+			{ jonin("Jonin1", "Tekigun", 0, 20, "Teki1") }
+		),
+		PARAMS
+	)
+	expect(#list).toBe(3)
+	expect(list[1].kind).toBe("Kotai")
+	expect(list[2].kind).toBe("Jonin")
+	expect(list[3].kind).toBe("Butai")
+	local fuka = Fukuhei.secchiFukaOf(
+		secchi(
+			"Mikatagun",
+			{ unit("Teki1", "Tekigun", 35, 0) },
+			{ kotai("Tekigun", 12, 0, "Teki1") },
+			{ jonin("Jonin1", "Tekigun", 0, 20, "Teki1") }
+		),
+		PARAMS
+	)
+	expect(fuka and fuka.distance).toBe(12)
 end)
 
 -- 追撃（#113 の PM判断 2026-10-24 00:40「伏兵は発動のきっかけとなった敵将を初期優先標的にし…」）

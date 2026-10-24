@@ -89,6 +89,7 @@ type Changes = {
 	kyoten: HikeiHandan.Kyoten?,
 	rakuseki: HikeiHandan.RakusekiChiten?,
 	daikakei: HikeiHandan.DaikakeiChiiki?,
+	fukuheiFuka: boolean?,
 }
 
 -- (0, 0) にいる敵軍の上忍の様子。changes の項目だけ書き換える
@@ -110,6 +111,7 @@ local function situation(changes: Changes?): HikeiHandan.Situation
 		kyoten = c.kyoten,
 		rakuseki = c.rakuseki,
 		daikakei = c.daikakei,
+		fukuheiFuka = c.fukuheiFuka,
 	}
 end
 
@@ -246,6 +248,23 @@ test(
 		local s = situation({ hikei = { "Fukuhei" }, kyoten = kyoten(0, 0), butai = butaiList, units = units })
 		expect(HikeiHandan.decide(s, PARAMS)).toBe(nil)
 		expect(HikeiHandan.kyotenAiteDistance(s)).toBe(nil)
+	end
+)
+
+test(
+	"伏兵は、今の位置の近くに相手がいて設置を断られる間は使わず、ほかの条件のそろった秘計を選ぶ（#113 の PM判断 2026-10-24 14:51）",
+	function()
+		local near = { butai("Mikata1", "Mikatagun", 0, 50) }
+		local function decideWith(hikei: { string }, fuka: boolean?): string?
+			local s =
+				situation({ hikei = hikei, kyoten = kyoten(0, 0), butai = near, kosen = true, fukuheiFuka = fuka })
+			return HikeiHandan.decide(s, PARAMS)
+		end
+		expect(decideWith({ "Fukuhei" }, nil)).toBe("Fukuhei")
+		expect(decideWith({ "Fukuhei" }, false)).toBe("Fukuhei")
+		expect(decideWith({ "Fukuhei" }, true)).toBe(nil)
+		-- 伏兵が断られる間は、枚の順で次の条件のそろった秘計（率いる部隊が交戦中の鬼神化）を使う
+		expect(decideWith({ "Fukuhei", "Kishinka" }, true)).toBe("Kishinka")
 	end
 )
 

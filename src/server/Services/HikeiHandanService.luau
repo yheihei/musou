@@ -13,6 +13,9 @@
 --   地点と地域は発動の処理と同じ関数（HaichiService.nearestRakusekiChiten・nearestDaikakeiChiiki）で選び、
 --   地域の中かも発動と同じ判定（DaikakeiService.contains）で見る（発動の処理が、判断で見た地点と同じ地点を対象にする）
 -- - 様子はどれもデータの位置から作るので、個体として出ていない上忍と首領も同じに判断する
+-- - 使える秘計に伏兵があれば、今のデータの位置（発動の入口と同じ位置）で伏兵を置くと近くに相手がいて断られるかを、
+--   発動と同じ判定（FukuheiService.secchiFukaOf。相手の個体の位置も見る）で様子に入れる（fukuheiFuka。#113 の PM判断
+--   2026-10-24 14:51）。断られる間は伏兵を選ばないので、断られる発動を試し直しの間隔ごとに繰り返さない
 -- - 様子の要約には、範囲の中にいる拠点（所属・本陣か・中心・兵站線の末端か・兵糧庫か・爆破罠があるか・耐久と
 --   爆発する耐久）も入れる。拠点は秘計の発動と同じ KyotenService.kyotenAt でデータの位置から引き、兵糧庫か
 --   （HyorokoService.isHyoroko）と爆破罠があるか（BakuhawanaService.hasTrap）も発動の確かめと同じ値を使う
@@ -41,6 +44,7 @@ local BakuhawanaService = require(script.Parent.BakuhawanaService)
 local ButaiService = require(script.Parent.ButaiService)
 local ChohatsuService = require(script.Parent.ChohatsuService)
 local DaikakeiService = require(script.Parent.DaikakeiService)
+local FukuheiService = require(script.Parent.FukuheiService)
 local HaichiService = require(script.Parent.HaichiService)
 local HeitansenService = require(script.Parent.HeitansenService)
 local HikeiService = require(script.Parent.HikeiService)
@@ -255,6 +259,10 @@ local function summarize(jonin: Jonin.Jonin, hikei: { string }): HikeiHandan.Sit
 		kyoten = kyotenAround(jonin, butaiList),
 		rakuseki = rakusekiAround(jonin),
 		daikakei = daikakeiAround(jonin, units, butaiList),
+		-- 伏兵を使えるときだけ、今の位置で設置を断られるかを見る（発動と同じ判定・同じデータの位置）
+		fukuheiFuka = if table.find(hikei, "Fukuhei")
+			then FukuheiService.secchiFukaOf({ x = jonin.position.x, z = jonin.position.z }, jonin.gun) ~= nil
+			else nil,
 	}
 end
 
@@ -412,6 +420,7 @@ local function describe(jonin: Jonin.Jonin, now: number): { [string]: any }
 			}
 			else nil,
 		daikakei = if daikakei then { id = daikakei.id, aiteCount = HikeiHandan.daikakeiAiteCount(summary) } else nil,
+		fukuheiFuka = if summary.fukuheiFuka then true else nil,
 	}
 end
 
@@ -425,6 +434,7 @@ local function registerDebugCommands()
 			.. "player は中心から一番近いプレイヤーまで、aiteDistance は中心から一番近い相手の部隊かプレイヤーまでの距離）・"
 			.. "一番近い落石地点（rakuseki。heitansen は区間が入っている兵站線の軍、active は岩がもうあるか）・"
 			.. "一番近い大火計地域（daikakei。aiteCount は中の相手の数）・"
+			.. "使える伏兵が今の位置の近くの相手で設置を断られるか（fukuheiFuka。#113。断られる間は伏兵を選ばない）・"
 			.. "次の判断までの秒数・試し直しを待つ秘計・周りの相手（大喝と挑発の半径の広い方の中）・最後に使おうとした結果",
 		function()
 			local now = os.clock()
