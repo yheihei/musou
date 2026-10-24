@@ -1396,3 +1396,35 @@ test(
 		end
 	end
 )
+
+test(
+	"同じ大きさでスマホの小さい画面かが変わったら、詳細の2段がどちらも無い画面でも、固定札の置き場所か形が変われば置き直す（Ui.setTouchLayout。#119）",
+	function()
+		-- 600x370 は、どちらでも詳細の2段を置かないが、固定札は通常の形の空き領域から省スペース版の戦況の右に替わる
+		local off = TouchLayout.compute(600, 370, nil, false)
+		local on = TouchLayout.compute(600, 370, nil, true)
+		expect(off.butaiShosai == nil and on.butaiShosai == nil).toBe(true)
+		expect({ off.koteiFudaBasho, off.koteiFudaCompact }).toEqual({ "FreeSpace", false })
+		expect({ on.koteiFudaBasho, on.koteiFudaCompact }).toEqual({ "TopRight", true })
+		expect(TouchLayout.sameHaichi(off, on)).toBe(false)
+		expect(TouchLayout.sameHaichi(on, off)).toBe(false)
+		-- 詳細の2段を置くかが変わる画面（750x311）も、今までどおり置き直す
+		expect(TouchLayout.sameHaichi(TouchLayout.compute(750, 311), TouchLayout.compute(750, 311, nil, true))).toBe(
+			false
+		)
+		-- 固定札も詳細も変わらない画面（568x320）と、同じ大きさで同じ判断なら置き直さない
+		expect(TouchLayout.sameHaichi(TouchLayout.compute(568, 320), TouchLayout.compute(568, 320, nil, true))).toBe(
+			true
+		)
+		for _, phone in SUMAHO_PHONES do
+			local a = TouchLayout.compute(phone.width, phone.height, nil, true)
+			local b = TouchLayout.compute(phone.width, phone.height, nil, true)
+			expect(TouchLayout.sameHaichi(a, b)).toBe(true)
+		end
+		-- 前の配置が無いときと、大きさが変わったときは置き直す
+		expect(TouchLayout.sameHaichi(nil, on)).toBe(false)
+		expect(
+			TouchLayout.sameHaichi(TouchLayout.compute(667, 317, nil, true), TouchLayout.compute(750, 311, nil, true))
+		).toBe(false)
+	end
+)

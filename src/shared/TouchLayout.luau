@@ -879,4 +879,25 @@ function TouchLayout.compute(
 	}
 end
 
+-- 前の配置 previous（まだ無ければ nil）から次の配置 placement へ替えるとき、置き直さなくてよいか（Ui.setTouchLayout）。
+-- 同じ大きさでも、スマホの小さい画面かが変わると、詳細の2段を置くかと、中にいる拠点の固定札の置き場所と省スペース版かが
+-- 変わる。詳細の2段がどちらも無い画面（600x370 など）でも固定札は変わるので、固定札の範囲と形も比べる（#119。戦闘中に
+-- 窓口の SetSumaho を切り替えたとき、固定札を前の位置と形のまま残さない）
+function TouchLayout.sameHaichi(previous: Layout?, placement: Layout): boolean
+	if previous == nil or previous.width ~= placement.width or previous.height ~= placement.height then
+		return false
+	end
+	if (previous.butaiShosai == nil) ~= (placement.butaiShosai == nil) then
+		return false
+	end
+	if previous.koteiFudaCompact ~= placement.koteiFudaCompact then
+		return false
+	end
+	local a, b = previous.koteiFuda, placement.koteiFuda
+	if a == nil or b == nil then
+		return a == b
+	end
+	return a.x == b.x and a.y == b.y and a.width == b.width and a.height == b.height
+end
+
 return TouchLayout

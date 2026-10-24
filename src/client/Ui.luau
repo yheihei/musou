@@ -383,14 +383,9 @@ end
 function Ui.setTouchLayout(active: boolean, placement: TouchLayout.Layout)
 	local nextScale = if active then placement.scale else 1
 	local previous = touchLayout.placement
-	-- 同じ大きさでも、スマホの小さい画面かが変わって詳細の2段を置くかが変われば、置き直す（固定札も詳細を避けるかが変わる）
-	local samePlacement = not active
-		or (
-			previous ~= nil
-			and previous.width == placement.width
-			and previous.height == placement.height
-			and (previous.butaiShosai == nil) == (placement.butaiShosai == nil)
-		)
+	-- 同じ大きさでも、スマホの小さい画面かが変わって詳細の2段を置くか・固定札の置き場所か形が変われば、置き直す
+	-- （TouchLayout.sameHaichi。詳細の2段がどちらも無い画面でも、固定札を前の位置と形のまま残さない）
+	local samePlacement = not active or TouchLayout.sameHaichi(previous, placement)
 	if active == touchLayout.active and nextScale == touchLayout.scale and samePlacement then
 		return
 	end
