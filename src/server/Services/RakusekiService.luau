@@ -9,7 +9,9 @@
 --   衝突のグループ）、部隊のデータの一歩（ButaiService）、方針の道のり（HoshinService が tsukoFukaOf で、岩のある区間を両軍とも
 --   通れないつながりにする）、個体を出す・置き直す位置と戻る位置（sotoOf・modoriOf・yokogiru）、上忍のデータの歩き
 --   （MichiShohekiService）、交戦を始める相手（ButaiService。岩越しに交戦を始めない）。どの軍を止める岩を引く関数も、
---   今はすべての岩を返す
+--   今はすべての岩を返す。
+--   部隊の孤立・撤退は兵站線で決め、自軍の落石だけが理由なら起こさない（#114 の PM判断 2026-10-24 15:45「道を通れない」と
+--   「兵站が切れた」を分ける。iwaListOf の岩に兵站線を切る軍 heitansen を添え、Hoshin の兵站の見方で見る）
 --
 -- - 近くに落石地点が無ければ発動できず（NoTarget）、枚は未使用のまま残る
 -- - 一番近い落石地点に岩があれば、重ねて使えない（AlreadyActive）
@@ -409,17 +411,20 @@ local function narabiListOf(gun: Gun.Gun?): { Rakuseki.Narabi }
 	return list
 end
 
--- 軍 gun の移動を止める岩を落とした落石地点（地点 ID・塞いだ区間・岩の並び）。方針の判断（HoshinService が Hoshin の部隊の iwa に
--- 渡す）が、部隊のデータを岩を越えずに動かすのに使う（#99 の PM判断 2026-10-23 15:45。#114 の PM判断 2026-10-24 から両軍の部隊）。
--- 無ければ空
+-- 軍 gun の移動を止める岩を落とした落石地点（地点 ID・塞いだ区間・岩の並び・岩が兵站線を切る軍）。方針の判断（HoshinService が
+-- Hoshin の部隊の iwa に渡す）が、部隊のデータを岩を越えずに動かすのに使う（#99 の PM判断 2026-10-23 15:45。#114 の PM判断
+-- 2026-10-24 から両軍の部隊）。孤立・撤退の判断は、兵站線を切る軍（heitansen）が部隊の軍の岩だけを見る（#114 の PM判断
+-- 2026-10-24 15:45）。無ければ空
 function RakusekiService.iwaListOf(gun: Gun.Gun): { Rakuseki.Fusagi }
 	local list: { Rakuseki.Fusagi } = {}
 	for _, item in fusagiChitenOf(gun) do
+		local entry = active[item.chiten.id]
 		table.insert(list, {
 			chiten = item.chiten.id,
 			kyotenA = item.chiten.kyotenA,
 			kyotenB = item.chiten.kyotenB,
 			narabi = item.narabi,
+			heitansen = if entry then entry.heitansenGun else nil,
 		})
 	end
 	return list

@@ -21,7 +21,9 @@
 -- - 迎え撃つときは、相手の部隊の今の位置へまっすぐ向かう。判断し直すたびに向かう先を相手の位置に合わせる
 -- - 秘計の落石の岩（#99 の PM判断 2026-10-23 15:45。#129 で上忍に入れた「岩を越えずに向かえる側から測る」を部隊にも使う。
 --   #114 の PM判断 2026-10-24 から、岩は両軍の移動を止めるので両軍の部隊）。岩のあるつながりは両軍とも通れない
---   （RakusekiService.tsukoFukaOf。兵站線を切るのは相手の軍だけのまま）。
+--   （RakusekiService.tsukoFukaOf。兵站線を切るのは相手の軍だけのまま）。孤立・撤退の判断は、つながりの兵站線で通れない軍
+--   （heitansen）と部隊の軍の兵站線を切る岩だけで測る（Hoshin の兵站の見方。#114 の PM判断 2026-10-24 15:45「道を通れない」と
+--   「兵站が切れた」を分ける。自軍の落石の岩だけでは孤立・撤退・再接続にせず、行き先は通れる道へ迂回する）。
 --   部隊の軍を止める岩があれば、判断に岩を落とした区間と並び（RakusekiService.iwaListOf）と、まっすぐ向かう道筋（道の障壁を
 --   置いている間は、範囲の中だけを通るように直した道筋）が岩を横切るかを見る関数を渡す。今いる道に岩があれば道に沿って岩を越えずに
 --   向かえる端の拠点から測り（岩を越えた所で岩を落とされた部隊も、岩の向こうの最後にいた拠点へ引き返さない）、岩を横切る迎え撃ちの
@@ -104,6 +106,7 @@ local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local EnemyService = require(script.Parent.EnemyService)
+local HeitansenService = require(script.Parent.HeitansenService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
@@ -265,7 +268,9 @@ end
 
 -- 方針の判断に渡すつながりの一覧。道のりは両端の拠点の中心と経由点をたどった長さ。経由点も渡す（拠点の外の部隊が今いる道を探す）。
 -- 通れない軍は、兵站線で通れない軍（落石なら相手の軍だけ）に、落石の岩のある区間の両軍を足す（RakusekiService.tsukoFukaOf。
--- #114 の PM判断 2026-10-24。見えている岩は両軍の移動を止めるので、岩を横切る道をどちらの軍の経路にも選ばない）
+-- #114 の PM判断 2026-10-24。見えている岩は両軍の移動を止めるので、岩を横切る道をどちらの軍の経路にも選ばない）。
+-- 兵站線で通れない軍（HeitansenService.blockedOf）も heitansen に渡し、孤立・撤退の判断はそれで測る（#114 の PM判断
+-- 2026-10-24 15:45「道を通れない」と「兵站が切れた」を分ける。自軍の落石だけでは孤立・撤退にしない）
 local function tsunagariInputs(): { Hoshin.Tsunagari }
 	local result = {}
 	local loaded = KyotenService.getHaichi()
@@ -293,6 +298,7 @@ local function tsunagariInputs(): { Hoshin.Tsunagari }
 			kyotenB = tsunagari.kyotenB,
 			length = length,
 			blocked = RakusekiService.tsukoFukaOf(tsunagari.kyotenA, tsunagari.kyotenB),
+			heitansen = HeitansenService.blockedOf(tsunagari.kyotenA, tsunagari.kyotenB),
 			keiyuten = keiyuten,
 		})
 	end
@@ -951,6 +957,19 @@ function HoshinService.zoenMichiOf(joninId: string, butaiId: string?, kyori: num
 		return nil
 	end
 	return Hoshin.zoenMichi(walker, kyotenInputs(), tsunagariInputs(), kyori)
+end
+
+-- 増援の道筋（zoenMichiOf）が無いとき、それが孤立でなく、落石の岩（自軍が落とした岩も）で道が塞がれているだけか（Hoshin.zoenIwaDake。
+-- #114 の PM判断 2026-10-24 15:45。兵站線では本陣へつながっている）。上忍も部隊もいないか、戦闘のフェーズでなければ false
+function HoshinService.zoenIwaDakeOf(joninId: string, butaiId: string?): boolean
+	if StageService.getPhase() ~= "Battle" then
+		return false
+	end
+	local walker = shoWalkerOf(joninId, butaiId)
+	if not walker then
+		return false
+	end
+	return Hoshin.zoenIwaDake(walker, kyotenInputs(), tsunagariInputs())
 end
 
 -- 将へ走る増援の部隊 zoenId の迂回路（#99 の PM判断 2026-10-23 17:45。Hoshin.zoenUkairo）。増援の今の位置（拠点の範囲の中なら

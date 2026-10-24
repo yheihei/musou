@@ -785,7 +785,8 @@ end
 
 -- 試験用ステージの拠点とつながり（方針の判断に渡す形）。落石地点 chitenId に軍 userGun が岩を落としている。
 -- つながりの通れない軍は HoshinService と同じく、兵站線で通れない軍（岩の区間は userGun の相手の軍）に、岩のある区間の両軍を
--- 足したもの（Rakuseki.tsukoFukaOf。#114 の PM判断 2026-10-24）
+-- 足したもの（Rakuseki.tsukoFukaOf。#114 の PM判断 2026-10-24）。兵站線で通れない軍も heitansen に渡す（孤立・撤退の判断。
+-- #114 の PM判断 2026-10-24 15:45）
 local function hoshinShiken(
 	chitenId: string,
 	userGun: Gun.Gun
@@ -817,14 +818,12 @@ local function hoshinShiken(
 			table.insert(keiyuten, { x = point.x, z = point.z })
 		end
 		local fusagu = Haichi.pairKey(item.kyotenA, item.kyotenB) == Haichi.pairKey(kukan.kyotenA, kukan.kyotenB)
+		local heitansen: { [Gun.Gun]: boolean } = if fusagu then { [kouka.heitansen] = true } else {}
 		table.insert(tsunagariList, {
 			kyotenA = item.kyotenA,
 			kyotenB = item.kyotenB,
-			blocked = Rakuseki.tsukoFukaOf(
-				{ kyotenA = item.kyotenA, kyotenB = item.kyotenB },
-				if fusagu then { [kouka.heitansen] = true } else nil,
-				iwaList
-			),
+			blocked = Rakuseki.tsukoFukaOf({ kyotenA = item.kyotenA, kyotenB = item.kyotenB }, heitansen, iwaList),
+			heitansen = heitansen,
 			keiyuten = keiyuten,
 		})
 		table.insert(michi, { kyotenA = item.kyotenA, kyotenB = item.kyotenB, keiyuten = keiyuten })
@@ -860,7 +859,15 @@ local function simulate(
 	-- 岩が部隊の軍の移動を止めるなら、岩を渡して進む一歩を止める（HoshinService・ButaiService と同じ）
 	local tomeru = Rakuseki.tomeruKa(Rakuseki.koukaOf(userGun).tomeru, data.gun)
 	local fusagi: { Rakuseki.Fusagi }? = if tomeru
-		then { { chiten = chitenId, kyotenA = kukan.kyotenA, kyotenB = kukan.kyotenB, narabi = narabi } }
+		then {
+			{
+				chiten = chitenId,
+				kyotenA = kukan.kyotenA,
+				kyotenB = kukan.kyotenB,
+				narabi = narabi,
+				heitansen = Rakuseki.koukaOf(userGun).heitansen,
+			},
+		}
 		else nil
 	local speed, dt = Config.Butai.Speed, Config.Butai.MoveInterval
 	local per = math.round(Config.Hoshin.Interval / dt)
@@ -1052,23 +1059,36 @@ test(
 )
 
 test(
-	"R1 の岩の向こうにしか行き先が無い部隊は、岩を越えずに今いる側で待ち（経路なし）、判断し直し続ける。岩を落としたのが"
-		.. "相手の軍でも自分の軍でも同じ（#99 の PM判断 2026-10-23 15:45、#114 の PM判断 2026-10-24）",
+	"R1 の岩の向こうにしか行き先が無い部隊は、岩を越えずに今いる側で待ち（経路なし）、判断し直し続ける。自軍が落とした岩なら"
+		.. "孤立にせず、今いる側の東（敵軍の拠点）を攻略で目指す。どちらも岩を越えない（#99 の PM判断 2026-10-23 15:45、#114 の"
+		.. "PM判断 2026-10-24・2026-10-24 15:45）",
 	function()
 		local narabi = testR1()
-		-- 味方軍が中央を落とした後、中央から東へ向かい岩を越えた所で、R1 に岩を落とされた（敵軍の上忍が落とす・プレイヤーが
-		-- 落とす）。今いる側の東は敵軍の拠点で、東の先は中央への道だけ（孤立して、つなぎ直す拠点も無い）
-		for _, userGun in { "Tekigun", "Mikatagun" } :: { Gun.Gun } do
-			local data = dataAt("R1", "Mikatagun", 12, "Chuo", "Higashi")
-			local track, tomari, decisions = simulate("R1", data, "Koryaku", "Nishi", userGun, true, 24, { "Chuo" })
-			expect(tomari).toBe(0)
-			for _, decision in decisions do
-				expect(decision.kind).toBe("Stay")
-				expect(decision.riyu).toBe("KeiroNashi")
-			end
-			for _, point in track do
-				expect(Rakuseki.gawaOf(narabi, point.x, point.z)).toBe(1)
-			end
+		-- 味方軍が中央を落とした後、中央から東へ向かい岩を越えた所で、R1 に岩を落とされた（敵軍の上忍が落とす）。今いる側の東は
+		-- 敵軍の拠点で、東の先は中央への道だけ（兵站線が切れて孤立し、つなぎ直す拠点も無い）
+		local data = dataAt("R1", "Mikatagun", 12, "Chuo", "Higashi")
+		local track, tomari, decisions = simulate("R1", data, "Koryaku", "Nishi", "Tekigun", true, 24, { "Chuo" })
+		expect(tomari).toBe(0)
+		for _, decision in decisions do
+			expect(decision.kind).toBe("Stay")
+			expect(decision.riyu).toBe("KeiroNashi")
+		end
+		for _, point in track do
+			expect(Rakuseki.gawaOf(narabi, point.x, point.z)).toBe(1)
+		end
+		-- プレイヤーが R1 に落とした岩（味方軍の兵站線は切れない）。中央へは戻れないが孤立ではないので、今いる側の東を攻める
+		-- （前は孤立とみなし、つなぎ直す拠点も無いので待った）
+		local jibun = dataAt("R1", "Mikatagun", 12, "Chuo", "Higashi")
+		local jibunTrack, jibunTomari, jibunDecisions =
+			simulate("R1", jibun, "Koryaku", "Nishi", "Mikatagun", true, 24, { "Chuo" })
+		expect(jibunTomari).toBe(0)
+		for _, decision in jibunDecisions do
+			expect(decision.kind).toBe("Kyoten")
+			expect(decision.kyoten).toBe("Higashi")
+			expect(decision.riyu).toBe("Koryaku")
+		end
+		for _, point in jibunTrack do
+			expect(Rakuseki.gawaOf(narabi, point.x, point.z)).toBe(1)
 		end
 	end
 )
@@ -1140,6 +1160,164 @@ test(
 				expect(decision.kyoten).toBe("MikataHonjin")
 			end
 			expect(nai.kyoten).toBe("MikataHonjin")
+		end
+	end
+)
+
+-- 試験用ステージの落石地点 chitenId に軍 userGun が落とした岩の、方針の判断に渡す形（HoshinService が iwaListOf で渡すもの。
+-- 兵站線を切る軍 heitansen を添える）
+local function fusagiOf(chitenId: string, userGun: Gun.Gun): { Rakuseki.Fusagi }
+	local narabi, kukan = shikenChiten(chitenId)
+	return {
+		{
+			chiten = chitenId,
+			kyotenA = kukan.kyotenA,
+			kyotenB = kukan.kyotenB,
+			narabi = narabi,
+			heitansen = Rakuseki.koukaOf(userGun).heitansen,
+		},
+	}
+end
+
+-- つながりの一覧から兵站線で通れない軍（heitansen）を外した写し（#114 の PM判断 2026-10-24 15:45 の前の見方。孤立・撤退も
+-- 両軍の岩で測る）
+local function maeNoMikata(tsunagariList: { Hoshin.Tsunagari }): { Hoshin.Tsunagari }
+	local result: { Hoshin.Tsunagari } = {}
+	for _, item in tsunagariList do
+		local copy = table.clone(item)
+		copy.heitansen = nil
+		table.insert(result, copy)
+	end
+	return result
+end
+
+test(
+	"味方軍が R2 に落とした岩（自軍の落石）では、西の攻略の部隊は孤立とみなさず（再接続・戦力不足にならず）、通れる道の中央を"
+		.. "攻略で目指す。敵軍が R2 に落とした岩では、兵站線が切れて孤立し、再接続か戦力不足になる（#114 の PM判断 2026-10-24 15:45"
+		.. "「自軍の落石だけが理由なら兵站切断の士気低下・補充停止・孤立撤退を起こさず、移動は通れる道へ迂回」）",
+	function()
+		local function decideAt(userGun: Gun.Gun, heisu: number, mae: boolean?): Hoshin.Decision
+			local kyotenList, tsunagariList = hoshinShiken("R2", userGun)
+			for _, item in kyotenList do
+				if item.id == "Chuo" then
+					item.shubiHeisu = 20
+				end
+			end
+			local nishi = (Haichi.get("Test") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi
+			return Hoshin.decide({
+				id = "Mikata1",
+				gun = "Mikatagun",
+				position = { x = nishi.kyoten.Nishi.x, z = nishi.kyoten.Nishi.z },
+				hoshin = "Koryaku",
+				tanto = "Nishi",
+				kyoten = "Nishi",
+				atKyoten = true,
+				heisu = heisu,
+				iwa = fusagiOf("R2", userGun),
+			}, kyotenList, if mae then maeNoMikata(tsunagariList) else tsunagariList, {})
+		end
+		-- 本陣へのつながり（兵站線で測る）。自軍の岩では西は本陣へつながったまま、敵軍の岩では切れる
+		local jibunKyoten, jibunTsunagari = hoshinShiken("R2", "Mikatagun")
+		expect((Hoshin.honjinConnected(jibunKyoten, jibunTsunagari, "Mikatagun") :: { [string]: boolean }).Nishi).toBe(
+			true
+		)
+		local tekiKyoten, tekiTsunagari = hoshinShiken("R2", "Tekigun")
+		expect((Hoshin.honjinConnected(tekiKyoten, tekiTsunagari, "Mikatagun") :: { [string]: boolean }).Nishi).toBe(
+			nil
+		)
+		for _, heisu in { 30, 5 } do
+			-- 自軍の岩: 兵数によらず、攻略で中央を目指す（守備 20 を比べない）。本陣へは岩を越えて戻らない
+			local jibun = decideAt("Mikatagun", heisu)
+			expect(jibun.kind).toBe("Kyoten")
+			expect(jibun.kyoten).toBe("Chuo")
+			expect(jibun.riyu).toBe("Koryaku")
+			expect(jibun.tettai).toBe(nil)
+		end
+		-- 敵軍の岩: 孤立。兵数が足りれば中央をつなぎ直しに攻め（再接続）、足りなければ西で待つ（戦力不足）
+		local saisetsuzoku = decideAt("Tekigun", 30)
+		expect(saisetsuzoku.kyoten).toBe("Chuo")
+		expect(saisetsuzoku.riyu).toBe("Saisetsuzoku")
+		expect(decideAt("Tekigun", 5).riyu).toBe("Senryoku")
+		-- 前の見方（孤立も両軍の岩で測る）では、自軍の岩でも孤立して再接続・戦力不足になっていた
+		expect(decideAt("Mikatagun", 30, true).riyu).toBe("Saisetsuzoku")
+		expect(decideAt("Mikatagun", 5, true).riyu).toBe("Senryoku")
+	end
+)
+
+test(
+	"中央から味方軍の東を攻める敵軍の攻略の部隊は、敵軍が自分で R1 に落とした岩では後方（中央）を失わず撤退しないで、通れる道の"
+		.. "西を攻略で目指す。味方軍が R1 に落とした岩では、兵站線が切れて後方を失い、中央へ撤退する（#114 の PM判断 2026-10-24 15:45）",
+	function()
+		local function decideWith(userGun: Gun.Gun, mae: boolean?): Hoshin.Decision
+			local kyotenList, tsunagariList = hoshinShiken("R1", userGun)
+			if mae then
+				tsunagariList = maeNoMikata(tsunagariList)
+			end
+			for _, item in kyotenList do
+				if item.id == "Higashi" then
+					item.gun = "Mikatagun"
+				end
+			end
+			-- 中央から東へ向かい、岩の中央の側 12 の所
+			local data = dataAt("R1", "Tekigun", -12, "Chuo", "Higashi")
+			return Hoshin.decide({
+				id = "Teki1",
+				gun = "Tekigun",
+				position = { x = data.position.x, z = data.position.z },
+				hoshin = "Koryaku",
+				tanto = "Chuo",
+				kyoten = "Chuo",
+				mokutekiKyoten = "Higashi",
+				atKyoten = false,
+				heisu = 30,
+				iwa = fusagiOf("R1", userGun),
+			}, kyotenList, tsunagariList, {})
+		end
+		local jibun = decideWith("Tekigun")
+		expect(jibun.kind).toBe("Kyoten")
+		expect(jibun.riyu).toBe("Koryaku")
+		expect(jibun.kyoten).toBe("Nishi")
+		expect(jibun.tettai).toBe(nil)
+		local aite = decideWith("Mikatagun")
+		expect(aite.riyu).toBe("Tettai")
+		expect(aite.kyoten).toBe("Chuo")
+		expect(aite.tettai).toBe(true)
+		expect(aite.semesaki).toBe("Higashi")
+		-- 前の見方（後方も両軍の岩で測る）では、自分で落とした岩でも後方を失って撤退していた
+		expect(decideWith("Tekigun", true).riyu).toBe("Tettai")
+	end
+)
+
+test(
+	"西の将の増援の道筋は、味方軍が R2 に落とした岩でも敵軍が落とした岩でも本陣へたどれず出さない（岩の向こうに出さない）が、"
+		.. "自軍の岩だけなら孤立でなく道が塞がれているだけ（zoenIwaDake）と分ける（#114 の PM判断 2026-10-24 15:45「通路がない時も"
+		.. "補充を岩の向こうへ出して解決しない」）",
+	function()
+		local mejirushi = (Haichi.get("Test") :: Haichi.Haichi).shikenMejirushi :: Haichi.ShikenMejirushi
+		for _, userGun in { "Mikatagun", "Tekigun" } :: { Gun.Gun } do
+			local kyotenList, tsunagariList = hoshinShiken("R2", userGun)
+			local sho: Hoshin.Butai = {
+				id = "ShikenJonin3",
+				gun = "Mikatagun",
+				position = { x = mejirushi.kyoten.Nishi.x, z = mejirushi.kyoten.Nishi.z },
+				hoshin = "Koryaku",
+				tanto = "Nishi",
+				kyoten = "Nishi",
+				atKyoten = true,
+				iwa = fusagiOf("R2", userGun),
+			}
+			expect(Hoshin.zoenMichi(sho, kyotenList, tsunagariList, 54)).toBe(nil)
+			expect(Hoshin.zoenIwaDake(sho, kyotenList, tsunagariList)).toBe(userGun == "Mikatagun")
+			-- 中央が味方軍の拠点なら、どちらの岩でも中央を回って本陣へ戻る道筋がある（迂回）
+			for _, item in kyotenList do
+				if item.id == "Chuo" then
+					item.gun = "Mikatagun"
+				end
+			end
+			local ukai = Hoshin.zoenMichi(sho, kyotenList, tsunagariList, 54) :: Hoshin.ZoenMichi
+			expect(ukai.kyoten).toBe("MikataHonjin")
+			local narabi = shikenChiten("R2")
+			expect(Rakuseki.yokogiruMichi({ narabi }, sho.position.x, sho.position.z, ukai.points, 0, true)).toBe(false)
 		end
 	end
 )

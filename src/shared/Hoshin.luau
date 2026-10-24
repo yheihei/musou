@@ -36,7 +36,12 @@
 --
 -- 孤立・撤退・部隊を失った上忍（#102 の PM判断 10/20）
 --
--- - 本陣へつながった拠点（honjinConnected）は、本陣から自分の軍の拠点と通れるつながりだけをたどって着ける拠点。
+-- - 孤立と撤退は「兵站が切れた」かで決め、「道を通れない」かと分ける（#114 の PM判断 2026-10-24 15:45。見えている落石の岩は
+--   両軍の移動を止めるが、自軍の落石だけが理由で、兵站切れの孤立・撤退を起こさない）。本陣へのつながり・孤立・攻め先の後方・
+--   つなぎ直す拠点と帰り道は、兵站の見方（heitanViewOf。つながりの通れない軍を兵站線で通れない軍 heitansen にし、部隊の iwa を
+--   部隊の軍の兵站線を切る岩だけにする）で測る。行き先へたどる道のり（reach）は今までどおり両軍の岩で測るので、自軍の岩の
+--   向こうへは向かわず、通れる道へ迂回し、無ければ今いる側で帰還・待ち（経路なし）になる
+-- - 本陣へつながった拠点（honjinConnected）は、本陣から自分の軍の拠点と兵站線で通れるつながりだけをたどって着ける拠点。
 --   兵糧庫の「孤立しない」は本陣へのつながりに数えない。一覧に本陣が無い軍では、孤立と撤退を判断しない
 -- - 攻略の部隊は、今の位置から相手の拠点を通らずに、本陣へつながった自分の軍の拠点へたどれなければ孤立とみなす。
 --   攻める先が相手の拠点なのは孤立に数えない（中にとどまっている拠点は、相手の軍の拠点でも出られる）。
@@ -125,6 +130,9 @@ export type Tsunagari = {
 	length: number?,
 	-- 通れない軍（HoshinService は、兵站線で通れない軍に、落石の岩のある区間の両軍を足して渡す。#114 の PM判断 2026-10-24）
 	blocked: { [Gun.Gun]: boolean }?,
+	-- 兵站線で通れない軍（落石なら発動者の相手の軍だけ）。孤立・撤退の判断（兵站の見方）は、blocked の代わりにこれで測る
+	-- （#114 の PM判断 2026-10-24 15:45「道を通れない」と「兵站が切れた」を分ける）。省くと blocked と同じ
+	heitansen: { [Gun.Gun]: boolean }?,
 	-- 道の経由点（kyotenA から kyotenB の順）。省くと両端の拠点の中心をまっすぐ結ぶ。拠点の外の部隊が今いる道を探すのに使う
 	keiyuten: { Point }?,
 }
@@ -825,7 +833,8 @@ local function honjinOf(kyotenList: { Kyoten }, gun: Gun.Gun): string?
 	return nil
 end
 
--- 軍 gun の本陣から、gun の拠点と gun が通れるつながりだけをたどって着ける拠点（本陣へつながった拠点）。
+-- 軍 gun の本陣から、gun の拠点と gun が兵站線で通れるつながり（heitansen。省けば blocked）だけをたどって着ける拠点（本陣へ
+-- つながった拠点）。自軍の落石だけで塞がれたつながりは、兵站線では通れるので数える（#114 の PM判断 2026-10-24 15:45）。
 -- 兵糧庫の「孤立しない」は数えない（兵站線の計算 Heitansen.compute に、孤立しない拠点を渡さない）。
 -- 一覧に gun の本陣が無ければ nil（孤立を判断しない）
 function Hoshin.honjinConnected(
@@ -842,9 +851,59 @@ function Hoshin.honjinConnected(
 	end
 	local tsunagari: { Heitansen.Tsunagari } = {}
 	for _, item in tsunagariList do
-		table.insert(tsunagari, { kyotenA = item.kyotenA, kyotenB = item.kyotenB, blocked = item.blocked })
+		table.insert(
+			tsunagari,
+			{ kyotenA = item.kyotenA, kyotenB = item.kyotenB, blocked = item.heitansen or item.blocked }
+		)
 	end
 	return Heitansen.compute(list, tsunagari)[gun].connected
+end
+
+-- 通れない軍の表 a と b が同じ軍を通れなくしているか（省いた表は、どの軍も通れる）
+local function onajiGun(a: { [Gun.Gun]: boolean }?, b: { [Gun.Gun]: boolean }?): boolean
+	for _, gun in Gun.list do
+		if (a ~= nil and a[gun] == true) ~= (b ~= nil and b[gun] == true) then
+			return false
+		end
+	end
+	return true
+end
+
+-- 孤立・撤退の判断に使う、兵站の見方（#114 の PM判断 2026-10-24 15:45「道を通れない」と「兵站が切れた」を分ける）。
+-- つながりの通れない軍を兵站線で通れない軍（heitansen。省けば blocked のまま）に置き換えたつながりの一覧と、部隊の iwa を部隊の
+-- 軍の兵站線を切る岩（heitansen が部隊の軍か、省いた岩）だけにした部隊を返す。自軍の落石の岩は、兵站の見方では道を塞がない。
+-- 岩を外した部隊は、まっすぐの道筋が岩を横切るかを残した岩の線分で見る（yokogiru を外す。道の障壁の回り込みは見ない）。
+-- 置き換えるものが無ければ、渡した部隊とつながりの一覧をそのまま返す
+local function heitanViewOf(butai: Butai, tsunagariList: { Tsunagari }): (Butai, { Tsunagari })
+	local tsunagari = tsunagariList
+	for index, item in tsunagariList do
+		if item.heitansen ~= nil and not onajiGun(item.heitansen, item.blocked) then
+			if tsunagari == tsunagariList then
+				tsunagari = table.move(tsunagariList, 1, index - 1, 1, {})
+			end
+			local copy = table.clone(item)
+			copy.blocked = item.heitansen
+			tsunagari[index] = copy
+		elseif tsunagari ~= tsunagariList then
+			tsunagari[index] = item
+		end
+	end
+	local view = butai
+	local iwa = butai.iwa
+	if iwa then
+		local kiru: { Rakuseki.Fusagi } = {}
+		for _, item in iwa do
+			if item.heitansen == nil or item.heitansen == butai.gun then
+				table.insert(kiru, item)
+			end
+		end
+		if #kiru < #iwa then
+			view = table.clone(butai)
+			view.iwa = if #kiru > 0 then kiru else nil
+			view.yokogiru = nil
+		end
+	end
+	return view, tsunagari
 end
 
 -- 帰り道（本陣へつながった自分の軍の拠点まで）の候補。通る相手の拠点の数と道のりと、最初に通る相手の拠点
@@ -932,18 +991,55 @@ type Context = {
 	kyotenList: { Kyoten },
 	tsunagariList: { Tsunagari },
 	byId: { [string]: Kyoten },
+	-- 行き先へたどる道のり（両軍の岩で測る）
 	reach: { [string]: Reach },
-	-- 部隊の軍の、本陣へつながった拠点
+	-- 部隊の軍の、本陣へつながった拠点（兵站線で測る。honjinConnected）
 	connected: { [string]: boolean },
 	params: Params,
+	-- 兵站の見方（heitanViewOf）の部隊とつながりと、そこからの道のり。孤立・攻め先の後方・つなぎ直す拠点と帰り道を決めるのに
+	-- 使う（#114 の PM判断 2026-10-24 15:45。自軍の落石の岩は兵站の見方では道を塞がない）
+	heitanButai: Butai,
+	heitanTsunagari: { Tsunagari },
+	heitanReach: { [string]: Reach },
 }
+
+-- 孤立と撤退の判断に使う部隊の様子を作る。reach は行き先へたどる道のり（reachOf）。一覧に部隊の軍の本陣が無ければ nil
+-- （孤立と撤退を判断しない）
+local function contextOf(
+	butai: Butai,
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari },
+	byId: { [string]: Kyoten },
+	reach: { [string]: Reach },
+	p: Params
+): Context?
+	local connected = Hoshin.honjinConnected(kyotenList, tsunagariList, butai.gun)
+	if not connected then
+		return nil
+	end
+	local heitanButai, heitanTsunagari = heitanViewOf(butai, tsunagariList)
+	local same = heitanButai == butai and heitanTsunagari == tsunagariList
+	return {
+		butai = butai,
+		kyotenList = kyotenList,
+		tsunagariList = tsunagariList,
+		byId = byId,
+		reach = reach,
+		connected = connected,
+		params = p,
+		heitanButai = heitanButai,
+		heitanTsunagari = heitanTsunagari,
+		heitanReach = if same then reach else reachOf(heitanButai, kyotenList, heitanTsunagari),
+	}
+end
 
 -- 拠点 id に着いて、中にとどまっているか
 local function isArrived(butai: Butai, id: string): boolean
 	return butai.kyoten == id and butai.atKyoten and not butai.mokutekiKyoten
 end
 
--- 相手の拠点を通らずにたどれる、本陣へつながった自分の軍の拠点のうち、道のりが一番近いもの。無ければ nil
+-- 相手の拠点を通らずにたどれる、本陣へつながった自分の軍の拠点のうち、道のりが一番近いもの（向かう先。両軍の岩で測った
+-- 道のり）。無ければ nil
 local function closestConnected(ctx: Context): string?
 	local gun = ctx.butai.gun
 	return closest(ctx.kyotenList, ctx.reach, function(kyoten)
@@ -951,14 +1047,23 @@ local function closestConnected(ctx: Context): string?
 	end)
 end
 
--- つなぎ直すための最初の相手の拠点の候補。相手の拠点を通らずに着ける相手の軍か無所属の拠点（相手の本陣は除く）で、
--- 本陣へつながった自分の軍の拠点と、自分の軍が通れるつながりで結ばれたもの。無ければ、帰り道で相手の拠点を一番少なく
--- 通る道の最初の相手の拠点
+-- 孤立しているか。兵站の見方で、相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれない（#114 の PM判断 2026-10-24
+-- 15:45。自軍の落石の岩だけでたどれないときは孤立にしない）
+local function isKoritsu(ctx: Context): boolean
+	local gun = ctx.butai.gun
+	return closest(ctx.kyotenList, ctx.heitanReach, function(kyoten)
+		return kyoten.gun == gun and ctx.connected[kyoten.id] == true
+	end) == nil
+end
+
+-- つなぎ直すための最初の相手の拠点の候補。相手の拠点を通らずに着ける（両軍の岩で測った道のりで）相手の軍か無所属の拠点
+-- （相手の本陣は除く）で、本陣へつながった自分の軍の拠点と、自分の軍が兵站線で通れるつながりで結ばれたもの。無ければ、兵站の
+-- 見方の帰り道で相手の拠点を一番少なく通る道の最初の相手の拠点（着けるもの）
 local function saisetsuzokuCandidates(ctx: Context): { [string]: boolean }
 	local gun = ctx.butai.gun
 	local result: { [string]: boolean } = {}
 	local found = false
-	for _, tsunagari in ctx.tsunagariList do
+	for _, tsunagari in ctx.heitanTsunagari do
 		local blocked = tsunagari.blocked
 		if blocked and blocked[gun] then
 			continue
@@ -982,8 +1087,8 @@ local function saisetsuzokuCandidates(ctx: Context): { [string]: boolean }
 	if found then
 		return result
 	end
-	local sources, start = sourcesOf(ctx.butai, ctx.byId, ctx.kyotenList, ctx.tsunagariList)
-	local ok, first = wayHome(ctx.kyotenList, ctx.byId, ctx.tsunagariList, gun, ctx.connected, sources, start)
+	local sources, start = sourcesOf(ctx.heitanButai, ctx.byId, ctx.kyotenList, ctx.heitanTsunagari)
+	local ok, first = wayHome(ctx.kyotenList, ctx.byId, ctx.heitanTsunagari, gun, ctx.connected, sources, start)
 	if ok and first and ctx.reach[first] then
 		result[first] = true
 	end
@@ -1022,19 +1127,19 @@ local function assaultedKyoten(ctx: Context): string?
 end
 
 -- 攻め先 semesaki の後方を失ったか。後方は攻め先の手前の拠点（中にいれば一つ前に着いた拠点、向かっていれば最後に着いた拠点）。
--- 自分の軍の拠点でなくなるか、本陣へつながらなくなるか、攻め先との間のつながりを通れなくなったら失ったとみなす。
--- 後方が分からなければ、本陣へつながった自分の軍の拠点へ相手の拠点を通らずにたどれないとき失ったとみなす。
--- 攻め先が相手の拠点なことは数えない（後方がつながっていれば、ふだんどおり攻める）
+-- 自分の軍の拠点でなくなるか、本陣へつながらなくなるか、攻め先との間のつながりを兵站線で通れなくなったら失ったとみなす。
+-- 後方が分からなければ、孤立しているとき（isKoritsu）失ったとみなす。どれも兵站の見方で測り、自軍の落石の岩だけでは失わない
+-- （#114 の PM判断 2026-10-24 15:45）。攻め先が相手の拠点なことは数えない（後方がつながっていれば、ふだんどおり攻める）
 local function rearLost(ctx: Context, semesaki: string): boolean
 	local butai = ctx.butai
 	local rear = if butai.kyoten == semesaki then butai.prevKyoten else butai.kyoten
 	local item = if rear then ctx.byId[rear] else nil
 	if not item then
-		return closestConnected(ctx) == nil
+		return isKoritsu(ctx)
 	end
 	return item.gun ~= butai.gun
 		or not ctx.connected[item.id]
-		or blockedBetween(ctx.tsunagariList, item.id, semesaki, butai.gun)
+		or blockedBetween(ctx.heitanTsunagari, item.id, semesaki, butai.gun)
 end
 
 -- 攻め先の後方を失ったときの判断。迂回路で本陣へつながった自分の軍の拠点へ下がるか（撤退）、
@@ -1176,7 +1281,7 @@ local function decideSpecial(ctx: Context): Decision?
 			return toward(ctx.reach, target, "Saisetsuzoku")
 		end
 	end
-	if closestConnected(ctx) == nil then
+	if isKoritsu(ctx) then
 		return decideKoritsu(ctx)
 	end
 	return nil
@@ -1196,19 +1301,9 @@ function Hoshin.decide(
 	local opponent = Gun.opponentOf(butai.gun)
 
 	-- 孤立と撤退は攻略の部隊だけが判断する
-	local connected = if butai.hoshin == "Koryaku"
-		then Hoshin.honjinConnected(kyotenList, tsunagariList, butai.gun)
-		else nil
-	if connected then
-		local special = decideSpecial({
-			butai = butai,
-			kyotenList = kyotenList,
-			tsunagariList = tsunagariList,
-			byId = byId,
-			reach = reach,
-			connected = connected,
-			params = p,
-		})
+	local ctx = if butai.hoshin == "Koryaku" then contextOf(butai, kyotenList, tsunagariList, byId, reach, p) else nil
+	if ctx then
+		local special = decideSpecial(ctx)
 		if special then
 			return special
 		end
@@ -1638,10 +1733,6 @@ function Hoshin.decideSeiatsuSaisetsuzoku(
 	if shindan.decision.kind == "Kyoten" or heisu == nil or heisu <= 0 or walker.shuryo or walker.override then
 		return result
 	end
-	local connected = Hoshin.honjinConnected(kyotenList, tsunagariList, gun)
-	if not connected then
-		return result
-	end
 	local butai: Butai = {
 		id = walker.id,
 		gun = gun,
@@ -1655,15 +1746,10 @@ function Hoshin.decideSeiatsuSaisetsuzoku(
 		heisu = heisu,
 		previous = previous,
 	}
-	local ctx: Context = {
-		butai = butai,
-		kyotenList = kyotenList,
-		tsunagariList = tsunagariList,
-		byId = byId,
-		reach = reachOf(butai, kyotenList, tsunagariList),
-		connected = connected,
-		params = p,
-	}
+	local ctx = contextOf(butai, kyotenList, tsunagariList, byId, reachOf(butai, kyotenList, tsunagariList), p)
+	if not ctx then
+		return result
+	end
 	if attacking then
 		result.saisetsuzoku = toward(ctx.reach, target :: string, "Saisetsuzoku")
 		return result
@@ -1768,19 +1854,17 @@ function Hoshin.decideTanki(
 	if mode == "Totsugeki" then
 		return Hoshin.decide(walker, kyotenList, tsunagariList, tekiList, p)
 	end
-	local connected = Hoshin.honjinConnected(kyotenList, tsunagariList, jonin.gun)
-	if not connected then
+	local ctx = contextOf(
+		walker,
+		kyotenList,
+		tsunagariList,
+		indexById(kyotenList),
+		reachOf(walker, kyotenList, tsunagariList),
+		p
+	)
+	if not ctx then
 		return stay("KeiroNashi")
 	end
-	local ctx: Context = {
-		butai = walker,
-		kyotenList = kyotenList,
-		tsunagariList = tsunagariList,
-		byId = indexById(kyotenList),
-		reach = reachOf(walker, kyotenList, tsunagariList),
-		connected = connected,
-		params = p,
-	}
 	local home = closestConnected(ctx)
 	if home then
 		return toward(ctx.reach, home, "Toppa")
@@ -1961,8 +2045,10 @@ end
 --   いる拠点は、相手の拠点でも出られる）。相手の拠点は通り抜けない。将の今いる道に自分の軍を止める落石の岩があれば（walker の
 --   iwa と上忍の hashi）、道に沿って岩を越えずに向かえる端の拠点からだけ測り、まっすぐ向かう拠点も岩を横切るものは使わない
 --   （#99 の PM判断 2026-10-23 17:45。増援を岩の向こうに出さない）
--- - 本陣へたどれなければ、孤立（#102 の攻略の部隊の孤立と同じ。相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれない）
---   として nil。一覧に軍の本陣が無ければ（孤立を判断しない）、たどれる自分の軍の拠点から選ぶ
+-- - 本陣へたどれなければ nil。孤立（#102 の攻略の部隊の孤立と同じ。相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれない）
+--   のときと、落石の岩（自軍が落とした岩も）で道が塞がれているだけのとき（兵站線はつながっている。zoenIwaDake。#114 の PM判断
+--   2026-10-24 15:45）がある。どちらも増援を岩の向こうに出さない。一覧に軍の本陣が無ければ（孤立を判断しない）、たどれる自分の軍の
+--   拠点から選ぶ
 -- - 本陣への道筋が kyori より長ければそれを返す（後方寄り）。将が本陣の近くにいて短ければ、たどれるほかの自分の軍の拠点のうち、
 --   道筋が kyori より長いものの道のりが一番近い拠点、それも無ければ一番長い道筋を返す（足元に湧かせない。決めるのは Zoen.shutsugenOf）
 -- - 点の並びは将の位置から始め、今いる道の上なら道の経由点に沿って端の拠点へ、まっすぐ向かう拠点ならその中心へ、拠点から次の拠点へは
@@ -2017,6 +2103,23 @@ function Hoshin.zoenMichi(
 		end
 	end
 	return best or longest
+end
+
+-- 増援の道筋（zoenMichi）が本陣へたどれず nil のとき、それが孤立でなく、落石の岩で道が塞がれているだけか（#114 の PM判断
+-- 2026-10-24 15:45「道を通れない」と「兵站が切れた」を分ける。増援を岩の向こうに出さないのはどちらも同じ）。兵站の見方
+-- （heitanViewOf。自軍の落石の岩は道を塞がない）で、zoenMichi と同じ測り方で軍の本陣へたどれれば true。一覧に軍の本陣が
+-- 無いか、兵站の見方でもたどれなければ false（孤立）
+function Hoshin.zoenIwaDake(walker: Butai, kyotenList: { Kyoten }, tsunagariList: { Tsunagari }): boolean
+	local gun = walker.gun
+	local honjin = honjinOf(kyotenList, gun)
+	if not honjin then
+		return false
+	end
+	local view, viewTsunagari = heitanViewOf(walker, tsunagariList)
+	local byId = indexById(kyotenList)
+	local sources, start = sourcesOf(view, byId, kyotenList, viewTsunagari)
+	local dist = searchPrev(byId, neighborsOf(byId, viewTsunagari, gun), gun, sources, start)
+	return dist[honjin] ~= nil
 end
 
 -- 将へ走る増援の迂回路（#99 の PM判断 2026-10-23 17:45「増援の部隊データを同じ通行判定へつなぐ」）。zoen は増援の部隊（今の位置と、

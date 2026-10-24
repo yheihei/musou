@@ -9,6 +9,9 @@
 --   離れると抜ける形にしない。前の「使った軍の個体は通り抜ける」（2026-10-21 22:25 の PM判断）はやめた
 -- - 兵站への効果（兵站線を切って区間の先の拠点を孤立させる）は、今までどおり発動者の相手の軍だけ（koukaOf の heitansen）。
 --   移動を止める軍と分けて持ち、発動者の軍の兵站線と士気は変えない
+-- - 「道を通れない」と「兵站が切れた」を分ける（#114 の PM判断 2026-10-24 15:45）。部隊の孤立・撤退の判断（Hoshin の兵站の
+--   見方）は兵站線を切る岩だけで測り、自軍の落石だけが理由なら孤立・撤退・兵站切れの扱いにしない。移動の行き先は両軍の岩で
+--   測り、通れる道へ迂回し、道が無ければ今いる側で待つ（増援を岩の向こうに出して解決しない）
 --
 -- 試合の終わりまで残すか
 -- - 試合の終わりは、決着・出撃し直し・ロビーへの戻り（秘計の効果をすべて解除するとき）。残した岩もそこで消える
@@ -74,8 +77,10 @@ export type Kekka = { nokosu: boolean, riyu: Riyu? }
 export type Narabi = { x: number, z: number, ux: number, uz: number, hu: number, hv: number }
 
 -- ある軍を止める岩を落とした落石地点（方針の判断に渡す。#99 の PM判断 2026-10-23 15:45）。chiten は落石地点 ID、
--- kyotenA・kyotenB は塞いだ区間（つながりの両端の拠点 ID）、narabi は岩の並び
-export type Fusagi = { chiten: string, kyotenA: string, kyotenB: string, narabi: Narabi }
+-- kyotenA・kyotenB は塞いだ区間（つながりの両端の拠点 ID）、narabi は岩の並び、heitansen はその岩が兵站線を切る軍（発動者の
+-- 相手の軍。Kouka の heitansen）。heitansen を省いた岩は、どの軍の兵站線も切る岩とみなす（孤立・撤退の判断でも岩を見る。
+-- Hoshin の兵站の見方。#114 の PM判断 2026-10-24 15:45）
+export type Fusagi = { chiten: string, kyotenA: string, kyotenB: string, narabi: Narabi, heitansen: Gun.Gun? }
 
 -- 並びの中の岩の、上から見た円。並ぶ向きの位置 u と半径 r
 export type Maru = { u: number, r: number }

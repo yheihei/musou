@@ -37,7 +37,9 @@
 -- - 落石の岩（#99 の PM判断 2026-10-23 17:45「増援の部隊データを同じ通行判定へつなぐ」）。増援の軍を止める岩（RakusekiService.iwaListOf。
 --   #114 の PM判断 2026-10-24 から、どちらの軍が落とした岩も）を、方針で動く部隊と同じ通行判定で見る（決まりは Zoen.luau の冒頭）
 --   - 出す: 将から本陣へ戻る道筋は、将の今いる道の岩を越えずに測る（HoshinService.zoenMichiOf）。念のため、出す位置から将への道筋が
---     岩を横切るか並びの中へ入るなら出さず、予備兵を減らさずに次の間隔で出し直す（出せない理由 Iwa）
+--     岩を横切るか並びの中へ入るなら出さず、予備兵を減らさずに次の間隔で出し直す（出せない理由 Iwa）。本陣へ戻る道筋が無いのが、
+--     兵站線ではつながっていて岩（自軍が落とした岩も）で道が塞がれているだけなら、孤立（Koritsu）と分けて IwaMichi にする
+--     （HoshinService.zoenIwaDakeOf。#114 の PM判断 2026-10-24 15:45。どちらも増援を岩の向こうに出さず、次の間隔で確かめ直す）
 --   - 走る: 間隔ごとに、残りの道筋（将の跡を足した後）が岩を横切るか並びの中へ入るなら、増援と将の両方から岩を越えずに測った迂回路
 --     （HoshinService.zoenUkairoOf）へ引き直す。迂回路も無ければ、今いる側の今の位置（ButaiService が岩の手前で止めた所）で止めて待ち、
 --     間隔ごとに迂回路を求め直して、岩が消えるか将が向かえる所へ動いたら走り出す（止めたままにしない。将は増援を待たない）。
@@ -65,8 +67,9 @@ local KyotenService = require(script.Parent.KyotenService)
 local RakusekiService = require(script.Parent.RakusekiService)
 
 -- 軍団ごとの便と合流の数。bin は出した便の数、binHei は出した兵の合計、gouryu は合流した便の数、gouryuHei は合流した兵の合計、
--- shippai は出す位置が無いか・道筋が落石の岩を横切るか・戦場に足せずに出せなかった回数（同じ理由が続く間は1回）、ukai は走る増援を
--- 岩のために迂回路へ引き直した回数、iwaMachi は迂回路が無くて岩の手前で待ち始めた回数（#99）
+-- shippai は出す位置が無いか・道筋が落石の岩を横切るか・将から本陣へ戻る道を岩が塞いでいるか（孤立は数えない）・戦場に足せずに
+-- 出せなかった回数（同じ理由が続く間は1回）、ukai は走る増援を岩のために迂回路へ引き直した回数、iwaMachi は迂回路が無くて岩の
+-- 手前で待ち始めた回数（#99）
 export type Kazu = {
 	bin: number,
 	binHei: number,
@@ -78,7 +81,8 @@ export type Kazu = {
 }
 
 -- 最近の出来事。kind は Bin（出した）・Gouryu（合流した）・Ichinashi（出す位置が無い）・Iwa（出す位置から将への道筋が落石の岩を
--- 横切るので出さない）・Shippai（戦場に足せない）・Koritsu（孤立で手配を外した）・Hanare（上忍が撃破されて、上忍なしの部隊として
+-- 横切るので出さない）・Shippai（戦場に足せない）・Koritsu（孤立で手配を外した）・IwaMichi（兵站線はつながっているが、将から
+-- 本陣へ戻る道を落石の岩が塞いでいるので手配を外した。#114）・Hanare（上忍が撃破されて、上忍なしの部隊として
 -- 残した）・Ukai（走る増援を岩のために迂回路へ引き直した。kyori は迂回路の道のり、machi は岩の手前で待っていた秒）・IwaMachi
 -- （迂回路が無いので岩の手前で待ち始めた）
 export type Dekigoto = {
@@ -633,12 +637,20 @@ function ZoenService.step(current: Gundan.State, gundan: Gundan.Gundan, jonin: J
 	end
 	local michi = HoshinService.zoenMichiOf(jonin.id, ledId, Config.Zoen.Kyori)
 	if not michi then
-		-- 孤立（本陣へ戻る道筋が無い）。手配を外し、次の間隔で確かめ直す
+		-- 本陣へ戻る道筋が無い。手配を外し、次の間隔で確かめ直す。兵站線ではつながっていて、落石の岩（自軍が落とした岩も）で
+		-- 道が塞がれているだけなら孤立と分ける（IwaMichi。#114 の PM判断 2026-10-24 15:45。増援を岩の向こうに出さないのは同じ）
 		nextAtOf[gundan.id] = nil
-		fusei(
-			"Koritsu",
-			`軍団 {gundan.id} は孤立しているので増援を出さない（予備兵 {gundan.yobihei}）`
-		)
+		if HoshinService.zoenIwaDakeOf(jonin.id, ledId) then
+			fusei(
+				"IwaMichi",
+				`軍団 {gundan.id} の将から本陣へ戻る道を落石の岩が塞いでいるので、増援を出さない（孤立ではない。予備兵 {gundan.yobihei}）`
+			)
+		else
+			fusei(
+				"Koritsu",
+				`軍団 {gundan.id} は孤立しているので増援を出さない（予備兵 {gundan.yobihei}）`
+			)
+		end
 		return
 	end
 	local shutsugen = Zoen.shutsugenOf(michi.points)
