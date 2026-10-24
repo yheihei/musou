@@ -1,13 +1,23 @@
 --!strict
--- 秘計の落石の岩を試合の終わりまで残すか（#114 の PM判断 2026-10-21 20:03 の比べる設定）の判断と、岩の並びの外へ寄せる計算。
--- 値は Config.luau の Rakuseki 節にある。岩を落とす・消す・区間を塞ぐのはサーバーの RakusekiService。
+-- 秘計の落石の岩の効果の対象と、試合の終わりまで残すか（#114 の PM判断 2026-10-21 20:03 の比べる設定）の判断と、岩の並びの外へ
+-- 寄せる計算。値は Config.luau の Rakuseki 節にある。岩を落とす・消す・区間を塞ぐのはサーバーの RakusekiService。
 -- Roblox の API は使わない。
 --
+-- 効果の対象（#114 の PM判断 2026-10-24「落石は味方軍も通り抜けない」。本人の実2人プレイで味方軍が岩を通り抜けた）
+-- - 見えている岩は、プレイヤーと両軍（味方軍・敵軍）の移動を止める（koukaOf の tomeru）。当たり判定・部隊のデータの一歩・
+--   方針の道のり（tsukoFukaOf）・個体を出す・置き直す位置・交戦を始める相手（hedateOf）に同じ岩を当て、近くでは止まるのに
+--   離れると抜ける形にしない。前の「使った軍の個体は通り抜ける」（2026-10-21 22:25 の PM判断）はやめた
+-- - 兵站への効果（兵站線を切って区間の先の拠点を孤立させる）は、今までどおり発動者の相手の軍だけ（koukaOf の heitansen）。
+--   移動を止める軍と分けて持ち、発動者の軍の兵站線と士気は変えない
+--
+-- 試合の終わりまで残すか
 -- - 試合の終わりは、決着・出撃し直し・ロビーへの戻り（秘計の効果をすべて解除するとき）。残した岩もそこで消える
 -- - 残すのは、比べる設定が入っていて、区画の残してよい地点（Rakuseki 節の Eizoku.Chiten）に書いた地点の岩だけ。
 --   残さない岩は、今までどおり Hikei 節の Duration.Rakuseki の秒で消える
 -- - 書いた地点でも、塞ぐ区間（つながり）の両端が、その区間を通らずにほかのつながりでつながらなければ残さない（一本道）。
---   同じ軍を塞いで残している岩の区間も通れないものとして数え、合わせて両端が切れるなら残さない（分断）。
+--   同じ軍の移動を止めて残している岩の区間も通れないものとして数え、合わせて両端が切れるなら残さない（分断）。岩はどちらの軍の
+--   移動も止めるので、どちらの軍が落とした岩も合わせて数える（#114 の PM判断 2026-10-24。前は兵站線を切る軍ごとに数えていて、
+--   両軍が別の地点に落とすと、残した岩どうしで自分の軍の本陣と前線の間を切りえた）。
 --   残すかは岩を落とした順に決めるので、先に残した岩は後から落とした岩で変わらない
 -- - 迂回できるかは、ステージのつながりの形だけで決める（拠点の所属・時間で消える岩・兵糧庫は見ない）。
 --   相手の拠点を取り返さないと通れない道も迂回路に数える。占領を込みにした部隊の迂回と帰還は、テストプレイで確かめる
@@ -21,7 +31,8 @@
 -- - yokogiru は、2点を結ぶ線分が並びを横切るか（部隊の位置から見て、下忍の個体を出す位置の候補が岩の向こうか）。
 --   kasanaru は、寄せた先がほかの体に重なるか（並びの縁の外の線に寄せた体が集まって重ならないよう、その候補を選ばない）。
 --   yokogiruMichi は、点の並びをたどる道筋のどこかの区間が並びを横切るか（部隊のデータが進む一歩と、方針の判断でまっすぐ向かう
---   道筋が、その軍を止める岩を横切らないか。#99 の PM判断 2026-10-23 15:45）
+--   道筋が、その軍を止める岩を横切らないか。#99 の PM判断 2026-10-23 15:45）。hedateOf は、交戦を始められる距離の敵味方の部隊の
+--   間を岩が隔てるか（#114 の PM判断 2026-10-24。岩越しに交戦を始めない）
 -- - modoriOf は、部隊の下忍の個体が戦う相手のいないときに戻る位置の中心（部隊の位置）を、個体ごとの自分の位置（部隊の周りの
 --   半径 spread の円）が並びにかからない所まで、sotoOf と同じ決まりで部隊の今いる側へ寄せる（余裕に円の半径を足す）。
 --   部隊のデータの位置は岩の並びの手前まで来たり、岩を落とした所にいたりして並びの中や縁へ来るので、自分の位置が岩の中になった
@@ -38,16 +49,21 @@ export type Kukan = { kyotenA: string, kyotenB: string }
 -- - Settei 比べる設定が切
 -- - Taishogai 区画の残してよい地点（Rakuseki 節の Eizoku.Chiten）に無い
 -- - Ipponmichi 一本道。塞ぐと区間の両端がほかのつながりでつながらない
--- - Bundan 分断。同じ軍を塞いで残している岩と合わせると、区間の両端がつながらない
+-- - Bundan 分断。同じ軍の移動を止めて残している岩（どちらの軍が落とした岩も）と合わせると、区間の両端がつながらない
 export type Riyu = "Settei" | "Taishogai" | "Ipponmichi" | "Bundan"
+
+-- 落石の岩の効果の対象。heitansen は兵站線を切る軍（発動者の相手の軍）、tomeru は移動を止める軍（両軍）
+export type Kouka = { heitansen: Gun.Gun, tomeru: { Gun.Gun } }
 
 -- 落とした岩。落とした順に並べて渡す
 export type Iwa = {
 	-- 落石地点 ID
 	chiten: string,
 	kukan: Kukan,
-	-- 通れなくした軍（発動者の相手の軍）
+	-- 兵站線を切る軍（発動者の相手の軍。Kouka の heitansen）
 	gun: Gun.Gun,
+	-- 移動を止める軍（Kouka の tomeru）
+	tomeru: { Gun.Gun },
 }
 
 -- 岩ごとに決めたこと。残さないときは理由を添える
@@ -93,13 +109,23 @@ local EPS = 1e-6
 
 local Rakuseki = {}
 
+-- 軍 userGun が落とす岩の効果の対象（#114 の PM判断 2026-10-24）。兵站線を切るのは相手の軍だけ、移動を止めるのは両軍
+function Rakuseki.koukaOf(userGun: Gun.Gun): Kouka
+	return { heitansen = Gun.opponentOf(userGun), tomeru = table.clone(Gun.list) }
+end
+
+-- 移動を止める軍 tomeru（Kouka の tomeru）の岩が、軍 gun の移動を止めるか。gun を省くとプレイヤー（どの岩にも止まる）
+function Rakuseki.tomeruKa(tomeru: { Gun.Gun }, gun: Gun.Gun?): boolean
+	return gun == nil or table.find(tomeru, gun) ~= nil
+end
+
 -- 区画の残してよい地点の ID（Rakuseki 節の Eizoku.Chiten。表は写し）。書いていない区画は空
 function Rakuseki.taishoOf(kukaku: string): { string }
 	return table.clone(Config.Rakuseki.Eizoku.Chiten[kukaku] or {})
 end
 
 -- 区間を塞いでも、両端の拠点がほかのつながりでつながるか（迂回路があるか）。
--- tsunagari はステージのつながりの全部、fusagi はほかに通れないものとして数える区間（同じ軍を塞いで残している岩の区間）。
+-- tsunagari はステージのつながりの全部、fusagi はほかに通れないものとして数える区間（同じ軍の移動を止めて残している岩の区間）。
 -- 同じ両端のつながりは向きによらず同じ区間とみなす。両端の拠点がつながりに無ければ false
 function Rakuseki.ukaiDekiru(tsunagari: { Kukan }, kukan: Kukan, fusagi: { Kukan }?): boolean
 	local closed: { [string]: boolean } = { [Haichi.pairKey(kukan.kyotenA, kukan.kyotenB)] = true }
@@ -138,9 +164,19 @@ end
 -- tsunagari はステージのつながりの全部。返す表は岩と同じ順
 function Rakuseki.kimeru(iwa: { Iwa }, enabled: boolean, taisho: { string }, tsunagari: { Kukan }): { Kekka }
 	local result: { Kekka } = {}
-	-- 軍ごとの、その軍を塞いで残すと決めた岩の区間
-	local nokoshita: { [Gun.Gun]: { Kukan } } = {}
+	-- 残すと決めた岩
+	local nokoshita: { Iwa } = {}
 	for index, item in iwa do
+		-- 残している岩のうち、この岩と同じ軍の移動を止める岩の区間（岩はどちらの軍も止めるので、ふつうは残している岩すべて）
+		local fusagi: { Kukan } = {}
+		for _, other in nokoshita do
+			for _, gun in item.tomeru do
+				if Rakuseki.tomeruKa(other.tomeru, gun) then
+					table.insert(fusagi, other.kukan)
+					break
+				end
+			end
+		end
 		local kekka: Kekka
 		if not enabled then
 			kekka = { nokosu = false, riyu = "Settei" }
@@ -148,15 +184,30 @@ function Rakuseki.kimeru(iwa: { Iwa }, enabled: boolean, taisho: { string }, tsu
 			kekka = { nokosu = false, riyu = "Taishogai" }
 		elseif not Rakuseki.ukaiDekiru(tsunagari, item.kukan) then
 			kekka = { nokosu = false, riyu = "Ipponmichi" }
-		elseif not Rakuseki.ukaiDekiru(tsunagari, item.kukan, nokoshita[item.gun]) then
+		elseif not Rakuseki.ukaiDekiru(tsunagari, item.kukan, fusagi) then
 			kekka = { nokosu = false, riyu = "Bundan" }
 		else
 			kekka = { nokosu = true, riyu = nil }
-			local list = nokoshita[item.gun] or {}
-			table.insert(list, item.kukan)
-			nokoshita[item.gun] = list
+			table.insert(nokoshita, item)
 		end
 		result[index] = kekka
+	end
+	return result
+end
+
+-- 方針の判断の道のり（部隊の経路と、増援の道筋・部隊を失った上忍の合流先）で、つながり kukan を通れない軍（Hoshin のつながりの
+-- blocked）。heitansen は兵站線でそのつながりを通れない軍（HeitansenService.blockedOf。落石の兵站の効果は発動者の相手の軍だけで、
+-- 窓口の BlockTsunagari もここ）、iwa は今ある岩。区間（向きは問わない）に岩があれば、その岩が移動を止める軍（両軍）も通れない
+-- （#114 の PM判断 2026-10-24。見えている岩を横切る道を経路に選ばない）。どの軍も通れれば空
+function Rakuseki.tsukoFukaOf(kukan: Kukan, heitansen: { [Gun.Gun]: boolean }?, iwa: { Iwa }): { [Gun.Gun]: boolean }
+	local result: { [Gun.Gun]: boolean } = if heitansen then table.clone(heitansen) else {}
+	local key = Haichi.pairKey(kukan.kyotenA, kukan.kyotenB)
+	for _, item in iwa do
+		if Haichi.pairKey(item.kukan.kyotenA, item.kukan.kyotenB) == key then
+			for _, gun in item.tomeru do
+				result[gun] = true
+			end
+		end
 	end
 	return result
 end
@@ -327,6 +378,36 @@ function Rakuseki.yokogiruMichi(
 		cx, cz = point.x, point.z
 	end
 	return false
+end
+
+-- 交戦の相手を決める部隊の一覧 units（Kosen.match に渡す形）のうち、距離 distance 以内の敵味方の組で、部隊の位置を結ぶ線分が
+-- 岩の並びの一覧 list のどれか（縁ちょうどまで）を横切る組（Kosen.match の apart の形。部隊 ID から引く相手の部隊 ID）。
+-- 岩を挟んで交戦を始めない（#114 の PM判断 2026-10-24。岩は両軍の移動を止めるので、岩の両側の手前で止まった部隊が交戦すると、
+-- 個体は岩を越えて斬り合えず、データだけが岩越しに押し合う）。岩が無ければ空
+function Rakuseki.hedateOf(
+	units: { { id: string, gun: Gun.Gun, position: { x: number, z: number } } },
+	list: { Narabi },
+	distance: number
+): { [string]: { [string]: boolean } }
+	local result: { [string]: { [string]: boolean } } = {}
+	if #list == 0 then
+		return result
+	end
+	for i = 1, #units do
+		for j = i + 1, #units do
+			local a, b = units[i], units[j]
+			local dx, dz = b.position.x - a.position.x, b.position.z - a.position.z
+			if
+				a.gun ~= b.gun
+				and dx * dx + dz * dz <= distance * distance
+				and Rakuseki.yokogiru(list, a.position.x, a.position.z, b.position.x, b.position.z, 0)
+			then
+				result[a.id] = result[a.id] or {}
+				result[a.id][b.id] = true
+			end
+		end
+	end
+	return result
 end
 
 -- 半径 r の体を (x, z) に置くと、ほかの体の一覧 karada のどれかに重なるか（体の中心の水平の距離が半径の和より近い。

@@ -27,7 +27,8 @@ export type Tsunagari = {
 	-- 両端の拠点 ID
 	kyotenA: string,
 	kyotenB: string,
-	-- 通れない軍。落石で塞いだ区間は、相手の軍にだけ通れなくする
+	-- 通れない軍。落石で塞いだ区間は、相手の軍にだけ通れなくする（兵站線を切るのは相手の軍だけ。岩が止める移動は両軍で、
+	-- 方針の道のりは Rakuseki.tsukoFukaOf。#114 の PM判断 2026-10-24）
 	blocked: { [Gun.Gun]: boolean }?,
 }
 

@@ -2017,7 +2017,7 @@ test(
 )
 
 test(
-	"岩を渡さない部隊（岩に止められない軍）と、今いる道に岩の無い部隊は、今までと同じ判断（#99。通れる軍の決まりは変えない）",
+	"岩を渡さない部隊と、今いる道に岩の無い部隊は、今までと同じ判断（#99。通れる軍の決まりは変えない）",
 	function()
 		local kyotenList, tsunagariList = shiken()
 		block(tsunagariList, "Chuo", "Higashi", "Tekigun")

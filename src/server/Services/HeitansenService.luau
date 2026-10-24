@@ -6,7 +6,8 @@
 --   決着とロビーのフェーズへの戻りで片付ける
 -- - 拠点が制圧されたとき（KyotenService.seiatsu）、つながりを通れなくしたときと戻したとき、
 --   孤立しない拠点を指定したときと外したときに求め直す
--- - つながりは軍ごとに通れなくできる（落石は、使った軍の相手の軍にだけ通れなくする）
+-- - つながりは軍ごとに通れなくできる（落石は、使った軍の相手の軍の兵站線だけを切る。#114 の PM判断 2026-10-24 から岩は両軍の
+--   移動を止めるが、兵站線と孤立と士気は相手の軍だけ）
 -- - 孤立しない拠点（兵糧庫）は、兵站線が切れても孤立しない。そこから先へは兵站線を延ばさない。
 --   指定は拠点が制圧されると外れる
 -- - 孤立した拠点は守備を補充しない。孤立は KyotenService.setKoritsuProvider で渡し、
@@ -93,7 +94,8 @@ function HeitansenService.isMattan(kyotenId: string): boolean
 	return Heitansen.isMattan(current, tsunagariList, { id = kyoten.id, gun = kyoten.gun, honjin = kyoten.honjin })
 end
 
--- つながりを通れない軍（落石で塞いだ軍）。出撃したステージにそのつながりが無いか、どの軍も通れるなら空
+-- つながりを兵站線で通れない軍（落石で兵站線を切った軍。岩が止める移動は両軍で、方針の道のりは RakusekiService.tsukoFukaOf）。
+-- 出撃したステージにそのつながりが無いか、どの軍も通れるなら空
 function HeitansenService.blockedOf(kyotenA: string, kyotenB: string): { [Gun.Gun]: boolean }
 	local tsunagari = findTsunagari(kyotenA, kyotenB)
 	local blocked = tsunagari and tsunagari.blocked

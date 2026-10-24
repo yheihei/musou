@@ -8,10 +8,9 @@
 --   地面や建物（Default）とはどれもぶつかる
 -- - プレイヤーどうしはぶつかる
 -- - キャラクターに後から足した部品（武器、見た目の差し替え）も同じグループにする
--- - 秘計の落石の岩は、使った軍の相手の軍の下忍と上忍の個体と、軍に関係なくプレイヤーを止める
---   （#114 の PM判断 2026-10-21 22:25。見える岩をすり抜けない）。使った軍の個体は通り抜ける。
---   敵軍の個体を止める岩は RakusekiTekigun（Enemy と Player とぶつかる）、味方軍の個体を止める岩は RakusekiMikatagun
---   （Mikatagun と Player とぶつかる）。味方軍の個体は、上忍と首領の個体（#91）と下忍の個体（#82）
+-- - 秘計の落石の岩（Rakuseki）は、プレイヤーと、軍に関係なく両軍の下忍と上忍と首領の個体を止める（#114 の PM判断
+--   2026-10-24「落石は味方軍も通り抜けない」。見えている岩は誰もすり抜けない）。前は使った軍の個体を通す2つのグループ
+--   （RakusekiTekigun・RakusekiMikatagun）に分けていた。兵站線を切るのは今までどおり相手の軍だけ（RakusekiService）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PhysicsService = game:GetService("PhysicsService")
@@ -23,8 +22,7 @@ local CollisionGroups = {}
 CollisionGroups.PLAYER = "Player"
 CollisionGroups.ENEMY = "Enemy"
 CollisionGroups.MIKATAGUN = "Mikatagun"
-CollisionGroups.RAKUSEKI_TEKIGUN = "RakusekiTekigun"
-CollisionGroups.RAKUSEKI_MIKATAGUN = "RakusekiMikatagun"
+CollisionGroups.RAKUSEKI = "Rakuseki"
 
 local registered = false
 
@@ -39,8 +37,7 @@ function CollisionGroups.setup()
 			CollisionGroups.PLAYER,
 			CollisionGroups.ENEMY,
 			CollisionGroups.MIKATAGUN,
-			CollisionGroups.RAKUSEKI_TEKIGUN,
-			CollisionGroups.RAKUSEKI_MIKATAGUN,
+			CollisionGroups.RAKUSEKI,
 		}
 	do
 		if not PhysicsService:IsCollisionGroupRegistered(name) then
@@ -53,23 +50,15 @@ function CollisionGroups.setup()
 		PhysicsService:CollisionGroupSetCollidable(kotai, CollisionGroups.ENEMY, false)
 		PhysicsService:CollisionGroupSetCollidable(kotai, CollisionGroups.MIKATAGUN, false)
 	end
-	-- 落石の岩はどちらの軍の岩でもプレイヤーを止める。敵軍の個体を止める岩は Enemy を、味方軍の個体を止める岩は Mikatagun を止め、
-	-- 使った軍の個体は通す
-	for _, rock in { CollisionGroups.RAKUSEKI_TEKIGUN, CollisionGroups.RAKUSEKI_MIKATAGUN } do
-		PhysicsService:CollisionGroupSetCollidable(rock, CollisionGroups.PLAYER, true)
+	-- 落石の岩は、プレイヤーと両軍の個体を止める
+	for _, group in { CollisionGroups.PLAYER, CollisionGroups.ENEMY, CollisionGroups.MIKATAGUN } do
+		PhysicsService:CollisionGroupSetCollidable(CollisionGroups.RAKUSEKI, group, true)
 	end
-	PhysicsService:CollisionGroupSetCollidable(CollisionGroups.RAKUSEKI_MIKATAGUN, CollisionGroups.ENEMY, false)
-	PhysicsService:CollisionGroupSetCollidable(CollisionGroups.RAKUSEKI_TEKIGUN, CollisionGroups.MIKATAGUN, false)
 end
 
 -- 軍 gun の NPC の個体のグループ
 function CollisionGroups.kotaiGroupOf(gun: Gun.Gun): string
 	return if gun == "Tekigun" then CollisionGroups.ENEMY else CollisionGroups.MIKATAGUN
-end
-
--- 軍 blockedGun の個体だけを止める落石の岩のグループ
-function CollisionGroups.rakusekiGroupOf(blockedGun: Gun.Gun): string
-	return if blockedGun == "Tekigun" then CollisionGroups.RAKUSEKI_TEKIGUN else CollisionGroups.RAKUSEKI_MIKATAGUN
 end
 
 local function assign(instance: Instance, group: string)
