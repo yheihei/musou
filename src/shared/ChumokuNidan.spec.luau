@@ -310,7 +310,7 @@ test(
 )
 
 test(
-	"注目がいなくなったら、反対側の段に出していた武将へ移り、それもいなければ自分に一番近い味方軍の武将（首領も。もっと近い敵軍の武将より先）へ移る",
+	"注目がいなくなったら、反対側の段に出していた武将へ移り、それもいなければ自分に一番近い武将（両軍のどちらでも。首領も）へ移る",
 	function()
 		local state = step(ChumokuNidan.newState(), {
 			hikiiru("ShikenJonin1", "Teki1", "Tekigun", 0, -100, "Mikata1"),
@@ -322,14 +322,75 @@ test(
 		state = step(state, { hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 30, -100) }, 1, { look = MINAMI })
 		expect(state.chumoku.current).toBe("Jonin:ShikenJonin3")
 		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3" })
-		-- その味方の武将もいなくなった。自分に一番近い味方軍の武将へ（もっと近い敵将は選ばない）
+		-- その味方の武将もいなくなった。自分に一番近い武将（味方の首領）へ。周辺の距離の外の敵将2は下段に出さない
 		state = step(state, {
 			hikiiru("ShikenJonin4", "Mikata3", "Mikatagun", 100, 50),
 			tanki("IgaShuryo", "Mikatagun", -20, 10),
-			tanki("ShikenJonin2", "Tekigun", 5, 5),
+			tanki("ShikenJonin2", "Tekigun", 30, 30),
 		}, 2, { look = MINAMI })
 		expect(state.chumoku.current).toBe("Jonin:IgaShuryo")
-		expect(state.dan).toEqual({ Mikatagun = "Jonin:IgaShuryo", Tekigun = "Jonin:ShikenJonin2" })
+		expect(state.dan).toEqual({ Mikatagun = "Jonin:IgaShuryo" })
+	end
+)
+
+-- #119 の PM判断 2026-10-24 11:52 の場面。キャラクター（原点）の足元の東 8・南 6 に部隊を率いる敵将2、西 90 に戦いと関係の無い
+-- 単騎の味方将4がいる。カメラは北の 60 先の敵将1を見ている
+local function ashimotoTeki(): { Koho }
+	return {
+		hikiiru("ShikenJonin1", "Teki1", "Tekigun", 0, -60),
+		hikiiru("ShikenJonin2", "Teki2", "Tekigun", 8, 6),
+		tanki("ShikenJonin4", "Mikatagun", -90, 0),
+	}
+end
+
+test(
+	"注目がいなくなったら、遠めの戦いと関係の無い味方将より、足元の敵将を先に選んで下段に出し、上段は空けたまま（味方を先にしない）",
+	function()
+		local list = ashimotoTeki()
+		local state = step(ChumokuNidan.newState(), list, 0)
+		expect(ChumokuNidan.describe(state)).toBe("Chumoku=Jonin:ShikenJonin1;Mikatagun=-;Tekigun=Jonin:ShikenJonin1")
+		-- 敵将1が倒れ、カメラは南（向きの先に武将がいない）。反対側の段は空なので、両軍で一番近い敵将2（10）を注目にし、
+		-- 西 90 の味方将4（敵将2の周辺の外）は上段に出さない。待っても味方将4へ移らない
+		local after = { list[2], list[3] }
+		for index = 0, 8 do
+			state = step(state, after, 1 + index * 0.25, { look = MINAMI })
+			expect(ChumokuNidan.describe(state)).toBe(
+				"Chumoku=Jonin:ShikenJonin2;Mikatagun=-;Tekigun=Jonin:ShikenJonin2"
+			)
+		end
+		-- まだ選んでいないとき（出撃の直後など）も同じ
+		state = step(ChumokuNidan.newState(), after, 0, { look = MINAMI })
+		expect(ChumokuNidan.describe(state)).toBe("Chumoku=Jonin:ShikenJonin2;Mikatagun=-;Tekigun=Jonin:ShikenJonin2")
+		-- 味方の武将のほうが近ければ味方の武将を選び、上段に出す（下段は周辺の距離の内の敵将2）
+		state = step(ChumokuNidan.newState(), { list[2], tanki("ShikenJonin4", "Mikatagun", -4, 3) }, 0, {
+			look = MINAMI,
+		})
+		expect(ChumokuNidan.describe(state)).toBe(
+			"Chumoku=Jonin:ShikenJonin4;Mikatagun=Jonin:ShikenJonin4;Tekigun=Jonin:ShikenJonin2"
+		)
+		-- 敵将2も倒れ、味方将4も選ぶ距離の外へ離れた。武将がいないので2段とも出さない
+		state = step(state, { tanki("ShikenJonin4", "Mikatagun", -200, 0) }, 1, { look = MINAMI })
+		expect(ChumokuNidan.describe(state)).toBe("Chumoku=-;Mikatagun=-;Tekigun=-")
+	end
+)
+
+test(
+	"注目を移した後も、カメラで向けた武将へは今までの猶予で移り、カメラで選んだ注目は近くの武将に奪われない",
+	function()
+		local list = ashimotoTeki()
+		local state = step(ChumokuNidan.newState(), { list[2], list[3] }, 0, { look = MINAMI })
+		expect(state.chumoku.current).toBe("Jonin:ShikenJonin2")
+		-- 西の味方将4へカメラを向けると、ChumokuDelay 秒の後に移る
+		local nishi = { -1, 0 }
+		state = step(state, { list[2], list[3] }, 0.25, { look = nishi })
+		expect(state.chumoku.current).toBe("Jonin:ShikenJonin2")
+		state = step(state, { list[2], list[3] }, 0.9, { look = nishi })
+		expect(ChumokuNidan.describe(state)).toBe("Chumoku=Jonin:ShikenJonin4;Mikatagun=Jonin:ShikenJonin4;Tekigun=-")
+		-- 向きの先から外しても（南）、足元のもっと近い敵将2へは移らない
+		for index = 1, 8 do
+			state = step(state, { list[2], list[3] }, 1 + index * 0.25, { look = MINAMI })
+			expect(state.chumoku.current).toBe("Jonin:ShikenJonin4")
+		end
 	end
 )
 
@@ -536,18 +597,19 @@ test(
 			)
 			for _, start in { shuryo, ChumokuNidan.newState() } do
 				local state = step(start, list, 1)
-				-- 足元の敵将1と、カメラの向きの外の味方将3は向きでは選ばないので、自分に一番近い味方軍の武将を注目にする
-				expect(state.chumoku.current).toBe("Jonin:ShikenJonin3")
+				-- 足元の敵将1と、カメラの向きの外の味方将3は向きでは選ばないので、自分に一番近い武将（足元の敵将1）を注目にする
+				-- （#119 の PM判断 2026-10-24 11:52。前は味方軍の武将を先にして味方将3だった）。2段は同じ
+				expect(state.chumoku.current).toBe("Jonin:ShikenJonin1")
 				expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenJonin1" })
 				for index = 1, 8 do
 					state = step(state, list, 1 + index * 0.25)
 					expect(ChumokuNidan.describe(state)).toBe(
-						"Chumoku=Jonin:ShikenJonin3;Mikatagun=Jonin:ShikenJonin3;Tekigun=Jonin:ShikenJonin1"
+						"Chumoku=Jonin:ShikenJonin1;Mikatagun=Jonin:ShikenJonin3;Tekigun=Jonin:ShikenJonin1"
 					)
 				end
 			end
 		end
-		-- 味方の武将がいなければ、自分に一番近い敵軍の武将（足元の敵将1）を注目にする
+		-- 味方の武将がいなければ、敵将1の段だけ
 		local solo = { chuoRansen(true)[1], chuoRansen(true)[3] }
 		local state = step(ChumokuNidan.newState(), solo, 0)
 		expect(ChumokuNidan.describe(state)).toBe("Chumoku=Jonin:ShikenJonin1;Mikatagun=-;Tekigun=Jonin:ShikenJonin1")
@@ -577,7 +639,7 @@ test(
 )
 
 test(
-	"注目が ChumokuKeepDistance より遠ざかったら保たずに外し、すぐ自分に一番近い味方軍の武将へ移る。向け直せば近づいた武将へ移る",
+	"注目が ChumokuKeepDistance より遠ざかったら保たずに外し、すぐ自分に一番近い武将へ移る。向け直せば近づいた武将へ移る",
 	function()
 		local mikata = tanki("ShikenJonin3", "Mikatagun", 40, 30)
 		local function list(tekiZ: number): { Koho }
@@ -590,7 +652,7 @@ test(
 			state = step(state, list(z), index * 0.25, { look = { -1, 0 } })
 			expect(state.chumoku.current).toBe("Jonin:ShikenJonin2")
 		end
-		-- 保つ距離の外へ出たら、カメラが向いたままでも待たずに外し、近い味方の武将へ
+		-- 保つ距離の外へ出たら、カメラが向いたままでも待たずに外し、近い武将（味方将3）へ
 		state = step(state, list(-165), 1)
 		expect(state.chumoku.current).toBe("Jonin:ShikenJonin3")
 		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3" })
@@ -608,7 +670,7 @@ test(
 )
 
 test(
-	"注目がいなくなったときの移り先も ChumokuMaxDistance の内だけで、味方軍の武将がいなければ一番近い敵軍の武将、それもいなければ2段とも出さない",
+	"注目がいなくなったときの移り先も ChumokuMaxDistance の内だけで、選ぶ距離の外の反対側の段の武将より近くの武将、誰もいなければ2段とも出さない",
 	function()
 		-- 注目の敵将1の交戦相手の味方将3は 125 先、別の味方将4も 125 先、敵将2は東の 110
 		local mikata3 = hikiiru("ShikenJonin3", "Mikata1", "Mikatagun", 0, -125, "Teki1")
@@ -622,7 +684,7 @@ test(
 		}, 0)
 		-- 反対側の段は注目との関係で選ぶので、自分から 125 の味方将3も出す
 		expect(state.dan).toEqual({ Mikatagun = "Jonin:ShikenJonin3", Tekigun = "Jonin:ShikenJonin1" })
-		-- 敵将1が倒れ、カメラは南。反対側の段の味方将3も味方将4も選ぶ距離の外なので、一番近い敵軍の敵将2
+		-- 敵将1が倒れ、カメラは南。反対側の段の味方将3も味方将4も選ぶ距離の外なので、選ぶ距離の内の敵将2
 		state = step(state, { mikata3, mikata4, teki2 }, 1, { look = MINAMI })
 		expect(state.chumoku.current).toBe("Jonin:ShikenJonin2")
 		expect(state.dan).toEqual({ Tekigun = "Jonin:ShikenJonin2" })
@@ -631,12 +693,12 @@ test(
 		expect(state.chumoku.current).toBe(nil)
 		expect(state.dan).toEqual({})
 		expect(ChumokuNidan.describe(state)).toBe("Chumoku=-;Mikatagun=-;Tekigun=-")
-		-- 味方軍の武将が選ぶ距離の内にいれば、もっと近い敵軍の武将より先
+		-- 味方軍の武将が選ぶ距離の内にいても、もっと近い敵軍の武将を選ぶ（#119 の PM判断 2026-10-24 11:52）
 		state = step(ChumokuNidan.newState(), {
 			tanki("ShikenJonin4", "Mikatagun", -100, 0),
 			tanki("ShikenJonin2", "Tekigun", 20, 0),
 		}, 0, { look = MINAMI })
-		expect(state.chumoku.current).toBe("Jonin:ShikenJonin4")
+		expect(state.chumoku.current).toBe("Jonin:ShikenJonin2")
 	end
 )
 

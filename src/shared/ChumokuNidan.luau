@@ -12,8 +12,9 @@
 --   広げて決める。自分のキャラクターから測ったカメラの向きの ChumokuAngle 度以内で向きの差が一番小さい武将へ、
 --   ChumokuDelay 秒（そばの武将は ChumokuNearDelay 秒）の猶予を置いて移り、角度の中に武将がいない間（武将のいない拠点だけを
 --   見ているときも）は今の注目のまま。注目がいなくなったら、反対側の段に出していた武将（同じ地点の相手）へ、それもいなければ
---   自分に一番近い味方軍の武将、それもいなければ自分に一番近い敵軍の武将へすぐ移る。窓口の SetChumoku で決めた武将（pinned）が
---   いれば、カメラの向きより先にそれを注目にする
+--   自分に一番近い武将（両軍のどちらでも）へすぐ移る（#119 の PM判断 2026-10-24 11:52。前は味方軍の武将を先にしていたので、
+--   足元で戦っている敵将より、戦いと関係の無い近くの味方将が選ばれ、敵将の兵力が見えなくなった）。まだ選んでいないときも
+--   同じ。窓口の SetChumoku で決めた武将（pinned）がいれば、カメラの向きより先にそれを注目にする
 -- - 注目は自分の近くの武将に限る（#119 の PM判断 2026-10-24 朝の見直し条件「離れた無関係な将の情報が残って『今戦っている相手』と
 --   誤認させる」。10/24 の Studio で、試験用ステージの中央で敵将1と 2・味方将3と 9 の距離で乱戦している間、カメラの向きの先の
 --   数百スタッド先の本陣の敵首領が出撃の直後から注目のままで、右上はその1段だけだった。伊賀1では敵将1が倒れた直後に、カメラの
@@ -202,8 +203,6 @@ function ChumokuNidan.next(state: State, input: Input, params: Params?, shuhen: 
 	local nokoru: { [string]: boolean } = {}
 	local chikai: { [string]: boolean } = {}
 	local mukiList: { Minimap.ChumokuKoho } = {}
-	local mikata: { Minimap.ChumokuKoho } = {}
-	local teki: { Minimap.ChumokuKoho } = {}
 	for _, koho in input.kohoList do
 		byId[koho.id] = koho
 		local dx, dz = koho.x - input.originX, koho.z - input.originZ
@@ -217,9 +216,7 @@ function ChumokuNidan.next(state: State, input: Input, params: Params?, shuhen: 
 		end
 		chikai[koho.id] = true
 		-- どの候補も武将なので、そばでも画面の中央に捉え続ければ選べる（Minimap.chumokuKohoOf のそばの上忍の例外）
-		local muki: Minimap.ChumokuKoho = { id = koho.id, x = koho.x, z = koho.z, jonin = true }
-		table.insert(mukiList, muki)
-		table.insert(if koho.gun == "Mikatagun" then mikata else teki, muki)
+		table.insert(mukiList, { id = koho.id, x = koho.x, z = koho.z, jonin = true })
 	end
 
 	-- 注目。窓口で決めた武将がいればそれ（距離を問わない）、いなければカメラの向きの先へ猶予を置いて移る
@@ -231,18 +228,17 @@ function ChumokuNidan.next(state: State, input: Input, params: Params?, shuhen: 
 	else
 		local koho, kohoNear =
 			Minimap.chumokuKohoOf(mukiList, input.originX, input.originZ, input.lookX, input.lookZ, p)
-		-- 注目がいなくなったときに移る先。反対側の段に出していた武将（同じ地点の相手）、いなければ自分に一番近い味方軍の武将、
-		-- それもいなければ自分に一番近い敵軍の武将。どれも ChumokuMaxDistance 以内
+		-- 注目がいなくなったときに移る先。反対側の段に出していた武将（同じ地点の相手）、いなければ自分に一番近い武将（両軍の
+		-- どちらでも。同じ近さなら ID の順。#119 の PM判断 2026-10-24 11:52）。どれも ChumokuMaxDistance 以内
 		local partner: string? = nil
 		for gun, id in state.dan do
 			if id == before then
 				partner = state.dan[Gun.opponentOf(gun)]
 			end
 		end
-		local x, z = input.originX, input.originZ
 		local fallback = if partner and chikai[partner]
 			then partner
-			else Minimap.nearestOf(mikata, x, z) or Minimap.nearestOf(teki, x, z)
+			else Minimap.nearestOf(mukiList, input.originX, input.originZ)
 		-- ChumokuKeepDistance より遠ざかった注目は、いなくなったのと同じに外す
 		chumoku = Minimap.nextChumoku(state.chumoku, koho, fallback, nokoru, now, p, kohoNear)
 	end
