@@ -39,7 +39,9 @@
 --   部隊のデータから描き、下忍の個体は見ない。潜んでいる伏兵部隊は、どちらの軍のものもサーバーが複製しないので出ない
 -- - 味方軍が仕掛けた秘計（潜んでいる伏兵・爆破罠）の場所は、白い×だけで出す（#113・#116 の PM判断 2026-10-24。世界には置物も
 --   札も出さない）。サーバーの MinimapService が味方軍の仕掛けだけを複製するので、敵軍の伏兵と罠の位置は届かない。交戦の黄色い×
---   （部隊の点に付く細い×）と見分けられるよう、点を伴わない太い白の×に黒い縁を付け、拠点の四角の上・部隊の点の下に重ねる。
+--   （部隊の点に付く細い×）と見分けられるよう、点を伴わない太い白の×に黒い縁を付け、部隊の点と上忍・首領の丸の上、自分と仲間の
+--   印の下に重ねる（爆破罠の×は拠点の中心に置くので、守備の点や本陣の首領の丸の下に隠れないように。2026-10-25 の Studio で、
+--   本陣の中心の×が味方の首領の丸にすっかり隠れていた）。
 --   説明のラベルは付けない。伏兵の×は奇襲・撤去・戦闘の終わりで、爆破罠の×は爆発・制圧での撤去・戦闘の終わりでサーバーが消す。
 --   爆破罠が爆発したら（Attribute の Kyocho に強調を始めた時刻）、元の×を橙にして大きくしてから薄れさせ、1回だけ強調する
 --   （見え方は Shikake.kyochoOf、秒数と倍率は Config.luau の Minimap 節の ShikakeKyochoTime・ShikakeKyochoScale）
@@ -102,7 +104,7 @@
 --   画面上部の両軍の総兵力と士気・ミニマップ（状態の印と輪も）・中にいる拠点の固定札・左下の体力・操作ボタンは出したまま。
 --   対象の選び方（MinimapNidan）は変えない。タブレットと PC は今のまま
 -- - 出している間は Config.luau の Minimap 節の UpdateInterval ごとに描き直す
--- - テストプレイでの確認用に、PlayerGui.Minimap.Panel.Map の下の層（ShihaiArea・Tsunagari・Kyoten・Shikake・Butai・Jonin・Members）の
+-- - テストプレイでの確認用に、PlayerGui.Minimap.Panel.Map の下の層（ShihaiArea・Tsunagari・Kyoten・Butai・Jonin・Shikake・Members）の
 --   Frame（名前は拠点 ID・つながりのキー・仕掛けの名前（Shikake.nameOf。「Fukuhei_Fukuhei1」「Bakuhawana_Nishi」）・部隊 ID・
 --   キャラクター ID・プレイヤー名）の Position・BackgroundColor3 で読める。仕掛けの×は、強調を始めたら Frame の Attribute の
 --   Kyocho が true になり、強調を終えたら Visible が false になる。
@@ -244,9 +246,9 @@ local FUCHI_TRANSPARENCY = 0.25
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
 
 -- 地図の層。後に並べたものほど上に重ねる
-local LAYERS = { "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Shikake", "Butai", "Jonin", "Members", "North" }
+local LAYERS = { "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Butai", "Jonin", "Shikake", "Members", "North" }
 -- 描き直すたびに中身を作り直す層（北の印は作ったまま残す）
-local DRAWN_LAYERS = { "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Shikake", "Butai", "Jonin", "Members" }
+local DRAWN_LAYERS = { "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Butai", "Jonin", "Shikake", "Members" }
 
 -- 描くときの範囲。中心と縮尺
 type View = {
