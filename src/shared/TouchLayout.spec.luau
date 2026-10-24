@@ -1209,7 +1209,7 @@ test(
 			end
 		end
 		expect(failures).toEqual({})
-		-- 置ける窓（開いた折りたたみのスマホほどの 829x690・Studio の窓 1179x819）でも置かない。渡さなければ今までどおり置く
+		-- 置ける窓（829x690・Studio の窓 1179x819。窓口の SetSumaho の on で決めたとき）でも置かない。渡さなければ今までどおり置く
 		for _, size in { { 829, 690 }, { 1179, 819 } } do
 			expect(TouchLayout.pcButaiShosaiOf(size[1], size[2], 3) ~= nil).toBe(true)
 			expect(TouchLayout.pcButaiShosaiOf(size[1], size[2], 3, true)).toBe(nil)

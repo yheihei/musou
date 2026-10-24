@@ -454,10 +454,10 @@ function Ui.onTouchInputChanged(callback: (boolean) -> ()): RBXScriptConnection
 	return touchInputChanged.Event:Connect(callback)
 end
 
--- スマホの小さい画面か（ReplicatedStorage.Shared.SmallScreen の isSumaho。タッチの端末で、安全な範囲の実際の大きさが小さい画面。
--- 窓口の SetSumaho で決められる）。TouchControlsController が決める。この画面では、ミニマップの下の武将の詳細の2段を出さない
--- （#119 の PM判断 2026-10-24 13:41。タッチの配置は TouchLayout.compute が、PC の配置は TouchLayout.pcButaiShosaiOf が詳細を
--- 置かない）。タッチで遊んでいるかと違い、ゲームパッドに切り替えても変わらない
+-- スマホの小さい画面か（ReplicatedStorage.Shared.SmallScreen の isSumaho。タッチの端末で、安全な範囲の実際の大きさの短い辺が
+-- 480 未満。窓口の SetSumaho で決められる）。TouchControlsController が決める。この画面では、ミニマップの下の武将の詳細の2段を
+-- 出さない（#119 の PM判断 2026-10-24 13:41・15:45。タッチの配置は TouchLayout.compute が、PC の配置は
+-- TouchLayout.pcButaiShosaiOf が詳細を置かない）。タッチで遊んでいるかと違い、ゲームパッドに切り替えても変わらない
 local sumaho = false
 
 function Ui.isSumaho(): boolean

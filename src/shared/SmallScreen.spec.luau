@@ -250,42 +250,74 @@ local function sumaho(
 	return SmallScreen.isSumaho(width, height, TouchControls.isTouchDevice(mode or "Auto", d), override)
 end
 
+-- スマホの小さい画面の判断（isSumaho）の代表の寸法（#119 の PM判断 2026-10-24 15:45 の確認条件。安全な範囲の大きさ）。
+-- 既出の iPhone・Android の横画面と、端末の画面全体（844x390・932x430）と、左右のノッチを除いた値
+local SUMAHO_PHONES = {
+	{ name = "iPhone SE", width = 667, height = 317 },
+	{ name = "小さい Android", width = 640, height = 302 },
+	{ name = "iPhone 14", width = 750, height = 311 },
+	{ name = "iPhone 15 Pro Max", width = 814, height = 351 },
+	{ name = "横長の Android", width = 800, height = 302 },
+	{ name = "iPhone SE（第1世代）", width = 568, height = 262 },
+	{ name = "iPhone 14 の横画面の全体", width = 844, height = 390 },
+	{ name = "iPhone 15 Pro Max の横画面の全体", width = 932, height = 430 },
+	{ name = "iPhone 14（左右のノッチを除く）", width = 750, height = 390 },
+	{ name = "iPhone 15 Pro Max（左右のノッチを除く）", width = 838, height = 430 },
+	{ name = "iPhone 14（左右のノッチとホームバーを除く）", width = 750, height = 369 },
+}
+
+-- 詳細の2段を今までどおり出すタブレット（小さいタブレット・開いた折りたたみのスマホを含む。安全な範囲の大きさと画面全体）
+local SUMAHO_TABLETS = {
+	{ name = "900x700 のタブレット", width = 900, height = 700 },
+	{ name = "iPad", width = 1024, height = 768 },
+	{ name = "iPad（安全な範囲）", width = 1024, height = 710 },
+	{ name = "iPad Air", width = 1180, height = 820 },
+	{ name = "iPad mini", width = 1133, height = 744 },
+	{ name = "iPad mini（安全な範囲）", width = 1133, height = 666 },
+	{ name = "iPad Pro 12.9", width = 1366, height = 966 },
+	{ name = "Android タブレット", width = 1280, height = 800 },
+	{ name = "Android タブレット（安全な範囲）", width = 1280, height = 742 },
+	{ name = "8 インチの Android タブレット", width = 962, height = 601 },
+	{ name = "開いた折りたたみのスマホ", width = 829, height = 690 },
+}
+
 test(
-	"スマホの横画面はスマホの小さい画面、タブレットの横画面は違う（#119 の PM判断 2026-10-24 13:41。詳細の2段を出さない画面）",
+	"スマホの横画面はスマホの小さい画面、小さいタブレットを含むタブレットの横画面は違う（#119 の PM判断 2026-10-24 15:45。短い辺で決める）",
 	function()
-		for _, phone in PHONES do
+		for _, phone in SUMAHO_PHONES do
 			if not sumaho(device(), phone.width, phone.height) then
 				error(
 					`{phone.name}（{phone.width}x{phone.height}）をスマホの小さい画面とみなさなかった`
 				)
 			end
 		end
-		for _, tablet in
-			{
-				{ name = "iPad", width = 1024, height = 710 },
-				{ name = "iPad mini", width = 1133, height = 666 },
-				{ name = "iPad Pro 12.9", width = 1366, height = 966 },
-				{ name = "Android タブレット", width = 1280, height = 742 },
-			}
-		do
+		for _, tablet in SUMAHO_TABLETS do
 			if sumaho(device(), tablet.width, tablet.height) then
 				error(`{tablet.name}（{tablet.width}x{tablet.height}）をスマホの小さい画面とみなした`)
 			end
 		end
-		-- 境目は SmallScreen 節の Width・Height（幅 1000 未満か高さ 480 未満）のまま
+		-- 境目は SmallScreen 節の SumahoShortSide（短い辺が 480 未満）。幅が 1000 に満たないだけではスマホにしない
 		local p = Config.SmallScreen
-		expect(sumaho(device(), p.Width - 1, p.Height)).toBe(true)
-		expect(sumaho(device(), p.Width, p.Height - 1)).toBe(true)
-		expect(sumaho(device(), p.Width, p.Height)).toBe(false)
+		expect(p.SumahoShortSide).toBe(480)
+		expect(sumaho(device(), 999, p.SumahoShortSide - 1)).toBe(true)
+		expect(sumaho(device(), 1400, p.SumahoShortSide - 1)).toBe(true)
+		expect(sumaho(device(), 999, p.SumahoShortSide)).toBe(false)
+		expect(sumaho(device(), p.SumahoShortSide, p.SumahoShortSide)).toBe(false)
+		expect(sumaho(device(), p.SumahoShortSide - 1, 900)).toBe(true)
+		-- ロビーなどを詰めて並べる小さい画面（isSmall。幅 1000 未満か高さ 480 未満）の判断は変えない
+		expect(SmallScreen.isSmall(999, 480)).toBe(true)
+		expect(SmallScreen.isSmall(900, 700)).toBe(true)
+		expect(SmallScreen.isSmall(1000, 480)).toBe(false)
 		-- 大きさが決まる前（0）はスマホとみなさない
 		expect(sumaho(device(), 0, 0)).toBe(false)
+		expect(sumaho(device(), 0, 390)).toBe(false)
 	end
 )
 
 test(
 	"スマホにゲームパッドをつないで遊んでも、操作ボタンを消しても、スマホの小さい画面のまま（最後の入力の種類を見ない）",
 	function()
-		for _, phone in PHONES do
+		for _, phone in SUMAHO_PHONES do
 			local gamepad = device({ preferredInput = "Gamepad", lastInputKind = "Gamepad" })
 			expect(TouchControls.isActive("Auto", gamepad)).toBe(false)
 			expect(sumaho(gamepad, phone.width, phone.height)).toBe(true)
@@ -295,6 +327,24 @@ test(
 			expect(sumaho(old, phone.width, phone.height)).toBe(true)
 			-- 窓口の SetTouchControls で操作ボタンを消しても
 			expect(sumaho(device(), phone.width, phone.height, "Off")).toBe(true)
+		end
+		-- タッチとゲームパッドを行き来しても、どの寸法でも判断が替わらない（2段がちらつかない）
+		local sizes = table.clone(SUMAHO_PHONES)
+		for _, tablet in SUMAHO_TABLETS do
+			table.insert(sizes, tablet)
+		end
+		for _, size in sizes do
+			local touch = sumaho(device(), size.width, size.height)
+			for _, kind in { "Gamepad", "Touch", "Gamepad", "Keyboard", "Touch" } do
+				local preferred = if kind == "Gamepad" then "Gamepad" elseif kind == "Touch" then "Touch" else nil
+				local d = device({ lastInputKind = kind })
+				d.preferredInput = preferred
+				if sumaho(d, size.width, size.height) ~= touch then
+					error(
+						`{size.name}（{size.width}x{size.height}）: 最後の入力が {kind} で判断が替わった`
+					)
+				end
+			end
 		end
 	end
 )
@@ -307,7 +357,7 @@ test("PC の狭い窓は、タッチの画面の PC でも、スマホの小さ�
 		lastInputKind = "Keyboard",
 	})
 	local touchPc = device({ keyboardEnabled = true })
-	for _, size in { { 800, 450 }, { 667, 317 }, { 1280, 400 }, { 900, 700 } } do
+	for _, size in { { 800, 600 }, { 800, 450 }, { 667, 317 }, { 1280, 400 }, { 900, 700 } } do
 		expect(SmallScreen.isSmall(size[1], size[2])).toBe(true)
 		expect(sumaho(pc, size[1], size[2])).toBe(false)
 		expect(sumaho(pc, size[1], size[2], "Off")).toBe(false)

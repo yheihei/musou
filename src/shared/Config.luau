@@ -956,6 +956,7 @@ export type TouchControlsSection = {
 export type SmallScreenSection = {
 	Width: number,
 	Height: number,
+	SumahoShortSide: number,
 	Margin: number,
 	Gap: number,
 	MinTextSize: number,
@@ -3529,6 +3530,11 @@ local Config: Config = {
 		-- スクロールに 160 ほど残る高さ。PC の窓（1280x600 で安全な範囲は 1280x542）とタブレットは大きい画面のまま
 		Width = 1000,
 		Height = 480,
+		-- タッチの端末で、安全な範囲の短い辺がこれに満たない画面をスマホの小さい画面（SmallScreen.isSumaho）とし、ミニマップの
+		-- 下の武将の詳細の2段を出さない（#119 の PM判断 2026-10-24 15:45）。幅だけでは決めないので、幅 1000 に満たない小さい
+		-- タブレット（900x700 など）はスマホにしない。機種を見分ける値でなく、表示の範囲から決める仮の値。上の Width・Height
+		-- （ロビーなどを詰めて並べる小さい画面）とは別に決める
+		SumahoShortSide = 480,
 		Margin = 8, -- 小さい画面での、画面の端と部品の間の余白
 		Gap = 8, -- 小さい画面での、部品どうしの間隔
 		-- 読める文字の下限。スマホで漢字の線がつぶれずに読める大きさとして 12 にする。小さい画面では文字を縮めずに使い

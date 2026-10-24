@@ -11,8 +11,9 @@
 -- - 戦闘の画面はタッチの配置（TouchLayout.luau）で画面の大きさに合わせて縮める。戦闘中の台詞と秘計の知らせのように
 --   読ませる部品は、一番小さい文字が読める下限を下回るほどは縮めない（withReadableFloor）
 -- - 窓口の SetScreenSize で、配置に使う画面の大きさを仮に決められる（SIZE_ATTRIBUTE。Studio でスマホの配置を確かめる用）
--- - スマホの小さい画面（isSumaho。タッチの端末で、安全な範囲の実際の大きさが小さい画面）では、ミニマップの下の武将の詳細の
---   2段を出さない（#119 の PM判断 2026-10-24 13:41。TouchLayout.luau）。窓口の SetSumaho で判断を決められる（SUMAHO_ATTRIBUTE）
+-- - スマホの小さい画面（isSumaho。タッチの端末で、安全な範囲の実際の大きさの短い辺が SumahoShortSide に満たない画面）では、
+--   ミニマップの下の武将の詳細の2段を出さない（#119 の PM判断 2026-10-24 13:41・15:45。TouchLayout.luau）。窓口の SetSumaho で
+--   判断を決められる（SUMAHO_ATTRIBUTE）
 
 local Config = require("./Config")
 
@@ -83,9 +84,12 @@ function SmallScreen.useCompactLayout(
 end
 
 -- スマホの小さい画面か（#119 の PM判断 2026-10-24 13:41。本人がスマホで、右上の武将の詳細の2段が戦場を覆うと報告した。
--- この画面ではミニマップの下の詳細の2段を出さない）。タッチの端末（touchDevice。TouchControls.isTouchDevice）で、安全な範囲の
--- 実際の大きさ width x height が小さい画面（isSmall。幅 Width 未満か高さ Height 未満）のとき。タッチの端末でない PC の狭い窓と、
--- 大きい画面のタブレットは含めない。タッチの端末かは最後の入力の種類を見ないので、スマホにゲームパッドをつないでも変わらない。
+-- この画面ではミニマップの下の詳細の2段を出さない）。タッチの端末（touchDevice。
+-- TouchControls.isTouchDevice）で、安全な範囲の実際の大きさ width x height の短い辺が SumahoShortSide に満たないとき
+-- （#119 の PM判断 2026-10-24 15:45。幅だけでは決めないので、幅 1000 に満たない小さいタブレットは含めない。機種を見分ける
+-- 判定でなく、表示の範囲から決める仮の基準）。ロビーなどを詰めて並べる小さい画面（isSmall）の決め方とは別。タッチの端末で
+-- ない PC の狭い窓も含めない。タッチの端末かは最後の入力の種類を見ないので、スマホにゲームパッドをつないでも変わらない。
+-- 大きさが決まる前（0 以下）はスマホの小さい画面とみなさない。
 -- override は SUMAHO_ATTRIBUTE の値で、On ならいつもスマホの小さい画面、Off なら決してそうでないとみなし、ほかの値（無いときを
 -- 含む）は端末と大きさで決める（Studio で端末を替えずに確かめる用）
 function SmallScreen.isSumaho(
@@ -100,7 +104,11 @@ function SmallScreen.isSumaho(
 	elseif override == "Off" then
 		return false
 	end
-	return touchDevice and SmallScreen.isSmall(width, height, params)
+	if not touchDevice or width <= 0 or height <= 0 then
+		return false
+	end
+	local p = params or Config.SmallScreen
+	return math.min(width, height) < p.SumahoShortSide
 end
 
 -- 窓口の SetScreenSize で決められる大きさか

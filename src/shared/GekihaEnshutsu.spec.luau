@@ -1554,8 +1554,8 @@ test(
 		expect(hasShosai(normal)).toBe(true)
 		expect(hasShosai(sumaho)).toBe(false)
 		expect(#normal - #sumaho).toBe(1)
-		-- 幅が 1000 に満たないタッチの端末（開いた折りたたみのスマホや小さいタブレット）ほどの 996x672 で秘計を持ち込んで
-		-- いると、詳細を避けて 0.7 倍に縮めていた大見出しを、
+		-- 窓口の SetSumaho の on でスマホの小さい画面とみなした 996x672（短い辺で決める #119 の PM判断 2026-10-24 15:45 の
+		-- 基準では、この大きさの端末はスマホにしない）で秘計を持ち込んでいると、詳細を避けて 0.7 倍に縮めていた大見出しを、
 		-- 縮めずに右下の一群の上に置ける
 		for _, count in { 1, 3 } do
 			local before = GekihaEnshutsu.pcBashoOf(996, 672, count, 0).fushime

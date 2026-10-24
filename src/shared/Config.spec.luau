@@ -1808,6 +1808,7 @@ local SNAPSHOT = {
 	SmallScreen = {
 		Width = 1000,
 		Height = 480,
+		SumahoShortSide = 480,
 		Margin = 8,
 		Gap = 8,
 		MinTextSize = 12,
