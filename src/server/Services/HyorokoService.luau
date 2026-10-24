@@ -8,7 +8,8 @@
 -- - すでに兵糧庫の拠点には重ねて使えない（AlreadyActive）
 -- - 効果に期限は無い。拠点が制圧されると兵糧庫ではなくなる（HeitansenService が指定を外す）ので、効果を終える
 -- - 兵糧庫にした拠点の中心に、両軍に見える仮の見た目（積んだ米俵と「兵糧庫」の札）を置く。高さは地面に合わせる。
---   見た目には当たり判定を付けない
+--   見た目には当たり判定を付けない。札（Model の子の BillboardGui の Label）は、スマホの小さい画面ではクライアントの
+--   LabelSentakuController が自分の画面でだけ Enabled を切る（#119 の PM判断 2026-10-24 23:36）ので、作った後に Enabled を変えない
 -- - 効果が終わったら（制圧・ステージの終わり）、指定を外して見た目を片付ける
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

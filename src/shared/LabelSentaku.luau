@@ -34,7 +34,20 @@
 -- - 範囲を出ても、ほかの拠点の範囲の中にいなければ KoteiHoldTime 秒は残す（範囲の縁で出入りしても点滅させない）。
 --   拠点が無くなったら（拠点の板を消したときなど）すぐ消す。倒れた間と戦闘の画面の外では、クライアントが状態ごと消す
 -- - 固定札を出している間は、その拠点のワールドの名札を出さず、固定札を1件に数えて名札は MaxCount - 1 件までにする
+--   （スマホの小さい画面では、ほかの名札も出さない。下の節）
 -- - Config.luau の KoteiFuda と、窓口の SetKoteiFuda が書く Player の Attribute（KOTEI_ATTRIBUTE）で、固定札だけを止められる
+--
+-- スマホの小さい画面（sumahoDasu・sumahoKohoOf。SmallScreen.isSumaho。#119 の PM判断 2026-10-24 23:36）
+-- - 本人がスマホの実機で、遠くの注目の拠点の名前と耐久の名札が戦場の中央の敵や進路を隠し、大火計地域の名札が秘計の枚に
+--   重なると報告した。スマホの小さい画面では、中にいない拠点（注目の拠点・近くの拠点・出す理由が無くなった後の猶予）と、
+--   秘計の地点（落石地点・大火計地域）のワールドの名札を出さない。注目の拠点も選ばない（候補から外すので、件数と重なりの
+--   枠も使わない）。秘計の地点の名札は、1行目がいつも地点の名前で、地点は旗と枠が地面に示し、秘計は秘計の枚が名前を出すので、
+--   重なる地域名として今使える地点の名札も出さない。地点の旗と枠・秘計の枚・発動の演出と効果（炎の範囲・岩）は残す
+-- - 中にいる拠点は固定札1枚で分かるので、固定札を出している間はその拠点（と、ほかに中にいる拠点）のワールドの名札を重ねない。
+--   固定札を出せないとき（置き場所の無い画面と、固定札を止めている間）だけ、今までどおり中にいる拠点の名札を出す
+-- - 秘計の兵糧庫の札（HyorokoService が拠点の米俵の上に置く「兵糧庫」）も出さない（中にいる拠点なら固定札の状態の札、
+--   外の拠点ならミニマップの「糧」で分かる。米俵は残す）
+-- - スマホの小さい画面でないとき（タブレットと PC）は、今までと同じ
 --
 -- 名札の文（kyotenText・chitenText）
 -- - 拠点は1行目に名前（名前の無い拠点は拠点 ID）、2行目に所属の軍と耐久、孤立していれば「孤立」
@@ -56,6 +69,9 @@ export type Kind = "Kyoten" | "Rakuseki" | "Daikakei"
 
 -- 名札を出す理由。中にいる拠点・注目の拠点・今使える秘計の地点・近くのもの・出す理由が無くなった後の猶予
 export type Reason = "Inside" | "Focus" | "Usable" | "Near" | "Hold"
+
+-- スマホの小さい画面で出すかを決める、ワールドの名札の種類（sumahoDasu）。名札の種類と、秘計の兵糧庫の札
+export type WorldFuda = Kind | "Hyoroko"
 
 -- 名札の候補1つ。位置と大きさは画面のピクセル（左上が 0, 0）
 export type Candidate = {
@@ -444,6 +460,32 @@ function LabelSentaku.chooseWithKotei(
 	local reduced = table.clone(p)
 	reduced.MaxCount = math.max(p.MaxCount - 1, 0)
 	return LabelSentaku.choose(rest, screenWidth, screenHeight, state, now, reduced)
+end
+
+-- スマホの小さい画面（sumaho。SmallScreen.isSumaho）で、ワールドの名札を出してよいか（#119 の PM判断 2026-10-24 23:36）。
+-- inside は中にいる拠点の名札か、kotei は固定札を出しているか。スマホの小さい画面では、固定札を出せないときの中にいる拠点の
+-- 名札だけを出す。スマホの小さい画面でなければいつも出してよい（今までと同じ）
+function LabelSentaku.sumahoDasu(shurui: WorldFuda, inside: boolean, kotei: boolean, sumaho: boolean): boolean
+	if not sumaho then
+		return true
+	end
+	return shurui == "Kyoten" and inside and not kotei
+end
+
+-- スマホの小さい画面で、名札の候補から出さない名札（sumahoDasu）を除く。choose・chooseWithKotei に渡す前に除くので、
+-- 除いた名札は注目の拠点にならず、猶予でも残らず（切り替えたら次の選び直しで消える）、件数と重なりの枠も使わない。
+-- kotei は固定札を出しているか。スマホの小さい画面でなければ candidates をそのまま返す
+function LabelSentaku.sumahoKohoOf(candidates: { Candidate }, kotei: boolean, sumaho: boolean): { Candidate }
+	if not sumaho then
+		return candidates
+	end
+	local result: { Candidate } = {}
+	for _, candidate in candidates do
+		if LabelSentaku.sumahoDasu(candidate.kind, candidate.inside, kotei, true) then
+			table.insert(result, candidate)
+		end
+	end
+	return result
 end
 
 function LabelSentaku.newKoteiState(): KoteiState

@@ -13,7 +13,8 @@
 -- - 窓口の SetScreenSize で、配置に使う画面の大きさを仮に決められる（SIZE_ATTRIBUTE。Studio でスマホの配置を確かめる用）
 -- - スマホの小さい画面（isSumaho。タッチの端末で、安全な範囲の実際の大きさの短い辺が SumahoShortSide に満たない画面）では、
 --   ミニマップの下の武将の詳細の2段を出さず、中にいる拠点の固定札を省スペース版にする（#119 の PM判断 2026-10-24 13:41・15:45。
---   TouchLayout.luau）。窓口の SetSumaho で判断を決められる（SUMAHO_ATTRIBUTE）
+--   TouchLayout.luau）。中にいない拠点と秘計の地点のワールドの名札も出さない（#119 の PM判断 2026-10-24 23:36。
+--   LabelSentaku.sumahoKohoOf）。窓口の SetSumaho で判断を決められる（SUMAHO_ATTRIBUTE）
 
 local Config = require("./Config")
 

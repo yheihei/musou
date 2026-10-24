@@ -628,6 +628,160 @@ test(
 	end
 )
 
+-- スマホの小さい画面（#119 の PM判断 2026-10-24 23:36）。クライアント（LabelSentakuController）と同じ順に、候補から出さない
+-- 名札を除いて（sumahoKohoOf）から、固定札と合わせて選ぶ（chooseWithKotei）。kotei は固定札に出している拠点の名札の名前
+local function chooseSumaho(
+	candidates: { Candidate },
+	state: LabelSentaku.State,
+	now: number,
+	kotei: string?,
+	sumaho: boolean
+): LabelSentaku.Result
+	return LabelSentaku.chooseWithKotei(
+		LabelSentaku.sumahoKohoOf(candidates, kotei ~= nil, sumaho),
+		WIDTH,
+		HEIGHT,
+		state,
+		now,
+		kotei,
+		PARAMS
+	)
+end
+
+-- 拠点の外から見た戦場。カメラの向きの奥の遠い拠点（注目になる）、近くの拠点、今使える大火計地域、近くの落石地点。
+-- inside なら、中にいる拠点 Naka を足す（固定札の候補にもなる）
+local function senjo(inside: boolean): { Candidate }
+	local view = {
+		kyoten("Fumoto", { distance = 640, angle = 3, x = 600 }),
+		kyoten("Monzen", { distance = 120, x = 200, y = 500 }),
+		candidate(
+			"Daikakei",
+			"D2",
+			{ distance = 60, usable = true, x = 1000, y = 200, width = LABEL_WIDTH, height = LABEL_HEIGHT }
+		),
+		candidate("Rakuseki", "R1", { distance = 150, x = 900, y = 550 }),
+	}
+	if inside then
+		table.insert(view, kyoten("Naka", { distance = 10, inside = true, x = 640, y = 150 }))
+	end
+	return view
+end
+
+local function senjoKoho(inside: boolean): { LabelSentaku.KoteiKoho }
+	local list = { koho("Fumoto", 640, false), koho("Monzen", 120, false) }
+	table.insert(list, koho("Naka", if inside then 10 else 50, inside))
+	return list
+end
+
+test(
+	"スマホの小さい画面では、中にいない拠点と秘計の地点の名札と兵糧庫の札を出さず、中にいる拠点は固定札を出せないときだけ名札で出す",
+	function()
+		local shuruiList: { LabelSentaku.WorldFuda } = { "Kyoten", "Rakuseki", "Daikakei", "Hyoroko" }
+		for _, shurui in shuruiList do
+			for _, inside in { false, true } do
+				for _, kotei in { false, true } do
+					-- タブレットと PC（スマホの小さい画面でない）は、どの名札も今までどおり出してよい
+					expect(LabelSentaku.sumahoDasu(shurui, inside, kotei, false)).toBe(true)
+					expect(LabelSentaku.sumahoDasu(shurui, inside, kotei, true)).toBe(
+						shurui == "Kyoten" and inside and not kotei
+					)
+				end
+			end
+		end
+		-- スマホの小さい画面でなければ、候補の表をそのまま返す（選び方は今までと同じ）
+		local view = senjo(true)
+		expect(rawequal(LabelSentaku.sumahoKohoOf(view, false, false), view)).toBe(true)
+		expect(rawequal(LabelSentaku.sumahoKohoOf(view, true, false), view)).toBe(true)
+		-- スマホの小さい画面では、固定札を出せない間の中にいる拠点だけを残す
+		local function keys(list: { Candidate }): { string }
+			local result = {}
+			for _, item in list do
+				table.insert(result, item.key)
+			end
+			return result
+		end
+		expect(keys(LabelSentaku.sumahoKohoOf(view, false, true))).toEqual({ "Kyoten/Naka" })
+		expect(keys(LabelSentaku.sumahoKohoOf(view, true, true))).toEqual({})
+		expect(keys(LabelSentaku.sumahoKohoOf(senjo(false), false, true))).toEqual({})
+	end
+)
+
+test(
+	"スマホの小さい画面では、拠点の外で遠くの注目の拠点も近くの名札も出さず、入ると固定札1枚だけ、出ると消える。PC は今までどおり",
+	function()
+		local pc, pcKotei = LabelSentaku.newState(), LabelSentaku.newKoteiState()
+		local sp, spKotei = LabelSentaku.newState(), LabelSentaku.newKoteiState()
+		-- 1つの間隔で、固定札（chooseKotei）と名札を選ぶ。固定札を出せる画面とする
+		local function step(now: number, inside: boolean): (LabelSentaku.Result, string?, LabelSentaku.Result, string?)
+			local pcId = chooseKotei(senjoKoho(inside), pcKotei, now)
+			local spId = chooseKotei(senjoKoho(inside), spKotei, now)
+			local pcResult =
+				chooseSumaho(senjo(inside), pc, now, if pcId then LabelSentaku.keyOf("Kyoten", pcId) else nil, false)
+			local spResult =
+				chooseSumaho(senjo(inside), sp, now, if spId then LabelSentaku.keyOf("Kyoten", spId) else nil, true)
+			return pcResult, pcId, spResult, spId
+		end
+
+		-- 拠点の外。PC は向きを止めた後の遠い注目の拠点と、今使える大火計地域と近くの拠点を出す（今までどおり）。
+		-- スマホは名札を1つも出さず、注目の拠点も選ばない
+		step(0, false)
+		local pcSoto, pcSotoKotei, spSoto, spSotoKotei = step(0.4, false)
+		expect(keysOf(pcSoto)).toEqual({ "Kyoten/Fumoto", "Daikakei/D2", "Kyoten/Monzen" })
+		expect(pcSoto.focus).toBe("Kyoten/Fumoto")
+		expect(pcSotoKotei).toBe(nil)
+		expect(keysOf(spSoto)).toEqual({})
+		expect(spSoto.focus).toBe(nil)
+		expect(spSotoKotei).toBe(nil)
+
+		-- 拠点に入る。どちらも固定札に中の拠点を出す。PC は固定札と合わせて3件まで名札を出し、スマホは固定札だけ
+		local pcNaka, pcNakaKotei, spNaka, spNakaKotei = step(0.5, true)
+		expect(pcNakaKotei).toBe("Naka")
+		expect(keysOf(pcNaka)).toEqual({ "Kyoten/Fumoto", "Daikakei/D2" })
+		expect(spNakaKotei).toBe("Naka")
+		expect(keysOf(spNaka)).toEqual({})
+		local _, _, spStay = step(2, true)
+		expect(keysOf(spStay)).toEqual({})
+
+		-- 拠点を出る。固定札は範囲を出てから KoteiHoldTime 秒（0.5）だけ残して消え、スマホはその後も名札を出さない
+		local _, _, spDeta, spDetaKotei = step(3, false)
+		expect(spDetaKotei).toBe("Naka")
+		expect(keysOf(spDeta)).toEqual({})
+		expect(PARAMS.KoteiHoldTime < 1).toBe(true)
+		local _, pcKieta, spKieta, spKietaKotei = step(4, false)
+		expect(pcKieta).toBe(nil)
+		expect(spKietaKotei).toBe(nil)
+		expect(keysOf(spKieta)).toEqual({})
+
+		-- 固定札を出せない間（置き場所の無い画面・固定札を止めている間）は、中にいる拠点の名札1枚だけを出す
+		local fallback = chooseSumaho(senjo(true), LabelSentaku.newState(), 0, nil, true)
+		expect(keysOf(fallback)).toEqual({ "Kyoten/Naka" })
+		expect(reasonsOf(fallback)["Kyoten/Naka"]).toBe("Inside")
+		expect(fallback.focus).toBe(nil)
+	end
+)
+
+test(
+	"戦闘中にスマホの小さい画面へ切り替えると、出していた名札は猶予を待たずに次の選び直しで消え、戻すと今までの決まりで出し直す",
+	function()
+		local state = LabelSentaku.newState()
+		chooseSumaho(senjo(false), state, 0, nil, false)
+		local before = chooseSumaho(senjo(false), state, 0.4, nil, false)
+		expect(keysOf(before)).toEqual({ "Kyoten/Fumoto", "Daikakei/D2", "Kyoten/Monzen" })
+		-- 窓口の SetSumaho の on。出す理由が無くなった名札を残す猶予（HoldTime）の中でも出さない
+		local on = chooseSumaho(senjo(false), state, 0.5, nil, true)
+		expect(keysOf(on)).toEqual({})
+		expect(on.focus).toBe(nil)
+		expect(state.shown).toEqual({})
+		-- off に戻す。近くの名札はすぐ、遠い注目の拠点は向きを止めて FocusDelay 秒（0.3）たってから出る（初めて出すときと同じ）
+		local off = chooseSumaho(senjo(false), state, 1, nil, false)
+		expect(keysOf(off)).toEqual({ "Daikakei/D2", "Kyoten/Monzen", "Rakuseki/R1" })
+		expect(off.focus).toBe(nil)
+		expect(PARAMS.FocusDelay < 0.4).toBe(true)
+		local settled = chooseSumaho(senjo(false), state, 1.4, nil, false)
+		expect(keysOf(settled)).toEqual({ "Kyoten/Fumoto", "Daikakei/D2", "Kyoten/Monzen" })
+	end
+)
+
 test(
 	"拠点の名札は名前・所属の軍・耐久・孤立を出し、拠点 ID は確認用のときだけ添える",
 	function()
@@ -1016,6 +1170,72 @@ test(
 		end
 		if string.find(source, "HudIsho.Color.KoritsuMoji, parts.koritsuMoji", 1, true) then
 			error("LabelSentakuController.luau の固定札の2行目に孤立が残る")
+		end
+	end
+)
+
+test(
+	"スマホの小さい画面の出し分けは、クライアントが選び直しの間隔ごとに Ui.isSumaho を読み、兵糧庫の札はサーバーが置く名前で探す",
+	function()
+		local source = readSource(CONTROLLER)
+		local hyoroko = readSource("src/server/Services/HyorokoService.luau")
+		local hikei = readSource("src/server/Services/HikeiService.luau")
+		-- 名札の候補は、固定札と合わせて選ぶ前にスマホの小さい画面の決まりで除く。判断は間隔ごとに読み直すので、
+		-- 戦闘中に窓口の SetSumaho で切り替えても追う
+		for _, line in
+			{
+				"LabelSentaku.sumahoKohoOf(candidates, shownKotei ~= nil, sumaho),",
+				'local dasu = LabelSentaku.sumahoDasu("Hyoroko", false, false, sumaho)',
+			}
+		do
+			if not string.find(source, line, 1, true) then
+				error(`LabelSentakuController.luau に「{line}」が無い`)
+			end
+		end
+		-- 兵糧庫の札は、倒れた間と戦闘の画面の外で名札を片付けて戻る前にも合わせる
+		local updateStart = string.find(source, "local function update()", 1, true) :: number
+		local readAt = string.find(source, "local sumaho = Ui.isSumaho()", updateStart, true)
+		local syncAt = string.find(source, "syncHyorokoFuda(sumaho)", updateStart, true)
+		local hideAt = string.find(source, "if not camera or not root or not isVisible() then", updateStart, true)
+		expect(readAt ~= nil and syncAt ~= nil and hideAt ~= nil).toBe(true)
+		expect((readAt :: number) < (syncAt :: number) and (syncAt :: number) < (hideAt :: number)).toBe(true)
+		-- 札を探す名前は、HyorokoService が workspace.Hikei.Hyoroko の下に拠点 ID の Model で置く米俵の子の Label
+		local function stringOf(name: string): string
+			local value = string.match(source, `\nlocal {name} = "([^"]+)"\n`)
+			if not value then
+				error(`LabelSentakuController.luau に文字列の {name} が無い`)
+			end
+			return value
+		end
+		expect(stringOf("HIKEI_FOLDER")).toBe("Hikei")
+		expect(stringOf("HYOROKO_FUDA")).toBe("Label")
+		expect(string.match(hyoroko, '\nlocal HIKEI_ID = "([^"]+)"\n')).toBe(stringOf("HYOROKO_FOLDER"))
+		for _, line in
+			{
+				"local folder = HikeiService.folderOf(HIKEI_ID)",
+				"model.Name = kyotenId",
+				`billboard.Name = "{stringOf("HYOROKO_FUDA")}"`,
+				"billboard.Parent = model",
+				"model.Parent = folder",
+			}
+		do
+			if not string.find(hyoroko, line, 1, true) then
+				error(`HyorokoService.luau に「{line}」が無い`)
+			end
+		end
+		for _, line in
+			{
+				`local root = workspace:FindFirstChild("{stringOf("HIKEI_FOLDER")}")`,
+				`created.Name = "{stringOf("HIKEI_FOLDER")}"`,
+			}
+		do
+			if not string.find(hikei, line, 1, true) then
+				error(`HikeiService.luau に「{line}」が無い`)
+			end
+		end
+		-- クライアントが自分の画面で切った札を上書きしないよう、サーバーは作った後に札の Enabled を書かない
+		if string.find(hyoroko, "%.Enabled%s*=") then
+			error("HyorokoService.luau が兵糧庫の札の Enabled を書いている")
 		end
 	end
 )

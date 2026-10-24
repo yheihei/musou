@@ -7,7 +7,8 @@
 --
 -- - 目印が読み込まれたら作り、読み込みから外れたか消えたら片付ける（StreamingEnabled）
 -- - 役割（落石地点・大火計地域）と、今その秘計を使える地点だけの説明の名札は、LabelSentakuController が旗の竿と枠の真ん中に
---   付け、拠点の名札と合わせて選んで出す（#180）。地点 ID（R1・D1 など）は開発確認用のときだけ名札に添える
+--   付け、拠点の名札と合わせて選んで出す（#180）。地点 ID（R1・D1 など）は開発確認用のときだけ名札に添える。
+--   スマホの小さい画面では名札を出さない（#119 の PM判断 2026-10-24 23:36）が、旗と枠はどの画面でも出す
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

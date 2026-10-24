@@ -34,6 +34,11 @@
 -- - 固定札を出している間は、その拠点のワールドの名札を出さず、名札は固定札と合わせて合計の上限までにする
 --   （LabelSentaku.chooseWithKotei）。置き場所の無い画面と、固定札を止めている間（Config.luau の KoteiFuda か、窓口の
 --   SetKoteiFuda が書く Player の Attribute の KoteiFuda）は固定札を出さず、中にいる拠点は今までどおりワールドの名札で出す
+-- - スマホの小さい画面（Ui.isSumaho。#119 の PM判断 2026-10-24 23:36）では、中にいない拠点（注目の拠点・近くの拠点）と
+--   秘計の地点のワールドの名札を出さず、中にいる拠点は固定札1枚だけにする（固定札を出せないときだけ、中にいる拠点の名札を出す。
+--   決め方は LabelSentaku.sumahoKohoOf）。秘計の兵糧庫の札（HyorokoService が workspace.Hikei.Hyoroko の米俵に付ける
+--   「兵糧庫」の BillboardGui）も、自分の画面でだけ Enabled を切る。どちらも選び直しの間隔ごとに読み直すので、戦闘中に
+--   窓口の SetSumaho で切り替えても次の間隔で追う。タブレットと PC は今までと同じ
 -- - 出すのは戦闘のフェーズの出撃メンバーだけ（ミニマップと同じ条件。BattleStatus.isVisible）。
 --   イベントシーンの再生中と、キャラクターがいない間（倒れて再出撃を待つ間など）は出さない。固定札も猶予なしで消し、
 --   選び方の状態ごと片付ける（前の拠点を残さない）
@@ -73,6 +78,11 @@ local KYOTEN_FOLDER = "Kyoten"
 local BAN_ATTRIBUTE = "Ban"
 -- 拠点の名札を出す、拠点の目印の下の面からの高さ（スタッド）
 local KYOTEN_LABEL_HEIGHT = 12
+-- 秘計の兵糧庫の札。HyorokoService が workspace の Hikei（HikeiService.folderOf）の下の Hyoroko に、拠点 ID の名前の Model で
+-- 米俵を置き、その子に置く BillboardGui の名前
+local HIKEI_FOLDER = "Hikei"
+local HYOROKO_FOLDER = "Hyoroko"
+local HYOROKO_FUDA = "Label"
 
 -- 名札の大きさ（ピクセル）。2行の名札（拠点と、説明を出す秘計の地点）と、1行の名札（説明を出さない秘計の地点）
 local WIDE_WIDTH = 160
@@ -626,10 +636,29 @@ local function rootOf(): BasePart?
 	return nil
 end
 
+-- 秘計の兵糧庫の札を、スマホの小さい画面では出さず、そうでなければ出す（LabelSentaku.sumahoDasu）。札はサーバーが作り、
+-- 作った後は Enabled を変えないので、自分の画面でだけ書き換える（ほかの人の画面と米俵は変えない）
+local function syncHyorokoFuda(sumaho: boolean)
+	local root = workspace:FindFirstChild(HIKEI_FOLDER)
+	local folder = root and root:FindFirstChild(HYOROKO_FOLDER)
+	if not folder then
+		return
+	end
+	local dasu = LabelSentaku.sumahoDasu("Hyoroko", false, false, sumaho)
+	for _, model in folder:GetChildren() do
+		local fuda = model:FindFirstChild(HYOROKO_FUDA)
+		if fuda and fuda:IsA("BillboardGui") and fuda.Enabled ~= dasu then
+			fuda.Enabled = dasu
+		end
+	end
+end
+
 local function update()
 	local camera = workspace.CurrentCamera
 	local root = rootOf()
 	local koteiEnabled = LabelSentaku.koteiEnabled(player:GetAttribute(LabelSentaku.KOTEI_ATTRIBUTE))
+	local sumaho = Ui.isSumaho()
+	syncHyorokoFuda(sumaho)
 	if not camera or not root or not isVisible() then
 		-- 倒れた間と戦闘の画面の外では、固定札も猶予なしで消し、前の拠点を残さない
 		hideAll()
@@ -787,10 +816,11 @@ local function update()
 	local shownKotei = if koteiEnabled and koteiBasho and koteiId then koteiId else nil
 	showKotei(if shownKotei then kyotenTexts[shownKotei] else nil)
 
-	-- 固定札に出している拠点のワールドの名札は出さず、名札は固定札と合わせて合計の上限まで
+	-- 固定札に出している拠点のワールドの名札は出さず、名札は固定札と合わせて合計の上限まで。スマホの小さい画面では、
+	-- 中にいない拠点と秘計の地点の名札を候補から外し、固定札を出している間は中にいる拠点の名札も出さない
 	local viewport = camera.ViewportSize
 	local result = LabelSentaku.chooseWithKotei(
-		candidates,
+		LabelSentaku.sumahoKohoOf(candidates, shownKotei ~= nil, sumaho),
 		viewport.X,
 		viewport.Y,
 		state,

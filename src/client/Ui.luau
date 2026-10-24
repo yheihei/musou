@@ -452,7 +452,8 @@ end
 -- スマホの小さい画面か（ReplicatedStorage.Shared.SmallScreen の isSumaho。タッチの端末で、安全な範囲の実際の大きさの短い辺が
 -- 480 未満。窓口の SetSumaho で決められる）。TouchControlsController が決める。この画面では、ミニマップの下の武将の詳細の2段を
 -- 出さず、中にいる拠点の固定札を省スペース版にする（#119 の PM判断 2026-10-24 13:41・15:45。タッチの配置は
--- TouchLayout.compute が、PC の配置は TouchLayout.pcButaiShosaiOf・pcKoteiFudaOf が決める）。タッチで遊んでいるかと違い、
+-- TouchLayout.compute が、PC の配置は TouchLayout.pcButaiShosaiOf・pcKoteiFudaOf が決める）。中にいない拠点と秘計の地点の
+-- ワールドの名札も出さない（#119 の PM判断 2026-10-24 23:36。LabelSentakuController）。タッチで遊んでいるかと違い、
 -- ゲームパッドに切り替えても変わらない
 local sumaho = false
 
