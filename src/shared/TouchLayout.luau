@@ -27,7 +27,9 @@
 -- - スマホの小さい画面（SmallScreen.isSumaho。タッチの端末で、安全な範囲の短い辺が 480 未満）では、詳細の2段を置ける場合も出さない
 --   （#119 の PM判断 2026-10-24 13:41。本人がスマホで、右上の武将の詳細が戦場を覆うと報告した。compute と pcButaiShosaiOf に
 --   sumaho を渡す）。出さない詳細はほかの部品の置き場所の障害物にも空白にもしない（固定札と節目の大見出しは詳細の無い画面として
---   置く）。ボタン・台詞・秘計の知らせの配置は詳細で変えないので、そのまま。タブレットと PC の詳細は今のまま
+--   置く）。ただし固定札は、空いた場所を大きい札で埋めないよう、通常の固定札を試さずに省スペース版だけを置く（#119 の PM判断
+--   2026-10-24 15:45。PC の配置の pcKoteiFudaOf も同じ）。ボタン・台詞・秘計の知らせの配置は詳細で変えないので、そのまま。
+--   タブレットと PC の詳細と固定札は今のまま
 -- - タッチの配置でない画面（PC）の詳細（pcButaiShosaiOf）も、ほかの PC の画面の部品（pcScreensOf）と重なるなら出さない。
 --   ミニマップの下に縮めずに置き、通常の2段が入らない窓では省スペースの2段にし、それも入らない高さの足りない窓（右下の秘計の
 --   枚を出していれば高さ 604 ピクセルより低い窓）では出さない（置けなければ隠す決まりを PC にも当てる。#119 の PM判断 10/19。
@@ -50,6 +52,7 @@
 --   それでも置けない画面（低いスマホの横画面）に限り、幅・高さ・内側の余白を詰めた省スペース版の固定札
 --   （KOTEI_COMPACT_WIDTH x KOTEI_COMPACT_HEIGHT。#180 の PM判断 10/20）を、同じ部品と余白で同じ順に試す。2行と文は
 --   通常の固定札と同じで、文字は読める下限を下回らない。通常の固定札を置ける画面では、今までどおり通常の固定札を置く
+--   （スマホの小さい画面だけは、置けても省スペース版にする。上の #119 の PM判断 2026-10-24 15:45）
 
 local Config = require("./Config")
 local Hikei = require("./Hikei")
@@ -516,8 +519,9 @@ end
 -- 再出撃の保護の間に上へ寄せた台詞・保護の表示・見ている味方部隊の詳細（置ける窓だけ）と、Config.luau の
 -- LabelSentaku 節の KoteiGap 以上あけられる最初の候補を選ぶ。lift は保護の間に寄せる高さで、省くと HUDController の値
 -- （0 なら保護を出さない画面として測る。確かめる用）。通常の固定札をどこにも置けなければ、省スペース版の固定札を同じ順で
--- 試す。3つ目の返り値は省スペース版を置いたか。どちらも置けなければ nil。sumaho（スマホの小さい画面）なら、出さない詳細を
--- 避けない
+-- 試す。3つ目の返り値は省スペース版を置いたか。どちらも置けなければ nil。sumaho（スマホの小さい画面。スマホにゲームパッドを
+-- つないで PC の配置になったとき）なら、出さない詳細を避けず、通常の固定札を試さずに省スペース版だけを置く（#119 の PM判断
+-- 2026-10-24 15:45。空いた場所を大きい札で埋めない）
 function TouchLayout.pcKoteiFudaOf(
 	width: number,
 	height: number,
@@ -541,12 +545,14 @@ function TouchLayout.pcKoteiFudaOf(
 	end
 	local gap = Config.LabelSentaku.KoteiGap
 	local margin = Config.SmallScreen.Margin
-	local card, basho =
-		koteiFudaSlot(width, height, KOTEI_FUDA_WIDTH, KOTEI_FUDA_HEIGHT, SCREEN_MARGIN, gap, obstacles, margin)
-	if card then
-		return card, basho, false
+	if not sumaho then
+		local card, basho =
+			koteiFudaSlot(width, height, KOTEI_FUDA_WIDTH, KOTEI_FUDA_HEIGHT, SCREEN_MARGIN, gap, obstacles, margin)
+		if card then
+			return card, basho, false
+		end
 	end
-	card, basho =
+	local card, basho =
 		koteiFudaSlot(width, height, KOTEI_COMPACT_WIDTH, KOTEI_COMPACT_HEIGHT, SCREEN_MARGIN, gap, obstacles, margin)
 	return card, basho, card ~= nil
 end
@@ -625,7 +631,7 @@ end
 
 -- 実際の画面の大きさ（realWidth x realHeight）から、タッチの配置を決める。params を省くと Config.luau の TouchControls 節を使う。
 -- sumaho（SmallScreen.isSumaho。スマホの小さい画面）なら、見ている対象の詳細（2段）を置かない（butaiShosai を nil にし、
--- 固定札は詳細の無い画面として置く）
+-- 固定札は詳細の無い画面として、省スペース版だけを置く）
 function TouchLayout.compute(
 	realWidth: number,
 	realHeight: number,
@@ -793,7 +799,8 @@ function TouchLayout.compute(
 	-- 中にいる拠点の固定札。読める下限で止めた倍率で、ボタン・ジャンプボタン・台詞（再出撃の保護の間に上へ寄せた位置も）・
 	-- 保護の表示・ほかの部品・詳細・サムスティックの範囲と Gap 以上あけて置ける最初の候補に置く。置けなければ出さない
 	-- （読めない大きさまでは縮めない。ボタンの配置も変えない）。サムスティックの範囲は、通常の固定札も省スペース版も避ける
-	-- （移動の指で隠れず、移動の操作の場所を狭めないように。#180 の PM判断 10/20 朝）。
+	-- （移動の指で隠れず、移動の操作の場所を狭めないように。#180 の PM判断 10/20 朝）。スマホの小さい画面では、通常の固定札を
+	-- 試さずに省スペース版だけを置く（#119 の PM判断 2026-10-24 15:45。消した詳細の2段の空きを、大きい札で埋めない）。
 	-- 詳細の範囲 shosaiRect を避けたときの、固定札の範囲・候補の名前・省スペース版か
 	local koteiScale = TouchLayout.koteiFudaScaleOf(scale)
 	local function koteiFor(shosaiRect: Rect?): (Rect?, KoteiFudaBasho?, boolean)
@@ -804,20 +811,22 @@ function TouchLayout.compute(
 			table.insert(koteiObstacles, shosaiRect)
 		end
 		table.insert(koteiObstacles, thumbstick)
-		local card, basho = koteiFudaSlot(
-			width,
-			height,
-			KOTEI_FUDA_WIDTH * koteiScale / scale,
-			KOTEI_FUDA_HEIGHT * koteiScale / scale,
-			p.Margin,
-			gap,
-			koteiObstacles
-		)
-		if card then
-			return card, basho, false
+		if not sumaho then
+			local card, basho = koteiFudaSlot(
+				width,
+				height,
+				KOTEI_FUDA_WIDTH * koteiScale / scale,
+				KOTEI_FUDA_HEIGHT * koteiScale / scale,
+				p.Margin,
+				gap,
+				koteiObstacles
+			)
+			if card then
+				return card, basho, false
+			end
 		end
-		-- 通常の固定札を置けない画面では、同じ倍率の省スペース版を、同じ部品と余白で試す
-		card, basho = koteiFudaSlot(
+		-- 通常の固定札を置けない画面とスマホの小さい画面では、同じ倍率の省スペース版を、同じ部品と余白で試す
+		local card, basho = koteiFudaSlot(
 			width,
 			height,
 			KOTEI_COMPACT_WIDTH * koteiScale / scale,

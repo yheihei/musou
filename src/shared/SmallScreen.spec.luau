@@ -2,6 +2,7 @@
 local Config = require("./Config")
 local SmallScreen = require("./SmallScreen")
 local TouchControls = require("./TouchControls")
+local TouchLayout = require("./TouchLayout")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -345,6 +346,84 @@ test(
 					)
 				end
 			end
+		end
+	end
+)
+
+test(
+	"代表の寸法で、iPhone の横画面は詳細の2段なし・固定札は省スペース版、タブレットと狭い PC は2段も固定札も今のまま（#119 の PM判断 2026-10-24 15:45 の確認条件）",
+	function()
+		local function sameRect(a: TouchLayout.Rect?, b: TouchLayout.Rect?): boolean
+			if a == nil or b == nil then
+				return a == b
+			end
+			return a.x == b.x and a.y == b.y and a.width == b.width and a.height == b.height
+		end
+		for _, phone in SUMAHO_PHONES do
+			local label = `{phone.name}（{phone.width}x{phone.height}）`
+			local judged = sumaho(device(), phone.width, phone.height)
+			expect(judged).toBe(true)
+			-- タッチの配置
+			local layout = TouchLayout.compute(phone.width, phone.height, nil, judged)
+			if layout.butaiShosai ~= nil then
+				error(`{label}: 詳細の2段を置いた`)
+			end
+			if not layout.koteiFuda or not layout.koteiFudaCompact then
+				error(`{label}: 固定札が省スペース版でない`)
+			end
+			-- ゲームパッドに切り替えて PC の配置になっても、詳細の2段を出さず、固定札は置けるなら省スペース版
+			local gamepad =
+				sumaho(device({ preferredInput = "Gamepad", lastInputKind = "Gamepad" }), phone.width, phone.height)
+			expect(gamepad).toBe(true)
+			for count = 0, 3 do
+				expect(TouchLayout.pcButaiShosaiOf(phone.width, phone.height, count, gamepad)).toBe(nil)
+				local kotei, _, compact = TouchLayout.pcKoteiFudaOf(phone.width, phone.height, count, nil, gamepad)
+				if kotei and not compact then
+					error(`{label} 枚{count}: PC の配置で通常の固定札にした`)
+				end
+			end
+		end
+		for _, tablet in SUMAHO_TABLETS do
+			local label = `{tablet.name}（{tablet.width}x{tablet.height}）`
+			local judged = sumaho(device(), tablet.width, tablet.height)
+			expect(judged).toBe(false)
+			local layout = TouchLayout.compute(tablet.width, tablet.height, nil, judged)
+			local before = TouchLayout.compute(tablet.width, tablet.height)
+			if layout.butaiShosai == nil then
+				error(`{label}: 詳細の2段を置かなかった`)
+			end
+			if not layout.koteiFuda or layout.koteiFudaCompact then
+				error(`{label}: 通常の固定札でない`)
+			end
+			expect(sameRect(layout.butaiShosai, before.butaiShosai)).toBe(true)
+			expect(sameRect(layout.koteiFuda, before.koteiFuda)).toBe(true)
+		end
+		-- 狭い PC（キーボードのある端末）。判断はスマホでなく、詳細の2段と固定札は今までの PC の決まりのまま
+		local pc = device({
+			touchEnabled = false,
+			keyboardEnabled = true,
+			preferredInput = "KeyboardAndMouse",
+			lastInputKind = "Keyboard",
+		})
+		for _, size in { { 800, 600 }, { 800, 700 }, { 900, 700 }, { 1024, 640 }, { 1280, 720 } } do
+			local judged = sumaho(pc, size[1], size[2])
+			expect(judged).toBe(false)
+			for count = 0, 3 do
+				local shosai, compact = TouchLayout.pcButaiShosaiOf(size[1], size[2], count, judged)
+				local beforeShosai, beforeCompact = TouchLayout.pcButaiShosaiOf(size[1], size[2], count)
+				expect(sameRect(shosai, beforeShosai)).toBe(true)
+				expect(compact).toBe(beforeCompact)
+				local kotei, _, koteiCompact = TouchLayout.pcKoteiFudaOf(size[1], size[2], count, nil, judged)
+				local beforeKotei, _, beforeKoteiCompact = TouchLayout.pcKoteiFudaOf(size[1], size[2], count)
+				expect(sameRect(kotei, beforeKotei)).toBe(true)
+				expect(koteiCompact).toBe(beforeKoteiCompact)
+			end
+		end
+		-- 800x600 は秘計を持ち込んでいなければ2段（省スペース）を出す（持ち込むと高さ 604 に満たないので、前から出さない）。
+		-- 800x700 以上は秘計を3枚持ち込んでも出す
+		expect(TouchLayout.pcButaiShosaiOf(800, 600, 0) ~= nil).toBe(true)
+		for _, size in { { 800, 700 }, { 900, 700 }, { 1024, 640 }, { 1280, 720 } } do
+			expect(TouchLayout.pcButaiShosaiOf(size[1], size[2], 3) ~= nil).toBe(true)
 		end
 	end
 )

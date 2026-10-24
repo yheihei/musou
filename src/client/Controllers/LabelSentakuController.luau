@@ -21,8 +21,9 @@
 --   文と帯の色で出す（選び方は LabelSentaku.chooseKotei。範囲を出ても少しの間は残す）。拠点の板を出している間だけ。
 --   置き場所は ReplicatedStorage.Shared.TouchLayout が決める。PC では安全な範囲の実際の大きさと右下の秘計の枚の数から
 --   縮めずに（pcKoteiFudaOf）、タッチの配置では Ui.touchLayout の placement の koteiFuda に koteiFudaScale で縮めて置き、
---   画面の大きさ・タッチの配置・秘計の持ち込みが変わったら置き直す。通常の固定札を置けない画面（低いスマホの横画面）では、
---   TouchLayout が選んだ省スペース版（幅・高さ・内側の余白を詰めた形。2行と文は同じ。#180 の PM判断 10/20）にする
+--   画面の大きさ・タッチの配置・秘計の持ち込みが変わったら置き直す。通常の固定札を置けない画面（低いスマホの横画面）と
+--   スマホの小さい画面（Ui.isSumaho。#119 の PM判断 2026-10-24 15:45）では、TouchLayout が選んだ省スペース版（幅・高さ・
+--   内側の余白を詰めた形。2行と文は同じ。#180 の PM判断 10/20）にする
 -- - 固定札の中の並べ方は ReplicatedStorage.Shared.KoteiFuda が決め、文の幅は TextService で測る（#182 の PM判断
 --   2026-10-22 09:45 で見比べた A「墨斬り」の固定札にそろえた形）。1行目は左に名前、右端に拠点の状態の枠付きの小さい札
 --   （孤立は薄い赤の文字と赤の縁、兵糧庫は薄い金の文字と金の縁。拠点の Attribute の Koritsu・NeverIsolated）。
@@ -482,8 +483,8 @@ end
 -- （読める下限で止めた倍率）にし、そうでなければ安全な範囲の実際の大きさと右下の秘計の枚の数で TouchLayout.pcKoteiFudaOf が
 -- 決めた位置に縮めずに置く。TouchLayout が省スペース版を選んだ画面と、窓口の SetKoteiFuda の compact の間は、
 -- 固定札をその形にする（compact では置き場所を変えない）。置ける場所が無い画面では koteiBasho を nil にする（固定札を出さない）。
--- スマホの小さい画面（Ui.isSumaho）では、出さない詳細の2段を避けない（#119 の PM判断 2026-10-24 13:41。タッチの配置は
--- TouchLayout.compute が避けずに決める）
+-- スマホの小さい画面（Ui.isSumaho）では、出さない詳細の2段を避けず、省スペース版だけを置く（#119 の PM判断 2026-10-24 13:41・
+-- 15:45。タッチの配置は TouchLayout.compute が決める）
 local function placeKotei()
 	local forced = LabelSentaku.koteiCompactForced(player:GetAttribute(LabelSentaku.KOTEI_ATTRIBUTE))
 	local layout = Ui.touchLayout()

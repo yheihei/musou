@@ -1127,23 +1127,28 @@ test(
 )
 
 test(
-	"スマホの小さい画面では、出さない詳細の2段の場所を固定札の障害物にせず、固定札は空いた場所にも置け、ボタン・台詞・サムスティックの範囲などとは今までどおり離す",
+	"スマホの小さい画面では、固定札を省スペース版だけで置き（空いた場所を大きい札で埋めない）、出さない詳細の2段の場所は障害物にせず、ボタン・台詞・サムスティックの範囲などとは今までどおり離す（#119 の PM判断 2026-10-24 15:45）",
 	function()
 		local gap = Config.TouchControls.Gap - 1e-6
-		-- 置き場所・省スペース版か・左上の位置（実際の画面のピクセル）。詳細の2段が使っていた秘計の知らせの下の空きに、通常の
-		-- 固定札を置く（詳細が1段だった 10/20 の前と同じ空き）。iPhone SE と小さい Android は、通常の固定札の置き場所ができるので
-		-- 省スペース版をやめる。横長の Android と一番小さい iPhone SE（第1世代。もともと詳細を置けない）は変わらない
-		-- 5つ目は、詳細の2段を置いていた場所に掛かるか
+		-- 置き場所・左上の位置（実際の画面のピクセル）。どれも省スペース版（866d584 では詳細の2段の空きに通常の固定札を置いた）。
+		-- iPhone SE と小さい Android は詳細の2段があったときと同じ下の段の真ん中、iPhone 15 Pro Max と画面全体の 844x390・
+		-- 932x430 は戦況の右（画面の右上。ミニマップの上）、iPhone 14 と横長の Android は戦況の真下の左端にそろえた位置
 		local expected = {
-			["iPhone SE"] = { "FreeSpace", false, 350.1, 100.7, true },
-			["小さい Android"] = { "FreeSpace", false, 349.3, 98.4, true },
-			["iPhone 14（ノッチとホームバーを除く）"] = { "FreeSpace", false, 349.8, 99.8, true },
-			["iPhone 15 Pro Max（ノッチとホームバーを除く）"] = { "FreeSpace", false, 352.1, 105.8, true },
-			["横長の Android"] = { "FreeSpace", false, 226.5, 41.5, false },
-			["iPhone SE（第1世代）"] = { "FreeSpace", true, 232.1, 206.3, false },
+			["iPhone SE"] = { "BottomCenter", 276.9, 272.5 },
+			["小さい Android"] = { "BottomCenter", 263.4, 258.1 },
+			["iPhone 14（ノッチとホームバーを除く）"] = { "BelowStatusLeft", 238.9, 42.8 },
+			["iPhone 15 Pro Max（ノッチとホームバーを除く）"] = { "TopRight", 687.7, 4.4 },
+			["横長の Android"] = { "BelowStatusLeft", 267.9, 41.5 },
+			["iPhone SE（第1世代）"] = { "FreeSpace", 232.1, 206.3 },
+			["iPhone 14 の横画面の全体"] = { "TopRight", 716.2, 4.9 },
+			["iPhone 15 Pro Max の横画面の全体"] = { "TopRight", 802.7, 5.4 },
+			["iPhone 14（左右のノッチを除く）"] = { "TopRight", 622.2, 4.9 },
 		}
-		for _, phone in PHONES do
-			local before = TouchLayout.compute(phone.width, phone.height)
+		local phones = table.clone(PHONES)
+		table.insert(phones, { name = "iPhone 14 の横画面の全体", width = 844, height = 390 })
+		table.insert(phones, { name = "iPhone 15 Pro Max の横画面の全体", width = 932, height = 430 })
+		table.insert(phones, { name = "iPhone 14（左右のノッチを除く）", width = 750, height = 390 })
+		for _, phone in phones do
 			local layout = TouchLayout.compute(phone.width, phone.height, nil, true)
 			local rect = layout.koteiFuda
 			if not rect then
@@ -1151,15 +1156,15 @@ test(
 			end
 			local case = expected[phone.name]
 			expect(layout.koteiFudaBasho).toBe(case[1])
-			expect(layout.koteiFudaCompact).toBe(case[2])
-			expect(rect.x * layout.scale).toBeNear(case[3], 0.05)
-			expect(rect.y * layout.scale).toBeNear(case[4], 0.05)
-			-- 詳細を置いていた場所を空白として残さない（固定札が掛かる画面がある）
-			local shosai = before.butaiShosai
-			expect(shosai ~= nil and TouchLayout.overlaps(rect, shosai)).toBe(case[5])
+			expect(layout.koteiFudaCompact).toBe(true)
+			expect(rect.x * layout.scale).toBeNear(case[2], 0.05)
+			expect(rect.y * layout.scale).toBeNear(case[3], 0.05)
+			-- 実際の画面での大きさは、省スペース版を読める下限で止めた倍率で縮めた大きさ
+			expect(rect.width * layout.scale).toBeNear(KOTEI_COMPACT_WIDTH * layout.koteiFudaScale, 1e-6)
+			expect(rect.height * layout.scale).toBeNear(KOTEI_COMPACT_HEIGHT * layout.koteiFudaScale, 1e-6)
 		end
-		-- 横画面のどの大きさでも、固定札は今までどおり、ボタン・台詞（上へ寄せた位置も）・保護の表示・ほかの部品・
-		-- サムスティックの範囲とは離す
+		-- 横画面のどの大きさでも、スマホの小さい画面の固定札は省スペース版で、置けない画面は無い（通常の固定札を試さなくても
+		-- 消えない）。今までどおり、ボタン・台詞（上へ寄せた位置も）・保護の表示・ほかの部品・サムスティックの範囲とは離す
 		local failures = {}
 		for width = 560, 2600, 40 do
 			for height = 240, 1100, 20 do
@@ -1169,7 +1174,11 @@ test(
 				local layout = TouchLayout.compute(width, height, nil, true)
 				local rect = layout.koteiFuda
 				if not rect then
+					table.insert(failures, `{width}x{height}: 固定札を置けない`)
 					continue
+				end
+				if not layout.koteiFudaCompact then
+					table.insert(failures, `{width}x{height}: 通常の固定札にした`)
 				end
 				for _, avoided in touchAvoidedOf(layout) do
 					if TouchLayout.overlaps(rect, avoided.rect, gap) then
@@ -1179,11 +1188,17 @@ test(
 			end
 		end
 		expect(failures).toEqual({})
+		-- スマホの小さい画面でない（タブレット）なら、通常の固定札を置ける画面では今までどおり通常の固定札
+		for _, size in { { 900, 700 }, { 1024, 768 }, { 1280, 800 } } do
+			local layout = TouchLayout.compute(size[1], size[2])
+			expect(layout.koteiFuda ~= nil).toBe(true)
+			expect(layout.koteiFudaCompact).toBe(false)
+		end
 	end
 )
 
 test(
-	"スマホにゲームパッドをつないで PC の配置になっても、スマホの小さい画面なら詳細の2段を置かず、固定札はそれを避けない",
+	"スマホにゲームパッドをつないで PC の配置になっても、スマホの小さい画面なら詳細の2段を置かず、固定札はそれを避けずに省スペース版で置く",
 	function()
 		local failures = {}
 		for count = 0, 3 do
@@ -1193,9 +1208,20 @@ test(
 					if rect ~= nil or compact then
 						table.insert(failures, `{width}x{height} 枚{count}: 詳細を置いた`)
 					end
-					local kotei = TouchLayout.pcKoteiFudaOf(width, height, count, nil, true)
+					local kotei, _, koteiCompact = TouchLayout.pcKoteiFudaOf(width, height, count, nil, true)
 					if not kotei then
+						-- 通常の固定札を置ける窓なら、省スペース版も置ける（通常の固定札を試さなくても消えない）
+						if TouchLayout.pcKoteiFudaOf(width, height, count) then
+							table.insert(failures, `{width}x{height} 枚{count}: 固定札を置けない`)
+						end
 						continue
+					end
+					if
+						not koteiCompact
+						or kotei.width ~= KOTEI_COMPACT_WIDTH
+						or kotei.height ~= KOTEI_COMPACT_HEIGHT
+					then
+						table.insert(failures, `{width}x{height} 枚{count}: 通常の固定札にした`)
 					end
 					for _, avoided in pcAvoidedOf(width, height, count) do
 						if
