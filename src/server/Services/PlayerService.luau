@@ -27,6 +27,7 @@ local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local NakamaTairyoku = require(ReplicatedStorage.Shared.NakamaTairyoku)
 local OugiGauge = require(ReplicatedStorage.Shared.OugiGauge)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
@@ -512,6 +513,24 @@ local function registerDebugCommands()
 				else math.clamp(DebugCommand.toNumber(value, "体力"), 0, humanoid.MaxHealth)
 			humanoid.Health = health
 			return `{player.Name} の体力を {math.ceil(health)} / {math.ceil(humanoid.MaxHealth)} にした`
+		end
+	)
+	DebugCommand.register(
+		"SetNakamaTairyokuJibun",
+		"<プレイヤー名> <on|off>",
+		"仲間の頭上の体力バー（#183）を、本人の画面で本人の頭上にも出す（on）か、ほかの出撃メンバーだけに戻す（off）。"
+			.. "1人のテストプレイでバーの見た目と減り方を確かめる用（Player の Attribute の NakamaTairyokuJibun。"
+			.. "出撃とロビーへの帰還では消さず、テストプレイを止めれば消える）",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			local jibun = NakamaTairyoku.parseJibun(value)
+			if jibun == nil then
+				error(`on か off で指定する（{tostring(value)}）`, 0)
+			end
+			player:SetAttribute(NakamaTairyoku.JIBUN_ATTRIBUTE, if jibun then true else nil)
+			return if jibun
+				then `{player.Name} の画面で、{player.Name} の頭上にも仲間の体力バーを出す（出撃中だけ）`
+				else `{player.Name} の画面の仲間の体力バーを、ほかの出撃メンバーだけに戻した`
 		end
 	)
 	DebugCommand.register(

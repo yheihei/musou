@@ -1573,6 +1573,17 @@ local SNAPSHOT = {
 		ReturnMargin = 4,
 		StickyDistance = 10,
 	},
+	NakamaTairyoku = {
+		Haba = 64,
+		SaishoHaba = 40,
+		Takasa = 4,
+		Sukima = 2,
+		KinKyori = 20,
+		MaxDistance = 100,
+		KyoriYoyu = 5,
+		ZanzoMachi = 0.5,
+		ZanzoHayasa = 1,
+	},
 	Serifu = {
 		CharInterval = 0.04,
 		HoldTime = 1.5,
