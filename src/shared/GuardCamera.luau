@@ -12,6 +12,8 @@
 -- - 回し方は始めが速く終わりがゆっくりの2次の曲線で、Duration 秒の時点で正面の向きちょうどになる
 -- - 標準のカメラの更新の後の向きが、その前に書いた向きから MANUAL_TOLERANCE より外れていたら、手動の視点操作が
 --   入ったとみなして打ち切る（moved）
+-- - 回している途中に緊急回避が始まったら打ち切り、その時点のカメラの向きのまま操作の方向に任せる（cancels。
+--   #56 の PM判断 2026-10-24 15:45「回避の後に勝手に回し続けない」）
 
 local Actions = require("./Actions")
 local Config = require("./Config")
@@ -117,6 +119,12 @@ function GuardCamera.moved(written: vector, actual: vector, tolerance: number?):
 		return a ~= b
 	end
 	return math.abs(GuardCamera.shortestDelta(a, b)) > limit
+end
+
+-- サーバーがキャラクターの行動を action にしたら、回している途中の向き合わせを打ち切るか。緊急回避だけ打ち切る
+-- （回避の向きと回避の後の移動を、回避を入れた時点のカメラの向きに合わせ、回し続けて曲げない）
+function GuardCamera.cancels(action: string?): boolean
+	return action == Actions.KinkyuKaihi
 end
 
 -- 押下を覚えていない状態

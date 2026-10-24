@@ -210,6 +210,37 @@ test("押下を覚えていなければ、ガードが始まってもそろえ�
 	expect(fire).toBe(false)
 end)
 
+test(
+	"回している途中に緊急回避が始まったら打ち切り、ほかの行動では打ち切らない",
+	function()
+		expect(GuardCamera.cancels("KinkyuKaihi")).toBe(true)
+		-- ガードのまま・受けた硬直（Guard のまま）・攻撃・待機に戻った知らせでは回し続ける
+		expect(GuardCamera.cancels("Guard")).toBe(false)
+		expect(GuardCamera.cancels("Attack")).toBe(false)
+		expect(GuardCamera.cancels("ChargeKogeki")).toBe(false)
+		expect(GuardCamera.cancels(nil)).toBe(false)
+	end
+)
+
+test(
+	"回避の後にガードへ戻っても、押し直すまでそろえ直さない（押しっぱなしで再回転しない）",
+	function()
+		local arm = GuardCamera.press()
+		local fire: boolean
+		arm, fire = GuardCamera.observe(arm, "Guard", 0)
+		expect(fire).toBe(true)
+		-- そろえている途中に緊急回避（打ち切り）→ 押したままガードへ戻る
+		arm, fire = GuardCamera.observe(arm, "KinkyuKaihi", 0.1)
+		expect(fire).toBe(false)
+		arm, fire = GuardCamera.observe(arm, "Guard", 0.6)
+		expect(fire).toBe(false)
+		-- 押し直せば、次にガードが始まったときにそろえる
+		arm = GuardCamera.press()
+		arm, fire = GuardCamera.observe(arm, "Guard", 1)
+		expect(fire).toBe(true)
+	end
+)
+
 test("Config の値は PM判断の範囲に収まる", function()
 	local p = Config.GuardCamera
 	-- 短く滑らかに（仮 0.15〜0.2 秒）

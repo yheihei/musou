@@ -13,6 +13,10 @@
 --   CameraType は変えない（SpawnCameraController の Scriptable → Custom は使わない。出撃の SpawnPitch も使わない）
 -- - 標準のカメラの更新の後の向きが書いた向きと違えば（マウスの右ドラッグ・右スティック・タッチのドラッグで回した）、
 --   そこで打ち切って手動の視点操作に任せる
+-- - 回している途中に緊急回避を入れたら（InputController.kinkyuKaihiSent）、そのフレームで打ち切り、カメラはその時点の
+--   向きのまま残す。回避の向きと回避の後の移動は、その時点の操作の方向のまま曲がらない。サーバーが行動を緊急回避にした
+--   知らせでも打ち切る（#56 の PM判断 2026-10-24 15:45）。押下はそろえ始めたときに忘れているので、回避の後にガードへ
+--   戻っても回し直さない
 -- - 戦闘の操作を受け付けている間（InputController.isActive。ロビー・リザルト・待機中は外れる）だけで、イベントシーンの再生中・
 --   倒れている間・カメラが Custom でないか自分の体を見ていないとき（出撃の向き合わせ・イベントシーン）は始めない。
 --   途中でそうなったら、その知らせか、遅くとも次のフレームの書く前にやめる（カメラの設定を替えていないので戻すものは無い）
@@ -158,9 +162,13 @@ local function watch(character: Model)
 		if character ~= Players.LocalPlayer.Character then
 			return
 		end
-		local action = character:GetAttribute("Action")
+		local value = character:GetAttribute("Action")
+		local action = if type(value) == "string" then value else nil
+		if turn and GuardCamera.cancels(action) then
+			stop()
+		end
 		local fire: boolean
-		arm, fire = GuardCamera.observe(arm, if type(action) == "string" then action else nil, os.clock())
+		arm, fire = GuardCamera.observe(arm, action, os.clock())
 		if fire then
 			begin(character)
 		end
@@ -176,6 +184,8 @@ function GuardCameraController.start()
 			arm = GuardCamera.press()
 		end
 	end)
+	-- 回している途中に緊急回避を入れたら、回避の向きを決めた時点のカメラの向きで止める
+	InputController.kinkyuKaihiSent:Connect(stop)
 	InputController.activeChanged:Connect(function(active: boolean)
 		if not active then
 			reset()

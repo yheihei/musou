@@ -66,6 +66,11 @@ local guardChanged = Instance.new("BindableEvent")
 -- GuardCameraController がガードの始めにカメラをそろえるのに使う（#56）
 InputController.guardChanged = guardChanged.Event
 
+local kinkyuKaihiSent = Instance.new("BindableEvent")
+-- ガード中に方向を入れ始めて緊急回避を送ったときに発火する。
+-- GuardCameraController がカメラをそろえている途中なら打ち切るのに使う（#56 の PM判断 2026-10-24 15:45）
+InputController.kinkyuKaihiSent = kinkyuKaihiSent.Event
+
 type InputEnum = Enum.KeyCode | Enum.UserInputType
 
 -- 行動を送ったことを知らせる関数（負荷の記録の入力の反応を数える KotaiFukaController が、記録の間だけ登録する）
@@ -292,6 +297,7 @@ local function watchKinkyuKaihi()
 		local moving = flat.Magnitude > DIRECTION_THRESHOLD
 		if isHeld(guardHolders) and moving and not wasMoving then
 			send(Actions.KinkyuKaihi, flat.Unit)
+			kinkyuKaihiSent:Fire()
 		end
 		wasMoving = moving
 	end)
