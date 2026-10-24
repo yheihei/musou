@@ -338,6 +338,19 @@ function Haichi.heisuOf(stageId: string, butaiId: string): number?
 	return if stage then stage[butaiId] else nil
 end
 
+-- 拠点 ID から引く、開始時の所属の拠点兵の部隊 ID（拠点の補充を受ける守備の部隊。#134 の PM判断 2026-10-24 09:52）。
+-- 配置の部隊のうち、方針が防衛（Boei）で、その拠点から始まる最初の部隊（1拠点に1部隊。上忍が率いる防衛の部隊も含む）。
+-- 防衛の部隊の無い拠点は入れない（補充で守備の部隊を作る）
+function Haichi.shozokuButaiOf(butai: { Butai }): { [string]: string }
+	local result: { [string]: string } = {}
+	for _, item in butai do
+		if item.hoshin == "Boei" and not result[item.kyoten] then
+			result[item.kyoten] = item.id
+		end
+	end
+	return result
+end
+
 -- 敵軍の上忍と首領が持ち込む秘計を、キャラクター ID から引く表で返す（表は写し）。配置の構成か持ち込みが無ければ空
 function Haichi.mochikomiOf(stageId: string): { [string]: { string } }
 	local haichi = definitions[stageId]

@@ -1,6 +1,8 @@
 --!strict
+local Butai = require("./Butai")
 local Config = require("./Config")
 local Gun = require("./Gun")
+local Gundan = require("./Gundan")
 local Haichi = require("./Haichi")
 local HojuTempo = require("./HojuTempo")
 local Kyoten = require("./Kyoten")
@@ -832,5 +834,311 @@ test(
 	function()
 		expect(sakiOf("Tekigun", { x = 0, z = 210 }, nil, true)).toBe("Gakeshita")
 		expect(sakiOf("Tekigun", { x = 0, z = 140 }, nil, true)).toBe("なし")
+	end
+)
+
+-- 所属の拠点兵だけを補充の目標にする（#134 の PM判断 2026-10-24 09:52「通過中の味方軍団を含めて『守備10人』とする判定を改め、
+-- その拠点所属の拠点兵を10人の補充目標にする」）。部隊の x が 500 より小さければ範囲の中（潜んでいる伏兵部隊は数えない）
+
+local function butaiOf(id: string, gun: Gun.Gun, heisu: number, naka: boolean, fukuhei: boolean?): Butai.Butai
+	return {
+		id = id,
+		gun = gun,
+		position = { x = if naka then 0 else 1000, z = 0 },
+		heisu = heisu,
+		shiki = 0,
+		shikiHosei = 0,
+		keiyuten = {},
+		fukuhei = fukuhei,
+	}
+end
+
+local function nakaOf(butai: Butai.Butai): boolean
+	return not butai.fukuhei and butai.position.x < 500
+end
+
+test(
+	"守備の兵数は、所属の拠点兵とほかの部隊に分け、範囲の中の合計も返す（川辺で味方の将の部隊がいる間と去った後）",
+	function()
+		-- 川辺（味方軍）。拠点兵 ShubiKawabe 3、通る味方将3の部隊 Mikata1 30、攻める敵将1の部隊 Teki1 28
+		local list = {
+			butaiOf("ShubiKawabe", "Mikatagun", 3, true),
+			butaiOf("Mikata1", "Mikatagun", 30, true),
+			butaiOf("Teki1", "Tekigun", 28, true),
+		}
+		expect(Kyoten.shubiFuriwake(list, "Mikatagun", "ShubiKawabe", nakaOf)).toEqual({
+			shozoku = 3,
+			shozokuAri = true,
+			shozokuNaka = true,
+			hoka = 30,
+			goukei = 33,
+		})
+		-- Mikata1 が範囲から去った
+		list[2] = butaiOf("Mikata1", "Mikatagun", 30, false)
+		expect(Kyoten.shubiFuriwake(list, "Mikatagun", "ShubiKawabe", nakaOf)).toEqual({
+			shozoku = 3,
+			shozokuAri = true,
+			shozokuNaka = true,
+			hoka = 0,
+			goukei = 3,
+		})
+	end
+)
+
+test(
+	"所属の部隊は範囲の外（迎え撃ち）でも数え、範囲の中の合計には入れない。所属の無い拠点は 0",
+	function()
+		local list = {
+			butaiOf("Teki4", "Tekigun", 7, false),
+			butaiOf("Teki1", "Tekigun", 20, true),
+			-- 潜んでいる伏兵部隊は、所属でなければ数えない
+			butaiOf("Fukuhei1", "Tekigun", 6, true, true),
+		}
+		expect(Kyoten.shubiFuriwake(list, "Tekigun", "Teki4", nakaOf)).toEqual({
+			shozoku = 7,
+			shozokuAri = true,
+			shozokuNaka = false,
+			hoka = 20,
+			goukei = 20,
+		})
+		-- 所属の部隊がいない（倒れた・制圧の後・開始時から防衛の部隊が無い）
+		local nashi = { shozoku = 0, shozokuAri = false, shozokuNaka = false, hoka = 20, goukei = 20 }
+		expect(Kyoten.shubiFuriwake(list, "Tekigun", "Teki4Kieta", nakaOf)).toEqual(nashi)
+		expect(Kyoten.shubiFuriwake(list, "Tekigun", nil, nakaOf)).toEqual(nashi)
+		-- 所属の ID が相手の軍の部隊なら数えない
+		expect(Kyoten.shubiFuriwake(list, "Mikatagun", "Teki4", nakaOf)).toEqual({
+			shozoku = 0,
+			shozokuAri = false,
+			shozokuNaka = false,
+			hoka = 0,
+			goukei = 0,
+		})
+	end
+)
+
+test(
+	"開始時の所属の拠点兵は、配置で方針が防衛のその拠点から始まる最初の部隊（伊賀1・試験用ステージ）",
+	function()
+		expect(Haichi.shozokuButaiOf((Haichi.get("Iga1") :: Haichi.Haichi).butai)).toEqual({
+			IgaHonjin = "Mikata2",
+			-- 上忍が率いる防衛の部隊も所属の拠点兵（その上忍の軍団の予備兵から補充する。Gundan.luau の所属）
+			Fumoto = "Teki2",
+			FumaHonjin = "Teki3",
+			Gakeshita = "Teki4",
+			Kawakami = "Teki5",
+		})
+		expect(Haichi.shozokuButaiOf((Haichi.get("Test") :: Haichi.Haichi).butai)).toEqual({
+			MikataHonjin = "Mikata2",
+			Higashi = "Teki2",
+			TekiHonjin = "Teki3",
+		})
+		expect(Haichi.shozokuButaiOf({
+			{ id = "A", gun = "Tekigun", hoshin = "Koryaku", kyoten = "X" },
+			{ id = "B", gun = "Tekigun", hoshin = "Boei", kyoten = "X" },
+			{ id = "C", gun = "Tekigun", hoshin = "Boei", kyoten = "X" },
+			{ id = "D", gun = "Tekigun", hoshin = "Kyuen", kyoten = "Y" },
+		})).toEqual({ X = "B" })
+	end
+)
+
+-- 開始の直後（全部の部隊が開始時の拠点の中心にいる）に、拠点ごとに補充で使う兵。所属の拠点兵の不足分を、所属の部隊がいなければ
+-- 守備を出す軍団（Gundan.hojuMotoOf）の予備兵から作る（GundanService.hojuOf と同じ）。前の決まり（範囲の中の合計で比べる）で
+-- 足す拠点も返す
+type KaishiHoju = { heisu: number, gundan: string, mae: number, ato: number }
+
+local function kaishiHojuOf(stageId: string): ({ [string]: KaishiHoju }, { [string]: number })
+	local haichi = Haichi.get(stageId) :: Haichi.Haichi
+	local state = (Gundan.forStage(stageId)) :: Gundan.State
+	local shozokuOf = Haichi.shozokuButaiOf(haichi.butai)
+	local list: { Butai.Butai } = {}
+	for _, item in haichi.butai do
+		local butai = butaiOf(item.id, item.gun, Haichi.heisuOf(stageId, item.id) :: number, true)
+		butai.kyoten = item.kyoten
+		table.insert(list, butai)
+	end
+	local ima: { [string]: KaishiHoju } = {}
+	local mae: { [string]: number } = {}
+	for _, kyoten in haichi.kyoten do
+		local furiwake = Kyoten.shubiFuriwake(list, kyoten.gun, shozokuOf[kyoten.id], function(butai)
+			return butai.kyoten == kyoten.id
+		end)
+		local wantMae = Kyoten.hojuHeisu(furiwake.goukei, kyoten.honjin)
+		if wantMae > 0 then
+			mae[kyoten.id] = wantMae
+		end
+		local want = Kyoten.hojuHeisu(furiwake.shozoku, kyoten.honjin)
+		if want > 0 then
+			-- 開始時の所属の部隊はどれも目標より多いので、足すのは所属の部隊の無い拠点だけ（守備の部隊を作る）
+			expect(furiwake.shozokuAri).toBe(false)
+			local moto = Gundan.hojuMotoOf(state, kyoten.id, kyoten.gun) :: Gundan.Gundan
+			local yobiheiMae = moto.yobihei
+			local moved = Gundan.addButai(state, moto.id, `Shubi{kyoten.id}`, want)
+			ima[kyoten.id] = { heisu = moved, gundan = moto.id, mae = yobiheiMae, ato = moto.yobihei }
+		end
+	end
+	return ima, mae
+end
+
+test(
+	"開始の直後に守備の部隊を作るのは、防衛の部隊の無い拠点で、範囲の中にほかの部隊がいても作る（伊賀1・試験用ステージ）",
+	function()
+		local yobihei = Kyoten.shubiMax(false) * (1 + Config.Gundan.YobiheiRate)
+		local mokuhyo = Kyoten.shubiMokuhyo(false)
+		local function kyotenOf(gundan: string): KaishiHoju
+			return { heisu = mokuhyo, gundan = gundan, mae = yobihei, ato = yobihei - mokuhyo }
+		end
+		-- 伊賀1: 門前（味方将3の部隊 Mikata1 30 が始まる）・竹林・川辺の 3 か所で 10 ずつ、各拠点の守備の軍団の予備兵 90 → 80。
+		-- 前の決まりでは門前は Mikata1 が去るまで作らなかった（去った後に同じ 10 を使う）
+		local ima, mae = kaishiHojuOf("Iga1")
+		expect(ima).toEqual({
+			Monzen = kyotenOf("ShubiMonzen"),
+			Chikurin = kyotenOf("ShubiChikurin"),
+			Kawabe = kyotenOf("ShubiKawabe"),
+		})
+		expect(mae).toEqual({ Chikurin = mokuhyo, Kawabe = mokuhyo })
+		-- 試験用ステージ: 西（Mikata1 が始まる）・中央（敵将1の部隊 Teki1 が始まる）で 10 ずつ。前の決まりでは開始の直後は 0
+		ima, mae = kaishiHojuOf("Test")
+		expect(ima).toEqual({ Nishi = kyotenOf("ShubiNishi"), Chuo = kyotenOf("ShubiChuo") })
+		expect(mae).toEqual({})
+		-- 伊賀1・敗北確認: 敵軍の峠のふもと・崖下・川上も攻略の上忍の部隊だけが始まるので、6 か所で 10 ずつ
+		ima, mae = kaishiHojuOf("Iga1Haiboku")
+		expect(ima).toEqual({
+			Monzen = kyotenOf("ShubiMonzen"),
+			Chikurin = kyotenOf("ShubiChikurin"),
+			Kawabe = kyotenOf("ShubiKawabe"),
+			Fumoto = kyotenOf("ShubiFumoto"),
+			Gakeshita = kyotenOf("ShubiGakeshita"),
+			Kawakami = kyotenOf("ShubiKawakami"),
+		})
+		expect(mae).toEqual({ Chikurin = mokuhyo, Kawabe = mokuhyo })
+	end
+)
+
+-- 拠点1つの補充を TickInterval ずつ進める（KyotenService の tick と hoju と同じ順。帳簿は Gundan、待ちは HojuTempo.stepTick の A）。
+-- 所属の拠点兵が目標を下回ってから HojuMachi 秒で、不足分を所属の部隊の軍団の予備兵から足し、所属の部隊がいなければ守備を出す
+-- 軍団から作る。足した兵数の合計を返す
+type HojuSim = {
+	state: Gundan.State,
+	kyoten: Kyoten.Kyoten,
+	list: { Butai.Butai },
+	shozoku: string?,
+	machi: number,
+}
+
+local function stepHojuSim(sim: HojuSim, seconds: number): number
+	local dt = Config.Kyoten.TickInterval
+	local total = 0
+	for _ = 1, math.round(seconds / dt) do
+		local furiwake = Kyoten.shubiFuriwake(sim.list, sim.kyoten.gun, sim.shozoku, nakaOf)
+		local due, machi = HojuTempo.stepTick(sim.machi, 0, dt, furiwake.shozoku, sim.kyoten.honjin, "A", 0, false)
+		sim.machi = machi
+		if due then
+			local want = Kyoten.hojuHeisu(furiwake.shozoku, sim.kyoten.honjin)
+			if furiwake.shozokuAri then
+				local moved = Gundan.hoju(sim.state, sim.shozoku :: string, want)
+				for _, butai in sim.list do
+					if butai.id == sim.shozoku then
+						butai.heisu += moved
+					end
+				end
+				total += moved
+			else
+				local id = `Shubi{sim.kyoten.id}`
+				local moto = Gundan.hojuMotoOf(sim.state, sim.kyoten.id, sim.kyoten.gun)
+				local moved = if moto then Gundan.addButai(sim.state, moto.id, id, want) else 0
+				if moved > 0 then
+					table.insert(sim.list, butaiOf(id, sim.kyoten.gun, moved, true))
+					sim.shozoku = id
+				end
+				total += moved
+			end
+		end
+	end
+	return total
+end
+
+-- 所属の拠点兵 id を戦闘で amount 減らす（帳簿の損耗と、戦場の兵数）
+local function sonmoSim(sim: HojuSim, id: string, amount: number)
+	Gundan.sonmo(sim.state, id, amount)
+	for _, butai in sim.list do
+		if butai.id == id then
+			butai.heisu -= amount
+		end
+	end
+end
+
+test(
+	"ほかの部隊が範囲の中にいても、所属の拠点兵の欠員を 0.5 秒で予備兵から補い、予備兵 0 では止まる（伊賀1の川辺）",
+	function()
+		local state = (Gundan.forStage("Iga1")) :: Gundan.State
+		local gundan = Gundan.get(state, "ShubiKawabe") :: Gundan.Gundan
+		local sim: HojuSim = {
+			state = state,
+			kyoten = Kyoten.new("Kawabe", false, "Mikatagun", nil, "Iga1"),
+			list = {
+				butaiOf("Mikata1", "Mikatagun", 30, true),
+				butaiOf("Teki1", "Tekigun", 28, true),
+			},
+			shozoku = nil,
+			machi = 0,
+		}
+		-- 開始の直後: Mikata1 がいても ShubiKawabe を 10 で作る（予備兵 90 → 80）
+		expect(stepHojuSim(sim, 0.5)).toBe(10)
+		expect(sim.shozoku).toBe("ShubiKawabe")
+		expect(gundan.yobihei).toBe(80)
+		-- 拠点兵が 7 倒れて 3。範囲の中の合計は 33 で目標より多いが、0.5 秒で 7 を足して 10（予備兵 80 → 73）
+		sonmoSim(sim, "ShubiKawabe", 7)
+		expect(Kyoten.shubiFuriwake(sim.list, "Mikatagun", sim.shozoku, nakaOf).goukei).toBe(33)
+		expect(stepHojuSim(sim, 0.4)).toBe(0)
+		expect(stepHojuSim(sim, 0.1)).toBe(7)
+		expect(gundan.yobihei).toBe(73)
+		-- 前の決まり（範囲の中の合計 33 で比べる）なら、10 秒待っても補充しなかった
+		local machi = 0
+		for _ = 1, 100 do
+			local due
+			due, machi = Kyoten.stepHoju(machi, Config.Kyoten.TickInterval, 3 + 30, false)
+			expect(due).toBe(false)
+		end
+		-- Mikata1 が去った後も、拠点兵だけで数える（目標にいるので足さない）
+		sim.list[1] = butaiOf("Mikata1", "Mikatagun", 30, false)
+		expect(stepHojuSim(sim, 2)).toBe(0)
+		sonmoSim(sim, "ShubiKawabe", 1)
+		expect(stepHojuSim(sim, 0.5)).toBe(1)
+		expect(gundan.yobihei).toBe(72)
+		-- 予備兵 0 では、欠員があっても足さない（0.5 秒ごとに求め直しても 0）
+		Gundan.sonmoYobihei(state, "ShubiKawabe", gundan.yobihei)
+		sonmoSim(sim, "ShubiKawabe", 4)
+		expect(stepHojuSim(sim, 3)).toBe(0)
+		expect(Kyoten.shubiFuriwake(sim.list, "Mikatagun", sim.shozoku, nakaOf).shozoku).toBe(6)
+		expect(Kyoten.hojuFunoOf(false, gundan.yobihei)).toBe("Yobihei")
+	end
+)
+
+test(
+	"制圧の直後は、取った軍の首領の軍団から守備を1回だけ 10 で作り、範囲の中に攻めた部隊がいても二重に使わない（伊賀1の川辺）",
+	function()
+		local state = (Gundan.forStage("Iga1")) :: Gundan.State
+		local kyoten = Kyoten.new("Kawabe", false, "Mikatagun", nil, "Iga1")
+		-- 敵軍が川辺を取った。範囲の中の味方軍の守備は敗走し、取った軍の守備は風魔の本陣の首領の軍団 Teki3 から出す
+		expect(Kyoten.damage(kyoten, kyoten.taikyu)).toBe(true)
+		Gundan.kanraku(state, "Kawabe", "Mikatagun", {})
+		local shuryo = Gundan.get(state, "Teki3") :: Gundan.Gundan
+		local mae = shuryo.yobihei
+		local sim: HojuSim = {
+			state = state,
+			kyoten = kyoten,
+			-- 攻め落とした敵将1の部隊は範囲の中に残る（ほかの部隊）
+			list = { butaiOf("Teki1", "Tekigun", 20, true) },
+			shozoku = nil,
+			machi = 0,
+		}
+		expect(stepHojuSim(sim, 5)).toBe(10)
+		expect(shuryo.yobihei).toBe(mae - 10)
+		expect(sim.shozoku).toBe("ShubiKawabe")
+		-- 制圧した直後の耐久は満タンで、守備がいるので守備のいない減りは起きない（その場で反転しない）
+		expect(kyoten.taikyu).toBe(Kyoten.maxTaikyu(kyoten))
+		local goukei = Kyoten.shubiFuriwake(sim.list, kyoten.gun, sim.shozoku, nakaOf).goukei
+		expect(goukei).toBe(30)
+		expect(HojuTempo.mushubiDamage(goukei, 1, 0, false, 1, HojuTempo.defaultSettei())).toBe(0)
 	end
 )

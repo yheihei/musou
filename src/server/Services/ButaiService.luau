@@ -1503,6 +1503,21 @@ local function registerDebugCommands()
 			return `部隊 {id} を外した`
 		end
 	)
+	DebugCommand.register(
+		"DamageButai",
+		"<部隊 ID> <兵数>",
+		"部隊の兵数を、兵数だけ戦闘で減らす（#134 の拠点兵の欠員を作る確認用。拠点の耐久には数えない。軍団の帳簿の損耗は次の"
+			.. "間隔の douki で数え、減った兵数より多く出ている個体は部隊へ戻す）",
+		function(id, value)
+			if type(id) ~= "string" or not find(id) then
+				return `部隊 {tostring(id)} がいない`
+			end
+			local amount = math.max(math.floor(DebugCommand.toNumber(value, "兵数")), 0)
+			-- 拠点の耐久には数えない（確認用。DamageZoen と同じ）
+			local heisu = ButaiService.changeHeisu(id, -amount, true) or 0
+			return `部隊 {id} の兵数を {heisu} にした（{amount} 減らした）`
+		end
+	)
 	DebugCommand.register("DumpButai", "", "部隊の一覧を JSON で返す", function()
 		local result = {}
 		for _, butai in butaiList do

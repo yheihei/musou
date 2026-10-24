@@ -10,9 +10,13 @@
 -- - 制圧したら所属を相手の軍に変え、耐久を制圧した軍の上限 × 制圧直後の割合（SeiatsuRate。今は 1 で上限いっぱい）にする。
 --   減らしきって余った分は持ち越さない
 -- - 画面と窓口に出す耐久は端数を切り上げる
--- - 守備（範囲の中にいるその拠点の軍の部隊）は、兵数が目標（ShubiMokuhyo）を下回ってから HojuMachi 秒待って、目標までの
---   不足分をまとめて補充する（#134 の PM判断 2026-10-24 JST。目標以上の間は足さない。両軍・本陣も同じ。前は 2026-10-21 15:52 の
---   「0 になってから最大 HojuHeisu 6 兵」）
+-- - 守備（範囲の中にいるその拠点の軍の部隊）のうち、その拠点所属の拠点兵（補充を受ける守備の部隊。開始時は配置で方針が防衛の
+--   その拠点から始まる部隊（Haichi.shozokuButaiOf）、無ければ補充で作る部隊）の兵数が目標（ShubiMokuhyo）を下回ってから
+--   HojuMachi 秒待って、目標までの不足分をまとめて補充する（#134 の PM判断 2026-10-24 JST。目標以上の間は足さない。両軍・本陣も
+--   同じ。前は 2026-10-21 15:52 の「0 になってから最大 HojuHeisu 6 兵」）。範囲の中を通る・共闘するほかの部隊（軍団の兵）は
+--   別枠の戦力で、目標にも足す量にも数えない（#134 の PM判断 2026-10-24 09:52。前は範囲の中の拠点の軍の部隊の合計で比べたので、
+--   ほかの部隊がいる間は拠点兵が 2〜4 でも補充しなかった）。守備がいるか（守備のいない減り）は今までどおり範囲の中の合計で見る
+--   （shubiFuriwake）
 -- - 守備のいない拠点は、攻める軍が範囲の中にいる間、時間に比例して耐久が減る（攻める軍の攻撃として数える。速さは
 --   HojuTempo.luau の C。守る者（拠点の軍の上忍・首領と、味方軍の拠点ではプレイヤー。HojuTempo.mamoruOf）が範囲の中に
 --   いる間は MushubiGensho）。守る者も補充も無い拠点でも、残りの耐久を一度に
@@ -20,6 +24,7 @@
 -- - 下忍の個体が倒れたら、倒れた位置が範囲の中の拠点の耐久を減らす。個体の出ていない兵数の減少（遠い交戦・秘計）は、
 --   個体が無いので部隊の位置で数える（#134。docs/design.md の「範囲内で倒れたとき」）
 
+local Butai = require("./Butai")
 local Config = require("./Config")
 local Gun = require("./Gun")
 
@@ -146,12 +151,13 @@ function Kyoten.shubiMokuhyo(honjin: boolean, params: Params?): number
 	return math.max(math.min(math.floor(p.ShubiMokuhyo), Kyoten.shubiMax(honjin, p)), 0)
 end
 
--- 1回の補充で守備に足す兵数。heisu を省くと（今の補充 A）、今の守備の兵数 shubiHeisu から目標までの不足分（目標以上なら 0。
+-- 1回の補充で守備に足す兵数。shozokuHeisu はその拠点所属の拠点兵の今の兵数（shubiFuriwake の shozoku。範囲の中のほかの部隊は
+-- 数えない。#134 の PM判断 2026-10-24 09:52）。heisu を省くと（今の補充 A）、目標までの不足分（目標以上なら 0。
 -- #134 の PM判断 2026-10-24 JST）。heisu を渡すと（攻めている拠点の補充の比べる設定 B の間隔の補充）、その数まで、守備の
 -- 上限を超えない数（上限に届いていれば 0）
-function Kyoten.hojuHeisu(shubiHeisu: number, honjin: boolean, params: Params?, heisu: number?): number
+function Kyoten.hojuHeisu(shozokuHeisu: number, honjin: boolean, params: Params?, heisu: number?): number
 	local p = params or Config.Kyoten
-	local ima = math.max(shubiHeisu, 0)
+	local ima = math.max(shozokuHeisu, 0)
 	if heisu == nil then
 		return math.max(math.floor(Kyoten.shubiMokuhyo(honjin, p) - ima), 0)
 	end
@@ -159,19 +165,19 @@ function Kyoten.hojuHeisu(shubiHeisu: number, honjin: boolean, params: Params?, 
 	return math.clamp(math.floor(room), 0, math.max(math.floor(heisu), 0))
 end
 
--- 守備の補充の待ちを dt 秒進める（#134 の PM判断 2026-10-24 JST）。machi は守備の兵数が目標を下回ってからの秒（目標以上の間は 0）、
--- shubiHeisu は今の守備の兵数（データ）、honjin は本陣か（目標を引く）。目標以上なら数え直し（0）、下回る間は dt を足して、
--- HojuMachi 秒たったら補充する。補充するかと、次の machi を返す（補充する時は 0 から数え直すので、足せなかった時も
--- HojuMachi ごとに求め直す）
+-- 守備の補充の待ちを dt 秒進める（#134 の PM判断 2026-10-24 JST）。machi は所属の拠点兵の兵数が目標を下回ってからの秒（目標以上の
+-- 間は 0）、shozokuHeisu はその拠点所属の拠点兵の今の兵数（データ。shubiFuriwake の shozoku。#134 の PM判断 2026-10-24 09:52）、
+-- honjin は本陣か（目標を引く）。目標以上なら数え直し（0）、下回る間は dt を足して、HojuMachi 秒たったら補充する。
+-- 補充するかと、次の machi を返す（補充する時は 0 から数え直すので、足せなかった時も HojuMachi ごとに求め直す）
 function Kyoten.stepHoju(
 	machi: number,
 	dt: number,
-	shubiHeisu: number,
+	shozokuHeisu: number,
 	honjin: boolean,
 	params: Params?
 ): (boolean, number)
 	local p = params or Config.Kyoten
-	if shubiHeisu >= Kyoten.shubiMokuhyo(honjin, p) then
+	if shozokuHeisu >= Kyoten.shubiMokuhyo(honjin, p) then
 		return false, 0
 	end
 	local nextMachi = math.max(machi, 0) + math.max(dt, 0)
@@ -179,6 +185,53 @@ function Kyoten.stepHoju(
 		return true, 0
 	end
 	return false, nextMachi
+end
+
+-- 拠点の守備の兵数の振り分け（#134 の PM判断 2026-10-24 09:52「通過中の味方軍団を含めて『守備10人』とする判定を改め、
+-- その拠点所属の拠点兵を10人の補充目標にする」）
+export type Furiwake = {
+	-- 所属の拠点兵（その拠点の補充を受ける守備の部隊）の兵数。生きていて拠点の軍の部隊なら、範囲の外（迎え撃ち）にいても数える。
+	-- いなければ 0。補充の目標（ShubiMokuhyo）と比べ、足す量もここから決める（stepHoju・hojuHeisu）
+	shozoku: number,
+	-- 所属の部隊が生きていて拠点の軍か（いなければ、補充でその拠点に守備の部隊を作る）
+	shozokuAri: boolean,
+	-- 所属の部隊が範囲の中にいるか（いなければ false。生きて範囲の外にいる間は、戻るまで補充しない）
+	shozokuNaka: boolean,
+	-- 範囲の中にいる、所属でないほかの拠点の軍の部隊（通過・共闘する軍団の部隊）の兵数の和。補充の目標に数えない別枠の戦力
+	hoka: number,
+	-- 範囲の中にいる拠点の軍の部隊の兵数の和（所属が範囲の中なら所属も含む）。守備がいるか（守備のいない減り・近方の将の攻撃・
+	-- 守備が 0 になった時刻）は、今までどおりこの合計で見る
+	goukei: number,
+}
+
+-- 拠点の守備の兵数を、所属の拠点兵とほかの部隊に振り分ける。list は戦場の部隊の一覧、gun は拠点の軍、shozokuId は所属の部隊の
+-- ID（補充を受ける守備の部隊。無ければ nil）、naka は部隊が範囲の中にいて姿を見せているか（潜んでいる伏兵部隊は false にする）。
+-- 拠点の軍でない部隊は数えない（所属の ID が相手の軍の部隊を指していても 0）
+function Kyoten.shubiFuriwake(
+	list: { Butai.Butai },
+	gun: Gun.Gun,
+	shozokuId: string?,
+	naka: (Butai.Butai) -> boolean
+): Furiwake
+	local result: Furiwake = { shozoku = 0, shozokuAri = false, shozokuNaka = false, hoka = 0, goukei = 0 }
+	for _, butai in list do
+		if butai.gun ~= gun then
+			continue
+		end
+		local heisu = math.max(butai.heisu, 0)
+		local inside = naka(butai)
+		if butai.id == shozokuId then
+			result.shozoku = heisu
+			result.shozokuAri = true
+			result.shozokuNaka = inside
+		elseif inside then
+			result.hoka += heisu
+		end
+		if inside then
+			result.goukei += heisu
+		end
+	end
+	return result
 end
 
 -- 守備のいない拠点で dt 秒のあいだに減る耐久。守備の兵数 shubiHeisu が 1 以上か、
