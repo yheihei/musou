@@ -936,8 +936,15 @@ local function hogoOf(status: Rect): Rect
 end
 
 -- PC の窓で、大見出しが避ける部品。PC の部品（TouchLayout.pcScreensOf。右下の一群の連続撃破の帯も）、見ている味方部隊の詳細、
--- 中にいる拠点の固定札。lift が 0 より大きければ（再出撃の保護の間）、保護の表示と、上へ寄せた台詞も避ける
-function GekihaEnshutsu.pcObstaclesOf(width: number, height: number, hikeiCount: number, lift: number?): { Rect }
+-- 中にいる拠点の固定札。lift が 0 より大きければ（再出撃の保護の間）、保護の表示と、上へ寄せた台詞も避ける。sumaho
+-- （SmallScreen.isSumaho。スマホの小さい画面）なら、出さない詳細は避けない（#119 の PM判断 2026-10-24 13:41）
+function GekihaEnshutsu.pcObstaclesOf(
+	width: number,
+	height: number,
+	hikeiCount: number,
+	lift: number?,
+	sumaho: boolean?
+): { Rect }
 	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
 	local obstacles: { Rect } = {}
 	for _, screen in screens do
@@ -948,11 +955,11 @@ function GekihaEnshutsu.pcObstaclesOf(width: number, height: number, hikeiCount:
 		table.insert(obstacles, hogoOf(screens.Status))
 		table.insert(obstacles, lifted(screens.Serifu, up))
 	end
-	local shosai = TouchLayout.pcButaiShosaiOf(width, height, hikeiCount)
+	local shosai = TouchLayout.pcButaiShosaiOf(width, height, hikeiCount, sumaho)
 	if shosai then
 		table.insert(obstacles, shosai)
 	end
-	local kotei = TouchLayout.pcKoteiFudaOf(width, height, hikeiCount)
+	local kotei = TouchLayout.pcKoteiFudaOf(width, height, hikeiCount, nil, sumaho)
 	if kotei then
 		table.insert(obstacles, kotei)
 	end
@@ -963,9 +970,16 @@ end
 -- 秘計の枚の数、lift は再出撃の保護の間に左下の HUD の上の台詞を上へ寄せる高さ（Ui.hudLift。省くと 0）。
 -- 札は撃破の直上に空けた帯（TouchLayout.pcScreensOf の Renzoku。撃破の表示と秘計の枚と同じく、いつも空けておく右下の一群）に
 -- 右端をそろえて置く。大見出しは右下の一群（秘計の枚を出していればその上端、なければ帯の上端）の上に右端をそろえて置き、
--- 入らなければ撃破の左に置く。大見出しは縮めて試し（0.7 倍まで）、置けなければ nil
-function GekihaEnshutsu.pcBashoOf(width: number, height: number, hikeiCount: number, lift: number?): Basho
-	local obstacles = GekihaEnshutsu.pcObstaclesOf(width, height, hikeiCount, lift)
+-- 入らなければ撃破の左に置く。大見出しは縮めて試し（0.7 倍まで）、置けなければ nil。sumaho（スマホの小さい画面）なら、
+-- 出さない詳細を避けない
+function GekihaEnshutsu.pcBashoOf(
+	width: number,
+	height: number,
+	hikeiCount: number,
+	lift: number?,
+	sumaho: boolean?
+): Basho
+	local obstacles = GekihaEnshutsu.pcObstaclesOf(width, height, hikeiCount, lift, sumaho)
 	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
 	local gekihasu = screens.Gekihasu
 	local obi = screens.Renzoku

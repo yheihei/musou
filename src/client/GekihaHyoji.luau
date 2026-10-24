@@ -366,8 +366,10 @@ local function refreshBasho()
 	end
 	local size = Ui.realSafeAreaSize()
 	local hikeiCount = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
-	basho = GekihaEnshutsu.pcBashoOf(size.X, size.Y, hikeiCount, 0)
-	bashoLifted = GekihaEnshutsu.pcBashoOf(size.X, size.Y, hikeiCount, HUD_LIFT)
+	-- スマホの小さい画面（スマホにゲームパッドをつないだとき）では、出さない詳細の2段を避けない
+	local sumaho = Ui.isSumaho()
+	basho = GekihaEnshutsu.pcBashoOf(size.X, size.Y, hikeiCount, 0, sumaho)
+	bashoLifted = GekihaEnshutsu.pcBashoOf(size.X, size.Y, hikeiCount, HUD_LIFT, sumaho)
 end
 
 -- 札を置き場所 r に置く。タッチの配置は設計の大きさなので、戦闘の画面の倍率を掛ける

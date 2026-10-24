@@ -12,6 +12,9 @@
 --   HUD の秘計の枚を隠し、撃破数を左上へ移す。台詞と秘計の知らせは配置の位置と倍率に置く）
 -- - タッチで遊んでいるか（フェーズを問わない。TouchControls.isActive）を Ui.setTouchInput で知らせる
 --   （イベントシーンのスキップのボタンなど、戦闘の外の画面が使う）
+-- - スマホの小さい画面か（SmallScreen.isSumaho。タッチの端末（TouchControls.isTouchDevice）で、安全な範囲が小さい画面）を
+--   Ui.setSumaho で知らせ、タッチの配置にも渡す（#119 の PM判断 2026-10-24 13:41。ミニマップの下の詳細の2段を出さない画面。
+--   操作ボタンを出していないときも決める。窓口の SetSumaho（Player の Attribute の Sumaho）で決められる）
 -- - ボタンは押した瞬間に送る。通常攻撃とガードは、押した指を離すまで続く（指がボタンの外へずれても続ける）。
 --   ボタンを隠したら、押している指は離したことにする
 -- - ガード中にサムスティックを倒すと緊急回避になる（InputController が Humanoid.MoveDirection から判定する。PC と同じ処理）
@@ -47,6 +50,7 @@ local DaiEnshutsu = require(ReplicatedStorage.Shared.DaiEnshutsu)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HikeiMai = require(ReplicatedStorage.Shared.HikeiMai)
 local OugiHyoji = require(ReplicatedStorage.Shared.OugiHyoji)
+local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
@@ -382,10 +386,10 @@ local function place(view: View, rect: TouchLayout.Rect, scale: number)
 	view.button.Size = UDim2.fromOffset(rect.width, rect.height)
 end
 
--- 画面の大きさから配置を決めてボタンを置き、配置を返す
-local function applyLayout(): TouchLayout.Layout
+-- 画面の大きさから配置を決めてボタンを置き、配置を返す。sumaho（スマホの小さい画面）なら、配置に詳細の2段を置かない
+local function applyLayout(sumaho: boolean): TouchLayout.Layout
 	local size = screen.AbsoluteSize
-	local layout = TouchLayout.compute(size.X, size.Y)
+	local layout = TouchLayout.compute(size.X, size.Y, nil, sumaho)
 	place(attack, layout.attack, layout.scale)
 	place(chargeKogeki, layout.chargeKogeki, layout.scale)
 	place(guard, layout.guard, layout.scale)
@@ -423,7 +427,9 @@ end
 
 -- 出すかを決め直し、出すならボタンを置き直してタッチの配置にする。タッチで遊んでいるか（フェーズを問わない）も
 -- Ui.setTouchInput で知らせる（イベントシーンのスキップのボタンなど、戦闘の外の画面が使う）。
--- 渡される PartyState は、続けて届いたときに最新でないことがあるので、最新の写しで決める
+-- スマホの小さい画面か（SmallScreen.isSumaho。タッチの端末で、安全な範囲の実際の大きさが小さい画面）も決め、配置に使い、
+-- Ui.setSumaho で知らせる（#119 の PM判断 2026-10-24 13:41。ミニマップの下の詳細の2段を出さない。ゲームパッドに切り替えて
+-- 操作ボタンを消しても同じ）。渡される PartyState は、続けて届いたときに最新でないことがあるので、最新の写しで決める
 local function refresh()
 	local state = PartyClient.get()
 	local me = PartyClient.me()
@@ -436,13 +442,21 @@ local function refresh()
 		me == nil or me.waiting,
 		EventSceneController.isPlaying()
 	)
-	local layout = applyLayout()
+	local size = screen.AbsoluteSize
+	local sumaho = SmallScreen.isSumaho(
+		size.X,
+		size.Y,
+		TouchControls.isTouchDevice(mode, device),
+		player:GetAttribute(SmallScreen.SUMAHO_ATTRIBUTE)
+	)
+	local layout = applyLayout(sumaho)
 	if not shown then
 		releaseAll()
 	end
 	screen.Enabled = shown
 	Ui.setTouchInput(TouchControls.isActive(mode, device))
 	Ui.setTouchLayout(shown, layout)
+	Ui.setSumaho(sumaho)
 end
 
 -- 奥義のボタンにストックの本数を出し、0 本なら暗くする。本数の札は、本数があれば金、0 本なら弱い金属の色にする
@@ -558,6 +572,7 @@ function TouchControlsController.start()
 	EventSceneController.started:Connect(refresh)
 	EventSceneController.stopped:Connect(refresh)
 	player:GetAttributeChangedSignal(TouchControls.ATTRIBUTE):Connect(refresh)
+	player:GetAttributeChangedSignal(SmallScreen.SUMAHO_ATTRIBUTE):Connect(refresh)
 	Ui.onInputKindChanged(refresh)
 	-- PreferredInput の無い Roblox では、変化の通知を作れない（最後の入力の種類の変化で決め直す）
 	local ok, signal = pcall(function()

@@ -1532,3 +1532,50 @@ test(
 		end
 	end
 )
+
+test(
+	"スマホの小さい画面では、出さない詳細の2段を大見出しの避ける部品に入れない（#119 の PM判断 2026-10-24 13:41）",
+	function()
+		-- PC の配置（スマホにゲームパッドをつないだとき）。詳細の範囲だけが抜ける
+		local shosai = TouchLayout.pcButaiShosaiOf(1280, 720, 3)
+		if not shosai then
+			error("1280x720 で詳細を置けない")
+		end
+		local function hasShosai(list: { GekihaEnshutsu.Rect }): boolean
+			for _, r in list do
+				if r.x == shosai.x and r.y == shosai.y and r.width == shosai.width and r.height == shosai.height then
+					return true
+				end
+			end
+			return false
+		end
+		local normal = GekihaEnshutsu.pcObstaclesOf(1280, 720, 3, 0)
+		local sumaho = GekihaEnshutsu.pcObstaclesOf(1280, 720, 3, 0, true)
+		expect(hasShosai(normal)).toBe(true)
+		expect(hasShosai(sumaho)).toBe(false)
+		expect(#normal - #sumaho).toBe(1)
+		-- 幅が 1000 に満たないタッチの端末（開いた折りたたみのスマホや小さいタブレット）ほどの 996x672 で秘計を持ち込んで
+		-- いると、詳細を避けて 0.7 倍に縮めていた大見出しを、
+		-- 縮めずに右下の一群の上に置ける
+		for _, count in { 1, 3 } do
+			local before = GekihaEnshutsu.pcBashoOf(996, 672, count, 0).fushime
+			local after = GekihaEnshutsu.pcBashoOf(996, 672, count, 0, true)
+			if not before or not after.fushime then
+				error(`枚{count}: 置けない`)
+			end
+			expect(before.width).toBe(GekihaEnshutsu.FUSHIME_WIDTH * 0.7)
+			expect(after.fushimeScale).toBe(1)
+			expect(after.fushime.x + after.fushime.width).toBe(996 - 24)
+		end
+		-- タッチの配置。iPhone 15 Pro Max（814x351）は、詳細の2段がある間は大見出しを置けず、詳細を置かなければ右の列に置ける
+		expect(GekihaEnshutsu.touchBashoOf(TouchLayout.compute(814, 351), 0).fushime).toBe(nil)
+		local layout = TouchLayout.compute(814, 351, nil, true)
+		local fushime = GekihaEnshutsu.touchBashoOf(layout, 0).fushime
+		if not fushime then
+			error("814x351 で大見出しを置けない")
+		end
+		for _, r in GekihaEnshutsu.touchObstaclesOf(layout, 0) do
+			expect(TouchLayout.overlaps(fushime, r, Config.TouchControls.Gap - 1e-6)).toBe(false)
+		end
+	end
+)

@@ -82,13 +82,18 @@
 --   色を変えるのは、交戦の2行目（黄色）だけ（上忍の体力による色は無い）。待機の文も同じ弱い色にし、
 --   待機と移動は2行目の語とミニマップの形（三角と点）で見分けさせる
 -- - タッチの配置では、詳細の2段をミニマップの左の秘計の知らせの並びの下に、読める大きさで出す（Ui.touchLayout の placement の
---   butaiShosai と butaiShosaiScale）。通常の2段を置けない画面（多くのスマホ）では、両段とも2行目（状態）を出さない
+--   butaiShosai と butaiShosaiScale）。通常の2段を置けない画面では、両段とも2行目（状態）を出さない
 --   省スペースの形（butaiShosaiCompact。ShosaiWaku の compact）にし、字は小さくしない。それも置けない画面（ボタンや台詞と重なる
---   一番小さいスマホ）では出さない
+--   画面）では出さない（スマホの小さい画面は、置けても下の決まりで出さない）
 -- - タッチの配置でない画面（PC）では、詳細の2段をミニマップの下に縮めずに出す。通常の2段が右下の秘計の枚・撃破数や左下の
 --   部品と重なる窓では省スペースの2段にし、それも重なる高さの足りない窓（TouchLayout.pcButaiShosaiOf が置けないとした窓。
 --   秘計を持ち込んでいれば高さ 604 ピクセルより低い窓）では出さない。どちらでも、ミニマップの部隊の状態の印と見ている対象の輪は
 --   出したまま
+-- - スマホの小さい画面（Ui.isSumaho。タッチの端末で、安全な範囲の幅が 1000 未満か高さが 480 未満。SmallScreen.isSumaho）では、
+--   置ける画面でも詳細の2段を枠ごと出さない（#119 の PM判断 2026-10-24 13:41。本人がスマホで、右上の武将の詳細が戦場を覆うと
+--   報告した）。スマホにゲームパッドをつないで PC の配置になっても出さない。出さない詳細はほかの部品の障害物にも空白にもしない。
+--   画面上部の両軍の総兵力と士気・ミニマップ（状態の印と輪も）・中にいる拠点の固定札・左下の体力・操作ボタンは出したまま。
+--   対象の選び方（MinimapNidan）は変えない。タブレットと PC は今のまま
 -- - 出している間は Config.luau の Minimap 節の UpdateInterval ごとに描き直す
 -- - テストプレイでの確認用に、PlayerGui.Minimap.Panel.Map の下の層（ShihaiArea・Tsunagari・Kyoten・Butai・Jonin・Members）の
 --   Frame（名前は拠点 ID・つながりのキー・部隊 ID・キャラクター ID・プレイヤー名）の Position・BackgroundColor3 で読める。
@@ -1251,9 +1256,12 @@ end
 -- 詳細を置く。タッチの配置では TouchLayout が決めた位置（設計の大きさに戦闘の画面の倍率を掛ける）と倍率（読める下限で
 -- 止めた倍率）と形（省スペースの2段か）にし、置けないとした画面では出さない。そうでなければミニマップの下に縮めずに出し、
 -- 安全な範囲の実際の大きさと秘計の枚の数で TouchLayout.pcButaiShosaiOf が決めた形にする（置けないとした窓では出さない）。
--- 形は次に描き直すときに段の中へ当てる
+-- スマホの小さい画面（Ui.isSumaho）では、どちらの配置でも TouchLayout が置かないので出さない（#119 の PM判断 2026-10-24 13:41。
+-- 確かめる用に、詳細の枠の Attribute の Sumaho に書く）。形は次に描き直すときに段の中へ当てる
 local function placeShosai()
 	local shosai = gui.shosai
+	local sumaho = Ui.isSumaho()
+	shosai.panel:SetAttribute("Sumaho", sumaho)
 	local layout = Ui.touchLayout()
 	local placement = layout.placement
 	if layout.active and placement then
@@ -1273,7 +1281,7 @@ local function placeShosai()
 	-- 右下の HUD は、持ち込んだ秘計の数だけ枚を出す（HUDController）
 	local size = Ui.realSafeAreaSize()
 	local hikeiCount = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
-	local rect, compact = TouchLayout.pcButaiShosaiOf(size.X, size.Y, hikeiCount)
+	local rect, compact = TouchLayout.pcButaiShosaiOf(size.X, size.Y, hikeiCount, sumaho)
 	shosaiPlaceable = rect ~= nil
 	shosaiCompact = compact
 	shosai.panel.AnchorPoint = Vector2.new(1, 0)

@@ -383,8 +383,14 @@ end
 function Ui.setTouchLayout(active: boolean, placement: TouchLayout.Layout)
 	local nextScale = if active then placement.scale else 1
 	local previous = touchLayout.placement
+	-- 同じ大きさでも、スマホの小さい画面かが変わって詳細の2段を置くかが変われば、置き直す（固定札も詳細を避けるかが変わる）
 	local samePlacement = not active
-		or (previous ~= nil and previous.width == placement.width and previous.height == placement.height)
+		or (
+			previous ~= nil
+			and previous.width == placement.width
+			and previous.height == placement.height
+			and (previous.butaiShosai == nil) == (placement.butaiShosai == nil)
+		)
 	if active == touchLayout.active and nextScale == touchLayout.scale and samePlacement then
 		return
 	end
@@ -448,6 +454,26 @@ function Ui.onTouchInputChanged(callback: (boolean) -> ()): RBXScriptConnection
 	return touchInputChanged.Event:Connect(callback)
 end
 
+-- スマホの小さい画面か（ReplicatedStorage.Shared.SmallScreen の isSumaho。タッチの端末で、安全な範囲の実際の大きさが小さい画面。
+-- 窓口の SetSumaho で決められる）。TouchControlsController が決める。この画面では、ミニマップの下の武将の詳細の2段を出さない
+-- （#119 の PM判断 2026-10-24 13:41。タッチの配置は TouchLayout.compute が、PC の配置は TouchLayout.pcButaiShosaiOf が詳細を
+-- 置かない）。タッチで遊んでいるかと違い、ゲームパッドに切り替えても変わらない
+local sumaho = false
+
+function Ui.isSumaho(): boolean
+	return sumaho
+end
+
+-- TouchControlsController だけが呼ぶ。変わったら、安全な範囲が変わったときと同じく各画面の配置を決め直させる
+-- （onSafeAreaChanged。PC の配置の詳細・固定札・節目の大見出しが、詳細を置くかを読み直す）
+local sumahoChanged = Instance.new("BindableEvent")
+function Ui.setSumaho(active: boolean)
+	if active ~= sumaho then
+		sumaho = active
+		sumahoChanged:Fire(active)
+	end
+end
+
 -- 左下の HUD が上へ伸びている高さ（縮める前のピクセル）。再出撃の保護の表示を出している間だけ 0 より大きい（HUDController が決める）。
 -- 左下の HUD の上に置く戦闘中の台詞（SerifuController）は、この高さだけ上へ寄せる（保護の表示に重ねない）
 local hudLift = 0
@@ -479,6 +505,10 @@ local safeAreaChanged = Instance.new("BindableEvent")
 
 -- 入力がタッチとキーボード・ゲームパッドの間で切り替わったときも、各画面のスマホ配置を決め直す。
 touchInputChanged.Event:Connect(function()
+	safeAreaChanged:Fire()
+end)
+-- スマホの小さい画面かが変わったときも、詳細の2段とそれを避ける部品を置き直す
+sumahoChanged.Event:Connect(function()
 	safeAreaChanged:Fire()
 end)
 

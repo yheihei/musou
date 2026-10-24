@@ -481,7 +481,9 @@ end
 -- 固定札の置き場所を決め直す。タッチの配置では TouchLayout が決めた位置（設計の大きさに戦闘の画面の倍率を掛ける）と倍率
 -- （読める下限で止めた倍率）にし、そうでなければ安全な範囲の実際の大きさと右下の秘計の枚の数で TouchLayout.pcKoteiFudaOf が
 -- 決めた位置に縮めずに置く。TouchLayout が省スペース版を選んだ画面と、窓口の SetKoteiFuda の compact の間は、
--- 固定札をその形にする（compact では置き場所を変えない）。置ける場所が無い画面では koteiBasho を nil にする（固定札を出さない）
+-- 固定札をその形にする（compact では置き場所を変えない）。置ける場所が無い画面では koteiBasho を nil にする（固定札を出さない）。
+-- スマホの小さい画面（Ui.isSumaho）では、出さない詳細の2段を避けない（#119 の PM判断 2026-10-24 13:41。タッチの配置は
+-- TouchLayout.compute が避けずに決める）
 local function placeKotei()
 	local forced = LabelSentaku.koteiCompactForced(player:GetAttribute(LabelSentaku.KOTEI_ATTRIBUTE))
 	local layout = Ui.touchLayout()
@@ -499,7 +501,7 @@ local function placeKotei()
 	-- 右下の HUD は、持ち込んだ秘計の数だけ枚を出す（HUDController）
 	local size = Ui.realSafeAreaSize()
 	local hikeiCount = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
-	local rect, basho, compact = TouchLayout.pcKoteiFudaOf(size.X, size.Y, hikeiCount)
+	local rect, basho, compact = TouchLayout.pcKoteiFudaOf(size.X, size.Y, hikeiCount, nil, Ui.isSumaho())
 	koteiBasho = if rect then basho else nil
 	if rect then
 		setKoteiForm(compact or forced)

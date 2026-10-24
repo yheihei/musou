@@ -1,6 +1,7 @@
 --!strict
 local Config = require("./Config")
 local SmallScreen = require("./SmallScreen")
+local TouchControls = require("./TouchControls")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -222,3 +223,116 @@ test("スキップのボタンは指で押せる大きさ", function()
 	local p = Config.SmallScreen
 	expect(math.min(p.SkipWidth, p.SkipHeight) >= p.MinTouchSize).toBe(true)
 end)
+
+-- 端末の入力の様子（TouchControls.Device）。省いた項目は、Studio でないスマホでタッチで遊んでいるときの値
+local function device(overrides: { [string]: any }?): TouchControls.Device
+	local result: { [string]: any } = {
+		studio = false,
+		touchEnabled = true,
+		keyboardEnabled = false,
+		preferredInput = "Touch",
+		lastInputKind = "Touch",
+	}
+	for key, value in overrides or {} do
+		result[key] = value
+	end
+	return result :: any
+end
+
+-- 端末 d の安全な範囲が width x height のとき、スマホの小さい画面か（クライアントの TouchControlsController と同じ決め方）
+local function sumaho(
+	d: TouchControls.Device,
+	width: number,
+	height: number,
+	mode: TouchControls.Mode?,
+	override: unknown?
+)
+	return SmallScreen.isSumaho(width, height, TouchControls.isTouchDevice(mode or "Auto", d), override)
+end
+
+test(
+	"スマホの横画面はスマホの小さい画面、タブレットの横画面は違う（#119 の PM判断 2026-10-24 13:41。詳細の2段を出さない画面）",
+	function()
+		for _, phone in PHONES do
+			if not sumaho(device(), phone.width, phone.height) then
+				error(
+					`{phone.name}（{phone.width}x{phone.height}）をスマホの小さい画面とみなさなかった`
+				)
+			end
+		end
+		for _, tablet in
+			{
+				{ name = "iPad", width = 1024, height = 710 },
+				{ name = "iPad mini", width = 1133, height = 666 },
+				{ name = "iPad Pro 12.9", width = 1366, height = 966 },
+				{ name = "Android タブレット", width = 1280, height = 742 },
+			}
+		do
+			if sumaho(device(), tablet.width, tablet.height) then
+				error(`{tablet.name}（{tablet.width}x{tablet.height}）をスマホの小さい画面とみなした`)
+			end
+		end
+		-- 境目は SmallScreen 節の Width・Height（幅 1000 未満か高さ 480 未満）のまま
+		local p = Config.SmallScreen
+		expect(sumaho(device(), p.Width - 1, p.Height)).toBe(true)
+		expect(sumaho(device(), p.Width, p.Height - 1)).toBe(true)
+		expect(sumaho(device(), p.Width, p.Height)).toBe(false)
+		-- 大きさが決まる前（0）はスマホとみなさない
+		expect(sumaho(device(), 0, 0)).toBe(false)
+	end
+)
+
+test(
+	"スマホにゲームパッドをつないで遊んでも、操作ボタンを消しても、スマホの小さい画面のまま（最後の入力の種類を見ない）",
+	function()
+		for _, phone in PHONES do
+			local gamepad = device({ preferredInput = "Gamepad", lastInputKind = "Gamepad" })
+			expect(TouchControls.isActive("Auto", gamepad)).toBe(false)
+			expect(sumaho(gamepad, phone.width, phone.height)).toBe(true)
+			-- PreferredInput の無い Roblox で、最後の入力がゲームパッド
+			local old = device({ lastInputKind = "Gamepad" })
+			old.preferredInput = nil
+			expect(sumaho(old, phone.width, phone.height)).toBe(true)
+			-- 窓口の SetTouchControls で操作ボタンを消しても
+			expect(sumaho(device(), phone.width, phone.height, "Off")).toBe(true)
+		end
+	end
+)
+
+test("PC の狭い窓は、タッチの画面の PC でも、スマホの小さい画面とみなさない", function()
+	local pc = device({
+		touchEnabled = false,
+		keyboardEnabled = true,
+		preferredInput = "KeyboardAndMouse",
+		lastInputKind = "Keyboard",
+	})
+	local touchPc = device({ keyboardEnabled = true })
+	for _, size in { { 800, 450 }, { 667, 317 }, { 1280, 400 }, { 900, 700 } } do
+		expect(SmallScreen.isSmall(size[1], size[2])).toBe(true)
+		expect(sumaho(pc, size[1], size[2])).toBe(false)
+		expect(sumaho(pc, size[1], size[2], "Off")).toBe(false)
+		expect(sumaho(touchPc, size[1], size[2])).toBe(false)
+		expect(sumaho(device({ keyboardEnabled = true, preferredInput = "Gamepad" }), size[1], size[2])).toBe(false)
+	end
+end)
+
+test(
+	"Studio では、SetTouchControls の On の間だけ端末で決め、SetSumaho の On・Off は端末と大きさを問わない",
+	function()
+		-- 開発者の Studio は TouchEnabled が true、KeyboardEnabled が false と報告する
+		local studio = device({ studio = true })
+		expect(sumaho(studio, 750, 311)).toBe(false)
+		expect(sumaho(studio, 750, 311, "Off")).toBe(false)
+		-- デバイスエミュレーターでスマホを選び、SetTouchControls で On にしたとき
+		expect(sumaho(studio, 750, 311, "On")).toBe(true)
+		expect(sumaho(studio, 1024, 710, "On")).toBe(false)
+		expect(sumaho(studio, 1179, 819, "On")).toBe(false)
+		-- 窓口の SetSumaho（Player の Attribute の Sumaho）
+		expect(sumaho(studio, 1179, 819, "Auto", "On")).toBe(true)
+		expect(sumaho(device(), 750, 311, "Auto", "Off")).toBe(false)
+		expect(sumaho(device(), 750, 311, "Auto", "Auto")).toBe(true)
+		expect(sumaho(device(), 750, 311, "Auto", "on")).toBe(true)
+		expect(sumaho(device(), 1024, 710, "Auto", "on")).toBe(false)
+		expect(SmallScreen.SUMAHO_ATTRIBUTE).toBe("Sumaho")
+	end
+)

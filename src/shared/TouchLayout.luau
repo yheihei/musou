@@ -24,6 +24,10 @@
 --   範囲は2段の枠と間（段が空のときも2段ぶん。下段を繰り上げないので）。通常の2段（3行の段）を置けなければ、2行目を出さない
 --   省スペースの2段（ShosaiWaku の compact）を試す。どちらもボタン・ジャンプボタン・台詞・ほかの部品と Gap 以上あけられなければ
 --   出さない（読めない大きさまでは縮めない。一番小さいスマホでは台詞と重なるので出さない）。ボタンの配置は詳細で変えない
+-- - スマホの小さい画面（SmallScreen.isSumaho。タッチの端末で、安全な範囲が小さい画面）では、詳細の2段を置ける場合も出さない
+--   （#119 の PM判断 2026-10-24 13:41。本人がスマホで、右上の武将の詳細が戦場を覆うと報告した。compute と pcButaiShosaiOf に
+--   sumaho を渡す）。出さない詳細はほかの部品の置き場所の障害物にも空白にもしない（固定札と節目の大見出しは詳細の無い画面として
+--   置く）。ボタン・台詞・秘計の知らせの配置は詳細で変えないので、そのまま。タブレットと PC の詳細は今のまま
 -- - タッチの配置でない画面（PC）の詳細（pcButaiShosaiOf）も、ほかの PC の画面の部品（pcScreensOf）と重なるなら出さない。
 --   ミニマップの下に縮めずに置き、通常の2段が入らない窓では省スペースの2段にし、それも入らない高さの足りない窓（右下の秘計の
 --   枚を出していれば高さ 604 ピクセルより低い窓）では出さない（置けなければ隠す決まりを PC にも当てる。#119 の PM判断 10/19。
@@ -372,8 +376,17 @@ end
 -- width と height は安全な範囲の実際の大きさ、hikeiCount は右下に出している秘計の枚の数。ミニマップの下に SHOSAI_GAP あけて
 -- 縮めずに置く。通常の2段が画面の下の余白に収まらないか、ほかの PC の部品（pcScreensOf）と SHOSAI_GAP 以上あけられないか、
 -- 節目の大見出しの定位置（pcFushimeTeiichiOf）と PC_FUSHIME_GAP 以上あけられなければ、省スペースの2段を試す（大見出しの定位置は
--- 見ない）。それも置けなければ nil（出さない）
-function TouchLayout.pcButaiShosaiOf(width: number, height: number, hikeiCount: number): (Rect?, boolean)
+-- 見ない）。それも置けなければ nil（出さない）。sumaho（SmallScreen.isSumaho。スマホにゲームパッドをつないで PC の配置に
+-- なったとき）なら、置けても nil
+function TouchLayout.pcButaiShosaiOf(
+	width: number,
+	height: number,
+	hikeiCount: number,
+	sumaho: boolean?
+): (Rect?, boolean)
+	if sumaho then
+		return nil, false
+	end
 	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
 	local fushime = TouchLayout.pcFushimeTeiichiOf(width, height, hikeiCount)
 	for _, compact in { false, true } do
@@ -503,12 +516,14 @@ end
 -- 再出撃の保護の間に上へ寄せた台詞・保護の表示・見ている味方部隊の詳細（置ける窓だけ）と、Config.luau の
 -- LabelSentaku 節の KoteiGap 以上あけられる最初の候補を選ぶ。lift は保護の間に寄せる高さで、省くと HUDController の値
 -- （0 なら保護を出さない画面として測る。確かめる用）。通常の固定札をどこにも置けなければ、省スペース版の固定札を同じ順で
--- 試す。3つ目の返り値は省スペース版を置いたか。どちらも置けなければ nil
+-- 試す。3つ目の返り値は省スペース版を置いたか。どちらも置けなければ nil。sumaho（スマホの小さい画面）なら、出さない詳細を
+-- 避けない
 function TouchLayout.pcKoteiFudaOf(
 	width: number,
 	height: number,
 	hikeiCount: number,
-	lift: number?
+	lift: number?,
+	sumaho: boolean?
 ): (Rect?, KoteiFudaBasho?, boolean)
 	local up = lift or HUD_LIFT
 	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
@@ -520,7 +535,7 @@ function TouchLayout.pcKoteiFudaOf(
 		table.insert(obstacles, lifted(screens.Serifu, up))
 		table.insert(obstacles, hogoOf(screens.Status))
 	end
-	local shosai = TouchLayout.pcButaiShosaiOf(width, height, hikeiCount)
+	local shosai = TouchLayout.pcButaiShosaiOf(width, height, hikeiCount, sumaho)
 	if shosai then
 		table.insert(obstacles, shosai)
 	end
@@ -608,8 +623,15 @@ local function verticalSlot(
 	return best
 end
 
--- 実際の画面の大きさ（realWidth x realHeight）から、タッチの配置を決める。params を省くと Config.luau の TouchControls 節を使う
-function TouchLayout.compute(realWidth: number, realHeight: number, params: Config.TouchControlsSection?): Layout
+-- 実際の画面の大きさ（realWidth x realHeight）から、タッチの配置を決める。params を省くと Config.luau の TouchControls 節を使う。
+-- sumaho（SmallScreen.isSumaho。スマホの小さい画面）なら、見ている対象の詳細（2段）を置かない（butaiShosai を nil にし、
+-- 固定札は詳細の無い画面として置く）
+function TouchLayout.compute(
+	realWidth: number,
+	realHeight: number,
+	params: Config.TouchControlsSection?,
+	sumaho: boolean?
+): Layout
 	local p = table.clone(params or Config.TouchControls)
 	local scale = TouchLayout.scaleOf(realWidth, realHeight, p)
 	-- 安全な範囲が低い端末でも、縮めた後のボタンを押せる大きさに保つ。
@@ -741,13 +763,15 @@ function TouchLayout.compute(realWidth: number, realHeight: number, params: Conf
 
 	-- 見ている対象の詳細（2段）。右端をミニマップの左（秘計の知らせの並びの右端）にそろえ、秘計の知らせの並びの下に、
 	-- 読める下限で止めた倍率で置く。通常の2段と省スペースの2段のうち、ボタン・ジャンプボタン・台詞・ほかの部品と Gap 以上
-	-- あけられるものを候補にし、どちらも置けなければ出さない（読めない大きさまでは縮めない。ボタンの配置も変えない）
+	-- あけられるものを候補にし、どちらも置けなければ出さない（読めない大きさまでは縮めない。ボタンの配置も変えない）。
+	-- スマホの小さい画面では候補を作らない（#119 の PM判断 2026-10-24 13:41）
 	local shosaiScale = TouchLayout.butaiShosaiScaleOf(scale)
 	local shosaiWidth = SHOSAI_WIDTH * shosaiScale / scale
 	local shosaiObstacles: { Rect } = table.clone(serifuObstacles)
 	table.insert(shosaiObstacles, serifuRect)
 	local shosaiKoho: { { rect: Rect, compact: boolean } } = {}
-	for _, compact in { false, true } do
+	local katachi: { boolean } = if sumaho then {} else { false, true }
+	for _, compact in katachi do
 		local candidate = rect(
 			width - NOTICE_RIGHT - shosaiWidth,
 			bottomOf(notice) + gap,

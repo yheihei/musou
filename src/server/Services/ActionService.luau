@@ -37,6 +37,9 @@
 -- - 窓口の SetTouchControls で、スマホの戦闘の操作ボタンを出すかを Player の Attribute の TouchControls に書く
 -- - 窓口の SetScreenSize で、本人の画面の配置に使う画面の大きさを Player の Attribute（SmallScreen.SIZE_ATTRIBUTE）に書く
 --   （Studio でスマホの小さい画面の配置を確かめる用。デバイスエミュレーターを使わずに、安全な範囲の左上にその大きさで並ぶ）
+-- - 窓口の SetSumaho で、本人の画面をスマホの小さい画面（SmallScreen.isSumaho。ミニマップの下の武将の詳細の2段を出さない画面。
+--   #119 の PM判断 2026-10-24 13:41）とみなすかを Player の Attribute（SmallScreen.SUMAHO_ATTRIBUTE）に書く（Studio で端末を
+--   替えずに確かめる用）
 -- - 窓口の SetInputKind で、本人の画面のボタン表記とゲームパッドで選ぶボタンの扱いを決める入力の種類を、Player の Attribute
 --   （InputMap.KIND_ATTRIBUTE）に書く（Studio の模擬入力はキーボード扱いで届くので、ゲームパッドの画面を確かめる用）
 -- - 窓口の DumpMotions で、モーションの取得元（Motions.luau の MeshySources。Meshy のクリップと区間）と、
@@ -685,6 +688,20 @@ local function registerDebugCommands()
 			player:SetAttribute(SmallScreen.SIZE_ATTRIBUTE, Vector2.new(w, h))
 			local kind = if SmallScreen.isSmall(w, h) then "小さい画面" else "大きい画面"
 			return `{player.Name} の画面の大きさを {w}x{h}（{kind}）にした`
+		end
+	)
+	DebugCommand.register(
+		"SetSumaho",
+		"<プレイヤー名> <on|off|auto>",
+		"本人の画面をスマホの小さい画面（ミニマップの下の武将の詳細の2段を出さない画面）とみなすかを決める。on はいつも、off は決してスマホの小さい画面とみなさず、auto は端末で決める（タッチの端末で、安全な範囲の幅が 1000 未満か高さが 480 未満。Studio は SetTouchControls が on の間だけタッチの端末）。操作ボタンを出すか（SetTouchControls）とは別",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			local mode = TouchControls.parseMode(value)
+			if not mode then
+				error(`on・off・auto のどれかで指定する（{tostring(value)}）`, 0)
+			end
+			player:SetAttribute(SmallScreen.SUMAHO_ATTRIBUTE, mode)
+			return `{player.Name} のスマホの小さい画面の判断を {mode} にした`
 		end
 	)
 	DebugCommand.register(

@@ -11,6 +11,8 @@
 -- - 戦闘の画面はタッチの配置（TouchLayout.luau）で画面の大きさに合わせて縮める。戦闘中の台詞と秘計の知らせのように
 --   読ませる部品は、一番小さい文字が読める下限を下回るほどは縮めない（withReadableFloor）
 -- - 窓口の SetScreenSize で、配置に使う画面の大きさを仮に決められる（SIZE_ATTRIBUTE。Studio でスマホの配置を確かめる用）
+-- - スマホの小さい画面（isSumaho。タッチの端末で、安全な範囲の実際の大きさが小さい画面）では、ミニマップの下の武将の詳細の
+--   2段を出さない（#119 の PM判断 2026-10-24 13:41。TouchLayout.luau）。窓口の SetSumaho で判断を決められる（SUMAHO_ATTRIBUTE）
 
 local Config = require("./Config")
 
@@ -48,6 +50,8 @@ SmallScreen.SIZE_ATTRIBUTE = "ScreenSizeOverride"
 -- 窓口の SetScreenSize で決められる幅と高さの範囲
 SmallScreen.SIZE_MIN = 200
 SmallScreen.SIZE_MAX = 4096
+-- 窓口の SetSumaho が、スマホの小さい画面か（isSumaho）の決め方（On・Off・Auto）を書く Player の Attribute
+SmallScreen.SUMAHO_ATTRIBUTE = "Sumaho"
 
 -- 小さい画面の出撃前の画面の見出しの高さ（SelectionController の SMALL_HEADER_HEIGHT）と、
 -- 出撃の帯の高さ（ShutsugekiBar.HEIGHT）。変えたらここも直す
@@ -76,6 +80,27 @@ function SmallScreen.useCompactLayout(
 	params: Config.SmallScreenSection?
 ): boolean
 	return touchInput and SmallScreen.isSmall(width, height, params)
+end
+
+-- スマホの小さい画面か（#119 の PM判断 2026-10-24 13:41。本人がスマホで、右上の武将の詳細の2段が戦場を覆うと報告した。
+-- この画面ではミニマップの下の詳細の2段を出さない）。タッチの端末（touchDevice。TouchControls.isTouchDevice）で、安全な範囲の
+-- 実際の大きさ width x height が小さい画面（isSmall。幅 Width 未満か高さ Height 未満）のとき。タッチの端末でない PC の狭い窓と、
+-- 大きい画面のタブレットは含めない。タッチの端末かは最後の入力の種類を見ないので、スマホにゲームパッドをつないでも変わらない。
+-- override は SUMAHO_ATTRIBUTE の値で、On ならいつもスマホの小さい画面、Off なら決してそうでないとみなし、ほかの値（無いときを
+-- 含む）は端末と大きさで決める（Studio で端末を替えずに確かめる用）
+function SmallScreen.isSumaho(
+	width: number,
+	height: number,
+	touchDevice: boolean,
+	override: unknown?,
+	params: Config.SmallScreenSection?
+): boolean
+	if override == "On" then
+		return true
+	elseif override == "Off" then
+		return false
+	end
+	return touchDevice and SmallScreen.isSmall(width, height, params)
 end
 
 -- 窓口の SetScreenSize で決められる大きさか

@@ -10,6 +10,8 @@
 --   デバイスエミュレーターや Studio で確かめるときは、窓口の SetTouchControls で On にする
 -- - Player の Attribute の TouchControls（窓口の SetTouchControls が書く）で、On なら端末を問わずタッチとみなし、
 --   Off なら出さない。Auto か無ければ端末で決める
+-- - タッチで遊んでいるかとは別に、タッチの端末か（isTouchDevice。タッチがあってキーボードの無い端末）も決める。スマホの小さい
+--   画面の判断（SmallScreen.isSumaho。#119 の PM判断 2026-10-24 13:41）に使い、ゲームパッドに切り替えても変わらない
 
 local BattleStatus = require("./BattleStatus")
 local RemoteSchema = require("./RemoteSchema")
@@ -71,6 +73,21 @@ function TouchControls.prefersTouch(device: Device): boolean
 		return device.preferredInput == "Touch"
 	end
 	return device.lastInputKind == "Touch"
+end
+
+-- タッチの端末か（スマホの小さい画面を見分ける条件。SmallScreen.isSumaho。#119 の PM判断 2026-10-24 13:41）。タッチがあって
+-- キーボードの無い端末（Ui の入力の種類の初めの決め方と同じ）で、PreferredInput と最後の入力の種類は見ない（スマホに
+-- ゲームパッドをつないで遊んでいる間もタッチの端末のまま）。キーボードのある端末（タッチの画面の PC）は含めない。
+-- Studio のテストプレイは、prefersTouch と同じ理由で、Auto と Off ではタッチの端末とみなさない。mode が On なら、端末を問わず
+-- タッチの端末とみなす（デバイスエミュレーターで確かめるときは、操作ボタンと同じく SetTouchControls で On にする）
+function TouchControls.isTouchDevice(mode: Mode, device: Device): boolean
+	if mode == "On" then
+		return true
+	end
+	if device.studio then
+		return false
+	end
+	return device.touchEnabled and not device.keyboardEnabled
 end
 
 -- タッチの操作を使うか（戦闘のフェーズかは問わない）

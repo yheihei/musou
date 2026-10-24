@@ -1077,3 +1077,146 @@ test(
 		expect(failures).toEqual({})
 	end
 )
+
+-- 2つの範囲が同じか（無いときはどちらも無い）
+local function sameRect(a: TouchLayout.Rect?, b: TouchLayout.Rect?): boolean
+	if a == nil or b == nil then
+		return a == b
+	end
+	return a.x == b.x and a.y == b.y and a.width == b.width and a.height == b.height
+end
+
+test(
+	"スマホの小さい画面では、置ける画面でも詳細の2段を置かず、ボタン・台詞・秘計の知らせ・倍率は詳細を置くときのまま（#119 の PM判断 2026-10-24 13:41）",
+	function()
+		local failures = {}
+		for width = 560, 2600, 40 do
+			for height = 240, 1100, 20 do
+				if width < height then
+					continue
+				end
+				local before = TouchLayout.compute(width, height)
+				local after = TouchLayout.compute(width, height, nil, true)
+				if after.butaiShosai ~= nil or after.butaiShosaiCompact then
+					table.insert(failures, `{width}x{height}: 詳細を置いた`)
+				end
+				local same = after.scale == before.scale
+					and after.fits == before.fits
+					and after.serifuScale == before.serifuScale
+					and after.hikeiNoticeScale == before.hikeiNoticeScale
+					and sameRect(after.jump, before.jump)
+					and sameRect(after.attack, before.attack)
+					and sameRect(after.chargeKogeki, before.chargeKogeki)
+					and sameRect(after.guard, before.guard)
+					and sameRect(after.ougi, before.ougi)
+					and sameRect(after.serifu, before.serifu)
+					and sameRect(after.hikeiNotice, before.hikeiNotice)
+				for slot, rect in before.hikei do
+					same = same and sameRect(after.hikei[slot], rect)
+				end
+				if not same then
+					table.insert(failures, `{width}x{height}: ほかの部品が動いた`)
+				end
+			end
+		end
+		expect(failures).toEqual({})
+		-- 渡さないとき（タブレットと PC。スマホの小さい画面でない）は今までどおり置く
+		expect(TouchLayout.compute(1024, 710).butaiShosai ~= nil).toBe(true)
+		expect(TouchLayout.compute(750, 311, nil, false).butaiShosai ~= nil).toBe(true)
+	end
+)
+
+test(
+	"スマホの小さい画面では、出さない詳細の2段の場所を固定札の障害物にせず、固定札は空いた場所にも置け、ボタン・台詞・サムスティックの範囲などとは今までどおり離す",
+	function()
+		local gap = Config.TouchControls.Gap - 1e-6
+		-- 置き場所・省スペース版か・左上の位置（実際の画面のピクセル）。詳細の2段が使っていた秘計の知らせの下の空きに、通常の
+		-- 固定札を置く（詳細が1段だった 10/20 の前と同じ空き）。iPhone SE と小さい Android は、通常の固定札の置き場所ができるので
+		-- 省スペース版をやめる。横長の Android と一番小さい iPhone SE（第1世代。もともと詳細を置けない）は変わらない
+		-- 5つ目は、詳細の2段を置いていた場所に掛かるか
+		local expected = {
+			["iPhone SE"] = { "FreeSpace", false, 350.1, 100.7, true },
+			["小さい Android"] = { "FreeSpace", false, 349.3, 98.4, true },
+			["iPhone 14（ノッチとホームバーを除く）"] = { "FreeSpace", false, 349.8, 99.8, true },
+			["iPhone 15 Pro Max（ノッチとホームバーを除く）"] = { "FreeSpace", false, 352.1, 105.8, true },
+			["横長の Android"] = { "FreeSpace", false, 226.5, 41.5, false },
+			["iPhone SE（第1世代）"] = { "FreeSpace", true, 232.1, 206.3, false },
+		}
+		for _, phone in PHONES do
+			local before = TouchLayout.compute(phone.width, phone.height)
+			local layout = TouchLayout.compute(phone.width, phone.height, nil, true)
+			local rect = layout.koteiFuda
+			if not rect then
+				error(`{phone.name}: 固定札を置けない`)
+			end
+			local case = expected[phone.name]
+			expect(layout.koteiFudaBasho).toBe(case[1])
+			expect(layout.koteiFudaCompact).toBe(case[2])
+			expect(rect.x * layout.scale).toBeNear(case[3], 0.05)
+			expect(rect.y * layout.scale).toBeNear(case[4], 0.05)
+			-- 詳細を置いていた場所を空白として残さない（固定札が掛かる画面がある）
+			local shosai = before.butaiShosai
+			expect(shosai ~= nil and TouchLayout.overlaps(rect, shosai)).toBe(case[5])
+		end
+		-- 横画面のどの大きさでも、固定札は今までどおり、ボタン・台詞（上へ寄せた位置も）・保護の表示・ほかの部品・
+		-- サムスティックの範囲とは離す
+		local failures = {}
+		for width = 560, 2600, 40 do
+			for height = 240, 1100, 20 do
+				if width < height then
+					continue
+				end
+				local layout = TouchLayout.compute(width, height, nil, true)
+				local rect = layout.koteiFuda
+				if not rect then
+					continue
+				end
+				for _, avoided in touchAvoidedOf(layout) do
+					if TouchLayout.overlaps(rect, avoided.rect, gap) then
+						table.insert(failures, `{width}x{height}: {avoided.name} と重なる`)
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+	end
+)
+
+test(
+	"スマホにゲームパッドをつないで PC の配置になっても、スマホの小さい画面なら詳細の2段を置かず、固定札はそれを避けない",
+	function()
+		local failures = {}
+		for count = 0, 3 do
+			for width = 640, 2600, 40 do
+				for height = 360, 1200, 10 do
+					local rect, compact = TouchLayout.pcButaiShosaiOf(width, height, count, true)
+					if rect ~= nil or compact then
+						table.insert(failures, `{width}x{height} 枚{count}: 詳細を置いた`)
+					end
+					local kotei = TouchLayout.pcKoteiFudaOf(width, height, count, nil, true)
+					if not kotei then
+						continue
+					end
+					for _, avoided in pcAvoidedOf(width, height, count) do
+						if
+							avoided.name ~= "ButaiShosai"
+							and TouchLayout.overlaps(kotei, avoided.rect, PC_KOTEI_GAP - 1e-6)
+						then
+							table.insert(failures, `{width}x{height} 枚{count}: {avoided.name} と重なる`)
+						end
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+		-- 置ける窓（開いた折りたたみのスマホほどの 829x690・Studio の窓 1179x819）でも置かない。渡さなければ今までどおり置く
+		for _, size in { { 829, 690 }, { 1179, 819 } } do
+			expect(TouchLayout.pcButaiShosaiOf(size[1], size[2], 3) ~= nil).toBe(true)
+			expect(TouchLayout.pcButaiShosaiOf(size[1], size[2], 3, true)).toBe(nil)
+		end
+		-- 640x620 では、通常の固定札を詳細の置いてあった場所の近くにも置ける（詳細を避けない）
+		local before = TouchLayout.pcKoteiFudaOf(640, 620, 0)
+		local after = TouchLayout.pcKoteiFudaOf(640, 620, 0, nil, true)
+		expect(sameRect(before, after)).toBe(false)
+	end
+)

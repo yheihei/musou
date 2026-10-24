@@ -82,6 +82,33 @@ test(
 	end
 )
 
+test(
+	"タッチの端末は、タッチがあってキーボードの無い端末で、PreferredInput と最後の入力の種類を見ない（#119 の PM判断 2026-10-24 13:41）",
+	function()
+		expect(TouchControls.isTouchDevice("Auto", PHONE)).toBe(true)
+		-- スマホにゲームパッドをつないで使っている
+		local gamepad = device({
+			touchEnabled = true,
+			keyboardEnabled = false,
+			preferredInput = "Gamepad",
+			lastInputKind = "Gamepad",
+		})
+		expect(TouchControls.isTouchDevice("Auto", gamepad)).toBe(true)
+		expect(TouchControls.isTouchDevice("Off", gamepad)).toBe(true)
+		-- PC と、タッチの画面のある PC（タッチで遊んでいても）
+		expect(TouchControls.isTouchDevice("Auto", device())).toBe(false)
+		expect(TouchControls.isTouchDevice("Auto", device({ touchEnabled = true, preferredInput = "Touch" }))).toBe(
+			false
+		)
+		-- Studio は On のときだけ
+		local studio = device({ studio = true, touchEnabled = true, keyboardEnabled = false })
+		expect(TouchControls.isTouchDevice("Auto", studio)).toBe(false)
+		expect(TouchControls.isTouchDevice("Off", studio)).toBe(false)
+		expect(TouchControls.isTouchDevice("On", studio)).toBe(true)
+		expect(TouchControls.isTouchDevice("On", device())).toBe(true)
+	end
+)
+
 test("On は端末を問わずタッチの操作を使い、Off は使わない", function()
 	expect(TouchControls.isActive("On", device())).toBe(true)
 	expect(TouchControls.isActive("Off", PHONE)).toBe(false)
