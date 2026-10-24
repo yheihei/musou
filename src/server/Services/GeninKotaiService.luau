@@ -108,15 +108,17 @@
 --   合流を待つ上限で合流したとき（Machikiri）の、届かなかった兵の狙いと様子は kotaiYosuOf で ZoenService に渡す。
 --   見えている兵 0 で合流したときの手がかりに、最後の判断の部隊ごとの一番近いメンバーまでの距離と目標を wakuOf で渡す（#181 の残件）
 -- - 空いた枠は、近くの増援の部隊へ先に回す（#181 の PM判断 2026-10-23 17:45「増援速度24を維持、不可視便は別に直す」。決まりは
---   ReplicatedStorage.Shared.GeninKotai の bunpai・fill・pickReturns・kemuriOf）。増援の部隊の目標は、まとまりの中で先に兵数まで分け、
---   出す順も軍ごとに先にする。目標より多い個体を戻すときは、走っている増援の個体をほかの個体の後に見る。味方軍の増援の部隊が
+--   ReplicatedStorage.Shared.GeninKotai の bunpai・fill・pickReturns・kemuriOf）。増援の部隊の目標は、まとまりの中で先に兵数まで分け
+--   （味方軍は、共用枠のあるまとまりでは共用枠の数まで。下の共用枠）、出す順も軍ごとに先にする。目標より多い個体を戻すときは、走っている増援の個体をほかの個体の後に見る。味方軍の増援の部隊が
 --   枠の返却を求めるかを決める「今出せるか」には、出すときと同じく視界の中の煙玉の位置も数える。全体の上限（MaxKotai）・味方軍の
 --   割合（MikataRate）・出し入れの決まり（視界の中の近い個体は戻さない）は変えないので、見えている兵で枠が埋まっている間は、
 --   増援の個体は今までどおり出ない（目の前の交戦兵を消して枠を作らない）。窓口の SetZoenWaku off で前の決まりと比べる
 -- - まとまりの味方軍の枠のうち少数（共用枠。Config.luau の GeninKotai 節の KyoyoWaku・KyoyoWariai で、1人なら 20 のうち 4）を、
 --   増援の部隊と奇襲の戦いの間の伏兵部隊だけが使える枠にする（#181 の PM判断 2026-10-24 09:52 の見直し条件「20枠でも伏兵が枠待ちで
 --   出ない」。決まりは ReplicatedStorage.Shared.GeninKotai の冒頭の「共用枠」）。ほかの味方軍の部隊の目標の合計は、味方軍の枠 − 共用枠
---   まで。奇襲の戦いの間の伏兵部隊（きっかけの敵将を追う間か、奇襲で交戦を始めた相手とまだ交戦している間）は、FukuheiService が
+--   まで。増援・伏兵の部隊が先に取るのは合わせて共用枠の数まで（1人なら 4）で、残りの兵はほかの部隊と同じく兵数の比で分ける
+--   （#181・#113 の PM判断 2026-10-24 11:52「先取りは共用枠分まで、残りは通常配分。伏兵だけで味方の目標20を独占させない」）。
+--   奇襲の戦いの間の伏兵部隊（きっかけの敵将を追う間か、奇襲で交戦を始めた相手とまだ交戦している間）は、FukuheiService が
 --   setKishuProvider で渡す関数で見分け、増援と同じく目標と出す順を先にする（GeninKotai.ButaiState の kishu）。全体の上限・
 --   味方軍の割合・見えている個体を戻さない決まり・兵数の会計は変えない。窓口の SetKyoyoWaku で共用枠の数を替え、off で共用枠の前
 --   （共用枠 0、伏兵の印なし）と比べる
@@ -1660,7 +1662,8 @@ end
 
 -- 最後の判断のまとまり index の共用枠の様子（#181・#113。窓口の DumpKotaiHaibun・DumpZoenWaku）。共用枠の数 kyoyo、
 -- 増援・奇襲中の伏兵でない味方軍の部隊の目標の合計 hokaTarget と出ている数 hokaKotai、増援・奇襲中の伏兵の部隊ごとの
--- 理由（Zoen 増援・Kishu 奇襲の戦いの間の伏兵）・兵数・目標・出ている数 kyoyoButai
+-- 理由（Zoen 増援・Kishu 奇襲の戦いの間の伏兵）・兵数・目標・目標のうち先に分けた数（先取り sakidori。#181・#113 の PM判断
+-- 2026-10-24 11:52）・出ている数 kyoyoButai
 local function kyoyoYosuOf(plan: GeninKotai.WakuPlan, index: number): { [string]: any }?
 	local group = plan.groups[index]
 	if not group then
@@ -1677,6 +1680,7 @@ local function kyoyoYosuOf(plan: GeninKotai.WakuPlan, index: number): { [string]
 				riyu = if plan.zoen[id] then "Zoen" else "Kishu",
 				heisu = plan.heisuOf[id],
 				target = target,
+				sakidori = plan.sakidoriOf[id] or 0,
 				kotai = count,
 			})
 		else
@@ -1888,9 +1892,12 @@ local function registerDebugCommands()
 			.. "番号（group）・メンバー（members）・人数の比の取り分（share）・味方軍の上限（mikataCap。share × mikataRate の切り捨て）・"
 			.. "そのうち増援・奇襲中の伏兵の部隊だけが使える共用枠（kyoyo。#181 の PM判断 2026-10-24 09:52 の見直し条件）・"
 			.. "近くの部隊の兵数（mikataHeisu・tekiHeisu と、そのうち増援・奇襲中の伏兵の味方軍の部隊の yusenHeisu）・需要（demand。"
-			.. "tekiHeisu + min(yusenHeisu + min(mikataHeisu − yusenHeisu, mikataCap − kyoyo), mikataCap)）・枠（quota）・"
-			.. "味方軍の目標（mikataTarget）・増援・奇襲中の伏兵でない味方軍の部隊の目標の合計（hokaTarget。mikataCap − kyoyo まで）と"
-			.. "出ている数（hokaKotai）・増援・奇襲中の伏兵の部隊ごとの理由（Zoen・Kishu）・兵数・目標・出ている数（kyoyoButai）・"
+			.. "tekiHeisu + min(p + min(mikataHeisu − p, mikataCap − kyoyo), mikataCap)。p は先取りの上限 min(yusenHeisu, kyoyo) で、"
+			.. "kyoyo 0 なら yusenHeisu）・枠（quota）・"
+			.. "味方軍の目標（mikataTarget）・そのうち増援・奇襲中の伏兵の部隊へ先に分けた数（sakidori。p まで。#181・#113 の"
+			.. "PM判断 2026-10-24 11:52）・増援・奇襲中の伏兵でない味方軍の部隊の目標の合計（hokaTarget。mikataCap − kyoyo まで）と"
+			.. "出ている数（hokaKotai）・増援・奇襲中の伏兵の部隊ごとの理由（Zoen・Kishu）・兵数・目標・目標のうちの先取り（sakidori）・"
+			.. "出ている数（kyoyoButai）・"
 			.. "味方軍が押さえている数（held）・敵軍の枠（tekiQuota。quota − held）・"
 			.. "返却の求めの合計（request）・敵軍の補充を止めているか（tekiHojuStopped）・出している個体の数（kotai・"
 			.. "mikataKotai・tekiKotai）・部隊（mikataButai・tekiButai）と、上限（cap。窓口の SetMaxKotai で替えた値）・共用枠の決まり"
@@ -1925,6 +1932,7 @@ local function registerDebugCommands()
 					demand = group.demand,
 					quota = group.quota,
 					mikataTarget = group.mikataTarget,
+					sakidori = group.sakidori,
 					hokaTarget = kyoyo.hokaTarget,
 					hokaKotai = kyoyo.hokaKotai,
 					kyoyoButai = kyoyo.kyoyoButai,
@@ -1989,7 +1997,7 @@ local function registerDebugCommands()
 		"SetZoenWaku",
 		"<true|false>",
 		"空いた枠を近くの増援の部隊へ先に回すか（#181 の PM判断 2026-10-23 17:45。増援の部隊の目標をまとまりの中で先に兵数まで分けて"
-			.. "出す順も先にし、目標より多い個体を戻すときは走っている増援の個体を後に見て、味方軍の増援の部隊が枠の返却を求める"
+			.. "（味方軍は共用枠のあるまとまりでは共用枠の数まで。SetKyoyoWaku）出す順も先にし、目標より多い個体を戻すときは走っている増援の個体を後に見て、味方軍の増援の部隊が枠の返却を求める"
 			.. "「今出せるか」に視界の中の煙玉の位置を数える）を切り替える。false で前の決まりと比べる。次の出し入れの判断から効き、"
 			.. "出撃し直しても続き、テストプレイを止めれば消える（比べる確認用）",
 		function(value)
@@ -2004,9 +2012,10 @@ local function registerDebugCommands()
 		"<数|off|default> [割合]",
 		"まとまりの味方軍の枠のうち、将へ走る増援の部隊と奇襲の戦いの間の伏兵部隊だけが使える共用枠（#181 の PM判断 2026-10-24 09:52 の"
 			.. "見直し条件。Config.luau の GeninKotai 節の KyoyoWaku・KyoyoWariai。まとまりごとに min(数, floor(味方軍の上限 × 割合))。"
-			.. "ほかの味方軍の部隊の目標の合計は味方軍の上限 − 共用枠まで）を替える。数は 0〜"
-			.. `{MAX_KOTAI_LIMIT} の整数、割合は 0〜1（省くと今の割合）。0 なら共用枠は無く、奇襲の戦いの間の伏兵の部隊の目標と出す順を`
-			.. "先にすることだけを使う。off で共用枠の前の配分（共用枠 0・伏兵を先にしない。増援を先にするかは SetZoenWaku のまま）、"
+			.. "ほかの味方軍の部隊の目標の合計は味方軍の上限 − 共用枠まで。増援・伏兵の部隊が先に取るのは合わせて共用枠の数まで）を"
+			.. "替える。数は 0〜"
+			.. `{MAX_KOTAI_LIMIT} の整数、割合は 0〜1（省くと今の割合）。0 なら共用枠は無く、奇襲の戦いの間の伏兵の部隊の目標を先に兵数まで`
+			.. "分けて出す順も先にすることだけを使う。off で共用枠の前の配分（共用枠 0・伏兵を先にしない。増援を先にするかは SetZoenWaku のまま）、"
 			.. "default で既定に戻す。次の出し入れの判断から効き、出撃し直しても続き、テストプレイを止めれば消える（比べる確認用）",
 		function(value, rate)
 			local text = if type(value) == "string" then string.lower(value) else nil

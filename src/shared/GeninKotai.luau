@@ -17,11 +17,12 @@
 -- - 取り分 S: cap をまとまりの人数の比で分けた数（兵数の制限なし）
 -- - 味方軍の上限 c = floor(S × rate)。既定（cap 80・rate 0.25）で離れた2人なら S は 40 ずつで、味方軍は 10 ずつまで
 -- - 共用枠 k = min(kyoyo.waku, floor(c × kyoyo.wariai))（kyoyoOf。下の「共用枠」）。既定で1人なら 4、離れた2人なら 2 ずつ
--- - 需要 D = 敵軍の兵数の合計 E + min(Y + min(A − Y, c − k), c)。A は味方軍の兵数の合計、Y はそのうち増援・奇襲中の伏兵の
---   部隊の兵数（k = 0 なら E + min(A, c)）
+-- - 需要 D = 敵軍の兵数の合計 E + min(p + min(A − p, c − k), c)。A は味方軍の兵数の合計、p は増援・奇襲中の伏兵の部隊の
+--   先取りの上限 min(Y, k)（Y はその部隊の兵数の合計。k = 0 なら p = Y で、D = E + min(A, c)）
 -- - 枠 Q: cap をまとまりの人数の比で、D を超えないように分けた数（#85 と同じ。余った分はほかのまとまりへ人数の比で回す。
 --   味方軍だけのまとまりは味方軍の分しか取らず、残りはほかのまとまりの敵軍へ回る）
--- - 味方軍の目標の合計 a = min(Y + min(A − Y, c − k), c, Q)。まとまりの中の味方軍の部隊へ兵数の比で分ける
+-- - 味方軍の目標の合計 a = min(p + min(A − p, c − k), c, Q)。まとまりの中の味方軍の部隊へ兵数の比で分ける（増援・奇襲中の
+--   伏兵の部隊には先取りを先に分ける。下の「共用枠」）
 -- - 敵軍の枠 C = Q − h。h は味方軍が押さえている数（heldOf。0〜Q に収める）。C をまとまりの中の敵軍の部隊へ兵数の比で分ける
 --   （tekiTargets）。まだ出ていない味方軍の目標は h に入らない（同じまとまりの敵軍を、味方軍の予約だけでは減らさない）。
 --   目標より多く出ている味方軍の個体（視界の中で戻せない個体）は h に数え、同じまとまりの敵軍が返す（ほかのまとまりは減らない）
@@ -57,7 +58,8 @@
 -- 将へ走る増援の部隊（ButaiState の zoen。#181 の PM判断 2026-10-23 17:45「空いた枠を近傍の増援へ優先配分する。目の前の交戦兵を
 -- 消して枠を作らない」）。全体の上限・味方軍の割合・まとまりの枠・返却の数（normal・reclaim）の決まりは変えない
 -- - 部隊ごとの目標（味方軍の目標の合計 a と、敵軍の枠 C の分け方）は、まとまりの中の増援の部隊へ先に兵数まで分け（増援の部隊が
---   いくつもあれば、その間は兵数の比）、残りをほかの部隊へ兵数の比で分ける（bunpai）。目標の合計は変わらないので、敵軍が
+--   いくつもあれば、その間は兵数の比）、残りをほかの部隊へ兵数の比で分ける（bunpai。味方軍は、共用枠のあるまとまりでは先に
+--   分けるのは共用枠の数まで。下の「共用枠」）。目標の合計は変わらないので、敵軍が
 --   まとまりで戻す数も変わらない（空いた枠をどの部隊へ出すかだけが変わる）。味方軍の将の部隊は目標より多い個体を出し入れの
 --   決まり（canPop）で戻すので、視界の中の近い個体は消えない
 -- - 出す順（fill）は、軍ごとに増援の部隊を先にする（味方軍が先なのは今までどおり）
@@ -72,8 +74,15 @@
 -- - まとまりの味方軍の上限 c のうち k を、増援の部隊（zoen）と奇襲の戦いの間の伏兵部隊（kishu）だけが使える共用枠にする。
 --   ほかの味方軍の部隊の目標の合計は c − k まで（需要 D の味方軍の分も、ほかの部隊は c − k までで数える）。ほかの部隊が先に
 --   c − k まで出していれば、増援・伏兵が来た直後に共用枠の k 体を出せる
--- - 増援・伏兵の部隊は今までどおり先に兵数まで分ける（bunpai。共用枠を超えて、ほかの部隊の分まで使ってもよい）。出す順（fill）も
---   軍ごとに先（敵軍の増援・伏兵も、目標と出す順は同じく先。共用枠は味方軍だけ）
+-- - 増援・伏兵の部隊が先に取る（先取り）のは、まとまりの増援・伏兵の部隊の合わせて共用枠の k 体まで（その部隊どうしは兵数の比。
+--   1人なら 4 体）。増援・伏兵の部隊の残りの兵は、ほかの部隊と同じく c − k の中で、兵数の比で分ける（増援・伏兵の部隊は先取りを
+--   除いた兵数で数える。bunpai。#181・#113 の PM判断 2026-10-24 11:52「先取りは共用枠分まで（1人なら合計4体）、残りは通常配分。
+--   伏兵だけで味方の目標20を独占させない」。前の 78daabd は先に兵数まで分けていて、兵 20 の伏兵が奇襲すると、ほかの味方の部隊の
+--   目標が 0 になった）。ほかの部隊の目標の合計は c − k までのまま
+-- - 出す順（fill）は今までどおり軍ごとに増援・伏兵の部隊を先にする（目標まで）。敵軍の増援・伏兵は、目標も今までどおり先に
+--   兵数まで分ける（共用枠は味方軍だけ）
+-- - 共用枠が 0 のまとまり（窓口の SetKyoyoWaku 0・off、上限を小さくしたとき）は、先取りに上限を付けず、増援・伏兵の部隊へ先に
+--   兵数まで分ける（共用枠の前と同じ）
 -- - 使われていない共用枠の分は、需要に数えないので、今までどおり敵軍の目標へ回る（両軍の合計の上限 cap・味方軍の上限 c は変えない）。
 --   敵軍が使っている間に増援・伏兵が来たら、今までどおり敵軍に視界の外の個体から枠を返させる（返却の求め）
 -- - 見えている個体は急に消さない。目標が減ったほかの部隊の個体は、今までどおり視界の外へ出るか倒れるまで残り、その間は
@@ -130,12 +139,14 @@ export type WakuGroup = {
 	mikataHeisu: number,
 	tekiHeisu: number,
 	yusenHeisu: number,
-	-- 需要 D = E + min(Y + min(A − Y, c − k), c)
+	-- 需要 D = E + min(p + min(A − p, c − k), c)。p は先取りの上限 min(Y, k)（k = 0 なら Y）
 	demand: number,
 	-- 枠 Q
 	quota: number,
-	-- 味方軍の目標の合計 a = min(Y + min(A − Y, c − k), c, Q)
+	-- 味方軍の目標の合計 a = min(p + min(A − p, c − k), c, Q)
 	mikataTarget: number,
+	-- 増援・奇襲中の伏兵の部隊へ先に分けた数の合計（min(p, a)）
+	sakidori: number,
 	-- まとまりに数えた出す対象の部隊の ID（名前の順）。yusenButai は mikataButai のうちの増援・奇襲中の伏兵の部隊
 	mikataButai: { string },
 	tekiButai: { string },
@@ -158,6 +169,8 @@ export type WakuPlan = {
 	zoen: { [string]: boolean },
 	kishu: { [string]: boolean },
 	yusen: { [string]: boolean },
+	-- まとまりに数えた味方軍の増援・奇襲中の伏兵の部隊 ID ごとの、目標のうち先に分けた数（先取り。残りは通常の配分の分）
+	sakidoriOf: { [string]: number },
 	groups: { WakuGroup },
 }
 
@@ -219,47 +232,73 @@ function GeninKotai.kyoyoOf(mikataCap: number, kyoyo: Kyoyo?): number
 end
 
 -- まとまりの中の部隊 ids へ total を分ける（部隊の目標は兵数を超えない。ids と同じ並びで返す）。将へ走る増援の部隊と奇襲の戦いの間の
--- 伏兵部隊（yusen）があれば先に兵数まで分け（その部隊どうしは兵数の比）、残りをほかの部隊へ兵数の比で分ける（#181・#113）。
--- 先にする部隊が無ければ、全部の部隊へ兵数の比で分ける（KotaiHaibun.split と同じ）。どちらでも合計は min(total, 兵数の合計)
+-- 伏兵部隊（yusen）があれば、先にその部隊へ合わせて limit まで（その部隊どうしは兵数の比）分け（先取り）、残りを全部の部隊へ兵数の比で
+-- 分ける（yusen の部隊は先取りを除いた兵数で数える。#181・#113 の PM判断 2026-10-24 11:52「先取りは共用枠分まで、残りは通常配分」）。
+-- limit を省くと先取りは兵数まで（残りはほかの部隊へ。共用枠の前と敵軍の決まり）。先にする部隊が無ければ、全部の部隊へ兵数の比で
+-- 分ける（KotaiHaibun.split と同じ）。どれでも合計は min(total, 兵数の合計)。2つ目の返り値は ids と同じ並びの先取りの数
 local function bunpai(
 	ids: { string },
 	heisuOf: { [string]: number },
 	yusenOf: { [string]: boolean },
-	total: number
-): { number }
-	local yusen, hoka = {}, {}
-	for position, id in ids do
-		table.insert(if yusenOf[id] then yusen else hoka, position)
-	end
-	local function splitOf(positions: { number }, amount: number): ({ number }, number)
-		local heisuList = {}
+	total: number,
+	limit: number?
+): ({ number }, { number })
+	local whole = math.max(math.floor(total), 0)
+	local function splitOf(positions: { number }, weightOf: (number) -> number, amount: number): ({ number }, number)
+		local weights = {}
 		for _, position in positions do
-			table.insert(heisuList, heisuOf[ids[position]])
+			table.insert(weights, weightOf(position))
 		end
-		local shares = KotaiHaibun.split(heisuList, heisuList, amount)
+		local shares = KotaiHaibun.split(weights, weights, amount)
 		local given = 0
 		for _, share in shares do
 			given += share
 		end
 		return shares, given
 	end
-	local result: { number } = {}
-	local yusenShares, given = splitOf(yusen, total)
+	local function heisuAt(position: number): number
+		return heisuOf[ids[position]]
+	end
+	local sakidori: { number } = table.create(#ids, 0)
+	local yusen = {}
+	for position, id in ids do
+		if yusenOf[id] then
+			table.insert(yusen, position)
+		end
+	end
+	local yusenShares, given =
+		splitOf(yusen, heisuAt, if limit then math.min(whole, math.max(math.floor(limit), 0)) else whole)
 	for index, position in yusen do
-		result[position] = yusenShares[index]
+		sakidori[position] = yusenShares[index]
 	end
-	local hokaShares = splitOf(hoka, math.max(math.floor(total), 0) - given)
-	for index, position in hoka do
-		result[position] = hokaShares[index]
+	-- 残りは、ほかの部隊と、先取りの後に兵が残る yusen の部隊へ（limit を省けば yusen の部隊は兵数まで取っているか、残りが 0）
+	local rest = {}
+	for position, id in ids do
+		if not yusenOf[id] or heisuAt(position) > sakidori[position] then
+			table.insert(rest, position)
+		end
 	end
-	return result
+	local restShares = splitOf(rest, function(position: number): number
+		return heisuAt(position) - sakidori[position]
+	end, whole - given)
+	local result: { number } = table.clone(sakidori)
+	for index, position in rest do
+		result[position] += restShares[index]
+	end
+	return result, sakidori
 end
 
--- まとまりの味方軍の需要 min(Y + min(A − Y, c − k), c)。増援・奇襲中の伏兵の部隊（兵数 Y）は味方軍の上限 c まで、ほかの部隊は
--- 共用枠 k を除いた c − k までで数える
+-- まとまりの増援・奇襲中の伏兵の部隊の先取りの上限 p = min(Y, k)。共用枠 k が 0 なら上限を付けず Y（共用枠の前と同じ）
+local function sakidoriLimitOf(group: WakuGroup): number
+	return if group.kyoyo > 0 then math.min(group.yusenHeisu, group.kyoyo) else group.yusenHeisu
+end
+
+-- まとまりの味方軍の需要 min(p + min(A − p, c − k), c)。増援・奇襲中の伏兵の部隊は先取りの p まで、残りの兵（増援・伏兵の部隊の
+-- 先取りの後の兵とほかの部隊）は共用枠 k を除いた c − k までで数える
 local function mikataJuyoOf(group: WakuGroup): number
-	local hoka = math.min(group.mikataHeisu - group.yusenHeisu, group.mikataCap - group.kyoyo)
-	return math.min(group.yusenHeisu + math.max(hoka, 0), group.mikataCap)
+	local sakidori = sakidoriLimitOf(group)
+	local tsujo = math.min(group.mikataHeisu - sakidori, group.mikataCap - group.kyoyo)
+	return math.min(sakidori + math.max(tsujo, 0), group.mikataCap)
 end
 
 -- 両軍の部隊の目標を決めるための枠の計画。cap は両軍とパーティー全体の合計の上限、rate はまとまりの取り分のうち
@@ -349,6 +388,7 @@ function GeninKotai.planWaku(
 			demand = 0,
 			quota = 0,
 			mikataTarget = 0,
+			sakidori = 0,
 			mikataButai = {},
 			tekiButai = {},
 			yusenButai = {},
@@ -382,13 +422,20 @@ function GeninKotai.planWaku(
 		demands[index] = group.demand
 	end
 	local quotas = KotaiHaibun.split(weights, demands, whole)
+	local sakidoriOf: { [string]: number } = {}
 	for index, group in groups do
 		group.quota = quotas[index]
 		group.mikataTarget = math.min(mikataJuyoOf(group), group.quota)
-		-- 増援・奇襲中の伏兵の部隊へ先に分ける（#181・#113）。ほかの部隊の分は mikataJuyoOf で c − k までになっている
-		local targets = bunpai(group.mikataButai, heisuOf, yusen, group.mikataTarget)
+		-- 増援・奇襲中の伏兵の部隊へ先取りの p まで先に分け、残りを全部の部隊へ通常の配分で分ける（#181・#113 の PM判断
+		-- 2026-10-24 11:52）。先取りの後の分は mikataJuyoOf で c − k までになっている
+		local targets, sakidori =
+			bunpai(group.mikataButai, heisuOf, yusen, group.mikataTarget, if group.kyoyo > 0 then group.kyoyo else nil)
 		for position, id in group.mikataButai do
 			mikataTargets[id] = targets[position]
+			if yusen[id] then
+				sakidoriOf[id] = sakidori[position]
+				group.sakidori += sakidori[position]
+			end
 		end
 	end
 
@@ -401,6 +448,7 @@ function GeninKotai.planWaku(
 		zoen = zoen,
 		kishu = kishu,
 		yusen = yusen,
+		sakidoriOf = sakidoriOf,
 		groups = groups,
 	}
 end
