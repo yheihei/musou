@@ -318,6 +318,12 @@ export type CameraViewSection = {
 	SpawnPitch: number,
 }
 
+-- ガードを始めたときに、カメラの水平の向きをキャラクターの正面へそろえる速さ（#56）
+export type GuardCameraSection = {
+	Duration: number,
+	MinAngle: number,
+}
+
 -- 下忍の個体の枠の配分。近いプレイヤーのまとまりにする距離
 export type KotaiHaibunSection = {
 	GroupDistance: number,
@@ -974,6 +980,7 @@ export type Config = {
 	EnemyAI: EnemyAISection,
 	KogekiToken: KogekiTokenSection,
 	CameraView: CameraViewSection,
+	GuardCamera: GuardCameraSection,
 	KotaiHaibun: KotaiHaibunSection,
 	GeninKotai: GeninKotaiSection,
 	KotaiPool: KotaiPoolSection,
@@ -2186,6 +2193,14 @@ local Config: Config = {
 		-- 出撃地点や再出撃の拠点に出現し直したときに、カメラを体の後ろへ戻して見下ろす角度（度）。
 		-- Roblox 標準のカメラが出現したときに付く角度と同じ（SpawnCameraController）
 		SpawnPitch = 15,
+	},
+
+	-- ガードを始めたときに、キャラクターの向きは変えず、カメラの水平の向きだけをキャラクターの正面へ短く回してそろえる
+	-- （#56 の PM判断 2026-10-24 13:27。押している間は固定しない。敵へは向けない）。ズームの距離と上下の角度は今のまま。
+	-- 計算は GuardCamera.luau、カメラを動かすのは GuardCameraController
+	GuardCamera = {
+		Duration = 0.18, -- 正面へそろえ終わるまでの秒数（仮の値。PM判断の 0.15〜0.2 秒の間）
+		MinAngle = 3, -- カメラとキャラクターの正面の水平の角度の差がこの度数より小さければ、回さない
 	},
 
 	-- 下忍の個体の枠の配分。個体として出せる下忍の上限（GeninKotai 節の MaxKotai）を、

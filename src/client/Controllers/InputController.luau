@@ -61,6 +61,11 @@ local activeChanged = Instance.new("BindableEvent")
 -- 戦闘の操作を受け付けているかが変わったときに、受け付けているかで発火する
 InputController.activeChanged = activeChanged.Event
 
+local guardChanged = Instance.new("BindableEvent")
+-- ガードを押し始めたとき（true）と、全部の入力の元で離したとき（false）に発火する。
+-- GuardCameraController がガードの始めにカメラをそろえるのに使う（#56）
+InputController.guardChanged = guardChanged.Event
+
 type InputEnum = Enum.KeyCode | Enum.UserInputType
 
 -- 行動を送ったことを知らせる関数（負荷の記録の入力の反応を数える KotaiFukaController が、記録の間だけ登録する）
@@ -124,6 +129,7 @@ function InputController.pressGuard(source: Source)
 	guardHolders[source] = true
 	if not wasHeld then
 		send(Actions.Guard, true)
+		guardChanged:Fire(true)
 	end
 end
 
@@ -135,6 +141,7 @@ function InputController.releaseGuard(source: Source)
 	guardHolders[source] = nil
 	if not isHeld(guardHolders) then
 		send(Actions.Guard, false)
+		guardChanged:Fire(false)
 	end
 end
 
@@ -162,6 +169,7 @@ local function releaseAll()
 	if isHeld(guardHolders) then
 		table.clear(guardHolders)
 		remote:FireServer(Actions.Guard, false)
+		guardChanged:Fire(false)
 	end
 end
 

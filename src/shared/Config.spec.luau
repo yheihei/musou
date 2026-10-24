@@ -1043,6 +1043,10 @@ local SNAPSHOT = {
 		FallbackAspect = 1.78,
 		SpawnPitch = 15,
 	},
+	GuardCamera = {
+		Duration = 0.18,
+		MinAngle = 3,
+	},
 	KotaiHaibun = {
 		GroupDistance = 80,
 	},
