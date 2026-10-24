@@ -432,6 +432,220 @@ test(
 	end
 )
 
+-- 将を追う伏兵部隊の個体のうち、個体戦の相手を持つ個体（#113）
+local function kosenKotai(id: string, x: number, z: number, saki: string?, ima: string?): Tanki.SemeKotai
+	local item = kotai(id, x, z, ima)
+	item.tsuigeki = saki
+	item.kosen = true
+	return item
+end
+
+test(
+	"将を追う伏兵の個体が全員個体戦の相手を持っていても、追う将の枠が空いていれば近い順に枠の数まで斬りかかりへ回る（#113）",
+	function()
+		local mato: { Tanki.SemeMato } = { { id = "Jonin2", gun = "Tekigun", x = 0, z = 0 } }
+		local result = Tanki.semeOf({
+			kosenKotai("F1", 5, 0, "Jonin2"),
+			kosenKotai("F2", 0, 6, "Jonin2"),
+			kosenKotai("F3", -7, 0, "Jonin2"),
+			kosenKotai("F4", 0, -8, "Jonin2"),
+			kosenKotai("F5", 9, 0, "Jonin2"),
+			kosenKotai("F6", 10, 0, "Jonin2"),
+		}, mato, nil, PARAMS, ZENSEN)
+		expect(result.F1).toBe("Jonin2")
+		expect(result.F2).toBe("Jonin2")
+		expect(result.F3).toBe("Jonin2")
+		expect(result.F4).toBe("Jonin2")
+		-- 枠の 4 体を超える個体は、今の個体戦を続ける
+		expect(result.F5).toBe(nil)
+		expect(result.F6).toBe(nil)
+		-- 選べる距離と見通しは、個体戦の相手を持たない個体と同じ
+		local far = Tanki.semeOf({ kosenKotai("F1", ZENSEN.SearchRange + 1, 0, "Jonin2") }, mato, nil, PARAMS, ZENSEN)
+		expect(far.F1).toBe(nil)
+		local kabe: Kotaisen.Mitooshi = function(ax: number, _az: number, bx: number, _bz: number): boolean
+			return not (math.min(ax, bx) < 5 and math.max(ax, bx) > 5)
+		end
+		local wall = Tanki.semeOf(
+			{ kosenKotai("F1", 10, 0, "Jonin2"), kosenKotai("F2", -3, 0, "Jonin2") },
+			mato,
+			kabe,
+			PARAMS,
+			ZENSEN
+		)
+		expect(wall.F1).toBe(nil)
+		expect(wall.F2).toBe("Jonin2")
+	end
+)
+
+test(
+	"個体戦の相手を持つ伏兵の個体は、追う将の枠が埋まっている間は回らず、空いた分だけ回る（#113）",
+	function()
+		local mato: { Tanki.SemeMato } = { { id = "Jonin2", gun = "Tekigun", x = 0, z = 0 } }
+		-- 枠 4 を将を続ける伏兵の個体が埋めていれば、近くの個体戦の個体も回らない
+		local full = Tanki.semeOf({
+			oikake("F1", 25, 0, "Jonin2", "Jonin2", 1),
+			oikake("F2", 26, 0, "Jonin2", "Jonin2", 1),
+			oikake("F3", 27, 0, "Jonin2", "Jonin2", 1),
+			oikake("F4", 28, 0, "Jonin2", "Jonin2", 1),
+			kosenKotai("F5", 3, 0, "Jonin2"),
+		}, mato, nil, PARAMS, ZENSEN)
+		expect(full.F1).toBe("Jonin2")
+		expect(full.F4).toBe("Jonin2")
+		expect(full.F5).toBe(nil)
+		-- 空きが 1 なら、個体戦の相手を持たない追う個体を先に入れ（遠くても）、個体戦の個体はそのまま
+		local free = Tanki.semeOf({
+			oikake("F1", 25, 0, "Jonin2", "Jonin2", 1),
+			oikake("F2", 26, 0, "Jonin2", "Jonin2", 1),
+			oikake("F3", 27, 0, "Jonin2", "Jonin2", 1),
+			oikake("F6", 30, 0, "Jonin2"),
+			kosenKotai("F5", 3, 0, "Jonin2"),
+		}, mato, nil, PARAMS, ZENSEN)
+		expect(free.F6).toBe("Jonin2")
+		expect(free.F5).toBe(nil)
+		-- 個体戦の相手を持たない追う個体がいなければ、個体戦の個体が空きへ回る
+		local aki = Tanki.semeOf({
+			oikake("F1", 25, 0, "Jonin2", "Jonin2", 1),
+			oikake("F2", 26, 0, "Jonin2", "Jonin2", 1),
+			oikake("F3", 27, 0, "Jonin2", "Jonin2", 1),
+			kosenKotai("F5", 3, 0, "Jonin2"),
+			kosenKotai("F7", 4, 0, "Jonin2"),
+		}, mato, nil, PARAMS, ZENSEN)
+		expect(aki.F5).toBe("Jonin2")
+		expect(aki.F7).toBe(nil)
+		-- ほかの部隊の個体が斬り続けて枠を埋めている間も、個体戦の個体は回らない（空いた分だけ）
+		local hoka = Tanki.semeOf({
+			kotai("G1", 3, 0, "Jonin2", 1),
+			kotai("G2", 0, 3, "Jonin2", 1),
+			kotai("G3", -6, 0, "Jonin2", 1),
+			kotai("G4", 0, -7, "Jonin2", 1),
+			kosenKotai("F5", 2, 0, "Jonin2"),
+		}, mato, nil, PARAMS, ZENSEN)
+		expect(hoka.G4).toBe("Jonin2")
+		expect(hoka.F5).toBe(nil)
+		local hokaAki = Tanki.semeOf({
+			kotai("G1", 3, 0, "Jonin2", 1),
+			kotai("G2", 0, 3, "Jonin2", 1),
+			kotai("G3", -6, 0, "Jonin2", 1),
+			kosenKotai("F5", 2, 0, "Jonin2"),
+		}, mato, nil, PARAMS, ZENSEN)
+		expect(hokaAki.G3).toBe("Jonin2")
+		expect(hokaAki.F5).toBe("Jonin2")
+		-- 個体戦の個体は、ほかの部隊の新しく選ぶ個体より先に空きへ入る
+		local saki = Tanki.semeOf({
+			kotai("G1", 3, 0, "Jonin2", 1),
+			kotai("G2", 0, 3, "Jonin2", 1),
+			kotai("G3", -6, 0, "Jonin2", 1),
+			kotai("G5", 1, 0),
+			kosenKotai("F5", 20, 0, "Jonin2"),
+		}, mato, nil, PARAMS, ZENSEN)
+		expect(saki.F5).toBe("Jonin2")
+		expect(saki.G5).toBe(nil)
+	end
+)
+
+test(
+	"将を追っていない部隊の個体と、ほかの将の枠へは、個体戦の相手を持つ個体は回らない（#113）",
+	function()
+		local mato: { Tanki.SemeMato } = {
+			{ id = "Jonin2", gun = "Tekigun", x = 0, z = 0 },
+			{ id = "Jonin3", gun = "Tekigun", x = 20, z = 0 },
+		}
+		-- 将を追っていない部隊の個体戦の個体は、枠が空いていても回らない
+		expect(Tanki.semeOf({ kosenKotai("G1", 3, 0, nil) }, mato, nil, PARAMS, ZENSEN).G1).toBe(nil)
+		-- 前に斬っていた将（ima）があっても、個体戦の相手を持つ個体はそれを続けない
+		expect(Tanki.semeOf({ kosenKotai("G1", 18, 0, nil, "Jonin3") }, mato, nil, PARAMS, ZENSEN).G1).toBe(nil)
+		local imaHoka = Tanki.semeOf({ kosenKotai("F1", 18, 0, "Jonin2", "Jonin3") }, mato, nil, PARAMS, ZENSEN)
+		expect(imaHoka.F1).toBe("Jonin2")
+		-- 追う将が斬りかかられる上忍にいなければ、近くのほかの将へも回らない
+		expect(Tanki.semeOf({ kosenKotai("F1", 18, 0, "Jonin9") }, mato, nil, PARAMS, ZENSEN).F1).toBe(nil)
+		-- 追う将の枠が埋まっていれば、空いているほかの将の枠へも回らない
+		local params: Tanki.Params = { Power = 0.5, Kogekisha = 1, SemeBairitsu = 4 }
+		local full = Tanki.semeOf(
+			{ oikake("F1", 5, 0, "Jonin2", "Jonin2", 1), kosenKotai("F2", 18, 0, "Jonin2") },
+			mato,
+			nil,
+			params,
+			ZENSEN
+		)
+		expect(full.F1).toBe("Jonin2")
+		expect(full.F2).toBe(nil)
+		-- 自分の軍の将には回らない
+		local own: { Tanki.SemeMato } = { { id = "Jonin5", gun = "Mikatagun", x = 0, z = 0 } }
+		expect(Tanki.semeOf({ kosenKotai("F1", 5, 0, "Jonin5") }, own, nil, PARAMS, ZENSEN).F1).toBe(nil)
+	end
+)
+
+test(
+	"個体戦から回った個体は、次の判断で枠を続け、毎回の判断で入れ替わり続けない（#113）",
+	function()
+		local mato: { Tanki.SemeMato } = { { id = "Jonin2", gun = "Tekigun", x = 0, z = 0 } }
+		-- 1回目: 全員が個体戦の相手を持っている。近い 4 体が回る
+		local ichi = Tanki.semeOf({
+			kosenKotai("F1", 10, 0, "Jonin2"),
+			kosenKotai("F2", 11, 0, "Jonin2"),
+			kosenKotai("F3", 12, 0, "Jonin2"),
+			kosenKotai("F4", 13, 0, "Jonin2"),
+			kosenKotai("F5", 14, 0, "Jonin2"),
+			kosenKotai("F6", 15, 0, "Jonin2"),
+		}, mato, nil, PARAMS, ZENSEN)
+		expect(ichi.F1).toBe("Jonin2")
+		expect(ichi.F4).toBe("Jonin2")
+		expect(ichi.F5).toBe(nil)
+		-- 2回目: 回った 4 体は個体戦の組を外して将へ寄っている（ima が将）。後から将のそばに来た個体戦の個体と、個体戦の相手を
+		-- 持たない追う個体がいても、続ける 4 体が枠を保つ
+		local ni = Tanki.semeOf({
+			oikake("F1", 8, 0, "Jonin2", "Jonin2", 0.25),
+			oikake("F2", 9, 0, "Jonin2", "Jonin2", 0.25),
+			oikake("F3", 10, 0, "Jonin2", "Jonin2", 0.25),
+			oikake("F4", 11, 0, "Jonin2", "Jonin2", 0.25),
+			kosenKotai("F5", 2, 0, "Jonin2"),
+			kosenKotai("F6", 3, 0, "Jonin2"),
+			oikake("F7", 1, 0, "Jonin2"),
+		}, mato, nil, PARAMS, ZENSEN)
+		expect(ni.F1).toBe("Jonin2")
+		expect(ni.F2).toBe("Jonin2")
+		expect(ni.F3).toBe("Jonin2")
+		expect(ni.F4).toBe("Jonin2")
+		expect(ni.F5).toBe(nil)
+		expect(ni.F6).toBe(nil)
+		expect(ni.F7).toBe(nil)
+		-- 3回目: F1 が倒れて空いた 1 つへ、個体戦の相手を持たない F7 が先に入る
+		local san = Tanki.semeOf({
+			oikake("F2", 5, 0, "Jonin2", "Jonin2", 0.5),
+			oikake("F3", 6, 0, "Jonin2", "Jonin2", 0.5),
+			oikake("F4", 7, 0, "Jonin2", "Jonin2", 0.5),
+			kosenKotai("F5", 2, 0, "Jonin2"),
+			kosenKotai("F6", 3, 0, "Jonin2"),
+			oikake("F7", 1, 0, "Jonin2"),
+		}, mato, nil, PARAMS, ZENSEN)
+		expect(san.F7).toBe("Jonin2")
+		expect(san.F5).toBe(nil)
+		expect(san.F6).toBe(nil)
+		-- 4回目: F7 も続けて埋まったままなら、個体戦の個体は回らない
+		local yon = Tanki.semeOf({
+			oikake("F2", 3, 0, "Jonin2", "Jonin2", 0.75),
+			oikake("F3", 3, 1, "Jonin2", "Jonin2", 0.75),
+			oikake("F4", 3, 2, "Jonin2", "Jonin2", 0.75),
+			oikake("F7", 2, 2, "Jonin2", "Jonin2", 0.25),
+			kosenKotai("F5", 2, 0, "Jonin2"),
+			kosenKotai("F6", 3, 0, "Jonin2"),
+		}, mato, nil, PARAMS, ZENSEN)
+		expect(yon.F7).toBe("Jonin2")
+		expect(yon.F5).toBe(nil)
+		expect(yon.F6).toBe(nil)
+		-- 5回目: F2 も倒れて空いた 1 つへは、近い個体戦の個体 F5 が回る
+		local go = Tanki.semeOf({
+			oikake("F3", 3, 1, "Jonin2", "Jonin2", 1),
+			oikake("F4", 3, 2, "Jonin2", "Jonin2", 1),
+			oikake("F7", 2, 2, "Jonin2", "Jonin2", 0.5),
+			kosenKotai("F5", 2, 0, "Jonin2"),
+			kosenKotai("F6", 3, 0, "Jonin2"),
+		}, mato, nil, PARAMS, ZENSEN)
+		expect(go.F5).toBe("Jonin2")
+		expect(go.F6).toBe(nil)
+	end
+)
+
 test(
 	"下忍の個体が単騎の上忍へ当てる1撃は、個体どうしの1撃に SemeBairitsu を掛けたもの（上忍の防御で軽減する前）",
 	function()

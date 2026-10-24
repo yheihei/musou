@@ -100,6 +100,12 @@
 --   選べる距離と見通しはほかの個体と同じ。その枠に入った個体は、続けられる間は個体戦の相手を新しく持たない（Tanki.semeKotei。
 --   伏兵部隊が将のいる拠点の守備と交戦していても、自分から守備の個体を選ばず、守備の個体に狙われても応戦の組にしない。守備の個体が
 --   その個体を斬るのは今までどおり）。枠に入らなかった伏兵の個体は、今までどおり個体戦を先にする
+-- - 個体戦の相手を持つ伏兵部隊の個体も、追う将の枠に空き（その将を続ける個体・個体戦の相手を持たない追う個体・ほかの部隊の続ける
+--   個体を入れた後の残り）があれば候補になり、選ばれたら個体戦の組を外して斬りかかりへ回る（Tanki.semeOf の kosen。#113 の
+--   2026-10-24 18 時台の Studio で、枠の 4 体が倒れた後、残りの伏兵の個体が全員将のいる拠点の守備の個体と組を持っていて、枠が
+--   空いたまま斬りかかる個体が 0 体になった）。その個体を相手にしていた個体の組も外し、次の判断で今までの決まりで選び直させる。
+--   枠が埋まっている間は今の個体戦を続け、回った個体は次の判断から枠を続ける個体になる（毎回の判断で入れ替わらない）。
+--   将を追っていない部隊の個体は、今までどおり個体戦を先にする
 --
 -- モーション（#88。項目と ID は ReplicatedStorage.Shared.Motions の Genin、数値は Config.luau の GeninMotion 節）
 -- - 下忍の体（両軍の部隊の下忍の個体と、窓口で出した下忍）に、サーバーから体の Animator で流す（#15 の案A。
@@ -373,7 +379,8 @@ export type KosenKotai = {
 export type KirikomiKiroku = {
 	-- 自分を狙う相手に応戦した回数（その相手を片側だけで狙うほかの個体を外して取り返した回数。Kotaisen.erabu・hazusu）
 	osen: number,
-	-- 生きている相手を替えた回数（離れた・壁の向こうに回った・GiveUp 秒近づけなかった・応戦で外れた）
+	-- 生きている相手を替えた回数（離れた・壁の向こうに回った・GiveUp 秒近づけなかった・応戦で外れた・相手が追う将の斬りかかりへ
+	-- 回った。#113）
 	kae: number,
 	-- 相手を持つ時間・控え（相手もプレイヤーも持たない個体）を追う時間・互いに狙い合う組の時間・攻撃が届く距離にいる時間
 	-- （どれも個体の数 × 秒）
@@ -566,6 +573,9 @@ local fukaListener: FukaListener? = nil
 -- 部隊 ID ごとの、個体戦の相手の選び方の記録（窓口の DumpKosenKotai。#89 の PM判断 2026-10-22 13:45 の前後を比べる）。
 -- 交戦を始めたとき（resetKirikomiKiroku）と戦闘のフェーズの終わりに数え直す
 local kirikomiKiroku: { [string]: KirikomiKiroku } = {}
+-- 部隊 ID ごとの、個体戦の組を外して部隊が追う将の斬りかかりへ回った個体の数（伏兵の追撃。窓口の DumpFukuhei の kotai の
+-- kosenKara。#113）。戦闘のフェーズの終わりに数え直す
+local kosenKaraSeme: { [string]: number } = {}
 -- 最後に記録の時間を数えた時刻（os.clock）
 local lastKirokuAt: number? = nil
 -- 斬りの結果の数と、最近の斬りの記録（窓口の DumpKiri。#99 の踏み込みと斬る瞬間の命中を確かめる）
@@ -1493,7 +1503,7 @@ end
 -- （Kotaisen.hazusu）外し、外れた個体も同じ判断の中で選び直させる（1体の相手を狙う数は MaxPerAite のまま。斬り合いの組は
 -- 外さない）。撤退か突破で動いている部隊は交戦していない（kosenOf が nil）ので、応戦で足止めしない。
 -- 追う将の斬りかかる枠に入った伏兵の個体（kotei が true。Tanki.semeKotei。#113）は、相手を持たない（自分から選ばず、応戦もしない。
--- ほかの個体の相手の候補には残る）
+-- ほかの個体の相手の候補には残る）。個体戦の相手を持つ伏兵の個体を追う将の枠の空きへ回すのは、この後の assignSeme
 local function assignKirikomi(
 	aims: { [Enemy]: Target },
 	kosenOf: (butaiId: string?) -> KosenInfo?,
@@ -1665,9 +1675,12 @@ local function assignKirikomi(
 	end
 end
 
--- 個体戦の相手もプレイヤーも持たない部隊の下忍の個体のうち、単騎の上忍の個体 matos へ斬りかかる個体を決める（#102。決め方は
--- Tanki.semeOf）。将へ走る増援の部隊と撤退か突破で動いている部隊（osae が true）の個体と、倒れている・反応の最中の個体は
--- 斬りかからない（反応の最中の個体は今の上忍を続ける）
+-- プレイヤーを持たない部隊の下忍の個体のうち、単騎の上忍の個体 matos へ斬りかかる個体を決める（#102。決め方は Tanki.semeOf）。
+-- 個体戦の相手を持つ個体は、部隊が将を追っている（伏兵の追撃）個体だけを候補にし、追う将の枠の空きに入ったら個体戦の組を外して
+-- 斬りかかりへ回す（#113。2026-10-24 18 時台の Studio で、枠の 4 体が倒れた後、残りの伏兵の個体が全員将のいる拠点の守備の個体と
+-- 組を持っていて、枠が空いたまま埋まらなかった）。その個体を個体戦の相手にしていた個体の組も外し（次の判断で、今までの決まりで
+-- 相手を選び直す。相手を替えた回数 kae に数える）、回った数を部隊ごとに数える（kosenKaraSeme）。将へ走る増援の部隊と撤退か
+-- 突破で動いている部隊（osae が true）の個体と、倒れている・反応の最中の個体は斬りかからない（反応の最中の個体は今の上忍を続ける）
 local function assignSeme(
 	aims: { [Enemy]: Target },
 	matos: { TankiMato },
@@ -1684,10 +1697,16 @@ local function assignSeme(
 			or not enemy.butai
 			or enemy.humanoid.Health <= 0
 			or aims[enemy]
-			or enemy.kirikomi
 			or #matos == 0
 			or osae(enemy.butai)
 		then
+			enemy.seme = nil
+			continue
+		end
+		local tsuigeki = tsuigekiOf(enemy.butai :: string)
+		local kosen = enemy.kirikomi ~= nil
+		-- 個体戦の相手を持つ個体は、将を追う部隊の個体だけが追う将の枠の空きの候補になる
+		if kosen and not tsuigeki then
 			enemy.seme = nil
 			continue
 		end
@@ -1697,9 +1716,10 @@ local function assignSeme(
 			gun = enemy.gun,
 			x = p.X,
 			z = p.Z,
-			ima = if seme then seme.id else nil,
-			machi = if seme then now - seme.since else 0,
-			tsuigeki = tsuigekiOf(enemy.butai :: string),
+			ima = if seme and not kosen then seme.id else nil,
+			machi = if seme and not kosen then now - seme.since else 0,
+			tsuigeki = tsuigeki,
+			kosen = if kosen then true else nil,
 		})
 		byName[enemy.model.Name] = enemy
 	end
@@ -1712,14 +1732,38 @@ local function assignSeme(
 		table.insert(semeMato, { id = mato.id, gun = mato.gun, x = q.X, z = q.Z })
 	end
 	local kekka = Tanki.semeOf(list, semeMato, mitooshiOf())
+	-- 個体戦の組を外して追う将の斬りかかりへ回る個体
+	local mawaru: { [Enemy]: boolean } = {}
+	local mawaruAru = false
 	for name, enemy in byName do
 		local id = kekka[name]
 		local seme = enemy.seme
+		local kosen = enemy.kirikomi ~= nil
 		if not id then
 			enemy.seme = nil
-		elseif not seme or seme.id ~= id then
+		elseif kosen or not seme or seme.id ~= id then
 			enemy.seme = { id = id, since = now }
 			enemy.nextKirikomi = nil
+		end
+		if id and kosen then
+			enemy.kirikomi = nil
+			mawaru[enemy] = true
+			mawaruAru = true
+			local butaiId = enemy.butai :: string
+			kosenKaraSeme[butaiId] = (kosenKaraSeme[butaiId] or 0) + 1
+		end
+	end
+	if not mawaruAru then
+		return
+	end
+	-- 回った個体を個体戦の相手にしていた個体（互いに狙い合う組の相手と、片側だけで追っている個体）の組を外す
+	for _, enemy in enemies do
+		local kirikomi = enemy.kirikomi
+		if kirikomi and mawaru[kirikomi.aite] then
+			enemy.kirikomi = nil
+			if enemy.butai then
+				kirokuOf(enemy.butai).kae += 1
+			end
 		end
 	end
 end
@@ -1949,7 +1993,8 @@ local function thinkOnce(now: number)
 				end
 			end
 		end
-		-- 追う将の斬りかかる枠に入った伏兵の個体は、個体戦の相手を新しく持たずに斬りかかりを続ける（#113）
+		-- 追う将の斬りかかる枠に入った伏兵の個体は、個体戦の相手を新しく持たずに斬りかかりを続ける（#113）。個体戦の相手を持つ
+		-- 伏兵の個体は、枠に空きがあれば assignSeme が組を外して枠へ回す
 		assignKirikomi(aims, kosenOf, function(enemy: Enemy): boolean
 			local seme = enemy.seme
 			local butaiId = enemy.butai
@@ -2450,13 +2495,20 @@ function EnemyService.setTsuigekiProvider(provider: ((butaiId: string) -> string
 end
 
 -- 部隊 butaiId の生きている下忍の個体の数（de）と、そのうち単騎の上忍 joninId の個体へ斬りかかっている数（seme。そのうち攻撃が
--- 届く距離にいる数 todoku）・ほかの上忍へ斬りかかっている数（hoka）・個体戦の相手を持つ数（kosen）（#113。窓口の DumpFukuhei の
--- 追撃の確認用）
+-- 届く距離にいる数 todoku）・ほかの上忍へ斬りかかっている数（hoka）・個体戦の相手を持つ数（kosen）と、この戦闘で個体戦の組を
+-- 外して追う将の斬りかかりへ回った個体の数（kosenKara。倒れた個体も数える）（#113。窓口の DumpFukuhei の追撃の確認用）
 function EnemyService.semeKazuOfButai(
 	butaiId: string,
 	joninId: string
-): { de: number, seme: number, todoku: number, hoka: number, kosen: number }
-	local result = { de = 0, seme = 0, todoku = 0, hoka = 0, kosen = 0 }
+): {
+	de: number,
+	seme: number,
+	todoku: number,
+	hoka: number,
+	kosen: number,
+	kosenKara: number,
+}
+	local result = { de = 0, seme = 0, todoku = 0, hoka = 0, kosen = 0, kosenKara = kosenKaraSeme[butaiId] or 0 }
 	for _, enemy in enemies do
 		if enemy.butai ~= butaiId or enemy.humanoid.Health <= 0 then
 			continue
@@ -2776,6 +2828,7 @@ local function removeAll()
 	KogekiToken.reset(tokens)
 	table.clear(lastCandidates)
 	table.clear(kirikomiKiroku)
+	table.clear(kosenKaraSeme)
 	lastKirokuAt = nil
 end
 
