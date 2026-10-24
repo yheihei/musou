@@ -1583,6 +1583,7 @@ local SNAPSHOT = {
 		KyoriYoyu = 5,
 		ZanzoMachi = 0.5,
 		ZanzoHayasa = 1,
+		Temae = 2,
 	},
 	Serifu = {
 		CharInterval = 0.04,

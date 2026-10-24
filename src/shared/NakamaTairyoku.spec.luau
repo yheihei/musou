@@ -16,6 +16,7 @@ local PARAMS: NakamaTairyoku.Params = {
 	KyoriYoyu = 5,
 	ZanzoMachi = 0.5,
 	ZanzoHayasa = 1,
+	Temae = 2,
 }
 
 -- 自分（A）と仲間（B）の UserId
@@ -154,6 +155,19 @@ test(
 		local barTop = waku / 2 - PARAMS.Takasa
 		expect(barTop).toBe(nafuda / 2 + PARAMS.Sukima)
 		expect(waku / 2).toBe(nafuda / 2 + PARAMS.Sukima + PARAMS.Takasa)
+	end
+)
+
+test(
+	"バーの枠はカメラの側へ Temae 寄せ、カメラの近くでは距離の半分までにする",
+	function()
+		expect(NakamaTairyoku.temaeOf(60, PARAMS)).toBe(2)
+		expect(NakamaTairyoku.temaeOf(4, PARAMS)).toBe(2)
+		expect(NakamaTairyoku.temaeOf(3, PARAMS)).toBe(1.5)
+		expect(NakamaTairyoku.temaeOf(0, PARAMS)).toBe(0)
+		expect(NakamaTairyoku.temaeOf(0 / 0, PARAMS)).toBe(0)
+		-- 頭（大きさ約 1.2 の中心から前の面まで約 0.6）と体の前の面より手前へ出す
+		expect(Config.NakamaTairyoku.Temae > 1).toBe(true)
 	end
 )
 

@@ -11,8 +11,9 @@
 --   戦闘・救援の判定・報酬には触れない
 -- - バーは PlayerGui に置く BillboardGui（Adornee は相手の頭。サーバーへは複製しない）。名札（Appearance.luau の NameTag）と
 --   同じ所（StudsOffset）を中心にし、名前の行の下に Sukima あけて置く（名前の文字に重ねない。名札のずらし
---   （NafudaZurashiController）は名前を上へだけ動かす）。壁越しには見せず（AlwaysOnTop にしない）、名札と同じく明るさの影響を
---   受けない
+--   （NafudaZurashiController）は名前を上へだけ動かす）。枠の中心は、名札の中心からカメラへ向かう線の上でカメラの側へ
+--   寄せ（NakamaTairyoku.temaeOf。StudsOffsetWorldSpace）、画面の上の位置を名札にそろえたまま、遠くで頭と肩にかかったバーを
+--   相手の体と武器に隠させない。壁越しには見せず（AlwaysOnTop にしない）、名札と同じく明るさの影響を受けない
 -- - 出さない相手のバーはその場で壊す（倒れた人・遠い人・出撃していない人・退出した人と、ロビーへの帰還・イベントシーンの再生中・
 --   リザルト）。体が替わったら（再出現）、古い体の頭へのバーを壊して作り直す（残像も持ち越さない）。人ごとの接続は持たず、
 --   Heartbeat の接続1つで見回る（背面の Studio でも値を確かめられるよう、描画のたびでなく Heartbeat で回す）
@@ -136,12 +137,14 @@ local function destroyBar(userId: number)
 end
 
 -- バーの大きさ・位置・長さを今のフレームの値にする（変わったところだけ書く）
-local function apply(bar: Bar, haba: number)
+local function apply(bar: Bar, haba: number, camera: Camera)
 	local offset = NAFUDA_OFFSET
+	local worldOffset = Vector3.zero
 	local nafudaTakasa = NAFUDA_TAKASA
 	local tag = bar.head:FindFirstChild(NAME_TAG)
 	if tag and tag:IsA("BillboardGui") then
 		offset = tag.StudsOffset
+		worldOffset = tag.StudsOffsetWorldSpace
 		nafudaTakasa = tag.Size.Y.Offset
 	end
 	local billboard = bar.billboard
@@ -152,6 +155,12 @@ local function apply(bar: Bar, haba: number)
 	if billboard.StudsOffset ~= offset then
 		billboard.StudsOffset = offset
 	end
+	-- 名札の中心（StudsOffset はカメラの向きに沿う）から、カメラへ向かう線の上でカメラの側へ寄せる
+	local center = bar.head.Position + camera.CFrame:VectorToWorldSpace(offset) + worldOffset
+	local toCamera = camera.CFrame.Position - center
+	local kyori = toCamera.Magnitude
+	local temae = if kyori > 0 then toCamera.Unit * NakamaTairyoku.temaeOf(kyori) else Vector3.zero
+	billboard.StudsOffsetWorldSpace = worldOffset + temae
 	local nokori = UDim2.fromScale(bar.zanzo.wariai, 1)
 	if bar.nokori.Size ~= nokori then
 		bar.nokori.Size = nokori
@@ -208,7 +217,7 @@ local function update(dt: number)
 			end
 		end
 		if bar and haba then
-			apply(bar, haba)
+			apply(bar, haba, camera :: Camera)
 			shown[userId] = true
 			table.insert(hyojiList, { userId = userId, wariai = bar.zanzo.wariai, zanzo = bar.zanzo.zanzo })
 		else

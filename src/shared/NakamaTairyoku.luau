@@ -14,7 +14,9 @@
 -- - カメラから相手の頭までが MaxDistance より遠い人には出さない（habaOf）。バーは名札の文字と同じく画面のピクセルの大きさなので、
 --   遠い人の小さな体に大きく重ねない。出しているバーは KyoriYoyu だけ遠くまで残す（縁で点滅させない）。
 --   幅は KinKyori までは Haba、そこから MaxDistance まで SaishoHaba へ短くする（それより遠くに残す間は SaishoHaba）
--- - バーの枠（BillboardGui）は名札と同じ所を中心にし、名札の名前の行の下に Sukima あけてバーを置く高さにする（wakuTakasaOf）
+-- - バーの枠（BillboardGui）は名札と同じ所を中心にし、名札の名前の行の下に Sukima あけてバーを置く高さにする（wakuTakasaOf）。
+--   枠の中心は、名札の中心からカメラへ向かう線の上で Temae だけカメラの側へ寄せる（temaeOf。画面の上の位置と、ピクセルで決めた
+--   大きさは変わらない）。名札と同じ奥行きのままだと、遠くでバーが頭と肩の上にかかり、手前の頭・体・武器に隠れるため
 -- - 減った分は、薄い色の残像として ZanzoMachi 秒残してから、ZanzoHayasa（バーの長さの割合/秒）で今の残りまで縮める
 --   （stepZanzo。量と減りで読ませ、文字と数は出さない）。続けて減ったら待ちを取り直す。回復して残像より多くなったら、
 --   残像を今の残りにそろえる
@@ -125,6 +127,16 @@ end
 function NakamaTairyoku.wakuTakasaOf(nafudaTakasa: number, params: Params?): number
 	local p = params or Config.NakamaTairyoku
 	return nafudaTakasa + (p.Sukima + p.Takasa) * 2
+end
+
+-- 名札の中心からカメラまでの距離 kyori（スタッド）で、バーの枠の中心をカメラの側へ寄せる距離（スタッド）。
+-- カメラを越えないよう、距離の半分より多くは寄せない
+function NakamaTairyoku.temaeOf(kyori: number, params: Params?): number
+	local p = params or Config.NakamaTairyoku
+	if not (kyori > 0) then
+		return 0
+	end
+	return math.min(p.Temae, kyori / 2)
 end
 
 -- 出し始めたときの残像（残像なし）
