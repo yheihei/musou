@@ -6,7 +6,8 @@ local testkit = require("@testkit")
 local test, expect = testkit.test, testkit.expect
 
 -- Config.luau の値を調整してもテストが揺れないよう、割合を固定する
-local PARAMS: Bakuhawana.Params = { Rate = 1 / 3, Power = 80, HeisuRate = 0.5, Knockback = 60 }
+local PARAMS: Bakuhawana.Params =
+	{ Rate = 1 / 3, Power = 80, HeisuRate = 0.5, Knockback = 60, Enshutsu = Config.Bakuhawana.Enshutsu }
 
 test("爆発する耐久は、耐久の上限の3分の1", function()
 	expect(Bakuhawana.threshold(30, PARAMS)).toBeNear(10)

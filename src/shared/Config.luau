@@ -699,6 +699,28 @@ export type BakuhawanaSection = {
 	Power: number,
 	HeisuRate: number,
 	Knockback: number,
+	Enshutsu: BakuhawanaEnshutsu,
+}
+
+-- 秘計の爆破罠の、爆発した瞬間の現地の演出（閃光の玉と柱・広がる輪・墨の煙）の秒と大きさ
+export type BakuhawanaEnshutsu = {
+	SenkoTime: number,
+	SenkoOkisa: number,
+	SenkoTakasa: number,
+	HashiraTime: number,
+	HashiraTakasa: number,
+	HashiraFuto: number,
+	WaTime: number,
+	WaHaba: number,
+	WaHankei: number,
+	WaUsusa: number,
+	KemuriTime: number,
+	KemuriKazu: number,
+	KemuriKyori: number,
+	KemuriAgari: number,
+	KemuriHajime: number,
+	KemuriOkisa: number,
+	KemuriUsusa: number,
 }
 
 -- 秘計の挑発。発動者の周りの相手の上忍を、発動者のもとへ誘い出す
@@ -3161,6 +3183,29 @@ local Config: Config = {
 		Power = 80, -- 上忍・首領・プレイヤー・下忍の個体に与えるダメージの威力（受ける側の防御で軽減する前）
 		HeisuRate = 0.5, -- 拠点の中の相手の部隊の兵数を減らす割合（端数は切り上げる）
 		Knockback = 60, -- 下忍の個体を吹き飛ばす強さ（技の Knockback と同じ。EnemyReaction 節で軌道にする）
+		-- 爆発した瞬間の現地の演出（#116 の PM判断 2026-10-24「爆発地点を中心に現地の閃光・煙・広がる輪などの短い演出を出し、
+		-- どこで炸裂したか分かるようにする」。画面を覆う長いフラッシュにせず、中心の位置が追える短い演出にする）。
+		-- 拠点の中心の地面に、閃光の玉と細い縦の柱を一瞬出し、輪を拠点の範囲の端まで広げ、墨の煙を中心の周りに低く膨らませる。
+		-- 見え方の計算は BakuhatsuEnshutsu.luau、描くのは BakuhatsuController。どれも仮の値
+		Enshutsu = {
+			SenkoTime = 0.25, -- 閃光の玉が膨らみながら消えきる秒
+			SenkoOkisa = 8, -- 閃光の玉の膨らみきった直径（スタッド）
+			SenkoTakasa = 3, -- 閃光の玉の中心の、地面からの高さ（スタッド）
+			HashiraTime = 0.4, -- 縦の柱が伸びながら細くなって消えきる秒（離れていても中心が分かる細い光）
+			HashiraTakasa = 30, -- 縦の柱の伸びきった高さ（スタッド）
+			HashiraFuto = 1.5, -- 縦の柱の出し始めの太さ（スタッド）
+			WaTime = 0.55, -- 輪が拠点の範囲の端まで広がりながら消えきる秒
+			WaHaba = 1.6, -- 輪の幅（スタッド）
+			WaHankei = 24, -- 拠点の範囲の大きさが分からないときの、輪が広がりきる半径（スタッド）
+			WaUsusa = 0.1, -- 輪の出し始めの透明度
+			KemuriTime = 0.9, -- 墨の煙が膨らみながら消えきる秒
+			KemuriKazu = 6, -- 墨の煙の玉の数（中心の周りに等しい間で並べる）
+			KemuriKyori = 8, -- 墨の煙の玉が離れきる、中心からの距離（スタッド。出し始めはその半分）
+			KemuriAgari = 2, -- 墨の煙の玉が上がる高さ（スタッド）
+			KemuriHajime = 3, -- 墨の煙の玉の出し始めの直径（スタッド）
+			KemuriOkisa = 8, -- 墨の煙の玉の膨らみきった直径（スタッド）
+			KemuriUsusa = 0.4, -- 墨の煙の出し始めの透明度
+		},
 	},
 
 	-- 秘計の挑発。発動者から Radius 以内の相手の上忍（首領は除く）を、効果時間の間、発動者のもとへ誘い出す。

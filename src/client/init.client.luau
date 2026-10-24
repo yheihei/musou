@@ -30,6 +30,7 @@ local NafudaZurashiController = require(Controllers:WaitForChild("NafudaZurashiC
 local NakamaTairyokuController = require(Controllers:WaitForChild("NakamaTairyokuController"))
 local HikeiNoticeController = require(Controllers:WaitForChild("HikeiNoticeController"))
 local HikeiHakkaController = require(Controllers:WaitForChild("HikeiHakkaController"))
+local BakuhatsuController = require(Controllers:WaitForChild("BakuhatsuController"))
 local TouchControlsController = require(Controllers:WaitForChild("TouchControlsController"))
 local BgmController = require(Controllers:WaitForChild("BgmController"))
 local CameraViewController = require(Controllers:WaitForChild("CameraViewController"))
@@ -69,6 +70,8 @@ NakamaTairyokuController.start()
 HikeiNoticeController.start()
 -- 伏兵の奇襲と爆破罠の爆発（遅れて効く秘計の実発火）の墨帯のカットイン。仕掛けた本人にだけ届く（HUDController が帯を作った後）
 HikeiHakkaController.start()
+-- 爆破罠の爆発の現地の演出（爆発の中心の閃光・広がる輪・墨の煙）。爆発した瞬間に出撃メンバー全員に届き、戦場の中にだけ描く
+BakuhatsuController.start()
 -- スマホの戦闘の操作ボタン。出している間は戦闘の画面をタッチの配置にする（Ui.setTouchLayout）
 TouchControlsController.start()
 -- BGM は PartyState と StageResult から場面を決めて流す。曲の読み込みは BgmController が別スレッドで行う

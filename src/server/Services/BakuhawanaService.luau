@@ -22,16 +22,19 @@
 -- - 発動者がプレイヤーなら、減らした兵数を撃破数に足す。倒した上忍・首領は受け口が、下忍の個体と窓口で出した敵はとどめとして、
 --   発動者の撃破に数える
 -- - 罠の目印（樽と「爆破罠」の札）は、仕掛けた軍にだけ見せる。プレイヤーは味方軍なので、味方軍が仕掛けた罠だけ置く
--- - 爆発の仮の見た目（Explosion と広がる火の玉）を拠点の中心に出す
+-- - 爆発した瞬間の現地の演出（閃光の玉と縦の柱・拠点の範囲の端まで広がる輪・墨の煙。#116 の PM判断 2026-10-24）は、
+--   Remotes.NotifyBakuhatsu（ReplicatedStorage.Shared.BakuhatsuEnshutsu）で出撃メンバー全員に1回だけ送り、各自の画面の戦場の中に
+--   BakuhatsuController が描く。中心は拠点の範囲の中心の地面。仕掛けた軍を問わず送る（爆発した後の場所は隠さない）。割合を越えずに
+--   制圧されて外したときとステージの終わりでは送らない。送った記録は窓口の DumpBakuhatsu で引ける
 -- - 罠を仕掛けた拠点かを hasTrap で引ける（秘計の判断が、もう罠のある拠点に使わないために引く）
 -- - 爆発は爆破罠の実発火として HikeiService.hakka に渡し、仕掛けたプレイヤーの本人に秘計の墨帯のカットインを出させる
 --   （#182 の PM判断 2026-10-22 18:47。本人がその拠点を離れていても届く。上忍と首領の罠は送らない）。割合を越えずに制圧されて
 --   外したときとステージの終わりでは渡さない
 
-local Debris = game:GetService("Debris")
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
+local BakuhatsuEnshutsu = require(ReplicatedStorage.Shared.BakuhatsuEnshutsu)
 local Bakuhawana = require(ReplicatedStorage.Shared.Bakuhawana)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
@@ -40,6 +43,7 @@ local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
 local Stats = require(ReplicatedStorage.Shared.Stats)
+local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local DamageService = require(script.Parent.DamageService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -61,11 +65,8 @@ local BARREL_DIAMETER = 2.4
 local BARREL_COLOR = Color3.fromRGB(70, 50, 40)
 local BAND_COLOR = Color3.fromRGB(200, 40, 30)
 local LABEL_HEIGHT = 6
--- 爆発の火の玉の色と、広がる秒数
-local BLAST_COLOR = Color3.fromRGB(255, 140, 40)
-local BLAST_TIME = 0.5
--- 拠点の範囲の大きさが分からないときの火の玉の半径（スタッド）
-local DEFAULT_BLAST_RADIUS = 24
+-- 爆発の現地の演出の記録（窓口の DumpBakuhatsu）を残す件数
+local ENSHUTSU_KIROKU_MAX = 20
 
 -- 仕掛けた罠
 type Trap = {
@@ -78,6 +79,10 @@ type Trap = {
 
 -- 拠点 ID から引く、仕掛けた罠
 local traps: { [string]: Trap } = {}
+
+-- 爆発の現地の演出の知らせ（Remotes.NotifyBakuhatsu）と、この出撃で送った記録（古い順。出撃ごとに空にする）
+local enshutsuRemote: RemoteEvent
+local enshutsuKiroku: { { [string]: any } } = {}
 
 local function markerFolder(): Folder
 	return HikeiService.folderOf(HIKEI_ID)
@@ -144,48 +149,35 @@ local function removeMarker(kyotenId: string)
 	end
 end
 
--- 拠点の中心に爆発の見た目を出す。radius は火の玉が広がる半径
-local function showBlast(position: Vector3, radius: number)
-	local explosion = Instance.new("Explosion")
-	explosion.Position = position
-	explosion.BlastRadius = radius
-	-- 見た目だけにする（物を飛ばさず、関節も壊さない）
-	explosion.BlastPressure = 0
-	explosion.DestroyJointRadiusPercent = 0
-	explosion.ExplosionType = Enum.ExplosionType.NoCraters
-	explosion.Parent = workspace
-	local ball = Instance.new("Part")
-	ball.Name = "Bakuhatsu"
-	ball.Shape = Enum.PartType.Ball
-	ball.Anchored = true
-	ball.CanCollide = false
-	ball.CanTouch = false
-	ball.CanQuery = false
-	ball.CastShadow = false
-	ball.Material = Enum.Material.Neon
-	ball.Color = BLAST_COLOR
-	ball.Transparency = 0.2
-	ball.Size = Vector3.one * 2
-	ball.Position = position
-	ball.Parent = markerFolder()
-	TweenService:Create(ball, TweenInfo.new(BLAST_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.one * radius * 2,
-		Transparency = 1,
-	}):Play()
-	Debris:AddItem(ball, BLAST_TIME + 0.1)
-end
-
--- 爆発の火の玉が広がる半径。拠点の範囲の大きさの半分
-local function blastRadiusOf(kyotenId: string): number
-	local haichi = KyotenService.getHaichi()
-	if haichi then
-		for _, kyoten in haichi.kyoten do
-			if kyoten.id == kyotenId then
-				return math.max(kyoten.size.X, kyoten.size.Z) / 2
-			end
-		end
+-- 爆発の現地の演出を、出撃メンバー全員の画面に1回出させる。中心は拠点の範囲の中心の地面（拠点の目印の下の面）、輪は拠点の範囲の
+-- 端まで広がる。trap は爆発した罠
+local function sendEnshutsu(kyotenId: string, center: Vector3, trap: Trap)
+	local range = KyotenService.rangeOf(kyotenId)
+	local bakuhatsu: BakuhatsuEnshutsu.Bakuhatsu = {
+		kyoten = kyotenId,
+		x = center.X,
+		y = KyotenService.bottomOf(kyotenId) or center.Y,
+		z = center.Z,
+		hankei = BakuhatsuEnshutsu.hankeiOf(range and range.sizeX, range and range.sizeZ),
+	}
+	local members = StageService.getMembers()
+	for _, member in members do
+		enshutsuRemote:FireClient(member, bakuhatsu)
 	end
-	return DEFAULT_BLAST_RADIUS
+	table.insert(enshutsuKiroku, {
+		kyoten = kyotenId,
+		gun = trap.gun,
+		user = trap.effect.user,
+		name = if trap.player then trap.player.Name else trap.effect.user,
+		x = math.round(bakuhatsu.x * 10) / 10,
+		y = math.round(bakuhatsu.y * 10) / 10,
+		z = math.round(bakuhatsu.z * 10) / 10,
+		hankei = bakuhatsu.hankei,
+		okutta = #members,
+	})
+	while #enshutsuKiroku > ENSHUTSU_KIROKU_MAX do
+		table.remove(enshutsuKiroku, 1)
+	end
 end
 
 -- 罠を爆発させ、拠点の中の相手にダメージを与える。罠の効果は終える
@@ -256,7 +248,7 @@ local function explode(kyotenId: string, trap: Trap)
 		PlayerService.addGekihasu(player, kills)
 	end
 	if center then
-		showBlast(center, blastRadiusOf(kyotenId))
+		sendEnshutsu(kyotenId, center, trap)
 	end
 	-- 爆破罠の実発火（爆発した瞬間）。使用回数とダメージには触れず、仕掛けた本人へ知らせるだけ
 	HikeiService.hakka(trap.effect, "Bakuhatsu", kyotenId)
@@ -335,10 +327,27 @@ local function onSeiatsu(kyotenId: string, _gun: Gun.Gun, previous: Gun.Gun)
 	end
 end
 
+local function registerDebugCommands()
+	DebugCommand.register(
+		"DumpBakuhatsu",
+		"",
+		"この出撃で送った爆破罠の爆発の現地の演出の記録（爆発1回に1件。拠点 kyoten・仕掛けた軍 gun・仕掛けた人 user と name・中心 x y z・"
+			.. `輪の半径 hankei・送った人数 okutta。古い順に新しい {ENSHUTSU_KIROKU_MAX} 件）を JSON で返す`,
+		function()
+			return HttpService:JSONEncode(enshutsuKiroku)
+		end
+	)
+end
+
 function BakuhawanaService.start()
+	enshutsuRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NotifyBakuhatsu") :: RemoteEvent
 	HikeiService.register(HIKEI_ID, { activate = activate, finish = finish })
 	KyotenService.addTaikyuListener(onTaikyuChanging)
 	KyotenService.seiatsu:Connect(onSeiatsu)
+	StageService.started:Connect(function()
+		table.clear(enshutsuKiroku)
+	end)
+	registerDebugCommands()
 end
 
 return BakuhawanaService
