@@ -227,7 +227,10 @@ function Appearance.createModel(characterId: string, bodyColor: Color3?): Model
 end
 
 -- 出現した操作キャラクターに見た目を当て、武器を持たせる。アバターの服と装飾は外れる。
--- ApplyDescription は待つことがあるので、呼び出し側は別スレッドで呼ぶ
+-- ApplyDescription は待つことがあるので、呼び出し側は別スレッドで呼ぶ。
+-- 当て終わる前にキャラクターが置き換わった（ロビーへ戻してすぐ出撃し直すなど）ら、古いキャラクターには当てずに終える。
+-- 新しいキャラクターは出現したときに別に当てる（#102 の 10/23 の Studio で、続けて出撃し直す間に
+-- 「DataModel was not available」の警告が出ていた）
 function Appearance.applyToCharacter(model: Model, characterId: string)
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	if not humanoid then
@@ -235,10 +238,16 @@ function Appearance.applyToCharacter(model: Model, characterId: string)
 	end
 	if not model:IsDescendantOf(workspace) then
 		model.AncestryChanged:Wait()
+		if not model:IsDescendantOf(workspace) then
+			return
+		end
 	end
 	local ok, err = pcall(function()
 		humanoid:ApplyDescription(Appearance.describe(characterId))
 	end)
+	if not model:IsDescendantOf(workspace) then
+		return
+	end
 	if not ok then
 		warn(`Appearance: {characterId} の見た目を当てられなかった: {err}`)
 	end
