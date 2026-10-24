@@ -914,6 +914,9 @@ export type MinimapSection = {
 	ChumokuNearAngle: number,
 	ChumokuNearMin: number,
 	ChumokuNearDelay: number,
+	-- 詳細の2段の注目にする武将の、自分からの距離（ChumokuNidan.luau）
+	ChumokuMaxDistance: number,
+	ChumokuKeepDistance: number,
 	-- 見ている対象のワールドの印（MinimapController）
 	ChumokuMarkHeight: number,
 	ChumokuMarkMaxDistance: number,
@@ -3394,6 +3397,17 @@ local Config: Config = {
 		ChumokuNearAngle = 6,
 		ChumokuNearMin = 3,
 		ChumokuNearDelay = 1.2,
+		-- 詳細の2段の注目（直接ポイントした武将）にする武将の、自分のキャラクターからの距離（スタッド。ChumokuNidan.luau）。
+		-- 新しく注目にする（カメラの向きで選ぶ・注目がいなくなったときの移り先）のは ChumokuMaxDistance 以内の武将だけにし、
+		-- 今の注目は ChumokuKeepDistance より遠ざかったら保たずに外す。上忍と首領を個体で出す実体化圏（Jittaikaken 節の
+		-- AppearRadius 120・DisappearRadius 160）と同じ値で、画面に体の出ない武将を「見ている」としない。2つに差を付け、
+		-- 縁を行き来する武将で詳細を点滅させない。窓口の SetChumoku で決めた武将は距離を問わない（確認用）。
+		-- #119 の PM判断 2026-10-24 朝の見直し条件（離れた無関係な将の情報が残る）による。10/24 の Studio で、試験用ステージの
+		-- 中央で敵将1と 2・味方将3と 9 の距離で乱戦している間、右上は数百スタッド先の本陣の敵首領の1段だけのまま
+		-- （MinimapNidan が Chumoku=Jonin:ShikenShuryo;Mikatagun=-;Tekigun=Jonin:ShikenShuryo）で、伊賀1では敵将1が
+		-- 倒れた直後に約 558 先の味方首領 ハヤテが上段に出た
+		ChumokuMaxDistance = 120,
+		ChumokuKeepDistance = 160,
 		-- 見ている対象の上に出す、ワールドの印「◆」の地面からの高さ（スタッド）と、印を出す一番遠い距離（スタッド。仮の値）
 		ChumokuMarkHeight = 11,
 		ChumokuMarkMaxDistance = 600,

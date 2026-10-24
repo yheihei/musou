@@ -18,7 +18,8 @@
 --   - SetChumoku で、プレイヤーのミニマップの詳細の2段（#119 の PM判断 2026-10-23 20:01・21:14）の注目にする武将（倒れていない
 --     上忍と首領）を、上忍 ID か武将が率いる部隊 ID で決める（Player の Attribute の MinimapChumoku に ChumokuNidan の候補 ID。
 --     将の Minimap.joninChumokuIdOf なので、決めた将が後で別の部隊を率いても同じ将のまま）。両軍のどちらでもよく、反対側の段は
---     クライアントが同じ地点の相手の武将から選ぶ。拠点と、武将のいない部隊（拠点の守備など）は段に出さないので決めない
+--     クライアントが同じ地点の相手の武将から選ぶ。拠点と、武将のいない部隊（拠点の守備など）は段に出さないので決めない。
+--     カメラの向きで選ぶ注目と違い、プレイヤーからの距離（Minimap 節の ChumokuMaxDistance・ChumokuKeepDistance）を問わない
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -286,8 +287,8 @@ local function registerDebugCommands()
 		"<プレイヤー名> <上忍 ID|部隊 ID|off>",
 		"プレイヤーのミニマップの詳細の2段で、注目（直接ポイントした武将）にする武将（倒れていない上忍と首領）を、上忍 ID か"
 			.. "武将が率いる部隊 ID で決める（両軍のどちらでもよい。注目の軍の段に出し、反対側の段は同じ地点の交戦相手か周辺の"
-			.. "近い武将をクライアントが選ぶ）。拠点と、武将のいない部隊は段に出さないので決めない。off でカメラの向きで選ぶのに"
-			.. "戻す。決めた武将がいなくなったら、カメラの向きで選ぶ（確認用）",
+			.. "近い武将をクライアントが選ぶ。自分からの距離を問わない）。拠点と、武将のいない部隊は段に出さないので決めない。"
+			.. "off でカメラの向きで選ぶのに戻す（遠い武将なら外れる）。決めた武将がいなくなったら、カメラの向きで選ぶ（確認用）",
 		function(name, id)
 			local player = DebugCommand.findPlayer(name)
 			if id == nil or id == "off" then

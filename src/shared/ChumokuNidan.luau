@@ -1,7 +1,7 @@
 --!strict
 -- ミニマップの下の、見ている対象の詳細の2段（#119 の PM判断 2026-10-23 20:01・21:14。本人の UI の要望）に出す対象の選び方。
 -- 上段に味方軍、下段に敵軍の武将（倒れていない上忍と首領）を1人ずつ選び、今ポイントしている場所の両軍の武将の軍団の戦力を
--- 並べて比べさせる。表示はクライアントの MinimapController、値は Config.luau の Minimap 節（注目の角度と猶予）と Kosen 節
+-- 並べて比べさせる。表示はクライアントの MinimapController、値は Config.luau の Minimap 節（注目の角度・猶予・距離）と Kosen 節
 -- （周辺の距離）にある。Roblox の API は使わない。
 --
 -- - 候補は両軍の武将だけ（21:14 の PM判断で、20:01 の「軍団または拠点」から拠点を外した）。部隊を率いる上忍・部隊を率いない
@@ -12,7 +12,17 @@
 --   広げて決める。自分のキャラクターから測ったカメラの向きの ChumokuAngle 度以内で向きの差が一番小さい武将へ、
 --   ChumokuDelay 秒（そばの武将は ChumokuNearDelay 秒）の猶予を置いて移り、角度の中に武将がいない間（武将のいない拠点だけを
 --   見ているときも）は今の注目のまま。注目がいなくなったら、反対側の段に出していた武将（同じ地点の相手）へ、それもいなければ
---   自分に一番近い味方軍の武将へすぐ移る。窓口の SetChumoku で決めた武将（pinned）がいれば、カメラの向きより先にそれを注目にする
+--   自分に一番近い味方軍の武将、それもいなければ自分に一番近い敵軍の武将へすぐ移る。窓口の SetChumoku で決めた武将（pinned）が
+--   いれば、カメラの向きより先にそれを注目にする
+-- - 注目は自分の近くの武将に限る（#119 の PM判断 2026-10-24 朝の見直し条件「離れた無関係な将の情報が残って『今戦っている相手』と
+--   誤認させる」。10/24 の Studio で、試験用ステージの中央で敵将1と 2・味方将3と 9 の距離で乱戦している間、カメラの向きの先の
+--   数百スタッド先の本陣の敵首領が出撃の直後から注目のままで、右上はその1段だけだった。伊賀1では敵将1が倒れた直後に、カメラの
+--   向きの先の約 558 先の味方首領 ハヤテへ移った）。新しく注目にする武将（カメラの向きの先の武将と、注目がいなくなったときの
+--   移り先）は、起点から Minimap 節の ChumokuMaxDistance 以内の武将だけにし、今の注目は ChumokuKeepDistance より遠ざかったら
+--   いなくなったのと同じに外して、すぐ移り先（どれも ChumokuMaxDistance 以内）へ移る。どちらにもいなければ2段とも出さない。
+--   2つの距離は上忍と首領を個体で出す実体化圏の出す・消す半径と同じで、画面に体の出ない武将を「見ている」としない。
+--   窓口の SetChumoku で決めた武将は距離を問わない（確認用。決めるのをやめた後は、遠ければ外れる）。反対側の段は注目からの
+--   関係（交戦相手・同じ拠点・周辺）で選ぶので、自分からの距離では絞らない
 -- - 注目の軍の段には注目を出す。反対側の段は、注目と同じ地点の交戦相手の武将（aiteListOf）を先にし、いなければ注目から周辺の
 --   距離（Kosen 節の StartDistance。敵味方の部隊が交戦を始める距離）以内の反対側の武将を選ぶ。どちらも注目に近いものを選び、
 --   同じ近さなら今その段に出している武将を残す（それも同じなら ID の順）。どちらもいなければ、その段は出さない
@@ -23,13 +33,14 @@
 -- - 反対側の段は、注目が替わったときと、今の武将がいなくなるか選べる武将（交戦相手がいればその中、いなければ周辺の武将）から
 --   外れたときはすぐ替え、古い武将の数を残さない。ほかは、別の武将が ChumokuDelay 秒続けて一番になってから替える（動く部隊の
 --   近さが入れ替わるたびに替えない）
--- - 段は軍で決まる。上段が空でも下段を上へ繰り上げない（MinimapController が段ごとに出し分ける）。武将が1人もいなければ
---   2段とも出さない
+-- - 段は軍で決まる。上段が空でも下段を上へ繰り上げない（MinimapController が段ごとに出し分ける）。注目にできる武将が
+--   1人もいなければ2段とも出さない
 -- - 同じ将・軍団への注目を引き継ぐ（21:14 の PM判断。10/23 の Studio で、部隊なしの将を注目にした直後に、その将が増援の合流で
 --   新しい部隊（Teki2Saihen1）を持つと、注目がカメラの向きの別の対象へ移った）。候補 ID を将の ID にしているので、単騎の将が
---   増援の合流で新しい部隊を持っても、部隊を失って単騎になっても、同じ将が注目の範囲（注目は倒れるまで、反対側の段は交戦相手か
---   周辺の武将でいる間）にいる間は同じ段に出し続け、部隊 ID が替わっただけで別の将へ移さない。将が倒れたか範囲の外へ出たとき
---   と、カメラの向きで別の武将を選んだときは、上の切り替えの決まりのまま
+--   増援の合流で新しい部隊を持っても、部隊を失って単騎になっても、同じ将が注目の範囲（注目は倒れるまでで、自分から
+--   ChumokuKeepDistance 以内にいる間。反対側の段は交戦相手か周辺の武将でいる間）にいる間は同じ段に出し続け、部隊 ID が
+--   替わっただけで別の将へ移さない。将が倒れたか範囲の外へ出たときと、カメラの向きで別の武将を選んだときは、上の切り替えの
+--   決まりのまま
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -79,12 +90,12 @@ export type Input = {
 	kohoList: { Koho },
 	-- 拠点の範囲。省くと同じ拠点の中の武将を交戦相手に数えない
 	kyotenList: { Kyoten }?,
-	-- 向きと近さを測る起点（自分のキャラクターの位置。いなければカメラの位置）と、カメラの水平の向き
+	-- 向きと近さ（注目にする距離も）を測る起点（自分のキャラクターの位置。いなければカメラの位置）と、カメラの水平の向き
 	originX: number,
 	originZ: number,
 	lookX: number,
 	lookZ: number,
-	-- 窓口の SetChumoku で決めた武将の候補 ID。無ければ nil
+	-- 窓口の SetChumoku で決めた武将の候補 ID（起点からの距離を問わない）。無ければ nil
 	pinned: string?,
 	-- 今の時刻（秒）
 	now: number,
@@ -184,41 +195,56 @@ function ChumokuNidan.next(state: State, input: Input, params: Params?, shuhen: 
 	local p = params or Config.Minimap
 	local distance = shuhen or Config.Kosen.StartDistance
 	local now = input.now
+	local erabu = p.ChumokuMaxDistance
+	local tamotsu = math.max(p.ChumokuKeepDistance, erabu)
 	local byId: { [string]: Koho } = {}
-	local alive: { [string]: boolean } = {}
+	-- 今の注目を保てる武将（起点から ChumokuKeepDistance 以内）と、新しく注目にできる武将（ChumokuMaxDistance 以内）
+	local nokoru: { [string]: boolean } = {}
+	local chikai: { [string]: boolean } = {}
 	local mukiList: { Minimap.ChumokuKoho } = {}
 	local mikata: { Minimap.ChumokuKoho } = {}
+	local teki: { Minimap.ChumokuKoho } = {}
 	for _, koho in input.kohoList do
 		byId[koho.id] = koho
-		alive[koho.id] = true
+		local dx, dz = koho.x - input.originX, koho.z - input.originZ
+		local kyori2 = dx * dx + dz * dz
+		if kyori2 > tamotsu * tamotsu then
+			continue
+		end
+		nokoru[koho.id] = true
+		if kyori2 > erabu * erabu then
+			continue
+		end
+		chikai[koho.id] = true
 		-- どの候補も武将なので、そばでも画面の中央に捉え続ければ選べる（Minimap.chumokuKohoOf のそばの上忍の例外）
 		local muki: Minimap.ChumokuKoho = { id = koho.id, x = koho.x, z = koho.z, jonin = true }
 		table.insert(mukiList, muki)
-		if koho.gun == "Mikatagun" then
-			table.insert(mikata, muki)
-		end
+		table.insert(if koho.gun == "Mikatagun" then mikata else teki, muki)
 	end
 
-	-- 注目。窓口で決めた武将がいればそれ、いなければカメラの向きの先へ猶予を置いて移る
+	-- 注目。窓口で決めた武将がいればそれ（距離を問わない）、いなければカメラの向きの先へ猶予を置いて移る
 	local before = state.chumoku.current
 	local chumoku: Minimap.Chumoku
 	local pinned = input.pinned
-	if pinned and alive[pinned] then
+	if pinned and byId[pinned] then
 		chumoku = { current = pinned, pending = nil, since = now }
 	else
 		local koho, kohoNear =
 			Minimap.chumokuKohoOf(mukiList, input.originX, input.originZ, input.lookX, input.lookZ, p)
-		-- 注目がいなくなったときに移る先。反対側の段に出していた武将（同じ地点の相手）、いなければ自分に一番近い味方軍の武将
+		-- 注目がいなくなったときに移る先。反対側の段に出していた武将（同じ地点の相手）、いなければ自分に一番近い味方軍の武将、
+		-- それもいなければ自分に一番近い敵軍の武将。どれも ChumokuMaxDistance 以内
 		local partner: string? = nil
 		for gun, id in state.dan do
 			if id == before then
 				partner = state.dan[Gun.opponentOf(gun)]
 			end
 		end
-		local fallback = if partner and alive[partner]
+		local x, z = input.originX, input.originZ
+		local fallback = if partner and chikai[partner]
 			then partner
-			else Minimap.nearestOf(mikata, input.originX, input.originZ)
-		chumoku = Minimap.nextChumoku(state.chumoku, koho, fallback, alive, now, p, kohoNear)
+			else Minimap.nearestOf(mikata, x, z) or Minimap.nearestOf(teki, x, z)
+		-- ChumokuKeepDistance より遠ざかった注目は、いなくなったのと同じに外す
+		chumoku = Minimap.nextChumoku(state.chumoku, koho, fallback, nokoru, now, p, kohoNear)
 	end
 	local focus = if chumoku.current then byId[chumoku.current] else nil
 	if not focus then
