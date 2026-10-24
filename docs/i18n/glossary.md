@@ -152,7 +152,7 @@ Troops にしたのは、総兵力の Total Troops（軍のすべての軍団の
 | 下忍 | `Genin` | Genin | Genin | 仮採用（PM判断 2026-10-18） | Grunt | 今の画面には出ない、Soldier は Avoid にある |
 | 軍と役目の表記 | `Characters.GUN_HYOKI` | Allied Jonin・Enemy Jonin・Allied Commander・Enemy Commander | Allied Jonin・Enemy Commander など | 訳案 |  | 戦場の上忍と首領の名前の頭の味方将・敵将・味方首領・敵首領（names.md の `Senjo.Hyoki.*`。`54b5fc5`）、将は上忍の短い表記なので Jonin にした（General は首領の Commander と紛れる）、軍は名札の2行目と同じく Forces を省いた、英語は表記と番号の間に空白を入れる（Enemy Jonin 1）、Enemy Commander と Allied Commander Hayate は頭上の名札（160px）を超える見込み（names.md） |
 | 部隊 | `Butai` | Unit | unit | 訳案 |  | Squad は Avoid にある |
-| 兵数 | `Heisu` | Troops | troops | 仮採用（PM判断 2026-10-18） |  | 画面には数だけが出る（伏兵の札）、`0713a02` の前はミニマップの詳細の「兵 {heisu}」にも出た、`0713a02` から同じ Troops を残兵力（詳細の「兵力 {N}」）に使う |
+| 兵数 | `Heisu` | Troops | troops | 仮採用（PM判断 2026-10-18） |  | `86f8b64` の前は画面に数だけが出た（伏兵の札。`86f8b64` で札を消したので、今は画面に出ない）、`0713a02` の前はミニマップの詳細の「兵 {heisu}」にも出た、`0713a02` から同じ Troops を残兵力（詳細の「兵力 {N}」）に使う |
 | 士気 | `Shiki` | Morale | morale | 訳案 |  |  |
 | 交戦 | `Kosen` | Engagement（交戦中は Engaged、交戦終了の札は Ended） | engagement・engaged | 訳案 |  | ミニマップの部隊の詳細（hud.md の `Minimap.Shosai.*`。`3b1f015`）、衝突・乱戦は Avoid（日本語の用語として）、交戦終了の札の Ended は PM判断（2026-10-19 09:45）で仮採用した短い案（前の案の Disengaged は札の 64px に収まらない見込み） |
 | 拠点 | `Kyoten` | Base | base | 訳案 |  |  |
