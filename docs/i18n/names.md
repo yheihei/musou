@@ -156,6 +156,7 @@
 `35e5a2b` から、詳細の2行目の守る拠点（hud.md の `Minimap.Shosai.Jotai.ShubiAt`）にも入る。
 `e8ffeeb`（#119）から `31b71bc`（#119）の前までは、カメラで指した拠点を出す詳細の拠点の段の1行目（「◆ {拠点の名前}」。hud.md から消した `Minimap.Shosai.Fuda.Kyoten.*` の札と並んだ）にも出た。
 `8ed17bf`（#134）から、陥落の後に取った拠点の守備の部隊名（hud.md の `Minimap.Shosai.ButaiName.Shubi`）にも入り、交戦の相手の名前に出うる。
+`9da0aae`（#134）から、防衛の部隊の無い拠点の開始時と制圧の直後は、範囲の中にほかの部隊がいる間も守備の部隊名に入る。
 `557d1a9`（#182）から、味方軍が制圧した拠点の名前は、拠点制圧の知らせの下の文（hud.md の `SeiatsuNotice.Detail*`）にも入る。
 `f842cd1`（#182）から、爆破罠を仕掛けた拠点の名前は、爆破罠の実際の爆発の墨帯の説明（hud.md の `HikeiHakka.Setsumei.Bakuhatsu`）にも入る。
 `d2035c6`（#181）から `a02297d` の前までは、上忍が補充に戻る再編先の名前は、上忍の軍団の知らせの下の文（hud.md から消した `GundanNotice.Kikan.Detail`）にも入っていた。
