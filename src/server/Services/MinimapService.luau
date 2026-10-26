@@ -310,14 +310,15 @@ function MinimapService.moveShikake(hikei: Shikake.HikeiId, target: string, x: n
 end
 
 -- 秘計 hikei の対象 target の×を、理由 riyu で外す（Shikake.hazusu）。爆破罠の爆発（Bakuhatsu）なら、強調を始めた時刻を Kyocho に
--- 書いて、強調の秒数の後に消す。ほかは今消す。強調している×は、撤去では消さない。×が無ければ何もしない
+-- 書いて、強調の秒数の後に消す。ほかは今消す（強調している×を戦闘の終わり StageEnd で外したときも、帳簿から外れて強調の
+-- 終わりで拾えないので今消す）。強調している×は、撤去では消さない。×が無ければ何もしない
 function MinimapService.removeShikake(hikei: Shikake.HikeiId, target: string, riyu: Shikake.Riyu)
 	local entry = Shikake.hazusu(shikake, hikei, target, riyu, workspace:GetServerTimeNow())
 	if not entry then
 		return
 	end
 	local kyochoAt = entry.kyochoAt
-	if kyochoAt then
+	if kyochoAt and riyu == "Bakuhatsu" then
 		local config = shikakeFolderOf():FindFirstChild(entry.name)
 		if config then
 			config:SetAttribute(Shikake.KYOCHO_ATTRIBUTE, kyochoAt)
