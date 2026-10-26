@@ -4,7 +4,9 @@
 -- 奇襲の判定は ReplicatedStorage.Shared.Fukuhei、兵数と距離は Config.luau の Fukuhei 節にある。潜んでいられる時間の期限は無い
 -- （#113 の PM判断 2026-10-24。前は Hikei 節の Duration.Fukuhei の 120 秒）。発動の入口・使用記録・効果の管理は HikeiService にある。
 --
--- - 設計の表の「指定地点」は、発動者の足元とする。置いた位置が拠点の範囲の中なら、その拠点を最後にいた拠点として持つ
+-- - 設計の表の「指定地点」は、発動者の足元とする。道の障壁を置いている間は、部隊を作るとき（ButaiService.add）と同じく
+--   範囲の中へ寄せた点（secchiIchiOf）で、設置を断るかの判定・部隊・×・最後にいた拠点をそろえる。置いた位置が拠点の範囲の
+--   中なら、その拠点を最後にいた拠点として持つ
 -- - 設置地点の SecchiKinshiRadius 以内に生きている相手がいれば、兵を引き出す前と部隊を作る前に断り、理由（NearTeki）を返す
 --   （#113 の PM判断 2026-10-24 14:51「敵の目の前では伏兵を設置できない」。敵味方共通。判定は Fukuhei.secchiFukaOf）。
 --   使用回数・予備兵を消費せず、部隊・見た目・カットインも作らない。相手の部隊はデータの中心と出ている下忍の個体の位置
@@ -81,6 +83,7 @@ local HoshinService = require(script.Parent.HoshinService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
+local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local MinimapService = require(script.Parent.MinimapService)
 local StageService = require(script.Parent.StageService)
 
@@ -229,7 +232,7 @@ local function addKotowari(context: HikeiService.Context, position: Fukuhei.Poin
 end
 
 local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailure?)
-	local point = { x = context.position.X, z = context.position.Z }
+	local point = FukuheiService.secchiIchiOf({ x = context.position.X, z = context.position.Z })
 	-- 設置地点の近くに生きている相手がいれば、兵を引き出す前に断る（使用回数・予備兵・部隊番号を使わない）
 	local aite = FukuheiService.secchiFukaOf(point, context.gun)
 	if aite then
@@ -545,10 +548,21 @@ local function playerPositions(): { Fukuhei.Point }
 	return result
 end
 
--- 軍 gun が地点 position に伏兵を置くときの、SecchiKinshiRadius 以内にいる相手の一覧（近い順。Fukuhei.secchiAiteOf。
--- #113 の PM判断 2026-10-24 14:51）。部隊はデータの中心、下忍の個体は生きている体の位置（部隊に属さない窓口の敵も）、
--- 上忍と首領の本人は個体が出ていれば個体の位置、プレイヤーは生きている出撃メンバー
+-- 発動者の足元 position に伏兵を置くときの、伏兵部隊を置く地点。道の障壁を置いている間は、部隊を作るとき（ButaiService.add）と
+-- 同じく範囲の中へ寄せる（柵の上などに立って使っても、断るかの判定を部隊を置く地点で行う）
+function FukuheiService.secchiIchiOf(position: Fukuhei.Point): Fukuhei.Point
+	if MichiShohekiService.isActive() then
+		local x, z = MichiShohekiService.clamp(position.x, position.z, 0)
+		return { x = x, z = z }
+	end
+	return { x = position.x, z = position.z }
+end
+
+-- 軍 gun が発動者の足元 position に伏兵を置くときの、伏兵部隊を置く地点（secchiIchiOf）の SecchiKinshiRadius 以内にいる相手の
+-- 一覧（近い順。Fukuhei.secchiAiteOf。#113 の PM判断 2026-10-24 14:51）。部隊はデータの中心、下忍の個体は生きている体の位置
+-- （部隊に属さない窓口の敵も）、上忍と首領の本人は個体が出ていれば個体の位置、プレイヤーは生きている出撃メンバー
 function FukuheiService.secchiAiteOf(position: Fukuhei.Point, gun: Gun.Gun): { Fukuhei.SecchiAite }
+	position = FukuheiService.secchiIchiOf(position)
 	local opponent = Gun.opponentOf(gun)
 	local units: { Fukuhei.Unit } = {}
 	for _, butai in ButaiService.list() do
