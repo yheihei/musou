@@ -38,7 +38,8 @@
 --   秘計の地点のワールドの名札を出さず、中にいる拠点は固定札1枚だけにする（固定札を出せないときだけ、中にいる拠点の名札を出す。
 --   決め方は LabelSentaku.sumahoKohoOf）。秘計の兵糧庫の札（HyorokoService が workspace.Hikei.Hyoroko の米俵に付ける
 --   「兵糧庫」の BillboardGui）も、自分の画面でだけ Enabled を切る。どちらも選び直しの間隔ごとに読み直すので、戦闘中に
---   窓口の SetSumaho で切り替えても次の間隔で追う。タブレットと PC は今までと同じ
+--   窓口の SetSumaho で切り替えても次の間隔で追う。兵糧庫の札は届いたときにもすぐ合わせる（サーバーは Enabled のまま作るので、
+--   間隔を待つと作られた直後に最大 0.1 秒見える）。タブレットと PC は今までと同じ
 -- - 出すのは戦闘のフェーズの出撃メンバーだけ（ミニマップと同じ条件。BattleStatus.isVisible）。
 --   イベントシーンの再生中と、キャラクターがいない間（倒れて再出撃を待つ間など）は出さない。固定札も猶予なしで消し、
 --   選び方の状態ごと片付ける（前の拠点を残さない）
@@ -653,6 +654,38 @@ local function syncHyorokoFuda(sumaho: boolean)
 	end
 end
 
+-- 兵糧庫の札が届いたら、次の選び直しの間隔を待たずに自分の画面に合わせる。workspace.Hikei とその下の Hyoroko は、
+-- まだ無ければできたときから見る
+local function watchHyorokoFuda()
+	local function watchFolder(folder: Instance)
+		folder.DescendantAdded:Connect(function(descendant)
+			if descendant.Name == HYOROKO_FUDA and descendant:IsA("BillboardGui") then
+				syncHyorokoFuda(Ui.isSumaho())
+			end
+		end)
+	end
+	local function watchRoot(root: Instance)
+		local folder = root:FindFirstChild(HYOROKO_FOLDER)
+		if folder then
+			watchFolder(folder)
+		end
+		root.ChildAdded:Connect(function(child)
+			if child.Name == HYOROKO_FOLDER then
+				watchFolder(child)
+			end
+		end)
+	end
+	local root = workspace:FindFirstChild(HIKEI_FOLDER)
+	if root then
+		watchRoot(root)
+	end
+	workspace.ChildAdded:Connect(function(child)
+		if child.Name == HIKEI_FOLDER then
+			watchRoot(child)
+		end
+	end)
+end
+
 local function update()
 	local camera = workspace.CurrentCamera
 	local root = rootOf()
@@ -857,6 +890,7 @@ function LabelSentakuController.start()
 	player:GetAttributeChangedSignal(Hikei.MOCHIKOMI_ATTRIBUTE):Connect(placeKotei)
 	-- 窓口の SetKoteiFuda の compact で、固定札の形が変わる
 	player:GetAttributeChangedSignal(LabelSentaku.KOTEI_ATTRIBUTE):Connect(placeKotei)
+	watchHyorokoFuda()
 
 	task.spawn(function()
 		while true do
