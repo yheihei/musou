@@ -379,6 +379,37 @@ test(
 	end
 )
 
+test(
+	"初回: 大火計地域の目印は中心・大きさ・向き（前の向きが yaw）で置き、D2 は門前–川辺の道の上で道に沿う（#124）",
+	function()
+		local place = makePlace()
+		expect(run(place).ok).toBe(true)
+		local chiiki = place.mejirushi.DaikakeiChiiki
+		expect(#chiiki:GetChildren()).toBe(#Iga1Kari.HAICHI.daikakei)
+		for _, item in Iga1Kari.HAICHI.daikakei do
+			local part = chiiki[item.id]
+			expect(part.Size).toEqual(Vector3.new(item.sizeX, 2, item.sizeZ))
+			local position, look = part.CFrame.Position, part.CFrame.LookVector
+			expect(position.X).toBeNear(3000 + item.x, 1e-3)
+			expect(position.Z).toBeNear(item.z, 1e-3)
+			expect(position.Y - part.Size.Y / 2).toBeNear(0, 1e-3)
+			expect(look.X).toBeNear(math.sin(math.rad(item.yaw)), 1e-4)
+			expect(look.Y).toBeNear(0, 1e-4)
+			expect(look.Z).toBeNear(-math.cos(math.rad(item.yaw)), 1e-4)
+		end
+		-- ゲームと同じ、目印の中の座標での判定（DaikakeiService）。門前の中心と経由点 (170, 220) の間の道の真ん中は中で、
+		-- 前の D2 の中心（門前の北 (0, 215)）と門前の中心は外
+		local d2 = chiiki.D2
+		local function naka(x: number, z: number): boolean
+			local offset = d2.CFrame:PointToObjectSpace(Vector3.new(3000 + x, d2.CFrame.Position.Y, z))
+			return math.abs(offset.X) <= d2.Size.X / 2 and math.abs(offset.Z) <= d2.Size.Z / 2
+		end
+		expect(naka(85, 260)).toBe(true)
+		expect(naka(0, 215)).toBe(false)
+		expect(naka(0, 300)).toBe(false)
+	end
+)
+
 test("初回: 取り消しの記録を1つ作って閉じ、床の検査の結果を残す", function()
 	local place = makePlace()
 	local result = run(place)
@@ -435,6 +466,36 @@ test("再実行を重ねると保管は回ごとに増え、どの回も消さ�
 		expect(#backup:GetChildren()).toBe(6)
 	end
 end)
+
+test(
+	"再実行: 前の版（2026-10-18.2。大火計地域 D2 が門前の北）で置いた物も保管へ移して残し、今の版の D2 で置き直す（#124）",
+	function()
+		local place = makePlace()
+		expect(run(place).ok).toBe(true)
+		-- 前の版の道具が置いたのと同じ物にする（D2 は (0, 215) の 110 × 50、向きなし）。中身の印は置いた物から取り直す
+		local d2 = place.mejirushi.DaikakeiChiiki.D2
+		d2.Size = Vector3.new(110, 2, 50)
+		d2.CFrame = CFrame.new(3000, 1, 215)
+		for _, found in ownedFolders(place) do
+			found:SetAttribute("Iga1Kari", "2026-10-18.2")
+			local hash, count = Iga1Kari.fingerprint(found)
+			found:SetAttribute("Iga1KariHash", hash)
+			found:SetAttribute("Iga1KariKazu", count)
+		end
+		local result = run(place)
+		expect(result.ok).toBe(true)
+		expect(result.replaced).toBe(6)
+		local backup = place.serverStorage.Iga1KariHokan:GetChildren()[1]
+		expect(backup.DaikakeiChiiki:GetAttribute("Iga1Kari")).toBe("2026-10-18.2")
+		expect(backup.DaikakeiChiiki.D2.CFrame.Position).toEqual(Vector3.new(3000, 1, 215))
+		local placed = place.mejirushi.DaikakeiChiiki
+		expect(placed:GetAttribute("Iga1Kari")).toBe(Iga1Kari.VERSION)
+		expect(Iga1Kari.VERSION ~= "2026-10-18.2").toBe(true)
+		expect(placed.D2.Size).toEqual(Vector3.new(40, 2, 76))
+		-- 今の版で置いた物は、次の再実行でも置き直せる
+		expect(run(place).ok).toBe(true)
+	end
+)
 
 -- 競合
 

@@ -46,7 +46,7 @@ local Iga1Kari = {}
 
 -- 置いてよいプレース（クリプト忍者バトルロイヤル）と、この道具の版
 Iga1Kari.PLACE_ID = 115094692564083
-Iga1Kari.VERSION = "2026-10-18.2"
+Iga1Kari.VERSION = "2026-10-27.1"
 
 local KUKAKU = "Iga1"
 local KAZARI = "KariSenjo"
@@ -59,8 +59,10 @@ local KAI = "Iga1KariKai"
 local MOTO = "Iga1KariMoto"
 -- 前に置いた物を移す ServerStorage のフォルダの名前と、そのフォルダに付ける印
 local HOKAN = "Iga1KariHokan"
--- 置いたときの中身の印を持つ版。ほかの版の物は置き直さずに止まる（2026-10-18 の版は中身の印が無い）
-local HASHED_VERSIONS = { ["2026-10-18.2"] = true }
+-- 置いたときの中身の印を持つ版。ほかの版の物は置き直さずに止まる（2026-10-18 の版は中身の印が無い）。
+-- 2026-10-18.2 は大火計地域 D2 を門前の北に置いた前の版で、今の版で置き直せる（中身の印は置いた物そのものから取るので、
+-- 道具の位置が変わっても手で直したかを確かめられる）
+local HASHED_VERSIONS = { ["2026-10-18.2"] = true, ["2026-10-27.1"] = true }
 -- 中身の印に数えない、フォルダに付けた印
 local ROOT_ATTRIBUTES = { [MARK] = true, [HASH] = true, [KAZU] = true, [KAI] = true, [MOTO] = true }
 -- 目印のタグと、旗を塗るタグ（Shared の Mejirushi.luau と同じ名前）
@@ -77,6 +79,7 @@ local GUN_COLOR = {
 type Kyoten = { id: string, gun: string, honjin: boolean, x: number, z: number, size: number }
 type Point = { x: number, z: number }
 type Tsunagari = { a: string, b: string, keiyuten: { Point } }
+type Daikakei = { id: string, x: number, z: number, sizeX: number, sizeZ: number, yaw: number }
 
 -- 拠点。size は柵の内側の広さ（拠点の目印の大きさ）
 local KYOTEN: { Kyoten } = {
@@ -120,11 +123,14 @@ local RAKUSEKI = {
 	{ id = "R5", a = "Kawakami", b = "FumaHonjin", x = 170, z = -450 },
 }
 
--- 大火計地域（中心と大きさ）
-local DAIKAKEI = {
-	{ id = "D1", x = 30, z = -310, sizeX = 50, sizeZ = 80 },
-	{ id = "D2", x = 0, z = 215, sizeX = 110, sizeZ = 50 },
-	{ id = "D3", x = -330, z = -110, sizeX = 50, sizeZ = 110 },
+-- 大火計地域（中心と大きさと向き）。yaw は範囲の前の向き（北から時計回りの度）で、sizeZ の辺がこの向きに沿う。
+-- D2 は門前–川辺の道の門前寄りに、道の向き（門前の中心から経由点 (170, 220) へ、64.8 度）にそろえ、道の障壁の通れる道幅
+-- （Config.luau の MichiShoheki.MichiHaba の 40）いっぱいに置く。門前の拠点の四角と落石地点 R2 の岩にはかからない
+-- （#124 の PM判断 2026-10-27。前は門前の北 (0, 215) の 110 × 50 で、通れる範囲の外だった）
+local DAIKAKEI: { Daikakei } = {
+	{ id = "D1", x = 30, z = -310, sizeX = 50, sizeZ = 80, yaw = 0 },
+	{ id = "D2", x = 87, z = 259, sizeX = 40, sizeZ = 76, yaw = 64.8 },
+	{ id = "D3", x = -330, z = -110, sizeX = 50, sizeZ = 110, yaw = 0 },
 }
 
 -- 目印の大きさ（試験用ステージの目印と同じ。スタッド）
@@ -324,12 +330,13 @@ for _, kyoten in KYOTEN do
 end
 
 -- 置く目印の位置（区画の中心からのスタッド）。Lune の検査が、道の障壁（#129。src/shared/MichiShoheki.luau）の通れる範囲を
--- 同じ位置で確かめるのに読む。置き方には使わない
+-- 同じ位置で作り、大火計地域がその範囲と重なるかを確かめるのに読む。置き方には使わない
 Iga1Kari.HAICHI = {
 	kyoten = KYOTEN,
 	tsunagari = TSUNAGARI,
 	taihi = TAIHI,
 	rakuseki = RAKUSEKI,
+	daikakei = DAIKAKEI,
 }
 
 -- つながりの道筋（拠点の中心から経由点を通って相手の拠点の中心まで）
@@ -506,7 +513,16 @@ local function checkInside(site: Site, problems: Problems)
 		check(`落石地点 {item.id}`, item.x, item.z, RAKUSEKI_SIZE, RAKUSEKI_SIZE)
 	end
 	for _, item in DAIKAKEI do
-		check(`大火計地域 {item.id}`, item.x, item.z, item.sizeX, item.sizeZ)
+		-- 向きのある地域は、回した四隅を囲む東西と南北の幅で見る
+		local angle = math.rad(item.yaw)
+		local c, s = math.abs(math.cos(angle)), math.abs(math.sin(angle))
+		check(
+			`大火計地域 {item.id}`,
+			item.x,
+			item.z,
+			item.sizeX * c + item.sizeZ * s,
+			item.sizeX * s + item.sizeZ * c
+		)
 	end
 end
 
@@ -901,10 +917,12 @@ local function build(site: Site, env: Env, kai: string, failAt: string?): Built
 	local daikakeiFolder = newFolder("DaikakeiChiiki")
 	for _, chiiki in DAIKAKEI do
 		local y = groundY(chiiki.x, chiiki.z)
+		-- 前の向き（LookVector）が yaw になるよう、縦の軸のまわりに -yaw だけ回す
 		marker(
 			chiiki.id,
 			Vector3.new(chiiki.sizeX, DAIKAKEI_THICKNESS, chiiki.sizeZ),
-			CFrame.new(world(chiiki.x, y + DAIKAKEI_THICKNESS / 2, chiiki.z)),
+			CFrame.new(world(chiiki.x, y + DAIKAKEI_THICKNESS / 2, chiiki.z))
+				* CFrame.Angles(0, -math.rad(chiiki.yaw), 0),
 			Color3.fromRGB(230, 90, 30),
 			daikakeiFolder
 		)

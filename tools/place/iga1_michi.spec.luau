@@ -189,6 +189,84 @@ test(
 	end
 )
 
+-- 大火計地域の目印（iga1_kari.luau の DAIKAKEI）を、範囲と同じ向きのある四角にする。yaw は前の向き（北から時計回りの度）で、
+-- sizeZ の辺がこの向きに沿う（道具が置く部品の LookVector と Size.Z）。kind は重なりの計算に使わない
+local function daikakeiShikaku(item: any): MichiShoheki.Shikaku
+	local angle = math.rad(item.yaw)
+	return {
+		id = `Daikakei:{item.id}`,
+		kind = "Ashiba",
+		x = item.x,
+		z = item.z,
+		ux = math.sin(angle),
+		uz = -math.cos(angle),
+		hu = item.sizeZ / 2,
+		hv = item.sizeX / 2,
+		ref = item.id,
+	}
+end
+
+-- 点が地域の中か（DaikakeiService と同じく、地域の中の座標で縁の上も中）
+local function chiikiNoNaka(chiiki: MichiShoheki.Shikaku, x: number, z: number): boolean
+	local dx, dz = x - chiiki.x, z - chiiki.z
+	local u, v = dx * chiiki.ux + dz * chiiki.uz, -dx * chiiki.uz + dz * chiiki.ux
+	return math.abs(u) <= chiiki.hu and math.abs(v) <= chiiki.hv
+end
+
+test(
+	"大火計地域 D1・D2・D3 は、どれも通れる範囲（道の四角）と重なる。D2 は門前–川辺の道の門前寄りで、中心が範囲の中にあり、"
+		.. "門前の拠点の四角と R2 の狭めの岩にかからず、部隊の道筋が中を通る（#124 の PM判断 2026-10-27）",
+	function()
+		expect(#Iga1Kari.HAICHI.daikakei).toBe(3)
+		local d2: MichiShoheki.Shikaku? = nil
+		for _, item in Iga1Kari.HAICHI.daikakei do
+			local chiiki = daikakeiShikaku(item)
+			local kasanari = 0
+			for _, shikaku in hani.shikaku do
+				kasanari += MichiShoheki.kasanariOf(chiiki, shikaku)
+			end
+			if kasanari <= 0 then
+				error(`大火計地域 {item.id} が通れる範囲と重ならない`)
+			end
+			if item.id == "D2" then
+				d2 = chiiki
+			end
+		end
+		local chiiki = d2 :: MichiShoheki.Shikaku
+		expect(MichiShoheki.contains(hani, chiiki.x, chiiki.z)).toBe(true)
+		-- 重なるのは門前–川辺の道だけで、地域のほぼすべて（9 割 9 分より多く）が道の上
+		local menseki = 4 * chiiki.hu * chiiki.hv
+		local michi = 0
+		for _, shikaku in hani.shikaku do
+			local kasanari = MichiShoheki.kasanariOf(chiiki, shikaku)
+			if kasanari > 1e-6 then
+				expect(shikaku.kind).toBe("Michi")
+				expect(shikaku.ref).toBe("Kawabe-Monzen")
+				michi += kasanari
+			end
+		end
+		expect(michi > 0.99 * menseki).toBe(true)
+		for _, sebame in hani.sebame do
+			expect(MichiShoheki.kasanariOf(chiiki, sebame)).toBe(0)
+		end
+		-- 川辺から門前へ向かう部隊は、経由点から門前の中心へ道の真ん中を通り、地域の中を抜ける
+		local keiyuten: MichiShoheki.Point? = nil
+		for _, item in Iga1Kari.HAICHI.tsunagari do
+			if item.a == "Monzen" and item.b == "Kawabe" then
+				keiyuten = item.keiyuten[1]
+			end
+		end
+		local from, to = keiyuten :: MichiShoheki.Point, centerOf("Monzen")
+		local naka = 0
+		for t = 0, 1, 0.01 do
+			if chiikiNoNaka(chiiki, from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t) then
+				naka += 1
+			end
+		end
+		expect(naka > 30).toBe(true)
+	end
+)
+
 test(
 	"柵と岩壁の部品は、面を Takasa から切り立たせて丸い頂を載せ、頂も板も NPC の歩く所と戻す所にかからない（#129 の 10/22 11:45）",
 	function()
