@@ -5,8 +5,10 @@
 --
 -- - 対象（taishoOf）は、味方軍の伏兵部隊の奇襲のきっかけになった敵軍の武将の本人。きっかけ Jonin なら、その上忍か首領（首領も
 --   本人がきっかけなら対象。追撃 Fukuhei.tsuigekiSakiOf は首領を追わないが、隙は追撃と別に扱う）。きっかけ Butai なら、その部隊を
---   率いる上忍（追撃のきっかけの敵将と同じ）。上忍のいない部隊・プレイヤー・倒れた将・敵軍の伏兵部隊の奇襲は対象にしない。
---   周りの兵とほかの将は止めない
+--   率いる上忍（追撃のきっかけの敵将と同じ）のうち、奇襲したときに伏兵部隊の位置から本人（個体が出ていれば個体の位置、出ていなければ
+--   データの位置）までの水平の距離が TsuigekiRadius 以内（ちょうども含む）の将だけ（#113 の PM判断 2026-10-27「部隊経由の隙は
+--   奇襲地点の近くにいる将だけ」。別の所でプレイヤーと戦っている将を遠くから止めない）。上忍のいない部隊・プレイヤー・倒れた将・
+--   敵軍の伏兵部隊の奇襲は対象にしない。周りの兵とほかの将は止めない
 -- - 隙（hajimeru）は奇襲の時刻から AtozusariTime 秒。伏兵部隊が先に減っても、追撃をやめても短くしない。隙の間にまた奇襲の
 --   きっかけになったら、その時刻から AtozusariTime 秒まで延ばし、向きをその伏兵部隊から離れる向きに替える（後ずさった距離は
 --   続けて数え、範囲を広げない）。将が倒れるか戦場にいなくなったら、呼ぶ側が隙を終える
@@ -59,20 +61,28 @@ local EPS = 1e-3
 
 -- 味方軍の伏兵部隊 fukuhei の奇襲 kishu で、隙にする敵軍の武将のキャラクター ID（決まりは冒頭）。joninList は上忍と首領の本人
 -- （倒れた将も入れてよい。判定が外す）。対象がいなければ nil
-function Atozusari.taishoOf(fukuhei: Fukuhei.Unit, kishu: Fukuhei.Kishu, joninList: { Fukuhei.Jonin }): string?
+function Atozusari.taishoOf(
+	fukuhei: Fukuhei.Unit,
+	kishu: Fukuhei.Kishu,
+	joninList: { Fukuhei.Jonin },
+	params: Params?
+): string?
 	if fukuhei.gun ~= Fukuhei.PLAYER_GUN then
 		return nil
 	end
+	local p = params or Config.Fukuhei
 	local opponent = Gun.opponentOf(fukuhei.gun)
 	for _, jonin in joninList do
 		if jonin.gun ~= opponent or jonin.defeated then
 			continue
 		end
 		local honnin = kishu.kikkake == "Jonin" and kishu.jonin ~= nil and jonin.id == kishu.jonin
+		local dx, dz = jonin.position.x - fukuhei.position.x, jonin.position.z - fukuhei.position.z
 		local hikiiru = kishu.kikkake == "Butai"
 			and kishu.target ~= nil
 			and not jonin.shuryo
 			and jonin.butai == kishu.target
+			and dx * dx + dz * dz <= p.TsuigekiRadius * p.TsuigekiRadius
 		if honnin or hikiiru then
 			return jonin.id
 		end

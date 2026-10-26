@@ -63,6 +63,38 @@ test(
 )
 
 test(
+	"部隊がきっかけなら、奇襲したときに伏兵部隊から TsuigekiRadius 以内（ちょうども含む）にいる率いる上忍だけを隙の対象にする（#113 の 2026-10-27）",
+	function()
+		local function hanare(x: number, z: number): { Fukuhei.Jonin }
+			return { { id = "Jonin1", gun = "Tekigun", position = { x = x, z = z }, butai = "Teki1" } }
+		end
+		local butai = kishu("Butai", "Teki1", nil)
+		-- 内側・境界（80）・外側
+		expect(Atozusari.taishoOf(MIKATA_FUKUHEI, butai, hanare(0, 79.9), PARAMS)).toBe("Jonin1")
+		expect(Atozusari.taishoOf(MIKATA_FUKUHEI, butai, hanare(0, 80), PARAMS)).toBe("Jonin1")
+		expect(Atozusari.taishoOf(MIKATA_FUKUHEI, butai, hanare(48, -64), PARAMS)).toBe("Jonin1")
+		expect(Atozusari.taishoOf(MIKATA_FUKUHEI, butai, hanare(0, 80.1), PARAMS)).toBe(nil)
+		expect(Atozusari.taishoOf(MIKATA_FUKUHEI, butai, hanare(300, 0), PARAMS)).toBe(nil)
+		-- 伏兵部隊の位置から測る
+		local tooku: Fukuhei.Unit = {
+			id = "Fukuhei1",
+			gun = "Mikatagun",
+			position = { x = 300, z = 0 },
+			heisu = 20,
+			fukuhei = true,
+		}
+		expect(Atozusari.taishoOf(tooku, butai, hanare(300, 0), PARAMS)).toBe("Jonin1")
+		-- 本人がきっかけの将は、距離を見ない（奇襲の距離にいる）
+		local honnin = { { id = "Shuryo1", gun = "Tekigun", position = { x = 0, z = 200 }, shuryo = true } }
+		expect(Atozusari.taishoOf(MIKATA_FUKUHEI, kishu("Jonin", nil, "Shuryo1"), honnin :: any, PARAMS)).toBe(
+			"Shuryo1"
+		)
+		-- 追撃のきっかけの敵将は変えない（遠い将も追う）
+		expect(Fukuhei.tsuigekiSakiOf(MIKATA_FUKUHEI, butai, hanare(300, 0))).toBe("Jonin1")
+	end
+)
+
+test(
 	"上忍のいない部隊・倒れた将の部隊・プレイヤー・味方の将・敵軍の伏兵部隊の奇襲は、隙の対象にしない",
 	function()
 		expect(Atozusari.taishoOf(MIKATA_FUKUHEI, kishu("Butai", "Shubi", nil), JONINS)).toBe(nil)

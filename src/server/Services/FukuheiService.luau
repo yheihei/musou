@@ -42,7 +42,8 @@
 --   窓口の DumpFukuhei で見る
 -- - きっかけの敵将の隙（#113 の PM判断 2026-10-24 本人プレイFB「発動の引き金になった敵武将は、発動時点から30秒間、攻撃せず、
 --   その場の近くで極めてゆっくり後ずさる」）。味方軍の伏兵部隊が奇襲したら、きっかけの敵将の本人（Atozusari.taishoOf。上忍と首領。
---   部隊がきっかけならその部隊を率いる上忍）の隙を JoninService.startAtozusari で始める。隙の間の攻撃の止め方と後ずさりは
+--   部隊がきっかけならその部隊を率いる上忍のうち、奇襲したときに伏兵部隊から TsuigekiRadius 以内の将だけ。#113 の PM判断
+--   2026-10-27）の隙を JoninService.startAtozusari で始める。隙の間の攻撃の止め方と後ずさりは
 --   JoninService と JoninKotaiService、秒と速さと距離は Config.luau の Fukuhei 節の Atozusari*。追撃とは別に数え、追うのをやめても
 --   伏兵部隊が減っても隙は短くしない
 -- - 奇襲の戦いの間（きっかけの敵将を追う間か、奇襲で交戦を始めた相手とまだ交戦している間。kishuChuOf）の伏兵部隊は、
@@ -133,6 +134,8 @@ type Kiroku = {
 	tanto: string?,
 	-- 追い始めた将（味方軍の伏兵部隊だけ。#113 の PM判断 2026-10-24 00:40）
 	tsuigeki: string?,
+	-- 隙を始めた将（味方軍の伏兵部隊だけ。部隊がきっかけで率いる上忍が TsuigekiRadius より遠ければ nil。#113 の PM判断 2026-10-27）
+	atozusari: string?,
 }
 
 -- 奇襲の記録を残す数（出撃ごとに空にする）
@@ -491,7 +494,8 @@ local function kishu(
 	if tsuigeki then
 		startTsuigeki(entry.butai, tsuigeki)
 	end
-	-- きっかけの敵将の本人（首領も含む）は、奇襲から攻撃せずに伏兵部隊から離れる向きへ後ずさる（#113 の PM判断 2026-10-24 本人プレイFB）
+	-- きっかけの敵将の本人（首領も含む）は、奇襲から攻撃せずに伏兵部隊から離れる向きへ後ずさる（#113 の PM判断 2026-10-24 本人プレイFB）。
+	-- 部隊がきっかけなら、伏兵部隊から TsuigekiRadius 以内にいる率いる上忍だけ（#113 の PM判断 2026-10-27）
 	local atozusari = Atozusari.taishoOf(unitOf(butai), result, jonins)
 	if atozusari then
 		local honninIchi: Fukuhei.Point? = nil
@@ -528,6 +532,7 @@ local function kishu(
 		hoshin = if tanto then "Koryaku" else nil,
 		tanto = tanto,
 		tsuigeki = tsuigeki,
+		atozusari = atozusari,
 	})
 	kishuEvent:Fire(entry.effect.user, entry.effect.gun, entry.butai, target)
 	-- 伏兵の実発火（奇襲した瞬間）。使用回数・兵・交戦には触れず、設置した本人へ知らせるだけ
