@@ -386,6 +386,23 @@ function MichiShohekiService.contains(x: number, z: number, fuchi: number?): boo
 	return MichiShoheki.contains(placed.hani, x, z, fuchi or 0)
 end
 
+-- 向きのある水平の範囲（中心と向き cframe、大きさ size の X と Z）が通れる範囲と重なるか（誰かが入れるか）。
+-- 障壁を置いていなければ true。大火計地域の選び方に使う（#124 の PM判断 2026-10-27 の暫定 C）
+function MichiShohekiService.kasanaru(cframe: CFrame, size: Vector3): boolean
+	local placed = current
+	if not placed then
+		return true
+	end
+	local right = cframe.RightVector
+	local nagasa = math.sqrt(right.X * right.X + right.Z * right.Z)
+	local ux, uz = 1, 0
+	if nagasa > 1e-6 then
+		ux, uz = right.X / nagasa, right.Z / nagasa
+	end
+	local center = cframe.Position
+	return MichiShoheki.kasanaru(placed.hani, center.X, center.Z, ux, uz, size.X / 2, size.Z / 2)
+end
+
 -- 個体か人が範囲の外にいるか（縁から SotoYoyu より外）。障壁を置いていなければ false
 function MichiShohekiService.isOutside(x: number, z: number): boolean
 	local placed = current
@@ -830,6 +847,10 @@ end
 
 function MichiShohekiService.start()
 	registerDebugCommands()
+	-- 誰も入れない大火計地域は、発動でも敵軍の秘計の判断でも選ばない
+	HaichiService.setDaikakeiHairuProvider(function(chiiki: HaichiService.LoadedDaikakei): boolean
+		return MichiShohekiService.kasanaru(chiiki.cframe, chiiki.size)
+	end)
 	StageService.started:Connect(function(info: StageService.StartInfo)
 		stageId = info.stageId
 		startedAt = os.clock()

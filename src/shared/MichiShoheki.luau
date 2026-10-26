@@ -28,6 +28,7 @@
 -- - segmentClear で、2点を結ぶ線分が範囲の中だけを通るか（狭めの岩にかからないか）を見る
 -- - nextPoint で、個体が歩く次の点を返す。まっすぐ行けなければ、四角のつながりを道のりの短い順にたどり、
 --   隣の四角との重なりの中ほど（口）へ向かう。口が狭めの岩の向こうなら、岩の間の通り道の中ほどか岩の角を回る
+-- - kasanaru で、向きのある四角（大火計地域）が範囲と重なるか（誰かが入れるか）を見る
 -- - route で、部隊のデータの道筋（経由点と目的地）を、範囲の中だけを通る道筋に直す
 -- - aruku で、個体として出ていない上忍のデータの位置を、個体と同じ nextPoint をたどって歩かせる（範囲の外を横切らず、
 --   落石の岩の並び（Fusagi）の手前で止まる。#129 の PM判断 2026-10-21 22:20）
@@ -385,6 +386,28 @@ end
 -- 2つの四角の重なりの広さと中ほど（重心）
 function MichiShoheki.kasanariOf(a: Shikaku, b: Shikaku): (number, Point?)
 	return areaAndCentroid(clipPolygon(cornersOf(a), b))
+end
+
+-- 中心 (x, z)、長さの向き (ux, uz)（長さ 1）、その向きの半分の長さ hu と直角な向きの半分の長さ hv の四角が、
+-- 通れる範囲の四角のどれかと重なるか（重なりの広さが 0 より大きいか。縁で接するだけなら重ならない。狭めの岩は見ない）。
+-- 秘計の大火計で、誰も入れない地域を選ばないのに使う（#124 の PM判断 2026-10-27 の暫定 C）
+function MichiShoheki.kasanaru(
+	hani: TsukoHani,
+	x: number,
+	z: number,
+	ux: number,
+	uz: number,
+	hu: number,
+	hv: number
+): boolean
+	-- 種類と ID は重なりの計算に使わない
+	local s: Shikaku = { id = "", kind = "Ashiba", x = x, z = z, ux = ux, uz = uz, hu = hu, hv = hv, ref = "" }
+	for _, r in hani.shikaku do
+		if MichiShoheki.kasanariOf(s, r) > EPS then
+			return true
+		end
+	end
+	return false
 end
 
 -- 点 p から線分 a → b の上の一番近い点

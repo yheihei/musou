@@ -785,3 +785,30 @@ test(
 		end
 	end
 )
+
+test(
+	"kasanaru は、四角が通れる範囲と重なるかを返し、縁で接するだけなら重ならない（#124 の暫定 C）",
+	function()
+		local hani = MichiShoheki.build(haichi(), SETTEI)
+		-- K1 から経由点 (100, -150) への道の中ほど
+		expect(MichiShoheki.kasanaru(hani, 50, -75, 1, 0, 20, 20)).toBe(true)
+		-- 道の無い西の離れた所
+		expect(MichiShoheki.kasanaru(hani, -150, -150, 1, 0, 25, 25)).toBe(false)
+		-- K1 の範囲（縁から KyotenYoyu 広げた x -42〜42）の西の縁に、外から接するだけ
+		expect(MichiShoheki.kasanaru(hani, -67, 0, 1, 0, 25, 20)).toBe(false)
+		-- 同じ所から 1 だけ K1 へ食い込む
+		expect(MichiShoheki.kasanaru(hani, -66, 0, 1, 0, 25, 20)).toBe(true)
+	end
+)
+
+test(
+	"kasanaru は四角の向きを見る（同じ大きさでも、向きで範囲に届くかが変わる）",
+	function()
+		local hani = MichiShoheki.build(haichi(), SETTEI)
+		local r = math.sqrt(0.5)
+		-- K1 の北西の角 (-42, -42) の外の (-70, -70) から、長さ 90・幅 10 の細い四角。角へ向けると範囲に届く
+		expect(MichiShoheki.kasanaru(hani, -70, -70, r, r, 45, 5)).toBe(true)
+		-- 角に直角な向きでは届かない
+		expect(MichiShoheki.kasanaru(hani, -70, -70, r, -r, 45, 5)).toBe(false)
+	end
+)

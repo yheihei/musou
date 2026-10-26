@@ -14,6 +14,9 @@
 --   出撃したときに出撃したステージの区画の目印だけを読み、参照する拠点とつながりを構成と突き合わせて警告を出す。
 --   使えない地点（ID の重複、無い拠点、結ばれていない区間）は読み込まない。目印は透明にし、当たり判定・接触・空間クエリから外す
 -- - 秘計の発動者から Config.luau の距離（Hikei 節の TargetRange）以内で一番近い落石地点と大火計地域を返す
+-- - 大火計地域は、道の障壁（#129）の通れる範囲と重ならないもの（誰も入れない地域）を選ばない（#124 の PM判断 2026-10-27 の
+--   暫定 C。通れる範囲の外の地域へ空振りして使用回数だけ失わせない）。重なりの判定は MichiShohekiService が
+--   setDaikakeiHairuProvider で渡す。障壁を置いていない間は全部の地域を選ぶ
 -- - 再出撃の退避地点（<区画>.Mejirushi.TaihiChiten。#117）も目印だけで完結させ、出撃したときに読む。
 --   Attribute の Kyoten が本陣を指す地点だけ使う（Haichi.checkTaihiChiten）。パーツの位置と向きが立つ場所と向き
 -- - 窓口の WarpToHikeiChiten で移す先が秘計の落石の岩の並びの中なら（岩を落とした地点の中心へ移すとき）、移す前にいた側の岩の
@@ -140,6 +143,9 @@ local currentTaihi: LoadedTaihiChiten? = nil
 -- プレイヤーを移す位置 (x, z) と移す前にいた位置を受け、落石の岩の並びの中なら、移す前にいた側の岩の外へ寄せた位置を返す関数
 -- （RakusekiService.sotoOfPlayer を RakusekiService が渡す。RakusekiService はこのモジュールを読むので、ここからは読めない）
 local playerSotoProvider: Rakuseki.PlayerSoto? = nil
+-- 大火計地域に誰かが入れるか（道の障壁の通れる範囲と重なるか）を返す関数（MichiShohekiService が渡す。
+-- MichiShohekiService はこのモジュールを読むので、ここからは読めない）
+local daikakeiHairuProvider: ((chiiki: LoadedDaikakei) -> boolean)? = nil
 
 local function makeMarker(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -509,14 +515,18 @@ function HaichiService.nearestRakusekiChiten(position: Vector3): LoadedRakuseki?
 end
 
 -- 出撃しているステージの大火計地域のうち、position から距離の上限（TargetRange.Daikakei）以内で一番近いもの。
--- 距離は地域の縁までの水平の距離で（高さは見ない）、地域の中なら 0。無ければ nil
+-- 距離は地域の縁までの水平の距離で（高さは見ない）、地域の中なら 0。誰も入れない地域は選ばない。無ければ nil
 function HaichiService.nearestDaikakeiChiiki(position: Vector3): LoadedDaikakei?
 	local current = currentHikei
 	if not current then
 		return nil
 	end
+	local hairu = daikakeiHairuProvider
 	local candidates = {}
 	for _, chiiki in current.daikakei do
+		if hairu and not hairu(chiiki) then
+			continue
+		end
 		local offset = chiiki.cframe:PointToObjectSpace(Vector3.new(position.X, chiiki.cframe.Position.Y, position.Z))
 		table.insert(
 			candidates,
@@ -698,7 +708,8 @@ local function summarize(loaded: Loaded): { [string]: any }
 	}
 end
 
-local function describeHikei(loaded: LoadedHikeiMejirushi): { [string]: any }
+-- ima は出撃しているステージの読み込み済みのものか（そのときだけ、大火計地域に誰かが入れるか hairu を付ける）
+local function describeHikei(loaded: LoadedHikeiMejirushi, ima: boolean): { [string]: any }
 	local rakuseki = {}
 	for _, chiten in loaded.rakuseki do
 		table.insert(rakuseki, {
@@ -710,10 +721,12 @@ local function describeHikei(loaded: LoadedHikeiMejirushi): { [string]: any }
 	local daikakei = {}
 	for _, chiiki in loaded.daikakei do
 		local position = chiiki.cframe.Position
+		local hairu = daikakeiHairuProvider
 		table.insert(daikakei, {
 			id = chiiki.id,
 			center = { round(position.X), round(position.Y), round(position.Z) },
 			size = { round(chiiki.size.X), round(chiiki.size.Z) },
+			hairu = if ima then (if hairu then hairu(chiiki) else true) else nil,
 		})
 	end
 	return { stageId = loaded.stageId, rakuseki = rakuseki, daikakei = daikakei, warnings = loaded.warnings }
@@ -723,13 +736,13 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpHikeiMejirushi",
 		"[ステージ ID]",
-		"落石地点と大火計地域を JSON で返す（ステージ ID を省くと、出撃しているステージの読み込み済みのもの）",
+		"落石地点と大火計地域を JSON で返す（ステージ ID を省くと、出撃しているステージの読み込み済みのもの。そのときは大火計地域に誰かが入れるか hairu も）",
 		function(stageId)
 			local loaded = if type(stageId) == "string" then HaichiService.loadHikeiMejirushi(stageId) else currentHikei
 			if not loaded then
 				return "落石地点と大火計地域を読み込めなかった（出撃していないか、配置の構成が無い）"
 			end
-			return HttpService:JSONEncode(describeHikei(loaded))
+			return HttpService:JSONEncode(describeHikei(loaded, loaded == currentHikei))
 		end
 	)
 	DebugCommand.register(
@@ -848,6 +861,12 @@ local function registerDebugCommands()
 			return HttpService:JSONEncode(summarize(loaded))
 		end
 	)
+end
+
+-- 大火計地域に誰かが入れるか（道の障壁の通れる範囲と重なるか）を返す関数を登録する（MichiShohekiService が渡す。nil で外す）。
+-- 入れない地域は nearestDaikakeiChiiki が選ばない（#124 の PM判断 2026-10-27 の暫定 C）
+function HaichiService.setDaikakeiHairuProvider(provider: ((chiiki: LoadedDaikakei) -> boolean)?)
+	daikakeiHairuProvider = provider
 end
 
 -- プレイヤーを移す位置 (x, z) と移す前にいた位置を受け、落石の岩の並びの中なら岩の外へ寄せた位置を返す関数を登録する
