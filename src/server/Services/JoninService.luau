@@ -99,7 +99,7 @@
 --   ほかの将と部隊からは今までどおり削られる（受けたダメージは記録の hidan）。率いる部隊と周りの兵は止めない。個体が出ていない間は、
 --   部隊への追従・挑発の目的地・拠点への歩きを止め、データの位置を伏兵部隊から離れる向きへ後ずさらせる（Atozusari.ippo。一歩ごとに
 --   道の障壁の壁と通れる範囲の外・自分の軍を止める落石の岩の並び・首領は本陣の範囲の外を確かめ、通れなければその場で止まる。
---   回り込まない）。個体が出ていれば、JoninKotaiService が個体を同じ決まりで後ずさらせる（atozusariIppo）。隙は AtozusariTime 秒で
+--   回り込まない）。個体が出ていれば、JoninKotaiService が個体を同じ決まりで後ずさらせる（atozusariKotai。後ずさった距離は実際に動いた分で数える）。隙は AtozusariTime 秒で
 --   終え（追撃の終わりや伏兵の減りでは短くしない）、通常の判断へ戻す（部隊を率いる上忍は部隊へ歩いて戻り、部隊を失った上忍は
 --   後ずさった位置にとどまる）。倒れたら（撃破・一時退避・撤退）その場で終え、出撃・決着・ロビーへの戻りで消す。隙の間の将と
 --   終えた理由は窓口の DumpJonin の atozusari・atozusariOwari で見る
@@ -424,16 +424,19 @@ function JoninService.atozusariOf(id: string): Atozusari.Jotai?
 	return if Atozusari.chuOf(jotai, os.clock()) then table.clone(jotai :: Atozusari.Jotai) else nil
 end
 
--- 隙の間の上忍か首領 id の個体を、今の位置 here から dt 秒ぶん後ずさらせる一歩（JoninKotaiService が呼ぶ。決まりは冒頭）。
--- 進んだ先の位置と、進めたかを返す（通れなければ here のまま false）。隙の間でなければ here のまま false
-function JoninService.atozusariIppo(id: string, here: Jonin.Point, dt: number): (Jonin.Point, boolean)
+-- 隙の間の上忍か首領 id の個体が、前に見た位置 mae から今の位置 here へ実際に動いた分を後ずさった距離に数え（Atozusari.kazoeru。
+-- mae が無ければ数えない）、here から dt 秒ぶんの次の一歩を進めるかを返す（JoninKotaiService が呼ぶ。決まりは冒頭）。
+-- 通れなければ止められたことを書いて false。隙の間でなければ false
+function JoninService.atozusariKotai(id: string, mae: Jonin.Point?, here: Jonin.Point, dt: number): boolean
 	local jotai = atozusariOf[id]
 	local jonin = find(id)
 	if not jonin or not jotai or not Atozusari.chuOf(jotai, os.clock()) then
-		return { x = here.x, z = here.z }, false
+		return false
 	end
-	local ichi = Atozusari.ippo(jotai, here, dt, atozusariTooreru(jonin))
-	return ichi, ichi.x ~= here.x or ichi.z ~= here.z
+	if mae then
+		Atozusari.kazoeru(jotai, mae, here)
+	end
+	return Atozusari.susumeru(jotai, here, dt, atozusariTooreru(jonin))
 end
 
 -- 軍と位置を受け、その軍の支配エリアの中かを返す関数を登録する

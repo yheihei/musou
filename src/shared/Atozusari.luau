@@ -13,7 +13,8 @@
 -- - 後ずさり（ippo）は、伏兵部隊の位置から将の本人へ向かう水平の向き（伏兵部隊から離れる向き）へ、AtozusariSpeed で
 --   AtozusariRange まで。一歩ごとに、呼ぶ側が渡す通れるかの関数（道の障壁の壁・通れる範囲の外・落石の岩の並び・首領の本陣の
 --   範囲の外）で確かめ、通れなければその場で止まる（回り込まない・飛ばない）。障害物が無くなればまた進む。将が伏兵部隊の位置に
---   いて向きが無ければ後ずさらない
+--   いて向きが無ければ後ずさらない。個体として歩く将は、次の一歩を進めるかを susumeru で確かめ、後ずさった距離は実際に動いた
+--   分を kazoeru で数える（経った時間で数えると、のけぞりの間や体が阻まれた間も数えて範囲より手前で止まるため）
 -- - 隙の間の将は攻撃しない。データの上の上忍同士の戦いでは、隙の将が攻撃を向ける組を外し（neraiOf。ほかの将からの攻撃は受ける）、
 --   単騎の戦いでは隙の将から相手へのダメージだけを 0 にする（joninStep・tankiStep。相手の部隊と上忍からは今までどおり受ける）
 
@@ -122,24 +123,54 @@ function Atozusari.nokoriKyoriOf(jotai: Jotai, params: Params?): number
 	return math.max(p.AtozusariRange - jotai.aruita, 0)
 end
 
--- 今の位置 here から dt 秒ぶん後ずさった位置（決まりは冒頭）。進めた距離を後ずさった距離に足し、通れずに止められたかを書く。
--- 範囲を後ずさり終えたか、向きが無ければ here のまま（止められたことにはしない）。tooreru を省くとどこでも通れる
-function Atozusari.ippo(jotai: Jotai, here: Point, dt: number, tooreru: Tooreru?, params: Params?): Point
-	local p = params or Config.Fukuhei
+-- 今の位置 here から dt 秒ぶん後ずさる一歩の先の位置と、その距離。範囲を後ずさり終えたか、向きが無ければ nil。
+-- 一歩を通れなければ止められたことを書き、nil を返す（決まりは冒頭）
+local function ippoSaki(jotai: Jotai, here: Point, dt: number, tooreru: Tooreru?, p: Params): (Point?, number)
 	local muki = jotai.muki
 	local kyori = math.min(p.AtozusariSpeed * math.clamp(dt, 0, MAX_DT), Atozusari.nokoriKyoriOf(jotai, p))
 	if not muki or kyori <= 0 then
 		jotai.tomatta = false
-		return { x = here.x, z = here.z }
+		return nil, 0
 	end
 	local x, z = here.x + muki.x * kyori, here.z + muki.z * kyori
 	if tooreru and not tooreru(here.x, here.z, x, z) then
 		jotai.tomatta = true
-		return { x = here.x, z = here.z }
+		return nil, 0
 	end
 	jotai.tomatta = false
+	return { x = x, z = z }, kyori
+end
+
+-- 今の位置 here から dt 秒ぶん後ずさった位置（決まりは冒頭）。進めた距離を後ずさった距離に足し、通れずに止められたかを書く。
+-- 範囲を後ずさり終えたか、向きが無ければ here のまま（止められたことにはしない）。tooreru を省くとどこでも通れる
+function Atozusari.ippo(jotai: Jotai, here: Point, dt: number, tooreru: Tooreru?, params: Params?): Point
+	local saki, kyori = ippoSaki(jotai, here, dt, tooreru, params or Config.Fukuhei)
+	if not saki then
+		return { x = here.x, z = here.z }
+	end
 	jotai.aruita += kyori
-	return { x = x, z = z }
+	return saki
+end
+
+-- 個体として歩く将が、今の位置 here から dt 秒ぶんの次の一歩を進めるか（Atozusari.ippo と同じ判定で、止められたかを書く）。
+-- 後ずさった距離は足さない（個体は Humanoid で歩くので、実際に動いた分を kazoeru で数える）
+function Atozusari.susumeru(jotai: Jotai, here: Point, dt: number, tooreru: Tooreru?, params: Params?): boolean
+	local saki = ippoSaki(jotai, here, dt, tooreru, params or Config.Fukuhei)
+	return saki ~= nil
+end
+
+-- 個体として歩く将が、前に見た位置 mae から今の位置 here へ実際に動いた分のうち、後ずさる向きの成分（前へ戻った分は引かない）を
+-- 後ずさった距離に足す（AtozusariRange まで）。のけぞり・吹き飛びで歩けなかった間は、呼ぶ側が mae を捨てて数えない
+function Atozusari.kazoeru(jotai: Jotai, mae: Point, here: Point, params: Params?)
+	local muki = jotai.muki
+	if not muki then
+		return
+	end
+	local p = params or Config.Fukuhei
+	local susunda = (here.x - mae.x) * muki.x + (here.z - mae.z) * muki.z
+	if susunda > 0 then
+		jotai.aruita = math.min(jotai.aruita + susunda, p.AtozusariRange)
+	end
 end
 
 -- 個体を歩かせる先。今の位置 here から後ずさる向きへ、まだ後ずされる距離だけ先の点。後ずされなければ nil

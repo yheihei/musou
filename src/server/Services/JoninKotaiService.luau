@@ -96,7 +96,8 @@
 --   （予備動作中の型と見た目だけの型）をやめ、拠点の攻撃の構えを外し、狙う相手を持たず、型も見た目だけの型も選ばない。
 --   型をやめる前に投げた飛び道具の当たりも、隙の間に届いたら当てない（applyHit）。体は伏兵部隊の方を向いたまま（Humanoid の
 --   AutoRotate を切る）、歩く速さを Fukuhei 節の AtozusariSpeed にして、伏兵部隊から離れる向きへ後ずさる（一歩ごとに
---   JoninService.atozusariIppo で壁・範囲の外・落石の岩・首領は本陣の範囲の外を確かめ、通れなければその場で止まる。回り込まない）。
+--   JoninService.atozusariKotai で壁・範囲の外・落石の岩・首領は本陣の範囲の外を確かめ、通れなければその場で止まる。回り込まない。
+--   後ずさった距離は実際に歩いた分で数え、のけぞり・吹き飛びの間に動いた分は数えない）。
 --   攻撃は受け、反応（Combat/Hanno）もふだんどおり。敵軍の上忍と首領は秘計の判断も呼ばない。隙が終わったら、歩く速さと
 --   AutoRotate を戻して、次の判断から今までどおり戦う。AI を止めている間（SetJoninAI false）も、隙の間は後ずさる
 -- - 狙う相手が変わったら targetChanged、型を出し始めたら kataStarted で知らせる（首領戦の記録が受ける）
@@ -257,9 +258,10 @@ type Kotai = {
 	tracks: { [number]: AnimationTrack },
 	-- 近方で攻撃している拠点 ID と、中心へ寄る間の記録（KyotenKogeki.yoru）と、構えて攻撃しているか（#134。攻撃していなければ nil）
 	kyotenKogeki: { kyoten: string, yori: KyotenKogeki.Yori, kamae: boolean }?,
-	-- 伏兵の奇襲のきっかけの隙で、歩く速さと AutoRotate を替えているか、と最後に後ずさりを進めた時刻（os.clock。#113）
+	-- 伏兵の奇襲のきっかけの隙で、歩く速さと AutoRotate を替えているか、と最後に後ずさりを進めた時刻（os.clock）と位置（#113）
 	atozusari: boolean?,
 	atozusariAt: number?,
+	atozusariIchi: Kata.Point?,
 }
 
 local JoninKotaiService = {}
@@ -748,6 +750,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		kyotenKogeki = nil,
 		atozusari = nil,
 		atozusariAt = nil,
+		atozusariIchi = nil,
 	}
 	kotaiOf[id] = kotai
 	idOfModel[model] = id
@@ -1165,7 +1168,7 @@ local function kyotenSen(
 end
 
 -- 伏兵の奇襲のきっかけの隙の間の個体（#113。決まりは冒頭）。型と拠点の攻撃をやめ、狙う相手を持たずに、伏兵部隊の位置 jotai.fukuheiIchi の
--- 方を向いたまま、離れる向きへ AtozusariSpeed で後ずさる。一歩先を通れなければ（JoninService.atozusariIppo）、その場で止まる
+-- 方を向いたまま、離れる向きへ AtozusariSpeed で後ずさる。一歩先を通れなければ（JoninService.atozusariKotai）、その場で止まる
 local function atozusaru(kotai: Kotai, jotai: Atozusari.Jotai, now: number)
 	cancelRun(kotai, now)
 	yameKyotenKogeki(kotai)
@@ -1178,10 +1181,13 @@ local function atozusaru(kotai: Kotai, jotai: Atozusari.Jotai, now: number)
 	local position = kotai.root.Position
 	local here: Kata.Point = { x = position.X, z = position.Z }
 	local dt = if kotai.atozusariAt then now - kotai.atozusariAt else 0
+	local mae = kotai.atozusariIchi
 	kotai.atozusariAt = now
-	local goal = Atozusari.mokuhyoOf(jotai, here)
-	local _, susunda = JoninService.atozusariIppo(kotai.id, here, dt)
-	if goal and susunda then
+	kotai.atozusariIchi = here
+	-- 後ずさった距離は、実際に動いた分で数える（前に見た位置から。数えた後の残りの距離で歩く先を決める）
+	local susumeru = JoninService.atozusariKotai(kotai.id, mae, here, dt)
+	local goal = Atozusari.mokuhyoOf(JoninService.atozusariOf(kotai.id) or jotai, here)
+	if goal and susumeru then
 		kotai.humanoid:MoveTo(Vector3.new(goal.x, position.Y, goal.z))
 	else
 		Hanno.stopWalking(kotai.body)
@@ -1197,6 +1203,7 @@ local function yameAtozusari(kotai: Kotai, jonin: Jonin.Jonin)
 	end
 	kotai.atozusari = nil
 	kotai.atozusariAt = nil
+	kotai.atozusariIchi = nil
 	kotai.humanoid.AutoRotate = true
 	kotai.humanoid.WalkSpeed = jonin.stats.WalkSpeed
 	Hanno.stopWalking(kotai.body)
@@ -1276,6 +1283,9 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		-- 飛んでいる・倒れている・起き上がる間は、型をやめて動かない（拠点の攻撃もやめ、時間の減りに戻す。#134）
 		cancelRun(kotai, now)
 		yameKyotenKogeki(kotai)
+		-- 隙の後ずさりは、この間に飛ばされた分を数えず、明けてから歩いた分だけ数える（#113）
+		kotai.atozusariAt = nil
+		kotai.atozusariIchi = nil
 		return
 	end
 	-- 道の障壁を置いている間に範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻す

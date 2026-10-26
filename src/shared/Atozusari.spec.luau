@@ -115,6 +115,50 @@ test(
 	end
 )
 
+test(
+	"個体の後ずさった距離は実際に動いた分で数え、のけぞりで歩けなかった間（時間だけ経った間）は数えない（10/27 伊賀1で aruita 8 なのに実際は約 7.1）",
+	function()
+		local jotai = Atozusari.hajimeru("Fukuhei1", { x = 0, z = 0 }, { x = 0, z = 20 }, 0, nil, PARAMS)
+		-- 1 秒のけぞって動かなかった後の呼び出し: 次の一歩は進めるが、距離は足さない
+		expect(Atozusari.susumeru(jotai, { x = 0, z = 20 }, 1, nil, PARAMS)).toBe(true)
+		expect(jotai.aruita).toBe(0)
+		-- 前に見た位置から動いていなければ数えない
+		Atozusari.kazoeru(jotai, { x = 0, z = 20 }, { x = 0, z = 20 }, PARAMS)
+		expect(jotai.aruita).toBe(0)
+		-- 後ずさる向きへ 0.3 歩いた分を数え、横へずれた分は数えない
+		Atozusari.kazoeru(jotai, { x = 0, z = 20 }, { x = 0.5, z = 20.3 }, PARAMS)
+		expect(jotai.aruita).toBeNear(0.3)
+		-- 伏兵の方へ戻された分は引かない
+		Atozusari.kazoeru(jotai, { x = 0.5, z = 20.3 }, { x = 0.5, z = 19 }, PARAMS)
+		expect(jotai.aruita).toBeNear(0.3)
+		-- 範囲を超えて数えない
+		Atozusari.kazoeru(jotai, { x = 0.5, z = 19 }, { x = 0.5, z = 40 }, PARAMS)
+		expect(jotai.aruita).toBe(8)
+		expect(Atozusari.susumeru(jotai, { x = 0.5, z = 40 }, 0.5, nil, PARAMS)).toBe(false)
+		expect(jotai.tomatta).toBe(false)
+		expect(Atozusari.mokuhyoOf(jotai, { x = 0.5, z = 40 }, PARAMS)).toBe(nil)
+	end
+)
+
+test("個体の次の一歩を通れなければ、止められたことを書き、距離は足さない", function()
+	local jotai = Atozusari.hajimeru("Fukuhei1", { x = 0, z = 0 }, { x = 0, z = 20 }, 0, nil, PARAMS)
+	local function kabe(_ax: number, _az: number, _bx: number, bz: number): boolean
+		return bz < 21
+	end
+	expect(Atozusari.susumeru(jotai, { x = 0, z = 20.8 }, 1, kabe, PARAMS)).toBe(false)
+	expect(jotai.tomatta).toBe(true)
+	expect(jotai.aruita).toBe(0)
+	expect(Atozusari.susumeru(jotai, { x = 0, z = 20.8 }, 0.5, kabe, PARAMS)).toBe(true)
+	expect(jotai.tomatta).toBe(false)
+	expect(jotai.aruita).toBe(0)
+	-- 向きが無ければ進まない（止められたことにはしない）
+	local soba = Atozusari.hajimeru("Fukuhei1", { x = 0, z = 0 }, { x = 0, z = 0 }, 0, nil, PARAMS)
+	expect(Atozusari.susumeru(soba, { x = 0, z = 0 }, 1, nil, PARAMS)).toBe(false)
+	expect(soba.tomatta).toBe(false)
+	Atozusari.kazoeru(soba, { x = 0, z = 0 }, { x = 3, z = 3 }, PARAMS)
+	expect(soba.aruita).toBe(0)
+end)
+
 test("個体を歩かせる先は、後ずさる向きへまだ後ずされる距離だけ先", function()
 	local jotai = Atozusari.hajimeru("Fukuhei1", { x = 0, z = 0 }, { x = 30, z = 40 }, 0, nil, PARAMS)
 	expect(jotai.muki).toEqual({ x = 0.6, z = 0.8 })
