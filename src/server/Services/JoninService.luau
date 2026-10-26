@@ -227,8 +227,17 @@ local tsuigekiOf: { [string]: string } = {}
 export type TsuigekiKogeki = { jonin: string, kasei: boolean, damage: number? }
 local tsuigekiKogekiOf: { [string]: TsuigekiKogeki } = {}
 -- キャラクター ID から引く、伏兵の奇襲のきっかけの敵将の隙（#113 の PM判断 2026-10-24 本人プレイFB。startAtozusari で始める）と、
--- 最後に終えた隙の記録（窓口の DumpJonin の atozusariOwari）。riyu は Jikan 秒が過ぎた・Gekiha 倒れた・Madoguchi 窓口で外した
-type AtozusariOwari = { riyu: string, byo: number, aruita: number, tomatta: boolean?, hidan: number }
+-- 最後に終えた隙の記録（窓口の DumpJonin の atozusariOwari）。riyu は Jikan 秒が過ぎた・Gekiha 倒れた・Madoguchi 窓口で外した。
+-- at は終えた時刻（os.clock）、fukuhei はきっかけの伏兵部隊（同じ理由の古い記録と新しい記録を見分ける）
+type AtozusariOwari = {
+	riyu: string,
+	byo: number,
+	aruita: number,
+	tomatta: boolean?,
+	hidan: number,
+	fukuhei: string,
+	at: number,
+}
 local atozusariOf: { [string]: Atozusari.Jotai } = {}
 local atozusariOwariOf: { [string]: AtozusariOwari } = {}
 
@@ -353,6 +362,8 @@ local function owaruAtozusari(id: string, riyu: string, now: number)
 		aruita = round(jotai.aruita),
 		tomatta = if jotai.tomatta then true else nil,
 		hidan = round(jotai.hidan),
+		fukuhei = jotai.fukuhei,
+		at = now,
 	}
 	local jonin = find(id)
 	if not jonin or Jonin.isDefeated(jonin) then
@@ -1589,6 +1600,23 @@ local function describeAtozusari(id: string, now: number): { [string]: any }?
 	}
 end
 
+-- 窓口の DumpJonin の、最後に終えた隙の記録。終えてからの秒 ago を添える（#113。無ければ nil）
+local function describeAtozusariOwari(id: string, now: number): { [string]: any }?
+	local owari = atozusariOwariOf[id]
+	if not owari then
+		return nil
+	end
+	return {
+		riyu = owari.riyu,
+		byo = owari.byo,
+		aruita = owari.aruita,
+		tomatta = owari.tomatta,
+		hidan = owari.hidan,
+		fukuhei = owari.fukuhei,
+		ago = round(now - owari.at),
+	}
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpJonin",
@@ -1602,7 +1630,7 @@ local function registerDebugCommands()
 			.. "部隊の交戦で最後の間隔に上忍同士の戦いで攻撃した相手の上忍 joninAite と、攻撃してきた上忍の並び joninKogekisha（#89）。"
 			.. "伏兵の奇襲のきっかけで攻撃せずに後ずさる隙の間の将（#113）は atozusari（残りの秒 nokori・後ずさった距離 aruita・最後の一歩を"
 			.. "壁か岩か範囲の外で止められたか tomatta・隙の間に受けたダメージ hidan・きっかけの伏兵部隊 fukuhei）、隙を終えた将は"
-			.. "atozusariOwari（理由 riyu は Jikan 秒が過ぎた・Gekiha 倒れた・Madoguchi 窓口で外した、隙の秒 byo・aruita・tomatta・hidan））を"
+			.. "atozusariOwari（理由 riyu は Jikan 秒が過ぎた・Gekiha 倒れた・Madoguchi 窓口で外した、隙の秒 byo・aruita・tomatta・hidan・きっかけの伏兵部隊 fukuhei・終えてからの秒 ago））を"
 			.. " JSON で返す",
 		function()
 			local result = {}
@@ -1661,7 +1689,7 @@ local function registerDebugCommands()
 					joninKogekisha = joninKogekishaOf[jonin.id],
 					-- 伏兵の奇襲のきっかけの隙（#113）と、最後に終えた隙
 					atozusari = describeAtozusari(jonin.id, now),
-					atozusariOwari = atozusariOwariOf[jonin.id],
+					atozusariOwari = describeAtozusariOwari(jonin.id, now),
 				})
 			end
 			return HttpService:JSONEncode(result)
