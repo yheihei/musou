@@ -655,7 +655,7 @@ local function syncHyorokoFuda(sumaho: boolean)
 end
 
 -- 兵糧庫の札が届いたら、次の選び直しの間隔を待たずに自分の画面に合わせる。workspace.Hikei とその下の Hyoroko は、
--- まだ無ければできたときから見る
+-- まだ無ければできたときから見る（戦闘の最初の兵糧庫は workspace.Hikei ごと札まで一度に届くので、見始めたときにも合わせる）
 local function watchHyorokoFuda()
 	local function watchFolder(folder: Instance)
 		folder.DescendantAdded:Connect(function(descendant)
@@ -663,6 +663,7 @@ local function watchHyorokoFuda()
 				syncHyorokoFuda(Ui.isSumaho())
 			end
 		end)
+		syncHyorokoFuda(Ui.isSumaho())
 	end
 	local function watchRoot(root: Instance)
 		local folder = root:FindFirstChild(HYOROKO_FOLDER)
