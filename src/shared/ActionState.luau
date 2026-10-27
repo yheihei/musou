@@ -11,7 +11,10 @@
 -- - 続き（Next）のある行動は、終わったときに先行入力より先に続きの行動を始める（ダウンの後の起き上がりなど）。
 --   先行入力は捨てずに持ち越し、続きの行動の受付が始まった時点で始める（ガードで受けた硬直と緊急回避の後にガードを
 --   押したままガードへ戻ったら、硬直と回避の間に押した通常攻撃を、ガードからすぐに出す。#56）。続きと同じ行動の先行入力は捨てる
--- - 行動を始められるかは呼び出し側が timelineOf で決める。nil を返した入力は捨てる
+-- - 行動を始められるかは呼び出し側が timelineOf で決める。nil を返した入力は捨てる。timelineOf には、そのときの状態
+--   （終わった行動を待機に戻し、続きの行動を始めた後）も渡す。今の行動の最中だけ受ける入力（ガードの最中の緊急回避など）は、
+--   先行入力を始める時点の行動でも確かめられる（ガードで受けた硬直の間の緊急回避を、ガードへ戻ってから出す。#56）
+-- - 先行入力だけを捨てるときは discard を使う（ガードを離したときの先行入力の緊急回避など）
 
 local Config = require("./Config")
 
@@ -27,8 +30,9 @@ export type State = {
 	bufferedAt: number,
 }
 
--- 行動を始めるときにタイムラインを引く関数。始められないなら nil を返す
-export type TimelineOf = (action: string) -> Timeline?
+-- 行動を始めるときにタイムラインを引く関数。始められないなら nil を返す。
+-- state はそのときの状態（終わった行動を待機に戻し、続きの行動を始めた後）。step の外から呼ぶときは省ける
+export type TimelineOf = (action: string, state: State?) -> Timeline?
 
 local ActionState = {}
 
@@ -85,7 +89,7 @@ function ActionState.step(
 	local chained: string? = nil
 	local finished = state.timeline
 	if next.action == nil and state.action ~= nil and finished and finished.Next then
-		local timeline = timelineOf(finished.Next)
+		local timeline = timelineOf(finished.Next, next)
 		if timeline then
 			chained = finished.Next
 			local buffered, bufferedAt = next.buffered, next.bufferedAt
@@ -98,7 +102,7 @@ function ActionState.step(
 	end
 
 	if input ~= nil then
-		local timeline = timelineOf(input)
+		local timeline = timelineOf(input, next)
 		if timeline == nil then
 			return next, chained
 		end
@@ -117,7 +121,7 @@ function ActionState.step(
 	end
 	local buffered = next.buffered
 	if buffered ~= nil and ActionState.isCancelable(next, now) then
-		local timeline = timelineOf(buffered)
+		local timeline = timelineOf(buffered, next)
 		if timeline == nil then
 			next = table.clone(next)
 			next.buffered = nil
@@ -142,10 +146,16 @@ function ActionState.finish(state: State, action: string): State
 		next.action = nil
 		next.timeline = nil
 	end
-	if next.buffered == action then
-		next = if next == state then table.clone(next) else next
-		next.buffered = nil
+	return ActionState.discard(next, action)
+end
+
+-- 先行入力が action なら捨てる。今の行動はそのまま。引数の状態は書き換えない
+function ActionState.discard(state: State, action: string): State
+	if state.buffered ~= action then
+		return state
 	end
+	local next = table.clone(state)
+	next.buffered = nil
 	return next
 end
 

@@ -1,7 +1,13 @@
 --!strict
--- 緊急回避。ガード中に方向を入れて出す回避の、続けて出した回数と後隙とタイムラインを求める。
+-- 緊急回避。ガード中に方向を入れて出す回避の、入力を受けるかと、続けて出した回数と後隙とタイムラインを求める。
 -- 数値は Config.luau の KinkyuKaihi 節にある。時刻は引数で受け取り、Roblox の API は使わない。
 --
+-- - 入力を受けるのは、ガードを押している間の、ガードの最中とガードで受けた硬直（GuardHit）の最中だけ（isUketsuke）。
+--   ガードの最中はすぐに出す。ガードで受けた硬直の間の入力は先行入力（ActionState）として1つだけ持ち、硬直が明けて
+--   ガードへ戻った後の受付で1回だけ出す（#56 の PM判断 2026-10-27 13:51 の1。方向を倒し直さなくても出す）。
+--   先行入力を始める時点でもガードの最中かを確かめるので、ガードを離してガードへ戻らなければ出さない。
+--   時間切れ（BufferTime）・被弾の中断（ガードで受け直した硬直を含む）・後の入力の上書きで捨てるのは、ほかの先行入力と同じ。
+--   クライアントは方向を入れ始めたときだけ送るので、押しっぱなしの方向から続けては出ない
 -- - 続けて出すほど後隙が伸び、上限で止まる
 -- - 続けた回数は、前の回避を始めてから ChainDecay 秒ごとに1つ減る
 -- - 動いている間（Active）の前半 Invulnerable 秒は無敵にする（無敵の判定は Damage.luau）
@@ -18,8 +24,20 @@ export type Chain = {
 
 local KinkyuKaihi = {}
 
+-- 最中に緊急回避の入力を受ける行動。ガードはすぐに出し、ガードで受けた硬直は先行入力にしてガードへ戻った後に出す
+local UKETSUKE: { [string]: boolean } = {
+	Guard = true,
+	GuardHit = true,
+}
+
 local function paramsOf(params: Params?): Params
 	return params or Config.KinkyuKaihi
+end
+
+-- 緊急回避の入力を受けるか。action は今の行動（待機は nil）、guardHeld はガードを押しているか。
+-- ガードを押している間の、ガードとガードで受けた硬直の最中だけ true
+function KinkyuKaihi.isUketsuke(action: string?, guardHeld: boolean): boolean
+	return guardHeld and action ~= nil and UKETSUKE[action] == true
 end
 
 function KinkyuKaihi.newChain(): Chain

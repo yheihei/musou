@@ -22,7 +22,10 @@
 --   反撃が終わったときにガードを押したままならガードに戻る。ガードを離した後のチャージ攻撃は今までどおり C1〜C6。
 --   試行とガードの成功の結果は、プレイヤーごとに新しいものから COUNTER_LOG_MAX 件を覚える（guardCounterOf。窓口の DumpGuardCounter）
 -- - 緊急回避はガードの最中だけ出せ、入れた方向へサーバーの拘束で動かす。続けて出すほど後隙が伸びる
---   （計算は ReplicatedStorage.Shared.KinkyuKaihi）。出したときにプレイヤーの位置で効果音（KinkyuKaihi）を鳴らす
+--   （計算は ReplicatedStorage.Shared.KinkyuKaihi）。出したときにプレイヤーの位置で効果音（KinkyuKaihi）を鳴らす。
+--   ガードを押したまま、ガードで受けた硬直の間に届いた緊急回避は先行入力にし、硬直が明けてガードへ戻った後に1回だけ出す
+--   （#56 の PM判断 2026-10-27 13:51 の1。受けるかは KinkyuKaihi.isUketsuke で、先行入力を始める時点の行動でも確かめる）。
+--   ガードを離したら先行入力の緊急回避も捨てる。被弾の中断・イベントシーン・時間切れで捨てるのは、ほかの先行入力と同じ
 -- - イベントシーンのフェーズの間は行動を受け付けない。ガードを離す入力だけは受け、押したままにならないようにする。
 --   受けておいた先行入力も捨て、ガードを押したままでもガードに戻さない（始まっていた行動は最後まで進める）
 -- - ロビーとリザルトのフェーズの間と、待機中の人（出撃中に入ってロビーで待つ人）からも、ガードを離す入力のほかは受け付けない。
@@ -323,9 +326,10 @@ local function onStarted(player: Player, action: string, t: number, timeline: Ac
 	started:Fire(player, action, t)
 end
 
--- 行動を始めるときのタイムライン。被弾の反応は Config から、ガードはここで、ほかは登録した中身から引く
+-- 行動を始めるときのタイムライン。被弾の反応は Config から、ガードはここで、ほかは登録した中身から引く。
+-- state は状態遷移が渡すそのときの状態（省いたら今の状態）
 local function timelineFor(player: Player, t: number): ActionState.TimelineOf
-	return function(action: string): ActionState.Timeline?
+	return function(action: string, state: ActionState.State?): ActionState.Timeline?
 		local reaction = REACTIONS[action]
 		if reaction then
 			return reaction
@@ -337,9 +341,10 @@ local function timelineFor(player: Player, t: number): ActionState.TimelineOf
 			end
 			return GUARD
 		elseif action == Actions.KinkyuKaihi then
-			-- ガードの最中だけ出せる
-			local machine = machines[player]
-			if not machine or machine.action ~= Actions.Guard or not kaihiDirections[player] then
+			-- ガードを押している間の、ガードの最中だけ出せる。ガードで受けた硬直の最中は先行入力にし、ガードへ戻った後に出す（#56）
+			local machine = state or machines[player]
+			local current = if machine then machine.action else nil
+			if not KinkyuKaihi.isUketsuke(current, guardHeld[player] == true) or not kaihiDirections[player] then
 				return nil
 			end
 			return KinkyuKaihi.timeline(KinkyuKaihi.nextCount(chainOf(player), t))
@@ -433,7 +438,8 @@ function ActionService.guardCounterOf(player: Player): (GuardCounter.State, { Co
 	return counterOf(player), counterLogs[player] or {}
 end
 
--- ガードを離す。ガードの最中なら待機に戻し、先行入力のガードは捨てる。ガードカウンターの待っている試行とガードの成功も捨てる
+-- ガードを離す。ガードの最中なら待機に戻し、先行入力のガードと緊急回避（ガードで受けた硬直の間に入れたもの。#56）は捨てる。
+-- ガードカウンターの待っている試行とガードの成功も捨てる
 local function releaseGuard(player: Player)
 	guardHeld[player] = false
 	counters[player] = GuardCounter.release(counterOf(player))
@@ -441,7 +447,7 @@ local function releaseGuard(player: Player)
 	if not machine then
 		return
 	end
-	local next = ActionState.finish(machine, Actions.Guard)
+	local next = ActionState.discard(ActionState.finish(machine, Actions.Guard), Actions.KinkyuKaihi)
 	machines[player] = next
 	if machine.action == Actions.Guard and next.action == nil then
 		publish(player, nil, nil, ActionService.now())
@@ -615,7 +621,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpAction",
 		"<プレイヤー名>",
-		`今の行動・ガードを押しているか・受け取った行動（新しい順に {RECEIVED_MAX} 件まで。ago は受け取ってからの秒数）を JSON で返す`,
+		`今の行動・先行入力（buffered。持っていなければ省く。bufferedAgo は持ってからの秒数）・ガードを押しているか・`
+			.. `受け取った行動（新しい順に {RECEIVED_MAX} 件まで。ago は受け取ってからの秒数）を JSON で返す`,
 		function(name)
 			local player = DebugCommand.findPlayer(name)
 			local now = os.clock()
@@ -630,8 +637,12 @@ local function registerDebugCommands()
 					valid = entry.valid,
 				})
 			end
+			local machine = machines[player]
+			local buffered = if machine then machine.buffered else nil
 			return HttpService:JSONEncode({
 				action = ActionService.current(player),
+				buffered = buffered,
+				bufferedAgo = if machine and buffered then round2(ActionService.now() - machine.bufferedAt) else nil,
 				guardHeld = guardHeld[player] == true,
 				received = list,
 			})

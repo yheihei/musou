@@ -298,6 +298,235 @@ test(
 	end
 )
 
+-- ActionService の timelineFor と同じ決まり。ガードは押している間だけ始め、緊急回避は押している間の、
+-- ガードとガードで受けた硬直の最中だけ受ける（KinkyuKaihi.isUketsuke に、状態遷移が渡すそのときの行動を渡す）。
+-- airborne はガードを始められない空中の間（押したままでもガードへ戻らない）
+type Kaihi = { held: boolean, airborne: boolean }
+local function kaihiOf(input: Kaihi): ActionState.TimelineOf
+	return function(action: string, state: ActionState.State?): ActionState.Timeline?
+		if action == "Guard" then
+			return if input.held and not input.airborne then GUARD else nil
+		elseif action == "KinkyuKaihi" then
+			if not KinkyuKaihi.isUketsuke(if state then state.action else nil, input.held) then
+				return nil
+			end
+			return KinkyuKaihi.timeline(1)
+		end
+		return timelines[action] or (Config.Action :: any)[action]
+	end
+end
+
+local GUARD_HIT = Config.Action.GuardHit
+local GUARD_HIT_ENDS = ActionState.duration(GUARD_HIT)
+local FRAME = 1 / 60
+
+-- from から to まで 1/60 秒ごとに進め、始めた行動を順に返す
+local function run(
+	state: ActionState.State,
+	from: number,
+	to: number,
+	timelineOfKaihi: ActionState.TimelineOf
+): (ActionState.State, { string })
+	local started = {}
+	local t = from
+	while t <= to + 1e-9 do
+		local action
+		state, action = ActionState.step(state, t, nil, timelineOfKaihi, Config.Action.BufferTime)
+		if action then
+			table.insert(started, action)
+		end
+		t += FRAME
+	end
+	return state, started
+end
+
+test(
+	"ガードを押したまま、ガードで受けた硬直の間に入れた緊急回避は、先行入力にしてガードへ戻った後に1回だけ出す（#56）",
+	function()
+		local timelineOfKaihi = kaihiOf({ held = true, airborne = false })
+		local hit = ActionState.interrupt("GuardHit", 0, GUARD_HIT)
+		local buffered, started = ActionState.step(hit, 0.1, "KinkyuKaihi", timelineOfKaihi, Config.Action.BufferTime)
+		-- 硬直の最中はまだ出さない（硬直は延びも縮みもしない）
+		expect(started).toBe(nil)
+		expect(buffered.action).toBe("GuardHit")
+		expect(buffered.startedAt).toBe(0)
+		expect(buffered.buffered).toBe("KinkyuKaihi")
+		local back, chained = ActionState.step(buffered, GUARD_HIT_ENDS, nil, timelineOfKaihi, Config.Action.BufferTime)
+		expect(chained).toBe("Guard")
+		expect(back.buffered).toBe("KinkyuKaihi")
+		local dodging, dodged =
+			ActionState.step(back, GUARD_HIT_ENDS + FRAME, nil, timelineOfKaihi, Config.Action.BufferTime)
+		expect(dodged).toBe("KinkyuKaihi")
+		expect(dodging.buffered).toBe(nil)
+		-- 回避が終わったらガードへ戻り、方向を入れ直さない限り（クライアントは入れ始めたときだけ送る）続けて出さない
+		local after, list = run(dodging, GUARD_HIT_ENDS + 2 * FRAME, GUARD_HIT_ENDS + 3, timelineOfKaihi)
+		expect(list).toEqual({ "Guard" })
+		expect(after.action).toBe("Guard")
+	end
+)
+
+test(
+	"硬直が明けた瞬間（ガードへ戻る前）に届いた緊急回避は、ガードへ戻ってすぐに出す（#56）",
+	function()
+		local timelineOfKaihi = kaihiOf({ held = true, airborne = false })
+		local hit = ActionState.interrupt("GuardHit", 0, GUARD_HIT)
+		local next, started =
+			ActionState.step(hit, GUARD_HIT_ENDS, "KinkyuKaihi", timelineOfKaihi, Config.Action.BufferTime)
+		expect(started).toBe("KinkyuKaihi")
+		expect(next.action).toBe("KinkyuKaihi")
+	end
+)
+
+test(
+	"ガードを離したら、ガードで受けた硬直の間に入れた緊急回避は出さない（#56）",
+	function()
+		local input = { held = true, airborne = false }
+		local timelineOfKaihi = kaihiOf(input)
+		local buffered = ActionState.step(
+			ActionState.interrupt("GuardHit", 0, GUARD_HIT),
+			0.05,
+			"KinkyuKaihi",
+			timelineOfKaihi,
+			Config.Action.BufferTime
+		)
+		expect(buffered.buffered).toBe("KinkyuKaihi")
+		-- ActionService の releaseGuard と同じく、離したら先行入力のガードと緊急回避を捨てる。硬直はそのまま
+		input.held = false
+		local released = ActionState.discard(ActionState.finish(buffered, "Guard"), "KinkyuKaihi")
+		expect(released.action).toBe("GuardHit")
+		expect(released.startedAt).toBe(0)
+		expect(released.buffered).toBe(nil)
+		local after, list = run(released, 0.1, 1, timelineOfKaihi)
+		expect(list).toEqual({})
+		expect(after.action).toBe(nil)
+
+		-- 先行入力が残っていても、始める時点でガードを押していなければ始めずに捨てる
+		local kept, listKept = run(buffered, 0.1, 1, timelineOfKaihi)
+		expect(listKept).toEqual({})
+		expect(kept.action).toBe(nil)
+		expect(kept.buffered).toBe(nil)
+	end
+)
+
+test(
+	"押したままでもガードへ戻れなければ（空中など）、先行入力の緊急回避は始めずに捨てる",
+	function()
+		local input = { held = true, airborne = false }
+		local timelineOfKaihi = kaihiOf(input)
+		local buffered = ActionState.step(
+			ActionState.interrupt("GuardHit", 0, GUARD_HIT),
+			0.1,
+			"KinkyuKaihi",
+			timelineOfKaihi,
+			Config.Action.BufferTime
+		)
+		input.airborne = true
+		local after, list = run(buffered, 0.15, 1, timelineOfKaihi)
+		expect(list).toEqual({})
+		expect(after.action).toBe(nil)
+		expect(after.buffered).toBe(nil)
+	end
+)
+
+test(
+	"ガードで受け直して硬直をやり直したら（被弾の中断）、先行入力の緊急回避は捨てる（#56）",
+	function()
+		local timelineOfKaihi = kaihiOf({ held = true, airborne = false })
+		local buffered = ActionState.step(
+			ActionState.interrupt("GuardHit", 0, GUARD_HIT),
+			0.1,
+			"KinkyuKaihi",
+			timelineOfKaihi,
+			Config.Action.BufferTime
+		)
+		expect(buffered.buffered).toBe("KinkyuKaihi")
+		-- DamageService はガードで受け直すたびに ActionService.interrupt で硬直を始め直す
+		local again = ActionState.interrupt("GuardHit", 0.2, GUARD_HIT)
+		expect(again.buffered).toBe(nil)
+		local after, list = run(again, 0.2 + FRAME, 1.5, timelineOfKaihi)
+		expect(list).toEqual({ "Guard" })
+		expect(after.action).toBe("Guard")
+	end
+)
+
+test("先行入力の緊急回避も BufferTime を過ぎると捨てる", function()
+	local timelineOfKaihi = kaihiOf({ held = true, airborne = false })
+	-- 今の値は硬直（0.25 秒）が BufferTime（0.4 秒）より短く、硬直の間の入力は時間切れにならない
+	expect(GUARD_HIT_ENDS < Config.Action.BufferTime).toBe(true)
+	local short = 0.1
+	local buffered =
+		ActionState.step(ActionState.interrupt("GuardHit", 0, GUARD_HIT), 0.1, "KinkyuKaihi", timelineOfKaihi, short)
+	local back, chained = ActionState.step(buffered, GUARD_HIT_ENDS, nil, timelineOfKaihi, short)
+	expect(chained).toBe("Guard")
+	expect(back.buffered).toBe(nil)
+	local _, started = ActionState.step(back, GUARD_HIT_ENDS + FRAME, nil, timelineOfKaihi, short)
+	expect(started).toBe(nil)
+end)
+
+test(
+	"ガードで受けた硬直の間の緊急回避と通常攻撃は、先行入力の1つの枠で後の入力が勝つ（#56）",
+	function()
+		local timelineOfKaihi = kaihiOf({ held = true, airborne = false })
+		local hit = ActionState.interrupt("GuardHit", 0, GUARD_HIT)
+		local kaihiThenAttack = ActionState.step(
+			ActionState.step(hit, 0.05, "KinkyuKaihi", timelineOfKaihi, Config.Action.BufferTime),
+			0.1,
+			"Attack",
+			timelineOfKaihi,
+			Config.Action.BufferTime
+		)
+		expect(kaihiThenAttack.buffered).toBe("Attack")
+		local _, first = run(kaihiThenAttack, GUARD_HIT_ENDS, GUARD_HIT_ENDS + FRAME, timelineOfKaihi)
+		expect(first).toEqual({ "Guard", "Attack" })
+
+		local attackThenKaihi = ActionState.step(
+			ActionState.step(hit, 0.05, "Attack", timelineOfKaihi, Config.Action.BufferTime),
+			0.1,
+			"KinkyuKaihi",
+			timelineOfKaihi,
+			Config.Action.BufferTime
+		)
+		expect(attackThenKaihi.buffered).toBe("KinkyuKaihi")
+		local _, second = run(attackThenKaihi, GUARD_HIT_ENDS, GUARD_HIT_ENDS + FRAME, timelineOfKaihi)
+		expect(second).toEqual({ "Guard", "KinkyuKaihi" })
+	end
+)
+
+test(
+	"ガードとガードで受けた硬直のほかの最中の緊急回避は、今までどおり先行入力にせず捨てる",
+	function()
+		local timelineOfKaihi = kaihiOf({ held = true, airborne = false })
+		for _, case in
+			{
+				{ action = "Attack", timeline = ATTACK },
+				{ action = "Flinch", timeline = Config.Action.Flinch },
+				{ action = "KinkyuKaihi", timeline = KinkyuKaihi.timeline(1) },
+			}
+		do
+			local state = ActionState.interrupt(case.action, 0, case.timeline)
+			local next, started =
+				ActionState.step(state, 0.05, "KinkyuKaihi", timelineOfKaihi, Config.Action.BufferTime)
+			expect(started).toBe(nil)
+			expect(next.buffered).toBe(nil)
+		end
+		-- ガードの最中は今までどおりすぐに出す
+		local guarding = ActionState.step(ActionState.new(), 0, "Guard", timelineOfKaihi, Config.Action.BufferTime)
+		local _, started = ActionState.step(guarding, 1, "KinkyuKaihi", timelineOfKaihi, Config.Action.BufferTime)
+		expect(started).toBe("KinkyuKaihi")
+	end
+)
+
+test("discard は先行入力だけを捨て、今の行動は続ける", function()
+	local state = step(ActionState.new(), 0, "Attack")
+	state = step(state, 0.1, "Attack")
+	expect(ActionState.discard(state, "ChargeKogeki")).toBe(state)
+	local dropped = ActionState.discard(state, "Attack")
+	expect(dropped.action).toBe("Attack")
+	expect(dropped.startedAt).toBe(0)
+	expect(dropped.buffered).toBe(nil)
+	expect(state.buffered).toBe("Attack")
+end)
+
 test("攻撃の速さで時間を割り、前進量はそのまま", function()
 	local timeline: ActionState.Timeline = {
 		Startup = 0.1,

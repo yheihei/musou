@@ -16,6 +16,21 @@ local PARAMS: KinkyuKaihi.Params = {
 	ChainDecay = 0.6,
 }
 
+test(
+	"入力を受けるのは、ガードを押している間のガードとガードで受けた硬直の最中だけ（#56）",
+	function()
+		expect(KinkyuKaihi.isUketsuke("Guard", true)).toBe(true)
+		expect(KinkyuKaihi.isUketsuke("GuardHit", true)).toBe(true)
+		-- ガードを離した後に残った硬直と、離した後の待機では受けない
+		expect(KinkyuKaihi.isUketsuke("GuardHit", false)).toBe(false)
+		expect(KinkyuKaihi.isUketsuke("Guard", false)).toBe(false)
+		expect(KinkyuKaihi.isUketsuke(nil, true)).toBe(false)
+		for _, action in { "KinkyuKaihi", "Attack", "ChargeKogeki", "GuardCounter", "Flinch", "Down", "GetUp", "Ougi" } do
+			expect(KinkyuKaihi.isUketsuke(action, true)).toBe(false)
+		end
+	end
+)
+
 test("1回目の後隙は Recovery", function()
 	local count = KinkyuKaihi.nextCount(KinkyuKaihi.newChain(), 10, PARAMS)
 	expect(count).toBe(1)
