@@ -59,6 +59,7 @@
 -- - 部隊を率いているが、部隊へ戻る道を自分の軍を止める落石の岩に切られ、迂回路も無い上忍（JoninService.isKirihanashi。#129 の
 --   PM判断 2026-10-22 09:45）も、部隊を失った上忍と同じ判断で、今いる側から行ける合流先の拠点へ歩かせるか、その場で防備させる。
 --   判断には、道の障壁の計算で求めた、岩を越えずに向かえる拠点（MichiShohekiService.hashi）を渡す（岩の向こうの拠点から測らない）。
+--   障壁を置いていなければ、部隊と同じく岩（RakusekiService.iwaListOf）を渡し、道に沿って岩の側から測る（#114）。
 --   上忍が岩を回る迂回路で通り抜けない拠点（自分の軍でない拠点）は、MichiShohekiService.setTooranaiProvider で渡す
 -- - 軍団の帳簿の再編（#181。今は入らない。2026-10-23 00:38 の PM判断で補充の帰還を、2026-10-23 20:00 の PM判断で再起の後の
 --   再編をやめた。差し替えの仕組みは窓口と記録の互換のために残す）では、GundanService が目的地を差し替える。再編中は再編先に
@@ -386,11 +387,18 @@ end
 
 -- 部隊を失った上忍（と、部隊へ戻る道を落石の岩に切られた上忍）を判断に渡す形にする（thinkJonin と shindanOf が使う）。
 -- 道の障壁の上で自分の軍を止める落石の岩があれば、岩を越えずに向かえる拠点（hashi）も渡す（#129 の PM判断 2026-10-22 09:45）。
+-- 障壁を置いていなければ、代わりに岩（iwa。部隊と同じ）を渡す（#114 の PM判断 2026-10-27 11:46 の4。データの歩きが岩の手前で
+-- 止まるので、岩の向こうの拠点から測らない）。
 -- 部隊へ戻る道を切られた上忍がまだどこにも着いていなければ、今いる拠点の中を最後に着いた拠点とみなす
 local function joninInputOf(jonin: Jonin.Jonin): Hoshin.Jonin
 	local kyoten = JoninService.kyotenOf(jonin.id)
 	if not kyoten and JoninService.isKirihanashi(jonin.id) then
 		kyoten = KyotenService.kyotenAt(jonin.position)
+	end
+	local iwa: { Rakuseki.Fusagi }? = nil
+	if not MichiShohekiService.isActive() then
+		local list = RakusekiService.iwaListOf(jonin.gun)
+		iwa = if #list > 0 then list else nil
 	end
 	return {
 		id = jonin.id,
@@ -403,6 +411,7 @@ local function joninInputOf(jonin: Jonin.Jonin): Hoshin.Jonin
 		override = JoninService.isOverridden(jonin.id),
 		previous = joninDecisions[jonin.id],
 		hashi = MichiShohekiService.hashi(jonin.position.x, jonin.position.z, jonin.gun),
+		iwa = iwa,
 	}
 end
 

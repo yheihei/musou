@@ -44,6 +44,13 @@
 -- - 迂回路も無ければ、nextPoint は今の位置を返す（岩へ向かって押し付けない。行き先は上忍の帰還先の選び直しで替える）。
 --   tsujiru で行き先へ行けるか、hashiOf で、岩を越えずほかの拠点を通らずに向かえる拠点（方針の判断の測り始め）を求める
 -- - 岩の並びを渡さないか空なら、今までの歩きのまま（今までと同じ値を返す）
+--
+-- 道の障壁を置いていないとき（hani を渡さない。試験用ステージなど）の岩（#114 の PM判断 2026-10-27 11:46 の4「道の障壁なしでも
+-- 実体化していない将が岩を抜ける件は、画面内外で岩の移動遮断を揃える既存方針の不整合として修正」）
+-- - aruku・tsujiru・iwaKakaru・iwaKoeru は、hani が無くても kisei の岩の並びを見る。岩の線は岩の並びの端まで（狭めの岩が無いので
+--   延ばさない）。迂回路は探さない（壁の無い所の回り道は作らない）
+-- - aruku はまっすぐ歩き、岩の体の手前 FUSAGI_MAE で止まり、岩の体の中からも岩の線を越えて向こうへは出ない。岩越しに近いだけでは
+--   着いたとしない。tsujiru は、まっすぐの線分が岩の並びにかからなければ行ける（かかれば部隊へ戻る道を切られた上忍になる）
 
 local Config = require("./Config")
 
@@ -1247,10 +1254,11 @@ local function fusagiKey(fusagi: { Shikaku }): string
 end
 
 -- 岩の並びの体の四角と、岩の並ぶ線。線は、岩の並びの真ん中を通る並ぶ向きの線を、岩の並びの端と、同じ落石地点の狭めの岩の
--- 外の端まで延ばしたもの（狭めの岩と落石の岩で、岩の並ぶ線の上の通れる幅を端から端まで塞ぐ）
-local function iwaOf(hani: TsukoHani, s: Shikaku): Iwa
+-- 外の端まで延ばしたもの（狭めの岩と落石の岩で、岩の並ぶ線の上の通れる幅を端から端まで塞ぐ）。hani が無ければ（道の障壁を
+-- 置いていない）狭めの岩も無いので、岩の並びの端まで
+local function iwaOf(hani: TsukoHani?, s: Shikaku): Iwa
 	local lo, hi = -s.hu, s.hu
-	for _, sebame in hani.sebame do
+	for _, sebame in if hani then hani.sebame else {} do
 		if sebame.ref == s.ref then
 			for _, corner in cornersOf(sebame) do
 				local u = localOf(s, corner.x, corner.z)
@@ -1264,10 +1272,10 @@ local function iwaOf(hani: TsukoHani, s: Shikaku): Iwa
 	return { f = s, ax = ax, az = az, bx = bx, bz = bz }
 end
 
--- 岩の並びの一覧（岩の並びごとに1回だけ作る）
-local function iwaListOf(hani: TsukoHani, fusagi: { Shikaku }): { Iwa }
+-- 岩の並びの一覧（hani があれば、岩の並びごとに1回だけ作る）
+local function iwaListOf(hani: TsukoHani?, fusagi: { Shikaku }): { Iwa }
 	local key = `iwa:{fusagiKey(fusagi)}`
-	local cached = hani.kyasshu[key]
+	local cached = if hani then hani.kyasshu[key] else nil
 	if cached then
 		return cached
 	end
@@ -1275,7 +1283,9 @@ local function iwaListOf(hani: TsukoHani, fusagi: { Shikaku }): { Iwa }
 	for _, s in fusagi do
 		table.insert(list, iwaOf(hani, s))
 	end
-	hani.kyasshu[key] = list
+	if hani then
+		hani.kyasshu[key] = list
+	end
 	return list
 end
 
@@ -1719,8 +1729,9 @@ end
 -- 個体として出ていない上忍のデータの位置を、(fx, fz) から (tx, tz) へ kyori だけ歩かせる（#129 の PM判断 2026-10-21 22:20。
 -- 見ていない間だけ道を無視しない）。hani があれば、個体と同じ次の点（nextPoint。縁から fuchi 内側）をたどって壁を回り込み、
 -- 範囲の中から範囲の外を横切る区間へは進まない（範囲の外にいれば、まず範囲の中へ戻る）。行き先は範囲の中へ寄せ、
--- 越えられない四角（kisei の fusagi。落石の岩の並び）の手前 FUSAGI_MAE で止まる。hani が無ければ (tx, tz) へまっすぐ歩く。
--- kisei に岩の並びがあれば、次の点は岩の並びを除いた迂回路をたどり、迂回路も無ければその場にとどまる（#129 の PM判断
+-- 越えられない四角（kisei の fusagi。落石の岩の並び）の手前 FUSAGI_MAE で止まる。hani が無ければ (tx, tz) へまっすぐ歩き、
+-- kisei の岩の並びがあれば、岩の体の手前 FUSAGI_MAE で止まり、岩の体の中からも岩の線を越えて向こうへは出ない（迂回路は探さない。
+-- #114 の PM判断 2026-10-27 11:46 の4）。hani があり kisei に岩の並びがあれば、次の点は岩の並びを除いた迂回路をたどり、迂回路も無ければその場にとどまる（#129 の PM判断
 -- 2026-10-22 09:45。岩の手前で待ち続けない）。行き先から tomari の距離まで、まっすぐ見通せる所（岩の並びにもかからない所）で
 -- 近づいたら着いたとする（壁越しに近いだけでは着かない）。歩いた後の位置と、着いたか、余った距離（着いたときに使わなかった距離）を返す
 function MichiShoheki.aruku(
@@ -1737,16 +1748,45 @@ function MichiShoheki.aruku(
 	local stop = math.max(tomari or 0, 0)
 	local rest = math.max(kyori, 0)
 	if not hani then
+		-- 道の障壁を置いていない。まっすぐ歩き、kisei の岩の並びがあれば越えない（#114 の PM判断 2026-10-27 11:46 の4）
+		local fusagi = if kisei and #kisei.fusagi > 0 then kisei.fusagi else nil
+		local nashiIwa = if fusagi then iwaListOf(nil, fusagi) else nil
 		local gap = distance(fx, fz, tx, tz)
 		local remaining = gap - stop
 		if remaining <= EPS then
+			-- 行き先との間に岩の並びがあれば、近くても着いたとしない
+			if nashiIwa and iwaKakaru(nashiIwa, fx, fz, tx, tz) then
+				return fx, fz, false, 0
+			end
 			return fx, fz, true, rest
 		end
 		local ux, uz = (tx - fx) / gap, (tz - fz) / gap
-		if rest >= remaining - EPS then
-			return tx - ux * stop, tz - uz * stop, true, math.max(rest - remaining, 0)
+		local tsuku = rest >= remaining - EPS
+		local step = if tsuku then remaining else rest
+		local ex, ez = fx + ux * rest, fz + uz * rest
+		if tsuku then
+			ex, ez = tx - ux * stop, tz - uz * stop
 		end
-		return fx + ux * rest, fz + uz * rest, false, 0
+		if fusagi and nashiIwa then
+			-- 岩の体へ入る一歩は、岩の体の手前 FUSAGI_MAE で止める
+			local t = fusagiT(fusagi, fx, fz, ex, ez)
+			if t then
+				local mae = math.max(step * t - FUSAGI_MAE, 0)
+				return fx + ux * mae, fz + uz * mae, false, 0
+			end
+			-- 岩の体の中から、岩の線を越えて向こうへは出ない（今いる側へは出られる）
+			if iwaKakaru(nashiIwa, fx, fz, ex, ez) then
+				return fx, fz, false, 0
+			end
+		end
+		if tsuku then
+			-- 着く位置から行き先までの間に岩の並びがあれば、着く位置まで歩いても着いたとしない
+			if nashiIwa and iwaKakaru(nashiIwa, ex, ez, tx, tz) then
+				return ex, ez, false, 0
+			end
+			return ex, ez, true, math.max(rest - remaining, 0)
+		end
+		return ex, ez, false, 0
 	end
 	local f = fuchi or 0
 	local fusagi = if kisei then kisei.fusagi else nil
@@ -1799,9 +1839,11 @@ function MichiShoheki.aruku(
 end
 
 -- (fx, fz) から (tx, tz) へ、決まり kisei の歩き（nextPoint と同じ）で行けるか。岩の並びが無ければ true（今までどおり）。
--- 範囲の外の点は nextPoint と同じく中へ寄せてから見る。行き先へまっすぐ行けるか、迂回路があれば true
+-- 範囲の外の点は nextPoint と同じく中へ寄せてから見る。行き先へまっすぐ行けるか、迂回路があれば true。
+-- hani が無ければ（道の障壁を置いていない）、まっすぐの線分が岩の並びにかからなければ true（迂回路は探さない。aruku と同じ。
+-- #114 の PM判断 2026-10-27 11:46 の4）
 function MichiShoheki.tsujiru(
-	hani: TsukoHani,
+	hani: TsukoHani?,
 	fx: number,
 	fz: number,
 	tx: number,
@@ -1809,6 +1851,9 @@ function MichiShoheki.tsujiru(
 	fuchi: number?,
 	kisei: Kisei?
 ): boolean
+	if not hani then
+		return not MichiShoheki.iwaKakaru(nil, fx, fz, tx, tz, kisei)
+	end
 	local f = fuchi or 0
 	local gurafu = gurafuOfKisei(hani, kisei, f)
 	if not gurafu or not kisei then
@@ -1911,8 +1956,15 @@ function MichiShoheki.hashiOf(
 end
 
 -- 線分 (ax, az) → (bx, bz) が、決まり kisei の落石の岩の並びにかかるか（岩の線を越えるか、岩の体の中を通る）。
--- 岩の並びが無ければ false
-function MichiShoheki.iwaKakaru(hani: TsukoHani, ax: number, az: number, bx: number, bz: number, kisei: Kisei?): boolean
+-- 岩の並びが無ければ false。hani が無ければ（道の障壁を置いていない）、岩の線は岩の並びの端まで
+function MichiShoheki.iwaKakaru(
+	hani: TsukoHani?,
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number,
+	kisei: Kisei?
+): boolean
 	if not kisei or #kisei.fusagi == 0 then
 		return false
 	end
@@ -1920,8 +1972,8 @@ function MichiShoheki.iwaKakaru(hani: TsukoHani, ax: number, az: number, bx: num
 end
 
 -- 線分 (ax, az) → (bx, bz) が、決まり kisei の落石の岩の線を越えるか（岩の並びの向こう側へ出たか。岩をすり抜けたかの記録に使う）。
--- 岩の並びが無ければ false
-function MichiShoheki.iwaKoeru(hani: TsukoHani, ax: number, az: number, bx: number, bz: number, kisei: Kisei?): boolean
+-- 岩の並びが無ければ false。hani が無ければ（道の障壁を置いていない）、岩の線は岩の並びの端まで
+function MichiShoheki.iwaKoeru(hani: TsukoHani?, ax: number, az: number, bx: number, bz: number, kisei: Kisei?): boolean
 	if not kisei or #kisei.fusagi == 0 then
 		return false
 	end

@@ -52,8 +52,8 @@
 --   当たり判定は、プレイヤーと両軍の個体を止める衝突のグループにする（CollisionGroups.RAKUSEKI）。
 --   当たり判定があると CanQuery が効かないので、タグ Ground.IGNORE_TAG を付けて地面の高さの計算に当てない
 --   （岩の上に下忍を出したり、草むらを浮かせたりしない）
--- - 道の障壁（#129）を置いている間、個体として出ていない上忍のデータの歩きも岩を越えないよう、その軍の移動を止める岩の並びを
---   MichiShohekiService.setFusagiProvider で渡す
+-- - 個体として出ていない上忍のデータの歩きも岩を越えないよう、その軍の移動を止める岩の並びを MichiShohekiService.setFusagiProvider で
+--   渡す（道の障壁（#129）を置いている間も置いていない間も。#114 の PM判断 2026-10-27 11:46 の4）
 -- - 窓口の DumpRakuseki で、設定・地点ごとの岩と遮断・岩を落とした・決め直した・消えた記録と、下忍の個体が戻る位置の中心を
 --   岩の外へ寄せている部隊（modori）を読む
 
@@ -433,7 +433,7 @@ function RakusekiService.iwaListOf(gun: Gun.Gun): { Rakuseki.Fusagi }
 end
 
 -- 軍 gun の個体を止める岩を落とした落石地点の、岩の並び（左右の岩の外の端までと、真ん中の岩の太さの四角）。
--- 道の障壁を置いている間に、個体として出ていない上忍の歩き（MichiShohekiService.aruku）が岩を越えないのに使う（#129）
+-- 個体として出ていない上忍の歩き（MichiShohekiService.aruku）が岩を越えないのに使う（#129。道の障壁を置いていない間も。#114）
 local function fusagiOf(gun: Gun.Gun): { MichiShoheki.Shikaku }
 	local result: { MichiShoheki.Shikaku } = {}
 	for _, item in fusagiChitenOf(gun) do

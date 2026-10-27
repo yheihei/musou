@@ -1,6 +1,7 @@
 --!strict
 local Config = require("./Config")
 local MichiShoheki = require("./MichiShoheki")
+local Rakuseki = require("./Rakuseki")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -842,5 +843,151 @@ test(
 		expect(MichiShoheki.decodeHairenai("")).toEqual({})
 		expect(MichiShoheki.decodeHairenai(nil)).toEqual({})
 		expect(MichiShoheki.decodeHairenai(1)).toEqual({})
+	end
+)
+
+-- 道の障壁なしの落石の岩（#114 の PM判断 2026-10-27 11:46 の4「道の障壁なしでも実体化していない将が岩を抜ける件は、画面内外で
+-- 岩の移動遮断を揃える」）。試験用ステージの R2 の岩の並び（中心 (-3150, 220)、左の岩 (-3157.8, 227.8) から右の岩
+-- (-3142.2, 212.2) の向きに並び、左右の岩の外の端まで 16、真ん中の岩の太さの半分 7。RakusekiService の narabiOf と同じ形）
+local R2_R = math.sqrt(0.5)
+local R2_NARABI: Rakuseki.Narabi = { x = -3150, z = 220, ux = R2_R, uz = -R2_R, hu = 16, hv = 7 }
+local R2_KISEI: MichiShoheki.Kisei = {
+	fusagi = {
+		{ id = "Fusagi:R2", kind = "Fusagi", x = -3150, z = 220, ux = R2_R, uz = -R2_R, hu = 16, hv = 7, ref = "R2" },
+	},
+}
+-- 2026-10-27 の Studio（直す前の版）で、上忍のデータが1回の間隔で岩の向こうの部隊の位置へ写った位置。部隊は岩の西、上忍は
+-- 岩の本陣の側（個体なし）
+local R2_BUTAI = { x = -3168, z = 202 }
+local R2_JONIN = { x = -3132, z = 238 }
+-- 上忍の歩く速さ 14 × 部隊を進める間隔 0.5 秒
+local ARUKU_IPPO = 7
+
+-- 障壁なしで上忍のデータの歩き（aruku）を max 回繰り返す。どの1回も岩の線を越えなかったか・着いたか・最後の位置を返す
+local function nashiTsuzukeru(
+	from: MichiShoheki.Point,
+	to: MichiShoheki.Point,
+	tomari: number,
+	max: number,
+	kisei: MichiShoheki.Kisei?
+): (boolean, boolean, MichiShoheki.Point)
+	local x, z = from.x, from.z
+	local koenai = true
+	for _ = 1, max do
+		local nx, nz, arrived = MichiShoheki.aruku(nil, x, z, to.x, to.z, ARUKU_IPPO, tomari, nil, kisei)
+		if MichiShoheki.iwaKoeru(nil, x, z, nx, nz, R2_KISEI) then
+			koenai = false
+		end
+		x, z = nx, nz
+		if arrived then
+			return koenai, true, { x = x, z = z }
+		end
+	end
+	return koenai, false, { x = x, z = z }
+end
+
+test(
+	"障壁なしでも、上忍のデータは岩の向こうの部隊の位置を写さず（iwaKakaru）、部隊へ行けず（tsujiru。部隊へ戻る道を切られた"
+		.. "上忍になる）、歩いても岩の手前で止まる。岩が消えれば今までどおり行ける（#114 の PM判断 2026-10-27 11:46 の4。"
+		.. "前は1回の間隔で部隊の位置へ写った）",
+	function()
+		local homeRadius = Config.Jittaikaken.HomeRadius
+		local j, b = R2_JONIN, R2_BUTAI
+		-- 上忍は岩の本陣の側、部隊は西の側
+		expect(Rakuseki.gawaOf(R2_NARABI, j.x, j.z)).toBe(-Rakuseki.gawaOf(R2_NARABI, b.x, b.z))
+		-- 位置を写してよいか（JoninService の massugu は、障壁なしなら mitooshi が true なので iwaKakaru だけで決まる）
+		expect(MichiShoheki.iwaKakaru(nil, j.x, j.z, b.x, b.z, R2_KISEI)).toBe(true)
+		expect(MichiShoheki.tsujiru(nil, j.x, j.z, b.x, b.z, nil, R2_KISEI)).toBe(false)
+		-- 歩いても岩の線を越えず、着かず、岩の体の手前 1 で止まる（その後は動かない）
+		local koenai, arrived, last = nashiTsuzukeru(j, b, homeRadius, 30, R2_KISEI)
+		expect(koenai).toBe(true)
+		expect(arrived).toBe(false)
+		expect(Rakuseki.gawaOf(R2_NARABI, last.x, last.z)).toBe(Rakuseki.gawaOf(R2_NARABI, j.x, j.z))
+		expect(Rakuseki.narabiNoNaka(R2_NARABI, last.x, last.z, 0)).toBe(false)
+		local kyori = math.abs((last.x - R2_NARABI.x) * R2_NARABI.uz - (last.z - R2_NARABI.z) * R2_NARABI.ux)
+		expect(math.abs(kyori - (R2_NARABI.hv + 1)) < 1e-6).toBe(true)
+		local x, z, again = MichiShoheki.aruku(nil, last.x, last.z, b.x, b.z, ARUKU_IPPO, homeRadius, nil, R2_KISEI)
+		expect({ x, z, again }).toEqual({ last.x, last.z, false })
+		-- 同じ側の点へはまっすぐ行ける
+		local same = { x = -3110, z = 260 }
+		expect(MichiShoheki.tsujiru(nil, j.x, j.z, same.x, same.z, nil, R2_KISEI)).toBe(true)
+		local _, sameArrived = nashiTsuzukeru(j, same, homeRadius, 30, R2_KISEI)
+		expect(sameArrived).toBe(true)
+		-- 岩が消えたら（岩の並びが無い）、今までどおり部隊の位置へ行ける（JoninService の tokeru で部隊へ戻る）
+		local kietaList: { { kisei: MichiShoheki.Kisei? } } = { { kisei = nil }, { kisei = { fusagi = {} } } }
+		for _, item in kietaList do
+			local kieta = item.kisei
+			expect(MichiShoheki.iwaKakaru(nil, j.x, j.z, b.x, b.z, kieta)).toBe(false)
+			expect(MichiShoheki.tsujiru(nil, j.x, j.z, b.x, b.z, nil, kieta)).toBe(true)
+			local _, through = nashiTsuzukeru(j, b, homeRadius, 30, kieta)
+			expect(through).toBe(true)
+			expect({ MichiShoheki.aruku(nil, j.x, j.z, b.x, b.z, 200, homeRadius, nil, kieta) }).toEqual({
+				MichiShoheki.aruku(nil, j.x, j.z, b.x, b.z, 200, homeRadius),
+			})
+		end
+	end
+)
+
+test(
+	"障壁なしでは、岩越しに近いだけでは着いたとせず、岩の体の中にいるデータは今いる側へは出られるが、岩の線を越えて向こうへは"
+		.. "出ない（#114）",
+	function()
+		local n = R2_NARABI
+		-- 区間の向き（岩の並びに直角）の距離 v の点
+		local function at(v: number, u: number?): MichiShoheki.Point
+			local along = u or 0
+			return { x = n.x + n.ux * along + n.uz * v, z = n.z + n.uz * along - n.ux * v }
+		end
+		-- 岩の両側の、岩の体のすぐ外（間は 16）。tomari 20 の中でも着かず、動かない
+		local a, b = at(8), at(-8)
+		expect({ MichiShoheki.aruku(nil, a.x, a.z, b.x, b.z, ARUKU_IPPO, 20, nil, R2_KISEI) }).toEqual({
+			a.x,
+			a.z,
+			false,
+			0,
+		})
+		-- 岩が無ければ着く
+		local _, _, tsuita = MichiShoheki.aruku(nil, a.x, a.z, b.x, b.z, ARUKU_IPPO, 20)
+		expect(tsuita).toBe(true)
+		-- 岩の並びの端の外を通る線分は岩にかからない（岩の並びの端の先は回り込める）
+		local soto1, soto2 = at(10, 20), at(-10, 20)
+		expect(MichiShoheki.iwaKakaru(nil, soto1.x, soto1.z, soto2.x, soto2.z, R2_KISEI)).toBe(false)
+		-- 岩の体の中（岩を落とされた所）から、岩の向こうへは出ず、今いる側へは出る
+		local naka = at(3)
+		local muko, kochira = at(-30), at(30)
+		expect(MichiShoheki.tsujiru(nil, naka.x, naka.z, muko.x, muko.z, nil, R2_KISEI)).toBe(false)
+		local koenai, arrived, last = nashiTsuzukeru(naka, muko, 0, 20, R2_KISEI)
+		expect(koenai).toBe(true)
+		expect(arrived).toBe(false)
+		expect(last).toEqual(naka)
+		expect(MichiShoheki.tsujiru(nil, naka.x, naka.z, kochira.x, kochira.z, nil, R2_KISEI)).toBe(true)
+		local koenai2, arrived2 = nashiTsuzukeru(naka, kochira, 0, 20, R2_KISEI)
+		expect(koenai2).toBe(true)
+		expect(arrived2).toBe(true)
+	end
+)
+
+test(
+	"岩が将と部隊を分けたとき、将を今いる側へ押し出した位置（Rakuseki.oshidasu）からも、障壁なしのデータの歩きは岩を越えて部隊の"
+		.. "側へ行かない（#114 の PM判断 2026-10-27 11:46 の2「将を今いる側へ安全に押し出す現状を維持」）",
+	function()
+		local n = R2_NARABI
+		-- 岩を落とした所の本陣の側寄りにいた将と、西の側の部隊
+		local sho = { x = n.x - n.uz * 3, z = n.z + n.ux * 3 }
+		local gawa = Rakuseki.gawaOf(n, sho.x, sho.z)
+		expect(gawa).toBe(-Rakuseki.gawaOf(n, R2_BUTAI.x, R2_BUTAI.z))
+		local px, pz, moved = Rakuseki.oshidasu(n, sho.x, sho.z, 2)
+		expect(moved).toBe(true)
+		expect(Rakuseki.gawaOf(n, px, pz)).toBe(gawa)
+		expect(MichiShoheki.tsujiru(nil, px, pz, R2_BUTAI.x, R2_BUTAI.z, nil, R2_KISEI)).toBe(false)
+		expect(MichiShoheki.iwaKakaru(nil, px, pz, R2_BUTAI.x, R2_BUTAI.z, R2_KISEI)).toBe(true)
+		local koenai, arrived, last =
+			nashiTsuzukeru({ x = px, z = pz }, R2_BUTAI, Config.Jittaikaken.HomeRadius, 30, R2_KISEI)
+		expect(koenai).toBe(true)
+		expect(arrived).toBe(false)
+		expect(Rakuseki.gawaOf(n, last.x, last.z)).toBe(gawa)
+		-- 押し出した位置（岩の体の縁から 2）から部隊へ向かっても、岩の体の手前 1 まで寄るだけ
+		local kyori = math.abs((last.x - n.x) * n.uz - (last.z - n.z) * n.ux)
+		expect(math.abs(kyori - (n.hv + 1)) < 1e-6).toBe(true)
 	end
 )

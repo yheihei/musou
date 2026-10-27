@@ -266,6 +266,10 @@ export type Jonin = {
 	-- 道のり（MichiShoheki.hashiOf）。今いる道が自分の軍に塞がれているときだけ、これを測り始めにする（岩のどちら側にいるかで
 	-- 向かえる端を決める。#129 の PM判断 2026-10-22 09:45）。省くと今までどおり（塞がれた道では最後に着いた拠点へ引き返す）
 	hashi: { [string]: number }?,
+	-- 自分の軍を止める落石の岩（部隊の iwa と同じ。HoshinService は道の障壁を置いていないときだけ渡す）。hashi が無ければ、部隊と
+	-- 同じく、今いる道に岩があれば道に沿って岩を越えずに向かえる端の拠点から測り、まっすぐ向かう拠点は岩を横切らないものだけにする
+	-- （#114 の PM判断 2026-10-27 11:46 の4。障壁が無いと hashi が無く、岩の向こうの最後に着いた拠点へ向かって岩の手前で待ち続けた）
+	iwa: { Rakuseki.Fusagi }?,
 }
 
 -- 部隊を失った上忍の判断。Kyoten は拠点へ歩く（next は次に向かう拠点。着いていれば nil）、Stay はその場で待つ
@@ -1500,6 +1504,7 @@ local function joninSekaiOf(
 		mokutekiKyoten = jonin.mokutekiKyoten,
 		atKyoten = jonin.atKyoten,
 		hashi = jonin.hashi,
+		iwa = jonin.iwa,
 	}
 	local reach = reachOf(walker, walkList, tsunagari)
 	local connected = Hoshin.honjinConnected(ownList, tsunagari, gun) or {}
@@ -1839,6 +1844,7 @@ function Hoshin.decideTanki(
 		prevKyoten = nil,
 		previous = previous,
 		hashi = jonin.hashi,
+		iwa = jonin.iwa,
 	}
 	if mode == "Zoen" and hoshin then
 		walker.hoshin = hoshin.hoshin

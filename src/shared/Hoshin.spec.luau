@@ -1857,6 +1857,57 @@ local function gawaKyori(fusagi: Rakuseki.Fusagi, point: Hoshin.Point): number
 end
 
 test(
+	"道の障壁なしで今いる道が落石で塞がれた上忍は、岩（iwa）を渡すと、部隊と同じく道に沿って岩を越えずに向かえる端の拠点から"
+		.. "測り、岩の向こうの最後に着いた拠点へ向かわない（#114 の PM判断 2026-10-27 11:46 の4。データの歩きが岩の手前で止まるので、"
+		.. "前の測り方では岩の手前で待ち続けた）",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		block(tsunagariList, "Fumoto", "FumaHonjin", "Tekigun")
+		-- 峠のふもとから風魔の本陣へ歩く途中で、岩（(0, -400)）の向こう（風魔の本陣の側）にいる、部隊を失った上忍
+		local iwa = { iwaOf(kyotenList, "Rx", "Fumoto", "FumaHonjin", 0, -400) }
+		local function tochu(item: { Rakuseki.Fusagi }?): Hoshin.Jonin
+			return {
+				id = "ShikenJonin2",
+				gun = "Tekigun",
+				position = { x = 0, z = -470 },
+				kyoten = "Fumoto",
+				mokutekiKyoten = "FumaHonjin",
+				atKyoten = false,
+				iwa = item,
+			}
+		end
+		expect(gawaKyori(iwa[1], { x = 0, z = -470 }) > 0).toBe(true)
+		-- 岩を渡さなければ（前の測り方）、岩の向こうの峠のふもとへ引き返すとみなして待つ
+		expect(Hoshin.decideJonin(tochu(nil), kyotenList, tsunagariList, {}, PARAMS)).toEqual({
+			kind = "Stay",
+			kyoten = nil,
+			next = nil,
+			riyu = "KeiroNashi",
+		})
+		-- 岩を渡すと、岩を越えずに向かえる風魔の本陣から測り、障壁ありの hashi と同じ合流先（崖下）へ風魔の本陣を通って向かう
+		local withIwa = Hoshin.decideJonin(tochu(iwa), kyotenList, tsunagariList, {}, PARAMS)
+		expect(withIwa).toEqual({ kind = "Kyoten", kyoten = "Gakeshita", next = "FumaHonjin", riyu = "Gouryu" })
+		local withHashi = tochu(nil)
+		withHashi.hashi = { FumaHonjin = 70 }
+		expect(Hoshin.decideJonin(withHashi, kyotenList, tsunagariList, {}, PARAMS)).toEqual(withIwa)
+		-- 岩が上忍より風魔の本陣の側（上忍は峠のふもとの側）なら、峠のふもとからだけ測る（峠のふもとは本陣へつながらないので待つ）
+		local mae = { iwaOf(kyotenList, "Rx", "Fumoto", "FumaHonjin", 0, -500) }
+		expect(Hoshin.decideJonin(tochu(mae), kyotenList, tsunagariList, {}, PARAMS)).toEqual({
+			kind = "Stay",
+			kyoten = nil,
+			next = nil,
+			riyu = "KeiroNashi",
+		})
+		-- 今いる道に岩が無ければ（離れた門前と川辺の間の岩だけ）、岩を渡さないときと同じ
+		local _, unblocked = iga1()
+		local tooku = { iwaOf(kyotenList, "Ry", "Monzen", "Kawabe", 150, 180) }
+		expect(Hoshin.decideJonin(tochu(tooku), kyotenList, unblocked, {}, PARAMS)).toEqual(
+			Hoshin.decideJonin(tochu(nil), kyotenList, unblocked, {}, PARAMS)
+		)
+	end
+)
+
+test(
 	"実移動: 岩を越えた所で道を塞がれた部隊は、岩の向こうの最後にいた拠点（中央）へ引き返さず、今いる側（東）で待ち、"
 		.. "行き先が判断ごとに入れ替わらない（#99 の PM判断 2026-10-23 15:45。前は中央へ岩を通り抜けて引き返した）",
 	function()

@@ -24,7 +24,8 @@
 -- - 両軍の個体（下忍・上忍・首領）は、EnemyService・GeninKotaiService・JoninKotaiService が、出す位置（clamp）・歩く先
 --   （nextPoint）・狙う相手（mitooshi。壁の向こうの相手は狙わない）を範囲に合わせ、範囲の外へ出た個体（isOutside）を範囲の中へ
 --   戻して noteFukki で知らせる。部隊のデータの道筋は ButaiService が route で範囲の中だけを通るように直し、足す部隊の位置を
---   clamp で範囲の中に寄せる（伏兵部隊も）。使っていない間は、どの関数も今までの動きを変えない値を返す
+--   clamp で範囲の中に寄せる（伏兵部隊も）。使っていない間は、どの関数も今までの動きを変えない値を返す（上忍のデータの歩きが
+--   落石の岩を見る aruku・tsujiru・iwaKakaru・iwaKoeru は除く。下の項）
 -- - 個体として出ていない上忍のデータの位置は、JoninService が aruku で、個体と同じ次の点（nextPoint）をたどって歩かせる
 --   （挑発で誘い出される間・部隊へ戻る間・部隊を失って拠点へ歩く間。#129 の PM判断 2026-10-21 22:20）。軍を止める落石の岩の
 --   並び（RakusekiService が setFusagiProvider で渡す）は越えない
@@ -32,6 +33,11 @@
 --   方針の道のりと同じく自分の軍の拠点だけを通り抜ける（通り抜けない拠点は HoshinService が setTooranaiProvider で渡す）。
 --   迂回路も無ければ、岩へ向かわずにその場にとどまる。tsujiru で行けるか、hashi で岩を越えずに向かえる拠点（方針の判断の
 --   測り始め）を返す（#129 の PM判断 2026-10-22 09:45「永続落石を『消えるまで待つ』帰還にしない」）。岩が無ければ今までの歩き
+-- - 障壁を置いていない間（試験用ステージなど）も、上忍のデータの歩き（aruku）・部隊へ行けるか（tsujiru）・位置を写してよいか
+--   （iwaKakaru）・岩を越えた記録（iwaKoeru）は、軍を止める落石の岩の並びを見る（#114 の PM判断 2026-10-27 11:46 の4「道の障壁
+--   なしでも実体化していない将が岩を抜ける件は、画面内外で岩の移動遮断を揃える」）。まっすぐ歩いて岩の手前で止まり、迂回路は
+--   探さない（まっすぐ岩にかかれば部隊へ戻る道を切られた上忍になる）。nextPoint・hashi・mitooshi は今までどおり（個体は物の岩に
+--   止まる。岩を越えずに向かえる拠点は、方針の判断が道に沿って岩の側から測る）
 -- - 大火計地域のうち通れる範囲と重ならない（誰も入れない）地域は、HaichiService が大火計の地域に選ばない（setDaikakeiHairuProvider で
 --   kasanaru を渡す）。その地域の ID は、置いたフォルダーの Attribute（MichiShoheki.HAIRENAI_ATTRIBUTE。カンマ区切り）にも書き、
 --   名札（LabelSentakuController）が今使える地点にしない（#124 の PM判断 2026-10-27 の暫定 C）
@@ -493,11 +499,12 @@ function MichiShohekiService.nextPoint(
 end
 
 -- 軍 gun の上忍が (fromX, fromZ) から (toX, toZ) へ、帰還の歩き（nextPoint・aruku と同じ決まり）で行けるか。
--- 自分の軍を止める落石の岩が無いか、障壁を置いていなければ true
+-- 自分の軍を止める落石の岩が無ければ true。障壁を置いていなければ、まっすぐの線分が岩の並びにかからなければ true
+-- （#114 の PM判断 2026-10-27 11:46 の4）
 function MichiShohekiService.tsujiru(fromX: number, fromZ: number, toX: number, toZ: number, gun: Gun.Gun): boolean
 	local placed = current
 	if not placed then
-		return true
+		return MichiShoheki.tsujiru(nil, fromX, fromZ, toX, toZ, nil, kiseiOf(gun))
 	end
 	return MichiShoheki.tsujiru(placed.hani, fromX, fromZ, toX, toZ, Config.MichiShoheki.KotaiFuchi, kiseiOf(gun))
 end
@@ -512,22 +519,18 @@ function MichiShohekiService.hashi(x: number, z: number, gun: Gun.Gun): { [strin
 	return MichiShoheki.hashiOf(placed.hani, x, z, Config.MichiShoheki.KotaiFuchi, kiseiOf(gun))
 end
 
--- 2点を結ぶ線が、軍 gun の個体を止める落石の岩の並びにかかるか。障壁を置いていないか、岩が無ければ false
+-- 2点を結ぶ線が、軍 gun の個体を止める落石の岩の並びにかかるか。岩が無ければ false。障壁を置いていなくても岩は見る
+-- （#114 の PM判断 2026-10-27 11:46 の4）
 function MichiShohekiService.iwaKakaru(ax: number, az: number, bx: number, bz: number, gun: Gun.Gun): boolean
 	local placed = current
-	if not placed then
-		return false
-	end
-	return MichiShoheki.iwaKakaru(placed.hani, ax, az, bx, bz, kiseiOf(gun))
+	return MichiShoheki.iwaKakaru(if placed then placed.hani else nil, ax, az, bx, bz, kiseiOf(gun))
 end
 
--- 2点を結ぶ線が、軍 gun の個体を止める落石の岩の並ぶ線を越えるか（岩をすり抜けたかの記録）。障壁を置いていないか、岩が無ければ false
+-- 2点を結ぶ線が、軍 gun の個体を止める落石の岩の並ぶ線を越えるか（岩をすり抜けたかの記録）。岩が無ければ false。
+-- 障壁を置いていなくても岩は見る（#114 の PM判断 2026-10-27 11:46 の4）
 function MichiShohekiService.iwaKoeru(ax: number, az: number, bx: number, bz: number, gun: Gun.Gun): boolean
 	local placed = current
-	if not placed then
-		return false
-	end
-	return MichiShoheki.iwaKoeru(placed.hani, ax, az, bx, bz, kiseiOf(gun))
+	return MichiShoheki.iwaKoeru(if placed then placed.hani else nil, ax, az, bx, bz, kiseiOf(gun))
 end
 
 -- 2点の間に壁が無いか（線分が範囲の中だけを通り、狭めの岩にかからないか）。個体が壁の向こうの相手を狙わないのに使う。
@@ -569,7 +572,8 @@ end
 -- 個体として出ていない上忍のデータの位置を、(fromX, fromZ) から (toX, toZ) へ kyori だけ歩かせる（MichiShoheki.aruku）。
 -- 障壁を置いている間は、個体と同じ次の点（縁から KotaiFuchi 内側）をたどって壁を回り込み、範囲の外を横切らず、
 -- 軍 gun の個体を止める落石の岩の並びを除いた迂回路をたどる（迂回路が無ければその場にとどまり、岩の並びの手前で止まる）。
--- 置いていなければまっすぐ歩く。行き先から tomari の距離で着いたとする。歩いた後の位置・着いたか・余った距離を返す
+-- 置いていなければまっすぐ歩き、軍 gun の個体を止める落石の岩の並びの手前で止まる（迂回路は探さない。#114 の PM判断
+-- 2026-10-27 11:46 の4）。行き先から tomari の距離で着いたとする。歩いた後の位置・着いたか・余った距離を返す
 function MichiShohekiService.aruku(
 	fromX: number,
 	fromZ: number,
@@ -581,7 +585,7 @@ function MichiShohekiService.aruku(
 ): (number, number, boolean, number)
 	local placed = current
 	if not placed then
-		return MichiShoheki.aruku(nil, fromX, fromZ, toX, toZ, kyori, tomari)
+		return MichiShoheki.aruku(nil, fromX, fromZ, toX, toZ, kyori, tomari, nil, kiseiOf(gun))
 	end
 	return MichiShoheki.aruku(
 		placed.hani,
@@ -602,7 +606,7 @@ function MichiShohekiService.setKotaiLister(lister: (() -> { KotaiItem })?)
 end
 
 -- 軍を受け、その軍の個体を止める落石の岩の並び（越えられない四角）を返す関数を登録する（RakusekiService が渡す）。
--- 個体として出ていない上忍の歩き（aruku）が、岩を越えないのに使う
+-- 個体として出ていない上忍の歩き（aruku）が、岩を越えないのに使う（障壁を置いていない間も）
 function MichiShohekiService.setFusagiProvider(provider: ((gun: Gun.Gun) -> { MichiShoheki.Shikaku })?)
 	fusagiProvider = provider
 end
