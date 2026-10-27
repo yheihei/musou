@@ -7,7 +7,13 @@
 -- - 通常攻撃は押しっぱなしで連打扱いにする。実際の攻撃間隔はサーバーが決める
 -- - 通常攻撃とチャージ攻撃には、送ったときの移動の入力の水平の方向（Humanoid.MoveDirection）を添える。大きさが
 --   KogekiHosei.INPUT_MIN に届かなければ添えない。サーバーが段の始めの向きに使う（#99 の PM判断 2026-10-23）
--- - 通常攻撃とガードは、押している入力の元（キーとタッチのボタン）ごとに覚え、全部を離すまで続ける
+-- - 通常攻撃とガードは、押している入力を、キーとゲームパッドは入力ごと（入力の種類とキー。LeftShift と RightShift、Shift と
+--   ゲームパッドの L1、2台のゲームパッドの L1 は別）、タッチの操作ボタンは1つで覚え（ReplicatedStorage.Shared.InputHolders）、
+--   全部を離すまで続ける。ガードは押し始めに Guard true、全部を離したときに Guard false を1回ずつ送る（#56 の PM判断
+--   2026-10-27 13:51 の3。前は割り当てのキーを1つの元にまとめていたので、2つ押して片方を離すとガードが解けた）
+-- - 離した知らせが来ない場面では、押している入力を離したことにする。窓の焦点が外れた（アプリを裏へ回した）・Roblox の
+--   メニューを開いたときは全部、文字の入力欄（チャット）を選んだときはキーとゲームパッドの分、ゲームパッドが外れたときは
+--   そのゲームパッドの分。押したまま戻っても、押し直すまで始めない
 -- - 右クリックは、ドラッグせずに離したときだけ送る（右ドラッグはカメラの回転に使う）
 -- - ガードは押したときと離したときに送り、ガード中に方向を入れ始めたら緊急回避を送る。方向は Humanoid.MoveDirection から
 --   読むので、キー・スティック・タッチのサムスティックのどれで方向を入れても同じに出る
@@ -18,8 +24,13 @@
 --   ロビー・タイトル画面・リザルト・イベントシーンの間は割り当てを外し、B（奥義）・十字キー（秘計）・X・Y・L1 を画面の操作
 --   （Roblox 標準の選ぶボタンの移動と、InputMap の画面の操作）に回す。タイトル画面や出撃前の画面の後ろで奥義などが出ないように（#148）
 -- - 行動を送ったら、負荷の記録（#76）の間だけ登録される関数に知らせる（setSoshinListener。入力の反応を数える）
+-- - テストプレイでの確認用に、このモジュール（PlayerScripts.Client.Controllers.InputController）の Attribute に、押している
+--   入力（GuardOshite・KogekiOshite。入力の名前を空白でつなぐ。キーとゲームパッドは「入力の種類.キー」、タッチの操作ボタンは
+--   Touch）と、最後の KIROKU_MAX 件の押す・離すの記録（OshiteKiroku。1行に「{workspace:GetServerTimeNow の時刻} {操作}
+--   {押す・離す・取り消し・まとめて離す} {入力（まとめて離したときは理由）} [→ 送った Guard] [ガード {数} 攻撃 {数}]」）を書く
 
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -27,6 +38,7 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Actions = require(ReplicatedStorage.Shared.Actions)
+local InputHolders = require(ReplicatedStorage.Shared.InputHolders)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
 local PartyClient = require(script.Parent.Parent.PartyClient)
@@ -40,16 +52,20 @@ local CLICK_MAX_MOVE = 6
 local CLICK_MAX_TIME = 0.35
 -- 方向入力の大きさがこれを超えたら、方向を入れ始めたとみなす
 local DIRECTION_THRESHOLD = 0.5
+-- 確認用の Attribute に残す押す・離すの記録の件数
+local KIROKU_MAX = 20
 
 local RIGHT_CLICK = "UserInputType.MouseButton2"
 
 -- 押している入力の元。Key はキーとゲームパッド、Touch はタッチの操作ボタン
-export type Source = "Key" | "Touch"
+export type Source = InputHolders.Moto
 
 local remote: RemoteEvent
--- 通常攻撃とガードを押している入力の元
-local attackHolders: { [Source]: boolean } = {}
-local guardHolders: { [Source]: boolean } = {}
+-- 通常攻撃とガードを押している入力
+local attackHolders = InputHolders.new()
+local guardHolders = InputHolders.new()
+-- 押す・離すの記録（確認用の Attribute）
+local kiroku: { string } = {}
 -- 押しっぱなしの通常攻撃を送り直すループの番号。押し直したら前のループを止める
 local attackLoop = 0
 -- 入力を送るか。イベントシーンの再生中は false
@@ -102,52 +118,86 @@ local function kogekiDirection(): Vector3?
 	return if flat.Magnitude >= KogekiHosei.INPUT_MIN then flat else nil
 end
 
-local function isHeld(holders: { [Source]: boolean }): boolean
-	return next(holders) ~= nil
+-- 押す・離すの1行（操作・出来事・入力・送った Guard）と、押している入力を確認用の Attribute に書く
+local function kaku(sosa: string, dekigoto: string, nyuryoku: string, okutta: string?)
+	local line = string.format(
+		"%.2f %s %s %s%s [ガード %d 攻撃 %d]",
+		workspace:GetServerTimeNow(),
+		sosa,
+		dekigoto,
+		nyuryoku,
+		if okutta then ` → {okutta}` else "",
+		InputHolders.count(guardHolders),
+		InputHolders.count(attackHolders)
+	)
+	table.insert(kiroku, line)
+	while #kiroku > KIROKU_MAX do
+		table.remove(kiroku, 1)
+	end
+	script:SetAttribute("GuardOshite", table.concat(InputHolders.namesOf(guardHolders), " "))
+	script:SetAttribute("KogekiOshite", table.concat(InputHolders.namesOf(attackHolders), " "))
+	script:SetAttribute("OshiteKiroku", table.concat(kiroku, "\n"))
 end
 
--- 通常攻撃を押す。どれかの入力の元で押している間、HOLD_REPEAT_INTERVAL ごとに送り直す
-function InputController.pressAttack(source: Source)
-	local wasHeld = isHeld(attackHolders)
-	attackHolders[source] = true
-	if wasHeld then
+-- 入力の元 source の入力。キーとゲームパッドは届いた入力の種類とキーで分け、タッチの操作ボタンは1つにまとめる
+local function nyuryokuOf(source: Source, input: InputObject?): InputHolders.Nyuryoku
+	if input and source == "Key" then
+		return InputHolders.of("Key", input.UserInputType.Name, input.KeyCode.Name)
+	end
+	return InputHolders.of(source)
+end
+
+-- 通常攻撃を押す。どれかの入力を押している間、HOLD_REPEAT_INTERVAL ごとに送り直す。
+-- input はキーとゲームパッドの入力（タッチの操作ボタンは渡さない）
+function InputController.pressAttack(source: Source, input: InputObject?)
+	local nyuryoku = nyuryokuOf(source, input)
+	local hajime = InputHolders.press(attackHolders, nyuryoku)
+	kaku("Attack", "押す", InputHolders.nameOf(nyuryoku))
+	if not hajime then
 		return
 	end
 	attackLoop += 1
 	local loop = attackLoop
 	task.spawn(function()
-		while loop == attackLoop and isHeld(attackHolders) do
+		while loop == attackLoop and InputHolders.isHeld(attackHolders) do
 			send(Actions.Attack, kogekiDirection())
 			task.wait(HOLD_REPEAT_INTERVAL)
 		end
 	end)
 end
 
--- 通常攻撃を離す
-function InputController.releaseAttack(source: Source)
-	attackHolders[source] = nil
+-- 通常攻撃を離す。全部の入力を離したら送り直すのをやめる
+function InputController.releaseAttack(source: Source, input: InputObject?)
+	local nyuryoku = nyuryokuOf(source, input)
+	InputHolders.release(attackHolders, nyuryoku)
+	kaku("Attack", "離す", InputHolders.nameOf(nyuryoku))
 end
 
--- ガードを押す。どれかの入力の元で押し始めたときに送る
-function InputController.pressGuard(source: Source)
-	local wasHeld = isHeld(guardHolders)
-	guardHolders[source] = true
-	if not wasHeld then
+-- ガードを押す。何も押していなかったところへ押したときに送る
+function InputController.pressGuard(source: Source, input: InputObject?)
+	local nyuryoku = nyuryokuOf(source, input)
+	local hajime = InputHolders.press(guardHolders, nyuryoku)
+	if hajime then
 		send(Actions.Guard, true)
 		guardChanged:Fire(true)
 	end
+	kaku("Guard", "押す", InputHolders.nameOf(nyuryoku), if hajime then "Guard true" else nil)
 end
 
--- ガードを離す。全部の入力の元で離したときに送る
-function InputController.releaseGuard(source: Source)
-	if not guardHolders[source] then
-		return
+-- ガードの離し終わり（全部の入力を離した）を送る
+local function endGuard()
+	send(Actions.Guard, false)
+	guardChanged:Fire(false)
+end
+
+-- ガードを離す。全部の入力を離したときに送る
+function InputController.releaseGuard(source: Source, input: InputObject?)
+	local nyuryoku = nyuryokuOf(source, input)
+	local owari = InputHolders.release(guardHolders, nyuryoku)
+	if owari then
+		endGuard()
 	end
-	guardHolders[source] = nil
-	if not isHeld(guardHolders) then
-		send(Actions.Guard, false)
-		guardChanged:Fire(false)
-	end
+	kaku("Guard", "離す", InputHolders.nameOf(nyuryoku), if owari then "Guard false" else nil)
 end
 
 -- 行動を送るたびに、送った後で呼ぶ関数を登録する（nil で外す）。送り方は変えない
@@ -168,20 +218,31 @@ function InputController.hikei(slot: number)
 	send(Actions.Hikei, slot)
 end
 
--- 押しっぱなしの通常攻撃をやめ、押していたガードは離したことにする
-local function releaseAll()
-	table.clear(attackHolders)
-	if isHeld(guardHolders) then
-		table.clear(guardHolders)
+-- 押している通常攻撃とガードの入力を hanasu で離したことにする（離した知らせが来ない場面と、割り当てを外すとき）。
+-- ガードを全部離したら Guard false を送る（入力を送らない間・戦闘の操作を受け付けていない間も送り、サーバーにガードを残さない）
+local function releaseBy(riyu: string, hanasu: (holders: InputHolders.Holders) -> boolean)
+	local attackHeld = InputHolders.isHeld(attackHolders)
+	local guardHeld = InputHolders.isHeld(guardHolders)
+	hanasu(attackHolders)
+	local owari = hanasu(guardHolders)
+	if owari then
 		remote:FireServer(Actions.Guard, false)
 		guardChanged:Fire(false)
 	end
+	if attackHeld or guardHeld then
+		kaku("Guard・Attack", "まとめて離す", riyu, if owari then "Guard false" else nil)
+	end
+end
+
+-- 押しっぱなしの通常攻撃をやめ、押していたガードは離したことにする
+local function releaseAll(riyu: string)
+	releaseBy(riyu, InputHolders.releaseAll)
 end
 
 -- 入力を送るかを切り替える。止めるときは、押しっぱなしの通常攻撃をやめ、押していたガードは離したことにする
 function InputController.setEnabled(value: boolean)
 	if not value and enabled then
-		releaseAll()
+		releaseAll("入力を止める")
 	end
 	enabled = value
 end
@@ -261,11 +322,15 @@ end
 
 local function bindAttack()
 	local enums = toEnums(InputMap.Attack)
-	ContextActionService:BindAction("Attack", function(_, state)
+	ContextActionService:BindAction("Attack", function(_, state, input)
 		if state == Enum.UserInputState.Begin then
-			InputController.pressAttack("Key")
-		elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
-			InputController.releaseAttack("Key")
+			InputController.pressAttack("Key", input)
+		elseif state == Enum.UserInputState.End then
+			InputController.releaseAttack("Key", input)
+		elseif state == Enum.UserInputState.Cancel then
+			local nyuryoku = nyuryokuOf("Key", input)
+			InputHolders.cancel(attackHolders, nyuryoku)
+			kaku("Attack", "取り消し", InputHolders.nameOf(nyuryoku))
 		end
 		-- マウスの左ボタンは画面の操作にも渡す
 		return Enum.ContextActionResult.Pass
@@ -274,11 +339,19 @@ end
 
 local function bindGuard()
 	local enums = toEnums(InputMap.Guard)
-	ContextActionService:BindAction("Guard", function(_, state)
+	ContextActionService:BindAction("Guard", function(_, state, input)
 		if state == Enum.UserInputState.Begin then
-			InputController.pressGuard("Key")
-		elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
-			InputController.releaseGuard("Key")
+			InputController.pressGuard("Key", input)
+		elseif state == Enum.UserInputState.End then
+			InputController.releaseGuard("Key", input)
+		elseif state == Enum.UserInputState.Cancel then
+			-- 割り当てを外したとき（どのキーでもない入力が届く）は、キーとゲームパッドの分を全部離す
+			local nyuryoku = nyuryokuOf("Key", input)
+			local owari = InputHolders.cancel(guardHolders, nyuryoku)
+			if owari then
+				endGuard()
+			end
+			kaku("Guard", "取り消し", InputHolders.nameOf(nyuryoku), if owari then "Guard false" else nil)
 		end
 		return Enum.ContextActionResult.Sink
 	end, false, table.unpack(enums))
@@ -295,11 +368,36 @@ local function watchKinkyuKaihi()
 		local move = if humanoid then humanoid.MoveDirection else Vector3.zero
 		local flat = Vector3.new(move.X, 0, move.Z)
 		local moving = flat.Magnitude > DIRECTION_THRESHOLD
-		if isHeld(guardHolders) and moving and not wasMoving then
+		if InputHolders.isHeld(guardHolders) and moving and not wasMoving then
 			send(Actions.KinkyuKaihi, flat.Unit)
 			kinkyuKaihiSent:Fire()
 		end
 		wasMoving = moving
+	end)
+end
+
+-- 離した知らせが来ない場面で、押している入力を離したことにする（取り残したガードと押しっぱなしの通常攻撃が続かないように）。
+-- 押したまま戻っても、押し直すまで始めない
+local function watchHanashiWasure()
+	-- 窓の焦点が外れた（アプリを裏へ回した・ほかの窓を選んだ）と Roblox のメニューを開いた間は、キーもタッチも離した知らせが
+	-- 届かないことがある。タッチの操作ボタンの指は TouchControlsController が同じ場面で離す
+	UserInputService.WindowFocusReleased:Connect(function()
+		releaseAll("窓の焦点")
+	end)
+	GuiService.MenuOpened:Connect(function()
+		releaseAll("メニュー")
+	end)
+	-- 文字の入力欄（チャット）を選んだ間のキーは入力欄が受けるので、キーとゲームパッドの分を離す（タッチの操作ボタンは残す）
+	UserInputService.TextBoxFocused:Connect(function()
+		releaseBy("文字の入力", function(holders)
+			return InputHolders.releaseMoto(holders, "Key")
+		end)
+	end)
+	-- 外れたゲームパッドのボタンは離した知らせが来ないので、そのゲームパッドの分を離す
+	UserInputService.GamepadDisconnected:Connect(function(gamepad: Enum.UserInputType)
+		releaseBy(`{gamepad.Name} が外れた`, function(holders)
+			return InputHolders.releaseShurui(holders, gamepad.Name)
+		end)
 	end)
 end
 
@@ -364,7 +462,7 @@ local function refreshActive()
 		bindCombat()
 	else
 		unbindCombat()
-		releaseAll()
+		releaseAll("戦闘の外")
 	end
 	active = next
 	activeChanged:Fire(next)
@@ -375,6 +473,7 @@ function InputController.start()
 
 	watchRightClick()
 	watchKinkyuKaihi()
+	watchHanashiWasure()
 	PartyClient.changed:Connect(refreshActive)
 	refreshActive()
 	task.spawn(disableBackpack)

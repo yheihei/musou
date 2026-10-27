@@ -17,7 +17,10 @@
 --   中にいる拠点の固定札を省スペース版にする画面。操作ボタンを出していないときも決める。窓口の SetSumaho（Player の
 --   Attribute の Sumaho）で決められる）
 -- - ボタンは押した瞬間に送る。通常攻撃とガードは、押した指を離すまで続く（指がボタンの外へずれても続ける）。
---   ボタンを隠したら、押している指は離したことにする
+--   キーやゲームパッドと一緒に押していれば、指を離してもキーの分で続く（InputController が入力ごとに覚える）。
+--   ボタンを隠したとき・窓の焦点が外れたとき（アプリを裏へ回した）・Roblox のメニューを開いたときは、押している指は
+--   離したことにする（離した知らせが来ないまま押したことになって残り、ボタンを押し直しても送らなくならないように。
+--   #56 の PM判断 2026-10-27 13:51 の3）。押したまま戻っても、押し直すまで始めない
 -- - ガード中にサムスティックを倒すと緊急回避になる（InputController が Humanoid.MoveDirection から判定する。PC と同じ処理）
 -- - 奥義のボタンにストックの本数を出し、0 本なら暗くする。本数の札は、本数があれば HUD のストックの丸と同じ金、0 本なら
 --   弱い金属の色にし、体力が危ないときの赤と分ける（#182・#178 の PM判断 10/21 09:50。判断は ReplicatedStorage.Shared.OugiHyoji、
@@ -39,8 +42,9 @@
 --   （縁を薄くするのは秘計の枚だけ。ストックの無い奥義のボタンは場所が分かるよう縁の濃さを残す）
 -- - 画面は横向きに固定する（PlayerGui.ScreenOrientation）
 -- - テストプレイでの確認用に、ボタンは PlayerGui.TouchControls の Attack・ChargeKogeki・Guard・Ougi・Hikei1〜3（TextButton）で、
---   位置と大きさは AbsolutePosition・AbsoluteSize で読める
+--   位置と大きさは AbsolutePosition・AbsoluteSize で、押している指の数はボタンの Attribute の Yubi で読める
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -135,9 +139,14 @@ local warnedSize: Vector2? = nil
 
 -- ボタンの見た目。押している間は地を濃くして縁を金で太くし、使えない見た目では地を薄くして、文字と縁を弱い金属の色にする。
 -- 使えない見た目の縁は、秘計の枚では PC の使用済みの枚と同じに薄くし、丸い操作ボタン（ストックの無い奥義）では
--- ボタンの場所が分かるよう、押していないときと同じ濃さに残す
+-- ボタンの場所が分かるよう、押していないときと同じ濃さに残す。確認用に、押している指の数をボタンの Attribute の Yubi に書く
 local function refreshLook(view: View)
-	local pressed = next(view.touches) ~= nil
+	local yubi = 0
+	for _ in view.touches do
+		yubi += 1
+	end
+	view.button:SetAttribute("Yubi", yubi)
+	local pressed = yubi > 0
 	view.button.BackgroundTransparency = if pressed
 		then PRESSED_TRANSPARENCY
 		elseif view.dimmed then DIM_TRANSPARENCY
@@ -590,6 +599,10 @@ function TouchControlsController.start()
 			release(view, input)
 		end
 	end)
+	-- 窓の焦点が外れた（アプリを裏へ回した）とメニューを開いた間は、離した知らせが届かないことがあるので、押している指を
+	-- 離したことにする（InputController も同じ場面でタッチの分を離す）
+	UserInputService.WindowFocusReleased:Connect(releaseAll)
+	GuiService.MenuOpened:Connect(releaseAll)
 
 	player:GetAttributeChangedSignal("OugiStock"):Connect(refreshOugi)
 	player:GetAttributeChangedSignal(Hikei.MOCHIKOMI_ATTRIBUTE):Connect(refreshHikei)
