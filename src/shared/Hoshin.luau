@@ -93,6 +93,8 @@
 -- - 増援の道筋（zoenMichi。#181 の PM判断 2026-10-23 00:38）。将（率いる部隊があれば部隊）の今の位置から、部隊の判断と同じ道のりの
 --   測り方で、相手の拠点を通らずに自分の軍の本陣へ戻る道筋の点の並びを返す。本陣へたどれなければ孤立（#102 の攻略の部隊の孤立と同じ。
 --   相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれない）として nil。増援はこの道筋の上に出て、道筋を逆にたどって将へ走る
+-- - 走る増援の迂回路（zoenUkairo。#99）と、迂回路が無いのが岩のためだけか（zoenUkairoIwaDake）と、将へ向かえない増援が帰る道
+--   （zoenKikan。本陣へもたどれる一番近い自分の軍の拠点へ）。#114 の PM判断 2026-10-27 11:46 の3。決まりは Zoen.luau の michiHandanOf
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -230,6 +232,10 @@ export type Butai = {
 	-- 今の位置から to へまっすぐ向かう部隊のデータの道筋が、自分の軍を止める落石の岩の並びを横切るか。省くと iwa の並びを
 	-- 線分で見る（HoshinService は、道の障壁を置いている間は、障壁の範囲の中だけを通るように直した道筋で見る関数を渡す）
 	yokogiru: ((to: Point) -> boolean)?,
+	-- 拠点の外にいるとき、今いる道の両端を、位置に一番近い端が相手の拠点でも両方とも測り始めに入れるか（将へ走る増援。#114 の
+	-- PM判断 2026-10-27 11:46 の3。増援は拠点を攻めないので、相手の拠点の手前にいても、道に沿って相手の拠点から離れる側の端へ
+	-- 向かえる。相手の拠点は今までどおり通り抜けない）。省くと今までどおり（一番近い端が相手の拠点なら、その拠点だけ）
+	ryotan: boolean?,
 }
 
 -- 迎え撃つ候補の部隊（潜んでいる伏兵部隊は入れない）
@@ -308,6 +314,10 @@ export type SeiatsuSaisetsuzoku = {
 -- 増援の道筋（zoenMichi）。kyoten は道筋の終わりの自分の軍の拠点（ふだんは本陣）、points は将の位置（最初の点）から
 -- その拠点の中心（最後の点）までの点の並び（拠点の中心とつながりの経由点。拠点の中から出るときは中心を通らない）
 export type ZoenMichi = { kyoten: string, points: { Point } }
+
+-- 将へ向かえない増援が帰る道（zoenKikan。#114 の PM判断 2026-10-27 11:46 の3）。kyoten は帰る自分の軍の拠点、points は増援の
+-- 位置（最初の点）からその拠点の中心（最後の点）までの点の並び、tochaku はもうその拠点の中にいるか（点は増援の位置だけ）
+export type ZoenKikan = { kyoten: string, points: { Point }, tochaku: boolean }
 
 -- 増援で進軍を続ける上忍（decideTanki の mode Zoen）が使う、配置の部隊の方針と担当の拠点
 export type TankiHoshin = { hoshin: Haichi.Hoshin, tanto: string }
@@ -698,7 +708,7 @@ end
 -- 拠点の外なら、今いる道の両端の拠点（道に沿った道のり）と、最後にいた拠点・向かっている拠点（今いる道の両端でなければ
 -- まっすぐの距離）。3つ目の値は今いる道（拠点の中にとどまっていれば nil）。
 -- - 今いる道の端のうち、位置に一番近い拠点が自分の軍の拠点でなければ（相手の拠点の中か手前にいる）、道の端はその拠点だけを
---   入れる（今までどおり。相手の拠点を落とさずに、道の先の拠点へ抜けない）
+--   入れる（今までどおり。相手の拠点を落とさずに、道の先の拠点へ抜けない）。将へ走る増援（ryotan）は両端とも入れる
 -- - 進んでいる道（最後にいた拠点と向かっている拠点の間）が塞がれたら、最後にいた拠点だけ（引き返す）
 -- - 今いる道が塞がれていれば、その道の端は最後にいた拠点だけを入れ、最後にいた拠点との間を塞がれた拠点も入れない
 --   （岩を越えない。引き返している途中で、塞がれた道の先へ向き直らない）
@@ -774,7 +784,8 @@ local function sourcesOf(
 		local tsunagari = michi.tsunagari
 		local blocked = tsunagari.blocked ~= nil and tsunagari.blocked[butai.gun] == true
 		local nearest = Hoshin.nearestKyoten(kyotenList, butai.position)
-		local closed = nearest ~= nil
+		local closed = not butai.ryotan
+			and nearest ~= nil
 			and (nearest == tsunagari.kyotenA or nearest == tsunagari.kyotenB)
 			and byId[nearest].gun ~= butai.gun
 		local function addEnd(id: string, length: number)
@@ -2134,6 +2145,9 @@ end
 -- 将の位置）を返す。たどれなければ nil（呼ぶ側は増援を今いる側にとどめ、間隔ごとに求め直す）
 -- - 増援も将も、今いる道に岩があれば、道に沿って岩を越えずに向かえる端の拠点からだけ測る（sourcesOf。まっすぐ向かう拠点も、
 --   まっすぐの道筋が岩を横切るものは使わない）
+-- - 増援の zoen に ryotan を渡すと（HoshinService は渡す。#114 の PM判断 2026-10-27 11:46 の3）、拠点の外の増援は、相手の拠点の
+--   手前にいても今いる道の両端から測る（相手の拠点から離れる側の端へ道に沿って向かえる。前は相手の拠点だけから測ったので、
+--   相手に取り返された拠点の前で岩の消えるのを待っていた増援が、道の先の拠点にいる将へ向かえなかった）
 -- - 拠点の間は自分の軍が通れるつながり（落石で塞がれたつながりは通らない）をたどり、自分の軍の拠点からだけ先へ進む（相手の拠点は
 --   通り抜けない。将が向かえる相手の拠点には入れる）。最後の拠点から将へは、将の今いる道に沿って向かう
 -- - 同じ拠点の中にいるか、同じ道の上で道に沿って間に岩が無ければ、将へまっすぐ向かう道筋も候補にする
@@ -2192,6 +2206,81 @@ function Hoshin.zoenUkairo(zoen: Butai, target: Butai, kyotenList: { Kyoten }, t
 		end
 	end
 	return best
+end
+
+-- 落石の岩を見ない部隊（iwa・yokogiru・hashi を外した写し）
+local function iwanashiOf(butai: Butai): Butai
+	local copy = table.clone(butai)
+	copy.iwa = nil
+	copy.yokogiru = nil
+	copy.hashi = nil
+	return copy
+end
+
+-- 走る増援の迂回路（zoenUkairo）が無いとき、それが落石の岩のためだけか（#114 の PM判断 2026-10-27 11:46 の3。岩がまだある間の
+-- 待ちは今までどおりにし、岩が無いのに道が無いときと、拠点の所属が変わって道が無いときだけ帰らせる）。増援と将の岩（iwa・yokogiru・
+-- 上忍の hashi）と、つながりの通れない軍（落石の岩の区間と、岩が切った兵站線。どちらも岩から来る）を外した見方で、zoenUkairo と
+-- 同じ測り方で将へたどれれば true
+function Hoshin.zoenUkairoIwaDake(
+	zoen: Butai,
+	target: Butai,
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari }
+): boolean
+	local tsunagari: { Tsunagari } = {}
+	for _, item in tsunagariList do
+		local copy = table.clone(item)
+		copy.blocked = nil
+		copy.heitansen = nil
+		table.insert(tsunagari, copy)
+	end
+	return Hoshin.zoenUkairo(iwanashiOf(zoen), iwanashiOf(target), kyotenList, tsunagari) ~= nil
+end
+
+-- 将へ向かえない増援が帰る道（#114 の PM判断 2026-10-27 11:46 の3「行けなければ既存の帰還・手配取消と予備兵返却の適切な経路を
+-- 使う」）。zoen は増援の部隊（zoenUkairo と同じ形）。増援の今の位置から、部隊の判断と同じ通行判定（岩を越えずに向かえる側から測り、
+-- 落石で塞がれたつながりと相手の拠点を通り抜けない）でたどれる自分の軍の拠点のうち、道のりが一番近いもの（同じなら一覧の先）への
+-- 道筋を返す。帰った兵は予備兵へ戻るので、軍の本陣へもたどれるときだけ帰る（相手の拠点の向こうの拠点へ帰って、予備兵として将の
+-- 側へ渡らない）。一覧に軍の本陣が無ければ本陣は見ない。道筋が増援の岩の並びを横切るか並びの中へ入る拠点は使わない。帰れる拠点が
+-- 無ければ nil（呼ぶ側はその場で待ち、間隔ごとに求め直す）
+function Hoshin.zoenKikan(zoen: Butai, kyotenList: { Kyoten }, tsunagariList: { Tsunagari }): ZoenKikan?
+	local byId = indexById(kyotenList)
+	local gun = zoen.gun
+	local sources, start, michi = sourcesOf(zoen, byId, kyotenList, tsunagariList)
+	local dist, prev = searchPrev(byId, neighborsOf(byId, tsunagariList, gun), gun, sources, start)
+	local honjin = honjinOf(kyotenList, gun)
+	if honjin and dist[honjin] == nil then
+		return nil
+	end
+	local kouho: { { id: string, distance: number, order: number } } = {}
+	for order, kyoten in kyotenList do
+		local value = dist[kyoten.id]
+		if kyoten.gun == gun and value ~= nil then
+			table.insert(kouho, { id = kyoten.id, distance = value, order = order })
+		end
+	end
+	table.sort(kouho, function(a, b)
+		if a.distance ~= b.distance then
+			return a.distance < b.distance
+		end
+		return a.order < b.order
+	end)
+	local narabi: { Rakuseki.Narabi } = {}
+	for _, item in zoen.iwa or {} do
+		table.insert(narabi, item.narabi)
+	end
+	local from = { x = zoen.position.x, z = zoen.position.z }
+	for _, item in kouho do
+		local points: { Point } = { from }
+		for _, point in chainPoints(byId, tsunagariList, from, michi, start, chainOf(prev, item.id)) do
+			table.insert(points, point)
+		end
+		local rest = table.move(points, 2, #points, 1, {})
+		if #narabi == 0 or not Rakuseki.yokogiruMichi(narabi, from.x, from.z, rest, 0, true) then
+			return { kyoten = item.id, points = points, tochaku = item.id == start }
+		end
+	end
+	return nil
 end
 
 -- 範囲の目印から見た位置（localX・localZ）を、大きさ sizeX・sizeZ の範囲の中へ寄せる。中ならそのまま

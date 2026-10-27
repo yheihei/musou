@@ -740,40 +740,205 @@ test(
 	end
 )
 
+-- 道の判断（Zoen.michiHandanOf）の入力。呼ばれた回数を数え、ukairo・iwaDake・kikan は渡した値を返す
+local function michiInput(overrides: { [string]: any }): (Zoen.MichiInput, { [string]: number })
+	local yobareta = { ukairo = 0, iwaDake = 0, kikan = 0 }
+	local ukairo = overrides.ukairo
+	local iwaDake = overrides.iwaDake == true
+	local kikan = overrides.kikan
+	local result: Zoen.MichiInput = {
+		position = overrides.position or { x = 0, z = 20 },
+		route = overrides.route or {},
+		narabi = overrides.narabi or {},
+		jotai = overrides.jotai or "Hashiru",
+		kikanSaki = overrides.kikanSaki,
+		shozoku = overrides.shozoku == true,
+		ukairo = function()
+			yobareta.ukairo += 1
+			return ukairo
+		end,
+		iwaDake = function()
+			yobareta.iwaDake += 1
+			return iwaDake
+		end,
+		kikan = function()
+			yobareta.kikan += 1
+			return kikan
+		end,
+	}
+	return result, yobareta
+end
+
 test(
 	"岩: 走る増援の道筋が岩を横切らなければ今のまま走り（迂回路は求めない）、横切れば迂回路へ引き直し、迂回路も無いか迂回路も"
-		.. "岩を横切れば今の位置で待つ。待つ間は迂回路を求め直し、できたら走り出す",
+		.. "岩を横切り、岩が無ければ道があるなら（岩のためだけ）今の位置で待つ。待つ間は迂回路を求め直し、できたら走り出す",
 	function()
 		local position = { x = 0, z = 20 }
-		local yobareta = 0
-		local function ukairo(michi: { Zoen.Point }?): () -> { Zoen.Point }?
-			return function()
-				yobareta += 1
-				return michi
-			end
-		end
 		local mawari = { position, { x = 40, z = 20 }, { x = 40, z = -20 }, { x = 0, z = -20 } }
 		-- 横切らない（同じ側を進む・岩が無い）
-		expect(Zoen.iwaHandanOf(position, { { x = 40, z = 20 } }, NARABI, false, ukairo(mawari))).toBe("Susumu")
-		expect(Zoen.iwaHandanOf(position, { { x = 0, z = -20 } }, {}, false, ukairo(mawari))).toBe("Susumu")
-		expect(yobareta).toBe(0)
+		local susumu, yobareta = michiInput({ route = { { x = 40, z = 20 } }, narabi = NARABI, ukairo = mawari })
+		expect(Zoen.michiHandanOf(susumu)).toBe("Susumu")
+		local nashi, yobareta2 = michiInput({ route = { { x = 0, z = -20 } }, ukairo = mawari })
+		expect(Zoen.michiHandanOf(nashi)).toBe("Susumu")
+		expect(yobareta.ukairo + yobareta2.ukairo).toBe(0)
 		-- 横切る道筋は迂回路へ（迂回路の最初の点は増援の位置なので除く）
-		local handan, michi = Zoen.iwaHandanOf(position, { { x = 0, z = -20 } }, NARABI, false, ukairo(mawari))
+		local handan, michi =
+			Zoen.michiHandanOf((michiInput({ route = { { x = 0, z = -20 } }, narabi = NARABI, ukairo = mawari })))
 		expect(handan).toBe("Hikinaoshi")
 		expect(michi).toEqual({ { x = 40, z = 20 }, { x = 40, z = -20 }, { x = 0, z = -20 } })
-		-- 迂回路が無いか、迂回路も岩を横切るなら待つ
-		local nashi, nashiMichi = Zoen.iwaHandanOf(position, { { x = 0, z = -20 } }, NARABI, false, ukairo(nil))
-		expect(nashi).toBe("Matsu")
-		expect(nashiMichi).toBe(nil)
-		expect(
-			Zoen.iwaHandanOf(position, { { x = 0, z = -20 } }, NARABI, false, ukairo({ position, { x = 0, z = -20 } }))
-		).toBe("Matsu")
+		-- 迂回路が無いか、迂回路も岩を横切り、岩のためだけなら待つ（帰る道は求めない）
+		local matsu, yobareta3 =
+			michiInput({ route = { { x = 0, z = -20 } }, narabi = NARABI, ukairo = nil, iwaDake = true })
+		local matsuHandan, matsuMichi = Zoen.michiHandanOf(matsu)
+		expect(matsuHandan).toBe("Matsu")
+		expect(matsuMichi).toBe(nil)
+		expect(yobareta3.kikan).toBe(0)
+		expect(Zoen.michiHandanOf((michiInput({
+			route = { { x = 0, z = -20 } },
+			narabi = NARABI,
+			ukairo = { position, { x = 0, z = -20 } },
+			iwaDake = true,
+		})))).toBe("Matsu")
 		-- 待つ間（止まっていて道筋は空）は、迂回路ができるまで待ち、できたら走り出す。岩が消えても迂回路（ふつうの道筋）で走り出す
-		expect(Zoen.iwaHandanOf(position, {}, NARABI, true, ukairo(nil))).toBe("Matsu")
-		expect(Zoen.iwaHandanOf(position, {}, NARABI, true, ukairo(mawari))).toBe("Hikinaoshi")
-		local kieta, kietaMichi = Zoen.iwaHandanOf(position, {}, {}, true, ukairo({ position, { x = 0, z = -20 } }))
+		expect(Zoen.michiHandanOf((michiInput({ jotai = "Matsu", narabi = NARABI, iwaDake = true })))).toBe("Matsu")
+		expect(Zoen.michiHandanOf((michiInput({ jotai = "Matsu", narabi = NARABI, ukairo = mawari })))).toBe(
+			"Hikinaoshi"
+		)
+		local kieta, kietaMichi =
+			Zoen.michiHandanOf((michiInput({ jotai = "Matsu", ukairo = { position, { x = 0, z = -20 } } })))
 		expect(kieta).toBe("Hikinaoshi")
 		expect(kietaMichi).toEqual({ { x = 0, z = -20 } })
+	end
+)
+
+test(
+	"将へ向かえない増援（#114 の PM判断 2026-10-27 11:46 の3）: 岩の手前で待つ間に岩が消えても将への道が無ければ、自分の軍の拠点へ"
+		.. "帰り、着いたら返す。帰る間も将への道ができたら走り直し、同じ拠点へ帰る間は道筋のまま。帰る道も無ければその場で待つ",
+	function()
+		local position = { x = 0, z = 20 }
+		local kaeru: Zoen.KikanMichi =
+			{ kyoten = "Chuo", points = { position, { x = 0, z = 60 }, { x = 0, z = 100 } }, tochaku = false }
+		-- 岩が消えた（岩のためでない）のに将への道が無い。帰る道へ引き直す
+		local handan, michi, kyoten =
+			Zoen.michiHandanOf((michiInput({ jotai = "Matsu", ukairo = nil, iwaDake = false, kikan = kaeru })))
+		expect(handan).toBe("Kikan")
+		expect(michi).toEqual({ { x = 0, z = 60 }, { x = 0, z = 100 } })
+		expect(kyoten).toBe("Chuo")
+		-- 岩がまだあり、岩のためだけなら今までどおり待つ（帰らない）
+		local matsu, yobareta = michiInput({ jotai = "Matsu", narabi = NARABI, iwaDake = true, kikan = kaeru })
+		expect(Zoen.michiHandanOf(matsu)).toBe("Matsu")
+		expect(yobareta.kikan).toBe(0)
+		-- 岩はあるが、岩が無くても道が無い（拠点の所属が変わった）なら帰る
+		expect(Zoen.michiHandanOf((michiInput({ jotai = "Matsu", narabi = NARABI, iwaDake = false, kikan = kaeru })))).toBe(
+			"Kikan"
+		)
+		-- 走る間に拠点の所属が変わったら、岩を横切らなくても求め直す。道があれば引き直し、無ければ帰る
+		local mawari = { position, { x = 40, z = 20 } }
+		local shozoku, yobareta2 =
+			michiInput({ route = { { x = 0, z = -40 } }, shozoku = true, ukairo = mawari, kikan = kaeru })
+		expect(Zoen.michiHandanOf(shozoku)).toBe("Hikinaoshi")
+		expect(yobareta2.ukairo).toBe(1)
+		expect(Zoen.michiHandanOf((michiInput({ route = { { x = 0, z = -40 } }, shozoku = true, kikan = kaeru })))).toBe(
+			"Kikan"
+		)
+		-- 帰る間: 将への道ができたら走り直す（返さない）
+		local fukki, fukkiMichi = Zoen.michiHandanOf((michiInput({
+			jotai = "Kikan",
+			kikanSaki = "Chuo",
+			route = { { x = 0, z = 100 } },
+			ukairo = mawari,
+			kikan = kaeru,
+		})))
+		expect(fukki).toBe("Hikinaoshi")
+		expect(fukkiMichi).toEqual({ { x = 40, z = 20 } })
+		-- 帰る間: 同じ拠点へ帰っていて道筋が岩を横切らず所属も変わらなければ、道筋のまま（岩のためだけかは見ない）
+		local zoku, yobareta3 = michiInput({
+			jotai = "Kikan",
+			kikanSaki = "Chuo",
+			route = { { x = 0, z = 100 } },
+			iwaDake = true,
+			kikan = kaeru,
+		})
+		local zokuHandan, zokuMichi, zokuKyoten = Zoen.michiHandanOf(zoku)
+		expect(zokuHandan).toBe("Susumu")
+		expect(zokuMichi).toBe(nil)
+		expect(zokuKyoten).toBe("Chuo")
+		expect(yobareta3.iwaDake).toBe(0)
+		-- 帰る間: 帰る拠点が替わった（所属が変わった）・帰る道筋に岩が落ちたら引き直す
+		local nishi: Zoen.KikanMichi = { kyoten = "Nishi", points = { position, { x = -60, z = 20 } }, tochaku = false }
+		local kawatta, _, kawattaKyoten = Zoen.michiHandanOf((michiInput({
+			jotai = "Kikan",
+			kikanSaki = "Chuo",
+			route = { { x = 0, z = 100 } },
+			shozoku = true,
+			kikan = nishi,
+		})))
+		expect(kawatta).toBe("Kikan")
+		expect(kawattaKyoten).toBe("Nishi")
+		expect(Zoen.michiHandanOf((michiInput({
+			jotai = "Kikan",
+			kikanSaki = "Chuo",
+			route = { { x = 0, z = -20 } },
+			narabi = NARABI,
+			kikan = nishi,
+		})))).toBe("Kikan")
+		-- 帰る拠点の中に着いたら返す
+		local tsuita, _, tsuitaKyoten = Zoen.michiHandanOf((michiInput({
+			jotai = "Kikan",
+			kikanSaki = "Chuo",
+			kikan = { kyoten = "Chuo", points = { position }, tochaku = true },
+		})))
+		expect(tsuita).toBe("Henkyaku")
+		expect(tsuitaKyoten).toBe("Chuo")
+		-- 待つ間でも、もう帰れる拠点の中にいればその場で返す
+		expect(Zoen.michiHandanOf((michiInput({
+			jotai = "Matsu",
+			kikan = { kyoten = "Chuo", points = { position }, tochaku = true },
+		})))).toBe("Henkyaku")
+		-- 帰る道も無い・帰る道が岩を横切るならその場で待つ。その場で待つ間も求め直す
+		expect(Zoen.michiHandanOf((michiInput({ jotai = "Matsu" })))).toBe("KeiroNashi")
+		expect(Zoen.michiHandanOf((michiInput({
+			jotai = "Matsu",
+			narabi = NARABI,
+			kikan = { kyoten = "Chuo", points = { position, { x = 0, z = -20 } }, tochaku = false },
+		})))).toBe("KeiroNashi")
+		expect(Zoen.michiHandanOf((michiInput({ jotai = "KeiroNashi" })))).toBe("KeiroNashi")
+		expect(Zoen.michiHandanOf((michiInput({ jotai = "KeiroNashi", ukairo = mawari })))).toBe("Hikinaoshi")
+		expect(Zoen.michiHandanOf((michiInput({ jotai = "KeiroNashi", iwaDake = true })))).toBe("Matsu")
+		expect(Zoen.michiHandanOf((michiInput({ jotai = "KeiroNashi", kikan = kaeru })))).toBe("Kikan")
+	end
+)
+
+test(
+	"将へ向かえない増援の帳簿: 返すと残りの兵だけを同じ軍団の予備兵へ1回だけ戻し（倒れた分は損耗のまま）、合流中の数を残さず、"
+		.. "残兵力は損耗の分だけ減る。返した後は合流も2回目の返却もしない",
+	function()
+		local state = saikiState(60)
+		local gundan = Gundan.get(state, "Teki1") :: Gundan.Gundan
+		local zanheiryoku = Gundan.zanheiryokuOf(gundan)
+		expect(Gundan.zoen(state, "Teki1", "Teki1Zoen1", 5)).toBe(5)
+		expect(Gundan.zoen(state, "Teki1", "Teki1Zoen2", 5)).toBe(5)
+		expect(gundan.yobihei).toBe(50)
+		expect(Gundan.zoenHeisuOf(gundan)).toBe(10)
+		-- 帰る間に 2 兵が倒れた（戦場の兵数に合わせる）
+		expect(Gundan.douki(state, "Teki1Zoen1", 3)).toBe(2)
+		-- 帰る拠点に着いて返す（GundanService は外す前の兵数で合わせてから外す。合わせ直しても損耗を重ねない）
+		expect(Gundan.douki(state, "Teki1Zoen1", 3)).toBe(0)
+		expect(Gundan.removeButai(state, "Teki1Zoen1", "Henkyaku")).toBe(3)
+		expect(gundan.yobihei).toBe(53)
+		expect(Gundan.zoenHeisuOf(gundan)).toBe(5)
+		expect(Gundan.isZoen(state, "Teki1Zoen1")).toBe(false)
+		expect(Gundan.zanheiryokuOf(gundan)).toBe(zanheiryoku - 2)
+		expect(gundan.sonmo.Sento).toBe(2)
+		-- 2回目の返却・返した後の合流はしない（帳簿に無い）
+		expect(Gundan.removeButai(state, "Teki1Zoen1", "Henkyaku")).toBe(0)
+		expect(Gundan.gouryu(state, "Teki1Zoen1")).toBe(nil)
+		expect(gundan.yobihei).toBe(53)
+		-- 残った便は合流でき、帳簿の検査に問題が無い
+		expect((Gundan.gouryu(state, "Teki1Zoen2") :: Gundan.GouryuMove).amount).toBe(5)
+		expect(Gundan.zoenHeisuOf(gundan)).toBe(0)
+		expect(Gundan.zanheiryokuOf(gundan)).toBe(zanheiryoku - 2)
+		expect(#Gundan.kensa(state)).toBe(0)
 	end
 )
 

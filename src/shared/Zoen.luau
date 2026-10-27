@@ -36,9 +36,20 @@
 --   方針で動く部隊と同じ通行判定で見る。出す位置から将への道筋が岩を横切るか並びの中へ入るなら出さない（michiYokogiru。道筋は
 --   岩を越えずに測った zoenMichi から作るので、ふだんは横切らない。予備兵を減らさずに次の間隔で出し直す）。走る間に、残りの
 --   道筋が岩を横切るようになったら（出した後に岩が落ちた・将の跡が岩の向こうを通る）、迂回路（Hoshin.zoenUkairo）へ引き直し、
---   迂回路も無ければ今いる側の、今の位置（岩の手前）で止めて待つ（iwaHandanOf）。待つ間も間隔ごとに迂回路を求め直し、岩が消えるか
---   将が向かえる所へ動いて道筋ができたら、その道筋で走り出す（止めたままにしない）。将は増援を待たない。岩を挟んで合流の距離に
---   入っても合流しない（gouryuOf の iwagoshi。岩越しの合流をしない）。兵は返さず、合流するまで合流中の増援のまま数える
+--   迂回路も無く、岩が無ければ道がある（岩のためだけ。Hoshin.zoenUkairoIwaDake）なら、今いる側の、今の位置（岩の手前）で止めて
+--   待つ（michiHandanOf の Matsu）。待つ間も間隔ごとに迂回路を求め直し、岩が消えるか将が向かえる所へ動いて道筋ができたら、その
+--   道筋で走り出す（止めたままにしない）。将は増援を待たない。岩を挟んで合流の距離に入っても合流しない（gouryuOf の iwagoshi。
+--   岩越しの合流をしない）。岩がある間は兵を返さず、合流するまで合流中の増援のまま数える
+-- - 将へ向かえない増援（#114 の PM判断 2026-10-27 11:46 の3「岩の状態や経路・拠点所属が変わったら、既存の到達可能な道で再評価し、
+--   行けなければ既存の帰還・手配取消と予備兵返却の適切な経路を使う」「経路が再び成立すれば合流できる状態にする」）。走る間に拠点の
+--   所属が変わったら（前の判断から、どれかの拠点の軍が替わった）、岩を横切らなくても将への道筋を求め直す（michiHandanOf）。
+--   迂回路と帰る道は、相手の拠点の手前（範囲の外）にいる増援も今いる道の両端から測る（Hoshin の ryotan。道に沿って相手の拠点から
+--   離れる側へ向かえる。相手の拠点は通り抜けない）。将への道筋が無く、岩のためでもない（岩が消えた後も道が無い・相手に拠点を取り返されて道が切れた）なら、本陣へもたどれる一番近い
+--   自分の軍の拠点へ道に沿って帰り（Kikan。Hoshin.zoenKikan。相手の拠点と岩を越えず、瞬間移動しない）、その拠点の中に着いたら
+--   増援の手配を取り消して残りの兵を同じ軍団の予備兵へ返す（Henkyaku。Gundan.removeButai の返却。倒れた分は損耗のまま、返すのは
+--   1回だけ）。帰る間も間隔ごとに将への道筋を求め直し、できたら帰るのをやめて将へ走る。将へも帰る拠点へも向かえなければ、今の
+--   位置で待って（KeiroNashi）間隔ごとに求め直す。新しい便の手配は今までどおり（孤立なら出さず、返った予備兵は将の後方の道に
+--   出し直す）
 
 local Config = require("./Config")
 local Jittaikaken = require("./Jittaikaken")
@@ -98,9 +109,39 @@ export type GouryuInput = {
 -- Machikiri は待つ秒数の上限で遠い兵を残して合流する、Iwagoshi は合流の距離の内だが将との間を落石の岩が隔てる（合流しない。#99）
 export type GouryuRiyu = "Tochu" | "KotaiMachi" | "Gouryu" | "Machikiri" | "Iwagoshi"
 
--- 走る増援の、落石の岩の通行判定（iwaHandanOf。#99 の PM判断 2026-10-23 17:45）。Susumu は今の道筋のまま走る、Hikinaoshi は
--- 迂回路へ引き直す、Matsu は迂回路が無いので今いる側の今の位置で待つ
-export type IwaHandan = "Susumu" | "Hikinaoshi" | "Matsu"
+-- 走る増援の道の様子（michiHandanOf。#99 の PM判断 2026-10-23 17:45・#114 の PM判断 2026-10-27 11:46 の3）。Hashiru は将へ
+-- 走っている、Matsu は将への道が落石の岩のためだけに無いので今いる側で待っている、Kikan は将へ向かえないので自分の軍の拠点へ
+-- 帰っている、KeiroNashi は将へも帰る拠点へも向かえないので今の位置で待っている
+export type MichiJotai = "Hashiru" | "Matsu" | "Kikan" | "KeiroNashi"
+
+-- 走る増援の道の判断。Susumu は今の道筋のまま（走るか帰る）、Hikinaoshi は将への道筋（迂回路）へ引き直して走る（待つ・帰る
+-- 間からも）、Matsu は岩のために今の位置で待つ、Kikan は帰る拠点への道筋へ引き直して帰る、Henkyaku は帰る拠点の中に着いたので
+-- 手配を取り消して予備兵へ返す、KeiroNashi は今の位置で待つ
+export type MichiHandan = "Susumu" | "Hikinaoshi" | "Matsu" | "Kikan" | "Henkyaku" | "KeiroNashi"
+
+-- 将へ向かえない増援が帰る道（Hoshin.zoenKikan と同じ形）。kyoten は帰る自分の軍の拠点、points は増援の位置（最初の点）から
+-- その拠点の中心までの点の並び、tochaku はもうその拠点の中にいるか
+export type KikanMichi = { kyoten: string, points: { Point }, tochaku: boolean }
+
+-- 道の判断に渡す増援の様子
+export type MichiInput = {
+	-- 増援の部隊のデータの位置と、今の残りの道筋（経由点と目的地。止まっていれば空）
+	position: Point,
+	route: { Point },
+	-- 増援の軍を止める落石の岩の並び
+	narabi: { Rakuseki.Narabi },
+	-- 前の判断の後の様子と、帰っている拠点（Kikan のとき）
+	jotai: MichiJotai,
+	kikanSaki: string?,
+	-- 前の判断から拠点の所属が変わったか
+	shozoku: boolean,
+	-- 将への迂回路（最初の点が増援の位置、最後の点が将の位置。Hoshin.zoenUkairo）。要るときだけ呼ぶ
+	ukairo: () -> { Point }?,
+	-- 迂回路が無いのが岩のためだけか（Hoshin.zoenUkairoIwaDake）。要るときだけ呼ぶ
+	iwaDake: () -> boolean,
+	-- 帰る道（Hoshin.zoenKikan）。要るときだけ呼ぶ
+	kikan: () -> KikanMichi?,
+}
 
 -- 見えている兵（増援の部隊の下忍の個体）1体の様子（EnemyService.kotaiYosuOf）
 export type KotaiYosu = {
@@ -285,29 +326,51 @@ function Zoen.michiYokogiru(position: Point, route: { Point }, narabi: { Rakusek
 	return #narabi > 0 and #route > 0 and Rakuseki.yokogiruMichi(narabi, position.x, position.z, route, 0, true)
 end
 
--- 走る増援の、落石の岩の通行判定（決まりは冒頭のコメント。#99 の PM判断 2026-10-23 17:45）。position は増援の部隊のデータの位置、
--- route は今の残りの道筋（経由点と目的地。止まっていれば空）、narabi は増援の軍を止める岩の並び、matsu は前の判断で岩のために
--- 待っているか、ukairo は迂回路（最初の点が増援の位置、最後の点が将の位置。Hoshin.zoenUkairo）を求める関数（要るときだけ呼ぶ）。
--- 待っていなくて今の道筋が岩を横切らなければ Susumu。横切るか待っている間は、迂回路があり、それも岩を横切らなければ Hikinaoshi と
--- 迂回路（最初の点を除いた、たどる点の並び）、無ければ Matsu（今の位置で止める。岩が消えたり将が動いたりして迂回路ができたら走り出す）
-function Zoen.iwaHandanOf(
-	position: Point,
-	route: { Point },
-	narabi: { Rakuseki.Narabi },
-	matsu: boolean,
-	ukairo: () -> { Point }?
-): (IwaHandan, { Point }?)
-	if not matsu and not Zoen.michiYokogiru(position, route, narabi) then
-		return "Susumu", nil
+-- 走る増援の道の判断（決まりは冒頭のコメント。#99 の PM判断 2026-10-23 17:45・#114 の PM判断 2026-10-27 11:46 の3）。判断と、
+-- 引き直す道筋（最初の点を除いた、たどる点の並び。Hikinaoshi と Kikan のとき）と、帰る拠点（Kikan・Henkyaku と、帰る途中の Susumu の
+-- とき）を返す。
+-- 1. 走っていて、今の道筋が岩を横切らず、拠点の所属も変わっていなければ Susumu（迂回路は求めない）
+-- 2. ほか（走る道筋が岩を横切る・所属が変わった・待っている・帰っている）は将への迂回路を求め、あって岩を横切らなければ Hikinaoshi
+-- 3. 迂回路が無く、帰っている間でなく、岩が無ければ道がある（岩のためだけ）なら Matsu（今いる側で待つ。今までどおり）
+-- 4. 岩のためでなく将へ向かえない（帰っている間は、将への道ができるまで帰り続ける）なら帰る道を求め、もう帰る拠点の中なら Henkyaku、
+--    同じ拠点へ帰っていて道筋が岩を横切らず所属も変わっていなければ Susumu、ほかは Kikan（帰る道筋が岩を横切るなら使わない）
+-- 5. 帰る道も無ければ KeiroNashi（今の位置で待ち、次の間隔で求め直す）
+function Zoen.michiHandanOf(input: MichiInput): (MichiHandan, { Point }?, string?)
+	local position, narabi, jotai = input.position, input.narabi, input.jotai
+	local yokogiru = Zoen.michiYokogiru(position, input.route, narabi)
+	if jotai == "Hashiru" and not yokogiru and not input.shozoku then
+		return "Susumu", nil, nil
 	end
-	local michi = ukairo()
+	local michi = input.ukairo()
 	if michi and #michi >= 2 then
 		local rest = table.move(michi, 2, #michi, 1, {})
 		if not Zoen.michiYokogiru(position, rest, narabi) then
-			return "Hikinaoshi", rest
+			return "Hikinaoshi", rest, nil
 		end
 	end
-	return "Matsu", nil
+	if jotai ~= "Kikan" and input.iwaDake() then
+		return "Matsu", nil, nil
+	end
+	local kikan = input.kikan()
+	if kikan then
+		if kikan.tochaku then
+			return "Henkyaku", nil, kikan.kyoten
+		end
+		if
+			jotai == "Kikan"
+			and kikan.kyoten == input.kikanSaki
+			and #input.route > 0
+			and not yokogiru
+			and not input.shozoku
+		then
+			return "Susumu", nil, kikan.kyoten
+		end
+		local rest = table.move(kikan.points, 2, #kikan.points, 1, {})
+		if #rest > 0 and not Zoen.michiYokogiru(position, rest, narabi) then
+			return "Kikan", rest, kikan.kyoten
+		end
+	end
+	return "KeiroNashi", nil, nil
 end
 
 -- 個体の狙いを抑えるか（決まりは冒頭のコメント）。zoen は個体の部隊が合流する前の増援の部隊なら合流先の上忍の ID（ButaiService.zoenOf。

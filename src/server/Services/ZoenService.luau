@@ -41,14 +41,25 @@
 --     兵站線ではつながっていて岩（自軍が落とした岩も）で道が塞がれているだけなら、孤立（Koritsu）と分けて IwaMichi にする
 --     （HoshinService.zoenIwaDakeOf。#114 の PM判断 2026-10-24 15:45。どちらも増援を岩の向こうに出さず、次の間隔で確かめ直す）
 --   - 走る: 間隔ごとに、残りの道筋（将の跡を足した後）が岩を横切るか並びの中へ入るなら、増援と将の両方から岩を越えずに測った迂回路
---     （HoshinService.zoenUkairoOf）へ引き直す。迂回路も無ければ、今いる側の今の位置（ButaiService が岩の手前で止めた所）で止めて待ち、
---     間隔ごとに迂回路を求め直して、岩が消えるか将が向かえる所へ動いたら走り出す（止めたままにしない。将は増援を待たない）。
---     兵は返さず、合流するまで合流中の増援のまま数える（二重の返却・二重の合流をしない）
+--     （HoshinService.zoenUkairoOf）へ引き直す。迂回路も無く、岩が無ければ道がある（岩のためだけ。HoshinService.zoenUkairoIwaDakeOf）
+--     なら、今いる側の今の位置（ButaiService が岩の手前で止めた所）で止めて待ち、間隔ごとに迂回路を求め直して、岩が消えるか将が
+--     向かえる所へ動いたら走り出す（止めたままにしない。将は増援を待たない）。岩がある間は兵を返さず、合流するまで合流中の増援の
+--     まま数える（二重の返却・二重の合流をしない）
 --   - 合流: データが合流の距離の内でも、データの位置から将の位置へのまっすぐの線が岩を横切るなら合流しない（待つ上限の合流も。
 --     Zoen.gouryuOf の iwagoshi。岩越しに合流させない）
+-- - 将へ向かえない増援（#114 の PM判断 2026-10-27 11:46 の3。決まりは Zoen.luau の冒頭と Zoen.michiHandanOf）。拠点の所属
+--   （KyotenService.list の拠点ごとの軍）が前の間隔から変わったら、走る増援も将への道筋を求め直す。将への道筋が無く、岩のためでも
+--   ないなら、本陣へもたどれる一番近い自分の軍の拠点（HoshinService.zoenKikanOf）へ道に沿って帰らせ（部隊の理由は Kikan、目指すのは
+--   その拠点。ミニマップの詳細は「帰還 → 中央」）、その拠点の中に着いたら、部隊を返却で外して（ButaiService.remove の Henkyaku。
+--   GundanService が外す前の兵数で合わせてから Gundan.removeButai で予備兵へ戻す）手配を取り消す。帰る間も将への道筋ができたら
+--   将へ走らせ直す（理由を Gouryu に戻す）。将へも帰る拠点へも向かえなければ今の位置で止め（理由は KeiroNashi）、間隔ごとに
+--   求め直す
 -- - 窓口の記録に、軍団ごとの便と合流の数（bin・binHei・gouryu・gouryuHei・shippai）と、岩のために迂回路へ引き直した回数 ukai・岩の
---   手前で待ち始めた回数 iwaMachi と次の便までの秒・最後の判断の理由と、最近の出来事（出した・合流した・出せなかった・孤立で止めた・
---   迂回路へ引き直した Ukai・岩の手前で待ち始めた IwaMachi）を残す（GundanService の DumpGundan の gundan の zoenJokyo と zoenKiroku）
+--   手前で待ち始めた回数 iwaMachi・帰り始めた回数 kikan・返した便の数 henkyaku と兵の合計 henkyakuHei・待つか帰る間から将へ走り
+--   直した回数 fukki・その場で待ち始めた回数 keiroNashi と次の便までの秒・最後の判断の理由と、最近の出来事（出した・合流した・
+--   出せなかった・孤立で止めた・迂回路へ引き直した Ukai・岩の手前で待ち始めた IwaMachi・帰り始めた Kikan・予備兵へ返した Henkyaku・
+--   将へ走り直した Fukki・その場で待ち始めた KeiroNashi）を残す（GundanService の DumpGundan の gundan の zoenJokyo と zoenKiroku）。
+--   DumpZoenKotai の増援ごとに、道の様子 michi（Hashiru・Matsu・Kikan・KeiroNashi）と帰る拠点 kikan を出す
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -69,7 +80,9 @@ local RakusekiService = require(script.Parent.RakusekiService)
 -- 軍団ごとの便と合流の数。bin は出した便の数、binHei は出した兵の合計、gouryu は合流した便の数、gouryuHei は合流した兵の合計、
 -- shippai は出す位置が無いか・道筋が落石の岩を横切るか・将から本陣へ戻る道を岩が塞いでいるか（孤立は数えない）・戦場に足せずに
 -- 出せなかった回数（同じ理由が続く間は1回）、ukai は走る増援を岩のために迂回路へ引き直した回数、iwaMachi は迂回路が無くて岩の
--- 手前で待ち始めた回数（#99）
+-- 手前で待ち始めた回数（#99）。kikan は将へ向かえないので自分の軍の拠点へ帰り始めた回数、henkyaku は帰る拠点に着いて手配を取り消した
+-- 便の数、henkyakuHei はそのとき予備兵へ返した兵の合計、fukki は岩の手前で待つ・帰る・その場で待つ間から将へ走り直した回数、
+-- keiroNashi は将へも帰る拠点へも向かえずにその場で待ち始めた回数（#114 の PM判断 2026-10-27 11:46 の3）
 export type Kazu = {
 	bin: number,
 	binHei: number,
@@ -78,13 +91,21 @@ export type Kazu = {
 	shippai: number,
 	ukai: number,
 	iwaMachi: number,
+	kikan: number,
+	henkyaku: number,
+	henkyakuHei: number,
+	fukki: number,
+	keiroNashi: number,
 }
 
 -- 最近の出来事。kind は Bin（出した）・Gouryu（合流した）・Ichinashi（出す位置が無い）・Iwa（出す位置から将への道筋が落石の岩を
 -- 横切るので出さない）・Shippai（戦場に足せない）・Koritsu（孤立で手配を外した）・IwaMichi（兵站線はつながっているが、将から
 -- 本陣へ戻る道を落石の岩が塞いでいるので手配を外した。#114）・Hanare（上忍が撃破されて、上忍なしの部隊として
 -- 残した）・Ukai（走る増援を岩のために迂回路へ引き直した。kyori は迂回路の道のり、machi は岩の手前で待っていた秒）・IwaMachi
--- （迂回路が無いので岩の手前で待ち始めた）
+-- （迂回路が無いので岩の手前で待ち始めた）・Kikan（将へ向かえないので kyoten へ帰り始めた。mae は前の道の様子、shozoku は拠点の
+-- 所属が変わった間隔か、kyori は帰る道のり）・Henkyaku（帰る拠点 kyoten に着いて手配を取り消し、heisu を予備兵へ返した）・Fukki
+-- （待つか帰る間に将への道ができたので、将へ走り直した。mae は前の道の様子、machi はその様子だった秒、kyori は将への道のり）・
+-- KeiroNashi（将へも帰る拠点へも向かえないので、その場で待ち始めた。mae・shozoku は Kikan と同じ）（#114 の PM判断 2026-10-27 11:46 の3）
 export type Dekigoto = {
 	jikoku: number,
 	gundan: string,
@@ -119,6 +140,10 @@ export type Dekigoto = {
 	mieru: number?,
 	susumi: number?,
 	butaiNashi: boolean?,
+	-- 帰る・返した拠点、前の道の様子、拠点の所属が変わった間隔か（Kikan・Henkyaku・Fukki・KeiroNashi）
+	kyoten: string?,
+	mae: string?,
+	shozoku: boolean?,
 }
 
 -- 待つ上限で合流したときに遠く残った見えている兵1体（Dekigoto の tooi）
@@ -150,6 +175,12 @@ local binOf: { [string]: { at: number, sho: Butai.Point, butaiNashi: boolean } }
 local mieAtOf: { [string]: number } = {}
 -- 増援の部隊 ID から引く、迂回路が無いので落石の岩の手前で待ち始めた時刻（os.clock。#99。走り出したら外す）
 local iwaMachiOf: { [string]: number } = {}
+-- 増援の部隊 ID から引く、将へ向かえないので帰っている拠点と帰り始めた時刻と、将へも帰る拠点へも向かえずにその場で待ち始めた
+-- 時刻（os.clock。#114 の PM判断 2026-10-27 11:46 の3。将へ走り直すか返したら外す）
+local kikanOf: { [string]: { kyoten: string, at: number } } = {}
+local nashiOf: { [string]: number } = {}
+-- 増援の部隊 ID から引く、前の間隔に見た拠点の所属（shozokuKey。変わったら将への道筋を求め直す）
+local shozokuOf: { [string]: string } = {}
 -- 見えている兵が近づくまで合流を待つか（#181 の PM判断 2026-10-23 朝。窓口の SetZoenKotai で比べるときに切る）
 local kotaiMachiEnabled = true
 -- 軍団 ID から引く、増援の部隊に振った番号
@@ -173,7 +204,20 @@ end
 local function kazuFor(gundanId: string): Kazu
 	local kazu = kazuOf[gundanId]
 	if not kazu then
-		kazu = { bin = 0, binHei = 0, gouryu = 0, gouryuHei = 0, shippai = 0, ukai = 0, iwaMachi = 0 }
+		kazu = {
+			bin = 0,
+			binHei = 0,
+			gouryu = 0,
+			gouryuHei = 0,
+			shippai = 0,
+			ukai = 0,
+			iwaMachi = 0,
+			kikan = 0,
+			henkyaku = 0,
+			henkyakuHei = 0,
+			fukki = 0,
+			keiroNashi = 0,
+		}
 		kazuOf[gundanId] = kazu
 	end
 	return kazu
@@ -203,6 +247,9 @@ function ZoenService.clear(now: number?)
 	table.clear(binOf)
 	table.clear(mieAtOf)
 	table.clear(iwaMachiOf)
+	table.clear(kikanOf)
+	table.clear(nashiOf)
+	table.clear(shozokuOf)
 	table.clear(numberOf)
 	table.clear(kiroku)
 	startedAt = now or os.clock()
@@ -216,6 +263,9 @@ function ZoenService.forget(butaiId: string)
 	binOf[butaiId] = nil
 	mieAtOf[butaiId] = nil
 	iwaMachiOf[butaiId] = nil
+	kikanOf[butaiId] = nil
+	nashiOf[butaiId] = nil
+	shozokuOf[butaiId] = nil
 end
 
 -- 見えている兵が近づくまで合流を待つかを切り替える（#181 の比べる設定。窓口の SetZoenKotai。個体の速さは GeninKotaiService.setZoenSpeed）
@@ -329,6 +379,9 @@ local function gouryu(
 	binOf[butai.id] = nil
 	mieAtOf[butai.id] = nil
 	iwaMachiOf[butai.id] = nil
+	kikanOf[butai.id] = nil
+	nashiOf[butai.id] = nil
+	shozokuOf[butai.id] = nil
 	-- 増援の部隊は帳簿からもう外れている（部隊を外す前の関数は、帳簿に無い部隊を何もせずに通す）
 	ButaiService.remove(butai.id, "Henkyaku")
 	local kazu = kazuFor(gundan.id)
@@ -403,69 +456,247 @@ local function narabiOf(gun: Gun.Gun): { Rakuseki.Narabi }
 	return list
 end
 
--- 走る増援 butai の、落石の岩の通行判定（Zoen.iwaHandanOf。#99 の PM判断 2026-10-23 17:45）。残りの道筋が岩を横切るか、岩の手前で
--- 待っていれば、将（target。率いる部隊 ledId があれば部隊）への迂回路を求め、あれば引き直し、無ければ今の位置で止めて待たせる。
--- 引き直した道筋も（道の障壁で直した後に）岩を横切るなら、待たせる。待ち始めたときと引き直したときだけ記録と出力に出す
-local function iwaStep(
+-- 拠点の所属（拠点 ID と軍を ID の順につないだ文）。前の間隔から変わったら、走る増援も将への道筋を求め直す（#114 の PM判断
+-- 2026-10-27 11:46 の3）
+local function shozokuKey(): string
+	local list: { string } = {}
+	for _, kyoten in KyotenService.list() do
+		table.insert(list, `{kyoten.id}={kyoten.gun}`)
+	end
+	table.sort(list)
+	return table.concat(list, ",")
+end
+
+-- 増援 zoenId の道の様子（Zoen.MichiJotai）
+local function michiJotaiOf(zoenId: string): Zoen.MichiJotai
+	if kikanOf[zoenId] then
+		return "Kikan"
+	elseif nashiOf[zoenId] then
+		return "KeiroNashi"
+	elseif iwaMachiOf[zoenId] then
+		return "Matsu"
+	end
+	return "Hashiru"
+end
+
+-- 位置 from から点の並び points をたどる道のり
+local function michiKyoriOf(from: Butai.Point, points: { Butai.Point }): number
+	local kyori = 0
+	local here = from
+	for _, point in points do
+		kyori += Butai.distance(here, point)
+		here = point
+	end
+	return kyori
+end
+
+-- 走る増援 butai の道の判断（Zoen.michiHandanOf。#99 の PM判断 2026-10-23 17:45・#114 の PM判断 2026-10-27 11:46 の3）。残りの道筋が
+-- 岩を横切るか、拠点の所属が変わったか（key は今の shozokuKey）、待つか帰っていれば、将（target。率いる部隊 ledId があれば部隊）への
+-- 迂回路を求め、あれば引き直す。無ければ、岩のためだけなら今の位置で止めて待たせ、ほかは自分の軍の拠点へ帰らせ、帰る拠点の中に
+-- 着いたら返却で外して予備兵へ返す（手配の取り消し）。帰る道も無ければ今の位置で止めて待たせる。引き直した道筋が（道の障壁で直した
+-- 後に）岩を横切るなら、将へ向かう道は岩の手前で、帰る道はその場で待たせる。様子が変わったときだけ記録と出力に出す。返したら true
+local function michiStep(
 	gundan: Gundan.Gundan,
 	jonin: Jonin.Jonin,
 	butai: Butai.Butai,
 	target: Butai.Point,
 	ledId: string?,
 	narabi: { Rakuseki.Narabi },
+	key: string,
 	now: number
-)
-	local machiAt = iwaMachiOf[butai.id]
-	if #narabi == 0 and machiAt == nil then
-		return
+): boolean
+	local id = butai.id
+	local jotai = michiJotaiOf(id)
+	local maeKey = shozokuOf[id]
+	local shozoku = maeKey ~= nil and maeKey ~= key
+	shozokuOf[id] = key
+	if jotai == "Hashiru" and #narabi == 0 and not shozoku then
+		return false
 	end
-	local handan, michi = Zoen.iwaHandanOf(butai.position, Butai.routeOf(butai), narabi, machiAt ~= nil, function()
-		return HoshinService.zoenUkairoOf(butai.id, jonin.id, ledId)
-	end)
+	local kikan = kikanOf[id]
+	local yokogitta = Zoen.michiYokogiru(butai.position, Butai.routeOf(butai), narabi)
+	local handan, michi, kyoten = Zoen.michiHandanOf({
+		position = butai.position,
+		route = Butai.routeOf(butai),
+		narabi = narabi,
+		jotai = jotai,
+		kikanSaki = if kikan then kikan.kyoten else nil,
+		shozoku = shozoku,
+		ukairo = function()
+			return HoshinService.zoenUkairoOf(id, jonin.id, ledId)
+		end,
+		iwaDake = function()
+			return HoshinService.zoenUkairoIwaDakeOf(id, jonin.id, ledId)
+		end,
+		kikan = function()
+			return HoshinService.zoenKikanOf(id)
+		end,
+	})
 	if handan == "Susumu" then
-		return
+		return false
+	end
+	-- 前の様子（岩の手前で待つ・帰る・その場で待つ）になってからの秒
+	local maeAt = if jotai == "Kikan" and kikan
+		then kikan.at
+		elseif jotai == "KeiroNashi" then nashiOf[id]
+		elseif jotai == "Matsu" then iwaMachiOf[id]
+		else nil
+	local machi = if maeAt then round(now - maeAt) else nil
+	if handan == "Henkyaku" then
+		-- 帰る拠点の中に着いた。返却で外す（GundanService が外す前の兵数で合わせてから予備兵へ戻す。外した部隊は次の間隔に出てこない）
+		local saki = kyoten or "-"
+		local before = gundan.yobihei
+		ButaiService.remove(id, "Henkyaku")
+		local returned = gundan.yobihei - before
+		local kazu = kazuFor(gundan.id)
+		kazu.henkyaku += 1
+		kazu.henkyakuHei += returned
+		addKiroku({
+			jikoku = round(now - startedAt),
+			gundan = gundan.id,
+			kind = "Henkyaku",
+			butai = id,
+			heisu = returned,
+			kyoten = saki,
+			mae = jotai,
+			machi = machi,
+		})
+		log(
+			`増援 {id} は {saki} に帰り着いたので、手配を取り消して {returned} 兵を予備兵へ返した（軍団 {gundan.id}。予備兵 {gundan.yobihei}・合流中 {Gundan.zoenHeisuOf(
+				gundan
+			)}）`
+		)
+		return true
 	end
 	if handan == "Hikinaoshi" and michi then
-		local mokutekichi = michi[#michi]
-		ButaiService.setMokutekichi(butai.id, mokutekichi, table.move(michi, 1, #michi - 1, 1, {}))
+		ButaiService.setMokutekichi(id, michi[#michi], table.move(michi, 1, #michi - 1, 1, {}))
 		if not Zoen.michiYokogiru(butai.position, Butai.routeOf(butai), narabi) then
-			ashiatoOf[butai.id] = { x = target.x, z = target.z }
-			iwaMachiOf[butai.id] = nil
-			local kyori = 0
-			local from = butai.position
-			for _, point in michi do
-				kyori += Butai.distance(from, point)
-				from = point
+			ashiatoOf[id] = { x = target.x, z = target.z }
+			iwaMachiOf[id] = nil
+			kikanOf[id] = nil
+			nashiOf[id] = nil
+			local kyori = round(michiKyoriOf(butai.position, michi))
+			if jotai == "Kikan" or jotai == "KeiroNashi" then
+				-- 帰る・その場で待つ間に将への道ができた。将へ走り直す
+				ButaiService.setRiyu(id, "Gouryu", jonin.displayName)
+				kazuFor(gundan.id).fukki += 1
+				addKiroku({
+					jikoku = round(now - startedAt),
+					gundan = gundan.id,
+					kind = "Fukki",
+					butai = id,
+					kyori = kyori,
+					machi = machi,
+					mae = jotai,
+				})
+				log(
+					`増援 {id} は将 {jonin.id} への道（{kyori}）ができたので、{if jotai == "Kikan"
+						then "帰るのをやめて"
+						else "待つのをやめて"}将へ走り直した（{machi or 0} 秒。軍団 {gundan.id}）`
+				)
+			elseif jotai == "Matsu" or yokogitta then
+				kazuFor(gundan.id).ukai += 1
+				addKiroku({
+					jikoku = round(now - startedAt),
+					gundan = gundan.id,
+					kind = "Ukai",
+					butai = id,
+					kyori = kyori,
+					machi = machi,
+				})
+				log(
+					`増援 {id} の道筋が落石の岩を横切るので、迂回路（{kyori}）へ引き直した{if machi
+						then `（岩の手前で {machi} 秒待った）`
+						else ""}（軍団 {gundan.id}）`
+				)
+			else
+				log(
+					`増援 {id} は拠点の所属が変わったので、将 {jonin.id} への道筋（{kyori}）を引き直した（軍団 {gundan.id}）`
+				)
 			end
-			kazuFor(gundan.id).ukai += 1
-			addKiroku({
-				jikoku = round(now - startedAt),
-				gundan = gundan.id,
-				kind = "Ukai",
-				butai = butai.id,
-				kyori = round(kyori),
-				machi = if machiAt then round(now - machiAt) else nil,
-			})
-			log(
-				`増援 {butai.id} の道筋が落石の岩を横切るので、迂回路（{round(kyori)}）へ引き直した{if machiAt
-					then `（岩の手前で {round(now - machiAt)} 秒待った）`
-					else ""}（軍団 {gundan.id}）`
-			)
-			return
+			return false
 		end
+		-- 直した道筋も岩を横切る。岩の手前で待つ
+		handan = "Matsu"
 	end
-	-- 迂回路が無い（か、直した道筋も岩を横切る）。今いる側の今の位置で止めて待つ
+	if handan == "Kikan" and michi then
+		ButaiService.setMokutekichi(id, michi[#michi], table.move(michi, 1, #michi - 1, 1, {}))
+		if not Zoen.michiYokogiru(butai.position, Butai.routeOf(butai), narabi) then
+			local saki = kyoten or "-"
+			local hajime = jotai ~= "Kikan"
+			kikanOf[id] = { kyoten = saki, at = if kikan and not hajime then kikan.at else now }
+			iwaMachiOf[id] = nil
+			nashiOf[id] = nil
+			ButaiService.setRiyu(id, "Kikan", saki)
+			if hajime or (kikan and kikan.kyoten ~= saki) then
+				if hajime then
+					kazuFor(gundan.id).kikan += 1
+				end
+				local kyori = round(michiKyoriOf(butai.position, michi))
+				addKiroku({
+					jikoku = round(now - startedAt),
+					gundan = gundan.id,
+					kind = "Kikan",
+					butai = id,
+					kyoten = saki,
+					kyori = kyori,
+					mae = jotai,
+					shozoku = shozoku,
+					machi = machi,
+				})
+				log(
+					`増援 {id} は将 {jonin.id} へ向かう道が無いので、{saki} へ帰る（{kyori}。前は {jotai}{if shozoku
+						then "・拠点の所属が変わった"
+						else ""}。着いたら予備兵へ返す。軍団 {gundan.id}）`
+				)
+			end
+			return false
+		end
+		-- 直した帰る道筋も岩を横切る。その場で待つ
+		handan = "KeiroNashi"
+	end
+	-- 止めて待つ（岩の手前で待つか、将へも帰る拠点へも向かえずにその場で待つ）
 	if butai.mokutekichi then
-		ButaiService.setMokutekichi(butai.id, nil)
+		ButaiService.setMokutekichi(id, nil)
 	end
-	if machiAt == nil then
-		iwaMachiOf[butai.id] = now
-		kazuFor(gundan.id).iwaMachi += 1
-		addKiroku({ jikoku = round(now - startedAt), gundan = gundan.id, kind = "IwaMachi", butai = butai.id })
+	if handan == "Matsu" then
+		kikanOf[id] = nil
+		nashiOf[id] = nil
+		if jotai ~= "Matsu" then
+			iwaMachiOf[id] = now
+			if jotai == "Kikan" or jotai == "KeiroNashi" then
+				ButaiService.setRiyu(id, "Gouryu", jonin.displayName)
+			end
+			kazuFor(gundan.id).iwaMachi += 1
+			addKiroku({ jikoku = round(now - startedAt), gundan = gundan.id, kind = "IwaMachi", butai = id })
+			log(
+				`増援 {id} は落石の岩の向こうの将へ向かう迂回路が無いので、岩の手前で待つ（軍団 {gundan.id}。間隔ごとに求め直す）`
+			)
+		end
+		return false
+	end
+	iwaMachiOf[id] = nil
+	kikanOf[id] = nil
+	if jotai ~= "KeiroNashi" then
+		nashiOf[id] = now
+		ButaiService.setRiyu(id, "KeiroNashi")
+		kazuFor(gundan.id).keiroNashi += 1
+		addKiroku({
+			jikoku = round(now - startedAt),
+			gundan = gundan.id,
+			kind = "KeiroNashi",
+			butai = id,
+			mae = jotai,
+			shozoku = shozoku,
+			machi = machi,
+		})
 		log(
-			`増援 {butai.id} は落石の岩の向こうの将へ向かう迂回路が無いので、岩の手前で待つ（軍団 {gundan.id}。間隔ごとに求め直す）`
+			`増援 {id} は将 {jonin.id} へも帰る拠点へも向かう道が無いので、その場で待つ（前は {jotai}{if shozoku
+				then "・拠点の所属が変わった"
+				else ""}。軍団 {gundan.id}。間隔ごとに求め直す）`
 		)
 	end
+	return false
 end
 
 -- 増援の便を1つ出す。sho は出すときの将（率いる部隊があれば部隊）の位置、butaiNashi は将が率いる部隊を持っていないか（記録に使う）。
@@ -502,6 +733,7 @@ local function dispatch(
 	ButaiService.setMokutekichi(id, shutsugen.mokutekichi, shutsugen.keiyuten)
 	ButaiService.setRiyu(id, "Gouryu", jonin.displayName)
 	ashiatoOf[id] = shutsugen.mokutekichi
+	shozokuOf[id] = shozokuKey()
 	binOf[id] = { at = now, sho = { x = sho.x, z = sho.z }, butaiNashi = butaiNashi }
 	local kyori = Butai.distance(created.position, shutsugen.mokutekichi)
 	local kazu = kazuFor(gundan.id)
@@ -543,6 +775,8 @@ function ZoenService.step(current: Gundan.State, gundan: Gundan.Gundan, jonin: J
 	end
 	-- 増援の軍を止める落石の岩（#99）
 	local narabi = narabiOf(gundan.gun)
+	-- 拠点の所属（要るときに1回だけ求める）
+	local key: string? = nil
 	-- 合流中の増援を走らせ、着いたら合流させる
 	for _, zoenId in Gundan.zoenListOf(gundan) do
 		local butai = ButaiService.get(zoenId)
@@ -597,12 +831,14 @@ function ZoenService.step(current: Gundan.State, gundan: Gundan.Gundan, jonin: J
 				butaiNashi = if bin and bin.butaiNashi then true else nil,
 			})
 		else
-			-- 見えている兵を待つ間も、将が動けば追いかける（岩の手前で待つ間は追わずに迂回路を求め直す）。追った道筋が落石の岩を
-			-- 横切るなら、迂回路へ引き直すか岩の手前で待つ（#99 の PM判断 2026-10-23 17:45）
-			if iwaMachiOf[zoenId] == nil then
+			-- 見えている兵を待つ間も、将が動けば追いかける（岩の手前で待つ・帰る・その場で待つ間は追わずに道を求め直す）。追った
+			-- 道筋が落石の岩を横切るなら、迂回路へ引き直すか岩の手前で待つ（#99 の PM判断 2026-10-23 17:45）。拠点の所属が変わったら、
+			-- 岩を横切らなくても求め直し、将へ向かえなければ帰らせ、帰る拠点に着いたら返す（#114 の PM判断 2026-10-27 11:46 の3）
+			if michiJotaiOf(zoenId) == "Hashiru" then
 				oikake(butai, target)
 			end
-			iwaStep(gundan, jonin, butai, target, ledId, narabi, now)
+			key = key or shozokuKey()
+			michiStep(gundan, jonin, butai, target, ledId, narabi, key :: string, now)
 		end
 	end
 	-- 次の便
@@ -694,6 +930,9 @@ function ZoenService.onGekiha(gundan: Gundan.Gundan, zoenIds: { string }, now: n
 		binOf[id] = nil
 		mieAtOf[id] = nil
 		iwaMachiOf[id] = nil
+		kikanOf[id] = nil
+		nashiOf[id] = nil
+		shozokuOf[id] = nil
 		if ButaiService.setZoen(id, nil) then
 			ButaiService.setMokutekichi(id, nil)
 			ButaiService.setRiyu(id, nil)
@@ -736,7 +975,8 @@ function ZoenService.jokyoOf(gundanId: string, now: number): { [string]: any }
 end
 
 -- 窓口に出す、軍団の見えている兵と将の距離（#181 の PM判断 2026-10-23 朝の確かめ用。DumpZoenKotai）。target は将（率いる部隊が
--- あれば部隊）の位置、zoen は合流する前の増援の部隊ごとのデータの距離 data・見えている兵の距離 kotai（近い順）・データが合流の距離に
+-- あれば部隊）の位置、zoen は合流する前の増援の部隊ごとのデータの距離 data・道の様子 michi と帰っている拠点 kikan（#114）・
+-- 見えている兵の距離 kotai（近い順）・データが合流の距離に
 -- 入ってからの秒 machi・見えている兵のうち狙う相手を持つ兵の名前と狙い nerai（PM判断 2026-10-23 11:45 で、合流を優先する間は空）・
 -- 将から KotaiGouryuKyori より遠い兵の狙いと届かなかった理由の手がかり tooi（遠い順）、butai は率いる部隊の見えている兵の、部隊の
 -- 位置からの距離（近い順。合流した兵が取り残されていないかを見る）
@@ -764,11 +1004,15 @@ function ZoenService.kotaiJokyoOf(gundan: Gundan.Gundan, jonin: Jonin.Jonin, now
 				end
 			end
 			local iwaMachiAt = iwaMachiOf[zoenId]
+			local kikan = kikanOf[zoenId]
 			table.insert(zoen, {
 				id = zoenId,
 				data = round(Butai.distance(butai.position, target)),
 				-- 迂回路が無いので落石の岩の手前で待っている秒と、岩ごとの岩の並びの真ん中の線からの距離（#99）
 				iwaMachi = if iwaMachiAt then round(now - iwaMachiAt) else nil,
+				-- 道の様子（Hashiru・Matsu・Kikan・KeiroNashi）と帰っている拠点（#114 の PM判断 2026-10-27 11:46 の3）
+				michi = michiJotaiOf(zoenId),
+				kikan = if kikan then kikan.kyoten else nil,
 				iwa = iwaKyoriOf(gundan.gun, butai.position),
 				kotai = distancesOf(GeninKotaiService.kotaiPointsOf(zoenId), target),
 				machi = if tochakuAt then round(now - tochakuAt) else nil,

@@ -1385,10 +1385,14 @@ local function registerDebugCommands()
 			.. "Ichinashi・Iwa・Shippai）・続いている出せない理由 fusei（Koritsu・IwaMichi 兵站線はつながっているが将から本陣へ戻る道を"
 			.. "落石の岩が塞いでいる・Ichinashi・Iwa 出す位置から将への道筋が落石の岩を横切る・Shippai）・"
 			.. "便と合流の数 kazu（bin・binHei・gouryu・gouryuHei・shippai と、#99 の岩のために迂回路へ引き直した回数 ukai・岩の手前で"
-			.. "待ち始めた回数 iwaMachi））と、最近の出来事 zoenKiroku（出撃からの秒数 jikoku・"
+			.. "待ち始めた回数 iwaMachi と、#114 の将へ向かえずに帰り始めた回数 kikan・帰る拠点に着いて返した便の数 henkyaku と兵の合計"
+			.. " henkyakuHei・待つか帰る間から将へ走り直した回数 fukki・その場で待ち始めた回数 keiroNashi））と、最近の出来事 zoenKiroku"
+			.. "（出撃からの秒数 jikoku・"
 			.. "軍団 gundan・種類 kind（Bin・Gouryu・Ichinashi・Iwa・Shippai・Koritsu・IwaMichi・Hanare・Ukai 迂回路へ引き直した・IwaMachi 迂回路が"
-			.. "無いので岩の手前で待ち始めた）・部隊 butai・兵数 heisu・将からの距離 kyori（Ukai は迂回路の道のり。Ukai の machi は岩の手前で"
-			.. "待っていた秒）・"
+			.. "無いので岩の手前で待ち始めた・Kikan 将へ向かえないので帰り始めた・Henkyaku 帰る拠点に着いて予備兵へ返した・Fukki 将へ走り"
+			.. "直した・KeiroNashi その場で待ち始めた）・部隊 butai・兵数 heisu（Henkyaku は返した兵）・将からの距離 kyori（Ukai・Fukki は"
+			.. "将への道のり、Kikan は帰る道のり。Ukai の machi は岩の手前で待っていた秒、Kikan・Henkyaku・Fukki・KeiroNashi の machi は"
+			.. "前の様子だった秒）・帰る拠点 kyoten・前の道の様子 mae（Hashiru・Matsu・Kikan・KeiroNashi）・拠点の所属が変わった間隔か shozoku・"
 			.. "合流の待った秒 machi・見えている兵 kotai・一番遠い兵 kotaiKyori・合流の理由 riyu（Gouryu・Machikiri）・走る間に見えていた"
 			.. "兵の最多 saidai と、Machikiri なら将から遠く残った兵 tooi（名前 name・距離 kyori・狙い nerai・被弾の反応 hanno・"
 			.. "届かなかった理由の手がかり riyu）、見えている兵 0 なら見えない理由の手がかり mienai（Kengai 実体化圏の外・Mokuhyo0 個体の"
@@ -1440,7 +1444,9 @@ local function registerDebugCommands()
 			.. "理由の手がかり riyu（Nerai・Hanno・Kiri・Shoheki・Ichi・Tomaru・Hashiru。遠い順）tooi・率いる部隊の出ている個体の、"
 			.. "部隊の位置からの距離 butai（近い順）。見えている兵を待つか kotaiMachi と、走る間の狙いを抑えるか yusen も添える。"
 			.. "#99 の落石の岩の確かめに、増援ごとの、迂回路が無いので岩の手前で待っている秒 iwaMachi と、将と増援ごとの、軍を止める"
-			.. "岩ごとの岩の並びの真ん中の線からの距離 iwa（+ は区間の kyotenB の側。将と増援の符号が同じなら岩の同じ側）",
+			.. "岩ごとの岩の並びの真ん中の線からの距離 iwa（+ は区間の kyotenB の側。将と増援の符号が同じなら岩の同じ側）。"
+			.. "#114 の将へ向かえない増援の確かめに、増援ごとの道の様子 michi（Hashiru 走る・Matsu 岩の手前で待つ・Kikan 帰る・"
+			.. "KeiroNashi その場で待つ）と帰る拠点 kikan",
 		function()
 			local current = state
 			if not current then
