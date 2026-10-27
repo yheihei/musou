@@ -311,6 +311,62 @@ test(
 	end
 )
 
+test(
+	"連続撃破の途中で撃破数が減り、同期の印が変わらない（出撃の印 0 のままの窓口の SetGekihasu 0）ときも、続いていた連続撃破が途切れたと返す",
+	function()
+		local state = activeAt(0)
+		-- 出撃の初期化の印は 0。15 体の連続撃破（札を出している）
+		for value = 1, 15 do
+			GekihaEnshutsu.observe(state, value, 1 + value * 0.1, 0)
+			GekihaEnshutsu.flush(state)
+		end
+		expect(GekihaEnshutsu.renzokuDeadline(state) ~= nil).toBe(true)
+		-- 撃破数だけが 0 に戻って届く（印は 0 のままで変わらない）。加算は出さず、札を消すよう途切れたと返す
+		local closesAt, kireta = GekihaEnshutsu.observe(state, 0, 3, 0)
+		expect(closesAt).toBe(nil)
+		expect(kireta).toBe(true)
+		expect(GekihaEnshutsu.flush(state)).toBe(nil)
+		expect(GekihaEnshutsu.renzokuDeadline(state)).toBe(nil)
+		-- 途切れた後の確かめ（片付け）は、もう片付いているので何もしない
+		expect(GekihaEnshutsu.expire(state, 3 + p.RenzokuWindow + 1)).toBe(false)
+		-- 次の撃破は新しい連続撃破の1体目で、途切れたとは返さない
+		local again, kiretaAgain = GekihaEnshutsu.observe(state, 1, 3.5, 0)
+		expect(again ~= nil).toBe(true)
+		expect(kiretaAgain).toBe(false)
+		-- 連続撃破が無いときの同期（初めて読んだ値・止めている間・減った値）は、途切れたと返さない
+		local fresh = GekihaEnshutsu.new()
+		local _, kiretaFirst = GekihaEnshutsu.observe(fresh, 40, 1)
+		expect(kiretaFirst).toBe(false)
+		local _, kiretaDown = GekihaEnshutsu.observe(fresh, 10, 2)
+		expect(kiretaDown).toBe(false)
+	end
+)
+
+test(
+	"窓を過ぎてから届いた撃破は、途切れたかの確かめ（expire）より先でも、前の連続撃破が途切れたと返し、窓の内の撃破は返さない",
+	function()
+		local state = activeAt(0)
+		for value = 1, 12 do
+			GekihaEnshutsu.observe(state, value, 10 + value * 0.05, 0)
+			GekihaEnshutsu.flush(state)
+		end
+		local deadline = GekihaEnshutsu.renzokuDeadline(state) :: number
+		-- 窓の内の撃破は続きで、途切れたとは返さない
+		local _, kiretaUchi = GekihaEnshutsu.observe(state, 13, deadline - 0.5, 0)
+		expect(kiretaUchi).toBe(false)
+		expect((GekihaEnshutsu.flush(state) :: GekihaEnshutsu.Flush).renzoku.count).toBe(13)
+		deadline = GekihaEnshutsu.renzokuDeadline(state) :: number
+		-- 途切れる時刻の後、確かめ（GekihaHyoji は時刻の少し後に expire を呼ぶ）より先に次の撃破が届いた
+		local closesAt, kireta = GekihaEnshutsu.observe(state, 14, deadline + 0.01, 0)
+		expect(closesAt ~= nil).toBe(true)
+		expect(kireta).toBe(true)
+		-- 後から来た確かめは新しい連続撃破を途切れたとしない（前の連続撃破の札は、この返り値で消す）
+		expect(GekihaEnshutsu.expire(state, deadline + 0.02)).toBe(false)
+		local flush = GekihaEnshutsu.flush(state)
+		expect(flush and flush.renzoku).toEqual({ count = 1, dankai = 0, agatta = false })
+	end
+)
+
 test("連続撃破の段階は区切りの数で、区切りの手前は 0", function()
 	expect(GekihaEnshutsu.dankaiOf(0)).toBe(0)
 	expect(GekihaEnshutsu.dankaiOf(2)).toBe(0)

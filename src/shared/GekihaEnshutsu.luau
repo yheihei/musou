@@ -12,7 +12,8 @@
 --   一番上の1件だけを出し、同じ節目は二度出さない
 -- - 初めて読んだ値・減った値・同期（窓口の SetGekihasu と出撃の初期化。SYNC_ATTRIBUTE）と、止めている間（戦闘のフェーズの外・
 --   イベントシーン・リザルト・出撃していない人）の増加は、加算も節目も出さずに基準にする。止めたら、まとめている途中の
---   加算と連続撃破も捨てる（戻ったときに古い祝賀を出さない）
+--   加算と連続撃破も捨てる（戻ったときに古い祝賀を出さない）。基準にし直したら、続いていた連続撃破は途切れたとして札を消す
+--   （同期の印が変わらない減少でも。observe の2つ目の返り値）
 -- - 節目は、2026-10-22 15:37 の PM判断から画面の上寄りの墨帯のカットイン（Sumiobi・SumiobiHyoji）に出す。ここの節目の
 --   大見出しの置き場所（fushime）は、前の右下の大見出しの置き場所で、画面には使わない。連続撃破の札の置き場所を変えないよう
 --   計算は残している。前の置き場所の決まりは次のとおり。
@@ -726,36 +727,42 @@ end
 
 -- 時刻 now（秒）に撃破数 raw を読む。増えていれば加算の窓に入れ、連続撃破を数える。新しく窓を開けたら、窓を閉じる時刻
 -- （この時刻に flush を呼ぶ）を返す。初めて読んだ値・減った値・数でない値・同期の印 syncRaw（SYNC_ATTRIBUTE の値）と
--- 同じ値と、止めている間は基準にするだけ
-function GekihaEnshutsu.observe(state: State, raw: unknown, now: number, syncRaw: unknown?): number?
+-- 同じ値と、止めている間は基準にするだけ。
+-- 2つ目は、続いていた連続撃破がこの読みで途切れたか（札を静かに消す）。基準にし直したとき（同期の印が変わらない減少。
+-- 出撃の印 0 のままの窓口の SetGekihasu 0 など）と、最後の撃破から RenzokuWindow 秒を過ぎてから増えたとき（途切れたかの
+-- 確かめ expire より先に届いた撃破）は、expire が前の連続撃破を見なくなるので、ここで途切れたと返す
+function GekihaEnshutsu.observe(state: State, raw: unknown, now: number, syncRaw: unknown?): (number?, boolean)
 	local value = valueOf(raw)
 	local base = state.value
 	local synced = value ~= nil and value ~= base and valueOf(syncRaw) == value
 	if value == nil or base == nil or value < base or synced or not state.active then
+		local kireta = state.renzoku ~= nil
 		GekihaEnshutsu.sync(state, raw)
-		return nil
+		return nil, kireta
 	end
 	if value == base then
-		return nil
+		return nil, false
 	end
 	local p = state.params
 	local delta = value - base
 	state.value = value
 	local renzoku = state.renzoku
+	local kireta = false
 	if renzoku and now - renzoku.last <= p.RenzokuWindow then
 		renzoku.count += delta
 		renzoku.last = now
 	else
+		kireta = renzoku ~= nil
 		state.renzoku = { count = delta, last = now, dankai = 0 }
 	end
 	local matome = state.matome
 	if matome then
 		matome.count += delta
-		return nil
+		return nil, kireta
 	end
 	local closesAt = now + p.Matome
 	state.matome = { count = delta, closesAt = closesAt }
-	return closesAt
+	return closesAt, kireta
 end
 
 -- 加算の窓を閉じて、出す飾りを返す。窓が無いか止めていれば nil

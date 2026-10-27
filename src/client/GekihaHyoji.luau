@@ -1082,11 +1082,16 @@ local function stopAll()
 	end
 end
 
--- 撃破数が変わった。数字はすぐ変え、増えた分は窓にまとめて、窓を閉じる時刻に飾りを出す
+-- 撃破数が変わった。数字はすぐ変え、増えた分は窓にまとめて、窓を閉じる時刻に飾りを出す。続いていた連続撃破が途切れたら
+-- （同期の印が変わらない減少と、途切れたかの確かめより先に届いた窓の後の撃破）、札を静かに消す
 local function onGekihasu()
 	local raw = player:GetAttribute("Gekihasu")
 	setCount(raw)
-	local closesAt = GekihaEnshutsu.observe(state, raw, os.clock(), player:GetAttribute(GekihaEnshutsu.SYNC_ATTRIBUTE))
+	local closesAt, kireta =
+		GekihaEnshutsu.observe(state, raw, os.clock(), player:GetAttribute(GekihaEnshutsu.SYNC_ATTRIBUTE))
+	if kireta then
+		endRenzoku()
+	end
 	if not closesAt then
 		return
 	end
