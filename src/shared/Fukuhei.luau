@@ -19,6 +19,12 @@
 --   相手の位置を見通せるか）で見る。上忍と首領の本人・部隊の中心・プレイヤーのどれも同じに除き、残りの相手から上の順と距離で選ぶ。
 --   隔てられた相手しかいなければ奇襲せず、伏兵部隊は潜み続ける（関数が見通せると返すようになった次の判定で奇襲する）。
 --   mitooshi を渡さなければ距離だけで見る。半径の中で除いた相手は saegirareOf で見る（窓口の DumpFukuhei）
+-- - 上忍の本人をきっかけにするときは、本人に加えて、交戦の相手にする率いる部隊の中心も伏兵部隊から見通せることを見る（#114 の
+--   PM判断 2026-10-27 13:51 の1「上忍本人がきっかけでも、率いる部隊を伏兵の交戦相手・士気低下の対象にする前に、伏兵と部隊が既存の
+--   岩・壁で隔てられていないか確認する」「交戦相手がいない場合は空振りで使用済みにならない形」）。本人が見通せても率いる部隊が
+--   隔てられていれば、その上忍はきっかけにせず（部隊を相手にしない形で姿を現すと、交戦も追撃も成り立たない空振りになるため）、
+--   残りの相手から選ぶ。いなければ潜み続ける。部隊を失った上忍と首領は、今までどおり本人だけを見る。除いた上忍は saegirareOf に
+--   率いる部隊の ID（butai）を添えて出す
 -- - 奇襲した味方軍の伏兵部隊が攻略の方針に入るときの担当の拠点（tantoOf）は、奇襲した位置に一番近い自分の軍の拠点
 --
 -- 設置の制限（#113 の PM判断 2026-10-24 14:51「敵の目の前では伏兵を設置できない」）
@@ -38,6 +44,9 @@
 --   TsuigekiRadius より離れた（Hanare）、進む一歩が落石の岩を横切るので岩の手前で止められた（Iwa）、将に接しない間が
 --   TsuigekiTimeout 秒続いた（Jikan）ら、追うのをやめて攻略の方針に戻る。接するのは、将の部隊と交戦しているか、将の本人が
 --   交戦を始める距離（Kosen 節の StartDistance）の内にいるとき。ほかの部隊と交戦している間も、その場で戦っているので待つ秒に数えない
+-- - 将の部隊が伏兵部隊から岩か道の障壁の壁に隔てられていれば（呼ぶ側が saegirare で渡す）、その部隊との交戦を始めない（hajimeru。
+--   #114 の PM判断 2026-10-27 13:51 の1「壁越しの交戦・追撃を成立させず」。岩越しは交戦の始まりも断る）。その場で待ち、接しない間が
+--   続けば Jikan で攻略に戻る。隔てるものが無くなれば、次の間隔で交戦を始める
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -96,6 +105,9 @@ export type Saegirare = {
 	id: string?,
 	-- 伏兵部隊からの水平の距離
 	distance: number,
+	-- 上忍の本人は見通せるが、交戦の相手にする率いる部隊の中心が隔てられて除いたときの、その部隊の ID（#114 の PM判断
+	-- 2026-10-27 13:51 の1）。本人が隔てられたときと、上忍の本人でない相手は nil
+	butai: string?,
 }
 
 -- 伏兵の設置の判定（secchiAiteOf）に渡す、下忍の個体
@@ -157,6 +169,9 @@ export type TsuigekiInput = {
 	joninButai: string?,
 	-- 最後に将に接してから（接していなければ追い始めてから）の秒
 	hanareByo: number,
+	-- 将が率いる部隊の中心が、伏兵部隊から落石の岩か道の障壁の壁に隔てられているか（#114 の PM判断 2026-10-27 13:51 の1）。
+	-- 省くと隔てられていない
+	saegirare: boolean?,
 }
 
 -- 追い方。Butai は将が率いる部隊と交戦する、Honnin は将の本人の位置へ向かう
@@ -176,6 +191,8 @@ export type Tsuigeki = {
 	position: Point?,
 	-- 将に接しているか（将の部隊と交戦しているか、将の本人が交戦を始める距離の内）
 	sesshoku: boolean,
+	-- Butai で、この間隔に将の部隊との交戦を始めるか（まだ接しておらず、将の部隊が岩か壁に隔てられていない）
+	hajimeru: boolean,
 	-- 伏兵部隊から将の本人までの水平の距離。将が戦場にいなければ nil
 	kyori: number?,
 }
@@ -205,17 +222,19 @@ type Koho = {
 	target: string?,
 	position: Point,
 	distance: number,
+	-- 上忍の本人の候補が率いる部隊の中心（交戦の相手の位置。伏兵部隊から見通せるかも見る）。ほかの候補と、部隊を失った上忍は nil
+	targetPosition: Point?,
 }
 
--- 上忍 jonin が率いる、兵数のある相手の軍 opponent の部隊の ID（中心の距離・交戦中か・攻め先は問わない）。無ければ nil
-local function hikiiruOf(jonin: Jonin, units: { Unit }, opponent: Gun.Gun): string?
+-- 上忍 jonin が率いる、兵数のある相手の軍 opponent の部隊（中心の距離・交戦中か・攻め先は問わない）。無ければ nil
+local function hikiiruOf(jonin: Jonin, units: { Unit }, opponent: Gun.Gun): Unit?
 	local led = jonin.butai
 	if not led then
 		return nil
 	end
 	for _, unit in units do
 		if unit.id == led and isAite(unit, opponent) then
-			return unit.id
+			return unit
 		end
 	end
 	return nil
@@ -228,16 +247,17 @@ end
 local function kohoOf(fukuhei: Unit, units: { Unit }, players: { Point }, p: Params, joninList: { Jonin }?): { Koho }
 	local opponent = Gun.opponentOf(fukuhei.gun)
 	local result: { Koho } = {}
-	local function add(kikkake: Kikkake, jun: number, id: string?, target: string?, position: Point, radius: number)
+	local function add(kikkake: Kikkake, jun: number, id: string?, target: Unit?, position: Point, radius: number)
 		local gap = distance(fukuhei.position, position)
 		if gap <= radius then
 			table.insert(result, {
 				kikkake = kikkake,
 				jun = jun,
 				id = id,
-				target = target,
+				target = if target then target.id else nil,
 				position = position,
 				distance = gap,
+				targetPosition = if target and kikkake == "Jonin" then target.position else nil,
 			})
 		end
 	end
@@ -251,7 +271,7 @@ local function kohoOf(fukuhei: Unit, units: { Unit }, players: { Point }, p: Par
 	end
 	for _, unit in units do
 		if isAite(unit, opponent) then
-			add("Butai", 2, unit.id, unit.id, unit.position, p.KishuRadius)
+			add("Butai", 2, unit.id, unit, unit.position, p.KishuRadius)
 		end
 	end
 	if opponent == Fukuhei.PLAYER_GUN then
@@ -276,16 +296,30 @@ local function kohoOf(fukuhei: Unit, units: { Unit }, players: { Point }, p: Par
 	return result
 end
 
--- 伏兵部隊 fukuhei から候補 koho を見通せるか（mitooshi が無ければ見通せる）
-local function mieru(fukuhei: Unit, koho: Koho, mitooshi: Mitooshi?): boolean
-	return mitooshi == nil or mitooshi(fukuhei.position.x, fukuhei.position.z, koho.position.x, koho.position.z)
+-- 伏兵部隊 fukuhei から位置 position を見通せるか（mitooshi が無ければ見通せる）
+local function mitoosu(fukuhei: Unit, position: Point, mitooshi: Mitooshi?): boolean
+	return mitooshi == nil or mitooshi(fukuhei.position.x, fukuhei.position.z, position.x, position.z)
+end
+
+-- 伏兵部隊 fukuhei から候補 koho を見通せるか。候補の位置（部隊の中心・本人・プレイヤー）と、上忍の本人の候補なら率いる部隊の
+-- 中心も見る（#114 の PM判断 2026-10-27 13:51 の1）。2つ目は、本人は見通せるが率いる部隊だけが隔てられたか
+local function mieru(fukuhei: Unit, koho: Koho, mitooshi: Mitooshi?): (boolean, boolean)
+	if not mitoosu(fukuhei, koho.position, mitooshi) then
+		return false, false
+	end
+	local targetPosition = koho.targetPosition
+	if targetPosition and not mitoosu(fukuhei, targetPosition, mitooshi) then
+		return false, true
+	end
+	return true, false
 end
 
 -- 伏兵部隊 fukuhei が奇襲するか。奇襲するならきっかけと交戦する相手の部隊を、しなければ nil を返す。
 -- units は戦場の部隊、players は生きているプレイヤーの位置、joninList は上忍と首領の本人（倒れた上忍も入れてよい。
 -- 省くと上忍と首領の本人では奇襲しない）。見る順は、上忍の本人 → 相手の部隊の中心 → 首領の本人 → プレイヤーで、同じ順の中では
 -- 一番近い相手（同じ距離なら一覧の先）。mitooshi を渡すと、伏兵部隊からの間を落石の岩か道の障壁の壁が隔てる相手（mitooshi が
--- false）を除いて選ぶ（#114 の PM判断 2026-10-27 11:46。省くと距離だけで見る）
+-- false）を除いて選ぶ（#114 の PM判断 2026-10-27 11:46。省くと距離だけで見る）。上忍の本人は、率いる部隊の中心が隔てられていても
+-- 除く（#114 の PM判断 2026-10-27 13:51 の1）
 function Fukuhei.kishuOf(
 	fukuhei: Unit,
 	units: { Unit },
@@ -310,7 +344,8 @@ end
 
 -- 伏兵部隊 fukuhei の奇襲の判定（kishuOf と同じ引数）で、半径の中にいるのに mitooshi が見通せないとして除いた相手を、kishuOf が
 -- 見る順（上忍の本人 → 部隊の中心 → 首領の本人 → プレイヤー、同じ順の中は近い順）に返す（#114 の PM判断 2026-10-27 11:46。窓口の
--- DumpFukuhei で見る）。mitooshi を渡さなければ空
+-- DumpFukuhei で見る）。本人は見通せるが率いる部隊が隔てられて除いた上忍は、butai にその部隊の ID を添える（13:51 の1）。
+-- mitooshi を渡さなければ空
 function Fukuhei.saegirareOf(
 	fukuhei: Unit,
 	units: { Unit },
@@ -324,8 +359,14 @@ function Fukuhei.saegirareOf(
 		return result
 	end
 	for _, koho in kohoOf(fukuhei, units, players, params or Config.Fukuhei, joninList) do
-		if not mieru(fukuhei, koho, mitooshi) then
-			table.insert(result, { kikkake = koho.kikkake, id = koho.id, distance = koho.distance })
+		local ok, butaiDake = mieru(fukuhei, koho, mitooshi)
+		if not ok then
+			table.insert(result, {
+				kikkake = koho.kikkake,
+				id = koho.id,
+				distance = koho.distance,
+				butai = if butaiDake then koho.target else nil,
+			})
 		end
 	end
 	return result
@@ -440,11 +481,27 @@ function Fukuhei.tsuigekiOf(input: TsuigekiInput, params: Params?, startDistance
 	local p = params or Config.Fukuhei
 	local jonin = input.jonin
 	if not jonin or jonin.defeated then
-		return { kind = nil, owari = "Gekiha", butai = nil, position = nil, sesshoku = false, kyori = nil }
+		return {
+			kind = nil,
+			owari = "Gekiha",
+			butai = nil,
+			position = nil,
+			sesshoku = false,
+			hajimeru = false,
+			kyori = nil,
+		}
 	end
 	local kyori = distance(input.position, jonin.position)
 	local function owari(riyu: TsuigekiOwari): Tsuigeki
-		return { kind = nil, owari = riyu, butai = nil, position = nil, sesshoku = false, kyori = kyori }
+		return {
+			kind = nil,
+			owari = riyu,
+			butai = nil,
+			position = nil,
+			sesshoku = false,
+			hajimeru = false,
+			kyori = kyori,
+		}
 	end
 	if kyori > p.TsuigekiRadius then
 		return owari("Hanare")
@@ -452,12 +509,15 @@ function Fukuhei.tsuigekiOf(input: TsuigekiInput, params: Params?, startDistance
 	local led = input.joninButai
 	local result: Tsuigeki
 	if led then
+		local sesshoku = table.find(input.aiteList, led) ~= nil
 		result = {
 			kind = "Butai",
 			owari = nil,
 			butai = led,
 			position = nil,
-			sesshoku = table.find(input.aiteList, led) ~= nil,
+			sesshoku = sesshoku,
+			-- 岩か壁に隔てられた将の部隊とは交戦を始めない（#114 の PM判断 2026-10-27 13:51 の1。その場で待つ）
+			hajimeru = not sesshoku and not input.saegirare,
 			kyori = kyori,
 		}
 	else
@@ -470,6 +530,7 @@ function Fukuhei.tsuigekiOf(input: TsuigekiInput, params: Params?, startDistance
 			butai = nil,
 			position = { x = jonin.position.x, z = jonin.position.z },
 			sesshoku = kyori <= (startDistance or Config.Kosen.StartDistance),
+			hajimeru = false,
 			kyori = kyori,
 		}
 	end
