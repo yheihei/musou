@@ -13,6 +13,12 @@
 --   （きっかけ Jonin。首領は部隊を率いないので、交戦する部隊は無い。近くに本陣の守備がいればそちらが先）
 -- - 相手の部隊も上忍も首領も来ていなくても、伏兵部隊の相手の軍がプレイヤーの軍（味方軍）で、KishuRadius 以内に
 --   生きているプレイヤーがいれば奇襲する（きっかけ Player。交戦する部隊は無い）
+-- - 伏兵部隊から相手までの間を落石の岩か道の障壁の壁が隔てる相手は、半径の中でもきっかけにしない（#114 の PM判断 2026-10-27 11:46
+--   「岩・道の障壁の壁を挟んだ相手は伏兵の奇襲の引き金にしない。発動条件の距離は維持し、障害物で隔てられた相手だけ除外して、
+--   ほかに有効な相手がいればその相手で奇襲できる」。両軍共通）。隔てられているかは呼ぶ側が渡す関数 mitooshi（伏兵部隊の位置から
+--   相手の位置を見通せるか）で見る。上忍と首領の本人・部隊の中心・プレイヤーのどれも同じに除き、残りの相手から上の順と距離で選ぶ。
+--   隔てられた相手しかいなければ奇襲せず、伏兵部隊は潜み続ける（関数が見通せると返すようになった次の判定で奇襲する）。
+--   mitooshi を渡さなければ距離だけで見る。半径の中で除いた相手は saegirareOf で見る（窓口の DumpFukuhei）
 -- - 奇襲した味方軍の伏兵部隊が攻略の方針に入るときの担当の拠点（tantoOf）は、奇襲した位置に一番近い自分の軍の拠点
 --
 -- 設置の制限（#113 の PM判断 2026-10-24 14:51「敵の目の前では伏兵を設置できない」）
@@ -76,6 +82,19 @@ export type Kishu = {
 	-- きっかけになった上忍か首領のキャラクター ID（Jonin のときだけ）
 	jonin: string?,
 	-- 伏兵部隊からきっかけまでの水平の距離（Butai は部隊の中心、Jonin は本人、Player はプレイヤーまで）
+	distance: number,
+}
+
+-- 伏兵部隊の位置 (ax, az) から相手の位置 (bx, bz) を見通せるか（間を落石の岩か道の障壁の壁が隔てなければ true。
+-- Rakuseki.Mitooshi と同じ形。#114 の PM判断 2026-10-27 11:46）
+export type Mitooshi = (ax: number, az: number, bx: number, bz: number) -> boolean
+
+-- 奇襲の判定で、半径の中にいるのに伏兵部隊からの間を隔てられて除いた相手（saegirareOf）
+export type Saegirare = {
+	kikkake: Kikkake,
+	-- 部隊の中心なら部隊 ID、上忍か首領の本人ならキャラクター ID。プレイヤーは nil
+	id: string?,
+	-- 伏兵部隊からの水平の距離
 	distance: number,
 }
 
@@ -176,92 +195,140 @@ local function isAite(unit: Unit, opponent: Gun.Gun): boolean
 	return unit.gun == opponent and unit.heisu > 0 and not unit.fukuhei
 end
 
--- 味方軍の伏兵部隊 fukuhei の JoninKishuRadius 以内に来た、倒れていない相手の軍の上忍（shuryo なら首領）の本人のうち一番近い
--- ものをきっかけにした奇襲。率いる部隊に兵数があれば交戦の相手にする（中心が遠くても、ほかの部隊と交戦中でも）。来ていなければ nil
-local function joninKishuOf(
-	fukuhei: Unit,
-	units: { Unit },
-	joninList: { Jonin },
-	opponent: Gun.Gun,
-	p: Params,
-	shuryo: boolean
-): Kishu?
-	local nearest: Jonin? = nil
-	local nearestDistance = math.huge
-	for _, jonin in joninList do
-		if jonin.gun == opponent and not jonin.defeated and (jonin.shuryo == true) == shuryo then
-			local gap = distance(fukuhei.position, jonin.position)
-			if gap <= p.JoninKishuRadius and gap < nearestDistance then
-				nearest = jonin
-				nearestDistance = gap
-			end
-		end
-	end
-	if not nearest then
+-- 奇襲のきっかけの候補（半径の中に来た相手）。jun は見る順（1 上忍の本人・2 部隊の中心・3 首領の本人・4 プレイヤー）
+type Koho = {
+	kikkake: Kikkake,
+	jun: number,
+	-- 部隊の中心なら部隊 ID、上忍か首領の本人ならキャラクター ID。プレイヤーは nil
+	id: string?,
+	-- 交戦する相手の部隊の ID（部隊の中心ならその部隊、上忍の本人なら率いる兵数のある部隊）
+	target: string?,
+	position: Point,
+	distance: number,
+}
+
+-- 上忍 jonin が率いる、兵数のある相手の軍 opponent の部隊の ID（中心の距離・交戦中か・攻め先は問わない）。無ければ nil
+local function hikiiruOf(jonin: Jonin, units: { Unit }, opponent: Gun.Gun): string?
+	local led = jonin.butai
+	if not led then
 		return nil
 	end
-	local target: string? = nil
-	local led = nearest.butai
-	if led then
-		for _, unit in units do
-			if unit.id == led and isAite(unit, opponent) then
-				target = unit.id
-				break
+	for _, unit in units do
+		if unit.id == led and isAite(unit, opponent) then
+			return unit.id
+		end
+	end
+	return nil
+end
+
+-- 伏兵部隊 fukuhei の奇襲のきっかけの候補を、見る順（jun）・近い順・一覧の順に並べて返す。上忍と首領の本人は、味方軍の伏兵部隊に
+-- joninList を渡したときだけ、倒れていない相手の軍の上忍（首領を除く）と首領を JoninKishuRadius 以内で見る（#113 の PM判断
+-- 2026-10-21 19:57。上忍は部隊より先、首領は部隊の後。2026-10-24 00:40）。部隊は相手の軍の兵数のある潜んでいない部隊の中心、
+-- プレイヤーは相手の軍がプレイヤーの軍のときだけ、どちらも KishuRadius 以内
+local function kohoOf(fukuhei: Unit, units: { Unit }, players: { Point }, p: Params, joninList: { Jonin }?): { Koho }
+	local opponent = Gun.opponentOf(fukuhei.gun)
+	local result: { Koho } = {}
+	local function add(kikkake: Kikkake, jun: number, id: string?, target: string?, position: Point, radius: number)
+		local gap = distance(fukuhei.position, position)
+		if gap <= radius then
+			table.insert(result, {
+				kikkake = kikkake,
+				jun = jun,
+				id = id,
+				target = target,
+				position = position,
+				distance = gap,
+			})
+		end
+	end
+	if fukuhei.gun == Fukuhei.PLAYER_GUN and joninList then
+		for _, jonin in joninList do
+			if jonin.gun == opponent and not jonin.defeated then
+				local jun = if jonin.shuryo then 3 else 1
+				add("Jonin", jun, jonin.id, hikiiruOf(jonin, units, opponent), jonin.position, p.JoninKishuRadius)
 			end
 		end
 	end
-	return { kikkake = "Jonin", target = target, jonin = nearest.id, distance = nearestDistance }
+	for _, unit in units do
+		if isAite(unit, opponent) then
+			add("Butai", 2, unit.id, unit.id, unit.position, p.KishuRadius)
+		end
+	end
+	if opponent == Fukuhei.PLAYER_GUN then
+		for _, position in players do
+			add("Player", 4, nil, nil, position, p.KishuRadius)
+		end
+	end
+	-- 見る順・近い順（table.sort は同じ並びを保たないので、足した順を添えて比べる）
+	local order: { [Koho]: number } = {}
+	for index, koho in result do
+		order[koho] = index
+	end
+	table.sort(result, function(a: Koho, b: Koho): boolean
+		if a.jun ~= b.jun then
+			return a.jun < b.jun
+		end
+		if a.distance ~= b.distance then
+			return a.distance < b.distance
+		end
+		return order[a] < order[b]
+	end)
+	return result
+end
+
+-- 伏兵部隊 fukuhei から候補 koho を見通せるか（mitooshi が無ければ見通せる）
+local function mieru(fukuhei: Unit, koho: Koho, mitooshi: Mitooshi?): boolean
+	return mitooshi == nil or mitooshi(fukuhei.position.x, fukuhei.position.z, koho.position.x, koho.position.z)
 end
 
 -- 伏兵部隊 fukuhei が奇襲するか。奇襲するならきっかけと交戦する相手の部隊を、しなければ nil を返す。
 -- units は戦場の部隊、players は生きているプレイヤーの位置、joninList は上忍と首領の本人（倒れた上忍も入れてよい。
--- 省くと上忍と首領の本人では奇襲しない）。見る順は、上忍の本人 → 相手の部隊の中心 → 首領の本人 → プレイヤー
+-- 省くと上忍と首領の本人では奇襲しない）。見る順は、上忍の本人 → 相手の部隊の中心 → 首領の本人 → プレイヤーで、同じ順の中では
+-- 一番近い相手（同じ距離なら一覧の先）。mitooshi を渡すと、伏兵部隊からの間を落石の岩か道の障壁の壁が隔てる相手（mitooshi が
+-- false）を除いて選ぶ（#114 の PM判断 2026-10-27 11:46。省くと距離だけで見る）
 function Fukuhei.kishuOf(
 	fukuhei: Unit,
 	units: { Unit },
 	players: { Point },
 	params: Params?,
-	joninList: { Jonin }?
+	joninList: { Jonin }?,
+	mitooshi: Mitooshi?
 ): Kishu?
 	local p = params or Config.Fukuhei
-	local opponent = Gun.opponentOf(fukuhei.gun)
-	local joninMiru = fukuhei.gun == Fukuhei.PLAYER_GUN and joninList ~= nil
-	-- 近くに無関係な守備の部隊がいても、来た上忍を先にきっかけにする（#113 の PM判断 2026-10-24 00:40）
-	if joninMiru then
-		local kishu = joninKishuOf(fukuhei, units, joninList :: { Jonin }, opponent, p, false)
-		if kishu then
-			return kishu
-		end
-	end
-	local best: string? = nil
-	local bestDistance = math.huge
-	for _, unit in units do
-		if isAite(unit, opponent) then
-			local gap = distance(fukuhei.position, unit.position)
-			if gap <= p.KishuRadius and gap < bestDistance then
-				best = unit.id
-				bestDistance = gap
-			end
-		end
-	end
-	if best then
-		return { kikkake = "Butai", target = best, jonin = nil, distance = bestDistance }
-	end
-	if joninMiru then
-		local kishu = joninKishuOf(fukuhei, units, joninList :: { Jonin }, opponent, p, true)
-		if kishu then
-			return kishu
-		end
-	end
-	if opponent == Fukuhei.PLAYER_GUN then
-		for _, position in players do
-			local gap = distance(fukuhei.position, position)
-			if gap <= p.KishuRadius then
-				return { kikkake = "Player", target = nil, jonin = nil, distance = gap }
-			end
+	for _, koho in kohoOf(fukuhei, units, players, p, joninList) do
+		if mieru(fukuhei, koho, mitooshi) then
+			return {
+				kikkake = koho.kikkake,
+				target = koho.target,
+				jonin = if koho.kikkake == "Jonin" then koho.id else nil,
+				distance = koho.distance,
+			}
 		end
 	end
 	return nil
+end
+
+-- 伏兵部隊 fukuhei の奇襲の判定（kishuOf と同じ引数）で、半径の中にいるのに mitooshi が見通せないとして除いた相手を、kishuOf が
+-- 見る順（上忍の本人 → 部隊の中心 → 首領の本人 → プレイヤー、同じ順の中は近い順）に返す（#114 の PM判断 2026-10-27 11:46。窓口の
+-- DumpFukuhei で見る）。mitooshi を渡さなければ空
+function Fukuhei.saegirareOf(
+	fukuhei: Unit,
+	units: { Unit },
+	players: { Point },
+	params: Params?,
+	joninList: { Jonin }?,
+	mitooshi: Mitooshi?
+): { Saegirare }
+	local result: { Saegirare } = {}
+	if not mitooshi then
+		return result
+	end
+	for _, koho in kohoOf(fukuhei, units, players, params or Config.Fukuhei, joninList) do
+		if not mieru(fukuhei, koho, mitooshi) then
+			table.insert(result, { kikkake = koho.kikkake, id = koho.id, distance = koho.distance })
+		end
+	end
+	return result
 end
 
 -- 軍 input.gun が地点 input.position に伏兵を置くときの、SecchiKinshiRadius 以内（境界を含む）にいる相手の一覧（近い順。距離が

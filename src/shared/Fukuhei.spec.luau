@@ -1,6 +1,8 @@
 --!strict
 local Fukuhei = require("./Fukuhei")
 local Hoshin = require("./Hoshin")
+local MichiShoheki = require("./MichiShoheki")
+local Rakuseki = require("./Rakuseki")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -207,6 +209,251 @@ end)
 test("敵軍の伏兵部隊は、味方軍の上忍の本人では奇襲しない（広げない）", function()
 	local teki = unit("Fukuhei2", "Tekigun", 0, 0, 20, true)
 	expect(Fukuhei.kishuOf(teki, {}, {}, PARAMS, { jonin("Mikata1", "Mikatagun", 5, 0, nil) })).toBe(nil)
+end)
+
+-- 岩・道の障壁の壁を挟んだ相手（#114 の PM判断 2026-10-27 11:46「岩・道の障壁の壁を挟んだ相手は伏兵の奇襲の引き金にしない。
+-- 発動条件の距離は維持し、障害物で隔てられた相手だけ除外して、ほかに有効な相手がいればその相手で奇襲できる」）。
+-- 隔てる関数は FukuheiService と同じく、落石の岩の並びを Rakuseki.mitooshiOf で、道の障壁の壁を MichiShoheki.segmentClear で見る
+
+-- 原点の北の落石の岩の並び（東西に並ぶ岩。x -16〜16・z -27〜-13。厚み 14）
+local IWA: Rakuseki.Narabi = { x = 0, z = -20, ux = 1, uz = 0, hu = 16, hv = 7 }
+
+-- 岩の並び iwa（空なら岩が消えた後）と道の障壁の壁を見通す関数 kabe から、伏兵部隊の判定に渡す関数を作る（FukuheiService と同じ）
+local function mitooshiOf(iwa: { Rakuseki.Narabi }, kabe: Fukuhei.Mitooshi?): Fukuhei.Mitooshi?
+	return Rakuseki.mitooshiOf(iwa, kabe)
+end
+
+-- 南北の平行な2本の道（西 x = 0、東 x = 50。帯は x -20〜20 と 30〜70 で、間の x 20〜30 は壁）。北と南の拠点は 40 × 40
+local function heikoKabe(): (MichiShoheki.TsukoHani, Fukuhei.Mitooshi)
+	local hani = MichiShoheki.build({
+		kyoten = {
+			{ id = "NW", x = 0, z = 0, sizeX = 40, sizeZ = 40 },
+			{ id = "SW", x = 0, z = -300, sizeX = 40, sizeZ = 40 },
+			{ id = "NE", x = 50, z = 0, sizeX = 40, sizeZ = 40 },
+			{ id = "SE", x = 50, z = -300, sizeX = 40, sizeZ = 40 },
+		},
+		tsunagari = {
+			{ kyotenA = "NW", kyotenB = "SW", keiyuten = {} },
+			{ kyotenA = "NE", kyotenB = "SE", keiyuten = {} },
+		},
+		shutsugeki = {},
+		taihi = {},
+		rakuseki = {},
+	}, {
+		MichiHaba = 40,
+		KyotenYoyu = 2,
+		AshibaYoyu = 8,
+		AshibaHaba = 24,
+		SebameHaba = 28,
+		SebameAtsusa = 8,
+		Atsusa = 4,
+	})
+	return hani,
+		function(ax: number, az: number, bx: number, bz: number): boolean
+			return MichiShoheki.segmentClear(hani, ax, az, bx, bz, 0)
+		end
+end
+
+test(
+	"岩を挟んだ相手の部隊では奇襲せず潜み続け、岩を挟まない相手の部隊では奇襲する（距離は今までどおり 40）",
+	function()
+		local mitooshi = mitooshiOf({ IWA }, nil)
+		-- 岩の向こう（北 30。間の岩の厚み 14）の部隊だけなら奇襲しない
+		local iwagoshi = { unit("Iwagoshi", "Tekigun", 0, -30) }
+		expect(Fukuhei.kishuOf(MIKATA_FUKUHEI, iwagoshi, {}, PARAMS, nil, mitooshi)).toBe(nil)
+		-- 関数を渡さなければ今までどおり距離だけで奇襲する
+		expect((Fukuhei.kishuOf(MIKATA_FUKUHEI, iwagoshi, {}, PARAMS) :: Fukuhei.Kishu).target).toBe("Iwagoshi")
+		-- 岩の横を通って見通せる部隊（東 30・北 20）と、岩の手前の部隊では奇襲する
+		local yoko = Fukuhei.kishuOf(MIKATA_FUKUHEI, { unit("Yoko", "Tekigun", 30, -20) }, {}, PARAMS, nil, mitooshi)
+		expect((yoko :: Fukuhei.Kishu).target).toBe("Yoko")
+		local temae = Fukuhei.kishuOf(MIKATA_FUKUHEI, { unit("Temae", "Tekigun", 0, -10) }, {}, PARAMS, nil, mitooshi)
+		expect((temae :: Fukuhei.Kishu).target).toBe("Temae")
+		-- 岩の向こうでも半径の外なら、そもそも候補にならない
+		local far = { unit("Far", "Tekigun", 0, -41) }
+		expect(#Fukuhei.saegirareOf(MIKATA_FUKUHEI, far, {}, PARAMS, nil, mitooshi)).toBe(0)
+	end
+)
+
+test(
+	"岩越しの候補が一番近くても、遮られない候補がいればその相手で奇襲し、除いた候補は saegirareOf に出る",
+	function()
+		local mitooshi = mitooshiOf({ IWA }, nil)
+		local units = { unit("Iwagoshi", "Tekigun", 0, -30), unit("Konata", "Tekigun", 0, 36) }
+		local kishu = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, nil, mitooshi) :: Fukuhei.Kishu
+		expect(kishu.kikkake).toBe("Butai")
+		expect(kishu.target).toBe("Konata")
+		expect(kishu.distance).toBe(36)
+		local saegirare = Fukuhei.saegirareOf(MIKATA_FUKUHEI, units, {}, PARAMS, nil, mitooshi)
+		expect(#saegirare).toBe(1)
+		expect(saegirare[1].kikkake).toBe("Butai")
+		expect(saegirare[1].id).toBe("Iwagoshi")
+		expect(saegirare[1].distance).toBe(30)
+		-- 隔てる関数が無ければ、除いた候補は無い
+		expect(#Fukuhei.saegirareOf(MIKATA_FUKUHEI, units, {}, PARAMS, nil, nil)).toBe(0)
+	end
+)
+
+test(
+	"岩が消えたら（岩の並びが空になれば）、次の判定で岩のあった所の向こうの相手で奇襲する",
+	function()
+		local units = { unit("Iwagoshi", "Tekigun", 0, -30) }
+		local iwa = { IWA }
+		-- 岩がある間は潜み続ける（判定のたびに岩の並びを引き直す）
+		for _ = 1, 3 do
+			expect(Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, nil, mitooshiOf(iwa, nil))).toBe(nil)
+		end
+		iwa = {}
+		local kishu = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, nil, mitooshiOf(iwa, nil)) :: Fukuhei.Kishu
+		expect(kishu.target).toBe("Iwagoshi")
+		expect(kishu.distance).toBe(30)
+	end
+)
+
+test(
+	"道の障壁の壁を挟んだ隣の道の部隊では奇襲せず、同じ道の部隊で奇襲する",
+	function()
+		local hani, kabe = heikoKabe()
+		local fukuhei = unit("Fukuhei1", "Mikatagun", 10, -150, 20, true)
+		-- 隣の道（東の道の上、壁越しに 30）と同じ道（西の道の上、35）
+		expect(MichiShoheki.contains(hani, 10, -150)).toBe(true)
+		expect(MichiShoheki.contains(hani, 40, -150)).toBe(true)
+		expect(MichiShoheki.contains(hani, 10, -115)).toBe(true)
+		expect(MichiShoheki.contains(hani, 25, -150)).toBe(false)
+		local mukou = { unit("Mukou", "Tekigun", 40, -150) }
+		expect(Fukuhei.kishuOf(fukuhei, mukou, {}, PARAMS, nil, kabe)).toBe(nil)
+		local units = { unit("Mukou", "Tekigun", 40, -150), unit("Michi", "Tekigun", 10, -115) }
+		local kishu = Fukuhei.kishuOf(fukuhei, units, {}, PARAMS, nil, kabe) :: Fukuhei.Kishu
+		expect(kishu.target).toBe("Michi")
+		expect(kishu.distance).toBe(35)
+		-- 障壁を置いていなければ（関数を渡さない）、近い隣の道の部隊
+		expect((Fukuhei.kishuOf(fukuhei, units, {}, PARAMS) :: Fukuhei.Kishu).target).toBe("Mukou")
+	end
+)
+
+test(
+	"道の障壁の壁と岩の両方を見て、どちらかが隔てる相手を除く。岩が消えれば同じ道の相手で奇襲する",
+	function()
+		local _, kabe = heikoKabe()
+		local fukuhei = unit("Fukuhei1", "Mikatagun", 10, -150, 20, true)
+		-- 西の道を塞ぐ岩（z -137〜-123）。同じ道の北の部隊は岩越し、東の道の部隊は壁越し
+		local iwa: Rakuseki.Narabi = { x = 0, z = -130, ux = 1, uz = 0, hu = 16, hv = 7 }
+		local units = { unit("Mukou", "Tekigun", 40, -150), unit("Michi", "Tekigun", 10, -115) }
+		expect(Fukuhei.kishuOf(fukuhei, units, {}, PARAMS, nil, mitooshiOf({ iwa }, kabe))).toBe(nil)
+		local saegirare = Fukuhei.saegirareOf(fukuhei, units, {}, PARAMS, nil, mitooshiOf({ iwa }, kabe))
+		expect(#saegirare).toBe(2)
+		expect(saegirare[1].id).toBe("Mukou")
+		expect(saegirare[2].id).toBe("Michi")
+		local kishu = Fukuhei.kishuOf(fukuhei, units, {}, PARAMS, nil, mitooshiOf({}, kabe)) :: Fukuhei.Kishu
+		expect(kishu.target).toBe("Michi")
+	end
+)
+
+test(
+	"上忍の本人が岩越しなら、近くに来ていてもきっかけにせず、次の順の遮られない部隊で奇襲する",
+	function()
+		local mitooshi = mitooshiOf({ IWA }, nil)
+		-- 岩の向こうの上忍（北 30）の部隊は遠く（北 120）、岩の手前に無関係な守備の部隊（南 36）
+		local jonins = { jonin("Jonin1", "Tekigun", 0, -30, "Teki1") }
+		local units = { unit("Teki1", "Tekigun", 0, -120), unit("Shubi", "Tekigun", 0, 36) }
+		local kishu = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, jonins, mitooshi) :: Fukuhei.Kishu
+		expect(kishu.kikkake).toBe("Butai")
+		expect(kishu.target).toBe("Shubi")
+		expect(kishu.jonin).toBe(nil)
+		-- 遮られない相手がいなければ奇襲しない
+		local only = { unit("Teki1", "Tekigun", 0, -120) }
+		expect(Fukuhei.kishuOf(MIKATA_FUKUHEI, only, {}, PARAMS, jonins, mitooshi)).toBe(nil)
+		local saegirare = Fukuhei.saegirareOf(MIKATA_FUKUHEI, only, {}, PARAMS, jonins, mitooshi)
+		expect(#saegirare).toBe(1)
+		expect(saegirare[1].kikkake).toBe("Jonin")
+		expect(saegirare[1].id).toBe("Jonin1")
+		-- 岩越しの上忍が一番近くても、遮られない上忍（東 38）がいれば、その上忍が先
+		local futari = { jonin("Jonin1", "Tekigun", 0, -30, "Teki1"), jonin("Jonin2", "Tekigun", 38, 0, nil) }
+		local other = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, futari, mitooshi) :: Fukuhei.Kishu
+		expect(other.kikkake).toBe("Jonin")
+		expect(other.jonin).toBe("Jonin2")
+		-- 岩の手前に来た上忍は今までどおりきっかけにし、相手は率いる部隊（中心が遠くても）
+		local temae = Fukuhei.kishuOf(
+			MIKATA_FUKUHEI,
+			units,
+			{},
+			PARAMS,
+			{ jonin("Jonin1", "Tekigun", 0, -10, "Teki1") },
+			mitooshi
+		) :: Fukuhei.Kishu
+		expect(temae.kikkake).toBe("Jonin")
+		expect(temae.target).toBe("Teki1")
+	end
+)
+
+test(
+	"首領の本人が岩越しならきっかけにせず、岩の横から見通せる首領なら奇襲する",
+	function()
+		local mitooshi = mitooshiOf({ IWA }, nil)
+		local iwagoshi = { jonin("Shuryo1", "Tekigun", 0, -30, nil, false, true) }
+		expect(Fukuhei.kishuOf(MIKATA_FUKUHEI, {}, {}, PARAMS, iwagoshi, mitooshi)).toBe(nil)
+		local yoko = { jonin("Shuryo1", "Tekigun", 30, -20, nil, false, true) }
+		local kishu = Fukuhei.kishuOf(MIKATA_FUKUHEI, {}, {}, PARAMS, yoko, mitooshi) :: Fukuhei.Kishu
+		expect(kishu.kikkake).toBe("Jonin")
+		expect(kishu.jonin).toBe("Shuryo1")
+		-- 岩越しの上忍と岩越しの部隊を除くと、見通せる首領が残る
+		local jonins = {
+			jonin("Jonin1", "Tekigun", 0, -32, nil),
+			jonin("Shuryo1", "Tekigun", -30, 10, nil, false, true),
+		}
+		local units = { unit("Iwagoshi", "Tekigun", 0, -30) }
+		local shuryo = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, jonins, mitooshi) :: Fukuhei.Kishu
+		expect(shuryo.jonin).toBe("Shuryo1")
+		local saegirare = Fukuhei.saegirareOf(MIKATA_FUKUHEI, units, {}, PARAMS, jonins, mitooshi)
+		expect(#saegirare).toBe(2)
+		expect(saegirare[1].kikkake).toBe("Jonin")
+		expect(saegirare[1].id).toBe("Jonin1")
+		expect(saegirare[2].kikkake).toBe("Butai")
+	end
+)
+
+test(
+	"敵軍の伏兵部隊も、岩越しの味方の部隊とプレイヤーでは奇襲せず、遮られないプレイヤーで奇襲する",
+	function()
+		local mitooshi = mitooshiOf({ IWA }, nil)
+		local teki = unit("Fukuhei2", "Tekigun", 0, 0, 20, true)
+		local units = { unit("Mikata1", "Mikatagun", 0, -30) }
+		local iwagoshiPlayer = { { x = 5, z = -32 } }
+		expect(Fukuhei.kishuOf(teki, units, iwagoshiPlayer, PARAMS, nil, mitooshi)).toBe(nil)
+		local saegirare = Fukuhei.saegirareOf(teki, units, iwagoshiPlayer, PARAMS, nil, mitooshi)
+		expect(#saegirare).toBe(2)
+		expect(saegirare[1].kikkake).toBe("Butai")
+		expect(saegirare[2].kikkake).toBe("Player")
+		expect(saegirare[2].id).toBe(nil)
+		-- 部隊の中心が岩越しでも、岩の手前のプレイヤー（南 20）がいれば、そのプレイヤーで奇襲する
+		local players = { { x = 5, z = -32 }, { x = 0, z = 20 } }
+		local kishu = Fukuhei.kishuOf(teki, units, players, PARAMS, nil, mitooshi) :: Fukuhei.Kishu
+		expect(kishu.kikkake).toBe("Player")
+		expect(kishu.distance).toBe(20)
+		-- 岩が消えれば、今までどおりプレイヤーより相手の部隊が先
+		local nashi = Fukuhei.kishuOf(teki, units, players, PARAMS, nil, mitooshiOf({}, nil)) :: Fukuhei.Kishu
+		expect(nashi.kikkake).toBe("Butai")
+		expect(nashi.target).toBe("Mikata1")
+	end
+)
+
+test(
+	"敵軍の伏兵部隊は、道の障壁の壁を挟んだ隣の道のプレイヤーでは奇襲せず、同じ道のプレイヤーで奇襲する",
+	function()
+		local _, kabe = heikoKabe()
+		local teki = unit("Fukuhei2", "Tekigun", 10, -150, 20, true)
+		expect(Fukuhei.kishuOf(teki, {}, { { x = 40, z = -150 } }, PARAMS, nil, kabe)).toBe(nil)
+		local kishu = Fukuhei.kishuOf(teki, {}, { { x = 40, z = -150 }, { x = 10, z = -120 } }, PARAMS, nil, kabe) :: Fukuhei.Kishu
+		expect(kishu.kikkake).toBe("Player")
+		expect(kishu.distance).toBe(30)
+		-- 隣の道の味方の部隊も壁越しなら除く
+		expect(Fukuhei.kishuOf(teki, { unit("Mikata1", "Mikatagun", 40, -140) }, {}, PARAMS, nil, kabe)).toBe(nil)
+	end
+)
+
+test("プレイヤーが何人来ていても、一番近いプレイヤーをきっかけにする", function()
+	local teki = unit("Fukuhei2", "Tekigun", 0, 0, 20, true)
+	local kishu = Fukuhei.kishuOf(teki, {}, { { x = 38, z = 0 }, { x = 0, z = 25 }, { x = 0, z = -30 } }, PARAMS) :: Fukuhei.Kishu
+	expect(kishu.distance).toBe(25)
 end)
 
 -- 設置の制限（#113 の PM判断 2026-10-24 14:51「敵の目の前では伏兵を設置できない」）
