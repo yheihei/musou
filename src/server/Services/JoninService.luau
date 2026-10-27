@@ -1508,6 +1508,9 @@ local function fightTanki(dt: number)
 		local fraction = if before and before.kind == aite.kind and before.id == aite.id then before.fraction else 0
 		if aite.kind == "Butai" then
 			local butai = ButaiService.get(aite.id) :: Butai.Butai
+			-- 将どうしと同じく1間隔に1つの戦いにする。後の相手の単騎の将がこの将を選ぶと、相手の記録が上書きされて
+			-- 部隊への損害の端数が毎回 0 に戻り、部隊の兵が減らない
+			fought[jonin.id] = true
 			-- 伏兵の奇襲のきっかけの隙の間の上忍は、部隊を削らずに削られるだけ（#113）
 			local result = Atozusari.tankiStep(tankiSide(jonin), {
 				heisu = butai.heisu,
