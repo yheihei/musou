@@ -901,11 +901,14 @@ local function registerDebugCommands()
 				else
 					Saishutsugeki.torikeshi(current)
 				end
-				local machi = machiNames()
-				saihantei()
+				-- 判定し直すと待っていた人がすぐ予約しうるので、返す数は判定し直す前に読む
 				local done = if action == "use" then "使った" else "取り消した"
+				local machi = machiNames()
 				local who = if #machi > 0 then table.concat(machi, "・") else "なし"
-				return `代わりの予約を{done}（兵力 {current.heiryoku}、予約 {current.yoyaku}。待っていた人 {who}）`
+				local text =
+					`代わりの予約を{done}（兵力 {current.heiryoku}、予約 {current.yoyaku}。待っていた人 {who}）`
+				saihantei()
+				return text
 			end
 			error(`on・use・cancel のどれかで指定する（{tostring(action)}）`, 0)
 		end
