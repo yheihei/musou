@@ -268,6 +268,39 @@ test(
 )
 
 test(
+	"誰も入れない大火計地域（MichiShoheki.hairenaiOf。名札が今使える地点にしない）は、今の D1〜D3 には無く、前の版の D2 "
+		.. "（門前の北 (0, 215) の 110 × 50）だけになる（#124 の暫定 C）",
+	function()
+		-- MichiShohekiService と同じく、長さの向きは目印の右の向き（前の向き yaw から時計回りに 90 度）で、大きさの X がその向き
+		local function chiikiOf(item: any): MichiShoheki.DaikakeiChiiki
+			local angle = math.rad(item.yaw)
+			return {
+				id = item.id,
+				x = item.x,
+				z = item.z,
+				ux = math.cos(angle),
+				uz = math.sin(angle),
+				hu = item.sizeX / 2,
+				hv = item.sizeZ / 2,
+			}
+		end
+		local ima, mae = {}, {}
+		for _, item in Iga1Kari.HAICHI.daikakei do
+			table.insert(ima, chiikiOf(item))
+			table.insert(
+				mae,
+				if item.id == "D2"
+					then chiikiOf({ id = "D2", x = 0, z = 215, sizeX = 110, sizeZ = 50, yaw = 0 })
+					else chiikiOf(item)
+			)
+		end
+		expect(#ima).toBe(3)
+		expect(MichiShoheki.hairenaiOf(hani, ima)).toEqual({})
+		expect(MichiShoheki.hairenaiOf(hani, mae)).toEqual({ "D2" })
+	end
+)
+
+test(
 	"柵と岩壁の部品は、面を Takasa から切り立たせて丸い頂を載せ、頂も板も NPC の歩く所と戻す所にかからない（#129 の 10/22 11:45）",
 	function()
 		local buhin = MichiShoheki.kabeBuhinOf(hani)

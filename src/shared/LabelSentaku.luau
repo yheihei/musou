@@ -9,7 +9,8 @@
 --   - 注目の拠点。カメラの水平の向きから左右 FocusAngle 度以内にある拠点のうち、プレイヤーから一番近いもの
 --     （中にいる拠点は除く）。NearDistance より遠い拠点が候補になるのは、注目の拠点のときだけ（いつも1つまで）
 --   - 今使える秘計の地点。その地点を対象にする秘計を持ち込んでまだ使っておらず、地点が秘計の対象になる距離
---     （Hikei 節の TargetRange）の内にある落石地点と大火計地域（usable）
+--     （Hikei 節の TargetRange）の内にある落石地点と大火計地域（usable）。道の障壁の通れる範囲と重ならない（誰も入れない）
+--     大火計地域は、秘計が対象に選ばないので除く（#124 の PM判断 2026-10-27 の暫定 C）
 --   - 近くのもの。プレイヤーから NearDistance 以内の拠点と秘計の地点（大火計地域は範囲の縁までの距離）
 -- - 中にいる拠点、注目の拠点、今使える秘計の地点、近くのもの（近い順）の順に置き、置いた名札と画面の上で重なる名札は
 --   出さない。出すのは拠点と秘計の地点の合計で MaxCount まで。注目の拠点を今使える秘計の地点と近くのものより先にするのは、
@@ -630,10 +631,12 @@ local function rangeOf(kind: Kind): number?
 end
 
 -- 今使える秘計の地点か。その地点を対象にする秘計を持ち込んでまだ使っておらず（held）、地点までの距離が
--- 秘計の対象になる距離以内のとき。名札の説明もこのときだけ出す（chitenText）
-function LabelSentaku.usable(kind: Kind, distance: number, held: boolean): boolean
+-- 秘計の対象になる距離以内のとき。名札の説明もこのときだけ出す（chitenText）。
+-- hairu が false の地点（道の障壁の通れる範囲と重ならない、誰も入れない大火計地域。秘計が対象に選ばない。#124 の PM判断
+-- 2026-10-27 の暫定 C）は使える地点にしない。省くと入れる
+function LabelSentaku.usable(kind: Kind, distance: number, held: boolean, hairu: boolean?): boolean
 	local range = rangeOf(kind)
-	return held and range ~= nil and distance <= range
+	return held and hairu ~= false and range ~= nil and distance <= range
 end
 
 -- 選んだ名札を「名前:理由」のカンマ区切りにする（確認用に LocalPlayer の Attribute に書く）

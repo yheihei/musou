@@ -921,6 +921,31 @@ test(
 	end
 )
 
+test(
+	"道の障壁の通れる範囲と重ならない（誰も入れない）大火計地域は、持ち込んで近くにいても今使える地点にせず、説明を出さない（#124 の暫定 C）",
+	function()
+		local range = Config.Hikei.TargetRange.Daikakei
+		expect(LabelSentaku.usable("Daikakei", 0, true, false)).toBe(false)
+		expect(LabelSentaku.usable("Daikakei", range, true, false)).toBe(false)
+		expect(
+			select(2, LabelSentaku.chitenText("Daikakei", "D2", LabelSentaku.usable("Daikakei", 0, true, false), false))
+		).toBe(nil)
+		-- 入れる地域（省いたとき・true）は今までと同じ
+		expect(LabelSentaku.usable("Daikakei", 0, true, true)).toBe(true)
+		expect(LabelSentaku.usable("Daikakei", range, true)).toBe(true)
+		expect(LabelSentaku.usable("Daikakei", range + 1, true, true)).toBe(false)
+		expect(LabelSentaku.usable("Daikakei", 0, false, true)).toBe(false)
+		-- 今使える地点として優先しない（近くの名札としては出せる）
+		local function reasonOf(hairu: boolean): { [string]: string }
+			local usable = LabelSentaku.usable("Daikakei", 10, true, hairu)
+			local view = { candidate("Daikakei", "D2", { distance = 10, usable = usable, x = 640, y = 300 }) }
+			return reasonsOf(choose(view, LabelSentaku.newState(), 0))
+		end
+		expect(reasonOf(false)).toEqual({ ["Daikakei/D2"] = "Near" })
+		expect(reasonOf(true)).toEqual({ ["Daikakei/D2"] = "Usable" })
+	end
+)
+
 test("カメラの向きと名札への向きの角度は水平だけで測る", function()
 	expect(LabelSentaku.yawAngle(0, 0, 0, -1, 0, -100)).toBeNear(0)
 	expect(LabelSentaku.yawAngle(0, 0, 0, -1, 100, 0)).toBeNear(90)

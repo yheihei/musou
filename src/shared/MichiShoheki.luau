@@ -28,7 +28,9 @@
 -- - segmentClear で、2点を結ぶ線分が範囲の中だけを通るか（狭めの岩にかからないか）を見る
 -- - nextPoint で、個体が歩く次の点を返す。まっすぐ行けなければ、四角のつながりを道のりの短い順にたどり、
 --   隣の四角との重なりの中ほど（口）へ向かう。口が狭めの岩の向こうなら、岩の間の通り道の中ほどか岩の角を回る
--- - kasanaru で、向きのある四角（大火計地域）が範囲と重なるか（誰かが入れるか）を見る
+-- - kasanaru で、向きのある四角（大火計地域）が範囲と重なるか（誰かが入れるか）を見る。hairenaiOf で、重ならない（誰も入れない）
+--   大火計地域の ID を返す。その一覧は、障壁のフォルダー（FOLDER）の Attribute（HAIRENAI_ATTRIBUTE）でクライアントへ知らせる
+--   （encodeHairenai・decodeHairenai。#124 の PM判断 2026-10-27 の暫定 C）
 -- - route で、部隊のデータの道筋（経由点と目的地）を、範囲の中だけを通る道筋に直す
 -- - aruku で、個体として出ていない上忍のデータの位置を、個体と同じ nextPoint をたどって歩かせる（範囲の外を横切らず、
 --   落石の岩の並び（Fusagi）の手前で止まる。#129 の PM判断 2026-10-21 22:20）
@@ -65,6 +67,10 @@ export type Shikaku = {
 	-- 狭めは落石地点の ID
 	ref: string,
 }
+
+-- 大火計地域（目印の中心 (x, z)、長さの向き (ux, uz)（長さ 1）、その向きの半分の長さ hu と直角な向きの半分の長さ hv。
+-- kasanaru に渡すのと同じ）。hairenaiOf に渡す
+export type DaikakeiChiiki = { id: string, x: number, z: number, ux: number, uz: number, hu: number, hv: number }
 
 export type KabeKind = "Saku" | "Iwakabe"
 
@@ -183,6 +189,12 @@ type Hen = { to: number, d: number }
 type Gurafu = { iwa: { Iwa }, ten: { Ten }, shikakuTen: { { number } }, hen: { { Hen } } }
 
 local MichiShoheki = {}
+
+-- 障壁を置く Workspace のフォルダーの名前（MichiShohekiService が置き、クライアントも読む）と、そのフォルダーに書く、
+-- 誰も入れない大火計地域（通れる範囲と重ならない地域。hairenaiOf）の ID をカンマでつないだ Attribute の名前（#124 の
+-- PM判断 2026-10-27 の暫定 C。名札が、入れない地域を今使える地点にしないのに読む）。障壁を置いていない間はフォルダーが無い
+MichiShoheki.FOLDER = "MichiShoheki"
+MichiShoheki.HAIRENAI_ATTRIBUTE = "DaikakeiHairenai"
 
 -- 計算の誤差の許し（スタッド）
 local EPS = 1e-6
@@ -408,6 +420,36 @@ function MichiShoheki.kasanaru(
 		end
 	end
 	return false
+end
+
+-- 大火計地域のうち、通れる範囲と重ならない（kasanaru が false の。誰も入れない）地域の ID を、渡した順に返す
+-- （#124 の PM判断 2026-10-27 の暫定 C。サーバーが障壁のフォルダーの Attribute に書き、名札が読む）
+function MichiShoheki.hairenaiOf(hani: TsukoHani, chiiki: { DaikakeiChiiki }): { string }
+	local result = {}
+	for _, c in chiiki do
+		if not MichiShoheki.kasanaru(hani, c.x, c.z, c.ux, c.uz, c.hu, c.hv) then
+			table.insert(result, c.id)
+		end
+	end
+	return result
+end
+
+-- 誰も入れない大火計地域の ID の一覧を、障壁のフォルダーの Attribute（HAIRENAI_ATTRIBUTE）の文字列にする
+function MichiShoheki.encodeHairenai(ids: { string }): string
+	return table.concat(ids, ",")
+end
+
+-- 障壁のフォルダーの Attribute の文字列を、誰も入れない大火計地域の ID の表に戻す。文字列でない値（フォルダーか Attribute が
+-- 無い。障壁を置いていない）と空の文字列は空の表（どの地域も入れる）
+function MichiShoheki.decodeHairenai(value: unknown): { [string]: boolean }
+	local result = {}
+	if type(value) ~= "string" then
+		return result
+	end
+	for id in string.gmatch(value, "[^,]+") do
+		result[id] = true
+	end
+	return result
 end
 
 -- 点 p から線分 a → b の上の一番近い点

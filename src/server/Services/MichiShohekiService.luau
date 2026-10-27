@@ -32,6 +32,9 @@
 --   方針の道のりと同じく自分の軍の拠点だけを通り抜ける（通り抜けない拠点は HoshinService が setTooranaiProvider で渡す）。
 --   迂回路も無ければ、岩へ向かわずにその場にとどまる。tsujiru で行けるか、hashi で岩を越えずに向かえる拠点（方針の判断の
 --   測り始め）を返す（#129 の PM判断 2026-10-22 09:45「永続落石を『消えるまで待つ』帰還にしない」）。岩が無ければ今までの歩き
+-- - 大火計地域のうち通れる範囲と重ならない（誰も入れない）地域は、HaichiService が大火計の地域に選ばない（setDaikakeiHairuProvider で
+--   kasanaru を渡す）。その地域の ID は、置いたフォルダーの Attribute（MichiShoheki.HAIRENAI_ATTRIBUTE。カンマ区切り）にも書き、
+--   名札（LabelSentakuController）が今使える地点にしない（#124 の PM判断 2026-10-27 の暫定 C）
 -- - 窓口の DumpMichiShoheki で、使っているか・設定・四角と壁の数・狭め・作るときの問題・近道・出撃メンバーの位置と範囲の中か・
 --   戻した数と最近の記録と、今の様子（データの位置が範囲の外の部隊、範囲の外にいる個体の数、部隊のデータの位置との間に壁を挟んで
 --   離れた下忍の個体）を返す。個体と部隊 ID の一覧は EnemyService が setKotaiLister で渡す
@@ -57,7 +60,7 @@ local StageService = require(script.Parent.StageService)
 local MichiShohekiService = {}
 
 -- 壁を置く Workspace のフォルダの名前と、壁の部品に付けるタグ
-MichiShohekiService.FOLDER = "MichiShoheki"
+MichiShohekiService.FOLDER = MichiShoheki.FOLDER
 MichiShohekiService.TAG = "MichiShoheki"
 
 -- 戻した個体とプレイヤーの種類
@@ -326,7 +329,35 @@ local function remove()
 	end
 end
 
--- 出撃しているステージの障壁を置き直す。置けなかったら理由を返す
+-- 大火計地域の目印の中心と向き cframe・大きさ size を、MichiShoheki.kasanaru に渡す形にする（長さの向きは目印の右の向きを
+-- 水平にしたもので、大きさの X がその向き、Z が直角な向き）
+local function chiikiOf(id: string, cframe: CFrame, size: Vector3): MichiShoheki.DaikakeiChiiki
+	local right = cframe.RightVector
+	local nagasa = math.sqrt(right.X * right.X + right.Z * right.Z)
+	local ux, uz = 1, 0
+	if nagasa > 1e-6 then
+		ux, uz = right.X / nagasa, right.Z / nagasa
+	end
+	local center = cframe.Position
+	return { id = id, x = center.X, z = center.Z, ux = ux, uz = uz, hu = size.X / 2, hv = size.Z / 2 }
+end
+
+-- ステージ id の大火計地域のうち、範囲 hani と重ならない（誰も入れない）地域の ID（大火計の発動と敵軍の秘計の判断が
+-- 選ばない地域と同じ判定。#124 の PM判断 2026-10-27 の暫定 C）。読み込んだ秘計の目印が別のステージのものなら空
+local function hairenaiOf(hani: MichiShoheki.TsukoHani, id: string): { string }
+	local hikei = HaichiService.getHikeiMejirushi()
+	if not hikei or hikei.stageId ~= id then
+		return {}
+	end
+	local list = {}
+	for _, chiiki in hikei.daikakei do
+		table.insert(list, chiikiOf(chiiki.id, chiiki.cframe, chiiki.size))
+	end
+	return MichiShoheki.hairenaiOf(hani, list)
+end
+
+-- 出撃しているステージの障壁を置き直す。置けなかったら理由を返す。フォルダーの Attribute（HAIRENAI_ATTRIBUTE）に、誰も入れない
+-- 大火計地域の ID を書く（名札が今使える地点にしないのに読む。障壁を外せばフォルダーごと消え、どの地域も入れる）
 local function build(id: string): string?
 	remove()
 	local nyuryoku, yuka = nyuryokuOf(id)
@@ -340,6 +371,7 @@ local function build(id: string): string?
 	local folder = Instance.new("Folder")
 	folder.Name = MichiShohekiService.FOLDER
 	folder:SetAttribute("Stage", id)
+	folder:SetAttribute(MichiShoheki.HAIRENAI_ATTRIBUTE, MichiShoheki.encodeHairenai(hairenaiOf(hani, id)))
 	local placed = placeKabe(hani, folder, yuka)
 	placed.stageId = id
 	folder.Parent = workspace
@@ -393,14 +425,8 @@ function MichiShohekiService.kasanaru(cframe: CFrame, size: Vector3): boolean
 	if not placed then
 		return true
 	end
-	local right = cframe.RightVector
-	local nagasa = math.sqrt(right.X * right.X + right.Z * right.Z)
-	local ux, uz = 1, 0
-	if nagasa > 1e-6 then
-		ux, uz = right.X / nagasa, right.Z / nagasa
-	end
-	local center = cframe.Position
-	return MichiShoheki.kasanaru(placed.hani, center.X, center.Z, ux, uz, size.X / 2, size.Z / 2)
+	local c = chiikiOf("", cframe, size)
+	return MichiShoheki.kasanaru(placed.hani, c.x, c.z, c.ux, c.uz, c.hu, c.hv)
 end
 
 -- 個体か人が範囲の外にいるか（縁から SotoYoyu より外）。障壁を置いていなければ false

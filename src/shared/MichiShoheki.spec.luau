@@ -812,3 +812,35 @@ test(
 		expect(MichiShoheki.kasanaru(hani, -70, -70, r, -r, 45, 5)).toBe(false)
 	end
 )
+
+test(
+	"hairenaiOf は、通れる範囲と重ならない（誰も入れない）大火計地域の ID を渡した順に返し、encodeHairenai と decodeHairenai で "
+		.. "障壁のフォルダーの Attribute の文字列と行き来する（#124 の暫定 C）",
+	function()
+		local hani = MichiShoheki.build(haichi(), SETTEI)
+		local r = math.sqrt(0.5)
+		local chiiki: { MichiShoheki.DaikakeiChiiki } = {
+			-- 道の無い西の離れた所（入れない）
+			{ id = "D3", x = -150, z = -150, ux = 1, uz = 0, hu = 25, hv = 25 },
+			-- K1 から経由点 (100, -150) への道の中ほど（入れる）
+			{ id = "D1", x = 50, z = -75, ux = 1, uz = 0, hu = 20, hv = 20 },
+			-- K1 の西の縁に外から接するだけ（入れない）
+			{ id = "D2", x = -67, z = 0, ux = 1, uz = 0, hu = 25, hv = 20 },
+			-- 角へ向けた細い四角（入れる）と、角に直角な向きの同じ四角（入れない）
+			{ id = "D4", x = -70, z = -70, ux = r, uz = r, hu = 45, hv = 5 },
+			{ id = "D5", x = -70, z = -70, ux = r, uz = -r, hu = 45, hv = 5 },
+		}
+		local ids = MichiShoheki.hairenaiOf(hani, chiiki)
+		expect(ids).toEqual({ "D3", "D2", "D5" })
+		for _, c in chiiki do
+			expect(table.find(ids, c.id) == nil).toBe(MichiShoheki.kasanaru(hani, c.x, c.z, c.ux, c.uz, c.hu, c.hv))
+		end
+		expect(MichiShoheki.encodeHairenai(ids)).toBe("D3,D2,D5")
+		expect(MichiShoheki.decodeHairenai("D3,D2,D5")).toEqual({ D3 = true, D2 = true, D5 = true })
+		-- 入れない地域が無い・障壁のフォルダーか Attribute が無いときは、どの地域も入れる
+		expect(MichiShoheki.encodeHairenai({})).toBe("")
+		expect(MichiShoheki.decodeHairenai("")).toEqual({})
+		expect(MichiShoheki.decodeHairenai(nil)).toEqual({})
+		expect(MichiShoheki.decodeHairenai(1)).toEqual({})
+	end
+)
