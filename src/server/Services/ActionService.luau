@@ -352,10 +352,15 @@ local function timelineFor(player: Player, t: number): ActionState.TimelineOf
 			return GUARD
 		elseif action == Actions.KinkyuKaihi then
 			-- ガードを押している間の、ガードの最中だけ出せる。ガードで受けた硬直の最中は先行入力にし、ガードへ戻った後に出す（#56）。
-			-- 受け直しで持ち越した先行入力は、状態遷移が受け直した硬直を明けたものとみなしてガードへ戻した状態を渡す
+			-- 受け直しで持ち越した先行入力は、状態遷移が受け直した硬直を明けたものとみなしてガードへ戻した状態を渡す。
+			-- 倒れた体では出さない（硬直の間に入れた先行入力が、致命傷の後に出るのを防ぐ）
 			local machine = state or machines[player]
 			local current = if machine then machine.action else nil
-			if not KinkyuKaihi.isUketsuke(current, guardHeld[player] == true) or not kaihiDirections[player] then
+			if
+				not getHumanoid(player)
+				or not KinkyuKaihi.isUketsuke(current, guardHeld[player] == true)
+				or not kaihiDirections[player]
+			then
 				return nil
 			end
 			return KinkyuKaihi.timeline(KinkyuKaihi.nextCount(chainOf(player), t))
