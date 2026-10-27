@@ -8,7 +8,9 @@
 -- - 先行入力は BufferTime 秒たつと捨てる
 -- - 割り込める行動（Interrupt）は受付の前でも始める。同じ行動には割り込まない
 -- - 被弾は interrupt で、今の行動と先行入力を捨てて始める
--- - 続き（Next）のある行動は、終わったときに先行入力より先に続きの行動を始める（ダウンの後の起き上がりなど）
+-- - 続き（Next）のある行動は、終わったときに先行入力より先に続きの行動を始める（ダウンの後の起き上がりなど）。
+--   先行入力は捨てずに持ち越し、続きの行動の受付が始まった時点で始める（ガードで受けた硬直と緊急回避の後にガードを
+--   押したままガードへ戻ったら、硬直と回避の間に押した通常攻撃を、ガードからすぐに出す。#56）。続きと同じ行動の先行入力は捨てる
 -- - 行動を始められるかは呼び出し側が timelineOf で決める。nil を返した入力は捨てる
 
 local Config = require("./Config")
@@ -79,14 +81,19 @@ function ActionState.step(
 ): (State, string?)
 	local next = expire(state, now, bufferTime or Config.Action.BufferTime)
 
-	-- 終わった行動に続きがあれば、先行入力より先に始める
+	-- 終わった行動に続きがあれば、先行入力より先に始める。先行入力は持ち越し、続きの受付が始まったら始める
 	local chained: string? = nil
 	local finished = state.timeline
 	if next.action == nil and state.action ~= nil and finished and finished.Next then
 		local timeline = timelineOf(finished.Next)
 		if timeline then
 			chained = finished.Next
+			local buffered, bufferedAt = next.buffered, next.bufferedAt
 			next = start(finished.Next, timeline, now)
+			if buffered ~= nil and buffered ~= chained then
+				next.buffered = buffered
+				next.bufferedAt = bufferedAt
+			end
 		end
 	end
 
