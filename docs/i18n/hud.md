@@ -653,6 +653,8 @@ PM判断（2026-10-22 11:45）で、この節と次の2つの節（上忍の一�
 並びはタッチの配置では読める下限で止めた倍率（`TouchLayout.hikeiNoticeScaleOf`。狭まる画面は約0.857倍）で縮めるので、14px より小さい文字は画面で 12px を下回る。
 敵軍の上忍と首領が秘計を使ったときも、発動・打ち消し・期限切れの知らせを出撃メンバー全員に出す（失敗の知らせは、プレイヤーの本人だけに出す）。
 #113 の `86f8b64` から伏兵には期限が無いので、伏兵の期限切れの知らせは出ない（前は潜んだまま 120 秒が過ぎると出した。README の「出る場面が変わった文言」）。
+#124 の `a03a9f5`（PM判断 2026-10-27 の暫定 C）から、大火計は道の障壁の通れる範囲と重ならない地域を選ばないので、伊賀1系の今のプレースでは門前の中から使うと近くの地域が無く、`HikeiNotice.Failure.NoTarget` が出る（前は範囲の外の `D2` に火を放ち、発動の知らせを出した。README の「出る場面が変わった文言」）。
+#113 の `895b1bc` から、伏兵の設置を断るか（`HikeiNotice.Failure.NearTeki`）は、伏兵部隊を置く地点（道の障壁を置いている間は範囲の中へ寄せた点）で決める。
 敵軍が秘計を持ち込むのは、試験用ステージと、`6cb9ed4`（#135）からの伊賀1・敗北確認だけである（窓口の `SetHikeiMochikomi` で入れたときを除く）。
 `eda2f60`（#135）から、試験用ステージの持ち込みも伊賀1・敗北確認と同じ割り当てになった。
 試験の上忍1は挑発・落石、試験の上忍2は兵糧庫・爆破罠、試験の首領は鬼神化・大喝・伏兵を持つ。
@@ -672,11 +674,11 @@ PM判断（2026-10-22 13:45）で、狭まる幅で超える英語は、短い�
 | `HikeiNotice.Failure.NotBattle` | 知らせの下の文（失敗の理由） | 戦闘中だけ使えます | Only usable during battle | なし | `src/shared/HikeiNotice.luau:33` | 訳案 | 英語は約169px、日本語は約126px |
 | `HikeiNotice.Failure.Down` | 知らせの下の文（失敗の理由） | 倒れている間は使えません | Can't use while down | なし | `src/shared/HikeiNotice.luau:34` | 訳案 | 英語は約140px、日本語は約168px |
 | `HikeiNotice.Failure.NotReady` | 知らせの下の文（失敗の理由） | この秘計はまだ使えません | This stratagem can't be used yet | なし | `src/shared/HikeiNotice.luau:35` | 訳案 | 用語 秘計、推定超過（560×320 の約210px だけ。英語は約220px で、667×375 の約263px には収まる）、日本語は約168px |
-| `HikeiNotice.Failure.NoTarget` | 知らせの下の文（失敗の理由） | 近くに対象がありません | No target nearby | なし | `src/shared/HikeiNotice.luau:36` | 訳案 | 英語は約111px、日本語は約154px |
+| `HikeiNotice.Failure.NoTarget` | 知らせの下の文（失敗の理由） | 近くに対象がありません | No target nearby | なし | `src/shared/HikeiNotice.luau:36` | 訳案 | 英語は約111px、日本語は約154px、`a03a9f5` から、大火計は道の障壁の通れる範囲と重ならない地域を対象にしない（伊賀1系の今のプレースでは門前の中で出る） |
 | `HikeiNotice.Failure.AlreadyActive` | 知らせの下の文（失敗の理由） | すでに効果が出ています | Already in effect | なし | `src/shared/HikeiNotice.luau:37` | 訳案 | 英語は約111px、日本語は約154px |
 | `HikeiNotice.Failure.LowTaikyu` | 知らせの下の文（失敗の理由） | 拠点の耐久が減りすぎています | The base's durability is too low | なし | `src/shared/HikeiNotice.luau:38` | 訳案 | 推定超過（560×320 の約210px だけ。英語は約211px でわずかに超える）、日本語は約196px で約210px の9割を超える |
 | `HikeiNotice.Failure.NoYobihei` | 知らせの下の文（失敗の理由） | 予備兵がいません | No reserve troops | なし | `src/shared/HikeiNotice.luau:39` | 訳案 | 用語 予備兵（glossary.md の Reserve Troops。文なので小文字）、`5fb7610`（#181）で足した、帳簿の戦いで伏兵を出す軍団の予備兵が 0 のときに出る（使用回数は消費しない）、兵力は Respawns にして分けた、英語は約119px、日本語は約112px |
-| `HikeiNotice.Failure.NearTeki` | 知らせの下の文（失敗の理由） | 敵が近すぎて設置できません | Enemies too close to set up | なし | `src/shared/HikeiNotice.luau:41`（`264a60f` の時点。`bdfb6fe` と同じ行） | 訳案 | `264a60f`（#113 の PM判断 2026-10-24 14:51）で足した、伏兵の設置地点（発動者の足元）から `Config.luau` の Fukuhei 節の SecchiKinshiRadius（仮の値 40）以内に生きている相手がいるときに出る（使用回数と予備兵は消費しない）、見出しが秘計の名前（伏兵。Ambush）なので文に伏兵を繰り返さない、設置は glossary.md に語が無いので開発の訳案の set up にした、敵軍の将は断られる間は伏兵を選ばないので、出るのはプレイヤーの本人だけ、英語は約186px（約210px の約89%）、日本語は約182px（約210px の約87%） |
+| `HikeiNotice.Failure.NearTeki` | 知らせの下の文（失敗の理由） | 敵が近すぎて設置できません | Enemies too close to set up | なし | `src/shared/HikeiNotice.luau:41`（`264a60f` の時点。`bdfb6fe` と同じ行） | 訳案 | `264a60f`（#113 の PM判断 2026-10-24 14:51）で足した、伏兵の設置地点（発動者の足元。`895b1bc` から、道の障壁を置いている間は範囲の中へ寄せた、部隊を置く地点）から `Config.luau` の Fukuhei 節の SecchiKinshiRadius（仮の値 40）以内に生きている相手がいるときに出る（使用回数と予備兵は消費しない）、見出しが秘計の名前（伏兵。Ambush）なので文に伏兵を繰り返さない、設置は glossary.md に語が無いので開発の訳案の set up にした、敵軍の将は断られる間は伏兵を選ばないので、出るのはプレイヤーの本人だけ、英語は約186px（約210px の約89%）、日本語は約182px（約210px の約87%） |
 | `HikeiNotice.TitleFallback` | 知らせの見出し（秘計の無い失敗） | 秘計 | Stratagem | なし | `src/shared/HikeiNotice.luau:67` | 訳案 | 用語 秘計、24px の太字で英語は約119px、日本語は約48px |
 | `HikeiNotice.Hatsudo` | 知らせの下の文（発動） | {user}が発動 | {user} activated it | `{user}` 発動者の名前（プレイヤーは `Player.DisplayName`、上忍と首領は `54b5fc5` から戦場の名前（names.md の `Senjo.*`）。前はキャラクターの名前） | `src/shared/HikeiNotice.luau:73` | 訳案 | 推定超過（560×320 の約210px だけ。末尾を切る、20字の名前で英語は約248px で、667×375 の約263px では9割を超える）、日本語の推定超過（560×320 だけ。日本語は約210px で欄とほぼ同じ） |
 | `HikeiNotice.Uchikeshi` | 知らせの下の文（打ち消された） | {user}の効果が打ち消された | {user}'s effect was dispelled | `{user}` 発動者の名前 | `src/shared/HikeiNotice.luau:75` | 訳案 | 推定超過（3つの幅とも。14px で末尾を切る、20字の名前で英語は約319px、日本語でも約308px。前の見積もりは約317px と約296px） |
@@ -813,7 +815,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 落石地点と大火計地域の仮の目印の文（`Senjo.RakusekiChiten`・`Senjo.DaikakeiChiiki`）も、同じく名札に替わった。
 3行とも画面に出なくなったので、表から消した（README の「差分の追跡」の「消した文言」）。
 伏兵部隊の札（`Senjo.Fukuhei`。「伏兵 {heisu}」）と爆破罠の札（`Senjo.Bakuhawana`。「爆破罠」）は、#113 #116 の `86f8b64`（PM判断 2026-10-24 本人プレイFB）で、伏兵の草むらと爆破罠の樽の置物ごと世界に出さなくなり、仕掛けた軍のミニマップに白い×（文字は無い）だけを出すようになったので、表から消した（README の「消した文言」）。
-兵糧庫の札（`Senjo.Hyoroko`）は、#119 の `d6fc3eb` から、スマホの小さい画面では自分の画面でだけ出さない（米俵は残す。下の「拠点と秘計の地点の名札」）。
+兵糧庫の札（`Senjo.Hyoroko`）は、#119 の `d6fc3eb` から、スマホの小さい画面では自分の画面でだけ出さない（米俵は残す。`4ba8f7e`・`0d8e48d` から、置かれた直後の最大 0.1 秒も出さない。下の「拠点と秘計の地点の名札」）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -837,6 +839,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 秘計の地点の説明は、#180 #182 の `6c866dd` から、今その秘計を使える地点（持ち込んでまだ使っておらず、地点が秘計の対象になる距離（`Config.luau` の Hikei 節の TargetRange）の内にある）だけに出す。
 前は、その秘計を持ち込んでまだ使っていないときと、地点が秘計の対象になる距離の内にいるときのどちらでも出した。
 説明を出さない名札は1行に縮める。
+#124 の `a03a9f5` から、大火計は道の障壁の通れる範囲と重ならない地域を選ばないが、名札の今使える地点は持ち込みと距離だけで決める（`LabelSentaku.usable`）ので、伊賀1系の今のプレースの旧 `D2`（門前の北、範囲の外）の名札にも、門前の近くでは説明（`Label.Daikakei.Detail`）が出る見込みである（コードを読んだだけで、画面では確かめていない。使うと `HikeiNotice.Failure.NoTarget`。README の「出る場面が変わった文言」）。
 拠点 ID と地点 ID（`R1` など）を添える表示は、窓口の `ShowLabelId` を入れた人の画面だけに出る。
 開発確認用なので、表に入れていない（README の「範囲」）。
 
