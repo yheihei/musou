@@ -367,7 +367,8 @@ local function onRemoving(butai: Butai.Butai, mode: ButaiService.RemoveMode)
 	-- 再編と再編中断で差し替えていた目的地と、方針の判断・着いた拠点を残さない（同じ部隊 ID で作り直す再編の部隊に、
 	-- 古い差し替えや前の部隊の判断を効かせない。陥落の敗走で先に帳簿から外した部隊も）
 	HoshinService.forgetButai(butai.id)
-	ZoenService.forget(butai.id)
+	-- 待っていた増援なら、外し方（返却・敗走）と外す前の兵数で待ちを閉じる（#114 の PM判断 2026-10-27 13:51 の3）
+	ZoenService.forget(butai.id, mode, butai.heisu)
 	local gundan = Gundan.ofButai(current, butai.id)
 	if not gundan then
 		return
@@ -1297,6 +1298,8 @@ local function describe(): { [string]: any }
 		-- 増援の最近の出来事（#181 の PM判断 2026-10-23 00:38。出撃からの秒数 jikoku・軍団 gundan・種類 kind・部隊 butai・兵数 heisu・
 		-- 出した位置から将までの距離 kyori）
 		zoenKiroku = ZoenService.kirokuList(),
+		-- 増援がその場で待つ・岩の手前で待つ間の記録（#114 の PM判断 2026-10-27 13:51 の3）
+		zoenMachi = ZoenService.machiOf(now),
 	}
 end
 
@@ -1398,7 +1401,19 @@ local function registerDebugCommands()
 			.. "届かなかった理由の手がかり riyu）、見えている兵 0 なら見えない理由の手がかり mienai（Kengai 実体化圏の外・Mokuhyo0 個体の"
 			.. "目標 0・Dasenai 目標はあるが出せていない）・データの位置から一番近いプレイヤーまでの距離 purei・個体の目標 mokuhyo、"
 			.. "kind が Gouryu なら合流した増援の部隊 zoen（butai は合流先）・便を出してから合流までの秒 hashiru・見えている兵が初めて"
-			.. "出るまでの秒 mieru・その間に将が動いたまっすぐの距離 susumi・便を出したときに将が部隊を率いていなければ butaiNashi）。"
+			.. "出るまでの秒 mieru・その間に将が動いたまっすぐの距離 susumi・便を出したときに将が部隊を率いていなければ butaiNashi）と、"
+			.. "#114 の増援が止まって待つ間の記録 zoenMachi（1行の文 bun（「行き場なし 2 回・10 兵・計 41.5 秒・最長 30.5 秒（5 兵・"
+			.. "Teki1Zoen3・Ketchaku）・待機中 0／岩の手前 0 回」）、種類 KeiroNashi（将へも帰る拠点へも向かえずにその場で待つ）・"
+			.. "Matsu（岩のためだけに将への道が無く岩の手前で待つ）ごとのまとめ matome（待ち始めた回数 kaisu・待ち始めたときの兵の合計"
+			.. " heisu・待った秒の合計 byo（今待っている分は今まで）・一番長い待ち saicho（秒 byo・兵数 heisu・部隊 butai・軍団 gundan・"
+			.. "解け方 owari。今も待っていれば owari は無い）・解け方ごとの回数 owari・今待っている数 ima と兵 imaHeisu と一番長い今の秒"
+			.. " imaSaicho）、今待っている増援 ima（長い順に部隊 butai・軍団 gundan・種類 kind・秒 byo・兵数 heisu）、最近の待ち kiroku"
+			.. "（待ち始めた出撃からの秒数 jikoku・軍団・部隊・種類・待ち始めたときの兵数 heisu・待った秒 byo・解け方 owari（Gouryu 待ったまま"
+			.. "合流・Ukai 迂回路へ引き直した・Fukki 走り直した・Kikan 帰り始めた・Henkyaku 返した・Matsu・KeiroNashi 待ちの種類が替わった・"
+			.. "Gekiha 将が撃破された・Haiso 倒れたか陥落で敗走した・Ketchaku 決着で打ち切った）・解けた出撃からの秒数 owariJikoku・"
+			.. "解けたときの兵数 nokori・待ち始めたときの条件 joken（増援の位置 ichi・将の位置 sho・まっすぐの距離 kyori・増援のいる拠点"
+			.. " kyoten・将のいる拠点 shoKyoten・増援の軍を止める岩 iwa（落石地点 chiten と残す岩か nokosu）・相手の軍が持つ拠点 aite・"
+			.. "前の道の様子 mae・拠点の所属が変わった間隔か shozoku））。決着で待ったままの待ちを Ketchaku で閉じ、bun を出力に出す）。"
 			.. "軍団の状態 jotai は Kenzai・Zoen（増援）・Kikan・KikanFuno・Saihen・Totsugeki（突撃）・SaihenChudan・Saikimachi・Taijo"
 			.. "（Kikan・KikanFuno・Saihen・SaihenChudan は今は入らない）",
 		function()
@@ -1446,7 +1461,7 @@ local function registerDebugCommands()
 			.. "#99 の落石の岩の確かめに、増援ごとの、迂回路が無いので岩の手前で待っている秒 iwaMachi と、将と増援ごとの、軍を止める"
 			.. "岩ごとの岩の並びの真ん中の線からの距離 iwa（+ は区間の kyotenB の側。将と増援の符号が同じなら岩の同じ側）。"
 			.. "#114 の将へ向かえない増援の確かめに、増援ごとの道の様子 michi（Hashiru 走る・Matsu 岩の手前で待つ・Kikan 帰る・"
-			.. "KeiroNashi その場で待つ）と帰る拠点 kikan",
+			.. "KeiroNashi その場で待つ）と帰る拠点 kikan と、その場で待っている秒 keiroNashi",
 		function()
 			local current = state
 			if not current then
@@ -1582,6 +1597,9 @@ function GundanService.start()
 		local current = state
 		if current then
 			Gundan.keiroUchikiri(current, os.clock())
+			-- 待ったままの増援の待ちも打ち切り、1戦のまとめを1行で出力に出す（LogGundan によらない。本人のプレイの後にも読めるよう。
+			-- #114 の PM判断 2026-10-27 13:51 の3「通常戦闘で発生する条件・兵数・継続時間を記録」）
+			print(`[Gundan] 増援の待ち（決着。{stageId or "-"}）: {ZoenService.ketchaku(os.clock())}`)
 		end
 		uninstall()
 		unpublish()

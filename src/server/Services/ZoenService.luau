@@ -60,6 +60,14 @@
 --   出せなかった・孤立で止めた・迂回路へ引き直した Ukai・岩の手前で待ち始めた IwaMachi・帰り始めた Kikan・予備兵へ返した Henkyaku・
 --   将へ走り直した Fukki・その場で待ち始めた KeiroNashi）を残す（GundanService の DumpGundan の gundan の zoenJokyo と zoenKiroku）。
 --   DumpZoenKotai の増援ごとに、道の様子 michi（Hashiru・Matsu・Kikan・KeiroNashi）と帰る拠点 kikan を出す
+-- - 待ちの記録（#114 の PM判断 2026-10-27 13:51 の3「将にも帰還先にも道がない増援の一時待機は…暫定維持」「通常戦闘で発生する
+--   条件・兵数・継続時間を記録し、兵力枯渇や試合停滞が実測されたら見直す」。記録だけで、動きは変えない。数え方は
+--   ReplicatedStorage.Shared.ZoenMachi）。増援がその場で待つ（KeiroNashi）・岩の手前で待つ（Matsu）ごとに、待ち始めた時刻・兵数と
+--   条件（増援と将の位置・まっすぐの距離・いる拠点・増援の軍を止める岩の地点と残す岩か・相手の軍が持つ拠点・前の道の様子・
+--   拠点の所属が変わった間隔か）を覚え、待ちが解けたら待った秒と解け方（Gouryu・Ukai・Fukki・Kikan・Henkyaku・待ちの種類の
+--   替わり・Gekiha・Haiso・決着の Ketchaku）とそのときの兵数を残す。窓口の DumpGundan の zoenMachi（1行の文 bun・種類ごとの
+--   まとめ matome・今待っている増援 ima・記録 kiroku）と、DumpZoenKotai の増援ごとのその場で待っている秒 keiroNashi で読み、
+--   決着のときに1行の文を出力に出す（GundanService）。記録はサーバーの中だけで、ロビーへの戻りと次の出撃で空にする
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -70,6 +78,7 @@ local Gundan = require(ReplicatedStorage.Shared.Gundan)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local Zoen = require(ReplicatedStorage.Shared.Zoen)
+local ZoenMachi = require(ReplicatedStorage.Shared.ZoenMachi)
 local ButaiService = require(script.Parent.ButaiService)
 local GeninKotaiService = require(script.Parent.GeninKotaiService)
 local HoshinService = require(script.Parent.HoshinService)
@@ -181,6 +190,8 @@ local kikanOf: { [string]: { kyoten: string, at: number } } = {}
 local nashiOf: { [string]: number } = {}
 -- 増援の部隊 ID から引く、前の間隔に見た拠点の所属（shozokuKey。変わったら将への道筋を求め直す）
 local shozokuOf: { [string]: string } = {}
+-- 増援がその場で待つ・岩の手前で待つ間の記録（#114 の PM判断 2026-10-27 13:51 の3。記録だけで、動きは変えない）
+local machiState = ZoenMachi.new(KIROKU_MAX)
 -- 見えている兵が近づくまで合流を待つか（#181 の PM判断 2026-10-23 朝。窓口の SetZoenKotai で比べるときに切る）
 local kotaiMachiEnabled = true
 -- 軍団 ID から引く、増援の部隊に振った番号
@@ -252,11 +263,14 @@ function ZoenService.clear(now: number?)
 	table.clear(shozokuOf)
 	table.clear(numberOf)
 	table.clear(kiroku)
+	machiState = ZoenMachi.new(KIROKU_MAX)
 	startedAt = now or os.clock()
 end
 
--- 部隊が外れたら、跡の記録を捨てる（GundanService が部隊を外す前に呼ぶ）
-function ZoenService.forget(butaiId: string)
+-- 部隊が外れたら、跡の記録を捨てる（GundanService が部隊を外す前に呼ぶ）。mode は外し方、heisu は外す前の兵数。待っている増援なら、
+-- 返却（帰る拠点に着いた）は Henkyaku、敗走（倒れた・陥落）は Haiso で待ちを閉じる（合流は gouryu が先に閉じる）
+function ZoenService.forget(butaiId: string, mode: ButaiService.RemoveMode?, heisu: number?)
+	ZoenMachi.owari(machiState, butaiId, if mode == "Henkyaku" then "Henkyaku" else "Haiso", os.clock(), heisu)
 	ashiatoOf[butaiId] = nil
 	tochakuAtOf[butaiId] = nil
 	saidaiOf[butaiId] = nil
@@ -382,6 +396,8 @@ local function gouryu(
 	kikanOf[butai.id] = nil
 	nashiOf[butai.id] = nil
 	shozokuOf[butai.id] = nil
+	-- 待ったまま将が来て合流したら、待ちを閉じる（外すときの返却に数えない）
+	ZoenMachi.owari(machiState, butai.id, "Gouryu", now, move.amount)
 	-- 増援の部隊は帳簿からもう外れている（部隊を外す前の関数は、帳簿に無い部隊を何もせずに通す）
 	ButaiService.remove(butai.id, "Henkyaku")
 	local kazu = kazuFor(gundan.id)
@@ -699,6 +715,53 @@ local function michiStep(
 	return false
 end
 
+-- 増援 butai の道の様子が mae（michiStep の前）から今の様子へ移ったら、待ちの記録に渡す（#114 の PM判断 2026-10-27 13:51 の3。
+-- 動きは変えない）。target は将（率いる部隊があれば部隊）の位置、shozoku は拠点の所属が変わった間隔か。条件は待ち始めるときだけ求める
+local function machiStep(
+	gundan: Gundan.Gundan,
+	butai: Butai.Butai,
+	target: Butai.Point,
+	mae: Zoen.MichiJotai,
+	shozoku: boolean,
+	now: number
+)
+	local ato = michiJotaiOf(butai.id)
+	if ato == mae then
+		return
+	end
+	ZoenMachi.utsuri(machiState, {
+		butai = butai.id,
+		gundan = gundan.id,
+		ato = ato,
+		now = now,
+		heisu = butai.heisu,
+		joken = function(): ZoenMachi.Joken
+			local iwa = {}
+			for _, item in RakusekiService.iwaListOf(gundan.gun) do
+				table.insert(iwa, { chiten = item.chiten, nokosu = RakusekiService.nokosuOf(item.chiten) })
+			end
+			local aite: { string } = {}
+			for _, kyoten in KyotenService.list() do
+				if kyoten.gun ~= gundan.gun then
+					table.insert(aite, kyoten.id)
+				end
+			end
+			table.sort(aite)
+			return {
+				ichi = { x = round(butai.position.x), z = round(butai.position.z) },
+				sho = { x = round(target.x), z = round(target.z) },
+				kyori = round(Butai.distance(butai.position, target)),
+				kyoten = KyotenService.kyotenAt(butai.position),
+				shoKyoten = KyotenService.kyotenAt(target),
+				iwa = iwa,
+				aite = aite,
+				mae = mae,
+				shozoku = shozoku,
+			}
+		end,
+	})
+end
+
 -- 増援の便を1つ出す。sho は出すときの将（率いる部隊があれば部隊）の位置、butaiNashi は将が率いる部隊を持っていないか（記録に使う）。
 -- 出せたら true
 local function dispatch(
@@ -834,11 +897,16 @@ function ZoenService.step(current: Gundan.State, gundan: Gundan.Gundan, jonin: J
 			-- 見えている兵を待つ間も、将が動けば追いかける（岩の手前で待つ・帰る・その場で待つ間は追わずに道を求め直す）。追った
 			-- 道筋が落石の岩を横切るなら、迂回路へ引き直すか岩の手前で待つ（#99 の PM判断 2026-10-23 17:45）。拠点の所属が変わったら、
 			-- 岩を横切らなくても求め直し、将へ向かえなければ帰らせ、帰る拠点に着いたら返す（#114 の PM判断 2026-10-27 11:46 の3）
-			if michiJotaiOf(zoenId) == "Hashiru" then
+			local mae = michiJotaiOf(zoenId)
+			if mae == "Hashiru" then
 				oikake(butai, target)
 			end
 			key = key or shozokuKey()
-			michiStep(gundan, jonin, butai, target, ledId, narabi, key :: string, now)
+			local maeKey = shozokuOf[zoenId]
+			if not michiStep(gundan, jonin, butai, target, ledId, narabi, key :: string, now) then
+				-- 待ち始めた・待ちが解けたら記録する（返した増援は、部隊を外すときの forget が閉じる）
+				machiStep(gundan, butai, target, mae, maeKey ~= nil and maeKey ~= key, now)
+			end
 		end
 	end
 	-- 次の便
@@ -925,6 +993,9 @@ function ZoenService.onGekiha(gundan: Gundan.Gundan, zoenIds: { string }, now: n
 	riyuOf[gundan.id] = nil
 	fuseiOf[gundan.id] = nil
 	for _, id in zoenIds do
+		-- 待っていた増援は、将の撃破で待ちが解ける（上忍なしの部隊として残る）
+		local zoenButai = ButaiService.get(id)
+		ZoenMachi.owari(machiState, id, "Gekiha", now, if zoenButai then zoenButai.heisu else nil)
 		ashiatoOf[id] = nil
 		saidaiOf[id] = nil
 		binOf[id] = nil
@@ -1004,6 +1075,7 @@ function ZoenService.kotaiJokyoOf(gundan: Gundan.Gundan, jonin: Jonin.Jonin, now
 				end
 			end
 			local iwaMachiAt = iwaMachiOf[zoenId]
+			local nashiAt = nashiOf[zoenId]
 			local kikan = kikanOf[zoenId]
 			table.insert(zoen, {
 				id = zoenId,
@@ -1013,6 +1085,8 @@ function ZoenService.kotaiJokyoOf(gundan: Gundan.Gundan, jonin: Jonin.Jonin, now
 				-- 道の様子（Hashiru・Matsu・Kikan・KeiroNashi）と帰っている拠点（#114 の PM判断 2026-10-27 11:46 の3）
 				michi = michiJotaiOf(zoenId),
 				kikan = if kikan then kikan.kyoten else nil,
+				-- 将へも帰る拠点へも向かえずにその場で待っている秒（#114 の PM判断 2026-10-27 13:51 の3）
+				keiroNashi = if nashiAt then round(now - nashiAt) else nil,
 				iwa = iwaKyoriOf(gundan.gun, butai.position),
 				kotai = distancesOf(GeninKotaiService.kotaiPointsOf(zoenId), target),
 				machi = if tochakuAt then round(now - tochakuAt) else nil,
@@ -1034,6 +1108,72 @@ end
 -- 窓口に出す、最近の出来事（写し）
 function ZoenService.kirokuList(): { Dekigoto }
 	return table.clone(kiroku)
+end
+
+-- 決着で、待ったままの増援の待ちを打ち切る（解け方 Ketchaku。#114 の PM判断 2026-10-27 13:51 の3）。記録はロビーへの戻りか
+-- 次の出撃まで窓口で読める。待ちのまとめの1行の文を返す（GundanService が出力に出す）
+function ZoenService.ketchaku(now: number): string
+	ZoenMachi.ketchaku(machiState, now, function(butaiId)
+		local butai = ButaiService.get(butaiId)
+		return if butai then butai.heisu else nil
+	end)
+	return ZoenMachi.bunOf(ZoenMachi.matomeOf(machiState, now))
+end
+
+-- 窓口に出す、増援がその場で待つ・岩の手前で待つ間の記録（#114 の PM判断 2026-10-27 13:51 の3。DumpGundan の zoenMachi）。bun は
+-- 1行の文、matome は種類ごと（KeiroNashi・Matsu）のまとめ、ima は今待っている増援（長い順）、kiroku は最近の待ち（古い順）。
+-- 秒は小数1桁、時刻は出撃からの秒数
+function ZoenService.machiOf(now: number): { [string]: any }
+	local matome = ZoenMachi.matomeOf(machiState, now)
+	local matomeList: { [string]: any } = {}
+	for kind, item in matome do
+		local saicho = item.saicho
+		matomeList[kind] = {
+			kaisu = item.kaisu,
+			heisu = item.heisu,
+			byo = round(item.byo),
+			saicho = if saicho
+				then {
+					byo = round(saicho.byo),
+					heisu = saicho.heisu,
+					butai = saicho.butai,
+					gundan = saicho.gundan,
+					owari = saicho.owari,
+				}
+				else nil,
+			owari = item.owari,
+			ima = item.ima,
+			imaHeisu = item.imaHeisu,
+			imaSaicho = if item.imaSaicho then round(item.imaSaicho) else nil,
+		}
+	end
+	local ima = {}
+	for _, item in ZoenMachi.imaOf(machiState, now) do
+		table.insert(ima, {
+			butai = item.butai,
+			gundan = item.gundan,
+			kind = item.kind,
+			byo = round(item.byo),
+			heisu = item.heisu,
+		})
+	end
+	local list = {}
+	for _, machi in machiState.kiroku do
+		local owariAt = machi.owariAt
+		table.insert(list, {
+			jikoku = round(machi.at - startedAt),
+			gundan = machi.gundan,
+			butai = machi.butai,
+			kind = machi.kind,
+			heisu = machi.heisu,
+			byo = round(ZoenMachi.byoOf(machi, now)),
+			owari = machi.owari,
+			owariJikoku = if owariAt then round(owariAt - startedAt) else nil,
+			nokori = machi.nokori,
+			joken = machi.joken,
+		})
+	end
+	return { bun = ZoenMachi.bunOf(matome), matome = matomeList, ima = ima, kiroku = list }
 end
 
 return ZoenService

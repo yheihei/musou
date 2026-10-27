@@ -160,6 +160,12 @@ function RakusekiService.isActive(chitenId: string): boolean
 	return active[chitenId] ~= nil
 end
 
+-- 落石地点の岩を試合の終わりまで残すか（岩が無ければ false。増援の待ちの記録の条件。#114 の PM判断 2026-10-27 13:51 の3）
+function RakusekiService.nokosuOf(chitenId: string): boolean
+	local entry = active[chitenId]
+	return entry ~= nil and entry.nokosu
+end
+
 -- 岩を試合の終わりまで残す比べる設定が入っているか
 local function isEizoku(): boolean
 	if eizokuOverride ~= nil then
