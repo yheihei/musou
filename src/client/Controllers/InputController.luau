@@ -4,7 +4,9 @@
 -- 行動を送る入口（pressAttack・releaseAttack・pressGuard・releaseGuard・chargeKogeki・ougi・hikei）は、
 -- キーとゲームパッド（ContextActionService）と、タッチの操作ボタン（TouchControlsController）の両方から呼ぶ。
 --
--- - 通常攻撃は押しっぱなしで連打扱いにする。実際の攻撃間隔はサーバーが決める
+-- - 通常攻撃は押しっぱなしで連打扱いにする。実際の攻撃間隔はサーバーが決める。押し始めの1回の後、HOLD_REPEAT_INTERVAL ごとの
+--   送り直しには送り直しの印（FireServer(Attack, 方向, true) の true。Actions.isSaisou）を付ける。サーバーは先行入力の緊急回避を
+--   送り直しで上書きしない（#56 の PM判断 2026-10-27 15:48）
 -- - 通常攻撃とチャージ攻撃には、送ったときの移動の入力の水平の方向（Humanoid.MoveDirection）を添える。大きさが
 --   KogekiHosei.INPUT_MIN に届かなければ添えない。サーバーが段の始めの向きに使う（#99 の PM判断 2026-10-23）
 -- - 通常攻撃とガードは、押している入力を、キーとゲームパッドは入力ごと（入力の種類とキー。LeftShift と RightShift、Shift と
@@ -92,9 +94,10 @@ type InputEnum = Enum.KeyCode | Enum.UserInputType
 -- 行動を送ったことを知らせる関数（負荷の記録の入力の反応を数える KotaiFukaController が、記録の間だけ登録する）
 local soshinListener: ((action: Actions.Action) -> ())? = nil
 
-local function send(action: Actions.Action, argument: any?)
+-- saisou は押しっぱなしの通常攻撃の送り直しの印（true だけ送る）
+local function send(action: Actions.Action, argument: any?, saisou: boolean?)
 	if enabled and active then
-		remote:FireServer(action, argument)
+		remote:FireServer(action, argument, if saisou then true else nil)
 		local listener = soshinListener
 		if listener then
 			-- 記録の失敗で、押しっぱなしの通常攻撃を送り直すループを止めない
@@ -147,7 +150,7 @@ local function nyuryokuOf(source: Source, input: InputObject?): InputHolders.Nyu
 	return InputHolders.of(source)
 end
 
--- 通常攻撃を押す。どれかの入力を押している間、HOLD_REPEAT_INTERVAL ごとに送り直す。
+-- 通常攻撃を押す。どれかの入力を押している間、HOLD_REPEAT_INTERVAL ごとに送り直す（2回目からは送り直しの印を付ける）。
 -- input はキーとゲームパッドの入力（タッチの操作ボタンは渡さない）
 function InputController.pressAttack(source: Source, input: InputObject?)
 	local nyuryoku = nyuryokuOf(source, input)
@@ -159,8 +162,10 @@ function InputController.pressAttack(source: Source, input: InputObject?)
 	attackLoop += 1
 	local loop = attackLoop
 	task.spawn(function()
+		local saisou = false
 		while loop == attackLoop and InputHolders.isHeld(attackHolders) do
-			send(Actions.Attack, kogekiDirection())
+			send(Actions.Attack, kogekiDirection(), saisou)
+			saisou = true
 			task.wait(HOLD_REPEAT_INTERVAL)
 		end
 	end)

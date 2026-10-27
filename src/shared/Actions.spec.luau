@@ -34,6 +34,25 @@ test("引数の無い行動は、余分な引数が来ても受け付ける", fu
 	expect(Actions.validate("Ougi", { 1 })).toBe(true)
 end)
 
+test(
+	"押しっぱなしの送り直しの印は、通常攻撃の2つ目の引数が true のときだけ（印の無い送りは新しい入力。#56）",
+	function()
+		expect(Actions.isSaisou("Attack", true)).toBe(true)
+		-- 押し始め・押し直し・印を送らないクライアント
+		expect(Actions.isSaisou("Attack", nil)).toBe(false)
+		expect(Actions.isSaisou("Attack", false)).toBe(false)
+		expect(Actions.isSaisou("Attack", "true")).toBe(false)
+		expect(Actions.isSaisou("Attack", 1)).toBe(false)
+		-- 通常攻撃のほかの行動は印を読まない
+		for _, action in { "ChargeKogeki", "Guard", "KinkyuKaihi", "Ougi", "Hikei" } do
+			expect(Actions.isSaisou(action, true)).toBe(false)
+		end
+		-- 印を付けても、方向の検証と読み方は今までどおり
+		expect(Actions.validate("Attack", nil)).toBe(true)
+		expect(Actions.validate("Attack", vector.create(1, 0, 0))).toBe(true)
+	end
+)
+
 test("ガードは押したか離したかの真偽値だけを受け付ける", function()
 	expect(Actions.validate("Guard", true)).toBe(true)
 	expect(Actions.validate("Guard", false)).toBe(true)

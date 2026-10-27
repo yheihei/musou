@@ -5,6 +5,7 @@
 -- | 行動 | 引数 |
 -- |---|---|
 -- | Attack・ChargeKogeki | 省いてよい。送ったときの移動の入力の水平の方向（vector）。段の始めの向きに使う（#99）。不正な値は読まない |
+-- | Attack（2つ目の引数） | 省いてよい。押しっぱなしの送り直し（押し始めの後の2回目から）なら true（isSaisou。#56）。ほかの値は読まない |
 -- | Ougi | なし |
 -- | Guard | 押したら true、離したら false |
 -- | KinkyuKaihi | 水平の方向（vector、長さ0は不可、上下の成分は読まない） |
@@ -61,6 +62,12 @@ function Actions.kogekiDirection(value: unknown): vector?
 	end
 	local direction = value :: vector
 	return vector.normalize(vector.create(direction.x, 0, direction.z))
+end
+
+-- 押しっぱなしの通常攻撃の送り直しか。通常攻撃の2つ目の引数 mark が true のときだけ送り直しとみなし、印の無い送り
+-- （押し始め・押し直し・印を送らないクライアント）とほかの行動は新しい入力として扱う（#56 の PM判断 2026-10-27 15:48）
+function Actions.isSaisou(action: unknown, mark: unknown): boolean
+	return action == Actions.Attack and mark == true
 end
 
 -- 行動と引数の組を受け付けるか。引数の無い行動は、余分な引数が来ても受け付ける（読まないだけ）。

@@ -50,6 +50,20 @@ test(
 	end
 )
 
+test(
+	"押しっぱなしの通常攻撃の送り直しを捨てるのは、先行入力が緊急回避のときだけ（#56 の PM判断 2026-10-27 15:48）",
+	function()
+		expect(KinkyuKaihi.isSaisouMushi("KinkyuKaihi", true)).toBe(true)
+		-- 押し直した通常攻撃（送り直しでない）は今までどおり上書きする
+		expect(KinkyuKaihi.isSaisouMushi("KinkyuKaihi", false)).toBe(false)
+		-- ほかの先行入力と、先行入力の無いときは今までどおり
+		for _, buffered in { "Attack", "ChargeKogeki", "Ougi", "Guard" } do
+			expect(KinkyuKaihi.isSaisouMushi(buffered, true)).toBe(false)
+		end
+		expect(KinkyuKaihi.isSaisouMushi(nil, true)).toBe(false)
+	end
+)
+
 test("1回目の後隙は Recovery", function()
 	local count = KinkyuKaihi.nextCount(KinkyuKaihi.newChain(), 10, PARAMS)
 	expect(count).toBe(1)

@@ -438,14 +438,21 @@ local function ukeru(state: ActionState.State, t: number, reaction: string, held
 	return ActionState.interrupt(reaction, t, timeline)
 end
 
--- 受け続ける間の入力か出来事。action はその時刻に届いた入力、run は状態を替える出来事（ガードを離す・被弾など）
-type Dekigoto = { at: number, action: string?, run: ((ActionState.State, number) -> ActionState.State)? }
+-- 受け続ける間の入力か出来事。action はその時刻に届いた入力、saisou は通常攻撃の押しっぱなしの送り直しか、
+-- run は状態を替える出来事（ガードを離す・被弾など）
+type Dekigoto = {
+	at: number,
+	action: string?,
+	saisou: boolean?,
+	run: ((ActionState.State, number) -> ActionState.State)?,
+}
 -- 始めた行動と時刻
 type Hajimeta = { action: string, at: number }
 
 -- ガードを押してガードを始め、0 秒から interval 秒ごとに正面から受け続け（ガードを押している間の、ガードとガードで受けた
 -- 硬直の最中はガードで受けた硬直をやり直す。ほかの行動の最中の当たりは数えない）、dekigoto を時刻の順に入れて、to 秒まで
--- 1/60 秒ごとに進める（ActionService の Heartbeat と同じく、待機でガードを押したままならガードに戻す）。
+-- 1/60 秒ごとに進める（ActionService の Heartbeat と同じく、待機でガードを押したままならガードに戻す。onAction と同じく、
+-- 先行入力に緊急回避を持っている間の通常攻撃の送り直しは捨てる）。
 -- 同じ時刻は、当たり・出来事・フレームの順。最後の状態と、状態遷移が始めた行動と時刻を返す
 local function ukeTsuzukeru(
 	input: Kaihi,
@@ -486,7 +493,7 @@ local function ukeTsuzukeru(
 			local kaeru = d.run
 			if kaeru then
 				state = kaeru(state, event.at)
-			else
+			elseif not KinkyuKaihi.isSaisouMushi(state.buffered, d.saisou == true and d.action == "Attack") then
 				state, action = ActionState.step(state, event.at, d.action, timelineOfKaihi, buffer)
 			end
 		else
@@ -790,6 +797,89 @@ test(
 		local _, started =
 			ActionState.step(again, GUARD_HIT_ENDS + FRAME, nil, timelineOfKaihi, Config.Action.BufferTime)
 		expect(started).toBe("KinkyuKaihi")
+	end
+)
+
+-- 押しっぱなしの通常攻撃。from に押し始め（印なし）を送り、to まで HOLD 秒ごとに送り直す（saisou は送り直しに印を付けるか）
+local HOLD = 0.1
+local function oshippanashi(from: number, to: number, saisou: boolean): { Dekigoto }
+	local list: { Dekigoto } = { { at = from, action = "Attack" } }
+	local k = 1
+	while from + k * HOLD <= to + 1e-9 do
+		table.insert(list, { at = from + k * HOLD, action = "Attack", saisou = saisou })
+		k += 1
+	end
+	return list
+end
+
+-- 始めた緊急回避の数
+local function kaihiCount(started: { Hajimeta }): number
+	local count = 0
+	for _, entry in started do
+		if entry.action == "KinkyuKaihi" then
+			count += 1
+		end
+	end
+	return count
+end
+
+test(
+	"押しっぱなしの通常攻撃の送り直しでは、正面から受け続けても先行入力の緊急回避を上書きしない（#56 の PM判断 2026-10-27 15:48）",
+	function()
+		local dekigoto = oshippanashi(0.02, 1.5, true)
+		table.insert(dekigoto, { at = 0.05, action = "KinkyuKaihi" })
+		local _, started = ukeTsuzukeru({ held = true, airborne = false }, 0.1, dekigoto, 2)
+		expect(started[1].action).toBe("KinkyuKaihi")
+		expect(started[1].at >= GUARD_HIT_ENDS - 1e-9).toBe(true)
+		expect(started[1].at < GUARD_HIT_ENDS + FRAME).toBe(true)
+		expect(kaihiCount(started)).toBe(1)
+
+		-- 送り直しの印が無ければ（押し直した通常攻撃と同じ）、今までどおり後の入力が上書きし、受け直しで捨てて回避は出ない
+		local plain = oshippanashi(0.02, 1.5, false)
+		table.insert(plain, { at = 0.05, action = "KinkyuKaihi" })
+		local _, startedPlain = ukeTsuzukeru({ held = true, airborne = false }, 0.1, plain, 2)
+		expect(kaihiCount(startedPlain)).toBe(0)
+	end
+)
+
+test(
+	"受け直しの無い1回のガードでも、送り直しは先行入力の緊急回避を上書きせず、押し直した通常攻撃は今までどおり上書きする",
+	function()
+		local dekigoto = oshippanashi(0.02, 1, true)
+		table.insert(dekigoto, { at = 0.05, action = "KinkyuKaihi" })
+		local _, started = ukeTsuzukeru({ held = true, airborne = false }, 10, dekigoto, 1)
+		-- 硬直が明けてガードへ戻った次のフレームで回避し、回避の後に押しっぱなしの攻撃が続く
+		expect(started[1].action).toBe("Guard")
+		expect(started[2].action).toBe("KinkyuKaihi")
+		expect(kaihiCount(started)).toBe(1)
+		expect(started[3].action).toBe("Guard")
+		expect(started[4].action).toBe("Attack")
+
+		local repress = {
+			{ at = 0.05, action = "KinkyuKaihi" },
+			{ at = 0.1, action = "Attack" },
+		}
+		local _, startedRepress = ukeTsuzukeru({ held = true, airborne = false }, 10, repress, 1)
+		expect(namesOf(startedRepress)[2]).toBe("Attack")
+		expect(kaihiCount(startedRepress)).toBe(0)
+
+		-- 緊急回避の後に押し直したのでなく、回避を入れる前から押しっぱなしの攻撃の先行入力は、回避で上書きする（後の入力が勝つ）
+		local before = oshippanashi(0.02, 0.04, true)
+		table.insert(before, { at = 0.05, action = "KinkyuKaihi" })
+		local _, startedBefore = ukeTsuzukeru({ held = true, airborne = false }, 10, before, 1)
+		expect(namesOf(startedBefore)[2]).toBe("KinkyuKaihi")
+	end
+)
+
+test(
+	"送り直しを捨てるのは先行入力が緊急回避の間だけで、ほかの先行入力は今までどおり送り直しで上書きする",
+	function()
+		local state = step(ActionState.new(), 0, "Attack")
+		state = step(state, 0.1, "ChargeKogeki")
+		expect(state.buffered).toBe("ChargeKogeki")
+		expect(KinkyuKaihi.isSaisouMushi(state.buffered, true)).toBe(false)
+		state = step(state, 0.2, "Attack")
+		expect(state.buffered).toBe("Attack")
 	end
 )
 

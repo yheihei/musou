@@ -30,6 +30,9 @@
 --   ただし、ガードを押したまま正面で受け直した（ガードで受けた硬直をやり直した）ときは、先行入力の緊急回避を捨てずに持ち越し、
 --   入力したときの硬直が明けていた時刻に、受け直した硬直を打ち切って1回だけ出す（KinkyuKaihi.isUkenaoshi と
 --   ActionState.interruptKeeping。#56 の PM判断 2026-10-27 15:48。期限は入力した時刻から数え、受け直しで延ばさない）
+-- - 押しっぱなしの通常攻撃の送り直し（クライアントが2回目から印を付ける。Actions.isSaisou）は、先行入力に緊急回避を
+--   持っている間は捨て、回避を上書きしない（KinkyuKaihi.isSaisouMushi。#56 の PM判断 2026-10-27 15:48）。印の無い通常攻撃
+--   （押し始め・押し直し・印を送らないクライアント）と、通常攻撃のほかの行動は今までどおり1つの枠で後の入力が勝つ
 -- - イベントシーンのフェーズの間は行動を受け付けない。ガードを離す入力だけは受け、押したままにならないようにする。
 --   受けておいた先行入力も捨て、ガードを押したままでもガードに戻さない（始まっていた行動は最後まで進める）
 -- - ロビーとリザルトのフェーズの間と、待機中の人（出撃中に入ってロビーで待つ人）からも、ガードを離す入力のほかは受け付けない。
@@ -132,12 +135,15 @@ local OFFENSE: { [string]: boolean } = {
 local RECEIVED_MAX = 20
 local RECEIVED_NAME_MAX = 32
 
--- 受け取った行動1件。argument は JSON にできる形に直した引数
+-- 受け取った行動1件。argument は JSON にできる形に直した引数。saisou は押しっぱなしの通常攻撃の送り直しか、
+-- mushi は先行入力の緊急回避を上書きしないよう捨てた送り直しか
 type Received = {
 	action: string,
 	argument: any,
 	at: number,
 	valid: boolean,
+	saisou: boolean,
+	mushi: boolean,
 }
 
 -- 受け取った行動（古い順）
@@ -500,22 +506,26 @@ local function describeArgument(argument: unknown): any
 	return typeof(argument)
 end
 
--- 受け取った行動を覚える。古いものから捨てて RECEIVED_MAX 件にする
-local function remember(player: Player, action: unknown, argument: unknown, valid: boolean)
+-- 受け取った行動を覚えて返す。古いものから捨てて RECEIVED_MAX 件にする
+local function remember(player: Player, action: unknown, argument: unknown, valid: boolean, saisou: boolean): Received
 	local list = received[player]
 	if not list then
 		list = {}
 		received[player] = list
 	end
-	table.insert(list, {
+	local entry: Received = {
 		action = string.sub(tostring(action), 1, RECEIVED_NAME_MAX),
 		argument = describeArgument(argument),
 		at = os.clock(),
 		valid = valid,
-	})
+		saisou = saisou,
+		mushi = false,
+	}
+	table.insert(list, entry)
 	while #list > RECEIVED_MAX do
 		table.remove(list, 1)
 	end
+	return entry
 end
 
 -- 戦闘の行動を受け付けるか。戦闘のフェーズの、待機中でない人だけ（ロビー・リザルト・イベントシーンと待機中の人は受け付けない）
@@ -523,12 +533,17 @@ local function acceptsBattleInput(player: Player): boolean
 	return PartyService.getPhase() == "Battle" and not PartyService.isWaiting(player)
 end
 
--- 行動を受ける。受け付けたら true（行動を始められるかは状態遷移が決める）、検証で捨てたか戦闘の外で捨てたら false
-local function onAction(player: Player, action: unknown, argument: unknown): boolean
+-- 行動を受ける。受け付けたら true（行動を始められるかは状態遷移が決める）、検証で捨てたか戦闘の外で捨てたら false。
+-- mark は通常攻撃の送り直しの印（Actions.isSaisou）
+local function onAction(player: Player, action: unknown, argument: unknown, mark: unknown): boolean
 	local valid = Actions.validate(action, argument)
-	remember(player, action, argument, valid)
+	local saisou = valid and Actions.isSaisou(action, mark)
+	local entry = remember(player, action, argument, valid, saisou)
 	if logActions then
-		print(`[Action] {player.Name} {tostring(action)} {tostring(argument)}{if valid then "" else " 拒否"}`)
+		local shirushi = if saisou then " 送り直し" else ""
+		print(
+			`[Action] {player.Name} {tostring(action)} {tostring(argument)}{shirushi}{if valid then "" else " 拒否"}`
+		)
 	end
 	if not valid then
 		return false
@@ -560,6 +575,12 @@ local function onAction(player: Player, action: unknown, argument: unknown): boo
 	elseif action == Actions.KinkyuKaihi then
 		kaihiDirections[player] = Actions.horizontal(argument :: any)
 	elseif action == Actions.Attack or action == Actions.ChargeKogeki then
+		local machine = machines[player]
+		if KinkyuKaihi.isSaisouMushi(if machine then machine.buffered else nil, saisou) then
+			-- 押しっぱなしの送り直しでは、先行入力の緊急回避を上書きしない（#56 の PM判断 2026-10-27 15:48）。方向も読まない
+			entry.mushi = true
+			return true
+		end
 		-- 先行入力の行動は、始まったときに最後に受け取った方向を使う
 		kogekiDirections[player] = Actions.kogekiDirection(argument) :: any
 	end
@@ -587,15 +608,31 @@ local function track(player: Player)
 	end)
 end
 
+-- 窓口の Action の引数が、通常攻撃の送り直しの印（Saisou。大文字と小文字は問わない）か
+local function isSaisouArg(value: unknown): boolean
+	return type(value) == "string" and string.lower(value) == "saisou"
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"Action",
-		"<プレイヤー名> <行動> [引数]",
+		"<プレイヤー名> <行動> [引数] [Saisou]",
 		"Remotes.Action と同じ処理に行動を渡す（Guard は true か false、KinkyuKaihi は x と z、Hikei は枚の番号。"
 			.. "Attack と ChargeKogeki は x と z で、入力に添える移動の方向を渡せる（省くと方向なし）。"
+			.. "Attack の最後（方向の後か、方向を省くなら行動の直後）に Saisou を足すと、押しっぱなしの送り直しの印を付けて渡す"
+			.. "（先行入力の緊急回避を上書きしない。#56。DumpAction の received の saisou と mushi で読む）。"
 			.. "Guard true の後の ChargeKogeki は、Guard false までガードカウンターの試行になる（#56。DumpGuardCounter で結果を読む））",
-		function(name, action, first, second)
+		function(name, action, first, second, third)
 			local player = DebugCommand.findPlayer(name)
+			-- 通常攻撃の送り直しの印
+			local saisou: boolean? = nil
+			if action == Actions.Attack then
+				if isSaisouArg(first) then
+					saisou, first = true, nil
+				elseif isSaisouArg(third) then
+					saisou = true
+				end
+			end
 			local argument: any = first
 			if action == Actions.Guard and type(first) == "string" then
 				argument = first == "true"
@@ -611,9 +648,13 @@ local function registerDebugCommands()
 			elseif action == Actions.Hikei and type(first) == "string" then
 				argument = tonumber(first)
 			end
-			local accepted = onAction(player, action, argument)
-			if accepted then
-				return `{player.Name} の {tostring(action)} を受け付けた`
+			local accepted = onAction(player, action, argument, saisou)
+			local list = received[player]
+			local last = if list then list[#list] else nil
+			if accepted and last and last.mushi then
+				return `{player.Name} の {tostring(action)}（送り直し）を受け付けて、先行入力の緊急回避を残すために捨てた`
+			elseif accepted then
+				return `{player.Name} の {tostring(action)}{if last and last.saisou then "（送り直し）" else ""} を受け付けた`
 			elseif Actions.validate(action, argument) then
 				return `{player.Name} の {tostring(action)} を拒否した（戦闘のフェーズの出撃メンバーでない。今のフェーズ {PartyService.getPhase()}）`
 			end
@@ -634,7 +675,8 @@ local function registerDebugCommands()
 		"<プレイヤー名>",
 		`今の行動・先行入力（buffered。持っていなければ省く。bufferedAgo は持ってからの秒数。bufferedReadyIn は、ガードで受け直して`
 			.. `持ち越した緊急回避を出す時刻までの秒数で、過ぎていれば負。持ち越していなければ省く）・ガードを押しているか・`
-			.. `受け取った行動（新しい順に {RECEIVED_MAX} 件まで。ago は受け取ってからの秒数）を JSON で返す`,
+			.. `受け取った行動（新しい順に {RECEIVED_MAX} 件まで。ago は受け取ってからの秒数。saisou は押しっぱなしの通常攻撃の`
+			.. `送り直し、mushi は先行入力の緊急回避を上書きしないよう捨てた送り直しで、どちらも当たるときだけ書く）を JSON で返す`,
 		function(name)
 			local player = DebugCommand.findPlayer(name)
 			local now = os.clock()
@@ -647,6 +689,8 @@ local function registerDebugCommands()
 					argument = entry.argument,
 					ago = round2(now - entry.at),
 					valid = entry.valid,
+					saisou = if entry.saisou then true else nil,
+					mushi = if entry.mushi then true else nil,
 				})
 			end
 			local machine = machines[player]
