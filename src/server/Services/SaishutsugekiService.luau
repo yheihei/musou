@@ -24,6 +24,11 @@
 -- - 兵力は帳簿（Saishutsugeki.Chobo）で予約し、選んだ行き先に立たせられて、戦闘のフェーズのうちに出られたときだけ1使う
 --   （Saishutsugeki.fukki）。立たせられなければ予約を取り消して倒れた記録を残し、倒れたまま呼び直しを待つ。
 --   予約している間の兵力は、ほかの人の再出撃に使えない。同じ人の再出撃は1つずつ（busy）
+-- - 予約していない兵力が無くても、ほかの人の予約が残っている間は兵力0の負けにせず、倒れたまま予約が解けるのを待たせる
+--   （YoyakuMachi。#179 の PM判断 10/28）。予約が使われるか取り消されたら、同じ試合の戦闘のフェーズのうちだけ、
+--   待っていた人をすぐ判定し直す（Saishutsugeki.machiKaijo。使われて0なら兵力0、取り消されたら残りで出る）。
+--   フェーズが替わったら、待っていた人を出撃地点かロビーへ出す。出撃し直したら前の試合の待ちは捨てる
+-- - 読み込みの間に出撃し直して別の試合になったら、前の試合の予約で行き先へ出さず、兵力も使わない（Saishutsugeki.fukki の same）
 -- - 戦闘のフェーズの外で出現し直す出撃メンバーは、兵力を使わずに出撃地点から出す。
 --   兵力0で倒れた人も、負けが決まって戦闘のフェーズが終わったら、すぐに出撃地点から出す
 -- - ロビーのフェーズの人と、出撃したメンバーでない人（待機中の人）はロビーに出す。仲間による蘇生は無い
@@ -119,6 +124,15 @@ local haibokuWaiting: { [Player]: boolean } = {}
 
 -- 再出撃の手順の最中の人（同じ人の再出撃を重ねない）
 local busy: { [Player]: boolean } = {}
+
+-- 予約していない兵力が無く、ほかの人の予約が解けるのを待っている人と、待ったときの帳簿（Saishutsugeki.machiKaijo）
+local yoyakuMachi: { [Player]: Saishutsugeki.Chobo } = {}
+
+-- 出撃した回数。再出撃の手順の最中に出撃し直したか（別の試合か）を見るのに使う
+local shiaiNumber = 0
+
+-- 窓口の SetKariYoyaku で置いた、ほかの人の再出撃の読み込み中の代わりの予約の数（1人のテストプレイで予約の競合を作る確認用）
+local kariYoyaku = 0
 
 -- 出撃したプレイヤーの軍と、相手の軍
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
@@ -561,11 +575,31 @@ local function onSoloShibo(player: Player, how: string)
 	soloShiboEvent:Fire(player)
 end
 
+-- 倒れているか（体が無いか、体力が 0 か、Dead の状態）
+local function isDown(player: Player): boolean
+	local character = player.Character
+	local humanoid = if character and character.Parent then character:FindFirstChildOfClass("Humanoid") else nil
+	return humanoid == nil or isDead(humanoid)
+end
+
+local respawn: (player: Player) -> ()
+
+-- 予約が解けたら、同じ試合の戦闘のフェーズのうちに、予約を待っていた人をすぐ判定し直す
+local function saihantei()
+	for _, player in Saishutsugeki.machiKaijo(yoyakuMachi, chobo, StageService.getPhase()) do
+		if player.Parent and isDown(player) then
+			task.spawn(respawn, player)
+		end
+	end
+end
+
 -- 倒れた人を出現し直させる（PlayerService.setRespawner で登録する）
-local function respawn(player: Player)
+function respawn(player: Player)
 	if busy[player] then
 		return
 	end
+	-- 予約を待っていた人も、この呼び出しで判定し直す
+	yoyakuMachi[player] = nil
 	local index = table.find(StageService.getMembers(), player)
 	local shutsugekiChiten = StageService.shutsugekiCFrameOf(player)
 	local fall = falls[player]
@@ -573,6 +607,7 @@ local function respawn(player: Player)
 		or (if shutsugekiChiten then shutsugekiChiten.Position else nil)
 		or Vector3.zero
 	local current = chobo
+	local shiai = shiaiNumber
 	busy[player] = true
 	local ok, kekka = pcall(
 		Saishutsugeki.fukki,
@@ -584,6 +619,9 @@ local function respawn(player: Player)
 			fall = if fall and (current or soloShiboActive) then { phase = fall.phase } else nil,
 			soloShibo = soloShiboActive,
 			chobo = current or Saishutsugeki.newChobo(0),
+			same = function(): boolean
+				return shiaiNumber == shiai
+			end,
 			choose = function(): Saishutsugeki.Ikisaki
 				return ikisakiNow(index or 1, position)
 			end,
@@ -609,9 +647,28 @@ local function respawn(player: Player)
 	busy[player] = nil
 	if not ok then
 		warn(`[Saishutsugeki] {player.Name} の再出撃でエラー: {kekka}`)
+		-- 予約していれば取り消した（Saishutsugeki.fukki）ので、待っていた人を判定し直す
+		saihantei()
 		return
 	end
 	local result = kekka :: Saishutsugeki.FukkiKekka
+	if result.reserved then
+		if result.consumed then
+			publishHeiryoku()
+		end
+		saihantei()
+	end
+	if result.kind == "YoyakuMachi" then
+		-- 予約が使われて兵力0になるか、取り消されて残りを使えるかが決まるまで、兵力0の負けにしない
+		if current and StageService.getPhase() == "Battle" and shiaiNumber == shiai then
+			yoyakuMachi[player] = current
+		end
+		local yoyaku = if current then current.yoyaku else 0
+		print(
+			`[Saishutsugeki] {player.Name} は、ほかの人の再出撃の予約が解けるのを待つ（兵力 {heiryokuLabel()}、予約 {yoyaku}）`
+		)
+		return
+	end
 	if result.kind == "Zero" then
 		-- 負けは勝敗の判定がこの再開の終わりに決める。決まって戦闘のフェーズが終わったら、
 		-- イベントシーンとリザルトに出られるよう、出撃地点から出す（onPhaseChanged）
@@ -628,9 +685,6 @@ local function respawn(player: Player)
 	end
 	if not result.keepFall and falls[player] == fall then
 		falls[player] = nil
-	end
-	if result.consumed then
-		publishHeiryoku()
 	end
 	if result.kind ~= "Saishutsugeki" then
 		return
@@ -659,6 +713,13 @@ local function onPhaseChanged(next: StagePhase.Phase)
 		for player in table.clone(haibokuWaiting) do
 			haibokuWaiting[player] = nil
 			task.spawn(respawn, player)
+		end
+		-- 予約が解けるのを待っていた人も、戦闘の外の人として出す（出撃地点かロビー）
+		for player in table.clone(yoyakuMachi) do
+			yoyakuMachi[player] = nil
+			if player.Parent and isDown(player) then
+				task.spawn(respawn, player)
+			end
 		end
 	elseif hasMikanryo() then
 		-- 出撃したときに目印を読み込めていなかった拠点を、戦闘が始まったときに調べ直す
@@ -757,6 +818,16 @@ local function soloShiboStatusText(): string
 	return if soloShiboActive then "効いている" else "効いていない"
 end
 
+-- 予約が解けるのを待っている人の名前（名前の順）
+local function machiNames(): { string }
+	local names = {}
+	for player in yoyakuMachi do
+		table.insert(names, player.Name)
+	end
+	table.sort(names)
+	return names
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"SetSoloShibo",
@@ -800,6 +871,43 @@ local function registerDebugCommands()
 			end
 			SaishutsugekiService.setHeiryoku(DebugCommand.toNumber(value, "兵力"))
 			return `兵力を {SaishutsugekiService.getHeiryoku()} にした`
+		end
+	)
+	DebugCommand.register(
+		"SetKariYoyaku",
+		"<on|use|cancel>",
+		"ほかの人の再出撃が周りを読み込んでいる間の代わりに、兵力の予約を1つ置く（on）。置いた予約を使う（use。兵力が1減る）か"
+			.. "取り消す（cancel）と、予約が解けるのを待っていた人をすぐ判定し直す。1人のテストプレイで予約の競合を作る確認用。"
+			.. "出撃し直すと消える",
+		function(action)
+			if chobo == nil then
+				return `兵力の無い出撃か出撃していないので、予約を置かなかった（フェーズ {StageService.getPhase()}）`
+			end
+			local current = chobo :: Saishutsugeki.Chobo
+			if action == "on" then
+				if not Saishutsugeki.yoyaku(current) then
+					return `予約していない兵力が無いので、予約を置かなかった（兵力 {current.heiryoku}、予約 {current.yoyaku}）`
+				end
+				kariYoyaku += 1
+				return `代わりの予約を1つ置いた（兵力 {current.heiryoku}、予約 {current.yoyaku}）`
+			elseif action == "use" or action == "cancel" then
+				if kariYoyaku <= 0 then
+					return "置いた代わりの予約が無い（SetKariYoyaku on で置く）"
+				end
+				kariYoyaku -= 1
+				if action == "use" then
+					Saishutsugeki.kakutei(current)
+					publishHeiryoku()
+				else
+					Saishutsugeki.torikeshi(current)
+				end
+				local machi = machiNames()
+				saihantei()
+				local done = if action == "use" then "使った" else "取り消した"
+				local who = if #machi > 0 then table.concat(machi, "・") else "なし"
+				return `代わりの予約を{done}（兵力 {current.heiryoku}、予約 {current.yoyaku}。待っていた人 {who}）`
+			end
+			error(`on・use・cancel のどれかで指定する（{tostring(action)}）`, 0)
 		end
 	)
 	DebugCommand.register(
@@ -910,7 +1018,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpHeiryoku",
 		"[プレイヤー名]",
-		"兵力を JSON で返す（yoyaku は再出撃を始めてまだ立たせていない人の予約）。"
+		"兵力を JSON で返す（yoyaku は再出撃を始めてまだ立たせていない人の予約、machi はほかの人の予約が解けるのを"
+			.. "待っている人）。"
 			.. "ソロの初回死亡敗北が今の出撃に効いているか（soloShibo。効いていれば heiryoku・initial は無い）、次の出撃に使う切り替え"
 			.. "（soloShiboSwitch。窓口の上書きは soloShiboOverride）、このステージでソロの死亡を知らせたか（shibo）も添える。"
 			.. "プレイヤーを渡すと、今の位置で倒れたときの"
@@ -923,6 +1032,7 @@ local function registerDebugCommands()
 			local result: { [string]: any } = {
 				heiryoku = SaishutsugekiService.getHeiryoku(),
 				yoyaku = if chobo then chobo.yoyaku else nil,
+				machi = machiNames(),
 				initial = initialHeiryoku,
 				zero = zeroNotified,
 				soloShibo = soloShiboActive,
@@ -971,8 +1081,11 @@ function SaishutsugekiService.start()
 	StageService.started:Connect(function(info: StageService.StartInfo)
 		zeroNotified = false
 		shiboNotified = false
+		shiaiNumber += 1
+		kariYoyaku = 0
 		table.clear(falls)
 		table.clear(haibokuWaiting)
+		table.clear(yoyakuMachi)
 		table.clear(kirokus)
 		-- ソロの初回死亡敗北は、出撃したメンバーの数（窓口の SetPartySize の上書きでなく実際の人数）で決める
 		soloShiboActive = Shohai.isSoloShibo(SaishutsugekiService.isSoloShiboEnabled(), info.count)
@@ -1003,6 +1116,7 @@ function SaishutsugekiService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		falls[player] = nil
 		haibokuWaiting[player] = nil
+		yoyakuMachi[player] = nil
 		kirokus[player] = nil
 		busy[player] = nil
 	end)

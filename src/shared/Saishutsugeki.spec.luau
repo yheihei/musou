@@ -719,33 +719,193 @@ test(
 	end
 )
 
-test("残り1の兵力で同時に倒れた2人は、1人だけ出て、もう1人は兵力0になる", function()
-	local senjo = newSenjo(1)
-	local second: Saishutsugeki.FukkiKekka? = nil
-	local first = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
-		-- 1人目が周りを読み込んでいる間に、2人目が倒れて再出撃を始める
-		second = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+test(
+	"残り1の兵力で同時に倒れた2人は、1人目の予約の間は2人目を兵力0にせず待たせ、1人目が使ったら兵力0になる",
+	function()
+		local senjo = newSenjo(1)
+		local second: Saishutsugeki.FukkiKekka? = nil
+		local secondSpawned = false
+		local first = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+			-- 1人目が周りを読み込んでいる間に、2人目が倒れて再出撃を始める
+			second = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+				secondSpawned = true
+				return true
+			end))
+			-- 表示の兵力は1のまま（予約はまだ使っていない）
+			expect(senjo.chobo).toEqual({ heiryoku = 1, yoyaku = 1 })
 			return true
 		end))
-		return true
-	end))
-	expect(first.consumed).toBe(true)
-	expect(second and second.kind).toBe("Zero")
-	expect(senjo.chobo).toEqual({ heiryoku = 0, yoyaku = 0 })
-end)
+		expect(first.consumed).toBe(true)
+		expect(first.reserved).toBe(true)
+		local waited = second :: Saishutsugeki.FukkiKekka
+		expect(waited.kind).toBe("YoyakuMachi")
+		expect(waited.placed or waited.consumed or waited.reserved).toBe(false)
+		expect(waited.keepFall).toBe(true)
+		expect(secondSpawned).toBe(false)
+		expect(senjo.chosen).toBe(2)
+		expect(senjo.chobo).toEqual({ heiryoku = 0, yoyaku = 0 })
+		-- 予約が解けたので判定し直すと、兵力0（表示の兵力も0で、負けの理由と食い違わない）
+		local again = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+			secondSpawned = true
+			return true
+		end))
+		expect(again.kind).toBe("Zero")
+		expect(secondSpawned).toBe(false)
+		expect(senjo.chobo.heiryoku).toBe(0)
+	end
+)
 
-test("1人目が出現し直せなければ、予約は戻り、2人目が使える", function()
-	local senjo = newSenjo(1)
-	local first = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
-		return false
-	end))
-	expect(first.consumed).toBe(false)
-	local second = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
-		return true
-	end))
-	expect(second.consumed).toBe(true)
-	expect(senjo.chobo).toEqual({ heiryoku = 0, yoyaku = 0 })
-end)
+test(
+	"1人目が出現し直せなければ（退出を含む）、予約は戻り、待っていた2人目が使い、合わせて1回だけ使う",
+	function()
+		local senjo = newSenjo(1)
+		local second: Saishutsugeki.FukkiKekka? = nil
+		local first = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+			second = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+				return true
+			end))
+			-- 読み込みの間に1人目が抜けたか、立てる地面が無かった
+			return false
+		end))
+		expect(first.consumed).toBe(false)
+		expect(first.reserved).toBe(true)
+		expect(second and second.kind).toBe("YoyakuMachi")
+		expect(senjo.chobo).toEqual({ heiryoku = 1, yoyaku = 0 })
+		-- 判定し直すと、2人目が残りの1を使って出る
+		local again = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+			return true
+		end))
+		expect(again.consumed).toBe(true)
+		expect(senjo.chobo).toEqual({ heiryoku = 0, yoyaku = 0 })
+		-- 1人目の呼び直しは、予約の残りが無いので兵力0（無料の再出撃と二重の割り当てをしない）
+		local firstAgain = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+			return true
+		end))
+		expect(firstAgain.kind).toBe("Zero")
+		expect(senjo.chobo).toEqual({ heiryoku = 0, yoyaku = 0 })
+	end
+)
+
+test(
+	"予約の間に決着したら、1人目は兵力を使わず、待っていた2人目も兵力を使わずに出撃地点へ出る",
+	function()
+		local senjo = newSenjo(1)
+		local second: Saishutsugeki.FukkiKekka? = nil
+		local deps = depsOf(senjo, BATTLE_FALL, function()
+			return true
+		end)
+		local spawn = deps.spawn
+		deps.spawn = function(ikisaki, resolve)
+			second = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+				return true
+			end))
+			-- 周りを読み込む間に本陣が落ちて負けた
+			senjo.phase = "EndScene"
+			return spawn(ikisaki, resolve)
+		end
+		local first = Saishutsugeki.fukki(deps)
+		expect(second and second.kind).toBe("YoyakuMachi")
+		expect(first.battle).toBe(false)
+		expect(first.consumed).toBe(false)
+		expect(senjo.chobo).toEqual({ heiryoku = 1, yoyaku = 0 })
+		local after = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+			return true
+		end))
+		expect(after.kind).toBe("Shutsugeki")
+		expect(after.consumed).toBe(false)
+		expect(senjo.chobo).toEqual({ heiryoku = 1, yoyaku = 0 })
+	end
+)
+
+test(
+	"予約の間に出撃し直して別の試合になったら、前の試合の予約で新しい試合の行き先へ出ず、どちらの兵力も使わない",
+	function()
+		local old = newSenjo(1)
+		local current = old
+		local deps = depsOf(old, BATTLE_FALL, function()
+			return true
+		end)
+		deps.same = function()
+			return current == old
+		end
+		local spawn = deps.spawn
+		deps.spawn = function(ikisaki, resolve)
+			-- 読み込みの間に、ロビーへ戻って同じステージへ出撃し直し、新しい試合の戦闘のフェーズになった
+			current = newSenjo(1)
+			return spawn(ikisaki, resolve)
+		end
+		local kekka = Saishutsugeki.fukki(deps)
+		expect(kekka.battle).toBe(false)
+		expect(kekka.consumed).toBe(false)
+		expect(kekka.ikisaki).toBe(nil)
+		expect(old.spawned).toEqual({})
+		expect(old.chobo).toEqual({ heiryoku = 1, yoyaku = 0 })
+		expect(current.chobo).toEqual({ heiryoku = 1, yoyaku = 0 })
+		-- 出現し直した後に別の試合になったときも使わない
+		local late = newSenjo(1)
+		local lateCurrent = late
+		local lateDeps = depsOf(late, BATTLE_FALL, function()
+			lateCurrent = newSenjo(1)
+			return true
+		end)
+		lateDeps.same = function()
+			return lateCurrent == late
+		end
+		local lateKekka = Saishutsugeki.fukki(lateDeps)
+		expect(lateKekka.battle).toBe(false)
+		expect(lateKekka.consumed).toBe(false)
+		expect(late.chobo).toEqual({ heiryoku = 1, yoyaku = 0 })
+	end
+)
+
+test(
+	"行き先を選ぶか出現し直すがエラーになったら、予約を取り消してエラーを返す",
+	function()
+		local senjo = newSenjo(1)
+		local deps = depsOf(senjo, BATTLE_FALL, function()
+			error("読み込みに失敗")
+		end)
+		local ok = pcall(Saishutsugeki.fukki, deps)
+		expect(ok).toBe(false)
+		expect(senjo.chobo).toEqual({ heiryoku = 1, yoyaku = 0 })
+		local chooseDeps = depsOf(senjo, BATTLE_FALL, function()
+			return true
+		end)
+		chooseDeps.choose = function(): Saishutsugeki.Ikisaki
+			error("行き先を選べない")
+		end
+		expect((pcall(Saishutsugeki.fukki, chooseDeps))).toBe(false)
+		expect(senjo.chobo).toEqual({ heiryoku = 1, yoyaku = 0 })
+		-- 取り消した後は、ほかの人が使える
+		local nextKekka = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()
+			return true
+		end))
+		expect(nextKekka.consumed).toBe(true)
+	end
+)
+
+test(
+	"予約が解けたら、同じ帳簿を待っていた人だけを戦闘のフェーズのうちに判定し直し、前の試合の待ちは外す",
+	function()
+		local chobo = Saishutsugeki.newChobo(1)
+		local previous = Saishutsugeki.newChobo(3)
+		local machi: { [string]: Saishutsugeki.Chobo } = { A = chobo, B = chobo, C = previous }
+		-- 決着した後は外さない（フェーズが替わったときに呼ぶ側が出す）
+		expect(Saishutsugeki.machiKaijo(machi, chobo, "EndScene")).toEqual({})
+		expect(machi.A).toBe(chobo)
+		local kaijo = Saishutsugeki.machiKaijo(machi, chobo, "Battle")
+		table.sort(kaijo)
+		expect(kaijo).toEqual({ "A", "B" })
+		expect(next(machi)).toBe(nil)
+		-- 出撃し直して帳簿が替わった後は、前の帳簿を待っていた人を判定し直さない
+		local stale: { [string]: Saishutsugeki.Chobo } = { A = previous }
+		expect(Saishutsugeki.machiKaijo(stale, chobo, "Battle")).toEqual({})
+		expect(next(stale)).toBe(nil)
+		-- 帳簿の無い戦い（ソロの初回死亡敗北・ロビー）でも、前の帳簿の待ちは返さない
+		local noChobo: { [string]: Saishutsugeki.Chobo } = { A = chobo }
+		expect(Saishutsugeki.machiKaijo(noChobo, nil, "Battle")).toEqual({})
+	end
+)
 
 test(
 	"戦闘のフェーズの外では兵力を使わずに出撃地点へ、ロビーとメンバーでない人はロビーへ",

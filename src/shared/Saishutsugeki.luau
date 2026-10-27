@@ -32,6 +32,10 @@
 -- - 兵力は帳簿（Chobo）で予約し、選んだ行き先に立たせられて、戦闘のフェーズのうちに出られたときだけ1使う。
 --   立たせられなかったら予約を取り消し、倒れた記録を残す（次の呼び直しで使う）。出現し直しの失敗で兵力を失わない
 -- - 予約している間の兵力は、ほかの人の再出撃に使えない（同時に倒れた2人が残り1の兵力で両方出ない）
+-- - 予約していない兵力が無くても、ほかの人の予約が残っている間は兵力0（Zero）にせず、予約が解けるのを待つ（YoyakuMachi。
+--   #179 の PM判断 10/28）。予約が使われて兵力が0になれば兵力0、取り消されれば残りを使って出る（判定し直しは呼ぶ側）
+-- - 読み込みの間に出撃し直して別の試合になったら（same）、決着と同じく行き先へ出さず、兵力を使わない（古い試合の予約で
+--   新しい試合に出ない）。行き先を選ぶ・出現し直すがエラーになっても予約を取り消す
 -- - 周りを読み込んだ後に、フェーズと行き先を選び直す（読み込みの間の所有・つながり・安全・足場の変化と、決着）
 -- - ソロの初回死亡敗北が効いている戦い（ReplicatedStorage.Shared.Shohai の isSoloShibo。#109 の PM判断 10/20）では、
 --   戦闘のフェーズで倒れた人を戦闘中に再出撃させず、兵力も使わない（負けは勝敗の判定が決め、決着した後に出撃地点から出す）
@@ -676,14 +680,33 @@ function Saishutsugeki.torikeshi(chobo: Chobo)
 	chobo.yoyaku = math.max(chobo.yoyaku - 1, 0)
 end
 
+-- 予約が解けた（使った・取り消した）ときに判定し直す人。machi は予約が解けるのを待つ人（YoyakuMachi）と、
+-- 待ったときの帳簿。今の帳簿 chobo で戦闘のフェーズのときだけ、同じ帳簿を待っていた人を返して machi から外す。
+-- 別の帳簿を待っていた人（出撃し直す前の試合）は返さずに外す。戦闘のフェーズの外では何も外さない（呼ぶ側が、
+-- フェーズが替わったときに出撃地点かロビーへ出す）
+function Saishutsugeki.machiKaijo<K>(machi: { [K]: Chobo }, chobo: Chobo?, phase: string): { K }
+	local kaijo = {}
+	if phase ~= "Battle" then
+		return kaijo
+	end
+	for key, matta in table.clone(machi) do
+		machi[key] = nil
+		if matta == chobo then
+			table.insert(kaijo, key)
+		end
+	end
+	return kaijo
+end
+
 -- 倒れた記録。phase は倒れたときのフェーズ
 export type Fall = {
 	phase: string,
 }
 
 -- 再出撃の手順の結果。Lobby はロビーへ、Shutsugeki は戦闘のフェーズの外で出撃地点へ、
--- Zero は兵力0で出さなかった、SoloShibo はソロの初回死亡敗北で出さなかった、Saishutsugeki は戦闘のフェーズで再出撃を試した
-export type FukkiKind = "Lobby" | "Shutsugeki" | "Zero" | "SoloShibo" | "Saishutsugeki"
+-- Zero は兵力0で出さなかった、YoyakuMachi は予約していない兵力が無く、ほかの人の予約が解けるのを待つ、
+-- SoloShibo はソロの初回死亡敗北で出さなかった、Saishutsugeki は戦闘のフェーズで再出撃を試した
+export type FukkiKind = "Lobby" | "Shutsugeki" | "Zero" | "YoyakuMachi" | "SoloShibo" | "Saishutsugeki"
 
 export type FukkiKekka = {
 	kind: FukkiKind,
@@ -697,6 +720,8 @@ export type FukkiKekka = {
 	ikisaki: Ikisaki?,
 	-- 倒れた記録を残すか（立たせられず、次の呼び直しで使う）
 	keepFall: boolean,
+	-- 兵力を予約して、使ったか取り消したか（予約を解いた。呼ぶ側が予約を待つ人を判定し直すのに使う）
+	reserved: boolean,
 }
 
 export type FukkiDeps = {
@@ -709,6 +734,8 @@ export type FukkiDeps = {
 	-- ソロの初回死亡敗北が効いている戦いか（Shohai.isSoloShibo）。省くと false
 	soloShibo: boolean?,
 	chobo: Chobo,
+	-- 手順を始めたときと同じ試合か（出撃し直して帳簿が替わったら false）。省くと常に同じ
+	same: (() -> boolean)?,
 	-- 今の戦場で行き先を選ぶ
 	choose: () -> Ikisaki,
 	-- 行き先（nil は出撃地点）へ出現し直す。resolve を渡したら、周りを読み込んだ後に呼び、返した行き先へ立たせる
@@ -725,7 +752,15 @@ function Saishutsugeki.fukki(deps: FukkiDeps): FukkiKekka
 	local phase = deps.phase()
 	if phase == "Lobby" or not deps.member then
 		deps.lobby()
-		return { kind = "Lobby", placed = true, consumed = false, battle = false, ikisaki = nil, keepFall = false }
+		return {
+			kind = "Lobby",
+			placed = true,
+			consumed = false,
+			battle = false,
+			ikisaki = nil,
+			keepFall = false,
+			reserved = false,
+		}
 	end
 	if phase ~= "Battle" then
 		local placed = deps.spawn(nil, nil)
@@ -736,30 +771,65 @@ function Saishutsugeki.fukki(deps: FukkiDeps): FukkiKekka
 			battle = false,
 			ikisaki = nil,
 			keepFall = not placed,
+			reserved = false,
 		}
 	end
 	local fall = deps.fall
 	local consume = fall ~= nil and fall.phase == "Battle"
 	if consume and deps.soloShibo then
 		-- 負けは勝敗の判定が決める。決着したら、戦闘のフェーズの外として出撃地点から出す
-		return { kind = "SoloShibo", placed = false, consumed = false, battle = true, ikisaki = nil, keepFall = true }
+		return {
+			kind = "SoloShibo",
+			placed = false,
+			consumed = false,
+			battle = true,
+			ikisaki = nil,
+			keepFall = true,
+			reserved = false,
+		}
 	end
 	if consume and not Saishutsugeki.yoyaku(deps.chobo) then
-		return { kind = "Zero", placed = false, consumed = false, battle = true, ikisaki = nil, keepFall = true }
+		-- ほかの人の予約が残っていれば、使われるか取り消されるかが決まるまで兵力0にしない
+		return {
+			kind = if deps.chobo.yoyaku > 0 then "YoyakuMachi" else "Zero",
+			placed = false,
+			consumed = false,
+			battle = true,
+			ikisaki = nil,
+			keepFall = true,
+			reserved = false,
+		}
 	end
-	local ikisaki: Ikisaki? = deps.choose()
+	local function inBattle(): boolean
+		return deps.phase() == "Battle" and (deps.same == nil or deps.same())
+	end
+	local ikisaki: Ikisaki? = nil
 	local battle = true
-	local placed = deps.spawn(ikisaki, function(): Ikisaki?
-		-- 読み込みの間に決着したら（負けが決まったなど）、出撃地点から出し、兵力を使わない
-		if deps.phase() ~= "Battle" then
-			battle = false
-			ikisaki = nil
-			return nil
-		end
-		battle = true
+	local ok, placed = pcall(function(): boolean
 		ikisaki = deps.choose()
-		return ikisaki
+		return deps.spawn(ikisaki, function(): Ikisaki?
+			-- 読み込みの間に決着したら（負けが決まったなど）か、出撃し直して別の試合になったら、
+			-- 出撃地点から出し、兵力を使わない
+			if not inBattle() then
+				battle = false
+				ikisaki = nil
+				return nil
+			end
+			battle = true
+			ikisaki = deps.choose()
+			return ikisaki
+		end)
 	end)
+	if not ok then
+		if consume then
+			Saishutsugeki.torikeshi(deps.chobo)
+		end
+		error(placed, 0)
+	end
+	if battle and deps.same and not deps.same() then
+		-- 選び直した後に出撃し直した（出現し直しは新しい試合の出撃が取って代わる）
+		battle = false
+	end
 	local consumed = false
 	if consume then
 		if placed and battle then
@@ -776,6 +846,7 @@ function Saishutsugeki.fukki(deps: FukkiDeps): FukkiKekka
 		battle = battle,
 		ikisaki = if battle then ikisaki else nil,
 		keepFall = not placed,
+		reserved = consume,
 	}
 end
 
