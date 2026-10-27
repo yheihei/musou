@@ -3,6 +3,8 @@ local Atozusari = require("./Atozusari")
 local Config = require("./Config")
 local Fukuhei = require("./Fukuhei")
 local Kosen = require("./Kosen")
+local MichiShoheki = require("./MichiShoheki")
+local Rakuseki = require("./Rakuseki")
 local Tanki = require("./Tanki")
 local testkit = require("@testkit")
 
@@ -91,6 +93,97 @@ test(
 		)
 		-- 追撃のきっかけの敵将は変えない（遠い将も追う）
 		expect(Fukuhei.tsuigekiSakiOf(MIKATA_FUKUHEI, butai, hanare(300, 0))).toBe("Jonin1")
+	end
+)
+
+-- 岩か壁に隔てられた将（#114 の PM判断 2026-10-27 13:51 の2「部隊が引き金のときの将の30秒の隙も、距離80以内に加え、伏兵と将が
+-- 岩・壁で隔てられていないことを開始時に判定する」）。見通しの関数は奇襲の判定と同じ（FukuheiService の mitooshiOf）
+
+-- 原点の北の落石の岩の並び（東西に並ぶ岩。x -16〜16・z -27〜-13）
+local IWA: Rakuseki.Narabi = { x = 0, z = -20, ux = 1, uz = 0, hu = 16, hv = 7 }
+
+local function shoAt(x: number, z: number): { Fukuhei.Jonin }
+	return { { id = "Jonin1", gun = "Tekigun", position = { x = x, z = z }, butai = "Teki1" } }
+end
+
+test(
+	"部隊がきっかけでも、率いる上忍が伏兵部隊から岩越しなら 80 以内でも隙にせず、見通せる将と岩が消えた後は今までどおり隙にする",
+	function()
+		local mitooshi = Rakuseki.mitooshiOf({ IWA }, nil)
+		local butai = kishu("Butai", "Teki1", nil)
+		expect(Atozusari.taishoOf(MIKATA_FUKUHEI, butai, shoAt(0, -50), PARAMS, mitooshi)).toBe(nil)
+		-- 関数を渡さなければ今までどおり距離だけで見る
+		expect(Atozusari.taishoOf(MIKATA_FUKUHEI, butai, shoAt(0, -50), PARAMS)).toBe("Jonin1")
+		-- 岩の横（東 30・北 20）と岩の手前（北 10）の将
+		expect(Atozusari.taishoOf(MIKATA_FUKUHEI, butai, shoAt(30, -20), PARAMS, mitooshi)).toBe("Jonin1")
+		expect(Atozusari.taishoOf(MIKATA_FUKUHEI, butai, shoAt(0, -10), PARAMS, mitooshi)).toBe("Jonin1")
+		-- 岩が消えた後（岩の並びが空なら関数は無い）
+		local nashi = Rakuseki.mitooshiOf({}, nil)
+		expect(Atozusari.taishoOf(MIKATA_FUKUHEI, butai, shoAt(0, -50), PARAMS, nashi)).toBe("Jonin1")
+		-- 見通せても 80 の外なら、今までどおり隙にしない
+		expect(Atozusari.taishoOf(MIKATA_FUKUHEI, butai, shoAt(81, 0), PARAMS, mitooshi)).toBe(nil)
+		-- 追撃のきっかけの敵将は変えない
+		expect(Fukuhei.tsuigekiSakiOf(MIKATA_FUKUHEI, butai, shoAt(0, -50))).toBe("Jonin1")
+	end
+)
+
+test(
+	"部隊がきっかけでも、率いる上忍が道の障壁の壁を挟んだ隣の道にいれば隙にせず、同じ道にいれば隙にする",
+	function()
+		-- 南北の平行な2本の道（西 x = 0、東 x = 50。帯は x -20〜20 と 30〜70 で、間の x 20〜30 は壁）
+		local hani = MichiShoheki.build({
+			kyoten = {
+				{ id = "NW", x = 0, z = 0, sizeX = 40, sizeZ = 40 },
+				{ id = "SW", x = 0, z = -300, sizeX = 40, sizeZ = 40 },
+				{ id = "NE", x = 50, z = 0, sizeX = 40, sizeZ = 40 },
+				{ id = "SE", x = 50, z = -300, sizeX = 40, sizeZ = 40 },
+			},
+			tsunagari = {
+				{ kyotenA = "NW", kyotenB = "SW", keiyuten = {} },
+				{ kyotenA = "NE", kyotenB = "SE", keiyuten = {} },
+			},
+			shutsugeki = {},
+			taihi = {},
+			rakuseki = {},
+		}, {
+			MichiHaba = 40,
+			KyotenYoyu = 2,
+			AshibaYoyu = 8,
+			AshibaHaba = 24,
+			SebameHaba = 28,
+			SebameAtsusa = 8,
+			Atsusa = 4,
+		})
+		local function kabe(ax: number, az: number, bx: number, bz: number): boolean
+			return MichiShoheki.segmentClear(hani, ax, az, bx, bz, 0)
+		end
+		local fukuhei: Fukuhei.Unit =
+			{ id = "Fukuhei1", gun = "Mikatagun", position = { x = 10, z = -150 }, heisu = 20, fukuhei = true }
+		local butai = kishu("Butai", "Teki1", nil)
+		expect(Atozusari.taishoOf(fukuhei, butai, shoAt(40, -150), PARAMS, kabe)).toBe(nil)
+		expect(Atozusari.taishoOf(fukuhei, butai, shoAt(10, -100), PARAMS, kabe)).toBe("Jonin1")
+		-- 岩と壁の両方を見る関数でも同じ（西の道の北を塞ぐ岩の向こうの将は隙にしない）
+		local iwa: Rakuseki.Narabi = { x = 0, z = -130, ux = 1, uz = 0, hu = 16, hv = 7 }
+		local ryoho = Rakuseki.mitooshiOf({ iwa }, kabe)
+		expect(Atozusari.taishoOf(fukuhei, butai, shoAt(10, -100), PARAMS, ryoho)).toBe(nil)
+		expect(Atozusari.taishoOf(fukuhei, butai, shoAt(10, -170), PARAMS, ryoho)).toBe("Jonin1")
+	end
+)
+
+test(
+	"上忍の本人が岩越しで率いる部隊が見通せる奇襲（部隊の中心がきっかけ）では、隙を始めない。本人がきっかけの奇襲は見直さない",
+	function()
+		local mitooshi = Rakuseki.mitooshiOf({ IWA }, nil)
+		local fukuhei: Fukuhei.Unit =
+			{ id = "Fukuhei1", gun = "Mikatagun", position = { x = 0, z = 0 }, heisu = 20, fukuhei = true }
+		local jonins = shoAt(0, -30)
+		local units: { Fukuhei.Unit } = { { id = "Teki1", gun = "Tekigun", position = { x = 0, z = 20 }, heisu = 30 } }
+		local result = Fukuhei.kishuOf(fukuhei, units, {}, PARAMS, jonins, mitooshi) :: Fukuhei.Kishu
+		expect(result.kikkake).toBe("Butai")
+		expect(result.target).toBe("Teki1")
+		expect(Atozusari.taishoOf(fukuhei, result, jonins, PARAMS, mitooshi)).toBe(nil)
+		-- 本人がきっかけなら、奇襲の判定が見通せる本人だけを選ぶので、隙の対象では見直さない
+		expect(Atozusari.taishoOf(fukuhei, kishu("Jonin", "Teki1", "Jonin1"), jonins, PARAMS, mitooshi)).toBe("Jonin1")
 	end
 )
 

@@ -11,7 +11,10 @@
 --   （#113 の PM判断 2026-10-24 14:51「敵の目の前では伏兵を設置できない」。敵味方共通。判定は Fukuhei.secchiFukaOf）。
 --   使用回数・予備兵を消費せず、部隊・見た目・カットインも作らない。相手の部隊はデータの中心と出ている下忍の個体の位置
 --   （EnemyService の生きている体）、上忍と首領の本人は個体が出ていれば個体の位置、出ていなければデータの位置で見る。
---   断った記録は窓口の DumpFukuheiSecchi で見る。置いた後に相手が来たら今までどおり奇襲する
+--   設置地点（範囲の中へ寄せた後の点）から落石の岩か道の障壁の壁に隔てられた相手は数えない（#114 の PM判断 2026-10-27 13:51 の2
+--   「近くで見通せる相手がいれば従来どおり禁止し、岩・壁で隔てられた相手だけなら禁止対象から除く。設置点への補正後の位置で判定」。
+--   見方は奇襲の判定と同じ mitooshiOf）。断った記録と、隔てられて除いた相手は窓口の DumpFukuheiSecchi で見る。置いた後に相手が
+--   来たら今までどおり奇襲する（隔てられていた相手も、岩が消えるなどで見通せれば奇襲の判定で奇襲する）
 -- - 潜んでいる間は、交戦の相手を決める対象（ButaiService）にも、方針の迎え撃つ相手（HoshinService）にも、
 --   拠点の守備と攻める軍（KyotenService）にもならない。方針で動かさないので、その場から動かない
 -- - 部隊を進める間隔（Config.luau の Butai 節の MoveInterval）ごとに、潜んでいる伏兵部隊の KishuRadius 以内に
@@ -57,9 +60,10 @@
 -- - きっかけの敵将の隙（#113 の PM判断 2026-10-24 本人プレイFB「発動の引き金になった敵武将は、発動時点から30秒間、攻撃せず、
 --   その場の近くで極めてゆっくり後ずさる」）。味方軍の伏兵部隊が奇襲したら、きっかけの敵将の本人（Atozusari.taishoOf。上忍と首領。
 --   部隊がきっかけならその部隊を率いる上忍のうち、奇襲したときに伏兵部隊から TsuigekiRadius 以内の将だけ。#113 の PM判断
---   2026-10-27）の隙を JoninService.startAtozusari で始める。隙の間の攻撃の止め方と後ずさりは
---   JoninService と JoninKotaiService、秒と速さと距離は Config.luau の Fukuhei 節の Atozusari*。追撃とは別に数え、追うのをやめても
---   伏兵部隊が減っても隙は短くしない
+--   2026-10-27。さらに伏兵部隊から本人を見通せる将だけ。#114 の PM判断 2026-10-27 13:51 の2。見方は奇襲の判定と同じ mitooshiOf）の
+--   隙を JoninService.startAtozusari で始める。隔てられて始めなかったことは記録の honninSaegirare で見る。隙の間の攻撃の止め方と
+--   後ずさりは JoninService と JoninKotaiService、秒と速さと距離は Config.luau の Fukuhei 節の Atozusari*。追撃とは別に数え、
+--   追うのをやめても伏兵部隊が減っても隙は短くしない
 -- - 奇襲の戦いの間（きっかけの敵将を追う間か、奇襲で交戦を始めた相手とまだ交戦している間。kishuChuOf）の伏兵部隊は、
 --   GeninKotaiService.setKishuProvider で知らせ、下忍の個体の目標と出す順を増援と同じく先にさせ、味方軍の伏兵なら味方軍の枠の
 --   共用枠を使わせる（#181 の PM判断 2026-10-24 09:52 の見直し条件「発動した伏兵が枠待ちで攻撃できない」。ほかの味方の部隊の
@@ -146,10 +150,13 @@ type Kiroku = {
 	-- 交戦の相手の部隊と、その中心までの距離
 	aite: string?,
 	aiteKyori: number?,
-	-- 上忍か首領（きっかけの本人か、相手の部隊を率いる上忍）と、その本人までの距離と、本人の位置を個体から読んだか
+	-- 上忍か首領（きっかけの本人か、相手の部隊を率いる上忍）と、その本人までの距離と、本人の位置を個体から読んだかと、本人が
+	-- 岩か道の障壁の壁に隔てられていたか（隔てられていれば true。#114 の PM判断 2026-10-27 13:51 の2。部隊がきっかけで隔てられた
+	-- 率いる上忍は隙にしない）
 	jonin: string?,
 	honninKyori: number?,
 	kotai: boolean?,
+	honninSaegirare: boolean?,
 	-- 交戦を始めたか。始められなかったときに、相手が交戦していた部隊
 	kosen: boolean,
 	aiteKosen: string?,
@@ -158,7 +165,8 @@ type Kiroku = {
 	tanto: string?,
 	-- 追い始めた将（味方軍の伏兵部隊だけ。#113 の PM判断 2026-10-24 00:40）
 	tsuigeki: string?,
-	-- 隙を始めた将（味方軍の伏兵部隊だけ。部隊がきっかけで率いる上忍が TsuigekiRadius より遠ければ nil。#113 の PM判断 2026-10-27）
+	-- 隙を始めた将（味方軍の伏兵部隊だけ。部隊がきっかけで率いる上忍が TsuigekiRadius より遠いか、岩か壁に隔てられていれば nil。
+	-- #113 の PM判断 2026-10-27・#114 の PM判断 2026-10-27 13:51 の2）
 	atozusari: string?,
 	-- 奇襲したときに、半径の中にいたが岩か道の障壁の壁に隔てられて除いた相手（#114 の PM判断 2026-10-27 11:46。無ければ nil）
 	saegirare: { SaegirareJson }?,
@@ -531,14 +539,15 @@ end
 -- きっかけの敵将がいれば先にその将を追わせる（#113 の PM判断 2026-10-24 00:40）。
 -- 相手の部隊がほかの部隊と交戦中でも、待たずにその交戦に加わる（記録の aiteKosen に、相手が交戦していた部隊を残す）。
 -- jonins は判定に渡した上忍と首領の本人、kotaiIds は本人の位置を個体から読んだ上忍と首領、saegirare は判定で岩か壁に隔てられて
--- 除いた相手（記録に使う）
+-- 除いた相手（記録に使う）、mitooshi は判定に渡した見通しの関数（隙の対象にも使う）
 local function kishu(
 	entry: Entry,
 	butai: Butai.Butai,
 	result: Fukuhei.Kishu,
 	jonins: { Fukuhei.Jonin },
 	kotaiIds: { [string]: boolean },
-	saegirare: { SaegirareJson }?
+	saegirare: { SaegirareJson }?,
+	mitooshi: Fukuhei.Mitooshi?
 )
 	hidden[entry.butai] = nil
 	ButaiService.reveal(entry.butai)
@@ -562,8 +571,9 @@ local function kishu(
 		startTsuigeki(entry.butai, tsuigeki)
 	end
 	-- きっかけの敵将の本人（首領も含む）は、奇襲から攻撃せずに伏兵部隊から離れる向きへ後ずさる（#113 の PM判断 2026-10-24 本人プレイFB）。
-	-- 部隊がきっかけなら、伏兵部隊から TsuigekiRadius 以内にいる率いる上忍だけ（#113 の PM判断 2026-10-27）
-	local atozusari = Atozusari.taishoOf(unitOf(butai), result, jonins)
+	-- 部隊がきっかけなら、伏兵部隊から TsuigekiRadius 以内にいて、岩か壁に隔てられていない率いる上忍だけ（#113 の PM判断 2026-10-27・
+	-- #114 の PM判断 2026-10-27 13:51 の2）
+	local atozusari = Atozusari.taishoOf(unitOf(butai), result, jonins, nil, mitooshi)
 	if atozusari then
 		local honninIchi: Fukuhei.Point? = nil
 		for _, jonin in jonins do
@@ -594,6 +604,11 @@ local function kishu(
 		jonin = joninId,
 		honninKyori = if honnin then round(Butai.distance(butai.position, honnin.position)) else nil,
 		kotai = if joninId then kotaiIds[joninId] == true else nil,
+		honninSaegirare = if honnin
+				and mitooshi
+				and not mitooshi(butai.position.x, butai.position.z, honnin.position.x, honnin.position.z)
+			then true
+			else nil,
 		kosen = kosen,
 		aiteKosen = aiteKosen,
 		hoshin = if tanto then "Koryaku" else nil,
@@ -631,10 +646,11 @@ function FukuheiService.secchiIchiOf(position: Fukuhei.Point): Fukuhei.Point
 	return { x = position.x, z = position.z }
 end
 
--- 軍 gun が発動者の足元 position に伏兵を置くときの、伏兵部隊を置く地点（secchiIchiOf）の SecchiKinshiRadius 以内にいる相手の
--- 一覧（近い順。Fukuhei.secchiAiteOf。#113 の PM判断 2026-10-24 14:51）。部隊はデータの中心、下忍の個体は生きている体の位置
--- （部隊に属さない窓口の敵も）、上忍と首領の本人は個体が出ていれば個体の位置、プレイヤーは生きている出撃メンバー
-function FukuheiService.secchiAiteOf(position: Fukuhei.Point, gun: Gun.Gun): { Fukuhei.SecchiAite }
+-- 軍 gun が発動者の足元 position に伏兵を置くときの、伏兵の設置の判定の入力（Fukuhei.secchiAiteOf。#113 の PM判断 2026-10-24 14:51）。
+-- 地点は伏兵部隊を置く地点（secchiIchiOf）。部隊はデータの中心、下忍の個体は生きている体の位置（部隊に属さない窓口の敵も）、
+-- 上忍と首領の本人は個体が出ていれば個体の位置、プレイヤーは生きている出撃メンバー。見通しは奇襲の判定と同じく軍 gun の
+-- mitooshiOf（#114 の PM判断 2026-10-27 13:51 の2。設置地点から岩か壁に隔てられた相手を除く）
+local function secchiInputOf(position: Fukuhei.Point, gun: Gun.Gun): Fukuhei.SecchiInput
 	position = FukuheiService.secchiIchiOf(position)
 	local opponent = Gun.opponentOf(gun)
 	local units: { Fukuhei.Unit } = {}
@@ -649,14 +665,21 @@ function FukuheiService.secchiAiteOf(position: Fukuhei.Point, gun: Gun.Gun): { F
 			butai = EnemyService.butaiOf(target.ref),
 		})
 	end
-	return Fukuhei.secchiAiteOf({
+	return {
 		position = position,
 		gun = gun,
 		units = units,
 		kotai = kotai,
 		joninList = joninsOf({}),
 		players = playerPositions(),
-	})
+		mitooshi = mitooshiOf(gun),
+	}
+end
+
+-- 軍 gun が発動者の足元 position に伏兵を置くときの、伏兵部隊を置く地点（secchiIchiOf）の SecchiKinshiRadius 以内にいて、その地点から
+-- 見通せる相手の一覧（近い順。Fukuhei.secchiAiteOf。#113 の PM判断 2026-10-24 14:51・#114 の PM判断 2026-10-27 13:51 の2）
+function FukuheiService.secchiAiteOf(position: Fukuhei.Point, gun: Gun.Gun): { Fukuhei.SecchiAite }
+	return Fukuhei.secchiAiteOf(secchiInputOf(position, gun))
 end
 
 -- 軍 gun が地点 position に伏兵を置けないときの、一番近い相手。置けるなら nil（発動の activate と、敵軍の秘計の判断
@@ -729,7 +752,7 @@ local function watch()
 		local result = Fukuhei.kishuOf(unit, units, players, nil, jonins, mitooshi)
 		if result then
 			local saegirare = saegirareJson(Fukuhei.saegirareOf(unit, units, players, nil, jonins, mitooshi))
-			kishu(entry, butai, result, jonins, kotaiIds, saegirare)
+			kishu(entry, butai, result, jonins, kotaiIds, saegirare, mitooshi)
 		end
 	end
 end
@@ -936,7 +959,8 @@ local function describeSecchi(who: unknown): { [string]: any } | string
 		if not position then
 			return `{name} のキャラクターがいない`
 		end
-		local list = FukuheiService.secchiAiteOf(position, gun)
+		local input = secchiInputOf(position, gun)
+		local list = Fukuhei.secchiAiteOf(input)
 		local chikai = {}
 		local kazu: { [string]: number } = {}
 		for index, aite in list do
@@ -945,14 +969,24 @@ local function describeSecchi(who: unknown): { [string]: any } | string
 				table.insert(chikai, secchiAiteJson(aite))
 			end
 		end
+		-- 距離の内にいるが、設置地点から岩か道の障壁の壁に隔てられて数えない相手（#114 の PM判断 2026-10-27 13:51 の2）
+		local saegirare = {}
+		for index, aite in Fukuhei.secchiSaegirareOf(input) do
+			if index <= SECCHI_LIST_MAX then
+				table.insert(saegirare, secchiAiteJson(aite))
+			end
+		end
 		result.dare = {
 			name = name,
 			gun = gun,
 			position = { round(position.x), round(position.z) },
+			-- 判定に使った設置地点（道の障壁の範囲の中へ寄せた後。#114 の PM判断 2026-10-27 13:51 の2「設置点への補正後の位置で判定」）
+			secchiIchi = { round(input.position.x), round(input.position.z) },
 			oku = #list == 0,
 			aite = if list[1] then secchiAiteJson(list[1]) else nil,
 			chikai = chikai,
 			kazu = kazu,
+			saegirare = saegirare,
 		}
 	end
 	local kotowari = {}
@@ -986,7 +1020,9 @@ local function startSecchi()
 			.. "（Fukuhei 節の SecchiKinshiRadius）。名前を渡すと dare に、その人が今の位置（プレイヤーはキャラクター、上忍と首領は"
 			.. "データの位置。発動の入口と同じ）で伏兵を置けるか oku と、置けなければ一番近い相手 aite（種類 kind は Butai 部隊の中心・"
 			.. "Kotai 下忍の個体・Jonin 上忍か首領の本人・Player プレイヤー、id は部隊か上忍と首領の ID、距離 kyori）、"
-			.. `距離の内の相手を近い順に {SECCHI_LIST_MAX} まで chikai と種類ごとの数 kazu を出す。kotowari はこの出撃で断った記録`
+			.. `距離の内の相手を近い順に {SECCHI_LIST_MAX} まで chikai と種類ごとの数 kazu、距離の内にいるが設置地点から岩か道の障壁の`
+			.. `壁に隔てられて数えない相手を近い順に {SECCHI_LIST_MAX} まで saegirare（#114 の PM判断 2026-10-27 13:51 の2）を出す。`
+			.. "判定の地点は伏兵部隊を置く地点（道の障壁の範囲の中へ寄せた後）で、dare.secchiIchi に出す。kotowari はこの出撃で断った記録"
 			.. "（使った人 name・user・軍 gun・設置地点 position・一番近い相手 kind・id・kyori・何秒前か ago。新しい 20 件）",
 		function(who)
 			local result = describeSecchi(who)
@@ -1036,8 +1072,10 @@ function FukuheiService.start()
 			.. "隔てるか。saegirare は奇襲の半径の中にいるが隔てられてきっかけから除いている相手（きっかけの種類 kikkake・id・距離 kyori、"
 			.. "本人は見通せるが率いる部隊が隔てられて除いた上忍ならその部隊 butai。#114 の PM判断 2026-10-27 11:46・13:51））"
 			.. "と、この出撃の奇襲の記録（kishu。きっかけ kikkake・その距離 kyori・交戦の相手 aite と中心までの距離 aiteKyori・"
-			.. "上忍か首領 jonin と本人までの距離 honninKyori・交戦を始めたか kosen・相手が交戦していた部隊 aiteKosen・"
-			.. "入れた方針 hoshin と担当の拠点 tanto・追い始めた将 tsuigeki・奇襲したときに隔てられて除いた相手 saegirare。新しい 20 件）、"
+			.. "上忍か首領 jonin と本人までの距離 honninKyori と本人が岩か道の障壁の壁に隔てられていたか honninSaegirare・"
+			.. "交戦を始めたか kosen・相手が交戦していた部隊 aiteKosen・"
+			.. "入れた方針 hoshin と担当の拠点 tanto・追い始めた将 tsuigeki・隙を始めた将 atozusari・奇襲したときに隔てられて除いた相手 "
+			.. "saegirare。新しい 20 件）、"
 			.. "きっかけの敵将を追っている伏兵部隊"
 			.. "（tsuigeki。追う将 jonin・追い方 kind（Butai 将の部隊と交戦／Honnin 本人へ向かう）・攻める相手 aite・向かう位置 ikisaki・"
 			.. "将の本人までの距離 kyori・追った秒 byo・最後に接してからの秒 hanare・交戦の相手 kosen・将の部隊が岩か道の障壁の壁に"

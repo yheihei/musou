@@ -856,6 +856,148 @@ test("近い順に並べ、先頭が一番近い相手", function()
 	expect(fuka and fuka.distance).toBe(12)
 end)
 
+-- 設置地点から岩か壁に隔てられた相手（#114 の PM判断 2026-10-27 13:51 の2「設置時の『敵が40以内』は、近くで見通せる相手がいれば
+-- 従来どおり禁止し、岩・壁で隔てられた相手だけなら禁止対象から除く。設置点への補正後の位置で判定し、遮蔽が消えれば既存の奇襲判定を
+-- 使う。目の前での設置禁止や近くの有効な敵を無視しない」）。見通しの関数は奇襲の判定と同じ
+
+test(
+	"岩越しの相手（部隊の中心・個体・上忍の本人）だけが 40 の内なら置け、除いた相手は secchiSaegirareOf に近い順で出る",
+	function()
+		local input = secchi(
+			"Mikatagun",
+			{ unit("Teki1", "Tekigun", 0, -30) },
+			{ kotai("Tekigun", 5, -28, "Teki1") },
+			{ jonin("Jonin1", "Tekigun", -5, -35, "Teki1") }
+		)
+		input.mitooshi = mitooshiOf({ IWA }, nil)
+		expect(Fukuhei.secchiFukaOf(input, PARAMS)).toBe(nil)
+		expect(#Fukuhei.secchiAiteOf(input, PARAMS)).toBe(0)
+		local saegirare = Fukuhei.secchiSaegirareOf(input, PARAMS)
+		expect(#saegirare).toBe(3)
+		expect(saegirare[1].kind).toBe("Kotai")
+		expect(saegirare[2].kind).toBe("Butai")
+		expect(saegirare[2].id).toBe("Teki1")
+		expect(saegirare[2].distance).toBe(30)
+		expect(saegirare[3].kind).toBe("Jonin")
+		expect(saegirare[3].id).toBe("Jonin1")
+		-- 関数を渡さなければ今までどおり距離だけで断る
+		input.mitooshi = nil
+		expect((Fukuhei.secchiFukaOf(input, PARAMS) :: Fukuhei.SecchiAite).kind).toBe("Kotai")
+		expect(#Fukuhei.secchiSaegirareOf(input, PARAMS)).toBe(0)
+	end
+)
+
+test(
+	"岩越しの相手と見通せる相手が両方 40 の内にいれば、見通せる相手で今までどおり断る（岩越しの部隊の個体も手前に出ていれば数える）",
+	function()
+		local input = secchi(
+			"Mikatagun",
+			{ unit("Iwagoshi", "Tekigun", 0, -30), unit("Konata", "Tekigun", 0, 36) },
+			{ kotai("Tekigun", 15, 0, "Iwagoshi") },
+			{ jonin("Jonin1", "Tekigun", 0, -33, "Iwagoshi") }
+		)
+		input.mitooshi = mitooshiOf({ IWA }, nil)
+		local fuka = Fukuhei.secchiFukaOf(input, PARAMS) :: Fukuhei.SecchiAite
+		expect(fuka.kind).toBe("Kotai")
+		expect(fuka.id).toBe("Iwagoshi")
+		expect(fuka.distance).toBe(15)
+		local list = Fukuhei.secchiAiteOf(input, PARAMS)
+		expect(#list).toBe(2)
+		expect(list[2].kind).toBe("Butai")
+		expect(list[2].id).toBe("Konata")
+		local saegirare = Fukuhei.secchiSaegirareOf(input, PARAMS)
+		expect(#saegirare).toBe(2)
+		expect(saegirare[1].id).toBe("Iwagoshi")
+		expect(saegirare[2].id).toBe("Jonin1")
+		-- 岩の横（東 30・北 20）から見通せる部隊も断る相手
+		local yoko = secchi("Mikatagun", { unit("Yoko", "Tekigun", 30, -20) })
+		yoko.mitooshi = mitooshiOf({ IWA }, nil)
+		expect((Fukuhei.secchiFukaOf(yoko, PARAMS) :: Fukuhei.SecchiAite).id).toBe("Yoko")
+	end
+)
+
+test(
+	"岩越しの相手だけなら置け、置いた後に岩が消えれば次の奇襲の判定でその相手で奇襲する（遮蔽が消えれば既存の奇襲判定）",
+	function()
+		local units = { unit("Teki1", "Tekigun", 0, -30) }
+		local input = secchi("Mikatagun", units)
+		input.mitooshi = mitooshiOf({ IWA }, nil)
+		expect(Fukuhei.secchiFukaOf(input, PARAMS)).toBe(nil)
+		-- 原点に置いた伏兵部隊は、岩がある間は潜み続け、岩が消えれば奇襲する
+		expect(Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, nil, mitooshiOf({ IWA }, nil))).toBe(nil)
+		local kishu = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, nil, mitooshiOf({}, nil)) :: Fukuhei.Kishu
+		expect(kishu.target).toBe("Teki1")
+		-- 岩が消えた後の設置は、今までどおり断る
+		input.mitooshi = mitooshiOf({}, nil)
+		expect((Fukuhei.secchiFukaOf(input, PARAMS) :: Fukuhei.SecchiAite).id).toBe("Teki1")
+	end
+)
+
+test(
+	"道の障壁: 壁を挟んだ隣の道の相手だけなら置け、同じ道の相手がいれば断る。味方軍の設置も敵軍の設置も同じ",
+	function()
+		local _, kabe = heikoKabe()
+		local function at(
+			gun: any,
+			units: { Fukuhei.Unit }?,
+			kotaiList: { Fukuhei.Kotai }?,
+			jonins: { Fukuhei.Jonin }?,
+			players: { Fukuhei.Point }?
+		): Fukuhei.SecchiInput
+			local input = secchi(gun, units, kotaiList, jonins, players)
+			input.position = { x = 10, z = -150 }
+			input.mitooshi = kabe
+			return input
+		end
+		-- 味方軍の設置: 東の道の敵の部隊の中心（30）・個体（32）・上忍の本人（36.1）だけ
+		local mikata = at(
+			"Mikatagun",
+			{ unit("Teki1", "Tekigun", 40, -150) },
+			{ kotai("Tekigun", 42, -150, "Teki1") },
+			{ jonin("Jonin1", "Tekigun", 40, -170, "Teki1") }
+		)
+		expect(Fukuhei.secchiFukaOf(mikata, PARAMS)).toBe(nil)
+		expect(#Fukuhei.secchiSaegirareOf(mikata, PARAMS)).toBe(3)
+		-- 同じ道に出た敵の個体（北 30）がいれば断る
+		table.insert(mikata.kotai, kotai("Tekigun", 10, -120, "Teki1"))
+		local fuka = Fukuhei.secchiFukaOf(mikata, PARAMS) :: Fukuhei.SecchiAite
+		expect(fuka.kind).toBe("Kotai")
+		expect(fuka.distance).toBe(30)
+		-- 敵軍の設置: 東の道のプレイヤー（30）・味方の部隊（30）だけなら置け、同じ道のプレイヤー（北 20）がいれば断る
+		local teki = at("Tekigun", { unit("Mikata1", "Mikatagun", 40, -150) }, nil, nil, { { x = 40, z = -150 } })
+		expect(Fukuhei.secchiFukaOf(teki, PARAMS)).toBe(nil)
+		local tekiSaegirare = Fukuhei.secchiSaegirareOf(teki, PARAMS)
+		expect(#tekiSaegirare).toBe(2)
+		expect(tekiSaegirare[1].kind).toBe("Butai")
+		expect(tekiSaegirare[2].kind).toBe("Player")
+		table.insert(teki.players, { x = 10, z = -130 })
+		local player = Fukuhei.secchiFukaOf(teki, PARAMS) :: Fukuhei.SecchiAite
+		expect(player.kind).toBe("Player")
+		expect(player.distance).toBe(20)
+	end
+)
+
+test(
+	"設置点への補正後の位置で見る: 道の外（壁の中）に立って使っても、範囲の中へ寄せた点から見通せる相手で断り、壁越しの相手は除く",
+	function()
+		local hani, kabe = heikoKabe()
+		-- 西の道の東の縁の外（x 23。縁は x 20、東の道の縁は x 30）に立つ。寄せた点は西の道の縁
+		expect(MichiShoheki.contains(hani, 23, -150)).toBe(false)
+		local x, z = MichiShoheki.clamp(hani, 23, -150, 0)
+		expect(MichiShoheki.contains(hani, x, z)).toBe(true)
+		expect(x < 23).toBe(true)
+		-- 東の道の部隊（立った所から 17、寄せた点から壁越し）は数えない
+		local input = secchi("Mikatagun", { unit("Teki1", "Tekigun", 40, -150) })
+		input.position = { x = x, z = z }
+		input.mitooshi = kabe
+		expect(Fukuhei.secchiFukaOf(input, PARAMS)).toBe(nil)
+		expect(#Fukuhei.secchiSaegirareOf(input, PARAMS)).toBe(1)
+		-- 西の道の部隊（寄せた点から北 30）は断る相手
+		table.insert(input.units, unit("Michi", "Tekigun", x, z + 30))
+		expect((Fukuhei.secchiFukaOf(input, PARAMS) :: Fukuhei.SecchiAite).id).toBe("Michi")
+	end
+)
+
 -- 追撃（#113 の PM判断 2026-10-24 00:40「伏兵は発動のきっかけとなった敵将を初期優先標的にし…」）
 
 test(

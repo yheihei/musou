@@ -33,7 +33,14 @@
 --   相手の軍がプレイヤーの軍ならプレイヤー。兵数の無い部隊・潜んでいる伏兵部隊の個体・倒れた上忍と首領は数えない
 -- - 部隊は中心と出ている個体の両方を見る。中心は奇襲の判定と同じ位置で、置いた直後に部隊の中心で奇襲しないため。個体は、部隊の
 --   中心が遠くても目の前に出ている兵を取りこぼさないため。上忍と首領の本人の位置は呼ぶ側が渡す（個体が出ていれば個体の位置）
--- - 置いた後に相手が来たら、今までどおり奇襲する（設置の後には見ない）
+-- - 設置地点から落石の岩か道の障壁の壁に隔てられた相手は、SecchiKinshiRadius の内でも断る相手にしない（#114 の PM判断
+--   2026-10-27 13:51 の2「設置時の『敵が40以内』は、近くで見通せる相手がいれば従来どおり禁止し、岩・壁で隔てられた相手だけなら
+--   禁止対象から除く。設置点への補正後の位置で判定し、遮蔽が消えれば既存の奇襲判定を使う」）。隔てられているかは呼ぶ側が渡す
+--   関数 mitooshi（設置地点から相手の位置を見通せるか。奇襲の判定と同じ関数）で、部隊の中心・個体・上忍と首領の本人・プレイヤーの
+--   どれも同じに見る。見通せる相手が1つでも半径の内にいれば今までどおり断る。mitooshi を渡さなければ距離だけで見る。除いた相手は
+--   secchiSaegirareOf で見る（窓口の DumpFukuheiSecchi）
+-- - 置いた後に相手が来たら、今までどおり奇襲する（設置の後には見ない。隔てられていた相手も、岩が消えるなどで見通せれば奇襲の判定で
+--   奇襲する）
 --
 -- 追撃（#113 の PM判断 2026-10-24 00:40「伏兵は発動のきっかけとなった敵将を初期優先標的にし…敵将が単騎・兵0でも本人へ接近して攻撃する」）
 -- - 奇襲した味方軍の伏兵部隊は、きっかけの敵将（tsuigekiSakiOf。きっかけ Jonin の上忍か、きっかけ Butai の部隊を率いる上忍。
@@ -145,6 +152,9 @@ export type SecchiInput = {
 	joninList: { Jonin },
 	-- 生きているプレイヤーの位置
 	players: { Point },
+	-- 設置地点から相手の位置を見通せるか（Mitooshi の形。間を落石の岩か道の障壁の壁が隔てれば false。#114 の PM判断 2026-10-27
+	-- 13:51 の2）。省くと距離だけで見る
+	mitooshi: Mitooshi?,
 }
 
 -- 担当の拠点を選ぶ拠点。gun はどちらにも属さなければ nil
@@ -372,17 +382,24 @@ function Fukuhei.saegirareOf(
 	return result
 end
 
--- 軍 input.gun が地点 input.position に伏兵を置くときの、SecchiKinshiRadius 以内（境界を含む）にいる相手の一覧（近い順。距離が
--- 同じなら上忍と首領・部隊の中心・個体・プレイヤーの順）。空なら置ける（#113 の PM判断 2026-10-24 14:51。決まりは冒頭）
-function Fukuhei.secchiAiteOf(input: SecchiInput, params: Params?): { SecchiAite }
+-- 軍 input.gun が地点 input.position に伏兵を置くときの、SecchiKinshiRadius 以内（境界を含む）にいる相手を、設置地点から見通せる
+-- 相手（kotowaru）と、岩か壁に隔てられた相手（saegirare）に分けて返す。どちらも近い順（距離が同じなら上忍と首領・部隊の中心・個体・
+-- プレイヤーの順）
+local function secchiKohoOf(input: SecchiInput, params: Params?): ({ SecchiAite }, { SecchiAite })
 	local p = params or Config.Fukuhei
 	local radius = p.SecchiKinshiRadius
 	local opponent = Gun.opponentOf(input.gun)
+	local mitooshi = input.mitooshi
 	local result: { SecchiAite } = {}
+	local hedate: { [SecchiAite]: boolean } = {}
 	local function add(kind: SecchiKind, id: string?, position: Point)
 		local gap = distance(input.position, position)
 		if gap <= radius then
-			table.insert(result, { kind = kind, id = id, distance = gap })
+			local aite: SecchiAite = { kind = kind, id = id, distance = gap }
+			table.insert(result, aite)
+			if mitooshi and not mitooshi(input.position.x, input.position.z, position.x, position.z) then
+				hedate[aite] = true
+			end
 		end
 	end
 	for _, jonin in input.joninList do
@@ -424,7 +441,28 @@ function Fukuhei.secchiAiteOf(input: SecchiInput, params: Params?): { SecchiAite
 		end
 		return order[a] < order[b]
 	end)
-	return result
+	local kotowaru: { SecchiAite } = {}
+	local saegirare: { SecchiAite } = {}
+	for _, aite in result do
+		table.insert(if hedate[aite] then saegirare else kotowaru, aite)
+	end
+	return kotowaru, saegirare
+end
+
+-- 軍 input.gun が地点 input.position に伏兵を置くときの、SecchiKinshiRadius 以内（境界を含む）にいて設置地点から見通せる相手の一覧
+-- （近い順。距離が同じなら上忍と首領・部隊の中心・個体・プレイヤーの順）。空なら置ける（#113 の PM判断 2026-10-24 14:51。
+-- input.mitooshi が隔てる相手は除く。#114 の PM判断 2026-10-27 13:51 の2。決まりは冒頭）
+function Fukuhei.secchiAiteOf(input: SecchiInput, params: Params?): { SecchiAite }
+	local kotowaru = secchiKohoOf(input, params)
+	return kotowaru
+end
+
+-- 軍 input.gun が地点 input.position に伏兵を置くときの、SecchiKinshiRadius 以内にいるが設置地点から岩か道の障壁の壁に隔てられて
+-- 断る相手から除いた相手の一覧（secchiAiteOf と同じ順。#114 の PM判断 2026-10-27 13:51 の2。窓口の DumpFukuheiSecchi で見る）。
+-- input.mitooshi を渡さなければ空
+function Fukuhei.secchiSaegirareOf(input: SecchiInput, params: Params?): { SecchiAite }
+	local _, saegirare = secchiKohoOf(input, params)
+	return saegirare
 end
 
 -- 軍 input.gun が地点 input.position に伏兵を置けないときの、一番近い相手（secchiAiteOf の先頭）。置けるなら nil
