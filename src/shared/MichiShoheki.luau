@@ -51,6 +51,8 @@
 --   延ばさない）。迂回路は探さない（壁の無い所の回り道は作らない）
 -- - aruku はまっすぐ歩き、岩の体の手前 FUSAGI_MAE で止まり、岩の体の中からも岩の線を越えて向こうへは出ない。岩越しに近いだけでは
 --   着いたとしない。tsujiru は、まっすぐの線分が岩の並びにかからなければ行ける（かかれば部隊へ戻る道を切られた上忍になる）
+-- - 岩の並びの角をかすめるだけの線（岩の体の中を通る長さが KUKAN_MIN 以下で、終わりが体の外）は、iwaKakaru・tsujiru と同じく
+--   かからないとみなし、aruku もそこで止めない（行けるとされたまま角の手前で止まり続けない）
 
 local Config = require("./Config")
 
@@ -1726,12 +1728,30 @@ local function fusagiT(fusagi: { Shikaku }, ax: number, az: number, bx: number, 
 	return best
 end
 
+-- fusagiT のうち、終わりの点が四角の外で、四角の中を通る長さが KUKAN_MIN 以下（岩の並びの角をかすめるだけ）の四角は見ないもの。
+-- 道の障壁を置いていないときの aruku が使う。行けるか（tsujiru）と位置を写してよいか（iwaKakaru）は角をかすめるだけの線分を
+-- 岩にかからないとみなすので、歩きもそこで止めない（#114。止めると、行けるとされたまま角の手前で止まり続けた）
+local function fusagiTKasume(fusagi: { Shikaku }, ax: number, az: number, bx: number, bz: number): number?
+	local length = distance(ax, az, bx, bz)
+	local best: number? = nil
+	for _, s in fusagi do
+		if inShikaku(s, ax, az, 0) then
+			continue
+		end
+		local t0, t1 = clipShikaku(s, ax, az, bx, bz, 0)
+		if t0 and t1 and (inShikaku(s, bx, bz, 0) or (t1 - t0) * length > KUKAN_MIN) and (best == nil or t0 < best) then
+			best = t0
+		end
+	end
+	return best
+end
+
 -- 個体として出ていない上忍のデータの位置を、(fx, fz) から (tx, tz) へ kyori だけ歩かせる（#129 の PM判断 2026-10-21 22:20。
 -- 見ていない間だけ道を無視しない）。hani があれば、個体と同じ次の点（nextPoint。縁から fuchi 内側）をたどって壁を回り込み、
 -- 範囲の中から範囲の外を横切る区間へは進まない（範囲の外にいれば、まず範囲の中へ戻る）。行き先は範囲の中へ寄せ、
 -- 越えられない四角（kisei の fusagi。落石の岩の並び）の手前 FUSAGI_MAE で止まる。hani が無ければ (tx, tz) へまっすぐ歩き、
--- kisei の岩の並びがあれば、岩の体の手前 FUSAGI_MAE で止まり、岩の体の中からも岩の線を越えて向こうへは出ない（迂回路は探さない。
--- #114 の PM判断 2026-10-27 11:46 の4）。hani があり kisei に岩の並びがあれば、次の点は岩の並びを除いた迂回路をたどり、迂回路も無ければその場にとどまる（#129 の PM判断
+-- kisei の岩の並びがあれば、岩の体の手前 FUSAGI_MAE で止まり（角をかすめるだけなら止まらない。tsujiru と同じ見方）、岩の体の中
+-- からも岩の線を越えて向こうへは出ない（迂回路は探さない。#114 の PM判断 2026-10-27 11:46 の4）。hani があり kisei に岩の並びがあれば、次の点は岩の並びを除いた迂回路をたどり、迂回路も無ければその場にとどまる（#129 の PM判断
 -- 2026-10-22 09:45。岩の手前で待ち続けない）。行き先から tomari の距離まで、まっすぐ見通せる所（岩の並びにもかからない所）で
 -- 近づいたら着いたとする（壁越しに近いだけでは着かない）。歩いた後の位置と、着いたか、余った距離（着いたときに使わなかった距離）を返す
 function MichiShoheki.aruku(
@@ -1768,8 +1788,8 @@ function MichiShoheki.aruku(
 			ex, ez = tx - ux * stop, tz - uz * stop
 		end
 		if fusagi and nashiIwa then
-			-- 岩の体へ入る一歩は、岩の体の手前 FUSAGI_MAE で止める
-			local t = fusagiT(fusagi, fx, fz, ex, ez)
+			-- 岩の体へ入る一歩は、岩の体の手前 FUSAGI_MAE で止める（角をかすめるだけなら止めない。tsujiru と同じ見方）
+			local t = fusagiTKasume(fusagi, fx, fz, ex, ez)
 			if t then
 				local mae = math.max(step * t - FUSAGI_MAE, 0)
 				return fx + ux * mae, fz + uz * mae, false, 0

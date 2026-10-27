@@ -991,3 +991,87 @@ test(
 		expect(math.abs(kyori - (n.hv + 1)) < 1e-6).toBe(true)
 	end
 )
+
+-- R2 の岩の並びの中の座標（並ぶ向き u・区間の向き v）の点
+local function r2At(u: number, v: number): MichiShoheki.Point
+	local n = R2_NARABI
+	return { x = n.x + u * n.ux - v * n.uz, z = n.z + u * n.uz + v * n.ux }
+end
+
+test(
+	"障壁なしで、岩の並びの角をかすめるだけ（体の中を通る長さが 0.01 以下）の線分は、行けるか（tsujiru）と同じく歩きも止めず、"
+		.. "上忍のデータは角の手前で止まり続けずに着く。かすめる長さが 0.01 を越えれば、今までどおり行けず、体の手前で止まる（#114。"
+		.. "前は行けるとされたまま角の手前 1 で止まり、部隊へ戻る途中のまま、部隊が動くまで動かなかった）",
+	function()
+		local homeRadius = Config.Jittaikaken.HomeRadius
+		-- 角 (u, v) = (16, -7) の d だけ内側を斜め 45 度に通る線分（体の中を通る長さは d√2。岩の線は角から遠い所で越えない）
+		local function kasumeru(d: number): (MichiShoheki.Point, MichiShoheki.Point)
+			return r2At(-14 - d, -37), r2At(46 - d, 23)
+		end
+		local a, b = kasumeru(0.005)
+		expect(Rakuseki.narabiNoNaka(R2_NARABI, a.x, a.z, 0)).toBe(false)
+		expect(Rakuseki.narabiNoNaka(R2_NARABI, b.x, b.z, 0)).toBe(false)
+		expect(MichiShoheki.iwaKakaru(nil, a.x, a.z, b.x, b.z, R2_KISEI)).toBe(false)
+		expect(MichiShoheki.tsujiru(nil, a.x, a.z, b.x, b.z, nil, R2_KISEI)).toBe(true)
+		for _, item in { { a, b }, { b, a } } do
+			local koenai, arrived = nashiTsuzukeru(item[1], item[2], homeRadius, 30, R2_KISEI)
+			expect(koenai).toBe(true)
+			expect(arrived).toBe(true)
+		end
+		-- かすめる長さが 0.01 を越えれば岩にかかる。行けず、体に入らずに止まる
+		local c, d = kasumeru(0.02)
+		expect(MichiShoheki.iwaKakaru(nil, c.x, c.z, d.x, d.z, R2_KISEI)).toBe(true)
+		expect(MichiShoheki.tsujiru(nil, c.x, c.z, d.x, d.z, nil, R2_KISEI)).toBe(false)
+		local koenai, arrived, last = nashiTsuzukeru(c, d, homeRadius, 30, R2_KISEI)
+		expect(koenai).toBe(true)
+		expect(arrived).toBe(false)
+		expect(Rakuseki.narabiNoNaka(R2_NARABI, last.x, last.z, 0)).toBe(false)
+		-- 一歩の終わりが体の中なら、かすめる長さが短くても体の手前で止まる（体に入らない）
+		local e = r2At(15.999, -6.999)
+		local x, z, tsuita = MichiShoheki.aruku(nil, a.x, a.z, e.x, e.z, 200, 0, nil, R2_KISEI)
+		expect(tsuita).toBe(false)
+		expect(Rakuseki.narabiNoNaka(R2_NARABI, x, z, 0)).toBe(false)
+	end
+)
+
+test(
+	"障壁なしで、岩の並びの4つの角の近くを通る線分は、行けるか（tsujiru）と、上忍のデータが歩いて着くかが食い違わず、どの一歩も"
+		.. "岩の線を越えない（#114）",
+	function()
+		local homeRadius = Config.Jittaikaken.HomeRadius
+		-- 決まった種の乱数（Park–Miller）
+		local seed = 20261027
+		local function rand(): number
+			seed = (seed * 16807) % 2147483647
+			return seed / 2147483647
+		end
+		local corners = { { 16, 7 }, { 16, -7 }, { -16, 7 }, { -16, -7 } }
+		local kuichigai, koeta, kazu = 0, 0, 0
+		for _ = 1, 4000 do
+			local corner = corners[math.floor(rand() * 4) + 1]
+			local center = r2At(corner[1], corner[2])
+			local angle = rand() * 2 * math.pi
+			local dx, dz = math.cos(angle), math.sin(angle)
+			-- 角から線へ直角に -0.03〜0.03 ずらす
+			local offset = (rand() - 0.5) * 0.06
+			local bx, bz = center.x - dz * offset, center.z + dx * offset
+			local a = { x = bx - dx * 40, z = bz - dz * 40 }
+			local b = { x = bx + dx * 40, z = bz + dz * 40 }
+			if Rakuseki.narabiNoNaka(R2_NARABI, a.x, a.z, 0) or Rakuseki.narabiNoNaka(R2_NARABI, b.x, b.z, 0) then
+				continue
+			end
+			kazu += 1
+			local ikeru = MichiShoheki.tsujiru(nil, a.x, a.z, b.x, b.z, nil, R2_KISEI)
+			local koenai, arrived = nashiTsuzukeru(a, b, homeRadius, 30, R2_KISEI)
+			if ikeru ~= arrived then
+				kuichigai += 1
+			end
+			if not koenai then
+				koeta += 1
+			end
+		end
+		expect(kazu > 3000).toBe(true)
+		expect(kuichigai).toBe(0)
+		expect(koeta).toBe(0)
+	end
+)
