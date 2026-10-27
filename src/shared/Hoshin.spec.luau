@@ -5,6 +5,7 @@ local Haichi = require("./Haichi")
 local Heitansen = require("./Heitansen")
 local Hoshin = require("./Hoshin")
 local Kosen = require("./Kosen")
+local MichiShoheki = require("./MichiShoheki")
 local Rakuseki = require("./Rakuseki")
 local Zoen = require("./Zoen")
 local testkit = require("@testkit")
@@ -1904,6 +1905,332 @@ test(
 		expect(Hoshin.decideJonin(tochu(tooku), kyotenList, unblocked, {}, PARAMS)).toEqual(
 			Hoshin.decideJonin(tochu(nil), kyotenList, unblocked, {}, PARAMS)
 		)
+	end
+)
+
+-- 道の障壁なしの、部隊を失った上忍のデータの歩き（#114 の PM判断 2026-10-27 13:51 の4「部隊を失った将が障壁なしの岩前で止まり
+-- 続けうる件」）。HoshinService の判断（2 秒ごと。applyJonin・applyTanki・walkJonin・routeOf）と JoninService の歩き（0.5 秒ごと。
+-- walkKikan）をまねる。最後に着いた拠点の範囲の中からは道の経由点をたどり、外からは次の拠点の中心へまっすぐ歩き（上忍の歩く速さ
+-- 14 × 0.5 秒）、MichiShoheki.aruku（障壁なし）で自分の軍を止める落石の岩の手前で止まる
+
+-- 試験用ステージの R2（味方軍の本陣と西の間の道の曲がり角の経由点 (-150, 220)）に岩を落とし、区間を両軍とも通れなくする。
+-- 兵站線を切るのは発動者の相手の軍 heitansen
+local function shikenR2(
+	kyotenList: { Hoshin.Kyoten },
+	tsunagariList: { Hoshin.Tsunagari },
+	heitansen: any
+): Rakuseki.Fusagi
+	for _, item in tsunagariList do
+		if Haichi.pairKey(item.kyotenA, item.kyotenB) == Haichi.pairKey("MikataHonjin", "Nishi") then
+			item.blocked = { Mikatagun = true, Tekigun = true }
+			item.heitansen = { [heitansen] = true }
+		end
+	end
+	return iwaOf(kyotenList, "R2", "MikataHonjin", "Nishi", -150, 220)
+end
+
+-- 判断（decideJonin の JoninDecision と decideTanki の Decision の、歩かせるのに使う所）
+type Handan = { kind: string, kyoten: string?, next: string?, riyu: string? }
+
+-- 部隊を失った上忍（軍 gun。最後に着いた拠点 tsuita）を、start から seconds 秒、判断（decideJonin。mode を渡すと単騎の decideTanki）で
+-- 決めた拠点へ歩かせる。最後の判断と、0.5 秒ごとの位置、最後に着いた拠点、歩いている拠点（歩いていなければ nil）、岩の線を越えたかを返す
+local function joninAruki(
+	kyotenList: { Hoshin.Kyoten },
+	tsunagariList: { Hoshin.Tsunagari },
+	iwa: Rakuseki.Fusagi,
+	gun: any,
+	start: Hoshin.Point,
+	tsuita: string?,
+	seconds: number,
+	mode: string?
+): (Handan, { Hoshin.Point }, string?, string?, boolean)
+	local n = iwa.narabi
+	local kisei: MichiShoheki.Kisei = {
+		fusagi = {
+			{
+				id = `Fusagi:{iwa.chiten}`,
+				kind = "Fusagi",
+				x = n.x,
+				z = n.z,
+				ux = n.ux,
+				uz = n.uz,
+				hu = n.hu,
+				hv = n.hv,
+				ref = iwa.chiten,
+			},
+		},
+	}
+	local position = { x = start.x, z = start.z }
+	local last = tsuita
+	local kikan: { kyoten: string, points: { Hoshin.Point } }? = nil
+	local previous: any = nil
+	local handan: Handan = { kind = "Stay" }
+	local walkGap: number? = nil
+	local track: { Hoshin.Point } = {}
+	local koeta = false
+	-- HoshinService の routeOf と同じ（最後に着いた拠点の範囲の中なら道の経由点をたどり、外なら拠点の中心へまっすぐ）
+	local function routeOf(hop: string): { Hoshin.Point }
+		local points: { Hoshin.Point } = {}
+		if last and inside(find(kyotenList, last), position) then
+			for _, item in tsunagariList do
+				local keiyuten = item.keiyuten or {}
+				if item.kyotenA == last and item.kyotenB == hop then
+					for _, point in keiyuten do
+						table.insert(points, { x = point.x, z = point.z })
+					end
+				elseif item.kyotenA == hop and item.kyotenB == last then
+					for index = #keiyuten, 1, -1 do
+						table.insert(points, { x = keiyuten[index].x, z = keiyuten[index].z })
+					end
+				end
+			end
+		end
+		local center = find(kyotenList, hop)
+		table.insert(points, { x = center.x, z = center.z })
+		return points
+	end
+	for step = 0, math.floor(seconds / 0.5) - 1 do
+		if step % 4 == 0 then
+			local input: Hoshin.Jonin = {
+				id = "ShikenJonin3",
+				gun = gun,
+				position = { x = position.x, z = position.z },
+				kyoten = last,
+				mokutekiKyoten = if kikan then kikan.kyoten else nil,
+				atKyoten = last ~= nil and inside(find(kyotenList, last), position),
+				previous = if mode then nil else previous,
+				iwa = { iwa },
+			}
+			if mode then
+				handan = Hoshin.decideTanki(input, mode, previous, kyotenList, tsunagariList, {}, PARAMS) :: any
+			else
+				handan = Hoshin.decideJonin(input, kyotenList, tsunagariList, {}, PARAMS) :: any
+			end
+			previous = handan
+			-- HoshinService の walkJonin と同じ（同じ拠点へ歩いている間は道筋をたどり直さない。範囲に入って中心へ近づかなければ着いた
+			-- ことにする）
+			local target = handan.kyoten
+			if handan.kind ~= "Kyoten" or not target then
+				kikan = nil
+			elseif handan.next or not inside(find(kyotenList, target), position) then
+				local hop = handan.next or target
+				local current = kikan
+				if not current or current.kyoten ~= hop then
+					walkGap = nil
+					kikan = { kyoten = hop, points = routeOf(hop) }
+				elseif inside(find(kyotenList, hop), position) then
+					local center = find(kyotenList, hop)
+					local before = walkGap
+					walkGap = math.sqrt((position.x - center.x) ^ 2 + (position.z - center.z) ^ 2)
+					if before and (walkGap :: number) >= before - 1 then
+						walkGap = nil
+						last = hop
+						kikan = nil
+					end
+				else
+					walkGap = nil
+				end
+			end
+		end
+		local current = kikan
+		if current then
+			local x, z, rest = position.x, position.z, 7
+			while current.points[1] and rest > 0 do
+				local point = current.points[1]
+				local arrived
+				x, z, arrived, rest = MichiShoheki.aruku(nil, x, z, point.x, point.z, rest, 0, nil, kisei)
+				if not arrived then
+					break
+				end
+				table.remove(current.points, 1)
+			end
+			if MichiShoheki.iwaKoeru(nil, position.x, position.z, x, z, kisei) then
+				koeta = true
+			end
+			position = { x = x, z = z }
+			if #current.points == 0 then
+				last = current.kyoten
+				kikan = nil
+			end
+		end
+		table.insert(track, { x = position.x, z = position.z })
+	end
+	return handan, track, last, if kikan then kikan.kyoten else nil, koeta
+end
+
+-- 0.5 秒ごとの位置の、最後の kazu 個が同じ位置か（止まっている）
+local function tomatteiru(track: { Hoshin.Point }, kazu: number): boolean
+	local last = track[#track]
+	for index = math.max(#track - kazu + 1, 1), #track do
+		local point = track[index]
+		if math.abs(point.x - last.x) > 1e-6 or math.abs(point.z - last.z) > 1e-6 then
+			return false
+		end
+	end
+	return true
+end
+
+test(
+	"道の障壁なしで、曲がった道の角の岩（試験用ステージの R2）の並びの端の外にいる部隊を失った上忍は、道に沿えば岩の手前の側の"
+		.. "端でも、まっすぐ歩く道筋が岩の並びにかかる拠点から測らない（#114 の PM判断 2026-10-27 13:51 の4。角の外では、道に沿った"
+		.. "位置が岩と同じ所になって両端から測り、岩の端にかかる西へまっすぐ歩いて岩の手前で止まり続けた）",
+	function()
+		local kyotenList, tsunagariList = shiken()
+		local iwa = shikenR2(kyotenList, tsunagariList, "Tekigun")
+		local mikataHonjin, nishi = find(kyotenList, "MikataHonjin"), find(kyotenList, "Nishi")
+		-- 岩の並びの北西の端の外（並びの真ん中から並ぶ向きに 21.2）で、並びの真ん中の線より本陣の側（区間の向きに -7.1）
+		local here = { x = -160, z = 240 }
+		expect(gawaKyori(iwa, here) < 0).toBe(true)
+		expect(Rakuseki.yokogiru({ iwa.narabi }, here.x, here.z, nishi.x, nishi.z, 0)).toBe(true)
+		expect(Rakuseki.yokogiru({ iwa.narabi }, here.x, here.z, mikataHonjin.x, mikataHonjin.z, 0)).toBe(false)
+		local walker: Hoshin.Butai = {
+			id = "ShikenJonin3",
+			gun = "Mikatagun",
+			position = here,
+			hoshin = "Boei",
+			tanto = "MikataHonjin",
+			kyoten = "MikataHonjin",
+			mokutekiKyoten = nil,
+			atKyoten = false,
+			iwa = { iwa },
+		}
+		-- 道に沿って歩く部隊（massugu なし。今までどおり）は、角の外では岩の真ん中の線の上とみなして両端から測る
+		local michi = Hoshin.kitenOf(walker, kyotenList, tsunagariList)
+		expect(michi.michi).toBe("MikataHonjin-Nishi")
+		expect(michi.kiten.Nishi ~= nil and michi.kiten.MikataHonjin ~= nil).toBe(true)
+		-- まっすぐ歩く上忍は、岩の端にかかる西から測らない
+		walker.massugu = true
+		local massugu = Hoshin.kitenOf(walker, kyotenList, tsunagariList)
+		expect(massugu.kiten.Nishi).toBe(nil)
+		expect(massugu.kiten.MikataHonjin).toBe(michi.kiten.MikataHonjin)
+		-- 最後に着いた拠点の範囲の中にいれば（道の経由点をたどる）見ない
+		walker.position = { x = mikataHonjin.x - 50, z = mikataHonjin.z }
+		walker.atKyoten = true
+		walker.mokutekiKyoten = "Nishi"
+		walker.massugu = nil
+		local naka = Hoshin.kitenOf(walker, kyotenList, tsunagariList).kiten
+		walker.massugu = true
+		expect(Hoshin.kitenOf(walker, kyotenList, tsunagariList).kiten).toEqual(naka)
+		-- 判断も同じ。中央が味方軍の拠点なら、西を通らずに本陣を通って中央へ合流する（前は西を通る道筋を選んだ）
+		local function jonin(tsuita: string): Hoshin.Jonin
+			return {
+				id = "ShikenJonin3",
+				gun = "Mikatagun",
+				position = here,
+				kyoten = tsuita,
+				mokutekiKyoten = nil,
+				atKyoten = false,
+				iwa = { iwa },
+			}
+		end
+		setGun(kyotenList, "Chuo", "Mikatagun")
+		expect(Hoshin.decideJonin(jonin("MikataHonjin"), kyotenList, tsunagariList, {}, PARAMS)).toEqual({
+			kind = "Kyoten",
+			kyoten = "Chuo",
+			next = "MikataHonjin",
+			riyu = "Gouryu",
+		})
+		-- 突撃も（中央は敵軍の拠点）、本陣を通って中央を攻める（前は西を通る道筋を選んだ）
+		setGun(kyotenList, "Chuo", "Tekigun")
+		local totsugeki = Hoshin.decideTanki(jonin("Nishi"), "Totsugeki", nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ totsugeki.kind, totsugeki.kyoten, totsugeki.next, totsugeki.riyu }).toEqual({
+			"Kyoten",
+			"Chuo",
+			"MikataHonjin",
+			"Koryaku",
+		})
+	end
+)
+
+test(
+	"実移動: 道の障壁なしで、R2 の岩の並びの北西の端の外から歩く部隊を失った上忍は、岩の手前で止まり続けず、本陣を通って中央へ着く。"
+		.. "岩の並びの西の側にいれば西を通って着くか、行ける合流先が無ければ拠点へ歩くとせずにその場で待つ。岩の線は越えない"
+		.. "（#114 の PM判断 2026-10-27 13:51 の4。前は西か本陣へまっすぐ向かって岩の端の手前で止まり、拠点へ歩く判断のまま動かなかった）",
+	function()
+		local kyotenList, tsunagariList = shiken()
+		local iwa = shikenR2(kyotenList, tsunagariList, "Tekigun")
+		-- 突撃（中央は敵軍の拠点）は本陣を通って中央を攻め、中にとどまる
+		local handan, track, last, walking, koeta =
+			joninAruki(kyotenList, tsunagariList, iwa, "Mikatagun", { x = -160, z = 240 }, "Nishi", 60, "Totsugeki")
+		expect({ handan.kind, handan.kyoten, handan.riyu, last, walking, koeta }).toEqual({
+			"Kyoten",
+			"Chuo",
+			"Koryaku",
+			"Chuo",
+			nil,
+			false,
+		})
+		expect(passes(track, 0, 280, 7)).toBe(true)
+		-- 合流（中央は味方軍の拠点）も、本陣を通って中央へ着いて防備する
+		setGun(kyotenList, "Chuo", "Mikatagun")
+		handan, track, last, walking, koeta =
+			joninAruki(kyotenList, tsunagariList, iwa, "Mikatagun", { x = -160, z = 240 }, "MikataHonjin", 60)
+		expect({ handan.kind, handan.kyoten, handan.riyu, last, walking, koeta }).toEqual({
+			"Kyoten",
+			"Chuo",
+			"Bobi",
+			"Chuo",
+			nil,
+			false,
+		})
+		expect(passes(track, 0, 280, 7)).toBe(true)
+		-- 岩の並びの西の側（区間の向きに +7）の北西の端の外。突撃は西を通って中央を攻める
+		setGun(kyotenList, "Chuo", "Tekigun")
+		local nishiGawa = { x = -170, z = 230 }
+		expect(gawaKyori(iwa, nishiGawa) > 0).toBe(true)
+		handan, track, last, walking, koeta =
+			joninAruki(kyotenList, tsunagariList, iwa, "Mikatagun", nishiGawa, "Nishi", 60, "Totsugeki")
+		expect({ handan.kyoten, last, walking, koeta }).toEqual({ "Chuo", "Chuo", nil, false })
+		expect(passes(track, -220, 60, 7)).toBe(true)
+		-- 合流は、西が本陣から道でたどれず（岩で塞がれ、中央は敵軍）、本陣へは岩の端にかかるので、拠点へ歩くとせずにその場で待つ
+		-- （前は本陣へまっすぐ向かって岩の端の手前で止まり、合流の判断のまま動かなかった）
+		handan, track, last, walking, koeta =
+			joninAruki(kyotenList, tsunagariList, iwa, "Mikatagun", nishiGawa, "MikataHonjin", 20)
+		expect({ handan.kind, walking, koeta }).toEqual({ "Stay", nil, false })
+		expect(track[#track]).toEqual(nishiGawa)
+	end
+)
+
+test(
+	"実移動: 道の障壁なしで、R2 の曲がり角の近く（岩の中心から縦横 36 以内）のどこから歩き始めても、部隊を失った上忍（合流・突撃、"
+		.. "両軍、中央の所属の2通り、最後に着いた拠点の2通り）は、拠点へ歩く判断のまま岩の手前で止まり続けず、岩の線を越えない"
+		.. "（#114 の PM判断 2026-10-27 13:51 の4）",
+	function()
+		local bad: { string } = {}
+		for _, gun in { "Mikatagun", "Tekigun" } do
+			for _, chuo in { "Tekigun", "Mikatagun" } do
+				local kyotenList, tsunagariList = shiken()
+				setGun(kyotenList, "Chuo", chuo)
+				-- 岩は相手の軍が落とした（自分の軍の兵站線を切る）
+				local iwa = shikenR2(kyotenList, tsunagariList, gun)
+				for _, mode in { "Gouryu", "Totsugeki" } do
+					for _, tsuita in { "MikataHonjin", "Nishi" } do
+						for dx = -36, 36, 4 do
+							for dz = -36, 36, 4 do
+								local start = { x = -150 + dx, z = 220 + dz }
+								if Rakuseki.narabiNoNaka(iwa.narabi, start.x, start.z, 0) then
+									continue
+								end
+								local _, track, _, walking, koeta = joninAruki(
+									kyotenList,
+									tsunagariList,
+									iwa,
+									gun,
+									start,
+									tsuita,
+									40,
+									if mode == "Totsugeki" then mode else nil
+								)
+								if koeta or (walking ~= nil and tomatteiru(track, 40)) then
+									table.insert(bad, `{gun} {chuo} {mode} {tsuita} ({start.x}, {start.z}) {walking}`)
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		expect(bad).toEqual({})
 	end
 )
 

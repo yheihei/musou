@@ -59,7 +59,9 @@
 -- - 部隊を率いているが、部隊へ戻る道を自分の軍を止める落石の岩に切られ、迂回路も無い上忍（JoninService.isKirihanashi。#129 の
 --   PM判断 2026-10-22 09:45）も、部隊を失った上忍と同じ判断で、今いる側から行ける合流先の拠点へ歩かせるか、その場で防備させる。
 --   判断には、道の障壁の計算で求めた、岩を越えずに向かえる拠点（MichiShohekiService.hashi）を渡す（岩の向こうの拠点から測らない）。
---   障壁を置いていなければ、部隊と同じく岩（RakusekiService.iwaListOf）を渡し、道に沿って岩の側から測る（#114）。
+--   障壁を置いていなければ、部隊と同じく岩（RakusekiService.iwaListOf）を渡し、道に沿って岩の側から測る（#114）。拠点の外からは
+--   次の拠点の中心へまっすぐ歩かせる（routeOf）ので、判断はまっすぐ向かう道筋が岩の並びを横切る拠点から測らない（Hoshin の
+--   massugu。#114 の PM判断 2026-10-27 13:51 の4。曲がった道の角の岩の端にかかって、拠点へ歩く判断のまま止まり続けない）。
 --   上忍が岩を回る迂回路で通り抜けない拠点（自分の軍でない拠点）は、MichiShohekiService.setTooranaiProvider で渡す
 -- - 軍団の帳簿の再編（#181。今は入らない。2026-10-23 00:38 の PM判断で補充の帰還を、2026-10-23 20:00 の PM判断で再起の後の
 --   再編をやめた。差し替えの仕組みは窓口と記録の互換のために残す）では、GundanService が目的地を差し替える。再編中は再編先に
@@ -561,7 +563,8 @@ local function forgetTettai(butaiId: string)
 end
 
 -- 部隊を失った上忍が拠点 hop へ歩く経由点（最後が hop の中心）。最後に着いた拠点の範囲の中にいて、そこと hop が
--- つながりで結ばれていれば、道の経由点をたどる。拠点の外にいれば hop の中心へまっすぐ向かう。拠点が無ければ nil
+-- つながりで結ばれていれば、道の経由点をたどる。拠点の外にいれば hop の中心へまっすぐ向かう（道の障壁を置いていなければ、
+-- 判断がまっすぐの道筋が自分の軍を止める落石の岩にかかる拠点を選ばない。Hoshin の massugu。#114）。拠点が無ければ nil
 local function routeOf(joninId: string, position: Butai.Point, hop: string): { Butai.Point }?
 	local center = KyotenService.centerOf(hop)
 	if not center then

@@ -73,6 +73,9 @@
 --   首領と、挑発などで目的地を差し替えられた上忍は判断しない
 --   今いる道が自分の軍を止める落石の岩で塞がれていれば、道の障壁（#129）の計算で求めた、岩を越えずに向かえる拠点（hashi）から
 --   測る（岩の向こうの最後に着いた拠点へ引き返すとみなして、岩の手前で待ち続けない。#129 の PM判断 2026-10-22 09:45）
+--   道の障壁を置いていなければ、hashi の代わりに岩（iwa）を受け、部隊と同じく今いる道に沿って岩を越えずに向かえる端から測る。
+--   最後に着いた拠点の範囲の外からは次の拠点の中心へまっすぐ歩くので、まっすぐ向かう道筋が岩の並びを横切る拠点からは測らない
+--   （部隊の massugu。#114 の PM判断 2026-10-27 13:51 の4。単騎の decideTanki も同じ）
 -- - 選んだ行き先は、使えなくなるまで変えない（previous。同じ拠点の間を行き来しない）
 -- - 向かえる合流先が無い（その場で待つ）ときの場面を、物理的に通れない道・相手の制圧・候補が全部危険に分け、候補ごとに
 --   外した理由を求める（keiroShindan。#181 の経路なしの記録。判断は decideJonin のまま。通れないつながり・相手の拠点・
@@ -236,6 +239,11 @@ export type Butai = {
 	-- PM判断 2026-10-27 11:46 の3。増援は拠点を攻めないので、相手の拠点の手前にいても、道に沿って相手の拠点から離れる側の端へ
 	-- 向かえる。相手の拠点は今までどおり通り抜けない）。省くと今までどおり（一番近い端が相手の拠点なら、その拠点だけ）
 	ryotan: boolean?,
+	-- 最後に着いた拠点の範囲の外からは、道に沿わずに次の拠点の中心へまっすぐ歩くか（部隊を失った上忍のデータ。HoshinService の
+	-- routeOf）。渡すと、範囲の外にいる間は、今いる道の両端と岩を越えずに向かえる端（iwaHashiOf）も、まっすぐ向かう道筋が自分の軍を
+	-- 止める落石の岩の並びを横切る拠点を測り始めに入れない（#114 の PM判断 2026-10-27 13:51 の4。曲がった道の角の岩の並びの端の
+	-- そばでは、道に沿った側と岩の並びの側が食い違い、岩の端にかかる向きの端へ歩いて岩の手前で止まり続けた）。省くと今までどおり
+	massugu: boolean?,
 }
 
 -- 迎え撃つ候補の部隊（潜んでいる伏兵部隊は入れない）
@@ -716,6 +724,8 @@ end
 --   端の拠点だけ（iwaHashiOf。岩を越えた所で岩を落とされた部隊は、岩の向こうの最後にいた拠点へ引き返さず、今いる側の端から測る）
 -- - まっすぐ向かう拠点（最後にいた拠点・向かっている拠点）は、まっすぐ向かう道筋が自分の軍を止める落石の岩の並びを横切るなら
 --   入れない（yokogiruOf）
+-- - 最後に着いた拠点の範囲の外からまっすぐ歩く部隊を失った上忍（massugu）は、今いる道の両端と岩を越えずに向かえる端も、まっすぐ
+--   向かう道筋が岩の並びを横切るなら入れない（#114 の PM判断 2026-10-27 13:51 の4。歩く道筋と同じ線で見る）
 local function sourcesOf(
 	butai: Butai,
 	byId: { [string]: Kyoten },
@@ -727,6 +737,8 @@ local function sourcesOf(
 		return { [kyoten] = 0 }, kyoten, nil
 	end
 	local michi = nearestMichi(byId, tsunagariList, butai.position)
+	-- 道の端へも道に沿わずにまっすぐ歩く（部隊を失った上忍のデータが、最後に着いた拠点の範囲の外にいる。HoshinService の routeOf）
+	local massugu = butai.massugu == true and not butai.atKyoten
 	-- 今いる道が塞がれていて、岩のどちら側にいるか分かれば（上忍の hashi）、岩を越えずに向かえる拠点から測る（#129 の
 	-- PM判断 2026-10-22 09:45。最後に着いた拠点が岩の向こうでも、岩の手前で待ち続けない）
 	local hashi = butai.hashi
@@ -743,6 +755,14 @@ local function sourcesOf(
 	if not hashi then
 		local iwaHashi = iwaHashiOf(butai, byId, michi)
 		if iwaHashi then
+			if massugu then
+				-- 道に沿えば岩の手前の側の端でも、まっすぐ歩く道筋が岩の並び（角の岩の端など）にかかれば向かわない（#114）
+				for id in table.clone(iwaHashi) do
+					if yokogiruOf(butai, { x = byId[id].x, z = byId[id].z }) then
+						iwaHashi[id] = nil
+					end
+				end
+			end
 			return iwaHashi, nil, michi
 		end
 	end
@@ -772,8 +792,8 @@ local function sourcesOf(
 		then
 			return
 		end
-		-- まっすぐ向かう道筋が、自分の軍を止める落石の岩の並びを横切る拠点へは向かわない（#99）
-		if item and length == nil and yokogiruOf(butai, { x = item.x, z = item.z }) then
+		-- まっすぐ向かう道筋が、自分の軍を止める落石の岩の並びを横切る拠点へは向かわない（#99。まっすぐ歩く上忍は今いる道の両端も。#114）
+		if item and (length == nil or massugu) and yokogiruOf(butai, { x = item.x, z = item.z }) then
 			return
 		end
 		if item and sources[item.id] == nil then
@@ -1516,6 +1536,7 @@ local function joninSekaiOf(
 		atKyoten = jonin.atKyoten,
 		hashi = jonin.hashi,
 		iwa = jonin.iwa,
+		massugu = true,
 	}
 	local reach = reachOf(walker, walkList, tsunagari)
 	local connected = Hoshin.honjinConnected(ownList, tsunagari, gun) or {}
@@ -1856,6 +1877,7 @@ function Hoshin.decideTanki(
 		previous = previous,
 		hashi = jonin.hashi,
 		iwa = jonin.iwa,
+		massugu = true,
 	}
 	if mode == "Zoen" and hoshin then
 		walker.hoshin = hoshin.hoshin
