@@ -9,8 +9,8 @@
 --   - 注目の拠点。カメラの水平の向きから左右 FocusAngle 度以内にある拠点のうち、プレイヤーから一番近いもの
 --     （中にいる拠点は除く）。NearDistance より遠い拠点が候補になるのは、注目の拠点のときだけ（いつも1つまで）
 --   - 今使える秘計の地点。その地点を対象にする秘計を持ち込んでまだ使っておらず、地点が秘計の対象になる距離
---     （Hikei 節の TargetRange）の内にある落石地点と大火計地域（usable）。道の障壁の通れる範囲と重ならない（誰も入れない）
---     大火計地域は、秘計が対象に選ばないので除く（#124 の PM判断 2026-10-27 の暫定 C）
+--     （Hikei 節の TargetRange）の内にある落石地点と大火計地域（usable）。秘計に使えない地点（tsukaeru。誰も入れない
+--     大火計地域（#124 の PM判断 2026-10-27 の暫定 C）と、岩が落ちている落石地点（#114 の PM判断 2026-10-27 11:46））は除く
 --   - 近くのもの。プレイヤーから NearDistance 以内の拠点と秘計の地点（大火計地域は範囲の縁までの距離）
 -- - 中にいる拠点、注目の拠点、今使える秘計の地点、近くのもの（近い順）の順に置き、置いた名札と画面の上で重なる名札は
 --   出さない。出すのは拠点と秘計の地点の合計で MaxCount まで。注目の拠点を今使える秘計の地点と近くのものより先にするのは、
@@ -624,6 +624,26 @@ function LabelSentaku.holds(kind: Kind, mochikomi: { string }, used: { string })
 		and table.find(used, definition.hikei) == nil
 end
 
+-- 秘計の地点が、今その秘計に使える地点か（usable に渡す）。hairenai と iwa は地点 ID の集合で、大火計地域は hairenai だけを、
+-- 落石地点は iwa だけを見る。
+-- - hairenai は、道の障壁の通れる範囲と重ならない（誰も入れない）大火計地域。大火計が対象に選ばない（#124 の PM判断
+--   2026-10-27 の暫定 C）
+-- - iwa は、岩が落ちている落石地点（試合の終わりまで残す岩も）。岩のある地点には重ねて落とせず、AlreadyActive で断られる
+--   （#114 の PM判断 2026-10-27 11:46）。岩が消えたら使える地点に戻る
+function LabelSentaku.tsukaeru(
+	kind: Kind,
+	id: string,
+	hairenai: { [string]: boolean },
+	iwa: { [string]: boolean }
+): boolean
+	if kind == "Daikakei" then
+		return not hairenai[id]
+	elseif kind == "Rakuseki" then
+		return not iwa[id]
+	end
+	return true
+end
+
 -- 秘計の地点の、秘計の対象になる距離（Config.luau の Hikei 節の TargetRange）。秘計の地点でなければ nil
 local function rangeOf(kind: Kind): number?
 	local definition = CHITEN[kind]
@@ -632,11 +652,11 @@ end
 
 -- 今使える秘計の地点か。その地点を対象にする秘計を持ち込んでまだ使っておらず（held）、地点までの距離が
 -- 秘計の対象になる距離以内のとき。名札の説明もこのときだけ出す（chitenText）。
--- hairu が false の地点（道の障壁の通れる範囲と重ならない、誰も入れない大火計地域。秘計が対象に選ばない。#124 の PM判断
--- 2026-10-27 の暫定 C）は使える地点にしない。省くと入れる
-function LabelSentaku.usable(kind: Kind, distance: number, held: boolean, hairu: boolean?): boolean
+-- tsukaeru が false の地点（秘計に使えない地点。誰も入れない大火計地域と、岩が落ちている落石地点。LabelSentaku.tsukaeru）は
+-- 使える地点にしない。省くと使える
+function LabelSentaku.usable(kind: Kind, distance: number, held: boolean, tsukaeru: boolean?): boolean
 	local range = rangeOf(kind)
-	return held and hairu ~= false and range ~= nil and distance <= range
+	return held and tsukaeru ~= false and range ~= nil and distance <= range
 end
 
 -- 選んだ名札を「名前:理由」のカンマ区切りにする（確認用に LocalPlayer の Attribute に書く）

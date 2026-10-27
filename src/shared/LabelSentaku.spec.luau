@@ -946,6 +946,66 @@ test(
 	end
 )
 
+test(
+	"秘計に使える地点か（tsukaeru）は、大火計地域は誰も入れない地域だけを、落石地点は岩が落ちている地点だけを見る",
+	function()
+		local nashi: { [string]: boolean } = {}
+		-- 岩が落ちている落石地点（残す岩も同じ）は使えず、岩の無い落石地点は使える
+		expect(LabelSentaku.tsukaeru("Rakuseki", "R1", nashi, { R1 = true })).toBe(false)
+		expect(LabelSentaku.tsukaeru("Rakuseki", "R2", nashi, { R1 = true })).toBe(true)
+		expect(LabelSentaku.tsukaeru("Rakuseki", "R1", nashi, nashi)).toBe(true)
+		-- 誰も入れない大火計地域は使えず、ほかの地域は使える（#124 の暫定 C）
+		expect(LabelSentaku.tsukaeru("Daikakei", "D2", { D2 = true }, nashi)).toBe(false)
+		expect(LabelSentaku.tsukaeru("Daikakei", "D1", { D2 = true }, nashi)).toBe(true)
+		-- 岩は大火計地域を、誰も入れない地域は落石地点を変えない（同じ ID でも）
+		expect(LabelSentaku.tsukaeru("Daikakei", "X1", nashi, { X1 = true })).toBe(true)
+		expect(LabelSentaku.tsukaeru("Rakuseki", "X1", { X1 = true }, nashi)).toBe(true)
+		expect(LabelSentaku.tsukaeru("Kyoten", "R1", { R1 = true }, { R1 = true })).toBe(true)
+	end
+)
+
+test(
+	"岩が落ちている落石地点は、落石を持ち込んで近くにいても今使える地点にせず説明を出さず、岩が消えたら戻る。ほかの地点は変えない（#114）",
+	function()
+		local range = Config.Hikei.TargetRange.Rakuseki
+		local nashi: { [string]: boolean } = {}
+		local function usableOf(id: string, distance: number, held: boolean, iwa: { [string]: boolean }): boolean
+			return LabelSentaku.usable("Rakuseki", distance, held, LabelSentaku.tsukaeru("Rakuseki", id, nashi, iwa))
+		end
+		expect(usableOf("R1", 0, true, { R1 = true })).toBe(false)
+		expect(usableOf("R1", range, true, { R1 = true })).toBe(false)
+		expect(select(2, LabelSentaku.chitenText("Rakuseki", "R1", usableOf("R1", 0, true, { R1 = true }), false))).toBe(
+			nil
+		)
+		-- 岩が消えたら、今までどおり持ち込んでいて対象になる距離の内なら使える
+		expect(usableOf("R1", range, true, nashi)).toBe(true)
+		expect(select(2, LabelSentaku.chitenText("Rakuseki", "R1", usableOf("R1", 0, true, nashi), false)) ~= nil).toBe(
+			true
+		)
+		expect(usableOf("R1", range + 1, true, nashi)).toBe(false)
+		-- 落石を持たない人（持ち込んでいない・使った後）は、岩があっても無くても使えない（今までと同じ）
+		expect(usableOf("R1", 0, false, { R1 = true })).toBe(false)
+		expect(usableOf("R1", 0, false, nashi)).toBe(false)
+		-- ほかの落石地点と大火計地域は、R1 の岩で変わらない
+		expect(usableOf("R2", 0, true, { R1 = true })).toBe(true)
+		expect(LabelSentaku.usable("Daikakei", 0, true, LabelSentaku.tsukaeru("Daikakei", "D1", nashi, { R1 = true }))).toBe(
+			true
+		)
+		-- 今使える地点として優先しない（近くの名札としては出せる）。岩が落ちる前・落ちている間・消えた後を同じ状態で続けて選ぶ
+		local state = LabelSentaku.newState()
+		local function reasonsAt(now: number, iwa: { [string]: boolean }): { [string]: string }
+			local view = {
+				candidate("Rakuseki", "R1", { distance = 10, usable = usableOf("R1", 10, true, iwa), x = 400 }),
+				candidate("Rakuseki", "R2", { distance = 40, usable = usableOf("R2", 40, true, iwa), x = 880 }),
+			}
+			return reasonsOf(choose(view, state, now))
+		end
+		expect(reasonsAt(0, nashi)).toEqual({ ["Rakuseki/R1"] = "Usable", ["Rakuseki/R2"] = "Usable" })
+		expect(reasonsAt(1, { R1 = true })).toEqual({ ["Rakuseki/R1"] = "Near", ["Rakuseki/R2"] = "Usable" })
+		expect(reasonsAt(2, nashi)).toEqual({ ["Rakuseki/R1"] = "Usable", ["Rakuseki/R2"] = "Usable" })
+	end
+)
+
 test("カメラの向きと名札への向きの角度は水平だけで測る", function()
 	expect(LabelSentaku.yawAngle(0, 0, 0, -1, 0, -100)).toBeNear(0)
 	expect(LabelSentaku.yawAngle(0, 0, 0, -1, 100, 0)).toBeNear(90)

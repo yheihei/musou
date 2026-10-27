@@ -44,9 +44,9 @@
 --   イベントシーンの再生中と、キャラクターがいない間（倒れて再出撃を待つ間など）は出さない。固定札も猶予なしで消し、
 --   選び方の状態ごと片付ける（前の拠点を残さない）
 -- - 秘計を持ち込んでいるかは Player の Attribute（HikeiMochikomi・HikeiUsed）から読む
--- - 道の障壁の通れる範囲と重ならない（誰も入れない）大火計地域は、大火計が対象に選ばないので、今使える地点にしない（説明を
---   添えず、使える地点として優先しない。名札・旗・枠は出す）。地域の ID は、サーバーが障壁のフォルダー（workspace.MichiShoheki）の
---   Attribute の DaikakeiHairenai に書く。障壁を置いていない間はフォルダーが無く、今までと同じ（#124 の PM判断 2026-10-27 の暫定 C）
+-- - 秘計に使えない地点は今使える地点にしない（LabelSentaku.tsukaeru。説明を添えず、使える地点として優先しない。名札・旗・枠は出す）。
+--   誰も入れない大火計地域は障壁のフォルダー（workspace.MichiShoheki）の Attribute の DaikakeiHairenai で（障壁が無ければ無い。#124）、
+--   岩が落ちている落石地点（残す岩も）は RakusekiService が workspace.Hikei.Rakuseki に地点 ID の名前で置く岩のモデルで読む（#114）
 -- - 窓口の ShowLabelId が Player の Attribute の LabelId を true にしたら、名札と固定札に拠点 ID と地点 ID を添える（開発確認用）
 -- - テストプレイでの確認用に、選んだ名札（「種類/ID:理由」をカンマでつないだ文字列。LabelSentaku.describe）を
 --   LocalPlayer の Attribute の LabelSentaku に、注目の拠点（「Kyoten/拠点 ID」。無ければ空）を LabelSentakuFocus に、
@@ -691,6 +691,23 @@ local function watchHyorokoFuda()
 	end)
 end
 
+-- 秘計の落石の岩。RakusekiService が workspace の Hikei（HikeiService.folderOf）の下の Rakuseki に、岩を落とした落石地点の
+-- ID の名前の Model で置き、岩が消えたら消す
+local RAKUSEKI_FOLDER = "Rakuseki"
+
+-- 岩が落ちている落石地点の ID の集合（試合の終わりまで残す岩も）。岩が無ければ空
+local function iwaOf(): { [string]: boolean }
+	local result: { [string]: boolean } = {}
+	local root = workspace:FindFirstChild(HIKEI_FOLDER)
+	local folder = root and root:FindFirstChild(RAKUSEKI_FOLDER)
+	if folder then
+		for _, model in folder:GetChildren() do
+			result[model.Name] = true
+		end
+	end
+	return result
+end
+
 local function update()
 	local camera = workspace.CurrentCamera
 	local root = rootOf()
@@ -720,6 +737,8 @@ local function update()
 	local shoheki = workspace:FindFirstChild(MichiShoheki.FOLDER)
 	local hairenai =
 		MichiShoheki.decodeHairenai(if shoheki then shoheki:GetAttribute(MichiShoheki.HAIRENAI_ATTRIBUTE) else nil)
+	-- 岩が落ちている落石地点（重ねて落とせない）
+	local iwa = iwaOf()
 	local cameraFrame = camera.CFrame
 	local eye = cameraFrame.Position
 	local look = cameraFrame.LookVector
@@ -835,9 +854,11 @@ local function update()
 			local dx, dz = here.X - marker.Position.X, here.Z - marker.Position.Z
 			distance = math.sqrt(dx * dx + dz * dz)
 		end
-		-- 説明は、今その秘計を使える地点だけに添える。誰も入れない大火計地域は、大火計が対象に選ばないので使える地点にしない
-		local hairu = item.kind ~= "Daikakei" or not hairenai[item.id]
-		local usable = LabelSentaku.usable(item.kind, distance, LabelSentaku.holds(item.kind, mochikomi, used), hairu)
+		-- 説明は、今その秘計を使える地点だけに添える。誰も入れない大火計地域（大火計が対象に選ばない）と、岩が落ちている
+		-- 落石地点（AlreadyActive で断られる）は使える地点にしない
+		local tsukaeru = LabelSentaku.tsukaeru(item.kind, item.id, hairenai, iwa)
+		local usable =
+			LabelSentaku.usable(item.kind, distance, LabelSentaku.holds(item.kind, mochikomi, used), tsukaeru)
 		local title, detail = LabelSentaku.chitenText(item.kind, item.id, usable, showId)
 		local width = if detail then WIDE_WIDTH else SHORT_WIDTH
 		local height = if detail then TWO_LINE_HEIGHT else ONE_LINE_HEIGHT
