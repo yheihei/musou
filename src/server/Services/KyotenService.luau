@@ -48,7 +48,9 @@
 --   下忍の個体と窓口で出した敵は攻める軍に数えない（部隊と上忍のデータの位置で数える）。伏兵の奇襲のきっかけで攻撃しない隙の
 --   間の上忍・首領（JoninService.isAtozusari。#113）は、時間に比例した減りの攻める軍から除く（補充と救援の判断には数えたまま）。
 --   減りは TickInterval ごとに積み、Kyoten 節の MushubiKankaku ごと・減りが止まったとき・耐久を減らしきるときにまとめて
---   耐久に書く（補充の待ちを細かく数えるために TickInterval を短くしても、耐久の書き換えと複製は細かくしない）
+--   耐久に書く（補充の待ちを細かく数えるために TickInterval を短くしても、耐久の書き換えと複製は細かくしない）。
+--   C の加速の分（MushubiKasoku）を先に、残り（Mushubi）を後に書き、先の分で制圧したら残りは書かない（制圧で余った分は持ち越さず、
+--   取った軍の拠点を減らさない）
 -- - 近方の将の拠点の攻撃（#134 の PM判断 2026-10-24 朝「近方では将が実際に拠点へ攻撃し、その攻撃に対応して耐久が減る形を優先」。
 --   決まりは ReplicatedStorage.Shared.KyotenKogeki、値は Config.luau の Kyoten 節の JoninKogeki）。個体として出ている、部隊を率いない
 --   相手の軍の上忍（単騎を含む。首領・挑発で誘い出された上忍・ほかの拠点へ向かう上忍は除く）が、守備のいない拠点の範囲の中で
@@ -1195,10 +1197,12 @@ local function tick(dt: number)
 			tame and (amount <= 0 or tame.elapsed >= Config.Kyoten.MushubiKankaku or tame.amount >= entry.state.taikyu)
 		then
 			mushubiTame[id] = nil
+			-- 加速の分で制圧したら、残りの分は書かない（制圧で余った分は持ち越さず、取った軍の拠点を減らさない）
+			local captured = false
 			if tame.kasoku > 0 then
-				KyotenService.damage(id, tame.kasoku, "MushubiKasoku")
+				captured = KyotenService.damage(id, tame.kasoku, "MushubiKasoku")
 			end
-			if tame.amount - tame.kasoku > 0 then
+			if not captured and tame.amount - tame.kasoku > 0 then
 				KyotenService.damage(id, tame.amount - tame.kasoku, "Mushubi")
 			end
 		end
