@@ -2,6 +2,8 @@
 -- プレイヤーの被ダメージの窓口。敵・秘計など、プレイヤーにダメージを与える処理はすべて damage を通す。
 -- 無敵・ガード・防御の軽減・反応・奥義ゲージの増加は ReplicatedStorage.Shared.Damage が決める。
 -- ここは体力を減らし、奥義ゲージを足し、のけぞり・ダウン・ガードの硬直を ActionService で始める。
+-- ガードで防ぐのはガードを押している間（ActionService.isGuardHeld）だけ。ガードを離した後に残ったガードで受けた硬直の最中は、
+-- 正面からもガードしていないときと同じに受ける（#56 の PM判断 2026-10-27 13:51 の2。判断は Damage.luau）。
 -- 効果音は、体力が減ったときに被弾（Hurt）、ガードで受けたときに Guard、ダウンしたときに Down を、プレイヤーの位置で鳴らす。
 -- 吹き飛びと打ち上げでは、被弾とダウンの音が一緒に鳴る。
 -- ガードで受けた（正面のガードが成り立った）ときは、ガードで受けた硬直を始めた後に ActionService.guardSeiko で知らせる
@@ -176,6 +178,7 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 		invulnerableUntil = record.invulnerableUntil,
 		flinchImmuneUntil = record.flinchImmuneUntil,
 		noFlinch = isNoFlinch(player),
+		guardHeld = ActionService.isGuardHeld(player),
 		position = root.Position,
 		facing = root.CFrame.LookVector,
 		airborne = ActionService.isAirborne(player),

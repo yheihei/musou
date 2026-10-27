@@ -4,8 +4,11 @@
 --
 -- - 奥義の最中、緊急回避を始めてから Invulnerable 秒、ガードカウンターを始めてから Hogo 秒（立ち上がりだけ。#56 の PM判断
 --   2026-10-24 13:34）、出現直後の ForceField を持つ間は無敵で、何も起きない
--- - ガードの最中（ガードで受けた硬直を含む）に正面から受けた攻撃は、被ダメージ 0 で短い硬直だけ起こす。
+-- - ガードを押している間の、ガードの最中（ガードで受けた硬直を含む）に正面から受けた攻撃は、被ダメージ 0 で短い硬直だけ起こす。
 --   ガードできない攻撃（秘計の火や爆発）は、ガードの最中でも受ける
+-- - ガードを離した後に残ったガードで受けた硬直の最中は、ガードの最中とみなさない。正面からの攻撃もガードしていないときと同じに
+--   受け（被ダメージ・奥義ゲージと、のけぞり・ダウンの決まり）、硬直をやり直さない（#56 の PM判断 2026-10-27 13:51 の2。
+--   離したのに硬直をやり直し続けて動けず、無傷のままにしない）。硬直そのものは縮めず、明けたら待機に戻る
 -- - 与ダメージは Stats.damage で求め、威力を受ける側の防御で軽減する
 -- - のけぞりは、明けてから FlinchImmunity 秒の間は起こさない（ダメージは受ける）
 -- - のけぞらない状態（秘計の鬼神化）では、のけぞりを起こさない（ダメージは受け、吹き飛びと打ち上げはダウンになる）。
@@ -50,6 +53,9 @@ export type Defender = {
 	flinchImmuneUntil: number,
 	-- のけぞらない状態か（秘計の鬼神化）。省くと false
 	noFlinch: boolean?,
+	-- ガードのボタンを押しているか。省くと押している（ガードの最中なら押したまま）。false なら、ガードを離した後に残った
+	-- ガードで受けた硬直の最中も、ガードで防がない
+	guardHeld: boolean?,
 	-- 受ける側の位置と向き。ガードの正面の判定と押し戻す向きに使う
 	position: vector,
 	facing: vector,
@@ -94,9 +100,13 @@ local GUARD_ACTIONS: { [string]: boolean } = {
 	GuardHit = true,
 }
 
--- ガードの最中に、正面から来たガードで防げる攻撃か
+-- ガードを押している間のガードの最中に、正面から来たガードで防げる攻撃か
 function Damage.isGuarded(defender: Defender, attack: Attack): boolean
 	if attack.guardable == false or defender.action == nil or not GUARD_ACTIONS[defender.action] then
+		return false
+	end
+	if defender.guardHeld == false then
+		-- ガードを離した後に残ったガードで受けた硬直（#56）
 		return false
 	end
 	return Guard.isFront(defender.position, defender.facing, attack.origin, Config.Guard.Angle)

@@ -112,6 +112,190 @@ test("ガードしていなければ正面からの攻撃も受ける", function
 	expect(Damage.resolve(defender(), attack(30, "Flinch"), 10).result).toBe("Hit")
 end)
 
+test(
+	"ガードを押したまま正面から続けて受けると、毎回被ダメージ 0 でガードの硬直をやり直す（今までどおり）",
+	function()
+		-- 押している（guardHeld が true）か、省いたとき
+		for index = 1, 2 do
+			local held: boolean? = if index == 1 then true else nil
+			for i = 0, 5 do
+				local action = if i == 0 then "Guard" else "GuardHit"
+				local now = 10 + i * 0.1
+				local outcome = Damage.resolve(
+					defender({ action = action, startedAt = now - 0.1, guardHeld = held }),
+					attack(30, "Flinch"),
+					now
+				)
+				expect(outcome.result).toBe("Guard")
+				expect(outcome.amount).toBe(0)
+				expect(outcome.action).toBe("GuardHit")
+				expect(outcome.gauge).toBe(0)
+			end
+		end
+	end
+)
+
+test(
+	"ガードを離した後に残ったガードで受けた硬直の最中は、正面からもガードしていないときと同じに受け、硬直をやり直さない（#56）",
+	function()
+		for _, reaction in Damage.reactions do
+			for _, immuneUntil in { 0, 20 } do
+				local released = Damage.resolve(
+					defender({
+						action = "GuardHit",
+						startedAt = 9.9,
+						guardHeld = false,
+						flinchImmuneUntil = immuneUntil,
+					}),
+					attack(30, reaction),
+					10
+				)
+				local idle = Damage.resolve(defender({ flinchImmuneUntil = immuneUntil }), attack(30, reaction), 10)
+				expect(released.result).toBe("Hit")
+				expect(released.amount).toBeNear(idle.amount)
+				expect(released.amount > 0).toBe(true)
+				expect(released.gauge).toBeNear(idle.gauge)
+				expect(released.action).toBe(idle.action)
+				expect(released.invulnerableUntil).toBe(idle.invulnerableUntil)
+				expect(released.flinchImmuneUntil).toBe(idle.flinchImmuneUntil)
+				expect(released.oshimodoshi ~= nil).toBe(idle.oshimodoshi ~= nil)
+				expect(released.action ~= "GuardHit").toBe(true)
+			end
+		end
+		-- のけぞらない間でなければのけぞり、のけぞらない間ならダメージだけで反応しない（硬直を延ばさない）
+		local flinch = Damage.resolve(
+			defender({ action = "GuardHit", startedAt = 9.9, guardHeld = false }),
+			attack(30, "Flinch"),
+			10
+		)
+		expect(flinch.action).toBe("Flinch")
+		local immune = Damage.resolve(
+			defender({ action = "GuardHit", startedAt = 9.9, guardHeld = false, flinchImmuneUntil = 20 }),
+			attack(30, "Flinch"),
+			10
+		)
+		expect(immune.action).toBe(nil)
+		-- 背後・ガードできない攻撃・無敵は今までどおり
+		expect(
+			Damage.resolve(
+				defender({ action = "GuardHit", guardHeld = false }),
+				{ origin = BEHIND, power = 30, reaction = "Flinch" },
+				10
+			).result
+		).toBe("Hit")
+		expect(
+			Damage.resolve(
+				defender({ action = "GuardHit", guardHeld = false, forceField = true }),
+				attack(30, "Flinch"),
+				10
+			).result
+		).toBe("Invulnerable")
+		-- 離している間の待機・攻撃中も、今までどおり受ける
+		expect(Damage.resolve(defender({ guardHeld = false }), attack(30, "Flinch"), 10).result).toBe("Hit")
+	end
+)
+
+-- 被ダメージの窓口（DamageService）と行動の状態遷移（ActionService）の流れ。ガードを押したまま、正面から 0.1 秒ごとに
+-- 受け続け、途中で離す。passHeld が false なら、ガードを押しているかを渡さない（前の決まり）。
+-- 離してからの、動ける（待機の）フレームの数・ガードで受けた回数・受けたダメージの回数・最後の行動を返す
+local function guardThenRelease(passHeld: boolean): (number, number, number, string?)
+	local guard: ActionState.Timeline = { Startup = 0, Active = math.huge, Recovery = 0, CancelFrom = 0, Advance = 0 }
+	local held = true
+	local function timelineOf(action: string): ActionState.Timeline?
+		if action == "Guard" then
+			return if held then guard else nil
+		end
+		return (Config.Action :: any)[action]
+	end
+	local frame = 1 / 60
+	local releaseAt = 1.05
+	local endAt = 4
+	local machine = ActionState.step(ActionState.new(), 0, "Guard", timelineOf)
+	local flinchImmuneUntil = 0
+	local nextHit = 0.1
+	local idleFrames, guarded, hurt = 0, 0, 0
+	local t = 0
+	while t <= endAt do
+		if held and t >= releaseAt then
+			-- ActionService の releaseGuard と同じ
+			held = false
+			machine = ActionState.discard(ActionState.finish(machine, "Guard"), "KinkyuKaihi")
+		end
+		machine = ActionState.step(machine, t, nil, timelineOf)
+		if t >= nextHit - 1e-9 then
+			nextHit += 0.1
+			local outcome = Damage.resolve(
+				defender({
+					action = machine.action,
+					startedAt = machine.startedAt,
+					flinchImmuneUntil = flinchImmuneUntil,
+					guardHeld = if passHeld then held else nil,
+				}),
+				attack(5, "Flinch"),
+				t
+			)
+			flinchImmuneUntil = outcome.flinchImmuneUntil
+			if not held then
+				if outcome.result == "Guard" then
+					guarded += 1
+				elseif outcome.amount > 0 then
+					hurt += 1
+				end
+			end
+			local reaction = outcome.action
+			if reaction then
+				machine = ActionState.interrupt(reaction, t, (Config.Action :: any)[reaction])
+			end
+		end
+		if not held and machine.action == nil then
+			idleFrames += 1
+		end
+		t += frame
+	end
+	return idleFrames, guarded, hurt, machine.action
+end
+
+test(
+	"ガードを押したまま正面から受け続けて離すと、残りの硬直とのけぞりの後は、受け続けても動ける（#56）",
+	function()
+		local idleFrames, guarded, hurt = guardThenRelease(true)
+		-- 離した後はガードで受けず、毎回ダメージを受ける（意図しない無敵にしない）
+		expect(guarded).toBe(0)
+		expect(hurt > 0).toBe(true)
+		-- 離してから 3 秒弱のうち、のけぞり（0.35 秒）と、のけぞらない間（1 秒）の後ののけぞりの間のほかは動ける
+		local flinch = ActionState.duration(Config.Action.Flinch)
+		local cycle = flinch + Config.Damage.FlinchImmunity
+		local seconds = 4 - 1.05
+		local maxLocked = (math.floor(seconds / cycle) + 1) * flinch + ActionState.duration(Config.Action.GuardHit)
+		expect(idleFrames / 60 >= seconds - maxLocked - 0.1).toBe(true)
+
+		-- 前の決まり（ガードを押しているかを見ない）なら、離した後も硬直をやり直し続けて動けず、無傷のまま
+		local oldIdle, oldGuarded, oldHurt, oldAction = guardThenRelease(false)
+		expect(oldIdle).toBe(0)
+		expect(oldGuarded > 20).toBe(true)
+		expect(oldHurt).toBe(0)
+		expect(oldAction).toBe("GuardHit")
+	end
+)
+
+test(
+	"ガードを離した後に残った硬直が明けた後の次の被弾と、押し直したガードは今までどおり",
+	function()
+		-- 硬直が明けて待機に戻った後は、ガードしていないときと同じにのけぞる
+		local after = Damage.resolve(defender({ guardHeld = false }), attack(30, "Flinch"), 10.3)
+		expect(after.result).toBe("Hit")
+		expect(after.action).toBe("Flinch")
+		-- 残った硬直の間にガードを押し直したら、正面はまたガードで受ける
+		local again = Damage.resolve(
+			defender({ action = "GuardHit", startedAt = 9.9, guardHeld = true }),
+			attack(30, "Flinch"),
+			10
+		)
+		expect(again.result).toBe("Guard")
+		expect(again.action).toBe("GuardHit")
+	end
+)
+
 test("攻撃中は無敵ではない", function()
 	local outcome = Damage.resolve(defender({ action = "Attack" }), attack(30, "Flinch"), 10)
 	expect(outcome.result).toBe("Hit")
