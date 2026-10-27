@@ -25,12 +25,21 @@
 --   隔てられていれば、その上忍はきっかけにせず（部隊を相手にしない形で姿を現すと、交戦も追撃も成り立たない空振りになるため）、
 --   残りの相手から選ぶ。いなければ潜み続ける。部隊を失った上忍と首領は、今までどおり本人だけを見る。除いた上忍は saegirareOf に
 --   率いる部隊の ID（butai）を添えて出す
+-- - 合流する前の増援の部隊（Unit の zoen がある部隊。将へ走る・岩の手前で待つ・その場で待つ・帰還中のどれも）の中心は、半径の中でも
+--   きっかけにしない（#113 の PM判断 2026-10-27 17:48「合流途上の増援部隊を伏兵の奇襲対象から一時的に外し、伏兵は潜伏を維持する」
+--   「敵味方共通」。交戦の始まり ButaiService.startKosen が増援との交戦を断るので、増援で奇襲すると姿を現して士気を下げるだけで
+--   交戦も追撃も隙も無い空振りになるため）。増援だけを除き、残りの相手（上忍と首領の本人・ほかの部隊の中心・プレイヤー）から
+--   今までの順と距離で選ぶ。増援しかいなければ潜み続ける。合流して増援の部隊が外れた後（兵は将の部隊に入る）と、上忍が撃破されて
+--   増援の印が外れた後（zoen が無い）は、今までどおりの相手。上忍の本人と首領のきっかけ・率いる部隊の見方・設置を断る判定
+--   （secchiAiteOf は増援の部隊も今までどおり数える）は変えない。半径の中で除いた増援は zoenHazushiOf で見る（窓口の DumpFukuhei。
+--   見通しは問わず、saegirareOf には出さない）
 -- - 奇襲した味方軍の伏兵部隊が攻略の方針に入るときの担当の拠点（tantoOf）は、奇襲した位置に一番近い自分の軍の拠点
 --
 -- 設置の制限（#113 の PM判断 2026-10-24 14:51「敵の目の前では伏兵を設置できない」）
 -- - 設置地点から SecchiKinshiRadius 以内（境界を含む）に生きている相手がいれば、伏兵を置かない（secchiFukaOf）。敵味方共通で、
 --   相手は相手の軍の、兵数のある潜んでいない部隊の中心・下忍の個体・倒れていない上忍と首領の本人（単騎・部隊を失った上忍も）と、
---   相手の軍がプレイヤーの軍ならプレイヤー。兵数の無い部隊・潜んでいる伏兵部隊の個体・倒れた上忍と首領は数えない
+--   相手の軍がプレイヤーの軍ならプレイヤー。兵数の無い部隊・潜んでいる伏兵部隊の個体・倒れた上忍と首領は数えない。合流する前の
+--   増援の部隊は、奇襲のきっかけからは外すが、ここでは今までどおり数える（#113 の PM判断 2026-10-27 17:48 は奇襲の対象だけ）
 -- - 部隊は中心と出ている個体の両方を見る。中心は奇襲の判定と同じ位置で、置いた直後に部隊の中心で奇襲しないため。個体は、部隊の
 --   中心が遠くても目の前に出ている兵を取りこぼさないため。上忍と首領の本人の位置は呼ぶ側が渡す（個体が出ていれば個体の位置）
 -- - 設置地点から落石の岩か道の障壁の壁に隔てられた相手は、SecchiKinshiRadius の内でも断る相手にしない（#114 の PM判断
@@ -74,6 +83,9 @@ export type Unit = {
 	heisu: number,
 	-- 潜んでいる伏兵部隊か
 	fukuhei: boolean?,
+	-- 合流する前の増援の部隊なら、合流する上忍のキャラクター ID（ButaiService.zoenOf。奇襲のきっかけにしない。#113 の PM判断
+	-- 2026-10-27 17:48）。増援でなければ nil
+	zoen: string?,
 }
 
 -- 上忍か首領の本人
@@ -119,6 +131,17 @@ export type Saegirare = {
 	-- 上忍の本人は見通せるが、交戦の相手にする率いる部隊の中心が隔てられて除いたときの、その部隊の ID（#114 の PM判断
 	-- 2026-10-27 13:51 の1）。本人が隔てられたときと、上忍の本人でない相手は nil
 	butai: string?,
+}
+
+-- 奇襲の判定で、半径の中に中心があるのに合流する前の増援の部隊なのできっかけから外した部隊（zoenHazushiOf。#113 の PM判断
+-- 2026-10-27 17:48）
+export type ZoenHazushi = {
+	-- 増援の部隊 ID
+	id: string,
+	-- 伏兵部隊から部隊の中心までの水平の距離
+	distance: number,
+	-- 合流する上忍のキャラクター ID
+	zoen: string,
 }
 
 -- 伏兵の設置の判定（secchiAiteOf）に渡す、下忍の個体
@@ -259,8 +282,9 @@ end
 
 -- 伏兵部隊 fukuhei の奇襲のきっかけの候補を、見る順（jun）・近い順・一覧の順に並べて返す。上忍と首領の本人は、味方軍の伏兵部隊に
 -- joninList を渡したときだけ、倒れていない相手の軍の上忍（首領を除く）と首領を JoninKishuRadius 以内で見る（#113 の PM判断
--- 2026-10-21 19:57。上忍は部隊より先、首領は部隊の後。2026-10-24 00:40）。部隊は相手の軍の兵数のある潜んでいない部隊の中心、
--- プレイヤーは相手の軍がプレイヤーの軍のときだけ、どちらも KishuRadius 以内
+-- 2026-10-21 19:57。上忍は部隊より先、首領は部隊の後。2026-10-24 00:40）。部隊は相手の軍の兵数のある潜んでいない部隊の中心
+-- （合流する前の増援の部隊は除く。#113 の PM判断 2026-10-27 17:48）、プレイヤーは相手の軍がプレイヤーの軍のときだけ、どちらも
+-- KishuRadius 以内
 local function kohoOf(fukuhei: Unit, units: { Unit }, players: { Point }, p: Params, joninList: { Jonin }?): { Koho }
 	local opponent = Gun.opponentOf(fukuhei.gun)
 	local result: { Koho } = {}
@@ -287,7 +311,8 @@ local function kohoOf(fukuhei: Unit, units: { Unit }, players: { Point }, p: Par
 		end
 	end
 	for _, unit in units do
-		if isAite(unit, opponent) then
+		-- 将へ走る増援は交戦を始められない（ButaiService.startKosen が断る）ので、きっかけにしない（zoenHazushiOf で見る）
+		if isAite(unit, opponent) and not unit.zoen then
 			add("Butai", 2, unit.id, unit, unit.position, p.KishuRadius)
 		end
 	end
@@ -336,7 +361,8 @@ end
 -- 省くと上忍と首領の本人では奇襲しない）。見る順は、上忍の本人 → 相手の部隊の中心 → 首領の本人 → プレイヤーで、同じ順の中では
 -- 一番近い相手（同じ距離なら一覧の先）。mitooshi を渡すと、伏兵部隊からの間を落石の岩か道の障壁の壁が隔てる相手（mitooshi が
 -- false）を除いて選ぶ（#114 の PM判断 2026-10-27 11:46。省くと距離だけで見る）。上忍の本人は、率いる部隊の中心が隔てられていても
--- 除く（#114 の PM判断 2026-10-27 13:51 の1）
+-- 除く（#114 の PM判断 2026-10-27 13:51 の1）。合流する前の増援の部隊（Unit の zoen）の中心は、mitooshi にかかわらずきっかけに
+-- しない（#113 の PM判断 2026-10-27 17:48）
 function Fukuhei.kishuOf(
 	fukuhei: Unit,
 	units: { Unit },
@@ -386,6 +412,35 @@ function Fukuhei.saegirareOf(
 			})
 		end
 	end
+	return result
+end
+
+-- 伏兵部隊 fukuhei の奇襲の判定（kishuOf）で、相手の軍の兵数のある潜んでいない部隊の中心が KishuRadius 以内にあるのに、合流する前の
+-- 増援の部隊なのできっかけから外した部隊を、近い順（距離が同じなら一覧の先）に返す（#113 の PM判断 2026-10-27 17:48。窓口の
+-- DumpFukuhei で見る）。岩か壁に隔てられているかは問わない（隔てられた増援も、ここに出して saegirareOf には出さない）
+function Fukuhei.zoenHazushiOf(fukuhei: Unit, units: { Unit }, params: Params?): { ZoenHazushi }
+	local p = params or Config.Fukuhei
+	local opponent = Gun.opponentOf(fukuhei.gun)
+	local result: { ZoenHazushi } = {}
+	local order: { [ZoenHazushi]: number } = {}
+	for _, unit in units do
+		local zoen = unit.zoen
+		if zoen and isAite(unit, opponent) then
+			local gap = distance(fukuhei.position, unit.position)
+			if gap <= p.KishuRadius then
+				local item: ZoenHazushi = { id = unit.id, distance = gap, zoen = zoen }
+				table.insert(result, item)
+				order[item] = #result
+			end
+		end
+	end
+	-- 近い順（table.sort は同じ距離の並びを保たないので、足した順を添えて比べる）
+	table.sort(result, function(a: ZoenHazushi, b: ZoenHazushi): boolean
+		if a.distance ~= b.distance then
+			return a.distance < b.distance
+		end
+		return order[a] < order[b]
+	end)
 	return result
 end
 

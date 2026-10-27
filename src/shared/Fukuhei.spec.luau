@@ -998,6 +998,209 @@ test(
 	end
 )
 
+-- 合流する前の増援の部隊（#113 の PM判断 2026-10-27 17:48「合流途上の増援部隊を伏兵の奇襲対象から一時的に外し、伏兵は潜伏を
+-- 維持する」「敵味方共通」「増援が合流して通常の対象になった後は、既存の距離・見通し・対象条件に従い」）
+
+-- 上忍 joninId へ合流する前の増援の部隊（FukuheiService の unitOf が ButaiService.zoenOf を添えるのと同じ形）
+local function zoenUnit(id: string, gun: any, x: number, z: number, joninId: string, heisu: number?): Fukuhei.Unit
+	local result = unit(id, gun, x, z, heisu or 5)
+	result.zoen = joninId
+	return result
+end
+
+test(
+	"増援の部隊の中心しか半径の中にいなければ奇襲せず潜み続け、外した増援は zoenHazushiOf に近い順で合流する上忍とともに出る",
+	function()
+		local units = {
+			zoenUnit("Zoen2", "Tekigun", 0, 30, "Jonin1"),
+			zoenUnit("Zoen1", "Tekigun", 10, 0, "Jonin2"),
+			zoenUnit("Soto", "Tekigun", 41, 0, "Jonin1"),
+			zoenUnit("Kara", "Tekigun", 5, 5, "Jonin1", 0),
+		}
+		expect(Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS)).toBe(nil)
+		-- 上忍と首領の本人を渡しても、半径の外なら増援では奇襲しない
+		expect(Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, { jonin("Jonin1", "Tekigun", 0, 200, nil) })).toBe(
+			nil
+		)
+		-- 半径の外の増援と兵数の無い増援は出さない
+		local hazushi = Fukuhei.zoenHazushiOf(MIKATA_FUKUHEI, units, PARAMS)
+		expect(#hazushi).toBe(2)
+		expect(hazushi[1].id).toBe("Zoen1")
+		expect(hazushi[1].distance).toBe(10)
+		expect(hazushi[1].zoen).toBe("Jonin2")
+		expect(hazushi[2].id).toBe("Zoen2")
+		expect(hazushi[2].distance).toBe(30)
+		expect(hazushi[2].zoen).toBe("Jonin1")
+		-- 増援は隔てられた相手ではないので、saegirareOf には出ない
+		expect(#Fukuhei.saegirareOf(MIKATA_FUKUHEI, units, {}, PARAMS, nil, mitooshiOf({}, nil))).toBe(0)
+	end
+)
+
+test(
+	"増援と通常の部隊がどちらも半径の中なら、増援のほうが近くても通常の部隊で奇襲し、交戦の相手もその部隊",
+	function()
+		local zoenButai = zoenUnit("Zoen1", "Tekigun", 0, 10, "Jonin1")
+		local teki = unit("Teki2", "Tekigun", 0, 35)
+		for _, units in { { zoenButai, teki }, { teki, zoenButai } } do
+			local kishu = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS) :: Fukuhei.Kishu
+			expect(kishu.kikkake).toBe("Butai")
+			expect(kishu.target).toBe("Teki2")
+			expect(kishu.distance).toBe(35)
+			local hazushi = Fukuhei.zoenHazushiOf(MIKATA_FUKUHEI, units, PARAMS)
+			expect(#hazushi).toBe(1)
+			expect(hazushi[1].id).toBe("Zoen1")
+		end
+		-- 部隊を率いる上忍（本人 38）がいれば、今までどおり上忍の本人が先で、相手は率いる部隊（増援ではない）
+		local jonins = { jonin("Jonin1", "Tekigun", 0, 38, "Teki1") }
+		local withLed = { zoenButai, teki, unit("Teki1", "Tekigun", 0, 120) }
+		local honnin = Fukuhei.kishuOf(MIKATA_FUKUHEI, withLed, {}, PARAMS, jonins) :: Fukuhei.Kishu
+		expect(honnin.kikkake).toBe("Jonin")
+		expect(honnin.target).toBe("Teki1")
+	end
+)
+
+test(
+	"増援の印が無ければ（上忍が撃破されて印が外れた部隊・合流した後の将の部隊）、今までどおり一番近い部隊で奇襲する",
+	function()
+		-- 印を外した後（ButaiService.setZoen の nil）の部隊は、通常の部隊と同じ
+		local hazureta = unit("Zoen1", "Tekigun", 0, 10, 5)
+		local units = { hazureta, unit("Teki2", "Tekigun", 0, 35) }
+		local kishu = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS) :: Fukuhei.Kishu
+		expect(kishu.kikkake).toBe("Butai")
+		expect(kishu.target).toBe("Zoen1")
+		expect(kishu.distance).toBe(10)
+		expect(#Fukuhei.zoenHazushiOf(MIKATA_FUKUHEI, units, PARAMS)).toBe(0)
+		-- 合流した後は増援の部隊が外れ、兵は将の部隊に入る（将の部隊の中心で今までどおり奇襲する）
+		local gouryu = Fukuhei.kishuOf(MIKATA_FUKUHEI, { unit("Teki1", "Tekigun", 0, 12, 35) }, {}, PARAMS) :: Fukuhei.Kishu
+		expect(gouryu.target).toBe("Teki1")
+		-- 同じ位置の増援が、印を持つ間は奇襲せず、印が外れた次の判定で奇襲する
+		local before = zoenUnit("Zoen3", "Tekigun", 20, 0, "Jonin1")
+		expect(Fukuhei.kishuOf(MIKATA_FUKUHEI, { before }, {}, PARAMS)).toBe(nil)
+		before.zoen = nil
+		expect((Fukuhei.kishuOf(MIKATA_FUKUHEI, { before }, {}, PARAMS) :: Fukuhei.Kishu).target).toBe("Zoen3")
+	end
+)
+
+test(
+	"上忍の本人がきっかけの判定は、近くを走る増援の有無で変わらない（部隊を率いる上忍・部隊を失って増援を待つ上忍・半径の外の上忍）",
+	function()
+		-- 部隊を率いる上忍（本人 38、率いる部隊は遠く 120）と、その上忍へ走る増援（10）
+		local jonins = { jonin("Jonin1", "Tekigun", 0, 38, "Teki1") }
+		local withZoen = { unit("Teki1", "Tekigun", 0, 120), zoenUnit("Zoen1", "Tekigun", 0, 10, "Jonin1") }
+		local without = { unit("Teki1", "Tekigun", 0, 120) }
+		for _, units in { withZoen, without } do
+			local kishu = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, jonins) :: Fukuhei.Kishu
+			expect(kishu.kikkake).toBe("Jonin")
+			expect(kishu.jonin).toBe("Jonin1")
+			expect(kishu.target).toBe("Teki1")
+			expect(kishu.distance).toBe(38)
+		end
+		-- 部隊を失った上忍の本人（30）は、走って来る増援（5）が近くても本人で奇襲する（交戦する部隊は無い。今までどおり）
+		local tanki = { jonin("Jonin2", "Tekigun", 30, 0, nil) }
+		for _, units in { { zoenUnit("Zoen2", "Tekigun", 5, 0, "Jonin2") }, {} } do
+			local kishu = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, tanki) :: Fukuhei.Kishu
+			expect(kishu.kikkake).toBe("Jonin")
+			expect(kishu.jonin).toBe("Jonin2")
+			expect(kishu.target).toBe(nil)
+			expect(kishu.distance).toBe(30)
+		end
+		-- 上忍が半径の外なら、増援だけでは奇襲しない
+		local far = { jonin("Jonin1", "Tekigun", 0, 41, "Teki1") }
+		expect(Fukuhei.kishuOf(MIKATA_FUKUHEI, withZoen, {}, PARAMS, far)).toBe(nil)
+		-- 首領の本人は部隊の後の順。増援を外すので、増援が近くても首領で奇襲する
+		local shuryo = { jonin("Shuryo1", "Tekigun", 0, -30, nil, false, true) }
+		local kishu = Fukuhei.kishuOf(
+			MIKATA_FUKUHEI,
+			{ zoenUnit("Zoen3", "Tekigun", 0, 5, "Jonin1") },
+			{},
+			PARAMS,
+			shuryo
+		) :: Fukuhei.Kishu
+		expect(kishu.kikkake).toBe("Jonin")
+		expect(kishu.jonin).toBe("Shuryo1")
+		expect(kishu.target).toBe(nil)
+	end
+)
+
+test(
+	"敵軍の伏兵部隊も、味方軍の増援だけでは奇襲せず、プレイヤーか味方軍の通常の部隊がいればその相手で奇襲する",
+	function()
+		local teki = unit("Fukuhei2", "Tekigun", 0, 0, 20, true)
+		local units = { zoenUnit("MikataZoen1", "Mikatagun", 0, 10, "Mikata3") }
+		expect(Fukuhei.kishuOf(teki, units, {}, PARAMS)).toBe(nil)
+		local hazushi = Fukuhei.zoenHazushiOf(teki, units, PARAMS)
+		expect(#hazushi).toBe(1)
+		expect(hazushi[1].id).toBe("MikataZoen1")
+		expect(hazushi[1].zoen).toBe("Mikata3")
+		-- プレイヤー（部隊の後の順）がいれば、増援が近くてもそのプレイヤーで奇襲する
+		local players = { { x = 0, z = -30 } }
+		local player = Fukuhei.kishuOf(teki, units, players, PARAMS) :: Fukuhei.Kishu
+		expect(player.kikkake).toBe("Player")
+		expect(player.target).toBe(nil)
+		expect(player.distance).toBe(30)
+		-- 味方軍の通常の部隊がいれば、プレイヤーより先にその部隊
+		local withButai = { units[1], unit("Mikata1", "Mikatagun", 0, 38) }
+		local butai = Fukuhei.kishuOf(teki, withButai, players, PARAMS) :: Fukuhei.Kishu
+		expect(butai.kikkake).toBe("Butai")
+		expect(butai.target).toBe("Mikata1")
+		-- 自分の軍（敵軍）の増援は、もともと相手ではない
+		expect(#Fukuhei.zoenHazushiOf(teki, { zoenUnit("TekiZoen1", "Tekigun", 0, 10, "Jonin1") }, PARAMS)).toBe(0)
+		expect(#Fukuhei.zoenHazushiOf(MIKATA_FUKUHEI, units, PARAMS)).toBe(0)
+	end
+)
+
+test(
+	"岩越しの増援も zoenHazushiOf に出して saegirareOf には出さず、見通せる増援と岩越しの部隊しかいなければ潜み続ける",
+	function()
+		local mitooshi = mitooshiOf({ IWA }, nil)
+		-- 見通せる増援（南 10）と岩越しの増援（北 30）と、岩越しの通常の部隊（北 30）
+		local units = {
+			zoenUnit("Zoen1", "Tekigun", 0, 10, "Jonin1"),
+			zoenUnit("Zoen2", "Tekigun", 5, -30, "Jonin1"),
+			unit("Iwagoshi", "Tekigun", 0, -30),
+		}
+		expect(Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, nil, mitooshi)).toBe(nil)
+		local saegirare = Fukuhei.saegirareOf(MIKATA_FUKUHEI, units, {}, PARAMS, nil, mitooshi)
+		expect(#saegirare).toBe(1)
+		expect(saegirare[1].id).toBe("Iwagoshi")
+		local hazushi = Fukuhei.zoenHazushiOf(MIKATA_FUKUHEI, units, PARAMS)
+		expect(#hazushi).toBe(2)
+		expect(hazushi[1].id).toBe("Zoen1")
+		expect(hazushi[2].id).toBe("Zoen2")
+		-- 岩が消えれば、増援ではなく岩のあった所の向こうの通常の部隊で奇襲する
+		local kishu = Fukuhei.kishuOf(MIKATA_FUKUHEI, units, {}, PARAMS, nil, mitooshiOf({}, nil)) :: Fukuhei.Kishu
+		expect(kishu.target).toBe("Iwagoshi")
+		-- 道の障壁: 同じ道の増援しかいなければ潜み続け、同じ道の通常の部隊で奇襲する（壁越しの部隊は今までどおり除く）
+		local _, kabe = heikoKabe()
+		local fukuhei = unit("Fukuhei1", "Mikatagun", 10, -150, 20, true)
+		local michi = { zoenUnit("Zoen3", "Tekigun", 10, -130, "Jonin1"), unit("Mukou", "Tekigun", 40, -150) }
+		expect(Fukuhei.kishuOf(fukuhei, michi, {}, PARAMS, nil, kabe)).toBe(nil)
+		table.insert(michi, unit("Michi", "Tekigun", 10, -115))
+		expect((Fukuhei.kishuOf(fukuhei, michi, {}, PARAMS, nil, kabe) :: Fukuhei.Kishu).target).toBe("Michi")
+	end
+)
+
+test(
+	"設置を断る判定は今までどおり、合流する前の増援の部隊の中心と個体も数える（奇襲のきっかけから外すのとは別）",
+	function()
+		local center =
+			Fukuhei.secchiFukaOf(secchi("Mikatagun", { zoenUnit("Zoen1", "Tekigun", 25, 0, "Jonin1") }), PARAMS)
+		expect(center and center.kind).toBe("Butai")
+		expect(center and center.id).toBe("Zoen1")
+		expect(center and center.distance).toBe(25)
+		local kotaiOnly = Fukuhei.secchiFukaOf(
+			secchi("Mikatagun", { zoenUnit("Zoen1", "Tekigun", 90, 0, "Jonin1") }, { kotai("Tekigun", 30, 0, "Zoen1") }),
+			PARAMS
+		)
+		expect(kotaiOnly and kotaiOnly.kind).toBe("Kotai")
+		expect(kotaiOnly and kotaiOnly.id).toBe("Zoen1")
+		-- 敵軍の伏兵も同じ
+		local teki =
+			Fukuhei.secchiFukaOf(secchi("Tekigun", { zoenUnit("MikataZoen1", "Mikatagun", 0, 20, "Mikata3") }), PARAMS)
+		expect(teki and teki.id).toBe("MikataZoen1")
+	end
+)
+
 -- 追撃（#113 の PM判断 2026-10-24 00:40「伏兵は発動のきっかけとなった敵将を初期優先標的にし…」）
 
 test(
