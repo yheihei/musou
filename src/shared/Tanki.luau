@@ -85,7 +85,7 @@ export type Aite = {
 export type Mitooshi = Rakuseki.Mitooshi
 
 -- 2点の間を隔てるもの。Iwa は落石の岩の並び、Kabe は道の障壁の壁（落石地点の狭めの岩を含む）
-export type Saegiri = "Iwa" | "Kabe"
+export type Saegiri = Rakuseki.Saegiri
 
 -- 戦う相手を選ぶとき（aiteOf）に、交戦の距離の内にいるのに間を隔てられて選ばなかった候補と、隔てたもの
 export type Saegirare = {
@@ -182,7 +182,7 @@ end
 
 -- 点 (ax, az) と (bx, bz) の間を隔てるもの。2点を結ぶ線分が落石の岩の並びの一覧 iwa のどれか（縁ちょうどまで。Rakuseki.yokogiru）を
 -- 横切れば Iwa、道の障壁の壁を見通す関数 kabe（道の障壁を置いていなければ nil）が見通せないと返せば Kabe（両方なら Iwa）。
--- 隔てなければ nil
+-- 隔てなければ nil。部隊どうしの交戦（Rakuseki.hedateOf・hedateKumiOf）と同じ見方（Rakuseki.saegiriOf。#114 の PM判断 2026-10-28 朝）
 function Tanki.saegiriOf(
 	iwa: { Rakuseki.Narabi }?,
 	kabe: Mitooshi?,
@@ -191,13 +191,7 @@ function Tanki.saegiriOf(
 	bx: number,
 	bz: number
 ): Saegiri?
-	if iwa and #iwa > 0 and Rakuseki.yokogiru(iwa, ax, az, bx, bz, 0) then
-		return "Iwa"
-	end
-	if kabe and not kabe(ax, az, bx, bz) then
-		return "Kabe"
-	end
-	return nil
+	return Rakuseki.saegiriOf(iwa, kabe, ax, az, bx, bz)
 end
 
 -- 位置 position の単騎の上忍が戦う相手。候補 candidates（呼ぶ側が相手の軍だけに絞る）のうち、距離 distance 以内で一番近いもの。

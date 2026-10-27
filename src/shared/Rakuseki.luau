@@ -14,7 +14,8 @@
 --   測り、通れる道へ迂回し、道が無ければ今いる側で待つ（増援を岩の向こうに出して解決しない）
 -- - 交戦中の部隊どうしの間に岩が来たら、岩越しに損害を与え合い続けないよう組を解き、通常の再探索へ戻す（hedateKumiOf。
 --   #114 の PM判断 2026-10-24 15:45。交戦を始めない hedateOf と同じ線分の決まり）。単騎の将の戦う相手も岩越しには選ばない
---   （Tanki.aiteOf）
+--   （Tanki.aiteOf）。道の障壁を置いている間は、hedateOf・hedateKumiOf に壁を見通す関数を渡し、壁越しの部隊どうしも同じに扱う
+--   （#114 の PM判断 2026-10-28 朝「遮蔽範囲を整合」。隔てるものの見方は単騎の将と同じ saegiriOf）
 -- - 見えている所の個体も、岩越しの相手を選ばず、岩越しに攻撃を当てない（mitooshiOf。#114 の PM判断 2026-10-24 15:45・17:45
 --   「岩を挟んだまま相互ダメージを継続しない」。下忍の個体が単騎の将へ斬りかかる相手・個体戦の相手・狙うプレイヤーと、単騎の将の
 --   個体が型で狙う相手。前は道の障壁の見通しだけを見ていて、岩の向こうの将を選んだ下忍の個体が岩の面まで寄って立ち止まりえた）
@@ -40,9 +41,10 @@
 -- - yokogiru は、2点を結ぶ線分が並びを横切るか（部隊の位置から見て、下忍の個体を出す位置の候補が岩の向こうか）。
 --   kasanaru は、寄せた先がほかの体に重なるか（並びの縁の外の線に寄せた体が集まって重ならないよう、その候補を選ばない）。
 --   yokogiruMichi は、点の並びをたどる道筋のどこかの区間が並びを横切るか（部隊のデータが進む一歩と、方針の判断でまっすぐ向かう
---   道筋が、その軍を止める岩を横切らないか。#99 の PM判断 2026-10-23 15:45）。hedateOf は、交戦を始められる距離の敵味方の部隊の
---   間を岩が隔てるか（#114 の PM判断 2026-10-24。岩越しに交戦を始めない）。hedateKumiOf は、交戦中の組のうち部隊の間を岩が
---   隔てる組（#114 の PM判断 2026-10-24 15:45。岩越しに交戦を続けない）。mitooshiOf は、2点の間を見通せるかを確かめる関数に、
+--   道筋が、その軍を止める岩を横切らないか。#99 の PM判断 2026-10-23 15:45）。saegiriOf は、2点の間を岩か道の障壁の壁が隔てるか。
+--   hedateOf は、交戦を始められる距離の敵味方の部隊の間を岩（道の障壁を置いている間は壁も）が隔てるか（#114 の PM判断 2026-10-24・
+--   2026-10-28 朝。岩越し・壁越しに交戦を始めない）。hedateKumiOf は、交戦中の組のうち部隊の間を岩か壁が隔てる組（#114 の PM判断
+--   2026-10-24 15:45・2026-10-28 朝。岩越し・壁越しに交戦を続けない）。mitooshiOf は、2点の間を見通せるかを確かめる関数に、
 --   岩の並びを横切らないことを足す（見えている所の個体が、岩越しの相手を選ばず、岩越しに攻撃を当てない）
 -- - modoriOf は、部隊の下忍の個体が戦う相手のいないときに戻る位置の中心（部隊の位置）を、個体ごとの自分の位置（部隊の周りの
 --   半径 spread の円）が並びにかからない所まで、sotoOf と同じ決まりで部隊の今いる側へ寄せる（余裕に円の半径を足す）。
@@ -117,6 +119,12 @@ export type Karada = { x: number, z: number, r: number }
 
 -- 2点 (ax, az)・(bx, bz) の間を見通せるかを確かめる関数（Kotaisen.Mitooshi と同じ形。道の障壁の壁が無いか）
 export type Mitooshi = (ax: number, az: number, bx: number, bz: number) -> boolean
+
+-- 2点の間を隔てるもの（saegiriOf）。Iwa は落石の岩の並び、Kabe は道の障壁の壁（落石地点の狭めの岩を含む）
+export type Saegiri = "Iwa" | "Kabe"
+
+-- 交戦中の組のうち、両部隊の位置の間を隔てるものがある組（hedateKumiOf）。a・b は部隊 ID、saegiri は隔てたもの
+export type HedateKumi = { a: string, b: string, saegiri: Saegiri }
 
 -- 真ん中の線の上とみなす、区間の向きの距離（スタッド）
 local SEN = 0.01
@@ -396,17 +404,41 @@ function Rakuseki.yokogiruMichi(
 	return false
 end
 
--- 交戦の相手を決める部隊の一覧 units（Kosen.match に渡す形）のうち、距離 distance 以内の敵味方の組で、部隊の位置を結ぶ線分が
--- 岩の並びの一覧 list のどれか（縁ちょうどまで）を横切る組（Kosen.match の apart の形。部隊 ID から引く相手の部隊 ID）。
+-- 点 (ax, az) と (bx, bz) の間を隔てるもの。2点を結ぶ線分が岩の並びの一覧 list のどれか（縁ちょうどまで。yokogiru）を横切れば
+-- Iwa、道の障壁の壁を見通す関数 kabe（道の障壁を置いていなければ nil）が見通せないと返せば Kabe（両方なら Iwa）。隔てなければ nil。
+-- 単騎の上忍の相手選び・伏兵の追撃（Tanki.saegiriOf）と、部隊どうしの交戦の始まりと交戦中の組（hedateOf・hedateKumiOf）が同じ
+-- 見方で使う（#114 の PM判断 2026-10-27 15:48・2026-10-28 朝「遮蔽範囲を整合」）
+function Rakuseki.saegiriOf(
+	list: { Narabi }?,
+	kabe: Mitooshi?,
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number
+): Saegiri?
+	if list and #list > 0 and Rakuseki.yokogiru(list, ax, az, bx, bz, 0) then
+		return "Iwa"
+	end
+	if kabe and not kabe(ax, az, bx, bz) then
+		return "Kabe"
+	end
+	return nil
+end
+
+-- 交戦の相手を決める部隊の一覧 units（Kosen.match に渡す形）のうち、距離 distance 以内の敵味方の組で、部隊の位置の間を岩の並びの
+-- 一覧 list のどれか（縁ちょうどまで）か、道の障壁の壁（kabe で見通せない。置いていなければ nil）が隔てる組（saegiriOf。
+-- Kosen.match の apart の形。部隊 ID から引く相手の部隊 ID）。
 -- 岩を挟んで交戦を始めない（#114 の PM判断 2026-10-24。岩は両軍の移動を止めるので、岩の両側の手前で止まった部隊が交戦すると、
--- 個体は岩を越えて斬り合えず、データだけが岩越しに押し合う）。岩が無ければ空
+-- 個体は岩を越えて斬り合えず、データだけが岩越しに押し合う）。壁を挟んでも同じ（#114 の PM判断 2026-10-28 朝「軍団同士も壁越しに
+-- 新規交戦・ダメージが成立しない方向で整合」。個体は壁の向こうの相手を選ばない）。岩も壁も無ければ空
 function Rakuseki.hedateOf(
 	units: { { id: string, gun: Gun.Gun, position: { x: number, z: number } } },
 	list: { Narabi },
-	distance: number
+	distance: number,
+	kabe: Mitooshi?
 ): { [string]: { [string]: boolean } }
 	local result: { [string]: { [string]: boolean } } = {}
-	if #list == 0 then
+	if #list == 0 and not kabe then
 		return result
 	end
 	for i = 1, #units do
@@ -416,7 +448,7 @@ function Rakuseki.hedateOf(
 			if
 				a.gun ~= b.gun
 				and dx * dx + dz * dz <= distance * distance
-				and Rakuseki.yokogiru(list, a.position.x, a.position.z, b.position.x, b.position.z, 0)
+				and Rakuseki.saegiriOf(list, kabe, a.position.x, a.position.z, b.position.x, b.position.z)
 			then
 				result[a.id] = result[a.id] or {}
 				result[a.id][b.id] = true
@@ -427,22 +459,25 @@ function Rakuseki.hedateOf(
 end
 
 -- 交戦中の組の一覧 kumi（KosenKumi の組。a・b は部隊 ID）のうち、両部隊の位置（positions。部隊 ID から引く。無い部隊の組は
--- 見ない）を結ぶ線分が岩の並びの一覧 list のどれか（縁ちょうどまで）を横切る組を、一覧の順に返す（#114 の PM判断 2026-10-24
--- 15:45「既に交戦中の軍団/単独武将間へ岩が落ちた場合は、岩を挟んだまま相互ダメージを継続しないよう交戦を解消し、通常の
--- 再探索へ戻す」。交戦を始めない hedateOf と同じ決まりで、距離は問わない）。岩が無ければ空
+-- 見ない）の間を岩の並びの一覧 list のどれか（縁ちょうどまで）か、道の障壁の壁（kabe）が隔てる組を、隔てたもの（saegiriOf）を
+-- 添えて一覧の順に返す（#114 の PM判断 2026-10-24 15:45「既に交戦中の軍団/単独武将間へ岩が落ちた場合は、岩を挟んだまま相互
+-- ダメージを継続しないよう交戦を解消し、通常の再探索へ戻す」・2026-10-28 朝「軍団同士も壁越しに新規交戦・ダメージが成立しない」。
+-- 交戦を始めない hedateOf と同じ決まりで、距離は問わない）。岩も壁も無ければ空
 function Rakuseki.hedateKumiOf(
 	kumi: { { a: string, b: string } },
 	positions: { [string]: { x: number, z: number } },
-	list: { Narabi }
-): { { a: string, b: string } }
-	local result: { { a: string, b: string } } = {}
-	if #list == 0 then
+	list: { Narabi },
+	kabe: Mitooshi?
+): { HedateKumi }
+	local result: { HedateKumi } = {}
+	if #list == 0 and not kabe then
 		return result
 	end
 	for _, item in kumi do
 		local a, b = positions[item.a], positions[item.b]
-		if a and b and Rakuseki.yokogiru(list, a.x, a.z, b.x, b.z, 0) then
-			table.insert(result, { a = item.a, b = item.b })
+		local saegiri = if a and b then Rakuseki.saegiriOf(list, kabe, a.x, a.z, b.x, b.z) else nil
+		if saegiri then
+			table.insert(result, { a = item.a, b = item.b, saegiri = saegiri })
 		end
 	end
 	return result

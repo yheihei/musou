@@ -73,9 +73,14 @@
 --   手前で待つ（岩を横切る直線で代わりに進めない）。止めた回数は窓口の DumpButai の iwaTomari。
 --   岩を挟んだ敵味方の部隊は、交戦の距離の内でも交戦を始めない（Rakuseki.hedateOf を Kosen.match の apart に足す。#114 の
 --   PM判断 2026-10-24。個体は岩を越えて斬り合えないので、データだけが岩越しに押し合わない）。もう交戦している組の間に岩が
---   来たら、その組を解いて通常の再探索へ戻す（hanasuIwa。岩を落としたときと部隊を進める間隔ごと。#114 の PM判断 2026-10-24
+--   来たら、その組を解いて通常の再探索へ戻す（hanasu。岩を落としたときと部隊を進める間隔ごと。#114 の PM判断 2026-10-24
 --   15:45「岩を挟んだまま相互ダメージを継続しない」。伏兵の奇襲の startKosen も岩越しには始めない）。解いた組の数は窓口の
 --   DumpButai の iwaHanare・iwaHanareAite。
+--   道の障壁を置いている間は、壁（落石地点の狭めの岩を含む）を挟んだ敵味方の部隊も同じに扱う（#114 の PM判断 2026-10-28 朝
+--   「軍団同士も壁越しに新規交戦・ダメージが成立しない方向で整合」。matchAll・startKosen は壁越しに交戦を始めず、交戦中の組の間に
+--   壁が来たら（障壁を置いたときなど）hanasu が解く。障壁を外せば今までどおり交戦する）。見方は単騎の上忍と伏兵と同じ
+--   （saegiruOf・Rakuseki.saegiriOf。壁は MichiShohekiService.mitooshi で、角をかすめるだけの線は隔てない）。壁で解いた組の数は
+--   DumpButai の kabeHanare・kabeHanareAite。
 --   道の途中から拠点へ向かい直すときは、通り過ぎた経由点へ戻らない（moveToKyoten。Butai.keiyutenAhead）
 -- - 増援の部隊（AddSpec の zoen。#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」。GundanService の ZoenService が
 --   足す）は、合流するまで将のもとへ走る部隊で、交戦の相手を決める対象にしない（潜んでいる伏兵部隊と同じ。将へ走るのを交戦で止めない。
@@ -220,6 +225,10 @@ local iwaTomattaOf: { [string]: boolean } = {}
 -- PM判断 2026-10-24 15:45）
 local iwaHanareOf: { [string]: number } = {}
 local iwaHanareAiteOf: { [string]: string } = {}
+-- 部隊 ID から引く、この出撃で間に道の障壁の壁が来たので解いた交戦の組の数と、最後に解いた相手の部隊 ID（窓口の確かめ用。#114 の
+-- PM判断 2026-10-28 朝。障壁を置いたときなど）
+local kabeHanareOf: { [string]: number } = {}
+local kabeHanareAiteOf: { [string]: string } = {}
 
 local kosenStartedEvent = Instance.new("BindableEvent")
 -- 交戦を始めたときに、2つの部隊 ID で発火する
@@ -971,6 +980,8 @@ local function clear()
 	table.clear(iwaTomattaOf)
 	table.clear(iwaHanareOf)
 	table.clear(iwaHanareAiteOf)
+	table.clear(kabeHanareOf)
+	table.clear(kabeHanareAiteOf)
 	folder:ClearAllChildren()
 	local container = markerFolder
 	if container then
@@ -1142,64 +1153,76 @@ local function beginKosen(a: Butai.Butai, b: Butai.Butai): boolean
 	return true
 end
 
--- 2つの部隊の位置の間を、どちらかの軍を止める落石の岩の並びが隔てるか（#114 の PM判断 2026-10-24 15:45）
-local function iwaHedate(a: Butai.Butai, b: Butai.Butai): boolean
+-- 部隊どうしの間を隔てる、落石の岩の並び（どちらかの軍を止める岩。岩は両軍を止めるので、今はどの岩も）と、道の障壁の壁を
+-- 見通す関数（置いている間だけ MichiShohekiService.mitooshi。置いていなければ nil）。単騎の上忍の相手選び・伏兵の追撃
+-- （JoninService の saegiruOf）と伏兵の奇襲（FukuheiService の mitooshiOf）と同じ見方（#114 の PM判断 2026-10-28 朝「遮蔽範囲を
+-- 整合」「既存判定を再利用する最小変更」。隔てるかは Rakuseki.saegiriOf）
+local function saegiruOf(): ({ Rakuseki.Narabi }, Rakuseki.Mitooshi?)
+	local iwa: { Rakuseki.Narabi } = {}
 	local provider = iwaProvider
-	if not provider then
-		return false
-	end
-	for _, gun in { a.gun, b.gun } do
-		local list = provider(gun)
-		if #list > 0 and Rakuseki.yokogiru(list, a.position.x, a.position.z, b.position.x, b.position.z, 0) then
-			return true
+	if provider then
+		for _, gun in Gun.list do
+			for _, narabi in provider(gun) do
+				table.insert(iwa, narabi)
+			end
 		end
 	end
-	return false
+	return iwa, if MichiShohekiService.isActive() then MichiShohekiService.mitooshi else nil
 end
 
 -- 距離に関係なく、2つの部隊にすぐ交戦を始めさせる（伏兵の奇襲）。相手がほかの部隊と交戦中でも、その交戦に加わる（#89 の
 -- PM判断 2026-10-22 18:41「発動後の伏兵が実際に参戦できる」。前は相手が空くまで始められなかった）。敵味方でないか、
--- どちらかが潜んでいるか、もう組か、間を落石の岩が隔てるか（#114 の PM判断 2026-10-24 15:45。岩越しに交戦しない）、
--- 部隊がいなければ false
+-- どちらかが潜んでいるか、もう組か、間を落石の岩か道の障壁の壁が隔てるか（#114 の PM判断 2026-10-24 15:45・2026-10-28 朝。
+-- 岩越し・壁越しに交戦しない。saegiruOf）、部隊がいなければ false
 function ButaiService.startKosen(idA: string, idB: string): boolean
 	local a, b = find(idA), find(idB)
 	if not a or not b or a.gun == b.gun or a.fukuhei or b.fukuhei or zoenOf[idA] or zoenOf[idB] then
 		return false
 	end
-	if iwaHedate(a, b) then
+	local iwa, kabe = saegiruOf()
+	if Rakuseki.saegiriOf(iwa, kabe, a.position.x, a.position.z, b.position.x, b.position.z) then
 		return false
 	end
 	return beginKosen(a, b)
 end
 
--- 交戦中の組のうち、両部隊の位置の間をどちらかの軍を止める落石の岩の並びが隔てる組を解く（#114 の PM判断 2026-10-24 15:45
--- 「既に交戦中の軍団/単独武将間へ岩が落ちた場合は、岩を挟んだまま相互ダメージを継続しないよう交戦を解消し、通常の再探索へ
--- 戻す」。Rakuseki.hedateKumiOf）。組だけを外し（KosenKumi.unlink）、相手の残る部隊は交戦を続け、相手の無くなった部隊は交戦を
--- 終えて目的地へ動き出す（方針の部隊は次の判断で行き先を決め直す。岩越しに交戦を始め直さないのは matchAll の hedateOf）。
--- 交戦の組から引く個体戦の相手・上忍同士の戦いも、同じ組が無くなるので止まる。岩を落としたとき（RakusekiService）と、部隊を
--- 進める間隔ごとに呼ぶ。解いた組の数を返す
-function ButaiService.hanasuIwa(): number
-	local provider = iwaProvider
-	if not provider or #kumiState.kumi == 0 then
-		return 0
+-- 交戦中の組のうち、両部隊の位置の間をどちらかの軍を止める落石の岩の並びか、道の障壁の壁（置いている間だけ）が隔てる組を解く
+-- （#114 の PM判断 2026-10-24 15:45「既に交戦中の軍団/単独武将間へ岩が落ちた場合は、岩を挟んだまま相互ダメージを継続しないよう
+-- 交戦を解消し、通常の再探索へ戻す」・2026-10-28 朝「軍団同士も壁越しに新規交戦・ダメージが成立しない方向で整合」。
+-- Rakuseki.hedateKumiOf。見方は saegiruOf）。組だけを外し（KosenKumi.unlink）、相手の残る部隊は交戦を続け、相手の無くなった部隊は
+-- 交戦を終えて目的地へ動き出す（方針の部隊は次の判断で行き先を決め直す。岩越し・壁越しに交戦を始め直さないのは matchAll の
+-- hedateOf）。交戦の組から引く個体戦の相手・上忍同士の戦いも、同じ組が無くなるので止まる。岩を落としたとき（RakusekiService）と、
+-- 部隊を進める間隔ごとに呼ぶ（障壁を置いたときと、窓口で部隊を移したときの壁越しの組は、次の間隔で解く）。解いた組の数を、岩が
+-- 隔てた組と壁だけが隔てた組に分けて返す（両方が隔てれば岩に数える）
+function ButaiService.hanasu(): (number, number)
+	if #kumiState.kumi == 0 then
+		return 0, 0
+	end
+	local iwa, kabe = saegiruOf()
+	if #iwa == 0 and not kabe then
+		return 0, 0
 	end
 	local positions: { [string]: Butai.Point } = {}
 	for _, butai in butaiList do
 		positions[butai.id] = butai.position
 	end
 	local hanashita: { Butai.Butai } = {}
-	local count = 0
-	for _, gun in Gun.list do
-		for _, item in Rakuseki.hedateKumiOf(kumiState.kumi, positions, provider(gun)) do
-			if KosenKumi.unlink(kumiState, item.a, item.b) then
-				count += 1
-				for _, pair in { { item.a, item.b }, { item.b, item.a } } do
-					local butai = find(pair[1])
-					if butai then
-						iwaHanareOf[butai.id] = (iwaHanareOf[butai.id] or 0) + 1
-						iwaHanareAiteOf[butai.id] = pair[2]
-						table.insert(hanashita, butai)
-					end
+	local iwaCount, kabeCount = 0, 0
+	for _, item in Rakuseki.hedateKumiOf(kumiState.kumi, positions, iwa, kabe) do
+		if KosenKumi.unlink(kumiState, item.a, item.b) then
+			local count = if item.saegiri == "Iwa" then iwaHanareOf else kabeHanareOf
+			local aite = if item.saegiri == "Iwa" then iwaHanareAiteOf else kabeHanareAiteOf
+			if item.saegiri == "Iwa" then
+				iwaCount += 1
+			else
+				kabeCount += 1
+			end
+			for _, pair in { { item.a, item.b }, { item.b, item.a } } do
+				local butai = find(pair[1])
+				if butai then
+					count[butai.id] = (count[butai.id] or 0) + 1
+					aite[butai.id] = pair[2]
+					table.insert(hanashita, butai)
 				end
 			end
 		end
@@ -1207,12 +1230,13 @@ function ButaiService.hanasuIwa(): number
 	for _, butai in hanashita do
 		publish(butai)
 	end
-	return count
+	return iwaCount, kabeCount
 end
 
 -- 交戦していない部隊に、近づいた一番近い敵の部隊と交戦を始めさせる（敵が交戦中なら、その交戦に加わる）。
--- 潜んでいる伏兵部隊は数えない。間を落石の岩が隔てる敵味方の部隊は、交戦を始めない（Rakuseki.hedateOf。#114 の PM判断
--- 2026-10-24。どちらかの軍を止める岩が隔てれば、その組は離れているとみなす）
+-- 潜んでいる伏兵部隊は数えない。間を落石の岩か道の障壁の壁（置いている間だけ）が隔てる敵味方の部隊は、交戦を始めない
+-- （Rakuseki.hedateOf。#114 の PM判断 2026-10-24・2026-10-28 朝。どちらかの軍を止める岩か壁が隔てれば、その組は離れているとみなす。
+-- 見方は saegiruOf）
 local function matchAll()
 	local units: { Kosen.Unit } = {}
 	local engaged: { [string]: boolean } = {}
@@ -1236,17 +1260,13 @@ local function matchAll()
 			engaged[butai.id] = true
 		end
 	end
-	local provider = iwaProvider
-	if provider then
-		for _, gun in Gun.list do
-			for id, aite in Rakuseki.hedateOf(units, provider(gun), Config.Kosen.StartDistance) do
-				local list = table.clone(apart[id] or {})
-				for aiteId in aite do
-					list[aiteId] = true
-				end
-				apart[id] = list
-			end
+	local iwa, kabe = saegiruOf()
+	for id, aite in Rakuseki.hedateOf(units, iwa, Config.Kosen.StartDistance, kabe) do
+		local list = table.clone(apart[id] or {})
+		for aiteId in aite do
+			list[aiteId] = true
 		end
+		apart[id] = list
 	end
 	local match = Kosen.match(units, engaged, Config.Kosen.StartDistance, apart)
 	for _, pair in match.pairs do
@@ -1284,7 +1304,7 @@ local function tick(dt: number)
 		return
 	end
 	refreshShiki()
-	ButaiService.hanasuIwa()
+	ButaiService.hanasu()
 	fightAll(dt)
 	removeDefeated()
 	matchAll()
@@ -1383,6 +1403,10 @@ local function describe(butai: Butai.Butai): { [string]: any }
 		-- 無ければ出さない
 		iwaHanare = iwaHanareOf[butai.id],
 		iwaHanareAite = iwaHanareAiteOf[butai.id],
+		-- この出撃で、間に道の障壁の壁が来たので解いた交戦の組の数と、最後に解いた相手の部隊 ID（#114 の PM判断 2026-10-28 朝。
+		-- 岩と壁の両方が隔てた組は iwaHanare に数える）。無ければ出さない
+		kabeHanare = kabeHanareOf[butai.id],
+		kabeHanareAite = kabeHanareAiteOf[butai.id],
 	}
 end
 

@@ -1736,7 +1736,7 @@ test(
 		expect(#Rakuseki.hedateKumiOf(state.kumi, positions, {})).toBe(0)
 		-- 岩を落とすと、岩越しの組だけ
 		local hedate = Rakuseki.hedateKumiOf(state.kumi, positions, { narabi })
-		expect(hedate).toEqual({ { a = "Mikata", b = "Teki" } })
+		expect(hedate).toEqual({ { a = "Mikata", b = "Teki", saegiri = "Iwa" } })
 		for _, item in hedate do
 			expect(KosenKumi.unlink(state, item.a, item.b)).toBe(true)
 		end
@@ -1804,6 +1804,202 @@ test(
 			"TekiOnaji2"
 		)
 		expect(Tanki.aiteOf(sho, { candidates[1], candidates[2] }, Config.Kosen.StartDistance, { narabi })).toBe(nil)
+	end
+)
+
+-- 試験用ステージに道の障壁を置いたときの通れる範囲（MichiShohekiService が出撃したときに区画の目印から作る入力と同じ。目印の位置は
+-- 構成の shikenMejirushi）と、壁を見通す関数（MichiShohekiService.mitooshi と同じく、範囲の中の2点の間を segmentClear で見る）
+local function shikenKabe(): (MichiShoheki.TsukoHani, Rakuseki.Mitooshi)
+	local haichi = Haichi.get("Test") :: Haichi.Haichi
+	local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
+	local kyoten: { MichiShoheki.NyuryokuKyoten } = {}
+	for _, item in haichi.kyoten do
+		local ichi = mejirushi.kyoten[item.id]
+		table.insert(kyoten, { id = item.id, x = ichi.x, z = ichi.z, sizeX = ichi.sizeX, sizeZ = ichi.sizeZ })
+	end
+	local tsunagari: { MichiShoheki.NyuryokuTsunagari } = {}
+	for _, item in mejirushi.tsunagari do
+		table.insert(tsunagari, { kyotenA = item.kyotenA, kyotenB = item.kyotenB, keiyuten = item.keiyuten })
+	end
+	local shutsugeki: { MichiShoheki.NyuryokuChiten } = {}
+	for index, item in mejirushi.shutsugekiChiten or {} do
+		table.insert(shutsugeki, { id = tostring(index), x = item.x, z = item.z })
+	end
+	local taihi: { MichiShoheki.NyuryokuChiten } = {}
+	for _, item in mejirushi.taihiChiten or {} do
+		table.insert(taihi, { id = item.id, x = item.x, z = item.z })
+	end
+	local rakuseki: { MichiShoheki.NyuryokuRakuseki } = {}
+	for _, item in mejirushi.rakusekiChiten do
+		table.insert(rakuseki, { id = item.id, kyotenA = item.kyotenA, kyotenB = item.kyotenB, x = item.x, z = item.z })
+	end
+	local hani = MichiShoheki.build({
+		kyoten = kyoten,
+		tsunagari = tsunagari,
+		shutsugeki = shutsugeki,
+		taihi = taihi,
+		rakuseki = rakuseki,
+	})
+	expect(#hani.mondai).toBe(0)
+	return hani,
+		function(ax: number, az: number, bx: number, bz: number): boolean
+			return MichiShoheki.segmentClear(hani, ax, az, bx, bz, 0)
+		end
+end
+
+test(
+	"道の障壁を置いている間は、壁（中央の拠点の北の門の脇の柵）を挟んだ敵味方の部隊を、交戦の距離の内でも離れているとみなし、"
+		.. "同じ道の敵と組む。障壁を外せば今までどおり一番近い敵と交戦し、角をかすめるだけ（外を通る長さが 0.01 以下）の線は"
+		.. "隔てない（両軍。#114 の PM判断 2026-10-28 朝「軍団同士も壁越しに新規交戦・ダメージが成立しない方向で整合」「通行可能な"
+		.. "接線まで塞がない」。ButaiService の matchAll と同じく hedateOf を Kosen.match の apart にし、startKosen と同じく"
+		.. " saegiriOf で見る）",
+	function()
+		local hani, kabe = shikenKabe()
+		local distance = Config.Kosen.StartDistance
+		-- 中央の拠点（80 × 80。柵は縁から 2 の z = 42）の北の門（味方本陣へ上る幅 40 の道。x -20〜20）の東の脇の柵の角 (20, 42)。
+		-- 道の上の Michi (12, 48) と、拠点の中の北東の Naka (32, 36) は 23.3 で、間を柵が隔てる。Onaji は同じ道の上で
+		-- Michi から 27.2
+		local michi, naka, onaji = { x = 12, z = 48 }, { x = 32, z = 36 }, { x = -4, z = 70 }
+		for _, point in { michi, naka, onaji } do
+			expect(MichiShoheki.contains(hani, point.x, point.z, 0)).toBe(true)
+		end
+		expect(Rakuseki.saegiriOf({}, kabe, michi.x, michi.z, naka.x, naka.z)).toBe("Kabe")
+		expect(Rakuseki.saegiriOf({}, kabe, michi.x, michi.z, onaji.x, onaji.z)).toBe(nil)
+		local function hanare(apart: { [string]: { [string]: boolean } }, a: string, b: string): boolean
+			return (apart[a] ~= nil and apart[a][b] == true) or (apart[b] ~= nil and apart[b][a] == true)
+		end
+		for _, gun in Gun.list do
+			local aite = Gun.opponentOf(gun)
+			local units: { Kosen.Unit } = {
+				{ id = "Michi", gun = gun, position = michi },
+				{ id = "Naka", gun = aite, position = naka },
+				{ id = "Onaji", gun = aite, position = onaji },
+			}
+			-- 障壁を置いている間: 壁越しの組だけを離れているとみなし、近い Naka でなく同じ道の Onaji と組む
+			local apart = Rakuseki.hedateOf(units, {}, distance, kabe)
+			expect(hanare(apart, "Michi", "Naka")).toBe(true)
+			expect(hanare(apart, "Michi", "Onaji")).toBe(false)
+			expect(Kosen.match(units, {}, distance, apart).pairs).toEqual({ { a = "Michi", b = "Onaji" } })
+			-- 伏兵の奇襲・追撃の startKosen と同じ見方で、壁越しの組は始めない（岩の並びと合わせても同じ）
+			expect(Rakuseki.saegiriOf({ testR1() }, kabe, naka.x, naka.z, michi.x, michi.z)).toBe("Kabe")
+			-- 障壁を外せば（見通す関数が無い）、距離だけで決め、一番近い Naka と交戦し、Onaji も加わる（#89）
+			expect(next(Rakuseki.hedateOf(units, {}, distance, nil))).toBe(nil)
+			expect(Kosen.match(units, {}, distance, Rakuseki.hedateOf(units, {}, distance, nil)).pairs).toEqual({
+				{ a = "Michi", b = "Naka" },
+				{ a = "Michi", b = "Onaji" },
+			})
+			-- 角をかすめるだけの線: (20 + d, 42 + d) を通る向き (1, -1) の線は、柵の外（x > 20 かつ z > 42）を 2√2 d だけ通る。
+			-- d 0.003（0.0085）は隔てず、d 0.004（0.0113）は隔てる
+			for _, item in { { d = 0.003, hanareru = false }, { d = 0.004, hanareru = true } } do
+				local d = item.d
+				local kado: { Kosen.Unit } = {
+					{ id = "Michi", gun = gun, position = { x = 12 + d, z = 50 + d } },
+					{ id = "Naka", gun = aite, position = { x = 28 + d, z = 34 + d } },
+				}
+				expect(hanare(Rakuseki.hedateOf(kado, {}, distance, kabe), "Michi", "Naka")).toBe(item.hanareru)
+				expect(#Kosen.match(kado, {}, distance, Rakuseki.hedateOf(kado, {}, distance, kabe)).pairs).toBe(
+					if item.hanareru then 0 else 1
+				)
+			end
+		end
+		-- 西の脇の柵の角 (-20, 42) も同じ
+		local nishi: { Kosen.Unit } = {
+			{ id = "Michi", gun = "Tekigun", position = { x = -12, z = 48 } },
+			{ id = "Naka", gun = "Mikatagun", position = { x = -32, z = 36 } },
+		}
+		expect(hanare(Rakuseki.hedateOf(nishi, {}, distance, kabe), "Michi", "Naka")).toBe(true)
+		-- 岩も壁も無ければ空
+		expect(next(Rakuseki.hedateOf(nishi, {}, distance))).toBe(nil)
+	end
+)
+
+test(
+	"道の障壁を置いたら、交戦中の組のうち間を壁が隔てる組だけを Kabe で解き、壁越しの組は損害を与え合わず、同じ道の組と R2 の岩を"
+		.. "挟む組（Iwa。岩と狭めの岩の両方が隔てる組も Iwa）は分けて数える。障壁を外した後は解かない（両軍。#114 の PM判断 2026-10-28 朝"
+		.. "「遮蔽ありでは壁越しダメージなし、開通後は通常交戦可」。ButaiService の hanasu と同じく hedateKumiOf の組を KosenKumi.unlink で外す）",
+	function()
+		local hani, kabe = shikenKabe()
+		local narabi = shikenChiten("R2")
+		local function at(u: number, v: number): { x: number, z: number }
+			local x, z = pointOf(narabi, u, v)
+			return { x = x, z = z }
+		end
+		for _, gun in Gun.list do
+			local aite = Gun.opponentOf(gun)
+			-- 中央の北の門の脇の柵を挟む Michi・Naka と、同じ道の Onaji。R2 の真ん中の岩を挟む IwaA・IwaB（間の道は狭めの岩の間を
+			-- 通るので壁は隔てない）と、並びの端の近く（u 15）で岩と狭めの岩の両方を挟む RyohoA・RyohoB
+			local positions: { [string]: { x: number, z: number } } = {
+				Michi = { x = 12, z = 48 },
+				Naka = { x = 32, z = 36 },
+				Onaji = { x = -4, z = 70 },
+				IwaA = at(0, -(HV + 4)),
+				IwaB = at(2, HV + 4),
+				RyohoA = at(15, -(HV + 4)),
+				RyohoB = at(15, HV + 4),
+			}
+			for _, point in positions do
+				expect(MichiShoheki.contains(hani, point.x, point.z, 0)).toBe(true)
+			end
+			expect(kabe(positions.IwaA.x, positions.IwaA.z, positions.IwaB.x, positions.IwaB.z)).toBe(true)
+			expect(kabe(positions.RyohoA.x, positions.RyohoA.z, positions.RyohoB.x, positions.RyohoB.z)).toBe(false)
+			local state = KosenKumi.new()
+			KosenKumi.begin(state, "Michi", 30, "Naka", 30, 0)
+			KosenKumi.begin(state, "Michi", 30, "Onaji", 30, 0)
+			KosenKumi.begin(state, "IwaA", 20, "IwaB", 20, 0)
+			KosenKumi.begin(state, "RyohoA", 20, "RyohoB", 20, 0)
+			-- 障壁を置いていない（岩も無い）間は解かない
+			expect(#Rakuseki.hedateKumiOf(state.kumi, positions, {}, nil)).toBe(0)
+			-- 障壁だけを置くと、壁だけが隔てる組と、狭めの岩を挟む組を Kabe で
+			expect(Rakuseki.hedateKumiOf(state.kumi, positions, {}, kabe)).toEqual({
+				{ a = "Michi", b = "Naka", saegiri = "Kabe" },
+				{ a = "RyohoA", b = "RyohoB", saegiri = "Kabe" },
+			})
+			-- R2 に岩もあれば、岩を挟む組は Iwa（両方なら Iwa）
+			local hedate = Rakuseki.hedateKumiOf(state.kumi, positions, { narabi }, kabe)
+			expect(hedate).toEqual({
+				{ a = "Michi", b = "Naka", saegiri = "Kabe" },
+				{ a = "IwaA", b = "IwaB", saegiri = "Iwa" },
+				{ a = "RyohoA", b = "RyohoB", saegiri = "Iwa" },
+			})
+			for _, item in hedate do
+				expect(KosenKumi.unlink(state, item.a, item.b)).toBe(true)
+			end
+			expect(KosenKumi.aiteListOf(state, "Michi")).toEqual({ "Onaji" })
+			expect(KosenKumi.isKosen(state, "Naka")).toBe(false)
+			expect(KosenKumi.isKosen(state, "IwaA")).toBe(false)
+			-- 次の間隔の交戦の計算に Naka は入らず、Michi は Onaji からだけ損害を受ける
+			local heisu: { [string]: number } = { Michi = 30, Naka = 30, Onaji = 30 }
+			local sides: { [string]: Kosen.Side } = {}
+			local kotai: { [string]: Kotaisen.Kotai } = {}
+			local kumi: { Kosen.Pair } = {}
+			for _, item in state.kumi do
+				for _, id in { item.a, item.b } do
+					sides[id] =
+						{ heisu = heisu[id], fraction = (state.sento[id] :: KosenKumi.Sento).fraction, shiki = 50 }
+					kotai[id] = { deteiru = 0, kirikomi = 0 }
+				end
+				table.insert(kumi, { a = item.a, b = item.b })
+			end
+			expect(kumi).toEqual({ { a = "Michi", b = "Onaji" } })
+			local result = Kotaisen.senjoStep(sides, kotai, kumi, 5)
+			expect(result.Naka).toBe(nil)
+			expect(result.Michi ~= nil and result.Onaji ~= nil).toBe(true)
+			-- 解いた組は、障壁を置いている間は交戦の距離の内でも始め直さず、障壁を外せば始める（matchAll の hedateOf）
+			local units: { Kosen.Unit } = {
+				{ id = "Michi", gun = gun, position = positions.Michi },
+				{ id = "Naka", gun = aite, position = positions.Naka },
+			}
+			local engaged = { Michi = true }
+			local distance = Config.Kosen.StartDistance
+			expect(#Kosen.match(units, engaged, distance, Rakuseki.hedateOf(units, {}, distance, kabe)).pairs).toBe(0)
+			expect(Kosen.match(units, engaged, distance, Rakuseki.hedateOf(units, {}, distance, nil)).pairs).toEqual({
+				{ a = "Michi", b = "Naka" },
+			})
+			-- 障壁を外した後は、交戦中の壁越しの組も解かない
+			local ato = KosenKumi.new()
+			KosenKumi.begin(ato, "Michi", 30, "Naka", 30, 0)
+			expect(#Rakuseki.hedateKumiOf(ato.kumi, positions, {}, nil)).toBe(0)
+		end
 	end
 )
 

@@ -9,8 +9,8 @@
 --   衝突のグループ）、部隊のデータの一歩（ButaiService）、方針の道のり（HoshinService が tsukoFukaOf で、岩のある区間を両軍とも
 --   通れないつながりにする）、個体を出す・置き直す位置と戻る位置（sotoOf・modoriOf・yokogiru）、上忍のデータの歩き
 --   （MichiShohekiService）、交戦を始める相手（ButaiService。岩越しに交戦を始めない）。どの軍を止める岩を引く関数も、
---   今はすべての岩を返す。岩を落としたら、間に岩が来た交戦の組をすぐに解く（ButaiService.hanasuIwa。#114 の PM判断
---   2026-10-24 15:45。記録の hanare に解いた組の数）。
+--   今はすべての岩を返す。岩を落としたら、間に岩が来た交戦の組をすぐに解く（ButaiService.hanasu。#114 の PM判断
+--   2026-10-24 15:45。記録の hanare に、岩が隔てて解いた組の数）。
 --   部隊の孤立・撤退は兵站線で決め、自軍の落石だけが理由なら起こさない（#114 の PM判断 2026-10-24 15:45「道を通れない」と
 --   「兵站が切れた」を分ける。iwaListOf の岩に兵站線を切る軍 heitansen を添え、Hoshin の兵站の見方で見る）
 --
@@ -644,8 +644,9 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 	}
 	HeitansenService.block(chiten.kyotenA, chiten.kyotenB, kouka.heitansen)
 	buildRocks(chiten, kouka, context.position)
-	-- 間に岩が来た交戦の組を、次の間隔を待たずに解く（#114 の PM判断 2026-10-24 15:45。岩越しに損害を与え合い続けない）
-	local hanare = ButaiService.hanasuIwa()
+	-- 間に岩が来た交戦の組を、次の間隔を待たずに解く（#114 の PM判断 2026-10-24 15:45。岩越しに損害を与え合い続けない）。
+	-- 記録には岩が隔てて解いた組の数（1つ目の値）だけを書く
+	local hanare = ButaiService.hanasu()
 	for _, gun in kouka.tomeru do
 		otoshitaEvent:Fire(gun)
 	end
