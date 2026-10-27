@@ -60,8 +60,12 @@
 --   どちらの軍でも ReplicatedStorage.Butai にも置かない（ButaiService））。×は、奇襲したとき・兵が 0 になって消えたなどで
 --   撤去したとき（部隊を進める間隔ごとに確かめる）・ステージが終わったときに外す（MinimapService.removeShikake）
 -- - 軍団の帳簿を使うステージ（#181。今は全ステージ）の間だけ、GundanService が setHeisuProvider で伏兵部隊の兵数を出所の軍団の
---   予備兵から決める。0 兵なら発動せず、理由（NoYobihei）を返す（使用回数を消費しない）。潜んだままステージが終わったら、
---   伏兵部隊を返却（ButaiService.remove の Henkyaku）で外し、生き残りを同じ軍団の予備兵へ戻す。登録していなければ今までどおり
+--   予備兵から決める。0 兵なら発動せず、理由（NoYobihei）を返す（使用回数を消費しない）。戦闘中に潜んだまま外す伏兵部隊
+--   （置いた直後に効果を作れなかった・効果が潜んだまま終わった）は、返却（ButaiService.remove の Henkyaku）で外し、生き残りを
+--   同じ軍団の予備兵へ戻す。潜んだまま決着した伏兵部隊は帳簿へ返さない（決着の受け手は ButaiService・HikeiService・
+--   GundanService の順で、効果を終える前に ButaiService が部隊を片付けているので、返却で外す部隊がもう無い）。帳簿の予備兵は
+--   決着の時の数のままで、次の出撃で作り直す（#181 の PM判断 2026-10-27「決着処理順を組み替えず現状を採用」。戦闘をまたいで
+--   兵を持ち越さない）。登録していなければ今までどおり
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -287,7 +291,8 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 end
 
 -- 効果が終わったらミニマップの×を外し、潜んだままなら伏兵部隊を消す（奇襲した伏兵部隊は残す）。×は奇襲で先に外している。
--- ステージの終わりのほかは、伏兵部隊が兵 0 で消えたなどで撤去したとき（watch。期限は無い）
+-- ステージの終わりのほかは、伏兵部隊が兵 0 で消えたなどで撤去したとき（watch。期限は無い）。ステージの終わりでは、
+-- ButaiService が先に部隊を片付けているので、返却で外す部隊は無い（帳簿へ返さない。冒頭）
 local function finish(effect: Hikei.Effect, reason: HikeiService.FinishReason)
 	local butaiId = effect.target
 	removeBatsu(butaiId, if reason == "StageEnd" then "StageEnd" else "Tekkyo")
@@ -296,7 +301,7 @@ local function finish(effect: Hikei.Effect, reason: HikeiService.FinishReason)
 		return
 	end
 	hidden[butaiId] = nil
-	-- 潜んだまま消える伏兵部隊の残りは、出所へ返す（軍団の帳簿を使う間。使わなければ外し方は問わない）
+	-- 戦闘中に潜んだまま消える伏兵部隊の残りは、出所へ返す（軍団の帳簿を使う間。使わなければ外し方は問わない）
 	ButaiService.remove(butaiId, "Henkyaku")
 end
 

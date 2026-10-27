@@ -485,7 +485,7 @@ test(
 )
 
 test(
-	"伏兵部隊は出所の軍団の予備兵から出し、潜んだまま期限が切れたら同じ軍団の予備兵へ返す（総兵力は変わらない）",
+	"伏兵部隊は出所の軍団の予備兵から出し、戦闘中に潜んだまま外したら同じ軍団の予備兵へ返す（総兵力は変わらない）",
 	function()
 		local state = newState()
 		local before = totalsOf(state)
@@ -497,16 +497,40 @@ test(
 		-- 大火計で潜んだまま 4 焼かれた分は出所の軍団の損耗
 		expect(Gundan.douki(state, "Fukuhei1", 16)).toBe(4)
 		expect(moto.sonmo.Sento).toBe(4)
-		-- 期限が切れたら残り 16 を予備兵へ返す
+		-- 潜んだまま外したら残り 16 を予備兵へ返す
 		expect(Gundan.removeButai(state, "Fukuhei1", "Henkyaku")).toBe(16)
 		expect(moto.yobihei).toBe(76)
 		expect(Gundan.ofButai(state, "Fukuhei1")).toBe(nil)
+		expect(totalsOf(state)).toEqual({ before[1], before[2] - 4 })
+		-- もう一度外しても返さない（二重に返さない）
+		expect(Gundan.removeButai(state, "Fukuhei1", "Henkyaku")).toBe(0)
+		expect(moto.yobihei).toBe(76)
 		expect(totalsOf(state)).toEqual({ before[1], before[2] - 4 })
 		-- 奇襲した伏兵部隊は普通の部隊として出所の軍団に残り、倒れた分はその軍団の損耗
 		expect(Gundan.addButai(state, moto.id, "Fukuhei2", 20)).toBe(20)
 		expect(Gundan.sonmo(state, "Fukuhei2", 7)).toBe(7)
 		expect(moto.sonmo.Sento).toBe(11)
 		expectKensaOk(state)
+	end
+)
+
+test(
+	"潜んだまま決着した伏兵部隊は外さないので、残りは現在兵のまま予備兵へ戻らない（決着からロビーまでの一時の値。#181 の PM判断 2026-10-27）",
+	function()
+		local state = newState()
+		local before = totalsOf(state)
+		local moto = getOf(state, "TShuryo")
+		expect(Gundan.addButai(state, moto.id, "Fukuhei1", 20)).toBe(20)
+		-- 決着では呼ぶ側（ButaiService）が部隊を片付けるだけで removeButai を呼ばない
+		expect(moto.yobihei).toBe(60)
+		expect(Gundan.ofButai(state, "Fukuhei1")).toBe(moto)
+		expect(totalsOf(state)).toEqual(before)
+		expectKensaOk(state)
+		-- 次の出撃では帳簿を新しく作るので、出した 20 は持ち越さない
+		local again = newState()
+		expect(getOf(again, "TShuryo").yobihei).toBe(80)
+		expect(Gundan.ofButai(again, "Fukuhei1")).toBe(nil)
+		expect(totalsOf(again)).toEqual(before)
 	end
 )
 
