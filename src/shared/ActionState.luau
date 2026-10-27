@@ -8,6 +8,10 @@
 -- - 先行入力は BufferTime 秒たつと捨てる
 -- - 割り込める行動（Interrupt）は受付の前でも始める。同じ行動には割り込まない
 -- - 被弾は interrupt で、今の行動と先行入力を捨てて始める
+-- - interruptKeeping は、被弾で今の行動を捨てても、先行入力が決めた行動なら持ち越す（ガードで受け直したときの緊急回避。#56）。
+--   持ち越した先行入力は、期限（bufferedAt）を変えず、入力したときの行動の受付が始まっていた時刻（bufferedReadyAt。受け直しを
+--   重ねても最初の時刻のまま）を過ぎたら、今の行動の受付の前でも、今の行動が明けたものとみなして（続きの行動を始めた状態で）
+--   始められるかを確かめて始める。始められなければ先行入力だけを捨て、今の行動は続ける
 -- - 続き（Next）のある行動は、終わったときに先行入力より先に続きの行動を始める（ダウンの後の起き上がりなど）。
 --   先行入力は捨てずに持ち越し、続きの行動の受付が始まった時点で始める（ガードで受けた硬直と緊急回避の後にガードを
 --   押したままガードへ戻ったら、硬直と回避の間に押した通常攻撃を、ガードからすぐに出す。#56）。続きと同じ行動の先行入力は捨てる
@@ -28,6 +32,8 @@ export type State = {
 	-- 先行入力
 	buffered: string?,
 	bufferedAt: number,
+	-- 受け直しで持ち越した先行入力を、今の行動の受付の前でも始める時刻（interruptKeeping）。持ち越していなければ nil
+	bufferedReadyAt: number?,
 }
 
 -- 行動を始めるときにタイムラインを引く関数。始められないなら nil を返す。
@@ -70,8 +76,22 @@ local function expire(state: State, now: number, bufferTime: number): State
 	if next.buffered ~= nil and now - next.bufferedAt > bufferTime then
 		next = if next == state then table.clone(next) else next
 		next.buffered = nil
+		next.bufferedReadyAt = nil
 	end
 	return next
+end
+
+-- 今の行動が時刻 now に明けたものとみなした状態（待機に戻し、続きがあれば続きの行動を始めた後）。先行入力は持たない
+local function finishedAt(state: State, now: number, timelineOf: TimelineOf): State
+	local idle = ActionState.new()
+	local finished = state.timeline
+	if finished and finished.Next then
+		local timeline = timelineOf(finished.Next, idle)
+		if timeline then
+			return start(finished.Next, timeline, now)
+		end
+	end
+	return idle
 end
 
 -- 時刻 now に入力 input が届いた（または届かなかった）ときの次の状態と、始めた行動を返す。
@@ -111,6 +131,8 @@ function ActionState.step(
 			return start(input, timeline, now), input
 		end
 		next = table.clone(next)
+		-- 持ち越した先行入力と同じ行動を入れ直しても、始める時刻は遅らせない（期限は入れ直した時刻から数える）
+		next.bufferedReadyAt = if next.buffered == input then next.bufferedReadyAt else nil
 		next.buffered = input
 		next.bufferedAt = now
 		return next, chained
@@ -120,21 +142,57 @@ function ActionState.step(
 		return next, chained
 	end
 	local buffered = next.buffered
-	if buffered ~= nil and ActionState.isCancelable(next, now) then
-		local timeline = timelineOf(buffered, next)
-		if timeline == nil then
-			next = table.clone(next)
-			next.buffered = nil
-			return next, nil
-		end
-		return start(buffered, timeline, now), buffered
+	if buffered == nil then
+		return next, nil
 	end
-	return next, nil
+	local base: State? = nil
+	if ActionState.isCancelable(next, now) then
+		base = next
+	elseif next.bufferedReadyAt ~= nil and now >= next.bufferedReadyAt then
+		-- 受け直しで持ち越した先行入力。入力したときの行動が明けていた時刻を過ぎたので、今の行動が明けたものとみなして確かめる
+		base = finishedAt(next, now, timelineOf)
+	end
+	if base == nil then
+		return next, nil
+	end
+	local timeline = timelineOf(buffered, base)
+	if timeline == nil then
+		next = table.clone(next)
+		next.buffered = nil
+		next.bufferedReadyAt = nil
+		return next, nil
+	end
+	return start(buffered, timeline, now), buffered
 end
 
 -- 被弾などで今の行動と先行入力を捨て、action を始めた状態を返す
 function ActionState.interrupt(action: string, now: number, timeline: Timeline): State
 	return start(action, timeline, now)
+end
+
+-- 被弾などで今の行動を捨てて action を始めた状態を返す。先行入力が keep なら捨てずに持ち越し、期限（bufferedAt）は変えない。
+-- 持ち越した先行入力は、入力したときの行動の受付が始まっていた時刻（持ち越し済みならその時刻のまま）を過ぎたら、
+-- action の受付の前でも始める（step）。先行入力がほかの行動なら interrupt と同じに捨てる。引数の状態は書き換えない
+function ActionState.interruptKeeping(
+	state: State,
+	action: string,
+	now: number,
+	timeline: Timeline,
+	keep: string
+): State
+	local next = start(action, timeline, now)
+	if state.buffered ~= keep then
+		return next
+	end
+	local readyAt = state.bufferedReadyAt
+	if readyAt == nil then
+		local current = state.timeline
+		readyAt = if state.action ~= nil and current then state.startedAt + current.CancelFrom else now
+	end
+	next.buffered = keep
+	next.bufferedAt = state.bufferedAt
+	next.bufferedReadyAt = readyAt
+	return next
 end
 
 -- 押している間だけ続く行動（ガード）を終える。今の行動が action なら待機に戻し、
@@ -156,6 +214,7 @@ function ActionState.discard(state: State, action: string): State
 	end
 	local next = table.clone(state)
 	next.buffered = nil
+	next.bufferedReadyAt = nil
 	return next
 end
 

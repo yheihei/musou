@@ -31,6 +31,25 @@ test(
 	end
 )
 
+test(
+	"先行入力の緊急回避を持ち越すのは、ガードを押している間の、ガードとガードで受けた硬直の最中からの受け直しだけ（#56）",
+	function()
+		expect(KinkyuKaihi.isUkenaoshi("GuardHit", "GuardHit", true)).toBe(true)
+		expect(KinkyuKaihi.isUkenaoshi("Guard", "GuardHit", true)).toBe(true)
+		-- ガードを離した後に残った硬直と待機からは持ち越さない
+		expect(KinkyuKaihi.isUkenaoshi("GuardHit", "GuardHit", false)).toBe(false)
+		expect(KinkyuKaihi.isUkenaoshi(nil, "GuardHit", true)).toBe(false)
+		-- ガードで受けた硬直のほかの被弾の反応（実ダメージの中断）と、ほかの行動の最中からは持ち越さない
+		for _, reaction in { "Flinch", "Down", "GetUp" } do
+			expect(KinkyuKaihi.isUkenaoshi("GuardHit", reaction, true)).toBe(false)
+			expect(KinkyuKaihi.isUkenaoshi("Guard", reaction, true)).toBe(false)
+		end
+		for _, action in { "KinkyuKaihi", "Attack", "GuardCounter", "Flinch" } do
+			expect(KinkyuKaihi.isUkenaoshi(action, "GuardHit", true)).toBe(false)
+		end
+	end
+)
+
 test("1回目の後隙は Recovery", function()
 	local count = KinkyuKaihi.nextCount(KinkyuKaihi.newChain(), 10, PARAMS)
 	expect(count).toBe(1)

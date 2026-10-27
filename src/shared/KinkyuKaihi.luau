@@ -6,8 +6,14 @@
 --   ガードの最中はすぐに出す。ガードで受けた硬直の間の入力は先行入力（ActionState）として1つだけ持ち、硬直が明けて
 --   ガードへ戻った後の受付で1回だけ出す（#56 の PM判断 2026-10-27 13:51 の1。方向を倒し直さなくても出す）。
 --   先行入力を始める時点でもガードの最中かを確かめるので、ガードを離してガードへ戻らなければ出さない。
---   時間切れ（BufferTime）・被弾の中断（ガードで受け直した硬直を含む）・後の入力の上書きで捨てるのは、ほかの先行入力と同じ。
+--   時間切れ（BufferTime）・被弾の中断・後の入力の上書きで捨てるのは、ほかの先行入力と同じ。
 --   クライアントは方向を入れ始めたときだけ送るので、押しっぱなしの方向から続けては出ない
+-- - ガードを押している間に、ガードかガードで受けた硬直の最中から正面で受け直した（ガードで受けた硬直をやり直した）ときは、
+--   先行入力の緊急回避を捨てずに持ち越す（isUkenaoshi と ActionState.interruptKeeping。#56 の PM判断 2026-10-27 15:48）。
+--   出すのは入力したときの硬直が明けていた時刻で、受け直しを重ねても遅らせない。その時刻に、ガードを押したまま
+--   受け直した硬直を打ち切ってガードへ戻れるなら1回だけ出し、戻れなければ捨てる。期限は入力した時刻から数え、受け直しで延ばさない。
+--   硬直より短い間隔で正面から受け続けても、自分で入れた回避は入力したときの硬直の後に出る（回避を入れなければ何も出ない）。
+--   のけぞり・ダウンなどの被弾の中断と、先行入力のほかの行動（通常攻撃など）は今までどおり受け直しでも捨てる
 -- - 続けて出すほど後隙が伸び、上限で止まる
 -- - 続けた回数は、前の回避を始めてから ChainDecay 秒ごとに1つ減る
 -- - 動いている間（Active）の前半 Invulnerable 秒は無敵にする（無敵の判定は Damage.luau）
@@ -38,6 +44,12 @@ end
 -- ガードを押している間の、ガードとガードで受けた硬直の最中だけ true
 function KinkyuKaihi.isUketsuke(action: string?, guardHeld: boolean): boolean
 	return guardHeld and action ~= nil and UKETSUKE[action] == true
+end
+
+-- 被弾の反応 reaction を始めるのが、先行入力の緊急回避を持ち越すガード成立の受け直しか。action は今の行動（待機は nil）。
+-- ガードを押している間の、ガードとガードで受けた硬直の最中から、ガードで受けた硬直（GuardHit）を始めるときだけ true
+function KinkyuKaihi.isUkenaoshi(action: string?, reaction: string, guardHeld: boolean): boolean
+	return reaction == "GuardHit" and KinkyuKaihi.isUketsuke(action, guardHeld)
 end
 
 function KinkyuKaihi.newChain(): Chain

@@ -26,7 +26,10 @@
 --   （計算は ReplicatedStorage.Shared.KinkyuKaihi）。出したときにプレイヤーの位置で効果音（KinkyuKaihi）を鳴らす。
 --   ガードを押したまま、ガードで受けた硬直の間に届いた緊急回避は先行入力にし、硬直が明けてガードへ戻った後に1回だけ出す
 --   （#56 の PM判断 2026-10-27 13:51 の1。受けるかは KinkyuKaihi.isUketsuke で、先行入力を始める時点の行動でも確かめる）。
---   ガードを離したら先行入力の緊急回避も捨てる。被弾の中断・イベントシーン・時間切れで捨てるのは、ほかの先行入力と同じ
+--   ガードを離したら先行入力の緊急回避も捨てる。被弾の中断・イベントシーン・時間切れで捨てるのは、ほかの先行入力と同じ。
+--   ただし、ガードを押したまま正面で受け直した（ガードで受けた硬直をやり直した）ときは、先行入力の緊急回避を捨てずに持ち越し、
+--   入力したときの硬直が明けていた時刻に、受け直した硬直を打ち切って1回だけ出す（KinkyuKaihi.isUkenaoshi と
+--   ActionState.interruptKeeping。#56 の PM判断 2026-10-27 15:48。期限は入力した時刻から数え、受け直しで延ばさない）
 -- - イベントシーンのフェーズの間は行動を受け付けない。ガードを離す入力だけは受け、押したままにならないようにする。
 --   受けておいた先行入力も捨て、ガードを押したままでもガードに戻さない（始まっていた行動は最後まで進める）
 -- - ロビーとリザルトのフェーズの間と、待機中の人（出撃中に入ってロビーで待つ人）からも、ガードを離す入力のほかは受け付けない。
@@ -342,7 +345,8 @@ local function timelineFor(player: Player, t: number): ActionState.TimelineOf
 			end
 			return GUARD
 		elseif action == Actions.KinkyuKaihi then
-			-- ガードを押している間の、ガードの最中だけ出せる。ガードで受けた硬直の最中は先行入力にし、ガードへ戻った後に出す（#56）
+			-- ガードを押している間の、ガードの最中だけ出せる。ガードで受けた硬直の最中は先行入力にし、ガードへ戻った後に出す（#56）。
+			-- 受け直しで持ち越した先行入力は、状態遷移が受け直した硬直を明けたものとみなしてガードへ戻した状態を渡す
 			local machine = state or machines[player]
 			local current = if machine then machine.action else nil
 			if not KinkyuKaihi.isUketsuke(current, guardHeld[player] == true) or not kaihiDirections[player] then
@@ -461,14 +465,20 @@ function ActionService.isGuardHeld(player: Player): boolean
 	return guardHeld[player] == true
 end
 
--- 被弾の反応の行動を、今の行動と先行入力を捨てて始める
+-- 被弾の反応の行動を、今の行動と先行入力を捨てて始める。ガードを押したまま正面で受け直した（ガードかガードで受けた硬直の
+-- 最中からガードで受けた硬直を始める）ときだけ、先行入力の緊急回避は捨てずに持ち越す（#56 の PM判断 2026-10-27 15:48）
 function ActionService.interrupt(player: Player, action: string)
 	local timeline = REACTIONS[action]
-	if not machines[player] or not timeline or not getHumanoid(player) then
+	local machine = machines[player]
+	if not machine or not timeline or not getHumanoid(player) then
 		return
 	end
 	local t = ActionService.now()
-	machines[player] = ActionState.interrupt(action, t, timeline)
+	if KinkyuKaihi.isUkenaoshi(machine.action, action, guardHeld[player] == true) then
+		machines[player] = ActionState.interruptKeeping(machine, action, t, timeline, Actions.KinkyuKaihi)
+	else
+		machines[player] = ActionState.interrupt(action, t, timeline)
+	end
 	onStarted(player, action, t, timeline)
 end
 
@@ -622,7 +632,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpAction",
 		"<プレイヤー名>",
-		`今の行動・先行入力（buffered。持っていなければ省く。bufferedAgo は持ってからの秒数）・ガードを押しているか・`
+		`今の行動・先行入力（buffered。持っていなければ省く。bufferedAgo は持ってからの秒数。bufferedReadyIn は、ガードで受け直して`
+			.. `持ち越した緊急回避を出す時刻までの秒数で、過ぎていれば負。持ち越していなければ省く）・ガードを押しているか・`
 			.. `受け取った行動（新しい順に {RECEIVED_MAX} 件まで。ago は受け取ってからの秒数）を JSON で返す`,
 		function(name)
 			local player = DebugCommand.findPlayer(name)
@@ -640,10 +651,12 @@ local function registerDebugCommands()
 			end
 			local machine = machines[player]
 			local buffered = if machine then machine.buffered else nil
+			local readyAt = if machine and buffered then machine.bufferedReadyAt else nil
 			return HttpService:JSONEncode({
 				action = ActionService.current(player),
 				buffered = buffered,
 				bufferedAgo = if machine and buffered then round2(ActionService.now() - machine.bufferedAt) else nil,
+				bufferedReadyIn = if readyAt then round2(readyAt - ActionService.now()) else nil,
 				guardHeld = guardHeld[player] == true,
 				received = list,
 			})
@@ -894,9 +907,9 @@ function ActionService.start()
 	RunService.Heartbeat:Connect(function()
 		local inScene = PartyService.getPhase() == "EventScene"
 		for player, machine in machines do
-			if inScene and machine.buffered ~= nil then
-				local dropped = table.clone(machine)
-				dropped.buffered = nil
+			local buffered = machine.buffered
+			if inScene and buffered ~= nil then
+				local dropped = ActionState.discard(machine, buffered)
 				machines[player] = dropped
 				machine = dropped
 			end
