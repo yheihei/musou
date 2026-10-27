@@ -1075,3 +1075,103 @@ test(
 		expect(koeta).toBe(0)
 	end
 )
+
+test(
+	"障壁ありでも、岩の並びの角をかすめるだけ（体の中を通る長さが 0.01 以下）の線分は、行けるか（tsujiru）と次の点（nextPoint）と"
+		.. "同じく歩きも止めず、上忍のデータは角の手前で止まり続けずに着く。どの一歩も岩の体に入らず、岩の線を越えない（#114。前は"
+		.. "行けるとされ、次の点も行き先なのに、歩きだけが角の手前 1 で止まり、部隊へ戻る途中のまま動かなかった）",
+	function()
+		local hani = MichiShoheki.build(haichi(true), SETTEI)
+		local fuchi = Config.MichiShoheki.KotaiFuchi
+		local homeRadius = Config.Jittaikaken.HomeRadius
+		-- 落石地点 R1 の岩の並び（x 84〜116、z -157〜-143）
+		local kisei: MichiShoheki.Kisei = {
+			fusagi = {
+				{ id = "Fusagi:R1", kind = "Fusagi", x = 100, z = -150, ux = 1, uz = 0, hu = 16, hv = 7, ref = "R1" },
+			},
+		}
+		local narabi: Rakuseki.Narabi = { x = 100, z = -150, ux = 1, uz = 0, hu = 16, hv = 7 }
+		-- 北西の角 (84, -143) の d 南で西の縁から入り、北の縁から出る線分（傾き 0.1。体の中を通る長さは約 d / 0.1）
+		local function kasumeru(d: number): (MichiShoheki.Point, MichiShoheki.Point)
+			return { x = 75, z = -143 - d - 0.9 }, { x = 106, z = -143 - d + 2.2 }
+		end
+		-- 上忍のデータの歩きを繰り返す。どの一歩も岩の体に入らず岩の線を越えなかったか・着いたかを返す
+		local function arukasu(from: MichiShoheki.Point, to: MichiShoheki.Point, tomari: number): (boolean, boolean)
+			local x, z = from.x, from.z
+			local mamotta = true
+			for _ = 1, 40 do
+				local nx, nz, arrived = MichiShoheki.aruku(hani, x, z, to.x, to.z, ARUKU_IPPO, tomari, fuchi, kisei)
+				if
+					MichiShoheki.iwaKoeru(hani, x, z, nx, nz, kisei)
+					or (not Rakuseki.narabiNoNaka(narabi, x, z, 0) and Rakuseki.narabiNoNaka(narabi, nx, nz, 0))
+				then
+					mamotta = false
+				end
+				x, z = nx, nz
+				if arrived then
+					return mamotta, true
+				end
+			end
+			return mamotta, false
+		end
+		local a, b = kasumeru(0.0005)
+		for _, p in { a, b } do
+			expect(MichiShoheki.contains(hani, p.x, p.z, fuchi)).toBe(true)
+			expect(Rakuseki.narabiNoNaka(narabi, p.x, p.z, 0)).toBe(false)
+		end
+		expect(MichiShoheki.iwaKakaru(hani, a.x, a.z, b.x, b.z, kisei)).toBe(false)
+		for _, item in { { a, b }, { b, a } } do
+			local from, to = item[1], item[2]
+			expect(MichiShoheki.tsujiru(hani, from.x, from.z, to.x, to.z, fuchi, kisei)).toBe(true)
+			expect({ MichiShoheki.nextPoint(hani, from.x, from.z, to.x, to.z, fuchi, kisei) }).toEqual({ to.x, to.z })
+			for _, tomari in { 0, homeRadius } do
+				local mamotta, arrived = arukasu(from, to, tomari)
+				expect(mamotta).toBe(true)
+				expect(arrived).toBe(true)
+			end
+		end
+		-- かすめる長さが 0.01 を越えれば今までどおり岩にかかり、歩いても岩の体に入らず、岩の線を越えない
+		local c, e = kasumeru(0.002)
+		expect(MichiShoheki.iwaKakaru(hani, c.x, c.z, e.x, e.z, kisei)).toBe(true)
+		expect((arukasu(c, e, 0))).toBe(true)
+		-- 4つの角の近くを通る線分でも、行けるかと着くかが食い違わず、どの一歩も岩の体に入らず岩の線を越えない
+		local seed = 20261028
+		local function rand(): number
+			seed = (seed * 16807) % 2147483647
+			return seed / 2147483647
+		end
+		local corners = { { 16, 7 }, { 16, -7 }, { -16, 7 }, { -16, -7 } }
+		local kuichigai, yabutta, kazu = 0, 0, 0
+		for _ = 1, 6000 do
+			local corner = corners[math.floor(rand() * 4) + 1]
+			local angle = rand() * 2 * math.pi
+			local dx, dz = math.cos(angle), math.sin(angle)
+			-- 角から線へ直角に -0.03〜0.03 ずらす
+			local offset = (rand() - 0.5) * 0.06
+			local px, pz = 100 + corner[1] - dz * offset, -150 + corner[2] + dx * offset
+			local l1, l2 = 3 + rand() * 30, 3 + rand() * 30
+			local from = { x = px - dx * l1, z = pz - dz * l1 }
+			local to = { x = px + dx * l2, z = pz + dz * l2 }
+			if
+				not MichiShoheki.contains(hani, from.x, from.z, fuchi)
+				or not MichiShoheki.contains(hani, to.x, to.z, fuchi)
+				or Rakuseki.narabiNoNaka(narabi, from.x, from.z, 0)
+				or Rakuseki.narabiNoNaka(narabi, to.x, to.z, 0)
+			then
+				continue
+			end
+			kazu += 1
+			local ikeru = MichiShoheki.tsujiru(hani, from.x, from.z, to.x, to.z, fuchi, kisei)
+			local mamotta, arrived = arukasu(from, to, if kazu % 2 == 0 then 0 else homeRadius)
+			if ikeru ~= arrived then
+				kuichigai += 1
+			end
+			if not mamotta then
+				yabutta += 1
+			end
+		end
+		expect(kazu > 800).toBe(true)
+		expect(kuichigai).toBe(0)
+		expect(yabutta).toBe(0)
+	end
+)

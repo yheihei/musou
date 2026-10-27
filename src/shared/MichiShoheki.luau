@@ -44,6 +44,9 @@
 -- - 迂回路も無ければ、nextPoint は今の位置を返す（岩へ向かって押し付けない。行き先は上忍の帰還先の選び直しで替える）。
 --   tsujiru で行き先へ行けるか、hashiOf で、岩を越えずほかの拠点を通らずに向かえる拠点（方針の判断の測り始め）を求める
 -- - 岩の並びを渡さないか空なら、今までの歩きのまま（今までと同じ値を返す）
+-- - 岩の並びの角をかすめるだけの線（岩の体の中を通る長さが KUKAN_MIN 以下で、終わりが体の外）は、tsujiru・nextPoint・iwaKakaru と
+--   同じくかからないとみなし、aruku もそこで止めない（#114。行けるとされ、次の点も行き先なのに、角の手前で止まり続けない。
+--   道の障壁を置いていないときも同じ）
 --
 -- 道の障壁を置いていないとき（hani を渡さない。試験用ステージなど）の岩（#114 の PM判断 2026-10-27 11:46 の4「道の障壁なしでも
 -- 実体化していない将が岩を抜ける件は、画面内外で岩の移動遮断を揃える既存方針の不整合として修正」）
@@ -1713,24 +1716,11 @@ function MichiShoheki.nextPoint(
 end
 
 -- 線分 (ax, az) → (bx, bz) が、越えられない四角のどれかに入る一番手前の t（0〜1）。入らなければ nil。
--- 始まりの点がもう中にある四角は見ない（岩が落ちてきた所にいても、出て行くのは止めない）
-local function fusagiT(fusagi: { Shikaku }, ax: number, az: number, bx: number, bz: number): number?
-	local best: number? = nil
-	for _, s in fusagi do
-		if inShikaku(s, ax, az, 0) then
-			continue
-		end
-		local t0, t1 = clipShikaku(s, ax, az, bx, bz, 0)
-		if t0 and t1 and (best == nil or t0 < best) then
-			best = t0
-		end
-	end
-	return best
-end
-
--- fusagiT のうち、終わりの点が四角の外で、四角の中を通る長さが KUKAN_MIN 以下（岩の並びの角をかすめるだけ）の四角は見ないもの。
--- 道の障壁を置いていないときの aruku が使う。行けるか（tsujiru）と位置を写してよいか（iwaKakaru）は角をかすめるだけの線分を
--- 岩にかからないとみなすので、歩きもそこで止めない（#114。止めると、行けるとされたまま角の手前で止まり続けた）
+-- 始まりの点がもう中にある四角は見ない（岩が落ちてきた所にいても、出て行くのは止めない）。終わりの点が四角の外で、四角の中を
+-- 通る長さが KUKAN_MIN 以下（岩の並びの角をかすめるだけ）の四角も見ない。aruku が使う（道の障壁を置いているときも置いて
+-- いないときも）。行けるか（tsujiru）・次の点（nextPoint の迂回路と行き先を見通せるか）・位置を写してよいか（iwaKakaru）は
+-- 角をかすめるだけの線分を岩にかからないとみなすので、歩きもそこで止めない（#114。止めると、行けるとされたまま角の手前で
+-- 止まり続けた）
 local function fusagiTKasume(fusagi: { Shikaku }, ax: number, az: number, bx: number, bz: number): number?
 	local length = distance(ax, az, bx, bz)
 	local best: number? = nil
@@ -1749,7 +1739,8 @@ end
 -- 個体として出ていない上忍のデータの位置を、(fx, fz) から (tx, tz) へ kyori だけ歩かせる（#129 の PM判断 2026-10-21 22:20。
 -- 見ていない間だけ道を無視しない）。hani があれば、個体と同じ次の点（nextPoint。縁から fuchi 内側）をたどって壁を回り込み、
 -- 範囲の中から範囲の外を横切る区間へは進まない（範囲の外にいれば、まず範囲の中へ戻る）。行き先は範囲の中へ寄せ、
--- 越えられない四角（kisei の fusagi。落石の岩の並び）の手前 FUSAGI_MAE で止まる。hani が無ければ (tx, tz) へまっすぐ歩き、
+-- 越えられない四角（kisei の fusagi。落石の岩の並び）の手前 FUSAGI_MAE で止まる（角をかすめるだけなら止まらない。nextPoint・
+-- tsujiru と同じ見方）。hani が無ければ (tx, tz) へまっすぐ歩き、
 -- kisei の岩の並びがあれば、岩の体の手前 FUSAGI_MAE で止まり（角をかすめるだけなら止まらない。tsujiru と同じ見方）、岩の体の中
 -- からも岩の線を越えて向こうへは出ない（迂回路は探さない。#114 の PM判断 2026-10-27 11:46 の4）。hani があり kisei に岩の並びがあれば、次の点は岩の並びを除いた迂回路をたどり、迂回路も無ければその場にとどまる（#129 の PM判断
 -- 2026-10-22 09:45。岩の手前で待ち続けない）。行き先から tomari の距離まで、まっすぐ見通せる所（岩の並びにもかからない所）で
@@ -1838,7 +1829,8 @@ function MichiShoheki.aruku(
 		local step = math.min(rest, limit)
 		local ux, uz = (nx - cx) / d, (nz - cz) / d
 		if fusagi then
-			local t = fusagiT(fusagi, cx, cz, cx + ux * step, cz + uz * step)
+			-- 岩の体へ入る一歩は手前 FUSAGI_MAE で止める（角をかすめるだけなら止めない。nextPoint・tsujiru と同じ見方）
+			local t = fusagiTKasume(fusagi, cx, cz, cx + ux * step, cz + uz * step)
 			if t then
 				local mae = math.max(step * t - FUSAGI_MAE, 0)
 				return cx + ux * mae, cz + uz * mae, false, 0
