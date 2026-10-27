@@ -5,12 +5,15 @@
 --
 -- - 相手の軍の拠点と、その軍が通れないつながり（落石で塞いだ区間）の先へは進まない
 -- - 孤立しない拠点（兵糧庫）は、たどり着けなくても孤立に数えず、つながった拠点に数える。
---   ただし、そこから先の拠点へは兵站線を延ばさない
+--   ただし、そこから先の拠点へは兵站線を延ばさず、本陣からたどり着いた拠点（honjinConnected）にも数えない
 -- - どちらの軍にも属さない拠点は、どちらの軍の結果にも入れない
 -- - 表に無い拠点を指すつながりは無視する（目印との突き合わせは読み込み時に行う）
+-- - 兵站線に入っているつながり（gunOf）は、両端がその軍の本陣からたどり着いた拠点で、その軍が通れるもの。
+--   本陣から切れた孤立しない拠点（兵糧庫）どうしが隣り合っても、その間のつながりは兵站線に入れない
+--   （#134 の PM判断 2026-10-28 朝。本陣につながる兵站線と見せない）
 -- - 兵站線の末端は、本陣でない拠点のうち、その拠点の軍の兵站線に入っているつながり（gunOf）でほかの拠点と
 --   結ばれているのが1本だけの拠点（その先へ兵站線が延びていない拠点）。孤立した拠点と、2本以上で結ばれている拠点
---   （その先へ延びているか、環の上にある）は末端でない
+--   （その先へ延びているか、環の上にある）は末端でない。本陣から切れた兵糧庫は、入っているつながりが無いので末端でない
 
 local Gun = require("./Gun")
 
@@ -33,8 +36,10 @@ export type Tsunagari = {
 }
 
 export type GunResult = {
-	-- 兵站線につながった拠点
+	-- 兵站線につながった拠点（本陣からたどり着いた拠点と、たどり着けない孤立しない拠点）
 	connected: { [string]: boolean },
+	-- 本陣からたどり着いた拠点（connected から、たどり着けずに孤立しない拠点として入れた拠点を除いたもの）
+	honjinConnected: { [string]: boolean },
 	-- 孤立した拠点
 	isolated: { [string]: boolean },
 }
@@ -88,6 +93,7 @@ function Heitansen.compute(kyotenList: { Kyoten }, tsunagariList: { Tsunagari })
 			end
 		end
 
+		local honjinConnected = table.clone(connected)
 		local isolated: { [string]: boolean } = {}
 		for _, kyoten in kyotenList do
 			if kyoten.gun == gun and not connected[kyoten.id] then
@@ -98,7 +104,7 @@ function Heitansen.compute(kyotenList: { Kyoten }, tsunagariList: { Tsunagari })
 				end
 			end
 		end
-		result[gun] = { connected = connected, isolated = isolated }
+		result[gun] = { connected = connected, honjinConnected = honjinConnected, isolated = isolated }
 	end
 	return result
 end
@@ -108,14 +114,15 @@ function Heitansen.isConnected(result: Result, gun: Gun.Gun, kyotenId: string): 
 	return result[gun].connected[kyotenId] == true
 end
 
--- つながりが入っている兵站線の軍。両端がその軍の兵站線につながった拠点で、その軍が通れるつながりなら、その軍。
--- どちらの兵站線にも入っていなければ nil
+-- つながりが入っている兵站線の軍。両端がその軍の本陣からたどり着いた拠点（honjinConnected）で、その軍が通れる
+-- つながりなら、その軍。どちらの兵站線にも入っていなければ nil。本陣から切れた孤立しない拠点（兵糧庫）は、孤立せず
+-- つながった拠点（connected）に入るが、兵糧庫どうしが隣り合うだけのつながりは兵站線に入れない
 function Heitansen.gunOf(result: Result, tsunagari: Tsunagari): Gun.Gun?
 	for _, gun in Gun.list do
 		local blocked = tsunagari.blocked
 		local passable = not (blocked and blocked[gun])
-		local connected = result[gun].connected
-		if passable and connected[tsunagari.kyotenA] and connected[tsunagari.kyotenB] then
+		local reached = result[gun].honjinConnected
+		if passable and reached[tsunagari.kyotenA] and reached[tsunagari.kyotenB] then
 			return gun
 		end
 	end

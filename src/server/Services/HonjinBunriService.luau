@@ -172,12 +172,12 @@ end
 -- 比べる設定が今の出撃に効くかの文
 local function kikuText(): string
 	if StageService.getPhase() ~= "Battle" then
-		return "B で出撃した戦闘の間だけ効く（今は戦闘のフェーズでない）"
+		return "B で出撃した戦闘の間だけ効く（今は戦闘のフェーズでない。軍団の帳簿を使うステージでは B にしない）"
 	end
 	if isB() then
 		return "今の出撃は B なので、すぐ効く"
 	end
-	return "今の出撃は A なので効かない（B の間だけ効く）"
+	return "今の出撃は A なので効かない（B の間だけ効く。軍団の帳簿を使うステージでは B にしない）"
 end
 
 -- 出撃したステージの敵軍の本陣（読み込んだ目印）。無ければ nil
@@ -584,7 +584,8 @@ local function registerDebugCommands()
 		"<on|off|default> [離す距離]",
 		"敵軍の本陣の守備の部隊を入口側へ、首領を奥側へ離して置くか（#134 の比較の B 案。off は今の配置の A）。"
 			.. "距離を省くと Config.luau の HonjinBunri 節の Kyori。戦闘のフェーズに入るたびに置き、戦闘の間に打つと今の出撃にも"
-			.. "すぐ効かせる。default で既定に戻す。テストプレイを止めれば消える（比べる確認用）",
+			.. "すぐ効かせる。default で既定に戻す。テストプレイを止めれば消える（比べる確認用）。軍団の帳簿を使うステージ"
+			.. "（Stages.luau の gundan。今は全ステージ）では on でも離さず、A のまま",
 		function(value, distance)
 			if value == "default" then
 				enabledOverride = nil
@@ -606,7 +607,7 @@ local function registerDebugCommands()
 			end
 			local setting = if isEnabled() then `B（離す距離 {round(kyoriOf())}）` else "A（今の配置）"
 			if StageService.getPhase() ~= "Battle" then
-				return `次の出撃から {setting}。戦闘のフェーズに入ったときに置く（今は戦闘のフェーズでない）`
+				return `次の出撃から {setting}。戦闘のフェーズに入ったときに置く（今は戦闘のフェーズでない。軍団の帳簿を使うステージでは離さない）`
 			end
 			local applied = apply()
 			noteSettei()
@@ -618,7 +619,8 @@ local function registerDebugCommands()
 		"<on|off|default> [追う範囲] [往復を防ぐ幅]",
 		"B の間、敵軍の本陣の守備の部隊の下忍の個体が追うプレイヤーを、担当の位置（守備の部隊の位置）から追う範囲の内に絞り、"
 			.. "追っているプレイヤーが追う範囲 + 幅より遠くへ出たら担当の位置へ戻らせるか（#134 の比べる設定の1）。範囲と幅を省くと"
-			.. "Config.luau の HonjinBunri 節の Tsuiseki。A では効かない。戦闘の間に打つとすぐ効く。default で既定に戻す。"
+			.. "Config.luau の HonjinBunri 節の Tsuiseki。A と、軍団の帳簿を使うステージ（今は全ステージ）では効かない。"
+			.. "戦闘の間に打つとすぐ効く。default で既定に戻す。"
 			.. "テストプレイを止めれば消える（比べる確認用）",
 		function(value, hani, haba)
 			-- 引数を確かめ終えてから切り替える（失敗した呼び出しで設定を変えない）
@@ -657,7 +659,8 @@ local function registerDebugCommands()
 		"<on|off|default>",
 		"B の間、敵軍の本陣の範囲の中に守備の下忍（部隊の兵数と出ている個体）がいなくなり、出撃メンバーが範囲の中にいるとき、"
 			.. "首領が範囲の中の出撃メンバーへ歩いて向かい、今までの型で戦うか（#134 の比べる設定の2。範囲の外へは追わない）。"
-			.. "A では効かない。戦闘の間に打つとすぐ効く。default で既定（Config.luau の HonjinBunri 節の Geigeki）に戻す。"
+			.. "A と、軍団の帳簿を使うステージ（今は全ステージ）では効かない。戦闘の間に打つとすぐ効く。"
+			.. "default で既定（Config.luau の HonjinBunri 節の Geigeki）に戻す。"
 			.. "テストプレイを止めれば消える（比べる確認用）",
 		function(value)
 			local enabled = switchOf(value)

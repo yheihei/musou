@@ -9,6 +9,7 @@
 -- - つながりは軍ごとに通れなくできる（落石は、使った軍の相手の軍の兵站線だけを切る。#114 の PM判断 2026-10-24 から岩は両軍の
 --   移動を止めるが、兵站線と孤立と士気は相手の軍だけ）
 -- - 孤立しない拠点（兵糧庫）は、兵站線が切れても孤立しない。そこから先へは兵站線を延ばさない。
+--   本陣から切れた兵糧庫どうしのつながりは兵站線に入れない（線は灰色で、末端に数えない。Heitansen.gunOf）。
 --   指定は拠点が制圧されると外れる
 -- - 孤立した拠点は守備を補充しない。孤立は KyotenService.setKoritsuProvider で渡し、
 --   拠点の Attribute の Koritsu・NeverIsolated で複製する
@@ -314,12 +315,30 @@ local function sortedKeys(set: { [string]: boolean }): { string }
 	return keys
 end
 
+-- gun の軍の兵站線の末端の拠点の ID を、名前の順に返す
+local function mattanOf(current: Heitansen.Result, gun: Gun.Gun): { string }
+	local ids = {}
+	for _, kyoten in KyotenService.list() do
+		local item = { id = kyoten.id, gun = kyoten.gun, honjin = kyoten.honjin }
+		if kyoten.gun == gun and Heitansen.isMattan(current, tsunagariList, item) then
+			table.insert(ids, kyoten.id)
+		end
+	end
+	table.sort(ids)
+	return ids
+end
+
 local function describe(): { [string]: any }
 	local current = result
 	local guns = {}
 	for _, gun in Gun.list do
 		guns[gun] = if current
-			then { connected = sortedKeys(current[gun].connected), isolated = sortedKeys(current[gun].isolated) }
+			then {
+				connected = sortedKeys(current[gun].connected),
+				honjinConnected = sortedKeys(current[gun].honjinConnected),
+				isolated = sortedKeys(current[gun].isolated),
+				mattan = mattanOf(current, gun),
+			}
 			else nil
 	end
 	local tsunagari = {}
@@ -355,7 +374,9 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpHeitansen",
 		"",
-		"軍ごとの兵站線につながった拠点と孤立した拠点、つながりの状態、孤立しない拠点を JSON で返す",
+		"軍ごとの兵站線につながった拠点（connected。孤立しない拠点を含む）・本陣からたどり着いた拠点（honjinConnected）・"
+			.. "孤立した拠点（isolated）・兵站線の末端（mattan）、つながりの状態（heitansen は入っている兵站線の軍）、"
+			.. "孤立しない拠点を JSON で返す",
 		function()
 			return HttpService:JSONEncode(describe())
 		end
