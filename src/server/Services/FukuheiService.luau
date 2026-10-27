@@ -48,9 +48,11 @@
 --   Fukuhei.tsuigekiOf で追い方を決める。将が兵数のある部隊を率いていればその部隊と交戦し（ButaiService.startKosen。ほかの部隊と
 --   交戦中の部隊でも加わる。随伴の兵が全滅して増援の部隊を率い直したら、その部隊と交戦し直す）、率いていなければ将の本人の位置へ
 --   まっすぐ向かう（道の障壁を置いている間は ButaiService が範囲の中を回り込む。理由は迎え撃ちの Geigeki、ミニマップの行き先は将の
---   名前）。本人が交戦の距離の内に来たら JoninService がデータの上で将を攻めさせ（JoninService.setTsuigeki）、見えている所では
---   伏兵部隊の下忍の個体が単騎の将の個体へ斬りかかる（EnemyService の単騎の上忍への斬りかかり。追う将は EnemyService.setTsuigekiProvider
---   で渡し、伏兵部隊の個体はその将の斬りかかる枠へほかの部隊の個体より先に入り、枠に入った個体は個体戦の相手を新しく持たずに
+--   名前）。本人が交戦の距離の内に来たら JoninService がデータの上で将を攻めさせ（JoninService.setTsuigeki。間を岩か道の障壁の壁が
+--   隔てる間は削らず、距離の内でも接していると数えないので、隔てられたままなら 15 秒で攻略に戻る。#114 の PM判断
+--   2026-10-27 15:48）、見えている所では伏兵部隊の下忍の個体が単騎の将の個体へ斬りかかる（EnemyService の単騎の上忍への
+--   斬りかかり。追う将は EnemyService.setTsuigekiProvider で渡し、伏兵部隊の個体はその将の斬りかかる枠へほかの部隊の個体より
+--   先に入り、枠に入った個体は個体戦の相手を新しく持たずに
 --   斬り続ける。個体戦の相手を持つ伏兵の個体も、枠に空きがあれば組を外して枠へ回る。#113 の PM判断 2026-10-24 朝「画面内の伏兵個体の
 --   接近・斬りかかり」）。将が倒れるか戦場にいない・離れた・岩の手前で止められた・接しない間が続いたら、追うのをやめて攻略の方針の
 --   判断に戻す（個体も枠を先に取らなくなる）。追った記録と最後の攻める相手・向かう先・追う将を斬っている伏兵の個体の数は
@@ -463,11 +465,17 @@ local function stepTsuigeki(butaiId: string, tsuigeki: Tsuigeki, now: number)
 	local joninButai = if led and led.heisu > 0 and led.gun ~= butai.gun and not led.fukuhei then led.id else nil
 	local aiteList = ButaiService.aiteListOf(butaiId)
 	-- 将の部隊が伏兵部隊から岩か道の障壁の壁に隔てられているか（#114 の PM判断 2026-10-27 13:51 の1。奇襲の判定と同じ見方）
+	local mitooshi = mitooshiOf(butai.gun)
 	local saegirare = false
 	if led and joninButai then
-		local mitooshi = mitooshiOf(butai.gun)
 		saegirare = mitooshi ~= nil and not mitooshi(butai.position.x, butai.position.z, led.position.x, led.position.z)
 	end
+	-- 部隊を率いない将の本人が伏兵部隊から岩か壁に隔てられているか（#114 の PM判断 2026-10-27 15:48。隔てられている間は
+	-- JoninService がデータの上で削らないので、距離の内でも接していると数えず、15 秒の期限を進める。削る判定と同じ見方と距離）
+	local honninSaegirare = honnin ~= nil
+		and joninButai == nil
+		and mitooshi ~= nil
+		and not mitooshi(butai.position.x, butai.position.z, honnin.position.x, honnin.position.z)
 	local result = Fukuhei.tsuigekiOf({
 		position = butai.position,
 		aiteList = aiteList,
@@ -476,6 +484,7 @@ local function stepTsuigeki(butaiId: string, tsuigeki: Tsuigeki, now: number)
 		joninButai = joninButai,
 		hanareByo = now - tsuigeki.sesshokuAt,
 		saegirare = saegirare,
+		honninSaegirare = honninSaegirare,
 	})
 	tsuigeki.kyori = result.kyori
 	tsuigeki.saegirare = if result.kind == "Butai" and saegirare then true else nil
@@ -857,7 +866,8 @@ local function describe(): { [string]: any }
 	end
 	-- 将を追っている伏兵部隊（#113 の PM判断 2026-10-24 00:40）。追い方 kind・攻める相手 aite・向かう位置 ikisaki・将の本人までの距離 kyori・
 	-- 追った秒 byo・最後に接してからの秒 hanare・交戦の相手 kosen・将の部隊が岩か壁に隔てられて交戦を始めなかったか saegirare（#114 の
-	-- PM判断 2026-10-27 13:51 の1）・最後の間隔にデータの上で攻めた将 kogeki・伏兵部隊の下忍の個体の様子
+	-- PM判断 2026-10-27 13:51 の1）・最後の間隔にデータの上で攻めた将 kogeki（岩か壁に隔てられて削らなかったなら saegirare。#114 の
+	-- PM判断 2026-10-27 15:48）・伏兵部隊の下忍の個体の様子
 	-- kotai（出ている数 de・追う将へ斬りかかっている数 seme とそのうち届く距離の数 todoku・ほかの将へ hoka・個体戦の相手を持つ数 kosen・
 	-- この戦闘で個体戦の組を外して追う将へ回った数 kosenKara。#113 の PM判断 2026-10-24 朝）
 	local tsuigekiList = {}
@@ -887,6 +897,9 @@ local function describe(): { [string]: any }
 					jonin = kogeki.jonin,
 					kasei = kogeki.kasei,
 					damage = if kogeki.damage then round(kogeki.damage) else nil,
+					-- 交戦の距離の内なのに岩か道の障壁の壁に隔てられて攻めなかったなら、隔てたもの（Iwa・Kabe。#114 の PM判断
+					-- 2026-10-27 15:48）
+					saegirare = kogeki.saegirare,
 				}
 				else nil,
 			kotai = kotai,
@@ -1081,7 +1094,9 @@ function FukuheiService.start()
 			.. "将の本人までの距離 kyori・追った秒 byo・最後に接してからの秒 hanare・交戦の相手 kosen・将の部隊が岩か道の障壁の壁に"
 			.. "隔てられて交戦を始めなかったか saegirare・最後の間隔にデータの上で攻めた将 "
 			.. "kogeki（将が選んだ相手でない加勢か kasei と、加勢で削った体力 damage。将が選んだ相手なら互いに戦う単騎の戦いの中で、"
-			.. "damage は無い）・伏兵部隊の下忍の個体 kotai（出ている数 de・追う将の個体へ斬りかかっている数 seme とそのうち攻撃が届く"
+			.. "damage は無い。交戦の距離の内なのに将の本人との間を落石の岩か道の障壁の壁が隔てて削らなかったなら、隔てたもの "
+			.. "saegirare（Iwa・Kabe。#114 の PM判断 2026-10-27 15:48））・伏兵部隊の下忍の個体 kotai（出ている数 de・"
+			.. "追う将の個体へ斬りかかっている数 seme とそのうち攻撃が届く"
 			.. "距離の数 todoku・ほかの単騎の将へ斬りかかっている数 hoka・個体戦の相手を持つ数 kosen・この戦闘で個体戦の組を外して"
 			.. "追う将へ回った数 kosenKara））、追うのをやめた記録（owari。"
 			.. "理由 riyu は Gekiha 将が倒れた・"

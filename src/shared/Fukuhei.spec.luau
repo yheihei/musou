@@ -1189,6 +1189,62 @@ test(
 	end
 )
 
+test(
+	"部隊を率いない将の本人が岩か道の障壁の壁に隔てられていれば、交戦を始める距離の内でも接していないと数え、隔てられたまま居続ければ "
+		.. "TsuigekiTimeout 秒で Jikan にする。見通せる同じ距離では今までどおり接して追い続ける（#114 の PM判断 2026-10-27 15:48）",
+	function()
+		-- 壁の向こう 28（交戦を始める距離 30 の内）にいる単騎の将
+		local input = tsuigekiInput(jonin("Jonin1", "Tekigun", 0, 28, nil), nil, {}, 1)
+		input.honninSaegirare = true
+		local saegirare = Fukuhei.tsuigekiOf(input, PARAMS, 30)
+		expect(saegirare.kind).toBe("Honnin")
+		expect(saegirare.owari).toBe(nil)
+		expect(saegirare.sesshoku).toBe(false)
+		-- 見通せる同じ距離なら接している（省いても同じ）
+		input.honninSaegirare = false
+		expect(Fukuhei.tsuigekiOf(input, PARAMS, 30).sesshoku).toBe(true)
+		input.honninSaegirare = nil
+		expect(Fukuhei.tsuigekiOf(input, PARAMS, 30).sesshoku).toBe(true)
+		-- FukuheiService.stepTsuigeki と同じく、接したら最後に接した時刻を今にしながら、部隊を進める間隔ごとに判断する
+		local function oikakeru(kakusu: (byo: number) -> boolean, max: number): (Fukuhei.TsuigekiOwari?, number)
+			local sesshokuAt = 0
+			for byo = 0.5, max, 0.5 do
+				local step = tsuigekiInput(jonin("Jonin1", "Tekigun", 0, 28, nil), nil, {}, byo - sesshokuAt)
+				step.honninSaegirare = kakusu(byo)
+				local result = Fukuhei.tsuigekiOf(step, PARAMS, 30)
+				if result.owari then
+					return result.owari, byo
+				end
+				if result.sesshoku then
+					sesshokuAt = byo
+				end
+			end
+			return nil, max
+		end
+		-- 壁の向こうの距離の内に居続ければ、15 秒で攻略に戻る（前は距離だけで接していると数え、削れないまま追い続けた）
+		local owari, byo = oikakeru(function()
+			return true
+		end, 60)
+		expect(owari).toBe("Jikan")
+		expect(byo).toBe(PARAMS.TsuigekiTimeout)
+		-- 見通せる同じ距離なら、60 秒たっても追い続ける
+		expect((oikakeru(function()
+			return false
+		end, 60))).toBe(nil)
+		-- 10 秒隔てられた後に見通せる所へ来れば、そこで接し直して続く（隔てが無くなれば今までの追撃の判断へ戻る）
+		expect((oikakeru(function(t: number): boolean
+			return t <= 10
+		end, 60))).toBe(nil)
+		-- 将が部隊を率いていれば本人の隔ては見ない（接するのは将の部隊と交戦しているか。呼ぶ側も渡さない）
+		local led = tsuigekiInput(jonin("Jonin1", "Tekigun", 0, 20, "Teki1"), "Teki1", { "Teki1" }, 20)
+		led.honninSaegirare = true
+		local butai = Fukuhei.tsuigekiOf(led, PARAMS, 30)
+		expect(butai.kind).toBe("Butai")
+		expect(butai.sesshoku).toBe(true)
+		expect(butai.owari).toBe(nil)
+	end
+)
+
 -- 攻略の方針に入る担当の拠点
 
 local function tantoKyoten(id: string, gun: any, x: number, z: number): Fukuhei.Kyoten

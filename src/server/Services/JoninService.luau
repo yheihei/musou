@@ -80,6 +80,8 @@
 --   Toppa は旧仕様の、予備兵はあるが帰る道が無く、帰り道を開くために戦う上忍（今は渡されない））は、部隊を進める間隔ごとに、交戦の距離（Kosen 節の StartDistance）に入った一番近い相手の部隊か、
 --   同じく単騎の相手の上忍と、今の体力・攻撃・防御のまま戦う（計算は ReplicatedStorage.Shared.Tanki。上忍同士は Kosen.joninStep）。
 --   間を落石の岩が隔てる相手とは戦わず、戦っていた相手との間に岩が来たら次の間隔で戦うのをやめる（#114 の PM判断 2026-10-24 15:45）。
+--   道の障壁を置いている間は、間を壁が隔てる相手とも戦わない（#114 の PM判断 2026-10-27 15:48。追う伏兵部隊と壁越しに削り合わない。
+--   見方は伏兵の判定と同じ。隔てて選ばなかった相手は窓口の DumpJonin の tankiSaegirare）。
 --   部隊の兵は changeHeisu で減らし（拠点の耐久と軍団の帳簿の損耗も今までどおり数える）、上忍の体力は setHealth で減らす
 --   （0 なら倒れて、帳簿が退場か再起待ちを決める。兵も体力も足さない）。上忍の士気は軍全体の士気（ShikiService が
 --   setShikiProvider で渡す）。戦っている間はデータの歩きを止め（交戦中の部隊と同じ）、相手が倒れるか離れたら歩き直す。
@@ -94,7 +96,10 @@
 --   いれば、部隊を進める間隔ごとに将をデータの上で攻める。将が戦う相手にその伏兵部隊を選んでいれば単騎の戦い（Tanki.step）のまま、
 --   ほかの相手を選んでいれば加勢として将の体力だけを削る（Tanki.kaseiDamage。将の攻撃は選んだ相手へだけ向く）。単騎の様子を
 --   渡されていない将も削る。個体が実際に戦っている将（kotaiNerai）は、個体の戦い（伏兵部隊の下忍の個体も単騎の上忍の個体へ
---   斬りかかる）に任せ、データの上では削らない（二重に戦わない）。最後の間隔に攻めた将は窓口の DumpFukuhei で見る
+--   斬りかかる）に任せ、データの上では削らない（二重に戦わない）。伏兵部隊と将の本人の間を落石の岩か道の障壁の壁が隔てる間は、
+--   交戦の距離の内でも削らず、隔てが無くなった次の間隔から今までどおり削る（#114 の PM判断 2026-10-24 15:45・2026-10-27 15:48。
+--   Tanki.tsuigekiSemeOf。見方は伏兵の奇襲・追撃の交戦の判定と同じ岩と壁。範囲・ダメージ・追う将の選び方・15 秒の期限は変えない）。
+--   最後の間隔に攻めた将（隔てて攻めなかったなら隔てたもの saegirare）は窓口の DumpFukuhei で見る
 -- - 伏兵の奇襲のきっかけの敵将の隙（#113 の PM判断 2026-10-24 本人プレイFB「発動時点から30秒間、攻撃せず、その場の近くで極めて
 --   ゆっくり後ずさる」。対象・秒・後ずさりの計算は ReplicatedStorage.Shared.Atozusari、値は Config.luau の Fukuhei 節の Atozusari*）。
 --   FukuheiService が startAtozusari で始めた将（上忍と首領）は、隙の間、データの上で攻撃しない。部隊の交戦の上忍同士の戦いでは
@@ -214,6 +219,9 @@ local tankiOf: { [string]: string } = {}
 -- 単騎で戦っている相手（部隊 ID か、単騎の上忍のキャラクター ID）と、部隊に与える損害の端数（相手が替わったら 0 から）
 type TankiAite = { kind: "Butai" | "Jonin", id: string, fraction: number }
 local tankiAiteOf: { [string]: TankiAite } = {}
+-- 単騎で戦う上忍のキャラクター ID から引く、最後の間隔に交戦の距離の内にいたのに、落石の岩か道の障壁の壁に隔てられて戦う相手に
+-- 選ばなかった相手（Tanki.aiteOf の2つ目の値。窓口の DumpJonin の tankiSaegirare。#114 の PM判断 2026-10-27 15:48）。間隔ごとに数え直す
+local tankiSaegirareOf: { [string]: { Tanki.Saegirare } } = {}
 -- 個体として出ている上忍と首領のうち、個体が実際に戦っている（型で狙う相手を持つか、相手の軍の下忍の個体に斬りかかられている）
 -- 上忍のキャラクター ID（JoninKotaiService が setKotaiNerai で書く）。単騎の上忍は、この間だけデータの上で戦わない
 local kotaiNeraiOf: { [string]: boolean } = {}
@@ -226,8 +234,9 @@ local shikiProvider: ((gun: Gun.Gun) -> number)? = nil
 -- 伏兵部隊 ID から引く、追っている敵将のキャラクター ID（FukuheiService が setTsuigeki で渡す。#113 の PM判断 2026-10-24 00:40）
 local tsuigekiOf: { [string]: string } = {}
 -- 伏兵部隊 ID から引く、最後の間隔にデータの上で攻めた将と、加勢か（将が選んだ相手でなく、片方向に削った）と、加勢で削った体力
--- （将が選んだ相手として互いに戦ったなら nil。その減りは単騎の戦いの中）
-export type TsuigekiKogeki = { jonin: string, kasei: boolean, damage: number? }
+-- （将が選んだ相手として互いに戦ったなら nil。その減りは単騎の戦いの中）。交戦の距離の内なのに落石の岩か道の障壁の壁に隔てられて
+-- 攻めなかったなら、隔てたもの saegirare（Iwa・Kabe。kasei は false、damage は nil。#114 の PM判断 2026-10-27 15:48）
+export type TsuigekiKogeki = { jonin: string, kasei: boolean, damage: number?, saegirare: Tanki.Saegiri? }
 local tsuigekiKogekiOf: { [string]: TsuigekiKogeki } = {}
 -- キャラクター ID から引く、伏兵の奇襲のきっかけの敵将の隙（#113 の PM判断 2026-10-24 本人プレイFB。startAtozusari で始める）と、
 -- 最後に終えた隙の記録（窓口の DumpJonin の atozusariOwari）。riyu は Jikan 秒が過ぎた・Gekiha 倒れた・Madoguchi 窓口で外した。
@@ -841,7 +850,8 @@ function JoninService.setTsuigeki(butaiId: string, joninId: string?)
 	end
 end
 
--- 伏兵部隊 butaiId が最後の間隔にデータの上で攻めた将と、加勢かと、加勢で削った体力。攻めていなければ nil（窓口の DumpFukuhei）
+-- 伏兵部隊 butaiId が最後の間隔にデータの上で攻めた将と、加勢かと、加勢で削った体力と、交戦の距離の内なのに岩か壁に隔てられて
+-- 攻めなかったときの隔てたもの saegirare。距離の外などで攻めていなければ nil（窓口の DumpFukuhei）
 function JoninService.tsuigekiKogekiOf(butaiId: string): TsuigekiKogeki?
 	local kogeki = tsuigekiKogekiOf[butaiId]
 	return if kogeki then table.clone(kogeki) else nil
@@ -967,6 +977,7 @@ local function clear()
 	table.clear(iwagoshiReiOf)
 	table.clear(tankiOf)
 	table.clear(tankiAiteOf)
+	table.clear(tankiSaegirareOf)
 	table.clear(kotaiNeraiOf)
 	table.clear(joninAiteOf)
 	table.clear(joninKogekishaOf)
@@ -1434,12 +1445,26 @@ local function tankiFighter(jonin: Jonin.Jonin): boolean
 	return Tanki.fightsInData(JoninService.isTanki(jonin.id), kotaiOf[jonin.id] == true, kotaiNeraiOf[jonin.id] == true)
 end
 
+-- 軍 gun の単騎の上忍か伏兵部隊と相手の間を隔てる、落石の岩の並びと、道の障壁の壁を見通す関数（#114 の PM判断 2026-10-27 15:48
+-- 「既存の見通し判定を使う最小修正」）。FukuheiService の mitooshiOf（伏兵の奇襲・追撃の交戦・隙・設置の判定）と同じ見方で、岩か壁かを
+-- 分けて返す。岩は gun か相手の軍を止める岩の並び（岩は両軍を止めるので、今はどの岩も）、壁は道の障壁を置いている間だけ
+-- （MichiShohekiService.mitooshi。置いていなければ nil）
+local function saegiruOf(gun: Gun.Gun): ({ Rakuseki.Narabi }, Tanki.Mitooshi?)
+	local iwa = table.clone(ButaiService.iwaOf(gun))
+	for _, narabi in ButaiService.iwaOf(Gun.opponentOf(gun)) do
+		table.insert(iwa, narabi)
+	end
+	return iwa, if MichiShohekiService.isActive() then MichiShohekiService.mitooshi else nil
+end
+
 -- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42）を、交戦の距離に入った一番近い相手の部隊か単騎の相手の上忍と dt 秒戦わせる。
--- 間を落石の岩が隔てる相手は選ばない（#114 の PM判断 2026-10-24 15:45。Tanki.aiteOf）。
+-- 間を落石の岩が隔てる相手は選ばない（#114 の PM判断 2026-10-24 15:45。Tanki.aiteOf）。道の障壁を置いている間は、間を壁が隔てる
+-- 相手も選ばない（#114 の PM判断 2026-10-27 15:48。追う伏兵部隊と壁越しに互いに削らない。ほかの相手も同じに見る。saegiruOf）。
 -- 戦闘のフェーズの外では戦わせない。部隊の兵は changeHeisu で減らし（heisuLost を出すので、拠点の耐久と帳簿の損耗も数える）、
 -- 上忍の体力は setHealth で減らす（0 なら倒れる）。兵も体力も足さない。伏兵の奇襲のきっかけの隙の間の上忍は、相手を選んで
 -- 削られるが、相手を削らない（#113）
 local function fightTanki(dt: number)
+	table.clear(tankiSaegirareOf)
 	if StageService.getPhase() ~= "Battle" or dt <= 0 then
 		table.clear(tankiAiteOf)
 		return
@@ -1469,8 +1494,12 @@ local function fightTanki(dt: number)
 			end
 		end
 		-- 間を落石の岩が隔てる相手とは戦わない。もう戦っていた相手との間に岩が来たら、ここで戦うのをやめる（#114 の PM判断
-		-- 2026-10-24 15:45）
-		local aite = Tanki.aiteOf(jonin.position, candidates, Config.Kosen.StartDistance, ButaiService.iwaOf(jonin.gun))
+		-- 2026-10-24 15:45）。道の障壁の壁も同じ（#114 の PM判断 2026-10-27 15:48）
+		local iwa, kabe = saegiruOf(jonin.gun)
+		local aite, saegirare = Tanki.aiteOf(jonin.position, candidates, Config.Kosen.StartDistance, iwa, kabe)
+		if #saegirare > 0 then
+			tankiSaegirareOf[jonin.id] = saegirare
+		end
 		if not aite then
 			tankiAiteOf[jonin.id] = nil
 			continue
@@ -1519,7 +1548,9 @@ local function fightTanki(dt: number)
 end
 
 -- きっかけの敵将を追う伏兵部隊（#113 の PM判断 2026-10-24 00:40）に、交戦の距離の内にいる部隊を率いない将（首領は除く）を dt 秒攻めさせる。
--- 間を落石の岩が隔てる将は攻めない（#114 の PM判断 2026-10-24 15:45）。
+-- 間を落石の岩が隔てる将は攻めない（#114 の PM判断 2026-10-24 15:45）。道の障壁を置いている間は、間を壁が隔てる将も攻めない（#114 の
+-- PM判断 2026-10-27 15:48「伏兵部隊と単騎将の間が既存の岩または道の障壁の壁で隔てられている間は、データ上も壁越しに将を削らない。
+-- 障害物がなくなれば既存の追撃判定へ戻す」。Tanki.tsuigekiSemeOf、見方は saegiruOf）。隔てて攻めなかったことは記録の saegirare。
 -- 将が戦う相手にその伏兵部隊を選んでいれば、単騎の戦い（fightTanki）でもう互いに戦ったので記録だけ。ほかの相手を選んでいるか、
 -- 単騎の様子を渡されていない将は、加勢として将の体力だけを削る（Tanki.kaseiDamage）。個体が実際に戦っている将はデータの上で
 -- 削らない（個体の戦いに任せる。fightTanki と同じ）。戦闘のフェーズの外では攻めさせない。体力は setHealth で減らす（0 なら倒れる）
@@ -1551,20 +1582,15 @@ local function fightTsuigeki(dt: number)
 		if kotaiOf[jonin.id] and kotaiNeraiOf[jonin.id] then
 			continue
 		end
-		if Butai.distance(butai.position, jonin.position) > Config.Kosen.StartDistance then
+		-- 間を落石の岩か道の障壁の壁が隔てる将は攻めない（#114 の PM判断 2026-10-24 15:45・2026-10-27 15:48。岩越し・壁越しに削らない）
+		local iwa, kabe = saegiruOf(butai.gun)
+		local semeru, saegiri =
+			Tanki.tsuigekiSemeOf(butai.position, jonin.position, Config.Kosen.StartDistance, iwa, kabe)
+		if saegiri then
+			tsuigekiKogekiOf[butaiId] = { jonin = jonin.id, kasei = false, damage = nil, saegirare = saegiri }
 			continue
 		end
-		-- 間を落石の岩が隔てる将は攻めない（#114 の PM判断 2026-10-24 15:45。岩越しに削らない）
-		if
-			Rakuseki.yokogiru(
-				ButaiService.iwaOf(butai.gun),
-				butai.position.x,
-				butai.position.z,
-				jonin.position.x,
-				jonin.position.z,
-				0
-			)
-		then
+		if not semeru then
 			continue
 		end
 		local aite = tankiAiteOf[jonin.id]
@@ -1628,7 +1654,9 @@ local function registerDebugCommands()
 			.. "差し替えた目的地・部隊へ戻る途中か・位置。部隊を失った上忍は、複製した状態 jotai・理由 riyu・合流先 ikisaki と、"
 			.. "最後に着いた拠点 joninKyoten・歩いて向かっている拠点と残りの経由点の数 kikan・とどまる位置 stranded。部隊へ戻る道を"
 			.. "落石の岩に切られた上忍（#129）は、とどまる位置 kirihanashi・歩いている拠点 kikan・着いた拠点 joninKyoten。単騎で戦う"
-			.. "上忍（#181）は、様子 tanki（Zoen 増援・Totsugeki 突撃・Toppa 突破）と戦っている相手 tankiAite。個体が実際に戦っている"
+			.. "上忍（#181）は、様子 tanki（Zoen 増援・Totsugeki 突撃・Toppa 突破）と戦っている相手 tankiAite と、交戦の距離の内に"
+			.. "いたのに隔てられて選ばなかった相手 tankiSaegirare（kind・id・隔てたもの saegirare（Iwa 落石の岩・Kabe 道の障壁の壁）。"
+			.. "#114）。個体が実際に戦っている"
 			.. "（型で狙う相手を持つか、下忍の個体に斬りかかられている。単騎ならデータの上で戦わない）上忍は kotaiNerai。部隊を率いる上忍は、"
 			.. "部隊の交戦で最後の間隔に上忍同士の戦いで攻撃した相手の上忍 joninAite と、攻撃してきた上忍の並び joninKogekisha（#89）。"
 			.. "伏兵の奇襲のきっかけで攻撃せずに後ずさる隙の間の将（#113）は atozusari（残りの秒 nokori・後ずさった距離 aruita・最後の一歩を"
@@ -1685,6 +1713,9 @@ local function registerDebugCommands()
 					-- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42）の様子（Totsugeki・Toppa）と、戦っている相手
 					tanki = tankiOf[jonin.id],
 					tankiAite = JoninService.tankiAiteOf(jonin.id),
+					-- 最後の間隔に交戦の距離の内にいたのに、岩か道の障壁の壁に隔てられて戦う相手に選ばなかった相手（#114 の
+					-- PM判断 2026-10-27 15:48）
+					tankiSaegirare = tankiSaegirareOf[jonin.id],
 					-- 個体が型で狙う相手を持っているか（単騎の上忍は、この間だけデータの上で戦わない。#102・#181）
 					kotaiNerai = if kotaiNeraiOf[jonin.id] then true else nil,
 					-- 部隊の交戦で、最後の間隔に上忍同士の戦いで攻撃した相手の上忍と、攻撃してきた上忍（#89）

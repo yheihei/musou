@@ -2,6 +2,7 @@
 local Config = require("./Config")
 local Kosen = require("./Kosen")
 local Kotaisen = require("./Kotaisen")
+local MichiShoheki = require("./MichiShoheki")
 local Rakuseki = require("./Rakuseki")
 local Stats = require("./Stats")
 local Tanki = require("./Tanki")
@@ -732,5 +733,184 @@ test(
 		-- 士気が上忍の軍より高ければ強く、支配エリアの倍率も掛ける
 		local high: Kosen.Side = { heisu = 30, shiki = 70, strength = 1, shihaiArea = 1.2 }
 		expect(Tanki.semeDamage(high, target, ichi, ZENSEN) > ZENSEN.Damage * 1.2).toBe(true)
+	end
+)
+
+-- 道の障壁の壁（#114 の PM判断 2026-10-27 15:48「伏兵部隊と単騎将の間が既存の岩または道の障壁の壁で隔てられている間は、データ上も
+-- 壁越しに将を削らない」）。南北の平行な2本の道（西 x = 0、東 x = 50。帯は x -20〜20 と 30〜70 で、間の x 20〜30 は壁）。北と南の
+-- 拠点は 40 × 40。壁を見通す関数は MichiShohekiService.mitooshi と同じく MichiShoheki.segmentClear で見る
+local function heikoKabe(): Tanki.Mitooshi
+	local hani = MichiShoheki.build({
+		kyoten = {
+			{ id = "NW", x = 0, z = 0, sizeX = 40, sizeZ = 40 },
+			{ id = "SW", x = 0, z = -300, sizeX = 40, sizeZ = 40 },
+			{ id = "NE", x = 50, z = 0, sizeX = 40, sizeZ = 40 },
+			{ id = "SE", x = 50, z = -300, sizeX = 40, sizeZ = 40 },
+		},
+		tsunagari = {
+			{ kyotenA = "NW", kyotenB = "SW", keiyuten = {} },
+			{ kyotenA = "NE", kyotenB = "SE", keiyuten = {} },
+		},
+		shutsugeki = {},
+		taihi = {},
+		rakuseki = {},
+	}, {
+		MichiHaba = 40,
+		KyotenYoyu = 2,
+		AshibaYoyu = 8,
+		AshibaHaba = 24,
+		SebameHaba = 28,
+		SebameAtsusa = 8,
+		Atsusa = 4,
+	})
+	expect(MichiShoheki.contains(hani, 15, -150)).toBe(true)
+	expect(MichiShoheki.contains(hani, 35, -150)).toBe(true)
+	expect(MichiShoheki.contains(hani, 25, -150)).toBe(false)
+	return function(ax: number, az: number, bx: number, bz: number): boolean
+		return MichiShoheki.segmentClear(hani, ax, az, bx, bz, 0)
+	end
+end
+
+test(
+	"2点の間を隔てるものは、岩の並びを横切れば Iwa、壁を見通せなければ Kabe、両方なら Iwa、どちらも無ければ nil（#114）",
+	function()
+		local kabe = heikoKabe()
+		-- 西の道の上に、東西に並ぶ岩（x -20〜20、z -167〜-153）
+		local iwa: Rakuseki.Narabi = { x = 0, z = -160, ux = 1, uz = 0, hu = 20, hv = 7 }
+		-- 同じ道の岩の向こう
+		expect(Tanki.saegiriOf({ iwa }, kabe, 10, -145, 10, -175)).toBe("Iwa")
+		-- 壁を挟んだ隣の道
+		expect(Tanki.saegiriOf({ iwa }, kabe, 10, -130, 40, -130)).toBe("Kabe")
+		-- 岩を横切ってから壁を挟んだ隣の道へ
+		expect(Tanki.saegiriOf({ iwa }, kabe, 10, -150, 32, -168)).toBe("Iwa")
+		-- 同じ道の岩の手前どうし
+		expect(Tanki.saegiriOf({ iwa }, kabe, 10, -130, -10, -145)).toBe(nil)
+		-- 岩が消えた後（並びが空）と、道の障壁を外した後（関数が無い）
+		expect(Tanki.saegiriOf({}, kabe, 10, -145, 10, -175)).toBe(nil)
+		expect(Tanki.saegiriOf({ iwa }, nil, 10, -130, 40, -130)).toBe(nil)
+		expect(Tanki.saegiriOf(nil, nil, 10, -150, 32, -168)).toBe(nil)
+	end
+)
+
+test(
+	"単騎の上忍は、道の障壁の壁を挟んだ相手（部隊・単騎の上忍）を交戦の距離の内でも選ばず、同じ道の相手を選ぶ。選ばなかった相手は2つ目の値に"
+		.. " Kabe で出て、障壁を外せば今までどおり選ぶ（両軍。#114 の PM判断 2026-10-27 15:48）",
+	function()
+		local kabe = heikoKabe()
+		-- 敵軍の単騎の上忍（西の道 (15, -150)）と、追ってくる味方軍の伏兵部隊（東の道。壁越しに 20）と、同じ道の味方軍の部隊（約 29.2）
+		local sho = { x = 15, z = -150 }
+		local candidates: { Tanki.Aite } = {
+			{ kind = "Butai", id = "Fukuhei1", position = { x = 35, z = -150 } },
+			{ kind = "Butai", id = "Mikata1", position = { x = 0, z = -125 } },
+		}
+		-- 壁を見なければ、一番近い壁越しの伏兵部隊を選ぶ（前の決まり）
+		local mae, maeSaegirare = Tanki.aiteOf(sho, candidates, Config.Kosen.StartDistance)
+		expect((mae :: Tanki.Aite).id).toBe("Fukuhei1")
+		expect(#maeSaegirare).toBe(0)
+		local aite, saegirare = Tanki.aiteOf(sho, candidates, Config.Kosen.StartDistance, {}, kabe)
+		expect((aite :: Tanki.Aite).id).toBe("Mikata1")
+		expect(saegirare).toEqual({ { kind = "Butai", id = "Fukuhei1", saegirare = "Kabe" } })
+		-- 壁越しの相手しかいなければ戦わない
+		local nashi, nashiSaegirare = Tanki.aiteOf(sho, { candidates[1] }, Config.Kosen.StartDistance, {}, kabe)
+		expect(nashi).toBe(nil)
+		expect(#nashiSaegirare).toBe(1)
+		-- 交戦の距離の外の相手は、壁越しでも選ばなかった相手に数えない
+		local toi: { Tanki.Aite } = { { kind = "Butai", id = "Toi", position = { x = 50, z = -150 } } }
+		local _, toiSaegirare = Tanki.aiteOf(sho, toi, Config.Kosen.StartDistance, {}, kabe)
+		expect(#toiSaegirare).toBe(0)
+		-- 道の障壁を外せば（関数が無ければ）、今までどおり壁のあった所の向こうの伏兵部隊と戦う
+		expect((Tanki.aiteOf(sho, { candidates[1] }, Config.Kosen.StartDistance, {}, nil) :: Tanki.Aite).id).toBe(
+			"Fukuhei1"
+		)
+		-- 味方軍の単騎の上忍（東の道）も同じ。壁越しの敵軍の部隊を選ばず、同じ道の単騎の敵軍の上忍を選ぶ
+		local mikataSho = { x = 35, z = -150 }
+		local teki: { Tanki.Aite } = {
+			{ kind = "Butai", id = "Teki1", position = { x = 15, z = -150 } },
+			{ kind = "Jonin", id = "TekiSho", position = { x = 40, z = -125 } },
+		}
+		local tekiAite, tekiSaegirare = Tanki.aiteOf(mikataSho, teki, Config.Kosen.StartDistance, {}, kabe)
+		expect((tekiAite :: Tanki.Aite).id).toBe("TekiSho")
+		expect(tekiSaegirare).toEqual({ { kind = "Butai", id = "Teki1", saegirare = "Kabe" } })
+		-- 壁越しの単騎の上忍も選ばない
+		local joninGoshi: { Tanki.Aite } = { { kind = "Jonin", id = "TekiSho2", position = { x = 15, z = -140 } } }
+		local goshi, goshiSaegirare = Tanki.aiteOf(mikataSho, joninGoshi, Config.Kosen.StartDistance, {}, kabe)
+		expect(goshi).toBe(nil)
+		expect(goshiSaegirare).toEqual({ { kind = "Jonin", id = "TekiSho2", saegirare = "Kabe" } })
+		-- 岩越しの相手は Iwa で出る（今までの岩の決まり）
+		local _, iwaSaegirare = Tanki.aiteOf({ x = 0, z = 12 }, {
+			{ kind = "Butai", id = "Iwagoshi", position = { x = 0, z = -16 } },
+		}, Config.Kosen.StartDistance, { IWA }, nil)
+		expect(iwaSaegirare).toEqual({ { kind = "Butai", id = "Iwagoshi", saegirare = "Iwa" } })
+	end
+)
+
+test(
+	"将を追う伏兵部隊は、交戦の距離の内でも岩か壁に隔てられた将を攻めず、見通せる同じ距離では今までどおり攻め、隔てが無くなった次の判定で"
+		.. "攻める（#114 の PM判断 2026-10-27 15:48）",
+	function()
+		local distance = Config.Kosen.StartDistance
+		-- 攻めるなら、削る体力は今までの加勢と同じ（将が伏兵部隊を相手に選んでいなければ Tanki.kaseiDamage）
+		local function kezuru(semeru: boolean): number
+			return if semeru then Tanki.kaseiDamage(jonin(), butai(20), 0.5) else 0
+		end
+		-- 岩（z -7〜7）の北の伏兵部隊から、岩の南の将（28）は攻めない
+		local fukuhei = { x = 0, z = 12 }
+		local semeru, saegiri = Tanki.tsuigekiSemeOf(fukuhei, { x = 0, z = -16 }, distance, { IWA }, nil)
+		expect(semeru).toBe(false)
+		expect(saegiri).toBe("Iwa")
+		expect(kezuru(semeru)).toBe(0)
+		-- 同じ距離 28 で岩のこちら側の将と、岩の端の外を見通せる将は攻める
+		local konata = Tanki.tsuigekiSemeOf(fukuhei, { x = 0, z = 40 }, distance, { IWA }, nil)
+		expect(konata).toBe(true)
+		expect(kezuru(konata) > 0).toBe(true)
+		expect(kezuru(konata)).toBeNear(Tanki.kaseiDamage(jonin(), butai(20), 0.5))
+		local yoko, yokoSaegiri = Tanki.tsuigekiSemeOf({ x = 24, z = 12 }, { x = 24, z = -16 }, distance, { IWA }, nil)
+		expect(yoko).toBe(true)
+		expect(yokoSaegiri).toBe(nil)
+		-- 岩が消えたら（並びが空なら）、次の判定で岩のあった所の向こうの将を攻める
+		local kieta = Tanki.tsuigekiSemeOf(fukuhei, { x = 0, z = -16 }, distance, {}, nil)
+		expect(kieta).toBe(true)
+		expect(kezuru(kieta) > 0).toBe(true)
+		-- 壁を挟んだ隣の道の将（28）は攻めず、同じ道の同じ距離の将は攻め、道の障壁を外せば攻める
+		local kabe = heikoKabe()
+		local nishi = { x = 10, z = -150 }
+		local kabeSemeru, kabeSaegiri = Tanki.tsuigekiSemeOf(nishi, { x = 38, z = -150 }, distance, {}, kabe)
+		expect(kabeSemeru).toBe(false)
+		expect(kabeSaegiri).toBe("Kabe")
+		expect(kezuru(kabeSemeru)).toBe(0)
+		expect(Tanki.tsuigekiSemeOf(nishi, { x = 10, z = -122 }, distance, {}, kabe)).toBe(true)
+		expect(Tanki.tsuigekiSemeOf(nishi, { x = 38, z = -150 }, distance, {}, nil)).toBe(true)
+		-- 交戦の距離の外（31）は、隔てられていても隔てたものを返さない（今までどおり攻めず、記録もしない）
+		local toi, toiSaegiri = Tanki.tsuigekiSemeOf(nishi, { x = 41, z = -150 }, distance, {}, kabe)
+		expect(toi).toBe(false)
+		expect(toiSaegiri).toBe(nil)
+		-- 交戦の距離ちょうどは今までどおり攻める
+		expect(Tanki.tsuigekiSemeOf(nishi, { x = 10, z = -150 + distance }, distance, {}, kabe)).toBe(true)
+		-- 伏兵部隊と将を入れ替えても（どちらの軍の側から見ても）同じ
+		local gyaku, gyakuSaegiri = Tanki.tsuigekiSemeOf({ x = 38, z = -150 }, nishi, distance, {}, kabe)
+		expect(gyaku).toBe(false)
+		expect(gyakuSaegiri).toBe("Kabe")
+		local gyakuIwa, gyakuIwaSaegiri = Tanki.tsuigekiSemeOf({ x = 0, z = -16 }, fukuhei, distance, { IWA }, nil)
+		expect(gyakuIwa).toBe(false)
+		expect(gyakuIwaSaegiri).toBe("Iwa")
+	end
+)
+
+test(
+	"壁越しの伏兵部隊と単騎の将は、どちらの道（単騎の戦いの相手選びと追撃の加勢）でも互いに削らず、同じ判定の位置で見通せるようになれば両方とも"
+		.. "今までどおり戦う（#114 の PM判断 2026-10-27 15:48）",
+	function()
+		local kabe = heikoKabe()
+		local distance = Config.Kosen.StartDistance
+		local fukuheiIchi = { x = 38, z = -150 }
+		local candidates: { Tanki.Aite } = { { kind = "Butai", id = "Fukuhei1", position = fukuheiIchi } }
+		-- 将が壁の向こう（西の道）にいる間は、将は伏兵部隊を相手に選ばず、伏兵部隊も将を攻めない
+		local sho = { x = 10, z = -150 }
+		expect((Tanki.aiteOf(sho, candidates, distance, {}, kabe))).toBe(nil)
+		expect((Tanki.tsuigekiSemeOf(fukuheiIchi, sho, distance, {}, kabe))).toBe(false)
+		-- 将が同じ道（東の道）へ回ってくれば、将は伏兵部隊と戦い、伏兵部隊も攻める（将が相手に選んでいれば単騎の戦いの中）
+		local mawatta = { x = 38, z = -122 }
+		expect((Tanki.aiteOf(mawatta, candidates, distance, {}, kabe) :: Tanki.Aite).id).toBe("Fukuhei1")
+		expect((Tanki.tsuigekiSemeOf(fukuheiIchi, mawatta, distance, {}, kabe))).toBe(true)
 	end
 )

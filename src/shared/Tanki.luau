@@ -13,7 +13,13 @@
 --   長い経過時間は Kosen 節の MaxStep 秒ずつ刻み、減った兵数を次の刻みの押す力に反映する
 -- - 戦う相手は、交戦の距離（Kosen 節の StartDistance）以内で一番近い相手（同じ距離なら部隊を先に、次に ID の順）。間を落石の岩の
 --   並びが隔てる相手は選ばない（#114 の PM判断 2026-10-24 15:45。岩越しに戦わず、もう戦っていた相手との間に岩が来たら次の間隔で
---   戦うのをやめる。Rakuseki.yokogiru）
+--   戦うのをやめる。Rakuseki.yokogiru）。道の障壁を置いている間は、間を壁（落石地点の狭めの岩を含む）が隔てる相手も選ばない
+--   （#114 の PM判断 2026-10-27 15:48「伏兵部隊と単騎将の間が既存の岩または道の障壁の壁で隔てられている間は、データ上も壁越しに
+--   将を削らない」。見方は呼ぶ側が渡す関数 kabe。相手の部隊・単騎の上忍のどれも同じに見る）。隔てて選ばなかった相手は aiteOf の
+--   2つ目の値（窓口の DumpJonin）
+-- - きっかけの敵将を追う伏兵部隊（#113 の PM判断 2026-10-24 00:40）がデータの上で将を攻めるのも、交戦の距離の内で、間を岩の並びも
+--   壁も隔てないときだけ（tsuigekiSemeOf。#114 の PM判断 2026-10-27 15:48。隔てが無くなれば次の間隔で今までどおり攻める）。
+--   隔てるものは saegiriOf（岩なら Iwa、壁なら Kabe）
 -- - 単騎の上忍同士は、今の上忍同士の戦い（Kosen.joninStep）で戦う（呼ぶ側）
 -- - 個体として出ている単騎の上忍も、データの上で戦う。個体が実際に戦う間（型で狙う相手を持つか、相手の軍の下忍の個体に
 --   斬りかかられている間）だけは個体の戦いに任せ、データの上では戦わない（fightsInData。同じ上忍・同じ兵を個体とデータで
@@ -73,6 +79,19 @@ export type Aite = {
 	kind: "Butai" | "Jonin",
 	id: string,
 	position: { x: number, z: number },
+}
+
+-- 2点の間を見通せるかを確かめる関数（道の障壁の壁が無いか。Rakuseki.Mitooshi と同じ形）
+export type Mitooshi = Rakuseki.Mitooshi
+
+-- 2点の間を隔てるもの。Iwa は落石の岩の並び、Kabe は道の障壁の壁（落石地点の狭めの岩を含む）
+export type Saegiri = "Iwa" | "Kabe"
+
+-- 戦う相手を選ぶとき（aiteOf）に、交戦の距離の内にいるのに間を隔てられて選ばなかった候補と、隔てたもの
+export type Saegirare = {
+	kind: "Butai" | "Jonin",
+	id: string,
+	saegirare: Saegiri,
 }
 
 -- 単騎の上忍の個体へ斬りかかれる下忍の個体（semeOf）。id は個体の名前、ima は今斬りかかっている上忍のキャラクター ID、machi は
@@ -161,28 +180,49 @@ function Tanki.kaseiDamage(jonin: JoninSide, butai: Kosen.Side, dt: number): num
 	return math.min(Tanki.hidanRate(jonin, butai) * dt, health)
 end
 
+-- 点 (ax, az) と (bx, bz) の間を隔てるもの。2点を結ぶ線分が落石の岩の並びの一覧 iwa のどれか（縁ちょうどまで。Rakuseki.yokogiru）を
+-- 横切れば Iwa、道の障壁の壁を見通す関数 kabe（道の障壁を置いていなければ nil）が見通せないと返せば Kabe（両方なら Iwa）。
+-- 隔てなければ nil
+function Tanki.saegiriOf(
+	iwa: { Rakuseki.Narabi }?,
+	kabe: Mitooshi?,
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number
+): Saegiri?
+	if iwa and #iwa > 0 and Rakuseki.yokogiru(iwa, ax, az, bx, bz, 0) then
+		return "Iwa"
+	end
+	if kabe and not kabe(ax, az, bx, bz) then
+		return "Kabe"
+	end
+	return nil
+end
+
 -- 位置 position の単騎の上忍が戦う相手。候補 candidates（呼ぶ側が相手の軍だけに絞る）のうち、距離 distance 以内で一番近いもの。
 -- 同じ距離なら部隊を先に、次に ID の順。iwa（落石の岩の並び）を渡すと、位置との間を岩の並びが隔てる候補は選ばない（#114 の
--- PM判断 2026-10-24 15:45）。いなければ nil
+-- PM判断 2026-10-24 15:45）。kabe（道の障壁の壁を見通す関数）を渡すと、壁が隔てる候補も選ばない（#114 の PM判断 2026-10-27 15:48）。
+-- いなければ nil。2つ目の値は、距離 distance 以内にいるのに隔てられて選ばなかった候補（候補の順。隔てたものは saegiriOf）
 function Tanki.aiteOf(
 	position: { x: number, z: number },
 	candidates: { Aite },
 	distance: number,
-	iwa: { Rakuseki.Narabi }?
-): Aite?
+	iwa: { Rakuseki.Narabi }?,
+	kabe: Mitooshi?
+): (Aite?, { Saegirare })
 	local best: Aite? = nil
 	local bestGap = math.huge
+	local saegirare: { Saegirare } = {}
 	for _, candidate in candidates do
 		local dx, dz = candidate.position.x - position.x, candidate.position.z - position.z
 		local gap = math.sqrt(dx * dx + dz * dz)
 		if gap > distance then
 			continue
 		end
-		if
-			iwa
-			and #iwa > 0
-			and Rakuseki.yokogiru(iwa, position.x, position.z, candidate.position.x, candidate.position.z, 0)
-		then
+		local saegiri = Tanki.saegiriOf(iwa, kabe, position.x, position.z, candidate.position.x, candidate.position.z)
+		if saegiri then
+			table.insert(saegirare, { kind = candidate.kind, id = candidate.id, saegirare = saegiri })
 			continue
 		end
 		local current = best
@@ -200,7 +240,27 @@ function Tanki.aiteOf(
 			bestGap = gap
 		end
 	end
-	return best
+	return best, saegirare
+end
+
+-- きっかけの敵将を追う伏兵部隊（位置 butai）が、この間隔に部隊を率いない将の本人（位置 jonin）をデータの上で攻めるか（#113 の
+-- PM判断 2026-10-24 00:40・#114 の PM判断 2026-10-27 15:48）。交戦の距離 distance 以内で、間を落石の岩の並び iwa も道の障壁の壁
+-- kabe も隔てなければ true（将が戦う相手にその伏兵部隊を選んでいれば単騎の戦い、ほかなら加勢の kaseiDamage。呼ぶ側が決める）。
+-- 距離の内でも隔てられていれば、false と隔てたもの（saegiriOf）を返す（岩越し・壁越しに削らない。隔てが無くなれば次の間隔で
+-- 攻める）。距離の外なら false と nil
+function Tanki.tsuigekiSemeOf(
+	butai: { x: number, z: number },
+	jonin: { x: number, z: number },
+	distance: number,
+	iwa: { Rakuseki.Narabi }?,
+	kabe: Mitooshi?
+): (boolean, Saegiri?)
+	local dx, dz = jonin.x - butai.x, jonin.z - butai.z
+	if math.sqrt(dx * dx + dz * dz) > distance then
+		return false, nil
+	end
+	local saegiri = Tanki.saegiriOf(iwa, kabe, butai.x, butai.z, jonin.x, jonin.z)
+	return saegiri == nil, saegiri
 end
 
 -- 単騎で戦う上忍（tanki。JoninService.isTanki）を、データの上で戦わせるか（#181 の PM判断 2026-10-22 18:42・#102）。

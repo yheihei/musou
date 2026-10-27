@@ -51,6 +51,10 @@
 --   TsuigekiRadius より離れた（Hanare）、進む一歩が落石の岩を横切るので岩の手前で止められた（Iwa）、将に接しない間が
 --   TsuigekiTimeout 秒続いた（Jikan）ら、追うのをやめて攻略の方針に戻る。接するのは、将の部隊と交戦しているか、将の本人が
 --   交戦を始める距離（Kosen 節の StartDistance）の内にいるとき。ほかの部隊と交戦している間も、その場で戦っているので待つ秒に数えない
+-- - 将の本人が伏兵部隊から岩か道の障壁の壁に隔てられていれば（呼ぶ側が honninSaegirare で渡す）、交戦を始める距離の内でも接して
+--   いないと数える（#114 の PM判断 2026-10-27 15:48「伏兵部隊と単騎将の間が既存の岩または道の障壁の壁で隔てられている間は、データ上も
+--   壁越しに将を削らない」「既存15秒の追撃期限は維持」。隔てられている間は JoninService がデータの上で削らないので、壁の向こうの
+--   距離の内に将が居続けても待つ秒を数え、TsuigekiTimeout 秒で Jikan にする）。見通せれば今までどおり接している
 -- - 将の部隊が伏兵部隊から岩か道の障壁の壁に隔てられていれば（呼ぶ側が saegirare で渡す）、その部隊との交戦を始めない（hajimeru。
 --   #114 の PM判断 2026-10-27 13:51 の1「壁越しの交戦・追撃を成立させず」。岩越しは交戦の始まりも断る）。その場で待ち、接しない間が
 --   続けば Jikan で攻略に戻る。隔てるものが無くなれば、次の間隔で交戦を始める
@@ -182,6 +186,9 @@ export type TsuigekiInput = {
 	-- 将が率いる部隊の中心が、伏兵部隊から落石の岩か道の障壁の壁に隔てられているか（#114 の PM判断 2026-10-27 13:51 の1）。
 	-- 省くと隔てられていない
 	saegirare: boolean?,
+	-- 将の本人が、伏兵部隊から落石の岩か道の障壁の壁に隔てられているか（#114 の PM判断 2026-10-27 15:48。隔てられていれば
+	-- 交戦を始める距離の内でも接していない）。省くと隔てられていない
+	honninSaegirare: boolean?,
 }
 
 -- 追い方。Butai は将が率いる部隊と交戦する、Honnin は将の本人の位置へ向かう
@@ -199,7 +206,7 @@ export type Tsuigeki = {
 	butai: string?,
 	-- Honnin で向かう将の本人の位置
 	position: Point?,
-	-- 将に接しているか（将の部隊と交戦しているか、将の本人が交戦を始める距離の内）
+	-- 将に接しているか（将の部隊と交戦しているか、将の本人が交戦を始める距離の内で岩か壁に隔てられていない）
 	sesshoku: boolean,
 	-- Butai で、この間隔に将の部隊との交戦を始めるか（まだ接しておらず、将の部隊が岩か壁に隔てられていない）
 	hajimeru: boolean,
@@ -567,7 +574,8 @@ function Fukuhei.tsuigekiOf(input: TsuigekiInput, params: Params?, startDistance
 			owari = nil,
 			butai = nil,
 			position = { x = jonin.position.x, z = jonin.position.z },
-			sesshoku = kyori <= (startDistance or Config.Kosen.StartDistance),
+			-- 岩か壁に隔てられた本人は、距離の内でも接していない（#114 の PM判断 2026-10-27 15:48。データの上で削らないので待つ秒に数える）
+			sesshoku = kyori <= (startDistance or Config.Kosen.StartDistance) and not input.honninSaegirare,
 			hajimeru = false,
 			kyori = kyori,
 		}
