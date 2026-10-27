@@ -15,16 +15,18 @@
 --   加算と連続撃破も捨てる（戻ったときに古い祝賀を出さない）。基準にし直したら、続いていた連続撃破は途切れたとして札を消す
 --   （同期の印が変わらない減少でも。observe の2つ目の返り値）
 -- - 節目は、2026-10-22 15:37 の PM判断から画面の上寄りの墨帯のカットイン（Sumiobi・SumiobiHyoji）に出す。ここの節目の
---   大見出しの置き場所（fushime）は、前の右下の大見出しの置き場所で、画面には使わない。連続撃破の札の置き場所を変えないよう
---   計算は残している。前の置き場所の決まりは次のとおり。
---   節目の大見出しは、PC は右下の撃破（と秘計の枚）の上の帯、入らなければ撃破の左に置く。タッチの配置は撃破の右か戦況の下。
---   どれもほかの画面の部品（TouchLayout の部品と、中にいる拠点の固定札・見ている味方部隊の詳細）と間をあけ、置けない画面と
---   警告（isKeikoku）と危機（DaiEnshutsu）の間は撃破の表示の端に縮める（文は連続撃破の札に出す）
+--   大見出しの置き場所（fushime）は、前の右下の大見出しの置き場所で、画面には使わない。PC は計算を残している（PC の札は
+--   撃破の直上の帯に置くので、大見出しの置き場所では動かない）。タッチの配置では求めず（いつも nil）、連続撃破の札もその場所を
+--   避けない（#182 の PM判断 2026-10-28 朝。前は札の置き場所を変えないよう計算を残し、撃破の右に置いた大見出しの場所を札が
+--   避けたので、空いていても札が知らせの並びの枠へ回った）。前の PC の置き場所の決まりは次のとおり。
+--   節目の大見出しは、右下の撃破（と秘計の枚）の上の帯、入らなければ撃破の左に置く。ほかの画面の部品（TouchLayout の PC の
+--   部品と、中にいる拠点の固定札・見ている味方部隊の詳細）と間をあけ、置けない画面と警告（isKeikoku）と危機（DaiEnshutsu）の
+--   間は撃破の表示の端に縮める（文は連続撃破の札に出す）
 -- - PC の右下は、秘計の枚・連続撃破の帯・撃破の合計を近い一群にする（#182 の PM判断 10/21 20:52。本人の資料の A「墨斬り」）。
 --   連続撃破の札は撃破の直上に空けた帯（TouchLayout.pcScreensOf の Renzoku）に右端をそろえて置き、3/10/20 の段階で白から金へ、
---   墨の払い・短い朱の斬線・金の飛沫を足す（renzokuMieOf）。タッチの配置は撃破の右に置き、置けない画面（スマホの多く）では
---   知らせの並びの先頭の枠を一時に使う（fudaOkibaOf。#182 の PM判断 2026-10-22 09:45。危機の知らせを先にする決まりは
---   DaiEnshutsu.gekihaWakuOf）
+--   墨の払い・短い朱の斬線・金の飛沫を足す（renzokuMieOf）。タッチの配置は撃破の右に置き、置けない画面（戦況の帯に掛かる
+--   主なスマホとタブレット）では知らせの並びの先頭の枠を一時に使う（fudaOkibaOf。#182 の PM判断 2026-10-22 09:45。危機の
+--   知らせを先にする決まりは DaiEnshutsu.gekihaWakuOf）
 -- - 連続撃破の札の文字と並び（fudaMojiOf・fudaNarabiOf）。資料の A の大量撃破にそろえ、小さい「連続撃破」の見出しの右に、段階
 --   ごとに大きくする数を出し、段階が上がったら数だけを 1.5 倍から戻す。札の下に、連続撃破が途切れるまでの窓の残りを金の細線で
 --   減らして見せる（nokoriOf）。知らせの並びの先頭の枠も、見出しと数を分けて同じ強弱と動きにし（shiraseNarabiOf。広げた数は
@@ -129,7 +131,8 @@ export type Suuji = {
 
 -- 節目の大見出しと連続撃破の札の置き場所。PC は安全な範囲のピクセル、タッチの配置は設計の大きさのピクセル。
 -- scale は大見出し（FUSHIME_WIDTH x FUSHIME_HEIGHT）と札（RENZOKU_WIDTH x RENZOKU_HEIGHT）に掛ける倍率。
--- 置けなければ nil（大見出しは端に縮め、札は出さない）
+-- 置けなければ nil（大見出しは端に縮め、札は出さない）。大見出しは画面に使わない前の置き場所で、タッチの配置では求めない
+-- （いつも nil）
 export type Basho = {
 	fushime: Rect?,
 	fushimeScale: number,
@@ -309,9 +312,7 @@ local KIRIKOMI_Y = 66
 -- 横書きの「撃破」の下端の、枠の下端からの余白
 local LABEL_BOTTOM = 6
 
--- 大見出しの一番小さい文字（100ごとの節目）。タッチの配置で読める下限を下回らないように倍率を決める
-local FUSHIME_TEXT_MIN = GekihaEnshutsu.FUSHIME_TEXT_SIZES[1]
--- 大見出しと札を縮めて試す倍率（大きい順）
+-- 大見出し（PC）と札（タッチの配置）を縮めて試す倍率（大きい順）
 local FUSHIME_SCALES = { 1, 0.85, 0.7 }
 local RENZOKU_SCALES = { 1, 0.85 }
 -- PC での、ほかの部品との間（ピクセル。HUD の間隔の決まりの撃破の飾りとほかの部品の間）
@@ -319,8 +320,6 @@ local PC_GAP = HudKankaku.TonariKazari
 -- PC で大見出しを上へずらしてよい上端（画面の高さの割合）。右の帯と、撃破の左
 local PC_MIGI_TOP = 0.4
 local PC_HIDARI_TOP = 0.5
--- タッチの配置で、右の列の大見出しを上へずらしてよい上端（画面の高さの割合）
-local TOUCH_MIGI_TOP = 0.25
 -- PC の画面の端と右下の撃破の表示の余白（HUD の間隔の決まり。HUDController の MARGIN・TouchLayout の SCREEN_MARGIN も読む）
 local SCREEN_MARGIN = HudKankaku.Hashi
 -- 再出撃の保護の表示（左下の枠の上に間をあけて出す）。大きさは HUDController の HOGO_WIDTH・HOGO_HEIGHT と同じ値で、
@@ -533,8 +532,8 @@ function GekihaEnshutsu.nokoriOf(made: number?, now: number, params: Params?): n
 	return math.clamp((made - now) / p.RenzokuWindow, 0, 1)
 end
 
--- 連続撃破の札（端に縮めた節目も）を出す場所。置き場所 basho に札の場所があれば撃破の表示の札、無ければ（タッチの配置の多くの
--- 画面）知らせの並びの先頭の枠。PC は札の帯をいつも空けているので、いつも撃破の表示の札（PC の配置は変えない）
+-- 連続撃破の札（端に縮めた節目も）を出す場所。置き場所 basho に札の場所があれば撃破の表示の札、無ければ（タッチの配置の主な
+-- スマホとタブレット）知らせの並びの先頭の枠。PC は札の帯をいつも空けているので、いつも撃破の表示の札（PC の配置は変えない）
 function GekihaEnshutsu.fudaOkibaOf(basho: Basho): FudaOkiba
 	return if basho.renzoku then "Fuda" else "Shirase"
 end
@@ -1046,7 +1045,7 @@ function GekihaEnshutsu.pcBashoOf(
 	return result
 end
 
--- タッチの配置で、大見出しと札が避ける部品（設計の大きさ）。ボタン・秘計の枚・ジャンプボタン（右下の角まで）・ほかの戦闘の
+-- タッチの配置で、連続撃破の札が避ける部品（設計の大きさ）。ボタン・秘計の枚・ジャンプボタン（右下の角まで）・ほかの戦闘の
 -- 画面の部品・台詞・見ている味方部隊の詳細・中にいる拠点の固定札・移動のサムスティックの範囲。lift が 0 より大きければ
 -- （再出撃の保護の間）、保護の表示と上へ寄せた台詞も避ける
 function GekihaEnshutsu.touchObstaclesOf(layout: TouchLayout.Layout, lift: number?): { Rect }
@@ -1097,59 +1096,17 @@ local function touchScalesOf(scales: { number }, textSize: number, layoutScale: 
 	return list
 end
 
--- タッチの配置で試す、大見出しの置き場所の候補（試す順）。左上の撃破の右（上端をそろえる）、戦況の下の真ん中、
--- 右の列（ボタンとジャンプボタンの上へずらす）
-local TOUCH_FUSHIME_BASHO = { "MigiGekihasu", "BelowStatus", "Migi" }
-
--- タッチの配置（TouchLayout.compute の結果）での、節目の大見出しと連続撃破の札の置き場所（設計の大きさ）。lift は再出撃の
--- 保護の間に台詞を上へ寄せる高さ（設計の大きさ。省くと 0）。大見出しは TOUCH_FUSHIME_BASHO の順に、札は撃破の右（下端を
--- そろえる）に置く。どちらも実際の画面で文字が読める下限を下回らない倍率で、ほかの部品と Config.luau の TouchControls 節の
--- Gap 以上あけて置き、置けなければ nil（スマホの多くは置けない）
+-- タッチの配置（TouchLayout.compute の結果）での、連続撃破の札の置き場所（設計の大きさ）。lift は再出撃の保護の間に台詞を
+-- 上へ寄せる高さ（設計の大きさ。省くと 0）。札は撃破の右（下端をそろえる）に、実際の画面で文字が読める下限を下回らない倍率で、
+-- ほかの部品（touchObstaclesOf）と Config.luau の TouchControls 節の Gap 以上あけて置き、置けなければ nil（主なスマホと
+-- タブレットは戦況の帯に掛かるので置けない）。節目は墨帯（Sumiobi.touchOkibaOf）に出すので、前の節目の大見出しの置き場所は
+-- 求めず（fushime はいつも nil）、札もその場所を避けない（#182 の PM判断 2026-10-28 朝）
 function GekihaEnshutsu.touchBashoOf(layout: TouchLayout.Layout, lift: number?): Basho
 	local p = Config.TouchControls
 	local gap = p.Gap
 	local obstacles = GekihaEnshutsu.touchObstaclesOf(layout, lift)
-	local screens = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale)
-	local gekihasu = screens.Gekihasu
-	local battle = screens.BattleStatus
+	local gekihasu = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale).Gekihasu
 	local result: Basho = { fushime = nil, fushimeScale = 1, renzoku = nil, renzokuScale = 1 }
-
-	for _, basho in TOUCH_FUSHIME_BASHO do
-		if result.fushime then
-			break
-		end
-		for _, k in touchScalesOf(FUSHIME_SCALES, FUSHIME_TEXT_MIN, layout.scale) do
-			local w, h = GekihaEnshutsu.FUSHIME_WIDTH * k, GekihaEnshutsu.FUSHIME_HEIGHT * k
-			local candidate: Rect?
-			if basho == "MigiGekihasu" then
-				candidate = rect(gekihasu.x + gekihasu.width + gap, gekihasu.y, w, h)
-			elseif basho == "BelowStatus" then
-				candidate = rect((layout.width - w) / 2, battle.y + battle.height + gap, w, h)
-			else
-				candidate = columnSlot(
-					layout.width - p.Margin - w,
-					w,
-					h,
-					layout.height - p.Margin - h,
-					layout.height * TOUCH_MIGI_TOP,
-					layout.width,
-					layout.height,
-					p.Margin,
-					obstacles,
-					gap
-				)
-			end
-			if candidate and fits(candidate, layout.width, layout.height, p.Margin, obstacles, gap) then
-				result.fushime, result.fushimeScale = candidate, k
-				break
-			end
-		end
-	end
-	local fushime = result.fushime
-	if fushime then
-		table.insert(obstacles, fushime)
-	end
-
 	for _, k in touchScalesOf(RENZOKU_SCALES, GekihaEnshutsu.RENZOKU_MIDASHI_SIZE, layout.scale) do
 		local w, h = GekihaEnshutsu.RENZOKU_WIDTH * k, GekihaEnshutsu.RENZOKU_HEIGHT * k
 		local candidate = rect(gekihasu.x + gekihasu.width + gap, gekihasu.y + gekihasu.height - h, w, h)

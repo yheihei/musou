@@ -4,6 +4,7 @@ local Config = require("./Config")
 local GekihaEnshutsu = require("./GekihaEnshutsu")
 local HudKankaku = require("./HudKankaku")
 local Sounds = require("./Sounds")
+local Sumiobi = require("./Sumiobi")
 local TouchLayout = require("./TouchLayout")
 local testkit = require("@testkit")
 
@@ -826,7 +827,7 @@ test(
 )
 
 test(
-	"タッチの配置のどの横画面でも、大見出しと札は置けたら収まり、読める大きさで、ボタン・部品・サムスティックの範囲と重ならない",
+	"タッチの配置のどの横画面でも、札は置けたら収まり、読める大きさで、ボタン・部品・サムスティックの範囲と重ならない（前の節目の大見出しの置き場所は求めない）",
 	function()
 		local gap = Config.TouchControls.Gap
 		local minText = Config.SmallScreen.MinTextSize
@@ -839,29 +840,21 @@ test(
 				local layout = TouchLayout.compute(width, height)
 				for _, lift in { 0, 52 } do
 					local basho = GekihaEnshutsu.touchBashoOf(layout, lift)
-					local obstacles = touchAvoidedOf(layout, lift)
 					local problems = {}
-					local fushime, renzoku = basho.fushime, basho.renzoku
-					if fushime then
-						for _, problem in
-							problemsOf("大見出し", fushime, layout.width, layout.height, obstacles, gap)
-						do
-							table.insert(problems, problem)
-						end
-						if 40 * basho.fushimeScale * layout.scale < minText - 1e-9 then
-							table.insert(problems, "大見出しの文字が読める下限より小さい")
-						end
+					-- 節目は墨帯に出すので、画面に使わない大見出しの置き場所は求めない（#182 の PM判断 2026-10-28 朝）
+					if basho.fushime then
+						table.insert(problems, "大見出しの置き場所を求めた")
 					end
+					local renzoku = basho.renzoku
 					if renzoku then
-						for _, problem in problemsOf("札", renzoku, layout.width, layout.height, obstacles, gap) do
+						for _, problem in
+							problemsOf("札", renzoku, layout.width, layout.height, touchAvoidedOf(layout, lift), gap)
+						do
 							table.insert(problems, problem)
 						end
 						if GekihaEnshutsu.RENZOKU_MIDASHI_SIZE * basho.renzokuScale * layout.scale < minText - 1e-9 then
 							table.insert(problems, "札の文字が読める下限より小さい")
 						end
-					end
-					if fushime and renzoku and TouchLayout.overlaps(fushime, renzoku, gap - 1e-6) then
-						table.insert(problems, "大見出しと札が重なる")
 					end
 					if #problems > 0 then
 						table.insert(failures, `{width}x{height} 寄せ{lift}: {table.concat(problems, "、")}`)
@@ -873,36 +866,168 @@ test(
 	end
 )
 
+-- タッチの配置で、撃破の右（下端をそろえる）の札の候補が空いていれば、置く場所と倍率（読める下限を下回らない倍率の大きい順で
+-- 最初に空いている候補）。空いているは、画面の端の余白（TouchControls 節の Margin）の内に収まり、今ある部品（touchAvoidedOf と
+-- ジャンプボタンから右下の角まで）のどれとも Gap 以上あくこと。どの倍率でも空いていなければ nil と、一番大きい候補に掛かる部品の
+-- 名前
+local function touchAkiOf(layout: TouchLayout.Layout, lift: number): (TouchLayout.Rect?, number, { string })
+	local c = Config.TouchControls
+	local gekihasu = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale).Gekihasu
+	local avoided = touchAvoidedOf(layout, lift)
+	local jump = layout.jump
+	table.insert(avoided, {
+		name = "JumpKado",
+		rect = { x = jump.x, y = jump.y, width = layout.width - jump.x, height = layout.height - jump.y },
+	})
+	local floor = Config.SmallScreen.MinTextSize / (GekihaEnshutsu.RENZOKU_MIDASHI_SIZE * layout.scale)
+	local first: { string }? = nil
+	for _, k in { math.max(1, floor), math.max(0.85, floor) } do
+		local w, h = GekihaEnshutsu.RENZOKU_WIDTH * k, GekihaEnshutsu.RENZOKU_HEIGHT * k
+		local r =
+			{ x = gekihasu.x + gekihasu.width + c.Gap, y = gekihasu.y + gekihasu.height - h, width = w, height = h }
+		local kakaru: { string } = {}
+		if r.x < c.Margin or r.y < 0 or r.x + w > layout.width - c.Margin or r.y + h > layout.height - c.Margin then
+			table.insert(kakaru, "画面の端")
+		end
+		for _, other in avoided do
+			if TouchLayout.overlaps(r, other.rect, c.Gap - 1e-6) then
+				table.insert(kakaru, other.name)
+			end
+		end
+		if #kakaru == 0 then
+			return r, k, {}
+		end
+		first = first or kakaru
+	end
+	return nil, 1, first or {}
+end
+
 test(
-	"一番小さいスマホ（560x240・667x317）では大見出しを置ける場所が無く、端に縮める",
+	"タッチの配置では、撃破の右が今ある部品と Gap 以上あけて空いていれば、狭い画面でも横長の画面でも必ず札をそこに置き、知らせの並びの枠へ回さない（使っていない前の節目の大見出しの場所を避けない。#182 の PM判断 2026-10-28 朝）",
 	function()
-		for _, size in { { 560, 240 }, { 667, 317 } } do
-			local layout = TouchLayout.compute(size[1], size[2])
-			local basho = GekihaEnshutsu.touchBashoOf(layout)
-			expect(basho.fushime).toBe(nil)
-			expect(GekihaEnshutsu.katachiOf(false, basho.fushime ~= nil)).toBe("Hashi")
+		local failures = {}
+		local placed = 0
+		for width = 560, 2600, 40 do
+			for height = 240, 1100, 20 do
+				if width < height then
+					continue
+				end
+				for _, sumaho in { false, true } do
+					local layout = TouchLayout.compute(width, height, nil, sumaho)
+					for _, lift in { 0, 52 } do
+						local basho = GekihaEnshutsu.touchBashoOf(layout, lift)
+						local aki, k = touchAkiOf(layout, lift)
+						local renzoku = basho.renzoku
+						local name = `{width}x{height} スマホ{sumaho} 寄せ{lift}`
+						if aki and not renzoku then
+							table.insert(failures, `{name}: 撃破の右が空いているのに置かない`)
+						elseif renzoku and not aki then
+							table.insert(failures, `{name}: 撃破の右が空いていないのに置く`)
+						elseif renzoku and aki then
+							if
+								math.abs(renzoku.x - aki.x) > 1e-6
+								or math.abs(renzoku.y - aki.y) > 1e-6
+								or math.abs(basho.renzokuScale - k) > 1e-9
+							then
+								table.insert(failures, `{name}: 空いている一番大きい候補と違う`)
+							end
+						end
+						if not sumaho and lift == 0 and renzoku then
+							placed += 1
+						end
+					end
+					-- 再出撃の保護の前と後で、札の置き場所（撃破の表示の札か知らせの並びの枠か）を変えない
+					local before = GekihaEnshutsu.touchBashoOf(layout, 0).renzoku
+					local after = GekihaEnshutsu.touchBashoOf(layout, 52).renzoku
+					if (before == nil) ~= (after == nil) then
+						table.insert(
+							failures,
+							`{width}x{height} スマホ{sumaho}: 保護の前と後で置き場所が変わる`
+						)
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+		-- 560x240〜2600x1100 の横長の 2092 通りのうち、撃破の右に札を置ける画面（前は大見出しを避けて 117 通り）
+		expect(placed).toBe(1502)
+
+		-- 大きいタッチの画面と、幅に比べて背の低い横長の画面。前は撃破の右に置いた大見出し（276, 8 の 320x80）を避けて、空いて
+		-- いても知らせの並びの枠に出した。札は撃破（24, 8 の 240x72）の右に Gap 12 あけ、下端をそろえて置く
+		local cases = {
+			{ 1920, 1080, 276, 52, 1 },
+			{ 1920, 1022, 276, 52, 1 },
+			-- 背の低い横長の画面は、読める下限まで札を大きくする（倍率 0.5625 の画面で 12 / (14 x 0.5625)）
+			{ 960, 360, 276, 80 - 28 * 12 / (14 * 0.5625), 12 / (14 * 0.5625) },
+		}
+		for _, case in cases do
+			local layout = TouchLayout.compute(case[1], case[2])
+			local basho = GekihaEnshutsu.touchBashoOf(layout, 0)
+			local renzoku = basho.renzoku
+			if not renzoku then
+				error(`{case[1]}x{case[2]}: 札を置けない`)
+			end
+			expect(renzoku.x).toBeNear(case[3], 1e-6)
+			expect(renzoku.y).toBeNear(case[4], 1e-6)
+			expect(basho.renzokuScale).toBeNear(case[5], 1e-9)
+			expect(GekihaEnshutsu.fudaOkibaOf(basho)).toBe("Fuda")
+		end
+
+		-- 主なスマホとタブレットは、撃破の右の札が上部の真ん中の戦況の帯に掛かるので、今までどおり知らせの並びの枠に出す
+		-- （今ある部品との重なりは避けたまま）
+		for _, size in { { 667, 375 }, { 844, 390 }, { 932, 430 }, { 1024, 768 }, { 1180, 820 }, { 1366, 1024 } } do
+			for _, sumaho in { false, true } do
+				local layout = TouchLayout.compute(size[1], size[2], nil, sumaho)
+				local basho = GekihaEnshutsu.touchBashoOf(layout, 0)
+				expect(basho.renzoku).toBe(nil)
+				expect(GekihaEnshutsu.fudaOkibaOf(basho)).toBe("Shirase")
+				local _, _, kakaru = touchAkiOf(layout, 0)
+				expect(table.find(kakaru, "BattleStatus") ~= nil).toBe(true)
+			end
 		end
 	end
 )
 
 test(
-	"タブレットと大きいタッチの画面では、大見出しを撃破の右か右の列に置く",
+	"タッチの配置で撃破の右に置いた札は、節目と秘計の墨帯（前の大見出しの代わりに今出す節目の表示）の箱と重ならない",
 	function()
-		-- 画面の大きさと、大見出しの左上の位置（設計の大きさ）
-		local cases = {
-			{ 1024, 710, 776, 348.9 },
-			{ 1280, 742, 936, 334 },
-			{ 1920, 1022, 276, 8 },
-		}
-		for _, case in cases do
-			local layout = TouchLayout.compute(case[1], case[2])
-			local fushime = GekihaEnshutsu.touchBashoOf(layout).fushime
-			if not fushime then
-				error(`{case[1]}x{case[2]}: 大見出しを置けない`)
+		local failures = {}
+		local checked = 0
+		for width = 560, 2600, 40 do
+			for height = 240, 1100, 20 do
+				if width < height then
+					continue
+				end
+				local layout = TouchLayout.compute(width, height)
+				local renzoku = GekihaEnshutsu.touchBashoOf(layout, 0).renzoku
+				if not renzoku then
+					continue
+				end
+				checked += 1
+				-- 墨帯の置き場所は画面のピクセルなので、配置の倍率で割って設計の大きさにする
+				local hakos: { Named } = {}
+				for kaku = 1, 3 do
+					local okiba = Sumiobi.touchOkibaOf("Fushime", layout, kaku)
+					if okiba then
+						table.insert(hakos, { name = `Fushime{kaku}`, rect = Sumiobi.hakoOf("Fushime", okiba) })
+					end
+				end
+				local hikei = Sumiobi.touchOkibaOf("Hikei", layout)
+				if hikei then
+					table.insert(hakos, { name = "Hikei", rect = Sumiobi.hakoOf("Hikei", hikei) })
+				end
+				for _, hako in hakos do
+					local r = hako.rect
+					local s = layout.scale
+					local design = { x = r.x / s, y = r.y / s, width = r.width / s, height = r.height / s }
+					if TouchLayout.overlaps(renzoku, design) then
+						table.insert(failures, `{width}x{height}: 札が {hako.name} の墨帯と重なる`)
+					end
+				end
 			end
-			expect(fushime.x).toBeNear(case[3], 0.05)
-			expect(fushime.y).toBeNear(case[4], 0.05)
 		end
+		expect(failures).toEqual({})
+		expect(checked).toBe(1502)
 	end
 )
 
@@ -941,7 +1066,8 @@ test(
 				end
 			end
 		end
-		-- PM判断 10/22 09:45 の狭い画面（スマホの横画面）。札と大見出しの置き場所が無く、知らせの並びの先頭の枠に出す。
+		-- PM判断 10/22 09:45 の狭い画面（スマホの横画面）。札の置き場所が無く（戦況の帯と秘計の知らせに掛かる）、知らせの並びの
+		-- 先頭の枠に出す。
 		-- 並び（1件）は画面に置けて、文字は読める大きさ
 		for _, size in { { 667, 317 }, { 560, 285 }, { 560, 240 } } do
 			local layout = TouchLayout.compute(size[1], size[2])
@@ -1590,7 +1716,7 @@ test(
 )
 
 test(
-	"スマホの小さい画面では、出さない詳細の2段を大見出しの避ける部品に入れない（#119 の PM判断 2026-10-24 13:41）",
+	"スマホの小さい画面では、出さない詳細の2段を大見出し（PC）と札（タッチの配置）の避ける部品に入れない（#119 の PM判断 2026-10-24 13:41）",
 	function()
 		-- PC の配置（スマホにゲームパッドをつないだとき）。詳細の範囲だけが抜ける
 		local shosai = TouchLayout.pcButaiShosaiOf(1280, 720, 3)
@@ -1623,15 +1749,35 @@ test(
 			expect(after.fushimeScale).toBe(1)
 			expect(after.fushime.x + after.fushime.width).toBe(996 - 24)
 		end
-		-- タッチの配置。iPhone 15 Pro Max（814x351）は、詳細の2段がある間は大見出しを置けず、詳細を置かなければ右の列に置ける
-		expect(GekihaEnshutsu.touchBashoOf(TouchLayout.compute(814, 351), 0).fushime).toBe(nil)
-		local layout = TouchLayout.compute(814, 351, nil, true)
-		local fushime = GekihaEnshutsu.touchBashoOf(layout, 0).fushime
-		if not fushime then
-			error("814x351 で大見出しを置けない")
+		-- タッチの配置。iPhone 15 Pro Max（814x351）は、詳細の2段を出す画面では札の避ける部品に詳細が入り、出さない画面では
+		-- 入らない（札はどちらも戦況の帯に掛かるので知らせの並びの枠。前の大見出しの置き場所は #182 の PM判断 2026-10-28 朝から
+		-- 求めない）
+		local normalLayout = TouchLayout.compute(814, 351)
+		local sumahoLayout = TouchLayout.compute(814, 351, nil, true)
+		local touchShosai = normalLayout.butaiShosai
+		if not touchShosai then
+			error("814x351 で詳細を置けない")
 		end
-		for _, r in GekihaEnshutsu.touchObstaclesOf(layout, 0) do
-			expect(TouchLayout.overlaps(fushime, r, Config.TouchControls.Gap - 1e-6)).toBe(false)
+		expect(sumahoLayout.butaiShosai).toBe(nil)
+		local function hasTouchShosai(list: { GekihaEnshutsu.Rect }): boolean
+			for _, r in list do
+				if
+					r.x == touchShosai.x
+					and r.y == touchShosai.y
+					and r.width == touchShosai.width
+					and r.height == touchShosai.height
+				then
+					return true
+				end
+			end
+			return false
+		end
+		expect(hasTouchShosai(GekihaEnshutsu.touchObstaclesOf(normalLayout, 0))).toBe(true)
+		expect(hasTouchShosai(GekihaEnshutsu.touchObstaclesOf(sumahoLayout, 0))).toBe(false)
+		for _, layout in { normalLayout, sumahoLayout } do
+			local basho = GekihaEnshutsu.touchBashoOf(layout, 0)
+			expect(basho.fushime).toBe(nil)
+			expect(basho.renzoku).toBe(nil)
 		end
 	end
 )
