@@ -21,6 +21,7 @@
 -- - リザルトからロビーへ戻ったら、StageService が clear でストーリー以外の選択を外す。
 --   続けて同じストーリーを遊べるよう、ストーリーは残す
 -- - リザルトからリトライでロビーへ戻ったら、選択は残し、StageService が revalidate で確かめ直す
+--   （リーダーが進行を読み終える前なら、ステージとストーリーは読み終えてから確かめ直す）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -220,11 +221,16 @@ local function releaseLeftMembers()
 end
 
 -- リトライでロビーへ戻ったときに、残した選択を確かめ直して全員に送り直す。
--- 抜けた人の選択を外し、今のリーダーが開放していないステージとストーリーの選択と、選べなくなったキャラクターの選択を外す
+-- 抜けた人の選択を外し、今のリーダーが開放していないステージとストーリーの選択と、選べなくなったキャラクターの選択を外す。
+-- 今のリーダーが進行を読み終える前（待機中だった持ち主がリーダーになったときなど）は、ステージとストーリーの選択は残し、
+-- 読み終えたとき（ProgressService.changed）に確かめ直す（onPartyChanged と同じ）
 function SelectionService.revalidate()
 	releaseLeftMembers()
-	lastLeader = PartyService.getLeader()
-	releaseLockedSelection()
+	local leader = PartyService.getLeader()
+	lastLeader = leader
+	if not leader or ProgressService.isReady(leader) then
+		releaseLockedSelection()
+	end
 	releaseInvalidCharacters()
 	PartyService.refresh()
 end
