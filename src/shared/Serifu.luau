@@ -1,7 +1,9 @@
 --!strict
--- 台詞の文と、会話窓・戦闘中の台詞の時間の計算。Roblox の API は使わない。
+-- 台詞の文と、会話窓・戦闘中の台詞の時間の計算と、戦闘中の台詞の順番待ちの扱い。Roblox の API は使わない。
 --
 -- - 戦闘中の台詞は Remotes.PlaySerifu で台詞 ID を送り、クライアントがこの表から文を引く
+-- - 戦闘中の台詞は、戦闘のフェーズを離れたら出している1本も順番待ちも捨て、リザルト・ロビー・終了のイベントシーンへ
+--   持ち越さない（leftBattle・discard。#125 の PM判断 2026-10-29 朝）。会話窓の台詞はこの順番待ちを通らない
 -- - 話者（キャラクター ID）と表情は台詞とは別に送る。同じ文を別の表情で出せる
 -- - 話者の名前（speakerNameOf）は、話者が今の戦場の上忍か首領なら、上忍のデータの名前（名札・ミニマップの詳細と同じ
 --   「敵首領」「味方首領 ハヤテ」。#119 の PM判断 10/21 21:18）、それ以外はキャラクターの表示名。サーバーが決めて送る
@@ -109,6 +111,69 @@ function Serifu.enqueue<T>(queue: { T }, item: T): number
 		dropped += 1
 	end
 	return dropped
+end
+
+-- 戦闘中の台詞の順番待ち（クライアントの SerifuController が持つ）。台詞を順に出す処理は1つだけ動かし、始めたときの
+-- 番号（generation）を覚えて、台詞を1本出し終えるたびに今の番号と比べる。戦闘のフェーズを離れて順番待ちを捨てると
+-- 番号が進むので、捨てる前に始めた古い処理が待ちから覚めても、古い台詞を出し直さず、次の戦闘の台詞を出している
+-- 新しい処理の枠も隠さない（#125 の PM判断 2026-10-29 朝）
+export type BattleQueue<T> = {
+	-- 出す前の台詞（出している1本は入らない）
+	items: { T },
+	-- 捨てるたびに 1 進む番号
+	generation: number,
+	-- 台詞を順に出す処理が動いているか
+	running: boolean,
+}
+
+function Serifu.newBattleQueue<T>(): BattleQueue<T>
+	return { items = {}, generation = 0, running = false }
+end
+
+-- 順番待ちに台詞を足す（上限を超えたら古いものから捨てる。enqueue）。台詞を順に出す処理を新しく始めるときは
+-- その処理の番号を、もう動いていれば nil を返す
+function Serifu.push<T>(queue: BattleQueue<T>, item: T): number?
+	Serifu.enqueue(queue.items, item)
+	if queue.running then
+		return nil
+	end
+	queue.running = true
+	return queue.generation
+end
+
+-- 始めたときの番号が generation の処理が、まだ今の順番待ちの処理か（捨てられていないか）
+function Serifu.isCurrent<T>(queue: BattleQueue<T>, generation: number): boolean
+	return queue.generation == generation
+end
+
+-- 始めたときの番号が generation の処理が次に出す台詞を、順番待ちから取り出す。捨てられた後の古い処理には何も渡さず
+-- nil（今の処理の台詞を横取りさせない）。順番待ちが空なら nil を返し、処理が終わったことにする
+function Serifu.nextOf<T>(queue: BattleQueue<T>, generation: number): T?
+	if not Serifu.isCurrent(queue, generation) then
+		return nil
+	end
+	local item = table.remove(queue.items, 1)
+	if item == nil then
+		queue.running = false
+	end
+	return item
+end
+
+-- 順番待ちを捨てる。番号を進め、動いている処理は終わったことにする（次に届いた台詞で新しい処理を始める）。
+-- 捨てた台詞の数（出している1本は入らない）を返す
+function Serifu.discard<T>(queue: BattleQueue<T>): number
+	local count = #queue.items
+	table.clear(queue.items)
+	queue.generation += 1
+	queue.running = false
+	return count
+end
+
+-- PartyState のフェーズが before から after に変わったとき、戦闘中の台詞を捨てるか。戦闘のフェーズを離れたとき
+-- （決着で終了のイベントシーンかリザルトへ、出撃したメンバーが全員抜けてロビーへ）だけ捨てる。ロビー・イベントシーン・
+-- リザルトの間に届いた台詞（窓口の PlaySerifu）は、そのフェーズの間はふだんどおり出す
+function Serifu.leftBattle(before: string?, after: string?): boolean
+	return before == "Battle" and after ~= "Battle"
 end
 
 return Serifu

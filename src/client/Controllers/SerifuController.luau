@@ -5,6 +5,14 @@
 -- 続けて届いた台詞は順番に出し、順番待ちの上限を超えたら古い台詞から捨てる。
 -- 1本を出しておく秒数と順番待ちの上限は Config.luau の Serifu 節、文は ReplicatedStorage.Shared.Serifu にある。
 --
+-- - PartyState のフェーズが戦闘から変わったら（決着で終了のイベントシーンかリザルトへ、全員が抜けてロビーへ）、出している
+--   1本と順番待ちを捨てて枠を隠し、次の画面へ持ち越さない（#125 の PM判断 2026-10-29 朝。Serifu.leftBattle・discard）。
+--   順番待ちの番号が進むので、捨てる前に始めた表示の処理が 4 秒の待ちから覚めても古い台詞を出し直さず、次の戦闘の台詞を
+--   出している枠も隠さない。タッチの配置が変わったときの出し直しも、捨てた台詞は出さない。会話窓（Dialogue）・リザルト・
+--   ロビーの画面には触らない。ロビー・イベントシーン・リザルトの間に届いた台詞（窓口の PlaySerifu）は、ふだんどおり出す
+-- - 確かめる用に、捨てて何かを隠したら ScreenGui（PlayerGui.BattleSerifu）の Attribute に、最後に捨てた台詞の数
+--   （SaigoSuteKazu。出していた1本を含む）と捨てた回数（SuteKaisu。最後に書く）を書く
+--
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、秘計の知らせと再出撃の保護の
 --   表示と同じ系統にそろえる（HUD 監査の 17）。話者の名前は会話窓と同じ色のまま
 -- - 顔は会話窓と同じ顔グラフィックの登録表から引く。登録の無い話者は顔の枠を出さない
@@ -29,6 +37,7 @@ local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local TairyokuWaku = require(ReplicatedStorage.Shared.TairyokuWaku)
 local HudIsho = require(script.Parent.Parent.HudIsho)
+local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 
 local SerifuController = {}
@@ -188,22 +197,50 @@ end
 
 function SerifuController.start()
 	local gui = buildGui()
-	local queue: { Line } = {}
-	local showing = false
+	local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<Line>
 	-- 出している台詞
 	local current: Line? = nil
+	-- 最後に届いた PartyState のフェーズ
+	local initial = PartyClient.get()
+	local phase: RemoteSchema.Phase? = if initial then initial.phase else nil
 
-	local function showAll()
-		while #queue > 0 do
-			local line = table.remove(queue, 1) :: Line
+	-- 順番待ちの台詞を順に出す。generation は始めたときの順番待ちの番号
+	local function showAll(generation: number)
+		while true do
+			local line = Serifu.nextOf(queue, generation)
+			if not line then
+				break
+			end
 			current = line
 			display(gui, line)
 			task.wait(Config.Serifu.BattleTime)
 		end
+		-- 待っている間に捨てられていたら、枠に触らない（捨てたときに隠した。次の台詞は新しい処理が出している）
+		if Serifu.isCurrent(queue, generation) then
+			current = nil
+			gui.screen.Enabled = false
+		end
+	end
+
+	-- 出している1本と順番待ちを捨てて枠を隠す
+	local function discard()
+		local count = Serifu.discard(queue) + (if current then 1 else 0)
 		current = nil
 		gui.screen.Enabled = false
-		showing = false
+		if count > 0 then
+			gui.screen:SetAttribute("SaigoSuteKazu", count)
+			gui.screen:SetAttribute("SuteKaisu", (gui.screen:GetAttribute("SuteKaisu") :: number? or 0) + 1)
+		end
 	end
+
+	-- 戦闘のフェーズを離れたら、戦闘中の台詞を次の画面へ持ち越さない
+	PartyClient.changed:Connect(function(state: RemoteSchema.PartyState)
+		local before = phase
+		phase = state.phase
+		if Serifu.leftBattle(before, phase) then
+			discard()
+		end
+	end)
 
 	-- タッチの配置が変わったら置き直し、出している台詞は新しい枠の大きさで出し直す
 	Ui.onTouchLayoutChanged(function()
@@ -232,15 +269,14 @@ function SerifuController.start()
 			warn(`SerifuController: 台詞 {serifuId} は Serifu.luau の表に無い`)
 			return
 		end
-		Serifu.enqueue(queue, {
+		local generation = Serifu.push(queue, {
 			speaker = speaker,
 			name = if type(speakerName) == "string" and speakerName ~= "" then speakerName else nil,
 			hyojo = hyojo :: RemoteSchema.Hyojo,
 			text = text,
 		})
-		if not showing then
-			showing = true
-			task.spawn(showAll)
+		if generation then
+			task.spawn(showAll, generation)
 		end
 	end)
 end

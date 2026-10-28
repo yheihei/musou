@@ -46,6 +46,108 @@ test("戦闘中の台詞の順番待ちは上限を超えると古いものか�
 	expect(queue[#queue]).toBe(Config.Serifu.BattleQueueMax + 2)
 end)
 
+test("戦闘中の台詞は戦闘のフェーズを離れたときだけ捨てる（#125）", function()
+	-- 決着で終了のイベントシーンかリザルトへ、出撃したメンバーが全員抜けてロビーへ
+	expect(Serifu.leftBattle("Battle", "EventScene")).toBe(true)
+	expect(Serifu.leftBattle("Battle", "Result")).toBe(true)
+	expect(Serifu.leftBattle("Battle", "Lobby")).toBe(true)
+	-- 戦闘のままの PartyState（入退室・選択の送り直し）と、戦闘の外どうしの変化では捨てない
+	expect(Serifu.leftBattle("Battle", "Battle")).toBe(false)
+	expect(Serifu.leftBattle("Lobby", "EventScene")).toBe(false)
+	expect(Serifu.leftBattle("EventScene", "Battle")).toBe(false)
+	expect(Serifu.leftBattle("EventScene", "Result")).toBe(false)
+	expect(Serifu.leftBattle("Result", "Lobby")).toBe(false)
+	expect(Serifu.leftBattle("Lobby", "Lobby")).toBe(false)
+	-- 最初の PartyState
+	expect(Serifu.leftBattle(nil, "Battle")).toBe(false)
+	expect(Serifu.leftBattle(nil, "Lobby")).toBe(false)
+end)
+
+test(
+	"戦闘中の台詞の順番待ちは、届いた順に1つの処理で出し、上限を超えたら古いものから捨てる",
+	function()
+		local queue: Serifu.BattleQueue<number> = Serifu.newBattleQueue()
+		-- 1本目で処理を始め、出している間に届いた台詞は同じ処理が順に出す
+		local generation = Serifu.push(queue, 1)
+		expect(generation).toBe(0)
+		expect(Serifu.nextOf(queue, 0)).toBe(1)
+		for index = 2, Config.Serifu.BattleQueueMax + 3 do
+			expect(Serifu.push(queue, index)).toBe(nil)
+		end
+		expect(#queue.items).toBe(Config.Serifu.BattleQueueMax)
+		for index = 4, Config.Serifu.BattleQueueMax + 3 do
+			expect(Serifu.nextOf(queue, 0)).toBe(index)
+		end
+		-- 空になったら処理を終え、次の台詞で同じ番号の処理を始め直す
+		expect(Serifu.nextOf(queue, 0)).toBe(nil)
+		expect(queue.running).toBe(false)
+		expect(Serifu.isCurrent(queue, 0)).toBe(true)
+		expect(Serifu.push(queue, 9)).toBe(0)
+	end
+)
+
+test(
+	"戦闘を離れて捨てた後に覚めた古い処理は、古い台詞を出し直さず、次の戦闘の台詞を横取りせず、その処理を終わらせない（#125）",
+	function()
+		local queue: Serifu.BattleQueue<string> = Serifu.newBattleQueue()
+		-- 戦闘中に4本届いた。1本目を出していて、3本が順番待ち
+		local old = Serifu.push(queue, "old1") :: number
+		expect(Serifu.nextOf(queue, old)).toBe("old1")
+		for _, item in { "old2", "old3", "old4" } do
+			Serifu.push(queue, item)
+		end
+		-- 戦闘のフェーズを離れたので捨てる（出している1本は呼ぶ側が隠す）
+		expect(Serifu.discard(queue)).toBe(3)
+		expect(#queue.items).toBe(0)
+		expect(queue.running).toBe(false)
+		-- 古い処理が 4 秒の待ちから覚めても、出す台詞は無く、捨てられたと分かる（枠に触らない）
+		expect(Serifu.isCurrent(queue, old)).toBe(false)
+		expect(Serifu.nextOf(queue, old)).toBe(nil)
+		-- 次の戦闘の台詞は、新しい番号の処理ですぐ出す
+		local new = Serifu.push(queue, "new1") :: number
+		expect(new ~= nil and new ~= old).toBe(true)
+		Serifu.push(queue, "new2")
+		-- 新しい処理が1本目を出している間に古い処理が覚めても、新しい台詞を取らず、新しい処理を止めない
+		expect(Serifu.nextOf(queue, new)).toBe("new1")
+		expect(Serifu.nextOf(queue, old)).toBe(nil)
+		expect(queue.running).toBe(true)
+		expect(Serifu.isCurrent(queue, new)).toBe(true)
+		expect(Serifu.nextOf(queue, new)).toBe("new2")
+		expect(Serifu.nextOf(queue, new)).toBe(nil)
+		expect(queue.running).toBe(false)
+		-- 何も無いときに捨てても数は 0
+		expect(Serifu.discard(queue)).toBe(0)
+	end
+)
+
+test(
+	"戦闘中の台詞の枠は、PartyState のフェーズが戦闘から変わったら順番待ちを捨てて隠し、古い表示の処理は番号を見て枠に触らない（#125）",
+	function()
+		local serifu = testkit.readFile("src/client/Controllers/SerifuController.luau") :: string
+		expect(serifu ~= nil).toBe(true)
+		for _, part in
+			{
+				"PartyClient.changed:Connect(",
+				"if Serifu.leftBattle(before, phase) then",
+				"Serifu.discard(queue)",
+				"local line = Serifu.nextOf(queue, generation)",
+				"if Serifu.isCurrent(queue, generation) then",
+				"local generation = Serifu.push(queue, {",
+			}
+		do
+			if not string.find(serifu, part, 1, true) then
+				error(`SerifuController.luau に「{part}」が無い`)
+			end
+		end
+		-- 前の、捨てる手段の無い順番待ちと、番号を見ずに出し続ける処理を残さない
+		for _, old in { "Serifu.enqueue(queue,", "while #queue > 0 do", "showing = " } do
+			if string.find(serifu, old, 1, true) then
+				error(`SerifuController.luau に前の書き方の「{old}」が残る`)
+			end
+		end
+	end
+)
+
 -- 戦闘中の台詞の枠の意匠（#182 の HUD 監査の 17）。枠を作るクライアントの部品の書き方を読んで確かめる
 test(
 	"戦闘中の台詞の枠は HUD の一時の知らせの意匠（墨の地・薄い金属の縁）で作り、地は左下の体力の枠の一番濃い所と同じ透明度で、古い意匠（灰色の地・金の縁・角の丸み 8）を使わない",
