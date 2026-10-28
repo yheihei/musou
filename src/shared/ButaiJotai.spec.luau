@@ -194,9 +194,8 @@ test(
 		expect(ButaiJotai.shosaiOf(input({ riyu = "Kiken" })).jotai).toBe("待機（行き先が危険）")
 		expect(ButaiJotai.shosaiOf(input({ riyu = "Teishi" })).jotai).toBe("停止中")
 		expect(ButaiJotai.shosaiOf(input({})).jotai).toBe("待機")
-		-- 知らないコードと、動きの理由（攻略）の待機は理由を添えない
+		-- 知らないコードは理由を添えない（攻略の待機は下の件。#102 の PM判断 2026-10-28 11:45 の前は「待機」だった）
 		expect(ButaiJotai.shosaiOf(input({ riyu = "Nazo" })).jotai).toBe("待機")
-		expect(ButaiJotai.shosaiOf(input({ riyu = "Koryaku" })).jotai).toBe("待機")
 		expect(ButaiJotai.shosaiOf(input({ jotai = "Shingun", riyu = "Kikan", ikisaki = "伊賀の本陣" })).jotai).toBe(
 			"帰還 → 伊賀の本陣"
 		)
@@ -263,6 +262,58 @@ test(
 		expect(ButaiJotai.shosaiOf(input({ junban = true, riyu = "Dakkai", mokuhyo = "峠のふもと" })).jotai).toBe(
 			"交戦の順番待ち"
 		)
+	end
+)
+
+test(
+	"相手の拠点の中にとどまって攻める部隊は、向かう間と同じく「攻略 → {拠点}」（再接続・突破も同じ）。"
+		.. "経路なし・戦力不足などの本当の待機は待つ理由のまま",
+	function()
+		-- #102 の PM判断 2026-10-28 11:45「敵拠点内で実際に攻略を続ける場合は詳細を『攻略 → {拠点}』に揃える」。前は「待機」だった
+		local kenzai: ButaiJotai.GundanInput = { yobihei = 15, zanheiryoku = 45, jotai = "Kenzai", butai = "Mikata1" }
+		local function naka(over: { [string]: any }): string?
+			local base: { [string]: any } = { name = "味方将3の部隊", joninHealth = 540, gundan = kenzai }
+			for key, value in over do
+				base[key] = value
+			end
+			return ButaiJotai.shosaiOf(input(base)).jotai
+		end
+		expect(naka({ riyu = "Koryaku", mokuhyo = "中央" })).toBe("攻略 → 中央")
+		-- 向かう間と同じ文
+		expect(naka({ jotai = "Shingun", riyu = "Koryaku", mokuhyo = "中央", ikisaki = "中央" })).toBe(
+			"攻略 → 中央"
+		)
+		-- 孤立してつなぎ直す拠点・帰り道を開く拠点の中で攻める間も、向かう間の理由のまま
+		expect(naka({ riyu = "Saisetsuzoku", mokuhyo = "中央" })).toBe("再接続 → 中央")
+		expect(naka({ riyu = "Toppa", mokuhyo = "中央" })).toBe("突破 → 中央")
+		-- 目指す拠点が届いていなければ理由だけ（奪回と同じ）
+		expect(naka({ riyu = "Koryaku" })).toBe("攻略")
+		-- 敵軍の部隊も同じ書き方
+		expect(naka({
+			id = "Teki1",
+			name = "敵将1の部隊",
+			gundan = { yobihei = 15, zanheiryoku = 45, jotai = "Kenzai", butai = "Teki1" },
+			riyu = "Koryaku",
+			mokuhyo = "西",
+		})).toBe("攻略 → 西")
+		-- 本当の待機は待つ理由のまま（経路なしは攻め先の中で待っていても「待機（帰り道なし）」）
+		expect(naka({ riyu = "KeiroNashi" })).toBe("待機（帰り道なし）")
+		expect(naka({ riyu = "Senryoku", mokuhyo = "西" })).toBe("待機（戦力不足）")
+		expect(naka({ riyu = "Kiken" })).toBe("待機（行き先が危険）")
+		expect(naka({ riyu = "Teishi" })).toBe("停止中")
+		-- 交戦・交戦の順番待ちは今までどおり先
+		expect(naka({ jotai = "Kosen", aite = "中央の守備", riyu = "Koryaku", mokuhyo = "中央" })).toBe(
+			"交戦 vs 中央の守備"
+		)
+		expect(naka({ junban = true, riyu = "Koryaku", mokuhyo = "中央" })).toBe("交戦の順番待ち")
+		-- 上忍の撃破の後に残った部隊（率いる上忍がいない）は、今までどおり上忍の再起待ちが先
+		expect(ButaiJotai.shosaiOf(input({
+			gundan = { yobihei = 20, zanheiryoku = 50, jotai = "Saikimachi" },
+			riyu = "Koryaku",
+			mokuhyo = "中央",
+		})).jotai).toBe("再出撃待ち")
+		-- 救援が要る自分の軍の拠点の中にいる救援は、相手の拠点を攻めていないので変えない
+		expect(naka({ riyu = "Kyuen", mokuhyo = "西" })).toBe("待機")
 	end
 )
 

@@ -660,6 +660,109 @@ test(
 )
 
 test(
+	"相手の拠点の中で攻め続ける攻略の部隊と単騎の上忍の詳細の2行目は「攻略 → {拠点}」、"
+		.. "経路なし・戦力不足で待つ部隊は待つ理由のまま",
+	function()
+		-- #102 の PM判断 2026-10-28 11:45。判断を、サーバーが複製する形（中にとどまれば目的地が無いので待機、理由は判断の理由、
+		-- 目指す拠点は判断の拠点の名前。HoshinService の decideButai・applyTanki）にして2行目を作る
+		local ButaiJotai = require("./ButaiJotai")
+		local names =
+			{ MikataHonjin = "味方本陣", Nishi = "西", Chuo = "中央", Higashi = "東", TekiHonjin = "敵本陣" }
+		local function butaiJotai(decision: Hoshin.Decision, name: string): string?
+			local kyotenId = if decision.kind == "Kyoten" then decision.kyoten else nil
+			return ButaiJotai.shosaiOf({
+				name = name,
+				jotai = if decision.next then "Shingun" else "Taiki",
+				junban = false,
+				fukuhei = false,
+				ikisaki = if decision.next then names[decision.next] else nil,
+				geigeki = false,
+				heisu = 30,
+				kusen = false,
+				owari = false,
+				shiki = 50,
+				joninHealth = 540,
+				riyu = decision.riyu,
+				mokuhyo = if kyotenId then names[kyotenId] else nil,
+			}).jotai
+		end
+		local kyotenList, tsunagariList = shiken()
+		-- 試験用ステージの Mikata1（攻略）が西から中央へ向かう間と、中央の中にとどまって攻める間（前は中で「待機」）
+		local nishi = butaiIn(kyotenList, "Koryaku", "Mikatagun", "Nishi")
+		nishi.heisu = 30
+		local mukau = Hoshin.decide(nishi, kyotenList, tsunagariList, {}, PARAMS)
+		expect(mukau.kyoten).toBe("Chuo")
+		expect(mukau.next).toBe("Chuo")
+		expect(butaiJotai(mukau, "味方将3の部隊")).toBe("攻略 → 中央")
+		local chuo = butaiIn(kyotenList, "Koryaku", "Mikatagun", "Chuo", "Nishi")
+		chuo.prevKyoten = "Nishi"
+		chuo.heisu = 30
+		chuo.previous = mukau
+		local seme = Hoshin.decide(chuo, kyotenList, tsunagariList, {}, PARAMS)
+		expect(seme.kind).toBe("Kyoten")
+		expect(seme.kyoten).toBe("Chuo")
+		expect(seme.next).toBe(nil)
+		expect(seme.riyu).toBe("Koryaku")
+		expect(butaiJotai(seme, "味方将3の部隊")).toBe("攻略 → 中央")
+		-- 敵軍の Teki1（攻略）が西の中で攻める間も同じ
+		local teki = butaiIn(kyotenList, "Koryaku", "Tekigun", "Nishi", "Chuo")
+		teki.prevKyoten = "Chuo"
+		teki.heisu = 30
+		local tekiSeme = Hoshin.decide(teki, kyotenList, tsunagariList, {}, PARAMS)
+		expect(tekiSeme.kyoten).toBe("Nishi")
+		expect(tekiSeme.next).toBe(nil)
+		expect(tekiSeme.riyu).toBe("Koryaku")
+		expect(butaiJotai(tekiSeme, "敵将1の部隊")).toBe("攻略 → 西")
+		-- 部隊を失って単騎で突撃する敵将1も、西の中で攻める間は「攻略 → 西」（前から同じ。HoshinService.applyTanki が中にいても
+		-- 拠点の名前を渡す）
+		local jonin = joninIn(kyotenList, "Tekigun", "Nishi")
+		jonin.prevKyoten = "Chuo"
+		local tanki = Hoshin.decideTanki(jonin, "Totsugeki", nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(tanki.kind).toBe("Kyoten")
+		expect(tanki.kyoten).toBe("Nishi")
+		expect(tanki.next).toBe(nil)
+		expect(tanki.riyu).toBe("Koryaku")
+		local joninText = ButaiJotai.joninShosaiOf({
+			name = "敵将1",
+			jotai = ButaiJotai.joninJotaiCodeOf(tanki.riyu),
+			riyu = tanki.riyu,
+			ikisaki = names[tanki.kyoten :: string],
+			health = 300,
+			gundan = { yobihei = 0, zanheiryoku = 0, jotai = "Totsugeki" },
+		})
+		expect(joninText.jotai).toBe("攻略 → 西")
+		expect(joninText.taiki).toBe(false)
+
+		-- 西の中の Teki1 が後方の中央を取られ、中央と西から敵本陣への道も塞がれた。攻め先の中でも経路なしで待つので、
+		-- 「待機（帰り道なし）」のまま
+		local machiList, machiTsunagari = shiken()
+		setGun(machiList, "Chuo", "Mikatagun")
+		block(machiTsunagari, "Chuo", "TekiHonjin", "Tekigun")
+		block(machiTsunagari, "Nishi", "TekiHonjin", "Tekigun")
+		local machi = butaiIn(machiList, "Koryaku", "Tekigun", "Nishi", "Chuo")
+		machi.prevKyoten = "Chuo"
+		machi.heisu = 30
+		local keiroNashi = Hoshin.decide(machi, machiList, machiTsunagari, {}, PARAMS)
+		expect(keiroNashi.kind).toBe("Stay")
+		expect(keiroNashi.riyu).toBe("KeiroNashi")
+		expect(keiroNashi.semesaki).toBe("Nishi")
+		expect(butaiJotai(keiroNashi, "敵将1の部隊")).toBe("待機（帰り道なし）")
+
+		-- 西の Mikata1 が本陣との間を塞がれて孤立し、つなぎ直す中央の守備より兵が少ない。西で戦力不足で待つので「待機（戦力不足）」のまま
+		local senryokuList, senryokuTsunagari = shiken()
+		block(senryokuTsunagari, "MikataHonjin", "Nishi", "Mikatagun")
+		find(senryokuList, "Chuo").shubiHeisu = 10
+		local yowai = butaiIn(senryokuList, "Koryaku", "Mikatagun", "Nishi")
+		yowai.heisu = 5
+		local senryoku = Hoshin.decide(yowai, senryokuList, senryokuTsunagari, {}, PARAMS)
+		expect(senryoku.kyoten).toBe("Nishi")
+		expect(senryoku.next).toBe(nil)
+		expect(senryoku.riyu).toBe("Senryoku")
+		expect(butaiJotai(senryoku, "味方将3の部隊")).toBe("待機（戦力不足）")
+	end
+)
+
+test(
 	"最後に着いた拠点が分からなければ、今いる道の両端から測る（近い東の中心へ寄らずに、道に沿って中央へ向かう）",
 	function()
 		local kyotenList, tsunagariList = shiken()

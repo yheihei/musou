@@ -29,8 +29,10 @@
 --   （予備兵の数は隠すが、「再出撃不可」などの実際の状態は2行目と札に残す）
 -- - 待機と移動の理由は、サーバーの実際の判断（部隊と、部隊を失った上忍の Attribute の Riyu。#102・#119）の文で書く。
 --   動きの理由（IDOU。攻略・救援・帰還・再接続・撤退・突破・合流・奪回）の進軍は「{理由} → {目指す拠点}」（目指す拠点は
---   Mokuhyo、無ければ次に向かう Ikisaki）。奪回（取られた担当の拠点を取り返す。#102 の PM判断 2026-10-28 09:45 の1）は、
---   拠点の中にとどまって攻める待機も「奪回 → {拠点}」と書く（前の「守備（{拠点}）」の代わり）。待つ理由（TAIKI）のうち、
+--   Mokuhyo、無ければ次に向かう Ikisaki）。相手の拠点を攻める動きの理由（NAKA_SEME。攻略・再接続・突破・奪回）は、目指す
+--   相手の拠点の中にとどまって攻める待機も、向かう間と同じ「{理由} → {拠点}」と書く（#102 の PM判断 2026-10-28 11:45「敵拠点内で
+--   実際に攻略を続ける場合は詳細を『攻略 → {拠点}』に揃える」。前は奪回（09:45 の1。その前は「守備（{拠点}）」）のほかは「待機」。
+--   部隊を失った上忍は前から「攻略 → {拠点}」など）。待つ理由（TAIKI）のうち、
 --   それ自体が待つ様子の語（交戦の順番待ち・潜伏中・停止中・選び直し中）はその語だけ、ほか（戦力不足・帰り道なし・行き先が危険）は「待機（{理由}）」と書き、「待機」を重ねない。
 --   守備は守る拠点を添えて「守備（{拠点}）」（目指す拠点が無い拠点の守備の部隊は担当の拠点）。知らないコードと理由の無い
 --   待機は今までどおり（「進軍 → {行き先}」「待機」）。兵站の「孤立」、交戦の「苦戦」とは別に書く
@@ -259,6 +261,15 @@ ButaiJotai.IDOU = {
 	-- 向かい、中で「守備（{拠点}）」と出た）
 	Dakkai = "奪回",
 } :: { [string]: string }
+-- 動きの理由のうち、相手の拠点へ向かうか中で攻める理由（Hoshin.luau の Riyu の攻略・再接続・突破・奪回。判断は着いた後も同じ
+-- 理由と拠点のまま）。目指す拠点の中にとどまって攻める待機も「{理由} → {拠点}」と書く（#102 の PM判断 2026-10-28 11:45。部隊を
+-- 失った上忍の2行目と同じ。前は奪回のほかは「待機」と出た）
+local NAKA_SEME = {
+	Koryaku = true,
+	Saisetsuzoku = true,
+	Toppa = true,
+	Dakkai = true,
+} :: { [string]: boolean }
 -- 迎え撃ちの2行目の頭（「迎撃 → {相手}」）。迎え撃ちに向かう部隊と、増援を待つ防衛の上忍の迎え撃ち（#181）に使う
 ButaiJotai.GEIGEKI = "迎撃"
 
@@ -549,11 +560,12 @@ local function jotaiText(input: ShosaiInput, gundan: GundanInput?, hikiiru: bool
 		return ButaiJotai.TAIKI.Junban
 	elseif riyu == "Shubi" then
 		return shubiText(input.name, input.mokuhyo)
-	elseif riyu == "Dakkai" then
-		-- 取られた担当の拠点の中にとどまって攻めている（#102 の PM判断 2026-10-28 09:45 の1。取られた拠点を「守備」と書かない）
+	elseif riyu and NAKA_SEME[riyu] then
+		-- 目指す相手の拠点の中にとどまって攻めている（#102 の PM判断 2026-10-28 11:45「敵拠点内で実際に攻略を続ける場合は詳細を
+		-- 『攻略 → {拠点}』に揃える」。前は「待機」。奪回は 09:45 の1 から、取られた拠点を「守備」と書かない）
 		local mokuhyo = input.mokuhyo or input.ikisaki
-		local dakkai = ButaiJotai.IDOU.Dakkai
-		return if mokuhyo then `{dakkai} → {mokuhyo}` else dakkai
+		local idou = ButaiJotai.IDOU[riyu]
+		return if mokuhyo then `{idou} → {mokuhyo}` else idou
 	end
 	return (if riyu then taikiText(riyu) else nil) or "待機"
 end
