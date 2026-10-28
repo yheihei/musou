@@ -305,3 +305,22 @@ test(
 		)
 	end
 )
+
+test(
+	"カメラの側へ寄せる向きは、標準のカメラの更新の後（描画の前）にも書き直し、1フレーム前のカメラの向きのまま描かない",
+	function()
+		local controller = testkit.readFile("src/client/Controllers/NakamaTairyokuController.luau") :: string
+		expect(controller ~= nil).toBe(true)
+		local function mustFind(text: string)
+			if not string.find(controller, text, 1, true) then
+				error(`NakamaTairyokuController.luau に「{text}」が無い`)
+			end
+		end
+		-- Heartbeat は描画の後に回るので、そこで寄せた向きは次の描画のカメラより1フレーム古い（ガードのカメラ合わせで
+		-- バーが名前の行から外れる）。標準のカメラ（RenderPriority.Camera）の後で、出しているバーをすべて寄せ直す
+		mustFind("RunService:BindToRenderStep(BAR_NAME, Enum.RenderPriority.Camera.Value + 1, yoseNaoshi)")
+		mustFind("yose(bar, bar.billboard.StudsOffset, worldOffset, camera)")
+		-- 背面の Studio でも値を確かめられるよう、出し入れと残像は Heartbeat のまま
+		mustFind("RunService.Heartbeat:Connect(update)")
+	end
+)

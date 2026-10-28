@@ -16,7 +16,9 @@
 --   相手の体と武器に隠させない。壁越しには見せず（AlwaysOnTop にしない）、名札と同じく明るさの影響を受けない
 -- - 出さない相手のバーはその場で壊す（倒れた人・遠い人・出撃していない人・退出した人と、ロビーへの帰還・イベントシーンの再生中・
 --   リザルト）。体が替わったら（再出現）、古い体の頭へのバーを壊して作り直す（残像も持ち越さない）。人ごとの接続は持たず、
---   Heartbeat の接続1つで見回る（背面の Studio でも値を確かめられるよう、描画のたびでなく Heartbeat で回す）
+--   Heartbeat の接続1つで見回る（背面の Studio でも値を確かめられるよう、描画のたびでなく Heartbeat で回す）。
+--   カメラの側へ寄せる向きだけは、標準のカメラの更新の後（RenderPriority.Camera + 1）にも書き直す（yoseNaoshi。Heartbeat の
+--   向きは1フレーム前のカメラなので、カメラを回している間だけバーが名前の行からずれるため）
 -- - 残りは明るい青（味方軍の上忍と首領の体力バーの軍の青より明るい）、減った分は薄い色の残像、地と細い縁は暗い半透明にし、
 --   文字と数は出さない。
 --   危ない体力でも赤にしない（赤は敵軍の色）
@@ -136,6 +138,16 @@ local function destroyBar(userId: number)
 	end
 end
 
+-- 名札の中心（StudsOffset はカメラの向きに沿う）から、カメラへ向かう線の上でカメラの側へ寄せる。
+-- worldOffset は名札の StudsOffsetWorldSpace
+local function yose(bar: Bar, offset: Vector3, worldOffset: Vector3, camera: Camera)
+	local center = bar.head.Position + camera.CFrame:VectorToWorldSpace(offset) + worldOffset
+	local toCamera = camera.CFrame.Position - center
+	local kyori = toCamera.Magnitude
+	local temae = if kyori > 0 then toCamera.Unit * NakamaTairyoku.temaeOf(kyori) else Vector3.zero
+	bar.billboard.StudsOffsetWorldSpace = worldOffset + temae
+end
+
 -- バーの大きさ・位置・長さを今のフレームの値にする（変わったところだけ書く）
 local function apply(bar: Bar, haba: number, camera: Camera)
 	local offset = NAFUDA_OFFSET
@@ -155,12 +167,7 @@ local function apply(bar: Bar, haba: number, camera: Camera)
 	if billboard.StudsOffset ~= offset then
 		billboard.StudsOffset = offset
 	end
-	-- 名札の中心（StudsOffset はカメラの向きに沿う）から、カメラへ向かう線の上でカメラの側へ寄せる
-	local center = bar.head.Position + camera.CFrame:VectorToWorldSpace(offset) + worldOffset
-	local toCamera = camera.CFrame.Position - center
-	local kyori = toCamera.Magnitude
-	local temae = if kyori > 0 then toCamera.Unit * NakamaTairyoku.temaeOf(kyori) else Vector3.zero
-	billboard.StudsOffsetWorldSpace = worldOffset + temae
+	yose(bar, offset, worldOffset, camera)
 	local nokori = UDim2.fromScale(bar.zanzo.wariai, 1)
 	if bar.nokori.Size ~= nokori then
 		bar.nokori.Size = nokori
@@ -235,8 +242,24 @@ local function update(dt: number)
 	end
 end
 
+-- 出しているバーの枠を、この描画のカメラ（標準のカメラの更新の後）へ寄せ直す。Heartbeat で寄せた向きは描画より
+-- 1フレーム前のカメラなので、カメラを回している間だけバーが名前の行からずれる（ガードのカメラ合わせの最初のフレームで
+-- 自分の右 3 の仲間なら約 60 ピクセル）。描画しない背面の Studio では動かず、Heartbeat の値のまま
+local function yoseNaoshi()
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	for _, bar in bars do
+		local tag = bar.head:FindFirstChild(NAME_TAG)
+		local worldOffset = if tag and tag:IsA("BillboardGui") then tag.StudsOffsetWorldSpace else Vector3.zero
+		yose(bar, bar.billboard.StudsOffset, worldOffset, camera)
+	end
+end
+
 function NakamaTairyokuController.start()
 	RunService.Heartbeat:Connect(update)
+	RunService:BindToRenderStep(BAR_NAME, Enum.RenderPriority.Camera.Value + 1, yoseNaoshi)
 end
 
 return NakamaTairyokuController
