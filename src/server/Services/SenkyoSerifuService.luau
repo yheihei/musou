@@ -23,7 +23,7 @@
 --
 -- 窓口
 -- - SetSenkyoSerifu で止める・再開する（確認用。止めている間に起きた変化の台詞は出さない）
--- - LogSenkyoSerifu で、拾った変化と出した台詞を出力に出す（見回りで拾う変化は台詞を出したときだけ）
+-- - LogSenkyoSerifu で、拾った変化と出した台詞を出力に出す（見回りで拾う変化と、耐久と体力の半分は台詞を出したときだけ）
 -- - DumpSenkyoSerifu で、出撃したステージの発火の表と出したか、見回りの前の値を JSON で返す
 -- - ResetSenkyoSerifu で、出した台詞の記録を空にする（同じ台詞をもう一度確かめる用）
 
@@ -120,7 +120,7 @@ local function sortiedCharacters(members: { Player }): { [string]: boolean }
 	return result
 end
 
--- 変化に合う台詞を出す。patrol は見回りで拾った変化（台詞を出さなければ記録しない）
+-- 変化に合う台詞を出す。patrol は見回りで拾った変化と、耐久と体力が変わるたびに拾う変化（台詞を出さなければ記録しない）
 local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 	if not active or not enabled or StageService.getPhase() ~= "Battle" then
 		return
@@ -325,7 +325,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"LogSenkyoSerifu",
 		"<true|false>",
-		"戦況の台詞で、拾った変化と出した台詞を出力に出す（見回りで拾う接近・押され方・残り時間・兵力は、台詞を出したときだけ）",
+		"戦況の台詞で、拾った変化と出した台詞を出力に出す（見回りで拾う接近・押され方・残り時間・兵力と、耐久と体力の半分は、"
+			.. "台詞を出したときだけ）",
 		function(value)
 			logEnabled = value == true or value == "true"
 			return `戦況の台詞の記録を{if logEnabled then "出す" else "止めた"}`
