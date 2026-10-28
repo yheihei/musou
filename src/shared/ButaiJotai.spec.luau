@@ -312,8 +312,72 @@ test(
 			riyu = "Koryaku",
 			mokuhyo = "中央",
 		})).jotai).toBe("再出撃待ち")
-		-- 救援が要る自分の軍の拠点の中にいる救援は、相手の拠点を攻めていないので変えない
-		expect(naka({ riyu = "Kyuen", mokuhyo = "西" })).toBe("待機")
+		-- 救援が要る自分の軍の拠点の中にいる救援は下の件（#102 の PM判断 2026-10-28 13:45 の4 の前は「待機」だった）
+	end
+)
+
+test(
+	"救援が要る自分の軍の拠点の中で救援を続ける部隊は、向かう間と同じく「救援 → {拠点}」。"
+		.. "救援が終わった後の待機と、停止・経路なし・戦力不足・交戦などは今までどおり",
+	function()
+		-- #102 の PM判断 2026-10-28 13:45 の4「救援の部隊も、救援対象の自軍拠点内で救援の目的を継続している間は『救援 → 拠点』に
+		-- 揃えます。停止・経路なし・戦力不足・交戦等の既存の優先理由を覆わず、救援終了後の本当の待機も救援表示にしません」。前は「待機」
+		local kenzai: ButaiJotai.GundanInput = { yobihei = 15, zanheiryoku = 45, jotai = "Kenzai", butai = "Teki2" }
+		local function naka(over: { [string]: any }): string?
+			local base: { [string]: any } =
+				{ id = "Teki2", name = "敵将2の部隊", joninHealth = 600, gundan = kenzai }
+			for key, value in over do
+				base[key] = value
+			end
+			return ButaiJotai.shosaiOf(input(base)).jotai
+		end
+		expect(naka({ riyu = "Kyuen", mokuhyo = "中央" })).toBe("救援 → 中央")
+		-- 向かう間と同じ文
+		expect(naka({ jotai = "Shingun", riyu = "Kyuen", mokuhyo = "中央", ikisaki = "中央" })).toBe(
+			"救援 → 中央"
+		)
+		-- 目指す拠点が届いていなければ理由だけ（攻略と同じ）
+		expect(naka({ riyu = "Kyuen" })).toBe("救援")
+		-- 味方軍の部隊も同じ書き方
+		expect(naka({
+			id = "Mikata1",
+			name = "味方将3の部隊",
+			gundan = { yobihei = 15, zanheiryoku = 45, jotai = "Kenzai", butai = "Mikata1" },
+			riyu = "Kyuen",
+			mokuhyo = "西",
+		})).toBe("救援 → 西")
+		-- 救援が終わった後は、判断が替えた理由で書く（同じ拠点にとどまる担当の拠点の守備、担当の拠点へ戻る帰還）
+		expect(naka({ riyu = "Shubi", mokuhyo = "中央" })).toBe("守備（中央）")
+		expect(naka({ jotai = "Shingun", riyu = "Kikan", mokuhyo = "東", ikisaki = "東" })).toBe("帰還 → 東")
+		expect(naka({})).toBe("待機")
+		-- 本当の待機は待つ理由のまま
+		expect(naka({ riyu = "KeiroNashi" })).toBe("待機（帰り道なし）")
+		expect(naka({ riyu = "Senryoku", mokuhyo = "中央" })).toBe("待機（戦力不足）")
+		expect(naka({ riyu = "Kiken" })).toBe("待機（行き先が危険）")
+		expect(naka({ riyu = "Teishi" })).toBe("停止中")
+		-- 交戦・交戦の順番待ち・潜伏は今までどおり先
+		expect(naka({ jotai = "Kosen", aite = "味方将3の部隊", riyu = "Kyuen", mokuhyo = "中央" })).toBe(
+			"交戦 vs 味方将3の部隊"
+		)
+		expect(naka({ junban = true, riyu = "Kyuen", mokuhyo = "中央" })).toBe("交戦の順番待ち")
+		expect(naka({ fukuhei = true, riyu = "Kyuen", mokuhyo = "中央" })).toBe("潜伏中")
+		-- 上忍の撃破の後に残った部隊（率いる上忍がいない）は、今までどおり上忍の再起待ちが先
+		expect(ButaiJotai.shosaiOf(input({
+			id = "Teki2",
+			gundan = { yobihei = 20, zanheiryoku = 50, jotai = "Saikimachi" },
+			riyu = "Kyuen",
+			mokuhyo = "中央",
+		})).jotai).toBe("再出撃待ち")
+		-- 増援を待つ救援の上忍（部隊を率いない上忍）の2行目は前から同じ「救援 → {拠点}」
+		local jonin = ButaiJotai.joninShosaiOf({
+			name = "敵将2",
+			jotai = ButaiJotai.joninJotaiCodeOf("Kyuen"),
+			riyu = "Kyuen",
+			ikisaki = "中央",
+			health = 300,
+			gundan = { yobihei = 25, zanheiryoku = 30, jotai = "Zoen" },
+		})
+		expect(jonin.jotai).toBe("救援 → 中央")
 	end
 )
 

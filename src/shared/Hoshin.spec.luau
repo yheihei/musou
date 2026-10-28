@@ -763,6 +763,101 @@ test(
 )
 
 test(
+	"救援が要る自分の軍の拠点の中で救援を続ける部隊の詳細の2行目は「救援 → {拠点}」、"
+		.. "救援が終わった後は判断が替えた守備・帰還で書く",
+	function()
+		-- #102 の PM判断 2026-10-28 13:45 の4。判断を、サーバーが複製する形（中にとどまれば目的地が無いので待機、理由は判断の理由、
+		-- 目指す拠点は判断の拠点の名前。HoshinService の decideButai）にして2行目を作る
+		local ButaiJotai = require("./ButaiJotai")
+		local names =
+			{ MikataHonjin = "味方本陣", Nishi = "西", Chuo = "中央", Higashi = "東", TekiHonjin = "敵本陣" }
+		local function butaiJotai(decision: Hoshin.Decision, name: string): string?
+			local kyotenId = if decision.kind == "Kyoten" then decision.kyoten else nil
+			return ButaiJotai.shosaiOf({
+				name = name,
+				jotai = if decision.next then "Shingun" else "Taiki",
+				junban = false,
+				fukuhei = false,
+				ikisaki = if decision.next then names[decision.next] else nil,
+				geigeki = false,
+				heisu = 30,
+				kusen = false,
+				owari = false,
+				shiki = 50,
+				joninHealth = 600,
+				riyu = decision.riyu,
+				mokuhyo = if kyotenId then names[kyotenId] else nil,
+			}).jotai
+		end
+		-- 試験用ステージの Teki2 を救援（担当の拠点は東）にし、中央の耐久を半分に減らして攻める軍がいることにする（窓口の
+		-- SetHoshin Teki2 Kyuen Higashi・SetKyotenTaikyu Chuo 30 と、中央の中のプレイヤー）
+		local kyotenList, tsunagariList = shiken()
+		local chuo = find(kyotenList, "Chuo")
+		chuo.taikyuRate = 0.5
+		chuo.kogeki = true
+		local higashi = butaiIn(kyotenList, "Kyuen", "Tekigun", "Higashi")
+		local mukau = Hoshin.decide(higashi, kyotenList, tsunagariList, {}, PARAMS)
+		expect(mukau.kyoten).toBe("Chuo")
+		expect(mukau.next).toBe("Chuo")
+		expect(mukau.riyu).toBe("Kyuen")
+		expect(butaiJotai(mukau, "敵将2の部隊")).toBe("救援 → 中央")
+		-- 中央に着いて、中にとどまって救援を続ける間（前は「待機」）
+		local naka = butaiIn(kyotenList, "Kyuen", "Tekigun", "Chuo", "Higashi")
+		naka.prevKyoten = "Higashi"
+		naka.previous = mukau
+		local kyuen = Hoshin.decide(naka, kyotenList, tsunagariList, {}, PARAMS)
+		expect(kyuen.kind).toBe("Kyoten")
+		expect(kyuen.kyoten).toBe("Chuo")
+		expect(kyuen.next).toBe(nil)
+		expect(kyuen.riyu).toBe("Kyuen")
+		expect(butaiJotai(kyuen, "敵将2の部隊")).toBe("救援 → 中央")
+
+		-- 中央の耐久が戻って救援が要らなくなった（SetKyotenTaikyu Chuo 60）。判断は救援を返さず、担当の東へ帰還する
+		chuo.taikyuRate = 1
+		naka.previous = kyuen
+		local owari = Hoshin.decide(naka, kyotenList, tsunagariList, {}, PARAMS)
+		expect(owari.kyoten).toBe("Higashi")
+		expect(owari.next).toBe("Higashi")
+		expect(owari.riyu).toBe("Kikan")
+		expect(butaiJotai(owari, "敵将2の部隊")).toBe("帰還 → 東")
+		-- 担当の拠点が中央なら、救援が終わった後も中央にとどまる守備（救援と書かない）
+		local tanto = butaiIn(kyotenList, "Kyuen", "Tekigun", "Chuo")
+		tanto.previous = kyuen
+		local shubi = Hoshin.decide(tanto, kyotenList, tsunagariList, {}, PARAMS)
+		expect(shubi.kyoten).toBe("Chuo")
+		expect(shubi.next).toBe(nil)
+		expect(shubi.riyu).toBe("Shubi")
+		expect(butaiJotai(shubi, "敵将2の部隊")).toBe("守備（中央）")
+		-- 攻める軍が中央からいなくなっても（プレイヤーが離れた）同じ
+		chuo.taikyuRate = 0.5
+		chuo.kogeki = false
+		expect(Hoshin.decide(tanto, kyotenList, tsunagariList, {}, PARAMS).riyu).toBe("Shubi")
+		-- 救援がまた要るようになれば、同じ拠点の中で「救援 → 中央」に戻る
+		chuo.kogeki = true
+		local mata = Hoshin.decide(tanto, kyotenList, tsunagariList, {}, PARAMS)
+		expect(mata.riyu).toBe("Kyuen")
+		expect(butaiJotai(mata, "敵将2の部隊")).toBe("救援 → 中央")
+
+		-- 味方軍の救援の部隊（担当の拠点は味方本陣）が、攻められている西の中で救援を続ける間も同じ
+		local mikataList, mikataTsunagari = shiken()
+		local nishi = find(mikataList, "Nishi")
+		nishi.taikyuRate = 0.5
+		nishi.kogeki = true
+		local mikata = butaiIn(mikataList, "Kyuen", "Mikatagun", "Nishi", "MikataHonjin")
+		local mikataKyuen = Hoshin.decide(mikata, mikataList, mikataTsunagari, {}, PARAMS)
+		expect(mikataKyuen.kyoten).toBe("Nishi")
+		expect(mikataKyuen.next).toBe(nil)
+		expect(mikataKyuen.riyu).toBe("Kyuen")
+		expect(butaiJotai(mikataKyuen, "味方将3の部隊")).toBe("救援 → 西")
+		-- 西の攻める軍がいなくなれば、担当の味方本陣へ帰還する
+		nishi.kogeki = false
+		local mikataOwari = Hoshin.decide(mikata, mikataList, mikataTsunagari, {}, PARAMS)
+		expect(mikataOwari.riyu).toBe("Kikan")
+		expect(butaiJotai(mikataOwari, "味方将3の部隊")).toBe("帰還 → 味方本陣")
+	end
+)
+
+test(
 	"最後に着いた拠点が分からなければ、今いる道の両端から測る（近い東の中心へ寄らずに、道に沿って中央へ向かう）",
 	function()
 		local kyotenList, tsunagariList = shiken()
