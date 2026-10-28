@@ -52,6 +52,7 @@ local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
+local Shohai = require(ReplicatedStorage.Shared.Shohai)
 local SkipVote = require(ReplicatedStorage.Shared.SkipVote)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -649,19 +650,23 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"Finish",
-		`<victory|defeat> [{table.concat(RemoteSchema.resultReasons, "|")}]`,
-		"勝敗を決めてリザルトへ進める。理由の既定は、勝利が TekigunShuryoGekiha、敗北が TimeUp",
+		"<victory|defeat> [理由。勝利は "
+			.. table.concat(Shohai.reasonsOf(true), "|")
+			.. "、敗北は "
+			.. table.concat(Shohai.reasonsOf(false), "|")
+			.. "]",
+		"勝敗を決めてリザルトへ進める（勝敗の判定 ShohaiService を通さない）。理由は勝敗に合うものだけ受け付け"
+			.. "（勝利で時間切れなど、判定では起きない組にしない）、既定は勝利が TekigunShuryoGekiha、敗北が TimeUp",
 		function(outcome, reason)
 			if outcome ~= "victory" and outcome ~= "defeat" then
 				error("勝敗は victory か defeat で指定する", 0)
 			end
 			local victory = outcome == "victory"
 			local why = reason or (if victory then "TekigunShuryoGekiha" else "TimeUp")
-			if not table.find(RemoteSchema.resultReasons, why) then
-				error(
-					`理由は {table.concat(RemoteSchema.resultReasons, "、")} のどれか（{tostring(why)}）`,
-					0
-				)
+			local reasons = Shohai.reasonsOf(victory)
+			if not table.find(reasons, why) then
+				local label = if victory then "勝利" else "敗北"
+				error(`{label}の理由は {table.concat(reasons, "、")} のどれか（{tostring(why)}）`, 0)
 			end
 			if not StageService.finish(victory, why) then
 				return `戦闘のフェーズでないので決着させなかった（フェーズ {phase}）`

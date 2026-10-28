@@ -191,3 +191,19 @@ test("勝ちは敵軍の首領の撃破と敵軍の本陣の制圧だけ", funct
 		expect(Shohai.isVictory(reason)).toBe(table.find(VICTORIES, reason) ~= nil)
 	end
 end)
+
+test(
+	"窓口の Finish に渡せる理由は、勝利なら勝ちの理由だけ、敗北なら負けの理由だけ",
+	function()
+		expect(Shohai.reasonsOf(true)).toEqual(VICTORIES)
+		expect(Shohai.reasonsOf(false)).toEqual({
+			"MikatagunHonjinKanraku",
+			"MikatagunShuryoGekiha",
+			"SoloShibo",
+			"HeiryokuZero",
+			"TimeUp",
+		})
+		expect(table.find(Shohai.reasonsOf(true), "TimeUp")).toBe(nil)
+		expect(table.find(Shohai.reasonsOf(false), "TekigunShuryoGekiha")).toBe(nil)
+	end
+)

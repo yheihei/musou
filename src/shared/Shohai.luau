@@ -65,6 +65,18 @@ function Shohai.isVictory(reason: RemoteSchema.ResultReason): boolean
 	return VICTORY[reason] == true
 end
 
+-- 勝ち（victory が true）か負けの理由を、RemoteSchema.resultReasons の順で返す。
+-- 窓口の Finish が、勝敗と食い違う理由（勝利で時間切れなど、判定では起きない組）を受け付けないのに使う
+function Shohai.reasonsOf(victory: boolean): { RemoteSchema.ResultReason }
+	local reasons = {}
+	for _, reason in RemoteSchema.resultReasons do
+		if Shohai.isVictory(reason) == victory then
+			table.insert(reasons, reason)
+		end
+	end
+	return reasons
+end
+
 -- 首領が倒れたときの条件。gun は倒れた首領の軍
 function Shohai.shuryoGekihaOf(gun: Gun.Gun): RemoteSchema.ResultReason
 	return if gun == "Tekigun" then "TekigunShuryoGekiha" else "MikatagunShuryoGekiha"
