@@ -78,7 +78,9 @@
 --   setTanki で渡した上忍（Zoen は率いる部隊を失ったが予備兵か合流中の増援があり、補充へ帰らずに今の方針で進軍・交戦を続け、
 --   増援の合流を受ける上忍（#181 の PM判断 2026-10-23 00:38）、Totsugeki は率いる兵も予備兵も無く到達できる相手へ進んで戦う上忍、
 --   Toppa は旧仕様の、予備兵はあるが帰る道が無く、帰り道を開くために戦う上忍（今は渡されない））は、部隊を進める間隔ごとに、交戦の距離（Kosen 節の StartDistance）に入った一番近い相手の部隊か、
---   同じく単騎の相手の上忍と、今の体力・攻撃・防御のまま戦う（計算は ReplicatedStorage.Shared.Tanki。上忍同士は Kosen.joninStep）。
+--   同じく単騎の相手の上忍と、今の体力・攻撃・防御のまま戦う（計算は ReplicatedStorage.Shared.Tanki と TankiSenjo。上忍同士は
+--   片方向の攻撃を1回ずつ数え（Kosen.joninSenjoStep）、部隊と戦っている上忍も相手の単騎の上忍に攻められ、攻められた上忍は選んだ
+--   相手と戦い続けて反撃しない。#102 の PM判断 2026-10-28 09:45 の4。攻撃してきた上忍は窓口の DumpJonin の tankiKogekisha）。
 --   間を落石の岩が隔てる相手とは戦わず、戦っていた相手との間に岩が来たら次の間隔で戦うのをやめる（#114 の PM判断 2026-10-24 15:45）。
 --   道の障壁を置いている間は、間を壁が隔てる相手とも戦わない（#114 の PM判断 2026-10-27 15:48。追う伏兵部隊と壁越しに削り合わない。
 --   見方は伏兵の判定と同じ。隔てて選ばなかった相手は窓口の DumpJonin の tankiSaegirare）。
@@ -103,7 +105,7 @@
 -- - 伏兵の奇襲のきっかけの敵将の隙（#113 の PM判断 2026-10-24 本人プレイFB「発動時点から30秒間、攻撃せず、その場の近くで極めて
 --   ゆっくり後ずさる」。対象・秒・後ずさりの計算は ReplicatedStorage.Shared.Atozusari、値は Config.luau の Fukuhei 節の Atozusari*）。
 --   FukuheiService が startAtozusari で始めた将（上忍と首領）は、隙の間、データの上で攻撃しない。部隊の交戦の上忍同士の戦いでは
---   隙の将が攻撃を向ける組を外し（Atozusari.neraiOf）、単騎の戦いでは相手の部隊・上忍を削らない（Atozusari.tankiStep・joninStep）。
+--   隙の将が攻撃を向ける組を外し（Atozusari.neraiOf）、単騎の戦いでは相手の部隊・上忍を削らない（Atozusari.tankiStep・neraiOf）。
 --   ほかの将と部隊からは今までどおり削られる（受けたダメージは記録の hidan）。率いる部隊と周りの兵は止めない。個体が出ていない間は、
 --   部隊への追従・挑発の目的地・拠点への歩きを止め、データの位置を伏兵部隊から離れる向きへ後ずさらせる（Atozusari.ippo。一歩ごとに
 --   道の障壁の壁と通れる範囲の外・自分の軍を止める落石の岩の並び・首領は本陣の範囲の外を確かめ、通れなければその場で止まる。
@@ -131,6 +133,7 @@ local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Tanki = require(ReplicatedStorage.Shared.Tanki)
+local TankiSenjo = require(ReplicatedStorage.Shared.TankiSenjo)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local HaichiService = require(script.Parent.HaichiService)
@@ -217,8 +220,11 @@ local startedAt = os.clock()
 -- 単騎で戦う上忍のキャラクター ID から引く、単騎の様子（GundanService が setTanki で渡す。Zoen・Totsugeki・Toppa）
 local tankiOf: { [string]: string } = {}
 -- 単騎で戦っている相手（部隊 ID か、単騎の上忍のキャラクター ID）と、部隊に与える損害の端数（相手が替わったら 0 から）
-type TankiAite = { kind: "Butai" | "Jonin", id: string, fraction: number }
+type TankiAite = TankiSenjo.Kiroku
 local tankiAiteOf: { [string]: TankiAite } = {}
+-- 単騎で戦う上忍のキャラクター ID から引く、最後の間隔に片方向に攻撃してきた相手の軍の単騎の上忍（並びの順。互いに選び合った
+-- 相手も入る。窓口の DumpJonin の tankiKogekisha。#102 の PM判断 2026-10-28 09:45 の4）。間隔ごとに数え直す
+local tankiKogekishaOf: { [string]: { string } } = {}
 -- 単騎で戦う上忍のキャラクター ID から引く、最後の間隔に交戦の距離の内にいたのに、落石の岩か道の障壁の壁に隔てられて戦う相手に
 -- 選ばなかった相手（Tanki.aiteOf の2つ目の値。窓口の DumpJonin の tankiSaegirare。#114 の PM判断 2026-10-27 15:48）。間隔ごとに数え直す
 local tankiSaegirareOf: { [string]: { Tanki.Saegirare } } = {}
@@ -978,6 +984,7 @@ local function clear()
 	table.clear(tankiOf)
 	table.clear(tankiAiteOf)
 	table.clear(tankiSaegirareOf)
+	table.clear(tankiKogekishaOf)
 	table.clear(kotaiNeraiOf)
 	table.clear(joninAiteOf)
 	table.clear(joninKogekishaOf)
@@ -1460,92 +1467,73 @@ end
 -- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42）を、交戦の距離に入った一番近い相手の部隊か単騎の相手の上忍と dt 秒戦わせる。
 -- 間を落石の岩が隔てる相手は選ばない（#114 の PM判断 2026-10-24 15:45。Tanki.aiteOf）。道の障壁を置いている間は、間を壁が隔てる
 -- 相手も選ばない（#114 の PM判断 2026-10-27 15:48。追う伏兵部隊と壁越しに互いに削らない。ほかの相手も同じに見る。saegiruOf）。
--- 戦闘のフェーズの外では戦わせない。部隊の兵は changeHeisu で減らし（heisuLost を出すので、拠点の耐久と帳簿の損耗も数える）、
--- 上忍の体力は setHealth で減らす（0 なら倒れる）。兵も体力も足さない。伏兵の奇襲のきっかけの隙の間の上忍は、相手を選んで
--- 削られるが、相手を削らない（#113）
+-- 上忍ごとに相手を1つ選び、上忍を選んだら片方向に1回だけ攻める（#102 の PM判断 2026-10-28 09:45 の4「攻撃する側は1更新1回、
+-- 攻められる側の人数制限なし」。部隊と戦っている上忍も、相手の単騎の上忍に攻められる。攻められた上忍は選んだ相手と戦い続け、
+-- 反撃しない。TankiSenjo.step）。戦闘のフェーズの外では戦わせない。部隊の兵は changeHeisu で減らし（heisuLost を出すので、
+-- 拠点の耐久と帳簿の損耗も数える）、上忍の体力は setHealth で減らす（0 なら倒れる）。兵も体力も足さない。伏兵の奇襲のきっかけの
+-- 隙の間の上忍は、相手を選んで削られるが、相手を削らない（#113）
 local function fightTanki(dt: number)
 	table.clear(tankiSaegirareOf)
+	table.clear(tankiKogekishaOf)
 	if StageService.getPhase() ~= "Battle" or dt <= 0 then
 		table.clear(tankiAiteOf)
 		return
 	end
-	local butaiList = ButaiService.list()
-	local fought: { [string]: boolean } = {}
-	for _, jonin in table.clone(joninList) do
-		if fought[jonin.id] then
-			continue
-		end
+	local list: { TankiSenjo.Jonin } = {}
+	for _, jonin in joninList do
 		if not tankiFighter(jonin) then
 			tankiAiteOf[jonin.id] = nil
 			continue
 		end
-		local opponent = Gun.opponentOf(jonin.gun)
-		local candidates: { Tanki.Aite } = {}
-		for _, butai in butaiList do
-			if butai.gun == opponent and butai.heisu > 0 and not butai.fukuhei then
-				local item: Tanki.Aite = { kind = "Butai", id = butai.id, position = butai.position }
-				table.insert(candidates, item)
-			end
-		end
-		for _, other in joninList do
-			if other.gun == opponent and not fought[other.id] and tankiFighter(other) then
-				local item: Tanki.Aite = { kind = "Jonin", id = other.id, position = other.position }
-				table.insert(candidates, item)
-			end
-		end
 		-- 間を落石の岩が隔てる相手とは戦わない。もう戦っていた相手との間に岩が来たら、ここで戦うのをやめる（#114 の PM判断
 		-- 2026-10-24 15:45）。道の障壁の壁も同じ（#114 の PM判断 2026-10-27 15:48）
 		local iwa, kabe = saegiruOf(jonin.gun)
-		local aite, saegirare = Tanki.aiteOf(jonin.position, candidates, Config.Kosen.StartDistance, iwa, kabe)
-		if #saegirare > 0 then
-			tankiSaegirareOf[jonin.id] = saegirare
+		table.insert(list, {
+			id = jonin.id,
+			side = tankiSide(jonin),
+			position = { x = jonin.position.x, z = jonin.position.z },
+			mae = tankiAiteOf[jonin.id],
+			tomaru = JoninService.isAtozusari(jonin.id),
+			iwa = iwa,
+			kabe = kabe,
+		})
+	end
+	if #list == 0 then
+		return
+	end
+	local butaiList: { TankiSenjo.Butai } = {}
+	for _, butai in ButaiService.list() do
+		if butai.heisu > 0 and not butai.fukuhei then
+			table.insert(butaiList, {
+				id = butai.id,
+				gun = butai.gun,
+				position = { x = butai.position.x, z = butai.position.z },
+				side = {
+					heisu = butai.heisu,
+					shiki = butai.shiki,
+					strength = Config.Kosen.GunStrength[butai.gun],
+					shihaiArea = ButaiService.shihaiAreaOf(butai),
+				},
+			})
 		end
-		if not aite then
-			tankiAiteOf[jonin.id] = nil
-			continue
+	end
+	local result = TankiSenjo.step(list, butaiList, dt, Config.Kosen.StartDistance)
+	for _, item in list do
+		tankiAiteOf[item.id] = result.aite[item.id]
+		tankiSaegirareOf[item.id] = result.saegirare[item.id]
+		tankiKogekishaOf[item.id] = result.kogekisha[item.id]
+	end
+	-- 減った兵と体力は、相手の記録を書いた後に、部隊の並びと上忍の並びの順に1回ずつ反映する
+	for _, item in butaiList do
+		local loss = result.loss[item.id]
+		if loss then
+			ButaiService.changeHeisu(item.id, -loss)
 		end
-		local before = tankiAiteOf[jonin.id]
-		local fraction = if before and before.kind == aite.kind and before.id == aite.id then before.fraction else 0
-		if aite.kind == "Butai" then
-			local butai = ButaiService.get(aite.id) :: Butai.Butai
-			-- 将どうしと同じく1間隔に1つの戦いにする。後の相手の単騎の将がこの将を選ぶと、相手の記録が上書きされて
-			-- 部隊への損害の端数が毎回 0 に戻り、部隊の兵が減らない
-			fought[jonin.id] = true
-			-- 伏兵の奇襲のきっかけの隙の間の上忍は、部隊を削らずに削られるだけ（#113）
-			local result = Atozusari.tankiStep(tankiSide(jonin), {
-				heisu = butai.heisu,
-				fraction = fraction,
-				shiki = butai.shiki,
-				strength = Config.Kosen.GunStrength[butai.gun],
-				shihaiArea = ButaiService.shihaiAreaOf(butai),
-			}, dt, JoninService.isAtozusari(jonin.id))
-			tankiAiteOf[jonin.id] = { kind = "Butai", id = butai.id, fraction = result.fraction }
-			if result.loss > 0 then
-				ButaiService.changeHeisu(butai.id, -result.loss)
-			end
-			if result.health ~= jonin.health then
-				JoninService.setHealth(jonin.id, result.health)
-			end
-		else
-			local other = find(aite.id) :: Jonin.Jonin
-			fought[jonin.id] = true
-			fought[other.id] = true
-			tankiAiteOf[jonin.id] = { kind = "Jonin", id = other.id, fraction = 0 }
-			tankiAiteOf[other.id] = { kind = "Jonin", id = jonin.id, fraction = 0 }
-			-- 隙の間の側は相手を削らない（#113）
-			local result = Atozusari.joninStep(
-				tankiSide(jonin),
-				tankiSide(other),
-				dt,
-				JoninService.isAtozusari(jonin.id),
-				JoninService.isAtozusari(other.id)
-			)
-			if result.a ~= jonin.health then
-				JoninService.setHealth(jonin.id, result.a)
-			end
-			if result.b ~= other.health then
-				JoninService.setHealth(other.id, result.b)
-			end
+	end
+	for _, item in list do
+		local health = result.health[item.id]
+		if health then
+			JoninService.setHealth(item.id, health)
 		end
 	end
 end
@@ -1659,7 +1647,7 @@ local function registerDebugCommands()
 			.. "落石の岩に切られた上忍（#129）は、とどまる位置 kirihanashi・歩いている拠点 kikan・着いた拠点 joninKyoten。単騎で戦う"
 			.. "上忍（#181）は、様子 tanki（Zoen 増援・Totsugeki 突撃・Toppa 突破）と戦っている相手 tankiAite と、交戦の距離の内に"
 			.. "いたのに隔てられて選ばなかった相手 tankiSaegirare（kind・id・隔てたもの saegirare（Iwa 落石の岩・Kabe 道の障壁の壁）。"
-			.. "#114）。個体が実際に戦っている"
+			.. "#114）と、最後の間隔に攻撃してきた相手の単騎の上忍の並び tankiKogekisha（互いに選び合った相手も入る。#102）。個体が実際に戦っている"
 			.. "（型で狙う相手を持つか、下忍の個体に斬りかかられている。単騎ならデータの上で戦わない）上忍は kotaiNerai。部隊を率いる上忍は、"
 			.. "部隊の交戦で最後の間隔に上忍同士の戦いで攻撃した相手の上忍 joninAite と、攻撃してきた上忍の並び joninKogekisha（#89）。"
 			.. "伏兵の奇襲のきっかけで攻撃せずに後ずさる隙の間の将（#113）は atozusari（残りの秒 nokori・後ずさった距離 aruita・最後の一歩を"
@@ -1719,6 +1707,8 @@ local function registerDebugCommands()
 					-- 最後の間隔に交戦の距離の内にいたのに、岩か道の障壁の壁に隔てられて戦う相手に選ばなかった相手（#114 の
 					-- PM判断 2026-10-27 15:48）
 					tankiSaegirare = tankiSaegirareOf[jonin.id],
+					-- 最後の間隔に片方向に攻撃してきた相手の単騎の上忍（#102 の PM判断 2026-10-28 09:45 の4）
+					tankiKogekisha = tankiKogekishaOf[jonin.id],
 					-- 個体が型で狙う相手を持っているか（単騎の上忍は、この間だけデータの上で戦わない。#102・#181）
 					kotaiNerai = if kotaiNeraiOf[jonin.id] then true else nil,
 					-- 部隊の交戦で、最後の間隔に上忍同士の戦いで攻撃した相手の上忍と、攻撃してきた上忍（#89）

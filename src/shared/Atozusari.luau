@@ -21,7 +21,8 @@
 --   いて向きが無ければ後ずさらない。個体として歩く将は、次の一歩を進めるかを susumeru で確かめ、後ずさった距離は実際に動いた
 --   分を kazoeru で数える（経った時間で数えると、のけぞりの間や体が阻まれた間も数えて範囲より手前で止まるため）
 -- - 隙の間の将は攻撃しない。データの上の上忍同士の戦いでは、隙の将が攻撃を向ける組を外し（neraiOf。ほかの将からの攻撃は受ける）、
---   単騎の戦いでは隙の将から相手へのダメージだけを 0 にする（joninStep・tankiStep。相手の部隊と上忍からは今までどおり受ける）
+--   単騎の戦いでは隙の将から相手へのダメージだけを 0 にする（部隊へは tankiStep、上忍へは neraiOf。相手の部隊と上忍からは
+--   今までどおり受ける。TankiSenjo.step）
 
 local Config = require("./Config")
 local Fukuhei = require("./Fukuhei")
@@ -213,30 +214,6 @@ function Atozusari.neraiOf(nerai: { Kosen.Pair }, tomaru: (id: string) -> boolea
 		end
 	end
 	return result
-end
-
--- 単騎の上忍 a と b が dt 秒戦った後の体力（Kosen.joninStep）。隙の間の側（aTomaru・bTomaru）は相手を削らない。
--- どちらも隙でなければ Kosen.joninStep と同じ値
-function Atozusari.joninStep(
-	a: Kosen.JoninSide,
-	b: Kosen.JoninSide,
-	dt: number,
-	aTomaru: boolean,
-	bTomaru: boolean,
-	params: Kosen.Params?
-): Kosen.JoninResult
-	local result = Kosen.joninStep(a, b, dt, params)
-	local healthA = if bTomaru then math.max(a.health, 0) else result.a
-	local healthB = if aTomaru then math.max(b.health, 0) else result.b
-	local winner: Kosen.Winner? = nil
-	if healthA == 0 and healthB == 0 then
-		winner = "Draw"
-	elseif healthB == 0 then
-		winner = "A"
-	elseif healthA == 0 then
-		winner = "B"
-	end
-	return { a = healthA, b = healthB, winner = winner }
 end
 
 -- 単騎の上忍 jonin と部隊 butai が dt 秒戦った後（Tanki.step）。上忍が隙の間（tomaru）なら、部隊の兵は減らさず端数も変えず、

@@ -1,0 +1,284 @@
+--!strict
+local Config = require("./Config")
+local Gun = require("./Gun")
+local Kosen = require("./Kosen")
+local Tanki = require("./Tanki")
+local TankiSenjo = require("./TankiSenjo")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+-- Config.luau の値を調整してもテストが揺れないよう、技の倍率を固定する
+local PARAMS: Tanki.Params = { Power = 1.25, Kogekisha = 4, SemeBairitsu = 4 }
+local KYORI = 30
+local DT = 0.5
+
+-- 単騎の上忍。能力値は Config.luau の Stats 節の Jonin（味方軍も倍率を掛けない）、士気は shiki
+local function jonin(id: string, gun: Gun.Gun, x: number, z: number, shiki: number, health: number?): TankiSenjo.Jonin
+	local stats = Config.Stats.Jonin
+	return {
+		id = id,
+		side = {
+			gun = gun,
+			health = health or stats.MaxHealth,
+			attack = stats.Attack,
+			defense = stats.Defense,
+			shiki = shiki,
+		},
+		position = { x = x, z = z },
+	}
+end
+
+local function butai(id: string, gun: Gun.Gun, x: number, z: number, heisu: number, shiki: number): TankiSenjo.Butai
+	return {
+		id = id,
+		gun = gun,
+		position = { x = x, z = z },
+		side = { heisu = heisu, shiki = shiki, strength = 1, shihaiArea = 1 },
+	}
+end
+
+-- list と butaiList を seconds 秒、DT 秒ずつ戦わせ、上忍の記録・体力と部隊の兵数を次の間隔へ引き継ぐ（JoninService の
+-- fightTanki と同じ）。間隔ごとの結果の並びを返す
+local function tatakau(
+	list: { TankiSenjo.Jonin },
+	butaiList: { TankiSenjo.Butai },
+	seconds: number
+): { TankiSenjo.Result }
+	local results: { TankiSenjo.Result } = {}
+	for _ = 1, math.round(seconds / DT) do
+		local result = TankiSenjo.step(list, butaiList, DT, KYORI, PARAMS)
+		table.insert(results, result)
+		for _, item in list do
+			item.mae = result.aite[item.id]
+			item.side.health = result.health[item.id] or item.side.health
+		end
+		for _, item in butaiList do
+			item.side.heisu -= result.loss[item.id] or 0
+		end
+	end
+	return results
+end
+
+local function find(list: { TankiSenjo.Jonin }, id: string): TankiSenjo.Jonin
+	for _, item in list do
+		if item.id == id then
+			return item
+		end
+	end
+	error(`{id} がいない`)
+end
+
+test(
+	"三者交戦: 部隊と戦う単騎の将を、相手の軍の単騎の将が片方向に攻める。部隊との戦いの記録と端数は替わらず、部隊の兵は減り続ける（#102 の PM判断 2026-10-28 09:45 の4）",
+	function()
+		-- 味方将 A の 30 の内に、敵の部隊 X（A に近い）と敵の単騎の将 B（A が一番近い相手）。士気は両軍 50
+		local function scene(order: { string }): ({ TankiSenjo.Jonin }, { TankiSenjo.Butai })
+			local all = {
+				A = jonin("A", "Mikatagun", 0, 0, 50, 600),
+				B = jonin("B", "Tekigun", 0, 20, 50),
+			}
+			local list: { TankiSenjo.Jonin } = {}
+			for _, id in order do
+				table.insert(list, all[id])
+			end
+			return list, { butai("X", "Tekigun", 10, 0, 30, 50) }
+		end
+		-- B がいないときの A と X
+		local soloList, soloButai = scene({ "A" })
+		local solo = tatakau(soloList, soloButai, 20)
+		local soloA = find(soloList, "A").side.health
+		local soloX = soloButai[1].side.heisu
+		expect(soloX < 30).toBe(true)
+		expect(soloA < 600).toBe(true)
+		-- B の攻撃は1回の間隔に1回（味方将の防御で軽くする。敵軍の将に士気の条件は無い）
+		local bSide = jonin("B", "Tekigun", 0, 20, 50).side
+		local aSide = jonin("A", "Mikatagun", 0, 0, 50, 600).side
+		local bDamage = Kosen.joninDamage(bSide, aSide) * DT
+		expect(bDamage > 0).toBe(true)
+		-- 並びが A・B でも B・A でも同じ
+		for _, order in { { "A", "B" }, { "B", "A" } } do
+			local list, butaiList = scene(order)
+			local results = tatakau(list, butaiList, 20)
+			for i, result in results do
+				-- A の相手は X のまま（B に奪われない）で、端数は B がいないときと同じに続く
+				expect(result.aite.A).toEqual(solo[i].aite.A)
+				expect(result.aite.A.kind).toBe("Butai")
+				expect(result.aite.A.id).toBe("X")
+				-- B は A を片方向に攻め、A を攻めたのは B の1回だけ
+				expect(result.aite.B).toEqual({ kind = "Jonin", id = "A", fraction = 0 })
+				expect(result.kogekisha.A).toEqual({ "B" })
+				expect(result.kogekisha.B).toBe(nil)
+				-- X の兵の減りは B がいないときと同じ
+				expect(result.loss.X).toBe(solo[i].loss.X)
+			end
+			-- X の兵は B がいないときと同じだけ減る（前は、6801ad3 より前は A の後の B に A の記録を上書きされ、6801ad3 の後も
+			-- B が先の並びでは A が B と組まされて、どちらも 30 のまま）
+			expect(butaiList[1].side.heisu).toBe(soloX)
+			-- A は X に削られた分と B の攻撃の分を1回ずつ失う
+			expect(find(list, "A").side.health).toBeNear(soloA - bDamage * #results, 1e-6)
+			-- A は B へ反撃しない（同じ士気の味方将はもともと敵将を削れないので、次の件の敵将でも見る）
+			expect(find(list, "B").side.health).toBe(Config.Stats.Jonin.MaxHealth)
+		end
+	end
+)
+
+test(
+	"三者交戦: 部隊と戦う敵将は、片方向に攻めてくる味方将へ反撃せず、部隊への損害も二重に数えない",
+	function()
+		-- 敵将 A（士気 50）が味方の部隊 X（士気 80）と戦い、味方将 B（味方軍の士気 80。敵将を削れる）が A を攻める
+		local function scene(withB: boolean): ({ TankiSenjo.Jonin }, { TankiSenjo.Butai })
+			local list = { jonin("A", "Tekigun", 0, 0, 50) }
+			if withB then
+				table.insert(list, jonin("B", "Mikatagun", 0, 20, 80))
+			end
+			return list, { butai("X", "Mikatagun", 10, 0, 30, 80) }
+		end
+		local soloList, soloButai = scene(false)
+		tatakau(soloList, soloButai, 20)
+		local list, butaiList = scene(true)
+		local results = tatakau(list, butaiList, 20)
+		local bDamage = Kosen.joninDamage(jonin("B", "Mikatagun", 0, 20, 80).side, jonin("A", "Tekigun", 0, 0, 50).side)
+			* DT
+		expect(bDamage > 0).toBe(true)
+		-- B は削られない（A の攻撃は X へだけ向く。X は B と戦っていない）
+		expect(list[2].side.health).toBe(Config.Stats.Jonin.MaxHealth)
+		expect(results[1].health.B).toBe(nil)
+		-- X の兵は B がいないときと同じ
+		expect(butaiList[1].side.heisu).toBe(soloButai[1].side.heisu)
+		expect(butaiList[1].side.heisu < 30).toBe(true)
+		-- A は X の分と B の分を1回ずつ失う
+		expect(list[1].side.health).toBeNear(soloList[1].side.health - bDamage * #results, 1e-6)
+	end
+)
+
+test(
+	"攻める側は1回に1回、攻められる側の人数に上限は無い（2人の将が1人の将を同時に攻める。#89 と同じ）",
+	function()
+		local list = {
+			jonin("A", "Mikatagun", 0, 0, 50, 600),
+			jonin("B1", "Tekigun", 0, 20, 50),
+			jonin("B2", "Tekigun", -20, 0, 50),
+		}
+		local butaiList = { butai("X", "Tekigun", 10, 0, 30, 50) }
+		local result = TankiSenjo.step(list, butaiList, DT, KYORI, PARAMS)
+		local alone = Tanki.step(list[1].side, butaiList[1].side, DT, PARAMS)
+		local each = Kosen.joninDamage(list[2].side, list[1].side) * DT
+		expect(result.aite.B1).toEqual({ kind = "Jonin", id = "A", fraction = 0 })
+		expect(result.aite.B2).toEqual({ kind = "Jonin", id = "A", fraction = 0 })
+		expect(result.kogekisha.A).toEqual({ "B1", "B2" })
+		-- A は X の分と、B1・B2 の攻撃を1回ずつ失い、A の攻撃は X へだけ向く
+		expect(result.health.A).toBeNear(alone.health - each * 2, 1e-9)
+		expect(result.aite.A).toEqual({ kind = "Butai", id = "X", fraction = alone.fraction })
+		expect(result.loss.X or 0).toBe(alone.loss)
+		expect(result.health.B1).toBe(nil)
+		expect(result.health.B2).toBe(nil)
+	end
+)
+
+test(
+	"互いに選び合う2人は、前の上忍同士の戦い（Kosen.joninStep）と同じ値。隙の間の側は相手を削らない",
+	function()
+		local a = jonin("A", "Tekigun", 0, 0, 50, 300)
+		local b = jonin("B", "Mikatagun", 10, 0, 80, 300)
+		local base = Kosen.joninStep(a.side, b.side, DT)
+		expect(base.a < 300).toBe(true)
+		expect(base.b < 300).toBe(true)
+		local result = TankiSenjo.step({ a, b }, {}, DT, KYORI, PARAMS)
+		expect(result.aite.A).toEqual({ kind = "Jonin", id = "B", fraction = 0 })
+		expect(result.aite.B).toEqual({ kind = "Jonin", id = "A", fraction = 0 })
+		expect(result.health.A).toBe(base.a)
+		expect(result.health.B).toBe(base.b)
+		expect(result.kogekisha.A).toEqual({ "B" })
+		expect(result.kogekisha.B).toEqual({ "A" })
+		-- 並びが逆でも同じ
+		local gyaku = TankiSenjo.step({ b, a }, {}, DT, KYORI, PARAMS)
+		expect(gyaku.health).toEqual(result.health)
+		-- A が隙の間なら B は減らず、A は同じだけ減る（相手には選び続ける）
+		a.tomaru = true
+		local tomaru = TankiSenjo.step({ a, b }, {}, DT, KYORI, PARAMS)
+		expect(tomaru.health.A).toBe(base.a)
+		expect(tomaru.health.B).toBe(nil)
+		expect(tomaru.aite.A).toEqual({ kind = "Jonin", id = "B", fraction = 0 })
+		expect(tomaru.kogekisha.B).toBe(nil)
+		-- B が隙の間なら A は減らない
+		a.tomaru = nil
+		b.tomaru = true
+		local tomaruB = TankiSenjo.step({ a, b }, {}, DT, KYORI, PARAMS)
+		expect(tomaruB.health.A).toBe(nil)
+		expect(tomaruB.health.B).toBe(base.b)
+		-- 隙の側が倒れるまで攻められても 0 で止まる
+		b.tomaru = nil
+		a.tomaru = true
+		a.side.health = 1
+		expect(TankiSenjo.step({ a, b }, {}, 60, KYORI, PARAMS).health.A).toBe(0)
+	end
+)
+
+test(
+	"選んだ相手は押し付けない: A が一番近い B を選んでも、B は B に一番近い部隊 Y と戦い続け、A は B を片方向に攻める",
+	function()
+		-- A（敵将）から B（味方将）は 10、B から部隊 Y（敵）は 5。前は並びで先の A が B と組み、B は Y と戦わなかった
+		local a = jonin("A", "Tekigun", 0, 0, 50)
+		local b = jonin("B", "Mikatagun", 10, 0, 50)
+		local y = butai("Y", "Tekigun", 15, 0, 30, 50)
+		local result = TankiSenjo.step({ a, b }, { y }, DT, KYORI, PARAMS)
+		local alone = Tanki.step(b.side, y.side, DT, PARAMS)
+		expect(result.aite.A).toEqual({ kind = "Jonin", id = "B", fraction = 0 })
+		expect(result.aite.B).toEqual({ kind = "Butai", id = "Y", fraction = alone.fraction })
+		expect(result.kogekisha.B).toEqual({ "A" })
+		expect(result.kogekisha.A).toBe(nil)
+		-- B は Y の分と A の攻撃の分を失い、A は削られない（同じ士気の味方将は敵将を削れないうえ、B は Y を攻めている）
+		expect(result.health.B).toBeNear(alone.health - Kosen.joninDamage(a.side, b.side) * DT, 1e-9)
+		expect(result.health.A).toBe(nil)
+	end
+)
+
+test(
+	"同じ部隊を2人が選ぶと、並びの順に前の上忍が減らした後の兵数で戦い、兵が尽きた部隊は後の上忍の候補に入れない",
+	function()
+		-- 兵 1 の部隊 Y を、端数 0.99 を持ち越した A1 が先に倒す。A2 の候補に Y は入らず、次に近い敵将 C を攻める
+		local a1 = jonin("A1", "Mikatagun", 0, 0, 50)
+		a1.mae = { kind = "Butai", id = "Y", fraction = 0.99 }
+		local a2 = jonin("A2", "Mikatagun", 0, 10, 50)
+		local c = jonin("C", "Tekigun", 0, 30, 50)
+		local y = butai("Y", "Tekigun", 0, 5, 1, 50)
+		local result = TankiSenjo.step({ a1, a2, c }, { y }, DT, KYORI, PARAMS)
+		expect(result.loss.Y).toBe(1)
+		expect(result.aite.A1).toEqual({ kind = "Butai", id = "Y", fraction = 0 })
+		expect(result.aite.A2).toEqual({ kind = "Jonin", id = "C", fraction = 0 })
+		-- 引数の表は書き換えない
+		expect(y.side.heisu).toBe(1)
+		expect(a1.mae).toEqual({ kind = "Butai", id = "Y", fraction = 0.99 })
+	end
+)
+
+test(
+	"前の相手と違う相手を選んだら端数は 0 から。間を壁が隔てる相手は選ばず、隔てられた相手を返す",
+	function()
+		local a = jonin("A", "Mikatagun", 0, 0, 50)
+		a.mae = { kind = "Butai", id = "Z", fraction = 0.5 }
+		local y = butai("Y", "Tekigun", 10, 0, 30, 50)
+		local alone = Tanki.step(a.side, y.side, DT, PARAMS)
+		local result = TankiSenjo.step({ a }, { y }, DT, KYORI, PARAMS)
+		expect(result.aite.A).toEqual({ kind = "Butai", id = "Y", fraction = alone.fraction })
+		-- x = 5 に壁があるとみなすと、Y も選ばない
+		a.kabe = function(ax: number, _az: number, bx: number, _bz: number): boolean
+			return not ((ax < 5) ~= (bx < 5))
+		end
+		local hedate = TankiSenjo.step({ a }, { y }, DT, KYORI, PARAMS)
+		expect(hedate.aite.A).toBe(nil)
+		expect(hedate.saegirare.A).toEqual({ { kind = "Butai", id = "Y", saegirare = "Kabe" } })
+		expect(hedate.loss.Y).toBe(nil)
+		expect(hedate.health.A).toBe(nil)
+		-- 経った時間が 0 なら何もしない
+		a.kabe = nil
+		expect(TankiSenjo.step({ a }, { y }, 0, KYORI, PARAMS)).toEqual({
+			aite = {},
+			saegirare = {},
+			health = {},
+			loss = {},
+			kogekisha = {},
+		})
+	end
+)

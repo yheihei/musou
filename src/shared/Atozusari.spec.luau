@@ -356,13 +356,6 @@ test(
 	end
 )
 
--- 味方軍の上忍は士気の差が JoninShikiThreshold 以上でないと削れないので、味方軍の側の士気を上げておく
-local function side(gun: any, health: number): Kosen.JoninSide
-	local stats = Config.Stats.Jonin
-	local shiki = if gun == "Mikatagun" then 100 + Config.Kosen.JoninShikiThreshold else 100
-	return { gun = gun, health = health, attack = stats.Attack, defense = stats.Defense, shiki = shiki }
-end
-
 test(
 	"上忍同士の戦いで、隙の上忍が攻撃を向ける組だけを外す（隙の上忍を攻める組は残す）",
 	function()
@@ -384,30 +377,6 @@ test(
 		expect(Atozusari.neraiOf(nerai, function(): boolean
 			return false
 		end)).toEqual(nerai)
-	end
-)
-
-test(
-	"単騎の上忍同士では、隙の側は相手を削らず、相手からは今までどおり削られる",
-	function()
-		local a = side("Tekigun", 300)
-		local b = side("Mikatagun", 300)
-		local base = Kosen.joninStep(a, b, 2)
-		expect(base.a < 300).toBe(true)
-		expect(base.b < 300).toBe(true)
-		-- どちらも隙でなければ Kosen.joninStep と同じ
-		expect(Atozusari.joninStep(a, b, 2, false, false)).toEqual(base)
-		-- a が隙なら b は減らず、a は同じだけ減る
-		local tomaru = Atozusari.joninStep(a, b, 2, true, false)
-		expect(tomaru.a).toBe(base.a)
-		expect(tomaru.b).toBe(300)
-		-- b が隙なら a は減らない
-		local tomaruB = Atozusari.joninStep(a, b, 2, false, true)
-		expect(tomaruB.a).toBe(300)
-		expect(tomaruB.b).toBe(base.b)
-		-- 隙の側が倒れたら相手の勝ち
-		local yowai = side("Tekigun", 1)
-		expect(Atozusari.joninStep(yowai, b, 60, true, false).winner).toBe("B")
 	end
 )
 
