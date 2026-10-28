@@ -7,6 +7,7 @@ local Hoshin = require("./Hoshin")
 local Kosen = require("./Kosen")
 local MichiShoheki = require("./MichiShoheki")
 local Rakuseki = require("./Rakuseki")
+local Tanki = require("./Tanki")
 local Zoen = require("./Zoen")
 local testkit = require("@testkit")
 
@@ -3682,6 +3683,342 @@ test("単騎の判断は、首領と挑発で差し替えられた上忍には�
 	lured.override = true
 	expect(Hoshin.decideTanki(lured, "Toppa", nil, kyotenList, tsunagariList, {}, PARAMS).kind).toBe("Stay")
 end)
+
+-- 敵軍の単騎の上忍の、攻め先に入った後の後方切断（#102 の PM判断 2026-10-28 09:45 の2「敵軍の単騎将軍も、攻め先に入った後の
+-- 後方切断で攻撃・追撃を止め、既存規則に従い接続・到達可能な自軍側へ実際に撤退する。首領の本陣守備や味方側への適用範囲は広げない」）
+
+test(
+	"単騎の撤退: 敵軍の突撃・増援の上忍は、中にいる攻め先の後方（一つ前に着いた拠点）を奪い返されたら、攻め続けずに本陣へつながった"
+		.. "自軍側の拠点へ撤退し、着くまで続ける（前は一つ前の拠点を渡さず、攻め先の中では孤立だけで決めて攻め続けた）",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 峠のふもとから川辺へ攻め込み、中で攻めている敵軍の単騎の上忍
+		local jonin = joninIn(kyotenList, "Tekigun", "Kawabe")
+		jonin.prevKyoten = "Fumoto"
+		-- 後方の峠のふもとがつながっていれば、川辺を攻め続ける
+		local seme = Hoshin.decideTanki(jonin, "Totsugeki", nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ seme.kyoten, seme.next, seme.riyu, seme.tettai }).toEqual({ "Kawabe", nil, "Koryaku", nil })
+		-- 峠のふもとを奪い返された。川上は川辺と隣り合い、風魔の本陣へつながるので、川上へ撤退する（部隊と同じ）
+		setGun(kyotenList, "Fumoto", "Mikatagun")
+		local tettai = Hoshin.decideTanki(jonin, "Totsugeki", nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect(tettai).toEqual({
+			kind = "Kyoten",
+			kyoten = "Kawakami",
+			next = "Kawakami",
+			butai = nil,
+			position = nil,
+			riyu = "Tettai",
+			tettai = true,
+			semesaki = "Kawabe",
+		})
+		local butaiItem = butaiIn(kyotenList, "Koryaku", "Tekigun", "Kawabe", "Fumoto")
+		butaiItem.prevKyoten = "Fumoto"
+		local butaiTettai = Hoshin.decide(butaiItem, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ butaiTettai.kyoten, butaiTettai.riyu, butaiTettai.semesaki }).toEqual({
+			"Kawakami",
+			"Tettai",
+			"Kawabe",
+		})
+		-- 増援を受けながら攻略を続ける上忍も同じ
+		local zoen = Hoshin.decideTanki(
+			jonin,
+			"Zoen",
+			nil,
+			kyotenList,
+			tsunagariList,
+			{},
+			PARAMS,
+			{ hoshin = "Koryaku", tanto = "Fumoto" }
+		)
+		expect(zoen).toEqual(tettai)
+		-- 一つ前の拠点が分からなければ（前の版はいつもこれ）、孤立で決める。川上から本陣へつながるので孤立せず、川辺を攻め続けた
+		local unknown = table.clone(jonin)
+		unknown.prevKyoten = nil
+		local kept = Hoshin.decideTanki(unknown, "Totsugeki", nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ kept.kyoten, kept.riyu, kept.tettai }).toEqual({ "Kawabe", "Koryaku", nil })
+		-- 川辺と川上の間の道を歩く間も、前の判断を引き継いで川上への撤退を続ける（途中で川辺へ引き返さない）
+		local onTheWay = table.clone(jonin)
+		onTheWay.position = { x = 290, z = -130 }
+		onTheWay.atKyoten = false
+		onTheWay.mokutekiKyoten = "Kawakami"
+		local zoku = Hoshin.decideTanki(onTheWay, "Totsugeki", tettai, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ zoku.kyoten, zoku.next, zoku.riyu, zoku.tettai, zoku.semesaki }).toEqual({
+			"Kawakami",
+			"Kawakami",
+			"Tettai",
+			true,
+			"Kawabe",
+		})
+		-- 川上に着いたら撤退を終え、ふだんの判断へ戻る（川上を後方にして川辺を攻める。部隊と同じ）
+		local tsuita = joninIn(kyotenList, "Tekigun", "Kawakami")
+		tsuita.prevKyoten = "Kawabe"
+		local owari = Hoshin.decideTanki(tsuita, "Totsugeki", zoku, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ owari.kyoten, owari.riyu, owari.tettai }).toEqual({ "Kawabe", "Koryaku", nil })
+	end
+)
+
+test(
+	"単騎の撤退: 味方軍の単騎の上忍と首領には広げない（TettaiGun の範囲）。迂回路が無ければ帰り道を開く拠点を突破し、中にいる攻め先には居残らない",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 川辺から川上へ攻め込んだ味方軍の上忍が、川辺を奪い返された。撤退せず、孤立の決まり（つなぎ直す川辺を攻める）で動く
+		setGun(kyotenList, "Kawabe", "Tekigun")
+		local mikata = joninIn(kyotenList, "Mikatagun", "Kawakami")
+		mikata.prevKyoten = "Kawabe"
+		local saisetsuzoku = Hoshin.decideTanki(mikata, "Totsugeki", nil, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ saisetsuzoku.kyoten, saisetsuzoku.riyu, saisetsuzoku.tettai }).toEqual({
+			"Kawabe",
+			"Saisetsuzoku",
+			nil,
+		})
+		-- 首領は判断しない（本陣にとどまる）
+		local shuryo = joninIn(kyotenList, "Tekigun", "Kawabe")
+		shuryo.prevKyoten = "Fumoto"
+		shuryo.shuryo = true
+		setGun(kyotenList, "Fumoto", "Mikatagun")
+		expect(Hoshin.decideTanki(shuryo, "Totsugeki", nil, kyotenList, tsunagariList, {}, PARAMS).kind).toBe("Stay")
+
+		-- 峠のふもとから門前へ攻め込んだ敵軍の上忍が、峠のふもとを奪い返された（川辺・竹林は味方軍のまま）。迂回路が無いので、
+		-- 帰り道を開く拠点（峠のふもとと隣り合う竹林と川辺）のうち近い方を突破する。門前の中で攻め続けない
+		local toppaList, toppaTsunagari = iga1()
+		setGun(toppaList, "Fumoto", "Mikatagun")
+		local monzen = joninIn(toppaList, "Tekigun", "Monzen")
+		monzen.prevKyoten = "Kawabe"
+		local toppa = Hoshin.decideTanki(monzen, "Totsugeki", nil, toppaList, toppaTsunagari, {}, PARAMS)
+		expect(toppa.riyu).toBe("Toppa")
+		expect(toppa.tettai).toBe(true)
+		expect(toppa.semesaki).toBe("Monzen")
+		expect(toppa.kyoten ~= "Monzen").toBe(true)
+	end
+)
+
+test(
+	"単騎の撤退: 撤退の途中で増援と合流して作り直した部隊は、上忍の一つ前に着いた拠点と撤退の続きの判断を引き継げば、攻め先へ戻らずに"
+		.. "撤退を続ける（HoshinService が初めて見る部隊に渡す入力）",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Fumoto", "Mikatagun")
+		local jonin = joninIn(kyotenList, "Tekigun", "Kawabe")
+		jonin.prevKyoten = "Fumoto"
+		local koryaku = { hoshin = "Koryaku" :: Haichi.Hoshin, tanto = "Fumoto" }
+		local tettai = Hoshin.decideTanki(jonin, "Zoen", nil, kyotenList, tsunagariList, {}, PARAMS, koryaku)
+		-- 川辺と川上の間の道で合流した（最後に着いた拠点は上忍と同じ川辺）。HoshinService は、上忍の一つ前の拠点と撤退の続きの判断を
+		-- 渡し、上忍が歩いていた川上へ向かわせる
+		local merged = butaiIn(kyotenList, "Koryaku", "Tekigun", "Kawabe", "Fumoto")
+		merged.position = { x = 290, z = -130 }
+		merged.atKyoten = false
+		merged.mokutekiKyoten = "Kawakami"
+		merged.prevKyoten = "Fumoto"
+		merged.previous = tettai
+		local zoku = Hoshin.decide(merged, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ zoku.kyoten, zoku.next, zoku.riyu, zoku.tettai, zoku.semesaki }).toEqual({
+			"Kawakami",
+			"Kawakami",
+			"Tettai",
+			true,
+			"Kawabe",
+		})
+		-- 引き継がなければ（向かう拠点の無い作りたての部隊）、近い方の端の川辺からしか測らないので孤立とみなし、合流した所から川辺へ
+		-- 引き返して攻め直す（再接続）。撤退の続きの判断だけ渡しても、川辺へ戻って突破にする
+		merged.mokutekiKyoten = nil
+		merged.prevKyoten = nil
+		merged.previous = nil
+		local modori = Hoshin.decide(merged, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ modori.kyoten, modori.riyu, modori.tettai }).toEqual({ "Kawabe", "Saisetsuzoku", nil })
+		merged.prevKyoten = "Fumoto"
+		merged.previous = tettai
+		local toppa = Hoshin.decide(merged, kyotenList, tsunagariList, {}, PARAMS)
+		expect({ toppa.kyoten, toppa.riyu }).toEqual({ "Kawabe", "Toppa" })
+		-- 川辺の中で合流した部隊も、一つ前の拠点を引き継げば撤退する（引き継がなければ孤立だけで決めて攻め続ける）
+		local naka = butaiIn(kyotenList, "Koryaku", "Tekigun", "Kawabe", "Fumoto")
+		naka.prevKyoten = "Fumoto"
+		expect(Hoshin.decide(naka, kyotenList, tsunagariList, {}, PARAMS).riyu).toBe("Tettai")
+		naka.prevKyoten = nil
+		expect(Hoshin.decide(naka, kyotenList, tsunagariList, {}, PARAMS).riyu).toBe("Koryaku")
+	end
+)
+
+test(
+	"単騎の撤退: 戦いから離れた相手は、期限の内ならどちらの側からも離れている（離れた単騎の相手の上忍からも選ばない）",
+	function()
+		local ridatsu: { [string]: Hoshin.TankiRidatsu } = {
+			ShikenJonin1 = { untilTime = 10, aite = { Mikata1 = true, ShikenJonin3 = true } },
+		}
+		expect(Hoshin.hanareteiru(ridatsu, "ShikenJonin1", "Mikata1", 5)).toBe(true)
+		expect(Hoshin.hanareteiru(ridatsu, "ShikenJonin3", "ShikenJonin1", 5)).toBe(true)
+		-- 離れていない相手とは戦う
+		expect(Hoshin.hanareteiru(ridatsu, "ShikenJonin1", "Mikata2", 5)).toBe(false)
+		expect(Hoshin.hanareteiru(ridatsu, "ShikenJonin3", "Mikata1", 5)).toBe(false)
+		-- 期限を過ぎたら（延ばさなければ）戦う
+		expect(Hoshin.hanareteiru(ridatsu, "ShikenJonin1", "Mikata1", 10)).toBe(false)
+		expect(Hoshin.hanareteiru({}, "ShikenJonin1", "Mikata1", 0)).toBe(false)
+	end
+)
+
+-- 単騎の撤退の実移動の確かめ。HoshinService の判断（2 秒ごと。decideTanki と、撤退か突破で歩く間の ridatsuAite）と、JoninService の
+-- 戦いと歩き（0.5 秒ごと。hanareteiru で離れた相手を除いた Tanki.aiteOf と Tanki.step。戦う間は歩かず、戦っていなければ歩く速さ 14 で
+-- 道筋を歩く）をまねる。伊賀1の川辺の中で、守備の味方軍の部隊 Mikata1（兵 30）と戦っている敵軍の突撃の上忍（一つ前の拠点
+-- prevKyoten）の峠のふもとを、kirareru 秒に奪い返す。0.5 秒ごとの記録（秒・位置・体力・部隊の兵数・戦っている相手）と、判断の並びと、
+-- 最後に着いた拠点を返す
+type TankiKiroku = { byo: number, position: Hoshin.Point, health: number, heisu: number, aite: string? }
+
+local function tankiTettai(
+	prevKyoten: string?,
+	kirareru: number,
+	seconds: number
+): ({ TankiKiroku }, { Hoshin.Decision }, string?)
+	local kyotenList, tsunagariList = iga1()
+	local kawabe = find(kyotenList, "Kawabe")
+	local position = { x = kawabe.x, z = kawabe.z }
+	local last: string? = "Kawabe"
+	local prev = prevKyoten
+	local kikan: { kyoten: string, points: { Hoshin.Point } }? = nil
+	local health = 600
+	local heisu, fraction = 30, 0
+	local shubi = { x = kawabe.x + 10, z = kawabe.z }
+	local previous: Hoshin.Decision? = nil
+	local kept: { [string]: boolean }? = nil
+	local ridatsu: { [string]: Hoshin.TankiRidatsu } = {}
+	local decisions: { Hoshin.Decision } = {}
+	local kiroku: { TankiKiroku } = {}
+	local function kyori(a: Hoshin.Point, b: Hoshin.Point): number
+		return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+	end
+	for step = 0, math.floor(seconds / 0.5) - 1 do
+		local now = step * 0.5
+		if now == kirareru then
+			setGun(kyotenList, "Fumoto", "Mikatagun")
+		end
+		if step % 4 == 0 then
+			local decision = Hoshin.decideTanki({
+				id = "ShikenJonin1",
+				gun = "Tekigun",
+				position = { x = position.x, z = position.z },
+				kyoten = last,
+				mokutekiKyoten = if kikan then kikan.kyoten else nil,
+				atKyoten = last ~= nil and inside(find(kyotenList, last), position),
+				prevKyoten = prev,
+			}, "Totsugeki", previous, kyotenList, tsunagariList, {}, PARAMS)
+			previous = decision
+			table.insert(decisions, decision)
+			-- HoshinService の walkJonin と同じく次の拠点ずつ歩く（川辺と川上の道は経由点が無いので、拠点の中心へ）
+			local target = decision.kyoten
+			if decision.kind ~= "Kyoten" or not target then
+				kikan = nil
+			elseif decision.next or not inside(find(kyotenList, target), position) then
+				local hop = decision.next or target
+				if not kikan or kikan.kyoten ~= hop then
+					local center = find(kyotenList, hop)
+					kikan = { kyoten = hop, points = { { x = center.x, z = center.z } } }
+				end
+			end
+			-- HoshinService の ridatsuTanki と同じく、撤退か突破で歩く間は元の攻め先の中か後ろの相手との戦いから離れる
+			local current = kikan
+			if not decision.tettai then
+				kept = nil
+			elseif decision.next and current then
+				local kosen: { Hoshin.RidatsuAite } = {}
+				if heisu > 0 and kyori(position, shubi) <= 30 then
+					local semesaki = decision.semesaki
+					table.insert(kosen, {
+						id = "Mikata1",
+						position = shubi,
+						inSemesaki = semesaki ~= nil and inside(find(kyotenList, semesaki), shubi),
+					})
+				end
+				local result = Hoshin.ridatsuAite(position, current.points[1], kosen, {}, kept)
+				kept = result.aite
+				ridatsu.ShikenJonin1 = { untilTime = now + PARAMS.RidatsuTime, aite = result.aite }
+			end
+		end
+		-- JoninService の fightTanki と同じく、離れた相手は戦う相手に選ばない。戦う間は歩かない（walkKikan）
+		local candidates: { Tanki.Aite } = {}
+		if heisu > 0 and not Hoshin.hanareteiru(ridatsu, "ShikenJonin1", "Mikata1", now) then
+			table.insert(candidates, { kind = "Butai", id = "Mikata1", position = shubi })
+		end
+		local aite = Tanki.aiteOf(position, candidates, 30)
+		if aite then
+			local result = Tanki.step(
+				{ gun = "Tekigun", health = health, attack = 14, defense = 12, shiki = 50 },
+				{ heisu = heisu, fraction = fraction, shiki = 50 },
+				0.5
+			)
+			health, heisu, fraction = result.health, result.heisu, result.fraction
+		else
+			local current = kikan
+			if current then
+				local point = current.points[1]
+				local nokori = kyori(position, point)
+				if nokori <= 7 then
+					position = { x = point.x, z = point.z }
+					table.remove(current.points, 1)
+				else
+					position = {
+						x = position.x + (point.x - position.x) / nokori * 7,
+						z = position.z + (point.z - position.z) / nokori * 7,
+					}
+				end
+				if #current.points == 0 then
+					prev = last
+					last = current.kyoten
+					kikan = nil
+				end
+			end
+		end
+		table.insert(kiroku, {
+			byo = now,
+			position = { x = position.x, z = position.z },
+			health = health,
+			heisu = heisu,
+			aite = if aite then aite.id else nil,
+		})
+	end
+	return kiroku, decisions, last
+end
+
+test(
+	"単騎の撤退の実移動: 後方を奪い返されたら、行き先が変わるだけでなく、攻め先の守備との戦いをやめ（兵も体力も減らない）、川辺の外へ"
+		.. "歩いて川上に着く（前は川辺の中で戦い続けた）",
+	function()
+		local kawabe = find((iga1()), "Kawabe")
+		local kiroku, decisions, last = tankiTettai("Fumoto", 6, 40)
+		local function at(byo: number): TankiKiroku
+			return kiroku[byo * 2 + 1]
+		end
+		-- 奪い返される前は、川辺の中で守備と戦っている（歩かない）
+		expect(at(5.5).aite).toBe("Mikata1")
+		expect(at(5.5).heisu < 30).toBe(true)
+		expect(at(5.5).position).toEqual({ x = kawabe.x, z = kawabe.z })
+		-- 奪い返された判断で撤退に替わり、同じ間隔で戦いをやめて歩き出す。その後は守備の兵も上忍の体力も減らない
+		expect(decisions[4].riyu).toBe("Tettai")
+		expect(decisions[4].kyoten).toBe("Kawakami")
+		for index = 13, #kiroku do
+			expect(kiroku[index].aite).toBe(nil)
+			expect(kiroku[index].heisu).toBe(at(5.5).heisu)
+			expect(kiroku[index].health).toBe(at(5.5).health)
+		end
+		expect(at(6).position.z < kawabe.z).toBe(true)
+		-- 川辺の範囲（中心から 40）の外へ出て、川上に着く。着くまで川辺へ引き返さない
+		expect(inside(kawabe, at(10).position)).toBe(false)
+		expect(last).toBe("Kawakami")
+		local kawakami = find((iga1()), "Kawakami")
+		local tsuita: number? = nil
+		for index = 13, #kiroku do
+			local point = kiroku[index].position
+			if point.x == kawakami.x and point.z == kawakami.z then
+				tsuita = index
+				break
+			end
+			expect(point.z <= kiroku[index - 1].position.z).toBe(true)
+		end
+		expect(tsuita ~= nil).toBe(true)
+		-- 一つ前の拠点が分からない（前の版）と、撤退せずに川辺の中で守備と戦い続ける
+		local mae = tankiTettai(nil, 6, 40)
+		expect(mae[#mae].position).toEqual({ x = kawabe.x, z = kawabe.z })
+		expect(mae[#mae].aite).toBe("Mikata1")
+		expect(mae[#mae].heisu < at(5.5).heisu).toBe(true)
+	end
+)
 
 -- 増援（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）
 

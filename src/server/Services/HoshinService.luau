@@ -87,6 +87,14 @@
 --   相手の拠点の先へは進まない。理由（Koryaku・Geigeki・Kyuen・Saisetsuzoku・Toppa・Tettai・Kikan・Dakkai・Shubi・KeiroNashi）と
 --   目指す拠点の名前（迎え撃ちは相手の部隊の名前）を
 --   上忍の Attribute に渡す。戦うのは JoninService（交戦の距離に入った相手と戦い、戦う間は歩かない）
+--   敵軍の単騎の上忍の撤退（#102 の PM判断 2026-10-28 09:45 の2「攻め先に入った後の後方切断で攻撃・追撃を止め、既存規則に従い
+--   接続・到達可能な自軍側へ実際に撤退する」）。上忍の最後に着いた拠点と一つ前に着いた拠点を覚え（trackJoninKyoten。部隊を率いる間は
+--   部隊の記録を写す）、一つ前の拠点を判断に渡して、部隊と同じく中にいる攻め先の後方を見る。撤退か突破で行き先へ歩く間は、部隊の
+--   ridatsuIfNeeded と同じ決まりで、元の攻め先の中か後ろの相手との戦いから離し（ridatsuTanki → JoninService.setTankiRidatsu。
+--   離れた相手とはどちらからも戦わないので、データの上で戦うのをやめて歩き出す）、個体はプレイヤーを狙わずに下がる
+--   （isTankiTettaiIdo）。前の相手（帰り道を塞ぐ相手）とは戦う。撤退の途中で増援と合流して作り直した部隊は、上忍の一つ前の拠点と
+--   撤退の続きを引き継ぐ（trackKyoten）。ワープ・無敵・補充待ちの帰還は足さない。味方軍・首領には広げない（TettaiGun）。
+--   窓口の WarpJonin で、着いた拠点と一つ前の拠点を置いて確かめる
 -- - 増援（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）。率いる部隊を失ったが予備兵か合流中の増援がある
 --   上忍（JoninService.tankiOf が Zoen）は、補充へ帰らずに、配置の部隊（上忍の軍団 ID と同じ部隊 ID）の方針と担当の拠点のまま、
 --   兵数を比べない部隊と同じ判断（Hoshin.decideTanki の mode Zoen）で進軍・交戦を続ける。防衛の上忍の迎え撃ち（Geigeki）は、
@@ -166,6 +174,15 @@ local gouryuDecisions: { [string]: Hoshin.JoninDecision } = {}
 local saisetsuzokuDecisions: { [string]: Hoshin.Decision } = {}
 -- 単騎で戦う上忍のキャラクター ID から引く、最後の単騎の判断（#181 の PM判断 2026-10-22 18:42。窓口で見る。次の判断に渡す）
 local tankiDecisions: { [string]: Hoshin.Decision } = {}
+-- 上忍のキャラクター ID から引く、最後に着いた拠点と、その一つ前に着いた拠点（単騎の上忍の中にいる攻め先の後方。#102 の PM判断
+-- 2026-10-28 09:45 の2。trackJoninKyoten で覚える）
+local joninLastKyotenOf: { [string]: string } = {}
+local joninPrevKyotenOf: { [string]: string } = {}
+-- 単騎の上忍のキャラクター ID から引く、撤退の続き（撤退・突破・経路なし）の間に戦いから離れた相手（撤退の続きでなくなるまで
+-- 覚える）と、最後の判断の時に交戦の距離の内の進む向きの前に相手がいて、帰り道の上で戦っているか（#102 の PM判断 2026-10-28
+-- 09:45 の2。ridatsuTanki で決める）
+local tankiTettaiAiteOf: { [string]: { [string]: boolean } } = {}
+local tankiMaeOf: { [string]: boolean } = {}
 -- 上忍のキャラクター ID から引く、配置で率いた部隊 ID（上忍の軍団 ID と同じ。増援で進軍を続ける上忍の方針と担当の拠点を引く。#181）
 local haichiButaiOf: { [string]: string } = {}
 -- 相手の制圧で切れた後の再接続を使うか（軍団の帳簿の比べる設定。GundanService が帳簿を使うステージの間だけ渡す）
@@ -419,6 +436,7 @@ local function joninInputOf(jonin: Jonin.Jonin): Hoshin.Jonin
 		mokutekiKyoten = JoninService.kikanKyotenOf(jonin.id),
 		atKyoten = kyoten ~= nil and KyotenService.contains(kyoten, jonin.position),
 		override = JoninService.isOverridden(jonin.id),
+		prevKyoten = joninPrevKyotenOf[jonin.id],
 		previous = joninDecisions[jonin.id],
 		hashi = MichiShohekiService.hashi(jonin.position.x, jonin.position.z, jonin.gun),
 		iwa = iwa,
@@ -474,13 +492,26 @@ local function applyGouryu(
 	ButaiService.setRiyu(butai.id, override.riyu or "Sashikae", decision.kyoten)
 end
 
--- 部隊の最後に着いた拠点が変わったら、前の拠点を一つ前に着いた拠点（中にいる攻め先の後方）として覚える
+-- 部隊の最後に着いた拠点が変わったら、前の拠点を一つ前に着いた拠点（中にいる攻め先の後方）として覚える。
+-- 初めて見る部隊が、率いる上忍の最後に着いた拠点にいれば（単騎の上忍が増援の合流で作り直した部隊。#181）、上忍の一つ前に着いた
+-- 拠点と、撤退の続きの判断と離れた相手を引き継ぎ、撤退の続きなら上忍が歩いていた先へ向かわせる（#102 の PM判断 2026-10-28 09:45
+-- の2。合流しただけで後方を忘れて攻め先へ戻らない。道の途中で向かう拠点が無いと、近い方の端の攻め先からしか測らず、攻め先へ
+-- 戻って突破にした）
 local function trackKyoten(butai: Butai.Butai)
 	local kyoten = butai.kyoten
 	local last = lastKyotenOf[butai.id]
 	if kyoten and kyoten ~= last then
 		if last then
 			prevKyotenOf[butai.id] = last
+		elseif butai.jonin and joninLastKyotenOf[butai.jonin] == kyoten then
+			local joninId = butai.jonin :: string
+			prevKyotenOf[butai.id] = joninPrevKyotenOf[joninId]
+			local tanki = tankiDecisions[joninId]
+			if tanki and tanki.tettai and not decisions[butai.id] then
+				decisions[butai.id] = tanki
+				tettaiAiteOf[butai.id] = tankiTettaiAiteOf[joninId]
+				apply(butai, tanki)
+			end
 		end
 		lastKyotenOf[butai.id] = kyoten
 	end
@@ -691,13 +722,131 @@ local function applyTanki(jonin: Jonin.Jonin, decision: Hoshin.Decision)
 	JoninService.setKikanRiyu(jonin.id, decision.riyu, aiteName or kyotenNames[target] or target)
 end
 
+-- 上忍の最後に着いた拠点が変わったら、前の拠点を一つ前に着いた拠点（単騎の上忍の中にいる攻め先の後方）として覚える（#102 の
+-- PM判断 2026-10-28 09:45 の2。部隊の trackKyoten と同じ）。部隊を率いる間は、率いる部隊の記録を写す（攻め先の中で部隊を失った
+-- 上忍が、部隊の後方を引き継ぐ）。部隊を失った上忍（と部隊へ戻る道を切られた上忍）は JoninService.kyotenOf（部隊を失ったときは
+-- 部隊が最後に着いた拠点、後は歩いて着いた拠点）で見る。首領と倒れた上忍は忘れる（再起した拠点から覚え直す）
+local function trackJoninKyoten(jonin: Jonin.Jonin)
+	if jonin.shuryo or Jonin.isDefeated(jonin) then
+		joninLastKyotenOf[jonin.id] = nil
+		joninPrevKyotenOf[jonin.id] = nil
+		return
+	end
+	local butaiId = jonin.butai
+	if butaiId and not JoninService.isKirihanashi(jonin.id) then
+		local butaiLast = lastKyotenOf[butaiId]
+		if butaiLast then
+			joninLastKyotenOf[jonin.id] = butaiLast
+			joninPrevKyotenOf[jonin.id] = prevKyotenOf[butaiId]
+		end
+		return
+	end
+	local kyoten = JoninService.kyotenOf(jonin.id)
+	local last = joninLastKyotenOf[jonin.id]
+	if kyoten and kyoten ~= last then
+		if last then
+			joninPrevKyotenOf[jonin.id] = last
+		end
+		joninLastKyotenOf[jonin.id] = kyoten
+	end
+end
+
+-- 単騎の上忍の撤退の続きの記録（離れた相手と、帰り道の上で戦っているか）を捨てる
+local function forgetTankiTettai(joninId: string)
+	tankiTettaiAiteOf[joninId] = nil
+	tankiMaeOf[joninId] = nil
+end
+
+-- 撤退か突破で行き先へ歩く単騎の上忍を戦いから離し、離れた相手とは撤退の続きの間は戦わないままにする（#102 の PM判断
+-- 2026-10-28 09:45 の2「敵軍の単騎将軍も、攻め先に入った後の後方切断で攻撃・追撃を止め、…実際に撤退する」。部隊の ridatsuIfNeeded と
+-- 同じ決まり）。今の単騎の相手と、交戦の距離（Kosen 節の StartDistance）の内の、岩と壁に隔てられていない相手の軍の部隊と単騎の
+-- 上忍（次の間隔に戦う相手に選びうる相手。部隊の同時の交戦の組にあたる）が、みな元の攻め先の範囲の中にいるか進む向き（歩いている道筋の次の経由点）の前に
+-- いなければ離れ、その相手と元の攻め先の中のほかの相手を、前の判断までに離れた相手に足す（Hoshin.ridatsuAite）。前にいる相手
+-- （帰り道を塞ぐ相手）が1つでもいれば、離れずに戦う（tankiMaeOf）。どちらでも、離れた相手と戦わない間を RidatsuTime だけ延ばす
+-- （JoninService.setTankiRidatsu。判断の間隔ごとに延ばすので、行き先へ歩いている間は切れない）。撤退の続きでなくなったら記録を
+-- 捨て、着いた後・経路なしで待つ間・突破の拠点の中で攻める間は延ばさない（RidatsuTime で切れる）。体力・兵数は変えない
+local function ridatsuTanki(jonin: Jonin.Jonin, decision: Hoshin.Decision)
+	if not decision.tettai then
+		forgetTankiTettai(jonin.id)
+		return
+	end
+	tankiMaeOf[jonin.id] = nil
+	local ahead = if decision.next then JoninService.kikanTsugiOf(jonin.id) else nil
+	if not ahead then
+		return
+	end
+	-- 元の攻め先（突破の拠点の中で戦っているなら、それは帰り道を開く戦いなので離れない）
+	local semesaki = decision.semesaki
+	if semesaki == decision.kyoten then
+		semesaki = nil
+	end
+	local aiteId = JoninService.tankiAiteOf(jonin.id)
+	local reach = Config.Kosen.StartDistance
+	-- 単騎の戦いと同じく、間を落石の岩（両軍の岩）か道の障壁の壁が隔てる相手は、戦う相手に選びうる相手に数えない（#114）
+	local iwa = table.clone(ButaiService.iwaOf(jonin.gun))
+	for _, narabi in ButaiService.iwaOf(Gun.opponentOf(jonin.gun)) do
+		table.insert(iwa, narabi)
+	end
+	local kabe = if MichiShohekiService.isActive() then MichiShohekiService.mitooshi else nil
+	local kosen: { Hoshin.RidatsuAite } = {}
+	local naka: { string } = {}
+	local function add(id: string, position: Butai.Point)
+		local inSemesaki = semesaki ~= nil and KyotenService.contains(semesaki, position)
+		local erabu = id == aiteId
+			or (
+				Butai.distance(jonin.position, position) <= reach
+				and Rakuseki.saegiriOf(iwa, kabe, jonin.position.x, jonin.position.z, position.x, position.z) == nil
+			)
+		if erabu then
+			table.insert(kosen, { id = id, position = position, inSemesaki = inSemesaki })
+		elseif inSemesaki then
+			table.insert(naka, id)
+		end
+	end
+	for _, other in ButaiService.list() do
+		if other.gun ~= jonin.gun and other.heisu > 0 and not other.fukuhei then
+			add(other.id, other.position)
+		end
+	end
+	for _, other in JoninService.list() do
+		if other.gun ~= jonin.gun and JoninService.isTanki(other.id) then
+			add(other.id, other.position)
+		end
+	end
+	local result = Hoshin.ridatsuAite(jonin.position, ahead, kosen, naka, tankiTettaiAiteOf[jonin.id])
+	tankiTettaiAiteOf[jonin.id] = result.aite
+	tankiMaeOf[jonin.id] = if #kosen > 0 and not result.hanareru then true else nil
+	local aiteList: { string } = {}
+	for id in result.aite do
+		table.insert(aiteList, id)
+	end
+	JoninService.setTankiRidatsu(jonin.id, Config.Hoshin.RidatsuTime, aiteList)
+end
+
+-- 単騎の上忍が撤退か突破で行き先へ歩いている間か（#102 の PM判断 2026-10-28 09:45 の2。部隊の isTettaiIdo にあたる）。判断を止めて
+-- いる間、経路なしで待つ間、突破の拠点の中で攻める間、最後の判断の時に進む向きの前の相手と帰り道の上で戦っていた間
+-- （ridatsuTanki。判断の間隔ごとに決めるので、個体の戦いとデータの戦いの入れ替わりで間隔ごとに替わらない）、挑発で誘い出されている間、
+-- 戦闘のフェーズの外は false。true の間、個体はプレイヤーを狙わずに歩く先へ下がる（JoninKotaiService の setTettaiProvider）
+function HoshinService.isTankiTettaiIdo(joninId: string): boolean
+	local decision = tankiDecisions[joninId]
+	return enabled
+		and StageService.getPhase() == "Battle"
+		and decision ~= nil
+		and decision.tettai == true
+		and decision.next ~= nil
+		and tankiMaeOf[joninId] == nil
+		and JoninService.isTanki(joninId)
+end
+
 -- 部隊を失った上忍（と、部隊へ戻る道を落石の岩に切られた上忍。#129）の合流先を決め直す。単騎で戦う上忍（#181）は、突撃なら
 -- いつも、突破なら合流先の判断が待つ間だけ、単騎の判断で歩かせる（合流先の判断は帳簿の再編先のために今までどおり残す）
 local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin.Tsunagari }, tekiList: { Hoshin.Teki })
 	for _, jonin in JoninService.list() do
+		trackJoninKyoten(jonin)
 		if not isGouryuJonin(jonin.id) then
 			joninDecisions[jonin.id] = nil
 			tankiDecisions[jonin.id] = nil
+			forgetTankiTettai(jonin.id)
 			walkGapOf[jonin.id] = nil
 			continue
 		end
@@ -733,11 +882,14 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 			end
 			tankiDecisions[jonin.id] = handan
 			applyTanki(jonin, handan)
+			-- 撤退か突破で行き先へ歩く間は、元の攻め先の中か後ろの相手との戦いから離れる（歩く道筋を決めた後に、次の経由点で前後を見る）
+			ridatsuTanki(jonin, handan)
 		else
 			if oikake then
 				JoninService.stopKikan(jonin.id)
 			end
 			tankiDecisions[jonin.id] = nil
+			forgetTankiTettai(jonin.id)
 			applyJonin(jonin, decision)
 		end
 	end
@@ -1204,6 +1356,10 @@ local function clear()
 	table.clear(gouryuDecisions)
 	table.clear(saisetsuzokuDecisions)
 	table.clear(tankiDecisions)
+	table.clear(joninLastKyotenOf)
+	table.clear(joninPrevKyotenOf)
+	table.clear(tankiTettaiAiteOf)
+	table.clear(tankiMaeOf)
 	table.clear(haichiButaiOf)
 	table.clear(tsuigekiOf)
 end
@@ -1350,6 +1506,7 @@ local function describe(): { [string]: any }
 		if not decision and not isGouryuJonin(jonin.id) then
 			continue
 		end
+		local tankiRidatsu, tankiRidatsuByo = JoninService.tankiRidatsuOf(jonin.id)
 		table.insert(joninList, {
 			id = jonin.id,
 			gun = jonin.gun,
@@ -1370,8 +1527,18 @@ local function describe(): { [string]: any }
 					next = tanki.next,
 					riyu = tanki.riyu,
 					butai = tanki.butai,
+					tettai = tanki.tettai,
+					semesaki = tanki.semesaki,
 				}
 				else nil,
+			-- 最後に着いた拠点の一つ前に着いた拠点（中にいる攻め先の後方）と、撤退か突破で歩く単騎の上忍が戦いから離れている相手と
+			-- 残りの秒数・行き先へ歩いているか（個体がプレイヤーを狙わない間）・最後の判断の時に帰り道の上で前の相手と戦っていたか
+			-- （#102 の PM判断 2026-10-28 09:45 の2）
+			prevKyoten = joninPrevKyotenOf[jonin.id],
+			tankiRidatsu = tankiRidatsu,
+			tankiRidatsuByo = if tankiRidatsuByo then round(tankiRidatsuByo) else nil,
+			tankiTettaiIdo = if HoshinService.isTankiTettaiIdo(jonin.id) then true else nil,
+			tankiMae = tankiMaeOf[jonin.id],
 			position = { round(jonin.position.x), round(jonin.position.z) },
 		})
 	end
@@ -1425,7 +1592,10 @@ local function registerDebugCommands()
 			.. "（kiten）・部隊の軍を止める落石の岩ごとの、部隊の位置の岩の並びの真ん中の線から区間の向き（kyotenA から kyotenB）への"
 			.. "距離（iwa。#99）・きっかけの敵将を追っている伏兵部隊か（tsuigeki。#113。追う間は判断しない）と、部隊を失った上忍の"
 			.. "合流先の判断（jonin の decision）・単騎で戦う上忍（#181）の様子 tanki と単騎の判断"
-			.. " tankiDecision（迎え撃ちは相手の部隊 butai も）を JSON で返す",
+			.. " tankiDecision（迎え撃ちは相手の部隊 butai も。撤退の続きなら tettai と後方を失った攻め先 semesaki）・上忍の一つ前に"
+			.. "着いた拠点 prevKyoten・撤退か突破で歩く単騎の上忍が戦いから離れている相手 tankiRidatsu と残りの秒数 tankiRidatsuByo・"
+			.. "行き先へ歩いているか tankiTettaiIdo（個体がプレイヤーを狙わない間）・帰り道の上で前の相手と戦っているか tankiMae"
+			.. "（#102）を JSON で返す",
 		function()
 			return HttpService:JSONEncode(describe())
 		end
@@ -1544,6 +1714,39 @@ local function registerDebugCommands()
 			return `部隊 {butaiId} を {kyotenId} の中心へ移した{text}`
 		end
 	)
+	DebugCommand.register(
+		"WarpJonin",
+		"<キャラクター ID> <拠点 ID> [一つ前の拠点 ID]",
+		"部隊を失った上忍を拠点の中心へ移し、その拠点に着いたことにする（歩くのを止め、単騎の判断と離れた相手を消す）。一つ前の"
+			.. "拠点を渡すと、攻め先（本陣か通常拠点）の後方として覚える（#102 の単騎の上忍の撤退の確認用。判断はそのまま続く）",
+		function(joninId, kyotenId, prev)
+			if type(joninId) ~= "string" or not JoninService.isStranded(joninId) then
+				return `{tostring(joninId)} は部隊を失った上忍でない（RemoveButai で部隊を外してから使う）`
+			end
+			local center = if type(kyotenId) == "string" then KyotenService.centerOf(kyotenId) else nil
+			if not center then
+				return `拠点 {tostring(kyotenId)} が出撃したステージに無い`
+			end
+			if prev ~= nil and (type(prev) ~= "string" or not KyotenService.get(prev)) then
+				return `一つ前の拠点 {tostring(prev)} が出撃したステージに無い（上忍は移していない）`
+			end
+			local kyoten = kyotenId :: string
+			JoninService.stopKikan(joninId)
+			JoninService.setPosition(joninId, center)
+			-- 着いたことにする（最後に着いた拠点をその拠点にして、今の位置にとどめる）
+			JoninService.walkToKyoten(joninId, kyoten, { center }, nil)
+			JoninService.finishKikan(joninId)
+			joninLastKyotenOf[joninId] = kyoten
+			joninPrevKyotenOf[joninId] = if type(prev) == "string" then prev else nil
+			tankiDecisions[joninId] = nil
+			walkGapOf[joninId] = nil
+			forgetTankiTettai(joninId)
+			JoninService.setTankiRidatsu(joninId, 0, {})
+			local jonin = JoninService.get(joninId) :: Jonin.Jonin
+			local text = if type(prev) == "string" then `（一つ前の拠点 {prev}）` else ""
+			return `{jonin.displayName} を {kyoten} の中心へ移した{text}`
+		end
+	)
 end
 
 function HoshinService.start()
@@ -1566,7 +1769,8 @@ function HoshinService.start()
 		end
 		local jonin = JoninService.get(joninId)
 		local butaiId = if jonin then jonin.butai else nil
-		return butaiId ~= nil and HoshinService.isTettaiIdo(butaiId)
+		-- 撤退か突破で行き先へ歩く単騎の上忍も、プレイヤーを狙わずに歩く先へ下がる（#102 の PM判断 2026-10-28 09:45 の2）
+		return (butaiId ~= nil and HoshinService.isTettaiIdo(butaiId)) or HoshinService.isTankiTettaiIdo(joninId)
 	end)
 	-- 進む一歩が落石の岩を横切る部隊は、ButaiService がどの部隊も止める（#114 の PM判断 2026-10-24。前は方針の判断で動く部隊と
 	-- 将へ走る増援の部隊と追う伏兵部隊だけを止めていた）。岩を落としたら、方針の判断で動く部隊は次の判断を待たずに行き先を

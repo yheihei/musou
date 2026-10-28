@@ -93,6 +93,9 @@
 --   判定は Tanki.fightsInData。両軍同じ）。見えている所では、上忍の個体の型と下忍の個体の斬りが互いに当たる（semeDamageOf）。
 --   データの上で戦う間の個体の見た目（相手へ近づいて型のモーションを振る）は JoninKotaiService が tankiAiteIchiOf で決める。
 --   挑発で誘い出されている間・倒れた上忍・首領・部隊を率いる上忍は単騎で戦わない。行き先は HoshinService が決める
+--   撤退か突破で行き先へ歩く単騎の上忍（#102 の PM判断 2026-10-28 09:45 の2）が戦いから離れた相手（HoshinService が
+--   setTankiRidatsu で渡す。元の攻め先の中か進む向きの後ろの相手）とは、どちらからも戦う相手に選ばない（Hoshin.hanareteiru）。
+--   今の相手が離れた相手なら次の間隔で戦うのをやめ、データの歩きを始める。進む向きの前の相手（帰り道を塞ぐ相手）とは戦う
 -- - 伏兵の追撃（#113 の PM判断 2026-10-24 00:40「敵将が単騎・兵0でも本人へ接近して攻撃する」）。奇襲のきっかけの敵将を追う伏兵部隊
 --   （FukuheiService が setTsuigeki で渡す）は、部隊を率いない将（首領は除く）の本人が交戦の距離（Kosen 節の StartDistance）の内に
 --   いれば、部隊を進める間隔ごとに将をデータの上で攻める。将が戦う相手にその伏兵部隊を選んでいれば単騎の戦い（Tanki.step）のまま、
@@ -258,6 +261,9 @@ type AtozusariOwari = {
 }
 local atozusariOf: { [string]: Atozusari.Jotai } = {}
 local atozusariOwariOf: { [string]: AtozusariOwari } = {}
+-- 撤退か突破で行き先へ歩く単騎の上忍のキャラクター ID から引く、戦いから離れた相手と期限（HoshinService が setTankiRidatsu で渡す。
+-- #102 の PM判断 2026-10-28 09:45 の2。Hoshin.hanareteiru で見る）
+local tankiRidatsuOf: { [string]: Hoshin.TankiRidatsu } = {}
 
 -- 軍と位置を受け、その軍の支配エリアの中かを返す関数（ShihaiAreaService が渡す）
 local shihaiAreaProvider: ((gun: Gun.Gun, position: Jonin.Point) -> boolean)? = nil
@@ -740,6 +746,57 @@ function JoninService.kikanKyotenOf(id: string): string?
 	return if kikan then kikan.kyoten else nil
 end
 
+-- 部隊を失った上忍が歩いている道筋の、次の経由点（進む向き。撤退か突破で歩く単騎の上忍の、前の相手と後ろの相手を分けるのに
+-- HoshinService が使う。#102）。歩いていなければ nil
+function JoninService.kikanTsugiOf(id: string): Jonin.Point?
+	local kikan = kikanOf[id]
+	local point = if kikan then kikan.points[1] else nil
+	return if point then { x = point.x, z = point.z } else nil
+end
+
+-- 撤退か突破で行き先へ歩く単騎の上忍 id が戦いから離れる相手 aite（部隊 ID か上忍のキャラクター ID）を、seconds 秒のあいだ覚える
+-- （#102 の PM判断 2026-10-28 09:45 の2。部隊の ButaiService.ridatsu・keepRidatsu にあたる。HoshinService が判断の間隔ごとに延ばす）。
+-- 離れた相手とは、どちらからも単騎の戦い（fightTanki）の相手に選ばない。今の相手が離れた相手なら、次の間隔で戦うのをやめて
+-- 歩き出す。aite が空なら外す
+function JoninService.setTankiRidatsu(id: string, seconds: number, aite: { string })
+	if #aite == 0 then
+		tankiRidatsuOf[id] = nil
+		return
+	end
+	local set: { [string]: boolean } = {}
+	for _, aiteId in aite do
+		set[aiteId] = true
+	end
+	tankiRidatsuOf[id] = { untilTime = os.clock() + seconds, aite = set }
+end
+
+-- 単騎の上忍 id が戦いから離れている相手（ID の順）と、残りの秒数。離れていなければ nil（窓口の DumpHoshin）
+function JoninService.tankiRidatsuOf(id: string): ({ string }?, number?)
+	local ridatsu = tankiRidatsuOf[id]
+	local remaining = if ridatsu then ridatsu.untilTime - os.clock() else 0
+	if not ridatsu or remaining <= 0 then
+		return nil, nil
+	end
+	local list: { string } = {}
+	for aiteId in ridatsu.aite do
+		table.insert(list, aiteId)
+	end
+	table.sort(list)
+	return list, remaining
+end
+
+-- 単騎の上忍 id が、相手 aiteId（部隊 ID か上忍のキャラクター ID）と戦いから離れているかを返す関数（Hoshin.hanareteiru。どちらの
+-- 側が離れても。TankiSenjo.step が戦う相手の候補から除く）。離れた記録が無ければ nil
+local function hanareOf(id: string): ((aiteId: string) -> boolean)?
+	if next(tankiRidatsuOf) == nil then
+		return nil
+	end
+	local now = os.clock()
+	return function(aiteId: string): boolean
+		return Hoshin.hanareteiru(tankiRidatsuOf, id, aiteId, now)
+	end
+end
+
 -- 部隊を失った上忍（と、部隊へ戻る道を切られた上忍）を、拠点 kyotenId へ points（経由点と、最後に拠点の中の着く位置）に
 -- 沿って歩かせる。target は合流先の拠点（kyotenId が合流先なら、着いたときに理由を Bobi にする）。
 -- 部隊を失った上忍でも部隊へ戻る道を切られた上忍でもないか、点が無ければ false
@@ -970,6 +1027,7 @@ local function clear()
 	table.clear(returningOf)
 	table.clear(strandedAt)
 	table.clear(kikanOf)
+	table.clear(tankiRidatsuOf)
 	table.clear(joninKyotenOf)
 	table.clear(butaiKyotenOf)
 	table.clear(kikanRiyuOf)
@@ -1496,6 +1554,9 @@ local function fightTanki(dt: number)
 			tomaru = JoninService.isAtozusari(jonin.id),
 			iwa = iwa,
 			kabe = kabe,
+			-- 撤退か突破で行き先へ歩く単騎の上忍と、離れた相手とは戦わない。今の相手が離れた相手なら、ここで戦うのをやめて歩き出す
+			-- （#102 の PM判断 2026-10-28 09:45 の2）
+			hanare = hanareOf(jonin.id),
 		})
 	end
 	if #list == 0 then

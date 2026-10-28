@@ -93,6 +93,9 @@
 -- - 単騎で戦う上忍（decideTanki。#181 の PM判断 2026-10-22 18:42「兵力が尽きた生存将は戦い続ける」）。部隊を失った上忍のうち、
 --   率いる兵も予備兵も無い上忍（突撃）は、攻略の部隊（兵数を比べない）と同じ判断で、到達できる相手の拠点へ進む（相手の拠点の先へは
 --   進まない。孤立したら再接続か自分の軍の拠点へ下がる、敵軍は攻め先の後方を失ったら撤退・突破する、の #102 の決まりのまま）。
+--   中にいる攻め先の後方は、部隊と同じく上忍の一つ前に着いた拠点（Jonin の prevKyoten。呼ぶ側が覚えて渡す）で見る（#102 の
+--   PM判断 2026-10-28 09:45 の2。前は渡さなかったので、攻め先の中では孤立だけで決め、後方を奪い返されても攻め続けた）。
+--   撤退か突破で行き先へ歩く間に、元の攻め先の中か後ろの相手と戦わないのは呼ぶ側（ridatsuAite・hanareteiru）
 --   予備兵はあるが帰る道が無く待つ上忍（突破）は、相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれれば、危険でも
 --   その拠点へ向かい、たどれなければ帰り道を開く最初の相手の拠点を攻める（撤退の突破と同じ選び方）。どちらも無ければ待つ。
 --   通れないつながりと相手の拠点を飛び越えない
@@ -285,6 +288,9 @@ export type Jonin = {
 	atKyoten: boolean,
 	-- 秘計の挑発などで目的地を差し替えられているか
 	override: boolean?,
+	-- 最後に着いた拠点の一つ前に着いた拠点（中にいる攻め先の後方。単騎の判断 decideTanki が部隊の prevKyoten として使う。#102 の
+	-- PM判断 2026-10-28 09:45 の2）。分からなければ nil（攻め先の中では孤立で決める）
+	prevKyoten: string?,
 	-- 前の判断
 	previous: JoninDecision?,
 	-- 道の障壁（#129）の上で、今の位置から自分の軍を止める落石の岩を越えず、ほかの拠点を通らずに向かえる拠点と、その中心までの
@@ -353,6 +359,13 @@ export type RidatsuAite = {
 -- 離れたままにする相手の部隊 ID
 export type Ridatsu = {
 	hanareru: boolean,
+	aite: { [string]: boolean },
+}
+
+-- 撤退か突破で行き先へ歩く単騎の上忍が、戦いから離れた相手（hanareteiru。#102 の PM判断 2026-10-28 09:45 の2）。aite は離れたまま
+-- にする相手の部隊 ID か上忍のキャラクター ID、untilTime はその期限（os.clock。呼ぶ側が判断の間隔ごとに延ばす）
+export type TankiRidatsu = {
+	untilTime: number,
 	aite: { [string]: boolean },
 }
 
@@ -1546,6 +1559,16 @@ function Hoshin.ridatsuAite(
 	return { hanareru = #kosen > 0, aite = aite }
 end
 
+-- 単騎の上忍か相手 a と b（部隊 ID か上忍のキャラクター ID）が、時刻 now に戦いから離れているか（#102 の PM判断 2026-10-28 09:45 の2）。
+-- ridatsu は撤退か突破で行き先へ歩く単騎の上忍のキャラクター ID から引く、離れた相手（呼ぶ側が ridatsuAite の aite から作る）。
+-- どちらの側に書いても効く（部隊どうしの Kosen.match の apart と同じ。離れた単騎の相手の上忍からも戦いに選ばない）。期限を過ぎた
+-- 記録は数えない（着いた後・経路なしで待つ間・突破の拠点の中で攻める間は延ばさないので、RidatsuTime で切れる）
+function Hoshin.hanareteiru(ridatsu: { [string]: TankiRidatsu }, a: string, b: string, now: number): boolean
+	local fromA, fromB = ridatsu[a], ridatsu[b]
+	return (fromA ~= nil and now < fromA.untilTime and fromA.aite[b] == true)
+		or (fromB ~= nil and now < fromB.untilTime and fromB.aite[a] == true)
+end
+
 -- 部隊を失った上忍から見た戦場（decideJonin と keiroShindan が使う）。たどれる拠点の道のり、本陣へつながった拠点、
 -- 本陣からの道のり、拠点の安全と、合流先に使えるか（本陣へつながった、相手の拠点と危険な拠点を通らずにたどれる自分の軍の拠点か）
 type JoninSekai = {
@@ -1922,6 +1945,8 @@ end
 --   拠点へ行けない）つなぎ直す最初の相手の拠点を攻めるか（Saisetsuzoku）、自分の軍の拠点へ下がる（Kikan・KeiroNashi）。
 --   TettaiGun の軍は、攻め先の後方を失ったら撤退・突破する（Tettai・Toppa）。目指す相手の拠点が無ければ最後に着いた拠点か
 --   一番近い自分の軍の拠点へ戻る（Shubi・Kikan）
+-- - 突撃と増援の攻略の、中にいる攻め先の後方は、上忍の一つ前に着いた拠点（jonin.prevKyoten）で見る（#102 の PM判断 2026-10-28
+--   09:45 の2「敵軍の単騎将軍も、攻め先に入った後の後方切断で攻撃・追撃を止め、…実際に撤退する」。部隊の prevKyoten と同じ）
 -- - 突破は、相手の拠点を通らずに本陣へつながった自分の軍の拠点へたどれれば（帰れない理由が危険だけ）、道のりが一番近いその拠点へ
 --   向かう（危険な拠点も通り、その場の相手と戦う）。たどれなければ（相手の制圧）、帰り道を開く最初の相手の拠点（撤退の突破・孤立の
 --   再接続と同じ候補。相手の本陣は除く）のうち、前の判断の拠点がまだ候補ならそれ、無ければ道のりが一番近い拠点を攻める。
@@ -1951,7 +1976,7 @@ function Hoshin.decideTanki(
 		mokutekiKyoten = jonin.mokutekiKyoten,
 		atKyoten = jonin.atKyoten,
 		heisu = nil,
-		prevKyoten = nil,
+		prevKyoten = jonin.prevKyoten,
 		previous = previous,
 		hashi = jonin.hashi,
 		iwa = jonin.iwa,

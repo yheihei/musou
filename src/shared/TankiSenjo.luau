@@ -6,7 +6,8 @@
 --
 -- - 上忍ごとに、交戦の距離の内で一番近い相手の部隊か、相手の軍の単騎の上忍を1つ選ぶ（Tanki.aiteOf。間を岩か壁が隔てる相手は
 --   選ばない）。ほかの上忍が選んだ相手には左右されない（上忍の並びの順で選ぶ相手が変わらない）。部隊と戦っている上忍も、相手の
---   単騎の上忍に選ばれる（部隊と戦っている間だけ将からの攻撃を受けない抜け道を作らない）
+--   単騎の上忍に選ばれる（部隊と戦っている間だけ将からの攻撃を受けない抜け道を作らない）。撤退か突破で行き先へ歩く上忍と、
+--   その上忍が戦いから離れた相手は、どちらからも選ばない（Jonin の hanare。#102 の PM判断 2026-10-28 09:45 の2）
 -- - 部隊を選んだ上忍は、その部隊と互いに削り合う（Tanki.step。隙の間なら Atozusari.tankiStep で削られるだけ）。損害の端数は、
 --   前の間隔と同じ部隊と戦う間だけ持ち越す。同じ部隊を2人が選べば、上忍の並びの順に、前の上忍が減らした後の兵数で戦い、
 --   兵が尽きた部隊は後の上忍の候補に入れない
@@ -38,6 +39,9 @@ export type Jonin = {
 	-- 相手との間を隔てる落石の岩の並びと、道の障壁の壁を見通す関数（Tanki.aiteOf）
 	iwa: { Rakuseki.Narabi }?,
 	kabe: Tanki.Mitooshi?,
+	-- 相手（部隊 ID か上忍のキャラクター ID）と戦いから離れているか（撤退か突破で行き先へ歩く単騎の上忍。#102 の PM判断
+	-- 2026-10-28 09:45 の2。呼ぶ側が Hoshin.hanareteiru で作る。どちらの側が離れても true）。離れた相手は候補に入れない
+	hanare: ((aiteId: string) -> boolean)?,
 }
 
 -- 相手に選べる部隊（呼ぶ側が、兵がいて潜んでいない部隊に絞る）。side の fraction は使わない（端数は上忍ごとの記録 mae）
@@ -95,13 +99,14 @@ function TankiSenjo.step(
 	for _, jonin in list do
 		local opponent = Gun.opponentOf(jonin.side.gun)
 		local candidates: { Tanki.Aite } = {}
+		local hanare = jonin.hanare
 		for _, butai in butaiList do
-			if butai.gun == opponent and heisu[butai.id] > 0 then
+			if butai.gun == opponent and heisu[butai.id] > 0 and not (hanare and hanare(butai.id)) then
 				table.insert(candidates, { kind = "Butai", id = butai.id, position = butai.position })
 			end
 		end
 		for _, other in list do
-			if other.side.gun == opponent then
+			if other.side.gun == opponent and not (hanare and hanare(other.id)) then
 				table.insert(candidates, { kind = "Jonin", id = other.id, position = other.position })
 			end
 		end

@@ -282,3 +282,55 @@ test(
 		})
 	end
 )
+
+test(
+	"撤退か突破で歩く単騎の将と、戦いから離れた相手（hanare）は、どちらからも戦う相手に選ばず、削り合わない。離れていない相手とは戦う（#102 の PM判断 2026-10-28 09:45 の2）",
+	function()
+		-- 撤退する敵将 A が、元の攻め先の守備 X と、後ろの味方将 B から離れる。前の Y（帰り道を塞ぐ部隊）からは離れない
+		local ridatsu: { [string]: { [string]: boolean } } = { A = { X = true, B = true } }
+		local function hanareOf(id: string): (aiteId: string) -> boolean
+			return function(aiteId: string): boolean
+				local fromA, fromB = ridatsu[id], ridatsu[aiteId]
+				return (fromA ~= nil and fromA[aiteId] == true) or (fromB ~= nil and fromB[id] == true)
+			end
+		end
+		local function scene(withY: boolean): ({ TankiSenjo.Jonin }, { TankiSenjo.Butai })
+			local a = jonin("A", "Tekigun", 0, 0, 50, 600)
+			local b = jonin("B", "Mikatagun", 0, 10, 50)
+			a.mae = { kind = "Butai", id = "X", fraction = 0.2 }
+			a.hanare = hanareOf("A")
+			b.hanare = hanareOf("B")
+			local butaiList = { butai("X", "Mikatagun", 5, 0, 30, 50) }
+			if withY then
+				table.insert(butaiList, butai("Y", "Mikatagun", 0, -25, 30, 50))
+			end
+			return { a, b }, butaiList
+		end
+
+		local list, butaiList = scene(false)
+		local results = tatakau(list, butaiList, 5)
+		for _, result in results do
+			expect(result.aite.A).toBe(nil)
+			expect(result.aite.B).toBe(nil)
+			expect(result.kogekisha.A).toBe(nil)
+		end
+		expect(find(list, "A").side.health).toBe(600)
+		expect(butaiList[1].side.heisu).toBe(30)
+
+		-- 離れていない前の部隊 Y とは戦う（帰り道を塞ぐ相手）。X の兵は減らない
+		list, butaiList = scene(true)
+		results = tatakau(list, butaiList, 5)
+		expect(results[#results].aite.A.id).toBe("Y")
+		expect(butaiList[1].side.heisu).toBe(30)
+		expect(butaiList[2].side.heisu < 30).toBe(true)
+		expect(find(list, "A").side.health < 600).toBe(true)
+
+		-- 離れた記録が無ければ、今までどおり一番近い相手（B）と戦う
+		list, butaiList = scene(false)
+		find(list, "A").hanare = nil
+		find(list, "B").hanare = nil
+		results = tatakau(list, butaiList, 1)
+		expect(results[1].aite.A.id).toBe("X")
+		expect(results[1].aite.B.id).toBe("A")
+	end
+)
