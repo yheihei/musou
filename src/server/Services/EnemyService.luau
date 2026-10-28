@@ -67,7 +67,9 @@
 --   狙っていて MaxPerAite 体に達していれば、そのうち1体（相手から一番遠い個体。Kotaisen.hazusu）の相手を外し、同じ判断の中で
 --   選び直させる（1体の相手を狙う数は MaxPerAite のまま。互いに狙い合う斬り合いの組は外さない）
 -- - 相手に攻撃が届く距離（下忍の AttackRange）で間に壁が無ければ、AttackInterval 秒（と乱数の秒数）ごとに斬る（上の「斬り」。
---   斬る瞬間に、届く距離で間に壁が無く、正面の扇に相手がいるときだけ当てる）。
+--   斬る瞬間に、届く距離で間に壁が無く、正面の扇に相手がいるときだけ当てる）。相手を選び直したら、届いてから間隔の中の
+--   ばらけた時刻に最初の攻撃をするが、前に斬りを始めてから AttackInterval 秒は空ける（Kotaisen.saishoOf。相手を替えても間隔を
+--   縮めない。単騎の上忍への斬りかかりも同じ）。
 --   攻撃の動作は下忍の攻撃のモーション（Motions.Genin.Attack）で、ID が 0 の間は斬る瞬間に正面に小さな斬撃の仮エフェクト（Vfx.slash）。
 --   当てた相手は体力を Kotaisen.damage（setKosenProvider の、相手の個体の部隊に当てるダメージ）だけ減らし、白く光ってのけぞる
 --   （1体は1回の攻撃で1体だけに当て、相手の部隊の数で攻撃を増やさない。吹き飛んでいる・倒れている
@@ -272,6 +274,9 @@ type Enemy = {
 	kirikomi: Kirikomi?,
 	-- 個体戦で次に攻撃する時刻（os.clock）。相手を選び直してから、攻撃が届くまでは nil
 	nextKirikomi: number?,
+	-- 個体戦か単騎の上忍への斬りかかりで、最後に斬りを始めた時刻（os.clock）。相手を選び直しても残し、次の相手への最初の攻撃を
+	-- ここから Zensen 節の AttackInterval 秒より早めない（Kotaisen.saishoOf）。まだ斬っていなければ nil
+	lastKirikomi: number?,
 	-- 最後の判断で狙ったプレイヤー（確認用）
 	target: Player?,
 	-- 交戦の計算の損害で倒したか（部隊の兵数は交戦の計算で減らし終えているので、倒れても知らせない。defeatKotai）
@@ -1269,14 +1274,15 @@ local function kirikomu(enemy: Enemy, kirikomi: Kirikomi, now: number)
 	kirikomi.since = now
 	local nextAt = enemy.nextKirikomi
 	if not nextAt then
-		-- 届いたら、間隔の中のばらけた時刻に最初の攻撃をする
-		enemy.nextKirikomi = now + math.random() * (Config.Zensen.AttackInterval + Config.Zensen.AttackRandom)
+		-- 届いたら、間隔の中のばらけた時刻に最初の攻撃をする。相手を替えても、前に斬りを始めてから AttackInterval 秒は空ける
+		enemy.nextKirikomi = Kotaisen.saishoOf(now, enemy.lastKirikomi, math.random())
 		return
 	end
 	if now < nextAt then
 		return
 	end
 	enemy.nextKirikomi = nextSwingTime(now)
+	enemy.lastKirikomi = now
 	-- 斬る瞬間に、届く距離で間に壁が無く、正面の扇に相手がいれば当てる（#99。ダメージは攻撃を始めたときの値）
 	local damage = kirikomi.damage
 	local def = enemy.def
@@ -1339,14 +1345,16 @@ local function semeru(enemy: Enemy, seme: Seme, mato: TankiMato, now: number)
 	seme.since = now
 	local nextAt = enemy.nextKirikomi
 	if not nextAt then
-		-- 届いたら、間隔の中のばらけた時刻に最初の攻撃をする
-		enemy.nextKirikomi = now + math.random() * (Config.Zensen.AttackInterval + Config.Zensen.AttackRandom)
+		-- 届いたら、間隔の中のばらけた時刻に最初の攻撃をする。個体戦の相手から回ってきても、前に斬りを始めてから
+		-- AttackInterval 秒は空ける
+		enemy.nextKirikomi = Kotaisen.saishoOf(now, enemy.lastKirikomi, math.random())
 		return
 	end
 	if now < nextAt then
 		return
 	end
 	enemy.nextKirikomi = nextSwingTime(now)
+	enemy.lastKirikomi = now
 	local def = enemy.def
 	local butaiId = enemy.butai :: string
 	startKiri(enemy, root, true, function(origin: Vector3, look: Vector3): boolean

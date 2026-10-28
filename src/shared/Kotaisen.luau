@@ -42,10 +42,14 @@
 --   攻撃が届く距離に入れなかったときだけ選び直す（毎回取り替えてうろつかない）。GiveUp で替えるときは、その相手を外して選ぶ。
 --   続けている相手を替えるのは、ほかには上の応戦で外れるときだけ（斬り合いの組は外さない）
 --
--- 攻撃（todoku・damage・strengthOf）
+-- 攻撃（todoku・damage・strengthOf・saishoOf）
 -- - 攻撃は、相手までの水平の距離が攻撃の届く距離（下忍の AttackRange）以内で、間に壁が無く、攻撃の間隔
 --   （AttackInterval と乱数の秒数）が空いたときだけ当てる。1回のダメージは Damage に、Zensen 節の軍の強さ（strengthOf）と、
 --   交戦の押す力と同じ支配エリア・士気の差の倍率を掛けたもの
+-- - 相手を選び直した個体の最初の攻撃は、攻撃が届く距離に入ってから間隔の中のばらけた時刻にする（個体がそろって振らないように）。
+--   相手を替えても、前に斬りを始めてから AttackInterval 秒は空ける（saishoOf。#89 の PM判断 2026-10-21「攻撃間隔を満たした攻撃で
+--   損害を確定する」。前は選び直すと前の斬りを数えず、相手を倒した・応戦で外れた個体が、届くところの次の相手を前の斬りから
+--   0.75 秒で斬れた）
 -- - 当たった体には、のけぞりの攻撃（通常の当たり）の反応を足す。飛んでいる・倒れている・起き上がる体には足さず、ダメージだけに
 --   する（hannoSuru。空中で浮かせ直さない）。下忍どうしの個体戦（EnemyService.hitByKotai）と同じ決まりを、単騎の上忍の個体への
 --   斬りかかり（JoninKotaiService）にも使う（#99 の PM判断 2026-10-28）
@@ -189,6 +193,19 @@ end
 -- 相手に攻撃が届くか（水平の距離が range 以内で、間に壁が無い）
 function Kotaisen.todoku(jibun: Point, aite: Point, range: number, mitooshi: Mitooshi?): boolean
 	return distanceOf(jibun, aite) <= range and sees(mitooshi, jibun, aite)
+end
+
+-- 相手を選び直した個体（個体戦の相手か、単騎の上忍の個体へ斬りかかる個体。EnemyService）が、相手に攻撃が届く距離へ入った
+-- 時刻 now の、最初の攻撃の時刻。間隔の中のばらけた時刻（now から AttackInterval + AttackRandom 秒までの、u の割合の時刻。u は
+-- 0〜1 の乱数）にする。前に斬りを始めた時刻 mae（個体戦か単騎の上忍への斬りかかり。まだ斬っていなければ nil）があれば、そこから
+-- AttackInterval 秒より早めない（相手を替えるたびに攻撃の間隔を縮めない）
+function Kotaisen.saishoOf(now: number, mae: number?, u: number, params: Params?): number
+	local p = params or Config.Zensen
+	local at = now + math.clamp(u, 0, 1) * (p.AttackInterval + p.AttackRandom)
+	if mae then
+		at = math.max(at, mae + p.AttackInterval)
+	end
+	return at
 end
 
 -- 個体の1撃（下忍の個体の斬り）を受けた、反応の状態 kind の体に、のけぞりの攻撃の反応を足すか。立っているか、のけぞりの

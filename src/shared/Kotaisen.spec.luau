@@ -517,6 +517,82 @@ test(
 	end
 )
 
+test(
+	"相手を選び直した個体の最初の攻撃は、届いてから間隔の中のばらけた時刻で、前の斬りから AttackInterval 秒は空ける",
+	function()
+		-- まだ斬っていなければ、届いた時刻から AttackInterval + AttackRandom（2.5）秒までの u の割合の時刻
+		expect(Kotaisen.saishoOf(10, nil, 0, PARAMS)).toBe(10)
+		expect(Kotaisen.saishoOf(10, nil, 0.4, PARAMS)).toBeNear(11)
+		expect(Kotaisen.saishoOf(10, nil, 1, PARAMS)).toBeNear(12.5)
+		expect(Kotaisen.saishoOf(10, nil, 2, PARAMS)).toBeNear(12.5)
+		-- 0.5 秒前に斬りを始めていれば、そこから 1.5 秒より早めない（前は u が 0 なら 10 で、前の斬りから 0.5 秒で斬れた）
+		expect(Kotaisen.saishoOf(10, 9.5, 0, PARAMS)).toBeNear(11)
+		expect(Kotaisen.saishoOf(10, 9.5, 0.2, PARAMS)).toBeNear(11)
+		expect(Kotaisen.saishoOf(10, 9.5, 0.8, PARAMS)).toBeNear(12)
+		-- 前の斬りから AttackInterval 秒より後なら、まだ斬っていないときと同じ（ばらけ方は変えない）
+		expect(Kotaisen.saishoOf(10, 8.5, 0, PARAMS)).toBe(10)
+		expect(Kotaisen.saishoOf(10, 5, 0.4, PARAMS)).toBeNear(11)
+	end
+)
+
+-- EnemyService.kirikomu の攻撃の時刻の決め方を、考える間隔 0.25 秒ごとになぞる。個体は始めから相手に届く距離にいて、
+-- kill 回目の斬りで相手を倒し（斬る瞬間は KiruMa 0.3 秒後）、倒れた後の判断で届くところの次の相手を選び直す（次に攻撃する時刻を
+-- nil に戻す）。斬りを始めた時刻の並びを返す。u は最初の攻撃のばらけ方、r は間隔に足す乱数の割合（どちらも 0〜1 に固定する）
+local function kiruJikoku(u: number, r: number, kill: number): { number }
+	local KIRU_MA = 0.3
+	local now = 0
+	local nextAt: number? = nil
+	local last: number? = nil
+	local taoreru: number? = nil
+	local hajime: { number } = {}
+	while #hajime < kill + 2 do
+		now += 0.25
+		local t = taoreru
+		if t and now >= t then
+			-- 相手が倒れたので、届くところの次の相手を選び直す
+			nextAt = nil
+			taoreru = nil
+		end
+		local mae = last
+		if mae and now < mae + KIRU_MA then
+			-- 斬りの最中は次の攻撃をしない
+			continue
+		end
+		local at = nextAt
+		if not at then
+			nextAt = Kotaisen.saishoOf(now, last, u, PARAMS)
+		elseif now >= at then
+			nextAt = now + PARAMS.AttackInterval + r * PARAMS.AttackRandom
+			last = now
+			table.insert(hajime, now)
+			if #hajime == kill then
+				taoreru = now + KIRU_MA
+			end
+		end
+	end
+	return hajime
+end
+
+test(
+	"相手を倒して次の相手を選び直しても、斬りの間隔は AttackInterval 秒より縮まない",
+	function()
+		for _, u in { 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1 } do
+			for _, r in { 0, 0.5, 1 } do
+				local hajime = kiruJikoku(u, r, 4)
+				for index = 2, #hajime do
+					expect(hajime[index] - hajime[index - 1] >= PARAMS.AttackInterval - 1e-9).toBe(true)
+				end
+			end
+		end
+		-- 倒した斬りの 0.5 秒後の判断で選び直し、u が 0 なら前の斬りからちょうど 1.5 秒で次の相手を斬る（前は 0.75 秒で斬れた）
+		local hajime = kiruJikoku(0, 0, 4)
+		expect(hajime[5] - hajime[4]).toBeNear(1.5)
+		-- u が大きければ、前と同じく届いてからばらけた時刻（倒した斬りの 0.5 秒後に選び直し、そこから 2.5 × 0.8 = 2 秒）
+		hajime = kiruJikoku(0.8, 0, 4)
+		expect(hajime[5] - hajime[4]).toBeNear(2.5)
+	end
+)
+
 test("個体戦の相手を持つ個体は、交戦の計算の押す力にも損害にも入れない", function()
 	local result = Kotaisen.step(side(30), side(30), kotai(15, 10), kotai(8, 5), 4, KOSEN)
 	-- 計算の担当（20 と 25）だけで押し合ったときと同じ損害
