@@ -7,25 +7,29 @@
 -- - 範囲の外の位置は地図の縁に寄せて出す（clampToMap）
 -- - 範囲と拠点の目印は向きを持てる。範囲は、目印を囲むワールドの軸にそろえた四角にする（boundsOf）
 -- - 向きは北から時計回りの度（東が 90）
--- - 詳細を出す、見ている味方部隊（#119）は、自分のキャラクターの位置から測って、カメラの水平の向きから Config.luau の
---   Minimap 節の ChumokuAngle 度以内の味方部隊のうち、向きの差が一番小さい部隊（chumokuKohoOf）。キャラクターから
---   ChumokuMinDistance スタッド以内の部隊は向きの候補にしない（そばの守備が、向いた先の遠くの部隊より先に選ばれないように。
---   カメラの位置から測ると、カメラが向くキャラクターのそばの部隊はいつもほぼ正面になる。#119 の PM判断 10/20 朝の案A）。
---   切り替えは、別の部隊が ChumokuDelay 秒続けて角度の中で一番になってから（nextChumoku）。角度の中に味方部隊がいない間は、
---   今の部隊のまま（遠くの部隊を一度見たら、向き直って戦っている間も詳細を出し続ける）。まだ選んでいないか、今の部隊が
---   いなくなったら、すぐ角度の中の部隊、いなければ自分に一番近い味方部隊（nearestOf。そばの部隊も入る）へ移る
--- - そばの上忍（部隊を失った上忍か、上忍に率いられた部隊）だけは、キャラクターから ChumokuNearMin より離れていて、
---   カメラの向きから ChumokuNearAngle 度以内（画面の中央）に ChumokuNearDelay 秒続けて捉えたときに選べる
---   （#119 の PM判断 10/20 18:29 の「意図して画面中央に捉え続けた場合だけ選べる例外」。ChumokuNearAngle を 0 にすると
---   今までどおり、そばの上忍も向きの候補にしない）。守備などの上忍のいない部隊は、そばなら今までどおり候補にしない
--- - 部隊を失って生き残った味方の上忍も、見ている対象の候補に入れる（#119 の PM判断 10/20 18:29。そばの守備と取り違えない）。
---   候補の ID は部隊 ID と重ならないよう、上忍の ID に JONIN_CHUMOKU_PREFIX を付ける（joninChumokuIdOf・joninOfChumoku）
+-- - 見ている対象の選び方の部品（#119）。今はミニマップの下の詳細の2段の注目（ReplicatedStorage.Shared.ChumokuNidan）が、
+--   両軍の武将（倒れていない上忍と首領）を候補にして使う（#119 の PM判断 2026-10-23 21:14 から。前は味方部隊と、部隊を失った
+--   味方の上忍を候補にしていた）。候補を渡す側が、自分から ChumokuMaxDistance 以内の武将だけに絞る
+--   - 向きの候補（chumokuKohoOf）は、自分のキャラクターの位置から測って、カメラの水平の向きから Config.luau の Minimap 節の
+--     ChumokuAngle 度以内の候補のうち、向きの差が一番小さいもの。キャラクターから ChumokuMinDistance スタッド以内の候補は
+--     向きの候補にしない（そばの対象が、向いた先の遠くの対象より先に選ばれないように。カメラの位置から測ると、カメラが向く
+--     キャラクターのそばの対象はいつもほぼ正面になる。#119 の PM判断 10/20 朝の案A）
+--   - そばの上忍（jonin の印の候補。ChumokuNidan の候補はどれも武将なので全部）だけは、キャラクターから ChumokuNearMin より
+--     離れていて、カメラの向きから ChumokuNearAngle 度以内（画面の中央）に ChumokuNearDelay 秒続けて捉えたときに選べる
+--     （#119 の PM判断 10/20 18:29 の「意図して画面中央に捉え続けた場合だけ選べる例外」。ChumokuNearAngle を 0 にすると、
+--     そばの上忍も向きの候補にしない）。jonin の印の無い候補は、そばなら候補にしない
+--   - 切り替え（nextChumoku）は、別の候補が ChumokuDelay 秒続けて角度の中で一番になってから。角度の中に候補がいない間は
+--     今の対象のまま。まだ選んでいないか、今の対象がいなくなったら（alive に無い）、待たずに角度の中の候補へ、いなければ
+--     渡された移り先（nearest。ChumokuNidan は反対側の段の武将か、自分に一番近い武将を渡す）へ移る
+-- - 候補の ID は、部隊 ID と重ならないよう、上忍と首領の ID に JONIN_CHUMOKU_PREFIX を付ける（joninChumokuIdOf。
+--   ChumokuNidan は将ごとにこの ID を使うので、率いる部隊が替わっても同じ将のまま）
 
 local Config = require("./Config")
 
 export type Params = Config.MinimapSection
 
--- 見ている味方部隊の候補。位置は水平の (x, z)。jonin は上忍か（部隊を失った上忍か、倒れていない上忍に率いられた部隊）
+-- 見ている対象の候補。位置は水平の (x, z)。jonin は上忍か（そばでも画面の中央に捉え続ければ選べる。ChumokuNidan の
+-- 候補は武将なのでいつも true）
 export type ChumokuKoho = {
 	id: string,
 	x: number,
@@ -33,7 +37,7 @@ export type ChumokuKoho = {
 	jonin: boolean?,
 }
 
--- 見ている味方部隊の選び方の状態。current は詳細を出している部隊、pending は切り替える候補で、since は候補になった時刻
+-- 見ている対象の選び方の状態。current は今の対象、pending は切り替える候補で、since は候補になった時刻
 export type Chumoku = {
 	current: string?,
 	pending: string?,
@@ -52,7 +56,7 @@ Minimap.FACING_ATTRIBUTE = "MinimapFacing"
 -- あればカメラの向きより先に使う
 Minimap.CHUMOKU_ATTRIBUTE = "MinimapChumoku"
 
--- 見ている対象の候補に入れる、部隊を失った味方の上忍の ID の頭（部隊 ID と重ならないように付ける）
+-- 見ている対象の候補にする上忍と首領の ID の頭（部隊 ID と重ならないように付ける）
 Minimap.JONIN_CHUMOKU_PREFIX = "Jonin:"
 
 -- 範囲の大きさ sizeX・sizeZ（スタッド）を一辺 mapSize（ピクセル）の地図に収める縮尺（1 スタッドあたりのピクセル）
@@ -124,9 +128,9 @@ local function angleTo(originX: number, originZ: number, lookX: number, lookZ: n
 	return math.deg(math.acos(math.clamp(cos, -1, 1)))
 end
 
--- 見ている味方部隊の候補。起点 (originX, originZ)（自分のキャラクターの位置。いなければカメラの位置）から、カメラの水平の向き
--- (lookX, lookZ) の ChumokuAngle 度以内の部隊のうち、向きの差が一番小さい部隊（同じなら部隊 ID の順）。起点から
--- ChumokuMinDistance スタッド以内の部隊は候補にしない。ただし、そばの上忍（jonin）は ChumokuNearMin より離れていて
+-- 向きの候補。起点 (originX, originZ)（自分のキャラクターの位置。いなければカメラの位置）から、カメラの水平の向き
+-- (lookX, lookZ) の ChumokuAngle 度以内の候補のうち、向きの差が一番小さいもの（同じなら ID の順）。起点から
+-- ChumokuMinDistance スタッド以内の候補は向きの候補にしない。ただし、そばの上忍（jonin）は ChumokuNearMin より離れていて
 -- ChumokuNearAngle 度以内なら候補にする。2つ目の値は、選んだ候補がそばの上忍か（切り替えの猶予を ChumokuNearDelay にする）。
 -- 無いか、カメラが真下を向いて水平の向きが無ければ nil
 function Minimap.chumokuKohoOf(
@@ -170,7 +174,7 @@ function Minimap.chumokuKohoOf(
 	return if best then best.id else nil, bestNear
 end
 
--- (x, z) に一番近い部隊（同じなら部隊 ID の順）。部隊が無ければ nil
+-- (x, z) に一番近い候補（同じなら ID の順）。候補が無ければ nil
 function Minimap.nearestOf(kohoList: { ChumokuKoho }, x: number, z: number): string?
 	local nearest: ChumokuKoho? = nil
 	local nearestDistance = math.huge
@@ -186,11 +190,11 @@ function Minimap.nearestOf(kohoList: { ChumokuKoho }, x: number, z: number): str
 	return if nearest then nearest.id else nil
 end
 
--- 見ている味方部隊を決め直す。koho はカメラの向きの角度の中の候補（chumokuKohoOf。無ければ nil）、nearest は自分に一番近い
--- 味方部隊（nearestOf）、alive は今いる味方部隊の ID、now は今の時刻（秒）、kohoNear は候補がそばの上忍か（chumokuKohoOf の
--- 2つ目の値）。まだ選んでいないか、今の部隊がいなくなったら、すぐ候補へ（候補が無ければ一番近い部隊へ）移る。
--- 候補が無い間は今の部隊のまま。候補が今の部隊と違えば、同じ候補が ChumokuDelay 秒（そばの上忍は ChumokuNearDelay 秒）
--- 続いてから切り替える。引数の表は書き換えない
+-- 見ている対象を決め直す。koho はカメラの向きの角度の中の候補（chumokuKohoOf。無ければ nil）、nearest は今の対象がいないときの
+-- 移り先（ChumokuNidan は反対側の段の武将か、自分に一番近い武将。nearestOf）、alive は今の対象を保てる ID、now は今の時刻（秒）、
+-- kohoNear は候補がそばの上忍か（chumokuKohoOf の2つ目の値）。まだ選んでいないか、今の対象がいなくなったら、すぐ候補へ
+-- （候補が無ければ移り先へ）移る。候補が無い間は今の対象のまま。候補が今の対象と違えば、同じ候補が ChumokuDelay 秒
+-- （そばの上忍は ChumokuNearDelay 秒）続いてから切り替える。引数の表は書き換えない
 function Minimap.nextChumoku(
 	state: Chumoku,
 	koho: string?,
@@ -217,7 +221,7 @@ function Minimap.nextChumoku(
 	return { current = current, pending = koho, since = state.since }
 end
 
--- 部隊を失った上忍 id を、見ている対象の候補の ID にする
+-- 上忍か首領 id を、見ている対象の候補の ID にする
 function Minimap.joninChumokuIdOf(id: string): string
 	return Minimap.JONIN_CHUMOKU_PREFIX .. id
 end
