@@ -416,6 +416,249 @@ test("救援の部隊は、向かう拠点が無ければ担当の拠点にと�
 end)
 
 test(
+	"防衛の部隊は、担当の拠点を相手の軍に取られたら奪回に向かい、中で攻め続ける（帰還・守備・迎撃と書かない）。"
+		.. "取り返したら今までどおり守る",
+	function()
+		-- 伊賀1で峠のふもとを味方軍に取られた Teki2（防衛）。#102 の 10/28 08:14 の報告で、前は外で「帰還 → 峠のふもと」、
+		-- 中で「守備」、中に味方軍の守備がいれば「迎撃」だった（PM判断 2026-10-28 09:45 の1）
+		local kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Fumoto", "Mikatagun")
+		local shubi = { { id = "FumotoShubi", gun = "Mikatagun" :: any, position = { x = 0, z = -200 } } }
+		-- 風魔の本陣から峠のふもとへ向かう道の途中
+		local soto = butai("Boei", "Tekigun", "FumaHonjin", "Fumoto")
+		soto.atKyoten = false
+		soto.mokutekiKyoten = "Fumoto"
+		soto.position = { x = 0, z = -400 }
+		local naka = butaiIn(kyotenList, "Boei", "Tekigun", "Fumoto")
+		for _, tekiList in { {}, shubi } do
+			expect(Hoshin.decide(soto, kyotenList, tsunagariList, tekiList, PARAMS)).toEqual({
+				kind = "Kyoten",
+				kyoten = "Fumoto",
+				next = "Fumoto",
+				butai = nil,
+				position = nil,
+				riyu = "Dakkai",
+			})
+			expect(Hoshin.decide(naka, kyotenList, tsunagariList, tekiList, PARAMS)).toEqual({
+				kind = "Kyoten",
+				kyoten = "Fumoto",
+				next = nil,
+				butai = nil,
+				position = nil,
+				riyu = "Dakkai",
+			})
+		end
+		-- 風魔の本陣の中からも、峠のふもとへ奪回に向かう
+		local honjin = butaiIn(kyotenList, "Boei", "Tekigun", "FumaHonjin", "Fumoto")
+		local fromHonjin = Hoshin.decide(honjin, kyotenList, tsunagariList, {}, PARAMS)
+		expect(fromHonjin.kyoten).toBe("Fumoto")
+		expect(fromHonjin.next).toBe("Fumoto")
+		expect(fromHonjin.riyu).toBe("Dakkai")
+		-- 味方軍の防衛の部隊も同じ（川辺を敵軍に取られたら、門前から奪回に向かう）
+		setGun(kyotenList, "Kawabe", "Tekigun")
+		local mikata = Hoshin.decide(
+			butaiIn(kyotenList, "Boei", "Mikatagun", "Monzen", "Kawabe"),
+			kyotenList,
+			tsunagariList,
+			{},
+			PARAMS
+		)
+		expect(mikata.kyoten).toBe("Kawabe")
+		expect(mikata.next).toBe("Kawabe")
+		expect(mikata.riyu).toBe("Dakkai")
+		-- 取り返したら、今までどおり中で守り、近づいた相手を迎え撃つ
+		setGun(kyotenList, "Fumoto", "Tekigun")
+		expect(Hoshin.decide(naka, kyotenList, tsunagariList, {}, PARAMS).riyu).toBe("Shubi")
+		local geigeki = Hoshin.decide(naka, kyotenList, tsunagariList, shubi, PARAMS)
+		expect(geigeki.kind).toBe("Butai")
+		expect(geigeki.riyu).toBe("Geigeki")
+		expect(Hoshin.decide(soto, kyotenList, tsunagariList, {}, PARAMS).riyu).toBe("Kikan")
+	end
+)
+
+test(
+	"救援の部隊も、担当の拠点を相手の軍に取られたら奪回に向かう。救援が要る自分の軍の拠点があれば、そちらが先",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Fumoto", "Mikatagun")
+		local item = butaiIn(kyotenList, "Kyuen", "Tekigun", "FumaHonjin", "Fumoto")
+		local dakkai = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect(dakkai.kyoten).toBe("Fumoto")
+		expect(dakkai.next).toBe("Fumoto")
+		expect(dakkai.riyu).toBe("Dakkai")
+		local kawakami = find(kyotenList, "Kawakami")
+		kawakami.taikyuRate = 0.5
+		kawakami.kogeki = true
+		local kyuen = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+		expect(kyuen.kyoten).toBe("Kawakami")
+		expect(kyuen.riyu).toBe("Kyuen")
+	end
+)
+
+test(
+	"取られた担当の拠点へたどれなければ、取られた拠点のそばの相手を迎え撃たずに、道のりが一番近い自分の軍の拠点へ下がる",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		-- 峠のふもとと風魔の本陣の間の道を落石で塞ぐ。崖下・竹林・川辺は伊賀のまま、峠のふもとも伊賀に取られている
+		setGun(kyotenList, "Fumoto", "Mikatagun")
+		setGun(kyotenList, "Gakeshita", "Mikatagun")
+		setGun(kyotenList, "Kawakami", "Mikatagun")
+		block(tsunagariList, "Fumoto", "FumaHonjin", "Tekigun")
+		local teki = { { id = "FumotoShubi", gun = "Mikatagun" :: any, position = { x = 0, z = -200 } } }
+		local item = butai("Boei", "Tekigun", "FumaHonjin", "Fumoto")
+		item.atKyoten = false
+		item.position = { x = 0, z = -450 }
+		local decision = Hoshin.decide(item, kyotenList, tsunagariList, teki, PARAMS)
+		expect(decision).toEqual({
+			kind = "Kyoten",
+			kyoten = "FumaHonjin",
+			next = "FumaHonjin",
+			butai = nil,
+			position = nil,
+			riyu = "Kikan",
+		})
+	end
+)
+
+test(
+	"奪回の部隊も攻略の部隊と同じ兵站の決まりが先: 敵軍は後方を失えば突破か経路なしで待ち、後方が戻れば奪回に戻る。"
+		.. "味方軍は孤立すれば再接続か戦力不足で待つ（取られた拠点に居座らない）",
+	function()
+		local kyotenList, tsunagariList = shiken()
+		-- 試験用ステージの Teki2（防衛、担当の拠点は東）。東を味方軍に取られた
+		setGun(kyotenList, "Higashi", "Mikatagun")
+		local chuo = butaiIn(kyotenList, "Boei", "Tekigun", "Chuo", "Higashi")
+		local first = Hoshin.decide(chuo, kyotenList, tsunagariList, {}, PARAMS)
+		expect(first.kyoten).toBe("Higashi")
+		expect(first.next).toBe("Higashi")
+		expect(first.riyu).toBe("Dakkai")
+		local naka = butaiIn(kyotenList, "Boei", "Tekigun", "Higashi")
+		naka.prevKyoten = "Chuo"
+		naka.previous = first
+		local staying = Hoshin.decide(naka, kyotenList, tsunagariList, {}, PARAMS)
+		expect(staying.next).toBe(nil)
+		expect(staying.riyu).toBe("Dakkai")
+		-- 中央も取られて後方を失った。東に居座らず、帰り道を開く中央を突破する（前は東で守備のまま）
+		setGun(kyotenList, "Chuo", "Mikatagun")
+		naka.previous = staying
+		local toppa = Hoshin.decide(naka, kyotenList, tsunagariList, {}, PARAMS)
+		expect(toppa).toEqual({
+			kind = "Kyoten",
+			kyoten = "Chuo",
+			next = "Chuo",
+			butai = nil,
+			position = nil,
+			riyu = "Toppa",
+			tettai = true,
+			semesaki = "Higashi",
+		})
+		-- 中央に着いて攻めている間は突破の続き
+		local inChuo = butaiIn(kyotenList, "Boei", "Tekigun", "Chuo", "Higashi")
+		inChuo.prevKyoten = "Higashi"
+		inChuo.previous = toppa
+		local tsuzuki = Hoshin.decide(inChuo, kyotenList, tsunagariList, {}, PARAMS)
+		expect(tsuzuki.riyu).toBe("Toppa")
+		expect(tsuzuki.kyoten).toBe("Chuo")
+		expect(tsuzuki.next).toBe(nil)
+		-- 中央を取り返したら、つながった中央から東の奪回に戻り、東の中では奪回のまま（同じ拠点の間を行き来しない）
+		setGun(kyotenList, "Chuo", "Tekigun")
+		inChuo.previous = tsuzuki
+		local again = Hoshin.decide(inChuo, kyotenList, tsunagariList, {}, PARAMS)
+		expect(again.kyoten).toBe("Higashi")
+		expect(again.next).toBe("Higashi")
+		expect(again.riyu).toBe("Dakkai")
+		expect(again.tettai).toBe(nil)
+		naka.previous = again
+		expect(Hoshin.decide(naka, kyotenList, tsunagariList, {}, PARAMS).riyu).toBe("Dakkai")
+
+		-- 帰り道を開く拠点も無ければ（中央と西から敵本陣への道も塞がれた）経路なしで待ち、後方が戻れば攻略でなく奪回で攻め続ける
+		local machiList, machiTsunagari = shiken()
+		setGun(machiList, "Higashi", "Mikatagun")
+		setGun(machiList, "Chuo", "Mikatagun")
+		block(machiTsunagari, "Chuo", "TekiHonjin", "Tekigun")
+		block(machiTsunagari, "Nishi", "TekiHonjin", "Tekigun")
+		local machi = butaiIn(machiList, "Boei", "Tekigun", "Higashi")
+		machi.prevKyoten = "Chuo"
+		local keiroNashi = Hoshin.decide(machi, machiList, machiTsunagari, {}, PARAMS)
+		expect(keiroNashi.kind).toBe("Stay")
+		expect(keiroNashi.riyu).toBe("KeiroNashi")
+		expect(keiroNashi.tettai).toBe(true)
+		expect(keiroNashi.semesaki).toBe("Higashi")
+		setGun(machiList, "Chuo", "Tekigun")
+		local _, akeTsunagari = shiken()
+		block(akeTsunagari, "Nishi", "TekiHonjin", "Tekigun")
+		machi.previous = keiroNashi
+		local modori = Hoshin.decide(machi, machiList, akeTsunagari, {}, PARAMS)
+		expect(modori.kind).toBe("Kyoten")
+		expect(modori.kyoten).toBe("Higashi")
+		expect(modori.next).toBe(nil)
+		expect(modori.riyu).toBe("Dakkai")
+		expect(modori.tettai).toBe(nil)
+
+		-- 味方軍の防衛の部隊（担当の拠点は西）。西を敵軍に取られ、中にいる間に本陣との間を塞がれて孤立した
+		local mikataList, mikataTsunagari = shiken()
+		setGun(mikataList, "Nishi", "Tekigun")
+		block(mikataTsunagari, "Nishi", "MikataHonjin", "Mikatagun")
+		local mikata = butaiIn(mikataList, "Boei", "Mikatagun", "Nishi")
+		mikata.heisu = 30
+		local saisetsuzoku = Hoshin.decide(mikata, mikataList, mikataTsunagari, {}, PARAMS)
+		expect(saisetsuzoku.kyoten).toBe("Chuo")
+		expect(saisetsuzoku.riyu).toBe("Saisetsuzoku")
+		-- 中央の守備が多くて攻められなければ、戦力不足で待つ（下がれる自分の軍の拠点も無い）
+		find(mikataList, "Chuo").shubiHeisu = 60
+		local senryoku = Hoshin.decide(mikata, mikataList, mikataTsunagari, {}, PARAMS)
+		expect(senryoku.kind).toBe("Stay")
+		expect(senryoku.riyu).toBe("Senryoku")
+	end
+)
+
+test(
+	"増援を待つ防衛の上忍も、担当の拠点を取られたら奪回に向かい、動きのコードと詳細の2行目は「奪回 → {拠点}」になる",
+	function()
+		local ButaiJotai = require("./ButaiJotai")
+		local kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Fumoto", "Mikatagun")
+		local boei: Hoshin.TankiHoshin = { hoshin = "Boei", tanto = "Fumoto" }
+		local teki = { { id = "FumotoShubi", gun = "Mikatagun" :: any, position = { x = 0, z = -200 } } }
+		for _, case in
+			{
+				{ from = "FumaHonjin", next = "Fumoto" :: string? },
+				{ from = "Fumoto", next = nil :: string? },
+			}
+		do
+			for _, tekiList in { {}, teki } do
+				local decision = Hoshin.decideTanki(
+					joninIn(kyotenList, "Tekigun", case.from),
+					"Zoen",
+					nil,
+					kyotenList,
+					tsunagariList,
+					tekiList,
+					PARAMS,
+					boei
+				)
+				expect(decision.kind).toBe("Kyoten")
+				expect(decision.kyoten).toBe("Fumoto")
+				expect(decision.next).toBe(case.next)
+				expect(decision.riyu).toBe("Dakkai")
+				local jotai = ButaiJotai.joninJotaiCodeOf(decision.riyu)
+				expect(jotai).toBe("Dakkai")
+				local text = ButaiJotai.joninShosaiOf({
+					name = "敵将2",
+					jotai = jotai,
+					riyu = decision.riyu,
+					ikisaki = "峠のふもと",
+					health = 300,
+					gundan = { yobihei = 25, zanheiryoku = 30, jotai = "Zoen" },
+				})
+				expect(text.jotai).toBe("奪回 → 峠のふもと")
+				expect(text.taiki).toBe(false)
+			end
+		end
+	end
+)
+
+test(
 	"最後に着いた拠点が分からなければ、今いる道の両端から測る（近い東の中心へ寄らずに、道に沿って中央へ向かう）",
 	function()
 		local kyotenList, tsunagariList = shiken()

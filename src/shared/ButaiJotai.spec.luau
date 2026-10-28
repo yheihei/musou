@@ -236,6 +236,37 @@ test(
 )
 
 test(
+	"取られた担当の拠点を取り返す部隊は、向かう間も中にとどまって攻める間も「奪回 → {拠点}」（守備・帰還と書かない）",
+	function()
+		-- #102 の PM判断 2026-10-28 09:45 の1。前は向かう間が「帰還 → 峠のふもと」、中が「守備（峠のふもと）」だった
+		expect(
+			ButaiJotai.shosaiOf(
+				input({ jotai = "Shingun", riyu = "Dakkai", mokuhyo = "峠のふもと", ikisaki = "峠のふもと" })
+			).jotai
+		).toBe("奪回 → 峠のふもと")
+		expect(ButaiJotai.shosaiOf(input({ riyu = "Dakkai", mokuhyo = "峠のふもと" })).jotai).toBe(
+			"奪回 → 峠のふもと"
+		)
+		expect(ButaiJotai.shosaiOf(input({ riyu = "Dakkai" })).jotai).toBe("奪回")
+		-- 拠点の守備の部隊の名前でも同じ（名前と同じことを言う守備と違い、2行目を出す）
+		expect(
+			ButaiJotai.shosaiOf(
+				input({ name = "峠のふもとの守備", riyu = "Dakkai", mokuhyo = "峠のふもと" })
+			).jotai
+		).toBe("奪回 → 峠のふもと")
+		-- 交戦・交戦の順番待ちは今までどおり先
+		expect(
+			ButaiJotai.shosaiOf(
+				input({ jotai = "Kosen", aite = "味方将3の部隊", riyu = "Dakkai", mokuhyo = "峠のふもと" })
+			).jotai
+		).toBe("交戦 vs 味方将3の部隊")
+		expect(ButaiJotai.shosaiOf(input({ junban = true, riyu = "Dakkai", mokuhyo = "峠のふもと" })).jotai).toBe(
+			"交戦の順番待ち"
+		)
+	end
+)
+
+test(
 	"拠点の守備の部隊が担当の拠点を守っているだけなら、名前と同じことなので2行目を出さない。ほかの守備は守る拠点を添える",
 	function()
 		-- 配置の守備の部隊（方針の判断が担当の拠点を目指す拠点にする）と、補充で作った守備の部隊（目指す拠点が無い）
@@ -1811,7 +1842,19 @@ test(
 	"部隊を失った上忍の動きのコードは、合流・防備・挑発と単騎の動き（迎え撃ち・救援も）は理由のまま、ほかはその場で待つ",
 	function()
 		for _, riyu in
-			{ "Gouryu", "Bobi", "Chohatsu", "Koryaku", "Geigeki", "Kyuen", "Saisetsuzoku", "Toppa", "Tettai", "Kikan" }
+			{
+				"Gouryu",
+				"Bobi",
+				"Chohatsu",
+				"Koryaku",
+				"Geigeki",
+				"Kyuen",
+				"Saisetsuzoku",
+				"Toppa",
+				"Tettai",
+				"Kikan",
+				"Dakkai",
+			}
 		do
 			expect(ButaiJotai.joninJotaiCodeOf(riyu)).toBe(riyu)
 		end
@@ -1820,7 +1863,7 @@ test(
 		end
 		expect(ButaiJotai.joninJotaiCodeOf(nil)).toBe("Taiki")
 		-- 動きのコードがそのまま動きの文になる（単騎の動きのどれも「待機」にならない）
-		for _, riyu in { "Koryaku", "Geigeki", "Kyuen", "Saisetsuzoku", "Toppa", "Tettai", "Kikan" } do
+		for _, riyu in { "Koryaku", "Geigeki", "Kyuen", "Saisetsuzoku", "Toppa", "Tettai", "Kikan", "Dakkai" } do
 			local text = ButaiJotai.joninShosaiOf({
 				name = "敵将2",
 				jotai = ButaiJotai.joninJotaiCodeOf(riyu),

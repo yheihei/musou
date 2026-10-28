@@ -13,6 +13,10 @@
 -- - 救援は、耐久が上限の KyuenRate 以下に減り、攻める軍が範囲の中にいる自分の軍の拠点（救援が要る拠点。needsKyuen）のうち、
 --   道のりが一番近い拠点へ向かう。なければ担当の拠点へ戻ってとどまる
 -- - 攻略で目指せる相手の拠点が無いときも、担当の拠点へ戻ってとどまる
+-- - 防衛・救援の部隊の担当の拠点を相手の軍に取られたら、取り返しに向かう（奪回 Dakkai。#102 の PM判断 2026-10-28 09:45 の1。
+--   decideDakkai）。たどれる間は担当の拠点へ向かい、中にとどまって落とすまで攻める（取られた拠点へ「帰還」「守備」と書かない。
+--   防衛は取られた拠点のそばの相手を迎え撃たず、救援は救援が要る拠点があればそちらが先）。攻略の部隊と同じ兵站の決まり
+--   （下の孤立・撤退）を先に見て、兵站が切れれば撤退・突破・再接続・帰還を選び、居座り続けない。取り返したら今までどおり守る
 -- - 担当の拠点へたどれない（道が塞がれた、相手の拠点の先にある）ときは、道のりが一番近い自分の軍の拠点へ向かう。
 --   それも無ければその場にとどまる
 -- - 道のりは、部隊の今の位置からつながりに沿って測る。拠点の中にとどまっている部隊はその拠点から、
@@ -156,6 +160,7 @@ export type Tsunagari = {
 -- - Tettai 撤退（攻め先の後方を失い、本陣へつながった自分の軍の拠点へ下がる）
 -- - Toppa 突破（攻め先の後方を失い、帰り道を開く最初の相手の拠点へ向かうか、中で攻めている）
 -- - KeiroNashi 経路なし（行ける先が無いので待つ）
+-- - Dakkai 奪回（防衛・救援の部隊が、相手の軍に取られた担当の拠点へ向かうか、中で攻めている。#102 の PM判断 2026-10-28 09:45 の1）
 -- 部隊を出し入れするサービスが足すもの
 -- - Junban 交戦の順番待ち、Senpuku 潜伏（潜んでいる伏兵部隊）、Sashikae 目的地の差し替え（秘計・窓口）、
 --   Teishi 判断の停止（窓口の SetHoshinAI false）
@@ -173,6 +178,7 @@ export type Riyu =
 	| "Tettai"
 	| "Toppa"
 	| "KeiroNashi"
+	| "Dakkai"
 	| "Junban"
 	| "Senpuku"
 	| "Sashikae"
@@ -186,7 +192,8 @@ export type Riyu =
 --   KeiroNashi 経路なし（たどれる本陣へつながった拠点が無い）、Kiken 危険（たどれる拠点がすべて危険）、
 --   Chohatsu 挑発（目的地を差し替えられて誘い出されている）、Teishi 判断の停止（窓口の SetHoshinAI false）
 -- 上忍の Attribute の Jotai（動きのコード）は、Gouryu・Bobi・Chohatsu と単騎の動きの理由（Koryaku・Geigeki・Kyuen・Saisetsuzoku・
--- Toppa・Tettai・Kikan。#181）ならそのコード、ほかは Taiki（その場で待つ）。決めるのは ButaiJotai.joninJotaiCodeOf
+-- Toppa・Tettai・Kikan。#181。増援を待つ防衛・救援の上忍の Dakkai も）ならそのコード、ほかは Taiki（その場で待つ）。
+-- 決めるのは ButaiJotai.joninJotaiCodeOf
 export type JoninRiyu = "Gouryu" | "Bobi" | "KeiroNashi" | "Kiken" | "Chohatsu" | "Teishi"
 
 -- 判断の結果。Kyoten は拠点を目指す（next は次に向かう拠点。道筋の上で着いていれば nil）、
@@ -363,6 +370,7 @@ Hoshin.riyuList = {
 	"Tettai",
 	"Toppa",
 	"KeiroNashi",
+	"Dakkai",
 	"Junban",
 	"Senpuku",
 	"Sashikae",
@@ -1357,6 +1365,59 @@ local function decideSpecial(ctx: Context): Decision?
 	return nil
 end
 
+-- 防衛・救援の部隊の、相手の軍に取られた担当の拠点を取り返す判断（奪回 Dakkai。#102 の PM判断 2026-10-28 09:45 の1）。
+-- 担当の拠点が相手の軍の拠点でなければ（取り返した後も）nil で、今までどおり守る。救援の部隊は、救援が要る拠点へ向かえれば
+-- そちらが先（nil）。攻略の部隊と同じ兵站の決まり（decideSpecial。撤退の続き、TettaiGun の軍の攻め先の後方を失ったときの
+-- 撤退・突破、再接続の拠点で攻めている続き、孤立したときの再接続・帰還）を先に見て、無条件に居座らない。どれでもなければ、
+-- 担当の拠点へたどれれば向かうか、中にとどまって落とすまで攻める（奪回。相手の拠点の先へは進まないので、自分の軍の拠点を
+-- たどって向かう）。たどれなければ、道のりが一番近い自分の軍の拠点へ下がる（取られた拠点のそばの相手を迎え撃ちに行かない）
+local function decideDakkai(
+	butai: Butai,
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari },
+	byId: { [string]: Kyoten },
+	reach: { [string]: Reach },
+	p: Params
+): Decision?
+	local tanto = byId[butai.tanto]
+	if not tanto or tanto.gun ~= Gun.opponentOf(butai.gun) then
+		return nil
+	end
+	if
+		butai.hoshin == "Kyuen"
+		and closest(kyotenList, reach, function(kyoten)
+			return Hoshin.needsKyuen(kyoten, butai.gun, p)
+		end)
+	then
+		return nil
+	end
+	local ctx = contextOf(butai, kyotenList, tsunagariList, byId, reach, p)
+	if ctx then
+		local special = decideSpecial(ctx)
+		if special then
+			-- 経路なしで待つ間に後方が戻り、攻め先（取られた担当の拠点）を攻め続ける判断は、攻略でなく奪回と書く
+			if special.riyu == "Koryaku" and special.kyoten == tanto.id then
+				special.riyu = "Dakkai"
+			end
+			return special
+		end
+	end
+	if reach[tanto.id] then
+		return toward(reach, tanto.id, "Dakkai")
+	end
+	local home = closest(kyotenList, reach, function(kyoten)
+		return kyoten.gun == butai.gun
+	end)
+	if home then
+		local decision = toward(reach, home, "Shubi")
+		if decision.next then
+			decision.riyu = "Kikan"
+		end
+		return decision
+	end
+	return stay("KeiroNashi")
+end
+
 -- 部隊の方針から、目指す拠点か迎え撃つ相手の部隊を決める
 function Hoshin.decide(
 	butai: Butai,
@@ -1376,6 +1437,14 @@ function Hoshin.decide(
 		local special = decideSpecial(ctx)
 		if special then
 			return special
+		end
+	end
+
+	-- 防衛・救援の部隊の担当の拠点を相手の軍に取られていれば、取り返しに向かう（奪回。#102 の PM判断 2026-10-28 09:45 の1）
+	if butai.hoshin ~= "Koryaku" then
+		local dakkai = decideDakkai(butai, kyotenList, tsunagariList, byId, reach, p)
+		if dakkai then
+			return dakkai
 		end
 	end
 

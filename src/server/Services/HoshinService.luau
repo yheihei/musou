@@ -84,7 +84,7 @@
 --   GundanService が渡す）は、合流先の判断の代わりに単騎の判断（Hoshin.decideTanki）で歩かせる。突撃（率いる兵も予備兵も無い）は
 --   いつも、突破（予備兵はあるが帰る道が無い）は合流先の判断が待つ（向かえる先が無い）間だけ。合流先の判断は今までどおり求めて
 --   帳簿の再編先に渡す（突破の上忍は、帰る道が戻ったら合流先へ帰る）。道筋の次の拠点ずつ、つながりの経由点に沿って歩かせ、
---   相手の拠点の先へは進まない。理由（Koryaku・Geigeki・Kyuen・Saisetsuzoku・Toppa・Tettai・Kikan・Shubi・KeiroNashi）と
+--   相手の拠点の先へは進まない。理由（Koryaku・Geigeki・Kyuen・Saisetsuzoku・Toppa・Tettai・Kikan・Dakkai・Shubi・KeiroNashi）と
 --   目指す拠点の名前（迎え撃ちは相手の部隊の名前）を
 --   上忍の Attribute に渡す。戦うのは JoninService（交戦の距離に入った相手と戦い、戦う間は歩かない）
 -- - 増援（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）。率いる部隊を失ったが予備兵か合流中の増援がある
