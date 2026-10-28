@@ -7,6 +7,7 @@
 -- 自分の軍の支配エリアの中では、攻撃と防御が上がる（ShihaiArea.modifiersOf）。
 -- 秘計の効果（鬼神化など）の補正は、秘計 ID ごとに setHikeiHosei で足し外しする。
 -- 敵軍の上忍と首領の体力は、出撃したときのパーティーの人数で上げる（PartySize.modifiersOf）。
+-- 攻撃で減る体力（与えたダメージ）は、威力を防御で軽減し、今の体力で切った値（damageOf）。
 -- 体力が 0 になると倒れる。率いていた部隊は残し、士気だけを下げる（Butai.loseJonin）。
 -- 部隊を離れて歩く上忍（秘計の挑発で誘い出された上忍など）は、approach で目的地へ進める。
 -- 位置は水平の (x, z) で持つ。Roblox の API は使わない。
@@ -156,6 +157,15 @@ function Jonin.setHealth(jonin: Jonin, value: number): boolean
 	local wasDefeated = Jonin.isDefeated(jonin)
 	jonin.health = math.clamp(value, 0, jonin.stats.MaxHealth)
 	return not wasDefeated and Jonin.isDefeated(jonin)
+end
+
+-- 威力 power（防御で軽減する前の値）の攻撃で、jonin の体力が実際に減る量（与えたダメージ）。防御で軽減し（Stats.damage）、
+-- 今の体力で切る（止めの一撃の、体力を超えた分は数えない）。倒れているか、威力が 0 以下なら 0
+function Jonin.damageOf(jonin: Jonin, power: number): number
+	if Jonin.isDefeated(jonin) or power <= 0 then
+		return 0
+	end
+	return math.min(Stats.damage(1, power, jonin.stats.Defense), jonin.health)
 end
 
 -- 自分の軍の支配エリアの中かを書き換え、能力値を求め直す。変わったら true。

@@ -5,7 +5,9 @@ local Config = require("./Config")
 local Haichi = require("./Haichi")
 local Jonin = require("./Jonin")
 local Kishinka = require("./Kishinka")
+local Shuryosen = require("./Shuryosen")
 local Stages = require("./Stages")
+local Stats = require("./Stats")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -95,6 +97,41 @@ test("体力は 0 から最大までに収め、0 になったときだけ倒れ
 	expect(jonin.health).toBe(0)
 	expect(Jonin.isDefeated(jonin)).toBe(true)
 	expect(Jonin.setHealth(jonin, 0)).toBe(false)
+end)
+
+test(
+	"与えたダメージは、威力を防御で軽減した値を今の体力で切る（止めの一撃の超過分は数えない）",
+	function()
+		local shuryo = Jonin.new(entry("ShikenShuryo", true), { x = 0, z = 0 })
+		local keigen = Stats.damage(1, 100, shuryo.stats.Defense)
+		expect(keigen < shuryo.health).toBe(true)
+		expect(Jonin.damageOf(shuryo, 100)).toBe(keigen)
+		Jonin.setHealth(shuryo, 5)
+		expect(Jonin.damageOf(shuryo, 99999)).toBe(5)
+		expect(Jonin.damageOf(shuryo, 0)).toBe(0)
+		expect(Jonin.damageOf(shuryo, -10)).toBe(0)
+		Jonin.setHealth(shuryo, 0)
+		expect(Jonin.damageOf(shuryo, 100)).toBe(0)
+	end
+)
+
+test("止めの一撃まで当てた首領戦の記録の damage は、首領の最大の体力と同じ", function()
+	local shuryo = Jonin.new(entry("ShikenShuryo", true), { x = 0, z = 0 })
+	local max = shuryo.stats.MaxHealth
+	local kiroku = Shuryosen.new(0)
+	-- 1撃 500 の威力（防御で軽減しても体力を割り切れない）で倒れるまで当てる。最後の一撃は残りの体力より大きい
+	local power = 500
+	expect(max % Stats.damage(1, power, shuryo.stats.Defense) ~= 0).toBe(true)
+	local count = 0
+	while not Jonin.isDefeated(shuryo) and count < 100 do
+		local amount = Jonin.damageOf(shuryo, power)
+		Jonin.setHealth(shuryo, shuryo.health - amount)
+		Shuryosen.hit(kiroku, 1, amount, true)
+		count += 1
+	end
+	expect(Jonin.isDefeated(shuryo)).toBe(true)
+	expect(kiroku.hits).toBe(count)
+	expect(kiroku.damage).toBeNear(max)
 end)
 
 test("味方軍の上忍と首領は、体力・攻撃・防御に味方軍の倍率を掛ける", function()

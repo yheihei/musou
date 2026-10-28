@@ -676,7 +676,8 @@ local function registerDebugCommands()
 		"DumpShuryosen",
 		"",
 		"この出撃（決着の後は最後の出撃）の首領戦の記録を JSON で返す（#134 の比べる確認用）。bunri は置いた位置（A か B）、"
-			.. "kiroku の shuryo は首領に当たったプレイヤーの攻撃の数 hits と体力の推移 kenko（[秒, 体力]）、honjin は本陣の耐久の推移、"
+			.. "kiroku の shuryo は首領に当たったプレイヤーの攻撃の数 hits と与えたダメージの合計 damage（止めの一撃の、体力を超えた分は"
+			.. "数えない）と体力の推移 kenko（[秒, 体力]）、honjin は本陣の耐久の推移、"
 			.. "shuryosen は首領から Shuryosen 節の Kyori の内に出撃メンバーがいた秒と回数、gekiha の makizoe はその間に倒れた"
 			.. "敵軍の下忍の個体（巻き添え）、jikan は出撃メンバーごとの本陣の中と外・交戦・移動・空待ちの秒、hanno は首領が初めて狙った・"
 			.. "型を出した秒と迎え撃ち、tsuiseki は守備の個体が追い始めた・戻り始めた・戻り終えた・往復した回数と担当の位置から離れた数、"

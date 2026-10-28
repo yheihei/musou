@@ -11,7 +11,7 @@
 -- - 首領の戻る位置は本陣の中心。setShuryoIchi で本陣の範囲の中の位置に差し替えられる（#134 の本陣の守備と首領を離す比較で
 --   HonjinBunriService が使う）。個体が出ていなければデータの位置もすぐ移す。出撃し直すと外れる
 -- - 被ダメージの受け口は damage の1つ。プレイヤーの攻撃（CombatService）も秘計（大火計・爆破罠）もここを通す。
---   与ダメージは威力を防御で軽減したもの（Stats.damage）。damaged で、個体に反応（吹き飛びなど）を始めさせる
+--   与ダメージは威力を防御で軽減し、今の体力で切ったもの（Jonin.damageOf）。damaged で、個体に反応（吹き飛びなど）を始めさせる
 -- - 体力が 0 になった上忍は倒れる。率いていた部隊は残し、士気だけ下げる（ButaiService.loseJonin）。
 --   倒したプレイヤー（攻撃した人）がいれば、その人の撃破数に1を足す。defeated で、倒した人と一緒に知らせる（両軍、首領を含む）
 -- - 体力が変わったら healthChanged、個体として出入りしたら kotaiChanged で知らせる（戦況の台詞の SenkyoSerifuService が受ける）
@@ -291,7 +291,7 @@ local defeatedEvent = Instance.new("BindableEvent")
 -- 上忍か首領が倒れたときに、そのキャラクター ID と、倒したプレイヤー（いなければ nil）で発火する。両軍、首領も含む
 JoninService.defeated = defeatedEvent.Event
 local damagedEvent = Instance.new("BindableEvent")
--- damage でダメージを与えたときに、キャラクター ID・与えたダメージ・反応の中身（Hit。無ければ nil）・
+-- damage でダメージを与えたときに、キャラクター ID・与えたダメージ（今の体力で切った、実際に減った体力）・反応の中身（Hit。無ければ nil）・
 -- 攻撃したプレイヤー（いなければ nil）で発火する
 JoninService.damaged = damagedEvent.Event
 local healthChangedEvent = Instance.new("BindableEvent")
@@ -541,15 +541,17 @@ function JoninService.setHealth(id: string, value: number, attacker: Player?): b
 end
 
 -- 上忍か首領の被ダメージの受け口。プレイヤーの攻撃も秘計もここを通す。
--- power は防御で軽減する前の威力（技の倍率 × 攻撃。秘計は Config.luau の威力）。与ダメージは Stats.damage で防御で軽減する。
+-- power は防御で軽減する前の威力（技の倍率 × 攻撃。秘計は Config.luau の威力）。与ダメージは Stats.damage で防御で軽減し、
+-- 今の体力で切る（Jonin.damageOf。止めの一撃の、体力を超えた分は数えない）。
 -- attacker は攻撃したプレイヤー（倒したら撃破数に数える。NPC の秘計などは nil）、hit を渡すと個体が反応する。
--- 与えたダメージと、これで倒れたかを返す。いないか倒れていれば 0 と false
+-- 与えたダメージ（実際に減った体力。damaged で知らせる量も同じ）と、これで倒れたかを返す。いないか倒れていれば 0 と false。
+-- 前は体力で切る前の値を返して知らせ、止めの一撃では首領戦の記録（HonjinBunriService）の damage に超過分が入った
 function JoninService.damage(id: string, power: number, attacker: Player?, hit: Hit?): (number, boolean)
 	local jonin = find(id)
 	if not jonin or Jonin.isDefeated(jonin) or power <= 0 then
 		return 0, false
 	end
-	local amount = Stats.damage(1, power, jonin.stats.Defense)
+	local amount = Jonin.damageOf(jonin, power)
 	JoninService.setHealth(id, jonin.health - amount, attacker)
 	damagedEvent:Fire(id, amount, hit, attacker)
 	return amount, Jonin.isDefeated(jonin)
