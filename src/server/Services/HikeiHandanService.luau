@@ -4,7 +4,8 @@
 -- 持ち込みは、出撃したときに HikeiService が配置の構成（Haichi.mochikomiOf）から決める。
 --
 -- - 判断は JoninKotaiService.setHikeiDecider で登録する。考える間隔（Config.luau の Jittaikaken 節の Interval）ごとに、
---   倒れていない敵軍の上忍と首領ごとに呼ばれる（個体として出ていなくても呼ばれ、窓口の SetJoninAI false の間は呼ばれない）
+--   倒れていない敵軍の上忍と首領ごとに呼ばれる（個体として出ていなくても呼ばれる。窓口の SetJoninAI false の間と、
+--   伏兵の奇襲のきっかけの隙の間（#113。JoninService.isAtozusari）は呼ばれない）
 -- - 上忍と首領ごとに Interval 秒に1回だけ判断する。敵軍のだれかが使ってから UseInterval 秒の間は、敵軍のだれも判断しない
 -- - 判断するときは様子の要約（率いる部隊が交戦中か、鬼神化しているか、体力、戦場のプレイヤーとほかの上忍・首領の
 --   位置と、強化の秘計の効果中か、誘い出されているか）を作り、使える秘計から条件のそろった秘計を選ぶ
