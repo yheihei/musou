@@ -1461,7 +1461,8 @@ local function registerDebugCommands()
 			.. "#99 の落石の岩の確かめに、増援ごとの、迂回路が無いので岩の手前で待っている秒 iwaMachi と、将と増援ごとの、軍を止める"
 			.. "岩ごとの岩の並びの真ん中の線からの距離 iwa（+ は区間の kyotenB の側。将と増援の符号が同じなら岩の同じ側）。"
 			.. "#114 の将へ向かえない増援の確かめに、増援ごとの道の様子 michi（Hashiru 走る・Matsu 岩の手前で待つ・Kikan 帰る・"
-			.. "KeiroNashi その場で待つ）と帰る拠点 kikan と、その場で待っている秒 keiroNashi",
+			.. "KeiroNashi その場で待つ）と帰る拠点 kikan と、その場で待っている秒 keiroNashi。#181 の壁越しの合流の確かめに、増援ごとの、"
+			.. "データの位置と将の位置の間を隔てるもの saegiri（Iwa 落石の岩・Kabe 道の障壁の壁。隔てていれば合流の距離の内でも合流しない）",
 		function()
 			local current = state
 			if not current then

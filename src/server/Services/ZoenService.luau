@@ -47,6 +47,12 @@
 --     まま数える（二重の返却・二重の合流をしない）
 --   - 合流: データが合流の距離の内でも、データの位置から将の位置へのまっすぐの線が岩を横切るなら合流しない（待つ上限の合流も。
 --     Zoen.gouryuOf の iwagoshi。岩越しに合流させない）
+-- - 道の障壁の壁（#181 の PM判断 2026-10-28 17:45「道の障壁で隔てられたままの合流は成立させない」）。障壁を置いている間は、
+--   データの位置から将の位置へのまっすぐの線を壁（落石地点の狭めの岩を含む）が隔てても合流しない（待つ上限の合流も。
+--   Zoen.gouryuOf の kabegoshi）。岩と壁は saegiriOf で、部隊どうしの交戦の始まり（ButaiService の saegiruOf）と同じく
+--   Rakuseki.saegiriOf と MichiShohekiService.mitooshi で見る（角をかすめるだけの線は隔てない）。隔てられた間も今までの追いかけで
+--   走り（部隊のデータの道筋は範囲の中だけを通る）、将の側に来るか障壁を外した次の間隔で合流する。DumpZoenKotai の増援ごとの
+--   saegiri（Iwa・Kabe）で読む
 -- - 将へ向かえない増援（#114 の PM判断 2026-10-27 11:46 の3。決まりは Zoen.luau の冒頭と Zoen.michiHandanOf）。拠点の所属
 --   （KyotenService.list の拠点ごとの軍）が前の間隔から変わったら、走る増援も将への道筋を求め直す。将への道筋が無く、岩のためでも
 --   ないなら、本陣へもたどれる一番近い自分の軍の拠点（HoshinService.zoenKikanOf）へ道に沿って帰らせ（部隊の理由は Kikan、目指すのは
@@ -84,6 +90,7 @@ local GeninKotaiService = require(script.Parent.GeninKotaiService)
 local HoshinService = require(script.Parent.HoshinService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
+local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local RakusekiService = require(script.Parent.RakusekiService)
 
 -- 軍団ごとの便と合流の数。bin は出した便の数、binHei は出した兵の合計、gouryu は合流した便の数、gouryuHei は合流した兵の合計、
@@ -472,6 +479,14 @@ local function narabiOf(gun: Gun.Gun): { Rakuseki.Narabi }
 	return list
 end
 
+-- 増援のデータの位置 position と将の位置 target の間を隔てるもの（Rakuseki.saegiriOf）。岩は増援の軍を止める落石の岩の並び narabi
+-- （縁ちょうどまで。#99）、壁は道の障壁を置いている間だけ MichiShohekiService.mitooshi（#181 の PM判断 2026-10-28 17:45。部隊どうしの
+-- 交戦の始まり（ButaiService の saegiruOf）と同じ見方）。両方なら Iwa、どちらも無ければ nil
+local function saegiriOf(narabi: { Rakuseki.Narabi }, position: Butai.Point, target: Butai.Point): Rakuseki.Saegiri?
+	local kabe = if MichiShohekiService.isActive() then MichiShohekiService.mitooshi else nil
+	return Rakuseki.saegiriOf(narabi, kabe, position.x, position.z, target.x, target.z)
+end
+
 -- 拠点の所属（拠点 ID と軍を ID の順につないだ文）。前の間隔から変わったら、走る増援も将への道筋を求め直す（#114 の PM判断
 -- 2026-10-27 11:46 の3）
 local function shozokuKey(): string
@@ -847,10 +862,10 @@ function ZoenService.step(current: Gundan.State, gundan: Gundan.Gundan, jonin: J
 			continue
 		end
 		local target, ledId = targetOf()
-		-- 将との間を岩が隔てていれば、合流の距離の内でも合流しない（待つ上限も数えない。#99）
-		local iwagoshi = #narabi > 0
-			and Rakuseki.yokogiru(narabi, butai.position.x, butai.position.z, target.x, target.z, 0)
-		if Zoen.isGouryu(butai.position, target) and not iwagoshi then
+		-- 将との間を岩か道の障壁の壁が隔てていれば、合流の距離の内でも合流しない（待つ上限も数えない。#99・#181 の PM判断
+		-- 2026-10-28 17:45）
+		local saegiri = saegiriOf(narabi, butai.position, target)
+		if Zoen.isGouryu(butai.position, target) and saegiri == nil then
 			tochakuAtOf[zoenId] = tochakuAtOf[zoenId] or now
 		else
 			tochakuAtOf[zoenId] = nil
@@ -869,7 +884,8 @@ function ZoenService.step(current: Gundan.State, gundan: Gundan.Gundan, jonin: J
 			tochakuAt = tochakuAt,
 			now = now,
 			kotaiMachi = kotaiMachiEnabled,
-			iwagoshi = iwagoshi,
+			iwagoshi = saegiri == "Iwa",
+			kabegoshi = saegiri == "Kabe",
 		})
 		if ok then
 			-- 見えている兵 0 なら、最後の出し入れの判断のデータの位置からプレイヤーまでの距離と目標で手がかりを選ぶ（#181 の残件）
@@ -1049,12 +1065,14 @@ end
 -- あれば部隊）の位置、zoen は合流する前の増援の部隊ごとのデータの距離 data・道の様子 michi と帰っている拠点 kikan（#114）・
 -- 見えている兵の距離 kotai（近い順）・データが合流の距離に
 -- 入ってからの秒 machi・見えている兵のうち狙う相手を持つ兵の名前と狙い nerai（PM判断 2026-10-23 11:45 で、合流を優先する間は空）・
--- 将から KotaiGouryuKyori より遠い兵の狙いと届かなかった理由の手がかり tooi（遠い順）、butai は率いる部隊の見えている兵の、部隊の
--- 位置からの距離（近い順。合流した兵が取り残されていないかを見る）
+-- 将から KotaiGouryuKyori より遠い兵の狙いと届かなかった理由の手がかり tooi（遠い順）・データの位置と将の位置の間を隔てるもの
+-- saegiri（Iwa・Kabe。隔てていれば合流の距離の内でも合流しない。#181 の PM判断 2026-10-28 17:45）、butai は率いる部隊の見えている
+-- 兵の、部隊の位置からの距離（近い順。合流した兵が取り残されていないかを見る）
 function ZoenService.kotaiJokyoOf(gundan: Gundan.Gundan, jonin: Jonin.Jonin, now: number): { [string]: any }
 	local led = gundan.butai
 	local ledButai = if led then ButaiService.get(led) else nil
 	local target = if ledButai then ledButai.position else jonin.position
+	local narabi = narabiOf(gundan.gun)
 	local function distancesOf(points: { { x: number, z: number } }, center: Butai.Point): { number }
 		local list = {}
 		for _, point in points do
@@ -1092,6 +1110,8 @@ function ZoenService.kotaiJokyoOf(gundan: Gundan.Gundan, jonin: Jonin.Jonin, now
 				machi = if tochakuAt then round(now - tochakuAt) else nil,
 				nerai = nerai,
 				tooi = tooiOf(zoenId, target),
+				-- データの位置と将の位置の間を隔てるもの（#181 の PM判断 2026-10-28 17:45。合流の判断と同じ見方）
+				saegiri = saegiriOf(narabi, butai.position, target),
 			})
 		end
 	end

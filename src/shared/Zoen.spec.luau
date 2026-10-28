@@ -1,6 +1,8 @@
 --!strict
 local Config = require("./Config")
 local Gundan = require("./Gundan")
+local Haichi = require("./Haichi")
+local MichiShoheki = require("./MichiShoheki")
 local Rakuseki = require("./Rakuseki")
 local Zoen = require("./Zoen")
 local testkit = require("@testkit")
@@ -964,5 +966,163 @@ test(
 			now = 100,
 			iwagoshi = false,
 		}, PARAMS)).toBe(true)
+	end
+)
+
+-- 試験用ステージに道の障壁を置いたときの通れる範囲（MichiShohekiService が出撃したときに区画の目印から作る入力と同じ。目印の位置は
+-- 構成の shikenMejirushi。Rakuseki.spec の shikenKabe と同じ作り方）
+local function shikenHani(): MichiShoheki.TsukoHani
+	local haichi = Haichi.get("Test") :: Haichi.Haichi
+	local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
+	local kyoten: { MichiShoheki.NyuryokuKyoten } = {}
+	for _, item in haichi.kyoten do
+		local ichi = mejirushi.kyoten[item.id]
+		table.insert(kyoten, { id = item.id, x = ichi.x, z = ichi.z, sizeX = ichi.sizeX, sizeZ = ichi.sizeZ })
+	end
+	local tsunagari: { MichiShoheki.NyuryokuTsunagari } = {}
+	for _, item in mejirushi.tsunagari do
+		table.insert(tsunagari, { kyotenA = item.kyotenA, kyotenB = item.kyotenB, keiyuten = item.keiyuten })
+	end
+	local shutsugeki: { MichiShoheki.NyuryokuChiten } = {}
+	for index, item in mejirushi.shutsugekiChiten or {} do
+		table.insert(shutsugeki, { id = tostring(index), x = item.x, z = item.z })
+	end
+	local taihi: { MichiShoheki.NyuryokuChiten } = {}
+	for _, item in mejirushi.taihiChiten or {} do
+		table.insert(taihi, { id = item.id, x = item.x, z = item.z })
+	end
+	local rakuseki: { MichiShoheki.NyuryokuRakuseki } = {}
+	for _, item in mejirushi.rakusekiChiten do
+		table.insert(rakuseki, { id = item.id, kyotenA = item.kyotenA, kyotenB = item.kyotenB, x = item.x, z = item.z })
+	end
+	local hani = MichiShoheki.build({
+		kyoten = kyoten,
+		tsunagari = tsunagari,
+		shutsugeki = shutsugeki,
+		taihi = taihi,
+		rakuseki = rakuseki,
+	})
+	expect(#hani.mondai).toBe(0)
+	return hani
+end
+
+-- ZoenService.step と同じく、増援のデータの位置 position と将の位置 target の間を隔てるものを Rakuseki.saegiriOf で見て（岩は無い。
+-- 壁は道の障壁を置いている間だけで、kabe が nil なら外した後）、Zoen.gouryuOf に渡す。tochakuAt は 0
+local function gouryuKabe(
+	position: Zoen.Point,
+	target: Zoen.Point,
+	kabe: Rakuseki.Mitooshi?,
+	kotai: { Zoen.Point }?,
+	now: number?
+): (boolean, Zoen.GouryuRiyu)
+	local saegiri = Rakuseki.saegiriOf({}, kabe, position.x, position.z, target.x, target.z)
+	return Zoen.gouryuOf({
+		position = position,
+		target = target,
+		kotai = kotai or {},
+		tochakuAt = 0,
+		now = now or 0,
+		iwagoshi = saegiri == "Iwa",
+		kabegoshi = saegiri == "Kabe",
+	}, PARAMS)
+end
+
+test(
+	"壁（#181 の PM判断 2026-10-28 17:45「道の障壁で隔てられたままの合流は成立させない」）: 道の障壁を置いた試験用ステージで、"
+		.. "中央の拠点の味方本陣への道の門（x -20〜20）の東の脇の柵を挟んだ、道の上の増援 (19, 47) と拠点の中の将 (29, 41)（間は "
+		.. "11.7 で合流の距離の内）は、ZoenService と同じく Rakuseki.saegiriOf で見ると Kabe なので、見えている兵の有無・待つ上限・"
+		.. "兵を待たない比べる設定に関わらず合流しない。障壁を外せば同じ位置で合流し、置いたままでも部隊のデータの道筋"
+		.. "（MichiShoheki.route）を走れば門を回って将の側で合流する。帳簿は隔てられた間は合流中のまま、合流は1回だけ",
+	function()
+		local hani = shikenHani()
+		local function kabe(ax: number, az: number, bx: number, bz: number): boolean
+			return MichiShoheki.segmentClear(hani, ax, az, bx, bz, 0)
+		end
+		local michi, sho = { x = 19, z = 47 }, { x = 29, z = 41 }
+		expect(MichiShoheki.contains(hani, michi.x, michi.z, 0)).toBe(true)
+		expect(MichiShoheki.contains(hani, sho.x, sho.z, 0)).toBe(true)
+		expect(Zoen.isGouryu(michi, sho, PARAMS)).toBe(true)
+		expect(Rakuseki.saegiriOf({}, kabe, michi.x, michi.z, sho.x, sho.z)).toBe("Kabe")
+		-- 隔てられた間は、見えている兵がいない・将の近くにいる・遠くて待つ上限を過ぎた・兵を待たない設定のどれでも合流しない
+		expect({ gouryuKabe(michi, sho, kabe) }).toEqual({ false, "Kabegoshi" })
+		expect({ gouryuKabe(michi, sho, kabe, { { x = 22, z = 50 } }) }).toEqual({ false, "Kabegoshi" })
+		expect({ gouryuKabe(michi, sho, kabe, { { x = 0, z = 70 } }, 100) }).toEqual({ false, "Kabegoshi" })
+		expect({
+			Zoen.gouryuOf({
+				position = michi,
+				target = sho,
+				kotai = {},
+				tochakuAt = 0,
+				now = 100,
+				kotaiMachi = false,
+				kabegoshi = true,
+			}, PARAMS),
+		}).toEqual({ false, "Kabegoshi" })
+		-- 岩と壁の両方が隔てれば Iwagoshi（Rakuseki.saegiriOf と同じく岩を先に見る）
+		expect({
+			Zoen.gouryuOf({
+				position = michi,
+				target = sho,
+				kotai = {},
+				now = 0,
+				iwagoshi = true,
+				kabegoshi = true,
+			}, PARAMS),
+		}).toEqual({ false, "Iwagoshi" })
+		-- 障壁を外せば（壁を見ない）、同じ位置で今までどおり合流する
+		expect({ gouryuKabe(michi, sho, nil) }).toEqual({ true, "Gouryu" })
+		-- 障壁を置いたまま、部隊のデータの道筋（ButaiService が MichiShohekiService.route で直す）を増援の速さで間隔ごとに進めると、
+		-- 門の内側の口を回り、将の側で合流の距離に入って合流する。合流した位置と将の間は隔てられていない
+		local route = MichiShoheki.route(hani, michi.x, michi.z, { sho })
+		expect(#route >= 2).toBe(true)
+		expect(route[#route]).toEqual(sho)
+		local ippo = PARAMS.Speed * Config.Butai.MoveInterval
+		local here, index, kai = michi, 1, 0
+		local gouryuAt: Zoen.Point? = nil
+		while index <= #route and kai < 20 do
+			kai += 1
+			local nokori = ippo
+			while nokori > 0 and index <= #route do
+				local saki = route[index]
+				local dx, dz = saki.x - here.x, saki.z - here.z
+				local kyori = math.sqrt(dx * dx + dz * dz)
+				if kyori <= nokori then
+					here = { x = saki.x, z = saki.z }
+					nokori -= kyori
+					index += 1
+				else
+					here = { x = here.x + dx * nokori / kyori, z = here.z + dz * nokori / kyori }
+					nokori = 0
+				end
+			end
+			if gouryuKabe(here, sho, kabe) then
+				gouryuAt = here
+				break
+			end
+		end
+		expect(gouryuAt ~= nil).toBe(true)
+		local at = gouryuAt :: Zoen.Point
+		expect(Zoen.isGouryu(at, sho, PARAMS)).toBe(true)
+		expect(Rakuseki.saegiriOf({}, kabe, at.x, at.z, sho.x, sho.z)).toBe(nil)
+		expect(kai > 1).toBe(true)
+		-- 帳簿: 隔てられた間は合流中の増援のまま（将の部隊に先取りせず、予備兵へも戻さない）。将の側で合流したら1回だけ移し、
+		-- 2回目の合流・増援の部隊を戦場から外す返却では戻さない
+		local state = saikiState(60)
+		local gundan = Gundan.get(state, "Teki1") :: Gundan.Gundan
+		expect(Gundan.douki(state, "Teki1", 25)).toBe(5)
+		local zanheiryoku = Gundan.zanheiryokuOf(gundan)
+		expect(Gundan.zoen(state, "Teki1", "Teki1Zoen1", 5)).toBe(5)
+		expect(Gundan.isZoen(state, "Teki1Zoen1")).toBe(true)
+		expect(Gundan.zoenHeisuOf(gundan)).toBe(5)
+		expect(gundan.heisu.Teki1).toBe(25)
+		expect(gundan.yobihei).toBe(55)
+		expect((Gundan.gouryu(state, "Teki1Zoen1") :: Gundan.GouryuMove).amount).toBe(5)
+		expect(Gundan.gouryu(state, "Teki1Zoen1")).toBe(nil)
+		expect(Gundan.removeButai(state, "Teki1Zoen1", "Henkyaku")).toBe(0)
+		expect(gundan.heisu.Teki1).toBe(30)
+		expect(gundan.yobihei).toBe(55)
+		expect(Gundan.zoenHeisuOf(gundan)).toBe(0)
+		expect(Gundan.zanheiryokuOf(gundan)).toBe(zanheiryoku)
+		expect(#Gundan.kensa(state)).toBe(0)
 	end
 )

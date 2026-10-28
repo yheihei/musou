@@ -22,6 +22,11 @@
 --   KotaiMachi 秒たったら、遠い個体が残っていても合流する（合流を止め続けない）。増援の個体の歩く速さは、走る間だけ増援の部隊の
 --   速さ（Speed）にそろえ、合流したら下忍の速さに戻す（GeninKotaiService。全下忍を速くしない）。合流する前の増援の兵は将の部隊の
 --   兵数に入れない（先取りしない）
+-- - 壁越しの合流（gouryuOf の kabegoshi。#181 の PM判断 2026-10-28 17:45「道の障壁で隔てられたままの合流は成立させない」。見える壁を
+--   補充だけが越えると、兵站・遮蔽の意味が分かりにくくなるため）: 道の障壁を置いている間、データの位置から将の位置へのまっすぐの線を
+--   壁（柵・岩壁・落石地点の狭めの岩）が隔てれば、合流の距離の内でも待つ上限でも合流しない。隔てるかの見方は、部隊どうしの交戦の
+--   始まりと同じ Rakuseki.saegiriOf（壁は MichiShohekiService.mitooshi。角をかすめるだけの線は隔てない）。隔てられた間も今までの
+--   追いかけで将へ走り（部隊のデータの道筋は範囲の中だけを通るので、門や狭めの岩の脇を回る）、将の側に来るか障壁を外せば合流する
 -- - 走る間の狙い（neraiOsaeOf。#181 の PM判断 2026-10-23 11:45「増援として移動中の兵は、敵味方共通で合流を優先し、近くの
 --   プレイヤーや他部隊を自発的に追って攻撃しない」）: 合流する前の増援の部隊の個体は、プレイヤーも個体戦の相手も狙わず、増援の
 --   部隊について将へ走る（EnemyService）。被弾・のけぞり・撃破はふだんどおり。合流したら（将の部隊の個体になったら）今までの
@@ -104,11 +109,15 @@ export type GouryuInput = {
 	kotaiMachi: boolean?,
 	-- データの位置から将の位置へのまっすぐの線が、増援の軍を止める落石の岩の並びを横切るか（#99。岩越しに合流しない）。省くと横切らない
 	iwagoshi: boolean?,
+	-- 道の障壁を置いている間に、データの位置から将の位置へのまっすぐの線を壁（落石地点の狭めの岩を含む）が隔てるか（#181 の
+	-- PM判断 2026-10-28 17:45。壁越しに合流しない）。省くと隔てない
+	kabegoshi: boolean?,
 }
 
 -- 合流の判断の理由。Tochu はデータがまだ合流の距離の外、KotaiMachi は見えている兵を待っている、Gouryu は合流する、
--- Machikiri は待つ秒数の上限で遠い兵を残して合流する、Iwagoshi は合流の距離の内だが将との間を落石の岩が隔てる（合流しない。#99）
-export type GouryuRiyu = "Tochu" | "KotaiMachi" | "Gouryu" | "Machikiri" | "Iwagoshi"
+-- Machikiri は待つ秒数の上限で遠い兵を残して合流する、Iwagoshi は合流の距離の内だが将との間を落石の岩が隔てる（合流しない。#99）、
+-- Kabegoshi は合流の距離の内だが将との間を道の障壁の壁が隔てる（合流しない。#181）
+export type GouryuRiyu = "Tochu" | "KotaiMachi" | "Gouryu" | "Machikiri" | "Iwagoshi" | "Kabegoshi"
 
 -- 走る増援の道の様子（michiHandanOf。#99 の PM判断 2026-10-23 17:45・#114 の PM判断 2026-10-27 11:46 の3）。Hashiru は将へ
 -- 走っている、Matsu は将への道が落石の岩のためだけに無いので今いる側で待っている、Kikan は将へ向かえないので自分の軍の拠点へ
@@ -301,7 +310,8 @@ function Zoen.kotaiKyoriOf(kotai: { Point }, target: Point): number?
 end
 
 -- 合流するか（決まりは冒頭のコメント）。合流するかと、理由を返す。将との間を落石の岩が隔てていれば（iwagoshi）、合流の距離の内でも
--- 見えている兵を待つ上限でも合流しない（#99 の PM判断 2026-10-23 17:45。岩越しに合流させない）
+-- 見えている兵を待つ上限でも合流しない（#99 の PM判断 2026-10-23 17:45。岩越しに合流させない）。道の障壁の壁が隔てていても
+-- （kabegoshi）同じ（#181 の PM判断 2026-10-28 17:45。壁越しに合流させない。岩と壁の両方なら Iwagoshi）
 function Zoen.gouryuOf(input: GouryuInput, params: Params?): (boolean, GouryuRiyu)
 	local p = paramsOf(params)
 	if not Zoen.isGouryu(input.position, input.target, p) then
@@ -309,6 +319,9 @@ function Zoen.gouryuOf(input: GouryuInput, params: Params?): (boolean, GouryuRiy
 	end
 	if input.iwagoshi then
 		return false, "Iwagoshi"
+	end
+	if input.kabegoshi then
+		return false, "Kabegoshi"
 	end
 	local farthest = Zoen.kotaiKyoriOf(input.kotai, input.target)
 	if input.kotaiMachi == false or farthest == nil or farthest <= p.KotaiGouryuKyori then
