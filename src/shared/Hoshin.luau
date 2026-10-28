@@ -6,7 +6,10 @@
 -- - 攻略は、今いる拠点からつながりをたどった先の、道のりが一番近い相手の軍の拠点を目指す
 -- - 防衛は、担当の拠点（配置で始まる拠点）の中心から GeigekiDistance 以内に来た相手の部隊のうち、
 --   拠点に一番近い部隊を迎え撃つ（まっすぐ向かう道筋が自分の軍を止める落石の岩を横切る相手は除く。#99）。
---   いなければ担当の拠点へ戻ってとどまる
+--   いなければ担当の拠点へ戻ってとどまる。
+--   迎え撃つ部隊は、担当の拠点の中か中心から GeigekiDistance の中にいれば相手の部隊へまっすぐ向かい、その外にいれば担当の拠点へ
+--   道に沿って向かう（理由は迎え撃ちのまま。担当の拠点へたどれなければ迎え撃たずに戻る。boeiGeigeki。#102 の PM判断 2026-10-28
+--   09:45 の3。増援の合流で作り直した部隊も、増援を待つ防衛の上忍と同じ道筋で向かう）
 -- - 救援は、耐久が上限の KyuenRate 以下に減り、攻める軍が範囲の中にいる自分の軍の拠点（救援が要る拠点。needsKyuen）のうち、
 --   道のりが一番近い拠点へ向かう。なければ担当の拠点へ戻ってとどまる
 -- - 攻略で目指せる相手の拠点が無いときも、担当の拠点へ戻ってとどまる
@@ -191,8 +194,9 @@ export type JoninRiyu = "Gouryu" | "Bobi" | "KeiroNashi" | "Kiken" | "Chohatsu" 
 -- tettai は撤退の続き（撤退・突破と、撤退の途中の経路なし）の判断か。行き先に着くまで続ける。
 -- semesaki は撤退の続きの判断で、後方を失った攻め先（相手の本陣か通常拠点。分かれば。経路なしで待つ間に後方が戻ったかを見る。
 -- 離れる相手を決めるときの、元の攻め先）。
--- 増援を待つ防衛の上忍の迎え撃ち（decideTanki の mode Zoen。理由は Geigeki）は、Butai でも kyoten に担当の拠点を添え、担当の拠点へ
--- 道に沿って向かう間は Kyoten に迎え撃つ相手の butai と position を残す
+-- 防衛の迎え撃ち（理由は Geigeki）は、担当の拠点へ道に沿って向かう間（担当の拠点から離れている）は Kyoten に迎え撃つ相手の butai と
+-- position を残す（#102 の PM判断 2026-10-28 09:45 の3。前は増援を待つ防衛の上忍だけ）。増援を待つ防衛の上忍の迎え撃ち
+-- （decideTanki の mode Zoen）は、Butai でも kyoten に担当の拠点を添える
 export type Decision = {
 	kind: "Kyoten" | "Butai" | "Stay",
 	kyoten: string?,
@@ -528,6 +532,37 @@ end
 local function asTettai(decision: Decision, semesaki: string?): Decision
 	decision.tettai = true
 	decision.semesaki = semesaki
+	return decision
+end
+
+-- 防衛の部隊 butai（増援で進軍を続ける防衛の上忍も。decideTanki の mode Zoen）が、担当の拠点 tanto の中心から GeigekiDistance の
+-- 中に来た相手の部隊 target を迎え撃つ判断。担当の拠点から離れた所から、相手の部隊へまっすぐ向かわない（道の無い所を横切って
+-- 近道しない。#181 の 10/23 に上忍に入れた決まりを、#102 の PM判断 2026-10-28 09:45 の3「増援合流で再編した防衛部隊も、担当拠点
+-- から離れている間は単騎と同じ道路沿い帰還を先に行う」で部隊にも使う。配置の部隊も増援の合流で作り直した部隊も同じ決まりなので、
+-- 合流の前後で向かう道筋が変わらない）
+-- - 担当の拠点の中か、担当の拠点の中心から GeigekiDistance の中（迎え撃つ相手のいる範囲）にいれば、相手の部隊の今の位置へ
+--   まっすぐ向かう（kind Butai）
+-- - その外にいれば、担当の拠点へ道に沿って向かう（kind Kyoten、理由は Geigeki のまま。butai と position も残す。範囲に入れば相手へ）
+-- - その外で担当の拠点へたどれなければ nil（迎え撃たない。呼ぶ側が担当の拠点か道のりが一番近い自分の軍の拠点へ戻す）
+local function boeiGeigeki(butai: Butai, tanto: Kyoten, target: Teki, reach: { [string]: Reach }, p: Params): Decision?
+	local position = { x = target.position.x, z = target.position.z }
+	local naka = butai.atKyoten and butai.kyoten == tanto.id
+	if naka or distance(butai.position.x, butai.position.z, tanto.x, tanto.z) <= p.GeigekiDistance then
+		return {
+			kind = "Butai",
+			kyoten = nil,
+			next = nil,
+			butai = target.id,
+			position = position,
+			riyu = "Geigeki",
+		}
+	end
+	if not reach[tanto.id] then
+		return nil
+	end
+	local decision = toward(reach, tanto.id, "Geigeki")
+	decision.butai = target.id
+	decision.position = position
 	return decision
 end
 
@@ -1368,15 +1403,12 @@ function Hoshin.decide(
 				end
 			end
 			if best then
-				local target = best :: Teki
-				return {
-					kind = "Butai",
-					kyoten = nil,
-					next = nil,
-					butai = target.id,
-					position = { x = target.position.x, z = target.position.z },
-					riyu = "Geigeki",
-				}
+				-- 担当の拠点から離れていれば、担当の拠点へ道に沿って向かう（#102 の PM判断 2026-10-28 09:45 の3）。たどれなければ
+				-- 迎え撃たずに、下の担当の拠点か自分の軍の拠点へ戻る判断にする
+				local geigeki = boeiGeigeki(butai, tanto, best :: Teki, reach, p)
+				if geigeki then
+					return geigeki
+				end
 			end
 		end
 	elseif butai.hoshin == "Kyuen" then
@@ -1799,36 +1831,13 @@ function Hoshin.decideSeiatsuSaisetsuzoku(
 end
 
 -- 増援で進軍を続ける防衛の上忍（decideTanki の mode Zoen）の迎え撃ち（#181 の PM判断 2026-10-23 00:38「合流を待つ将の永久停止が
--- ないこと」）。decision は部隊と同じ判断（decide）が返した迎え撃ち（kind Butai）。担当の拠点から離れた上忍を、相手の部隊へ
--- まっすぐ向かわせない（離れた所から道の無い所を横切って近道しない）ので、
--- - 担当の拠点の中か、担当の拠点の中心から GeigekiDistance の中（迎え撃つ相手のいる範囲）にいれば、部隊と同じく相手の部隊の今の
---   位置へ向かう（kind Butai のまま。kyoten に担当の拠点を添える）
--- - その外にいれば、担当の拠点へ道に沿って向かう（kind Kyoten、理由は Geigeki のまま。butai と position も残す。範囲に入れば相手へ）
--- - 担当の拠点へたどれなければ、迎え撃たない判断（担当の拠点か、道のりが一番近い自分の軍の拠点へ戻る）にする
+-- ないこと」）。担当の拠点から離れていれば担当の拠点へ道に沿って向かい、近ければ相手の部隊へ向かう決まりは、部隊と同じ判断
+-- （decide の boeiGeigeki。#102 の PM判断 2026-10-28 09:45 の3 で部隊にも使う）が持つ。decision はその判断が返した、相手の部隊の
+-- 今の位置へ向かう迎え撃ち（kind Butai）で、kyoten に担当の拠点を添える（JoninService の歩きの行き先。部隊の判断には添えない）。
 -- 交戦の距離に入った相手と戦うのは呼ぶ側（JoninService）のまま
-local function geigekiTanki(
-	walker: Butai,
-	decision: Decision,
-	kyotenList: { Kyoten },
-	tsunagariList: { Tsunagari },
-	p: Params
-): Decision
-	local tanto = indexById(kyotenList)[walker.tanto]
+local function geigekiTanki(walker: Butai, decision: Decision): Decision
 	decision.kyoten = walker.tanto
-	if tanto then
-		local naka = walker.atKyoten and walker.kyoten == walker.tanto
-		if naka or distance(walker.position.x, walker.position.z, tanto.x, tanto.z) <= p.GeigekiDistance then
-			return decision
-		end
-	end
-	local reach = reachOf(walker, kyotenList, tsunagariList)
-	if tanto and reach[walker.tanto] then
-		local toTanto = toward(reach, walker.tanto, "Geigeki")
-		toTanto.butai = decision.butai
-		toTanto.position = decision.position
-		return toTanto
-	end
-	return Hoshin.decide(walker, kyotenList, tsunagariList, {}, p)
+	return decision
 end
 
 -- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42。率いる部隊の無い上忍のうち、呼ぶ側が帳簿の状態から決めたもの）が向かう拠点か、
@@ -1886,7 +1895,7 @@ function Hoshin.decideTanki(
 	if mode == "Zoen" then
 		local decision = Hoshin.decide(walker, kyotenList, tsunagariList, tekiList, p)
 		if decision.kind == "Butai" then
-			return geigekiTanki(walker, decision, kyotenList, tsunagariList, p)
+			return geigekiTanki(walker, decision)
 		end
 		return decision
 	end

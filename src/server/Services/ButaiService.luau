@@ -193,7 +193,7 @@ local kijunOf: { [string]: ButaiJotai.Kijun } = {}
 -- 部隊 ID から引く、最後の交戦が終わった時刻（workspace:GetServerTimeNow()）
 local owariAt: { [string]: number } = {}
 -- 部隊 ID から引く、迎え撃ちに向かっている相手の部隊 ID（方針の判断が setMokutekichi で渡す。伏兵部隊がきっかけの敵将を追う間は
--- 将のキャラクター ID。#113）
+-- 将のキャラクター ID。#113。担当の拠点へ道に沿って向かう防衛の部隊の迎え撃ちは setGeigekiAite。#102）
 local geigekiOf: { [string]: string } = {}
 -- 迎え撃ちに向かっている相手が部隊でないとき（将のキャラクター ID）に名前を引く関数（FukuheiService が渡す。#113）
 local aiteNameProvider: ((id: string) -> string?)? = nil
@@ -339,20 +339,21 @@ local function jotaiOf(butai: Butai.Butai): ButaiJotai.Jotai
 	return ButaiJotai.jotaiOf(KosenKumi.isKosen(kumiState, butai.id), false, butai.mokutekichi ~= nil)
 end
 
--- 部隊の行き先の名前と、それが迎え撃つ相手の部隊か。目的地が無いか、名前の無い位置へ向かっていれば nil
+-- 部隊の行き先の名前と、それが迎え撃つ相手の部隊か。目的地が無いか、名前の無い位置へ向かっていれば nil。
+-- 迎え撃つ相手がいれば、拠点へ道に沿って向かっている間（setGeigekiAite）も相手の名前にする
 local function ikisakiOf(butai: Butai.Butai): (string?, boolean)
 	if not butai.mokutekichi then
 		return nil, false
-	end
-	local kyoten = butai.mokutekiKyoten
-	if kyoten then
-		return kyotenNames[kyoten] or kyoten, false
 	end
 	local target = geigekiOf[butai.id]
 	if target then
 		local provider = aiteNameProvider
 		local name = displayNames[target] or (if provider then provider(target) else nil)
 		return name or target, true
+	end
+	local kyoten = butai.mokutekiKyoten
+	if kyoten then
+		return kyotenNames[kyoten] or kyoten, false
 	end
 	return nil, false
 end
@@ -842,6 +843,22 @@ function ButaiService.moveToKyoten(id: string, kyotenId: string): boolean
 	Butai.setMokutekichi(butai, michiTarget, michiKeiyuten or {}, kyotenId)
 	geigekiOf[id] = nil
 	publish(butai)
+	return true
+end
+
+-- 拠点へ向かわせた部隊の、ミニマップの行き先に出す迎え撃つ相手の部隊 aite を書いて複製する（nil で外す。目的地を差し替えるか
+-- 拠点へ向かわせ直すと外れる）。担当の拠点から離れた防衛の部隊が、担当の拠点へ道に沿って向かう迎え撃ちの間（#102 の PM判断
+-- 2026-10-28 09:45 の3）に、行き先を拠点でなく相手の部隊の名前にする（「迎撃 → {相手}」。増援を待つ防衛の上忍と同じ）。
+-- 部隊がいなければ false
+function ButaiService.setGeigekiAite(id: string, aite: string?): boolean
+	local butai = find(id)
+	if not butai then
+		return false
+	end
+	if geigekiOf[id] ~= aite then
+		geigekiOf[id] = aite
+		publish(butai)
+	end
 	return true
 end
 

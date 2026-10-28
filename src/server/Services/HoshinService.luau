@@ -18,7 +18,10 @@
 --   今いる道の両端の拠点へ道に沿って進むか戻ってから、つながりをたどる。最後にいた拠点・向かっている拠点が今いる道の端で
 --   なければ、そこへもまっすぐ向かえるものとする。#113 の PM判断 2026-10-21 21:35）。今いる道を探すため、つながりの経由点も
 --   判断に渡す。窓口の DumpHoshin の michi・kiten で、今いる道と測り始める拠点までの道のりを見る
--- - 迎え撃つときは、相手の部隊の今の位置へまっすぐ向かう。判断し直すたびに向かう先を相手の位置に合わせる
+-- - 迎え撃つときは、相手の部隊の今の位置へまっすぐ向かう。判断し直すたびに向かう先を相手の位置に合わせる。
+--   担当の拠点から離れた（担当の拠点の外で、中心から GeigekiDistance の外の）防衛の部隊は、まっすぐ向かわずに担当の拠点へ道に沿って
+--   向かい、範囲に入ってから相手へ向かう（増援の合流で作り直した部隊も配置の部隊も同じ。#102 の PM判断 2026-10-28 09:45 の3。
+--   増援を待つ防衛の上忍と同じ道筋）。その間もミニマップの行き先は迎え撃つ相手の部隊にする（ButaiService.setGeigekiAite）
 -- - 秘計の落石の岩（#99 の PM判断 2026-10-23 15:45。#129 で上忍に入れた「岩を越えずに向かえる側から測る」を部隊にも使う。
 --   #114 の PM判断 2026-10-24 から、岩は両軍の移動を止めるので両軍の部隊）。岩のあるつながりは両軍とも通れない
 --   （RakusekiService.tsukoFukaOf。兵站線を切るのは相手の軍だけのまま）。孤立・撤退の判断は、つながりの兵站線で通れない軍
@@ -342,6 +345,9 @@ local function apply(butai: Butai.Butai, decision: Hoshin.Decision)
 		elseif butai.mokutekichi then
 			ButaiService.setMokutekichi(butai.id, nil)
 		end
+		-- 担当の拠点から離れた防衛の部隊が担当の拠点へ道に沿って向かう迎え撃ち（理由 Geigeki。#102 の PM判断 2026-10-28 09:45 の3）は、
+		-- ミニマップの行き先を迎え撃つ相手の部隊にする（増援を待つ防衛の上忍と同じ「迎撃 → {相手}」。合流の前後で変わらない）
+		ButaiService.setGeigekiAite(butai.id, if decision.riyu == "Geigeki" then decision.butai else nil)
 	elseif decision.kind == "Butai" then
 		-- 迎え撃つ相手の部隊を渡し、ミニマップの行き先に出す
 		ButaiService.setMokutekichi(butai.id, decision.position, nil, nil, decision.butai)

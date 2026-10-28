@@ -3581,6 +3581,141 @@ test(
 	end
 )
 
+-- 増援の合流で作り直した防衛の部隊（#102 の PM判断 2026-10-28 09:45 の3「増援合流で再編した防衛部隊も、担当拠点から離れている間は
+-- 単騎と同じ道路沿い帰還を先に行う。合流しただけで敵へ直行する近道に変えない」）。ZoenService が将の位置に作り、最後に着いた拠点は
+-- 将のもの。方針と担当の拠点は配置の部隊を継ぐ（HoshinService.inheritHoshin）。向かっている拠点は将と同じにして比べる
+local function gouryuButai(jonin: Hoshin.Jonin, tanto: string): Hoshin.Butai
+	return {
+		id = "Teki2",
+		gun = jonin.gun,
+		position = { x = jonin.position.x, z = jonin.position.z },
+		hoshin = "Boei",
+		tanto = tanto,
+		kyoten = jonin.kyoten,
+		mokutekiKyoten = jonin.mokutekiKyoten,
+		atKyoten = jonin.atKyoten,
+		heisu = 5,
+	}
+end
+
+test(
+	"増援の合流で作り直した防衛の部隊は、担当の拠点から離れていれば相手の部隊へまっすぐ向かわず、合流の前の上忍と同じく担当の"
+		.. "拠点へ道に沿って向かう。道筋のどこで合流しても、合流の前後で向かう先は変わらない（#102 の PM判断 2026-10-28 09:45 の3）",
+	function()
+		-- 試験用ステージ。東（220, -60）を守る敵将2が、敵の本陣で増援と合流した。東の中心から 90 の所に味方の部隊が来ている
+		local kyotenList, tsunagariList = shiken()
+		local boei: Hoshin.TankiHoshin = { hoshin = "Boei", tanto = "Higashi" }
+		local teki = { { id = "Mikata1", gun = "Mikatagun" :: any, position = { x = 220, z = -150 } } }
+		local jonin = joninIn(kyotenList, "Tekigun", "TekiHonjin")
+		local mae = Hoshin.decideTanki(jonin, "Zoen", nil, kyotenList, tsunagariList, teki, PARAMS, boei)
+		expect(mae).toEqual({
+			kind = "Kyoten",
+			kyoten = "Higashi",
+			next = "Chuo",
+			butai = "Mikata1",
+			position = { x = 220, z = -150 },
+			riyu = "Geigeki",
+		})
+		-- 作り直した部隊も、中央を通って東へ向かう（前は敵の本陣から味方の部隊へまっすぐ向かい、道の無い所を横切った）
+		local ato = Hoshin.decide(gouryuButai(jonin, "Higashi"), kyotenList, tsunagariList, teki, PARAMS)
+		expect(ato).toEqual(mae)
+		-- 道筋の上（敵の本陣と中央の間・中央の中・中央と東の間で東の中心から 114）で合流しても、上忍と同じ先へ向かう。東の範囲の外でも
+		-- 中心から GeigekiDistance（100）の中（57）に入れば、どちらも相手の部隊へまっすぐ向かう
+		local michi = {
+			{ jonin = walkerOnTheWay("Tekigun", "TekiHonjin", "Chuo", 0, -140), kind = "Kyoten", next = "Chuo" },
+			{ jonin = joninIn(kyotenList, "Tekigun", "Chuo"), kind = "Kyoten", next = "Higashi" },
+			{ jonin = walkerOnTheWay("Tekigun", "Chuo", "Higashi", 110, -30), kind = "Kyoten", next = "Higashi" },
+			{ jonin = walkerOnTheWay("Tekigun", "Chuo", "Higashi", 165, -45), kind = "Butai", next = nil },
+		}
+		for _, item in michi do
+			local tanki = Hoshin.decideTanki(item.jonin, "Zoen", nil, kyotenList, tsunagariList, teki, PARAMS, boei)
+			local saku = Hoshin.decide(gouryuButai(item.jonin, "Higashi"), kyotenList, tsunagariList, teki, PARAMS)
+			expect(tanki.kind).toBe(item.kind)
+			expect(tanki.next).toBe(item.next)
+			expect(saku.kind).toBe(tanki.kind)
+			expect(saku.next).toBe(tanki.next)
+			expect(saku.butai).toBe("Mikata1")
+			expect(saku.position).toEqual(tanki.position)
+			expect(saku.riyu).toBe("Geigeki")
+		end
+	end
+)
+
+test(
+	"伊賀1: 峠のふもとを守る敵将2が川上で増援と合流して作り直した部隊は、峠のふもとの近くの味方の部隊へまっすぐ向かわず、"
+		.. "上忍と同じく風魔の本陣を通る道に沿って向かう（#102 の PM判断 2026-10-28 09:45 の3）",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		local boei: Hoshin.TankiHoshin = { hoshin = "Boei", tanto = "Fumoto" }
+		-- 峠のふもと（0, -200）の中心から 50 の所まで、味方の部隊が来た。川上（280, -330）は峠のふもとの中心から 309
+		local teki = { { id = "Mikata1", gun = "Mikatagun" :: any, position = { x = 0, z = -150 } } }
+		local jonin = joninIn(kyotenList, "Tekigun", "Kawakami")
+		local mae = Hoshin.decideTanki(jonin, "Zoen", nil, kyotenList, tsunagariList, teki, PARAMS, boei)
+		expect(mae.kind).toBe("Kyoten")
+		expect(mae.kyoten).toBe("Fumoto")
+		expect(mae.next).toBe("FumaHonjin")
+		expect(mae.butai).toBe("Mikata1")
+		local ato = Hoshin.decide(gouryuButai(jonin, "Fumoto"), kyotenList, tsunagariList, teki, PARAMS)
+		expect(ato).toEqual(mae)
+	end
+)
+
+test(
+	"配置の防衛の部隊も、担当の拠点の中か中心から GeigekiDistance の中なら今までどおり相手の部隊へまっすぐ向かい、離れていれば"
+		.. "担当の拠点へ道に沿って向かう。離れていて担当の拠点へたどれなければ、迎え撃たずに自分の軍の拠点へ戻る（#102 の PM判断"
+		.. " 2026-10-28 09:45 の3）",
+	function()
+		local kyotenList, tsunagariList = shiken()
+		local teki = { { id = "Mikata1", gun = "Mikatagun" :: any, position = { x = 220, z = -150 } } }
+		local geigeki: Hoshin.Decision = {
+			kind = "Butai",
+			kyoten = nil,
+			next = nil,
+			butai = "Mikata1",
+			position = { x = 220, z = -150 },
+			riyu = "Geigeki",
+		}
+		-- 東の中にとどまる部隊と、東の範囲の外で中心から 57 の道の上の部隊は、今までと同じ判断
+		local naka = butaiIn(kyotenList, "Boei", "Tekigun", "Higashi")
+		expect(Hoshin.decide(naka, kyotenList, tsunagariList, teki, PARAMS)).toEqual(geigeki)
+		local soba = butai("Boei", "Tekigun", "Higashi")
+		soba.atKyoten = false
+		soba.position = { x = 165, z = -45 }
+		expect(Hoshin.decide(soba, kyotenList, tsunagariList, teki, PARAMS)).toEqual(geigeki)
+		-- 敵の本陣にいる部隊（目的地の差し替えを外した後など）は、作り直した部隊と同じく中央を通って東へ向かう
+		local tooi = butaiIn(kyotenList, "Boei", "Tekigun", "TekiHonjin", "Higashi")
+		local kaeri = Hoshin.decide(tooi, kyotenList, tsunagariList, teki, PARAMS)
+		expect(kaeri.kind).toBe("Kyoten")
+		expect(kaeri.kyoten).toBe("Higashi")
+		expect(kaeri.next).toBe("Chuo")
+		expect(kaeri.butai).toBe("Mikata1")
+		expect(kaeri.riyu).toBe("Geigeki")
+		-- 敵の本陣 A ─（敵軍に通れない）─ 担当の B ─ 味方の本陣 C。A にいる部隊は B へたどれないので、B のそばの相手へまっすぐ
+		-- 向かわずに A にとどまる（前は通れない道の脇を横切って迎え撃ちに行った）
+		local kiri = {
+			kyoten("A", "Tekigun", 0, 0),
+			kyoten("B", "Tekigun", 300, 0),
+			kyoten("C", "Mikatagun", 600, 0),
+		}
+		find(kiri, "A").honjin = true
+		find(kiri, "C").honjin = true
+		local kiriTsunagari: { Hoshin.Tsunagari } = {
+			{ kyotenA = "A", kyotenB = "B", blocked = { Tekigun = true } },
+			{ kyotenA = "B", kyotenB = "C" },
+		}
+		local kiriTeki = { { id = "Mikata1", gun = "Mikatagun" :: any, position = { x = 320, z = 0 } } }
+		local tomaru = Hoshin.decide(butai("Boei", "Tekigun", "A", "B"), kiri, kiriTsunagari, kiriTeki, PARAMS)
+		expect(tomaru).toEqual({
+			kind = "Kyoten",
+			kyoten = "A",
+			next = nil,
+			butai = nil,
+			position = nil,
+			riyu = "Shubi",
+		})
+	end
+)
+
 test(
 	"増援を待つ救援の上忍は、部隊と同じく救援が要る自分の軍の拠点へ向かう",
 	function()
