@@ -25,7 +25,10 @@
 --   addNoFlinchProvider で登録した関数に聞き、その間は押し戻されずに踏ん張る（当たったが耐えた仮エフェクトを出す）。
 --   空中でのけぞりの攻撃を受けても浮かせ直さず、今の軌道のまま落ちる（#99 の PM判断 2026-10-28）
 -- - 倒れたら（JoninService.defeated）、その場に倒れ、CorpseLifetime 秒後に消える。倒れた上忍と首領は出さない
--- - 奈落に落ちた個体は消し、データの位置を戻る位置へ戻す（近くにプレイヤーがいれば、次の間隔でそこに出直す）
+-- - 奈落に落ちた個体は消し、データの位置を最後に足が床に着いて立っていた位置（無ければ戻る位置）へ戻す（近くにプレイヤーが
+--   いれば、そこに出直す）。飛んで落ちた個体は Combat/Hanno が onFell で知らせる。歩いて区画の端や崖から落ちた個体（押し戻しで
+--   縁から落ちた個体も）は Hanno を通らないので、考える間隔ごとに、体が消える高さ（FallenPartsDestroyHeight）より下にいるか、
+--   エンジンにモデルを workspace から外された個体を見つける（ochita。下忍の体の sweepFallen と同じ）
 -- - 毒の間（JoninService.isPoisoned）は、緑の煙（Fire）の仮の見た目を出す
 -- - 攻撃判定の対象は getTargets で軍ごとに引く。対象の ref は個体のモデルで、idOf でキャラクター ID に戻す
 --
@@ -259,7 +262,8 @@ type Kotai = {
 	semeUke: { hanno: number, dake: number },
 	-- 最後に出した型の踏み込み（確認用）
 	lastFumikomi: FumikomiRecord?,
-	-- 最後に反応の最中でなく立っていた水平の位置（奈落に落ちたときに戻す先）
+	-- 最後に反応の最中でなく、足が床に着いて立っていた水平の位置（奈落に落ちたときに戻す先。縁から歩き出て落ちている途中の
+	-- 位置は覚えない）
 	groundPoint: Kata.Point?,
 	-- モーションの ID から引く、読み込んだトラック
 	tracks: { [number]: AnimationTrack },
@@ -659,7 +663,7 @@ local function syncHealth(kotai: Kotai, jonin: Jonin.Jonin)
 end
 
 -- 奈落に落ちた個体を消し、データの位置を最後に立っていた位置（無ければ戻る位置）へ戻す。
--- 部隊を失った上忍の戻る位置は今の位置（奈落の上）なので、立っていた位置を先に使う
+-- 部隊を失った上忍の戻る位置は今の位置（奈落の上）になりうるので、立っていた位置を先に使う
 local function onFell(id: string)
 	local kotai = kotaiOf[id]
 	local point = if kotai then kotai.groundPoint else nil
@@ -668,6 +672,17 @@ local function onFell(id: string)
 	if back then
 		JoninService.setPosition(id, back)
 	end
+end
+
+-- 個体が Hanno を通らずに奈落へ落ちたか。体が消える高さ（FallenPartsDestroyHeight）より下にいるか、その下でエンジンに
+-- モデルを workspace から外された（部品が消えた）個体。歩いて区画の端や崖から落ちた個体と、押し戻しで縁から落ちた個体
+-- （下忍の体は EnemyService の sweepFallen が同じ決まりで見つける）。前は飛んで落ちた個体（Hanno の onFell）しか見ず、
+-- 外された個体を出ているまま残していた（見えず当たらないのに近くのメンバーを狙い続け、単騎の上忍はデータの上でも戦わなかった）
+local function ochita(kotai: Kotai): boolean
+	return kotai.root.Parent ~= kotai.model
+		or kotai.humanoid.Parent ~= kotai.model
+		or not kotai.model:IsDescendantOf(workspace)
+		or kotai.root.Position.Y < workspace.FallenPartsDestroyHeight
 end
 
 -- 軍 gun のキャラクターの個体の雛形。初めて出すときに作る。敵軍は胴と腕を軍の色（Colors.Body）で塗る（#142）。
@@ -1308,7 +1323,11 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 			position = kotai.root.Position
 		end
 	end
-	kotai.groundPoint = { x = position.X, z = position.Z }
+	-- 奈落に落ちたときに戻す先は、足が床に着いている間の位置だけにする。縁から歩き出て落ちている途中（床が Air）の位置を
+	-- 覚えると、奈落の上へ戻して出し直せなくなる
+	if kotai.humanoid.FloorMaterial ~= Enum.Material.Air then
+		kotai.groundPoint = { x = position.X, z = position.Z }
+	end
 	-- 伏兵の奇襲のきっかけの隙の間は、攻撃せずに後ずさる（AI を止めている間も。#113）
 	local jotai = JoninService.atozusariOf(kotai.id)
 	if jotai then
@@ -1503,6 +1522,12 @@ local function step(jonin: Jonin.Jonin, points: { Jittaikaken.Point }, now: numb
 			onDefeated(jonin.id)
 		end
 		return
+	end
+	-- 歩いて奈落へ落ちた個体は、飛んで落ちたときと同じく消して、データの位置を最後に立っていた位置へ戻す（近くにメンバーが
+	-- いれば、下でそこに出し直す）
+	if kotai and not kotai.dying and ochita(kotai) then
+		onFell(jonin.id)
+		kotai = nil
 	end
 	local present = kotai ~= nil and not kotai.dying
 	local distance = Jittaikaken.nearestDistance(jonin.position, points)
