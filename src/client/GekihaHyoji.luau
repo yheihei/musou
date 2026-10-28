@@ -203,7 +203,7 @@ local waku = GekihaEnshutsu.wakuOf(false)
 local countText = ""
 local suuji: GekihaEnshutsu.Suuji = { size = COUNT_SIZE, left = waku.countRight, right = waku.countRight }
 -- 札の置き場所（再出撃の保護が無いときと、保護の間）。GekihaEnshutsu の置き場所の fushime（前の右下の大見出しの置き場所）は
--- 使わないが、札の置き場所を変えないよう計算はそのままにしている
+-- 使わない（タッチの配置では求めず nil。#182 の PM判断 10/28。PC は札の置き場所を変えないよう計算を残している）
 local basho = EMPTY_BASHO
 local bashoLifted = EMPTY_BASHO
 -- 待っている処理の番号。止めたり出し直したりしたら進め、古い処理を捨てる
