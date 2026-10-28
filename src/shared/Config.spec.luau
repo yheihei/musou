@@ -1203,6 +1203,7 @@ local SNAPSHOT = {
 				YobiDosa = 0.6,
 				Active = 0.1,
 				Recovery = 0.6,
+				Saegirareru = true,
 				Hits = {
 					{
 						Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 90 },
@@ -1235,6 +1236,7 @@ local SNAPSHOT = {
 				YobiDosa = 0.9,
 				Active = 0.2,
 				Recovery = 0.9,
+				Saegirareru = true,
 				Hits = {
 					{
 						Shape = { Kind = "Box", Range = 22, Width = 6 },

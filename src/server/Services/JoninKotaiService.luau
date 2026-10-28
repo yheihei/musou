@@ -56,6 +56,11 @@
 --   繰り返す判定は一番先まで伸ばす（移動を含む最終到達範囲）。踏み込みも追従も無い型は、今までどおり始めから固定してその場で出す
 -- - 判定は攻撃判定の形（HitShape）で出し、プレイヤーへのダメージは被ダメージの窓口（DamageService.damage）を通す。
 --   威力は 型の倍率 × 攻撃（支配エリアと秘計の補正込み）で、防御の軽減・無敵・ガードは窓口が決める。後隙の間も動かない
+-- - 岩と道の障壁の壁に遮られる型（型の Saegirareru。遠くへ届く手裏剣打ちと衝撃波だけ。#91 の PM判断 2026-10-29 朝）は、
+--   判定を出す位置（踏み込みを済ませた位置）から、狙う相手を選ぶときと同じ見通し（下の道の障壁の項の壁と、自分の軍を止める
+--   落石の岩。mitooshiOf）で見通せない相手に当てない（Kata.ateruKohoOf。両軍同じ）。手裏剣の遅れて届く当たりも投げた時に決め、
+--   届く時には確かめ直さない。ほかの型（袈裟斬り・連斬・旋風・大地割り）は今までどおり形に入った相手すべてに当たる。
+--   拠点を攻撃する型の耐久の減りは、どの型も今までどおり判定の時刻ごとに数える
 -- - 型の時間は攻撃の速さで割る。型を出し終えたら、Interval 秒（に乱数の秒数を足した後）に次の型を選ぶ
 -- - 型の最中に吹き飛びか打ち上げを受けたら、型をやめる。のけぞりの攻撃（通常攻撃）ではのけぞらず、型を続ける
 -- - 型のモーションは、武器種の行動のモーションを流用し（Motions.forKata）、個体の Animator で再生する（ID が 0 なら再生しない）。
@@ -114,6 +119,7 @@
 --   間合い・戻る位置）を壁を回り込む次の点にし（MichiShohekiService.nextPoint）、壁の向こうの相手を狙わない。
 --   自分の軍を止める落石の岩の向こうの相手も、型で狙わない（Rakuseki.mitooshiOf。データの上の戦いの相手と同じ岩。#114 の PM判断
 --   2026-10-24 15:45・17:45「岩を挟んだまま相互ダメージを継続しない」。狙っている相手との間に岩が来たら次の判断で選び直す）。
+--   手裏剣打ちと衝撃波は、壁と岩の向こうの相手に当たりもしない（上の判定の項。#91）。
 --   上忍が戻る位置へ歩くときは、データの歩きと同じく自分の軍を止める落石の岩の並びを除いた迂回路をたどる（#129 の PM判断
 --   2026-10-22 09:45。迂回路が無ければ JoninService が戻る位置を、今いる側から行ける拠点かとどまる位置に替える）。
 --   飛んでも倒れてもいない個体が範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻し、データの位置も合わせる。
@@ -869,6 +875,13 @@ local function swing(kotai: Kotai, run: Run)
 	end
 end
 
+-- 軍 gun の個体が、2点の間を見通せるかを確かめる関数。道の障壁を置いている間は壁が無いか、その軍を止める落石の岩があれば
+-- 岩の並びを横切らないか（#114）。狙う相手を選ぶとき（fight）と、岩と道の障壁の壁に遮られる型の判定を当てるとき（fireHit。#91）に
+-- 同じ見通しを使う
+local function mitooshiOf(gun: Gun.Gun): Rakuseki.Mitooshi
+	return Rakuseki.mitooshiOf(ButaiService.iwaOf(gun), MichiShohekiService.mitooshi) or MichiShohekiService.mitooshi
+end
+
 -- 相手 ref に型の判定を当て、結果を覚える（確認用）
 local function applyHit(
 	kotai: Kotai,
@@ -897,8 +910,10 @@ local function applyHit(
 end
 
 -- 型の判定を1つ出し、形に入った相手に当てる。型をやめていたら出さない。
--- 直線（飛び道具）は、届くまでの秒数だけ遅らせて当てる（投げた後に型をやめても届く）。
--- 届くまでに下忍の個体の体が使い回されたら当てない
+-- 岩と道の障壁の壁に遮られる型（手裏剣打ちと衝撃波。#91 の PM判断 2026-10-29 朝）は、判定を出す位置（踏み込みを済ませた位置）
+-- から、狙う相手を選ぶときと同じ見通し（mitooshiOf）で見通せない相手に当てない（Kata.ateruKohoOf）。ほかの型は形に入った相手すべて。
+-- 直線（飛び道具）は、届くまでの秒数だけ遅らせて当てる（投げた後に型をやめても届く。見通しは判定を出す時に決め、届く時には
+-- 確かめ直さない）。届くまでに下忍の個体の体が使い回されたら当てない
 local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	if kotai.run ~= run or kotai.dying or kotaiOf[kotai.id] ~= kotai or Hanno.busy(kotai.body, os.clock()) then
 		return
@@ -926,7 +941,8 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	if kyotenId then
 		KyotenService.joninKogekiAtaru(kyotenId, kotai.id)
 	end
-	for _, target in Hitbox.query(shape, origin, aite.list()) do
+	local koho = Kata.ateruKohoOf(run.entry.def, position.X, position.Z, aite.list(), mitooshiOf(kotai.gun))
+	for _, target in Hitbox.query(shape, origin, koho) do
 		if target.delay > 0 then
 			-- 届くまでに体が使い回されたら（下忍の個体を部隊へ戻し、同じ体を別の場所に出し直していたら）当てない
 			local use = EnemyService.useOf(target.ref)
@@ -1250,8 +1266,7 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	local positionOf: { [Instance]: Vector3 } = {}
 	local zoneOfRef: { [Instance]: Kata.Clamp } = {}
 	-- 道の障壁を置いている間は壁の向こうの、自分の軍を止める落石の岩があれば岩の向こうの相手を狙わない（#114）
-	local mitooshi = Rakuseki.mitooshiOf(ButaiService.iwaOf(kotai.gun), MichiShohekiService.mitooshi)
-		or MichiShohekiService.mitooshi
+	local mitooshi = mitooshiOf(kotai.gun)
 	for _, target in aite.list() do
 		local at: Vector3 = target.position
 		if not mitooshi(here.x, here.z, at.X, at.Z) then

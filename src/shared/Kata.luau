@@ -16,11 +16,14 @@
 -- - 型を出し終えたら、Interval 秒に 0〜IntervalRandom 秒を足した後に、次の型を選ぶ
 -- - 踏み込みのある型（Fumikomi）は、判定の時刻ごとに、判定の時刻に終わる FumikomiJikan 秒で前へ踏み込む。追従のある型（Tsuibi）は、
 --   最初の判定の NeraiKotei 秒前まで相手の方へ向き直り、そこから狙いを固定する（#99 の PM判断 2026-10-23。計算は Fumikomi.luau）
+-- - 岩と道の障壁の壁に遮られる型（Saegirareru。手裏剣打ちと衝撃波だけ。#91 の PM判断 2026-10-29 朝）は、判定を出す位置から
+--   見通せない相手に当たらない（ateruKohoOf）。ほかの型は形に入った相手すべてに当たる
 -- - 位置は水平の (x, z) で扱う
 
 local ActionState = require("./ActionState")
 local Config = require("./Config")
 local Fumikomi = require("./Fumikomi")
+local HitShape = require("./HitShape")
 
 export type Params = Config.KataSection
 export type Def = Config.KataDef
@@ -52,6 +55,9 @@ export type Attacker<K> = {
 	key: K,
 	at: number,
 }
+
+-- 2点 (ax, az)・(bx, bz) の間を見通せるかを確かめる関数（Rakuseki.Mitooshi と同じ形）
+export type Mitooshi = (ax: number, az: number, bx: number, bz: number) -> boolean
 
 local Kata = {}
 
@@ -238,6 +244,34 @@ function Kata.fumikomiOf(def: Def, timeline: ActionState.Timeline, params: Param
 	local first = times[1] or timeline.Startup
 	local lockAt = Fumikomi.lockAt(first, p.NeraiKotei, def.Tsuibi or 0)
 	return Fumikomi.plan(times, def.Fumikomi or 0, p.FumikomiJikan, lockAt), lockAt
+end
+
+-- 型 def が、岩と道の障壁の壁に遮られる型か（Saegirareru。#91）
+function Kata.saegirareru(def: Def): boolean
+	return def.Saegirareru == true
+end
+
+-- 型 def の判定を水平の位置 (x, z) から出すときに、判定の形を確かめる相手（HitShape.query に渡す一覧）。岩と道の障壁の壁に
+-- 遮られる型（saegirareru。手裏剣打ちと衝撃波。#91 の PM判断 2026-10-29 朝）は、相手の一覧 targets から、(x, z) から相手の位置を
+-- 見通せない（見通しを確かめる関数 mitooshi が false を返す）相手を除く。ほかの型と、mitooshi が nil のときは targets のまま。
+-- 飛び道具の遅れて届く当たりも、判定を出すこの時に決める（届く時には確かめ直さない）
+function Kata.ateruKohoOf<T>(
+	def: Def,
+	x: number,
+	z: number,
+	targets: { HitShape.Target<T> },
+	mitooshi: Mitooshi?
+): { HitShape.Target<T> }
+	if not mitooshi or not Kata.saegirareru(def) then
+		return targets
+	end
+	local list: { HitShape.Target<T> } = {}
+	for _, target in targets do
+		if mitooshi(x, z, target.position.x, target.position.z) then
+			table.insert(list, target)
+		end
+	end
+	return list
 end
 
 -- 型を出し終えた時刻 finishedAt から、次の型を選べる時刻。Interval 秒に roll（0 以上 1 未満の乱数）× IntervalRandom 秒を足す

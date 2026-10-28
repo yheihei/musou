@@ -1,7 +1,11 @@
 --!strict
 local ActionState = require("./ActionState")
 local Config = require("./Config")
+local Haichi = require("./Haichi")
+local HitShape = require("./HitShape")
 local Kata = require("./Kata")
+local MichiShoheki = require("./MichiShoheki")
+local Rakuseki = require("./Rakuseki")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -350,5 +354,171 @@ test(
 				expect(kukan.start >= lockAt - 1e-9).toBe(true)
 			end
 		end
+	end
+)
+
+-- 岩と道の障壁の壁に遮られる型（#91 の PM判断 2026-10-29 朝「将の手裏剣打ちと首領の衝撃波に限定し、命中候補へ既存の岩・道の壁の
+-- 見通し判定を適用」）。判定を出す位置から見通す関数は JoninKotaiService の mitooshiOf と同じく、その軍を止める落石の岩の並びを
+-- Rakuseki.mitooshiOf で、道の障壁の壁（置いていなければ nil）を重ねる
+
+-- JoninKotaiService の fireHit と同じく、型 id の1つ目の判定を水平の位置 o から向き look へ出し、当てる候補（Kata.ateruKohoOf）の
+-- うち形に入った相手の名前を並べる（mitooshi が nil なら岩も壁も無い）。相手の体の半径は 1.5
+local function ataruOf(
+	id: string,
+	o: Kata.Point,
+	look: Kata.Point,
+	aite: { [string]: Kata.Point },
+	mitooshi: Kata.Mitooshi?
+): { string }
+	local entry = Kata.get(id) :: Kata.Entry
+	local hit = entry.def.Hits[1]
+	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
+	local origin: HitShape.Origin =
+		{ position = vector.create(o.x, 0, o.z), look = vector.normalize(vector.create(look.x, 0, look.z)) }
+	local targets: { HitShape.Target<string> } = {}
+	for name, point in aite do
+		table.insert(targets, { ref = name, position = vector.create(point.x, 0, point.z), radius = 1.5 })
+	end
+	local names: { string } = {}
+	for _, item in HitShape.query(shape, origin, Kata.ateruKohoOf(entry.def, o.x, o.z, targets, mitooshi)) do
+		table.insert(names, item.ref)
+	end
+	table.sort(names)
+	return names
+end
+
+test(
+	"Config の型は、手裏剣打ちと衝撃波だけが岩と道の障壁の壁に遮られる（#91）",
+	function()
+		local ids: { string } = {}
+		for _, entry in Kata.listOf(true, Config.Kata) do
+			if Kata.saegirareru(entry.def) then
+				table.insert(ids, entry.id)
+			end
+		end
+		expect(ids).toEqual({ "Shogekiha", "Shurikenuchi" })
+		-- 手裏剣打ちは上忍の型（首領も出す）、衝撃波は首領だけの型
+		expect((Kata.get("Shurikenuchi", Config.Kata) :: Kata.Entry).shuryo).toBe(false)
+		expect((Kata.get("Shogekiha", Config.Kata) :: Kata.Entry).shuryo).toBe(true)
+	end
+)
+
+test(
+	"遮られる型は、判定を出す位置から見通せない相手を当てる候補から除き、ほかの型と、見通しの関数が無いときは一覧のまま",
+	function()
+		local a = { ref = "A", position = vector.create(0, 0, -5), radius = 1.5 }
+		local b = { ref = "B", position = vector.create(0, 0, -19), radius = 1.5 }
+		local targets = { a, b }
+		-- z -12 の線を挟む2点は見通せない
+		local function mitooshi(_ax: number, az: number, _bx: number, bz: number): boolean
+			return (az > -12) == (bz > -12)
+		end
+		for _, entry in Kata.listOf(true, Config.Kata) do
+			local koho = Kata.ateruKohoOf(entry.def, 0, 0, targets, mitooshi)
+			if entry.id == "Shurikenuchi" or entry.id == "Shogekiha" then
+				expect(#koho).toBe(1)
+				expect(koho[1].ref).toBe("A")
+			else
+				expect(koho).toBe(targets)
+			end
+			expect(Kata.ateruKohoOf(entry.def, 0, 0, targets, nil)).toBe(targets)
+		end
+		-- 見通しは判定を出す位置から見る（線の向こうから出せば、線の向こうの B だけが残る）
+		local shuriken = (Kata.get("Shurikenuchi", Config.Kata) :: Kata.Entry).def
+		local mukou = Kata.ateruKohoOf(shuriken, 0, -13, targets, mitooshi)
+		expect(#mukou).toBe(1)
+		expect(mukou[1].ref).toBe("B")
+	end
+)
+
+test(
+	"岩（#91 の限定再現と同じく、手前の相手と、同じ線の上の岩の向こうの相手）: 手裏剣打ちと衝撃波なら手前だけに当たり、"
+		.. "岩が消えれば両方に当たる。前は岩があっても両方に当たった",
+	function()
+		-- 原点から北（-z）へ。手前 A は 5 先、岩の並び（z -16〜-8）の向こうの B は 19 先
+		local iwa: Rakuseki.Narabi = { x = 0, z = -12, ux = 1, uz = 0, hu = 16, hv = 4 }
+		local mitooshi = Rakuseki.mitooshiOf({ iwa }, nil)
+		local o, kita = { x = 0, z = 0 }, { x = 0, z = -1 }
+		local aite = { A = { x = 0, z = -5 }, B = { x = 0, z = -19 } }
+		expect(mitooshi ~= nil).toBe(true)
+		for _, id in { "Shurikenuchi", "Shogekiha" } do
+			expect(ataruOf(id, o, kita, aite, mitooshi)).toEqual({ "A" })
+			-- 岩が無ければ（並びが空なら見通しの関数も nil）、どちらにも当たる
+			expect(ataruOf(id, o, kita, aite, Rakuseki.mitooshiOf({}, nil))).toEqual({ "A", "B" })
+		end
+		-- 前の版と同じく見通しを見ずに形だけで決めると、岩の向こうの B にも当たる
+		local def = (Kata.get("Shurikenuchi", Config.Kata) :: Kata.Entry).def
+		local shape = HitShape.fromDef(def.Hits[1].Shape, Config.Hitbox.Height)
+		local origin: HitShape.Origin = { position = vector.create(0, 0, 0), look = vector.create(0, 0, -1) }
+		local all = HitShape.query(shape, origin, {
+			{ ref = "A", position = vector.create(0, 0, -5), radius = 1.5 },
+			{ ref = "B", position = vector.create(0, 0, -19), radius = 1.5 },
+		})
+		expect(#all).toBe(2)
+	end
+)
+
+-- 試験用ステージに道の障壁を置いたときの通れる範囲（MichiShohekiService が出撃したときに区画の目印から作る入力と同じ。
+-- Zoen.spec の shikenHani と同じ作り方）
+local function shikenHani(): MichiShoheki.TsukoHani
+	local haichi = Haichi.get("Test") :: Haichi.Haichi
+	local mejirushi = haichi.shikenMejirushi :: Haichi.ShikenMejirushi
+	local kyoten: { MichiShoheki.NyuryokuKyoten } = {}
+	for _, item in haichi.kyoten do
+		local ichi = mejirushi.kyoten[item.id]
+		table.insert(kyoten, { id = item.id, x = ichi.x, z = ichi.z, sizeX = ichi.sizeX, sizeZ = ichi.sizeZ })
+	end
+	local tsunagari: { MichiShoheki.NyuryokuTsunagari } = {}
+	for _, item in mejirushi.tsunagari do
+		table.insert(tsunagari, { kyotenA = item.kyotenA, kyotenB = item.kyotenB, keiyuten = item.keiyuten })
+	end
+	local shutsugeki: { MichiShoheki.NyuryokuChiten } = {}
+	for index, item in mejirushi.shutsugekiChiten or {} do
+		table.insert(shutsugeki, { id = tostring(index), x = item.x, z = item.z })
+	end
+	local taihi: { MichiShoheki.NyuryokuChiten } = {}
+	for _, item in mejirushi.taihiChiten or {} do
+		table.insert(taihi, { id = item.id, x = item.x, z = item.z })
+	end
+	local rakuseki: { MichiShoheki.NyuryokuRakuseki } = {}
+	for _, item in mejirushi.rakusekiChiten do
+		table.insert(rakuseki, { id = item.id, kyotenA = item.kyotenA, kyotenB = item.kyotenB, x = item.x, z = item.z })
+	end
+	local hani = MichiShoheki.build({
+		kyoten = kyoten,
+		tsunagari = tsunagari,
+		shutsugeki = shutsugeki,
+		taihi = taihi,
+		rakuseki = rakuseki,
+	})
+	expect(#hani.mondai).toBe(0)
+	return hani
+end
+
+test(
+	"道の壁: 道の障壁を置いた試験用ステージの味方本陣の北の門（x -20〜20）の東の柵を挟んで、本陣の中の首領 (32, 229) から"
+		.. "本陣の中の A (29, 227) と、同じ線の上の道の B (17, 219) へ出す衝撃波と手裏剣打ちは A だけに当たり、障壁を外せば両方に"
+		.. "当たる。大地割り（遮られない型）は柵越しの道の B2 (17, 218) に (28, 226) から今までどおり当たる",
+	function()
+		local hani = shikenHani()
+		local function kabe(ax: number, az: number, bx: number, bz: number): boolean
+			return MichiShoheki.segmentClear(hani, ax, az, bx, bz, 0)
+		end
+		-- JoninKotaiService の mitooshiOf と同じ形（岩は無い）
+		local mitooshi = Rakuseki.mitooshiOf({}, kabe) or kabe
+		local p, a, b = { x = 32, z = 229 }, { x = 29, z = 227 }, { x = 17, z = 219 }
+		for _, point in { p, a, b } do
+			expect(MichiShoheki.contains(hani, point.x, point.z, 2)).toBe(true)
+		end
+		expect(kabe(p.x, p.z, a.x, a.z)).toBe(true)
+		expect(kabe(p.x, p.z, b.x, b.z)).toBe(false)
+		local look = { x = a.x - p.x, z = a.z - p.z }
+		for _, id in { "Shogekiha", "Shurikenuchi" } do
+			expect(ataruOf(id, p, look, { A = a, B = b }, mitooshi)).toEqual({ "A" })
+			expect(ataruOf(id, p, look, { A = a, B = b }, nil)).toEqual({ "A", "B" })
+		end
+		local p2, b2 = { x = 28, z = 226 }, { x = 17, z = 218 }
+		expect(kabe(p2.x, p2.z, b2.x, b2.z)).toBe(false)
+		expect(ataruOf("Daichiwari", p2, { x = b2.x - p2.x, z = b2.z - p2.z }, { B2 = b2 }, mitooshi)).toEqual({ "B2" })
 	end
 )

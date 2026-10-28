@@ -364,6 +364,9 @@ export type KataDef = {
 	Fumikomi: number?,
 	-- 予備動作の前半に狙う相手の方へ向き直れる、始めの向きからの左右の上限（度。#99）。無ければ始めから狙いを固定する
 	Tsuibi: number?,
+	-- true なら、岩と道の障壁の壁に遮られる型（#91）。判定を出す位置から見通せない相手（狙う相手を選ぶときと同じ見通し）には
+	-- 当たらない。無ければ形に入った相手すべてに当たる
+	Saegirareru: boolean?,
 }
 
 -- 上忍と首領の個体の戦い方。狙う相手を選んで間合いまで近づき、型を出す
@@ -2488,13 +2491,14 @@ local Config: Config = {
 					},
 				},
 			},
-			-- 手裏剣打ち。離れた相手へ手裏剣を1枚投げる
+			-- 手裏剣打ち。離れた相手へ手裏剣を1枚投げる。岩と道の障壁の壁の向こうの相手には当たらない（#91 の PM判断 2026-10-29 朝）
 			Shurikenuchi = {
 				Maai = 24,
 				Weight = 2,
 				YobiDosa = 0.6,
 				Active = 0.1,
 				Recovery = 0.6,
+				Saegirareru = true,
 				Hits = {
 					{
 						Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 90 },
@@ -2523,13 +2527,14 @@ local Config: Config = {
 					},
 				},
 			},
-			-- 衝撃波。前へ遠くまで届く衝撃波で吹き飛ばす
+			-- 衝撃波。前へ遠くまで届く衝撃波で吹き飛ばす。岩と道の障壁の壁の向こうの相手には当たらない（#91 の PM判断 2026-10-29 朝）
 			Shogekiha = {
 				Maai = 18,
 				Weight = 2,
 				YobiDosa = 0.9,
 				Active = 0.2,
 				Recovery = 0.9,
+				Saegirareru = true,
 				Hits = {
 					{
 						Shape = { Kind = "Box", Range = 22, Width = 6 },
