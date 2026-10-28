@@ -1366,7 +1366,9 @@ end
 -- 斬りかかりが斬る瞬間に呼ぶ）。威力は個体どうしの1撃（JoninService.semeDamageOf）、防御での軽減と体力の減りは
 -- JoninService.damage。白く光らせ、のけぞりの攻撃として押し戻す（onDamaged。型は続ける）。上忍が飛んでいる・倒れている・
 -- 起き上がる間は反応を足さずダメージだけにする（Kotaisen.hannoSuru。今の軌道のまま落ちる。#99 の PM判断 2026-10-28。前は
--- のけぞりの攻撃として渡し、空中なら上へ浮かせ直した）。斬りかかった体を最後に攻撃してきた相手として覚える（プレイヤーに
+-- のけぞりの攻撃として渡し、空中なら上へ浮かせ直した）。飛んでいるかは、斬った時でなく onDamaged に届いた時の状態で決める
+-- （hit の dakeIfBusy。damaged は遅れて届くので、同じフレームにプレイヤーが打ち上げると、斬った時は立っていても届く前に
+-- 飛び始め、打ち上げを上へ 8 の浮き直しに替えていた）。斬りかかった体を最後に攻撃してきた相手として覚える（プレイヤーに
 -- AttackerMemory 秒以内に攻撃されていれば、プレイヤーを覚えたままにする）。当てたら true
 local function semeAtaru(kotai: Kotai, butaiId: string, origin: Vector3, model: Model): boolean
 	if kotaiOf[kotai.id] ~= kotai or kotai.dying or StageService.getPhase() ~= "Battle" then
@@ -1384,14 +1386,7 @@ local function semeAtaru(kotai: Kotai, butaiId: string, origin: Vector3, model: 
 	end
 	Vfx.hit(kotai.model)
 	playHitSound(kotai.root.Position)
-	local hit: JoninService.Hit? = nil
-	if Kotaisen.hannoSuru(Hanno.kindOf(kotai.body)) then
-		hit = { reaction = "Flinch", origin = origin, force = 0 }
-		kotai.semeUke.hanno += 1
-	else
-		kotai.semeUke.dake += 1
-	end
-	JoninService.damage(kotai.id, power, nil, hit)
+	JoninService.damage(kotai.id, power, nil, { reaction = "Flinch", origin = origin, force = 0, dakeIfBusy = true })
 	return true
 end
 
@@ -1428,6 +1423,15 @@ local function onDamaged(id: string, _amount: number, hit: JoninService.Hit?, at
 		if attacker then
 			kotai.lastAttacker = attacker
 			kotai.lastAttackedAt = now
+		end
+	end
+	-- 下忍の体の斬りは、届いた時に飛んでいる・倒れている・起き上がる間ならダメージだけにする（semeAtaru）
+	if hit and hit.dakeIfBusy then
+		if Kotaisen.hannoSuru(Hanno.kindOf(kotai.body)) then
+			kotai.semeUke.hanno += 1
+		else
+			kotai.semeUke.dake += 1
+			hit = nil
 		end
 	end
 	-- 止めの一撃（倒れた後に届く）でも飛ばす。倒れた個体は着地して倒れたまま残る（Combat/Hanno）
