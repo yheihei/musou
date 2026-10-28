@@ -593,6 +593,162 @@ test(
 	end
 )
 
+test(
+	"前の斬りから間隔がたっていれば次の斬りを始められる（まだ斬っていなければいつでも）",
+	function()
+		expect(Kotaisen.kireru(10, nil, 1.5)).toBe(true)
+		expect(Kotaisen.kireru(10, 9.5, 1.5)).toBe(false)
+		expect(Kotaisen.kireru(10, 8.75, 1.5)).toBe(false)
+		expect(Kotaisen.kireru(10, 8.5, 1.5)).toBe(true)
+		expect(Kotaisen.kireru(10, 5, 1.5)).toBe(true)
+	end
+)
+
+-- 下忍のプレイヤーへの攻撃の間隔（Config.luau の Genin 節の AttackCooldown と同じ値）
+local COOLDOWN = 1.5
+
+type Mode = "Player" | "Kotaisen"
+type Kiri = { at: number, mode: Mode }
+
+-- EnemyService の斬りの時刻の決め方を、考える間隔 0.25 秒ごとに owari 秒までなぞる（交戦中の敵軍の個体が、プレイヤーを狙う間と
+-- 個体戦の間を切り替える。#89 の PM判断 2026-10-28 17:45）。modeOf(それまでに斬った回数) がその判断のモードを返す。
+-- プレイヤーを狙う間は、攻撃トークンを持って攻撃が届く距離にいて、前に斬りを始めてから COOLDOWN 秒たてば斬る（Kotaisen.kireru。
+-- トークンを返して休む Rest は数えない、斬れる回数が一番多い場合）。個体戦の間は相手に届く距離にいて、個体戦へ移った判断で
+-- 相手を選び直し（次に攻撃する時刻を nil に戻す）、Kotaisen.saishoOf と間隔の乱数で斬る。前に斬りを始めた時刻は2つのモードで
+-- 1つ。斬りの最中（KiruMa 0.3 秒）は次の斬りをしない。u は最初の攻撃のばらけ方、r は間隔に足す乱数の割合（どちらも固定する）。
+-- 斬りを始めた時刻とモードの並びを返す
+local function kirikaeJikoku(u: number, r: number, modeOf: (count: number) -> Mode, owari: number): { Kiri }
+	local KIRU_MA = 0.3
+	local now = 0
+	local mode: Mode? = nil
+	local nextAt: number? = nil
+	local mae: number? = nil
+	local list: { Kiri } = {}
+	while now < owari do
+		now += 0.25
+		local ima = modeOf(#list)
+		if ima ~= mode then
+			-- プレイヤーを狙う間は個体戦の相手を持たず、個体戦へ移ったら相手を選び直す
+			mode = ima
+			nextAt = nil
+		end
+		local last = mae
+		if last and now < last + KIRU_MA then
+			continue
+		end
+		if ima == "Player" then
+			if Kotaisen.kireru(now, mae, COOLDOWN) then
+				mae = now
+				table.insert(list, { at = now, mode = ima })
+			end
+		else
+			local at = nextAt
+			if not at then
+				nextAt = Kotaisen.saishoOf(now, mae, u, PARAMS)
+			elseif now >= at then
+				nextAt = now + PARAMS.AttackInterval + r * PARAMS.AttackRandom
+				mae = now
+				table.insert(list, { at = now, mode = ima })
+			end
+		end
+	end
+	return list
+end
+
+-- 斬りの並びで、モードが change 回目に替わった斬りと、その前の斬りの間の秒数（替わらなければ nil）
+local function kirikaeMa(list: { Kiri }, change: number): number?
+	local count = 0
+	for index = 2, #list do
+		if list[index].mode ~= list[index - 1].mode then
+			count += 1
+			if count == change then
+				return list[index].at - list[index - 1].at
+			end
+		end
+	end
+	return nil
+end
+
+local function kankakuOk(list: { Kiri }): boolean
+	for index = 2, #list do
+		if list[index].at - list[index - 1].at < PARAMS.AttackInterval - 1e-9 then
+			return false
+		end
+	end
+	return true
+end
+
+test(
+	"個体戦の相手を斬った直後にプレイヤーを狙っても、プレイヤーへの最初の斬りは前の斬りから AttackCooldown 秒は空ける",
+	function()
+		for _, u in { 0, 0.2, 0.4, 0.6, 1 } do
+			for _, r in { 0, 0.5, 1 } do
+				for _, k in { 1, 2, 3 } do
+					-- k 回目の個体戦の斬りの次の判断で、プレイヤーが近づいて狙う
+					local list = kirikaeJikoku(u, r, function(count: number): Mode
+						return if count < k then "Kotaisen" else "Player"
+					end, 20)
+					expect(kankakuOk(list)).toBe(true)
+					-- 間隔ちょうどで斬る（待ち続けない）。前は斬りの最中が明けた次の判断で、前の斬りから 0.5 秒で斬れた
+					expect(kirikaeMa(list, 1)).toBeNear(COOLDOWN)
+					-- プレイヤーへの斬りどうしは今までどおり COOLDOWN ごと
+					expect(list[#list].at - list[#list - 1].at).toBeNear(COOLDOWN)
+				end
+			end
+		end
+	end
+)
+
+test(
+	"プレイヤーを斬った直後にプレイヤーが離れて個体戦へ戻っても、最初の斬りは前の斬りから AttackInterval 秒は空ける",
+	function()
+		for _, u in { 0, 0.2, 0.4, 0.6, 1 } do
+			for _, r in { 0, 0.5, 1 } do
+				for _, k in { 1, 2, 3 } do
+					-- k 回目のプレイヤーへの斬りの次の判断で、プレイヤーが離れて個体戦の相手を選び直す
+					local list = kirikaeJikoku(u, r, function(count: number): Mode
+						return if count < k then "Player" else "Kotaisen"
+					end, 20)
+					expect(kankakuOk(list)).toBe(true)
+					expect(kirikaeMa(list, 1) ~= nil).toBe(true)
+				end
+			end
+		end
+		local function kirikaeOf(u: number): number
+			local list = kirikaeJikoku(u, 0, function(count: number): Mode
+				return if count < 2 then "Player" else "Kotaisen"
+			end, 20)
+			return kirikaeMa(list, 1) :: number
+		end
+		-- u が 0 なら前の斬りからちょうど 1.5 秒（前は斬りの最中が明けた判断で選び直し、次の判断の 0.75 秒で斬れた）
+		expect(kirikaeOf(0)).toBeNear(1.5)
+		-- u が大きければ、前と同じく届いてからばらけた時刻（斬りの 0.5 秒後の判断で決め、そこから 2.5 × 0.8 = 2 秒。乱数の待ちは
+		-- 縮めない）
+		expect(kirikaeOf(0.8)).toBeNear(2.5)
+	end
+)
+
+test(
+	"斬るたびにプレイヤーと個体戦を切り替えても、間隔は縮まず、斬りも止まらない",
+	function()
+		for _, u in { 0, 0.2, 0.4, 0.6, 1 } do
+			for _, r in { 0, 0.5, 1 } do
+				local list = kirikaeJikoku(u, r, function(count: number): Mode
+					return if count % 2 == 0 then "Player" else "Kotaisen"
+				end, 30)
+				expect(kankakuOk(list)).toBe(true)
+				-- 個体戦へ戻った最初の斬りも、届いてから間隔の中のばらけた時刻（AttackInterval + AttackRandom 秒）と判断の刻みの内
+				for index = 2, #list do
+					expect(list[index].at - list[index - 1].at <= PARAMS.AttackInterval + PARAMS.AttackRandom + 0.75).toBe(
+						true
+					)
+				end
+				expect(#list >= 9).toBe(true)
+			end
+		end
+	end
+)
+
 test("個体戦の相手を持つ個体は、交戦の計算の押す力にも損害にも入れない", function()
 	local result = Kotaisen.step(side(30), side(30), kotai(15, 10), kotai(8, 5), 4, KOSEN)
 	-- 計算の担当（20 と 25）だけで押し合ったときと同じ損害

@@ -81,6 +81,9 @@
 --   いない）は、部隊について歩く（交戦の計算の担当）
 -- - 交戦中の部隊の敵軍の個体は、Zensen 節の AggroRange 以内のプレイヤーを狙い（攻撃トークンに従う）、狙っている間は
 --   個体戦の相手を持たない。プレイヤーが離れたら個体戦へ戻る（窓口の SetKosenAggro false の間は狙わない。確認用）。
+--   前に斬りを始めた時刻は体ごとに1つ（lastKiri）で、個体戦の相手を斬った直後に近づいたプレイヤーへは前の斬りから AttackCooldown
+--   秒、プレイヤーを斬った直後にプレイヤーが離れて戻った個体戦の相手へは AttackInterval 秒を空ける（#89 の PM判断 2026-10-28
+--   17:45「同じ兵の攻撃間隔をモード切替でも維持」。前はプレイヤーへの攻撃と個体戦で別の時刻を持ち、切り替えた直後に斬れた）。
 --   味方軍の個体は、プレイヤーを狙っている敵軍の個体も相手に選ぶ（プレイヤーと一緒に攻める）
 -- - 交戦の計算の損害を出ていない兵で受けきれない分は、defeatKotai で部隊の相手を持たない個体を、体力の多い個体から
 --   倒れさせる（兵数は計算で減らし済みなので、撃破数・兵数・拠点の耐久・救援数に数えない。倒れさせた個体が受けていた
@@ -254,7 +257,6 @@ type Enemy = {
 	radius: number,
 	-- 同じ位置に重なったほかの敵からずらす向き（ラジアン）。敵ごとに出したときに決める
 	spin: number,
-	lastAttack: number,
 	lastHitBy: Player?,
 	-- 攻撃を受けた反応（Combat/Hanno）
 	body: Hanno.Body,
@@ -274,9 +276,11 @@ type Enemy = {
 	kirikomi: Kirikomi?,
 	-- 個体戦で次に攻撃する時刻（os.clock）。相手を選び直してから、攻撃が届くまでは nil
 	nextKirikomi: number?,
-	-- 個体戦か単騎の上忍への斬りかかりで、最後に斬りを始めた時刻（os.clock）。相手を選び直しても残し、次の相手への最初の攻撃を
-	-- ここから Zensen 節の AttackInterval 秒より早めない（Kotaisen.saishoOf）。まだ斬っていなければ nil
-	lastKirikomi: number?,
+	-- 最後に斬りを始めた時刻（os.clock）。プレイヤーへの攻撃・個体戦・単騎の上忍への斬りかかりで1つを使い、相手を選び直しても
+	-- 相手の種類を切り替えても残す。次の斬りはここから、プレイヤーへは AttackCooldown 秒（Kotaisen.kireru）、個体戦と斬りかかりの
+	-- 最初の攻撃は Zensen 節の AttackInterval 秒（Kotaisen.saishoOf）より早めない（#89）。まだ斬っていなければ nil。
+	-- 体を出すたびに新しく作る表に持つので、プールから使い回した体へ前の体の時刻を持ち越さない
+	lastKiri: number?,
 	-- 最後の判断で狙ったプレイヤー（確認用）
 	target: Player?,
 	-- 交戦の計算の損害で倒したか（部隊の兵数は交戦の計算で減らし終えているので、倒れても知らせない。defeatKotai）
@@ -1274,15 +1278,16 @@ local function kirikomu(enemy: Enemy, kirikomi: Kirikomi, now: number)
 	kirikomi.since = now
 	local nextAt = enemy.nextKirikomi
 	if not nextAt then
-		-- 届いたら、間隔の中のばらけた時刻に最初の攻撃をする。相手を替えても、前に斬りを始めてから AttackInterval 秒は空ける
-		enemy.nextKirikomi = Kotaisen.saishoOf(now, enemy.lastKirikomi, math.random())
+		-- 届いたら、間隔の中のばらけた時刻に最初の攻撃をする。相手を替えても、プレイヤーを狙うのをやめて戻っても、前に斬りを
+		-- 始めてから AttackInterval 秒は空ける
+		enemy.nextKirikomi = Kotaisen.saishoOf(now, enemy.lastKiri, math.random())
 		return
 	end
 	if now < nextAt then
 		return
 	end
 	enemy.nextKirikomi = nextSwingTime(now)
-	enemy.lastKirikomi = now
+	enemy.lastKiri = now
 	-- 斬る瞬間に、届く距離で間に壁が無く、正面の扇に相手がいれば当てる（#99。ダメージは攻撃を始めたときの値）
 	local damage = kirikomi.damage
 	local def = enemy.def
@@ -1345,16 +1350,16 @@ local function semeru(enemy: Enemy, seme: Seme, mato: TankiMato, now: number)
 	seme.since = now
 	local nextAt = enemy.nextKirikomi
 	if not nextAt then
-		-- 届いたら、間隔の中のばらけた時刻に最初の攻撃をする。個体戦の相手から回ってきても、前に斬りを始めてから
+		-- 届いたら、間隔の中のばらけた時刻に最初の攻撃をする。個体戦の相手やプレイヤーから回ってきても、前に斬りを始めてから
 		-- AttackInterval 秒は空ける
-		enemy.nextKirikomi = Kotaisen.saishoOf(now, enemy.lastKirikomi, math.random())
+		enemy.nextKirikomi = Kotaisen.saishoOf(now, enemy.lastKiri, math.random())
 		return
 	end
 	if now < nextAt then
 		return
 	end
 	enemy.nextKirikomi = nextSwingTime(now)
-	enemy.lastKirikomi = now
+	enemy.lastKiri = now
 	local def = enemy.def
 	local butaiId = enemy.butai :: string
 	startKiri(enemy, root, true, function(origin: Vector3, look: Vector3): boolean
@@ -1468,10 +1473,12 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 	if not mayAttack or goal.distance > enemy.def.AttackRange then
 		return
 	end
-	if now - enemy.lastAttack < enemy.def.AttackCooldown then
+	-- 前に斬りを始めてから AttackCooldown 秒は空ける。個体戦の相手を斬った直後に近づいたプレイヤーへも同じ（#89 の PM判断
+	-- 2026-10-28 17:45。攻撃トークンを持ち、届く距離にいるときだけ確かめるので、トークンの決まりは変えない）
+	if not Kotaisen.kireru(now, enemy.lastKiri, enemy.def.AttackCooldown) then
 		return
 	end
-	enemy.lastAttack = now
+	enemy.lastKiri = now
 	-- 斬る瞬間に、踏み込んだ位置から届く距離で、正面の扇にいるプレイヤーにだけ当てる（#99。モーションの頭で先に当てない）
 	local def = enemy.def
 	startKiri(enemy, targetRoot, false, function(origin: Vector3, look: Vector3): boolean
@@ -2354,7 +2361,6 @@ local function spawnEnemy(kind: string, gun: Gun.Gun, x: number, z: number, buta
 		def = def,
 		radius = radii[kind],
 		spin = math.random() * math.pi * 2,
-		lastAttack = 0,
 		lastHitBy = nil,
 		body = body,
 		hits = 0,
