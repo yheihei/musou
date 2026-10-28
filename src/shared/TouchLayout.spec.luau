@@ -603,8 +603,9 @@ test(
 			end
 		end
 		expect(failures).toEqual({})
-		-- 固定札のために省スペースの2段にする窓は、秘計の枚を出していない幅 694〜769・高さ 586〜637 の窓だけ（この格子では
-		-- 幅 720 と 760）
+		-- 固定札のために省スペースの2段にする窓は、秘計の枚を出していない幅 694〜701・高さ 586〜637 と幅 702〜769・高さ 598〜637、
+		-- 秘計の枚の有無によらず幅 370〜437・高さ 726〜765 と幅 248〜369・高さ 714〜765 の窓だけ（この格子では幅 720 と 760。
+		-- 範囲の境は下の件で確かめる。#182 の PM判断 2026-10-28 11:45）
 		expect(kotei > 0).toBe(true)
 	end
 )
@@ -640,6 +641,146 @@ test(
 			expect(hikeiCard and { hikeiCard.x, hikeiCard.y }).toEqual({ 8, 338 })
 			expect(hikeiCardCompact).toBe(true)
 		end
+	end
+)
+
+test(
+	"PC の幅 702〜769 の窓で秘計を持ち込んでいなければ、固定札のために省スペースの2段にするのは高さ 598〜637 だけで、597 と 638 は通常の2段（幅 694〜701 は 586 から。#182 の PM判断 2026-10-28 11:45 で境を記録し直した）",
+	function()
+		-- 省スペースの2段の下 6（470, 414）の通常の固定札（200x50）が連続撃破の帯（上端は窓の下から 128）と 6 あけられるのは
+		-- 高さ 414 + 50 + 6 + 128 = 598 から。通常の2段の下 6（470, 454）なら 638 から
+		for _, width in { 702, 717, 718, 740, 769 } do
+			local _, compact597 = TouchLayout.pcButaiShosaiOf(width, 597, 0)
+			expect(compact597).toBe(false)
+			local _, _, card597Compact = TouchLayout.pcKoteiFudaOf(width, 597, 0)
+			expect(card597Compact).toBe(true)
+			for _, height in { 598, 637 } do
+				local _, compact = TouchLayout.pcButaiShosaiOf(width, height, 0)
+				expect(compact).toBe(true)
+				local card, basho, cardCompact = TouchLayout.pcKoteiFudaOf(width, height, 0)
+				expect(card and { card.x, card.y, card.width, card.height }).toEqual({ 470, 414, 200, 50 })
+				expect(basho).toBe("FreeSpace")
+				expect(cardCompact).toBe(false)
+			end
+			local _, compact638 = TouchLayout.pcButaiShosaiOf(width, 638, 0)
+			expect(compact638).toBe(false)
+			local card638, _, card638Compact = TouchLayout.pcKoteiFudaOf(width, 638, 0)
+			expect(card638 and { card638.x, card638.y }).toEqual({ 470, 454 })
+			expect(card638Compact).toBe(false)
+		end
+		-- 幅 694〜701 は、通常の2段だと固定札をどこにも置けない高さ 586〜625 のうち、省スペース版（132x38）が帯と 6 あけられる
+		-- 414 + 38 + 6 + 128 = 586 から省スペースの2段にする（586〜597 の固定札は省スペース版）
+		for _, width in { 694, 701 } do
+			local _, compact585 = TouchLayout.pcButaiShosaiOf(width, 585, 0)
+			expect(compact585).toBe(false)
+			local _, compact586 = TouchLayout.pcButaiShosaiOf(width, 586, 0)
+			expect(compact586).toBe(true)
+			local card586, _, card586Compact = TouchLayout.pcKoteiFudaOf(width, 586, 0)
+			expect(card586 and { card586.x, card586.y, card586.width, card586.height }).toEqual({ 470, 414, 132, 38 })
+			expect(card586Compact).toBe(true)
+			local _, _, card598Compact = TouchLayout.pcKoteiFudaOf(width, 598, 0)
+			expect(card598Compact).toBe(false)
+			local _, compact638 = TouchLayout.pcButaiShosaiOf(width, 638, 0)
+			expect(compact638).toBe(false)
+		end
+		-- 幅 702 の 586〜597 は、通常の2段でも左上に省スペース版を置けるので、通常の2段のまま
+		local _, compact702 = TouchLayout.pcButaiShosaiOf(702, 586, 0)
+		expect(compact702).toBe(false)
+		-- 秘計を持ち込んでいれば、この幅の窓では固定札のために省スペースの2段にしない
+		for _, count in { 1, 3 } do
+			for _, height in { 644, 660, 700 } do
+				local _, compact = TouchLayout.pcButaiShosaiOf(740, height, count)
+				expect(compact).toBe(false)
+			end
+		end
+	end
+)
+
+test(
+	"PC の幅 370〜437 の窓の高さ 726〜765 では、秘計の枚の有無によらず、通常の2段だと固定札が左の省スペース版（8, 338）に落ちるので、省スペースの2段にして詳細の下に通常の固定札（8, 414）を置く（#182 の PM判断 2026-10-28 11:45 で、狭い窓にも同じ決まりを当てたままにした）",
+	function()
+		-- 上へ寄せた台詞の上端は窓の下から 108 + 96 + 52 = 256。省スペースの2段の下 6（8, 414）の通常の固定札がそれと 6 あけられる
+		-- のは高さ 414 + 50 + 6 + 256 = 726 から、通常の2段の下 6（8, 454）なら 766 から
+		for count = 0, 3 do
+			for _, width in { 370, 400, 420, 437 } do
+				local shosai, compact = TouchLayout.pcButaiShosaiOf(width, 740, count)
+				expect(shosai and { shosai.x, shosai.y, shosai.width, shosai.height }).toEqual({
+					width - 24 - 200,
+					PC_SHOSAI_TOP,
+					200,
+					56 * 2 + 6,
+				})
+				expect(compact).toBe(true)
+				local card, basho, cardCompact = TouchLayout.pcKoteiFudaOf(width, 740, count)
+				expect(card and { card.x, card.y, card.width, card.height }).toEqual({ 8, 414, 200, 50 })
+				expect(basho).toBe("FreeSpace")
+				expect(cardCompact).toBe(false)
+			end
+			-- 高さの境。725 は通常の2段で、固定札は秘計の知らせの並びの下・詳細の左の省スペース版
+			local _, compact725 = TouchLayout.pcButaiShosaiOf(420, 725, count)
+			expect(compact725).toBe(false)
+			local card725, _, card725Compact = TouchLayout.pcKoteiFudaOf(420, 725, count)
+			expect(card725 and { card725.x, card725.y, card725.width, card725.height }).toEqual({ 8, 338, 132, 38 })
+			expect(card725Compact).toBe(true)
+			for _, height in { 726, 765 } do
+				local _, compact = TouchLayout.pcButaiShosaiOf(420, height, count)
+				expect(compact).toBe(true)
+			end
+			local _, compact766 = TouchLayout.pcButaiShosaiOf(420, 766, count)
+			expect(compact766).toBe(false)
+			local card766, _, card766Compact = TouchLayout.pcKoteiFudaOf(420, 766, count)
+			expect(card766 and { card766.x, card766.y }).toEqual({ 8, 454 })
+			expect(card766Compact).toBe(false)
+			-- 幅の境。438 からは詳細の左（8, 338）に通常の固定札が入るので、通常の2段
+			local _, compact438 = TouchLayout.pcButaiShosaiOf(438, 740, count)
+			expect(compact438).toBe(false)
+			local card438, _, card438Compact = TouchLayout.pcKoteiFudaOf(438, 740, count)
+			expect(card438 and { card438.x, card438.y }).toEqual({ 8, 338 })
+			expect(card438Compact).toBe(false)
+		end
+	end
+)
+
+test(
+	"PC の窓で、通常の2段も置けるのに固定札のために省スペースの2段にするのは、秘計の枚を出していない幅 694〜701・高さ 586〜637 と幅 702〜769・高さ 598〜637、秘計の枚の有無によらず幅 370〜437・高さ 726〜765 と幅 248〜369・高さ 714〜765 の窓だけ（#182 の PM判断 2026-10-28 11:45。幅の境の前後と間の幅で、高さ 450〜800 を1ピクセルごとに確かめる）",
+	function()
+		local function expected(width: number, height: number, count: number): boolean
+			if width >= 248 and width <= 369 then
+				return height >= 714 and height <= 765
+			elseif width >= 370 and width <= 437 then
+				return height >= 726 and height <= 765
+			elseif count == 0 and width >= 694 and width <= 701 then
+				return height >= 586 and height <= 637
+			elseif count == 0 and width >= 702 and width <= 769 then
+				return height >= 598 and height <= 637
+			end
+			return false
+		end
+		local widths =
+			{ 247, 248, 300, 369, 370, 400, 420, 437, 438, 600, 693, 694, 697, 701, 702, 717, 718, 740, 769, 770 }
+		for _, width in { 800, 996, 1280, 1920 } do
+			table.insert(widths, width)
+		end
+		local failures = {}
+		for count = 0, 3 do
+			for _, width in widths do
+				for height = 450, 800 do
+					local shosai, compact = TouchLayout.pcButaiShosaiOf(width, height, count)
+					local forKotei = shosai ~= nil and compact and pcNormalShosaiFits(width, height, count)
+					if forKotei ~= expected(width, height, count) then
+						table.insert(failures, `{width}x{height} 枚{count}: {forKotei}`)
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+		-- 幅 248〜369 の高さ 714〜725 は、通常の2段だと固定札をどこにも置けず、省スペースの2段の下（8, 414）に省スペース版を置ける
+		local card, _, cardCompact = TouchLayout.pcKoteiFudaOf(300, 720, 0)
+		expect(card and { card.x, card.y, card.width, card.height }).toEqual({ 8, 414, 132, 38 })
+		expect(cardCompact).toBe(true)
+		local card740, _, card740Compact = TouchLayout.pcKoteiFudaOf(300, 740, 0)
+		expect(card740 and { card740.x, card740.y }).toEqual({ 8, 414 })
+		expect(card740Compact).toBe(false)
 	end
 )
 
