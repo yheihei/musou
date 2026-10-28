@@ -80,7 +80,8 @@
 --   部隊の位置から見てその岩の並びの向こうの位置（RakusekiService.yokogiru。部隊の周りの輪が岩の向こうへはみ出した所）と、
 --   岩の外へ寄せた先がほかの体に重なる位置（EnemyService.kasanaru。寄せた先は並びの縁の外の線に集まる）は選ばず、ほかの候補を
 --   探す（選ばなかった数は窓口の DumpRakuseki の miokuri。Mukou・Kasanari）
--- - 体の色は、出撃したステージの軍のクランの色（味方軍はストーリーのクラン、敵軍は敵軍のクラン。Stages.clanOf）
+-- - 体の色は、味方軍は出撃したステージのストーリーのクランの色（Stages.clanOf）、敵軍はクランによらず軍の赤（Colors.Body。
+--   #142 の PM判断 2026-10-23。EnemyService が渡した色によらず塗る）
 -- - 味方軍の個体はプレイヤーを狙わず、いつも部隊の位置の周りの自分の位置へ戻る（部隊について歩く。EnemyService）
 -- - 戦う相手がいない個体が戻る自分の位置（部隊の周りの Spread の円）が、その部隊の軍を止める落石の岩の並びにかかるときは、
 --   円がかからない所まで部隊の側へ寄せた位置の周りへ戻る（RakusekiService.modoriOf を EnemyService.setHomeProvider で渡す。

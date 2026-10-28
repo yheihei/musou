@@ -247,7 +247,7 @@ type Enemy = {
 	kind: string,
 	-- 軍。部隊の下忍の個体は部隊の軍、窓口で出した敵は敵軍
 	gun: Gun.Gun,
-	-- 体の色（部隊の下忍の個体はクランの色。確認用）
+	-- 体の色（味方軍の部隊の下忍の個体はクランの色、敵軍の体は軍の色 Colors.Body。確認用）
 	color: Color3,
 	model: Model,
 	humanoid: Humanoid,
