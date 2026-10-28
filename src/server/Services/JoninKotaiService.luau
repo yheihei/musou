@@ -28,7 +28,8 @@
 -- - 奈落に落ちた個体は消し、データの位置を最後に足が床に着いて立っていた位置（無ければ戻る位置）へ戻す（近くにプレイヤーが
 --   いれば、そこに出直す）。飛んで落ちた個体は Combat/Hanno が onFell で知らせる。歩いて区画の端や崖から落ちた個体（押し戻しで
 --   縁から落ちた個体も）は Hanno を通らないので、考える間隔ごとに、体が消える高さ（FallenPartsDestroyHeight）より下にいるか、
---   エンジンにモデルを workspace から外された個体を見つける（ochita。下忍の体の sweepFallen と同じ）
+--   エンジンにモデルを workspace から外された個体を見つける（ochita。下忍の体の sweepFallen と同じ）。落ちている途中で全員から
+--   DisappearRadius より離れて消した個体も、データの位置の真下に地面が無ければ（Ground.hasGroundAt）同じ位置へ戻す
 -- - 毒の間（JoninService.isPoisoned）は、緑の煙（Fire）の仮の見た目を出す
 -- - 攻撃判定の対象は getTargets で軍ごとに引く。対象の ref は個体のモデルで、idOf でキャラクター ID に戻す
 --
@@ -662,16 +663,22 @@ local function syncHealth(kotai: Kotai, jonin: Jonin.Jonin)
 	end
 end
 
--- 奈落に落ちた個体を消し、データの位置を最後に立っていた位置（無ければ戻る位置）へ戻す。
--- 部隊を失った上忍の戻る位置は今の位置（奈落の上）になりうるので、立っていた位置を先に使う
-local function onFell(id: string)
+-- 個体を消し、奈落の上（jimen が false。消す位置の真下に地面が無い）なら、データの位置を最後に立っていた位置（無ければ戻る
+-- 位置）へ戻す（Jittaikaken.modoshiSaki）。部隊を失った上忍の戻る位置は今の位置（奈落の上）になりうるので、立っていた位置を
+-- 先に使う
+local function despawnModosu(id: string, jimen: boolean)
 	local kotai = kotaiOf[id]
-	local point = if kotai then kotai.groundPoint else nil
+	local tatteita = if kotai then kotai.groundPoint else nil
 	despawn(id)
-	local back = point or JoninService.homeOf(id)
+	local back = Jittaikaken.modoshiSaki(jimen, tatteita, JoninService.homeOf(id))
 	if back then
 		JoninService.setPosition(id, back)
 	end
+end
+
+-- 奈落に落ちた個体を消し、データの位置を最後に立っていた位置（無ければ戻る位置）へ戻す
+local function onFell(id: string)
+	despawnModosu(id, false)
 end
 
 -- 個体が Hanno を通らずに奈落へ落ちたか。体が消える高さ（FallenPartsDestroyHeight）より下にいるか、その下でエンジンに
@@ -1535,7 +1542,10 @@ local function step(jonin: Jonin.Jonin, points: { Jittaikaken.Point }, now: numb
 	if appear and not kotai then
 		kotai = spawn(jonin, now)
 	elseif not appear and kotai and not kotai.dying then
-		despawn(jonin.id)
+		-- 落ちている途中（体が消える高さの上）で全員から離れた個体も、データの位置の真下に地面が無ければ、落ちたときと同じく
+		-- 最後に立っていた位置へ戻す。前はそのまま消し、データの位置が奈落の上に残って（落ちている間も位置を写すため）、
+		-- 部隊を失った上忍は近づいても地面が無く出し直せなかった
+		despawnModosu(jonin.id, Ground.hasGroundAt(jonin.position.x, jonin.position.z))
 		kotai = nil
 	end
 	if kotai and not kotai.dying then

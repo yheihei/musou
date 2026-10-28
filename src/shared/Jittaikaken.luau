@@ -6,6 +6,8 @@
 -- - まだ出ていなければ、一番近いプレイヤーが AppearRadius 以内に入ったら出す
 -- - 出ていれば、一番近いプレイヤーが DisappearRadius より離れるまで残す
 -- - プレイヤーが1人もいなければ出さない（出ていれば消す）
+-- - 消す個体のデータの位置が奈落の上（真下に地面が無い）なら、最後に立っていた位置（無ければ戻る位置）へ戻す（modoshiSaki。
+--   奈落に落ちた個体も、落ちている途中で全員から離れて消した個体も同じ）
 
 local Config = require("./Config")
 
@@ -39,6 +41,16 @@ function Jittaikaken.shouldAppear(present: boolean, distance: number?, params: P
 		return distance <= p.DisappearRadius
 	end
 	return distance <= p.AppearRadius
+end
+
+-- 個体を消すときに、データの位置を書き戻す先。jimen は消す位置（データの位置）の真下に地面があるか、tatteita は最後に足が
+-- 床に着いて立っていた位置、home は戻る位置。地面の上なら nil（データの位置はそのまま）。奈落の上なら立っていた位置、
+-- 無ければ戻る位置（どちらも無ければ nil）。奈落の上に残すと、近づいても地面が無く出し直せない
+function Jittaikaken.modoshiSaki(jimen: boolean, tatteita: Point?, home: Point?): Point?
+	if jimen then
+		return nil
+	end
+	return tatteita or home
 end
 
 return Jittaikaken

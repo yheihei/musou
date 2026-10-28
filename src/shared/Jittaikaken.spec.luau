@@ -53,3 +53,17 @@ test("プレイヤーがいなければ出さず、出ていれば消す", funct
 	expect(Jittaikaken.shouldAppear(false, nil, PARAMS)).toBe(false)
 	expect(Jittaikaken.shouldAppear(true, nil, PARAMS)).toBe(false)
 end)
+
+test("地面の上で消す個体のデータの位置は、そのままにする", function()
+	expect(Jittaikaken.modoshiSaki(true, { x = 1, z = 2 }, { x = 3, z = 4 })).toBe(nil)
+	expect(Jittaikaken.modoshiSaki(true, nil, nil)).toBe(nil)
+end)
+
+test(
+	"奈落の上で消す個体のデータの位置は、最後に立っていた位置へ、無ければ戻る位置へ戻す",
+	function()
+		expect(Jittaikaken.modoshiSaki(false, { x = -3396, z = 0 }, { x = -3438, z = 0 })).toEqual({ x = -3396, z = 0 })
+		expect(Jittaikaken.modoshiSaki(false, nil, { x = 5, z = 6 })).toEqual({ x = 5, z = 6 })
+		expect(Jittaikaken.modoshiSaki(false, nil, nil)).toBe(nil)
+	end
+)

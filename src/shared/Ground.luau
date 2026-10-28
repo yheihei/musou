@@ -5,7 +5,8 @@
 -- 目印は CanQuery を false にして置くので光線は当たらないが、念のためタグ Mejirushi でも除く。
 -- 当たり判定のある見た目（秘計の落石の岩など）は CanQuery が効かないので、タグ NotGround（IGNORE_TAG）を付けて除く。
 -- 再出撃の足場の検査（#117）のために、真上から下へ並ぶ面の一覧（surfacesAt）と、箱の中に物が無いか（isClear）も返す。
--- 足場の高さが分かっている場所には、その近くだけを探して立たせる（placeCharacterNear。上の屋根や柵に当てない）
+-- 足場の高さが分かっている場所には、その近くだけを探して立たせる（placeCharacterNear。上の屋根や柵に当てない）。
+-- 地面が無い（奈落の上）かは、警告を出さずに hasGroundAt で確かめる
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -90,6 +91,11 @@ function Ground.heightAt(x: number, z: number, fromY: number?, exclude: { Instan
 	end
 	warn(`Ground.heightAt: ({x}, {z}) の真下に地面が見つからない（y = {top} から探した）`)
 	return nil
+end
+
+-- (x, z) の真下に地面があるか（heightAt と同じ探し方。無くても警告は出さない）
+function Ground.hasGroundAt(x: number, z: number): boolean
+	return Ground.raycast(Vector3.new(x, RAY_TOP, z), Vector3.new(0, -RAY_LENGTH, 0), Ground.excludedOf()) ~= nil
 end
 
 -- Humanoid を持つモデルを、足が地面の高さ groundY に付く高さで (x, z) に置く
