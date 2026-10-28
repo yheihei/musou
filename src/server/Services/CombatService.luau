@@ -21,7 +21,8 @@
 --   上忍と首領は被ダメージの受け口（JoninService.damage）が防御で軽減し、倒したら撃破数に数える
 -- - 奥義はキャラクター定義の ougi から、registerOugi で登録した中身と Config.luau の Ougi 節の技を引く。
 --   ストックを1本使い、発動中は無敵（Damage.luau が行動から判定する）。奥義の命中では奥義ゲージは溜まらない
--- - 奥義は、地上ののけぞりとガードで受けた硬直の最中にも割り込んで出せる。ダウンと起き上がりの最中は出せない
+-- - 奥義は、地上ののけぞりとガードで受けた硬直の最中にも割り込んで出せる。ダウンと起き上がりの最中と、倒れた体
+--   （奥義の最中に先行入力した次の奥義を含む）では出さない
 --   （判定は ReplicatedStorage.Shared.OugiHatsudo。#117 の仮採用）。奥義の入力の結果（出したか、出せなかった理由と
 --   そのときの行動・本数）はプレイヤーごとに OUGI_LOG_MAX 件まで覚え、窓口の DumpOugi で返す
 -- - 奥義は刃の火遁、酉花の毒手裏剣、石舟斎の無刀取り、金鬼の金遁。毒手裏剣は、当てた敵を毒にする
@@ -542,14 +543,17 @@ local function registerActions()
 	})
 
 	-- 奥義。ストックが1本以上あり、中身を登録した奥義のときだけ出せる。地上ののけぞりとガードで受けた硬直の最中は
-	-- 割り込んで出せ、ダウンと起き上がりの最中は出せない（OugiHatsudo）。出せないときは理由を覚えて入力を捨てる
+	-- 割り込んで出せ、ダウンと起き上がりの最中は出せない（OugiHatsudo）。出せないときは理由を覚えて入力を捨てる。
+	-- 倒れた体（ActionService.isAlive。ほかの入口と同じ判定）でも出さない。奥義の最中に先行入力した次の奥義を、その奥義の
+	-- 最中に倒れた（奈落・窓口）後に始めて、出し直した後へ持ち越すストックを使わないように
 	ActionService.register(Actions.Ougi, {
 		timeline = function(player)
 			local action = ActionService.current(player)
 			local stock = PlayerService.getOugi(player).stock
 			local airborne = ActionService.isAirborne(player)
+			local dead = not ActionService.isAlive(player)
 			local id, timeline = ougiOf(player)
-			local reason = OugiHatsudo.rejectReason(stock, id ~= nil and timeline ~= nil, action, airborne)
+			local reason = OugiHatsudo.rejectReason(stock, id ~= nil and timeline ~= nil, action, airborne, dead)
 			if reason then
 				logOugi(player, {
 					at = os.clock(),
@@ -649,7 +653,7 @@ function CombatService.start()
 		"DumpOugi",
 		"<プレイヤー名>",
 		`奥義ゲージ（本数と次の1本までの量）・今の行動と、奥義の入力の結果（新しい順に {OUGI_LOG_MAX} 件まで）を JSON で返す。`
-			.. "result は Started（出した）か Rejected（出せなかった）、reason は出せなかった理由（NoStock・NoOugi・Down・GetUp・AirFlinch）、"
+			.. "result は Started（出した）か Rejected（出せなかった）、reason は出せなかった理由（Dead（倒れた体）・NoStock・NoOugi・Down・GetUp・AirFlinch）、"
 			.. "from はそのときの行動（Idle・Flinch・GuardHit など）、stock は出す前の本数、after は出した後の本数、ago は入力からの秒数",
 		function(name)
 			local player = DebugCommand.findPlayer(name)

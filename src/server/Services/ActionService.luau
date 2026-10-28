@@ -268,6 +268,12 @@ local function getHumanoid(player: Player): Humanoid?
 	return humanoid
 end
 
+-- 倒れていないか（キャラクターと Humanoid があり、体力が 0 より多い）。行動を始める入口（入力の受け付け・被弾の反応・
+-- ガードカウンター・緊急回避）と同じ判定で、CombatService の奥義の受付も倒れた体を除くのに使う
+function ActionService.isAlive(player: Player): boolean
+	return getHumanoid(player) ~= nil
+end
+
 -- ジャンプや落下で空中にいるか
 function ActionService.isAirborne(player: Player): boolean
 	local humanoid = getHumanoid(player)

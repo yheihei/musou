@@ -1,14 +1,16 @@
 --!strict
--- 奥義を出せるかの判定。奥義ゲージのストックの本数・中身があるか・今の行動・空中にいるかから決める。
+-- 奥義を出せるかの判定。奥義ゲージのストックの本数・中身があるか・今の行動・空中にいるか・倒れた体かから決める。
 -- Roblox の API は使わない。
 --
+-- - 倒れた体（体力 0）では出せない（Dead）。奥義の最中に先行入力した次の奥義が、その奥義の最中に倒れた（奈落・窓口）後に
+--   始まって、出し直した後へ持ち越すストックを1本使わないように（入力の受け付けは前から倒れた体の入力を捨てている）
 -- - ストックが1本も無ければ出せない（NoStock）。中身の無い奥義も出せない（NoOugi）
 -- - 被弾の反応のうち、地上ののけぞり（Flinch）とガードで受けた硬直（GuardHit）の最中は、割り込んで出せる
 --   （#117 の PM判断で #65 の決まりを変えた仮採用。囲まれたときに、ストックを使って抜け出す手段にする）
 -- - ダウン（Down）と起き上がり（GetUp）の最中は出せない。空中でのけぞっている間も出せない（AirFlinch）
 -- - 1本の消費・威力・射程・無敵の時間・奥義の命中でゲージが溜まらないことは、割り込んだときも変えない
 
-export type Reason = "NoStock" | "NoOugi" | "Down" | "GetUp" | "AirFlinch"
+export type Reason = "Dead" | "NoStock" | "NoOugi" | "Down" | "GetUp" | "AirFlinch"
 
 local OugiHatsudo = {}
 
@@ -25,8 +27,18 @@ local WARIKOMI: { [string]: boolean } = {
 }
 
 -- 奥義を出せない理由。出せるなら nil。
--- stock はストックの本数、hasOugi は中身があるか、action は今の行動（待機は nil）、airborne は空中にいるか
-function OugiHatsudo.rejectReason(stock: number, hasOugi: boolean, action: string?, airborne: boolean): Reason?
+-- stock はストックの本数、hasOugi は中身があるか、action は今の行動（待機は nil）、airborne は空中にいるか、
+-- dead は倒れた体か（省くと倒れていない）
+function OugiHatsudo.rejectReason(
+	stock: number,
+	hasOugi: boolean,
+	action: string?,
+	airborne: boolean,
+	dead: boolean?
+): Reason?
+	if dead then
+		return "Dead"
+	end
 	if stock < 1 then
 		return "NoStock"
 	end
