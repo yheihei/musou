@@ -1092,7 +1092,7 @@ local Config: Config = {
 		-- false で、1人でも今までの兵力と再出撃に戻す。窓口の SetSoloShibo で次の出撃から上書きできる
 		SoloShiboHaiboku = true,
 		SaishutsugekiDelay = 5, -- 倒れてから再出撃するまでの秒数
-		Heiryoku = 10, -- 出撃したときの兵力（パーティーで共有する再出撃の残り回数。ソロの初回死亡敗北が効く戦いでは持たない）
+		Heiryoku = 10, -- 1人のときの兵力（パーティーで共有する再出撃の残り回数）。出撃したときの兵力は PartySize 節の人数の倍率を掛けた数。ソロの初回死亡敗北が効く戦いでは持たない
 		SaishutsugekiSpacing = 6, -- 拠点から再出撃するときに、出撃した順に横へ並べる間隔（スタッド）
 		-- 再出撃する拠点の安全（#117 の仮採用。計算は Saishutsugeki.luau）。交戦中の拠点と、次の距離の中に敵がいる拠点は選ばない
 		SaishutsugekiKiken = 80, -- 拠点の中心からこの距離（スタッド）の中に敵の体がいたら危険（敵軍の体が狙う距離 EnemyAI 節の AggroRange と同じ）
