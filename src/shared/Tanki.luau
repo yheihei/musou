@@ -14,6 +14,13 @@
 --   Kosen.wariaiOf、数えるのは TankiSenjo.step と JoninService。#102 の PM判断 2026-10-28 11:45「同じ部隊の同じ時間分の攻撃能力を
 --   複製しない」）。前は同じ部隊が2人の将をどちらも満額で削り、部隊どうしの交戦の相手を押しながら将も満額で削った。部隊1つ対
 --   将1人は今までと同じ値。将の攻撃は選んだ相手へだけ向くので分けない
+-- - 部隊が上忍を削る押す力は、部隊どうしの交戦と同じく計算の担当の兵から求める（hidanRate・step・kaseiDamage。#102 の PM判断
+--   2026-10-28 13:45「実際に個体戦を担当する兵だけを除外」）。部隊の兵のうち、出ている下忍の個体で個体戦の相手を持つか単騎の上忍の
+--   個体へ斬りかかる兵（個体戦の担当。Kosen.Side の kirikomi。呼ぶ側の JoninService が ButaiService.kirikomiOf で渡す）は、ほかの
+--   相手と実際に斬り合っているので入れない。出ているだけの個体は除かない。前は全兵数で求め、個体どうしで斬り合う兵も別の将を
+--   削る力に満額で入った。個体戦が無ければ今までと同じ値で、全兵が個体戦なら 0。担当は間隔ごとに引き直すので、個体戦が終われば
+--   次の間隔で戻る。上忍が部隊に与える損害と、その上限（全兵数）は変えない（損害は出ていない兵から先に受けるので、刻みで兵が
+--   減っても個体戦の担当の数はそのまま）
 -- - 兵数は整数で持ち、1人に満たない損害は端数として次の計算へ持ち越す（Kosen.step と同じ）。体力は 0 で止める。
 --   長い経過時間は Kosen 節の MaxStep 秒ずつ刻み、減った兵数を次の刻みの押す力に反映する
 -- - 戦う相手は、交戦の距離（Kosen 節の StartDistance）以内で一番近い相手（同じ距離なら部隊を先に、次に ID の順）。間を落石の岩の
@@ -56,7 +63,8 @@
 --   #114 の PM判断 2026-10-24 15:45・17:45「岩を挟んだまま相互ダメージを継続しない」。前は岩の向こうの将を選んだ個体が岩の面まで
 --   寄って、攻撃が届かないまま立ち止まりえた）。斬りかかっている将との間に岩が来たら続けず、次の判断で岩のこちら側の将から選び直す。
 --   データの上の戦いの相手（aiteOf の iwa）と同じ岩を見る
--- - 斬りかかっている個体は、部隊どうしの交戦の計算にも入れない（個体戦の相手を持つ個体と同じ。同じ兵を二重に数えない）
+-- - 斬りかかっている個体は、部隊どうしの交戦の計算にも、ほかの単騎の上忍をデータの上で削る力（hidanRate の kirikomi）にも入れない
+--   （個体戦の相手を持つ個体と同じ。同じ兵を二重に数えない）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -131,18 +139,31 @@ function Tanki.gekihaRate(jonin: JoninSide, butai: Kosen.Side, params: Params?):
 	return Stats.damage(p.Power, jonin.attack, 0) / Config.Genin.MaxHealth * Kosen.shikiHosei(jonin.shiki, butai.shiki)
 end
 
--- 部隊 butai が上忍 jonin に与える 1 秒あたりのダメージ（体力）。wariai は部隊の押す力のうちこの上忍へ向ける割合
+-- 部隊 butai の兵のうち、個体戦の担当の兵の数（Kosen.Side の kirikomi を、0 から兵数までの整数にそろえる。無ければ 0）
+function Tanki.kirikomiOf(butai: Kosen.Side): number
+	return math.clamp(math.floor(butai.kirikomi or 0), 0, math.max(math.floor(butai.heisu), 0))
+end
+
+-- 部隊 butai が上忍 jonin に与える 1 秒あたりのダメージ（体力）。押す力は、兵数から個体戦の担当（kirikomiOf）を除いた計算の担当で
+-- 求める（#102 の PM判断 2026-10-28 13:45。全兵が個体戦なら 0）。wariai は部隊の押す力のうちこの上忍へ向ける割合
 -- （Kosen.wariaiOf の2つ目。部隊がほかの相手も削っているとき。省くと 1）
 function Tanki.hidanRate(jonin: JoninSide, butai: Kosen.Side, wariai: number?): number
 	local stats = Config.Stats
-	local push = Kosen.push(butai, { heisu = 0, shiki = jonin.shiki })
+	local kirikomi = Tanki.kirikomiOf(butai)
+	local tanto = butai
+	if kirikomi > 0 then
+		tanto = table.clone(butai)
+		tanto.heisu = math.max(butai.heisu, 0) - kirikomi
+	end
+	local push = Kosen.push(tanto, { heisu = 0, shiki = jonin.shiki })
 	local reduction = stats.DefenseHalf / (stats.DefenseHalf + math.max(jonin.defense, 0))
 	return push * Config.Kosen.LossRate * Config.Genin.MaxHealth * reduction * (wariai or 1)
 end
 
 -- 上忍 jonin と部隊 butai が dt 秒戦った後の状態を返す。引数の表は書き換えない。
 -- dt が長いときは Kosen 節の MaxStep 秒ずつ刻み、減った兵数を次の刻みの押す力に反映する。wariai は部隊の押す力のうちこの上忍へ
--- 向ける割合（hidanRate。省くと 1）。上忍が部隊に与える損害は分けない
+-- 向ける割合（hidanRate。省くと 1）。上忍が部隊に与える損害は分けない。個体戦の担当（butai の kirikomi）は部隊が上忍を削る力から
+-- だけ除き、刻みで兵が減っても数を変えない（損害は出ていない兵から先に受ける。減るのは計算の担当）。損害の上限は全兵数
 function Tanki.step(jonin: JoninSide, butai: Kosen.Side, dt: number, params: Params?, wariai: number?): Result
 	local p = params or Config.Tanki
 	local start = math.max(math.floor(butai.heisu), 0)
@@ -181,7 +202,8 @@ end
 -- PM判断 2026-10-24 00:40。きっかけの敵将を追う伏兵部隊が、将がほかの部隊と戦っていても加わる）。部隊の与えるダメージは
 -- hidanRate のまま。上忍の攻撃は選んだ相手へだけ向くので、部隊の兵数は減らない（#89 の上忍同士の戦いで、2人が1人を攻め、
 -- 攻められた側の攻撃は選んだ1人へだけ向くのと同じ）。今の体力より多くは減らさない。wariai は部隊の押す力のうちこの上忍へ向ける
--- 割合（hidanRate。部隊がほかの部隊と交戦しているか、ほかの単騎の上忍にも選ばれているとき。#102 の PM判断 2026-10-28 11:45。省くと 1）
+-- 割合（hidanRate。部隊がほかの部隊と交戦しているか、ほかの単騎の上忍にも選ばれているとき。#102 の PM判断 2026-10-28 11:45。省くと 1）。
+-- 個体戦の担当（butai の kirikomi）は hidanRate と同じく除く（#102 の PM判断 2026-10-28 13:45。全兵が個体戦なら 0）
 function Tanki.kaseiDamage(jonin: JoninSide, butai: Kosen.Side, dt: number, wariai: number?): number
 	local health = math.max(jonin.health, 0)
 	if butai.heisu <= 0 or dt <= 0 then

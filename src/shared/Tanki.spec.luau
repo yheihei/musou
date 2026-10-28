@@ -201,6 +201,95 @@ test(
 	end
 )
 
+-- 兵 heisu のうち kirikomi 人が個体戦の担当の部隊
+local function kirikomiButai(heisu: number, kirikomi: number?): Kosen.Side
+	local side = butai(heisu)
+	side.kirikomi = kirikomi
+	return side
+end
+
+test(
+	"部隊の兵のうち個体戦の担当（kirikomi）は、部隊が上忍を削る押す力に入れない。個体戦なしは今までと同じ値、一部は計算の担当の分だけ、全兵なら 0（#102 の PM判断 2026-10-28 13:45）",
+	function()
+		local side = jonin()
+		local full = Tanki.hidanRate(side, butai(30))
+		-- 個体戦なし: 今までと同じ値
+		expect(Tanki.hidanRate(side, kirikomiButai(30, nil))).toBe(full)
+		expect(Tanki.hidanRate(side, kirikomiButai(30, 0))).toBe(full)
+		-- 一部（10 人）: 計算の担当の 20 人の部隊と同じ（前は 30 人の満額で削った）
+		local ichibu = Tanki.hidanRate(side, kirikomiButai(30, 10))
+		expect(ichibu).toBeNear(Tanki.hidanRate(side, butai(20)), 1e-9)
+		expect(ichibu < full).toBe(true)
+		-- 全兵（兵数より多く渡しても同じ）: 削らない
+		expect(Tanki.hidanRate(side, kirikomiButai(30, 30))).toBe(0)
+		expect(Tanki.hidanRate(side, kirikomiButai(30, 45))).toBe(0)
+		-- 割合 wariai と重ねると、計算の担当の押す力をさらに分ける
+		expect(Tanki.hidanRate(side, kirikomiButai(30, 10), 0.5)).toBeNear(Tanki.hidanRate(side, butai(20)) / 2, 1e-9)
+		-- 数は 0 から兵数までの整数にそろえる
+		expect(Tanki.kirikomiOf(kirikomiButai(30, nil))).toBe(0)
+		expect(Tanki.kirikomiOf(kirikomiButai(30, -2))).toBe(0)
+		expect(Tanki.kirikomiOf(kirikomiButai(30, 10.7))).toBe(10)
+		expect(Tanki.kirikomiOf(kirikomiButai(30, 45))).toBe(30)
+		expect(Tanki.kirikomiOf(kirikomiButai(0, 5))).toBe(0)
+		-- 上忍が部隊に与える損害は、個体戦の有無で同じ
+		expect(Tanki.gekihaRate(side, kirikomiButai(30, 30), PARAMS)).toBe(Tanki.gekihaRate(side, butai(30), PARAMS))
+	end
+)
+
+test(
+	"個体戦の担当のいる部隊との1回の戦いでは、部隊が上忍を削る分だけが変わり、上忍が部隊に与える損害と上限（全兵数）は変わらない。刻みで兵が減っても担当の数はそのまま",
+	function()
+		local side = jonin()
+		local alone = Tanki.step(side, butai(30), 0.5, PARAMS)
+		local ichibu = Tanki.step(side, kirikomiButai(30, 10), 0.5, PARAMS)
+		expect(ichibu.loss).toBe(alone.loss)
+		expect(ichibu.heisu).toBe(alone.heisu)
+		expect(ichibu.fraction).toBe(alone.fraction)
+		expect(ichibu.damage).toBeNear(Tanki.hidanRate(side, butai(20)) * 0.5, 1e-9)
+		local zenhei = Tanki.step(side, kirikomiButai(30, 30), 0.5, PARAMS)
+		expect(zenhei.damage).toBe(0)
+		expect(zenhei.health).toBe(side.health)
+		expect(zenhei.fraction).toBe(alone.fraction)
+		-- 長い時間をまとめると、刻みごとに減った兵数から同じ担当の数を引いて押す（0.5 秒ずつ同じ担当の数で続けた和と同じ）
+		local long = Tanki.step(side, kirikomiButai(30, 10), 20, PARAMS)
+		local health, heisu, fraction = side.health, 30, 0
+		for _ = 1, 40 do
+			local current = jonin(health)
+			local opponent = kirikomiButai(heisu, 10)
+			opponent.fraction = fraction
+			local result = Tanki.step(current, opponent, 0.5, PARAMS)
+			health, heisu, fraction = result.health, result.heisu, result.fraction
+		end
+		expect(long.heisu < 30).toBe(true)
+		expect(long.heisu).toBe(heisu)
+		expect(long.health).toBeNear(health, 1e-9)
+		expect(long.loss).toBe(Tanki.step(side, butai(30), 20, PARAMS).loss)
+		-- 兵が担当の数まで減ると削らなくなるが、上忍は残りの兵も今までどおり削り切る（上限は全兵数）
+		local few = Tanki.step(side, kirikomiButai(3, 2), 600, PARAMS)
+		expect(few.heisu).toBe(0)
+		expect(few.loss).toBe(3)
+		expect(few.damage < Tanki.step(side, butai(3), 600, PARAMS).damage).toBe(true)
+		expect(few.damage > 0).toBe(true)
+	end
+)
+
+test(
+	"伏兵の追撃の加勢（kaseiDamage）も、個体戦の担当を押す力に入れない（全兵が個体戦なら 0）",
+	function()
+		local side = jonin()
+		expect(Tanki.kaseiDamage(side, kirikomiButai(20, 0), 0.5)).toBe(Tanki.kaseiDamage(side, butai(20), 0.5))
+		expect(Tanki.kaseiDamage(side, kirikomiButai(20, 5), 0.5)).toBeNear(
+			Tanki.hidanRate(side, butai(15)) * 0.5,
+			1e-9
+		)
+		expect(Tanki.kaseiDamage(side, kirikomiButai(20, 5), 0.5, 0.5)).toBeNear(
+			Tanki.hidanRate(side, butai(15)) * 0.25,
+			1e-9
+		)
+		expect(Tanki.kaseiDamage(side, kirikomiButai(20, 20), 0.5)).toBe(0)
+	end
+)
+
 test(
 	"戦う相手は交戦の距離の中で一番近いもの（同じ距離なら部隊を先に、次に ID の順）。遠い相手とは戦わない",
 	function()

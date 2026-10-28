@@ -409,5 +409,11 @@ test(
 		-- その割合になる
 		expect(Atozusari.tankiStep(jo, bu, 5, false, nil, 0.5)).toEqual(Tanki.step(jo, bu, 5, nil, 0.5))
 		expect(Atozusari.tankiStep(jo, bu, 5, true, nil, 0.5).damage).toBeNear(Tanki.hidanRate(jo, bu) * 5 / 2)
+		-- 部隊の兵のうち個体戦の担当（kirikomi。#102 の PM判断 2026-10-28 13:45）は、隙の間も押す力から除く
+		local kirikomi = table.clone(bu)
+		kirikomi.kirikomi = 5
+		local kirikomiDamage = Atozusari.tankiStep(jo, kirikomi, 5, true).damage
+		expect(kirikomiDamage).toBeNear(Tanki.kaseiDamage(jo, kirikomi, 5))
+		expect(kirikomiDamage < tomaru.damage).toBe(true)
 	end
 )

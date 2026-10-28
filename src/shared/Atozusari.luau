@@ -218,7 +218,8 @@ end
 
 -- 単騎の上忍 jonin と部隊 butai が dt 秒戦った後（Tanki.step）。上忍が隙の間（tomaru）なら、部隊の兵は減らさず端数も変えず、
 -- 部隊が上忍を削る分（Tanki.kaseiDamage。隙でないときの Tanki.step の上忍の減りと同じ速さ）だけを数える。wariai は部隊の押す力の
--- うちこの上忍へ向ける割合（Tanki.hidanRate。省くと 1。#102）
+-- うちこの上忍へ向ける割合（Tanki.hidanRate。省くと 1。#102）。部隊の個体戦の担当（butai の kirikomi）は、隙の間も Tanki と同じく
+-- 押す力から除く
 function Atozusari.tankiStep(
 	jonin: Kosen.JoninSide,
 	butai: Kosen.Side,

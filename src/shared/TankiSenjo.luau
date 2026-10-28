@@ -16,6 +16,9 @@
 --   同じ時間分の攻撃能力を複製しない」）。数えるために、先に全員の相手を間隔の始めの兵数で選んでから戦わせる（選び直した上忍は、
 --   選び直した部隊の数に足す）。部隊どうしの交戦の側は、同じ数を Kosen.Side の tankiSu で受け取って残りを相手の部隊へ向ける。
 --   部隊1つ対上忍1人は今までと同じ値。上忍が部隊に与える損害は分けない（上忍の攻撃は選んだ相手へだけ向く）
+-- - 部隊が上忍を削る押す力は、部隊の兵のうち個体戦の担当（Butai の side の kirikomi。ほかの相手と個体どうしで斬り合う兵）を除いた
+--   計算の担当から求める（Tanki.hidanRate。#102 の PM判断 2026-10-28 13:45）。同じ部隊を2人が選び、前の上忍が兵を減らしても、
+--   個体戦の担当の数は変えない（損害は出ていない兵から先に受ける）
 -- - 上忍を選んだ上忍は、その上忍へ片方向に1回だけ攻撃する（Kosen.joninSenjoStep。#89 の PM判断 2026-10-23「攻撃する側は1更新
 --   1回、攻められる側の人数制限なし」と同じ）。攻められた上忍は自分が選んだ相手とだけ戦い、攻めてきた上忍へ反撃しない（相手の
 --   記録も替えない）。互いに選び合えば、前の上忍同士の戦い（Kosen.joninStep）と同じ値。隙の間の上忍は攻撃しない（Atozusari.neraiOf）
@@ -49,7 +52,8 @@ export type Jonin = {
 	hanare: ((aiteId: string) -> boolean)?,
 }
 
--- 相手に選べる部隊（呼ぶ側が、兵がいて潜んでいない部隊に絞る）。side の fraction は使わない（端数は上忍ごとの記録 mae）
+-- 相手に選べる部隊（呼ぶ側が、兵がいて潜んでいない部隊に絞る）。side の fraction は使わない（端数は上忍ごとの記録 mae）。
+-- side の kirikomi は個体戦の担当の兵の数（ButaiService.kirikomiOf。部隊が上忍を削る力から除く）
 export type Butai = {
 	id: string,
 	gun: Gun.Gun,
@@ -75,6 +79,8 @@ export type Result = {
 	kogekisha: { [string]: { string } },
 	-- 部隊と戦った上忍ごとの、部隊の押す力のうち自分へ向いた割合（Kosen.wariaiOf の2つ目。1 なら入らない）
 	wariai: { [string]: number },
+	-- 部隊と戦った上忍ごとの、部隊が上忍を削る力から除いた個体戦の担当の兵の数（Tanki.kirikomiOf。0 なら入らない）
+	kirikomi: { [string]: number },
 }
 
 local TankiSenjo = {}
@@ -103,7 +109,8 @@ function TankiSenjo.step(
 	distance: number,
 	params: Tanki.Params?
 ): Result
-	local result: Result = { aite = {}, saegirare = {}, health = {}, loss = {}, kogekisha = {}, wariai = {} }
+	local result: Result =
+		{ aite = {}, saegirare = {}, health = {}, loss = {}, kogekisha = {}, wariai = {}, kirikomi = {} }
 	if dt <= 0 then
 		return result
 	end
@@ -188,6 +195,10 @@ function TankiSenjo.step(
 			end
 			if wariai < 1 then
 				result.wariai[jonin.id] = wariai
+			end
+			local kirikomi = Tanki.kirikomiOf(side)
+			if kirikomi > 0 then
+				result.kirikomi[jonin.id] = kirikomi
 			end
 			stepHealth[jonin.id] = step.health
 		else

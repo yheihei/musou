@@ -20,7 +20,8 @@
 --   兵数を減らす（部隊の押す力は1回だけ求めて相手の兵数の比で分け、損害は部隊ごとに1回だけ受ける）。同じ部隊が単騎の上忍も
 --   削っていれば（JoninService が setTankiSuProvider で渡す関数で数を引く）、押す力を相手の部隊と将の数で等しく分けた残りを
 --   相手の部隊へ向ける（Kosen.Side の tankiSu。#102 の PM判断 2026-10-28 11:45「同じ部隊の同じ時間分の攻撃能力を複製しない」。
---   将の側の数は kosenAiteSuOf で JoninService へ渡す）。兵数 0 の部隊の組は決着にし、
+--   将の側の数は kosenAiteSuOf で JoninService へ渡す。将を削る力から除く個体戦の担当の兵の数は kirikomiOf。#102 の PM判断
+--   2026-10-28 13:45）。兵数 0 の部隊の組は決着にし、
 --   その部隊は消す。相手の残る部隊は交戦を続け、相手が1つも残らなくなった部隊は目的地へ向けて動き出す。
 --   交戦の最初の相手（組を始めた順で一番前）は Attribute の Kosen（相手の部隊 ID）で複製する
 -- - 交戦中の部隊の出ている下忍の個体のうち、相手の部隊の個体と斬り合っている個体（個体戦の相手を持つ個体。#89 の PM判断
@@ -1097,6 +1098,17 @@ local function kotaiOf(id: string): Kotaisen.Kotai
 		end
 	end
 	return { deteiru = 0, kirikomi = 0 }
+end
+
+-- 部隊の兵のうち、個体戦の担当の兵の数（出ている下忍の個体のうち、個体戦の相手を持つ個体と単騎の上忍の個体へ斬りかかる個体。
+-- 兵数から計算の担当 Kotaisen.tantoOf を引いた数。交戦していない部隊でも数える）。JoninService が、部隊が単騎の上忍をデータの上で
+-- 削る力から除くのに使う（#102 の PM判断 2026-10-28 13:45。Kosen.Side の kirikomi）。部隊がいなければ 0
+function ButaiService.kirikomiOf(id: string): number
+	local butai = find(id)
+	if not butai then
+		return 0
+	end
+	return math.max(math.floor(butai.heisu), 0) - Kotaisen.tantoOf(butai.heisu, kotaiOf(id))
 end
 
 -- 部隊が今の部隊どうしの交戦で押す力を向けている相手の部隊の数。自分と相手の計算の担当（個体戦の相手を持つ個体を除いた兵。

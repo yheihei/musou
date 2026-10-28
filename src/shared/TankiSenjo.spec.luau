@@ -2,6 +2,7 @@
 local Config = require("./Config")
 local Gun = require("./Gun")
 local Kosen = require("./Kosen")
+local Kotaisen = require("./Kotaisen")
 local Tanki = require("./Tanki")
 local TankiSenjo = require("./TankiSenjo")
 local testkit = require("@testkit")
@@ -280,6 +281,7 @@ test(
 			loss = {},
 			kogekisha = {},
 			wariai = {},
+			kirikomi = {},
 		})
 	end
 )
@@ -488,5 +490,118 @@ test(
 		local x = xSide()
 		x.tankiSu = TankiSenjo.kazuOf({}, "X", nil)
 		expect(Kosen.senjoPush({ X = x, Y = ySide }, { { a = "X", b = "Y" } }).X.Y).toBe(fullPush)
+	end
+)
+
+-- 敵の部隊 X（兵 heisu）の側。kirikomi は個体戦の担当の兵の数
+local function xSide(heisu: number, kirikomi: number?): Kosen.Side
+	return {
+		heisu = heisu,
+		shiki = 50,
+		strength = Config.Kosen.GunStrength.Tekigun,
+		shihaiArea = 1,
+		kirikomi = kirikomi,
+	}
+end
+
+test(
+	"代表比較: 部隊どうしの交戦の最中の部隊 X（兵 30）を単騎の将 A が選ぶとき、X の兵のうち相手の部隊 Y の個体と斬り合う個体戦の担当は A を削る力に入れない（個体戦なし・一部 10 人・全兵 30 人。#102 の PM判断 2026-10-28 13:45）",
+	function()
+		local ySide = function(heisu: number): Kosen.Side
+			return { heisu = heisu, shiki = 50, strength = Config.Kosen.GunStrength.Mikatagun, shihaiArea = 1 }
+		end
+		-- X と Y は互いの個体 k 体ずつで斬り合う。JoninService の fightTanki と ButaiService の fightAll と同じく、将の側は個体戦の
+		-- 担当（kirikomi）と、計算の担当（Kotaisen.tantoOf）が両方 1 以上なら 1 の kosenSu を、部隊どうしの側は計算の担当どうしで
+		-- 将の数（kazuOf）の tankiSu を渡す。A が失う体力・X が Y を押す力・X の計算の担当の兵数を返す
+		local function kumi(k: number): (number, TankiSenjo.Result, number, number)
+			local kotai = { deteiru = math.max(k, 10), kirikomi = k }
+			local tantoX, tantoY = Kotaisen.tantoOf(30, kotai), Kotaisen.tantoOf(30, kotai)
+			local a = jonin("A", "Mikatagun", 0, 0, 50)
+			local x: TankiSenjo.Butai = {
+				id = "X",
+				gun = "Tekigun",
+				position = { x = 10, z = 0 },
+				side = xSide(30, 30 - tantoX),
+				kosenSu = if tantoX >= 1 and tantoY >= 1 then 1 else 0,
+			}
+			local result = TankiSenjo.step({ a }, { x }, DT, KYORI, PARAMS)
+			local xs = xSide(tantoX)
+			xs.tankiSu = TankiSenjo.kazuOf(result.aite, "X", nil)
+			local push = Kosen.senjoPush({ X = xs, Y = ySide(tantoY) }, { { a = "X", b = "Y" } })
+			return hidan({ a }, result, "A"), result, if push.X then push.X.Y else 0, tantoX
+		end
+		local aSide = jonin("A", "Mikatagun", 0, 0, 50).side
+		-- 個体戦なし: 前と同じ値（交戦の相手 Y と半分ずつ）
+		local nashi, nashiResult = kumi(0)
+		expect(nashi).toBeNear(Tanki.hidanRate(aSide, xSide(30)) * DT / 2, 1e-9)
+		expect(nashiResult.wariai).toEqual({ A = 0.5 })
+		expect(nashiResult.kirikomi).toEqual({})
+		-- 一部（10 人）: 計算の担当 20 人の押す力を Y と半分ずつ（前は 30 人の押す力の半分）
+		local ichibu, ichibuResult = kumi(10)
+		expect(ichibu).toBeNear(Tanki.hidanRate(aSide, xSide(20)) * DT / 2, 1e-9)
+		expect(ichibu < nashi).toBe(true)
+		expect(ichibuResult.wariai).toEqual({ A = 0.5 })
+		expect(ichibuResult.kirikomi).toEqual({ A = 10 })
+		-- 全兵（30 人）: A を削らない（前は X の計算の担当が 0 で交戦の相手を分ける数に入らず、A へ 30 人の満額が向いた）
+		local zenhei, zenheiResult, zenheiY = kumi(30)
+		expect(zenhei).toBe(0)
+		expect(zenheiY).toBe(0)
+		expect(zenheiResult.health).toEqual({})
+		expect(zenheiResult.kirikomi).toEqual({ A = 30 })
+		-- 計算の担当のいる2例で、X の押す力の行き先（A と Y）の和は計算の担当の満額の1つ分
+		for _, k in { 0, 10, 20 } do
+			local toA, _, toY, tantoX = kumi(k)
+			local full = xSide(tantoX)
+			local share = toA / (Tanki.hidanRate(aSide, full) * DT) + toY / Kosen.push(full, ySide(30 - k))
+			expect(share).toBeNear(1, 1e-9)
+		end
+		-- 将が部隊に与える損害（端数）は個体戦の有無で同じ
+		expect(ichibuResult.aite.A).toEqual(nashiResult.aite.A)
+		expect(zenheiResult.aite.A).toEqual(nashiResult.aite.A)
+	end
+)
+
+test(
+	"個体戦の無い遠くの1対1は前と同じ値。個体戦が終われば次の間隔で担当が戻り、個体戦の担当のいない別の部隊と戦う将は変わらない",
+	function()
+		-- 遠くの1対1（個体の出ていない部隊）は Tanki.step と同じ値で、除いた数を返さない
+		local far = jonin("A", "Mikatagun", 0, 0, 50)
+		local farX: TankiSenjo.Butai = { id = "X", gun = "Tekigun", position = { x = 10, z = 0 }, side = xSide(30) }
+		local farResult = TankiSenjo.step({ far }, { farX }, DT, KYORI, PARAMS)
+		expect(farResult.health.A).toBe(Tanki.step(far.side, xSide(30), DT, PARAMS).health)
+		expect(farResult.kirikomi).toEqual({})
+		-- X は兵 10 人が個体戦の担当、Z は個体戦なし。A は X を、B は Z を選ぶ
+		local a = jonin("A", "Mikatagun", 0, 0, 50)
+		local b = jonin("B", "Mikatagun", 100, 0, 50)
+		local x: TankiSenjo.Butai = { id = "X", gun = "Tekigun", position = { x = 10, z = 0 }, side = xSide(30, 10) }
+		local z: TankiSenjo.Butai = { id = "Z", gun = "Tekigun", position = { x = 110, z = 0 }, side = xSide(30) }
+		local first = TankiSenjo.step({ a, b }, { x, z }, DT, KYORI, PARAMS)
+		expect(hidan({ a }, first, "A")).toBeNear(Tanki.hidanRate(a.side, xSide(20)) * DT, 1e-9)
+		expect(hidan({ b }, first, "B")).toBe(hidan({ far }, farResult, "A"))
+		expect(first.kirikomi).toEqual({ A = 10 })
+		-- 次の間隔で個体戦が終わる（担当 0）と、X の全兵で削る
+		a.mae = first.aite.A
+		a.side.health = first.health.A
+		x.side = xSide(30)
+		local second = TankiSenjo.step({ a }, { x }, DT, KYORI, PARAMS)
+		expect(hidan({ a }, second, "A")).toBeNear(Tanki.hidanRate(a.side, xSide(30)) * DT, 1e-9)
+		expect(second.kirikomi).toEqual({})
+	end
+)
+
+test(
+	"同じ部隊を2人の将が選び、前の将が兵を減らしても、後の将の戦いで除く個体戦の担当の数は変わらない（損害は出ていない兵から先に受ける）",
+	function()
+		local a = jonin("A", "Mikatagun", 0, 0, 50)
+		local b = jonin("B", "Mikatagun", 20, 0, 50)
+		-- A は前の間隔の端数 0.9 を持ち越していて、この間隔に X の兵を 1 人減らす
+		a.mae = { kind = "Butai", id = "X", fraction = 0.9 }
+		local x: TankiSenjo.Butai = { id = "X", gun = "Tekigun", position = { x = 10, z = 0 }, side = xSide(30, 10) }
+		local result = TankiSenjo.step({ a, b }, { x }, DT, KYORI, PARAMS)
+		expect(result.loss.X).toBe(1)
+		expect(result.kirikomi).toEqual({ A = 10, B = 10 })
+		-- A は兵 30 のうち計算の担当 20、B は A が減らした後の兵 29 のうち計算の担当 19 の押す力を、2人で半分ずつ
+		expect(hidan({ a }, result, "A")).toBeNear(Tanki.hidanRate(a.side, xSide(20)) * DT / 2, 1e-9)
+		expect(hidan({ b }, result, "B")).toBeNear(Tanki.hidanRate(b.side, xSide(19)) * DT / 2, 1e-9)
 	end
 )
