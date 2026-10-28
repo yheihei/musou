@@ -473,7 +473,7 @@ local PC_SHOSAI_BOTTOM = PC_SHOSAI_TOP + 76 * 2 + 6
 local PC_SHOSAI_COMPACT_BOTTOM = PC_SHOSAI_TOP + 56 * 2 + 6
 
 test(
-	"PC の窓では、詳細の2段をミニマップの下に縮めずに置き、大見出しの定位置を空けられない窓では省スペースの2段、秘計の枚を出していれば高さ 604 ピクセルより低い窓では出さない",
+	"PC の窓では、詳細の2段をミニマップの下に縮めずに置き、右下の一群と 6 あけられない窓では省スペースの2段、秘計の枚を出していれば高さ 604 ピクセルより低い窓では出さない",
 	function()
 		local shosai, compact = TouchLayout.pcButaiShosaiOf(1280, 768, 3)
 		if not shosai then
@@ -485,37 +485,161 @@ test(
 		expect(shosai.height).toBe(76 * 2 + 6)
 		expect(compact).toBe(false)
 		-- 右下の秘計の枚の上端は、窓の下から 24（余白）+ 72（撃破数）+ 4 + 28（連続撃破の帯）+ 4 + 58（枚）= 190。
-		-- 節目の大見出し（320x80）の定位置はその上 8。通常の2段は、下端から 8 あけて大見出しの定位置を空けられる窓だけ
+		-- 通常の2段は、下端から 6 あけて枚の上端に届かない窓だけ（画面に使わない節目の大見出しの定位置は空けない。#182 の
+		-- PM判断 2026-10-28 09:45）
 		for count = 1, 3 do
-			local _, full = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 8 + 80 + 8 + 190, count)
+			local _, full = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 190, count)
 			expect(full).toBe(false)
-			local low, lowCompact = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 8 + 80 + 8 + 190 - 1, count)
+			local low, lowCompact = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 190 - 1, count)
 			expect(low and low.height).toBe(56 * 2 + 6)
 			expect(lowCompact).toBe(true)
-			-- 省スペースの2段は、下端から 6 あけられれば置く（大見出しの定位置は見ない。大見出しが避ける）
+			-- 省スペースの2段も、下端から 6 あけられれば置く
 			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 6 + 190, count) ~= nil).toBe(true)
 			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 6 + 190 - 1, count)).toBe(nil)
 		end
-		expect(PC_SHOSAI_BOTTOM + 8 + 80 + 8 + 190).toBe(734)
+		expect(PC_SHOSAI_BOTTOM + 6 + 190).toBe(644)
 		expect(PC_SHOSAI_COMPACT_BOTTOM + 6 + 190).toBe(604)
-		-- 1280x720 は省スペースの2段（大見出しを定位置から押しのけない）
+		-- 1280x720 は通常の2段（前は大見出しの定位置を空けて省スペースの2段にした）
 		local _, at720 = TouchLayout.pcButaiShosaiOf(1280, 720, 3)
-		expect(at720).toBe(true)
+		expect(at720).toBe(false)
 		-- 秘計を持ち込んでいなければ枚を出さないので、連続撃破の帯（上端は窓の下から 128）を基準にする
-		local _, noHikei = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 8 + 80 + 8 + 128, 0)
+		local _, noHikei = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 128, 0)
 		expect(noHikei).toBe(false)
-		local _, noHikeiLow = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 8 + 80 + 8 + 128 - 1, 0)
+		local _, noHikeiLow = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 128 - 1, 0)
 		expect(noHikeiLow).toBe(true)
+		expect(PC_SHOSAI_BOTTOM + 6 + 128).toBe(582)
 		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 6 + 128, 0) ~= nil).toBe(true)
 		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 6 + 128 - 1, 0)).toBe(nil)
-		-- 大見出しの定位置は GekihaEnshutsu が縮めずに置く一番目の位置
-		local fushime = TouchLayout.pcFushimeTeiichiOf(1280, 720, 3)
-		expect({ fushime.x, fushime.y, fushime.width, fushime.height }).toEqual({
-			1280 - 24 - 320,
-			720 - 190 - 8 - 80,
-			320,
-			80,
-		})
+	end
+)
+
+-- PC の窓の詳細の通常の2段を置けるか（画面の下の余白に収まり、PC の部品と 6 あけられるか）
+local function pcNormalShosaiFits(width: number, height: number, count: number): boolean
+	local normal = { x = width - 24 - 200, y = PC_SHOSAI_TOP, width = 200, height = 76 * 2 + 6 }
+	if normal.x < 24 or normal.y + normal.height > height - 24 then
+		return false
+	end
+	for _, screen in TouchLayout.pcScreensOf(width, height, count) do
+		if TouchLayout.overlaps(normal, screen, 6 - 1e-6) then
+			return false
+		end
+	end
+	return true
+end
+
+test(
+	"PC の窓では、画面に使わない節目の大見出しの定位置を空けず、本人の画面に近い 996x672 と前に省スペースになっていた高さ（秘計の枚ありで 644〜733、なしで 582〜671）で、詳細を今ある部品と重ならない通常の2段にする（#182 の PM判断 2026-10-28 09:45）",
+	function()
+		local gap = Config.LabelSentaku.KoteiGap
+		local failures = {}
+		local function check(width: number, height: number, count: number)
+			local label = `{width}x{height} 枚{count}`
+			local shosai, compact = TouchLayout.pcButaiShosaiOf(width, height, count)
+			if not shosai then
+				table.insert(failures, `{label}: 置けない`)
+				return
+			end
+			if compact then
+				table.insert(failures, `{label}: 省スペースの2段`)
+			end
+			if shosai.y + shosai.height > height - 24 then
+				table.insert(failures, `{label}: 画面からはみ出す`)
+			end
+			for name, screen in TouchLayout.pcScreensOf(width, height, count) do
+				if TouchLayout.overlaps(shosai, screen, 6 - 1e-6) then
+					table.insert(failures, `{label}: {name} と重なる`)
+				end
+			end
+			-- 中にいる拠点の固定札（今ある部品）は通常の形のまま、詳細と間をあける。撃破の直上の連続撃破の札は帯の中のまま
+			local kotei, _, koteiCompact = TouchLayout.pcKoteiFudaOf(width, height, count)
+			if not kotei or koteiCompact then
+				table.insert(failures, `{label}: 固定札が通常の形でない`)
+			elseif TouchLayout.overlaps(kotei, shosai, gap - 1e-6) then
+				table.insert(failures, `{label}: 固定札と重なる`)
+			end
+			local renzoku = GekihaEnshutsu.pcBashoOf(width, height, count).renzoku
+			if not renzoku or TouchLayout.overlaps(renzoku, shosai, 6 - 1e-6) then
+				table.insert(failures, `{label}: 連続撃破の札が無いか、詳細と重なる`)
+			end
+		end
+		for count = 0, 3 do
+			check(996, 672, count)
+			local low = if count > 0 then 644 else 582
+			for _, width in { 996, 1179, 1280, 1366, 1920 } do
+				for height = low, low + 89 do
+					check(width, height, count)
+				end
+			end
+		end
+		expect(failures).toEqual({})
+	end
+)
+
+test(
+	"PC のどの大きさの窓でも、詳細を省スペースの2段にするのは、通常の2段が画面の下の余白に収まらないか PC の部品と重なる窓と、通常の2段にすると中にいる拠点の固定札が通常の形で置けなくなる窓だけ",
+	function()
+		local failures = {}
+		local kotei = 0
+		for count = 0, 3 do
+			for width = 640, 2600, 40 do
+				for height = 360, 1200, 2 do
+					local shosai, compact = TouchLayout.pcButaiShosaiOf(width, height, count)
+					if not shosai or not compact or not pcNormalShosaiFits(width, height, count) then
+						continue
+					end
+					-- 通常の2段を置けるのに省スペースの2段にした窓では、固定札が通常の2段の範囲に掛かる（省スペースの2段の
+					-- 下の空きに置いている）
+					local card, _, cardCompact = TouchLayout.pcKoteiFudaOf(width, height, count)
+					local normal = { x = shosai.x, y = shosai.y, width = 200, height = 76 * 2 + 6 }
+					if card and TouchLayout.overlaps(card, normal, Config.LabelSentaku.KoteiGap - 1e-6) then
+						kotei += 1
+					else
+						table.insert(
+							failures,
+							`{width}x{height} 枚{count}: {if card then tostring(cardCompact) else "札なし"}`
+						)
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+		-- 固定札のために省スペースの2段にする窓は、秘計の枚を出していない幅 694〜769・高さ 586〜637 の窓だけ（この格子では
+		-- 幅 720 と 760）
+		expect(kotei > 0).toBe(true)
+	end
+)
+
+test(
+	"PC の幅 694〜769 の低い窓で秘計を持ち込んでいなければ、通常の2段にすると固定札が置けなくなるか省スペース版になる高さでは、省スペースの2段にして固定札を前と同じ形と場所に残す",
+	function()
+		-- 696x600 は、通常の2段（下端 448）にすると固定札（200x50）の空きが無くなる。省スペースの2段（下端 408）なら、その下
+		-- （470, 414）に通常の固定札を置ける
+		local shosai, compact = TouchLayout.pcButaiShosaiOf(696, 600, 0)
+		expect(shosai ~= nil).toBe(true)
+		expect(compact).toBe(true)
+		local card, basho, cardCompact = TouchLayout.pcKoteiFudaOf(696, 600, 0)
+		expect(card and { card.x, card.y, card.width, card.height }).toEqual({ 470, 414, 200, 50 })
+		expect(basho).toBe("FreeSpace")
+		expect(cardCompact).toBe(false)
+		-- 740x620 は、通常の2段にすると固定札が左上の省スペース版になる。省スペースの2段なら詳細の下に通常の固定札を置ける
+		local _, compact740 = TouchLayout.pcButaiShosaiOf(740, 620, 0)
+		expect(compact740).toBe(true)
+		local _, _, card740Compact = TouchLayout.pcKoteiFudaOf(740, 620, 0)
+		expect(card740Compact).toBe(false)
+		-- 696x640 は、通常の2段の下（470, 454）に通常の固定札を置けるので、通常の2段
+		local _, compact640 = TouchLayout.pcButaiShosaiOf(696, 640, 0)
+		expect(compact640).toBe(false)
+		local card640 = TouchLayout.pcKoteiFudaOf(696, 640, 0)
+		expect(card640 and { card640.x, card640.y }).toEqual({ 470, 454 })
+		-- 秘計を持ち込んでいれば、同じ幅で通常の2段を置ける高さ 644 からは、省スペースの2段にしても固定札の形が変わらない
+		-- （左の空きの省スペース版のまま）ので、通常の2段
+		for _, count in { 1, 3 } do
+			local _, hikeiCompact = TouchLayout.pcButaiShosaiOf(696, 644, count)
+			expect(hikeiCompact).toBe(false)
+			local hikeiCard, _, hikeiCardCompact = TouchLayout.pcKoteiFudaOf(696, 644, count)
+			expect(hikeiCard and { hikeiCard.x, hikeiCard.y }).toEqual({ 8, 338 })
+			expect(hikeiCardCompact).toBe(true)
+		end
 	end
 )
 

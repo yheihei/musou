@@ -31,13 +31,16 @@
 --   2026-10-24 15:45。PC の配置の pcKoteiFudaOf も同じ）。ボタン・台詞・秘計の知らせの配置は詳細で変えないので、そのまま。
 --   タブレットと PC の詳細と固定札は今のまま
 -- - タッチの配置でない画面（PC）の詳細（pcButaiShosaiOf）も、ほかの PC の画面の部品（pcScreensOf）と重なるなら出さない。
---   ミニマップの下に縮めずに置き、通常の2段が入らない窓では省スペースの2段にし、それも入らない高さの足りない窓（右下の秘計の
+--   ミニマップの下に縮めずに置き、通常の2段が入らない窓（右下の秘計の枚を出していれば高さ 644 ピクセルより低い窓。出して
+--   いなければ連続撃破の帯と重なる 582 より低い窓）では省スペースの2段にし、それも入らない高さの足りない窓（右下の秘計の
 --   枚を出していれば高さ 604 ピクセルより低い窓）では出さない（置けなければ隠す決まりを PC にも当てる。#119 の PM判断 10/19。
---   ミニマップの部隊の状態の印は出したまま）。通常の2段は、右下の一群の上の節目の大見出しの定位置（pcFushimeTeiichiOf。
---   GekihaEnshutsu）も空けられる窓（秘計の枚を出していれば高さ 734 から）だけにし、それより低い窓では省スペースの2段にして、
---   大見出しを定位置から押しのけないようにする（#182。大見出しは置けなければ今までどおり縮めるか撃破の左へ移る）
--- - タッチの配置でも、通常の2段にすると中にいる拠点の固定札が通常の形で置けなくなり、省スペースの2段なら置ける画面では、
---   省スペースの2段にする（#180 の固定札の形を、詳細の2段で落とさない）
+--   ミニマップの部隊の状態の印は出したまま）。画面に使わなくなった右下の節目の大見出しの定位置は空けない（#182 の PM判断
+--   2026-10-28 09:45。前は通常の2段をその定位置も空けられる窓（秘計の枚を出していれば高さ 734 から）だけにしたので、今ある
+--   部品と重ならないのに省スペースの2段になる窓があった）
+-- - タッチの配置と PC の窓では、通常の2段にすると中にいる拠点の固定札が通常の形で置けなくなり、省スペースの2段なら置ける画面では、
+--   省スペースの2段にする（#180 の固定札の形を、詳細の2段で落とさない。PC では、秘計の枚を出していない幅 694〜769・
+--   高さ 586〜637 の窓だけ。#182 の PM判断 2026-10-28 09:45 で大見出しの定位置を空けなくなった窓で、固定札を前と同じ形と
+--   場所に残す）
 -- - 中にいる拠点の固定札（#180 の PM判断 10/19。選び方は LabelSentaku.luau）は、候補の位置を順に試し、ほかの部品と間を
 --   あけられる最初の位置に置く。候補は、戦況の真下の中央、戦況の真下で戦況の左端にそろえた位置、戦況の右（画面の右上。
 --   ミニマップの上）、画面の左端の戦況の真下の高さ、下の段の真ん中（左下の HUD と右下の部品の間）の順。
@@ -153,11 +156,6 @@ local SHOSAI_COMPACT_HEIGHT = SHOSAI_DAN_COMPACT_HEIGHT * 2 + SHOSAI_DAN_KAN
 local SHOSAI_TEXT_MIN = 14 -- ShosaiWaku.TEXT_MIN（詳細の字の大きさの下限。字は欄に入れば 16〜20 に上げる）
 -- PC でのミニマップと詳細の間（MinimapController の SHOSAI_GAP と同じ値。ほかの部品ともこの幅をあける）
 local SHOSAI_GAP = HudKankaku.TonariShosai
--- PC の節目の大見出しの大きさ（GekihaEnshutsu.FUSHIME_WIDTH・FUSHIME_HEIGHT）と、ほかの部品との間（GekihaEnshutsu の PC_GAP）。
--- 通常の2段の詳細が、右下の一群の上の大見出しの定位置を空けられるかを見る（pcFushimeTeiichiOf）
-local PC_FUSHIME_WIDTH = 320
-local PC_FUSHIME_HEIGHT = 80
-local PC_FUSHIME_GAP = HudKankaku.TonariKazari
 local KOTEI_FUDA_WIDTH = 200 -- LabelSentakuController の KOTEI_WIDTH（中にいる拠点の固定札の幅）
 local KOTEI_FUDA_HEIGHT = 50 -- LabelSentakuController の KOTEI_HEIGHT（固定札の高さ。2行）
 local KOTEI_FUDA_TEXT_MIN = 14 -- 固定札の一番小さい文字（2行目の Ui.TextSize.Small。省スペース版も同じ）
@@ -360,38 +358,14 @@ function TouchLayout.pcScreensOf(width: number, height: number, hikeiCount: numb
 	return screens
 end
 
--- タッチの配置でない画面（PC）での、節目の大見出しの定位置（安全な範囲のピクセル。GekihaEnshutsu.pcBashoOf が縮めずに置く
--- 一番目の位置）。右下の一群（秘計の枚を出していればその上端、なければ連続撃破の帯の上端）の上に、PC_FUSHIME_GAP あけて
--- 右端を画面の右の余白にそろえる
-function TouchLayout.pcFushimeTeiichiOf(width: number, height: number, hikeiCount: number): Rect
-	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
-	local hikei = screens.Hikei
-	local stackTop = if hikei then hikei.y else screens.Renzoku.y
-	return rect(
-		width - SCREEN_MARGIN - PC_FUSHIME_WIDTH,
-		stackTop - PC_FUSHIME_GAP - PC_FUSHIME_HEIGHT,
-		PC_FUSHIME_WIDTH,
-		PC_FUSHIME_HEIGHT
-	)
-end
-
--- タッチの配置でない画面（PC）での、見ている対象の詳細（2段）の範囲（安全な範囲のピクセル）と、省スペースの2段にしたか。
+-- タッチの配置でない画面（PC）での、見ている対象の詳細（2段）の候補（安全な範囲のピクセル。通常の2段、省スペースの2段の順）。
 -- width と height は安全な範囲の実際の大きさ、hikeiCount は右下に出している秘計の枚の数。ミニマップの下に SHOSAI_GAP あけて
--- 縮めずに置く。通常の2段が画面の下の余白に収まらないか、ほかの PC の部品（pcScreensOf）と SHOSAI_GAP 以上あけられないか、
--- 節目の大見出しの定位置（pcFushimeTeiichiOf）と PC_FUSHIME_GAP 以上あけられなければ、省スペースの2段を試す（大見出しの定位置は
--- 見ない）。それも置けなければ nil（出さない）。sumaho（SmallScreen.isSumaho。スマホにゲームパッドをつないで PC の配置に
--- なったとき）なら、置けても nil
-function TouchLayout.pcButaiShosaiOf(
-	width: number,
-	height: number,
-	hikeiCount: number,
-	sumaho: boolean?
-): (Rect?, boolean)
-	if sumaho then
-		return nil, false
-	end
+-- 縮めずに置き、画面の下の余白に収まり、ほかの PC の部品（pcScreensOf）と SHOSAI_GAP 以上あけられる形だけを候補にする。
+-- 画面に使わなくなった節目の大見出しの定位置は空けない（#182 の PM判断 2026-10-28 09:45。前は通常の2段をその定位置と
+-- 間をあけられる窓だけの候補にした）
+local function pcShosaiKohoOf(width: number, height: number, hikeiCount: number): { { rect: Rect, compact: boolean } }
 	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
-	local fushime = TouchLayout.pcFushimeTeiichiOf(width, height, hikeiCount)
+	local koho: { { rect: Rect, compact: boolean } } = {}
 	for _, compact in { false, true } do
 		local candidate = rect(
 			width - SCREEN_MARGIN - SHOSAI_WIDTH,
@@ -406,14 +380,11 @@ function TouchLayout.pcButaiShosaiOf(
 				fits = false
 			end
 		end
-		if fits and not compact and TouchLayout.overlaps(candidate, fushime, PC_FUSHIME_GAP - GAP_TOLERANCE) then
-			fits = false
-		end
 		if fits then
-			return candidate, compact
+			table.insert(koho, { rect = candidate, compact = compact })
 		end
 	end
-	return nil, false
+	return koho
 end
 
 -- 再出撃の保護の表示の範囲。左下の体力と奥義ゲージの枠（status）の上に、HOGO_GAP あけて出す
@@ -514,22 +485,16 @@ local function koteiFudaSlot(
 	return nil, nil
 end
 
--- タッチの配置でない画面（PC）での、中にいる拠点の固定札の範囲と候補の名前（安全な範囲のピクセル）。width と height は
--- 安全な範囲の実際の大きさ、hikeiCount は右下に出している秘計の枚の数。固定札は縮めずに置き、PC の部品（pcScreensOf）・
--- 再出撃の保護の間に上へ寄せた台詞・保護の表示・見ている味方部隊の詳細（置ける窓だけ）と、Config.luau の
--- LabelSentaku 節の KoteiGap 以上あけられる最初の候補を選ぶ。lift は保護の間に寄せる高さで、省くと HUDController の値
--- （0 なら保護を出さない画面として測る。確かめる用）。通常の固定札をどこにも置けなければ、省スペース版の固定札を同じ順で
--- 試す。3つ目の返り値は省スペース版を置いたか。どちらも置けなければ nil。sumaho（スマホの小さい画面。スマホにゲームパッドを
--- つないで PC の配置になったとき）なら、出さない詳細を避けず、通常の固定札を試さずに省スペース版だけを置く（#119 の PM判断
--- 2026-10-24 15:45。空いた場所を大きい札で埋めない）
-function TouchLayout.pcKoteiFudaOf(
+-- PC の窓で、見ている味方部隊の詳細の範囲 shosai（出さなければ nil）を避けたときの、中にいる拠点の固定札の範囲・候補の名前・
+-- 省スペース版か。up は再出撃の保護の間に寄せる高さ、sumaho はスマホの小さい画面か（pcKoteiFudaOf）
+local function pcKoteiFor(
 	width: number,
 	height: number,
 	hikeiCount: number,
-	lift: number?,
-	sumaho: boolean?
+	up: number,
+	sumaho: boolean?,
+	shosai: Rect?
 ): (Rect?, KoteiFudaBasho?, boolean)
-	local up = lift or HUD_LIFT
 	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
 	local obstacles: { Rect } = {}
 	for _, screen in screens do
@@ -539,7 +504,6 @@ function TouchLayout.pcKoteiFudaOf(
 		table.insert(obstacles, lifted(screens.Serifu, up))
 		table.insert(obstacles, hogoOf(screens.Status))
 	end
-	local shosai = TouchLayout.pcButaiShosaiOf(width, height, hikeiCount, sumaho)
 	if shosai then
 		table.insert(obstacles, shosai)
 	end
@@ -555,6 +519,58 @@ function TouchLayout.pcKoteiFudaOf(
 	local card, basho =
 		koteiFudaSlot(width, height, KOTEI_COMPACT_WIDTH, KOTEI_COMPACT_HEIGHT, SCREEN_MARGIN, gap, obstacles, margin)
 	return card, basho, card ~= nil
+end
+
+-- タッチの配置でない画面（PC）での、見ている対象の詳細（2段）の範囲（安全な範囲のピクセル）と、省スペースの2段にしたか。
+-- width と height は安全な範囲の実際の大きさ、hikeiCount は右下に出している秘計の枚の数。候補（pcShosaiKohoOf）の最初の形
+-- （通常の2段を先）にし、置ける形が無ければ nil（出さない）。ただしタッチの配置（compute）と同じく、通常の2段で中にいる拠点の
+-- 固定札が通常の形で置けなくなり、省スペースの2段なら置けるなら（置けなくなるなら、省スペース版でも置けるなら）、省スペースの
+-- 2段にする（#180 の固定札の形を、詳細の2段で落とさない。固定札は再出撃の保護の間に寄せる高さ HUD_LIFT で測る）。
+-- sumaho（SmallScreen.isSumaho。スマホにゲームパッドをつないで PC の配置になったとき）なら、置けても nil
+function TouchLayout.pcButaiShosaiOf(
+	width: number,
+	height: number,
+	hikeiCount: number,
+	sumaho: boolean?
+): (Rect?, boolean)
+	if sumaho then
+		return nil, false
+	end
+	local koho = pcShosaiKohoOf(width, height, hikeiCount)
+	local chosen = koho[1]
+	local other = koho[2]
+	if chosen and other then
+		local kotei, _, koteiCompact = pcKoteiFor(width, height, hikeiCount, HUD_LIFT, false, chosen.rect)
+		if kotei == nil or koteiCompact then
+			local otherKotei, _, otherCompact = pcKoteiFor(width, height, hikeiCount, HUD_LIFT, false, other.rect)
+			if otherKotei and (kotei == nil or not otherCompact) then
+				chosen = other
+			end
+		end
+	end
+	if chosen then
+		return chosen.rect, chosen.compact
+	end
+	return nil, false
+end
+
+-- タッチの配置でない画面（PC）での、中にいる拠点の固定札の範囲と候補の名前（安全な範囲のピクセル）。width と height は
+-- 安全な範囲の実際の大きさ、hikeiCount は右下に出している秘計の枚の数。固定札は縮めずに置き、PC の部品（pcScreensOf）・
+-- 再出撃の保護の間に上へ寄せた台詞・保護の表示・見ている味方部隊の詳細（置ける窓だけ。pcButaiShosaiOf）と、Config.luau の
+-- LabelSentaku 節の KoteiGap 以上あけられる最初の候補を選ぶ。lift は保護の間に寄せる高さで、省くと HUDController の値
+-- （0 なら保護を出さない画面として測る。確かめる用）。通常の固定札をどこにも置けなければ、省スペース版の固定札を同じ順で
+-- 試す。3つ目の返り値は省スペース版を置いたか。どちらも置けなければ nil。sumaho（スマホの小さい画面。スマホにゲームパッドを
+-- つないで PC の配置になったとき）なら、出さない詳細を避けず、通常の固定札を試さずに省スペース版だけを置く（#119 の PM判断
+-- 2026-10-24 15:45。空いた場所を大きい札で埋めない）
+function TouchLayout.pcKoteiFudaOf(
+	width: number,
+	height: number,
+	hikeiCount: number,
+	lift: number?,
+	sumaho: boolean?
+): (Rect?, KoteiFudaBasho?, boolean)
+	local shosai = TouchLayout.pcButaiShosaiOf(width, height, hikeiCount, sumaho)
+	return pcKoteiFor(width, height, hikeiCount, lift or HUD_LIFT, sumaho, shosai)
 end
 
 -- タッチの配置での、ほかの戦闘の画面の部品の範囲（設計の大きさ）。width と height は設計の大きさ、
