@@ -168,7 +168,7 @@ local nextAtOf: { [string]: number } = {}
 local riyuOf: { [string]: string } = {}
 -- 軍団 ID から引く、便と合流の数
 local kazuOf: { [string]: Kazu } = {}
--- 軍団 ID から引く、続いている出せない理由（Koritsu・Ichinashi・Shippai）。理由が替わったときだけ記録と出力に出す（間隔ごとに重ねない）。
+-- 軍団 ID から引く、続いている出せない理由（Koritsu・IwaMichi・Ichinashi・Iwa・Shippai）。理由が替わったときだけ記録と出力に出す（間隔ごとに重ねない）。
 -- 便を出せたら外す
 local fuseiOf: { [string]: string } = {}
 -- 増援の部隊 ID から引く、最後に跡として残した将の位置
@@ -1032,8 +1032,8 @@ local function iwaKyoriOf(gun: Gun.Gun, position: Butai.Point): { [string]: numb
 end
 
 -- 窓口に出す、軍団の増援の様子。tsugi は次の便までの秒（手配していなければ nil）、riyu は最後の便の判断の理由
--- （Zoen.luau の PlanRiyu か、出す位置が無い Ichinashi・戦場に足せない Shippai）、fusei は続いている出せない理由
--- （Koritsu・Ichinashi・Shippai。便を出せたら外す）、kazu は便と合流の数
+-- （Zoen.luau の PlanRiyu か、出せなかった理由の IwaMichi・Ichinashi・Iwa・Shippai）、fusei は続いている出せない理由
+-- （Koritsu・IwaMichi・Ichinashi・Iwa・Shippai。便を出せたら外す）、kazu は便と合流の数
 function ZoenService.jokyoOf(gundanId: string, now: number): { [string]: any }
 	local nextAt = nextAtOf[gundanId]
 	local kazu = kazuOf[gundanId]

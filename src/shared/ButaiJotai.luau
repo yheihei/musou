@@ -121,7 +121,7 @@ export type GundanInput = {
 	yobihei: number,
 	-- 軍団の残兵力（GundanZanheiryoku。現在兵と予備兵の合計）。兵力の行に出す。届いていなければ nil
 	zanheiryoku: number?,
-	-- 軍団の状態のコード（Kenzai・Kikan・KikanFuno・Saihen・Bobi・SaihenChudan・Saikimachi・Taijo）。無ければ nil
+	-- 軍団の状態のコード（Gundan.luau の Jotai。Kenzai・Zoen・Kikan・KikanFuno・Saihen・Totsugeki・SaihenChudan・Saikimachi・Taijo）。無ければ nil
 	jotai: string?,
 	-- 軍団の理由のコード（帰還不能・再編中断で向かえる先が無い・再起待ちで再起できない理由。Gundan.luau の Reason）。無ければ nil
 	riyu: string?,

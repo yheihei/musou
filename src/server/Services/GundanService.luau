@@ -1371,7 +1371,7 @@ local function registerDebugCommands()
 			.. "Kiken 候補が全部危険・Fukugo・Nashi）・候補を外した理由 kouho・取り返せば向かえる相手の拠点 torikaeshi・場面の移り rireki、"
 			.. "待ちに入った kireta・向かえる先が戻った fukkyu（先 fukkyuSaki・回数 fukkyuKaisu）・次の判断で選んだ handan（先 saki・"
 			.. "回数 sentaku）・動き出した ido・着いた tochaku・再編を再開した saihen・終わった owariJikoku の出撃からの秒数と終わり方 owari"
-			.. "（Saikai・Kenzai・Bobi・Gekiha・Uchikiri）、区切りの間の秒数 byo（machi・handan・ido・tochaku・saihen・zentai）、"
+			.. "（Saikai・Kenzai・Totsugeki・Gekiha・Uchikiri）、区切りの間の秒数 byo（machi・handan・ido・tochaku・saihen・zentai）、"
 			.. "待つ間の交戦 kosenByo・kosenKaisu、率いる部隊を失った butaiUshinai、往復 ofuku、選んだ後にまた切れた saisetsudan、"
 			.. "会計 kaikeiMae・kaikeiAto（genzaihei・yobihei・sonmo）と問題 mondai、相手の制圧で切れた後の再接続 saisetsuzoku"
 			.. "（今の判断 riyu、再接続を選んだ sentaku と回数 kaisu・拠点 saki、動き出した ido、拠点に入った tochaku、取り返した torikaeshi"
