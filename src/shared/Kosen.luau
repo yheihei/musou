@@ -21,6 +21,12 @@
 -- 相手の数だけ押す力を写して増やさない。部隊の損害は、向けられた押す力の和から1回だけ求め、部隊の兵数と端数に反映する。
 -- 相手が1部隊なら step と同じ値になる。
 --
+-- 同じ間隔に単騎の上忍も削る部隊（単騎の戦いでその部隊を選んだ上忍と、伏兵の追撃で加勢する将。Side の tankiSu）は、押す力を
+-- 相手の部隊と将で分ける（wariaiOf。#102 の PM判断 2026-10-28 11:45「同じ部隊の同じ時間分の攻撃能力を複製しない」）。相手の部隊
+-- 1つと将1人を同じ1つに数え、数で等しく分ける（将の体力と部隊の兵数を混ぜた重みにしない）。相手の部隊の分は、今までどおり
+-- 相手の部隊の兵数の比で分ける。将の分は Tanki.hidanRate の wariai（TankiSenjo.step と JoninService が数える）。前は、部隊どうしの
+-- 交戦の押す力と、単騎の上忍を削る力を別々に満額で求めていた（部隊は交戦の相手を押しながら、選んできた将も満額で削った）。
+--
 -- 両軍の上忍がいる部隊どうしの交戦では、上忍同士も戦う（joninStep）。上忍ごとに攻撃を向ける相手の上忍を1人選び（joninNerai。
 -- 最初の相手の上忍を先に、引けなければ交戦の相手すべてから）、片方向の攻撃を1回ずつ数える（joninSenjoStep）。同じ上忍を
 -- 何人が選んでもよく、選ばれた上忍の攻撃は自分が選んだ1人へだけ向く（相手の数だけ写さない）。
@@ -45,6 +51,8 @@ export type Side = {
 	strength: number?,
 	-- 支配エリアの倍率。無ければ 1
 	shihaiArea: number?,
+	-- 同じ間隔にこの部隊が削る単騎の上忍の数（#102 の PM判断 2026-10-28 11:45。上の wariaiOf）。senjoPush だけが見る。無ければ 0
+	tankiSu: number?,
 }
 
 export type SideResult = {
@@ -196,10 +204,22 @@ function Kosen.step(a: Side, b: Side, dt: number, params: Params?): Result
 	}
 end
 
+-- 部隊が同じ間隔に、交戦の相手の部隊 butaiSu 個と単騎の上忍 tankiSu 人を削るときの押す力の分け方（#102 の PM判断
+-- 2026-10-28 11:45）。相手の部隊1つと将1人を同じ1つに数え、数で等しく分ける（将の体力と部隊の兵数を混ぜた重みにしない）。
+-- 1つ目の値は相手の部隊すべてへ向ける割合（senjoPush が相手の部隊の兵数の比で分ける前）、2つ目は将1人へ向ける割合。相手が
+-- 部隊だけなら 1 と、将が1人だけなら将の分が 1 で、今までと同じ。相手がいなければ 0 と 1
+function Kosen.wariaiOf(butaiSu: number, tankiSu: number): (number, number)
+	local butai = math.max(math.floor(butaiSu), 0)
+	local total = math.max(butai + math.max(math.floor(tankiSu), 0), 1)
+	return butai / total, 1 / total
+end
+
 -- 同時に交戦する部隊の組 kumi（sides の部隊 ID の組）のうち、両方の兵数が 1 以上の組で、部隊ごとに相手の部隊へ向ける
 -- 押す力を返す（push[自分][相手]）。部隊の押す力は push（相手との士気の差の補正込み）を部隊全体の兵数で1回だけ求め、
 -- 相手の部隊の兵数の比（相手の兵数 ÷ 両方の兵数が 1 以上の組の相手の兵数の和）を掛けて分ける。相手が1部隊なら比は 1 で
--- push と同じ。同じ組を2回渡しても1回に数える。どの組も兵数が足りなければ空の表を返す。引数の表は書き換えない
+-- push と同じ。同じ間隔に単騎の上忍も削る部隊（Side の tankiSu）は、さらに相手の部隊へ向ける割合（wariaiOf の1つ目。相手の
+-- 部隊の数は両方の兵数が 1 以上の組の数）を掛ける（#102）。同じ組を2回渡しても1回に数える。どの組も兵数が足りなければ空の
+-- 表を返す。引数の表は書き換えない
 function Kosen.senjoPush(sides: { [string]: Side }, kumi: { Pair }, params: Params?): { [string]: { [string]: number } }
 	local p = params or Config.Kosen
 	local function heisuOf(id: string): number
@@ -234,9 +254,11 @@ function Kosen.senjoPush(sides: { [string]: Side }, kumi: { Pair }, params: Para
 		for _, aite in list do
 			total += heisuOf(aite)
 		end
+		-- 単騎の上忍も削る部隊は、将へ向ける分を除いた残りを相手の部隊で分ける（将が 0 人なら 1）
+		local wariai = Kosen.wariaiOf(#list, side.tankiSu or 0)
 		local push: { [string]: number } = {}
 		for _, aite in list do
-			push[aite] = Kosen.push(side, sides[aite], p) * (heisuOf(aite) / total)
+			push[aite] = Kosen.push(side, sides[aite], p) * (heisuOf(aite) / total) * wariai
 		end
 		result[id] = push
 	end
@@ -244,8 +266,8 @@ function Kosen.senjoPush(sides: { [string]: Side }, kumi: { Pair }, params: Para
 end
 
 -- 同時に交戦する部隊 sides（部隊 ID から引く）が、組 kumi で dt 秒押し合った後の部隊ごとの状態を返す。引数の表は書き換えない。
--- 部隊の押す力は senjoPush で分け（相手の数だけ増やさない）、部隊の損害は向けられた押す力の和 × 損害の割合で、部隊ごとに
--- 1回だけ兵数と端数へ反映する。dt が長いときは MaxStep 秒ずつ刻み、減った兵数を次の刻みの押す力と分け方に反映する。
+-- 部隊の押す力は senjoPush で分け（相手の数だけ増やさない。単騎の上忍も削る部隊は将の分を除く）、部隊の損害は向けられた
+-- 押す力の和 × 損害の割合で、部隊ごとに1回だけ兵数と端数へ反映する。dt が長いときは MaxStep 秒ずつ刻み、減った兵数を次の刻みの押す力と分け方に反映する。
 -- 兵数が 0 になった部隊の組はその刻みから計算に入れず、ほかの組は続ける。どの組にも入らない部隊は兵数も端数も変えない。
 -- 組が1つ（1対1）なら step と同じ値になる
 function Kosen.senjoStep(

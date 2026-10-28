@@ -217,19 +217,21 @@ function Atozusari.neraiOf(nerai: { Kosen.Pair }, tomaru: (id: string) -> boolea
 end
 
 -- 単騎の上忍 jonin と部隊 butai が dt 秒戦った後（Tanki.step）。上忍が隙の間（tomaru）なら、部隊の兵は減らさず端数も変えず、
--- 部隊が上忍を削る分（Tanki.kaseiDamage。隙でないときの Tanki.step の上忍の減りと同じ速さ）だけを数える
+-- 部隊が上忍を削る分（Tanki.kaseiDamage。隙でないときの Tanki.step の上忍の減りと同じ速さ）だけを数える。wariai は部隊の押す力の
+-- うちこの上忍へ向ける割合（Tanki.hidanRate。省くと 1。#102）
 function Atozusari.tankiStep(
 	jonin: Kosen.JoninSide,
 	butai: Kosen.Side,
 	dt: number,
 	tomaru: boolean,
-	params: Tanki.Params?
+	params: Tanki.Params?,
+	wariai: number?
 ): Tanki.Result
 	if not tomaru then
-		return Tanki.step(jonin, butai, dt, params)
+		return Tanki.step(jonin, butai, dt, params, wariai)
 	end
 	local before = math.max(jonin.health, 0)
-	local damage = Tanki.kaseiDamage(jonin, butai, dt)
+	local damage = Tanki.kaseiDamage(jonin, butai, dt, wariai)
 	return {
 		health = before - damage,
 		heisu = math.max(math.floor(butai.heisu), 0),

@@ -405,5 +405,9 @@ test(
 		-- 兵の無い部隊からは削られない
 		local kara: Kosen.Side = { heisu = 0, shiki = 100 }
 		expect(Atozusari.tankiStep(jo, kara, 1, true).damage).toBe(0)
+		-- 部隊の押す力をほかの相手と分けているとき（wariai。#102 の PM判断 2026-10-28 11:45）は、隙でも隙でなくても削られる速さが
+		-- その割合になる
+		expect(Atozusari.tankiStep(jo, bu, 5, false, nil, 0.5)).toEqual(Tanki.step(jo, bu, 5, nil, 0.5))
+		expect(Atozusari.tankiStep(jo, bu, 5, true, nil, 0.5).damage).toBeNear(Tanki.hidanRate(jo, bu) * 5 / 2)
 	end
 )

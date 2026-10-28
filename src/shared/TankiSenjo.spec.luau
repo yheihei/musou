@@ -279,6 +279,7 @@ test(
 			health = {},
 			loss = {},
 			kogekisha = {},
+			wariai = {},
 		})
 	end
 )
@@ -332,5 +333,160 @@ test(
 		results = tatakau(list, butaiList, 1)
 		expect(results[1].aite.A.id).toBe("X")
 		expect(results[1].aite.B.id).toBe("A")
+	end
+)
+
+-- 部隊の押す力の分け方（#102 の PM判断 2026-10-28 11:45「同じ部隊の同じ時間分の攻撃能力を複製しない」）
+
+-- 上忍 id が1回の間隔に失った体力
+local function hidan(list: { TankiSenjo.Jonin }, result: TankiSenjo.Result, id: string): number
+	local item = find(list, id)
+	return item.side.health - (result.health[id] or item.side.health)
+end
+
+test(
+	"同じ部隊を2人の単騎の将が選ぶと、部隊の押す力を2人で分け、2人が失う体力の和は1人のときと同じ。2人の攻撃は分けない",
+	function()
+		local function scene(withB: boolean): ({ TankiSenjo.Jonin }, { TankiSenjo.Butai })
+			local list = { jonin("A", "Mikatagun", 0, 0, 50) }
+			if withB then
+				table.insert(list, jonin("B", "Mikatagun", 20, 0, 50))
+			end
+			return list, { butai("X", "Tekigun", 10, 0, 30, 50) }
+		end
+		-- 1人なら今までと同じ値（Tanki.step）で、割合は出さない
+		local soloList, soloButai = scene(false)
+		local solo = TankiSenjo.step(soloList, soloButai, DT, KYORI, PARAMS)
+		local alone = Tanki.step(soloList[1].side, soloButai[1].side, DT, PARAMS)
+		expect(solo.health.A).toBe(alone.health)
+		expect(solo.aite.A).toEqual({ kind = "Butai", id = "X", fraction = alone.fraction })
+		expect(solo.wariai).toEqual({})
+		-- 2人なら、それぞれ1人のときの半分を失う（前はどちらも1人のときと同じだけ失い、部隊の押す力が2つ分になった）
+		local list, butaiList = scene(true)
+		local result = TankiSenjo.step(list, butaiList, DT, KYORI, PARAMS)
+		expect(hidan(list, result, "A")).toBeNear(alone.damage / 2, 1e-9)
+		expect(hidan(list, result, "B")).toBeNear(alone.damage / 2, 1e-9)
+		expect(hidan(list, result, "A") + hidan(list, result, "B")).toBeNear(alone.damage, 1e-9)
+		expect(result.wariai).toEqual({ A = 0.5, B = 0.5 })
+		-- 将の攻撃は選んだ相手へ1回ずつ向き、分けない（それぞれの端数は1人のときと同じ）
+		expect(result.aite.A).toEqual({ kind = "Butai", id = "X", fraction = alone.fraction })
+		expect(result.aite.B).toEqual({ kind = "Butai", id = "X", fraction = alone.fraction })
+	end
+)
+
+test(
+	"部隊どうしの交戦の相手がいる部隊（kosenSu）を選んだ単騎の将は、部隊の押す力を交戦の相手の部隊と分ける",
+	function()
+		local a = jonin("A", "Mikatagun", 0, 0, 50)
+		local b = jonin("B", "Mikatagun", 20, 0, 50)
+		local x = butai("X", "Tekigun", 10, 0, 30, 50)
+		local alone = Tanki.step(a.side, x.side, DT, PARAMS)
+		-- 交戦の相手の部隊が1つなら半分、2つなら 1/3（前は交戦の相手に関わらず満額）
+		x.kosenSu = 1
+		local one = TankiSenjo.step({ a }, { x }, DT, KYORI, PARAMS)
+		expect(hidan({ a }, one, "A")).toBeNear(alone.damage / 2, 1e-9)
+		expect(one.wariai.A).toBe(0.5)
+		x.kosenSu = 2
+		expect(hidan({ a }, TankiSenjo.step({ a }, { x }, DT, KYORI, PARAMS), "A")).toBeNear(alone.damage / 3, 1e-9)
+		-- 交戦の相手の部隊1つと将2人なら、将1人に 1/3
+		x.kosenSu = 1
+		local both = TankiSenjo.step({ a, b }, { x }, DT, KYORI, PARAMS)
+		expect(both.wariai).toEqual({ A = 1 / 3, B = 1 / 3 })
+		expect(hidan({ a, b }, both, "B")).toBeNear(alone.damage / 3, 1e-9)
+		-- 部隊の兵は将の攻撃で今までどおり減る
+		expect(both.aite.A).toEqual({ kind = "Butai", id = "X", fraction = alone.fraction })
+		-- 0 なら今までと同じ値
+		x.kosenSu = 0
+		expect(TankiSenjo.step({ a }, { x }, DT, KYORI, PARAMS).health.A).toBe(alone.health)
+	end
+)
+
+test(
+	"伏兵の追撃で追う将（oikake）も分ける数に入れる。追う将がその部隊を選んでいれば重ねて数えない（kazuOf）",
+	function()
+		local aite: { [string]: TankiSenjo.Kiroku } = {
+			A = { kind = "Butai", id = "F", fraction = 0.1 },
+			B = { kind = "Jonin", id = "A", fraction = 0 },
+			D = { kind = "Butai", id = "W", fraction = 0 },
+		}
+		expect(TankiSenjo.kazuOf(aite, "F", nil)).toBe(1)
+		expect(TankiSenjo.kazuOf(aite, "F", "C")).toBe(2)
+		expect(TankiSenjo.kazuOf(aite, "F", "A")).toBe(1)
+		expect(TankiSenjo.kazuOf(aite, "W", "A")).toBe(2)
+		expect(TankiSenjo.kazuOf({}, "F", "C")).toBe(1)
+		expect(TankiSenjo.kazuOf({}, "F", nil)).toBe(0)
+		-- 敵将 A が味方の伏兵部隊 F を選び、F は別の敵将 C を追って加勢で削る: A へ向くのは半分
+		local a = jonin("A", "Tekigun", 0, 0, 50)
+		local f = butai("F", "Mikatagun", 10, 0, 30, 50)
+		local alone = Tanki.step(a.side, f.side, DT, PARAMS)
+		f.oikake = "C"
+		local result = TankiSenjo.step({ a }, { f }, DT, KYORI, PARAMS)
+		expect(hidan({ a }, result, "A")).toBeNear(alone.damage / 2, 1e-9)
+		expect(result.wariai.A).toBe(0.5)
+		-- F が追う将が A 本人なら、A は1人に数えて満額（加勢は呼ぶ側が削らない）
+		f.oikake = "A"
+		expect(TankiSenjo.step({ a }, { f }, DT, KYORI, PARAMS).health.A).toBe(alone.health)
+	end
+)
+
+test(
+	"3例で、同じ部隊の押す力は合わせて1つ分（部隊対将1人・同じ部隊対将2人・部隊どうしの交戦＋将）。1対1 は今までと同じ値",
+	function()
+		-- 敵の部隊 X（兵 30）と味方将 A・B、味方の部隊 Y（兵 30）。士気は両軍 50。JoninService の fightTanki と ButaiService の
+		-- fightAll と同じく、将の側は kosenSu、部隊どうしの交戦の側は kazuOf で数えた tankiSu を渡す
+		local strength = Config.Kosen.GunStrength
+		local function xSide(): Kosen.Side
+			return { heisu = 30, shiki = 50, strength = strength.Tekigun, shihaiArea = 1 }
+		end
+		local ySide: Kosen.Side = { heisu = 30, shiki = 50, strength = strength.Mikatagun, shihaiArea = 1 }
+		local function scene(ids: { string }, kosenSu: number): ({ TankiSenjo.Jonin }, { TankiSenjo.Butai })
+			local all = { A = jonin("A", "Mikatagun", 0, 0, 50), B = jonin("B", "Mikatagun", 20, 0, 50) }
+			local list = {}
+			for _, id in ids do
+				table.insert(list, all[id])
+			end
+			return list,
+				{ { id = "X", gun = "Tekigun", position = { x = 10, z = 0 }, side = xSide(), kosenSu = kosenSu } }
+		end
+		-- X が将1人を満額で削る1回の間隔の体力と、Y を満額で押す力
+		local fullHidan = Tanki.hidanRate(jonin("A", "Mikatagun", 0, 0, 50).side, xSide()) * DT
+		local fullPush = Kosen.push(xSide(), ySide)
+		-- X の押す力のうち、将たちと Y へ向いた分の合計（満額を 1 とする）
+		local function goukei(
+			ids: { string },
+			kosen: boolean
+		): (number, TankiSenjo.Result, { [string]: { [string]: number } }?)
+			local list, butaiList = scene(ids, if kosen then 1 else 0)
+			local result = TankiSenjo.step(list, butaiList, DT, KYORI, PARAMS)
+			local total = 0
+			for _, id in ids do
+				total += hidan(list, result, id) / fullHidan
+			end
+			local push: { [string]: { [string]: number } }? = nil
+			if kosen then
+				local x = xSide()
+				x.tankiSu = TankiSenjo.kazuOf(result.aite, "X", nil)
+				push = Kosen.senjoPush({ X = x, Y = ySide }, { { a = "X", b = "Y" } })
+				total += (push :: any).X.Y / fullPush
+			end
+			return total, result, push
+		end
+		-- 部隊対将1人: 満額のまま（今までと同じ値）
+		local one, oneResult = goukei({ "A" }, false)
+		expect(one).toBeNear(1, 1e-9)
+		expect(oneResult.wariai).toEqual({})
+		-- 同じ部隊対将2人: 半分ずつで合わせて1つ分（前は2つ分）
+		expect((goukei({ "A", "B" }, false))).toBeNear(1, 1e-9)
+		-- 部隊どうしの交戦＋将1人: Y へ半分、A へ半分で1つ分（前は Y へ満額、A へ満額で2つ分）
+		local three, _, push = goukei({ "A" }, true)
+		expect(three).toBeNear(1, 1e-9)
+		-- Y が X を押す力は変わらない（Y は将を削っていない）
+		expect((push :: any).Y.X).toBe(Kosen.push(ySide, xSide()))
+		-- 部隊どうしの交戦＋将2人も1つ分
+		expect((goukei({ "A", "B" }, true))).toBeNear(1, 1e-9)
+		-- 部隊どうし1対1（将なし）は今までと同じ値
+		local x = xSide()
+		x.tankiSu = TankiSenjo.kazuOf({}, "X", nil)
+		expect(Kosen.senjoPush({ X = x, Y = ySide }, { { a = "X", b = "Y" } }).X.Y).toBe(fullPush)
 	end
 )

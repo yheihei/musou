@@ -174,6 +174,34 @@ test(
 )
 
 test(
+	"部隊の押す力のうち上忍へ向ける割合 wariai を渡すと、部隊が上忍を削る速さだけがその割合になり、上忍が部隊を削る速さは変わらない（#102 の PM判断 2026-10-28 11:45）",
+	function()
+		local side = jonin()
+		local opponent = butai(30)
+		local full = Tanki.hidanRate(side, opponent)
+		-- 省くか 1 なら今までと同じ値
+		expect(Tanki.hidanRate(side, opponent, 1)).toBe(full)
+		expect(Tanki.hidanRate(side, opponent, 0.5)).toBeNear(full / 2)
+		-- 1回の戦い（前は割合を見ず、2人の将をどちらも満額で削った）
+		local alone = Tanki.step(side, opponent, 0.5, PARAMS)
+		expect(Tanki.step(side, opponent, 0.5, PARAMS, 1)).toEqual(alone)
+		local half = Tanki.step(side, opponent, 0.5, PARAMS, 0.5)
+		expect(half.damage).toBeNear(alone.damage / 2)
+		expect(half.heisu).toBe(alone.heisu)
+		expect(half.fraction).toBe(alone.fraction)
+		expect(half.loss).toBe(alone.loss)
+		-- 長い時間をまとめても、削る速さは割合のとおり（兵数の減りは同じなので、刻みごとの押す力の比も同じ）
+		local longAlone = Tanki.step(side, opponent, 20, PARAMS)
+		local longThird = Tanki.step(side, opponent, 20, PARAMS, 1 / 3)
+		expect(longThird.loss).toBe(longAlone.loss)
+		expect(longThird.damage).toBeNear(longAlone.damage / 3)
+		-- 加勢も同じ
+		expect(Tanki.kaseiDamage(side, opponent, 0.5, 0.5)).toBeNear(Tanki.kaseiDamage(side, opponent, 0.5) / 2)
+		expect(Tanki.kaseiDamage(jonin(1), opponent, 60, 0.5)).toBe(1)
+	end
+)
+
+test(
 	"戦う相手は交戦の距離の中で一番近いもの（同じ距離なら部隊を先に、次に ID の順）。遠い相手とは戦わない",
 	function()
 		local candidates: { Tanki.Aite } = {

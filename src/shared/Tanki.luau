@@ -9,6 +9,11 @@
 --   士気の差）が部隊どうしの交戦で与える損害（Kosen 節の LossRate。兵数）を、下忍の体力で上忍の体力に直し、上忍の防御で
 --   軽減したもの（Stats.damage と同じ軽減。与ダメージの下限は付けない）。兵を持たない上忍が兵より速く倒れも長く残りもしないよう、
 --   部隊どうしの交戦と同じ速さで削る
+-- - 同じ間隔に部隊が削る相手（部隊どうしの交戦の相手の部隊と、その部隊を選んだ単騎の上忍・伏兵の追撃で加勢する将）がいくつも
+--   あれば、部隊の押す力を相手の数で等しく分けて、将1人へはその1つ分だけ向ける（hidanRate・step・kaseiDamage の wariai。分け方は
+--   Kosen.wariaiOf、数えるのは TankiSenjo.step と JoninService。#102 の PM判断 2026-10-28 11:45「同じ部隊の同じ時間分の攻撃能力を
+--   複製しない」）。前は同じ部隊が2人の将をどちらも満額で削り、部隊どうしの交戦の相手を押しながら将も満額で削った。部隊1つ対
+--   将1人は今までと同じ値。将の攻撃は選んだ相手へだけ向くので分けない
 -- - 兵数は整数で持ち、1人に満たない損害は端数として次の計算へ持ち越す（Kosen.step と同じ）。体力は 0 で止める。
 --   長い経過時間は Kosen 節の MaxStep 秒ずつ刻み、減った兵数を次の刻みの押す力に反映する
 -- - 戦う相手は、交戦の距離（Kosen 節の StartDistance）以内で一番近い相手（同じ距離なら部隊を先に、次に ID の順）。間を落石の岩の
@@ -126,17 +131,19 @@ function Tanki.gekihaRate(jonin: JoninSide, butai: Kosen.Side, params: Params?):
 	return Stats.damage(p.Power, jonin.attack, 0) / Config.Genin.MaxHealth * Kosen.shikiHosei(jonin.shiki, butai.shiki)
 end
 
--- 部隊 butai が上忍 jonin に与える 1 秒あたりのダメージ（体力）
-function Tanki.hidanRate(jonin: JoninSide, butai: Kosen.Side): number
+-- 部隊 butai が上忍 jonin に与える 1 秒あたりのダメージ（体力）。wariai は部隊の押す力のうちこの上忍へ向ける割合
+-- （Kosen.wariaiOf の2つ目。部隊がほかの相手も削っているとき。省くと 1）
+function Tanki.hidanRate(jonin: JoninSide, butai: Kosen.Side, wariai: number?): number
 	local stats = Config.Stats
 	local push = Kosen.push(butai, { heisu = 0, shiki = jonin.shiki })
 	local reduction = stats.DefenseHalf / (stats.DefenseHalf + math.max(jonin.defense, 0))
-	return push * Config.Kosen.LossRate * Config.Genin.MaxHealth * reduction
+	return push * Config.Kosen.LossRate * Config.Genin.MaxHealth * reduction * (wariai or 1)
 end
 
 -- 上忍 jonin と部隊 butai が dt 秒戦った後の状態を返す。引数の表は書き換えない。
--- dt が長いときは Kosen 節の MaxStep 秒ずつ刻み、減った兵数を次の刻みの押す力に反映する
-function Tanki.step(jonin: JoninSide, butai: Kosen.Side, dt: number, params: Params?): Result
+-- dt が長いときは Kosen 節の MaxStep 秒ずつ刻み、減った兵数を次の刻みの押す力に反映する。wariai は部隊の押す力のうちこの上忍へ
+-- 向ける割合（hidanRate。省くと 1）。上忍が部隊に与える損害は分けない
+function Tanki.step(jonin: JoninSide, butai: Kosen.Side, dt: number, params: Params?, wariai: number?): Result
 	local p = params or Config.Tanki
 	local start = math.max(math.floor(butai.heisu), 0)
 	local heisu = start
@@ -155,7 +162,7 @@ function Tanki.step(jonin: JoninSide, butai: Kosen.Side, dt: number, params: Par
 		self.health = health
 		-- 損害は両側同時に求める
 		local loss = fraction + Tanki.gekihaRate(self, side, p) * h
-		local damage = Tanki.hidanRate(self, side) * h
+		local damage = Tanki.hidanRate(self, side, wariai) * h
 		local whole = math.min(math.floor(loss), heisu)
 		heisu -= whole
 		fraction = if heisu == 0 then 0 else loss - whole
@@ -173,13 +180,14 @@ end
 -- 単騎の上忍 jonin を、上忍が戦う相手に選んでいない部隊 butai が dt 秒攻める（加勢する）ときに、上忍が失う体力（#113 の
 -- PM判断 2026-10-24 00:40。きっかけの敵将を追う伏兵部隊が、将がほかの部隊と戦っていても加わる）。部隊の与えるダメージは
 -- hidanRate のまま。上忍の攻撃は選んだ相手へだけ向くので、部隊の兵数は減らない（#89 の上忍同士の戦いで、2人が1人を攻め、
--- 攻められた側の攻撃は選んだ1人へだけ向くのと同じ）。今の体力より多くは減らさない
-function Tanki.kaseiDamage(jonin: JoninSide, butai: Kosen.Side, dt: number): number
+-- 攻められた側の攻撃は選んだ1人へだけ向くのと同じ）。今の体力より多くは減らさない。wariai は部隊の押す力のうちこの上忍へ向ける
+-- 割合（hidanRate。部隊がほかの部隊と交戦しているか、ほかの単騎の上忍にも選ばれているとき。#102 の PM判断 2026-10-28 11:45。省くと 1）
+function Tanki.kaseiDamage(jonin: JoninSide, butai: Kosen.Side, dt: number, wariai: number?): number
 	local health = math.max(jonin.health, 0)
 	if butai.heisu <= 0 or dt <= 0 then
 		return 0
 	end
-	return math.min(Tanki.hidanRate(jonin, butai) * dt, health)
+	return math.min(Tanki.hidanRate(jonin, butai, wariai) * dt, health)
 end
 
 -- 点 (ax, az) と (bx, bz) の間を隔てるもの。2点を結ぶ線分が落石の岩の並びの一覧 iwa のどれか（縁ちょうどまで。Rakuseki.yokogiru）を

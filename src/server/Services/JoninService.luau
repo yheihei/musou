@@ -231,6 +231,10 @@ local tankiKogekishaOf: { [string]: { string } } = {}
 -- 単騎で戦う上忍のキャラクター ID から引く、最後の間隔に交戦の距離の内にいたのに、落石の岩か道の障壁の壁に隔てられて戦う相手に
 -- 選ばなかった相手（Tanki.aiteOf の2つ目の値。窓口の DumpJonin の tankiSaegirare。#114 の PM判断 2026-10-27 15:48）。間隔ごとに数え直す
 local tankiSaegirareOf: { [string]: { Tanki.Saegirare } } = {}
+-- 単騎で部隊と戦う上忍のキャラクター ID から引く、最後の間隔に部隊の押す力のうち自分へ向いた割合（部隊がほかの部隊と交戦しているか、
+-- ほかの単騎の上忍・加勢する将も削っているとき。1 なら入らない。窓口の DumpJonin の tankiWariai。#102 の PM判断 2026-10-28 11:45）。
+-- 間隔ごとに数え直す
+local tankiWariaiOf: { [string]: number } = {}
 -- 個体として出ている上忍と首領のうち、個体が実際に戦っている（型で狙う相手を持つか、相手の軍の下忍の個体に斬りかかられている）
 -- 上忍のキャラクター ID（JoninKotaiService が setKotaiNerai で書く）。単騎の上忍は、この間だけデータの上で戦わない
 local kotaiNeraiOf: { [string]: boolean } = {}
@@ -1043,6 +1047,7 @@ local function clear()
 	table.clear(tankiAiteOf)
 	table.clear(tankiSaegirareOf)
 	table.clear(tankiKogekishaOf)
+	table.clear(tankiWariaiOf)
 	table.clear(kotaiNeraiOf)
 	table.clear(joninAiteOf)
 	table.clear(joninKogekishaOf)
@@ -1522,6 +1527,35 @@ local function saegiruOf(gun: Gun.Gun): ({ Rakuseki.Narabi }, Tanki.Mitooshi?)
 	return iwa, if MichiShohekiService.isActive() then MichiShohekiService.mitooshi else nil
 end
 
+-- 伏兵部隊 butaiId が追っている将を、この間隔にデータの上で攻めるか（fightTsuigeki の決まり。#113・#114）。攻めるなら true と将と
+-- 部隊。交戦の距離の内でも間を落石の岩か道の障壁の壁が隔てれば、false と将と部隊と隔てたもの（Tanki.tsuigekiSemeOf）。距離の外なら
+-- false と将と部隊。追っていないか、攻めない将（倒れた・首領・部隊を率いる・同じ軍・個体が実際に戦っている）か、部隊の兵が 0 か
+-- 潜んでいれば false だけ
+local function tsuigekiSemeru(butaiId: string): (boolean, Jonin.Jonin?, Butai.Butai?, Tanki.Saegiri?)
+	local joninId = tsuigekiOf[butaiId]
+	local jonin = if joninId then find(joninId) else nil
+	local butai = if jonin then ButaiService.get(butaiId) else nil
+	if
+		not jonin
+		or not butai
+		or Jonin.isDefeated(jonin)
+		or jonin.shuryo
+		or jonin.butai ~= nil
+		or butai.gun == jonin.gun
+		or butai.heisu <= 0
+		or butai.fukuhei
+	then
+		return false, nil, nil, nil
+	end
+	if kotaiOf[jonin.id] and kotaiNeraiOf[jonin.id] then
+		return false, nil, nil, nil
+	end
+	-- 間を落石の岩か道の障壁の壁が隔てる将は攻めない（#114 の PM判断 2026-10-24 15:45・2026-10-27 15:48。岩越し・壁越しに削らない）
+	local iwa, kabe = saegiruOf(butai.gun)
+	local semeru, saegiri = Tanki.tsuigekiSemeOf(butai.position, jonin.position, Config.Kosen.StartDistance, iwa, kabe)
+	return semeru, jonin, butai, saegiri
+end
+
 -- 単騎で戦う上忍（#181 の PM判断 2026-10-22 18:42）を、交戦の距離に入った一番近い相手の部隊か単騎の相手の上忍と dt 秒戦わせる。
 -- 間を落石の岩が隔てる相手は選ばない（#114 の PM判断 2026-10-24 15:45。Tanki.aiteOf）。道の障壁を置いている間は、間を壁が隔てる
 -- 相手も選ばない（#114 の PM判断 2026-10-27 15:48。追う伏兵部隊と壁越しに互いに削らない。ほかの相手も同じに見る。saegiruOf）。
@@ -1529,10 +1563,13 @@ end
 -- 攻められる側の人数制限なし」。部隊と戦っている上忍も、相手の単騎の上忍に攻められる。攻められた上忍は選んだ相手と戦い続け、
 -- 反撃しない。TankiSenjo.step）。戦闘のフェーズの外では戦わせない。部隊の兵は changeHeisu で減らし（heisuLost を出すので、
 -- 拠点の耐久と帳簿の損耗も数える）、上忍の体力は setHealth で減らす（0 なら倒れる）。兵も体力も足さない。伏兵の奇襲のきっかけの
--- 隙の間の上忍は、相手を選んで削られるが、相手を削らない（#113）
+-- 隙の間の上忍は、相手を選んで削られるが、相手を削らない（#113）。部隊が上忍を削る力は、部隊の押す力を、部隊どうしの交戦の相手の
+-- 部隊（ButaiService.kosenAiteSuOf）と、その部隊を選んだ上忍と、伏兵の追撃で加勢する将（tsuigekiSemeru）の数で分けた1つ分
+-- （#102 の PM判断 2026-10-28 11:45「同じ部隊の同じ時間分の攻撃能力を複製しない」。TankiSenjo.step）
 local function fightTanki(dt: number)
 	table.clear(tankiSaegirareOf)
 	table.clear(tankiKogekishaOf)
+	table.clear(tankiWariaiOf)
 	if StageService.getPhase() ~= "Battle" or dt <= 0 then
 		table.clear(tankiAiteOf)
 		return
@@ -1565,6 +1602,8 @@ local function fightTanki(dt: number)
 	local butaiList: { TankiSenjo.Butai } = {}
 	for _, butai in ButaiService.list() do
 		if butai.heisu > 0 and not butai.fukuhei then
+			-- 伏兵の追撃でこの間隔に攻める将も、部隊の押す力を分ける数に入れる（加勢は fightTsuigeki が削る）
+			local semeru, oikake = tsuigekiSemeru(butai.id)
 			table.insert(butaiList, {
 				id = butai.id,
 				gun = butai.gun,
@@ -1575,6 +1614,8 @@ local function fightTanki(dt: number)
 					strength = Config.Kosen.GunStrength[butai.gun],
 					shihaiArea = ButaiService.shihaiAreaOf(butai),
 				},
+				kosenSu = ButaiService.kosenAiteSuOf(butai.id),
+				oikake = if semeru and oikake then oikake.id else nil,
 			})
 		end
 	end
@@ -1583,6 +1624,7 @@ local function fightTanki(dt: number)
 		tankiAiteOf[item.id] = result.aite[item.id]
 		tankiSaegirareOf[item.id] = result.saegirare[item.id]
 		tankiKogekishaOf[item.id] = result.kogekisha[item.id]
+		tankiWariaiOf[item.id] = result.wariai[item.id]
 	end
 	-- 減った兵と体力は、相手の記録を書いた後に、部隊の並びと上忍の並びの順に1回ずつ反映する
 	for _, item in butaiList do
@@ -1617,27 +1659,10 @@ local function fightTsuigeki(dt: number)
 	end
 	table.sort(butaiIds)
 	for _, butaiId in butaiIds do
-		local jonin = find(tsuigekiOf[butaiId])
-		local butai = ButaiService.get(butaiId)
-		if
-			not jonin
-			or not butai
-			or Jonin.isDefeated(jonin)
-			or jonin.shuryo
-			or jonin.butai ~= nil
-			or butai.gun == jonin.gun
-			or butai.heisu <= 0
-			or butai.fukuhei
-		then
+		local semeru, jonin, butai, saegiri = tsuigekiSemeru(butaiId)
+		if not jonin or not butai then
 			continue
 		end
-		if kotaiOf[jonin.id] and kotaiNeraiOf[jonin.id] then
-			continue
-		end
-		-- 間を落石の岩か道の障壁の壁が隔てる将は攻めない（#114 の PM判断 2026-10-24 15:45・2026-10-27 15:48。岩越し・壁越しに削らない）
-		local iwa, kabe = saegiruOf(butai.gun)
-		local semeru, saegiri =
-			Tanki.tsuigekiSemeOf(butai.position, jonin.position, Config.Kosen.StartDistance, iwa, kabe)
 		if saegiri then
 			tsuigekiKogekiOf[butaiId] = { jonin = jonin.id, kasei = false, damage = nil, saegirare = saegiri }
 			continue
@@ -1650,17 +1675,28 @@ local function fightTsuigeki(dt: number)
 			tsuigekiKogekiOf[butaiId] = { jonin = jonin.id, kasei = false, damage = nil }
 			continue
 		end
+		-- 部隊の押す力は、部隊どうしの交戦の相手の部隊と、この部隊を選んだ単騎の上忍と、加勢する将の数で分ける（#102 の PM判断
+		-- 2026-10-28 11:45。fightTanki で将がこの部隊を選んだときと同じ数）
+		local _, wariai =
+			Kosen.wariaiOf(ButaiService.kosenAiteSuOf(butaiId), TankiSenjo.kazuOf(tankiAiteOf, butaiId, jonin.id))
 		local damage = Tanki.kaseiDamage(tankiSide(jonin), {
 			heisu = butai.heisu,
 			shiki = butai.shiki,
 			strength = Config.Kosen.GunStrength[butai.gun],
 			shihaiArea = ButaiService.shihaiAreaOf(butai),
-		}, dt)
+		}, dt, wariai)
 		tsuigekiKogekiOf[butaiId] = { jonin = jonin.id, kasei = true, damage = damage }
 		if damage > 0 then
 			JoninService.setHealth(jonin.id, jonin.health - damage)
 		end
 	end
+end
+
+-- 部隊 butaiId が最後の間隔に削った単騎の上忍の数（単騎の戦いでその部隊を選んだ上忍と、伏兵の追撃で加勢した将。TankiSenjo.kazuOf）。
+-- ButaiService が部隊どうしの交戦の押す力から将へ向けた分を除くのに使う（Kosen.Side の tankiSu。#102 の PM判断 2026-10-28 11:45）
+local function tankiSuOf(butaiId: string): number
+	local kogeki = tsuigekiKogekiOf[butaiId]
+	return TankiSenjo.kazuOf(tankiAiteOf, butaiId, if kogeki and kogeki.kasei then kogeki.jonin else nil)
 end
 
 -- 窓口の DamageJonin で反応を付けるときの、吹き飛ばす強さ（技の Knockback と同じ。刀セットの C1 ほど）
@@ -1708,7 +1744,8 @@ local function registerDebugCommands()
 			.. "落石の岩に切られた上忍（#129）は、とどまる位置 kirihanashi・歩いている拠点 kikan・着いた拠点 joninKyoten。単騎で戦う"
 			.. "上忍（#181）は、様子 tanki（Zoen 増援・Totsugeki 突撃・Toppa 突破）と戦っている相手 tankiAite と、交戦の距離の内に"
 			.. "いたのに隔てられて選ばなかった相手 tankiSaegirare（kind・id・隔てたもの saegirare（Iwa 落石の岩・Kabe 道の障壁の壁）。"
-			.. "#114）と、最後の間隔に攻撃してきた相手の単騎の上忍の並び tankiKogekisha（互いに選び合った相手も入る。#102）。個体が実際に戦っている"
+			.. "#114）と、最後の間隔に攻撃してきた相手の単騎の上忍の並び tankiKogekisha（互いに選び合った相手も入る。#102）と、戦った部隊の"
+			.. "押す力のうち自分へ向いた割合 tankiWariai（部隊がほかの部隊と交戦しているか、ほかの将も削っていて分けたときだけ。#102）。個体が実際に戦っている"
 			.. "（型で狙う相手を持つか、下忍の個体に斬りかかられている。単騎ならデータの上で戦わない）上忍は kotaiNerai。部隊を率いる上忍は、"
 			.. "部隊の交戦で最後の間隔に上忍同士の戦いで攻撃した相手の上忍 joninAite と、攻撃してきた上忍の並び joninKogekisha（#89）。"
 			.. "伏兵の奇襲のきっかけで攻撃せずに後ずさる隙の間の将（#113）は atozusari（残りの秒 nokori・後ずさった距離 aruita・最後の一歩を"
@@ -1770,6 +1807,10 @@ local function registerDebugCommands()
 					tankiSaegirare = tankiSaegirareOf[jonin.id],
 					-- 最後の間隔に片方向に攻撃してきた相手の単騎の上忍（#102 の PM判断 2026-10-28 09:45 の4）
 					tankiKogekisha = tankiKogekishaOf[jonin.id],
+					-- 最後の間隔に戦った部隊の押す力のうち、自分へ向いた割合（分けたときだけ。#102 の PM判断 2026-10-28 11:45）
+					tankiWariai = if tankiWariaiOf[jonin.id]
+						then math.round(tankiWariaiOf[jonin.id] * 100) / 100
+						else nil,
 					-- 個体が型で狙う相手を持っているか（単騎の上忍は、この間だけデータの上で戦わない。#102・#181）
 					kotaiNerai = if kotaiNeraiOf[jonin.id] then true else nil,
 					-- 部隊の交戦で、最後の間隔に上忍同士の戦いで攻撃した相手の上忍と、攻撃してきた上忍（#89）
@@ -2006,6 +2047,8 @@ function JoninService.start()
 			clear()
 		end
 	end)
+	-- 部隊どうしの交戦の押す力を、同じ部隊が削る単騎の上忍の分を除いて相手の部隊へ向けさせる（#102 の PM判断 2026-10-28 11:45）
+	ButaiService.setTankiSuProvider(tankiSuOf)
 	registerDebugCommands()
 
 	task.spawn(function()

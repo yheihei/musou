@@ -331,6 +331,62 @@ test(
 	end
 )
 
+test(
+	"押す力の分け方: 相手の部隊1つと単騎の上忍1人を同じ1つに数え、数で等しく分ける（#102 の PM判断 2026-10-28 11:45）",
+	function()
+		local function wariai(butaiSu: number, tankiSu: number): { number }
+			local butai, hitori = Kosen.wariaiOf(butaiSu, tankiSu)
+			return { butai, hitori }
+		end
+		-- 相手が部隊だけ・将1人だけなら今までと同じ（1）
+		expect(wariai(1, 0)).toEqual({ 1, 1 })
+		expect(wariai(3, 0)[1]).toBe(1)
+		expect(wariai(0, 1)).toEqual({ 0, 1 })
+		-- 将2人なら1人に半分、部隊1つと将1人なら半分ずつ、部隊2つと将1人なら部隊の側に 2/3（兵数の比で分ける前）
+		expect(wariai(0, 2)).toEqual({ 0, 0.5 })
+		expect(wariai(1, 1)).toEqual({ 0.5, 0.5 })
+		expect(wariai(2, 1)).toEqual({ 2 / 3, 1 / 3 })
+		expect(wariai(1, 2)).toEqual({ 1 / 3, 1 / 3 })
+		-- 相手がいなければ 0 と 1。負と端数は切り捨てる
+		expect(wariai(0, 0)).toEqual({ 0, 1 })
+		expect(wariai(-1, 1.9)).toEqual({ 0, 1 })
+	end
+)
+
+test(
+	"単騎の上忍も削る部隊（tankiSu）は、押す力を相手の部隊と将の数で分けた残りを相手の部隊へ向け、相手の部隊からの押す力は変わらない（#102 の PM判断 2026-10-28 11:45）",
+	function()
+		-- 敵の部隊 T（30）が味方の部隊 S（20）と交戦しながら、単騎の将1人にも削る相手に選ばれている
+		local function sidesWith(tankiSu: number?): { [string]: Kosen.Side }
+			local t = sideWith(30)
+			t.tankiSu = tankiSu
+			return { T = t, S = sideWith(20) }
+		end
+		local kumi = { { a = "S", b = "T" } }
+		local full = Kosen.push(sideWith(30), sideWith(20), PARAMS)
+		-- 将がいなければ（nil・0）今までと同じ値
+		expect(Kosen.senjoPush(sidesWith(nil), kumi, PARAMS).T.S).toBe(full)
+		expect(Kosen.senjoPush(sidesWith(0), kumi, PARAMS).T.S).toBe(full)
+		-- 将1人なら半分、2人なら 1/3（前は将の数に関わらず満額）。S が T を押す力は変わらない
+		local one = Kosen.senjoPush(sidesWith(1), kumi, PARAMS)
+		expect(one.T.S).toBeNear(full / 2)
+		expect(one.S.T).toBe(Kosen.push(sideWith(20), sideWith(30), PARAMS))
+		expect(Kosen.senjoPush(sidesWith(2), kumi, PARAMS).T.S).toBeNear(full / 3)
+		-- 相手の部隊が2つなら、部隊の側の 2/3 を相手の兵数の比で分ける
+		local three = sidesWith(1)
+		three.X = sideWith(30)
+		local push = Kosen.senjoPush(three, { kumi[1], { a = "T", b = "X" } }, PARAMS)
+		expect(push.T.S + push.T.X).toBeNear(Kosen.push(sideWith(30), sideWith(20), PARAMS) * 2 / 3)
+		expect(push.T.S / push.T.X).toBeNear(20 / 30)
+		-- 損害も分けた押す力で数える（最初の 0.5 秒）
+		local result = Kosen.senjoStep(sidesWith(1), kumi, 0.5, PARAMS)
+		expect(result.S.fraction).toBeNear(full / 2 * PARAMS.LossRate * 0.5)
+		local lossT = Kosen.push(sideWith(20), sideWith(30), PARAMS) * PARAMS.LossRate * 0.5
+		expect(result.T.loss).toBe(math.floor(lossT))
+		expect(result.T.fraction).toBeNear(lossT - math.floor(lossT))
+	end
+)
+
 -- 決着まで dt 秒ずつ戦わせ、組を外しながら（兵数 0 の部隊の組）、部隊ごとの兵数と、決着までの秒数を返す。
 -- join は秒数から引く、その秒に足す組、leave は秒数から引く、その秒に外す部隊（撤退）
 local function fight(

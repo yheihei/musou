@@ -17,7 +17,10 @@
 --   ReplicatedStorage.Shared.Kosen の match。#89 の PM判断 2026-10-22 18:41「複数軍団同時に戦ってほしい」。前は相手を1部隊ずつに
 --   して、交戦中の敵の部隊に近づいた部隊を手前で待たせていた）。1つの部隊が同時にいくつもの組に入る（組と部隊ごとの様子の帳簿は
 --   ReplicatedStorage.Shared.KosenKumi）。交戦中は部隊を進める間隔ごとに、交戦中の全部隊をまとめて Kotaisen.senjoStep で押し合わせて
---   兵数を減らす（部隊の押す力は1回だけ求めて相手の兵数の比で分け、損害は部隊ごとに1回だけ受ける）。兵数 0 の部隊の組は決着にし、
+--   兵数を減らす（部隊の押す力は1回だけ求めて相手の兵数の比で分け、損害は部隊ごとに1回だけ受ける）。同じ部隊が単騎の上忍も
+--   削っていれば（JoninService が setTankiSuProvider で渡す関数で数を引く）、押す力を相手の部隊と将の数で等しく分けた残りを
+--   相手の部隊へ向ける（Kosen.Side の tankiSu。#102 の PM判断 2026-10-28 11:45「同じ部隊の同じ時間分の攻撃能力を複製しない」。
+--   将の側の数は kosenAiteSuOf で JoninService へ渡す）。兵数 0 の部隊の組は決着にし、
 --   その部隊は消す。相手の残る部隊は交戦を続け、相手が1つも残らなくなった部隊は目的地へ向けて動き出す。
 --   交戦の最初の相手（組を始めた順で一番前）は Attribute の Kosen（相手の部隊 ID）で複製する
 -- - 交戦中の部隊の出ている下忍の個体のうち、相手の部隊の個体と斬り合っている個体（個体戦の相手を持つ個体。#89 の PM判断
@@ -182,6 +185,8 @@ local shihaiAreaProvider: ((Butai.Butai) -> number)? = nil
 local kosenLostListeners: { KosenLostListener } = {}
 -- 部隊 ID から、出ている下忍の個体の数と、そのうち個体戦の相手を持つ数を引く関数（GeninKotaiService が登録する）。無ければ 0
 local kotaiProvider: ((butaiId: string) -> Kotaisen.Kotai)? = nil
+-- 部隊 ID から、最後の間隔にその部隊が削った単騎の上忍の数を引く関数（JoninService が登録する。#102）。無ければ 0
+local tankiSuProvider: ((butaiId: string) -> number)? = nil
 -- 部隊を外す前に呼ぶ関数（軍団の帳簿を使う間だけ GundanService が登録する）
 local removeHook: RemoveHook? = nil
 -- 部隊 ID から引く表示名。部隊を外しても残し（迎え撃ちの行き先がしばらく名前で引く）、片付けで消す
@@ -676,6 +681,13 @@ function ButaiService.setKotaiProvider(provider: (butaiId: string) -> Kotaisen.K
 	kotaiProvider = provider
 end
 
+-- 部隊 ID から、最後の間隔にその部隊が削った単騎の上忍の数（単騎の戦いでその部隊を選んだ上忍と、伏兵の追撃で加勢した将）を
+-- 引く関数を登録する（JoninService が登録する）。交戦の計算は、押す力のうち将へ向けた分を除いて相手の部隊へ向ける（#102 の
+-- PM判断 2026-10-28 11:45。Kosen.Side の tankiSu）
+function ButaiService.setTankiSuProvider(provider: (butaiId: string) -> number)
+	tankiSuProvider = provider
+end
+
 -- 交戦の計算の損害を、出ていない兵で受けきれずに出ている個体が受けるときに呼ぶ関数を登録する。部隊 ID・軍・個体が受ける数・
 -- 交戦の最初の相手の部隊 ID（計算の前の）を受け取る。個体の撃破・秘計・changeHeisu の減少では呼ばない。決着した交戦の最後の
 -- 損害でも呼ぶ（相手が1つも残らなければ aiteOf は nil で、兵数 0 の部隊もまだ消していない）。
@@ -1049,8 +1061,21 @@ local function onStarted(info: StageService.StartInfo)
 	end
 end
 
+-- 部隊が最後の間隔に削った単騎の上忍の数（関数が無いか、失敗したら 0。#102）
+local function tankiSuOf(id: string): number
+	local provider = tankiSuProvider
+	if provider then
+		local ok, result = pcall(provider, id)
+		if ok then
+			return result
+		end
+	end
+	return 0
+end
+
 -- 交戦の計算に渡す部隊の片側の様子。軍の強さは交戦の計算の倍率（Kosen 節の GunStrength。味方軍 0.9）で、近くで斬り合う
--- 個体どうしの1撃の倍率（Zensen 節の GunStrength。GeninKotaiService）とは別
+-- 個体どうしの1撃の倍率（Zensen 節の GunStrength。GeninKotaiService）とは別。tankiSu は、押す力のうち単騎の上忍へ向けた分を
+-- 除くための、その部隊が削った将の数（#102）
 local function sideOf(butai: Butai.Butai, fraction: number): Kosen.Side
 	return {
 		heisu = butai.heisu,
@@ -1058,6 +1083,7 @@ local function sideOf(butai: Butai.Butai, fraction: number): Kosen.Side
 		shiki = butai.shiki,
 		strength = Config.Kosen.GunStrength[butai.gun],
 		shihaiArea = ButaiService.shihaiAreaOf(butai),
+		tankiSu = tankiSuOf(butai.id),
 	}
 end
 
@@ -1071,6 +1097,24 @@ local function kotaiOf(id: string): Kotaisen.Kotai
 		end
 	end
 	return { deteiru = 0, kirikomi = 0 }
+end
+
+-- 部隊が今の部隊どうしの交戦で押す力を向けている相手の部隊の数。自分と相手の計算の担当（個体戦の相手を持つ個体を除いた兵。
+-- Kotaisen.tantoOf）がどちらも 1 以上の相手（Kosen.senjoPush が押す力を分ける相手）。交戦していないか、自分の計算の担当が 0 なら 0。
+-- JoninService が、部隊の押す力のうち単騎の上忍へ向ける割合を決めるのに使う（#102 の PM判断 2026-10-28 11:45。Kosen.wariaiOf）
+function ButaiService.kosenAiteSuOf(id: string): number
+	local butai = find(id)
+	if not butai or Kotaisen.tantoOf(butai.heisu, kotaiOf(id)) < 1 then
+		return 0
+	end
+	local count = 0
+	for _, aiteId in KosenKumi.aiteListOf(kumiState, id) do
+		local aite = find(aiteId)
+		if aite and Kotaisen.tantoOf(aite.heisu, kotaiOf(aiteId)) >= 1 then
+			count += 1
+		end
+	end
+	return count
 end
 
 -- 交戦中の全部隊を組でまとめて dt 秒押し合わせ、兵数に反映する（Kotaisen.senjoStep。部隊の押す力は1回だけ求めて相手の兵数の
@@ -1491,7 +1535,8 @@ local function registerDebugCommands()
 			.. "部隊ごとの値）と、交戦中の部隊（sento。部隊 ID・交戦の相手 aite（組を始めた順）・兵数・端数・交戦を始めてからの"
 			.. "交戦の損害の合計 songai と、その内訳の交戦の計算の損害 shukei・個体戦で倒された個体の数 kotaisen、交戦を始めたときの"
 			.. "兵数 kaishi、最後の計算の出ている個体の数 kotai とそのうち個体戦の相手を持つ数 kirikomi、相手ごとに分けた押す力の和 push、"
-			.. "支配エリアの倍率、交戦を始めてからの秒数）を JSON で返す。部隊の押す力は1回だけ求めて相手の兵数の比で分け、損害は部隊ごとに"
+			.. "支配エリアの倍率、交戦を始めてからの秒数、同じ部隊が削った単騎の上忍の数 tanki）を JSON で返す。部隊の押す力は1回だけ求めて"
+			.. "相手の兵数の比で分け（単騎の上忍も削る部隊は、相手の部隊と将の数で等しく分けた残りを相手の部隊へ向ける。#102）、損害は部隊ごとに"
 			.. "1回だけ受ける（#89）",
 		function()
 			local now = os.clock()
@@ -1578,6 +1623,10 @@ local function registerDebugCommands()
 					kotai = sento.kotai.deteiru,
 					kirikomi = sento.kotai.kirikomi,
 					push = round(total),
+					-- 押す力から将へ向けた分を除いた、その部隊が削った単騎の上忍の数（#102。0 なら出さない）
+					tanki = if sides[butai.id] and (sides[butai.id].tankiSu or 0) > 0
+						then sides[butai.id].tankiSu
+						else nil,
 					shihaiArea = round(ButaiService.shihaiAreaOf(butai)),
 					elapsed = round(now - sento.startedAt),
 				})
