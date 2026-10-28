@@ -14,7 +14,7 @@
 -- - 部隊が上忍を削る力は、部隊の押す力を、この間隔に部隊が削る相手（部隊どうしの交戦の相手の部隊 kosenSu 個と、その部隊を
 --   選んだ上忍、伏兵の追撃で追う将 oikake）の数で等しく分けた1つ分（Kosen.wariaiOf。#102 の PM判断 2026-10-28 11:45「同じ部隊の
 --   同じ時間分の攻撃能力を複製しない」）。数えるために、先に全員の相手を間隔の始めの兵数で選んでから戦わせる（選び直した上忍は、
---   選び直した部隊の数に足す）。部隊どうしの交戦の側は、同じ数を Kosen.Side の tankiSu で受け取って残りを相手の部隊へ向ける。
+--   選び直した部隊の数に足す。その部隊がこの上忍を追う伏兵部隊なら、追う将としてもう数えているので足さない）。部隊どうしの交戦の側は、同じ数を Kosen.Side の tankiSu で受け取って残りを相手の部隊へ向ける。
 --   部隊1つ対上忍1人は今までと同じ値。上忍が部隊に与える損害は分けない（上忍の攻撃は選んだ相手へだけ向く）
 -- - 部隊が上忍を削る押す力は、部隊の兵のうち個体戦の担当（Butai の side の kirikomi。ほかの相手と個体どうしで斬り合う兵）を除いた
 --   計算の担当から求める（Tanki.hidanRate。#102 の PM判断 2026-10-28 13:45）。同じ部隊を2人が選び、前の上忍が兵を減らしても、
@@ -166,9 +166,10 @@ function TankiSenjo.step(
 	for _, jonin in list do
 		local aite = sentaku[jonin.id]
 		if aite and aite.kind == "Butai" and heisu[aite.id] <= 0 then
-			-- 前の上忍が兵を尽きさせた部隊を選んでいたら、今の兵数で選び直し、選び直した部隊の数に足す
+			-- 前の上忍が兵を尽きさせた部隊を選んでいたら、今の兵数で選び直し、選び直した部隊の数に足す。選び直した部隊がこの上忍を
+			-- 追う伏兵部隊なら、kazuOf が追う将として数えているので重ねない（#102・#113）
 			aite, saegirareOf[jonin.id] = erabu(jonin)
-			if aite and aite.kind == "Butai" then
+			if aite and aite.kind == "Butai" and butaiOf[aite.id].oikake ~= jonin.id then
 				kazu[aite.id] += 1
 			end
 		end

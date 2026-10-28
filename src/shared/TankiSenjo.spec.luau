@@ -605,3 +605,30 @@ test(
 		expect(hidan({ b }, result, "B")).toBeNear(Tanki.hidanRate(b.side, xSide(19)) * DT / 2, 1e-9)
 	end
 )
+
+test(
+	"伏兵部隊 P に追われる将 C が、並びの前の将が倒した相手から P へ選び直しても、P が削る将の数は1人のまま（追う将として数えた分と重ねない。#102・#113）",
+	function()
+		-- 敵将 B・C の近くに、味方の部隊 Q（兵 1）と、C を追う味方の伏兵部隊 P。B と C は Q が一番近い
+		local b = jonin("B", "Tekigun", 0, 0, 50)
+		local c = jonin("C", "Tekigun", 10, 0, 50)
+		-- B は前の間隔の端数 0.9 を持ち越していて、この間隔に Q の兵 1 人を倒す
+		b.mae = { kind = "Butai", id = "Q", fraction = 0.9 }
+		local q = butai("Q", "Mikatagun", 5, 0, 1, 50)
+		local p = butai("P", "Mikatagun", 25, 0, 30, 50)
+		p.oikake = "C"
+		local result = TankiSenjo.step({ b, c }, { q, p }, DT, KYORI, PARAMS)
+		expect(result.loss.Q).toBe(1)
+		expect(result.aite.C).toEqual({
+			kind = "Butai",
+			id = "P",
+			fraction = Tanki.step(c.side, p.side, DT, PARAMS).fraction,
+		})
+		-- P が削る将は C だけなので満額（前は選び直しの数と追う将の数が重なって 0.5）
+		expect(result.wariai.C).toBe(nil)
+		expect(hidan({ c }, result, "C")).toBe(Tanki.step(c.side, p.side, DT, PARAMS).damage)
+		-- 次の間隔に初めから P を選ぶときと同じ
+		local tsugi = TankiSenjo.step({ c }, { p }, DT, KYORI, PARAMS)
+		expect(hidan({ c }, result, "C")).toBe(hidan({ c }, tsugi, "C"))
+	end
+)
