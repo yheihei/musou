@@ -6,6 +6,8 @@
 -- - 吹き飛びは、攻撃元から離れる向きへ技の吹き飛ばす強さ（Knockback）で飛ばし、少し浮かせる
 -- - 打ち上げは、真上へ技の Knockback で浮かせ、横へは少しだけ流す
 -- - 空中で攻撃を受けたら、その位置から軌道をやり直す（追撃で再び浮く）。空中でののけぞりは AirLift で浮かせ直す
+-- - のけぞらない状態（秘計の鬼神化の上忍と首領）は、空中でのけぞりの攻撃（通常の当たり）を受けても浮かせ直さず、今の軌道の
+--   まま落ちる。吹き飛びと打ち上げは今までどおり軌道をやり直す（hitVelocity。#99 の PM判断 2026-10-28）
 -- - 地上でののけぞりと、反応の無い攻撃は軌道を作らない
 -- - 着地は、落ちている途中で地面の高さ以下になったとき。地面の高さは呼ぶ側が地点ごとに渡す（傾斜と段差に合わせる）
 -- - 飛んでいる途中で物に当たったら、面の向きと、地面に数えない物（秘計の落石の岩。上に足場の無い作り）かで扱いを決める
@@ -67,6 +69,23 @@ function Trajectory.initialVelocity(
 		return away * (p.AirDrift * s) + vector.create(0, p.AirLift * s, 0)
 	end
 	return nil
+end
+
+-- 攻撃を受けた体の初速（initialVelocity に、受ける側がのけぞらない状態かを合わせたもの）。軌道を作らないなら nil で、
+-- 飛んでいれば今の軌道のまま続ける。airborne は受ける側が空中にいるか、noFlinch はのけぞらない状態（秘計の鬼神化の上忍と首領）か。
+-- 吹き飛びと打ち上げは、のけぞらない状態でも空中でも軌道を作る（やり直す）。空中でののけぞりの攻撃（通常の当たり）は、のけぞる体
+-- だけ浮かせ直し、のけぞらない体は浮かせ直さない（#99 の PM判断 2026-10-28「鬼神化中の上忍・首領は空中でも通常Flinchで
+-- 浮かせ直さない」「現在の軌道を強制終了させず、そのまま継続させる」。前は、のけぞらない状態を見る前に初速を決め、空中で浮かせ直した）
+function Trajectory.hitVelocity(
+	reaction: Config.Reaction,
+	direction: vector,
+	force: number,
+	airborne: boolean,
+	noFlinch: boolean,
+	scale: number?,
+	params: Params?
+): vector?
+	return Trajectory.initialVelocity(reaction, direction, force, airborne and not noFlinch, scale, params)
 end
 
 -- 位置 origin から初速 velocity で飛び始める軌道

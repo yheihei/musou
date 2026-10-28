@@ -22,7 +22,8 @@
 -- - 攻撃を受けたら（JoninService.damaged）、反応（Combat/Hanno）を始める。上忍と首領は Config.luau の
 --   EnemyReaction 節の JoninScale で短く飛び、JoninFlinchScale でのけぞりを弱める。地上ののけぞりの攻撃では、のけぞらずに
 --   JoninFlinchPush だけ押し戻され、型は続ける（#99 の PM判断 2026-10-23）。のけぞらない状態（秘計の鬼神化）かは
---   addNoFlinchProvider で登録した関数に聞き、その間は押し戻されずに踏ん張る（当たったが耐えた仮エフェクトを出す）
+--   addNoFlinchProvider で登録した関数に聞き、その間は押し戻されずに踏ん張る（当たったが耐えた仮エフェクトを出す）。
+--   空中でのけぞりの攻撃を受けても浮かせ直さず、今の軌道のまま落ちる（#99 の PM判断 2026-10-28）
 -- - 倒れたら（JoninService.defeated）、その場に倒れ、CorpseLifetime 秒後に消える。倒れた上忍と首領は出さない
 -- - 奈落に落ちた個体は消し、データの位置を戻る位置へ戻す（近くにプレイヤーがいれば、次の間隔でそこに出直す）
 -- - 毒の間（JoninService.isPoisoned）は、緑の煙（Fire）の仮の見た目を出す
@@ -69,7 +70,8 @@
 --   兵と戦う）。プレイヤーを狙う範囲は今までどおり
 --   相手の軍の下忍の体も、近くの単騎の上忍の個体へ斬りかかる（EnemyService.setTankiProvider に、単騎の上忍の個体と当て方を
 --   渡す。選び方は Tanki.semeOf）。当たったら個体どうしの1撃（JoninService.semeDamageOf）を上忍の防御で軽減して体力を減らし
---   （JoninService.damage）、白く光らせ、のけぞりの攻撃として押し戻す（型は続ける）。斬りかかった体は最後に攻撃してきた相手として
+--   （JoninService.damage）、白く光らせ、のけぞりの攻撃として押し戻す（型は続ける。飛んでいる・倒れている・起き上がる間は
+--   反応を足さずダメージだけ。Kotaisen.hannoSuru。#99 の PM判断 2026-10-28）。斬りかかった体は最後に攻撃してきた相手として
 --   覚えて狙う（プレイヤーに AttackerMemory 秒以内に攻撃されていれば、プレイヤーを先に狙う）。上忍がプレイヤーを狙っていても、
 --   体の攻撃は当たる
 -- - 単騎で戦う上忍の個体は、実際に戦っていない間（型で狙う相手がいなく、下忍の体に斬りかかられてもいない間）は、JoninService が
@@ -127,6 +129,7 @@ local Jittaikaken = require(ReplicatedStorage.Shared.Jittaikaken)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Fumikomi = require(ReplicatedStorage.Shared.Fumikomi)
 local Kata = require(ReplicatedStorage.Shared.Kata)
+local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KyotenKogeki = require(ReplicatedStorage.Shared.KyotenKogeki)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
@@ -250,6 +253,8 @@ type Kotai = {
 	run: Run?,
 	-- 最後に型の判定を当てた結果（確認用）
 	lastHit: HitRecord?,
+	-- 下忍の体の斬りを受けた回数。反応を足した数 hanno と、飛んでいる・倒れている・起き上がる間でダメージだけにした数 dake（確認用）
+	semeUke: { hanno: number, dake: number },
 	-- 最後に出した型の踏み込み（確認用）
 	lastFumikomi: FumikomiRecord?,
 	-- 最後に反応の最中でなく立っていた水平の位置（奈落に落ちたときに戻す先）
@@ -744,6 +749,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		nextKataAt = Kata.nextTime(now, random:NextNumber()),
 		run = nil,
 		lastHit = nil,
+		semeUke = { hanno = 0, dake = 0 },
 		lastFumikomi = nil,
 		groundPoint = nil,
 		tracks = {},
@@ -1356,8 +1362,10 @@ end
 
 -- 単騎で戦う上忍の個体に、部隊 butaiId の下忍の体 model の1撃を、攻撃元の位置 origin から当てる（#102。EnemyService の
 -- 斬りかかりが斬る瞬間に呼ぶ）。威力は個体どうしの1撃（JoninService.semeDamageOf）、防御での軽減と体力の減りは
--- JoninService.damage。白く光らせ、のけぞりの攻撃として押し戻す（onDamaged。型は続ける）。斬りかかった体を最後に攻撃してきた
--- 相手として覚える（プレイヤーに AttackerMemory 秒以内に攻撃されていれば、プレイヤーを覚えたままにする）。当てたら true
+-- JoninService.damage。白く光らせ、のけぞりの攻撃として押し戻す（onDamaged。型は続ける）。上忍が飛んでいる・倒れている・
+-- 起き上がる間は反応を足さずダメージだけにする（Kotaisen.hannoSuru。今の軌道のまま落ちる。#99 の PM判断 2026-10-28。前は
+-- のけぞりの攻撃として渡し、空中なら上へ浮かせ直した）。斬りかかった体を最後に攻撃してきた相手として覚える（プレイヤーに
+-- AttackerMemory 秒以内に攻撃されていれば、プレイヤーを覚えたままにする）。当てたら true
 local function semeAtaru(kotai: Kotai, butaiId: string, origin: Vector3, model: Model): boolean
 	if kotaiOf[kotai.id] ~= kotai or kotai.dying or StageService.getPhase() ~= "Battle" then
 		return false
@@ -1374,7 +1382,14 @@ local function semeAtaru(kotai: Kotai, butaiId: string, origin: Vector3, model: 
 	end
 	Vfx.hit(kotai.model)
 	playHitSound(kotai.root.Position)
-	JoninService.damage(kotai.id, power, nil, { reaction = "Flinch", origin = origin, force = 0 })
+	local hit: JoninService.Hit? = nil
+	if Kotaisen.hannoSuru(Hanno.kindOf(kotai.body)) then
+		hit = { reaction = "Flinch", origin = origin, force = 0 }
+		kotai.semeUke.hanno += 1
+	else
+		kotai.semeUke.dake += 1
+	end
+	JoninService.damage(kotai.id, power, nil, hit)
 	return true
 end
 
@@ -1564,6 +1579,8 @@ local function registerDebugCommands()
 		"",
 		"出ている上忍と首領の個体（軍・名札の文 nafuda・体力・反応の状態・最後に地上でのけぞりの攻撃を受けたときの押し戻し"
 			.. "（oshi。押し戻す距離 kyori・壁で打ち切った後の距離 ugoki・踏ん張ったか funbari・受けてからの秒数 mae）・"
+			.. "空中でのけぞりの攻撃を受けて浮かせ直した回数 ukase・下忍の体の斬りを受けた回数 semeUke（反応を足した hanno と、"
+			.. "飛んでいる・倒れている・起き上がる間でダメージだけにした dake。#99）・"
 			.. "倒れて消えるのを待つか・位置・一番近いメンバーまでの距離・"
 			.. "狙っている相手・出している型（単騎でデータの上で戦う間の見た目だけの型は furi も、拠点を攻撃する型は kataKyoten に拠点 ID も）・"
 			.. "近方で攻撃している拠点 kyotenKogeki（拠点 ID kyoten と構えているか kamae。寄っている間は false。#134）・"
@@ -1595,6 +1612,8 @@ local function registerDebugCommands()
 					maxHealth = round(kotai.humanoid.MaxHealth),
 					hanno = Hanno.kindOf(kotai.body),
 					oshi = Hanno.oshiKirokuOf(kotai.body, now),
+					ukase = kotai.body.ukaseNaoshi,
+					semeUke = kotai.semeUke,
 					dying = if kotai.dying then true else nil,
 					position = { round(position.X), round(position.Y), round(position.Z) },
 					distance = if distance then round(distance) else nil,

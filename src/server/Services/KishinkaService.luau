@@ -7,7 +7,8 @@
 -- - プレイヤーは、能力値の補正（PlayerService.addModifierProvider）で攻撃と防御を上げ、
 --   被ダメージの窓口（DamageService.addNoFlinchProvider）でのけぞらなくする。吹き飛びと打ち上げはダウンになる
 -- - 上忍と首領は、能力値の補正（JoninService.setHikeiHosei）で攻撃と防御を上げ、
---   個体の反応（JoninKotaiService.addNoFlinchProvider）でのけぞらなくする
+--   個体の反応（JoninKotaiService.addNoFlinchProvider）でのけぞらなくする（空中でも通常の当たりで浮かせ直さない。#99 の
+--   PM判断 2026-10-28。吹き飛びと打ち上げは受ける）
 -- - 同じ発動者にはもう効果が出ていれば重ねて使えない（AlreadyActive）
 -- - 効果時間が過ぎるか、発動者が倒れるか、大喝で打ち消されるか、ステージが終わったら解除する。
 --   プレイヤーは、生きたまま姿が入れ替わったとき（キャラクターの変更や出現し直し）にも解除する

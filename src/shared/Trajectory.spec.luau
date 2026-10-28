@@ -82,6 +82,77 @@ test("打ち上げた敵に追撃すると、その位置から浮き直す", fu
 	expect(Trajectory.positionAt(juggle, 0.1).y > position.y).toBe(true)
 end)
 
+-- 平らな地面（高さ 0）から打ち上げた上忍（反応を弱める倍率 JoninScale）に、hitTimes の時刻ごとにのけぞりの攻撃（通常の当たり）を
+-- 当てたときの、着地する時刻。Hanno と同じく、空中にいる間の当たりだけ hitVelocity で軌道をやり直し、着地した後の当たりは数えない。
+-- noFlinch はのけぞらない状態（鬼神化）か
+local function juggle(noFlinch: boolean, hitTimes: { number }): number
+	local scale = PARAMS.JoninScale
+	local launch = Trajectory.hitVelocity("Launch", EAST, 50, false, noFlinch, scale, PARAMS) :: vector
+	local trajectory = Trajectory.new(v(0, 0, 0), launch, PARAMS)
+	local startedAt = 0
+	for _, at in hitTimes do
+		if Trajectory.hasLanded(trajectory, at - startedAt, 0) then
+			break
+		end
+		local velocity = Trajectory.hitVelocity("Flinch", EAST, 0, true, noFlinch, scale, PARAMS)
+		if velocity then
+			trajectory = Trajectory.new(Trajectory.positionAt(trajectory, at - startedAt), velocity, PARAMS)
+			startedAt = at
+		end
+	end
+	return startedAt + (Trajectory.landingTime(trajectory, 0) :: number)
+end
+
+test(
+	"鬼神化の上忍は、空中でのけぞりの攻撃を受けても浮かせ直さず、打ち上げの軌道のまま同じ時刻に着地する（#99 の PM判断 2026-10-28）",
+	function()
+		expect(Trajectory.hitVelocity("Flinch", EAST, 0, true, true, PARAMS.JoninScale, PARAMS)).toBe(nil)
+		-- 打ち上げの上向きの初速 25（50 × 0.5）、重力 100 なので 0.5 秒で着地する。落ち始めた 0.35 秒に当てても変わらない
+		expect(juggle(true, {})).toBeNear(0.5)
+		expect(juggle(true, { 0.35 })).toBeNear(0.5)
+		-- 0.1 秒ごとに当て続けても、浮かせ続けられない（雑兵の通常の当たりで将を空中に留め続けない）
+		local renda = {}
+		for i = 1, 10 do
+			table.insert(renda, i * 0.1)
+		end
+		expect(juggle(true, renda)).toBeNear(0.5)
+	end
+)
+
+test(
+	"鬼神化していない上忍は、今までどおり空中でのけぞりの攻撃を受けると浮かせ直し、当て続ければ浮き続ける",
+	function()
+		near(
+			Trajectory.hitVelocity("Flinch", EAST, 0, true, false, PARAMS.JoninScale, PARAMS) :: vector,
+			v(PARAMS.AirDrift * PARAMS.JoninScale, PARAMS.AirLift * PARAMS.JoninScale, 0)
+		)
+		-- 0.35 秒に高さ 2.625 で上向きの初速 10 に浮かせ直し、そこから 0.35 秒で着地する
+		expect(juggle(false, { 0.35 })).toBeNear(0.7)
+		local renda = {}
+		for i = 1, 10 do
+			table.insert(renda, i * 0.1)
+		end
+		expect(juggle(false, renda) > 1).toBe(true)
+	end
+)
+
+test(
+	"吹き飛びと打ち上げは、鬼神化の体にも地上と空中の両方で軌道を作り、地上ののけぞりは鬼神化によらず軌道を作らない",
+	function()
+		local scale = PARAMS.JoninScale
+		for _, airborne in { false, true } do
+			for _, reaction in { "Knockback", "Launch" } :: { Config.Reaction } do
+				local expected = Trajectory.initialVelocity(reaction, EAST, 40, airborne, scale, PARAMS) :: vector
+				near(Trajectory.hitVelocity(reaction, EAST, 40, airborne, true, scale, PARAMS) :: vector, expected)
+				near(Trajectory.hitVelocity(reaction, EAST, 40, airborne, false, scale, PARAMS) :: vector, expected)
+			end
+		end
+		expect(Trajectory.hitVelocity("Flinch", EAST, 0, false, true, scale, PARAMS)).toBe(nil)
+		expect(Trajectory.hitVelocity("Flinch", EAST, 0, false, false, scale, PARAMS)).toBe(nil)
+		expect(Trajectory.hitVelocity("None", EAST, 0, true, false, scale, PARAMS)).toBe(nil)
+	end
+)
+
 test("平らな地面では、初めと同じ高さに戻ったときに着地する", function()
 	local trajectory = Trajectory.new(v(0, 0, 0), v(10, 20, 0), PARAMS)
 	expect(Trajectory.landingTime(trajectory, 0) :: number).toBeNear(0.4)

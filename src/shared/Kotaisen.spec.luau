@@ -445,6 +445,18 @@ test(
 )
 
 test(
+	"下忍の斬りは、立っている・のけぞりの体に反応を足し、飛んでいる・倒れている・起き上がる体にはダメージだけ（#99 の PM判断 2026-10-28）",
+	function()
+		expect(Kotaisen.hannoSuru(nil)).toBe(true)
+		expect(Kotaisen.hannoSuru("Flinch")).toBe(true)
+		-- 単騎の上忍も下忍どうしの個体戦も、空中で浮かせ直さず、倒れている間と起き上がる間に反応を重ねない
+		expect(Kotaisen.hannoSuru("Air")).toBe(false)
+		expect(Kotaisen.hannoSuru("Down")).toBe(false)
+		expect(Kotaisen.hannoSuru("GetUp")).toBe(false)
+	end
+)
+
+test(
 	"個体どうしのダメージには、side の軍の強さと、交戦の押す力と同じ支配エリア・士気の差の倍率を掛ける",
 	function()
 		expect(Kotaisen.damage(side(30), side(30), PARAMS, KOSEN)).toBe(3)

@@ -15,7 +15,10 @@
 --   足元の輪と攻撃元の側の火花の仮エフェクト（Vfx.funbari）で、当たったが耐えたことを見せる
 -- - 吹き飛びと打ち上げは、物理演算に任せず、初速と重力から決めた軌道で動かす。初速には個体ごとの倍率（scale）を掛ける。
 --   飛んでいる間は HumanoidRootPart を固定し、フレームごとに軌道の位置へ置く
--- - 空中で攻撃を受けたら、その位置から軌道をやり直す（追撃で再び浮く）。空中でののけぞりは浮かせ直す
+-- - 空中で攻撃を受けたら、その位置から軌道をやり直す（追撃で再び浮く）。空中でののけぞりは浮かせ直す。
+--   のけぞらない状態は、空中でのけぞりの攻撃を受けても浮かせ直さず、今の軌道のまま落ちる（吹き飛びと打ち上げはやり直す。
+--   Trajectory.hitVelocity。#99 の PM判断 2026-10-28「鬼神化中の上忍・首領は空中でも通常Flinchで浮かせ直さない」）。
+--   浮かせ直した回数は ukaseNaoshi に数える（窓口の確認用）
 -- - 落ちている途中で足が地面（真下へ当てた光線。Ground.raycast）に届いたら着地し、仰向けに倒れる（ダウン）。
 --   Down 秒たったら起き上がり、GetUp 秒たったら固定を外して動き出す。倒れている間に吹き飛びか打ち上げを受けると、また飛ぶ
 -- - 飛んでいる間は、前のフレームの位置から今の位置へ光線を当て、物に当たったら手前で止める。床（上を向いた面）なら
@@ -115,6 +118,8 @@ export type Body = {
 	oshiKiroku: OshiKiroku?,
 	-- 最後に踏ん張りの仮エフェクトを出した時刻（os.clock）
 	funbariAt: number,
+	-- 空中でのけぞりの攻撃を受けて浮かせ直した回数（窓口の確認用）
+	ukaseNaoshi: number,
 	-- 反応の最中なら、その状態
 	state: State?,
 	-- 飛んでいる間と倒れている間に保つ向き（回転だけの CFrame）
@@ -214,6 +219,7 @@ function Hanno.newBody(model: Model, humanoid: Humanoid, root: BasePart, options
 		oshi = nil,
 		oshiKiroku = nil,
 		funbariAt = -math.huge,
+		ukaseNaoshi = 0,
 		state = nil,
 		facing = root.CFrame.Rotation,
 		groundY = nil,
@@ -604,23 +610,29 @@ local function funbari(body: Body, origin: Vector3, now: number)
 end
 
 -- 攻撃を受けた反応を始める。noFlinch なら、のけぞりの反応だけ起こさない（吹き飛びと打ち上げは受ける）。
--- 地上でのけぞりの攻撃を受けたら押し戻す（noFlinch なら押し戻さずに踏ん張る。Oshimodoshi.kimeru）
+-- 地上でのけぞりの攻撃を受けたら押し戻す（noFlinch なら押し戻さずに踏ん張る。Oshimodoshi.kimeru）。
+-- noFlinch で空中でのけぞりの攻撃を受けたら、浮かせ直さずに今の軌道のまま落とす（Trajectory.hitVelocity が nil を返し、
+-- 飛んでいる間は押し戻しも踏ん張りもしない。#99 の PM判断 2026-10-28。前は noFlinch を見る前に初速を決め、上へ浮かせ直した）
 function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?)
 	local state = body.state
 	local airborne = state ~= nil and state.kind == "Air"
 	local params = Config.EnemyReaction
 	local position = body.root.Position
-	local velocity = Trajectory.initialVelocity(hit.reaction, position - hit.origin, hit.force, airborne, body.scale)
+	local velocity =
+		Trajectory.hitVelocity(hit.reaction, position - hit.origin, hit.force, airborne, noFlinch == true, body.scale)
 	if velocity then
 		-- 倒れているところから飛ばすときは、立っているときの高さから飛ばす
 		local lying = state ~= nil and (state.kind == "Down" or state.kind == "GetUp")
 		local from = if lying
 			then Vector3.new(position.X, (body.groundY or position.Y) + body.standHeight, position.Z)
 			else position
-		-- 空中でののけぞりで浮かせ直すときは、前の飛び方（吹き飛びか打ち上げ）を引き継ぐ
+		-- 空中でののけぞりで浮かせ直すときは、回数を数え、前の飛び方（吹き飛びか打ち上げ）を引き継ぐ
 		local reaction = hit.reaction
-		if airborne and reaction == "Flinch" and state and state.reaction then
-			reaction = state.reaction
+		if airborne and reaction == "Flinch" then
+			body.ukaseNaoshi += 1
+			if state and state.reaction then
+				reaction = state.reaction
+			end
 		end
 		startFlight(body, velocity, from, hit.origin, now, reaction)
 		return

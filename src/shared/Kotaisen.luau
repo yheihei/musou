@@ -46,6 +46,9 @@
 -- - 攻撃は、相手までの水平の距離が攻撃の届く距離（下忍の AttackRange）以内で、間に壁が無く、攻撃の間隔
 --   （AttackInterval と乱数の秒数）が空いたときだけ当てる。1回のダメージは Damage に、Zensen 節の軍の強さ（strengthOf）と、
 --   交戦の押す力と同じ支配エリア・士気の差の倍率を掛けたもの
+-- - 当たった体には、のけぞりの攻撃（通常の当たり）の反応を足す。飛んでいる・倒れている・起き上がる体には足さず、ダメージだけに
+--   する（hannoSuru。空中で浮かせ直さない）。下忍どうしの個体戦（EnemyService.hitByKotai）と同じ決まりを、単騎の上忍の個体への
+--   斬りかかり（JoninKotaiService）にも使う（#99 の PM判断 2026-10-28）
 -- - 軍の強さの倍率は、近くで斬り合う個体どうしの1撃と、交戦の計算で別に持つ（#89 の PM判断 2026-10-22 09:45）。個体どうしの
 --   1撃は Zensen 節の GunStrength（両軍 1）、交戦の計算（遠くの交戦と、近くの交戦の個体戦の相手を持たない兵どうし）は
 --   Kosen 節の GunStrength（味方軍 0.9）。味方軍 0.9 を1撃に掛けると、体力 30 の下忍を倒す回数が 10 回と 12 回に開き、
@@ -67,6 +70,9 @@ export type Mitooshi = (ax: number, az: number, bx: number, bz: number) -> boole
 
 -- 交戦する部隊の片側の、出ている個体の数と、そのうち個体戦の相手を持つ数
 export type Kotai = { deteiru: number, kirikomi: number }
+
+-- 1撃を受ける体の反応の状態（Combat/Hanno の Kind）。反応の最中でなければ nil
+export type HannoKind = "Flinch" | "Air" | "Down" | "GetUp"
 
 -- 交戦の計算の損害で倒れさせる個体の候補（部隊の、個体戦の相手を持たない生きている個体）。health・maxHealth は今の体力と
 -- 上限、player はプレイヤーを狙っているか、distance は交戦の相手の部隊の位置までの水平の距離
@@ -183,6 +189,13 @@ end
 -- 相手に攻撃が届くか（水平の距離が range 以内で、間に壁が無い）
 function Kotaisen.todoku(jibun: Point, aite: Point, range: number, mitooshi: Mitooshi?): boolean
 	return distanceOf(jibun, aite) <= range and sees(mitooshi, jibun, aite)
+end
+
+-- 個体の1撃（下忍の個体の斬り）を受けた、反応の状態 kind の体に、のけぞりの攻撃の反応を足すか。立っているか、のけぞりの
+-- 最中なら足す（押し戻す）。飛んでいる・倒れている・起き上がる体には足さず、ダメージだけにする（今の軌道のまま落ち、倒れた
+-- ままでいる。#99 の PM判断 2026-10-28「下忍の通常斬りを受けた単騎上忍も、空中・ダウン・起き上がり中は反応を追加せずダメージのみ」）
+function Kotaisen.hannoSuru(kind: HannoKind?): boolean
+	return kind == nil or kind == "Flinch"
 end
 
 -- 個体どうしの1撃に掛ける、軍 gun の強さの倍率（Zensen 節の GunStrength）。交戦の計算の軍の強さ（Kosen 節の
