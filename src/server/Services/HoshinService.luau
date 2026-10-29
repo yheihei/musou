@@ -56,7 +56,9 @@
 --   PM判断 2026-10-21 19:51）。前の相手（帰り道を塞ぐ相手）とは戦う
 -- - 撤退か突破で行き先へ動いている間（isTettaiIdo）は、部隊の下忍の個体（EnemyService）と率いる上忍の個体（JoninKotaiService）
 --   がプレイヤーを狙わず、部隊について歩く（近くの将と兵も一緒に下がる。被弾はする）。挑発で誘い出されている上忍は除く
---   （挑発の決まりのまま）。経路なしで待つ間、突破の拠点の中で攻める間、帰り道の上で交戦か順番待ちをしている間はふだんどおり
+--   （挑発の決まりのまま）。経路なしで待つ間、突破の拠点の中で攻める間、帰り道の上で交戦か順番待ちをしている間はふだんどおり。
+--   その部隊と上忍（isJoninTettaiIdo。単騎の上忍の isTankiTettaiIdo も）は、拠点の攻める軍にも数えない（KyotenService の
+--   setTettaiProvider。時間に比例した減り・攻めている拠点の補充 B・救援が要るか。#134 の PM判断 2026-10-29 13:45）
 -- - 部隊を失った上忍（#102）も同じ間隔で判断し（Hoshin.decideJonin）、合流先の拠点へ、つながりの道の経由点に沿って
 --   歩かせる（JoninService.walkToKyoten）。理由と合流先の名前は JoninService.setKikanRiyu で上忍の Attribute に渡す
 -- - 部隊を率いているが、部隊へ戻る道を自分の軍を止める落石の岩に切られ、迂回路も無い上忍（JoninService.isKirihanashi。#129 の
@@ -823,11 +825,9 @@ local function ridatsuTanki(jonin: Jonin.Jonin, decision: Hoshin.Decision)
 	JoninService.setTankiRidatsu(jonin.id, Config.Hoshin.RidatsuTime, aiteList)
 end
 
--- 単騎の上忍が撤退か突破で行き先へ歩いている間か（#102 の PM判断 2026-10-28 09:45 の2。部隊の isTettaiIdo にあたる）。判断を止めて
--- いる間、経路なしで待つ間、突破の拠点の中で攻める間、最後の判断の時に進む向きの前の相手と帰り道の上で戦っていた間
--- （ridatsuTanki。判断の間隔ごとに決めるので、個体の戦いとデータの戦いの入れ替わりで間隔ごとに替わらない）、挑発で誘い出されている間、
--- 戦闘のフェーズの外は false。true の間、個体はプレイヤーを狙わずに歩く先へ下がる（JoninKotaiService の setTettaiProvider）
-function HoshinService.isTankiTettaiIdo(joninId: string): boolean
+-- 上忍の最後の単騎の判断が、撤退か突破で行き先へ歩く判断か（判断を止めている間、戦闘のフェーズの外、経路なしで待つ間、突破の
+-- 拠点の中で攻める間、帰り道の上で前の相手と戦っていた間は false。単騎かは見ない）
+local function tankiTettaiHandanKa(joninId: string): boolean
 	local decision = tankiDecisions[joninId]
 	return enabled
 		and StageService.getPhase() == "Battle"
@@ -835,7 +835,33 @@ function HoshinService.isTankiTettaiIdo(joninId: string): boolean
 		and decision.tettai == true
 		and decision.next ~= nil
 		and tankiMaeOf[joninId] == nil
-		and JoninService.isTanki(joninId)
+end
+
+-- 単騎の上忍が撤退か突破で行き先へ歩いている間か（#102 の PM判断 2026-10-28 09:45 の2。部隊の isTettaiIdo にあたる）。判断を止めて
+-- いる間、経路なしで待つ間、突破の拠点の中で攻める間、最後の判断の時に進む向きの前の相手と帰り道の上で戦っていた間
+-- （ridatsuTanki。判断の間隔ごとに決めるので、個体の戦いとデータの戦いの入れ替わりで間隔ごとに替わらない）、挑発で誘い出されている間、
+-- 戦闘のフェーズの外は false。true の間、個体はプレイヤーを狙わずに歩く先へ下がる（JoninKotaiService の setTettaiProvider）
+function HoshinService.isTankiTettaiIdo(joninId: string): boolean
+	return tankiTettaiHandanKa(joninId) and JoninService.isTanki(joninId)
+end
+
+-- 上忍が撤退か突破で行き先へ歩いている間か（率いる部隊が isTettaiIdo か、単騎の上忍が isTankiTettaiIdo。挑発で誘い出されている
+-- 間は false）。true の間、個体はプレイヤーを狙わずに下がり（JoninKotaiService の setTettaiProvider）、拠点の攻める軍にも数えない
+-- （KyotenService の setTettaiProvider。#134 の PM判断 2026-10-29 13:45）。taoreta なら、倒れたばかりの上忍を倒れる前のように見る
+-- （単騎の判断が撤退の続きで行き先へ歩く判断だったか。倒れると単騎でなくなるので。KyotenService が倒す前の攻める軍で救援数を見る）
+function HoshinService.isJoninTettaiIdo(joninId: string, taoreta: boolean?): boolean
+	if JoninService.isOverridden(joninId) then
+		return false
+	end
+	local jonin = JoninService.get(joninId)
+	local butaiId = if jonin then jonin.butai else nil
+	if butaiId ~= nil and HoshinService.isTettaiIdo(butaiId) then
+		return true
+	end
+	if taoreta then
+		return tankiTettaiHandanKa(joninId)
+	end
+	return HoshinService.isTankiTettaiIdo(joninId)
 end
 
 -- 部隊を失った上忍（と、部隊へ戻る道を落石の岩に切られた上忍。#129）の合流先を決め直す。単騎で戦う上忍（#181）は、突撃なら
@@ -1763,15 +1789,16 @@ function HoshinService.start()
 	-- 撤退か突破で行き先へ動いている部隊の下忍の個体と、率いる上忍の個体は、プレイヤーを狙わずに部隊について歩く（#102）。
 	-- 挑発で誘い出されている上忍は、挑発の決まりのまま（狙って戦う）
 	EnemyService.setTettaiProvider(HoshinService.isTettaiIdo)
+	-- 撤退か突破で行き先へ歩く単騎の上忍も、プレイヤーを狙わずに歩く先へ下がる（#102 の PM判断 2026-10-28 09:45 の2）
 	JoninKotaiService.setTettaiProvider(function(joninId: string): boolean
-		if JoninService.isOverridden(joninId) then
-			return false
-		end
-		local jonin = JoninService.get(joninId)
-		local butaiId = if jonin then jonin.butai else nil
-		-- 撤退か突破で行き先へ歩く単騎の上忍も、プレイヤーを狙わずに歩く先へ下がる（#102 の PM判断 2026-10-28 09:45 の2）
-		return (butaiId ~= nil and HoshinService.isTettaiIdo(butaiId)) or HoshinService.isTankiTettaiIdo(joninId)
+		return HoshinService.isJoninTettaiIdo(joninId)
 	end)
+	-- 撤退か突破で行き先へ動いている部隊と上忍は、拠点の攻める軍に数えない（時間に比例した減り・攻めている拠点の補充 B・救援が
+	-- 要るか。#134 の PM判断 2026-10-29 13:45）
+	KyotenService.setTettaiProvider({
+		butai = HoshinService.isTettaiIdo,
+		jonin = HoshinService.isJoninTettaiIdo,
+	})
 	-- 進む一歩が落石の岩を横切る部隊は、ButaiService がどの部隊も止める（#114 の PM判断 2026-10-24。前は方針の判断で動く部隊と
 	-- 将へ走る増援の部隊と追う伏兵部隊だけを止めていた）。岩を落としたら、方針の判断で動く部隊は次の判断を待たずに行き先を
 	-- 決め直す（#99 の PM判断 2026-10-23 15:45）。増援の部隊は、ZoenService が次の間隔で迂回路へ引き直すか、今いる側で待たせる

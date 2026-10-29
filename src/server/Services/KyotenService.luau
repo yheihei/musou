@@ -45,7 +45,10 @@
 -- - 守備のいない拠点は、攻める軍（相手の軍の部隊と、倒れていない相手の軍の上忍・首領（率いる部隊が範囲の中にいればその部隊で
 --   数える。単騎で戦う上忍も、率いる部隊から離れて入った上忍も、拠点を攻める者として数える。#134 の PM判断 2026-10-24 JST）と、
 --   敵軍の拠点では出撃したプレイヤー）が範囲の中にいる間、時間に比例して耐久が減る。
---   下忍の個体と窓口で出した敵は攻める軍に数えない（部隊と上忍のデータの位置で数える）。伏兵の奇襲のきっかけで攻撃しない隙の
+--   下忍の個体と窓口で出した敵は攻める軍に数えない（部隊と上忍のデータの位置で数える）。撤退か突破で行き先へ動いている部隊と
+--   上忍（#102 の攻め先の後方を失ったときの撤退。HoshinService が setTettaiProvider で渡す isTettaiIdo・isJoninTettaiIdo）も、
+--   攻める軍に数えない（時間に比例した減り・攻めている拠点の補充 B・救援が要るかで同じ。撤退者だけを除き、ほかの攻め手は数える。
+--   着いたら今までどおり。#134 の PM判断 2026-10-29 13:45）。伏兵の奇襲のきっかけで攻撃しない隙の
 --   間の上忍・首領（JoninService.isAtozusari。#113）は、時間に比例した減りの攻める軍から除く（補充と救援の判断には数えたまま）。
 --   減りは TickInterval ごとに積み、Kyoten 節の MushubiKankaku ごと・減りが止まったとき・耐久を減らしきるときにまとめて
 --   耐久に書く（補充の待ちを細かく数えるために TickInterval を短くしても、耐久の書き換えと複製は細かくしない）。
@@ -171,6 +174,14 @@ export type JittaiYosu = {
 -- 部隊 ID から、その部隊の下忍の個体の様子を返す関数（GeninKotaiService が渡す。部隊がいなければ nil）
 export type JittaiProvider = (butaiId: string) -> JittaiYosu?
 
+-- 部隊と上忍が撤退か突破で行き先へ動いている間かを返す関数（HoshinService が渡す。#134 の PM判断 2026-10-29 13:45）。
+-- butai は部隊 ID（HoshinService.isTettaiIdo）、jonin はキャラクター ID（率いる部隊か単騎の上忍。HoshinService.isJoninTettaiIdo）を
+-- 受ける。jonin の taoreta は、倒れたばかりの上忍を倒れる前のように見るか（救援数の判断）
+export type TettaiProvider = {
+	butai: (butaiId: string) -> boolean,
+	jonin: (joninId: string, taoreta: boolean?) -> boolean,
+}
+
 -- 戦場の拠点。計算の状態に、範囲（拠点の目印のパーツの中心・向き・大きさ）と、名札に出す名前を添える
 type Entry = {
 	state: Kyoten.Kyoten,
@@ -210,6 +221,8 @@ local yobiheiProvider: YobiheiProvider? = nil
 local jittaiProvider: JittaiProvider? = nil
 -- 部隊が属する軍団の ID を返す関数（軍団の帳簿を使う間だけ GundanService が渡す。窓口の DumpKyoten の守備の帳簿。#134）
 local gundanOfProvider: ((butaiId: string) -> string?)? = nil
+-- 部隊と上忍が撤退か突破で行き先へ動いている間かを返す関数（HoshinService が渡す。攻める軍から除く。#134 の PM判断 2026-10-29 13:45）
+local tettaiProvider: TettaiProvider? = nil
 -- 拠点 ID から引く、補充を受ける守備の部隊の ID
 local hojuButai: { [string]: string } = {}
 -- 拠点 ID から引く、攻めている拠点の補充（B）で前に補充してからの秒数
@@ -439,6 +452,12 @@ function KyotenService.setGundanOfProvider(provider: ((butaiId: string) -> strin
 	gundanOfProvider = provider
 end
 
+-- 部隊と上忍が撤退か突破で行き先へ動いている間かを返す関数を登録する（nil で外して、撤退中も攻める軍に数える前の決まりに戻す。
+-- #134 の PM判断 2026-10-29 13:45）
+function KyotenService.setTettaiProvider(provider: TettaiProvider?)
+	tettaiProvider = provider
+end
+
 -- 補充のテンポの比較の今の設定。関数が失敗したら既定（失敗で補充と耐久の減少を止めない）
 local function tempoOf(): HojuTempo.Settei
 	local provider = tempoProvider
@@ -603,10 +622,43 @@ end
 -- 範囲の中にいる攻める軍の数。相手の軍の部隊と、倒れていない相手の軍の上忍・首領（データの位置で見る。率いる部隊が範囲の
 -- 中にいれば、その部隊で数えたので重ねない）と、敵軍の拠点では生きている出撃したプレイヤー。
 -- 上忍は、単騎で戦う上忍（率いる兵の無い上忍。#181 の PM判断 2026-10-22 18:42）も、率いる部隊から離れて入った上忍も、
--- 拠点を攻める者として数える（#134 の PM判断 2026-10-24 JST「無守備の将対拠点も能動攻撃として扱う」）
--- 上忍 jonin を、拠点 entry の範囲の中にいる攻める軍として数えるか（kogekiCountOf。率いる部隊が範囲の中にいれば部隊で数える）。
--- taoreta なら、倒れていても倒れる前のように数える（救援数で、倒れたばかりの上忍・首領を倒す前の攻める軍に入れる。needsKyuen）
-local function kogekiJoninKa(entry: Entry, jonin: Jonin.Jonin, taoreta: boolean?): boolean
+-- 拠点を攻める者として数える（#134 の PM判断 2026-10-24 JST「無守備の将対拠点も能動攻撃として扱う」）。
+-- 撤退か突破で行き先へ動いている部隊と上忍（#102 の攻め先の後方を失ったときの撤退。HoshinService.isTettaiIdo・
+-- isJoninTettaiIdo）は、範囲の中にいても攻める軍に数えない（#134 の PM判断 2026-10-29 13:45「撤退中の部隊・単騎将は、既存の撤退
+-- フラグに従って拠点の攻める軍から除外」。時間に比例した減り・攻めている拠点の補充 B・救援が要るかのどれでも同じ）。
+-- 撤退者だけを除き、ほかの攻め手はそのまま数える。行き先に着いた（撤退の続きでなくなった）後と、帰り道を塞ぐ相手と戦う間・
+-- 突破の拠点の中で攻める間・経路なしで待つ間・判断を止めている間は、撤退のフラグが立たないので今までどおり数える
+
+-- 部隊 butaiId が撤退か突破で行き先へ動いている間か（関数が無いか失敗したら false。前の決まりのまま攻める軍に数える）
+local function butaiTettaiKa(butaiId: string): boolean
+	local provider = tettaiProvider
+	if not provider then
+		return false
+	end
+	local ok, result = pcall(provider.butai, butaiId)
+	return ok and result == true
+end
+
+-- 上忍 joninId が撤退か突破で行き先へ歩いている間か（率いる部隊の撤退も含む。taoreta なら倒れる前のように見る。
+-- 関数が無いか失敗したら false）
+local function joninTettaiKa(joninId: string, taoreta: boolean?): boolean
+	local provider = tettaiProvider
+	if not provider then
+		return false
+	end
+	local ok, result = pcall(provider.jonin, joninId, taoreta)
+	return ok and result == true
+end
+
+-- 部隊 butai が、拠点 entry の範囲の中にいる相手の軍の部隊か（撤退中かは見ない）
+local function semeButaiNakaKa(entry: Entry, butai: Butai.Butai): boolean
+	return butai.gun == Gun.opponentOf(entry.state.gun) and butai.heisu > 0 and presentIn(entry, butai)
+end
+
+-- 上忍 jonin が、拠点 entry の範囲の中にいる、部隊で数えない相手の軍の上忍・首領か（率いる部隊が範囲の中にいれば部隊で数える。
+-- 撤退中かは見ない）。taoreta なら、倒れていても倒れる前のように見る（救援数で、倒れたばかりの上忍・首領を倒す前の攻める軍に
+-- 入れる。needsKyuen）
+local function semeJoninNakaKa(entry: Entry, jonin: Jonin.Jonin, taoreta: boolean?): boolean
 	local opponent = Gun.opponentOf(entry.state.gun)
 	if
 		jonin.gun ~= opponent
@@ -617,14 +669,19 @@ local function kogekiJoninKa(entry: Entry, jonin: Jonin.Jonin, taoreta: boolean?
 	end
 	local ledId = jonin.butai
 	local led = if ledId then ButaiService.get(ledId) else nil
-	return not (led and led.gun == opponent and led.heisu > 0 and presentIn(entry, led))
+	return not (led and semeButaiNakaKa(entry, led))
+end
+
+-- 上忍 jonin を、拠点 entry の範囲の中にいる攻める軍として数えるか（kogekiCountOf。率いる部隊が範囲の中にいれば部隊で数え、
+-- 撤退か突破で歩いている間は数えない）。taoreta は semeJoninNakaKa と同じ
+local function kogekiJoninKa(entry: Entry, jonin: Jonin.Jonin, taoreta: boolean?): boolean
+	return semeJoninNakaKa(entry, jonin, taoreta) and not joninTettaiKa(jonin.id, taoreta)
 end
 
 local function kogekiCountOf(entry: Entry): number
 	local count = 0
-	local opponent = Gun.opponentOf(entry.state.gun)
 	for _, butai in ButaiService.list() do
-		if butai.gun == opponent and butai.heisu > 0 and presentIn(entry, butai) then
+		if semeButaiNakaKa(entry, butai) and not butaiTettaiKa(butai.id) then
 			count += 1
 		end
 	end
@@ -635,6 +692,23 @@ local function kogekiCountOf(entry: Entry): number
 	end
 	if entry.state.gun == Gun.opponentOf(PLAYER_GUN) then
 		count += #membersIn(entry)
+	end
+	return count
+end
+
+-- 範囲の中にいる相手の軍の部隊と上忍・首領のうち、撤退か突破で行き先へ動いていて攻める軍から除いた数（#134 の PM判断
+-- 2026-10-29 13:45。窓口の DumpKyoten の確認用）
+local function tettaiCountOf(entry: Entry): number
+	local count = 0
+	for _, butai in ButaiService.list() do
+		if semeButaiNakaKa(entry, butai) and butaiTettaiKa(butai.id) then
+			count += 1
+		end
+	end
+	for _, jonin in JoninService.list() do
+		if semeJoninNakaKa(entry, jonin) and joninTettaiKa(jonin.id) then
+			count += 1
+		end
 	end
 	return count
 end
@@ -694,8 +768,8 @@ function KyotenService.kyuenGekihaKa(gun: Gun.Gun, position: Butai.Point): boole
 	return kyuenGekihaKa(gun, position.x, position.z)
 end
 
--- 範囲の中にいる攻める軍の数（相手の軍の部隊と、単騎で戦う相手の軍の上忍と、敵軍の拠点では生きている出撃したプレイヤー）。
--- 拠点が無ければ 0
+-- 範囲の中にいる攻める軍の数（相手の軍の部隊と、単騎で戦う相手の軍の上忍と、敵軍の拠点では生きている出撃したプレイヤー。
+-- 撤退か突破で行き先へ動いている部隊と上忍は除く。kogekiCountOf）。拠点が無ければ 0
 function KyotenService.kogekiOf(id: string): number
 	local entry = find(id)
 	return if entry then kogekiCountOf(entry) else 0
@@ -1467,6 +1541,9 @@ local function describe(entry: Entry): { [string]: any }
 		-- 生きている出撃メンバーの数 player。1 人でもいれば守備のいない減りは C でなく A。#134 の PM判断 2026-10-24 朝）
 		mamoru = { jonin = mamoruJonin, player = mamoruPlayer },
 		kogeki = kogeki,
+		-- 範囲の中にいる相手の軍の部隊と上忍・首領のうち、撤退か突破で行き先へ動いていて攻める軍（kogeki）から除いた数（#134 の
+		-- PM判断 2026-10-29 13:45）
+		kogekiTettai = tettaiCountOf(entry),
 		-- 近方で構えて拠点を攻撃している相手の軍の上忍（キャラクター ID の順）と、時間に比例した減りに数える攻める軍の数
 		-- （kogeki から構えている将を除く）と、この出撃でこの拠点を攻撃した将ごとの当たりの数 ataru と当たりで減った耐久 gensho
 		-- （#134 の PM判断 2026-10-24 朝）
@@ -1556,7 +1633,8 @@ local function registerDebugCommands()
 			.. "孤立していない間だけ）と今の補充の種類 hojuKind（A か B）・今の守備のいない"
 			.. "減りの種類 mushubiKind（A か C。減っていなければ無い）・守備のいない拠点を守る者の内訳 mamoru（拠点の軍の"
 			.. "上忍・首領の数 jonin と、味方軍の拠点では生きている出撃メンバーの数 player。いれば C でなく A）・"
-			.. "攻める軍の数 kogeki・近方で構えて拠点を攻撃している将 kogekiJonin（キャラクター ID）と、時間に比例した減りに数える攻める軍の"
+			.. "攻める軍の数 kogeki（撤退か突破で行き先へ動いている相手の部隊と上忍は除く）と、除いた数 kogekiTettai・"
+			.. "近方で構えて拠点を攻撃している将 kogekiJonin（キャラクター ID）と、時間に比例した減りに数える攻める軍の"
 			.. "数 jikanKogeki（kogeki から構えている将を除く）・この出撃でこの拠点を攻撃した将ごとの id・当たりの数 ataru・当たりで減った"
 			.. "耐久 gensho の joninKogeki・守備（データ）が 0 になってからの秒 shubiNashi・"
 			.. "守備を補充できない理由 hojuFuno（Koritsu か Yobihei。補充できれば無い）・補充元の帳簿 hojuMoto（補充に使う軍団 gundan と"
