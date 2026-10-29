@@ -36,7 +36,9 @@
 -- - イベントシーンのフェーズの間は行動を受け付けない。ガードを離す入力だけは受け、押したままにならないようにする。
 --   受けておいた先行入力も捨て、ガードを押したままでもガードに戻さない（始まっていた行動は最後まで進める）
 -- - ロビーとリザルトのフェーズの間と、待機中の人（出撃中に入ってロビーで待つ人）からも、ガードを離す入力のほかは受け付けない。
---   タイトル画面や出撃前の画面の操作のボタンで、後ろの奥義や攻撃が出て奥義ゲージが減らないように（#148。窓口の Action も同じ）
+--   タイトル画面や出撃前の画面の操作のボタンで、後ろの奥義や攻撃が出て奥義ゲージが減らないように（#148。窓口の Action も同じ）。
+--   戦闘の最中に受けておいた先行入力も、戦闘のフェーズを離れたら（決着の止めの一撃の最中に入れた次の攻撃や奥義も）捨て、
+--   リザルトの裏で始めない（#109 の PM判断 2026-10-29 09:45。始まっていた行動は最後まで進める）
 -- - 秘計の枚の番号は、onHikei で登録した関数（HikeiService）に渡す。行動の状態遷移には入れない
 -- - 攻撃（通常攻撃・チャージ攻撃・ジャンプ攻撃・奥義）を始めると決まったら、中身（当たり判定・奥義ゲージの消費）より先に
 --   onOffense で登録した関数を呼ぶ（再出撃の保護を先に外し、守られたまま攻撃できないようにする。DamageService）。
@@ -958,12 +960,14 @@ function ActionService.start()
 		counterLogs[player] = nil
 	end)
 
-	-- 終わった行動を待機に戻し、続きの行動と先行入力を始める。待機でガードを押したままならガードに戻る
+	-- 終わった行動を待機に戻し、続きの行動と先行入力を始める。待機でガードを押したままならガードに戻る。
+	-- 戦闘の行動を受け付けない間（イベントシーン・リザルト・ロビーと待機中の人）は、受けておいた先行入力を捨てる。
+	-- 決着の止めの一撃の最中に入れた次の攻撃や奥義を、リザルトのフェーズで始めず奥義ゲージも使わない（#109 の PM判断 2026-10-29 09:45）
 	RunService.Heartbeat:Connect(function()
 		local inScene = PartyService.getPhase() == "EventScene"
 		for player, machine in machines do
 			local buffered = machine.buffered
-			if inScene and buffered ~= nil then
+			if buffered ~= nil and not acceptsBattleInput(player) then
 				local dropped = ActionState.discard(machine, buffered)
 				machines[player] = dropped
 				machine = dropped
