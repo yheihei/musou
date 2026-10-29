@@ -17,6 +17,9 @@
 -- - 読み込んだトラックはモーションの ID ごとに使い回す。同じクリップ（同じ ID）の項目の行動が続くとき（刀の通常攻撃の
 --   1段目と2段目、ガードカウンターの後の1段目、ガードで受け直した硬直）は、同じ ID のもう1本のトラックで流し、前の行動の
 --   トラックを重ねて止める（Motions.reusableTrackOf。1本のままだと前の行動の姿から重ねて移れず、次の区間の頭へ跳ぶ）
+-- - 倒れたら、その体のダウン（Down）のモーションを区間のとおり等速で流し、終わりの仰向けの姿で残す。倒れた後の行動の変化では
+--   流し直さない。ダウンの ID が 0 の体（今の R15 の体。倒れると関節が外れる）は何も流さない。骨の体の高さはサーバーの
+--   KaradaService が倒れたときに持ち上げる（#139 の PM判断 2026-10-29 17:45 の「既存のダウン素材を通す段階で限定対処」）
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,6 +47,8 @@ type Rig = {
 	tracks: { [string]: { AnimationTrack } },
 	-- 再生中の行動のトラック
 	current: AnimationTrack?,
+	-- 倒れたか（倒れた後は行動のモーションを流さない）
+	dead: boolean,
 }
 
 -- キャラクターの ID。見た目を当てた後はキャラクターの Attribute に、その前は Player の Attribute にある
@@ -83,6 +88,9 @@ end
 
 -- キャラクターの今の行動のモーションを再生する。待機に戻ったか、モーションの無い行動なら止める
 local function play(rig: Rig)
+	if rig.dead then
+		return
+	end
 	local character = rig.character
 	local previous = rig.current
 	rig.current = nil
@@ -121,13 +129,44 @@ local function play(rig: Rig)
 	rig.current = track
 end
 
+-- 倒れたときの姿を流す。ダウンの区間を等速で流し、終わりの姿で残す。その体のダウンの ID が 0 なら前の行動を止めるだけ
+local function playDeath(rig: Rig)
+	rig.dead = true
+	local character = rig.character
+	local previous = rig.current
+	rig.current = nil
+	local content, source = Motions.chooseAction(
+		MotionPlayer.tests(),
+		characterIdOf(character),
+		"Down",
+		nil,
+		Appearance.motionBodyOf(character)
+	)
+	if previous then
+		previous:Stop(FADE_TIME)
+	end
+	if not content then
+		return
+	end
+	local track = trackOf(rig, content, previous)
+	track.Priority = PRIORITIES[Motions.priorityOf("Down")]
+	MotionPlayer.play(track, { source = source, fade = FADE_TIME, hold = true })
+	rig.current = track
+end
+
 local function watch(character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	local animator = humanoid and humanoid:WaitForChild("Animator", 10) :: Animator?
 	if not animator then
 		return
 	end
-	local rig: Rig = { character = character, animator = animator, tracks = {}, current = nil }
+	local rig: Rig = { character = character, animator = animator, tracks = {}, current = nil, dead = false }
+	if (humanoid :: Humanoid).Health <= 0 then
+		return
+	end
+	(humanoid :: Humanoid).Died:Once(function()
+		playDeath(rig)
+	end)
 	-- 待機に戻ったとき（Action が nil になったとき）も ActionStartedAt は変わる
 	character:GetAttributeChangedSignal("ActionStartedAt"):Connect(function()
 		play(rig)

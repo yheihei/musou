@@ -9,13 +9,17 @@
 -- - 立つ高さ・名札・武器は、出現した後に Appearance が骨の体として整える（isBoneBody）
 -- - 組めなかった型紙（メッシュを読めない・骨が足りないなど）は warn して、そのキャラクターは R15 の体で出す
 -- - 型紙の無いキャラクターは R15 の体のまま
+-- - 倒れた骨の体は、HumanoidRootPart と char1 の Weld を HipHeight だけ持ち上げ、立っていた高さに残す（keepHeightOnDeath）。
+--   倒れた姿はクライアントの MotionController がダウンのモーションで作る
 -- - 窓口の DumpKarada で、組んだ体の様子を JSON で読む（確認用）
 
 local AssetService = game:GetService("AssetService")
 local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Karada = require(ReplicatedStorage.Shared.Karada)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -122,6 +126,26 @@ function KaradaService.bodyOf(characterId: string): Model?
 	return bodies[characterId]
 end
 
+-- 骨の体 character が倒れたら、char1 を立っていたときの高さに残す（#139 の PM判断 2026-10-29 17:45 の
+-- 「既存のダウン素材を通す段階で限定対処」）。Humanoid は倒れると HipHeight で体を持ち上げなくなり、HumanoidRootPart が
+-- 地面まで下りて、char1 も HipHeight だけ地面へ沈む（2026-10-30 の Studio で char1 の下の面が地面の下 2.00、腰の骨が地面の高さ）。
+-- Weld を HipHeight だけ持ち上げると、ダウンのモーションの仰向けの姿が地面の上に来る（同じ日の Studio で骨の一番低い所が
+-- 地面の下 0.32）。HumanoidRootPart は倒れる前と同じく地面に置かれたまま
+local function keepHeightOnDeath(character: Model)
+	if not Appearance.isBoneBody(character) then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local weld = root and root:FindFirstChildOfClass("Weld")
+	if not humanoid or not weld or not weld.Part1 or weld.Part1.Name ~= Karada.PART then
+		return
+	end
+	humanoid.Died:Once(function()
+		weld.C0 += Vector3.new(0, humanoid.HipHeight, 0)
+	end)
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpKarada",
@@ -159,6 +183,16 @@ end
 
 function KaradaService.start()
 	registerDebugCommands()
+	local function onPlayer(player: Player)
+		player.CharacterAdded:Connect(keepHeightOnDeath)
+		if player.Character then
+			keepHeightOnDeath(player.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, player in Players:GetPlayers() do
+		onPlayer(player)
+	end
 	local folder = ServerStorage:FindFirstChild(Karada.FOLDER)
 	if not folder then
 		return
