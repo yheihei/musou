@@ -600,6 +600,10 @@ export type LabelSentakuSection = {
 	KoteiGap: number,
 }
 
+export type AppearanceSection = {
+	BoneHeadLift: number,
+}
+
 -- 出来事1種類ぶんの士気の上下の量
 export type DekigotoShiki = {
 	-- 軍全体の士気。得をする軍は上がり、相手の軍は下がる
@@ -1047,6 +1051,7 @@ export type Config = {
 	HonjinBunri: HonjinBunriSection,
 	Shuryosen: ShuryosenSection,
 	LabelSentaku: LabelSentakuSection,
+	Appearance: AppearanceSection,
 	ShihaiArea: ShihaiAreaSection,
 	MichiShoheki: MichiShohekiSection,
 	Shiki: ShikiSection,
@@ -3021,6 +3026,15 @@ local Config: Config = {
 		KoteiHoldTime = 0.5, -- 範囲を出た後も、固定札を出したまま残す秒数（範囲の縁で出入りを繰り返しても点滅させない）
 		KoteiStickyDistance = 10, -- 中にいる拠点が2つ以上のとき、固定札に出している拠点をこの距離（スタッド）だけ中心に近いとみなす
 		KoteiGap = 6, -- PC の窓で、固定札とほかの画面の部品の間をあける幅（ピクセル。タッチの配置では TouchControls 節の Gap）
+	},
+
+	-- キャラクターの見た目（Appearance.luau）。骨の体（Meshy 製の本番キャラクター。#139）は頭の部品の代わりに頭の骨（Head）へ
+	-- 名札と動揺の札を付ける。頭の骨は頭の付け根にあるので、R15 の頭の部品（頭の中心）に付けたときの高さ（名札 2.4・動揺 2.5）に
+	-- この高さを足す
+	Appearance = {
+		-- 足す高さ（スタッド）。R15 の頭の中心が首の継ぎ目から上がる高さ（頭の高さ約 1 の半分）として決めた推測の仮の値。
+		-- 刃の頭の骨の高さは測っていない
+		BoneHeadLift = 0.5,
 	},
 
 	-- 頭上の名札（上忍・首領の個体とプレイヤーのキャラクターの名前）が画面の上で重なるときだけ、名前の文字を上へずらし、

@@ -7,6 +7,9 @@
 -- 名札の文はキャラクターの表示名。戦場に出る上忍と首領の個体は、軍と役目の表記つきの名前（上忍のデータの displayName）に
 -- 替え（setNameTagText。#119）、名札の下に体力バーを足す（attachHealthBar）。
 -- 色は Colors.luau から、武器のモデルは ReplicatedStorage.Weapons（Buki.luau）から引く。
+-- 骨の体（Meshy 製の本番キャラクター。HumanoidRigDescription で関節を骨に対応づけ、R15 の部品を持たない体。#139）には、
+-- 頭の部品の代わりに頭の骨（Bone の Head）へ名札を付け、右手の部品の代わりに右手の骨（Bone の RightHand）へ武器を付け、
+-- ApplyDescription が書き換える HipHeight を当てる前の値へ戻す（isBoneBody）。R15 の体の扱いは変えない。
 -- Roblox の API を使うので、Lune のテストからは読まない。
 
 local Players = game:GetService("Players")
@@ -15,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Buki = require("./Buki")
 local Characters = require("./Characters")
 local Colors = require("./Colors")
+local Config = require("./Config")
 local Motions = require("./Motions")
 
 local Appearance = {}
@@ -39,6 +43,45 @@ local BUKI_NAME = "Buki"
 -- 武器を握る向き。右手の握りの Attachment（RightGripAttachment）は前が指先、上が手の前なので、
 -- X 軸まわりに 90 度回して、武器の刃先（Grip の前）を拳の前へ、峰（Grip の上）を腕の上へ向ける
 local BUKI_MOUNT = CFrame.Angles(math.rad(90), 0, 0)
+-- 骨の体で武器を握る位置の骨の名前と、右手の骨から見たその位置と向き。
+-- 2026-10-29 の Studio のテストプレイで、刃の右手の骨の子にこの骨を作って手裏剣を付け、走りの間も骨に追従した値
+local BONE_GRIP_NAME = "BukiGrip"
+local BONE_BUKI_MOUNT = CFrame.new(0, 0.12, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+
+-- 骨の体か。HumanoidRigDescription があり、R15 の部品（LowerTorso）を持たない体。
+-- R15 の体は、HumanoidRigDescription があっても骨の体にしない
+function Appearance.isBoneBody(model: Model): boolean
+	return model:FindFirstChild("LowerTorso") == nil
+		and model:FindFirstChildWhichIsA("HumanoidRigDescription", true) ~= nil
+end
+
+-- 骨の体の中の、名前が name の骨。無ければ nil
+local function boneOf(model: Model, name: string): Bone?
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("Bone") and descendant.Name == name then
+			return descendant
+		end
+	end
+	return nil
+end
+
+-- 頭上の表示（名札・体力バー・動揺の札）を付ける頭。R15 の体は Head の部品、骨の体は Head の骨。無ければ nil
+function Appearance.headOf(model: Model): Instance?
+	local head = model:FindFirstChild("Head")
+	if head then
+		return head
+	end
+	if Appearance.isBoneBody(model) then
+		return boneOf(model, "Head")
+	end
+	return nil
+end
+
+-- 頭上の表示の StudsOffset に足す高さ。頭の骨は頭の付け根にあるので、骨の体だけ Config.luau の Appearance 節の
+-- BoneHeadLift だけ上げ、R15 の頭の部品（頭の中心）に付けたときと同じくらいの高さにする。R15 の体は 0
+function Appearance.headLiftOf(head: Instance): Vector3
+	return if head:IsA("Bone") then Vector3.new(0, Config.Appearance.BoneHeadLift, 0) else Vector3.zero
+end
 
 -- キャラクター ID から、服も装飾も無く、待機と移動が Ninja パックの HumanoidDescription を作る。
 -- bodyColor を渡すと、キャラクターの色の代わりにその色で胴と腕を塗る（脚はその色を暗くする）
@@ -69,7 +112,7 @@ function Appearance.attachNameTag(model: Model, characterId: string)
 	if humanoid then
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	end
-	local head = model:FindFirstChild("Head") :: BasePart?
+	local head = Appearance.headOf(model)
 	if not head then
 		return
 	end
@@ -93,6 +136,7 @@ function Appearance.attachNameTag(model: Model, characterId: string)
 	tag.Name = NAME_TAG
 	tag.Size = UDim2.fromOffset(160, 28)
 	tag.StudsOffset = Vector3.new(0, 2.4, 0)
+	tag.StudsOffset += Appearance.headLiftOf(head)
 	tag.LightInfluence = 0
 	tag.MaxDistance = 120
 	tag.Adornee = head
@@ -102,7 +146,7 @@ end
 
 -- 名札の文字の TextLabel。名札が無ければ nil
 local function nameTagLabelOf(model: Model): TextLabel?
-	local head = model:FindFirstChild("Head")
+	local head = Appearance.headOf(model)
 	local tag = head and head:FindFirstChild(NAME_TAG)
 	return if tag then tag:FindFirstChildOfClass("TextLabel") else nil
 end
@@ -124,7 +168,7 @@ end
 -- 名札の下に体力バーを足す。color はバーの色（軍の色など）。名札が無ければ何もしない。付け直すときは古いバーを外す。
 -- maxDistance を渡すと、名札とバーを見せる距離（スタッド）をその値にする
 function Appearance.attachHealthBar(model: Model, color: Color3, maxDistance: number?)
-	local head = model:FindFirstChild("Head")
+	local head = Appearance.headOf(model)
 	local tag = head and head:FindFirstChild(NAME_TAG) :: BillboardGui?
 	if not tag then
 		return
@@ -160,7 +204,7 @@ end
 
 -- 体力バーの残りを rate（0〜1）にする。バーが無ければ何もしない
 function Appearance.setHealthBar(model: Model, rate: number)
-	local head = model:FindFirstChild("Head")
+	local head = Appearance.headOf(model)
 	local tag = head and head:FindFirstChild(NAME_TAG)
 	local bar = tag and tag:FindFirstChild(HEALTH_BAR)
 	local fill = bar and bar:FindFirstChild(HEALTH_FILL) :: Frame?
@@ -169,7 +213,42 @@ function Appearance.setHealthBar(model: Model, rate: number)
 	end
 end
 
--- キャラクターの武器のモデルを右手に溶接する。付け直すときは古い武器を外す。武器の無いキャラクターには付けない
+-- 武器を R15 の右手の部品の握りの Attachment に溶接する
+local function weldToHand(buki: Model, handle: BasePart, grip: Attachment, hand: BasePart, handGrip: Attachment)
+	-- 先に握る位置へ動かしてから溶接する
+	local mount = handGrip.CFrame * BUKI_MOUNT
+	buki:PivotTo(hand.CFrame * mount * grip.CFrame:Inverse() * handle.CFrame:ToObjectSpace(buki:GetPivot()))
+	local weld = Instance.new("Weld")
+	weld.Name = "BukiWeld"
+	weld.Part0 = hand
+	weld.Part1 = handle
+	weld.C0 = mount
+	weld.C1 = grip.CFrame
+	weld.Parent = handle
+end
+
+-- 武器を骨の体の右手の骨に付ける。右手の骨の子に握る位置の骨を作り、その骨と武器の Grip を RigidConstraint でつなぐ
+local function mountOnBone(buki: Model, handle: BasePart, grip: Attachment, handBone: Bone)
+	local gripBone = Instance.new("Bone")
+	gripBone.Name = BONE_GRIP_NAME
+	gripBone.CFrame = BONE_BUKI_MOUNT
+	gripBone.Parent = handBone
+	-- 先に握る位置（今のモーションの右手の骨）へ動かしてから付ける
+	buki:PivotTo(
+		handBone.TransformedWorldCFrame
+			* BONE_BUKI_MOUNT
+			* grip.CFrame:Inverse()
+			* handle.CFrame:ToObjectSpace(buki:GetPivot())
+	)
+	local rigid = Instance.new("RigidConstraint")
+	rigid.Name = "BukiRigid"
+	rigid.Attachment0 = gripBone
+	rigid.Attachment1 = grip
+	rigid.Parent = handle
+end
+
+-- キャラクターの武器のモデルを右手に溶接する。付け直すときは古い武器を外す。武器の無いキャラクターには付けない。
+-- 骨の体は、右手の骨の子に握る位置の骨を作り、RigidConstraint で武器の Grip を付ける（Bone は Attachment の仲間）
 function Appearance.attachBuki(model: Model, characterId: string)
 	local old = model:FindFirstChild(BUKI_NAME)
 	if old then
@@ -179,7 +258,14 @@ function Appearance.attachBuki(model: Model, characterId: string)
 	local bukiId = character and character.buki
 	local hand = model:FindFirstChild("RightHand") :: BasePart?
 	local handGrip = hand and hand:FindFirstChild("RightGripAttachment") :: Attachment?
-	if not bukiId or not hand or not handGrip then
+	local handBone = if not hand and Appearance.isBoneBody(model) then boneOf(model, "RightHand") else nil
+	if handBone then
+		local oldGrip = handBone:FindFirstChild(BONE_GRIP_NAME)
+		if oldGrip then
+			oldGrip:Destroy()
+		end
+	end
+	if not bukiId or not ((hand and handGrip) or handBone) then
 		return
 	end
 	local folder = ReplicatedStorage:FindFirstChild(Buki.FOLDER)
@@ -199,16 +285,11 @@ function Appearance.attachBuki(model: Model, characterId: string)
 	buki.Name = BUKI_NAME
 	buki.PrimaryPart = handle
 	buki:SetAttribute("BukiId", bukiId)
-	-- 先に握る位置へ動かしてから溶接する
-	local mount = handGrip.CFrame * BUKI_MOUNT
-	buki:PivotTo(hand.CFrame * mount * grip.CFrame:Inverse() * handle.CFrame:ToObjectSpace(buki:GetPivot()))
-	local weld = Instance.new("Weld")
-	weld.Name = "BukiWeld"
-	weld.Part0 = hand
-	weld.Part1 = handle
-	weld.C0 = mount
-	weld.C1 = grip.CFrame
-	weld.Parent = handle
+	if handBone then
+		mountOnBone(buki, handle, grip, handBone)
+	else
+		weldToHand(buki, handle, grip, hand :: BasePart, handGrip :: Attachment)
+	end
 	buki.Parent = model
 end
 
@@ -227,6 +308,9 @@ function Appearance.createModel(characterId: string, bodyColor: Color3?): Model
 end
 
 -- 出現した操作キャラクターに見た目を当て、武器を持たせる。アバターの服と装飾は外れる。
+-- 骨の体には、待機と移動の Ninja パックを Animate に入れるために同じく ApplyDescription を当てるが、
+-- ApplyDescription が HipHeight を書き換える（10/29 の Studio で 2 から -1 になり、体が浮けずに落下のままだった）ので、
+-- 当てる前の値へ戻す。
 -- ApplyDescription は待つことがあるので、呼び出し側は別スレッドで呼ぶ。
 -- 当て終わる前にキャラクターが置き換わった（ロビーへ戻してすぐ出撃し直すなど）ら、古いキャラクターには当てずに終える。
 -- 新しいキャラクターは出現したときに別に当てる（#102 の 10/23 の Studio で、続けて出撃し直す間に
@@ -242,9 +326,14 @@ function Appearance.applyToCharacter(model: Model, characterId: string)
 			return
 		end
 	end
+	local boneBody = Appearance.isBoneBody(model)
+	local hipHeight = humanoid.HipHeight
 	local ok, err = pcall(function()
 		humanoid:ApplyDescription(Appearance.describe(characterId))
 	end)
+	if boneBody then
+		humanoid.HipHeight = hipHeight
+	end
 	if not model:IsDescendantOf(workspace) then
 		return
 	end

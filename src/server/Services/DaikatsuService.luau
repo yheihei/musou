@@ -10,7 +10,8 @@
 --   対象がすべてもう動揺していて、打ち消す強化の秘計も無ければ、重ねがけとして発動しない（AlreadyActive）
 -- - 部隊が消えて同じ ID の部隊が作り直されたとき（拠点の守備の Shubi<拠点 ID> など）は、古い動揺を解いてから動揺させる
 -- - 動揺した上忍と首領は攻撃と防御が下がる（JoninService.setHikeiHosei）。
---   プレイヤーも攻撃と防御が下がり（PlayerService.addModifierProvider）、頭の上に「動揺」の札を出す。
+--   プレイヤーも攻撃と防御が下がり（PlayerService.addModifierProvider）、頭の上に「動揺」の札を出す
+--   （頭は名札と同じ Appearance.headOf。骨の体は頭の骨に付け、Appearance.headLiftOf の高さを足す。#139）。
 --   部隊は動揺の間だけ士気が下がる（ButaiService.setDoyo）
 -- - 動揺は効果時間が過ぎるか、ステージが終わったら解く。上忍・首領・プレイヤーは倒れたときにも解く。
 --   プレイヤーは、生きたまま姿が入れ替わったとき（キャラクターの変更や出現し直し）と、抜けたときにも解く
@@ -22,6 +23,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Daikatsu = require(ReplicatedStorage.Shared.Daikatsu)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
@@ -124,14 +126,14 @@ end
 
 local function addLabel(player: Player)
 	local character = player.Character
-	local head = character and character:FindFirstChild("Head") :: BasePart?
+	local head = character and Appearance.headOf(character)
 	if not head or head:FindFirstChild(LABEL_NAME) then
 		return
 	end
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = LABEL_NAME
 	billboard.Size = UDim2.fromOffset(80, 28)
-	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+	billboard.StudsOffset = Vector3.new(0, 2.5, 0) + Appearance.headLiftOf(head)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 150
 	local text = Instance.new("TextLabel")
@@ -144,12 +146,13 @@ local function addLabel(player: Player)
 	text.TextStrokeTransparency = 0.3
 	text.Text = "動揺"
 	text.Parent = billboard
+	billboard.Adornee = head
 	billboard.Parent = head
 end
 
 local function removeLabel(player: Player)
 	local character = player.Character
-	local head = character and character:FindFirstChild("Head")
+	local head = character and Appearance.headOf(character)
 	local label = head and head:FindFirstChild(LABEL_NAME)
 	if label then
 		label:Destroy()

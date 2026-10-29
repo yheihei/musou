@@ -942,6 +942,7 @@ M3 で足す画面。
 - 敵の上忍・首領やイベントシーンの NPC は、開発者が購入した記事の手順で作れる（リンクのみ記載、中身は書き写さない）
   - https://brain-market.com/u/haru_mv/a/b1ATN5QjMgoTZsNWa0JXY
 - 操作キャラクターにする手順は記事にない。Adaptive Animation か Avatar Setup による R15 化を M2 の最初に検証する
+- 操作キャラクターは、Adaptive Animation の案（#139 の案1）で試している。取り込んだ刃の FBX（スキンのメッシュの下に骨の木）に `HumanoidRootPart`・`Humanoid`（R15）・`HumanoidRigDescription` を足して `StarterPlayer.StarterCharacter` にすると、Ninja パックの待機と走りが骨へ移る（2026-10-29 の Studio）。R15 の部品の名前に頼る名札・動揺の札・武器は、骨の体では頭と右手の骨に付け、`ApplyDescription` が書き換える `HipHeight` は戻す（`Appearance.luau`。README の設計メモ）。命中と被ダメージの判定は `HumanoidRootPart` と `Config.luau` で決まるので、体を替えても変わらない。モデルは Git に無い（#141）
 
 ## 技術方針
 

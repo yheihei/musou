@@ -1617,6 +1617,9 @@ local SNAPSHOT = {
 			},
 		},
 	},
+	Appearance = {
+		BoneHeadLift = 0.5,
+	},
 	NafudaZurashi = {
 		Step = 24,
 		MaxDan = 2,
