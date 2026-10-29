@@ -312,7 +312,7 @@ test(
 				if hasShuryo ~= item.shuryo then
 					error(`{stageId}: {item.id} の「{name}」で首領と上忍を取り違える`)
 				end
-				-- 部隊の表示名は、ButaiService と同じく部隊の軍で決めた名前に「の部隊」を付けたもの（上忍と同じ名前を指す）
+				-- 部隊の表示名は、ButaiService と同じく部隊の軍で決めた名前そのもの（上忍と同じ名前。#119 の PM判断 2026-10-29 で「の部隊」を付けない）
 				local butai = if item.butai then butaiOf[item.butai] else nil
 				if butai then
 					local butaiName = ButaiJotai.nameOf(
@@ -321,7 +321,7 @@ test(
 						false,
 						nil
 					)
-					expect(butaiName).toBe(`{name}の部隊`)
+					expect(butaiName).toBe(name)
 				end
 			end
 			namesOf[stageId] = names
