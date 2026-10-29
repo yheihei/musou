@@ -94,14 +94,19 @@ HUD の枚で欄を超える見込みは大火計・爆破罠・鬼神化の3つ
 
 `HikeiSection.luau` の文。
 札は2枚を横に並べ、1枚の幅は約212px。
+`3f05891`（#144 #131）から、タッチで遊んでいる間（`Ui.isTouchInput`。戦闘でタッチの操作ボタンを出す判断と同じで、Studio のテストプレイはタッチとみなさない）は、案内と本人が選んだ枚の札にボタン表記を添えない形（`Selection.Hikei.HintTouch`・`Selection.Hikei.BadgeMineTouch`）を出す。
+戦闘ではタッチの操作ボタンの枚（名前だけで、番号やキーの札は無い）を押し、1〜3 のキーが無いためである（前はタッチでもキーボードの表記の形を出した）。
+入力の種類で文の形が変わるので、イベントシーンのスキップ（hud.md の `Skip.Touch`・`Skip.WithKey`）と同じく、タッチの形を別の行にした（README の「足した文言」「出る場面が変わった文言」）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `Selection.Hikei.Title` | 欄の見出し | 秘計 | Stratagems | なし | `src/client/Selection/HikeiSection.luau:182` | 訳案 | 用語 秘計 |
-| `Selection.Hikei.Hint` | 欄の案内 | {max}枚まで。選んだ順に、戦闘中は {keys} で使う | Up to {max}. In battle, use them in the order picked with {keys} | `{max}` 持ち込みの上限（3）、`{keys}` 枚ごとのボタン表記を「・」でつないだもの（英語は「/」） | `src/client/Selection/HikeiSection.luau:63` | 訳案 | 推定超過（432px・14px で折り返さない、英語はキーボードで約407px、ゲームパッドで約606px、日本語もゲームパッドで約493px） |
+| `Selection.Hikei.Hint` | 欄の案内（キーボードとゲームパッド） | {max}枚まで。選んだ順に、戦闘中は {keys} で使う | Up to {max}. In battle, use them in the order picked with {keys} | `{max}` 持ち込みの上限（3）、`{keys}` 枚ごとのボタン表記を「・」でつないだもの（英語は「/」） | `src/client/Selection/HikeiSection.luau:63` | 訳案 | 推定超過（432px・14px で折り返さない、英語はキーボードで約407px、ゲームパッドで約606px、日本語もゲームパッドで約493px） |
+| `Selection.Hikei.HintTouch` | 欄の案内（タッチ） | {max}枚まで | Up to {max} | `{max}` 持ち込みの上限（3） | `src/client/Selection/HikeiSection.luau:64` | 訳案 | `3f05891` で足した、キーボードとゲームパッドの `Selection.Hikei.Hint` の前半と同じ語なので、英訳案も同じ Up to {max} にした、英語は約48px・日本語は約50px で、432px・14px の9割に届かない（推定） |
 | `Selection.Hikei.Loading` | 欄の文（熟練度の記録を待つ間） | 秘計の記録を読み込んでいます | Loading your stratagem records | なし | `src/client/Selection/HikeiSection.luau:236` | 訳案 | 用語 秘計 |
 | `Selection.Hikei.LoadFailed` | 欄の文（記録を読めなかった） | 秘計の記録を読み込めませんでした。覚えた秘計の一部が出ていないことがあります | Couldn't load your stratagem records. Some learned stratagems may be missing | なし | `src/client/Selection/HikeiSection.luau:239` | 訳案 | 用語 秘計 |
-| `Selection.Hikei.BadgeMine` | 札の右上（本人が選んだ） | {slot}枚目  {key} | Slot {slot}  {key} | `{slot}` 選んだ順の番号、`{key}` その枚を使うボタン表記（`Input.Label.*`） | `src/client/Selection/HikeiSection.luau:267` | 訳案 | 推定超過（札の右上 約127px・14px で名前の行に重ねる、ゲームパッドの英語は約129px で名前とも重なる） |
+| `Selection.Hikei.BadgeMine` | 札の右上（本人が選んだ。キーボードとゲームパッド） | {slot}枚目  {key} | Slot {slot}  {key} | `{slot}` 選んだ順の番号、`{key}` その枚を使うボタン表記（`Input.Label.*`） | `src/client/Selection/HikeiSection.luau:275`（`3f05891` の時点。タッチの形と同じ行） | 訳案 | 推定超過（札の右上 約127px・14px で名前の行に重ねる、ゲームパッドの英語は約129px で名前とも重なる） |
+| `Selection.Hikei.BadgeMineTouch` | 札の右上（本人が選んだ。タッチ） | {slot}枚目 | Slot {slot} | `{slot}` 選んだ順の番号 | `src/client/Selection/HikeiSection.luau:275` | 訳案 | `3f05891` で足した、キーボードとゲームパッドの `Selection.Hikei.BadgeMine` からボタン表記を除いた形なので、英訳案も Slot {slot} にした（README の「英訳案の書き方」の `Slot 1`）、英語は 14px の太字で約42px・日本語は約39px で、札の右上の約127px の9割に届かない（推定） |
 | `Selection.Hikei.PickedBy` | 札の右上（ほかの人が選んだ） | {owner} が選択 | Picked by {owner} | `{owner}` 選んだメンバーの名前（`Player.Name`） | `src/client/Selection/HikeiSection.luau:270` | 訳案 | 推定超過（約127px・14px、10字の名前で英語は約148px、20字なら日本語でも約202px） |
 
 ## 特技と能力値の名前
