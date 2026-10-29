@@ -277,16 +277,38 @@ test(
 	end
 )
 
-test("今の部隊がいなくなったら、待たずに候補か一番近い部隊へ移る", function()
-	local state: Minimap.Chumoku = { current = "Mikata1", pending = "Mikata2", since = 10 }
-	state = Minimap.nextChumoku(state, "Mikata3", "Mikata2", { Mikata2 = true, Mikata3 = true }, 10.1, params())
-	expect(state.current).toBe("Mikata3")
-	state = Minimap.nextChumoku(state, nil, "Mikata2", { Mikata2 = true }, 10.2, params())
-	expect(state.current).toBe("Mikata2")
-	-- 味方部隊がいなくなったら選ばない
-	state = Minimap.nextChumoku(state, nil, nil, {}, 10.3, params())
-	expect(state.current).toBe(nil)
-end)
+test(
+	"今の対象がいなくなったら、待たずに移り先へ移り、角度の中の別の候補へは向き始めてから ChumokuDelay 秒の後に移る",
+	function()
+		local alive = { Mikata2 = true, Mikata3 = true }
+		-- Mikata3 を向き始めて 0.3 秒のときに、今の Mikata1 がいなくなった。角度の中の Mikata3 でなく、移り先の Mikata2 へ移る
+		-- （#119 の PM判断 2026-10-29 09:45。前は角度の中の候補へ待たずに移った）
+		local state: Minimap.Chumoku = { current = "Mikata1", pending = "Mikata3", since = 10 }
+		state = Minimap.nextChumoku(state, "Mikata3", "Mikata2", alive, 10.3, params())
+		expect(state.current).toBe("Mikata2")
+		expect(state.pending).toBe("Mikata3")
+		-- 向き始めてから ChumokuDelay 秒たったら、いつもの切り替えで Mikata3 へ
+		state = Minimap.nextChumoku(state, "Mikata3", "Mikata2", alive, 10.5, params())
+		expect(state.current).toBe("Mikata2")
+		state = Minimap.nextChumoku(state, "Mikata3", "Mikata2", alive, 10.65, params())
+		expect(state.current).toBe("Mikata3")
+		expect(state.pending).toBe(nil)
+		-- いなくなったときに向き始めたなら、そこから ChumokuDelay 秒
+		state = { current = "Mikata1", pending = nil, since = 0 }
+		state = Minimap.nextChumoku(state, "Mikata3", "Mikata2", alive, 20, params())
+		expect(state.current).toBe("Mikata2")
+		state = Minimap.nextChumoku(state, "Mikata3", "Mikata2", alive, 20.5, params())
+		expect(state.current).toBe("Mikata2")
+		state = Minimap.nextChumoku(state, "Mikata3", "Mikata2", alive, 20.65, params())
+		expect(state.current).toBe("Mikata3")
+		-- 角度の中に候補がいなければ移り先のまま。移り先も候補も無ければ選ばない
+		state =
+			Minimap.nextChumoku({ current = "Mikata1", pending = nil, since = 0 }, nil, "Mikata2", alive, 30, params())
+		expect(state.current).toBe("Mikata2")
+		state = Minimap.nextChumoku(state, nil, nil, {}, 30.1, params())
+		expect(state.current).toBe(nil)
+	end
+)
 
 test("部隊を失った上忍は、部隊 ID と重ならない ID で見ている対象の候補にする", function()
 	local id = Minimap.joninChumokuIdOf("ShikenJonin3")

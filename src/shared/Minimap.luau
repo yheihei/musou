@@ -19,8 +19,9 @@
 --     （#119 の PM判断 10/20 18:29 の「意図して画面中央に捉え続けた場合だけ選べる例外」。ChumokuNearAngle を 0 にすると、
 --     そばの上忍も向きの候補にしない）。jonin の印の無い候補は、そばなら候補にしない
 --   - 切り替え（nextChumoku）は、別の候補が ChumokuDelay 秒続けて角度の中で一番になってから。角度の中に候補がいない間は
---     今の対象のまま。まだ選んでいないか、今の対象がいなくなったら（alive に無い）、待たずに角度の中の候補へ、いなければ
---     渡された移り先（nearest。ChumokuNidan は反対側の段の武将か、自分に一番近い武将を渡す）へ移る
+--     今の対象のまま。まだ選んでいなければ、待たずに角度の中の候補へ、いなければ渡された移り先（nearest）へ移る。
+--     今の対象がいなくなったら（alive に無い）、待たずに移り先（ChumokuNidan は反対側の段の武将か、自分に一番近い武将を渡す）へ
+--     移り、角度の中の別の候補へは ChumokuDelay 秒の猶予の後に移る（#119 の PM判断 2026-10-29 09:45）
 -- - 候補の ID は、部隊 ID と重ならないよう、上忍と首領の ID に JONIN_CHUMOKU_PREFIX を付ける（joninChumokuIdOf。
 --   ChumokuNidan は将ごとにこの ID を使うので、率いる部隊が替わっても同じ将のまま）
 
@@ -192,9 +193,11 @@ end
 
 -- 見ている対象を決め直す。koho はカメラの向きの角度の中の候補（chumokuKohoOf。無ければ nil）、nearest は今の対象がいないときの
 -- 移り先（ChumokuNidan は反対側の段の武将か、自分に一番近い武将。nearestOf）、alive は今の対象を保てる ID、now は今の時刻（秒）、
--- kohoNear は候補がそばの上忍か（chumokuKohoOf の2つ目の値）。まだ選んでいないか、今の対象がいなくなったら、すぐ候補へ
--- （候補が無ければ移り先へ）移る。候補が無い間は今の対象のまま。候補が今の対象と違えば、同じ候補が ChumokuDelay 秒
--- （そばの上忍は ChumokuNearDelay 秒）続いてから切り替える。引数の表は書き換えない
+-- kohoNear は候補がそばの上忍か（chumokuKohoOf の2つ目の値）。まだ選んでいなければ、すぐ候補へ（候補が無ければ移り先へ）移る
+-- （何も出していないので待たない）。今の対象がいなくなったら、すぐ移り先へ（移り先が無ければ候補へ）移り、角度の中の別の候補へは
+-- 下のいつもの切り替えで移る（#119 の PM判断 2026-10-29 09:45。前は候補へ待たずに移った）。候補が無い間は今の対象のまま。
+-- 候補が今の対象と違えば、同じ候補が ChumokuDelay 秒（そばの上忍は ChumokuNearDelay 秒）続いてから切り替える（候補になった
+-- 時刻から数えるので、今の対象がいなくなる前から向いていた候補は、向き始めてからの秒数で切り替える）。引数の表は書き換えない
 function Minimap.nextChumoku(
 	state: Chumoku,
 	koho: string?,
@@ -206,8 +209,14 @@ function Minimap.nextChumoku(
 ): Chumoku
 	local p = params or Config.Minimap
 	local current = state.current
-	if current == nil or not alive[current] then
+	if current == nil then
 		return { current = koho or nearest, pending = nil, since = now }
+	end
+	if not alive[current] then
+		current = nearest or koho
+		if current == nil then
+			return { current = nil, pending = nil, since = now }
+		end
 	end
 	if koho == nil or koho == current then
 		return { current = current, pending = nil, since = now }

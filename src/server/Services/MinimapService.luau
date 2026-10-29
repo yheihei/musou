@@ -19,7 +19,9 @@
 --     上忍と首領）を、上忍 ID か武将が率いる部隊 ID で決める（Player の Attribute の MinimapChumoku に ChumokuNidan の候補 ID。
 --     将の Minimap.joninChumokuIdOf なので、決めた将が後で別の部隊を率いても同じ将のまま）。両軍のどちらでもよく、反対側の段は
 --     クライアントが同じ地点の相手の武将から選ぶ。拠点と、武将のいない部隊（拠点の守備など）は段に出さないので決めない。
---     カメラの向きで選ぶ注目と違い、プレイヤーからの距離（Minimap 節の ChumokuMaxDistance・ChumokuKeepDistance）を問わない
+--     カメラの向きで選ぶ注目と違い、プレイヤーからの距離（Minimap 節の ChumokuMaxDistance・ChumokuKeepDistance）を問わない。
+--     決めた指定は、その出撃の間（off まで）残り、次の出撃（StageService.started。窓口の Shutsugeki も通る）の始まりに
+--     全員の分を消す（#119 の PM判断 2026-10-29 09:45）
 -- - 仕掛けた秘計（伏兵・爆破罠）の×（#113・#116 の PM判断 2026-10-24。帳簿と決まりは ReplicatedStorage.Shared.Shikake）。
 --   FukuheiService と BakuhawanaService が setShikake・removeShikake を呼び、ここが ReplicatedStorage.Shikake の下に仕掛けごとの
 --   Configuration（名前は Shikake.nameOf。Attribute の Hikei・Position、爆発した×は Kyocho）を置いて複製する。仕掛けた軍が
@@ -420,7 +422,8 @@ local function registerDebugCommands()
 		"プレイヤーのミニマップの詳細の2段で、注目（直接ポイントした武将）にする武将（倒れていない上忍と首領）を、上忍 ID か"
 			.. "武将が率いる部隊 ID で決める（両軍のどちらでもよい。注目の軍の段に出し、反対側の段は同じ地点の交戦相手か周辺の"
 			.. "近い武将をクライアントが選ぶ。自分からの距離を問わない）。拠点と、武将のいない部隊は段に出さないので決めない。"
-			.. "off でカメラの向きで選ぶのに戻す（遠い武将なら外れる）。決めた武将がいなくなったら、カメラの向きで選ぶ（確認用）",
+			.. "off でカメラの向きで選ぶのに戻す（遠い武将なら外れる）。決めた武将がいなくなったときと、次の出撃の始まりにも"
+			.. "戻る（確認用）",
 		function(name, id)
 			local player = DebugCommand.findPlayer(name)
 			if id == nil or id == "off" then
@@ -452,6 +455,11 @@ function MinimapService.start()
 		publishBounds(info.stageId)
 		shikake = Shikake.newState()
 		shikakeFolderOf():ClearAllChildren()
+		-- 窓口の SetChumoku の指定は、その出撃の間だけ（確認の残りが、次の出撃のカメラの向きでの選び方を決めたままにしない。
+		-- #119 の PM判断 2026-10-29 09:45）
+		for _, player in Players:GetPlayers() do
+			player:SetAttribute(Minimap.CHUMOKU_ATTRIBUTE, nil)
+		end
 	end)
 	StageService.finished:Connect(clearShikake)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
