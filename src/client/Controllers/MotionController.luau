@@ -10,6 +10,9 @@
 -- - サーバーが行動を始めてから届くまでの遅れの分だけ、モーションを進めた位置から再生する
 -- - 取得元の区間（Motions.sourceForAction）を行動の長さに合わせて流し、区間の終わりの姿で次の行動まで残す（MotionPlayer）。
 --   ガードはくり返す。窓口の SetMotion で差し替えた項目は、差し替えの ID と区間で流す
+-- - 読み込んだトラックはモーションの ID ごとに使い回す。同じクリップ（同じ ID）の項目の行動が続くとき（刀の通常攻撃の
+--   1段目と2段目、ガードカウンターの後の1段目、ガードで受け直した硬直）は、同じ ID のもう1本のトラックで流し、前の行動の
+--   トラックを重ねて止める（Motions.reusableTrackOf。1本のままだと前の行動の姿から重ねて移れず、次の区間の頭へ跳ぶ）
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,8 +34,8 @@ local PRIORITIES: { [Motions.Priority]: Enum.AnimationPriority } = {
 type Rig = {
 	character: Model,
 	animator: Animator,
-	-- モーションの ID から引く、読み込んだトラック
-	tracks: { [number]: AnimationTrack },
+	-- モーションの ID から引く、読み込んだトラック（同じ ID の行動が続くときに重ねて移れるよう、1つの ID に2本まで）
+	tracks: { [number]: { AnimationTrack } },
 	-- 再生中の行動のトラック
 	current: AnimationTrack?,
 }
@@ -48,16 +51,23 @@ local function characterIdOf(character: Model): string
 	return Characters.DEFAULT_ID
 end
 
-local function trackOf(rig: Rig, motionId: number): AnimationTrack
-	local track = rig.tracks[motionId]
-	if track then
-		return track
+-- モーション motionId のトラック。前の行動のトラック previous でない、読み込んだトラックを使い回し（Motions.reusableTrackOf）、
+-- 無ければもう1本読み込む
+local function trackOf(rig: Rig, motionId: number, previous: AnimationTrack?): AnimationTrack
+	local loaded = rig.tracks[motionId]
+	if not loaded then
+		loaded = {}
+		rig.tracks[motionId] = loaded
+	end
+	local reusable = Motions.reusableTrackOf(loaded, previous)
+	if reusable then
+		return reusable
 	end
 	local animation = Instance.new("Animation")
 	animation.AnimationId = `rbxassetid://{motionId}`
-	local loaded = rig.animator:LoadAnimation(animation)
-	rig.tracks[motionId] = loaded
-	return loaded
+	local track = rig.animator:LoadAnimation(animation)
+	table.insert(loaded, track)
+	return track
 end
 
 local function numberAttribute(instance: Instance, name: string): number?
@@ -90,7 +100,7 @@ local function play(rig: Rig)
 		return
 	end
 
-	local track = trackOf(rig, motionId)
+	local track = trackOf(rig, motionId, previous)
 	local startedAt = numberAttribute(character, "ActionStartedAt")
 	local looped = Motions.isLooped(action)
 	track.Priority = PRIORITIES[Motions.priorityOf(action)]
@@ -119,7 +129,7 @@ local function watch(character: Model)
 	end)
 	-- 使うモーションを先に読み込み、最初の再生から長さが分かるようにする
 	for _, motionId in Motions.idsOf(characterIdOf(character)) do
-		trackOf(rig, motionId)
+		trackOf(rig, motionId, nil)
 	end
 	if character:GetAttribute("Action") ~= nil then
 		play(rig)

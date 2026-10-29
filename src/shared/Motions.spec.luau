@@ -169,6 +169,74 @@ test("被弾の反応は攻撃より上の優先度で重ね、ガードだけ�
 	end
 end)
 
+test(
+	"行動のトラックは、前の行動のトラックでない1本目を選び、無ければ nil（もう1本読み込む）",
+	function()
+		local a, b, c = {}, {}, {}
+		expect(Motions.reusableTrackOf({}, nil)).toBe(nil)
+		expect(Motions.reusableTrackOf({ a }, nil)).toBe(a)
+		expect(Motions.reusableTrackOf({ a }, a)).toBe(nil)
+		expect(Motions.reusableTrackOf({ a, b }, a)).toBe(b)
+		expect(Motions.reusableTrackOf({ a, b }, b)).toBe(a)
+		expect(Motions.reusableTrackOf({ a, b }, c)).toBe(a)
+	end
+)
+
+test(
+	"同じクリップの項目の行動が続くとき（刀の通常攻撃の1段目と2段目、ガードカウンターの後の1段目、ガードで受け直した硬直）は、前の行動と別のトラックで流し、1つの ID に2本まで読み込む",
+	function()
+		-- 公開すると同じクリップの項目には同じ ID が入るので、クリップの番号を ID の代わりにして、MotionController の選び方をまねる
+		local function nagasu(characterId: string, actions: { { any } }): ({ any }, { [number]: { any } })
+			local loaded: { [number]: { any } } = {}
+			local played = {}
+			local previous: any = nil
+			for _, entry in actions do
+				local source = Motions.sourceForAction(characterId, entry[1], entry[2]) :: Motions.MeshySource
+				local list = loaded[source.clip] or {}
+				loaded[source.clip] = list
+				local track = Motions.reusableTrackOf(list, previous)
+				if not track then
+					track = { clip = source.clip }
+					table.insert(list, track)
+				end
+				expect(track ~= previous).toBe(true)
+				table.insert(played, track)
+				previous = track
+			end
+			return played, loaded
+		end
+		-- 刀の1段目と2段目は同じクリップ（Left_Slash の斬り下ろしと斬り返し）
+		local katana = Motions.MeshySources.Bukishu.Katana
+		expect(katana.Attack[1].clip).toBe(katana.Attack[2].clip)
+		local played, loaded = nagasu(
+			"Sekishusai",
+			{ { "Attack", 1 }, { "Attack", 2 }, { "Attack", 3 }, { "Attack", 1 }, { "Attack", 2 } }
+		)
+		expect(played[1] ~= played[2]).toBe(true)
+		expect(#loaded[katana.Attack[1].clip]).toBe(2)
+		-- 前の版（1つの ID に1本）では、1段目と2段目が同じトラックになって重ねて移れなかった
+		local single: { [number]: any } = {}
+		local function maeNoBan(step: number): any
+			local clip = (Motions.sourceForAction("Sekishusai", "Attack", step) :: Motions.MeshySource).clip
+			single[clip] = single[clip] or { clip = clip }
+			return single[clip]
+		end
+		expect(maeNoBan(1)).toBe(maeNoBan(2))
+		-- 次の連撃の1段目と2段目は、読み込んだ2本を使い回す
+		expect(played[4]).toBe(played[1])
+		expect(played[5]).toBe(played[2])
+		-- ガードカウンターは通常攻撃の1段目を流用するので、反撃の後に先行入力の1段目が続いても別のトラックで流す（手裏剣・刀とも）
+		for _, characterId in { "Jin", "Sekishusai" } do
+			local counter = nagasu(characterId, { { "Guard" }, { "GuardCounter" }, { "Attack", 1 } })
+			expect(counter[2] ~= counter[3]).toBe(true)
+			-- ガードを押したまま正面で受け直すと、ガードで受けた硬直が続けて始まる（#56）。受け直しも前の硬直から重ねて移る
+			local ukenaoshi = nagasu(characterId, { { "Guard" }, { "GuardHit" }, { "GuardHit" }, { "GuardHit" } })
+			expect(ukenaoshi[2] ~= ukenaoshi[3]).toBe(true)
+			expect(ukenaoshi[4]).toBe(ukenaoshi[2])
+		end
+	end
+)
+
 test("再生の速さはモーションの長さを行動の長さで割ったもの", function()
 	expect(Motions.playbackSpeed(1.2, 0.3)).toBeNear(4)
 	expect(Motions.playbackSpeed(0.5, 1)).toBeNear(0.5)

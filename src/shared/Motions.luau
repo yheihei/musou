@@ -575,6 +575,19 @@ function Motions.idsOf(characterId: string): { number }
 	return ids
 end
 
+-- 行動のモーションを流すトラックを、そのモーションの ID で読み込んだトラック loaded から選ぶ。前の行動のトラック previous
+-- （重ねて移りながら止める）でない1本目を返し、無ければ nil（呼び出し側がもう1本読み込む）。同じクリップを使う項目の行動が
+-- 続くとき（刀の通常攻撃の1段目と2段目、ガードカウンターと通常攻撃の1段目、ガードで受け直した硬直）に1本のトラックのままだと、
+-- 前の行動の姿から重ねて移れず、次の区間の頭へ跳ぶので、同じ ID の2本を代わる代わる使う
+function Motions.reusableTrackOf<T>(loaded: { T }, previous: T?): T?
+	for _, track in loaded do
+		if track ~= previous then
+			return track
+		end
+	end
+	return nil
+end
+
 function Motions.priorityOf(action: string): Priority
 	return if REACTIONS[action] then "Action2" else "Action"
 end
