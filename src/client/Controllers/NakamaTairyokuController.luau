@@ -140,9 +140,9 @@ local function destroyBar(userId: number)
 	end
 end
 
--- 頭の位置（ワールド）。骨は WorldPosition
+-- 頭の位置（ワールド）。骨は今のモーションを当てた位置（Appearance.headPositionOf）
 local function headPosition(head: BasePart | Bone): Vector3
-	return if head:IsA("Bone") then head.WorldPosition else (head :: BasePart).Position
+	return Appearance.headPositionOf(head) or Vector3.zero
 end
 
 -- 名札の中心（StudsOffset はカメラの向きに沿う）から、カメラへ向かう線の上でカメラの側へ寄せる。

@@ -86,15 +86,11 @@ local function kouhoOf(model: Instance, id: string, camera: Camera, origin: Vect
 		return nil
 	end
 	local head = Appearance.headOf(model)
-	local headPosition: Vector3
-	if head and head:IsA("BasePart") then
-		headPosition = head.Position
-	elseif head and head:IsA("Bone") then
-		headPosition = head.WorldPosition
-	else
+	local headPosition = head and Appearance.headPositionOf(head)
+	if not head or not headPosition then
 		return nil
 	end
-	local tag = (head :: Instance):FindFirstChild(NAME_TAG)
+	local tag = head:FindFirstChild(NAME_TAG)
 	if not tag or not tag:IsA("BillboardGui") or not tag.Enabled then
 		return nil
 	end

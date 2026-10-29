@@ -88,6 +88,19 @@ function Appearance.headLiftOf(head: Instance): Vector3
 	return if head:IsA("Bone") then Vector3.new(0, Config.Appearance.BoneHeadLift, 0) else Vector3.zero
 end
 
+-- 頭（headOf が返すもの）の今の位置（ワールド）。名札の画面の上の位置を求める所（名札のずらし・仲間の体力バー）が使う。
+-- 骨は TransformedWorldCFrame（今のモーションを当てた位置）にする。Bone.WorldPosition はモーションを当てる前の休息の姿勢
+-- （T 字で立つ姿）の位置で、構えや前傾の分だけ、骨に付けた表示とずれる（武器を骨に付けるときも TransformedWorldCFrame で
+-- 合わせ、走りの間も骨に追従した）。R15 の体は頭の部品の位置。部品でも骨でもなければ nil
+function Appearance.headPositionOf(head: Instance): Vector3?
+	if head:IsA("Bone") then
+		return head.TransformedWorldCFrame.Position
+	elseif head:IsA("BasePart") then
+		return head.Position
+	end
+	return nil
+end
+
 -- キャラクター ID から、服も装飾も無く、待機と移動が Ninja パックの HumanoidDescription を作る。
 -- bodyColor を渡すと、キャラクターの色の代わりにその色で胴と腕を塗る（脚はその色を暗くする）
 function Appearance.describe(characterId: string, bodyColor: Color3?): HumanoidDescription
