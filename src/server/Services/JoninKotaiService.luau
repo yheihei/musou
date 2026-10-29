@@ -1638,7 +1638,7 @@ local function registerDebugCommands()
 			.. "狙っている相手・出している型（単騎でデータの上で戦う間の見た目だけの型は furi も、拠点を攻撃する型は kataKyoten に拠点 ID も）・"
 			.. "近方で攻撃している拠点 kyotenKogeki（拠点 ID kyoten と構えているか kamae。寄っている間は false。#134）・"
 			.. "斬りかかっている下忍の体の数 seme（単騎の上忍。#102）・"
-			.. "型のモーションを流している間はその ID と位置（秒）と速さ（motion）・"
+			.. "型のモーションを流している間はその ID（一時 ID のときは無し）と AnimationId の文字列（content）と位置（秒）と速さ（motion）・"
 			.. "最後に当てた型の結果・最後に出した型の踏み込み fumikomi（計画 keikaku・打ち切った距離 kyoka・動いた距離 ugoita・"
 			.. "打ち切った理由 riyu・向き直った角度 tsuibi・狙いを固定したか kotei・終えたか owari））を JSON で返す",
 		function()
@@ -1652,7 +1652,8 @@ local function registerDebugCommands()
 				local track = if kotai.run then kotai.run.track else nil
 				local motion = if track and track.IsPlaying
 					then {
-						id = tonumber(string.match(track.Animation.AnimationId, "%d+")),
+						id = tonumber(string.match(track.Animation.AnimationId, "^rbxassetid://(%d+)$")),
+						content = track.Animation.AnimationId,
 						position = math.floor(track.TimePosition * 100 + 0.5) / 100,
 						speed = math.floor(track.Speed * 100 + 0.5) / 100,
 					}

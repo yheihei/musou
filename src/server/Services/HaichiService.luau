@@ -570,7 +570,7 @@ local function readTsunagari(folder: Instance?, where: string): { LoadedTsunagar
 		local numbered, unknown, duplicated = Mejirushi.sortKeiyuten(names)
 		if #unknown > 0 then
 			warn(
-				`HaichiService: {where}のつながりの目印 {route.Name} の経由点の名前 {table.concat(
+				`HaichiService: {where}つながりの目印 {route.Name} の経由点の名前 {table.concat(
 					unknown,
 					"、"
 				)} は番号として読めない`
@@ -578,10 +578,7 @@ local function readTsunagari(folder: Instance?, where: string): { LoadedTsunagar
 		end
 		if #duplicated > 0 then
 			warn(
-				`HaichiService: {where}のつながりの目印 {route.Name} の経由点 {table.concat(
-					duplicated,
-					"、"
-				)} が2個以上ある（1個だけ使う）`
+				`HaichiService: {where}つながりの目印 {route.Name} の経由点 {table.concat(duplicated, "、")} が2個以上ある（1個だけ使う）`
 			)
 		end
 		local keiyuten = {}
