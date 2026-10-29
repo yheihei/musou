@@ -1,0 +1,233 @@
+--!nocheck
+--# selene: allow(global_usage)
+-- #16・#139 で、musou のテストプレイの中に実FBX の刃を組み直す手順（2026-10-29）。コマンドバーか execute_luau で、
+-- 区切りごとに打つ。テストプレイを止めれば消える（Edit とプレースは変えない）。データは fbx_testplay.luau の出力で、
+-- 打つ前に _G.JinModelData（model）と _G.ClipData.id004 など（クリップ）に、文字列で入れておく（サーバー）。
+--
+-- 1. サーバー: 刃を workspace.Jin に組む（取り込んだときと同じ縮尺 1/34・大きさ・骨）。
+--    クリップは ServerStorage.RBX_ANIMSAVES["rig.rigged_character_fbx"] に置き、Jin.AnimSaves から指す（MeshyRig の探し方）
+-- 2. サーバー: MeshyRig（server/MeshyRig/init.luau のコメントを除いたもの。末尾で _G.MeshyRig に入れる）の
+--    saves・map・fukuro を流す（README の「取り込んだ FBX で確かめる」の表の 1・2・4・5 行目）
+-- 3. サーバー: 刃に HumanoidRootPart と Humanoid を足して StarterPlayer.StarterCharacter にし、Shutsugeki で出撃する
+-- 4. サーバー: HipHeight を 2 に戻し（ApplyDescription が -1 にする）、武器を右手の骨に RigidConstraint で付ける
+-- 5. クライアント: クリップを登録して、行動の Attribute（ActionStartedAt）が変わったら攻撃・被弾の区間を流す
+
+-- ===== 1（サーバー）=====
+local function nums(s)
+	local t = {}
+	for _, v in string.split(s, ",") do
+		table.insert(t, tonumber(v))
+	end
+	return t
+end
+local function cframeOf(t, k)
+	k = k or 1
+	return CFrame.new(t[1] * k, t[2] * k, t[3] * k, t[4], t[5], t[6], t[7])
+end
+local function buildJin()
+	local lines = string.split(_G.JinModelData, "\n")
+	local m = string.split(lines[1], "|")
+	local scale = tonumber(m[2])
+	local size = nums(m[5])
+	local part = game:GetService("AssetService"):CreateMeshPartAsync(Content.fromUri(m[3]))
+	part.Name = "char1"
+	part.TextureID = m[4]
+	part.Anchored = true
+	part.CanCollide = false
+	local model = Instance.new("Model")
+	model.Name = "Jin"
+	part.Parent = model
+	model.PrimaryPart = part
+	-- 縮める前の大きさで組んでから ScaleTo で縮める（Model.Scale を取り込んだときと同じ 1/34 にする）
+	part.Size = Vector3.new(size[1], size[2], size[3]) / scale
+	part.CFrame = cframeOf(nums(m[6]))
+	local bones = {}
+	for i = 2, #lines do
+		local b = string.split(lines[i], "|")
+		local bone = Instance.new("Bone")
+		bone.Name = b[2]
+		bone.CFrame = cframeOf(nums(b[4]), 1 / scale)
+		bone.Parent = if b[3] == "char1" then part else bones[b[3]]
+		bones[b[2]] = bone
+	end
+	local controller = Instance.new("AnimationController")
+	controller.Parent = model
+	Instance.new("Animator").Parent = controller
+	model.Parent = workspace
+	model:ScaleTo(scale)
+	return model
+end
+
+-- クリップの文字列から KeyframeSequence を作る。stripXZ なら腰（Hips）の水平の移動を最初のコマの値にそろえる
+local function buildClip(text, stripXZ)
+	local ls = string.split(text, "\n")
+	local s = string.split(ls[1], "\t")
+	local sequence = Instance.new("KeyframeSequence")
+	sequence.Name = s[2]
+	sequence.Loop = s[3] == "true"
+	sequence.Priority = Enum.AnimationPriority[s[4]]
+	local order, parentOf = {}, {}
+	for _, entry in string.split(string.split(ls[2], "\t")[2], ";") do
+		local p = string.split(entry, ":")
+		table.insert(order, p[1])
+		parentOf[p[1]] = p[2]
+	end
+	local firstHips
+	for i = 3, #ls do
+		local k = string.split(ls[i], "\t")
+		local keyframe = Instance.new("Keyframe")
+		keyframe.Time = tonumber(k[2])
+		local poses = {}
+		for j, value in string.split(k[3], ";") do
+			if value ~= "-" then
+				local name = order[j]
+				local t = nums(value)
+				if name == "Hips" and stripXZ then
+					firstHips = firstHips or t
+					t[1], t[3] = firstHips[1], firstHips[3]
+				end
+				local pose = Instance.new("Pose")
+				pose.Name = name
+				pose.Weight = if name == "char1" then 0 else 1
+				pose.CFrame = cframeOf(t)
+				pose.Parent = if parentOf[name] == "" then keyframe else poses[parentOf[name]]
+				poses[name] = pose
+			end
+		end
+		keyframe.Parent = sequence
+	end
+	return sequence, s[5]
+end
+
+local function placeClips(model)
+	local ServerStorage = game:GetService("ServerStorage")
+	local saves = ServerStorage:FindFirstChild("RBX_ANIMSAVES") or Instance.new("Folder")
+	saves.Name = "RBX_ANIMSAVES"
+	saves.Parent = ServerStorage
+	for _, text in _G.ClipData do
+		local sequence, holderName = buildClip(text, false)
+		local holder = saves:FindFirstChild(holderName) or Instance.new("ObjectValue")
+		holder.Name = holderName
+		holder.Value = model
+		holder.Parent = saves
+		sequence.Parent = holder
+		local link = model:FindFirstChild("AnimSaves") or Instance.new("ObjectValue")
+		link.Name = "AnimSaves"
+		link.Value = holder
+		link.Parent = model
+	end
+end
+
+-- ===== 3（サーバー）=====
+-- 体の正面は char1 の -Z（MeshyRig.map の「体の正面」が 0 度）。char1 の中心は足もとから 2.5、HumanoidRootPart（2×2×1）の
+-- 中心は 3 なので、HipHeight は 2
+local function makeStarter(base)
+	local character = base:Clone()
+	character.Name = "StarterCharacter"
+	for _, name in { "AnimationController", "AnimSaves", "HumanoidRigDescription" } do
+		local x = character:FindFirstChild(name)
+		if x then
+			x:Destroy()
+		end
+	end
+	local part = character.char1
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanTouch = false
+	part.Massless = true
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = Vector3.new(2, 2, 1)
+	root.Transparency = 1
+	root.CFrame = CFrame.new(part.Position + Vector3.new(0, 0.5, 0)) * part.CFrame.Rotation
+	root.Parent = character
+	local weld = Instance.new("Weld")
+	weld.Part0 = root
+	weld.Part1 = part
+	weld.C0 = CFrame.new(0, -0.5, 0)
+	weld.Parent = root
+	local humanoid = Instance.new("Humanoid")
+	humanoid.RigType = Enum.HumanoidRigType.R15
+	humanoid.HipHeight = 2
+	humanoid.RequiresNeck = false
+	humanoid.Parent = character
+	character.PrimaryPart = root
+	_G.MeshyRig.map(character) -- HumanoidRigDescription で R15 の待機・走りを骨へ移す
+	character.Parent = game:GetService("StarterPlayer")
+	return character
+end
+
+-- ===== 4（サーバー。出撃の後）=====
+local function fixSpawned(player)
+	local character = player.Character
+	character.Humanoid.HipHeight = 2
+	local hand = character.char1:FindFirstChild("RightHand", true)
+	local mount = Instance.new("Bone")
+	mount.Name = "BukiMount"
+	mount.CFrame = CFrame.new(0, 0.12, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+	mount.Parent = hand
+	local buki = game:GetService("ReplicatedStorage").Weapons.Shuriken:Clone()
+	for _, p in buki:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = false
+			p.CanCollide = false
+			p.CanQuery = false
+			p.Massless = true
+		end
+	end
+	local handle = buki.Handle
+	buki.PrimaryPart = handle
+	buki:PivotTo(mount.WorldCFrame * handle.Grip.CFrame:Inverse() * handle.CFrame:ToObjectSpace(buki:GetPivot()))
+	local constraint = Instance.new("RigidConstraint")
+	constraint.Attachment0 = mount
+	constraint.Attachment1 = handle.Grip
+	constraint.Parent = handle
+	buki.Parent = character
+end
+
+-- ===== 5（クライアント）=====
+-- クリップの文字列はサーバーで ReplicatedStorage の StringValue（KenshoClip_id004・KenshoClip_id182）に入れて渡す。
+-- 攻撃は id004 の 0.3〜1.7 秒、被弾は id182 の 0.5〜0.9 秒（のけぞり）を、行動の長さ（ActionDuration）に合わせて流す
+local function hookClient(character)
+	local provider = game:GetService("KeyframeSequenceProvider")
+	local rs = game:GetService("ReplicatedStorage")
+	local animator = character.Humanoid.Animator
+	local function load(text, priority)
+		local animation = Instance.new("Animation")
+		animation.AnimationId = provider:RegisterKeyframeSequence((buildClip(text, true)))
+		local track = animator:LoadAnimation(animation)
+		track.Priority = priority
+		return track
+	end
+	local attack = load(rs.KenshoClip_id004.Value, Enum.AnimationPriority.Action)
+	local hit = load(rs.KenshoClip_id182.Value, Enum.AnimationPriority.Action2)
+	local segments = {
+		Attack = { attack, 0.3, 1.7 },
+		Flinch = { hit, 0.5, 0.9 },
+		Knockback = { hit, 0.5, 1.0 },
+		Down = { hit, 0.95, 1.0 },
+	}
+	return character:GetAttributeChangedSignal("ActionStartedAt"):Connect(function()
+		local segment = segments[character:GetAttribute("Action") or ""]
+		local duration = character:GetAttribute("ActionDuration") or 0.5
+		for _, track in { attack, hit } do
+			if (not segment or track ~= segment[1]) and track.IsPlaying then
+				track:Stop(0.12)
+			end
+		end
+		if segment then
+			local track = segment[1]
+			track:Play(0.06)
+			track.TimePosition = segment[2]
+			track:AdjustSpeed((segment[3] - segment[2]) / math.max(duration, 0.05))
+		end
+	end)
+end
+
+return {
+	buildJin = buildJin,
+	placeClips = placeClips,
+	makeStarter = makeStarter,
+	fixSpawned = fixSpawned,
+	hookClient = hookClient,
+}
