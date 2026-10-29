@@ -3,6 +3,8 @@
 -- 検証用プレースの写し（rbxl）から試作で流すクリップの区間を読み、testplay_jin.luau の手順と一緒に書く。
 -- 別の Studio で検証用プレースを開いたり、Workspace へ貼ったりせずに試せる。新しいアップロードはしない。
 -- 刃の体は、ゲームが骨の体の型紙（ServerStorage.Karada.Jin。assets/karada）から出す（KaradaService）。
+-- 刃の通常の導入と受け入れの手順ではない（docs/adr/0007。#139 の PM判断 2026-10-30）。テストプレイの中だけで打つ任意の試験の
+-- 資料で、差し替えは既存の窓口 SetMotion だけを使う。体を組む処理や、MotionController と別の流し方はこの道具に戻さない
 --
 -- 使い方（リポジトリの直下で。元のプレースではなく写しを渡す。rbxl は読むだけ）:
 --   lune run kensho/meshy-rig/tools/jin_bundle <rbxl> <出力のフォルダ>
