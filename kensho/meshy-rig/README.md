@@ -393,6 +393,7 @@ lune run kensho/meshy-rig/tools/jin_bundle <scratchpad>/copy.rbxl <scratchpad>/b
 | テストプレイを止める | 刃・StarterCharacter・窓口の差し替え・登録した一時のクリップは消える |
 
 - 刃の体は、2026-10-29 夜から `assets/karada/Jin.rbxmx`（`tools/karada/build.luau` でこの写しの `Workspace.Jin` から書き出した型紙）をゲームの KaradaService が組んで、刃を選んだ人だけ骨の体で出す（README の設計メモ）。本は型紙があれば StarterCharacter を置かず（置くとほかのキャラクターも刃の体になる）、クリップの登録と窓口の差し替えだけをする
+- 2026-10-29 夜の musou のテストプレイ（Rojo で同期した後）で、`DumpKarada` は「Jin: ready、骨 23、Model.Scale 0.0294、char1 4.26×5×1.83、HipHeight 2」。ロビーで刃の骨の体（MeshPart・R15 の部品なし・Running）で出て、CharacterId を Torika にすると R15 の体、Jin に戻すと骨の体で出し直し、StarterCharacter は残らない。伊賀1 に出撃して、名札・右手の手裏剣・体力 312 で立ち、本を打った後の1〜3段と C4 が一時 ID で流れ、仲間の体力バー（`SetNakamaTairyokuJibun on`）は頭の骨に付いた。刃が出るたびに「Humanoid Description apply new asset's compose decal failed: Missing Head」の警告が出る（顔の画像を貼る頭の部品が無い）。画面は `docs/shots/139/2026-10-29-karada-iga1.jpg`
 - 一時のクリップはテストプレイの間だけの代わりで、公開した ID ではない。武器種の行動の ID は 0 のままで、窓口の差し替えを消せば（`SetMotion off`）待機と走り（Ninja パック）だけが流れる
 - 2026-10-29 夜の写しから作った本は、Lune で、分けた本と1本の版のクリップが同じこと・20項目とも窓口の項目の名前で区間をクリップの Keyframe が覆うこと・腰の水平の移動（ジャンプ攻撃は縦も）が抜けていることまで確かめた
 - `Motions.luau` の区間のうち、ガード（〜3.5 秒）・緊急回避（〜1.2 秒）・起き上がり（〜1.867 秒）は、取り込んだクリップの終わり（3.467・1.167・1.833 秒）より 1 コマ長い。終わりの先は最後の姿勢のまま（MotionPlayer は区間をクリップの終わりで切って流す）
