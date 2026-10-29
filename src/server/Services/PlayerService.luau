@@ -67,7 +67,8 @@ local SPAWN_FACING_ATTRIBUTE = "SpawnFacing"
 local appliedCharacterIds: { [Player]: string } = {}
 -- spawnAt か spawnInLobby で出現し直している最中の人
 local spawning: { [Player]: boolean } = {}
--- 出現し直すたびに増やす番号。読み込みを待つ間に後から出現し直しが始まったら、古い方は途中でやめる
+-- 出現し直すたびに増やす番号。読み込み・骨の体の組み上がり・ほかの人の LoadCharacter を待つ間に後から出現し直しが
+-- 始まったら、古い方は途中でやめる
 local spawnTokens: { [Player]: number } = {}
 -- 倒れているのに気づいた時刻（os.clock）
 local downSince: { [Player]: number } = {}
@@ -172,11 +173,23 @@ end
 -- LoadCharacter で骨の体を置いている最中か（出現を1人ずつにする）
 local loadingCharacter = false
 
--- 今のキャラクター ID の体で出現させる（LoadCharacter）。骨の体の型紙があれば、その体の写しを StarterCharacter に置いて出す
-local function loadCharacter(player: Player)
-	local body = KaradaService.bodyOf(PlayerService.getCharacterId(player))
-	while loadingCharacter do
-		task.wait()
+-- 今のキャラクター ID の体で出現させる（LoadCharacter）。骨の体の型紙があれば、その体の写しを StarterCharacter に置いて出す。
+-- 骨の体が組み終わるのと、ほかの人の LoadCharacter が終わるのを待ってから出す。待つ間に使うキャラクターが変わったら、
+-- 変わった後のキャラクターの体で出す（体と、出現したときに当てる能力値と見た目をそろえる）。
+-- token は呼んだときの出現し直しの番号（spawnTokens）。待つ間に後から出現し直しが始まっていたら、出さずに false を返す
+-- （古い出現し直しが、後から出した体を出し直さない）。出したら true
+local function loadCharacter(player: Player, token: number?): boolean
+	local characterId: string
+	local body: Model?
+	repeat
+		characterId = PlayerService.getCharacterId(player)
+		body = KaradaService.bodyOf(characterId)
+		while loadingCharacter do
+			task.wait()
+		end
+	until PlayerService.getCharacterId(player) == characterId
+	if spawnTokens[player] ~= token then
+		return false
 	end
 	loadingCharacter = true
 	local placed: Model? = nil
@@ -195,6 +208,7 @@ local function loadCharacter(player: Player)
 	if not ok then
 		error(err, 0)
 	end
+	return true
 end
 
 -- 出現し直しを始める。番号を進めて返す
@@ -286,7 +300,7 @@ local function spawnAtNow(
 		player:SetAttribute("CharacterId", characterId)
 	end
 	local loaded, loadError = pcall(function()
-		loadCharacter(player)
+		loadCharacter(player, token)
 	end)
 	if spawnTokens[player] ~= token then
 		return false
@@ -356,7 +370,7 @@ function PlayerService.spawnInLobby(player: Player)
 	end
 	local token = beginSpawn(player)
 	local ok, err = pcall(function()
-		loadCharacter(player)
+		loadCharacter(player, token)
 	end)
 	endSpawn(player, token)
 	if not ok then
@@ -433,12 +447,13 @@ local function onPlayerAdded(player: Player)
 		task.spawn(PlayerService.spawnInLobby, player)
 	end
 	-- 使うキャラクターが変わったら、能力値と見た目を当て直すために出現し直す。
-	-- 今の姿がすでにそのキャラクターのとき（spawnAt が出現し直すときを含む）は何もしない
+	-- 今の姿がすでにそのキャラクターのとき（spawnAt が出現し直すときを含む）は何もしない。
+	-- 体を待つ間に後から出現し直しが始まったら、そちらに任せる（そちらが今のキャラクターで出す）
 	player:GetAttributeChangedSignal("CharacterId"):Connect(function()
 		if not player.Character or appliedCharacterIds[player] == PlayerService.getCharacterId(player) then
 			return
 		end
-		loadCharacter(player)
+		loadCharacter(player, spawnTokens[player])
 	end)
 end
 
