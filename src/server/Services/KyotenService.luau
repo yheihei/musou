@@ -39,6 +39,11 @@
 --   補充されなかった）。所属の部隊がいなくなっていたら（防衛の部隊の無い拠点の開始時と、制圧の直後も）、範囲の中にほかの部隊が
 --   いても、拠点の中心に守備の部隊（Shubi<拠点 ID>）を作る（守備の部隊がとどまる位置を
 --   ButaiService.setShubiIchi で差し替えていれば、その位置に作る。#134 の比較）。
+--   ただし制圧の直後でも、配置でその拠点の守備を担当する防衛の部隊が生きていて、制圧した軍の部隊で、今もその拠点の守備を担当して
+--   いれば（奪回で取り返した元の防衛の部隊。ほかの部隊が取り返して範囲の外にいても。HoshinService が setTantoProvider で渡す
+--   関数で見る）、その部隊を所属の拠点兵に戻し、守備の部隊を重ねて作らない（#134 の PM判断 2026-10-29 13:45。
+--   Kyoten.seiatsuShozokuOf。補充はその部隊の軍団の予備兵から欠員だけ。前は制圧でいつも所属を外したので、0.5 秒後に取った軍の
+--   首領の軍団から守備の部隊を作り、元の防衛の部隊はほかの部隊になった）。
 --   生きていて範囲の外にいる（迎え撃ちに出ている）間は、その兵数を所属の拠点兵に数えたまま、戻るまで補充しない。
 --   補充したら、足した兵数（帳簿の予備兵が無ければ 0）と、守備が目標を下回ってから補充するまでの秒を hojuDone で知らせる。
 --   足せなかった補充は、守備が目標を下回る間は最初の1回だけ知らせる（HojuMachi ごとに求め直すので、記録を同じ失敗で埋めない）
@@ -114,9 +119,9 @@
 --   引く）を分けて返す（#134 の PM判断 2026-10-24 JST）。近方で構えて攻撃している将と、この出撃で拠点を攻撃した将ごとの当たりの数と
 --   当たりで減った耐久も返す（#134 の PM判断 2026-10-24 朝）
 -- - 軍団の帳簿を使うステージ（#181。今は全ステージ）の間だけ、GundanService が setHojuProvider で補充と守備の部隊を作る量を
---   帳簿で決め（予備兵 0 なら補充しない。陥落の後に取った拠点の守備は、取った軍の首領の軍団の予備兵から出す。#134 の PM判断
---   2026-10-24 JST）、setKanrakuHook で陥落の後片付けの前に範囲の中の部隊を
---   受け取る。どちらも登録していなければ帳簿の外のまま（無償の補充）
+--   帳簿で決め（予備兵 0 なら補充しない。陥落の後に取った拠点に作る守備は、取った軍の首領の軍団の予備兵から出す。#134 の PM判断
+--   2026-10-24 JST。所属へ戻した元の防衛の部隊は、その部隊の軍団の予備兵から補充する）、setKanrakuHook で陥落の後片付けの前に
+--   範囲の中の部隊を受け取る。どちらも登録していなければ帳簿の外のまま（無償の補充）
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -223,8 +228,14 @@ local jittaiProvider: JittaiProvider? = nil
 local gundanOfProvider: ((butaiId: string) -> string?)? = nil
 -- 部隊と上忍が撤退か突破で行き先へ動いている間かを返す関数（HoshinService が渡す。攻める軍から除く。#134 の PM判断 2026-10-29 13:45）
 local tettaiProvider: TettaiProvider? = nil
+-- 部隊 ID と拠点 ID から、その部隊が今もその拠点の守備を担当しているか（方針が防衛で、担当の拠点がその拠点）を返す関数
+-- （HoshinService が渡す。取り返した拠点の所属の拠点兵を決める。#134 の PM判断 2026-10-29 13:45）
+local tantoProvider: ((butaiId: string, kyotenId: string) -> boolean)? = nil
 -- 拠点 ID から引く、補充を受ける守備の部隊の ID
 local hojuButai: { [string]: string } = {}
+-- 拠点 ID から引く、配置でその拠点の守備を担当する防衛の部隊の ID（Haichi.shozokuButaiOf。開始時の所属の拠点兵。取り返したときに
+-- 所属へ戻す。#134 の PM判断 2026-10-29 13:45）
+local motoShubi: { [string]: string } = {}
 -- 拠点 ID から引く、攻めている拠点の補充（B）で前に補充してからの秒数
 local hojuElapsed: { [string]: number } = {}
 -- 拠点 ID から引く、守備が目標を下回ってからの秒数（目標以上の間は 0。Kyoten.stepHoju。A も B も、目標を下回ればこの待ちで足す）
@@ -456,6 +467,12 @@ end
 -- #134 の PM判断 2026-10-29 13:45）
 function KyotenService.setTettaiProvider(provider: TettaiProvider?)
 	tettaiProvider = provider
+end
+
+-- 部隊が今もその拠点の守備を担当しているかを返す関数を登録する（nil で外して、取り返した拠点にも守備の部隊を作る前の決まりに戻す。
+-- #134 の PM判断 2026-10-29 13:45）
+function KyotenService.setTantoProvider(provider: ((butaiId: string, kyotenId: string) -> boolean)?)
+	tantoProvider = provider
 end
 
 -- 補充のテンポの比較の今の設定。関数が失敗したら既定（失敗で補充と耐久の減少を止めない）
@@ -1031,8 +1048,29 @@ function KyotenService.hojuButaiOf(id: string): string?
 	return if entry then hojuTargetOf(entry) else nil
 end
 
+-- 制圧した拠点 entry の所属の拠点兵の部隊（#134 の PM判断 2026-10-29 13:45）。配置でその拠点の守備を担当する防衛の部隊（motoShubi）が
+-- 生きていて、制圧した軍の部隊で、今もその拠点の守備を担当していれば（HoshinService が setTantoProvider で渡す関数）、その部隊
+-- （Kyoten.seiatsuShozokuOf。奪回で取り返した元の防衛の部隊）。ほかは nil（補充で守備の部隊を作る）
+local function seiatsuShozokuOf(entry: Entry): string?
+	local id = entry.state.id
+	local motoId = motoShubi[id]
+	local moto = if motoId then ButaiService.get(motoId) else nil
+	if not moto then
+		return nil
+	end
+	local tanto = false
+	local provider = tantoProvider
+	if provider then
+		local ok, result = pcall(provider, moto.id, id)
+		tanto = ok and result == true
+	end
+	return Kyoten.seiatsuShozokuOf(moto, entry.state.gun, tanto)
+end
+
 -- 制圧した後の片付け。範囲の中にいた元の軍の部隊を敗走させて（消して）、補充をやり直し、
--- 味方軍の制圧なら範囲の中にいた出撃メンバーの制圧数を足して、拠点の陥落を士気と seiatsu で知らせる
+-- 味方軍の制圧なら範囲の中にいた出撃メンバーの制圧数を足して、拠点の陥落を士気と seiatsu で知らせる。
+-- 補充を受ける部隊は、取り返した元の防衛の部隊が担当を続けていればその部隊に戻し（範囲の外にいれば戻るまで補充しない）、
+-- ほかは外す（0.5 秒で守備の部隊を作る）
 local function afterSeiatsu(entry: Entry, previous: Gun.Gun)
 	local haiso = {}
 	for _, butai in ButaiService.list() do
@@ -1051,7 +1089,9 @@ local function afterSeiatsu(entry: Entry, previous: Gun.Gun)
 	for _, id in haiso do
 		ButaiService.remove(id)
 	end
-	hojuButai[entry.state.id] = nil
+	-- 奪回で取り返した元の防衛の部隊は所属へ戻し、別の守備の部隊を重ねて作らない（#134 の PM判断 2026-10-29 13:45。前は
+	-- いつも外したので、0.5 秒後に取った軍の首領の軍団から Shubi<拠点 ID> を作り、元の防衛の部隊は補充されないほかの部隊になった）
+	hojuButai[entry.state.id] = seiatsuShozokuOf(entry)
 	hojuElapsed[entry.state.id] = 0
 	hojuMachi[entry.state.id] = 0
 	hojuFuka[entry.state.id] = nil
@@ -1338,6 +1378,7 @@ end
 local function clear()
 	table.clear(entries)
 	table.clear(hojuButai)
+	table.clear(motoShubi)
 	table.clear(hojuElapsed)
 	table.clear(hojuMachi)
 	table.clear(hojuKind)
@@ -1395,9 +1436,11 @@ local function onStarted(info: StageService.StartInfo)
 	end
 	-- 配置で方針が防衛の、その拠点から始まる部隊が、その拠点所属の拠点兵として守備の補充を受ける（1拠点に1部隊。
 	-- Haichi.shozokuButaiOf。#134 の PM判断 2026-10-24 09:52）
+	-- 取り返したときに所属へ戻す元の防衛の部隊としても覚える（#134 の PM判断 2026-10-29 13:45）
 	for kyotenId, butaiId in Haichi.shozokuButaiOf(loaded.butai) do
 		if find(kyotenId) then
 			hojuButai[kyotenId] = butaiId
+			motoShubi[kyotenId] = butaiId
 		end
 	end
 	-- 建物の無い区画のステージでは、拠点の範囲を板で見せる

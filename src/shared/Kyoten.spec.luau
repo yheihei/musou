@@ -1185,3 +1185,114 @@ test(
 		expect(HojuTempo.mushubiDamage(goukei, 1, 0, false, 1, HojuTempo.defaultSettei())).toBe(0)
 	end
 )
+
+test(
+	"取り返した拠点の所属の拠点兵は、元の防衛の部隊が生きて担当を続けていればその部隊で、ほかは守備を作る（#134 の PM判断 2026-10-29 13:45）",
+	function()
+		local teki2 = butaiOf("Teki2", "Tekigun", 30, true)
+		-- 敵軍が取り返した: 元の防衛の部隊を所属へ戻す（範囲の外にいても戻す。戻るまで補充しない決まりは今までどおり）
+		expect(Kyoten.seiatsuShozokuOf(teki2, "Tekigun", true)).toBe("Teki2")
+		expect(Kyoten.seiatsuShozokuOf(butaiOf("Teki2", "Tekigun", 30, false), "Tekigun", true)).toBe("Teki2")
+		-- 元の防衛の部隊がいない・兵が尽きた・相手の軍が取った・担当をやめた（方針が防衛でない、担当の拠点が違う）なら作る
+		expect(Kyoten.seiatsuShozokuOf(nil, "Tekigun", true)).toBe(nil)
+		expect(Kyoten.seiatsuShozokuOf(butaiOf("Teki2", "Tekigun", 0, true), "Tekigun", true)).toBe(nil)
+		expect(Kyoten.seiatsuShozokuOf(teki2, "Mikatagun", true)).toBe(nil)
+		expect(Kyoten.seiatsuShozokuOf(teki2, "Tekigun", false)).toBe(nil)
+	end
+)
+
+test(
+	"奪回で取り返した拠点は、元の防衛の部隊を所属へ戻して別の 10 を重ねず、欠員はその部隊の軍団の予備兵からだけ足す。"
+		.. "予備兵 0 なら足さず、元の防衛の部隊がいなくなれば今までどおり首領の軍団から作る（伊賀1の峠のふもとの Teki2・崖下の Teki4）",
+	function()
+		local mokuhyo = Kyoten.shubiMokuhyo(false)
+		local motoOf = Haichi.shozokuButaiOf((Haichi.get("Iga1") :: Haichi.Haichi).butai)
+		expect(motoOf.Fumoto).toBe("Teki2")
+		expect(motoOf.Gakeshita).toBe("Teki4")
+
+		-- 味方軍が拠点を取り、迎え撃ちに出ていた元の防衛の部隊は範囲の外で残る。敵軍が取り返した（取り返した時は範囲の中）
+		local function torikaesu(state: Gundan.State, kyotenId: string): Kyoten.Kyoten
+			local kyoten = Kyoten.new(kyotenId, false, "Tekigun", nil, "Iga1")
+			expect(Kyoten.damage(kyoten, kyoten.taikyu)).toBe(true)
+			Gundan.kanraku(state, kyotenId, "Tekigun", {})
+			expect(Kyoten.damage(kyoten, kyoten.taikyu)).toBe(true)
+			Gundan.kanraku(state, kyotenId, "Mikatagun", {})
+			expect(kyoten.gun).toBe("Tekigun")
+			return kyoten
+		end
+
+		-- 上忍が率いる Teki2（峠のふもと）。攻略の Teki1 も範囲の中にいる（通過・共闘のほかの部隊のまま）
+		local state = (Gundan.forStage("Iga1")) :: Gundan.State
+		local shuryo = Gundan.get(state, "Teki3") :: Gundan.Gundan
+		local teki2 = Gundan.get(state, "Teki2") :: Gundan.Gundan
+		local kyoten = torikaesu(state, "Fumoto")
+		local heisu = Haichi.heisuOf("Iga1", "Teki2") :: number
+		local list = { butaiOf("Teki2", "Tekigun", heisu, true), butaiOf("Teki1", "Tekigun", 20, true) }
+		local sim: HojuSim = {
+			state = state,
+			kyoten = kyoten,
+			list = list,
+			shozoku = Kyoten.seiatsuShozokuOf(list[1], kyoten.gun, true),
+			machi = 0,
+		}
+		expect(sim.shozoku).toBe("Teki2")
+		local shuryoMae, teki2Mae = shuryo.yobihei, teki2.yobihei
+		-- 目標以上の間は何も作らず足さない（前の決まりでは 0.5 秒で首領の軍団から ShubiFumoto を 10 で作った）
+		expect(stepHojuSim(sim, 5)).toBe(0)
+		expect(#sim.list).toBe(2)
+		expect(shuryo.yobihei).toBe(shuryoMae)
+		local furiwake = Kyoten.shubiFuriwake(sim.list, kyoten.gun, sim.shozoku, nakaOf)
+		expect(furiwake.shozoku).toBe(heisu)
+		expect(furiwake.hoka).toBe(20)
+		-- 欠員は Teki2 の軍団の予備兵から目標までの不足分だけ（首領の軍団は使わない）
+		sonmoSim(sim, "Teki2", heisu - 6)
+		expect(stepHojuSim(sim, 0.5)).toBe(mokuhyo - 6)
+		expect(teki2.yobihei).toBe(teki2Mae - (mokuhyo - 6))
+		expect(shuryo.yobihei).toBe(shuryoMae)
+		expect(#sim.list).toBe(2)
+
+		-- 前の決まり（制圧でいつも所属を外す）なら、首領の軍団から 10 を重ねて作った
+		local maeState = (Gundan.forStage("Iga1")) :: Gundan.State
+		local maeShuryo = Gundan.get(maeState, "Teki3") :: Gundan.Gundan
+		local maeYobihei = maeShuryo.yobihei
+		local mae: HojuSim = {
+			state = maeState,
+			kyoten = torikaesu(maeState, "Fumoto"),
+			list = { butaiOf("Teki2", "Tekigun", heisu, true) },
+			shozoku = nil,
+			machi = 0,
+		}
+		expect(stepHojuSim(mae, 0.5)).toBe(mokuhyo)
+		expect(mae.shozoku).toBe("ShubiFumoto")
+		expect(maeShuryo.yobihei).toBe(maeYobihei - mokuhyo)
+
+		-- 上忍のいない Teki4（崖下）。陥落で守備の軍団の予備兵は 0 なので、所属へ戻しても欠員を足さない（予備兵 0 を救わない）
+		local state4 = (Gundan.forStage("Iga1")) :: Gundan.State
+		local shuryo4 = Gundan.get(state4, "Teki3") :: Gundan.Gundan
+		local teki4 = Gundan.get(state4, "Teki4") :: Gundan.Gundan
+		local gakeshita = torikaesu(state4, "Gakeshita")
+		expect(teki4.yobihei).toBe(0)
+		local heisu4 = Haichi.heisuOf("Iga1", "Teki4") :: number
+		local list4 = { butaiOf("Teki4", "Tekigun", heisu4, true) }
+		local sim4: HojuSim = {
+			state = state4,
+			kyoten = gakeshita,
+			list = list4,
+			shozoku = Kyoten.seiatsuShozokuOf(list4[1], gakeshita.gun, true),
+			machi = 0,
+		}
+		expect(sim4.shozoku).toBe("Teki4")
+		local shuryo4Mae = shuryo4.yobihei
+		sonmoSim(sim4, "Teki4", heisu4 - 5)
+		expect(stepHojuSim(sim4, 3)).toBe(0)
+		expect(#sim4.list).toBe(1)
+		expect(shuryo4.yobihei).toBe(shuryo4Mae)
+		expect(Kyoten.shubiFuriwake(sim4.list, gakeshita.gun, sim4.shozoku, nakaOf).shozoku).toBe(5)
+		-- Teki4 が倒れきったら、元の防衛の部隊がいないので、今までどおり首領の軍団から守備を作る
+		sonmoSim(sim4, "Teki4", 5)
+		table.remove(sim4.list, 1)
+		expect(stepHojuSim(sim4, 0.5)).toBe(mokuhyo)
+		expect(sim4.shozoku).toBe("ShubiGakeshita")
+		expect(shuryo4.yobihei).toBe(shuryo4Mae - mokuhyo)
+	end
+)

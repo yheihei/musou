@@ -264,6 +264,13 @@ function HoshinService.hoshinOf(butaiId: string): Haichi.Hoshin?
 	return if entry then entry.hoshin else nil
 end
 
+-- 部隊が拠点 kyotenId の守備を担当しているか（方針が防衛で、担当の拠点が kyotenId。方針で動かさない部隊は false）。
+-- KyotenService が、取り返した拠点の所属の拠点兵を決めるときに見る（#134 の PM判断 2026-10-29 13:45）
+function HoshinService.isShubiTanto(butaiId: string, kyotenId: string): boolean
+	local entry = entries[butaiId]
+	return entry ~= nil and entry.hoshin == "Boei" and entry.tanto == kyotenId
+end
+
 -- 方針の判断に渡す拠点の一覧
 local function kyotenInputs(): { Hoshin.Kyoten }
 	local result = {}
@@ -1799,6 +1806,8 @@ function HoshinService.start()
 		butai = HoshinService.isTettaiIdo,
 		jonin = HoshinService.isJoninTettaiIdo,
 	})
+	-- 奪回で取り返した拠点は、元の防衛の部隊がその拠点の守備の担当を続けていれば所属へ戻す（#134 の PM判断 2026-10-29 13:45）
+	KyotenService.setTantoProvider(HoshinService.isShubiTanto)
 	-- 進む一歩が落石の岩を横切る部隊は、ButaiService がどの部隊も止める（#114 の PM判断 2026-10-24。前は方針の判断で動く部隊と
 	-- 将へ走る増援の部隊と追う伏兵部隊だけを止めていた）。岩を落としたら、方針の判断で動く部隊は次の判断を待たずに行き先を
 	-- 決め直す（#99 の PM判断 2026-10-23 15:45）。増援の部隊は、ZoenService が次の間隔で迂回路へ引き直すか、今いる側で待たせる
