@@ -28,7 +28,8 @@
 -- - 音は本人にだけ鳴らす（OtoMax 個の Sound を使い回す）。窓口の LogSound を入れている間は [Sound] の行を出す
 -- - 部品は Config の数（「+N」・飾り）だけ作り置きして使い回し、動かしている Tween は使い回す前に止める。
 --   毎フレームの見回りはせず、窓を閉じる時刻と連続撃破が途切れる時刻だけ task.delay で待つ
--- - 戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間だけ飾る。外れたら出している飾りと音を止める
+-- - 戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間だけ飾る。外れたら出している飾りと音を止め、自分の
+--   秘計の墨帯（HUDController・TouchControlsController・HikeiHakkaController が同じ間だけ出す）もすぐ消す
 -- - どの部品も入力を受け取らない（Active は false）
 -- - テストプレイでの確認用に、数字は PlayerGui.HUD.Gekihasu.Count、札は PlayerGui.HUD.GekihaEnshutsu.Renzoku の Attribute の Moji（見出しは Midashi、数は Suuji、窓の残りの細線は Nokori）、
 --   節目の帯は PlayerGui.Sumiobi（SumiobiHyoji）で読める。Gekihasu の Attribute に、出した加算の回数
@@ -1126,7 +1127,9 @@ local function applyTouchLayout(layout: Ui.TouchLayout)
 	refreshBasho()
 end
 
--- 飾ってよいかを決め直す（戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間）。外れたら飾りを止める
+-- 飾ってよいかを決め直す（戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間）。外れたら飾りを止め、
+-- 自分の秘計の墨帯（遅れて効く秘計の実発火の帯も）もすぐ消す（帯を出すかを isActive で決めているので、決着の後の
+-- リザルトとイベントシーンへ持ち越さない。節目の帯と同じ消し方）
 function GekihaHyoji.refreshActive()
 	if not gui then
 		return
@@ -1142,6 +1145,8 @@ function GekihaHyoji.refreshActive()
 		GekihaEnshutsu.setActive(state, active, player:GetAttribute("Gekihasu"))
 		if not active then
 			stopAll()
+			DaiEnshutsuKanri.owaru("Hikei")
+			SumiobiHyoji.tomeru("Hikei")
 		end
 	end
 end

@@ -18,6 +18,8 @@
 --   重ねず、帯と顔はそのまま名前の段と説明だけを替えて左から出し直し、出しておく秒数を替えた時から数え直す（つなぎ）
 -- - 大演出は同時に1件で、危機を先にする（DaiEnshutsu）。呼ぶ側が DaiEnshutsuKanri で出せるかを決め、ここは出すだけ。上の大演出か
 --   危機で打ち切られたら（DaiEnshutsuKanri.onUchikiri）、その時の見え方から短く薄くして消す
+-- - 戦闘の出撃メンバーの間（GekihaHyoji.isActive）から外れたら（決着でリザルトへ・イベントシーン）、出している帯を節目も秘計も
+--   すぐ隠す（GekihaHyoji.refreshActive が tomeru を呼ぶ。リザルトの幕の下へ持ち越さない）
 -- - 入力を受け取らない（Active は false）。ミニマップより上、台詞と秘計の知らせより下に描く（Ui.Layer.Sumiobi）。出している間だけ
 --   Heartbeat で見え方を進め（見本の時間指定をそのまま計算するため。出していない間は見回らない）、終わったら外す
 -- - 確認用に、PlayerGui.Sumiobi の Attribute に、出した回数（Kaisu。最後に書く）・最後の種類（SaigoShurui。Fushime か Hikei）・
