@@ -264,16 +264,27 @@ function ActionService.isReaction(action: string?): boolean
 	return action ~= nil and REACTIONS[action] ~= nil
 end
 
+-- 倒れていない体の Humanoid。倒れていれば nil。PlayerService が出現し直させる「倒れている」と同じ判定で、体力が 0 か、
+-- Dead の状態か、キャラクターが外されたか、HumanoidRootPart が無ければ倒れている（奈落に落ちて体の部品が消えた体も含める。
+-- 骨の体は首の関節を持たず RequiresNeck を切っているので、首が外れて倒れることが無く、体力だけでは決めない）
 local function getHumanoid(player: Player): Humanoid?
 	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.Health <= 0 then
+	if not character or not character.Parent then
+		return nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if
+		not humanoid
+		or humanoid.Health <= 0
+		or humanoid:GetState() == Enum.HumanoidStateType.Dead
+		or not character:FindFirstChild("HumanoidRootPart")
+	then
 		return nil
 	end
 	return humanoid
 end
 
--- 倒れていないか（キャラクターと Humanoid があり、体力が 0 より多い）。行動を始める入口（入力の受け付け・被弾の反応・
+-- 倒れていないか（getHumanoid が Humanoid を返す）。行動を始める入口（入力の受け付け・被弾の反応・
 -- ガードカウンター・緊急回避・先行入力と続きの行動の開始）と同じ判定で、CombatService の奥義の受付も倒れた体を除くのに使う
 function ActionService.isAlive(player: Player): boolean
 	return getHumanoid(player) ~= nil
