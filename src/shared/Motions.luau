@@ -646,6 +646,18 @@ function Motions.contentOf(id: number, temp: string?): string?
 	return if id > 0 then `rbxassetid://{id}` else nil
 end
 
+-- 待機と移動の項目 kind（LocomotionAnimations の鍵。Idle・Walk など）の、Animation.AnimationId に入れる文字列。
+-- 体の Animate にある ID animateId があればそれ、無ければ（骨の体には Animate が無い。#139）Ninja パックの中のアニメーション
+-- （LocomotionAnimations の1つ目）。骨の体は HumanoidRigDescription で R15 のモーションを骨へ移すので、同じ ID を流せる。
+-- イベントシーンの役者が使う。項目に無い kind は nil
+function Motions.locomotionContentOf(kind: string, animateId: string?): string?
+	if animateId and animateId ~= "" then
+		return animateId
+	end
+	local ids = Motions.LocomotionAnimations[kind]
+	return if ids and ids[1] then Motions.contentOf(ids[1]) else nil
+end
+
 -- キャラクター characterId の体 body の行動 action（段 step）で流すモーションと区間を選ぶ。窓口の差し替え tests を当て、
 -- Animation.AnimationId に入れる文字列（流さなければ nil）と取得元の区間（nil は丸ごと）を返す。
 -- 体の ID が 0 の項目は、もう一方の体の ID に代えずに流さない（MotionController が使う）

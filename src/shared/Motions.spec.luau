@@ -886,6 +886,23 @@ test(
 )
 
 test(
+	"役者の待機と歩きは、Animate の ID があればそれ、無ければ（骨の体）Ninja パックの中のアニメーション（#139）",
+	function()
+		-- R15 の体の役者は、今までどおり Animate の ID
+		expect(Motions.locomotionContentOf("Idle", "rbxassetid://123")).toBe("rbxassetid://123")
+		expect(Motions.locomotionContentOf("Walk", "rbxassetid://456")).toBe("rbxassetid://456")
+		-- 骨の体の役者（Animate が無い）は Ninja パックの待機と歩き。カタログの ID（Locomotion）は流せないので使わない
+		expect(Motions.locomotionContentOf("Idle", nil)).toBe("rbxassetid://10921155160")
+		expect(Motions.locomotionContentOf("Walk", nil)).toBe("rbxassetid://10921162768")
+		expect(Motions.locomotionContentOf("Walk", "")).toBe("rbxassetid://10921162768")
+		expect(Motions.locomotionContentOf("Idle", nil)).toBe(Motions.contentOf(Motions.Genin.Idle))
+		expect(Motions.locomotionContentOf("Idle", nil) ~= Motions.contentOf(Motions.Locomotion.Idle)).toBe(true)
+		-- 項目に無い種類は流さない
+		expect(Motions.locomotionContentOf("Dance", nil)).toBe(nil)
+	end
+)
+
+test(
 	"行動と型のモーションの選択は、体ごとの ID と差し替えを当て、ID が 0 で差し替えも無ければ流さない",
 	function()
 		local temp = "f25413323a93d8928c155abc5c7b6abd"

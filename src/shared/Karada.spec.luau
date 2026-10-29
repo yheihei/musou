@@ -67,3 +67,32 @@ test("HumanoidRootPart の中心は、足もとから HipHeight と根元の高�
 	expect(Karada.rootLiftOf(5, 2, 2)).toBe(0.5)
 	expect(Karada.rootLiftOf(4, 1, 2)).toBe(0)
 end)
+
+-- 体を組むサービスの書き方を読んで確かめる（Roblox の API を使うので require しない）
+local function readSource(path: string): string
+	local source = testkit.readFile(path)
+	if not source then
+		error(`{path} を読めない`)
+	end
+	return source
+end
+
+test(
+	"イベントシーンの役者の雛形は、組み終えた骨の体を待たずに引き、組み終えたら骨の体に替える（#139）",
+	function()
+		local karada = readSource("src/server/Services/KaradaService.luau")
+		expect(string.find(karada, "function KaradaService.readyBodyOf(", 1, true) ~= nil).toBe(true)
+		expect(string.find(karada, "assembledEvent:Fire(id)", 1, true) ~= nil).toBe(true)
+
+		local event = readSource("src/server/Services/EventSceneService.luau")
+		-- 組んでいる途中でも待たない（待つと、その間に流したイベントシーンで役者の雛形が無い）
+		expect(string.find(event, "KaradaService.readyBodyOf(characterId)", 1, true) ~= nil).toBe(true)
+		expect(string.find(event, "KaradaService.bodyOf(", 1, true)).toBe(nil)
+		-- EventSceneService.start は KaradaService.start より先に呼ばれるので、組み終えた知らせで替える
+		expect(string.find(event, "KaradaService.assembled:Connect(useBoneBody)", 1, true) ~= nil).toBe(true)
+		-- 骨の体には ApplyDescription を当てない（HipHeight を書き換える）。名札と武器は付ける
+		expect(string.find(event, "ApplyDescription(", 1, true)).toBe(nil)
+		expect(string.find(event, "Appearance.attachNameTag(model, characterId)", 1, true) ~= nil).toBe(true)
+		expect(string.find(event, "Appearance.attachBuki(model, characterId)", 1, true) ~= nil).toBe(true)
+	end
+)

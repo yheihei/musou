@@ -5,7 +5,10 @@
 --
 -- - 全クライアントが、サーバーの時刻で同じ開始時刻から同じ手順を進める（遅れて届いたら、過ぎた手順をすぐに進める）
 -- - 役者は ReplicatedStorage.Yakusha の雛形を自分の画面だけに写して動かす。雛形の Animate にある待機と歩きの
---   モーションを流し、位置を動かして歩かせる（新しいモーションは作らない）
+--   モーションを流し、位置を動かして歩かせる（新しいモーションは作らない）。骨の体の雛形（#139）には Animate が無いので、
+--   Ninja パックの待機と歩き（Motions.locomotionContentOf）を流す。骨の体は HumanoidRigDescription で R15 のモーションを
+--   骨へ移し、HumanoidRootPart と HipHeight の立つ高さも R15 の体と同じ決まり（Karada.rootLiftOf）で組んであるので、
+--   置き方と歩かせ方は R15 の体と同じ
 -- - 再生中は、操作（移動・ジャンプ・攻撃・秘計）を止め、HUD を隠し、上下に黒帯を出し、
 --   プレイヤーのキャラクターと名札を自分の画面で隠す。移動とジャンプは、入力を高い優先度で吸い取り、
 --   自分のキャラクターの歩く速さと跳ぶ高さを 0 にして止める（PlayerModule は StarterPlayer の下にあり、
@@ -22,6 +25,7 @@ local TweenService = game:GetService("TweenService")
 
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local Motions = require(ReplicatedStorage.Shared.Motions)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Dialogue = require(script.Parent.Parent.Dialogue)
 local PartyClient = require(script.Parent.Parent.PartyClient)
@@ -239,7 +243,7 @@ local function showCharacters(playback: Playback)
 	table.clear(playback.hiddenTags)
 end
 
--- 雛形の Animate にあるモーションの ID。folderName は Animate の下のフォルダ（idle、walk）
+-- 雛形の Animate にあるモーションの ID。folderName は Animate の下のフォルダ（idle、walk）。Animate が無ければ（骨の体）nil
 local function animationIdOf(model: Model, folderName: string): string?
 	local animate = model:FindFirstChild("Animate")
 	local holder = animate and animate:FindFirstChild(folderName)
@@ -301,8 +305,8 @@ local function createActor(characterId: string): Actor?
 		model = model,
 		root = root,
 		home = root.CFrame,
-		idleId = animationIdOf(model, "idle"),
-		walkId = animationIdOf(model, "walk"),
+		idleId = Motions.locomotionContentOf("Idle", animationIdOf(model, "idle")),
+		walkId = Motions.locomotionContentOf("Walk", animationIdOf(model, "walk")),
 		idle = nil,
 		walk = nil,
 		tween = nil,

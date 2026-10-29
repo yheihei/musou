@@ -7,6 +7,8 @@
 --   HumanoidRigDescription（R15 の関節を骨に対応づけ、R15 の待機と移動のモーションを骨へ移す）を足す。
 --   組んだ体は ServerStorage.KaradaKumi に置く（kensho/meshy-rig/tools/testplay_jin.luau の buildJin・makeStarter と同じ組み方）
 -- - 立つ高さ・名札・武器は、出現した後に Appearance が骨の体として整える（isBoneBody）
+-- - イベントシーンの役者の雛形（EventSceneService）も、組んだ体の写しで作る。EventSceneService.start は start より先に呼ばれ
+--   （init.server.luau）、組むのを待たずに雛形を作るので、組み終えたことを assembled で知らせ、待たない readyBodyOf で引かせる
 -- - 組めなかった型紙（メッシュを読めない・骨が足りないなど）は warn して、そのキャラクターは R15 の体で出す
 -- - 型紙の無いキャラクターは R15 の体のまま
 -- - 倒れた骨の体は、HumanoidRootPart と char1 の Weld を HipHeight だけ持ち上げ、立っていた高さに残す（keepHeightOnDeath）。
@@ -35,6 +37,10 @@ local WAIT_TIMEOUT = 15
 local bodies: { [string]: Model } = {}
 local pending: { [string]: boolean } = {}
 local failures: { [string]: string } = {}
+
+local assembledEvent = Instance.new("BindableEvent")
+-- 骨の体を組み終えたときに、キャラクター ID で発火する
+KaradaService.assembled = assembledEvent.Event
 
 -- 型紙 template から出現に使う体を組む。組めなければ error
 local function assemble(template: Model): Model
@@ -123,6 +129,11 @@ function KaradaService.bodyOf(characterId: string): Model?
 	while pending[characterId] and os.clock() - started < WAIT_TIMEOUT do
 		task.wait()
 	end
+	return bodies[characterId]
+end
+
+-- キャラクター characterId の、組み終えた骨の体（bodyOf と違って待たない）。型紙が無い・組めなかった・組んでいる途中なら nil
+function KaradaService.readyBodyOf(characterId: string): Model?
 	return bodies[characterId]
 end
 
@@ -216,6 +227,9 @@ function KaradaService.start()
 				warn(`KaradaService: {id} の骨の体を組めなかったので、R15 の体で出す: {result}`)
 			end
 			pending[id] = nil
+			if ok then
+				assembledEvent:Fire(id)
+			end
 		end)
 	end
 end

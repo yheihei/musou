@@ -101,8 +101,10 @@ test(
 			-- 名札の縁取りはキャラクターの色のまま
 			"label.TextStrokeColor3 = Colors.Character[characterId] or FALLBACK_COLOR",
 		})
-		-- 役者の雛形は色を渡さない
+		-- 役者の雛形（骨の体を組めていないキャラクターの仮の見た目。#139）は色を渡さない
 		local eventPath = "src/server/Services/EventSceneService.luau"
-		expectLines(eventPath, readSource(eventPath), { "pcall(Appearance.createModel, characterId)" })
+		local event = readSource(eventPath)
+		expectLines(eventPath, event, { "return Appearance.createModel(characterId)" })
+		expect(countOf(event, "Appearance.createModel(")).toBe(1)
 	end
 )

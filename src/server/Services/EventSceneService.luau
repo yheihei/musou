@@ -1,6 +1,6 @@
 --!strict
 -- イベントシーンの役者とカメラの位置を区画の目印から読み、PlayEventScene に添えてクライアントへ渡す（ADR 0006）。
--- 役者の見た目の雛形（Appearance の仮の見た目のモデル）を ReplicatedStorage.Yakusha に置き、クライアントが写して動かす。
+-- 役者の見た目の雛形を ReplicatedStorage.Yakusha に置き、クライアントが写して動かす。
 -- 台本は ReplicatedStorage.Shared.EventScenes、再生はクライアントの EventSceneController が行う。
 --
 -- - 目印は <区画>.Mejirushi.EventScene.<シーン ID> の Camera（ショットの名前）と Yakusha（役者の名前）のパーツ
@@ -9,7 +9,15 @@
 --   目印の無いショットは、1番の出撃地点の後ろの上から前を見る位置にする（どちらも警告を出す）
 -- - 出撃したプレイヤーの役者（Player1〜Player4）は、出撃した順のメンバーが今使っているキャラクターを演じる
 -- - 雛形は起動時に全キャラクターの分を作る。台本に出る NPC の雛形が無ければ流す前に作る
+-- - 雛形の見た目は戦場と同じにする。骨の体（#139）を組み終えたキャラクター（今は刃）は KaradaService が組んだ体の写しに
+--   名札と武器を付け、ほかは Appearance の仮の見た目（R15）にする。骨の体をまだ組んでいる途中（起動の直後）なら、
+--   組み終わりを待たずに仮の見た目の雛形を先に置き、組み終えたら（KaradaService.assembled）骨の体の雛形に替える。
+--   待つと、その間に流したイベントシーンでは雛形が無く、クライアントが雛形を待ったうえで役者を出せないので、出撃の流れと
+--   役者を欠かさない方を選んだ（KaradaService.start はこの start より後に呼ばれる。init.server.luau）。
+--   組めなかったキャラクターと型紙の無いキャラクターは仮の見た目のまま
+-- - 窓口の DumpYakusha で、雛形ごとに骨の体か・立つ高さ・Animate・名札・武器を JSON で読む（確認用）
 
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
@@ -18,7 +26,9 @@ local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Stages = require(ReplicatedStorage.Shared.Stages)
+local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local HaichiService = require(script.Parent.HaichiService)
+local KaradaService = require(script.Parent.KaradaService)
 local KukakuService = require(script.Parent.KukakuService)
 local PlayerService = require(script.Parent.PlayerService)
 local StageService = require(script.Parent.StageService)
@@ -51,6 +61,26 @@ local FALLBACK_LOOK_UP = 3
 
 local folder: Folder
 
+-- 骨の体の役者の雛形。組んだ骨の体 body の写しに、名札と武器を付ける（Appearance.createModel と同じく。
+-- applyToCharacter の ApplyDescription は当てないので、HipHeight は組んだときの値のまま）
+local function boneTemplateOf(characterId: string, body: Model): Model
+	local model = body:Clone()
+	model.Name = characterId
+	model:SetAttribute("CharacterId", characterId)
+	Appearance.attachNameTag(model, characterId)
+	Appearance.attachBuki(model, characterId)
+	return model
+end
+
+-- 役者の雛形を作る。骨の体を組み終えていればその写し、ほかは仮の見た目（R15）
+local function createTemplate(characterId: string): Model
+	local body = KaradaService.readyBodyOf(characterId)
+	if body then
+		return boneTemplateOf(characterId, body)
+	end
+	return Appearance.createModel(characterId)
+end
+
 -- 役者の雛形を返す。無ければ作る
 local function ensureTemplate(characterId: string): Model?
 	local existing = folder:FindFirstChild(characterId)
@@ -61,7 +91,7 @@ local function ensureTemplate(characterId: string): Model?
 		warn(`EventSceneService: 役者 {characterId} はキャラクターの定義表に無い`)
 		return nil
 	end
-	local ok, model = pcall(Appearance.createModel, characterId)
+	local ok, model = pcall(createTemplate, characterId)
 	if not ok then
 		warn(`EventSceneService: 役者 {characterId} の雛形を作れなかった: {model}`)
 		return nil
@@ -73,6 +103,31 @@ local function ensureTemplate(characterId: string): Model?
 	end
 	model.Parent = folder
 	return model
+end
+
+-- 骨の体を組み終えたキャラクターの雛形を、骨の体の雛形に替える（先に置いた仮の見た目の雛形は外す。
+-- 仮の見た目を作っている途中なら、作り終えた方が骨の体の雛形を見つけて自分のモデルを捨てる）。
+-- 替える前に写した役者は、そのシーンの終わりまで仮の見た目のまま
+local function useBoneBody(characterId: string)
+	local body = KaradaService.readyBodyOf(characterId)
+	if not body or not Characters.get(characterId) then
+		return
+	end
+	local existing = folder:FindFirstChild(characterId)
+	if existing and existing:IsA("Model") and Appearance.isBoneBody(existing) then
+		return
+	end
+	local ok, model = pcall(boneTemplateOf, characterId, body)
+	if not ok then
+		warn(
+			`EventSceneService: 役者 {characterId} の骨の体の雛形を作れなかったので、仮の見た目のまま: {model}`
+		)
+		return
+	end
+	if existing then
+		existing:Destroy()
+	end
+	model.Parent = folder
 end
 
 -- 目印のフォルダの下のパーツの CFrame を名前で引く
@@ -180,13 +235,45 @@ local function settingFor(stageId: string, sceneId: string, members: { Player })
 	}
 end
 
+local function registerDebugCommands()
+	DebugCommand.register(
+		"DumpYakusha",
+		"",
+		"イベントシーンの役者の雛形（ReplicatedStorage.Yakusha）ごとに、骨の体か（bone）・HipHeight・HumanoidRootPart の高さ"
+			.. "（rootHeight）・Animate があるか・名札の文（nameTag）・武器の ID（buki）を JSON で返す（確認用）",
+		function()
+			local result = {}
+			for _, template in folder:GetChildren() do
+				if not template:IsA("Model") then
+					continue
+				end
+				local humanoid = template:FindFirstChildOfClass("Humanoid")
+				local root = template:FindFirstChild("HumanoidRootPart")
+				local buki = template:FindFirstChild("Buki")
+				result[template.Name] = {
+					bone = Appearance.isBoneBody(template),
+					hipHeight = if humanoid then humanoid.HipHeight else nil,
+					rootHeight = if root and root:IsA("BasePart") then root.Size.Y else nil,
+					animate = template:FindFirstChild("Animate") ~= nil,
+					nameTag = Appearance.nameTagTextOf(template),
+					buki = if buki then buki:GetAttribute("BukiId") else nil,
+				}
+			end
+			return HttpService:JSONEncode(result)
+		end
+	)
+end
+
 function EventSceneService.start()
 	local created = Instance.new("Folder")
 	created.Name = EventSceneService.FOLDER
 	created.Parent = ReplicatedStorage
 	folder = created
 
+	registerDebugCommands()
 	StageService.setSceneSettingProvider(settingFor)
+	-- 骨の体を組み終えたら、その役者の雛形を骨の体に替える
+	KaradaService.assembled:Connect(useBoneBody)
 	-- 雛形は作るのに時間がかかるので、起動時に全キャラクターの分を作っておく
 	task.spawn(function()
 		local ids = {}
