@@ -274,7 +274,7 @@ local function getHumanoid(player: Player): Humanoid?
 end
 
 -- 倒れていないか（キャラクターと Humanoid があり、体力が 0 より多い）。行動を始める入口（入力の受け付け・被弾の反応・
--- ガードカウンター・緊急回避）と同じ判定で、CombatService の奥義の受付も倒れた体を除くのに使う
+-- ガードカウンター・緊急回避・先行入力と続きの行動の開始）と同じ判定で、CombatService の奥義の受付も倒れた体を除くのに使う
 function ActionService.isAlive(player: Player): boolean
 	return getHumanoid(player) ~= nil
 end
@@ -348,7 +348,9 @@ local function onStarted(player: Player, action: string, t: number, timeline: Ac
 end
 
 -- 行動を始めるときのタイムライン。被弾の反応は Config から、ガードはここで、ほかは登録した中身から引く。
--- state は状態遷移が渡すそのときの状態（省いたら今の状態）
+-- state は状態遷移が渡すそのときの状態（省いたら今の状態）。
+-- 被弾の反応のほかは、倒れた体では始めない。倒れる前に受けておいた先行入力（押しっぱなしの通常攻撃の送り直しなど）と、
+-- ガードで受けた硬直の後にガードへ戻る続き（Next）を、致命傷の後に倒れた体で始めないように（入力の受け付けは倒れた体の入力を捨てる）
 local function timelineFor(player: Player, t: number): ActionState.TimelineOf
 	return function(action: string, state: ActionState.State?): ActionState.Timeline?
 		local reaction = REACTIONS[action]
@@ -357,7 +359,7 @@ local function timelineFor(player: Player, t: number): ActionState.TimelineOf
 		end
 		if action == Actions.Guard then
 			-- 空中では始めない。押したままなら着地した後に始まる
-			if not guardHeld[player] or ActionService.isAirborne(player) then
+			if not guardHeld[player] or not getHumanoid(player) or ActionService.isAirborne(player) then
 				return nil
 			end
 			return GUARD
@@ -377,7 +379,15 @@ local function timelineFor(player: Player, t: number): ActionState.TimelineOf
 			return KinkyuKaihi.timeline(KinkyuKaihi.nextCount(chainOf(player), t))
 		end
 		local handler = handlers[action]
-		return if handler then handler.timeline(player, t) else nil
+		if not handler then
+			return nil
+		end
+		-- 中身の判断の後に確かめる（奥義は CombatService が倒れた体を理由 Dead で覚えて断る。窓口の DumpOugi）
+		local timeline = handler.timeline(player, t)
+		if timeline and not getHumanoid(player) then
+			return nil
+		end
+		return timeline
 	end
 end
 
