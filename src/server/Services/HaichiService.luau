@@ -4,6 +4,8 @@
 -- フォルダ（Attribute の KyotenA・KyotenB）に経由点 1、2… を置く。構成と目印の食い違いは警告を出す。
 --
 -- - 構成にあって目印が無い拠点は読み込まない。目印が無いつながりは、拠点の間をまっすぐ結ぶ
+-- - 同じ拠点・つながり・経由点の目印が2個以上あれば（Studio の複製は同じ名前のまま増える）、警告を出してどれか1個だけを使う。
+--   拠点とつながりの重なりは DumpHaichi の warnings にも入る
 -- - 試験用ステージの目印は構成に位置を持ち、テストプレイ中に作る（プレースには保存しない）。
 --   目印が無ければ読み込むときに作り、窓口の PlaceShikenMejirushi でも作り直せる。
 --   イベントシーンのカメラと役者の目印（<区画>.Mejirushi.EventScene）も一緒に作る。
@@ -565,13 +567,21 @@ local function readTsunagari(folder: Instance?, where: string): { LoadedTsunagar
 				table.insert(names, child.Name)
 			end
 		end
-		local numbered, unknown = Mejirushi.sortKeiyuten(names)
+		local numbered, unknown, duplicated = Mejirushi.sortKeiyuten(names)
 		if #unknown > 0 then
 			warn(
 				`HaichiService: {where}のつながりの目印 {route.Name} の経由点の名前 {table.concat(
 					unknown,
 					"、"
 				)} は番号として読めない`
+			)
+		end
+		if #duplicated > 0 then
+			warn(
+				`HaichiService: {where}のつながりの目印 {route.Name} の経由点 {table.concat(
+					duplicated,
+					"、"
+				)} が2個以上ある（1個だけ使う）`
 			)
 		end
 		local keiyuten = {}

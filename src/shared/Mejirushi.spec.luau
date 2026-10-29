@@ -45,10 +45,22 @@ test("メンバーの順番に番号の順で地点を割り当て、足りな�
 end)
 
 test("経由点の名前を番号の順に並べ、番号でない名前は分ける", function()
-	local numbered, unknown = Mejirushi.sortKeiyuten({ "10", "2", "1", "Part", "0" })
+	local numbered, unknown, duplicated = Mejirushi.sortKeiyuten({ "10", "2", "1", "Part", "0" })
 	expect(numbered).toEqual({ "1", "2", "10" })
 	expect(unknown).toEqual({ "0", "Part" })
+	expect(duplicated).toEqual({})
 end)
+
+test(
+	"同じ番号の経由点が2個以上あれば、並べるのは1個だけにして、その番号を返す",
+	function()
+		-- Studio の複製は同じ名前のまま増える。前は同じ点が2回並び、もう1個の経由点は黙って捨てられていた
+		local numbered, unknown, duplicated = Mejirushi.sortKeiyuten({ "2", "1", "2", "3", "1", "2" })
+		expect(numbered).toEqual({ "1", "2", "3" })
+		expect(unknown).toEqual({})
+		expect(duplicated).toEqual({ "1", "2" })
+	end
+)
 
 test("区画の範囲の中かを水平の位置で判定し、縁の上は中に含める", function()
 	-- 1100 × 1400 の範囲（伊賀第1ステージの区画と同じ大きさ）

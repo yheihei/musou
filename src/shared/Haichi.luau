@@ -735,18 +735,22 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 end
 
 -- 構成とプレースの目印を突き合わせ、食い違いを日本語の文で返す。
--- kyotenNames は拠点の目印の名前、tsunagariPairs はつながりの目印のフォルダの両端
+-- kyotenNames は拠点の目印の名前、tsunagariPairs はつながりの目印のフォルダの両端。
+-- 構成の拠点とつながりの目印が2個以上あるとき（Studio の複製は同じ名前のまま増える）も返す。読み込みはどれか1個だけを使う
 function Haichi.compareMejirushi(haichi: Haichi, kyotenNames: { string }, tsunagariPairs: { Tsunagari }): { string }
 	local warnings: { string } = {}
-	local placed: { [string]: boolean } = {}
+	local placed: { [string]: number } = {}
 	for _, name in kyotenNames do
-		placed[name] = true
+		placed[name] = (placed[name] or 0) + 1
 	end
 	local defined: { [string]: boolean } = {}
 	for _, kyoten in haichi.kyoten do
 		defined[kyoten.id] = true
-		if not placed[kyoten.id] then
+		local count = placed[kyoten.id]
+		if not count then
 			table.insert(warnings, `拠点 {kyoten.id} の目印が無い`)
+		elseif count > 1 then
+			table.insert(warnings, `拠点 {kyoten.id} の目印が {count} 個ある（1個だけ使う）`)
 		end
 	end
 	local extra = {}
@@ -760,16 +764,20 @@ function Haichi.compareMejirushi(haichi: Haichi, kyotenNames: { string }, tsunag
 		table.insert(warnings, `目印の拠点 {name} は構成に無い`)
 	end
 
-	local placedPairs: { [string]: boolean } = {}
+	local placedPairs: { [string]: number } = {}
 	for _, pair in tsunagariPairs do
-		placedPairs[Haichi.pairKey(pair.kyotenA, pair.kyotenB)] = true
+		local key = Haichi.pairKey(pair.kyotenA, pair.kyotenB)
+		placedPairs[key] = (placedPairs[key] or 0) + 1
 	end
 	local definedPairs: { [string]: boolean } = {}
 	for _, tsunagari in haichi.tsunagari do
 		local key = Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)
 		definedPairs[key] = true
-		if not placedPairs[key] then
+		local count = placedPairs[key]
+		if not count then
 			table.insert(warnings, `つながり {key} の目印が無い（拠点の間をまっすぐ結ぶ）`)
+		elseif count > 1 then
+			table.insert(warnings, `つながり {key} の目印が {count} 個ある（1個だけ使う）`)
 		end
 	end
 	local extraPairs = {}

@@ -556,6 +556,25 @@ test("構成にあって目印が無いもの、目印にあって構成に無�
 	})
 end)
 
+test(
+	"構成の拠点とつながりの目印が2個以上あれば、数を添えて返す（Studio の複製は同じ名前のまま増える）",
+	function()
+		local haichi = Haichi.get("Test") :: Haichi.Haichi
+		local names = { "MikataHonjin", "Nishi", "Chuo", "Higashi", "TekiHonjin", "Chuo", "Extra", "Extra", "Chuo" }
+		local tsunagariPairs = {}
+		for _, tsunagari in haichi.tsunagari do
+			table.insert(tsunagariPairs, { kyotenA = tsunagari.kyotenA, kyotenB = tsunagari.kyotenB })
+		end
+		-- 向きが逆のフォルダも同じつながりに数える
+		table.insert(tsunagariPairs, { kyotenA = "Nishi", kyotenB = "MikataHonjin" })
+		expect(Haichi.compareMejirushi(haichi, names, tsunagariPairs)).toEqual({
+			"拠点 Chuo の目印が 3 個ある（1個だけ使う）",
+			"目印の拠点 Extra は構成に無い",
+			"つながり MikataHonjin-Nishi の目印が 2 個ある（1個だけ使う）",
+		})
+	end
+)
+
 test("落石地点の目印は、つながりで結ばれた区間を指すものだけ使える", function()
 	local haichi = Haichi.get("Test") :: Haichi.Haichi
 	local usable, problems = Haichi.checkRakusekiChiten(haichi, {

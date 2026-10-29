@@ -101,22 +101,32 @@ function Mejirushi.checkShutsugekiChiten(names: { string }, count: number): Shut
 	return { numbers = numbers, missing = missing, duplicated = duplicated, unknown = unknown }
 end
 
--- 経由点のパーツの名前（1、2…）を番号の順に並べる。番号として読めない名前は2つ目に名前の順で返す
-function Mejirushi.sortKeiyuten(names: { string }): ({ string }, { string })
+-- 経由点のパーツの名前（1、2…）を番号の順に並べる。番号として読めない名前は2つ目に名前の順で返す。
+-- 同じ番号の名前が2個以上あれば（Studio の複製は同じ名前のまま増える）、並べるのは1個だけにし、その名前を3つ目に番号の順で返す
+function Mejirushi.sortKeiyuten(names: { string }): ({ string }, { string }, { string })
 	local numbered = {}
 	local unknown = {}
+	local duplicated = {}
+	local seen: { [string]: boolean } = {}
 	for _, name in names do
 		if string.match(name, "^[1-9]%d*$") then
-			table.insert(numbered, name)
+			if not seen[name] then
+				seen[name] = true
+				table.insert(numbered, name)
+			elseif not table.find(duplicated, name) then
+				table.insert(duplicated, name)
+			end
 		else
 			table.insert(unknown, name)
 		end
 	end
-	table.sort(numbered, function(a, b)
+	local function byNumber(a: string, b: string): boolean
 		return (tonumber(a) :: number) < (tonumber(b) :: number)
-	end)
+	end
+	table.sort(numbered, byNumber)
+	table.sort(duplicated, byNumber)
 	table.sort(unknown)
-	return numbered, unknown
+	return numbered, unknown, duplicated
 end
 
 -- 出撃するメンバーの順番（1から）に使う出撃地点の番号。available は使える番号（番号の順）。
