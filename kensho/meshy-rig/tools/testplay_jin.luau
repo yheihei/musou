@@ -14,7 +14,8 @@
 --    Appearance が骨の体として整える（700e7d2 から。前はここで HipHeight を戻し、武器を手で付けていた）
 -- 4. （700e7d2 から要らない）
 -- 5. サーバーとクライアント: クリップを KeyframeSequenceProvider に登録して一時 ID を作り（registerClips）、サーバーは窓口の
---    SetMotion で骨の体の項目（TESTS）に一時 ID と区間を入れる（setTests）。クライアントも同じクリップを登録する
+--    SetMotion で骨の体の項目（_G.JinTests。jin_bundle.luau が Motions.luau の MeshySources から作る）に一時 ID と区間を
+--    入れる（setTests）。クライアントも同じクリップを登録する
 --    （registerOnClient。一時 ID は登録した側でしか読めない）。流すのはゲームの MotionController で、区間・抜き方・切り替えは
 --    通常の行動と同じ（#139 の PM判断 2026-10-29 17:45。前はここで別の流し方 hookClient を付けていた）。
 --    登録の一時 ID はクリップの中身で決まるので、サーバーとクライアントで同じになる（2026-10-29 の Studio で確かめた）。
@@ -66,8 +67,9 @@ local function buildJin()
 	return model
 end
 
--- クリップの文字列から KeyframeSequence を作る。stripXZ なら腰（Hips）の水平の移動を最初のコマの値にそろえる
-local function buildClip(text, stripXZ)
+-- クリップの文字列から KeyframeSequence を作る。strip が "xz" なら腰（Hips）の水平の移動を、"all" なら移動をすべて、
+-- 最初のコマの値にそろえる（Motions.luau の strip。nil なら抜かない）
+local function buildClip(text, strip)
 	local ls = string.split(text, "\n")
 	local s = string.split(ls[1], "\t")
 	local sequence = Instance.new("KeyframeSequence")
@@ -90,9 +92,12 @@ local function buildClip(text, stripXZ)
 			if value ~= "-" then
 				local name = order[j]
 				local t = nums(value)
-				if name == "Hips" and stripXZ then
-					firstHips = firstHips or t
+				if name == "Hips" and strip then
+					firstHips = firstHips or table.clone(t)
 					t[1], t[3] = firstHips[1], firstHips[3]
+					if strip == "all" then
+						t[2] = firstHips[2]
+					end
 				end
 				local pose = Instance.new("Pose")
 				pose.Name = name
@@ -113,7 +118,7 @@ local function placeClips(model)
 	saves.Name = "RBX_ANIMSAVES"
 	saves.Parent = ServerStorage
 	for _, text in _G.ClipData do
-		local sequence, holderName = buildClip(text, false)
+		local sequence, holderName = buildClip(text, nil)
 		local holder = saves:FindFirstChild(holderName) or Instance.new("ObjectValue")
 		holder.Name = holderName
 		holder.Value = model
@@ -223,35 +228,24 @@ local function shareClips()
 end
 
 -- ===== 5（サーバーとクライアント）=====
--- 試作で流す骨の体の項目（窓口の SetMotion の項目の名前）と、クリップと区間。攻撃は id004（刀セットの唐竹割り）の
--- 0.3〜1.7 秒を通常攻撃の1〜6段に、被弾は id182 の 0.5〜0.9 秒をのけぞりに、0.95〜1.0 秒をダウンに当てる。
--- どれも試作の代用で、手裏剣セットの本来のクリップ（219・179 など）ではない
-local TESTS = {
-	{ label = "Shuriken Attack 1", clip = "id004", from = 0.3, to = 1.7 },
-	{ label = "Shuriken Attack 2", clip = "id004", from = 0.3, to = 1.7 },
-	{ label = "Shuriken Attack 3", clip = "id004", from = 0.3, to = 1.7 },
-	{ label = "Shuriken Attack 4", clip = "id004", from = 0.3, to = 1.7 },
-	{ label = "Shuriken Attack 5", clip = "id004", from = 0.3, to = 1.7 },
-	{ label = "Shuriken Attack 6", clip = "id004", from = 0.3, to = 1.7 },
-	{ label = "Shuriken Flinch", clip = "id182", from = 0.5, to = 0.9 },
-	{ label = "Shuriken Down", clip = "id182", from = 0.95, to = 1.0 },
-}
-
--- クリップの文字列 texts（名前ごと）を登録し、名前ごとの一時 ID を返す。腰の水平の移動は最初のコマにそろえる
+-- クリップの文字列 texts（名前ごと）を登録し、名前ごとの一時 ID を返す。腰の移動は、名前の後ろの抜き方（id508@all なら
+-- all、付いていなければ xz）で最初のコマにそろえる
 local function registerClips(texts)
 	local provider = game:GetService("KeyframeSequenceProvider")
 	local ids = {}
 	for name, text in texts do
-		ids[name] = provider:RegisterKeyframeSequence((buildClip(text, true)))
+		local strip = string.match(name, "@(%a+)$") or "xz"
+		ids[name] = provider:RegisterKeyframeSequence((buildClip(text, strip)))
 	end
 	return ids
 end
 
--- サーバー: 窓口の SetMotion で、骨の体の項目に一時 ID ids と区間を入れる。窓口の返す文を並べて返す
-local function setTests(ids)
+-- サーバー: 窓口の SetMotion で、骨の体の項目 tests（{ label, clip, from, to }。jin_bundle.luau が _G.JinTests に置く）に
+-- 一時 ID ids と区間を入れる。窓口の返す文を並べて返す
+local function setTests(ids, tests)
 	local command = game:GetService("ServerStorage").DebugCommand
 	local lines = {}
-	for _, t in TESTS do
+	for _, t in tests do
 		table.insert(lines, command:Invoke("SetMotion", t.label, ids[t.clip], tostring(t.from), tostring(t.to), "Bone"))
 	end
 	return lines

@@ -6,7 +6,7 @@
 --   （B|名前|親|x,y,z,qx,qy,qz,qw。Bone.CFrame、縮めた後のスタッド）
 -- - clipText は S（名前・Loop・Priority・保存先・元の Keyframe の数・最後の時刻）、O（Pose の名前と親の並び）、
 --   K（時刻と、O の並びの Pose の CFrame。無い Pose は -）。コマ/秒で間引き（送る文字数を減らすため）、区間の外の Keyframe は
---   書かない（時刻は元のまま）
+--   区間の両端を挟む1つずつだけ書く（時刻は元のまま）
 -- - メッシュとテクスチャは、取り込みでアップロードされた ID。テストプレイの中で AssetService:CreateMeshPartAsync で組む
 -- - 数は有効数字 4 桁（クリップ）・6 桁（モデル）。差の角度は 0.1 度より小さく変わる
 
@@ -129,11 +129,24 @@ function FbxData.clipText(game: any, what: string, fps: number, from: number, to
 		)
 	)
 	table.insert(lines, "O\t" .. table.concat(header, ";"))
-	local last = -1
+	-- 区間の頭の手前（頭ちょうどを含む）と終わりの先（終わりちょうどを含む）の Keyframe も書き、区間の端まで補間できるようにする
+	-- （クリップ編集のクリップは 30 コマ/秒なので、頭や終わりが Keyframe の上にあるとは限らない）
+	local startIndex, stopIndex = 1, #keyframes
 	for index, keyframe in keyframes do
+		if keyframe.Time <= from + 1e-4 then
+			startIndex = index
+		end
+	end
+	for index = #keyframes, 1, -1 do
+		if keyframes[index].Time >= to - 1e-4 then
+			stopIndex = index
+		end
+	end
+	local last = -1
+	for index = startIndex, stopIndex do
+		local keyframe = keyframes[index]
 		local t = keyframe.Time
-		local inside = t >= from - 1e-4 and t <= to + 1e-4
-		if inside and (last < 0 or t - last >= 1 / fps - 1e-3 or index == #keyframes) then
+		if last < 0 or t - last >= 1 / fps - 1e-3 or index == stopIndex then
 			last = t
 			local byName = {}
 			for _, pose in keyframe:GetDescendants() do
