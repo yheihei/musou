@@ -287,7 +287,7 @@ musou のテストプレイの中に道具を読み込んで測った（プレ�
 musou のテストプレイの中に組み直して、上の「取り込んだ FBX で確かめる」の表の 1・2・4・5 行目を流した。
 元の `meshy-rig.rbxl` は開かず、SHA-256 は前後で `ea36193…` のまま。Edit とプレースは変えていない（テストプレイを止めれば消える）。
 
-- 読み出しは `tools/fbx_testplay.luau`（Lune）、組み直しと出撃の手順は `tools/testplay_jin.luau`
+- 読み出しは `tools/fbx_testplay.luau`（Lune。文字列の形は `tools/fbx_data.luau`）、組み直しと出撃の手順は `tools/testplay_jin.luau`
 - メッシュ（`rbxassetid://75690748310854`）とテクスチャ（`rbxassetid://126465965532045`）は取り込みでアップロードされた ID で、
   `AssetService:CreateMeshPartAsync` でテストプレイの中に組める
 - 縮める前の大きさ（170 スタッド）で組んで `ScaleTo(1/34)` すると、`Scale` 0.0294・大きさ 4.26×5×1.83・骨の位置が保存したものと同じになる
@@ -345,9 +345,32 @@ musou のテストプレイの中に組み直して、上の「取り込んだ F
 | 命中・撃破 | 窓口の下忍（体力 30）が 30 → 17.27 → 4.54 → -6.92 の3発で倒れる。R15 の体でも同じ値 |
 | 被ダメージ | `Damage yhei_hei 10 Flinch` は刃も R15 もダメージ 8.93・押し戻し 0.50 スタッド 0.12 秒・312.0 → 303.1 |
 
-- 名札は付かない（`Head` の部品が無い）。ゲームの `attachBuki` も `RightHand` の部品が無くて武器を付けない（上の表は手で付けた）
+- 名札は付かない（`Head` の部品が無い）。ゲームの `attachBuki` も `RightHand` の部品が無くて武器を付けない（上の表は手で付けた）。
+  立つ高さ・名札・武器は `700e7d2` でゲームが骨の体として整えるようにした
 - 画面は `docs/shots/139/2026-10-29-taiki.jpg`・`hashiri.jpg`・`kogeki.jpg`・`hidan.jpg`（被弾は止めて撮った）
 - 本人の操作・手触り・実画面での見え方の合否は未確認
+
+### 刃1体の試作をもう一度流す（`tools/jin_bundle.luau`）
+
+試作を流し直すときは、別の Studio で検証用プレースを開いて刃を貼る代わりに、写しから貼る2本を作る。
+新しいアップロードはしない（メッシュとテクスチャは取り込みでアップロード済みの ID を読む）。Edit とプレースも変えない。
+
+```bash
+cp ~/musou-work/meshy-rig/meshy-rig.rbxl <scratchpad>/copy.rbxl
+lune run kensho/meshy-rig/tools/jin_bundle <scratchpad>/copy.rbxl <scratchpad>/bundle
+```
+
+| 手順 | 期待動作 |
+|---|---|
+| musou のテストプレイを始め、`<scratchpad>/bundle/jin_server.luau` の中身をコマンドバー（サーバー表示）に貼って打つ | 出力に「StarterCharacter を刃にした（関節 22/22・骨 23）。Shutsugeki で出撃する」 |
+| サーバー表示: `print(game.ServerStorage.DebugCommand:Invoke("Shutsugeki", "yhei_hei", "Test"))` | 「Test に出撃した（yhei_hei、フェーズ Battle）」。刃の体で出て、名札「刃」・右手の手裏剣・立つ高さ 2 はゲームが付ける（`700e7d2`） |
+| `jin_client.luau` の中身をコマンドバー（クライアント表示）に貼って打つ | 「刃の体に一時のクリップを付けた（…）」 |
+| クリックで通常攻撃、サーバー表示で `print(game.ServerStorage.DebugCommand:Invoke("Damage", "yhei_hei", "10", "Flinch"))` | 攻撃は id004 の 0.3〜1.7 秒、のけぞりは id182 の 0.5〜0.9 秒が流れる |
+| テストプレイを止める | 刃・StarterCharacter・一時のクリップは消える |
+
+- 攻撃と被弾は試作の代用で、通常の出撃のモーションではない。武器種の行動の ID は 0 のままで、`jin_client.luau` を打たなければ待機と走り（Ninja パック）だけが流れる
+- 2026-10-29 16時台の Studio で、`jin_server.luau` のデータ（モデル 1762 字・id004 17978 字・id182 7924 字）を手元と同じハッシュで送って流し、上の表の値を確かめた。攻撃1〜3段はどれも id004 の 0.3 秒から、のけぞりは id182 の 0.5 秒から 0.9 秒まで流れ、窓口の下忍は 30 → -6.92 の3発で倒れた（前の回と同じ）
+- `jin_server.luau` は約 38KB。コマンドバーに一度に貼れるかは確かめていない（Studio では execute_luau で送った）
 
 ## 分かったこと（2026-10-18、保存したプレースの写しを Lune で読んだ）
 

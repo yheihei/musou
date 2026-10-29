@@ -1,16 +1,20 @@
 --!nocheck
 --# selene: allow(global_usage)
 -- #16・#139 で、musou のテストプレイの中に実FBX の刃を組み直す手順（2026-10-29）。コマンドバーか execute_luau で、
--- 区切りごとに打つ。テストプレイを止めれば消える（Edit とプレースは変えない）。データは fbx_testplay.luau の出力で、
+-- 区切りごとに打つ。テストプレイを止めれば消える（Edit とプレースは変えない）。データは fbx_data.luau の文字列で、
 -- 打つ前に _G.JinModelData（model）と _G.ClipData.id004 など（クリップ）に、文字列で入れておく（サーバー）。
+-- 刃を操作キャラクターにして試すだけ（3 と 5）なら、jin_bundle.luau がデータとこの手順をまとめた2本を作る。
 --
--- 1. サーバー: 刃を workspace.Jin に組む（取り込んだときと同じ縮尺 1/34・大きさ・骨）。
---    クリップは ServerStorage.RBX_ANIMSAVES["rig.rigged_character_fbx"] に置き、Jin.AnimSaves から指す（MeshyRig の探し方）
--- 2. サーバー: MeshyRig（server/MeshyRig/init.luau のコメントを除いたもの。末尾で _G.MeshyRig に入れる）の
+-- 1. サーバー: 刃を workspace.Jin に組む（取り込んだときと同じ縮尺 1/34・大きさ・骨）
+-- 2. サーバー（#16 の比べ方だけ）: クリップを ServerStorage.RBX_ANIMSAVES["rig.rigged_character_fbx"] に置き、Jin.AnimSaves
+--    から指す（MeshyRig の探し方）。MeshyRig（server/MeshyRig/init.luau のコメントを除いたもの。末尾で _G.MeshyRig に入れる）の
 --    saves・map・fukuro を流す（README の「取り込んだ FBX で確かめる」の表の 1・2・4・5 行目）
--- 3. サーバー: 刃に HumanoidRootPart と Humanoid を足して StarterPlayer.StarterCharacter にし、Shutsugeki で出撃する
--- 4. サーバー: HipHeight を 2 に戻し（ApplyDescription が -1 にする）、武器を右手の骨に RigidConstraint で付ける
--- 5. クライアント: クリップを登録して、行動の Attribute（ActionStartedAt）が変わったら攻撃・被弾の区間を流す
+-- 3. サーバー: 刃に HumanoidRootPart と Humanoid と HumanoidRigDescription を足して StarterPlayer.StarterCharacter にし、
+--    クリップの文字列を ReplicatedStorage の StringValue に置いて、Shutsugeki で出撃する。立つ高さ・名札・武器は、ゲームの
+--    Appearance が骨の体として整える（700e7d2 から。前はここで HipHeight を戻し、武器を手で付けていた）
+-- 4. （700e7d2 から要らない）
+-- 5. クライアント: クリップを登録して、行動の Attribute（ActionStartedAt）が変わったら攻撃・被弾の区間を流す。
+--    これはゲームの MotionController の代わりの一時の流し方で、武器種の行動の ID は 0 のまま（通常の出撃では流れない）
 
 -- ===== 1（サーバー）=====
 local function nums(s)
@@ -119,8 +123,49 @@ local function placeClips(model)
 end
 
 -- ===== 3（サーバー）=====
+-- R15 の関節と刃の骨（MeshyRig.JOINTS と同じ。MeshyRig を送らずに済むよう写した）
+local JOINTS = {
+	Root = "Hips",
+	Waist = "Spine02",
+	Spine = "Spine01",
+	Chest = "Spine",
+	Neck = "neck",
+	HeadBase = "Head",
+	LeftClavicle = "LeftShoulder",
+	LeftShoulder = "LeftArm",
+	LeftElbow = "LeftForeArm",
+	LeftWrist = "LeftHand",
+	RightClavicle = "RightShoulder",
+	RightShoulder = "RightArm",
+	RightElbow = "RightForeArm",
+	RightWrist = "RightHand",
+	LeftHip = "LeftUpLeg",
+	LeftKnee = "LeftLeg",
+	LeftAnkle = "LeftFoot",
+	LeftToeBase = "LeftToeBase",
+	RightHip = "RightUpLeg",
+	RightKnee = "RightLeg",
+	RightAnkle = "RightFoot",
+	RightToeBase = "RightToeBase",
+}
+
+-- HumanoidRigDescription で R15 の待機・走りを骨へ移す（MeshyRig.map と同じ）。対応づけた関節の数を返す
+local function describeRig(character)
+	local description = Instance.new("HumanoidRigDescription")
+	local count = 0
+	for joint, boneName in JOINTS do
+		local bone = character:FindFirstChild(boneName, true)
+		if bone and bone:IsA("Bone") then
+			description[joint] = bone
+			count += 1
+		end
+	end
+	description.Parent = character
+	return count
+end
+
 -- 体の正面は char1 の -Z（MeshyRig.map の「体の正面」が 0 度）。char1 の中心は足もとから 2.5、HumanoidRootPart（2×2×1）の
--- 中心は 3 なので、HipHeight は 2
+-- 中心は 3 なので、HipHeight は 2。対応づけた関節の数も返す
 local function makeStarter(base)
 	local character = base:Clone()
 	character.Name = "StarterCharacter"
@@ -151,38 +196,26 @@ local function makeStarter(base)
 	humanoid.HipHeight = 2
 	humanoid.RequiresNeck = false
 	humanoid.Parent = character
+	Instance.new("Animator").Parent = humanoid
 	character.PrimaryPart = root
-	_G.MeshyRig.map(character) -- HumanoidRigDescription で R15 の待機・走りを骨へ移す
+	local count = describeRig(character)
+	local old = game:GetService("StarterPlayer"):FindFirstChild("StarterCharacter")
+	if old then
+		old:Destroy()
+	end
 	character.Parent = game:GetService("StarterPlayer")
-	return character
+	return character, count
 end
 
--- ===== 4（サーバー。出撃の後）=====
-local function fixSpawned(player)
-	local character = player.Character
-	character.Humanoid.HipHeight = 2
-	local hand = character.char1:FindFirstChild("RightHand", true)
-	local mount = Instance.new("Bone")
-	mount.Name = "BukiMount"
-	mount.CFrame = CFrame.new(0, 0.12, 0) * CFrame.Angles(math.rad(-90), 0, 0)
-	mount.Parent = hand
-	local buki = game:GetService("ReplicatedStorage").Weapons.Shuriken:Clone()
-	for _, p in buki:GetDescendants() do
-		if p:IsA("BasePart") then
-			p.Anchored = false
-			p.CanCollide = false
-			p.CanQuery = false
-			p.Massless = true
-		end
+-- クリップの文字列を、クライアントが読めるよう ReplicatedStorage の StringValue（KenshoClip_id004 など）に置く
+local function shareClips()
+	local rs = game:GetService("ReplicatedStorage")
+	for name, text in _G.ClipData do
+		local value = rs:FindFirstChild(`KenshoClip_{name}`) or Instance.new("StringValue")
+		value.Name = `KenshoClip_{name}`
+		value.Value = text
+		value.Parent = rs
 	end
-	local handle = buki.Handle
-	buki.PrimaryPart = handle
-	buki:PivotTo(mount.WorldCFrame * handle.Grip.CFrame:Inverse() * handle.CFrame:ToObjectSpace(buki:GetPivot()))
-	local constraint = Instance.new("RigidConstraint")
-	constraint.Attachment0 = mount
-	constraint.Attachment1 = handle.Grip
-	constraint.Parent = handle
-	buki.Parent = character
 end
 
 -- ===== 5（クライアント）=====
@@ -228,6 +261,6 @@ return {
 	buildJin = buildJin,
 	placeClips = placeClips,
 	makeStarter = makeStarter,
-	fixSpawned = fixSpawned,
+	shareClips = shareClips,
 	hookClient = hookClient,
 }
