@@ -1,26 +1,28 @@
 --!strict
--- #139 の刃1体の試作を、musou のテストプレイで組み直す2本（サーバーとクライアント）を作る（2026-10-29）。
--- 検証用プレースの写し（rbxl）から刃のモデル・骨と、試作で流すクリップの区間を読み、testplay_jin.luau の手順と一緒に書く。
--- 別の Studio で検証用プレースを開いたり、Workspace へ貼ったりせずに試せる。新しいアップロードはしない（メッシュとテクスチャは
--- 取り込みでアップロード済みの ID を CreateMeshPartAsync で読む）。
+-- #139 の刃1体の試作のクリップを、musou のテストプレイで一時 ID にして流す2本（サーバーとクライアント）を作る（2026-10-29）。
+-- 検証用プレースの写し（rbxl）から試作で流すクリップの区間を読み、testplay_jin.luau の手順と一緒に書く。
+-- 別の Studio で検証用プレースを開いたり、Workspace へ貼ったりせずに試せる。新しいアップロードはしない。
+-- 刃の体は、ゲームが骨の体の型紙（ServerStorage.Karada.Jin。assets/karada）から出す（KaradaService）。
 --
 -- 使い方（リポジトリの直下で。元のプレースではなく写しを渡す。rbxl は読むだけ）:
 --   lune run kensho/meshy-rig/tools/jin_bundle <rbxl> <出力のフォルダ>
 --
--- - <出力>/jin_server.luau: テストプレイのサーバー（コマンドバーのサーバー表示か execute_luau の Server）で1回打つ。刃を
---   StarterPlayer.StarterCharacter にし、クリップの文字列を ReplicatedStorage に置き、クリップを登録した一時 ID を窓口の
---   SetMotion で骨の体の項目（_G.JinTests）に入れる。打った後に Shutsugeki で出撃する
+-- - <出力>/jin_server.luau: テストプレイのサーバー（コマンドバーのサーバー表示か execute_luau の Server）で1回打つ。
+--   クリップの文字列を ReplicatedStorage に置き、クリップを登録した一時 ID を窓口の SetMotion で骨の体の項目（_G.JinTests）に
+--   入れる。打った後に Shutsugeki で出撃する
 -- - <出力>/jin_server_parts/01.luau〜: jin_server.luau と同じことを、1 本 30KB までに分けたもの（クリップが 20 本で全体が
 --   約 380KB になるため）。サーバーで打つ。欠片の長さと照合値を受け取った側で確かめ、崩れた本だけ打ち直せる。最後の本は
---   ほかをすべて打った後に打ち、欠片をつないで刃を組んで差し替える
+--   ほかをすべて打った後に打ち、欠片をつないで差し替える
 -- - <出力>/jin_client.luau: クライアントで1回打つ（出撃の前でも後でもよい）。同じクリップをクライアントでも登録する
 --   （一時 ID は登録した側でしか読めない）。流すのはゲームの MotionController（#139 の PM判断 2026-10-29 17:45）
 -- - 項目は、刃（Characters.luau の Jin）の武器種（手裏剣セット）の行動と奥義（火遁）の MeshySources（Motions.luau）の
 --   クリップと区間のとおり（1〜6段・C1〜C6・ジャンプ攻撃・ガード・ガードの被弾・緊急回避・のけぞり・ダウン・起き上がり・火遁）。
 --   クリップ編集に取り込んだクリップ（元クリップ）を、縮尺は掛けずに、腰の移動だけ項目の strip のとおり MeshyRig.stripRoot と
 --   同じ抜き方（Hips の骨の休息の向きで見て 0 にそろえる）で抜いて流す。骨の体へ公開する写しと同じ形
--- - 一時のクリップはテストプレイの間だけの代わりで、公開した ID ではない。武器種の行動の ID（Motions.luau）は 0 のまま
--- - テストプレイを止めれば刃も StarterCharacter も窓口の差し替えも消える（Edit とプレースは変えない）
+-- - 20 項目の骨の体の ID（Motions.luau の BoneBukishu.Shuriken・BoneOugi.Katon）は、同じ抜き方の写しを 2026-10-30 に
+--   公開した ID。窓口の差し替えは ID より先に流れるので、打つと公開した ID の代わりにここの一時のクリップが流れる
+--   （公開した ID に戻すときは SetMotion off）。一時のクリップはテストプレイの間だけ
+-- - テストプレイを止めれば窓口の差し替えも登録した一時のクリップも消える（Edit とプレースは変えない）
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -39,11 +41,6 @@ local placePath, outDir = process.args[1], process.args[2]
 assert(placePath and outDir, "引数は <rbxl> <出力のフォルダ>")
 assert(fs.isFile(SOURCE), `{SOURCE} が無い（リポジトリの直下で打つ）`)
 local game = roblox.deserializePlace(fs.readFile(placePath))
-
-local function long(text: string): string
-	assert(not string.find(text, "]==]", 1, true), "文字列に ]==] がある")
-	return "[==[" .. text .. "]==]"
-end
 
 -- クリップの文字列はタブで区切るので、貼るときにタブが崩れないよう、\t と \n の1行の文字列にする
 local function quoted(text: string): string
@@ -83,8 +80,6 @@ for _, slot in Motions.meshySlots("Ougi") do
 	end
 end
 
-local model = FbxData.modelText(game)
-local boneCount = #string.split(model, "\n") - 1
 -- 腰の移動は、公開する写しと同じ MeshyRig.stripRoot の抜き方で、ここで抜いておく（テストプレイの中では抜かない）
 local hipsRest = FbxData.hipsRest(game, "Jin")
 local clipTexts, clipLines = {}, {}
@@ -98,24 +93,18 @@ for _, t in tests do
 	table.insert(testLines, `\t\{ label = "{t.label}", clip = "{t.clip}", from = {t.from}, to = {t.to} },`)
 end
 
--- 刃を組んで出撃の準備をし、クリップを登録して差し替える（_G.ClipData を入れた後に打つ）。ゲームに刃の骨の体の型紙
--- （ServerStorage.Karada.Jin。assets/karada）があれば、刃を選んだ人はゲームが骨の体で出すので、StarterCharacter は置かない
--- （置くと、ほかのキャラクターを選んだ人も刃の体になる）
+-- クリップを登録して差し替える（_G.ClipData を入れた後に打つ）。刃の体はゲームが骨の体の型紙（ServerStorage.Karada.Jin）から
+-- 刃を選んだ人だけに出すので、StarterCharacter は置かない（置くと、ほかのキャラクターを選んだ人も刃の体になる）。
+-- 型紙が無いプレース（main を同期していない）では、差し替えた骨の体の項目を流す体が出ないので、そう知らせる
 local run = table.concat({
-	`_G.JinModelData = {long(model)}`,
 	"_G.JinTests = {",
 	table.concat(testLines, "\n"),
 	"}",
 	steps,
 	"T.shareClips()",
 	'local karada = game:GetService("ServerStorage"):FindFirstChild("Karada")',
-	'if karada and karada:FindFirstChild("Jin") then',
-	'\tprint("刃の体は、ゲームが骨の体の型紙（ServerStorage.Karada.Jin）から出す（StarterCharacter は置かない）")',
-	"else",
-	"\tlocal jin = T.buildJin()",
-	"\tlocal _, count = T.makeStarter(jin)",
-	"\tjin:Destroy()",
-	`\tprint(\`StarterCharacter を刃にした（関節 \{count}/22・骨 {boneCount}）\`)`,
+	'if not (karada and karada:FindFirstChild("Jin")) then',
+	'\twarn("ServerStorage.Karada.Jin（骨の体の型紙）が無い。main を同期したプレースで打つ（刃が骨の体で出ず、差し替えは流れない）")',
 	"end",
 	"for _, line in T.setTests(T.registerClips(_G.ClipData), _G.JinTests) do",
 	"\tprint(line)",
@@ -133,7 +122,7 @@ local server = table.concat({
 }, "\n")
 
 -- 1回に送る量を抑えた分け方（execute_luau は 1 回 30KB 前後で送れた）。クリップの文字列を行の区切りで切った欠片を
--- _G.ClipPieces に置く本を並べ、最後の本で欠片をつないで _G.ClipData にし、刃を組んで差し替える。欠片には長さと照合値
+-- _G.ClipPieces に置く本を並べ、最後の本で欠片をつないで _G.ClipData にし、差し替える。欠片には長さと照合値
 -- （Adler-32）を添え、受け取った側で確かめる。崩れた本はその本だけ打ち直せる（最後の本の前なら、どの順に打ってもよい）
 local PART_LIMIT = 30000
 local PUT = table.concat({

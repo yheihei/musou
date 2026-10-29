@@ -1,7 +1,7 @@
 --!strict
 -- #16・#139 の検証用プレース（rbxl）の写しから、取り込んだ実FBX の刃（Workspace.Jin）とクリップ編集のクリップを、
 -- musou のテストプレイの中で組み直すための文字列にする（2026-10-29）。組み直しは testplay_jin.luau。
--- 刃を操作キャラクターにして試すだけなら、jin_bundle.luau が貼る2本をまとめて作る。
+-- 刃の試作のクリップを一時 ID で流すだけなら、jin_bundle.luau が貼る2本をまとめて作る（刃の体はゲームが型紙から出す）。
 --
 -- 使い方（リポジトリの直下で。元のプレースではなく写しを渡す。rbxl は読むだけ）:
 --   lune run kensho/meshy-rig/tools/fbx_testplay <rbxl> model <出力>

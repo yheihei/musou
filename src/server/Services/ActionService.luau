@@ -804,35 +804,49 @@ local function registerDebugCommands()
 		"DumpMotions",
 		"[Shuriken|Katana|Ougi|Genin]",
 		"モーションの取得元（Motions.luau の MeshySources）を JSON で返す。引数なしなら、Roblox へ公開する Meshy のクリップごとに"
-			.. "番号・名前・長さ（秒）・使う項目（slots）・項目に入っている ID（ids。0 は除く）を並べ、ID の入ったクリップの数（published）を添える。"
+			.. "番号・名前・長さ（秒）・使う項目（slots）・項目に入っている R15 の体の ID（ids）と骨の体の ID（boneIds。どちらも 0 は除く）を並べ、"
+			.. "R15 の体の ID の入ったクリップの数（published）と骨の体の ID の入ったクリップの数（bonePublished）を添える。"
 			.. "武器種・Ougi・Genin を渡すと、その項目ごとに入っている R15 の体の ID（id。0 はまだ公開していない）と骨の体の ID"
 			.. "（boneId。下忍の項目には無い）・クリップ・区間（from〜to 秒）・公開するときの腰の移動の抜き方（strip。xz・all・pose）を並べ、"
 			.. "R15 の体の ID の入っていない項目の数（pending）と、骨の体の ID の入っていない項目の数（bonePending）を添える",
 		function(group)
 			if group == nil or group == "" then
-				local byClip: { [number]: { slots: { string }, ids: { [number]: boolean } } } = {}
+				-- クリップごとの、使う項目と、R15 の体の ID と骨の体の ID（0 は除く）
+				type ClipEntry = { slots: { string }, ids: { [number]: boolean }, boneIds: { [number]: boolean } }
+				local byClip: { [number]: ClipEntry } = {}
 				for _, slot in Motions.meshySlots() do
 					local entry = byClip[slot.source.clip]
 					if not entry then
-						entry = { slots = {}, ids = {} }
+						entry = { slots = {}, ids = {}, boneIds = {} }
 						byClip[slot.source.clip] = entry
 					end
 					table.insert(entry.slots, Motions.meshySlotLabel(slot))
 					if slot.id > 0 then
 						entry.ids[slot.id] = true
 					end
+					if slot.boneId and slot.boneId > 0 then
+						entry.boneIds[slot.boneId] = true
+					end
+				end
+				local function sorted(set: { [number]: boolean }): { number }
+					local list = {}
+					for id in set do
+						table.insert(list, id)
+					end
+					table.sort(list)
+					return list
 				end
 				local clips = {}
-				local published = 0
+				local published, bonePublished = 0, 0
 				for _, clipId in Motions.meshyClipIds() do
 					local clip = Motions.MeshyClips[clipId]
-					local ids = {}
-					for id in byClip[clipId].ids do
-						table.insert(ids, id)
-					end
-					table.sort(ids)
+					local ids = sorted(byClip[clipId].ids)
+					local boneIds = sorted(byClip[clipId].boneIds)
 					if #ids > 0 then
 						published += 1
+					end
+					if #boneIds > 0 then
+						bonePublished += 1
 					end
 					table.insert(clips, {
 						clip = clipId,
@@ -840,9 +854,15 @@ local function registerDebugCommands()
 						length = if clip then clip.length else nil,
 						slots = byClip[clipId].slots,
 						ids = ids,
+						boneIds = boneIds,
 					})
 				end
-				return HttpService:JSONEncode({ total = #clips, published = published, clips = clips })
+				return HttpService:JSONEncode({
+					total = #clips,
+					published = published,
+					bonePublished = bonePublished,
+					clips = clips,
+				})
 			end
 			local slots = Motions.meshySlots(group)
 			if #slots == 0 then

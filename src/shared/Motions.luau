@@ -17,8 +17,9 @@
 -- - クリップは切らずに丸ごと公開し、項目の区間だけを流す（segmentOf）。流すのは MotionPlayer.luau で、
 --   MotionController・JoninKotaiService・EnemyService が使う
 -- - 武器種の行動と奥義の ID は、流す体（Body）ごとに分ける（#16 の PM判断 2026-10-29 17:45）。R15 の体は Bukishu・Ougi
---   （縮尺を掛けた写し）、骨の体は BoneBukishu・BoneOugi（元クリップ）から引き、0 の項目はもう一方の体の ID に代えない。
---   体の決め方は Appearance.motionBodyOf、選ぶのは chooseAction・chooseKata（MotionController と JoninKotaiService が使う）
+--   （縮尺を掛けた写し）、骨の体は BoneBukishu・BoneOugi（縮尺を掛けない元クリップの写し）から引き、0 の項目はもう一方の体の
+--   ID に代えない。体の決め方は Appearance.motionBodyOf、選ぶのは chooseAction・chooseKata（MotionController と
+--   JoninKotaiService が使う）
 
 local Characters = require("./Characters")
 
@@ -129,7 +130,8 @@ export type MeshySlot = {
 
 -- モーションを流す体の種類（#16 の PM判断 2026-10-29 17:45）。R15 は標準の R15 の体（下忍の個体と、今の仮の見た目の
 -- 操作キャラクター・上忍・首領）、Bone は骨の体（Meshy 製のモデルの骨のまま流す体。#139 の刃）。
--- Meshy のクリップは、R15 の体には取り込み縮尺を掛けた写しを、骨の体には元クリップを流す（下の MeshySources の経路）。
+-- Meshy のクリップは、R15 の体には取り込み縮尺を掛けた写しを、骨の体には縮尺を掛けない元クリップの写しを流す（どちらも腰の
+-- 移動は strip のとおり抜く。下の MeshySources の経路）。
 -- 骨の体に写しを流すと移動が2回縮み、R15 の体に元クリップを流すと床の下へ沈むので、項目の ID を体ごとに分ける
 export type Body = "R15" | "Bone"
 
@@ -293,7 +295,8 @@ end
 -- - 攻撃と被弾の反応は、MeshySources.Genin のクリップ（刃のリグで作った Meshy のクリップ）を公開して ID を入れる。
 --   下忍の体は R15 なので、入れるのはクリップ編集のクリップ（元クリップ）でなく、Pose の移動に刃の取り込み縮尺（1/34）を
 --   掛けた R15 用の写しを公開した ID（下の MeshySources の経路。#16 の PM判断 2026-10-29 15:45）。
---   取り込みと公開はまだなので、6項目とも 0
+--   取り込みは id007 がまだで（ほかの5本は検証用プレースのクリップ編集に読み込んである）、R15 用の写しの公開もまだなので、
+--   6項目とも 0
 Motions.Genin = {
 	Idle = 10921155160,
 	Run = 10921157929,
@@ -460,7 +463,8 @@ Motions.MeshySources = {
 	-- 下忍（#88）。被弾の反応は反応の状態の間だけ等速で流れる（のけぞり 0.35 秒、ダウン 1 秒、起き上がり 0.5 秒）。
 	-- 吹き飛びと起き上がりの区間は、その状態の長さに収まる所を選んだ（2026-10-17、検証用のプレースの MeshyRig.hikaku で確かめた）。
 	-- 下忍の体は R15 なので、6本とも Pose の移動に刃の取り込み縮尺（1/34）を掛けた写しを公開する（上の経路。#16 の PM判断
-	-- 2026-10-29 15:45）。刃のクリップ編集に読み込んであるのは 182・189・3 で、219・179・7 はまだ読み込んでいない
+	-- 2026-10-29 15:45）。刃のクリップ編集に読み込んであるのは 182・189・3 と、写しの meshy-rig-torikomi.rbxl だけにある
+	-- 219・179（2026-10-29 夜）で、7 はまだ読み込んでいない
 	Genin = {
 		Attack = meshy(219, 0, 1.533), -- 右手で踏み込んで斬る（攻撃の間隔 1.5 秒に収まる長さ）
 		Flinch = meshy(179, 0, 0.6),

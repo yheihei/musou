@@ -5,7 +5,8 @@
 -- - 起動時に型紙ごとに、char1（骨を持つ仮の Part）を AssetService:CreateMeshPartAsync で作った MeshPart に替えて骨を移し、
 --   取り込み縮尺へ ScaleTo で縮め、HumanoidRootPart（透明。char1 と Weld でつなぐ）・Humanoid（R15）・Animator・
 --   HumanoidRigDescription（R15 の関節を骨に対応づけ、R15 の待機と移動のモーションを骨へ移す）を足す。
---   組んだ体は ServerStorage.KaradaKumi に置く（kensho/meshy-rig/tools/testplay_jin.luau の buildJin・makeStarter と同じ組み方）
+--   組んだ体は ServerStorage.KaradaKumi に置く（メッシュと骨は kensho/meshy-rig/tools/testplay_jin.luau の buildJin と同じ組み方。
+--   テストプレイで刃を StarterCharacter にしていた試作の手順は、これに替えて道具から外した）
 -- - 立つ高さ・名札・武器は、出現した後に Appearance が骨の体として整える（isBoneBody）
 -- - イベントシーンの役者の雛形（EventSceneService）も、組んだ体の写しで作る。EventSceneService.start は start より先に呼ばれ
 --   （init.server.luau）、組むのを待たずに雛形を作るので、組み終えたことを assembled で知らせ、待たない readyBodyOf で引かせる

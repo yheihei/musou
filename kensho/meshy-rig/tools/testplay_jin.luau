@@ -1,27 +1,25 @@
 --!nocheck
 --# selene: allow(global_usage)
--- #16・#139 で、musou のテストプレイの中に実FBX の刃を組み直す手順（2026-10-29）。コマンドバーか execute_luau で、
+-- #16・#139 で、musou のテストプレイの中に実FBX の刃とクリップを組み直す手順（2026-10-29）。コマンドバーか execute_luau で、
 -- 区切りごとに打つ。テストプレイを止めれば消える（Edit とプレースは変えない）。データは fbx_data.luau の文字列で、
 -- 打つ前に _G.JinModelData（model）と _G.ClipData.id004 など（クリップ）に、文字列で入れておく（サーバー）。
--- 刃を操作キャラクターにして試すだけ（3 と 5）なら、jin_bundle.luau がデータとこの手順をまとめた2本を作る。
+-- 刃の試作のクリップを一時 ID で流すだけ（3）なら、jin_bundle.luau がデータとこの手順をまとめた2本を作る。
 --
--- 1. サーバー: 刃を workspace.Jin に組む（取り込んだときと同じ縮尺 1/34・大きさ・骨）
+-- 1. サーバー（#16 の比べ方だけ）: 刃を workspace.Jin に組む（取り込んだときと同じ縮尺 1/34・大きさ・骨）
 -- 2. サーバー（#16 の比べ方だけ）: クリップを ServerStorage.RBX_ANIMSAVES["rig.rigged_character_fbx"] に置き、Jin.AnimSaves
 --    から指す（MeshyRig の探し方）。MeshyRig（server/MeshyRig/init.luau のコメントを除いたもの。末尾で _G.MeshyRig に入れる）の
 --    saves・map・fukuro を流す（README の「取り込んだ FBX で確かめる」の表の 1・2・4・5 行目）
--- 3. サーバー: 刃に HumanoidRootPart と Humanoid と HumanoidRigDescription を足して StarterPlayer.StarterCharacter にし、
---    クリップの文字列を ReplicatedStorage の StringValue に置いて、Shutsugeki で出撃する。立つ高さ・名札・武器は、ゲームの
---    Appearance が骨の体として整える（700e7d2 から。前はここで HipHeight を戻し、武器を手で付けていた）
--- 4. （700e7d2 から要らない）
--- 5. サーバーとクライアント: クリップを KeyframeSequenceProvider に登録して一時 ID を作り（registerClips）、サーバーは窓口の
---    SetMotion で骨の体の項目（_G.JinTests。jin_bundle.luau が Motions.luau の MeshySources から作る）に一時 ID と区間を
---    入れる（setTests）。クライアントも同じクリップを登録する
---    （registerOnClient。一時 ID は登録した側でしか読めない）。流すのはゲームの MotionController で、区間・抜き方・切り替えは
---    通常の行動と同じ（#139 の PM判断 2026-10-29 17:45。前はここで別の流し方 hookClient を付けていた）。
+-- 3. サーバーとクライアント: サーバーはクリップの文字列を ReplicatedStorage の StringValue に置き（shareClips）、
+--    クリップを KeyframeSequenceProvider に登録して一時 ID を作り（registerClips）、窓口の SetMotion で骨の体の項目
+--    （_G.JinTests。jin_bundle.luau が Motions.luau の MeshySources から作る）に一時 ID と区間を入れる（setTests）。
+--    クライアントも同じクリップを登録する（registerOnClient。一時 ID は登録した側でしか読めない）。流すのはゲームの
+--    MotionController で、区間・抜き方・切り替えは通常の行動と同じ（#139 の PM判断 2026-10-29 17:45）。
 --    登録の一時 ID はクリップの中身で決まるので、サーバーとクライアントで同じになる（2026-10-29 の Studio で確かめた）。
---    武器種の行動の ID は 0 のままで、テストプレイを止めれば差し替えも登録も消える
+--    窓口の差し替えは公開した ID（BoneBukishu・BoneOugi。2026-10-30）より先に流れ、テストプレイを止めれば差し替えも登録も消える
+-- - 刃を操作キャラクターにするのは、ゲームの KaradaService（骨の体の型紙 assets/karada から組み、刃を選んだ人だけに出す。
+--   c87b3ba）。ここで StarterPlayer.StarterCharacter を刃にする手順（makeStarter）は、全員を刃の体にするので外した
 
--- ===== 1（サーバー）=====
+-- ===== 1・2（サーバー）=====
 local function nums(s)
 	local t = {}
 	for _, v in string.split(s, ",") do
@@ -67,9 +65,8 @@ local function buildJin()
 	return model
 end
 
--- クリップの文字列から KeyframeSequence を作る。strip が "xz" なら腰（Hips）の水平の移動を、"all" なら移動をすべて、
--- 最初のコマの値にそろえる（Motions.luau の strip。nil なら抜かない）
-local function buildClip(text, strip)
+-- クリップの文字列から KeyframeSequence を作る。腰の移動は抜かない（抜くときは fbx_data.luau の clipText が書く前に抜く）
+local function buildClip(text)
 	local ls = string.split(text, "\n")
 	local s = string.split(ls[1], "\t")
 	local sequence = Instance.new("KeyframeSequence")
@@ -82,7 +79,6 @@ local function buildClip(text, strip)
 		table.insert(order, p[1])
 		parentOf[p[1]] = p[2]
 	end
-	local firstHips
 	for i = 3, #ls do
 		local k = string.split(ls[i], "\t")
 		local keyframe = Instance.new("Keyframe")
@@ -92,13 +88,6 @@ local function buildClip(text, strip)
 			if value ~= "-" then
 				local name = order[j]
 				local t = nums(value)
-				if name == "Hips" and strip then
-					firstHips = firstHips or table.clone(t)
-					t[1], t[3] = firstHips[1], firstHips[3]
-					if strip == "all" then
-						t[2] = firstHips[2]
-					end
-				end
 				local pose = Instance.new("Pose")
 				pose.Name = name
 				pose.Weight = if name == "char1" then 0 else 1
@@ -118,7 +107,7 @@ local function placeClips(model)
 	saves.Name = "RBX_ANIMSAVES"
 	saves.Parent = ServerStorage
 	for _, text in _G.ClipData do
-		local sequence, holderName = buildClip(text, nil)
+		local sequence, holderName = buildClip(text)
 		local holder = saves:FindFirstChild(holderName) or Instance.new("ObjectValue")
 		holder.Name = holderName
 		holder.Value = model
@@ -131,91 +120,7 @@ local function placeClips(model)
 	end
 end
 
--- ===== 3（サーバー）=====
--- R15 の関節と刃の骨（MeshyRig.JOINTS と同じ。MeshyRig を送らずに済むよう写した）
-local JOINTS = {
-	Root = "Hips",
-	Waist = "Spine02",
-	Spine = "Spine01",
-	Chest = "Spine",
-	Neck = "neck",
-	HeadBase = "Head",
-	LeftClavicle = "LeftShoulder",
-	LeftShoulder = "LeftArm",
-	LeftElbow = "LeftForeArm",
-	LeftWrist = "LeftHand",
-	RightClavicle = "RightShoulder",
-	RightShoulder = "RightArm",
-	RightElbow = "RightForeArm",
-	RightWrist = "RightHand",
-	LeftHip = "LeftUpLeg",
-	LeftKnee = "LeftLeg",
-	LeftAnkle = "LeftFoot",
-	LeftToeBase = "LeftToeBase",
-	RightHip = "RightUpLeg",
-	RightKnee = "RightLeg",
-	RightAnkle = "RightFoot",
-	RightToeBase = "RightToeBase",
-}
-
--- HumanoidRigDescription で R15 の待機・走りを骨へ移す（MeshyRig.map と同じ）。対応づけた関節の数を返す
-local function describeRig(character)
-	local description = Instance.new("HumanoidRigDescription")
-	local count = 0
-	for joint, boneName in JOINTS do
-		local bone = character:FindFirstChild(boneName, true)
-		if bone and bone:IsA("Bone") then
-			description[joint] = bone
-			count += 1
-		end
-	end
-	description.Parent = character
-	return count
-end
-
--- 体の正面は char1 の -Z（MeshyRig.map の「体の正面」が 0 度）。char1 の中心は足もとから 2.5、HumanoidRootPart（2×2×1）の
--- 中心は 3 なので、HipHeight は 2。対応づけた関節の数も返す
-local function makeStarter(base)
-	local character = base:Clone()
-	character.Name = "StarterCharacter"
-	for _, name in { "AnimationController", "AnimSaves", "HumanoidRigDescription" } do
-		local x = character:FindFirstChild(name)
-		if x then
-			x:Destroy()
-		end
-	end
-	local part = character.char1
-	part.Anchored = false
-	part.CanCollide = false
-	part.CanTouch = false
-	part.Massless = true
-	local root = Instance.new("Part")
-	root.Name = "HumanoidRootPart"
-	root.Size = Vector3.new(2, 2, 1)
-	root.Transparency = 1
-	root.CFrame = CFrame.new(part.Position + Vector3.new(0, 0.5, 0)) * part.CFrame.Rotation
-	root.Parent = character
-	local weld = Instance.new("Weld")
-	weld.Part0 = root
-	weld.Part1 = part
-	weld.C0 = CFrame.new(0, -0.5, 0)
-	weld.Parent = root
-	local humanoid = Instance.new("Humanoid")
-	humanoid.RigType = Enum.HumanoidRigType.R15
-	humanoid.HipHeight = 2
-	humanoid.RequiresNeck = false
-	humanoid.Parent = character
-	Instance.new("Animator").Parent = humanoid
-	character.PrimaryPart = root
-	local count = describeRig(character)
-	local old = game:GetService("StarterPlayer"):FindFirstChild("StarterCharacter")
-	if old then
-		old:Destroy()
-	end
-	character.Parent = game:GetService("StarterPlayer")
-	return character, count
-end
-
+-- ===== 3（サーバーとクライアント）=====
 -- クリップの文字列を、クライアントが読めるよう ReplicatedStorage の StringValue（KenshoClip_id004 など）に置く
 local function shareClips()
 	local rs = game:GetService("ReplicatedStorage")
@@ -227,14 +132,13 @@ local function shareClips()
 	end
 end
 
--- ===== 5（サーバーとクライアント）=====
 -- クリップの文字列 texts（名前ごと）を登録し、名前ごとの一時 ID を返す。腰の移動は jin_bundle.luau が MeshyRig.stripRoot と
 -- 同じ抜き方で抜いた文字列を渡すので、ここでは抜かない（名前の後ろの @all は抜き方の違う写しの印）
 local function registerClips(texts)
 	local provider = game:GetService("KeyframeSequenceProvider")
 	local ids = {}
 	for name, text in texts do
-		ids[name] = provider:RegisterKeyframeSequence((buildClip(text, nil)))
+		ids[name] = provider:RegisterKeyframeSequence((buildClip(text)))
 	end
 	return ids
 end
@@ -281,7 +185,6 @@ end
 return {
 	buildJin = buildJin,
 	placeClips = placeClips,
-	makeStarter = makeStarter,
 	shareClips = shareClips,
 	registerClips = registerClips,
 	setTests = setTests,

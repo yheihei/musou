@@ -6,6 +6,7 @@ musou のプレースとは別に作る。
 2026-10-17 に本人が刃の FBX とクリップ4本を取り込み、`~/musou-work/meshy-rig/meshy-rig.rbxl` に保存した。
 2026-10-29 に実FBX でも差の主な原因が Pose の移動の縮尺だと分かり、R15 へ流す経路は案 A（縮尺を掛けた写し）に暫定で決まった（下の「R15 へ流す経路」）。
 2026-10-29 夜に、写しの `~/musou-work/meshy-rig/meshy-rig-torikomi.rbxl` へ、手裏剣セットと火遁のクリップ19本をクリップ編集で取り込んで保存した（下の「取り込みの手順」）。
+2026-10-30 に、その写しから刃の骨の体の手裏剣セットと火遁の 20 本を公開した（下の「刃の骨の体のクリップを公開する手順」）。R15 用の写しはまだ公開していない。
 このプレースは上書きしない（組み直すときは別の名前、道具は「道具を入れ替える」の手順で写しへ同期）。
 
 ## 作り方
@@ -304,7 +305,7 @@ musou のテストプレイの中に道具を読み込んで測った（プレ�
 musou のテストプレイの中に組み直して、上の「取り込んだ FBX で確かめる」の表の 1・2・4・5 行目を流した。
 元の `meshy-rig.rbxl` は開かず、SHA-256 は前後で `ea36193…` のまま。Edit とプレースは変えていない（テストプレイを止めれば消える）。
 
-- 読み出しは `tools/fbx_testplay.luau`（Lune。文字列の形は `tools/fbx_data.luau`）、組み直しと出撃の手順は `tools/testplay_jin.luau`
+- 読み出しは `tools/fbx_testplay.luau`（Lune。文字列の形は `tools/fbx_data.luau`）、組み直しの手順は `tools/testplay_jin.luau`
 - メッシュ（`rbxassetid://75690748310854`）とテクスチャ（`rbxassetid://126465965532045`）は取り込みでアップロードされた ID で、
   `AssetService:CreateMeshPartAsync` でテストプレイの中に組める
 - 縮める前の大きさ（170 スタッド）で組んで `ScaleTo(1/34)` すると、`Scale` 0.0294・大きさ 4.26×5×1.83・骨の位置が保存したものと同じになる
@@ -343,7 +344,7 @@ musou のテストプレイの中に組み直して、上の「取り込んだ F
 | 止まっていること | 中身 |
 |---|---|
 | FBX の取り込み | クリップ編集での読み込みは Studio の画面操作が要る。手裏剣セットと火遁の19本は 2026-10-29 夜に写しの `meshy-rig-torikomi.rbxl` へ取り込んだ。刀セット・下忍の id007 などはまだ |
-| 公開 | 写しを Roblox へ公開する（アップロード）のは、別の許可が要る。写しをどの手順で公開するかも確かめていない |
+| 公開 | 写しを Roblox へ公開する（アップロード）のは、別の許可が要る。骨の体（刃）の手裏剣セットと火遁の 20 本は 2026-10-30 に公開した（下の「刃の骨の体のクリップを公開する手順」）。R15 用の写し（`MeshyRig.scaleMoves`）は公開しておらず、手順も確かめていない |
 | 検証用のプレースでの確認 | 写しの `meshy-rig-dogu.rbxl` を開くのは Studio の切り替え（画面操作）が要る。10/29 の値は musou のテストプレイで組み直したもの |
 
 ### 刃を操作キャラクターにした（#139 の最初の区切り）
@@ -364,6 +365,7 @@ musou のテストプレイの中に組み直して、上の「取り込んだ F
 
 - 名札は付かない（`Head` の部品が無い）。ゲームの `attachBuki` も `RightHand` の部品が無くて武器を付けない（上の表は手で付けた）。
   立つ高さ・名札・武器は `700e7d2` でゲームが骨の体として整えるようにした
+- 体を StarterCharacter にする手順（`testplay_jin.luau` の `makeStarter`）は、型紙から組んで刃を選んだ人だけに出すゲームの KaradaService（`c87b3ba`）と二重になるので、道具から外した
 - 画面は `docs/shots/139/2026-10-29-taiki.jpg`・`hashiri.jpg`・`kogeki.jpg`・`hidan.jpg`（被弾は止めて撮った）
 - 本人の操作・手触り・実画面での見え方の合否は未確認
 
@@ -394,7 +396,7 @@ musou のテストプレイの中に組み直して、上の「取り込んだ F
 | 写しの `meshy-rig-torikomi.rbxl` を別の Studio で開き、編集中に、`RBX_ANIMSAVES` の 20 本（`Motions.luau` の刃の手裏剣セットと火遁の項目のクリップ）を写して `MeshyRig.stripRoot(写し, strip, workspace.Jin)` で腰を抜き、`ServerStorage.JinKokai` に `Jin_Bone_idNNN_…` の名前で置いて、写しに保存する | 20 本。丸ごと（30 コマ/秒・切らない）。ジャンプ攻撃の id508 だけ `all`、ほかは `xz` |
 | 1本ずつ、エクスプローラーで右クリック「Roblox に保存」（またはクリップ編集の「Robloxに公開」）で、持ち主を本人にして公開し、出た ID を控える | 公開した資産は非公開のまま、本人のゲームでだけ流れる。モデレーションの審査がある |
 | ID を `Motions.luau` の `BoneBukishu.Shuriken`（1〜6段・C1〜C6・ジャンプ攻撃・ガード・ガードの被弾・緊急回避・のけぞり・ダウン・起き上がり）と `BoneOugi.Katon` に入れる（同じクリップの項目は同じ ID） | R15 の `Bukishu`・`Ougi` は 0 のまま（R15 用の写しは別の段で） |
-| `jin_bundle` を流さずにテストプレイし、`DumpMotions` と `DumpMotionPlay` で確かめる | 20 項目の `id` が公開した ID で流れる |
+| `jin_bundle` を流さずにテストプレイし、`DumpMotions` と `DumpMotionPlay` で確かめる | `DumpMotions Shuriken`・`DumpMotions Ougi` の 20 項目の `boneId` が公開した ID で、`DumpMotionPlay` の `id` に公開した ID が流れる |
 
 2026-10-30 0時台に、写しの `ServerStorage.JinKokai` に 20 本を作り（写しに保存）、エクスプローラーの右クリック「保存 / エクスポート」→「Robloxに保存...」で、持ち主「自分」・「ローカルインスタンスを削除」は切ったまま、1本ずつ公開した。
 
@@ -406,8 +408,9 @@ musou のテストプレイの中に組み直して、上の「取り込んだ F
 
 ### 刃1体の試作をもう一度流す（`tools/jin_bundle.luau`）
 
-試作を流し直すときは、別の Studio で検証用プレースを開いて刃を貼る代わりに、写しから貼る本を作る。
-新しいアップロードはしない（メッシュとテクスチャは取り込みでアップロード済みの ID を読む）。Edit とプレースも変えない。
+公開した 20 本の代わりに、写しのクリップを一時 ID で流し直すときに、写しから貼る本を作る。
+刃の体はゲームが型紙（`ServerStorage.Karada.Jin`）から出すので、本は体を組まない。
+新しいアップロードはしない。Edit とプレースも変えない。
 手裏剣セットのクリップを取り込んだ `meshy-rig-torikomi.rbxl` を渡す（元の `meshy-rig.rbxl` には id219 などが無く、止まる）。
 
 ```bash
@@ -416,22 +419,22 @@ lune run kensho/meshy-rig/tools/jin_bundle <scratchpad>/copy.rbxl <scratchpad>/b
 ```
 
 差し替える項目は、刃（`Characters.luau` の Jin）の手裏剣セットの行動と火遁の `MeshySources` の20項目（1〜6段・C1〜C6・ジャンプ攻撃・ガード・ガードの被弾・緊急回避・のけぞり・ダウン・起き上がり・火遁）で、クリップと区間は `Motions.luau` のとおり。
-クリップ編集のクリップ（元クリップ）を 10 コマ/秒に間引き、区間の両端を挟むコマも書く。腰の移動は項目の `strip` のとおり、最初のコマの値にそろえる（ジャンプ攻撃は縦も）。
+クリップ編集のクリップ（元クリップ）を 10 コマ/秒に間引き、区間の両端を挟むコマも書く。腰の移動は項目の `strip` のとおり、公開した写しと同じ `MeshyRig.stripRoot` の抜き方（`FbxData.stripHips`）で抜く（ジャンプ攻撃は縦も）。
 20本で `jin_server.luau` が約 380KB になるので、同じことを 30KB までに分けた `jin_server_parts/01.luau`〜`14.luau` も書く。
 01〜13 はクリップの欠片を `_G.ClipPieces` に置く本で、欠片ごとに長さと照合値（Adler-32）を添え、受け取った側で確かめる（崩れていれば「id133 の欠片 2/2 が崩れた（…字）。この本を打ち直す」で止まる）。どの順に打っても、打ち直してもよい。
-14 は欠片をつないで刃を組む本で、足りない欠片があれば「まだ受け取っていない欠片がある: …」で止まる。
+14 は欠片をつないで差し替える本で、足りない欠片があれば「まだ受け取っていない欠片がある: …」で止まる。
 
 | 手順 | 期待動作 |
 |---|---|
-| musou のテストプレイを始め、`<scratchpad>/bundle/jin_server_parts/` の 01〜13 をサーバーで打ち、最後に 14 を打つ（コマンドバーのサーバー表示か execute_luau の Server。1本の `jin_server.luau` でも同じ） | 01〜13 の出力は「1/14 本目: id219 1/1・id240 1/1・id393 1/2 を受け取った（長さと照合値が一致）」など。14 の出力に「行動のモーション Shuriken Attack 1（骨の体） を 一時 ID … にした（区間 0.15〜1 秒。差し替え 1 件）」から「… Ougi Katon（骨の体） を 一時 ID … にした（区間 0.6〜2.6 秒。差し替え 20 件）」までの20行と「Shutsugeki で出撃する」。ゲームに刃の骨の体の型紙（`ServerStorage.Karada.Jin`。`assets/karada`）があれば「刃の体は、ゲームが骨の体の型紙（ServerStorage.Karada.Jin）から出す（StarterCharacter は置かない）」、無ければ「StarterCharacter を刃にした（関節 22/22・骨 23）」 |
+| musou のテストプレイを始め、`<scratchpad>/bundle/jin_server_parts/` の 01〜13 をサーバーで打ち、最後に 14 を打つ（コマンドバーのサーバー表示か execute_luau の Server。1本の `jin_server.luau` でも同じ） | 01〜13 の出力は「1/14 本目: id219 1/1・id240 1/1・id393 1/2 を受け取った（長さと照合値が一致）」など。14 の出力に「行動のモーション Shuriken Attack 1（骨の体） を 一時 ID … にした（区間 0.15〜1 秒。差し替え 1 件）」から「… Ougi Katon（骨の体） を 一時 ID … にした（区間 0.6〜2.6 秒。差し替え 20 件）」までの20行と「Shutsugeki で出撃する」。骨の体の型紙（`ServerStorage.Karada.Jin`。`assets/karada`）の無いプレース（main を同期していない）では、先に「ServerStorage.Karada.Jin（骨の体の型紙）が無い。main を同期したプレースで打つ…」の警告 |
 | `jin_client.luau` の中身をコマンドバー（クライアント表示）に貼って打つ | 「一時のクリップを 20 本登録した。窓口の差し替えのうち、この一時 ID を使う項目 20 件」（一時 ID はクリップの中身で決まるので、サーバーの20行の ID と同じ） |
 | サーバー表示: `print(game.ServerStorage.DebugCommand:Invoke("Shutsugeki", "yhei_hei", "Test"))` | 「Test に出撃した（yhei_hei、フェーズ Battle）」。刃の体で出て、名札「刃」・右手の手裏剣・立つ高さ 2 はゲームが付ける（`700e7d2`） |
 | クリックで通常攻撃、E でチャージ攻撃、Shift でガード（ガード中に方向で緊急回避）、サーバー表示で `print(game.ServerStorage.DebugCommand:Invoke("Damage", "yhei_hei", "10", "Flinch"))` | 1〜6段は id219〜id397、C1〜C6 は id206〜id200、のけぞりは id179 の 0〜0.8 秒を、ゲームの MotionController が行動の長さに合わせて流す（`DumpMotionPlay yhei_hei` の `content` が一時 ID、`body` が `Bone`） |
-| テストプレイを止める | 刃・StarterCharacter・窓口の差し替え・登録した一時のクリップは消える |
+| テストプレイを止める | 窓口の差し替え・登録した一時のクリップは消える |
 
-- 刃の体は、2026-10-29 夜から `assets/karada/Jin.rbxmx`（`tools/karada/build.luau` でこの写しの `Workspace.Jin` から書き出した型紙）をゲームの KaradaService が組んで、刃を選んだ人だけ骨の体で出す（README の設計メモ）。本は型紙があれば StarterCharacter を置かず（置くとほかのキャラクターも刃の体になる）、クリップの登録と窓口の差し替えだけをする
+- 刃の体は、2026-10-29 夜から `assets/karada/Jin.rbxmx`（`tools/karada/build.luau` でこの写しの `Workspace.Jin` から書き出した型紙）をゲームの KaradaService が組んで、刃を選んだ人だけ骨の体で出す（README の設計メモ）。本は StarterCharacter を置かず（置くとほかのキャラクターも刃の体になる）、クリップの登録と窓口の差し替えだけをする（型紙の無いときに StarterCharacter を刃にしていた分かれ道は、KaradaService と二重になるので外した）
 - 2026-10-29 夜の musou のテストプレイ（Rojo で同期した後）で、`DumpKarada` は「Jin: ready、骨 23、Model.Scale 0.0294、char1 4.26×5×1.83、HipHeight 2」。ロビーで刃の骨の体（MeshPart・R15 の部品なし・Running）で出て、CharacterId を Torika にすると R15 の体、Jin に戻すと骨の体で出し直し、StarterCharacter は残らない。伊賀1 に出撃して、名札・右手の手裏剣・体力 312 で立ち、本を打った後の1〜3段と C4 が一時 ID で流れ、仲間の体力バー（`SetNakamaTairyokuJibun on`）は頭の骨に付いた。刃が出るたびに「Humanoid Description apply new asset's compose decal failed: Missing Head」の警告が出る（顔の画像を貼る頭の部品が無い）。画面は `docs/shots/139/2026-10-29-karada-iga1.jpg`
-- 一時のクリップはテストプレイの間だけの代わりで、公開した ID ではない。武器種の行動の ID は 0 のままで、窓口の差し替えを消せば（`SetMotion off`）待機と走り（Ninja パック）だけが流れる
+- 一時のクリップはテストプレイの間だけの代わりで、公開した ID ではない。窓口の差し替えを消せば（`SetMotion off`）、20 項目は公開した ID（`BoneBukishu.Shuriken`・`BoneOugi.Katon`）で流れる
 - 2026-10-29 夜の写しから作った本は、Lune で、分けた本と1本の版のクリップが同じこと・20項目とも窓口の項目の名前で区間をクリップの Keyframe が覆うこと・腰の水平の移動（ジャンプ攻撃は縦も）が抜けていることまで確かめた
 - `Motions.luau` の区間のうち、ガード（〜3.5 秒）・緊急回避（〜1.2 秒）・起き上がり（〜1.867 秒）は、取り込んだクリップの終わり（3.467・1.167・1.833 秒）より 1 コマ長い。終わりの先は最後の姿勢のまま（MotionPlayer は区間をクリップの終わりで切って流す）
 

@@ -943,7 +943,7 @@ M3 で足す画面。
   - 刃を縮めずに取り込み直す案 B と、全クリップの作り直しは既定にしない
   - 写しにも合成した骨と同じ程度の差（最大約 46 度）が残る。完全に同じ動きとは扱わず、R15 で使う動作に実際の破綻が出たときだけ、そのクリップの接地・腕・切り替えを確かめる
   - 下忍（#88）は R15 の体なので、`Motions.luau` の `MeshySources.Genin` の6本とも写しを公開する
-  - #16 の受け入れの完了ではなく、経路の判断が解けた段階。FBX の取り込み（クリップ編集）と Roblox への公開は Studio の画面操作と別の許可が要り、まだ行っていない（刃のクリップ編集に読み込んだのは id004・id182・id189・id003 で、下忍の id219・id179・id007 はまだ。`Motions.luau` の Meshy のクリップの ID はどれも 0）
+  - #16 の受け入れの完了ではなく、経路の判断が解けた段階。FBX の取り込み（クリップ編集）と Roblox への公開は Studio の画面操作と別の許可が要る。刃のクリップ編集には id004・id182・id189・id003 と、2026-10-29 夜に写しへ手裏剣セットと火遁の19本（下忍と共用の id219・id179 を含む）を読み込んだ。刃の骨の体の手裏剣セットと火遁の 20 本は 2026-10-30 に公開して `BoneBukishu`・`BoneOugi` に入れた。R15 用の写しはまだ公開しておらず（`Bukishu`・`Ougi`・`Genin` の Meshy のクリップの ID はどれも 0）、刀セットだけが使うクリップ（id004 を除く）と下忍の id007 はまだ取り込んでいない
   - 同じ項目を骨の体と R15 の体の両方で流すとき（手裏剣セットの刃と酉花、型で流用する上忍と首領）は、写しの ID を `Motions.luau` の `Bukishu`・`Ougi` に、元クリップの ID を `BoneBukishu`・`BoneOugi` に入れ、流す体（`Appearance.motionBodyOf`）で選ぶ（#16 の PM判断 2026-10-29 17:45）。一方の体の ID が 0 なら、もう一方の体の ID に代えずに流さない。窓口の `SetMotion` の差し替えも体ごと
 
 ### 本番キャラクターの作り方（M2）
@@ -951,7 +951,7 @@ M3 で足す画面。
 - 敵の上忍・首領やイベントシーンの NPC は、開発者が購入した記事の手順で作れる（リンクのみ記載、中身は書き写さない）
   - https://brain-market.com/u/haru_mv/a/b1ATN5QjMgoTZsNWa0JXY
 - 操作キャラクターにする手順は記事にない。Adaptive Animation か Avatar Setup による R15 化を M2 の最初に検証する
-- 操作キャラクターは、Adaptive Animation の案（#139 の案1）で試している。取り込んだ刃の FBX（スキンのメッシュの下に骨の木）に `HumanoidRootPart`・`Humanoid`（R15）・`HumanoidRigDescription` を足して `StarterPlayer.StarterCharacter` にすると、Ninja パックの待機と走りが骨へ移る（2026-10-29 の Studio）。R15 の部品の名前に頼る名札・動揺の札・武器は、骨の体では頭と右手の骨に付け、`ApplyDescription` が書き換える `HipHeight` は戻す（`Appearance.luau`。README の設計メモ）。命中と被ダメージの判定は `HumanoidRootPart` と `Config.luau` で決まるので、体を替えても変わらない。刃自身は、クリップ編集のクリップ（元クリップ）をそのまま流す（R15 用の写しとは別の経路。上の「モーションの使い回し」の「R15 へ流す経路」）。モデルは Git に無い（#141）
+- 操作キャラクターは、Adaptive Animation の案（#139 の案1）で試している。取り込んだ刃の FBX（スキンのメッシュの下に骨の木）に `HumanoidRootPart`・`Humanoid`（R15）・`HumanoidRigDescription` を足して `StarterPlayer.StarterCharacter` にすると、Ninja パックの待機と走りが骨へ移る（2026-10-29 の Studio）。R15 の部品の名前に頼る名札・動揺の札・武器は、骨の体では頭と右手の骨に付け、`ApplyDescription` が書き換える `HipHeight` は戻す（`Appearance.luau`。README の設計メモ）。命中と被ダメージの判定は `HumanoidRootPart` と `Config.luau` で決まるので、体を替えても変わらない。2026-10-29 夜から、刃の骨の体は型紙（`assets/karada/Jin.rbxmx`。骨とメッシュ・テクスチャの ID と取り込み縮尺）からゲームの KaradaService が組み、刃を選んだ人の出現のときだけ StarterCharacter に置く（README の設計メモ）。刃自身は、元クリップの写しの腰の移動だけを抜いたもの（縮尺は掛けない）を流し、手裏剣セットと火遁は 2026-10-30 に公開した（R15 用の写しとは別の経路。上の「モーションの使い回し」の「R15 へ流す経路」）。FBX・GLB の元のモデルとほかの3人の置き場は #141
 
 ## 技術方針
 
