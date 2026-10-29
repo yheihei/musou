@@ -60,6 +60,33 @@ local function withMotion(set: { [any]: number }, key: any, value: number, fn: (
 	end
 end
 
+-- 刃の骨の体の ID（BoneBukishu.Shuriken と BoneOugi.Katon。2026-10-30 に公開した）を 0 にした間だけ fn を流す。
+-- ID が 0 のときの選び方（もう一方の体の ID に代えない・差し替えを使う）を確かめる用
+local function withBoneCleared(fn: () -> ())
+	local savedShuriken = Motions.BoneBukishu.Shuriken
+	local savedKaton = Motions.BoneOugi.Katon
+	local zero: any = {}
+	for action, value in savedShuriken :: any do
+		if type(value) == "table" then
+			local list = {}
+			for index in value do
+				list[index] = 0
+			end
+			zero[action] = list
+		else
+			zero[action] = 0
+		end
+	end
+	Motions.BoneBukishu.Shuriken = zero
+	Motions.BoneOugi.Katon = 0
+	local ok, err = pcall(fn :: () -> any)
+	Motions.BoneBukishu.Shuriken = savedShuriken
+	Motions.BoneOugi.Katon = savedKaton
+	if not ok then
+		error(err, 0)
+	end
+end
+
 test("キャラクターの行動のモーションは武器種の項目から段で引く", function()
 	withMotion(Motions.Bukishu.Katana.ChargeKogeki, 3, 111, function()
 		expect(Motions.forAction("KanaOni", "ChargeKogeki", 3)).toBe(111)
@@ -709,10 +736,34 @@ test(
 	end
 )
 
+-- 刃の骨の体へ 2026-10-30 に公開した写し（Jin_Bone_idNNN_…）の ID。MeshySources のクリップの番号ごと
+local JIN_BONE_IDS = {
+	[219] = 90499071884960,
+	[240] = 129623564187308,
+	[393] = 78255828474738,
+	[216] = 102184450908120,
+	[133] = 81932335635513,
+	[397] = 87894644651004,
+	[206] = 77113267913567,
+	[218] = 101161871524901,
+	[422] = 72988271987070,
+	[127] = 97281595401092,
+	[238] = 119621813074345,
+	[200] = 121482684551763,
+	[508] = 117207442500271,
+	[138] = 83282513615268,
+	[140] = 78867051143299,
+	[384] = 131749452150575,
+	[179] = 85903419247934,
+	[190] = 113638869551575,
+	[3] = 107799197551386,
+	[132] = 95026332545386,
+}
+
 test(
-	"骨の体の一覧は、R15 の体の一覧と同じ武器種・段の数・奥義の項目を持ち、どれもまだ 0",
+	"骨の体の一覧は R15 の体の一覧と同じ項目を持ち、刃の手裏剣セットと火遁は項目のクリップを公開した ID、ほかは 0",
 	function()
-		-- #16 の PM判断（2026-10-29 17:45）。元クリップの ID は取り込みと公開の後に入れる
+		-- #16 の PM判断（2026-10-29 17:45）。元クリップの写しの ID は公開の後に入れる（刃は 2026-10-30）
 		for bukishu, motions in Motions.Bukishu do
 			local bone = Motions.BoneBukishu[bukishu]
 			expect(bone ~= nil).toBe(true)
@@ -720,11 +771,6 @@ test(
 				local boneValue = (bone :: any)[action]
 				if type(value) == "table" then
 					expect(#boneValue).toBe(#value)
-					for _, id in boneValue do
-						expect(id).toBe(0)
-					end
-				else
-					expect(boneValue).toBe(0)
 				end
 			end
 		end
@@ -732,46 +778,67 @@ test(
 		for id in Motions.Ougi do
 			table.insert(ougi, id)
 		end
-		for id, value in Motions.BoneOugi do
+		for id in Motions.BoneOugi do
 			table.insert(boneOugi, id)
-			expect(value).toBe(0)
 		end
 		table.sort(ougi)
 		table.sort(boneOugi)
 		expect(boneOugi).toEqual(ougi)
 		expect(Motions.BODIES).toEqual({ "R15", "Bone" })
+		-- 項目ごとの骨の体の ID は、項目のクリップを公開した ID（同じクリップの項目は同じ ID）
+		local count = 0
+		for _, slot in Motions.meshySlots() do
+			local label = Motions.meshySlotLabel(slot)
+			if slot.group == "Shuriken" or label == "Ougi Katon" then
+				count += 1
+				expect(slot.boneId).toBe(JIN_BONE_IDS[slot.source.clip])
+			elseif slot.group ~= "Genin" then
+				expect(slot.boneId).toBe(0)
+			end
+		end
+		expect(count).toBe(20)
+		-- 公開した ID は 20 本とも別々
+		local seen = {}
+		for _, id in JIN_BONE_IDS do
+			expect(seen[id]).toBe(nil)
+			seen[id] = true
+		end
+		-- R15 の体の一覧は、まだどれも 0（R15 の写しは公開していない）
+		expect(Motions.idsOf("Jin")).toEqual({})
 	end
 )
 
 test(
 	"行動と型と奥義のモーションは体ごとの一覧から引き、その体の ID が 0 ならもう一方の体の ID に代えない",
 	function()
-		withMotion(Motions.Bukishu.Shuriken.Attack, 1, 101, function()
-			-- R15 の体（省いたときも）は Bukishu、骨の体は BoneBukishu（0）
-			expect(Motions.actionOf("Shuriken", "Attack", 1)).toBe(101)
-			expect(Motions.actionOf("Shuriken", "Attack", 1, "R15")).toBe(101)
-			expect(Motions.actionOf("Shuriken", "Attack", 1, "Bone")).toBe(0)
-			expect(Motions.forAction("Jin", "Attack", 1, "Bone")).toBe(0)
-			expect(Motions.forAction("Jin", "GuardCounter", nil, "Bone")).toBe(0)
-			withMotion(Motions.BoneBukishu.Shuriken.Attack, 1, 202, function()
-				expect(Motions.forAction("Jin", "Attack", 1)).toBe(101)
-				expect(Motions.forAction("Jin", "Attack", 1, "Bone")).toBe(202)
-				expect(Motions.forAction("Jin", "GuardCounter", nil, "Bone")).toBe(202)
-				expect(Motions.forKata("Jin", "Kesagiri", "Bone")).toBe(202)
-				expect(Motions.forKata("Jin", "Kesagiri", "R15")).toBe(101)
-				expect(Motions.idsOf("Jin", "Bone")).toEqual({ 202 })
-				expect(Motions.idsOf("Jin")).toEqual({ 101 })
-			end)
-			-- 骨の体だけに入っていても、R15 の体は流さない
-			withMotion(Motions.Bukishu.Shuriken.Attack, 1, 0, function()
+		withBoneCleared(function()
+			withMotion(Motions.Bukishu.Shuriken.Attack, 1, 101, function()
+				-- R15 の体（省いたときも）は Bukishu、骨の体は BoneBukishu（0）
+				expect(Motions.actionOf("Shuriken", "Attack", 1)).toBe(101)
+				expect(Motions.actionOf("Shuriken", "Attack", 1, "R15")).toBe(101)
+				expect(Motions.actionOf("Shuriken", "Attack", 1, "Bone")).toBe(0)
+				expect(Motions.forAction("Jin", "Attack", 1, "Bone")).toBe(0)
+				expect(Motions.forAction("Jin", "GuardCounter", nil, "Bone")).toBe(0)
 				withMotion(Motions.BoneBukishu.Shuriken.Attack, 1, 202, function()
-					expect(Motions.forAction("Jin", "Attack", 1, "R15")).toBe(0)
+					expect(Motions.forAction("Jin", "Attack", 1)).toBe(101)
+					expect(Motions.forAction("Jin", "Attack", 1, "Bone")).toBe(202)
+					expect(Motions.forAction("Jin", "GuardCounter", nil, "Bone")).toBe(202)
+					expect(Motions.forKata("Jin", "Kesagiri", "Bone")).toBe(202)
+					expect(Motions.forKata("Jin", "Kesagiri", "R15")).toBe(101)
+					expect(Motions.idsOf("Jin", "Bone")).toEqual({ 202 })
+					expect(Motions.idsOf("Jin")).toEqual({ 101 })
+				end)
+				-- 骨の体だけに入っていても、R15 の体は流さない
+				withMotion(Motions.Bukishu.Shuriken.Attack, 1, 0, function()
+					withMotion(Motions.BoneBukishu.Shuriken.Attack, 1, 202, function()
+						expect(Motions.forAction("Jin", "Attack", 1, "R15")).toBe(0)
+					end)
 				end)
 			end)
-		end)
-		withMotion(Motions.BoneOugi, "Katon", 303, function()
-			expect(Motions.forAction("Jin", "Ougi", nil, "Bone")).toBe(303)
-			expect(Motions.forAction("Jin", "Ougi", nil, "R15")).toBe(Motions.Ougi.Katon)
+			withMotion(Motions.BoneOugi, "Katon", 303, function()
+				expect(Motions.forAction("Jin", "Ougi", nil, "Bone")).toBe(303)
+				expect(Motions.forAction("Jin", "Ougi", nil, "R15")).toBe(Motions.Ougi.Katon)
+			end)
 		end)
 	end
 )
@@ -825,43 +892,49 @@ test(
 		local tests: { [string]: Motions.MotionTest } = {
 			["Shuriken Attack 1@Bone"] = { id = 0, content = temp, from = 0.3, to = 1.7 },
 		}
-		-- 骨の体は一時 ID の差し替えを流し、R15 の体は ID 0 のまま流さない（今の Bukishu は全部 0）
-		local content, source = Motions.chooseAction(tests, "Jin", "Attack", 1, "Bone")
-		expect(content).toBe(temp)
-		expect(source and source.from).toBe(0.3)
-		expect((Motions.chooseAction(tests, "Jin", "Attack", 1, "R15"))).toBe(nil)
-		-- 差し替えていない項目は、どちらの体も ID 0 なので流さない
-		expect((Motions.chooseAction(tests, "Jin", "Attack", 2, "Bone"))).toBe(nil)
-		expect((Motions.chooseAction(nil, "Jin", "Flinch", nil, "Bone"))).toBe(nil)
-		withMotion(Motions.Bukishu.Shuriken.Attack, 2, 101, function()
-			local r15, r15Source = Motions.chooseAction(nil, "Jin", "Attack", 2, "R15")
-			expect(r15).toBe("rbxassetid://101")
-			expect(r15Source).toBe(Motions.MeshySources.Bukishu.Shuriken.Attack[2])
-			expect((Motions.chooseAction(nil, "Jin", "Attack", 2, "Bone"))).toBe(nil)
+		-- 公開した ID があれば骨の体はその ID を流す（差し替えの無い項目）
+		expect((Motions.chooseAction(nil, "Jin", "Flinch", nil, "Bone"))).toBe("rbxassetid://85903419247934")
+		withBoneCleared(function()
+			-- 骨の体は一時 ID の差し替えを流し、R15 の体は ID 0 のまま流さない（今の Bukishu は全部 0）
+			local content, source = Motions.chooseAction(tests, "Jin", "Attack", 1, "Bone")
+			expect(content).toBe(temp)
+			expect(source and source.from).toBe(0.3)
+			expect((Motions.chooseAction(tests, "Jin", "Attack", 1, "R15"))).toBe(nil)
+			-- 差し替えていない項目は、どちらの体も ID 0 なので流さない
+			expect((Motions.chooseAction(tests, "Jin", "Attack", 2, "Bone"))).toBe(nil)
+			expect((Motions.chooseAction(nil, "Jin", "Flinch", nil, "Bone"))).toBe(nil)
+			withMotion(Motions.Bukishu.Shuriken.Attack, 2, 101, function()
+				local r15, r15Source = Motions.chooseAction(nil, "Jin", "Attack", 2, "R15")
+				expect(r15).toBe("rbxassetid://101")
+				expect(r15Source).toBe(Motions.MeshySources.Bukishu.Shuriken.Attack[2])
+				expect((Motions.chooseAction(nil, "Jin", "Attack", 2, "Bone"))).toBe(nil)
+			end)
+			-- 型は流用する項目の差し替えを使う（上忍・首領の型で刃の武器種を引くとき）
+			expect((Motions.chooseKata(tests, "Jin", "Kesagiri", "Bone"))).toBe(temp)
+			expect((Motions.chooseKata(tests, "ShikenShuryo", "Kesagiri", "R15"))).toBe(nil)
 		end)
-		-- 型は流用する項目の差し替えを使う（上忍・首領の型で刃の武器種を引くとき）
-		expect((Motions.chooseKata(tests, "Jin", "Kesagiri", "Bone"))).toBe(temp)
-		expect((Motions.chooseKata(tests, "ShikenShuryo", "Kesagiri", "R15"))).toBe(nil)
 	end
 )
 
 test(
 	"取得元の項目は R15 の体と骨の体の ID を持ち、下忍の項目は骨の体の ID を持たない",
 	function()
-		withMotion(Motions.BoneBukishu.Katana.Attack, 2, 404, function()
-			withMotion(Motions.BoneOugi, "Kinton", 505, function()
-				for _, slot in Motions.meshySlots() do
-					local label = Motions.meshySlotLabel(slot)
-					if slot.group == "Genin" then
-						expect(slot.boneId).toBe(nil)
-					elseif label == "Katana Attack 2" then
-						expect(slot.boneId).toBe(404)
-					elseif label == "Ougi Kinton" then
-						expect(slot.boneId).toBe(505)
-					else
-						expect(slot.boneId).toBe(0)
+		withBoneCleared(function()
+			withMotion(Motions.BoneBukishu.Katana.Attack, 2, 404, function()
+				withMotion(Motions.BoneOugi, "Kinton", 505, function()
+					for _, slot in Motions.meshySlots() do
+						local label = Motions.meshySlotLabel(slot)
+						if slot.group == "Genin" then
+							expect(slot.boneId).toBe(nil)
+						elseif label == "Katana Attack 2" then
+							expect(slot.boneId).toBe(404)
+						elseif label == "Ougi Kinton" then
+							expect(slot.boneId).toBe(505)
+						else
+							expect(slot.boneId).toBe(0)
+						end
 					end
-				end
+				end)
 			end)
 		end)
 	end
