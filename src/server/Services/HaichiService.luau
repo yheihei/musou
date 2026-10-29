@@ -555,7 +555,7 @@ local function readTsunagari(folder: Instance?, where: string): { LoadedTsunagar
 		local kyotenB = route:GetAttribute(Mejirushi.KYOTEN_B)
 		if type(kyotenA) ~= "string" or type(kyotenB) ~= "string" then
 			warn(
-				`HaichiService: {where}のつながりの目印 {route.Name} に Attribute の {Mejirushi.KYOTEN_A}・{Mejirushi.KYOTEN_B} が無い`
+				`HaichiService: {where}つながりの目印 {route.Name} に Attribute の {Mejirushi.KYOTEN_A}・{Mejirushi.KYOTEN_B} が無い`
 			)
 			continue
 		end
