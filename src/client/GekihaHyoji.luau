@@ -29,7 +29,8 @@
 -- - 部品は Config の数（「+N」・飾り）だけ作り置きして使い回し、動かしている Tween は使い回す前に止める。
 --   毎フレームの見回りはせず、窓を閉じる時刻と連続撃破が途切れる時刻だけ task.delay で待つ
 -- - 戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間だけ飾る。外れたら出している飾りと音を止め、自分の
---   秘計の墨帯（HUDController・TouchControlsController・HikeiHakkaController が同じ間だけ出す）もすぐ消す
+--   秘計の墨帯（HUDController・TouchControlsController・HikeiHakkaController が同じ間だけ出す）もすぐ消し、拠点の制圧の
+--   知らせ（HikeiNoticeController が同じ間だけ出す）も枠ごと消させる（onHazureru）
 -- - どの部品も入力を受け取らない（Active は false）
 -- - テストプレイでの確認用に、数字は PlayerGui.HUD.Gekihasu.Count、札は PlayerGui.HUD.GekihaEnshutsu.Renzoku の Attribute の Moji（見出しは Midashi、数は Suuji、窓の残りの細線は Nokori）、
 --   節目の帯は PlayerGui.Sumiobi（SumiobiHyoji）で読める。Gekihasu の Attribute に、出した加算の回数
@@ -192,6 +193,8 @@ export type ShiraseWaku = {
 local gui: Gui? = nil
 local state = GekihaEnshutsu.new()
 local shiraseWaku: ShiraseWaku? = nil
+-- 戦闘の出撃メンバーの間から外れたときに呼ぶ関数（HikeiNoticeController が拠点の制圧の知らせを枠ごと消す）
+local hazureta: { () -> () } = {}
 -- HUD を出しているか（イベントシーンの再生中でないか。HUDController が渡す）
 local eventVisibleOf: () -> boolean = function(): boolean
 	return true
@@ -1129,7 +1132,7 @@ end
 
 -- 飾ってよいかを決め直す（戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間）。外れたら飾りを止め、
 -- 自分の秘計の墨帯（遅れて効く秘計の実発火の帯も）もすぐ消す（帯を出すかを isActive で決めているので、決着の後の
--- リザルトとイベントシーンへ持ち越さない。節目の帯と同じ消し方）
+-- リザルトとイベントシーンへ持ち越さない。節目の帯と同じ消し方）。onHazureru で渡された関数も呼ぶ（拠点の制圧の知らせ）
 function GekihaHyoji.refreshActive()
 	if not gui then
 		return
@@ -1147,8 +1150,17 @@ function GekihaHyoji.refreshActive()
 			stopAll()
 			DaiEnshutsuKanri.owaru("Hikei")
 			SumiobiHyoji.tomeru("Hikei")
+			for _, callback in hazureta do
+				callback()
+			end
 		end
 	end
+end
+
+-- 戦闘の出撃メンバーの間（isActive）から外れたとき（決着でリザルトへ・イベントシーン）に呼ぶ関数を渡す。
+-- HikeiNoticeController.start が、拠点の制圧の知らせを枠ごと消すのに使う
+function GekihaHyoji.onHazureru(callback: () -> ())
+	table.insert(hazureta, callback)
 end
 
 -- 飾ってよいか（戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間）。HUDController が自分の秘計の払いを

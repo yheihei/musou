@@ -33,6 +33,9 @@
 --   墨の払い・金の線・金の飛沫を Config.luau の DaiEnshutsu 節の SeiatsuTime 秒添えて Kieru 秒で消し、危機の間と自分の秘計の
 --   帯の間と演出の軽減の間は知らせだけを出す。出している間に危機か自分の秘計の帯が始まったら、飾りだけを打ち切る。
 --   出撃で拠点を作ったとき・途中で読み込んだとき・戦闘の出撃メンバーでない間（GekihaHyoji.isActive）は出さない。
+--   戦闘の出撃メンバーの間から外れたら（決着でリザルトへ・イベントシーン。GekihaHyoji.onHazureru）、出している制圧の知らせを
+--   払いだけでなく枠ごとすぐ消し、大演出の順番の記録からも外す（#182 の PM判断 2026-10-29 13:45。リザルトの幕の下へ持ち越さない。
+--   秘計の知らせと上忍の軍団の知らせは消さない）。
 --   知らせを出している間の次の制圧は、新しい知らせを積まずに同じ知らせへまとめる（同じ種類の知らせで並びを埋めない）。
 --   テストプレイでの確認用に、PlayerGui.HikeiNotice.List の Attribute に、出した制圧の回数（SeiatsuKaisu）・最後の添える文
 --   （SaigoSeiatsu）と出し方（SaigoSeiatsuKatachi。Midashi か Hashi）・その時の危機（SaigoSeiatsuKiki）・打ち切った飾りの回数
@@ -156,6 +159,8 @@ local gekihaKaisu = 0
 local gekihaKazariKaisu = 0
 local order = 0
 local seiatsu: Seiatsu? = nil
+-- 並びにある制圧の知らせの枠と、その飾り（消し始めたものも。seiatsu は消し始めたら外れる）。戦闘の外に出たらまとめて消す
+local seiatsuOf: { [Frame]: Seiatsu } = {}
 -- 出した制圧の知らせの回数（まとめた制圧も数える）と、打ち切った飾りの回数（確認用の Attribute に書く）
 local seiatsuKaisu = 0
 local seiatsuUchikiriKaisu = 0
@@ -191,6 +196,7 @@ local function remove(panel: Frame)
 		table.remove(shown, index)
 	end
 	shuruiOf[panel] = nil
+	seiatsuOf[panel] = nil
 	panel:Destroy()
 	refreshGekiha()
 end
@@ -498,6 +504,7 @@ local function showSeiatsu(name: string)
 		entry = newSeiatsu(panel, title, detail)
 		table.insert(entry.names, name)
 		seiatsu = entry
+		seiatsuOf[panel] = entry
 	end
 	local current = entry :: Seiatsu
 	local titleText, detailText = DaiEnshutsu.seiatsuTextOf(current.names)
@@ -516,6 +523,21 @@ local function showSeiatsu(name: string)
 	list:SetAttribute("SaigoSeiatsu", detailText)
 	list:SetAttribute("SaigoSeiatsuKatachi", katachi)
 	list:SetAttribute("SaigoSeiatsuKiki", kiki)
+end
+
+-- 戦闘の出撃メンバーの間（GekihaHyoji.isActive）から外れた（決着でリザルトへ・イベントシーン）。並びにある制圧の知らせを、
+-- 払いなどの飾りだけでなく枠ごとすぐ消し（消し始めていたものも）、大演出の順番の記録からも外す。遅れて走る飾りの処理は
+-- 番号が変わって、消す時刻の処理は枠がもう無くて、何もしない（後から出し直さない）。秘計の知らせ・上忍の軍団の知らせは消さない
+local function seiatsuKesu()
+	local entries: { Seiatsu } = {}
+	for _, entry in seiatsuOf do
+		table.insert(entries, entry)
+	end
+	for _, entry in entries do
+		stopKazari(entry, false)
+		remove(entry.panel)
+	end
+	DaiEnshutsuKanri.owaru("Seiatsu")
 end
 
 local function gekihaTween(object: Instance, time: number, goals: { [string]: any }, style: Enum.EasingStyle?)
@@ -901,6 +923,8 @@ function HikeiNoticeController.start()
 	applyLayout()
 	-- 撃破の表示の札を置けない画面で、札の代わりに並びの先頭の枠を使わせる
 	GekihaHyoji.setShiraseWaku({ dasu = gekihaDasu, kesu = gekihaKesu })
+	-- 戦闘の出撃メンバーの間から外れたら、拠点の制圧の知らせを枠ごと消す（リザルトの幕の下へ持ち越さない）
+	GekihaHyoji.onHazureru(seiatsuKesu)
 
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local remote = remotes:WaitForChild("NotifyHikei") :: RemoteEvent
