@@ -931,18 +931,27 @@ M3 で足す画面。
 
 - Meshy のリグで作ったモーションを R15 で再生する、またはその逆は、Adaptive Animation で仕様上は可能だが成功例がない
 - M1 の最初に1本ずつ往復で検証する。失敗したら Blender の Rokoko Retarget で R15 に移す経路に切り替える
-- 2026-10-16 に、刃の GLB から組んだ骨（スキンのメッシュなし）で往復とも再生できた。骨のモデルに `HumanoidRigDescription` を付けると R15 のモーションが移り、Meshy のクリップに `AnimationRigData` を付けると R15 に移る。取り込んだ FBX での確認が残る（#16、検証用のプレースは `kensho/meshy-rig`）
+- 2026-10-16 に、刃の GLB から組んだ骨（スキンのメッシュなし）で往復とも再生できた。骨のモデルに `HumanoidRigDescription` を付けると R15 のモーションが移り、Meshy のクリップに `AnimationRigData` を付けると R15 に移る（#16、検証用のプレースは `kensho/meshy-rig`）。取り込んだ FBX の結果と、決まった経路は下の「R15 へ流す経路」
 - Meshy のクリップは腰（Hips）が動くので、ゲームが体を動かす向き（攻撃の前進・緊急回避・吹き飛び・落下）の腰の移動を抜いてから公開する。抜き方は項目ごとに `Motions.luau` の取得元（`strip`）に置く（PM判断 2026-10-17。#67・#88）
   - 操作キャラクターは水平の移動だけを抜く（`xz`）。縦の移動と回転は残し、屈む・跳ぶ・倒れる演技と、足が床に着いたままにする。ゲームが落下を決めるジャンプ攻撃だけは縦も抜く（`all`）
   - 下忍は、Hanno が根元の部品を飛ばして回すので、吹き飛び・打ち上げ・起き上がりは `all`、ダウンは移動と回転を抜く（`pose`）
   - 比べた値は、操作キャラクターは `kensho/meshy-rig/tools/hikaku_player.py`（GLB の順運動学）、下忍は検証用のプレースの `MeshyRig.hikaku` で出す。GLB の値は実FBX と R15 の見た目の合格としない
+- R15 へ流す経路（#16 の PM判断 2026-10-29 15:45。案 A を暫定の経路にした）
+  - 取り込んだ刃の FBX のクリップ編集のクリップは、Pose の移動が刃の縮尺（`Model.Scale` 0.0294、1/34）を掛ける前の値で入っていて、そのまま R15 へ移すと移動が 34 倍で効き、R15 の腰が床の下へ沈む。2026-10-29 に実FBX を musou のテストプレイで組み直し、Pose の移動に縮尺を掛けた写し（`scalePose`）で R15 が床の上に立ち、差が合成した骨と同じ程度（最大 46 度）になった（`kensho/meshy-rig/README.md`）
+  - クリップ編集で読み込んだクリップ（元クリップ）は残す。R15 の体（下忍の個体と、今の仮の見た目の操作キャラクター・上忍・首領）で流すものだけ、写しの Pose の移動に、そのクリップを読み込んだモデルの取り込み縮尺を掛け（`MeshyRig.scaleMoves`）、腰の移動を `strip` のとおり抜いて、`AnimationRigData` を付けて公開する。縮尺はモデルごとで、全部を一律 1/34 にはしない
+  - 刃自身（骨の体。#139）は元クリップのまま流す（刃が流すと縮尺が掛かる）
+  - 刃を縮めずに取り込み直す案 B と、全クリップの作り直しは既定にしない
+  - 写しにも合成した骨と同じ程度の差（最大約 46 度）が残る。完全に同じ動きとは扱わず、R15 で使う動作に実際の破綻が出たときだけ、そのクリップの接地・腕・切り替えを確かめる
+  - 下忍（#88）は R15 の体なので、`Motions.luau` の `MeshySources.Genin` の6本とも写しを公開する
+  - #16 の受け入れの完了ではなく、経路の判断が解けた段階。FBX の取り込み（クリップ編集）と Roblox への公開は Studio の画面操作と別の許可が要り、まだ行っていない（刃のクリップ編集に読み込んだのは id004・id182・id189・id003 で、下忍の id219・id179・id007 はまだ。`Motions.luau` の Meshy のクリップの ID はどれも 0）
+  - 項目の ID は1つなので、同じ項目を骨の体と R15 の体の両方で流すとき（手裏剣セットの刃と酉花、型で流用する上忍と首領）に、元クリップと写しのどちらを入れるかは決まっていない
 
 ### 本番キャラクターの作り方（M2）
 
 - 敵の上忍・首領やイベントシーンの NPC は、開発者が購入した記事の手順で作れる（リンクのみ記載、中身は書き写さない）
   - https://brain-market.com/u/haru_mv/a/b1ATN5QjMgoTZsNWa0JXY
 - 操作キャラクターにする手順は記事にない。Adaptive Animation か Avatar Setup による R15 化を M2 の最初に検証する
-- 操作キャラクターは、Adaptive Animation の案（#139 の案1）で試している。取り込んだ刃の FBX（スキンのメッシュの下に骨の木）に `HumanoidRootPart`・`Humanoid`（R15）・`HumanoidRigDescription` を足して `StarterPlayer.StarterCharacter` にすると、Ninja パックの待機と走りが骨へ移る（2026-10-29 の Studio）。R15 の部品の名前に頼る名札・動揺の札・武器は、骨の体では頭と右手の骨に付け、`ApplyDescription` が書き換える `HipHeight` は戻す（`Appearance.luau`。README の設計メモ）。命中と被ダメージの判定は `HumanoidRootPart` と `Config.luau` で決まるので、体を替えても変わらない。モデルは Git に無い（#141）
+- 操作キャラクターは、Adaptive Animation の案（#139 の案1）で試している。取り込んだ刃の FBX（スキンのメッシュの下に骨の木）に `HumanoidRootPart`・`Humanoid`（R15）・`HumanoidRigDescription` を足して `StarterPlayer.StarterCharacter` にすると、Ninja パックの待機と走りが骨へ移る（2026-10-29 の Studio）。R15 の部品の名前に頼る名札・動揺の札・武器は、骨の体では頭と右手の骨に付け、`ApplyDescription` が書き換える `HipHeight` は戻す（`Appearance.luau`。README の設計メモ）。命中と被ダメージの判定は `HumanoidRootPart` と `Config.luau` で決まるので、体を替えても変わらない。刃自身は、クリップ編集のクリップ（元クリップ）をそのまま流す（R15 用の写しとは別の経路。上の「モーションの使い回し」の「R15 へ流す経路」）。モデルは Git に無い（#141）
 
 ## 技術方針
 
