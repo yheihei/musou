@@ -3542,7 +3542,8 @@ function EnemyService.start()
 	DebugCommand.register(
 		"SpawnNpc",
 		"<キャラクター ID> <x> <z>",
-		"仮の見た目の NPC を地面の高さに合わせて1体出す（上忍・首領・役者の見た目の確認用）",
+		"仮の見た目の NPC を地面の高さに合わせて1体出す（キャラクターの色と表示名の名札の、役者と同じ見た目。"
+			.. "戦場の上忍・首領の個体の軍と役目の名札・体力バーと、敵軍の個体の軍の赤の胴（#142）は付かない）",
 		function(characterId, x, z)
 			if type(characterId) ~= "string" or not Characters.get(characterId) then
 				error(`キャラクター ID {tostring(characterId)} は定義表に無い`, 0)
