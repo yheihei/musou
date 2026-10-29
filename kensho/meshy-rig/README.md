@@ -362,15 +362,16 @@ lune run kensho/meshy-rig/tools/jin_bundle <scratchpad>/copy.rbxl <scratchpad>/b
 
 | 手順 | 期待動作 |
 |---|---|
-| musou のテストプレイを始め、`<scratchpad>/bundle/jin_server.luau` の中身をコマンドバー（サーバー表示）に貼って打つ | 出力に「StarterCharacter を刃にした（関節 22/22・骨 23）。Shutsugeki で出撃する」 |
+| musou のテストプレイを始め、`<scratchpad>/bundle/jin_server.luau` の中身をコマンドバー（サーバー表示）に貼って打つ | 出力に「行動のモーション Shuriken Attack 1（骨の体） を 一時 ID … にした（区間 0.3〜1.7 秒。差し替え 1 件）」から「… Shuriken Down（骨の体） を 一時 ID … にした（区間 0.95〜1 秒。差し替え 8 件）」までの8行と、「StarterCharacter を刃にした（関節 22/22・骨 23）。Shutsugeki で出撃する」 |
+| `jin_client.luau` の中身をコマンドバー（クライアント表示）に貼って打つ | 「一時のクリップを登録した（id004 …・id182 …）。窓口の差し替えのうち、この一時 ID を使う項目 8 件」（一時 ID はクリップの中身で決まるので、サーバーの8行の ID と同じ） |
 | サーバー表示: `print(game.ServerStorage.DebugCommand:Invoke("Shutsugeki", "yhei_hei", "Test"))` | 「Test に出撃した（yhei_hei、フェーズ Battle）」。刃の体で出て、名札「刃」・右手の手裏剣・立つ高さ 2 はゲームが付ける（`700e7d2`） |
-| `jin_client.luau` の中身をコマンドバー（クライアント表示）に貼って打つ | 「刃の体に一時のクリップを付けた（…）」 |
-| クリックで通常攻撃、サーバー表示で `print(game.ServerStorage.DebugCommand:Invoke("Damage", "yhei_hei", "10", "Flinch"))` | 攻撃は id004 の 0.3〜1.7 秒、のけぞりは id182 の 0.5〜0.9 秒が流れる |
-| テストプレイを止める | 刃・StarterCharacter・一時のクリップは消える |
+| クリックで通常攻撃、サーバー表示で `print(game.ServerStorage.DebugCommand:Invoke("Damage", "yhei_hei", "10", "Flinch"))` | 攻撃は id004 の 0.3〜1.7 秒、のけぞりは id182 の 0.5〜0.9 秒を、ゲームの MotionController が行動の長さに合わせて流す（`DumpMotionPlay yhei_hei` の `content` が一時 ID、`body` が `Bone`） |
+| テストプレイを止める | 刃・StarterCharacter・窓口の差し替え・登録した一時のクリップは消える |
 
-- 攻撃と被弾は試作の代用で、通常の出撃のモーションではない。武器種の行動の ID は 0 のままで、`jin_client.luau` を打たなければ待機と走り（Ninja パック）だけが流れる
-- 2026-10-29 16時台の Studio で、`jin_server.luau` のデータ（モデル 1762 字・id004 17978 字・id182 7924 字）を手元と同じハッシュで送って流し、上の表の値を確かめた。攻撃1〜3段はどれも id004 の 0.3 秒から、のけぞりは id182 の 0.5 秒から 0.9 秒まで流れ、窓口の下忍は 30 → -6.92 の3発で倒れた（前の回と同じ）
-- `jin_server.luau` は約 38KB。コマンドバーに一度に貼れるかは確かめていない（Studio では execute_luau で送った）
+- 攻撃と被弾は試作の代用で、通常の出撃のモーションではない。武器種の行動の ID は 0 のままで、窓口の差し替えを消せば（`SetMotion off`）待機と走り（Ninja パック）だけが流れる
+- 流すのはゲームの MotionController で、区間・抜き方・切り替えは通常の行動と同じ（#139 の PM判断 2026-10-29 17:45。前は `jin_client.luau` が別の流し方 `hookClient` を付けていた）。差し替えは骨の体の項目にだけ入るので、R15 の体の操作キャラクター・上忍・首領には流れない（#16）
+- 2026-10-29 20時台の Studio（1人、窓は最小化で値だけ）で、`jin_server.luau`・`jin_client.luau` と同じ関数を、コマを間引いた id004（0.3・1.1・1.7 秒）と id182（0.5・0.9・1.0 秒）で流した。一時 ID はサーバーとクライアントで同じになり（差し替え 8 件と一致）、攻撃1〜3段は一時 ID が速さ 4.67・4.67・4.00（区間 1.4 秒を行動の長さ 0.30・0.30・0.35 秒で）で流れ、窓口の下忍は 30 → 17.27 → 4.54 → -6.92 の3発で倒れ、のけぞりは速さ 1.14 で 0.6 秒の位置を流れ、`Damage yhei_hei 10 Flinch` は「ダメージ 8.93…体力 312.0 → 303.1」（前の回と同じ）
+- `jin_server.luau` は約 40KB。コマンドバーに一度に貼れるかは確かめていない（Studio では execute_luau で送った）
 
 ## 分かったこと（2026-10-18、保存したプレースの写しを Lune で読んだ）
 
