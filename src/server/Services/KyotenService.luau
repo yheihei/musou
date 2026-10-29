@@ -89,7 +89,8 @@
 -- - 味方軍が制圧したら、範囲の中にいた倒れていない出撃メンバーの制圧数を足す（PlayerService.addSeiatsusu）
 -- - 救援が要る味方軍の拠点（耐久が減り、攻める軍が範囲の中にいる拠点。Hoshin.needsKyuen）の範囲の中で、
 --   プレイヤーが敵軍の下忍（下忍の個体と窓口で出した敵。EnemyService.gekiha）・上忍・首領（JoninService.defeated）を倒したら、
---   倒したプレイヤーの救援数を足す（PlayerService.addKyuensu）
+--   倒したプレイヤーの救援数を足す（PlayerService.addKyuensu）。救援が要るかは倒す前の攻める軍で見る（倒れた上忍・首領も
+--   攻める軍に入れるので、ただ1人の攻め手だった将を倒した撃破も数える。下忍の個体は撃破を知らせた後に部隊の兵数を減らす）
 -- - 耐久が変わると taikyuChanged、制圧すると seiatsu で知らせる
 -- - 耐久を書き換える前（制圧の前）に、addTaikyuListener で登録した関数を呼ぶ（秘計の爆破罠）
 -- - 窓口の ShowKyoten で、拠点の範囲に軍の色の板を出す（確認用）。
@@ -601,10 +602,15 @@ end
 -- 中にいれば、その部隊で数えたので重ねない）と、敵軍の拠点では生きている出撃したプレイヤー。
 -- 上忍は、単騎で戦う上忍（率いる兵の無い上忍。#181 の PM判断 2026-10-22 18:42）も、率いる部隊から離れて入った上忍も、
 -- 拠点を攻める者として数える（#134 の PM判断 2026-10-24 JST「無守備の将対拠点も能動攻撃として扱う」）
--- 上忍 jonin を、拠点 entry の範囲の中にいる攻める軍として数えるか（kogekiCountOf。率いる部隊が範囲の中にいれば部隊で数える）
-local function kogekiJoninKa(entry: Entry, jonin: Jonin.Jonin): boolean
+-- 上忍 jonin を、拠点 entry の範囲の中にいる攻める軍として数えるか（kogekiCountOf。率いる部隊が範囲の中にいれば部隊で数える）。
+-- taoreta なら、倒れていても倒れる前のように数える（救援数で、倒れたばかりの上忍・首領を倒す前の攻める軍に入れる。needsKyuen）
+local function kogekiJoninKa(entry: Entry, jonin: Jonin.Jonin, taoreta: boolean?): boolean
 	local opponent = Gun.opponentOf(entry.state.gun)
-	if jonin.gun ~= opponent or Jonin.isDefeated(jonin) or not contains(entry, jonin.position.x, jonin.position.z) then
+	if
+		jonin.gun ~= opponent
+		or (Jonin.isDefeated(jonin) and not taoreta)
+		or not contains(entry, jonin.position.x, jonin.position.z)
+	then
 		return false
 	end
 	local ledId = jonin.butai
@@ -644,24 +650,27 @@ local function atozusariCountOf(entry: Entry): number
 	return count
 end
 
--- 拠点の軍から見て救援が要る拠点か（耐久が減り、攻める軍が範囲の中にいる。Hoshin.needsKyuen）
-local function needsKyuen(entry: Entry): boolean
+-- 拠点の軍から見て救援が要る拠点か（耐久が減り、攻める軍が範囲の中にいる。Hoshin.needsKyuen）。
+-- taoreta（倒れたばかりの上忍・首領）を渡すと、倒れる前のように攻める軍に数える。倒れた知らせを受けたときは体力が 0 で
+-- 攻める軍から外れているので、渡さないと、ただ1人の攻め手だった将の撃破を救援数に数えられない
+-- （下忍の個体は、撃破を知らせた後に部隊の兵数を減らすので、最後の1体も倒す前の攻める軍で数える）
+local function needsKyuen(entry: Entry, taoreta: Jonin.Jonin?): boolean
 	local state = entry.state
 	return Hoshin.needsKyuen({
 		gun = state.gun,
 		taikyuRate = state.taikyu / Kyoten.maxTaikyu(state),
-		kogeki = kogekiCountOf(entry) > 0,
+		kogeki = kogekiCountOf(entry) > 0 or (taoreta ~= nil and kogekiJoninKa(entry, taoreta, true)),
 	}, state.gun)
 end
 
 -- 救援が要る味方軍の拠点の範囲の中で、プレイヤーが敵軍の下忍・上忍・首領を倒したら、倒したプレイヤーの救援数を足す。
--- gun は倒れた敵の軍、(x, z) は倒れた位置
-local function creditKyuen(attacker: Player?, gun: Gun.Gun, x: number, z: number)
+-- gun は倒れた敵の軍、(x, z) は倒れた位置。倒れたのが上忍・首領なら taoreta に渡す（倒れる前の攻める軍で救援が要るかを見る）
+local function creditKyuen(attacker: Player?, gun: Gun.Gun, x: number, z: number, taoreta: Jonin.Jonin?)
 	if not attacker or not attacker.Parent or gun ~= Gun.opponentOf(PLAYER_GUN) then
 		return
 	end
 	for _, entry in entries do
-		if entry.state.gun == PLAYER_GUN and contains(entry, x, z) and needsKyuen(entry) then
+		if entry.state.gun == PLAYER_GUN and contains(entry, x, z) and needsKyuen(entry, taoreta) then
 			PlayerService.addKyuensu(attacker)
 			return
 		end
@@ -1122,11 +1131,12 @@ local function onGekiha(kind: string, gun: Gun.Gun, position: Vector3, attacker:
 	end
 end
 
--- 上忍と首領が倒れたら、救援が要る味方軍の拠点の中なら、倒したプレイヤーの救援数に数える
+-- 上忍と首領が倒れたら、救援が要る味方軍の拠点の中なら、倒したプレイヤーの救援数に数える。
+-- 救援が要るかは、倒れた将を攻める軍に入れて見る（ただ1人の攻め手だった将を倒した撃破も数える）
 local function onJoninDefeated(id: string, attacker: Player?)
 	local jonin = JoninService.get(id)
 	if jonin then
-		creditKyuen(attacker, jonin.gun, jonin.position.x, jonin.position.z)
+		creditKyuen(attacker, jonin.gun, jonin.position.x, jonin.position.z, jonin)
 	end
 end
 
