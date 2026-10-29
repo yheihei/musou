@@ -55,6 +55,11 @@ function Appearance.isBoneBody(model: Model): boolean
 		and model:FindFirstChildWhichIsA("HumanoidRigDescription", true) ~= nil
 end
 
+-- 行動のモーションを選ぶときの体の種類（Motions.Body。#16）。骨の体は Bone、ほかは R15
+function Appearance.motionBodyOf(model: Model): Motions.Body
+	return if Appearance.isBoneBody(model) then "Bone" else "R15"
+end
+
 -- 骨の体の中の、名前が name の骨。無ければ nil
 local function boneOf(model: Model, name: string): Bone?
 	for _, descendant in model:GetDescendants() do

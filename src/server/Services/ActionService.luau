@@ -59,6 +59,8 @@
 --   項目ごとに入っている ID を確かめる（#67・#68・#120・#121・#88。Roblox へ公開するクリップの一覧にもなる）
 -- - 窓口の SetMotion で、武器種の行動と奥義のモーションの項目の ID と区間を差し替える（MotionPlayer.setTests。
 --   自分の行動を流すクライアントと、型で流用する上忍と首領の個体のどちらにも効く。区間の再生を Studio で試す用）。
+--   差し替えは体の種類（R15 の体か骨の体。#16）ごとで、省くと R15 の体。Studio では、公開していないクリップの一時 ID
+--   （クライアントで RegisterKeyframeSequence が返す文字列）も渡せる（#139 の PM判断 2026-10-29 17:45。テストプレイの間だけ）。
 --   DumpMotionPlay で、キャラクターに流れている行動のモーション（クライアントから複製されたトラック）の位置と速さを確かめる
 
 local HttpService = game:GetService("HttpService")
@@ -68,6 +70,7 @@ local RunService = game:GetService("RunService")
 
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Actions = require(ReplicatedStorage.Shared.Actions)
+local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local GuardCounter = require(ReplicatedStorage.Shared.GuardCounter)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
@@ -792,9 +795,9 @@ local function registerDebugCommands()
 		"[Shuriken|Katana|Ougi|Genin]",
 		"モーションの取得元（Motions.luau の MeshySources）を JSON で返す。引数なしなら、Roblox へ公開する Meshy のクリップごとに"
 			.. "番号・名前・長さ（秒）・使う項目（slots）・項目に入っている ID（ids。0 は除く）を並べ、ID の入ったクリップの数（published）を添える。"
-			.. "武器種・Ougi・Genin を渡すと、その項目ごとに入っている ID（0 はまだ公開していない）・クリップ・区間（from〜to 秒）・"
-			.. "公開するときの腰の移動の抜き方（strip。xz・all・pose）を並べ、"
-			.. "ID の入っていない項目の数（pending）を添える",
+			.. "武器種・Ougi・Genin を渡すと、その項目ごとに入っている R15 の体の ID（id。0 はまだ公開していない）と骨の体の ID"
+			.. "（boneId。下忍の項目には無い）・クリップ・区間（from〜to 秒）・公開するときの腰の移動の抜き方（strip。xz・all・pose）を並べ、"
+			.. "R15 の体の ID の入っていない項目の数（pending）と、骨の体の ID の入っていない項目の数（bonePending）を添える",
 		function(group)
 			if group == nil or group == "" then
 				local byClip: { [number]: { slots: { string }, ids: { [number]: boolean } } } = {}
@@ -836,15 +839,19 @@ local function registerDebugCommands()
 				error(`Shuriken・Katana・Ougi・Genin のどれかで指定する（{tostring(group)}）`, 0)
 			end
 			local list = {}
-			local pending = 0
+			local pending, bonePending = 0, 0
 			for _, slot in slots do
 				local clip = Motions.MeshyClips[slot.source.clip]
 				if slot.id <= 0 then
 					pending += 1
 				end
+				if slot.boneId and slot.boneId <= 0 then
+					bonePending += 1
+				end
 				table.insert(list, {
 					slot = Motions.meshySlotLabel(slot),
 					id = slot.id,
+					boneId = slot.boneId,
 					clip = slot.source.clip,
 					name = if clip then clip.name else nil,
 					from = slot.source.from,
@@ -852,23 +859,38 @@ local function registerDebugCommands()
 					strip = slot.source.strip,
 				})
 			end
-			return HttpService:JSONEncode({ group = group, total = #list, pending = pending, slots = list })
+			return HttpService:JSONEncode({
+				group = group,
+				total = #list,
+				pending = pending,
+				bonePending = bonePending,
+				slots = list,
+			})
 		end
 	)
+	-- 窓口の SetMotion の体の名前（Motions.BODIES）と、返す文での呼び方
+	local bodyNames: { [string]: string } = { R15 = "R15 の体", Bone = "骨の体" }
+	local function countTests(): number
+		local count = 0
+		for _ in motionTests do
+			count += 1
+		end
+		return count
+	end
 	DebugCommand.register(
 		"SetMotion",
-		"<項目> <アニメーション ID|0> [区間の頭（秒） 区間の終わり（秒）] | off",
+		"<項目> <アニメーション ID|0|一時 ID|off> [区間の頭（秒） 区間の終わり（秒）] [R15|Bone] | off",
 		"武器種の行動と奥義のモーションの項目（DumpMotions の slot の名前。Shuriken Attack 1・Katana Guard・Ougi Katon など）の"
 			.. "アニメーション ID を差し替える。区間を渡せばその区間を、渡さなければ丸ごとを、行動（上忍と首領は型）の長さに合わせて流す。"
-			.. "0 にするとその項目は流さない。off ですべての差し替えを消す。自分の行動（クライアント）と、その項目を流用する"
-			.. "上忍と首領の型のどちらにも、次に流すときから効く。差し替えはサーバーを止めるまで続き、Motions.luau は変わらない"
-			.. "（Studio で区間の再生を試す用。確認用）",
-		function(label, value, from, to)
+			.. "0 にするとその項目は流さない。最後に体（R15 か Bone。省くと R15）を渡すと、その体の差し替えにする（#16。骨の体の"
+			.. "差し替えは R15 の体では使わず、R15 の体の差し替えは骨の体では使わない）。Studio では、公開していないクリップの一時 ID"
+			.. "（クライアントで KeyframeSequenceProvider:RegisterKeyframeSequence が返す 32 桁の16進。登録したクライアントでしか流れない）"
+			.. "も渡せる（#139）。ID の代わりに off を渡すとその項目のその体の差し替えを、項目の代わりに off を渡すとすべての差し替えを消す。"
+			.. "自分の行動（クライアント）と、その項目を流用する上忍と首領の型のどちらにも、次に流すときから効く。"
+			.. "差し替えはサーバーを止めるまで続き、Motions.luau は変わらない（Studio で区間の再生を試す用。確認用）",
+		function(label, value, a, b, c)
 			if type(label) == "string" and string.lower(label) == "off" then
-				local count = 0
-				for _ in motionTests do
-					count += 1
-				end
+				local count = countTests()
 				table.clear(motionTests)
 				MotionPlayer.setTests(motionTests)
 				return `行動のモーションの差し替えを {count} 件消した`
@@ -881,11 +903,47 @@ local function registerDebugCommands()
 					0
 				)
 			end
-			local id = DebugCommand.toNumber(value, "アニメーション ID")
-			if id < 0 or id ~= math.floor(id) then
-				error(`アニメーション ID は 0 以上の整数で指定する（{tostring(value)}）`, 0)
+			-- 体は最後の引数。区間を渡さないときは3つ目
+			local body: Motions.Body = "R15"
+			local from, to = a, b
+			if type(a) == "string" and bodyNames[a] then
+				body = a :: Motions.Body
+				from, to = nil, nil
+				if b ~= nil then
+					error(`体（{a}）の後に引数がある。区間は体の前に渡す`, 0)
+				end
+			elseif c ~= nil then
+				if type(c) ~= "string" or not bodyNames[c] then
+					error(`体は R15 か Bone で指定する（{tostring(c)}）`, 0)
+				end
+				body = c :: Motions.Body
 			end
-			local test: Motions.MotionTest = { id = id }
+			local key = Motions.testKeyOf(label, body)
+			local where = `{label}（{bodyNames[body]}）`
+			if type(value) == "string" and string.lower(value) == "off" then
+				if from ~= nil or to ~= nil then
+					error("off のときは区間を渡さない", 0)
+				end
+				local had = motionTests[key] ~= nil
+				motionTests[key] = nil
+				MotionPlayer.setTests(motionTests)
+				local count = countTests()
+				return if had
+					then `行動のモーション {where} の差し替えを消した（差し替え {count} 件）`
+					else `行動のモーション {where} は差し替えていない（差し替え {count} 件）`
+			end
+			local temp = Motions.isTempContent(value)
+			if temp and not RunService:IsStudio() then
+				error("一時 ID は Studio のテストプレイでだけ渡せる", 0)
+			end
+			local id = if temp then 0 else DebugCommand.toNumber(value, "アニメーション ID")
+			if id < 0 or id ~= math.floor(id) then
+				error(
+					`アニメーション ID は 0 以上の整数か一時 ID で指定する（{tostring(value)}）`,
+					0
+				)
+			end
+			local test: Motions.MotionTest = { id = id, content = if temp then value :: string else nil }
 			if from ~= nil or to ~= nil then
 				local head = DebugCommand.toNumber(from, "区間の頭")
 				local tail = DebugCommand.toNumber(to, "区間の終わり")
@@ -895,21 +953,19 @@ local function registerDebugCommands()
 				test.from = head
 				test.to = tail
 			end
-			motionTests[label] = test
+			motionTests[key] = test
 			MotionPlayer.setTests(motionTests)
-			local count = 0
-			for _ in motionTests do
-				count += 1
-			end
 			local range = if test.from then `区間 {test.from}〜{test.to} 秒` else "丸ごと"
-			return `行動のモーション {label} を {id} にした（{range}。差し替え {count} 件）`
+			local shown = if temp then `一時 ID {value}` else tostring(id)
+			return `行動のモーション {where} を {shown} にした（{range}。差し替え {countTests()} 件）`
 		end
 	)
 	DebugCommand.register(
 		"DumpMotionPlay",
 		"<プレイヤー名>",
-		"プレイヤーのキャラクターの今の行動（action・step・duration 秒）と、流れている行動のモーション（優先度が Action か Action2 の"
-			.. "トラック。クライアントで流したものが複製される）の ID・位置（position 秒）・速さ（speed。区間の終わりの姿で残しているときは 0）を"
+		"プレイヤーのキャラクターの今の行動（action・step・duration 秒）と体の種類（body。R15 か Bone）と、流れている行動のモーション"
+			.. "（優先度が Action か Action2 のトラック。クライアントで流したものが複製される）の ID（id。一時 ID のトラックは無し）・"
+			.. "Animation.AnimationId の文字列（content）・位置（position 秒）・速さ（speed。区間の終わりの姿で残しているときは 0）を"
 			.. " JSON で返す（区間の再生の確認用）",
 		function(name)
 			local player = DebugCommand.findPlayer(name)
@@ -923,8 +979,10 @@ local function registerDebugCommands()
 			for _, playing in (animator :: Animator):GetPlayingAnimationTracks() do
 				local priority = playing.Priority
 				if priority == Enum.AnimationPriority.Action or priority == Enum.AnimationPriority.Action2 then
+					local content = playing.Animation.AnimationId
 					table.insert(tracks, {
-						id = tonumber(string.match(playing.Animation.AnimationId, "%d+")),
+						id = tonumber(string.match(content, "^rbxassetid://(%d+)$")),
+						content = content,
 						position = round2(playing.TimePosition),
 						speed = round2(playing.Speed),
 					})
@@ -934,6 +992,7 @@ local function registerDebugCommands()
 				action = character:GetAttribute("Action"),
 				step = character:GetAttribute("ActionStep"),
 				duration = character:GetAttribute("ActionDuration"),
+				body = Appearance.motionBodyOf(character),
 				tracks = tracks,
 			})
 		end

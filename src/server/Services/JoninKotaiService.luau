@@ -65,7 +65,8 @@
 -- - 型の最中に吹き飛びか打ち上げを受けたら、型をやめる。のけぞりの攻撃（通常攻撃）ではのけぞらず、型を続ける
 -- - 型のモーションは、武器種の行動のモーションを流用し（Motions.forKata）、個体の Animator で再生する（ID が 0 なら再生しない）。
 --   その項目の取得元の区間（Motions.sourceForKata）を型の長さに合わせて流し、区間の終わりで止める（MotionPlayer）。
---   窓口の SetMotion で差し替えた武器種の項目は、差し替えの ID と区間で流す
+--   窓口の SetMotion で差し替えた武器種の項目は、差し替えの ID と区間で流す。ID と差し替えは個体の体の種類
+--   （Appearance.motionBodyOf。今の個体は R15 の体）ごとに選ぶ（Motions.chooseKata。#16）
 -- - 敵軍の上忍と首領が考えるたびに、setHikeiDecider で登録した秘計の判断を呼ぶ。個体として出ていない上忍と首領にも呼ぶ
 -- - 迎え撃ちの間（setGeigekiProvider で登録した関数が true を返す首領。#134 の比べる設定）は、追いかける範囲（本陣の範囲）の
 --   中の相手を AggroRange より遠くても狙い（Kata.chooseTarget の uchi）、範囲の中を歩いて向かって型で戦う。範囲の外へは追わない
@@ -272,8 +273,8 @@ type Kotai = {
 	-- 最後に反応の最中でなく、足が床に着いて立っていた水平の位置（奈落に落ちたときに戻す先。縁から歩き出て落ちている途中の
 	-- 位置は覚えない）
 	groundPoint: Kata.Point?,
-	-- モーションの ID から引く、読み込んだトラック
-	tracks: { [number]: AnimationTrack },
+	-- モーション（Animation.AnimationId に入れる文字列）から引く、読み込んだトラック
+	tracks: { [string]: AnimationTrack },
 	-- 近方で攻撃している拠点 ID と、中心へ寄る間の記録（KyotenKogeki.yoru）と、構えて攻撃しているか（#134。攻撃していなければ nil）
 	kyotenKogeki: { kyoten: string, yori: KyotenKogeki.Yori, kamae: boolean }?,
 	-- 伏兵の奇襲のきっかけの隙で、歩く速さと AutoRotate を替えているか、と最後に後ずさりを進めた時刻（os.clock）と位置（#113）
@@ -829,19 +830,15 @@ local function faceToward(kotai: Kotai, position: Vector3, threshold: number?)
 	kotai.root.CFrame = CFrame.lookAt(here, here + look)
 end
 
--- 型のモーションを個体に再生する。武器種の行動のモーションを流用し（Motions.forKata）、その項目の区間を
+-- 型のモーションを個体に再生する。武器種の行動のモーションを流用し（Motions.chooseKata）、その項目の区間を
 -- 型の長さ duration に合わせた速さで流して、区間の終わりで止める。モーションの無い型（ID が 0）は再生しない
 local function playMotion(kotai: Kotai, kataId: string, duration: number): AnimationTrack?
-	local motionId, source = Motions.withTest(
-		MotionPlayer.tests(),
-		Motions.kataLabelOf(kotai.id, kataId),
-		Motions.forKata(kotai.id, kataId),
-		Motions.sourceForKata(kotai.id, kataId)
-	)
-	if motionId <= 0 then
+	local content, source =
+		Motions.chooseKata(MotionPlayer.tests(), kotai.id, kataId, Appearance.motionBodyOf(kotai.model))
+	if not content then
 		return nil
 	end
-	local track = kotai.tracks[motionId]
+	local track = kotai.tracks[content]
 	if not track then
 		local animator = kotai.humanoid:FindFirstChildOfClass("Animator")
 		if not animator then
@@ -850,9 +847,9 @@ local function playMotion(kotai: Kotai, kataId: string, duration: number): Anima
 			animator = created
 		end
 		local animation = Instance.new("Animation")
-		animation.AnimationId = `rbxassetid://{motionId}`
+		animation.AnimationId = content
 		local loaded = (animator :: Animator):LoadAnimation(animation)
-		kotai.tracks[motionId] = loaded
+		kotai.tracks[content] = loaded
 		track = loaded
 	end
 	local playing = track :: AnimationTrack

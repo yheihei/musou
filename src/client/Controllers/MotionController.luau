@@ -9,7 +9,11 @@
 -- - 行動のモーションは、待機と移動（Animate の Idle・Movement）より上の優先度で重ねる
 -- - サーバーが行動を始めてから届くまでの遅れの分だけ、モーションを進めた位置から再生する
 -- - 取得元の区間（Motions.sourceForAction）を行動の長さに合わせて流し、区間の終わりの姿で次の行動まで残す（MotionPlayer）。
---   ガードはくり返す。窓口の SetMotion で差し替えた項目は、差し替えの ID と区間で流す
+--   ガードはくり返す。窓口の SetMotion で差し替えた項目は、差し替えの ID（一時 ID も）と区間で流す
+-- - ID は体の種類（R15 の体か骨の体。Appearance.motionBodyOf）ごとの一覧から引き（Motions.chooseAction。#16）、
+--   その体の ID が 0 の行動は流さない。窓口の差し替えも体ごと（骨の体の差し替えは R15 の体では使わない）
+-- - 公開していないクリップの一時 ID（RegisterKeyframeSequence が返す文字列）は、登録したクライアントでしか読めないので、
+--   試すときはクライアントで登録してから、その一時 ID を窓口の SetMotion に渡す（#139。Studio のテストプレイだけ）
 -- - 読み込んだトラックはモーションの ID ごとに使い回す。同じクリップ（同じ ID）の項目の行動が続くとき（刀の通常攻撃の
 --   1段目と2段目、ガードカウンターの後の1段目、ガードで受け直した硬直）は、同じ ID のもう1本のトラックで流し、前の行動の
 --   トラックを重ねて止める（Motions.reusableTrackOf。1本のままだと前の行動の姿から重ねて移れず、次の区間の頭へ跳ぶ）
@@ -17,6 +21,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
@@ -34,8 +39,9 @@ local PRIORITIES: { [Motions.Priority]: Enum.AnimationPriority } = {
 type Rig = {
 	character: Model,
 	animator: Animator,
-	-- モーションの ID から引く、読み込んだトラック（同じ ID の行動が続くときに重ねて移れるよう、1つの ID に2本まで）
-	tracks: { [number]: { AnimationTrack } },
+	-- モーション（Animation.AnimationId に入れる文字列）から引く、読み込んだトラック（同じモーションの行動が続くときに
+	-- 重ねて移れるよう、1つのモーションに2本まで）
+	tracks: { [string]: { AnimationTrack } },
 	-- 再生中の行動のトラック
 	current: AnimationTrack?,
 }
@@ -51,20 +57,20 @@ local function characterIdOf(character: Model): string
 	return Characters.DEFAULT_ID
 end
 
--- モーション motionId のトラック。前の行動のトラック previous でない、読み込んだトラックを使い回し（Motions.reusableTrackOf）、
--- 無ければもう1本読み込む
-local function trackOf(rig: Rig, motionId: number, previous: AnimationTrack?): AnimationTrack
-	local loaded = rig.tracks[motionId]
+-- モーション content（Animation.AnimationId に入れる文字列）のトラック。前の行動のトラック previous でない、
+-- 読み込んだトラックを使い回し（Motions.reusableTrackOf）、無ければもう1本読み込む
+local function trackOf(rig: Rig, content: string, previous: AnimationTrack?): AnimationTrack
+	local loaded = rig.tracks[content]
 	if not loaded then
 		loaded = {}
-		rig.tracks[motionId] = loaded
+		rig.tracks[content] = loaded
 	end
 	local reusable = Motions.reusableTrackOf(loaded, previous)
 	if reusable then
 		return reusable
 	end
 	local animation = Instance.new("Animation")
-	animation.AnimationId = `rbxassetid://{motionId}`
+	animation.AnimationId = content
 	local track = rig.animator:LoadAnimation(animation)
 	table.insert(loaded, track)
 	return track
@@ -81,26 +87,25 @@ local function play(rig: Rig)
 	local previous = rig.current
 	rig.current = nil
 	local action = character:GetAttribute("Action")
-	local motionId = 0
+	local content: string? = nil
 	local source: Motions.MeshySource? = nil
 	if type(action) == "string" then
-		local characterId = characterIdOf(character)
-		local step = numberAttribute(character, "ActionStep")
-		motionId, source = Motions.withTest(
+		content, source = Motions.chooseAction(
 			MotionPlayer.tests(),
-			Motions.actionLabelOf(characterId, action, step),
-			Motions.forAction(characterId, action, step),
-			Motions.sourceForAction(characterId, action, step)
+			characterIdOf(character),
+			action,
+			numberAttribute(character, "ActionStep"),
+			Appearance.motionBodyOf(character)
 		)
 	end
 	if previous then
 		previous:Stop(FADE_TIME)
 	end
-	if type(action) ~= "string" or motionId <= 0 then
+	if type(action) ~= "string" or not content then
 		return
 	end
 
-	local track = trackOf(rig, motionId, previous)
+	local track = trackOf(rig, content, previous)
 	local startedAt = numberAttribute(character, "ActionStartedAt")
 	local looped = Motions.isLooped(action)
 	track.Priority = PRIORITIES[Motions.priorityOf(action)]
@@ -128,8 +133,8 @@ local function watch(character: Model)
 		play(rig)
 	end)
 	-- 使うモーションを先に読み込み、最初の再生から長さが分かるようにする
-	for _, motionId in Motions.idsOf(characterIdOf(character)) do
-		trackOf(rig, motionId, nil)
+	for _, motionId in Motions.idsOf(characterIdOf(character), Appearance.motionBodyOf(character)) do
+		trackOf(rig, `rbxassetid://{motionId}`, nil)
 	end
 	if character:GetAttribute("Action") ~= nil then
 		play(rig)

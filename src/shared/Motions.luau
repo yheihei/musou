@@ -16,6 +16,9 @@
 --   MeshySources に置く（#67・#68・#120・#121・#88）。窓口の DumpMotions で、公開するクリップと項目ごとの ID を確かめる
 -- - クリップは切らずに丸ごと公開し、項目の区間だけを流す（segmentOf）。流すのは MotionPlayer.luau で、
 --   MotionController・JoninKotaiService・EnemyService が使う
+-- - 武器種の行動と奥義の ID は、流す体（Body）ごとに分ける（#16 の PM判断 2026-10-29 17:45）。R15 の体は Bukishu・Ougi
+--   （縮尺を掛けた写し）、骨の体は BoneBukishu・BoneOugi（元クリップ）から引き、0 の項目はもう一方の体の ID に代えない。
+--   体の決め方は Appearance.motionBodyOf、選ぶのは chooseAction・chooseKata（MotionController と JoninKotaiService が使う）
 
 local Characters = require("./Characters")
 
@@ -113,14 +116,22 @@ export type MeshySourceSection = {
 }
 
 -- 取得元の項目1つ。group は武器種（Shuriken・Katana）か Ougi か Genin、item は行動・奥義・下忍の項目の名前、
--- step は通常攻撃とチャージ攻撃の段。id は今入っている Roblox のアニメーション ID（0 はまだ公開していない）
+-- step は通常攻撃とチャージ攻撃の段。id は今入っている R15 の体の Roblox のアニメーション ID（0 はまだ公開していない）、
+-- boneId は骨の体の ID（下忍の項目は骨の体で流さないので nil）
 export type MeshySlot = {
 	group: string,
 	item: string,
 	step: number?,
 	source: MeshySource,
 	id: number,
+	boneId: number?,
 }
+
+-- モーションを流す体の種類（#16 の PM判断 2026-10-29 17:45）。R15 は標準の R15 の体（下忍の個体と、今の仮の見た目の
+-- 操作キャラクター・上忍・首領）、Bone は骨の体（Meshy 製のモデルの骨のまま流す体。#139 の刃）。
+-- Meshy のクリップは、R15 の体には取り込み縮尺を掛けた写しを、骨の体には元クリップを流す（下の MeshySources の経路）。
+-- 骨の体に写しを流すと移動が2回縮み、R15 の体に元クリップを流すと床の下へ沈むので、項目の ID を体ごとに分ける
+export type Body = "R15" | "Bone"
 
 -- 区間で流すときの、流し始めの位置（start）と止める位置（stop。どちらもクリップの頭からの秒）と、その間を流す速さ（speed）。
 -- whole はクリップを頭から終わりまで丸ごと流すとき
@@ -131,9 +142,12 @@ export type Segment = {
 	whole: boolean,
 }
 
--- 窓口の SetMotion で差し替えた行動のモーション1つ。from と to があればその区間を流し、無ければ丸ごと流す
+-- 窓口の SetMotion で差し替えた行動のモーション1つ。id は公開済みのアニメーション ID、content は一時 ID
+-- （KeyframeSequenceProvider:RegisterKeyframeSequence が返す文字列。あれば id より先に使う。#139）。
+-- from と to があればその区間を流し、無ければ丸ごと流す
 export type MotionTest = {
 	id: number,
+	content: string?,
 	from: number?,
 	to: number?,
 }
@@ -176,19 +190,47 @@ local function emptyBukishu(): BukishuMotions
 	}
 end
 
--- 武器種ごとの行動のモーション。モーションセット（手裏剣セット・刀セット）にあたる
+-- 武器種ごとの行動のモーション。モーションセット（手裏剣セット・刀セット）にあたる。
+-- R15 の体で流す ID（Meshy のクリップなら、取り込み縮尺を掛けた写しを公開した ID）を入れる
 Motions.Bukishu = {
 	Shuriken = emptyBukishu(),
 	Katana = emptyBukishu(),
 } :: { [string]: BukishuMotions }
 
--- 奥義のモーション。キャラクター定義の ougi（忍術の英名）ごとに置く
+-- 奥義のモーション。キャラクター定義の ougi（忍術の英名）ごとに置く。R15 の体で流す ID を入れる
 Motions.Ougi = {
 	Katon = 0,
 	PoisonShuriken = 0,
 	MutoDori = 0,
 	Kinton = 0,
 } :: { [string]: number }
+
+-- 骨の体で流す、武器種ごとの行動のモーションと奥義のモーション（項目は Bukishu・Ougi と同じ）。
+-- クリップ編集で読み込んだ元クリップを丸ごと公開した ID を入れる。0 の項目は骨の体では流さず、R15 の体の ID に代えない
+-- （#16 の PM判断 2026-10-29 17:45）。取り込みと公開はまだなので、どれも 0
+Motions.BoneBukishu = {
+	Shuriken = emptyBukishu(),
+	Katana = emptyBukishu(),
+} :: { [string]: BukishuMotions }
+
+Motions.BoneOugi = {
+	Katon = 0,
+	PoisonShuriken = 0,
+	MutoDori = 0,
+	Kinton = 0,
+} :: { [string]: number }
+
+-- 体の並び（窓口と検証で体を確かめるときに使う）
+Motions.BODIES = { "R15", "Bone" } :: { Body }
+
+-- 体 body（省くと R15）の武器種の行動のモーションの一覧と、奥義のモーションの一覧
+local function bukishuListOf(body: Body?): { [string]: BukishuMotions }
+	return if body == "Bone" then Motions.BoneBukishu else Motions.Bukishu
+end
+
+local function ougiListOf(body: Body?): { [string]: number }
+	return if body == "Bone" then Motions.BoneOugi else Motions.Ougi
+end
 
 -- 上忍と首領の型のモーション。型 ID（Config.luau の Kata 節）ごとに、流用する武器種の行動の項目を置く。
 -- 行の終わりは、試験用の上忍と首領が使う刀セットの技
@@ -313,8 +355,8 @@ end
 --   刃を縮めずに取り込み直す案 B と、全クリップの作り直しは既定にしない。写しにも合成した骨と同じ程度の差（最大約 46 度）が
 --   残るので、完全に同じ動きとは扱わず、R15 で使う動作に実際の破綻が出たときだけ、そのクリップの接地・腕・切り替えを確かめる
 -- - FBX の取り込み（クリップ編集）と Roblox への公開は、Studio の画面操作と別の許可が要り、まだ行っていない（ここの項目の ID はどれも 0）。
---   項目の ID は1つなので、同じ項目を骨の体と R15 の体の両方で流すとき（手裏剣セットの刃と酉花、型で流用する上忍と首領）に、
---   元クリップと写しのどちらを入れるかは決まっていない
+--   同じ項目を骨の体と R15 の体の両方で流すとき（手裏剣セットの刃と酉花、型で流用する上忍と首領）は、写しの ID を
+--   Bukishu・Ougi に、元クリップの ID を BoneBukishu・BoneOugi に入れ、流す体で選ぶ（#16 の PM判断 2026-10-29 17:45）
 -- - Roblox へはクリップを切らずに丸ごと公開し、同じクリップを使う項目には同じ ID を入れる。区間はコードで切り出して流す
 --   （MotionPlayer.luau。項目の ID が入れば、その項目の区間を行動の長さに合わせて流す）
 -- - 項目に入れる ID は、ここのクリップを丸ごと公開したものにする。切って公開したものや別のモーションを入れるときは、
@@ -408,9 +450,9 @@ local BUKISHU_ITEMS =
 local MESHY_OUGI = { "Katon", "PoisonShuriken", "MutoDori", "Kinton" }
 local MESHY_GENIN = { "Attack", "Flinch", "Knockback", "Launch", "Down", "GetUp" }
 
--- 行動のモーションの ID。通常攻撃とチャージ攻撃は step（段か C の番号）で引く。無ければ 0
-function Motions.actionOf(bukishu: string, action: string, step: number?): number
-	local motions = Motions.Bukishu[bukishu]
+-- 体 body（省くと R15）の行動のモーションの ID。通常攻撃とチャージ攻撃は step（段か C の番号）で引く。無ければ 0
+function Motions.actionOf(bukishu: string, action: string, step: number?, body: Body?): number
+	local motions = bukishuListOf(body)[bukishu]
 	if not motions then
 		return 0
 	end
@@ -430,20 +472,21 @@ local REACTIONS = { Flinch = true, Down = true, GetUp = true, GuardHit = true }
 -- 行動が続く間くり返すモーション。ガードは離すまで続く
 local LOOPED = { Guard = true }
 
--- キャラクターの行動で再生するモーションの ID。奥義（Ougi）はキャラクターの奥義の項目から、
+-- キャラクターの体 body（省くと R15）の行動で再生するモーションの ID。奥義（Ougi）はキャラクターの奥義の項目から、
 -- ほかはキャラクターの武器種の項目から step で引く（ガードカウンターは GUARD_COUNTER の項目）。無ければ 0
-function Motions.forAction(characterId: string, action: string, step: number?): number
+function Motions.forAction(characterId: string, action: string, step: number?, body: Body?): number
 	local character = Characters.get(characterId)
 	if not character then
 		return 0
 	end
 	if action == "Ougi" then
-		return if character.ougi then Motions.Ougi[character.ougi] or 0 else 0
+		return if character.ougi then ougiListOf(body)[character.ougi] or 0 else 0
 	end
 	if not character.bukishu then
 		return 0
 	end
-	return Motions.actionOf(character.bukishu, itemOf(action, step))
+	local item, itemStep = itemOf(action, step)
+	return Motions.actionOf(character.bukishu, item, itemStep, body)
 end
 
 -- 上忍か首領の型のモーションを引く武器種。キャラクターの武器種（無ければ KATA_BUKISHU）
@@ -452,14 +495,14 @@ local function kataBukishuOf(characterId: string): string
 	return if character and character.bukishu then character.bukishu else Motions.KATA_BUKISHU
 end
 
--- 上忍か首領の型で再生するモーションの ID。キャラクターの武器種（無ければ KATA_BUKISHU）の行動の項目から、
--- 型の行動と段で引く。項目の無い型は 0
-function Motions.forKata(characterId: string, kataId: string): number
+-- 上忍か首領の体 body（省くと R15）の型で再生するモーションの ID。キャラクターの武器種（無ければ KATA_BUKISHU）の
+-- 行動の項目から、型の行動と段で引く。項目の無い型は 0
+function Motions.forKata(characterId: string, kataId: string, body: Body?): number
 	local entry = Motions.Kata[kataId]
 	if not entry then
 		return 0
 	end
-	return Motions.actionOf(kataBukishuOf(characterId), entry.action, entry.step)
+	return Motions.actionOf(kataBukishuOf(characterId), entry.action, entry.step, body)
 end
 
 -- 武器種の行動の項目の取得元（区間）。通常攻撃とチャージ攻撃は step（段か C の番号。省くと1）で引く。無ければ nil
@@ -539,27 +582,81 @@ function Motions.kataLabelOf(characterId: string, kataId: string): string?
 	return Motions.labelOf(kataBukishuOf(characterId), entry.action, entry.step)
 end
 
--- 窓口の SetMotion で差し替えた行動のモーション tests（項目の名前ごと）を、項目 label の ID id と取得元 source に当てる。
--- 差し替えた項目なら差し替えの ID と区間（from と to が無ければ丸ごとの nil）を返し、ほかの項目はそのまま返す
+-- 窓口の SetMotion の差し替え tests の鍵。R15 の体（省いたとき）は項目の名前のまま、骨の体は "<項目の名前>@Bone"。
+-- 体ごとに別の差し替えにし、一方の体の差し替えをもう一方の体では使わない（#16 の PM判断 2026-10-29 17:45）
+function Motions.testKeyOf(label: string, body: Body?): string
+	return if body == "Bone" then `{label}@Bone` else label
+end
+
+-- 窓口の SetMotion で差し替えた行動のモーション tests を、体 body（省くと R15）の項目 label の ID id と取得元 source に当てる。
+-- 差し替えた項目なら差し替えの ID と区間（from と to が無ければ丸ごとの nil）と一時 ID（無ければ nil）を返し、
+-- ほかの項目はそのまま返す
 function Motions.withTest(
 	tests: { [string]: MotionTest }?,
 	label: string?,
 	id: number,
-	source: MeshySource?
-): (number, MeshySource?)
-	local test = if tests and label then tests[label] else nil
+	source: MeshySource?,
+	body: Body?
+): (number, MeshySource?, string?)
+	local test = if tests and label then tests[Motions.testKeyOf(label, body)] else nil
 	if not test then
-		return id, source
+		return id, source, nil
 	end
+	local content = if Motions.isTempContent(test.content) then test.content else nil
 	local from, to = test.from, test.to
 	if from and to then
-		return test.id, { clip = 0, from = from, to = to, strip = if source then source.strip else "xz" }
+		return test.id, { clip = 0, from = from, to = to, strip = if source then source.strip else "xz" }, content
 	end
-	return test.id, nil
+	return test.id, nil, content
 end
 
--- キャラクターが行動で使うモーションの ID を、重なりなく小さい順に返す（読み込みの先回りに使う）
-function Motions.idsOf(characterId: string): { number }
+-- Animation.AnimationId に入れる文字列。一時 ID temp があればそれ、無ければ ID の rbxassetid://。ID が 0 以下なら nil（流さない）
+function Motions.contentOf(id: number, temp: string?): string?
+	if temp then
+		return temp
+	end
+	return if id > 0 then `rbxassetid://{id}` else nil
+end
+
+-- キャラクター characterId の体 body の行動 action（段 step）で流すモーションと区間を選ぶ。窓口の差し替え tests を当て、
+-- Animation.AnimationId に入れる文字列（流さなければ nil）と取得元の区間（nil は丸ごと）を返す。
+-- 体の ID が 0 の項目は、もう一方の体の ID に代えずに流さない（MotionController が使う）
+function Motions.chooseAction(
+	tests: { [string]: MotionTest }?,
+	characterId: string,
+	action: string,
+	step: number?,
+	body: Body
+): (string?, MeshySource?)
+	local id, source, temp = Motions.withTest(
+		tests,
+		Motions.actionLabelOf(characterId, action, step),
+		Motions.forAction(characterId, action, step, body),
+		Motions.sourceForAction(characterId, action, step),
+		body
+	)
+	return Motions.contentOf(id, temp), source
+end
+
+-- 上忍か首領 characterId の体 body の型 kataId で流すモーションと区間を選ぶ（chooseAction と同じ選び方。JoninKotaiService が使う）
+function Motions.chooseKata(
+	tests: { [string]: MotionTest }?,
+	characterId: string,
+	kataId: string,
+	body: Body
+): (string?, MeshySource?)
+	local id, source, temp = Motions.withTest(
+		tests,
+		Motions.kataLabelOf(characterId, kataId),
+		Motions.forKata(characterId, kataId, body),
+		Motions.sourceForKata(characterId, kataId),
+		body
+	)
+	return Motions.contentOf(id, temp), source
+end
+
+-- キャラクターが体 body（省くと R15）の行動で使うモーションの ID を、重なりなく小さい順に返す（読み込みの先回りに使う）
+function Motions.idsOf(characterId: string, body: Body?): { number }
 	local character = Characters.get(characterId)
 	local found: { [number]: boolean } = {}
 	local function add(id: number?)
@@ -568,7 +665,7 @@ function Motions.idsOf(characterId: string): { number }
 		end
 	end
 	if character and character.bukishu then
-		for _, value in (Motions.Bukishu[character.bukishu] or {}) :: any do
+		for _, value in (bukishuListOf(body)[character.bukishu] or {}) :: any do
 			if type(value) == "table" then
 				for _, id in value do
 					add(id)
@@ -579,7 +676,7 @@ function Motions.idsOf(characterId: string): { number }
 		end
 	end
 	if character and character.ougi then
-		add(Motions.Ougi[character.ougi])
+		add(ougiListOf(body)[character.ougi])
 	end
 	local ids = {}
 	for id in found do
@@ -819,12 +916,23 @@ function Motions.geninLocomotionMode(kind: string?): GeninLocomotionMode
 end
 
 -- 取得元の項目を、武器種（MESHY_BUKISHU の順）の行動の項目と段、奥義、下忍の項目の順に並べて返す。
--- group（武器種の名前・Ougi・Genin）を渡すとその項目だけにする（知らない名前なら空）。id は今の一覧（Bukishu・Ougi・Genin）の ID
+-- group（武器種の名前・Ougi・Genin）を渡すとその項目だけにする（知らない名前なら空）。id は今の一覧（Bukishu・Ougi・Genin）の
+-- R15 の体の ID、boneId は骨の体の一覧（BoneBukishu・BoneOugi）の ID（下忍は nil）
 function Motions.meshySlots(group: string?): { MeshySlot }
 	local slots: { MeshySlot } = {}
-	local function add(slotGroup: string, item: string, step: number?, source: MeshySource?, id: number)
+	local function add(
+		slotGroup: string,
+		item: string,
+		step: number?,
+		source: MeshySource?,
+		id: number,
+		boneId: number?
+	)
 		if source and (group == nil or group == slotGroup) then
-			table.insert(slots, { group = slotGroup, item = item, step = step, source = source, id = id })
+			table.insert(
+				slots,
+				{ group = slotGroup, item = item, step = step, source = source, id = id, boneId = boneId }
+			)
 		end
 	end
 	for _, bukishu in MESHY_BUKISHU do
@@ -837,15 +945,29 @@ function Motions.meshySlots(group: string?): { MeshySlot }
 			if type(value) == "table" and value.clip == nil then
 				-- 通常攻撃とチャージ攻撃は段ごと
 				for step, source in value do
-					add(bukishu, item, step, source, Motions.actionOf(bukishu, item, step))
+					add(
+						bukishu,
+						item,
+						step,
+						source,
+						Motions.actionOf(bukishu, item, step),
+						Motions.actionOf(bukishu, item, step, "Bone")
+					)
 				end
 			else
-				add(bukishu, item, nil, value, Motions.actionOf(bukishu, item))
+				add(
+					bukishu,
+					item,
+					nil,
+					value,
+					Motions.actionOf(bukishu, item),
+					Motions.actionOf(bukishu, item, nil, "Bone")
+				)
 			end
 		end
 	end
 	for _, ougi in MESHY_OUGI do
-		add("Ougi", ougi, nil, Motions.MeshySources.Ougi[ougi], Motions.Ougi[ougi] or 0)
+		add("Ougi", ougi, nil, Motions.MeshySources.Ougi[ougi], Motions.Ougi[ougi] or 0, Motions.BoneOugi[ougi] or 0)
 	end
 	for _, item in MESHY_GENIN do
 		add("Genin", item, nil, Motions.MeshySources.Genin[item], Motions.geninIdOf(item))
