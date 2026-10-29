@@ -17,7 +17,9 @@
 -- - 相手の軍の下忍の体（下忍の個体。味方軍が使ったときは窓口で出した敵も）は、威力のダメージを受ける
 --   （EnemyService.getTargets に相手の軍を渡して引く。敵軍が使えば味方軍の下忍の個体にも当たる）。
 --   発動者がプレイヤーなら、とどめを発動者の撃破に数える（発動者がプレイヤーでなければ、誰の撃破にもしない）
--- - 発動者がプレイヤーなら、減らした兵数を撃破数に足す
+-- - 発動者がプレイヤーなら、減らした兵数を撃破数に足す。そのうち救援が要る味方軍の拠点の中の部隊の分は、救援数にも足す
+--   （KyotenService.kyuenGekihaKa を兵数を減らす前に引く。#151 の PM判断 2026-10-29 11:45）。倒した上忍・首領と下忍の個体の
+--   救援数は、撃破の知らせで KyotenService が数える（個体の分は兵数の割合に入れないので、二重に数えない）
 -- - 同じ軍は対象にしない（味方を巻き込まない）
 -- - 地域の中に、炎の仮の見た目を FireTime 秒だけ出す
 
@@ -39,6 +41,7 @@ local GeninKotaiService = require(script.Parent.GeninKotaiService)
 local HaichiService = require(script.Parent.HaichiService)
 local HikeiService = require(script.Parent.HikeiService)
 local JoninService = require(script.Parent.JoninService)
+local KyotenService = require(script.Parent.KyotenService)
 local PlayerService = require(script.Parent.PlayerService)
 local StageService = require(script.Parent.StageService)
 
@@ -131,6 +134,7 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 	local power = Config.Daikakei.Power
 	local player = context.player
 	local kills = 0
+	local kyuenKills = 0
 
 	for _, jonin in JoninService.list() do
 		if
@@ -146,8 +150,13 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 	for _, butai in ButaiService.list() do
 		if butai.gun == opponent and insideOf(chiiki, butai.position.x, butai.position.z) then
 			local loss = Daikakei.heisuLoss(butai.heisu - GeninKotaiService.countOf(butai.id))
+			-- 救援数に数えるかは、兵数を減らす前に見る（倒す前の攻める軍で見る）
+			local kyuen = loss > 0 and player ~= nil and KyotenService.kyuenGekihaKa(butai.gun, butai.position)
 			if loss > 0 and ButaiService.changeHeisu(butai.id, -loss) then
 				kills += loss
+				if kyuen then
+					kyuenKills += loss
+				end
 			end
 		end
 	end
@@ -177,6 +186,9 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 
 	if player and kills > 0 then
 		PlayerService.addGekihasu(player, kills)
+	end
+	if player and kyuenKills > 0 then
+		PlayerService.addKyuensu(player, kyuenKills)
 	end
 	showFire(chiiki)
 	return true, nil

@@ -21,6 +21,9 @@
 --   相手の部隊の兵数を割合で減らす（潜んでいる伏兵部隊も含む）。同じ軍は無傷
 -- - 発動者がプレイヤーなら、減らした兵数を撃破数に足す。倒した上忍・首領は受け口が、下忍の個体と窓口で出した敵はとどめとして、
 --   発動者の撃破に数える
+-- - 減らした兵数のうち、救援が要る味方軍の拠点の中の部隊の分は、発動者の救援数にも足す（KyotenService.kyuenGekihaKa を
+--   兵数を減らす前に引く。#151 の PM判断 2026-10-29 11:45）。倒した上忍・首領と下忍の個体の救援数は、撃破の知らせで
+--   KyotenService が数える（個体の分は兵数の割合に入れないので、二重に数えない）
 -- - 世界には罠の置物も札も出さない（#116 の PM判断 2026-10-24。前は拠点の中心の東に樽と「爆破罠」の札を置いていた）。
 --   罠の場所は、仕掛けた軍のミニマップに×で出す（MinimapService.setShikake。位置は拠点の中心。プレイヤーは味方軍なので、
 --   味方軍が仕掛けた罠だけ出し、敵軍の罠の位置はクライアントへ出さない）。×は、爆発したら1回だけ短く強調してから消し
@@ -136,6 +139,7 @@ local function explode(kyotenId: string, trap: Trap)
 	local player = trap.player
 	local attacker = if player and player.Parent then player else nil
 	local kills = 0
+	local kyuenKills = 0
 
 	for _, jonin in JoninService.list() do
 		if
@@ -154,8 +158,13 @@ local function explode(kyotenId: string, trap: Trap)
 	for _, butai in ButaiService.list() do
 		if butai.gun == opponent and KyotenService.contains(kyotenId, butai.position) then
 			local loss = Bakuhawana.heisuLoss(butai.heisu - GeninKotaiService.countOf(butai.id))
+			-- 救援数に数えるかは、兵数を減らす前に見る（倒す前の攻める軍で見る）
+			local kyuen = loss > 0 and attacker ~= nil and KyotenService.kyuenGekihaKa(butai.gun, butai.position)
 			if loss > 0 and ButaiService.changeHeisu(butai.id, -loss, true) then
 				kills += loss
+				if kyuen then
+					kyuenKills += loss
+				end
 			end
 		end
 	end
@@ -191,6 +200,9 @@ local function explode(kyotenId: string, trap: Trap)
 
 	if player and player.Parent and kills > 0 then
 		PlayerService.addGekihasu(player, kills)
+	end
+	if player and player.Parent and kyuenKills > 0 then
+		PlayerService.addKyuensu(player, kyuenKills)
 	end
 	if center then
 		sendEnshutsu(kyotenId, center, trap)

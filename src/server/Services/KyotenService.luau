@@ -90,7 +90,9 @@
 -- - 救援が要る味方軍の拠点（耐久が減り、攻める軍が範囲の中にいる拠点。Hoshin.needsKyuen）の範囲の中で、
 --   プレイヤーが敵軍の下忍（下忍の個体と窓口で出した敵。EnemyService.gekiha）・上忍・首領（JoninService.defeated）を倒したら、
 --   倒したプレイヤーの救援数を足す（PlayerService.addKyuensu）。救援が要るかは倒す前の攻める軍で見る（倒れた上忍・首領も
---   攻める軍に入れるので、ただ1人の攻め手だった将を倒した撃破も数える。下忍の個体は撃破を知らせた後に部隊の兵数を減らす）
+--   攻める軍に入れるので、ただ1人の攻め手だった将を倒した撃破も数える。下忍の個体は撃破を知らせた後に部隊の兵数を減らす）。
+--   秘計の爆破罠と大火計がデータの兵数を減らした撃破も、同じ条件の分を数える（兵数を減らす前に kyuenGekihaKa で引き、
+--   足すのは各サービス。#151 の PM判断 2026-10-29 11:45）
 -- - 耐久が変わると taikyuChanged、制圧すると seiatsu で知らせる
 -- - 耐久を書き換える前（制圧の前）に、addTaikyuListener で登録した関数を呼ぶ（秘計の爆破罠）
 -- - 窓口の ShowKyoten で、拠点の範囲に軍の色の板を出す（確認用）。
@@ -663,18 +665,33 @@ local function needsKyuen(entry: Entry, taoreta: Jonin.Jonin?): boolean
 	}, state.gun)
 end
 
--- 救援が要る味方軍の拠点の範囲の中で、プレイヤーが敵軍の下忍・上忍・首領を倒したら、倒したプレイヤーの救援数を足す。
--- gun は倒れた敵の軍、(x, z) は倒れた位置。倒れたのが上忍・首領なら taoreta に渡す（倒れる前の攻める軍で救援が要るかを見る）
-local function creditKyuen(attacker: Player?, gun: Gun.Gun, x: number, z: number, taoreta: Jonin.Jonin?)
-	if not attacker or not attacker.Parent or gun ~= Gun.opponentOf(PLAYER_GUN) then
-		return
+-- gun の軍の敵が (x, z) で倒れる撃破を、救援数に数えるか（救援が要る味方軍の拠点の範囲の中で倒れる敵軍か）。
+-- 倒れたのが上忍・首領なら taoreta に渡す（倒れる前の攻める軍で救援が要るかを見る）
+local function kyuenGekihaKa(gun: Gun.Gun, x: number, z: number, taoreta: Jonin.Jonin?): boolean
+	if gun ~= Gun.opponentOf(PLAYER_GUN) then
+		return false
 	end
 	for _, entry in entries do
 		if entry.state.gun == PLAYER_GUN and contains(entry, x, z) and needsKyuen(entry, taoreta) then
-			PlayerService.addKyuensu(attacker)
-			return
+			return true
 		end
 	end
+	return false
+end
+
+-- 救援が要る味方軍の拠点の範囲の中で、プレイヤーが敵軍の下忍・上忍・首領を倒したら、倒したプレイヤーの救援数を足す。
+-- gun は倒れた敵の軍、(x, z) は倒れた位置。倒れたのが上忍・首領なら taoreta に渡す（倒れる前の攻める軍で救援が要るかを見る）
+local function creditKyuen(attacker: Player?, gun: Gun.Gun, x: number, z: number, taoreta: Jonin.Jonin?)
+	if attacker and attacker.Parent and kyuenGekihaKa(gun, x, z, taoreta) then
+		PlayerService.addKyuensu(attacker)
+	end
+end
+
+-- 秘計（爆破罠・大火計）がデータの兵数を減らして倒す gun の軍の部隊の兵を、救援数に数えるか。position は部隊の位置。
+-- 兵数を減らす前に引く（倒す前の攻める軍で見る。#151 の PM判断 2026-10-29 11:45「秘計による救援も既存条件へ整合」）。
+-- 数える条件は、下忍の個体と上忍・首領の撃破と同じ
+function KyotenService.kyuenGekihaKa(gun: Gun.Gun, position: Butai.Point): boolean
+	return kyuenGekihaKa(gun, position.x, position.z)
 end
 
 -- 範囲の中にいる攻める軍の数（相手の軍の部隊と、単騎で戦う相手の軍の上忍と、敵軍の拠点では生きている出撃したプレイヤー）。
