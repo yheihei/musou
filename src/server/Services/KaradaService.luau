@@ -14,12 +14,15 @@
 -- - 型紙の無いキャラクターは R15 の体のまま
 -- - 倒れた骨の体は、HumanoidRootPart と char1 の Weld を HipHeight だけ持ち上げ、立っていた高さに残す（keepHeightOnDeath）。
 --   倒れた姿はクライアントの MotionController がダウンのモーションで作る
+-- - 落ちた骨の体は、体の消える高さに近づいたら体力を 0 にして倒れたことにする（watchFall）。骨の体は首の関節が無いので、
+--   R15 の体のように頭が消えて倒れることが無い
 -- - 窓口の DumpKarada で、組んだ体の様子を JSON で読む（確認用）
 
 local AssetService = game:GetService("AssetService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
@@ -158,6 +161,38 @@ local function keepHeightOnDeath(character: Model)
 	end)
 end
 
+-- 骨の体 character が落ちて、HumanoidRootPart が体の消える高さ（workspace.FallenPartsDestroyHeight）の
+-- Config.luau の Appearance 節の BoneFallMargin だけ上まで来たら、体力を 0 にして R15 の体と同じく倒れたことにする
+-- （Humanoid.Died。再出撃・ソロの初回死亡敗北・秘計の後始末がそれを受ける）。R15 の体は消える高さで頭が消えると首の関節が
+-- 外れて倒れるが、骨の体は首の関節が無く RequiresNeck を切っているので倒れない（2026-10-30 の Studio で、刃は
+-- HumanoidRootPart が消えた後も体力 312・Freefall のまま Died が来ず、1人の出撃でソロの初回死亡敗北にならずに約 5 秒後に
+-- 出し直された。同じ落ち方の酉花は倒れて敗北）。気づく前に HumanoidRootPart が消えていても体力を 0 にする
+local function watchFall(character: Model)
+	if not Appearance.isBoneBody(character) then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or not root:IsA("BasePart") then
+		return
+	end
+	local margin = Config.Appearance.BoneFallMargin
+	local connection = RunService.Heartbeat:Connect(function()
+		if humanoid.Health <= 0 or not character:IsDescendantOf(workspace) then
+			return
+		end
+		if root.Parent ~= character or root.Position.Y < workspace.FallenPartsDestroyHeight + margin then
+			humanoid.Health = 0
+		end
+	end)
+	humanoid.Died:Once(function()
+		connection:Disconnect()
+	end)
+	character.Destroying:Once(function()
+		connection:Disconnect()
+	end)
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpKarada",
@@ -196,9 +231,13 @@ end
 function KaradaService.start()
 	registerDebugCommands()
 	local function onPlayer(player: Player)
-		player.CharacterAdded:Connect(keepHeightOnDeath)
+		local function onCharacter(character: Model)
+			keepHeightOnDeath(character)
+			watchFall(character)
+		end
+		player.CharacterAdded:Connect(onCharacter)
 		if player.Character then
-			keepHeightOnDeath(player.Character)
+			onCharacter(player.Character)
 		end
 	end
 	Players.PlayerAdded:Connect(onPlayer)

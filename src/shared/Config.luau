@@ -604,6 +604,7 @@ export type AppearanceSection = {
 	BoneHeadLift: number,
 	BoneHipHeight: number,
 	BoneRootSize: { number },
+	BoneFallMargin: number,
 }
 
 -- 出来事1種類ぶんの士気の上下の量
@@ -3041,6 +3042,10 @@ local Config: Config = {
 		-- 高さ 5 の刃が床に足を着けて立つ値（2026-10-29 のテストプレイで、HipHeight 2 なら Running で足が床に着いた）
 		BoneHipHeight = 2,
 		BoneRootSize = { 2, 2, 1 },
+		-- 落ちた骨の体を倒れたことにする高さの余裕（スタッド）。HumanoidRootPart が体の消える高さ
+		-- （workspace.FallenPartsDestroyHeight）のこれだけ上まで来たら体力を 0 にする（KaradaService）。
+		-- 2026-10-30 の Studio で、余裕 100 なら消える前にサーバーが気づいて（体の消える高さ -500 に対して -406 で）倒れた
+		BoneFallMargin = 100,
 	},
 
 	-- 頭上の名札（上忍・首領の個体とプレイヤーのキャラクターの名前）が画面の上で重なるときだけ、名前の文字を上へずらし、

@@ -1621,6 +1621,7 @@ local SNAPSHOT = {
 		BoneHeadLift = 0.5,
 		BoneHipHeight = 2,
 		BoneRootSize = { 2, 2, 1 },
+		BoneFallMargin = 100,
 	},
 	NafudaZurashi = {
 		Step = 24,
