@@ -967,7 +967,7 @@ for _, gun in Gun.list do
 			local none, failure = Gundan.saiki(state, id, kyoten, 45, nil, PARAMS)
 			expect(none).toBe(nil)
 			expect(failure).toBe("NoYobihei")
-			-- 伏兵が潜んだまま期限で戻ると、予備兵が戻って理由を外す（補充と返却では総兵力は変わらない）
+			-- 戦闘中に潜んだまま外した伏兵を返すと、予備兵が戻って理由を外す（補充と返却では総兵力は変わらない）
 			expect(Gundan.removeButai(state, "Fukuhei1", "Henkyaku")).toBe(20)
 			expect(gundan.yobihei).toBe(20)
 			expect(gundan.reason).toBe(nil)
@@ -1273,7 +1273,7 @@ test(
 -- 最新の PM判断（2026-10-21・帳簿試作の次段階）の会計
 
 test(
-	"伏兵は同じ軍団の予備兵から最大 20 を出し、期限の終わりには生き残りだけを同じ軍団へ戻す（総兵力は損耗の分だけ減る）",
+	"伏兵は同じ軍団の予備兵から最大 20 を出し、戦闘中に潜んだまま外したら生き残りだけを同じ軍団へ戻す（総兵力は損耗の分だけ減る）",
 	function()
 		local state = newState()
 		local before = totalsOf(state)
@@ -1282,7 +1282,7 @@ test(
 		expect(moto.yobihei).toBe(40)
 		expect(Gundan.ofButai(state, "Fukuhei1")).toBe(moto)
 		expect(totalsOf(state)).toEqual(before)
-		-- 潜んだまま 6 が倒れ、期限で残りの 14 だけを予備兵へ戻す
+		-- 潜んだまま 6 が倒れ、戦闘中に外したら残りの 14 だけを予備兵へ戻す
 		expect(Gundan.douki(state, "Fukuhei1", 14)).toBe(6)
 		expect(Gundan.removeButai(state, "Fukuhei1", "Henkyaku")).toBe(14)
 		expect(moto.yobihei).toBe(54)

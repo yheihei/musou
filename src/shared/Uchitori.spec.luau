@@ -180,7 +180,7 @@ test(
 		gekiha(ba, "Teki1", "yhei")
 		expect(gundanOf(ba, "Teki1").reason).toBe("NoYobihei")
 		expect(ba.shirase).toEqual({ "Teki1:Fuka" })
-		-- 潜んだまま期限が切れた伏兵を返し、予備兵が戻る（知らせ直さない）
+		-- 戦闘中に潜んだまま外した伏兵を返し、予備兵が戻る（知らせ直さない）
 		ba.now = 5
 		Gundan.removeButai(ba.state, "Teki1Fukuhei", "Henkyaku")
 		fukusei(ba)
