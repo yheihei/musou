@@ -324,3 +324,29 @@ test(
 		mustFind("RunService.Heartbeat:Connect(update)")
 	end
 )
+
+test(
+	"カメラの側への寄せは頭の向きに直して書き、StudsOffsetWorldSpace が頭の向きで回ってバーが名前の行から外れないようにする",
+	function()
+		local controller = testkit.readFile("src/client/Controllers/NakamaTairyokuController.luau") :: string
+		local appearance = testkit.readFile("src/shared/Appearance.luau") :: string
+		expect(controller ~= nil and appearance ~= nil).toBe(true)
+		local function mustFind(source: string, text: string, label: string)
+			if not string.find(source, text, 1, true) then
+				error(`{label} に「{text}」が無い`)
+			end
+		end
+		-- StudsOffsetWorldSpace は Adornee（頭の部品・頭の骨）の向きで回してから足される（2026-10-30 の Studio。骨の体の刃は
+		-- 立っているだけでバーが名前の左上へ、横を向いた R15 の酉花は右上へ外れた）。名札の中心もその向きで回して求め、
+		-- ワールドで求めた寄せは頭の向きに直す
+		mustFind(
+			controller,
+			"bar.billboard.StudsOffsetWorldSpace = worldOffset + frame:VectorToObjectSpace(temae)",
+			"NakamaTairyokuController.luau"
+		)
+		mustFind(controller, "frame:VectorToWorldSpace(worldOffset)", "NakamaTairyokuController.luau")
+		mustFind(controller, "Appearance.headCFrameOf(head)", "NakamaTairyokuController.luau")
+		-- 骨は名札の位置と同じく今のモーションを当てた向き、R15 は頭の部品の CFrame
+		mustFind(appearance, "return head.TransformedWorldCFrame\n", "Appearance.luau")
+	end
+)

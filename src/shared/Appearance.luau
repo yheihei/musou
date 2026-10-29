@@ -101,6 +101,19 @@ function Appearance.headPositionOf(head: Instance): Vector3?
 	return nil
 end
 
+-- 頭（headOf が返すもの）の今の向きと位置（ワールド）。頭に付けた BillboardGui の StudsOffsetWorldSpace は、名前と違い
+-- この向きで回してから足される（2026-10-30 の Studio で、骨の体の刃の頭の骨と、90 度回した部品で確かめた）ので、
+-- ワールドの向きで寄せたい量はこの向きに直して書く（仲間の体力バー）。骨は headPositionOf と同じく TransformedWorldCFrame、
+-- R15 の体は頭の部品の CFrame。部品でも骨でもなければ nil
+function Appearance.headCFrameOf(head: Instance): CFrame?
+	if head:IsA("Bone") then
+		return head.TransformedWorldCFrame
+	elseif head:IsA("BasePart") then
+		return head.CFrame
+	end
+	return nil
+end
+
 -- キャラクター ID から、服も装飾も無く、待機と移動が Ninja パックの HumanoidDescription を作る。
 -- bodyColor を渡すと、キャラクターの色の代わりにその色で胴と腕を塗る（脚はその色を暗くする）
 function Appearance.describe(characterId: string, bodyColor: Color3?): HumanoidDescription

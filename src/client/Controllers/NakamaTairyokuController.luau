@@ -13,7 +13,8 @@
 --   サーバーへは複製しない）。名札（Appearance.luau の NameTag）と
 --   同じ所（StudsOffset）を中心にし、名前の行の下に Sukima あけて置く（名前の文字に重ねない。名札のずらし
 --   （NafudaZurashiController）は名前を上へだけ動かす）。枠の中心は、名札の中心からカメラへ向かう線の上でカメラの側へ
---   寄せ（NakamaTairyoku.temaeOf。StudsOffsetWorldSpace）、画面の上の位置を名札にそろえたまま、遠くで頭と肩にかかったバーを
+--   寄せ（NakamaTairyoku.temaeOf。StudsOffsetWorldSpace。頭の向きで回して足されるので、頭の向きに直して書く）、
+--   画面の上の位置を名札にそろえたまま、遠くで頭と肩にかかったバーを
 --   相手の体と武器に隠させない。壁越しには見せず（AlwaysOnTop にしない）、名札と同じく明るさの影響を受けない
 -- - 出さない相手のバーはその場で壊す（倒れた人・遠い人・出撃していない人・退出した人と、ロビーへの帰還・イベントシーンの再生中・
 --   リザルト）。体が替わったら（再出現）、古い体の頭へのバーを壊して作り直す（残像も持ち越さない）。人ごとの接続は持たず、
@@ -140,19 +141,22 @@ local function destroyBar(userId: number)
 	end
 end
 
--- 頭の位置（ワールド）。骨は今のモーションを当てた位置（Appearance.headPositionOf）
-local function headPosition(head: BasePart | Bone): Vector3
-	return Appearance.headPositionOf(head) or Vector3.zero
+-- 頭の向きと位置（ワールド）。骨は今のモーションを当てた向き（Appearance.headCFrameOf）
+local function headFrame(head: BasePart | Bone): CFrame
+	return Appearance.headCFrameOf(head) or CFrame.identity
 end
 
 -- 名札の中心（StudsOffset はカメラの向きに沿う）から、カメラへ向かう線の上でカメラの側へ寄せる。
--- worldOffset は名札の StudsOffsetWorldSpace
+-- worldOffset は名札の StudsOffsetWorldSpace。StudsOffsetWorldSpace は頭の向きで回してから足されるので、
+-- 名札の中心はその向きで回して求め、ワールドで求めた寄せは頭の向きに直して書く（そのまま書くと、カメラと違う向きの
+-- 仲間と骨の体で、バーが名前の行の下から横と上へ外れる）
 local function yose(bar: Bar, offset: Vector3, worldOffset: Vector3, camera: Camera)
-	local center = headPosition(bar.head) + camera.CFrame:VectorToWorldSpace(offset) + worldOffset
+	local frame = headFrame(bar.head)
+	local center = frame.Position + camera.CFrame:VectorToWorldSpace(offset) + frame:VectorToWorldSpace(worldOffset)
 	local toCamera = camera.CFrame.Position - center
 	local kyori = toCamera.Magnitude
 	local temae = if kyori > 0 then toCamera.Unit * NakamaTairyoku.temaeOf(kyori) else Vector3.zero
-	bar.billboard.StudsOffsetWorldSpace = worldOffset + temae
+	bar.billboard.StudsOffsetWorldSpace = worldOffset + frame:VectorToObjectSpace(temae)
 end
 
 -- バーの大きさ・位置・長さを今のフレームの値にする（変わったところだけ書く）
@@ -222,7 +226,7 @@ local function update(dt: number)
 		local wariai = if humanoid then NakamaTairyoku.wariaiOf(humanoid.Health, humanoid.MaxHealth) else nil
 		local haba: number? = nil
 		if head and wariai and camera then
-			haba = NakamaTairyoku.habaOf((headPosition(head) - camera.CFrame.Position).Magnitude, bar ~= nil)
+			haba = NakamaTairyoku.habaOf((headFrame(head).Position - camera.CFrame.Position).Magnitude, bar ~= nil)
 		end
 		if head and wariai and haba then
 			if bar then
