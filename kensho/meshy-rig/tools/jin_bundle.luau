@@ -8,11 +8,13 @@
 --   lune run kensho/meshy-rig/tools/jin_bundle <rbxl> <出力のフォルダ>
 --
 -- - <出力>/jin_server.luau: テストプレイのサーバー（コマンドバーのサーバー表示か execute_luau の Server）で1回打つ。刃を
---   StarterPlayer.StarterCharacter にし、クリップの文字列を ReplicatedStorage に置く。打った後に Shutsugeki で出撃する
--- - <出力>/jin_client.luau: 出撃の前か後にクライアントで1回打つ。刃の体（char1 がある体）にだけ、試作の一時のクリップを付ける
--- - 一時のクリップは試作の代用で、通常の出撃のモーションではない。攻撃は id004（刀セットの唐竹割り）の 0.3〜1.7 秒、被弾は
---   id182 の 0.5〜1.0 秒（のけぞり 0.5〜0.9・吹き飛び 0.5〜1.0・ダウン 0.95〜1.0）。ゲームの武器種の行動の ID は 0 のまま
--- - テストプレイを止めれば刃も StarterCharacter も消える（Edit とプレースは変えない）
+--   StarterPlayer.StarterCharacter にし、クリップの文字列を ReplicatedStorage に置き、クリップを登録した一時 ID を窓口の
+--   SetMotion で骨の体の項目（testplay_jin.luau の TESTS）に入れる。打った後に Shutsugeki で出撃する
+-- - <出力>/jin_client.luau: クライアントで1回打つ（出撃の前でも後でもよい）。同じクリップをクライアントでも登録する
+--   （一時 ID は登録した側でしか読めない）。流すのはゲームの MotionController（#139 の PM判断 2026-10-29 17:45）
+-- - 一時のクリップは試作の代用で、通常の出撃のモーションではない。攻撃は id004（刀セットの唐竹割り）の 0.3〜1.7 秒を
+--   通常攻撃の1〜6段に、被弾は id182 の 0.5〜0.9 秒をのけぞりに、0.95〜1.0 秒をダウンに当てる。武器種の行動の ID は 0 のまま
+-- - テストプレイを止めれば刃も StarterCharacter も窓口の差し替えも消える（Edit とプレースは変えない）
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -22,7 +24,7 @@ local FbxData = require("./fbx_data")
 
 local SOURCE = "kensho/meshy-rig/tools/testplay_jin.luau"
 
--- 試作で流す区間（testplay_jin.luau の hookClient の segments が使う範囲）
+-- 試作で流す区間（testplay_jin.luau の TESTS が使う範囲）
 local CLIPS = {
 	{ name = "id004", from = 0.3, to = 1.7 },
 	{ name = "id182", from = 0.5, to = 1.0 },
@@ -66,6 +68,9 @@ local server = table.concat({
 	"T.shareClips()",
 	"local _, count = T.makeStarter(jin)",
 	"jin:Destroy()",
+	"for _, line in T.setTests(T.registerClips(_G.ClipData)) do",
+	"\tprint(line)",
+	"end",
 	`print(\`StarterCharacter を刃にした（関節 \{count}/22・骨 {boneCount}）。Shutsugeki で出撃する\`)`,
 	"",
 }, "\n")
@@ -73,25 +78,8 @@ local server = table.concat({
 local client = table.concat({
 	"-- jin_bundle.luau が作った（#139）。musou のテストプレイのクライアントで1回打つ（出撃の前でも後でもよい）",
 	steps,
-	'local player = game:GetService("Players").LocalPlayer',
-	"_G.KenshoJinHook = _G.KenshoJinHook or {}",
-	"for _, connection in _G.KenshoJinHook do",
-	"\tconnection:Disconnect()",
-	"end",
-	"table.clear(_G.KenshoJinHook)",
-	"local function hook(character)",
-	'\tif not character:FindFirstChild("char1") then',
-	"\t\treturn",
-	"\tend",
-	'\tcharacter:WaitForChild("Humanoid"):WaitForChild("Animator")',
-	"\ttable.insert(_G.KenshoJinHook, T.hookClient(character))",
-	'\tprint("刃の体に一時のクリップを付けた（攻撃 id004 0.3〜1.7 秒・被弾 id182。武器種の行動の ID は 0 のまま）")',
-	"end",
-	"if player.Character then",
-	"\thook(player.Character)",
-	"end",
-	"table.insert(_G.KenshoJinHook, player.CharacterAdded:Connect(hook))",
-	'print("刃の体が出たら一時のクリップを付ける")',
+	"local ids, matched = T.registerOnClient()",
+	"print(`一時のクリップを登録した（id004 {ids.id004}・id182 {ids.id182}）。窓口の差し替えのうち、この一時 ID を使う項目 {matched} 件`)",
 	"",
 }, "\n")
 

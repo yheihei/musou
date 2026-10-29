@@ -13,8 +13,12 @@
 --    クリップの文字列を ReplicatedStorage の StringValue に置いて、Shutsugeki で出撃する。立つ高さ・名札・武器は、ゲームの
 --    Appearance が骨の体として整える（700e7d2 から。前はここで HipHeight を戻し、武器を手で付けていた）
 -- 4. （700e7d2 から要らない）
--- 5. クライアント: クリップを登録して、行動の Attribute（ActionStartedAt）が変わったら攻撃・被弾の区間を流す。
---    これはゲームの MotionController の代わりの一時の流し方で、武器種の行動の ID は 0 のまま（通常の出撃では流れない）
+-- 5. サーバーとクライアント: クリップを KeyframeSequenceProvider に登録して一時 ID を作り（registerClips）、サーバーは窓口の
+--    SetMotion で骨の体の項目（TESTS）に一時 ID と区間を入れる（setTests）。クライアントも同じクリップを登録する
+--    （registerOnClient。一時 ID は登録した側でしか読めない）。流すのはゲームの MotionController で、区間・抜き方・切り替えは
+--    通常の行動と同じ（#139 の PM判断 2026-10-29 17:45。前はここで別の流し方 hookClient を付けていた）。
+--    登録の一時 ID はクリップの中身で決まるので、サーバーとクライアントで同じになる（2026-10-29 の Studio で確かめた）。
+--    武器種の行動の ID は 0 のままで、テストプレイを止めれば差し替えも登録も消える
 
 -- ===== 1（サーバー）=====
 local function nums(s)
@@ -218,43 +222,67 @@ local function shareClips()
 	end
 end
 
--- ===== 5（クライアント）=====
--- クリップの文字列はサーバーで ReplicatedStorage の StringValue（KenshoClip_id004・KenshoClip_id182）に入れて渡す。
--- 攻撃は id004 の 0.3〜1.7 秒、被弾は id182 の 0.5〜0.9 秒（のけぞり）を、行動の長さ（ActionDuration）に合わせて流す
-local function hookClient(character)
+-- ===== 5（サーバーとクライアント）=====
+-- 試作で流す骨の体の項目（窓口の SetMotion の項目の名前）と、クリップと区間。攻撃は id004（刀セットの唐竹割り）の
+-- 0.3〜1.7 秒を通常攻撃の1〜6段に、被弾は id182 の 0.5〜0.9 秒をのけぞりに、0.95〜1.0 秒をダウンに当てる。
+-- どれも試作の代用で、手裏剣セットの本来のクリップ（219・179 など）ではない
+local TESTS = {
+	{ label = "Shuriken Attack 1", clip = "id004", from = 0.3, to = 1.7 },
+	{ label = "Shuriken Attack 2", clip = "id004", from = 0.3, to = 1.7 },
+	{ label = "Shuriken Attack 3", clip = "id004", from = 0.3, to = 1.7 },
+	{ label = "Shuriken Attack 4", clip = "id004", from = 0.3, to = 1.7 },
+	{ label = "Shuriken Attack 5", clip = "id004", from = 0.3, to = 1.7 },
+	{ label = "Shuriken Attack 6", clip = "id004", from = 0.3, to = 1.7 },
+	{ label = "Shuriken Flinch", clip = "id182", from = 0.5, to = 0.9 },
+	{ label = "Shuriken Down", clip = "id182", from = 0.95, to = 1.0 },
+}
+
+-- クリップの文字列 texts（名前ごと）を登録し、名前ごとの一時 ID を返す。腰の水平の移動は最初のコマにそろえる
+local function registerClips(texts)
 	local provider = game:GetService("KeyframeSequenceProvider")
-	local rs = game:GetService("ReplicatedStorage")
-	local animator = character.Humanoid.Animator
-	local function load(text, priority)
-		local animation = Instance.new("Animation")
-		animation.AnimationId = provider:RegisterKeyframeSequence((buildClip(text, true)))
-		local track = animator:LoadAnimation(animation)
-		track.Priority = priority
-		return track
+	local ids = {}
+	for name, text in texts do
+		ids[name] = provider:RegisterKeyframeSequence((buildClip(text, true)))
 	end
-	local attack = load(rs.KenshoClip_id004.Value, Enum.AnimationPriority.Action)
-	local hit = load(rs.KenshoClip_id182.Value, Enum.AnimationPriority.Action2)
-	local segments = {
-		Attack = { attack, 0.3, 1.7 },
-		Flinch = { hit, 0.5, 0.9 },
-		Knockback = { hit, 0.5, 1.0 },
-		Down = { hit, 0.95, 1.0 },
-	}
-	return character:GetAttributeChangedSignal("ActionStartedAt"):Connect(function()
-		local segment = segments[character:GetAttribute("Action") or ""]
-		local duration = character:GetAttribute("ActionDuration") or 0.5
-		for _, track in { attack, hit } do
-			if (not segment or track ~= segment[1]) and track.IsPlaying then
-				track:Stop(0.12)
+	return ids
+end
+
+-- サーバー: 窓口の SetMotion で、骨の体の項目に一時 ID ids と区間を入れる。窓口の返す文を並べて返す
+local function setTests(ids)
+	local command = game:GetService("ServerStorage").DebugCommand
+	local lines = {}
+	for _, t in TESTS do
+		table.insert(lines, command:Invoke("SetMotion", t.label, ids[t.clip], tostring(t.from), tostring(t.to), "Bone"))
+	end
+	return lines
+end
+
+-- クライアント: サーバーが ReplicatedStorage に置いたクリップ（KenshoClip_id004 など）を登録する。名前ごとの一時 ID と、
+-- 窓口の差し替え（Motions の Attribute の Test）のうち、その一時 ID を使う項目の数を返す
+local function registerOnClient()
+	local rs = game:GetService("ReplicatedStorage")
+	local texts = {}
+	for _, value in rs:GetChildren() do
+		local name = string.match(value.Name, "^KenshoClip_(.+)$")
+		if name and value:IsA("StringValue") then
+			texts[name] = value.Value
+		end
+	end
+	local ids = registerClips(texts)
+	local registered = {}
+	for _, id in ids do
+		registered[id] = true
+	end
+	local matched = 0
+	local raw = rs.Shared.Motions:GetAttribute("Test")
+	if type(raw) == "string" and raw ~= "" then
+		for _, test in game:GetService("HttpService"):JSONDecode(raw) do
+			if test.content and registered[test.content] then
+				matched += 1
 			end
 		end
-		if segment then
-			local track = segment[1]
-			track:Play(0.06)
-			track.TimePosition = segment[2]
-			track:AdjustSpeed((segment[3] - segment[2]) / math.max(duration, 0.05))
-		end
-	end)
+	end
+	return ids, matched
 end
 
 return {
@@ -262,5 +290,7 @@ return {
 	placeClips = placeClips,
 	makeStarter = makeStarter,
 	shareClips = shareClips,
-	hookClient = hookClient,
+	registerClips = registerClips,
+	setTests = setTests,
+	registerOnClient = registerOnClient,
 }
