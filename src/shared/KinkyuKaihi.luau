@@ -15,8 +15,9 @@
 --   硬直より短い間隔で正面から受け続けても、自分で入れた回避は入力したときの硬直の後に出る（回避を入れなければ何も出ない）。
 --   のけぞり・ダウンなどの被弾の中断と、先行入力のほかの行動（通常攻撃など）は今までどおり受け直しでも捨てる
 -- - 先行入力に緊急回避を持っている間に届いた、押しっぱなしの通常攻撃の送り直し（Actions.isSaisou）は捨て、回避を上書きしない
---   （isSaisouMushi。#56 の PM判断 2026-10-27 15:48）。押し直した通常攻撃と、通常攻撃のほかの操作（チャージ攻撃・奥義など）は
---   今までどおり1つの枠で後の入力が勝つ。送り直しが上書きしないのは緊急回避だけで、新しい長い入力の列は作らない
+--   （Actions.isSaisouMushi。#56 の PM判断 2026-10-27 15:48）。押し直した通常攻撃と、通常攻撃のほかの操作（チャージ攻撃・
+--   奥義など）は今までどおり1つの枠で後の入力が勝つ。送り直しが上書きしないのは緊急回避と地上のチャージ攻撃（#137 の
+--   PM判断 2026-10-30）だけで、新しい長い入力の列は作らない
 -- - 続けて出すほど後隙が伸び、上限で止まる
 -- - 続けた回数は、前の回避を始めてから ChainDecay 秒ごとに1つ減る
 -- - 動いている間（Active）の前半 Invulnerable 秒は無敵にする（無敵の判定は Damage.luau）
@@ -53,12 +54,6 @@ end
 -- ガードを押している間の、ガードとガードで受けた硬直の最中から、ガードで受けた硬直（GuardHit）を始めるときだけ true
 function KinkyuKaihi.isUkenaoshi(action: string?, reaction: string, guardHeld: boolean): boolean
 	return reaction == "GuardHit" and KinkyuKaihi.isUketsuke(action, guardHeld)
-end
-
--- 押しっぱなしの通常攻撃の送り直しを捨てるか。buffered は今の先行入力、saisou は届いた入力が送り直しか（Actions.isSaisou）。
--- 先行入力が緊急回避のときの送り直しだけ true
-function KinkyuKaihi.isSaisouMushi(buffered: string?, saisou: boolean): boolean
-	return saisou and buffered == "KinkyuKaihi"
 end
 
 function KinkyuKaihi.newChain(): Chain

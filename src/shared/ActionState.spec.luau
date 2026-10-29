@@ -1,5 +1,6 @@
 --!strict
 local ActionState = require("./ActionState")
+local Actions = require("./Actions")
 local Config = require("./Config")
 local KinkyuKaihi = require("./KinkyuKaihi")
 local testkit = require("@testkit")
@@ -452,7 +453,7 @@ type Hajimeta = { action: string, at: number }
 -- ガードを押してガードを始め、0 秒から interval 秒ごとに正面から受け続け（ガードを押している間の、ガードとガードで受けた
 -- 硬直の最中はガードで受けた硬直をやり直す。ほかの行動の最中の当たりは数えない）、dekigoto を時刻の順に入れて、to 秒まで
 -- 1/60 秒ごとに進める（ActionService の Heartbeat と同じく、待機でガードを押したままならガードに戻す。onAction と同じく、
--- 先行入力に緊急回避を持っている間の通常攻撃の送り直しは捨てる）。
+-- 先行入力に緊急回避かチャージ攻撃を持っている間の通常攻撃の送り直しは捨てる。Actions.isSaisouMushi）。
 -- 同じ時刻は、当たり・出来事・フレームの順。最後の状態と、状態遷移が始めた行動と時刻を返す
 local function ukeTsuzukeru(
 	input: Kaihi,
@@ -493,7 +494,9 @@ local function ukeTsuzukeru(
 			local kaeru = d.run
 			if kaeru then
 				state = kaeru(state, event.at)
-			elseif not KinkyuKaihi.isSaisouMushi(state.buffered, d.saisou == true and d.action == "Attack") then
+			elseif
+				not Actions.isSaisouMushi(state.buffered, d.saisou == true and d.action == "Attack", input.airborne)
+			then
 				state, action = ActionState.step(state, event.at, d.action, timelineOfKaihi, buffer)
 			end
 		else
@@ -872,14 +875,148 @@ test(
 )
 
 test(
-	"送り直しを捨てるのは先行入力が緊急回避の間だけで、ほかの先行入力は今までどおり送り直しで上書きする",
+	"送り直しを捨てるのは先行入力が緊急回避か地上のチャージ攻撃の間だけで、ほかの先行入力（ガードなど）は今までどおり送り直しで上書きする",
 	function()
 		local state = step(ActionState.new(), 0, "Attack")
 		state = step(state, 0.1, "ChargeKogeki")
 		expect(state.buffered).toBe("ChargeKogeki")
-		expect(KinkyuKaihi.isSaisouMushi(state.buffered, true)).toBe(false)
-		state = step(state, 0.2, "Attack")
-		expect(state.buffered).toBe("Attack")
+		expect(Actions.isSaisouMushi(state.buffered, true, false)).toBe(true)
+		-- 押し直した通常攻撃（印なし）は今までどおり上書きする
+		expect(Actions.isSaisouMushi(state.buffered, false, false)).toBe(false)
+		expect(step(state, 0.2, "Attack").buffered).toBe("Attack")
+
+		-- 攻撃の最中に押したガードの先行入力は、今までどおり送り直しで上書きする（ガードには広げない）
+		local timelineOfKaihi = kaihiOf({ held = true, airborne = false })
+		local guarding = ActionState.step(
+			ActionState.step(ActionState.new(), 0, "Attack", timelineOfKaihi, BUFFER_TIME),
+			0.1,
+			"Guard",
+			timelineOfKaihi,
+			BUFFER_TIME
+		)
+		expect(guarding.buffered).toBe("Guard")
+		expect(Actions.isSaisouMushi(guarding.buffered, true, false)).toBe(false)
+		expect(ActionState.step(guarding, 0.2, "Attack", timelineOfKaihi, BUFFER_TIME).buffered).toBe("Attack")
+	end
+)
+
+-- 地上で、dekigoto を時刻の順に入れて、to 秒まで 1/60 秒ごとに進める（ActionService の onAction と同じく、捨てる送り直しは
+-- 状態遷移に渡さない）。同じ時刻は、出来事・フレームの順。最後の状態と、状態遷移が始めた行動と時刻を返す
+local function kogekiTsuzukeru(
+	dekigoto: { Dekigoto },
+	to: number,
+	bufferTime: number?
+): (ActionState.State, { Hajimeta })
+	local buffer = bufferTime or BUFFER_TIME
+	type Event = { at: number, dekigoto: Dekigoto? }
+	local events: { Event } = {}
+	for _, d in dekigoto do
+		table.insert(events, { at = d.at, dekigoto = d })
+	end
+	for k = 0, math.floor(to / FRAME + 1e-9) do
+		table.insert(events, { at = k * FRAME })
+	end
+	table.sort(events, function(a, b)
+		if a.at ~= b.at then
+			return a.at < b.at
+		end
+		return a.dekigoto ~= nil and b.dekigoto == nil
+	end)
+	local state = ActionState.new()
+	local started: { Hajimeta } = {}
+	for _, event in events do
+		local action: string? = nil
+		local d = event.dekigoto
+		if d then
+			local kaeru = d.run
+			if kaeru then
+				state = kaeru(state, event.at)
+			elseif not Actions.isSaisouMushi(state.buffered, d.saisou == true and d.action == "Attack", false) then
+				state, action = ActionState.step(state, event.at, d.action, timelineOf, buffer)
+			end
+		else
+			state, action = ActionState.step(state, event.at, nil, timelineOf, buffer)
+		end
+		if action then
+			table.insert(started, { action = action, at = event.at })
+		end
+	end
+	return state, started
+end
+
+-- 始めた行動のうち action の数
+local function countOf(started: { Hajimeta }, action: string): number
+	local count = 0
+	for _, entry in started do
+		if entry.action == action then
+			count += 1
+		end
+	end
+	return count
+end
+
+test(
+	"押しっぱなしの通常攻撃の段の最中に入れたチャージ攻撃の先行入力は、送り直しで上書きせず、段の受付で出す（#137 の PM判断 2026-10-30）",
+	function()
+		-- 0.02 秒に押し始め、0.1 秒ごとに送り直す。段（0.3 秒から受付）の最中の 0.15 秒にチャージ攻撃を押す
+		local dekigoto = oshippanashi(0.02, 2, true)
+		table.insert(dekigoto, { at = 0.15, action = "ChargeKogeki" })
+		local _, started = kogekiTsuzukeru(dekigoto, 2)
+		expect(started[1]).toEqual({ action = "Attack", at = 0.02 })
+		expect(started[2].action).toBe("ChargeKogeki")
+		expect(started[2].at >= 0.02 + ATTACK.CancelFrom - 1e-9).toBe(true)
+		expect(started[2].at < 0.02 + ATTACK.CancelFrom + FRAME).toBe(true)
+		expect(countOf(started, "ChargeKogeki")).toBe(1)
+		-- チャージ攻撃の受付から、押しっぱなしの通常攻撃が続く
+		expect(started[3].action).toBe("Attack")
+		expect(started[3].at >= started[2].at + CHARGE.CancelFrom - 1e-9).toBe(true)
+	end
+)
+
+test(
+	"押し直した通常攻撃（印の無い送り）は、今までどおり先行入力のチャージ攻撃を上書きする（後の入力が勝つ）",
+	function()
+		-- 0.02 秒に押して 0.12 秒の送り直しの後に離し、0.15 秒にチャージ攻撃を押し、0.2 秒に押し直して押しっぱなしにする
+		local dekigoto = oshippanashi(0.02, 0.12, true)
+		table.insert(dekigoto, { at = 0.15, action = "ChargeKogeki" })
+		for _, d in oshippanashi(0.2, 2, true) do
+			table.insert(dekigoto, d)
+		end
+		local _, started = kogekiTsuzukeru(dekigoto, 2)
+		expect(started[2].action).toBe("Attack")
+		expect(started[2].at < 0.02 + ATTACK.CancelFrom + FRAME).toBe(true)
+		expect(countOf(started, "ChargeKogeki")).toBe(0)
+	end
+)
+
+test(
+	"先行入力のチャージ攻撃も BufferTime を過ぎると捨て、押しっぱなしの通常攻撃が続く",
+	function()
+		local short = 0.1
+		local dekigoto = oshippanashi(0.02, 2, true)
+		table.insert(dekigoto, { at = 0.15, action = "ChargeKogeki" })
+		local _, started = kogekiTsuzukeru(dekigoto, 2, short)
+		expect(countOf(started, "ChargeKogeki")).toBe(0)
+		expect(started[2].action).toBe("Attack")
+		expect(started[2].at < 0.02 + ATTACK.CancelFrom + FRAME).toBe(true)
+	end
+)
+
+test(
+	"先行入力のチャージ攻撃は被弾の中断で今までどおり捨て、のけぞりが明けたら押しっぱなしの通常攻撃が続く",
+	function()
+		local dekigoto = oshippanashi(0.02, 2, true)
+		table.insert(dekigoto, { at = 0.15, action = "ChargeKogeki" })
+		table.insert(dekigoto, {
+			at = 0.2,
+			run = function(_, t)
+				return ActionState.interrupt("Flinch", t, Config.Action.Flinch)
+			end,
+		})
+		local _, started = kogekiTsuzukeru(dekigoto, 2)
+		expect(countOf(started, "ChargeKogeki")).toBe(0)
+		expect(started[2].action).toBe("Attack")
+		expect(started[2].at >= 0.2 + Config.Action.Flinch.CancelFrom - 1e-9).toBe(true)
 	end
 )
 

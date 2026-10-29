@@ -5,8 +5,9 @@
 -- キーとゲームパッド（ContextActionService）と、タッチの操作ボタン（TouchControlsController）の両方から呼ぶ。
 --
 -- - 通常攻撃は押しっぱなしで連打扱いにする。実際の攻撃間隔はサーバーが決める。押し始めの1回の後、HOLD_REPEAT_INTERVAL ごとの
---   送り直しには送り直しの印（FireServer(Attack, 方向, true) の true。Actions.isSaisou）を付ける。サーバーは先行入力の緊急回避を
---   送り直しで上書きしない（#56 の PM判断 2026-10-27 15:48）
+--   送り直しには送り直しの印（FireServer(Attack, 方向, true) の true。Actions.isSaisou）を付ける。サーバーは先行入力の緊急回避と
+--   地上のチャージ攻撃を送り直しで上書きしない（Actions.isSaisouMushi。#56 の PM判断 2026-10-27 15:48・#137 の
+--   PM判断 2026-10-30）。通常攻撃を押したままチャージ攻撃を押したときも、チャージ攻撃は1回だけ送り、送り直しは続ける
 -- - 通常攻撃とチャージ攻撃には、送ったときの移動の入力の水平の方向（Humanoid.MoveDirection）を添える。大きさが
 --   KogekiHosei.INPUT_MIN に届かなければ添えない。サーバーが段の始めの向きに使う（#99 の PM判断 2026-10-23）
 -- - 通常攻撃とガードは、押している入力を、キーとゲームパッドは入力ごと（入力の種類とキー。LeftShift と RightShift、Shift と
