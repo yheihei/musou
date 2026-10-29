@@ -95,21 +95,29 @@ for _, t in tests do
 	table.insert(testLines, `\t\{ label = "{t.label}", clip = "{t.clip}", from = {t.from}, to = {t.to} },`)
 end
 
--- 刃を組んで出撃の準備をし、クリップを登録して差し替える（_G.ClipData を入れた後に打つ）
+-- 刃を組んで出撃の準備をし、クリップを登録して差し替える（_G.ClipData を入れた後に打つ）。ゲームに刃の骨の体の型紙
+-- （ServerStorage.Karada.Jin。assets/karada）があれば、刃を選んだ人はゲームが骨の体で出すので、StarterCharacter は置かない
+-- （置くと、ほかのキャラクターを選んだ人も刃の体になる）
 local run = table.concat({
 	`_G.JinModelData = {long(model)}`,
 	"_G.JinTests = {",
 	table.concat(testLines, "\n"),
 	"}",
 	steps,
-	"local jin = T.buildJin()",
 	"T.shareClips()",
-	"local _, count = T.makeStarter(jin)",
-	"jin:Destroy()",
+	'local karada = game:GetService("ServerStorage"):FindFirstChild("Karada")',
+	'if karada and karada:FindFirstChild("Jin") then',
+	'\tprint("刃の体は、ゲームが骨の体の型紙（ServerStorage.Karada.Jin）から出す（StarterCharacter は置かない）")',
+	"else",
+	"\tlocal jin = T.buildJin()",
+	"\tlocal _, count = T.makeStarter(jin)",
+	"\tjin:Destroy()",
+	`\tprint(\`StarterCharacter を刃にした（関節 \{count}/22・骨 {boneCount}）\`)`,
+	"end",
 	"for _, line in T.setTests(T.registerClips(_G.ClipData), _G.JinTests) do",
 	"\tprint(line)",
 	"end",
-	`print(\`StarterCharacter を刃にした（関節 \{count}/22・骨 {boneCount}）。Shutsugeki で出撃する\`)`,
+	'print("Shutsugeki で出撃する")',
 	"",
 }, "\n")
 

@@ -9,7 +9,8 @@
 --   自分の頭上にも出す（1人の Studio のテストプレイで確かめる用）
 -- - 割合は相手の Humanoid の Health / MaxHealth（サーバーが決めて複製した値）を毎フレーム読むだけで、表示のための体力は持たない。
 --   戦闘・救援の判定・報酬には触れない
--- - バーは PlayerGui に置く BillboardGui（Adornee は相手の頭。サーバーへは複製しない）。名札（Appearance.luau の NameTag）と
+-- - バーは PlayerGui に置く BillboardGui（Adornee は相手の頭。骨の体は頭の骨で、名札と同じ Appearance.headOf。
+--   サーバーへは複製しない）。名札（Appearance.luau の NameTag）と
 --   同じ所（StudsOffset）を中心にし、名前の行の下に Sukima あけて置く（名前の文字に重ねない。名札のずらし
 --   （NafudaZurashiController）は名前を上へだけ動かす）。枠の中心は、名札の中心からカメラへ向かう線の上でカメラの側へ
 --   寄せ（NakamaTairyoku.temaeOf。StudsOffsetWorldSpace）、画面の上の位置を名札にそろえたまま、遠くで頭と肩にかかったバーを
@@ -30,6 +31,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local NakamaTairyoku = require(ReplicatedStorage.Shared.NakamaTairyoku)
 local PartyClient = require(script.Parent.Parent.PartyClient)
@@ -44,8 +46,8 @@ local player = Players.LocalPlayer
 local NAME_TAG = "NameTag"
 local BAR_NAME = "NakamaTairyoku"
 local ATTRIBUTE = "NakamaTairyoku"
--- 名札が見つからないときの、名札の中心の高さ（頭の中心からカメラの向きに沿って。スタッド）と名札の枠の高さ（ピクセル）。
--- Appearance.attachNameTag と同じ
+-- 名札が見つからないときの、名札の中心の高さ（頭の中心からカメラの向きに沿って。スタッド。骨の体は Appearance.headLiftOf を
+-- 足す）と名札の枠の高さ（ピクセル）。Appearance.attachNameTag と同じ
 local NAFUDA_OFFSET = Vector3.new(0, 2.4, 0)
 local NAFUDA_TAKASA = 28
 -- 残りの明るい青（味方軍の上忍と首領の体力バーの Colors.Gun.Mikatagun より明るい）、減った分の残像、地（暗い半透明）
@@ -59,8 +61,8 @@ type Bar = {
 	billboard: BillboardGui,
 	nokori: Frame,
 	zanzoFrame: Frame,
-	-- バーを付けた体の頭（体が替わったら作り直す）
-	head: BasePart,
+	-- バーを付けた体の頭（R15 の体は Head の部品、骨の体は Head の骨。体が替わったら作り直す）
+	head: BasePart | Bone,
 	zanzo: NakamaTairyoku.Zanzo,
 }
 
@@ -68,7 +70,7 @@ type Bar = {
 local bars: { [number]: Bar } = {}
 
 -- 相手の頭に付けるバーを作る。PlayerGui がまだ無ければ nil
-local function newBar(userId: number, head: BasePart, wariai: number): Bar?
+local function newBar(userId: number, head: BasePart | Bone, wariai: number): Bar?
 	local playerGui = player:FindFirstChildOfClass("PlayerGui")
 	if not playerGui then
 		return nil
@@ -138,10 +140,15 @@ local function destroyBar(userId: number)
 	end
 end
 
+-- 頭の位置（ワールド）。骨は WorldPosition
+local function headPosition(head: BasePart | Bone): Vector3
+	return if head:IsA("Bone") then head.WorldPosition else (head :: BasePart).Position
+end
+
 -- 名札の中心（StudsOffset はカメラの向きに沿う）から、カメラへ向かう線の上でカメラの側へ寄せる。
 -- worldOffset は名札の StudsOffsetWorldSpace
 local function yose(bar: Bar, offset: Vector3, worldOffset: Vector3, camera: Camera)
-	local center = bar.head.Position + camera.CFrame:VectorToWorldSpace(offset) + worldOffset
+	local center = headPosition(bar.head) + camera.CFrame:VectorToWorldSpace(offset) + worldOffset
 	local toCamera = camera.CFrame.Position - center
 	local kyori = toCamera.Magnitude
 	local temae = if kyori > 0 then toCamera.Unit * NakamaTairyoku.temaeOf(kyori) else Vector3.zero
@@ -150,7 +157,7 @@ end
 
 -- バーの大きさ・位置・長さを今のフレームの値にする（変わったところだけ書く）
 local function apply(bar: Bar, haba: number, camera: Camera)
-	local offset = NAFUDA_OFFSET
+	local offset = NAFUDA_OFFSET + Appearance.headLiftOf(bar.head)
 	local worldOffset = Vector3.zero
 	local nafudaTakasa = NAFUDA_TAKASA
 	local tag = bar.head:FindFirstChild(NAME_TAG)
@@ -202,8 +209,10 @@ local function update(dt: number)
 		local other = Players:GetPlayerByUserId(userId)
 		local character = other and other.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local found = character and character:FindFirstChild("Head")
-		local head = if found and found:IsA("BasePart") then found else nil
+		local found = character and Appearance.headOf(character)
+		local head: (BasePart | Bone)? = if found and (found:IsA("BasePart") or found:IsA("Bone"))
+			then found :: any
+			else nil
 		local bar = bars[userId]
 		if bar and bar.head ~= head then
 			-- 体が替わった（再出現）か、頭が無くなった。古い体の頭へのバーを残さない
@@ -213,7 +222,7 @@ local function update(dt: number)
 		local wariai = if humanoid then NakamaTairyoku.wariaiOf(humanoid.Health, humanoid.MaxHealth) else nil
 		local haba: number? = nil
 		if head and wariai and camera then
-			haba = NakamaTairyoku.habaOf((head.Position - camera.CFrame.Position).Magnitude, bar ~= nil)
+			haba = NakamaTairyoku.habaOf((headPosition(head) - camera.CFrame.Position).Magnitude, bar ~= nil)
 		end
 		if head and wariai and haba then
 			if bar then

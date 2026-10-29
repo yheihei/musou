@@ -602,6 +602,8 @@ export type LabelSentakuSection = {
 
 export type AppearanceSection = {
 	BoneHeadLift: number,
+	BoneHipHeight: number,
+	BoneRootSize: { number },
 }
 
 -- 出来事1種類ぶんの士気の上下の量
@@ -3035,6 +3037,10 @@ local Config: Config = {
 		-- 足す高さ（スタッド）。R15 の頭の中心が首の継ぎ目から上がる高さ（頭の高さ約 1 の半分）として決めた推測の仮の値。
 		-- 刃の頭の骨の高さは測っていない
 		BoneHeadLift = 0.5,
+		-- 骨の体（KaradaService が型紙から組む体）の Humanoid.HipHeight と、HumanoidRootPart の大きさ（幅・高さ・奥行き。スタッド）。
+		-- 高さ 5 の刃が床に足を着けて立つ値（2026-10-29 のテストプレイで、HipHeight 2 なら Running で足が床に着いた）
+		BoneHipHeight = 2,
+		BoneRootSize = { 2, 2, 1 },
 	},
 
 	-- 頭上の名札（上忍・首領の個体とプレイヤーのキャラクターの名前）が画面の上で重なるときだけ、名前の文字を上へずらし、

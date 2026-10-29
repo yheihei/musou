@@ -13,6 +13,9 @@
 -- 撃破数を書いた後に同期の印（GekihaEnshutsu.SYNC_ATTRIBUTE）に同じ値を書き、クライアントに加算として飾らせない
 --
 -- - Roblox の自動の出現（Players.CharacterAutoLoads）は止め、出現はここで行う
+-- - 骨の体の型紙（ServerStorage.Karada）のあるキャラクターは、KaradaService が組んだ骨の体で出す（#139）。
+--   LoadCharacter の間だけ StarterPlayer.StarterCharacter にその体の写しを置く。StarterCharacter は全員で1つなので、
+--   出現は1人ずつにする。ほかが置いた StarterCharacter（テストプレイで手で置いたものなど）があれば、触らずにそれで出す
 -- - キャラクターは衝突のグループ Player にする。敵の体とはぶつからない（CollisionGroups）
 -- - 入室した人はロビーに出現する（出撃中に入った待機中の人も）
 -- - 倒れた人（キャラクターが無い人を含む）は、Config.luau の Stage 節の秒数がたつと、
@@ -21,6 +24,7 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
 
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Characters = require(ReplicatedStorage.Shared.Characters)
@@ -32,6 +36,7 @@ local OugiGauge = require(ReplicatedStorage.Shared.OugiGauge)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local KaradaService = require(script.Parent.KaradaService)
 
 local PlayerService = {}
 
@@ -164,6 +169,34 @@ function PlayerService.resetForShutsugeki(player: Player)
 	setOugi(player, OugiGauge.initial())
 end
 
+-- LoadCharacter で骨の体を置いている最中か（出現を1人ずつにする）
+local loadingCharacter = false
+
+-- 今のキャラクター ID の体で出現させる（LoadCharacter）。骨の体の型紙があれば、その体の写しを StarterCharacter に置いて出す
+local function loadCharacter(player: Player)
+	local body = KaradaService.bodyOf(PlayerService.getCharacterId(player))
+	while loadingCharacter do
+		task.wait()
+	end
+	loadingCharacter = true
+	local placed: Model? = nil
+	if body and not StarterPlayer:FindFirstChild("StarterCharacter") then
+		placed = body:Clone()
+		placed.Name = "StarterCharacter"
+		placed.Parent = StarterPlayer
+	end
+	local ok, err = pcall(function()
+		player:LoadCharacter()
+	end)
+	if placed then
+		placed:Destroy()
+	end
+	loadingCharacter = false
+	if not ok then
+		error(err, 0)
+	end
+end
+
 -- 出現し直しを始める。番号を進めて返す
 local function beginSpawn(player: Player): number
 	local token = (spawnTokens[player] or 0) + 1
@@ -253,7 +286,7 @@ local function spawnAtNow(
 		player:SetAttribute("CharacterId", characterId)
 	end
 	local loaded, loadError = pcall(function()
-		player:LoadCharacter()
+		loadCharacter(player)
 	end)
 	if spawnTokens[player] ~= token then
 		return false
@@ -323,7 +356,7 @@ function PlayerService.spawnInLobby(player: Player)
 	end
 	local token = beginSpawn(player)
 	local ok, err = pcall(function()
-		player:LoadCharacter()
+		loadCharacter(player)
 	end)
 	endSpawn(player, token)
 	if not ok then
@@ -405,7 +438,7 @@ local function onPlayerAdded(player: Player)
 		if not player.Character or appliedCharacterIds[player] == PlayerService.getCharacterId(player) then
 			return
 		end
-		player:LoadCharacter()
+		loadCharacter(player)
 	end)
 end
 

@@ -1,0 +1,189 @@
+--!strict
+-- 骨の体（Meshy 製のモデルを骨のまま動かす体。#139）を、ServerStorage.Karada の型紙（assets/karada）から組む。
+-- 型紙の決まりは Karada.luau。PlayerService が出現させるときに bodyOf でキャラクターの体を引き、その写しで出す。
+--
+-- - 起動時に型紙ごとに、char1（骨を持つ仮の Part）を AssetService:CreateMeshPartAsync で作った MeshPart に替えて骨を移し、
+--   取り込み縮尺へ ScaleTo で縮め、HumanoidRootPart（透明。char1 と Weld でつなぐ）・Humanoid（R15）・Animator・
+--   HumanoidRigDescription（R15 の関節を骨に対応づけ、R15 の待機と移動のモーションを骨へ移す）を足す。
+--   組んだ体は ServerStorage.KaradaKumi に置く（kensho/meshy-rig/tools/testplay_jin.luau の buildJin・makeStarter と同じ組み方）
+-- - 立つ高さ・名札・武器は、出現した後に Appearance が骨の体として整える（isBoneBody）
+-- - 組めなかった型紙（メッシュを読めない・骨が足りないなど）は warn して、そのキャラクターは R15 の体で出す
+-- - 型紙の無いキャラクターは R15 の体のまま
+-- - 窓口の DumpKarada で、組んだ体の様子を JSON で読む（確認用）
+
+local AssetService = game:GetService("AssetService")
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Karada = require(ReplicatedStorage.Shared.Karada)
+local DebugCommand = require(script.Parent.Parent.DebugCommand)
+
+local KaradaService = {}
+
+-- 組んだ体を置くフォルダ（ServerStorage の子）の名前
+local READY_FOLDER = "KaradaKumi"
+-- 組み終わるのを出現が待つ秒数の上限
+local WAIT_TIMEOUT = 15
+
+-- キャラクター ID ごとの、組んだ体と、組んでいる途中か・組めなかった理由
+local bodies: { [string]: Model } = {}
+local pending: { [string]: boolean } = {}
+local failures: { [string]: string } = {}
+
+-- 型紙 template から出現に使う体を組む。組めなければ error
+local function assemble(template: Model): Model
+	local mesh = template:GetAttribute(Karada.MESH_ATTRIBUTE)
+	local texture = template:GetAttribute(Karada.TEXTURE_ATTRIBUTE)
+	local scale = template:GetAttribute(Karada.SCALE_ATTRIBUTE)
+	if type(mesh) ~= "string" or mesh == "" then
+		error(`Attribute の {Karada.MESH_ATTRIBUTE} が無い`, 0)
+	end
+	if type(scale) ~= "number" or scale <= 0 then
+		error(`Attribute の {Karada.SCALE_ATTRIBUTE} が無い`, 0)
+	end
+	local model = template:Clone()
+	local holder = model:FindFirstChild(Karada.PART)
+	if not holder or not holder:IsA("BasePart") then
+		error(`{Karada.PART} が無い`, 0)
+	end
+
+	-- 骨を持つ仮の部品を、メッシュの MeshPart に替える（縮める前の大きさのまま）
+	local part = AssetService:CreateMeshPartAsync(Content.fromUri(mesh))
+	part.Name = Karada.PART
+	if type(texture) == "string" and texture ~= "" then
+		part.TextureContent = Content.fromUri(texture)
+	end
+	part.Size = holder.Size
+	part.CFrame = holder.CFrame
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanTouch = false
+	part.Massless = true
+	for _, child in holder:GetChildren() do
+		child.Parent = part
+	end
+	holder:Destroy()
+	part.Parent = model
+	model.PrimaryPart = part
+	model:ScaleTo(scale)
+
+	local bones: { [string]: Bone } = {}
+	local names: { string } = {}
+	for _, descendant in part:GetDescendants() do
+		if descendant:IsA("Bone") then
+			bones[descendant.Name] = descendant
+			table.insert(names, descendant.Name)
+		end
+	end
+	local joints, missing = Karada.jointsOf(names)
+	if #missing > 0 then
+		error(`R15 の関節に対応する骨が無い: {table.concat(missing, "・")}`, 0)
+	end
+
+	local rootSize = Config.Appearance.BoneRootSize
+	local hipHeight = Config.Appearance.BoneHipHeight
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = Vector3.new(rootSize[1], rootSize[2], rootSize[3])
+	root.Transparency = 1
+	local lift = Karada.rootLiftOf(part.Size.Y, hipHeight, root.Size.Y)
+	root.CFrame = CFrame.new(part.Position + Vector3.new(0, lift, 0)) * part.CFrame.Rotation
+	root.Parent = model
+	local weld = Instance.new("Weld")
+	weld.Part0 = root
+	weld.Part1 = part
+	weld.C0 = CFrame.new(0, -lift, 0)
+	weld.Parent = root
+
+	local humanoid = Instance.new("Humanoid")
+	humanoid.RigType = Enum.HumanoidRigType.R15
+	humanoid.HipHeight = hipHeight
+	humanoid.RequiresNeck = false
+	humanoid.Parent = model
+	Instance.new("Animator").Parent = humanoid
+	local description = Instance.new("HumanoidRigDescription")
+	for joint, boneName in joints do
+		(description :: any)[joint] = bones[boneName]
+	end
+	description.Parent = model
+	model.PrimaryPart = root
+	return model
+end
+
+-- キャラクター characterId の骨の体（組んだもの。出現には写しを使う）。組んでいる途中なら組み終わるまで待つ。
+-- 型紙が無いか組めなかったら nil（R15 の体で出す）
+function KaradaService.bodyOf(characterId: string): Model?
+	local started = os.clock()
+	while pending[characterId] and os.clock() - started < WAIT_TIMEOUT do
+		task.wait()
+	end
+	return bodies[characterId]
+end
+
+local function registerDebugCommands()
+	DebugCommand.register(
+		"DumpKarada",
+		"",
+		"骨の体の型紙（ServerStorage.Karada）ごとに、組めたか（ready）・組めなかった理由（error）・骨の数・Model.Scale・"
+			.. "char1 の大きさ・HipHeight を JSON で返す（確認用）",
+		function()
+			local result = {}
+			local folder = ServerStorage:FindFirstChild(Karada.FOLDER)
+			for _, template in if folder then folder:GetChildren() else {} do
+				local id = template.Name
+				local body = bodies[id]
+				local entry: { [string]: any } =
+					{ ready = body ~= nil, pending = pending[id] == true, error = failures[id] }
+				if body then
+					local part = body:FindFirstChild(Karada.PART) :: BasePart?
+					local count = 0
+					for _, descendant in body:GetDescendants() do
+						if descendant:IsA("Bone") then
+							count += 1
+						end
+					end
+					local humanoid = body:FindFirstChildOfClass("Humanoid")
+					entry.bones = count
+					entry.scale = body:GetScale()
+					entry.size = if part then { part.Size.X, part.Size.Y, part.Size.Z } else nil
+					entry.hipHeight = if humanoid then humanoid.HipHeight else nil
+				end
+				result[id] = entry
+			end
+			return HttpService:JSONEncode(result)
+		end
+	)
+end
+
+function KaradaService.start()
+	registerDebugCommands()
+	local folder = ServerStorage:FindFirstChild(Karada.FOLDER)
+	if not folder then
+		return
+	end
+	local ready = ServerStorage:FindFirstChild(READY_FOLDER) or Instance.new("Folder")
+	ready.Name = READY_FOLDER
+	ready.Parent = ServerStorage
+	for _, template in folder:GetChildren() do
+		if not template:IsA("Model") then
+			continue
+		end
+		local id = template.Name
+		pending[id] = true
+		task.spawn(function()
+			local ok, result = pcall(assemble, template)
+			if ok then
+				result.Parent = ready
+				bodies[id] = result
+			else
+				failures[id] = tostring(result)
+				warn(`KaradaService: {id} の骨の体を組めなかったので、R15 の体で出す: {result}`)
+			end
+			pending[id] = nil
+		end)
+	end
+end
+
+return KaradaService

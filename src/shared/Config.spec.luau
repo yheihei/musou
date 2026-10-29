@@ -1619,6 +1619,8 @@ local SNAPSHOT = {
 	},
 	Appearance = {
 		BoneHeadLift = 0.5,
+		BoneHipHeight = 2,
+		BoneRootSize = { 2, 2, 1 },
 	},
 	NafudaZurashi = {
 		Step = 24,

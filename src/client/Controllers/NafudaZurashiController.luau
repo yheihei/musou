@@ -1,6 +1,7 @@
 --!strict
 -- 頭上の名札の重なりを、自分の画面でだけほどく（#119 の PM判断 10/21 21:18）。
--- 上忍と首領の個体（workspace.JoninKotai）とプレイヤーのキャラクターの名札（Appearance.luau の NameTag）の名前の文字が
+-- 上忍と首領の個体（workspace.JoninKotai）とプレイヤーのキャラクターの名札（Appearance.luau の NameTag。頭は Appearance.headOf で、
+-- 骨の体は頭の骨）の名前の文字が
 -- 画面の上で重なるときだけ、名前の文字の行を短く上へずらし、密集して収まらない名前は文字を一時的に抑える。
 -- 決め方は ReplicatedStorage.Shared.NafudaZurashi、値は Config.luau の NafudaZurashi 節にある。
 --
@@ -22,6 +23,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Config = require(ReplicatedStorage.Shared.Config)
 local NafudaZurashi = require(ReplicatedStorage.Shared.NafudaZurashi)
@@ -80,11 +82,19 @@ end
 
 -- モデルの名札を、今のフレームの名札にする。名札が見えていなければ nil
 local function kouhoOf(model: Instance, id: string, camera: Camera, origin: Vector3): Kouho?
-	local head = model:FindFirstChild("Head")
-	if not head or not head:IsA("BasePart") then
+	if not model:IsA("Model") then
 		return nil
 	end
-	local tag = head:FindFirstChild(NAME_TAG)
+	local head = Appearance.headOf(model)
+	local headPosition: Vector3
+	if head and head:IsA("BasePart") then
+		headPosition = head.Position
+	elseif head and head:IsA("Bone") then
+		headPosition = head.WorldPosition
+	else
+		return nil
+	end
+	local tag = (head :: Instance):FindFirstChild(NAME_TAG)
 	if not tag or not tag:IsA("BillboardGui") or not tag.Enabled then
 		return nil
 	end
@@ -100,11 +110,11 @@ local function kouhoOf(model: Instance, id: string, camera: Camera, origin: Vect
 		tag.ClipsDescendants = false
 	end
 	local cameraPosition = camera.CFrame.Position
-	if (head.Position - cameraPosition).Magnitude > tag.MaxDistance then
+	if (headPosition - cameraPosition).Magnitude > tag.MaxDistance then
 		return nil
 	end
 	-- 名札の枠の中心（StudsOffset はカメラの向きに沿う）
-	local center = head.Position + camera.CFrame:VectorToWorldSpace(tag.StudsOffset) + tag.StudsOffsetWorldSpace
+	local center = headPosition + camera.CFrame:VectorToWorldSpace(tag.StudsOffset) + tag.StudsOffsetWorldSpace
 	local point, onScreen = camera:WorldToViewportPoint(center)
 	if not onScreen or point.Z <= 0 then
 		return nil
@@ -124,7 +134,7 @@ local function kouhoOf(model: Instance, id: string, camera: Camera, origin: Vect
 			y = point.Y - tagHeight / 2 + top + labelHeight / 2,
 			width = bounds.X,
 			height = bounds.Y,
-			distance = (head.Position - origin).Magnitude,
+			distance = (headPosition - origin).Magnitude,
 		},
 		label = label,
 	}

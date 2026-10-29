@@ -386,12 +386,13 @@ lune run kensho/meshy-rig/tools/jin_bundle <scratchpad>/copy.rbxl <scratchpad>/b
 
 | 手順 | 期待動作 |
 |---|---|
-| musou のテストプレイを始め、`<scratchpad>/bundle/jin_server_parts/` の 01〜13 をサーバーで打ち、最後に 14 を打つ（コマンドバーのサーバー表示か execute_luau の Server。1本の `jin_server.luau` でも同じ） | 01〜13 の出力は「1/14 本目: id219 1/1・id240 1/1・id393 1/2 を受け取った（長さと照合値が一致）」など。14 の出力に「行動のモーション Shuriken Attack 1（骨の体） を 一時 ID … にした（区間 0.15〜1 秒。差し替え 1 件）」から「… Ougi Katon（骨の体） を 一時 ID … にした（区間 0.6〜2.6 秒。差し替え 20 件）」までの20行と、「StarterCharacter を刃にした（関節 22/22・骨 23）。Shutsugeki で出撃する」 |
+| musou のテストプレイを始め、`<scratchpad>/bundle/jin_server_parts/` の 01〜13 をサーバーで打ち、最後に 14 を打つ（コマンドバーのサーバー表示か execute_luau の Server。1本の `jin_server.luau` でも同じ） | 01〜13 の出力は「1/14 本目: id219 1/1・id240 1/1・id393 1/2 を受け取った（長さと照合値が一致）」など。14 の出力に「行動のモーション Shuriken Attack 1（骨の体） を 一時 ID … にした（区間 0.15〜1 秒。差し替え 1 件）」から「… Ougi Katon（骨の体） を 一時 ID … にした（区間 0.6〜2.6 秒。差し替え 20 件）」までの20行と「Shutsugeki で出撃する」。ゲームに刃の骨の体の型紙（`ServerStorage.Karada.Jin`。`assets/karada`）があれば「刃の体は、ゲームが骨の体の型紙（ServerStorage.Karada.Jin）から出す（StarterCharacter は置かない）」、無ければ「StarterCharacter を刃にした（関節 22/22・骨 23）」 |
 | `jin_client.luau` の中身をコマンドバー（クライアント表示）に貼って打つ | 「一時のクリップを 20 本登録した。窓口の差し替えのうち、この一時 ID を使う項目 20 件」（一時 ID はクリップの中身で決まるので、サーバーの20行の ID と同じ） |
 | サーバー表示: `print(game.ServerStorage.DebugCommand:Invoke("Shutsugeki", "yhei_hei", "Test"))` | 「Test に出撃した（yhei_hei、フェーズ Battle）」。刃の体で出て、名札「刃」・右手の手裏剣・立つ高さ 2 はゲームが付ける（`700e7d2`） |
 | クリックで通常攻撃、E でチャージ攻撃、Shift でガード（ガード中に方向で緊急回避）、サーバー表示で `print(game.ServerStorage.DebugCommand:Invoke("Damage", "yhei_hei", "10", "Flinch"))` | 1〜6段は id219〜id397、C1〜C6 は id206〜id200、のけぞりは id179 の 0〜0.8 秒を、ゲームの MotionController が行動の長さに合わせて流す（`DumpMotionPlay yhei_hei` の `content` が一時 ID、`body` が `Bone`） |
 | テストプレイを止める | 刃・StarterCharacter・窓口の差し替え・登録した一時のクリップは消える |
 
+- 刃の体は、2026-10-29 夜から `assets/karada/Jin.rbxmx`（`tools/karada/build.luau` でこの写しの `Workspace.Jin` から書き出した型紙）をゲームの KaradaService が組んで、刃を選んだ人だけ骨の体で出す（README の設計メモ）。本は型紙があれば StarterCharacter を置かず（置くとほかのキャラクターも刃の体になる）、クリップの登録と窓口の差し替えだけをする
 - 一時のクリップはテストプレイの間だけの代わりで、公開した ID ではない。武器種の行動の ID は 0 のままで、窓口の差し替えを消せば（`SetMotion off`）待機と走り（Ninja パック）だけが流れる
 - 2026-10-29 夜の写しから作った本は、Lune で、分けた本と1本の版のクリップが同じこと・20項目とも窓口の項目の名前で区間をクリップの Keyframe が覆うこと・腰の水平の移動（ジャンプ攻撃は縦も）が抜けていることまで確かめた
 - `Motions.luau` の区間のうち、ガード（〜3.5 秒）・緊急回避（〜1.2 秒）・起き上がり（〜1.867 秒）は、取り込んだクリップの終わり（3.467・1.167・1.833 秒）より 1 コマ長い。終わりの先は最後の姿勢のまま（MotionPlayer は区間をクリップの終わりで切って流す）

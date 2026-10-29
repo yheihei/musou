@@ -89,6 +89,9 @@
       }
     },
     "ServerStorage": {
+      "Karada": {
+        "$path": "assets/karada"
+      },
       "DebugCommand": {
         "$className": "BindableFunction"
       }
