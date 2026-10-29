@@ -355,7 +355,8 @@ function SelectionController.start()
 		end
 	end
 
-	-- 戻る（B）。選ぶボタンを前の欄へ戻す。この画面のボタンを選んでいなければ最初のボタンを選ぶ
+	-- 戻る（B）。選ぶボタンを前の欄へ戻す。この画面のボタンを選んでいなければ最初のボタンを選ぶ。
+	-- 移ったときのカーソル移動の音（Cursor）は Ui.onSelectionMoved が1回鳴らす（ここでは鳴らさない）
 	local function modoru()
 		local index = currentStep()
 		if not index then
@@ -364,18 +365,16 @@ function SelectionController.start()
 		end
 		local target = stepButton(index, -1)
 		if target then
-			SoundPlayer.playUi("Cursor")
 			focusTo(target)
 		end
 	end
 
-	-- 出撃へ（Y）。選ぶボタンを出撃ボタンへ移す
+	-- 出撃へ（Y）。選ぶボタンを出撃ボタンへ移す。移ったときの Cursor は戻ると同じく Ui.onSelectionMoved が鳴らす
 	local function shutsugekiHe()
 		local index = indexOf("Shutsugeki")
 		local step = if index then steps[index] else nil
 		local target = if step then step.focus() else nil
 		if target and GuiService.SelectedObject ~= target then
-			SoundPlayer.playUi("Cursor")
 			focusTo(target)
 		end
 	end
