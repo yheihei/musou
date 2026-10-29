@@ -6,9 +6,12 @@
 --   （B|名前|親|x,y,z,qx,qy,qz,qw。Bone.CFrame、縮めた後のスタッド）
 -- - clipText は S（名前・Loop・Priority・保存先・元の Keyframe の数・最後の時刻）、O（Pose の名前と親の並び）、
 --   K（時刻と、O の並びの Pose の CFrame。無い Pose は -）。コマ/秒で間引き（送る文字数を減らすため）、区間の外の Keyframe は
---   区間の両端を挟む1つずつだけ書く（時刻は元のまま）
+--   区間の両端を挟む1つずつだけ書く（時刻は元のまま）。strip（xz か all）を渡すと、腰（Hips）の Pose の移動を
+--   MeshyRig.stripRoot と同じ抜き方（Hips の骨の休息の向きで見て、xz は水平を 0、all はすべて 0）で抜いて書く
 -- - メッシュとテクスチャは、取り込みでアップロードされた ID。テストプレイの中で AssetService:CreateMeshPartAsync で組む
 -- - 数は有効数字 4 桁（クリップ）・6 桁（モデル）。差の角度は 0.1 度より小さく変わる
+
+local roblox = require("@lune/roblox")
 
 local FbxData = {}
 
@@ -76,8 +79,38 @@ function FbxData.modelText(game: any): string
 	return table.concat(lines, "\n")
 end
 
--- クリップ what（id004 など。RBX_ANIMSAVES の「{what}_」で始まる KeyframeSequence）を、fps コマ/秒に間引いて from〜to 秒だけ
-function FbxData.clipText(game: any, what: string, fps: number, from: number, to: number): string
+-- MeshyRig.stripRoot と同じ抜き方で、腰の Pose の CFrame の移動を抜く。rest は Hips の骨の休息の向き（Bone.CFrame の回転）
+function FbxData.stripHips(cframe: any, mode: string, rest: any): any
+	assert(mode == "xz" or mode == "all", `抜き方は xz か all（{mode}）`)
+	local moved = rest:VectorToWorldSpace(cframe.Position)
+	moved = if mode == "xz" then roblox.Vector3.new(0, moved.Y, 0) else roblox.Vector3.zero
+	return roblox.CFrame.new(rest:VectorToObjectSpace(moved)) * (cframe - cframe.Position)
+end
+
+-- 取り込んだモデル（Workspace.Jin など）の Hips の骨の休息の向き
+function FbxData.hipsRest(game: any, modelName: string): any
+	local model = game:GetService("Workspace"):FindFirstChild(modelName)
+	assert(model, `Workspace に {modelName} が無い`)
+	for _, bone in model:GetDescendants() do
+		if bone:IsA("Bone") and bone.Name == "Hips" then
+			return bone.CFrame - bone.CFrame.Position
+		end
+	end
+	error(`{modelName} に Hips の骨が無い`)
+end
+
+-- クリップ what（id004 など。RBX_ANIMSAVES の「{what}_」で始まる KeyframeSequence）を、fps コマ/秒に間引いて from〜to 秒だけ。
+-- strip と rest を渡すと、腰の移動を抜いて書く（stripHips）
+function FbxData.clipText(
+	game: any,
+	what: string,
+	fps: number,
+	from: number,
+	to: number,
+	strip: string?,
+	rest: any?
+): string
+	assert(strip == nil or rest ~= nil, "腰を抜くときは Hips の骨の休息の向きを渡す")
 	local lines = {}
 	local sequence: any = nil
 	for _, holder in game:GetService("ServerStorage").RBX_ANIMSAVES:GetChildren() do
@@ -157,7 +190,13 @@ function FbxData.clipText(game: any, what: string, fps: number, from: number, to
 			local parts = {}
 			for _, name in order do
 				local pose = byName[name]
-				table.insert(parts, if pose then encode(pose.CFrame, "%.4g") else "-")
+				if not pose then
+					table.insert(parts, "-")
+				elseif strip and name == "Hips" then
+					table.insert(parts, encode(FbxData.stripHips(pose.CFrame, strip, rest), "%.4g"))
+				else
+					table.insert(parts, encode(pose.CFrame, "%.4g"))
+				end
 			end
 			table.insert(lines, "K\t" .. number(t, "%.4g") .. "\t" .. table.concat(parts, ";"))
 		end

@@ -228,14 +228,13 @@ local function shareClips()
 end
 
 -- ===== 5（サーバーとクライアント）=====
--- クリップの文字列 texts（名前ごと）を登録し、名前ごとの一時 ID を返す。腰の移動は、名前の後ろの抜き方（id508@all なら
--- all、付いていなければ xz）で最初のコマにそろえる
+-- クリップの文字列 texts（名前ごと）を登録し、名前ごとの一時 ID を返す。腰の移動は jin_bundle.luau が MeshyRig.stripRoot と
+-- 同じ抜き方で抜いた文字列を渡すので、ここでは抜かない（名前の後ろの @all は抜き方の違う写しの印）
 local function registerClips(texts)
 	local provider = game:GetService("KeyframeSequenceProvider")
 	local ids = {}
 	for name, text in texts do
-		local strip = string.match(name, "@(%a+)$") or "xz"
-		ids[name] = provider:RegisterKeyframeSequence((buildClip(text, strip)))
+		ids[name] = provider:RegisterKeyframeSequence((buildClip(text, nil)))
 	end
 	return ids
 end

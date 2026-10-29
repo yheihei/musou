@@ -17,7 +17,8 @@
 --   （一時 ID は登録した側でしか読めない）。流すのはゲームの MotionController（#139 の PM判断 2026-10-29 17:45）
 -- - 項目は、刃（Characters.luau の Jin）の武器種（手裏剣セット）の行動と奥義（火遁）の MeshySources（Motions.luau）の
 --   クリップと区間のとおり（1〜6段・C1〜C6・ジャンプ攻撃・ガード・ガードの被弾・緊急回避・のけぞり・ダウン・起き上がり・火遁）。
---   クリップ編集に取り込んだクリップ（元クリップ）のまま流し、腰の移動は項目の strip のとおり抜く。写しが要るのは R15 の体だけ
+--   クリップ編集に取り込んだクリップ（元クリップ）を、縮尺は掛けずに、腰の移動だけ項目の strip のとおり MeshyRig.stripRoot と
+--   同じ抜き方（Hips の骨の休息の向きで見て 0 にそろえる）で抜いて流す。骨の体へ公開する写しと同じ形
 -- - 一時のクリップはテストプレイの間だけの代わりで、公開した ID ではない。武器種の行動の ID（Motions.luau）は 0 のまま
 -- - テストプレイを止めれば刃も StarterCharacter も窓口の差し替えも消える（Edit とプレースは変えない）
 
@@ -69,7 +70,7 @@ local function addSlot(slot: any)
 		range.from = math.min(range.from, source.from)
 		range.to = math.max(range.to, source.to)
 	else
-		ranges[key] = { name = clip, from = source.from, to = source.to }
+		ranges[key] = { name = clip, from = source.from, to = source.to, strip = source.strip }
 		table.insert(clipOrder, key)
 	end
 end
@@ -84,10 +85,12 @@ end
 
 local model = FbxData.modelText(game)
 local boneCount = #string.split(model, "\n") - 1
+-- 腰の移動は、公開する写しと同じ MeshyRig.stripRoot の抜き方で、ここで抜いておく（テストプレイの中では抜かない）
+local hipsRest = FbxData.hipsRest(game, "Jin")
 local clipTexts, clipLines = {}, {}
 for _, key in clipOrder do
 	local range = ranges[key]
-	clipTexts[key] = FbxData.clipText(game, range.name, FPS, range.from, range.to)
+	clipTexts[key] = FbxData.clipText(game, range.name, FPS, range.from, range.to, range.strip, hipsRest)
 	table.insert(clipLines, `\t["{key}"] = {quoted(clipTexts[key])},`)
 end
 local testLines = {}
