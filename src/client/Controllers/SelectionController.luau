@@ -13,7 +13,8 @@
 --   （ストーリー → ステージ → キャラクター → 秘計 → 出撃。特技は飛ばす）。B（InputMap の Modoru）で前の欄へ戻し、
 --   Y（ShutsugekiHe）で出撃ボタンへ移す。どちらも出している間だけ割り当てる（#131）
 -- - 見出しの右に、今の入力の種類の決定・戻る・出撃への操作を出す（MenuHint。タッチでは出さない）
--- - 拒否の音は Cancel。ゲームパッドやキーの操作で選んでいるボタンが移ったら Cursor を鳴らす
+-- - 拒否の音は Cancel。ゲームパッドやキーの操作で選んでいるボタンが移ったら Cursor を鳴らす。
+--   画面を閉じた後に届いた拒否（出撃を続けて押した2回目の NotLobby など）は、出さず鳴らさない
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、文字とボタンを縮めずに、ロビーの右に高さいっぱいで置く
 --   （左上の非公式の表記と横に並べる。ReplicatedStorage.Shared.SmallScreen の lobbyOf）。見出しを詰め、拒否の理由は
 --   見出しに重ねて出して、その分だけ欄のスクロールを広くする。HUD はロビーでは出さない（HUDController）
@@ -426,14 +427,20 @@ function SelectionController.start()
 		end)
 	end
 
+	-- 画面を出すか（ロビーのフェーズの待機中でない人で、タイトル画面を出していない）。最新の PartyState の写しで決める
+	local function shouldShow(): boolean
+		local state = PartyClient.get()
+		local me = PartyClient.me()
+		return state ~= nil and state.phase == "Lobby" and me ~= nil and not me.waiting and not TitleController.isOpen()
+	end
+
 	local wasVisible = false
 	-- タイトル画面を出していたか（閉じた直後に開いたかを見分ける）
 	local titleWasOpen = TitleController.isOpen()
 	local function refresh()
 		local state = PartyClient.get()
-		local me = PartyClient.me()
 		local titleOpen = TitleController.isOpen()
-		local visible = state ~= nil and state.phase == "Lobby" and me ~= nil and not me.waiting and not titleOpen
+		local visible = shouldShow()
 		gui.screen.Enabled = visible
 		bindMenu(visible)
 		if state and visible then
@@ -462,6 +469,11 @@ function SelectionController.start()
 	TitleController.changed:Connect(refresh)
 	local rejected = remotes:WaitForChild("SelectionRejected") :: RemoteEvent
 	rejected.OnClientEvent:Connect(function(reason: RemoteSchema.RejectReason)
+		-- 画面を閉じた後に届いた拒否（出撃を続けて押した2回目の NotLobby など。出撃を受け付けた PartyState の後に届く）は、
+		-- 出さず鳴らさない。届く順で画面を閉じる前に呼ばれることがあるので、画面の Enabled でなく最新の PartyState で決める
+		if not shouldShow() then
+			return
+		end
 		pending = nil
 		SoundPlayer.playUi("Cancel")
 		showMessage(RejectMessage.of(reason))
