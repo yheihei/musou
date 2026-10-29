@@ -852,7 +852,9 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetPartySize",
 		"<人数|0>",
-		"次の出撃から、人数による調整（敵軍の上忍と首領の体力、兵力）に使う人数を上書きする。0 でメンバーの数に戻す（確認用）",
+		"次の出撃から、人数による調整（敵軍の上忍と首領の体力、兵力）に使う人数を上書きする。0 でメンバーの数に戻す（確認用）。"
+			.. "ソロの初回死亡敗北が効くかは上書きの人数でなく実際の人数で決まり、効く戦いは兵力を持たない"
+			.. "（1人で上書きした人数の兵力を確かめるときは、先に SetSoloShibo false）",
 		function(value)
 			local count = math.floor(DebugCommand.toNumber(value, "人数"))
 			if count <= 0 then

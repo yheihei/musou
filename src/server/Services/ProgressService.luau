@@ -215,11 +215,16 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"RecordClear",
 		"<プレイヤー名> <ステージ ID>",
-		"ステージのクリアを記録してすぐ保存する（勝利の処理と同じ関数）",
+		"ステージのクリアを記録してすぐ保存する（勝利の処理と同じ関数。試験用ステージは勝利と同じく記録しない）",
 		function(name, stageId)
 			local player = DebugCommand.findPlayer(name)
-			if type(stageId) ~= "string" or not Stages.get(stageId) then
+			local stage = if type(stageId) == "string" then Stages.get(stageId) else nil
+			if not stage then
 				error(`ステージ ID {tostring(stageId)} は定義表に無い`, 0)
+			end
+			-- 試験用ステージは Progress.recordClear が開放もクリアも記録しない（保存もしない）ので、記録したと返さない
+			if stage.shiken then
+				return `{stageId} は試験用ステージなので、{player.Name} のクリアを記録しなかった（勝利の処理と同じく進行に数えない）`
 			end
 			local newly = ProgressService.recordClear({ player }, stageId)[player]
 			if not newly then
