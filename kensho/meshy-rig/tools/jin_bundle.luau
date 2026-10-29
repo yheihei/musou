@@ -11,7 +11,8 @@
 --   StarterPlayer.StarterCharacter にし、クリップの文字列を ReplicatedStorage に置き、クリップを登録した一時 ID を窓口の
 --   SetMotion で骨の体の項目（_G.JinTests）に入れる。打った後に Shutsugeki で出撃する
 -- - <出力>/jin_server_parts/01.luau〜: jin_server.luau と同じことを、1 本 30KB までに分けたもの（クリップが 20 本で全体が
---   約 380KB になるため）。番号の順にサーバーで打つ。最後の本が刃を組んで差し替える
+--   約 380KB になるため）。サーバーで打つ。欠片の長さと照合値を受け取った側で確かめ、崩れた本だけ打ち直せる。最後の本は
+--   ほかをすべて打った後に打ち、欠片をつないで刃を組んで差し替える
 -- - <出力>/jin_client.luau: クライアントで1回打つ（出撃の前でも後でもよい）。同じクリップをクライアントでも登録する
 --   （一時 ID は登録した側でしか読めない）。流すのはゲームの MotionController（#139 の PM判断 2026-10-29 17:45）
 -- - 項目は、刃（Characters.luau の Jin）の武器種（手裏剣セット）の行動と奥義（火遁）の MeshySources（Motions.luau）の
@@ -120,46 +121,108 @@ local server = table.concat({
 	run,
 }, "\n")
 
--- 1回に送る量を抑えた分け方（execute_luau は 1 回 30KB 前後で送れた）。クリップの文字列を行の区切りで切って _G.ClipData に
--- 足していく本を並べ、最後の本で刃を組んで差し替える
+-- 1回に送る量を抑えた分け方（execute_luau は 1 回 30KB 前後で送れた）。クリップの文字列を行の区切りで切った欠片を
+-- _G.ClipPieces に置く本を並べ、最後の本で欠片をつないで _G.ClipData にし、刃を組んで差し替える。欠片には長さと照合値
+-- （Adler-32）を添え、受け取った側で確かめる。崩れた本はその本だけ打ち直せる（最後の本の前なら、どの順に打ってもよい）
 local PART_LIMIT = 30000
-local parts, current = {}, { "_G.ClipData = {}" }
-local size = #current[1]
-local function push(statement: string)
-	if size + #statement > PART_LIMIT then
-		table.insert(parts, table.concat(current, "\n"))
-		current, size = {}, 0
+local PUT = table.concat({
+	"_G.ClipPieces = _G.ClipPieces or {}",
+	"local got = {}",
+	"local function put(key, index, count, text, size, check)",
+	"\tlocal a, b = 1, 0",
+	"\tfor i = 1, #text do",
+	"\t\ta = (a + string.byte(text, i)) % 65521",
+	"\t\tb = (b + a) % 65521",
+	"\tend",
+	"\tassert(#text == size and b * 65536 + a == check, `{key} の欠片 {index}/{count} が崩れた（{#text} 字）。この本を打ち直す`)",
+	"\tlocal pieces = _G.ClipPieces[key] or {}",
+	"\tpieces[index] = text",
+	"\t_G.ClipPieces[key] = pieces",
+	"\ttable.insert(got, `{key} {index}/{count}`)",
+	"end",
+}, "\n")
+
+local function adler(text: string): number
+	local a, b = 1, 0
+	for i = 1, #text do
+		a = (a + string.byte(text, i)) % 65521
+		b = (b + a) % 65521
 	end
-	table.insert(current, statement)
-	size += #statement + 1
+	return b * 65536 + a
 end
+
+-- 欠片に切って本に割り当てる。今の本の残りに収まる所で切る（1行は引用で約 4 字、put の頭で約 120 字増える）
+local pieces, pieceCounts = {}, {}
+local partCount, size = 1, #PUT
 for _, key in clipOrder do
-	local piece, pieceSize = {}, 0
 	local lines = string.split(clipTexts[key], "\n")
+	local buffer, bufferSize, index = {}, 0, 0
 	local function flush(last: boolean)
-		local text = table.concat(piece, "\n") .. if last then "" else "\n"
-		push(`_G.ClipData["{key}"] = (_G.ClipData["{key}"] or "") .. {quoted(text)}`)
-		piece, pieceSize = {}, 0
+		index += 1
+		local text = table.concat(buffer, "\n") .. if last then "" else "\n"
+		table.insert(pieces, { key = key, index = index, text = text, part = partCount })
+		size += bufferSize + 120
+		buffer, bufferSize = {}, 0
 	end
-	for index, line in lines do
-		-- 今の本の残りに収まる所で切る（足す文の頭と引用の分を 200 字見ておく）
-		if pieceSize + #line > PART_LIMIT - size - 200 then
-			if #piece > 0 then
+	for i, line in lines do
+		if size + bufferSize + #line + 4 + 120 > PART_LIMIT then
+			if #buffer > 0 then
 				flush(false)
-			elseif #current > 0 then
-				table.insert(parts, table.concat(current, "\n"))
-				current, size = {}, 0
 			end
+			partCount += 1
+			size = #PUT
 		end
-		table.insert(piece, line)
-		pieceSize += #line + 2
-		if index == #lines then
+		table.insert(buffer, line)
+		bufferSize += #line + 4
+		if i == #lines then
 			flush(true)
 		end
 	end
+	pieceCounts[key] = index
 end
-table.insert(parts, table.concat(current, "\n"))
-table.insert(parts, run)
+
+local parts = {}
+for part = 1, partCount do
+	local lines = { PUT }
+	for _, piece in pieces do
+		if piece.part == part then
+			local count, text, check = pieceCounts[piece.key], quoted(piece.text), adler(piece.text)
+			table.insert(lines, `put("{piece.key}", {piece.index}, {count}, {text}, {#piece.text}, {check})`)
+		end
+	end
+	table.insert(
+		lines,
+		`print(\`{part}/{partCount + 1} 本目: \{table.concat(got, "・")} を受け取った（長さと照合値が一致）\`)`
+	)
+	table.insert(parts, table.concat(lines, "\n"))
+end
+local countLines = {}
+for _, key in clipOrder do
+	table.insert(countLines, `\t["{key}"] = {pieceCounts[key]},`)
+end
+table.insert(
+	parts,
+	table.concat({
+		"local PIECES = {",
+		table.concat(countLines, "\n"),
+		"}",
+		"_G.ClipData = {}",
+		"local missing = {}",
+		"for key, count in PIECES do",
+		"\tlocal got = _G.ClipPieces and _G.ClipPieces[key] or {}",
+		"\tfor index = 1, count do",
+		"\t\tif not got[index] then",
+		"\t\t\ttable.insert(missing, `{key} {index}/{count}`)",
+		"\t\tend",
+		"\tend",
+		"\tif #missing == 0 then",
+		'\t\t_G.ClipData[key] = table.concat(got, "", 1, count)',
+		"\tend",
+		"end",
+		'assert(#missing == 0, `まだ受け取っていない欠片がある: {table.concat(missing, "・")}（その欠片の本を打つ）`)',
+		run,
+	}, "\n")
+)
 
 local client = table.concat({
 	"-- jin_bundle.luau が作った（#139）。musou のテストプレイのクライアントで1回打つ（出撃の前でも後でもよい）",
@@ -188,8 +251,9 @@ for _, name in fs.readDir(partDir) do
 	end
 end
 for index, part in parts do
-	local header =
-		`-- jin_bundle.luau が作った（#139）。musou のテストプレイのサーバーで、番号の順に打つ（{index}/{#parts}）`
+	local header = if index < #parts
+		then `-- jin_bundle.luau が作った（#139）。musou のテストプレイのサーバーで打つ（{index}/{#parts}。{#parts} の前ならどの順でもよい）`
+		else `-- jin_bundle.luau が作った（#139）。musou のテストプレイのサーバーで、ほかの本をすべて打った後に打つ（{index}/{#parts}）`
 	fs.writeFile(string.format("%s/%02d.luau", partDir, index), header .. "\n" .. part .. "\n")
 end
 print(
