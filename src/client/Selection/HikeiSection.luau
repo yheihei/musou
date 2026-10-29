@@ -8,7 +8,8 @@
 -- - 本人が選んだ秘計は枠を光らせ、選んだ順に戦闘中のボタン（1〜3、十字キーの左・上・右）を添える
 -- - 他のメンバーが選んだ秘計は暗くし、選んだ人の名前を添える
 -- - 熟練度の記録が届くまでは、読み込んでいる旨だけを出す。保存済みの記録を読めなかったときは、その旨を添える
--- - ボタン表記は入力の種類（キーボードかゲームパッド）で切り替える
+-- - ボタン表記は入力の種類（キーボードかゲームパッド）で切り替える。タッチで遊んでいる間（Ui.isTouchInput。戦闘では
+--   タッチの操作ボタンの枚を押し、キーの札を出さない）は、案内と枚にボタン表記を添えない（タイトル画面とスキップと同じ）
 -- - 本人が選んだ秘計は金色の枠と背景にする（SectionKit.paintChoice。ゲームパッドで選んでいる水色の枠と見分ける）
 -- - ゲームパッドでこの欄へ移ったら、最初に選んだ秘計、無ければ最初の秘計を選ぶ。持ち込みの上限まで選んだら出撃ボタンへ進める
 
@@ -48,17 +49,23 @@ type KeitoBlock = {
 	cards: { Card },
 }
 
--- 戦闘中に slot 番目の枚を使うボタンの表記
-local function slotLabel(slot: number): string
+-- 戦闘中に slot 番目の枚を使うボタンの表記。タッチで遊んでいる間は nil（戦闘ではタッチの操作ボタンの枚を押す）
+local function slotLabel(slot: number): string?
+	if Ui.isTouchInput() then
+		return nil
+	end
 	local binding = InputMap.Hikei[slot]
 	return if binding then Ui.label(binding.labels) else tostring(slot)
 end
 
--- 「選んだ順に 1・2・3 で使う」の案内
+-- 「選んだ順に 1・2・3 で使う」の案内。タッチで遊んでいる間は持ち込みの上限だけ
 local function hintText(): string
+	if Ui.isTouchInput() then
+		return `{Hikei.MOCHIKOMI_MAX}枚まで`
+	end
 	local labels = {}
 	for slot = 1, Hikei.MOCHIKOMI_MAX do
-		table.insert(labels, slotLabel(slot))
+		table.insert(labels, slotLabel(slot) or tostring(slot))
 	end
 	return `{Hikei.MOCHIKOMI_MAX}枚まで。選んだ順に、戦闘中は {table.concat(labels, "・")} で使う`
 end
@@ -264,7 +271,8 @@ function HikeiSection.build(context: SectionKit.Context): SectionKit.Section
 				card.name.TextColor3 = if dimmed then Ui.Color.Disabled:Lerp(Ui.Color.Text, 0.5) else Ui.Color.Text
 				card.description.TextColor3 = card.name.TextColor3
 				if slot then
-					card.badge.Text = `{slot}枚目  {slotLabel(slot)}`
+					local label = slotLabel(slot)
+					card.badge.Text = if label then `{slot}枚目  {label}` else `{slot}枚目`
 					card.badge.TextColor3 = Ui.Color.Selected
 				elseif owner then
 					card.badge.Text = `{owner} が選択`
@@ -277,10 +285,13 @@ function HikeiSection.build(context: SectionKit.Context): SectionKit.Section
 	end
 
 	JukurendoClient.changed:Connect(render)
-	Ui.onInputKindChanged(function()
+	local function refreshLabels()
 		hint.Text = hintText()
 		render()
-	end)
+	end
+	Ui.onInputKindChanged(refreshLabels)
+	-- タッチで遊んでいるかは TouchControlsController が決める（この欄を作った後にも変わる）
+	Ui.onTouchInputChanged(refreshLabels)
 	render()
 
 	-- 見えている最初の秘計の枚
