@@ -1017,3 +1017,43 @@ test(
 		expect(genin.GetUp.strip).toBe("all")
 	end
 )
+
+test(
+	"打つコマ（utsu）を書いた技は、最初の判定の時刻にそのコマが来る。手裏剣セットは 1・3・5段目（#49）",
+	function()
+		local count = 0
+		for bukishu, sources in Motions.MeshySources.Bukishu do
+			local set = (Config.Bukishu :: any)[bukishu]
+			for _, kind in { "Attack", "ChargeKogeki" } do
+				for step, source in (sources :: any)[kind] do
+					if source.utsu then
+						count += 1
+						local timeline = set[kind][step]
+						local first = math.huge
+						for _, hit in timeline.Hits do
+							first = math.min(first, timeline.Startup + (hit.Delay or 0))
+						end
+						-- 攻撃の速さは行動の時刻をそろって伸び縮みさせるので、割合で比べる
+						local duration = timeline.Startup + timeline.Active + timeline.Recovery
+						local clip = source.from + (source.to - source.from) * first / duration
+						if math.abs(clip - source.utsu) > 0.02 then
+							error(
+								`{bukishu} {kind} {step} の判定の時刻のコマが {clip}（打つコマ {source.utsu}）`
+							)
+						end
+					end
+				end
+			end
+		end
+		expect(count).toBe(3)
+		local attack = Motions.MeshySources.Bukishu.Shuriken.Attack
+		expect(attack[1].utsu).toBe(0.57)
+		expect(attack[3].utsu).toBe(1.62)
+		expect(attack[5].utsu).toBe(0.64)
+		-- 1段目を流用するガードカウンターも、判定の時刻に正面を斬るコマの近くが来る
+		local counter = Config.GuardCounter.Timeline
+		local duration = counter.Startup + counter.Active + counter.Recovery
+		local clip = attack[1].from + (attack[1].to - attack[1].from) * counter.Startup / duration
+		expect(clip).toBeNear(attack[1].utsu :: number, 0.03)
+	end
+)

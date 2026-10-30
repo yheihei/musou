@@ -87,12 +87,15 @@ export type MeshyClip = {
 -- 腰の移動を抜き、見た目と判定をそろえる（#67・#68・#120・#121・#88）
 export type Strip = "xz" | "all" | "pose"
 
--- 項目に使う Meshy のクリップの番号と、行動に合う区間（クリップの頭からの秒）と、腰の移動の抜き方
+-- 項目に使う Meshy のクリップの番号と、行動に合う区間（クリップの頭からの秒）と、腰の移動の抜き方。
+-- utsu は打つ・斬る・手を離すコマ（クリップの頭からの秒）。書いた項目は、技の最初の判定の時刻（Startup）にこのコマが来るよう
+-- from を決めてある（#49 の PM判断 2026-10-30 の④。判定の時刻は変えず、区間の頭を詰めて見た目を合わせる）
 export type MeshySource = {
 	clip: number,
 	from: number,
 	to: number,
 	strip: Strip,
+	utsu: number?,
 }
 
 -- 武器種1つぶんの取得元（BukishuMotions と同じ項目）
@@ -371,8 +374,8 @@ Motions.MeshyClips = {
 Motions.STRIPS = { "xz", "all", "pose" } :: { Strip }
 
 -- strip を省くと xz（水平の移動だけを抜く）
-local function meshy(clip: number, from: number, to: number, strip: Strip?): MeshySource
-	return { clip = clip, from = from, to = to, strip = strip or "xz" }
+local function meshy(clip: number, from: number, to: number, strip: Strip?, utsu: number?): MeshySource
+	return { clip = clip, from = from, to = to, strip = strip or "xz", utsu = utsu }
 end
 
 -- 項目ごとの取得元（Meshy のクリップと区間）。区間は Meshy のプレビューを見て決めた目安で、公開したモーションを Studio で見て詰める。
@@ -403,11 +406,14 @@ Motions.MeshySources = {
 		-- 手裏剣セット（刃・酉花）。#67（攻撃）・#120（防御・被弾）
 		Shuriken = {
 			Attack = {
-				meshy(219, 0.15, 1), -- 斬り払い。右手で踏み込んで斬る
+				-- 段の始めを詰めた3つ（1・3・5段目）は、判定の出る時刻に右手が正面を斬る・手裏剣を離すコマが来る（#49。2026-10-30 に
+				-- GLB の手の速さと Studio の止めた姿で決めた。前は 1段目 0.15、3段目 1、5段目 0.3 からで、斬る・離すコマが判定より
+				-- 0.07〜0.09 秒遅れ、3段目は手裏剣が飛んでいる間も腕を振りかぶっていた）
+				meshy(219, 0.48, 1, nil, 0.57), -- 斬り払い。右手で踏み込んで斬る。振りかぶった所から
 				meshy(240, 1.3, 2.2), -- 斬り返し。振り返りながら逆手で払う後半
-				meshy(393, 1, 2.4), -- 手裏剣を1枚投げる。振りかぶってから投げ終えるまで
+				meshy(393, 1.39, 2.4, nil, 1.62), -- 手裏剣を1枚投げる。頭の上に振りかぶった所から投げ終えるまで
 				meshy(216, 0.4, 1.4), -- 回し蹴り
-				meshy(133, 0.3, 1.3), -- 手裏剣を3枚、扇に投げる。踏み込んで腕を横に払う
+				meshy(133, 0.48, 1.3, nil, 0.64), -- 手裏剣を3枚、扇に投げる。腕を横に払って正面で離す
 				meshy(397, 0.6, 2.1), -- 宙返りして周りを斬る。屈んで跳び、回って着地する
 			},
 			ChargeKogeki = {
