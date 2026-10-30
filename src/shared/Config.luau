@@ -333,11 +333,27 @@ export type HibanaSection = {
 	Interval: number,
 }
 
+-- 派手な見た目でだけ替える弧の決め方（省いた値は今までの見た目の決め方のまま）。Mawashi は弧の面を、弧の中心を通る上の軸の
+-- 周りに回す角度（度。右が正）、Taoshi は横の軸の周りに倒す角度（度。前の縁が上がる向きが正）。前と上の縦の面は後ろのカメラから
+-- 真横に見えて細い柱に潰れる（2026-10-30 の Studio の撮影。6段目と C3 の追い打ち）ので、面を回すか倒して後ろからも弧に見せる
+export type FurinukiKoHadeDef = {
+	Men: ("Yoko" | "Tate")?,
+	Ugoki: ("Harai" | "Tsuki")?,
+	Kara: number?,
+	Made: number?,
+	Katamuki: number?,
+	Takasa: number?,
+	Mawashi: number?,
+	Taoshi: number?,
+}
+
 -- 振り抜きの弧1つの決め方（#49。形の決め方は Furinuki.luau）。技の Hits の Hit 番目の判定の時刻に出す（繰り返す判定は回数だけ）。
 -- Men は弧を描く面で、Yoko は水平の面を前の軸の周りに Katamuki 度（右が上がる向きが正）だけ傾けた面、Tate は前と上の縦の面。
 -- Ugoki は出し方で、Harai は Kara の端から Made の端へ順に出して払い、Tsuki は全体を内から外へ広げる。
 -- Kara と Made は判定の向きからの角度（度。Yoko は右が正、Tate は上が正で 90 が真上・180 が真後ろ）。判定の中に収まらない分は
--- Furinuki.koOf が真ん中の側へ縮める。Takasa は判定の原点（体の中心）からの高さ（スタッド）
+-- Furinuki.koOf が真ん中の側へ縮める。Takasa は判定の原点（体の中心）からの高さ（スタッド）。
+-- Shime が真なら、その判定の最後の回（繰り返さない判定はその1回）を締めの一閃にする。Hade は派手な見た目でだけ替える値
+-- （どちらも派手な見た目の Furinuki 節の Hade でだけ見て、今までの見た目は見ない）
 export type FurinukiKoDef = {
 	Hit: number,
 	Men: "Yoko" | "Tate",
@@ -346,6 +362,8 @@ export type FurinukiKoDef = {
 	Made: number,
 	Katamuki: number?,
 	Takasa: number?,
+	Shime: boolean?,
+	Hade: FurinukiKoHadeDef?,
 }
 
 -- 手足の先の短い光（オーラ。Neon の小さな玉）。Okisa は満ちたときの直径（スタッド）、Toumei は満ちたときの透明度、Iro は色
@@ -356,6 +374,63 @@ export type FurinukiAuraSection = {
 	Iro: { number },
 	Mae: number,
 	Ato: number,
+}
+
+-- 派手な見た目の、役目（連撃の Ren と締めの Shime）ごとの値。Saki・Hirogari・Nokori は弧の秒（今までの見た目と同じ意味）、
+-- Haba は外の光の帯の真ん中の太さ、Shin は芯の帯の真ん中の太さ（スタッド）、Toumei と ShinToumei は満ちたときの外の光と芯の
+-- 透明度、Iro と ShinIro は外の光と芯の色、Akarusa は判定の時刻の芯の明るさ（Beam の Brightness）。
+-- Kiseki は手足の軌跡（Trail）の残る秒（Nokori）と明るさ（Akarusa）。AuraIro は手元の光の色、AuraFukurami は判定の時刻に
+-- 手元の光を膨らませる割合
+export type FurinukiHadeKisekiSection = {
+	Nokori: number,
+	Akarusa: number,
+}
+
+export type FurinukiHadeYakuSection = {
+	Saki: number,
+	Hirogari: number,
+	Nokori: number,
+	Haba: number,
+	Shin: number,
+	Toumei: number,
+	ShinToumei: number,
+	Iro: { number },
+	ShinIro: { number },
+	Akarusa: number,
+	Kiseki: FurinukiHadeKisekiSection,
+	AuraIro: { number },
+	AuraFukurami: number,
+}
+
+-- 派手な見た目の手元の光。Okisa は満ちたときの直径、Toumei は満ちたときの透明度、YamaToumei は判定の時刻の透明度、YamaMa は
+-- 判定の時刻の前後に膨らませる秒、Mae と Ato は今までの見た目の Aura と同じ
+export type FurinukiHadeAuraSection = {
+	Okisa: number,
+	Toumei: number,
+	YamaToumei: number,
+	YamaMa: number,
+	Mae: number,
+	Ato: number,
+}
+
+-- 派手な見た目の振り抜きの弧と手元の光（#49 の PM判断 2026-10-30 23:32）
+export type FurinukiHadeSection = {
+	HabaSaisho: number,
+	Yama: number,
+	Zure: number,
+	SetsuKakudo: number,
+	TsukiKara: number,
+	MaeKoi: number,
+	MaeHaba: number,
+	Kiekata: number,
+	ShinKiekata: number,
+	Hosoru: number,
+	PikaNokori: number,
+	Aura: FurinukiHadeAuraSection,
+	Yaku: {
+		Ren: FurinukiHadeYakuSection,
+		Shime: FurinukiHadeYakuSection,
+	},
 }
 
 -- 振り抜きの弧と手元の光（#49）
@@ -372,6 +447,7 @@ export type FurinukiSection = {
 	Hikari: number,
 	Iro: { number },
 	Aura: FurinukiAuraSection,
+	Hade: FurinukiHadeSection,
 	Waza: { [string]: { [string]: { [number]: { FurinukiKoDef } } } },
 }
 
@@ -2577,6 +2653,79 @@ local Config: Config = {
 			Mae = 0.12,
 			Ato = 0.08,
 		},
+		-- 派手な見た目（#49 の PM判断 2026-10-30 23:32「さらに派手でスタイリッシュに」）。workspace の Attribute KisekiHade が
+		-- false でなければ（nil を含む）こちらで描き、false なら上の値で今までどおり描く（窓口の SetKisekiHade で切り替えて比べる）。
+		-- 弧は2層で、外の柔らかい太い光と、その中の明るく細い芯（外の縁の側へ、2つの太さの差の半分の Zure 倍だけ寄せる）。
+		-- 太さは両端が HabaSaisho 倍の鋭い三日月で、払いは太さの山を Yama（0 が払い始め、1 が払い終わり）へ寄せて振り抜く先を
+		-- 太くし、突きは真ん中。節は SetsuKakudo 度ごとで、節の Beam を両端の点の線の向きへ曲げて円弧に沿わせ、つなぎ目の
+		-- 刻み（今までの見た目の、まっすぐな節の境目の外側の切れ目。2026-10-30 の Studio の撮影）を出さない。突きは TsukiKara 倍の
+		-- 半径から広げる。6段目は面を左へ 30 度回して頭の前の上（65 度）から前の下へ、C3 の追い打ちは水平の面を前の縁が上がる向きに
+		-- 30 度倒した突きにして、後ろのカメラからも弧に見せる（決め方の Hade）。
+		-- 時間は、判定の時刻の役目の Saki 秒前に MaeKoi の濃さ・MaeHaba の太さで出し始めて判定の時刻に満ち、点ごとに、届いて
+		-- （突きは広がり終わって）から役目の Nokori 秒で、濃さは（1 − 経過の割合）の Kiekata 乗、太さは Hosoru 倍まで細って消える。
+		-- 払いは先に届いた点から薄れるので、振り抜く先が一番明るく太く、通った後ろへ細い尾を引く。芯の濃さは外の光の濃さの
+		-- ShinKiekata 乗で、尾では外の光より早く消える。芯の明るさ（Beam の Brightness）は出し始めの 1 から判定の時刻に役目の
+		-- Akarusa まで上がり、PikaNokori 秒で 1 に戻る。
+		-- 役目は連撃（Ren）と締め（Shime。Waza の決め方の Shime が真の判定の最後の回で、6段目・C1・C2 と C3 の最後の追い打ち）。
+		-- 締めは外の光と芯を太く、芯を白く明るく、色を紫にして長く残す。弧は外の光の太さまで含めて判定の形の中に収まる角度に
+		-- 縮める（Furinuki.koOf。外の縁は今までと同じ届く距離の HankeiWariai 倍で、太い分は内側へ広がる）。
+		-- 手元の光は、満ちたとき Toumei の透明度で抑え、判定の時刻の前後 YamaMa 秒に役目の AuraFukurami の割合だけ膨らませて
+		-- YamaToumei まで濃くする。どれも見た目の値で、画面で確かめた値ではない
+		Hade = {
+			HabaSaisho = 0.06,
+			Yama = 0.65,
+			Zure = 0.5,
+			SetsuKakudo = 20,
+			TsukiKara = 0.35,
+			MaeKoi = 0.4,
+			MaeHaba = 0.55,
+			Kiekata = 1.7,
+			ShinKiekata = 1.5,
+			Hosoru = 0.3,
+			PikaNokori = 0.08,
+			Aura = {
+				Okisa = 0.9,
+				Toumei = 0.55,
+				YamaToumei = 0.1,
+				YamaMa = 0.05,
+				Mae = 0.12,
+				Ato = 0.06,
+			},
+			Yaku = {
+				-- 連撃（1・2・4段目、C3 の蹴り出しと最初の2回の追い打ち）。水色の光に白い芯で、短く鋭く消える
+				Ren = {
+					Saki = 0.04,
+					Hirogari = 0.06,
+					Nokori = 0.12,
+					Haba = 1.6,
+					Shin = 0.35,
+					Toumei = 0.45,
+					ShinToumei = 0.05,
+					Iro = { 70, 175, 255 },
+					ShinIro = { 220, 245, 255 },
+					Akarusa = 1.8,
+					Kiseki = { Nokori = 0.18, Akarusa = 1.4 },
+					AuraIro = { 170, 225, 255 },
+					AuraFukurami = 0.6,
+				},
+				-- 締め（6段目、C1、C2、C3 の最後の追い打ち）。紫の太い光に真っ白な太い芯で、明るく長く残す
+				Shime = {
+					Saki = 0.05,
+					Hirogari = 0.07,
+					Nokori = 0.2,
+					Haba = 2.6,
+					Shin = 0.75,
+					Toumei = 0.3,
+					ShinToumei = 0,
+					Iro = { 155, 95, 255 },
+					ShinIro = { 255, 255, 255 },
+					Akarusa = 3.5,
+					Kiseki = { Nokori = 0.26, Akarusa = 2.2 },
+					AuraIro = { 215, 190, 255 },
+					AuraFukurami = 1.1,
+				},
+			},
+		},
 		Waza = {
 			Shuriken = {
 				Attack = {
@@ -2592,24 +2741,51 @@ local Config: Config = {
 					[4] = {
 						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Takasa = 1.4 },
 					},
-					-- 6段目 宙返り。頭上から前の下へ縦に払う
+					-- 6段目 宙返り。頭上から前の下へ縦に払う。連撃の締め
 					[6] = {
-						{ Hit = 1, Men = "Tate", Ugoki = "Harai", Kara = 120, Made = -15, Takasa = 0.5 },
+						{
+							Hit = 1,
+							Men = "Tate",
+							Ugoki = "Harai",
+							Kara = 120,
+							Made = -15,
+							Takasa = 0.5,
+							Shime = true,
+							Hade = { Kara = 65, Takasa = -0.5, Mawashi = -30 },
+						},
 					},
 				},
 				ChargeKogeki = {
-					-- C1 前蹴り。前へ突き出す
+					-- C1 前蹴り。前へ突き出す。締め
 					[1] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 1 },
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 1, Shime = true },
 					},
-					-- C2 蹴り上げ。左の下から右の上へ払う
+					-- C2 蹴り上げ。左の下から右の上へ払う。締め
 					[2] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Katamuki = 25, Takasa = 0.6 },
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = -90,
+							Made = 90,
+							Katamuki = 25,
+							Takasa = 0.6,
+							Shime = true,
+						},
 					},
-					-- C3 前へ蹴り出し、追い打ちの3回は前の高い所まで縦に突き上げる
+					-- C3 前へ蹴り出し、追い打ちの3回は前の高い所まで縦に突き上げる。最後の追い打ちが締め
 					[3] = {
 						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0 },
-						{ Hit = 2, Men = "Tate", Ugoki = "Tsuki", Kara = -10, Made = 60, Takasa = 0 },
+						{
+							Hit = 2,
+							Men = "Tate",
+							Ugoki = "Tsuki",
+							Kara = -10,
+							Made = 60,
+							Takasa = 0,
+							Shime = true,
+							Hade = { Men = "Yoko", Kara = -90, Made = 90, Taoshi = 30 },
+						},
 					},
 				},
 			},

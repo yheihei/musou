@@ -14,8 +14,11 @@
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
+
+local Furinuki = require(ReplicatedStorage.Shared.Furinuki)
 
 type Handler = (...any) -> ...any
 
@@ -125,6 +128,27 @@ function DebugCommand.start()
 	DebugCommand.register("Help", "", "登録済みのコマンドの一覧を返す", function()
 		return DebugCommand.list()
 	end)
+	-- 刃の斬る・蹴る技の軌跡・振り抜きの弧・手元の光の見た目を、派手な見た目（#49 の PM判断 2026-10-30 23:32）と今までの見た目で
+	-- 切り替えて比べる（workspace の Attribute。クライアントが行動の始めに読む。Furinuki.luau）
+	DebugCommand.register(
+		"SetKisekiHade",
+		"[true|false]",
+		"斬る・蹴る技の軌跡と弧を派手な見た目（true）か今までの見た目（false）にする。省くと今の値を返す",
+		function(value)
+			if value ~= nil then
+				if value == true or value == "true" then
+					workspace:SetAttribute(Furinuki.HADE_ATTRIBUTE, true)
+				elseif value == false or value == "false" then
+					workspace:SetAttribute(Furinuki.HADE_ATTRIBUTE, false)
+				else
+					error(`true か false で指定する（{tostring(value)}）`, 0)
+				end
+			end
+			local hade = Furinuki.hadeOf(workspace:GetAttribute(Furinuki.HADE_ATTRIBUTE))
+			local mitame = if hade then "派手な見た目" else "今までの見た目"
+			return `{Furinuki.HADE_ATTRIBUTE} は {tostring(hade)}（{mitame}。次の行動から）`
+		end
+	)
 
 	local bindable = ServerStorage:WaitForChild("DebugCommand") :: BindableFunction
 	bindable.OnInvoke = DebugCommand.invoke

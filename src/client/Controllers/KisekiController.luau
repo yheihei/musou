@@ -32,6 +32,17 @@
 --   Kara・Made・Setsu）を書く。Folder の Attribute には、出した弧の数（Ko）・知るのが遅れて出さなかった数（KoMiokuri）・行動が
 --   変わって消した数（KoTorikeshi）と、最後の弧の技（KoWaza）・出した時と消え終わった時の行動の開始からの秒（KoDashita・KoOwari）を
 --   書く。サーバーへは複製しないので、Studio の execute_luau の Client で読む
+-- - 派手な見た目（#49 の PM判断 2026-10-30 23:32。workspace の Attribute KisekiHade が false でないとき。値は Config の Furinuki
+--   節の Hade。窓口の SetKisekiHade で切り替え、行動の始めに読む）では、弧を外の柔らかい太い光と明るく細い芯の2層の Beam にし、
+--   点ごとの濃さを Beam の Transparency の両端に、太さを Width0・Width1 に入れて、振り抜く先が明るく太く、通った後ろへ細く
+--   薄れる尾を引く（Furinuki.hadeTenOf）。節の Beam は両端の点の線の向きへ曲げて円弧に沿わせ（点の Attachment の向きを線の
+--   向きにし、CurveSize0・CurveSize1 を Furinuki.obiOf の長さに）、つなぎ目の刻みを出さない。芯の明るさ（Brightness）は判定の
+--   時刻に上げる。締めの弧（6段目・C1・C2・C3 の最後の追い打ち）は太く白く明るく紫にし、軌跡（Trail）も締めの技（C3 は締めの
+--   弧を出したとき）から白から紫へ長く残す。手元の光は判定の時刻の前後に膨らませる（Furinuki.hadeAuraOf）。
+--   false なら今までの見た目のまま描く（軌跡は今までの値に戻す）。Folder の Kiseki の Attribute に、最後に読んだ見た目（Hade）・
+--   派手な見た目で出した弧の数（KoHade）・締めの弧の数（KoShime）・弧の Beam の今の数（Obi）と一番多かった数（ObiSaidai）を、
+--   弧の Folder の Attribute に見た目（Hade）・締めか（Shime）・外の光と芯の太さ（Haba・Shin）・Beam の数（Obi）・面の回しと
+--   倒し（Mawashi・Taoshi）を、軌跡（Trail）の Attribute に今の見た目（Mitame。Mae・Ren・Shime）を書く
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -71,8 +82,21 @@ local TRAIL_LIFETIME = 0.15
 local TRAIL_MAX_LENGTH = 6
 local TRAIL_MIN_LENGTH = 0.05
 local TRAIL_LIGHT_EMISSION = 0.5
+-- 派手な見た目の軌跡の透明度と帯の幅の倍率（出た所から消える所へ）。出た所は透けずに、尾は細く鋭く消える。
+-- 色・残る秒数・明るさは役目ごと（Config の Furinuki 節の Hade の Yaku）。見た目の値で、画面で確かめた値ではない
+local TRAIL_HADE_TRANSPARENCY = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0),
+	NumberSequenceKeypoint.new(0.35, 0.35),
+	NumberSequenceKeypoint.new(1, 1),
+})
+local TRAIL_HADE_WIDTH = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(1, 0.05),
+})
 -- 手元の光の大きさの、出始めの割合（満ちると Okisa）
 local AURA_CHIISA = 0.6
+-- 派手な見た目の弧の、曲げた節の Beam を描く細かさ（Beam の Segments）
+local KO_HADE_SEGMENTS = 6
 
 local FURINUKI = Config.Furinuki
 local function iroOf(iro: { number }): Color3
@@ -80,6 +104,58 @@ local function iroOf(iro: { number }): Color3
 end
 local KO_COLOR = ColorSequence.new(iroOf(FURINUKI.Iro))
 local AURA_COLOR = iroOf(FURINUKI.Aura.Iro)
+
+-- 軌跡の見た目。name は確かめる値に書く名前（今までの見た目は Mae、派手な見た目は役目の Ren・Shime）
+type KisekiMitame = {
+	name: string,
+	color: ColorSequence,
+	transparency: NumberSequence,
+	width: NumberSequence,
+	lifetime: number,
+	lightEmission: number,
+	brightness: number,
+}
+
+local KISEKI_MAE: KisekiMitame = {
+	name = "Mae",
+	color = TRAIL_COLOR,
+	transparency = TRAIL_TRANSPARENCY,
+	width = TRAIL_WIDTH,
+	lifetime = TRAIL_LIFETIME,
+	lightEmission = TRAIL_LIGHT_EMISSION,
+	brightness = 1,
+}
+
+-- 派手な見た目の軌跡。出た所は芯の色、尾は外の光の色
+local function kisekiHadeOf(name: string, yaku: Config.FurinukiHadeYakuSection): KisekiMitame
+	return {
+		name = name,
+		color = ColorSequence.new(iroOf(yaku.ShinIro), iroOf(yaku.Iro)),
+		transparency = TRAIL_HADE_TRANSPARENCY,
+		width = TRAIL_HADE_WIDTH,
+		lifetime = yaku.Kiseki.Nokori,
+		lightEmission = 1,
+		brightness = yaku.Kiseki.Akarusa,
+	}
+end
+local KISEKI_REN = kisekiHadeOf("Ren", FURINUKI.Hade.Yaku.Ren)
+local KISEKI_SHIME = kisekiHadeOf("Shime", FURINUKI.Hade.Yaku.Shime)
+
+-- 派手な見た目の弧の、役目ごとの外の光と芯の色と、手元の光の色
+local KO_HADE_COLOR = {
+	Ren = {
+		kasa = ColorSequence.new(iroOf(FURINUKI.Hade.Yaku.Ren.Iro)),
+		shin = ColorSequence.new(iroOf(FURINUKI.Hade.Yaku.Ren.ShinIro)),
+	},
+	Shime = {
+		kasa = ColorSequence.new(iroOf(FURINUKI.Hade.Yaku.Shime.Iro)),
+		shin = ColorSequence.new(iroOf(FURINUKI.Hade.Yaku.Shime.ShinIro)),
+	},
+}
+local AURA_HADE_COLOR = {
+	Ren = iroOf(FURINUKI.Hade.Yaku.Ren.AuraIro),
+	Shime = iroOf(FURINUKI.Hade.Yaku.Shime.AuraIro),
+}
 
 -- 手足1つの軌跡。uchi と soto は関節（R15 の体は Attachment、骨の体は Bone）、uchiHashi と sotoHashi は帯の両端
 type Te = {
@@ -99,7 +175,8 @@ type Te = {
 
 -- キャラクター1体。te は手足ごとの軌跡（関節が見つからない手足は false）。yotei は今の行動の手足と出す間（無ければ出さない）、
 -- dashita は今の行動で軌跡を出したか。furinuki は今の行動の弧と手元の光（無ければ出さない）、koZumi は出した（か、遅れて
--- 出さなかった）弧の番号、auraTeashi は手元の光を出す手足、waza は今の行動の技（確かめる値に書く）
+-- 出さなかった）弧の番号、auraTeashi は手元の光を出す手足、waza は今の行動の技（確かめる値に書く）。hade は今の行動を
+-- 派手な見た目で描くか、shime は軌跡を締めの見た目にしたか
 type Rig = {
 	player: Player,
 	character: Model,
@@ -112,10 +189,15 @@ type Rig = {
 	koZumi: { [number]: boolean },
 	auraTeashi: { Kiseki.Teashi },
 	waza: string,
+	hade: boolean,
+	shime: boolean,
 	connection: RBXScriptConnection,
 }
 
--- 出している弧1つ。startedAt はその弧の行動の ActionStartedAt、n は節の数、ten は節の端の点（n + 1 個）、obi は節の Beam
+-- 出している弧1つ。startedAt はその弧の行動の ActionStartedAt、n は節の数、ten は節の端の点（n + 1 個）、obi は節の Beam。
+-- 派手な見た目の弧だけ、ten と obi は外の光で、shinTen と shin は芯の点と Beam、kasaObi と shinObi は判定の原点から見た帯の線
+-- （払いは出したときに決め、突きは nil で広がりに合わせて毎回決める）、kasaHaba と shinHaba は点ごとの太さ、hosen は面の法線
+-- （今までの見た目は shinTen と shin が空）
 type Yumi = {
 	character: Model,
 	root: BasePart,
@@ -125,6 +207,13 @@ type Yumi = {
 	folder: Folder,
 	ten: { Attachment },
 	obi: { Beam },
+	shinTen: { Attachment },
+	shin: { Beam },
+	kasaObi: Furinuki.Obi?,
+	shinObi: Furinuki.Obi?,
+	kasaHaba: { number },
+	shinHaba: { number },
+	hosen: Vector3,
 }
 
 local rigs: { [Model]: Rig } = {}
@@ -134,6 +223,9 @@ local container: Folder? = nil
 local kariKaisu = 0
 -- 出した弧・知るのが遅れて出さなかった弧・行動が変わって消した弧の数
 local koKaisu, koMiokuri, koTorikeshi = 0, 0, 0
+-- 派手な見た目で出した弧と、締めの弧の数。弧の Beam の今の数と、一番多かった数
+local koHade, koShime = 0, 0
+local obiIma, obiSaidai = 0, 0
 
 -- キャラクターの ID。見た目を当てた後はキャラクターの Attribute に、その前は Player の Attribute にある
 local function characterIdOf(character: Model, player: Player): string
@@ -251,6 +343,29 @@ local function tomeru(rig: Rig, keika: number)
 	end
 end
 
+-- 軌跡 trail の見た目を mitame にする（出た分にも効く）
+local function kisekiWoSoroeru(trail: Trail, mitame: KisekiMitame)
+	trail.Color = mitame.color
+	trail.Transparency = mitame.transparency
+	trail.WidthScale = mitame.width
+	trail.Lifetime = mitame.lifetime
+	trail.LightEmission = mitame.lightEmission
+	trail.Brightness = mitame.brightness
+	trail:SetAttribute("Mitame", mitame.name)
+end
+
+-- キャラクター rig の今の行動の手足の軌跡の見た目を、今の見た目と役目（shime が真なら締め）にする
+local function kisekiNoMitame(rig: Rig, shime: boolean)
+	rig.shime = shime
+	local mitame = if not rig.hade then KISEKI_MAE elseif shime then KISEKI_SHIME else KISEKI_REN
+	for _, teashi in rig.auraTeashi do
+		local te = rig.te[teashi]
+		if te then
+			kisekiWoSoroeru(te.trail, mitame)
+		end
+	end
+end
+
 -- 確かめる値を書き、手元の光と弧を置く Folder（無ければ作る）
 local function folderOf(): Folder
 	local folder = container
@@ -263,6 +378,10 @@ local function folderOf(): Folder
 	created:SetAttribute("Ko", koKaisu)
 	created:SetAttribute("KoMiokuri", koMiokuri)
 	created:SetAttribute("KoTorikeshi", koTorikeshi)
+	created:SetAttribute("KoHade", koHade)
+	created:SetAttribute("KoShime", koShime)
+	created:SetAttribute("Obi", obiIma)
+	created:SetAttribute("ObiSaidai", obiSaidai)
 	created.Parent = workspace
 	container = created
 	return created
@@ -320,12 +439,85 @@ local function kijunOf(root: BasePart, yaw: number): CFrame
 	return CFrame.lookAt(position, position + forward) * CFrame.Angles(0, -math.rad(yaw), 0)
 end
 
+-- 派手な見た目の弧の点 ten を、判定の原点から見た帯の線 obi の所へ、線の向きを Attachment の向き（X の軸）にして置く。
+-- kijun は判定の向きの CFrame、hosen は世界の向きの面の法線（線の向きに直交する）
+local function tenWoOku(ten: { Attachment }, obi: Furinuki.Obi, kijun: CFrame, hosen: Vector3)
+	for index, attachment in ten do
+		local position = kijun:PointToWorldSpace(obi.ten[index])
+		local sessen = kijun:VectorToWorldSpace(obi.sessen[index])
+		attachment.CFrame = CFrame.fromMatrix(position, sessen, hosen)
+	end
+end
+
+-- 派手な見た目の弧 yumi の点を体について動かし、節の濃さ・太さ・曲がり・芯の明るさを変える。keika は行動の開始からの秒
+local function hadeYumiWoUgokasu(yumi: Yumi, keika: number)
+	local ko = yumi.ko
+	local katachi = ko.katachi
+	local n = yumi.n
+	local kijun = kijunOf(yumi.root, ko.yaw)
+	local hosen = kijun:VectorToWorldSpace(yumi.hosen)
+	local kasaObi = yumi.kasaObi
+	local shinObi = yumi.shinObi
+	if not kasaObi or not shinObi then
+		-- 突きは広がりに合わせて決め直す
+		local scale = Furinuki.scaleOf(ko, keika)
+		kasaObi = Furinuki.obiOf(katachi, "Kasa", n, scale)
+		shinObi = Furinuki.obiOf(katachi, "Shin", n, scale)
+	end
+	tenWoOku(yumi.ten, kasaObi, kijun, hosen)
+	tenWoOku(yumi.shinTen, shinObi, kijun, hosen)
+	local hade = FURINUKI.Hade
+	local yaku = Furinuki.yakuOf(ko.shime)
+	-- 点ごとの濃さと太さ。まだ届いていない点は振り抜く先と同じ（届いた点から先の節を、届く前に描き終える）
+	local sakiKoi, sakiFutosa = Furinuki.tsutsumiOf(ko, keika)
+	local koi: { number } = table.create(n + 1, 0)
+	local futosa: { number } = table.create(n + 1, 0)
+	local todoita: { boolean } = table.create(n + 1, false)
+	for v = 0, n do
+		local a, w = Furinuki.hadeTenOf(ko, v, n, keika)
+		if a then
+			koi[v + 1], futosa[v + 1], todoita[v + 1] = a, w, true
+		else
+			koi[v + 1], futosa[v + 1] = sakiKoi, sakiFutosa
+		end
+	end
+	local akarusa = Furinuki.akarusaOf(ko, keika)
+	for i = 1, n do
+		local kasa, shin = yumi.obi[i], yumi.shin[i]
+		local a0, a1 = koi[i], koi[i + 1]
+		if not todoita[i] or (a0 <= 0 and a1 <= 0) then
+			kasa.Enabled = false
+			shin.Enabled = false
+			continue
+		end
+		local w0, w1 = futosa[i], futosa[i + 1]
+		kasa.Width0 = yumi.kasaHaba[i] * w0
+		kasa.Width1 = yumi.kasaHaba[i + 1] * w1
+		kasa.CurveSize0 = kasaObi.kyoku[i]
+		kasa.CurveSize1 = kasaObi.kyoku[i]
+		kasa.Transparency = NumberSequence.new(1 - (1 - yaku.Toumei) * a0, 1 - (1 - yaku.Toumei) * a1)
+		kasa.Enabled = true
+		local s0, s1 = a0 ^ hade.ShinKiekata, a1 ^ hade.ShinKiekata
+		shin.Width0 = yumi.shinHaba[i] * w0
+		shin.Width1 = yumi.shinHaba[i + 1] * w1
+		shin.CurveSize0 = shinObi.kyoku[i]
+		shin.CurveSize1 = shinObi.kyoku[i]
+		shin.Transparency = NumberSequence.new(1 - (1 - yaku.ShinToumei) * s0, 1 - (1 - yaku.ShinToumei) * s1)
+		shin.Brightness = akarusa
+		shin.Enabled = true
+	end
+end
+
 -- 弧 yumi の点を体について動かし、節を出し入れする。消え終わったか体が無くなったら false
 local function yumiWoUgokasu(yumi: Yumi, now: number): boolean
 	local keika = now - yumi.startedAt
 	local ko = yumi.ko
 	if keika >= Furinuki.owariOf(ko) or yumi.root.Parent == nil then
 		return false
+	end
+	if ko.hade then
+		hadeYumiWoUgokasu(yumi, keika)
+		return true
 	end
 	local kijun = kijunOf(yumi.root, ko.yaw)
 	-- 突きは全部の節が同じ半径の倍率なので、1つ目の節の倍率で点を置く（払いは 1）
@@ -362,6 +554,7 @@ local function yumiWoDasu(rig: Rig, ko: Furinuki.Ko, bango: number, keika: numbe
 	folder:SetAttribute("Kara", katachi.kara)
 	folder:SetAttribute("Made", katachi.made)
 	folder:SetAttribute("Setsu", n)
+	folder:SetAttribute("Hade", ko.hade == true)
 	-- 点の Attachment を付ける台。世界の原点に置き、Attachment の位置をそのまま世界の位置にする
 	local dai = Instance.new("Part")
 	dai.Name = KO_DAI
@@ -370,28 +563,77 @@ local function yumiWoDasu(rig: Rig, ko: Furinuki.Ko, bango: number, keika: numbe
 	dai.Transparency = 1
 	mitameBuhin(dai)
 	dai.Parent = folder
-	local ten: { Attachment } = {}
-	for _ = 1, n + 1 do
-		local attachment = Instance.new("Attachment")
-		attachment.Parent = dai
-		table.insert(ten, attachment)
+	local function tenWoTsukuru(): { Attachment }
+		local list: { Attachment } = {}
+		for _ = 1, n + 1 do
+			local attachment = Instance.new("Attachment")
+			attachment.Parent = dai
+			table.insert(list, attachment)
+		end
+		return list
 	end
+	local ten = tenWoTsukuru()
 	local obi: { Beam } = {}
-	for i = 1, n do
-		local beam = Instance.new("Beam")
-		beam.Attachment0 = ten[i]
-		beam.Attachment1 = ten[i + 1]
-		beam.Width0 = Furinuki.habaOf(katachi, (i - 1) / n)
-		beam.Width1 = Furinuki.habaOf(katachi, i / n)
-		beam.Color = KO_COLOR
-		beam.LightEmission = FURINUKI.Hikari
-		beam.LightInfluence = 0
-		beam.FaceCamera = true
-		beam.Segments = 1
-		beam.Enabled = false
-		beam.Parent = folder
-		table.insert(obi, beam)
+	local shinTen: { Attachment } = {}
+	local shin: { Beam } = {}
+	local kasaHaba: { number } = {}
+	local shinHaba: { number } = {}
+	local kasaObi: Furinuki.Obi? = nil
+	local shinObi: Furinuki.Obi? = nil
+	if ko.hade then
+		-- 外の光と芯の2層。曲げた節を、点の線の向きの Attachment の間に張る
+		local iro = if ko.shime then KO_HADE_COLOR.Shime else KO_HADE_COLOR.Ren
+		shinTen = tenWoTsukuru()
+		for v = 0, n do
+			table.insert(kasaHaba, Furinuki.habaOf(katachi, v / n))
+			table.insert(shinHaba, Furinuki.shinHabaOf(katachi, v / n))
+		end
+		local function obiWoTsukuru(hashi: { Attachment }, color: ColorSequence): { Beam }
+			local list: { Beam } = {}
+			for i = 1, n do
+				local beam = Instance.new("Beam")
+				beam.Attachment0 = hashi[i]
+				beam.Attachment1 = hashi[i + 1]
+				beam.Color = color
+				beam.LightEmission = 1
+				beam.LightInfluence = 0
+				beam.FaceCamera = true
+				beam.Segments = KO_HADE_SEGMENTS
+				beam.Enabled = false
+				beam.Parent = folder
+				table.insert(list, beam)
+			end
+			return list
+		end
+		obi = obiWoTsukuru(ten, iro.kasa)
+		shin = obiWoTsukuru(shinTen, iro.shin)
+		if katachi.ugoki ~= "Tsuki" then
+			kasaObi = Furinuki.obiOf(katachi, "Kasa", n, 1)
+			shinObi = Furinuki.obiOf(katachi, "Shin", n, 1)
+		end
+		folder:SetAttribute("Shime", ko.shime == true)
+		folder:SetAttribute("Haba", katachi.haba)
+		folder:SetAttribute("Shin", katachi.shin)
+		folder:SetAttribute("Mawashi", katachi.mawashi)
+		folder:SetAttribute("Taoshi", katachi.taoshi)
+	else
+		for i = 1, n do
+			local beam = Instance.new("Beam")
+			beam.Attachment0 = ten[i]
+			beam.Attachment1 = ten[i + 1]
+			beam.Width0 = Furinuki.habaOf(katachi, (i - 1) / n)
+			beam.Width1 = Furinuki.habaOf(katachi, i / n)
+			beam.Color = KO_COLOR
+			beam.LightEmission = FURINUKI.Hikari
+			beam.LightInfluence = 0
+			beam.FaceCamera = true
+			beam.Segments = 1
+			beam.Enabled = false
+			beam.Parent = folder
+			table.insert(obi, beam)
+		end
 	end
+	folder:SetAttribute("Obi", #obi + #shin)
 	local yumi: Yumi = {
 		character = rig.character,
 		root = rig.root,
@@ -401,6 +643,13 @@ local function yumiWoDasu(rig: Rig, ko: Furinuki.Ko, bango: number, keika: numbe
 		folder = folder,
 		ten = ten,
 		obi = obi,
+		shinTen = shinTen,
+		shin = shin,
+		kasaObi = kasaObi,
+		shinObi = shinObi,
+		kasaHaba = kasaHaba,
+		shinHaba = shinHaba,
+		hosen = Furinuki.hosenOf(katachi),
 	}
 	-- 点を置いてから見せる（原点から線を引かない）
 	yumiWoUgokasu(yumi, rig.startedAt + keika)
@@ -411,6 +660,14 @@ local function yumiWoDasu(rig: Rig, ko: Furinuki.Ko, bango: number, keika: numbe
 	kiseki:SetAttribute("KoWaza", `{rig.character.Name} {rig.waza} {bango}`)
 	kiseki:SetAttribute("KoDashita", keika)
 	kiseki:SetAttribute("Ko", koKaisu)
+	if ko.hade then
+		koHade += 1
+		kiseki:SetAttribute("KoHade", koHade)
+		if ko.shime then
+			koShime += 1
+			kiseki:SetAttribute("KoShime", koShime)
+		end
+	end
 end
 
 -- 行動が変わったとき、キャラクター character の弧のうち、変わった時刻 kawatta（サーバーの時刻）より後の判定の弧を消す
@@ -459,10 +716,14 @@ local function yominaosu(rig: Rig)
 		folder:SetAttribute("Kari", kariKaisu)
 		return
 	end
+	-- 見た目は行動の始めに読む（行動の途中で切り替えても、その行動は始めの見た目のまま）
+	local hade = Furinuki.hadeOf(workspace:GetAttribute(Furinuki.HADE_ATTRIBUTE))
+	folderOf():SetAttribute("Hade", hade)
 	rig.yotei = yotei
 	rig.startedAt = startedAt
 	rig.dashita = false
-	rig.furinuki = Furinuki.of(characterId, action, step, numberAttribute(character, "ActionDuration"))
+	rig.hade = hade
+	rig.furinuki = Furinuki.of(characterId, action, step, numberAttribute(character, "ActionDuration"), hade)
 	rig.koZumi = {}
 	rig.auraTeashi = yotei.teashi
 	rig.waza = waza
@@ -476,6 +737,10 @@ local function yominaosu(rig: Rig)
 			te.trail:SetAttribute("Shitta", shitta)
 		end
 	end
+	-- 軌跡は最初の弧の役目の見た目から（C3 は締めの弧を出したときに締めへ替える）
+	local furinuki = rig.furinuki
+	local saisho = if furinuki then furinuki.ko[1] else nil
+	kisekiNoMitame(rig, saisho ~= nil and saisho.shime == true)
 end
 
 -- 出す間を過ぎてから知った（一度も出せなかった）技を数える
@@ -521,6 +786,8 @@ local function watch(player: Player, character: Model)
 		koZumi = {},
 		auraTeashi = {},
 		waza = "",
+		hade = true,
+		shime = false,
 		-- 待機に戻ったとき（Action が nil になったとき）も ActionStartedAt は変わる
 		connection = character:GetAttributeChangedSignal("ActionStartedAt"):Connect(function()
 			local current = rigs[character]
@@ -568,7 +835,10 @@ end
 
 -- 手元の光を手足の先へ動かして濃さを変え、出し始める時刻になった弧を出す。光が消えて弧を全部出したら、この行動の分は終わり
 local function furinukiWoSusumeru(rig: Rig, furinuki: Furinuki.Yotei, keika: number)
-	local koi = Furinuki.auraOf(furinuki.aura, keika)
+	local koi, yama, auraShime = Furinuki.auraOf(furinuki.aura, keika), 0, false
+	if furinuki.hade then
+		koi, yama, auraShime = Furinuki.hadeAuraOf(furinuki, keika)
+	end
 	for _, teashi in rig.auraTeashi do
 		local te = rig.te[teashi]
 		if not te then
@@ -578,8 +848,20 @@ local function furinukiWoSusumeru(rig: Rig, furinuki: Furinuki.Yotei, keika: num
 			ugokasu(te)
 			local aura = auraOf(te, teashi)
 			aura.CFrame = CFrame.new(te.sotoHashi.WorldPosition)
-			aura.Size = Vector3.one * (FURINUKI.Aura.Okisa * (AURA_CHIISA + (1 - AURA_CHIISA) * koi))
-			aura.Transparency = 1 - (1 - FURINUKI.Aura.Toumei) * koi
+			if furinuki.hade then
+				-- 満ちた後は抑え、判定の時刻の前後に膨らませて濃くする
+				local hadeAura = FURINUKI.Hade.Aura
+				local fukurami = Furinuki.yakuOf(auraShime).AuraFukurami
+				local toumei = hadeAura.Toumei + (hadeAura.YamaToumei - hadeAura.Toumei) * yama
+				aura.Color = if auraShime then AURA_HADE_COLOR.Shime else AURA_HADE_COLOR.Ren
+				aura.Size = Vector3.one
+					* (hadeAura.Okisa * (AURA_CHIISA + (1 - AURA_CHIISA) * koi) * (1 + fukurami * yama))
+				aura.Transparency = 1 - (1 - toumei) * koi
+			else
+				aura.Color = AURA_COLOR
+				aura.Size = Vector3.one * (FURINUKI.Aura.Okisa * (AURA_CHIISA + (1 - AURA_CHIISA) * koi))
+				aura.Transparency = 1 - (1 - FURINUKI.Aura.Toumei) * koi
+			end
 			if not te.auraDeteiru then
 				te.auraDeteiru = true
 				te.auraKaisu += 1
@@ -610,6 +892,9 @@ local function furinukiWoSusumeru(rig: Rig, furinuki: Furinuki.Yotei, keika: num
 		elseif keika >= ko.hajime then
 			rig.koZumi[bango] = true
 			yumiWoDasu(rig, ko, bango, keika)
+			if ko.shime and not rig.shime then
+				kisekiNoMitame(rig, true)
+			end
 		else
 			machi = true
 		end
@@ -638,15 +923,26 @@ local function mawaru()
 		end
 	end
 	local index = 1
+	local obiKazu = 0
 	while index <= #yumis do
 		local yumi = yumis[index]
 		if yumiWoUgokasu(yumi, now) then
+			obiKazu += #yumi.obi + #yumi.shin
 			index += 1
 		else
 			folderOf():SetAttribute("KoOwari", now - yumi.startedAt)
 			yumi.folder:Destroy()
 			table.remove(yumis, index)
 		end
+	end
+	-- 弧の Beam の今の数と、一番多かった数
+	if obiKazu ~= obiIma then
+		obiIma = obiKazu
+		folderOf():SetAttribute("Obi", obiIma)
+	end
+	if obiKazu > obiSaidai then
+		obiSaidai = obiKazu
+		folderOf():SetAttribute("ObiSaidai", obiSaidai)
 	end
 end
 

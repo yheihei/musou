@@ -318,3 +318,385 @@ test("帯の太さは真ん中が Haba で、両端は HabaSaisho 倍の三日�
 	-- 節は SetsuKakudo 度ごと
 	expect(Furinuki.setsuOf(katachi)).toBe(math.ceil((katachi.made - katachi.kara) / SECTION.SetsuKakudo))
 end)
+
+-- 派手な見た目（#49 の PM判断 2026-10-30 23:32）
+
+local HADE = SECTION.Hade
+
+-- 刃の弧を出す技（行動と段）
+local WAZA: { { action: string, step: number } } = {
+	{ action = "Attack", step = 1 },
+	{ action = "Attack", step = 2 },
+	{ action = "Attack", step = 4 },
+	{ action = "Attack", step = 6 },
+	{ action = "ChargeKogeki", step = 1 },
+	{ action = "ChargeKogeki", step = 2 },
+	{ action = "ChargeKogeki", step = 3 },
+}
+
+local function hadeYoteiOf(action: string, step: number): Furinuki.Yotei
+	return Furinuki.of("Jin", action, step, nil, true) :: Furinuki.Yotei
+end
+
+-- 技の判定 hit の判定の形
+local function shapeOf(action: string, step: number, hit: number): HitShape.Shape
+	return HitShape.fromDef(hitsOf(timelineOf(action, step))[hit].Shape, Config.Hitbox.Height)
+end
+
+-- 派手な見た目の弧の帯（外の光 Kasa か芯 Shin）を、Beam と同じ3次のベジェ曲線（制御点は始めの点から線の向きへ、終わりの
+-- 点から線の逆の向きへ曲がりの長さ）で節ごとに 8 つに分け、各点から曲線の向きに直交する 32 の向きへ太さ（両端の太さの間を
+-- 線形に）の半分ずらした点がどれも判定の中か。外へ出る所があれば、その説明を返す
+local function hadeObiNoSoto(
+	shape: HitShape.Shape,
+	katachi: Furinuki.Katachi,
+	sou: Furinuki.Sou,
+	scale: number
+): string?
+	local n = Furinuki.setsuOf(katachi)
+	local obi = Furinuki.obiOf(katachi, sou, n, scale)
+	local function habaAt(u: number): number
+		return if sou == "Shin" then Furinuki.shinHabaOf(katachi, u) else Furinuki.habaOf(katachi, u)
+	end
+	for i = 1, n do
+		local p0, p3 = obi.ten[i], obi.ten[i + 1]
+		local p1 = p0 + obi.sessen[i] * obi.kyoku[i]
+		local p2 = p3 - obi.sessen[i + 1] * obi.kyoku[i]
+		local w0, w1 = habaAt((i - 1) / n), habaAt(i / n)
+		for k = 0, 8 do
+			local t = k / 8
+			local mt = 1 - t
+			local p = p0 * (mt * mt * mt) + p1 * (3 * mt * mt * t) + p2 * (3 * mt * t * t) + p3 * (t * t * t)
+			local d = (p1 - p0) * (3 * mt * mt) + (p2 - p1) * (6 * mt * t) + (p3 - p2) * (3 * t * t)
+			local sessen = vector.normalize(d)
+			local yoko = if math.abs(sessen.y) < 0.9 then vector.create(0, 1, 0) else vector.create(1, 0, 0)
+			local e1 = vector.normalize(vector.cross(sessen, yoko))
+			local e2 = vector.cross(sessen, e1)
+			local haba = w0 + (w1 - w0) * t
+			for j = 0, 31 do
+				local angle = j / 32 * math.pi * 2
+				local q = p + (e1 * math.cos(angle) + e2 * math.sin(angle)) * (haba / 2)
+				if not HitShape.test(shape, GENTEN, q, GOSA) then
+					return `{sou} の節 {i} の t={t}（scale {scale}）`
+				end
+			end
+		end
+	end
+	return nil
+end
+
+test("KisekiHade が false のときだけ今までの見た目で、nil と true は派手な見た目", function()
+	expect(Furinuki.HADE_ATTRIBUTE).toBe("KisekiHade")
+	expect(Furinuki.hadeOf(nil)).toBe(true)
+	expect(Furinuki.hadeOf(true)).toBe(true)
+	expect(Furinuki.hadeOf(false)).toBe(false)
+	for _, waza in WAZA do
+		-- 今までの見た目は、派手な見た目を足す前と同じ予定（派手な見た目の値を持たない）
+		local mae = Furinuki.of("Jin", waza.action, waza.step, nil, false) :: Furinuki.Yotei
+		expect(mae).toEqual(Furinuki.of("Jin", waza.action, waza.step, nil))
+		expect(mae.hade).toBe(nil)
+		for _, ko in mae.ko do
+			expect(ko.hade).toBe(nil)
+			expect(ko.shime).toBe(nil)
+			expect(ko.katachi.hade).toBe(nil)
+			expect(ko.katachi.mawashi).toBe(nil)
+			expect(ko.katachi.taoshi).toBe(nil)
+		end
+		local hade = hadeYoteiOf(waza.action, waza.step)
+		expect(hade.hade).toBe(true)
+		expect(#hade.ko).toBe(#mae.ko)
+		for index, ko in hade.ko do
+			expect(ko.hade).toBe(true)
+			expect(ko.katachi.hade).toBe(true)
+			-- 判定の時刻は同じ
+			expect(ko.at).toBeNear(mae.ko[index].at)
+		end
+	end
+	-- 6段目の今までの見た目は縦の面のまま
+	local roku = (Furinuki.of("Jin", "Attack", 6, nil, false) :: Furinuki.Yotei).ko[1].katachi
+	expect(roku.men).toBe("Tate")
+	expect(roku.kara).toBeNear(120)
+end)
+
+test(
+	"派手な見た目の弧は、外の光と芯の2層とも、曲げた節の帯の太さまで含めて判定の形の中に収まり、外の縁は今までと同じ所",
+	function()
+		for _, waza in WAZA do
+			for _, ko in hadeYoteiOf(waza.action, waza.step).ko do
+				local katachi = ko.katachi
+				local shape = shapeOf(waza.action, waza.step, ko.hit)
+				local todoku = Furinuki.todokuOf(shape) :: number
+				expect(katachi.hankei + katachi.haba / 2).toBeNear(todoku * SECTION.HankeiWariai)
+				expect(katachi.haba).toBeNear(Furinuki.yakuOf(ko.shime).Haba)
+				local kara = katachi.tsukiKara :: number
+				local scales = if katachi.ugoki == "Tsuki" then { kara, (kara + 1) / 2, 1 } else { 1 }
+				for _, scale in scales do
+					for _, sou in { "Kasa", "Shin" } :: { Furinuki.Sou } do
+						local soto = hadeObiNoSoto(shape, katachi, sou, scale)
+						if soto then
+							error(
+								`{waza.action} {waza.step} の判定 {ko.hit} の弧の {soto} が判定の外に出る`,
+								0
+							)
+						end
+					end
+				end
+			end
+		end
+	end
+)
+
+test(
+	"派手な見た目の弧の曲げた節は円弧に沿い、隣の節と同じ点で同じ向きにつながる",
+	function()
+		for _, waza in WAZA do
+			for _, ko in hadeYoteiOf(waza.action, waza.step).ko do
+				local katachi = ko.katachi
+				local n = Furinuki.setsuOf(katachi)
+				-- 節は SetsuKakudo 度ごと
+				expect(n).toBe(math.max(math.ceil(math.abs(katachi.made - katachi.kara) / HADE.SetsuKakudo), 2))
+				local obi = Furinuki.obiOf(katachi, "Kasa", n, 1)
+				expect(#obi.ten).toBe(n + 1)
+				expect(#obi.sessen).toBe(n + 1)
+				expect(#obi.kyoku).toBe(n)
+				local center = vector.create(0, katachi.takasa, 0)
+				local hosen = Furinuki.hosenOf(katachi)
+				for i = 1, n do
+					-- 節の真ん中（ベジェ曲線の t = 0.5）は、弧の半径から 0.01 スタッドの中
+					local p0, p3 = obi.ten[i], obi.ten[i + 1]
+					local p1 = p0 + obi.sessen[i] * obi.kyoku[i]
+					local p2 = p3 - obi.sessen[i + 1] * obi.kyoku[i]
+					local mannaka = (p0 + p1 * 3 + p2 * 3 + p3) / 8
+					expect(math.abs(vector.magnitude(mannaka - center) - katachi.hankei) < 0.01).toBe(true)
+				end
+				for index, sessen in obi.sessen do
+					-- 線の向きは単位の長さで面の中（Attachment の向きの X と Y の軸を面の法線とで作れる。vector は 32 ビットの小数）
+					expect(vector.magnitude(sessen)).toBeNear(1)
+					expect(math.abs(vector.dot(sessen, hosen)) < 1e-4).toBe(true)
+					-- 線の向きは点から次の点の側へ
+					if index <= n then
+						expect(vector.dot(sessen, obi.ten[index + 1] - obi.ten[index]) > 0).toBe(true)
+					end
+				end
+				-- 芯の線も面の中
+				for _, sessen in Furinuki.obiOf(katachi, "Shin", n, 1).sessen do
+					expect(math.abs(vector.dot(sessen, hosen)) < 1e-4).toBe(true)
+				end
+			end
+		end
+	end
+)
+
+test(
+	"締めの一閃は 6段目・C1・C2・C3 の最後の追い打ちだけで、連撃より太く白く明るく長く残り、色が違う",
+	function()
+		local shimeOf: { [string]: { boolean } } = {}
+		for _, waza in WAZA do
+			local list: { boolean } = {}
+			for _, ko in hadeYoteiOf(waza.action, waza.step).ko do
+				table.insert(list, ko.shime == true)
+			end
+			shimeOf[`{waza.action}{waza.step}`] = list
+		end
+		expect(shimeOf).toEqual({
+			Attack1 = { false },
+			Attack2 = { false },
+			Attack4 = { false },
+			Attack6 = { true },
+			ChargeKogeki1 = { true },
+			ChargeKogeki2 = { true },
+			ChargeKogeki3 = { false, false, false, true },
+		})
+		local ren, shime = HADE.Yaku.Ren, HADE.Yaku.Shime
+		expect(shime.Haba > ren.Haba).toBe(true)
+		expect(shime.Shin > ren.Shin).toBe(true)
+		expect(shime.Akarusa > ren.Akarusa).toBe(true)
+		expect(shime.Nokori > ren.Nokori).toBe(true)
+		expect(shime.Toumei < ren.Toumei).toBe(true)
+		expect(shime.ShinToumei <= ren.ShinToumei).toBe(true)
+		expect(shime.Kiseki.Nokori > ren.Kiseki.Nokori).toBe(true)
+		expect(shime.Kiseki.Akarusa > ren.Kiseki.Akarusa).toBe(true)
+		expect(shime.AuraFukurami > ren.AuraFukurami).toBe(true)
+		expect(shime.Iro[1] ~= ren.Iro[1] or shime.Iro[2] ~= ren.Iro[2] or shime.Iro[3] ~= ren.Iro[3]).toBe(true)
+		-- 芯は外の光より細い（どちらの役目も）
+		expect(ren.Shin < ren.Haba and shime.Shin < shime.Haba).toBe(true)
+		-- 締めの弧は締めの秒で出る
+		local c3 = hadeYoteiOf("ChargeKogeki", 3).ko
+		expect(c3[4].nokori).toBeNear(shime.Nokori)
+		expect(c3[4].hajime).toBeNear(0.5 - shime.Saki)
+		expect(c3[3].nokori).toBeNear(ren.Nokori)
+		expect(c3[3].katachi.haba).toBeNear(ren.Haba)
+		expect(c3[4].katachi.haba).toBeNear(shime.Haba)
+	end
+)
+
+test(
+	"派手な見た目の弧は判定の時刻の前は抑えて判定の時刻に満ち、払いは振り抜く先が一番明るく太く、通った後ろへ薄く細く消える",
+	function()
+		local ichi = hadeYoteiOf("Attack", 1).ko[1]
+		local n = Furinuki.setsuOf(ichi.katachi)
+		expect(ichi.hajime).toBeNear(0.05 - HADE.Yaku.Ren.Saki)
+		-- 出し始める前と、まだ届いていない点は無い
+		expect((Furinuki.hadeTenOf(ichi, 0, n, ichi.hajime - 0.001))).toBe(nil)
+		expect((Furinuki.hadeTenOf(ichi, n, n, ichi.hajime))).toBe(nil)
+		-- 出し始めは抑えた濃さと太さ
+		local koi, futosa = Furinuki.hadeTenOf(ichi, 0, n, ichi.hajime)
+		expect(koi).toBeNear(HADE.MaeKoi)
+		expect(futosa).toBeNear(HADE.MaeHaba)
+		-- 判定の時刻に、届いたばかりの点が満ちる
+		local sakiKoi, sakiFutosa = Furinuki.tsutsumiOf(ichi, ichi.at)
+		expect(sakiKoi).toBeNear(1)
+		expect(sakiFutosa).toBeNear(1)
+		-- 払い終わった時、先の点ほど濃く太い（振り抜く先が一番明るく、後ろへ尾を引く）
+		local owatta = ichi.hajime + ichi.hirogari
+		local maeKoi, maeFutosa = -1, -1
+		for v = 0, n do
+			local a, w = Furinuki.hadeTenOf(ichi, v, n, owatta)
+			expect(a ~= nil).toBe(true)
+			expect((a :: number) > maeKoi).toBe(true)
+			expect(w > maeFutosa).toBe(true)
+			maeKoi, maeFutosa = a :: number, w
+		end
+		expect(maeKoi).toBeNear(1)
+		local ato = Furinuki.hadeTenOf(ichi, 0, n, owatta) :: number
+		expect(ato < 0.5).toBe(true)
+		-- どの時刻も濃さは 0〜1、太さの倍率は 1 以下で、消え終わる時刻には全部の点が消える
+		local keika = ichi.hajime
+		while keika < Furinuki.owariOf(ichi) do
+			for v = 0, n do
+				local a, w = Furinuki.hadeTenOf(ichi, v, n, keika)
+				if a then
+					expect(a >= 0 and a <= 1).toBe(true)
+					expect(w > 0 and w <= 1).toBe(true)
+				end
+			end
+			keika += 0.005
+		end
+		for v = 0, n do
+			expect((Furinuki.hadeTenOf(ichi, v, n, Furinuki.owariOf(ichi)))).toBe(0)
+		end
+		-- 今までの見た目より早く消える（連撃）
+		local mae = (Furinuki.of("Jin", "Attack", 1, nil) :: Furinuki.Yotei).ko[1]
+		expect(Furinuki.owariOf(ichi) < Furinuki.owariOf(mae)).toBe(true)
+		-- 芯の明るさは出し始めの 1 から判定の時刻に役目の Akarusa まで上がり、PikaNokori 秒で 1 に戻る
+		expect(Furinuki.akarusaOf(ichi, ichi.hajime)).toBeNear(1)
+		expect(Furinuki.akarusaOf(ichi, ichi.at)).toBeNear(HADE.Yaku.Ren.Akarusa)
+		expect(Furinuki.akarusaOf(ichi, ichi.at + HADE.PikaNokori)).toBeNear(1)
+		local roku = hadeYoteiOf("Attack", 6).ko[1]
+		expect(Furinuki.akarusaOf(roku, roku.at)).toBeNear(HADE.Yaku.Shime.Akarusa)
+		-- 突きは全部の点が同じ様子で、Hade の TsukiKara 倍の半径から広がる
+		local c1 = hadeYoteiOf("ChargeKogeki", 1).ko[1]
+		local m = Furinuki.setsuOf(c1.katachi)
+		expect(Furinuki.scaleOf(c1, c1.hajime)).toBeNear(HADE.TsukiKara)
+		expect(Furinuki.scaleOf(c1, c1.hajime + c1.hirogari)).toBeNear(1)
+		local hajimeKoi = Furinuki.hadeTenOf(c1, 0, m, c1.hajime)
+		expect(hajimeKoi).toBeNear(HADE.MaeKoi)
+		expect(Furinuki.hadeTenOf(c1, m, m, c1.hajime + 0.03)).toBeNear(
+			(Furinuki.hadeTenOf(c1, 0, m, c1.hajime + 0.03)) :: number
+		)
+	end
+)
+
+test(
+	"派手な見た目の弧は、後ろのやや上のカメラから面が真横に見えず、6段目と C3 の追い打ちは頭の上へ高く伸ばさない",
+	function()
+		-- 体の真後ろの上から 15 度見下ろすカメラの向き
+		local shisen = vector.create(0, -math.sin(math.rad(15)), -math.cos(math.rad(15)))
+		for _, waza in WAZA do
+			for _, ko in hadeYoteiOf(waza.action, waza.step).ko do
+				local hosen = Furinuki.hosenOf(ko.katachi)
+				expect(vector.magnitude(hosen)).toBeNear(1)
+				if math.abs(vector.dot(hosen, shisen)) < 0.2 then
+					error(
+						`{waza.action} {waza.step} の判定 {ko.hit} の弧の面が後ろのカメラから真横に見える`,
+						0
+					)
+				end
+			end
+		end
+		-- 今までの見た目の縦の面は真横に見える（直す前の Studio の撮影の柱）
+		local mae = (Furinuki.of("Jin", "Attack", 6, nil) :: Furinuki.Yotei).ko[1].katachi
+		expect(math.abs(vector.dot(Furinuki.hosenOf(mae), shisen)) < 0.05).toBe(true)
+		-- 6段目と C3 の追い打ちの外の光の帯は、判定の原点から 7 スタッドより上へ出ない（今までの 6段目は 8.8 まで）
+		for _, waza in { { action = "Attack", step = 6 }, { action = "ChargeKogeki", step = 3 } } do
+			for _, ko in hadeYoteiOf(waza.action, waza.step).ko do
+				local katachi = ko.katachi
+				local n = 24
+				for v = 0, n do
+					local u = v / n
+					local top = Furinuki.tenOf(katachi, u, 1).y + Furinuki.habaOf(katachi, u) / 2
+					expect(top <= 7).toBe(true)
+				end
+			end
+		end
+		-- 6段目は頭の前の上から前の下へ払う
+		local roku = hadeYoteiOf("Attack", 6).ko[1].katachi
+		expect(roku.kara > 45 and roku.made < 0).toBe(true)
+		expect(Furinuki.tenOf(roku, 1, 1).z < 0).toBe(true)
+		-- C3 の追い打ちは前の縁が上がる突き
+		local oiuchi = hadeYoteiOf("ChargeKogeki", 3).ko[2].katachi
+		expect(oiuchi.ugoki).toBe("Tsuki")
+		expect(Furinuki.tenOf(oiuchi, 0.5, 1).y > 2).toBe(true)
+		expect(Furinuki.tenOf(oiuchi, 0.5, 1).z < 0).toBe(true)
+	end
+)
+
+test(
+	"派手な見た目の帯の太さは、払いは振り抜く先の側に山があり、両端は鋭く、芯は外の光より細い",
+	function()
+		local katachi = hadeYoteiOf("Attack", 2).ko[1].katachi
+		expect(Furinuki.habaOf(katachi, HADE.Yama)).toBeNear(katachi.haba)
+		expect(Furinuki.habaOf(katachi, 0)).toBeNear(katachi.haba * HADE.HabaSaisho)
+		expect(Furinuki.habaOf(katachi, 1)).toBeNear(katachi.haba * HADE.HabaSaisho)
+		expect(Furinuki.habaOf(katachi, 0.8) > Furinuki.habaOf(katachi, 0.2)).toBe(true)
+		for v = 0, 10 do
+			local u = v / 10
+			expect(Furinuki.shinHabaOf(katachi, u) < Furinuki.habaOf(katachi, u)).toBe(true)
+		end
+		-- 突きは真ん中に山
+		local c1 = hadeYoteiOf("ChargeKogeki", 1).ko[1].katachi
+		expect(Furinuki.habaOf(c1, 0.5)).toBeNear(c1.haba)
+		expect(Furinuki.habaOf(c1, 0.3)).toBeNear(Furinuki.habaOf(c1, 0.7))
+	end
+)
+
+test(
+	"派手な見た目の手元の光は、判定の時刻の前後に膨らみ、締めの判定では締めの光",
+	function()
+		local c3 = hadeYoteiOf("ChargeKogeki", 3)
+		local ma = c3.yamaMa :: number
+		expect(ma).toBeNear(HADE.Aura.YamaMa)
+		expect(c3.aura.from).toBeNear(0.14 - HADE.Aura.Mae)
+		expect(c3.aura.to).toBeNear(0.5 + HADE.Aura.Ato)
+		local koi, yama, shime = Furinuki.hadeAuraOf(c3, 0.14)
+		expect(koi).toBeNear(1)
+		expect(yama).toBeNear(1)
+		expect(shime).toBe(false)
+		local _, yama2, shime2 = Furinuki.hadeAuraOf(c3, 0.5)
+		expect(yama2).toBeNear(1)
+		expect(shime2).toBe(true)
+		-- 判定と判定の真ん中（0.06 秒離れる）では膨らまない
+		local _, yama3 = Furinuki.hadeAuraOf(c3, 0.2)
+		expect(yama3).toBe(0)
+		local _, yama4 = Furinuki.hadeAuraOf(c3, 0.14 + ma / 2)
+		expect(yama4).toBeNear(0.5)
+	end
+)
+
+test("派手な見た目の弧の Beam は、どの技でも同時に 40 本まで", function()
+	for _, waza in WAZA do
+		local yotei = hadeYoteiOf(waza.action, waza.step)
+		local duration = ActionState.duration(timelineOf(waza.action, waza.step))
+		local keika = 0
+		while keika <= duration do
+			local kazu = 0
+			for _, ko in yotei.ko do
+				if keika >= ko.hajime and keika < Furinuki.owariOf(ko) then
+					-- 外の光と芯の2層
+					kazu += Furinuki.setsuOf(ko.katachi) * 2
+				end
+			end
+			expect(kazu <= 40).toBe(true)
+			keika += 0.01
+		end
+	end
+end)
