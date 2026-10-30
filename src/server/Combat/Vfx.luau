@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local Buki = require(ReplicatedStorage.Shared.Buki)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local Hibana = require(ReplicatedStorage.Shared.Hibana)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 
 local Vfx = {}
@@ -76,6 +77,43 @@ local FLAME_COLORS = {
 	Color3.fromRGB(255, 160, 40),
 	Color3.fromRGB(255, 220, 90),
 }
+-- 命中の火花（#49）。筋の色・長さ（スタッド。筋ごと）・太さ・左右に広げる角度と上下に傾ける角度（度。筋ごと）・
+-- 体の中心から攻撃元の側へ出す距離（スタッド）・残す秒数。数の上限は Config.luau の Hibana 節
+local HIBANA_NAME = "Hibana"
+local HIBANA_COLOR = Color3.fromRGB(255, 244, 200)
+local HIBANA_LENGTHS = { 1.3, 1.8, 1.3 }
+local HIBANA_WIDTH = 0.14
+local HIBANA_YAWS = { -40, 0, 40 }
+local HIBANA_PITCHES = { 20, -5, -25 }
+local HIBANA_OUT = 1.1
+local HIBANA_LIFETIME = 0.1
+-- 煙玉の炸裂（C4。#49）。玉の数・はじめの大きさ（スタッド）・判定の半径に対する、玉の中心のはじめと終わりの距離と
+-- 終わりの大きさの割合・地面から浮かせる高さ（はじめと終わり。スタッド）・はじめの透明度・広がって消える秒数
+local KEMURI_NAME = "Kemuri"
+local KEMURI_COUNT = 10
+local KEMURI_START_SIZE = 3
+local KEMURI_START_RATIO = 0.15
+local KEMURI_END_RATIO = 0.75
+local KEMURI_SIZE_RATIO = 0.55
+local KEMURI_START_LIFT = 1.5
+local KEMURI_END_LIFT = 2.5
+local KEMURI_TRANSPARENCY = 0.3
+local KEMURI_LIFETIME = 0.45
+-- 締めの衝撃（C6 の締めの球。#49）。地面に広がる輪を作る棒の数・棒の太さと厚み（スタッド）・判定の半径に対するはじめの
+-- 半径の割合・地面から浮かせる高さ（スタッド）・色・はじめの透明度・広がって消える秒数
+local SHOGEKI_NAME = "Shogeki"
+local SHOGEKI_COUNT = 12
+local SHOGEKI_WIDTH = 0.6
+local SHOGEKI_THICKNESS = 0.2
+local SHOGEKI_START_RATIO = 0.25
+local SHOGEKI_LIFT = 0.15
+local SHOGEKI_COLOR = Color3.fromRGB(235, 240, 255)
+local SHOGEKI_TRANSPARENCY = 0.25
+local SHOGEKI_LIFETIME = 0.25
+-- 煙玉と衝撃を出す地面を、判定の原点（体の中心）から上下に探す範囲と、見つからないときに原点から下げる高さ（スタッド）
+local JIMEN_ABOVE = 2
+local JIMEN_BELOW = 10
+local JIMEN_FALLBACK_DROP = 3
 
 local function flash(part: BasePart, lifetime: number)
 	part.Anchored = true
@@ -164,6 +202,14 @@ end
 function Vfx.mitame(mitame: Config.Mitame, shape: HitShape.Shape, origin: HitShape.Origin): boolean
 	if mitame == "Shuriken" then
 		return shuriken(shape, origin)
+	end
+	-- 斬る・蹴る判定は、クライアントが技の手足に軌跡を引く（KisekiController）ので、サーバーは何も描かない
+	if mitame == "Kiseki" then
+		return true
+	elseif mitame == "Kemuri" then
+		return Vfx.kemuri(shape, origin)
+	elseif mitame == "Shogeki" then
+		return Vfx.shogeki(shape, origin)
 	end
 	return false
 end
@@ -394,6 +440,146 @@ function Vfx.hit(model: Model)
 	highlight.OutlineTransparency = 1
 	highlight.Parent = model
 	Debris:AddItem(highlight, 0.08)
+end
+
+-- 判定の見た目の煙玉と衝撃（#49 の PM判断 2026-10-30 15:45 の4。Config.luau の判定の Mitame の Kemuri と Shogeki）と、
+-- 命中の火花。どれも見た目だけで、当たり判定を持たない。出したものは名前（Kemuri・Shogeki・Hibana）のモデルにまとめ、
+-- Attribute に大きさと当たった体を書く（Studio で数と位置を確かめるため）
+
+-- 判定の原点 position の近くの地面の高さ。見つからなければ原点から JIMEN_FALLBACK_DROP 下げた高さ
+local function jimenOf(position: Vector3): number
+	local y = Ground.heightNear(position.X, position.Z, position.Y, JIMEN_ABOVE, JIMEN_BELOW)
+	return y or position.Y - JIMEN_FALLBACK_DROP
+end
+
+-- 名前 name のモデルを作り、lifetime 秒で消す。部品を入れてから workspace に置く（まとめて複製する）
+local function matome(name: string, lifetime: number): Model
+	local model = Instance.new("Model")
+	model.Name = name
+	Debris:AddItem(model, lifetime)
+	return model
+end
+
+-- 見た目だけの部品の決まり（固定し、当たり判定・接触・空間クエリ・影から外す）
+local function mitameBuhin(part: BasePart)
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+end
+
+-- 煙玉の炸裂（C4）。判定の球の中心の足もとから、灰色の玉を判定の半径の近くまで広げながら膨らませて消す。
+-- 煙で判定の届く広さを見せ、KEMURI_LIFETIME 秒で消して敵を長く隠さない。球でなければ何も出さずに false を返す
+function Vfx.kemuri(shape: HitShape.Shape, origin: HitShape.Origin): boolean
+	if shape.kind ~= "Sphere" then
+		return false
+	end
+	local position: Vector3 = origin.position
+	local groundY = jimenOf(position)
+	local model = matome(KEMURI_NAME, KEMURI_LIFETIME)
+	model:SetAttribute("Radius", shape.radius)
+	local endSize = shape.radius * KEMURI_SIZE_RATIO
+	local tween = TweenInfo.new(KEMURI_LIFETIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local tweens: { Tween } = {}
+	for index = 1, KEMURI_COUNT do
+		local angle = (index + math.random() * 0.5) / KEMURI_COUNT * math.pi * 2
+		local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local function at(ratio: number, lift: number): CFrame
+			local flat = position + direction * shape.radius * ratio
+			return CFrame.new(flat.X, groundY + lift, flat.Z)
+		end
+		local part = Instance.new("Part")
+		part.Shape = Enum.PartType.Ball
+		part.Size = Vector3.one * KEMURI_START_SIZE
+		part.CFrame = at(KEMURI_START_RATIO, KEMURI_START_LIFT)
+		part.Color = SMOKE_COLOR
+		part.Material = Enum.Material.SmoothPlastic
+		part.Transparency = KEMURI_TRANSPARENCY
+		mitameBuhin(part)
+		part.Parent = model
+		table.insert(
+			tweens,
+			TweenService:Create(part, tween, {
+				CFrame = at(KEMURI_END_RATIO, KEMURI_END_LIFT),
+				Size = Vector3.one * endSize,
+				Transparency = 1,
+			})
+		)
+	end
+	model.Parent = workspace
+	for _, played in tweens do
+		played:Play()
+	end
+	return true
+end
+
+-- 締めの衝撃（C6 の締めの球）。判定の球の中心の足もとの地面に、細い棒を並べた輪を判定の半径まで広げながら消す。
+-- 球でなければ何も出さずに false を返す
+function Vfx.shogeki(shape: HitShape.Shape, origin: HitShape.Origin): boolean
+	if shape.kind ~= "Sphere" then
+		return false
+	end
+	local position: Vector3 = origin.position
+	local center = Vector3.new(position.X, jimenOf(position) + SHOGEKI_LIFT, position.Z)
+	local model = matome(SHOGEKI_NAME, SHOGEKI_LIFETIME)
+	model:SetAttribute("Radius", shape.radius)
+	local tween = TweenInfo.new(SHOGEKI_LIFETIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local tweens: { Tween } = {}
+	-- 半径 radius の輪の、index 番目の棒の位置と長さ（隣の棒と少し重ねて隙間を見せない）
+	local function bou(index: number, radius: number): (CFrame, Vector3)
+		local angle = index / SHOGEKI_COUNT * math.pi * 2
+		local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local length = 2 * math.pi * radius / SHOGEKI_COUNT * 1.1
+		local cframe = CFrame.lookAt(center + outward * radius, center + outward * (radius + 1))
+		return cframe, Vector3.new(length, SHOGEKI_THICKNESS, SHOGEKI_WIDTH)
+	end
+	for index = 1, SHOGEKI_COUNT do
+		local startCFrame, startSize = bou(index, shape.radius * SHOGEKI_START_RATIO)
+		local endCFrame, endSize = bou(index, shape.radius)
+		local part = Instance.new("Part")
+		part.Size = startSize
+		part.CFrame = startCFrame
+		part.Color = SHOGEKI_COLOR
+		part.Material = Enum.Material.Neon
+		part.Transparency = SHOGEKI_TRANSPARENCY
+		mitameBuhin(part)
+		part.Parent = model
+		table.insert(tweens, TweenService:Create(part, tween, { CFrame = endCFrame, Size = endSize, Transparency = 1 }))
+	end
+	model.Parent = workspace
+	for _, played in tweens do
+		played:Play()
+	end
+	return true
+end
+
+-- 命中の火花（Hibana.luau）。当たった体 model の中心から攻撃元 moto の側の縁に、攻撃元の側へ開く短い筋を一瞬出す。
+-- 攻撃元が真上か同じ位置なら、体の中心から体の正面の側へ出す。部品は動かさず（複製を増やさない）、HIBANA_LIFETIME 秒で消す
+function Vfx.hibana(model: Model, moto: Vector3)
+	local pivot = model:GetPivot()
+	local position, toward = Hibana.ichiOf(pivot.Position, moto, HIBANA_OUT)
+	local forward = toward or pivot.LookVector
+	local base = CFrame.lookAt(position, position + Vector3.new(forward.X, 0, forward.Z))
+	local container = matome(HIBANA_NAME, HIBANA_LIFETIME)
+	container:SetAttribute("Ate", model.Name)
+	for index, length in HIBANA_LENGTHS do
+		-- 攻撃元の側を向けた向きを、左右と上下に回して開く
+		local direction = (
+			base
+			* CFrame.Angles(0, math.rad(HIBANA_YAWS[index] + (math.random() - 0.5) * 20), 0)
+			* CFrame.Angles(math.rad(HIBANA_PITCHES[index]), 0, 0)
+		).LookVector
+		local middle = position + direction * (length / 2)
+		local streak = Instance.new("Part")
+		streak.Size = Vector3.new(HIBANA_WIDTH, HIBANA_WIDTH, length)
+		streak.CFrame = CFrame.lookAt(middle, middle + direction)
+		streak.Color = HIBANA_COLOR
+		streak.Material = Enum.Material.Neon
+		mitameBuhin(streak)
+		streak.Parent = container
+	end
+	container.Parent = workspace
 end
 
 return Vfx

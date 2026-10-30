@@ -18,12 +18,12 @@ local ORIGIN: HitShape.Origin = { position = v(0, 0, 0), look = v(0, 0, -1) }
 local NAGE = (Config.Bukishu.Shuriken.Attack[3].Hits :: { Config.HitDef })[1]
 local LINE = HitShape.fromDef(NAGE.Shape, Config.Hitbox.Height) :: HitShape.Line
 
--- Config の中で見た目（Mitame）を持つ判定の場所を集める
+-- Config の中で見た目 Shuriken を持つ判定の場所を集める（斬る・蹴る判定の Kiseki などは Kiseki.spec.luau で確かめる）
 local function collectMitame(value: any, path: string, found: { [string]: string })
 	if type(value) ~= "table" then
 		return
 	end
-	if type(value.Mitame) == "string" then
+	if value.Mitame == "Shuriken" then
 		found[path] = value.Mitame
 	end
 	for key, child in value do
@@ -51,16 +51,16 @@ test(
 		local set = Config.Bukishu.Shuriken
 		for _, timeline in { set.Attack[3], set.Attack[5], set.ChargeKogeki[5], set.ChargeKogeki[6] } do
 			for _, hit in timeline.Hits :: { Config.HitDef } do
-				if hit.Mitame then
+				if hit.Mitame == "Shuriken" then
 					expect(hit.Shape.Kind).toBe("Line")
 					expect(hit.Shape.Width).toBe(NAGE.Shape.Width)
 				end
 			end
 		end
-		-- C6 の締めの球は今までどおり仮エフェクト
+		-- C6 の締めの球は手裏剣を出さない（衝撃の輪の Shogeki）
 		local c6 = set.ChargeKogeki[6].Hits :: { Config.HitDef }
 		expect(c6[#c6].Shape.Kind).toBe("Sphere")
-		expect(c6[#c6].Mitame).toBe(nil)
+		expect(c6[#c6].Mitame).toBe("Shogeki")
 	end
 )
 

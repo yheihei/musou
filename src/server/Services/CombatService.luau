@@ -34,6 +34,8 @@
 --   Attribute とサーバーの時間軸（ActionStartedAt + 判定の時刻）から描く（PM判断 2026-10-30 15:45 の3）。判定と命中はここだけが決める
 -- - 効果音は、技を出したときに技の音（通常攻撃とジャンプ攻撃は Swing、チャージ攻撃は ChargeKogeki、
 --   奥義は Ougi）を、当てたときに Hit を鳴らす。命中の音は1人の攻撃につき Config.Sound.HitInterval 秒に1回まで
+-- - 当てたと決まった体には、白い光（Vfx.hit）に重ねて、攻撃元の側に短い火花（Vfx.hibana）を出す（#49 の PM判断 2026-10-30
+--   15:45 の4。空振りには出さない）。火花は1人の攻撃につき Config.Hibana.Interval 秒の中で Max 回まで（Hibana.luau）
 -- - 負荷の記録の間だけ（#76。KotaiFukaService が setHanteiListener で登録する）、判定1つごとに、技・行動を始めた時刻・
 --   当てた数・倒した下忍の数を知らせる（遅れて届く当たりは、届き終えてから知らせる。当たり方は変えない）
 -- - ガードカウンター（#56 の PM判断 2026-10-24 13:34）は、ガードを押している間のチャージ攻撃がガードの成功の受付の窓に
@@ -56,6 +58,7 @@ local Combo = require(ReplicatedStorage.Shared.Combo)
 local Config = require(ReplicatedStorage.Shared.Config)
 local GuardCounter = require(ReplicatedStorage.Shared.GuardCounter)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local Hibana = require(ReplicatedStorage.Shared.Hibana)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
 local OugiHatsudo = require(ReplicatedStorage.Shared.OugiHatsudo)
@@ -111,6 +114,8 @@ local AITE_GUN: Gun.Gun = "Tekigun"
 local combos: { [Player]: Combo.State } = {}
 -- 命中の音を最後に鳴らした時刻
 local lastHitSound: { [Player]: number } = {}
+-- 命中の火花を出した数（Hibana.luau。1人の攻撃ごと）
+local hibanaJotai: { [Player]: Hibana.State } = {}
 -- 今の空中でジャンプ攻撃を出したか。着地で消す
 local jumpAttacked: { [Player]: boolean } = {}
 -- 奥義の ID（キャラクター定義の ougi）から引く中身
@@ -233,6 +238,18 @@ local function playHitSound(player: Player, model: Model)
 	SoundPlayer.playAt("Hit", model:GetPivot().Position)
 end
 
+-- 当てた体 model に、攻撃元 origin の側の火花を出す（#49）。まとめて当てたときは、1人の攻撃につき Config.Hibana の数まで
+local function showHibana(player: Player, origin: Vector3, model: Model)
+	local state = hibanaJotai[player]
+	if not state then
+		state = Hibana.new()
+		hibanaJotai[player] = state
+	end
+	if Hibana.yurusu(state, os.clock(), Config.Hibana.Max, Config.Hibana.Interval) then
+		Vfx.hibana(model, origin)
+	end
+end
+
 -- 攻撃を1体に当てる。attack は攻撃したプレイヤーの攻撃の能力値。当てたかと、下忍をこれで倒したかを返す
 local function hitOne(
 	player: Player,
@@ -262,6 +279,7 @@ local function hitOne(
 	end
 	if landed then
 		Vfx.hit(model)
+		showHibana(player, origin, model)
 		playHitSound(player, model)
 		if style.gauge then
 			PlayerService.addOugiGauge(player, Config.Ougi.GainPerHit)
@@ -820,6 +838,7 @@ function CombatService.start()
 		combos[player] = nil
 		jumpAttacked[player] = nil
 		lastHitSound[player] = nil
+		hibanaJotai[player] = nil
 		ougiLogs[player] = nil
 		ougiFrom[player] = nil
 		counterKekka[player] = nil

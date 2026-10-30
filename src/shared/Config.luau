@@ -93,7 +93,10 @@ export type ShapeDef = {
 
 -- 判定の見た目（#49 の PM判断 2026-10-30）。Shuriken は武器の手裏剣のモデルを判定の直線に沿って飛ばす（直線だけ。
 -- 位置と回転は ShurikenMitame.luau、描くのはサーバーの Combat/Vfx）
-export type Mitame = "Shuriken"
+-- Kiseki は斬る・蹴る判定で、サーバーは何も描かず、クライアントが技の手足に短い軌跡を引く（手足と出す間は Kiseki.luau、
+-- 引くのは KisekiController）。Kemuri は煙玉の炸裂（球だけ）、Shogeki は地面に広がる衝撃の輪（球だけ）で、どちらもサーバーの
+-- Combat/Vfx が判定の半径に合わせて描く（#49 の PM判断 2026-10-30 15:45 の4）
+export type Mitame = "Shuriken" | "Kiseki" | "Kemuri" | "Shogeki"
 
 -- 技の判定1つ。発生（Startup）から Delay 秒後に出て、Repeat 回を Interval 秒ごとに繰り返す
 export type HitDef = {
@@ -211,6 +214,12 @@ export type HitboxSection = {
 	Height: number,
 	ShowShapes: boolean,
 	ShapeLifetime: number,
+}
+
+-- 命中の火花の数の上限（#49）
+export type HibanaSection = {
+	Max: number,
+	Interval: number,
 }
 
 -- 下忍と上忍で共通の敵の能力値
@@ -1035,6 +1044,7 @@ export type Config = {
 	KinkyuKaihi: KinkyuKaihiSection,
 	Damage: DamageSection,
 	Hitbox: HitboxSection,
+	Hibana: HibanaSection,
 	Genin: EnemySection,
 	Jonin: EnemySection,
 	EnemyReaction: EnemyReactionSection,
@@ -1258,7 +1268,7 @@ local Config: Config = {
 			-- 発生の前は段の始めの向きから ±20 度、振り始めてからさらに ±10 度まで 400 度/秒で回し、横の入力で1段に 0.5 スタッドまで動く
 			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
 			Attack = {
-				-- 1段目 斬り払い
+				-- 1段目 斬り払い。右手の軌跡で見せる（#49）
 				{
 					Startup = 0.05,
 					Active = 0.08,
@@ -1271,10 +1281,11 @@ local Config: Config = {
 							Power = 1,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- 2段目 斬り返し
+				-- 2段目 斬り返し。右手の軌跡で見せる（#49）
 				{
 					Startup = 0.05,
 					Active = 0.08,
@@ -1287,6 +1298,7 @@ local Config: Config = {
 							Power = 1,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -1308,7 +1320,7 @@ local Config: Config = {
 						},
 					},
 				},
-				-- 4段目 回し蹴り
+				-- 4段目 回し蹴り。左足の軌跡で見せる（#49）
 				{
 					Startup = 0.06,
 					Active = 0.1,
@@ -1321,6 +1333,7 @@ local Config: Config = {
 							Power = 1.1,
 							Reaction = "Flinch",
 							Knockback = 10,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -1358,7 +1371,7 @@ local Config: Config = {
 						},
 					},
 				},
-				-- 6段目 宙返りして周りを斬る。締めで吹き飛ばす
+				-- 6段目 宙返りして周りを斬る。締めで吹き飛ばす。両手の軌跡で見せる（#49）
 				{
 					Startup = 0.12,
 					Active = 0.12,
@@ -1371,12 +1384,13 @@ local Config: Config = {
 							Power = 2.2,
 							Reaction = "Knockback",
 							Knockback = 45,
+							Mitame = "Kiseki",
 						},
 					},
 				},
 			},
 			ChargeKogeki = {
-				-- C1 踏み込んで蹴り飛ばす
+				-- C1 踏み込んで蹴り飛ばす。右足の軌跡で見せる（#49）
 				{
 					Startup = 0.18,
 					Active = 0.1,
@@ -1389,10 +1403,11 @@ local Config: Config = {
 							Power = 2,
 							Reaction = "Knockback",
 							Knockback = 40,
+							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- C2 蹴り上げて打ち上げる
+				-- C2 蹴り上げて打ち上げる。左足の軌跡で見せる（#49）
 				{
 					Startup = 0.14,
 					Active = 0.1,
@@ -1405,10 +1420,11 @@ local Config: Config = {
 							Power = 1.6,
 							Reaction = "Launch",
 							Knockback = 50,
+							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- C3 蹴り上げてから跳んで追い打ちする。その場で蹴り上げて跳ぶ
+				-- C3 蹴り上げてから跳んで追い打ちする。その場で蹴り上げて跳ぶ。両足の軌跡で見せる（#49）
 				{
 					Startup = 0.14,
 					Active = 0.5,
@@ -1422,6 +1438,7 @@ local Config: Config = {
 							Power = 1.2,
 							Reaction = "Launch",
 							Knockback = 45,
+							Mitame = "Kiseki",
 						},
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 8, Height = 18 },
@@ -1431,10 +1448,11 @@ local Config: Config = {
 							Power = 0.5,
 							Reaction = "Launch",
 							Knockback = 20,
+							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- C4 煙玉を炸裂させて周りを吹き飛ばす。その場で溜めて炸裂させる
+				-- C4 煙玉を炸裂させて周りを吹き飛ばす。その場で溜めて炸裂させる。判定の半径に広がる煙で見せる（#49）
 				{
 					Startup = 0.2,
 					Active = 0.1,
@@ -1448,6 +1466,7 @@ local Config: Config = {
 							Power = 1.8,
 							Reaction = "Knockback",
 							Knockback = 55,
+							Mitame = "Kemuri",
 						},
 					},
 				},
@@ -1607,6 +1626,7 @@ local Config: Config = {
 							Power = 3,
 							Reaction = "Knockback",
 							Knockback = 60,
+							Mitame = "Shogeki",
 						},
 					},
 				},
@@ -2203,6 +2223,14 @@ local Config: Config = {
 		Height = 8, -- 通常攻撃の箱の高さ（スタッド）
 		ShowShapes = false, -- 判定の形をデバッグ表示するか。窓口の ShowHitbox でも切り替えられる
 		ShapeLifetime = 0.3, -- デバッグ表示を残す秒数
+	},
+
+	-- 命中の火花（#49 の PM判断 2026-10-30 15:45 の4）。プレイヤーの攻撃が当たったと決まった体の、攻撃元の側に短い火花を出す
+	-- （空振りには出さない。描くのは Combat/Vfx.hibana）。まとめて当てたときに部品と複製が増えすぎないよう、1人の攻撃につき
+	-- Interval 秒の中で Max 回まで出す（数え方は Hibana.luau）。見た目の値で、遊んで確かめた値ではない
+	Hibana = {
+		Max = 4,
+		Interval = 0.1,
 	},
 
 	-- 下忍。色は EnemyService に置く
