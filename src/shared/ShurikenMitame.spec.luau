@@ -30,15 +30,35 @@ local function collectMitame(value: any, path: string, found: { [string]: string
 end
 
 test(
-	"見た目 Shuriken は手裏剣セットの3段目の直線にだけ付き、5段目・チャージ攻撃・ジャンプ攻撃・奥義には付けない",
+	"見た目 Shuriken は手裏剣セットの手裏剣を投げる直線（3段目・5段目・C5・C6）にだけ付き、斬る・蹴る判定、C6 の締め、ジャンプ攻撃・奥義・刀セットには付けない",
 	function()
 		local found = {}
 		collectMitame(Config, "Config", found)
-		expect(found).toEqual({ ["Config.Bukishu.Shuriken.Attack.3.Hits.1"] = "Shuriken" })
-		expect(NAGE.Shape.Kind).toBe("Line")
-		for _, hit in Config.Bukishu.Shuriken.Attack[5].Hits :: { Config.HitDef } do
-			expect(hit.Mitame).toBe(nil)
+		local expected: { [string]: string } = { ["Config.Bukishu.Shuriken.Attack.3.Hits.1"] = "Shuriken" }
+		for index = 1, 3 do
+			expected[`Config.Bukishu.Shuriken.Attack.5.Hits.{index}`] = "Shuriken"
 		end
+		for index = 1, 8 do
+			expected[`Config.Bukishu.Shuriken.ChargeKogeki.5.Hits.{index}`] = "Shuriken"
+		end
+		for index = 1, 5 do
+			expected[`Config.Bukishu.Shuriken.ChargeKogeki.6.Hits.{index}`] = "Shuriken"
+		end
+		expect(found).toEqual(expected)
+		-- どれも直線で、太さは3段目と同じ（写して大きくした手裏剣の先端から先端とそろう）
+		local set = Config.Bukishu.Shuriken
+		for _, timeline in { set.Attack[3], set.Attack[5], set.ChargeKogeki[5], set.ChargeKogeki[6] } do
+			for _, hit in timeline.Hits :: { Config.HitDef } do
+				if hit.Mitame then
+					expect(hit.Shape.Kind).toBe("Line")
+					expect(hit.Shape.Width).toBe(NAGE.Shape.Width)
+				end
+			end
+		end
+		-- C6 の締めの球は今までどおり仮エフェクト
+		local c6 = set.ChargeKogeki[6].Hits :: { Config.HitDef }
+		expect(c6[#c6].Shape.Kind).toBe("Sphere")
+		expect(c6[#c6].Mitame).toBe(nil)
 	end
 )
 

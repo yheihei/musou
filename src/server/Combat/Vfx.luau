@@ -3,7 +3,7 @@
 -- 上忍と首領の型の予備動作（地面に描く判定の範囲と、体の光）も、予備動作の間だけ出す。
 -- パーツはどれも固定し、当たり判定・接触・空間クエリから外す（プレイヤーにも個体にも当たらない）。
 -- 判定に見た目（Config.luau の判定の Mitame）があれば、仮エフェクトの代わりに Vfx.mitame で出す（#49。今は手裏剣セットの
--- 3段目の1枚だけで、武器の手裏剣のモデルを写して飛ばす）。
+-- 手裏剣を投げる直線（3段目・5段目・C5・C6）で、武器の手裏剣のモデルを判定1つにつき1枚写して飛ばす）。
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

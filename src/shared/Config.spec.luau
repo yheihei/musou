@@ -217,12 +217,14 @@ local SNAPSHOT = {
 							Power = 0.8,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 28, Width = 3, Speed = 120 },
 							Power = 0.8,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 28, Width = 3, Speed = 120 },
@@ -230,6 +232,7 @@ local SNAPSHOT = {
 							Power = 0.8,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 					},
 				},
@@ -337,6 +340,7 @@ local SNAPSHOT = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -346,6 +350,7 @@ local SNAPSHOT = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -355,6 +360,7 @@ local SNAPSHOT = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -364,6 +370,7 @@ local SNAPSHOT = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -373,6 +380,7 @@ local SNAPSHOT = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -382,6 +390,7 @@ local SNAPSHOT = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -391,6 +400,7 @@ local SNAPSHOT = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -400,6 +410,7 @@ local SNAPSHOT = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 					},
 				},
@@ -419,6 +430,7 @@ local SNAPSHOT = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 34, Width = 3, Speed = 120 },
@@ -428,6 +440,7 @@ local SNAPSHOT = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 34, Width = 3, Speed = 120 },
@@ -437,6 +450,7 @@ local SNAPSHOT = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 34, Width = 3, Speed = 120 },
@@ -446,6 +460,7 @@ local SNAPSHOT = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 34, Width = 3, Speed = 120 },
@@ -455,6 +470,7 @@ local SNAPSHOT = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Sphere", Radius = 12 },

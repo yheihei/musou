@@ -1324,7 +1324,7 @@ local Config: Config = {
 						},
 					},
 				},
-				-- 5段目 手裏剣を3枚、扇に投げる。その場で止まって投げる
+				-- 5段目 手裏剣を3枚、扇に投げる。その場で止まって投げる。投げた手裏剣は武器の手裏剣のモデルで見せる（#49）
 				{
 					Startup = 0.08,
 					Active = 0.1,
@@ -1339,12 +1339,14 @@ local Config: Config = {
 							Power = 0.8,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 28, Width = 3, Speed = 120 },
 							Power = 0.8,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 28, Width = 3, Speed = 120 },
@@ -1352,6 +1354,7 @@ local Config: Config = {
 							Power = 0.8,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 					},
 				},
@@ -1448,7 +1451,7 @@ local Config: Config = {
 						},
 					},
 				},
-				-- C5 八方へ手裏剣を3回撒く。その場で止まって撒く
+				-- C5 八方へ手裏剣を3回撒く。その場で止まって撒く。撒いた手裏剣は武器の手裏剣のモデルで見せる（#49）
 				{
 					Startup = 0.12,
 					Active = 0.45,
@@ -1465,6 +1468,7 @@ local Config: Config = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -1474,6 +1478,7 @@ local Config: Config = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -1483,6 +1488,7 @@ local Config: Config = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -1492,6 +1498,7 @@ local Config: Config = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -1501,6 +1508,7 @@ local Config: Config = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -1510,6 +1518,7 @@ local Config: Config = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -1519,6 +1528,7 @@ local Config: Config = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 3, Speed = 120 },
@@ -1528,10 +1538,11 @@ local Config: Config = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 					},
 				},
-				-- C6 手裏剣の雨を前へ浴びせ、最後に周りを吹き飛ばす。その場で止まって投げる
+				-- C6 手裏剣の雨を前へ浴びせ、最後に周りを吹き飛ばす。その場で止まって投げる。投げた手裏剣は武器の手裏剣のモデルで見せる（#49）
 				{
 					Startup = 0.15,
 					Active = 0.6,
@@ -1548,6 +1559,7 @@ local Config: Config = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 34, Width = 3, Speed = 120 },
@@ -1557,6 +1569,7 @@ local Config: Config = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 34, Width = 3, Speed = 120 },
@@ -1566,6 +1579,7 @@ local Config: Config = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 34, Width = 3, Speed = 120 },
@@ -1575,6 +1589,7 @@ local Config: Config = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Line", Length = 34, Width = 3, Speed = 120 },
@@ -1584,6 +1599,7 @@ local Config: Config = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Shuriken",
 						},
 						{
 							Shape = { Kind = "Sphere", Radius = 12 },
