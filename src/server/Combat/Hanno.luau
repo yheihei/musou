@@ -663,6 +663,10 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 			end
 		end
 		startFlight(body, velocity, from, hit.origin, now, reaction)
+		-- 上忍と首領は、倒れている間は踏ん張る間を減らさない（起き上がりが明けてから残りを踏ん張る。Hirumi.aketa）
+		if body.hirumi then
+			body.hirumiJotai = Hirumi.taoreta(body.hirumiJotai, now)
+		end
 		return
 	end
 	local kind = if state then state.kind else nil

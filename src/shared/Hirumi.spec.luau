@@ -107,6 +107,32 @@ test("起き上がりが明けた時刻からも、Tsunagi 秒の中なら連な
 	expect(Hirumi.aketa(jotai, 9).akeru).toBeNear(jotai.akeru)
 end)
 
+test(
+	"踏ん張る間に倒れたら、倒れていた間は減らさず、起き上がりが明けてから残りを踏ん張る",
+	function()
+		-- 10・10.3・10.6・10.9 で合計 1.2 秒に届き、明ける 11.2 から 2 秒（13.2 まで）踏ん張る
+		local _, jotai = utsu(PARAMS, Hirumi.new(), 10, 0.3, 4)
+		expect(jotai.taiseiMade).toBeNear(13.2)
+		-- 11.5 に吹き飛ばされ（残り 1.7 秒）、空中で飛ばし直されても倒れ始めは 11.5 のまま
+		local taore = Hirumi.taoreta(Hirumi.taoreta(jotai, 11.5), 11.8)
+		expect(taore.taoreHajime).toBe(11.5)
+		-- 14 秒に起き上がりが明けたら、15.7 まで踏ん張る
+		local aketa = Hirumi.aketa(taore, 14)
+		expect(aketa.taoreHajime).toBe(nil)
+		expect(aketa.taiseiMade).toBeNear(15.7)
+		expect(Hirumi.kimeru(PARAMS, aketa, 15.5, false).kimekata).toBe("Taisei")
+		expect(Hirumi.kimeru(PARAMS, aketa, 15.8, false).kimekata).toBe("Hirumu")
+	end
+)
+
+test("踏ん張る間の外で倒れたら、起き上がっても踏ん張る間を足さない", function()
+	local _, jotai = utsu(PARAMS, Hirumi.new(), 10, 0.3, 2)
+	local aketa = Hirumi.aketa(Hirumi.taoreta(jotai, 11), 13)
+	expect(aketa.taiseiMade).toBe(-math.huge)
+	expect(aketa.taoreHajime).toBe(nil)
+	expect(Hirumi.kimeru(PARAMS, aketa, 13.2, false).kimekata).toBe("Hirumu")
+end)
+
 test("明示的に耐える間は踏ん張り、合計も明ける時刻も変えない", function()
 	local first = Hirumi.kimeru(PARAMS, Hirumi.new(), 10, false)
 	local taeru = Hirumi.kimeru(PARAMS, first.jotai, 10.1, true)

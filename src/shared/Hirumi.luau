@@ -11,6 +11,9 @@
 --   合計は、のけぞりが延びた分だけ足す（同じ時刻の多段の当たりは1回分）
 -- - 連なりは、最後の反応（のけぞり、吹き飛び・打ち上げの後の起き上がり）が明けてから Tsunagi 秒の中に次ののけぞりを受けたら続き、
 --   それより後なら合計を数え直す
+-- - 踏ん張る間に吹き飛ばされるか打ち上げられたら、倒れていた間（飛び始めから起き上がりが明けるまで）は踏ん張る間を減らさず、
+--   起き上がりが明けてから残りの秒を踏ん張る（taoreta・aketa。6段目の吹き飛ばしで倒れている間に踏ん張る間が尽き、起き上がって
+--   出した型をすぐのけぞりで止められて、連撃のくり返しで止め続けられた。2026-10-30 の Studio）
 -- - 踏ん張る間に入ったら、のけぞりが明けてから Kaeshi 秒で次の型を選べるようにする（tsugiKata。反撃の機会を残す）。
 --   踏ん張る間に出し始めた型は、踏ん張る間が先に切れても、判定の終わりまで踏ん張る（kataTaeruMade）
 -- - 明示的に耐える型（Config.luau の Kata 節の Taeru。首領の大地割りと衝撃波）は、予備動作から判定の終わりまで踏ん張る
@@ -36,6 +39,8 @@ export type Jotai = {
 	akeru: number,
 	-- 踏ん張る間が切れる時刻
 	taiseiMade: number,
+	-- 吹き飛ぶか打ち上げられて倒れ始めた時刻（起き上がりが明けるまで。倒れていなければ nil）
+	taoreHajime: number?,
 }
 
 export type Kekka = {
@@ -55,7 +60,7 @@ local EPSILON = 1e-9
 
 -- まだ当たりを受けていない状態
 function Hirumi.new(): Jotai
-	return { tsumi = 0, kaisu = 0, akeru = -math.huge, taiseiMade = -math.huge }
+	return { tsumi = 0, kaisu = 0, akeru = -math.huge, taiseiMade = -math.huge, taoreHajime = nil }
 end
 
 -- 時刻 now に踏ん張る間（連なりの合計を使い切った後）か
@@ -98,10 +103,25 @@ function Hirumi.kimeru(params: Params, jotai: Jotai, now: number, taeru: boolean
 	return { kimekata = "Hirumu", akeru = akeru, taiseiHajime = hajime, jotai = tsugi }
 end
 
--- 吹き飛び・打ち上げの後の起き上がりが時刻 now に明けたときの状態（連なりの続きを、ここから Tsunagi 秒の中で見る）
+-- 時刻 now に吹き飛ぶか打ち上げられたときの状態。倒れている間に飛ばし直されたら、最初に倒れ始めた時刻のまま
+function Hirumi.taoreta(jotai: Jotai, now: number): Jotai
+	local tsugi = table.clone(jotai)
+	if tsugi.taoreHajime == nil then
+		tsugi.taoreHajime = now
+	end
+	return tsugi
+end
+
+-- 吹き飛び・打ち上げの後の起き上がりが時刻 now に明けたときの状態（連なりの続きを、ここから Tsunagi 秒の中で見る）。
+-- 倒れ始めたときに踏ん張る間だったら、そのときの残りの秒を、明けた時刻から踏ん張る
 function Hirumi.aketa(jotai: Jotai, now: number): Jotai
 	local tsugi = table.clone(jotai)
 	tsugi.akeru = math.max(jotai.akeru, now)
+	local hajime = jotai.taoreHajime
+	if hajime and Hirumi.taiseiChu(jotai, hajime) and now > hajime then
+		tsugi.taiseiMade = math.max(jotai.taiseiMade, now + (jotai.taiseiMade - hajime))
+	end
+	tsugi.taoreHajime = nil
 	return tsugi
 end
 
