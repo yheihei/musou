@@ -24,6 +24,9 @@ export type Character = {
 	bukishu: Bukishu?,
 	buki: string?,
 	ougi: string?,
+	-- 右手に武器のモデルを付けるか。省くと付ける。false は付けない（刃。2026-10-30 の本人の感想「刃の腕に手裏剣が刺さってる」と
+	-- #47 の PM判断から）。武器種・武器・技と、投げた手裏剣の見た目は変わらない
+	bukiSouchaku: boolean?,
 	-- 試験用ステージにだけ出る試験用の NPC か
 	shiken: boolean?,
 	-- ミニマップで上忍と首領に添える頭文字。省くと表示名の1文字目
@@ -65,6 +68,7 @@ local definitions: { [string]: Character } = {
 		bukishu = "Shuriken",
 		buki = "Shuriken",
 		ougi = "Katon",
+		bukiSouchaku = false,
 	},
 	Torika = {
 		id = "Torika",

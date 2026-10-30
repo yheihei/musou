@@ -31,6 +31,15 @@ test("操作キャラクターは武器種と武器と奥義を持つ", function
 	end
 end)
 
+test("右手に武器を付けないのは刃だけで、刃も武器と武器種は持つ（#47）", function()
+	for id, character in Characters.definitions do
+		expect(character.bukiSouchaku == false).toBe(id == "Jin")
+	end
+	local jin = Characters.get("Jin")
+	expect(jin and jin.buki).toBe("Shuriken")
+	expect(jin and jin.bukishu).toBe("Shuriken")
+end)
+
 test("武器はモデルのある武器で、武器種はキャラクターの武器種と同じ", function()
 	for _, character in Characters.definitions do
 		local buki = character.buki

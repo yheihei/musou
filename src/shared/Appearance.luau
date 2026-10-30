@@ -1,5 +1,6 @@
 --!strict
--- キャラクターの仮の見た目。標準の R15 体型をキャラクターの色で塗り、頭上に名札を出し、右手に武器を持たせる。
+-- キャラクターの仮の見た目。標準の R15 体型をキャラクターの色で塗り、頭上に名札を出し、右手に武器を持たせる
+-- （刃は持たせない。#47）。
 -- 待機と移動のモーションは Motions.luau の Ninja パックにする。
 -- 操作キャラクターにも、NPC の上忍・首領・役者にも同じ関数を使う。M2 で本番の見た目に差し替える。
 -- 敵軍の上忍と首領の個体は、胴と腕をキャラクターの色の代わりに軍の色（Colors.Body）で塗る（createModel の color。#142）。
@@ -278,7 +279,8 @@ local function mountOnBone(buki: Model, handle: BasePart, grip: Attachment, hand
 	rigid.Parent = handle
 end
 
--- キャラクターの武器のモデルを右手に溶接する。付け直すときは古い武器を外す。武器の無いキャラクターには付けない。
+-- キャラクターの武器のモデルを右手に溶接する。付け直すときは古い武器を外す。武器の無いキャラクターと、
+-- 武器を付けないキャラクター（キャラクター定義の bukiSouchaku が false。刃。#47）には付けない。
 -- 骨の体は、右手の骨の子に握る位置の骨を作り、RigidConstraint で武器の Grip を付ける（Bone は Attachment の仲間）
 function Appearance.attachBuki(model: Model, characterId: string)
 	local old = model:FindFirstChild(BUKI_NAME)
@@ -286,7 +288,7 @@ function Appearance.attachBuki(model: Model, characterId: string)
 		old:Destroy()
 	end
 	local character = Characters.get(characterId)
-	local bukiId = character and character.buki
+	local bukiId = if character and character.bukiSouchaku ~= false then character.buki else nil
 	local hand = model:FindFirstChild("RightHand") :: BasePart?
 	local handGrip = hand and hand:FindFirstChild("RightGripAttachment") :: Attachment?
 	local handBone = if not hand and Appearance.isBoneBody(model) then boneOf(model, "RightHand") else nil
