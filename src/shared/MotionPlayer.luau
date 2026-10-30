@@ -5,8 +5,11 @@
 -- - 区間の頭から、区間の長さを行動の長さに合わせた速さで流し、区間の終わりで止める。
 --   hold なら終わりの姿のまま残し（トラックを止めるのは呼び出し側）、そうでなければ重ねて移りながら止める
 -- - 判定の時刻（times）を渡し、取得元に打つコマ（utsu）があれば、区間を判定の時刻で区切った折れ線で流す（Motions.segmentOf の
---   knots。#49 の PM判断 2026-10-30 15:45）。節の時刻ごとに、行動の開始からの経過で位置を置き直してから速さを変え、
---   予定の遅れで打つコマがずれていかないようにする。経過（elapsed）が後の区切りに入っていれば、その区切りの位置と速さから流す
+--   knots。#49 の PM判断 2026-10-30 15:45）。最後の区切りに入るまで、毎フレームのアニメーションの前（RunService.PreAnimation）に
+--   行動の開始からの経過で位置を置き直し、そのフレームの間に次のフレームの位置へ着く速さにする（Motions.segmentStep）。
+--   節をまたぐフレームは平均の速さになり、前の区切りの速い速さのまま節を通り過ぎて戻ることが無い（節の時刻に task.delay で
+--   置き直すと、予定が1フレーム遅れて通り過ぎた分だけ戻った。2026-10-30 の Studio）。経過（elapsed）が後の区切りに
+--   入っていれば、その区切りの位置と速さから流す。最後の区切りに入ったら、その速さのまま区間の終わりの予定に渡す
 -- - 丸ごとの区間は頭から流す（今までと同じ）。hold なら終わりの姿で残し、くり返すトラックは Looped でくり返す
 -- - 丸ごとでない区間をくり返すときは、区間の終わりに着くたびに頭へ戻す
 -- - 行動を始めてからの経過（elapsed）があれば、その分だけ進めた位置から流す（くり返すトラックは進めない）
@@ -17,6 +20,7 @@
 --   サーバーで書くとクライアントにも複製されるので、自分の行動（クライアント）と上忍と首領の型（サーバー）のどちらにも効く
 
 local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
 
 local Motions = require("./Motions")
 
@@ -49,6 +53,8 @@ local HOLD_MARGIN = 1 / 30
 local EARLY = 1 / 30
 -- 読み込みの前のトラックの長さが分かるまで待つ秒数。過ぎたら等速の丸ごとのまま
 local LENGTH_WAIT = 5
+-- 折れ線を流し始めるときの、次のフレームまでの秒の見積もり（2フレーム目からは PreAnimation の秒を使う）
+local FIRST_FRAME = 1 / 60
 
 -- トラックごとの再生の番号。流し直すたびに増やし、前の再生の予定を捨てる
 local plays: { [AnimationTrack]: number } = setmetatable({}, { __mode = "k" }) :: any
@@ -125,8 +131,9 @@ local function scheduleEnd(
 	end)
 end
 
--- 折れ線の区間（segment.knots）を、行動の開始からの経過 clock() の位置と、その区切りの速さで流す。
--- 次の節の時刻に呼び直して位置を置き直し、速さを変える。最後の区切りに入ったら区間の終わりの予定を入れる
+-- 折れ線の区間（segment.knots）を、行動の開始からの経過 clock() で流す。最後の区切りに入るまで、毎フレームの
+-- アニメーションの前に位置を置き直し、次のフレームの位置へ着く速さにする（Motions.segmentStep）。
+-- 最後の区切りに入ったら、その区切りの速さのまま区間の終わりの予定を入れる。流し直しか止めたら、毎フレームの置き直しをやめる
 local function follow(
 	track: AnimationTrack,
 	token: number,
@@ -134,18 +141,31 @@ local function follow(
 	options: Options,
 	clock: () -> number
 )
-	if plays[track] ~= token or not track.IsPlaying then
-		return
+	local done = false
+	local connection: RBXScriptConnection? = nil
+	local function step(dt: number)
+		if done then
+			return
+		end
+		if plays[track] ~= token or not track.IsPlaying then
+			done = true
+		else
+			local position, speed, last = Motions.segmentStep(segment, clock(), dt)
+			track.TimePosition = position
+			track:AdjustSpeed(speed)
+			if last then
+				done = true
+				scheduleEnd(track, token, segment, options, speed)
+			end
+		end
+		if done and connection then
+			connection:Disconnect()
+		end
 	end
-	local at = clock()
-	local speed, nextAt = Motions.segmentPiece(segment, at)
-	track.TimePosition = Motions.segmentPosition(segment, at)
-	track:AdjustSpeed(speed)
-	if nextAt == nil then
-		scheduleEnd(track, token, segment, options, speed)
-		return
+	step(FIRST_FRAME)
+	if not done then
+		connection = RunService.PreAnimation:Connect(step)
 	end
-	task.delay(math.max(nextAt - at, 0), follow, track, token, segment, options, clock)
 end
 
 -- 今のトラックの長さで区間と速さを決め、流す位置と終わりの予定を入れる。長さが分からなければ等速のまま待つ

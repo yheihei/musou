@@ -901,6 +901,22 @@ function Motions.segmentPiece(segment: Segment, elapsed: number): (number, numbe
 	return (after.clip - before.clip) / (after.at - before.at), nil
 end
 
+-- 折れ線の区間 segment を、経過 elapsed のフレームで置き直すときの位置と、dt 秒後（次のフレーム）の位置へちょうど着く速さ。
+-- 節をまたぐフレームは、またいだ先の位置までの平均の速さにする（前の区切りの速さのまま節を通り過ぎ、次のフレームで
+-- 置き直して戻ることが無いように。2026-10-30 の Studio で C5 の1回目が 0.06 秒ほど戻った）。
+-- last は最後の区切り（最後の打つコマから区間の終わりまで）か等速の区間に入ったか（入ったらその速さのまま流してよい）
+function Motions.segmentStep(segment: Segment, elapsed: number, dt: number): (number, number, boolean)
+	local position = Motions.segmentPosition(segment, elapsed)
+	local speed, nextAt = Motions.segmentPiece(segment, elapsed)
+	if nextAt == nil then
+		return position, speed, true
+	end
+	if dt > 0 and elapsed + dt > nextAt then
+		speed = (Motions.segmentPosition(segment, elapsed + dt) - position) / dt
+	end
+	return position, speed, false
+end
+
 -- 打つコマを書いた技で、重ねて移る秒数の下限（秒）。60 fps の2コマ。1コマで前の姿から跳ばないように残す
 Motions.STRIKE_FADE_MIN = 1 / 30
 

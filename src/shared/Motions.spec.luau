@@ -1108,6 +1108,51 @@ test(
 )
 
 test(
+	"毎フレームの置き直しは、次のフレームの位置へ着く速さにし、節をまたぐフレームでも節を通り過ぎて戻らない",
+	function()
+		-- C5 と同じ折れ線（準備 4.75、1回目の判定 0.12 秒の後は 0.87）
+		local segment = Motions.segmentOf(meshyUtsu(0.2, 1.6, { 0.77, 0.9, 1.03 }), 2.533, 0.97, { 0.12, 0.27, 0.42 })
+		local dt = 1 / 60
+		-- 区切りの中のフレームは、その区切りの速さ
+		local position, speed, last = Motions.segmentStep(segment, 0.05, dt)
+		expect(position).toBeNear(0.2 + 0.57 * 0.05 / 0.12, 1e-9)
+		expect(speed).toBeNear(0.57 / 0.12, 1e-9)
+		expect(last).toBe(false)
+		-- 節（0.12 秒）をまたぐフレームは、またいだ先の位置までの平均の速さで、1フレーム後に節の先の正しい位置へ着く
+		local at = 0.11
+		position, speed, last = Motions.segmentStep(segment, at, dt)
+		expect(last).toBe(false)
+		expect(position + speed * dt).toBeNear(Motions.segmentPosition(segment, at + dt), 1e-9)
+		expect(speed < 0.57 / 0.12).toBe(true)
+		expect(speed > 0.13 / 0.15).toBe(true)
+		-- 0.11 秒から 1 フレームずつ進めて、置き直す位置が前のフレームの着く位置より手前に戻らない
+		local reached = -math.huge
+		for frame = 0, 30 do
+			local t = 0.1 + frame * dt
+			local p, v, done = Motions.segmentStep(segment, t, dt)
+			if p < reached - 1e-9 then
+				error(`{t} 秒で {p} へ戻った（前のフレームは {reached} まで進んだ）`)
+			end
+			if done then
+				break
+			end
+			reached = p + v * dt
+		end
+		-- 最後の区切り（0.42 秒の後）に入ったら、その区切りの速さで流してよい
+		position, speed, last = Motions.segmentStep(segment, 0.5, dt)
+		expect(last).toBe(true)
+		expect(speed).toBeNear(0.57 / 0.55, 1e-9)
+		expect(position).toBeNear(Motions.segmentPosition(segment, 0.5), 1e-9)
+		-- 等速の区間は1フレーム目から最後の区切りと同じ扱い
+		local linear = Motions.segmentOf(meshy(0.3, 1.4), 3.2, 0.55)
+		position, speed, last = Motions.segmentStep(linear, 0.25, dt)
+		expect(last).toBe(true)
+		expect(speed).toBeNear(2, 1e-9)
+		expect(position).toBeNear(0.8, 1e-9)
+	end
+)
+
+test(
 	"判定の時刻を渡さない・打つコマが無い・行動の長さが無い区間は、今までどおり等速で流す",
 	function()
 		local source = meshyUtsu(0.3, 1.4, { 0.5 })
