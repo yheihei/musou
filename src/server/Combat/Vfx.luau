@@ -2,13 +2,19 @@
 -- 仮エフェクト。本番アセットに差し替えるまでの目印として半透明パーツを一瞬出す。
 -- 上忍と首領の型の予備動作（地面に描く判定の範囲と、体の光）も、予備動作の間だけ出す。
 -- パーツはどれも固定し、当たり判定・接触・空間クエリから外す（プレイヤーにも個体にも当たらない）。
+-- 判定に見た目（Config.luau の判定の Mitame）があれば、仮エフェクトの代わりに Vfx.mitame で出す（#49。今は手裏剣セットの
+-- 3段目の1枚だけで、武器の手裏剣のモデルを写して飛ばす）。
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Buki = require(ReplicatedStorage.Shared.Buki)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
+local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
 
 local Vfx = {}
 
@@ -62,6 +68,11 @@ local FUNBARI_SPARK_LENGTH = 2.2
 local FUNBARI_SPARK_WIDTH = 0.25
 local FUNBARI_SPARK_OUT = 0.3
 local FUNBARI_LIFETIME = 0.2
+-- 投げた手裏剣（#49）。写す武器のモデルの ID と、写したモデルの名前
+local SHURIKEN_BUKI = "Shuriken"
+local SHURIKEN_NAME = "NageShuriken"
+-- 刃を水平に寝かせる回転。武器の手裏剣のモデルは刃が Y と Z の面に並び、薄い向きが X なので、X を上へ向ける
+local SHURIKEN_FLAT = CFrame.Angles(0, 0, math.rad(90))
 -- 炎の塊の数と色
 local FLAME_COUNT = 7
 local FLAME_COLORS = {
@@ -136,6 +147,69 @@ function Vfx.shape(shape: HitShape.Shape, origin: HitShape.Origin, color: Color3
 				* CFrame.Angles(0, math.rad(720), 0),
 		}):Play()
 	end
+end
+
+-- 投げた手裏剣（#49 の PM判断 2026-10-30）。武器の手裏剣のモデル（ReplicatedStorage.Weapons）を写して ShurikenMitame.OKISA 倍にし、
+-- 刃を水平に寝かせて、判定の原点から判定の向きへ、判定の速さで直線の端まで飛ばしながら縦の軸の周りに回す。端に着いたら消す。
+-- 当たっても壁でも止めない（直線の判定は貫き、プレイヤーの攻撃の判定は壁を見ない。ShurikenMitame.luau）。
+-- 直線でないか、写すモデルが無ければ何も出さずに false を返す
+local function shuriken(shape: HitShape.Shape, origin: HitShape.Origin): boolean
+	if shape.kind ~= "Line" then
+		return false
+	end
+	local folder = ReplicatedStorage:FindFirstChild(Buki.FOLDER)
+	local template = folder and folder:FindFirstChild(SHURIKEN_BUKI)
+	if not template or not template:IsA("Model") or not template:FindFirstChild(Buki.HANDLE) then
+		return false
+	end
+	local model = (template :: Model):Clone()
+	model.Name = SHURIKEN_NAME
+	model.PrimaryPart = model:FindFirstChild(Buki.HANDLE) :: BasePart
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanCollide = false
+			descendant.CanQuery = false
+			descendant.CanTouch = false
+			descendant.CastShadow = false
+		end
+	end
+	model:ScaleTo(ShurikenMitame.OKISA)
+
+	local length, speed = shape.length, shape.speed
+	local forward = forwardOf(origin)
+	local position: Vector3 = origin.position
+	local facing = CFrame.lookAt(position, position + forward)
+	local function place(t: number)
+		local moved = facing + forward * ShurikenMitame.kyoriOf(length, speed, t)
+		model:PivotTo(moved * CFrame.Angles(0, ShurikenMitame.kaitenOf(t), 0) * SHURIKEN_FLAT)
+	end
+	place(0)
+	model.Parent = workspace
+	local seconds = ShurikenMitame.jikanOf(length, speed)
+	-- 動かすのが止まっても飛ぶ秒で消す
+	Debris:AddItem(model, seconds)
+	local started = os.clock()
+	local connection: RBXScriptConnection
+	connection = RunService.Heartbeat:Connect(function()
+		local t = os.clock() - started
+		if t >= seconds or model.Parent == nil then
+			connection:Disconnect()
+			model:Destroy()
+			return
+		end
+		place(t)
+	end)
+	return true
+end
+
+-- 判定の見た目（Config.luau の判定の Mitame。#49）を出す。出したら true。出せなければ false を返し、呼び出し側が仮エフェクト
+-- （Vfx.shape など）を出す（見た目と仮エフェクトを二重に出さない）
+function Vfx.mitame(mitame: Config.Mitame, shape: HitShape.Shape, origin: HitShape.Origin): boolean
+	if mitame == "Shuriken" then
+		return shuriken(shape, origin)
+	end
+	return false
 end
 
 -- 予備動作の範囲の板を1枚置く。lifetime 秒で消える

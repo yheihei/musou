@@ -91,6 +91,10 @@ export type ShapeDef = {
 	Speed: number?,
 }
 
+-- 判定の見た目（#49 の PM判断 2026-10-30）。Shuriken は武器の手裏剣のモデルを判定の直線に沿って飛ばす（直線だけ。
+-- 位置と回転は ShurikenMitame.luau、描くのはサーバーの Combat/Vfx）
+export type Mitame = "Shuriken"
+
 -- 技の判定1つ。発生（Startup）から Delay 秒後に出て、Repeat 回を Interval 秒ごとに繰り返す
 export type HitDef = {
 	Shape: ShapeDef,
@@ -104,6 +108,8 @@ export type HitDef = {
 	Delay: number?,
 	Repeat: number?,
 	Interval: number?,
+	-- 判定の見た目。付けると技の仮エフェクト（Combat/Vfx.shape）の代わりにこれを出す。判定は変えない。省くと仮エフェクト
+	Mitame: Mitame?,
 }
 
 -- プレイヤーの地上の攻撃（通常攻撃の段とチャージ攻撃）の、入力の方向への向きの補正と横の調整（#99 の PM判断 2026-10-23。
@@ -1284,7 +1290,7 @@ local Config: Config = {
 						},
 					},
 				},
-				-- 3段目 手裏剣を1枚投げる。その場で止まって投げる
+				-- 3段目 手裏剣を1枚投げる。その場で止まって投げる。投げた手裏剣は武器の手裏剣のモデルで見せる（#49）
 				{
 					Startup = 0.08,
 					Active = 0.1,
@@ -1298,6 +1304,7 @@ local Config: Config = {
 							Power = 0.9,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 					},
 				},

@@ -184,6 +184,7 @@ local SNAPSHOT = {
 							Power = 0.9,
 							Reaction = "Flinch",
 							Knockback = 6,
+							Mitame = "Shuriken",
 						},
 					},
 				},

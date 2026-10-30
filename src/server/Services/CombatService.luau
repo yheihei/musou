@@ -27,6 +27,9 @@
 --   そのときの行動・本数）はプレイヤーごとに OUGI_LOG_MAX 件まで覚え、窓口の DumpOugi で返す
 -- - 奥義は刃の火遁、酉花の毒手裏剣、石舟斎の無刀取り、金鬼の金遁。毒手裏剣は、当てた敵を毒にする
 --   （下忍の個体は EnemyService.poison、上忍と首領は JoninService.poison）
+-- - 判定の見た目は技の仮エフェクト（Vfx.shape など）で描く。判定に見た目（Config.luau の判定の Mitame）があれば、代わりに
+--   Vfx.mitame で出す（#49 の PM判断 2026-10-30。今は手裏剣セットの3段目の1枚だけで、武器の手裏剣のモデルが判定の直線に沿って
+--   飛ぶ）。見た目だけで、判定の時刻・形・速さ・ダメージ・反応は変えない
 -- - 効果音は、技を出したときに技の音（通常攻撃とジャンプ攻撃は Swing、チャージ攻撃は ChargeKogeki、
 --   奥義は Ougi）を、当てたときに Hit を鳴らす。命中の音は1人の攻撃につき Config.Sound.HitInterval 秒に1回まで
 -- - 負荷の記録の間だけ（#76。KotaiFukaService が setHanteiListener で登録する）、判定1つごとに、技・行動を始めた時刻・
@@ -290,7 +293,11 @@ local function doHit(
 		base = { position = base.position, look = look }
 	end
 	local origin = HitShape.rotate(base, hit.Yaw or 0)
-	style.draw(shape, origin)
+	-- 判定に見た目（Mitame。#49）があれば技の仮エフェクトの代わりにそれを出し、出せなければ仮エフェクトを出す（二重に出さない）
+	local mitame = hit.Mitame
+	if not (mitame and Vfx.mitame(mitame, shape, origin)) then
+		style.draw(shape, origin)
+	end
 	local attack = PlayerService.getStats(player).Attack
 	local position: Vector3 = origin.position
 	local targets = EnemyService.getTargets(AITE_GUN)
