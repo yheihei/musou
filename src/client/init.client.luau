@@ -38,6 +38,7 @@ local CameraViewController = require(Controllers:WaitForChild("CameraViewControl
 local SpawnCameraController = require(Controllers:WaitForChild("SpawnCameraController"))
 local GuardCameraController = require(Controllers:WaitForChild("GuardCameraController"))
 local KotaiFukaController = require(Controllers:WaitForChild("KotaiFukaController"))
+local NageShurikenController = require(Controllers:WaitForChild("NageShurikenController"))
 
 -- 入室直後の PartyState と特技と秘計の熟練度の記録を受け取るため、画面より先に始める
 PartyClient.start()
@@ -86,5 +87,8 @@ SpawnCameraController.start()
 GuardCameraController.start()
 -- 負荷の記録（#76）の間だけ、描画のフレーム時間と入力の反応を数える（サーバーの StartKotaiFuka で始まる）
 KotaiFukaController.start()
+-- 手裏剣セットの投げた手裏剣（判定の見た目 Shuriken）を、行動の Attribute とサーバーの時間軸から自分の画面で飛ばす（#49）。
+-- 自分とほかのプレイヤーの分を描く。判定はサーバーだけが決める
+NageShurikenController.start()
 -- 効果音を先に読み込み、最初に鳴らすときの遅れを無くす
 task.spawn(SoundPlayer.preload)

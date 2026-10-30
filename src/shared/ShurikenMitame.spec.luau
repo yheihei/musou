@@ -1,7 +1,9 @@
 --!strict
+local ActionState = require("./ActionState")
 local Buki = require("./Buki")
 local Config = require("./Config")
 local HitShape = require("./HitShape")
+local KogekiYotei = require("./KogekiYotei")
 local ShurikenMitame = require("./ShurikenMitame")
 local testkit = require("@testkit")
 
@@ -138,5 +140,150 @@ test(
 		expect(extent[2] * 2).toBeNear(2, 1e-3)
 		expect(extent[3] * 2).toBeNear(2, 1e-3)
 		expect(extent[3] * 2 * ShurikenMitame.OKISA).toBeNear(LINE.width, 1e-3)
+	end
+)
+
+local SET = Config.Bukishu.Shuriken
+
+-- 予定の様子ごとの数
+local function countOf(yotei: { ShurikenMitame.Yotei }): { [string]: number }
+	local counts: { [string]: number } = { Mada = 0, Tobu = 0, Owari = 0 }
+	for _, entry in yotei do
+		counts[entry.jotai] += 1
+	end
+	return counts
+end
+
+test(
+	"投げる手裏剣は見た目 Shuriken の直線の判定だけを投げる順に並べ、斬る・蹴る判定と C6 の締めの球は入れない",
+	function()
+		expect(#ShurikenMitame.nageOf(SET.Attack[1])).toBe(0)
+		expect(#ShurikenMitame.nageOf(SET.Attack[4])).toBe(0)
+
+		local san = ShurikenMitame.nageOf(SET.Attack[3])
+		expect(#san).toBe(1)
+		expect(san[1].at).toBeNear(SET.Attack[3].Startup)
+		expect(san[1].yaw).toBe(0)
+		expect(san[1].length).toBe(30)
+		expect(san[1].speed).toBe(120)
+
+		-- 5段目の扇の3枚は同じ時刻で、向きは左 15 度・正面・右 15 度（同じ時刻の並びは決めないので、向きは並べ替えて比べる）
+		local go = ShurikenMitame.nageOf(SET.Attack[5])
+		expect(#go).toBe(3)
+		local yaws = {}
+		for _, nage in go do
+			expect(nage.at).toBeNear(SET.Attack[5].Startup)
+			expect(nage.length).toBe(28)
+			table.insert(yaws, nage.yaw)
+		end
+		table.sort(yaws)
+		expect(yaws).toEqual({ -15, 0, 15 })
+
+		-- C5 は八方へ3回の 24 枚、C6 は前へ5本の3回の 15 枚（締めの球は入れない）
+		expect(#ShurikenMitame.nageOf(SET.ChargeKogeki[5])).toBe(24)
+		local c6 = ShurikenMitame.nageOf(SET.ChargeKogeki[6])
+		expect(#c6).toBe(15)
+		for index, nage in c6 do
+			expect(nage.length).toBe(34)
+			if index > 1 then
+				expect(nage.at >= c6[index - 1].at).toBe(true)
+			end
+		end
+		expect(c6[1].at).toBeNear(0.15)
+		expect(c6[15].at).toBeNear(0.35)
+	end
+)
+
+test(
+	"攻撃の速さで伸び縮みさせたタイムライン（KogekiYotei）では、投げる時刻だけが伸び縮みし、長さと速さは変わらない",
+	function()
+		local base = SET.ChargeKogeki[6]
+		local slow = KogekiYotei.of("Jin", "ChargeKogeki", 6, ActionState.duration(base) * 2) :: ActionState.Timeline
+		local times: { [number]: number } = {}
+		for _, nage in ShurikenMitame.nageOf(slow) do
+			local key = math.floor(nage.at * 1000 + 0.5)
+			times[key] = (times[key] or 0) + 1
+			expect(nage.length).toBe(34)
+			expect(nage.speed).toBe(120)
+		end
+		-- 0.15・0.25・0.35 が倍の 0.3・0.5・0.7 になり、どれも5本
+		expect(times).toEqual({ [300] = 5, [500] = 5, [700] = 5 })
+
+		local fast =
+			KogekiYotei.of("Jin", "Attack", 3, ActionState.duration(SET.Attack[3]) / 1.25) :: ActionState.Timeline
+		local nage = ShurikenMitame.nageOf(fast)
+		expect(#nage).toBe(1)
+		expect(nage[1].at).toBeNear(SET.Attack[3].Startup / 1.25)
+	end
+)
+
+test(
+	"投げる前・飛んでいる間・飛び終えた後を、投げる時刻と飛び終える秒で分ける",
+	function()
+		-- 3段目（30 スタッドを 120 スタッド/秒。0.25 秒で飛び終える）
+		local jotai, keika = ShurikenMitame.jotaiOf(10, 9.95, 30, 120)
+		expect(jotai).toBe("Mada")
+		expect(keika).toBeNear(-0.05)
+		jotai, keika = ShurikenMitame.jotaiOf(10, 10, 30, 120)
+		expect(jotai).toBe("Tobu")
+		expect(keika).toBe(0)
+		jotai, keika = ShurikenMitame.jotaiOf(10, 10.2, 30, 120)
+		expect(jotai).toBe("Tobu")
+		expect(keika).toBeNear(0.2)
+		expect((ShurikenMitame.jotaiOf(10, 10.25, 30, 120))).toBe("Owari")
+		expect((ShurikenMitame.jotaiOf(10, 11, 30, 120))).toBe("Owari")
+		-- 速さが 0 の直線は飛ばない
+		expect((ShurikenMitame.jotaiOf(10, 10, 30, 0))).toBe("Owari")
+	end
+)
+
+test(
+	"判定の時刻より前に知った手裏剣は、投げる時刻（行動を始めた時刻 + 判定の時刻）を待つ",
+	function()
+		local yotei = ShurikenMitame.yoteiOf(SET.Attack[3], 100, 100.03)
+		expect(#yotei).toBe(1)
+		expect(yotei[1].jotai).toBe("Mada")
+		expect(yotei[1].hassha).toBeNear(100.08)
+		expect(yotei[1].keika).toBeNear(-0.05)
+	end
+)
+
+test(
+	"投げた後に知った手裏剣は手元から飛ばし直さず、投げてからの秒の位置（体から離れた所）から出す",
+	function()
+		-- 3段目を判定の時刻の 0.084 秒後に知った（Studio の 15 fps で測った知った時刻の遅れくらい）
+		local yotei = ShurikenMitame.yoteiOf(SET.Attack[3], 100, 100.164)
+		expect(yotei[1].jotai).toBe("Tobu")
+		expect(yotei[1].keika).toBeNear(0.084)
+		expect(ShurikenMitame.kyoriOf(30, 120, yotei[1].keika)).toBeNear(10.08)
+	end
+)
+
+test("知ったときに飛び終えていた手裏剣は出さない", function()
+	-- 3段目を飛び終えた（投げて 0.25 秒）すぐ後に知った
+	local yotei = ShurikenMitame.yoteiOf(SET.Attack[3], 100, 100.08 + 0.26)
+	expect(yotei[1].jotai).toBe("Owari")
+	-- C6 を始めて 0.45 秒後に知った。1回目（0.15 に投げ、34 スタッドを 0.283 秒で飛ぶ）は飛び終え、2回目と3回目は飛んでいる途中
+	local c6 = ShurikenMitame.yoteiOf(SET.ChargeKogeki[6], 100, 100.45)
+	expect(countOf(c6)).toEqual({ Mada = 0, Tobu = 10, Owari = 5 })
+	for _, entry in c6 do
+		if entry.jotai == "Tobu" then
+			expect(entry.keika > 0).toBe(true)
+			expect(entry.keika < ShurikenMitame.jikanOf(34, 120)).toBe(true)
+		end
+	end
+	-- C6 を始めて 0.2 秒後に知った。1回目は飛んでいる途中、2回目と3回目はまだ
+	expect(countOf(ShurikenMitame.yoteiOf(SET.ChargeKogeki[6], 100, 100.2))).toEqual({ Mada = 10, Tobu = 5, Owari = 0 })
+end)
+
+test(
+	"行動が投げる時刻より前に変わっていればサーバーは投げず、後に変わったか変わっていなければ投げている",
+	function()
+		local hassha = 100 + SET.Attack[3].Startup
+		expect(ShurikenMitame.nagetaOf(hassha, nil)).toBe(true)
+		-- 発生の前に被弾で中断した
+		expect(ShurikenMitame.nagetaOf(hassha, 100.05)).toBe(false)
+		-- 受付（CancelFrom）で次の段に移った
+		expect(ShurikenMitame.nagetaOf(hassha, 100 + SET.Attack[3].CancelFrom)).toBe(true)
 	end
 )

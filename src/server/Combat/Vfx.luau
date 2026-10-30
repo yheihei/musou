@@ -3,18 +3,17 @@
 -- 上忍と首領の型の予備動作（地面に描く判定の範囲と、体の光）も、予備動作の間だけ出す。
 -- パーツはどれも固定し、当たり判定・接触・空間クエリから外す（プレイヤーにも個体にも当たらない）。
 -- 判定に見た目（Config.luau の判定の Mitame）があれば、仮エフェクトの代わりに Vfx.mitame で出す（#49。今は手裏剣セットの
--- 手裏剣を投げる直線（3段目・5段目・C5・C6）で、武器の手裏剣のモデルを判定1つにつき1枚写して飛ばす）。
+-- 手裏剣を投げる直線（3段目・5段目・C5・C6）で、武器の手裏剣のモデルを判定1つにつき1枚写して飛ばす。描くのはクライアントの
+-- NageShurikenController で、Vfx.mitame は描かずに仮エフェクトだけを止める）。
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Buki = require(ReplicatedStorage.Shared.Buki)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
-local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
 
 local Vfx = {}
 
@@ -68,11 +67,8 @@ local FUNBARI_SPARK_LENGTH = 2.2
 local FUNBARI_SPARK_WIDTH = 0.25
 local FUNBARI_SPARK_OUT = 0.3
 local FUNBARI_LIFETIME = 0.2
--- 投げた手裏剣（#49）。写す武器のモデルの ID と、写したモデルの名前
+-- 投げた手裏剣（#49）。クライアントが写す武器のモデルの ID
 local SHURIKEN_BUKI = "Shuriken"
-local SHURIKEN_NAME = "NageShuriken"
--- 刃を水平に寝かせる回転。武器の手裏剣のモデルは刃が Y と Z の面に並び、薄い向きが X なので、X を上へ向ける
-local SHURIKEN_FLAT = CFrame.Angles(0, 0, math.rad(90))
 -- 炎の塊の数と色
 local FLAME_COUNT = 7
 local FLAME_COLORS = {
@@ -149,58 +145,18 @@ function Vfx.shape(shape: HitShape.Shape, origin: HitShape.Origin, color: Color3
 	end
 end
 
--- 投げた手裏剣（#49 の PM判断 2026-10-30）。武器の手裏剣のモデル（ReplicatedStorage.Weapons）を写して ShurikenMitame.OKISA 倍にし、
--- 刃を水平に寝かせて、判定の原点から判定の向きへ、判定の速さで直線の端まで飛ばしながら縦の軸の周りに回す。端に着いたら消す。
--- 当たっても壁でも止めない（直線の判定は貫き、プレイヤーの攻撃の判定は壁を見ない。ShurikenMitame.luau）。
--- 直線でないか、写すモデルが無ければ何も出さずに false を返す
-local function shuriken(shape: HitShape.Shape, origin: HitShape.Origin): boolean
+-- 投げた手裏剣（#49 の PM判断 2026-10-30）。サーバーでは描かない。クライアントの NageShurikenController が、行動の Attribute と
+-- サーバーの時間軸から、武器の手裏剣のモデル（ReplicatedStorage.Weapons）を写して判定の直線に沿って飛ばす（PM判断 2026-10-30
+-- 15:45 の3。サーバーで写すと、クライアントには複製の遅れの分だけ後に、体から離れた所から見え始めたため）。
+-- 直線で、写すモデルがあれば、クライアントが描くので true を返し、仮エフェクトを出させない（二重に出さない）。
+-- 直線でないか、写すモデルが無ければ、クライアントも描かないので false を返す（呼び出し側が仮エフェクトを出す）
+local function shuriken(shape: HitShape.Shape, _origin: HitShape.Origin): boolean
 	if shape.kind ~= "Line" then
 		return false
 	end
 	local folder = ReplicatedStorage:FindFirstChild(Buki.FOLDER)
 	local template = folder and folder:FindFirstChild(SHURIKEN_BUKI)
-	if not template or not template:IsA("Model") or not template:FindFirstChild(Buki.HANDLE) then
-		return false
-	end
-	local model = (template :: Model):Clone()
-	model.Name = SHURIKEN_NAME
-	model.PrimaryPart = model:FindFirstChild(Buki.HANDLE) :: BasePart
-	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("BasePart") then
-			descendant.Anchored = true
-			descendant.CanCollide = false
-			descendant.CanQuery = false
-			descendant.CanTouch = false
-			descendant.CastShadow = false
-		end
-	end
-	model:ScaleTo(ShurikenMitame.OKISA)
-
-	local length, speed = shape.length, shape.speed
-	local forward = forwardOf(origin)
-	local position: Vector3 = origin.position
-	local facing = CFrame.lookAt(position, position + forward)
-	local function place(t: number)
-		local moved = facing + forward * ShurikenMitame.kyoriOf(length, speed, t)
-		model:PivotTo(moved * CFrame.Angles(0, ShurikenMitame.kaitenOf(t), 0) * SHURIKEN_FLAT)
-	end
-	place(0)
-	model.Parent = workspace
-	local seconds = ShurikenMitame.jikanOf(length, speed)
-	-- 動かすのが止まっても飛ぶ秒で消す
-	Debris:AddItem(model, seconds)
-	local started = os.clock()
-	local connection: RBXScriptConnection
-	connection = RunService.Heartbeat:Connect(function()
-		local t = os.clock() - started
-		if t >= seconds or model.Parent == nil then
-			connection:Disconnect()
-			model:Destroy()
-			return
-		end
-		place(t)
-	end)
-	return true
+	return template ~= nil and template:IsA("Model") and template:FindFirstChild(Buki.HANDLE) ~= nil
 end
 
 -- 判定の見た目（Config.luau の判定の Mitame。#49）を出す。出したら true。出せなければ false を返し、呼び出し側が仮エフェクト
