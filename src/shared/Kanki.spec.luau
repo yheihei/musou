@@ -14,11 +14,12 @@ local function near(actual: number, expected: number)
 end
 
 test(
-	"歓声の素材を登録するまでは、Config の Id が無く、どの場面も今までの音を鳴らす",
+	"登録した歓声の素材の ID を Config の Id に置き、Id が無ければどの場面も今までの音を鳴らす",
 	function()
-		expect(Config.Kanki.Id).toBe(nil)
-		expect(Kanki.isToroku()).toBe(false)
-		expect(Kanki.idOf(Config.Kanki.Id, nil)).toBe(nil)
+		expect(Config.Kanki.Id).toBe(122653341021654)
+		expect(Kanki.isToroku()).toBe(true)
+		expect(Kanki.idOf(Config.Kanki.Id, nil)).toBe(122653341021654)
+		expect(Kanki.idOf(nil, nil)).toBe(nil)
 	end
 )
 

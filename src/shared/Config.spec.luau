@@ -1771,11 +1771,11 @@ local SNAPSHOT = {
 		SerifuMatome = 4,
 	},
 	Kanki = {
-		Id = nil,
+		Id = 122653341021654,
 		Bamen = {
-			Uchitori = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.6 },
-			Seiatsu = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.6 },
-			Ryoho = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.6 },
+			Uchitori = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 },
+			Seiatsu = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 },
+			Ryoho = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 },
 		},
 	},
 	GekihaEnshutsu = {
