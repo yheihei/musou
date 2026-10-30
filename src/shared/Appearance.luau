@@ -90,9 +90,9 @@ function Appearance.headLiftOf(head: Instance): Vector3
 end
 
 -- 頭（headOf が返すもの）の今の位置（ワールド）。名札の画面の上の位置を求める所（名札のずらし・仲間の体力バー）が使う。
--- 骨は TransformedWorldCFrame（今のモーションを当てた位置）にする。Bone.WorldPosition はモーションを当てる前の休息の姿勢
--- （T 字で立つ姿）の位置で、構えや前傾の分だけ、骨に付けた表示とずれる（武器を骨に付けるときも TransformedWorldCFrame で
--- 合わせ、走りの間も骨に追従した）。R15 の体は頭の部品の位置。部品でも骨でもなければ nil
+-- 骨は描画するときの頭の位置（TransformedWorldCFrame）を使う。2026-10-30 の Studio の観測（待機、攻撃の1段目と3段目）では
+-- Bone.WorldPosition との差は最大 0.008 でほぼ同じだった。ほかのモーションは測っていない（武器を骨に付けるときも
+-- TransformedWorldCFrame で合わせ、走りの間も骨に追従した）。R15 の体は頭の部品の位置。部品でも骨でもなければ nil
 function Appearance.headPositionOf(head: Instance): Vector3?
 	if head:IsA("Bone") then
 		return head.TransformedWorldCFrame.Position
@@ -104,8 +104,8 @@ end
 
 -- 頭（headOf が返すもの）の今の向きと位置（ワールド）。頭に付けた BillboardGui の StudsOffsetWorldSpace は、名前と違い
 -- この向きで回してから足される（2026-10-30 の Studio で、骨の体の刃の頭の骨と、90 度回した部品で確かめた）ので、
--- ワールドの向きで寄せたい量はこの向きに直して書く（仲間の体力バー）。骨は headPositionOf と同じく TransformedWorldCFrame、
--- R15 の体は頭の部品の CFrame。部品でも骨でもなければ nil
+-- ワールドの向きで寄せたい量はこの向きに直して書く（仲間の体力バー）。骨は headPositionOf と同じく TransformedWorldCFrame
+-- （向きは同じ日の攻撃の3段目に Bone.WorldCFrame と最大約 41 度違った）、R15 の体は頭の部品の CFrame。部品でも骨でもなければ nil
 function Appearance.headCFrameOf(head: Instance): CFrame?
 	if head:IsA("Bone") then
 		return head.TransformedWorldCFrame
