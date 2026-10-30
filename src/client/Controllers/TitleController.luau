@@ -16,6 +16,9 @@
 -- - 窓口の ShowTitle が Player の Attribute（Title.REQUEST_ATTRIBUTE）を書き換えたら、もう一度出す（確認用）
 -- - 出撃メンバーとしてステージに出ている間は出さない。出している間に出撃したら、押さずに閉じる（Title.canShow）
 -- - 後ろの画面は幕で覆う。押した音は Confirm
+-- - 祝賀・良報の歓声（OtoLogic の素材）を使っている間は、はじめるの下にクレジット（Title.creditsOf）を出す。素材を登録したか
+--   （Config.luau の Kanki 節の Id）、窓口の SetKankiShiken で試しているか（ReplicatedStorage.Shared.Kanki の Attribute）を、
+--   開くたびに見る
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、中身を安全な範囲（トップバーとノッチの内側）の中央に置き、
 --   行の間隔を詰める。それでも高さに収まらなければ、文字が読める下限とボタンが押せる大きさを下回らない範囲で縮める（Ui.fitHeight）
 
@@ -24,7 +27,9 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
+local Kanki = require(ReplicatedStorage.Shared.Kanki)
 local Notice = require(ReplicatedStorage.Shared.Notice)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
@@ -66,6 +71,8 @@ type Gui = {
 	hajimeru: TextButton,
 	-- はじめるのボタンの右に出す、ゲームパッドの A の絵
 	glyph: ImageLabel,
+	-- はじめるの下のクレジットの行（歓声を使っていなければ隠す）
+	credit: TextLabel,
 }
 
 local gui: Gui? = nil
@@ -162,6 +169,16 @@ local function buildGui(): Gui
 		Visible = false,
 		Parent = hajimeru,
 	}) :: ImageLabel
+	-- 文字は小さい画面でも読める下限（Ui.TextSize.Body）にそろえる
+	local credit = Ui.text({
+		Name = "Credit",
+		LayoutOrder = 5,
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+	})
 	local list = Ui.create("UIListLayout", {
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
@@ -181,6 +198,7 @@ local function buildGui(): Gui
 		subtitle,
 		noticeBox(3),
 		hajimeru,
+		credit,
 	})
 	-- 後ろのロビーと HUD を覆う幕。クリックとタッチを後ろへ通さない
 	local backdrop = Ui.create("Frame", {
@@ -201,7 +219,17 @@ local function buildGui(): Gui
 		list = list :: UIListLayout,
 		hajimeru = hajimeru,
 		glyph = glyph,
+		credit = credit,
 	}
+end
+
+-- クレジットの行を、今の歓声の使い方に合わせる
+local function refreshCredit(current: Gui)
+	local kanki = Kanki.idOf(Config.Kanki.Id, ReplicatedStorage.Shared.Kanki:GetAttribute(Kanki.SHIKEN_ATTRIBUTE))
+		~= nil
+	local lines = Title.creditsOf(kanki)
+	current.credit.Text = table.concat(lines, "\n")
+	current.credit.Visible = #lines > 0
 end
 
 -- 小さい画面で、中身を収める高さ（大きい画面では nil）
@@ -323,6 +351,7 @@ local function openTitle()
 	guardToken += 1
 	ContextActionService:UnbindAction(GUARD_ACTION)
 	refreshLabel(current)
+	refreshCredit(current)
 	current.screen.Enabled = true
 	ContextActionService:BindActionAtPriority(ACTION, function(_, state, input)
 		if state == Enum.UserInputState.Begin then

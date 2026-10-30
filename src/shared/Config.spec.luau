@@ -1704,6 +1704,7 @@ local SNAPSHOT = {
 			HikeiHatsudo = 0.6,
 			Cursor = 0.4,
 		},
+		Hajime = {},
 		RollOffMinDistance = 10,
 		RollOffMaxDistance = 150,
 		HitInterval = 0.06,
@@ -1713,6 +1714,14 @@ local SNAPSHOT = {
 		Oto = { Sound = "Guard", Speed = 1, Volume = 0.6 },
 		SerifuDelay = 0.6,
 		SerifuMatome = 4,
+	},
+	Kanki = {
+		Id = nil,
+		Bamen = {
+			Uchitori = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.6 },
+			Seiatsu = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.6 },
+			Ryoho = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.6 },
+		},
 	},
 	GekihaEnshutsu = {
 		Matome = 0.08,

@@ -74,6 +74,35 @@ test("音量は登録表の効果音ごとに Config に置き、0 より大き�
 end)
 
 test(
+	"鳴らし始めの位置は登録表の効果音ごとに Config に置き、0 より大きく素材の長さより短い",
+	function()
+		for name, hajime in Config.Sound.Hajime do
+			local definition = Sounds.get(name)
+			expect(definition ~= nil).toBe(true)
+			expect(hajime > 0 and hajime < (definition :: Sounds.Definition).duration).toBe(true)
+		end
+	end
+)
+
+test(
+	"鳴らし始めの位置が無い効果音は先頭から鳴らし、ある効果音は素材の長さまでに収める",
+	function()
+		local hyo = { Down = 0.78, Hurt = 5, Swing = -1, Nai = 0.5 }
+		expect(Sounds.hajimeOf("Down", hyo)).toBe(0.78)
+		-- 素材（0.48 秒）より後ろの位置は素材の終わりにする
+		expect(Sounds.hajimeOf("Hurt", hyo)).toBe(0.48)
+		expect(Sounds.hajimeOf("Swing", hyo)).toBe(0)
+		expect(Sounds.hajimeOf("Hit", hyo)).toBe(0)
+		-- 登録表に無い名前は 0
+		expect(Sounds.hajimeOf("Nai", hyo)).toBe(0)
+		-- 表を渡さなければ Config の Sound 節の Hajime を使う
+		for _, name in Sounds.names() do
+			expect(Sounds.hajimeOf(name)).toBe(Sounds.hajimeOf(name, Config.Sound.Hajime))
+		end
+	end
+)
+
+test(
 	"聞こえる距離は、小さくなり始める距離より聞こえなくなる距離の方が遠い",
 	function()
 		expect(Config.Sound.RollOffMinDistance > 0).toBe(true)

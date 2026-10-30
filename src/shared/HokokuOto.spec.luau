@@ -348,3 +348,30 @@ test(
 		expect((gundan(next, "Uchitori", "Tekigun", "敵将1", 0.1))).toBe(UCHITORI)
 	end
 )
+
+test(
+	"プレイヤーにとっての良報だけに歓声の場面を添え、最終撃破は Uchitori、拠点の制圧は Seiatsu、ほかの良報は Ryoho",
+	function()
+		local seiatsu = HokokuOto.kyotenOf("Tekigun", "Mikatagun", MINE) :: HokokuOto.Hokoku
+		local kanraku = HokokuOto.kyotenOf("Mikatagun", "Tekigun", MINE) :: HokokuOto.Hokoku
+		expect(seiatsu.kanki).toBe("Seiatsu")
+		expect(kanraku.kanki).toBe(nil)
+		expect(HokokuOto.gundanOf("Uchitori", "Tekigun", "敵将1", MINE).kanki).toBe("Uchitori")
+		-- 味方将の退場は悪報で、歓声にしない
+		expect(HokokuOto.gundanOf("Uchitori", "Mikatagun", "味方将1", MINE).kanki).toBe(nil)
+		for kind in HokokuOto.GUNDAN_KEI do
+			for _, gun in Gun.list do
+				local hokoku = HokokuOto.gundanOf(kind, gun, "上忍1", MINE)
+				if hokoku.kei ~= "Ryoho" then
+					expect(hokoku.kanki).toBe(nil)
+				elseif hokoku.uchitori then
+					expect(hokoku.kanki).toBe("Uchitori")
+				else
+					expect(hokoku.kanki).toBe("Ryoho")
+				end
+			end
+		end
+		-- 表に無い種類（中立）は歓声にしない
+		expect(HokokuOto.gundanOf("Shiranai", "Tekigun", "敵将1", MINE).kanki).toBe(nil)
+	end
+)

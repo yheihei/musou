@@ -836,6 +836,7 @@ export type SenkyoSerifuSection = {
 
 export type SoundSection = {
 	Volume: { [string]: number },
+	Hajime: { [string]: number },
 	RollOffMinDistance: number,
 	RollOffMaxDistance: number,
 	HitInterval: number,
@@ -854,6 +855,20 @@ export type UchitoriSection = {
 	Oto: GekihaOto,
 	SerifuDelay: number,
 	SerifuMatome: number,
+}
+
+-- 祝賀・良報の歓声の場面1つ。素材の中の鳴らし始めの位置・鳴らす長さ・末尾のフェード（秒）と音量
+export type KankiBamen = {
+	Hajime: number,
+	Nagasa: number,
+	Fade: number,
+	Volume: number,
+}
+
+-- 祝賀・良報の短い歓声（#138 の PM判断 2026-10-30）
+export type KankiSection = {
+	Id: number?,
+	Bamen: { [string]: KankiBamen },
 }
 
 export type GekihaEnshutsuSection = {
@@ -1089,6 +1104,7 @@ export type Config = {
 	SenkyoSerifu: SenkyoSerifuSection,
 	Sound: SoundSection,
 	Uchitori: UchitoriSection,
+	Kanki: KankiSection,
 	GekihaEnshutsu: GekihaEnshutsuSection,
 	DaiEnshutsu: DaiEnshutsuSection,
 	Sumiobi: SumiobiSection,
@@ -3440,6 +3456,9 @@ local Config: Config = {
 			HikeiHatsudo = 0.6,
 			Cursor = 0.4, -- 続けて何度も鳴るので、決定と取り消し（0.5）より下げる
 		},
+		-- 効果音ごとの鳴らし始めの位置（素材の先頭からの秒。Sound.TimePosition）。素材の頭の無音を飛ばしたい効果音だけ、登録表の
+		-- 名前で置く（無い名前は先頭から鳴らす）。SoundPlayer の playAt と playUi の両方で効く（Sounds.hajimeOf）
+		Hajime = {},
 		RollOffMinDistance = 10, -- 戦闘の効果音が小さくなり始める距離（スタッド）
 		RollOffMaxDistance = 150, -- 戦闘の効果音が聞こえなくなる距離（スタッド）
 		HitInterval = 0.06, -- 1人の攻撃の命中の音を続けて鳴らす最短の間隔（秒）。まとめて当てたときに重ならないように
@@ -3460,6 +3479,23 @@ local Config: Config = {
 		-- 討ち取りの台詞を出す最短の間隔（秒）。この間の最終撃破は台詞を1本にまとめる（同時の撃破で同じ台詞を重ねず、戦闘中の
 		-- 台詞の順番待ちに積まない）。戦闘中の台詞を出しておく秒数（Serifu 節の BattleTime）と同じ
 		SerifuMatome = 4,
+	},
+
+	-- 祝賀・良報の短い歓声（#138 の PM判断 2026-10-30。本人の「良いことが起きた時のチャキーンを短い歓声へ。長ければ切る」）。
+	-- 敵将の最終撃破・自分の軍の拠点の制圧・右上の良報の音を、OtoLogic の「Cheer-Crowd02-3(Short)」（約 4.885 秒）の一部に替える。
+	-- 場面と計算は Kanki.luau、鳴らすのはクライアントの KankiKanri。区間とフェードは PM判断の仮の比較区間（0.35〜2.2 秒、末尾
+	-- 0.2〜0.3 秒のフェード）で、音量は替える前の音（0.6）にそろえた。どれも実聴で決めた値ではない
+	Kanki = {
+		-- 素材を Roblox に音として登録したアセット ID。登録するまでは nil で、どの場面も今までの音を鳴らす（区間・フェード・音量は
+		-- 使わず、タイトルのクレジットも出さない）。入れたら Config.spec.luau のスナップショットにも同じ値を書く
+		Id = nil,
+		-- 場面ごとの、素材の中の鳴らし始めの位置（Hajime）・鳴らす長さ（Nagasa）・末尾で音量を 0 へ下げる秒数（Fade。鳴らす長さの
+		-- 内）・音量（Volume）
+		Bamen = {
+			Uchitori = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.6 }, -- 敵将の最終撃破（今は Uchitori 節の Oto）
+			Seiatsu = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.6 }, -- 自分の軍の拠点の制圧（今は法螺貝）
+			Ryoho = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.6 }, -- 上忍の軍団の知らせの良報（今は法螺貝）
+		},
 	},
 
 	-- 撃破の演出（#182）。判断は GekihaEnshutsu.luau、表示はクライアントの GekihaHyoji にある。撃破数の数字はいつも実数を

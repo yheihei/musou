@@ -1,0 +1,155 @@
+--!strict
+-- 祝賀・良報の短い歓声を本人にだけ鳴らす（#138 の PM判断 2026-10-30）。場面・区間・フェード・まとめの計算は
+-- ReplicatedStorage.Shared.Kanki、値は Config.luau の Kanki 節にある。呼ぶのは右上の戦況報告の音の HokokuOtoKanri。
+--
+-- - 歓声の素材（Kanki 節の Id）が無い間と、素材をまだ読み込めていない間は鳴らさずに false を返し、呼ぶ側が今までの音を鳴らす
+-- - 歓声は1つの Sound を使い回す。場面の鳴らし始めの位置から鳴らし、鳴らす長さの終わりに止め、末尾のフェードの間は音量を
+--   直線で 0 へ下げる（毎フレームの Heartbeat で書く）
+-- - 鳴らしている歓声がフェードに入る前に次の歓声が来たら、鳴らし直さずにまとめる（true を返し、今までの音も鳴らさない）。
+--   フェードの間と鳴らし終えた後は、新しい場面の区間で鳴らし直す（歓声を重ねない）
+-- - 確認用に、このモジュール（PlayerScripts.Client.KankiKanri）の Attribute に、鳴らした回数（KankiKaisu）・まとめた回数
+--   （KankiMatomeKaisu）・読み込めずに今までの音に任せた回数（KankiMiyomikomiKaisu）・最後の行（SaigoKanki。「{時刻} {場面}
+--   {Narasu|Matome|Miyomikomi} {アセット ID} {始め}〜{終わり} {フェード}」）を書く。窓口の LogSound true の間は [Sound] の行でも出す
+-- - 窓口の SetKankiShiken が ReplicatedStorage.Shared.Kanki の Attribute の ShikenId に書いた音を、登録した素材より先に使う（確認用）
+
+local ContentProvider = game:GetService("ContentProvider")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Kanki = require(ReplicatedStorage.Shared.Kanki)
+local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+
+local KankiKanri = {}
+
+type Narashichu = {
+	kukan: Kanki.Kukan,
+	volume: number,
+	-- 鳴らし始めた時刻（os.clock）
+	hajimeta: number,
+	connection: RBXScriptConnection?,
+}
+
+local KANKI_MODULE = ReplicatedStorage.Shared:WaitForChild("Kanki")
+
+-- 歓声を鳴らす Sound（初めて使うときに作る）と、鳴らしている歓声
+local sound: Sound? = nil
+local narashichu: Narashichu? = nil
+local kaisu = 0
+local matomeKaisu = 0
+local miyomikomiKaisu = 0
+local started = false
+
+-- 今の歓声のアセット ID（確認用に試す音か、登録した素材。無ければ nil）
+local function currentId(): number?
+	return Kanki.idOf(Config.Kanki.Id, KANKI_MODULE:GetAttribute(Kanki.SHIKEN_ATTRIBUTE))
+end
+
+local function stop()
+	local current = narashichu
+	narashichu = nil
+	if current and current.connection then
+		current.connection:Disconnect()
+	end
+	if sound then
+		sound:Stop()
+	end
+end
+
+-- アセット id の歓声を鳴らす Sound。id が替わったら鳴らしている歓声を止めて差し替え、読み込み始める
+local function soundFor(id: number): Sound
+	local soundId = `rbxassetid://{id}`
+	local current = sound
+	if not current then
+		local created = Instance.new("Sound")
+		created.Name = "Kanki"
+		created.Parent = SoundService
+		sound = created
+		current = created
+	end
+	local result = current :: Sound
+	if result.SoundId ~= soundId then
+		stop()
+		result.SoundId = soundId
+		task.spawn(function()
+			ContentProvider:PreloadAsync({ result })
+		end)
+	end
+	return result
+end
+
+-- 判断1行を確認用の Attribute に書く。LogSound true の間は [Sound] の行でも出す
+local function kaku(bamen: Kanki.Bamen, kekka: string, id: number, kukan: Kanki.Kukan?)
+	local kukanText = if kukan then string.format("%.2f〜%.2f %.2f", kukan.hajime, kukan.owari, kukan.fade) else "-"
+	local line = string.format("%.2f %s %s %s %s", workspace:GetServerTimeNow(), bamen, kekka, tostring(id), kukanText)
+	script:SetAttribute("SaigoKanki", line)
+	if SoundPlayer.isLogging() then
+		print(`[Sound] Kanki クライアント {line}`)
+	end
+end
+
+-- 場面 bamen の歓声を本人にだけ鳴らす。鳴らした（まとめた）なら true。歓声の素材が無いか読み込めていなければ鳴らさずに
+-- false を返すので、呼ぶ側が今までの音を鳴らす
+function KankiKanri.narasu(bamen: Kanki.Bamen): boolean
+	local id = currentId()
+	if not id then
+		return false
+	end
+	local target = soundFor(id)
+	if not target.IsLoaded or target.TimeLength <= 0 then
+		miyomikomiKaisu += 1
+		script:SetAttribute("KankiMiyomikomiKaisu", miyomikomiKaisu)
+		kaku(bamen, "Miyomikomi", id, nil)
+		return false
+	end
+	local now = os.clock()
+	local current = narashichu
+	if current and Kanki.matomeru(current.kukan, now - current.hajimeta) then
+		matomeKaisu += 1
+		script:SetAttribute("KankiMatomeKaisu", matomeKaisu)
+		kaku(bamen, "Matome", id, current.kukan)
+		return true
+	end
+	stop()
+	local params = Kanki.paramsOf(bamen)
+	local kukan = Kanki.kukanOf(params, target.TimeLength)
+	local entry: Narashichu = { kukan = kukan, volume = params.Volume, hajimeta = now, connection = nil }
+	target.TimePosition = kukan.hajime
+	target.Volume = Kanki.volumeAt(kukan, entry.volume, 0)
+	target:Play()
+	entry.connection = RunService.Heartbeat:Connect(function()
+		if narashichu ~= entry then
+			return
+		end
+		local t = os.clock() - entry.hajimeta
+		if Kanki.owatta(kukan, t) then
+			stop()
+		else
+			target.Volume = Kanki.volumeAt(kukan, entry.volume, t)
+		end
+	end)
+	narashichu = entry
+	kaisu += 1
+	script:SetAttribute("KankiKaisu", kaisu)
+	kaku(bamen, "Narasu", id, kukan)
+	return true
+end
+
+-- 歓声の素材があれば先に読み込んでおき、確認用に試す音が替わったら読み込み直す
+function KankiKanri.start()
+	if started then
+		return
+	end
+	started = true
+	local function yomikomu()
+		local id = currentId()
+		if id then
+			soundFor(id)
+		end
+	end
+	KANKI_MODULE:GetAttributeChangedSignal(Kanki.SHIKEN_ATTRIBUTE):Connect(yomikomu)
+	yomikomu()
+end
+
+return KankiKanri

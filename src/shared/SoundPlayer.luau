@@ -6,6 +6,8 @@
 -- - 画面の効果音はクライアントから playUi で鳴らす。本人にだけ聞こえる
 -- - クライアントは起動時に preload で全部の効果音を読み込んでおく
 -- - 登録表に無い名前は警告を出して鳴らさない
+-- - Config.luau の Sound 節の Hajime にある効果音は、素材の途中（Sounds.hajimeOf の秒）から鳴らす。playAt は Sound を作るときに
+--   TimePosition に入れ（Play は最後に書いた TimePosition から鳴らす）、playUi は使い回す Sound を毎回その位置に戻して Play で鳴らす
 -- - setLogging(true) の間は、鳴らした効果音を [Sound] の行でコンソールに出す（テストプレイでは音を聞けないので、確認用）。
 --   切り替えはこのモジュールの Attribute の Log に書き、サーバーから書けばクライアントにも複製される
 
@@ -52,6 +54,10 @@ local function create(name: string, definition: Sounds.Definition): Sound
 	sound.Name = name
 	sound.SoundId = `rbxassetid://{definition.id}`
 	sound.Volume = Config.Sound.Volume[name] or 0.5
+	local hajime = Sounds.hajimeOf(name)
+	if hajime > 0 then
+		sound.TimePosition = hajime
+	end
 	return sound
 end
 
@@ -111,7 +117,15 @@ end
 function SoundPlayer.playUi(name: string)
 	local sound = localSound(name)
 	if sound then
-		SoundService:PlayLocalSound(sound)
+		local hajime = Sounds.hajimeOf(name)
+		if hajime > 0 then
+			-- PlayLocalSound が TimePosition を守るかは確かめていないので、途中から鳴らす効果音は Play で鳴らす（クライアントで
+			-- 作った Sound なので、聞こえるのは本人だけ）
+			sound.TimePosition = hajime
+			sound:Play()
+		else
+			SoundService:PlayLocalSound(sound)
+		end
 		log(name, "画面")
 	end
 end

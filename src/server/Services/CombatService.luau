@@ -60,6 +60,7 @@ local GuardCounter = require(ReplicatedStorage.Shared.GuardCounter)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hibana = require(ReplicatedStorage.Shared.Hibana)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
+local Kanki = require(ReplicatedStorage.Shared.Kanki)
 local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
 local OugiHatsudo = require(ReplicatedStorage.Shared.OugiHatsudo)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
@@ -674,6 +675,26 @@ function CombatService.start()
 			local on = value == true or value == "true"
 			SoundPlayer.setLogging(on)
 			return `鳴らした効果音の表示を{if on then "オン" else "オフ"}にした`
+		end
+	)
+	DebugCommand.register(
+		"SetKankiShiken",
+		"<アセット ID|off>",
+		"祝賀・良報の短い歓声の代わりに、登録済みの別の音を試す（歓声の素材を登録する前に、区間・フェード・まとめとタイトルの"
+			.. "クレジットを確かめる用。区間は Config.luau の Kanki 節の場面の値を、その音の長さの中に収めて使う）。off で試すのを"
+			.. "やめる（テストプレイを止めれば消える）",
+		function(value)
+			local module = ReplicatedStorage.Shared.Kanki
+			local id = tonumber(value)
+			if value == "off" or value == false or id == 0 then
+				module:SetAttribute(Kanki.SHIKEN_ATTRIBUTE, nil)
+				return `歓声の代わりの音をやめた（歓声の素材 {tostring(Config.Kanki.Id)}）`
+			end
+			if not Kanki.isAssetId(id) then
+				error("アセット ID は 1 以上の整数か off で指定する", 0)
+			end
+			module:SetAttribute(Kanki.SHIKEN_ATTRIBUTE, id)
+			return `歓声の代わりに {id} を鳴らす（クライアントの PlayerScripts.Client.KankiKanri の Attribute で確かめる）`
 		end
 	)
 	DebugCommand.register(

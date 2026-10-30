@@ -22,9 +22,13 @@
 --   数える（専用の音どうしは HokokuKankaku 秒に1回まで。同時の最終撃破でも1回）。退避を経ずにすぐ退場した敵将にも法螺貝は
 --   重ねない（同じ最終撃破に法螺貝と専用の音を二重に鳴らさない）。専用の音を鳴らした後の HokokuKankaku 秒は良報も鳴らさない
 --   （悪報は今までどおり鳴らす）
+-- - プレイヤーにとっての良報（敵将の最終撃破・自分の軍の拠点の制圧・上忍の軍団の知らせの良報）には、祝賀・良報の短い歓声の場面
+--   （Kanki.luau。#138 の PM判断 2026-10-30）を添える。歓声の素材を登録したら、クライアントがこの場面で法螺貝と専用の音の
+--   代わりに歓声を鳴らす（鳴らすか・間隔・まとめの判断はここのまま）。悪報には添えない
 
 local Config = require("./Config")
 local Gun = require("./Gun")
+local Kanki = require("./Kanki")
 local Sounds = require("./Sounds")
 
 -- 良報か悪報か
@@ -43,6 +47,8 @@ export type Hokoku = {
 	tokeru: string?,
 	-- 最終撃破の鍵（上忍の軍と表示名。敵将の Uchitori）。あれば良報・悪報の音でなく専用の音の候補にする。nil なら普通の報告
 	uchitori: string?,
+	-- 鳴らすと決めたときに、歓声の素材があれば代わりに鳴らす祝賀・良報の歓声の場面。プレイヤーにとっての良報だけ。nil なら歓声にしない
+	kanki: Kanki.Bamen?,
 }
 
 export type State = {
@@ -102,24 +108,33 @@ function HokokuOto.keiOfGundan(kind: string, gun: string, playerGun: string): Ke
 end
 
 -- 上忍の軍団の知らせ（種類 kind、上忍の軍 gun と表示名 name）の報告。同じ上忍の撃破の続きは軍と表示名でまとめる。
--- 最終撃破（Uchitori）は、プレイヤーにとっての良報（敵将）なら専用の音の候補にする
+-- 最終撃破（Uchitori）は、プレイヤーにとっての良報（敵将）なら専用の音の候補にする。良報には歓声の場面（最終撃破は Uchitori、
+-- ほかは Ryoho）を添える
 function HokokuOto.gundanOf(kind: string, gun: string, name: string, playerGun: string): Hokoku
 	local kagi = `{gun}/{name}`
 	local kei = HokokuOto.keiOfGundan(kind, gun, playerGun)
+	local uchitori = if HokokuOto.UCHITORI[kind] and kei == "Ryoho" then kagi else nil
+	local kanki: Kanki.Bamen? = nil
+	if uchitori then
+		kanki = "Uchitori"
+	elseif kei == "Ryoho" then
+		kanki = "Ryoho"
+	end
 	return {
 		kei = kei,
 		matome = if HokokuOto.GEKIHA_TSUZUKI[kind] then kagi else nil,
 		tokeru = if HokokuOto.MATOME_KAIJO[kind] then kagi else nil,
-		uchitori = if HokokuOto.UCHITORI[kind] and kei == "Ryoho" then kagi else nil,
+		uchitori = uchitori,
+		kanki = kanki,
 	}
 end
 
--- 拠点の軍が before から after に変わったときの、軍 playerGun のプレイヤーへの報告。自分の軍の制圧は良報、自分の軍の拠点の
--- 陥落は悪報。どちらでもなければ（軍が変わっていない・最初に軍が届いた・相手どうし）nil
+-- 拠点の軍が before から after に変わったときの、軍 playerGun のプレイヤーへの報告。自分の軍の制圧は良報（歓声の場面は
+-- Seiatsu）、自分の軍の拠点の陥落は悪報。どちらでもなければ（軍が変わっていない・最初に軍が届いた・相手どうし）nil
 function HokokuOto.kyotenOf(before: unknown, after: unknown, playerGun: Gun.Gun): Hokoku?
 	local scene = Sounds.kyotenSceneFor(before, after, playerGun)
 	if scene == "Seiatsu" then
-		return { kei = "Ryoho" }
+		return { kei = "Ryoho", kanki = "Seiatsu" }
 	elseif scene == "Kanraku" then
 		return { kei = "Akuho" }
 	end

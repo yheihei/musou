@@ -7,7 +7,10 @@
 -- - 素材は、Roblox が Pro Sound Effects と契約して Creator Store で配布しているものだけを使う
 -- - 名前（name）は Creator Store の名前のまま書く（同じ名前で ID の違う素材があるので、ID で見分ける）
 -- - 拠点の制圧の音は kyotenSceneFor が、拠点の軍の変化と自分の軍から決める
+-- - 素材の途中から鳴らす効果音は、鳴らし始めの位置を Config.luau の Sound 節の Hajime に置く（hajimeOf。SoundPlayer が使う）
+-- - 祝賀・良報の短い歓声（OtoLogic の素材）はこの表に入れず、Kanki.luau と Config.luau の Kanki 節に置く
 
+local Config = require("./Config")
 local Gun = require("./Gun")
 
 export type Definition = {
@@ -59,7 +62,8 @@ local definitions: { [string]: Definition } = {
 	KinkyuKaihi = proSoundEffects(9120704940, "Whooshes Fast Wipes Quick Airy Slices 1 (SFX)", 0.35),
 	-- プレイヤーがダウンしたとき（土の上に倒れる音）
 	Down = proSoundEffects(9113469796, "Body Fall Dirt 4 (SFX)", 2.66),
-	-- 自分の軍が拠点を制圧したとき（法螺貝）。右上の戦況報告の良報にも使い回す（#138。HokokuOto.luau）
+	-- 自分の軍が拠点を制圧したとき（法螺貝）。右上の戦況報告の良報にも使い回す（#138。HokokuOto.luau）。歓声の素材を登録したら、
+	-- どちらも歓声に替わる（Kanki.luau）
 	Seiatsu = proSoundEffects(9113890073, "Conch Shell Long Notes Steady Blows 10 (SFX)", 2.88),
 	-- 自分の軍の拠点が陥落したとき（太鼓の一打）。右上の戦況報告の悪報にも使い回す（#138。HokokuOto.luau）
 	Kanraku = proSoundEffects(9125514393, "Drum Tom Tom Single Hits Bent Drum Head Stri (SFX)", 2.48),
@@ -73,6 +77,17 @@ Sounds.definitions = definitions
 
 function Sounds.get(name: string): Definition?
 	return definitions[name]
+end
+
+-- 効果音 name を鳴らし始める位置（素材の先頭からの秒）。hyo（省くと Config.luau の Sound 節の Hajime）にある登録表の名前だけ、
+-- 0 より大きければ素材の長さまでに収めて返す。ほかは 0（先頭から鳴らす）
+function Sounds.hajimeOf(name: string, hyo: { [string]: number }?): number
+	local definition = definitions[name]
+	local value = (hyo or Config.Sound.Hajime)[name]
+	if not definition or type(value) ~= "number" or value <= 0 then
+		return 0
+	end
+	return math.min(value, definition.duration)
 end
 
 -- 拠点の軍が before から after に変わったときに、mine の軍の人の画面で鳴らす効果音の名前。

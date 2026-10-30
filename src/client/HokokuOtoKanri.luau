@@ -14,6 +14,9 @@
 --   （NarashitaKaisu）・系統のある報告を鳴らさなかった回数（OsaetaKaisu）・最後の判断（SaigoHokoku）・最後の KIROKU_MAX 件の判断
 --   （HokokuKiroku。1行に「{workspace:GetServerTimeNow の時刻} {出所} {系統} {結果} {音}」。秘計の発動の音も Hikei.Hatsudo の行で
 --   残す）を書く。窓口の LogSound true の間は、同じ行を [Hokoku] の行でも出す（鳴らした音は SoundPlayer の [Sound] の行にも出る）
+-- - プレイヤーにとっての良報（敵将の最終撃破・自分の軍の拠点の制圧・上忍の軍団の知らせの良報）を鳴らすと決めたら、報告の歓声の
+--   場面（HokokuOto の kanki）で KankiKanri に祝賀・良報の短い歓声を頼む（#138 の PM判断 2026-10-30）。歓声の素材が無い間と
+--   読み込めていない間は、今までどおり法螺貝と専用の金属音を鳴らす。歓声を鳴らした（まとめた）ら、判断の行の音は Kanki
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
@@ -23,6 +26,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local HokokuOto = require(ReplicatedStorage.Shared.HokokuOto)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local KankiKanri = require(script.Parent.KankiKanri)
 local PartyClient = require(script.Parent.PartyClient)
 
 local HokokuOtoKanri = {}
@@ -88,7 +92,10 @@ local function handan(dedokoro: string, hokoku: HokokuOto.Hokoku, kanou: boolean
 		return
 	end
 	if oto then
-		if hokoku.uchitori then
+		local kanki = hokoku.kanki
+		if kanki and KankiKanri.narasu(kanki) then
+			oto = "Kanki"
+		elseif hokoku.uchitori then
 			playUchitori()
 		else
 			SoundPlayer.playUi(oto)
@@ -126,6 +133,7 @@ function HokokuOtoKanri.start()
 		return
 	end
 	started = true
+	KankiKanri.start()
 	PartyClient.changed:Connect(function()
 		local partyState = PartyClient.get()
 		if not partyState or partyState.phase ~= "Battle" then

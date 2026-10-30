@@ -1,4 +1,5 @@
 --!strict
+local Kanki = require("./Kanki")
 local RemoteSchema = require("./RemoteSchema")
 local Title = require("./Title")
 local testkit = require("@testkit")
@@ -28,3 +29,10 @@ test(
 		end
 	end
 )
+
+test("歓声を使う間だけ、タイトル画面に OtoLogic のクレジットを出す", function()
+	expect(Title.creditsOf(false)).toEqual({})
+	expect(Title.creditsOf(true)).toEqual({ "効果音：OtoLogic（CC BY 4.0）／一部編集" })
+	-- 歓声の素材を登録するまでは出さない
+	expect(Title.creditsOf(Kanki.isToroku())).toEqual({})
+end)
