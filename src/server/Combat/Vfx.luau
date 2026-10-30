@@ -4,7 +4,8 @@
 -- パーツはどれも固定し、当たり判定・接触・空間クエリから外す（プレイヤーにも個体にも当たらない）。
 -- 判定に見た目（Config.luau の判定の Mitame）があれば、仮エフェクトの代わりに Vfx.mitame で出す（#49。今は手裏剣セットの
 -- 手裏剣を投げる直線（3段目・5段目・C5・C6）で、武器の手裏剣のモデルを判定1つにつき1枚写して飛ばす。描くのはクライアントの
--- NageShurikenController で、Vfx.mitame は描かずに仮エフェクトだけを止める）。
+-- NageShurikenController で、Vfx.mitame は描かずに仮エフェクトだけを止める）。斬る・蹴る判定の Kiseki もクライアントの
+-- KisekiController が手足に軌跡を引くので描かず、C4 の煙玉の Kemuri と C6 の締めの Shogeki はここで描く。命中には火花（Vfx.hibana）を添える。
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
