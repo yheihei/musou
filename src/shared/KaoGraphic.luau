@@ -31,11 +31,11 @@ KaoGraphic.SIZE = 512
 
 -- 公式原画（NINJAMCP の get_character の image_url から切り抜いた kao.png）
 local genga: { [string]: Genga } = {
-	Jin = { ninja = "#001", assetId = 0 },
-	Torika = { ninja = "#012", assetId = 0 },
-	Sekishusai = { ninja = "#038", assetId = 0 },
-	KanaOni = { ninja = "#005", assetId = 0 },
-	Hayate = { ninja = "#014", assetId = 0 },
+	Jin = { ninja = "#001", assetId = 83032462007569 },
+	Torika = { ninja = "#012", assetId = 94863058497132 },
+	Sekishusai = { ninja = "#038", assetId = 101944848308322 },
+	KanaOni = { ninja = "#005", assetId = 130959948282490 },
+	Hayate = { ninja = "#014", assetId = 82317754071302 },
 }
 
 -- 旧の生成画像（Codex で作った5表情。公式原画を登録するまでの代わりと、戻すときのために残す）
