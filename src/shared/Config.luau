@@ -94,8 +94,9 @@ export type ShapeDef = {
 -- 判定の見た目（#49 の PM判断 2026-10-30）。Shuriken は武器の手裏剣のモデルを判定の直線に沿って飛ばす（直線だけ。
 -- 位置と回転は ShurikenMitame.luau、描くのはクライアントの NageShurikenController で、サーバーは描かない）
 -- Kiseki は斬る・蹴る判定で、サーバーは何も描かず、クライアントが技の手足に短い軌跡を引く（手足と出す間は Kiseki.luau、
--- 引くのは KisekiController）。Kemuri は煙玉の炸裂（球だけ）、Shogeki は地面に広がる衝撃の輪（球だけ）で、どちらもサーバーの
--- Combat/Vfx が判定の半径に合わせて描く（#49 の PM判断 2026-10-30 15:45 の4）
+-- 引くのは KisekiController）。手足を動かすモーションの無い体（Kiseki.ugokuOf）には引かず、サーバーが仮エフェクトを出す。
+-- Kemuri は煙玉の炸裂（球だけ）、Shogeki は地面に広がる衝撃の輪（球だけ）で、どちらもサーバーの Combat/Vfx が判定の半径に
+-- 合わせて描く（#49 の PM判断 2026-10-30 15:45 の4）
 export type Mitame = "Shuriken" | "Kiseki" | "Kemuri" | "Shogeki"
 
 -- 技の判定1つ。発生（Startup）から Delay 秒後に出て、Repeat 回を Interval 秒ごとに繰り返す

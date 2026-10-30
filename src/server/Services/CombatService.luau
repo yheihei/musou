@@ -32,6 +32,10 @@
 --   武器の手裏剣のモデルが1枚、判定の直線に沿って飛ぶ）。見た目だけで、判定の時刻・形・速さ・ダメージ・反応は変えない。
 --   手裏剣はサーバーでは描かず（Vfx.mitame は仮エフェクトだけを止める）、クライアントの NageShurikenController が、行動の
 --   Attribute とサーバーの時間軸（ActionStartedAt + 判定の時刻）から描く（PM判断 2026-10-30 15:45 の3）。判定と命中はここだけが決める
+-- - 斬る・蹴る判定（見た目 Kiseki）は、クライアントの KisekiController が技の手足に軌跡を引くので仮エフェクトを出さない。ただし
+--   プレイヤーの体がその技で手足を動かすモーションを流さないとき（Kiseki.ugokuOf。今は R15 の体の手裏剣セットで、酉花など）は、
+--   クライアントも軌跡を引かないので、今までどおり技の仮エフェクト（仮の板）を出す（#49 の PM判断 2026-10-30 17:45 の1）。
+--   決めるのは行動の始め（perform）で、窓口の SetMotion の差し替えも含める
 -- - 効果音は、技を出したときに技の音（通常攻撃とジャンプ攻撃は Swing、チャージ攻撃は ChargeKogeki、
 --   奥義は Ougi）を、当てたときに Hit を鳴らす。命中の音は1人の攻撃につき Config.Sound.HitInterval 秒に1回まで
 -- - 当てたと決まった体には、白い光（Vfx.hit）に重ねて、攻撃元の側に短い火花（Vfx.hibana）を出す（#49 の PM判断 2026-10-30
@@ -53,6 +57,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Actions = require(ReplicatedStorage.Shared.Actions)
+local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Combo = require(ReplicatedStorage.Shared.Combo)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -61,7 +66,9 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hibana = require(ReplicatedStorage.Shared.Hibana)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Kanki = require(ReplicatedStorage.Shared.Kanki)
+local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
 local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
+local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local OugiHatsudo = require(ReplicatedStorage.Shared.OugiHatsudo)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -297,7 +304,8 @@ end
 -- （届くまでに下忍の個体の体が使い回されたら当てない）。
 -- once を渡すと、そこに入っている敵には当てず、当てた敵を入れる（同じ時刻の判定を1体に1回だけ当てる技）。
 -- waza は技、hajime は行動を始めた時刻で、負荷の記録の間は判定の当てた数と倒した下忍の数を知らせる。
--- look を渡すと、root の向きの代わりにその水平の向きへ出す（地上の攻撃の段。hitLookOf）
+-- look を渡すと、root の向きの代わりにその水平の向きへ出す（地上の攻撃の段。hitLookOf）。
+-- kisekiKari なら、斬る・蹴る判定（見た目 Kiseki）にも技の仮エフェクトを出す（手足を動かすモーションの無い体。kisekiKariOf）
 local function doHit(
 	player: Player,
 	root: BasePart,
@@ -306,7 +314,8 @@ local function doHit(
 	once: { [Model]: boolean }?,
 	waza: string,
 	hajime: number,
-	look: Vector3?
+	look: Vector3?,
+	kisekiKari: boolean?
 )
 	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
 	local base = Hitbox.originOf(root)
@@ -314,8 +323,12 @@ local function doHit(
 		base = { position = base.position, look = look }
 	end
 	local origin = HitShape.rotate(base, hit.Yaw or 0)
-	-- 判定に見た目（Mitame。#49）があれば技の仮エフェクトの代わりにそれを出し、出せなければ仮エフェクトを出す（二重に出さない）
+	-- 判定に見た目（Mitame。#49）があれば技の仮エフェクトの代わりにそれを出し、出せなければ仮エフェクトを出す（二重に出さない）。
+	-- 斬る・蹴る判定は、クライアントが軌跡を引かない体なら仮エフェクトを出す
 	local mitame = hit.Mitame
+	if mitame == Kiseki.MITAME and kisekiKari then
+		mitame = nil
+	end
 	if not (mitame and Vfx.mitame(mitame, shape, origin)) then
 		style.draw(shape, origin)
 	end
@@ -411,15 +424,30 @@ local function steerOf(player: Player, timeline: ActionState.Timeline, label: st
 	}
 end
 
+-- 斬る・蹴る判定（見た目 Kiseki）に技の仮エフェクトを出すか。プレイヤーの体が行動 action（段 step）で手足を動かすモーションを
+-- 流さなければ、クライアントの KisekiController が軌跡を引かないので true（同じ Kiseki.ugokuOf で決める。#49 の PM判断
+-- 2026-10-30 17:45 の1）。体が無ければ判定も出ないので false
+local function kisekiKariOf(player: Player, action: string, step: number?): boolean
+	local character = player.Character
+	if not character then
+		return false
+	end
+	local characterId = PlayerService.getCharacterId(player)
+	local body = Appearance.motionBodyOf(character)
+	return not Kiseki.ugokuOf(MotionPlayer.tests(), characterId, action, step, body)
+end
+
 -- 時刻 t に始めた行動 waza の前進と判定を出し、技の効果音を鳴らす。判定の時刻までに別の行動に変わっていたら出さない。
--- steer を渡すと（地上の攻撃の段）、前進が 0 でも拘束を置き、クライアントが向きの補正と横の調整をする
+-- steer を渡すと（地上の攻撃の段）、前進が 0 でも拘束を置き、クライアントが向きの補正と横の調整をする。
+-- step は通常攻撃の段とチャージ攻撃の C の番号（斬る・蹴る判定の見た目を決める。kisekiKariOf）
 local function perform(
 	player: Player,
 	t: number,
 	timeline: ActionState.Timeline,
 	style: Style,
 	waza: string,
-	steer: Push.Steer?
+	steer: Push.Steer?,
+	step: number?
 )
 	local root = getRoot(player)
 	if root and style.sound then
@@ -442,6 +470,7 @@ local function perform(
 	end
 	-- 同じ時刻の判定を1体に1回だけ当てる技（HitOnce）は、時刻ごとに当てた敵を覚える
 	local hitOnce: { [number]: { [Model]: boolean } }? = if timeline.HitOnce then {} else nil
+	local kisekiKari = kisekiKariOf(player, waza, step)
 	for _, scheduled in ActionState.hits(timeline) do
 		local once: { [Model]: boolean }? = nil
 		if hitOnce then
@@ -453,7 +482,7 @@ local function perform(
 			local current = getRoot(player)
 			if startedAt == t and current then
 				local look = if steer then hitLookOf(current, steer) else nil
-				doHit(player, current, scheduled.hit, style, once, waza, t, look)
+				doHit(player, current, scheduled.hit, style, once, waza, t, look, kisekiKari)
 			end
 		end
 		if scheduled.at <= 0 then
@@ -509,7 +538,7 @@ local function registerActions()
 			local steps = bukishuOf(player).Attack
 			local step = Combo.count(comboOf(player), t, #steps) + 1
 			combos[player] = Combo.advance(step, t, timeline.CancelFrom)
-			perform(player, t, timeline, SLASH, Actions.Attack, steerOf(player, timeline, `Attack {step}`))
+			perform(player, t, timeline, SLASH, Actions.Attack, steerOf(player, timeline, `Attack {step}`), step)
 			return step
 		end,
 	})
@@ -530,7 +559,8 @@ local function registerActions()
 				timeline,
 				CHARGE_KOGEKI,
 				Actions.ChargeKogeki,
-				steerOf(player, timeline, `ChargeKogeki {index}`)
+				steerOf(player, timeline, `ChargeKogeki {index}`),
+				index
 			)
 			return index
 		end,

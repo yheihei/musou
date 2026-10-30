@@ -3,6 +3,7 @@ local ActionState = require("./ActionState")
 local Config = require("./Config")
 local Karada = require("./Karada")
 local Kiseki = require("./Kiseki")
+local Motions = require("./Motions")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -173,4 +174,63 @@ test("帯の両端は、体の側の関節から先の関節への線の割合�
 	expect(soto.y).toBeNear(-2 * kansetsu.sotoWariai)
 	expect(uchi.x).toBe(0)
 	expect(soto.z).toBe(0)
+end)
+
+-- 表 list の key の値を value にして fn を呼び、元に戻す
+local function withMotion(list: any, key: any, value: number, fn: () -> ())
+	local saved = list[key]
+	list[key] = value
+	local ok, err = pcall(fn)
+	list[key] = saved
+	if not ok then
+		error(err, 0)
+	end
+end
+
+test(
+	"手足を動かすモーションの有無は体ごとの ID で決め、ID が 0 の体（R15 の体の手裏剣セット）は軌跡を引かず仮の板にする",
+	function()
+		-- 骨の体の刃は12項目とも公開した ID があるので、斬る・蹴る技は軌跡
+		for action, steps in Kiseki.TEASHI.Shuriken do
+			for step in steps do
+				expect(Kiseki.ugokuOf(nil, "Jin", action, step, "Bone")).toBe(
+					Motions.forAction("Jin", action, step, "Bone") > 0
+				)
+				expect(Kiseki.ugokuOf(nil, "Jin", action, step, "Bone")).toBe(true)
+				-- R15 の体（酉花と、骨の体を読めなかった刃）は R15 の体の ID で決め、骨の体の ID に代えない
+				for _, id in { "Jin", "Torika" } do
+					expect(Kiseki.ugokuOf(nil, id, action, step, "R15")).toBe(
+						Motions.forAction(id, action, step, "R15") > 0
+					)
+				end
+			end
+		end
+		-- 2026-10-30 は R15 の体の手裏剣セットの攻撃のモーションがどれも 0 で、酉花の斬る・蹴る技は仮の板
+		withMotion(Motions.Bukishu.Shuriken.Attack, 1, 0, function()
+			expect(Kiseki.ugokuOf(nil, "Torika", "Attack", 1, "R15")).toBe(false)
+			-- R15 の体にモーションが入れば、自動で軌跡に替わる
+			withMotion(Motions.Bukishu.Shuriken.Attack, 1, 101, function()
+				expect(Kiseki.ugokuOf(nil, "Torika", "Attack", 1, "R15")).toBe(true)
+			end)
+		end)
+		-- 骨の体の ID が 0 なら、骨の体でも仮の板
+		withMotion(Motions.BoneBukishu.Shuriken.ChargeKogeki, 2, 0, function()
+			expect(Kiseki.ugokuOf(nil, "Jin", "ChargeKogeki", 2, "Bone")).toBe(false)
+		end)
+	end
+)
+
+test("窓口の SetMotion で差し替えた技は、ID が 0 の体でも手足が動くとみなす", function()
+	withMotion(Motions.Bukishu.Shuriken.ChargeKogeki, 1, 0, function()
+		local label = Motions.actionLabelOf("Torika", "ChargeKogeki", 1) :: string
+		local tests: { [string]: Motions.MotionTest } = { [label] = { id = 507770239 } }
+		expect(Kiseki.ugokuOf(tests, "Torika", "ChargeKogeki", 1, "R15")).toBe(true)
+		-- 骨の体の差し替えは R15 の体に効かない
+		local boneTests: { [string]: Motions.MotionTest } = { [Motions.testKeyOf(label, "Bone")] = { id = 507770239 } }
+		expect(Kiseki.ugokuOf(boneTests, "Torika", "ChargeKogeki", 1, "R15")).toBe(false)
+		-- 一時 ID だけの差し替えも流す
+		local temp: { [string]: Motions.MotionTest } =
+			{ [label] = { id = 0, content = "f25413323a93d8928c155abc5c7b6abd" } }
+		expect(Kiseki.ugokuOf(temp, "Torika", "ChargeKogeki", 1, "R15")).toBe(true)
+	end)
 end)

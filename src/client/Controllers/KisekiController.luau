@@ -11,6 +11,9 @@
 --   Kiseki.hashiOf の所へ動かす。骨を Trail の端に直接使える（Bone は Attachment の仲間）かを Studio で確かめていないので、
 --   R15 の体と同じ形にした。背面の Studio でも値を確かめられるよう、描画のたびでなく Heartbeat で回す
 -- - 関節が見つからない手足（作りの違う体）には引かない。体が替わったら（再出現）、新しい体で作り直す
+-- - その体がその技で手足を動かすモーションを流さないとき（Kiseki.ugokuOf。今は R15 の体の手裏剣セットで、酉花など）は引かない。
+--   手足が止まったままで軌跡では技が見えないので、サーバーが仮の板を出す（#49 の PM判断 2026-10-30 17:45 の1。二重に出さない）。
+--   引かなかった技は、workspace の Folder の Kiseki（自分の画面にだけある）の Attribute に、回数（Kari）と最後の技（KariWaza）を書く
 -- - 確かめるために、Trail（名前は TRAIL_PREFIX と手足。根元の部品の子）の Attribute に、出した回数（Kaisu）、知るのが遅れて
 --   出せなかった回数（Miokuri）、最後の技（Waza。行動と段）、予定の間（Yotei。行動の開始からの秒の「始め-終わり」）、その技を
 --   知った時と、最後に出し始めた時と止めた時の行動の開始からの秒（Shitta・Hajime・Owari）を書く。サーバーへは複製しないので、
@@ -23,6 +26,7 @@ local RunService = game:GetService("RunService")
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
+local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 
 local KisekiController = {}
 
@@ -30,6 +34,8 @@ local KisekiController = {}
 local TRAIL_PREFIX = "Kiseki"
 local UCHI_SUFFIX = "Uchi"
 local SOTO_SUFFIX = "Soto"
+-- 確かめる値を書く Folder の名前（workspace の子。自分の画面にだけある）
+local FOLDER_NAME = "Kiseki"
 -- 軌跡の色・透明度（出た所から消える所へ）・帯の幅の倍率（同じ）・残る秒数・長さの上限と、新しい節を足す最短の動き
 -- （スタッド）・光り方。白く細く短くして、敵や予兆を覆わない
 local TRAIL_COLOR = ColorSequence.new(Color3.fromRGB(240, 244, 255))
@@ -72,6 +78,9 @@ type Rig = {
 }
 
 local rigs: { [Model]: Rig } = {}
+local container: Folder? = nil
+-- 手足を動かすモーションが無くて引かなかった技の数
+local kariKaisu = 0
 
 -- キャラクターの ID。見た目を当てた後はキャラクターの Attribute に、その前は Player の Attribute にある
 local function characterIdOf(character: Model, player: Player): string
@@ -186,6 +195,20 @@ local function tomeru(rig: Rig, keika: number)
 	end
 end
 
+-- 確かめる値を書く Folder（無ければ作る）
+local function folderOf(): Folder
+	local folder = container
+	if folder and folder.Parent then
+		return folder
+	end
+	local created = Instance.new("Folder")
+	created.Name = FOLDER_NAME
+	created:SetAttribute("Kari", kariKaisu)
+	created.Parent = workspace
+	container = created
+	return created
+end
+
 -- 行動が変わったら、前の行動の軌跡を止め、今の行動で軌跡を引く手足と出す間を読み直す
 local function yominaosu(rig: Rig)
 	local character = rig.character
@@ -197,15 +220,23 @@ local function yominaosu(rig: Rig)
 		return
 	end
 	local step = numberAttribute(character, "ActionStep")
-	local yotei =
-		Kiseki.of(characterIdOf(character, rig.player), action, step, numberAttribute(character, "ActionDuration"))
+	local characterId = characterIdOf(character, rig.player)
+	local yotei = Kiseki.of(characterId, action, step, numberAttribute(character, "ActionDuration"))
 	if not yotei then
+		return
+	end
+	local waza = if step then `{action}{step}` else action
+	-- 手足を動かすモーションの無い体は、サーバーが仮の板を出すので引かない
+	if not Kiseki.ugokuOf(MotionPlayer.tests(), characterId, action, step, Appearance.motionBodyOf(character)) then
+		kariKaisu += 1
+		local folder = folderOf()
+		folder:SetAttribute("KariWaza", `{character.Name} {waza}`)
+		folder:SetAttribute("Kari", kariKaisu)
 		return
 	end
 	rig.yotei = yotei
 	rig.startedAt = startedAt
 	rig.dashita = false
-	local waza = if step then `{action}{step}` else action
 	local mado = string.format("%.3f-%.3f", yotei.mado.from, yotei.mado.to)
 	local shitta = workspace:GetServerTimeNow() - startedAt
 	for _, teashi in yotei.teashi do
@@ -309,6 +340,7 @@ local function mawaru()
 end
 
 function KisekiController.start()
+	folderOf()
 	local function track(player: Player)
 		player.CharacterAdded:Connect(function(character)
 			watch(player, character)

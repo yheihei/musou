@@ -14,12 +14,17 @@
 -- - 軌跡の帯は、手足の先の区間（肘から手首、膝から足首）の uchiWariai から sotoWariai の割合の間に張る（0 が肘・膝、
 --   1 が手首・足首。1 を超えると手首・足首より先）。関節は R15 の体では前腕・すねの部品の関節の Attachment
 --   （<関節>RigAttachment）、骨の体では関節の骨（Karada.JOINTS）
+-- - 軌跡を引くのは、その体がその技で手足を動かすモーションを流すときだけ（ugokuOf）。流さない体（今は R15 の体の手裏剣セットで、
+--   攻撃のモーションの ID がどれも 0。酉花と、骨の体を読めなかった刃）は手足が止まったままで、軌跡では技が見えないので、
+--   クライアントは引かず、サーバーが判定の形の仮の板（Combat/Vfx.shape）を出す（#49 の PM判断 2026-10-30 17:45 の1。
+--   1d8f4a1 で仮の板を止めたのが R15 の体にも及び、空振りがほぼ見えなくなっていた）。モーションが入れば自動で軌跡に替わる
 
 local ActionState = require("./ActionState")
 local Characters = require("./Characters")
 local Config = require("./Config")
 local Karada = require("./Karada")
 local KogekiYotei = require("./KogekiYotei")
+local Motions = require("./Motions")
 
 local Kiseki = {}
 
@@ -102,6 +107,20 @@ function Kiseki.teashiOf(bukishu: string?, action: string, step: number?): { Tea
 		return nil
 	end
 	return list[step]
+end
+
+-- 体 body のキャラクター characterId が、行動 action（段 step）で手足を動かすモーションを流すか。窓口の SetMotion の差し替え
+-- tests を含め、MotionController と同じ選び方（Motions.chooseAction）で流すものがあれば true。false の体には軌跡を引かず、
+-- サーバーが仮の板を出す（サーバーの CombatService とクライアントの KisekiController が同じ値で決め、二重に出さない）
+function Kiseki.ugokuOf(
+	tests: { [string]: Motions.MotionTest }?,
+	characterId: string,
+	action: string,
+	step: number?,
+	body: Motions.Body
+): boolean
+	local content = Motions.chooseAction(tests, characterId, action, step, body)
+	return content ~= nil
 end
 
 -- 伸び縮みさせたタイムライン timeline で、見た目 Kiseki の判定の軌跡を出す間。base は伸び縮みさせる前のタイムライン
