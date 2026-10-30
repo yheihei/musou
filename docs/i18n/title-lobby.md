@@ -1,15 +1,20 @@
 # タイトル画面とロビーの文言
 
-タイトル画面・ロビーの非公式の表記・待機中の表示と、サーバーが満員のときの切断の文。
-出典の行は `210076b` の時点のもの。
+タイトル画面（効果音のクレジットを含む）・ロビーの非公式の表記・待機中の表示と、サーバーが満員のときの切断の文。
+出典の行は `210076b` の時点のもの（`26e757b` で足した `Title.Credit` は `26e757b` の時点のもの。ずれた行は README の「差分の追跡」）。
 列と状態の意味は [README](README.md) にある。
 
 ## タイトル画面
+
+#138 の `26e757b`（PM判断 2026-10-30）から、祝賀・良報の音に OtoLogic の歓声（CC BY 4.0）を使う間は、はじめるの下にクレジットを1行出す（`Title.creditsOf`）。
+`26e757b` では素材が未登録で、窓口の `SetKankiShiken` で試す間だけ出た。
+`e0bc177` で素材を登録したので、入室したときのタイトル画面にいつも出る（`Config.luau` の Kanki 節の Id を nil に戻すと出さない）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `Title.Name` | タイトル画面の題 | クリプト忍者バトルロイヤル | Crypto Ninja Battle Royale | なし | `src/shared/Title.luau:14,15` | 訳案 | 題は仮（#148）で、正式な英題は決まっていない、英語の題はコードにあり今は副題として出している、誤解のおそれは下の「題の英語（#148）」 |
 | `Title.Hajimeru` | タイトル画面のボタン | はじめる | Start | なし | `src/client/Controllers/TitleController.luau:44,237` | 訳案 | キーボードでは全角空白に続けてキーの表記を出す（はじめる　Enter） |
+| `Title.Credit` | タイトル画面のはじめるの下のクレジット（歓声の素材を使う間だけ） | 効果音：OtoLogic（CC BY 4.0）／一部編集 | Sound effects: OtoLogic (CC BY 4.0) / Partially edited | なし | `src/shared/Kanki.luau:46` | 訳案 | `26e757b` で足した、配布元の OtoLogic とライセンスの名前 CC BY 4.0 は訳さない、CC BY 4.0 が求める変更の表示なので Partially edited は省かない、文は `Kanki.CREDIT` で `Title.creditsOf` が返し `TitleController.luau` の `refreshCredit` がタイトル画面を開くたびに書く、18px で折り返す行、英語は約463px、日本語は約365px（README の「足した文言」） |
 
 ## 題の英語（#148）
 
