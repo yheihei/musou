@@ -8,6 +8,8 @@
 --   組んだ体は ServerStorage.KaradaKumi に置く（メッシュと骨は kensho/meshy-rig/tools/testplay_jin.luau の buildJin と同じ組み方。
 --   テストプレイで刃を StarterCharacter にしていた試作の手順は、これに替えて道具から外した）
 -- - 立つ高さ・名札・武器は、出現した後に Appearance が骨の体として整える（isBoneBody）
+-- - 体のモデルの縮尺は取り込み縮尺のまま残す（モーションの移動の量がこの縮尺で縮む）。Humanoid の歩きの加速と減速も
+--   この縮尺で弱まるので、自分のクライアントの KaradaIdoController が R15 の体にそろえる（KaradaIdo.luau）
 -- - イベントシーンの役者の雛形（EventSceneService）も、組んだ体の写しで作る。EventSceneService.start は start より先に呼ばれ
 --   （init.server.luau）、組むのを待たずに雛形を作るので、組み終えたことを assembled で知らせ、待たない readyBodyOf で引かせる
 -- - 組めなかった型紙（メッシュを読めない・骨が足りないなど）は warn して、そのキャラクターは R15 の体で出す

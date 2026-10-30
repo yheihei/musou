@@ -605,6 +605,7 @@ export type AppearanceSection = {
 	BoneHipHeight: number,
 	BoneRootSize: { number },
 	BoneFallMargin: number,
+	BoneIdoKasoku: number,
 }
 
 -- 出来事1種類ぶんの士気の上下の量
@@ -3046,6 +3047,11 @@ local Config: Config = {
 		-- （workspace.FallenPartsDestroyHeight）のこれだけ上まで来たら体力を 0 にする（KaradaService）。
 		-- 2026-10-30 の Studio で、余裕 100 なら消える前にサーバーが気づいて（体の消える高さ -500 に対して -406 で）倒れた
 		BoneFallMargin = 100,
+		-- 骨の体の自分のキャラクターの、歩きの加速と減速（スタッド/秒²。KaradaIdo.luau）。骨の体はモデルの縮尺（刃は 1/34）で
+		-- Humanoid の加速と減速が毎秒約 24.5 に弱まるので、水平の速さを目標の速さへこの量で寄せる。2026-10-30 の Studio で
+		-- R15 の体（酉花）は1フレーム目に 16.3、2フレームで全速（26）になり、離して2フレームで止まった。60 fps で1フレームに
+		-- 約 16.7 寄せ、R15 の体と同じく2フレームで全速・止まるように決めた仮の値
+		BoneIdoKasoku = 1000,
 	},
 
 	-- 頭上の名札（上忍・首領の個体とプレイヤーのキャラクターの名前）が画面の上で重なるときだけ、名前の文字を上へずらし、
