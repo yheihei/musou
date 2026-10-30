@@ -1067,11 +1067,14 @@ local SNAPSHOT = {
 		Down = 1,
 		GetUp = 0.5,
 		JoninScale = 0.5,
-		JoninFlinchScale = 0,
 		FlinchPush = 0.5,
 		JoninFlinchPush = 0.25,
 		FlinchPushTime = 0.12,
 		RockSlideOff = 10,
+	},
+	Hirumi = {
+		Jonin = { Byo = 0.3, Gendo = 1.5, Taisei = 2, Tsunagi = 1, Kaeshi = 0.3 },
+		Shuryo = { Byo = 0.25, Gendo = 0.8, Taisei = 3, Tsunagi = 1.5, Kaeshi = 0.1 },
 	},
 	EnemyAI = {
 		AggroRange = 80,
@@ -1252,6 +1255,7 @@ local SNAPSHOT = {
 				YobiDosa = 1.2,
 				Active = 0.1,
 				Recovery = 1,
+				Taeru = true,
 				Hits = {
 					{
 						Shape = { Kind = "Sector", Radius = 14, Angle = 360, Height = 10 },
@@ -1268,6 +1272,7 @@ local SNAPSHOT = {
 				Active = 0.2,
 				Recovery = 0.9,
 				Saegirareru = true,
+				Taeru = true,
 				Hits = {
 					{
 						Shape = { Kind = "Box", Range = 22, Width = 6 },

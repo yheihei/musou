@@ -20,7 +20,6 @@ local PARAMS: Trajectory.Params = {
 	Down = 1,
 	GetUp = 0.5,
 	JoninScale = 0.5,
-	JoninFlinchScale = 0,
 	FlinchPush = 0.5,
 	JoninFlinchPush = 0.25,
 	FlinchPushTime = 0.12,

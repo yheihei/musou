@@ -2,12 +2,17 @@
 -- 攻撃を受けた NPC の個体の反応。両軍の下忍の個体と窓口で出した敵（EnemyService）と、上忍・首領の個体（JoninKotaiService）が共有する。
 -- 数値は Config.luau の EnemyReaction 節、吹き飛びと打ち上げの軌道は ReplicatedStorage.Shared.Trajectory にある。
 --
--- - のけぞりの攻撃を地上で受けると、Flinch 秒だけ動かず攻撃もしない。秒数には個体ごとの倍率（flinchScale）を掛け、
---   0 ならのけぞらない（上忍と首領は Config.luau の JoninFlinchScale）
--- - のけぞりの攻撃を地上で受けると、のけぞるかによらず、攻撃元から離れる向きへ個体ごとの距離（pushDistance。下忍は
---   EnemyReaction 節の FlinchPush、上忍と首領は JoninFlinchPush）を FlinchPushTime 秒で押し戻す（#99 の PM判断 2026-10-23。
---   計算は ReplicatedStorage.Shared.Oshimodoshi）。押し戻しは移動だけで、反応の状態（busy）にしないので、上忍と首領の型は
---   続く。固定せずに、HumanoidRootPart にフレームごとの差分を足して動かす（歩く・向き直すほかの書き込みと重なっても打ち消さない）。
+-- - のけぞりの攻撃を地上で受けると、下忍は Flinch 秒だけ動かず攻撃もしない（最中に受けたら、受けた時刻から Flinch 秒やり直す）
+-- - 上忍と首領（個体ののけぞりの窓 hirumi を渡した体。Config.luau の Hirumi 節）は、地上でのけぞりの攻撃を受けたら、
+--   ReplicatedStorage.Shared.Hirumi が決めた時刻までのけぞる。1つの連なりでのけぞった秒数の合計を使い切った後の踏ん張る間と、
+--   明示的に耐える間（react の taeru。耐える型と、踏ん張る間に出し始めた型の判定の終わりまで）は、のけぞらずに押し戻しもせず
+--   踏ん張る（#99 の PM判断 2026-10-30「敵がひるまない」）。下忍の体の斬り（react の oshiDake。単騎の上忍。#102）では
+--   のけぞらせず、押し戻すだけにする（今までどおり）。吹き飛び・打ち上げの後の起き上がりが明けたら、窓に知らせる（連なりの続き）
+-- - のけぞりの攻撃を地上で受けると、踏ん張るとき（下の鬼神化と、上忍と首領の踏ん張る間）のほかは、攻撃元から離れる向きへ
+--   個体ごとの距離（pushDistance。下忍は EnemyReaction 節の FlinchPush、上忍と首領は JoninFlinchPush）を FlinchPushTime 秒で
+--   押し戻す（#99 の PM判断 2026-10-23。計算は ReplicatedStorage.Shared.Oshimodoshi）。押し戻しは移動だけで、反応の状態（busy）は
+--   のけぞりが決める（下忍の体の斬りを受けた上忍と首領は、押し戻されるだけで型を続ける）。
+--   固定せずに、HumanoidRootPart にフレームごとの差分を足して動かす（歩く・向き直すほかの書き込みと重なっても打ち消さない）。
 --   押し戻す向きの壁（受ける側の衝突のグループで止まる面。地面や建物・道の障壁・受ける側の軍を止める落石の岩）までの距離を
 --   始めに1回だけ光線で測り、体の半径を残して打ち切る（壁を抜けない。打ち切るのは距離だけで、ダメージは足さない）。
 --   押し戻しの間に次の当たりを受けたら、そこから押し直す。飛ぶ・倒れる・消えるときは押し戻しをやめる
@@ -49,6 +54,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local Hirumi = require(ReplicatedStorage.Shared.Hirumi)
 local Oshimodoshi = require(ReplicatedStorage.Shared.Oshimodoshi)
 local Trajectory = require(ReplicatedStorage.Shared.Trajectory)
 local Vfx = require(script.Parent.Vfx)
@@ -106,8 +112,12 @@ export type Body = {
 	lieHeight: number,
 	-- 吹き飛び・打ち上げ・浮かせ直しの初速に掛ける倍率
 	scale: number,
-	-- のけぞりの秒数に掛ける倍率。0 ならのけぞらない
-	flinchScale: number,
+	-- 上忍と首領ののけぞりの窓（Config.luau の Hirumi 節の Jonin か Shuryo）。nil なら下忍（EnemyReaction 節の Flinch 秒のけぞる）
+	hirumi: Config.HirumiDef?,
+	-- のけぞりの窓の状態と、最後に地上でのけぞりの攻撃を受けたときの決め方と時刻、決め方ごとの回数（窓口の確認用）
+	hirumiJotai: Hirumi.Jotai,
+	hirumiSaigo: { kimekata: Hirumi.Kimekata, at: number }?,
+	hirumiKazu: { [Hirumi.Kimekata]: number },
 	-- 地上でのけぞりの攻撃を受けたときに押し戻す距離（スタッド）。0 なら押し戻さない
 	pushDistance: number,
 	-- 水平の半径（押し戻しで壁の手前に残す）
@@ -132,6 +142,14 @@ export type Body = {
 	onStateChanged: ((state: State?, previous: State?) -> ())?,
 }
 
+-- 攻撃を受けた反応の決め方に添えるもの（上忍と首領の地上ののけぞりの窓で使う）
+export type ReactOptions = {
+	-- 明示的に耐える間か（耐える型と、踏ん張る間に出し始めた型の判定の終わりまで。のけぞらずに踏ん張る）
+	taeru: boolean?,
+	-- のけぞらせず、押し戻すだけにするか（下忍の体の斬り。単騎の上忍。#102）
+	oshiDake: boolean?,
+}
+
 -- 攻撃を当てたときの反応の中身
 export type Hit = {
 	reaction: Config.Reaction,
@@ -146,7 +164,7 @@ export type Options = {
 	-- 倒れているときの、地面から HumanoidRootPart の中心までの高さ。省くと LIE_HEIGHT
 	lieHeight: number?,
 	scale: number?,
-	flinchScale: number?,
+	hirumi: Config.HirumiDef?,
 	-- 押し戻す距離。省くと EnemyReaction 節の FlinchPush（下忍）
 	pushDistance: number?,
 	-- 水平の半径。省くと HumanoidRootPart の幅の半分
@@ -213,7 +231,10 @@ function Hanno.newBody(model: Model, humanoid: Humanoid, root: BasePart, options
 		standHeight = humanoid.HipHeight + root.Size.Y / 2,
 		lieHeight = o.lieHeight or LIE_HEIGHT,
 		scale = o.scale or 1,
-		flinchScale = o.flinchScale or 1,
+		hirumi = o.hirumi,
+		hirumiJotai = Hirumi.new(),
+		hirumiSaigo = nil,
+		hirumiKazu = { Hirumu = 0, Taisei = 0, Taeru = 0 },
 		pushDistance = o.pushDistance or Config.EnemyReaction.FlinchPush,
 		radius = o.radius or math.max(root.Size.X, root.Size.Z) / 2,
 		oshi = nil,
@@ -483,6 +504,10 @@ local function update(body: Body, now: number, excluded: { Instance })
 		setState(body, nil)
 		reacting[body] = nil
 		release(body)
+		-- 上忍と首領ののけぞりの連なりは、起き上がりが明けてから Tsunagi 秒の中に受けたら続く
+		if body.hirumi then
+			body.hirumiJotai = Hirumi.aketa(body.hirumiJotai, now)
+		end
 	end
 end
 
@@ -612,8 +637,11 @@ end
 -- 攻撃を受けた反応を始める。noFlinch なら、のけぞりの反応だけ起こさない（吹き飛びと打ち上げは受ける）。
 -- 地上でのけぞりの攻撃を受けたら押し戻す（noFlinch なら押し戻さずに踏ん張る。Oshimodoshi.kimeru）。
 -- noFlinch で空中でのけぞりの攻撃を受けたら、浮かせ直さずに今の軌道のまま落とす（Trajectory.hitVelocity が nil を返し、
--- 飛んでいる間は押し戻しも踏ん張りもしない。#99 の PM判断 2026-10-28。前は noFlinch を見る前に初速を決め、上へ浮かせ直した）
-function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?)
+-- 飛んでいる間は押し戻しも踏ん張りもしない。#99 の PM判断 2026-10-28。前は noFlinch を見る前に初速を決め、上へ浮かせ直した）。
+-- 上忍と首領（hirumi を渡した体）が地上でのけぞりの攻撃を受けたら、のけぞるか踏ん張るかをのけぞりの窓（Hirumi.kimeru）で決め、
+-- その決め方を返す（ほかは nil）。options の taeru は明示的に耐える間か、oshiDake はのけぞらせず押し戻すだけにするか
+-- （下忍の体の斬り）
+function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, options: ReactOptions?): Hirumi.Kekka?
 	local state = body.state
 	local airborne = state ~= nil and state.kind == "Air"
 	local params = Config.EnemyReaction
@@ -641,19 +669,39 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?)
 	local kimekata = Oshimodoshi.kimeru(hit.reaction, kind, body.humanoid.Health > 0, noFlinch == true)
 	if kimekata == "Funbari" then
 		funbari(body, hit.origin, now)
-		return
+		return nil
 	elseif kimekata ~= "Oshi" then
-		return
+		return nil
 	end
-	-- 攻撃の中断（のけぞり）と移動（押し戻し）は別に決める。上忍と首領はのけぞらず（型も続け）、押し戻しだけ受ける
-	local seconds = params.Flinch * body.flinchScale
-	if seconds > 0 then
+	-- 攻撃の中断（のけぞり）と移動（押し戻し）は別に決める
+	local o = options or {}
+	local hirumi = body.hirumi
+	local untilTime: number? = nil
+	local kekka: Hirumi.Kekka? = nil
+	if not hirumi then
+		-- 下忍は Flinch 秒のけぞる
+		untilTime = now + params.Flinch
+	elseif not o.oshiDake then
+		-- 上忍と首領は、のけぞりの窓で決める。踏ん張るなら押し戻さない
+		local decided = Hirumi.kimeru(hirumi, body.hirumiJotai, now, o.taeru == true)
+		kekka = decided
+		body.hirumiJotai = decided.jotai
+		body.hirumiSaigo = { kimekata = decided.kimekata, at = now }
+		body.hirumiKazu[decided.kimekata] += 1
+		if decided.kimekata ~= "Hirumu" then
+			funbari(body, hit.origin, now)
+			return decided
+		end
+		untilTime = decided.akeru
+	end
+	if untilTime then
 		Hanno.stopWalking(body)
-		setState(body, { kind = "Flinch", startedAt = now, untilTime = now + seconds, trajectory = nil })
+		setState(body, { kind = "Flinch", startedAt = now, untilTime = untilTime, trajectory = nil })
 	end
 	if not body.root.Anchored then
 		startPush(body, hit.origin, now)
 	end
+	return kekka
 end
 
 -- 反応の最中か（近づくことも攻撃することもしない）。のけぞりが明けていたら外して false を返す
@@ -690,6 +738,39 @@ function Hanno.oshiKirokuOf(body: Body, now: number): { kyori: number, ugoki: nu
 		ugoki = round(kiroku.ugoki),
 		funbari = kiroku.funbari,
 		mae = round(now - kiroku.at),
+	}
+end
+
+-- 上忍と首領ののけぞりの窓の状態（踏ん張る間に出し始めた型を判定の終わりまで耐えさせるのに使う）
+function Hanno.hirumiJotaiOf(body: Body): Hirumi.Jotai
+	return body.hirumiJotai
+end
+
+-- 上忍と首領ののけぞりの窓の記録（窓口の確認用）。のけぞりの窓の無い体（下忍）は nil。秒は 0.01 秒で丸める。
+-- 最後に地上でのけぞりの攻撃を受けたときの決め方 saigo（Hirumu・Taisei・Taeru）と受けてからの秒数 mae、のけぞりの残り nokori、
+-- 踏ん張る間の残り taisei、今の連なりでのけぞった秒数の合計 tsumi と回数 kaisu、連なりが続いているか tsuzuku、
+-- 決め方ごとの回数 kazu（出てからの合計）
+function Hanno.hirumiKirokuOf(body: Body, now: number): { [string]: any }?
+	local hirumi = body.hirumi
+	if not hirumi then
+		return nil
+	end
+	local function round(value: number): number
+		return math.round(value * 100) / 100
+	end
+	local jotai = body.hirumiJotai
+	local saigo = body.hirumiSaigo
+	local state = body.state
+	local nokori = if state and state.kind == "Flinch" then math.max(state.untilTime - now, 0) else 0
+	return {
+		saigo = if saigo then saigo.kimekata else nil,
+		mae = if saigo then round(now - saigo.at) else nil,
+		nokori = round(nokori),
+		taisei = round(math.max(jotai.taiseiMade - now, 0)),
+		tsumi = round(jotai.tsumi),
+		kaisu = jotai.kaisu,
+		tsuzuku = Hirumi.tsuzuku(hirumi, jotai, now),
+		kazu = table.clone(body.hirumiKazu),
 	}
 end
 

@@ -253,11 +253,25 @@ export type EnemyReactionSection = {
 	Down: number,
 	GetUp: number,
 	JoninScale: number,
-	JoninFlinchScale: number,
 	FlinchPush: number,
 	JoninFlinchPush: number,
 	FlinchPushTime: number,
 	RockSlideOff: number,
+}
+
+-- 上忍と首領の個体ののけぞりの窓（#99 の PM判断 2026-10-30）。のけぞる秒、のけぞりの合計の上限、上限の後に踏ん張る秒、
+-- 連なりを続ける間、踏ん張る間に入った後に次の型を選べるまでの秒。決め方は Hirumi.luau
+export type HirumiDef = {
+	Byo: number,
+	Gendo: number,
+	Taisei: number,
+	Tsunagi: number,
+	Kaeshi: number,
+}
+
+export type HirumiSection = {
+	Jonin: HirumiDef,
+	Shuryo: HirumiDef,
 }
 
 -- 下忍の体（実体化圏の両軍の下忍の個体と、窓口で出した敵）の動き
@@ -382,6 +396,9 @@ export type KataDef = {
 	-- true なら、岩と道の障壁の壁に遮られる型（#91）。判定を出す位置から見通せない相手（狙う相手を選ぶときと同じ見通し）には
 	-- 当たらない。無ければ形に入った相手すべてに当たる
 	Saegirareru: boolean?,
+	-- true なら、明示的に耐える型（#99 の PM判断 2026-10-30）。予備動作から判定の終わり（Active の終わり）まで、のけぞりの攻撃で
+	-- のけぞらずに踏ん張る（Hirumi.luau）。無ければ、のけぞりの攻撃でのけぞり、型をやめる
+	Taeru: boolean?,
 }
 
 -- 上忍と首領の個体の戦い方。狙う相手を選んで間合いまで近づき、型を出す
@@ -1063,6 +1080,7 @@ export type Config = {
 	Genin: EnemySection,
 	Jonin: EnemySection,
 	EnemyReaction: EnemyReactionSection,
+	Hirumi: HirumiSection,
 	EnemyAI: EnemyAISection,
 	KogekiToken: KogekiTokenSection,
 	CameraView: CameraViewSection,
@@ -2288,7 +2306,7 @@ local Config: Config = {
 	},
 
 	-- 敵が攻撃を受けたときの反応。吹き飛びと打ち上げは物理演算に任せず、初速と重力から軌道を決める（Trajectory.luau）。
-	-- 着地したらダウンし、しばらくして起き上がる。上忍は反応を弱める倍率で短く飛び、のけぞりにくい。
+	-- 着地したらダウンし、しばらくして起き上がる。上忍は反応を弱める倍率で短く飛ぶ。上忍と首領ののけぞりは Hirumi 節。
 	-- 地上ののけぞりの攻撃では、攻撃元から離れる向きへ小さく押し戻す（下忍より上忍・首領を短く）
 	EnemyReaction = {
 		Gravity = 120, -- 吹き飛びと打ち上げで落ちる加速度（スタッド/秒²）
@@ -2297,14 +2315,13 @@ local Config: Config = {
 		LaunchDrift = 0.15, -- 打ち上げの横向きの初速。技の Knockback に掛ける
 		AirLift = 16, -- 空中でのけぞりの攻撃を受けたときに浮かせ直す上向きの初速（スタッド/秒）。追撃で浮かせ続ける
 		AirDrift = 3, -- 空中でのけぞりの攻撃を受けたときの横向きの初速（スタッド/秒）
-		Flinch = 0.35, -- 地上でのけぞって、動けず攻撃もしない秒数
+		Flinch = 0.35, -- 下忍が地上でのけぞって、動けず攻撃もしない秒数（上忍と首領は Hirumi 節）
 		Down = 1, -- 着地してから起き上がり始めるまでの秒数
 		GetUp = 0.5, -- 起き上がりの秒数
 		JoninScale = 0.5, -- 上忍の吹き飛び・打ち上げ・浮かせ直しの初速に掛ける倍率（飛ぶ距離は下忍の 0.25 倍）
-		JoninFlinchScale = 0, -- 上忍ののけぞりの秒数に掛ける倍率。0 なら通常攻撃ではのけぞらない
 		-- 地上でのけぞりの攻撃（通常の当たり）を受けたときの押し戻し（#99 の PM判断 2026-10-23。PM の未検証の仮の値）。
-		-- 攻撃元から離れる向きへ FlinchPushTime 秒で動かす（Oshimodoshi.luau）。動かすだけで、攻撃の中断は Flinch と
-		-- JoninFlinchScale が決める（上忍と首領はのけぞらず、型も続ける）。のけぞらない状態（鬼神化）は押し戻さずに踏ん張る
+		-- 攻撃元から離れる向きへ FlinchPushTime 秒で動かす（Oshimodoshi.luau）。動かすだけで、攻撃の中断は下忍は Flinch、
+		-- 上忍と首領は Hirumi 節が決める。のけぞらない状態（鬼神化）と、上忍と首領が踏ん張る間は押し戻さずに踏ん張る
 		FlinchPush = 0.5, -- 下忍（両軍の下忍の個体と窓口で出した下忍）を押し戻す距離（スタッド）
 		JoninFlinchPush = 0.25, -- 上忍と首領（と窓口で出した上忍）を押し戻す距離（スタッド）
 		FlinchPushTime = 0.12, -- 押し戻す秒数
@@ -2312,6 +2329,33 @@ local Config: Config = {
 		-- 速さの下限（スタッド/秒）。岩は上に足場の無い作りなので、頂に乗って止まらずに岩の外へ滑り落ちる（#99 の PM判断
 		-- 2026-10-23「永続落石を抜けない」。開発の仮の値）。切り立った面では、体の半径だけ岩から離して面に沿って落とす
 		RockSlideOff = 10,
+	},
+
+	-- 上忍と首領の個体（と窓口で出した上忍）ののけぞりの窓（#99 の PM判断 2026-10-30 本人プレイフィードバック「敵がひるまない。
+	-- ひるむようにしてほしい、戦いにくい」。開発の仮の値）。決め方は Hirumi.luau、体を動かすのは Combat/Hanno。
+	-- 地上でのけぞりの攻撃を受けたら Byo 秒のけぞり（動かず、出している型をやめる。最中に受けたら受けた時刻から Byo 秒へ延ばす）、
+	-- 1つの連なりでのけぞった秒数の合計が Gendo 以上になったら、明けてから Taisei 秒はのけぞらずに踏ん張る（足元の輪と火花。
+	-- 殴り続けても同じのけぞりを延ばし続けない）。連なりは、最後の反応（のけぞり・起き上がり）が明けてから Tsunagi 秒の中に
+	-- 次ののけぞりを受けたら続く。踏ん張る間に入ったら、のけぞりが明けてから Kaeshi 秒で次の型を選べ、踏ん張る間に出し始めた型と
+	-- 明示的に耐える型（Kata 節の Taeru）は判定の終わりまで踏ん張る（反撃の機会を残す）。鬼神化はいつも踏ん張る。
+	-- 吹き飛び・打ち上げはいつでも受ける。下忍の体の斬り（単騎の上忍。#102）は今までどおり押し戻すだけで、のけぞらせない。
+	-- プレイヤーの通常攻撃の段は 0.26〜0.36 秒ごとに当たるので、Byo はその間隔ほどにし、続けて当てている間は止まり、1拍休むと動ける。
+	-- 首領は通常の上忍より、のけぞりを短く、合計の上限を早く、踏ん張る間を長く、反撃を早くする（同じ結果にそろえない）
+	Hirumi = {
+		Jonin = {
+			Byo = 0.3, -- のけぞる秒数（下忍の EnemyReaction 節の Flinch 0.35 より少し短く）
+			Gendo = 1.5, -- 1つの連なりでのけぞれる秒数の合計（通常攻撃の段 4〜5 回ほど）
+			Taisei = 2, -- 合計を使い切った後に踏ん張る秒数（袈裟斬り1回 1.2 秒が出し切れる長さ）
+			Tsunagi = 1, -- 最後の反応が明けてから、この秒数の中に次ののけぞりを受けたら連なりを続ける
+			Kaeshi = 0.3, -- 踏ん張る間に入ったら、のけぞりが明けてからこの秒数で次の型を選べる
+		},
+		Shuryo = {
+			Byo = 0.25,
+			Gendo = 0.8, -- 通常攻撃の段 2〜3 回ほど
+			Taisei = 3,
+			Tsunagi = 1.5,
+			Kaeshi = 0.1,
+		},
 	},
 
 	-- 下忍の体（実体化圏の両軍の下忍の個体と、窓口で出した敵）の動き。敵軍の体は近くのプレイヤーへ近づいて攻撃する。
@@ -2587,13 +2631,15 @@ local Config: Config = {
 		},
 		-- 首領だけが出す型
 		Shuryo = {
-			-- 大地割り。長く構えてから地面を割り、周りをまとめて打ち上げる
+			-- 大地割り。長く構えてから地面を割り、周りをまとめて打ち上げる。構えから判定の終わりまで踏ん張る（#99 の PM判断 2026-10-30
+			-- 「首領の強攻撃」。避けて後隙を突けばのけぞる）
 			Daichiwari = {
 				Maai = 8,
 				Weight = 3,
 				YobiDosa = 1.2,
 				Active = 0.1,
 				Recovery = 1,
+				Taeru = true,
 				Hits = {
 					{
 						Shape = { Kind = "Sector", Radius = 14, Angle = 360, Height = 10 },
@@ -2603,7 +2649,8 @@ local Config: Config = {
 					},
 				},
 			},
-			-- 衝撃波。前へ遠くまで届く衝撃波で吹き飛ばす。岩と道の障壁の壁の向こうの相手には当たらない（#91 の PM判断 2026-10-29 朝）
+			-- 衝撃波。前へ遠くまで届く衝撃波で吹き飛ばす。岩と道の障壁の壁の向こうの相手には当たらない（#91 の PM判断 2026-10-29 朝）。
+			-- 構えから判定の終わりまで踏ん張る（#99 の PM判断 2026-10-30「首領の強攻撃」）
 			Shogekiha = {
 				Maai = 18,
 				Weight = 2,
@@ -2611,6 +2658,7 @@ local Config: Config = {
 				Active = 0.2,
 				Recovery = 0.9,
 				Saegirareru = true,
+				Taeru = true,
 				Hits = {
 					{
 						Shape = { Kind = "Box", Range = 22, Width = 6 },

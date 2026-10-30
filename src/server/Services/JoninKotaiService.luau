@@ -20,9 +20,14 @@
 --   戦う相手がいなければ、データが戻る位置（JoninService.homeOf。率いる部隊の位置、首領は本陣の中心）から
 --   HomeRadius より離れたら歩いて戻る
 -- - 攻撃を受けたら（JoninService.damaged）、反応（Combat/Hanno）を始める。上忍と首領は Config.luau の
---   EnemyReaction 節の JoninScale で短く飛び、JoninFlinchScale でのけぞりを弱める。地上ののけぞりの攻撃では、のけぞらずに
---   JoninFlinchPush だけ押し戻され、型は続ける（#99 の PM判断 2026-10-23）。のけぞらない状態（秘計の鬼神化）かは
---   addNoFlinchProvider で登録した関数に聞き、その間は押し戻されずに踏ん張る（当たったが耐えた仮エフェクトを出す）。
+--   EnemyReaction 節の JoninScale で短く飛ぶ。地上ののけぞりの攻撃では、のけぞりの窓（ReplicatedStorage.Shared.Hirumi。
+--   通常の上忍は Config.luau の Hirumi 節の Jonin、首領は Shuryo）でのけぞるか踏ん張るかを決める（#99 の PM判断 2026-10-30
+--   「敵がひるまない。ひるむようにしてほしい」）。のけぞったら JoninFlinchPush だけ押し戻され、出している型をやめる。
+--   1つの連なりでのけぞった秒数の合計を使い切ったら、しばらく踏ん張り（足元の輪と火花）、のけぞりが明けてから Kaeshi 秒で
+--   次の型を選べる（反撃の機会を残す）。踏ん張る間に出し始めた型と、明示的に耐える型（Kata 節の Taeru。首領の大地割りと
+--   衝撃波）は、予備動作から判定の終わりまで踏ん張る（後隙はのけぞる）。下忍の体の斬りでは、のけぞらずに押し戻されるだけで、
+--   型は続ける（今までどおり）。のけぞらない状態（秘計の鬼神化）かは addNoFlinchProvider で登録した関数に聞き、その間は
+--   押し戻されずに踏ん張る（当たったが耐えた仮エフェクトを出す）。
 --   空中でのけぞりの攻撃を受けても浮かせ直さず、今の軌道のまま落ちる（#99 の PM判断 2026-10-28）
 -- - 倒れたら（JoninService.defeated）、その場に倒れ、CorpseLifetime 秒後に消える。倒れた上忍と首領は出さない
 -- - 奈落に落ちた個体は消し、データの位置を最後に足が床に着いて立っていた位置（無ければ戻る位置）へ戻す（近くにプレイヤーが
@@ -62,7 +67,7 @@
 --   届く時には確かめ直さない。ほかの型（袈裟斬り・連斬・旋風・大地割り）は今までどおり形に入った相手すべてに当たる。
 --   拠点を攻撃する型の耐久の減りは、どの型も今までどおり判定の時刻ごとに数える
 -- - 型の時間は攻撃の速さで割る。型を出し終えたら、Interval 秒（に乱数の秒数を足した後）に次の型を選ぶ
--- - 型の最中に吹き飛びか打ち上げを受けたら、型をやめる。のけぞりの攻撃（通常攻撃）ではのけぞらず、型を続ける
+-- - 型の最中に吹き飛びか打ち上げを受けるか、のけぞったら、型をやめる。踏ん張ったら型を続ける
 -- - 型のモーションは、武器種の行動のモーションを流用し（Motions.forKata）、個体の Animator で再生する（ID が 0 なら再生しない）。
 --   その項目の取得元の区間（Motions.sourceForKata）を型の長さに合わせて流し、区間の終わりで止める（MotionPlayer）。
 --   窓口の SetMotion で差し替えた武器種の項目は、差し替えの ID と区間で流す。ID と差し替えは個体の体の種類
@@ -82,7 +87,7 @@
 --   兵と戦う）。プレイヤーを狙う範囲は今までどおり
 --   相手の軍の下忍の体も、近くの単騎の上忍の個体へ斬りかかる（EnemyService.setTankiProvider に、単騎の上忍の個体と当て方を
 --   渡す。選び方は Tanki.semeOf）。当たったら個体どうしの1撃（JoninService.semeDamageOf）を上忍の防御で軽減して体力を減らし
---   （JoninService.damage）、白く光らせ、のけぞりの攻撃として押し戻す（型は続ける。飛んでいる・倒れている・起き上がる間は
+--   （JoninService.damage）、白く光らせ、のけぞりの攻撃として押し戻す（のけぞらせず、型は続ける。飛んでいる・倒れている・起き上がる間は
 --   反応を足さずダメージだけ。Kotaisen.hannoSuru。#99 の PM判断 2026-10-28）。斬りかかった体は最後に攻撃してきた相手として
 --   覚えて狙う（プレイヤーに AttackerMemory 秒以内に攻撃されていれば、プレイヤーを先に狙う）。上忍がプレイヤーを狙っていても、
 --   体の攻撃は当たる
@@ -136,6 +141,7 @@ local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local Hirumi = require(ReplicatedStorage.Shared.Hirumi)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jittaikaken = require(ReplicatedStorage.Shared.Jittaikaken)
@@ -222,6 +228,8 @@ type Run = {
 	furi: boolean?,
 	-- 近方の将の拠点の攻撃の型なら、攻撃している拠点 ID（判定の時刻ごとに拠点の耐久を減らす。#134）
 	kyoten: string?,
+	-- 明示的に耐える型か、踏ん張る間に出し始めた型なら、のけぞらずに踏ん張る間が切れる時刻（判定の終わり。os.clock。#99）
+	taeruMade: number?,
 }
 
 -- 最後に出した型の踏み込み（確認用）
@@ -763,8 +771,9 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		radius = math.max(size.X, size.Z) / 2,
 		body = Hanno.newBody(model, humanoid, root, {
 			scale = reaction.JoninScale,
-			flinchScale = reaction.JoninFlinchScale,
-			-- 地上の通常の当たりでは、のけぞらずに小さく押し戻されるだけで、型を続ける（#99 の PM判断 2026-10-23）
+			-- 地上の通常の当たりでは、のけぞりの窓でのけぞるか踏ん張るかを決める（#99 の PM判断 2026-10-30）
+			hirumi = if jonin.shuryo then Config.Hirumi.Shuryo else Config.Hirumi.Jonin,
+			-- のけぞったら小さく押し戻す（#99 の PM判断 2026-10-23）
 			pushDistance = reaction.JoninFlinchPush,
 			radius = math.max(size.X, size.Z) / 2,
 			onFell = function()
@@ -1045,6 +1054,13 @@ local function startRun(
 		dosa = nil,
 		drawn = false,
 		kyoten = kyotenId,
+		-- 明示的に耐える型と、踏ん張る間に出し始めた型は、判定の終わりまで踏ん張る（#99 の PM判断 2026-10-30）
+		taeruMade = Hirumi.kataTaeruMade(
+			Hanno.hirumiJotaiOf(kotai.body),
+			os.clock(),
+			entry.def.Taeru == true,
+			timeline.Startup + timeline.Active
+		),
 	}
 	kotai.run = run
 	-- 見た目やモーションの用意で失敗しても型の最中のまま残らないよう、終わりは先に予約する
@@ -1402,7 +1418,8 @@ end
 
 -- 単騎で戦う上忍の個体に、部隊 butaiId の下忍の体 model の1撃を、攻撃元の位置 origin から当てる（#102。EnemyService の
 -- 斬りかかりが斬る瞬間に呼ぶ）。威力は個体どうしの1撃（JoninService.semeDamageOf）、防御での軽減と体力の減りは
--- JoninService.damage。白く光らせ、のけぞりの攻撃として押し戻す（onDamaged。型は続ける）。上忍が飛んでいる・倒れている・
+-- JoninService.damage。白く光らせ、のけぞりの攻撃として押し戻す（onDamaged。のけぞらせず、型は続ける。#99 の PM判断 2026-10-30 の
+-- のけぞりの窓はプレイヤーの攻撃のためで、兵の斬りでは将を止めない）。上忍が飛んでいる・倒れている・
 -- 起き上がる間は反応を足さずダメージだけにする（Kotaisen.hannoSuru。今の軌道のまま落ちる。#99 の PM判断 2026-10-28。前は
 -- のけぞりの攻撃として渡し、空中なら上へ浮かせ直した）。飛んでいるかは、斬った時でなく onDamaged に届いた時の状態で決める
 -- （hit の dakeIfBusy。damaged は遅れて届くので、同じフレームにプレイヤーが打ち上げると、斬った時は立っていても届く前に
@@ -1448,7 +1465,9 @@ local function tankiMatoList(): { EnemyService.TankiMato }
 end
 
 -- 攻撃を受けたら、体力を合わせてから反応を始める。攻撃したプレイヤーを覚え（狙う相手の選択に使う）、
--- 吹き飛びか打ち上げで飛んだら出している型をやめる
+-- 吹き飛びか打ち上げで飛ぶか、のけぞったら出している型をやめる。出している型が明示的に耐える間なら踏ん張らせ、
+-- 下忍の体の斬りはのけぞらせずに押し戻すだけにする。のけぞりの窓が踏ん張る間に入ったら、次の型を選べる時刻を早める
+-- （Hirumi.tsugiKata。#99 の PM判断 2026-10-30）
 local function onDamaged(id: string, _amount: number, hit: JoninService.Hit?, attacker: Player?)
 	local kotai = kotaiOf[id]
 	local jonin = JoninService.get(id)
@@ -1474,9 +1493,18 @@ local function onDamaged(id: string, _amount: number, hit: JoninService.Hit?, at
 	end
 	-- 止めの一撃（倒れた後に届く）でも飛ばす。倒れた個体は着地して倒れたまま残る（Combat/Hanno）
 	if hit then
-		Hanno.react(kotai.body, hit, now, isNoFlinch(id))
+		local run = kotai.run
+		local taeruMade = if run then run.taeruMade else nil
+		local kekka = Hanno.react(kotai.body, hit, now, isNoFlinch(id), {
+			taeru = taeruMade ~= nil and now < taeruMade,
+			oshiDake = hit.dakeIfBusy == true,
+		})
 		if Hanno.busy(kotai.body, now) then
 			cancelRun(kotai, now)
+		end
+		if kekka then
+			local params = if jonin.shuryo then Config.Hirumi.Shuryo else Config.Hirumi.Jonin
+			kotai.nextKataAt = Hirumi.tsugiKata(params, kotai.nextKataAt, kekka)
 		end
 	end
 end
@@ -1632,6 +1660,9 @@ local function registerDebugCommands()
 		"",
 		"出ている上忍と首領の個体（軍・名札の文 nafuda・体力・反応の状態・最後に地上でのけぞりの攻撃を受けたときの押し戻し"
 			.. "（oshi。押し戻す距離 kyori・壁で打ち切った後の距離 ugoki・踏ん張ったか funbari・受けてからの秒数 mae）・"
+			.. "のけぞりの窓 hirumi（最後に地上でのけぞりの攻撃を受けたときの決め方 saigo（Hirumu・Taisei・Taeru）と受けてからの秒数 mae・"
+			.. "のけぞりの残り nokori・踏ん張る間の残り taisei・今の連なりでのけぞった秒数の合計 tsumi と回数 kaisu・連なりが続いているか"
+			.. " tsuzuku・決め方ごとの回数 kazu。#99 の PM判断 2026-10-30）・出している型が明示的に耐える残りの秒数 taeru・"
 			.. "空中でのけぞりの攻撃を受けて浮かせ直した回数 ukase・下忍の体の斬りを受けた回数 semeUke（反応を足した hanno と、"
 			.. "飛んでいる・倒れている・起き上がる間でダメージだけにした dake。#99）・"
 			.. "倒れて消えるのを待つか・位置・一番近いメンバーまでの距離・"
@@ -1666,6 +1697,12 @@ local function registerDebugCommands()
 					maxHealth = round(kotai.humanoid.MaxHealth),
 					hanno = Hanno.kindOf(kotai.body),
 					oshi = Hanno.oshiKirokuOf(kotai.body, now),
+					hirumi = Hanno.hirumiKirokuOf(kotai.body, now),
+					taeru = if kotai.run
+							and kotai.run.taeruMade
+							and now < kotai.run.taeruMade
+						then math.round((kotai.run.taeruMade - now) * 100) / 100
+						else nil,
 					ukase = kotai.body.ukaseNaoshi,
 					semeUke = kotai.semeUke,
 					dying = if kotai.dying then true else nil,
