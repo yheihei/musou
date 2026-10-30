@@ -165,6 +165,7 @@
 -- 攻撃を受けた敵の反応（のけぞり・吹き飛び・打ち上げ・ダウン・起き上がり）は Combat/Hanno が動かす。
 -- 上忍は Config.luau の EnemyReaction 節の JoninScale を掛けた初速で短く飛び、上忍と首領の個体と同じのけぞりの窓
 -- （Hirumi 節の Jonin。#99 の PM判断 2026-10-30）でのけぞるか踏ん張るかを決める。反応の最中は、近づくことも攻撃することもしない。
+-- 反応が始まったら、斬る瞬間を待っている斬りもやめる（のけぞりが斬る瞬間より先に明けても、のけぞる前の斬りを当てない）。
 -- 地上でのけぞりの攻撃を受けたら、攻撃元から離れる向きへ下忍は FlinchPush、上忍は JoninFlinchPush だけ押し戻される
 -- （#99 の PM判断 2026-10-23。プレイヤーの攻撃でも、個体戦の下忍・味方軍の上忍と首領の攻撃でも同じ）。
 -- 上忍と首領の個体（データの上忍と首領。JoninKotaiService）とは別。窓口で出した上忍は確かめ用の仮の敵である
@@ -314,6 +315,8 @@ type Kiri = {
 	motion: boolean,
 	-- 踏み込み
 	dosa: FumikomiDosa.Dosa,
+	-- 個体戦の斬りか（窓口の DumpKiri の記録用）
+	kotaisen: boolean,
 }
 
 -- 斬りの結果（窓口の DumpKiri の確認用）。Atari は当てた、Todokazu は斬る瞬間に届かなかった（避けられた）、
@@ -1171,6 +1174,21 @@ local function kiru(enemy: Enemy, kiri: Kiri, kotaisen: boolean, onKiru: (origin
 	noteKiri(enemy, kiri, kotaisen, if atari then "Atari" else "Todokazu")
 end
 
+-- 攻撃を受けた反応（のけぞり・吹き飛び・打ち上げ）が始まったら、斬る瞬間を待っている斬りをやめる（中断に数える）。
+-- 斬る瞬間に反応の最中かを確かめるだけだと、のけぞりが斬る瞬間より先に明けたとき（のけぞりの秒数が斬る瞬間までの KiruMa 以下。
+-- 窓口で出した上忍は Hirumi 節の Byo 0.3 秒と KiruMa 0.3 秒が同じ）、のけぞる前に始めた斬りが明けた後に当たる
+-- （#99 の PM判断 2026-10-30「雑魚は既存の停止/残存攻撃が実際に働くかを確認」。下忍は Flinch 0.35 秒が KiruMa 0.3 秒より長いので
+-- 抜けなかった）
+local function yameKiri(enemy: Enemy)
+	local kiri = enemy.kiri
+	if not kiri then
+		return
+	end
+	enemy.kiri = nil
+	FumikomiDosa.stop(kiri.dosa)
+	noteKiri(enemy, kiri, kiri.kotaisen, "Chudan")
+end
+
 -- 斬り（プレイヤーへの攻撃と個体戦の攻撃。#99 の PM判断 2026-10-23）を始める。相手の体 aiteRoot の方を向いて止まり、
 -- 攻撃のモーションを流す。斬る瞬間（KiruMa 秒）までの FumikomiJikan 秒で、その向きへ Fumikomi スタッド踏み込み（壁・道の障壁・
 -- その軍を止める落石の岩・崖の縁の手前で打ち切り、相手の体へ食い込む手前で止める）、斬る瞬間に onKiru で当てる。
@@ -1215,7 +1233,7 @@ local function startKiri(
 			return kiri ~= nil and enemy.kiri == kiri and enemies[enemy.model] == enemy and enemy.body.state == nil
 		end,
 	})
-	local started: Kiri = { startedAt = startedAt, look = look, motion = false, dosa = dosa }
+	local started: Kiri = { startedAt = startedAt, look = look, motion = false, dosa = dosa, kotaisen = kotaisen }
 	kiri = started
 	enemy.kiri = started
 	started.motion = playAttack(enemy)
@@ -2389,11 +2407,17 @@ local function spawnEnemy(kind: string, gun: Gun.Gun, x: number, z: number, buta
 	end
 	enemies[model] = enemy
 	aliveCount += 1
-	if kind == "Genin" then
-		-- 下忍は、反応の状態が変わったら被弾の反応のモーションを流し、待機のモーションから始める
-		body.onStateChanged = function(state, previous)
+	-- 反応が始まったら、斬る瞬間を待っている斬りをやめる。下忍は、反応の状態が変わったら被弾の反応のモーションを流し、
+	-- 待機のモーションから始める
+	body.onStateChanged = function(state, previous)
+		if state then
+			yameKiri(enemy)
+		end
+		if kind == "Genin" then
 			onHannoChanged(enemy, state, previous)
 		end
+	end
+	if kind == "Genin" then
 		refreshLocomotion(enemy, os.clock())
 	end
 	return model
