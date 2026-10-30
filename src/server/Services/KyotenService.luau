@@ -203,8 +203,12 @@ KyotenService.FOLDER = "Kyoten"
 -- 拠点の板を出しているかを書く、フォルダの Attribute（クライアントは板を出している間だけ拠点の名札を出す）
 KyotenService.BAN_ATTRIBUTE = "Ban"
 
--- 確認用の板の厚み（スタッド）
-local MARKER_THICKNESS = 1
+-- 拠点の範囲の軍の色の板の厚み・目印の下の面から浮かせる高さ（スタッド）・透明度。足元・接地・攻撃の予兆を隠さず、所属の色が
+-- やんわり分かる薄さにする（#86 の PM判断 2026-10-30 23:29。2026-10-31 の Studio の通常のカメラで、前の厚み 1・透明度 0.6 は
+-- 足が光る層に沈んで見え、厚み 0.1・浮かせ 0.05・透明度 0.85 で足が見えて赤と青も分かった。表示だけの値で、範囲の判定は目印で決める）
+local MARKER_THICKNESS = 0.1
+local MARKER_UKI = 0.05
+local MARKER_TRANSPARENCY = 0.85
 
 -- 出撃したプレイヤーの軍
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
@@ -378,10 +382,10 @@ local function updateMarker(entry: Entry)
 		created.CanQuery = false
 		created.CastShadow = false
 		created.Material = Enum.Material.Neon
-		created.Transparency = 0.6
+		created.Transparency = MARKER_TRANSPARENCY
 		created.Size = Vector3.new(entry.size.X, MARKER_THICKNESS, entry.size.Z)
-		-- 拠点の目印の底面に敷く
-		created.CFrame = entry.cframe * CFrame.new(0, -entry.size.Y / 2 + MARKER_THICKNESS / 2, 0)
+		-- 拠点の目印の底面から少し浮かせて敷く（地面と同じ高さの面がちらつかないように）
+		created.CFrame = entry.cframe * CFrame.new(0, -entry.size.Y / 2 + MARKER_UKI + MARKER_THICKNESS / 2, 0)
 		created.Parent = container
 		marker = created
 	end
