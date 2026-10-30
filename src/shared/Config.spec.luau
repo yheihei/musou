@@ -1704,7 +1704,7 @@ local SNAPSHOT = {
 			HikeiHatsudo = 0.6,
 			Cursor = 0.4,
 		},
-		Hajime = {},
+		Hajime = { Down = 0.78 },
 		RollOffMinDistance = 10,
 		RollOffMaxDistance = 150,
 		HitInterval = 0.06,
