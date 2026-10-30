@@ -88,14 +88,16 @@ export type MeshyClip = {
 export type Strip = "xz" | "all" | "pose"
 
 -- 項目に使う Meshy のクリップの番号と、行動に合う区間（クリップの頭からの秒）と、腰の移動の抜き方。
--- utsu は打つ・斬る・手を離すコマ（クリップの頭からの秒）。書いた項目は、技の最初の判定の時刻（Startup）にこのコマが来るよう
--- from を決めてある（#49 の PM判断 2026-10-30 の④。判定の時刻は変えず、区間の頭を詰めて見た目を合わせる）
+-- utsu は打つ・斬る・蹴る・手を離すコマ（クリップの頭からの秒）を早い順に並べたもの。i 番目のコマが、技の i 番目の判定の
+-- 時刻（同じ時刻の判定はまとめる。KogekiYotei.timesOf）に来るよう、区間を判定の時刻で区切って流す（segmentOf の折れ線。
+-- #49 の PM判断 2026-10-30 15:45。判定の時刻と入力の応答は変えず、準備・打つ所・戻りの区切りごとに流す速さを変える）。
+-- 判定の数より少なくてよく、残りの判定は最後の打つコマから to までの区切りの中に来る
 export type MeshySource = {
 	clip: number,
 	from: number,
 	to: number,
 	strip: Strip,
-	utsu: number?,
+	utsu: { number }?,
 }
 
 -- 武器種1つぶんの取得元（BukishuMotions と同じ項目）
@@ -138,13 +140,22 @@ export type MeshySlot = {
 -- 骨の体に写しを流すと移動が2回縮み、R15 の体に元クリップを流すと床の下へ沈むので、項目の ID を体ごとに分ける
 export type Body = "R15" | "Bone"
 
+-- 区間の折れ線の節。行動の時刻 at（行動の開始からの秒）に、クリップの clip（クリップの頭からの秒）が来る
+export type Knot = {
+	at: number,
+	clip: number,
+}
+
 -- 区間で流すときの、流し始めの位置（start）と止める位置（stop。どちらもクリップの頭からの秒）と、その間を流す速さ（speed）。
--- whole はクリップを頭から終わりまで丸ごと流すとき
+-- whole はクリップを頭から終わりまで丸ごと流すとき。
+-- knots は打つコマを判定の時刻に合わせる折れ線の節（頭の (0, start) と終わりの (行動の長さ, stop) を含む）。あれば節の間ごとに
+-- 速さを変えて流し（segmentPiece）、speed は区間全体の平均になる。nil は区間全体を speed の等速で流す
 export type Segment = {
 	start: number,
 	stop: number,
 	speed: number,
 	whole: boolean,
+	knots: { Knot }?,
 }
 
 -- 窓口の SetMotion で差し替えた行動のモーション1つ。id は公開済みのアニメーション ID、content は一時 ID
@@ -374,7 +385,7 @@ Motions.MeshyClips = {
 Motions.STRIPS = { "xz", "all", "pose" } :: { Strip }
 
 -- strip を省くと xz（水平の移動だけを抜く）
-local function meshy(clip: number, from: number, to: number, strip: Strip?, utsu: number?): MeshySource
+local function meshy(clip: number, from: number, to: number, strip: Strip?, utsu: { number }?): MeshySource
 	return { clip = clip, from = from, to = to, strip = strip or "xz", utsu = utsu }
 end
 
@@ -401,28 +412,52 @@ end
 --   落下をゲーム（Push.fall）が決めるので、縦も抜く（all）。地上で跳ぶ技（手裏剣 C3・刀 C3 など）は、ゲームが上下に
 --   動かさないので縦を残す。下忍は Hanno が根元の部品を動かして回すので、吹き飛び・打ち上げ・起き上がりは all、ダウンは pose。
 --   比べた値は kensho/meshy-rig/tools/hikaku_player.py（操作キャラクター）と MeshyRig.hikaku（下忍）で出す
+-- - 打つコマ（utsu）を書いた項目は、区間を判定の時刻で区切った折れ線で流す（#49 の PM判断 2026-10-30 15:45）。
+--   from から1つ目の打つコマまでを最初の判定の時刻までに（準備）、打つコマの間を判定の時刻の間に、最後の打つコマから to までを
+--   残りの時間に（戻り）流す。判定の時刻（Startup）は変えないので、準備は速め（通常攻撃は Startup が 0.05〜0.08 秒しかない）、
+--   戻りは等速に近くなる。from は振りかぶり・溜め・構えが残る所、to は振り抜いた後か戻り切って手足が止まる所にする。
+--   速さ（クリップの秒 ÷ 行動の秒）の目安は、準備と打つコマの間が 5 以下、戻りが 0.6〜3（Motions.spec.luau で確かめる）。
+--   流すのは自分の行動（MotionController が KogekiYotei の判定の時刻を渡す）だけで、上忍と首領の型は今までどおり等速
 Motions.MeshySources = {
 	Bukishu = {
 		-- 手裏剣セット（刃・酉花）。#67（攻撃）・#120（防御・被弾）
 		Shuriken = {
+			-- 12 項目とも打つコマを書いた（#49 の PM判断 2026-10-30 15:45）。打つコマは GLB の手足の位置と速さ（刃のリグ、
+			-- 30 コマ/秒）で、手足が正面を払う・前へ伸び切る・手を離す・地面を叩くコマ。1・3・5段目は 2026-10-30 に Studio の
+			-- 止めた姿でも確かめた。前は区間を等速で流し、4段目・6段目・C1〜C4 は打つコマが判定より 0.17〜0.26 秒遅れていた
 			Attack = {
-				-- 段の始めを詰めた3つ（1・3・5段目）は、判定の出る時刻に右手が正面を斬る・手裏剣を離すコマが来る（#49。2026-10-30 に
-				-- GLB の手の速さと Studio の止めた姿で決めた。前は 1段目 0.15、3段目 1、5段目 0.3 からで、斬る・離すコマが判定より
-				-- 0.06〜0.10 秒遅れ、3段目はサーバーの時間軸では手裏剣が出てからも腕を振りかぶっていた）
-				meshy(219, 0.48, 1, nil, 0.57), -- 斬り払い。右手で踏み込んで斬る。振りかぶった所から
-				meshy(240, 1.3, 2.2), -- 斬り返し。振り返りながら逆手で払う後半
-				meshy(393, 1.39, 2.4, nil, 1.62), -- 手裏剣を1枚投げる。頭の上に振りかぶった所から投げ終えるまで
-				meshy(216, 0.4, 1.4), -- 回し蹴り
-				meshy(133, 0.48, 1.3, nil, 0.64), -- 手裏剣を3枚、扇に投げる。腕を横に払って正面で離す
-				meshy(397, 0.6, 2.1), -- 宙返りして周りを斬る。屈んで跳び、回って着地する
+				-- 斬り払い。右手を後ろへ引いた所から、正面を斬り（0.57）、左へ振り抜いて手が止まるまで（その後に右手をもう一度
+				-- 前へ振る動きは流さない）
+				meshy(219, 0.4, 0.8, nil, { 0.57 }),
+				-- 斬り返し。突きの後の手を止めた所から、逆手で正面を払い（1.42）、右上へ振り上げて止まるまで（3段目の振りかぶりへ続く）
+				meshy(240, 1.3, 1.83, nil, { 1.42 }),
+				-- 手裏剣を1枚投げる。頭の上に振りかぶった所から、手を離し（1.62）、振り抜いて手が下で止まるまで
+				meshy(393, 1.39, 1.93, nil, { 1.62 }),
+				-- 回し蹴り。回り始めた所（腰の向きが3段目の終わりに近い）から、左足が正面を払い（1.3）、着地して構えるまで
+				meshy(216, 1, 1.6, nil, { 1.3 }),
+				-- 手裏剣を3枚、扇に投げる。右手を頭の右上へ上げた所から、腕を横に払って正面で離し（0.64）、左へ振り抜いて止まるまで
+				-- （その後に両手を右へ払い戻す動きは流さない）
+				meshy(133, 0.37, 1.07, nil, { 0.64 }),
+				-- 宙返りして周りを斬る。左腕を上げ始める所から、跳びながら右手と右足が回って周りを払い（1.25）、
+				-- 宙返りして着地し、体が起きて止まるまで
+				meshy(397, 0.66, 2.73, nil, { 1.25 }),
 			},
 			ChargeKogeki = {
-				meshy(206, 0.2, 1.1), -- C1 踏み込んで蹴り飛ばす（前蹴り）
-				meshy(218, 0.1, 1), -- C2 蹴り上げて打ち上げる
-				meshy(422, 0, 1.2), -- C3 跳び上がって蹴る
-				meshy(127, 1.2, 2.4), -- C4 煙玉を地面に叩きつける。腕を上げてから膝をついて叩く
-				meshy(238, 0.2, 1.6), -- C5 回って八方へ撒く
-				meshy(200, 0.2, 1.9), -- C6 手裏剣の雨。両手を交互に前へ突き出す
+				-- C1 前蹴り。踏み込み始めから、右足が前へ伸びて当たり（0.6）、足を戻して止まるまで
+				meshy(206, 0.2, 1.2, nil, { 0.6 }),
+				-- C2 蹴り上げて打ち上げる。踏み出しから、左足が正面を蹴り上げ（0.45）、足を下ろして構えに戻るまで
+				meshy(218, 0.1, 1.333, nil, { 0.45 }),
+				-- C3 跳び上がって蹴る。踏み切りから、宙で左足を前へ伸ばして当て（0.33。最初の判定）、追い打ちの3回は伸ばした足を
+				-- 宙で保つ間（攻撃の速さ 1 で約 0.42・0.52・0.61）に出て、着地して足を戻すまで
+				meshy(422, 0, 1.03, nil, { 0.33 }),
+				-- C4 煙玉を地面に叩きつける。右手を頭の上に上げて溜めた所から、膝をついて地面を叩き（1.8）、立ち上がるまで
+				meshy(127, 1.4, 3.033, nil, { 1.8 }),
+				-- C5 回って八方へ撒く。回り始めから、右腕を大きく1回払う間に3回続けて撒き（0.77・0.9・1.03。払い始め・半ば・
+				-- 振り抜き）、正面を向いて止まるまで
+				meshy(238, 0.2, 1.6, nil, { 0.77, 0.9, 1.03 }),
+				-- C6 手裏剣の雨。構えから、両手を交互に4回突き出す。3回の手裏剣は1〜3回目の突き（0.62・0.88・1.12）、
+				-- 締めは4回目の突き（1.37）で出て、構えに戻るまで
+				meshy(200, 0.4, 2, nil, { 0.62, 0.88, 1.12, 1.37 }),
 			},
 			JumpAttack = meshy(508, 0.3, 1.5, "all"), -- 急降下して着地する。着地の構えまで
 			Guard = meshy(138, 0, 3.5), -- 両腕を上げた構え（くり返す）
@@ -770,11 +805,39 @@ end
 -- Roblox に公開したトラックの長さのずれを吸収する
 local SEGMENT_EDGE = 0.05
 
+-- 打つコマ utsu（クリップの秒）を判定の時刻 times（行動の秒）に順に合わせた、区間 start〜stop の折れ線の節。
+-- 頭の (0, start) と終わりの (duration, stop) を含む。行動の時刻とクリップの秒がどちらも前の節より進み、行動の終わりと区間の
+-- 終わりより手前の打つコマだけを使う（使えない打つコマは飛ばし、次の打つコマはそのまま次の判定の時刻に合わせる）。
+-- 打つコマか判定の時刻が無いか、行動の長さが分からないか終わりが無い、使える打つコマが無いときは nil（等速）
+local function knotsOf(utsu: { number }?, times: { number }?, start: number, stop: number, duration: number?): { Knot }?
+	if not utsu or not times or duration == nil or duration <= 0 or duration == math.huge then
+		return nil
+	end
+	local knots: { Knot } = { { at = 0, clip = start } }
+	for index, clip in utsu do
+		local at = times[index]
+		if at == nil then
+			break
+		end
+		local last = knots[#knots]
+		if at > last.at and at < duration and clip > last.clip and clip < stop then
+			table.insert(knots, { at = at, clip = clip })
+		end
+	end
+	if #knots == 1 then
+		return nil
+	end
+	table.insert(knots, { at = duration, clip = stop })
+	return knots
+end
+
 -- 長さ length（秒）のトラックを、取得元の区間 source（nil は丸ごと）で、長さ duration（秒）の行動に合わせて流すときの区間と速さ。
 -- 区間はトラックの長さに収め、端から SEGMENT_EDGE 以内はクリップの端にそろえる。区間の長さが 0 になれば丸ごとにする。
 -- 速さは区間の長さを行動の長さで割ったもの（playbackSpeed。行動の長さが分からないときと終わりの無い行動は等速）。
--- 長さの分からないトラック（読み込みの前）は丸ごとの等速とし、長さが分かってから決め直す
-function Motions.segmentOf(source: MeshySource?, length: number, duration: number?): Segment
+-- 長さの分からないトラック（読み込みの前）は丸ごとの等速とし、長さが分かってから決め直す。
+-- 判定の時刻 times（行動の開始からの秒。早い順。KogekiYotei.timesOf）を渡し、取得元に打つコマ（utsu）があれば、打つコマが
+-- 判定の時刻に来る折れ線の節（knots）を付ける（knotsOf）。times を渡さなければ今までどおり等速（上忍と首領の型・下忍）
+function Motions.segmentOf(source: MeshySource?, length: number, duration: number?, times: { number }?): Segment
 	if length <= 0 then
 		return { start = 0, stop = 0, speed = 1, whole = true }
 	end
@@ -792,17 +855,64 @@ function Motions.segmentOf(source: MeshySource?, length: number, duration: numbe
 			start, stop = 0, length
 		end
 	end
+	local knots = if source then knotsOf(source.utsu, times, start, stop, duration) else nil
 	return {
 		start = start,
 		stop = stop,
 		speed = Motions.playbackSpeed(stop - start, duration),
-		whole = start == 0 and stop == length,
+		whole = start == 0 and stop == length and knots == nil,
+		knots = knots,
 	}
 end
 
--- 区間 segment を流し始めてから elapsed 秒（実時間）たった位置（クリップの頭からの秒）。区間の頭から速さの分だけ進め、終わりで止める
+-- 区間 segment を流し始めてから elapsed 秒（実時間。行動の開始からの秒）たった位置（クリップの頭からの秒）。
+-- 区間の頭から速さの分だけ進め、終わりで止める。折れ線（knots）なら、elapsed を挟む節の間で比べて求める
 function Motions.segmentPosition(segment: Segment, elapsed: number): number
-	return math.min(segment.start + math.max(elapsed, 0) * segment.speed, segment.stop)
+	local knots = segment.knots
+	if not knots then
+		return math.min(segment.start + math.max(elapsed, 0) * segment.speed, segment.stop)
+	end
+	local at = math.max(elapsed, 0)
+	for index = 2, #knots do
+		local before, after = knots[index - 1], knots[index]
+		if at < after.at then
+			return before.clip + (at - before.at) * (after.clip - before.clip) / (after.at - before.at)
+		end
+	end
+	return segment.stop
+end
+
+-- 区間 segment を流し始めてから elapsed 秒たったときに流す速さ（クリップの秒 ÷ 行動の秒）と、次に速さを変える行動の時刻。
+-- 等速の区間と、折れ線の最後の区切り（最後の打つコマから区間の終わりまで）に入った後は、次の時刻が nil
+function Motions.segmentPiece(segment: Segment, elapsed: number): (number, number?)
+	local knots = segment.knots
+	if not knots then
+		return segment.speed, nil
+	end
+	local at = math.max(elapsed, 0)
+	for index = 2, #knots - 1 do
+		local after = knots[index]
+		if at < after.at then
+			local before = knots[index - 1]
+			return (after.clip - before.clip) / (after.at - before.at), after.at
+		end
+	end
+	local before, after = knots[#knots - 1], knots[#knots]
+	return (after.clip - before.clip) / (after.at - before.at), nil
+end
+
+-- 打つコマを書いた技で、重ねて移る秒数の下限（秒）。60 fps の2コマ。1コマで前の姿から跳ばないように残す
+Motions.STRIKE_FADE_MIN = 1 / 30
+
+-- 行動のモーションを、行動の開始から elapsed 秒たって流し始めるときに重ねて移る秒数（前の行動のトラックを止めるときも同じ秒数）。
+-- 取得元 source に打つコマがあり、判定の時刻 times があれば、最初の判定の時刻に打つ姿の重みが満ちるよう、そこまでの残り
+-- （times[1] − elapsed）に縮める。下限は STRIKE_FADE_MIN（判定の時刻を過ぎてから知った攻撃も、今の姿へ2コマで移る）、
+-- 上限は fade。打つコマの無い項目と判定の無い行動は fade のまま
+function Motions.fadeOf(source: MeshySource?, times: { number }?, elapsed: number?, fade: number): number
+	if not source or not source.utsu or #source.utsu == 0 or not times or not times[1] then
+		return fade
+	end
+	return math.clamp(times[1] - (elapsed or 0), math.min(Motions.STRIKE_FADE_MIN, fade), fade)
 end
 
 -- 下忍のモーションの項目か

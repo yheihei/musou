@@ -4,6 +4,9 @@
 --
 -- - 区間の頭から、区間の長さを行動の長さに合わせた速さで流し、区間の終わりで止める。
 --   hold なら終わりの姿のまま残し（トラックを止めるのは呼び出し側）、そうでなければ重ねて移りながら止める
+-- - 判定の時刻（times）を渡し、取得元に打つコマ（utsu）があれば、区間を判定の時刻で区切った折れ線で流す（Motions.segmentOf の
+--   knots。#49 の PM判断 2026-10-30 15:45）。節の時刻ごとに、行動の開始からの経過で位置を置き直してから速さを変え、
+--   予定の遅れで打つコマがずれていかないようにする。経過（elapsed）が後の区切りに入っていれば、その区切りの位置と速さから流す
 -- - 丸ごとの区間は頭から流す（今までと同じ）。hold なら終わりの姿で残し、くり返すトラックは Looped でくり返す
 -- - 丸ごとでない区間をくり返すときは、区間の終わりに着くたびに頭へ戻す
 -- - 行動を始めてからの経過（elapsed）があれば、その分だけ進めた位置から流す（くり返すトラックは進めない）
@@ -32,6 +35,9 @@ export type Options = {
 	hold: boolean?,
 	-- 行動を始めてからの経過（秒）。その分だけ進めた位置から流す
 	elapsed: number?,
+	-- 判定の時刻（行動の開始からの秒。早い順。KogekiYotei.timesOf）。取得元の打つコマをこの時刻に合わせて流す。
+	-- nil（上忍と首領の型・下忍）とくり返すトラックは区間全体を等速で流す
+	times: { number }?,
 }
 
 -- 差し替えを入れる Attribute の名前（Motions の ModuleScript に付ける）
@@ -86,22 +92,29 @@ function MotionPlayer.setTests(tests: { [string]: Motions.MotionTest })
 	end
 end
 
--- 区間の終わりの予定を入れる。くり返すなら頭へ戻して次の予定を入れ、hold なら終わりの姿で止め、ほかは止める
-local function scheduleEnd(track: AnimationTrack, token: number, segment: Motions.Segment, options: Options)
+-- 区間の終わりの予定を入れる。今の位置から区間の終わりまでを速さ speed で流す。
+-- くり返すなら頭へ戻して次の予定を入れ、hold なら終わりの姿で止め、ほかは止める
+local function scheduleEnd(
+	track: AnimationTrack,
+	token: number,
+	segment: Motions.Segment,
+	options: Options,
+	speed: number
+)
 	local looped = options.looped == true
 	local hold = options.hold == true and not looped
 	local target = segment.stop
 	if hold then
 		target = math.max(math.min(target, track.Length - HOLD_MARGIN), segment.start)
 	end
-	local wait = (target - track.TimePosition) / segment.speed - EARLY
+	local wait = (target - track.TimePosition) / speed - EARLY
 	task.delay(math.max(wait, 0), function()
 		if plays[track] ~= token or not track.IsPlaying then
 			return
 		end
 		if looped then
 			track.TimePosition = segment.start
-			scheduleEnd(track, token, segment, options)
+			scheduleEnd(track, token, segment, options, speed)
 		elseif hold then
 			track:AdjustSpeed(0)
 			track.TimePosition = target
@@ -112,23 +125,54 @@ local function scheduleEnd(track: AnimationTrack, token: number, segment: Motion
 	end)
 end
 
+-- 折れ線の区間（segment.knots）を、行動の開始からの経過 clock() の位置と、その区切りの速さで流す。
+-- 次の節の時刻に呼び直して位置を置き直し、速さを変える。最後の区切りに入ったら区間の終わりの予定を入れる
+local function follow(
+	track: AnimationTrack,
+	token: number,
+	segment: Motions.Segment,
+	options: Options,
+	clock: () -> number
+)
+	if plays[track] ~= token or not track.IsPlaying then
+		return
+	end
+	local at = clock()
+	local speed, nextAt = Motions.segmentPiece(segment, at)
+	track.TimePosition = Motions.segmentPosition(segment, at)
+	track:AdjustSpeed(speed)
+	if nextAt == nil then
+		scheduleEnd(track, token, segment, options, speed)
+		return
+	end
+	task.delay(math.max(nextAt - at, 0), follow, track, token, segment, options, clock)
+end
+
 -- 今のトラックの長さで区間と速さを決め、流す位置と終わりの予定を入れる。長さが分からなければ等速のまま待つ
 local function apply(track: AnimationTrack, token: number, options: Options, playedAt: number)
 	if plays[track] ~= token or not track.IsPlaying then
 		return
 	end
-	local segment = Motions.segmentOf(options.source, track.Length, options.duration)
+	local looped = options.looped == true
+	local segment =
+		Motions.segmentOf(options.source, track.Length, options.duration, if looped then nil else options.times)
 	track:AdjustSpeed(segment.speed)
 	if track.Length <= 0 then
 		return
 	end
-	local looped = options.looped == true
-	local elapsed = if looped then 0 else (options.elapsed or 0) + (os.clock() - playedAt)
+	local function clock(): number
+		return if looped then 0 else (options.elapsed or 0) + (os.clock() - playedAt)
+	end
+	if segment.knots then
+		follow(track, token, segment, options, clock)
+		return
+	end
+	local elapsed = clock()
 	if not segment.whole or elapsed > 0 then
 		track.TimePosition = Motions.segmentPosition(segment, elapsed)
 	end
 	if not segment.whole or (options.hold == true and not looped) then
-		scheduleEnd(track, token, segment, options)
+		scheduleEnd(track, token, segment, options, segment.speed)
 	end
 end
 

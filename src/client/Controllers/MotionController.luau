@@ -10,6 +10,10 @@
 -- - サーバーが行動を始めてから届くまでの遅れの分だけ、モーションを進めた位置から再生する
 -- - 取得元の区間（Motions.sourceForAction）を行動の長さに合わせて流し、区間の終わりの姿で次の行動まで残す（MotionPlayer）。
 --   ガードはくり返す。窓口の SetMotion で差し替えた項目は、差し替えの ID（一時 ID も）と区間で流す
+-- - 判定のある行動は、サーバーと同じ判定の時刻（KogekiYotei。攻撃の速さで伸び縮みさせたもの）を MotionPlayer に渡し、
+--   取得元の打つコマ（utsu）をその時刻に合わせて流す（#49 の PM判断 2026-10-30 15:45）。打つコマのある技は、重ねて移る秒数を
+--   最初の判定の時刻までの残りに縮め（Motions.fadeOf。下限 2コマ）、判定の時刻に打つ姿の重みが満ちるようにする。
+--   前の行動のトラックも同じ秒数で止める（前のトラックの重みが残ると、同じ優先度の重みで分け合って打つ姿が薄まる）
 -- - ID は体の種類（R15 の体か骨の体。Appearance.motionBodyOf）ごとの一覧から引き（Motions.chooseAction。#16）、
 --   その体の ID が 0 の行動は流さない。窓口の差し替えも体ごと（骨の体の差し替えは R15 の体では使わない）
 -- - 公開していないクリップの一時 ID（RegisterKeyframeSequence が返す文字列）は、登録したクライアントでしか読めないので、
@@ -26,6 +30,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Characters = require(ReplicatedStorage.Shared.Characters)
+local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 
@@ -86,6 +91,12 @@ local function numberAttribute(instance: Instance, name: string): number?
 	return if type(value) == "number" then value else nil
 end
 
+-- キャラクター characterId の行動 action（段 step、長さ duration）の判定の時刻（行動の開始からの秒。早い順）。判定が無ければ nil
+local function hitTimesOf(characterId: string, action: string, step: number?, duration: number?): { number }?
+	local timeline = KogekiYotei.of(characterId, action, step, duration)
+	return if timeline then KogekiYotei.timesOf(timeline) else nil
+end
+
 -- キャラクターの今の行動のモーションを再生する。待機に戻ったか、モーションの無い行動なら止める
 local function play(rig: Rig)
 	if rig.dead then
@@ -97,34 +108,37 @@ local function play(rig: Rig)
 	local action = character:GetAttribute("Action")
 	local content: string? = nil
 	local source: Motions.MeshySource? = nil
+	local times: { number }? = nil
+	local step = numberAttribute(character, "ActionStep")
+	local duration = numberAttribute(character, "ActionDuration")
+	local startedAt = numberAttribute(character, "ActionStartedAt")
+	local elapsed = if startedAt then workspace:GetServerTimeNow() - startedAt else nil
 	if type(action) == "string" then
-		content, source = Motions.chooseAction(
-			MotionPlayer.tests(),
-			characterIdOf(character),
-			action,
-			numberAttribute(character, "ActionStep"),
-			Appearance.motionBodyOf(character)
-		)
+		local characterId = characterIdOf(character)
+		content, source =
+			Motions.chooseAction(MotionPlayer.tests(), characterId, action, step, Appearance.motionBodyOf(character))
+		times = hitTimesOf(characterId, action, step, duration)
 	end
+	local fade = Motions.fadeOf(source, times, elapsed, FADE_TIME)
 	if previous then
-		previous:Stop(FADE_TIME)
+		previous:Stop(fade)
 	end
 	if type(action) ~= "string" or not content then
 		return
 	end
 
 	local track = trackOf(rig, content, previous)
-	local startedAt = numberAttribute(character, "ActionStartedAt")
 	local looped = Motions.isLooped(action)
 	track.Priority = PRIORITIES[Motions.priorityOf(action)]
 	MotionPlayer.play(track, {
 		source = source,
-		duration = numberAttribute(character, "ActionDuration"),
-		fade = FADE_TIME,
+		duration = duration,
+		fade = fade,
 		looped = looped,
 		-- 区間の終わりの姿で、次の行動（待機に戻るときも ActionStartedAt が変わる）まで残す
 		hold = not looped,
-		elapsed = if startedAt then workspace:GetServerTimeNow() - startedAt else nil,
+		elapsed = elapsed,
+		times = times,
 	})
 	rig.current = track
 end

@@ -2,6 +2,7 @@
 local ActionState = require("./ActionState")
 local Characters = require("./Characters")
 local Config = require("./Config")
+local KogekiYotei = require("./KogekiYotei")
 local Motions = require("./Motions")
 local Stats = require("./Stats")
 local testkit = require("@testkit")
@@ -1018,42 +1019,264 @@ test(
 	end
 )
 
+-- 打つコマを書いた技の、区切りごとの流す速さ（クリップの秒 ÷ 行動の秒）の目安（#49 の PM判断 2026-10-30 15:45）。
+-- - 準備（区間の頭から最初の打つコマまで）と打つコマの間は 5 以下。通常攻撃の Startup（0.05〜0.08 秒）に振りかぶりや踏み込みを
+--   残すと速くなるが、今までの等速で一番速い 3（2段目）の倍に満たない所で止め、それより前の振りかぶりは切る
+-- - 打つコマの間と戻り（最後の打つコマから区間の終わりまで）は、0.5（打つコマの間）・0.6（戻り）より遅くしない（ゆっくり
+--   流すと止まって見える）。戻りは 3 以下（今までの等速の一番速い所と同じ）。戻りに手足を振る別の動きがあれば区間の終わりを手前にする
+local PREP_MAX = 5
+local BETWEEN_MIN = 0.5
+local AFTER_MIN, AFTER_MAX = 0.6, 3
+-- 小数のずれ
+local EPSILON = 1e-6
+
+-- 速さ speed を、区切り label の目安 min〜max と比べる
+local function expectSpeed(label: string, speed: number, min: number, max: number)
+	if speed < min - EPSILON or speed > max + EPSILON then
+		error(`{label} の速さが {speed}（目安 {min}〜{max}）`)
+	end
+end
+
+local function meshyUtsu(from: number, to: number, utsu: { number }): Motions.MeshySource
+	return { clip = 0, from = from, to = to, strip = "xz", utsu = utsu }
+end
+
 test(
-	"打つコマ（utsu）を書いた技は、最初の判定の時刻にそのコマが来る。手裏剣セットは 1・3・5段目（#49）",
+	"打つコマのある区間は、判定の時刻で区切った折れ線で流し、打つコマが判定の時刻に来る（#49）",
 	function()
+		-- 区間 0.4〜0.8、打つコマ 0.57 を、長さ 0.3 秒の行動の 0.05 秒に合わせる（1段目）
+		local segment = Motions.segmentOf(meshyUtsu(0.4, 0.8, { 0.57 }), 1.533, 0.3, { 0.05 })
+		expect(segment.whole).toBe(false)
+		expect(segment.knots ~= nil).toBe(true)
+		local knots = segment.knots :: { Motions.Knot }
+		expect(#knots).toBe(3)
+		expect(Motions.segmentPosition(segment, 0)).toBe(0.4)
+		expect(Motions.segmentPosition(segment, 0.05)).toBeNear(0.57, 1e-9)
+		expect(Motions.segmentPosition(segment, 0.025)).toBeNear(0.485, 1e-9)
+		expect(Motions.segmentPosition(segment, 0.175)).toBeNear(0.685, 1e-9)
+		expect(Motions.segmentPosition(segment, 0.3)).toBe(0.8)
+		expect(Motions.segmentPosition(segment, 1)).toBe(0.8)
+		expect(Motions.segmentPosition(segment, -0.1)).toBe(0.4)
+		-- 準備は 0.17 ÷ 0.05、戻りは 0.23 ÷ 0.25。平均の速さは今までどおり区間の長さ ÷ 行動の長さ
+		local speed, nextAt = Motions.segmentPiece(segment, 0)
+		expect(speed).toBeNear(3.4, 1e-9)
+		expect(nextAt).toBe(0.05)
+		speed, nextAt = Motions.segmentPiece(segment, 0.05)
+		expect(speed).toBeNear(0.92, 1e-9)
+		expect(nextAt).toBe(nil)
+		expect(segment.speed).toBeNear(0.4 / 0.3, 1e-9)
+	end
+)
+
+test(
+	"打つコマが判定より少なければ、残りの判定は最後の打つコマから区間の終わりまでの速さのまま流れる",
+	function()
+		-- 判定 4 回（C3 と同じ時刻）に打つコマ 2 つ。3・4 回目の判定は、2つ目の打つコマから区間の終わりまでの間に来る
+		local segment = Motions.segmentOf(meshyUtsu(0, 1, { 0.3, 0.5 }), 1.5, 1.04, { 0.14, 0.26, 0.38, 0.5 })
+		local knots = segment.knots :: { Motions.Knot }
+		expect(#knots).toBe(4)
+		expect(Motions.segmentPosition(segment, 0.14)).toBeNear(0.3, 1e-9)
+		expect(Motions.segmentPosition(segment, 0.26)).toBeNear(0.5, 1e-9)
+		local after = (1 - 0.5) / (1.04 - 0.26)
+		expect(Motions.segmentPosition(segment, 0.38)).toBeNear(0.5 + after * 0.12, 1e-9)
+		local speed, nextAt = Motions.segmentPiece(segment, 0.2)
+		expect(speed).toBeNear(0.2 / 0.12, 1e-9)
+		expect(nextAt).toBe(0.26)
+		speed, nextAt = Motions.segmentPiece(segment, 0.4)
+		expect(speed).toBeNear(after, 1e-9)
+		expect(nextAt).toBe(nil)
+	end
+)
+
+test(
+	"行動を遅れて知っても、経過の入った区切りの位置と速さから流す（後の区切りへの追いつき）",
+	function()
+		local segment = Motions.segmentOf(meshyUtsu(0.2, 1.6, { 0.77, 0.9, 1.03 }), 2.533, 0.97, { 0.12, 0.27, 0.42 })
+		-- 最初の判定の後に知った（経過 0.2 秒）。2つ目の区切り（0.77〜0.9 を 0.12〜0.27 秒）の中
+		expect(Motions.segmentPosition(segment, 0.2)).toBeNear(0.77 + 0.13 * 0.08 / 0.15, 1e-9)
+		local speed, nextAt = Motions.segmentPiece(segment, 0.2)
+		expect(speed).toBeNear(0.13 / 0.15, 1e-9)
+		expect(nextAt).toBe(0.27)
+		-- 最後の判定の後（経過 0.5 秒）は戻りの区切りで、次の節は無い
+		expect(Motions.segmentPosition(segment, 0.5)).toBeNear(1.03 + 0.57 * 0.08 / 0.55, 1e-9)
+		speed, nextAt = Motions.segmentPiece(segment, 0.5)
+		expect(speed).toBeNear(0.57 / 0.55, 1e-9)
+		expect(nextAt).toBe(nil)
+		-- 行動の終わりを過ぎたら区間の終わりで止まる
+		expect(Motions.segmentPosition(segment, 2)).toBe(1.6)
+	end
+)
+
+test(
+	"判定の時刻を渡さない・打つコマが無い・行動の長さが無い区間は、今までどおり等速で流す",
+	function()
+		local source = meshyUtsu(0.3, 1.4, { 0.5 })
+		for _, segment in
+			{
+				Motions.segmentOf(source, 3.2, 0.55),
+				Motions.segmentOf(source, 3.2, 0.55, {}),
+				Motions.segmentOf(meshy(0.3, 1.4), 3.2, 0.55, { 0.1 }),
+			}
+		do
+			expect(segment.knots).toBe(nil)
+			expectSegment(segment, 0.3, 1.4, 2, false)
+			expect(Motions.segmentPosition(segment, 0.25)).toBeNear(0.8, 1e-9)
+			local speed, nextAt = Motions.segmentPiece(segment, 0.25)
+			expect(speed).toBeNear(2, 1e-9)
+			expect(nextAt).toBe(nil)
+		end
+		expect(Motions.segmentOf(source, 3.2, nil, { 0.1 }).knots).toBe(nil)
+		expect(Motions.segmentOf(source, 3.2, math.huge, { 0.1 }).knots).toBe(nil)
+		-- 長さの分からないトラックも今までどおり丸ごとの等速
+		expectSegment(Motions.segmentOf(source, 0, 0.55, { 0.1 }), 0, 0, 1, true)
+		-- 丸ごとの区間でも、打つコマがあれば折れ線にする（丸ごとの等速の扱いにしない）
+		local whole = Motions.segmentOf(meshyUtsu(0, 2, { 1 }), 2, 1, { 0.2 })
+		expect(whole.whole).toBe(false)
+		expect(Motions.segmentPosition(whole, 0.2)).toBeNear(1, 1e-9)
+	end
+)
+
+test(
+	"区間の外・判定の後先が逆・行動の終わりより後の打つコマは飛ばし、次の打つコマは次の判定に合わせる",
+	function()
+		-- 2つ目の打つコマ（1.6）は区間の終わり（1.4）より後なので飛ばし、3つ目（1.2）を3つ目の判定（0.4）に合わせる
+		local segment = Motions.segmentOf(meshyUtsu(0.3, 1.4, { 0.5, 1.6, 1.2 }), 3.2, 0.55, { 0.1, 0.2, 0.4 })
+		local knots = segment.knots :: { Motions.Knot }
+		expect(#knots).toBe(4)
+		expect(knots[2].at).toBe(0.1)
+		expect(knots[3].at).toBe(0.4)
+		expect(knots[3].clip).toBe(1.2)
+		-- 前の打つコマより手前の打つコマと、行動の終わり以後の判定も使わない
+		expect(#(Motions.segmentOf(meshyUtsu(0.3, 1.4, { 0.8, 0.6 }), 3.2, 0.55, { 0.1, 0.2 }).knots :: any)).toBe(3)
+		expect(Motions.segmentOf(meshyUtsu(0.3, 1.4, { 0.8 }), 3.2, 0.55, { 0.55 }).knots).toBe(nil)
+		expect(Motions.segmentOf(meshyUtsu(0.3, 1.4, { 0.2 }), 3.2, 0.55, { 0.1 }).knots).toBe(nil)
+	end
+)
+
+test(
+	"打つコマのある技は、最初の判定の時刻までの残りで重ねて移り（下限 2コマ、上限は今までの秒数）、ほかは今までの秒数",
+	function()
+		local source = meshyUtsu(0.4, 0.8, { 0.57 })
+		-- 頭から知れば、最初の判定の時刻（0.05）までに移り終える
+		expect(Motions.fadeOf(source, { 0.05 }, 0, 0.1)).toBeNear(0.05, 1e-9)
+		-- Studio の複製の遅れ（約 0.035 秒）で知ったときは残りの 0.045 秒（3段目）
+		expect(Motions.fadeOf(source, { 0.08 }, 0.035, 0.1)).toBeNear(0.045, 1e-9)
+		-- 残りが下限より短いか、判定の後に知ったときは下限
+		expect(Motions.fadeOf(source, { 0.05 }, 0.035, 0.1)).toBe(Motions.STRIKE_FADE_MIN)
+		expect(Motions.fadeOf(source, { 0.05 }, 0.2, 0.1)).toBe(Motions.STRIKE_FADE_MIN)
+		-- 最初の判定が遅い技（C4 の 0.2 秒）は今までの秒数のまま
+		expect(Motions.fadeOf(source, { 0.2 }, 0.035, 0.1)).toBe(0.1)
+		expect(Motions.fadeOf(source, { 0.2 }, nil, 0.1)).toBe(0.1)
+		-- 打つコマの無い項目・判定の無い行動
+		expect(Motions.fadeOf(meshy(0.4, 0.8), { 0.05 }, 0, 0.1)).toBe(0.1)
+		expect(Motions.fadeOf(source, nil, 0, 0.1)).toBe(0.1)
+		expect(Motions.fadeOf(source, {}, 0, 0.1)).toBe(0.1)
+		expect(Motions.fadeOf(nil, { 0.05 }, 0, 0.1)).toBe(0.1)
+	end
+)
+
+test(
+	"手裏剣セットの 12 項目は、どれも打つコマが判定の時刻に来て、区切りの速さが目安に収まる（#49）",
+	function()
+		local shuriken = Motions.MeshySources.Bukishu.Shuriken
 		local count = 0
-		for bukishu, sources in Motions.MeshySources.Bukishu do
-			local set = (Config.Bukishu :: any)[bukishu]
-			for _, kind in { "Attack", "ChargeKogeki" } do
-				for step, source in (sources :: any)[kind] do
-					if source.utsu then
-						count += 1
-						local timeline = set[kind][step]
-						local first = math.huge
-						for _, hit in timeline.Hits do
-							first = math.min(first, timeline.Startup + (hit.Delay or 0))
-						end
-						-- 攻撃の速さは行動の時刻をそろって伸び縮みさせるので、割合で比べる
-						local duration = timeline.Startup + timeline.Active + timeline.Recovery
-						local clip = source.from + (source.to - source.from) * first / duration
-						if math.abs(clip - source.utsu) > 0.02 then
+		for _, kind in { "Attack", "ChargeKogeki" } do
+			for step, source in (shuriken :: any)[kind] :: { Motions.MeshySource } do
+				count += 1
+				local label = `Shuriken {kind} {step}`
+				local utsu = source.utsu
+				if not utsu or #utsu == 0 then
+					error(`{label} に打つコマが無い`)
+				end
+				local clip = Motions.MeshyClips[source.clip] :: Motions.MeshyClip
+				expect(source.to <= clip.length).toBe(true)
+				local base = KogekiYotei.timelineOf("Jin", kind, step) :: ActionState.Timeline
+				-- 攻撃の速さ 1 と、速さの倍率で伸び縮みさせた行動の長さ（KogekiYotei と同じ）で確かめる
+				for _, rate in { 1, 1.25, 0.8 } do
+					local duration = ActionState.duration(base) / rate
+					local timeline = KogekiYotei.of("Jin", kind, step, duration) :: ActionState.Timeline
+					local times = KogekiYotei.timesOf(timeline)
+					expect(#utsu <= #times).toBe(true)
+					local segment = Motions.segmentOf(source, clip.length, duration, times)
+					local knots = segment.knots
+					if not knots or #knots ~= #utsu + 2 then
+						error(
+							`{label} の折れ線の節が打つコマの数と合わない（攻撃の速さ {rate}）`
+						)
+					end
+					for index, frame in utsu do
+						local at = Motions.segmentPosition(segment, times[index])
+						if math.abs(at - frame) > 0.02 then
 							error(
-								`{bukishu} {kind} {step} の判定の時刻のコマが {clip}（打つコマ {source.utsu}）`
+								`{label} の {index} 回目の判定の時刻のコマが {at}（打つコマ {frame}、攻撃の速さ {rate}）`
 							)
+						end
+					end
+					if rate == 1 then
+						for index = 2, #knots do
+							local before, after = knots[index - 1], knots[index]
+							local speed = (after.clip - before.clip) / (after.at - before.at)
+							if index == 2 then
+								expectSpeed(`{label} の準備`, speed, BETWEEN_MIN, PREP_MAX)
+							elseif index == #knots then
+								expectSpeed(`{label} の戻り`, speed, AFTER_MIN, AFTER_MAX)
+							else
+								expectSpeed(`{label} の打つコマの間`, speed, BETWEEN_MIN, PREP_MAX)
+							end
 						end
 					end
 				end
 			end
 		end
-		expect(count).toBe(3)
-		local attack = Motions.MeshySources.Bukishu.Shuriken.Attack
-		expect(attack[1].utsu).toBe(0.57)
-		expect(attack[3].utsu).toBe(1.62)
-		expect(attack[5].utsu).toBe(0.64)
-		-- 1段目を流用するガードカウンターも、判定の時刻に正面を斬るコマの近くが来る
-		local counter = Config.GuardCounter.Timeline
-		local duration = counter.Startup + counter.Active + counter.Recovery
-		local clip = attack[1].from + (attack[1].to - attack[1].from) * counter.Startup / duration
-		expect(clip).toBeNear(attack[1].utsu :: number, 0.03)
+		expect(count).toBe(12)
+		-- C5 は八方への3回を1回の払いの中の3つのコマに、C6 は3回の手裏剣と締めを4回の突きに合わせる。
+		-- C3 は最初の判定（蹴り）だけ合わせ、追い打ちの3回は伸ばした足を宙で保つ間に出す
+		expect(#(shuriken.ChargeKogeki[5].utsu :: { number })).toBe(3)
+		expect(#(shuriken.ChargeKogeki[6].utsu :: { number })).toBe(4)
+		expect(#(shuriken.ChargeKogeki[3].utsu :: { number })).toBe(1)
+		local c3 = shuriken.ChargeKogeki[3]
+		local c3Times = KogekiYotei.timesOf(KogekiYotei.of("Jin", "ChargeKogeki", 3) :: ActionState.Timeline)
+		local c3Segment = Motions.segmentOf(c3, Motions.MeshyClips[c3.clip].length, 1.04, c3Times)
+		for index = 2, 4 do
+			local at = Motions.segmentPosition(c3Segment, c3Times[index])
+			expect(at > 0.37 and at < 0.62).toBe(true)
+		end
+		-- 1・3・5段目の打つコマは Studio の止めた姿で確かめたコマのまま
+		expect(shuriken.Attack[1].utsu).toEqual({ 0.57 })
+		expect(shuriken.Attack[3].utsu).toEqual({ 1.62 })
+		expect(shuriken.Attack[5].utsu).toEqual({ 0.64 })
+	end
+)
+
+test(
+	"1段目を流用するガードカウンターも、自分の判定の時刻に正面を斬るコマが来る",
+	function()
+		local source = Motions.sourceForAction("Jin", "GuardCounter") :: Motions.MeshySource
+		expect(source).toBe(Motions.MeshySources.Bukishu.Shuriken.Attack[1])
+		local timeline = KogekiYotei.of("Jin", "GuardCounter", nil, nil) :: ActionState.Timeline
+		local times = KogekiYotei.timesOf(timeline)
+		local duration = ActionState.duration(timeline)
+		local segment = Motions.segmentOf(source, Motions.MeshyClips[source.clip].length, duration, times)
+		expect(Motions.segmentPosition(segment, times[1])).toBeNear((source.utsu :: { number })[1], 1e-9)
+		expectSpeed("ガードカウンターの戻り", Motions.segmentPiece(segment, times[1]), AFTER_MIN, AFTER_MAX)
+	end
+)
+
+test(
+	"打つコマを書いたのは手裏剣セットの攻撃だけで、どれも早い順に区間の中にある",
+	function()
+		for _, slot in Motions.meshySlots() do
+			local source = slot.source
+			local utsu = source.utsu
+			if utsu then
+				expect(slot.group).toBe("Shuriken")
+				local last = source.from
+				for _, frame in utsu do
+					expect(frame > last).toBe(true)
+					last = frame
+				end
+				expect(last < source.to).toBe(true)
+			end
+		end
 	end
 )
