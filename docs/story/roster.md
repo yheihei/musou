@@ -129,7 +129,7 @@ NPC を除く前（ストーリーのクランの操作キャラクターの数�
 | 武器のモデル | 今の3つと違う武器なら作る | `Buki.luau` |
 | 定義と能力値 | キャラクターの定義、能力値、特技ツリーの極意 | `Characters.luau`、`Config.luau` の Stats 節・Tokugi 節 |
 | 奥義 | 判定のタイムライン、見た目、奥義のモーション1本 | `Config.luau` の Ougi 節、`CombatService.luau` の `registerOugi`、`Motions.luau` の `Ougi` |
-| 顔グラフィック | 表情5つ | 設計メモ「顔グラフィック」 |
+| 顔グラフィック | NINJAMCP の公式原画1枚 | 設計メモ「顔グラフィック」 |
 | 武器種 | 今の2セットに当てはまらなければ、下の「武器種を1つ足すごとに要るもの」 | `Characters.luau` の `Bukishu` |
 
 - NPC の上忍と首領の能力値は役目で決まり、キャラクターごとの値は無い（`Config.luau` の Stats 節）

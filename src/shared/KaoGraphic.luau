@@ -1,22 +1,44 @@
 --!strict
 -- 顔グラフィックの登録表。キャラクター ID と表情から、Roblox に登録した画像のアセット ID を引く。
--- 画像は assets/faces/<キャラクター ID の小文字>/<表情の小文字>.png にあり、作り方は assets/faces/prompt.md にある。
 -- 会話窓（#34）と戦闘中の台詞（#35）が話者の表情で、出撃前の画面のキャラクターの札が通常の表情で、秘計の発動の墨帯の
 -- カットイン（Sumiobi.kaoOf）が操作キャラクターの怒りの表情で引く。Roblox の API は使わない。
 --
--- - 表情は通常・怒り・驚き・喜び・苦悶の5つ（RemoteSchema.hyojo）
+-- - 顔は NINJAMCP の公式原画1枚にそろえ、表情の差分は出さない（#13 の PM判断 2026-10-30）。公式原画を登録した
+--   キャラクターは、どの表情を求められても同じ1枚を返す。呼ぶ側の表情（RemoteSchema.hyojo）と台詞はそのまま残す
+-- - 公式原画のアセット ID が 0（Roblox への登録待ち）のキャラクターと、公式原画の無いキャラクターは、旧の生成画像
+--   （5表情）を返す（差し替えの保留）
 -- - 登録表に無いキャラクターは nil を返す。画面は顔の枠を出さない
+-- - 公式原画は assets/faces/<キャラクター ID の小文字>/kao.png、旧の生成画像は同じ場所の <表情の小文字>.png。
+--   出典と作り方は assets/faces/prompt.md にある
 -- - アセット ID は Studio MCP の upload_image で登録したときに返った値
 
 local RemoteSchema = require("./RemoteSchema")
 
 export type Hyojo = RemoteSchema.Hyojo
 
+-- 公式原画1枚の顔
+export type Genga = {
+	-- NINJAMCP のキャラクター ID（"#001" など）
+	ninja: string,
+	-- Roblox に登録した画像のアセット ID。0 は登録待ちで、旧の生成画像へ落ちる
+	assetId: number,
+}
+
 local KaoGraphic = {}
 
 -- 画像の1辺の大きさ（ピクセル）
 KaoGraphic.SIZE = 512
 
+-- 公式原画（NINJAMCP の get_character の image_url から切り抜いた kao.png）
+local genga: { [string]: Genga } = {
+	Jin = { ninja = "#001", assetId = 0 },
+	Torika = { ninja = "#012", assetId = 0 },
+	Sekishusai = { ninja = "#038", assetId = 0 },
+	KanaOni = { ninja = "#005", assetId = 0 },
+	Hayate = { ninja = "#014", assetId = 0 },
+}
+
+-- 旧の生成画像（Codex で作った5表情。公式原画を登録するまでの代わりと、戻すときのために残す）
 local definitions: { [string]: { [Hyojo]: number } } = {
 	Jin = {
 		Tsujo = 119667347166445,
@@ -55,10 +77,16 @@ local definitions: { [string]: { [Hyojo]: number } } = {
 	},
 }
 
+KaoGraphic.genga = genga
 KaoGraphic.definitions = definitions
 
--- キャラクターの表情の画像のアセット ID。登録表に無ければ nil
+-- キャラクターの表情の画像のアセット ID。公式原画を登録していれば表情に関わらずその1枚、無ければ旧の生成画像の
+-- その表情。どちらも無ければ nil
 function KaoGraphic.get(characterId: string, hyojo: Hyojo): number?
+	local official = genga[characterId]
+	if official and official.assetId > 0 then
+		return official.assetId
+	end
 	local images = definitions[characterId]
 	return if images then images[hyojo] else nil
 end
@@ -69,7 +97,12 @@ function KaoGraphic.imageOf(characterId: string, hyojo: Hyojo): string?
 	return if id then `rbxassetid://{id}` else nil
 end
 
--- リポジトリの中の画像の置き場所
+-- リポジトリの中の公式原画の置き場所
+function KaoGraphic.gengaPathOf(characterId: string): string
+	return `assets/faces/{string.lower(characterId)}/kao.png`
+end
+
+-- リポジトリの中の旧の生成画像の置き場所
 function KaoGraphic.pathOf(characterId: string, hyojo: Hyojo): string
 	return `assets/faces/{string.lower(characterId)}/{string.lower(hyojo)}.png`
 end

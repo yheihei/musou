@@ -1,9 +1,71 @@
 # 顔グラフィックの作り方
 
-会話窓（#34）と戦闘中の台詞（#35）に添える顔グラフィックを、NINJAMCP のキャラクター画像から Codex で作る手順。
-刃の5表情（`jin/`）でこの手順を固めた。酉花・石舟斎・金鬼・ハヤテ（#24）も同じ手順と規格で作った。NPC（#25）も同じように作る。
+会話窓（#34）・戦闘中の台詞（#35）・出撃前のキャラクターの札・秘計の墨帯のカットインに出す顔グラフィックの作り方。
 
-## 規格
+2026-10-30 から、顔は NINJAMCP の公式原画1枚を切り抜いたもの（`kao.png`）にそろえ、表情の差分は出さない（#13 の PM判断 2026-10-30）。
+本人の希望は「全部 NINJAMCP からとってきた公式絵を使った方がいいかも。表情差分なし」。
+NINJAMCP の設定と画像は、公式素材として使ってよいと本人が判断している。
+Codex で作った5表情（`tsujo.png` など）は「旧」として残し、公式原画を Roblox に登録するまでの代わりと、戻すときのために消さない。
+
+## 公式原画
+
+### 出典
+
+2026-10-30 に NINJAMCP の `get_character` で取った。元画像は `image_url` の 2D イラスト。
+元画像はリポジトリに入れない。
+ゲームの中で使ってよいことは本人の判断による。元絵の権利者からの外部への公開の許諾は、確認済みとしていない（#13 の PM判断）。
+
+| キャラクター | KaoGraphic の ID | NINJAMCP の ID | 元画像 | 元の大きさ | 切り抜き（1辺・左・上） |
+|---|---|---|---|---|---|
+| 刃 | `Jin` | #001 | `https://cn-lore-mcp.nubonba.workers.dev/images/001.jpg` | 1000 × 1000 | 580・240・95 |
+| 酉花 | `Torika` | #012 | `https://cn-lore-mcp.nubonba.workers.dev/images/012.jpg` | 1000 × 1000 | 580・230・120 |
+| 石舟斎 | `Sekishusai` | #038 | `https://cn-lore-mcp.nubonba.workers.dev/images/038.jpg` | 1024 × 1021 | 690・136・10 |
+| 金鬼 | `KanaOni` | #005 | `https://cn-lore-mcp.nubonba.workers.dev/images/005.jpg` | 1000 × 1000 | 580・222・95 |
+| ハヤテ | `Hayate` | #014 | `https://cn-lore-mcp.nubonba.workers.dev/images/014.jpg` | 1000 × 1000 | 670・128・110 |
+
+- 石舟斎は高い髷の先まで入れたので、ほかの4人より顔が小さい
+- ハヤテは相棒の鷹ナルカミの頭まで入れたので、顔が右に寄る
+- NPC（#25）は人選が決まってから、同じ手順で足す
+
+### 規格
+
+| 項目 | 値 |
+|---|---|
+| 形式 | PNG（RGB。背景は原画の地の色と細かい格子のまま、透過にしない） |
+| 大きさ | 512 × 512 の正方形 |
+| 範囲 | 頭のてっぺんから胸の上まで。髪・頭巾の結び目・角・刀の柄が切れないように取る |
+| 置き場所 | `assets/faces/<キャラクター ID の小文字>/kao.png` |
+
+- 元画像の正方形の範囲を切り抜いて縮めるだけにする。縦横比を変えない、描き足さない、作り直さない
+- 背景の色（刃は赤、酉花は紫、石舟斎は青緑、金鬼は橙、ハヤテは緑）は原画のまま残す
+
+### 手順
+
+作業は、リポジトリの外の作業用の場所（`$WORK`）で行う。
+
+1. `get_character` の `image_url` を落とす（`get_character_image` の `style = 2d` と同じ絵。刃で見比べた）
+
+   ```bash
+   curl -sSf -o "$WORK/001/001.jpg" https://cn-lore-mcp.nubonba.workers.dev/images/001.jpg
+   ```
+
+2. 上の表の切り抜き（1辺 `S`・左 `X`・上 `Y`）で正方形を取り、512 × 512 に縮める
+
+   ```bash
+   magick "$WORK/001/001.jpg" -crop "580x580+240+95" +repage -resize 512x512 -strip "PNG24:assets/faces/jin/kao.png"
+   ```
+
+3. 画像を開いて、顔が中央で切れていないか、髪や小物が端で切れていないかを見る
+4. `lune run test KaoGraphic` で、512 × 512 の PNG かを確かめる
+5. 下の旧の手順の「6. Roblox に登録する」と同じく `upload_image` に `http://localhost:8765/jin/kao.png` などを渡して登録し、返ったアセット ID を `src/shared/KaoGraphic.luau` の `genga` の `assetId` に書く。0 のあいだは旧の生成画像が出る
+
+## 旧: 表情差分の作り方（2026-10-01〜10-29）
+
+会話窓と戦闘中の台詞に添える顔グラフィックを、NINJAMCP のキャラクター画像から Codex で作っていた手順。
+刃の5表情（`jin/`）でこの手順を固めた。酉花・石舟斎・金鬼・ハヤテ（#24）も同じ手順と規格で作った。
+2026-10-30 の PM判断（#13）で公式原画1枚に替えた。画像と手順は戻すときのために残す。
+
+### 規格
 
 | 項目 | 値 |
 |---|---|
@@ -19,17 +81,17 @@
 - 文字・枠・背景の絵・地面の影は入れない
 - 表情を変えるときは、目と眉と小さな漫符（怒りの印、汗）だけを変え、構図は通常の画像とそろえる
 
-## 手順
+### 手順
 
 作業は、リポジトリの外の作業用の場所で行う。元画像はリポジトリに入れない。
 
-### 1. 元画像を取る
+#### 1. 元画像を取る
 
 NINJAMCP の `get_character_image` を `style = 2d` で呼び、キャラクターのイラストを取る。
 返った画像を作業用の場所に `source.jpg` として保存する。
 `get_character` が返す `image_url` を落としてもよい（刃は `https://cn-lore-mcp.nubonba.workers.dev/images/001.jpg`）。
 
-### 2. 通常の表情を作る
+#### 2. 通常の表情を作る
 
 下の「通常のプロンプト」を `prompt_tsujo.txt` に書き、Codex の画像生成で作る。
 
@@ -42,7 +104,7 @@ codex exec -m gpt-6-astra --skip-git-repo-check -C "$WORK" -s workspace-write --
 - 生成した画像は `~/.codex/generated_images` に入り、Codex が作業用の場所に `tsujo.png` として写す
 - 目の位置などの構図が規格から外れていたら、Codex に直させる（刃では Codex が自分で目の高さを直した）
 
-### 3. 残りの4表情を作る
+#### 3. 残りの4表情を作る
 
 通常の画像を土台にして、下の「残りの表情のプロンプト」で4枚を作る。
 
@@ -50,7 +112,7 @@ codex exec -m gpt-6-astra --skip-git-repo-check -C "$WORK" -s workspace-write --
 codex exec -m gpt-6-astra --skip-git-repo-check -C "$WORK" -s workspace-write --add-dir "$HOME/.codex/generated_images" -i "$WORK/tsujo.png" -i "$WORK/source.jpg" - < "$WORK/prompt_others.txt"
 ```
 
-### 4. 背景を透過にして大きさをそろえる
+#### 4. 背景を透過にして大きさをそろえる
 
 Codex の出力は白い背景なので、ImageMagick で縁から白を抜いて透過にし、512 × 512 に縮める。
 縁につながった白だけを抜くので、目の白など線で囲まれた白は残る。
@@ -62,12 +124,12 @@ for hyojo in tsujo ikari odoroki yorokobi kumon; do
 done
 ```
 
-### 5. 規格を確かめる
+#### 5. 規格を確かめる
 
 `lune run test KaoGraphic` で、登録した全表情の画像が 512 × 512 の透過ありの PNG かを確かめる。
 見た目は、テストプレイで5表情を並べて撮って確かめる。
 
-### 6. Roblox に登録する
+#### 6. Roblox に登録する
 
 Studio MCP の `upload_image` は HTTP で配信した画像を受け取る。
 リポジトリの直下でローカルの HTTP サーバーを立て、画像の URL を渡す。登録が済んだらサーバーを止める。
@@ -80,9 +142,9 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory assets/faces
 アップロードは開発者の Roblox アカウントの画像になり、Roblox の審査を通る。
 返ったアセット ID を `src/shared/KaoGraphic.luau` の登録表に書く。
 
-## プロンプト
+### プロンプト
 
-### 通常のプロンプト
+#### 通常のプロンプト
 
 刃のときの全文。キャラクターの特徴の行は、キャラクターごとに書き換える。
 
@@ -114,7 +176,7 @@ Expression: calm and neutral (eyes open, relaxed brows).
 After the image is generated, copy the generated PNG file into the current working directory as tsujo.png (look in ~/.codex/generated_images for the newest file if needed). Reply with the path of the saved file.
 ```
 
-### 残りの表情のプロンプト
+#### 残りの表情のプロンプト
 
 刃のときの全文。覆面で口元が隠れるキャラクター向けに、目と眉と漫符で表情を出す。
 口元の見えるキャラクターは、口の形も変えてよいと書き足す。
@@ -132,12 +194,12 @@ Every image must keep exactly the same framing, size, position, outfit, colors, 
 After each image is generated, copy the generated PNG into the current working directory with the file name above (look in ~/.codex/generated_images for the newest files if needed). Reply with the list of saved paths.
 ```
 
-## キャラクターごとの特徴の行
+### キャラクターごとの特徴の行
 
 通常のプロンプトの「Keep the character's identity exactly」の行と、表情の書き分けの違いを、キャラクターごとに残す。
 元画像は NINJAMCP の画像（括弧内は ID）。
 
-### 酉花（#012）
+#### 酉花（#012）
 
 ```text
 - short dusty rose (reddish pink) bob hair with spiky ends and bangs over the forehead
@@ -151,7 +213,7 @@ After each image is generated, copy the generated PNG into the current working d
 
 口元が見えるので、残りの表情では口の形も変える（怒りは歯を食いしばって叫ぶ、驚きは丸く開ける、喜びは大きく開けて笑う、苦悶は波線で食いしばる）。
 
-### 石舟斎（#038）
+#### 石舟斎（#038）
 
 ```text
 - spiky black hair gathered into a tall spiky topknot, with an orange hair tie
@@ -164,7 +226,7 @@ After each image is generated, copy the generated PNG into the current working d
 
 通常の表情は、元画像に合わせて自信のある小さな笑みにした。喜びは元画像の大きく開けた笑い。
 
-### 金鬼（#005）
+#### 金鬼（#005）
 
 ```text
 - a red oni (demon) mask covers the whole face: two ivory horns on the forehead, thick angry brows carved on the mask, a big nose, a wide mouth with gray-white fangs and teeth
@@ -178,7 +240,7 @@ After each image is generated, copy the generated PNG into the current working d
 鬼の面は形を変えず、面の穴から見える目と、その上の彫りの眉と、漫符だけで表情を出す。
 怒りは湯気、喜びはきらめきを足した。
 
-### ハヤテ（#014）
+#### ハヤテ（#014）
 
 ```text
 - messy dark gray spiky hair swept to the side

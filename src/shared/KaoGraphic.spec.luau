@@ -6,7 +6,10 @@ local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
--- PNG の頭（IHDR）から幅・高さ・色の形式を読む。色の形式 6 は RGBA（透過あり）
+-- M1 の操作キャラクター4人と味方軍の首領ハヤテ
+local M1 = { "Jin", "Torika", "Sekishusai", "KanaOni", "Hayate" }
+
+-- PNG の頭（IHDR）から幅・高さ・色の形式を読む。色の形式 2 は RGB、6 は RGBA（透過あり）
 local function pngHeader(data: string): (number, number, number)
 	expect(string.sub(data, 1, 8)).toBe("\137PNG\r\n\26\n")
 	expect(string.sub(data, 13, 16)).toBe("IHDR")
@@ -15,8 +18,19 @@ local function pngHeader(data: string): (number, number, number)
 	return width, height, colorType
 end
 
+-- 公式原画の登録を一時的に差し替えて fn を流し、終わったら（失敗しても）元へ戻す。nil は公式原画の無いキャラクター
+local function withGenga(characterId: string, genga: KaoGraphic.Genga?, fn: () -> ())
+	local saved = KaoGraphic.genga[characterId]
+	KaoGraphic.genga[characterId] = genga :: any
+	local ok, message = pcall(fn)
+	KaoGraphic.genga[characterId] = saved
+	if not ok then
+		error(message, 0)
+	end
+end
+
 test(
-	"登録したキャラクターは定義表にあり、5つの表情すべてに正の整数のアセット ID がある",
+	"旧の生成画像のキャラクターは定義表にあり、5つの表情すべてに正の整数のアセット ID がある",
 	function()
 		local count = 0
 		for characterId, images in KaoGraphic.definitions do
@@ -31,32 +45,105 @@ test(
 	end
 )
 
-test("M1 の操作キャラクター4人と味方軍の首領ハヤテの5表情を引ける", function()
-	for _, characterId in { "Jin", "Torika", "Sekishusai", "KanaOni", "Hayate" } do
+test(
+	"公式原画のキャラクターは定義表にあり、NINJAMCP の ID は # と3桁の数字、アセット ID は 0（登録待ち）以上の整数",
+	function()
+		local seen: { [string]: string } = {}
+		for characterId, genga in KaoGraphic.genga do
+			expect(Characters.get(characterId) ~= nil).toBe(true)
+			expect(string.match(genga.ninja, "^#%d%d%d$") ~= nil).toBe(true)
+			expect(seen[genga.ninja]).toBe(nil)
+			seen[genga.ninja] = characterId
+			expect(genga.assetId >= 0 and genga.assetId == math.floor(genga.assetId)).toBe(true)
+		end
+	end
+)
+
+test(
+	"M1 の5人は NINJAMCP の公式原画の出典がある（刃 #001・酉花 #012・石舟斎 #038・金鬼 #005・ハヤテ #014）",
+	function()
+		local expected = { Jin = "#001", Torika = "#012", Sekishusai = "#038", KanaOni = "#005", Hayate = "#014" }
+		for _, characterId in M1 do
+			expect(KaoGraphic.genga[characterId].ninja).toBe(expected[characterId])
+		end
+	end
+)
+
+test("M1 の5人の5表情を引ける", function()
+	for _, characterId in M1 do
 		for _, hyojo in RemoteSchema.hyojo do
 			local id = KaoGraphic.get(characterId, hyojo) :: number
+			expect(type(id) == "number" and id > 0).toBe(true)
 			expect(KaoGraphic.imageOf(characterId, hyojo)).toBe(`rbxassetid://{id}`)
 		end
 	end
 end)
 
-test("アセット ID は表情どうし、キャラクターどうしで重ならない", function()
-	local seen: { [number]: string } = {}
-	for characterId, images in KaoGraphic.definitions do
-		for _, hyojo in RemoteSchema.hyojo do
-			local id = images[hyojo]
-			expect(seen[id]).toBe(nil)
-			seen[id] = `{characterId}.{hyojo}`
+test(
+	"公式原画を登録したキャラクターは、5つの表情のどれを求めても同じ1枚を返す",
+	function()
+		withGenga("Jin", { ninja = "#001", assetId = 1234567 }, function()
+			for _, hyojo in RemoteSchema.hyojo do
+				expect(KaoGraphic.get("Jin", hyojo)).toBe(1234567)
+				expect(KaoGraphic.imageOf("Jin", hyojo)).toBe("rbxassetid://1234567")
+			end
+		end)
+	end
+)
+
+test(
+	"公式原画が登録待ち（0）か無いキャラクターは、旧の生成画像のその表情を返す",
+	function()
+		withGenga("Jin", { ninja = "#001", assetId = 0 }, function()
+			for _, hyojo in RemoteSchema.hyojo do
+				expect(KaoGraphic.get("Jin", hyojo)).toBe(KaoGraphic.definitions.Jin[hyojo])
+			end
+		end)
+		withGenga("Torika", nil, function()
+			for _, hyojo in RemoteSchema.hyojo do
+				expect(KaoGraphic.get("Torika", hyojo)).toBe(KaoGraphic.definitions.Torika[hyojo])
+			end
+		end)
+	end
+)
+
+test(
+	"アセット ID は表情どうし、キャラクターどうし、公式原画と旧の生成画像とで重ならない",
+	function()
+		local seen: { [number]: string } = {}
+		for characterId, images in KaoGraphic.definitions do
+			for _, hyojo in RemoteSchema.hyojo do
+				local id = images[hyojo]
+				expect(seen[id]).toBe(nil)
+				seen[id] = `{characterId}.{hyojo}`
+			end
+		end
+		for characterId, genga in KaoGraphic.genga do
+			if genga.assetId > 0 then
+				expect(seen[genga.assetId]).toBe(nil)
+				seen[genga.assetId] = `{characterId}.genga`
+			end
 		end
 	end
-end)
+)
 
 test("登録表に無いキャラクターは nil で、画面は顔の枠を出さない", function()
 	expect(KaoGraphic.get("Nobody", "Tsujo")).toBe(nil)
 	expect(KaoGraphic.imageOf("Nobody", "Tsujo")).toBe(nil)
 end)
 
-test("登録した画像は assets/faces にあり、512 × 512 の透過ありの PNG", function()
+test("公式原画は assets/faces にあり、512 × 512 の PNG（背景は原画のまま）", function()
+	for characterId in KaoGraphic.genga do
+		local data = testkit.readFile(KaoGraphic.gengaPathOf(characterId))
+		expect(data ~= nil).toBe(true)
+		local width, height, colorType = pngHeader(data :: string)
+		expect(width).toBe(KaoGraphic.SIZE)
+		expect(height).toBe(KaoGraphic.SIZE)
+		expect(colorType == 2 or colorType == 6).toBe(true)
+	end
+end)
+
+test("旧の生成画像は assets/faces に残り、512 × 512 の透過ありの PNG", function()
 	for characterId in KaoGraphic.definitions do
 		for _, hyojo in RemoteSchema.hyojo do
 			local path = KaoGraphic.pathOf(characterId, hyojo)
@@ -70,6 +157,10 @@ test("登録した画像は assets/faces にあり、512 × 512 の透過あり�
 	end
 end)
 
-test("画像の置き場所はキャラクター ID と表情の小文字", function()
-	expect(KaoGraphic.pathOf("KanaOni", "Yorokobi")).toBe("assets/faces/kanaoni/yorokobi.png")
-end)
+test(
+	"画像の置き場所はキャラクター ID の小文字の下で、公式原画は kao.png、旧の生成画像は表情の小文字",
+	function()
+		expect(KaoGraphic.gengaPathOf("KanaOni")).toBe("assets/faces/kanaoni/kao.png")
+		expect(KaoGraphic.pathOf("KanaOni", "Yorokobi")).toBe("assets/faces/kanaoni/yorokobi.png")
+	end
+)
