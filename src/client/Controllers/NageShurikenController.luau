@@ -27,6 +27,13 @@
 --   Folder の Attribute には、出した数（Kaisu。最後に書く）と、そのうち投げた後に知った数（Okurete）、知ったときに飛び終えていて
 --   出さなかった数（Owatte）、投げる時刻の前に行動が変わったか体が無いか倒れていて出さなかった数（Yameta）、出した後で
 --   サーバーが投げていないと分かって消した数（Torikeshi）を書く
+-- - 派手な版（#49 の PM判断 2026-10-30 23:32。値は Config.luau の HibanaHade 節の Zanko、決め方は HibanaHade.luau）では、
+--   飛ぶ手裏剣の後ろに、飛ぶ向きの分かる短い残光（カメラへ向けた Beam。手裏剣の側が太く明るく、後ろの端で細く透明）を引く。
+--   長さは投げた所より後ろへ延ばさず（HibanaHade.zankoOf）、締めの判定の手裏剣（C5 の3回目の8方向。HibanaHade.shimeOf）は金で
+--   長くする。workspace の Attribute の KisekiHade が false なら引かない（今までの見た目）。決めるのは投げるとき。
+--   残光は手裏剣の Model の中の Zanko の Part（見えない台。回さずに手裏剣の位置と飛ぶ向きへ置く）の2つの Attachment をつなぐ。
+--   手裏剣の Attribute に残光の長さの上限（Zanko。引かなければ 0）と締めか（Shime）を、Folder の Attribute に残光を引いた数
+--   （Zanko）とそのうち締めの数（ZankoShime）を書く（Kaisu より前）。見た目の値で、画面で確かめた値ではない
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -35,6 +42,8 @@ local RunService = game:GetService("RunService")
 
 local Buki = require(ReplicatedStorage.Shared.Buki)
 local Characters = require(ReplicatedStorage.Shared.Characters)
+local Config = require(ReplicatedStorage.Shared.Config)
+local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
@@ -47,6 +56,10 @@ local SHURIKEN_NAME = "NageShuriken"
 local FOLDER_NAME = "ShurikenMitame"
 -- 刃を水平に寝かせる回転。武器の手裏剣のモデルは刃が Y と Z の面に並び、薄い向きが X なので、X を上へ向ける
 local SHURIKEN_FLAT = CFrame.Angles(0, 0, math.rad(90))
+-- 残光（派手な版）の台の Part と、手裏剣の側と後ろの端の Attachment の名前
+local ZANKO_NAME = "Zanko"
+local ZANKO_SAKI = "ZankoSaki"
+local ZANKO_ATO = "ZankoAto"
 
 -- 投げる時刻を待っている手裏剣
 type Machi = {
@@ -56,6 +69,8 @@ type Machi = {
 	yotei: ShurikenMitame.Yotei,
 	-- 投げた後に知ったか
 	okurete: boolean,
+	-- 締めの判定の手裏剣か（派手な版の残光を金で長くする）
+	shime: boolean,
 }
 
 -- 飛んでいる手裏剣
@@ -76,7 +91,8 @@ local container: Folder? = nil
 local lastHajime: { [Model]: number } = {}
 local machi: { Machi } = {}
 local tobi: { Tobi } = {}
-local kazu: { [string]: number } = { Kaisu = 0, Okurete = 0, Owatte = 0, Yameta = 0, Torikeshi = 0 }
+local kazu: { [string]: number } =
+	{ Kaisu = 0, Okurete = 0, Owatte = 0, Yameta = 0, Torikeshi = 0, Zanko = 0, ZankoShime = 0 }
 
 local function folderOf(): Folder
 	local folder = container
@@ -144,6 +160,42 @@ local function numberAttribute(instance: Instance, name: string): number?
 	return if type(value) == "number" then value else nil
 end
 
+-- 派手な版の残光を手裏剣の Model の中に作る。台の Part は見えず、固定して当たり判定・接触・空間クエリ・影から外す。
+-- 台と、後ろの端の Attachment を返す（台は手裏剣の位置に、後ろの端は台の後ろへ置き直す）
+local function zankoOf(model: Model, shime: boolean): (BasePart, Attachment)
+	local def = Config.HibanaHade.Zanko
+	local dai = Instance.new("Part")
+	dai.Name = ZANKO_NAME
+	dai.Size = Vector3.one * 0.2
+	dai.Transparency = 1
+	dai.Anchored = true
+	dai.CanCollide = false
+	dai.CanQuery = false
+	dai.CanTouch = false
+	dai.CastShadow = false
+	local saki = Instance.new("Attachment")
+	saki.Name = ZANKO_SAKI
+	saki.Parent = dai
+	local ato = Instance.new("Attachment")
+	ato.Name = ZANKO_ATO
+	ato.Parent = dai
+	local iro = if shime then def.ShimeIro else def.Iro
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = saki
+	beam.Attachment1 = ato
+	beam.FaceCamera = true
+	beam.Segments = 1
+	beam.Width0 = def.Haba
+	beam.Width1 = 0
+	beam.Color = ColorSequence.new(Color3.fromRGB(iro[1], iro[2], iro[3]))
+	beam.Transparency = NumberSequence.new(def.Toumei, 1)
+	beam.LightEmission = def.Hikari
+	beam.LightInfluence = 0
+	beam.Parent = dai
+	dai.Parent = model
+	return dai, ato
+end
+
 -- 待っている手裏剣を、時刻 now に投げる。体が無いか倒れていれば出さず、飛び終えていれば出さない
 local function nageru(item: Machi, now: number)
 	local character = item.character
@@ -175,9 +227,23 @@ local function nageru(item: Machi, now: number)
 	local forward = if flat.Magnitude > 1e-6 then flat.Unit else Vector3.new(0, 0, -1)
 	local facing = CFrame.lookAt(position, position + forward)
 	local length, speed = nage.length, nage.speed
+	-- 派手な版なら、飛ぶ向きの分かる短い残光を引く（投げるときに決める）
+	local zankoNagasa = 0
+	local dai: BasePart?, ato: Attachment? = nil, nil
+	if HibanaHade.hadeOf(workspace:GetAttribute(HibanaHade.ATTRIBUTE)) then
+		local def = Config.HibanaHade.Zanko
+		zankoNagasa = if item.shime then def.ShimeNagasa else def.Nagasa
+		dai, ato = zankoOf(model, item.shime)
+	end
 	local function place(t: number)
-		local moved = facing + forward * ShurikenMitame.kyoriOf(length, speed, t)
+		local kyori = ShurikenMitame.kyoriOf(length, speed, t)
+		local moved = facing + forward * kyori
 		model:PivotTo(moved * CFrame.Angles(0, ShurikenMitame.kaitenOf(t), 0) * SHURIKEN_FLAT)
+		-- 残光の台は回さず、手裏剣の位置で飛ぶ向き（-Z）へ向け、後ろの端を投げた所の手前までの後ろ（+Z）へ置く
+		if dai and ato then
+			dai.CFrame = moved
+			ato.Position = Vector3.new(0, 0, HibanaHade.zankoOf(kyori, zankoNagasa))
+		end
 	end
 	place(keika)
 	model:SetAttribute("Nagete", character.Name)
@@ -188,6 +254,8 @@ local function nageru(item: Machi, now: number)
 	model:SetAttribute("Kyori", ShurikenMitame.kyoriOf(length, speed, keika))
 	model:SetAttribute("Okurete", item.okurete)
 	model:SetAttribute("Yaw", nage.yaw)
+	model:SetAttribute("Zanko", zankoNagasa)
+	model:SetAttribute("Shime", item.shime)
 	model.Parent = folderOf()
 	local seconds = ShurikenMitame.jikanOf(length, speed)
 	-- 動かすのが止まっても、残りの飛ぶ秒で消す
@@ -202,6 +270,12 @@ local function nageru(item: Machi, now: number)
 	})
 	if item.okurete then
 		count("Okurete")
+	end
+	if dai then
+		count("Zanko")
+		if item.shime then
+			count("ZankoShime")
+		end
 	end
 	count("Kaisu")
 end
@@ -249,6 +323,10 @@ local function shiru(character: Model, player: Player, hajime: number, now: numb
 		return
 	end
 	local waza = if step then `{action} {step}` else action
+	-- 締めの判定の時刻（派手な版の残光を金で長くする。サーバーと同じ決め方）
+	local definition = Characters.get(characterIdOf(character, player))
+	local bukishu = definition and definition.bukishu or "Shuriken"
+	local shimeAt = HibanaHade.shimeOf(bukishu, action, step, timeline)
 	for _, yotei in ShurikenMitame.yoteiOf(timeline, hajime, now) do
 		if yotei.jotai == "Owari" then
 			count("Owatte")
@@ -259,6 +337,7 @@ local function shiru(character: Model, player: Player, hajime: number, now: numb
 				hajime = hajime,
 				yotei = yotei,
 				okurete = yotei.jotai == "Tobu",
+				shime = HibanaHade.isShime(yotei.nage.at, shimeAt),
 			})
 		end
 	end

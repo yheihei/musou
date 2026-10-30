@@ -212,6 +212,115 @@ export type DamageSection = {
 	GetUpInvulnerable: number,
 }
 
+-- 派手な版の命中の火花1種（#49 の PM判断 2026-10-30 23:32。決め方は HibanaHade.luau、描くのは Combat/Vfx）。
+-- Shin は芯の閃光（Neon の玉）の直径、Kasa は芯の外の淡い光の直径（0 なら出さない）、Suji は攻撃の向きへ散る筋の数で、
+-- 長さは SujiMijikai から SujiNagai まで、攻撃の向きから左右へ SujiHiraki 度まで開く。Issen は当たった体を横切る一閃の長さの
+-- 上限（0 なら出さない）で、判定の形の中だけに引き、形の中が IssenSaisho より短ければ体の上に IssenSaisho だけ引く。
+-- IssenKasa は一閃の芯に重ねる淡い光の幅（Kasa の色と透明度）、IssenKatamuki は一閃を水平から傾ける角度（度。左右は当たりごとに選ぶ）。
+-- 大きさと長さと幅はスタッド、Nokori は残す秒、Toumei は透明度、Iro は色（0〜255 の赤・緑・青）
+export type HibanaHadeDef = {
+	Shin: number,
+	ShinNokori: number,
+	ShinIro: { number },
+	Kasa: number,
+	KasaToumei: number,
+	KasaNokori: number,
+	KasaIro: { number },
+	Suji: number,
+	SujiMijikai: number,
+	SujiNagai: number,
+	SujiHaba: number,
+	SujiHiraki: number,
+	SujiNokori: number,
+	SujiIro: { number },
+	Issen: number,
+	IssenSaisho: number,
+	IssenHaba: number,
+	IssenKasa: number,
+	IssenKatamuki: number,
+	IssenNokori: number,
+	IssenIro: { number },
+}
+
+-- 派手な版の C4 の煙玉の炸裂（#49）。外の玉（Tama 個）は判定の半径の Hajime 倍の距離から Kyori 倍まで広がり、直径は
+-- HajimeOkisa スタッドから半径の Okisa 倍まで膨らむ。内の濃い玉（Uchi 個）は UchiKyori 倍まで、直径は UchiOkisa 倍まで。
+-- 芯は地面から ShinTakasa の所の閃光で、直径 ShinHajime スタッドから半径の Shin 倍まで膨らんで ShinNokori 秒で消える。
+-- 筋（Suji 本）は芯から外へ散る細い棒で、長さは半径の SujiNagasa 倍。玉は Nokori 秒で消える
+export type KemuriHadeDef = {
+	Tama: number,
+	Hajime: number,
+	HajimeOkisa: number,
+	Kyori: number,
+	Okisa: number,
+	Toumei: number,
+	Iro: { number },
+	Uchi: number,
+	UchiKyori: number,
+	UchiOkisa: number,
+	UchiToumei: number,
+	UchiIro: { number },
+	Nokori: number,
+	Shin: number,
+	ShinHajime: number,
+	ShinTakasa: number,
+	ShinNokori: number,
+	ShinIro: { number },
+	Suji: number,
+	SujiNagasa: number,
+	SujiHaba: number,
+	SujiNokori: number,
+	SujiIro: { number },
+}
+
+-- 派手な版の C6 の締めの衝撃（#49）。地面の輪（Wa 本の棒、径の向きの幅 Haba・厚み Atsumi）は判定の半径の Hajime 倍から、
+-- 外の縁が判定の半径に来るまで Nokori 秒で広がって消える。後を追う細い輪（Nami 本、幅 NamiHaba）は NamiOkure 秒遅れて、
+-- 外の縁が半径の NamiSoto 倍まで。一閃は体の中心の高さで正面に直交して左右へ半径の Issen 倍まで延びる線（芯の太さ IssenHaba、
+-- 重ねる淡い光の幅 IssenKasa）で、IssenNokori 秒で細くなって消える
+export type ShogekiHadeDef = {
+	Wa: number,
+	Haba: number,
+	Atsumi: number,
+	Hajime: number,
+	Toumei: number,
+	Iro: { number },
+	Nokori: number,
+	Nami: number,
+	NamiHaba: number,
+	NamiSoto: number,
+	NamiToumei: number,
+	NamiIro: { number },
+	NamiOkure: number,
+	Issen: number,
+	IssenHaba: number,
+	IssenKasa: number,
+	IssenKasaToumei: number,
+	IssenNokori: number,
+	IssenIro: { number },
+	IssenKasaIro: { number },
+}
+
+-- 派手な版の投げた手裏剣の残光（#49）。手裏剣の後ろへ Nagasa スタッド（締めの判定の手裏剣は ShimeNagasa）まで延び、
+-- 投げた所より後ろへは延ばさない。手裏剣の側の幅 Haba・透明度 Toumei から、後ろの端で幅 0・透明にする。Hikari は光り方（LightEmission）
+export type ZankoDef = {
+	Nagasa: number,
+	ShimeNagasa: number,
+	Haba: number,
+	Toumei: number,
+	Hikari: number,
+	Iro: { number },
+	ShimeIro: { number },
+}
+
+-- 刃の攻撃の派手な版の見た目（#49）。ShimeWaza は締めの判定を持つ技（武器種・行動・段）
+export type HibanaHadeSection = {
+	ShimeWaza: { [string]: { [string]: { [number]: boolean } } },
+	Tsujo: HibanaHadeDef,
+	Shime: HibanaHadeDef,
+	Kemuri: KemuriHadeDef,
+	Shogeki: ShogekiHadeDef,
+	Zanko: ZankoDef,
+}
+
 export type HitboxSection = {
 	Height: number,
 	ShowShapes: boolean,
@@ -1119,6 +1228,7 @@ export type Config = {
 	GuardCounter: GuardCounterSection,
 	KinkyuKaihi: KinkyuKaihiSection,
 	Damage: DamageSection,
+	HibanaHade: HibanaHadeSection,
 	Hitbox: HitboxSection,
 	Hibana: HibanaSection,
 	Furinuki: FurinukiSection,
@@ -2295,6 +2405,131 @@ local Config: Config = {
 		-- Flinch）より短くし、動けない時間を延ばさない
 		OshimodoshiDistance = 0.5,
 		OshimodoshiDuration = 0.12,
+	},
+
+	-- 刃の攻撃の見た目の派手な版（#49 の PM判断 2026-10-30 23:32「刃の軌跡を、さらに派手でスタイリッシュに仕上げる」）。
+	-- サーバーが出す命中の火花・締めの一閃・C4 の煙玉の炸裂の芯・C6 の締めの衝撃の輪と一閃（Combat/Vfx）と、クライアントが出す
+	-- 投げた手裏剣の残光（NageShurikenController）。workspace の Attribute の KisekiHade が false なら今までの見た目に戻す
+	-- （決め方は HibanaHade.luau。火花の数の上限は Hibana 節のまま）。
+	-- 通常の段の命中は白い芯と淡い黄の短い筋、締めの判定の命中は大きな芯と金の暈・長い筋・体を横切る一閃にして、連撃と締めの
+	-- 対比を付ける。ShimeWaza は締めの判定を持つ技（武器種・行動・段）で、その技の一番遅い時刻の判定（同じ時刻の判定はどれも）を
+	-- 締めにする（6段目、C1〜C6。C3 は追い打ちの3回目、C5 は3回目の8方向、C6 は締めの球）。一閃・輪・煙は判定の形と半径の
+	-- 中に収める（HibanaHade.spec.luau で確かめる）。秒は命中してから出すので攻撃の速さで伸び縮みさせない。
+	-- 見た目の値で、画面で確かめた値ではない
+	HibanaHade = {
+		ShimeWaza = {
+			Shuriken = {
+				Attack = { [6] = true },
+				ChargeKogeki = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
+			},
+		},
+		-- 通常の段の命中。白い芯を 0.05 秒（60 fps で3コマ）だけ光らせ、淡い黄の細い筋 5 本を攻撃の向きへ左右 70 度まで散らす
+		Tsujo = {
+			Shin = 1.5,
+			ShinNokori = 0.05,
+			ShinIro = { 255, 253, 240 },
+			Kasa = 0,
+			KasaToumei = 1,
+			KasaNokori = 0,
+			KasaIro = { 255, 255, 255 },
+			Suji = 5,
+			SujiMijikai = 1.4,
+			SujiNagai = 2.4,
+			SujiHaba = 0.1,
+			SujiHiraki = 70,
+			SujiNokori = 0.09,
+			SujiIro = { 255, 238, 180 },
+			Issen = 0,
+			IssenSaisho = 0,
+			IssenHaba = 0,
+			IssenKasa = 0,
+			IssenKatamuki = 0,
+			IssenNokori = 0,
+			IssenIro = { 255, 255, 255 },
+		},
+		-- 締めの判定の命中。大きな芯に金の暈を重ね、金の太く長い筋 7 本を左右 80 度まで散らし、当たった体を 25 度傾けた一閃で横切る
+		Shime = {
+			Shin = 2.4,
+			ShinNokori = 0.07,
+			ShinIro = { 255, 248, 220 },
+			Kasa = 4,
+			KasaToumei = 0.6,
+			KasaNokori = 0.06,
+			KasaIro = { 255, 190, 70 },
+			Suji = 7,
+			SujiMijikai = 2.2,
+			SujiNagai = 3.6,
+			SujiHaba = 0.14,
+			SujiHiraki = 80,
+			SujiNokori = 0.12,
+			SujiIro = { 255, 205, 95 },
+			Issen = 6,
+			IssenSaisho = 2,
+			IssenHaba = 0.14,
+			IssenKasa = 0.5,
+			IssenKatamuki = 25,
+			IssenNokori = 0.13,
+			IssenIro = { 255, 250, 230 },
+		},
+		-- C4 の煙玉。今までの灰色の玉より濃く始め、中に暗い玉を足して炸裂の芯（閃光と金の筋）を見せる。消える秒は今までと同じ
+		Kemuri = {
+			Tama = 12,
+			Hajime = 0.12,
+			HajimeOkisa = 3,
+			Kyori = 0.66,
+			Okisa = 0.6,
+			Toumei = 0.15,
+			Iro = { 215, 215, 222 },
+			Uchi = 5,
+			UchiKyori = 0.3,
+			UchiOkisa = 0.44,
+			UchiToumei = 0.1,
+			UchiIro = { 112, 110, 124 },
+			Nokori = 0.45,
+			Shin = 0.7,
+			ShinHajime = 2,
+			ShinTakasa = 2,
+			ShinNokori = 0.14,
+			ShinIro = { 255, 228, 175 },
+			Suji = 8,
+			SujiNagasa = 0.55,
+			SujiHaba = 0.16,
+			SujiNokori = 0.1,
+			SujiIro = { 255, 196, 100 },
+		},
+		-- C6 の締めの衝撃。今までの細い白い輪を、太い金の輪と後を追う白い細い輪にし、体の高さを横切る一閃を足す
+		Shogeki = {
+			Wa = 16,
+			Haba = 1.1,
+			Atsumi = 0.25,
+			Hajime = 0.2,
+			Toumei = 0.05,
+			Iro = { 255, 228, 150 },
+			Nokori = 0.25,
+			Nami = 12,
+			NamiHaba = 0.4,
+			NamiSoto = 0.8,
+			NamiToumei = 0.3,
+			NamiIro = { 255, 255, 255 },
+			NamiOkure = 0.04,
+			Issen = 0.9,
+			IssenHaba = 0.16,
+			IssenKasa = 0.6,
+			IssenKasaToumei = 0.55,
+			IssenNokori = 0.14,
+			IssenIro = { 255, 250, 232 },
+			IssenKasaIro = { 255, 196, 80 },
+		},
+		-- 投げた手裏剣の残光。120 スタッド/秒で 5 スタッドは約 0.04 秒分。締めの判定の手裏剣（C5 の3回目）は金で長く
+		Zanko = {
+			Nagasa = 5,
+			ShimeNagasa = 7,
+			Haba = 0.9,
+			Toumei = 0.25,
+			Hikari = 1,
+			Iro = { 190, 225, 255 },
+			ShimeIro = { 255, 205, 110 },
+		},
 	},
 
 	-- 攻撃判定の形。形の計算は HitShape.luau にある

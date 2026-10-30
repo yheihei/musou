@@ -39,7 +39,10 @@
 -- - 効果音は、技を出したときに技の音（通常攻撃とジャンプ攻撃は Swing、チャージ攻撃は ChargeKogeki、
 --   奥義は Ougi）を、当てたときに Hit を鳴らす。命中の音は1人の攻撃につき Config.Sound.HitInterval 秒に1回まで
 -- - 当てたと決まった体には、白い光（Vfx.hit）に重ねて、攻撃元の側に短い火花（Vfx.hibana）を出す（#49 の PM判断 2026-10-30
---   15:45 の4。空振りには出さない）。火花は1人の攻撃につき Config.Hibana.Interval 秒の中で Max 回まで（Hibana.luau）
+--   15:45 の4。空振りには出さない）。火花は1人の攻撃につき Config.Hibana.Interval 秒の中で Max 回まで（Hibana.luau）。
+--   火花の派手な版（#49 の PM判断 2026-10-30 23:32。Config.HibanaHade）では、締めの判定（6段目と C1〜C6 の一番遅い判定。
+--   HibanaHade.shimeOf。行動の始めに、伸び縮みさせたタイムラインから決める）の当たりの火花を、通常の段より強く出す。
+--   火花に判定の形と原点と技を渡し（Vfx.Hantei）、攻撃の向きと締めの一閃を判定の形の中に収める
 -- - 負荷の記録の間だけ（#76。KotaiFukaService が setHanteiListener で登録する）、判定1つごとに、技・行動を始めた時刻・
 --   当てた数・倒した下忍の数を知らせる（遅れて届く当たりは、届き終えてから知らせる。当たり方は変えない）
 -- - ガードカウンター（#56 の PM判断 2026-10-24 13:34）は、ガードを押している間のチャージ攻撃がガードの成功の受付の窓に
@@ -64,6 +67,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local GuardCounter = require(ReplicatedStorage.Shared.GuardCounter)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hibana = require(ReplicatedStorage.Shared.Hibana)
+local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Kanki = require(ReplicatedStorage.Shared.Kanki)
 local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
@@ -224,11 +228,15 @@ local function comboOf(player: Player): Combo.State
 	return combos[player] or Combo.new()
 end
 
+-- 使うキャラクターの武器種の名前
+local function bukishuNameOf(player: Player): string
+	local character = Characters.get(PlayerService.getCharacterId(player))
+	return character and character.bukishu or "Shuriken"
+end
+
 -- 使うキャラクターの武器種の技
 local function bukishuOf(player: Player): Config.BukishuDef
-	local character = Characters.get(PlayerService.getCharacterId(player))
-	local bukishu = character and character.bukishu or "Shuriken"
-	return Config.Bukishu[bukishu]
+	return Config.Bukishu[bukishuNameOf(player)]
 end
 
 -- 攻撃の速さの倍率で伸び縮みさせたタイムライン
@@ -246,26 +254,31 @@ local function playHitSound(player: Player, model: Model)
 	SoundPlayer.playAt("Hit", model:GetPivot().Position)
 end
 
--- 当てた体 model に、攻撃元 origin の側の火花を出す（#49）。まとめて当てたときは、1人の攻撃につき Config.Hibana の数まで
-local function showHibana(player: Player, origin: Vector3, model: Model)
+-- 当てた体 model に、攻撃元 origin の側の火花を出す（#49）。まとめて当てたときは、1人の攻撃につき Config.Hibana の数まで。
+-- hantei は当てた判定（派手な版の火花の強さと向き）
+local function showHibana(player: Player, origin: Vector3, model: Model, hantei: Vfx.Hantei)
 	local state = hibanaJotai[player]
 	if not state then
 		state = Hibana.new()
 		hibanaJotai[player] = state
 	end
 	if Hibana.yurusu(state, os.clock(), Config.Hibana.Max, Config.Hibana.Interval) then
-		Vfx.hibana(model, origin)
+		Vfx.hibana(model, origin, hantei)
+	else
+		Vfx.osaeta(hantei)
 	end
 end
 
--- 攻撃を1体に当てる。attack は攻撃したプレイヤーの攻撃の能力値。当てたかと、下忍をこれで倒したかを返す
+-- 攻撃を1体に当てる。attack は攻撃したプレイヤーの攻撃の能力値、hantei は当てる判定（命中の火花に渡す）。
+-- 当てたかと、下忍をこれで倒したかを返す
 local function hitOne(
 	player: Player,
 	origin: Vector3,
 	model: Model,
 	attack: number,
 	hit: Config.HitDef,
-	style: Style
+	style: Style,
+	hantei: Vfx.Hantei
 ): (boolean, boolean)
 	-- 吹き飛びと打ち上げの軌道は、下忍の個体と上忍・首領の個体が、技の吹き飛ばす強さから決める（Combat/Hanno）
 	local joninId = JoninKotaiService.idOf(model)
@@ -287,7 +300,7 @@ local function hitOne(
 	end
 	if landed then
 		Vfx.hit(model)
-		showHibana(player, origin, model)
+		showHibana(player, origin, model, hantei)
 		playHitSound(player, model)
 		if style.gauge then
 			PlayerService.addOugiGauge(player, Config.Ougi.GainPerHit)
@@ -305,7 +318,8 @@ end
 -- once を渡すと、そこに入っている敵には当てず、当てた敵を入れる（同じ時刻の判定を1体に1回だけ当てる技）。
 -- waza は技、hajime は行動を始めた時刻で、負荷の記録の間は判定の当てた数と倒した下忍の数を知らせる。
 -- look を渡すと、root の向きの代わりにその水平の向きへ出す（地上の攻撃の段。hitLookOf）。
--- kisekiKari なら、斬る・蹴る判定（見た目 Kiseki）にも技の仮エフェクトを出す（手足を動かすモーションの無い体。kisekiKariOf）
+-- kisekiKari なら、斬る・蹴る判定（見た目 Kiseki）にも技の仮エフェクトを出す（手足を動かすモーションの無い体。kisekiKariOf）。
+-- shime はこの判定が締めか（HibanaHade.isShime）、label は記録に書く技（命中の火花の強さと記録。Vfx.Hantei）
 local function doHit(
 	player: Player,
 	root: BasePart,
@@ -315,7 +329,9 @@ local function doHit(
 	waza: string,
 	hajime: number,
 	look: Vector3?,
-	kisekiKari: boolean?
+	kisekiKari: boolean?,
+	shime: boolean?,
+	label: string?
 )
 	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
 	local base = Hitbox.originOf(root)
@@ -323,6 +339,7 @@ local function doHit(
 		base = { position = base.position, look = look }
 	end
 	local origin = HitShape.rotate(base, hit.Yaw or 0)
+	local hantei: Vfx.Hantei = { shape = shape, origin = origin, shime = shime == true, waza = label or waza }
 	-- 判定に見た目（Mitame。#49）があれば技の仮エフェクトの代わりにそれを出し、出せなければ仮エフェクトを出す（二重に出さない）。
 	-- 斬る・蹴る判定は、クライアントが軌跡を引かない体なら仮エフェクトを出す
 	local mitame = hit.Mitame
@@ -371,13 +388,13 @@ local function doHit(
 			pending += 1
 			task.delay(target.delay, function()
 				if EnemyService.useOf(target.ref) == use then
-					count(hitOne(player, position, target.ref, attack, hit, style))
+					count(hitOne(player, position, target.ref, attack, hit, style, hantei))
 				end
 				pending -= 1
 				report()
 			end)
 		else
-			count(hitOne(player, position, target.ref, attack, hit, style))
+			count(hitOne(player, position, target.ref, attack, hit, style, hantei))
 		end
 	end
 	report()
@@ -471,6 +488,9 @@ local function perform(
 	-- 同じ時刻の判定を1体に1回だけ当てる技（HitOnce）は、時刻ごとに当てた敵を覚える
 	local hitOnce: { [number]: { [Model]: boolean } }? = if timeline.HitOnce then {} else nil
 	local kisekiKari = kisekiKariOf(player, waza, step)
+	-- 締めの判定の時刻（6段目と C1〜C6 の一番遅い判定。命中の火花を強くする。#49 の PM判断 2026-10-30 23:32）と記録に書く技
+	local shimeAt = HibanaHade.shimeOf(bukishuNameOf(player), waza, step, timeline)
+	local label = if step then `{waza} {step}` else waza
 	for _, scheduled in ActionState.hits(timeline) do
 		local once: { [Model]: boolean }? = nil
 		if hitOnce then
@@ -482,7 +502,8 @@ local function perform(
 			local current = getRoot(player)
 			if startedAt == t and current then
 				local look = if steer then hitLookOf(current, steer) else nil
-				doHit(player, current, scheduled.hit, style, once, waza, t, look, kisekiKari)
+				local shime = HibanaHade.isShime(scheduled.at, shimeAt)
+				doHit(player, current, scheduled.hit, style, once, waza, t, look, kisekiKari, shime, label)
 			end
 		end
 		if scheduled.at <= 0 then

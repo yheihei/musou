@@ -7,6 +7,9 @@
 -- NageShurikenController で、Vfx.mitame は描かずに仮エフェクトだけを止める）。斬る・蹴る判定の Kiseki もクライアントの
 -- KisekiController が手足に軌跡を引くので描かず（手足を動かすモーションの無い体は、CombatService が Vfx.mitame を呼ばずに
 -- 仮エフェクトを出す。Kiseki.ugokuOf）、C4 の煙玉の Kemuri と C6 の締めの Shogeki はここで描く。命中には火花（Vfx.hibana）を添える。
+-- 命中の火花・C4 の煙玉・C6 の締めの衝撃には、派手な版（#49 の PM判断 2026-10-30 23:32。値は Config.luau の HibanaHade 節、
+-- 決め方は HibanaHade.luau）がある。workspace の Attribute の KisekiHade が false なら今までの見た目（hibanaMae・kemuriMae・
+-- shogekiMae）、nil か true なら派手な版を出す。出した数は workspace の Folder の KogekiMitame の Attribute に書く（kazoeru）
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,9 +19,19 @@ local Buki = require(ReplicatedStorage.Shared.Buki)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Hibana = require(ReplicatedStorage.Shared.Hibana)
+local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 
 local Vfx = {}
+
+-- 当てたと決めた判定（命中の火花の派手な版で、攻撃の向きを決め、締めの一閃を判定の形の中に収めるのに使う）。
+-- shime は締めの判定か（HibanaHade.isShime）、waza は記録に書く技（「ChargeKogeki 6」の形）
+export type Hantei = {
+	shape: HitShape.Shape,
+	origin: HitShape.Origin,
+	shime: boolean,
+	waza: string,
+}
 
 -- 扇を描く板の間隔（度）
 local SECTOR_STEP = 20
@@ -116,6 +129,14 @@ local SHOGEKI_LIFETIME = 0.25
 local JIMEN_ABOVE = 2
 local JIMEN_BELOW = 10
 local JIMEN_FALLBACK_DROP = 3
+-- 派手な版（#49 の PM判断 2026-10-30 23:32。値は Config.luau の HibanaHade 節）。出した数を書く Folder の名前（workspace の子）・
+-- 火花の筋の左右の角度の揺らぎの幅（度）・筋を芯から離して出し始める距離（スタッド）・一閃に重ねる淡い光の板の厚み（スタッド）・
+-- 煙玉の芯から散る筋の上向きの角度（度。筋の順に繰り返す）
+local KIROKU_NAME = "KogekiMitame"
+local SUJI_YURE = 16
+local SUJI_HANARE = 0.2
+local KASA_ATSUMI = 0.05
+local KEMURI_SUJI_AGE = { 12, 30, 20, 40 }
 
 local function flash(part: BasePart, lifetime: number)
 	part.Anchored = true
@@ -472,9 +493,10 @@ local function mitameBuhin(part: BasePart)
 	part.CastShadow = false
 end
 
--- 煙玉の炸裂（C4）。判定の球の中心の足もとから、灰色の玉を判定の半径の近くまで広げながら膨らませて消す。
--- 煙で判定の届く広さを見せ、KEMURI_LIFETIME 秒で消して敵を長く隠さない。球でなければ何も出さずに false を返す
-function Vfx.kemuri(shape: HitShape.Shape, origin: HitShape.Origin): boolean
+-- 煙玉の炸裂（C4）の今までの見た目（KisekiHade が false のとき）。判定の球の中心の足もとから、灰色の玉を判定の半径の近くまで
+-- 広げながら膨らませて消す。煙で判定の届く広さを見せ、KEMURI_LIFETIME 秒で消して敵を長く隠さない。球でなければ何も出さずに
+-- false を返す
+local function kemuriMae(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 	if shape.kind ~= "Sphere" then
 		return false
 	end
@@ -517,9 +539,9 @@ function Vfx.kemuri(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 	return true
 end
 
--- 締めの衝撃（C6 の締めの球）。判定の球の中心の足もとの地面に、細い棒を並べた輪を判定の半径まで広げながら消す。
--- 球でなければ何も出さずに false を返す
-function Vfx.shogeki(shape: HitShape.Shape, origin: HitShape.Origin): boolean
+-- 締めの衝撃（C6 の締めの球）の今までの見た目（KisekiHade が false のとき）。判定の球の中心の足もとの地面に、細い棒を並べた輪を
+-- 判定の半径まで広げながら消す。球でなければ何も出さずに false を返す
+local function shogekiMae(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 	if shape.kind ~= "Sphere" then
 		return false
 	end
@@ -557,9 +579,10 @@ function Vfx.shogeki(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 	return true
 end
 
--- 命中の火花（Hibana.luau）。当たった体 model の中心から攻撃元 moto の側の縁に、攻撃元の側へ開く短い筋を一瞬出す。
--- 攻撃元が真上か同じ位置なら、体の中心から体の正面の側へ出す。部品は動かさず（複製を増やさない）、HIBANA_LIFETIME 秒で消す
-function Vfx.hibana(model: Model, moto: Vector3)
+-- 命中の火花（Hibana.luau）の今までの見た目（KisekiHade が false のとき）。当たった体 model の中心から攻撃元 moto の側の縁に、
+-- 攻撃元の側へ開く短い筋を一瞬出す。攻撃元が真上か同じ位置なら、体の中心から体の正面の側へ出す。部品は動かさず（複製を
+-- 増やさない）、HIBANA_LIFETIME 秒で消す
+local function hibanaMae(model: Model, moto: Vector3)
 	local pivot = model:GetPivot()
 	local position, toward = Hibana.ichiOf(pivot.Position, moto, HIBANA_OUT)
 	local forward = toward or pivot.LookVector
@@ -583,6 +606,380 @@ function Vfx.hibana(model: Model, moto: Vector3)
 		streak.Parent = container
 	end
 	container.Parent = workspace
+end
+
+-- 派手な版（#49 の PM判断 2026-10-30 23:32「刃の軌跡を、さらに派手でスタイリッシュに仕上げる」）。前段は抑え、当たった瞬間に
+-- 強く光らせて素早く消し、通常の段の命中と締めの判定の命中（Config の HibanaHade 節の ShimeWaza）に対比を付ける。
+-- どれも見た目だけで、判定・威力・攻撃回数・発生は変えない。一閃・輪・煙は判定の形と半径の中に収める（HibanaHade.luau）。
+-- 火花は部品を動かさず部品ごとの秒で消し（Debris。背面の Studio でも消える）、煙玉と衝撃は今までと同じく TweenService で
+-- 広げて Debris でも消す（背面の Studio では広がらない）。秒と大きさは見た目の値で、画面で確かめた値ではない
+
+-- 今の見た目が派手な版か（workspace の Attribute の KisekiHade が false でなければ派手な版）
+function Vfx.hade(): boolean
+	return HibanaHade.hadeOf(workspace:GetAttribute(HibanaHade.ATTRIBUTE))
+end
+
+-- 出した数を書く Folder（workspace の KogekiMitame。サーバーが作り、クライアントへも複製される）。Attribute は、
+-- Hibana（出した火花の数。どの版も。最後に書く）・Tsujo と Shime（派手な版の通常と締めの火花）・Issen（締めの火花のうち一閃を
+-- 引いた数）・Mae（今までの見た目の火花）・Osaeta（Hibana 節の上限で出さなかった当たり）・ShimeAtari（締めの判定で当てた数。
+-- 上限で火花を出さなかった分も含む）・Kemuri と KemuriShin（C4 の煙玉と、そのうち派手な版の炸裂の芯）・Shogeki と ShogekiIssen
+-- （C6 の締めの衝撃と、そのうち派手な版の一閃）と、最後の火花の版（Hade）・技（Waza）・種類（Shurui。Tsujo・Shime・Mae）
+local kirokuFolder: Folder? = nil
+local kirokuKazu: { [string]: number } = {
+	Hibana = 0,
+	Tsujo = 0,
+	Shime = 0,
+	Issen = 0,
+	Mae = 0,
+	Osaeta = 0,
+	ShimeAtari = 0,
+	Kemuri = 0,
+	KemuriShin = 0,
+	Shogeki = 0,
+	ShogekiIssen = 0,
+}
+
+local function kirokuOf(): Folder
+	local folder = kirokuFolder
+	if folder and folder.Parent then
+		return folder
+	end
+	local created = Instance.new("Folder")
+	created.Name = KIROKU_NAME
+	for name, value in kirokuKazu do
+		created:SetAttribute(name, value)
+	end
+	created.Parent = workspace
+	kirokuFolder = created
+	return created
+end
+
+-- 数を1つ足して Folder に書く
+local function kazoeru(name: string)
+	kirokuKazu[name] += 1
+	kirokuOf():SetAttribute(name, kirokuKazu[name])
+end
+
+-- 見た目だけの光る部品（Neon）を作って parent に入れ、lifetime 秒で消す。iro は 0〜255 の赤・緑・青
+local function hikari(
+	parent: Instance,
+	kind: Enum.PartType,
+	size: Vector3,
+	cframe: CFrame,
+	iro: { number },
+	transparency: number,
+	lifetime: number
+): BasePart
+	local part = Instance.new("Part")
+	part.Shape = kind
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = Color3.fromRGB(iro[1], iro[2], iro[3])
+	part.Material = Enum.Material.Neon
+	part.Transparency = transparency
+	mitameBuhin(part)
+	part.Parent = parent
+	Debris:AddItem(part, lifetime)
+	return part
+end
+
+-- 派手な版の命中の火花。当たった体 model の攻撃元 moto の側の縁（今までと同じ所）に、明るい芯の閃光を一瞬出し、攻撃の向き
+-- （HibanaHade.mukiOf。箱と直線は判定の向き、扇と球は攻撃元から体への向き）へ鋭く散る細い筋を出す。締めの判定（hantei.shime）
+-- なら、大きな芯に金の暈を重ね、金の長い筋を散らし、当たった体を傾けた一閃で横切る（判定の形の中だけ。HibanaHade.issenOf）。
+-- 芯が先に消え、筋と一閃が少し残る。引いた一閃の長さを返す（引かなければ 0）
+local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei): number
+	local def = if hantei.shime then Config.HibanaHade.Shime else Config.HibanaHade.Tsujo
+	local center = model:GetPivot().Position
+	local position: Vector3 = Hibana.ichiOf(center, moto, HIBANA_OUT)
+	local muki: Vector3 = HibanaHade.mukiOf(hantei.shape.kind, hantei.origin.look, moto, center)
+	local base = CFrame.lookAt(position, position + muki)
+	local lifetime = math.max(def.ShinNokori, def.KasaNokori, def.SujiNokori, def.IssenNokori)
+	local container = matome(HIBANA_NAME, lifetime)
+	container:SetAttribute("Ate", model.Name)
+	container:SetAttribute("Shurui", if hantei.shime then "Shime" else "Tsujo")
+	container:SetAttribute("Waza", hantei.waza)
+	hikari(container, Enum.PartType.Ball, Vector3.one * def.Shin, CFrame.new(position), def.ShinIro, 0, def.ShinNokori)
+	if def.Kasa > 0 then
+		local size = Vector3.one * def.Kasa
+		hikari(container, Enum.PartType.Ball, size, CFrame.new(position), def.KasaIro, def.KasaToumei, def.KasaNokori)
+	end
+	for index = 1, def.Suji do
+		local yaw, pitch, wariai = HibanaHade.sujiOf(index, def.Suji, def.SujiHiraki)
+		local direction = (
+			base
+			* CFrame.Angles(0, math.rad(yaw + (math.random() - 0.5) * SUJI_YURE), 0)
+			* CFrame.Angles(math.rad(pitch), 0, 0)
+		).LookVector
+		local length = def.SujiMijikai + (def.SujiNagai - def.SujiMijikai) * wariai
+		local middle = position + direction * (SUJI_HANARE + length / 2)
+		local size = Vector3.new(def.SujiHaba, def.SujiHaba, length)
+		hikari(
+			container,
+			Enum.PartType.Block,
+			size,
+			CFrame.lookAt(middle, middle + direction),
+			def.SujiIro,
+			0,
+			def.SujiNokori
+		)
+	end
+	local issen = 0
+	if def.Issen > 0 then
+		-- 攻撃の向きに直交する水平の線を、当たりごとに左右どちらかへ傾ける
+		local katamuki = if math.random() < 0.5 then def.IssenKatamuki else -def.IssenKatamuki
+		local sen: Vector3 = HibanaHade.senOf(muki, katamuki)
+		local ushiro, mae = HibanaHade.issenOf(hantei.shape, hantei.origin, position, sen, def.Issen, def.IssenSaisho)
+		issen = ushiro + mae
+		if issen > 0 then
+			local middle = position + sen * ((mae - ushiro) / 2)
+			-- X を線の向き、Z を攻撃元の側へ向ける（淡い光の板を攻撃元の側から見せる）
+			local frame = CFrame.fromMatrix(middle, sen, (-muki):Cross(sen))
+			local shin = Vector3.new(issen, def.IssenHaba, def.IssenHaba)
+			hikari(container, Enum.PartType.Block, shin, frame, def.IssenIro, 0, def.IssenNokori)
+			if def.IssenKasa > 0 then
+				local kasa = Vector3.new(issen, def.IssenKasa, KASA_ATSUMI)
+				hikari(container, Enum.PartType.Block, kasa, frame, def.KasaIro, def.KasaToumei, def.IssenNokori)
+			end
+		end
+	end
+	container:SetAttribute("Issen", math.round(issen * 100) / 100)
+	container.Parent = workspace
+	return issen
+end
+
+-- 派手な版の煙玉の炸裂（C4）。今までより濃い灰色の外の玉を判定の半径の手前まで広げ、内に暗い玉を足して煙に厚みを付け、
+-- 足もとの上に炸裂の芯（閃光が膨らんで消える）と、芯から外へ散る金の筋を一瞬出す。玉は今までと同じ秒で消し、敵を長く隠さない。
+-- 外の玉の縁・芯・筋は判定の半径の中（HibanaHade.kemuriOf）。球でなければ何も出さずに false を返す
+local function kemuriHade(shape: HitShape.Shape, origin: HitShape.Origin): boolean
+	if shape.kind ~= "Sphere" then
+		return false
+	end
+	local def = Config.HibanaHade.Kemuri
+	local position: Vector3 = origin.position
+	local groundY = jimenOf(position)
+	local okisa = HibanaHade.kemuriOf(shape.radius)
+	local model = matome(KEMURI_NAME, math.max(def.Nokori, def.ShinNokori, def.SujiNokori))
+	model:SetAttribute("Radius", shape.radius)
+	model:SetAttribute("Hade", true)
+	local tweens: { Tween } = {}
+	local tween = TweenInfo.new(def.Nokori, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+	-- 玉を count 個、判定の原点の足もとから kyori の距離まで広げ、直径 endSize まで膨らませて消す。zure は並べる角度のずれ
+	local function tama(count: number, kyori: number, endSize: number, toumei: number, iro: { number }, zure: number)
+		for index = 1, count do
+			local angle = (index + zure + math.random() * 0.5) / count * math.pi * 2
+			local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
+			local function at(distance: number, lift: number): CFrame
+				local flat = position + direction * distance
+				return CFrame.new(flat.X, groundY + lift, flat.Z)
+			end
+			local part = Instance.new("Part")
+			part.Shape = Enum.PartType.Ball
+			part.Size = Vector3.one * def.HajimeOkisa
+			part.CFrame = at(shape.radius * def.Hajime, KEMURI_START_LIFT)
+			part.Color = Color3.fromRGB(iro[1], iro[2], iro[3])
+			part.Material = Enum.Material.SmoothPlastic
+			part.Transparency = toumei
+			mitameBuhin(part)
+			part.Parent = model
+			table.insert(
+				tweens,
+				TweenService:Create(part, tween, {
+					CFrame = at(kyori, KEMURI_END_LIFT),
+					Size = Vector3.one * endSize,
+					Transparency = 1,
+				})
+			)
+		end
+	end
+	tama(def.Tama, okisa.soto, okisa.sotoOkisa, def.Toumei, def.Iro, 0)
+	tama(def.Uchi, okisa.uchi, okisa.uchiOkisa, def.UchiToumei, def.UchiIro, 0.5)
+	-- 炸裂の芯と、芯から散る筋
+	local kiten = Vector3.new(position.X, groundY + def.ShinTakasa, position.Z)
+	local shin = hikari(
+		model,
+		Enum.PartType.Ball,
+		Vector3.one * def.ShinHajime,
+		CFrame.new(kiten),
+		def.ShinIro,
+		0,
+		def.ShinNokori
+	)
+	table.insert(
+		tweens,
+		TweenService:Create(shin, TweenInfo.new(def.ShinNokori, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.one * okisa.shin,
+			Transparency = 1,
+		})
+	)
+	for index = 1, def.Suji do
+		local angle = (index + math.random() * 0.4) / def.Suji * math.pi * 2
+		local age = KEMURI_SUJI_AGE[(index - 1) % #KEMURI_SUJI_AGE + 1]
+		local direction = (CFrame.Angles(0, angle, 0) * CFrame.Angles(math.rad(age), 0, 0)).LookVector
+		local middle = kiten + direction * (okisa.suji / 2)
+		local size = Vector3.new(def.SujiHaba, def.SujiHaba, okisa.suji)
+		hikari(
+			model,
+			Enum.PartType.Block,
+			size,
+			CFrame.lookAt(middle, middle + direction),
+			def.SujiIro,
+			0,
+			def.SujiNokori
+		)
+	end
+	model.Parent = workspace
+	for _, played in tweens do
+		played:Play()
+	end
+	return true
+end
+
+-- 派手な版の締めの衝撃（C6 の締めの球）。判定の球の中心の足もとの地面に、太い金の輪を外の縁が判定の半径に来るまで広げ、
+-- 少し遅れて白い細い輪を後から追わせ、体の中心の高さに、正面に直交して左右へ延びる一閃（白い芯と金の淡い光）を出して細くしながら
+-- 消す（輪と一閃は判定の半径の中。HibanaHade.shogekiOf）。球でなければ何も出さずに false と 0 を返す。出したら true と一閃の長さ
+local function shogekiHade(shape: HitShape.Shape, origin: HitShape.Origin): (boolean, number)
+	if shape.kind ~= "Sphere" then
+		return false, 0
+	end
+	local def = Config.HibanaHade.Shogeki
+	local position: Vector3 = origin.position
+	local center = Vector3.new(position.X, jimenOf(position) + SHOGEKI_LIFT, position.Z)
+	local wa, nami, issen = HibanaHade.shogekiOf(shape.radius)
+	local model = matome(SHOGEKI_NAME, math.max(def.Nokori + def.NamiOkure, def.IssenNokori))
+	model:SetAttribute("Radius", shape.radius)
+	model:SetAttribute("Hade", true)
+	model:SetAttribute("Soto", wa + def.Haba / 2)
+	model:SetAttribute("Issen", issen * 2)
+	local tweens: { Tween } = {}
+	-- count 本の棒の輪を、半径 kara から made まで広げながら消す（okure 秒遅れて広げ始める）
+	local function waOf(
+		count: number,
+		haba: number,
+		kara: number,
+		made: number,
+		iro: { number },
+		toumei: number,
+		okure: number
+	)
+		local info = TweenInfo.new(def.Nokori, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, okure)
+		-- 半径 radius の輪の、index 番目の棒の位置と大きさ（隣の棒と少し重ねて隙間を見せない）
+		local function bou(index: number, radius: number): (CFrame, Vector3)
+			local angle = index / count * math.pi * 2
+			local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
+			local length = 2 * math.pi * radius / count * 1.1
+			local cframe = CFrame.lookAt(center + outward * radius, center + outward * (radius + 1))
+			return cframe, Vector3.new(length, def.Atsumi, haba)
+		end
+		for index = 1, count do
+			local startCFrame, startSize = bou(index, kara)
+			local endCFrame, endSize = bou(index, made)
+			local part = Instance.new("Part")
+			part.Size = startSize
+			part.CFrame = startCFrame
+			part.Color = Color3.fromRGB(iro[1], iro[2], iro[3])
+			part.Material = Enum.Material.Neon
+			part.Transparency = toumei
+			mitameBuhin(part)
+			part.Parent = model
+			table.insert(
+				tweens,
+				TweenService:Create(part, info, { CFrame = endCFrame, Size = endSize, Transparency = 1 })
+			)
+		end
+	end
+	local hajime = shape.radius * def.Hajime
+	waOf(def.Wa, def.Haba, hajime, wa, def.Iro, def.Toumei, 0)
+	waOf(def.Nami, def.NamiHaba, hajime / 2, nami, def.NamiIro, def.NamiToumei, def.NamiOkure)
+	-- 一閃。X を正面に直交する左右の向きにして、体の中心の高さに置く
+	local forward = forwardOf(origin)
+	local frame = CFrame.lookAt(position, position + forward)
+	local nagasa = issen * 2
+	local info = TweenInfo.new(def.IssenNokori, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	local shin = Vector3.new(nagasa, def.IssenHaba, def.IssenHaba)
+	local shinPart = hikari(model, Enum.PartType.Block, shin, frame, def.IssenIro, 0, def.IssenNokori)
+	table.insert(
+		tweens,
+		TweenService:Create(shinPart, info, { Size = Vector3.new(nagasa, 0.02, 0.02), Transparency = 1 })
+	)
+	local kasa = Vector3.new(nagasa, def.IssenKasa, KASA_ATSUMI)
+	local kasaPart =
+		hikari(model, Enum.PartType.Block, kasa, frame, def.IssenKasaIro, def.IssenKasaToumei, def.IssenNokori)
+	table.insert(
+		tweens,
+		TweenService:Create(kasaPart, info, { Size = Vector3.new(nagasa, 0.02, KASA_ATSUMI), Transparency = 1 })
+	)
+	model.Parent = workspace
+	for _, played in tweens do
+		played:Play()
+	end
+	return true, nagasa
+end
+
+-- 煙玉の炸裂（C4。Config.luau の判定の Mitame の Kemuri）。派手な版か今までの見た目を出して数える。出したら true
+function Vfx.kemuri(shape: HitShape.Shape, origin: HitShape.Origin): boolean
+	local hade = Vfx.hade()
+	local shown = if hade then kemuriHade(shape, origin) else kemuriMae(shape, origin)
+	if shown then
+		if hade then
+			kazoeru("KemuriShin")
+		end
+		kazoeru("Kemuri")
+	end
+	return shown
+end
+
+-- 締めの衝撃（C6 の締めの球。Mitame の Shogeki）。派手な版か今までの見た目を出して数える。出したら true
+function Vfx.shogeki(shape: HitShape.Shape, origin: HitShape.Origin): boolean
+	if not Vfx.hade() then
+		local shown = shogekiMae(shape, origin)
+		if shown then
+			kazoeru("Shogeki")
+		end
+		return shown
+	end
+	local shown, issen = shogekiHade(shape, origin)
+	if shown then
+		if issen > 0 then
+			kazoeru("ShogekiIssen")
+		end
+		kazoeru("Shogeki")
+	end
+	return shown
+end
+
+-- 命中の火花（Hibana.luau。CombatService が当てたと決めた体にだけ、Hibana 節の上限の中で呼ぶ）。当たった体 model に、攻撃元 moto
+-- の側の火花を、派手な版（判定 hantei の締めかどうかで強さを分ける）か今までの見た目で出して数える
+function Vfx.hibana(model: Model, moto: Vector3, hantei: Hantei)
+	local hade = Vfx.hade()
+	local shurui
+	if hade then
+		local issen = hibanaHade(model, moto, hantei)
+		shurui = if hantei.shime then "Shime" else "Tsujo"
+		kazoeru(shurui)
+		if issen > 0 then
+			kazoeru("Issen")
+		end
+	else
+		hibanaMae(model, moto)
+		shurui = "Mae"
+		kazoeru(shurui)
+	end
+	if hantei.shime then
+		kazoeru("ShimeAtari")
+	end
+	local folder = kirokuOf()
+	folder:SetAttribute("Hade", hade)
+	folder:SetAttribute("Waza", hantei.waza)
+	folder:SetAttribute("Shurui", shurui)
+	kazoeru("Hibana")
+end
+
+-- 当てたが、火花の数の上限（Hibana 節）で火花を出さなかった判定 hantei の当たりを数える
+function Vfx.osaeta(hantei: Hantei)
+	kazoeru("Osaeta")
+	if hantei.shime then
+		kazoeru("ShimeAtari")
+	end
 end
 
 return Vfx

@@ -1,0 +1,179 @@
+--!strict
+-- 刃の攻撃の見た目の派手な版（#49 の PM判断 2026-10-30 23:32「刃の軌跡を、さらに派手でスタイリッシュに仕上げる」）の決め方。
+-- 値は Config.luau の HibanaHade 節。描くのはサーバーの Combat/Vfx（命中の火花・締めの一閃・C4 の煙玉の炸裂・C6 の締めの衝撃）と、
+-- クライアントの NageShurikenController（投げた手裏剣の残光）。判定・威力・攻撃回数・発生は変えない。Roblox の API は使わない
+--
+-- - workspace の Attribute の KisekiHade が false なら今までの見た目、nil か true なら派手な版（hadeOf）
+-- - 締めの判定は、Config の ShimeWaza にある技（武器種・行動・段）の、一番遅い時刻の判定（同じ時刻の判定はどれも）。
+--   今は手裏剣セットの6段目と C1〜C6（C3 は追い打ちの3回目、C5 は3回目の8方向、C6 は締めの球）。時刻はサーバーとクライアントが
+--   それぞれ攻撃の速さで伸び縮みさせたタイムラインの中で比べる（shimeOf・isShime）
+-- - 攻撃の向きは、箱と直線は判定の向き、扇・球・輪は攻撃元から当たった体への水平の向き（mukiOf）。火花の筋はこの向きへ散らす
+-- - 締めの一閃は当たった体を横切る線で、判定の形の中だけに引く（issenOf）。輪と煙と C6 の一閃も判定の半径の中に収め
+--   （shogekiOf・kemuriOf）、見た目で判定の外まで届くように見せない
+-- - 投げた手裏剣の残光は、投げた所より後ろへ延ばさない（zankoOf）
+
+local ActionState = require("./ActionState")
+local Config = require("./Config")
+local HitShape = require("./HitShape")
+
+local HibanaHade = {}
+
+-- 派手な版かを決める workspace の Attribute（窓口の SetKisekiHade が書く）
+HibanaHade.ATTRIBUTE = "KisekiHade"
+
+-- 判定の時刻を同じとみなす差（秒）
+local SAME_TIME = 1e-6
+-- 一閃を判定の形で切るときに、体から外へ進める刻み（スタッド）
+local KIZAMI = 0.1
+-- 筋の上下の角度（度）と長さの割合（0 が SujiMijikai、1 が SujiNagai）を、筋の順に繰り返す
+local SUJI_AGE = { 22, -14, 32, -24, 8, -6, 28, -18 }
+local SUJI_NAGASA = { 1, 0.35, 0.8, 0.15, 0.6, 0.95, 0.3, 0.7 }
+
+-- Attribute の値 value から、派手な版を出すか。false のときだけ今までの見た目
+function HibanaHade.hadeOf(value: unknown): boolean
+	return value ~= false
+end
+
+-- 武器種 bukishu の行動 action（段か C の番号 step）が、締めの判定を持つ技か
+function HibanaHade.shimeWazaOf(bukishu: string, action: string, step: number?): boolean
+	if type(step) ~= "number" then
+		return false
+	end
+	local set = Config.HibanaHade.ShimeWaza[bukishu]
+	local steps = set and set[action]
+	return steps ~= nil and steps[step] == true
+end
+
+-- タイムライン timeline の一番遅い判定の時刻（行動の開始からの秒）。判定が無ければ nil
+function HibanaHade.shimeAtOf(timeline: ActionState.Timeline): number?
+	local latest: number? = nil
+	for _, scheduled in ActionState.hits(timeline) do
+		if latest == nil or scheduled.at > latest then
+			latest = scheduled.at
+		end
+	end
+	return latest
+end
+
+-- 武器種 bukishu の行動 action（step）の、伸び縮みさせたタイムライン timeline の締めの時刻。締めを持たない技は nil
+function HibanaHade.shimeOf(bukishu: string, action: string, step: number?, timeline: ActionState.Timeline): number?
+	if not HibanaHade.shimeWazaOf(bukishu, action, step) then
+		return nil
+	end
+	return HibanaHade.shimeAtOf(timeline)
+end
+
+-- 時刻 at の判定が締めか（shimeAt は shimeOf の時刻）
+function HibanaHade.isShime(at: number, shimeAt: number?): boolean
+	return shimeAt ~= nil and math.abs(at - shimeAt) <= SAME_TIME
+end
+
+-- 水平の単位ベクトル。水平の成分が無ければ nil
+local function suihei(v: vector): vector?
+	local flat = vector.create(v.x, 0, v.z)
+	if vector.magnitude(flat) < 1e-6 then
+		return nil
+	end
+	return vector.normalize(flat)
+end
+
+-- 攻撃の向き（水平の単位ベクトル）。判定の形の種類 kind が箱か直線なら判定の向き look、扇・球・輪なら攻撃元 moto から当たった
+-- 体の中心 center への向き。向きが決まらなければ look、それも無ければ -Z
+function HibanaHade.mukiOf(kind: string, look: vector, moto: vector, center: vector): vector
+	if kind ~= "Box" and kind ~= "Line" then
+		local radial = suihei(center - moto)
+		if radial then
+			return radial
+		end
+	end
+	return suihei(look) or vector.create(0, 0, -1)
+end
+
+-- count 本の筋の index 本目の、攻撃の向きからの左右の角度（度。-hiraki から hiraki まで均等に並べる）と上下の角度（度）と
+-- 長さの割合（0〜1）
+function HibanaHade.sujiOf(index: number, count: number, hiraki: number): (number, number, number)
+	local yaw = if count <= 1 then 0 else -hiraki + 2 * hiraki * (index - 1) / (count - 1)
+	local kurikaeshi = (index - 1) % #SUJI_AGE + 1
+	return yaw, SUJI_AGE[kurikaeshi], SUJI_NAGASA[kurikaeshi]
+end
+
+-- 攻撃の向き muki（水平の単位ベクトル）に直交する水平の右向きを、muki の軸の周りに katamuki 度だけ回した一閃の向き
+-- （正で右の端が上がる）
+function HibanaHade.senOf(muki: vector, katamuki: number): vector
+	local migi = vector.normalize(vector.cross(muki, vector.create(0, 1, 0)))
+	local ue = vector.cross(migi, muki)
+	local radians = math.rad(katamuki)
+	return migi * math.cos(radians) + ue * math.sin(radians)
+end
+
+-- 点 center を通り、向き sen（単位ベクトル）に沿う一閃の、center から後ろ（-sen）と前（+sen）への長さ。
+-- 判定の形 shape（原点 origin）の中にある所だけにし、両側でそれぞれ nagasa の半分まで。center が形の外か、形の中が saisho より
+-- 短ければ、center を真ん中に saisho（nagasa まで）の長さにする（当たった体の上だけに引く）
+function HibanaHade.issenOf(
+	shape: HitShape.Shape,
+	origin: HitShape.Origin,
+	center: vector,
+	sen: vector,
+	nagasa: number,
+	saisho: number
+): (number, number)
+	local half = math.max(nagasa, 0) / 2
+	local function nobasu(sign: number): number
+		local d = 0
+		while d + KIZAMI <= half + 1e-9 do
+			if not HitShape.test(shape, origin, center + sen * (sign * (d + KIZAMI)), 0) then
+				break
+			end
+			d += KIZAMI
+		end
+		return d
+	end
+	local ushiro, mae = 0, 0
+	if HitShape.test(shape, origin, center, 0) then
+		ushiro, mae = nobasu(-1), nobasu(1)
+	end
+	if ushiro + mae < saisho then
+		local s = math.min(saisho, math.max(nagasa, 0)) / 2
+		return s, s
+	end
+	return ushiro, mae
+end
+
+-- C6 の締めの衝撃の、判定の半径 radius に対する、地面の輪の終わりの棒の中心の半径・後を追う輪の終わりの棒の中心の半径・
+-- 一閃の片側の長さ（どれもスタッド）。輪は外の縁（中心の半径 + 幅の半分）が半径を超えない
+function HibanaHade.shogekiOf(radius: number): (number, number, number)
+	local def = Config.HibanaHade.Shogeki
+	local wa = math.max(radius - def.Haba / 2, 0)
+	local nami = math.max(radius * def.NamiSoto - def.NamiHaba / 2, 0)
+	return wa, nami, radius * def.Issen
+end
+
+-- C4 の煙玉の、判定の半径 radius に対する大きさ（スタッド）。soto と uchi は外と内の玉の終わりの中心の距離、sotoOkisa と
+-- uchiOkisa はその直径、shin は芯の終わりの直径、suji は筋の長さ
+export type KemuriOkisa = {
+	soto: number,
+	sotoOkisa: number,
+	uchi: number,
+	uchiOkisa: number,
+	shin: number,
+	suji: number,
+}
+
+function HibanaHade.kemuriOf(radius: number): KemuriOkisa
+	local def = Config.HibanaHade.Kemuri
+	return {
+		soto = radius * def.Kyori,
+		sotoOkisa = radius * def.Okisa,
+		uchi = radius * def.UchiKyori,
+		uchiOkisa = radius * def.UchiOkisa,
+		shin = radius * def.Shin,
+		suji = radius * def.SujiNagasa,
+	}
+end
+
+-- 投げてから kyori だけ進んだ手裏剣の残光の長さ。nagasa まで、投げた所より後ろへは延ばさない
+function HibanaHade.zankoOf(kyori: number, nagasa: number): number
+	return math.clamp(math.min(kyori, nagasa), 0, math.max(nagasa, 0))
+end
+
+return HibanaHade
