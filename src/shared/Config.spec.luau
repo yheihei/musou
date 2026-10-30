@@ -1028,6 +1028,56 @@ local SNAPSHOT = {
 		Max = 4,
 		Interval = 0.1,
 	},
+	Furinuki = {
+		HankeiWariai = 0.92,
+		Haba = 1,
+		HabaSaisho = 0.2,
+		SetsuKakudo = 12,
+		Saki = 0.03,
+		Hirogari = 0.07,
+		Nokori = 0.14,
+		TsukiKara = 0.45,
+		Toumei = 0.4,
+		Hikari = 0.6,
+		Iro = { 215, 235, 255 },
+		Aura = {
+			Okisa = 1.2,
+			Toumei = 0.45,
+			Iro = { 255, 240, 205 },
+			Mae = 0.12,
+			Ato = 0.08,
+		},
+		Waza = {
+			Shuriken = {
+				Attack = {
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Katamuki = -8, Takasa = 1 },
+					},
+					[2] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Katamuki = 15, Takasa = 1.2 },
+					},
+					[4] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Takasa = 1.4 },
+					},
+					[6] = {
+						{ Hit = 1, Men = "Tate", Ugoki = "Harai", Kara = 120, Made = -15, Takasa = 0.5 },
+					},
+				},
+				ChargeKogeki = {
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 1 },
+					},
+					[2] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Katamuki = 25, Takasa = 0.6 },
+					},
+					[3] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0 },
+						{ Hit = 2, Men = "Tate", Ugoki = "Tsuki", Kara = -10, Made = 60, Takasa = 0 },
+					},
+				},
+			},
+		},
+	},
 	Genin = {
 		DisplayName = "下忍",
 		MaxHealth = 30,

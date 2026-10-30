@@ -93,8 +93,9 @@ export type ShapeDef = {
 
 -- 判定の見た目（#49 の PM判断 2026-10-30）。Shuriken は武器の手裏剣のモデルを判定の直線に沿って飛ばす（直線だけ。
 -- 位置と回転は ShurikenMitame.luau、描くのはクライアントの NageShurikenController で、サーバーは描かない）
--- Kiseki は斬る・蹴る判定で、サーバーは何も描かず、クライアントが技の手足に短い軌跡を引く（手足と出す間は Kiseki.luau、
--- 引くのは KisekiController）。手足を動かすモーションの無い体（Kiseki.ugokuOf）には引かず、サーバーが仮エフェクトを出す。
+-- Kiseki は斬る・蹴る判定で、サーバーは何も描かず、クライアントが技の手足に短い軌跡を引き、手足の先の光と判定の届く所までの
+-- 振り抜きの弧を出す（手足と出す間は Kiseki.luau、弧と光は Furinuki.luau と Furinuki 節、描くのは KisekiController）。
+-- 手足を動かすモーションの無い体（Kiseki.ugokuOf）には出さず、サーバーが仮エフェクトを出す。
 -- Kemuri は煙玉の炸裂（球だけ）、Shogeki は地面に広がる衝撃の輪（球だけ）で、どちらもサーバーの Combat/Vfx が判定の半径に
 -- 合わせて描く（#49 の PM判断 2026-10-30 15:45 の4）
 export type Mitame = "Shuriken" | "Kiseki" | "Kemuri" | "Shogeki"
@@ -221,6 +222,48 @@ export type HitboxSection = {
 export type HibanaSection = {
 	Max: number,
 	Interval: number,
+}
+
+-- 振り抜きの弧1つの決め方（#49。形の決め方は Furinuki.luau）。技の Hits の Hit 番目の判定の時刻に出す（繰り返す判定は回数だけ）。
+-- Men は弧を描く面で、Yoko は水平の面を前の軸の周りに Katamuki 度（右が上がる向きが正）だけ傾けた面、Tate は前と上の縦の面。
+-- Ugoki は出し方で、Harai は Kara の端から Made の端へ順に出して払い、Tsuki は全体を内から外へ広げる。
+-- Kara と Made は判定の向きからの角度（度。Yoko は右が正、Tate は上が正で 90 が真上・180 が真後ろ）。判定の中に収まらない分は
+-- Furinuki.koOf が真ん中の側へ縮める。Takasa は判定の原点（体の中心）からの高さ（スタッド）
+export type FurinukiKoDef = {
+	Hit: number,
+	Men: "Yoko" | "Tate",
+	Ugoki: "Harai" | "Tsuki",
+	Kara: number,
+	Made: number,
+	Katamuki: number?,
+	Takasa: number?,
+}
+
+-- 手足の先の短い光（オーラ。Neon の小さな玉）。Okisa は満ちたときの直径（スタッド）、Toumei は満ちたときの透明度、Iro は色
+-- （0〜255 の赤・緑・青）。見た目 Kiseki の一番早い判定の Mae 秒前に出始めて判定の時刻に満ち、最後の判定の Ato 秒後に消える
+export type FurinukiAuraSection = {
+	Okisa: number,
+	Toumei: number,
+	Iro: { number },
+	Mae: number,
+	Ato: number,
+}
+
+-- 振り抜きの弧と手元の光（#49）
+export type FurinukiSection = {
+	HankeiWariai: number,
+	Haba: number,
+	HabaSaisho: number,
+	SetsuKakudo: number,
+	Saki: number,
+	Hirogari: number,
+	Nokori: number,
+	TsukiKara: number,
+	Toumei: number,
+	Hikari: number,
+	Iro: { number },
+	Aura: FurinukiAuraSection,
+	Waza: { [string]: { [string]: { [number]: { FurinukiKoDef } } } },
 }
 
 -- 下忍と上忍で共通の敵の能力値
@@ -1078,6 +1121,7 @@ export type Config = {
 	Damage: DamageSection,
 	Hitbox: HitboxSection,
 	Hibana: HibanaSection,
+	Furinuki: FurinukiSection,
 	Genin: EnemySection,
 	Jonin: EnemySection,
 	EnemyReaction: EnemyReactionSection,
@@ -2266,6 +2310,75 @@ local Config: Config = {
 	Hibana = {
 		Max = 4,
 		Interval = 0.1,
+	},
+
+	-- 斬る・蹴る技（判定の見た目 Kiseki）の振り抜きの弧と手元の光（#49 の PM判断 2026-10-30 の本人の近接演出要望）。
+	-- 手足の軌跡（KisekiController の Trail）に添えて、手足の先に短く小さい光を出し、判定の時刻に、判定の原点から判定の届く所まで
+	-- 広がる薄い弧を出す（形と予定は Furinuki.luau、描くのは KisekiController）。弧は帯の外の縁が判定の届く距離の HankeiWariai 倍の
+	-- 所に来る半径で、太さ（真ん中が Haba スタッド、両端は HabaSaisho 倍）まで含めて判定の形の中に収まる角度に縮める。
+	-- 節は SetsuKakudo 度ごと。判定の時刻の Saki 秒前に出し始め、Hirogari 秒で広げ（突きは TsukiKara 倍の半径から広げる）、
+	-- 1つの節は満ちてから Nokori 秒で消す。Toumei は満ちたときの透明度、Iro は色（0〜255 の赤・緑・青）、Hikari は光り方
+	-- （LightEmission）。秒は攻撃の速さ 1 のときで、タイムラインと同じ倍率で伸び縮みさせる。
+	-- Waza は武器種・行動・段ごとの弧の決め方。向きと高さは刃のクリップ（~/musou-work/characters/jin/motions）の打つコマの前後の
+	-- 手足の先の位置から選んだ（2026-10-30。1段目は右手が右から左へ、2段目は左から右へ上がりながら、4段目は左足が右から左へ
+	-- 高く、6段目は両手が頭上から前の下へ、C1 と C3 の最初は足が前へ突き出し、C2 は左足が左の下から前の上へ、C3 の追い打ちは
+	-- 伸ばした足の前の高い所まで）。見た目の値で、画面で確かめた値ではない
+	Furinuki = {
+		HankeiWariai = 0.92,
+		Haba = 1,
+		HabaSaisho = 0.2,
+		SetsuKakudo = 12,
+		Saki = 0.03,
+		Hirogari = 0.07,
+		Nokori = 0.14,
+		TsukiKara = 0.45,
+		Toumei = 0.4,
+		Hikari = 0.6,
+		Iro = { 215, 235, 255 },
+		Aura = {
+			Okisa = 1.2,
+			Toumei = 0.45,
+			Iro = { 255, 240, 205 },
+			Mae = 0.12,
+			Ato = 0.08,
+		},
+		Waza = {
+			Shuriken = {
+				Attack = {
+					-- 1段目 斬り払い。右から左へ払う
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Katamuki = -8, Takasa = 1 },
+					},
+					-- 2段目 斬り返し。左から右へ上がりながら払う
+					[2] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Katamuki = 15, Takasa = 1.2 },
+					},
+					-- 4段目 回し蹴り。右から左へ高く払う
+					[4] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Takasa = 1.4 },
+					},
+					-- 6段目 宙返り。頭上から前の下へ縦に払う
+					[6] = {
+						{ Hit = 1, Men = "Tate", Ugoki = "Harai", Kara = 120, Made = -15, Takasa = 0.5 },
+					},
+				},
+				ChargeKogeki = {
+					-- C1 前蹴り。前へ突き出す
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 1 },
+					},
+					-- C2 蹴り上げ。左の下から右の上へ払う
+					[2] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Katamuki = 25, Takasa = 0.6 },
+					},
+					-- C3 前へ蹴り出し、追い打ちの3回は前の高い所まで縦に突き上げる
+					[3] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0 },
+						{ Hit = 2, Men = "Tate", Ugoki = "Tsuki", Kara = -10, Made = 60, Takasa = 0 },
+					},
+				},
+			},
+		},
 	},
 
 	-- 下忍。色は EnemyService に置く
