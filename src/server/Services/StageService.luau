@@ -554,7 +554,8 @@ function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason
 	return true
 end
 
--- リザルトからロビーへ戻る。リーダーがリザルトのフェーズで送ったときだけ受け付け、ストーリー以外の選択を外して全員をロビーへ戻す
+-- リザルトからロビーへ戻る。リーダーがリザルトのフェーズで送ったときだけ受け付け、ストーリー以外の選択を外して全員をロビーへ戻す。
+-- 奥義ゲージは入室したときと同じに戻す（大きい画面はロビーでも左下の枠を出すので、前の戦闘の本数が残って見えた。#144）
 function StageService.returnToLobby(player: Player): boolean
 	if phase ~= "Result" or PartyService.getLeader() ~= player then
 		return false
@@ -564,13 +565,15 @@ function StageService.returnToLobby(player: Player): boolean
 	SelectionService.clear()
 	transition("ReturnToLobby")
 	for _, member in members do
+		PlayerService.resetOugi(member)
 		task.spawn(PlayerService.spawnInLobby, member)
 	end
 	return true
 end
 
 -- リザルトから同じステージへ挑み直すためにロビーへ戻る。リーダーがリザルトのフェーズで送ったときだけ受け付ける。
--- ステージと選択（キャラクター・秘計）は残し、今のリーダーで確かめ直す。待機中だった人は選択の無いまま合流する
+-- ステージと選択（キャラクター・秘計）は残し、今のリーダーで確かめ直す。待機中だった人は選択の無いまま合流する。
+-- 奥義ゲージはロビーへ戻るときと同じく入室したときと同じに戻す
 function StageService.retry(player: Player): boolean
 	if phase ~= "Result" or PartyService.getLeader() ~= player then
 		return false
@@ -580,6 +583,7 @@ function StageService.retry(player: Player): boolean
 	transition("Retry")
 	SelectionService.revalidate()
 	for _, member in members do
+		PlayerService.resetOugi(member)
 		task.spawn(PlayerService.spawnInLobby, member)
 	end
 	return true

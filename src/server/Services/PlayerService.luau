@@ -164,10 +164,15 @@ function PlayerService.consumeOugiStock(player: Player): boolean
 	return ok
 end
 
+-- 奥義ゲージを入室したときと同じ（OugiGauge.initial）に戻す
+function PlayerService.resetOugi(player: Player)
+	setOugi(player, OugiGauge.initial())
+end
+
 -- 出撃したときの撃破数・制圧数・救援数（0）と奥義ゲージ（OugiGauge.initial）に戻す
 function PlayerService.resetForShutsugeki(player: Player)
 	resetCounts(player)
-	setOugi(player, OugiGauge.initial())
+	PlayerService.resetOugi(player)
 end
 
 -- LoadCharacter で骨の体を置いている最中か（出現を1人ずつにする）
