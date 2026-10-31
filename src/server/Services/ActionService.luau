@@ -855,9 +855,9 @@ local function registerDebugCommands()
 		"<プレイヤー名> <on|off|auto>",
 		"本人の画面をタブレット（ミニマップの下の武将の詳細の2段を出さず、左上の秘計の枚を名前と「済」を残した小さい枚にする画面。"
 			.. "中にいる拠点の固定札とワールドの名札は今のまま）とみなすかを決める。on はいつも、off は決してタブレットとみなさず、"
-			.. "auto は端末で決める（タッチの端末で、安全な範囲の短い辺が 480 以上。Studio は SetTouchControls が on の間だけ"
-			.. "タッチの端末）。スマホの小さい画面（SetSumaho）が先で、スマホの小さい画面の間は on でもタブレットにしない。"
-			.. "操作ボタンを出すか（SetTouchControls）とは別",
+			.. "auto は端末で決める（タッチの端末で、安全な範囲の短い辺が 480 以上。Studio は SetTouchControls が on か"
+			.. "SetDeviceGiji で模擬している間だけタッチの端末）。スマホの小さい画面（SetSumaho）が先で、"
+			.. "スマホの小さい画面の間は on でもタブレットにしない。操作ボタンを出すか（SetTouchControls）とは別",
 		function(name, value)
 			local player = DebugCommand.findPlayer(name)
 			local mode = TouchControls.parseMode(value)

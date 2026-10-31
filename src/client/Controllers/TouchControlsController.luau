@@ -141,8 +141,11 @@ local lastUsed: { string }? = nil
 local hikariKaisu = 0
 -- 収まらないと警告した画面の大きさ。同じ大きさで何度も警告しない
 local warnedSize: Vector2? = nil
--- この遊びの間に、キーボードの無いタッチの端末だったことがあるか（TouchControls.dattaOf）
+-- この遊びの間に、キーボードの無いタッチの端末だったことがあるか（TouchControls.dattaOf）。実際の端末の記録と、窓口の
+-- SetDeviceGiji の模擬の間の記録（gijiDatta）を分け、模擬をやめたときは模擬の記録だけを消す（窓口は公開サーバーでも
+-- 開発者コンソールから呼べるので、実機で模擬をやめても、後からキーボードをつないだタブレットの記録を消さない）
 local touchDeviceDatta = false
+local gijiDatta = false
 
 -- ボタンの見た目。押している間は地を濃くして縁を金で太くし、使えない見た目では地を薄くして、文字と縁を弱い金属の色にする。
 -- 使えない見た目の縁は、秘計の枚では PC の使用済みの枚と同じに薄くし、丸い操作ボタン（ストックの無い奥義）では
@@ -401,16 +404,22 @@ end
 -- 端末の入力の様子。窓口の SetDeviceGiji の模擬があれば模擬で替え、この遊びの間にキーボードの無いタッチの端末だったかを
 -- 覚える（後からキーボードをつないだタブレットをタブレットのままにする。#119 の PM判断 2026-10-31 17:45）
 local function deviceOf(): TouchControls.Device
-	local device = TouchControls.withGiji({
+	local jitsu: TouchControls.Device = {
 		studio = RunService:IsStudio(),
 		touchEnabled = UserInputService.TouchEnabled,
 		keyboardEnabled = UserInputService.KeyboardEnabled,
 		preferredInput = preferredInputName(),
 		lastInputKind = Ui.inputKind(),
 		displaySize = displaySizeName(),
-	}, player:GetAttribute(TouchControls.GIJI_ATTRIBUTE))
-	touchDeviceDatta = TouchControls.dattaOf(touchDeviceDatta, device)
-	device.touchDeviceDatta = touchDeviceDatta
+	}
+	touchDeviceDatta = TouchControls.dattaOf(touchDeviceDatta, jitsu)
+	jitsu.touchDeviceDatta = touchDeviceDatta
+	local device = TouchControls.withGiji(jitsu, player:GetAttribute(TouchControls.GIJI_ATTRIBUTE))
+	-- 模擬の間（withGiji が別の表を返した）は、模擬の間の記録で決める
+	if device ~= jitsu then
+		gijiDatta = TouchControls.dattaOf(gijiDatta, device)
+		device.touchDeviceDatta = gijiDatta
+	end
 	return device
 end
 
@@ -638,9 +647,9 @@ function TouchControlsController.start()
 	player:GetAttributeChangedSignal(SmallScreen.SUMAHO_ATTRIBUTE):Connect(refresh)
 	player:GetAttributeChangedSignal(SmallScreen.TABLET_ATTRIBUTE):Connect(refresh)
 	player:GetAttributeChangedSignal(TouchControls.GIJI_ATTRIBUTE):Connect(function()
-		-- 模擬をやめたら、模擬の間に覚えた記録も消す（Studio の窓は数えないので、実際の端末では起きない）
+		-- 模擬をやめたら、模擬の間に覚えた記録を消す（実際の端末の記録は残す）
 		if player:GetAttribute(TouchControls.GIJI_ATTRIBUTE) == nil then
-			touchDeviceDatta = false
+			gijiDatta = false
 		end
 		refresh()
 	end)
