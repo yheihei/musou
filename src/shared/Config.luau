@@ -889,6 +889,11 @@ export type AppearanceSection = {
 	BoneRootSize: { number },
 	BoneFallMargin: number,
 	BoneIdoKasoku: number,
+	BoneDownMochiage: number,
+	BoneDownOkoshi: number,
+	BoneDownNeru: number,
+	BoneDownOkiru: number,
+	BoneDownYure: number,
 }
 
 -- 出来事1種類ぶんの士気の上下の量
@@ -3764,6 +3769,18 @@ local Config: Config = {
 		-- R15 の体（酉花）は1フレーム目に 16.3、2フレームで全速（26）になり、離して2フレームで止まった。60 fps で1フレームに
 		-- 約 16.7 寄せ、R15 の体と同じく2フレームで全速・止まるように決めた仮の値
 		BoneIdoKasoku = 1000,
+		-- 骨の体が生きたままダウンして起き上がる間の寝姿の直し（KaradaDown.luau。#139 の PM判断 2026-10-31 10:45
+		-- 「生存中の刃のダウン時の埋まりを直す」）。寝ている度合いが満ちたとき、腰の骨を BoneDownMochiage（スタッド）持ち上げ、
+		-- 腰を軸に頭の側を BoneDownOkoshi（度）起こす。2026-10-31 の Studio で刃の寝姿（ダウンの 0.6 秒）を止めた写しを床を透かして
+		-- 横から見て、持ち上げだけ 1.2 では胴と脚が約 0.7 浮いても頭の後ろが約 0.3 地面に入り、0.7 と 18 度で頭の後ろと足が
+		-- 地面に着き胴が地面の上に出たので決めた仮の値。寝ている度合いは、腰の骨から頭の骨への向き（長さ 1）の上下の成分が
+		-- BoneDownNeru 以下で 1、BoneDownOkiru 以上で 0、その間はまっすぐ読み替える（立った刃は約 1、寝姿は約 0）
+		BoneDownMochiage = 0.7,
+		BoneDownOkoshi = 18,
+		BoneDownNeru = 0.2,
+		BoneDownOkiru = 0.6,
+		-- かける度合いを 0 から 1 まで動かす秒数（一気に変えない）。起き上がり（0.5 秒）の途中で腰が落ちないよう決めた仮の値
+		BoneDownYure = 0.12,
 	},
 
 	-- 頭上の名札（上忍・首領の個体とプレイヤーのキャラクターの名前）が画面の上で重なるときだけ、名前の文字を上へずらし、

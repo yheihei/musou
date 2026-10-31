@@ -24,6 +24,7 @@ local EventSceneController = require(Controllers:WaitForChild("EventSceneControl
 local SkipController = require(Controllers:WaitForChild("SkipController"))
 local PushController = require(Controllers:WaitForChild("PushController"))
 local KaradaIdoController = require(Controllers:WaitForChild("KaradaIdoController"))
+local KaradaDownController = require(Controllers:WaitForChild("KaradaDownController"))
 local MotionController = require(Controllers:WaitForChild("MotionController"))
 local KisekiController = require(Controllers:WaitForChild("KisekiController"))
 local HikeiMejirushiController = require(Controllers:WaitForChild("HikeiMejirushiController"))
@@ -63,6 +64,8 @@ EventSceneController.start()
 SkipController.start()
 PushController.start()
 KaradaIdoController.start()
+-- 骨の体が生きたままダウンして起き上がる間、寝姿が地面に埋まらないよう腰の骨を直す（プレイヤー全員。自分の画面でだけ。#139）
+KaradaDownController.start()
 MotionController.start()
 -- 斬る・蹴る技の間だけ、技の手足の先に短い軌跡を引く（プレイヤー全員のキャラクター。自分の画面でだけ作る。#49）
 KisekiController.start()
