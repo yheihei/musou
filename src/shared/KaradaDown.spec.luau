@@ -10,9 +10,34 @@ test("生きたままのダウンと起き上がりの間だけ直す", function
 	expect(KaradaDown.taishoka("GetUp", 303)).toBe(true)
 end)
 
-test("倒れた体・ほかの行動・行動の無いときは直さない", function()
-	expect(KaradaDown.taishoka("Down", 0)).toBe(false)
-	expect(KaradaDown.taishoka("GetUp", 0)).toBe(false)
+test(
+	"倒れた体は行動を問わず直す（#139 の PM判断 2026-10-31 13:45。倒れて止まった寝姿で胴と脚が地面に隠れた）",
+	function()
+		for _, action in { "Down", "GetUp", "Attack", "Flinch" } do
+			expect(KaradaDown.taishoka(action, 0)).toBe(true)
+		end
+		expect(KaradaDown.taishoka(nil, 0)).toBe(true)
+		expect(KaradaDown.taishoka(nil, -5)).toBe(true)
+	end
+)
+
+test(
+	"倒れた体の Weld の持ち上げは、HumanoidRootPart が下りた分だけで、HipHeight を超えない",
+	function()
+		-- 倒れた瞬間は持ち上げない（体が浮かない）
+		expect(KaradaDown.shiboMochiageOf(3, 3, 2)).toBe(0)
+		-- 落ちている途中は下りた分だけ（char1 は立っていた高さのまま）
+		expect(KaradaDown.shiboMochiageOf(3, 2.2, 2)).toBeNear(0.8, 1e-9)
+		-- 地面に着けば HipHeight（前の一度に足す量と同じ）
+		expect(KaradaDown.shiboMochiageOf(3, 1, 2)).toBe(2)
+		-- 段から落ちても HipHeight まで、跳ね上がっても下げない
+		expect(KaradaDown.shiboMochiageOf(3, -6, 2)).toBe(2)
+		expect(KaradaDown.shiboMochiageOf(3, 3.4, 2)).toBe(0)
+		expect(KaradaDown.shiboMochiageOf(3, 1, -1)).toBe(0)
+	end
+)
+
+test("ほかの行動・行動の無いときは直さない", function()
 	expect(KaradaDown.taishoka(nil, 303)).toBe(false)
 	for _, action in { "Attack", "ChargeKogeki", "Flinch", "GuardHit", "KinkyuKaihi", "JumpAttack", "Ougi" } do
 		expect(KaradaDown.taishoka(action, 303)).toBe(false)

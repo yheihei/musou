@@ -9,7 +9,10 @@
 -- （Config.luau の Appearance 節の BoneDownMochiage・BoneDownOkoshi）。寝ている度合いは、腰の骨から頭の骨への向きの
 -- 上下の成分（立っていれば 1 に近く、寝ていれば 0 に近い）を BoneDownNeru から BoneDownOkiru の間で 1 から 0 へ読み替え、
 -- かける度合いは BoneDownYure 秒かけて寄せる。
--- 倒れた体（体力 0）は KaradaService の持ち上げのまま、ここでは直さない。
+-- 倒れた体（体力 0）も、同じダウンのモーションの寝姿で、腰・背骨・頭の骨が地面の 0.14〜0.25 下に入り、胴と脚が地面に隠れて
+-- 頭・手・足先だけが見えた（2026-11-01 の Studio の試験用ステージ、倒れて 2 秒の止めた写し）ので、行動を問わず同じく直す
+-- （#139 の PM判断 2026-10-31 13:45「見える不具合が確認できた部分だけ局所修復」）。
+-- 倒れた体の HumanoidRootPart が地面まで落ちる分の持ち上げ（KaradaService の Weld）も、ここで計算する（shiboMochiageOf）。
 -- Roblox の API は使わない（行動はキャラクターの Attribute の Action の文字列で受け取る）。
 
 local Config = require("./Config")
@@ -22,9 +25,21 @@ local TAISHO: { [string]: boolean } = {
 	GetUp = true,
 }
 
--- 直すか。action はキャラクターの今の行動（無ければ nil）、health は体力
+-- 直すか。action はキャラクターの今の行動（無ければ nil）、health は体力。倒れた体（体力 0 以下）は行動を問わず直す
+-- （寝ている度合いは姿で決まるので、倒れ始めの立った姿では 0）
 function KaradaDown.taishoka(action: string?, health: number): boolean
-	return health > 0 and action ~= nil and TAISHO[action] == true
+	if health <= 0 then
+		return true
+	end
+	return action ~= nil and TAISHO[action] == true
+end
+
+-- 倒れた骨の体の HumanoidRootPart と char1 の Weld を持ち上げる高さ（スタッド）。taoretaY は倒れたときの HumanoidRootPart の
+-- 高さ、y は今の高さ、hipHeight は Humanoid の HipHeight。HumanoidRootPart が倒れたときから下りた分だけ、HipHeight まで
+-- 持ち上げる（char1 を立っていた高さに保つ）。前は倒れた瞬間に HipHeight を一度に足していたので、HumanoidRootPart が地面まで
+-- 落ちる約 0.36 秒の間、体が地面から約 2 浮いて見えた（2026-11-01 の Studio、倒れて 0.156 秒の止めた写しでつま先が地面の 1.78 上）
+function KaradaDown.shiboMochiageOf(taoretaY: number, y: number, hipHeight: number): number
+	return math.clamp(taoretaY - y, 0, math.max(hipHeight, 0))
 end
 
 -- 寝ている度合い（0〜1）。tate は腰の骨から頭の骨への向き（長さ 1）の上下の成分

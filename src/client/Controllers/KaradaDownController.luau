@@ -4,8 +4,13 @@
 -- 骨の CFrame はクライアントの書き込みが複製されないので、自分のキャラクターだけでなく、ほかのプレイヤーの骨の体も、
 -- 各クライアントが自分の画面で同じように直す。描く前（PreRender）に、腰の骨を元の CFrame に戻してモーションだけの姿を読み、
 -- 寝ている度合いから量を決めて腰の骨の CFrame に重ねる。行動（キャラクターの Attribute の Action）が Down か GetUp で
--- 体力が残っている間だけ直し（かける度合いは一気に変えず、Appearance 節の BoneDownYure 秒で 0 から 1 まで寄せる）、
--- それ以外は 0 へ寄せて元の CFrame に戻す（倒れた体はすぐ戻し、KaradaService の持ち上げのまま）。
+-- 体力が残っている間と、倒れた体（体力 0。KaradaService の Weld の持ち上げに重ねる。#139 の PM判断 2026-10-31 13:45）を直し
+-- （かける度合いは一気に変えず、Appearance 節の BoneDownYure 秒で 0 から 1 まで寄せる）、それ以外は 0 へ寄せて元の CFrame に戻す。
+-- 倒れた体の HumanoidRootPart と char1 の Weld の持ち上げも、各クライアントが自分の画面で見ている HumanoidRootPart の下り幅で
+-- 掛け直す（KaradaDown.shiboMochiageOf。サーバーの KaradaService も同じ計算で書くが、倒れた瞬間に HumanoidRootPart の持ち主が
+-- サーバーへ移り、クライアントには Weld の値が先に届いて HumanoidRootPart の落下が遅れて届くので、2026-11-01 の Studio で
+-- 倒れて 0.15 秒に体が約 1.8 浮いて見えた）。Weld の元の値は生きている体を初めて見たときに覚え、初めから倒れた体しか
+-- 見ていなければサーバーの値のままにする。
 -- R15 の体には何もしない。
 -- テストプレイでは、この ModuleScript の Attribute に、自分のキャラクターの今の寝ている度合い Omomi・持ち上げ Mochiage・
 -- 起こす角度 Okoshi と、行動の間の度合いの最大 OmomiSaidai（Down が始まるたびに 0 から数え直す）が残る（Client で読む）
@@ -30,6 +35,11 @@ type Hone = {
 	naoshi: boolean,
 	-- 今かけている寝ている度合い（0〜1。KaradaDown.yoseOf で目標へ寄せる）
 	omomi: number,
+	-- HumanoidRootPart と char1 の Weld と、生きている体を初めて見たときのその C0。倒れた体しか見ていなければ nil
+	weld: Weld?,
+	weldBase: CFrame?,
+	-- 倒れたのを初めて見たときの HumanoidRootPart の高さ
+	taoretaY: number?,
 }
 
 -- キャラクターごとの骨。R15 の体は false（毎フレーム子孫を探さない）
@@ -63,8 +73,29 @@ local function honeOf(character: Model): Hone | false | nil
 		return nil
 	end
 	local hone: Hone = { part = part, hips = hips, head = head, rest = hips.CFrame, naoshi = false, omomi = 0 }
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local weld = root and root:FindFirstChildOfClass("Weld")
+	if humanoid and humanoid.Health > 0 and weld and weld.Part1 == part then
+		hone.weld = weld
+		hone.weldBase = weld.C0
+	end
 	hones[character] = hone
 	return hone
+end
+
+-- 倒れた体 character の Weld を、自分の画面の HumanoidRootPart が倒れたときから下りた分だけ持ち上げる
+local function shiboMochiage(hone: Hone, character: Model, humanoid: Humanoid)
+	local weld, base = hone.weld, hone.weldBase
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not weld or not base or not root or not root:IsA("BasePart") or weld.Parent ~= root then
+		return
+	end
+	local y = root.Position.Y
+	if hone.taoretaY == nil then
+		hone.taoretaY = y
+	end
+	weld.C0 = base + Vector3.new(0, KaradaDown.shiboMochiageOf(hone.taoretaY :: number, y, humanoid.HipHeight), 0)
 end
 
 -- 腰の骨を元に戻す
@@ -130,11 +161,14 @@ function KaradaDownController.start()
 			local action = character:GetAttribute("Action")
 			local actionName = if type(action) == "string" then action else nil
 			local omomi, mochiage, okoshi = 0, 0, 0
-			if humanoid and humanoid.Health > 0 then
-				-- 直す行動が終わっても、かけた度合いは寄せながら 0 へ戻す（起き上がりの途中で腰が落ちない）
+			if humanoid then
+				if humanoid.Health <= 0 then
+					shiboMochiage(hone, character, humanoid)
+				end
+				-- 直す行動が終わっても、かけた度合いは寄せながら 0 へ戻す（起き上がりの途中で腰が落ちない）。
+				-- 倒れた体は行動を問わず直す（倒れ始めの立った姿では度合いが 0）
 				omomi, mochiage, okoshi = naosu(hone, KaradaDown.taishoka(actionName, humanoid.Health), dt)
 			else
-				-- 倒れた体は KaradaService の持ち上げのまま
 				modosu(hone)
 				hone.omomi = 0
 			end

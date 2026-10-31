@@ -14,8 +14,9 @@
 --   （init.server.luau）、組むのを待たずに雛形を作るので、組み終えたことを assembled で知らせ、待たない readyBodyOf で引かせる
 -- - 組めなかった型紙（メッシュを読めない・骨が足りないなど）は warn して、そのキャラクターは R15 の体で出す
 -- - 型紙の無いキャラクターは R15 の体のまま
--- - 倒れた骨の体は、HumanoidRootPart と char1 の Weld を HipHeight だけ持ち上げ、立っていた高さに残す（keepHeightOnDeath）。
---   倒れた姿はクライアントの MotionController がダウンのモーションで作る
+-- - 倒れた骨の体は、HumanoidRootPart が地面まで下りる分だけ、HumanoidRootPart と char1 の Weld を HipHeight まで持ち上げ、
+--   立っていた高さに残す（keepHeightOnDeath）。倒れた姿はクライアントの MotionController がダウンのモーションで作り、
+--   寝姿の沈みはクライアントの KaradaDownController が生きたままのダウンと同じく直す
 -- - 落ちた骨の体は、体の消える高さに近づいたら体力を 0 にして倒れたことにする（watchFall）。骨の体は首の関節が無いので、
 --   R15 の体のように頭が消えて倒れることが無い
 -- - 窓口の DumpKarada で、組んだ体の様子を JSON で読む（確認用）
@@ -30,6 +31,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Karada = require(ReplicatedStorage.Shared.Karada)
+local KaradaDown = require(ReplicatedStorage.Shared.KaradaDown)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 
 local KaradaService = {}
@@ -147,7 +149,12 @@ end
 -- 「既存のダウン素材を通す段階で限定対処」）。Humanoid は倒れると HipHeight で体を持ち上げなくなり、HumanoidRootPart が
 -- 地面まで下りて、char1 も HipHeight だけ地面へ沈む（2026-10-30 の Studio で char1 の下の面が地面の下 2.00、腰の骨が地面の高さ）。
 -- Weld を HipHeight だけ持ち上げると、ダウンのモーションの仰向けの姿が地面の上に来る（同じ日の Studio で骨の一番低い所が
--- 地面の下 0.32）。HumanoidRootPart は倒れる前と同じく地面に置かれたまま
+-- 地面の下 0.32）。HumanoidRootPart は倒れる前と同じく地面に置かれたまま。
+-- 持ち上げは、倒れたときから HumanoidRootPart が下りた分だけ足す（KaradaDown.shiboMochiageOf。#139 の PM判断 2026-10-31
+-- 13:45）。倒れた瞬間に HipHeight を一度に足すと、HumanoidRootPart が地面まで落ちる約 0.36 秒の間、体が地面から約 2 浮いて
+-- 見えた（2026-11-01 の Studio）。HipHeight に届くか体が消えたら見張りをやめる。
+-- 倒れた瞬間に HumanoidRootPart の持ち主がサーバーへ移り、クライアントには HumanoidRootPart の落下がこの値より遅れて届くので、
+-- 画面の持ち上げは各クライアントの KaradaDownController が自分の見ている下り幅で掛け直す（ここの値は掛け直さない画面の分）
 local function keepHeightOnDeath(character: Model)
 	if not Appearance.isBoneBody(character) then
 		return
@@ -155,11 +162,35 @@ local function keepHeightOnDeath(character: Model)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart")
 	local weld = root and root:FindFirstChildOfClass("Weld")
-	if not humanoid or not weld or not weld.Part1 or weld.Part1.Name ~= Karada.PART then
+	if
+		not humanoid
+		or not root
+		or not root:IsA("BasePart")
+		or not weld
+		or not weld.Part1
+		or weld.Part1.Name ~= Karada.PART
+	then
 		return
 	end
 	humanoid.Died:Once(function()
-		weld.C0 += Vector3.new(0, humanoid.HipHeight, 0)
+		local base = weld.C0
+		local hipHeight = humanoid.HipHeight
+		local taoretaY = root.Position.Y
+		local connection: RBXScriptConnection
+		connection = RunService.Heartbeat:Connect(function()
+			if weld.Parent == nil or root.Parent ~= character then
+				connection:Disconnect()
+				return
+			end
+			local mochiage = KaradaDown.shiboMochiageOf(taoretaY, root.Position.Y, hipHeight)
+			weld.C0 = base + Vector3.new(0, mochiage, 0)
+			if mochiage >= hipHeight then
+				connection:Disconnect()
+			end
+		end)
+		character.Destroying:Once(function()
+			connection:Disconnect()
+		end)
 	end)
 end
 
