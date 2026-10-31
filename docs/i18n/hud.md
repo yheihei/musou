@@ -70,7 +70,7 @@
 | `Hud.OugiLabel` | 左下の枠の見出し | 奥義 | Ougi | なし | `src/client/Controllers/HUDController.luau:252` | 訳案 | 用語 奥義、枠 28px・14px の太字（`b566d68` で 40px・18px から直した。`b58efe7` の前は 48px）、推定超過（英語は約33px、日本語は約28px。ゲージの左端までは約36px あり、ゲージには重ならない見込み。40px・18px の欄でも英語は約43px で超えていた）、見直すときの候補の Secret Art は約71px で収まらない |
 | `Hud.Gekihasu` | 撃破の表示の見出し（タッチの配置の左上の表示の数の左。`8386c6d` の前は PC の右下の表示の数の右にも） | 撃破 | KOs | なし | `src/client/GekihaHyoji.luau:358`（`ed76ce1` の時点。部品を作るときの 1350 行の「撃破」は、置き場所を決めるときにこの行か縦書きの 346 行が書き換える） | 訳案 | 用語 撃破、`b58efe7` で「撃破数」から直した、`8386c6d` から PC は縦書きの `Hud.GekihasuTate` を出す（README の「直した文言」）、ぎりぎり（推定。タッチの配置は欄が文字の大きさの2倍＋4px で、文字は 20px から読める下限まで上げる。20px（欄 44px）で英語は約43px、日本語は約40px、一番小さい倍率（文字 32px・欄 68px）では英語は約69px） |
 | `Hud.GekihasuTate` | 右下の撃破の表示の見出し（PC。64px の数字のすぐ右に縦書き） | 撃\n破 | KOs | なし | `src/client/GekihaHyoji.luau:346` | 訳案 | 用語 撃破、`8386c6d` で足した（#182 の PM判断 2026-10-21 20:52 の墨斬り）、日本語は改行で1字ずつ縦に積む、英語は字を1字ずつ積むと読みにくいので縦にせず、横書きの KOs にした、推定超過（縦書きの箱 幅 24px・高さ 48px・22px の太字、英語は横書きで約47px で幅を超える。文字を90度回して縦の箱に入れれば約47px で高さ 48px にぎりぎり入る見込み。日本語は1字 22px で幅に、2字で約44px で高さに収まる） |
-| `Hud.HikeiSumi` | 秘計の枚のキーの札（使用済み。入力の表記の代わり）と、`57790bb` からのタッチの秘計のボタンの名前の下の札（使用済み） | 済 | Used | なし | `src/shared/HikeiMai.luau:46`（出すのは `src/client/Controllers/HUDController.luau:697`・`src/client/Controllers/TouchControlsController.luau:282`） | 訳案 | `8386c6d` で、消した `Hud.HikeiUsed`（使用済み）の代わりに足した、使えない枚なので入力の表記の代わりに弱い金属の色で出す、タッチの秘計のボタンの `TouchControls.HikeiUsed` と同じ Used にした、キーの札の幅は入力の表記と「済」の広いほう（`HikeiMai.keyWidthOf`。一番狭くて 22px）なので、14px で約35px の Used でも札が広がって入る（PC は印なし。キーボードの1行の名前の欄は 66px から約43px に狭まり、英語の名前は2段になる）、日本語は約14px、`57790bb` からタッチの秘計のボタンにも同じ定数の「済」を出す（消した `TouchControls.HikeiUsed` の代わり。秘計の名前の枚とボタンと同じく1つの Key にした）、推定超過（タッチの札は「済」1字に合わせた幅で、文字の大きさ＋12px・太字（`HikeiMai.touchSumiOf`。縮めない画面は 18px で 30px、667×317 は 25px で 37px、560×240 は 32px で 44px。どれも設計の大きさ。`3d84eac` からのタブレットの小さい枚（88×56px）は 14px で 26px（実際の画面のピクセル））、英語は 18px で約48px、25px で約67px、32px で約86px、14px で約38px で札の幅を超える。日本語は1字で文字の大きさちょうど） |
+| `Hud.HikeiSumi` | 秘計の枚のキーの札（使用済み。入力の表記の代わり）と、`57790bb` からのタッチの秘計のボタンの名前の下の札（使用済み） | 済 | Used | なし | `src/shared/HikeiMai.luau:46`（出すのは `src/client/Controllers/HUDController.luau:697`・`src/client/Controllers/TouchControlsController.luau:345`（`c6d4984` の時点）） | 訳案 | `8386c6d` で、消した `Hud.HikeiUsed`（使用済み）の代わりに足した、使えない枚なので入力の表記の代わりに弱い金属の色で出す、タッチの秘計のボタンの `TouchControls.HikeiUsed` と同じ Used にした、キーの札の幅は入力の表記と「済」の広いほう（`HikeiMai.keyWidthOf`。一番狭くて 22px）なので、14px で約35px の Used でも札が広がって入る（PC は印なし。キーボードの1行の名前の欄は 66px から約43px に狭まり、英語の名前は2段になる）、日本語は約14px、`57790bb` からタッチの秘計のボタンにも同じ定数の「済」を出す（消した `TouchControls.HikeiUsed` の代わり。秘計の名前の枚とボタンと同じく1つの Key にした）、推定超過（タッチの札は「済」1字に合わせた幅で、文字の大きさ＋12px・太字（`HikeiMai.touchSumiOf`。縮めない画面は 18px で 30px、667×317 は 25px で 37px、560×240 は 32px で 44px。どれも設計の大きさ。`3d84eac` からのタブレットの小さい枚（88×56px）は 14px で 26px（実際の画面のピクセル））、英語は 18px で約48px、25px で約67px、32px で約86px、14px で約38px で札の幅を超える。日本語は1字で文字の大きさちょうど） |
 | `Hud.Hogo.Time` | 体力の枠の上（再出撃の保護の間） | 再出撃保護中 {seconds}秒 | Respawn Protection {seconds}s | `{seconds}` 保護の残りの秒数 | `src/shared/Saishutsugeki.luau:777`（出すのは `src/client/Controllers/HUDController.luau:491`） | 訳案 | 用語 再出撃・再出撃の保護、状態の名前なので Respawn Protection は大文字、欄 268px・18px の太字（`b566d68` で 276px から狭めた）、英語は約230px で収まる（推定。9割の約241px より短い） |
 | `Hud.Hogo.Kaijo` | 体力の枠の上（再出撃の保護の間） | 攻撃・奥義・秘計を使うと解除 | Ends when you attack, use Ougi, or use a stratagem | なし | `src/shared/Saishutsugeki.luau:769`（出すのは `src/client/Controllers/HUDController.luau:274`） | 訳案 | 用語 奥義・秘計、推定超過（欄 268px・14px で折り返さない（`b566d68` で 276px から狭めた）、英語は約356px、日本語は約196px） |
 
@@ -650,8 +650,10 @@ iPhone・Android の横画面（667×317〜932×430。ノッチを除いた 750�
 ミニマップの状態の印と見ている対象の輪・中にいる拠点の固定札は出したままで、対象の選び方（LocalPlayer の `MinimapNidan`）も同じである（固定札は下の「中にいる拠点の固定札」）。
 同じ 8205 通りで `5a8585e` と比べると、タブレットの 5733 通りのうち、前に通常の2段を出した 4896 通りと省スペースの2段を出した 356 通りが出さない形になり、縦長に回した 5733 通り（820×1180・744×1133 など）も、前はどれも通常の2段を出したが出さない形になった（推定）。
 PC の窓では今までどおり、この節の欄と見積もりで出す。
-Studio のテストプレイは、窓口の `SetTouchControls` を on にした間だけタッチの端末とみなすので、その窓はタブレットになる（前の配置は窓口の `SetTablet` の off で見比べる）。
-窓口の `SetTablet` と、判断を書く `PlayerGui.Minimap.Shosai` の Attribute の `Tablet` は、画面に出ない（README の「対象外にしたもの」）。
+Studio のテストプレイは、窓口の `SetTouchControls` を on にした間（`f07b25e` からは、窓口の `SetDeviceGiji` で端末を模擬している間も）だけタッチの端末とみなすので、その窓はタブレットになる（前の配置は窓口の `SetTablet` の off で見比べる）。
+#119 の `f07b25e`（PM判断 2026-10-31 17:45）から、タッチもキーボードもある端末も、この遊びの間にキーボードの無いタッチの端末だったか（後からキーボードをつないだタブレット）、Roblox が画面の物理的な大きさ（`GuiService.ViewportDisplaySize`）を Small と分類していれば、タブレットとみなして詳細の2段を出さない（`TouchControls.isTabletDevice`。前はキーボードをつなぐとタブレットでなくなり、置ける画面では詳細の2段が出た）。
+Medium と分類されるタッチの画面の PC と、スマホの小さい画面の判定は変わらない。
+窓口の `SetTablet`・`SetDeviceGiji` と、判断を書く `PlayerGui.Minimap.Shosai` の Attribute の `Tablet` と `PlayerGui.TouchControls` の Attribute の `TabletKonkyo`・`DisplaySize` は、画面に出ない（README の「対象外にしたもの」）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -853,20 +855,21 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 札の幅は「済」1字に合わせた文字の大きさ＋12px なので、英語の Used は入らない見込みである（推定。`Hud.HikeiSumi` の備考）。
 名前を斜めに切る線・地と縁を薄くすること・ボタンの大きさは変わらない。
 #182 の `3917eff` から、自分の秘計を使ったボタンを PC の枚と同じく金に光らせ、「済」の札を判子のように広げてから戻す（上の「画面下部の HUD」。光と動きだけで、文と札の幅は変わらない）。
-#119 の `3d84eac`（PM判断 2026-10-31。本人がタブレットで、左上の秘計の枚が大きく戦場を覆うと報告した）から、タブレット（`SmallScreen.isTablet`）の秘計のボタンは、通常のボタンに倍率を掛けた大きさより小さくなる画面（倍率が約0.63 より大きい画面）で、実際の画面のピクセルの 88×56px の小さい枚にする（`Config.luau` の TouchControls 節の TabletHikeiWidth・TabletHikeiHeight。倍率を掛けず、押せる範囲は見える枚と同じ）。
+#119 の `3d84eac`（PM判断 2026-10-31。本人がタブレットで、左上の秘計の枚が大きく戦場を覆うと報告した）から、タブレット（`SmallScreen.isTablet`）の秘計のボタンは、通常のボタンに倍率を掛けた大きさより小さくなる画面（倍率が 88/140（約0.629）より大きい画面）で、実際の画面のピクセルの 88×56px の小さい枚にする（`Config.luau` の TouchControls 節の TabletHikeiWidth・TabletHikeiHeight。倍率を掛けず、押せる範囲は見える枚と同じ）。
 中の並びは `HikeiMai.touchNakamiOf` が決め、名前は 20px の太字で上端 6px・高さ 24px・幅 72px（左右の余白 8px）の欄に、「済」は 14px の太字で幅 26px・高さ 18px の札にして枚の下の真ん中に置く（前は大きい画面で 140×96px のボタンに、名前は 32px・幅 124px、「済」は 18px・幅 30px で出た）。
 名前を斜めに切る線は名前の欄の真ん中に移り、使用済みの見分け（暗い地・灰色の名前・斜めの線・「済」）は同じである。
-倍率が約0.63 以下のタブレットとスマホの小さい画面のボタンは、今までの 140×96px（設計の大きさ）と文字の大きさのままである。
+倍率が 88/140（約0.629）以下のタブレットとスマホの小さい画面のボタンは、今までの 140×96px（設計の大きさ）と文字の大きさのままである。
+#119 の `f07b25e`（PM判断 2026-10-31 17:45）から、キーボードをつないだタブレットなど（上の「見ている味方部隊の詳細」）もタブレットになるので、タッチで遊んで操作ボタンを出す間は、同じ画面の大きさで小さい枚にする（前は 140×96px のボタンに倍率を掛けた大きさで出た）。
 英語の名前は、Taunt のほかは 72px の欄を超える見込みで、`Hikei.Fukuhei.Name`（Ambush）にも推定超過の印を付けた（hikei-tokugi.md の `Hikei.*.Name`）。
 「済」の英語の Used は 14px の太字で約38px で、26px の札を超える見込みのままである（`Hud.HikeiSumi` の備考）。
 丸いボタンの大きさと文は変わらない。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `TouchControls.Attack` | 通常攻撃のボタン | 攻撃 | Attack | なし | `src/client/Controllers/TouchControlsController.luau:194` | 訳案 | 推定超過（直径 140px の丸・44px の太字、英語は約158px） |
-| `TouchControls.ChargeKogeki` | チャージ攻撃のボタン | チャージ | Charge | なし | `src/client/Controllers/TouchControlsController.luau:199` | 訳案 | 直径 110px・24px |
-| `TouchControls.Guard` | ガードのボタン | ガード | Guard | なし | `src/client/Controllers/TouchControlsController.luau:200` | 訳案 | 直径 94px・24px |
-| `TouchControls.Ougi` | 奥義のボタン | 奥義 | Ougi | なし | `src/client/Controllers/TouchControlsController.luau:205` | 訳案 | 用語 奥義、直径 94px・24px、見直すときの候補の Secret Art は約138px で収まらない |
+| `TouchControls.Attack` | 通常攻撃のボタン | 攻撃 | Attack | なし | `src/client/Controllers/TouchControlsController.luau:271`（`c6d4984` の時点） | 訳案 | 推定超過（直径 140px の丸・44px の太字、英語は約158px） |
+| `TouchControls.ChargeKogeki` | チャージ攻撃のボタン | チャージ | Charge | なし | `src/client/Controllers/TouchControlsController.luau:276`（`c6d4984` の時点） | 訳案 | 直径 110px・24px |
+| `TouchControls.Guard` | ガードのボタン | ガード | Guard | なし | `src/client/Controllers/TouchControlsController.luau:277`（`c6d4984` の時点） | 訳案 | 直径 94px・24px |
+| `TouchControls.Ougi` | 奥義のボタン | 奥義 | Ougi | なし | `src/client/Controllers/TouchControlsController.luau:282`（`c6d4984` の時点） | 訳案 | 用語 奥義、直径 94px・24px、見直すときの候補の Secret Art は約138px で収まらない |
 
 ## イベントシーンのスキップ
 
@@ -1066,6 +1069,7 @@ PC では、通常の固定札を置けない 760×480・900×420 などの窓�
 左上の秘計の枚が小さくなって空いた所に置ける画面があるので、横長の 8205 通りで `5a8585e` と比べると、タブレットの 5733 通りのうち 331 通り（幅 1040〜1320 のあたり。1280×742 の Android タブレットなど）で、戦況の右から戦況の真下の左へ移った（推定）。
 固定札を出すか、通常の形か省スペース版か、縮める倍率は、どの大きさでも変わらない（縦長に回した 5733 通りは置き場所も変わらない）。
 固定札の形・大きさ・文字の大きさは変えていないので、見積もりは変わらない（README の「出る場面が変わった文言」）。
+#119 の `f07b25e`（PM判断 2026-10-31 17:45）から、キーボードをつないだタブレットなどもタブレットになるので、タッチで遊んで操作ボタンを出す間は、固定札をタブレットと同じ所に置く（PC の配置の固定札は変わらない）。
 
 省スペース版は 132×38px（縮める前）で、左右の余白は 4px（内側の幅は 124px）、上下の余白は 2px。
 `ead10a9` の前は、1行目は高さ 18px の欄に 16px から、2行目は高さ 16px の欄に 14px から、どちらも 12px まで縮めて収めた（通常の固定札と同じ `TextScaled` と `UITextSizeConstraint`）。
