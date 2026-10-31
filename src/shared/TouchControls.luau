@@ -120,8 +120,8 @@ end
 -- タブレットの判断（SmallScreen.isTablet）に使うタッチの端末とみなす根拠。どれでもなければ nil（#119 の PM判断 2026-10-31 17:45。
 -- 本人のタブレットで詳細の2段を隠す方針は、キーボードをつないだだけでは戻さない）。isTouchDevice の端末（On・NoKeyboard）に
 -- 加えて、タッチのある端末は、キーボードがあっても、この遊びの間にキーボードの無いタッチの端末だった（Datta）か、Roblox が
--- 画面の物理的な大きさを Small と分類した（Small）ならタッチの端末とみなす。タッチの画面の PC（ノートとモニターは Medium）は
--- 含めない。解像度・PreferredInput・最後の入力の種類は見ないので、ゲームパッドやマウスを使っても替わらない
+-- 画面の物理的な大きさを Small と分類した（Small）ならタッチの端末とみなす。タッチの画面の PC（たいていのノートとモニターは
+-- Medium。境目の数値は公開されていない）は含めない。解像度・PreferredInput・最後の入力の種類は見ないので、ゲームパッドやマウスを使っても替わらない
 function TouchControls.tabletKonkyoOf(mode: Mode, device: Device): TabletKonkyo?
 	if mode == "On" then
 		return "On"
