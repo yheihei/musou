@@ -247,3 +247,54 @@ test("Config の値は PM判断の範囲に収まる", function()
 	expect(p.Duration >= 0.15 and p.Duration <= 0.2).toBe(true)
 	expect(p.MinAngle >= 0 and p.MinAngle < 90).toBe(true)
 end)
+
+-- 標準のカメラの設定（既定は、開発側が UserChoice、利用者が Default）
+local function settei(overrides: { [string]: any }?): GuardCamera.Settei
+	local s: GuardCamera.Settei = {
+		touch = false,
+		ichininsho = false,
+		devTouch = "UserChoice",
+		userTouch = "Default",
+		devComputer = "UserChoice",
+		userComputer = "Default",
+	}
+	for key, value in overrides or {} do
+		(s :: any)[key] = value
+	end
+	return s
+end
+
+test(
+	"タッチの端末の既定の標準のカメラは Follow、キーボードとマウスとゲームパッドの既定は Classic（#56 の PM判断 2026-10-31）",
+	function()
+		expect(GuardCamera.isFollow(settei({ touch = true }))).toBe(true)
+		expect(GuardCamera.isFollow(settei())).toBe(false)
+	end
+)
+
+test(
+	"利用者や開発側が Follow を選べば、タッチでなくても Follow。Classic を選べばタッチでも Classic",
+	function()
+		expect(GuardCamera.isFollow(settei({ userComputer = "Follow" }))).toBe(true)
+		expect(GuardCamera.isFollow(settei({ devComputer = "Follow" }))).toBe(true)
+		expect(GuardCamera.isFollow(settei({ touch = true, userTouch = "Classic" }))).toBe(false)
+		expect(GuardCamera.isFollow(settei({ touch = true, devTouch = "Classic" }))).toBe(false)
+		-- 開発側の設定が UserChoice でなければ、利用者の設定より先
+		expect(GuardCamera.isFollow(settei({ touch = true, devTouch = "Classic", userTouch = "Follow" }))).toBe(false)
+		expect(GuardCamera.isFollow(settei({ devComputer = "Follow", userComputer = "Classic" }))).toBe(true)
+		-- タッチの間はタッチの設定だけを見る
+		expect(GuardCamera.isFollow(settei({ touch = true, userTouch = "Classic", userComputer = "Follow" }))).toBe(
+			false
+		)
+	end
+)
+
+test("一人称に固定しているなら、ほかの設定によらず Classic", function()
+	expect(GuardCamera.isFollow(settei({ touch = true, ichininsho = true }))).toBe(false)
+	expect(GuardCamera.isFollow(settei({ devComputer = "Follow", ichininsho = true }))).toBe(false)
+end)
+
+test("Orbital・CameraToggle は Follow とみなさない", function()
+	expect(GuardCamera.isFollow(settei({ userComputer = "CameraToggle" }))).toBe(false)
+	expect(GuardCamera.isFollow(settei({ touch = true, userTouch = "Orbital" }))).toBe(false)
+end)

@@ -10,7 +10,15 @@
 -- - 標準のカメラ（Custom）のまま、標準のカメラの更新（RenderPriority.Camera）の直前に Camera.CFrame の向きを書く。
 --   標準のカメラ（PlayerModule の ClassicCamera）は毎フレーム今の Camera.CFrame.LookVector から続けて、注視点・ズームの
 --   距離・壁の手前へ寄せる処理（Poppercam）を当て直すので、ズームと衝突の回避は標準のまま。上下の角度は今の向きの縦の成分を残す。
---   CameraType は変えない（SpawnCameraController の Scriptable → Custom は使わない。出撃の SpawnPitch も使わない）
+--   標準のカメラを止める Scriptable には替えない（SpawnCameraController の Scriptable → Custom は使わない。出撃の SpawnPitch も
+--   使わない）
+-- - 標準のカメラが Follow の動かし方（タッチの端末の既定。GuardCamera.isFollow）のときは、回している間だけ CameraType を Track に
+--   して、同じ ClassicCamera を Classic の動かし方で動かし、回し終えたら Custom に戻す（#56 の PM判断 2026-10-31 本人のスマホ・
+--   タブレットの試遊）。Follow の ClassicCamera は、毎フレーム前のフレームのカメラの位置から体への水平の向きへ戻すので、
+--   書いた向きが毎フレーム元に戻り、回し始めの1フレームで打ち切っていた（スマホとタブレットでガードの向き合わせが効かなかった）。
+--   CameraModule は Track を Classic の動かし方に読み替え、同じ ClassicCamera を使い続けるので、ズーム・上下の角度・壁の手前へ
+--   寄せる処理と、Custom に戻した後の Follow の続きは標準のまま。Track に替えたのが自分で、まだ Track のときだけ Custom に戻す
+--   （その間に出撃の向き合わせやイベントシーンが Scriptable にしたら触らない）。Classic の動かし方のときは今までどおり替えない
 -- - 標準のカメラの更新の後の向きが書いた向きと違えば（マウスの右ドラッグ・右スティック・タッチのドラッグで回した）、
 --   そこで打ち切って手動の視点操作に任せる
 -- - 回している途中に緊急回避を入れたら（InputController.kinkyuKaihiSent）、そのフレームで打ち切り、カメラはその時点の
@@ -24,6 +32,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local GuardCamera = require(ReplicatedStorage.Shared.GuardCamera)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -45,6 +54,10 @@ local before: Vector3? = nil
 local written: Vector3? = nil
 local writtenFinal = false
 local bound = false
+-- 回している間、CameraType を Track に替えているか。替えた直後のフレームか（CameraModule が動かし方を替える前の
+-- 1フレームは、書いた向きを使わなくても打ち切らない）
+local track = false
+local trackFresh = false
 -- 標準のカメラが書いた向きを使わなかったことを1回だけ知らせる
 local warned = false
 
@@ -65,11 +78,25 @@ local function canControl(character: Model?): boolean
 		and character == Players.LocalPlayer.Character
 		and InputController.isActive()
 		and not EventSceneController.isPlaying()
-		and camera.CameraType == Enum.CameraType.Custom
+		and (camera.CameraType == Enum.CameraType.Custom or (track and camera.CameraType == Enum.CameraType.Track))
 		and camera.CameraSubject == humanoid
 end
 
--- 回すのをやめる。カメラは書いた向きのまま、標準のカメラが続ける
+-- 標準のカメラが Follow の動かし方か（CameraModule と同じ設定から決める）
+local function isFollow(): boolean
+	local player = Players.LocalPlayer
+	local userGameSettings = UserSettings():GetService("UserGameSettings")
+	return GuardCamera.isFollow({
+		touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch,
+		ichininsho = player.CameraMode == Enum.CameraMode.LockFirstPerson,
+		devTouch = player.DevTouchCameraMode.Name,
+		userTouch = userGameSettings.TouchCameraMovementMode.Name,
+		devComputer = player.DevComputerCameraMode.Name,
+		userComputer = userGameSettings.ComputerCameraMovementMode.Name,
+	})
+end
+
+-- 回すのをやめる。カメラは書いた向きのまま、標準のカメラが続ける。Track に替えていたら Custom に戻す
 local function stop()
 	turn = nil
 	turnCharacter = nil
@@ -80,6 +107,14 @@ local function stop()
 		bound = false
 		RunService:UnbindFromRenderStep(WRITE_STEP)
 		RunService:UnbindFromRenderStep(CHECK_STEP)
+	end
+	if track then
+		track = false
+		trackFresh = false
+		local camera = workspace.CurrentCamera
+		if camera and camera.CameraType == Enum.CameraType.Track then
+			camera.CameraType = Enum.CameraType.Custom
+		end
 	end
 end
 
@@ -111,9 +146,16 @@ local function checkStep()
 		return
 	end
 	local actual = camera.CFrame.LookVector
+	local fresh = trackFresh
+	trackFresh = false
 	if GuardCamera.moved(wrote, actual) then
 		local previous = before
-		if previous and not GuardCamera.moved(previous, actual) and not warned then
+		local ignored = previous ~= nil and not GuardCamera.moved(previous, actual)
+		if ignored and fresh then
+			-- Track に替えた直後で、まだ Follow の動かし方のままだった。次のフレームから書き直す
+			return
+		end
+		if ignored and not warned then
 			-- 手動で回したのではなく、書く前の向きのまま続けた
 			warned = true
 			warn(
@@ -142,6 +184,11 @@ local function begin(character: Model)
 	end
 	-- 前の押下で回している途中なら、今の向きから回し直す
 	stop()
+	if camera.CameraType == Enum.CameraType.Custom and isFollow() then
+		track = true
+		trackFresh = true
+		camera.CameraType = Enum.CameraType.Track
+	end
 	turn = started
 	turnCharacter = character
 	bound = true

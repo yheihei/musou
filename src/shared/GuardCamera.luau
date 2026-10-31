@@ -14,6 +14,9 @@
 --   入ったとみなして打ち切る（moved）
 -- - 回している途中に緊急回避が始まったら打ち切り、その時点のカメラの向きのまま操作の方向に任せる（cancels。
 --   #56 の PM判断 2026-10-24 15:45「回避の後に勝手に回し続けない」）
+-- - 標準のカメラが Follow の動かし方（タッチの端末の既定）かを、PlayerModule の CameraModule と同じ決め方で読む（isFollow。
+--   #56 の PM判断 2026-10-31 本人のスマホ・タブレットの試遊）。Follow の標準のカメラは、毎フレーム前のフレームのカメラの
+--   位置から体への水平の向きへ戻すので、書いた向きが残らない
 
 local Actions = require("./Actions")
 local Config = require("./Config")
@@ -30,6 +33,20 @@ export type Turn = {
 	startedAt: number,
 	-- 回し終わるまでの秒数
 	duration: number,
+}
+
+-- 標準のカメラの動かし方を決める設定。値はどれも Enum の Name（Roblox の API を使わずに確かめるため）
+export type Settei = {
+	-- 使っている入力がタッチか（UserInputService.PreferredInput が Touch）
+	touch: boolean,
+	-- 一人称に固定しているか（Player.CameraMode が LockFirstPerson）
+	ichininsho: boolean,
+	-- Player.DevTouchCameraMode と UserGameSettings.TouchCameraMovementMode
+	devTouch: string,
+	userTouch: string,
+	-- Player.DevComputerCameraMode と UserGameSettings.ComputerCameraMovementMode
+	devComputer: string,
+	userComputer: string,
 }
 
 -- 覚えているガードの押下
@@ -119,6 +136,34 @@ function GuardCamera.moved(written: vector, actual: vector, tolerance: number?):
 		return a ~= b
 	end
 	return math.abs(GuardCamera.shortestDelta(a, b)) > limit
+end
+
+-- 設定の名前 name を、CameraModule が比べる動かし方の名前にする（CameraUtils.ConvertCameraModeEnumToStandard と同じ）。
+-- 利用者の設定の Default は、タッチ（touchUser）なら Follow、キーボードとマウスなら Classic
+local function hoshikiOf(name: string, touchUser: boolean): string
+	if name == "Default" then
+		return if touchUser then "Follow" else "Classic"
+	end
+	return name
+end
+
+-- 設定 settei で、標準のカメラ（CameraType が Custom の ClassicCamera）が Follow の動かし方か。CameraModule の
+-- GetCameraMovementModeFromSettings と同じく、一人称に固定なら Classic、開発側の設定が UserChoice なら利用者の設定、
+-- そうでなければ開発側の設定で決める。タッチの端末の利用者の既定（Default）は Follow
+function GuardCamera.isFollow(settei: Settei): boolean
+	if settei.ichininsho then
+		return false
+	end
+	local dev, user
+	if settei.touch then
+		dev = hoshikiOf(settei.devTouch, false)
+		user = hoshikiOf(settei.userTouch, true)
+	else
+		dev = hoshikiOf(settei.devComputer, false)
+		user = hoshikiOf(settei.userComputer, false)
+	end
+	local hoshiki = if dev == "UserChoice" then user else dev
+	return hoshiki == "Follow"
 end
 
 -- サーバーがキャラクターの行動を action にしたら、回している途中の向き合わせを打ち切るか。緊急回避だけ打ち切る

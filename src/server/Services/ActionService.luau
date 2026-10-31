@@ -55,6 +55,8 @@
 --   中にいる拠点の固定札を省スペース版にし、中にいない拠点と秘計の地点のワールドの名札を出さない画面。#119 の PM判断
 --   2026-10-24 13:41・15:45・23:36）とみなすかを Player の Attribute
 --   （SmallScreen.SUMAHO_ATTRIBUTE）に書く（Studio で端末を替えずに確かめる用）
+-- - 窓口の SetCameraMode で、本人の標準のカメラの動かし方（Player の DevComputerCameraMode・DevTouchCameraMode）を Follow か
+--   Classic に決める（Studio のキーボードとマウスで、タッチの端末の既定の Follow のカメラを確かめる用。#56 のガードの向き合わせ）
 -- - 窓口の SetInputKind で、本人の画面のボタン表記とゲームパッドで選ぶボタンの扱いを決める入力の種類を、Player の Attribute
 --   （InputMap.KIND_ATTRIBUTE）に書く（Studio の模擬入力はキーボード扱いで届くので、ゲームパッドの画面を確かめる用）
 -- - 窓口の DumpMotions で、モーションの取得元（Motions.luau の MeshySources。Meshy のクリップと区間）と、
@@ -69,6 +71,7 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterPlayer = game:GetService("StarterPlayer")
 
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Actions = require(ReplicatedStorage.Shared.Actions)
@@ -817,6 +820,28 @@ local function registerDebugCommands()
 			end
 			player:SetAttribute(SmallScreen.SUMAHO_ATTRIBUTE, mode)
 			return `{player.Name} のスマホの小さい画面の判断を {mode} にした`
+		end
+	)
+	DebugCommand.register(
+		"SetCameraMode",
+		"<プレイヤー名> <follow|classic|auto>",
+		"本人の標準のカメラの動かし方を決める（follow はタッチの端末の既定と同じく、動くと後ろへ回り込むカメラ。classic は PC の既定。auto で StarterPlayer の設定に戻す）。キーボードとマウス・ゲームパッドとタッチの両方の設定に書く（Studio でスマホのカメラのガードの向き合わせを確かめる用）",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			local hoshiki = if type(value) == "string" then string.lower(value) else nil
+			if hoshiki == "follow" then
+				player.DevComputerCameraMode = Enum.DevComputerCameraMovementMode.Follow
+				player.DevTouchCameraMode = Enum.DevTouchCameraMovementMode.Follow
+			elseif hoshiki == "classic" then
+				player.DevComputerCameraMode = Enum.DevComputerCameraMovementMode.Classic
+				player.DevTouchCameraMode = Enum.DevTouchCameraMovementMode.Classic
+			elseif hoshiki == "auto" then
+				player.DevComputerCameraMode = StarterPlayer.DevComputerCameraMovementMode
+				player.DevTouchCameraMode = StarterPlayer.DevTouchCameraMovementMode
+			else
+				error(`follow・classic・auto のどれかで指定する（{tostring(value)}）`, 0)
+			end
+			return `{player.Name} の標準のカメラの動かし方を {player.DevComputerCameraMode.Name}（タッチ {player.DevTouchCameraMode.Name}）にした`
 		end
 	)
 	DebugCommand.register(
