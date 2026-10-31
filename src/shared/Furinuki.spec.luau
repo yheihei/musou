@@ -725,10 +725,15 @@ test(
 		-- 外の縁は届く距離（扇の半径 8）の HankeiWariai 倍で、2層とも曲げた節の帯の太さまで扇（140 度）の中
 		local shape = HitShape.fromDef(Config.GuardCounter.Timeline.Hits[1].Shape, Config.Hitbox.Height)
 		expect(katachi.hankei + katachi.haba / 2).toBeNear(8 * SECTION.HankeiWariai)
-		for _, sou in { "Kasa", "Shin" } :: { Furinuki.Sou } do
-			local soto = hadeObiNoSoto(shape, katachi, sou, 1)
-			if soto then
-				error(`返しの弧の {soto} が判定の外に出る`, 0)
+		-- 右の拳の突きに合わせた、前へ内から外へ広げる衝撃（突き）。広げ始めから広げ終わりまで判定の中
+		expect(katachi.ugoki).toBe("Tsuki")
+		local kara = katachi.tsukiKara :: number
+		for _, scale in { kara, (kara + 1) / 2, 1 } do
+			for _, sou in { "Kasa", "Shin" } :: { Furinuki.Sou } do
+				local soto = hadeObiNoSoto(shape, katachi, sou, scale)
+				if soto then
+					error(`返しの弧の {soto} が判定の外に出る`, 0)
+				end
 			end
 		end
 		-- 返しは締めより太く明るく、締めより早く消え、連撃より速く広げる

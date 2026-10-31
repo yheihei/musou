@@ -1180,8 +1180,8 @@ local SNAPSHOT = {
 				Ato = 0.06,
 			},
 			Uke = {
-				Mae = 1.2,
-				Takasa = 1.1,
+				Mae = 1,
+				Takasa = 0,
 				Kasa = 3.4,
 				KasaToumei = 0.45,
 				KasaIro = { 255, 195, 70 },
@@ -1297,16 +1297,7 @@ local SNAPSHOT = {
 				},
 				GuardCounter = {
 					[1] = {
-						{
-							Hit = 1,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = 90,
-							Made = -90,
-							Katamuki = -6,
-							Takasa = 1,
-							Kaeshi = true,
-						},
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },
 					},
 				},
 			},

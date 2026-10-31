@@ -90,7 +90,7 @@ Kiseki.TEASHI = {
 			[3] = { "RightFoot", "LeftFoot" }, -- 蹴り上げてから跳んで追い打ち
 		},
 		GuardCounter = {
-			[1] = { "RightHand" }, -- 受けた構えから払い返す
+			[1] = { "RightHand" }, -- 受けた構えから右の拳を前へ突き出す
 		},
 	},
 } :: { [string]: { [string]: { [number]: { Teashi } } } }
