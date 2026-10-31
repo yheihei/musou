@@ -20,8 +20,11 @@
 --   タッチの配置にも渡す（#119 の PM判断 2026-10-31。ミニマップの下の詳細の2段を出さず、左上の秘計の枚を、名前と「済」を残して
 --   余白と幅を詰めた小さい枚にする。大きさは Config.luau の TouchControls 節の TabletHikeiWidth x TabletHikeiHeight で、
 --   中の並びは HikeiMai.touchNakamiOf。押せる範囲は見える枚と同じで、透明な広い範囲を残さない。固定札とワールドの名札は
---   スマホ扱いにしない。窓口の SetTablet（Player の Attribute の Tablet）で決められる）。確認用に、PlayerGui.TouchControls の
---   Attribute の Sumaho・Tablet・HikeiChiisai に書く
+--   スマホ扱いにしない。窓口の SetTablet（Player の Attribute の Tablet）で決められる）。タブレットの判断のタッチの端末は、
+--   キーボードを後からつないだタブレットと、初めからキーボードのある画面の物理的な大きさが Small のタッチの端末も含める
+--   （TouchControls.isTabletDevice。#119 の PM判断 2026-10-31 17:45。窓口の SetDeviceGiji で模擬できる）。確認用に、
+--   PlayerGui.TouchControls の Attribute の Sumaho・Tablet・TabletKonkyo（根拠。TouchControls.tabletKonkyoOf）・DisplaySize・
+--   HikeiChiisai に書く
 -- - ボタンは押した瞬間に送る。通常攻撃とガードは、押した指を離すまで続く（指がボタンの外へずれても続ける）。
 --   キーやゲームパッドと一緒に押していれば、指を離してもキーの分で続く（InputController が入力ごとに覚える）。
 --   ボタンを隠したとき・窓の焦点が外れたとき（アプリを裏へ回した）・Roblox のメニューを開いたときは、押している指は
@@ -138,6 +141,8 @@ local lastUsed: { string }? = nil
 local hikariKaisu = 0
 -- 収まらないと警告した画面の大きさ。同じ大きさで何度も警告しない
 local warnedSize: Vector2? = nil
+-- この遊びの間に、キーボードの無いタッチの端末だったことがあるか（TouchControls.dattaOf）
+local touchDeviceDatta = false
 
 -- ボタンの見た目。押している間は地を濃くして縁を金で太くし、使えない見た目では地を薄くして、文字と縁を弱い金属の色にする。
 -- 使えない見た目の縁は、秘計の枚では PC の使用済みの枚と同じに薄くし、丸い操作ボタン（ストックの無い奥義）では
@@ -382,14 +387,31 @@ local function preferredInputName(): string?
 	return nil
 end
 
+-- GuiService.ViewportDisplaySize（画面の物理的な大きさの分類）の名前。使えない Roblox では nil
+local function displaySizeName(): string?
+	local ok, value = pcall(function(): any
+		return (GuiService :: any).ViewportDisplaySize
+	end)
+	if ok and typeof(value) == "EnumItem" then
+		return value.Name
+	end
+	return nil
+end
+
+-- 端末の入力の様子。窓口の SetDeviceGiji の模擬があれば模擬で替え、この遊びの間にキーボードの無いタッチの端末だったかを
+-- 覚える（後からキーボードをつないだタブレットをタブレットのままにする。#119 の PM判断 2026-10-31 17:45）
 local function deviceOf(): TouchControls.Device
-	return {
+	local device = TouchControls.withGiji({
 		studio = RunService:IsStudio(),
 		touchEnabled = UserInputService.TouchEnabled,
 		keyboardEnabled = UserInputService.KeyboardEnabled,
 		preferredInput = preferredInputName(),
 		lastInputKind = Ui.inputKind(),
-	}
+		displaySize = displaySizeName(),
+	}, player:GetAttribute(TouchControls.GIJI_ATTRIBUTE))
+	touchDeviceDatta = TouchControls.dattaOf(touchDeviceDatta, device)
+	device.touchDeviceDatta = touchDeviceDatta
+	return device
 end
 
 -- ボタンを設計の大きさの位置 rect に置く。縮めた後の位置へ移し、大きさは UIScale で縮める
@@ -460,7 +482,8 @@ end
 -- Ui.setSumaho で知らせる（#119 の PM判断 2026-10-24 13:41。ミニマップの下の詳細の2段を出さない。ゲームパッドに切り替えて
 -- 操作ボタンを消しても同じ）。タブレットか（SmallScreen.isTablet）も決め、配置に使い、Ui.setTablet で知らせる（#119 の PM判断
 -- 2026-10-31）。どちらもタッチの端末か（最後の入力の種類を見ない）と大きさで決めるので、マウスやゲームパッドを一度使っただけでは
--- 替わらない。渡される PartyState は、続けて届いたときに最新でないことがあるので、最新の写しで決める
+-- 替わらない。タブレットは、キーボードをつないでも替わらない（TouchControls.isTabletDevice。#119 の PM判断 2026-10-31 17:45）。
+-- 渡される PartyState は、続けて届いたときに最新でないことがあるので、最新の写しで決める
 local function refresh()
 	local state = PartyClient.get()
 	local me = PartyClient.me()
@@ -475,11 +498,19 @@ local function refresh()
 	)
 	local size = screen.AbsoluteSize
 	local touchDevice = TouchControls.isTouchDevice(mode, device)
+	local tabletKonkyo = TouchControls.tabletKonkyoOf(mode, device)
 	local sumaho = SmallScreen.isSumaho(size.X, size.Y, touchDevice, player:GetAttribute(SmallScreen.SUMAHO_ATTRIBUTE))
-	local tablet =
-		SmallScreen.isTablet(size.X, size.Y, touchDevice, player:GetAttribute(SmallScreen.TABLET_ATTRIBUTE), sumaho)
+	local tablet = SmallScreen.isTablet(
+		size.X,
+		size.Y,
+		tabletKonkyo ~= nil,
+		player:GetAttribute(SmallScreen.TABLET_ATTRIBUTE),
+		sumaho
+	)
 	screen:SetAttribute("Sumaho", sumaho)
 	screen:SetAttribute("Tablet", tablet)
+	screen:SetAttribute("TabletKonkyo", tabletKonkyo)
+	screen:SetAttribute("DisplaySize", device.displaySize)
 	local layout = applyLayout(sumaho, tablet)
 	if not shown then
 		releaseAll()
@@ -606,13 +637,30 @@ function TouchControlsController.start()
 	player:GetAttributeChangedSignal(TouchControls.ATTRIBUTE):Connect(refresh)
 	player:GetAttributeChangedSignal(SmallScreen.SUMAHO_ATTRIBUTE):Connect(refresh)
 	player:GetAttributeChangedSignal(SmallScreen.TABLET_ATTRIBUTE):Connect(refresh)
-	Ui.onInputKindChanged(refresh)
-	-- PreferredInput の無い Roblox では、変化の通知を作れない（最後の入力の種類の変化で決め直す）
-	local ok, signal = pcall(function()
-		return UserInputService:GetPropertyChangedSignal("PreferredInput")
+	player:GetAttributeChangedSignal(TouchControls.GIJI_ATTRIBUTE):Connect(function()
+		-- 模擬をやめたら、模擬の間に覚えた記録も消す（Studio の窓は数えないので、実際の端末では起きない）
+		if player:GetAttribute(TouchControls.GIJI_ATTRIBUTE) == nil then
+			touchDeviceDatta = false
+		end
+		refresh()
 	end)
-	if ok then
-		signal:Connect(refresh)
+	Ui.onInputKindChanged(refresh)
+	-- PreferredInput・ViewportDisplaySize の無い Roblox では、変化の通知を作れない（最後の入力の種類の変化で決め直す）。
+	-- キーボードをつないだ・外したときも決め直す
+	for _, pair in
+		{
+			{ UserInputService, "PreferredInput" },
+			{ UserInputService, "KeyboardEnabled" },
+			{ UserInputService, "TouchEnabled" },
+			{ GuiService, "ViewportDisplaySize" },
+		} :: { { any } }
+	do
+		local ok, signal = pcall(function()
+			return (pair[1] :: Instance):GetPropertyChangedSignal(pair[2])
+		end)
+		if ok then
+			signal:Connect(refresh)
+		end
 	end
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
 

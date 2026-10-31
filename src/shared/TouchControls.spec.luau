@@ -1,5 +1,6 @@
 --!strict
 local RemoteSchema = require("./RemoteSchema")
+local SmallScreen = require("./SmallScreen")
 local TouchControls = require("./TouchControls")
 local testkit = require("@testkit")
 
@@ -108,6 +109,182 @@ test(
 		expect(TouchControls.isTouchDevice("On", device())).toBe(true)
 	end
 )
+
+-- キーボードの無い iPad（10.9 インチなど、短い辺が 480 以上）
+local TABLET =
+	device({ touchEnabled = true, keyboardEnabled = false, preferredInput = "Touch", lastInputKind = "Touch" })
+
+test(
+	"タブレットの判断では、キーボードを後からつないでも、初めからキーボードのある Small の画面もタッチの端末（#119 の PM判断 2026-10-31 17:45）",
+	function()
+		expect(TouchControls.tabletKonkyoOf("Auto", TABLET)).toBe("NoKeyboard")
+		-- 後からキーボードをつないだ（この遊びの間にキーボードの無いタッチの端末だった）。画面の分類は問わない
+		local datta = TouchControls.dattaOf(false, TABLET)
+		expect(datta).toBe(true)
+		for _, size in { "Small", "Medium", "Large" } do
+			local tsunaida = device({ touchEnabled = true, displaySize = size, touchDeviceDatta = datta })
+			expect(TouchControls.tabletKonkyoOf("Auto", tsunaida)).toBe("Datta")
+			-- スマホの小さい画面の判断（isTouchDevice）は今までどおりキーボードで外れる
+			expect(TouchControls.isTouchDevice("Auto", tsunaida)).toBe(false)
+		end
+		-- 初めからキーボードのあるタブレット（Roblox が画面の物理的な大きさを Small と分類した）
+		expect(TouchControls.tabletKonkyoOf("Auto", device({ touchEnabled = true, displaySize = "Small" }))).toBe(
+			"Small"
+		)
+		-- タッチの画面の PC（Medium・Large か、分類の無い Roblox）は含めない。タッチで遊んでいても同じ
+		for _, size in { "Medium", "Large", "Nashi" } do
+			for _, preferredInput in { "KeyboardAndMouse", "Touch", "Gamepad" } do
+				local pc = device({
+					touchEnabled = true,
+					displaySize = if size == "Nashi" then nil else size,
+					preferredInput = preferredInput,
+				})
+				expect(TouchControls.tabletKonkyoOf("Auto", pc)).toBe(nil)
+				expect(TouchControls.isTabletDevice("Auto", pc)).toBe(false)
+			end
+		end
+		-- タッチの無い Small の画面（PC の小さい窓など）は含めない
+		expect(TouchControls.tabletKonkyoOf("Auto", device({ displaySize = "Small" }))).toBe(nil)
+		expect(TouchControls.tabletKonkyoOf("Auto", device({ displaySize = "Small", touchDeviceDatta = true }))).toBe(
+			nil
+		)
+	end
+)
+
+test(
+	"タブレットの判断の根拠は、PreferredInput・最後の入力の種類・ゲームパッドで替わらない",
+	function()
+		for _, preferredInput in { "Touch", "KeyboardAndMouse", "Gamepad" } do
+			for _, lastInputKind in { "Touch", "Keyboard", "Gamepad" } :: { TouchControls.InputKind } do
+				local tablet = device({
+					touchEnabled = true,
+					keyboardEnabled = false,
+					preferredInput = preferredInput,
+					lastInputKind = lastInputKind,
+				})
+				expect(TouchControls.tabletKonkyoOf("Auto", tablet)).toBe("NoKeyboard")
+				local tsunaida = device({
+					touchEnabled = true,
+					preferredInput = preferredInput,
+					lastInputKind = lastInputKind,
+					displaySize = "Medium",
+					touchDeviceDatta = true,
+				})
+				expect(TouchControls.tabletKonkyoOf("Auto", tsunaida)).toBe("Datta")
+				expect(TouchControls.tabletKonkyoOf("Off", tsunaida)).toBe("Datta")
+			end
+		end
+	end
+)
+
+test("Studio のテストプレイは、タブレットの判断でも On のときだけタッチの端末", function()
+	local studio = device({
+		studio = true,
+		touchEnabled = true,
+		keyboardEnabled = false,
+		displaySize = "Small",
+		touchDeviceDatta = true,
+	})
+	expect(TouchControls.tabletKonkyoOf("Auto", studio)).toBe(nil)
+	expect(TouchControls.tabletKonkyoOf("Off", studio)).toBe(nil)
+	expect(TouchControls.tabletKonkyoOf("On", studio)).toBe("On")
+	expect(TouchControls.tabletKonkyoOf("On", device())).toBe("On")
+	-- Studio はこの遊びの間の記録にも数えない
+	expect(TouchControls.dattaOf(false, studio)).toBe(false)
+end)
+
+test(
+	"キーボードの無いタッチの端末だった記録は、一度付けばキーボードやマウスの端末でも消えない",
+	function()
+		expect(TouchControls.dattaOf(false, device())).toBe(false)
+		expect(TouchControls.dattaOf(false, device({ touchEnabled = true }))).toBe(false)
+		expect(TouchControls.dattaOf(false, PHONE)).toBe(true)
+		expect(TouchControls.dattaOf(true, device())).toBe(true)
+		expect(TouchControls.dattaOf(true, device({ touchEnabled = true }))).toBe(true)
+	end
+)
+
+test(
+	"タブレットの判断を SmallScreen に渡すと、キーボードをつないだタブレットだけがタブレットのまま",
+	function()
+		local function hantei(width: number, height: number, d: TouchControls.Device): (boolean, boolean)
+			local sumaho = SmallScreen.isSumaho(width, height, TouchControls.isTouchDevice("Auto", d))
+			return sumaho, SmallScreen.isTablet(width, height, TouchControls.isTabletDevice("Auto", d), nil, sumaho)
+		end
+		local tsunaida = device({ touchEnabled = true, displaySize = "Medium", touchDeviceDatta = true })
+		local small = device({ touchEnabled = true, displaySize = "Small" })
+		for _, size in { { 1180, 820 }, { 820, 1180 }, { 1024, 768 }, { 744, 1133 } } do
+			local sumaho, tablet = hantei(size[1], size[2], TABLET)
+			expect(sumaho).toBe(false)
+			expect(tablet).toBe(true)
+			sumaho, tablet = hantei(size[1], size[2], tsunaida)
+			expect(sumaho).toBe(false)
+			expect(tablet).toBe(true)
+			sumaho, tablet = hantei(size[1], size[2], small)
+			expect(sumaho).toBe(false)
+			expect(tablet).toBe(true)
+		end
+		-- スマホは今までどおり（キーボードが無ければスマホの小さい画面、つないだら今までどおりどちらでもない）
+		local sumaho, tablet = hantei(844, 390, PHONE)
+		expect(sumaho).toBe(true)
+		expect(tablet).toBe(false)
+		for _, phone in
+			{
+				device({ touchEnabled = true, displaySize = "Small" }),
+				device({ touchEnabled = true, displaySize = "Small", touchDeviceDatta = true }),
+			}
+		do
+			sumaho, tablet = hantei(844, 390, phone)
+			expect(sumaho).toBe(false)
+			expect(tablet).toBe(false)
+		end
+		-- PC とタッチの画面の PC は今までどおり
+		for _, pc in { device(), device({ touchEnabled = true, displaySize = "Medium", preferredInput = "Touch" }) } do
+			sumaho, tablet = hantei(1920, 1080, pc)
+			expect(sumaho).toBe(false)
+			expect(tablet).toBe(false)
+		end
+	end
+)
+
+test(
+	"窓口の SetDeviceGiji の語は大文字と小文字を問わず決まった順の値にし、分からない語を返す",
+	function()
+		expect(TouchControls.parseGiji({ "small", "KEYBOARD", "touch" })).toBe("Touch,Keyboard,Small")
+		expect(TouchControls.parseGiji({ "Tap", "touch" })).toBe("Touch,Tap")
+		expect(TouchControls.parseGiji({ "small", "Small" })).toBe("Small")
+		expect(select(2, TouchControls.parseGiji({ "off" }))).toBe(nil)
+		expect(TouchControls.parseGiji({ "OFF" })).toBe(nil)
+		expect(select(2, TouchControls.parseGiji({}))).toBe("")
+		expect(select(2, TouchControls.parseGiji({ "touch", "mouse" }))).toBe("mouse")
+		expect(select(2, TouchControls.parseGiji({ "touch", "off" }))).toBe("off")
+		expect(select(2, TouchControls.parseGiji({ "small", "large" }))).toBe("large")
+		expect(select(2, TouchControls.parseGiji({ "touch", 1 }))).toBe("1")
+	end
+)
+
+test("模擬の値で端末の入力の様子を替え、模擬の間は Studio として扱わない", function()
+	local studio = device({ studio = true, touchEnabled = true, keyboardEnabled = false, touchDeviceDatta = true })
+	expect(TouchControls.withGiji(studio, nil)).toBe(studio)
+	expect(TouchControls.withGiji(studio, "")).toBe(studio)
+	local tsunaida = TouchControls.withGiji(studio, "Touch,Keyboard,Small")
+	expect(tsunaida.studio).toBe(false)
+	expect(tsunaida.touchEnabled).toBe(true)
+	expect(tsunaida.keyboardEnabled).toBe(true)
+	expect(tsunaida.displaySize).toBe("Small")
+	expect(tsunaida.preferredInput).toBe("KeyboardAndMouse")
+	expect(tsunaida.lastInputKind).toBe("Keyboard")
+	expect(tsunaida.touchDeviceDatta).toBe(true)
+	expect(TouchControls.prefersTouch(tsunaida)).toBe(false)
+	local tap = TouchControls.withGiji(device(), "Touch,Tap")
+	expect(tap.keyboardEnabled).toBe(false)
+	expect(tap.displaySize).toBe(nil)
+	expect(tap.preferredInput).toBe("Touch")
+	expect(TouchControls.prefersTouch(tap)).toBe(true)
+	expect(TouchControls.tabletKonkyoOf("Auto", tap)).toBe("NoKeyboard")
+	-- 模擬を外した Studio の窓は、模擬の間の記録があってもタブレットにしない
+	expect(TouchControls.tabletKonkyoOf("Auto", studio)).toBe(nil)
+end)
 
 test("On は端末を問わずタッチの操作を使い、Off は使わない", function()
 	expect(TouchControls.isActive("On", device())).toBe(true)

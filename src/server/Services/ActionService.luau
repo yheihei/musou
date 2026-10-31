@@ -60,6 +60,9 @@
 -- - 窓口の SetTablet で、本人の画面をタブレット（SmallScreen.isTablet。ミニマップの下の武将の詳細の2段を出さず、左上の秘計の枚を
 --   小さくする画面。#119 の PM判断 2026-10-31）とみなすかを Player の Attribute（SmallScreen.TABLET_ATTRIBUTE）に書く
 --   （Studio のデバイスエミュレーターを替えられないので、端末を替えずに確かめる用）
+-- - 窓口の SetDeviceGiji で、本人の端末のタッチ・キーボード・画面の物理的な大きさの分類を模擬し、Player の Attribute
+--   （TouchControls.GIJI_ATTRIBUTE）に書く（キーボードをつないだタブレットのタブレットの判断を確かめる用。#119 の PM判断
+--   2026-10-31 17:45）
 -- - 窓口の SetInputKind で、本人の画面のボタン表記とゲームパッドで選ぶボタンの扱いを決める入力の種類を、Player の Attribute
 --   （InputMap.KIND_ATTRIBUTE）に書く（Studio の模擬入力はキーボード扱いで届くので、ゲームパッドの画面を確かめる用）
 -- - 窓口の DumpMotions で、モーションの取得元（Motions.luau の MeshySources。Meshy のクリップと区間）と、
@@ -863,6 +866,27 @@ local function registerDebugCommands()
 			end
 			player:SetAttribute(SmallScreen.TABLET_ATTRIBUTE, mode)
 			return `{player.Name} のタブレットの判断を {mode} にした`
+		end
+	)
+	DebugCommand.register(
+		"SetDeviceGiji",
+		"<プレイヤー名> <touch|keyboard|tap|small|medium|large ...|off>",
+		"本人の端末の入力の様子を模擬する（Studio で、キーボードをつないだタブレットなどのタブレットの判断を確かめる用）。"
+			.. "touch はタッチがある、keyboard はキーボードがある、tap はタッチで遊んでいる（無ければキーボードとマウス）、"
+			.. "small・medium・large は画面の物理的な大きさの分類。模擬の間は Studio として扱わない。"
+			.. "キーボードの無い touch を一度模擬すると、keyboard を足してもタブレットのまま（off で記録も消す）。"
+			.. "判断と根拠は PlayerGui.TouchControls の Attribute の Tablet・TabletKonkyo で読む",
+		function(name, ...)
+			local player = DebugCommand.findPlayer(name)
+			local giji, bad = TouchControls.parseGiji({ ... })
+			if bad then
+				error(
+					`touch・keyboard・tap・small・medium・large を並べるか off で指定する（{bad}）`,
+					0
+				)
+			end
+			player:SetAttribute(TouchControls.GIJI_ATTRIBUTE, giji)
+			return `{player.Name} の端末の模擬を {giji or "off"} にした`
 		end
 	)
 	DebugCommand.register(
