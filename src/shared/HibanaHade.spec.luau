@@ -1,6 +1,7 @@
 --!strict
 local ActionState = require("./ActionState")
 local Config = require("./Config")
+local GuardCounter = require("./GuardCounter")
 local HibanaHade = require("./HibanaHade")
 local HitShape = require("./HitShape")
 local testkit = require("@testkit")
@@ -65,29 +66,36 @@ test("KisekiHade が false のときだけ今までの見た目にし、nil と 
 	expect(HibanaHade.hadeOf("false")).toBe(true)
 end)
 
-test("締めを持つ技は手裏剣セットの6段目と C1〜C6 だけ", function()
-	local got = {}
-	for _, action in { "Attack", "ChargeKogeki" } do
-		for step = 1, 6 do
-			if HibanaHade.shimeWazaOf("Shuriken", action, step) then
-				table.insert(got, `{action} {step}`)
+test(
+	"締めを持つ技は手裏剣セットの6段目と C1〜C6 とガードカウンターの返しだけ",
+	function()
+		local got = {}
+		for _, action in { "Attack", "ChargeKogeki" } do
+			for step = 1, 6 do
+				if HibanaHade.shimeWazaOf("Shuriken", action, step) then
+					table.insert(got, `{action} {step}`)
+				end
 			end
 		end
+		expect(got).toEqual({
+			"Attack 6",
+			"ChargeKogeki 1",
+			"ChargeKogeki 2",
+			"ChargeKogeki 3",
+			"ChargeKogeki 4",
+			"ChargeKogeki 5",
+			"ChargeKogeki 6",
+		})
+		expect(HibanaHade.shimeWazaOf("Shuriken", "JumpAttack", nil)).toBe(false)
+		expect(HibanaHade.shimeWazaOf("Shuriken", "Attack", nil)).toBe(false)
+		expect(HibanaHade.shimeWazaOf("Katana", "Attack", 6)).toBe(false)
+		expect(HibanaHade.shimeOf("Shuriken", "Attack", 5, timelineOf("Attack", 5))).toBe(nil)
+		-- ガードカウンターは段を持たず、手裏剣セットだけ返しの判定（0.05 秒）が締めの火花（#56 の PM判断 2026-10-31 09:24）
+		expect(HibanaHade.shimeWazaOf("Shuriken", GuardCounter.ACTION, nil)).toBe(true)
+		expect(HibanaHade.shimeWazaOf("Katana", GuardCounter.ACTION, nil)).toBe(false)
+		expect(HibanaHade.shimeOf("Shuriken", GuardCounter.ACTION, nil, Config.GuardCounter.Timeline)).toBeNear(0.05)
 	end
-	expect(got).toEqual({
-		"Attack 6",
-		"ChargeKogeki 1",
-		"ChargeKogeki 2",
-		"ChargeKogeki 3",
-		"ChargeKogeki 4",
-		"ChargeKogeki 5",
-		"ChargeKogeki 6",
-	})
-	expect(HibanaHade.shimeWazaOf("Shuriken", "JumpAttack", nil)).toBe(false)
-	expect(HibanaHade.shimeWazaOf("Shuriken", "Attack", nil)).toBe(false)
-	expect(HibanaHade.shimeWazaOf("Katana", "Attack", 6)).toBe(false)
-	expect(HibanaHade.shimeOf("Shuriken", "Attack", 5, timelineOf("Attack", 5))).toBe(nil)
-end)
+)
 
 test(
 	"締めは技の一番遅い時刻の判定で、C3 は追い打ちの3回目、C5 は3回目の8方向、C6 は締めの球",

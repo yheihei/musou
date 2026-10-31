@@ -24,6 +24,9 @@ local EPSILON = 1e-9
 
 -- 反撃の行動の名前（行動の状態遷移と Attribute の Action に書く）
 GuardCounter.ACTION = "GuardCounter"
+-- 反撃を技ごとの表（軌跡を引く手足・振り抜きの弧・締めの火花。Kiseki・Furinuki・HibanaHade）で引く段の番号。反撃の行動は段を
+-- 持たない（Attribute の ActionStep が nil）ので、表では1つ目の段として置く
+GuardCounter.STEP = 1
 
 export type Params = {
 	Senko: number,
@@ -59,6 +62,14 @@ local KAMAE: { [string]: boolean } = {
 
 function GuardCounter.new(): State
 	return { oshitaAt = nil, machiAt = nil, guardAt = nil, hatsudoAt = nil }
+end
+
+-- 行動 action の段 step を、技ごとの表で引く段の番号にする。反撃は STEP、ほかはそのまま
+function GuardCounter.stepOf(action: string, step: number?): number?
+	if action == GuardCounter.ACTION then
+		return GuardCounter.STEP
+	end
+	return step
 end
 
 -- チャージ攻撃の入力の行き先。ガードを押している間は反撃の試行（GuardCounter）、ほかは通常のチャージ攻撃（ChargeKogeki）

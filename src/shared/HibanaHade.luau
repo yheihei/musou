@@ -5,7 +5,8 @@
 --
 -- - workspace の Attribute の KisekiHade が false なら今までの見た目、nil か true なら派手な版（hadeOf）
 -- - 締めの判定は、Config の ShimeWaza にある技（武器種・行動・段）の、一番遅い時刻の判定（同じ時刻の判定はどれも）。
---   今は手裏剣セットの6段目と C1〜C6（C3 は追い打ちの3回目、C5 は3回目の8方向、C6 は締めの球）。時刻はサーバーとクライアントが
+--   今は手裏剣セットの6段目と C1〜C6（C3 は追い打ちの3回目、C5 は3回目の8方向、C6 は締めの球）と、ガードカウンターの返し
+--   （段は GuardCounter.STEP。#56 の PM判断 2026-10-31 09:24「確定命中火花」）。時刻はサーバーとクライアントが
 --   それぞれ攻撃の速さで伸び縮みさせたタイムラインの中で比べる（shimeOf・isShime）
 -- - 攻撃の向きは、箱と直線は判定の向き、扇・球・輪は攻撃元から当たった体への水平の向き（mukiOf）。火花の筋はこの向きへ散らす
 -- - 締めの一閃は当たった体を横切る線で、判定の形の中だけに引く（issenOf）。輪と煙と C6 の一閃も判定の半径の中に収め
@@ -14,6 +15,7 @@
 
 local ActionState = require("./ActionState")
 local Config = require("./Config")
+local GuardCounter = require("./GuardCounter")
 local HitShape = require("./HitShape")
 
 local HibanaHade = {}
@@ -35,13 +37,15 @@ function HibanaHade.hadeOf(value: unknown): boolean
 end
 
 -- 武器種 bukishu の行動 action（段か C の番号 step）が、締めの判定を持つ技か
+-- （ガードカウンターは段 GuardCounter.STEP で引く）
 function HibanaHade.shimeWazaOf(bukishu: string, action: string, step: number?): boolean
-	if type(step) ~= "number" then
+	local dan = GuardCounter.stepOf(action, step)
+	if type(dan) ~= "number" then
 		return false
 	end
 	local set = Config.HibanaHade.ShimeWaza[bukishu]
 	local steps = set and set[action]
-	return steps ~= nil and steps[step] == true
+	return steps ~= nil and steps[dan] == true
 end
 
 -- タイムライン timeline の一番遅い判定の時刻（行動の開始からの秒）。判定が無ければ nil

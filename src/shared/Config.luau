@@ -352,8 +352,9 @@ export type FurinukiKoHadeDef = {
 -- Ugoki は出し方で、Harai は Kara の端から Made の端へ順に出して払い、Tsuki は全体を内から外へ広げる。
 -- Kara と Made は判定の向きからの角度（度。Yoko は右が正、Tate は上が正で 90 が真上・180 が真後ろ）。判定の中に収まらない分は
 -- Furinuki.koOf が真ん中の側へ縮める。Takasa は判定の原点（体の中心）からの高さ（スタッド）。
--- Shime が真なら、その判定の最後の回（繰り返さない判定はその1回）を締めの一閃にする。Hade は派手な見た目でだけ替える値
--- （どちらも派手な見た目の Furinuki 節の Hade でだけ見て、今までの見た目は見ない）
+-- Shime が真なら、その判定の最後の回（繰り返さない判定はその1回）を締めの一閃にする。Kaeshi が真なら、ガードカウンターの返しの
+-- 弧にする（役目 Kaeshi。#56）。Hade は派手な見た目でだけ替える値
+-- （どれも派手な見た目の Furinuki 節の Hade でだけ見て、今までの見た目は見ない）
 export type FurinukiKoDef = {
 	Hit: number,
 	Men: "Yoko" | "Tate",
@@ -363,6 +364,7 @@ export type FurinukiKoDef = {
 	Katamuki: number?,
 	Takasa: number?,
 	Shime: boolean?,
+	Kaeshi: boolean?,
 	Hade: FurinukiKoHadeDef?,
 }
 
@@ -376,7 +378,7 @@ export type FurinukiAuraSection = {
 	Ato: number,
 }
 
--- 派手な見た目の、役目（連撃の Ren と締めの Shime）ごとの値。Saki・Hirogari・Nokori は弧の秒（今までの見た目と同じ意味）、
+-- 派手な見た目の、役目（連撃の Ren、締めの Shime、ガードカウンターの返しの Kaeshi）ごとの値。Saki・Hirogari・Nokori は弧の秒（今までの見た目と同じ意味）、
 -- Haba は外の光の帯の真ん中の太さ、Shin は芯の帯の真ん中の太さ（スタッド）、Toumei と ShinToumei は満ちたときの外の光と芯の
 -- 透明度、Iro と ShinIro は外の光と芯の色、Akarusa は判定の時刻の芯の明るさ（Beam の Brightness）。
 -- Kiseki は手足の軌跡（Trail）の残る秒（Nokori）と明るさ（Akarusa）。AuraIro は手元の光の色、AuraFukurami は判定の時刻に
@@ -413,6 +415,24 @@ export type FurinukiHadeAuraSection = {
 	Ato: number,
 }
 
+-- 受けの集中光（ガードカウンターの返しの前。#56 の PM判断 2026-10-31 09:24）。Mae と Takasa は判定の原点（体の中心）から
+-- 前と上へのずれ（スタッド）、Kasa は出したときの金の暈の直径、ShinHajime・ShinMitsu・ShinOwari は白い芯の出したとき・
+-- 返しの判定の時刻・消えるときの直径、KasaToumei と ShinToumei は満ちたときの透明度、KasaIro と ShinIro は色、
+-- Nokori は返しの判定の時刻から消えるまでの秒（攻撃の速さ 1 のとき）
+export type FurinukiUkeSection = {
+	Mae: number,
+	Takasa: number,
+	Kasa: number,
+	KasaToumei: number,
+	KasaIro: { number },
+	ShinHajime: number,
+	ShinMitsu: number,
+	ShinOwari: number,
+	ShinToumei: number,
+	ShinIro: { number },
+	Nokori: number,
+}
+
 -- 派手な見た目の振り抜きの弧と手元の光（#49 の PM判断 2026-10-30 23:32）
 export type FurinukiHadeSection = {
 	HabaSaisho: number,
@@ -427,9 +447,11 @@ export type FurinukiHadeSection = {
 	Hosoru: number,
 	PikaNokori: number,
 	Aura: FurinukiHadeAuraSection,
+	Uke: FurinukiUkeSection,
 	Yaku: {
 		Ren: FurinukiHadeYakuSection,
 		Shime: FurinukiHadeYakuSection,
+		Kaeshi: FurinukiHadeYakuSection,
 	},
 }
 
@@ -2442,7 +2464,10 @@ local Config: Config = {
 		JoninKankaku = 2.5,
 		-- 反撃の技。手裏剣・刀で共通。前方 140 度・半径 8 スタッドの扇を、通常攻撃1発（手裏剣・刀の1段目と同じ倍率 1）で
 		-- 吹き飛ばす（初速 45 を比べる起点）。その場で出し、攻撃の速さで伸び縮みさせない。終わったときにガードを押したままなら
-		-- ガードへ戻る。モーションは専用のものが入るまで武器種の通常攻撃の1段目を流用する（Motions.luau）
+		-- ガードへ戻る。モーションは Motions.luau（専用の項目の無い武器種は通常攻撃の1段目の流用）。
+		-- 判定の見た目は斬る技と同じ Kiseki で、手足を動かすモーションを流す体（刃）にはクライアントが受けの集中光・返しの弧・
+		-- 手足の軌跡を出し（Furinuki 節の Hade の Uke・Yaku の Kaeshi と Waza の GuardCounter。#56 の PM判断 2026-10-31 09:24）、
+		-- サーバーは扇の仮の板を出さない。流さない体（酉花・石舟斎・金鬼の R15 の体）は今までどおり仮の板と短い斬撃
 		Timeline = {
 			Startup = 0.05,
 			Active = 0.08,
@@ -2456,6 +2481,7 @@ local Config: Config = {
 					Power = 1,
 					Reaction = "Knockback",
 					Knockback = 45,
+					Mitame = "Kiseki",
 				},
 			},
 		},
@@ -2497,6 +2523,8 @@ local Config: Config = {
 			Shuriken = {
 				Attack = { [6] = true },
 				ChargeKogeki = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
+				-- ガードカウンターの返し（#56 の PM判断 2026-10-31 09:24「確定命中火花」。段は GuardCounter.STEP）
+				GuardCounter = { [1] = true },
 			},
 		},
 		-- 通常の段の命中。白い芯を 0.05 秒（60 fps で3コマ）だけ光らせ、淡い黄の細い筋 5 本を攻撃の向きへ左右 70 度まで散らす
@@ -2691,6 +2719,22 @@ local Config: Config = {
 				Mae = 0.12,
 				Ato = 0.06,
 			},
+			-- 受けの集中光（ガードカウンター。#56 の PM判断 2026-10-31 09:24「受け止めた位置に短い集中光」）。反撃を始めた時刻に、
+			-- 体の前の受け止めた所へ金の暈と白い芯を出し、返しの判定の時刻へ暈を芯の大きさまで縮めて（集める）芯を膨らませて
+			-- 濃くし、判定の時刻から Nokori 秒で芯を広げながら消す（暈は判定の時刻で消す）。返しの弧はここから振り抜く
+			Uke = {
+				Mae = 1.2,
+				Takasa = 1.1,
+				Kasa = 3.4,
+				KasaToumei = 0.45,
+				KasaIro = { 255, 195, 70 },
+				ShinHajime = 0.5,
+				ShinMitsu = 1.4,
+				ShinOwari = 2.4,
+				ShinToumei = 0,
+				ShinIro = { 255, 255, 255 },
+				Nokori = 0.07,
+			},
 			Yaku = {
 				-- 連撃（1・2・4段目、C3 の蹴り出しと最初の2回の追い打ち）。水色の光に白い芯で、短く鋭く消える
 				Ren = {
@@ -2723,6 +2767,23 @@ local Config: Config = {
 					Kiseki = { Nokori = 0.26, Akarusa = 2.2 },
 					AuraIro = { 215, 190, 255 },
 					AuraFukurami = 1.1,
+				},
+				-- 返し（ガードカウンター。#56 の PM判断 2026-10-31 09:24「受け止めて鋭く返す太い大弧」「白い芯・金の瞬間ピーク」）。
+				-- 金の締めより太い光に真っ白な芯で、連撃より速く広げて（一発の切れ）判定の時刻に一番明るくし、締めより短く消す
+				Kaeshi = {
+					Saki = 0.03,
+					Hirogari = 0.04,
+					Nokori = 0.14,
+					Haba = 3,
+					Shin = 0.9,
+					Toumei = 0.25,
+					ShinToumei = 0,
+					Iro = { 255, 180, 45 },
+					ShinIro = { 255, 255, 255 },
+					Akarusa = 5,
+					Kiseki = { Nokori = 0.2, Akarusa = 2.6 },
+					AuraIro = { 255, 225, 150 },
+					AuraFukurami = 1.4,
 				},
 			},
 		},
@@ -2785,6 +2846,21 @@ local Config: Config = {
 							Takasa = 0,
 							Shime = true,
 							Hade = { Men = "Yoko", Kara = -90, Made = 90, Taoshi = 30 },
+						},
+					},
+				},
+				-- ガードカウンター（段は GuardCounter.STEP）。受けた構えから、前を右から左へ大きく払い返す（扇 140 度の中に縮める）
+				GuardCounter = {
+					[1] = {
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = 90,
+							Made = -90,
+							Katamuki = -6,
+							Takasa = 1,
+							Kaeshi = true,
 						},
 					},
 				},

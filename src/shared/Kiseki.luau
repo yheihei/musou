@@ -18,10 +18,13 @@
 --   攻撃のモーションの ID がどれも 0。酉花と、骨の体を読めなかった刃）は手足が止まったままで、軌跡では技が見えないので、
 --   クライアントは引かず、サーバーが判定の形の仮の板（Combat/Vfx.shape）を出す（#49 の PM判断 2026-10-30 17:45 の1。
 --   1d8f4a1 で仮の板を止めたのが R15 の体にも及び、空振りがほぼ見えなくなっていた）。モーションが入れば自動で軌跡に替わる
+-- - ガードカウンター（行動 GuardCounter。#56 の PM判断 2026-10-31 09:24）も判定に Kiseki が付き、表では段 GuardCounter.STEP で
+--   引く。手裏剣セットにだけ手足を置き、ほかの武器種（刀セット）は表に無いので引かない（サーバーが仮の板を出す）
 
 local ActionState = require("./ActionState")
 local Characters = require("./Characters")
 local Config = require("./Config")
+local GuardCounter = require("./GuardCounter")
 local Karada = require("./Karada")
 local KogekiYotei = require("./KogekiYotei")
 local Motions = require("./Motions")
@@ -86,6 +89,9 @@ Kiseki.TEASHI = {
 			[2] = { "LeftFoot" }, -- 蹴り上げる
 			[3] = { "RightFoot", "LeftFoot" }, -- 蹴り上げてから跳んで追い打ち
 		},
+		GuardCounter = {
+			[1] = { "RightHand" }, -- 受けた構えから払い返す
+		},
 	},
 } :: { [string]: { [string]: { [number]: { Teashi } } } }
 
@@ -99,14 +105,15 @@ function Kiseki.boneOf(joint: string): string?
 	return Karada.JOINTS[joint]
 end
 
--- 武器種 bukishu の行動 action（段 step）で軌跡を引く手足。引かない技なら nil
+-- 武器種 bukishu の行動 action（段 step）で軌跡を引く手足。引かない技なら nil（ガードカウンターは段 GuardCounter.STEP で引く）
 function Kiseki.teashiOf(bukishu: string?, action: string, step: number?): { Teashi }?
 	local set = Kiseki.TEASHI[bukishu or "Shuriken"]
 	local list = set and set[action]
-	if not list or type(step) ~= "number" then
+	local dan = GuardCounter.stepOf(action, step)
+	if not list or type(dan) ~= "number" then
 		return nil
 	end
-	return list[step]
+	return list[dan]
 end
 
 -- 体 body のキャラクター characterId が、行動 action（段 step）で手足を動かすモーションを流すか。窓口の SetMotion の差し替え

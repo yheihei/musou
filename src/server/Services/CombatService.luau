@@ -51,7 +51,10 @@
 --   反応（Combat/Hanno。壁と落石の岩を抜けない）は通常の攻撃と同じ。下忍ははっきり吹き飛び、上忍と首領は反応を弱める倍率の
 --   まま短く飛ぶ。上忍と首領を反撃で吹き飛ばしてから JoninKankaku 秒の中と、飛んでいる・倒れている・起き上がる間の反撃は、
 --   ダメージだけを通して反応を延ばさない（プレイヤーを問わず上忍ごとに数える。GuardCounter.joninHanno）。
---   見た目は扇の仮エフェクトと短い斬撃（Vfx.slash）、音は技の Swing（ガードで受けた音は DamageService が鳴らす）。
+--   判定の見た目は斬る技と同じ Kiseki で、手足を動かすモーションを流す体（刃）にはクライアントの KisekiController が受けの
+--   集中光・返しの弧・手足の軌跡を出し、ここは仮エフェクトを出さない（#56 の PM判断 2026-10-31 09:24。二重に出さない）。
+--   当たりの火花は締めの火花（手裏剣セット。HibanaHade の ShimeWaza）。流さない体（酉花・石舟斎・金鬼の R15 の体）は今までどおり
+--   扇の仮エフェクトと短い斬撃（Vfx.slash）を出す（kisekiKariOf）。音は技の Swing（ガードで受けた音は DamageService が鳴らす）。
 --   最後の1回の結果は窓口の DumpGuardCounter で、受付の状態と一緒に返す
 
 local HttpService = game:GetService("HttpService")
@@ -181,7 +184,8 @@ type CounterKekka = {
 }
 local counterKekka: { [Player]: CounterKekka } = {}
 
--- ガードカウンターの技の見せ方。扇の仮エフェクトに短い斬撃を重ね、上忍と首領には反応を延ばさない決まりを当てる
+-- ガードカウンターの技の見せ方。手足を動かすモーションの無い体には扇の仮エフェクトに短い斬撃を重ね（ある体は判定の見た目
+-- Kiseki でクライアントが描く）、上忍と首領には反応を延ばさない決まりを当てる
 local GUARD_COUNTER: Style = {
 	draw = function(shape: HitShape.Shape, origin: HitShape.Origin)
 		Vfx.shape(shape, origin, GUARD_COUNTER_COLOR)

@@ -1,6 +1,7 @@
 --!strict
 local ActionState = require("./ActionState")
 local Config = require("./Config")
+local GuardCounter = require("./GuardCounter")
 local Karada = require("./Karada")
 local Kiseki = require("./Kiseki")
 local Motions = require("./Motions")
@@ -66,10 +67,19 @@ test("軌跡を引く手足の表は、見た目 Kiseki の付いた技と同じ
 			end
 		end
 	end
-	-- 表の武器種と行動も Config にある
+	-- 表の武器種と行動も Config にある（ガードカウンターは段 GuardCounter.STEP の1つだけで、判定に Kiseki が付く）
 	for bukishu, actions in Kiseki.TEASHI do
 		expect(Config.Bukishu[bukishu] ~= nil).toBe(true)
 		for action, steps in actions do
+			if action == GuardCounter.ACTION then
+				for step in steps do
+					expect(step).toBe(GuardCounter.STEP)
+				end
+				for _, hit in hitsOf(Config.GuardCounter.Timeline) do
+					expect(hit.Mitame).toBe("Kiseki")
+				end
+				continue
+			end
 			local list = (Config.Bukishu[bukishu] :: any)[action] :: { ActionState.Timeline }
 			for step in steps do
 				expect(list[step] ~= nil).toBe(true)
@@ -77,6 +87,22 @@ test("軌跡を引く手足の表は、見た目 Kiseki の付いた技と同じ
 		end
 	end
 end)
+
+test(
+	"ガードカウンターは手裏剣セットだけ表で引き（段は無くてよい）、刀セットには引かない",
+	function()
+		expect(Kiseki.teashiOf("Shuriken", GuardCounter.ACTION, nil)).toEqual({ "RightHand" })
+		expect(Kiseki.teashiOf("Katana", GuardCounter.ACTION, nil)).toBe(nil)
+		local jin = Kiseki.of("Jin", GuardCounter.ACTION, nil, nil)
+		expect(jin ~= nil).toBe(true)
+		if jin then
+			-- 返しの判定（0.05 秒）の MAE 秒前（行動の開始より前にしない）から、持続の終わりと判定の ATO 秒後の遅い方まで
+			expect(jin.mado.from).toBeNear(0)
+			expect(jin.mado.to).toBeNear(math.max(0.05 + 0.08, 0.05 + Kiseki.ATO))
+		end
+		expect(Kiseki.of("Sekishusai", GuardCounter.ACTION, nil, nil)).toBe(nil)
+	end
+)
 
 test("C4 は煙玉（Kemuri）、C6 の締めの球は衝撃（Shogeki）で、どちらも球", function()
 	local c4 = hitsOf(SHURIKEN.ChargeKogeki[4])

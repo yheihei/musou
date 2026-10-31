@@ -2,6 +2,7 @@
 local ActionState = require("./ActionState")
 local Config = require("./Config")
 local Furinuki = require("./Furinuki")
+local GuardCounter = require("./GuardCounter")
 local HitShape = require("./HitShape")
 local Kiseki = require("./Kiseki")
 local testkit = require("@testkit")
@@ -16,7 +17,11 @@ local function hitsOf(timeline: ActionState.Timeline): { Config.HitDef }
 	return timeline.Hits or {}
 end
 
+-- 手裏剣セットの技のタイムライン。ガードカウンター（段 GuardCounter.STEP）は武器種で共通の Config.GuardCounter
 local function timelineOf(action: string, step: number): ActionState.Timeline
+	if action == GuardCounter.ACTION then
+		return Config.GuardCounter.Timeline
+	end
 	return ((SHURIKEN :: any)[action] :: { ActionState.Timeline })[step]
 end
 
@@ -426,7 +431,7 @@ test(
 				local shape = shapeOf(waza.action, waza.step, ko.hit)
 				local todoku = Furinuki.todokuOf(shape) :: number
 				expect(katachi.hankei + katachi.haba / 2).toBeNear(todoku * SECTION.HankeiWariai)
-				expect(katachi.haba).toBeNear(Furinuki.yakuOf(ko.shime).Haba)
+				expect(katachi.haba).toBeNear(Furinuki.yakuOf(ko.shime, ko.kaeshi).Haba)
 				local kara = katachi.tsukiKara :: number
 				local scales = if katachi.ugoki == "Tsuki" then { kara, (kara + 1) / 2, 1 } else { 1 }
 				for _, scale in scales do
@@ -700,3 +705,68 @@ test("派手な見た目の弧の Beam は、どの技でも同時に 40 本ま�
 		end
 	end
 end)
+
+test(
+	"ガードカウンターは派手な見た目で返しの弧1つ（金の太い2層、判定の扇の中）と受けの集中光を出し、今までの見た目は1層の弧だけ",
+	function()
+		local kaeshi = HADE.Yaku.Kaeshi
+		local yotei = Furinuki.of("Jin", GuardCounter.ACTION, nil, nil, true) :: Furinuki.Yotei
+		expect(#yotei.ko).toBe(1)
+		local ko = yotei.ko[1]
+		expect(ko.kaeshi).toBe(true)
+		expect(ko.shime).toBe(false)
+		expect(ko.at).toBeNear(0.05)
+		expect(ko.hajime).toBeNear(0.05 - kaeshi.Saki)
+		expect(ko.hirogari).toBeNear(kaeshi.Hirogari)
+		expect(ko.nokori).toBeNear(kaeshi.Nokori)
+		local katachi = ko.katachi
+		expect(katachi.haba).toBeNear(kaeshi.Haba)
+		expect(katachi.shin).toBeNear(kaeshi.Shin)
+		-- 外の縁は届く距離（扇の半径 8）の HankeiWariai 倍で、2層とも曲げた節の帯の太さまで扇（140 度）の中
+		local shape = HitShape.fromDef(Config.GuardCounter.Timeline.Hits[1].Shape, Config.Hitbox.Height)
+		expect(katachi.hankei + katachi.haba / 2).toBeNear(8 * SECTION.HankeiWariai)
+		for _, sou in { "Kasa", "Shin" } :: { Furinuki.Sou } do
+			local soto = hadeObiNoSoto(shape, katachi, sou, 1)
+			if soto then
+				error(`返しの弧の {soto} が判定の外に出る`, 0)
+			end
+		end
+		-- 返しは締めより太く明るく、締めより早く消え、連撃より速く広げる
+		local shime, ren = HADE.Yaku.Shime, HADE.Yaku.Ren
+		expect(kaeshi.Haba > shime.Haba).toBe(true)
+		expect(kaeshi.Akarusa > shime.Akarusa).toBe(true)
+		expect(kaeshi.Nokori < shime.Nokori).toBe(true)
+		expect(kaeshi.Hirogari < ren.Hirogari).toBe(true)
+		expect(Furinuki.akarusaOf(ko, ko.at)).toBeNear(kaeshi.Akarusa)
+		-- 受けの集中光は行動の開始から返しの判定の時刻へ集め、Uke.Nokori 秒で消える
+		local uke = yotei.uke :: Furinuki.UkeMado
+		expect(uke ~= nil).toBe(true)
+		expect(uke.from).toBeNear(0)
+		expect(uke.at).toBeNear(0.05)
+		expect(uke.to).toBeNear(0.05 + HADE.Uke.Nokori)
+		local kasa0, kasaKoi0, shin0, shinKoi0 = Furinuki.ukeOf(uke, 0)
+		local kasa1, kasaKoi1, shin1, shinKoi1 = Furinuki.ukeOf(uke, 0.049)
+		expect(kasa0).toBeNear(HADE.Uke.Kasa)
+		expect(shin0).toBeNear(HADE.Uke.ShinHajime)
+		expect(kasa1 < kasa0 and shin1 > shin0).toBe(true)
+		expect(kasaKoi1 > kasaKoi0 and shinKoi1 > shinKoi0).toBe(true)
+		local kasa2, kasaKoi2, shin2, shinKoi2 = Furinuki.ukeOf(uke, 0.05 + HADE.Uke.Nokori / 2)
+		expect(kasa2).toBe(0)
+		expect(kasaKoi2).toBe(0)
+		expect(shin2 > HADE.Uke.ShinMitsu and shinKoi2 < 1).toBe(true)
+		local _, _, _, shinKoi3 = Furinuki.ukeOf(uke, uke.to)
+		expect(shinKoi3).toBe(0)
+		-- 手元の光の膨らみは返しの役目
+		local _, _, auraShime, auraKaeshi = Furinuki.hadeAuraOf(yotei, 0.05)
+		expect(auraShime).toBe(false)
+		expect(auraKaeshi).toBe(true)
+		-- 今までの見た目は1層の弧だけで、受けの集中光も役目も無い
+		local mae = Furinuki.of("Jin", GuardCounter.ACTION, nil, nil, false) :: Furinuki.Yotei
+		expect(#mae.ko).toBe(1)
+		expect(mae.ko[1].kaeshi).toBe(nil)
+		expect(mae.uke).toBe(nil)
+		-- 刀セット（石舟斎）と、ほかの技には受けの集中光を出さない
+		expect(Furinuki.of("Sekishusai", GuardCounter.ACTION, nil, nil, true)).toBe(nil)
+		expect(hadeYoteiOf("Attack", 1).uke).toBe(nil)
+	end
+)
