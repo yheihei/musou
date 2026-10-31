@@ -8,7 +8,8 @@
 -- - 行動のモーションは、クライアントの MotionController が行動の Attribute を見て、行動の長さに合わせた速さで再生する
 -- - 上忍と首領の型（Config.luau の Kata 節）は、武器種の行動のモーションを型ごとに行動と段で引いて流用する（forKata）。
 --   武器種の決まっていない NPC は KATA_BUKISHU の武器種から引く。サーバーの JoninKotaiService が個体に再生する
--- - ガードカウンター（行動 GuardCounter。#56）は、専用のモーションが入るまで武器種の通常攻撃の1段目を流用する（GUARD_COUNTER）
+-- - ガードカウンター（行動 GuardCounter。#56）は、取得元に専用の項目（GuardCounter）のある武器種（今は手裏剣セット）はその項目を、
+--   無い武器種（刀セット）は通常攻撃の1段目を流用する（GUARD_COUNTER。itemOf）
 -- - 下忍のモーションは、サーバーの EnemyService が下忍の個体に再生する（#88）。待機と移動は体の速さで選び（geninLocomotionOf）、
 --   被弾の反応は反応（Hanno）の状態から引く（geninReactionOf）
 -- - 攻撃判定のタイミングと移動量は Config.luau に置く。モーションを差し替えても判定は変わらない
@@ -43,6 +44,8 @@ export type BukishuMotions = {
 	JumpAttack: number,
 	Guard: number,
 	GuardHit: number,
+	-- ガードカウンターの専用のモーション。項目の無い武器種は通常攻撃の1段目を流用する（GUARD_COUNTER）
+	GuardCounter: number?,
 	KinkyuKaihi: number,
 	Flinch: number,
 	Down: number,
@@ -107,6 +110,7 @@ export type BukishuSources = {
 	JumpAttack: MeshySource,
 	Guard: MeshySource,
 	GuardHit: MeshySource,
+	GuardCounter: MeshySource?,
 	KinkyuKaihi: MeshySource,
 	Flinch: MeshySource,
 	Down: MeshySource,
@@ -192,13 +196,16 @@ Motions.LocomotionAnimations = {
 	Swim = { 10921161002, 10922757002 },
 } :: { [string]: { number } }
 
-local function emptyBukishu(): BukishuMotions
+-- 項目がどれも 0 の武器種のモーション。guardCounter なら、ガードカウンターの専用の項目も 0 で置く（取得元に専用の項目の
+-- ある武器種。無い武器種は GuardCounter を置かず、通常攻撃の1段目を流用する）
+local function emptyBukishu(guardCounter: boolean?): BukishuMotions
 	return {
 		Attack = { 0, 0, 0, 0, 0, 0 },
 		ChargeKogeki = { 0, 0, 0, 0, 0, 0 },
 		JumpAttack = 0,
 		Guard = 0,
 		GuardHit = 0,
+		GuardCounter = if guardCounter then 0 else nil,
 		KinkyuKaihi = 0,
 		Flinch = 0,
 		Down = 0,
@@ -209,7 +216,7 @@ end
 -- 武器種ごとの行動のモーション。モーションセット（手裏剣セット・刀セット）にあたる。
 -- R15 の体で流す ID（Meshy のクリップなら、取り込み縮尺を掛けた写しを公開した ID）を入れる
 Motions.Bukishu = {
-	Shuriken = emptyBukishu(),
+	Shuriken = emptyBukishu(true),
 	Katana = emptyBukishu(),
 } :: { [string]: BukishuMotions }
 
@@ -247,6 +254,7 @@ Motions.BoneBukishu = {
 		JumpAttack = 117207442500271, -- id508（腰の移動をすべて抜いた写し）
 		Guard = 83282513615268, -- id138
 		GuardHit = 78867051143299, -- id140
+		GuardCounter = 121482684551763, -- id200（C6 と同じクリップの写し）
 		KinkyuKaihi = 131749452150575, -- id384
 		Flinch = 85903419247934, -- id179
 		Down = 113638869551575, -- id190
@@ -288,13 +296,19 @@ Motions.Kata = {
 -- 武器種の決まっていない NPC（試験用の上忍と首領など）が、型のモーションを引く武器種
 Motions.KATA_BUKISHU = "Katana"
 
--- ガードカウンター（#56 の PM判断 2026-10-24 13:34。行動 GuardCounter）で流用する、武器種の行動の項目。
--- 専用のモーションが入るまで、手裏剣・刀とも前を払う通常攻撃の1段目を仮に流す（行動の長さに合わせて速める）
+-- ガードカウンター（#56 の PM判断 2026-10-24 13:34。行動 GuardCounter）で、取得元に専用の項目（MeshySources の GuardCounter）の
+-- 無い武器種が流用する、武器種の行動の項目。刀セットは前を払う通常攻撃の1段目を仮に流す（行動の長さに合わせて速める）。
+-- 手裏剣セットは専用の項目（ガードの構えからの右の突き。2026-10-31 09:24 の PM判断）を流す
 Motions.GUARD_COUNTER = { action = "Attack", step = 1 } :: KataMotion
 
--- 行動 action と段 step のモーションを引く、武器種の行動の項目。ガードカウンターは GUARD_COUNTER、ほかはそのまま
-local function itemOf(action: string, step: number?): (string, number?)
+-- 武器種 bukishu の行動 action と段 step のモーションを引く、武器種の行動の項目。ガードカウンターは、取得元に専用の項目の
+-- ある武器種はその項目（段は無い）、無い武器種は GUARD_COUNTER。ほかはそのまま
+local function itemOf(bukishu: string, action: string, step: number?): (string, number?)
 	if action == "GuardCounter" then
+		local sources = Motions.MeshySources.Bukishu[bukishu]
+		if sources and sources.GuardCounter then
+			return "GuardCounter", nil
+		end
 		return Motions.GUARD_COUNTER.action, Motions.GUARD_COUNTER.step
 	end
 	return action, step
@@ -424,7 +438,8 @@ Motions.MeshySources = {
 		Shuriken = {
 			-- 12 項目とも打つコマを書いた（#49 の PM判断 2026-10-30 15:45）。打つコマは GLB の手足の位置と速さ（刃のリグ、
 			-- 30 コマ/秒）で、手足が正面を払う・前へ伸び切る・手を離す・地面を叩くコマ。1・3・5段目は 2026-10-30 に Studio の
-			-- 止めた姿でも確かめた。前は区間を等速で流し、4段目・6段目・C1〜C4 は打つコマが判定より 0.17〜0.26 秒遅れていた
+			-- 止めた姿でも確かめた。前は区間を等速で流し、4段目・6段目・C1〜C4 は打つコマが判定より 0.17〜0.26 秒遅れていた。
+			-- ガードカウンターの専用の項目にも打つコマを書いた（#56）
 			Attack = {
 				-- 斬り払い。右手を後ろへ引いた所から、正面を斬り（0.57）、左へ振り抜いて手が止まるまで（その後に右手をもう一度
 				-- 前へ振る動きは流さない）
@@ -462,6 +477,13 @@ Motions.MeshySources = {
 			JumpAttack = meshy(508, 0.3, 1.5, "all"), -- 急降下して着地する。着地の構えまで
 			Guard = meshy(138, 0, 3.5), -- 両腕を上げた構え（くり返す）
 			GuardHit = meshy(140, 0.4, 1.1), -- 構えたまま受けてのけぞる
+			-- ガードカウンター（#56 の PM判断 2026-10-31 09:24）。C6 と同じ Punch_Combo_1 の4発目の右の突きだけを流す。
+			-- 3発目の左の突きを引きながら右手を顎の右に構えた所（1.23）から、右手を正面のやや右へ顎の高さで突き出して
+			-- 伸び切り（1.37）、引いて構えに戻り手が止まるまで（1.9）。頭と終わりは、公開済みのクリップの中でガードの構え
+			-- （id138 の頭）に一番近い（GLB の手の差は頭で右 0.25・左 0.55、終わりで右 0.22・左 0.20 スタッド。ほかの候補は、
+			-- 頭か終わりで片手が 1 以上離れる）。腰の移動は C6 と同じ水平を抜いた写しで、両足は頭で構えより約 0.35 後ろにあり、
+			-- 戻りの間に構えの位置へ前へずれる
+			GuardCounter = meshy(200, 1.23, 1.9, nil, { 1.37 }),
 			KinkyuKaihi = meshy(384, 0, 1.2), -- 素早く踏み出して回る（向きを変えずに方向へ動くので転がらない）
 			Flinch = meshy(179, 0, 0.8),
 			Down = meshy(190, 0.5, 2.4), -- 蹴られて仰向けに倒れる
@@ -518,8 +540,18 @@ Motions.MeshySources = {
 
 -- 取得元を並べる順。武器種の項目、奥義、下忍の項目（待機と移動を除く）
 local MESHY_BUKISHU = { "Shuriken", "Katana" }
-local BUKISHU_ITEMS =
-	{ "Attack", "ChargeKogeki", "JumpAttack", "Guard", "GuardHit", "KinkyuKaihi", "Flinch", "Down", "GetUp" }
+local BUKISHU_ITEMS = {
+	"Attack",
+	"ChargeKogeki",
+	"JumpAttack",
+	"Guard",
+	"GuardHit",
+	"GuardCounter",
+	"KinkyuKaihi",
+	"Flinch",
+	"Down",
+	"GetUp",
+}
 local MESHY_OUGI = { "Katon", "PoisonShuriken", "MutoDori", "Kinton" }
 local MESHY_GENIN = { "Attack", "Flinch", "Knockback", "Launch", "Down", "GetUp" }
 
@@ -546,7 +578,7 @@ local REACTIONS = { Flinch = true, Down = true, GetUp = true, GuardHit = true }
 local LOOPED = { Guard = true }
 
 -- キャラクターの体 body（省くと R15）の行動で再生するモーションの ID。奥義（Ougi）はキャラクターの奥義の項目から、
--- ほかはキャラクターの武器種の項目から step で引く（ガードカウンターは GUARD_COUNTER の項目）。無ければ 0
+-- ほかはキャラクターの武器種の項目から step で引く（ガードカウンターは専用の項目か GUARD_COUNTER の項目。itemOf）。無ければ 0
 function Motions.forAction(characterId: string, action: string, step: number?, body: Body?): number
 	local character = Characters.get(characterId)
 	if not character then
@@ -558,7 +590,7 @@ function Motions.forAction(characterId: string, action: string, step: number?, b
 	if not character.bukishu then
 		return 0
 	end
-	local item, itemStep = itemOf(action, step)
+	local item, itemStep = itemOf(character.bukishu, action, step)
 	return Motions.actionOf(character.bukishu, item, itemStep, body)
 end
 
@@ -603,7 +635,7 @@ function Motions.sourceForAction(characterId: string, action: string, step: numb
 	if not character.bukishu then
 		return nil
 	end
-	return Motions.sourceOf(character.bukishu, itemOf(action, step))
+	return Motions.sourceOf(character.bukishu, itemOf(character.bukishu, action, step))
 end
 
 -- 上忍か首領の型のモーションの取得元。forKata と同じ項目（流用する武器種の行動の項目）を引く。無ければ nil
@@ -643,7 +675,7 @@ function Motions.actionLabelOf(characterId: string, action: string, step: number
 	if not character.bukishu then
 		return nil
 	end
-	return Motions.labelOf(character.bukishu, itemOf(action, step))
+	return Motions.labelOf(character.bukishu, itemOf(character.bukishu, action, step))
 end
 
 -- 上忍か首領の型が流用する、武器種の行動の項目の名前。項目の無い型は nil
@@ -773,8 +805,8 @@ end
 
 -- 行動のモーションを流すトラックを、そのモーションの ID で読み込んだトラック loaded から選ぶ。前の行動のトラック previous
 -- （重ねて移りながら止める）でない1本目を返し、無ければ nil（呼び出し側がもう1本読み込む）。同じクリップを使う項目の行動が
--- 続くとき（刀の通常攻撃の1段目と2段目、ガードカウンターと通常攻撃の1段目、ガードで受け直した硬直）に1本のトラックのままだと、
--- 前の行動の姿から重ねて移れず、次の区間の頭へ跳ぶので、同じ ID の2本を代わる代わる使う
+-- 続くとき（刀の通常攻撃の1段目と2段目、刀セットのガードカウンターと通常攻撃の1段目、ガードで受け直した硬直）に
+-- 1本のトラックのままだと、前の行動の姿から重ねて移れず、次の区間の頭へ跳ぶので、同じ ID の2本を代わる代わる使う
 function Motions.reusableTrackOf<T>(loaded: { T }, previous: T?): T?
 	for _, track in loaded do
 		if track ~= previous then

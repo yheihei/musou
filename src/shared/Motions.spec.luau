@@ -100,21 +100,78 @@ test("キャラクターの行動のモーションは武器種の項目から�
 end)
 
 test(
-	"ガードカウンターは、専用のモーションが入るまで手裏剣・刀とも通常攻撃の1段目のモーションと区間と項目を流用する",
+	"ガードカウンターは、刀セットは通常攻撃の1段目のモーションと区間と項目を流用し、手裏剣セットは専用の項目を流す",
 	function()
-		-- #56 の PM判断 2026-10-24 13:34「既存モーションを仮流用」
+		-- 刀セットは #56 の PM判断 2026-10-24 13:34「既存モーションを仮流用」のまま
 		expect(Motions.GUARD_COUNTER).toEqual({ action = "Attack", step = 1 })
-		for _, id in { "Jin", "Torika", "Sekishusai", "KanaOni" } do
-			expect(Motions.forAction(id, "GuardCounter")).toBe(Motions.forAction(id, "Attack", 1))
+		expect(Motions.MeshySources.Bukishu.Katana.GuardCounter).toBe(nil)
+		for _, id in { "Sekishusai", "KanaOni" } do
+			for _, body in Motions.BODIES do
+				expect(Motions.forAction(id, "GuardCounter", nil, body)).toBe(Motions.forAction(id, "Attack", 1, body))
+			end
 			expect(Motions.sourceForAction(id, "GuardCounter")).toEqual(Motions.sourceForAction(id, "Attack", 1))
-			expect(Motions.actionLabelOf(id, "GuardCounter")).toBe(Motions.actionLabelOf(id, "Attack", 1))
+			expect(Motions.actionLabelOf(id, "GuardCounter")).toBe("Katana Attack 1")
 		end
-		expect(Motions.actionLabelOf("Jin", "GuardCounter")).toBe("Shuriken Attack 1")
-		expect(Motions.actionLabelOf("Sekishusai", "GuardCounter")).toBe("Katana Attack 1")
-		-- 段を添えても1段目のまま。被弾の反応の優先度にはせず、くり返さない
-		expect(Motions.forAction("Jin", "GuardCounter", 4)).toBe(Motions.forAction("Jin", "Attack", 1))
+		withMotion(Motions.Bukishu.Katana.Attack, 1, 101, function()
+			expect(Motions.forAction("Sekishusai", "GuardCounter")).toBe(101)
+		end)
+		-- 手裏剣セット（刃・酉花）は専用の項目（#56 の PM判断 2026-10-31 09:24）
+		local senyo = Motions.MeshySources.Bukishu.Shuriken.GuardCounter :: Motions.MeshySource
+		for _, id in { "Jin", "Torika" } do
+			expect(Motions.sourceForAction(id, "GuardCounter")).toBe(senyo)
+			expect(Motions.actionLabelOf(id, "GuardCounter")).toBe("Shuriken GuardCounter")
+			for _, body in Motions.BODIES do
+				expect(Motions.forAction(id, "GuardCounter", nil, body)).toBe(
+					Motions.actionOf("Shuriken", "GuardCounter", nil, body)
+				)
+			end
+		end
+		-- 骨の体は公開した写しの ID（C6 と同じクリップなので同じ ID）。R15 の体はまだ 0 で、1段目の ID に代えない
+		expect(Motions.forAction("Jin", "GuardCounter", nil, "Bone")).toBe(Motions.BoneBukishu.Shuriken.GuardCounter)
+		expect(Motions.BoneBukishu.Shuriken.GuardCounter).toBe(Motions.BoneBukishu.Shuriken.ChargeKogeki[6])
+		expect(Motions.Bukishu.Shuriken.GuardCounter).toBe(0)
+		withMotion(Motions.Bukishu.Shuriken.Attack, 1, 101, function()
+			expect(Motions.forAction("Torika", "GuardCounter", nil, "R15")).toBe(0)
+		end)
+		-- 段を添えても同じ項目。被弾の反応の優先度にはせず、くり返さない
+		expect(Motions.forAction("Jin", "GuardCounter", 4, "Bone")).toBe(Motions.BoneBukishu.Shuriken.GuardCounter)
+		expect(Motions.forAction("Sekishusai", "GuardCounter", 4)).toBe(Motions.forAction("Sekishusai", "Attack", 1))
 		expect(Motions.priorityOf("GuardCounter")).toBe("Action")
 		expect(Motions.isLooped("GuardCounter")).toBe(false)
+	end
+)
+
+test(
+	"手裏剣セットのガードカウンターは骨の体で専用の項目を流し、窓口の差し替えは専用の項目の鍵で効く",
+	function()
+		local senyo = Motions.MeshySources.Bukishu.Shuriken.GuardCounter
+		local content, source = Motions.chooseAction(nil, "Jin", "GuardCounter", nil, "Bone")
+		expect(content).toBe(`rbxassetid://{Motions.BoneBukishu.Shuriken.GuardCounter}`)
+		expect(source).toBe(senyo)
+		-- R15 の体（酉花）はまだ流さない
+		expect((Motions.chooseAction(nil, "Torika", "GuardCounter", nil, "R15"))).toBe(nil)
+		-- 窓口の SetMotion の項目は "Shuriken GuardCounter"。1段目の差し替えは手裏剣セットの反撃に効かず、刀セットの反撃には効く
+		expect(Motions.isTestLabel("Shuriken GuardCounter")).toBe(true)
+		expect(Motions.isTestLabel("Katana GuardCounter")).toBe(false)
+		local tests: { [string]: Motions.MotionTest } = {
+			["Shuriken GuardCounter@Bone"] = { id = 5, from = 1.2, to = 1.95 },
+			["Shuriken Attack 1@Bone"] = { id = 6 },
+			["Katana Attack 1@Bone"] = { id = 7 },
+		}
+		local replaced, range = Motions.chooseAction(tests, "Jin", "GuardCounter", nil, "Bone")
+		expect(replaced).toBe("rbxassetid://5")
+		expect(range).toEqual({ clip = 0, from = 1.2, to = 1.95, strip = "xz" })
+		expect((Motions.chooseAction(tests, "Sekishusai", "GuardCounter", nil, "Bone"))).toBe("rbxassetid://7")
+		-- 専用の項目のクリップは公開する一覧に入り、骨の体の ID も読み込みの先回りに入る（C6 と同じ ID なので1つだけ）
+		expect(table.find(Motions.meshyClipIds(), 200) ~= nil).toBe(true)
+		local ids = Motions.idsOf("Jin", "Bone")
+		local count = 0
+		for _, id in ids do
+			if id == Motions.BoneBukishu.Shuriken.GuardCounter then
+				count += 1
+			end
+		end
+		expect(count).toBe(1)
 	end
 )
 
@@ -211,7 +268,7 @@ test(
 )
 
 test(
-	"同じクリップの項目の行動が続くとき（刀の通常攻撃の1段目と2段目、ガードカウンターの後の1段目、ガードで受け直した硬直）は、前の行動と別のトラックで流し、1つの ID に2本まで読み込む",
+	"同じクリップの項目の行動が続くとき（刀の通常攻撃の1段目と2段目、刀セットのガードカウンターの後の1段目、ガードで受け直した硬直）は、前の行動と別のトラックで流し、1つの ID に2本まで読み込む",
 	function()
 		-- 公開すると同じクリップの項目には同じ ID が入るので、クリップの番号を ID の代わりにして、MotionController の選び方をまねる
 		local function nagasu(characterId: string, actions: { { any } }): ({ any }, { [number]: { any } })
@@ -253,10 +310,14 @@ test(
 		-- 次の連撃の1段目と2段目は、読み込んだ2本を使い回す
 		expect(played[4]).toBe(played[1])
 		expect(played[5]).toBe(played[2])
-		-- ガードカウンターは通常攻撃の1段目を流用するので、反撃の後に先行入力の1段目が続いても別のトラックで流す（手裏剣・刀とも）
+		-- 刀セットのガードカウンターは通常攻撃の1段目を流用するので、反撃の後に先行入力の1段目が続いても別のトラックで流す。
+		-- 手裏剣セットの反撃は専用の項目（1段目と別のクリップ）。反撃の後にガードへ戻っても、構えのトラックを流し直す
 		for _, characterId in { "Jin", "Sekishusai" } do
 			local counter = nagasu(characterId, { { "Guard" }, { "GuardCounter" }, { "Attack", 1 } })
 			expect(counter[2] ~= counter[3]).toBe(true)
+			local modori = nagasu(characterId, { { "Guard" }, { "GuardCounter" }, { "Guard" } })
+			expect(modori[3]).toBe(modori[1])
+			expect(modori[2] ~= modori[3]).toBe(true)
 			-- ガードを押したまま正面で受け直すと、ガードで受けた硬直が続けて始まる（#56）。受け直しも前の硬直から重ねて移る
 			local ukenaoshi = nagasu(characterId, { { "Guard" }, { "GuardHit" }, { "GuardHit" }, { "GuardHit" } })
 			expect(ukenaoshi[2] ~= ukenaoshi[3]).toBe(true)
@@ -518,7 +579,8 @@ test("取得元の項目は、武器種の項目と段・奥義・下忍の数�
 	end
 	expected += #Motions.GENIN_ITEMS - 2
 	expect(#Motions.meshySlots()).toBe(expected)
-	expect(#Motions.meshySlots("Shuriken")).toBe(19)
+	-- 手裏剣セットだけガードカウンターの専用の項目がある（#56）
+	expect(#Motions.meshySlots("Shuriken")).toBe(20)
 	expect(#Motions.meshySlots("Katana")).toBe(19)
 	expect(#Motions.meshySlots("Ougi")).toBe(4)
 	expect(#Motions.meshySlots("Genin")).toBe(6)
@@ -797,7 +859,8 @@ test(
 				expect(slot.boneId).toBe(0)
 			end
 		end
-		expect(count).toBe(20)
+		-- 手裏剣セットの20項目（ガードカウンターの専用の項目を含む）と火遁。ガードカウンターは C6 と同じクリップ
+		expect(count).toBe(21)
 		-- 公開した ID は 20 本とも別々
 		local seen = {}
 		for _, id in JIN_BONE_IDS do
@@ -823,7 +886,8 @@ test(
 				withMotion(Motions.BoneBukishu.Shuriken.Attack, 1, 202, function()
 					expect(Motions.forAction("Jin", "Attack", 1)).toBe(101)
 					expect(Motions.forAction("Jin", "Attack", 1, "Bone")).toBe(202)
-					expect(Motions.forAction("Jin", "GuardCounter", nil, "Bone")).toBe(202)
+					-- 手裏剣セットのガードカウンターは専用の項目（0 にしてある）で、1段目の ID に代えない
+					expect(Motions.forAction("Jin", "GuardCounter", nil, "Bone")).toBe(0)
 					expect(Motions.forKata("Jin", "Kesagiri", "Bone")).toBe(202)
 					expect(Motions.forKata("Jin", "Kesagiri", "R15")).toBe(101)
 					expect(Motions.idsOf("Jin", "Bone")).toEqual({ 202 })
@@ -1294,16 +1358,37 @@ test(
 )
 
 test(
-	"1段目を流用するガードカウンターも、自分の判定の時刻に正面を斬るコマが来る",
+	"手裏剣セットのガードカウンターは、構えから右の突きの区間を流し、判定の時刻に伸び切るコマが来て、区切りの速さが目安に収まる（#56）",
 	function()
 		local source = Motions.sourceForAction("Jin", "GuardCounter") :: Motions.MeshySource
-		expect(source).toBe(Motions.MeshySources.Bukishu.Shuriken.Attack[1])
+		-- Punch_Combo_1 の4発目の右の突き。頭と終わりはガードの構えに近い所、打つコマは右手が前へ伸び切る所
+		expect(source).toEqual({ clip = 200, from = 1.23, to = 1.9, strip = "xz", utsu = { 1.37 } })
+		local clip = Motions.MeshyClips[source.clip] :: Motions.MeshyClip
+		expect(source.to <= clip.length).toBe(true)
+		-- 判定の時刻と行動の長さは Config のまま（Startup 0.05・行動 0.35 秒。攻撃の速さで伸び縮みさせない）
 		local timeline = KogekiYotei.of("Jin", "GuardCounter", nil, nil) :: ActionState.Timeline
+		expect(timeline).toBe(Config.GuardCounter.Timeline)
 		local times = KogekiYotei.timesOf(timeline)
+		expect(times).toEqual({ Config.GuardCounter.Timeline.Startup })
 		local duration = ActionState.duration(timeline)
-		local segment = Motions.segmentOf(source, Motions.MeshyClips[source.clip].length, duration, times)
-		expect(Motions.segmentPosition(segment, times[1])).toBeNear((source.utsu :: { number })[1], 1e-9)
+		expect(duration).toBeNear(0.35, 1e-9)
+		local segment = Motions.segmentOf(source, clip.length, duration, times)
+		local knots = segment.knots :: { Motions.Knot }
+		expect(#knots).toBe(3)
+		expect(Motions.segmentPosition(segment, 0)).toBe(1.23)
+		expect(Motions.segmentPosition(segment, times[1])).toBeNear(1.37, 1e-9)
+		expect(Motions.segmentPosition(segment, duration)).toBe(1.9)
+		-- 準備 0.14 ÷ 0.05 = 2.8、戻り 0.53 ÷ 0.3 ≒ 1.77
+		local prep = Motions.segmentPiece(segment, 0)
+		expectSpeed("ガードカウンターの準備", prep, BETWEEN_MIN, PREP_MAX)
+		expect(prep).toBeNear(2.8, 1e-9)
 		expectSpeed("ガードカウンターの戻り", Motions.segmentPiece(segment, times[1]), AFTER_MIN, AFTER_MAX)
+		-- 打つ姿の重みは判定の時刻に満ちる（重ねて移る秒を判定までの残りに縮める）
+		expect(Motions.fadeOf(source, times, 0.03, 0.1)).toBeNear(1 / 30, 1e-9)
+		-- 刀セットは1段目の区間を等速で流す（打つコマが無い）
+		local katana = Motions.sourceForAction("Sekishusai", "GuardCounter") :: Motions.MeshySource
+		expect(katana).toBe(Motions.MeshySources.Bukishu.Katana.Attack[1])
+		expect(Motions.segmentOf(katana, Motions.MeshyClips[katana.clip].length, duration, times).knots).toBe(nil)
 	end
 )
 
