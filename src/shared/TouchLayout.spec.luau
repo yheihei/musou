@@ -1693,3 +1693,303 @@ test(
 		).toBe(false)
 	end
 )
+
+-- タブレット（SmallScreen.isTablet）の代表の寸法（#119 の PM判断 2026-10-31 の確認条件。縦横の向きと、安全な範囲の大きさ）
+local TABLETS = {
+	{ name = "iPad Air の横画面", width = 1180, height = 820 },
+	{ name = "iPad Air の縦画面", width = 820, height = 1180 },
+	{ name = "iPad の横画面", width = 1024, height = 768 },
+	{ name = "iPad（安全な範囲）", width = 1024, height = 710 },
+	{ name = "iPad mini（安全な範囲）", width = 1133, height = 666 },
+	{ name = "iPad mini の縦画面", width = 744, height = 1133 },
+	{ name = "iPad Pro 12.9", width = 1366, height = 966 },
+	{ name = "Android タブレット（安全な範囲）", width = 1280, height = 742 },
+	{ name = "900x700 のタブレット", width = 900, height = 700 },
+	{ name = "開いた折りたたみのスマホ", width = 829, height = 690 },
+	{ name = "Studio の窓（SetTouchControls on）", width = 1179, height = 819 },
+}
+
+-- 配置の、秘計の枚とタブレットの判断で変わる値のほかが同じか（ボタン・ジャンプボタン・台詞と、秘計の知らせの並びの右端・
+-- 上端・高さ・倍率）。秘計の知らせは左の秘計の枚に近づく画面で狭めるので、枚が小さくなると幅だけ広がることがある（a が b より
+-- 狭くならない）
+local function sameButtons(a: TouchLayout.Layout, b: TouchLayout.Layout): boolean
+	local na, nb = a.hikeiNotice, b.hikeiNotice
+	return a.scale == b.scale
+		and sameRect(a.jump, b.jump)
+		and sameRect(a.attack, b.attack)
+		and sameRect(a.chargeKogeki, b.chargeKogeki)
+		and sameRect(a.guard, b.guard)
+		and sameRect(a.ougi, b.ougi)
+		and sameRect(a.serifu, b.serifu)
+		and a.serifuScale == b.serifuScale
+		and na.x + na.width == nb.x + nb.width
+		and na.y == nb.y
+		and na.height == nb.height
+		and na.width >= nb.width
+		and a.hikeiNoticeScale == b.hikeiNoticeScale
+end
+
+test(
+	"スマホの横画面（844x390 など）のタッチの配置は、タブレットの判断を足しても今と同じ（秘計の枚は通常の枚のまま）",
+	function()
+		local phones = table.clone(SUMAHO_PHONES)
+		table.insert(phones, { name = "iPhone 14 の横画面の全体", width = 844, height = 390 })
+		for _, phone in phones do
+			local label = `{phone.name}（{phone.width}x{phone.height}）`
+			-- 前の呼び方（スマホの小さい画面だけを渡す）と、タブレットでないと渡したときと、両方を渡したとき（スマホを先にする）
+			local before = TouchLayout.compute(phone.width, phone.height, nil, true)
+			for _, tablet in { false, true } do
+				local layout = TouchLayout.compute(phone.width, phone.height, nil, true, tablet)
+				if not sameButtons(layout, before) then
+					error(`{label}（tablet {tablet}）: ボタンか台詞か秘計の知らせが動いた`)
+				end
+				expect(layout.butaiShosai).toBe(nil)
+				expect(sameRect(layout.koteiFuda, before.koteiFuda)).toBe(true)
+				expect(layout.koteiFudaCompact).toBe(before.koteiFudaCompact)
+				expect(layout.hikeiChiisai).toBe(false)
+				expect(layout.hikeiMaiScale).toBe(layout.scale)
+				for slot, card in layout.hikei do
+					expect(sameRect(card, before.hikei[slot])).toBe(true)
+					expect(layout.hikeiMaiWidth).toBe(card.width)
+					expect(layout.hikeiMaiHeight).toBe(card.height)
+				end
+				expect(TouchLayout.sameHaichi(before, layout)).toBe(true)
+			end
+		end
+		-- 844x390 の枚は、設計の大きさの 140x96 を倍率 390/640 で縮める（実際の画面で約 85x58）
+		local phone = TouchLayout.compute(844, 390, nil, true, false)
+		expect(phone.scale).toBeNear(390 / 640)
+		expect({ phone.hikei[1].x, phone.hikei[1].y, phone.hikei[1].width, phone.hikei[1].height }).toEqual({
+			24,
+			92,
+			140,
+			96,
+		})
+		expect(phone.hikei[3].x).toBe(24 + (140 + 12) * 2)
+	end
+)
+
+test(
+	"タブレットのタッチの配置では、詳細の2段を出さず、秘計の枚を押せる大きさの小さい枚にし、ボタン・台詞・秘計の知らせ・固定札の形は今のまま（#119 の PM判断 2026-10-31）",
+	function()
+		local p = Config.TouchControls
+		local minTouch = Config.SmallScreen.MinTouchSize
+		for _, tablet in TABLETS do
+			local label = `{tablet.name}（{tablet.width}x{tablet.height}）`
+			local before = TouchLayout.compute(tablet.width, tablet.height)
+			local layout = TouchLayout.compute(tablet.width, tablet.height, nil, false, true)
+			expect(layout.fits).toBe(true)
+			-- 詳細の2段（前は置いていた）を出さない
+			if before.butaiShosai == nil then
+				error(`{label}: 前の配置で詳細の2段を置いていなかった`)
+			end
+			if layout.butaiShosai ~= nil then
+				error(`{label}: 詳細の2段を置いた`)
+			end
+			-- ボタン・ジャンプボタン・台詞・秘計の知らせ（ミニマップの左）はそのまま
+			if not sameButtons(layout, before) then
+				error(`{label}: ボタンか台詞か秘計の知らせが動いた`)
+			end
+			-- 固定札はスマホ扱いにせず通常の固定札のまま、出さない詳細の範囲も避ける（空白を札で埋めない）
+			expect(layout.koteiFuda ~= nil).toBe(true)
+			expect(layout.koteiFudaCompact).toBe(false)
+			expect(layout.koteiFudaCompact).toBe(before.koteiFudaCompact)
+			if
+				TouchLayout.overlaps(
+					layout.koteiFuda :: TouchLayout.Rect,
+					before.butaiShosai :: TouchLayout.Rect,
+					p.Gap
+				)
+			then
+				error(`{label}: 固定札が出さない詳細の範囲に入った`)
+			end
+			-- 秘計の枚は小さい枚。実際の画面で TabletHikeiWidth x TabletHikeiHeight、倍率を掛けずに出す
+			expect(layout.hikeiChiisai).toBe(true)
+			expect(layout.hikeiMaiWidth).toBe(p.TabletHikeiWidth)
+			expect(layout.hikeiMaiHeight).toBe(p.TabletHikeiHeight)
+			expect(layout.hikeiMaiScale).toBe(1)
+			for slot, card in layout.hikei do
+				local old = before.hikei[slot]
+				-- 見える枚と押せる範囲は同じ（透明な広い範囲を残さない）。押せる大きさを下回らない
+				expect(card.width * layout.scale).toBeNear(layout.hikeiMaiWidth * layout.hikeiMaiScale)
+				expect(card.height * layout.scale).toBeNear(layout.hikeiMaiHeight * layout.hikeiMaiScale)
+				if math.min(card.width, card.height) * layout.scale < minTouch - 1e-9 then
+					error(`{label} の {slot} 枚目: 押せる大きさより小さい`)
+				end
+				-- 前の枚より幅も高さも小さく、左上の同じ位置から並べる
+				if card.width >= old.width or card.height >= old.height then
+					error(`{label} の {slot} 枚目: 前の枚より小さくない`)
+				end
+				expect(card.y).toBe(old.y)
+				if slot == 1 then
+					expect(card.x).toBe(old.x)
+				else
+					-- 枚どうしの間は前と同じ Gap（縮める前の大きさ）
+					local prev = layout.hikei[slot - 1]
+					expect(card.x - (prev.x + prev.width)).toBeNear(p.Gap)
+				end
+			end
+			-- 3枚の並びの幅と高さ（実際の画面）は前より小さい
+			local row = layout.hikei[#layout.hikei]
+			local oldRow = before.hikei[#before.hikei]
+			expect((row.x + row.width) * layout.scale < (oldRow.x + oldRow.width) * before.scale).toBe(true)
+		end
+		-- iPad Air の横画面（倍率 1）は、前の 140x96 の3枚（幅 444）から 88x56 の3枚（幅 288）へ
+		local air = TouchLayout.compute(1180, 820, nil, false, true)
+		expect(air.scale).toBe(1)
+		expect(air.hikei[3].x + air.hikei[3].width - air.hikei[1].x).toBe(88 * 3 + 12 * 2)
+		local airBefore = TouchLayout.compute(1180, 820)
+		expect(airBefore.hikei[3].x + airBefore.hikei[3].width - airBefore.hikei[1].x).toBe(140 * 3 + 12 * 2)
+	end
+)
+
+test(
+	"タブレットの小さい秘計の枚は、通常の枚に倍率を掛けた大きさより幅も高さも小さくなる画面だけで使い、押せる大きさを下回らない",
+	function()
+		local p = Config.TouchControls
+		local minTouch = Config.SmallScreen.MinTouchSize
+		expect(math.min(p.TabletHikeiWidth, p.TabletHikeiHeight) >= minTouch).toBe(true)
+		-- タブレットでなければ使わない
+		expect(TouchLayout.hikeiChiisaiOf(1, false)).toBe(false)
+		expect(TouchLayout.hikeiChiisaiOf(1, nil)).toBe(false)
+		expect(TouchLayout.hikeiChiisaiOf(1, true)).toBe(true)
+		-- 境目は通常の枚の幅 140 x 倍率が 88 を超える倍率（約 0.629）
+		local edge = p.TabletHikeiWidth / p.HikeiWidth
+		expect(TouchLayout.hikeiChiisaiOf(edge + 0.001, true)).toBe(true)
+		expect(TouchLayout.hikeiChiisaiOf(edge, true)).toBe(false)
+		-- 700x500 のタブレット（倍率 0.625）は、通常の枚がもう約 88x60 なので通常の枚のまま（詳細の2段は出さない）
+		local small = TouchLayout.compute(700, 500, nil, false, true)
+		expect(small.hikeiChiisai).toBe(false)
+		expect(small.butaiShosai).toBe(nil)
+		expect(small.hikeiMaiScale).toBe(small.scale)
+		expect(small.hikei[1].width * small.scale <= p.TabletHikeiWidth).toBe(true)
+		-- 横画面のどの大きさのタブレットでも、枚は押せる大きさで、配置は収まる
+		for width = 480, 2600, 40 do
+			for height = 480, 1600, 40 do
+				local layout = TouchLayout.compute(width, height, nil, false, true)
+				for _, card in layout.hikei do
+					if math.min(card.width, card.height) * layout.scale < minTouch - 1e-9 then
+						error(`{width}x{height}: 秘計の枚が押せる大きさより小さい`)
+					end
+				end
+				expect(layout.butaiShosai).toBe(nil)
+				if layout.fits ~= TouchLayout.compute(width, height).fits and not layout.fits then
+					error(`{width}x{height}: タブレットの配置だけ収まらない`)
+				end
+			end
+		end
+	end
+)
+
+test(
+	"PC（1920x1080 と、900x500 のタッチでない小さい窓）の詳細の2段と固定札は、タブレットの判断を足しても今のまま",
+	function()
+		for _, size in { { 1920, 1080 }, { 900, 500 }, { 1280, 720 }, { 1100, 550 } } do
+			for count = 0, 3 do
+				local shosai, compact = TouchLayout.pcButaiShosaiOf(size[1], size[2], count, false, false)
+				local beforeShosai, beforeCompact = TouchLayout.pcButaiShosaiOf(size[1], size[2], count)
+				expect(sameRect(shosai, beforeShosai)).toBe(true)
+				expect(compact).toBe(beforeCompact)
+				local kotei, basho, koteiCompact = TouchLayout.pcKoteiFudaOf(size[1], size[2], count, nil, false)
+				local beforeKotei, beforeBasho, beforeKoteiCompact = TouchLayout.pcKoteiFudaOf(size[1], size[2], count)
+				expect(sameRect(kotei, beforeKotei)).toBe(true)
+				expect(basho).toBe(beforeBasho)
+				expect(koteiCompact).toBe(beforeKoteiCompact)
+			end
+		end
+		-- 1920x1080 は2段を通常の形で出す
+		expect(TouchLayout.pcButaiShosaiOf(1920, 1080, 3, false, false) ~= nil).toBe(true)
+	end
+)
+
+test(
+	"タブレットにゲームパッドをつないだ PC の配置では、詳細の2段を出さず、固定札と節目の大見出しは詳細を出す窓と同じに置く",
+	function()
+		for _, tablet in TABLETS do
+			for count = 0, 3 do
+				expect(TouchLayout.pcButaiShosaiOf(tablet.width, tablet.height, count, false, true)).toBe(nil)
+				-- 固定札と節目の大見出しには tablet を渡さない（出さない詳細の範囲も避ける）
+				local kotei, _, compact = TouchLayout.pcKoteiFudaOf(tablet.width, tablet.height, count, nil, false)
+				local beforeKotei, _, beforeCompact = TouchLayout.pcKoteiFudaOf(tablet.width, tablet.height, count)
+				expect(sameRect(kotei, beforeKotei)).toBe(true)
+				expect(compact).toBe(beforeCompact)
+				local shosai = TouchLayout.pcButaiShosaiOf(tablet.width, tablet.height, count)
+				if kotei and shosai and TouchLayout.overlaps(kotei, shosai) then
+					error(`{tablet.name} 枚{count}: 固定札が出さない詳細の範囲に入った`)
+				end
+			end
+		end
+		-- 呼び出し側が tablet を固定札・節目の大見出し・ワールドの名札へ渡していない
+		for _, path in
+			{
+				"src/client/Controllers/LabelSentakuController.luau",
+				"src/client/GekihaHyoji.luau",
+			}
+		do
+			local source = testkit.readFile(path) :: string
+			expect(source ~= nil).toBe(true)
+			if string.find(source, "isTablet", 1, true) then
+				error(
+					`{path} がタブレットの判断を読む（固定札・名札・大見出しはスマホ扱いにしない）`
+				)
+			end
+		end
+		local minimap = testkit.readFile("src/client/Controllers/MinimapController.luau") :: string
+		if
+			not string.find(minimap, "TouchLayout.pcButaiShosaiOf(size.X, size.Y, hikeiCount, sumaho, tablet)", 1, true)
+		then
+			error("MinimapController.luau が PC の配置の詳細にタブレットの判断を渡していない")
+		end
+		local touch = testkit.readFile("src/client/Controllers/TouchControlsController.luau") :: string
+		for _, word in
+			{
+				"TouchLayout.compute(size.X, size.Y, nil, sumaho, tablet)",
+				"SmallScreen.isTablet(",
+				"SmallScreen.TABLET_ATTRIBUTE",
+				"Ui.setTablet(tablet)",
+			}
+		do
+			if not string.find(touch, word, 1, true) then
+				error(`TouchControlsController.luau に「{word}」が無い`)
+			end
+		end
+	end
+)
+
+test(
+	"同じ大きさでタブレットかが変わったら置き直し（秘計の枚の大きさと詳細の2段）、同じ判断なら置き直さない",
+	function()
+		for _, tablet in TABLETS do
+			local off = TouchLayout.compute(tablet.width, tablet.height, nil, false, false)
+			local on = TouchLayout.compute(tablet.width, tablet.height, nil, false, true)
+			expect(TouchLayout.sameHaichi(off, on)).toBe(false)
+			expect(TouchLayout.sameHaichi(on, off)).toBe(false)
+			expect(TouchLayout.sameHaichi(on, TouchLayout.compute(tablet.width, tablet.height, nil, false, true))).toBe(
+				true
+			)
+		end
+		-- 700x500 は詳細の2段だけが変わる（枚は通常の枚のまま）
+		local off = TouchLayout.compute(700, 500, nil, false, false)
+		local on = TouchLayout.compute(700, 500, nil, false, true)
+		expect(off.hikeiChiisai == on.hikeiChiisai).toBe(true)
+		expect(TouchLayout.sameHaichi(off, on)).toBe(false)
+	end
+)
+
+test(
+	"タッチの配置の連続撃破の札は、小さい秘計の枚で広がった秘計の知らせの並びを、配置の値で避ける",
+	function()
+		for _, tablet in TABLETS do
+			local layout = TouchLayout.compute(tablet.width, tablet.height, nil, false, true)
+			local found = false
+			for _, obstacle in GekihaEnshutsu.touchObstaclesOf(layout) do
+				if sameRect(obstacle, layout.hikeiNotice) then
+					found = true
+				end
+			end
+			if not found then
+				error(`{tablet.name}: 秘計の知らせの並びを配置の値で避けていない`)
+			end
+		end
+	end
+)

@@ -1310,6 +1310,8 @@ export type TouchControlsSection = {
 	OugiSize: number,
 	HikeiWidth: number,
 	HikeiHeight: number,
+	TabletHikeiWidth: number,
+	TabletHikeiHeight: number,
 	HikeiNoticeMax: number,
 }
 
@@ -4464,6 +4466,14 @@ local Config: Config = {
 		-- 秘計の枚のボタンの幅と高さ。左上の撃破数の下に横に並べる
 		HikeiWidth = 140,
 		HikeiHeight = 96,
+		-- タブレット（SmallScreen.isTablet）の秘計の枚の幅と高さ（#119 の PM判断 2026-10-31。本人がタブレットで、左上の秘計の
+		-- 枚が大きく戦場を覆うと報告した）。ほかと違い、縮める前の大きさでなく実際の画面のピクセルで、倍率を掛けずに出す
+		-- （大きい画面では上の 140x96 がそのまま出ていた）。中の並びは名前を 20、「済」を 14 ピクセルにして余白を詰めた
+		-- 小さい枚（HikeiMai.touchNakamiOf。スマホの枚の見た目のまま）で、幅は一番長い名前（3文字）に左右の余白を足した幅。
+		-- 指で押せる大きさ（SmallScreen 節の MinTouchSize）を下回らない。通常の枚に倍率を掛けた大きさより幅も高さも小さく
+		-- ならない画面では、通常の枚のまま（TouchLayout.hikeiChiisaiOf）。仮の値
+		TabletHikeiWidth = 88,
+		TabletHikeiHeight = 56,
 		-- タッチの配置で積む秘計の知らせの数の上限（超えたら古いものから消す）。知らせは文字が読めるよう
 		-- ほかの部品ほど縮めないので（SmallScreen 節の MinTextSize）、積む数を減らしてボタンと重ねない
 		HikeiNoticeMax = 1,
@@ -4481,7 +4491,9 @@ local Config: Config = {
 		-- タッチの端末で、安全な範囲の短い辺がこれに満たない画面をスマホの小さい画面（SmallScreen.isSumaho）とし、ミニマップの
 		-- 下の武将の詳細の2段を出さず、中にいる拠点の固定札を省スペース版にする（#119 の PM判断 2026-10-24 15:45）。幅だけでは
 		-- 決めないので、幅 1000 に満たない小さいタブレット（900x700 など）はスマホにしない。機種を見分ける値でなく、表示の
-		-- 範囲から決める仮の値。上の Width・Height（ロビーなどを詰めて並べる小さい画面）とは別に決める
+		-- 範囲から決める仮の値。上の Width・Height（ロビーなどを詰めて並べる小さい画面）とは別に決める。
+		-- タッチの端末で短い辺がこれ以上の画面はタブレット（SmallScreen.isTablet）とし、詳細の2段を出さず、左上の秘計の枚を
+		-- 小さくする（#119 の PM判断 2026-10-31。固定札とワールドの名札はスマホ扱いにしない）
 		SumahoShortSide = 480,
 		Margin = 8, -- 小さい画面での、画面の端と部品の間の余白
 		Gap = 8, -- 小さい画面での、部品どうしの間隔

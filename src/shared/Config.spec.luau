@@ -2199,6 +2199,8 @@ local SNAPSHOT = {
 		OugiSize = 94,
 		HikeiWidth = 140,
 		HikeiHeight = 96,
+		TabletHikeiWidth = 88,
+		TabletHikeiHeight = 56,
 		HikeiNoticeMax = 1,
 	},
 	SmallScreen = {

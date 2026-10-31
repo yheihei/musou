@@ -10,7 +10,11 @@
 -- - 下の段は、ジャンプボタンの左に通常攻撃、その左にチャージ攻撃。通常攻撃の上端はジャンプボタンの上端にそろえる
 --   （下の余白に収まらなければ上げる）
 -- - 上の段は、右からガードと奥義。ジャンプボタンの上（ミニマップの下）に置き、入らなければ通常攻撃の上に置く
--- - 秘計の枚は、左上へ移した撃破数（HUD）の下に、枚の順に横に並べる
+-- - 秘計の枚は、左上へ移した撃破数（HUD）の下に、枚の順に横に並べる。タブレット（SmallScreen.isTablet）では、名前と「済」を
+--   残して余白と幅を詰めた小さい枚（Config.luau の TouchControls 節の TabletHikeiWidth x TabletHikeiHeight。実際の画面の
+--   ピクセルで、倍率を掛けない）にする（#119 の PM判断 2026-10-31。本人がタブレットで、左上の秘計の枚が大きく戦場を覆うと
+--   報告した。大きい画面では倍率が 1 で、通常の 140x96 がそのまま出ていた）。枚どうしの間（Gap）と押せる大きさは変えず、
+--   ほかの部品の倍率と配置も変えない（hikeiChiisaiOf）
 -- - ほかの戦闘の画面の部品（screensOf）と、標準のサムスティックを出す範囲とは Gap 以上あける。
 --   秘計の枚だけは、低い画面で最小寸法を保つためにサムスティックの範囲への余白を詰めてよい（範囲には重ねない）
 -- - 戦闘中の台詞と秘計の知らせは、文字が読める下限（SmallScreen.withReadableFloor）を下回るほどは縮めないので、
@@ -29,7 +33,12 @@
 --   sumaho を渡す）。出さない詳細はほかの部品の置き場所の障害物にも空白にもしない（固定札と節目の大見出しは詳細の無い画面として
 --   置く）。ただし固定札は、空いた場所を大きい札で埋めないよう、通常の固定札を試さずに省スペース版だけを置く（#119 の PM判断
 --   2026-10-24 15:45。PC の配置の pcKoteiFudaOf も同じ）。ボタン・台詞・秘計の知らせの配置は詳細で変えないので、そのまま。
---   タブレットと PC の詳細と固定札は今のまま
+--   PC の詳細と固定札は今のまま
+-- - タブレット（SmallScreen.isTablet。タッチの端末で、スマホの小さい画面でない画面）でも、詳細の2段を置ける場合も出さない
+--   （#119 の PM判断 2026-10-31。本人がタブレットで、スマホと同じく右上の情報を出さないよう求めた。compute と pcButaiShosaiOf に
+--   tablet を渡す。ゲームパッドをつないで PC の配置になっても出さない）。スマホの小さい画面と違い、固定札は詳細を出す画面と
+--   同じに置き（通常の固定札を先に試し、出さない詳細の範囲も避ける。消した詳細の空白を別の札で埋めない。pcKoteiFudaOf と
+--   GekihaEnshutsu の PC の節目の大見出しにも tablet を渡さない）、ミニマップ・秘計の知らせ・ボタン・台詞もそのまま
 -- - タッチの配置でない画面（PC）の詳細（pcButaiShosaiOf）も、ほかの PC の画面の部品（pcScreensOf）と重なるなら出さない。
 --   ミニマップの下に縮めずに置き、通常の2段が入らない窓（右下の秘計の枚を出していれば高さ 644 ピクセルより低い窓。出して
 --   いなければ連続撃破の帯と重なる 582 より低い窓）では省スペースの2段にし、それも入らない高さの足りない窓（右下の秘計の
@@ -120,6 +129,14 @@ export type Layout = {
 	koteiFudaBasho: KoteiFudaBasho?,
 	koteiFudaScale: number,
 	koteiFudaCompact: boolean,
+	-- 秘計の枚の中の大きさ（枚の UIScale を掛ける前）と、枚の UIScale と、タブレットの小さい枚か（hikeiChiisaiOf）。
+	-- 通常の枚は hikei の大きさ（設計の大きさ）を戦闘の画面の倍率で縮め、小さい枚は実際の画面のピクセルの
+	-- TabletHikeiWidth x TabletHikeiHeight を縮めずに出す（hikei の範囲は、その大きさを設計の大きさに直した値）。
+	-- どちらも hikeiMaiWidth * hikeiMaiScale が実際の画面の枚の幅（hikei の幅 * scale）になる
+	hikeiMaiWidth: number,
+	hikeiMaiHeight: number,
+	hikeiMaiScale: number,
+	hikeiChiisai: boolean,
 	-- 全部のボタンと台詞が画面に収まり、ほかの部品と重ならないか
 	fits: boolean,
 }
@@ -282,6 +299,18 @@ end
 function TouchLayout.gekihasuOf(params: Config.TouchControlsSection?): Rect
 	local p = params or Config.TouchControls
 	return rect(p.Margin, BATTLE_STATUS_TOP, GEKIHASU_WIDTH, GEKIHASU_HEIGHT)
+end
+
+-- タブレット（SmallScreen.isTablet）の小さい秘計の枚にするか（#119 の PM判断 2026-10-31）。scale は戦闘の画面の倍率。
+-- タブレットで、Config.luau の TouchControls 節の TabletHikeiWidth x TabletHikeiHeight（実際の画面のピクセル）が、通常の枚に
+-- 倍率を掛けた大きさ（HikeiWidth x HikeiHeight の scale 倍）より幅も高さも小さいとき。通常の枚がもう小さい画面（倍率が
+-- 0.63 以下）は、通常の枚のまま
+function TouchLayout.hikeiChiisaiOf(scale: number, tablet: boolean?, params: Config.TouchControlsSection?): boolean
+	if not tablet then
+		return false
+	end
+	local p = params or Config.TouchControls
+	return p.TabletHikeiWidth < p.HikeiWidth * scale and p.TabletHikeiHeight < p.HikeiHeight * scale
 end
 
 -- タッチの配置での秘計の枚の範囲（設計の大きさ）。左上の撃破数の下に、枚の順に横に並べる
@@ -533,14 +562,16 @@ end
 -- （通常の2段を先）にし、置ける形が無ければ nil（出さない）。ただしタッチの配置（compute）と同じく、通常の2段で中にいる拠点の
 -- 固定札が通常の形で置けなくなり、省スペースの2段なら置けるなら（置けなくなるなら、省スペース版でも置けるなら）、省スペースの
 -- 2段にする（#180 の固定札の形を、詳細の2段で落とさない。固定札は再出撃の保護の間に寄せる高さ HUD_LIFT で測る）。
--- sumaho（SmallScreen.isSumaho。スマホにゲームパッドをつないで PC の配置になったとき）なら、置けても nil
+-- sumaho（SmallScreen.isSumaho。スマホにゲームパッドをつないで PC の配置になったとき）か tablet（SmallScreen.isTablet。
+-- タブレットにゲームパッドをつないだとき。#119 の PM判断 2026-10-31）なら、置けても nil
 function TouchLayout.pcButaiShosaiOf(
 	width: number,
 	height: number,
 	hikeiCount: number,
-	sumaho: boolean?
+	sumaho: boolean?,
+	tablet: boolean?
 ): (Rect?, boolean)
-	if sumaho then
+	if sumaho or tablet then
 		return nil, false
 	end
 	local koho = pcShosaiKohoOf(width, height, hikeiCount)
@@ -568,7 +599,8 @@ end
 -- （0 なら保護を出さない画面として測る。確かめる用）。通常の固定札をどこにも置けなければ、省スペース版の固定札を同じ順で
 -- 試す。3つ目の返り値は省スペース版を置いたか。どちらも置けなければ nil。sumaho（スマホの小さい画面。スマホにゲームパッドを
 -- つないで PC の配置になったとき）なら、出さない詳細を避けず、通常の固定札を試さずに省スペース版だけを置く（#119 の PM判断
--- 2026-10-24 15:45。空いた場所を大きい札で埋めない）
+-- 2026-10-24 15:45。空いた場所を大きい札で埋めない）。タブレット（詳細を出さない）は渡さず、詳細を出す画面と同じに置く
+-- （出さない詳細の範囲も避ける。#119 の PM判断 2026-10-31）
 function TouchLayout.pcKoteiFudaOf(
 	width: number,
 	height: number,
@@ -654,12 +686,15 @@ end
 
 -- 実際の画面の大きさ（realWidth x realHeight）から、タッチの配置を決める。params を省くと Config.luau の TouchControls 節を使う。
 -- sumaho（SmallScreen.isSumaho。スマホの小さい画面）なら、見ている対象の詳細（2段）を置かない（butaiShosai を nil にし、
--- 固定札は詳細の無い画面として、省スペース版だけを置く）
+-- 固定札は詳細の無い画面として、省スペース版だけを置く）。tablet（SmallScreen.isTablet。タブレット）なら、詳細の2段を置かず
+-- （固定札は詳細を出す画面と同じに置く）、秘計の枚を小さい枚にする（hikeiChiisaiOf。#119 の PM判断 2026-10-31）。
+-- どちらも渡したときはスマホの小さい画面にする
 function TouchLayout.compute(
 	realWidth: number,
 	realHeight: number,
 	params: Config.TouchControlsSection?,
-	sumaho: boolean?
+	sumaho: boolean?,
+	tablet: boolean?
 ): Layout
 	local p = table.clone(params or Config.TouchControls)
 	local scale = TouchLayout.scaleOf(realWidth, realHeight, p)
@@ -672,6 +707,14 @@ function TouchLayout.compute(
 	p.OugiSize = math.max(p.OugiSize, minButton)
 	p.HikeiWidth = math.max(p.HikeiWidth, minButton)
 	p.HikeiHeight = math.max(p.HikeiHeight, minButton)
+	-- タブレットの小さい秘計の枚は、実際の画面のピクセルの大きさを縮める前の大きさに直して並べる。押せる大きさは
+	-- TabletHikeiWidth・TabletHikeiHeight が下回らない（TouchLayout.spec）。秘計の知らせの幅とほかの部品が避ける範囲もこの大きさで決める
+	local tabletOnly = tablet == true and not sumaho
+	local hikeiChiisai = TouchLayout.hikeiChiisaiOf(scale, tabletOnly, p)
+	if hikeiChiisai then
+		p.HikeiWidth = p.TabletHikeiWidth / scale
+		p.HikeiHeight = p.TabletHikeiHeight / scale
+	end
 	local width, height = realWidth / scale, realHeight / scale
 	local realJump = TouchLayout.jumpOf(realWidth, realHeight)
 	local jump = rect(realJump.x / scale, realJump.y / scale, realJump.width / scale, realJump.height / scale)
@@ -752,7 +795,9 @@ function TouchLayout.compute(
 			ok = false
 		end
 		for other = index + 1, #placed do
-			if TouchLayout.overlaps(r, placed[other], gap) then
+			-- 秘計の枚どうしはちょうど Gap あけて並ぶ。タブレットの小さい枚は設計の大きさが整数でないので、計算の誤差で
+			-- 重なるとみなさないよう、わずかに狭く測る
+			if TouchLayout.overlaps(r, placed[other], gap - GAP_TOLERANCE) then
 				ok = false
 			end
 		end
@@ -875,6 +920,12 @@ function TouchLayout.compute(
 	end
 	local shosai = if chosen then chosen.rect else nil
 	local shosaiCompact = if chosen then chosen.compact else false
+	-- タブレットでは、詳細の2段を置ける画面でも出さない（#119 の PM判断 2026-10-31）。固定札は上で、詳細を出す画面と同じに
+	-- 置いた（通常の固定札を先に試し、出さない詳細の範囲も避ける。消した詳細の空白を別の札で埋めない）
+	if tabletOnly then
+		shosai = nil
+		shosaiCompact = false
+	end
 
 	return {
 		scale = scale,
@@ -898,6 +949,10 @@ function TouchLayout.compute(
 		koteiFudaBasho = koteiBasho,
 		koteiFudaScale = koteiScale,
 		koteiFudaCompact = koteiCompact,
+		hikeiMaiWidth = if hikeiChiisai then p.TabletHikeiWidth else p.HikeiWidth,
+		hikeiMaiHeight = if hikeiChiisai then p.TabletHikeiHeight else p.HikeiHeight,
+		hikeiMaiScale = if hikeiChiisai then 1 else scale,
+		hikeiChiisai = hikeiChiisai,
 		fits = ok,
 	}
 end
@@ -905,9 +960,13 @@ end
 -- 前の配置 previous（まだ無ければ nil）から次の配置 placement へ替えるとき、置き直さなくてよいか（Ui.setTouchLayout）。
 -- 同じ大きさでも、スマホの小さい画面かが変わると、詳細の2段を置くかと、中にいる拠点の固定札の置き場所と省スペース版かが
 -- 変わる。詳細の2段がどちらも無い画面（600x370 など）でも固定札は変わるので、固定札の範囲と形も比べる（#119。戦闘中に
--- 窓口の SetSumaho を切り替えたとき、固定札を前の位置と形のまま残さない）
+-- 窓口の SetSumaho を切り替えたとき、固定札を前の位置と形のまま残さない）。タブレットかが変わると秘計の枚の大きさも
+-- 変わるので比べる（墨帯と連続撃破の札が避ける枚を、前の大きさのまま残さない。#119 の PM判断 2026-10-31）
 function TouchLayout.sameHaichi(previous: Layout?, placement: Layout): boolean
 	if previous == nil or previous.width ~= placement.width or previous.height ~= placement.height then
+		return false
+	end
+	if previous.hikeiChiisai ~= placement.hikeiChiisai then
 		return false
 	end
 	if (previous.butaiShosai == nil) ~= (placement.butaiShosai == nil) then

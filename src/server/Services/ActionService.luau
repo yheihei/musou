@@ -57,6 +57,9 @@
 --   （SmallScreen.SUMAHO_ATTRIBUTE）に書く（Studio で端末を替えずに確かめる用）
 -- - 窓口の SetCameraMode で、本人の標準のカメラの動かし方（Player の DevComputerCameraMode・DevTouchCameraMode）を Follow か
 --   Classic に決める（Studio のキーボードとマウスで、タッチの端末の既定の Follow のカメラを確かめる用。#56 のガードの向き合わせ）
+-- - 窓口の SetTablet で、本人の画面をタブレット（SmallScreen.isTablet。ミニマップの下の武将の詳細の2段を出さず、左上の秘計の枚を
+--   小さくする画面。#119 の PM判断 2026-10-31）とみなすかを Player の Attribute（SmallScreen.TABLET_ATTRIBUTE）に書く
+--   （Studio のデバイスエミュレーターを替えられないので、端末を替えずに確かめる用）
 -- - 窓口の SetInputKind で、本人の画面のボタン表記とゲームパッドで選ぶボタンの扱いを決める入力の種類を、Player の Attribute
 --   （InputMap.KIND_ATTRIBUTE）に書く（Studio の模擬入力はキーボード扱いで届くので、ゲームパッドの画面を確かめる用）
 -- - 窓口の DumpMotions で、モーションの取得元（Motions.luau の MeshySources。Meshy のクリップと区間）と、
@@ -842,6 +845,24 @@ local function registerDebugCommands()
 				error(`follow・classic・auto のどれかで指定する（{tostring(value)}）`, 0)
 			end
 			return `{player.Name} の標準のカメラの動かし方を {player.DevComputerCameraMode.Name}（タッチ {player.DevTouchCameraMode.Name}）にした`
+		end
+	)
+	DebugCommand.register(
+		"SetTablet",
+		"<プレイヤー名> <on|off|auto>",
+		"本人の画面をタブレット（ミニマップの下の武将の詳細の2段を出さず、左上の秘計の枚を名前と「済」を残した小さい枚にする画面。"
+			.. "中にいる拠点の固定札とワールドの名札は今のまま）とみなすかを決める。on はいつも、off は決してタブレットとみなさず、"
+			.. "auto は端末で決める（タッチの端末で、安全な範囲の短い辺が 480 以上。Studio は SetTouchControls が on の間だけ"
+			.. "タッチの端末）。スマホの小さい画面（SetSumaho）が先で、スマホの小さい画面の間は on でもタブレットにしない。"
+			.. "操作ボタンを出すか（SetTouchControls）とは別",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			local mode = TouchControls.parseMode(value)
+			if not mode then
+				error(`on・off・auto のどれかで指定する（{tostring(value)}）`, 0)
+			end
+			player:SetAttribute(SmallScreen.TABLET_ATTRIBUTE, mode)
+			return `{player.Name} のタブレットの判断を {mode} にした`
 		end
 	)
 	DebugCommand.register(

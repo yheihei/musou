@@ -14,6 +14,10 @@
 -- - スマホの秘計の枚（TouchControlsController。名前だけの大きい枚）の使用済みも、名前の下に同じ短い「済」の印を小さい札で出す
 --   （touchSumiOf。#182 の PM判断 10/22 朝に、原案との差として直した）。自分の秘計を使った枚は PC と同じく金に光らせて引き、
 --   「済」を判子のように広げてから戻す（sumiPopOf に枚の大きさを渡す。枚の大きさと位置は変えない）
+-- - スマホの秘計の枚の中の並び（名前の欄と「済」の札。touchNakamiOf）は、通常の枚では名前を上に大きく、「済」を下の真ん中に置く。
+--   タブレットの小さい枚（TouchLayout の hikeiChiisai。#119 の PM判断 2026-10-31）は、同じ上下の並びのまま、名前と「済」の文字と
+--   上下の余白を詰める（名前 20・「済」14 ピクセル。読める下限を下回らない）。使用済みの見分け（暗い地・灰色の名前・斜めの線・
+--   「済」）は通常の枚と同じ
 
 local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
@@ -62,14 +66,36 @@ local KEY_PADDING = 8
 -- 名前の欄の高さ
 local NAME_HEIGHT = 24
 
--- スマホの秘計の枚の「済」の札の文字の大きさの基（縮めない画面での大きさ。前の「使用済み」の文字と同じ）と、枚の名前の欄の下端
--- （TouchControlsController の HIKEI_NAME_Y + HIKEI_NAME_HEIGHT。札はこれより下に置く）
+-- スマホの秘計の枚の「済」の札の文字の大きさの基（縮めない画面での大きさ。前の「使用済み」の文字と同じ）と、枚の名前の欄の
+-- 上端と高さと下端（札はこれより下に置く）と、名前の文字の大きさ（Ui.TextSize.Title と同じ値）
 HikeiMai.TOUCH_SUMI_SIZE = 18
-HikeiMai.TOUCH_NAME_BOTTOM = 54
+HikeiMai.TOUCH_NAME_Y = 10
+HikeiMai.TOUCH_NAME_HEIGHT = 44
+HikeiMai.TOUCH_NAME_BOTTOM = HikeiMai.TOUCH_NAME_Y + HikeiMai.TOUCH_NAME_HEIGHT
+HikeiMai.TOUCH_NAME_SIZE = 32
 -- スマホの「済」の札の、文字の左右と上下の余白と、枚の下端からの離れ
 local TOUCH_SUMI_PADDING_X = 6
 local TOUCH_SUMI_PADDING_Y = 2
 local TOUCH_SUMI_BOTTOM = 6
+-- タブレットの小さい枚（#119 の PM判断 2026-10-31）の名前の文字の大きさ・名前の欄の上端と高さ、「済」の札の文字の大きさの基と
+-- 枚の下端からの離れ（実際の画面のピクセル。枚は縮めずに出す）。札の文字の左右と上下の余白は通常の枚と同じ
+HikeiMai.CHIISAI_NAME_SIZE = 20
+HikeiMai.CHIISAI_NAME_Y = 6
+HikeiMai.CHIISAI_NAME_HEIGHT = 24
+HikeiMai.CHIISAI_SUMI_SIZE = 14
+local CHIISAI_SUMI_BOTTOM = 6
+
+-- スマホの秘計の枚の中の並び（枚の中の位置。枚の UIScale を掛ける前）
+export type TouchNakami = {
+	-- 名前の欄と文字の大きさ
+	name: Rect,
+	nameSize: number,
+	-- 使用済みの「済」の札と文字の大きさ
+	sumi: Rect,
+	sumiSize: number,
+	-- 使用済みの斜めの線の高さ（名前の欄の真ん中）
+	senY: number,
+}
 
 local function rect(x: number, y: number, width: number, height: number): Rect
 	return { x = x, y = y, width = width, height = height }
@@ -111,6 +137,38 @@ function HikeiMai.touchSumiOf(cardWidth: number, cardHeight: number, layoutScale
 	local width = size + TOUCH_SUMI_PADDING_X * 2
 	local height = size + TOUCH_SUMI_PADDING_Y * 2
 	return size, rect((cardWidth - width) / 2, cardHeight - TOUCH_SUMI_BOTTOM - height, width, height)
+end
+
+-- スマホの秘計の枚（中の大きさ cardWidth x cardHeight を、枚の倍率 cardScale で縮めて出す）の、名前の欄と「済」の札の並び。
+-- chiisai（TouchLayout の hikeiChiisai。タブレットの小さい枚）でなければ、名前を上端 TOUCH_NAME_Y から高さ TOUCH_NAME_HEIGHT の
+-- 欄に TOUCH_NAME_SIZE で、「済」の札を touchSumiOf で置く（今までの並び）。chiisai なら、名前を CHIISAI_NAME_SIZE で
+-- CHIISAI_NAME_Y からの欄に、「済」の札を CHIISAI_SUMI_SIZE を基に（読める下限を下回らない大きさまで上げて）枚の下の真ん中に
+-- 置き、上下の余白を詰める。名前の欄の左右の余白は小さい札の余白（HudKankaku.FudaYoko）
+function HikeiMai.touchNakamiOf(cardWidth: number, cardHeight: number, cardScale: number, chiisai: boolean): TouchNakami
+	local padX = HudKankaku.FudaYoko
+	if not chiisai then
+		local sumiSize, sumi = HikeiMai.touchSumiOf(cardWidth, cardHeight, cardScale)
+		return {
+			name = rect(padX, HikeiMai.TOUCH_NAME_Y, cardWidth - padX * 2, HikeiMai.TOUCH_NAME_HEIGHT),
+			nameSize = HikeiMai.TOUCH_NAME_SIZE,
+			sumi = sumi,
+			sumiSize = sumiSize,
+			senY = HikeiMai.TOUCH_NAME_Y + HikeiMai.TOUCH_NAME_HEIGHT / 2,
+		}
+	end
+	local sumiSize = HikeiMai.CHIISAI_SUMI_SIZE
+	if cardScale > 0 then
+		sumiSize = math.max(sumiSize, math.ceil(Config.SmallScreen.MinTextSize / cardScale))
+	end
+	local sumiWidth = sumiSize + TOUCH_SUMI_PADDING_X * 2
+	local sumiHeight = sumiSize + TOUCH_SUMI_PADDING_Y * 2
+	return {
+		name = rect(padX, HikeiMai.CHIISAI_NAME_Y, cardWidth - padX * 2, HikeiMai.CHIISAI_NAME_HEIGHT),
+		nameSize = HikeiMai.CHIISAI_NAME_SIZE,
+		sumi = rect((cardWidth - sumiWidth) / 2, cardHeight - CHIISAI_SUMI_BOTTOM - sumiHeight, sumiWidth, sumiHeight),
+		sumiSize = sumiSize,
+		senY = HikeiMai.CHIISAI_NAME_Y + HikeiMai.CHIISAI_NAME_HEIGHT / 2,
+	}
 end
 
 -- 入力の表記 keyText と名前 nameText の枚の並び。枚の内側の余白は小さい札の余白（HudKankaku.FudaYoko・FudaTate）、

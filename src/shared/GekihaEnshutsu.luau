@@ -957,7 +957,9 @@ end
 
 -- PC の窓で、大見出しが避ける部品。PC の部品（TouchLayout.pcScreensOf。右下の一群の連続撃破の帯も）、見ている味方部隊の詳細、
 -- 中にいる拠点の固定札。lift が 0 より大きければ（再出撃の保護の間）、保護の表示と、上へ寄せた台詞も避ける。sumaho
--- （SmallScreen.isSumaho。スマホの小さい画面）なら、出さない詳細は避けない（#119 の PM判断 2026-10-24 13:41）
+-- （SmallScreen.isSumaho。スマホの小さい画面）なら、出さない詳細は避けない（#119 の PM判断 2026-10-24 13:41）。
+-- タブレット（SmallScreen.isTablet）は詳細を出さなくても渡さず、今までどおり詳細の範囲を避ける（消した詳細の空白を大見出しで
+-- 埋めない。#119 の PM判断 2026-10-31）
 function GekihaEnshutsu.pcObstaclesOf(
 	width: number,
 	height: number,
@@ -1077,6 +1079,8 @@ function GekihaEnshutsu.touchObstaclesOf(layout: TouchLayout.Layout, lift: numbe
 		table.insert(obstacles, card)
 	end
 	local screens = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale)
+	-- 秘計の知らせの並びは、左の秘計の枚の大きさで幅が変わる（タブレットの小さい枚。#119 の PM判断 2026-10-31）ので、配置の値を使う
+	screens.HikeiNotice = layout.hikeiNotice
 	for _, screen in screens do
 		table.insert(obstacles, screen)
 	end

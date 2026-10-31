@@ -16,6 +16,12 @@
 --   Ui.setSumaho で知らせ、タッチの配置にも渡す（#119 の PM判断 2026-10-24 13:41・15:45。ミニマップの下の詳細の2段を出さず、
 --   中にいる拠点の固定札を省スペース版にする画面。操作ボタンを出していないときも決める。窓口の SetSumaho（Player の
 --   Attribute の Sumaho）で決められる）
+-- - タブレットか（SmallScreen.isTablet。タッチの端末で、スマホの小さい画面でない画面）も同じく決め、Ui.setTablet で知らせ、
+--   タッチの配置にも渡す（#119 の PM判断 2026-10-31。ミニマップの下の詳細の2段を出さず、左上の秘計の枚を、名前と「済」を残して
+--   余白と幅を詰めた小さい枚にする。大きさは Config.luau の TouchControls 節の TabletHikeiWidth x TabletHikeiHeight で、
+--   中の並びは HikeiMai.touchNakamiOf。押せる範囲は見える枚と同じで、透明な広い範囲を残さない。固定札とワールドの名札は
+--   スマホ扱いにしない。窓口の SetTablet（Player の Attribute の Tablet）で決められる）。確認用に、PlayerGui.TouchControls の
+--   Attribute の Sumaho・Tablet・HikeiChiisai に書く
 -- - ボタンは押した瞬間に送る。通常攻撃とガードは、押した指を離すまで続く（指がボタンの外へずれても続ける）。
 --   キーやゲームパッドと一緒に押していれば、指を離してもキーの分で続く（InputController が入力ごとに覚える）。
 --   ボタンを隠したとき・窓の焦点が外れたとき（アプリを裏へ回した）・Roblox のメニューを開いたときは、押している指は
@@ -101,10 +107,6 @@ type View = {
 	-- 離したときに呼ぶ（押している間続く操作だけ）
 	onRelease: (() -> ())?,
 }
-
--- 秘計の枚の名前の上端と高さ（設計の大きさのピクセル）。使用済みの斜めの線は名前の真ん中を切る
-local HIKEI_NAME_Y = 10
-local HIKEI_NAME_HEIGHT = 44
 
 -- 秘計の枚1つ
 type HikeiCard = {
@@ -299,7 +301,8 @@ local function buildGui()
 			InputController.hikei(slot)
 		end)
 		view.button.Visible = false
-		-- 名前は PC の秘計の枚と同じ暗い縁取り。枚の内側の左右は小さい札の余白（HudKankaku.FudaYoko）
+		-- 名前は PC の秘計の枚と同じ暗い縁取り。枚の内側の左右は小さい札の余白（HudKankaku.FudaYoko）。名前の欄・「済」の札・
+		-- 斜めの線の位置と大きさは applyLayout が枚の形（HikeiMai.touchNakamiOf）で決める
 		-- 自分の秘計を使ったときに枚を金に光らせる地（PC の枚と同じ。名前と印の下に描く。入力は受け取らない）
 		local hikari = Ui.create("Frame", {
 			Name = "Hikari",
@@ -314,10 +317,10 @@ local function buildGui()
 		}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, HudIsho.Mai.Kado) }) })
 		local name = Ui.text({
 			Name = "HikeiName",
-			Position = UDim2.fromOffset(HudKankaku.FudaYoko, HIKEI_NAME_Y),
-			Size = UDim2.new(1, -HudKankaku.FudaYoko * 2, 0, HIKEI_NAME_HEIGHT),
+			Position = UDim2.fromOffset(HudKankaku.FudaYoko, HikeiMai.TOUCH_NAME_Y),
+			Size = UDim2.new(1, -HudKankaku.FudaYoko * 2, 0, HikeiMai.TOUCH_NAME_HEIGHT),
 			Font = Ui.Font.Heavy,
-			TextSize = Ui.TextSize.Title,
+			TextSize = HikeiMai.TOUCH_NAME_SIZE,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			ZIndex = 2,
 			Parent = view.button,
@@ -348,7 +351,7 @@ local function buildGui()
 		-- 使用済みの印。名前の真ん中を左下から右上へ斜めに切る線（PC の秘計の枚と同じ。入力は受け取らない）
 		local sen = HudIsho.kirikomi({
 			Name = "UsedSen",
-			Position = UDim2.new(0.5, 0, 0, HIKEI_NAME_Y + HIKEI_NAME_HEIGHT / 2),
+			Position = UDim2.new(0.5, 0, 0, HikeiMai.TOUCH_NAME_Y + HikeiMai.TOUCH_NAME_HEIGHT / 2),
 			Size = UDim2.new(1, -8, 0, 2),
 			ZIndex = 2,
 			Visible = false,
@@ -396,24 +399,40 @@ local function place(view: View, rect: TouchLayout.Rect, scale: number)
 	view.button.Size = UDim2.fromOffset(rect.width, rect.height)
 end
 
--- 画面の大きさから配置を決めてボタンを置き、配置を返す。sumaho（スマホの小さい画面）なら、配置に詳細の2段を置かない
-local function applyLayout(sumaho: boolean): TouchLayout.Layout
+-- 秘計の枚を、設計の大きさの位置 rect の、実際の画面の位置に置く。枚の中の大きさ（hikeiMaiWidth x hikeiMaiHeight）を枚の倍率
+-- （hikeiMaiScale）で縮める。タブレットの小さい枚は、実際の画面のピクセルの大きさを倍率 1 で出す（見える枚と押せる範囲は同じ）
+local function placeHikei(view: View, rect: TouchLayout.Rect, layout: TouchLayout.Layout)
+	view.scaler.Scale = layout.hikeiMaiScale
+	view.button.Position = UDim2.fromOffset(rect.x * layout.scale, rect.y * layout.scale)
+	view.button.Size = UDim2.fromOffset(layout.hikeiMaiWidth, layout.hikeiMaiHeight)
+end
+
+-- 画面の大きさから配置を決めてボタンを置き、配置を返す。sumaho（スマホの小さい画面）なら、配置に詳細の2段を置かない。
+-- tablet（タブレット）なら、配置に詳細の2段を置かず、秘計の枚を小さい枚にする
+local function applyLayout(sumaho: boolean, tablet: boolean): TouchLayout.Layout
 	local size = screen.AbsoluteSize
-	local layout = TouchLayout.compute(size.X, size.Y, nil, sumaho)
+	local layout = TouchLayout.compute(size.X, size.Y, nil, sumaho, tablet)
 	place(attack, layout.attack, layout.scale)
 	place(chargeKogeki, layout.chargeKogeki, layout.scale)
 	place(guard, layout.guard, layout.scale)
 	place(ougi, layout.ougi, layout.scale)
+	local w, h = layout.hikeiMaiWidth, layout.hikeiMaiHeight
+	-- 名前の欄と「済」の札は枚の形で決める。「済」は縮めた画面でも読める大きさにして名前の下に置く（真ん中を要にする）。
+	-- 判子を広げる倍率は枚に収まるまで
+	local nakami = HikeiMai.touchNakamiOf(w, h, layout.hikeiMaiScale, layout.hikeiChiisai)
+	local sumi = nakami.sumi
 	for slot, card in hikeiCards do
-		local rect = layout.hikei[slot]
-		place(card.view, rect, layout.scale)
-		-- 「済」の札は、縮めた画面でも読める大きさにして名前の下に置く（真ん中を要にする）。判子を広げる倍率は枚に収まるまで
-		local textSize, sumi = HikeiMai.touchSumiOf(rect.width, rect.height, layout.scale)
-		card.used.TextSize = textSize
+		placeHikei(card.view, layout.hikei[slot], layout)
+		card.name.Position = UDim2.fromOffset(nakami.name.x, nakami.name.y)
+		card.name.Size = UDim2.new(1, -nakami.name.x * 2, 0, nakami.name.height)
+		card.name.TextSize = nakami.nameSize
+		card.sen.Position = UDim2.new(0.5, 0, 0, nakami.senY)
+		card.used.TextSize = nakami.sumiSize
 		card.used.Position = UDim2.fromOffset(sumi.x + sumi.width / 2, sumi.y + sumi.height / 2)
 		card.used.Size = UDim2.fromOffset(sumi.width, sumi.height)
-		card.sumiPop = HikeiMai.sumiPopOf(sumi, rect.width, rect.height)
+		card.sumiPop = HikeiMai.sumiPopOf(sumi, w, h)
 	end
+	screen:SetAttribute("HikeiChiisai", layout.hikeiChiisai)
 	if not layout.fits and size.X > 0 and size.Y > 0 and warnedSize ~= size then
 		warnedSize = size
 		warn(`TouchControlsController: タッチの操作ボタンが画面（{size.X}x{size.Y}）に収まらない`)
@@ -439,7 +458,9 @@ end
 -- Ui.setTouchInput で知らせる（イベントシーンのスキップのボタンなど、戦闘の外の画面が使う）。
 -- スマホの小さい画面か（SmallScreen.isSumaho。タッチの端末で、安全な範囲の実際の大きさの短い辺が 480 未満）も決め、配置に使い、
 -- Ui.setSumaho で知らせる（#119 の PM判断 2026-10-24 13:41。ミニマップの下の詳細の2段を出さない。ゲームパッドに切り替えて
--- 操作ボタンを消しても同じ）。渡される PartyState は、続けて届いたときに最新でないことがあるので、最新の写しで決める
+-- 操作ボタンを消しても同じ）。タブレットか（SmallScreen.isTablet）も決め、配置に使い、Ui.setTablet で知らせる（#119 の PM判断
+-- 2026-10-31）。どちらもタッチの端末か（最後の入力の種類を見ない）と大きさで決めるので、マウスやゲームパッドを一度使っただけでは
+-- 替わらない。渡される PartyState は、続けて届いたときに最新でないことがあるので、最新の写しで決める
 local function refresh()
 	local state = PartyClient.get()
 	local me = PartyClient.me()
@@ -453,13 +474,13 @@ local function refresh()
 		EventSceneController.isPlaying()
 	)
 	local size = screen.AbsoluteSize
-	local sumaho = SmallScreen.isSumaho(
-		size.X,
-		size.Y,
-		TouchControls.isTouchDevice(mode, device),
-		player:GetAttribute(SmallScreen.SUMAHO_ATTRIBUTE)
-	)
-	local layout = applyLayout(sumaho)
+	local touchDevice = TouchControls.isTouchDevice(mode, device)
+	local sumaho = SmallScreen.isSumaho(size.X, size.Y, touchDevice, player:GetAttribute(SmallScreen.SUMAHO_ATTRIBUTE))
+	local tablet =
+		SmallScreen.isTablet(size.X, size.Y, touchDevice, player:GetAttribute(SmallScreen.TABLET_ATTRIBUTE), sumaho)
+	screen:SetAttribute("Sumaho", sumaho)
+	screen:SetAttribute("Tablet", tablet)
+	local layout = applyLayout(sumaho, tablet)
 	if not shown then
 		releaseAll()
 	end
@@ -467,6 +488,7 @@ local function refresh()
 	Ui.setTouchInput(TouchControls.isActive(mode, device))
 	Ui.setTouchLayout(shown, layout)
 	Ui.setSumaho(sumaho)
+	Ui.setTablet(tablet)
 end
 
 -- 奥義のボタンにストックの本数を出し、0 本なら暗くする。本数の札は、本数があれば金、0 本なら弱い金属の色にする
@@ -583,6 +605,7 @@ function TouchControlsController.start()
 	EventSceneController.stopped:Connect(refresh)
 	player:GetAttributeChangedSignal(TouchControls.ATTRIBUTE):Connect(refresh)
 	player:GetAttributeChangedSignal(SmallScreen.SUMAHO_ATTRIBUTE):Connect(refresh)
+	player:GetAttributeChangedSignal(SmallScreen.TABLET_ATTRIBUTE):Connect(refresh)
 	Ui.onInputKindChanged(refresh)
 	-- PreferredInput の無い Roblox では、変化の通知を作れない（最後の入力の種類の変化で決め直す）
 	local ok, signal = pcall(function()

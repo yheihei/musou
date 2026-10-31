@@ -251,6 +251,21 @@ local function sumaho(
 	return SmallScreen.isSumaho(width, height, TouchControls.isTouchDevice(mode or "Auto", d), override)
 end
 
+-- 端末 d の安全な範囲が width x height のとき、タブレットか（クライアントの TouchControlsController と同じ決め方。
+-- スマホの小さい画面の判断を先に決めて渡す）
+local function tabletOf(
+	d: TouchControls.Device,
+	width: number,
+	height: number,
+	mode: TouchControls.Mode?,
+	override: unknown?,
+	sumahoOverride: unknown?
+)
+	local touchDevice = TouchControls.isTouchDevice(mode or "Auto", d)
+	local judged = SmallScreen.isSumaho(width, height, touchDevice, sumahoOverride)
+	return SmallScreen.isTablet(width, height, touchDevice, override, judged)
+end
+
 -- スマホの小さい画面の判断（isSumaho）の代表の寸法（#119 の PM判断 2026-10-24 15:45 の確認条件。安全な範囲の大きさ）。
 -- 既出の iPhone・Android の横画面と、端末の画面全体（844x390・932x430）と、左右のノッチを除いた値
 local SUMAHO_PHONES = {
@@ -267,7 +282,8 @@ local SUMAHO_PHONES = {
 	{ name = "iPhone 14（左右のノッチとホームバーを除く）", width = 750, height = 369 },
 }
 
--- 詳細の2段を今までどおり出すタブレット（小さいタブレット・開いた折りたたみのスマホを含む。安全な範囲の大きさと画面全体）
+-- スマホの小さい画面にしないタブレット（小さいタブレット・開いた折りたたみのスマホを含む。安全な範囲の大きさと画面全体）。
+-- #119 の PM判断 2026-10-31 からは、タブレット（isTablet）として詳細の2段を出さない
 local SUMAHO_TABLETS = {
 	{ name = "900x700 のタブレット", width = 900, height = 700 },
 	{ name = "iPad", width = 1024, height = 768 },
@@ -351,7 +367,7 @@ test(
 )
 
 test(
-	"代表の寸法で、iPhone の横画面は詳細の2段なし・固定札は省スペース版、タブレットと狭い PC は2段も固定札も今のまま（#119 の PM判断 2026-10-24 15:45 の確認条件）",
+	"代表の寸法で、iPhone の横画面は詳細の2段なし・固定札は省スペース版、タブレットは詳細の2段なし・固定札の形は今のまま、狭い PC は2段も固定札も今のまま（#119 の PM判断 2026-10-24 15:45・2026-10-31 の確認条件）",
 	function()
 		local function sameRect(a: TouchLayout.Rect?, b: TouchLayout.Rect?): boolean
 			if a == nil or b == nil then
@@ -387,16 +403,33 @@ test(
 			local label = `{tablet.name}（{tablet.width}x{tablet.height}）`
 			local judged = sumaho(device(), tablet.width, tablet.height)
 			expect(judged).toBe(false)
-			local layout = TouchLayout.compute(tablet.width, tablet.height, nil, judged)
+			local isTablet = tabletOf(device(), tablet.width, tablet.height)
+			expect(isTablet).toBe(true)
+			local layout = TouchLayout.compute(tablet.width, tablet.height, nil, judged, isTablet)
+			-- タブレットの判断を足す前の配置（詳細の2段を出していた）
 			local before = TouchLayout.compute(tablet.width, tablet.height)
-			if layout.butaiShosai == nil then
-				error(`{label}: 詳細の2段を置かなかった`)
+			if before.butaiShosai == nil then
+				error(`{label}: 前の配置で詳細の2段を置いていなかった`)
 			end
+			if layout.butaiShosai ~= nil then
+				error(`{label}: タブレットで詳細の2段を置いた`)
+			end
+			-- 固定札はスマホ扱いにせず、通常の固定札のまま。出さない詳細の範囲も避ける（空白を札で埋めない）
 			if not layout.koteiFuda or layout.koteiFudaCompact then
 				error(`{label}: 通常の固定札でない`)
 			end
-			expect(sameRect(layout.butaiShosai, before.butaiShosai)).toBe(true)
-			expect(sameRect(layout.koteiFuda, before.koteiFuda)).toBe(true)
+			expect(layout.koteiFudaCompact).toBe(before.koteiFudaCompact)
+			if TouchLayout.overlaps(layout.koteiFuda :: TouchLayout.Rect, before.butaiShosai :: TouchLayout.Rect) then
+				error(`{label}: 固定札を出さない詳細の範囲に置いた`)
+			end
+			-- ゲームパッドをつないで PC の配置になっても、詳細の2段を出さず、固定札は今の PC の決まりのまま
+			for count = 0, 3 do
+				expect(TouchLayout.pcButaiShosaiOf(tablet.width, tablet.height, count, judged, isTablet)).toBe(nil)
+				local kotei, _, compact = TouchLayout.pcKoteiFudaOf(tablet.width, tablet.height, count, nil, judged)
+				local beforeKotei, _, beforeCompact = TouchLayout.pcKoteiFudaOf(tablet.width, tablet.height, count)
+				expect(sameRect(kotei, beforeKotei)).toBe(true)
+				expect(compact).toBe(beforeCompact)
+			end
 		end
 		-- 狭い PC（キーボードのある端末）。判断はスマホでなく、詳細の2段と固定札は今までの PC の決まりのまま
 		local pc = device({
@@ -408,8 +441,10 @@ test(
 		for _, size in { { 800, 600 }, { 800, 700 }, { 900, 700 }, { 1024, 640 }, { 1280, 720 } } do
 			local judged = sumaho(pc, size[1], size[2])
 			expect(judged).toBe(false)
+			local isTablet = tabletOf(pc, size[1], size[2])
+			expect(isTablet).toBe(false)
 			for count = 0, 3 do
-				local shosai, compact = TouchLayout.pcButaiShosaiOf(size[1], size[2], count, judged)
+				local shosai, compact = TouchLayout.pcButaiShosaiOf(size[1], size[2], count, judged, isTablet)
 				local beforeShosai, beforeCompact = TouchLayout.pcButaiShosaiOf(size[1], size[2], count)
 				expect(sameRect(shosai, beforeShosai)).toBe(true)
 				expect(compact).toBe(beforeCompact)
@@ -463,5 +498,108 @@ test(
 		expect(sumaho(device(), 750, 311, "Auto", "on")).toBe(true)
 		expect(sumaho(device(), 1024, 710, "Auto", "on")).toBe(false)
 		expect(SmallScreen.SUMAHO_ATTRIBUTE).toBe("Sumaho")
+	end
+)
+
+-- タブレット（isTablet）の代表の寸法（#119 の PM判断 2026-10-31 の確認条件。縦横の向きと、安全な範囲の大きさ）
+local TABLETS = {
+	{ name = "iPad Air の横画面", width = 1180, height = 820 },
+	{ name = "iPad Air の縦画面", width = 820, height = 1180 },
+	{ name = "iPad の横画面", width = 1024, height = 768 },
+	{ name = "iPad mini の縦画面", width = 744, height = 1133 },
+}
+
+test(
+	"タブレットの判断（isTablet）は、タッチの端末でスマホの小さい画面でない画面だけ。スマホと PC の窓はタブレットにしない（#119 の PM判断 2026-10-31）",
+	function()
+		local all = table.clone(TABLETS)
+		for _, tablet in SUMAHO_TABLETS do
+			table.insert(all, tablet)
+		end
+		for _, tablet in all do
+			if not tabletOf(device(), tablet.width, tablet.height) then
+				error(`{tablet.name}（{tablet.width}x{tablet.height}）をタブレットとみなさなかった`)
+			end
+			-- スマホの小さい画面の判断は変えない（ロビー・ワールドの名札・固定札の省スペース版はスマホ扱いにしない）
+			expect(sumaho(device(), tablet.width, tablet.height)).toBe(false)
+		end
+		for _, phone in SUMAHO_PHONES do
+			expect(sumaho(device(), phone.width, phone.height)).toBe(true)
+			if tabletOf(device(), phone.width, phone.height) then
+				error(`{phone.name}（{phone.width}x{phone.height}）をタブレットとみなした`)
+			end
+		end
+		-- 境目は SumahoShortSide（短い辺が 480 以上でタブレット、未満はスマホ）。幅だけでは決めない
+		local p = Config.SmallScreen
+		expect(tabletOf(device(), 999, p.SumahoShortSide)).toBe(true)
+		expect(tabletOf(device(), 999, p.SumahoShortSide - 1)).toBe(false)
+		expect(tabletOf(device(), p.SumahoShortSide, 1400)).toBe(true)
+		expect(tabletOf(device(), p.SumahoShortSide - 1, 1400)).toBe(false)
+		-- 解像度だけでは決めない。タッチの端末でない PC の窓（大きい窓も狭い窓も）と、キーボードのあるタッチの画面の PC は違う
+		local pc = device({
+			touchEnabled = false,
+			keyboardEnabled = true,
+			preferredInput = "KeyboardAndMouse",
+			lastInputKind = "Keyboard",
+		})
+		local touchPc = device({ keyboardEnabled = true })
+		for _, size in { { 1920, 1080 }, { 900, 500 }, { 1280, 720 }, { 1180, 820 }, { 800, 600 }, { 2560, 1440 } } do
+			expect(tabletOf(pc, size[1], size[2])).toBe(false)
+			expect(tabletOf(pc, size[1], size[2], "Off")).toBe(false)
+			expect(tabletOf(touchPc, size[1], size[2])).toBe(false)
+		end
+		-- 大きさが決まる前（0）はタブレットとみなさない
+		expect(tabletOf(device(), 0, 0)).toBe(false)
+		expect(tabletOf(device(), 0, 820)).toBe(false)
+	end
+)
+
+test(
+	"タブレットにゲームパッドをつないでも、マウスやキーボードの入力を一度使っても、タブレットのまま（最後の入力の種類を見ないので詳細が点滅しない）",
+	function()
+		for _, tablet in TABLETS do
+			local gamepad = device({ preferredInput = "Gamepad", lastInputKind = "Gamepad" })
+			expect(TouchControls.isActive("Auto", gamepad)).toBe(false)
+			expect(tabletOf(gamepad, tablet.width, tablet.height)).toBe(true)
+			-- 窓口の SetTouchControls で操作ボタンを消しても
+			expect(tabletOf(device(), tablet.width, tablet.height, "Off")).toBe(true)
+			-- タッチ・ゲームパッド・マウスとキーボードを行き来しても替わらない
+			for _, kind in { "Gamepad", "Touch", "Keyboard", "Touch", "Keyboard", "Gamepad" } do
+				local preferred = if kind == "Gamepad"
+					then "Gamepad"
+					elseif kind == "Touch" then "Touch"
+					else "KeyboardAndMouse"
+				local d = device({ lastInputKind = kind, preferredInput = preferred })
+				if not tabletOf(d, tablet.width, tablet.height) then
+					error(`{tablet.name}: 最後の入力が {kind} でタブレットでなくなった`)
+				end
+			end
+		end
+	end
+)
+
+test(
+	"窓口の SetTablet の On・Off は端末と大きさを問わず、スマホの小さい画面が先。Studio では SetTouchControls の On の間だけ端末で決める",
+	function()
+		expect(SmallScreen.TABLET_ATTRIBUTE).toBe("Tablet")
+		-- 開発者の Studio は TouchEnabled が true、KeyboardEnabled が false と報告する
+		local studio = device({ studio = true })
+		expect(tabletOf(studio, 1179, 819)).toBe(false)
+		expect(tabletOf(studio, 1179, 819, "Off")).toBe(false)
+		-- SetTouchControls で On にした Studio の窓（短い辺が 480 以上）はタブレット。SetTablet off で前の配置を見比べられる
+		expect(tabletOf(studio, 1179, 819, "On")).toBe(true)
+		expect(tabletOf(studio, 1179, 819, "On", "Off")).toBe(false)
+		expect(tabletOf(studio, 750, 311, "On")).toBe(false)
+		-- 窓口の SetTablet（Player の Attribute の Tablet）
+		expect(tabletOf(studio, 1179, 819, "Auto", "On")).toBe(true)
+		expect(tabletOf(device(), 1180, 820, "Auto", "Off")).toBe(false)
+		expect(tabletOf(device(), 1180, 820, "Auto", "Auto")).toBe(true)
+		expect(tabletOf(device(), 1180, 820, "Auto", "off")).toBe(true)
+		-- スマホの小さい画面（SetSumaho の On や小さい画面）なら、SetTablet の On でもタブレットにしない
+		expect(tabletOf(device(), 1180, 820, "Auto", "On", "On")).toBe(false)
+		expect(tabletOf(device(), 844, 390, "Auto", "On")).toBe(false)
+		-- SetSumaho の Off でスマホの小さい画面でなくした phone は、短い辺が足りないのでタブレットにもしない（前の PC 寄りの配置）
+		expect(tabletOf(device(), 844, 390, "Auto", nil, "Off")).toBe(false)
+		expect(tabletOf(device(), 844, 390, "Auto", "On", "Off")).toBe(true)
 	end
 )

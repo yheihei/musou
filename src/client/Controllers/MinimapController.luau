@@ -102,7 +102,10 @@
 --   2026-10-24 15:45）では、置ける画面でも詳細の2段を枠ごと出さない（#119 の PM判断 2026-10-24 13:41。本人がスマホで、右上の
 --   武将の詳細が戦場を覆うと報告した）。スマホにゲームパッドをつないで PC の配置になっても出さない。出さない詳細はほかの部品の障害物にも空白にもしない。
 --   画面上部の両軍の総兵力と士気・ミニマップ（状態の印と輪も）・中にいる拠点の固定札・左下の体力・操作ボタンは出したまま。
---   対象の選び方（MinimapNidan）は変えない。タブレットと PC は今のまま
+--   対象の選び方（MinimapNidan）は変えない。PC は今のまま
+-- - タブレット（Ui.isTablet。タッチの端末で、スマホの小さい画面でない画面。SmallScreen.isTablet。#119 の PM判断 2026-10-31。
+--   本人がタブレットで、スマホと同じく右上の情報を出さないよう求めた）でも、置ける画面でも詳細の2段を枠ごと出さない。
+--   ゲームパッドをつないで PC の配置になっても出さない。ミニマップ（状態の印と輪も）と固定札は出したまま
 -- - 出している間は Config.luau の Minimap 節の UpdateInterval ごとに描き直す
 -- - テストプレイでの確認用に、PlayerGui.Minimap.Panel.Map の下の層（ShihaiArea・Tsunagari・Kyoten・Butai・Jonin・Shikake・Members）の
 --   Frame（名前は拠点 ID・つながりのキー・仕掛けの名前（Shikake.nameOf。「Fukuhei_Fukuhei1」「Bakuhawana_Nishi」）・部隊 ID・
@@ -1356,12 +1359,15 @@ end
 -- 詳細を置く。タッチの配置では TouchLayout が決めた位置（設計の大きさに戦闘の画面の倍率を掛ける）と倍率（読める下限で
 -- 止めた倍率）と形（省スペースの2段か）にし、置けないとした画面では出さない。そうでなければミニマップの下に縮めずに出し、
 -- 安全な範囲の実際の大きさと秘計の枚の数で TouchLayout.pcButaiShosaiOf が決めた形にする（置けないとした窓では出さない）。
--- スマホの小さい画面（Ui.isSumaho）では、どちらの配置でも TouchLayout が置かないので出さない（#119 の PM判断 2026-10-24 13:41。
--- 確かめる用に、詳細の枠の Attribute の Sumaho に書く）。形は次に描き直すときに段の中へ当てる
+-- スマホの小さい画面（Ui.isSumaho）とタブレット（Ui.isTablet）では、どちらの配置でも TouchLayout が置かないので出さない
+-- （#119 の PM判断 2026-10-24 13:41・2026-10-31。確かめる用に、詳細の枠の Attribute の Sumaho と Tablet に書く）。
+-- 形は次に描き直すときに段の中へ当てる
 local function placeShosai()
 	local shosai = gui.shosai
 	local sumaho = Ui.isSumaho()
+	local tablet = Ui.isTablet()
 	shosai.panel:SetAttribute("Sumaho", sumaho)
+	shosai.panel:SetAttribute("Tablet", tablet)
 	local layout = Ui.touchLayout()
 	local placement = layout.placement
 	if layout.active and placement then
@@ -1381,7 +1387,7 @@ local function placeShosai()
 	-- 右下の HUD は、持ち込んだ秘計の数だけ枚を出す（HUDController）
 	local size = Ui.realSafeAreaSize()
 	local hikeiCount = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
-	local rect, compact = TouchLayout.pcButaiShosaiOf(size.X, size.Y, hikeiCount, sumaho)
+	local rect, compact = TouchLayout.pcButaiShosaiOf(size.X, size.Y, hikeiCount, sumaho, tablet)
 	shosaiPlaceable = rect ~= nil
 	shosaiCompact = compact
 	shosai.panel.AnchorPoint = Vector2.new(1, 0)

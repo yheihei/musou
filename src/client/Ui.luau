@@ -471,6 +471,26 @@ function Ui.setSumaho(active: boolean)
 	end
 end
 
+-- タブレットか（ReplicatedStorage.Shared.SmallScreen の isTablet。タッチの端末で、スマホの小さい画面でない画面。窓口の SetTablet で
+-- 決められる）。TouchControlsController が決める。この画面でも、ミニマップの下の武将の詳細の2段を出さず、左上の秘計の枚を
+-- 小さくする（#119 の PM判断 2026-10-31。タッチの配置は TouchLayout.compute が、PC の配置の詳細は TouchLayout.pcButaiShosaiOf が
+-- 決める）。スマホの小さい画面と違い、中にいる拠点の固定札とワールドの名札は今のまま（固定札は詳細を出す画面と同じに置く）。
+-- タッチで遊んでいるかと違い、ゲームパッドに切り替えても変わらない
+local tablet = false
+
+function Ui.isTablet(): boolean
+	return tablet
+end
+
+-- TouchControlsController だけが呼ぶ。変わったら、スマホの小さい画面と同じく各画面の配置を決め直させる
+local tabletChanged = Instance.new("BindableEvent")
+function Ui.setTablet(active: boolean)
+	if active ~= tablet then
+		tablet = active
+		tabletChanged:Fire(active)
+	end
+end
+
 -- 左下の HUD が上へ伸びている高さ（縮める前のピクセル）。再出撃の保護の表示を出している間だけ 0 より大きい（HUDController が決める）。
 -- 左下の HUD の上に置く戦闘中の台詞（SerifuController）は、この高さだけ上へ寄せる（保護の表示に重ねない）
 local hudLift = 0
@@ -506,6 +526,10 @@ touchInputChanged.Event:Connect(function()
 end)
 -- スマホの小さい画面かが変わったときも、詳細の2段とそれを避ける部品を置き直す
 sumahoChanged.Event:Connect(function()
+	safeAreaChanged:Fire()
+end)
+-- タブレットかが変わったときも、詳細の2段を置き直す
+tabletChanged.Event:Connect(function()
 	safeAreaChanged:Fire()
 end)
 

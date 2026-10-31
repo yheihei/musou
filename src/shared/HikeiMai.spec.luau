@@ -136,16 +136,32 @@ test(
 )
 
 test(
-	"スマホの秘計の枚の名前の欄の下端は、TouchControlsController の名前の欄と同じ値",
+	"スマホの秘計の枚の名前の欄は HikeiMai の値（上端 10・高さ 44・文字 32）で、TouchControlsController は touchNakamiOf で並べる",
 	function()
+		expect({ HikeiMai.TOUCH_NAME_Y, HikeiMai.TOUCH_NAME_HEIGHT, HikeiMai.TOUCH_NAME_SIZE }).toEqual({ 10, 44, 32 })
+		expect(HikeiMai.TOUCH_NAME_BOTTOM).toBe(HikeiMai.TOUCH_NAME_Y + HikeiMai.TOUCH_NAME_HEIGHT)
+		-- 名前の文字は Ui.TextSize.Title と同じ大きさ（前の TouchControlsController の名前の文字）
+		local ui = testkit.readFile("src/client/Ui.luau") :: string
+		expect(ui ~= nil).toBe(true)
+		expect(tonumber(string.match(ui, "Ui%.TextSize = {.-Title = (%d+)"))).toBe(HikeiMai.TOUCH_NAME_SIZE)
 		local source = testkit.readFile("src/client/Controllers/TouchControlsController.luau") :: string
 		expect(source ~= nil).toBe(true)
-		local y = tonumber(string.match(source, "\nlocal HIKEI_NAME_Y = (%d+)\n"))
-		local height = tonumber(string.match(source, "\nlocal HIKEI_NAME_HEIGHT = (%d+)\n"))
-		expect(y ~= nil and height ~= nil).toBe(true)
-		expect((y :: number) + (height :: number)).toBe(HikeiMai.TOUCH_NAME_BOTTOM)
+		-- 名前の欄の位置を写した定数を残さない（枚の形ごとの並びは touchNakamiOf が決める）
+		if
+			string.find(source, "local HIKEI_NAME_Y", 1, true)
+			or string.find(source, "local HIKEI_NAME_HEIGHT", 1, true)
+		then
+			error("TouchControlsController.luau に名前の欄の位置の定数が残る")
+		end
 		-- 使用済みは「済」の札で出し、前の「使用済み」の文字を残さない
-		for _, word in { "HikeiMai.touchSumiOf(", "Text = HikeiMai.SUMI_TEXT" } do
+		for _, word in
+			{
+				"HikeiMai.touchNakamiOf(w, h, layout.hikeiMaiScale, layout.hikeiChiisai)",
+				"card.name.TextSize = nakami.nameSize",
+				"card.used.TextSize = nakami.sumiSize",
+				"Text = HikeiMai.SUMI_TEXT",
+			}
+		do
 			if not string.find(source, word, 1, true) then
 				error(`TouchControlsController.luau に「{word}」が無い`)
 			end
@@ -249,7 +265,7 @@ test(
 		for _, word in
 			{
 				"DaiEnshutsu.shinkiShiyoOf(",
-				"HikeiMai.sumiPopOf(sumi, rect.width, rect.height)",
+				"HikeiMai.sumiPopOf(sumi, w, h)",
 				"HikeiMai.SUMI_POP_TIME",
 				"HikeiMai.HIKARI_TIME",
 				"HikeiMai.HIKARI_TSUYOSA",
@@ -265,5 +281,107 @@ test(
 		if not string.find(hud, "HikeiMai.HIKARI_TSUYOSA", 1, true) then
 			error("HUDController.luau の光の強さが HikeiMai.HIKARI_TSUYOSA でない")
 		end
+	end
+)
+
+-- タブレット（#119 の PM判断 2026-10-31）の代表の寸法（安全な範囲の大きさ。縦横の向き）
+local TABLETS = {
+	{ 1180, 820 },
+	{ 820, 1180 },
+	{ 1024, 768 },
+	{ 1024, 710 },
+	{ 1133, 666 },
+	{ 744, 1133 },
+	{ 1366, 966 },
+	{ 1280, 742 },
+	{ 900, 700 },
+	{ 1179, 819 },
+}
+
+test(
+	"スマホの枚（通常の枚）の中の並びは今のまま（名前は上端 10 から高さ 44 の欄に 32、「済」は touchSumiOf）",
+	function()
+		for _, size in { { 844, 390 }, { 667, 317 }, { 560, 240 }, { 750, 311 }, { 1179, 761 }, { 1920, 1080 } } do
+			local layout = TouchLayout.compute(size[1], size[2], nil, true)
+			expect(layout.hikeiChiisai).toBe(false)
+			local card = layout.hikei[1]
+			local nakami =
+				HikeiMai.touchNakamiOf(layout.hikeiMaiWidth, layout.hikeiMaiHeight, layout.hikeiMaiScale, false)
+			expect({ nakami.name.x, nakami.name.y, nakami.name.width, nakami.name.height }).toEqual({
+				HudKankaku.FudaYoko,
+				10,
+				card.width - HudKankaku.FudaYoko * 2,
+				44,
+			})
+			expect(nakami.nameSize).toBe(32)
+			expect(nakami.senY).toBe(32)
+			local sumiSize, sumi = HikeiMai.touchSumiOf(card.width, card.height, layout.scale)
+			expect(nakami.sumiSize).toBe(sumiSize)
+			expect({ nakami.sumi.x, nakami.sumi.y, nakami.sumi.width, nakami.sumi.height }).toEqual({
+				sumi.x,
+				sumi.y,
+				sumi.width,
+				sumi.height,
+			})
+		end
+	end
+)
+
+test(
+	"タブレットの小さい秘計の枚は、どの名前も欄に入り、名前と「済」は読める大きさで重ならず、使用済みの判子も枚からはみ出さない（#119 の PM判断 2026-10-31）",
+	function()
+		local p = Config.TouchControls
+		local minText = Config.SmallScreen.MinTextSize
+		local minTouch = Config.SmallScreen.MinTouchSize
+		for _, size in TABLETS do
+			local where = `{size[1]}x{size[2]}`
+			local layout = TouchLayout.compute(size[1], size[2], nil, false, true)
+			expect(layout.hikeiChiisai).toBe(true)
+			local w, h, k = layout.hikeiMaiWidth, layout.hikeiMaiHeight, layout.hikeiMaiScale
+			expect({ w, h, k }).toEqual({ p.TabletHikeiWidth, p.TabletHikeiHeight, 1 })
+			-- 押せる大きさ（見える枚と同じ範囲）
+			expect(math.min(w, h) * k >= minTouch).toBe(true)
+			local nakami = HikeiMai.touchNakamiOf(w, h, k, true)
+			local name, sumi = nakami.name, nakami.sumi
+			-- 名前の欄は枚の中で、一番長い名前も入る
+			expect(name.x >= 0 and name.y >= 0 and name.x + name.width <= w and name.y + name.height <= h).toBe(true)
+			expect(name.height >= nakami.nameSize).toBe(true)
+			for _, text in names() do
+				if BattleStatus.textWidth(text, nakami.nameSize) > name.width then
+					error(`{where}: 「{text}」が名前の欄（幅 {name.width}）に入らない`)
+				end
+			end
+			-- 「済」の札は名前の欄の下の、枚の中の真ん中
+			expect(sumi.x >= 0 and sumi.x + sumi.width <= w and sumi.y + sumi.height <= h).toBe(true)
+			expect(sumi.x + sumi.width / 2).toBeNear(w / 2)
+			if sumi.y < name.y + name.height then
+				error(`{where}: 「済」の札（上端 {sumi.y}）が名前の欄に重なる`)
+			end
+			expect(sumi.height >= nakami.sumiSize).toBe(true)
+			-- 文字は読める下限を下回らない（実際の画面の大きさ）
+			expect(nakami.nameSize * k >= minText).toBe(true)
+			expect(nakami.sumiSize * k >= minText).toBe(true)
+			expect(nakami.nameSize).toBe(HikeiMai.CHIISAI_NAME_SIZE)
+			expect(nakami.sumiSize).toBe(HikeiMai.CHIISAI_SUMI_SIZE)
+			-- 使用済みの斜めの線は名前の欄の真ん中を切る
+			expect(nakami.senY).toBe(name.y + name.height / 2)
+			-- 自分の秘計を使ったときの「済」の判子は、枚からはみ出さない倍率で広げる
+			local pop = HikeiMai.sumiPopOf(sumi, w, h)
+			expect(pop >= 1 and pop <= HikeiMai.SUMI_POP).toBe(true)
+			local cx, cy = sumi.x + sumi.width / 2, sumi.y + sumi.height / 2
+			expect(cx - sumi.width * pop / 2 >= -1e-9 and cx + sumi.width * pop / 2 <= w + 1e-9).toBe(true)
+			expect(cy - sumi.height * pop / 2 >= -1e-9 and cy + sumi.height * pop / 2 <= h + 1e-9).toBe(true)
+			-- 前の枚（通常の枚を倍率で縮めた大きさ）より、名前と「済」の文字は小さくし、枚は幅も高さも小さい
+			local before = TouchLayout.compute(size[1], size[2])
+			local beforeCard = before.hikei[1]
+			expect(w * k < beforeCard.width * before.scale).toBe(true)
+			expect(h * k < beforeCard.height * before.scale).toBe(true)
+			expect(nakami.nameSize * k < HikeiMai.TOUCH_NAME_SIZE * before.scale).toBe(true)
+		end
+		-- iPad Air の横画面（倍率 1）では、名前 20・「済」14 ピクセル、枚は 88x56（前は名前 32・枚 140x96）
+		local nakami = HikeiMai.touchNakamiOf(88, 56, 1, true)
+		expect({ nakami.name.x, nakami.name.y, nakami.name.width, nakami.name.height }).toEqual({ 8, 6, 72, 24 })
+		expect({ nakami.sumi.x, nakami.sumi.y, nakami.sumi.width, nakami.sumi.height }).toEqual({ 31, 32, 26, 18 })
+		expect(HikeiMai.sumiPopOf(nakami.sumi, 88, 56)).toBe(HikeiMai.SUMI_POP)
 	end
 )

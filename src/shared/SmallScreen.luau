@@ -15,6 +15,10 @@
 --   ミニマップの下の武将の詳細の2段を出さず、中にいる拠点の固定札を省スペース版にする（#119 の PM判断 2026-10-24 13:41・15:45。
 --   TouchLayout.luau）。中にいない拠点と秘計の地点のワールドの名札も出さない（#119 の PM判断 2026-10-24 23:36。
 --   LabelSentaku.sumahoKohoOf）。窓口の SetSumaho で判断を決められる（SUMAHO_ATTRIBUTE）
+-- - タブレット（isTablet。タッチの端末で、スマホの小さい画面でない画面）でも、ミニマップの下の武将の詳細の2段を出さず、
+--   左上の秘計の枚を小さくする（#119 の PM判断 2026-10-31。本人がタブレットで、右上の情報と左上の秘計の枚が戦場を覆うと
+--   報告した。TouchLayout.luau）。スマホの小さい画面の決め方（isSumaho の短い辺の境目）は変えず、ロビー・ワールドの名札・
+--   中にいる拠点の固定札の省スペース版はスマホ扱いにしない。窓口の SetTablet で判断を決められる（TABLET_ATTRIBUTE）
 
 local Config = require("./Config")
 
@@ -54,6 +58,8 @@ SmallScreen.SIZE_MIN = 200
 SmallScreen.SIZE_MAX = 4096
 -- 窓口の SetSumaho が、スマホの小さい画面か（isSumaho）の決め方（On・Off・Auto）を書く Player の Attribute
 SmallScreen.SUMAHO_ATTRIBUTE = "Sumaho"
+-- 窓口の SetTablet が、タブレットか（isTablet）の決め方（On・Off・Auto）を書く Player の Attribute
+SmallScreen.TABLET_ATTRIBUTE = "Tablet"
 
 -- 小さい画面の出撃前の画面の見出しの高さ（SelectionController の SMALL_HEADER_HEIGHT）と、
 -- 出撃の帯の高さ（ShutsugekiBar.HEIGHT）。変えたらここも直す
@@ -110,6 +116,37 @@ function SmallScreen.isSumaho(
 	end
 	local p = params or Config.SmallScreen
 	return math.min(width, height) < p.SumahoShortSide
+end
+
+-- タブレットか（#119 の PM判断 2026-10-31。本人がタブレットで、右上の武将の詳細の2段と左上の大きい秘計の枚が戦場を覆うと報告した。
+-- この画面でも詳細の2段を出さず、左上の秘計の枚を小さくする）。タッチの端末（touchDevice。TouchControls.isTouchDevice）で、
+-- 安全な範囲の実際の大きさ width x height の短い辺が SumahoShortSide 以上のとき。sumaho は isSumaho の結果で、スマホの小さい
+-- 画面ならタブレットにしない（スマホの配置を保つ）。解像度だけでは決めないので、タッチの端末でない PC の窓（大きい窓も、
+-- キーボードのあるタッチの画面の PC も）は含めない。タッチの端末かは最後の入力の種類を見ないので、ゲームパッドをつないでも、
+-- マウスを一度動かしても変わらない（詳細を点滅させない）。大きさが決まる前（0 以下）はタブレットとみなさない。
+-- override は TABLET_ATTRIBUTE の値で、On ならいつもタブレット、Off なら決してそうでないとみなし、ほかの値（無いときを含む）は
+-- 端末と大きさで決める（Studio で端末を替えずに確かめる用）。スマホの小さい画面（sumaho）のときは On でもタブレットにしない
+function SmallScreen.isTablet(
+	width: number,
+	height: number,
+	touchDevice: boolean,
+	override: unknown?,
+	sumaho: boolean?,
+	params: Config.SmallScreenSection?
+): boolean
+	if sumaho then
+		return false
+	end
+	if override == "On" then
+		return true
+	elseif override == "Off" then
+		return false
+	end
+	if not touchDevice or width <= 0 or height <= 0 then
+		return false
+	end
+	local p = params or Config.SmallScreen
+	return math.min(width, height) >= p.SumahoShortSide
 end
 
 -- 窓口の SetScreenSize で決められる大きさか
