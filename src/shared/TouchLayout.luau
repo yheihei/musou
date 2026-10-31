@@ -304,7 +304,7 @@ end
 -- タブレット（SmallScreen.isTablet）の小さい秘計の枚にするか（#119 の PM判断 2026-10-31）。scale は戦闘の画面の倍率。
 -- タブレットで、Config.luau の TouchControls 節の TabletHikeiWidth x TabletHikeiHeight（実際の画面のピクセル）が、通常の枚に
 -- 倍率を掛けた大きさ（HikeiWidth x HikeiHeight の scale 倍）より幅も高さも小さいとき。通常の枚がもう小さい画面（倍率が
--- 0.63 以下）は、通常の枚のまま
+-- TabletHikeiWidth / HikeiWidth 以下。今の値では 88 / 140 ≈ 0.629 で、高さの 56 / 96 より先に効く）は、通常の枚のまま
 function TouchLayout.hikeiChiisaiOf(scale: number, tablet: boolean?, params: Config.TouchControlsSection?): boolean
 	if not tablet then
 		return false
