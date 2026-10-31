@@ -535,6 +535,43 @@ test(
 )
 
 test(
+	"節目を越えた窓だけに祝賀・良報の短い歓声の場面 Fushime を添え、一度にいくつ越えても窓1つに1回で、節目でない窓には添えない",
+	function()
+		-- 99→101・499→501・999→1001 は、どの格も同じ場面（Kanki 節の Fushime）
+		for _, case in { { 99, 101 }, { 499, 501 }, { 999, 1001 } } do
+			local flush = addAt(activeAt(case[1]), case[2], 1) :: GekihaEnshutsu.Flush
+			expect(GekihaEnshutsu.kankiOf(flush)).toBe("Fushime")
+			-- 歓声を鳴らせないときの今までの節目の音は残す
+			local list, fushime = GekihaEnshutsu.otoOf(flush)
+			expect(fushime).toBe(true)
+			expect(#list >= 1).toBe(true)
+		end
+		expect(GekihaEnshutsu.KANKI_BAMEN).toBe("Fushime")
+		expect(Config.Kanki.Bamen[GekihaEnshutsu.KANKI_BAMEN] ~= nil).toBe(true)
+		-- 0→2600 で 100〜2600 の節目をまとめて越えても、窓1つ（二千人撃破）に歓声1回
+		local state = activeAt(0)
+		local flush = addAt(state, 2600, 1) :: GekihaEnshutsu.Flush
+		expect((flush.fushime :: GekihaEnshutsu.Fushime).value).toBe(2000)
+		expect(GekihaEnshutsu.kankiOf(flush)).toBe("Fushime")
+		-- 越えた後の節目でない窓（加算のまとまり・連続撃破の段階）には添えない
+		local after = addAt(state, 2650, 2) :: GekihaEnshutsu.Flush
+		expect(after.fushime).toBe(nil)
+		expect(GekihaEnshutsu.kankiOf(after)).toBe(nil)
+		expect(GekihaEnshutsu.kankiOf(addAt(activeAt(5), 6, 1) :: GekihaEnshutsu.Flush)).toBe(nil)
+		-- 止めている間（リザルト・イベントシーン）と同期で越えた節目は窓を出さないので、戻ってからも古い節目の歓声は無い
+		local tometa = activeAt(95)
+		GekihaEnshutsu.observe(tometa, 120, 3)
+		GekihaEnshutsu.setActive(tometa, false, 120)
+		expect(GekihaEnshutsu.flush(tometa)).toBe(nil)
+		GekihaEnshutsu.setActive(tometa, true, 120)
+		expect(GekihaEnshutsu.flush(tometa)).toBe(nil)
+		local doki = activeAt(0)
+		GekihaEnshutsu.observe(doki, 999, 4, 999)
+		expect(GekihaEnshutsu.flush(doki)).toBe(nil)
+	end
+)
+
+test(
 	"撃破の音は OtoInterval 秒あけ、空きが無ければ鳴らさない。節目の音はいつも鳴らす",
 	function()
 		expect(GekihaEnshutsu.otoKyoka(nil, 0, 2, false)).toBe(true)

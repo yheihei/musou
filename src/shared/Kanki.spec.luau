@@ -49,6 +49,18 @@ test(
 )
 
 test(
+	"撃破数の節目の歓声は、PM判断の比べる起点どおり、良報と同じ区間・フェード・音量（0.35〜2.2 秒・0.25 秒・0.5）",
+	function()
+		local fushime = Kanki.paramsOf("Fushime")
+		expect(fushime).toEqual(Kanki.paramsOf("Ryoho"))
+		near(fushime.Hajime, 0.35)
+		near(fushime.Hajime + fushime.Nagasa, 2.2)
+		near(fushime.Fade, 0.25)
+		near(fushime.Volume, 0.5)
+	end
+)
+
+test(
 	"アセット ID は 1 以上の整数だけで、確認用に試す音があれば登録した素材より先に使う",
 	function()
 		expect(Kanki.isAssetId(9113890073)).toBe(true)
@@ -131,6 +143,21 @@ test(
 		expect(Kanki.matomeru(kukan, 1.6)).toBe(false)
 		expect(Kanki.matomeru(kukan, 2)).toBe(false)
 		expect(Kanki.matomeru(kukan, -0.1)).toBe(false)
+	end
+)
+
+test(
+	"1つの場面の歓声だけを止める頼みは、鳴らしている歓声がその場面だけのときに止め、ほかの場面をまとめていたら止めない",
+	function()
+		expect(Kanki.tomeruKa({ "Fushime" }, "Fushime")).toBe(true)
+		-- 続けて越えた節目をまとめた歓声も、節目だけなので止める
+		expect(Kanki.tomeruKa({ "Fushime", "Fushime" }, "Fushime")).toBe(true)
+		-- 節目と同時の良報・敵将の最終撃破をまとめていたら、どちらが先に鳴らしても止めない
+		expect(Kanki.tomeruKa({ "Fushime", "Uchitori" }, "Fushime")).toBe(false)
+		expect(Kanki.tomeruKa({ "Seiatsu", "Fushime" }, "Fushime")).toBe(false)
+		expect(Kanki.tomeruKa({ "Ryoho" }, "Fushime")).toBe(false)
+		-- 鳴らしていなければ止めるものが無い
+		expect(Kanki.tomeruKa({}, "Fushime")).toBe(false)
 	end
 )
 

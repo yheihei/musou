@@ -1,15 +1,20 @@
 --!strict
 -- 祝賀・良報の短い歓声を本人にだけ鳴らす（#138 の PM判断 2026-10-30）。場面・区間・フェード・まとめの計算は
--- ReplicatedStorage.Shared.Kanki、値は Config.luau の Kanki 節にある。呼ぶのは右上の戦況報告の音の HokokuOtoKanri。
+-- ReplicatedStorage.Shared.Kanki、値は Config.luau の Kanki 節にある。呼ぶのは右上の戦況報告の音の HokokuOtoKanri と、撃破数の
+-- 節目の音の GekihaHyoji（#182 の PM判断 2026-10-31 09:24）。
 --
 -- - 歓声の素材（Kanki 節の Id）が無い間と、素材をまだ読み込めていない間は鳴らさずに false を返し、呼ぶ側が今までの音を鳴らす
 -- - 歓声は1つの Sound を使い回す。場面の鳴らし始めの位置から鳴らし、鳴らす長さの終わりに止め、末尾のフェードの間は音量を
 --   直線で 0 へ下げる（毎フレームの Heartbeat で書く）
 -- - 鳴らしている歓声がフェードに入る前に次の歓声が来たら、鳴らし直さずにまとめる（true を返し、今までの音も鳴らさない）。
---   フェードの間と鳴らし終えた後は、新しい場面の区間で鳴らし直す（歓声を重ねない）
+--   フェードの間と鳴らし終えた後は、新しい場面の区間で鳴らし直す（歓声を重ねない）。節目と良報のように呼ぶ側が違っても、
+--   同じ1つの歓声にまとめる
+-- - tomeru は、1つの場面の歓声だけを止める（GekihaHyoji が、戦闘の出撃メンバーの間から外れたときに節目の歓声を止め、リザルトと
+--   イベントシーンへ持ち越さない）。鳴らしている歓声にほかの場面もまとめていたら止めない（Kanki.tomeruKa）
 -- - 確認用に、このモジュール（PlayerScripts.Client.KankiKanri）の Attribute に、鳴らした回数（KankiKaisu）・まとめた回数
---   （KankiMatomeKaisu）・読み込めずに今までの音に任せた回数（KankiMiyomikomiKaisu）・最後の行（SaigoKanki。「{時刻} {場面}
---   {Narasu|Matome|Miyomikomi} {アセット ID} {始め}〜{終わり} {フェード}」）を書く。窓口の LogSound true の間は [Sound] の行でも出す
+--   （KankiMatomeKaisu）・読み込めずに今までの音に任せた回数（KankiMiyomikomiKaisu）・tomeru で止めた回数（KankiTomeKaisu）・
+--   最後の行（SaigoKanki。「{時刻} {場面} {Narasu|Matome|Miyomikomi|Tome} {アセット ID} {始め}〜{終わり} {フェード}」）を書く。
+--   窓口の LogSound true の間は [Sound] の行でも出す
 -- - 窓口の SetKankiShiken が ReplicatedStorage.Shared.Kanki の Attribute の ShikenId に書いた音を、登録した素材より先に使う（確認用）
 
 local ContentProvider = game:GetService("ContentProvider")
@@ -25,6 +30,8 @@ local KankiKanri = {}
 
 type Narashichu = {
 	kukan: Kanki.Kukan,
+	-- 鳴らし始めた場面と、まとめた場面（まとめた順）
+	bamen: { Kanki.Bamen },
 	volume: number,
 	-- 鳴らし始めた時刻（os.clock）
 	hajimeta: number,
@@ -39,6 +46,7 @@ local narashichu: Narashichu? = nil
 local kaisu = 0
 local matomeKaisu = 0
 local miyomikomiKaisu = 0
+local tomeKaisu = 0
 local started = false
 
 -- 今の歓声のアセット ID（確認用に試す音か、登録した素材。無ければ nil）
@@ -106,6 +114,7 @@ function KankiKanri.narasu(bamen: Kanki.Bamen): boolean
 	local now = os.clock()
 	local current = narashichu
 	if current and Kanki.matomeru(current.kukan, now - current.hajimeta) then
+		table.insert(current.bamen, bamen)
 		matomeKaisu += 1
 		script:SetAttribute("KankiMatomeKaisu", matomeKaisu)
 		kaku(bamen, "Matome", id, current.kukan)
@@ -114,7 +123,8 @@ function KankiKanri.narasu(bamen: Kanki.Bamen): boolean
 	stop()
 	local params = Kanki.paramsOf(bamen)
 	local kukan = Kanki.kukanOf(params, target.TimeLength)
-	local entry: Narashichu = { kukan = kukan, volume = params.Volume, hajimeta = now, connection = nil }
+	local entry: Narashichu =
+		{ kukan = kukan, bamen = { bamen }, volume = params.Volume, hajimeta = now, connection = nil }
 	target.TimePosition = kukan.hajime
 	target.Volume = Kanki.volumeAt(kukan, entry.volume, 0)
 	target:Play()
@@ -133,6 +143,19 @@ function KankiKanri.narasu(bamen: Kanki.Bamen): boolean
 	kaisu += 1
 	script:SetAttribute("KankiKaisu", kaisu)
 	kaku(bamen, "Narasu", id, kukan)
+	return true
+end
+
+-- 鳴らしている歓声が場面 bamen だけで鳴らした（まとめた）ものなら止める（ほかの場面もまとめていたら止めない）。止めたら true
+function KankiKanri.tomeru(bamen: Kanki.Bamen): boolean
+	local current = narashichu
+	if not current or not Kanki.tomeruKa(current.bamen, bamen) then
+		return false
+	end
+	stop()
+	tomeKaisu += 1
+	script:SetAttribute("KankiTomeKaisu", tomeKaisu)
+	kaku(bamen, "Tome", currentId() or 0, current.kukan)
 	return true
 end
 

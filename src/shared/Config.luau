@@ -4060,7 +4060,8 @@ local Config: Config = {
 	},
 
 	-- 祝賀・良報の短い歓声（#138 の PM判断 2026-10-30。本人の「良いことが起きた時のチャキーンを短い歓声へ。長ければ切る」）。
-	-- 敵将の最終撃破・自分の軍の拠点の制圧・右上の良報の音を、OtoLogic の「Cheer-Crowd02-3(Short)」（約 4.885 秒）の一部に替える。
+	-- 敵将の最終撃破・自分の軍の拠点の制圧・右上の良報の音と、撃破数の節目の音（#182 の PM判断 2026-10-31 09:24）を、
+	-- OtoLogic の「Cheer-Crowd02-3(Short)」（約 4.885 秒）の一部に替える。
 	-- 場面と計算は Kanki.luau、鳴らすのはクライアントの KankiKanri。区間とフェードは PM判断の仮の比較区間（0.35〜2.2 秒、末尾
 	-- 0.2〜0.3 秒のフェード）で、音量は Studio で測った大きさを替える前の法螺貝にそろえた。どれも実聴で決めた値ではない
 	Kanki = {
@@ -4077,6 +4078,9 @@ local Config: Config = {
 			Uchitori = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 }, -- 敵将の最終撃破（前は Uchitori 節の Oto）
 			Seiatsu = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 }, -- 自分の軍の拠点の制圧（前は法螺貝）
 			Ryoho = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 }, -- 上忍の軍団の知らせの良報（前は法螺貝）
+			-- 撃破数の節目（100ごと・500ごと・1000ごと。前は GekihaEnshutsu 節の Oto の Fushime）。#182 の PM判断 2026-10-31 09:24 の
+			-- 比べる起点で、ほかの場面と同じ区間・フェード・音量を使う。格ごとには分けていない
+			Fushime = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 },
 		},
 	},
 
@@ -4120,7 +4124,8 @@ local Config: Config = {
 				{ Sound = "Cancel", Speed = 1.15, Volume = 0.4 },
 				{ Sound = "Cancel", Speed = 1.3, Volume = 0.45 },
 			},
-			-- 節目（100ごと・500ごと・1000ごと）。1件に OtoMax 音まで重ねる
+			-- 節目（100ごと・500ごと・1000ごと）。1件に OtoMax 音まで重ねる。歓声の素材（Kanki 節の Id）が無い間と、まだ読み込めて
+			-- いない間だけ鳴らす（読み込めたら Kanki 節の Fushime の歓声に替える。#182 の PM判断 2026-10-31 09:24）
 			Fushime = {
 				{ { Sound = "Confirm", Speed = 1, Volume = 0.5 } },
 				{

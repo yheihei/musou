@@ -1966,6 +1966,7 @@ local SNAPSHOT = {
 			Uchitori = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 },
 			Seiatsu = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 },
 			Ryoho = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 },
+			Fushime = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 },
 		},
 	},
 	GekihaEnshutsu = {

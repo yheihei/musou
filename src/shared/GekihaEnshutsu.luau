@@ -35,10 +35,14 @@
 --   タッチの配置は左に横書きの「撃破」（読める大きさ）、数字の左端を動かさない。琥珀の短い斜線は数字の動かない端に添える
 -- - 演出の軽減（KEIGEN_ATTRIBUTE。Auto なら Roblox の設定のモーションの軽減）の間は、広げる・動かす・残像・閃光を抑える
 --   （数と節目の文は出す）
+-- - 節目の音は、祝賀・良報の短い歓声の場面 Fushime（Kanki.luau。#182 の PM判断 2026-10-31 09:24。kankiOf）。歓声の素材が無い間と
+--   読み込めていない間だけ、今までの節目の音（otoOf。Config.luau の GekihaEnshutsu 節の Oto の Fushime）を鳴らす。加算の
+--   まとまりと連続撃破の段階の音は歓声にしない
 
 local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local HudKankaku = require("./HudKankaku")
+local Kanki = require("./Kanki")
 local TouchLayout = require("./TouchLayout")
 
 export type Params = Config.GekihaEnshutsuSection
@@ -240,6 +244,9 @@ GekihaEnshutsu.SYNC_ATTRIBUTE = "GekihasuDoki"
 GekihaEnshutsu.KEIGEN_ATTRIBUTE = "EnshutsuKeigen"
 
 GekihaEnshutsu.keigenModes = { "On", "Off", "Auto" } :: { KeigenMode }
+
+-- 撃破数の節目に鳴らす祝賀・良報の短い歓声の場面（Kanki.luau）
+GekihaEnshutsu.KANKI_BAMEN = "Fushime" :: Kanki.Bamen
 
 -- 節目の大見出しと連続撃破の札の大きさ（倍率 1 のピクセル。GekihaHyoji の部品と同じ大きさ）
 GekihaEnshutsu.FUSHIME_WIDTH = 320
@@ -868,6 +875,13 @@ function GekihaEnshutsu.otoOf(flush: Flush, params: Params?): ({ Oto }, boolean)
 		return { p.Oto.Matome }, false
 	end
 	return {}, false
+end
+
+-- 窓の飾りに添える祝賀・良報の短い歓声の場面。節目を越えた窓（一度にいくつ越えても一番上の1件だけの窓1つ）は KANKI_BAMEN、
+-- ほかは nil（加算のまとまりと連続撃破の段階は歓声にしない）。歓声を鳴らせなかった（素材が無いか読み込めていない）ときは、
+-- 呼ぶ側が otoOf の今までの節目の音を鳴らす
+function GekihaEnshutsu.kankiOf(flush: Flush): Kanki.Bamen?
+	return if flush.fushime then GekihaEnshutsu.KANKI_BAMEN else nil
 end
 
 -- 撃破の音を今鳴らしてよいか。節目の音はいつも鳴らす（鳴っているほかの撃破の音を止めて空ける）。ほかの音は、空き（free）が

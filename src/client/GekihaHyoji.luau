@@ -25,7 +25,10 @@
 --   危機が始まったら打ち切って薄く消し、節目の文を札に縮めて出す
 -- - 演出の軽減の間は、広げる・動かす・残像・光・斬線を止め、数字と「+N」と札を出し入れする。節目の帯は、伸ばす・広げる・飛沫・
 --   動かすを止めて薄く出し入れする
--- - 音は本人にだけ鳴らす（OtoMax 個の Sound を使い回す）。窓口の LogSound を入れている間は [Sound] の行を出す
+-- - 音は本人にだけ鳴らす（OtoMax 個の Sound を使い回す）。窓口の LogSound を入れている間は [Sound] の行を出す。節目の音は
+--   KankiKanri に祝賀・良報の短い歓声（GekihaEnshutsu.kankiOf の場面 Fushime）を頼み、鳴らした（良報などの歓声にまとめた）ら
+--   今までの節目の音は鳴らさない。歓声の素材が無い間と読み込めていない間は今までの節目の音を鳴らす（#182 の PM判断
+--   2026-10-31 09:24）。戦闘の出撃メンバーの間から外れたら、節目だけで鳴らしている歓声も止める（KankiKanri.tomeru）
 -- - 部品は Config の数（「+N」・飾り）だけ作り置きして使い回し、動かしている Tween は使い回す前に止める。
 --   毎フレームの見回りはせず、窓を閉じる時刻と連続撃破が途切れる時刻だけ task.delay で待つ
 -- - 戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間だけ飾る。外れたら出している飾りと音を止め、自分の
@@ -54,6 +57,7 @@ local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local DaiEnshutsuKanri = require(script.Parent.DaiEnshutsuKanri)
 local HudIsho = require(script.Parent.HudIsho)
+local KankiKanri = require(script.Parent.KankiKanri)
 local PartyClient = require(script.Parent.PartyClient)
 local SumiobiHyoji = require(script.Parent.SumiobiHyoji)
 local Ui = require(script.Parent.Ui)
@@ -938,6 +942,18 @@ local function playOto(list: { GekihaEnshutsu.Oto }, fushime: boolean)
 	lastOtoAt = now
 end
 
+-- 窓の飾りに添える音を鳴らす。節目は祝賀・良報の短い歓声を頼み、鳴らした（まとめた）ら今までの節目の音は鳴らさない（次の
+-- 撃破の音との間隔は、今までの節目の音と同じに数える）。歓声を鳴らせなければ（素材が無いか読み込めていない）、今までの音
+local function narasu(flush: GekihaEnshutsu.Flush)
+	local kanki = GekihaEnshutsu.kankiOf(flush)
+	if kanki and KankiKanri.narasu(kanki) then
+		lastOtoAt = os.clock()
+		return
+	end
+	local otos, isFushime = GekihaEnshutsu.otoOf(flush)
+	playOto(otos, isFushime)
+end
+
 -- 確認用の Attribute に、出した飾りを書く
 local function record(flush: GekihaEnshutsu.Flush, katachi: GekihaEnshutsu.Katachi?, keigen: boolean, kiki: boolean?)
 	local frame = getGui().frame
@@ -1027,14 +1043,14 @@ local function play(flush: GekihaEnshutsu.Flush)
 			end
 		end
 	end
-	local otos, isFushime = GekihaEnshutsu.otoOf(flush)
-	playOto(otos, isFushime)
+	narasu(flush)
 	record(flush, katachi, keigen, kiki)
 	scheduleExpire()
 end
 
 -- 出している飾りと音をすべて止める（戦闘の外に出たとき、配置や軽減を切り替えたとき）。まとめている途中の加算と
--- 連続撃破の数え方（GekihaEnshutsu の状態）はそのままにし、次の飾りから出し直す
+-- 連続撃破の数え方（GekihaEnshutsu の状態）はそのままにし、次の飾りから出し直す。節目の歓声は KankiKanri の音なので
+-- ここでは止めない（配置や軽減の切り替えでは鳴らし切り、戦闘の外に出たときは refreshActive が止める）
 local function stopAll()
 	local g = gui
 	if not g then
@@ -1132,7 +1148,8 @@ end
 
 -- 飾ってよいかを決め直す（戦闘のフェーズの出撃メンバーで、イベントシーンを再生していない間）。外れたら飾りを止め、
 -- 自分の秘計の墨帯（遅れて効く秘計の実発火の帯も）もすぐ消す（帯を出すかを isActive で決めているので、決着の後の
--- リザルトとイベントシーンへ持ち越さない。節目の帯と同じ消し方）。onHazureru で渡された関数も呼ぶ（拠点の制圧の知らせ）
+-- リザルトとイベントシーンへ持ち越さない。節目の帯と同じ消し方）。節目だけで鳴らしている歓声も止める（今までの節目の音と
+-- 同じに持ち越さない。良報・敵将の最終撃破をまとめた歓声は止めない）。onHazureru で渡された関数も呼ぶ（拠点の制圧の知らせ）
 function GekihaHyoji.refreshActive()
 	if not gui then
 		return
@@ -1148,6 +1165,7 @@ function GekihaHyoji.refreshActive()
 		GekihaEnshutsu.setActive(state, active, player:GetAttribute("Gekihasu"))
 		if not active then
 			stopAll()
+			KankiKanri.tomeru(GekihaEnshutsu.KANKI_BAMEN)
 			DaiEnshutsuKanri.owaru("Hikei")
 			SumiobiHyoji.tomeru("Hikei")
 			for _, callback in hazureta do
@@ -1426,6 +1444,8 @@ end
 -- 撃破数と配置の変化を購読して始める。isEventVisible は HUD を出しているか（イベントシーンの再生中でないか）
 function GekihaHyoji.start(isEventVisible: () -> boolean)
 	eventVisibleOf = isEventVisible
+	-- 節目の歓声の素材を先に読み込んでおく（HokokuOtoKanri.start も呼ぶ。2回目からは何もしない）
+	KankiKanri.start()
 	for index = 1, params.OtoMax do
 		local sound = Instance.new("Sound")
 		sound.Name = `GekihaOto{index}`

@@ -4,20 +4,24 @@
 -- Config.luau の Kanki 節にある。
 --
 -- - 場面は、敵将の最終撃破（Uchitori。前は Uchitori 節の Oto の金属音）・自分の軍の拠点の制圧（Seiatsu）・右上の上忍の軍団の
---   知らせの良報（Ryoho。どちらも前は法螺貝）。どの報告がどの場面かは HokokuOto.luau が決める。悪報・秘計の発動・撃破の音・
---   画面の決定と取り消し・被弾とガードは歓声にしない
+--   知らせの良報（Ryoho。どちらも前は法螺貝）と、撃破数の節目（Fushime。前は GekihaEnshutsu 節の Oto の Fushime。#182 の
+--   PM判断 2026-10-31 09:24）。どの報告がどの場面かは HokokuOto.luau が、節目は GekihaEnshutsu.kankiOf が決める。悪報・
+--   秘計の発動・節目でない撃破の音（加算のまとまりと連続撃破の段階）・画面の決定と取り消し・被弾とガードは歓声にしない
 -- - 素材は OtoLogic の「Cheer-Crowd02-3(Short)」（約 4.885 秒、CC BY 4.0）。2026-10-30 に Roblox に音として登録して Kanki 節の Id に
 --   入れた。Id を nil に戻すと、どの場面も今までの音を鳴らし、区間とフェードは使わず、タイトルのクレジットも出さない
 -- - 素材を毎回全部鳴らさず、場面ごとに鳴らし始めの位置（Hajime）から鳴らす長さ（Nagasa）だけ鳴らし、末尾の Fade 秒で音量を
 --   直線で 0 へ下げる
--- - 鳴らしている歓声がフェードに入る前に次の歓声が来たら、鳴らし直さずにまとめる（歓声を重ねず、戦闘の音を埋めない）
+-- - 鳴らしている歓声がフェードに入る前に次の歓声が来たら、鳴らし直さずにまとめる（歓声を重ねず、戦闘の音を埋めない）。
+--   場面が違っても（節目と良報が同時でも）同じ1つの歓声にまとめる
+-- - 1つの場面の歓声だけを止める頼み（撃破数の節目の歓声を、戦闘の出撃メンバーの間から外れたときに止める）は、鳴らしている
+--   歓声がその場面だけで鳴らした（まとめた）ものなら止め、ほかの場面もまとめていたら止めない（tomeruKa）
 -- - 確認用に、登録の前でも登録済みの別の音を歓声の代わりに試せる（窓口の SetKankiShiken が、このモジュールの Attribute の
 --   ShikenId に書く。Studio のテストプレイで区間とフェードを確かめる用）
 
 local Config = require("./Config")
 
 -- 歓声を鳴らす場面
-export type Bamen = "Uchitori" | "Seiatsu" | "Ryoho"
+export type Bamen = "Uchitori" | "Seiatsu" | "Ryoho" | "Fushime"
 
 -- 素材の中の鳴らす区間（秒）。hajime から owari まで鳴らし、終わりの fade 秒で音量を 0 へ下げる
 export type Kukan = {
@@ -28,7 +32,7 @@ export type Kukan = {
 
 local Kanki = {}
 
-Kanki.BAMEN = { "Uchitori", "Seiatsu", "Ryoho" } :: { Bamen }
+Kanki.BAMEN = { "Uchitori", "Seiatsu", "Ryoho", "Fushime" } :: { Bamen }
 
 -- 歓声の素材。出典と規約は README の「クレジット」にも書く
 Kanki.SOZAI = {
@@ -114,6 +118,21 @@ end
 -- 終えた後は鳴らし直す
 function Kanki.matomeru(kukan: Kukan, t: number): boolean
 	return t >= 0 and t < Kanki.nagasaOf(kukan) - kukan.fade
+end
+
+-- 鳴らしている歓声（鳴らし始めた場面とまとめた場面の並び narashita）を、場面 bamen の歓声だけを止める頼みで止めるか。
+-- 並びがすべて bamen なら止める。ほかの場面もまとめていたら（節目と敵将の最終撃破が同時など）止めない（ほかの祝賀を
+-- 途中で切らない）。並びが空なら止めるものが無いので false
+function Kanki.tomeruKa(narashita: { Bamen }, bamen: Bamen): boolean
+	if #narashita == 0 then
+		return false
+	end
+	for _, naratta in narashita do
+		if naratta ~= bamen then
+			return false
+		end
+	end
+	return true
 end
 
 return Kanki
