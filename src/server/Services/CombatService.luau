@@ -343,7 +343,8 @@ local function doHit(
 		base = { position = base.position, look = look }
 	end
 	local origin = HitShape.rotate(base, hit.Yaw or 0)
-	local hantei: Vfx.Hantei = { shape = shape, origin = origin, shime = shime == true, waza = label or waza }
+	local hantei: Vfx.Hantei =
+		{ shape = shape, origin = origin, shime = shime == true, waza = label or waza, mitame = hit.Mitame }
 	-- 判定に見た目（Mitame。#49）があれば技の仮エフェクトの代わりにそれを出し、出せなければ仮エフェクトを出す（二重に出さない）。
 	-- 斬る・蹴る判定は、クライアントが軌跡を引かない体なら仮エフェクトを出す
 	local mitame = hit.Mitame

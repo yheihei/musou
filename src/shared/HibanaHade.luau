@@ -12,6 +12,9 @@
 -- - 締めの一閃は当たった体を横切る線で、判定の形の中だけに引く（issenOf）。輪と煙と C6 の一閃も判定の半径の中に収め
 --   （shogekiOf・kemuriOf）、見た目で判定の外まで届くように見せない
 -- - 投げた手裏剣の残光は、投げた所より後ろへ延ばさない（zankoOf）
+-- - C4 の煙玉と C4 の締めの火花は、workspace の Attribute の KemuriChosei が false なら重なりを抑える前の版（Config の
+--   KemuriKyu）、nil か true なら抑えた版（Kemuri）。抑えた版は刃の体の周りに玉の縁を入れず、C4 の締めの火花の芯と暈を替える
+--   （#49 の PM判断 2026-10-31 11:45。choseiOf・kemuriDefOf・hibanaOf）
 
 local ActionState = require("./ActionState")
 local Config = require("./Config")
@@ -22,6 +25,8 @@ local HibanaHade = {}
 
 -- 派手な版かを決める workspace の Attribute（窓口の SetKisekiHade が書く）
 HibanaHade.ATTRIBUTE = "KisekiHade"
+-- C4 の煙玉と締めの火花の重なりを抑えた版かを決める workspace の Attribute（窓口の SetKemuriChosei が書く）
+HibanaHade.CHOSEI_ATTRIBUTE = "KemuriChosei"
 
 -- 判定の時刻を同じとみなす差（秒）
 local SAME_TIME = 1e-6
@@ -34,6 +39,42 @@ local SUJI_NAGASA = { 1, 0.35, 0.8, 0.15, 0.6, 0.95, 0.3, 0.7 }
 -- Attribute の値 value から、派手な版を出すか。false のときだけ今までの見た目
 function HibanaHade.hadeOf(value: unknown): boolean
 	return value ~= false
+end
+
+-- Attribute の KemuriChosei の値 value から、C4 の煙玉と締めの火花を重なりを抑えた版にするか。false のときだけ抑える前の版
+function HibanaHade.choseiOf(value: unknown): boolean
+	return value ~= false
+end
+
+-- C4 の煙玉の値。chosei（choseiOf）なら重なりを抑えた版、でなければ抑える前の版
+function HibanaHade.kemuriDefOf(chosei: boolean): Config.KemuriHadeDef
+	return if chosei then Config.HibanaHade.Kemuri else Config.HibanaHade.KemuriKyu
+end
+
+-- 締めの火花を C4 用に替えたもの（替える元の表ごとに1つ作って使い回す）
+local kemuriHibana: { [Config.KemuriHibanaDef]: Config.HibanaHadeDef } = {}
+
+-- 当てた判定の火花の値。締め（shime）でなければ通常の火花、締めなら締めの火花で、判定の見た目 mitame が C4 の煙玉（Kemuri）なら
+-- 煙玉の値（kemuriDefOf(chosei)）の Hibana で芯と暈だけを替える（筋・一閃・色は締めのまま）
+function HibanaHade.hibanaOf(shime: boolean, mitame: string?, chosei: boolean): Config.HibanaHadeDef
+	local section = Config.HibanaHade
+	if not shime then
+		return section.Tsujo
+	end
+	local kae = if mitame == "Kemuri" then HibanaHade.kemuriDefOf(chosei).Hibana else nil
+	if not kae then
+		return section.Shime
+	end
+	local def = kemuriHibana[kae]
+	if not def then
+		local created = table.clone(section.Shime)
+		created.Shin = kae.Shin
+		created.ShinNokori = kae.ShinNokori
+		created.Kasa = kae.Kasa
+		kemuriHibana[kae] = created
+		def = created
+	end
+	return def
 end
 
 -- 武器種 bukishu の行動 action（段か C の番号 step）が、締めの判定を持つ技か
@@ -152,9 +193,13 @@ function HibanaHade.shogekiOf(radius: number): (number, number, number)
 	return wa, nami, radius * def.Issen
 end
 
--- C4 の煙玉の、判定の半径 radius に対する大きさ（スタッド）。soto と uchi は外と内の玉の終わりの中心の距離、sotoOkisa と
--- uchiOkisa はその直径、shin は芯の終わりの直径、suji は筋の長さ
+-- C4 の煙玉の、判定の半径 radius に対する大きさ（スタッド）。hajime は外と内の玉の出し始めの中心の距離、hajimeOkisa はその直径、
+-- soto と uchi は外と内の玉の終わりの中心の距離、sotoOkisa と uchiOkisa はその直径、shin は芯の終わりの直径、suji は筋の長さ。
+-- 玉の中心の距離は、縁が中心から Nuke より内へ入らない所まで外へずらす（出し始めと終わりの間は距離と直径を同じ割合で
+-- 動かすので、両端で入らなければ途中も入らない）
 export type KemuriOkisa = {
+	hajime: number,
+	hajimeOkisa: number,
 	soto: number,
 	sotoOkisa: number,
 	uchi: number,
@@ -163,15 +208,27 @@ export type KemuriOkisa = {
 	suji: number,
 }
 
-function HibanaHade.kemuriOf(radius: number): KemuriOkisa
-	local def = Config.HibanaHade.Kemuri
+-- 煙玉の値 def（省くと重なりを抑えた版）で、判定の半径 radius の大きさを決める
+function HibanaHade.kemuriOf(radius: number, def: Config.KemuriHadeDef?): KemuriOkisa
+	local d = def or Config.HibanaHade.Kemuri
+	-- Nuke が 0 ならずらさない（中心に重ねてよい。抑える前の版）
+	local function kyoriOf(kyori: number, okisa: number): number
+		if d.Nuke <= 0 then
+			return kyori
+		end
+		return math.max(kyori, d.Nuke + okisa / 2)
+	end
+	local sotoOkisa = radius * d.Okisa
+	local uchiOkisa = radius * d.UchiOkisa
 	return {
-		soto = radius * def.Kyori,
-		sotoOkisa = radius * def.Okisa,
-		uchi = radius * def.UchiKyori,
-		uchiOkisa = radius * def.UchiOkisa,
-		shin = radius * def.Shin,
-		suji = radius * def.SujiNagasa,
+		hajime = kyoriOf(radius * d.Hajime, d.HajimeOkisa),
+		hajimeOkisa = d.HajimeOkisa,
+		soto = kyoriOf(radius * d.Kyori, sotoOkisa),
+		sotoOkisa = sotoOkisa,
+		uchi = kyoriOf(radius * d.UchiKyori, uchiOkisa),
+		uchiOkisa = uchiOkisa,
+		shin = radius * d.Shin,
+		suji = radius * d.SujiNagasa,
 	}
 end
 

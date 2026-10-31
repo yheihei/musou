@@ -216,10 +216,18 @@ test(
 test(
 	"締めの一閃は、どの締めの判定でも判定の形の中に収まり、長さの上限は判定の届く距離より短い",
 	function()
-		local def = SECTION.Shime
-		expect(def.Issen > 0).toBe(true)
+		expect(SECTION.Shime.Issen > 0).toBe(true)
 		local origin: HitShape.Origin = { position = v(0, 3, 0), look = v(0, 0, -1) }
+		-- C4 の締めの火花は、重なりを抑えた版と抑える前の版の両方で確かめる
+		local items: { { item: Shime, def: Config.HibanaHadeDef } } = {}
 		for _, item in allShime() do
+			for _, chosei in { true, false } do
+				table.insert(items, { item = item, def = HibanaHade.hibanaOf(true, item.hit.Mitame, chosei) })
+			end
+		end
+		for _, entry in items do
+			local item, def = entry.item, entry.def
+			expect(def.Issen > 0).toBe(true)
 			local shape = HitShape.fromDef(item.hit.Shape, Config.Hitbox.Height)
 			local hitOrigin = HitShape.rotate(origin, item.hit.Yaw or 0)
 			expect(def.Issen <= reachOf(shape)).toBe(true)
@@ -265,22 +273,177 @@ test("C6 の締めの衝撃の輪と一閃は、判定の半径の中に収ま�
 	expect(wa).toBeNear(radius - def.Haba / 2)
 end)
 
+-- C4 の判定の球の半径
+local function c4Radius(): number
+	local c4 = timelineOf("ChargeKogeki", 4)
+	return ((c4.Hits or {})[1].Shape.Radius) :: number
+end
+
 test(
 	"C4 の煙玉の玉と芯と筋は、判定の半径の中に収まり、消える秒は今までより長くしない",
 	function()
-		local def = SECTION.Kemuri
-		local c4 = timelineOf("ChargeKogeki", 4)
-		local radius = ((c4.Hits or {})[1].Shape.Radius) :: number
-		for _, r in { radius, 6, 15 } do
-			local okisa = HibanaHade.kemuriOf(r)
-			expect(okisa.soto + okisa.sotoOkisa / 2 <= r).toBe(true)
-			expect(okisa.uchi + okisa.uchiOkisa / 2 <= r).toBe(true)
-			expect(r * def.Hajime + def.HajimeOkisa / 2 <= r).toBe(true)
-			expect(okisa.shin / 2 <= r).toBe(true)
-			expect(okisa.suji <= r).toBe(true)
+		for _, def in { SECTION.Kemuri, SECTION.KemuriKyu } do
+			for _, r in { c4Radius(), 6, 15 } do
+				local okisa = HibanaHade.kemuriOf(r, def)
+				expect(okisa.soto + okisa.sotoOkisa / 2 <= r).toBe(true)
+				expect(okisa.uchi + okisa.uchiOkisa / 2 <= r).toBe(true)
+				expect(okisa.hajime + okisa.hajimeOkisa / 2 <= r).toBe(true)
+				expect(okisa.shin / 2 <= r).toBe(true)
+				expect(okisa.suji <= r).toBe(true)
+			end
+			-- 今までの煙玉は 0.45 秒で消えた（Combat/Vfx の KEMURI_LIFETIME）。敵を長く隠さない
+			expect(def.Nokori <= 0.45).toBe(true)
+			expect(def.UchiNokori <= def.Nokori).toBe(true)
 		end
-		-- 今までの煙玉は 0.45 秒で消えた（Combat/Vfx の KEMURI_LIFETIME）。敵を長く隠さない
-		expect(def.Nokori <= 0.45).toBe(true)
+		-- 省くと重なりを抑えた版
+		expect(HibanaHade.kemuriOf(c4Radius())).toEqual(HibanaHade.kemuriOf(c4Radius(), SECTION.Kemuri))
+	end
+)
+
+test("KemuriChosei が false のときだけ C4 の煙玉と締めの火花を抑える前の版にする", function()
+	expect(HibanaHade.CHOSEI_ATTRIBUTE).toBe("KemuriChosei")
+	expect(HibanaHade.choseiOf(nil)).toBe(true)
+	expect(HibanaHade.choseiOf(true)).toBe(true)
+	expect(HibanaHade.choseiOf(false)).toBe(false)
+	expect(HibanaHade.choseiOf("false")).toBe(true)
+	expect(HibanaHade.kemuriDefOf(true)).toBe(SECTION.Kemuri)
+	expect(HibanaHade.kemuriDefOf(false)).toBe(SECTION.KemuriKyu)
+end)
+
+test("抑える前の版は ac4ff88 の C4 の煙玉の値のままで、締めの火花を替えない", function()
+	local kyu = SECTION.KemuriKyu
+	expect(kyu).toEqual({
+		Tama = 12,
+		Hajime = 0.12,
+		HajimeOkisa = 3,
+		Kyori = 0.66,
+		Okisa = 0.6,
+		Toumei = 0.15,
+		Iro = { 215, 215, 222 },
+		Uchi = 5,
+		UchiKyori = 0.3,
+		UchiOkisa = 0.44,
+		UchiToumei = 0.1,
+		UchiIro = { 112, 110, 124 },
+		UchiNokori = 0.45,
+		Nokori = 0.45,
+		Nuke = 0,
+		Shin = 0.7,
+		ShinHajime = 2,
+		ShinTakasa = 2,
+		ShinNokori = 0.14,
+		ShinIro = { 255, 228, 175 },
+		Suji = 8,
+		SujiNagasa = 0.55,
+		SujiHaba = 0.16,
+		SujiNokori = 0.1,
+		SujiIro = { 255, 196, 100 },
+	})
+	-- 抜けが 0 なら玉をずらさない（中心から半径の Hajime 倍の所に出す）
+	local okisa = HibanaHade.kemuriOf(c4Radius(), kyu)
+	expect(okisa.hajime).toBeNear(c4Radius() * kyu.Hajime)
+	expect(okisa.uchi).toBeNear(c4Radius() * kyu.UchiKyori)
+	expect(HibanaHade.hibanaOf(true, "Kemuri", false)).toBe(SECTION.Shime)
+end)
+
+test(
+	"重なりを抑えた版は、出し始めから消えるまで、どの玉の縁も刃の体の周り（Nuke）へ入らない",
+	function()
+		local def = SECTION.Kemuri
+		expect(def.Nuke > 0).toBe(true)
+		for _, r in { c4Radius(), 6, 15 } do
+			local okisa = HibanaHade.kemuriOf(r, def)
+			-- TweenService は距離と直径を同じ割合（イージングの値）で動かす
+			for step = 0, 20 do
+				local alpha = step / 20
+				for _, owari in { { okisa.soto, okisa.sotoOkisa }, { okisa.uchi, okisa.uchiOkisa } } do
+					local kyori = okisa.hajime + (owari[1] - okisa.hajime) * alpha
+					local okisaNow = okisa.hajimeOkisa + (owari[2] - okisa.hajimeOkisa) * alpha
+					expect(kyori - okisaNow / 2 >= def.Nuke - 1e-9).toBe(true)
+				end
+			end
+		end
+		-- 抑える前の版は、出し始めの玉と広がりきった内の玉が刃の体の周りに重なっていた
+		local kyu = HibanaHade.kemuriOf(c4Radius(), SECTION.KemuriKyu)
+		expect(kyu.hajime - kyu.hajimeOkisa / 2 < def.Nuke).toBe(true)
+		expect(kyu.uchi - kyu.uchiOkisa / 2 < def.Nuke).toBe(true)
+	end
+)
+
+test(
+	"重なりを抑えた版は、玉と芯を薄く短くし、外の玉の縁・炸裂の芯の出始め・金の筋は抑える前の版のまま",
+	function()
+		local ima, kyu = SECTION.Kemuri, SECTION.KemuriKyu
+		-- 薄く、短く
+		expect(ima.Toumei > kyu.Toumei).toBe(true)
+		expect(ima.UchiToumei > kyu.UchiToumei).toBe(true)
+		expect(ima.UchiNokori < kyu.UchiNokori).toBe(true)
+		expect(ima.ShinNokori < kyu.ShinNokori).toBe(true)
+		local r = c4Radius()
+		local okisaIma, okisaKyu = HibanaHade.kemuriOf(r, ima), HibanaHade.kemuriOf(r, kyu)
+		expect(okisaIma.uchiOkisa < okisaKyu.uchiOkisa).toBe(true)
+		-- 外の玉の縁が届く所（判定の半径を見せる輪郭）と、玉の数・消える秒は同じ
+		expect(okisaIma.soto + okisaIma.sotoOkisa / 2).toBeNear(okisaKyu.soto + okisaKyu.sotoOkisa / 2)
+		expect(ima.Tama).toBe(kyu.Tama)
+		expect(ima.Uchi).toBe(kyu.Uchi)
+		expect(ima.Nokori).toBe(kyu.Nokori)
+		-- 炸裂の芯の出始めと膨らみきる大きさ、金の筋は同じ
+		expect(ima.ShinHajime).toBe(kyu.ShinHajime)
+		expect(ima.ShinTakasa).toBe(kyu.ShinTakasa)
+		expect(ima.Shin).toBe(kyu.Shin)
+		expect(ima.ShinIro).toEqual(kyu.ShinIro)
+		expect(ima.Suji).toBe(kyu.Suji)
+		expect(ima.SujiNagasa).toBe(kyu.SujiNagasa)
+		expect(ima.SujiHaba).toBe(kyu.SujiHaba)
+		expect(ima.SujiNokori).toBe(kyu.SujiNokori)
+		expect(ima.SujiIro).toEqual(kyu.SujiIro)
+	end
+)
+
+test(
+	"C4 の締めの火花だけ芯を小さく短くして暈を出さず、筋と一閃は締めのまま。ほかの技の火花は替えない",
+	function()
+		local shime = SECTION.Shime
+		local c4 = HibanaHade.hibanaOf(true, "Kemuri", true)
+		expect(c4.Shin < shime.Shin).toBe(true)
+		expect(c4.ShinNokori < shime.ShinNokori).toBe(true)
+		expect(c4.Kasa).toBe(0)
+		for _, key in
+			{
+				"ShinIro",
+				"KasaToumei",
+				"KasaNokori",
+				"KasaIro",
+				"Suji",
+				"SujiMijikai",
+				"SujiNagai",
+				"SujiHaba",
+				"SujiHiraki",
+				"SujiNokori",
+				"SujiIro",
+				"Issen",
+				"IssenSaisho",
+				"IssenHaba",
+				"IssenKasa",
+				"IssenKatamuki",
+				"IssenNokori",
+				"IssenIro",
+			}
+		do
+			expect((c4 :: any)[key]).toEqual((shime :: any)[key])
+		end
+		expect(math.max(c4.ShinNokori, c4.SujiNokori, c4.IssenNokori) <= 0.15).toBe(true)
+		-- 同じ表を使い回し、Config の締めの火花は書き換えない
+		expect(HibanaHade.hibanaOf(true, "Kemuri", true)).toBe(c4)
+		expect(shime.Shin).toBe(2.4)
+		expect(shime.Kasa).toBe(4)
+		-- ほかの技（斬る・蹴る技、C6 の締めの衝撃、投げた手裏剣、見た目の無い判定）と連撃は今までの火花
+		for _, mitame in { "Kiseki", "Shogeki", "Shuriken" } do
+			expect(HibanaHade.hibanaOf(true, mitame, true)).toBe(shime)
+		end
+		expect(HibanaHade.hibanaOf(true, nil, true)).toBe(shime)
+		expect(HibanaHade.hibanaOf(false, "Kemuri", true)).toBe(SECTION.Tsujo)
+		expect(HibanaHade.hibanaOf(false, nil, false)).toBe(SECTION.Tsujo)
 	end
 )
 

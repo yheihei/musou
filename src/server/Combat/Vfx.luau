@@ -9,7 +9,9 @@
 -- 仮エフェクトを出す。Kiseki.ugokuOf）、C4 の煙玉の Kemuri と C6 の締めの Shogeki はここで描く。命中には火花（Vfx.hibana）を添える。
 -- 命中の火花・C4 の煙玉・C6 の締めの衝撃には、派手な版（#49 の PM判断 2026-10-30 23:32。値は Config.luau の HibanaHade 節、
 -- 決め方は HibanaHade.luau）がある。workspace の Attribute の KisekiHade が false なら今までの見た目（hibanaMae・kemuriMae・
--- shogekiMae）、nil か true なら派手な版を出す。出した数は workspace の Folder の KogekiMitame の Attribute に書く（kazoeru）
+-- shogekiMae）、nil か true なら派手な版を出す。派手な版の C4 の煙玉と C4 の締めの火花は、Attribute の KemuriChosei が false なら
+-- 重なりを抑える前の版（#49 の PM判断 2026-10-31 11:45 の比較。Config の KemuriKyu）にする。出した数は workspace の Folder の
+-- KogekiMitame の Attribute に書く（kazoeru）
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,12 +27,14 @@ local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Vfx = {}
 
 -- 当てたと決めた判定（命中の火花の派手な版で、攻撃の向きを決め、締めの一閃を判定の形の中に収めるのに使う）。
--- shime は締めの判定か（HibanaHade.isShime）、waza は記録に書く技（「ChargeKogeki 6」の形）
+-- shime は締めの判定か（HibanaHade.isShime）、waza は記録に書く技（「ChargeKogeki 6」の形）、mitame は判定の見た目
+-- （C4 の煙玉 Kemuri の締めの火花の芯と暈を替える。HibanaHade.hibanaOf）
 export type Hantei = {
 	shape: HitShape.Shape,
 	origin: HitShape.Origin,
 	shime: boolean,
 	waza: string,
+	mitame: Config.Mitame?,
 }
 
 -- 扇を描く板の間隔（度）
@@ -619,11 +623,17 @@ function Vfx.hade(): boolean
 	return HibanaHade.hadeOf(workspace:GetAttribute(HibanaHade.ATTRIBUTE))
 end
 
+-- 派手な版の C4 の煙玉と締めの火花が、重なりを抑えた版か（workspace の Attribute の KemuriChosei が false でなければ抑えた版）
+function Vfx.chosei(): boolean
+	return HibanaHade.choseiOf(workspace:GetAttribute(HibanaHade.CHOSEI_ATTRIBUTE))
+end
+
 -- 出した数を書く Folder（workspace の KogekiMitame。サーバーが作り、クライアントへも複製される）。Attribute は、
 -- Hibana（出した火花の数。どの版も。最後に書く）・Tsujo と Shime（派手な版の通常と締めの火花）・Issen（締めの火花のうち一閃を
 -- 引いた数）・Mae（今までの見た目の火花）・Osaeta（Hibana 節の上限で出さなかった当たり）・ShimeAtari（締めの判定で当てた数。
--- 上限で火花を出さなかった分も含む）・Kemuri と KemuriShin（C4 の煙玉と、そのうち派手な版の炸裂の芯）・Shogeki と ShogekiIssen
--- （C6 の締めの衝撃と、そのうち派手な版の一閃）と、最後の火花の版（Hade）・技（Waza）・種類（Shurui。Tsujo・Shime・Mae）
+-- 上限で火花を出さなかった分も含む）・Kemuri と KemuriShin と KemuriChosei（C4 の煙玉と、そのうち派手な版の炸裂の芯と、
+-- そのうち重なりを抑えた版）・Shogeki と ShogekiIssen（C6 の締めの衝撃と、そのうち派手な版の一閃）と、最後の火花の版（Hade）・
+-- 技（Waza）・種類（Shurui。Tsujo・Shime・Mae）
 local kirokuFolder: Folder? = nil
 local kirokuKazu: { [string]: number } = {
 	Hibana = 0,
@@ -635,6 +645,7 @@ local kirokuKazu: { [string]: number } = {
 	ShimeAtari = 0,
 	Kemuri = 0,
 	KemuriShin = 0,
+	KemuriChosei = 0,
 	Shogeki = 0,
 	ShogekiIssen = 0,
 }
@@ -686,9 +697,10 @@ end
 -- 派手な版の命中の火花。当たった体 model の攻撃元 moto の側の縁（今までと同じ所）に、明るい芯の閃光を一瞬出し、攻撃の向き
 -- （HibanaHade.mukiOf。箱と直線は判定の向き、扇と球は攻撃元から体への向き）へ鋭く散る細い筋を出す。締めの判定（hantei.shime）
 -- なら、大きな芯に金の暈を重ね、金の長い筋を散らし、当たった体を傾けた一閃で横切る（判定の形の中だけ。HibanaHade.issenOf）。
+-- C4 の煙玉の締めは、重なりを抑えた版（chosei）なら芯を小さく短くして暈を出さない（HibanaHade.hibanaOf）。
 -- 芯が先に消え、筋と一閃が少し残る。引いた一閃の長さを返す（引かなければ 0）
-local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei): number
-	local def = if hantei.shime then Config.HibanaHade.Shime else Config.HibanaHade.Tsujo
+local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei, chosei: boolean): number
+	local def = HibanaHade.hibanaOf(hantei.shime, hantei.mitame, chosei)
 	local center = model:GetPivot().Position
 	local position: Vector3 = Hibana.ichiOf(center, moto, HIBANA_OUT)
 	local muki: Vector3 = HibanaHade.mukiOf(hantei.shape.kind, hantei.origin.look, moto, center)
@@ -698,6 +710,7 @@ local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei): number
 	container:SetAttribute("Ate", model.Name)
 	container:SetAttribute("Shurui", if hantei.shime then "Shime" else "Tsujo")
 	container:SetAttribute("Waza", hantei.waza)
+	container:SetAttribute("Shin", def.Shin)
 	hikari(container, Enum.PartType.Ball, Vector3.one * def.Shin, CFrame.new(position), def.ShinIro, 0, def.ShinNokori)
 	if def.Kasa > 0 then
 		local size = Vector3.one * def.Kasa
@@ -748,23 +761,33 @@ local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei): number
 end
 
 -- 派手な版の煙玉の炸裂（C4）。今までより濃い灰色の外の玉を判定の半径の手前まで広げ、内に暗い玉を足して煙に厚みを付け、
--- 足もとの上に炸裂の芯（閃光が膨らんで消える）と、芯から外へ散る金の筋を一瞬出す。玉は今までと同じ秒で消し、敵を長く隠さない。
--- 外の玉の縁・芯・筋は判定の半径の中（HibanaHade.kemuriOf）。球でなければ何も出さずに false を返す
-local function kemuriHade(shape: HitShape.Shape, origin: HitShape.Origin): boolean
+-- 足もとの上に炸裂の芯（閃光が膨らんで消える）と、芯から外へ散る金の筋を一瞬出す。外の玉は今までと同じ秒で消し、敵を長く隠さない。
+-- 外の玉の縁・芯・筋は判定の半径の中（HibanaHade.kemuriOf）。値は chosei で、重なりを抑えた版（刃の体の周りに玉の縁を入れず、
+-- 玉を薄く、内の玉と芯を早く消す）か抑える前の版（HibanaHade.kemuriDefOf）。球でなければ何も出さずに false を返す
+local function kemuriHade(shape: HitShape.Shape, origin: HitShape.Origin, chosei: boolean): boolean
 	if shape.kind ~= "Sphere" then
 		return false
 	end
-	local def = Config.HibanaHade.Kemuri
+	local def = HibanaHade.kemuriDefOf(chosei)
 	local position: Vector3 = origin.position
 	local groundY = jimenOf(position)
-	local okisa = HibanaHade.kemuriOf(shape.radius)
-	local model = matome(KEMURI_NAME, math.max(def.Nokori, def.ShinNokori, def.SujiNokori))
+	local okisa = HibanaHade.kemuriOf(shape.radius, def)
+	local model = matome(KEMURI_NAME, math.max(def.Nokori, def.UchiNokori, def.ShinNokori, def.SujiNokori))
 	model:SetAttribute("Radius", shape.radius)
 	model:SetAttribute("Hade", true)
+	model:SetAttribute("Chosei", chosei)
 	local tweens: { Tween } = {}
-	local tween = TweenInfo.new(def.Nokori, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-	-- 玉を count 個、判定の原点の足もとから kyori の距離まで広げ、直径 endSize まで膨らませて消す。zure は並べる角度のずれ
-	local function tama(count: number, kyori: number, endSize: number, toumei: number, iro: { number }, zure: number)
+	-- 玉を count 個、判定の原点の足もとから kyori の距離まで広げ、直径 endSize まで膨らませて nokori 秒で消す。zure は並べる角度のずれ
+	local function tama(
+		count: number,
+		kyori: number,
+		endSize: number,
+		toumei: number,
+		iro: { number },
+		zure: number,
+		nokori: number
+	)
+		local tween = TweenInfo.new(nokori, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 		for index = 1, count do
 			local angle = (index + zure + math.random() * 0.5) / count * math.pi * 2
 			local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
@@ -774,8 +797,8 @@ local function kemuriHade(shape: HitShape.Shape, origin: HitShape.Origin): boole
 			end
 			local part = Instance.new("Part")
 			part.Shape = Enum.PartType.Ball
-			part.Size = Vector3.one * def.HajimeOkisa
-			part.CFrame = at(shape.radius * def.Hajime, KEMURI_START_LIFT)
+			part.Size = Vector3.one * okisa.hajimeOkisa
+			part.CFrame = at(okisa.hajime, KEMURI_START_LIFT)
 			part.Color = Color3.fromRGB(iro[1], iro[2], iro[3])
 			part.Material = Enum.Material.SmoothPlastic
 			part.Transparency = toumei
@@ -791,8 +814,8 @@ local function kemuriHade(shape: HitShape.Shape, origin: HitShape.Origin): boole
 			)
 		end
 	end
-	tama(def.Tama, okisa.soto, okisa.sotoOkisa, def.Toumei, def.Iro, 0)
-	tama(def.Uchi, okisa.uchi, okisa.uchiOkisa, def.UchiToumei, def.UchiIro, 0.5)
+	tama(def.Tama, okisa.soto, okisa.sotoOkisa, def.Toumei, def.Iro, 0, def.Nokori)
+	tama(def.Uchi, okisa.uchi, okisa.uchiOkisa, def.UchiToumei, def.UchiIro, 0.5, def.UchiNokori)
 	-- 炸裂の芯と、芯から散る筋
 	local kiten = Vector3.new(position.X, groundY + def.ShinTakasa, position.Z)
 	local shin = hikari(
@@ -915,13 +938,18 @@ local function shogekiHade(shape: HitShape.Shape, origin: HitShape.Origin): (boo
 	return true, nagasa
 end
 
--- 煙玉の炸裂（C4。Config.luau の判定の Mitame の Kemuri）。派手な版か今までの見た目を出して数える。出したら true
+-- 煙玉の炸裂（C4。Config.luau の判定の Mitame の Kemuri）。派手な版（重なりを抑えた版か抑える前の版）か今までの見た目を出して
+-- 数える。出したら true
 function Vfx.kemuri(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 	local hade = Vfx.hade()
-	local shown = if hade then kemuriHade(shape, origin) else kemuriMae(shape, origin)
+	local chosei = Vfx.chosei()
+	local shown = if hade then kemuriHade(shape, origin, chosei) else kemuriMae(shape, origin)
 	if shown then
 		if hade then
 			kazoeru("KemuriShin")
+			if chosei then
+				kazoeru("KemuriChosei")
+			end
 		end
 		kazoeru("Kemuri")
 	end
@@ -953,7 +981,7 @@ function Vfx.hibana(model: Model, moto: Vector3, hantei: Hantei)
 	local hade = Vfx.hade()
 	local shurui
 	if hade then
-		local issen = hibanaHade(model, moto, hantei)
+		local issen = hibanaHade(model, moto, hantei, Vfx.chosei())
 		shurui = if hantei.shime then "Shime" else "Tsujo"
 		kazoeru(shurui)
 		if issen > 0 then

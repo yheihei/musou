@@ -242,10 +242,20 @@ export type HibanaHadeDef = {
 	IssenIro: { number },
 }
 
+-- 派手な版の C4 の締めの火花で、締めの火花（Shime）から替える芯の直径 Shin・残す秒 ShinNokori・暈の直径 Kasa（0 なら出さない）。
+-- 筋・一閃・色は Shime のまま
+export type KemuriHibanaDef = {
+	Shin: number,
+	ShinNokori: number,
+	Kasa: number,
+}
+
 -- 派手な版の C4 の煙玉の炸裂（#49）。外の玉（Tama 個）は判定の半径の Hajime 倍の距離から Kyori 倍まで広がり、直径は
 -- HajimeOkisa スタッドから半径の Okisa 倍まで膨らむ。内の濃い玉（Uchi 個）は UchiKyori 倍まで、直径は UchiOkisa 倍まで。
+-- どの玉も、縁が中心（刃の体）から Nuke スタッドより内へ入らない距離に置く（足りなければ外へずらす）。
 -- 芯は地面から ShinTakasa の所の閃光で、直径 ShinHajime スタッドから半径の Shin 倍まで膨らんで ShinNokori 秒で消える。
--- 筋（Suji 本）は芯から外へ散る細い棒で、長さは半径の SujiNagasa 倍。玉は Nokori 秒で消える
+-- 筋（Suji 本）は芯から外へ散る細い棒で、長さは半径の SujiNagasa 倍。外の玉は Nokori 秒、内の玉は UchiNokori 秒で消える。
+-- Hibana があれば、C4 の締めの火花の芯と暈をそれに替える（無ければ Shime のまま）
 export type KemuriHadeDef = {
 	Tama: number,
 	Hajime: number,
@@ -259,7 +269,10 @@ export type KemuriHadeDef = {
 	UchiOkisa: number,
 	UchiToumei: number,
 	UchiIro: { number },
+	UchiNokori: number,
 	Nokori: number,
+	Nuke: number,
+	Hibana: KemuriHibanaDef?,
 	Shin: number,
 	ShinHajime: number,
 	ShinTakasa: number,
@@ -311,12 +324,14 @@ export type ZankoDef = {
 	ShimeIro: { number },
 }
 
--- 刃の攻撃の派手な版の見た目（#49）。ShimeWaza は締めの判定を持つ技（武器種・行動・段）
+-- 刃の攻撃の派手な版の見た目（#49）。ShimeWaza は締めの判定を持つ技（武器種・行動・段）。KemuriKyu は C4 の煙玉と締めの火花の
+-- 重なりを抑える前の版（見比べに残す）
 export type HibanaHadeSection = {
 	ShimeWaza: { [string]: { [string]: { [number]: boolean } } },
 	Tsujo: HibanaHadeDef,
 	Shime: HibanaHadeDef,
 	Kemuri: KemuriHadeDef,
+	KemuriKyu: KemuriHadeDef,
 	Shogeki: ShogekiHadeDef,
 	Zanko: ZankoDef,
 }
@@ -2517,7 +2532,8 @@ local Config: Config = {
 	-- 刃の攻撃の見た目の派手な版（#49 の PM判断 2026-10-30 23:32「刃の軌跡を、さらに派手でスタイリッシュに仕上げる」）。
 	-- サーバーが出す命中の火花・締めの一閃・C4 の煙玉の炸裂の芯・C6 の締めの衝撃の輪と一閃（Combat/Vfx）と、クライアントが出す
 	-- 投げた手裏剣の残光（NageShurikenController）。workspace の Attribute の KisekiHade が false なら今までの見た目に戻す
-	-- （決め方は HibanaHade.luau。火花の数の上限は Hibana 節のまま）。
+	-- （決め方は HibanaHade.luau。火花の数の上限は Hibana 節のまま）。C4 の煙玉と締めの火花は、Attribute の KemuriChosei が
+	-- false なら重なりを抑える前の版（KemuriKyu）にする。
 	-- 通常の段の命中は白い芯と淡い黄の短い筋、締めの判定の命中は大きな芯と金の暈・長い筋・体を横切る一閃にして、連撃と締めの
 	-- 対比を付ける。ShimeWaza は締めの判定を持つ技（武器種・行動・段）で、その技の一番遅い時刻の判定（同じ時刻の判定はどれも）を
 	-- 締めにする（6段目、C1〜C6。C3 は追い打ちの3回目、C5 は3回目の8方向、C6 は締めの球）。一閃・輪・煙は判定の形と半径の
@@ -2580,8 +2596,49 @@ local Config: Config = {
 			IssenNokori = 0.13,
 			IssenIro = { 255, 250, 230 },
 		},
-		-- C4 の煙玉。今までの灰色の玉より濃く始め、中に暗い玉を足して炸裂の芯（閃光と金の筋）を見せる。消える秒は今までと同じ
+		-- C4 の煙玉。今までの灰色の玉より濃く始め、中に暗い玉を足して炸裂の芯（閃光と金の筋）を見せる。外の玉の消える秒は今までと同じ。
+		-- #49 の PM判断 2026-10-31 11:45「C4の近いカメラで重なる不透明な芯／煙の密度だけを比較調整」で、2026-10-31 の Studio の
+		-- 止めた画（下忍 8 体、0.29 秒）で刃の体全体を覆っていた所だけを絞った（前の値は KemuriKyu）。刃の体の周り 2 スタッドに
+		-- 玉の縁を入れない（前は外と内の玉が中心から 1.32 の所に直径 3 で出て、内の暗い玉は直径 4.84 で 3.3 まで広がり、刃の足と腰に
+		-- 重なった。今は中心から 3.52 に出し、内の玉は直径 3.96 で 4.18 まで）。外の玉を透明度 0.15 から 0.3、内の暗い玉を 0.1 から
+		-- 0.35 にして、内の玉は 0.45 から 0.25 秒で消し、炸裂の芯は 0.14 から 0.09 秒で消す。締めの火花は、カメラに近い当たりの芯（直径 2.4 の白、0.07 秒）と金の暈（直径 4、0.06 秒）が
+		-- 刃の手前を覆ったので、C4 だけ芯を 1.6・0.04 秒にして暈を出さない（金の筋と一閃は締めのまま）。外の玉の縁が届く所
+		-- （判定の半径の 0.96 倍）・炸裂の芯の出始め（直径 2 の不透明）・金の筋は変えない。見た目の値で、画面で確かめた値ではない
 		Kemuri = {
+			Tama = 12,
+			Hajime = 0.32,
+			HajimeOkisa = 3,
+			Kyori = 0.66,
+			Okisa = 0.6,
+			Toumei = 0.3,
+			Iro = { 215, 215, 222 },
+			Uchi = 5,
+			UchiKyori = 0.38,
+			UchiOkisa = 0.36,
+			UchiToumei = 0.35,
+			UchiIro = { 112, 110, 124 },
+			UchiNokori = 0.25,
+			Nokori = 0.45,
+			Nuke = 2,
+			Hibana = {
+				Shin = 1.6,
+				ShinNokori = 0.04,
+				Kasa = 0,
+			},
+			Shin = 0.7,
+			ShinHajime = 2,
+			ShinTakasa = 2,
+			ShinNokori = 0.09,
+			ShinIro = { 255, 228, 175 },
+			Suji = 8,
+			SujiNagasa = 0.55,
+			SujiHaba = 0.16,
+			SujiNokori = 0.1,
+			SujiIro = { 255, 196, 100 },
+		},
+		-- 重なりを抑える前の C4 の煙玉（ac4ff88 の値）。workspace の Attribute の KemuriChosei が false のときだけ使い
+		-- （窓口の SetKemuriChosei）、締めの火花も Shime のままにする。見比べのために残す
+		KemuriKyu = {
 			Tama = 12,
 			Hajime = 0.12,
 			HajimeOkisa = 3,
@@ -2594,7 +2651,9 @@ local Config: Config = {
 			UchiOkisa = 0.44,
 			UchiToumei = 0.1,
 			UchiIro = { 112, 110, 124 },
+			UchiNokori = 0.45,
 			Nokori = 0.45,
+			Nuke = 0,
 			Shin = 0.7,
 			ShinHajime = 2,
 			ShinTakasa = 2,

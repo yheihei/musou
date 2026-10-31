@@ -19,6 +19,7 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Furinuki = require(ReplicatedStorage.Shared.Furinuki)
+local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
 
 type Handler = (...any) -> ...any
 
@@ -147,6 +148,29 @@ function DebugCommand.start()
 			local hade = Furinuki.hadeOf(workspace:GetAttribute(Furinuki.HADE_ATTRIBUTE))
 			local mitame = if hade then "派手な見た目" else "今までの見た目"
 			return `{Furinuki.HADE_ATTRIBUTE} は {tostring(hade)}（{mitame}。次の行動から）`
+		end
+	)
+	-- 派手な見た目の C4 の煙玉と C4 の締めの火花を、重なりを抑えた版（#49 の PM判断 2026-10-31 11:45）と抑える前の版（ac4ff88）で
+	-- 切り替えて比べる（workspace の Attribute。サーバーが判定ごとに読む。HibanaHade.luau）。KisekiHade が false の間は今までの見た目
+	DebugCommand.register(
+		"SetKemuriChosei",
+		"[true|false]",
+		"派手な見た目の C4 の煙玉と締めの火花を、重なりを抑えた版（true）か抑える前の版（false）にする。省くと今の値を返す",
+		function(value)
+			if value ~= nil then
+				if value == true or value == "true" then
+					workspace:SetAttribute(HibanaHade.CHOSEI_ATTRIBUTE, true)
+				elseif value == false or value == "false" then
+					workspace:SetAttribute(HibanaHade.CHOSEI_ATTRIBUTE, false)
+				else
+					error(`true か false で指定する（{tostring(value)}）`, 0)
+				end
+			end
+			local chosei = HibanaHade.choseiOf(workspace:GetAttribute(HibanaHade.CHOSEI_ATTRIBUTE))
+			local mitame = if chosei then "重なりを抑えた版" else "抑える前の版"
+			local hade = HibanaHade.hadeOf(workspace:GetAttribute(HibanaHade.ATTRIBUTE))
+			local chui = if hade then "" else "。KisekiHade が false の間は今までの見た目"
+			return `{HibanaHade.CHOSEI_ATTRIBUTE} は {tostring(chosei)}（{mitame}。次の C4 から{chui}）`
 		end
 	)
 
