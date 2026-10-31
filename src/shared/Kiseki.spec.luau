@@ -1,5 +1,6 @@
 --!strict
 local ActionState = require("./ActionState")
+local Characters = require("./Characters")
 local Config = require("./Config")
 local GuardCounter = require("./GuardCounter")
 local Karada = require("./Karada")
@@ -243,6 +244,33 @@ test(
 		withMotion(Motions.BoneBukishu.Shuriken.ChargeKogeki, 2, 0, function()
 			expect(Kiseki.ugokuOf(nil, "Jin", "ChargeKogeki", 2, "Bone")).toBe(false)
 		end)
+	end
+)
+
+test(
+	"軌跡を引く手足の無い刀セットの技は、モーションがあっても仮の板の側にする（ガードカウンターは1段目を借りる）",
+	function()
+		local katana = "Sekishusai"
+		expect((Characters.get(katana) :: Characters.Character).bukishu).toBe("Katana")
+		expect(Kiseki.TEASHI.Katana).toBe(nil)
+		for _, body: Motions.Body in { "R15", "Bone" } :: { Motions.Body } do
+			local list = if body == "Bone" then Motions.BoneBukishu.Katana.Attack else Motions.Bukishu.Katana.Attack
+			withMotion(list, 1, 101, function()
+				-- モーションは流れる（刀セットのガードカウンターは1段目のモーションを借りる）
+				expect(Motions.chooseAction(nil, katana, "GuardCounter", nil, body) ~= nil).toBe(true)
+				expect(Motions.chooseAction(nil, katana, "Attack", 1, body) ~= nil).toBe(true)
+				-- それでもクライアントは描かないので、サーバーが仮の板を出す
+				expect(Kiseki.ugokuOf(nil, katana, "GuardCounter", nil, body)).toBe(false)
+				expect(Kiseki.ugokuOf(nil, katana, "Attack", 1, body)).toBe(false)
+			end)
+			-- 窓口の差し替えでも同じ
+			local label = Motions.actionLabelOf(katana, "Attack", 1) :: string
+			local key = if body == "Bone" then Motions.testKeyOf(label, "Bone") else label
+			local tests: { [string]: Motions.MotionTest } = { [key] = { id = 507770239 } }
+			expect(Kiseki.ugokuOf(tests, katana, "GuardCounter", nil, body)).toBe(false)
+		end
+		-- 手裏剣セットの骨の体のガードカウンターは今までどおり軌跡
+		expect(Kiseki.ugokuOf(nil, "Jin", "GuardCounter", nil, "Bone")).toBe(true)
 	end
 )
 

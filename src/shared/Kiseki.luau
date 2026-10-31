@@ -118,7 +118,10 @@ end
 
 -- 体 body のキャラクター characterId が、行動 action（段 step）で手足を動かすモーションを流すか。窓口の SetMotion の差し替え
 -- tests を含め、MotionController と同じ選び方（Motions.chooseAction）で流すものがあれば true。false の体には軌跡を引かず、
--- サーバーが仮の板を出す（サーバーの CombatService とクライアントの KisekiController が同じ値で決め、二重に出さない）
+-- サーバーが仮の板を出す（サーバーの CombatService とクライアントの KisekiController が同じ値で決め、二重に出さない）。
+-- 軌跡を引く手足が表 TEASHI に無い技（刀セットの技と、刀セットのガードカウンター）は、モーションがあってもクライアントが
+-- 何も描かないので false にして仮の板を出す（2026-10-31 の読み直し。刀セットのガードカウンターは1段目のモーションを借りるので、
+-- 刀セットの1段目に ID が入るか窓口で差し替えると、板も軌跡も出なくなっていた）
 function Kiseki.ugokuOf(
 	tests: { [string]: Motions.MotionTest }?,
 	characterId: string,
@@ -126,6 +129,10 @@ function Kiseki.ugokuOf(
 	step: number?,
 	body: Motions.Body
 ): boolean
+	local character = Characters.get(characterId)
+	if not character or not Kiseki.teashiOf(character.bukishu, action, step) then
+		return false
+	end
 	local content = Motions.chooseAction(tests, characterId, action, step, body)
 	return content ~= nil
 end
