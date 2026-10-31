@@ -282,10 +282,13 @@ test(
 		-- 開発側の設定が UserChoice でなければ、利用者の設定より先
 		expect(GuardCamera.isFollow(settei({ touch = true, devTouch = "Classic", userTouch = "Follow" }))).toBe(false)
 		expect(GuardCamera.isFollow(settei({ devComputer = "Follow", userComputer = "Classic" }))).toBe(true)
+		expect(GuardCamera.isFollow(settei({ touch = true, devTouch = "Follow" }))).toBe(true)
 		-- タッチの間はタッチの設定だけを見る
 		expect(GuardCamera.isFollow(settei({ touch = true, userTouch = "Classic", userComputer = "Follow" }))).toBe(
 			false
 		)
+		-- タッチでない間はタッチの設定を見ない
+		expect(GuardCamera.isFollow(settei({ devTouch = "Follow" }))).toBe(false)
 	end
 )
 
@@ -294,7 +297,9 @@ test("一人称に固定しているなら、ほかの設定によらず Classic
 	expect(GuardCamera.isFollow(settei({ devComputer = "Follow", ichininsho = true }))).toBe(false)
 end)
 
-test("Orbital・CameraToggle は Follow とみなさない", function()
+test("Orbital・CameraToggle・Scriptable は Follow とみなさない", function()
 	expect(GuardCamera.isFollow(settei({ userComputer = "CameraToggle" }))).toBe(false)
 	expect(GuardCamera.isFollow(settei({ touch = true, userTouch = "Orbital" }))).toBe(false)
+	expect(GuardCamera.isFollow(settei({ devComputer = "Scriptable" }))).toBe(false)
+	expect(GuardCamera.isFollow(settei({ touch = true, devTouch = "Scriptable" }))).toBe(false)
 end)

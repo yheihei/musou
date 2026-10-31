@@ -27,7 +27,8 @@
 --   戻っても回し直さない
 -- - 戦闘の操作を受け付けている間（InputController.isActive。ロビー・リザルト・待機中は外れる）だけで、イベントシーンの再生中・
 --   倒れている間・カメラが Custom でないか自分の体を見ていないとき（出撃の向き合わせ・イベントシーン）は始めない。
---   途中でそうなったら、その知らせか、遅くとも次のフレームの書く前にやめる（カメラの設定を替えていないので戻すものは無い）
+--   途中でそうなったら、その知らせか、遅くとも次のフレームの書く前にやめる（Follow の動かし方で Track に替えていれば、上のとおり
+--   まだ Track のときだけ Custom に戻す）
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
