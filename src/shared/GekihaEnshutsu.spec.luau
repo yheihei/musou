@@ -3,6 +3,7 @@ local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local GekihaEnshutsu = require("./GekihaEnshutsu")
 local HudKankaku = require("./HudKankaku")
+local Kanki = require("./Kanki")
 local Sounds = require("./Sounds")
 local Sumiobi = require("./Sumiobi")
 local TouchLayout = require("./TouchLayout")
@@ -174,6 +175,42 @@ test(
 )
 
 test(
+	"窓の中で1体ずつ節目を越えても（98→101・9998→10001・480→1001）、窓1つに一番上の節目を1回だけ出し、加算は増えた分をすべて数えて数字は実数のまま。次の窓で同じ節目を出さない",
+	function()
+		local cases = {
+			{ steps = { 98, 99, 100, 101 }, value = 100, text = "100撃破" },
+			{ steps = { 9998, 9999, 10000, 10001 }, value = 10000, text = "一万人撃破" },
+			{ steps = { 480, 499, 501, 999, 1000, 1001 }, value = 1000, text = "千人撃破" },
+		}
+		for _, case in cases do
+			local steps = case.steps
+			local first, last = steps[1], steps[#steps]
+			local state = activeAt(first)
+			local opened = 0
+			for index = 2, #steps do
+				if GekihaEnshutsu.observe(state, steps[index], 1 + index * 0.01) then
+					opened += 1
+				end
+			end
+			expect(opened).toBe(1)
+			local flush = GekihaEnshutsu.flush(state)
+			if not flush or not flush.fushime then
+				error(`{first}→{last}: 節目が出ない`)
+			end
+			expect(flush.kasan.count).toBe(last - first)
+			expect(flush.kasan.value).toBe(last)
+			expect(GekihaEnshutsu.countText(flush.kasan.value)).toBe(tostring(last))
+			expect(flush.fushime.value).toBe(case.value)
+			expect(flush.fushime.text).toBe(case.text)
+			expect(GekihaEnshutsu.flush(state)).toBe(nil)
+			local next = addAt(state, last + 1, 2)
+			expect(next and next.kasan.count).toBe(1)
+			expect(next and next.fushime).toBe(nil)
+		end
+	end
+)
+
+test(
 	"初めて読んだ値（途中の同期）は加算も節目も出さずに基準にし、その後の増加から出す",
 	function()
 		local state = GekihaEnshutsu.new()
@@ -273,6 +310,34 @@ test(
 		local fresh = activeAt(0)
 		GekihaEnshutsu.observe(fresh, 1, 3, 0)
 		expect(GekihaEnshutsu.flush(fresh) ~= nil).toBe(true)
+	end
+)
+
+test(
+	"節目を越えた窓の途中に同期か止めるが来たら、その窓の節目は後からも出さず、その後に越えた次の節目は1回だけ出す",
+	function()
+		-- 99→100 の窓の途中に、窓口の SetGekihasu 1500（同期の印も 1500）が届いた
+		local doki = activeAt(99)
+		GekihaEnshutsu.observe(doki, 100, 1, 0)
+		GekihaEnshutsu.observe(doki, 1500, 1.01, 1500)
+		expect(GekihaEnshutsu.flush(doki)).toBe(nil)
+		local after = addAt(doki, 1501, 2)
+		expect(after and after.kasan.count).toBe(1)
+		expect(after and after.fushime).toBe(nil)
+		local next = addAt(doki, 1600, 3)
+		expect(next and next.fushime and next.fushime.value).toBe(1600)
+		expect(GekihaEnshutsu.flush(doki)).toBe(nil)
+		-- 499→501 の窓の途中にイベントシーンで止め、同じ回へ戻った
+		local tometa = activeAt(499)
+		GekihaEnshutsu.observe(tometa, 501, 1)
+		GekihaEnshutsu.setActive(tometa, false, 501)
+		GekihaEnshutsu.setActive(tometa, true, 501)
+		expect(GekihaEnshutsu.flush(tometa)).toBe(nil)
+		local modotta = addAt(tometa, 502, 2)
+		expect(modotta and modotta.kasan.count).toBe(1)
+		expect(modotta and modotta.fushime).toBe(nil)
+		local tsugi = addAt(tometa, 600, 3)
+		expect(tsugi and tsugi.fushime and tsugi.fushime.value).toBe(600)
 	end
 )
 
@@ -455,6 +520,24 @@ test(
 )
 
 test(
+	"タッチの配置でも、4桁から5桁（9999→10001）の数字は数字の箱に収まり（桁が欠けない）、読める大きさを保つ",
+	function()
+		for _, scale in { 1, 0.714, 0.495, 0.445, 0.375 } do
+			local waku = GekihaEnshutsu.wakuOf(true, scale)
+			local box = waku.countRight - waku.countLeft
+			for _, text in { "999", "1001", "9999", "10001", "100001" } do
+				local suuji = GekihaEnshutsu.suujiOf(text, waku, measureDigits)
+				local width = measureDigits(text, suuji.size)
+				if width > box + 1e-9 then
+					error(`倍率 {scale} の {text} が数字の箱（{box}）からはみ出す（{width}）`)
+				end
+				expect(suuji.size * scale >= Config.SmallScreen.MinTextSize - 1e-9).toBe(true)
+			end
+		end
+	end
+)
+
+test(
 	"節目の文は、1000ごとを漢数字の「〜人撃破」、ほかを数字の「〜撃破」で書く",
 	function()
 		local cases = {
@@ -568,6 +651,19 @@ test(
 		local doki = activeAt(0)
 		GekihaEnshutsu.observe(doki, 999, 4, 999)
 		expect(GekihaEnshutsu.flush(doki)).toBe(nil)
+	end
+)
+
+test(
+	"同じ撃破で届く敵将の最終撃破・良報の歓声と節目の歓声は、節目の窓の遅れ（Matome 秒）の差なら、どちらが先でも1つの歓声にまとめる",
+	function()
+		-- どの場面が先に鳴らし始めても、Matome 秒後に来た次の歓声はフェードの前なので鳴らし直さない（歓声を積み重ねない）
+		for _, bamen in Kanki.BAMEN do
+			local kukan = Kanki.kukanOf(Kanki.paramsOf(bamen), Kanki.SOZAI.nagasa)
+			if not Kanki.matomeru(kukan, p.Matome) then
+				error(`{bamen} の歓声の {p.Matome} 秒後の節目の歓声をまとめない`)
+			end
+		end
 	end
 )
 
