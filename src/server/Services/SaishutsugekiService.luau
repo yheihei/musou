@@ -810,12 +810,15 @@ local function ashibaShikenPart(name: string, size: Vector3, cframe: CFrame, par
 	part.Parent = parent
 end
 
--- 今の出撃にソロの初回死亡敗北が効いているかの文（窓口の返す文に添える）
+-- 今の出撃の決まりの文（窓口の SetSoloShibo の返す文に添える）。切り替えは今の出撃を変えないので「のまま」と書く
+-- （前の「今の出撃: 効いている」は、切り替えが効いたと読めた。#179 の PM判断 2026-11-01）
 local function soloShiboStatusText(): string
 	if not StageService.getStage() then
-		return "出撃していない"
+		return "今は出撃していない"
 	end
-	return if soloShiboActive then "効いている" else "効いていない"
+	return if soloShiboActive
+		then "今の出撃は倒れたら敗北のまま"
+		else "今の出撃は兵力と再出撃のまま"
 end
 
 -- 予約が解けるのを待っている人の名前（名前の順）
@@ -854,7 +857,7 @@ local function registerDebugCommands()
 			local nextRule = if enabled
 				then "次の出撃から、1人で出撃したら倒れたときに敗北"
 				else "次の出撃から、1人でも兵力と再出撃"
-			return `ソロの初回死亡敗北を{action}（{nextRule}。今の出撃: {soloShiboStatusText()}）`
+			return `ソロの初回死亡敗北を{action}（{nextRule}。{soloShiboStatusText()}）`
 		end
 	)
 	DebugCommand.register(
