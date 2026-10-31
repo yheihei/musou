@@ -46,6 +46,98 @@ local function attack(origin: vector, guardable: boolean?): Damage.Attack
 	return { origin = origin, power = 10, reaction = "Flinch", guardable = guardable }
 end
 
+-- 窓口（ActionService・DamageService）と同じ流れで、刃の行動の状態遷移と受付の状態を一緒に進める出来事。
+-- Press はチャージ攻撃の押下（ガードを押している間は反撃の試行）、Front と Back は正面と背後からの攻撃、Attack は通常攻撃の
+-- 押下、Release はガードを離す、Tick は入力の無い1コマ
+type Kind = "Press" | "Front" | "Back" | "Attack" | "Release" | "Tick"
+type Dekigoto = { at: number, kind: Kind }
+-- 出来事ごとの受付の結果（押下とガードの成功だけ）と被ダメージの結果（攻撃だけ）
+type Kekka = { uketsuke: string?, outcome: Damage.Outcome? }
+
+-- 窓口のガード（離すまで続き、始めから次の行動を受け付ける）と被弾の反応
+local GUARD_TIMELINE: ActionState.Timeline =
+	{ Startup = 0, Active = math.huge, Recovery = 0, CancelFrom = 0, Advance = 0 }
+local HANNO: { [string]: ActionState.Timeline } = {
+	Flinch = Config.Action.Flinch,
+	Down = Config.Action.Down,
+	GetUp = Config.Action.GetUp,
+	GuardHit = Config.Action.GuardHit,
+}
+
+-- 最初の出来事の 1 秒前からガードを押している刃に、出来事を時刻の順に起こす。最後の行動の状態と、出来事ごとの結果を返す
+local function nagasu(list: { Dekigoto }): (ActionState.State, { Kekka })
+	local held = true
+	-- 通常攻撃は手裏剣セットの1段目（反撃の後はコンボが途切れる。途切れさせるのは CombatService）
+	local function timelineOf(action: string): ActionState.Timeline?
+		if action == "Guard" then
+			return if held then GUARD_TIMELINE else nil
+		elseif action == "Attack" then
+			return Config.Bukishu.Shuriken.Attack[1]
+		end
+		return HANNO[action]
+	end
+	local machine = ActionState.step(ActionState.new(), list[1].at - 1, "Guard", timelineOf)
+	local counter = GuardCounter.new()
+	local kekka: { Kekka } = {}
+	for _, item in list do
+		local now = item.at
+		machine = ActionState.step(machine, now, nil, timelineOf)
+		local uketsuke: string? = nil
+		local outcome: Damage.Outcome? = nil
+		if item.kind == "Press" then
+			local result
+			counter, result = GuardCounter.press(counter, now, GuardCounter.isKamae(machine.action), P)
+			uketsuke = result
+		elseif item.kind == "Front" or item.kind == "Back" then
+			local who = defender(machine.action, machine.startedAt)
+			who.guardHeld = held
+			local resolved = Damage.resolve(who, attack(if item.kind == "Front" then FRONT else BEHIND), now)
+			outcome = resolved
+			local hanno = resolved.action
+			if hanno then
+				machine = ActionState.interrupt(hanno, now, HANNO[hanno])
+			end
+			if resolved.result == "Guard" then
+				local result
+				counter, result = GuardCounter.guard(counter, now, P)
+				uketsuke = result
+			end
+		elseif item.kind == "Attack" then
+			machine = ActionState.step(machine, now, "Attack", timelineOf)
+		elseif item.kind == "Release" then
+			held = false
+			machine = ActionState.finish(machine, "Guard")
+			counter = GuardCounter.release(counter)
+		end
+		if uketsuke == "Hatsudo" then
+			-- 今の行動（ガードかガードで受けた硬直）と先行入力を捨てて反撃を始める
+			machine = ActionState.interrupt(GuardCounter.ACTION, now, P.Timeline)
+		end
+		table.insert(kekka, { uketsuke = uketsuke, outcome = outcome })
+	end
+	return machine, kekka
+end
+
+-- 受付の結果だけを順に並べる（窓口の DumpGuardCounter の log と同じ並び）
+local function uketsukeOf(kekka: { Kekka }): { string }
+	local list = {}
+	for _, item in kekka do
+		if item.uketsuke then
+			table.insert(list, item.uketsuke)
+		end
+	end
+	return list
+end
+
+-- list の後ろに extra を足した出来事
+local function tsuzukete(list: { Dekigoto }, extra: { Dekigoto }): { Dekigoto }
+	local all = table.clone(list)
+	for _, item in extra do
+		table.insert(all, item)
+	end
+	return all
+end
+
 test(
 	"ガードを押している間のチャージ攻撃は反撃の試行、離した後は通常のチャージ攻撃",
 	function()
@@ -343,6 +435,117 @@ test(
 			return nil
 		end)
 		expect(released.action).toBe(nil)
+	end
+)
+
+test(
+	"外れた試行（早すぎ・遅すぎ・連打・反撃の後の間隔の中）はガードのままで、続く正面は被ダメージ 0 で受け、背面は無敵にならずに受ける",
+	function()
+		local reis: { { name: string, dekigoto: { Dekigoto }, uketsuke: { string } } } = {
+			-- 押してから Senko 秒を過ぎた被弾（Studio の確認の「押してから 0.4 秒後の被弾」）
+			{
+				name = "早すぎ",
+				dekigoto = { { at = 10, kind = "Press" }, { at = 10.4, kind = "Front" } },
+				uketsuke = { "Machi", "Kiroku" },
+			},
+			-- ガードの成功から Ato 秒を過ぎた押下
+			{
+				name = "遅すぎ",
+				dekigoto = { { at = 10, kind = "Front" }, { at = 10 + P.Ato + 0.05, kind = "Press" } },
+				uketsuke = { "Kiroku", "Machi" },
+			},
+			-- 早すぎた押下から Renda 秒の中の押し直し（ガードの成功から Ato 秒の中でも試行にしない）
+			{
+				name = "連打",
+				dekigoto = {
+					{ at = 10, kind = "Press" },
+					{ at = 10.2, kind = "Front" },
+					{ at = 10.3, kind = "Press" },
+				},
+				uketsuke = { "Machi", "Kiroku", "Renda" },
+			},
+			-- 反撃から Kankaku 秒の中に、受けてから押した2回目
+			{
+				name = "間隔の中",
+				dekigoto = {
+					{ at = 10, kind = "Front" },
+					{ at = 10.05, kind = "Press" },
+					{ at = 10.8, kind = "Front" },
+					{ at = 10.85, kind = "Press" },
+				},
+				uketsuke = { "Kiroku", "Hatsudo", "Kiroku", "Kankaku" },
+			},
+		}
+		local koChoku = ActionState.duration(Config.Action.GuardHit)
+		for _, rei in reis do
+			local machine, kekka = nagasu(rei.dekigoto)
+			expect(uketsukeOf(kekka)).toEqual(rei.uketsuke)
+			-- 外れた後は反撃を始めず、ガードかガードで受けた硬直のまま
+			if not GuardCounter.isKamae(machine.action) then
+				error(`{rei.name}: 外れた後の行動が {machine.action}`, 0)
+			end
+			-- 先行の窓を過ぎてから正面で受けても、ガードで被ダメージ 0。硬直が明けたらガードへ戻る
+			local last = rei.dekigoto[#rei.dekigoto].at
+			local front = tsuzukete(rei.dekigoto, {
+				{ at = last + 0.6, kind = "Front" },
+				{ at = last + 0.6 + koChoku + 0.01, kind = "Tick" },
+			})
+			local modori, frontKekka = nagasu(front)
+			local guarded = frontKekka[#front - 1]
+			local guardOutcome = guarded.outcome :: Damage.Outcome
+			expect(guardOutcome.result).toBe("Guard")
+			expect(guardOutcome.amount).toBe(0)
+			expect(guardOutcome.action).toBe("GuardHit")
+			expect(guarded.uketsuke).toBe("Kiroku")
+			expect(modori.action).toBe("Guard")
+			-- 外れた試行は無敵を与えない（背後からは通常どおり受けてのけぞる）
+			local back = tsuzukete(rei.dekigoto, { { at = last + 0.6, kind = "Back" } })
+			local _, backKekka = nagasu(back)
+			local backOutcome = backKekka[#back].outcome :: Damage.Outcome
+			expect(backOutcome.result).toBe("Hit")
+			expect(backOutcome.amount > 0).toBe(true)
+			expect(backOutcome.action).toBe("Flinch")
+		end
+	end
+)
+
+test(
+	"反撃の後は、何も押さなければガードへ戻り（離していれば待機）、通常攻撃は反撃のキャンセル受付から続く",
+	function()
+		local timeline = P.Timeline
+		-- 正面から受けた 0.05 秒後の押下で反撃を始める
+		local hajime = 10.05
+		local seiko: { Dekigoto } = { { at = 10, kind = "Front" }, { at = hajime, kind = "Press" } }
+		local cancel = hajime + timeline.CancelFrom
+		local owari = hajime + ActionState.duration(timeline)
+		local function sonoAto(extra: { Dekigoto }): ActionState.State
+			local machine, kekka = nagasu(tsuzukete(seiko, extra))
+			expect(kekka[2].uketsuke).toBe("Hatsudo")
+			return machine
+		end
+		-- 押したままなら終わった時点でガードへ戻り、反撃の途中で離していれば待機に戻る
+		expect(sonoAto({ { at = owari + 0.01, kind = "Tick" } }).action).toBe("Guard")
+		local hanashita = sonoAto({ { at = hajime + 0.1, kind = "Release" }, { at = owari + 0.01, kind = "Tick" } })
+		expect(hanashita.action).toBe(nil)
+		for _, hanasu in { false, true } do
+			local mae: { Dekigoto } = if hanasu then { { at = hajime + 0.1, kind = "Release" } } else {}
+			-- キャンセル受付の前に押した通常攻撃は、先行入力にして受付で始める（ガードへ戻るのを待たない）
+			local oshita = tsuzukete(mae, { { at = hajime + 0.15, kind = "Attack" } })
+			local machi = sonoAto(oshita)
+			expect(machi.action).toBe(GuardCounter.ACTION)
+			expect(machi.buffered).toBe("Attack")
+			local tsuzuki = sonoAto(tsuzukete(oshita, { { at = cancel + 0.001, kind = "Tick" } }))
+			expect(tsuzuki.action).toBe("Attack")
+			expect(tsuzuki.startedAt).toBe(cancel + 0.001)
+			-- 受付の後に押した通常攻撃はすぐ始める
+			local sugu = sonoAto(tsuzukete(mae, { { at = cancel + 0.01, kind = "Attack" } }))
+			expect(sugu.action).toBe("Attack")
+			expect(sugu.startedAt).toBe(cancel + 0.01)
+		end
+		-- ガードへ戻った後に押した通常攻撃もすぐ始める
+		local guardKara = sonoAto({ { at = owari + 0.01, kind = "Tick" }, { at = owari + 0.1, kind = "Attack" } })
+		expect(guardKara.action).toBe("Attack")
+		expect(guardKara.startedAt).toBe(owari + 0.1)
 	end
 )
 
