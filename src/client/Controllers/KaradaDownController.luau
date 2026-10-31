@@ -10,7 +10,9 @@
 -- 掛け直す（KaradaDown.shiboMochiageOf。サーバーの KaradaService も同じ計算で書くが、倒れた瞬間に HumanoidRootPart の持ち主が
 -- サーバーへ移り、クライアントには Weld の値が先に届いて HumanoidRootPart の落下が遅れて届くので、2026-11-01 の Studio で
 -- 倒れて 0.15 秒に体が約 1.8 浮いて見えた）。Weld の元の値は生きている体を初めて見たときに覚え、初めから倒れた体しか
--- 見ていなければサーバーの値のままにする。
+-- 見ていなければサーバーの値のままにする。倒れたときの高さは、描いていない間（窓の最小化・画面のロックで PreRender が
+-- 止まる）にも Heartbeat で覚える（描き始めのフレームで覚えると、HumanoidRootPart が下りきった後の高さになって持ち上げが 0 になり、
+-- サーバーの Weld の持ち上げを打ち消して体が HipHeight だけ地面に沈む）。
 -- R15 の体には何もしない。
 -- テストプレイでは、この ModuleScript の Attribute に、自分のキャラクターの今の寝ている度合い Omomi・持ち上げ Mochiage・
 -- 起こす角度 Okoshi と、行動の間の度合いの最大 OmomiSaidai（Down が始まるたびに 0 から数え直す）が残る（Client で読む）
@@ -84,18 +86,27 @@ local function honeOf(character: Model): Hone | false | nil
 	return hone
 end
 
+-- 倒れた体 character の、倒れたのを初めて見たときの HumanoidRootPart の高さを覚える。覚えていればそのまま
+local function oboeru(hone: Hone, character: Model): BasePart?
+	local weld = hone.weld
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not weld or not hone.weldBase or not root or not root:IsA("BasePart") or weld.Parent ~= root then
+		return nil
+	end
+	if hone.taoretaY == nil then
+		hone.taoretaY = root.Position.Y
+	end
+	return root
+end
+
 -- 倒れた体 character の Weld を、自分の画面の HumanoidRootPart が倒れたときから下りた分だけ持ち上げる
 local function shiboMochiage(hone: Hone, character: Model, humanoid: Humanoid)
-	local weld, base = hone.weld, hone.weldBase
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if not weld or not base or not root or not root:IsA("BasePart") or weld.Parent ~= root then
+	local root = oboeru(hone, character)
+	local weld, base, taoretaY = hone.weld, hone.weldBase, hone.taoretaY
+	if not root or not weld or not base or not taoretaY then
 		return
 	end
-	local y = root.Position.Y
-	if hone.taoretaY == nil then
-		hone.taoretaY = y
-	end
-	weld.C0 = base + Vector3.new(0, KaradaDown.shiboMochiageOf(hone.taoretaY :: number, y, humanoid.HipHeight), 0)
+	weld.C0 = base + Vector3.new(0, KaradaDown.shiboMochiageOf(taoretaY, root.Position.Y, humanoid.HipHeight), 0)
 end
 
 -- 腰の骨を元に戻す
@@ -145,6 +156,20 @@ local function naosu(hone: Hone, taisho: boolean, dt: number): (number, number, 
 end
 
 function KaradaDownController.start()
+	-- 描いていない間に倒れても、倒れたときの高さを覚える（見たことのある骨の体だけ。新しく骨を探さない）
+	RunService.Heartbeat:Connect(function()
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local hone = if character then hones[character] else nil
+			if not character or not hone or hone.taoretaY ~= nil then
+				continue
+			end
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			if humanoid and humanoid.Health <= 0 then
+				oboeru(hone, character)
+			end
+		end
+	end)
 	local saidai = 0
 	local maeAction: string? = nil
 	RunService.PreRender:Connect(function(dt: number)
