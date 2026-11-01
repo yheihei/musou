@@ -68,3 +68,40 @@ PM判断（2026-10-30）で、型紙から出撃する刃と公開済みの 20 �
 - R15 用の写しは未公開（`Bukishu`・`Ougi` の Meshy のクリップの ID は 0）
 - 刃の画面・手触り・本人の操作での確認は未
 - 本人の承認は未
+
+## 残っていること（2026-11-01）
+
+#141・#142・#143 の PM判断（2026-11-01 10:20）で、酉花・下忍4クラン・ハヤテの体を先に出す。
+
+- 型紙の無い体は、刃の型紙だけ（メッシュとテクスチャのアップロード済みの ID があるのは刃だけ）
+- 酉花・石舟斎・金鬼・ハヤテ・下忍4クランの FBX は `~/musou-work/characters` にあるが、取り込みはアップロードを外した検証用のプレースで、保存されていない
+- 型紙を書き出すには、FBX を Studio に取り込んでメッシュとテクスチャをアップロードし、rbxl に保存したものが要る。アップロードは本人の承認が要る
+- それまでは窓口 `SetKaradaDaiyaku` で、型紙の無いキャラクターを刃の骨の体で代役にし、骨の体で出す経路を試す（テストプレイの中だけ）
+
+### 本人に頼む取り込み（1回で8体）
+
+| 手順 | 期待動作 |
+|---|---|
+| Studio でファイル → 新規 → Baseplate を開く（musou のプレースでは行わない） | 新しい窓に Baseplate が開く |
+| ホーム → インポートで、下の8本を1本ずつ取り込む。Rig General の Rig Type は Custom、Roblox へのアップロードは入れたまま | workspace にモデルが8つできる。名前を表の名前に変える |
+| コマンドバーに下の1行を打つ | 出力に8行（名前・大きさ・メッシュとテクスチャの `rbxassetid://…`）。どれも Y が 5 で、横に並んで床に立つ |
+| ファイル → ファイルに名前を付けて保存で `~/musou-work/karada/karada-torikomi.rbxl` に保存 | rbxl ができる |
+
+| 名前 | FBX |
+|---|---|
+| `Torika` | `~/musou-work/characters/torika/rig.rigged_character_fbx.fbx` |
+| `Sekishusai` | `~/musou-work/characters/sekishusai/rig.rigged_character_fbx.fbx` |
+| `KanaOni` | `~/musou-work/characters/kanaoni/rig.rigged_character_fbx.fbx` |
+| `Hayate` | `~/musou-work/characters/hayate/rig.rigged_character_fbx.fbx` |
+| `GeninIga` | `~/musou-work/characters/genin_iga/genin_iga.fbx` |
+| `GeninKoga` | `~/musou-work/characters/genin_koga/genin_koga.fbx` |
+| `GeninFuma` | `~/musou-work/characters/genin_fuma/genin_fuma.fbx` |
+| `GeninSaika` | `~/musou-work/characters/genin_saika/genin_saika.fbx` |
+
+```lua
+for i, n in {"Torika", "Sekishusai", "KanaOni", "Hayate", "GeninIga", "GeninKoga", "GeninFuma", "GeninSaika"} do local m = workspace[n] m:ScaleTo(m:GetScale() * 5 / m:GetExtentsSize().Y) m:PivotTo(CFrame.new((i - 4.5) * 8, 0, -12) * CFrame.Angles(0, math.pi, 0)) local cf, size = m:GetBoundingBox() m:PivotTo(m:GetPivot() + Vector3.new(0, size.Y / 2 - cf.Position.Y, 0)) local p = m:FindFirstChildWhichIsA("MeshPart", true) print(n, m:GetExtentsSize(), p and p:GetFullName(), p and p.MeshContent.Uri, p and p.TextureContent.Uri) end
+```
+
+保存の後は、開発が `lune run tools/karada/build ~/musou-work/karada/karada-torikomi.rbxl <名前>` で型紙を書き出し、`assets/karada/<名前>.rbxmx` を足す。
+コードは型紙があれば骨の体で出すので、型紙を足すだけで切り替わる。
+
