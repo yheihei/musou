@@ -7,7 +7,8 @@
 --   アバターの読み込みを止めているので、アバターのモーションの設定には左右されない
 -- - 行動のモーションは、クライアントの MotionController が行動の Attribute を見て、行動の長さに合わせた速さで再生する
 -- - 上忍と首領の型（Config.luau の Kata 節）は、武器種の行動のモーションを型ごとに行動と段で引いて流用する（forKata）。
---   武器種の決まっていない NPC は KATA_BUKISHU の武器種から引く。サーバーの JoninKotaiService が個体に再生する
+--   武器種の決まっていない NPC は KATA_BUKISHU の武器種から引く。骨の体でキャラクターごとの型（BoneKata。#143 のハヤテの素手）が
+--   あれば、その項目と区間を先に使う（ownKataOf）。サーバーの JoninKotaiService が個体に再生する
 -- - ガードカウンター（行動 GuardCounter。#56）は、取得元に専用の項目（GuardCounter）のある武器種（今は手裏剣セット）はその項目を、
 --   無い武器種（刀セット）は通常攻撃の1段目を流用する（GUARD_COUNTER。itemOf）。斬馬刀セットは専用の項目を流す
 -- - 下忍のモーションは、サーバーの EnemyService が下忍の個体に再生する（#88）。待機と移動は体の速さで選び（geninLocomotionOf）、
@@ -56,6 +57,12 @@ export type BukishuMotions = {
 export type KataMotion = {
 	action: string,
 	step: number?,
+}
+
+-- 上忍か首領の骨の体の型のモーションを、キャラクターごとに替える項目（BoneKata）。id は公開済みの ID、source はその区間と打つコマ
+export type OwnKata = {
+	id: number,
+	source: MeshySource,
 }
 
 -- 下忍のモーション（アニメーションのアセット ID）
@@ -494,8 +501,9 @@ end
 --   残りの時間に（戻り）流す。判定の時刻（Startup）は変えないので、準備は速め（通常攻撃は Startup が 0.05〜0.08 秒しかない）、
 --   戻りは等速に近くなる。from は振りかぶり・溜め・構えが残る所、to は振り抜いた後か戻り切って手足が止まる所にする。
 --   速さ（クリップの秒 ÷ 行動の秒）の目安は、準備と打つコマの間が 5 以下、戻りが 0.6〜3（Motions.spec.luau で確かめる）。
---   流すのは自分の行動（MotionController が KogekiYotei の判定の時刻を渡す）だけで、上忍と首領の型は今までどおり等速
--- - 武器を持つ体の打つコマ（#141）は、手足の先でなく切っ先（手の骨から Buki.boneNigiri の向きへ刃の長さ）が正面を通るコマで
+--   流すのは自分の行動（MotionController が KogekiYotei の判定の時刻を渡す）と、キャラクターごとの型（BoneKata。JoninKotaiService が
+--   判定の時刻を渡す）で、ほかの上忍と首領の型は今までどおり等速
+-- - 武器を持つ体の打つコマ（#141）は、手足の先でなく切っ先（手の骨から Buki.boneNigiri の向きへ刃の長さ）が正面を通るコマ
 --   見積もる。払いでは切っ先が手より遅れて正面を通る（id219 は手が 0.57、刀の切っ先が 0.62）
 Motions.MeshySources = {
 	Bukishu = {
@@ -733,6 +741,32 @@ Motions.BoneGeninSources = {
 	GetUp = meshy(3, 1.2, 1.7), -- 下忍の取得元と同じ区間（写しは水平だけ抜いたもの）
 } :: { [string]: MeshySource }
 
+-- 骨の体の型のモーションをキャラクターごとに替える表（型 ID ごと。#143）。ここに無いキャラクターと R15 の体は、今までどおり
+-- 武器種の行動の項目を流用する（forKata）。ID は公開済みの写し（同じクリップの ID）だけを使い、新しく公開するものは無いので、
+-- DumpMotions の取得元の一覧には入れない。打つコマを判定の時刻に合わせて流す（区切りの速さの目安は Motions.spec.luau。
+-- 準備 0.5〜5・戻り 0.6〜3）。打つコマと区間の端は GLB の手足の位置と速さ（刃のリグ。kensho/meshy-rig/tools/hikaku_player.py の pose_at）で決めた
+do
+	local s = Motions.BoneBukishu.Shuriken
+	-- ハヤテは武器を持たない（公式の画は左の前腕に籠手で素手。相棒の鷹ナルカミは NarukamiController）。刀セットの型では手に何も
+	-- 持たずに剣を振ることになるので、拳と蹴りと手で放つ動きを流す。判定の形と時間は Config の Kata 節のまま
+	Motions.BoneKata = {
+		Hayate = {
+			-- 前蹴り。踏み込みから右足を前へ伸ばして当て（0.6）、足を戻して立つまで
+			Kesagiri = { id = s.ChargeKogeki[1], source = meshy(206, 0.1, 1.4, nil, { 0.6 }) }, -- id206
+			-- 連打。構えから左（0.62）・右（0.88）と打ち、続く左を挟んで締めの右の突き（1.37）で吹き飛ばし、構えに戻るまで
+			Renzan = { id = s.ChargeKogeki[6], source = meshy(200, 0.2, 1.9, nil, { 0.62, 0.88, 1.37 }) }, -- id200
+			-- 跳んで回し蹴り。左腕を上げ始める所から、跳びながら右足が高く回り（1.45）、着地して起きるまで
+			Senpu = { id = s.Attack[6], source = meshy(397, 0.66, 2.73, nil, { 1.45 }) }, -- id397
+			-- 手で投げる。左足を踏み出して腕を頭の上へ振りかぶり、手を離し（1.62）、振り抜いて両足で立ち腕が下りるまで
+			Shurikenuchi = { id = s.Attack[3], source = meshy(393, 1, 3.1, nil, { 1.62 }) }, -- id393
+			-- 拳で地面を割る。右の拳を頭の上へ上げて溜め、膝をついて地面を叩き（1.8）、立ち上がるまで
+			Daichiwari = { id = s.ChargeKogeki[4], source = meshy(127, 0.2, 3.033, nil, { 1.8 }) }, -- id127
+			-- 両手で押し放つ。腰を落として手を上げ、踏み込んで両手を前へ突き出し（1）、保ってから手を戻して立つまで
+			Shogekiha = { id = Motions.BoneOugi.Katon, source = meshy(132, 0.1, 3.3, nil, { 1 }) }, -- id132
+		},
+	} :: { [string]: { [string]: OwnKata } }
+end
+
 -- 取得元を並べる順。武器種の項目、奥義、下忍の項目（待機と移動を除く）
 local MESHY_BUKISHU = { "Shuriken", "Katana", "Doku", "Zanbato" }
 local BUKISHU_ITEMS = {
@@ -795,12 +829,25 @@ local function kataBukishuOf(characterId: string): string
 	return if character and character.bukishu then character.bukishu else Motions.KATA_BUKISHU
 end
 
--- 上忍か首領の体 body（省くと R15）の型で再生するモーションの ID。キャラクターの武器種（無ければ KATA_BUKISHU）の
--- 行動の項目から、型の行動と段で引く。項目の無い型は 0
+-- 上忍か首領 characterId の体 body のキャラクターごとの型の項目（BoneKata）。骨の体だけで、無ければ nil
+function Motions.ownKataOf(characterId: string, kataId: string, body: Body?): OwnKata?
+	if body ~= "Bone" then
+		return nil
+	end
+	local list = Motions.BoneKata[characterId]
+	return if list then list[kataId] else nil
+end
+
+-- 上忍か首領の体 body（省くと R15）の型で再生するモーションの ID。キャラクターごとの型（ownKataOf）があればその ID、
+-- 無ければキャラクターの武器種（無ければ KATA_BUKISHU）の行動の項目から、型の行動と段で引く。項目の無い型は 0
 function Motions.forKata(characterId: string, kataId: string, body: Body?): number
 	local entry = Motions.Kata[kataId]
 	if not entry then
 		return 0
+	end
+	local own = Motions.ownKataOf(characterId, kataId, body)
+	if own then
+		return own.id
 	end
 	return Motions.actionOf(kataBukishuOf(characterId), entry.action, entry.step, body)
 end
@@ -833,11 +880,16 @@ function Motions.sourceForAction(characterId: string, action: string, step: numb
 	return Motions.sourceOf(character.bukishu, itemOf(character.bukishu, action, step))
 end
 
--- 上忍か首領の型のモーションの取得元。forKata と同じ項目（流用する武器種の行動の項目）を引く。無ければ nil
-function Motions.sourceForKata(characterId: string, kataId: string): MeshySource?
+-- 上忍か首領の体 body（省くと R15）の型のモーションの取得元。forKata と同じ項目（キャラクターごとの型か、流用する武器種の
+-- 行動の項目）を引く。無ければ nil
+function Motions.sourceForKata(characterId: string, kataId: string, body: Body?): MeshySource?
 	local entry = Motions.Kata[kataId]
 	if not entry then
 		return nil
+	end
+	local own = Motions.ownKataOf(characterId, kataId, body)
+	if own then
+		return own.source
 	end
 	return Motions.sourceOf(kataBukishuOf(characterId), entry.action, entry.step)
 end
@@ -873,7 +925,8 @@ function Motions.actionLabelOf(characterId: string, action: string, step: number
 	return Motions.labelOf(character.bukishu, itemOf(character.bukishu, action, step))
 end
 
--- 上忍か首領の型が流用する、武器種の行動の項目の名前。項目の無い型は nil
+-- 上忍か首領の型が流用する、武器種の行動の項目の名前（窓口の SetMotion の差し替えの鍵。キャラクターごとの型も、差し替えるときは
+-- この名前で当たる）。項目の無い型は nil
 function Motions.kataLabelOf(characterId: string, kataId: string): string?
 	local entry = Motions.Kata[kataId]
 	if not entry then
@@ -961,7 +1014,7 @@ function Motions.chooseKata(
 		tests,
 		Motions.kataLabelOf(characterId, kataId),
 		Motions.forKata(characterId, kataId, body),
-		Motions.sourceForKata(characterId, kataId),
+		Motions.sourceForKata(characterId, kataId, body),
 		body
 	)
 	return Motions.contentOf(id, temp), source

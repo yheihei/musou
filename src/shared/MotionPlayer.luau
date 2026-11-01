@@ -9,7 +9,8 @@
 --   行動の開始からの経過で位置を置き直し、そのフレームの間に次のフレームの位置へ着く速さにする（Motions.segmentStep）。
 --   節をまたぐフレームは平均の速さになり、前の区切りの速い速さのまま節を通り過ぎて戻ることが無い（節の時刻に task.delay で
 --   置き直すと、予定が1フレーム遅れて通り過ぎた分だけ戻った。2026-10-30 の Studio）。経過（elapsed）が後の区切りに
---   入っていれば、その区切りの位置と速さから流す。最後の区切りに入ったら、その速さのまま区間の終わりの予定に渡す
+--   入っていれば、その区切りの位置と速さから流す。最後の区切りに入ったら、その速さのまま区間の終わりの予定に渡す。
+--   サーバーの個体の型（JoninKotaiService）は、毎フレーム位置を書くと複製が増えるので、節の時刻ごとに速さだけを変える（followSpeeds）
 -- - 丸ごとの区間は頭から流す（今までと同じ）。hold なら終わりの姿で残し、くり返すトラックは Looped でくり返す
 -- - 丸ごとでない区間をくり返すときは、区間の終わりに着くたびに頭へ戻す
 -- - 行動を始めてからの経過（elapsed）があれば、その分だけ進めた位置から流す（くり返すトラックは進めない）
@@ -42,7 +43,7 @@ export type Options = {
 	-- 行動を始めてからの経過（秒）。その分だけ進めた位置から流す
 	elapsed: number?,
 	-- 判定の時刻（行動の開始からの秒。早い順。KogekiYotei.timesOf）。取得元の打つコマをこの時刻に合わせて流す。
-	-- nil（上忍と首領の型・下忍）とくり返すトラックは区間全体を等速で流す
+	-- nil（キャラクターごとの型でない上忍と首領の型・下忍）とくり返すトラックは区間全体を等速で流す
 	times: { number }?,
 }
 
@@ -170,6 +171,33 @@ local function follow(
 	end
 end
 
+-- 折れ線の区間（segment.knots）を、節の時刻ごとに速さを変えて流す（サーバーの個体の型。#143）。位置は流し始めに1回だけ置き、
+-- 節の時刻で置き直さない（予定が1フレーム遅れても戻らない。遅れはそのフレームの分だけ残る）。最後の区切りに入ったら、
+-- その速さのまま区間の終わりの予定を入れる。流し直しか止めたら、次の予定はやめる
+local function followSpeeds(
+	track: AnimationTrack,
+	token: number,
+	segment: Motions.Segment,
+	options: Options,
+	clock: () -> number
+)
+	track.TimePosition = Motions.segmentPosition(segment, clock())
+	local function piece()
+		if plays[track] ~= token or not track.IsPlaying then
+			return
+		end
+		local elapsed = clock()
+		local speed, nextAt = Motions.segmentPiece(segment, elapsed)
+		track:AdjustSpeed(speed)
+		if nextAt then
+			task.delay(nextAt - elapsed, piece)
+		else
+			scheduleEnd(track, token, segment, options, speed)
+		end
+	end
+	piece()
+end
+
 -- 今のトラックの長さで区間と速さを決め、流す位置と終わりの予定を入れる。長さが分からなければ等速のまま待つ
 local function apply(track: AnimationTrack, token: number, options: Options, playedAt: number)
 	if plays[track] ~= token or not track.IsPlaying then
@@ -186,7 +214,11 @@ local function apply(track: AnimationTrack, token: number, options: Options, pla
 		return if looped then 0 else (options.elapsed or 0) + (os.clock() - playedAt)
 	end
 	if segment.knots then
-		follow(track, token, segment, options, clock)
+		if RunService:IsServer() then
+			followSpeeds(track, token, segment, options, clock)
+		else
+			follow(track, token, segment, options, clock)
+		end
 		return
 	end
 	local elapsed = clock()

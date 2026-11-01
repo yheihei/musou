@@ -2,6 +2,7 @@
 local ActionState = require("./ActionState")
 local Characters = require("./Characters")
 local Config = require("./Config")
+local Kata = require("./Kata")
 local KogekiYotei = require("./KogekiYotei")
 local Motions = require("./Motions")
 local Stats = require("./Stats")
@@ -1459,6 +1460,106 @@ test(
 		expect(shuriken.Attack[1].utsu).toEqual({ 0.57 })
 		expect(shuriken.Attack[3].utsu).toEqual({ 1.62 })
 		expect(shuriken.Attack[5].utsu).toEqual({ 0.64 })
+	end
+)
+
+test(
+	"骨の体のハヤテの6つの型は、公開済みの写しの区間で、打つコマが判定の時刻に来て、区切りの速さが目安に収まる（#143）",
+	function()
+		local own = Motions.BoneKata.Hayate
+		local actual: { [string]: boolean } = {}
+		for kataId, entry in own do
+			actual[kataId] = true
+			local label = `Hayate {kataId}`
+			local source = entry.source
+			local utsu = source.utsu
+			if not utsu or #utsu == 0 then
+				error(`{label} に打つコマが無い`)
+			end
+			local clip = Motions.MeshyClips[source.clip] :: Motions.MeshyClip
+			expect(source.to <= clip.length).toBe(true)
+			-- ID は同じクリップの公開済みの写し（取得元の項目の骨の体の ID）
+			local published = false
+			for _, slot in Motions.meshySlots() do
+				if slot.source.clip == source.clip and slot.boneId == entry.id and entry.id > 0 then
+					published = true
+				end
+			end
+			if not published then
+				error(`{label} の ID {entry.id} は id{source.clip} の公開済みの写しでない`)
+			end
+			local def = Config.Kata.Jonin[kataId] or Config.Kata.Shuryo[kataId]
+			-- 型の時間は攻撃の速さで割る（Kata.timelineOf）
+			for _, rate in { 1, 1.25, 0.8 } do
+				local timeline = Kata.timelineOf(def, rate)
+				local duration = ActionState.duration(timeline)
+				local times = KogekiYotei.timesOf(timeline)
+				expect(#utsu).toBe(#times)
+				local segment = Motions.segmentOf(source, clip.length, duration, times)
+				local knots = segment.knots
+				if not knots or #knots ~= #utsu + 2 then
+					error(`{label} の折れ線の節が打つコマの数と合わない（攻撃の速さ {rate}）`)
+				end
+				for index, frame in utsu do
+					expect(Motions.segmentPosition(segment, times[index])).toBeNear(frame, 0.02)
+				end
+				if rate == 1 then
+					for index = 2, #knots do
+						local before, after = knots[index - 1], knots[index]
+						local speed = (after.clip - before.clip) / (after.at - before.at)
+						if index == #knots then
+							expectSpeed(`{label} の戻り`, speed, AFTER_MIN, AFTER_MAX)
+						else
+							expectSpeed(`{label} の準備と打つコマの間`, speed, BETWEEN_MIN, PREP_MAX)
+						end
+					end
+				end
+			end
+		end
+		local expected: { [string]: boolean } = {}
+		for kataId in Motions.Kata do
+			expected[kataId] = true
+		end
+		expect(actual).toEqual(expected)
+	end
+)
+
+test(
+	"キャラクターごとの型は骨の体のハヤテだけに効き、R15 の体とほかのキャラクターは武器種の項目のまま（#143）",
+	function()
+		local own = Motions.BoneKata.Hayate.Kesagiri
+		local katana = Motions.MeshySources.Bukishu.Katana
+		-- 骨の体のハヤテはキャラクターごとの項目
+		expect(Motions.ownKataOf("Hayate", "Kesagiri", "Bone")).toBe(own)
+		expect(Motions.forKata("Hayate", "Kesagiri", "Bone")).toBe(own.id)
+		expect(Motions.sourceForKata("Hayate", "Kesagiri", "Bone")).toBe(own.source)
+		local content, source = Motions.chooseKata(nil, "Hayate", "Kesagiri", "Bone")
+		expect(content).toBe(`rbxassetid://{own.id}`)
+		expect(source).toBe(own.source)
+		-- R15 の体は今までどおり刀セットの項目
+		expect(Motions.ownKataOf("Hayate", "Kesagiri", "R15")).toBe(nil)
+		expect(Motions.ownKataOf("Hayate", "Kesagiri")).toBe(nil)
+		expect(Motions.forKata("Hayate", "Kesagiri", "R15")).toBe(Motions.Bukishu.Katana.Attack[1])
+		expect(Motions.sourceForKata("Hayate", "Kesagiri", "R15")).toBe(katana.Attack[1])
+		-- ほかのキャラクターの骨の体も今までどおり
+		for _, id in { "ShikenShuryo", "ShikenJonin1" } do
+			expect(Motions.forKata(id, "Kesagiri", "Bone")).toBe(Motions.BoneBukishu.Katana.Attack[1])
+			expect(Motions.sourceForKata(id, "Kesagiri", "Bone")).toBe(katana.Attack[1])
+		end
+		for _, id in { "ShikenShuryo", "ShikenJonin1", "Jin", "Torika", "Sekishusai", "KanaOni" } do
+			expect(Motions.ownKataOf(id, "Kesagiri", "Bone")).toBe(nil)
+		end
+		expect(Motions.forKata("Jin", "Kesagiri", "Bone")).toBe(Motions.BoneBukishu.Shuriken.Attack[1])
+		expect(Motions.sourceForKata("Torika", "Kesagiri", "Bone")).toBe(Motions.MeshySources.Bukishu.Doku.Attack[1])
+		-- 知らない型は引かない
+		expect(Motions.ownKataOf("Hayate", "Nai", "Bone")).toBe(nil)
+		expect(Motions.forKata("Hayate", "Nai", "Bone")).toBe(0)
+		expect(Motions.sourceForKata("Hayate", "Nai", "Bone")).toBe(nil)
+		-- 窓口の SetMotion の差し替えは、キャラクターごとの型にも流用元の項目の名前で当たる
+		local tests = { ["Katana Attack 1@Bone"] = { id = 7, from = 0, to = 1 } }
+		local tested, testedSource = Motions.chooseKata(tests, "Hayate", "Kesagiri", "Bone")
+		expect(tested).toBe("rbxassetid://7")
+		expect((testedSource :: Motions.MeshySource).from).toBe(0)
 	end
 )
 

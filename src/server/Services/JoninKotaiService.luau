@@ -86,7 +86,8 @@
 --   その項目の取得元の区間（Motions.sourceForKata）を型の長さに合わせて流し、区間の終わりで止める（MotionPlayer）。
 --   窓口の SetMotion で差し替えた武器種の項目は、差し替えの ID と区間で流す。ID と差し替えは個体の体の種類
 --   （Appearance.motionBodyOf。骨の体の個体は Bone）ごとに選ぶ（Motions.chooseKata。#16。武器種の無い上忍と首領は刀セットで、
---   刀セットの ID は R15 の体も骨の体もまだ 0）
+--   刀セットの ID は R15 の体も骨の体もまだ 0）。骨の体のキャラクターごとの型（Motions.ownKataOf。#143 のハヤテの素手）はその項目を、
+--   打つコマを判定の時刻に合わせて流す
 -- - 敵軍の上忍と首領が考えるたびに、setHikeiDecider で登録した秘計の判断を呼ぶ。個体として出ていない上忍と首領にも呼ぶ
 -- - 迎え撃ちの間（setGeigekiProvider で登録した関数が true を返す首領。#134 の比べる設定）は、追いかける範囲（本陣の範囲）の
 --   中の相手を AggroRange より遠くても狙い（Kata.chooseTarget の uchi）、範囲の中を歩いて向かって型で戦う。範囲の外へは追わない
@@ -167,6 +168,7 @@ local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
 local Fumikomi = require(ReplicatedStorage.Shared.Fumikomi)
 local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
 local Kata = require(ReplicatedStorage.Shared.Kata)
+local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KyotenKogeki = require(ReplicatedStorage.Shared.KyotenKogeki)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
@@ -986,10 +988,16 @@ function onHoneHanno(kotai: Kotai, state: Hanno.State?, previous: Hanno.State?)
 end
 
 -- 型のモーションを個体に再生する。武器種の行動のモーションを流用し（Motions.chooseKata）、その項目の区間を
--- 型の長さ duration に合わせた速さで流して、区間の終わりで止める。モーションの無い型（ID が 0）は再生しない
-local function playMotion(kotai: Kotai, kataId: string, duration: number): AnimationTrack?
-	local content, source =
-		Motions.chooseKata(MotionPlayer.tests(), kotai.id, kataId, Appearance.motionBodyOf(kotai.model))
+-- 型の長さ duration に合わせた速さで流して、区間の終わりで止める。モーションの無い型（ID が 0）は再生しない。
+-- 骨の体のキャラクターごとの型（Motions.ownKataOf。#143 のハヤテの素手）は、打つコマを判定の時刻に合わせて流す
+local function playMotion(
+	kotai: Kotai,
+	kataId: string,
+	duration: number,
+	timeline: ActionState.Timeline
+): AnimationTrack?
+	local body = Appearance.motionBodyOf(kotai.model)
+	local content, source = Motions.chooseKata(MotionPlayer.tests(), kotai.id, kataId, body)
 	if not content then
 		return nil
 	end
@@ -1002,6 +1010,7 @@ local function playMotion(kotai: Kotai, kataId: string, duration: number): Anima
 		fade = MOTION_FADE_TIME,
 		looped = false,
 		hold = false,
+		times = if Motions.ownKataOf(kotai.id, kataId, body) then KogekiYotei.timesOf(timeline) else nil,
 	})
 	return playing
 end
@@ -1317,7 +1326,7 @@ local function startRun(
 	drawAreas(kotai, run, run.look, run.allowed)
 	run.drawn = true
 	table.insert(run.marks, Vfx.glow(kotai.model, GLOW_COLORS[kotai.gun], yobiDosa))
-	run.track = playMotion(kotai, entry.id, duration)
+	run.track = playMotion(kotai, entry.id, duration, timeline)
 	task.delay(yobiDosa, swing, kotai, run)
 	for _, scheduled in ActionState.hits(timeline) do
 		task.delay(scheduled.at, fireHit, kotai, run, scheduled.hit, aite)
@@ -1357,7 +1366,7 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 	}
 	kotai.run = run
 	task.delay(duration, finishRun, kotai, run)
-	run.track = playMotion(kotai, entry.id, duration)
+	run.track = playMotion(kotai, entry.id, duration, timeline)
 	task.delay(timeline.Startup, swing, kotai, run)
 end
 
