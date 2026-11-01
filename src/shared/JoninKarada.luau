@@ -9,6 +9,7 @@
 --   個体は今までどおり流さない（待機の姿のまま）。骨の体は流さないと型紙の姿（腕を広げた形）のまま立つ
 -- - 骨の体はモデルの縮尺で Humanoid の歩きの加速と減速が弱まる（KaradaIdo）ので、個体の水平の速さも寄せる（yoseSakiOf）
 
+local KaradaIdo = require("./KaradaIdo")
 local Motions = require("./Motions")
 
 local JoninKarada = {}
@@ -23,8 +24,8 @@ end
 -- 骨の体の個体に流す待機と移動のモーション（Motions.LocomotionAnimations の項目。"Idle" か "Run"）。current は今流している項目、
 -- kind は攻撃を受けた反応の種類（Combat/Hanno の Kind。反応の外なら nil）、alive は倒れていないか、speed は体の水平の速さ、
 -- stillFor は止まってからの秒数。反応の外の生きた体は、下忍の個体と同じく速さで選ぶ（Motions.geninLocomotionOf）。
--- 骨の体の上忍と首領には被弾の反応とダウンのモーションが無い（刀セットの骨の体の ID は 0）ので、反応の最中と倒れた体は、
--- 流すのをやめて型紙の姿にせず、待機のまま寝かせる
+-- 反応の最中と倒れた体は、流すのをやめて型紙の姿にせず、待機のままにする（被弾の反応のモーションは、JoninKotaiService が
+-- 下忍の骨の体と同じ写しを上の優先度で重ねる）
 function JoninKarada.idoOf(
 	current: string?,
 	kind: string?,
@@ -40,30 +41,29 @@ function JoninKarada.idoOf(
 	return Motions.geninLocomotionOf(current, speed, stillFor, threshold, delay)
 end
 
--- 骨の体の個体の水平の速さを寄せる先（KaradaIdo.yose に渡す目標の速さ）。寄せないなら nil（Humanoid に任せる）。
+-- 骨の体の個体の水平の速さを寄せる先（KaradaIdo.yose に渡す目標の速さ）。
 -- mx, mz は Humanoid.MoveDirection の水平の成分、walkSpeed は歩く速さ、tomaru は動かない間か（型の最中か反応の最中）、
--- nokori は歩いて向かう先（Humanoid.WalkToPoint。MoveTo が書き、Hanno.stopWalking は今の位置にする）までの水平の距離、
--- tochaku は着いたとみなす距離。動かない間と、向かう先に着いた体は 0 へ寄せ（止まるときに滑らない）、MoveDirection があれば
--- その向きの歩く速さへ寄せる。MoveDirection が無くて向かう先が遠ければ寄せない（MoveTo で歩く NPC の MoveDirection が
--- 書かれていなくても、歩きを止めない）
+-- dx, dz は歩いて向かう先（Humanoid.WalkToPoint。MoveTo が書き、Hanno.stopWalking は今の位置にする）までの水平の差、
+-- tochaku は着いたとみなす距離。動かない間は 0 へ寄せ（止まるときに滑らない）、MoveDirection があればその向きの歩く速さへ寄せる。
+-- MoveDirection が無ければ、向かう先の向きの歩く速さへ寄せ、着いた体は 0 へ寄せる（KaradaIdo.mokuhyoOf。下忍の個体と同じ）。
+-- 個体は MoveTo で歩き、MoveTo は MoveDirection を変えない（2026-11-01 の Studio で、速さ 10 で歩く間も 0）ので、前の
+-- 「MoveDirection が無くて遠ければ寄せない」では、歩き出しと向き替えが縮尺で弱まった加速のままだった
 function JoninKarada.yoseSakiOf(
 	mx: number,
 	mz: number,
 	walkSpeed: number,
 	tomaru: boolean,
-	nokori: number,
+	dx: number,
+	dz: number,
 	tochaku: number
-): (number?, number?)
+): (number, number)
 	if tomaru then
 		return 0, 0
 	end
 	if mx * mx + mz * mz > 1e-6 then
 		return mx * walkSpeed, mz * walkSpeed
 	end
-	if nokori <= tochaku then
-		return 0, 0
-	end
-	return nil, nil
+	return KaradaIdo.mokuhyoOf(0, 0, dx, dz, walkSpeed, tochaku)
 end
 
 return JoninKarada

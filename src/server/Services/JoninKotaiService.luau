@@ -1024,20 +1024,18 @@ local function honeStep(kotai: Kotai, ido: Ido, dt: number, now: number)
 			local here = root.Position
 			local walkTo = humanoid.WalkToPoint
 			local move = humanoid.MoveDirection
-			local nokori = Vector3.new(walkTo.X - here.X, 0, walkTo.Z - here.Z).Magnitude
 			local tx, tz = JoninKarada.yoseSakiOf(
 				move.X,
 				move.Z,
 				humanoid.WalkSpeed,
 				kotai.run ~= nil or kind ~= nil,
-				nokori,
+				walkTo.X - here.X,
+				walkTo.Z - here.Z,
 				params.Tochaku
 			)
-			if tx and tz then
-				local x, z = KaradaIdo.yose(velocity.X, velocity.Z, tx, tz, Config.Appearance.BoneIdoKasoku * dt)
-				velocity = Vector3.new(x, velocity.Y, z)
-				root.AssemblyLinearVelocity = velocity
-			end
+			local x, z = KaradaIdo.yose(velocity.X, velocity.Z, tx, tz, Config.Appearance.BoneIdoKasoku * dt)
+			velocity = Vector3.new(x, velocity.Y, z)
+			root.AssemblyLinearVelocity = velocity
 		end
 		speed = math.sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z)
 	end

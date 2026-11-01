@@ -44,28 +44,27 @@ end)
 test(
 	"型の最中と反応の最中は、水平の速さを 0 へ寄せる（止まるときに滑らない）",
 	function()
-		local x, z = JoninKarada.yoseSakiOf(1, 0, 16, true, 10, 0.5)
+		local x, z = JoninKarada.yoseSakiOf(1, 0, 16, true, 10, 0, 0.5)
 		expect(x).toBe(0)
 		expect(z).toBe(0)
 	end
 )
 
 test("MoveDirection があれば、その向きの歩く速さへ寄せる", function()
-	local x, z = JoninKarada.yoseSakiOf(0.6, -0.8, 10, false, 10, 0.5)
+	local x, z = JoninKarada.yoseSakiOf(0.6, -0.8, 10, false, 10, 0, 0.5)
 	expect(x).toBe(6)
 	expect(z).toBe(-8)
 end)
 
 test(
-	"MoveDirection が無ければ、向かう先に着いた体だけ 0 へ寄せ、遠ければ Humanoid に任せる",
+	"MoveDirection が無ければ（MoveTo で歩く個体）、向かう先の向きの歩く速さへ寄せ、着いた体は 0 へ寄せる",
 	function()
-		local x, z = JoninKarada.yoseSakiOf(0, 0, 16, false, 0.4, 0.5)
+		local x, z = JoninKarada.yoseSakiOf(0, 0, 16, false, 0.3, -0.4, 0.5)
 		expect(x).toBe(0)
 		expect(z).toBe(0)
-		-- MoveTo で歩く NPC の MoveDirection が書かれていなくても、歩きを止めない
-		local fx, fz = JoninKarada.yoseSakiOf(0, 0, 16, false, 8, 0.5)
-		expect(fx).toBe(nil)
-		expect(fz).toBe(nil)
+		local fx, fz = JoninKarada.yoseSakiOf(0, 0, 10, false, 6, -8, 0.5)
+		expect(fx).toBe(6)
+		expect(fz).toBe(-8)
 	end
 )
 
