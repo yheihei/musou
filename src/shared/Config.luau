@@ -312,7 +312,7 @@ export type HamonDef = {
 }
 
 -- 刃の攻撃の派手な版の見た目（#49）。ShimeWaza は締めの判定を持つ技（武器種・行動・段）。KemuriKyu は C4 の煙玉と締めの火花の
--- 重なりを抑える前の版（見比べに残す）。Shime は締めの判定ごとの最初の1体の強い光、ShimeKo はほかの体の光、Hamon は命中の波紋
+-- 重なりを抑える前の版（見比べに残す）。Shime は同じ技の1回の締めの最初の1体の強い光、ShimeKo はほかの体の光、Hamon は命中の波紋
 export type HibanaHadeSection = {
 	ShimeWaza: { [string]: { [string]: { [number]: boolean } } },
 	Tsujo: HibanaHadeDef,
@@ -2525,7 +2525,7 @@ local Config: Config = {
 	-- （HibanaController）と投げた手裏剣の残光（NageShurikenController）。workspace の Attribute の KisekiHade が false なら
 	-- 今までの見た目に戻す（決め方は HibanaHade.luau。火花の数の上限は Hibana 節のまま）。C4 の煙玉と締めの火花は、Attribute の
 	-- KemuriChosei が false なら重なりを抑える前の版（KemuriKyu）にする。
-	-- 通常の段の命中は白い芯と白い小さな波紋、締めの判定は判定ごとの最初の1体だけ大きな芯と金の暈・金の大きな波紋（Shime・
+	-- 通常の段の命中は白い芯と白い小さな波紋、締めは同じ技の1回の締めで最初の1体だけ大きな芯と金の暈・金の大きな波紋（Shime・
 	-- Hamon.Akusento）、ほかの体は少し大きい芯と淡い金の波紋（ShimeKo・Hamon.Shime）にして、連撃と締めの対比を付けつつ、群れを
 	-- 薙いだときに当たった体ごとの強い光で刃を覆わない。命中の筋と一閃（棒の線）は出さない（#49 の PM判断 2026-11-01 09:40。
 	-- 本人「敵に攻撃を与えた時の、線みたいなのが不自然」「光るのはいい」）。ShimeWaza は締めの判定を持つ技（武器種・行動・段）で、
@@ -2551,7 +2551,7 @@ local Config: Config = {
 			KasaNokori = 0,
 			KasaIro = { 255, 255, 255 },
 		},
-		-- 締めの判定の最初の1体の命中。大きな芯に金の暈を重ねる
+		-- 締めの最初の1体（同じ技の1回の締めで1体）の命中。大きな芯に金の暈を重ねる
 		Shime = {
 			Shin = 2.4,
 			ShinNokori = 0.07,
@@ -2561,7 +2561,7 @@ local Config: Config = {
 			KasaNokori = 0.06,
 			KasaIro = { 255, 190, 70 },
 		},
-		-- 締めの判定の最初の1体でない命中。通常の段より少し大きい芯だけ（暈なし）
+		-- 締めの最初の1体でない命中。通常の段より少し大きい芯だけ（暈なし）
 		ShimeKo = {
 			Shin = 1.9,
 			ShinNokori = 0.06,
@@ -2631,7 +2631,7 @@ local Config: Config = {
 			ShinNokori = 0.14,
 			ShinIro = { 255, 228, 175 },
 		},
-		-- C6 の締めの衝撃。今までの細い白い輪を、太い金の輪と後を追う白い細い輪にし、体の高さを横切る一閃を足す
+		-- C6 の締めの衝撃。今までの細い白い輪を、太い金の輪と後を追う白い細い輪にする
 		Shogeki = {
 			Wa = 16,
 			Haba = 1.1,
@@ -2659,7 +2659,8 @@ local Config: Config = {
 		},
 		-- 命中の波紋（#49 の PM判断 2026-11-01 09:40）。当たった所にカメラへ向けた細い輪を素早く広げて消し、当たった手応えを光と
 		-- 輪で見せる（棒の線は出さない）。通常の段は白く小さく、締めの最初の1体は金で大きく太く、ほかの体は淡い金で少し大きく、
-		-- C4 は炸裂の芯から刃の周りへ大きく（判定の半径 11 の中）
+		-- C4 は炸裂の芯から刃の周りへ大きく（判定の半径 11 の中）。カメラから見てプレイヤーより手前の輪は、クライアントが
+		-- プレイヤーの所に出したときの画面の大きさまで縮める（HibanaHade.hamonChikaOf）
 		Hamon = {
 			Tsujo = {
 				Hajime = 0.5,

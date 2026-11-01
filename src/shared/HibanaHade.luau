@@ -10,9 +10,10 @@
 --   （段は GuardCounter.STEP。#56 の PM判断 2026-10-31 09:24「確定命中火花」）。時刻はサーバーとクライアントが
 --   それぞれ攻撃の速さで伸び縮みさせたタイムラインの中で比べる（shimeOf・isShime）
 -- - 命中は光（芯と暈）と波紋（カメラへ向けた細い輪）で見せ、棒の線（前の命中の筋・一閃、C4 の芯から散る筋、C6 の一閃）は
---   出さない（#49 の PM判断 2026-11-01 09:40。本人「敵に攻撃を与えた時の、線みたいなのが不自然」「光るのはいい」）。締めの判定は
---   判定ごとの最初の1体だけ強く光らせ、ほかの体は少し大きい光にする（akusentoOf・hibanaOf・hamonKeyOf）。波紋は減速しながら
---   広がり、細くなって消える（hamonOf）
+--   出さない（#49 の PM判断 2026-11-01 09:40。本人「敵に攻撃を与えた時の、線みたいなのが不自然」「光るのはいい」）。締めは
+--   同じ技の1回の締めで最初の1体だけ強く光らせ、ほかの体は少し大きい光にする（akusentoOf・hibanaOf・hamonKeyOf）。波紋は
+--   減速しながら広がり、細くなって消える（hamonOf）。カメラから見てプレイヤーより手前の波紋は、プレイヤーの所に出したときの
+--   画面の大きさまで縮め、手前の敵の輪が画面を横切らないようにする（hamonChikaOf）
 -- - 輪と煙は判定の半径の中に収め（shogekiOf・kemuriOf）、見た目で判定の外まで届くように見せない
 -- - 投げた手裏剣の残光は、投げた所より後ろへ延ばさない（zankoOf）
 -- - C4 の煙玉と C4 の締めの火花は、workspace の Attribute の KemuriChosei が false なら重なりを抑える前の版（Config の
@@ -51,7 +52,7 @@ end
 -- 締めの火花を C4 用に替えたもの（替える元の表ごとに1つ作って使い回す）
 local kemuriHibana: { [Config.KemuriHibanaDef]: Config.HibanaHadeDef } = {}
 
--- 締めの判定の当たり（shime）が、判定ごとの最初の1体の強い当たりか。zumi はその判定でもう強い当たりを出したか。
+-- 締めの判定の当たり（shime）が、強い当たり（同じ技の1回の締めの最初の1体）か。zumi はその締めでもう強い当たりを出したか。
 -- C4 の煙玉（mitame が Kemuri）は芯の炸裂と大きな波紋を強い当たりにするので、当たった体には出さない
 function HibanaHade.akusentoOf(shime: boolean, mitame: string?, zumi: boolean): boolean
 	return shime and mitame ~= "Kemuri" and not zumi
@@ -103,6 +104,20 @@ function HibanaHade.hamonOf(def: Config.HamonDef, u: number): (number, number, n
 		def.Futosa * (1 - t),
 		t * t,
 		def.Naka + (1 - def.Naka) * naka
+end
+
+-- 波紋の種類 key（hamonKeyOf）の値。無い種類なら nil
+function HibanaHade.hamonDefOf(key: string): Config.HamonDef?
+	return (Config.HibanaHade.Hamon :: any)[key]
+end
+
+-- カメラから kyori の所に出す波紋の半径 hankei を、カメラからプレイヤーまでの距離 kijun より手前なら、プレイヤーの所に出したときの
+-- 画面の大きさになるよう縮めた半径。プレイヤーより奥の波紋と、kijun が分からない（0 以下）ときはそのまま
+function HibanaHade.hamonChikaOf(hankei: number, kyori: number, kijun: number): number
+	if kijun <= 0 or kyori >= kijun then
+		return hankei
+	end
+	return hankei * math.max(kyori, 0) / kijun
 end
 
 -- 武器種 bukishu の行動 action（段か C の番号 step）が、締めの判定を持つ技か

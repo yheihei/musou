@@ -373,3 +373,34 @@ test("波紋は始めが速く減速しながら広がり、細くなって透�
 	expect(h.Akusento.Nokori >= h.Tsujo.Nokori).toBe(true)
 	expect(h.Kemuri.Naka >= 0.75).toBe(true)
 end)
+
+test("波紋の値は種類のキーで引け、無い種類は nil", function()
+	for _, key in { "Tsujo", "Shime", "Akusento", "Kemuri" } do
+		expect(HibanaHade.hamonDefOf(key)).toBe((SECTION.Hamon :: any)[key])
+	end
+	expect(HibanaHade.hamonDefOf("Suji")).toBe(nil)
+end)
+
+test(
+	"プレイヤーより手前の波紋は、プレイヤーの所に出したときの画面の大きさまで縮める",
+	function()
+		-- プレイヤーまで 12 のカメラで、手前 4 の所の半径 4.2 の輪は、プレイヤーの所の輪と画面で同じ大きさ（半径 / 距離が同じ）
+		local chika = HibanaHade.hamonChikaOf(4.2, 4, 12)
+		expect(chika).toBeNear(1.4)
+		expect(chika / 4).toBeNear(4.2 / 12)
+		-- プレイヤーと同じ距離・奥（C4 の刃の周りの輪、奥の敵の輪）はそのまま
+		expect(HibanaHade.hamonChikaOf(8, 12, 12)).toBeNear(8)
+		expect(HibanaHade.hamonChikaOf(2, 30, 12)).toBeNear(2)
+		-- プレイヤーまでの距離が分からないときはそのまま、カメラの位置（距離 0）は 0
+		expect(HibanaHade.hamonChikaOf(2, 3, 0)).toBeNear(2)
+		expect(HibanaHade.hamonChikaOf(2, 0, 12)).toBeNear(0)
+		-- 手前ほど小さくし、画面の大きさ（半径 / 距離）はプレイヤーの所を超えない
+		local mae = math.huge
+		for kyori = 11, 1, -1 do
+			local hankei = HibanaHade.hamonChikaOf(4.2, kyori, 12)
+			expect(hankei < mae).toBe(true)
+			expect(hankei / kyori <= 4.2 / 12 + 1e-9).toBe(true)
+			mae = hankei
+		end
+	end
+)

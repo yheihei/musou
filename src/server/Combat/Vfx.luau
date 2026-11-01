@@ -11,8 +11,8 @@
 -- 決め方は HibanaHade.luau）がある。workspace の Attribute の KisekiHade が false なら今までの見た目（hibanaMae・kemuriMae・
 -- shogekiMae）、nil か true なら派手な版を出す。派手な版の C4 の煙玉と C4 の締めの火花は、Attribute の KemuriChosei が false なら
 -- 重なりを抑える前の版（#49 の PM判断 2026-10-31 11:45 の比較。Config の KemuriKyu）にする。派手な版の命中は光と波紋で見せ、
--- 棒の線（命中の筋・一閃、C4 の芯から散る筋、C6 の一閃）は出さない（#49 の PM判断 2026-11-01 09:40）。締めの判定は判定ごとの
--- 最初の1体だけ強く光らせる。波紋は火花と煙玉の Model に種類（Hamon）と位置（Ichi）を書き、クライアントの HibanaController が
+-- 棒の線（命中の筋・一閃、C4 の芯から散る筋、C6 の一閃）は出さない（#49 の PM判断 2026-11-01 09:40）。締めは同じ技の1回の
+-- 締めで最初の1体だけ強く光らせる。波紋は火花と煙玉の Model に種類（Hamon）と位置（Ichi）を書き、クライアントの HibanaController が
 -- 描く。出した数は workspace の Folder の KogekiMitame の Attribute に書く（kazoeru）
 
 local Debris = game:GetService("Debris")
@@ -621,7 +621,7 @@ function Vfx.hade(): boolean
 	return HibanaHade.hadeOf(workspace:GetAttribute(HibanaHade.ATTRIBUTE))
 end
 
--- 締めの強い当たりをもう出した判定（判定ごとに最初の1体だけ。判定の表は当たった体で同じものを使う。弱い参照）と、
+-- 締めの強い当たりをもう出した判定（組の無い判定は判定ごとに最初の1体だけ。判定の表は当たった体で同じものを使う。弱い参照）と、
 -- もう出した組（Hantei.kumi。出した時刻。AKUSENTO_NOKORI 秒より古い組は次に数えるときに消す）
 local akusentoZumi: { [Hantei]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local akusentoKumi: { [string]: number } = {}
@@ -656,8 +656,8 @@ function Vfx.chosei(): boolean
 end
 
 -- 出した数を書く Folder（workspace の KogekiMitame。サーバーが作り、クライアントへも複製される）。Attribute は、
--- Hibana（出した火花の数。どの版も。最後に書く）・Tsujo と Shime（派手な版の通常と締めの火花）・Akusento（締めの判定ごとの
--- 最初の1体の強い当たり）・Mae（今までの見た目の火花）・Osaeta（Hibana 節の上限で出さなかった当たり）・ShimeAtari（締めの判定で
+-- Hibana（出した火花の数。どの版も。最後に書く）・Tsujo と Shime（派手な版の通常と締めの火花）・Akusento（同じ技の1回の
+-- 締めの最初の1体の強い当たり）・Mae（今までの見た目の火花）・Osaeta（Hibana 節の上限で出さなかった当たり）・ShimeAtari（締めの判定で
 -- 当てた数。上限で火花を出さなかった分も含む）・Kemuri と KemuriShin と KemuriChosei（C4 の煙玉と、そのうち派手な版の炸裂の芯と、
 -- そのうち重なりを抑えた版）・Shogeki（C6 の締めの衝撃）と、最後の火花の版（Hade）・技（Waza）・種類（Shurui。Tsujo・Shime・
 -- Mae）
@@ -721,19 +721,24 @@ local function hikari(
 end
 
 -- 派手な版の命中の光。当たった体 model の攻撃元 moto の側の縁（今までと同じ所）に、明るい芯の閃光を一瞬出す。締めの判定
--- （hantei.shime）は、強い当たり（akusento。判定の最初の1体）なら大きな芯に金の暈を重ね、ほかの体は少し大きい芯だけにする。
+-- （hantei.shime）は、強い当たり（akusento。同じ技の1回の締めの最初の1体）なら大きな芯に金の暈を重ね、ほかの体は少し大きい
+-- 芯だけにする。
 -- C4 の煙玉の締めは、重なりを抑えた版（chosei）なら芯を小さく短くして暈を出さない（HibanaHade.hibanaOf）。波紋の種類（Hamon）と
--- 芯の位置（Ichi）を Attribute に書き、クライアントの HibanaController が波紋を描く
+-- 芯の位置（Ichi）を Attribute に書き、クライアントの HibanaController が波紋を描く。入れ物の Model は波紋の秒まで残す（光の
+-- 0.05 秒ほどで消すと、送るのが詰まったサーバーではクライアントへ届く前に消え、波紋が出ないことがある。光は hikari がそれぞれ消す）
 local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei, chosei: boolean, akusento: boolean)
 	local def = HibanaHade.hibanaOf(hantei.shime, hantei.mitame, chosei, akusento)
 	local position: Vector3 = Hibana.ichiOf(model:GetPivot().Position, moto, HIBANA_OUT)
-	local container = matome(HIBANA_NAME, math.max(def.ShinNokori, def.KasaNokori))
+	local hamon = HibanaHade.hamonKeyOf(hantei.shime, akusento)
+	local hamonDef = HibanaHade.hamonDefOf(hamon)
+	local container =
+		matome(HIBANA_NAME, math.max(def.ShinNokori, def.KasaNokori, if hamonDef then hamonDef.Nokori else 0))
 	container:SetAttribute("Ate", model.Name)
 	container:SetAttribute("Shurui", if hantei.shime then "Shime" else "Tsujo")
 	container:SetAttribute("Waza", hantei.waza)
 	container:SetAttribute("Shin", def.Shin)
 	container:SetAttribute("Akusento", akusento)
-	container:SetAttribute("Hamon", HibanaHade.hamonKeyOf(hantei.shime, akusento))
+	container:SetAttribute("Hamon", hamon)
 	container:SetAttribute("Ichi", position)
 	hikari(container, Enum.PartType.Ball, Vector3.one * def.Shin, CFrame.new(position), def.ShinIro, 0, def.ShinNokori)
 	if def.Kasa > 0 then

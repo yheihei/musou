@@ -7,6 +7,9 @@
 -- - 輪は BillboardGui（大きさはスタッド）の中の丸い Frame の UIStroke で、Heartbeat ごとに半径・線の太さ・透明度を
 --   HibanaHade.hamonOf に合わせる（減速しながら広がり、細くなって消える）。輪の中（Frame の背景）は出始めだけ淡く光って抜ける。
 --   AlwaysOnTop にせず、体の向こうの輪は体に隠れる
+-- - カメラから見てプレイヤー（カメラの Focus）より手前の輪は、プレイヤーの所に出したときの画面の大きさまで縮める
+--   （HibanaHade.hamonChikaOf。2026-11-01 の Studio の群れの画で、カメラと刃の間の敵の締めの輪が画面の幅の半分を超えて
+--   HUD を横切った）
 -- - 台の Attachment は workspace.Terrain に置き、Heartbeat が止まっても消えるよう Debris にも渡す
 -- - 確かめる用に、workspace の Folder の HibanaHamon（自分の画面にだけある）の Attribute に、出した輪の数（Kaisu）と最後の種類
 --   （Shurui）を書く
@@ -55,6 +58,15 @@ end
 -- 輪の半径・線の太さ・透明度を、出してからの秒 t に合わせる
 local function place(item: Wa, t: number)
 	local hankei, futosa, toumei, naka = HibanaHade.hamonOf(item.def, t / item.def.Nokori)
+	local camera = workspace.CurrentCamera
+	if camera then
+		local me = camera.CFrame.Position
+		hankei = HibanaHade.hamonChikaOf(
+			hankei,
+			(item.dai.WorldPosition - me).Magnitude,
+			(camera.Focus.Position - me).Magnitude
+		)
+	end
 	item.gui.Size = UDim2.fromScale(hankei * 2, hankei * 2)
 	item.sen.Thickness = futosa
 	item.sen.Transparency = toumei
@@ -102,7 +114,7 @@ local function onAdded(child: Instance)
 	if type(shurui) ~= "string" or typeof(ichi) ~= "Vector3" then
 		return
 	end
-	local def = (Config.HibanaHade.Hamon :: any)[shurui] :: Config.HamonDef?
+	local def = HibanaHade.hamonDefOf(shurui)
 	if not def then
 		return
 	end
