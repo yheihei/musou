@@ -4875,8 +4875,9 @@ local Config: Config = {
 		-- 左の前腕に止まる。Yuko が false なら輪を描くだけ。止まってから（水平の速さ UgokiSokudo スタッド/秒以下）と型の判定から
 		-- Machi 秒たったら Oriru 秒かけて降りる（腕の Takasa 上から）。止まる位置は肘から手首へ Ude の割合の所の Ue 上で、体の外（左）へ
 		-- Yoko。体を Pitch 度起こす。腕の骨の姿に合うかは Studio で見る仮の値
+		-- 今は切ってある（2026-11-01 の Studio で、たたんだ翼の大きな板が顔と胴に重なった）
 		Tomaru = {
-			Yuko = true,
+			Yuko = false,
 			Machi = 6,
 			UgokiSokudo = 1,
 			Oriru = 1.2,

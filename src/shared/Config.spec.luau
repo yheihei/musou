@@ -2648,7 +2648,7 @@ local SNAPSHOT = {
 			Agari = 2,
 		},
 		Tomaru = {
-			Yuko = true,
+			Yuko = false,
 			Machi = 6,
 			UgokiSokudo = 1,
 			Oriru = 1.2,
