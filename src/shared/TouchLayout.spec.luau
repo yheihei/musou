@@ -1712,14 +1712,9 @@ local TABLETS = {
 -- 配置の、秘計の枚とタブレットの判断で変わる値のほかが同じか（ボタン・ジャンプボタン・台詞と、秘計の知らせの並びの右端・
 -- 上端・高さ・倍率）。秘計の知らせは左の秘計の枚に近づく画面で狭めるので、枚が小さくなると幅だけ広がることがある（a が b より
 -- 狭くならない）
-local function sameButtons(a: TouchLayout.Layout, b: TouchLayout.Layout): boolean
+local function sameSerifuNotice(a: TouchLayout.Layout, b: TouchLayout.Layout): boolean
 	local na, nb = a.hikeiNotice, b.hikeiNotice
 	return a.scale == b.scale
-		and sameRect(a.jump, b.jump)
-		and sameRect(a.attack, b.attack)
-		and sameRect(a.chargeKogeki, b.chargeKogeki)
-		and sameRect(a.guard, b.guard)
-		and sameRect(a.ougi, b.ougi)
 		and sameRect(a.serifu, b.serifu)
 		and a.serifuScale == b.serifuScale
 		and na.x + na.width == nb.x + nb.width
@@ -1727,6 +1722,15 @@ local function sameButtons(a: TouchLayout.Layout, b: TouchLayout.Layout): boolea
 		and na.height == nb.height
 		and na.width >= nb.width
 		and a.hikeiNoticeScale == b.hikeiNoticeScale
+end
+
+local function sameButtons(a: TouchLayout.Layout, b: TouchLayout.Layout): boolean
+	return sameSerifuNotice(a, b)
+		and sameRect(a.jump, b.jump)
+		and sameRect(a.attack, b.attack)
+		and sameRect(a.chargeKogeki, b.chargeKogeki)
+		and sameRect(a.guard, b.guard)
+		and sameRect(a.ougi, b.ougi)
 end
 
 test(
@@ -1770,7 +1774,7 @@ test(
 )
 
 test(
-	"タブレットのタッチの配置では、詳細の2段を出さず、秘計の枚を押せる大きさの小さい枚にし、ボタン・台詞・秘計の知らせ・固定札の形は今のまま（#119 の PM判断 2026-10-31）",
+	"タブレットのタッチの配置では、詳細の2段を出さず、秘計の枚を押せる大きさの小さい枚にし、台詞・秘計の知らせ・固定札の形は今のまま（#119 の PM判断 2026-10-31）",
 	function()
 		local p = Config.TouchControls
 		local minTouch = Config.SmallScreen.MinTouchSize
@@ -1786,9 +1790,9 @@ test(
 			if layout.butaiShosai ~= nil then
 				error(`{label}: 詳細の2段を置いた`)
 			end
-			-- ボタン・ジャンプボタン・台詞・秘計の知らせ（ミニマップの左）はそのまま
-			if not sameButtons(layout, before) then
-				error(`{label}: ボタンか台詞か秘計の知らせが動いた`)
+			-- 台詞・秘計の知らせ（ミニマップの左）はそのまま（右下の操作ボタンは #144 で詰める。下のテスト）
+			if not sameSerifuNotice(layout, before) then
+				error(`{label}: 台詞か秘計の知らせが動いた`)
 			end
 			-- 固定札はスマホ扱いにせず通常の固定札のまま、出さない詳細の範囲も避ける（空白を札で埋めない）
 			expect(layout.koteiFuda ~= nil).toBe(true)
@@ -1840,6 +1844,229 @@ test(
 		expect(air.hikei[3].x + air.hikei[3].width - air.hikei[1].x).toBe(88 * 3 + 12 * 2)
 		local airBefore = TouchLayout.compute(1180, 820)
 		expect(airBefore.hikei[3].x + airBefore.hikei[3].width - airBefore.hikei[1].x).toBe(140 * 3 + 12 * 2)
+	end
+)
+
+-- 右下の操作ボタンの実際の画面のピクセルが x, y, 一辺か。小数第1位の値で比べる
+local function expectBotan(layout: TouchLayout.Layout, r: TouchLayout.Rect, x: number, y: number, size: number)
+	expect(r.x * layout.scale).toBeNear(x, 0.06)
+	expect(r.y * layout.scale).toBeNear(y, 0.06)
+	expect(r.width * layout.scale).toBeNear(size, 0.06)
+	expect(r.height * layout.scale).toBeNear(size, 0.06)
+end
+
+-- 右下の操作ボタンの中心の間の距離で一番長いもの（実際の画面のピクセル）
+local function longestTravelOf(layout: TouchLayout.Layout): number
+	local list = { layout.jump, layout.attack, layout.chargeKogeki, layout.guard, layout.ougi }
+	local longest = 0
+	for index, a in list do
+		for other = index + 1, #list do
+			local b = list[other]
+			local dx = (a.x + a.width / 2) - (b.x + b.width / 2)
+			local dy = (a.y + a.height / 2) - (b.y + b.height / 2)
+			longest = math.max(longest, math.sqrt(dx * dx + dy * dy) * layout.scale)
+		end
+	end
+	return longest
+end
+
+test(
+	"タブレットでは右下の操作ボタンをジャンプごと詰める（1024x768・1180x820・1366x1024 の前後。#144 の PM判断 2026-11-01 17:00）",
+	function()
+		-- 前（タブレットの判断を渡さない配置と同じ）
+		local before = TouchLayout.compute(1180, 820)
+		expect(before.tabletBotan).toBe(false)
+		expectBotan(before, before.jump, 1010, 610, 120)
+		expectBotan(before, before.attack, 858, 610, 140)
+		expectBotan(before, before.chargeKogeki, 736, 625, 110)
+		expectBotan(before, before.guard, 1062, 504, 94)
+		expectBotan(before, before.ougi, 956, 504, 94)
+		expect(longestTravelOf(before)).toBeNear(343, 0.5)
+
+		local air = TouchLayout.compute(1180, 820, nil, false, true)
+		expect(air.tabletBotan).toBe(true)
+		expectBotan(air, air.jump, 1088, 718, 68)
+		expectBotan(air, air.attack, 990, 708, 88)
+		expectBotan(air, air.chargeKogeki, 912, 718, 68)
+		expectBotan(air, air.guard, 1088, 630, 68)
+		expectBotan(air, air.ougi, 1010, 630, 68)
+		expect(longestTravelOf(air)).toBeNear(197, 0.5)
+
+		local pro = TouchLayout.compute(1366, 1024, nil, false, true)
+		expectBotan(pro, pro.jump, 1274, 922, 68)
+		expectBotan(pro, pro.attack, 1176, 912, 88)
+		expectBotan(pro, pro.chargeKogeki, 1098, 922, 68)
+		expectBotan(pro, pro.guard, 1274, 834, 68)
+		expectBotan(pro, pro.ougi, 1196, 834, 68)
+
+		-- 倍率 0.914 の画面でも、ボタンの実際の大きさと間は同じ（前は 128 と 85.9）
+		local ipadBefore = TouchLayout.compute(1024, 768)
+		expectBotan(ipadBefore, ipadBefore.attack, 715, 558, 128)
+		expectBotan(ipadBefore, ipadBefore.ougi, 819.2, 461.1, 85.9)
+		local ipad = TouchLayout.compute(1024, 768, nil, false, true)
+		expectBotan(ipad, ipad.jump, 934.1, 668.1, 68)
+		expectBotan(ipad, ipad.attack, 836.1, 658.1, 88)
+		expectBotan(ipad, ipad.chargeKogeki, 758.1, 668.1, 68)
+		expectBotan(ipad, ipad.guard, 934.1, 580.1, 68)
+		expectBotan(ipad, ipad.ougi, 856.1, 580.1, 68)
+		expect(longestTravelOf(ipad)).toBeNear(197, 0.5)
+	end
+)
+
+test(
+	"タブレットの詰めたボタンは、スマホと同じ並びで、右の余白と下の余白に付き、間は TabletBotanGap で、指の移動が前より短い",
+	function()
+		local p = Config.TouchControls
+		for _, tablet in TABLETS do
+			local label = `{tablet.name}（{tablet.width}x{tablet.height}）`
+			local before = TouchLayout.compute(tablet.width, tablet.height)
+			local layout = TouchLayout.compute(tablet.width, tablet.height, nil, false, true)
+			local gap = p.TabletBotanGap / layout.scale
+			-- 下の段は左からチャージ・攻撃・ジャンプで、真ん中の高さがそろう
+			expect(layout.chargeKogeki.x + layout.chargeKogeki.width + gap).toBeNear(layout.attack.x)
+			expect(layout.attack.x + layout.attack.width + gap).toBeNear(layout.jump.x)
+			local center = layout.attack.y + layout.attack.height / 2
+			expect(layout.jump.y + layout.jump.height / 2).toBeNear(center)
+			expect(layout.chargeKogeki.y + layout.chargeKogeki.height / 2).toBeNear(center)
+			-- 上の段は通常攻撃の上に、左から奥義・ガード
+			expect(layout.ougi.x + layout.ougi.width + gap).toBeNear(layout.guard.x)
+			expect(layout.guard.y + layout.guard.height + gap).toBeNear(layout.attack.y)
+			expect(layout.ougi.y).toBeNear(layout.guard.y)
+			-- 右の余白と下の余白に付く
+			expect(layout.jump.x + layout.jump.width).toBeNear(layout.width - p.Margin)
+			expect(layout.guard.x + layout.guard.width).toBeNear(layout.width - p.Margin)
+			expect(layout.attack.y + layout.attack.height).toBeNear(layout.height - p.Margin)
+			-- 実際の画面の大きさは画面によらない
+			expect(layout.attack.width * layout.scale).toBeNear(p.TabletAttackSize)
+			expect(layout.chargeKogeki.width * layout.scale).toBeNear(p.TabletChargeKogekiSize)
+			expect(layout.guard.width * layout.scale).toBeNear(p.TabletGuardSize)
+			expect(layout.ougi.width * layout.scale).toBeNear(p.TabletOugiSize)
+			expect(layout.jump.width * layout.scale).toBeNear(p.TabletJumpSize)
+			-- 一番遠いボタンの間が前の 7 割以下（縦画面。横画面は約 6 割）
+			if longestTravelOf(layout) > longestTravelOf(before) * 0.7 then
+				error(`{label}: {longestTravelOf(before)} → {longestTravelOf(layout)} で十分に短くない`)
+			end
+		end
+	end
+)
+
+test(
+	"タブレットのどの大きさでも、詰めたボタンは収まり、ジャンプもほかの部品も避け、指で押せる大きさを保つ",
+	function()
+		local failures = {}
+		for width = 480, 2600, 40 do
+			for height = 480, 1400, 20 do
+				local layout = TouchLayout.compute(width, height, nil, false, true)
+				if not layout.fits then
+					table.insert(failures, `{width}x{height}: fits が false`)
+				end
+				local problems = problemsOf(layout)
+				if #problems > 0 then
+					table.insert(failures, `{width}x{height}: {table.concat(problems, "、")}`)
+				end
+				for _, button in buttonsOf(layout) do
+					local size = math.min(button.rect.width, button.rect.height) * layout.scale
+					if size < Config.SmallScreen.MinTouchSize - 1e-6 then
+						table.insert(failures, `{width}x{height}: {button.name} が {size}px`)
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+	end
+)
+
+test(
+	"タブレットのボタンの大きさは、44 ピクセルの下限より大きく、通常のボタンより小さく、中の文字は読める大きさに縮まる",
+	function()
+		local p = Config.TouchControls
+		local minTouch = Config.SmallScreen.MinTouchSize
+		for _, pair in
+			{
+				{ p.TabletAttackSize, p.AttackSize },
+				{ p.TabletChargeKogekiSize, p.ChargeKogekiSize },
+				{ p.TabletGuardSize, p.GuardSize },
+				{ p.TabletOugiSize, p.OugiSize },
+			}
+		do
+			expect(pair[1] > minTouch).toBe(true)
+			expect(pair[1] < pair[2]).toBe(true)
+			-- ボタンの文字（Ui.TextSize.Large の 24。通常攻撃は Huge の 44）を中の大きさのまま UIScale で縮める
+			expect(24 * pair[1] / pair[2] >= Config.SmallScreen.MinTextSize).toBe(true)
+		end
+		expect(p.TabletJumpSize > minTouch).toBe(true)
+		expect(p.TabletBotanGap >= 8).toBe(true)
+	end
+)
+
+test(
+	"スマホの横画面の右下の操作ボタンとジャンプボタンは今と同じ（812x375・724x318・844x390。#144 の PM判断 2026-11-01 17:00）",
+	function()
+		for _, tablet in { false, true } do
+			local mini = TouchLayout.compute(812, 375, nil, true, tablet)
+			expect(mini.tabletBotan).toBe(false)
+			expectBotan(mini, mini.jump, 717, 285, 70)
+			expectBotan(mini, mini.attack, 627.9, 278.9, 82)
+			expectBotan(mini, mini.chargeKogeki, 556.5, 287.7, 64.5)
+			expectBotan(mini, mini.guard, 742.9, 216.8, 55.1)
+			expectBotan(mini, mini.ougi, 680.8, 216.8, 55.1)
+
+			local safe = TouchLayout.compute(724, 318, nil, true, tablet)
+			expect(safe.tabletBotan).toBe(false)
+			expectBotan(safe, safe.jump, 629, 228, 70)
+			expectBotan(safe, safe.attack, 553.5, 228, 69.6)
+			expectBotan(safe, safe.chargeKogeki, 492.9, 235.5, 54.7)
+			expectBotan(safe, safe.guard, 665.4, 175.3, 46.7)
+			expectBotan(safe, safe.ougi, 612.7, 175.3, 46.7)
+
+			local phone = TouchLayout.compute(844, 390, nil, true, tablet)
+			expect(phone.tabletBotan).toBe(false)
+			expectBotan(phone, phone.jump, 749, 300, 70)
+			expectBotan(phone, phone.attack, 656.4, 290.1, 85.3)
+			expectBotan(phone, phone.chargeKogeki, 582, 299.2, 67)
+			expectBotan(phone, phone.guard, 772.1, 225.5, 57.3)
+			expectBotan(phone, phone.ougi, 707.5, 225.5, 57.3)
+		end
+		-- 標準のジャンプボタンの計算も今のまま
+		expect(TouchLayout.jumpOf(812, 375)).toEqual({ x = 717, y = 285, width = 70, height = 70 })
+	end
+)
+
+test(
+	"操作ボタンのまとまりが変わったら置き直し、標準のジャンプボタンはタブレットの戦闘の間だけ替える",
+	function()
+		-- 秘計の枚の形が同じ画面（通常の枚のまま）でも、ボタンが変わるので置き直す
+		local off = TouchLayout.compute(640, 500, nil, false, false)
+		local on = TouchLayout.compute(640, 500, nil, false, true)
+		expect(on.hikeiChiisai).toBe(off.hikeiChiisai)
+		expect(TouchLayout.sameHaichi(off, on)).toBe(false)
+		expect(TouchLayout.sameHaichi(on, TouchLayout.compute(640, 500, nil, false, true))).toBe(true)
+		-- 呼び出し側
+		local touch = testkit.readFile("src/client/Controllers/TouchControlsController.luau") :: string
+		for _, word in
+			{
+				"if not (shown and layout.tabletBotan) then",
+				"HyojunJump.setOkiba(nil, nil)",
+				"applyJump(shown, layout)",
+			}
+		do
+			if not string.find(touch, word, 1, true) then
+				error(`TouchControlsController.luau に「{word}」が無い`)
+			end
+		end
+		-- 墨帯と連続撃破の札は、詰めたジャンプボタンから右下の角までを避ける
+		local layout = TouchLayout.compute(1180, 820, nil, false, true)
+		local jump = layout.jump
+		local area = { x = jump.x, y = jump.y, width = layout.width - jump.x, height = layout.height - jump.y }
+		for _, list in { GekihaEnshutsu.touchObstaclesOf(layout) } do
+			local found = false
+			for _, obstacle in list do
+				if sameRect(obstacle, area) then
+					found = true
+				end
+			end
+			expect(found).toBe(true)
+		end
 	end
 )
 

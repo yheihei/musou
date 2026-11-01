@@ -2,7 +2,8 @@
 -- スマホ横画面の戦闘の操作ボタン（タッチの操作）。画面の右下に通常攻撃・チャージ攻撃・ガード・奥義のボタンを、
 -- 左上（撃破数の下）に持ち込んだ秘計の枚のボタンを出し、押した入力を InputController の行動の入口へ渡す
 -- （サーバーへは Remotes.Action だけを送り、行動を出せるかはサーバーが決める）。
--- 移動は Roblox 標準のサムスティック、ジャンプは標準のジャンプボタンを使い、ここでは作らない。
+-- 移動は Roblox 標準のサムスティック、ジャンプは標準のジャンプボタンを使い、ここでは作らない（タブレットの戦闘の間は、標準の
+-- ボタンの位置と大きさを操作ボタンのまとまりに合わせて替える。HyojunJump）。
 -- 出すかの判断は ReplicatedStorage.Shared.TouchControls、配置は ReplicatedStorage.Shared.TouchLayout、
 -- 大きさは Config.luau の TouchControls 節にある。
 --
@@ -25,6 +26,9 @@
 --   （TouchControls.isTabletDevice。#119 の PM判断 2026-10-31 17:45。窓口の SetDeviceGiji で模擬できる）。確認用に、
 --   PlayerGui.TouchControls の Attribute の Sumaho・Tablet・TabletKonkyo（根拠。TouchControls.tabletKonkyoOf）・DisplaySize・
 --   HikeiChiisai に書く
+-- - タブレットでは、右下の操作ボタンをジャンプごと詰める（#144 の PM判断 2026-11-01 17:00。TouchLayout の tabletBotan）。
+--   ボタンの中の大きさは Config.luau の TouchControls 節の AttackSize などのままにして UIScale で実際の大きさへ縮め、文字と本数の
+--   札の釣り合いをスマホと同じにする。見える丸と押せる範囲は同じ
 -- - ボタンは押した瞬間に送る。通常攻撃とガードは、押した指を離すまで続く（指がボタンの外へずれても続ける）。
 --   キーやゲームパッドと一緒に押していれば、指を離してもキーの分で続く（InputController が入力ごとに覚える）。
 --   ボタンを隠したとき・窓の焦点が外れたとき（アプリを裏へ回した）・Roblox のメニューを開いたときは、押している指は
@@ -60,6 +64,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local DaiEnshutsu = require(ReplicatedStorage.Shared.DaiEnshutsu)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HikeiMai = require(ReplicatedStorage.Shared.HikeiMai)
@@ -71,6 +76,7 @@ local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
+local HyojunJump = require(script.Parent.Parent.HyojunJump)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local SumiobiHyoji = require(script.Parent.Parent.SumiobiHyoji)
 local Ui = require(script.Parent.Parent.Ui)
@@ -423,11 +429,19 @@ local function deviceOf(): TouchControls.Device
 	return device
 end
 
--- ボタンを設計の大きさの位置 rect に置く。縮めた後の位置へ移し、大きさは UIScale で縮める
-local function place(view: View, rect: TouchLayout.Rect, scale: number)
-	view.scaler.Scale = scale
+-- ボタンを設計の大きさの位置 rect に置く。縮めた後の位置へ移し、大きさは UIScale で縮める。タブレットの詰めたボタンは、中の
+-- 大きさを moto（Config.luau の TouchControls 節の AttackSize など）のままにして、実際の大きさまで UIScale で縮める
+-- （TabletAttackSize で文字が欄からはみ出さないように）
+local function place(view: View, rect: TouchLayout.Rect, layout: TouchLayout.Layout, moto: number)
+	local scale = layout.scale
 	view.button.Position = UDim2.fromOffset(rect.x * scale, rect.y * scale)
-	view.button.Size = UDim2.fromOffset(rect.width, rect.height)
+	if layout.tabletBotan then
+		view.scaler.Scale = rect.width * scale / moto
+		view.button.Size = UDim2.fromOffset(moto, moto)
+	else
+		view.scaler.Scale = scale
+		view.button.Size = UDim2.fromOffset(rect.width, rect.height)
+	end
 end
 
 -- 秘計の枚を、設計の大きさの位置 rect の、実際の画面の位置に置く。枚の中の大きさ（hikeiMaiWidth x hikeiMaiHeight）を枚の倍率
@@ -443,10 +457,11 @@ end
 local function applyLayout(sumaho: boolean, tablet: boolean): TouchLayout.Layout
 	local size = screen.AbsoluteSize
 	local layout = TouchLayout.compute(size.X, size.Y, nil, sumaho, tablet)
-	place(attack, layout.attack, layout.scale)
-	place(chargeKogeki, layout.chargeKogeki, layout.scale)
-	place(guard, layout.guard, layout.scale)
-	place(ougi, layout.ougi, layout.scale)
+	local p = Config.TouchControls
+	place(attack, layout.attack, layout, p.AttackSize)
+	place(chargeKogeki, layout.chargeKogeki, layout, p.ChargeKogekiSize)
+	place(guard, layout.guard, layout, p.GuardSize)
+	place(ougi, layout.ougi, layout, p.OugiSize)
 	local w, h = layout.hikeiMaiWidth, layout.hikeiMaiHeight
 	-- 名前の欄と「済」の札は枚の形で決める。「済」は縮めた画面でも読める大きさにして名前の下に置く（真ん中を要にする）。
 	-- 判子を広げる倍率は枚に収まるまで
@@ -469,6 +484,21 @@ local function applyLayout(sumaho: boolean, tablet: boolean): TouchLayout.Layout
 		warn(`TouchControlsController: タッチの操作ボタンが画面（{size.X}x{size.Y}）に収まらない`)
 	end
 	return layout
+end
+
+-- 標準のジャンプボタンを、タブレットの戦闘の間だけ操作ボタンのまとまりの範囲へ替え、それ以外は標準の値に戻す（スマホは触らない）。
+-- 位置の Offset は標準のボタンの画面の右下からの値にする
+local function applyJump(shown: boolean, layout: TouchLayout.Layout)
+	if not (shown and layout.tabletBotan) then
+		HyojunJump.setOkiba(nil, nil)
+		return
+	end
+	local size = screen.AbsoluteSize
+	local jump, scale = layout.jump, layout.scale
+	HyojunJump.setOkiba(
+		UDim2.new(1, math.round(jump.x * scale) - size.X, 1, math.round(jump.y * scale) - size.Y),
+		UDim2.fromOffset(math.round(jump.width * scale), math.round(jump.height * scale))
+	)
 end
 
 -- 押している指を全部離したことにする
@@ -525,6 +555,7 @@ local function refresh()
 		releaseAll()
 	end
 	screen.Enabled = shown
+	applyJump(shown, layout)
 	Ui.setTouchInput(TouchControls.isActive(mode, device))
 	Ui.setTouchLayout(shown, layout)
 	Ui.setSumaho(sumaho)
@@ -639,6 +670,7 @@ end
 function TouchControlsController.start()
 	buildGui()
 	lockLandscape()
+	HyojunJump.start()
 
 	PartyClient.changed:Connect(refresh)
 	EventSceneController.started:Connect(refresh)

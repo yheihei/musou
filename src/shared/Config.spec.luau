@@ -2790,6 +2790,12 @@ local SNAPSHOT = {
 		HikeiHeight = 96,
 		TabletHikeiWidth = 88,
 		TabletHikeiHeight = 56,
+		TabletBotanGap = 10,
+		TabletAttackSize = 88,
+		TabletChargeKogekiSize = 68,
+		TabletGuardSize = 68,
+		TabletOugiSize = 68,
+		TabletJumpSize = 68,
 		HikeiNoticeMax = 1,
 	},
 	SmallScreen = {

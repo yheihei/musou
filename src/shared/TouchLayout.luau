@@ -10,6 +10,11 @@
 -- - 下の段は、ジャンプボタンの左に通常攻撃、その左にチャージ攻撃。通常攻撃の上端はジャンプボタンの上端にそろえる
 --   （下の余白に収まらなければ上げる）
 -- - 上の段は、右からガードと奥義。ジャンプボタンの上（ミニマップの下）に置き、入らなければ通常攻撃の上に置く
+-- - タブレット（SmallScreen.isTablet）では、ジャンプを含む右下の操作ボタンを、並びはスマホのまま詰める（tabletBotan。#144 の
+--   PM判断 2026-11-01 17:00。本人が 10 インチで指の移動距離が大きいと報告した）。大きさと間は Config.luau の TouchControls 節の
+--   TabletAttackSize など（実際の画面のピクセルで、倍率を掛けない）。下の段は右の余白から順にジャンプ・通常攻撃・チャージ攻撃で、
+--   真ん中の高さをそろえ、通常攻撃の下端を下の余白に付ける。上の段は通常攻撃の上に、右端を右の余白に付けて右からガードと奥義。
+--   標準のジャンプボタンは実際にこの範囲（jump）へ動かす（HyojunJump）。戦闘の画面のほかの部品の倍率は変えない
 -- - 秘計の枚は、左上へ移した撃破数（HUD）の下に、枚の順に横に並べる。タブレット（SmallScreen.isTablet）では、名前と「済」を
 --   残して余白と幅を詰めた小さい枚（Config.luau の TouchControls 節の TabletHikeiWidth x TabletHikeiHeight。実際の画面の
 --   ピクセルで、倍率を掛けない）にする（#119 の PM判断 2026-10-31。本人がタブレットで、左上の秘計の枚が大きく戦場を覆うと
@@ -102,8 +107,11 @@ export type Layout = {
 	-- 設計の大きさ（実際の画面の大きさを倍率で割った値）
 	width: number,
 	height: number,
-	-- 標準のジャンプボタンの範囲（設計の大きさ）
+	-- 標準のジャンプボタンの範囲（設計の大きさ）。tabletBotan なら、標準のボタンを動かす先
 	jump: Rect,
+	-- タブレットの詰めた操作ボタンのまとまりか。ボタンの範囲は Config.luau の TouchControls 節の TabletAttackSize などを
+	-- 設計の大きさに直した値
+	tabletBotan: boolean,
 	attack: Rect,
 	chargeKogeki: Rect,
 	guard: Rect,
@@ -688,6 +696,7 @@ end
 -- sumaho（SmallScreen.isSumaho。スマホの小さい画面）なら、見ている対象の詳細（2段）を置かない（butaiShosai を nil にし、
 -- 固定札は詳細の無い画面として、省スペース版だけを置く）。tablet（SmallScreen.isTablet。タブレット）なら、詳細の2段を置かず
 -- （固定札は詳細を出す画面と同じに置く）、秘計の枚を小さい枚にする（hikeiChiisaiOf。#119 の PM判断 2026-10-31）。
+-- 右下の操作ボタンもジャンプごと詰める（tabletBotan。#144 の PM判断 2026-11-01 17:00）。
 -- どちらも渡したときはスマホの小さい画面にする
 function TouchLayout.compute(
 	realWidth: number,
@@ -719,6 +728,22 @@ function TouchLayout.compute(
 	local realJump = TouchLayout.jumpOf(realWidth, realHeight)
 	local jump = rect(realJump.x / scale, realJump.y / scale, realJump.width / scale, realJump.height / scale)
 	local gap = p.Gap
+	-- 右下の操作ボタンどうしの間。タブレットの詰めたボタンは、実際の画面のピクセルの大きさを縮める前の大きさに直して並べ、
+	-- ジャンプボタンの中心の高さを通常攻撃の中心にそろえる
+	local botanGap = gap
+	if tabletOnly then
+		botanGap = p.TabletBotanGap / scale
+		p.AttackSize = p.TabletAttackSize / scale
+		p.ChargeKogekiSize = p.TabletChargeKogekiSize / scale
+		p.GuardSize = p.TabletGuardSize / scale
+		p.OugiSize = p.TabletOugiSize / scale
+		local jumpSize = p.TabletJumpSize / scale
+		local center = height - p.Margin - p.AttackSize / 2
+		jump = rect(width - p.Margin - jumpSize, center - jumpSize / 2, jumpSize, jumpSize)
+	end
+	-- 詰めたボタンの大きさは実際の画面のピクセルを倍率で割った値なので、右の余白と下の余白に付けた端を計算の誤差ではみ出すと
+	-- みなさない。タブレットでない画面の判定は変えない
+	local edgeTolerance = if tabletOnly then GAP_TOLERANCE else 0
 
 	-- ほかの戦闘の画面の部品。上の段を通常攻撃の上に置くときは、上の段の横の範囲にある部品の下に入れる
 	local screenMap = TouchLayout.screensOf(width, height, p, scale)
@@ -734,12 +759,21 @@ function TouchLayout.compute(
 	table.insert(obstacles, thumbstick)
 
 	local function fits(r: Rect, hikeiCard: boolean?): boolean
-		if r.x < p.Margin or r.y < 0 or rightOf(r) > width - p.Margin or bottomOf(r) > height - p.Margin then
+		if
+			r.x < p.Margin
+			or r.y < 0
+			or rightOf(r) > width - p.Margin + edgeTolerance
+			or bottomOf(r) > height - p.Margin + edgeTolerance
+		then
 			return false
 		end
 		for _, obstacle in obstacles do
 			-- 秘計の列は移動操作の領域の上に置く。低い画面では見えない境界への余白だけを詰め、領域自体は侵さない。
-			local spacing = if hikeiCard and obstacle == thumbstick then 0 else gap
+			-- ジャンプボタンは右下の操作ボタンのまとまりの1つ（タブレットで間が詰まる）
+			local spacing = if hikeiCard and obstacle == thumbstick
+				then 0
+				elseif obstacle == jumpArea then botanGap
+				else gap
 			if TouchLayout.overlaps(r, obstacle, spacing - GAP_TOLERANCE) then
 				return false
 			end
@@ -749,9 +783,9 @@ function TouchLayout.compute(
 
 	-- 下の段。通常攻撃の上端を y にしてジャンプボタンの左に置き、チャージ攻撃をその左に、中心の高さをそろえて置く
 	local function lowerRow(y: number): (Rect, Rect)
-		local attack = rect(jump.x - gap - p.AttackSize, y, p.AttackSize, p.AttackSize)
+		local attack = rect(jump.x - botanGap - p.AttackSize, y, p.AttackSize, p.AttackSize)
 		local charge = rect(
-			attack.x - gap - p.ChargeKogekiSize,
+			attack.x - botanGap - p.ChargeKogekiSize,
 			y + (p.AttackSize - p.ChargeKogekiSize) / 2,
 			p.ChargeKogekiSize,
 			p.ChargeKogekiSize
@@ -761,15 +795,16 @@ function TouchLayout.compute(
 	-- 上の段。右端を rowRight、下端を rowBottom にして、右にガード、その左に奥義を置く
 	local function upperRow(rowRight: number, rowBottom: number): (Rect, Rect)
 		local guard = rect(rowRight - p.GuardSize, rowBottom - p.GuardSize, p.GuardSize, p.GuardSize)
-		local ougi = rect(guard.x - gap - p.OugiSize, rowBottom - p.OugiSize, p.OugiSize, p.OugiSize)
+		local ougi = rect(guard.x - botanGap - p.OugiSize, rowBottom - p.OugiSize, p.OugiSize, p.OugiSize)
 		return guard, ougi
 	end
 
 	-- 通常攻撃の上端の下限（下の余白に収まる一番下）
 	local lowest = height - p.Margin - p.AttackSize
-	local attack, charge = lowerRow(math.min(jump.y, lowest))
-	local guard, ougi = upperRow(width - p.Margin, attack.y - gap)
-	if not (fits(guard) and fits(ougi)) then
+	-- タブレットは通常攻撃の下端を下の余白に付ける（詰めたジャンプボタンの上端にはそろえない）
+	local attack, charge = lowerRow(if tabletOnly then lowest else math.min(jump.y, lowest))
+	local guard, ougi = upperRow(width - p.Margin, attack.y - botanGap)
+	if not tabletOnly and not (fits(guard) and fits(ougi)) then
 		-- ジャンプボタンの上に入らないときは、通常攻撃の上に置く。上の段の横の範囲で一番下にある部品の下に入るまで、下の段を下げる
 		local rowRight = jump.x - gap
 		local rowLeft = rowRight - p.GuardSize - gap - p.OugiSize
@@ -796,8 +831,9 @@ function TouchLayout.compute(
 		end
 		for other = index + 1, #placed do
 			-- 秘計の枚どうしはちょうど Gap あけて並ぶ。タブレットの小さい枚は設計の大きさが整数でないので、計算の誤差で
-			-- 重なるとみなさないよう、わずかに狭く測る
-			if TouchLayout.overlaps(r, placed[other], gap - GAP_TOLERANCE) then
+			-- 重なるとみなさないよう、わずかに狭く測る。右下の操作ボタンどうしは、タブレットで間が詰まる
+			local spacing = if other <= 4 then botanGap else gap
+			if TouchLayout.overlaps(r, placed[other], spacing - GAP_TOLERANCE) then
 				ok = false
 			end
 		end
@@ -932,6 +968,7 @@ function TouchLayout.compute(
 		width = width,
 		height = height,
 		jump = jump,
+		tabletBotan = tabletOnly,
 		attack = attack,
 		chargeKogeki = charge,
 		guard = guard,
@@ -961,12 +998,13 @@ end
 -- 同じ大きさでも、スマホの小さい画面かが変わると、詳細の2段を置くかと、中にいる拠点の固定札の置き場所と省スペース版かが
 -- 変わる。詳細の2段がどちらも無い画面（600x370 など）でも固定札は変わるので、固定札の範囲と形も比べる（#119。戦闘中に
 -- 窓口の SetSumaho を切り替えたとき、固定札を前の位置と形のまま残さない）。タブレットかが変わると秘計の枚の大きさも
--- 変わるので比べる（墨帯と連続撃破の札が避ける枚を、前の大きさのまま残さない。#119 の PM判断 2026-10-31）
+-- 変わるので比べる（墨帯と連続撃破の札が避ける枚を、前の大きさのまま残さない。#119 の PM判断 2026-10-31）。操作ボタンの
+-- まとまりも変わるので比べる（#144 の PM判断 2026-11-01 17:00）
 function TouchLayout.sameHaichi(previous: Layout?, placement: Layout): boolean
 	if previous == nil or previous.width ~= placement.width or previous.height ~= placement.height then
 		return false
 	end
-	if previous.hikeiChiisai ~= placement.hikeiChiisai then
+	if previous.hikeiChiisai ~= placement.hikeiChiisai or previous.tabletBotan ~= placement.tabletBotan then
 		return false
 	end
 	if (previous.butaiShosai == nil) ~= (placement.butaiShosai == nil) then

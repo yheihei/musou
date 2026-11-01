@@ -1356,6 +1356,12 @@ export type TouchControlsSection = {
 	HikeiHeight: number,
 	TabletHikeiWidth: number,
 	TabletHikeiHeight: number,
+	TabletBotanGap: number,
+	TabletAttackSize: number,
+	TabletChargeKogekiSize: number,
+	TabletGuardSize: number,
+	TabletOugiSize: number,
+	TabletJumpSize: number,
 	HikeiNoticeMax: number,
 }
 
@@ -5312,6 +5318,17 @@ local Config: Config = {
 		-- ならない画面では、通常の枚のまま（TouchLayout.hikeiChiisaiOf）。仮の値
 		TabletHikeiWidth = 88,
 		TabletHikeiHeight = 56,
+		-- タブレット（SmallScreen.isTablet）の右下の操作ボタンのまとまり（#144 の PM判断 2026-11-01 17:00。本人が 10 インチで
+		-- 指の移動距離が大きいと報告した）。上の枚と同じく実際の画面のピクセルで、倍率を掛けない。並びはスマホと同じで、下の段が
+		-- 左からチャージ・攻撃・ジャンプ、上の段が奥義・ガード。10 インチ（1 インチ約 132 ピクセル）で攻撃は約 17 ミリ、ほかは
+		-- 約 13 ミリで、スマホ（iPhone 12 mini の攻撃は約 11 ミリ、奥義は約 7.5 ミリ）より大きい。下限は SmallScreen 節の
+		-- MinTouchSize。ジャンプは Roblox 標準のボタンをこの大きさに替える（HyojunJump）。仮の値
+		TabletBotanGap = 10,
+		TabletAttackSize = 88,
+		TabletChargeKogekiSize = 68,
+		TabletGuardSize = 68,
+		TabletOugiSize = 68,
+		TabletJumpSize = 68,
 		-- タッチの配置で積む秘計の知らせの数の上限（超えたら古いものから消す）。知らせは文字が読めるよう
 		-- ほかの部品ほど縮めないので（SmallScreen 節の MinTextSize）、積む数を減らしてボタンと重ねない
 		HikeiNoticeMax = 1,
