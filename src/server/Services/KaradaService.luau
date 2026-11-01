@@ -283,8 +283,8 @@ local function registerDebugCommands()
 				daiyaku[characterId] = nil
 				local own = if bodies[characterId]
 					then "自分の型紙の骨の体"
-					else "R15 の体（自分の型紙の骨の体が無い）"
-				return `{characterId} の代役をやめた（次に出す体から{own}）`
+					else "R15 の体（組めた型紙が無い）"
+				return `{characterId} の代役をやめた（次に出す体は{own}）`
 			end
 			if source == characterId then
 				error(`{characterId} を自分の代役にはできない`, 0)
