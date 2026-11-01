@@ -38,11 +38,11 @@ HASSO = P(CHUDAN, gy=-44.0, gr=28.0, gh=115.0, gx=0.0, ty=30.0, tp=116.0, relb=7
 HASSO_L = P(CHUDAN, gy=38.0, gr=28.0, gh=112.0, gx=0.0, ty=-26.0, tp=112.0, relb=24.0, lelb=60.0, hyaw=24.0, cyaw=38.0, croll=6.0, cpitch=-6.0, hy=-6.0, hz=-5.0, hdyaw=-12.0)
 # 右袈裟。前を通る所と、左下へ斬り抜けた所
 KESA_MID = P(CHUDAN, gy=-2.0, gr=52.0, gh=96.0, ty=14.0, tp=28.0, tr=42.0, hyaw=-2.0, cyaw=6.0, hy=-15.0, hz=12.0, hpitch=8.0, cpitch=16.0)
-KESA_END = P(CHUDAN, gy=50.0, gr=44.0, gh=66.0, ty=92.0, tp=-28.0, tr=60.0, hyaw=30.0, cyaw=48.0, croll=-8.0, hy=-22.0, hz=10.0, hpitch=10.0, cpitch=20.0, hdyaw=12.0, relb=15.0, lelb=30.0)
+KESA_END = P(CHUDAN, gy=50.0, gr=44.0, gh=66.0, ty=92.0, tp=-20.0, tr=60.0, hyaw=30.0, cyaw=48.0, croll=-8.0, hy=-22.0, hz=10.0, hpitch=10.0, cpitch=20.0, hdyaw=12.0, relb=15.0, lelb=30.0)
 KESA_HOLD = P(KESA_END, gh=70.0, tp=-20.0, ty=84.0, hy=-16.0, hz=6.0, cpitch=14.0)
 # 左袈裟。右袈裟の左右を返したもの
 GYAKU_MID = P(CHUDAN, gy=0.0, gr=52.0, gh=96.0, ty=-14.0, tp=28.0, tr=-42.0, hyaw=2.0, cyaw=-6.0, hy=-15.0, hz=12.0, hpitch=8.0, cpitch=16.0)
-GYAKU_END = P(CHUDAN, gy=-52.0, gr=44.0, gh=66.0, ty=-92.0, tp=-28.0, tr=-60.0, hyaw=-30.0, cyaw=-48.0, croll=8.0, hy=-22.0, hz=10.0, hpitch=10.0, cpitch=20.0, hdyaw=-12.0, relb=30.0, lelb=15.0)
+GYAKU_END = P(CHUDAN, gy=-52.0, gr=44.0, gh=66.0, ty=-92.0, tp=-20.0, tr=-60.0, hyaw=-30.0, cyaw=-48.0, croll=8.0, hy=-22.0, hz=10.0, hpitch=10.0, cpitch=20.0, hdyaw=-12.0, relb=30.0, lelb=15.0)
 # 胴。切っ先を左の後ろへ倒し、右へ水平に払う
 DO_LEFT = P(CHUDAN, gy=52.0, gr=34.0, gh=86.0, ty=118.0, tp=6.0, tr=-84.0, hyaw=32.0, cyaw=50.0, croll=6.0, hy=-12.0, hz=-3.0, relb=15.0, lelb=38.0, hdyaw=14.0)
 DO_MID = P(CHUDAN, gy=0.0, gr=52.0, gh=90.0, ty=-5.0, tp=4.0, tr=-90.0, cyaw=-4.0, hy=-16.0, hz=10.0, hpitch=8.0, cpitch=12.0)
@@ -52,7 +52,7 @@ DO_HOLD = P(DO_RIGHT, gr=36.0, ty=-100.0, tp=6.0, tr=-76.0, hy=-11.0, hz=2.0)
 TSUKI_DRAW = P(CHUDAN, gy=-40.0, gr=10.0, gh=84.0, ty=-4.0, tp=7.0, hyaw=-22.0, cyaw=-30.0, hy=-14.0, hz=-10.0, cpitch=-8.0, relb=56.0, lelb=30.0)
 TSUKI = P(CHUDAN, gy=-1.0, gr=62.0, gh=96.0, ty=0.0, tp=4.0, hyaw=10.0, cyaw=14.0, hy=-19.0, hz=18.0, hpitch=12.0, cpitch=22.0, relb=20.0, lelb=20.0)
 # 下段。切っ先を床へ下げ、刃を上へ向ける（斬り上げの始め）
-GEDAN = P(CHUDAN, gy=-14.0, gr=36.0, gh=56.0, ty=-12.0, tp=-48.0, tr=178.0, hy=-24.0, hz=2.0, hpitch=10.0, cpitch=20.0, relb=18.0, lelb=18.0, hdpitch=-8.0)
+GEDAN = P(CHUDAN, gy=-14.0, gr=36.0, gh=56.0, ty=-12.0, tp=-17.0, tr=178.0, hy=-24.0, hz=2.0, hpitch=10.0, cpitch=20.0, relb=18.0, lelb=18.0, hdpitch=-8.0)
 # 脇構え。切っ先を右の後ろへ、腰を落として捻る
 WAKI = P(CHUDAN, gy=-78.0, gr=26.0, gh=78.0, ty=-152.0, tp=-6.0, tr=90.0, hyaw=-40.0, cyaw=-54.0, croll=-6.0, hy=-20.0, hz=-8.0, hpitch=6.0, hdyaw=-8.0, relb=40.0, lelb=15.0)
 
@@ -136,8 +136,8 @@ def attack(stance):
                 K(0.13, CHUDAN, gy=-10.0, gr=34.0, gh=94.0, tp=48.0, relb=45.0, lelb=38.0, hy=-18.0, hz=-4.0, cpitch=6.0, rfw=4.0),
                 K(0.27, JODAN, gy=-15.0, gr=30.0, gh=118.0, ty=10.0, tp=120.0, cyaw=-12.0, cpitch=-14.0, hy=10.0, hz=-4.0, rfu=18.0, lfu=14.0, rfw=30.0, lfw=18.0, lfp=16.0, hdpitch=-6.0),
                 K(0.34, UCHI, gy=-2.0, gr=52.0, gh=88.0, tp=4.0, hy=-22.0, hz=12.0, cpitch=28.0, rfw=69.0, lfw=42.0, lfp=40.0),
-                K(0.40, UCHI, gy=-1.0, gr=52.0, gh=62.0, tp=-24.0, hy=-28.0, hz=14.0, cpitch=36.0, rfw=69.0, lfw=50.0, lfp=40.0, hdpitch=-12.0),
-                K(0.72, UCHI, gy=-1.0, gr=52.0, gh=63.0, tp=-22.0, hy=-27.0, hz=13.0, cpitch=34.0, rfw=69.0, lfw=62.0, lfp=32.0, hdpitch=-12.0),
+                K(0.40, UCHI, gy=-1.0, gr=52.0, gh=62.0, tp=-19.0, hy=-28.0, hz=14.0, cpitch=36.0, rfw=69.0, lfw=50.0, lfp=40.0, hdpitch=-12.0),
+                K(0.72, UCHI, gy=-1.0, gr=52.0, gh=63.0, tp=-18.0, hy=-27.0, hz=13.0, cpitch=34.0, rfw=69.0, lfw=62.0, lfp=32.0, hdpitch=-12.0),
                 K(0.94, CHUDAN, gr=36.0, gh=72.0, tp=6.0, hy=-11.0, hz=3.0, cpitch=8.0, rfw=69.0, lfw=68.0),
             ],
             hits=[0.34], adv=(0.0, 0.44, 2.0 * STUD), lag=LAG, label="6 唐竹割り",
@@ -185,7 +185,7 @@ def charge(stance):
             "C3", 1.30,
             [
                 K(0.00, KESA_HOLD),
-                K(0.13, GEDAN, gy=-22.0, ty=-26.0, tp=-36.0, tr=170.0, gh=64.0, rfw=2.0),
+                K(0.13, GEDAN, gy=-22.0, ty=-26.0, tp=-19.0, tr=170.0, gh=64.0, rfw=2.0),
                 K(0.24, CHUDAN, gy=-3.0, gr=50.0, gh=102.0, tp=40.0, tr=170.0, hy=-5.0, hz=4.0, rfw=8.0, lfw=4.0, lfp=30.0),
                 K(0.31, HASSO, tr=60.0, rfu=8.0, rfw=14.0, lfw=8.0, lfp=32.0),
                 K(0.38, HASSO, tp=122.0, hyaw=-30.0, cyaw=-46.0, hy=-9.0, rfu=6.0, rfw=22.0, lfw=12.0, lfp=34.0),
@@ -253,8 +253,8 @@ def charge(stance):
                 K(0.20, JODAN, gy=-15.0, gr=28.0, gh=117.0, ty=12.0, tp=122.0, cyaw=-14.0, cpitch=-14.0, hy=-8.0, hz=-8.0, rfz=14.0, lfz=-16.0, lfp=26.0, rfw=28.0, lfw=28.0, hdpitch=-6.0),
                 K(0.44, JODAN, gy=-16.0, gr=27.0, gh=118.0, ty=14.0, tp=132.0, cyaw=-18.0, cpitch=-18.0, hy=-13.0, hz=-11.0, rfz=14.0, lfz=-16.0, lfp=30.0, rfu=8.0, rfw=66.0, lfw=60.0, hdpitch=-6.0),
                 K(0.52, UCHI, gy=-2.0, gr=54.0, gh=88.0, tp=2.0, hy=-25.0, hz=14.0, cpitch=28.0, rfz=14.0, lfz=-16.0, rfw=90.0, lfw=66.0, lfp=40.0),
-                K(0.62, UCHI, gy=-1.0, gr=54.0, gh=56.0, tp=-30.0, hy=-33.0, hz=16.0, cpitch=40.0, rfz=14.0, lfz=-16.0, rfw=102.0, lfw=76.0, lfp=40.0, hdpitch=-14.0),
-                K(1.00, UCHI, gy=-1.0, gr=54.0, gh=57.0, tp=-28.0, hy=-32.0, hz=15.0, cpitch=38.0, rfz=14.0, lfz=-16.0, rfw=102.0, lfw=94.0, lfp=32.0, hdpitch=-14.0),
+                K(0.62, UCHI, gy=-1.0, gr=54.0, gh=56.0, tp=-17.0, hy=-33.0, hz=16.0, cpitch=40.0, rfz=14.0, lfz=-16.0, rfw=102.0, lfw=76.0, lfp=40.0, hdpitch=-14.0),
+                K(1.00, UCHI, gy=-1.0, gr=54.0, gh=57.0, tp=-16.0, hy=-32.0, hz=15.0, cpitch=38.0, rfz=14.0, lfz=-16.0, rfw=102.0, lfw=94.0, lfp=32.0, hdpitch=-14.0),
                 K(1.32, CHUDAN, gr=36.0, gh=70.0, tp=4.0, hy=-12.0, hz=3.0, cpitch=9.0, rfw=102.0, lfw=102.0),
             ],
             hits=[0.52, 0.62], adv=(0.0, 0.72, 3.0 * STUD), lag=LAG, label="C6 大上段",
@@ -272,7 +272,7 @@ def others(stance):
                 K(0.00, JODAN, tp=104.0, hy=6.0, cpitch=-14.0, rfu=16.0, lfu=20.0, rfz=14.0, lfz=-6.0, lfp=10.0),
                 K(0.12, JODAN, tp=112.0, gh=118.0, hy=4.0, cpitch=-16.0, rfu=10.0, lfu=14.0, rfz=14.0, lfz=-8.0, lfp=10.0),
                 K(0.20, UCHI, gr=48.0, gh=88.0, tp=4.0, hy=-24.0, hz=6.0, cpitch=24.0, rfz=14.0, lfz=-14.0, lfp=30.0),
-                K(0.28, UCHI, gr=48.0, gh=64.0, tp=-24.0, hy=-30.0, hz=8.0, cpitch=34.0, rfz=14.0, lfz=-14.0, lfp=30.0, hdpitch=-12.0),
+                K(0.28, UCHI, gr=48.0, gh=64.0, tp=-19.0, hy=-30.0, hz=8.0, cpitch=34.0, rfz=14.0, lfz=-14.0, lfp=30.0, hdpitch=-12.0),
                 K(0.64, CHUDAN, gr=36.0, gh=72.0, tp=6.0, hy=-12.0, hz=2.0, cpitch=8.0),
             ],
             hits=[0.20], lag=LAG, label="ジャンプ攻撃",

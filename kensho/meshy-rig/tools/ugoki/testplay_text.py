@@ -14,8 +14,8 @@ def fmt(values):
     return ",".join(out)
 
 
-def clip_text(rig, clip, name, priority="Action", loop=False, upper_only=False):
-    """クリップ clip（bake の結果）を文字列にする。upper_only は腰から下の骨を入れない（構えを走りに重ねる）"""
+def clip_text(rig, clip, name, priority="Action", loop=False):
+    """クリップ clip（bake の結果）を文字列にする"""
     order = []
     parent_of = {"char1": ""}
 
@@ -32,19 +32,18 @@ def clip_text(rig, clip, name, priority="Action", loop=False, upper_only=False):
     parent_of["Armature"] = ""
     header = ";".join(f"{n}:{parent_of[n]}" for n in names)
     lines = [f"S\t{name}\t{str(loop).lower()}\t{priority}\tugoki\t{clip['frames']}\t{clip['length']}", "O\t" + header]
-    lower = ("LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase", "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase")
     for i in range(clip["frames"]):
         t = i / clip["fps"]
         values = ["0,0,0,0,0,0,1"]
         for bone in order:
             track = clip["tracks"].get(bone)
-            if track is None or (upper_only and bone in lower):
+            if track is None:
                 values.append("-")
                 continue
             rest = rig.bones[bone]
             q = qmul(qmul(FLIP, qmul(qconj(rest["r"]), tuple(track[i]))), FLIP)
             pos = (0.0, 0.0, 0.0)
-            if bone == "Hips" and not upper_only:
+            if bone == "Hips":
                 moved = sub(tuple(clip["hips"][i]), rest["t"])
                 pos = qrot(FLIP, qrot(qconj(rest["r"]), moved))
             values.append(fmt(pos + q))

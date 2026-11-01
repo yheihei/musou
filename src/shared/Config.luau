@@ -2115,7 +2115,7 @@ local Config: Config = {
 				},
 			},
 		},
-		-- 刀セット（石舟斎）。前方の箱と扇で斬る。斬る判定は右手の軌跡と判定の届く所までの弧で見せ（見た目 Kiseki。Kiseki.luau・Furinuki.luau）、
+		-- 刀セット（石舟斎）。判定の奥行きは刃より長く金鬼より短い 10〜13（本人の感想 2026-11-01）。前方の箱と扇で斬る。斬る判定は右手の軌跡と判定の届く所までの弧で見せ（見た目 Kiseki。Kiseki.luau・Furinuki.luau）、
 		-- 地面を叩く球は衝撃の輪で見せる（見た目 Shogeki）。モーションは Motions.luau の MeshySources（公開済みのクリップの暫定の表）
 		Katana = {
 			-- 地上の攻撃（通常攻撃の段とチャージ攻撃）の向きの補正と横の調整（#99 の PM判断 2026-10-23 の仮値）。
@@ -2131,7 +2131,7 @@ local Config: Config = {
 					Advance = 1.5,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 8, Width = 8, Height = 16 },
+							Shape = { Kind = "Box", Range = 10, Width = 9, Height = 16 },
 							Power = 1.25,
 							Reaction = "Flinch",
 							Knockback = 8,
@@ -2148,7 +2148,7 @@ local Config: Config = {
 					Advance = 1.5,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 8, Width = 9 },
+							Shape = { Kind = "Box", Range = 10, Width = 10 },
 							Power = 1.25,
 							Reaction = "Flinch",
 							Knockback = 8,
@@ -2165,7 +2165,7 @@ local Config: Config = {
 					Advance = 1,
 					Hits = {
 						{
-							Shape = { Kind = "Sector", Radius = 9, Angle = 140 },
+							Shape = { Kind = "Sector", Radius = 11, Angle = 140 },
 							Power = 1.35,
 							Reaction = "Flinch",
 							Knockback = 10,
@@ -2182,7 +2182,7 @@ local Config: Config = {
 					Advance = 3,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 12, Width = 4 },
+							Shape = { Kind = "Box", Range = 13, Width = 4 },
 							Power = 1.5,
 							Reaction = "Flinch",
 							Knockback = 12,
@@ -2199,7 +2199,7 @@ local Config: Config = {
 					Advance = 1,
 					Hits = {
 						{
-							Shape = { Kind = "Sector", Radius = 9, Angle = 360 },
+							Shape = { Kind = "Sector", Radius = 11, Angle = 360 },
 							Power = 1.5,
 							Reaction = "Flinch",
 							Knockback = 12,
@@ -2216,7 +2216,7 @@ local Config: Config = {
 					Advance = 2,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 10, Width = 10, Height = 16 },
+							Shape = { Kind = "Box", Range = 12, Width = 11, Height = 16 },
 							Power = 2.8,
 							Reaction = "Knockback",
 							Knockback = 45,
@@ -2235,7 +2235,7 @@ local Config: Config = {
 					Advance = 4,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 11, Width = 6 },
+							Shape = { Kind = "Box", Range = 13, Width = 7 },
 							Power = 2.5,
 							Reaction = "Knockback",
 							Knockback = 45,
@@ -2252,7 +2252,7 @@ local Config: Config = {
 					Advance = 1,
 					Hits = {
 						{
-							Shape = { Kind = "Sector", Radius = 9, Angle = 100, Height = 20 },
+							Shape = { Kind = "Sector", Radius = 11, Angle = 100, Height = 20 },
 							Power = 1.9,
 							Reaction = "Launch",
 							Knockback = 55,
@@ -2269,14 +2269,14 @@ local Config: Config = {
 					Advance = 2,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 8, Width = 8 },
+							Shape = { Kind = "Box", Range = 10, Width = 9 },
 							Power = 1.5,
 							Reaction = "Launch",
 							Knockback = 45,
 							Mitame = "Kiseki",
 						},
 						{
-							Shape = { Kind = "Box", Range = 9, Width = 9, Height = 18 },
+							Shape = { Kind = "Box", Range = 11, Width = 10, Height = 18 },
 							Delay = 0.2,
 							Power = 0.7,
 							Reaction = "Launch",
@@ -2284,7 +2284,7 @@ local Config: Config = {
 							Mitame = "Kiseki",
 						},
 						{
-							Shape = { Kind = "Box", Range = 9, Width = 9, Height = 18 },
+							Shape = { Kind = "Box", Range = 11, Width = 10, Height = 18 },
 							Delay = 0.42,
 							Power = 0.7,
 							Reaction = "Launch",
@@ -2292,7 +2292,7 @@ local Config: Config = {
 							Mitame = "Kiseki",
 						},
 						{
-							Shape = { Kind = "Box", Range = 9, Width = 9, Height = 18 },
+							Shape = { Kind = "Box", Range = 11, Width = 10, Height = 18 },
 							Delay = 0.64,
 							Power = 0.9,
 							Reaction = "Launch",
@@ -2311,7 +2311,7 @@ local Config: Config = {
 					InPlace = true,
 					Hits = {
 						{
-							Shape = { Kind = "Sector", Radius = 11, Angle = 360 },
+							Shape = { Kind = "Sector", Radius = 13, Angle = 360 },
 							Power = 2.2,
 							Reaction = "Knockback",
 							Knockback = 55,
@@ -2328,14 +2328,14 @@ local Config: Config = {
 					Advance = 2,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 10, Width = 10 },
+							Shape = { Kind = "Box", Range = 12, Width = 10 },
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 5,
 							Mitame = "Kiseki",
 						},
 						{
-							Shape = { Kind = "Box", Range = 10, Width = 10 },
+							Shape = { Kind = "Box", Range = 12, Width = 10 },
 							Delay = 0.13,
 							Power = 0.7,
 							Reaction = "Flinch",
@@ -2343,7 +2343,7 @@ local Config: Config = {
 							Mitame = "Kiseki",
 						},
 						{
-							Shape = { Kind = "Box", Range = 10, Width = 10 },
+							Shape = { Kind = "Box", Range = 12, Width = 10 },
 							Delay = 0.26,
 							Power = 0.7,
 							Reaction = "Flinch",
@@ -2351,7 +2351,7 @@ local Config: Config = {
 							Mitame = "Kiseki",
 						},
 						{
-							Shape = { Kind = "Box", Range = 10, Width = 10 },
+							Shape = { Kind = "Box", Range = 12, Width = 10 },
 							Delay = 0.39,
 							Power = 0.7,
 							Reaction = "Flinch",
@@ -2359,7 +2359,7 @@ local Config: Config = {
 							Mitame = "Kiseki",
 						},
 						{
-							Shape = { Kind = "Box", Range = 10, Width = 10 },
+							Shape = { Kind = "Box", Range = 12, Width = 10 },
 							Delay = 0.52,
 							Power = 0.7,
 							Reaction = "Flinch",
@@ -2367,7 +2367,7 @@ local Config: Config = {
 							Mitame = "Kiseki",
 						},
 						{
-							Shape = { Kind = "Box", Range = 10, Width = 10 },
+							Shape = { Kind = "Box", Range = 12, Width = 10 },
 							Delay = 0.75,
 							Power = 1.9,
 							Reaction = "Knockback",
@@ -2385,7 +2385,7 @@ local Config: Config = {
 					Advance = 3,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 14, Width = 12, Height = 24 },
+							Shape = { Kind = "Box", Range = 13, Width = 12, Height = 24 },
 							Power = 3.6,
 							Reaction = "Knockback",
 							Knockback = 65,
@@ -2412,7 +2412,7 @@ local Config: Config = {
 				Advance = 0,
 				Hits = {
 					{
-						Shape = { Kind = "Sphere", Radius = 9 },
+						Shape = { Kind = "Sphere", Radius = 10 },
 						Power = 1.8,
 						Reaction = "Knockback",
 						Knockback = 35,

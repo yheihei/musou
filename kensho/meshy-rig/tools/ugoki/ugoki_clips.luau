@@ -27,32 +27,56 @@ local FLIP = CFrame.new(0, 0, 0, -1, 0, 0, 0, 1, 0, 0, 0, -1)
 local ROOT_BONE = "Hips"
 local ROOT_PART = "char1"
 local ARMATURE = "Armature"
--- 走る間の構えは腰から下を入れない（走りに重ねる）
-local LOWER = {
-	LeftUpLeg = true,
-	LeftLeg = true,
-	LeftFoot = true,
-	LeftToeBase = true,
-	RightUpLeg = true,
-	RightLeg = true,
-	RightFoot = true,
-	RightToeBase = true,
-}
 
 -- クリップの番号（Motions.luau の ugoki と KamaeClips）と、JSON の名前
 local NAMES = { "A1", "A2", "A3", "A4", "A5", "A6" }
 local CHARGES = { "C1", "C2", "C3", "C4", "C5", "C6" }
 
--- 石舟斎の走る間の構え（クリップ 1126）。刃と同じ Ninja の走りに、右腕と右手だけを重ねて刀を後ろへ流す（1本の姿のくり返し）。
--- 値は Pose の回転（x, y, z, w）。2026-11-01 のテストプレイで、走っている間の右の肩の骨の向きの平均から、腕の向き
--- (0.45, -0.25, 0.86)、前腕の向き (0.35, -0.45, 0.82)、切っ先の向き (0.28, 0.12, 0.95)（根元から見た右・上・後ろ）で計算した
-local HASHIRI_CLIP = 1126
-local HASHIRI = {
-	{ "RightArm", { 0.1197, 0, -0.45914, 0.88026 } },
-	{ "RightForeArm", { -0.04654, 0.65977, -0.19545, 0.72411 } },
-	{ "RightHand", { 0.10404, 0.49832, -0.22731, 0.83017 } },
+-- 走る間の構え。刃と同じ Ninja の走りに腕だけを重ねる（1本の姿のくり返し）。値は Pose の回転（x, y, z, w）で、
+-- 2026-11-01 のテストプレイで、走っている間の親の骨の向きの平均から計算した（根元から見た右・上・後ろの向き）。
+-- 1126 石舟斎は右腕だけで、刀を片手で後ろへ流す。腕の向き (0.45, -0.25, 0.86)、前腕 (0.35, -0.45, 0.82)、切っ先 (0.28, 0.12, 0.95)。
+-- 1227 金鬼は両腕で、斬馬刀を両手で持って引きずる。握る位置 (0.35, -1.25, -0.15)、切っ先 (0.22, -0.2, 0.95)。肩も固定して両手を柄に残す
+type HashiriUde = { side: string, kata: number, q: { { number } } }
+local HASHIRI: { [number]: { mei: string, ude: { HashiriUde } } } = {
+	[1126] = {
+		mei = "sekishusai_KamaeHashiri",
+		ude = {
+			{
+				side = "Right",
+				kata = 0,
+				q = {
+					{ 0.1197, 0, -0.45914, 0.88026 },
+					{ -0.04654, 0.65977, -0.19545, 0.72411 },
+					{ 0.10404, 0.49832, -0.22731, 0.83017 },
+				},
+			},
+		},
+	},
+	[1227] = {
+		mei = "kanaoni_KamaeHashiri",
+		ude = {
+			{
+				side = "Right",
+				kata = 1,
+				q = {
+					{ -0.09167, 0, -0.61211, 0.78544 },
+					{ -0.25584, 0.65269, -0.35446, 0.61879 },
+					{ -0.13159, 0.59227, -0.26967, 0.74778 },
+				},
+			},
+			{
+				side = "Left",
+				kata = 1,
+				q = {
+					{ -0.59895, 0, 0.55137, 0.58074 },
+					{ -0.28549, 0.62924, 0.08446, 0.71793 },
+					{ -0.08572, 0.37882, 0.44318, 0.80792 },
+				},
+			},
+		},
+	},
 }
-local HASHIRI_PARENTS = { "Hips", "Spine02", "Spine01", "Spine", "RightShoulder" }
+local HASHIRI_PARENTS = { "Hips", "Spine02", "Spine01", "Spine" }
 
 type Item = { chara: string, name: string, clip: number }
 
@@ -69,7 +93,7 @@ local function add(chara: string, base: number, others: { [string]: number })
 	end
 end
 add("sekishusai", 1100, { J = 21, Guard = 22, GuardHit = 23, Kamae = 24 })
-add("kanaoni", 1200, { J = 21, Guard = 22, GuardHit = 23, GC = 24, Kamae = 25, KamaeUe = 26 })
+add("kanaoni", 1200, { J = 21, Guard = 22, GuardHit = 23, GC = 24, Kamae = 25 })
 table.sort(items, function(a, b)
 	return a.clip < b.clip
 end)
@@ -87,7 +111,6 @@ end
 
 local function build(rig: GlbData.Rig, item: Item, clip: any): any
 	local stance = string.sub(item.name, 1, 5) == "Kamae"
-	local upper = item.name == "KamaeUe"
 	local sequence = Instance.new("KeyframeSequence")
 	sequence.Name = string.format("Ugoki_%d_%s_%s", item.clip, item.chara, item.name)
 	sequence.Loop = stance
@@ -96,14 +119,14 @@ local function build(rig: GlbData.Rig, item: Item, clip: any): any
 
 	local function addBone(parent: any, name: string, frame: number)
 		local track = clip.tracks[name]
-		if not track or (upper and LOWER[name]) then
+		if not track then
 			return
 		end
 		local rest = rig.rest[name]
 		local q = track[frame]
 		local rotation = FLIP * rest.inverse * CFrame.new(0, 0, 0, q[1], q[2], q[3], q[4]) * FLIP
 		local position = CFrame.new()
-		if name == ROOT_BONE and not upper then
+		if name == ROOT_BONE then
 			local h = clip.hips[frame]
 			local moved = Vector3.new(h[1] - rest.t[1], h[2] - rest.t[2], h[3] - rest.t[3])
 			position = CFrame.new(FLIP:VectorToWorldSpace(rest.inverse:VectorToWorldSpace(moved)))
@@ -125,7 +148,7 @@ local function build(rig: GlbData.Rig, item: Item, clip: any): any
 	return sequence
 end
 
-local function buildHashiri(name: string): any
+local function buildHashiri(name: string, ude: { HashiriUde }): any
 	local sequence = Instance.new("KeyframeSequence")
 	sequence.Name = name
 	sequence.Loop = true
@@ -136,13 +159,16 @@ local function buildHashiri(name: string): any
 		keyframe.Name = if time == 1 then "End" else "Keyframe"
 		keyframe.Time = time
 		-- 親の骨は重み 0 で、Ninja の走りのまま
-		local pose = addPose(keyframe, ROOT_PART, CFrame.new(), 0)
+		local spine = addPose(keyframe, ROOT_PART, CFrame.new(), 0)
 		for _, parent in HASHIRI_PARENTS do
-			pose = addPose(pose, parent, CFrame.new(), 0)
+			spine = addPose(spine, parent, CFrame.new(), 0)
 		end
-		for _, entry in HASHIRI do
-			local q = entry[2] :: { number }
-			pose = addPose(pose, entry[1] :: string, CFrame.new(0, 0, 0, q[1], q[2], q[3], q[4]), 1)
+		for _, arm in ude do
+			local pose = addPose(spine, `{arm.side}Shoulder`, CFrame.new(), arm.kata)
+			for index, bone in { "Arm", "ForeArm", "Hand" } do
+				local q = arm.q[index]
+				pose = addPose(pose, arm.side .. bone, CFrame.new(0, 0, 0, q[1], q[2], q[3], q[4]), 1)
+			end
 		end
 		addPose(keyframe, ARMATURE, CFrame.new(), 1)
 		keyframe.Parent = sequence
@@ -189,10 +215,12 @@ for _, item in items do
 		print(sequence.Name, clip.length, clip.frames)
 	end
 end
-if not only or only[HASHIRI_CLIP] then
-	local sequence = buildHashiri(if mei then `{mei}_KamaeHashiri` else `Ugoki_{HASHIRI_CLIP}_sekishusai_KamaeHashiri`)
-	sequence.Parent = folder
-	print(sequence.Name, 1, 2)
+for clip, def in HASHIRI do
+	if not only or only[clip] then
+		local sequence = buildHashiri(if mei then `{mei}_KamaeHashiri` else `Ugoki_{clip}_{def.mei}`, def.ude)
+		sequence.Parent = folder
+		print(sequence.Name, 1, 2)
+	end
 end
 fs.writeFile(outPath, roblox.serializePlace(game))
 print(`{outPath} に {#folder:GetChildren()} 本を書いた`)

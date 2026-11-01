@@ -287,9 +287,8 @@ def others(stance):
             [K(0.00, P(guard, tr=0.0)), K(0.0625, OROSHI), K(0.12, YUKA), K(0.4375, P(YUKA, hy=-20.0, cpitch=18.0, gh=68.0, tp=-12.0))],
             hits=[0.0625], label="ガードカウンター",
         ),
-        # 構え。Kamae は止まっている間（足まで）、KamaeUe は走る間（腕だけ）
+        # 構え。Kamae は止まっている間（足まで）。走る間は刃と同じ Ninja の走りに、両腕だけを重ねる（ugoki_clips.luau の HASHIRI）
         Clip("Kamae", 2.0, [K(0.0, KATSUGI), K(1.0, P(KATSUGI, hy=-10.0, gh=107.5)), K(2.0, KATSUGI)], label="担ぎ"),
-        Clip("KamaeUe", 1.0, [K(0.0, KATSUGI), K(1.0, KATSUGI)], label="走る間の担ぎ"),
     ]
 
 
