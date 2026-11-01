@@ -63,14 +63,17 @@ test(
 		local source = readSource(path)
 		expectLines(path, source, {
 			"local paint = Colors.Body[gun] or color or ENEMY_COLORS[kind]",
-			"local key = `{kind}/{gun}/{paint:ToHex()}`",
-			"local model = buildTemplate(kind, ENEMY_DEFS[kind], paint)",
+			-- R15 の体のキーは種類・軍・塗る色（Karada.hinagataKeyOf。骨の体のキーは組んだ体の名前で分ける。#142）
+			"local key = Karada.hinagataKeyOf(kind, gun, paint:ToHex(), karada)",
+			"else buildTemplate(kind, ENEMY_DEFS[kind], paint)",
 			"local model = template.model:Clone()",
 		})
 		-- ひな形を作るのは templateFor の中の1か所（定義と呼び出し）、Humanoid のモデルを作るのは buildTemplate だけ
 		expect(countOf(source, "buildTemplate(")).toBe(2)
 		expect(countOf(source, "CreateHumanoidModelFromDescription(")).toBe(1)
-		expect(countOf(source, ":Clone()")).toBe(1)
+		-- 複製はひな形からの体と、骨の体のひな形を組んだ体から写す1か所（骨の体は塗らない。#142）
+		expect(countOf(source, ":Clone()")).toBe(2)
+		expect(countOf(source, "local model = body:Clone()")).toBe(1)
 		-- 体の部品の色を後から塗り替えない（被弾の光は Highlight で、部品の色を変えない）
 		expect(countOf(source, "TorsoColor = ")).toBe(1)
 		expect(string.find(source, "%.Color = color")).toBe(nil)

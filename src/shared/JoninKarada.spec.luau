@@ -94,11 +94,11 @@ test(
 		expect(string.find(kotai, "Appearance.attachNameTag(model, id)", 1, true) ~= nil).toBe(true)
 		expect(string.find(kotai, "Appearance.attachBuki(model, id)", 1, true) ~= nil).toBe(true)
 		-- 立っているところで倒れた骨の体は寝かせる（そのままだと HipHeight だけ地面へ沈む）
-		expect(string.find(kotai, "Hanno.taoreNokosu(kotai.body", 1, true) ~= nil).toBe(true)
+		expect(string.find(kotai, "Hanno.nekasu(kotai.body", 1, true) ~= nil).toBe(true)
 		-- 待機と移動と歩きの寄せは物理を進める前
 		expect(string.find(kotai, "RunService.PreSimulation:Connect(", 1, true) ~= nil).toBe(true)
 
 		local hanno = readSource("src/server/Combat/Hanno.luau")
-		expect(string.find(hanno, "function Hanno.taoreNokosu(body: Body, now: number)", 1, true) ~= nil).toBe(true)
+		expect(string.find(hanno, "function Hanno.nekasu(body: Body, now: number)", 1, true) ~= nil).toBe(true)
 	end
 )

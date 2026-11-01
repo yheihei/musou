@@ -194,6 +194,24 @@
 -- - 窓口の DumpGeninPool で、ひな形ごとの作った数・取り出した数・返した数・壊した数・今プールにある数を確かめる
 -- - 窓口の RecycleEnemy で、生きている体を1体プールへ返し、同じ体をすぐ出し直す（遅れて届く飛び道具が当たらないことの確認用）
 --
+-- 骨の体の下忍（#142。型紙の決まりは ReplicatedStorage.Shared.Karada、組むのは KaradaService。ADR 0007）
+-- - 下忍の体は、クランの型紙 Genin<クラン>（Karada.geninKaradaOf）の骨の体を組めていれば（KaradaService.readyBodyOf。窓口
+--   SetKaradaDaiyaku の代役も数える）、その写しで出す。クランは、部隊の下忍の個体は出撃したステージの軍のクラン
+--   （Stages.clanOf を GeninKotaiService が渡す）、窓口で出した下忍は出撃しているステージの敵軍のクラン（ロビーでは無い）。
+--   組めていない・クランが分からない体と上忍は、今までどおり R15 の体（仮の見た目と、敵軍は軍の色）で出す
+-- - 骨の体のひな形は、組んだ体の写しに R15 の体と同じ種類の能力値と頭上の表示（applyDef）・衝突のグループを当てる。体は塗らない
+--   （クランの色はテクスチャが持つ。本番のテクスチャで敵味方を見分けられるかは未確認）。種類の Scale が 1 でなければ、モデルの
+--   縮尺と HipHeight に掛ける。攻撃判定の半径（radii）は R15 の体のひな形のまま（命中と被ダメージを体で変えない）
+-- - ひな形のキー（Karada.hinagataKeyOf）は、骨の体なら組んだ体の名前を持つ（R15 の体のキーは今までどおり）。代役をやめた・
+--   替えた後に出す体は、前の体のプールを使わない
+-- - 骨の体はモデルの縮尺で Humanoid の歩きの加速と減速が弱まる（KaradaIdo.luau。刃の体で、全速まで約 1 秒・止めてから約 11
+--   スタッド滑った）ので、物理を進める前に、水平の速さを歩く先（MoveTo に渡した点）へ向かう WalkSpeed へ Appearance 節の
+--   BoneIdoKasoku で寄せ、歩く先の ARRIVAL_GAP 以内（R15 の体の MoveTo が止まる手前）か、止めた・反応の最中・斬りの最中なら
+--   0 へ寄せる（yoseIdo）。R15 の体の歩きは変えない
+-- - 立ったまま倒れた骨の体は、Humanoid を Physics にする前に、その場に仰向けに寝かせて固定する（Hanno.nekasu。物理に任せると
+--   倒れ込まずに char1 が地面に沈んだまま立って残る）。飛んでいる・倒れている体は、R15 の体と同じく Hanno が倒れたまま残す
+-- - 体が壊されていないか（isIntact）は、骨の体では char1 も見る（char1 が消えた体を使い回さない）
+--
 -- 負荷の記録（#76 の上限の比較。記録は KotaiFukaService）
 -- - 記録の間だけ登録される関数（setFukaListener）に、考える処理1回にかかった時間と、プールが空で新しく作った体
 --   （先読みでない生成）の軍と作るのにかかった時間を知らせる。fukaSnapshot で体の数と敵軍の下忍の位置を返す。動きは変えない
@@ -201,6 +219,7 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Characters = require(ReplicatedStorage.Shared.Characters)
@@ -212,6 +231,8 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local HonjinBunri = require(ReplicatedStorage.Shared.HonjinBunri)
+local Karada = require(ReplicatedStorage.Shared.Karada)
+local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
 local KogekiToken = require(ReplicatedStorage.Shared.KogekiToken)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KotaiPool = require(ReplicatedStorage.Shared.KotaiPool)
@@ -224,6 +245,7 @@ local Tanki = require(ReplicatedStorage.Shared.Tanki)
 local Zoen = require(ReplicatedStorage.Shared.Zoen)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local DamageService = require(script.Parent.DamageService)
+local KaradaService = require(script.Parent.KaradaService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local PlayerService = require(script.Parent.PlayerService)
 local StageService = require(script.Parent.StageService)
@@ -250,8 +272,10 @@ type Enemy = {
 	kind: string,
 	-- 軍。部隊の下忍の個体は部隊の軍、窓口で出した敵は敵軍
 	gun: Gun.Gun,
-	-- 体の色（味方軍の部隊の下忍の個体はクランの色、敵軍の体は軍の色 Colors.Body。確認用）
+	-- 体の色（味方軍の部隊の下忍の個体はクランの色、敵軍の体は軍の色 Colors.Body。確認用。骨の体は塗らない）
 	color: Color3,
+	-- 体のクラン（骨の体の型紙を選ぶ。#142）。分からなければ nil
+	clan: Characters.ClanId?,
 	model: Model,
 	humanoid: Humanoid,
 	root: BasePart,
@@ -296,6 +320,8 @@ type Enemy = {
 	kiri: Kiri?,
 	-- 単騎の上忍の個体へ斬りかかっているなら、その中身（#102）
 	seme: Seme?,
+	-- 最後に歩かせた先（Humanoid:MoveTo に渡した点）。止めたら nil。骨の体の歩きの速さを寄せる先（yoseIdo。#142）
+	ikisaki: Vector3?,
 }
 
 -- 単騎の上忍の個体への斬りかかり（#102）
@@ -409,12 +435,14 @@ export type KirikomiKiroku = {
 	todokuByo: number,
 }
 
--- 種類・軍・色ごとの体のひな形と、そのひな形の体のプール
+-- 種類・軍・色（骨の体は組んだ体）ごとの体のひな形と、そのひな形の体のプール
 type Template = {
 	key: string,
 	kind: string,
 	gun: Gun.Gun,
 	color: Color3,
+	-- 骨の体のひな形なら、写した組んだ体の名前（#142）。R15 の体は nil
+	karada: string?,
 	model: Model,
 	-- 体の衝突のグループ
 	group: string,
@@ -426,6 +454,8 @@ type Rig = {
 	template: Template,
 	humanoid: Humanoid,
 	root: BasePart,
+	-- 骨の体なら、骨を持つ部品（char1。#142）。R15 の体は nil
+	part: BasePart?,
 	-- 出した回数（窓口の確認用。2 以上なら使い回した体）
 	uses: number,
 	-- 下忍のモーションを流している様子。体を壊すまで、出し入れをまたいで使い回す
@@ -670,19 +700,43 @@ local function buildTemplate(kind: string, def: EnemyDef, color: Color3): Model
 	return model
 end
 
+-- 組んだ骨の体 body の写しから、種類 kind の体のひな形を作る（#142）。能力値と頭上の表示は R15 の体と同じく applyDef で当て、
+-- 体は塗らない。種類の Scale が 1 でなければ、モデルの縮尺と HipHeight に掛ける（骨の体の HipHeight は KaradaService が
+-- 縮めた後の大きさで決めているので、ScaleTo が掛けるかによらず書き直す）
+local function buildKaradaTemplate(kind: string, def: EnemyDef, body: Model): Model
+	local model = body:Clone()
+	model.Name = kind
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	if def.Scale ~= 1 then
+		local hipHeight = humanoid.HipHeight
+		model:ScaleTo(model:GetScale() * def.Scale)
+		humanoid.HipHeight = hipHeight * def.Scale
+	end
+	applyDef(humanoid, kind, def)
+	humanoid.BreakJointsOnDeath = false
+	return model
+end
+
 -- 種類・軍・色の体のひな形。初めて使う組み合わせなら、ひな形と空のプールを作って覚える。
 -- 色は、敵軍なら種類と渡した色（クランの色）によらず軍の色（Colors.Body。#142 の PM判断 2026-10-23「本番モデル導入までの
 -- 敵味方識別を先行」）、味方軍は渡した色、渡さなければ ENEMY_COLORS の色。体はひな形を複製して作り、使い回すときも
 -- 同じひな形のプールへ返すので、初期配置・補充・増援・出し直し・先読みの体のどれも、敵軍は軍の色で出る
--- （部隊 ID を別の軍の部隊が使い直したら、GeninKotaiService が前の軍の体を消し、新しい軍のひな形から出し直す）
-local function templateFor(kind: string, gun: Gun.Gun, color: Color3?): Template
+-- （部隊 ID を別の軍の部隊が使い直したら、GeninKotaiService が前の軍の体を消し、新しい軍のひな形から出し直す）。
+-- 下忍でクラン clan の型紙の骨の体を組めていれば（代役も数える）、色によらず骨の体のひな形にする（#142。ヘッダーの
+-- 「骨の体の下忍」）。組めていなければ、今までどおり R15 の体のひな形
+local function templateFor(kind: string, gun: Gun.Gun, color: Color3?, clan: Characters.ClanId?): Template
 	local paint = Colors.Body[gun] or color or ENEMY_COLORS[kind]
-	local key = `{kind}/{gun}/{paint:ToHex()}`
+	local karadaId = Karada.geninKaradaOf(kind, clan)
+	local body = if karadaId then KaradaService.readyBodyOf(karadaId) else nil
+	local karada = if body then body.Name else nil
+	local key = Karada.hinagataKeyOf(kind, gun, paint:ToHex(), karada)
 	local existing = templates[key]
 	if existing then
 		return existing
 	end
-	local model = buildTemplate(kind, ENEMY_DEFS[kind], paint)
+	local model = if body
+		then buildKaradaTemplate(kind, ENEMY_DEFS[kind], body)
+		else buildTemplate(kind, ENEMY_DEFS[kind], paint)
 	-- 体はプレイヤーにもほかの体にもぶつからない。軍のグループにするのは、秘計の落石の岩が相手の軍の体だけを止めるため。
 	-- 複製した体もこのグループになる
 	local group = CollisionGroups.kotaiGroupOf(gun)
@@ -692,12 +746,21 @@ local function templateFor(kind: string, gun: Gun.Gun, color: Color3?): Template
 		kind = kind,
 		gun = gun,
 		color = paint,
+		karada = karada,
 		model = model,
 		group = group,
 		pool = KotaiPool.new(Config.KotaiPool.MaxIdle[gun]),
 	}
 	templates[key] = template
 	return template
+end
+
+-- 窓口で出した敵（敵軍。部隊に属さない）のクラン。出撃しているステージの敵軍のクラン（下忍の骨の体の型紙を選ぶ。#142。
+-- 敵軍の部隊の下忍の個体と同じひな形になる）。ロビーでは nil（R15 の体）
+local function madoguchiClanOf(): Characters.ClanId?
+	local stageId = StageService.getStage()
+	local stage = if stageId then Stages.get(stageId) else nil
+	return if stage then Stages.clanOf(stage, AITE_GUN) else nil
 end
 
 -- position から range（スタッド）以内で一番近い、倒れていないプレイヤー。allow を渡すと、allow が true を返すプレイヤーだけ
@@ -785,6 +848,24 @@ end
 local function horizontalDistance(a: Vector3, b: Vector3): number
 	local dx, dz = a.X - b.X, a.Z - b.Z
 	return math.sqrt(dx * dx + dz * dz)
+end
+
+-- 体を point へ歩かせる（Humanoid:MoveTo）。歩く先は、骨の体の歩きの速さを寄せる先に覚える（yoseIdo。#142）
+local function aruku(enemy: Enemy, point: Vector3)
+	enemy.humanoid:MoveTo(point)
+	enemy.ikisaki = point
+end
+
+-- 体をその場で止める（Humanoid:Move に 0）
+local function tomaru(enemy: Enemy)
+	enemy.humanoid:Move(Vector3.zero)
+	enemy.ikisaki = nil
+end
+
+-- 歩くのをやめさせる（Hanno.stopWalking。前の MoveTo の歩く先も消す）
+local function stopWalking(enemy: Enemy)
+	Hanno.stopWalking(enemy.body)
+	enemy.ikisaki = nil
 end
 
 -- 軍 gun の体を出す・置き直す位置 (x, z) が、その軍を止める落石の岩の並びの中なら、岩の外へ寄せた位置（(refX, refZ) を渡すと
@@ -1206,7 +1287,7 @@ local function startKiri(
 	local current = enemy.root.CFrame.LookVector
 	local look = if toward.Magnitude > 1e-3 then toward.Unit else Vector3.new(current.X, 0, current.Z).Unit
 	-- 同じ判断で歩かせ始めていても止める（踏み込みと取り合わない）
-	Hanno.stopWalking(enemy.body)
+	stopWalking(enemy)
 	local startedAt = os.clock()
 	-- 踏み込みを始めた後に決まる、この斬りの中身（踏み込みを続けてよいかの確かめに使う）
 	local kiri: Kiri? = nil
@@ -1271,7 +1352,7 @@ local function kirikomu(enemy: Enemy, kirikomi: Kirikomi, now: number)
 	-- 同じ判断の中でほかの個体が先に倒した相手は追わない（次の判断で選び直す）
 	if enemies[aite.model] ~= aite or aite.humanoid.Health <= 0 then
 		enemy.kirikomi = nil
-		enemy.humanoid:Move(Vector3.zero)
+		tomaru(enemy)
 		return
 	end
 	local position = enemy.root.Position
@@ -1288,9 +1369,9 @@ local function kirikomu(enemy: Enemy, kirikomi: Kirikomi, now: number)
 			point = EnemySpacing.stepToward(here, point, center, standOff, STEP)
 		end
 		local x, z = michiGoal(position, point.x, point.z)
-		enemy.humanoid:MoveTo(Vector3.new(x, position.Y, z))
+		aruku(enemy, Vector3.new(x, position.Y, z))
 	else
-		enemy.humanoid:Move(Vector3.zero)
+		tomaru(enemy)
 	end
 	if not Kotaisen.todoku(here, center, range, mitooshiOf(enemy.gun)) then
 		return
@@ -1344,7 +1425,7 @@ local function semeru(enemy: Enemy, seme: Seme, mato: TankiMato, now: number)
 	local root = mato.root
 	if not root.Parent then
 		enemy.seme = nil
-		enemy.humanoid:Move(Vector3.zero)
+		tomaru(enemy)
 		return
 	end
 	local position = enemy.root.Position
@@ -1360,9 +1441,9 @@ local function semeru(enemy: Enemy, seme: Seme, mato: TankiMato, now: number)
 			point = EnemySpacing.stepToward(here, point, center, standOff, STEP)
 		end
 		local x, z = michiGoal(position, point.x, point.z)
-		enemy.humanoid:MoveTo(Vector3.new(x, position.Y, z))
+		aruku(enemy, Vector3.new(x, position.Y, z))
 	else
-		enemy.humanoid:Move(Vector3.zero)
+		tomaru(enemy)
 	end
 	if not Kotaisen.todoku(here, center, range, mitooshiOf(enemy.gun)) then
 		return
@@ -1415,7 +1496,7 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 	end
 	if not aiEnabled then
 		if not enemy.body.state then
-			enemy.humanoid:Move(Vector3.zero)
+			tomaru(enemy)
 		end
 		return
 	end
@@ -1449,11 +1530,11 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 			local position = enemy.root.Position
 			if horizontalDistance(position, goal) > Config.GeninKotai.HomeRadius then
 				local x, z = michiGoal(position, goal.X, goal.Z)
-				enemy.humanoid:MoveTo(Vector3.new(x, position.Y, z))
+				aruku(enemy, Vector3.new(x, position.Y, z))
 				return
 			end
 		end
-		enemy.humanoid:Move(Vector3.zero)
+		tomaru(enemy)
 		return
 	end
 	local targetPlayer, targetRoot = aim.player, aim.root
@@ -1485,9 +1566,9 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 			point = EnemySpacing.stepToward(here, point, center, standOff, STEP)
 		end
 		local x, z = michiGoal(position, point.x, point.z)
-		enemy.humanoid:MoveTo(Vector3.new(x, position.Y, z))
+		aruku(enemy, Vector3.new(x, position.Y, z))
 	else
-		enemy.humanoid:Move(Vector3.zero)
+		tomaru(enemy)
 	end
 
 	if not mayAttack or goal.distance > enemy.def.AttackRange then
@@ -1868,7 +1949,7 @@ local function michiFukki(enemy: Enemy, now: number)
 	-- その軍を止める落石の岩の並びの中なら、戻す前にいた側の岩の外へ寄せる
 	x, z = iwaSoto(enemy.gun, x, z, position.X, position.Z, "Fukki")
 	if Ground.placeCharacter(enemy.model, x, z) then
-		Hanno.stopWalking(enemy.body)
+		stopWalking(enemy)
 		MichiShohekiService.noteFukki(
 			if enemy.kind == "Genin" then "Genin" else "Jonin",
 			enemy.model.Name,
@@ -2129,10 +2210,11 @@ local function park(model: Model)
 	rig.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 end
 
--- 体が壊されていないか（奈落の下で部品が消えた体や、ほかで壊された体は false）。
+-- 体が壊されていないか（奈落の下で部品が消えた体や、ほかで壊された体は false）。骨の体は char1 も見る（#142）。
 -- 作ったばかりで親の無い体は true
 local function isIntact(model: Model, rig: Rig): boolean
-	return rig.root.Parent == model and rig.humanoid.Parent == model
+	local part = rig.part
+	return rig.root.Parent == model and rig.humanoid.Parent == model and (part == nil or part.Parent == model)
 end
 
 -- 体を壊し、作った体の表から外す
@@ -2216,10 +2298,15 @@ local function onEnemyDied(enemy: Enemy)
 	end
 
 	-- Humanoid を自分で力を出さない状態にして、その場に倒す（Dead の状態にしない体を、Dead のときと同じように倒す）。
-	-- 待機と移動と攻撃のモーションは止める（被弾の反応のモーションは、倒れたまま残す間も続ける）
+	-- 待機と移動と攻撃のモーションは止める（被弾の反応のモーションは、倒れたまま残す間も続ける）。
+	-- 骨の体は物理では倒れ込まない（char1 が地面に沈んで立ったまま残る）ので、先にその場に仰向けに寝かせて固定する（#142）
 	local rig = rigs[enemy.model]
 	if rig and isIntact(enemy.model, rig) then
 		stopActing(rig)
+		enemy.ikisaki = nil
+		if rig.part then
+			Hanno.nekasu(enemy.body, os.clock())
+		end
 		enemy.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 	end
 	-- 倒れた姿を CorpseLifetime 秒だけ見せてから、プールへ返す（片付けや奈落で先に返していたら何もしない）
@@ -2271,7 +2358,9 @@ local function createBody(template: Template): Model
 		reactionTrack = nil,
 		reactionItem = nil,
 	}
-	rigs[model] = { template = template, humanoid = humanoid, root = root, uses = 0, motion = motion }
+	-- 骨の体は、骨を持つ部品（char1）も覚える（壊されていないかを見る。#142）
+	local part = if template.karada then model:FindFirstChild(Karada.PART) :: BasePart? else nil
+	rigs[model] = { template = template, humanoid = humanoid, root = root, part = part, uses = 0, motion = motion }
 	-- 体を壊したら、読み込んだトラックを手放す
 	model.Destroying:Once(function()
 		table.clear(motion.tracks)
@@ -2318,15 +2407,24 @@ end
 
 -- (x, z) の地面の上に、軍 gun の体を1体出す。体はひな形のプールから取り出し、無ければ作る。
 -- その軍を止める落石の岩の並びの中なら、岩の外へ寄せて出す（#99）。地面が無ければ出さずに nil を返す。
--- butai を渡すと部隊の下忍の個体にする（戦う相手がいなければ部隊の位置の周りへ戻る）。color は体の色
-local function spawnEnemy(kind: string, gun: Gun.Gun, x: number, z: number, butai: string?, color: Color3?): Model?
+-- butai を渡すと部隊の下忍の個体にする（戦う相手がいなければ部隊の位置の周りへ戻る）。color は体の色、clan は体のクラン
+-- （下忍はクランの型紙の骨の体を組めていれば骨の体で出す。#142）
+local function spawnEnemy(
+	kind: string,
+	gun: Gun.Gun,
+	x: number,
+	z: number,
+	butai: string?,
+	color: Color3?,
+	clan: Characters.ClanId?
+): Model?
 	x, z = iwaSoto(gun, x, z, nil, nil, "Karada")
 	-- 地面が無ければ、体を取り出さない
 	if not Ground.heightAt(x, z) then
 		return nil
 	end
 	local def = ENEMY_DEFS[kind]
-	local template = templateFor(kind, gun, color)
+	local template = templateFor(kind, gun, color, clan)
 	local model, reused = takeBody(template)
 	local rig = rigs[model] :: Rig
 	local humanoid, root = rig.humanoid, rig.root
@@ -2376,6 +2474,7 @@ local function spawnEnemy(kind: string, gun: Gun.Gun, x: number, z: number, buta
 		kind = kind,
 		gun = gun,
 		color = template.color,
+		clan = clan,
 		model = model,
 		humanoid = humanoid,
 		root = root,
@@ -2412,6 +2511,8 @@ local function spawnEnemy(kind: string, gun: Gun.Gun, x: number, z: number, buta
 	body.onStateChanged = function(state, previous)
 		if state then
 			yameKiri(enemy)
+			-- 反応の最中は歩かない（Hanno が止めた歩く先を、骨の体の歩きの速さを寄せる先に残さない）
+			enemy.ikisaki = nil
 		end
 		if kind == "Genin" then
 			onHannoChanged(enemy, state, previous)
@@ -2434,10 +2535,17 @@ local function removeEnemy(enemy: Enemy)
 	recycle(enemy)
 end
 
--- 軍 gun の部隊の下忍の個体を1体、(x, z) の地面の上に出す。color は体の色（クランの色。敵軍は渡しても軍の色で塗る）。
--- 地面が無ければ出さずに nil
-function EnemyService.spawnKotai(butaiId: string, gun: Gun.Gun, x: number, z: number, color: Color3?): Model?
-	return spawnEnemy("Genin", gun, x, z, butaiId, color)
+-- 軍 gun の部隊の下忍の個体を1体、(x, z) の地面の上に出す。color は体の色（クランの色。敵軍は渡しても軍の色で塗る）、
+-- clan は体のクラン（そのクランの型紙の骨の体を組めていれば骨の体で出し、塗らない。#142）。地面が無ければ出さずに nil
+function EnemyService.spawnKotai(
+	butaiId: string,
+	gun: Gun.Gun,
+	x: number,
+	z: number,
+	color: Color3?,
+	clan: Characters.ClanId?
+): Model?
+	return spawnEnemy("Genin", gun, x, z, butaiId, color, clan)
 end
 
 -- 生きている敵を消す（部隊の下忍の個体を部隊へ戻す）。倒れたことにしない。消したら true
@@ -2903,6 +3011,35 @@ local function sweepFallen()
 	end
 end
 
+-- 物理を進める前（PreSimulation）に、出ている骨の体の下忍の水平の速さを、目標の速さへ Appearance 節の BoneIdoKasoku で寄せる
+-- （#142。ヘッダーの「骨の体の下忍」。自分のキャラクターの KaradaIdoController と同じ寄せ方を、物理の持ち主のサーバーで行う）。
+-- 目標の速さは、歩く先（ikisaki）へ向かう WalkSpeed（歩く先の ARRIVAL_GAP 以内なら 0。KaradaIdo.mokuhyoOf）で、止めた体・
+-- 反応の最中・斬りの最中は 0。固定している体（飛ぶ・倒れる・プール）と、寄せない Humanoid の状態では寄せない。上下の速さは変えない。
+-- R15 の体は寄せない
+local function yoseIdo(dt: number)
+	local maxDelta = Config.Appearance.BoneIdoKasoku * dt
+	for model, enemy in enemies do
+		local rig = rigs[model]
+		local root = enemy.root
+		if not rig or not rig.part or root.Anchored then
+			continue
+		end
+		local humanoid = enemy.humanoid
+		if not KaradaIdo.yoseruka(humanoid:GetState().Name, humanoid.Health, false) then
+			continue
+		end
+		local position = root.Position
+		local ikisaki = if enemy.body.state == nil and enemy.kiri == nil then enemy.ikisaki else nil
+		local tx, tz = 0, 0
+		if ikisaki then
+			tx, tz = KaradaIdo.mokuhyoOf(position.X, position.Z, ikisaki.X, ikisaki.Z, humanoid.WalkSpeed, ARRIVAL_GAP)
+		end
+		local velocity = root.AssemblyLinearVelocity
+		local x, z = KaradaIdo.yose(velocity.X, velocity.Z, tx, tz, maxDelta)
+		root.AssemblyLinearVelocity = Vector3.new(x, velocity.Y, z)
+	end
+end
+
 -- 出ている敵をすべて片付けて、体をプールへ返す。倒れた姿を見せている体も返し、撃破数には数えない
 local function removeAll()
 	for _, enemy in enemies do
@@ -2928,7 +3065,8 @@ end
 -- まとめて作って負荷の山を作らないよう、1フレームに PrewarmPerFrame 体ずつ作る。ひな形は起動時に作ってあるので、
 -- 複製するだけで待たない。出し入れの判断が先に体を使っても、作ってまだ壊していない体を数えて足りない分だけ作る。
 -- そのステージで使わないひな形（味方軍のほかのクランの色や窓口で出した上忍）のプールの体は壊す。窓口で出した下忍は
--- 敵軍の部隊の下忍の個体と同じ軍の色のひな形なので、同じプールを使う
+-- 敵軍の部隊の下忍の個体と同じ軍の色のひな形なので、同じプールを使う。軍のクランの型紙の骨の体を組めていれば（代役も数える）、
+-- 骨の体のひな形を先読みする（#142。窓口で出した下忍も、出撃しているステージの敵軍のクランの骨の体で同じプールを使う）
 local function prewarm(stageId: string)
 	local stage = Stages.get(stageId)
 	if not stage then
@@ -2939,7 +3077,8 @@ local function prewarm(stageId: string)
 	prewarmStage = stageId
 	local targets: { [Template]: number } = {}
 	for _, gun in Gun.list do
-		local template = templateFor("Genin", gun, Colors.Clan[Stages.clanOf(stage, gun)])
+		local clan = Stages.clanOf(stage, gun)
+		local template = templateFor("Genin", gun, Colors.Clan[clan], clan)
 		targets[template] = Config.KotaiPool.Prewarm[gun]
 	end
 	prewarmTargets = targets
@@ -3012,12 +3151,14 @@ function EnemyService.start()
 	end)
 
 	for kind in ENEMY_DEFS do
-		-- 腕まで含めた横幅の半分を半径にする（空間クエリで体のパーツに当てていたときと同じ広さ。軍と色によらない）
+		-- 腕まで含めた横幅の半分を半径にする（空間クエリで体のパーツに当てていたときと同じ広さ。軍と色によらない）。
+		-- R15 の体のひな形で測り、骨の体の下忍も同じ半径にする（命中と被ダメージを体で変えない。#142）
 		local size = templateFor(kind, AITE_GUN).model:GetExtentsSize()
 		radii[kind] = math.max(size.X, size.Z) / 2
 	end
 	-- 部隊の下忍の個体の体のひな形（ステージごとの両軍のクランの色。敵軍はどのステージも軍の色の1つ）を先に作る
-	-- （ひな形を作る処理は待つことがあり、出し入れの判断と先読みの途中で待たないように）
+	-- （ひな形を作る処理は待つことがあり、出し入れの判断と先読みの途中で待たないように）。R15 の体のひな形だけを作る。
+	-- 骨の体のひな形は、組んだ体の写しで待たないので、初めて使うときに作る（#142）
 	for _, stage in Stages.definitions do
 		for _, gun in Gun.list do
 			templateFor("Genin", gun, Colors.Clan[Stages.clanOf(stage, gun)])
@@ -3027,22 +3168,34 @@ function EnemyService.start()
 	DebugCommand.register(
 		"SpawnEnemy",
 		"<Genin|Jonin> <x> <z>",
-		"地面の高さに合わせて敵（敵軍。部隊に属さない）を1体出す",
+		"地面の高さに合わせて敵（敵軍。部隊に属さない）を1体出す。下忍は、出撃しているステージの敵軍のクランの型紙の骨の体を"
+			.. "組めていれば（SetKaradaDaiyaku の代役も数える）骨の体で出し、出したことを添える（#142）",
 		function(kind, x, z)
 			if type(kind) ~= "string" or not ENEMY_DEFS[kind] then
 				error("種類は Genin か Jonin で指定する", 0)
 			end
-			local model = spawnEnemy(kind, AITE_GUN, DebugCommand.toNumber(x, "x"), DebugCommand.toNumber(z, "z"))
+			local model = spawnEnemy(
+				kind,
+				AITE_GUN,
+				DebugCommand.toNumber(x, "x"),
+				DebugCommand.toNumber(z, "z"),
+				nil,
+				nil,
+				madoguchiClanOf()
+			)
 			if not model then
 				return "地面が見つからず出せなかった"
 			end
 			local position = model:GetPivot().Position
+			local rig = rigs[model]
+			local karada = if rig then rig.template.karada else nil
 			return string.format(
-				"%s を (%.1f, %.1f, %.1f) に出した",
+				"%s を (%.1f, %.1f, %.1f) に出した%s",
 				model.Name,
 				position.X,
 				position.Y,
-				position.Z
+				position.Z,
+				if karada then `（{karada} の骨の体）` else ""
 			)
 		end
 	)
@@ -3057,8 +3210,8 @@ function EnemyService.start()
 			.. "毒の残り秒数・攻撃トークンを持っている相手のプレイヤー・"
 			.. "最後の判断で狙ったプレイヤー（target。撤退か突破で動く部隊の個体（#102）と、将へ走る合流する前の増援の部隊の"
 			.. "個体（#181）は狙わない）・位置・"
-			.. "体を出した回数（uses。2 以上ならプールから使い回した体）・Humanoid の状態（state）・固定しているか（anchored））を"
-			.. " JSON で返す",
+			.. "体を出した回数（uses。2 以上ならプールから使い回した体）・Humanoid の状態（state）・固定しているか（anchored）・"
+			.. "骨の体なら写した組んだ体の名前（karada。#142。R15 の体は無い））を JSON で返す",
 		function()
 			local list = {}
 			local now = os.clock()
@@ -3090,6 +3243,7 @@ function EnemyService.start()
 						uses = if rig then rig.uses else nil,
 						state = enemy.humanoid:GetState().Name,
 						anchored = enemy.root.Anchored,
+						karada = if rig then rig.template.karada else nil,
 					})
 				end
 			end
@@ -3102,7 +3256,8 @@ function EnemyService.start()
 	DebugCommand.register(
 		"DumpGeninPool",
 		"",
-		"下忍の個体の体のプールを、ひな形（種類・軍・体の色の RGB）ごとに、先読みの数（prewarm）・置ける数の上限（limit）・"
+		"下忍の個体の体のプールを、ひな形（種類・軍・体の色の RGB。骨の体のひな形は写した組んだ体の名前 karada も。#142）ごとに、"
+			.. "先読みの数（prewarm）・置ける数の上限（limit）・"
 			.. "作った数（created）・取り出した数（taken。使い回した数）・返した数（returned）・壊した数（destroyed）・"
 			.. "今プールにある数（idle）・出ている数（inUse。倒れた姿を見せている体も入る）で返す。先読みしたステージ（prewarmStage）・"
 			.. "先読みの途中か（prewarming）・プールのフォルダに置いている体の数（parked）を添えて JSON で返す",
@@ -3116,6 +3271,7 @@ function EnemyService.start()
 					kind = template.kind,
 					gun = template.gun,
 					color = { math.round(color.R * 255), math.round(color.G * 255), math.round(color.B * 255) },
+					karada = template.karada,
 					prewarm = prewarmTargets[template] or 0,
 					limit = template.pool.limit,
 					created = stats.created,
@@ -3296,7 +3452,7 @@ function EnemyService.start()
 			if not aiEnabled then
 				for _, enemy in enemies do
 					if not enemy.body.state then
-						Hanno.stopWalking(enemy.body)
+						stopWalking(enemy)
 					end
 				end
 			end
@@ -3395,7 +3551,7 @@ function EnemyService.start()
 			local x = if xValue ~= nil then DebugCommand.toNumber(xValue, "x") else position.X
 			local z = if zValue ~= nil then DebugCommand.toNumber(zValue, "z") else position.Z
 			removeEnemy(enemy)
-			local spawned = spawnEnemy(enemy.kind, enemy.gun, x, z, enemy.butai, enemy.color)
+			local spawned = spawnEnemy(enemy.kind, enemy.gun, x, z, enemy.butai, enemy.color, enemy.clan)
 			if not spawned then
 				return `{enemyName} をプールへ返したが、地面が見つからず出し直せなかった`
 			end
@@ -3413,7 +3569,8 @@ function EnemyService.start()
 	DebugCommand.register(
 		"SpawnEnemies",
 		"<プレイヤー名> <数> [距離]",
-		"プレイヤーの周りの円（既定は半径 20 スタッド）に、敵軍の下忍（部隊に属さない）を等しい間隔で出す（確認用）",
+		"プレイヤーの周りの円（既定は半径 20 スタッド）に、敵軍の下忍（部隊に属さない）を等しい間隔で出す。出撃しているステージの"
+			.. "敵軍のクランの型紙の骨の体を組めていれば骨の体で出す（#142）（確認用）",
 		function(name, countValue, distanceValue)
 			local player = DebugCommand.findPlayer(name)
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -3423,20 +3580,29 @@ function EnemyService.start()
 			local count = math.floor(DebugCommand.toNumber(countValue, "数"))
 			local distance = if distanceValue ~= nil then DebugCommand.toNumber(distanceValue, "距離") else 20
 			local names = {}
+			-- 出撃しているステージの敵軍のクランの骨の体を組めていれば、骨の体で出す（#142）
+			local clan = madoguchiClanOf()
+			local karada: string? = nil
 			for index = 1, count do
 				local angle = (index - 1) / count * math.pi * 2
 				local model = spawnEnemy(
 					"Genin",
 					AITE_GUN,
 					root.Position.X + math.cos(angle) * distance,
-					root.Position.Z + math.sin(angle) * distance
+					root.Position.Z + math.sin(angle) * distance,
+					nil,
+					nil,
+					clan
 				)
 				if model then
 					table.insert(names, model.Name)
+					local rig = rigs[model]
+					karada = karada or (if rig then rig.template.karada else nil)
 				end
 			end
 			local list = table.concat(names, "、")
-			return `{player.Name} の周り {distance} スタッドに下忍を {#names} 体出した（{list}）`
+			local karadaText = if karada then `。{karada} の骨の体` else ""
+			return `{player.Name} の周り {distance} スタッドに下忍を {#names} 体出した（{list}{karadaText}）`
 		end
 	)
 
@@ -3622,6 +3788,9 @@ function EnemyService.start()
 			end
 		end
 	end)
+
+	-- 骨の体の下忍の歩きの速さを、物理を進める前に毎フレーム寄せる（#142）
+	RunService.PreSimulation:Connect(yoseIdo)
 end
 
 return EnemyService

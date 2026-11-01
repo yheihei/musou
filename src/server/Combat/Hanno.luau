@@ -37,8 +37,9 @@
 --   頂の上を向いた面に当たったら、面に沿って滑らせ、岩から離れる水平の速さを EnemyReaction 節の RockSlideOff 以上にして
 --   岩の外へ滑り落とす。着地の床は今までどおり Ground.raycast で探す（岩を床にしない）。岩の光線は、岩が1つも無ければ当てない
 -- - 倒された個体（Humanoid の体力が 0）は、飛んでいれば着地まで飛び、倒れたまま残る。
---   倒れている間か起き上がる途中で倒されても、倒れたまま残る。立っているところで倒された骨の体の上忍と首領（#143）は、
---   taoreNokosu でその場に寝かせて倒れたまま残す（R15 の体は物理で倒れ込む）
+--   倒れている間か起き上がる途中で倒されても、倒れたまま残る
+-- - 立ったまま倒された骨の体の下忍（#142）と上忍・首領（#143）は、nekasu でその場に仰向けに寝かせる（足の下に床が無ければ、落ちて着地してから）。
+--   骨の体は当たり判定が HumanoidRootPart だけなので、R15 の体のように物理で倒れ込まず、char1 が地面に沈んで立ったまま残るため
 -- - 奈落に落ちたら、個体の onFell を呼ぶ（無ければ体力を 0 にしてモデルを消す）
 -- - 反応の最中は、近づくことも攻撃することもしない（busy で確かめる）
 -- - 飛んでいる間の状態には、飛ばした攻撃の反応（吹き飛びか打ち上げ）を持たせる。空中でののけぞりで浮かせ直したときは、
@@ -709,33 +710,6 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 	return kekka
 end
 
--- 倒された体を、立っているところ（反応の外か、のけぞりの間）から、その場の地面に仰向けに寝かせて倒れたまま残す（骨の体の
--- 上忍と首領の個体。#143）。骨の体は当たり判定のある部品が HumanoidRootPart（箱）だけで、倒れると Humanoid が HipHeight で
--- 持ち上げなくなり、箱が地面に立ったまま体（char1）が HipHeight だけ地面へ沈む（KaradaService の keepHeightOnDeath と同じ理由。
--- プレイヤーの骨の体はダウンのモーションで寝るが、上忍と首領の骨の体にはそのモーションが無い）。向きは今の水平の向きのまま。
--- R15 の体は物理で倒れ込むので呼ばない。体力が残っている体と、飛んでいる・倒れている・起き上がる間の体には何もしない
--- （着地か寝かせ直しで倒れたまま残る）
-function Hanno.taoreNokosu(body: Body, now: number)
-	local state = body.state
-	if body.humanoid.Health > 0 or (state ~= nil and state.kind ~= "Flinch") then
-		return
-	end
-	stopPush(body)
-	anchor(body)
-	local position = body.root.Position
-	local look = body.root.CFrame.LookVector
-	local flat = Vector3.new(look.X, 0, look.Z)
-	body.facing = if flat.Magnitude > 1e-3 then CFrame.lookAt(Vector3.zero, flat.Unit) else CFrame.identity
-	local below = Ground.raycast(
-		position,
-		Vector3.new(0, -(body.standHeight + BELOW_MARGIN), 0),
-		Ground.excludedOf(excludedFolders),
-		true
-	)
-	lieDown(body, position.X, if below then below.Position.Y else position.Y - body.standHeight, position.Z)
-	stayDown(body, now)
-end
-
 -- 反応の最中か（近づくことも攻撃することもしない）。のけぞりが明けていたら外して false を返す
 function Hanno.busy(body: Body, now: number): boolean
 	local state = body.state
@@ -804,6 +778,36 @@ function Hanno.hirumiKirokuOf(body: Body, now: number): { [string]: any }?
 		tsuzuku = Hirumi.tsuzuku(hirumi, jotai, now),
 		kazu = table.clone(body.hirumiKazu),
 	}
+end
+
+-- 立ったまま倒された個体を、その場に仰向けに寝かせて、倒れたまま残す（骨の体の下忍と上忍・首領。#142・#143）。骨の体は当たり判定が
+-- HumanoidRootPart だけで、Humanoid を自分で力を出さない状態（Physics）にしても R15 の体のように倒れ込まず、HumanoidRootPart が
+-- 地面に着いて char1 が HipHeight だけ地面に沈み、立ったまま残る（HumanoidRootPart と char1 を Weld で持ち上げてつないでいる。
+-- Karada.rootLiftOf）。そこで、吹き飛び・打ち上げの後のダウンと同じ寝姿（HumanoidRootPart を固定し、地面から lieHeight の高さで
+-- 仰向け）にする。足の下（立っているときの高さまで）に床が無ければ、その場から落として着地させてから寝かせる（奈落なら onFell）。
+-- 体力が残っている個体と、飛んでいる・倒れている・起き上がっている個体は何もしない（update が着地させるか寝かせ直して、
+-- 倒れたまま残す）
+function Hanno.nekasu(body: Body, now: number)
+	local state = body.state
+	if body.humanoid.Health > 0 or (state and state.kind ~= "Flinch") then
+		return
+	end
+	stopPush(body)
+	local root = body.root
+	local position = root.Position
+	-- 寝かせる向きは今の向き（歩いて向きが変わっている。水平の向きだけ）
+	local look = root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	body.facing = if flat.Magnitude > 1e-3 then CFrame.lookAt(Vector3.zero, flat.Unit) else root.CFrame.Rotation
+	local excluded = Ground.excludedOf(excludedFolders)
+	local below = Ground.raycast(position, Vector3.new(0, -(body.standHeight + BELOW_MARGIN), 0), excluded, true)
+	if not below or below.Normal.Y < FLOOR_NORMAL_Y then
+		startFlight(body, vector.create(0, 0, 0), position, position, now, "Knockback")
+		return
+	end
+	anchor(body)
+	lieDown(body, position.X, below.Position.Y, position.Z)
+	stayDown(body, now)
 end
 
 -- フレームごとに動かす対象から外す（個体を消すとき）

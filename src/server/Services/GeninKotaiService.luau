@@ -81,7 +81,8 @@
 --   岩の外へ寄せた先がほかの体に重なる位置（EnemyService.kasanaru。寄せた先は並びの縁の外の線に集まる）は選ばず、ほかの候補を
 --   探す（選ばなかった数は窓口の DumpRakuseki の miokuri。Mukou・Kasanari）
 -- - 体の色は、味方軍は出撃したステージのストーリーのクランの色（Stages.clanOf）、敵軍はクランによらず軍の赤（Colors.Body。
---   #142 の PM判断 2026-10-23。EnemyService が渡した色によらず塗る）
+--   #142 の PM判断 2026-10-23。EnemyService が渡した色によらず塗る）。体のクラン（Stages.clanOf）も渡し、そのクランの型紙の
+--   骨の体を組めていれば、EnemyService が骨の体で出して塗らない（#142。両軍同じ）
 -- - 味方軍の個体はプレイヤーを狙わず、交戦していなければ部隊の位置の周りの自分の位置へ戻る（部隊について歩く。EnemyService）。
 --   交戦中は相手の部隊の個体と斬り合い、近くの単騎の敵軍の上忍の個体には交戦していなくても斬りかかる（#89・#102）
 -- - 戦う相手がいない個体が戻る自分の位置（部隊の周りの Spread の円）が、その部隊の軍を止める落石の岩の並びにかかるときは、
@@ -337,6 +338,14 @@ local function kotaiColor(gun: Gun.Gun): Color3?
 	local stageId = StageService.getStage()
 	local stage = if stageId then Stages.get(stageId) else nil
 	return if stage then Colors.Clan[Stages.clanOf(stage, gun)] else nil
+end
+
+-- 出撃したステージの軍 gun のクラン（味方軍はストーリーのクラン、敵軍は敵軍のクラン）。EnemyService が骨の体の型紙を選ぶ
+-- （#142）。分からなければ nil（R15 の体）
+local function kotaiClan(gun: Gun.Gun): Stages.ClanId?
+	local stageId = StageService.getStage()
+	local stage = if stageId then Stages.get(stageId) else nil
+	return if stage then Stages.clanOf(stage, gun) else nil
 end
 
 -- 区画の中にいる、倒れていない出撃メンバーの水平位置（id は名前）。倒れている間は個体の数の計算に数えない
@@ -801,7 +810,8 @@ local function canMaterialize(
 end
 
 -- 軍 gun の部隊の位置の周りに個体を count 体まで出す。karamachi（空待ちが続いた拠点の部隊の Karamachi か、増援の部隊の Zoen）
--- なら、視界の中にも出す（煙玉の見た目を添える）。出した数と、視界にかかって見送った位置の数と、出した位置の種類ごとの数を返す
+-- なら、視界の中にも出す（煙玉の見た目を添える）。color は体の色、clan は体のクラン（骨の体の型紙を選ぶ。#142）。
+-- 出した数と、視界にかかって見送った位置の数と、出した位置の種類ごとの数を返す
 local function materialize(
 	butaiId: string,
 	gun: Gun.Gun,
@@ -810,6 +820,7 @@ local function materialize(
 	watchers: { KotaiHaibun.Member },
 	bounds: BasePart,
 	color: Color3?,
+	clan: Stages.ClanId?,
 	karamachi: SpotKind?
 ): (number, number, { [SpotKind]: number })
 	local spawned, seen = 0, 0
@@ -821,7 +832,7 @@ local function materialize(
 		local spot, kind, seenHere = findSpot(center, gun, watchers, bounds, karamachi)
 		seen += seenHere
 		if spot and kind then
-			local model = EnemyService.spawnKotai(butaiId, gun, spot.X, spot.Z, color)
+			local model = EnemyService.spawnKotai(butaiId, gun, spot.X, spot.Z, color, clan)
 			if model then
 				local list = kotai[butaiId]
 				if not list then
@@ -1415,8 +1426,17 @@ local function tick()
 		function(id: string, want: number): number
 			local gun = gunOf[id]
 			-- 空待ちが続いた拠点の部隊と、将へ走る増援の部隊（#181）は、視界の外が無ければ視界の中にも煙玉で出す
-			local spawned, seen, kinds =
-				materialize(id, gun, positions[id], want, watchers, bounds, kotaiColor(gun), kemuriOf(id))
+			local spawned, seen, kinds = materialize(
+				id,
+				gun,
+				positions[id],
+				want,
+				watchers,
+				bounds,
+				kotaiColor(gun),
+				kotaiClan(gun),
+				kemuriOf(id)
+			)
 			if spawned > 0 then
 				local parts = {}
 				if (kinds.Wide or 0) > 0 then

@@ -53,3 +53,58 @@ test("Config の加速なら、60 fps で全速 24 から2フレームで止ま�
 	expect(x).toBe(0)
 	expect(z).toBe(0)
 end)
+
+test("歩く先が tochaku より遠ければ、その向きへ speed で歩く（#142）", function()
+	local x, z = KaradaIdo.mokuhyoOf(0, 0, 30, 40, 12, 0.8)
+	expect(x).toBeNear(7.2, 1e-9)
+	expect(z).toBeNear(9.6, 1e-9)
+	x, z = KaradaIdo.mokuhyoOf(10, 5, 10, -5, 12, 0.8)
+	expect(x).toBeNear(0, 1e-9)
+	expect(z).toBeNear(-12, 1e-9)
+end)
+
+test("歩く先の tochaku 以内か、速さが 0 なら止まる（#142）", function()
+	local x, z = KaradaIdo.mokuhyoOf(0, 0, 0.5, 0.5, 12, 0.8)
+	expect(x).toBe(0)
+	expect(z).toBe(0)
+	x, z = KaradaIdo.mokuhyoOf(0, 0, 0, 0, 12, 0)
+	expect(x).toBe(0)
+	expect(z).toBe(0)
+	x, z = KaradaIdo.mokuhyoOf(0, 0, 30, 0, 0, 0.8)
+	expect(x).toBe(0)
+	expect(z).toBe(0)
+end)
+
+test(
+	"骨の体の下忍は、サーバーが物理を進める前に歩く先へ寄せ、R15 の体は寄せない（#142）",
+	function()
+		local source = testkit.readFile("src/server/Services/EnemyService.luau")
+		if not source then
+			error("EnemyService.luau を読めない")
+		end
+		expect(string.find(source, "RunService.PreSimulation:Connect(yoseIdo)", 1, true) ~= nil).toBe(true)
+		-- 骨を持つ部品（char1）の無い体（R15）と固定している体は飛ばす
+		expect(string.find(source, "if not rig or not rig.part or root.Anchored then", 1, true) ~= nil).toBe(true)
+		-- 歩く先は MoveTo に渡した点（MoveTo は MoveDirection を変えない）。R15 の体の MoveTo が止まる手前で止める
+		expect(string.find(source, "enemy.humanoid:MoveTo(point)\n\tenemy.ikisaki = point", 1, true) ~= nil).toBe(true)
+		expect(
+			string.find(
+				source,
+				"KaradaIdo.mokuhyoOf(position.X, position.Z, ikisaki.X, ikisaki.Z, humanoid.WalkSpeed, ARRIVAL_GAP)",
+				1,
+				true
+			) ~= nil
+		).toBe(true)
+		-- 体を歩かせる・止めるのは、歩く先を覚える aruku・tomaru・stopWalking だけ
+		local direct = 0
+		for _ in string.gmatch(source, "enemy%.humanoid:MoveTo%(") do
+			direct += 1
+		end
+		expect(direct).toBe(1)
+		local stop = 0
+		for _ in string.gmatch(source, "enemy%.humanoid:Move%(Vector3%.zero%)") do
+			stop += 1
+		end
+		expect(stop).toBe(1)
+	end
+)

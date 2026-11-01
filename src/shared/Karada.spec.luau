@@ -101,3 +101,63 @@ test("下忍のクランの型紙の ID は Genin とクランの ID（#142）",
 	expect(Karada.geninIdOf("Iga")).toBe("GeninIga")
 	expect(Karada.geninIdOf("Fuma")).toBe("GeninFuma")
 end)
+
+test(
+	"下忍でクランが分かれば Genin<クラン> の型紙、上忍とクランの分からない体は R15 の体（#142）",
+	function()
+		expect(Karada.geninKaradaOf("Genin", "Fuma")).toBe("GeninFuma")
+		expect(Karada.geninKaradaOf("Genin", "Iga")).toBe("GeninIga")
+		expect(Karada.geninKaradaOf("Jonin", "Fuma")).toBe(nil)
+		expect(Karada.geninKaradaOf("Genin", nil)).toBe(nil)
+		expect(Karada.geninKaradaOf("Genin", "")).toBe(nil)
+	end
+)
+
+test(
+	"ひな形のキーは、R15 の体は今までどおり色、骨の体は組んだ体の名前で分ける（#142）",
+	function()
+		local r15 = Karada.hinagataKeyOf("Genin", "Tekigun", "aa3333")
+		expect(r15).toBe("Genin/Tekigun/aa3333")
+		local daiyaku = Karada.hinagataKeyOf("Genin", "Tekigun", "aa3333", "Jin")
+		local honban = Karada.hinagataKeyOf("Genin", "Tekigun", "aa3333", "GeninFuma")
+		expect(daiyaku).toBe("Genin/Tekigun/Karada:Jin")
+		-- 代役をやめた・替えたときに、前の体のプールを使い回さない
+		expect(daiyaku ~= r15).toBe(true)
+		expect(daiyaku ~= honban).toBe(true)
+		-- 軍が違えば骨の体でも分ける（衝突のグループが軍で違う）
+		expect(Karada.hinagataKeyOf("Genin", "Mikatagun", "aa3333", "Jin") ~= daiyaku).toBe(true)
+	end
+)
+
+test(
+	"下忍の体は、クランの型紙の組めた骨の体（代役も）で出し、無ければ R15 の体のまま（#142）",
+	function()
+		local enemy = readSource("src/server/Services/EnemyService.luau")
+		-- 待たずに引く（代役も数える readyBodyOf）。キーに組んだ体の名前を入れる
+		expect(string.find(enemy, "local karadaId = Karada.geninKaradaOf(kind, clan)", 1, true) ~= nil).toBe(true)
+		expect(string.find(enemy, "KaradaService.readyBodyOf(karadaId)", 1, true) ~= nil).toBe(true)
+		expect(string.find(enemy, "KaradaService.bodyOf(", 1, true)).toBe(nil)
+		expect(string.find(enemy, "Karada.hinagataKeyOf(kind, gun, paint:ToHex(), karada)", 1, true) ~= nil).toBe(true)
+		expect(string.find(enemy, "buildKaradaTemplate(kind, ENEMY_DEFS[kind], body)", 1, true) ~= nil).toBe(true)
+		-- 先読みと窓口で出し直す体もクランを渡す
+		expect(string.find(enemy, 'templateFor("Genin", gun, Colors.Clan[clan], clan)', 1, true) ~= nil).toBe(true)
+		expect(
+			string.find(enemy, "spawnEnemy(enemy.kind, enemy.gun, x, z, enemy.butai, enemy.color, enemy.clan)", 1, true)
+				~= nil
+		).toBe(true)
+		-- 攻撃判定の半径は R15 の体のひな形で測る（クランを渡さない）
+		expect(string.find(enemy, "templateFor(kind, AITE_GUN).model:GetExtentsSize()", 1, true) ~= nil).toBe(true)
+		-- 立ったまま倒れた骨の体は寝かせてから Physics にし、骨の体は char1 も壊されていないかを見る
+		expect(string.find(enemy, "Hanno.nekasu(enemy.body, os.clock())", 1, true) ~= nil).toBe(true)
+		expect(string.find(enemy, "(part == nil or part.Parent == model)", 1, true) ~= nil).toBe(true)
+
+		local kotai = readSource("src/server/Services/GeninKotaiService.luau")
+		expect(string.find(kotai, "EnemyService.spawnKotai(butaiId, gun, spot.X, spot.Z, color, clan)", 1, true) ~= nil).toBe(
+			true
+		)
+		expect(string.find(kotai, "kotaiColor%(gun%),%s*kotaiClan%(gun%)") ~= nil).toBe(true)
+
+		local hanno = readSource("src/server/Combat/Hanno.luau")
+		expect(string.find(hanno, "function Hanno.nekasu(body: Body, now: number)", 1, true) ~= nil).toBe(true)
+	end
+)

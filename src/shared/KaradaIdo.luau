@@ -6,6 +6,8 @@
 -- 約 46 スタッド滑っていた（2026-10-30 の Studio。R15 の体は 1〜2 フレームで全速になり、離すと 2 フレームで止まる）。
 -- そこで、物理を進める前に、水平の速さを Humanoid の目標の速さ（MoveDirection × WalkSpeed）へ、毎秒 Config.luau の
 -- Appearance 節の BoneIdoKasoku スタッドまで寄せる。上下の速さは変えない。
+-- 骨の体の下忍の個体（#142。物理の持ち主はサーバー）も同じく弱まるので、EnemyService が同じ寄せ方をする。下忍は Humanoid:MoveTo で
+-- 歩き、MoveTo は MoveDirection を変えないので、目標の速さは歩く先から決める（mokuhyoOf）。
 -- Roblox の API は使わない（Humanoid の状態は名前の文字列で受け取る）。
 
 local KaradaIdo = {}
@@ -38,6 +40,24 @@ function KaradaIdo.yose(vx: number, vz: number, tx: number, tz: number, maxDelta
 	end
 	local k = maxDelta / length
 	return vx + dx * k, vz + dz * k
+end
+
+-- (x, z) から歩く先 (gx, gz) へ歩く体の、目標の水平の速さ（骨の体の下忍の個体。EnemyService）。歩く先まで tochaku（スタッド）より
+-- 遠ければ、歩く先の向きへ speed、tochaku 以内なら止まる（0）。R15 の体の Humanoid:MoveTo が歩く先の手前で止まるのにそろえる
+function KaradaIdo.mokuhyoOf(
+	x: number,
+	z: number,
+	gx: number,
+	gz: number,
+	speed: number,
+	tochaku: number
+): (number, number)
+	local dx, dz = gx - x, gz - z
+	local length = math.sqrt(dx * dx + dz * dz)
+	if length <= tochaku or length < 1e-6 or speed <= 0 then
+		return 0, 0
+	end
+	return dx / length * speed, dz / length * speed
 end
 
 return KaradaIdo

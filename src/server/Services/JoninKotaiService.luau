@@ -18,7 +18,7 @@
 --   骨の体の個体は、Animate が動かない NPC の体なので、待機と移動のモーション（Ninja パックの待機と走り）をサーバーが体の
 --   水平の速さで選んで流す（JoninKarada.idoOf。反応の最中と倒れた体は待機）。歩きの加速と減速はモデルの縮尺で弱まるので、
 --   物理を進める前に水平の速さを寄せる（JoninKarada.yoseSakiOf・KaradaIdo.yose）。立っているところで倒れたら、その場に寝かせる
---   （Hanno.taoreNokosu。そのままだと体が HipHeight だけ地面へ沈む）。R15 の個体の扱いは変えない。
+--   （Hanno.nekasu。そのままだと体が HipHeight だけ地面へ沈む）。R15 の個体の扱いは変えない。
 --   名札の文は、上忍のデータの名前（軍と役目の表記つきの「敵将1」「味方首領 ハヤテ」。Appearance.setNameTagText。#119）にする。
 --   出す位置の高さは地面の高さの共通関数（Ground.placeCharacter）で決める。出す位置がその個体の軍を止める秘計の落石の岩の並びの
 --   中なら、今いる側の岩の外へ寄せて出す（RakusekiService.sotoOf。#99。地面の高さの計算は岩を数えないので、そのままだと柱の中に
@@ -1638,7 +1638,7 @@ local function onDamaged(id: string, _amount: number, hit: JoninService.Hit?, at
 end
 
 -- 倒れたら、出している型をやめ、その場に倒し、しばらくして消す。骨の体の個体は、立っているところで倒れたら、その場に寝かせる
--- （Hanno.taoreNokosu。飛んでいれば着地して寝る。#143）
+-- （Hanno.nekasu。飛んでいれば着地して寝る。#143）
 local function onDefeated(id: string)
 	local kotai = kotaiOf[id]
 	if not kotai or kotai.dying then
@@ -1653,7 +1653,7 @@ local function onDefeated(id: string)
 	Appearance.setHealthBar(kotai.model, 0)
 	kotai.humanoid.Health = 0
 	if kotai.hone then
-		Hanno.taoreNokosu(kotai.body, os.clock())
+		Hanno.nekasu(kotai.body, os.clock())
 	end
 	task.delay(Config.Jittaikaken.CorpseLifetime, function()
 		if kotaiOf[id] == kotai then

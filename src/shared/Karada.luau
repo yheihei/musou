@@ -77,6 +77,26 @@ function Karada.geninIdOf(clan: string): string
 	return `Genin{clan}`
 end
 
+-- 種類 kind（Genin・Jonin）のクラン clan の体に使う骨の体の型紙の ID（#142）。下忍でクランが分かれば Genin<クラン>、
+-- ほか（上忍・クランの分からない体）は nil（R15 の体）。型紙の骨の体を組めていなければ、EnemyService が R15 の体で出す
+-- （KaradaService.readyBodyOf。窓口 SetKaradaDaiyaku の代役も数える）
+function Karada.geninKaradaOf(kind: string, clan: string?): string?
+	if kind ~= "Genin" or clan == nil or clan == "" then
+		return nil
+	end
+	return Karada.geninIdOf(clan)
+end
+
+-- 下忍の個体の体のひな形（EnemyService。ひな形ごとにプールを持つ）を引くキー。R15 の体は種類・軍・塗る色の16進
+-- （今までどおり）、骨の体は種類・軍・組んだ体の名前 karada（代役なら、体を借りた型紙の ID）。骨の体と R15 の体、
+-- 別の型紙の骨の体のキーは重ならないので、代役をやめた・替えた後に前の体をプールから使い回さない
+function Karada.hinagataKeyOf(kind: string, gun: string, paintHex: string, karada: string?): string
+	if karada then
+		return `{kind}/{gun}/Karada:{karada}`
+	end
+	return `{kind}/{gun}/{paintHex}`
+end
+
 -- 骨の体の HumanoidRootPart の中心の、char1 の中心からの高さ（スタッド）。char1 の足もと（下の面）から HipHeight と
 -- HumanoidRootPart の高さの半分だけ上に HumanoidRootPart の中心が来るようにする（Humanoid が立たせる高さと合わせる）
 function Karada.rootLiftOf(partHeight: number, hipHeight: number, rootHeight: number): number
