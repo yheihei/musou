@@ -36,7 +36,8 @@
 --   （Zanko）とそのうち締めの数（ZankoShime）を書く（Kaisu より前）。見た目の値で、画面で確かめた値ではない
 -- - 上忍と首領の型の手裏剣（#108）。個体（workspace.JoninKotai の子）の Attribute の KataNageAt（JoninKotaiService が型の始めに書き、
 --   型をやめたら消す）を見張り、その時刻に右手の関節の位置から判定の直線の端へ飛ばす（ShurikenMitame.kataMichiOf。壁に遮られる
---   型は壁の手前の端まで）。手裏剣の Attribute の Waza は「Kata」で、Folder の Attribute の Kata に出した数を書く（Kaisu より前）
+--   型は壁の手前の端まで）。手裏剣の Attribute の Waza は「Kata」で、Folder の Attribute の Kata に出した数を書く（Kaisu より前）。
+--   サーバーが投げなかったと知らせたら（KataNageYameta に投げるはずだった時刻）、待っていれば出さず、描いていれば消す（Torikeshi）
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -530,6 +531,19 @@ local function update()
 	end
 end
 
+-- サーバーが投げなかった個体 kotai の、投げるはずだった時刻 hassha の手裏剣を、待っていれば出さず、描いていれば消す（#108）
+local function kataTorikeshi(kotai: Model, hassha: number)
+	if kataMachi[kotai] == hassha then
+		kataMachi[kotai] = nil
+	end
+	for _, item in tobi do
+		if item.character == kotai and item.hassha == hassha and item.model.Parent then
+			item.model:Destroy()
+			count("Torikeshi")
+		end
+	end
+end
+
 -- 個体の投げる時刻の Attribute を見張る（#108）
 local function kataWoMiru(child: Instance)
 	if not child:IsA("Model") then
@@ -540,6 +554,12 @@ local function kataWoMiru(child: Instance)
 	end
 	child:GetAttributeChangedSignal(ShurikenMitame.KATA_NAGE_AT):Connect(kawatta)
 	kawatta()
+	child:GetAttributeChangedSignal(ShurikenMitame.KATA_NAGE_YAMETA):Connect(function()
+		local hassha = numberAttribute(child, ShurikenMitame.KATA_NAGE_YAMETA)
+		if hassha then
+			kataTorikeshi(child, hassha)
+		end
+	end)
 end
 
 function NageShurikenController.start()

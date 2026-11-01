@@ -253,6 +253,8 @@ type Run = {
 	kyoten: string?,
 	-- 明示的に耐える型か、踏ん張る間に出し始めた型なら、のけぞらずに踏ん張る間が切れる時刻（判定の終わり。os.clock。#99）
 	taeruMade: number?,
+	-- 手裏剣を投げる型の、投げるサーバーの時刻（kataNageWo。#108）
+	nageAt: number?,
 }
 
 -- 最後に出した型の踏み込み（確認用）
@@ -666,12 +668,23 @@ local function showPoisonLook(kotai: Kotai)
 end
 
 -- 出している型をやめる。予備動作の見た目とモーションを消し、次の型を選べる時刻を決め直す
+-- 手裏剣を投げなかったことをクライアントへ知らせ、複製の遅れの間に描いた分を消させる（#108）
+local function nageYameru(kotai: Kotai, run: Run)
+	if run.nageAt then
+		kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_YAMETA, run.nageAt)
+	end
+end
+
 local function cancelRun(kotai: Kotai, now: number)
 	local run = kotai.run
 	if not run then
 		return
 	end
 	kotai.run = nil
+	-- 投げる時刻より前にやめたら投げていない。後なら投げた手裏剣はそのまま飛ぶ
+	if run.nageAt and workspace:GetServerTimeNow() < run.nageAt then
+		nageYameru(kotai, run)
+	end
 	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
 	local dosa = run.dosa
 	if dosa then
@@ -1156,14 +1169,17 @@ end
 -- 確かめ直さない）。届くまでに下忍の個体の体が使い回されたら当てない
 local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	if kotai.run ~= run or kotai.dying or kotaiOf[kotai.id] ~= kotai or Hanno.busy(kotai.body, os.clock()) then
+		nageYameru(kotai, run)
 		return
 	end
 	-- 伏兵の奇襲のきっかけの隙の間は、次の判断で型をやめる前でも判定を出さない（拠点の耐久も減らさない。#113）
 	if JoninService.isAtozusari(kotai.id) then
+		nageYameru(kotai, run)
 		return
 	end
 	local jonin = JoninService.get(kotai.id)
 	if not jonin or Jonin.isDefeated(jonin) then
+		nageYameru(kotai, run)
 		return
 	end
 	-- 判定は、この判定までの踏み込みを済ませた位置から出す（#99）
@@ -1273,7 +1289,8 @@ local function kataNageWo(kotai: Kotai, run: Run)
 		Kata.todokuNagasaOf(run.entry.def, position.X, position.Z, muki.X, muki.Z, nage.length, mitooshiOf(kotai.gun))
 	)
 	model:SetAttribute(ShurikenMitame.KATA_NAGE_HAYASA, nage.speed)
-	model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, workspace:GetServerTimeNow() + nage.at)
+	run.nageAt = workspace:GetServerTimeNow() + nage.at
+	model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, run.nageAt)
 end
 
 -- 判定の時刻ごとに相手 aite へ判定を当て、後隙が明けたら次の型を選べる時刻を決める。

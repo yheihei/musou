@@ -30,6 +30,8 @@ ShurikenMitame.KATA_NAGE_AT = "KataNageAt"
 ShurikenMitame.KATA_NAGE_MUKI = "KataNageMuki"
 ShurikenMitame.KATA_NAGE_NAGASA = "KataNageNagasa"
 ShurikenMitame.KATA_NAGE_HAYASA = "KataNageHayasa"
+-- サーバーが投げなかった手裏剣の、投げるはずだった時刻。描いていれば消す
+ShurikenMitame.KATA_NAGE_YAMETA = "KataNageYameta"
 
 -- 投げる手裏剣1枚（判定1つ）
 export type Nage = {
