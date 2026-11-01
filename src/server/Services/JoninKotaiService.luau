@@ -18,7 +18,9 @@
 --   骨の体の個体は、Animate が動かない NPC の体なので、待機と移動のモーション（Ninja パックの待機と走り）をサーバーが体の
 --   水平の速さで選んで流す（JoninKarada.idoOf。反応の最中と倒れた体は待機）。歩きの加速と減速はモデルの縮尺で弱まるので、
 --   物理を進める前に水平の速さを寄せる（JoninKarada.yoseSakiOf・KaradaIdo.yose）。立っているところで倒れたら、その場に寝かせる
---   （Hanno.nekasu。そのままだと体が HipHeight だけ地面へ沈む）。R15 の個体の扱いは変えない。
+--   （Hanno.nekasu。そのままだと体が HipHeight だけ地面へ沈む）。被弾の反応のモーションは、下忍の骨の体と同じ公開済みの刃の骨の
+--   写し（Motions.geninContentOf の Bone）を、反応の状態が変わったときに下忍と同じ決まりで流す（onHoneHanno。何も流さないと
+--   飛んでいる間も倒れている間も待機の姿のまま）。R15 の個体の扱いは変えない。
 --   名札の文は、上忍のデータの名前（軍と役目の表記つきの「敵将1」「味方首領 ハヤテ」。Appearance.setNameTagText。#119）にする。
 --   出す位置の高さは地面の高さの共通関数（Ground.placeCharacter）で決める。出す位置がその個体の軍を止める秘計の落石の岩の並びの
 --   中なら、今いる側の岩の外へ寄せて出す（RakusekiService.sotoOf。#99。地面の高さの計算は岩を数えないので、そのままだと柱の中に
@@ -262,11 +264,14 @@ type HitRecord = {
 	health: number?,
 }
 
--- 骨の体の個体の待機と移動のモーション（#143）。流している項目（Idle・Run）とそのトラック、体が止まった時刻（os.clock）
+-- 骨の体の個体の待機と移動のモーション（#143）。流している項目（Idle・Run）とそのトラック、体が止まった時刻（os.clock）と、
+-- 流している被弾の反応のモーションの項目（Motions.geninReactionOf）とそのトラック
 type Ido = {
 	item: string?,
 	track: AnimationTrack?,
 	stillSince: number?,
+	hannoItem: string?,
+	hannoTrack: AnimationTrack?,
 }
 
 -- 出ている個体
@@ -384,6 +389,8 @@ local geigekiProvider: ((id: string) -> boolean)? = nil
 local tettaiProvider: ((id: string) -> boolean)? = nil
 -- 型の選択と、次の型を選べる時刻に使う乱数
 local random = Random.new()
+-- 骨の体の個体の反応の状態が変わったときに、被弾の反応のモーションを流す関数（下で決める。#143）
+local onHoneHanno: (kotai: Kotai, state: Hanno.State?, previous: Hanno.State?) -> ()
 
 -- 上忍か首領がのけぞらない状態かを返す関数を登録する。どれかが true を返せば、のけぞりを起こさない
 function JoninKotaiService.addNoFlinchProvider(provider: (id: string) -> boolean)
@@ -826,6 +833,15 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 			onFell = function()
 				onFell(id)
 			end,
+			-- 骨の体の個体は、反応の状態が変わったら被弾の反応のモーションを流す（#143）
+			onStateChanged = if hone
+				then function(state: Hanno.State?, previous: Hanno.State?)
+					local current = kotaiOf[id]
+					if current and current.model == model then
+						onHoneHanno(current, state, previous)
+					end
+				end
+				else nil,
 		}),
 		dying = false,
 		barRate = nil,
@@ -845,7 +861,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		atozusariAt = nil,
 		atozusariIchi = nil,
 		hone = hone,
-		ido = if hone then { item = nil, track = nil, stillSince = nil } else nil,
+		ido = if hone then { item = nil, track = nil, stillSince = nil, hannoItem = nil, hannoTrack = nil } else nil,
 	}
 	kotaiOf[id] = kotai
 	idOfModel[model] = id
@@ -905,6 +921,43 @@ local function trackOf(kotai: Kotai, content: string): AnimationTrack
 	local loaded = (animator :: Animator):LoadAnimation(animation)
 	kotai.tracks[content] = loaded
 	return loaded
+end
+
+-- 骨の体の個体の反応（Hanno）の状態が previous から state に変わったときに、被弾の反応のモーションを流す（#143）。
+-- 下忍の骨の体と同じ ID と区間（Motions.geninContentOf・geninSourceOf の Bone）を、下忍と同じ決まりで流す。のけぞりと飛ぶ反応は
+-- 受けるたびに流し直し、ダウンと起き上がりは種類が変わったときだけ流す。区間の終わりの姿で残し、反応が終わったら止める。
+-- 型のモーションより上の優先度にする（のけぞったら型はやめる）
+function onHoneHanno(kotai: Kotai, state: Hanno.State?, previous: Hanno.State?)
+	local ido = kotai.ido
+	if not ido then
+		return
+	end
+	local kind = if state then state.kind else nil
+	if not Motions.geninReactionRestarts(if previous then previous.kind else nil, kind) then
+		return
+	end
+	local item = Motions.geninReactionOf(kind, if state then state.reaction else nil)
+	local params = Config.GeninMotion
+	local fade = Motions.geninReactionFadeOf(ido.hannoItem, item, params.ActionFade, params.LandFade)
+	local content = if item then Motions.geninContentOf(item, "Bone") else nil
+	local track = if content then trackOf(kotai, content) else nil
+	local before = ido.hannoTrack
+	ido.hannoItem = item
+	ido.hannoTrack = track
+	-- のけぞり・飛ぶ・倒れている間は同じ写しなので、同じトラックなら止めずに流し直す
+	if before and before ~= track then
+		before:Stop(fade)
+	end
+	if not (item and track) then
+		return
+	end
+	track.Priority = Enum.AnimationPriority.Action2
+	MotionPlayer.play(track, {
+		source = Motions.geninSourceOf(item, "Bone"),
+		fade = fade,
+		looped = false,
+		hold = true,
+	})
 end
 
 -- 型のモーションを個体に再生する。武器種の行動のモーションを流用し（Motions.chooseKata）、その項目の区間を
@@ -1805,7 +1858,7 @@ local function registerDebugCommands()
 			.. "最後に当てた型の結果・最後に出した型の踏み込み fumikomi（計画 keikaku・打ち切った距離 kyoka・動いた距離 ugoita・"
 			.. "打ち切った理由 riyu・向き直った角度 tsuibi・狙いを固定したか kotei・終えたか owari）・"
 			.. "骨の体の個体なら組んだ体の型紙の ID karada（代役なら借りた型紙。#143）と流している待機と移動のモーション ido"
-			.. "（Idle・Run））を JSON で返す",
+			.. "（Idle・Run）と被弾の反応のモーション hannoMotion（Flinch・Knockback・Launch・Down・GetUp））を JSON で返す",
 		function()
 			local points = memberPoints()
 			local now = os.clock()
@@ -1853,6 +1906,7 @@ local function registerDebugCommands()
 					motion = motion,
 					karada = kotai.hone,
 					ido = if kotai.ido then kotai.ido.item else nil,
+					hannoMotion = if kotai.ido then kotai.ido.hannoItem else nil,
 					fumikomi = fumikomiOf(kotai),
 					lastHit = if lastHit
 						then {
