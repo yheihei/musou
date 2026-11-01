@@ -8,6 +8,7 @@
 --   （手裏剣は前が先端の1つで、上と前で張る面に刃が並ぶ）
 -- - Handle 以外の部品は Weld で Handle に溶接してある
 -- - モデルの PrimaryPart は Handle にしてあるが、Rojo のライブ同期では入らないことがある。使う側は Handle を名前で引く
+-- - 牛刀は全長 8.7 スタッドの幅広の鍛造の刃で、峰を柄の軸に合わせ、刃の側へ張り出す（金鬼は伝説の鍛冶職人。#141）
 -- - 骨の体で武器を握る向きは boneNigiri（刀と牛刀）。骨の体の右手の骨は、+Y が指の向き、(-X, 0, -Z) の向きが親指の向き
 --   （型紙の骨で、T 字の姿の親指の向きが体の前）。切っ先を親指の向きと指の向きの間へ taoshi 度だけ倒して握らせる。
 --   親指の向きそのものだと、クリップの払いの間に手が腕の軸の周りに回るので切っ先が速く回りすぎ、指の向きそのものだと、腕を
@@ -42,7 +43,7 @@ Buki.bukishuOf = {
 	Shuriken = "Shuriken",
 	DokuShuriken = "Doku",
 	Oodenta = "Katana",
-	Gyuto = "Katana",
+	Gyuto = "Zanbato",
 } :: { [string]: string }
 
 -- 武器を握る向きの値。taoshi は切っ先を指の向きから親指の向きへ倒す角度（度）、ichi は手の骨から握る位置までの指の向きの距離
@@ -59,9 +60,11 @@ export type BoneMount = {
 	mae: vector,
 }
 
--- 骨の体で別の握りにする武器。無い武器（手裏剣）は Appearance.luau の握りのまま。刀は腕を下げたとき切っ先が床の上に来る角度
+-- 骨の体で別の握りにする武器。無い武器（手裏剣）は Appearance.luau の握りのまま。どちらも、腕を下げたとき切っ先が床の近くに
+-- 来る角度（牛刀は握りから切っ先まで 7.2 スタッドと長いので、前へ寝かせる）
 Buki.boneNigiri = {
 	Oodenta = { taoshi = 60, ichi = 0.2 },
+	Gyuto = { taoshi = 70, ichi = 0.2 },
 } :: { [string]: BoneNigiri }
 
 -- 武器 id の骨の体の握り。別の握りにしない武器は nil

@@ -9,7 +9,7 @@
 -- - 上忍と首領の型（Config.luau の Kata 節）は、武器種の行動のモーションを型ごとに行動と段で引いて流用する（forKata）。
 --   武器種の決まっていない NPC は KATA_BUKISHU の武器種から引く。サーバーの JoninKotaiService が個体に再生する
 -- - ガードカウンター（行動 GuardCounter。#56）は、取得元に専用の項目（GuardCounter）のある武器種（今は手裏剣セット）はその項目を、
---   無い武器種（刀セット）は通常攻撃の1段目を流用する（GUARD_COUNTER。itemOf）
+--   無い武器種（刀セット）は通常攻撃の1段目を流用する（GUARD_COUNTER。itemOf）。斬馬刀セットは専用の項目を流す
 -- - 下忍のモーションは、サーバーの EnemyService が下忍の個体に再生する（#88）。待機と移動は体の速さで選び（geninLocomotionOf）、
 --   被弾の反応は反応（Hanno）の状態から引く（geninReactionOf）
 -- - 攻撃判定のタイミングと移動量は Config.luau に置く。モーションを差し替えても判定は変わらない
@@ -125,7 +125,7 @@ export type MeshySourceSection = {
 	Genin: { [string]: MeshySource },
 }
 
--- 取得元の項目1つ。group は武器種（Shuriken・Katana）か Ougi か Genin、item は行動・奥義・下忍の項目の名前、
+-- 取得元の項目1つ。group は武器種（Shuriken・Katana・Zanbato）か Ougi か Genin、item は行動・奥義・下忍の項目の名前、
 -- step は通常攻撃とチャージ攻撃の段。id は今入っている R15 の体の Roblox のアニメーション ID（0 はまだ公開していない）、
 -- boneId は骨の体の ID（下忍の項目は骨の体で流さないので nil）
 export type MeshySlot = {
@@ -213,12 +213,13 @@ local function emptyBukishu(guardCounter: boolean?): BukishuMotions
 	}
 end
 
--- 武器種ごとの行動のモーション。モーションセット（手裏剣セット・刀セット）にあたる。
+-- 武器種ごとの行動のモーション。モーションセット（手裏剣セット・刀セット・斬馬刀セット）にあたる。
 -- R15 の体で流す ID（Meshy のクリップなら、取り込み縮尺を掛けた写しを公開した ID）を入れる
 Motions.Bukishu = {
 	Shuriken = emptyBukishu(true),
 	Katana = emptyBukishu(),
 	Doku = emptyBukishu(true),
+	Zanbato = emptyBukishu(true),
 } :: { [string]: BukishuMotions }
 
 -- 奥義のモーション。キャラクター定義の ougi（忍術の英名）ごとに置く。R15 の体で流す ID を入れる
@@ -234,8 +235,8 @@ Motions.Ougi = {
 -- strip のとおり MeshyRig.stripRoot で抜いたもの。0 の項目は骨の体では流さず、R15 の体の ID に代えない
 -- （#16 の PM判断 2026-10-29 17:45）。刃の手裏剣セットと火遁は 2026-10-30 に本人のアカウントで公開した（#139。
 -- 名前は Jin_Bone_idNNN_…。kensho/meshy-rig/README.md）。同じクリップの項目には同じ ID を入れる。
--- 骨はどの体も同じ名前の 24 本なので、公開した写しは石舟斎と金鬼の骨の体にもそのまま流せる。刀セットの ID は、取得元の行の
--- クリップから MeshySources の後で引く（boneMotionsOf。行と ID を食い違わせない）。毒手裏剣はまだ 0
+-- 骨はどの体も同じ名前の 24 本なので、公開した写しは石舟斎と金鬼の骨の体にもそのまま流せる。刀セットと斬馬刀セットの ID は、
+-- 取得元の行のクリップから MeshySources の後で引く（boneMotionsOf。行と ID を食い違わせない）。毒手裏剣はまだ 0
 Motions.BoneBukishu = {
 	Shuriken = {
 		Attack = {
@@ -301,7 +302,7 @@ Motions.BoneOugi = {
 	Katon = 95026332545386, -- id132
 	PoisonShuriken = 87894644651004, -- id397（跳んで回りながら撒く。#141 の暫定。公開済みの写し）
 	MutoDori = 87894644651004, -- id397（MeshySources.Ougi の暫定の行と同じクリップ）
-	Kinton = 0,
+	Kinton = 97281595401092, -- id127（同じ）
 } :: { [string]: number }
 
 -- 骨の体の写しを公開したクリップの ID（Meshy の番号ごと。2026-10-30 に公開した 20 本で、BoneBukishu.Shuriken と BoneOugi.Katon の
@@ -434,7 +435,6 @@ local GENIN_PRIORITIES: { [string]: GeninPriority } = {
 Motions.MeshyClips = {
 	[3] = { name = "Arise", length = 1.867 },
 	[7] = { name = "BeHit_FlyUp", length = 1.533 },
-	[125] = { name = "Charged_Spell_Cast", length = 2.7 },
 	[127] = { name = "Charged_Ground_Slam", length = 3.033 },
 	[132] = { name = "mage_soell_cast_3", length = 3.367 },
 	[133] = { name = "mage_soell_cast_4", length = 2.233 },
@@ -624,6 +624,48 @@ Motions.MeshySources = {
 			Down = meshy(190, 0.5, 2.4), -- 蹴られて仰向けに倒れる
 			GetUp = meshy(3, 0, 1.867), -- 仰向けから起き上がる
 		},
+		-- 斬馬刀セット（金鬼）。#141 の PM判断 2026-11-01 16:07。公開済みの 20 本から、刀セットや手裏剣セットと別の並びで作った
+		-- 暫定の表（本来の表は docs/adr/0007）。切っ先が低く広く通る払いと地面を叩く技を主にする。打つコマは刀セットと同じ読み方で、
+		-- 切っ先は手の骨から Buki.boneNigiri の Gyuto の向きに 7.3 スタッド（画面では未確認）
+		Zanbato = {
+			Attack = {
+				-- 頭の上を回って左から下り、前の低い所（1.02）を通って右へ払うまで
+				meshy(238, 0.72, 1.35, nil, { 1.02 }),
+				-- 頭の上で返した刃が右を回り、前の低い所（0.64）を通って左へ払い返すまで
+				meshy(219, 0.38, 0.9, nil, { 0.64 }),
+				-- 右手を上げた所から、膝をついて地面を叩き（1.75）、立ち上がり始めるまで
+				meshy(127, 1.4, 2.62, nil, { 1.75 }),
+				-- 左から正面（1.55）を通って右上へ払い上げ、右で止まるまで
+				meshy(240, 1.42, 1.85, nil, { 1.55 }),
+				-- 踏み出して低く回り始めた所から、切っ先が左を低く通り（0.42）、後ろと右を回って止まるまで
+				meshy(384, 0.1, 1.2, nil, { 0.42 }),
+				-- 右手を前の上へ振り上げた所から、跳んで右前の地面へ叩き下ろし（1.58）、回り直して構えるまで
+				meshy(397, 1.15, 2.73, nil, { 1.58 }),
+			},
+			ChargeKogeki = {
+				-- C1 大きく振りかぶった所から、頭の上を回って前の低い所（1.02）を通り、右で止まるまで
+				meshy(238, 0.3, 1.6, nil, { 1.02 }),
+				-- C2 下げた構えから、切っ先を前で振り上げ（0.36）、頭の上で止めるまで
+				meshy(127, 0.1, 0.95, nil, { 0.36 }),
+				-- C3 低く回って正面を払い（0.99）、頭の上へ振り上げて跳び（1.27・1.42）、右前へ叩き下ろし（1.58）、回り直すまで
+				meshy(397, 0.8, 2.2, nil, { 0.99, 1.27, 1.42, 1.58 }),
+				-- C4 踏み込んで回り始めた所から、切っ先が後ろを通り（1.05）、一周して右前で止まるまで
+				meshy(216, 0.7, 1.6, nil, { 1.05 }),
+				-- C5 前へ突き出し（0.83）、左から後ろへ回し（1.1・1.3）、締めは左から正面（1.55）を通って右上へ払うまで
+				meshy(240, 0.55, 1.88, nil, { 0.83, 1.1, 1.3, 1.55 }),
+				-- C6 右手を上げて溜めた所から、膝をついて地面を叩き（1.75）、立ち上がるまで
+				meshy(127, 0.9, 3.033, nil, { 1.75 }),
+			},
+			JumpAttack = meshy(508, 0.3, 1.5, "all"), -- 急降下して着地する。着地の構えまで
+			Guard = meshy(138, 0, 3.5), -- 両腕を上げた構え（くり返す）
+			GuardHit = meshy(140, 0.4, 1.1), -- 構えたまま受けてのけぞる
+			-- ガードカウンター。1段目の後半で、頭の上から左を下り、前の低い所（1.02）を通って右へ払う。頭は受けた構えの上の切っ先に近い
+			GuardCounter = meshy(238, 0.9, 1.35, nil, { 1.02 }),
+			KinkyuKaihi = meshy(384, 0, 1.2), -- 素早く踏み出して回る（向きを変えずに方向へ動くので転がらない）
+			Flinch = meshy(179, 0, 0.8),
+			Down = meshy(190, 0.5, 2.4), -- 蹴られて仰向けに倒れる
+			GetUp = meshy(3, 0, 1.867), -- 仰向けから起き上がる
+		},
 	},
 	-- 奥義。#120（火遁・毒手裏剣）・#121（無刀取り・金遁）
 	Ougi = {
@@ -631,7 +673,8 @@ Motions.MeshySources = {
 		PoisonShuriken = meshy(397, 0.66, 2.73), -- 跳んで回りながら 12 方向へ撒く（#141 の暫定。公開の後は id91 の屈んで回る後半 1.5〜4.9）
 		-- 回りながら低く払い（0.99。最初の判定）、跳んで叩き下ろし、回り直して構えるまで。公開済みのクリップの暫定（#141）
 		MutoDori = meshy(397, 0.6, 2.73, nil, { 0.99 }),
-		Kinton = meshy(125, 0, 2.7), -- 屈んで溜めてから両腕を上げる（地面から刃が出る）
+		-- 右手を上げて溜めた所から、膝をついて地面を叩き（1.75。最初の輪）、立ち上がるまで。公開済みのクリップの暫定（#141）
+		Kinton = meshy(127, 0.6, 3.033, nil, { 1.75 }),
 	},
 	-- 下忍（#88）。被弾の反応は反応の状態の間だけ等速で流れる（のけぞり 0.35 秒、ダウン 1 秒、起き上がり 0.5 秒）。
 	-- 吹き飛びと起き上がりの区間は、その状態の長さに収まる所を選んだ（2026-10-17、検証用のプレースの MeshyRig.hikaku で確かめた）。
@@ -675,6 +718,7 @@ local function boneMotionsOf(sources: BukishuSources): BukishuMotions
 end
 
 Motions.BoneBukishu.Katana = boneMotionsOf(Motions.MeshySources.Bukishu.Katana)
+Motions.BoneBukishu.Zanbato = boneMotionsOf(Motions.MeshySources.Bukishu.Zanbato)
 
 -- 骨の体の下忍の項目（Motions.BoneGenin）を流す区間。公開済みの刃の骨の体の写しの区間で、新しく公開するものは無い
 -- （DumpMotions の取得元の一覧には入れない）
@@ -688,7 +732,7 @@ Motions.BoneGeninSources = {
 } :: { [string]: MeshySource }
 
 -- 取得元を並べる順。武器種の項目、奥義、下忍の項目（待機と移動を除く）
-local MESHY_BUKISHU = { "Shuriken", "Katana", "Doku" }
+local MESHY_BUKISHU = { "Shuriken", "Katana", "Doku", "Zanbato" }
 local BUKISHU_ITEMS = {
 	"Attack",
 	"ChargeKogeki",

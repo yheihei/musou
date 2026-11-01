@@ -13,7 +13,7 @@
 local Gun = require("./Gun")
 
 export type ClanId = "Iga" | "Koga" | "Fuma" | "Saika"
-export type Bukishu = "Shuriken" | "Katana" | "Doku"
+export type Bukishu = "Shuriken" | "Katana" | "Doku" | "Zanbato"
 
 export type Character = {
 	id: string,
@@ -94,7 +94,7 @@ local definitions: { [string]: Character } = {
 		displayName = "金鬼",
 		clan = "Iga",
 		playable = true,
-		bukishu = "Katana",
+		bukishu = "Zanbato",
 		buki = "Gyuto",
 		ougi = "Kinton",
 	},

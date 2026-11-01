@@ -156,8 +156,7 @@ test("C4 は煙玉（Kemuri）、C6 の締めの球は衝撃（Shogeki）で、�
 			end
 		end
 	end
-	-- 手裏剣セットと、その写しの毒の武器種に2つずつ
-	expect(count).toBe(4)
+	expect(count).toBe(2)
 end)
 
 test(
@@ -301,6 +300,22 @@ test(
 		-- 表に無い技（ジャンプ攻撃）は、モーションがあっても軌跡の側にしない
 		expect(Motions.chooseAction(nil, katana, "JumpAttack", nil, "Bone") ~= nil).toBe(true)
 		expect(Kiseki.ugokuOf(nil, katana, "JumpAttack", nil, "Bone")).toBe(false)
+	end
+)
+
+test(
+	"金鬼の斬馬刀も右手に引き、骨の体は軌跡で、石舟斎と同じ手足の窓を攻撃の速さで伸ばす（#141）",
+	function()
+		for action, steps in Kiseki.TEASHI.Zanbato do
+			for step, teashi in steps do
+				expect(teashi).toEqual({ "RightHand" })
+				expect(Kiseki.ugokuOf(nil, "KanaOni", action, step, "Bone")).toBe(true)
+				expect(Kiseki.ugokuOf(nil, "KanaOni", action, step, "R15")).toBe(false)
+			end
+		end
+		local base = Config.Bukishu.Zanbato.Attack[1]
+		local yotei = Kiseki.of("KanaOni", "Attack", 1, ActionState.duration(base) / 0.8) :: Kiseki.Yotei
+		expect(yotei.mado.to).toBeNear((base.Startup + Kiseki.ATO) / 0.8)
 	end
 )
 

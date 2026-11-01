@@ -61,6 +61,15 @@ test(
 	end
 )
 
+test("金鬼は牛刀のまま、武器種は斬馬刀、石舟斎は刀のまま（#141）", function()
+	local kanaOni = Characters.get("KanaOni") :: Characters.Character
+	expect(kanaOni.buki).toBe("Gyuto")
+	expect(kanaOni.bukishu).toBe("Zanbato")
+	expect((Characters.get("Sekishusai") :: Characters.Character).bukishu).toBe("Katana")
+	expect(Buki.names.Gyuto).toBe("牛刀")
+	expect((Config.Bukishu :: any).Zanbato ~= nil).toBe(true)
+end)
+
 test("M1 の操作キャラクター4人は伊賀に属する", function()
 	for _, id in { "Jin", "Torika", "Sekishusai", "KanaOni" } do
 		local character = Characters.get(id)

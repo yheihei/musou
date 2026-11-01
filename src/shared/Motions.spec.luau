@@ -90,7 +90,7 @@ end
 
 test("キャラクターの行動のモーションは武器種の項目から段で引く", function()
 	withMotion(Motions.Bukishu.Katana.ChargeKogeki, 3, 111, function()
-		expect(Motions.forAction("KanaOni", "ChargeKogeki", 3)).toBe(111)
+		expect(Motions.forAction("KanaOni", "ChargeKogeki", 3)).toBe(0)
 		expect(Motions.forAction("Sekishusai", "ChargeKogeki", 3)).toBe(111)
 		expect(Motions.forAction("Jin", "ChargeKogeki", 3)).toBe(Motions.Bukishu.Shuriken.ChargeKogeki[3])
 	end)
@@ -104,18 +104,28 @@ test("キャラクターの行動のモーションは武器種の項目から�
 end)
 
 test(
-	"ガードカウンターは、刀セットは通常攻撃の1段目のモーションと区間と項目を流用し、手裏剣セットは専用の項目を流す",
+	"ガードカウンターは、刀セットは通常攻撃の1段目のモーションと区間と項目を流用し、手裏剣セットと斬馬刀セットは専用の項目を流す",
 	function()
 		-- 刀セットは #56 の PM判断 2026-10-24 13:34「既存モーションを仮流用」のまま
 		expect(Motions.GUARD_COUNTER).toEqual({ action = "Attack", step = 1 })
 		expect(Motions.MeshySources.Bukishu.Katana.GuardCounter).toBe(nil)
-		for _, id in { "Sekishusai", "KanaOni" } do
-			for _, body in Motions.BODIES do
-				expect(Motions.forAction(id, "GuardCounter", nil, body)).toBe(Motions.forAction(id, "Attack", 1, body))
-			end
-			expect(Motions.sourceForAction(id, "GuardCounter")).toEqual(Motions.sourceForAction(id, "Attack", 1))
-			expect(Motions.actionLabelOf(id, "GuardCounter")).toBe("Katana Attack 1")
+		local katanaId = "Sekishusai"
+		for _, body in Motions.BODIES do
+			expect(Motions.forAction(katanaId, "GuardCounter", nil, body)).toBe(
+				Motions.forAction(katanaId, "Attack", 1, body)
+			)
 		end
+		expect(Motions.sourceForAction(katanaId, "GuardCounter")).toEqual(
+			Motions.sourceForAction(katanaId, "Attack", 1)
+		)
+		expect(Motions.actionLabelOf(katanaId, "GuardCounter")).toBe("Katana Attack 1")
+		-- 金鬼の1段目は振りかぶりが長いので、後半だけの専用の項目（同じクリップなので同じ ID）
+		local zanbato = Motions.MeshySources.Bukishu.Zanbato.GuardCounter :: Motions.MeshySource
+		expect(Motions.sourceForAction("KanaOni", "GuardCounter")).toBe(zanbato)
+		expect(Motions.actionLabelOf("KanaOni", "GuardCounter")).toBe("Zanbato GuardCounter")
+		expect(zanbato.clip).toBe(Motions.MeshySources.Bukishu.Zanbato.Attack[1].clip)
+		expect(Motions.forAction("KanaOni", "GuardCounter", nil, "Bone")).toBe(Motions.BoneClips[zanbato.clip])
+		expect(Motions.forAction("KanaOni", "GuardCounter", nil, "R15")).toBe(0)
 		withMotion(Motions.Bukishu.Katana.Attack, 1, 101, function()
 			expect(Motions.forAction("Sekishusai", "GuardCounter")).toBe(101)
 		end)
@@ -240,7 +250,7 @@ test("キャラクターのモーションの ID を重なりなく並べ、0 �
 			withMotion(Motions.Bukishu.Katana, "Down", 10, function()
 				withMotion(Motions.Ougi, "MutoDori", 30, function()
 					expect(Motions.idsOf("Sekishusai")).toEqual({ 10, 20, 30 })
-					expect(Motions.idsOf("KanaOni")).toEqual({ 10, 20 })
+					expect(Motions.idsOf("KanaOni")).toEqual({})
 					expect(Motions.idsOf("Jin")).toEqual({})
 				end)
 			end)
@@ -320,7 +330,7 @@ test(
 		expect(played[5]).toBe(played[2])
 		-- 刀セットのガードカウンターは通常攻撃の1段目を流用するので、反撃の後に先行入力の1段目が続いても別のトラックで流す。
 		-- 手裏剣セットの反撃は専用の項目（1段目と別のクリップ）。反撃の後にガードへ戻っても、構えのトラックを流し直す
-		for _, characterId in { "Jin", "Sekishusai" } do
+		for _, characterId in { "Jin", "Sekishusai", "KanaOni" } do
 			local counter = nagasu(characterId, { { "Guard" }, { "GuardCounter" }, { "Attack", 1 } })
 			expect(counter[2] ~= counter[3]).toBe(true)
 			local modori = nagasu(characterId, { { "Guard" }, { "GuardCounter" }, { "Guard" } })
@@ -346,15 +356,17 @@ test("長さの分からないモーションと終わりの無い行動は等�
 	expect(Motions.playbackSpeed(1.2, 0)).toBe(1)
 end)
 
-test("金鬼は同じ段のモーションを石舟斎より遅く再生する", function()
-	local step = Config.Bukishu.Katana.Attack[1]
-	local function speedOf(characterId: string): number
-		local attackSpeed = (Stats.baseOf(characterId) :: Stats.Values).AttackSpeed
-		return Motions.playbackSpeed(1, ActionState.duration(ActionState.scale(step, attackSpeed)))
+test(
+	"金鬼の1段目は石舟斎の1段目より長くかかる（攻撃の速さ 0.8 と、少し長い発生）",
+	function()
+		local function durationOf(bukishu: string, characterId: string): number
+			local attackSpeed = (Stats.baseOf(characterId) :: Stats.Values).AttackSpeed
+			local step = ((Config.Bukishu :: any)[bukishu] :: Config.BukishuDef).Attack[1]
+			return ActionState.duration(ActionState.scale(step, attackSpeed))
+		end
+		expect(durationOf("Zanbato", "KanaOni") > durationOf("Katana", "Sekishusai")).toBe(true)
 	end
-	expect(speedOf("KanaOni") < speedOf("Sekishusai")).toBe(true)
-	expect(speedOf("KanaOni") / speedOf("Sekishusai")).toBeNear(0.8)
-end)
+)
 
 test(
 	"下忍のモーションの項目の並びは、Motions.Genin の項目と同じで、ID は 0 以上の整数",
@@ -652,9 +664,10 @@ test("取得元の項目は、武器種の項目と段・奥義・下忍の数�
 	end
 	expected += #Motions.GENIN_ITEMS - 2
 	expect(#Motions.meshySlots()).toBe(expected)
-	-- 手裏剣セットだけガードカウンターの専用の項目がある（#56）
+	-- 手裏剣セットと斬馬刀セットにガードカウンターの専用の項目がある（#56・#141）
 	expect(#Motions.meshySlots("Shuriken")).toBe(20)
 	expect(#Motions.meshySlots("Katana")).toBe(19)
+	expect(#Motions.meshySlots("Zanbato")).toBe(20)
 	expect(#Motions.meshySlots("Ougi")).toBe(4)
 	expect(#Motions.meshySlots("Genin")).toBe(6)
 	expect(#Motions.meshySlots("Bow")).toBe(0)
@@ -776,7 +789,8 @@ test(
 		expect(Motions.sourceForAction("Torika", "ChargeKogeki", 6)).toBe(
 			Motions.MeshySources.Bukishu.Doku.ChargeKogeki[6]
 		)
-		expect(Motions.sourceForAction("KanaOni", "Guard")).toBe(katana.Guard)
+		expect(Motions.sourceForAction("Sekishusai", "Guard")).toBe(katana.Guard)
+		expect(Motions.sourceForAction("KanaOni", "Guard")).toBe(Motions.MeshySources.Bukishu.Zanbato.Guard)
 		expect(Motions.sourceForAction("Sekishusai", "Attack")).toBe(katana.Attack[1])
 		expect(Motions.sourceForAction("Jin", "Ougi")).toBe(Motions.MeshySources.Ougi.Katon)
 		expect(Motions.sourceForAction("KanaOni", "Ougi")).toBe(Motions.MeshySources.Ougi.Kinton)
@@ -809,7 +823,8 @@ test(
 test("行動と型の項目の名前は、取得元の項目の名前と同じ形", function()
 	expect(Motions.actionLabelOf("Jin", "Attack", 1)).toBe("Shuriken Attack 1")
 	expect(Motions.actionLabelOf("Sekishusai", "ChargeKogeki", 5)).toBe("Katana ChargeKogeki 5")
-	expect(Motions.actionLabelOf("KanaOni", "Guard")).toBe("Katana Guard")
+	expect(Motions.actionLabelOf("Sekishusai", "Guard")).toBe("Katana Guard")
+	expect(Motions.actionLabelOf("KanaOni", "Guard")).toBe("Zanbato Guard")
 	expect(Motions.actionLabelOf("Torika", "Ougi")).toBe("Ougi PoisonShuriken")
 	expect(Motions.actionLabelOf("Jin", "Attack")).toBe("Shuriken Attack 1")
 	expect(Motions.actionLabelOf("Jin", "Attack", 7)).toBe(nil)
@@ -936,15 +951,17 @@ test(
 				expect(slot.boneId).toBe(id or 0)
 			end
 		end
-		-- 公開していないクリップの項目は、まだ毒手裏剣と金遁だけ
+		-- 公開していないクリップの項目は、まだ毒手裏剣だけ
 		local expected = 0
 		for _, slot in Motions.meshySlots() do
 			if slot.group ~= "Genin" then
 				expected += 1
 			end
 		end
-		expect(count).toBe(expected - 1)
-		expect(Motions.BoneOugi.Kinton).toBe(0)
+		expect(count).toBe(expected)
+		expect(Motions.BoneOugi.PoisonShuriken).toBe(Motions.BoneClips[Motions.MeshySources.Ougi.PoisonShuriken.clip])
+		expect(Motions.BoneOugi.MutoDori).toBe(Motions.BoneClips[Motions.MeshySources.Ougi.MutoDori.clip])
+		expect(Motions.BoneOugi.Kinton).toBe(Motions.BoneClips[Motions.MeshySources.Ougi.Kinton.clip])
 		-- 公開した ID は 20 本とも別々
 		local seen = {}
 		for _, id in JIN_BONE_IDS do
@@ -1533,6 +1550,48 @@ test(
 	"刀セットの 12 項目は、公開したクリップの区間で、打つコマが判定の時刻に来て、区切りの速さが目安に収まる（#141）",
 	function()
 		expectBukiUtsu("Sekishusai", "Katana", 1)
+	end
+)
+
+test(
+	"斬馬刀セットの 12 項目は、金鬼の攻撃の速さで、打つコマが判定の時刻に来て、区切りの速さが目安に収まる（#141）",
+	function()
+		expectBukiUtsu("KanaOni", "Zanbato", (Stats.baseOf("KanaOni") :: Stats.Values).AttackSpeed)
+	end
+)
+
+test(
+	"斬馬刀セットは刀セットのクリップを遅くしただけにせず、手裏剣セットの並びとも違う（#141）",
+	function()
+		local katana = Motions.MeshySources.Bukishu.Katana
+		local zanbato = Motions.MeshySources.Bukishu.Zanbato
+		local shuriken = Motions.MeshySources.Bukishu.Shuriken
+		local sameKatana, sameShuriken = 0, 0
+		for _, kind in { "Attack", "ChargeKogeki" } do
+			for step, source in (zanbato :: any)[kind] :: { Motions.MeshySource } do
+				local clip = source.clip
+				if ((katana :: any)[kind] :: { Motions.MeshySource })[step].clip == clip then
+					sameKatana += 1
+				end
+				if ((shuriken :: any)[kind] :: { Motions.MeshySource })[step].clip == clip then
+					sameShuriken += 1
+				end
+			end
+		end
+		-- 12 項目のうち、同じ段で同じクリップなのは、地面へ叩きつける C6 くらいにする
+		expect(sameKatana <= 2).toBe(true)
+		expect(sameShuriken <= 2).toBe(true)
+		-- 重い大振りを主にする。回し払い・叩きつけ・跳んで回るクリップで 12 項目の半分以上
+		local omoi = { [238] = true, [127] = true, [397] = true }
+		local count = 0
+		for _, kind in { "Attack", "ChargeKogeki" } do
+			for _, source in (zanbato :: any)[kind] :: { Motions.MeshySource } do
+				if omoi[source.clip] then
+					count += 1
+				end
+			end
+		end
+		expect(count >= 6).toBe(true)
 	end
 )
 

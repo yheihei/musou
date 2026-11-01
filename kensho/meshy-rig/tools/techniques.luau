@@ -18,7 +18,7 @@ local Motions = require("../../../src/shared/Motions")
 
 type Timeline = { Startup: number, Active: number, Recovery: number, Advance: number }
 
-local NAMES = { Shuriken = "手裏剣", Katana = "刀" }
+local NAMES = { Shuriken = "手裏剣", Katana = "刀", Zanbato = "斬馬刀" }
 
 local list = {}
 
@@ -40,7 +40,7 @@ local function add(name: string, source: Motions.MeshySource, timeline: Timeline
 	})
 end
 
-for _, set in { "Shuriken", "Katana" } do
+for _, set in { "Shuriken", "Katana", "Zanbato" } do
 	local sources = Motions.MeshySources.Bukishu[set]
 	local bukishu = (Config.Bukishu :: any)[set]
 	local label = NAMES[set]

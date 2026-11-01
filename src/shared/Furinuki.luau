@@ -330,7 +330,7 @@ end
 -- 判定の中に収まる角度まで、Kara と Made の真ん中から両側へ広げる（突きは広げ始めの TsukiKara 倍の半径でも確かめる。その間の
 -- 半径の点は両方の点を結ぶ線の上にあるので、凸の形なら中に入る）。真ん中でも収まらないか、届く距離の無い形（直線）なら nil。
 -- hade が真なら派手な見た目の弧で、太さは役目（kaeshi が真なら返し、shime が真なら締め）の外の光の太さで確かめる
--- （芯は外の光の帯の中に入る）
+-- （芯は外の光の帯の中に入る）。決め方の Futosa は外の光と芯の太さに掛ける
 function Furinuki.koOf(
 	shape: HitShape.Shape,
 	def: Config.FurinukiKoDef,
@@ -344,7 +344,8 @@ function Furinuki.koOf(
 	end
 	local section = Config.Furinuki
 	local yaku = if hade then Furinuki.yakuOf(shime, kaeshi) else nil
-	local haba = if yaku then yaku.Haba else section.Haba
+	local futosa = def.Futosa or 1
+	local haba = (if yaku then yaku.Haba else section.Haba) * futosa
 	local hankei = todoku * section.HankeiWariai - haba / 2
 	if hankei <= haba / 2 then
 		return nil
@@ -367,7 +368,7 @@ function Furinuki.koOf(
 	if yaku then
 		local hadeSection = section.Hade
 		katachi.hade = true
-		katachi.shin = yaku.Shin
+		katachi.shin = yaku.Shin * futosa
 		katachi.yama = if ugoki == "Harai" then hadeSection.Yama else 0.5
 		katachi.saisho = hadeSection.HabaSaisho
 		katachi.zure = hadeSection.Zure

@@ -786,30 +786,32 @@ test(
 )
 
 test(
-	"刀セットの弧は12の技のどれにも出て、派手な見た目でも2層とも判定の中に収まり、判定の届く距離の近くまで届く（#141）",
+	"刀セットと斬馬刀セットの弧は12の技のどれにも出て、派手な見た目でも2層とも判定の中に収まり、判定の届く距離の近くまで届く（#141）",
 	function()
-		for _, action in { "Attack", "ChargeKogeki" } do
-			for step = 1, 6 do
-				local timeline = timelineOf(action, step, "Katana")
-				local yotei = Furinuki.of("Sekishusai", action, step, nil, true) :: Furinuki.Yotei
-				expect(yotei ~= nil).toBe(true)
-				expect(#yotei.ko > 0).toBe(true)
-				for _, ko in yotei.ko do
-					local katachi = ko.katachi
-					local shape = HitShape.fromDef(hitsOf(timeline)[ko.hit].Shape, Config.Hitbox.Height)
-					expect(katachi.hankei + katachi.haba / 2).toBeNear(
-						(Furinuki.todokuOf(shape) :: number) * SECTION.HankeiWariai
-					)
-					local kara = katachi.tsukiKara :: number
-					local scales = if katachi.ugoki == "Tsuki" then { kara, (kara + 1) / 2, 1 } else { 1 }
-					for _, scale in scales do
-						for _, sou in { "Kasa", "Shin" } :: { Furinuki.Sou } do
-							local soto = hadeObiNoSoto(shape, katachi, sou, scale)
-							if soto then
-								error(
-									`Katana {action} {step} の判定 {ko.hit} の弧の {soto} が判定の外に出る`,
-									0
-								)
+		for bukishu, characterId in { Katana = "Sekishusai", Zanbato = "KanaOni" } do
+			for _, action in { "Attack", "ChargeKogeki" } do
+				for step = 1, 6 do
+					local timeline = timelineOf(action, step, bukishu)
+					local yotei = Furinuki.of(characterId, action, step, nil, true) :: Furinuki.Yotei
+					expect(yotei ~= nil).toBe(true)
+					expect(#yotei.ko > 0).toBe(true)
+					for _, ko in yotei.ko do
+						local katachi = ko.katachi
+						local shape = HitShape.fromDef(hitsOf(timeline)[ko.hit].Shape, Config.Hitbox.Height)
+						expect(katachi.hankei + katachi.haba / 2).toBeNear(
+							(Furinuki.todokuOf(shape) :: number) * SECTION.HankeiWariai
+						)
+						local kara = katachi.tsukiKara :: number
+						local scales = if katachi.ugoki == "Tsuki" then { kara, (kara + 1) / 2, 1 } else { 1 }
+						for _, scale in scales do
+							for _, sou in { "Kasa", "Shin" } :: { Furinuki.Sou } do
+								local soto = hadeObiNoSoto(shape, katachi, sou, scale)
+								if soto then
+									error(
+										`{bukishu} {action} {step} の判定 {ko.hit} の弧の {soto} が判定の外に出る`,
+										0
+									)
+								end
 							end
 						end
 					end
@@ -823,5 +825,40 @@ test(
 		expect((Furinuki.of("Sekishusai", "ChargeKogeki", 6, nil, true) :: Furinuki.Yotei).ko[1].katachi.men).toBe(
 			"Tate"
 		)
+	end
+)
+
+test(
+	"金鬼の弧は判定の半径まで広がり、払いは扇のほぼ全部を通り、太さは刃より太く、石舟斎より遠い（#141）",
+	function()
+		for _, action in { "Attack", "ChargeKogeki" } do
+			for step = 1, 6 do
+				local timeline = timelineOf(action, step, "Zanbato")
+				local kanaOni = Furinuki.of("KanaOni", action, step, nil, true) :: Furinuki.Yotei
+				local sekishusai = Furinuki.of("Sekishusai", action, step, nil, true) :: Furinuki.Yotei
+				for _, ko in kanaOni.ko do
+					local katachi = ko.katachi
+					local hit = hitsOf(timeline)[ko.hit]
+					local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
+					local todoku = Furinuki.todokuOf(shape) :: number
+					-- 帯の外の縁は判定の半径の HankeiWariai 倍で、12 スタッドより先
+					expect(katachi.hankei + katachi.haba / 2).toBeNear(todoku * SECTION.HankeiWariai)
+					expect(katachi.hankei + katachi.haba / 2 >= 11.9).toBe(true)
+					expect(katachi.haba).toBeNear(Furinuki.yakuOf(ko.shime, ko.kaeshi).Haba * 1.5)
+					expect(katachi.shin :: number).toBeNear(Furinuki.yakuOf(ko.shime, ko.kaeshi).Shin * 1.5)
+					-- 外の縁は同じ技の石舟斎の弧より先か同じ（C6 はどちらも奥行き 14）
+					local seki = sekishusai.ko[1].katachi
+					expect(katachi.hankei + katachi.haba / 2 >= seki.hankei + seki.haba / 2 - 1e-9).toBe(true)
+					-- 水平の払いは、扇の角度の 8 割以上を通る
+					if katachi.men == "Yoko" and hit.Shape.Kind == "Sector" then
+						local kaku = math.abs(katachi.made - katachi.kara)
+						expect(kaku >= (hit.Shape.Angle :: number) * 0.8).toBe(true)
+					end
+				end
+			end
+		end
+		-- 太さを指定しない弧は今までの太さ（刃と石舟斎）
+		local jin = (Furinuki.of("Jin", "Attack", 1, nil, true) :: Furinuki.Yotei).ko[1]
+		expect(jin.katachi.haba).toBeNear(HADE.Yaku.Ren.Haba)
 	end
 )

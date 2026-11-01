@@ -135,6 +135,52 @@ test(
 		expect(mount.ichi).toBe(nigiri.ichi)
 		-- 手裏剣は今までの握りのまま
 		expect(Buki.boneMountOf("Shuriken")).toBe(nil)
+		-- 牛刀も同じ作りの握りで、長い分だけ前へ寝かせる
+		local gyuto = Buki.boneMountOf("Gyuto") :: Buki.BoneMount
+		expect(gyuto.mae.y < mount.mae.y).toBe(true)
+		expect(gyuto.mae.y > 0).toBe(true)
+	end
+)
+
+test(
+	"牛刀は全長 8〜9 スタッドの幅広の刃で、切っ先が前（-Z）、峰が上（+Y）（#141）",
+	function()
+		local model = load("Gyuto")
+		local handle = childNamed(model, Buki.HANDLE) :: Node
+		local grip = childNamed(handle, Buki.GRIP) :: Node
+		local gripZ = ((grip.Properties :: any).CFrame.CFrame.position)[3]
+		local minZ, maxZ, minY, maxY = math.huge, -math.huge, math.huge, -math.huge
+		for _, part in model.Children or {} do
+			local properties = part.Properties :: any
+			local position = properties.CFrame.CFrame.position
+			local orientation = properties.CFrame.CFrame.orientation
+			local size = properties.Size
+			-- 部品の8つの角
+			for _, sx in { -1, 1 } do
+				for _, sy in { -1, 1 } do
+					for _, sz in { -1, 1 } do
+						local corner = { sx * size[1] / 2, sy * size[2] / 2, sz * size[3] / 2 }
+						local y = position[2]
+						local z = position[3]
+						for axis = 1, 3 do
+							y += orientation[2][axis] * corner[axis]
+							z += orientation[3][axis] * corner[axis]
+						end
+						minZ, maxZ = math.min(minZ, z), math.max(maxZ, z)
+						minY, maxY = math.min(minY, y), math.max(maxY, y)
+					end
+				end
+			end
+		end
+		local length = maxZ - minZ
+		expect(length >= 8 and length <= 9).toBe(true)
+		-- 刃の幅は体の幅（2）に近く、刃の側（-Y）へ張り出す
+		expect(maxY - minY >= 1.4).toBe(true)
+		expect(-minY > maxY).toBe(true)
+		-- 握りから切っ先までが、握りから柄尻までより十分に長い
+		expect(gripZ - minZ >= 6.5).toBe(true)
+		expect(maxZ - gripZ <= 2).toBe(true)
+		expect(Buki.names.Gyuto).toBe("牛刀")
 	end
 )
 

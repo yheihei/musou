@@ -1178,7 +1178,7 @@ end)
 
 test("Config の行動のタイムラインは長さが正で、受付は行動の中にある", function()
 	local all = {}
-	for _, set in { Config.Bukishu.Shuriken, Config.Bukishu.Katana } do
+	for _, set in { Config.Bukishu.Shuriken, Config.Bukishu.Katana, Config.Bukishu.Zanbato } do
 		for _, timeline in set.Attack do
 			table.insert(all, timeline)
 		end

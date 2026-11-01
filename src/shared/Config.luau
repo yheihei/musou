@@ -170,6 +170,7 @@ export type BukishuSection = {
 	Shuriken: BukishuDef,
 	Katana: BukishuDef,
 	Doku: BukishuDef,
+	Zanbato: BukishuDef,
 }
 
 export type ActionSection = {
@@ -375,7 +376,7 @@ export type FurinukiKoHadeDef = {
 -- Kara と Made は判定の向きからの角度（度。Yoko は右が正、Tate は上が正で 90 が真上・180 が真後ろ）。判定の中に収まらない分は
 -- Furinuki.koOf が真ん中の側へ縮める。Takasa は判定の原点（体の中心）からの高さ（スタッド）。
 -- Shime が真なら、その判定の最後の回（繰り返さない判定はその1回）を締めの一閃にする。Kaeshi が真なら、ガードカウンターの返しの
--- 弧にする（役目 Kaeshi。#56）。Hade は派手な見た目でだけ替える値
+-- 弧にする（役目 Kaeshi。#56）。Futosa は帯の太さの倍率（省くと 1。牛刀の幅広の刃。#141）。Hade は派手な見た目でだけ替える値
 -- （どれも派手な見た目の Furinuki 節の Hade でだけ見て、今までの見た目は見ない）
 export type FurinukiKoDef = {
 	Hit: number,
@@ -387,6 +388,7 @@ export type FurinukiKoDef = {
 	Takasa: number?,
 	Shime: boolean?,
 	Kaeshi: boolean?,
+	Futosa: number?,
 	Hade: FurinukiKoHadeDef?,
 }
 
@@ -2236,6 +2238,276 @@ local Config: Config = {
 				},
 			},
 		},
+		-- 斬馬刀セット（金鬼。#141 の PM判断 2026-11-01 16:07）。とても広い間合いで群れをまとめて払う。発生は刀より少し長く、前進は小さく、
+		-- 受付は刀より少し後（金鬼の攻撃の速さ 0.8 でさらに 1.25 倍）。倍率は刀と同じ程度（金鬼は攻撃力が高い）。
+		-- 判定は牛刀の切っ先（体から約 9 スタッド）と、その先の弧の届く所に合わせた。
+		-- 斬る判定は右手の軌跡と判定の届く所までの弧で、地面を叩く球は衝撃の輪で見せる。値は GLB からの見積もりで、画面で詰める
+		Zanbato = {
+			-- 入力への応答は刃と刀のまま（#99 の PM判断 2026-10-23 の仮値と同じ）
+			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
+			Attack = {
+				-- 1段目 左から低く大きく払う
+				{
+					Startup = 0.08,
+					Active = 0.1,
+					Recovery = 0.22,
+					CancelFrom = 0.32,
+					Advance = 0.5,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 10,
+							Mitame = "Kiseki",
+						},
+					},
+				},
+				-- 2段目 右から低く払い返す
+				{
+					Startup = 0.08,
+					Active = 0.1,
+					Recovery = 0.22,
+					CancelFrom = 0.32,
+					Advance = 0.5,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 10,
+							Mitame = "Kiseki",
+						},
+					},
+				},
+				-- 3段目 頭の上から地面へ叩きつける
+				{
+					Startup = 0.12,
+					Active = 0.1,
+					Recovery = 0.26,
+					CancelFrom = 0.37,
+					Advance = 0.5,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 14, Width = 14, Height = 20 },
+							Power = 1.2,
+							Reaction = "Flinch",
+							Knockback = 14,
+							Mitame = "Kiseki",
+						},
+					},
+				},
+				-- 4段目 低い所から右上へ大きく払い上げる
+				{
+					Startup = 0.1,
+					Active = 0.12,
+					Recovery = 0.22,
+					CancelFrom = 0.36,
+					Advance = 1,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 14, Angle = 220 },
+							Power = 1.2,
+							Reaction = "Flinch",
+							Knockback = 12,
+							Mitame = "Kiseki",
+						},
+					},
+				},
+				-- 5段目 低く回って周りを薙ぐ
+				{
+					Startup = 0.1,
+					Active = 0.14,
+					Recovery = 0.26,
+					CancelFrom = 0.42,
+					Advance = 0.5,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 14, Angle = 360 },
+							Power = 1.2,
+							Reaction = "Flinch",
+							Knockback = 12,
+							Mitame = "Kiseki",
+						},
+					},
+				},
+				-- 6段目 跳んで右前へ叩き下ろし、着地の衝撃で周りを吹き飛ばす
+				{
+					Startup = 0.18,
+					Active = 0.1,
+					Recovery = 0.5,
+					CancelFrom = 0.7,
+					Advance = 1,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 14, Width = 14, Height = 20 },
+							Power = 1.8,
+							Reaction = "Knockback",
+							Knockback = 45,
+							Mitame = "Kiseki",
+						},
+						{
+							Shape = { Kind = "Sphere", Radius = 13 },
+							Delay = 0.05,
+							Power = 0.5,
+							Reaction = "Knockback",
+							Knockback = 40,
+							Mitame = "Shogeki",
+						},
+					},
+				},
+			},
+			ChargeKogeki = {
+				-- C1 頭の上まで大きく振りかぶってから、前の群れを低く払い飛ばす
+				{
+					Startup = 0.24,
+					Active = 0.1,
+					Recovery = 0.46,
+					CancelFrom = 0.74,
+					Advance = 2,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 14, Angle = 200 },
+							Power = 2.2,
+							Reaction = "Knockback",
+							Knockback = 50,
+							Mitame = "Kiseki",
+						},
+					},
+				},
+				-- C2 前の群れを振り上げて打ち上げる
+				{
+					Startup = 0.16,
+					Active = 0.1,
+					Recovery = 0.5,
+					CancelFrom = 0.76,
+					Advance = 0.5,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 13, Angle = 140, Height = 20 },
+							Power = 1.7,
+							Reaction = "Launch",
+							Knockback = 55,
+							Mitame = "Kiseki",
+						},
+					},
+				},
+				-- C3 低く払って打ち上げ、回って跳び、上から追い打ちする
+				{
+					Startup = 0.16,
+					Active = 0.52,
+					Recovery = 0.4,
+					CancelFrom = 1.08,
+					Advance = 0.5,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
+							Power = 1.3,
+							Reaction = "Launch",
+							Knockback = 45,
+							Mitame = "Kiseki",
+						},
+						{
+							Shape = { Kind = "Box", Range = 13, Width = 14, Height = 20 },
+							Delay = 0.12,
+							Repeat = 3,
+							Interval = 0.12,
+							Power = 0.5,
+							Reaction = "Launch",
+							Knockback = 20,
+							Mitame = "Kiseki",
+						},
+					},
+				},
+				-- C4 その場で回って周りを吹き飛ばす
+				{
+					Startup = 0.24,
+					Active = 0.12,
+					Recovery = 0.5,
+					CancelFrom = 0.86,
+					Advance = 0,
+					InPlace = true,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 15, Angle = 360 },
+							Power = 1.9,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Mitame = "Kiseki",
+						},
+					},
+				},
+				-- C5 重い連撃の後に大きく払い飛ばす（刀より回数を減らし、1回を広くした）
+				{
+					Startup = 0.16,
+					Active = 0.52,
+					Recovery = 0.4,
+					CancelFrom = 1.08,
+					Advance = 1,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 14, Angle = 200 },
+							Repeat = 3,
+							Interval = 0.16,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Knockback = 6,
+							Mitame = "Kiseki",
+						},
+						{
+							Shape = { Kind = "Sector", Radius = 15, Angle = 240 },
+							Delay = 0.5,
+							Power = 1.6,
+							Reaction = "Knockback",
+							Knockback = 50,
+							Mitame = "Kiseki",
+						},
+					},
+				},
+				-- C6 大きく振りかぶって地面へ叩きつけ、衝撃で周りも吹き飛ばす
+				{
+					Startup = 0.32,
+					Active = 0.2,
+					Recovery = 0.62,
+					CancelFrom = 1.14,
+					Advance = 1.5,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 14, Width = 14, Height = 24 },
+							Power = 3,
+							Reaction = "Knockback",
+							Knockback = 65,
+							Mitame = "Kiseki",
+						},
+						{
+							Shape = { Kind = "Sphere", Radius = 15 },
+							Delay = 0.1,
+							Power = 1.5,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Mitame = "Shogeki",
+						},
+					},
+				},
+			},
+			-- ジャンプ攻撃 落ちながら叩きつけ、着地の衝撃で周りを吹き飛ばす。判定の半径に広がる地面の輪で見せる
+			JumpAttack = {
+				Startup = 0.14,
+				Active = 0.1,
+				Recovery = 0.36,
+				CancelFrom = 0.52,
+				Advance = 0,
+				Hits = {
+					{
+						Shape = { Kind = "Sphere", Radius = 12 },
+						Power = 1.8,
+						Reaction = "Knockback",
+						Knockback = 38,
+						Mitame = "Shogeki",
+					},
+				},
+			},
+		},
 		-- 毒の武器種（酉花。#141 の PM判断 2026-11-01 16:07）。手裏剣セットと同じ判定の写しに、C4〜C6 の毒を足す（ファイルの終わりで作る）
 		Doku = nil :: any,
 	},
@@ -2611,8 +2883,13 @@ local Config: Config = {
 				ChargeKogeki = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
 				GuardCounter = { [1] = true },
 			},
-			-- 刀セットも同じ並びで締める（#141）
+			-- 刀セットと斬馬刀セットも同じ並びで締める（#141）
 			Katana = {
+				Attack = { [6] = true },
+				ChargeKogeki = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
+				GuardCounter = { [1] = true },
+			},
+			Zanbato = {
 				Attack = { [6] = true },
 				ChargeKogeki = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
 				GuardCounter = { [1] = true },
@@ -3210,6 +3487,199 @@ local Config: Config = {
 					},
 				},
 				-- ガードカウンター（段は GuardCounter.STEP）。受けた構えから1段目の斬りに合わせ、前の扇を内から外へ広げる
+				GuardCounter = {
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },
+					},
+				},
+			},
+			-- 斬馬刀セット（金鬼。#141）。弧を判定の半径まで広げ、太さ（Futosa）で牛刀の幅と重さを見せる
+			Zanbato = {
+				Attack = {
+					-- 1段目 左の上から前の低い所を通って右へ払う
+					[1] = {
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = -100,
+							Made = 100,
+							Katamuki = -10,
+							Takasa = 0,
+							Futosa = 1.5,
+						},
+					},
+					-- 2段目 右から前の低い所を通って左へ払い返す
+					[2] = {
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = 100,
+							Made = -100,
+							Katamuki = -6,
+							Takasa = 0.2,
+							Futosa = 1.5,
+						},
+					},
+					-- 3段目 頭の上から前の地面へ縦に叩きつける。切っ先は少し左へ落ちる
+					[3] = {
+						{
+							Hit = 1,
+							Men = "Tate",
+							Ugoki = "Harai",
+							Kara = 80,
+							Made = -15,
+							Takasa = 0,
+							Futosa = 1.5,
+							Hade = { Kara = 60, Takasa = -0.5, Mawashi = -25 },
+						},
+					},
+					-- 4段目 左の低い所から右の上へ払い上げる
+					[4] = {
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = -110,
+							Made = 110,
+							Katamuki = 12,
+							Takasa = 0.5,
+							Futosa = 1.5,
+						},
+					},
+					-- 5段目 右から後ろを回って低く一周する
+					[5] = {
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = 180,
+							Made = -180,
+							Takasa = -0.5,
+							Futosa = 1.5,
+						},
+					},
+					-- 6段目 頭の上から右前の地面へ縦に叩き下ろす。連撃の締め。着地の衝撃の球は地面の輪で、弧は出さない
+					[6] = {
+						{
+							Hit = 1,
+							Men = "Tate",
+							Ugoki = "Harai",
+							Kara = 90,
+							Made = -15,
+							Takasa = 0,
+							Shime = true,
+							Futosa = 1.5,
+							Hade = { Kara = 60, Takasa = -0.5, Mawashi = 25 },
+						},
+					},
+				},
+				ChargeKogeki = {
+					-- C1 左の上から前の低い所を通って右へ大きく払う。締め
+					[1] = {
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = -100,
+							Made = 100,
+							Katamuki = -10,
+							Takasa = 0,
+							Shime = true,
+							Futosa = 1.5,
+						},
+					},
+					-- C2 前の低い所から上へ縦に振り上げる。締め
+					[2] = {
+						{
+							Hit = 1,
+							Men = "Tate",
+							Ugoki = "Harai",
+							Kara = -15,
+							Made = 70,
+							Takasa = 0,
+							Shime = true,
+							Futosa = 1.5,
+							Hade = { Mawashi = 20 },
+						},
+					},
+					-- C3 低く払って打ち上げ、追い打ちの3回は頭の上から右前へ叩く。最後の追い打ちが締め
+					[3] = {
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = -100,
+							Made = 100,
+							Takasa = -0.5,
+							Futosa = 1.5,
+						},
+						{
+							Hit = 2,
+							Men = "Tate",
+							Ugoki = "Harai",
+							Kara = 80,
+							Made = -10,
+							Takasa = 0,
+							Shime = true,
+							Futosa = 1.5,
+							Hade = { Kara = 60, Takasa = -0.5, Mawashi = 25 },
+						},
+					},
+					-- C4 右から後ろを回って一周する。締め
+					[4] = {
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = 180,
+							Made = -180,
+							Takasa = 0,
+							Shime = true,
+							Futosa = 1.5,
+						},
+					},
+					-- C5 重い連撃は左から右へ、締めはさらに広く左から右へ払う
+					[5] = {
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = -100,
+							Made = 100,
+							Katamuki = 8,
+							Takasa = 0.2,
+							Futosa = 1.5,
+						},
+						{
+							Hit = 2,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = -120,
+							Made = 120,
+							Katamuki = 8,
+							Takasa = 0.2,
+							Shime = true,
+							Futosa = 1.5,
+						},
+					},
+					-- C6 頭の上から前の地面へ縦に叩きつける。衝撃の球は地面の輪で、弧は出さない
+					[6] = {
+						{
+							Hit = 1,
+							Men = "Tate",
+							Ugoki = "Harai",
+							Kara = 100,
+							Made = -15,
+							Takasa = 0,
+							Shime = true,
+							Futosa = 1.5,
+							Hade = { Kara = 65, Takasa = -0.5, Mawashi = -25 },
+						},
+					},
+				},
+				-- ガードカウンター（段は GuardCounter.STEP）。判定は武器種で共通の前の扇で、受けた構えから左の上を払い下ろすのに合わせる
 				GuardCounter = {
 					[1] = {
 						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },

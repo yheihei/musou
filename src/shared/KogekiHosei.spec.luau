@@ -261,7 +261,8 @@ test(
 -- 武器種ごとの地上の攻撃（通常攻撃の段とチャージ攻撃）の段を、名前（Attack 3・ChargeKogeki 4 など）と組にして並べる
 local function groundSteps(): { { name: string, bukishu: Config.BukishuDef, timeline: Config.ActionTimeline } }
 	local list = {}
-	local sets: { [string]: Config.BukishuDef } = { Shuriken = Config.Bukishu.Shuriken, Katana = Config.Bukishu.Katana }
+	local sets: { [string]: Config.BukishuDef } =
+		{ Shuriken = Config.Bukishu.Shuriken, Katana = Config.Bukishu.Katana, Zanbato = Config.Bukishu.Zanbato }
 	for bukishuName, bukishu in sets do
 		for group, steps in { Attack = bukishu.Attack, ChargeKogeki = bukishu.ChargeKogeki } do
 			for index, timeline in steps do

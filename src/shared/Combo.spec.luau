@@ -77,7 +77,7 @@ local function comboDuration(characterId: string): number
 end
 
 test("どの武器種も通常攻撃は6段、チャージ攻撃は C1〜C6 の6つ", function()
-	for _, bukishu in { "Shuriken", "Katana" } do
+	for _, bukishu in { "Shuriken", "Katana", "Zanbato" } do
 		expect(#(Config.Bukishu :: any)[bukishu].Attack).toBe(6)
 		expect(#(Config.Bukishu :: any)[bukishu].ChargeKogeki).toBe(6)
 	end
@@ -109,7 +109,7 @@ test(
 )
 
 test("どの武器種もジャンプ攻撃は1回の叩きつけで、周りの敵を吹き飛ばす", function()
-	for _, bukishu in { "Shuriken", "Katana" } do
+	for _, bukishu in { "Shuriken", "Katana", "Zanbato" } do
 		local jumpAttack = ((Config.Bukishu :: any)[bukishu] :: Config.BukishuDef).JumpAttack
 		local hits = ActionState.hits(jumpAttack)
 		expect(#hits).toBe(1)
@@ -120,7 +120,7 @@ test("どの武器種もジャンプ攻撃は1回の叩きつけで、周りの�
 end)
 
 test("C2 と C3 は打ち上げ、C1 と C4 は吹き飛ばす", function()
-	for _, bukishu in { "Shuriken", "Katana" } do
+	for _, bukishu in { "Shuriken", "Katana", "Zanbato" } do
 		local list = (Config.Bukishu :: any)[bukishu].ChargeKogeki :: { Config.ActionTimeline }
 		expect((list[1].Hits :: { Config.HitDef })[1].Reaction).toBe("Knockback")
 		expect((list[2].Hits :: { Config.HitDef })[1].Reaction).toBe("Launch")
@@ -167,6 +167,53 @@ test("金鬼の6段は石舟斎の6段より長くかかる", function()
 	expect(comboDuration("KanaOni") > comboDuration("Sekishusai")).toBe(true)
 end)
 
+-- 判定の水平の届く距離（箱は奥行き、扇と球は半径）と、横の広がり（箱は幅、扇は半径と角度の幅、球は直径）
+local function reachOf(shape: Config.ShapeDef): (number, number)
+	if shape.Kind == "Box" then
+		return shape.Range :: number, shape.Width :: number
+	elseif shape.Kind == "Sector" then
+		local radius, angle = shape.Radius :: number, shape.Angle :: number
+		local half = math.rad(math.min(angle, 180) / 2)
+		return radius, 2 * radius * math.sin(half)
+	end
+	return shape.Radius :: number, 2 * (shape.Radius :: number)
+end
+
+test(
+	"金鬼の斬馬刀は、どの段も石舟斎の刀と同じかより遠くまで広く届き、発生は短くならず、前進は大きくならず、受付は少しだけ後（#141）",
+	function()
+		local katana, zanbato = Config.Bukishu.Katana, Config.Bukishu.Zanbato
+		for _, kind in { "Attack", "ChargeKogeki" } do
+			for step, timeline in (zanbato :: any)[kind] :: { Config.ActionTimeline } do
+				local label = `Zanbato {kind} {step}`
+				local base = ((katana :: any)[kind] :: { Config.ActionTimeline })[step]
+				local range, width = reachOf((timeline.Hits :: { Config.HitDef })[1].Shape)
+				local baseRange = reachOf((base.Hits :: { Config.HitDef })[1].Shape)
+				-- 縦に叩く箱も幅 14 で、刀の細い突きや箱より広い
+				if range < 13 or range < baseRange or width < 14 then
+					error(`{label} の判定が狭い（奥行き {range}、幅 {width}）`, 0)
+				end
+				expect(timeline.Startup >= base.Startup).toBe(true)
+				expect(timeline.Advance <= base.Advance).toBe(true)
+				-- 受付は攻撃の速さで割る前の値で、刀の 1.1 倍まで（金鬼はこの上に 1.25 倍）
+				expect(timeline.CancelFrom <= base.CancelFrom * 1.1 + 1e-9).toBe(true)
+				-- 倍率の合計は刀の 1 割増しまで（金鬼は攻撃力が高い）
+				local function total(list: { Config.HitDef }): number
+					local sum = 0
+					for _, hit in list do
+						sum += hit.Power * (hit.Repeat or 1)
+					end
+					return sum
+				end
+				if total(timeline.Hits :: { Config.HitDef }) > total(base.Hits :: { Config.HitDef }) * 1.1 + 1e-9 then
+					error(`{label} の倍率の合計が刀より大きい`, 0)
+				end
+			end
+		end
+		expect(Stats.baseOf("KanaOni").AttackSpeed).toBe(0.8)
+	end
+)
+
 test("技の判定は形ごとの寸法を持ち、持続の間に出て、受付は行動の中にある", function()
 	local required = {
 		Box = { "Range", "Width" },
@@ -176,7 +223,7 @@ test("技の判定は形ごとの寸法を持ち、持続の間に出て、受�
 		Ring = { "Radius" },
 	}
 	local all: { Config.ActionTimeline } = {}
-	for _, bukishu in { "Shuriken", "Katana" } do
+	for _, bukishu in { "Shuriken", "Katana", "Zanbato" } do
 		local set = (Config.Bukishu :: any)[bukishu] :: Config.BukishuDef
 		for _, timeline in set.Attack do
 			table.insert(all, timeline)
