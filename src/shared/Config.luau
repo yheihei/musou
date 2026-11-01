@@ -212,12 +212,10 @@ export type DamageSection = {
 	GetUpInvulnerable: number,
 }
 
--- 派手な版の命中の火花1種（#49 の PM判断 2026-10-30 23:32。決め方は HibanaHade.luau、描くのは Combat/Vfx）。
--- Shin は芯の閃光（Neon の玉）の直径、Kasa は芯の外の淡い光の直径（0 なら出さない）、Suji は攻撃の向きへ散る筋の数で、
--- 長さは SujiMijikai から SujiNagai まで、攻撃の向きから左右へ SujiHiraki 度まで開く。Issen は当たった体を横切る一閃の長さの
--- 上限（0 なら出さない）で、判定の形の中だけに引き、形の中が IssenSaisho より短ければ体の上に IssenSaisho だけ引く。
--- IssenKasa は一閃の芯に重ねる淡い光の幅（Kasa の色と透明度）、IssenKatamuki は一閃を水平から傾ける角度（度。左右は当たりごとに選ぶ）。
--- 大きさと長さと幅はスタッド、Nokori は残す秒、Toumei は透明度、Iro は色（0〜255 の赤・緑・青）
+-- 派手な版の命中の光1種（#49 の PM判断 2026-10-30 23:32。決め方は HibanaHade.luau、描くのは Combat/Vfx）。
+-- Shin は芯の閃光（Neon の玉）の直径、Kasa は芯の外の淡い光の直径（0 なら出さない）。大きさはスタッド、Nokori は残す秒、
+-- Toumei は透明度、Iro は色（0〜255 の赤・緑・青）。前は攻撃の向きへ散る筋と体を横切る一閃（棒の線）も出したが、
+-- #49 の PM判断 2026-11-01 09:40（本人「敵に攻撃を与えた時の、線みたいなのが不自然」）で消した
 export type HibanaHadeDef = {
 	Shin: number,
 	ShinNokori: number,
@@ -226,24 +224,10 @@ export type HibanaHadeDef = {
 	KasaToumei: number,
 	KasaNokori: number,
 	KasaIro: { number },
-	Suji: number,
-	SujiMijikai: number,
-	SujiNagai: number,
-	SujiHaba: number,
-	SujiHiraki: number,
-	SujiNokori: number,
-	SujiIro: { number },
-	Issen: number,
-	IssenSaisho: number,
-	IssenHaba: number,
-	IssenKasa: number,
-	IssenKatamuki: number,
-	IssenNokori: number,
-	IssenIro: { number },
 }
 
 -- 派手な版の C4 の締めの火花で、締めの火花（Shime）から替える芯の直径 Shin・残す秒 ShinNokori・暈の直径 Kasa（0 なら出さない）。
--- 筋・一閃・色は Shime のまま
+-- 色は Shime のまま
 export type KemuriHibanaDef = {
 	Shin: number,
 	ShinNokori: number,
@@ -254,7 +238,7 @@ export type KemuriHibanaDef = {
 -- HajimeOkisa スタッドから半径の Okisa 倍まで膨らむ。内の濃い玉（Uchi 個）は UchiKyori 倍まで、直径は UchiOkisa 倍まで。
 -- どの玉も、縁が中心（刃の体）から Nuke スタッドより内へ入らない距離に置く（足りなければ外へずらす）。
 -- 芯は地面から ShinTakasa の所の閃光で、直径 ShinHajime スタッドから半径の Shin 倍まで膨らんで ShinNokori 秒で消える。
--- 筋（Suji 本）は芯から外へ散る細い棒で、長さは半径の SujiNagasa 倍。外の玉は Nokori 秒、内の玉は UchiNokori 秒で消える。
+-- 外の玉は Nokori 秒、内の玉は UchiNokori 秒で消える（芯から散る筋は #49 の PM判断 2026-11-01 09:40 で消した）。
 -- Hibana があれば、C4 の締めの火花の芯と暈をそれに替える（無ければ Shime のまま）
 export type KemuriHadeDef = {
 	Tama: number,
@@ -278,17 +262,11 @@ export type KemuriHadeDef = {
 	ShinTakasa: number,
 	ShinNokori: number,
 	ShinIro: { number },
-	Suji: number,
-	SujiNagasa: number,
-	SujiHaba: number,
-	SujiNokori: number,
-	SujiIro: { number },
 }
 
 -- 派手な版の C6 の締めの衝撃（#49）。地面の輪（Wa 本の棒、径の向きの幅 Haba・厚み Atsumi）は判定の半径の Hajime 倍から、
 -- 外の縁が判定の半径に来るまで Nokori 秒で広がって消える。後を追う細い輪（Nami 本、幅 NamiHaba）は NamiOkure 秒遅れて、
--- 外の縁が半径の NamiSoto 倍まで。一閃は体の中心の高さで正面に直交して左右へ半径の Issen 倍まで延びる線（芯の太さ IssenHaba、
--- 重ねる淡い光の幅 IssenKasa）で、IssenNokori 秒で細くなって消える
+-- 外の縁が半径の NamiSoto 倍まで（体の中心の高さの一閃は #49 の PM判断 2026-11-01 09:40 で消した）
 export type ShogekiHadeDef = {
 	Wa: number,
 	Haba: number,
@@ -303,13 +281,6 @@ export type ShogekiHadeDef = {
 	NamiToumei: number,
 	NamiIro: { number },
 	NamiOkure: number,
-	Issen: number,
-	IssenHaba: number,
-	IssenKasa: number,
-	IssenKasaToumei: number,
-	IssenNokori: number,
-	IssenIro: { number },
-	IssenKasaIro: { number },
 }
 
 -- 派手な版の投げた手裏剣の残光（#49）。手裏剣の後ろへ Nagasa スタッド（締めの判定の手裏剣は ShimeNagasa）まで延び、
@@ -324,35 +295,21 @@ export type ZankoDef = {
 	ShimeIro: { number },
 }
 
--- 命中の線の版が Hikari・Tobichiri のときの締めの当たりの光（#49 の PM判断 2026-11-01 08:58「finishers get one stronger short
--- accent, not a full bright burst per victim」）。判定ごとの最初の1体だけ締めの火花（Shime）の芯と暈を出し、ほかの体は芯の直径
--- ShimeShin・残す秒 ShimeShinNokori だけにする（暈は出さない）
-export type HikariDef = {
-	ShimeShin: number,
-	ShimeShinNokori: number,
-}
-
--- 命中の線の版が Tobichiri のときの、外へ飛んで細りながら消える短い火花1種（#49 の PM判断 2026-11-01 08:58）。Kazu 本を、
--- 攻撃の向きを Kijun 度回した向き（180 で攻撃元の側へ跳ね返る。攻撃の向きのままだと当たった体の中へ飛んで隠れた）から
--- 左右へ Hiraki 度まで（180 なら全周）・上へ AgeShita〜AgeUe 度の乱れた向きへ、KyoriMijikai〜KyoriNagai
--- スタッドまで減速しながら飛ばし、Nokori 秒で消す。先の幅 Futosa から後ろの端で幅 0 の尖った線で、後ろの端は全体の秒の
--- Okure の割合だけ遅れて追い、着くときに長さ 0 になる（HibanaHade.tobichiriOf）。描くのはクライアントの HibanaController
-export type TobichiriDef = {
-	Kazu: number,
-	Kijun: number,
-	Hiraki: number,
-	AgeShita: number,
-	AgeUe: number,
-	KyoriMijikai: number,
-	KyoriNagai: number,
-	Nokori: number,
+-- 命中の波紋1種（#49 の PM判断 2026-11-01 09:40。本人「線みたいなのが不自然」「光るのはいい」、表現は開発に任された）。
+-- 当たった所に、カメラへ向けた細い輪を、半径 Hajime から Owari スタッドまで減速しながら Nokori 秒で広げ、線の太さ Futosa
+-- ピクセルから細くしながら透明にして消す（HibanaHade.hamonOf）。Akarusa は光の強さ（BillboardGui の Brightness）、Iro は色。
+-- 描くのはクライアントの HibanaController
+export type HamonDef = {
+	Hajime: number,
+	Owari: number,
 	Futosa: number,
-	Okure: number,
+	Nokori: number,
+	Akarusa: number,
 	Iro: { number },
 }
 
 -- 刃の攻撃の派手な版の見た目（#49）。ShimeWaza は締めの判定を持つ技（武器種・行動・段）。KemuriKyu は C4 の煙玉と締めの火花の
--- 重なりを抑える前の版（見比べに残す）
+-- 重なりを抑える前の版（見比べに残す）。Shime は締めの判定ごとの最初の1体の強い光、ShimeKo はほかの体の光、Hamon は命中の波紋
 export type HibanaHadeSection = {
 	ShimeWaza: { [string]: { [string]: { [number]: boolean } } },
 	Tsujo: HibanaHadeDef,
@@ -361,8 +318,8 @@ export type HibanaHadeSection = {
 	KemuriKyu: KemuriHadeDef,
 	Shogeki: ShogekiHadeDef,
 	Zanko: ZankoDef,
-	Hikari: HikariDef,
-	Tobichiri: { Tsujo: TobichiriDef, Shime: TobichiriDef, Akusento: TobichiriDef, Kemuri: TobichiriDef },
+	ShimeKo: HibanaHadeDef,
+	Hamon: { Tsujo: HamonDef, Shime: HamonDef, Akusento: HamonDef, Kemuri: HamonDef },
 }
 
 export type HitboxSection = {
@@ -2561,15 +2518,17 @@ local Config: Config = {
 	},
 
 	-- 刃の攻撃の見た目の派手な版（#49 の PM判断 2026-10-30 23:32「刃の軌跡を、さらに派手でスタイリッシュに仕上げる」）。
-	-- サーバーが出す命中の火花・締めの一閃・C4 の煙玉の炸裂の芯・C6 の締めの衝撃の輪と一閃（Combat/Vfx）と、クライアントが出す
-	-- 投げた手裏剣の残光（NageShurikenController）。workspace の Attribute の KisekiHade が false なら今までの見た目に戻す
-	-- （決め方は HibanaHade.luau。火花の数の上限は Hibana 節のまま）。C4 の煙玉と締めの火花は、Attribute の KemuriChosei が
-	-- false なら重なりを抑える前の版（KemuriKyu）にする。
-	-- 通常の段の命中は白い芯と淡い黄の短い筋、締めの判定の命中は大きな芯と金の暈・長い筋・体を横切る一閃にして、連撃と締めの
-	-- 対比を付ける。ShimeWaza は締めの判定を持つ技（武器種・行動・段）で、その技の一番遅い時刻の判定（同じ時刻の判定はどれも）を
-	-- 締めにする（6段目、C1〜C6。C3 は追い打ちの3回目、C5 は3回目の8方向、C6 は締めの球）。一閃・輪・煙は判定の形と半径の
-	-- 中に収める（HibanaHade.spec.luau で確かめる）。秒は命中してから出すので攻撃の速さで伸び縮みさせない。
-	-- 見た目の値で、画面で確かめた値ではない
+	-- サーバーが出す命中の光・C4 の煙玉の炸裂の芯・C6 の締めの衝撃の輪（Combat/Vfx）と、クライアントが出す命中の波紋
+	-- （HibanaController）と投げた手裏剣の残光（NageShurikenController）。workspace の Attribute の KisekiHade が false なら
+	-- 今までの見た目に戻す（決め方は HibanaHade.luau。火花の数の上限は Hibana 節のまま）。C4 の煙玉と締めの火花は、Attribute の
+	-- KemuriChosei が false なら重なりを抑える前の版（KemuriKyu）にする。
+	-- 通常の段の命中は白い芯と白い小さな波紋、締めの判定は判定ごとの最初の1体だけ大きな芯と金の暈・金の大きな波紋（Shime・
+	-- Hamon.Akusento）、ほかの体は少し大きい芯と淡い金の波紋（ShimeKo・Hamon.Shime）にして、連撃と締めの対比を付けつつ、群れを
+	-- 薙いだときに当たった体ごとの強い光で刃を覆わない。命中の筋と一閃（棒の線）は出さない（#49 の PM判断 2026-11-01 09:40。
+	-- 本人「敵に攻撃を与えた時の、線みたいなのが不自然」「光るのはいい」）。ShimeWaza は締めの判定を持つ技（武器種・行動・段）で、
+	-- その技の一番遅い時刻の判定（同じ時刻の判定はどれも）を締めにする（6段目、C1〜C6。C3 は追い打ちの3回目、C5 は3回目の8方向、
+	-- C6 は締めの球）。輪と煙は判定の半径の中に収める（HibanaHade.spec.luau で確かめる）。秒は命中してから出すので攻撃の速さで
+	-- 伸び縮みさせない。見た目の値で、画面で確かめた値ではない
 	HibanaHade = {
 		ShimeWaza = {
 			Shuriken = {
@@ -2579,7 +2538,7 @@ local Config: Config = {
 				GuardCounter = { [1] = true },
 			},
 		},
-		-- 通常の段の命中。白い芯を 0.05 秒（60 fps で3コマ）だけ光らせ、淡い黄の細い筋 5 本を攻撃の向きへ左右 70 度まで散らす
+		-- 通常の段の命中。白い芯を 0.05 秒（60 fps で3コマ）だけ光らせる
 		Tsujo = {
 			Shin = 1.5,
 			ShinNokori = 0.05,
@@ -2588,22 +2547,8 @@ local Config: Config = {
 			KasaToumei = 1,
 			KasaNokori = 0,
 			KasaIro = { 255, 255, 255 },
-			Suji = 5,
-			SujiMijikai = 1.4,
-			SujiNagai = 2.4,
-			SujiHaba = 0.1,
-			SujiHiraki = 70,
-			SujiNokori = 0.09,
-			SujiIro = { 255, 238, 180 },
-			Issen = 0,
-			IssenSaisho = 0,
-			IssenHaba = 0,
-			IssenKasa = 0,
-			IssenKatamuki = 0,
-			IssenNokori = 0,
-			IssenIro = { 255, 255, 255 },
 		},
-		-- 締めの判定の命中。大きな芯に金の暈を重ね、金の太く長い筋 7 本を左右 80 度まで散らし、当たった体を 25 度傾けた一閃で横切る
+		-- 締めの判定の最初の1体の命中。大きな芯に金の暈を重ねる
 		Shime = {
 			Shin = 2.4,
 			ShinNokori = 0.07,
@@ -2612,29 +2557,26 @@ local Config: Config = {
 			KasaToumei = 0.6,
 			KasaNokori = 0.06,
 			KasaIro = { 255, 190, 70 },
-			Suji = 7,
-			SujiMijikai = 2.2,
-			SujiNagai = 3.6,
-			SujiHaba = 0.14,
-			SujiHiraki = 80,
-			SujiNokori = 0.12,
-			SujiIro = { 255, 205, 95 },
-			Issen = 6,
-			IssenSaisho = 2,
-			IssenHaba = 0.14,
-			IssenKasa = 0.5,
-			IssenKatamuki = 25,
-			IssenNokori = 0.13,
-			IssenIro = { 255, 250, 230 },
 		},
-		-- C4 の煙玉。今までの灰色の玉より濃く始め、中に暗い玉を足して炸裂の芯（閃光と金の筋）を見せる。外の玉の消える秒は今までと同じ。
+		-- 締めの判定の最初の1体でない命中。通常の段より少し大きい芯だけ（暈なし）
+		ShimeKo = {
+			Shin = 1.9,
+			ShinNokori = 0.06,
+			ShinIro = { 255, 248, 220 },
+			Kasa = 0,
+			KasaToumei = 1,
+			KasaNokori = 0,
+			KasaIro = { 255, 190, 70 },
+		},
+		-- C4 の煙玉。今までの灰色の玉より濃く始め、中に暗い玉を足して炸裂の芯（閃光）を見せる。外の玉の消える秒は今までと同じ。
 		-- #49 の PM判断 2026-10-31 11:45「C4の近いカメラで重なる不透明な芯／煙の密度だけを比較調整」で、2026-10-31 の Studio の
 		-- 止めた画（下忍 8 体、0.29 秒）で刃の体全体を覆っていた所だけを絞った（前の値は KemuriKyu）。刃の体の周り 2 スタッドに
 		-- 玉の縁を入れない（前は外と内の玉が中心から 1.32 の所に直径 3 で出て、内の暗い玉は直径 4.84 で 3.3 まで広がり、刃の足と腰に
 		-- 重なった。今は中心から 3.52 に出し、内の玉は直径 3.96 で 4.18 まで）。外の玉を透明度 0.15 から 0.3、内の暗い玉を 0.1 から
 		-- 0.35 にして、内の玉は 0.45 から 0.25 秒で消し、炸裂の芯は 0.14 から 0.09 秒で消す。締めの火花は、カメラに近い当たりの芯（直径 2.4 の白、0.07 秒）と金の暈（直径 4、0.06 秒）が
-		-- 刃の手前を覆ったので、C4 だけ芯を 1.6・0.04 秒にして暈を出さない（金の筋と一閃は締めのまま）。外の玉の縁が届く所
-		-- （判定の半径の 0.96 倍）・炸裂の芯の出始め（直径 2 の不透明）・金の筋は変えない。見た目の値で、画面で確かめた値ではない
+		-- 刃の手前を覆ったので、C4 だけ芯を 1.6・0.04 秒にして暈を出さない。外の玉の縁が届く所（判定の半径の 0.96 倍）・炸裂の芯の
+		-- 出始め（直径 2 の不透明）は変えない。芯から散る金の筋 8 本は #49 の PM判断 2026-11-01 09:40 で消し、代わりに芯から大きな
+		-- 金の波紋（Hamon.Kemuri）を広げる。見た目の値で、画面で確かめた値ではない
 		Kemuri = {
 			Tama = 12,
 			Hajime = 0.32,
@@ -2661,11 +2603,6 @@ local Config: Config = {
 			ShinTakasa = 2,
 			ShinNokori = 0.09,
 			ShinIro = { 255, 228, 175 },
-			Suji = 8,
-			SujiNagasa = 0.55,
-			SujiHaba = 0.16,
-			SujiNokori = 0.1,
-			SujiIro = { 255, 196, 100 },
 		},
 		-- 重なりを抑える前の C4 の煙玉（ac4ff88 の値）。workspace の Attribute の KemuriChosei が false のときだけ使い
 		-- （窓口の SetKemuriChosei）、締めの火花も Shime のままにする。見比べのために残す
@@ -2690,11 +2627,6 @@ local Config: Config = {
 			ShinTakasa = 2,
 			ShinNokori = 0.14,
 			ShinIro = { 255, 228, 175 },
-			Suji = 8,
-			SujiNagasa = 0.55,
-			SujiHaba = 0.16,
-			SujiNokori = 0.1,
-			SujiIro = { 255, 196, 100 },
 		},
 		-- C6 の締めの衝撃。今までの細い白い輪を、太い金の輪と後を追う白い細い輪にし、体の高さを横切る一閃を足す
 		Shogeki = {
@@ -2711,13 +2643,6 @@ local Config: Config = {
 			NamiToumei = 0.3,
 			NamiIro = { 255, 255, 255 },
 			NamiOkure = 0.04,
-			Issen = 0.9,
-			IssenHaba = 0.16,
-			IssenKasa = 0.6,
-			IssenKasaToumei = 0.55,
-			IssenNokori = 0.14,
-			IssenIro = { 255, 250, 232 },
-			IssenKasaIro = { 255, 196, 80 },
 		},
 		-- 投げた手裏剣の残光。120 スタッド/秒で 5 スタッドは約 0.04 秒分。締めの判定の手裏剣（C5 の3回目）は金で長く
 		Zanko = {
@@ -2729,70 +2654,41 @@ local Config: Config = {
 			Iro = { 190, 225, 255 },
 			ShimeIro = { 255, 205, 110 },
 		},
-		-- 命中の線の版（#49 の PM判断 2026-11-01 08:58。本人「敵に攻撃を与えた時の、線みたいなのが不自然」「光るのはいい」）。
-		-- workspace の Attribute の HibanaKata（窓口の SetHibanaKata）が Suji なら今までの派手な版（命中の筋と一閃、C4 の芯から散る
-		-- 8本の筋、C6 の一閃）。Hikari（既定）は光だけで、筋・一閃・C4 の筋・C6 の一閃を出さず、締めの判定は最初の1体だけ強く光らせる。
-		-- Tobichiri は Hikari に、外へ飛んで細りながら消える短い火花を足す。見た目の値で、画面で確かめた値ではない
-		Hikari = {
-			ShimeShin = 1.9,
-			ShimeShinNokori = 0.06,
-		},
-		Tobichiri = {
-			-- 通常の段の当たり。淡い黄の細い火花 3 本を、当たった面から攻撃元の側の左右 75 度まで、短く
+		-- 命中の波紋（#49 の PM判断 2026-11-01 09:40）。当たった所にカメラへ向けた細い輪を素早く広げて消し、当たった手応えを光と
+		-- 輪で見せる（棒の線は出さない）。通常の段は白く小さく、締めの最初の1体は金で大きく太く、ほかの体は淡い金で少し大きく、
+		-- C4 は炸裂の芯から刃の周りへ大きく（判定の半径 11 の中）
+		Hamon = {
 			Tsujo = {
-				Kazu = 3,
-				Kijun = 180,
-				Hiraki = 75,
-				AgeShita = 0,
-				AgeUe = 35,
-				KyoriMijikai = 1.2,
-				KyoriNagai = 2.2,
-				Nokori = 0.12,
-				Futosa = 0.22,
-				Okure = 0.35,
-				Iro = { 255, 238, 180 },
+				Hajime = 0.5,
+				Owari = 2,
+				Futosa = 4,
+				Nokori = 0.14,
+				Akarusa = 2,
+				Iro = { 255, 250, 235 },
 			},
-			-- 締めの判定の最初の1体でない当たり。通常の段と同じ数で金にする
 			Shime = {
-				Kazu = 3,
-				Kijun = 180,
-				Hiraki = 75,
-				AgeShita = 0,
-				AgeUe = 35,
-				KyoriMijikai = 1.4,
-				KyoriNagai = 2.4,
-				Nokori = 0.13,
-				Futosa = 0.24,
-				Okure = 0.35,
-				Iro = { 255, 210, 110 },
+				Hajime = 0.6,
+				Owari = 2.4,
+				Futosa = 5,
+				Nokori = 0.15,
+				Akarusa = 2,
+				Iro = { 255, 225, 150 },
 			},
-			-- 締めの判定の最初の1体（判定ごとに1回の強い当たり）。金の火花 6 本を攻撃元の側の左右 85 度まで、長く
 			Akusento = {
-				Kazu = 6,
-				Kijun = 180,
-				Hiraki = 85,
-				AgeShita = -5,
-				AgeUe = 40,
-				KyoriMijikai = 2.2,
-				KyoriNagai = 3.8,
-				Nokori = 0.17,
-				Futosa = 0.3,
-				Okure = 0.3,
+				Hajime = 0.8,
+				Owari = 4.2,
+				Futosa = 7,
+				Nokori = 0.2,
+				Akarusa = 3,
 				Iro = { 255, 205, 95 },
 			},
-			-- C4 の煙玉の炸裂の芯から（今までの8本の筋の代わり）。全周の乱れた向きへ 8 本
 			Kemuri = {
-				Kazu = 8,
-				Kijun = 0,
-				Hiraki = 180,
-				AgeShita = 8,
-				AgeUe = 45,
-				KyoriMijikai = 2.6,
-				KyoriNagai = 4.4,
-				Nokori = 0.18,
-				Futosa = 0.3,
-				Okure = 0.3,
-				Iro = { 255, 196, 100 },
+				Hajime = 1.5,
+				Owari = 8,
+				Futosa = 8,
+				Nokori = 0.22,
+				Akarusa = 3,
+				Iro = { 255, 210, 120 },
 			},
 		},
 	},
