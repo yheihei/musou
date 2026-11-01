@@ -103,5 +103,8 @@ for i, n in {"Torika", "Sekishusai", "KanaOni", "Hayate", "GeninIga", "GeninKoga
 ```
 
 保存の後は、開発が `lune run tools/karada/build ~/musou-work/karada/karada-torikomi.rbxl <名前>` で型紙を書き出し、`assets/karada/<名前>.rbxmx` を足す。
+8本は、同じ場所の GLB で、どれも刃と同じ名前の 24 本の骨と部品 `char1` を持つことを確かめた（2026-11-01）。
+三角形は、操作キャラクターの3人とハヤテが 10,329〜10,414（刃は 10,367）、下忍の4クランが 3,129。
+骨の名前が同じなので、刃の骨の体の写しとして公開したモーション（`Motions.BoneBukishu`）は、どの体にもそのまま流せる。
 コードは型紙があれば骨の体で出すので、型紙を足すだけで切り替わる。
 
