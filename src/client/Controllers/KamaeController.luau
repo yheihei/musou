@@ -15,6 +15,9 @@ local Motions = require(ReplicatedStorage.Shared.Motions)
 
 local KamaeController = {}
 
+-- 体の種類が分かるまで待つ秒数
+local BODY_WAIT = 5
+
 local function characterIdOf(character: Model): string
 	for _, source in { character, Players.LocalPlayer } :: { Instance } do
 		local id = source:GetAttribute("CharacterId")
@@ -34,11 +37,26 @@ local function trackOf(animator: Animator, content: string): AnimationTrack
 	return track
 end
 
+-- 出現した直後は体の中身がまだ届いていないことがあるので、骨の体か R15 の体か分かるまで待つ（出撃し直すと届くのが遅れた。2026-11-01 の Studio）
+local function waitBoneBody(character: Model): boolean
+	local deadline = os.clock() + BODY_WAIT
+	while character.Parent and os.clock() < deadline do
+		if character:FindFirstChild("LowerTorso") then
+			return false
+		end
+		if Appearance.isBoneBody(character) then
+			return true
+		end
+		task.wait(0.1)
+	end
+	return false
+end
+
 local function watch(character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	local animator = humanoid and humanoid:WaitForChild("Animator", 10) :: Animator?
 	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
-	if not humanoid or not animator or not root or not Appearance.isBoneBody(character) then
+	if not humanoid or not animator or not root or not waitBoneBody(character) then
 		return
 	end
 	local characterId = characterIdOf(character)
