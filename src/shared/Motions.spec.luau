@@ -915,18 +915,18 @@ local JIN_BONE_IDS = {
 	[242] = 97672653537279,
 	-- 2026-11-01 に公開した、手で作ったクリップ（#141）。石舟斎の 17 本は本人の感想で公開し直した ID
 	[1101] = 139036239939845,
-	[1102] = 140065717748166,
+	[1102] = 111451948360880,
 	[1103] = 105532858601156,
 	[1104] = 72267428554899,
 	[1105] = 78196942583681,
-	[1106] = 91852805091622,
+	[1106] = 76563147869783,
 	[1111] = 91360557619509,
-	[1112] = 115795443026883,
-	[1113] = 130144366527450,
+	[1112] = 105301040746563,
+	[1113] = 135154310185237,
 	[1114] = 104320347676785,
 	[1115] = 134314220315585,
-	[1116] = 113034264727986,
-	[1121] = 128941593487519,
+	[1116] = 78010687152437,
+	[1121] = 119114399863180,
 	[1122] = 135809123009038,
 	[1123] = 120529021891888,
 	[1124] = 73151336963666,
@@ -948,7 +948,7 @@ local JIN_BONE_IDS = {
 	[1223] = 81824066225329,
 	[1224] = 101516295147975,
 	[1225] = 127725607548384,
-	[1226] = 121277436911858,
+	[1227] = 89029046536007,
 }
 
 test(
@@ -1850,7 +1850,7 @@ test(
 		expect(Motions.kamaeContentOf(nil, "Sekishusai", "Tachi")).toBe(`rbxassetid://{Motions.BoneClips[1124]}`)
 		expect(Motions.kamaeContentOf(nil, "Sekishusai", "Hashiri")).toBe(`rbxassetid://{Motions.BoneClips[1126]}`)
 		expect(Motions.kamaeContentOf(nil, "KanaOni", "Tachi")).toBe(`rbxassetid://{Motions.BoneClips[1225]}`)
-		expect(Motions.kamaeContentOf(nil, "KanaOni", "Hashiri")).toBe(`rbxassetid://{Motions.BoneClips[1226]}`)
+		expect(Motions.kamaeContentOf(nil, "KanaOni", "Hashiri")).toBe(`rbxassetid://{Motions.BoneClips[1227]}`)
 		expect(Motions.kamaeContentOf(nil, "Jin", "Tachi")).toBe(nil)
 		expect(Motions.kamaeContentOf(nil, "Torika", "Hashiri")).toBe(nil)
 		local content = "0123456789abcdef0123456789abcdef"
