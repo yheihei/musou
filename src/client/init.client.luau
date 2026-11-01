@@ -42,6 +42,7 @@ local GuardCameraController = require(Controllers:WaitForChild("GuardCameraContr
 local KotaiFukaController = require(Controllers:WaitForChild("KotaiFukaController"))
 local NageShurikenController = require(Controllers:WaitForChild("NageShurikenController"))
 local HibanaController = require(Controllers:WaitForChild("HibanaController"))
+local KameraYureController = require(Controllers:WaitForChild("KameraYureController"))
 
 -- 入室直後の PartyState と特技と秘計の熟練度の記録を受け取るため、画面より先に始める
 PartyClient.start()
@@ -99,5 +100,7 @@ KotaiFukaController.start()
 NageShurikenController.start()
 -- サーバーの命中の光と C4 の煙玉に書いた種類と位置から、命中の波紋（カメラへ向けた細い輪）を自分の画面で出す（#49）
 HibanaController.start()
+-- 重い武器を当てた本人のカメラを短く揺らす（KameraYure.luau）
+KameraYureController.start()
 -- 効果音を先に読み込み、最初に鳴らすときの遅れを無くす
 task.spawn(SoundPlayer.preload)

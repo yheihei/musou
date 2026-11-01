@@ -2832,6 +2832,7 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.HibanaHade.ShimeWaza.Doku = Config.HibanaHade.ShimeWaza.Doku
 	SNAPSHOT.Furinuki.Waza.Doku = Config.Furinuki.Waza.Doku
 	SNAPSHOT.Furinuki.Hade.BukishuIro = Config.Furinuki.Hade.BukishuIro
+	SNAPSHOT.KameraYure = Config.KameraYure
 	expect(Config).toEqual(SNAPSHOT)
 	-- 確かめるために消した毒を戻す
 	for _, index in { 4, 5, 6 } do

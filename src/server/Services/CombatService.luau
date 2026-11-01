@@ -72,6 +72,7 @@ local GuardCounter = require(ReplicatedStorage.Shared.GuardCounter)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hibana = require(ReplicatedStorage.Shared.Hibana)
 local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
+local KameraYure = require(ReplicatedStorage.Shared.KameraYure)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Kanki = require(ReplicatedStorage.Shared.Kanki)
 local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
@@ -132,6 +133,8 @@ local combos: { [Player]: Combo.State } = {}
 local lastHitSound: { [Player]: number } = {}
 -- 命中の火花を出した数（Hibana.luau。1人の攻撃ごと）
 local hibanaJotai: { [Player]: Hibana.State } = {}
+-- 当てたときのカメラの揺れの覚え（KameraYure.luau。1人ごと）
+local yureJotai: { [Player]: KameraYure.State } = {}
 -- 今の空中でジャンプ攻撃を出したか。着地で消す
 local jumpAttacked: { [Player]: boolean } = {}
 -- 奥義の ID（キャラクター定義の ougi）から引く中身
@@ -284,6 +287,23 @@ local function showHibana(player: Player, origin: Vector3, model: Model, hantei:
 	end
 end
 
+-- 当てた本人のカメラを、武器種と締めの当たりかで揺らす（#141。描くのは KameraYureController）
+local function yurasu(player: Player, hantei: Vfx.Hantei)
+	local tsuyosa = KameraYure.tsuyosaOf(bukishuNameOf(player), hantei.shime)
+	if tsuyosa <= 0 then
+		return
+	end
+	local state = yureJotai[player]
+	if not state then
+		state = KameraYure.new()
+		yureJotai[player] = state
+	end
+	if KameraYure.yurusu(state, os.clock(), tsuyosa) then
+		player:SetAttribute("KameraYureTsuyosa", tsuyosa)
+		player:SetAttribute("KameraYureKaisu", ((player:GetAttribute("KameraYureKaisu") :: number?) or 0) + 1)
+	end
+end
+
 -- 攻撃を1体に当てる。attack は攻撃したプレイヤーの攻撃の能力値、hantei は当てる判定（命中の火花に渡す）。
 -- 当てたかと、下忍をこれで倒したかを返す
 local function hitOne(
@@ -316,6 +336,7 @@ local function hitOne(
 	if landed then
 		Vfx.hit(model)
 		showHibana(player, origin, model, hantei)
+		yurasu(player, hantei)
 		playHitSound(player, model)
 		if style.gauge then
 			PlayerService.addOugiGauge(player, Config.Ougi.GainPerHit)
@@ -932,6 +953,7 @@ function CombatService.start()
 		jumpAttacked[player] = nil
 		lastHitSound[player] = nil
 		hibanaJotai[player] = nil
+		yureJotai[player] = nil
 		ougiLogs[player] = nil
 		ougiFrom[player] = nil
 		counterKekka[player] = nil

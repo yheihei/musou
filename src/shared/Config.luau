@@ -356,6 +356,20 @@ export type HibanaSection = {
 	Interval: number,
 }
 
+-- 攻撃を当てたときのカメラの揺れ（#141）
+export type KameraYureDef = {
+	Tsujo: number,
+	Shime: number,
+}
+
+export type KameraYureSection = {
+	Bukishu: { [string]: KameraYureDef },
+	Nagasa: number,
+	Shindo: number,
+	Yoko: number,
+	Aida: number,
+}
+
 -- 派手な見た目でだけ替える弧の決め方（省いた値は今までの見た目の決め方のまま）。Mawashi は弧の面を、弧の中心を通る上の軸の
 -- 周りに回す角度（度。右が正）、Taoshi は横の軸の周りに倒す角度（度。前の縁が上がる向きが正）。前と上の縦の面は後ろのカメラから
 -- 真横に見えて細い柱に潰れる（2026-10-30 の Studio の撮影。6段目と C3 の追い打ち）ので、面を回すか倒して後ろからも弧に見せる
@@ -1378,6 +1392,7 @@ export type Config = {
 	HibanaHade: HibanaHadeSection,
 	Hitbox: HitboxSection,
 	Hibana: HibanaSection,
+	KameraYure: KameraYureSection,
 	Furinuki: FurinukiSection,
 	Genin: EnemySection,
 	Jonin: EnemySection,
@@ -3099,6 +3114,20 @@ local Config: Config = {
 	Hibana = {
 		Max = 4,
 		Interval = 0.1,
+	},
+
+	-- 攻撃を当てたときのカメラの揺れ（#141 の PM判断 2026-11-01 16:07「金鬼は重さ」）。当てた本人の画面だけで、形は
+	-- KameraYure.luau。Bukishu は武器種ごとの強さ（スタッド。Tsujo は通常の当たり、Shime は締めの当たり）で、表に無い武器種は
+	-- 揺らさない。Nagasa は揺れの秒、Shindo は1秒の揺れの回数、Yoko は横の幅の倍率（重さは縦で出す）、Aida はまとめて当てても
+	-- 揺らし直さない秒。見た目の値で、遊んで確かめた値ではない
+	KameraYure = {
+		Bukishu = {
+			Zanbato = { Tsujo = 0.12, Shime = 0.32 },
+		},
+		Nagasa = 0.28,
+		Shindo = 14,
+		Yoko = 0.5,
+		Aida = 0.12,
 	},
 
 	-- 斬る・蹴る技（判定の見た目 Kiseki）の振り抜きの弧と手元の光（#49 の PM判断 2026-10-30 の本人の近接演出要望）。
