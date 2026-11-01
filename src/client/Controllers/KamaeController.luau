@@ -1,5 +1,5 @@
 --!strict
--- 自分のキャラクターの骨の体に、武器種の構えを重ねる（#141。石舟斎の中段と金鬼の担ぎ）。止まっている間は足までの構え、
+-- 自分のキャラクターの骨の体に、武器種の構えを重ねる（#141。石舟斎の青眼と金鬼の担ぎ）。止まっている間は足までの構え、
 -- 走っている間と空中は腕だけの構えを流す。行動のモーションは優先度が上（Action）なので、行動の間は隠れ、終わると構えに戻る。
 -- 構えの無い武器種と R15 の体には何もしない
 
@@ -69,13 +69,13 @@ local function watch(character: Model)
 	local section = Config.Kamae
 	local tachiTrack, hashiriTrack = trackOf(animator, tachi), trackOf(animator, hashiri)
 	local moving = false
-	tachiTrack:Play(section.Fade)
+	tachiTrack:Play(section.FadeTachi)
 	local connection: RBXScriptConnection
 	connection = RunService.Heartbeat:Connect(function()
 		if not character.Parent or humanoid.Health <= 0 then
 			connection:Disconnect()
-			tachiTrack:Stop(section.Fade)
-			hashiriTrack:Stop(section.Fade)
+			tachiTrack:Stop(section.FadeHashiri)
+			hashiriTrack:Stop(section.FadeHashiri)
 			return
 		end
 		local velocity = root.AssemblyLinearVelocity
@@ -85,11 +85,11 @@ local function watch(character: Model)
 		if now ~= moving then
 			moving = now
 			if moving then
-				tachiTrack:Stop(section.Fade)
-				hashiriTrack:Play(section.Fade)
+				tachiTrack:Stop(section.FadeHashiri)
+				hashiriTrack:Play(section.FadeHashiri)
 			else
-				hashiriTrack:Stop(section.Fade)
-				tachiTrack:Play(section.Fade)
+				hashiriTrack:Stop(section.FadeTachi)
+				tachiTrack:Play(section.FadeTachi)
 			end
 		end
 	end)

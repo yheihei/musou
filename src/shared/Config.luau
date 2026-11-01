@@ -362,9 +362,11 @@ export type KameraYureDef = {
 	Shime: number,
 }
 
--- 武器種の構え（#141。KamaeController）。MoveSpeed より速くなると腕だけの構えへ替え、StopSpeed より遅くなると足までの構えへ戻す
+-- 武器種の構え（#141。KamaeController）。MoveSpeed より速くなると腕だけの構えへ替え、StopSpeed より遅くなると足までの構えへ戻す。
+-- FadeTachi は止まって構えへ移る秒で、後ろの刀を右側から回して前へ持ってくる間。FadeHashiri は走り出す秒で、すぐ動く手応えを残す
 export type KamaeSection = {
-	Fade: number,
+	FadeTachi: number,
+	FadeHashiri: number,
 	MoveSpeed: number,
 	StopSpeed: number,
 }
@@ -3290,7 +3292,8 @@ local Config: Config = {
 	-- 揺らさない。Nagasa は揺れの秒、Shindo は1秒の揺れの回数、Yoko は横の幅の倍率（重さは縦で出す）、Aida はまとめて当てても
 	-- 揺らし直さない秒。見た目の値で、遊んで確かめた値ではない
 	Kamae = {
-		Fade = 0.15,
+		FadeTachi = 0.28,
+		FadeHashiri = 0.15,
 		MoveSpeed = 3,
 		StopSpeed = 1.5,
 	},

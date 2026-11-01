@@ -913,24 +913,24 @@ local JIN_BONE_IDS = {
 	[221] = 80293612350358,
 	[241] = 97783311569653,
 	[242] = 97672653537279,
-	-- 2026-11-01 に公開した、手で作った 35 本（#141）
-	[1101] = 98544923957078,
-	[1102] = 135014084378092,
-	[1103] = 101328504288364,
-	[1104] = 127188801379325,
-	[1105] = 129707986974031,
-	[1106] = 134691843088721,
-	[1111] = 82790683363050,
-	[1112] = 140143438918441,
-	[1113] = 70904055286284,
-	[1114] = 95514485125040,
-	[1115] = 93949593700089,
-	[1116] = 72452540128609,
-	[1121] = 139141011731608,
-	[1122] = 139221887720781,
-	[1123] = 125738139454295,
-	[1124] = 86643663143272,
-	[1125] = 85673901360382,
+	-- 2026-11-01 に公開した、手で作ったクリップ（#141）。石舟斎の 17 本は本人の感想で公開し直した ID
+	[1101] = 139036239939845,
+	[1102] = 140065717748166,
+	[1103] = 105532858601156,
+	[1104] = 72267428554899,
+	[1105] = 78196942583681,
+	[1106] = 91852805091622,
+	[1111] = 91360557619509,
+	[1112] = 115795443026883,
+	[1113] = 130144366527450,
+	[1114] = 104320347676785,
+	[1115] = 134314220315585,
+	[1116] = 113034264727986,
+	[1121] = 128941593487519,
+	[1122] = 135809123009038,
+	[1123] = 120529021891888,
+	[1124] = 73151336963666,
+	[1126] = 90142510056369,
 	[1201] = 137597136292728,
 	[1202] = 106889529065254,
 	[1203] = 99089046047369,
@@ -1749,7 +1749,7 @@ test(
 	"石舟斎と金鬼は公開した構えを持ち、構えの無いキャラクターは nil、差し替えの一時 ID を先に使う（#141）",
 	function()
 		expect(Motions.kamaeContentOf(nil, "Sekishusai", "Tachi")).toBe(`rbxassetid://{Motions.BoneClips[1124]}`)
-		expect(Motions.kamaeContentOf(nil, "Sekishusai", "Hashiri")).toBe(`rbxassetid://{Motions.BoneClips[1125]}`)
+		expect(Motions.kamaeContentOf(nil, "Sekishusai", "Hashiri")).toBe(`rbxassetid://{Motions.BoneClips[1126]}`)
 		expect(Motions.kamaeContentOf(nil, "KanaOni", "Tachi")).toBe(`rbxassetid://{Motions.BoneClips[1225]}`)
 		expect(Motions.kamaeContentOf(nil, "KanaOni", "Hashiri")).toBe(`rbxassetid://{Motions.BoneClips[1226]}`)
 		expect(Motions.kamaeContentOf(nil, "Jin", "Tachi")).toBe(nil)
@@ -1757,7 +1757,7 @@ test(
 		local content = "0123456789abcdef0123456789abcdef"
 		local tests = { ["Katana KamaeTachi@Bone"] = { id = 0, content = content } }
 		expect(Motions.kamaeContentOf(tests, "Sekishusai", "Tachi")).toBe(content)
-		expect(Motions.kamaeContentOf(tests, "Sekishusai", "Hashiri")).toBe(`rbxassetid://{Motions.BoneClips[1125]}`)
+		expect(Motions.kamaeContentOf(tests, "Sekishusai", "Hashiri")).toBe(`rbxassetid://{Motions.BoneClips[1126]}`)
 	end
 )
 
