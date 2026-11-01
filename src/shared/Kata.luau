@@ -274,6 +274,36 @@ function Kata.ateruKohoOf<T>(
 	return list
 end
 
+-- 型 def の飛び道具が水平の位置 (x, z) から向き (mukiX, mukiZ) へ飛ぶときに、見通しの届く長さ（#108。手裏剣の見た目を壁の手前で
+-- 消す）。遮られる型でないか mitooshi が nil なら nagasa。手前が見通せて先が見通せない境目を半分ずつ狭めて探す（壁は1回越えたら
+-- その先も見通せない）
+function Kata.todokuNagasaOf(
+	def: Def,
+	x: number,
+	z: number,
+	mukiX: number,
+	mukiZ: number,
+	nagasa: number,
+	mitooshi: Mitooshi?
+): number
+	if not mitooshi or not Kata.saegirareru(def) then
+		return nagasa
+	end
+	if mitooshi(x, z, x + mukiX * nagasa, z + mukiZ * nagasa) then
+		return nagasa
+	end
+	local mieru, mienai = 0, nagasa
+	for _ = 1, 8 do
+		local naka = (mieru + mienai) / 2
+		if mitooshi(x, z, x + mukiX * naka, z + mukiZ * naka) then
+			mieru = naka
+		else
+			mienai = naka
+		end
+	end
+	return mieru
+end
+
 -- 型を出し終えた時刻 finishedAt から、次の型を選べる時刻。Interval 秒に roll（0 以上 1 未満の乱数）× IntervalRandom 秒を足す
 function Kata.nextTime(finishedAt: number, roll: number, params: Params?): number
 	local p = params or Config.Kata

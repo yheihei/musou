@@ -2227,7 +2227,7 @@ local Config: Config = {
 				},
 			},
 			ChargeKogeki = {
-				-- C1 脇構えに溜め、飛び込みながら一文字に斬る（判定は細い箱のまま）
+				-- C1 脇構えに溜め、飛び込みながら一文字に斬る。判定は斬る弧に合わせた前の扇（#141 の PM判断 2026-11-02。届く距離は前の箱と同じ 13）
 				{
 					Startup = 0.38,
 					Active = 0.1,
@@ -2236,7 +2236,7 @@ local Config: Config = {
 					Advance = 4,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 13, Width = 7 },
+							Shape = { Kind = "Sector", Radius = 13, Angle = 140 },
 							Power = 2.5,
 							Reaction = "Knockback",
 							Knockback = 45,
@@ -4262,6 +4262,8 @@ local Config: Config = {
 						Power = 1,
 						Reaction = "Flinch",
 						Knockback = 6,
+						-- 手元から飛ぶ手裏剣を描く（#108。描くのはクライアントの NageShurikenController）
+						Mitame = "Shuriken",
 					},
 				},
 			},

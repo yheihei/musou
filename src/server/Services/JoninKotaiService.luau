@@ -174,6 +174,7 @@ local KyotenKogeki = require(ReplicatedStorage.Shared.KyotenKogeki)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
+local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stats = require(ReplicatedStorage.Shared.Stats)
@@ -671,6 +672,7 @@ local function cancelRun(kotai: Kotai, now: number)
 		return
 	end
 	kotai.run = nil
+	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
 	local dosa = run.dosa
 	if dosa then
 		FumikomiDosa.stop(dosa)
@@ -1171,7 +1173,11 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	end
 	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
 	local origin = HitShape.rotate({ position = kotai.root.Position, look = run.look }, hit.Yaw or 0)
-	Vfx.shape(shape, origin, KATA_COLOR)
+	-- 手裏剣はクライアントが手元から描く（kataNageWo。#108）。ほかの型は仮エフェクト
+	local mitame = hit.Mitame
+	if not (mitame and Vfx.mitame(mitame, shape, origin)) then
+		Vfx.shape(shape, origin, KATA_COLOR)
+	end
 	local position: Vector3 = origin.position
 	local power = hit.Power * jonin.stats.Attack
 	-- 拠点を攻撃する型は、判定の時刻ごとに拠点の耐久を減らす（将がまだその拠点を攻撃してよいときだけ。#134 の PM判断 2026-10-24 朝）
@@ -1201,6 +1207,7 @@ local function finishRun(kotai: Kotai, run: Run)
 		return
 	end
 	kotai.run = nil
+	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
 	kotai.nextKataAt = Kata.nextTime(os.clock(), random:NextNumber())
 end
 
@@ -1249,6 +1256,26 @@ local function turnAreas(kotai: Kotai, run: Run, from: Vector3, to: Vector3)
 end
 
 -- 型 entry を出す。狙う相手の位置 targetPosition の方を向いて止まり、予備動作の間は足元に判定の範囲を描いて体を光らせる。
+-- 手裏剣を投げる型なら、クライアントが手元から描けるよう、投げる時刻・向き・届く長さ・速さを個体の Attribute に書く（#108）。
+-- 向きが予備動作の間に変わらない型（Tsuibi・Fumikomi が無い）だけが手裏剣を投げるので、型の始めに決まる
+local function kataNageWo(kotai: Kotai, run: Run)
+	local nage = ShurikenMitame.nageOf(run.timeline)[1]
+	if not nage then
+		return
+	end
+	local position = kotai.root.Position
+	local look: Vector3 = HitShape.rotate({ position = position, look = run.look }, nage.yaw).look
+	local muki = Vector3.new(look.X, 0, look.Z).Unit
+	local model = kotai.model
+	model:SetAttribute(ShurikenMitame.KATA_NAGE_MUKI, muki)
+	model:SetAttribute(
+		ShurikenMitame.KATA_NAGE_NAGASA,
+		Kata.todokuNagasaOf(run.entry.def, position.X, position.Z, muki.X, muki.Z, nage.length, mitooshiOf(kotai.gun))
+	)
+	model:SetAttribute(ShurikenMitame.KATA_NAGE_HAYASA, nage.speed)
+	model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, workspace:GetServerTimeNow() + nage.at)
+end
+
 -- 判定の時刻ごとに相手 aite へ判定を当て、後隙が明けたら次の型を選べる時刻を決める。
 -- 踏み込みか追従のある型は、狙う相手 aiteRef（の体）の方へ踏み込み、予備動作の前半だけ向き直る（#99。相手の体へ食い込む手前で止める）。
 -- kyotenId を渡すと拠点を攻撃する型にし、判定の時刻ごとに拠点の耐久も減らす（#134）
@@ -1346,6 +1373,7 @@ local function startRun(
 	run.drawn = true
 	table.insert(run.marks, Vfx.glow(kotai.model, GLOW_COLORS[kotai.gun], yobiDosa))
 	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
+	kataNageWo(kotai, run)
 	run.track = playMotion(kotai, entry.id, duration, timeline)
 	for _, at in KogekiYotei.timesOf(timeline) do
 		task.delay(at, swing, kotai, run)
@@ -1389,6 +1417,7 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 	kotai.run = run
 	task.delay(duration, finishRun, kotai, run)
 	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
+	kataNageWo(kotai, run)
 	run.track = playMotion(kotai, entry.id, duration, timeline)
 	for _, at in KogekiYotei.timesOf(timeline) do
 		task.delay(at, swing, kotai, run)

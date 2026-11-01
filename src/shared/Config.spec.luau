@@ -2120,6 +2120,7 @@ local SNAPSHOT = {
 						Power = 1,
 						Reaction = "Flinch",
 						Knockback = 6,
+						Mitame = "Shuriken",
 					},
 				},
 			},

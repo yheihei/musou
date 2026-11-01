@@ -34,6 +34,9 @@
 --   残光は手裏剣の Model の中の Zanko の Part（見えない台。回さずに手裏剣の位置と飛ぶ向きへ置く）の2つの Attachment をつなぐ。
 --   手裏剣の Attribute に残光の長さの上限（Zanko。引かなければ 0）と締めか（Shime）を、Folder の Attribute に残光を引いた数
 --   （Zanko）とそのうち締めの数（ZankoShime）を書く（Kaisu より前）。見た目の値で、画面で確かめた値ではない
+-- - 上忍と首領の型の手裏剣（#108）。個体（workspace.JoninKotai の子）の Attribute の KataNageAt（JoninKotaiService が型の始めに書き、
+--   型をやめたら消す）を見張り、その時刻に右手の関節の位置から判定の直線の端へ飛ばす（ShurikenMitame.kataMichiOf。壁に遮られる
+--   型は壁の手前の端まで）。手裏剣の Attribute の Waza は「Kata」で、Folder の Attribute の Kata に出した数を書く（Kaisu より前）
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -44,7 +47,9 @@ local Buki = require(ReplicatedStorage.Shared.Buki)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
+local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
+local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
 
@@ -55,6 +60,8 @@ local SHURIKEN_BUKI = "Shuriken"
 local DOKU_BUKI = "DokuShuriken"
 local SHURIKEN_NAME = "NageShuriken"
 local FOLDER_NAME = "ShurikenMitame"
+-- 個体を置くフォルダ（JoninKotaiService.FOLDER）
+local KOTAI_FOLDER = "JoninKotai"
 -- 刃を水平に寝かせる回転。武器の手裏剣のモデルは刃が Y と Z の面に並び、薄い向きが X なので、X を上へ向ける
 local SHURIKEN_FLAT = CFrame.Angles(0, 0, math.rad(90))
 -- 残光（派手な版）の台の Part と、手裏剣の側と後ろの端の Attachment の名前
@@ -95,7 +102,9 @@ local lastHajime: { [Model]: number } = {}
 local machi: { Machi } = {}
 local tobi: { Tobi } = {}
 local kazu: { [string]: number } =
-	{ Kaisu = 0, Okurete = 0, Owatte = 0, Yameta = 0, Torikeshi = 0, Zanko = 0, ZankoShime = 0 }
+	{ Kaisu = 0, Okurete = 0, Owatte = 0, Yameta = 0, Torikeshi = 0, Zanko = 0, ZankoShime = 0, Kata = 0 }
+-- 手裏剣を投げる型を出している個体と、投げるサーバーの時刻（#108）
+local kataMachi: { [Model]: number } = {}
 
 local function folderOf(): Folder
 	local folder = container
@@ -206,6 +215,71 @@ local function zankoOf(model: Model, shime: boolean, doku: boolean): (BasePart, 
 	return dai, ato
 end
 
+-- 手裏剣を1枚飛ばす引数
+type TobasuArgs = {
+	character: Model,
+	source: Model,
+	-- 投げる位置と飛ぶ向き（単位ベクトル）
+	position: Vector3,
+	forward: Vector3,
+	length: number,
+	speed: number,
+	hajime: number,
+	hassha: number,
+	-- 投げてから経った秒（投げる前は負）
+	keika: number,
+	shime: boolean,
+	doku: boolean,
+}
+
+-- 手裏剣を写して、投げてからの秒の所へ置き、飛んでいる手裏剣に加える。写した手裏剣と、残光を引いたかを返す
+local function tobasu(args: TobasuArgs): (Model, boolean)
+	local keika = math.max(args.keika, 0)
+	local model = args.source:Clone()
+	local position, forward = args.position, args.forward
+	local facing = CFrame.lookAt(position, position + forward)
+	local length, speed = args.length, args.speed
+	-- 派手な版なら、飛ぶ向きの分かる短い残光を引く（投げるときに決める）
+	local zankoNagasa = 0
+	local dai: BasePart?, ato: Attachment? = nil, nil
+	if HibanaHade.hadeOf(workspace:GetAttribute(HibanaHade.ATTRIBUTE)) then
+		local def = Config.HibanaHade.Zanko
+		zankoNagasa = if args.shime then def.ShimeNagasa else def.Nagasa
+		dai, ato = zankoOf(model, args.shime, args.doku)
+	end
+	local function place(t: number)
+		local kyori = ShurikenMitame.kyoriOf(length, speed, t)
+		local moved = facing + forward * kyori
+		model:PivotTo(moved * CFrame.Angles(0, ShurikenMitame.kaitenOf(t), 0) * SHURIKEN_FLAT)
+		-- 残光の台は回さず、手裏剣の位置で飛ぶ向き（-Z）へ向け、後ろの端を投げた所の手前までの後ろ（+Z）へ置く
+		if dai and ato then
+			dai.CFrame = moved
+			ato.Position = Vector3.new(0, 0, HibanaHade.zankoOf(kyori, zankoNagasa))
+		end
+	end
+	place(keika)
+	model:SetAttribute("Nagete", args.character.Name)
+	model:SetAttribute("Hajime", args.hajime)
+	model:SetAttribute("Hassha", args.hassha)
+	model:SetAttribute("Keika", keika)
+	model:SetAttribute("Kyori", ShurikenMitame.kyoriOf(length, speed, keika))
+	model:SetAttribute("Zanko", zankoNagasa)
+	model:SetAttribute("Shime", args.shime)
+	model.Parent = folderOf()
+	local seconds = ShurikenMitame.jikanOf(length, speed)
+	-- 動かすのが止まっても、残りの飛ぶ秒で消す
+	Debris:AddItem(model, seconds - keika)
+	table.insert(tobi, {
+		character = args.character,
+		hajime = args.hajime,
+		hassha = args.hassha,
+		model = model,
+		seconds = seconds,
+		place = place,
+	})
+	return model, dai ~= nil
+end
+
 -- 待っている手裏剣を、時刻 now に投げる。体が無いか倒れていれば出さず、飛び終えていれば出さない
 local function nageru(item: Machi, now: number)
 	local character = item.character
@@ -226,67 +300,96 @@ local function nageru(item: Machi, now: number)
 	if not source then
 		return
 	end
-	keika = math.max(keika, 0)
-	local model = source:Clone()
-
 	-- サーバーの判定と同じく、体の位置から、体の正面を判定の Yaw だけ右へ回した水平の向きへ飛ばす
 	local position = root.Position
 	local origin = HitShape.rotate({ position = position, look = root.CFrame.LookVector }, nage.yaw)
 	local look: Vector3 = origin.look
 	local flat = Vector3.new(look.X, 0, look.Z)
 	local forward = if flat.Magnitude > 1e-6 then flat.Unit else Vector3.new(0, 0, -1)
-	local facing = CFrame.lookAt(position, position + forward)
-	local length, speed = nage.length, nage.speed
-	-- 派手な版なら、飛ぶ向きの分かる短い残光を引く（投げるときに決める）
-	local zankoNagasa = 0
-	local dai: BasePart?, ato: Attachment? = nil, nil
-	if HibanaHade.hadeOf(workspace:GetAttribute(HibanaHade.ATTRIBUTE)) then
-		local def = Config.HibanaHade.Zanko
-		zankoNagasa = if item.shime then def.ShimeNagasa else def.Nagasa
-		dai, ato = zankoOf(model, item.shime, item.buki == DOKU_BUKI)
-	end
-	local function place(t: number)
-		local kyori = ShurikenMitame.kyoriOf(length, speed, t)
-		local moved = facing + forward * kyori
-		model:PivotTo(moved * CFrame.Angles(0, ShurikenMitame.kaitenOf(t), 0) * SHURIKEN_FLAT)
-		-- 残光の台は回さず、手裏剣の位置で飛ぶ向き（-Z）へ向け、後ろの端を投げた所の手前までの後ろ（+Z）へ置く
-		if dai and ato then
-			dai.CFrame = moved
-			ato.Position = Vector3.new(0, 0, HibanaHade.zankoOf(kyori, zankoNagasa))
-		end
-	end
-	place(keika)
-	model:SetAttribute("Nagete", character.Name)
-	model:SetAttribute("Waza", item.waza)
-	model:SetAttribute("Hajime", item.hajime)
-	model:SetAttribute("Hassha", hassha)
-	model:SetAttribute("Keika", keika)
-	model:SetAttribute("Kyori", ShurikenMitame.kyoriOf(length, speed, keika))
-	model:SetAttribute("Okurete", item.okurete)
-	model:SetAttribute("Yaw", nage.yaw)
-	model:SetAttribute("Zanko", zankoNagasa)
-	model:SetAttribute("Shime", item.shime)
-	model.Parent = folderOf()
-	local seconds = ShurikenMitame.jikanOf(length, speed)
-	-- 動かすのが止まっても、残りの飛ぶ秒で消す
-	Debris:AddItem(model, seconds - keika)
-	table.insert(tobi, {
+	local model, zanko = tobasu({
 		character = character,
+		source = source,
+		position = position,
+		forward = forward,
+		length = nage.length,
+		speed = nage.speed,
 		hajime = item.hajime,
 		hassha = hassha,
-		model = model,
-		seconds = seconds,
-		place = place,
+		keika = keika,
+		shime = item.shime,
+		doku = item.buki == DOKU_BUKI,
 	})
+	model:SetAttribute("Waza", item.waza)
+	model:SetAttribute("Okurete", item.okurete)
+	model:SetAttribute("Yaw", nage.yaw)
 	if item.okurete then
 		count("Okurete")
 	end
-	if dai then
+	if zanko then
 		count("Zanko")
 		if item.shime then
 			count("ZankoShime")
 		end
 	end
+	count("Kaisu")
+end
+
+-- 手裏剣を投げる型の個体 kotai の右手の今の位置。関節が無ければ体の位置（#108）
+local function teOf(kotai: Model, root: BasePart): Vector3
+	local joint: Instance? = nil
+	if Appearance.isBoneBody(kotai) then
+		local name = Kiseki.boneOf("RightWrist") or "RightHand"
+		for _, descendant in kotai:GetDescendants() do
+			if descendant:IsA("Bone") and descendant.Name == name then
+				joint = descendant
+				break
+			end
+		end
+	else
+		joint = kotai:FindFirstChild("RightHand")
+	end
+	if joint and joint:IsA("Bone") then
+		return joint.TransformedWorldCFrame.Position
+	elseif joint and joint:IsA("BasePart") then
+		return joint.Position
+	end
+	return root.Position
+end
+
+-- 型を出している個体 kotai の手裏剣を、時刻 now に手元から判定の直線の端へ投げる。型をやめていれば Attribute が消えて呼ばれない（#108）
+local function kataNageru(kotai: Model, hassha: number, now: number)
+	local root = kotai:FindFirstChild("HumanoidRootPart")
+	local muki = kotai:GetAttribute(ShurikenMitame.KATA_NAGE_MUKI)
+	local nagasa = numberAttribute(kotai, ShurikenMitame.KATA_NAGE_NAGASA)
+	local hayasa = numberAttribute(kotai, ShurikenMitame.KATA_NAGE_HAYASA)
+	if not root or not root:IsA("BasePart") or typeof(muki) ~= "Vector3" or not nagasa or not hayasa then
+		return
+	end
+	local te = teOf(kotai, root)
+	local forward, kyori = ShurikenMitame.kataMichiOf(te :: any, root.Position :: any, muki :: any, nagasa)
+	local jotai, keika = ShurikenMitame.jotaiOf(hassha, now, kyori, hayasa)
+	local source = genkeiOf(SHURIKEN_BUKI)
+	if jotai == "Owari" or not source then
+		return
+	end
+	local model, zanko = tobasu({
+		character = kotai,
+		source = source,
+		position = te,
+		forward = forward :: any,
+		length = kyori,
+		speed = hayasa,
+		hajime = hassha,
+		hassha = hassha,
+		keika = keika,
+		shime = false,
+		doku = false,
+	})
+	model:SetAttribute("Waza", "Kata")
+	if zanko then
+		count("Zanko")
+	end
+	count("Kata")
 	count("Kaisu")
 end
 
@@ -399,6 +502,16 @@ local function update()
 		machi = nokori
 	end
 
+	-- 型の手裏剣を、投げる時刻になった個体の手元から投げる
+	for kotai, hassha in kataMachi do
+		if kotai.Parent == nil then
+			kataMachi[kotai] = nil
+		elseif now >= hassha then
+			kataMachi[kotai] = nil
+			kataNageru(kotai, hassha, now)
+		end
+	end
+
 	-- 飛んでいる手裏剣を、投げてからの秒の位置へ動かす。飛び終えたら消す
 	if #tobi > 0 then
 		local nokori: { Tobi } = {}
@@ -417,9 +530,41 @@ local function update()
 	end
 end
 
+-- 個体の投げる時刻の Attribute を見張る（#108）
+local function kataWoMiru(child: Instance)
+	if not child:IsA("Model") then
+		return
+	end
+	local function kawatta()
+		kataMachi[child] = numberAttribute(child, ShurikenMitame.KATA_NAGE_AT)
+	end
+	child:GetAttributeChangedSignal(ShurikenMitame.KATA_NAGE_AT):Connect(kawatta)
+	kawatta()
+end
+
 function NageShurikenController.start()
 	folderOf()
 	RunService.Heartbeat:Connect(update)
+	local function foldaWoMiru(kotaiFolder: Instance)
+		kotaiFolder.ChildAdded:Connect(kataWoMiru)
+		for _, child in kotaiFolder:GetChildren() do
+			kataWoMiru(child)
+		end
+	end
+	local kotaiFolder = workspace:FindFirstChild(KOTAI_FOLDER)
+	if kotaiFolder then
+		foldaWoMiru(kotaiFolder)
+		return
+	end
+	local waiting: RBXScriptConnection? = nil
+	waiting = workspace.ChildAdded:Connect(function(child)
+		if child.Name == KOTAI_FOLDER then
+			if waiting then
+				waiting:Disconnect()
+			end
+			foldaWoMiru(child)
+		end
+	end)
 end
 
 return NageShurikenController

@@ -522,3 +522,18 @@ test(
 		expect(ataruOf("Daichiwari", p2, { x = b2.x - p2.x, z = b2.z - p2.z }, { B2 = b2 }, mitooshi)).toEqual({ "B2" })
 	end
 )
+
+test("飛び道具の届く長さは、遮られる型だけ見通しの境目までになる（#108）", function()
+	-- x = 10 に壁がある
+	local mitooshi = function(ax: number, _az: number, bx: number, _bz: number): boolean
+		return (ax < 10) == (bx < 10)
+	end
+	local shuriken = (Kata.get("Shurikenuchi", Config.Kata) :: Kata.Entry).def
+	local nagasa = Kata.todokuNagasaOf(shuriken, 0, 0, 1, 0, 30, mitooshi)
+	expect(nagasa > 9.5 and nagasa < 10).toBe(true)
+	-- 壁の無い向き・見通しを渡さないとき・遮られない型は長さのまま
+	expect(Kata.todokuNagasaOf(shuriken, 0, 0, 0, 1, 30, mitooshi)).toBe(30)
+	expect(Kata.todokuNagasaOf(shuriken, 0, 0, 1, 0, 30, nil)).toBe(30)
+	local kesa = (Kata.get("Kesagiri", Config.Kata) :: Kata.Entry).def
+	expect(Kata.todokuNagasaOf(kesa, 0, 0, 1, 0, 30, mitooshi)).toBe(30)
+end)

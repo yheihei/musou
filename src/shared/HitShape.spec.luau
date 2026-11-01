@@ -217,3 +217,24 @@ test("金遁の輪は、内側の敵から順に当たる", function()
 		expect(firstAt[index] > firstAt[index - 1]).toBe(true)
 	end
 end)
+
+-- 石舟斎の C1 は斬る弧に合わせた前の扇（#141 の PM判断 2026-11-02）。届く距離は前の箱と同じ 13 で、背後と横の外へは広げない
+test(
+	"刀の C1 は前と弧の端の相手に当たり、横の外・背後・届く距離の外に当たらない",
+	function()
+		local hits = Config.Bukishu.Katana.ChargeKogeki[1].Hits :: { Config.HitDef }
+		expect(#hits).toBe(1)
+		local shape = HitShape.fromDef(hits[1].Shape, Config.Hitbox.Height)
+		local function at(kakudo: number, kyori: number): vector
+			local rad = math.rad(kakudo)
+			return v(math.sin(rad) * kyori, 0, -math.cos(rad) * kyori)
+		end
+		expect(inside(shape, ORIGIN, at(0, 13))).toBe(true)
+		expect(inside(shape, ORIGIN, at(69, 12))).toBe(true)
+		expect(inside(shape, ORIGIN, at(-69, 12))).toBe(true)
+		expect(inside(shape, ORIGIN, at(71, 12))).toBe(false)
+		expect(inside(shape, ORIGIN, at(-71, 12))).toBe(false)
+		expect(inside(shape, ORIGIN, at(180, 6))).toBe(false)
+		expect(inside(shape, ORIGIN, at(0, 13.5))).toBe(false)
+	end
+)

@@ -3,6 +3,7 @@ local ActionState = require("./ActionState")
 local Buki = require("./Buki")
 local Config = require("./Config")
 local HitShape = require("./HitShape")
+local Kata = require("./Kata")
 local KogekiYotei = require("./KogekiYotei")
 local ShurikenMitame = require("./ShurikenMitame")
 local testkit = require("@testkit")
@@ -53,6 +54,8 @@ test(
 		for index = 1, 12 do
 			expected[`Config.Ougi.Timelines.PoisonShuriken.Hits.{index}`] = "Shuriken"
 		end
+		-- 上忍と首領の手裏剣打ち（#108）
+		expected["Config.Kata.Jonin.Shurikenuchi.Hits.1"] = "Shuriken"
 		expect(found).toEqual(expected)
 		-- どれも直線で、太さは3段目と同じ（写して大きくした手裏剣の先端から先端とそろう）
 		local set = Config.Bukishu.Shuriken
@@ -294,3 +297,20 @@ test(
 		expect(ShurikenMitame.nagetaOf(hassha, 100 + SET.Attack[3].CancelFrom)).toBe(true)
 	end
 )
+
+test("手裏剣打ちの型は1枚投げ、手元から判定の直線の端へ飛ぶ（#108）", function()
+	local timeline = Kata.timelineOf((Kata.get("Shurikenuchi", Config.Kata) :: Kata.Entry).def, 1)
+	local nage = ShurikenMitame.nageOf(timeline)
+	expect(#nage).toBe(1)
+	expect(nage[1].length).toBe(30)
+	expect(nage[1].speed).toBe(90)
+
+	local forward, kyori = ShurikenMitame.kataMichiOf(v(2, 1, 0), v(0, 0, 0), v(0, 0, -1), 30)
+	local hashi = v(2, 1, 0) + forward * kyori
+	expect(math.abs(hashi.x) < 1e-6 and math.abs(hashi.y) < 1e-6 and math.abs(hashi.z + 30) < 1e-6).toBe(true)
+	expect(kyori > 30).toBe(true)
+
+	local kasanaru, zero = ShurikenMitame.kataMichiOf(v(0, 0, -30), v(0, 0, 0), v(0, 0, -1), 30)
+	expect(kasanaru.z).toBe(-1)
+	expect(zero).toBe(0)
+end)

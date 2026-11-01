@@ -16,12 +16,20 @@
 --   知ったときに飛び終えていた手裏剣は出さない（jotaiOf）
 -- - サーバーは判定の時刻までに行動が変わっていたら判定を出さない（CombatService.perform）。行動が変わった時刻（次の
 --   ActionStartedAt）が投げる時刻より後なら、サーバーは投げている（nagetaOf）
+-- - 上忍と首領の型の手裏剣（#108）は、投げた手元から判定の直線の端へ飛ぶ（kataMichiOf）。投げる時刻・向き・届く長さ・速さは
+--   個体の Attribute（KATA_NAGE_*。JoninKotaiService が型の始めに書く）で届く。行動の Attribute は個体に無い
 
 local ActionState = require("./ActionState")
 local Config = require("./Config")
 local HitShape = require("./HitShape")
 
 local ShurikenMitame = {}
+
+-- 上忍と首領の個体の Attribute（#108）。投げるサーバーの時刻（最後に書き、型をやめたら消す）・飛ぶ水平の向き・届く長さ・速さ
+ShurikenMitame.KATA_NAGE_AT = "KataNageAt"
+ShurikenMitame.KATA_NAGE_MUKI = "KataNageMuki"
+ShurikenMitame.KATA_NAGE_NAGASA = "KataNageNagasa"
+ShurikenMitame.KATA_NAGE_HAYASA = "KataNageHayasa"
 
 -- 投げる手裏剣1枚（判定1つ）
 export type Nage = {
@@ -121,6 +129,17 @@ end
 -- 変わっていなければ nil。サーバーは判定の時刻に行動が変わっていなければ判定を出すので、変わったのが投げる時刻より後なら投げている
 function ShurikenMitame.nagetaOf(hassha: number, kawatta: number?): boolean
 	return kawatta == nil or kawatta > hassha
+end
+
+-- 上忍と首領の型の手裏剣の飛ぶ道（#108）。手元 te から、判定の直線の端（体の位置 moto から水平の向き muki へ長さ nagasa）へ
+-- まっすぐ飛ぶ向きと距離。手元が端に重なっていれば向き muki、距離 0
+function ShurikenMitame.kataMichiOf(te: vector, moto: vector, muki: vector, nagasa: number): (vector, number)
+	local along = moto + muki * nagasa - te
+	local kyori = vector.magnitude(along)
+	if kyori < 1e-6 then
+		return muki, 0
+	end
+	return along / kyori, kyori
 end
 
 return ShurikenMitame
