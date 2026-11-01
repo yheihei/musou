@@ -322,7 +322,7 @@ export type HibanaHadeSection = {
 	Shogeki: ShogekiHadeDef,
 	Zanko: ZankoDef,
 	ShimeKo: HibanaHadeDef,
-	Hamon: { Tsujo: HamonDef, Shime: HamonDef, Akusento: HamonDef, Kemuri: HamonDef },
+	Hamon: { Tsujo: HamonDef, Shime: HamonDef, Akusento: HamonDef, Kemuri: HamonDef, Funbari: HamonDef },
 }
 
 export type HitboxSection = {
@@ -2660,7 +2660,8 @@ local Config: Config = {
 		-- 命中の波紋（#49 の PM判断 2026-11-01 09:40）。当たった所にカメラへ向けた細い輪を素早く広げて消し、当たった手応えを光と
 		-- 輪で見せる（棒の線は出さない）。通常の段は白く小さく、締めの最初の1体は金で大きく太く、ほかの体は淡い金で少し大きく、
 		-- C4 は炸裂の芯から刃の周りへ大きく（判定の半径 11 の中）。カメラから見てプレイヤーより手前の輪は、クライアントが
-		-- プレイヤーの所に出したときの画面の大きさまで縮める（HibanaHade.hamonChikaOf）
+		-- プレイヤーの所に出したときの画面の大きさまで縮める（HibanaHade.hamonChikaOf）。Funbari は上忍・首領が押し戻されずに耐えた
+		-- ときの受け止めの琥珀の輪（攻撃元の側の体の縁。前の黄色い×に替えた。#49 の PM判断 2026-11-01 10:17）
 		Hamon = {
 			Tsujo = {
 				Hajime = 0.5,
@@ -2701,6 +2702,16 @@ local Config: Config = {
 				NakaNokori = 0.25,
 				Akarusa = 3,
 				Iro = { 255, 210, 120 },
+			},
+			Funbari = {
+				Hajime = 0.5,
+				Owari = 2.2,
+				Futosa = 6,
+				Nokori = 0.18,
+				Naka = 0.7,
+				NakaNokori = 0.4,
+				Akarusa = 2,
+				Iro = { 255, 205, 90 },
 			},
 		},
 	},

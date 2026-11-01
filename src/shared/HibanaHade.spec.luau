@@ -329,14 +329,14 @@ test(
 		expect(HibanaHade.hamonKeyOf(false, false)).toBe("Tsujo")
 		expect(HibanaHade.hamonKeyOf(true, true)).toBe("Akusento")
 		expect(HibanaHade.hamonKeyOf(true, false)).toBe("Shime")
-		for _, key in { "Tsujo", "Shime", "Akusento", "Kemuri" } do
+		for _, key in { "Tsujo", "Shime", "Akusento", "Kemuri", "Funbari" } do
 			expect((SECTION.Hamon :: any)[key] ~= nil).toBe(true)
 		end
 	end
 )
 
 test("波紋は始めが速く減速しながら広がり、細くなって透明で消える", function()
-	for _, key in { "Tsujo", "Shime", "Akusento", "Kemuri" } do
+	for _, key in { "Tsujo", "Shime", "Akusento", "Kemuri", "Funbari" } do
 		local def = (SECTION.Hamon :: any)[key] :: Config.HamonDef
 		local hankei0, futosa0, toumei0, naka0 = HibanaHade.hamonOf(def, 0)
 		expect(hankei0).toBeNear(def.Hajime)
@@ -375,7 +375,7 @@ test("波紋は始めが速く減速しながら広がり、細くなって透�
 end)
 
 test("波紋の値は種類のキーで引け、無い種類は nil", function()
-	for _, key in { "Tsujo", "Shime", "Akusento", "Kemuri" } do
+	for _, key in { "Tsujo", "Shime", "Akusento", "Kemuri", "Funbari" } do
 		expect(HibanaHade.hamonDefOf(key)).toBe((SECTION.Hamon :: any)[key])
 	end
 	expect(HibanaHade.hamonDefOf("Suji")).toBe(nil)
@@ -402,5 +402,25 @@ test(
 			expect(hankei / kyori <= 4.2 / 12 + 1e-9).toBe(true)
 			mae = hankei
 		end
+	end
+)
+
+test(
+	"踏ん張りは交差した板（黄色い×）を出さず、琥珀の芯と受け止めの波紋にする（#49 の PM判断 2026-11-01 10:17）",
+	function()
+		local fs = require("@lune/fs")
+		local vfx = fs.readFile("src/server/Combat/Vfx.luau")
+		local s, e = string.find(vfx, "function Vfx.funbari(", 1, true)
+		expect(s ~= nil).toBe(true)
+		local body = string.sub(vfx, e :: number, (string.find(vfx, "\nend\n", e, true)))
+		expect(string.find(body, "{ 45, -45 }", 1, true)).toBe(nil)
+		expect(string.find(body, 'SetAttribute("Hamon", "Funbari")', 1, true) ~= nil).toBe(true)
+		-- クライアントが Funbari の Model の波紋を描く
+		local controller = fs.readFile("src/client/Controllers/HibanaController.luau")
+		expect(string.find(controller, "Funbari = true", 1, true) ~= nil).toBe(true)
+		-- 受け止めの輪は締めの金より小さく、通常の輪より太い（芯の近くで短く強く受け止める）
+		local h = SECTION.Hamon
+		expect(h.Funbari.Owari < h.Akusento.Owari).toBe(true)
+		expect(h.Funbari.Futosa > h.Tsujo.Futosa).toBe(true)
 	end
 )

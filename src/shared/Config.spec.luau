@@ -1169,6 +1169,16 @@ local SNAPSHOT = {
 				Akarusa = 3,
 				Iro = { 255, 210, 120 },
 			},
+			Funbari = {
+				Hajime = 0.5,
+				Owari = 2.2,
+				Futosa = 6,
+				Nokori = 0.18,
+				Naka = 0.7,
+				NakaNokori = 0.4,
+				Akarusa = 2,
+				Iro = { 255, 205, 90 },
+			},
 		},
 	},
 	Hitbox = {

@@ -87,9 +87,11 @@ local SMOKE_LIFETIME = 0.6
 local FUNBARI_COLOR = Color3.fromRGB(255, 205, 90)
 local FUNBARI_RING_THICKNESS = 0.2
 local FUNBARI_RING_SPREAD = 1.5
-local FUNBARI_SPARK_LENGTH = 2.2
-local FUNBARI_SPARK_WIDTH = 0.25
-local FUNBARI_SPARK_OUT = 0.3
+-- 受け止めの波紋の芯を出す、体の縁から攻撃元の側へ出す距離・芯の光の大きさと秒。波紋を描くクライアントへ渡す Model の名前
+local FUNBARI_HAMON_OUT = 0.3
+local FUNBARI_SHIN = 1.2
+local FUNBARI_SHIN_NOKORI = 0.06
+local FUNBARI_NAME = "Funbari"
 local FUNBARI_LIFETIME = 0.2
 -- 投げた手裏剣（#49）。クライアントが写す武器のモデルの ID
 local SHURIKEN_BUKI = "Shuriken"
@@ -425,40 +427,6 @@ function Vfx.smoke(position: Vector3)
 	end
 end
 
--- 踏ん張りの仮エフェクト（#99 の PM判断 2026-10-23。のけぞらない状態の上忍・首領と、のけぞりの窓（Hirumi）で踏ん張る間の
--- 上忍・首領が、地上で通常の当たりを受けて押し戻されずに耐えたとき。#99 の PM判断 2026-10-30）。足元 feet に体の半径 radius の輪を出して外へ広げながら消し、胸 chest から攻撃元の側
--- toward（水平の単位ベクトル）の体の縁に、交差した2枚の短い板（受け止めた火花）を一瞬出す。
--- 体の Highlight は使わない（上忍と首領の型の予備動作の光を隠さないため）。見た目だけで、当たり判定は持たない
-function Vfx.funbari(feet: Vector3, chest: Vector3, toward: Vector3, radius: number)
-	local ring = Instance.new("Part")
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Size = Vector3.new(FUNBARI_RING_THICKNESS, radius * 2, radius * 2)
-	ring.CFrame = CFrame.new(feet + Vector3.new(0, FUNBARI_RING_THICKNESS, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	ring.Color = FUNBARI_COLOR
-	ring.CastShadow = false
-	flash(ring, FUNBARI_LIFETIME)
-	local spread = (radius + FUNBARI_RING_SPREAD) * 2
-	TweenService:Create(ring, TweenInfo.new(FUNBARI_LIFETIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.new(FUNBARI_RING_THICKNESS, spread, spread),
-		Transparency = 1,
-	}):Play()
-	local flat = Vector3.new(toward.X, 0, toward.Z)
-	if flat.Magnitude < 1e-6 then
-		return
-	end
-	local forward = flat.Unit
-	local center = chest + forward * (radius + FUNBARI_SPARK_OUT)
-	for _, tilt in { 45, -45 } do
-		local spark = Instance.new("Part")
-		spark.Size = Vector3.new(FUNBARI_SPARK_LENGTH, FUNBARI_SPARK_WIDTH, FUNBARI_SPARK_WIDTH)
-		-- 攻撃元の側を向けた横長の板を、正面の軸の周りに傾けて X の形にする
-		spark.CFrame = CFrame.lookAt(center, center + forward) * CFrame.Angles(0, 0, math.rad(tilt))
-		spark.Color = FUNBARI_COLOR
-		spark.CastShadow = false
-		flash(spark, FUNBARI_LIFETIME)
-	end
-end
-
 function Vfx.hit(model: Model)
 	local highlight = Instance.new("Highlight")
 	highlight.FillColor = Color3.new(1, 1, 1)
@@ -745,6 +713,39 @@ local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei, chosei: b
 		local size = Vector3.one * def.Kasa
 		hikari(container, Enum.PartType.Ball, size, CFrame.new(position), def.KasaIro, def.KasaToumei, def.KasaNokori)
 	end
+	container.Parent = workspace
+end
+
+-- 踏ん張りの見た目（#99 の PM判断 2026-10-23。のけぞらない状態の上忍・首領と、のけぞりの窓（Hirumi）で踏ん張る間の
+-- 上忍・首領が、地上で通常の当たりを受けて押し戻されずに耐えたとき。#99 の PM判断 2026-10-30）。足元 feet に体の半径 radius の輪を
+-- 出して外へ広げながら消し、胸 chest から攻撃元の側 toward（水平の単位ベクトル）の体の縁に、琥珀の芯の光を一瞬出して、
+-- 受け止めの波紋（Config の HibanaHade.Hamon.Funbari）をクライアントの HibanaController に描かせる（命中の光と波紋と同じ描き方）。
+-- 前は交差した2枚の短い板（黄色い×）を出していた（#49 の PM判断 2026-11-01 10:17「黄色い×だけ残っている」で替えた）。
+-- 体の Highlight は使わない（上忍と首領の型の予備動作の光を隠さないため）。見た目だけで、当たり判定は持たない
+function Vfx.funbari(feet: Vector3, chest: Vector3, toward: Vector3, radius: number)
+	local ring = Instance.new("Part")
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(FUNBARI_RING_THICKNESS, radius * 2, radius * 2)
+	ring.CFrame = CFrame.new(feet + Vector3.new(0, FUNBARI_RING_THICKNESS, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Color = FUNBARI_COLOR
+	ring.CastShadow = false
+	flash(ring, FUNBARI_LIFETIME)
+	local spread = (radius + FUNBARI_RING_SPREAD) * 2
+	TweenService:Create(ring, TweenInfo.new(FUNBARI_LIFETIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(FUNBARI_RING_THICKNESS, spread, spread),
+		Transparency = 1,
+	}):Play()
+	local flat = Vector3.new(toward.X, 0, toward.Z)
+	if flat.Magnitude < 1e-6 then
+		return
+	end
+	local position = chest + flat.Unit * (radius + FUNBARI_HAMON_OUT)
+	local hamonDef = HibanaHade.hamonDefOf("Funbari")
+	local container = matome(FUNBARI_NAME, math.max(FUNBARI_SHIN_NOKORI, if hamonDef then hamonDef.Nokori else 0))
+	container:SetAttribute("Hamon", "Funbari")
+	container:SetAttribute("Ichi", position)
+	local iro = { FUNBARI_COLOR.R * 255, FUNBARI_COLOR.G * 255, FUNBARI_COLOR.B * 255 }
+	hikari(container, Enum.PartType.Ball, Vector3.one * FUNBARI_SHIN, CFrame.new(position), iro, 0, FUNBARI_SHIN_NOKORI)
 	container.Parent = workspace
 end
 

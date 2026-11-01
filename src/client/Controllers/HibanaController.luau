@@ -1,6 +1,6 @@
 --!strict
 -- 命中の波紋（#49 の PM判断 2026-11-01 09:40。本人「敵に攻撃を与えた時の、線みたいなのが不自然」「光るのはいい」）。
--- サーバー（Combat/Vfx）が出す命中の光の Model（Hibana）と C4 の煙玉の Model（Kemuri）の Attribute の Hamon（Config の
+-- サーバー（Combat/Vfx）が出す命中の光の Model（Hibana）と C4 の煙玉の Model（Kemuri）と上忍・首領の踏ん張りの Model（Funbari）の Attribute の Hamon（Config の
 -- HibanaHade.Hamon の種類）と Ichi（芯の位置）を読み、自分の画面で、カメラへ向けた細い輪を素早く広げて消す。見た目だけで、
 -- 判定と命中はサーバーが決める。新しい Remote は使わない。
 --
@@ -23,8 +23,8 @@ local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
 
 local HibanaController = {}
 
--- 波紋を書くサーバーの Model の名前（Combat/Vfx の HIBANA_NAME・KEMURI_NAME）と、数を書く Folder の名前
-local MOTO_NAMES = { Hibana = true, Kemuri = true }
+-- 波紋を書くサーバーの Model の名前（Combat/Vfx の HIBANA_NAME・KEMURI_NAME・FUNBARI_NAME）と、数を書く Folder の名前
+local MOTO_NAMES = { Hibana = true, Kemuri = true, Funbari = true }
 local FOLDER_NAME = "HibanaHamon"
 -- Heartbeat が止まったときに消すまでの余り（秒）
 local DEBRIS_AMARI = 0.2
