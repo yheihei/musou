@@ -205,9 +205,11 @@ KyotenService.BAN_ATTRIBUTE = "Ban"
 
 -- 拠点の範囲の軍の色の板の厚み・目印の下の面から浮かせる高さ（スタッド）・透明度。足元・接地・攻撃の予兆を隠さず、所属の色が
 -- やんわり分かる薄さにする（#86 の PM判断 2026-10-30 23:29。2026-10-31 の Studio の通常のカメラで、前の厚み 1・透明度 0.6 は
--- 足が光る層に沈んで見え、厚み 0.1・浮かせ 0.05・透明度 0.85 で足が見えて赤と青も分かった。表示だけの値で、範囲の判定は目印で決める）
-local MARKER_THICKNESS = 0.1
-local MARKER_UKI = 0.05
+-- 足が光る層に沈んで見え、厚み 0.1・浮かせ 0.05・透明度 0.85 で足が見えて赤と青も分かった。表示だけの値で、範囲の判定は目印で決める）。
+-- 2026-11-01 に、地面の一番高い面から浮かせる形にして（下の MARKER_SAGASU_*）、厚み 0.05・浮かせ 0.02 にした。伊賀1の広場の板
+-- （上面 0.15）の上に厚み 0.1・浮かせ 0.05 で敷くと、体は当たり判定のある床（0）に立つので、靴が 0.2〜0.3 の板の中で青く見えた
+local MARKER_THICKNESS = 0.05
+local MARKER_UKI = 0.02
 local MARKER_TRANSPARENCY = 0.85
 -- 板を敷く高さを決めるために地面の面を探す、範囲の中の間隔と、目印の下の面からの上下の幅（スタッド）。この幅の中の一番高い面
 -- から MARKER_UKI だけ浮かせる（#86 の PM判断 2026-11-01 08:46。伊賀1の8拠点は広場の板の上面が 0.15 で、目印の下の面 0 から
@@ -372,7 +374,7 @@ local function labelOf(entry: Entry): string
 end
 
 -- 拠点の範囲の中を MARKER_SAGASU_KANKAKU ごとに真上から探した、目印の下の面 soko から上下 MARKER_SAGASU_HABA の間の
--- 地面の面の高さ（目印・キャラクターは数えない。Ground.raycast）
+-- 地面の面の高さ（目印・キャラクターは数えない。Ground.raycast）と、範囲に重なる区画の部品の上面の高さ
 local function jimenTakasaOf(entry: Entry, soko: number): { number }
 	local takasa: { number } = {}
 	local excluded = Ground.excludedOf(if markerFolder then { markerFolder } else nil)
@@ -391,6 +393,37 @@ local function jimenTakasaOf(entry: Entry, soko: number): { number }
 			local result = Ground.raycast(Vector3.new(point.X, soko + MARKER_SAGASU_HABA, point.Z), down, excluded)
 			if result then
 				table.insert(takasa, result.Position.Y)
+			end
+		end
+	end
+	-- 光線に当たらない見た目だけの床（伊賀1の広場の板は CanQuery が false）も、区画の部品の上面から数える。範囲の上に重なり、上面が
+	-- 同じ幅の中にある見える部品だけ（目印のフォルダの中は数えない）
+	local kukaku = stageKukaku
+	local mejirushi = kukaku and kukaku:FindFirstChild(Mejirushi.FOLDER)
+	if kukaku then
+		local hx, hz = entry.size.X / 2, entry.size.Z / 2
+		for _, part in kukaku:GetDescendants() do
+			if not part:IsA("BasePart") or part.Transparency >= 1 or (mejirushi and part:IsDescendantOf(mejirushi)) then
+				continue
+			end
+			local half = part.Size / 2
+			local rel = entry.cframe:ToObjectSpace(part.CFrame)
+			local ex = math.abs(rel.RightVector.X) * half.X
+				+ math.abs(rel.UpVector.X) * half.Y
+				+ math.abs(rel.LookVector.X) * half.Z
+			local ez = math.abs(rel.RightVector.Z) * half.X
+				+ math.abs(rel.UpVector.Z) * half.Y
+				+ math.abs(rel.LookVector.Z) * half.Z
+			if math.abs(rel.X) >= hx + ex or math.abs(rel.Z) >= hz + ez then
+				continue
+			end
+			local frame = part.CFrame
+			local top = frame.Position.Y
+				+ math.abs(frame.RightVector.Y) * half.X
+				+ math.abs(frame.UpVector.Y) * half.Y
+				+ math.abs(frame.LookVector.Y) * half.Z
+			if math.abs(top - soko) <= MARKER_SAGASU_HABA then
+				table.insert(takasa, top)
 			end
 		end
 	end
