@@ -1169,6 +1169,7 @@ export type SoundSection = {
 	RollOffMinDistance: number,
 	RollOffMaxDistance: number,
 	HitInterval: number,
+	HitIntervalBukishu: { [string]: number },
 	HokokuKankaku: number,
 }
 
@@ -4993,6 +4994,17 @@ local Config: Config = {
 			Kanraku = 0.6,
 			HikeiHatsudo = 0.6,
 			Cursor = 0.4, -- 続けて何度も鳴るので、決定と取り消し（0.5）より下げる
+			-- 武器種ごとの攻撃の音（#138）。音を聞いて合わせる前の仮の値。連打で耳が疲れないよう、刃の同じ音（Swing 0.5・
+			-- ChargeKogeki 0.6・Hit 0.6）より上げず、細く高い毒の音は特に下げる
+			KatanaSwing = 0.45,
+			KatanaChargeKogeki = 0.55,
+			KatanaHit = 0.5,
+			ZanbatoSwing = 0.5,
+			ZanbatoChargeKogeki = 0.6,
+			ZanbatoHit = 0.55,
+			DokuSwing = 0.4,
+			DokuChargeKogeki = 0.45,
+			DokuHit = 0.45,
 		},
 		-- 効果音ごとの鳴らし始めの位置（素材の先頭からの秒。Sound.TimePosition）。素材の頭の無音を飛ばしたい効果音だけ、登録表の
 		-- 名前で置く（無い名前は先頭から鳴らす）。SoundPlayer の playAt と playUi の両方で効く（Sounds.hajimeOf）
@@ -5005,6 +5017,9 @@ local Config: Config = {
 		RollOffMinDistance = 10, -- 戦闘の効果音が小さくなり始める距離（スタッド）
 		RollOffMaxDistance = 150, -- 戦闘の効果音が聞こえなくなる距離（スタッド）
 		HitInterval = 0.06, -- 1人の攻撃の命中の音を続けて鳴らす最短の間隔（秒）。まとめて当てたときに重ならないように
+		-- 武器種ごとの HitInterval（#138。表に無い武器種は HitInterval）。長い素材ほど広げて、同時に重なる数（素材の長さ ÷ 間隔）を
+		-- 刃の Hit（0.45 秒 ÷ 0.06 秒 = 7.5）より増やさない。斬馬刀は1振りで群れを薙ぐので、さらに間を空けて1発ずつ重く聞かせる
+		HitIntervalBukishu = { Katana = 0.07, Zanbato = 0.2, Doku = 0.1 },
 		-- 右上の戦況報告の良報（Seiatsu）・悪報（Kanraku）の音を続けて鳴らす最短の間隔（秒。判断は HokokuOto.luau）。同じ系統は
 		-- この間に1回まで、悪報の後は良報も、秘計の発動の音（HikeiHatsudo）の後は両方とも鳴らさない。#138 の PM判断（10/22）の
 		-- 仮の 0.8 で、音を聞いて決めた値ではない

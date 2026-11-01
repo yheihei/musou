@@ -37,7 +37,9 @@
 --   クライアントも軌跡を引かないので、今までどおり技の仮エフェクト（仮の板）を出す（#49 の PM判断 2026-10-30 17:45 の1）。
 --   決めるのは行動の始め（perform）で、窓口の SetMotion の差し替えも含める
 -- - 効果音は、技を出したときに技の音（通常攻撃とジャンプ攻撃は Swing、チャージ攻撃は ChargeKogeki、
---   奥義は Ougi）を、当てたときに Hit を鳴らす。命中の音は1人の攻撃につき Config.Sound.HitInterval 秒に1回まで
+--   奥義は Ougi）を、当てたときに Hit を鳴らす。命中の音は1人の攻撃につき Config.Sound.HitInterval 秒に1回まで。
+--   Swing・ChargeKogeki・Hit と間隔は、キャラクターの武器種の音に読み替える（Sounds.bukishuOtoOf・hitIntervalOf。#138。
+--   ガードカウンターの Swing も。刃の手裏剣は読み替えず今までの音のまま）
 -- - 当てたと決まった体には、白い光（Vfx.hit）に重ねて、攻撃元の側に短い火花（Vfx.hibana）を出す（#49 の PM判断 2026-10-30
 --   15:45 の4。空振りには出さない）。火花は1人の攻撃につき Config.Hibana.Interval 秒の中で Max 回まで（Hibana.luau）。
 --   火花の派手な版（#49 の PM判断 2026-10-30 23:32。Config.HibanaHade）では、締めの判定（6段目と C1〜C6 の一番遅い判定。
@@ -255,11 +257,12 @@ end
 -- 命中の音を鳴らす。まとめて当てたときに重ならないよう、1人の攻撃につき間隔を空ける
 local function playHitSound(player: Player, model: Model)
 	local now = os.clock()
-	if now - (lastHitSound[player] or -math.huge) < Config.Sound.HitInterval then
+	local bukishu = bukishuNameOf(player)
+	if now - (lastHitSound[player] or -math.huge) < Sounds.hitIntervalOf(bukishu) then
 		return
 	end
 	lastHitSound[player] = now
-	SoundPlayer.playAt("Hit", model:GetPivot().Position)
+	SoundPlayer.playAt(Sounds.bukishuOtoOf(bukishu, "Hit"), model:GetPivot().Position)
 end
 
 -- 当てた体 model を毒にする（酉花の奥義と C4〜C6。下忍の個体は EnemyService.poison、上忍と首領は JoninService.poison）
@@ -517,7 +520,7 @@ local function perform(
 )
 	local root = getRoot(player)
 	if root and style.sound then
-		SoundPlayer.playAt(style.sound, root)
+		SoundPlayer.playAt(Sounds.bukishuOtoOf(bukishuNameOf(player), style.sound), root)
 	end
 	if root and steer then
 		local direction = root.CFrame.LookVector

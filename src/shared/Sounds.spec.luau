@@ -30,16 +30,25 @@ test("登録表には、決めた場面の効果音だけがある", function()
 		"ChargeKogeki",
 		"Confirm",
 		"Cursor",
+		"DokuChargeKogeki",
+		"DokuHit",
+		"DokuSwing",
 		"Down",
 		"Guard",
 		"HikeiHatsudo",
 		"Hit",
 		"Hurt",
 		"Kanraku",
+		"KatanaChargeKogeki",
+		"KatanaHit",
+		"KatanaSwing",
 		"KinkyuKaihi",
 		"Ougi",
 		"Seiatsu",
 		"Swing",
+		"ZanbatoChargeKogeki",
+		"ZanbatoHit",
+		"ZanbatoSwing",
 	})
 end)
 
@@ -130,6 +139,54 @@ test("前か後の軍が届いていないか、軍の値でなければ鳴ら�
 	expect(Sounds.kyotenSceneFor("Tekigun", nil, "Mikatagun")).toBe(nil)
 	expect(Sounds.kyotenSceneFor("Tekigun", "Butai", "Mikatagun")).toBe(nil)
 	expect(Sounds.kyotenSceneFor(1, "Mikatagun", "Mikatagun")).toBe(nil)
+end)
+
+test("攻撃の音は武器種ごとに別の素材を引く", function()
+	for _, bukishu in { "Katana", "Zanbato", "Doku" } do
+		for _, oto in { "Swing", "ChargeKogeki", "Hit" } do
+			local name = Sounds.bukishuOtoOf(bukishu, oto)
+			expect(name).toBe(`{bukishu}{oto}`)
+			expect((Sounds.get(name) :: Sounds.Definition).id == (Sounds.get(oto) :: Sounds.Definition).id).toBe(false)
+		end
+	end
+end)
+
+test("刃の手裏剣と表に無い武器種は今までの音のまま", function()
+	for _, bukishu in { "Shuriken", "Nai" } do
+		expect(Sounds.bukishuOtoOf(bukishu, "Swing")).toBe("Swing")
+		expect(Sounds.bukishuOtoOf(bukishu, "ChargeKogeki")).toBe("ChargeKogeki")
+		expect(Sounds.bukishuOtoOf(bukishu, "Hit")).toBe("Hit")
+		expect(Sounds.hitIntervalOf(bukishu)).toBe(Config.Sound.HitInterval)
+	end
+	expect((Sounds.get("Swing") :: Sounds.Definition).id).toBe(9126013776)
+	expect((Sounds.get("ChargeKogeki") :: Sounds.Definition).id).toBe(9120728815)
+	expect((Sounds.get("Hit") :: Sounds.Definition).id).toBe(9113520887)
+	expect(Config.Sound.HitInterval).toBe(0.06)
+end)
+
+test("攻撃の音でない奥義は、武器種によらず同じ音", function()
+	for _, bukishu in { "Shuriken", "Katana", "Zanbato", "Doku" } do
+		expect(Sounds.bukishuOtoOf(bukishu, "Ougi")).toBe("Ougi")
+	end
+end)
+
+test("武器種ごとの攻撃の音は、刃の同じ音より大きくしない", function()
+	for _, hyo in Sounds.bukishuOto do
+		for oto, name in hyo do
+			expect(Config.Sound.Volume[name] <= Config.Sound.Volume[oto]).toBe(true)
+		end
+	end
+end)
+
+test("武器種ごとの命中の音は、同時に重なる数を刃の命中の音より増やさない", function()
+	local function kasanari(name: string, interval: number): number
+		return (Sounds.get(name) :: Sounds.Definition).duration / interval
+	end
+	local kijun = kasanari("Hit", Config.Sound.HitInterval)
+	for bukishu, hyo in Sounds.bukishuOto do
+		expect(Sounds.hitIntervalOf(bukishu) >= Config.Sound.HitInterval).toBe(true)
+		expect(kasanari(hyo.Hit, Sounds.hitIntervalOf(bukishu)) <= kijun).toBe(true)
+	end
 end)
 
 test("拠点の制圧で決めた効果音は、どれも登録表にある", function()

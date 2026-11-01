@@ -9,6 +9,8 @@
 -- - 拠点の制圧の音は kyotenSceneFor が、拠点の軍の変化と自分の軍から決める
 -- - 素材の途中から鳴らす効果音は、鳴らし始めの位置を Config.luau の Sound 節の Hajime に置く（hajimeOf。SoundPlayer が使う）
 -- - 祝賀・良報の短い歓声（OtoLogic の素材）はこの表に入れず、Kanki.luau と Config.luau の Kanki 節に置く
+-- - 攻撃の音は武器種ごとに替える（#138。#141 の PM判断 2026-11-01 16:07）。武器種から音の名前を引くのは bukishuOtoOf、命中の音の
+--   間隔は hitIntervalOf。表に無い武器種（刃の手裏剣）は今までの音のまま。上忍と首領は武器種を問わず今までの音を鳴らす
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -17,7 +19,8 @@ export type Definition = {
 	id: number,
 	-- Creator Store の素材の名前
 	name: string,
-	-- 長さ（秒）。読み込んだ Sound の TimeLength の値。鳴らし終えた Sound を消す時刻に使う
+	-- 長さ（秒）。読み込んだ Sound の TimeLength の値。鳴らし終えた Sound を消す時刻に使う。武器種ごとの攻撃の音は、まだ読み込んで
+	-- 測っていないので Creator Store の説明の Duration の値（今までの素材では TimeLength と同じか長い）
 	duration: number,
 	-- 配布元
 	source: string,
@@ -71,9 +74,37 @@ local definitions: { [string]: Definition } = {
 	HikeiHatsudo = proSoundEffects(9114631053, "Gong Whoosh 2 (SFX)", 3.63),
 	-- 画面のカーソル移動。ゲームパッドやキーの操作で、選んでいる部品が移ったとき（スイッチを押す音）
 	Cursor = proSoundEffects(9119717523, "Switch Click On Or Off Toggle Button 2 (SFX)", 0.23),
+	-- 武器種ごとの攻撃の音（#138）。名前と説明から選んだ。まだ誰も聞いていない
+	-- 刀の振り（鋭く空気を切る）
+	KatanaSwing = proSoundEffects(9119750447, "Sword Swishes 9 (SFX)", 0.6),
+	-- 刀のチャージ攻撃（頭に金属の響きがある抜き打ち）
+	KatanaChargeKogeki = proSoundEffects(9119749263, "Sword Swish 5 (SFX)", 0.6),
+	-- 刀の命中（刃が肉に入る）
+	KatanaHit = proSoundEffects(9114483731, "Flesh Slash 10 (SFX)", 0.5),
+	-- 斬馬刀の振り（重い風切り）
+	ZanbatoSwing = proSoundEffects(9126229715, "Whoosh By Fast Airy Swooshing Whipping Thuds (SFX)", 1),
+	-- 斬馬刀のチャージ攻撃（巨大な物が通る低い唸り）
+	ZanbatoChargeKogeki = proSoundEffects(9120727623, "Whoosh Giant Swish By 6 (SFX)", 1.8),
+	-- 斬馬刀の命中（低い打撃の後に響きが残る）
+	ZanbatoHit = proSoundEffects(9113551901, "Boom Thump Rattling Impacts Light Crunch 3 (SFX)", 1.2),
+	-- 毒の手裏剣の振り（細い筒のような風切りとシューという音）
+	DokuSwing = proSoundEffects(9125647857, "Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX)", 0.7),
+	-- 毒の手裏剣のチャージ攻撃（酸を吹く音）
+	DokuChargeKogeki = proSoundEffects(9119991802, "Termite Sprays Acid Hissing Bursts 3 (SFX)", 1.9),
+	-- 毒の手裏剣の命中（小さい水音）
+	DokuHit = proSoundEffects(9119294004, "Small Splat 4 (SFX)", 0.7),
 }
 
 Sounds.definitions = definitions
+
+-- 武器種ごとの攻撃の音の名前。刃の音の名前（Swing・ChargeKogeki・Hit）から、その武器種の音の名前を引く
+local bukishuOto: { [string]: { [string]: string } } = {
+	Katana = { Swing = "KatanaSwing", ChargeKogeki = "KatanaChargeKogeki", Hit = "KatanaHit" },
+	Zanbato = { Swing = "ZanbatoSwing", ChargeKogeki = "ZanbatoChargeKogeki", Hit = "ZanbatoHit" },
+	Doku = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki", Hit = "DokuHit" },
+}
+
+Sounds.bukishuOto = bukishuOto
 
 function Sounds.get(name: string): Definition?
 	return definitions[name]
@@ -88,6 +119,18 @@ function Sounds.hajimeOf(name: string, hyo: { [string]: number }?): number
 		return 0
 	end
 	return math.min(value, definition.duration)
+end
+
+-- 武器種 bukishu のキャラクターが鳴らす攻撃の音の名前。oto は刃の音の名前。表に無い武器種（手裏剣）と音（奥義の Ougi など）は
+-- oto のまま
+function Sounds.bukishuOtoOf(bukishu: string, oto: string): string
+	local hyo = bukishuOto[bukishu]
+	return hyo and hyo[oto] or oto
+end
+
+-- 武器種 bukishu の命中の音を続けて鳴らす最短の間隔（秒）。Config.luau の Sound 節の HitIntervalBukishu に無ければ HitInterval
+function Sounds.hitIntervalOf(bukishu: string): number
+	return Config.Sound.HitIntervalBukishu[bukishu] or Config.Sound.HitInterval
 end
 
 -- 拠点の軍が before から after に変わったときに、mine の軍の人の画面で鳴らす効果音の名前。
