@@ -284,4 +284,15 @@ function Kyoten.displayTaikyu(taikyu: number): number
 	return math.ceil(taikyu)
 end
 
+-- 拠点の範囲の軍の色の板の下の面の高さ（#86）。目印の下の面 soko と、範囲の中で測った地面の面の高さ takasa の一番高い所の、
+-- 高いほうから uki だけ浮かせる（板の面を地面の面と同じ高さに重ねない。伊賀1は広場の板の上面 0.15 が、目印の下の面 0 から
+-- 0.05 浮かせた厚み 0.1 の板の上面と重なり、縞とまだらに見えた）
+function Kyoten.banShitaOf(soko: number, takasa: { number }, uki: number): number
+	local top = soko
+	for _, value in takasa do
+		top = math.max(top, value)
+	end
+	return top + uki
+end
+
 return Kyoten

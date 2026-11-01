@@ -280,6 +280,19 @@ test("画面に出す耐久は端数を切り上げ、0 は制圧した瞬間だ
 end)
 
 test(
+	"拠点の板は、範囲の地面の一番高い面か目印の下の面の高いほうから浮かせて敷く（#86）",
+	function()
+		-- 伊賀1: 目印の下の面 0、草の地面 0・道 0.1・広場の板の上面 0.15 → 広場の上面から 0.05 浮かせる（上面 0.15 と重ねない）
+		expect(Kyoten.banShitaOf(0, { 0, 0.1, 0.15, 0.15 }, 0.05)).toBeNear(0.2)
+		-- 試験用ステージ: 地面が目印の下の面と同じ 0 → 今までどおり 0.05
+		expect(Kyoten.banShitaOf(0, { 0, 0 }, 0.05)).toBeNear(0.05)
+		-- 地面が見つからない・目印の下の面より低いときは、目印の下の面から浮かせる
+		expect(Kyoten.banShitaOf(0, {}, 0.05)).toBeNear(0.05)
+		expect(Kyoten.banShitaOf(2, { 1.6, 1.9 }, 0.05)).toBeNear(2.05)
+	end
+)
+
+test(
 	"守備は目標までの不足分を補充し、目標以上なら足さない（目標は守備の上限を超えない）",
 	function()
 		expect(Kyoten.shubiMokuhyo(false, PARAMS)).toBe(6)

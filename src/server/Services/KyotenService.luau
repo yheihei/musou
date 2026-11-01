@@ -209,6 +209,11 @@ KyotenService.BAN_ATTRIBUTE = "Ban"
 local MARKER_THICKNESS = 0.1
 local MARKER_UKI = 0.05
 local MARKER_TRANSPARENCY = 0.85
+-- 板を敷く高さを決めるために地面の面を探す、範囲の中の間隔と、目印の下の面からの上下の幅（スタッド）。この幅の中の一番高い面
+-- から MARKER_UKI だけ浮かせる（#86 の PM判断 2026-11-01 08:46。伊賀1の8拠点は広場の板の上面が 0.15 で、目印の下の面 0 から
+-- 敷いた板の上面 0.15 と重なり、縞とまだらに見えた。幅より高い柵・箱・建物は数えず、板はその中を通す）
+local MARKER_SAGASU_KANKAKU = 4
+local MARKER_SAGASU_HABA = 0.5
 
 -- 出撃したプレイヤーの軍
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
@@ -366,6 +371,32 @@ local function labelOf(entry: Entry): string
 	return `{entry.name or state.id} {Kyoten.displayTaikyu(state.taikyu)}/{Kyoten.maxTaikyu(state)}{suffix}`
 end
 
+-- 拠点の範囲の中を MARKER_SAGASU_KANKAKU ごとに真上から探した、目印の下の面 soko から上下 MARKER_SAGASU_HABA の間の
+-- 地面の面の高さ（目印・キャラクターは数えない。Ground.raycast）
+local function jimenTakasaOf(entry: Entry, soko: number): { number }
+	local takasa: { number } = {}
+	local excluded = Ground.excludedOf(if markerFolder then { markerFolder } else nil)
+	local function kizami(size: number): { number }
+		local list: { number } = {}
+		local count = math.max(math.ceil(size / MARKER_SAGASU_KANKAKU), 1)
+		for index = 0, count do
+			table.insert(list, -size / 2 + size * index / count)
+		end
+		return list
+	end
+	local down = Vector3.new(0, -2 * MARKER_SAGASU_HABA, 0)
+	for _, x in kizami(entry.size.X) do
+		for _, z in kizami(entry.size.Z) do
+			local point = entry.cframe:PointToWorldSpace(Vector3.new(x, 0, z))
+			local result = Ground.raycast(Vector3.new(point.X, soko + MARKER_SAGASU_HABA, point.Z), down, excluded)
+			if result then
+				table.insert(takasa, result.Position.Y)
+			end
+		end
+	end
+	return takasa
+end
+
 -- 拠点の範囲に軍の色の板を敷く。名前と耐久の名札は、クライアント（LabelSentakuController）が選んで出す
 local function updateMarker(entry: Entry)
 	local container = markerFolder
@@ -384,8 +415,13 @@ local function updateMarker(entry: Entry)
 		created.Material = Enum.Material.Neon
 		created.Transparency = MARKER_TRANSPARENCY
 		created.Size = Vector3.new(entry.size.X, MARKER_THICKNESS, entry.size.Z)
-		-- 拠点の目印の底面から少し浮かせて敷く（地面と同じ高さの面がちらつかないように）
-		created.CFrame = entry.cframe * CFrame.new(0, -entry.size.Y / 2 + MARKER_UKI + MARKER_THICKNESS / 2, 0)
+		-- 範囲の地面の一番高い面（無ければ目印の底面）から少し浮かせて敷く（地面と同じ高さの面がちらつかないように）。
+		-- 探した一番高い面を Attribute の Jimen に書く（窓口で確かめる用）
+		local soko = entry.cframe.Position.Y - entry.size.Y / 2
+		local takasa = jimenTakasaOf(entry, soko)
+		local shita = Kyoten.banShitaOf(soko, takasa, MARKER_UKI)
+		created:SetAttribute("Jimen", math.round((shita - MARKER_UKI) * 1000) / 1000)
+		created.CFrame = entry.cframe * CFrame.new(0, -entry.size.Y / 2 + (shita - soko) + MARKER_THICKNESS / 2, 0)
 		created.Parent = container
 		marker = created
 	end
