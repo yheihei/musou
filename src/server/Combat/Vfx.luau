@@ -717,7 +717,8 @@ local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei, chosei: b
 	if def.Kasa > 0 then
 		local size = Vector3.one * def.Kasa
 		local kasaIro = if doku then doku.KasaIro else def.KasaIro
-		hikari(container, Enum.PartType.Ball, size, CFrame.new(position), kasaIro, def.KasaToumei, def.KasaNokori)
+		local kasaToumei = if doku then doku.KasaToumei else def.KasaToumei
+		hikari(container, Enum.PartType.Ball, size, CFrame.new(position), kasaIro, kasaToumei, def.KasaNokori)
 	elseif doku then
 		local size = Vector3.one * doku.Kasa
 		hikari(

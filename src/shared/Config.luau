@@ -2596,11 +2596,11 @@ local Config: Config = {
 		},
 		-- 酉花の毒の見た目の色（#141 の PM判断 2026-11-01 16:07。トリカブトの紫と毒の緑。見た目の値で、画面で確かめて詰める）
 		Doku = {
-			ShinIro = { 205, 255, 165 },
+			ShinIro = { 95, 255, 70 },
 			Kasa = 2.6,
-			KasaToumei = 0.5,
+			KasaToumei = 0.62,
 			KasaNokori = 0.14,
-			KasaIro = { 135, 60, 215 },
+			KasaIro = { 120, 50, 200 },
 			KemuriIro = { 105, 190, 80 },
 			KemuriUchiIro = { 90, 45, 135 },
 			KemuriShinIro = { 200, 255, 140 },
