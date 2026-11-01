@@ -867,6 +867,24 @@ export type TankiSection = {
 	SemeBairitsu: number,
 }
 
+-- 敵将の戦闘の補充兵を兵站の側から出す（#181）。切り替え、戦闘中とみなす距離、向きと扇、道の上の候補、代わりの決まり、記録の上限
+export type HeitanHojuSection = {
+	Enabled: boolean,
+	SentoKyori: number,
+	MukiKyori: number,
+	OugiKakudo: number,
+	YokoKakudo: number,
+	MichiMin: number,
+	MichiMax: number,
+	MichiKizami: number,
+	MichiHaba: number,
+	MichiMagari: number,
+	MichiTameshi: number,
+	KawariMinKyori: number,
+	MichiKankaku: number,
+	KirokuMax: number,
+}
+
 -- 増援（#181 の PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）の便の兵数・間隔・出す距離・合流の距離・走る速さ
 export type ZoenSection = {
 	Heisu: number,
@@ -1509,6 +1527,7 @@ export type Config = {
 	Gundan: GundanSection,
 	Tanki: TankiSection,
 	Zoen: ZoenSection,
+	HeitanHoju: HeitanHojuSection,
 	HonjinBunri: HonjinBunriSection,
 	Shuryosen: ShuryosenSection,
 	LabelSentaku: LabelSentakuSection,
@@ -4623,6 +4642,39 @@ local Config: Config = {
 		-- 速さの差で 20 スタッドほど詰める秒数から決めた（Speed 16 の差 2〜4 スタッド/秒で約 5〜10 秒）。Speed 24 では差が 10〜12
 		-- スタッド/秒で約 2 秒になるが、PM判断 2026-10-23 15:45 は速さだけを替えるので、この秒は変えない
 		KotaiMachi = 6,
+	},
+
+	-- 敵将の戦闘の補充兵を兵站の側から出す（#181 の PM判断 2026-11-01 17:04。本人の「敵の兵站側から補充されてほしい」。可逆の試験で、
+	-- 値はどれも仮）。判断は HeitanHoju.luau、出す処理は GeninKotaiService。窓口の SetHeitanHoju で今までの全周と比べ、
+	-- DumpHojuShutsugen で読む。補充が地形や視界で詰まる・代わりの全周や背後への湧きが増える・密度や撃破のテンポが落ちるときは、
+	-- まずこの値を見直す（PM判断の見直し条件）
+	HeitanHoju = {
+		Enabled = true, -- 兵站の側から出すか。false なら今までの全周
+		-- メンバーが部隊のデータの位置からこの距離（スタッド）の内なら、敵将の部隊は戦闘中（敵の体が狙う距離 EnemyAI 節の AggroRange と同じ）。
+		-- 外なら通常の個体化で、今までの全周のまま
+		SentoKyori = 80,
+		-- 兵站の側の向きを測る道のり（スタッド）。将の足元の短い折れ曲がりで向きが振れないように、部隊の広がりより先まで見る。
+		-- 増援を出す道のり（Zoen 節の Kyori 54）より短く、輪（GeninKotai 節の WideSpread 40）のあたりの道の向きにする
+		MukiKyori = 30,
+		-- 兵站の側の扇の、中心から左右それぞれの角度（度）。120 度の扇
+		OugiKakudo = 60,
+		-- 扇が視界の中のときに広げる角度（度）。カメラの画角の外へ届き、反対の側の 140 度は残す（プレイヤーの背後へ戻さない）
+		YokoKakudo = 110,
+		-- 道の上の候補の道のり（スタッド）。輪の外から、メンバーから PopDistance（100）より遠い点が見つかるまで探す範囲。上は
+		-- プレイヤーが兵站の側の SentoKyori（80）にいても、その先の PopDistance に届く長さ。将を見ているプレイヤーの多くはここに
+		-- 出るので、部隊まで下忍の速さ（Genin 節の WalkSpeed 12）で約 8 秒かかる（今までの輪は約 2 秒。Lune の見積もりで未実測）。
+		-- 密度や撃破のテンポが落ちれば見直す
+		MichiMin = 40,
+		MichiMax = 200,
+		MichiKizami = 20,
+		MichiHaba = 6, -- 道の点からばらつかせる半径（スタッド）
+		-- 道のりがまっすぐの距離のこの倍より長い点は使わない（個体は部隊へまっすぐ歩くので、折れた道の先に出さない）
+		MichiMagari = 1.3,
+		MichiTameshi = 2, -- 道の上の候補を、1回に試す数（遠い点の近いほうから）
+		-- 代わりの全周の位置は、メンバー全員からこの距離（スタッド）より離す（空待ちの煙玉の 15 より遠く、輪の 40 より内）
+		KawariMinKyori = 25,
+		MichiKankaku = 1, -- 将ごとの兵站の道を求め直す間隔（秒）。出すときだけ求める
+		KirokuMax = 120, -- 窓口で読む個体の記録の上限（古いものから消す）
 	},
 
 	-- 本陣の守備と首領を離す比較（#134 の PM判断 2026-10-21 の B 案。一時の設定）。敵軍の本陣の守備の部隊を入口側へ、首領を奥側へ、

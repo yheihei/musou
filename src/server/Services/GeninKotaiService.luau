@@ -131,7 +131,15 @@
 --   予算の上限と需要に数える（#181 の PM判断 2026-10-24 15:45「19/20なのに増援1人が見えずに合流は許容せず」。前は、その個体を
 --   味方軍の予算とまとまりの枠の両方から引いて、味方軍の枠に1つ空きがあっても兵 1 の増援が出なかった。決まりは
 --   ReplicatedStorage.Shared.GeninKotai の冒頭の「はみ出し」）。部隊ごとの目標は変えないので、ほかの部隊は共用枠へ出ない
--- - 個体を出すたびに、モデル・部隊 ID・軍・出した位置の種類（Near・Wide・Karamachi・Zoen）を kotaiSpawned で知らせる
+-- - 敵将の戦闘の個体は、部隊の周りの全周でなく兵站の側から出す（#181 の PM判断 2026-11-01 17:04。本人の「敵の兵站側から補充されて
+--   ほしい」。可逆の試験。切り分けと候補の順は ReplicatedStorage.Shared.HeitanHoju の冒頭、値は Config.luau の HeitanHoju 節）。
+--   敵将が率いる部隊の個体（メンバーが SentoKyori の内。Sho）は、将から本陣へ戻る道筋（HoshinService.zoenMichiOf。増援を出すのと
+--   同じ道）の向きの扇、その外側の輪、道の上のメンバー全員から遠い点の順に探す（Michi は遠ければ視界の中でも出す今の決まりのまま）。
+--   走る増援の部隊の個体（Zoen）は来た側の扇から選び、煙玉も扇の中に出す。どちらも無ければ代わりの全周（Kawari）で、視界の外（遠ければ
+--   視界の中も）かつメンバー全員から KawariMinKyori より離れた位置だけに出し、それも無ければ次の判断まで見送る。通常の個体化・拠点の
+--   守備・将を失った部隊・味方軍と、空待ちの煙玉を使う部隊は今までのまま。数・枠・帳簿・合流は変えず、合流の後の移動と追跡による
+--   包囲も残す。窓口の SetHeitanHoju で今までの全周と比べ、DumpHojuShutsugen で個体ごとの分類・候補・将からの向きを読む
+-- - 個体を出すたびに、モデル・部隊 ID・軍・出した位置の種類（Near・Wide・Karamachi・Zoen・Michi・Kawari）を kotaiSpawned で知らせる
 --   （HojuTempoService の補充のテンポの記録が、補充から接敵までと出し方ごとの数を数える。#134）
 -- - 戦闘のフェーズが終わったら、個体の表を空にする（体は EnemyService が片付ける）
 --
@@ -180,6 +188,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local GeninKotai = require(ReplicatedStorage.Shared.GeninKotai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local HeitanHoju = require(ReplicatedStorage.Shared.HeitanHoju)
 local KotaiFuka = require(ReplicatedStorage.Shared.KotaiFuka)
 local KotaiHaibun = require(ReplicatedStorage.Shared.KotaiHaibun)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
@@ -191,6 +200,8 @@ local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local CameraViewService = require(script.Parent.CameraViewService)
 local EnemyService = require(script.Parent.EnemyService)
+local HoshinService = require(script.Parent.HoshinService)
+local JoninService = require(script.Parent.JoninService)
 local KukakuService = require(script.Parent.KukakuService)
 local KyotenService = require(script.Parent.KyotenService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
@@ -202,7 +213,7 @@ local GeninKotaiService = {}
 
 local kotaiSpawnedEvent = Instance.new("BindableEvent")
 -- 個体を出したときに、モデル・部隊 ID・軍・出した位置の種類（Near は部隊の位置の周り、Wide は輪の視界の外、
--- Karamachi は空待ちが続いた拠点で視界の中）で発火する
+-- Karamachi は空待ちが続いた拠点で視界の中、Zoen は増援の部隊の視界の中、Michi は兵站の道の上、Kawari は代わりの全周）で発火する
 GeninKotaiService.kotaiSpawned = kotaiSpawnedEvent.Event
 
 -- 部隊の今の交戦で、交戦の計算の損害を出ている個体が受けて倒れさせた数（taoshita）と、生きている個体が足りないので
@@ -242,8 +253,9 @@ local stoppedGroups: { { string } } = {}
 local kosenRecords: { [string]: KosenRecord } = {}
 
 -- 出す位置の種類。Near は部隊の位置の周り（Spread の円）、Wide は Spread〜WideSpread の輪の視界の外、
--- Karamachi は空待ちが続いた拠点で視界の中に出した位置（#76）、Zoen は増援の部隊の個体を視界の中に出した位置（#181）
-type SpotKind = "Near" | "Wide" | "Karamachi" | "Zoen"
+-- Karamachi は空待ちが続いた拠点で視界の中に出した位置（#76）、Zoen は増援の部隊の個体を視界の中に出した位置（#181）、
+-- Michi は敵将の部隊の個体を兵站の道の上に出した位置、Kawari は兵站の側に出せず代わりの全周に出した位置（#181 の HeitanHoju）
+type SpotKind = "Near" | "Wide" | "Karamachi" | "Zoen" | "Michi" | "Kawari"
 
 -- 空待ちの対策（輪の視界の外と、空待ちが続いたときの視界の中の煙玉。#76）を使うか。窓口の SetKaramachi で切り替える
 local karamachiEnabled = true
@@ -267,7 +279,7 @@ local karamachiSakanobori: { [string]: number } = {}
 -- 守備が 0 になって補充した拠点の範囲の中に出撃メンバーがいたので、間隔の残りを待たずに次の判断をするか（#134）
 local hayameru = false
 -- この戦闘で出した個体の数を、出した位置の種類ごとに数える（窓口の確認用）
-local spawnedBy: { [SpotKind]: number } = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0 }
+local spawnedBy: { [SpotKind]: number } = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0, Michi = 0, Kawari = 0 }
 -- この戦闘で、部隊 ID ごとに出した個体の数を、出した位置の種類ごとに数える（#134 の窓口 DumpKyoten の守備の出現の位置）。
 -- 部隊 ID を別の軍の部隊が使い直したら（取った拠点の守備の部隊 Shubi<拠点 ID> など）、数え直す
 local spawnedByButai: { [string]: { gun: Gun.Gun, kinds: { [SpotKind]: number } } } = {}
@@ -297,6 +309,13 @@ local kyoyoEnabled = true
 local kyoyoOverride: GeninKotai.Kyoyo? = nil
 -- 部隊が奇襲の戦いの間の伏兵部隊かを返す関数（FukuheiService が setKishuProvider で登録する）
 local kishuProvider: ((butaiId: string) -> boolean)? = nil
+-- 敵将の戦闘の個体を兵站の側から出す決まりの値（#181。Enabled が切り替え。窓口の SetHeitanHoju で替える）
+local heitanParams: HeitanHoju.Params = Config.HeitanHoju
+-- この戦闘で出した個体の記録（窓口の DumpHojuShutsugen）と、記録を始めた時刻（os.clock）
+local heitanKiroku = HeitanHoju.newKiroku()
+local heitanStartedAt = os.clock()
+-- 上忍 ID ごとの、兵站の道と求めた時刻（os.clock）。出すときだけ、MichiKankaku 秒ごとに求め直す
+local heitanMichi: { [string]: { at: number, michi: HeitanHoju.Michi? } } = {}
 
 -- 個体を部隊へ戻した理由。Mokuhyo は目標より多い（味方軍によらない分）、Reclaim は味方軍の枠を空ける、Heisu は兵数が個体の数より
 -- 少ない、Kieta は部隊がいなくなったか軍が替わった、Mukou は部隊から見て落石の岩の向こう
@@ -312,6 +331,10 @@ local function log(message: string)
 	if logEnabled then
 		print(`[GeninKotai] {message}`)
 	end
+end
+
+local function round(value: number): number
+	return math.round(value * 10) / 10
 end
 
 -- 戦闘のフェーズなら、出撃したステージの区画の範囲の目印。戦闘のフェーズでなければ nil
@@ -687,20 +710,18 @@ local function dematerialize(
 	return removed, kept
 end
 
--- 軍 gun の部隊の位置 center から距離 inner〜outer の輪の中（inner が 0 なら円の中）から、個体を出す位置を1か所選ぶ。
+-- 軍 gun の部隊の位置 center の個体を出す位置 (x, z) を確かめる。
 -- 道の障壁を置いている間は、通れる範囲の中へ寄せる。その軍を止める落石の岩の並びの中なら、部隊の位置の側の岩の外へ寄せる。
 -- 部隊の位置から見てその岩の並びの向こうか、岩の外へ寄せた先がほかの体に重なるか、区画の外か、地面が無ければ nil。
 -- 返す位置の高さは、視界にかかるかを確かめる高さ（地面から体の中ほど）
-local function pickSpot(
+local function checkSpot(
 	center: { x: number, z: number },
 	gun: Gun.Gun,
 	bounds: BasePart,
-	inner: number,
-	outer: number
+	spotX: number,
+	spotZ: number
 ): Vector3?
-	local angle = math.random() * math.pi * 2
-	local reach = GeninKotai.ringReach(math.random(), inner, outer)
-	local x, z = center.x + math.cos(angle) * reach, center.z + math.sin(angle) * reach
+	local x, z = spotX, spotZ
 	if MichiShohekiService.isActive() then
 		x, z = MichiShohekiService.clamp(x, z)
 	end
@@ -722,6 +743,21 @@ local function pickSpot(
 	return if groundY then Vector3.new(x, groundY + BODY_CENTER_HEIGHT, z) else nil
 end
 
+-- 軍 gun の部隊の位置 center から距離 inner〜outer の輪の中（inner が 0 なら円の中）から、個体を出す位置を1か所選ぶ（checkSpot）。
+-- ougi を渡せば、その角度の範囲の中だけから選ぶ（兵站の側。#181 の HeitanHoju）
+local function pickSpot(
+	center: { x: number, z: number },
+	gun: Gun.Gun,
+	bounds: BasePart,
+	inner: number,
+	outer: number,
+	ougi: HeitanHoju.Ougi?
+): Vector3?
+	local angle = if ougi then HeitanHoju.kakudoOf(ougi, math.random(), math.random()) else math.random() * math.pi * 2
+	local reach = GeninKotai.ringReach(math.random(), inner, outer)
+	return checkSpot(center, gun, bounds, center.x + math.cos(angle) * reach, center.z + math.sin(angle) * reach)
+end
+
 -- 戦場を見ているメンバー（watchers）全員から KaramachiMinDistance より離れているか（空待ちで視界の中に出すとき、目の前に出さない）
 local function awayFromAll(position: Vector3, watchers: { KotaiHaibun.Member }): boolean
 	local minDistance = Config.GeninKotai.KaramachiMinDistance
@@ -732,6 +768,29 @@ local function awayFromAll(position: Vector3, watchers: { KotaiHaibun.Member }):
 		end
 	end
 	return true
+end
+
+-- WideSpread の円の中（ougi を渡せばその角度の範囲の中）の数か所から、視界の中に煙玉で出す位置を選ぶ。戦場を見ているメンバー全員から
+-- KaramachiMinDistance より離れた位置のうち、メンバーに一番近い位置（目の前は避け、早く攻めて来られる位置）。無ければ nil
+local function kemuriSpot(
+	center: { x: number, z: number },
+	gun: Gun.Gun,
+	watchers: { KotaiHaibun.Member },
+	bounds: BasePart,
+	ougi: HeitanHoju.Ougi?
+): Vector3?
+	local best: Vector3? = nil
+	local bestDistance = math.huge
+	for _ = 1, KARAMACHI_CANDIDATES do
+		local spot = pickSpot(center, gun, bounds, 0, Config.GeninKotai.WideSpread, ougi)
+		if spot and awayFromAll(spot, watchers) then
+			local distance = nearestDistance(spot, watchers)
+			if distance < bestDistance then
+				best, bestDistance = spot, distance
+			end
+		end
+	end
+	return best
 end
 
 -- 軍 gun の部隊の位置 center の周りから、個体を出す位置を1か所探す（pickSpot）。部隊の周り（Spread の円）、次に
@@ -766,22 +825,235 @@ local function findSpot(
 		seen += 1
 	end
 	if karamachi then
-		local best: Vector3? = nil
-		local bestDistance = math.huge
-		for _ = 1, KARAMACHI_CANDIDATES do
-			local spot = pickSpot(center, gun, bounds, 0, Config.GeninKotai.WideSpread)
-			if spot and awayFromAll(spot, watchers) then
-				local distance = nearestDistance(spot, watchers)
-				if distance < bestDistance then
-					best, bestDistance = spot, distance
-				end
-			end
-		end
+		local best = kemuriSpot(center, gun, watchers, bounds)
 		if best then
 			return best, karamachi, seen
 		end
 	end
 	return nil, nil, seen
+end
+
+-- 兵站の側から出す個体の、候補を試す順と候補（#181。HeitanHoju.junOf）。ougi は兵站の側の扇、yoko はその外側、michi は道の上の候補
+type Hoko = {
+	jun: { HeitanHoju.Dan },
+	ougi: HeitanHoju.Ougi?,
+	yoko: HeitanHoju.Ougi?,
+	michi: { HeitanHoju.MichiKoho },
+}
+
+-- 兵站の側から出す個体の位置を1か所探す（順は hoko.jun）。どの候補も出し入れしてよい位置（popSafe）で、メンバー全員から
+-- KaramachiMinDistance（代わりの全周は KawariMinKyori）より離れた位置だけ。煙玉（Kemuri）は今までどおり視界の中に出す（kemuri は
+-- 煙玉の理由）。位置・種類・視界にかかって見送った位置の数・選んだ候補・道の上の候補の道のりを返す。見つからなければ位置は nil
+local function hojuSpot(
+	center: { x: number, z: number },
+	gun: Gun.Gun,
+	watchers: { KotaiHaibun.Member },
+	bounds: BasePart,
+	hoko: Hoko,
+	kemuri: SpotKind?
+): (Vector3?, SpotKind?, number, HeitanHoju.Koho?, number?)
+	local seen = 0
+	local function erabu(spot: Vector3?, minKyori: number): boolean
+		if not spot then
+			return false
+		end
+		if popSafe(spot, watchers) and nearestDistance(spot, watchers) >= minKyori then
+			return true
+		end
+		seen += 1
+		return false
+	end
+	local spread, wide = Config.GeninKotai.Spread, Config.GeninKotai.WideSpread
+	local minKyori = Config.GeninKotai.KaramachiMinDistance
+	for _, dan in hoko.jun do
+		if dan == "OugiNear" then
+			local spot = pickSpot(center, gun, bounds, 0, spread, hoko.ougi)
+			if erabu(spot, minKyori) then
+				return spot, "Near", seen, "Ougi", nil
+			end
+		elseif dan == "OugiWide" then
+			local spot = pickSpot(center, gun, bounds, spread, wide, hoko.ougi)
+			if erabu(spot, minKyori) then
+				return spot, "Wide", seen, "Ougi", nil
+			end
+		elseif dan == "Yoko" then
+			local spot = pickSpot(center, gun, bounds, spread, wide, hoko.yoko)
+			if erabu(spot, minKyori) then
+				return spot, "Wide", seen, "Yoko", nil
+			end
+		elseif dan == "Michi" then
+			for _, koho in hoko.michi do
+				local angle = math.random() * math.pi * 2
+				local reach = GeninKotai.ringReach(math.random(), 0, heitanParams.MichiHaba)
+				local x, z = koho.x + math.cos(angle) * reach, koho.z + math.sin(angle) * reach
+				local spot = checkSpot(center, gun, bounds, x, z)
+				if erabu(spot, minKyori) then
+					return spot, "Michi", seen, "Michi", koho.michinori
+				end
+			end
+		elseif dan == "Kemuri" then
+			local spot = kemuriSpot(center, gun, watchers, bounds, hoko.ougi)
+			if spot and kemuri then
+				return spot, kemuri, seen, "Kemuri", nil
+			end
+		else
+			local spot = pickSpot(center, gun, bounds, 0, wide)
+			if erabu(spot, heitanParams.KawariMinKyori) then
+				return spot, "Kawari", seen, "Kawari", nil
+			end
+		end
+	end
+	return nil, nil, seen, nil, nil
+end
+
+-- 部隊の個体の出どころの分類（HeitanHoju.bunruiOf）と、部隊の将（率いる上忍か、増援の部隊の合流する上忍）。最後の判断の距離で見る
+local function bunruiOfButai(butaiId: string, gun: Gun.Gun): (HeitanHoju.Bunrui, string?)
+	local butai = ButaiService.get(butaiId)
+	local zoen = ButaiService.zoenOf(butaiId)
+	local jonin = if butai then butai.jonin else nil
+	local last = lastPlan
+	local bunrui = HeitanHoju.bunruiOf({
+		gun = gun,
+		jonin = jonin,
+		zoen = zoen,
+		shubi = ButaiService.shubiKyotenOf(butaiId) ~= nil,
+		kyori = if last then last.plan.distances[butaiId] else nil,
+	}, heitanParams)
+	return bunrui, zoen or jonin
+end
+
+-- 上忍 joninId の兵站の道（増援を出すのと同じ、将から本陣へ戻る道筋。HoshinService.zoenMichiOf）。孤立などで無ければ nil
+local function shoMichiOf(joninId: string): HeitanHoju.Michi?
+	local now = os.clock()
+	local cached = heitanMichi[joninId]
+	if cached and now - cached.at < heitanParams.MichiKankaku then
+		return cached.michi
+	end
+	local jonin = JoninService.get(joninId)
+	local michi = if jonin then HoshinService.zoenMichiOf(joninId, jonin.butai, Config.Zoen.Kyori) else nil
+	heitanMichi[joninId] = { at = now, michi = michi }
+	return michi
+end
+
+-- 部隊の個体を兵站の側から出すなら、候補（Hoko）。今までの全周のままなら nil（切り替えが切れている・SetKaramachi で輪を切っている・
+-- 空待ちの煙玉を使う部隊・分類が対象でない）。道の上の候補は、メンバー全員から PopDistance より遠い点だけ
+local function hokoOf(
+	butaiId: string,
+	bunrui: HeitanHoju.Bunrui,
+	sho: string?,
+	watchers: { KotaiHaibun.Member },
+	karamachi: SpotKind?
+): Hoko?
+	if not heitanParams.Enabled or not karamachiEnabled or karamachi == "Karamachi" then
+		return nil
+	end
+	local muki: number? = nil
+	local michi: { HeitanHoju.MichiKoho } = {}
+	if bunrui == "Sho" and sho then
+		local shoMichi = shoMichiOf(sho)
+		if shoMichi then
+			muki = HeitanHoju.mukiOf(shoMichi.points, heitanParams)
+			for _, koho in HeitanHoju.michiKoho(shoMichi.points, heitanParams) do
+				if #michi >= heitanParams.MichiTameshi then
+					break
+				end
+				if farFromAll(Vector3.new(koho.x, 0, koho.z), watchers) then
+					table.insert(michi, koho)
+				end
+			end
+		end
+	elseif bunrui == "Zoen" then
+		local butai = ButaiService.get(butaiId)
+		local jonin = if sho then JoninService.get(sho) else nil
+		if butai then
+			muki = HeitanHoju.ushiroOf(butai.position, Butai.routeOf(butai)[1], if jonin then jonin.position else nil)
+		end
+	end
+	local jun = HeitanHoju.junOf(bunrui, muki)
+	if not jun then
+		return nil
+	end
+	local ougiKakudo = heitanParams.OugiKakudo
+	return {
+		jun = jun,
+		ougi = if muki then HeitanHoju.ougiOf(muki, 0, ougiKakudo) else nil,
+		yoko = if muki then HeitanHoju.ougiOf(muki, ougiKakudo, heitanParams.YokoKakudo) else nil,
+		michi = michi,
+	}
+end
+
+-- 位置 spot の、一番近いメンバーのカメラの向きとの差（0 が画面の中央、180 が真後ろ。度。HeitanHoju.saOf）。メンバーがいなければ nil
+local function kameraSaOf(spot: Vector3): number?
+	local nearest: Player? = nil
+	local best = math.huge
+	for _, member in StageService.getMembers() do
+		local character = member.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local dx, dz = root.Position.X - spot.X, root.Position.Z - spot.Z
+			if dx * dx + dz * dz < best then
+				nearest, best = member, dx * dx + dz * dz
+			end
+		end
+	end
+	local view = if nearest then CameraViewService.viewOf(nearest) else nil
+	if not view then
+		return nil
+	end
+	local look = view.look
+	local camera = view.position
+	return HeitanHoju.saOf(math.atan2(spot.Z - camera.z, spot.X - camera.x), math.atan2(look.z, look.x))
+end
+
+-- 出した個体を記録する（窓口の DumpHojuShutsugen。#181）。味方軍は数えるだけで、位置の計算をしない。将の分類の個体は、将から見た
+-- 方位と、将の兵站の側の向きとの差を添える（切り替えを切っているときも同じ物差しで比べられる）
+local function kirokuShutsugen(
+	model: Model,
+	butaiId: string,
+	bunrui: HeitanHoju.Bunrui,
+	sho: string?,
+	kind: SpotKind,
+	koho: HeitanHoju.Koho,
+	michinori: number?,
+	spot: Vector3,
+	center: { x: number, z: number },
+	watchers: { KotaiHaibun.Member }
+)
+	local dx, dz = spot.X - center.x, spot.Z - center.z
+	local item: HeitanHoju.Item = {
+		byo = round(os.clock() - heitanStartedAt),
+		butai = butaiId,
+		sho = sho,
+		bunrui = bunrui,
+		kind = kind,
+		koho = koho,
+		michinori = michinori,
+		kyori = round(math.sqrt(dx * dx + dz * dz)),
+		mie = false,
+	}
+	if bunrui ~= "Mikata" then
+		item.playerKyori = if #watchers > 0 then round(nearestDistance(spot, watchers)) else nil
+		local kamera = kameraSaOf(spot)
+		item.kamera = if kamera then math.round(kamera) else nil
+		item.mie = seenByAnyone(spot)
+		item.karada = { model = model, use = EnemyService.useOf(model) }
+		local jonin = if sho then JoninService.get(sho) else nil
+		if jonin and sho then
+			local at = { x = spot.X, z = spot.Z }
+			item.hoi = math.round(HeitanHoju.hoiOf(jonin.position, at))
+			local michi = shoMichiOf(sho)
+			local muki = if michi then HeitanHoju.mukiOf(michi.points, heitanParams) else nil
+			if michi then
+				item.michi = michi.kyoten
+			end
+			if muki then
+				local sa = HeitanHoju.saOf(math.atan2(at.z - jonin.position.z, at.x - jonin.position.x), muki)
+				item.sa = math.round(sa)
+				item.gawa = HeitanHoju.gawaOf(sa, heitanParams)
+			end
+		end
+	end
+	HeitanHoju.tsuika(heitanKiroku, item, heitanParams)
 end
 
 -- 部隊 id の個体を、部隊の周りと輪に視界の外の位置が無いときに、視界の中にも煙玉で出してよい理由（GeninKotai.kemuriOf。空待ちが
@@ -825,12 +1097,27 @@ local function materialize(
 ): (number, number, { [SpotKind]: number })
 	local spawned, seen = 0, 0
 	local kinds: { [SpotKind]: number } = {}
+	-- 敵将の戦闘の個体と増援の部隊の個体は、兵站の側から出す（#181）
+	local bunrui, sho = bunruiOfButai(butaiId, gun)
+	local hoko = hokoOf(butaiId, bunrui, sho, watchers, karamachi)
+	local misses = 0
 	for _ = 1, count * TRIES_PER_KOTAI do
 		if spawned >= count then
 			break
 		end
-		local spot, kind, seenHere = findSpot(center, gun, watchers, bounds, karamachi)
+		-- 兵站の側の候補は1回に数か所を試すので、続けて見つからなければこの判断では見送る
+		if hoko and misses >= TRIES_PER_KOTAI then
+			break
+		end
+		local spot: Vector3?, kind: SpotKind?, seenHere: number
+		local koho: HeitanHoju.Koho?, michinori: number? = nil, nil
+		if hoko then
+			spot, kind, seenHere, koho, michinori = hojuSpot(center, gun, watchers, bounds, hoko, karamachi)
+		else
+			spot, kind, seenHere = findSpot(center, gun, watchers, bounds, karamachi)
+		end
 		seen += seenHere
+		misses = if spot then 0 else misses + 1
 		if spot and kind then
 			local model = EnemyService.spawnKotai(butaiId, gun, spot.X, spot.Z, color, clan)
 			if model then
@@ -853,9 +1140,13 @@ local function materialize(
 				if kind == "Karamachi" or kind == "Zoen" then
 					Vfx.smoke(spot)
 				end
+				kirokuShutsugen(model, butaiId, bunrui, sho, kind, koho or "Zenshu", michinori, spot, center, watchers)
 				kotaiSpawnedEvent:Fire(model, butaiId, gun, kind)
 			end
 		end
+	end
+	if hoko then
+		HeitanHoju.miokuru(heitanKiroku, bunrui, count - spawned)
 	end
 	-- 増援の部隊の個体は、走る間だけ増援の速さにそろえる（#181）
 	if spawned > 0 then
@@ -1204,10 +1495,6 @@ local function onKosenLost(butaiId: string, gun: Gun.Gun, loss: number, aiteId: 
 	end
 end
 
-local function round(value: number): number
-	return math.round(value * 10) / 10
-end
-
 -- 空待ちの記録を忘れる（出し入れを止めたとき、空待ちの対策を止めたとき、戦闘のフェーズが終わったとき）
 local function forgetKaramachi()
 	table.clear(karamachiSince)
@@ -1447,6 +1734,12 @@ local function tick()
 				end
 				if (kinds.Zoen or 0) > 0 then
 					table.insert(parts, `増援で視界の中に煙玉で {kinds.Zoen} 体`)
+				end
+				if (kinds.Michi or 0) > 0 then
+					table.insert(parts, `兵站の道の上に {kinds.Michi} 体`)
+				end
+				if (kinds.Kawari or 0) > 0 then
+					table.insert(parts, `代わりの全周に {kinds.Kawari} 体`)
 				end
 				local detail = if #parts > 0 then `。うち{table.concat(parts, "、")}` else ""
 				log(`部隊 {id} から個体を {spawned} 体出した（出している数 {prune(id)}{detail}）`)
@@ -1857,7 +2150,8 @@ local function registerDebugCommands()
 			.. "まとまりの取り分のうち味方軍に回す割合（mikataRate）・軍ごとの個体の数（totals）・空待ちの対策を使うか"
 			.. "（karamachiEnabled）・拠点ごとの今の空待ちの秒数（karamachiNow）・この戦闘で一番長かった空待ちの秒数"
 			.. "（karamachiLongest。今の空待ちを含む）・この戦闘で出した個体の数の位置の種類ごとの内訳（spawnedBy。Near は部隊の周り、"
-			.. "Wide は輪の視界の外、Karamachi は空待ちの視界の中、Zoen は増援の部隊の視界の中（#181））・この戦闘で部隊から見て"
+			.. "Wide は輪の視界の外、Karamachi は空待ちの視界の中、Zoen は増援の部隊の視界の中（#181）、Michi は兵站の道の上、"
+			.. "Kawari は代わりの全周（DumpHojuShutsugen））・この戦闘で部隊から見て"
 			.. "落石の岩の向こうにいたので部隊へ戻した個体の数（iwaMukou。#99）・この戦闘で部隊へ戻した個体の理由ごとの数（modoshi。"
 			.. "Mokuhyo 目標より多い・Reclaim 味方軍の枠を空ける・Heisu 兵数より多い・Kieta 部隊がいない・Mukou 岩の向こう）と、そのうち"
 			.. "将へ走る増援の部隊の個体（zoenModoshi）・空いた枠を増援へ先に回すか（zoenWaku。#181）を JSON で返す。部隊ごとの zoen は、"
@@ -2107,6 +2401,128 @@ local function registerDebugCommands()
 	)
 
 	DebugCommand.register(
+		"SetHeitanHoju",
+		"<on|off|default> [扇の度] [広げる度]",
+		"敵将の戦闘の個体（敵将の部隊でメンバーが SentoKyori の内）と増援の部隊の個体を、兵站の側から出すか（#181 の PM判断 2026-11-01 17:04。"
+			.. "Config.luau の HeitanHoju 節）を切り替える。off で今までの全周と比べる。扇の度は兵站の側の扇の中心から左右それぞれの角度、"
+			.. "広げる度は扇が視界の中のときに広げる角度（省くと今の値）。切り替えると DumpHojuShutsugen の記録を数え直す。次の出し入れの判断から"
+			.. "効き、出撃し直しても続き、テストプレイを止めれば消える（比べる確認用）",
+		function(value, ougi, yoko)
+			local text = if type(value) == "string" then string.lower(value) else value
+			if text == "default" then
+				heitanParams = Config.HeitanHoju
+			else
+				if
+					text ~= true
+					and text ~= false
+					and text ~= "on"
+					and text ~= "off"
+					and text ~= "true"
+					and text ~= "false"
+				then
+					error(`on・off・default で指定する（{tostring(value)}）`, 0)
+				end
+				local ougiKakudo = if ougi == nil then heitanParams.OugiKakudo else tonumber(ougi)
+				local yokoKakudo = if yoko == nil then heitanParams.YokoKakudo else tonumber(yoko)
+				if
+					ougiKakudo == nil
+					or yokoKakudo == nil
+					or ougiKakudo <= 0
+					or ougiKakudo > yokoKakudo
+					or yokoKakudo > 180
+				then
+					error(
+						`角度は 0 < 扇 ≤ 広げる ≤ 180 で指定する（{tostring(ougi)}、{tostring(yoko)}）`,
+						0
+					)
+				end
+				local params = table.clone(Config.HeitanHoju)
+				params.Enabled = text == true or text == "on" or text == "true"
+				params.OugiKakudo = ougiKakudo
+				params.YokoKakudo = yokoKakudo
+				heitanParams = params
+			end
+			heitanKiroku = HeitanHoju.newKiroku()
+			heitanStartedAt = os.clock()
+			local state = if heitanParams.Enabled
+				then `兵站の側から出す（扇 {heitanParams.OugiKakudo} 度・広げる {heitanParams.YokoKakudo} 度）`
+				else "今までの全周に出す"
+			return `敵将の戦闘の個体を{state}。記録を数え直した`
+		end
+	)
+
+	DebugCommand.register(
+		"DumpHojuShutsugen",
+		"[件数]",
+		"この戦闘で出した個体の出どころを JSON で返す（#181 の PM判断 2026-11-01 17:04）。分類（bunrui）は Sho 敵将の戦闘・Zoen 増援の部隊・"
+			.. "Tsujo 通常の個体化・Shubi 拠点の守備・Hoka 将を失った部隊など・Mikata 味方軍。候補（koho）は Ougi 兵站の側の扇・Yoko 扇の外側・"
+			.. "Michi 兵站の道の上・Kemuri 扇の中の煙玉・Kawari 代わりの全周・Zenshu 今までの全周。分類ごとの出した位置の種類の数（kind）・候補の"
+			.. "数（koho）・将から見た側の数（gawa。Heitan 扇の中・Yoko 横・Hantai 反対）・出す位置が無くて見送った数（miokuri。判断ごとに足す）と、"
+			.. "将ごとの兵站の道（michi。終わりの拠点 kyoten・向きの方位 hoi・道のり nagasa）、敵軍の個体の最後の件数（省くと 30。古い順）"
+			.. "（kiroku）を出す。個体は、記録を始めてからの秒 byo・部隊 butai・将 sho・分類 bunrui・種類 kind・候補 koho・道の終わりの拠点 michi・"
+			.. "道の上の候補の道のり michinori・将から見た方位 hoi（北から時計回りの度）・兵站の側の向きとの差 sa（度。0 が兵站の側）・側 gawa・"
+			.. "部隊の位置からの距離 kyori・一番近いメンバーからの距離 playerKyori・そのカメラの向きとの差 kamera（度。180 が真後ろ）・出したときに"
+			.. "視界にかかっていたか mie と、今も生きていれば今の様子 ima（出てからの秒 byo・自分の部隊の位置までの距離 butaiKyori・メンバーまでの"
+			.. "距離 playerKyori。詰まりを読む）",
+		function(kensu)
+			local list = heitanKiroku.list
+			local count = math.clamp(math.floor(tonumber(kensu) or 30), 0, #list)
+			local now = os.clock()
+			local watchers = watchersOf()
+			local items = {}
+			for index = #list - count + 1, #list do
+				local item = table.clone(list[index]) :: { [string]: any }
+				local karada = item.karada
+				item.karada = nil
+				if karada and EnemyService.isAlive(karada.model) and EnemyService.useOf(karada.model) == karada.use then
+					local position = EnemyService.positionOf(karada.model)
+					local butaiId = EnemyService.butaiOf(karada.model)
+					local butai = if butaiId then ButaiService.get(butaiId) else nil
+					if position then
+						item.ima = {
+							byo = round(now - heitanStartedAt - item.byo),
+							butaiKyori = if butai
+								then round(Butai.distance(butai.position, { x = position.X, z = position.Z }))
+								else nil,
+							playerKyori = if #watchers > 0 then round(nearestDistance(position, watchers)) else nil,
+						}
+					end
+				end
+				table.insert(items, item)
+			end
+			local michi: { [string]: any } = {}
+			for joninId, cached in heitanMichi do
+				local shoMichi = cached.michi
+				if shoMichi then
+					local points = shoMichi.points
+					local ten = HeitanHoju.tenOf(points, heitanParams.MukiKyori) or points[#points]
+					local nagasa = 0
+					for index = 1, #points - 1 do
+						nagasa += Butai.distance(points[index], points[index + 1])
+					end
+					michi[joninId] = {
+						kyoten = shoMichi.kyoten,
+						hoi = math.round(HeitanHoju.hoiOf(points[1], ten)),
+						nagasa = round(nagasa),
+					}
+				end
+			end
+			return HttpService:JSONEncode({
+				enabled = heitanParams.Enabled,
+				ougiKakudo = heitanParams.OugiKakudo,
+				yokoKakudo = heitanParams.YokoKakudo,
+				byo = round(now - heitanStartedAt),
+				kind = heitanKiroku.kind,
+				koho = heitanKiroku.koho,
+				gawa = heitanKiroku.gawa,
+				miokuri = heitanKiroku.miokuri,
+				michi = michi,
+				kiroku = items,
+			})
+		end
+	)
+
+	DebugCommand.register(
 		"DumpZoenWaku",
 		"",
 		"将へ走る増援の部隊ごとの個体の枠（#181 の PM判断 2026-10-23 17:45 の確認用）を JSON で返す。増援の部隊（zoen）ごとに、部隊 ID・"
@@ -2351,7 +2767,10 @@ function GeninKotaiService.start()
 			forgetRequests("戦闘のフェーズが終わった")
 			forgetKaramachi()
 			table.clear(karamachiLongest)
-			spawnedBy = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0 }
+			spawnedBy = { Near = 0, Wide = 0, Karamachi = 0, Zoen = 0, Michi = 0, Kawari = 0 }
+			heitanKiroku = HeitanHoju.newKiroku()
+			heitanStartedAt = os.clock()
+			table.clear(heitanMichi)
 			table.clear(spawnedByButai)
 			iwaMukouModoshi = 0
 			modoshiBy = newModoshi()
