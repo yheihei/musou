@@ -56,7 +56,7 @@ local function add(chara: string, base: number, others: { [string]: number })
 		table.insert(items, { chara = chara, name = name, clip = base + offset })
 	end
 end
-add("sekishusai", 1100, { J = 21, Guard = 22, GuardHit = 23, Kamae = 24, KamaeUe = 25 })
+add("sekishusai", 1100, { J = 21, Guard = 22, GuardHit = 23, Kamae = 24, KamaeHashiri = 26, KamaeKuchu = 27 })
 add("kanaoni", 1200, { J = 21, Guard = 22, GuardHit = 23, GC = 24, Kamae = 25, KamaeUe = 26 })
 table.sort(items, function(a, b)
 	return a.clip < b.clip
@@ -75,7 +75,7 @@ end
 
 local function build(rig: GlbData.Rig, item: Item, clip: any): any
 	local stance = string.sub(item.name, 1, 5) == "Kamae"
-	local upper = item.name == "KamaeUe"
+	local upper = item.name == "KamaeUe" or item.name == "KamaeKuchu"
 	local sequence = Instance.new("KeyframeSequence")
 	sequence.Name = string.format("Ugoki_%d_%s_%s", item.clip, item.chara, item.name)
 	sequence.Loop = stance

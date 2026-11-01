@@ -5,6 +5,7 @@
 前足を先に着いて後ろ足を残す。片手で振る技は左手を離して広げ、腕を刃より先へ伸ばす（切っ先は腕より 60 度遅れる握り）。
 """
 
+import math
 import os
 import sys
 
@@ -22,12 +23,12 @@ LAG = {"hips": -0.03, "chest": -0.015, "grip": -0.005}
 # 足。右足を前、左足を後ろで踵を浮かせる
 FEET = dict(rfx=2.0, rfz=10.0, rfu=0.0, rfp=0.0, rfy=0.0, lfx=-2.0, lfz=-10.0, lfu=0.0, lfp=22.0, lfy=0.0, rfw=0.0, lfw=0.0)
 BODY = dict(hx=0.0, hy=-5.0, hz=0.0, hyaw=0.0, hpitch=2.0, hroll=0.0, cyaw=0.0, cpitch=0.0, croll=0.0, hdyaw=0.0, hdpitch=0.0, hdroll=0.0, spin=0.0)
-ARM = dict(relb=25.0, lelb=25.0, lgap=20.0, gx=-3.0, lw=1.0, lhx=20.0, lhy=-30.0, lhz=6.0)
+ARM = dict(relb=42.0, lelb=32.0, lgap=17.0, gx=-4.0, lw=1.0, lhx=20.0, lhy=-30.0, lhz=6.0)
 # 片手で振る間の左腕。後ろへ広げて釣り合いを取る
 HIRAKI = dict(lw=0.0, lhx=26.0, lhy=-8.0, lhz=-16.0)
 
-# 中段の構え。腰は相手へ正対し、左手は臍の前、切っ先は相手の喉
-CHUDAN = {**FEET, **BODY, **ARM, "gy": 0.0, "gr": 44.0, "gh": 88.0, "ty": 0.0, "tp": 14.0, "tr": 0.0}
+# 青眼の構え。肘を曲げて手を臍の前まで下げ、切っ先を相手の目へ上げる（腕と刀を一直線にしない。本人の見本の写真 2026-11-01）
+CHUDAN = {**FEET, **BODY, **ARM, "hyaw": 4.0, "cpitch": 2.0, "gy": -2.0, "gr": 29.0, "gh": 75.0, "ty": 2.0, "tp": 27.0, "tr": 0.0}
 # 真っ向の振りかぶり。手を顔の前へ上げ、胸を反らして重心を後ろへ
 JODAN = P(CHUDAN, gy=-7.0, gr=36.0, gh=116.0, gx=-2.0, tp=98.0, relb=60.0, lelb=50.0, hy=1.0, hz=-5.0, cpitch=-10.0, hdpitch=-6.0)
 # 打った所。腕を伸ばし、前足へ体を預ける
@@ -73,7 +74,7 @@ def attack(stance):
                 K(0.20, UCHI, rfw=52.0, lfw=24.0, lfp=40.0),
                 K(0.27, UCHI, tp=-14.0, gh=84.0, hy=-18.0, hz=14.0, cpitch=20.0, rfw=52.0, lfw=36.0, lfp=38.0),
                 K(0.38, UCHI, tp=2.0, gh=90.0, hy=-10.0, hz=6.0, cpitch=8.0, rfw=52.0, lfw=51.0),
-                K(0.50, CHUDAN, tp=10.0, rfw=52.0, lfw=51.0),
+                K(0.50, CHUDAN, rfw=52.0, lfw=51.0),
             ],
             hits=[0.20], adv=(0.0, 0.28, 1.5 * STUD), lag=LAG, label="1 正面打ち",
         ),
@@ -109,7 +110,7 @@ def attack(stance):
                 K(0.14, TSUKI_DRAW, rfu=8.0, rfw=18.0, lfw=10.0, lfp=30.0),
                 K(0.22, TSUKI, rfw=88.0, lfw=66.0, lfp=42.0),
                 K(0.30, TSUKI, gr=64.0, rfw=103.0, lfw=90.0, lfp=40.0),
-                K(0.42, CHUDAN, gr=48.0, gh=92.0, tp=10.0, hy=-9.0, hz=4.0, cpitch=6.0, rfw=103.0, lfw=102.0),
+                K(0.42, CHUDAN, gr=38.0, gh=84.0, tp=18.0, hy=-9.0, hz=4.0, cpitch=6.0, rfw=103.0, lfw=102.0),
                 K(0.54, CHUDAN, rfw=103.0, lfw=102.0),
             ],
             hits=[0.22], adv=(0.0, 0.30, 3.0 * STUD), lag=LAG, label="4 諸手突き",
@@ -123,7 +124,7 @@ def attack(stance):
                 K(0.18, spun(70.0, **HIRAKI, gy=8.0, gr=58.0, gh=94.0, ty=-50.0, tp=8.0, tr=90.0, hy=-8.0, cpitch=6.0, relb=45.0, rfw=14.0, lfw=14.0)),
                 K(0.27, spun(200.0, **HIRAKI, gy=8.0, gr=58.0, gh=98.0, ty=-52.0, tp=10.0, tr=90.0, hy=7.0, cpitch=2.0, relb=45.0, rfu=10.0, lfu=8.0, rfw=24.0, lfw=24.0)),
                 K(0.36, spun(320.0, **HIRAKI, gy=8.0, gr=56.0, gh=92.0, ty=-50.0, tp=6.0, tr=90.0, hy=-8.0, cpitch=6.0, relb=45.0, rfw=30.0, lfw=30.0)),
-                K(0.45, spun(362.0, gy=-10.0, gr=48.0, gh=86.0, ty=-12.0, tp=6.0, tr=24.0, hy=-15.0, hz=4.0, cpitch=10.0, rfw=34.0, lfw=34.0)),
+                K(0.45, spun(362.0, gy=-10.0, gr=40.0, gh=82.0, ty=-12.0, tp=12.0, tr=24.0, hy=-15.0, hz=4.0, cpitch=10.0, rfw=34.0, lfw=34.0)),
                 K(0.56, spun(360.0, rfw=34.0, lfw=34.0)),
             ],
             hits=[0.18], adv=(0.0, 0.32, 1.0 * STUD), lag=LAG, label="5 回転斬り",
@@ -138,7 +139,7 @@ def attack(stance):
                 K(0.34, UCHI, gy=-2.0, gr=52.0, gh=88.0, tp=4.0, hy=-22.0, hz=12.0, cpitch=28.0, rfw=69.0, lfw=42.0, lfp=40.0),
                 K(0.40, UCHI, gy=-1.0, gr=52.0, gh=62.0, tp=-24.0, hy=-28.0, hz=14.0, cpitch=36.0, rfw=69.0, lfw=50.0, lfp=40.0, hdpitch=-12.0),
                 K(0.72, UCHI, gy=-1.0, gr=52.0, gh=63.0, tp=-22.0, hy=-27.0, hz=13.0, cpitch=34.0, rfw=69.0, lfw=62.0, lfp=32.0, hdpitch=-12.0),
-                K(0.94, CHUDAN, gr=46.0, gh=78.0, tp=-6.0, hy=-11.0, hz=3.0, cpitch=8.0, rfw=69.0, lfw=68.0),
+                K(0.94, CHUDAN, gr=36.0, gh=72.0, tp=6.0, hy=-11.0, hz=3.0, cpitch=8.0, rfw=69.0, lfw=68.0),
             ],
             hits=[0.34], adv=(0.0, 0.44, 2.0 * STUD), lag=LAG, label="6 唐竹割り",
         ),
@@ -198,7 +199,7 @@ def charge(stance):
                 K(0.88, UCHI, gr=54.0, hy=-19.0, hz=14.0, cpitch=22.0, rfw=69.0, lfw=54.0, lfp=40.0),
                 K(0.96, UCHI, gr=54.0, tp=-22.0, gh=74.0, hy=-25.0, hz=15.0, cpitch=28.0, rfw=69.0, lfw=60.0, lfp=38.0, hdpitch=-8.0),
                 K(1.10, UCHI, gr=54.0, tp=-20.0, gh=76.0, hy=-23.0, hz=13.0, cpitch=26.0, rfw=69.0, lfw=66.0, lfp=32.0, hdpitch=-8.0),
-                K(1.30, CHUDAN, gr=46.0, gh=82.0, tp=2.0, hy=-9.0, hz=3.0, cpitch=6.0, rfw=69.0, lfw=68.0),
+                K(1.30, CHUDAN, gr=34.0, gh=74.0, tp=16.0, hy=-9.0, hz=3.0, cpitch=6.0, rfw=69.0, lfw=68.0),
             ],
             hits=[0.24, 0.44, 0.66, 0.88], adv=(0.0, 0.90, 2.0 * STUD), lag=LAG, label="C3 右袈裟・左袈裟・面",
         ),
@@ -212,7 +213,7 @@ def charge(stance):
                 K(0.42, spun(200.0, **HIRAKI, gy=10.0, gr=60.0, gh=88.0, ty=-52.0, tp=8.0, tr=90.0, hy=-16.0, hpitch=6.0, cpitch=6.0, relb=45.0, rfu=6.0)),
                 K(0.54, spun(360.0, **HIRAKI, gy=10.0, gr=60.0, gh=82.0, ty=-50.0, tp=2.0, tr=90.0, hy=-23.0, hpitch=8.0, cpitch=10.0, relb=45.0)),
                 K(0.66, spun(392.0, **HIRAKI, gy=24.0, gr=58.0, gh=76.0, ty=-30.0, tp=-6.0, tr=86.0, hy=-26.0, hpitch=10.0, cpitch=14.0, relb=45.0)),
-                K(0.94, spun(360.0, gy=-16.0, gr=46.0, gh=80.0, ty=-22.0, tp=2.0, tr=30.0, hy=-13.0, cpitch=5.0)),
+                K(0.94, spun(360.0, gy=-12.0, gr=34.0, gh=74.0, ty=-14.0, tp=16.0, tr=20.0, hy=-11.0, cpitch=4.0)),
             ],
             hits=[0.32], lag=LAG, label="C4 大回転",
         ),
@@ -255,14 +256,57 @@ def charge(stance):
                 K(0.52, UCHI, gy=-2.0, gr=54.0, gh=88.0, tp=2.0, hy=-25.0, hz=14.0, cpitch=28.0, rfz=14.0, lfz=-16.0, rfw=90.0, lfw=66.0, lfp=40.0),
                 K(0.62, UCHI, gy=-1.0, gr=54.0, gh=56.0, tp=-30.0, hy=-33.0, hz=16.0, cpitch=40.0, rfz=14.0, lfz=-16.0, rfw=102.0, lfw=76.0, lfp=40.0, hdpitch=-14.0),
                 K(1.00, UCHI, gy=-1.0, gr=54.0, gh=57.0, tp=-28.0, hy=-32.0, hz=15.0, cpitch=38.0, rfz=14.0, lfz=-16.0, rfw=102.0, lfw=94.0, lfp=32.0, hdpitch=-14.0),
-                K(1.32, CHUDAN, gr=46.0, gh=76.0, tp=-8.0, hy=-12.0, hz=3.0, cpitch=9.0, rfw=102.0, lfw=102.0),
+                K(1.32, CHUDAN, gr=36.0, gh=70.0, tp=4.0, hy=-12.0, hz=3.0, cpitch=9.0, rfw=102.0, lfw=102.0),
             ],
             hits=[0.52, 0.62], adv=(0.0, 0.72, 3.0 * STUD), lag=LAG, label="C6 大上段",
         ),
     ]
 
 
+def hashiri_channels(phase):
+    """走りの1周の位相 phase（0〜1）の値。右足が前に着く所が 0、左足が前に着く所が 0.5。低い姿勢で、右手の刀は後ろへ流す"""
+
+    def foot(pre, ph, side):
+        # 前に着いてから後ろへ蹴り出すまでが接地、そこから振り戻す
+        if ph < 0.5:
+            k = ph / 0.5
+            z = 26.0 - 50.0 * k
+            up = 0.0
+            heel = 44.0 * max(0.0, (k - 0.55) / 0.45) ** 1.5
+        else:
+            k = (ph - 0.5) / 0.5
+            ease = k * k * (3.0 - 2.0 * k)
+            z = -24.0 + 50.0 * ease
+            up = 22.0 * math.sin(math.pi * k) ** 0.8
+            heel = 44.0 * (1.0 - k) ** 1.2 - 16.0 * k ** 3
+        return {pre + "x": side * 4.0, pre + "z": z, pre + "u": up, pre + "p": heel, pre + "y": 0.0, pre + "w": 0.0}
+
+    c2, s2 = math.cos(2.0 * math.pi * phase), math.sin(2.0 * math.pi * phase)
+    c4 = math.cos(4.0 * math.pi * phase)
+    values = dict(
+        spin=0.0, hx=0.0, hy=-19.0 + 3.0 * c4, hz=9.0, hyaw=10.0 * c2 - 4.0, hpitch=24.0, hroll=-3.0 * s2,
+        cyaw=-13.0 * c2 - 6.0, cpitch=24.0 - 2.0 * c4, croll=2.0 * s2,
+        hdyaw=2.0, hdpitch=6.0, hdroll=0.0,
+        gx=0.0, gy=-122.0 + 4.0 * c2, gr=31.0, gh=60.0 + 2.0 * c4, ty=-156.0 + 4.0 * c2, tp=12.0 + 4.0 * s2, tr=0.0,
+        lgap=17.0, relb=18.0, lelb=38.0, lw=0.0, lhx=16.0, lhy=-21.0 - 3.0 * c2, lhz=7.0 + 17.0 * c2,
+    )
+    values.update(foot("rf", phase, 1.0))
+    values.update(foot("lf", (phase + 0.5) % 1.0, -1.0))
+    return values
+
+
+def hashiri_keys(period):
+    """1周ぶんのキー。つなぎ目でも速さがつながるよう、前後へ少しはみ出して置く"""
+    keys = []
+    steps = int(round(period * 30))
+    for i in range(-2, steps + 3):
+        keys.append(K(i / 30.0, hashiri_channels((i / steps) % 1.0)))
+    return keys
+
+
 def others(stance):
+    kuchu = hashiri_channels(0.25)
+    kuchu.update(hpitch=8.0, hz=0.0, hy=0.0, hyaw=-4.0, cyaw=-8.0, cpitch=12.0, gh=74.0, tp=12.0, lhz=-10.0, lhy=-14.0)
     guard = P(CHUDAN, gy=-6.0, gr=34.0, gh=108.0, ty=-68.0, tp=18.0, tr=90.0, hy=-9.0, hz=-2.0, cyaw=-6.0, relb=50.0, lelb=40.0)
     return [
         # ジャンプ攻撃。空中で反って振りかぶり、着地で床まで打つ
@@ -273,7 +317,7 @@ def others(stance):
                 K(0.12, JODAN, tp=112.0, gh=118.0, hy=4.0, cpitch=-16.0, rfu=10.0, lfu=14.0, rfz=14.0, lfz=-8.0, lfp=10.0),
                 K(0.20, UCHI, gr=48.0, gh=88.0, tp=4.0, hy=-24.0, hz=6.0, cpitch=24.0, rfz=14.0, lfz=-14.0, lfp=30.0),
                 K(0.28, UCHI, gr=48.0, gh=64.0, tp=-24.0, hy=-30.0, hz=8.0, cpitch=34.0, rfz=14.0, lfz=-14.0, lfp=30.0, hdpitch=-12.0),
-                K(0.64, CHUDAN, gr=44.0, gh=78.0, tp=-6.0, hy=-12.0, hz=2.0, cpitch=8.0),
+                K(0.64, CHUDAN, gr=36.0, gh=72.0, tp=6.0, hy=-12.0, hz=2.0, cpitch=8.0),
             ],
             hits=[0.20], lag=LAG, label="ジャンプ攻撃",
         ),
@@ -289,9 +333,11 @@ def others(stance):
             ],
             label="ガードの被弾",
         ),
-        # 構え。Kamae は止まっている間（足まで）、KamaeUe は走る間（腕だけ。testplay_text の upper_only）
-        Clip("Kamae", 2.0, [K(0.0, CHUDAN), K(1.0, P(CHUDAN, hy=-6.0, gh=87.5)), K(2.0, CHUDAN)], label="中段の構え"),
-        Clip("KamaeUe", 1.0, [K(0.0, CHUDAN), K(1.0, CHUDAN)], label="走る間の中段"),
+        # 構え。Kamae は止まっている間（足まで）、KamaeHashiri は走る間（足まで。腰を落として刀を後ろへ流す）、
+        # KamaeKuchu は空中（腕と胴だけ。testplay_text の upper_only）
+        Clip("Kamae", 2.0, [K(0.0, CHUDAN), K(1.0, P(CHUDAN, hy=-7.0, gh=74.5, tp=26.0)), K(2.0, CHUDAN)], label="青眼の構え"),
+        Clip("KamaeHashiri", 0.4, hashiri_keys(0.4), label="走り"),
+        Clip("KamaeKuchu", 1.0, [K(0.0, kuchu), K(0.5, P(kuchu, tp=16.0, lhz=-14.0)), K(1.0, kuchu)], label="空中"),
     ]
 
 

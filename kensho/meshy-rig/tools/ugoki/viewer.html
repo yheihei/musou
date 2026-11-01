@@ -274,8 +274,9 @@ window.record = async function (charaId, clipNames, opts = {}) {
       const clip = ch.data.clips[name];
       const title = clip.label || name;
       const count = Math.round((clip.length / speed) * fps);
-      for (let i = 0; i <= count; i++) await frame(clip, (i / count) * clip.length, title, speed);
-      for (let i = 0; i < 10; i++) await frame(clip, clip.length, title, speed);
+      const loops = (opts.loops && opts.loops[name]) || 1;
+      for (let l = 0; l < loops; l++) for (let i = 0; i < count + (loops > 1 ? 0 : 1); i++) await frame(clip, (i / count) * clip.length, title, speed);
+      if (loops === 1) for (let i = 0; i < 10; i++) await frame(clip, clip.length, title, speed);
     }
   }
   await Promise.all(pending);
