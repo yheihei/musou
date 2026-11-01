@@ -891,7 +891,7 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"DumpMotions",
-		"[Shuriken|Katana|Zanbato|Ougi|Genin]",
+		"[Shuriken|Katana|Doku|Zanbato|Ougi|Genin]",
 		"モーションの取得元（Motions.luau の MeshySources）を JSON で返す。引数なしなら、Roblox へ公開する Meshy のクリップごとに"
 			.. "番号・名前・長さ（秒）・使う項目（slots）・項目に入っている R15 の体の ID（ids）と骨の体の ID（boneIds。どちらも 0 は除く）を並べ、"
 			.. "R15 の体の ID の入ったクリップの数（published）と骨の体の ID の入ったクリップの数（bonePublished）を添える。"
@@ -956,7 +956,7 @@ local function registerDebugCommands()
 			local slots = Motions.meshySlots(group)
 			if #slots == 0 then
 				error(
-					`Shuriken・Katana・Zanbato・Ougi・Genin のどれかで指定する（{tostring(group)}）`,
+					`Shuriken・Katana・Doku・Zanbato・Ougi・Genin のどれかで指定する（{tostring(group)}）`,
 					0
 				)
 			end
