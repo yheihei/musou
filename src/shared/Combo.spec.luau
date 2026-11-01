@@ -180,7 +180,7 @@ local function reachOf(shape: Config.ShapeDef): (number, number)
 end
 
 test(
-	"金鬼の斬馬刀は、どの段も石舟斎の刀と同じかより遠くまで広く届き、発生は短くならず、前進は大きくならず、受付は少しだけ後（#141）",
+	"金鬼の斬馬刀は、どの段も石舟斎の刀と同じかより遠くまで広く届き、発生は短くならず、前進は大きくならず、受付は刀より後（#141）",
 	function()
 		local katana, zanbato = Config.Bukishu.Katana, Config.Bukishu.Zanbato
 		for _, kind in { "Attack", "ChargeKogeki" } do
@@ -195,9 +195,10 @@ test(
 				end
 				expect(timeline.Startup >= base.Startup).toBe(true)
 				expect(timeline.Advance <= base.Advance).toBe(true)
-				-- 受付は攻撃の速さで割る前の値で、刀の 1.1 倍まで（金鬼はこの上に 1.25 倍）
-				expect(timeline.CancelFrom <= base.CancelFrom * 1.1 + 1e-9).toBe(true)
-				-- 倍率の合計は刀の 1 割増しまで（金鬼は攻撃力が高い）
+				-- 受付は攻撃の速さで割る前の値で、刀より後で 2 倍まで（金鬼はこの上に 1.25 倍）。重い刃を振り抜いて止める分だけ遅い
+				expect(timeline.CancelFrom >= base.CancelFrom).toBe(true)
+				expect(timeline.CancelFrom <= base.CancelFrom * 2 + 1e-9).toBe(true)
+				-- 倍率の合計は刀の 3 割増しまで（手数が少ない分を1回で補う）
 				local function total(list: { Config.HitDef }): number
 					local sum = 0
 					for _, hit in list do
@@ -205,7 +206,7 @@ test(
 					end
 					return sum
 				end
-				if total(timeline.Hits :: { Config.HitDef }) > total(base.Hits :: { Config.HitDef }) * 1.1 + 1e-9 then
+				if total(timeline.Hits :: { Config.HitDef }) > total(base.Hits :: { Config.HitDef }) * 1.3 + 1e-9 then
 					error(`{label} の倍率の合計が刀より大きい`, 0)
 				end
 			end

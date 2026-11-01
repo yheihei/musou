@@ -563,11 +563,9 @@ test(
 		expect(hits[1].Shape).toEqual({ Kind = "Sector", Radius = 8, Angle = 140 })
 		expect(hits[1].Reaction).toBe("Knockback")
 		expect(hits[1].Knockback).toBe(45)
-		-- 威力は手裏剣・刀の通常攻撃の1段目と同じ
-		for _, bukishu in { Config.Bukishu.Shuriken, Config.Bukishu.Katana } do
-			local first = (bukishu.Attack[1].Hits :: { Config.HitDef })[1]
-			expect(hits[1].Power).toBe(first.Power)
-		end
+		-- 威力は手裏剣の通常攻撃の1段目と同じ
+		local first = (Config.Bukishu.Shuriken.Attack[1].Hits :: { Config.HitDef })[1]
+		expect(hits[1].Power).toBe(first.Power)
 		-- 前方の扇はガードの正面の角度と同じ。その場で出し、終わったらガードへ戻る
 		expect(hits[1].Shape.Angle).toBe(Config.Guard.Angle)
 		expect(timeline.Advance).toBe(0)

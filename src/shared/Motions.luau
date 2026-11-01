@@ -177,6 +177,7 @@ export type MotionTest = {
 	content: string?,
 	from: number?,
 	to: number?,
+	utsu: { number }?,
 }
 
 local Motions = {}
@@ -353,6 +354,42 @@ Motions.BoneClips = {
 	[397] = 87894644651004,
 	[422] = 72988271987070,
 	[508] = 117207442500271,
+	-- 手で作ったクリップ（#141。2026-11-01 に公開。1100 番台が石舟斎、1200 番台が金鬼）
+	[1101] = 98544923957078,
+	[1102] = 135014084378092,
+	[1103] = 101328504288364,
+	[1104] = 127188801379325,
+	[1105] = 129707986974031,
+	[1106] = 134691843088721,
+	[1111] = 82790683363050,
+	[1112] = 140143438918441,
+	[1113] = 70904055286284,
+	[1114] = 95514485125040,
+	[1115] = 93949593700089,
+	[1116] = 72452540128609,
+	[1121] = 139141011731608,
+	[1122] = 139221887720781,
+	[1123] = 125738139454295,
+	[1124] = 86643663143272,
+	[1125] = 85673901360382,
+	[1201] = 137597136292728,
+	[1202] = 106889529065254,
+	[1203] = 99089046047369,
+	[1204] = 83820729917310,
+	[1205] = 95919043417513,
+	[1206] = 138611379998123,
+	[1211] = 139695003487858,
+	[1212] = 80202491440386,
+	[1213] = 93697681142501,
+	[1214] = 109677459986773,
+	[1215] = 137227846439654,
+	[1216] = 89821211087403,
+	[1221] = 92211969231147,
+	[1222] = 70764623911751,
+	[1223] = 81824066225329,
+	[1224] = 101516295147975,
+	[1225] = 127725607548384,
+	[1226] = 121277436911858,
 } :: { [number]: number }
 
 -- 体の並び（窓口と検証で体を確かめるときに使う）
@@ -370,12 +407,12 @@ end
 -- 上忍と首領の型のモーション。型 ID（Config.luau の Kata 節）ごとに、流用する武器種の行動の項目を置く。
 -- 行の終わりは、試験用の上忍と首領が使う刀セットの技
 Motions.Kata = {
-	Kesagiri = { action = "Attack", step = 1 }, -- 袈裟斬り
+	Kesagiri = { action = "Attack", step = 1 }, -- 刀セットは正面打ち
 	Renzan = { action = "ChargeKogeki", step = 5 }, -- 乱れ斬りの後に斬り払う
 	Senpu = { action = "ChargeKogeki", step = 4 }, -- 回転斬り
-	Shurikenuchi = { action = "Attack", step = 3 }, -- 横薙ぎ（手裏剣セットは手裏剣を投げる段）
+	Shurikenuchi = { action = "Attack", step = 3 }, -- 胴（手裏剣セットは手裏剣を投げる段）
 	Daichiwari = { action = "ChargeKogeki", step = 6 }, -- 大上段から斬り下ろす
-	Shogekiha = { action = "ChargeKogeki", step = 1 }, -- 溜めてから突進して突く
+	Shogekiha = { action = "ChargeKogeki", step = 1 }, -- 溜めてから飛び込んで斬る
 } :: { [string]: KataMotion }
 
 -- 武器種の決まっていない NPC（試験用の上忍と首領など）が、型のモーションを引く武器種
@@ -458,22 +495,14 @@ local GENIN_PRIORITIES: { [string]: GeninPriority } = {
 -- 使う Meshy のモーションライブラリのクリップ。名前と長さは、fal の rigging/multi-animation の応答の GLB から読んだ値（2026-10-13）
 Motions.MeshyClips = {
 	[3] = { name = "Arise", length = 1.867 },
-	[4] = { name = "Attack", length = 2.833 },
 	[7] = { name = "BeHit_FlyUp", length = 1.533 },
 	[91] = { name = "Double_Blade_Spin", length = 5.7 },
-	[97] = { name = "Left_Slash", length = 3.2 },
-	[99] = { name = "Reaping_Swing", length = 5.933 },
-	[102] = { name = "Sword_Judgment", length = 4.367 },
-	[105] = { name = "Triple_Combo_Attack", length = 4.367 },
 	[125] = { name = "Charged_Spell_Cast", length = 2.7 },
 	[127] = { name = "Charged_Ground_Slam", length = 3.033 },
-	[128] = { name = "Heavy_Hammer_Swing", length = 1.867 },
 	[132] = { name = "mage_soell_cast_3", length = 3.367 },
 	[133] = { name = "mage_soell_cast_4", length = 2.233 },
 	[138] = { name = "Block1", length = 3.5 },
 	[140] = { name = "Block3", length = 1.533 },
-	[148] = { name = "Sword_Parry_Backward", length = 1.367 },
-	[149] = { name = "Two_Handed_Parry", length = 1.367 },
 	[157] = { name = "Stand_Dodge_1", length = 1.3 },
 	[178] = { name = "Hit_Reaction", length = 1.667 },
 	[179] = { name = "Hit_Reaction_1", length = 1.233 },
@@ -486,16 +515,44 @@ Motions.MeshyClips = {
 	[216] = { name = "Lunge_Spin_Kick", length = 1.667 },
 	[218] = { name = "Step_in_High_Kick", length = 1.333 },
 	[219] = { name = "Right_Hand_Sword_Slash", length = 1.533 },
-	[221] = { name = "Charged_Upward_Slash", length = 3.2 },
 	[238] = { name = "Axe_Spin_Attack", length = 2.533 },
 	[240] = { name = "Thrust_Slash", length = 3.033 },
-	[241] = { name = "Weapon_Combo_2", length = 4.533 },
-	[242] = { name = "Charged_Slash", length = 2.233 },
 	[384] = { name = "Quick_Step_and_Spin_Dodge", length = 1.2 },
 	[393] = { name = "baseball_pitching", length = 4 },
 	[397] = { name = "360_Power_Spin_Jump", length = 3.067 },
 	[422] = { name = "Rising_Flying_Kick", length = 1.533 },
 	[508] = { name = "Dive_Down_and_Land_2", length = 3.1 },
+	[1101] = { name = "Sekishusai_A1", length = 0.5 },
+	[1102] = { name = "Sekishusai_A2", length = 0.48 },
+	[1103] = { name = "Sekishusai_A3", length = 0.5 },
+	[1104] = { name = "Sekishusai_A4", length = 0.54 },
+	[1105] = { name = "Sekishusai_A5", length = 0.56 },
+	[1106] = { name = "Sekishusai_A6", length = 0.94 },
+	[1111] = { name = "Sekishusai_C1", length = 0.93 },
+	[1112] = { name = "Sekishusai_C2", length = 0.88 },
+	[1113] = { name = "Sekishusai_C3", length = 1.3 },
+	[1114] = { name = "Sekishusai_C4", length = 0.94 },
+	[1115] = { name = "Sekishusai_C5", length = 1.4 },
+	[1116] = { name = "Sekishusai_C6", length = 1.32 },
+	[1121] = { name = "Sekishusai_J", length = 0.64 },
+	[1122] = { name = "Sekishusai_Guard", length = 1.2 },
+	[1123] = { name = "Sekishusai_GuardHit", length = 0.6 },
+	[1201] = { name = "KanaOni_A1", length = 1.05 },
+	[1202] = { name = "KanaOni_A2", length = 0.875 },
+	[1203] = { name = "KanaOni_A3", length = 1.1 },
+	[1204] = { name = "KanaOni_A4", length = 0.9 },
+	[1205] = { name = "KanaOni_A5", length = 1 },
+	[1206] = { name = "KanaOni_A6", length = 1.6 },
+	[1211] = { name = "KanaOni_C1", length = 1.4 },
+	[1212] = { name = "KanaOni_C2", length = 1.3125 },
+	[1213] = { name = "KanaOni_C3", length = 1.7 },
+	[1214] = { name = "KanaOni_C4", length = 1.375 },
+	[1215] = { name = "KanaOni_C5", length = 1.85 },
+	[1216] = { name = "KanaOni_C6", length = 2 },
+	[1221] = { name = "KanaOni_J", length = 0.925 },
+	[1222] = { name = "KanaOni_Guard", length = 1.2 },
+	[1223] = { name = "KanaOni_GuardHit", length = 0.75 },
+	[1224] = { name = "KanaOni_GC", length = 0.4375 },
 } :: { [number]: MeshyClip }
 
 -- 抜き方の並び（窓口と検証で抜き方を確かめるときに使う）
@@ -504,6 +561,11 @@ Motions.STRIPS = { "xz", "all", "pose" } :: { Strip }
 -- strip を省くと xz（水平の移動だけを抜く）
 local function meshy(clip: number, from: number, to: number, strip: Strip?, utsu: { number }?): MeshySource
 	return { clip = clip, from = from, to = to, strip = strip or "xz", utsu = utsu }
+end
+
+-- 手で作ったクリップの項目（#141）。丸ごと流す。腰の水平の動きは小さく作ってあり、公開するときも抜かない。clip は 1100 番台が石舟斎、1200 番台が金鬼
+local function ugoki(clip: number, length: number, utsu: { number }?): MeshySource
+	return { clip = clip, from = 0, to = length, strip = "xz", utsu = utsu }
 end
 
 -- 項目ごとの取得元（Meshy のクリップと区間）。区間は Meshy のプレビューを見て決めた目安で、公開したモーションを Studio で見て詰める。
@@ -625,58 +687,56 @@ Motions.MeshySources = {
 			Down = meshy(190, 0.5, 2.4),
 			GetUp = meshy(3, 0, 1.867),
 		},
-		-- 刀セット（石舟斎）。#68（攻撃）・#121（防御・被弾）。#141 の PM判断 2026-11-01 16:07 の本来の表（理由は docs/adr/0007）。
-		-- 打つコマは GLB の右手と切っ先（手の骨から刃の向き Buki.boneNigiri の Oodenta に 3.9 スタッド）の位置で、
-		-- 切っ先が正面を通る・前へ伸び切るコマ。公開の後に画面で詰める
+		-- 刀セット（石舟斎）。#141 の本人の感想（2026-11-01「剣道ベースで全面的に直した方がいい」）で、手で作ったクリップにした
+		-- （kensho/meshy-rig/tools/ugoki/sekishusai.py）。両手で柄を持ち（回転斬りと乱れ斬りは片手）、打つコマは判定の時刻（Startup）と同じ
 		Katana = {
 			Attack = {
-				meshy(97, 0.56, 1.1, nil, { 0.8 }), -- 袈裟斬り
-				meshy(97, 1.2, 1.8, nil, { 1.35 }), -- 逆袈裟
-				meshy(202, 1.2, 1.9, nil, { 1.47 }), -- 横薙ぎ
-				meshy(240, 0.62, 1.05, nil, { 0.83 }), -- 踏み込んで突く
-				meshy(105, 1.2, 2.2, nil, { 1.6 }), -- 回転斬り
-				meshy(4, 0.5, 1.7, nil, { 1.13 }), -- 唐竹割り
+				ugoki(1101, 0.5, { 0.2 }), -- 正面打ち
+				ugoki(1102, 0.48, { 0.18 }), -- 袈裟斬り
+				ugoki(1103, 0.5, { 0.18 }), -- 胴
+				ugoki(1104, 0.54, { 0.22 }), -- 諸手突き
+				ugoki(1105, 0.56, { 0.18 }), -- 回転斬り
+				ugoki(1106, 0.94, { 0.34 }), -- 唐竹割り
 			},
 			ChargeKogeki = {
-				meshy(242, 0.25, 1.7, nil, { 1.23 }), -- C1 溜めてから斬る
-				meshy(240, 1.42, 2.2, nil, { 1.56 }), -- C2 斬り上げる
-				meshy(102, 0.4, 2, nil, { 1.07 }), -- C3 跳んで斬り下ろす
-				meshy(397, 0.8, 1.4, nil, { 0.99 }), -- C4 回転斬り
-				meshy(202, 0.4, 2, nil, { 0.73, 0.8, 0.93, 1.07, 1.2, 1.47 }), -- C5 乱れ斬りの後に斬り払う
-				meshy(4, 0.3, 2.8, nil, { 1.13 }), -- C6 大上段から斬り下ろす
+				ugoki(1111, 0.93, { 0.38 }), -- C1 脇構えに溜めて一文字に斬る
+				ugoki(1112, 0.88, { 0.28 }), -- C2 下段から斬り上げる
+				ugoki(1113, 1.3, { 0.24, 0.44, 0.66, 0.88 }), -- C3 斬り上げてから、右袈裟、左袈裟、面
+				ugoki(1114, 0.94, { 0.32 }), -- C4 深く沈んで大きく一周する
+				ugoki(1115, 1.4, { 0.2, 0.33, 0.46, 0.59, 0.72, 0.95 }), -- C5 片手の乱れ斬りの後に、両手で横へ払う
+				ugoki(1116, 1.32, { 0.52, 0.62 }), -- C6 大上段に溜めて床まで斬り下ろす
 			},
-			JumpAttack = meshy(508, 0.3, 1.5, "all"), -- 急降下して着地する。着地の構えまで
-			Guard = meshy(149, 0, 1.367), -- 両手で刀を横に構える
-			GuardHit = meshy(148, 0, 1.367), -- 受けて下がる
+			JumpAttack = ugoki(1121, 0.64, { 0.2 }), -- 空中で振りかぶり、着地で打つ
+			Guard = ugoki(1122, 1.2), -- 刀を顔の前で横にして受ける
+			GuardHit = ugoki(1123, 0.6), -- 受けて押し下がる
 			KinkyuKaihi = meshy(157, 0, 1.3), -- 横へ踏み出してかわす
 			Flinch = meshy(178, 0, 0.9),
 			Down = meshy(189, 0.3, 2.2), -- 後ろへ倒れて仰向けになる
 			GetUp = meshy(3, 0, 1.867), -- 仰向けから起き上がる
 		},
-		-- 斬馬刀セット（金鬼）。#141 の PM判断 2026-11-01 16:07 の本来の表（理由は docs/adr/0007）。刀セットと別の並びで、切っ先が
-		-- 低く広く通る払いと地面を叩く技を主にする。打つコマは刀セットと同じ読み方で、切っ先は手の骨から
-		-- Buki.boneNigiri の Gyuto の向きに 7.3 スタッド。公開の後に画面で詰める
+		-- 斬馬刀セット（金鬼）。#141 の本人の感想（2026-11-01「振りかぶって攻撃という意識」「めっちゃ重い」）で、手で作ったクリップにした
+		-- （kensho/meshy-rig/tools/ugoki/kanaoni.py）。打つコマは判定の時刻（Startup ÷ 攻撃の速さ 0.8）と同じ
 		Zanbato = {
 			Attack = {
-				meshy(99, 1.8, 2.3, nil, { 2 }), -- 右から低く払う
-				meshy(99, 3.1, 3.6, nil, { 3.3 }), -- 左から払い返す
-				meshy(99, 2.45, 2.95, nil, { 2.67 }), -- 右から高く払う
-				meshy(241, 1.9, 2.4, nil, { 2.05 }), -- 左の上から右へ斬り下ろす
-				meshy(91, 0.7, 1.4, nil, { 1.1 }), -- 低く回って薙ぐ
-				meshy(128, 0.9, 1.867, nil, { 1.57 }), -- 大きく振りかぶって叩きつける
+				ugoki(1201, 1.05, { 0.5 }), -- 右の後ろへ引き絞り、左へ大きく払う
+				ugoki(1202, 0.875, { 0.375 }), -- 流れた刃を引き戻し、右へ返す
+				ugoki(1203, 1.1, { 0.5 }), -- 担ぎ上げて地面へ叩きつける
+				ugoki(1204, 0.9, { 0.35 }), -- 地面から引き抜き、右上へ払い上げる
+				ugoki(1205, 1, { 0.375 }), -- 刃の勢いに乗って一周する
+				ugoki(1206, 1.6, { 0.5625, 0.625 }), -- 跳んで叩き下ろし、着地の衝撃を出す
 			},
 			ChargeKogeki = {
-				meshy(99, 3.9, 4.7, nil, { 4.13 }), -- C1 振りかぶって前の群れを払い飛ばす
-				meshy(221, 0.6, 2, nil, { 1.07 }), -- C2 屈んで溜めてから斬り上げて打ち上げる
-				meshy(91, 0.7, 2.2, nil, { 1.1, 1.33, 1.5, 1.67 }), -- C3 回って跳び、上から追い打ちする
-				meshy(91, 0.7, 1.9, nil, { 1.1 }), -- C4 回って周りを吹き飛ばす
-				meshy(241, 0.9, 2.6, nil, { 1.13, 1.5, 1.8, 2.05 }), -- C5 重い連撃の後に払い飛ばす
-				meshy(128, 0.6, 1.867, nil, { 1.57 }), -- C6 地面へ叩きつけて衝撃を広げる
+				ugoki(1211, 1.4, { 0.65 }), -- C1 深く引き絞って溜め、踏み込んで払い飛ばす
+				ugoki(1212, 1.3125, { 0.5 }), -- C2 屈んで溜め、真上へ斬り上げる
+				ugoki(1213, 1.7, { 0.45, 0.75, 1.05 }), -- C3 払ってから2回叩きつける
+				ugoki(1214, 1.375, { 0.575 }), -- C4 大きく捻って一周する
+				ugoki(1215, 1.85, { 0.425, 0.825, 1.275 }), -- C5 左右へ重く払い、払い飛ばす
+				ugoki(1216, 2, { 0.875, 1 }), -- C6 ゆっくり担ぎ上げて、渾身の力で叩きつける
 			},
-			JumpAttack = meshy(508, 0.3, 1.5, "all"), -- 急降下して着地する。着地の構えまで
-			Guard = meshy(149, 0, 1.367), -- 両手で横に構える
-			GuardHit = meshy(148, 0, 1.367), -- 受けて下がる
-			GuardCounter = meshy(128, 1.4, 1.867, nil, { 1.57 }), -- ガードカウンター。振り下ろす
+			JumpAttack = ugoki(1221, 0.925, { 0.225 }), -- 空中で頭の上に上げ、落ちながら叩きつける
+			Guard = ugoki(1222, 1.2), -- 幅の広い刃を立てて盾にする
+			GuardHit = ugoki(1223, 0.75), -- 受けて押し下がる
+			GuardCounter = ugoki(1224, 0.4375, { 0.0625 }), -- 立てた刃をそのまま叩き落とす
 			KinkyuKaihi = meshy(157, 0, 1.3), -- 横へ踏み出してかわす
 			Flinch = meshy(178, 0, 0.9),
 			Down = meshy(189, 0.3, 2.2), -- 後ろへ倒れて仰向けになる
@@ -704,6 +764,18 @@ Motions.MeshySources = {
 		GetUp = meshy(3, 1.2, 1.7, "all"), -- しゃがんだ所から立つ所（仰向けから座る前半は起き上がりの 0.5 秒に入らない）
 	},
 } :: MeshySourceSection
+
+-- 武器種の構え（#141）。行動のない間に、骨の体へ重ねて流す。Tachi は止まっている間（足まで）、Hashiri は走る間（腕だけ）。
+-- 無い武器種は待機と移動のまま。KamaeController が流す
+export type Kamae = {
+	Tachi: number,
+	Hashiri: number,
+}
+
+Motions.KamaeClips = {
+	Katana = { Tachi = 1124, Hashiri = 1125 },
+	Zanbato = { Tachi = 1225, Hashiri = 1226 },
+} :: { [string]: Kamae }
 
 -- 武器種の取得元 sources の行のクリップから、骨の体の ID の一覧を作る。公開していないクリップの項目は 0
 local function boneMotionsOf(sources: BukishuSources): BukishuMotions
@@ -771,6 +843,23 @@ do
 			Shogekiha = { id = Motions.BoneOugi.Katon, source = meshy(132, 0.1, 3.3, nil, { 1 }) }, -- id132
 		},
 	} :: { [string]: { [string]: OwnKata } }
+end
+
+-- キャラクター characterId の骨の体の構えの Animation.AnimationId の文字列（kind は Tachi か Hashiri）。無ければ nil。
+-- 窓口の差し替えは "<武器種> Kamae<kind>@Bone" の content（一時 ID）を先に使う
+function Motions.kamaeContentOf(
+	tests: { [string]: MotionTest }?,
+	characterId: string,
+	kind: "Tachi" | "Hashiri"
+): string?
+	local character = Characters.get(characterId)
+	local bukishu = if character then character.bukishu else nil
+	local clips = if bukishu then Motions.KamaeClips[bukishu] else nil
+	if not bukishu or not clips then
+		return nil
+	end
+	local test = if tests then tests[Motions.testKeyOf(`{bukishu} Kamae{kind}`, "Bone")] else nil
+	return Motions.contentOf(Motions.BoneClips[clips[kind]] or 0, if test then test.content else nil)
 end
 
 -- 取得元を並べる順。武器種の項目、奥義、下忍の項目（待機と移動を除く）
@@ -964,7 +1053,9 @@ function Motions.withTest(
 	local content = if Motions.isTempContent(test.content) then test.content else nil
 	local from, to = test.from, test.to
 	if from and to then
-		return test.id, { clip = 0, from = from, to = to, strip = if source then source.strip else "xz" }, content
+		return test.id,
+			{ clip = 0, from = from, to = to, strip = if source then source.strip else "xz", utsu = test.utsu },
+			content
 	end
 	return test.id, nil, content
 end

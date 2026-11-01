@@ -124,7 +124,7 @@ test(
 		local zanbato = Motions.MeshySources.Bukishu.Zanbato.GuardCounter :: Motions.MeshySource
 		expect(Motions.sourceForAction("KanaOni", "GuardCounter")).toBe(zanbato)
 		expect(Motions.actionLabelOf("KanaOni", "GuardCounter")).toBe("Zanbato GuardCounter")
-		expect(zanbato.clip).toBe(Motions.MeshySources.Bukishu.Zanbato.Attack[6].clip)
+		expect(zanbato.clip).toBe(1224)
 		expect(Motions.forAction("KanaOni", "GuardCounter", nil, "Bone")).toBe(Motions.BoneClips[zanbato.clip])
 		expect(Motions.forAction("KanaOni", "GuardCounter", nil, "R15")).toBe(0)
 		withMotion(Motions.Bukishu.Katana.Attack, 1, 101, function()
@@ -283,7 +283,7 @@ test(
 )
 
 test(
-	"同じクリップの項目の行動が続くとき（刀の袈裟と逆袈裟、刀セットのガードカウンターの後の1段目、ガードで受け直した硬直）は、前の行動と別のトラックで流し、1つの ID に2本まで読み込む",
+	"同じクリップの項目の行動が続くとき（刀セットのガードカウンターの後の1段目、ガードで受け直した硬直）は、前の行動と別のトラックで流し、1つの ID に2本まで読み込む",
 	function()
 		-- 公開すると同じクリップの項目には同じ ID が入るので、クリップの番号を ID の代わりにして、MotionController の選び方をまねる
 		local function nagasu(characterId: string, actions: { { any } }): ({ any }, { [number]: { any } })
@@ -305,30 +305,6 @@ test(
 			end
 			return played, loaded
 		end
-		-- 刀の1段目と2段目は同じクリップ（Left_Slash の袈裟と逆袈裟）。通常攻撃から続くのは C(n+1) の順なので、ここでは
-		-- 行動のトラックの選び方だけを、続けて出した場合で確かめる
-		local katana = Motions.MeshySources.Bukishu.Katana
-		expect(katana.Attack[1].clip).toBe(katana.Attack[2].clip)
-		local played, loaded = nagasu("Sekishusai", {
-			{ "Attack", 1 },
-			{ "Attack", 2 },
-			{ "Attack", 3 },
-			{ "Attack", 1 },
-			{ "Attack", 2 },
-		})
-		expect(played[1] ~= played[2]).toBe(true)
-		expect(#loaded[katana.Attack[1].clip]).toBe(2)
-		-- 前の版（1つの ID に1本）では、同じクリップの2つが同じトラックになって重ねて移れなかった
-		local single: { [number]: any } = {}
-		local function maeNoBan(step: number): any
-			local clip = (Motions.sourceForAction("Sekishusai", "Attack", step) :: Motions.MeshySource).clip
-			single[clip] = single[clip] or { clip = clip }
-			return single[clip]
-		end
-		expect(maeNoBan(1)).toBe(maeNoBan(2))
-		-- 2回目は読み込んだ2本を使い回す
-		expect(played[4]).toBe(played[1])
-		expect(played[5]).toBe(played[2])
 		-- 刀セットのガードカウンターは通常攻撃の1段目を流用するので、反撃の後に先行入力の1段目が続いても別のトラックで流す。
 		-- 手裏剣セットの反撃は専用の項目（1段目と別のクリップ）。反撃の後にガードへ戻っても、構えのトラックを流し直す
 		for _, characterId in { "Jin", "Sekishusai", "KanaOni" } do
@@ -683,7 +659,10 @@ test("取得元のクリップは一覧にあり、区間はクリップの長�
 		local source = slot.source
 		local clip = Motions.MeshyClips[source.clip]
 		expect(clip ~= nil).toBe(true)
-		expect(source.clip >= 0 and source.clip <= 696 and source.clip == math.floor(source.clip)).toBe(true)
+		-- ライブラリのクリップは 696 番まで、手で作ったクリップは 1100 番台と 1200 番台（#141）
+		expect(
+			(source.clip >= 0 and source.clip <= 696 or source.clip > 1100) and source.clip == math.floor(source.clip)
+		).toBe(true)
 		expect(source.from >= 0).toBe(true)
 		expect(source.from < source.to).toBe(true)
 		expect(source.to <= (clip :: Motions.MeshyClip).length).toBe(true)
@@ -721,7 +700,7 @@ test("取得元の項目は、今入っている ID と名前を持つ", functio
 			local katana = Motions.meshySlots("Katana")
 			expect(Motions.meshySlotLabel(katana[1])).toBe("Katana Attack 1")
 			expect(katana[2].id).toBe(777)
-			expect(katana[2].source.clip).toBe(97)
+			expect(katana[2].source.clip).toBe(1102)
 			expect(Motions.meshySlotLabel(katana[13])).toBe("Katana JumpAttack")
 			local genin = Motions.meshySlots("Genin")
 			expect(Motions.meshySlotLabel(genin[5])).toBe("Genin Down")
@@ -934,6 +913,42 @@ local JIN_BONE_IDS = {
 	[221] = 80293612350358,
 	[241] = 97783311569653,
 	[242] = 97672653537279,
+	-- 2026-11-01 に公開した、手で作った 35 本（#141）
+	[1101] = 98544923957078,
+	[1102] = 135014084378092,
+	[1103] = 101328504288364,
+	[1104] = 127188801379325,
+	[1105] = 129707986974031,
+	[1106] = 134691843088721,
+	[1111] = 82790683363050,
+	[1112] = 140143438918441,
+	[1113] = 70904055286284,
+	[1114] = 95514485125040,
+	[1115] = 93949593700089,
+	[1116] = 72452540128609,
+	[1121] = 139141011731608,
+	[1122] = 139221887720781,
+	[1123] = 125738139454295,
+	[1124] = 86643663143272,
+	[1125] = 85673901360382,
+	[1201] = 137597136292728,
+	[1202] = 106889529065254,
+	[1203] = 99089046047369,
+	[1204] = 83820729917310,
+	[1205] = 95919043417513,
+	[1206] = 138611379998123,
+	[1211] = 139695003487858,
+	[1212] = 80202491440386,
+	[1213] = 93697681142501,
+	[1214] = 109677459986773,
+	[1215] = 137227846439654,
+	[1216] = 89821211087403,
+	[1221] = 92211969231147,
+	[1222] = 70764623911751,
+	[1223] = 81824066225329,
+	[1224] = 101516295147975,
+	[1225] = 127725607548384,
+	[1226] = 121277436911858,
 }
 
 test(
@@ -985,7 +1000,7 @@ test(
 		expect(Motions.BoneOugi.PoisonShuriken).toBe(Motions.BoneClips[Motions.MeshySources.Ougi.PoisonShuriken.clip])
 		expect(Motions.BoneOugi.MutoDori).toBe(Motions.BoneClips[Motions.MeshySources.Ougi.MutoDori.clip])
 		expect(Motions.BoneOugi.Kinton).toBe(Motions.BoneClips[Motions.MeshySources.Ougi.Kinton.clip])
-		-- 公開した ID は 20 本とも別々
+		-- 公開した ID はどれも別々
 		local seen = {}
 		for _, id in JIN_BONE_IDS do
 			expect(seen[id]).toBe(nil)
@@ -1181,7 +1196,8 @@ test(
 			for item, value in sources :: any do
 				local list = if value.clip then { value } else value
 				for _, source in list do
-					local expected = if item == "JumpAttack" then "all" else "xz"
+					-- 手で作ったクリップ（1100 番台から）は抜かずに公開するので、ジャンプ攻撃も xz の印のまま
+					local expected = if item == "JumpAttack" and source.clip < 1100 then "all" else "xz"
 					if source.strip ~= expected then
 						error(`{bukishu} {item} の抜き方が {source.strip}（{expected} のはず）`)
 					end
@@ -1703,20 +1719,9 @@ test(
 				end
 			end
 		end
-		-- 12 項目のうち、同じ段で同じクリップなのは、地面へ叩きつける C6 くらいにする
-		expect(sameKatana <= 2).toBe(true)
-		expect(sameShuriken <= 2).toBe(true)
-		-- 重い大振りを主にする。Reaping_Swing・Heavy_Hammer_Swing・Double_Blade_Spin・Weapon_Combo_2・Charged_Upward_Slash で半分以上
-		local omoi = { [99] = true, [128] = true, [91] = true, [241] = true, [221] = true }
-		local count = 0
-		for _, kind in { "Attack", "ChargeKogeki" } do
-			for _, source in (zanbato :: any)[kind] :: { Motions.MeshySource } do
-				if omoi[source.clip] then
-					count += 1
-				end
-			end
-		end
-		expect(count >= 6).toBe(true)
+		-- どちらも手で作った別のクリップ（#141）
+		expect(sameKatana).toBe(0)
+		expect(sameShuriken).toBe(0)
 	end
 )
 
@@ -1731,12 +1736,28 @@ test(
 				expect(kinshi[source.clip]).toBe(nil)
 			end
 		end
-		-- 袈裟・逆袈裟・横薙ぎ・突きを 1〜4段目に、回転斬りと唐竹割りを 5・6段目に置く
+		-- 手で作った面・袈裟・胴・突きを 1〜4段目に、回転斬りと唐竹割りを 5・6段目に置く
 		local clips = {}
 		for step, source in katana.Attack do
 			clips[step] = source.clip
 		end
-		expect(clips).toEqual({ 97, 97, 202, 240, 105, 4 })
+		expect(clips).toEqual({ 1101, 1102, 1103, 1104, 1105, 1106 })
+	end
+)
+
+test(
+	"石舟斎と金鬼は公開した構えを持ち、構えの無いキャラクターは nil、差し替えの一時 ID を先に使う（#141）",
+	function()
+		expect(Motions.kamaeContentOf(nil, "Sekishusai", "Tachi")).toBe(`rbxassetid://{Motions.BoneClips[1124]}`)
+		expect(Motions.kamaeContentOf(nil, "Sekishusai", "Hashiri")).toBe(`rbxassetid://{Motions.BoneClips[1125]}`)
+		expect(Motions.kamaeContentOf(nil, "KanaOni", "Tachi")).toBe(`rbxassetid://{Motions.BoneClips[1225]}`)
+		expect(Motions.kamaeContentOf(nil, "KanaOni", "Hashiri")).toBe(`rbxassetid://{Motions.BoneClips[1226]}`)
+		expect(Motions.kamaeContentOf(nil, "Jin", "Tachi")).toBe(nil)
+		expect(Motions.kamaeContentOf(nil, "Torika", "Hashiri")).toBe(nil)
+		local content = "0123456789abcdef0123456789abcdef"
+		local tests = { ["Katana KamaeTachi@Bone"] = { id = 0, content = content } }
+		expect(Motions.kamaeContentOf(tests, "Sekishusai", "Tachi")).toBe(content)
+		expect(Motions.kamaeContentOf(tests, "Sekishusai", "Hashiri")).toBe(`rbxassetid://{Motions.BoneClips[1125]}`)
 	end
 )
 

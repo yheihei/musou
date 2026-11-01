@@ -362,6 +362,13 @@ export type KameraYureDef = {
 	Shime: number,
 }
 
+-- 武器種の構え（#141。KamaeController）。MoveSpeed より速くなると腕だけの構えへ替え、StopSpeed より遅くなると足までの構えへ戻す
+export type KamaeSection = {
+	Fade: number,
+	MoveSpeed: number,
+	StopSpeed: number,
+}
+
 export type KameraYureSection = {
 	Bukishu: { [string]: KameraYureDef },
 	Nagasa: number,
@@ -1502,6 +1509,7 @@ export type Config = {
 	Hitbox: HitboxSection,
 	Hibana: HibanaSection,
 	KameraYure: KameraYureSection,
+	Kamae: KamaeSection,
 	Furinuki: FurinukiSection,
 	Genin: EnemySection,
 	Jonin: EnemySection,
@@ -2112,68 +2120,68 @@ local Config: Config = {
 			-- 発生の前は段の始めの向きから ±20 度、振り始めてからさらに ±10 度まで 400 度/秒で回し、横の入力で1段に 0.5 スタッドまで動く
 			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
 			Attack = {
-				-- 1段目 袈裟斬り
+				-- 1段目 正面打ち。振りかぶって真っ向を打ち、右足で踏み込む
 				{
-					Startup = 0.06,
+					Startup = 0.2,
 					Active = 0.08,
-					Recovery = 0.2,
-					CancelFrom = 0.3,
+					Recovery = 0.22,
+					CancelFrom = 0.42,
 					Advance = 1.5,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 8, Width = 8 },
-							Power = 1,
+							Shape = { Kind = "Box", Range = 8, Width = 8, Height = 16 },
+							Power = 1.25,
 							Reaction = "Flinch",
 							Knockback = 8,
 							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- 2段目 逆袈裟
+				-- 2段目 袈裟斬り。右肩の上へ振りかぶり、左下へ斬り抜ける
 				{
-					Startup = 0.06,
+					Startup = 0.18,
 					Active = 0.08,
-					Recovery = 0.2,
-					CancelFrom = 0.3,
+					Recovery = 0.22,
+					CancelFrom = 0.4,
 					Advance = 1.5,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 8, Width = 9 },
-							Power = 1,
+							Power = 1.25,
 							Reaction = "Flinch",
 							Knockback = 8,
 							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- 3段目 横薙ぎ
+				-- 3段目 胴。左の後ろへ引いた刀を右へ水平に払う
 				{
-					Startup = 0.08,
+					Startup = 0.18,
 					Active = 0.1,
 					Recovery = 0.22,
-					CancelFrom = 0.34,
+					CancelFrom = 0.42,
 					Advance = 1,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 9, Angle = 140 },
-							Power = 1.1,
+							Power = 1.35,
 							Reaction = "Flinch",
 							Knockback = 10,
 							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- 4段目 踏み込んで突く
+				-- 4段目 諸手突き。脇へ引いてから体ごと飛び込む
 				{
-					Startup = 0.1,
+					Startup = 0.22,
 					Active = 0.08,
 					Recovery = 0.24,
-					CancelFrom = 0.36,
+					CancelFrom = 0.46,
 					Advance = 3,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 4 },
-							Power = 1.2,
+							Power = 1.5,
 							Reaction = "Flinch",
 							Knockback = 12,
 							Mitame = "Kiseki",
@@ -2182,15 +2190,15 @@ local Config: Config = {
 				},
 				-- 5段目 回転斬り
 				{
-					Startup = 0.08,
-					Active = 0.12,
+					Startup = 0.18,
+					Active = 0.14,
 					Recovery = 0.24,
-					CancelFrom = 0.4,
+					CancelFrom = 0.5,
 					Advance = 1,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 9, Angle = 360 },
-							Power = 1.2,
+							Power = 1.5,
 							Reaction = "Flinch",
 							Knockback = 12,
 							Mitame = "Kiseki",
@@ -2199,15 +2207,15 @@ local Config: Config = {
 				},
 				-- 6段目 唐竹割り。締めで吹き飛ばす。縦の弧が見えるよう、箱の高さを上げた
 				{
-					Startup = 0.14,
+					Startup = 0.34,
 					Active = 0.1,
 					Recovery = 0.5,
-					CancelFrom = 0.72,
+					CancelFrom = 0.92,
 					Advance = 2,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 10, Height = 16 },
-							Power = 2.4,
+							Power = 2.8,
 							Reaction = "Knockback",
 							Knockback = 45,
 							Mitame = "Kiseki",
@@ -2218,15 +2226,15 @@ local Config: Config = {
 			ChargeKogeki = {
 				-- C1 溜めてから突進して突く
 				{
-					Startup = 0.2,
+					Startup = 0.38,
 					Active = 0.1,
 					Recovery = 0.45,
-					CancelFrom = 0.75,
+					CancelFrom = 0.93,
 					Advance = 4,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 11, Width = 6 },
-							Power = 2.2,
+							Power = 2.5,
 							Reaction = "Knockback",
 							Knockback = 45,
 							Mitame = "Kiseki",
@@ -2235,87 +2243,131 @@ local Config: Config = {
 				},
 				-- C2 斬り上げて打ち上げる
 				{
-					Startup = 0.15,
+					Startup = 0.28,
 					Active = 0.1,
 					Recovery = 0.5,
-					CancelFrom = 0.75,
+					CancelFrom = 0.88,
 					Advance = 1,
 					Hits = {
 						{
-							Shape = { Kind = "Sector", Radius = 9, Angle = 100 },
-							Power = 1.7,
+							Shape = { Kind = "Sector", Radius = 9, Angle = 100, Height = 20 },
+							Power = 1.9,
 							Reaction = "Launch",
 							Knockback = 55,
 							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- C3 斬り上げてから跳んで追い打ち
+				-- C3 斬り上げてから、右袈裟、左袈裟、面と踏み込みながら打つ（1回ずつ振りかぶるので間を空ける）
 				{
-					Startup = 0.14,
-					Active = 0.5,
+					Startup = 0.24,
+					Active = 0.66,
 					Recovery = 0.4,
-					CancelFrom = 1.04,
-					Advance = 1,
+					CancelFrom = 1.3,
+					Advance = 2,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 8, Width = 8 },
-							Power = 1.3,
+							Power = 1.5,
 							Reaction = "Launch",
 							Knockback = 45,
 							Mitame = "Kiseki",
 						},
 						{
 							Shape = { Kind = "Box", Range = 9, Width = 9, Height = 18 },
-							Delay = 0.12,
-							Repeat = 3,
-							Interval = 0.12,
-							Power = 0.5,
+							Delay = 0.2,
+							Power = 0.7,
 							Reaction = "Launch",
 							Knockback = 20,
+							Mitame = "Kiseki",
+						},
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 9, Height = 18 },
+							Delay = 0.42,
+							Power = 0.7,
+							Reaction = "Launch",
+							Knockback = 20,
+							Mitame = "Kiseki",
+						},
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 9, Height = 18 },
+							Delay = 0.64,
+							Power = 0.9,
+							Reaction = "Launch",
+							Knockback = 30,
 							Mitame = "Kiseki",
 						},
 					},
 				},
 				-- C4 回転斬りで周りを吹き飛ばす。その場で溜めて回る
 				{
-					Startup = 0.2,
+					Startup = 0.32,
 					Active = 0.12,
 					Recovery = 0.5,
-					CancelFrom = 0.82,
+					CancelFrom = 0.94,
 					Advance = 0,
 					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 11, Angle = 360 },
-							Power = 1.9,
+							Power = 2.2,
 							Reaction = "Knockback",
 							Knockback = 55,
 							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- C5 乱れ斬りの後に斬り払う
+				-- C5 左手を離し、片手で右へ左へ大きく斬り交わしてから、両手に戻して横へ払う（1回ずつ体を振るので間を空ける）
 				{
-					Startup = 0.12,
-					Active = 0.6,
+					Startup = 0.2,
+					Active = 0.8,
 					Recovery = 0.4,
-					CancelFrom = 1.12,
+					CancelFrom = 1.4,
 					Advance = 2,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 10 },
-							Repeat = 5,
-							Interval = 0.1,
-							Power = 0.5,
+							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 5,
 							Mitame = "Kiseki",
 						},
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 10 },
-							Delay = 0.55,
-							Power = 1.4,
+							Delay = 0.13,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Knockback = 5,
+							Mitame = "Kiseki",
+						},
+						{
+							Shape = { Kind = "Box", Range = 10, Width = 10 },
+							Delay = 0.26,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Knockback = 5,
+							Mitame = "Kiseki",
+						},
+						{
+							Shape = { Kind = "Box", Range = 10, Width = 10 },
+							Delay = 0.39,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Knockback = 5,
+							Mitame = "Kiseki",
+						},
+						{
+							Shape = { Kind = "Box", Range = 10, Width = 10 },
+							Delay = 0.52,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Knockback = 5,
+							Mitame = "Kiseki",
+						},
+						{
+							Shape = { Kind = "Box", Range = 10, Width = 10 },
+							Delay = 0.75,
+							Power = 1.9,
 							Reaction = "Knockback",
 							Knockback = 45,
 							Mitame = "Kiseki",
@@ -2324,15 +2376,15 @@ local Config: Config = {
 				},
 				-- C6 大上段から斬り下ろし、衝撃波で周りも吹き飛ばす。斬り下ろしは縦の弧、衝撃波は地面の輪で見せる
 				{
-					Startup = 0.3,
+					Startup = 0.52,
 					Active = 0.2,
 					Recovery = 0.6,
-					CancelFrom = 1.1,
+					CancelFrom = 1.32,
 					Advance = 3,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 14, Width = 12, Height = 24 },
-							Power = 3.2,
+							Power = 3.6,
 							Reaction = "Knockback",
 							Knockback = 65,
 							Mitame = "Kiseki",
@@ -2340,7 +2392,7 @@ local Config: Config = {
 						{
 							Shape = { Kind = "Sphere", Radius = 13 },
 							Delay = 0.1,
-							Power = 1.5,
+							Power = 1.7,
 							Reaction = "Knockback",
 							Knockback = 50,
 							Mitame = "Shogeki",
@@ -2351,10 +2403,10 @@ local Config: Config = {
 			-- ジャンプ攻撃 落ちながら斬り下ろし、着地の衝撃で周りを吹き飛ばす。判定の半径に広がる地面の輪で見せる
 			-- （前は前方の箱で、仮エフェクトの板が棒に見えた。#141）
 			JumpAttack = {
-				Startup = 0.14,
+				Startup = 0.2,
 				Active = 0.1,
 				Recovery = 0.34,
-				CancelFrom = 0.5,
+				CancelFrom = 0.56,
 				Advance = 0,
 				Hits = {
 					{
@@ -2375,85 +2427,85 @@ local Config: Config = {
 			-- 入力への応答は刃と刀のまま（#99 の PM判断 2026-10-23 の仮値と同じ）
 			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
 			Attack = {
-				-- 1段目 左から低く大きく払う
+				-- 1段目 右の後ろへ引き絞り、腰から回して左へ大きく払う
 				{
-					Startup = 0.08,
+					Startup = 0.4,
 					Active = 0.1,
-					Recovery = 0.22,
-					CancelFrom = 0.32,
+					Recovery = 0.34,
+					CancelFrom = 0.7,
 					Advance = 0.5,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
-							Power = 1,
+							Power = 1.4,
 							Reaction = "Flinch",
 							Knockback = 10,
 							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- 2段目 右から低く払い返す
+				-- 2段目 流れた刃を引き戻し、左から右へ返す
 				{
-					Startup = 0.08,
+					Startup = 0.3,
 					Active = 0.1,
-					Recovery = 0.22,
-					CancelFrom = 0.32,
+					Recovery = 0.3,
+					CancelFrom = 0.58,
 					Advance = 0.5,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
-							Power = 1,
+							Power = 1.4,
 							Reaction = "Flinch",
 							Knockback = 10,
 							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- 3段目 頭の上から地面へ叩きつける
+				-- 3段目 頭の上まで担ぎ上げ、地面へ叩きつける
 				{
-					Startup = 0.12,
+					Startup = 0.4,
 					Active = 0.1,
-					Recovery = 0.26,
-					CancelFrom = 0.37,
+					Recovery = 0.38,
+					CancelFrom = 0.74,
 					Advance = 0.5,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 14, Width = 14, Height = 20 },
-							Power = 1.2,
+							Power = 1.7,
 							Reaction = "Flinch",
 							Knockback = 14,
 							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- 4段目 低い所から右上へ大きく払い上げる
+				-- 4段目 地面から引き抜き、左下から右上へ大きく払い上げる
 				{
-					Startup = 0.1,
+					Startup = 0.28,
 					Active = 0.12,
-					Recovery = 0.22,
-					CancelFrom = 0.36,
+					Recovery = 0.32,
+					CancelFrom = 0.6,
 					Advance = 1,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 220 },
-							Power = 1.2,
+							Power = 1.6,
 							Reaction = "Flinch",
 							Knockback = 12,
 							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- 5段目 低く回って周りを薙ぐ
+				-- 5段目 刃の勢いに乗って一周する
 				{
-					Startup = 0.1,
-					Active = 0.14,
-					Recovery = 0.26,
-					CancelFrom = 0.42,
+					Startup = 0.3,
+					Active = 0.18,
+					Recovery = 0.32,
+					CancelFrom = 0.68,
 					Advance = 0.5,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 360 },
-							Power = 1.2,
+							Power = 1.6,
 							Reaction = "Flinch",
 							Knockback = 12,
 							Mitame = "Kiseki",
@@ -2462,15 +2514,15 @@ local Config: Config = {
 				},
 				-- 6段目 跳んで右前へ叩き下ろし、着地の衝撃で周りを吹き飛ばす
 				{
-					Startup = 0.18,
+					Startup = 0.45,
 					Active = 0.1,
-					Recovery = 0.5,
-					CancelFrom = 0.7,
+					Recovery = 0.73,
+					CancelFrom = 1.2,
 					Advance = 1,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 14, Width = 14, Height = 20 },
-							Power = 1.8,
+							Power = 2.4,
 							Reaction = "Knockback",
 							Knockback = 45,
 							Mitame = "Kiseki",
@@ -2478,7 +2530,7 @@ local Config: Config = {
 						{
 							Shape = { Kind = "Sphere", Radius = 13 },
 							Delay = 0.05,
-							Power = 0.5,
+							Power = 0.7,
 							Reaction = "Knockback",
 							Knockback = 40,
 							Mitame = "Shogeki",
@@ -2487,123 +2539,129 @@ local Config: Config = {
 				},
 			},
 			ChargeKogeki = {
-				-- C1 頭の上まで大きく振りかぶってから、前の群れを低く払い飛ばす
+				-- C1 深く引き絞って溜め、踏み込んで前の群れを払い飛ばす
 				{
-					Startup = 0.24,
+					Startup = 0.52,
 					Active = 0.1,
-					Recovery = 0.46,
-					CancelFrom = 0.74,
+					Recovery = 0.5,
+					CancelFrom = 1.12,
 					Advance = 2,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 200 },
-							Power = 2.2,
+							Power = 2.8,
 							Reaction = "Knockback",
 							Knockback = 50,
 							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- C2 前の群れを振り上げて打ち上げる
+				-- C2 屈んで溜め、地面から真上へ斬り上げて打ち上げる
 				{
-					Startup = 0.16,
+					Startup = 0.4,
 					Active = 0.1,
-					Recovery = 0.5,
-					CancelFrom = 0.76,
+					Recovery = 0.55,
+					CancelFrom = 1.05,
 					Advance = 0.5,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 140, Height = 20 },
-							Power = 1.7,
+							Power = 2.2,
 							Reaction = "Launch",
 							Knockback = 55,
 							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- C3 低く払って打ち上げ、回って跳び、上から追い打ちする
+				-- C3 払って打ち上げ、頭の上へ担ぎ上げて2回叩きつける
 				{
-					Startup = 0.16,
-					Active = 0.52,
+					Startup = 0.36,
+					Active = 0.6,
 					Recovery = 0.4,
-					CancelFrom = 1.08,
+					CancelFrom = 1.36,
 					Advance = 0.5,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
-							Power = 1.3,
+							Power = 1.7,
 							Reaction = "Launch",
 							Knockback = 45,
 							Mitame = "Kiseki",
 						},
 						{
 							Shape = { Kind = "Box", Range = 13, Width = 14, Height = 20 },
-							Delay = 0.12,
-							Repeat = 3,
-							Interval = 0.12,
-							Power = 0.5,
+							Delay = 0.24,
+							Repeat = 2,
+							Interval = 0.24,
+							Power = 0.9,
 							Reaction = "Launch",
 							Knockback = 20,
 							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- C4 その場で回って周りを吹き飛ばす
+				-- C4 大きく捻って溜め、一周して周りを吹き飛ばす
 				{
-					Startup = 0.24,
+					Startup = 0.46,
 					Active = 0.12,
-					Recovery = 0.5,
-					CancelFrom = 0.86,
+					Recovery = 0.52,
+					CancelFrom = 1.1,
 					Advance = 0,
 					InPlace = true,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 15, Angle = 360 },
-							Power = 1.9,
+							Power = 2.5,
 							Reaction = "Knockback",
 							Knockback = 55,
 							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- C5 重い連撃の後に大きく払い飛ばす（刀より回数を減らし、1回を広くした）
+				-- C5 左右へ重く2回払い、深く引き絞ってから払い飛ばす（1回ごとに刃を引き戻すので間を空ける）
 				{
-					Startup = 0.16,
-					Active = 0.52,
-					Recovery = 0.4,
-					CancelFrom = 1.08,
+					Startup = 0.34,
+					Active = 0.72,
+					Recovery = 0.42,
+					CancelFrom = 1.48,
 					Advance = 1,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 200 },
-							Repeat = 3,
-							Interval = 0.16,
-							Power = 0.7,
+							Power = 1.1,
+							Reaction = "Flinch",
+							Knockback = 6,
+							Mitame = "Kiseki",
+						},
+						{
+							Shape = { Kind = "Sector", Radius = 14, Angle = 200 },
+							Delay = 0.32,
+							Power = 1.1,
 							Reaction = "Flinch",
 							Knockback = 6,
 							Mitame = "Kiseki",
 						},
 						{
 							Shape = { Kind = "Sector", Radius = 15, Angle = 240 },
-							Delay = 0.5,
-							Power = 1.6,
+							Delay = 0.68,
+							Power = 2,
 							Reaction = "Knockback",
 							Knockback = 50,
 							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- C6 大きく振りかぶって地面へ叩きつけ、衝撃で周りも吹き飛ばす
+				-- C6 ゆっくり担ぎ上げて溜め、渾身の力で地面へ叩きつけ、衝撃で周りも吹き飛ばす
 				{
-					Startup = 0.32,
+					Startup = 0.7,
 					Active = 0.2,
-					Recovery = 0.62,
-					CancelFrom = 1.14,
+					Recovery = 0.7,
+					CancelFrom = 1.6,
 					Advance = 1.5,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 14, Width = 14, Height = 24 },
-							Power = 3,
+							Power = 3.6,
 							Reaction = "Knockback",
 							Knockback = 65,
 							Mitame = "Kiseki",
@@ -2611,7 +2669,7 @@ local Config: Config = {
 						{
 							Shape = { Kind = "Sphere", Radius = 15 },
 							Delay = 0.1,
-							Power = 1.5,
+							Power = 1.8,
 							Reaction = "Knockback",
 							Knockback = 55,
 							Mitame = "Shogeki",
@@ -2621,15 +2679,15 @@ local Config: Config = {
 			},
 			-- ジャンプ攻撃 落ちながら叩きつけ、着地の衝撃で周りを吹き飛ばす。判定の半径に広がる地面の輪で見せる
 			JumpAttack = {
-				Startup = 0.14,
+				Startup = 0.18,
 				Active = 0.1,
-				Recovery = 0.36,
-				CancelFrom = 0.52,
+				Recovery = 0.46,
+				CancelFrom = 0.66,
 				Advance = 0,
 				Hits = {
 					{
 						Shape = { Kind = "Sphere", Radius = 12 },
-						Power = 1.8,
+						Power = 2,
 						Reaction = "Knockback",
 						Knockback = 38,
 						Mitame = "Shogeki",
@@ -3231,6 +3289,11 @@ local Config: Config = {
 	-- KameraYure.luau。Bukishu は武器種ごとの強さ（スタッド。Tsujo は通常の当たり、Shime は締めの当たり）で、表に無い武器種は
 	-- 揺らさない。Nagasa は揺れの秒、Shindo は1秒の揺れの回数、Yoko は横の幅の倍率（重さは縦で出す）、Aida はまとめて当てても
 	-- 揺らし直さない秒。見た目の値で、遊んで確かめた値ではない
+	Kamae = {
+		Fade = 0.15,
+		MoveSpeed = 3,
+		StopSpeed = 1.5,
+	},
 	KameraYure = {
 		Bukishu = {
 			Zanbato = { Tsujo = 0.12, Shime = 0.32 },
@@ -3531,17 +3594,25 @@ local Config: Config = {
 			-- 刀セット（石舟斎。#141）。弧は切っ先の通る向きに合わせた（Motions.luau の打つコマの所の切っ先。GLB からの見積もり）
 			Katana = {
 				Attack = {
-					-- 1段目 袈裟斬り。右から左へ、左が少し上がりながら払う
+					-- 1段目 正面打ち。頭上から前へ縦に斬り下ろす
 					[1] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Katamuki = -8, Takasa = 0.6 },
+						{
+							Hit = 1,
+							Men = "Tate",
+							Ugoki = "Harai",
+							Kara = 90,
+							Made = -15,
+							Takasa = 0.5,
+							Hade = { Kara = 65, Takasa = -0.5, Mawashi = -20 },
+						},
 					},
-					-- 2段目 逆袈裟。左から右へ下がりながら払う
+					-- 2段目 袈裟斬り。右の上から左の下へ斬り抜ける
 					[2] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Katamuki = -18, Takasa = 0.8 },
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 75, Made = -75, Katamuki = 25, Takasa = 0.6 },
 					},
-					-- 3段目 横薙ぎ。切っ先を高くして左から右へ払う
+					-- 3段目 胴。水平に左から右へ払う
 					[3] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -70, Made = 70, Katamuki = -6, Takasa = 1.4 },
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -70, Made = 70, Takasa = 0.4 },
 					},
 					-- 4段目 突き。前の細い箱の先へ内から外へ広げる
 					[4] = {
@@ -3566,47 +3637,51 @@ local Config: Config = {
 					},
 				},
 				ChargeKogeki = {
-					-- C1 溜めてから左から右へ大きく斬る。締め
+					-- C1 脇構えから飛び込み、右から左へ一文字に斬る。締め
 					[1] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Takasa = 0.4, Shime = true },
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Takasa = 0.4, Shime = true },
 					},
-					-- C2 斬り上げ。左の下から右の上へ払う。締め
+					-- C2 斬り上げ。前の低い所から上へ縦に振り上げる。締め
 					[2] = {
 						{
 							Hit = 1,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = -50,
-							Made = 50,
-							Katamuki = 28,
-							Takasa = 0.6,
-							Shime = true,
-						},
-					},
-					-- C3 跳んで前へ斬り下ろす所は前へ広げ（判定の箱が低く、縦の弧は入らない）、追い打ちの3回は前の高い所まで
-					-- 縦に突き上げる。最後の追い打ちが締め
-					[3] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0.4 },
-						{
-							Hit = 2,
 							Men = "Tate",
-							Ugoki = "Tsuki",
-							Kara = -10,
-							Made = 60,
+							Ugoki = "Harai",
+							Kara = -15,
+							Made = 70,
 							Takasa = 0,
 							Shime = true,
-							Hade = { Men = "Yoko", Kara = -90, Made = 90, Taoshi = 30 },
 						},
 					},
-					-- C4 回転斬り。左から前を通って一周する。締め
-					[4] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -180, Made = 180, Takasa = 0, Shime = true },
+					-- C3 斬り上げは前へ広げ（判定の箱が低く、縦の弧は入らない）、右袈裟と左袈裟は斜めに払い、締めの面は縦に斬り下ろす
+					[3] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0.4 },
+						{ Hit = 2, Men = "Yoko", Ugoki = "Harai", Kara = 75, Made = -75, Katamuki = 25, Takasa = 0.6 },
+						{ Hit = 3, Men = "Yoko", Ugoki = "Harai", Kara = -75, Made = 75, Katamuki = -25, Takasa = 0.6 },
+						{
+							Hit = 4,
+							Men = "Tate",
+							Ugoki = "Harai",
+							Kara = 90,
+							Made = -15,
+							Takasa = 0.5,
+							Shime = true,
+							Hade = { Kara = 65, Takasa = -0.5, Mawashi = -20 },
+						},
 					},
-					-- C5 乱れ斬りは右の上から左の下へ切っ先を落とし、締めの払いで左から右へ返す
+					-- C4 回転斬り。右から後ろを回って一周する。締め
+					[4] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 180, Made = -180, Takasa = 0, Shime = true },
+					},
+					-- C5 片手の斬りは右上から左下、左下から右上、右から左、左から右、右上から左下。締めは両手で左から右へ払う
 					[5] = {
 						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 60, Made = -60, Katamuki = 25, Takasa = 0.6 },
+						{ Hit = 2, Men = "Yoko", Ugoki = "Harai", Kara = -60, Made = 60, Katamuki = 25, Takasa = 0.6 },
+						{ Hit = 3, Men = "Yoko", Ugoki = "Harai", Kara = 70, Made = -70, Takasa = 0.4 },
+						{ Hit = 4, Men = "Yoko", Ugoki = "Harai", Kara = -70, Made = 70, Takasa = 0.6 },
+						{ Hit = 5, Men = "Yoko", Ugoki = "Harai", Kara = 60, Made = -60, Katamuki = 25, Takasa = 0.6 },
 						{
-							Hit = 2,
+							Hit = 6,
 							Men = "Yoko",
 							Ugoki = "Harai",
 							Kara = -90,
@@ -3665,19 +3740,20 @@ local Config: Config = {
 							Futosa = 1.5,
 						},
 					},
-					-- 3段目 右から前を通って左へ高く払う
+					-- 3段目 頭の上から前の地面へ縦に叩きつける
 					[3] = {
 						{
 							Hit = 1,
-							Men = "Yoko",
+							Men = "Tate",
 							Ugoki = "Harai",
-							Kara = 100,
-							Made = -110,
-							Takasa = 1.5,
+							Kara = 90,
+							Made = -15,
+							Takasa = 0,
 							Futosa = 1.5,
+							Hade = { Kara = 60, Takasa = -0.5, Mawashi = -20 },
 						},
 					},
-					-- 4段目 左の上から前を通って右の下へ斬り下ろす
+					-- 4段目 左の下から前を通って右の上へ払い上げる
 					[4] = {
 						{
 							Hit = 1,
@@ -3685,8 +3761,8 @@ local Config: Config = {
 							Ugoki = "Harai",
 							Kara = -110,
 							Made = 110,
-							Katamuki = -6,
-							Takasa = 0.2,
+							Katamuki = 8,
+							Takasa = 0.6,
 							Futosa = 1.5,
 						},
 					},
@@ -3745,7 +3821,7 @@ local Config: Config = {
 							Hade = { Mawashi = 20 },
 						},
 					},
-					-- C3 回りながら右から左へ払い、追い打ちの3回は低く右から左へ払う。最後の追い打ちが締め
+					-- C3 右から左へ払い、続く2回は頭の上から縦に叩きつける。最後の叩きつけが締め
 					[3] = {
 						{
 							Hit = 1,
@@ -3758,13 +3834,14 @@ local Config: Config = {
 						},
 						{
 							Hit = 2,
-							Men = "Yoko",
+							Men = "Tate",
 							Ugoki = "Harai",
-							Kara = 100,
-							Made = -100,
-							Takasa = -0.3,
+							Kara = 90,
+							Made = -15,
+							Takasa = 0,
 							Shime = true,
 							Futosa = 1.5,
+							Hade = { Kara = 60, Takasa = -0.5, Mawashi = -20 },
 						},
 					},
 					-- C4 右から後ろを回って一周する。締め
@@ -3780,25 +3857,16 @@ local Config: Config = {
 							Futosa = 1.5,
 						},
 					},
-					-- C5 重い連撃は左から前へ叩き、締めは左の上から右の下へ広く払う
+					-- C5 右から左へ、左から右へ払い、締めは右から左へ広く払い飛ばす
 					[5] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 100, Made = -100, Takasa = 0.2, Futosa = 1.5 },
+						{ Hit = 2, Men = "Yoko", Ugoki = "Harai", Kara = -100, Made = 100, Takasa = 0.4, Futosa = 1.5 },
 						{
-							Hit = 1,
+							Hit = 3,
 							Men = "Yoko",
 							Ugoki = "Harai",
-							Kara = -100,
-							Made = 100,
-							Katamuki = -6,
-							Takasa = 0.2,
-							Futosa = 1.5,
-						},
-						{
-							Hit = 2,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = -120,
-							Made = 120,
-							Katamuki = -6,
+							Kara = 120,
+							Made = -120,
 							Takasa = 0.2,
 							Shime = true,
 							Futosa = 1.5,

@@ -2984,6 +2984,10 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Furinuki.Waza.Zanbato = Config.Furinuki.Waza.Zanbato
 	SNAPSHOT.Furinuki.Hade.BukishuIro = Config.Furinuki.Hade.BukishuIro
 	SNAPSHOT.KameraYure = Config.KameraYure
+	SNAPSHOT.Kamae = Config.Kamae
+	-- 刀セットと斬馬刀セットは手で作ったクリップに合わせて発生と受付と倍率を決め直した（#141）
+	SNAPSHOT.Bukishu.Katana = Config.Bukishu.Katana
+	SNAPSHOT.Bukishu.Zanbato = Config.Bukishu.Zanbato
 	expect(Config).toEqual(SNAPSHOT)
 	-- 確かめるために消した毒を戻す
 	for _, index in { 4, 5, 6 } do

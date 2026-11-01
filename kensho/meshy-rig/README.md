@@ -481,7 +481,7 @@ lune run kensho/meshy-rig/tools/jin_bundle <scratchpad>/copy.rbxl <scratchpad>/b
 | `sekishusai.py`・`kanaoni.py` | 技ごとのキー。時刻は `Config.luau` のタイムライン（金鬼は攻撃の速さ 0.8 で割った実時間）で、打つコマが判定の時刻 |
 | `viewer.html`・`serve.py` | 手元で動きを見る画面（three.js）。`sheet` はコマの一覧、`record` は動画にするコマの書き出し |
 | `testplay.py` | テストプレイへ送って一時 ID で流す（公開の前に試す） |
-| `ugoki_clips.luau` | 公開を待つ rbxl を書く（`ServerStorage.KoukaiMachi`。公開の手順は上と同じ） |
+| `ugoki_clips.luau` | 公開を待つ rbxl を書く（`ServerStorage.KoukaiMachi`。公開の手順は上と同じ。番号を渡すと直した本だけを書く） |
 
 ```bash
 python3 -I kensho/meshy-rig/tools/ugoki/sekishusai.py
@@ -495,6 +495,7 @@ python3 -I kensho/meshy-rig/tools/ugoki/kanaoni.py
 lune run kensho/meshy-rig/tools/ugoki/ugoki_clips ~/musou-work/motions/ugoki-bone.rbxl
 ```
 
+- 2026-11-01 に 35 本を本人のアカウントで公開した（ID は `Motions.luau` の `BoneClips`、説明は `musou #141 handmade bone body clip`）
 - 出力は `~/musou-work/motions/ugoki/<キャラクター>.json`。各行の `check` は、届かず寄せた距離 `moved`、脚の不足 `short_leg`、刃と頭の近さ `head`、切っ先の低さ `ground`、腕の1コマの回転 `pop`
 - モデルは頭が大きく腕が短い（肩の高さ約 96、腕の長さ約 35）ので、頭の真上へ手が届かない。真っ向の振りかぶりは顔の前、大きな振りかぶりは右肩の上（八相）を通す
 - 重い金鬼は、`LAG` で腰と胸を刃より先に動かす。刃のキーは打つコマのとおりにする（切っ先を遅らせると、判定の時に刃がまだ上にある）
