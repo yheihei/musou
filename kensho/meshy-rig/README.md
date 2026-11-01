@@ -161,6 +161,8 @@ R15 で流すクリップを公開するときも、この写し（`MeshyRig.sca
 | コマンドバー（編集中）で `local m = workspace.Jin m:ScaleTo(m:GetScale() * 5 / m:GetExtentsSize().Y) m:PivotTo(CFrame.new(-12, 0, -12) * CFrame.Angles(0, math.pi, 0)) local cf, size = m:GetBoundingBox() m:PivotTo(m:GetPivot() + Vector3.new(0, size.Y / 2 - cf.Position.Y + 2, 0)) print(m:GetExtentsSize())` | 高さ（Y）が 5。刃が床（上の面 y=2）の上に、こちらを向いて立つ |
 | アバター > クリップ編集で `Jin` を選び、「⋯」→「インポート」→「次のファイルから...」で `~/musou-work/characters/jin/motions/id004.fbx` を読み込む（「休息ポーズのリソース」は「アニメーション編集用リグ」） | 2.83 秒の Attack が入り、刃が両手で振りかぶって斬り下ろす |
 
+クリップの取り込み（3行目）は、公開するだけなら要らない。GLB から同じものを組める（下の「GLB からクリップを組む」）。
+
 保存先は、取り込んだときのモデルの名前で作られる（刃は `rig.rigged_character_fbx`）。
 後でモデルの名前を `Jin` にしても保存先の名前は変わらないが、道具は `AnimSaves` からも探すので、そのままでよい。
 
@@ -467,6 +469,68 @@ lune run kensho/meshy-rig/tools/jin_bundle <scratchpad>/copy.rbxl <scratchpad>/b
 - 流すのはゲームの MotionController で、区間・抜き方・切り替えは通常の行動と同じ（#139 の PM判断 2026-10-29 17:45。前は `jin_client.luau` が別の流し方 `hookClient` を付けていた）。差し替えは骨の体の項目にだけ入るので、R15 の体の操作キャラクター・上忍・首領には流れない（#16）
 - 2026-10-29 20時台の Studio（1人、窓は最小化で値だけ）で、`jin_server.luau`・`jin_client.luau` と同じ関数を、コマを間引いた id004（0.3・1.1・1.7 秒）と id182（0.5・0.9・1.0 秒）で流した。一時 ID はサーバーとクライアントで同じになり（差し替え 8 件と一致）、攻撃1〜3段は一時 ID が速さ 4.67・4.67・4.00（区間 1.4 秒を行動の長さ 0.30・0.30・0.35 秒で）で流れ、窓口の下忍は 30 → 17.27 → 4.54 → -6.92 の3発で倒れ、のけぞりは速さ 1.14 で 0.6 秒の位置を流れ、`Damage yhei_hei 10 Flinch` は「ダメージ 8.93…体力 312.0 → 303.1」（前の回と同じ）
 - 10/29 20時台の値は、id004 と id182 を代わりに当てた前の版（`jin_server.luau` は約 40KB）。コマンドバーに一度に貼れるかは確かめていない（Studio では execute_luau で送った）
+
+### GLB からクリップを組む（`tools/glb_clips.luau`。2026-11-01、#68）
+
+クリップ編集の画面操作を通さずに、Meshy の GLB から骨の体の写しを Lune で組む。
+対象は刀セットと毒手裏剣・無刀取り・金遁のクリップで、残るのは公開（上の「刃の骨の体のクリップを公開する手順」の2行目から）だけになる。
+写しの rbxl から使うのは Hips の休息の向きと `AnimationRigData` で、Pose はすべて GLB から作る。
+
+```bash
+cp ~/musou-work/meshy-rig/meshy-rig-torikomi.rbxl <scratchpad>/copy.rbxl
+mkdir -p ~/musou-work/motions
+lune run kensho/meshy-rig/tools/glb_clips kuraberu <scratchpad>/copy.rbxl ~/musou-work/characters/jin
+lune run kensho/meshy-rig/tools/glb_clips build <scratchpad>/copy.rbxl ~/musou-work/characters/jin ~/musou-work/motions/katana-bone.rbxl
+lune run kensho/meshy-rig/tools/glb_clips bundle <scratchpad>/copy.rbxl ~/musou-work/characters/jin <scratchpad>/katana_bundle
+```
+
+| 打つもの | 結果 |
+|---|---|
+| `kuraberu` | 写しのクリップと GLB から組んだものの差の表（クリップごと・骨ごと） |
+| `build` | `ServerStorage.KoukaiMachi` に写しを置いた rbxl。名前と長さと項目の表を出し、読み直して比べる。すでにあるファイルは `--overwrite` が無ければ止まる |
+| `bundle` | テストプレイで一時 ID を試す本。`jin_bundle` と同じ形（`clip_bundle.luau` を共用） |
+
+`build` の写しは 17 クリップで 18 本（丸ごと、30 コマ/秒）。
+腰の移動は `Motions.luau` の `strip` のとおり抜く。
+id102 だけ、C3（`xz`）とジャンプ攻撃（`all`）で抜き方が違うので2本にした（`Jin_Bone_id102_Sword_Judgment` と `Jin_Bone_id102_Sword_Judgment_all`）。
+`Katana Attack 4`（id240）と `Katana GetUp`（id003）は、公開済みの写しの ID をそのまま使う。
+毒手裏剣は `Motions.luau` で公開済みの id397 を暫定で流している（#141）ので、`build` と `bundle` は公開の後の id091 の 1.5〜4.9 秒として扱う。
+
+GLB の値とクリップ編集のクリップの対応は次のとおり。
+`FLIP` は骨から見た Y 軸まわりの 180 度で、FBX の骨は GLB の骨をこの分ねじった向き。休息は、リグの GLB（`rig.rigged_character_glb.glb`）のノードの値。
+
+| 項目 | クリップ編集のクリップ |
+|---|---|
+| Pose の回転 | `FLIP *（休息の回転の逆 * GLB の回転）* FLIP` |
+| Pose の移動 | `FLIP * 休息の回転の逆 *（GLB の移動 - 休息の移動）`。縮尺は掛けない |
+| コマ | GLB の 1/30 秒からのコマを、同じ順で 0 秒から並べる |
+| 形 | Keyframe の下に Pose の `char1`（Weight 0）とその下の骨 22 本、Pose の `Armature`。末尾の Keyframe の名前は `End` |
+
+2026-11-01 の `kuraberu` の結果。移動の差の括弧の中はスタッド。
+
+| 相手 | 本数 | 回転の差の最大 | 回転の差の平均（本ごとの最大） | 腰の移動の差の最大 | ほかの骨の移動の差の最大 |
+|---|---|---|---|---|---|
+| `RBX_ANIMSAVES`（元） | 23 | 0.002 度 | 0.0005 度 | 0.0002（0.00001） | 0.0005（0.00001） |
+| `JinKokai`（公開した写し） | 20 | 0.002 度 | 0.0005 度 | 0.0000 | 0.0005（0.00001） |
+| 元を `xz` で抜いたもの（id004・id189） | 2 | 0.002 度 | 0.0005 度 | 0.0000 | 0.0005（0.00001） |
+
+- 全 45 行でコマの数・時刻・Keyframe の名前・Pose の階層と重みと補間・Loop・Priority・AuthoredHipHeight が同じ
+- 対照の id219 は、1 コマずらすと 66.9 度、id240 と比べると 165.2 度
+- `KoukaiMachi` の `AnimationRigData` は 18 本とも `JinKokai` の id219 と同じ中身
+- Studio が保存のときに書く property（`GuidBinaryString` と、インスタンスごとの `Tags`・`AttributesSerialize` などの既定値）は、組んだものに無い（rbxmx で比べた）
+
+`bundle` の本の打ち方は `jin_bundle` と同じ。項目は刀セットの 19 と3つの奥義で、クリップは 20 本（id102 と id102@all を含む）。
+
+| 手順 | 期待動作 |
+|---|---|
+| musou のテストプレイを始め、`katana_server_parts/` の 01〜17 をサーバーで打ち、最後に 18 を打つ（execute_luau の Server） | 01〜17 の出力は「1/18 本目: id097 1/2 を受け取った（長さと照合値が一致）」など。18 の出力に「行動のモーション Katana Attack 1（骨の体） を 一時 ID … にした（区間 0.3〜1.4 秒。…）」から22行と「Shutsugeki で出撃する」 |
+| `katana_client.luau` をクライアントで打つ | 「一時のクリップを 20 本登録した。窓口の差し替えのうち、この一時 ID を使う項目 22 件」 |
+| 骨の体の石舟斎か金鬼で出撃し、行動を出して `DumpMotionPlay` | `content` が一時 ID、`body` が `Bone` |
+
+- Lune で窓口と `KeyframeSequenceProvider` を作り物にして本を流し、分けた本と1本の版のクリップが同じこと、22 項目とも窓口の項目の名前であることを確かめた
+- 本の中のクリップと GLB の差は回転 0.012 度・腰の移動 0.005（数を有効数字 4 桁に丸めた分）
+- 区間のうち、`Katana Guard`・`GuardHit`・`KinkyuKaihi`・`ChargeKogeki 6`・`GetUp` と `Ougi Kinton` は、クリップの終わりより 1 コマ長い（手裏剣セットと同じ）
+- 2026-11-01 の時点で、`katana-bone.rbxl` を Studio で開くことと、本をテストプレイで流すことは未確認
 
 ## 分かったこと（2026-10-18、保存したプレースの写しを Lune で読んだ）
 
