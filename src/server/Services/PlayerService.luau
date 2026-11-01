@@ -37,6 +37,7 @@ local Stats = require(ReplicatedStorage.Shared.Stats)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local KaradaService = require(script.Parent.KaradaService)
+local PartyService = require(script.Parent.PartyService)
 
 local PlayerService = {}
 
@@ -466,9 +467,14 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetCharacter",
 		"<プレイヤー名> <キャラクター ID>",
-		"使うキャラクターを変えて出現し直す",
+		"使うキャラクターを変えて出現し直す（ロビーのフェーズだけ。ほかのフェーズでは何も変えずに断る）",
 		function(name, characterId)
 			local player = DebugCommand.findPlayer(name)
+			-- 戦闘中に出現し直すと出撃地点を通らずロビーの SpawnLocation に出るので、ロビーでだけ受ける（#142 の PM判断 2026-11-01 09:45）
+			local phase = PartyService.getPhase()
+			if phase ~= "Lobby" then
+				return `{player.Name} の {tostring(characterId)} への切り替えを拒否した（ロビーのフェーズだけ。今のフェーズ {phase}）`
+			end
 			if type(characterId) ~= "string" or not Stats.baseOf(characterId) then
 				local ids = {}
 				for id in Config.Stats.Characters do
