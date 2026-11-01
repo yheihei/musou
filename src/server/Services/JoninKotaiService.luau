@@ -372,6 +372,9 @@ local MOTION_FADE_TIME = 0.1
 
 -- 骨の体の雛形に付ける、組んだ体の型紙の ID の Attribute の名前（#143）
 local KARADA_ATTRIBUTE = "Karada"
+-- 個体が今の型の最初の判定を出す時刻（サーバーの時刻。workspace:GetServerTimeNow）の Attribute の名前。クライアントの見た目
+-- （鷹ナルカミ。NarukamiController）だけが読む（#143）
+local KATA_HANTEI_ATTRIBUTE = "KataHanteiAt"
 
 local folder: Folder
 -- 軍とキャラクター ID（「Tekigun/ShikenJonin1」。骨の体は組んだ体の型紙の ID を足した「Tekigun/ShikenJonin1:Jin」。
@@ -1326,6 +1329,7 @@ local function startRun(
 	drawAreas(kotai, run, run.look, run.allowed)
 	run.drawn = true
 	table.insert(run.marks, Vfx.glow(kotai.model, GLOW_COLORS[kotai.gun], yobiDosa))
+	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
 	run.track = playMotion(kotai, entry.id, duration, timeline)
 	task.delay(yobiDosa, swing, kotai, run)
 	for _, scheduled in ActionState.hits(timeline) do
@@ -1366,6 +1370,7 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 	}
 	kotai.run = run
 	task.delay(duration, finishRun, kotai, run)
+	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
 	run.track = playMotion(kotai, entry.id, duration, timeline)
 	task.delay(timeline.Startup, swing, kotai, run)
 end

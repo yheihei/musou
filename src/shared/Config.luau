@@ -1384,6 +1384,86 @@ export type SmallScreenSection = {
 	SkipHeight: number,
 }
 
+-- 鷹ナルカミ（#143）の胴の部品
+export type NarukamiBuhinDef = {
+	Name: string,
+	Kata: string,
+	Size: { number },
+	Ichi: { number },
+	Iro: { number },
+	Yaw: number?,
+}
+
+-- 鷹ナルカミの翼の板
+export type NarukamiItaDef = {
+	Span: number,
+	Chord: number,
+	Atsusa: number,
+	Mae: number,
+	Shita: number,
+	Iro: { number },
+}
+
+-- 鷹ナルカミの状態ごとの翼の角度
+export type NarukamiHabatakiDef = {
+	Ue: number,
+	Haba: number,
+	Shuki: number,
+	Hiji: number,
+	HijiHaba: number,
+	Ushiro: number,
+	Hineri: number,
+}
+
+export type NarukamiSection = {
+	Scale: number,
+	Buhin: { NarukamiBuhinDef },
+	Hane: {
+		Kata: { number },
+		Uchi: NarukamiItaDef,
+		Obi: NarukamiItaDef,
+		Soto: NarukamiItaDef,
+		Hashi: NarukamiItaDef,
+	},
+	Mawari: {
+		Height: number,
+		Radius: number,
+		Shuki: number,
+		Yure: number,
+		YureShuki: number,
+	},
+	Kyuko: {
+		Jikan: number,
+		MinJikan: number,
+		Okure: number,
+		Kyori: number,
+		Takasa: number,
+		Mae: number,
+		Modori: number,
+		Nukeru: number,
+		Agari: number,
+	},
+	Tomaru: {
+		Yuko: boolean,
+		Machi: number,
+		UgokiSokudo: number,
+		Oriru: number,
+		Ude: number,
+		Ue: number,
+		Yoko: number,
+		Pitch: number,
+		Takasa: number,
+	},
+	Habataki: { [string]: NarukamiHabatakiDef },
+	HijiOkure: number,
+	HaneYose: number,
+	MukiYose: number,
+	MinIdo: number,
+	MaxPitch: number,
+	Bank: number,
+	MaxBank: number,
+}
+
 export type Config = {
 	Party: PartySection,
 	PartySize: PartySizeSection,
@@ -1459,6 +1539,7 @@ export type Config = {
 	Minimap: MinimapSection,
 	TouchControls: TouchControlsSection,
 	SmallScreen: SmallScreenSection,
+	Narukami: NarukamiSection,
 }
 
 local Config: Config = {
@@ -4693,6 +4774,136 @@ local Config: Config = {
 	-- 上忍と首領の個体の体力バー（Appearance.luau。幅 100・高さ 8 の軍の色）より細く短くして見分ける。
 	-- 名札の文字（見せる距離 120）と同じく画面のピクセルの大きさなので、名札より手前の距離で消し、遠いほど短くする。
 	-- 本人の2人プレイと狭い画面で見直す仮の値
+	-- 味方首領ハヤテの相棒の鷹ナルカミ（#143）。クライアントの NarukamiController が Part を組んで自分の画面にだけ描く見た目で、判定・AI・
+	-- 体力・撃破には触れない。動きの計算は Narukami.luau。形と動きは Studio で見て直す仮の値
+	Narukami = {
+		Scale = 1, -- 鷹全体の大きさの倍率。1 で長さ約 3、両翼の幅 6.7（背丈 5 スタッドの体より翼が広く、遠目に読める。公式の画も体の半分ほど）
+		-- 胴の部品。Kata は Block か Wedge（くさび。厚い側が +Z、薄い側が -Z の下）。Size は幅・高さ・長さ、Ichi は胴の中心からの位置
+		-- （x は右、y は上、z は後ろ）、Iro は色（0〜255。公式の画の茶の背、灰の腹、濃い翼、黄のくちばしと目）、Yaw は Y 軸の回し（度）
+		Buhin = {
+			{
+				Name = "Do",
+				Kata = "Block",
+				Size = { 0.66, 0.54, 0.96 },
+				Ichi = { 0, 0.01, -0.09 },
+				Iro = { 112, 76, 50 },
+			},
+			{
+				Name = "Hara",
+				Kata = "Block",
+				Size = { 0.56, 0.16, 0.76 },
+				Ichi = { 0, -0.3, -0.15 },
+				Iro = { 178, 168, 150 },
+			},
+			{
+				Name = "Koshi",
+				Kata = "Wedge",
+				Size = { 0.58, 0.44, 0.58 },
+				Ichi = { 0, -0.05, 0.67 },
+				Iro = { 100, 68, 46 },
+				Yaw = 180,
+			},
+			{ Name = "O", Kata = "Block", Size = { 0.86, 0.08, 0.72 }, Ichi = { 0, -0.2, 1.22 }, Iro = { 96, 66, 44 } },
+			{
+				Name = "OSaki",
+				Kata = "Block",
+				Size = { 0.92, 0.09, 0.18 },
+				Ichi = { 0, -0.2, 1.67 },
+				Iro = { 46, 36, 30 },
+			},
+			{
+				Name = "Atama",
+				Kata = "Block",
+				Size = { 0.44, 0.42, 0.48 },
+				Ichi = { 0, 0.26, -0.72 },
+				Iro = { 96, 66, 44 },
+			},
+			{
+				Name = "Kuchibashi",
+				Kata = "Wedge",
+				Size = { 0.2, 0.2, 0.3 },
+				Ichi = { 0, 0.2, -1.11 },
+				Iro = { 236, 190, 62 },
+			},
+			{
+				Name = "MeMigi",
+				Kata = "Block",
+				Size = { 0.06, 0.09, 0.1 },
+				Ichi = { 0.225, 0.31, -0.84 },
+				Iro = { 245, 205, 60 },
+			},
+			{
+				Name = "MeHidari",
+				Kata = "Block",
+				Size = { 0.06, 0.09, 0.1 },
+				Ichi = { -0.225, 0.31, -0.84 },
+				Iro = { 245, 205, 60 },
+			},
+		},
+		-- 翼（左右対称）。棒に見えないよう、幅（Chord）の広い厚みのある板を肩から順に並べる（真横から見ても線にならないよう、飛ぶ間は Habataki の Hineri で捻る）。Kata は肩の位置（胴の中心から。x は右の翼の値）。
+		-- Uchi は肩から肘までの板、Obi はその後ろ縁の濃い帯、Soto は肘から先の板、Hashi は先の三角（前の縁がまっすぐで後ろ縁が細る）。
+		-- Span は長さ、Chord は幅、Atsusa は厚み、Mae は板の中心の後ろへのずれ、Shita は下へのずれ
+		Hane = {
+			Kata = { 0.3, 0.15, -0.2 },
+			Uchi = { Span = 1.2, Chord = 1.05, Atsusa = 0.14, Mae = 0.05, Shita = 0, Iro = { 92, 62, 42 } },
+			Obi = { Span = 1.2, Chord = 0.32, Atsusa = 0.09, Mae = 0.67, Shita = 0.02, Iro = { 58, 44, 36 } },
+			Soto = { Span = 1, Chord = 0.95, Atsusa = 0.11, Mae = 0.05, Shita = 0, Iro = { 70, 52, 40 } },
+			Hashi = { Span = 0.85, Chord = 0.95, Atsusa = 0.09, Mae = 0.05, Shita = 0, Iro = { 40, 32, 28 } },
+		},
+		-- 普段の輪。根元の部品の Height 上（背丈 5 の体の頭から約 8 上）を半径 Radius、周期 Shuki 秒で回り、上下に Yure を周期 YureShuki 秒で揺れる
+		Mawari = {
+			Height = 10,
+			Radius = 7,
+			Shuki = 5,
+			Yure = 0.5,
+			YureShuki = 3,
+		},
+		-- 型の急降下。判定の時刻に着くよう Jikan 秒前に飛び出し（知るのが遅れたら最短 MinJikan 秒。判定から Okure 秒より遅れて知った
+		-- 型には飛ばない）、正面の Kyori 先の根元の部品から Takasa 上へ着く。Mae は高さを保って先へ寄る割合。Modori 秒で輪へ戻り、
+		-- 戻り始めは向きの先へ Nukeru 進みながら Agari 上がる曲線
+		Kyuko = {
+			Jikan = 0.4,
+			MinJikan = 0.2,
+			Okure = 0.25,
+			Kyori = 12,
+			Takasa = 0.5,
+			Mae = 0.7,
+			Modori = 0.9,
+			Nukeru = 8,
+			Agari = 2,
+		},
+		-- 左の前腕に止まる。Yuko が false なら輪を描くだけ。止まってから（水平の速さ UgokiSokudo スタッド/秒以下）と型の判定から
+		-- Machi 秒たったら Oriru 秒かけて降りる（腕の Takasa 上から）。止まる位置は肘から手首へ Ude の割合の所の Ue 上で、体の外（左）へ
+		-- Yoko。体を Pitch 度起こす。腕の骨の姿に合うかは Studio で見る仮の値
+		Tomaru = {
+			Yuko = true,
+			Machi = 6,
+			UgokiSokudo = 1,
+			Oriru = 1.2,
+			Ude = 0.6,
+			Ue = 0.75,
+			Yoko = 0.35,
+			Pitch = 55,
+			Takasa = 3,
+		},
+		-- 状態ごとの翼の角度（度）。Ue は肩で上げる角度と Haba の振れ（周期 Shuki 秒）、Hiji は肘と HijiHaba の振れ、Ushiro は後ろへ流す角度、
+		-- Hineri は前の縁を上げる捻り
+		Habataki = {
+			Mawaru = { Ue = 6, Haba = 20, Shuki = 0.8, Hiji = -6, HijiHaba = 14, Ushiro = 6, Hineri = 14 },
+			Kyuko = { Ue = 18, Haba = 0, Shuki = 1, Hiji = -30, HijiHaba = 0, Ushiro = 50, Hineri = 8 },
+			Kaeru = { Ue = 12, Haba = 30, Shuki = 0.35, Hiji = -8, HijiHaba = 20, Ushiro = 0, Hineri = 18 },
+			Oriru = { Ue = 28, Haba = 22, Shuki = 0.3, Hiji = -12, HijiHaba = 12, Ushiro = -8, Hineri = -18 },
+			Tomaru = { Ue = -6, Haba = 0, Shuki = 1, Hiji = 0, HijiHaba = 0, Ushiro = 80, Hineri = 72 },
+		},
+		HijiOkure = 50, -- 肘の振れが肩より遅れる位相（度）
+		HaneYose = 14, -- 翼の角度を目標へ寄せる速さ（毎秒の指数）。状態が変わっても跳ねないように
+		MukiYose = 8, -- 体の向きと傾きを目標へ寄せる速さ（毎秒の指数）
+		MinIdo = 0.002, -- 1フレームにこれより動かなければ、前の向きのまま（スタッド）
+		MaxPitch = 65, -- 飛ぶ向きの上下の傾きの上限（度）
+		Bank = 0.35, -- 曲がる速さ（度/秒）に掛けて体を傾ける倍率
+		MaxBank = 35, -- 体の傾きの上限（度）
+	},
+
 	NakamaTairyoku = {
 		Haba = 64, -- KinKyori までのバーの幅（ピクセル）
 		SaishoHaba = 40, -- MaxDistance でのバーの幅（ピクセル）
