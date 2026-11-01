@@ -167,6 +167,40 @@ local AURA_HADE_COLOR = {
 	Shime = iroOf(FURINUKI.Hade.Yaku.Shime.AuraIro),
 	Kaeshi = iroOf(FURINUKI.Hade.Yaku.Kaeshi.AuraIro),
 }
+-- 武器種ごとの役目の色の差し替え（Config の Furinuki 節の Hade の BukishuIro。#141）。無い武器種は上の表のまま
+type IroSet = {
+	kiseki: { [string]: KisekiMitame },
+	ko: { [string]: { kasa: ColorSequence, shin: ColorSequence } },
+	aura: { [string]: Color3 },
+}
+local IRO_HYOJUN: IroSet = {
+	kiseki = { Ren = KISEKI_REN, Shime = KISEKI_SHIME, Kaeshi = KISEKI_KAESHI },
+	ko = KO_HADE_COLOR,
+	aura = AURA_HADE_COLOR,
+}
+local IRO_BUKISHU: { [string]: IroSet } = {}
+for bukishu, yakuIro in FURINUKI.Hade.BukishuIro do
+	local set: IroSet = { kiseki = {}, ko = {}, aura = {} }
+	for name, base in IRO_HYOJUN.kiseki do
+		local iro = yakuIro[name]
+		local yaku = (FURINUKI.Hade.Yaku :: any)[name] :: Config.FurinukiHadeYakuSection
+		set.kiseki[name] = if iro
+			then kisekiHadeOf(
+				name,
+				table.freeze({
+					Iro = iro.Iro,
+					ShinIro = iro.ShinIro,
+					Kiseki = yaku.Kiseki,
+				}) :: any
+			)
+			else base
+		set.ko[name] = if iro
+			then { kasa = ColorSequence.new(iroOf(iro.Iro)), shin = ColorSequence.new(iroOf(iro.ShinIro)) }
+			else IRO_HYOJUN.ko[name]
+		set.aura[name] = if iro then iroOf(iro.AuraIro) else IRO_HYOJUN.aura[name]
+	end
+	IRO_BUKISHU[bukishu] = set
+end
 -- 受けの集中光の暈と芯の Part の名前と色
 local UKE_KASA = "UkeKasa"
 local UKE_SHIN = "UkeShin"
@@ -209,6 +243,8 @@ type Rig = {
 	hade: boolean,
 	shime: boolean,
 	kaeshi: boolean,
+	-- 今の行動のキャラクターの武器種の色
+	iro: IroSet,
 	ukeKasa: Part?,
 	ukeShin: Part?,
 	ukeDeteiru: boolean,
@@ -382,9 +418,9 @@ local function kisekiNoMitame(rig: Rig, shime: boolean, kaeshi: boolean?)
 	rig.kaeshi = kaeshi == true
 	local mitame = if not rig.hade
 		then KISEKI_MAE
-		elseif kaeshi then KISEKI_KAESHI
-		elseif shime then KISEKI_SHIME
-		else KISEKI_REN
+		elseif kaeshi then rig.iro.kiseki.Kaeshi
+		elseif shime then rig.iro.kiseki.Shime
+		else rig.iro.kiseki.Ren
 	for _, teashi in rig.auraTeashi do
 		local te = rig.te[teashi]
 		if te then
@@ -646,10 +682,7 @@ local function yumiWoDasu(rig: Rig, ko: Furinuki.Ko, bango: number, keika: numbe
 	local shinObi: Furinuki.Obi? = nil
 	if ko.hade then
 		-- 外の光と芯の2層。曲げた節を、点の線の向きの Attachment の間に張る
-		local iro = if ko.kaeshi
-			then KO_HADE_COLOR.Kaeshi
-			elseif ko.shime then KO_HADE_COLOR.Shime
-			else KO_HADE_COLOR.Ren
+		local iro = if ko.kaeshi then rig.iro.ko.Kaeshi elseif ko.shime then rig.iro.ko.Shime else rig.iro.ko.Ren
 		shinTen = tenWoTsukuru()
 		for v = 0, n do
 			table.insert(kasaHaba, Furinuki.habaOf(katachi, v / n))
@@ -776,6 +809,8 @@ local function yominaosu(rig: Rig)
 	end
 	local step = numberAttribute(character, "ActionStep")
 	local characterId = characterIdOf(character, rig.player)
+	local definition = Characters.get(characterId)
+	rig.iro = definition and definition.bukishu and IRO_BUKISHU[definition.bukishu] or IRO_HYOJUN
 	local yotei = Kiseki.of(characterId, action, step, numberAttribute(character, "ActionDuration"))
 	if not yotei then
 		return
@@ -867,6 +902,7 @@ local function watch(player: Player, character: Model)
 		hade = true,
 		shime = false,
 		kaeshi = false,
+		iro = IRO_HYOJUN,
 		ukeKasa = nil,
 		ukeShin = nil,
 		ukeDeteiru = false,
@@ -963,9 +999,9 @@ local function furinukiWoSusumeru(rig: Rig, furinuki: Furinuki.Yotei, keika: num
 				local fukurami = Furinuki.yakuOf(auraShime, auraKaeshi).AuraFukurami
 				local toumei = hadeAura.Toumei + (hadeAura.YamaToumei - hadeAura.Toumei) * yama
 				aura.Color = if auraKaeshi
-					then AURA_HADE_COLOR.Kaeshi
-					elseif auraShime then AURA_HADE_COLOR.Shime
-					else AURA_HADE_COLOR.Ren
+					then rig.iro.aura.Kaeshi
+					elseif auraShime then rig.iro.aura.Shime
+					else rig.iro.aura.Ren
 				aura.Size = Vector3.one
 					* (hadeAura.Okisa * (AURA_CHIISA + (1 - AURA_CHIISA) * koi) * (1 + fukurami * yama))
 				aura.Transparency = 1 - (1 - toumei) * koi

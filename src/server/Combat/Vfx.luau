@@ -39,6 +39,8 @@ export type Hantei = {
 	waza: string,
 	mitame: Config.Mitame?,
 	kumi: string?,
+	-- 酉花の毒の武器種の技か（命中の光を毒の色にする。#141）
+	doku: boolean?,
 }
 
 -- 扇を描く板の間隔（度）
@@ -226,7 +228,7 @@ end
 
 -- 判定の見た目（Config.luau の判定の Mitame。#49）を出す。出したら true。出せなければ false を返し、呼び出し側が仮エフェクト
 -- （Vfx.shape など）を出す（見た目と仮エフェクトを二重に出さない）
-function Vfx.mitame(mitame: Config.Mitame, shape: HitShape.Shape, origin: HitShape.Origin): boolean
+function Vfx.mitame(mitame: Config.Mitame, shape: HitShape.Shape, origin: HitShape.Origin, doku: boolean?): boolean
 	if mitame == "Shuriken" then
 		return shuriken(shape, origin)
 	end
@@ -235,7 +237,7 @@ function Vfx.mitame(mitame: Config.Mitame, shape: HitShape.Shape, origin: HitSha
 	if mitame == "Kiseki" then
 		return true
 	elseif mitame == "Kemuri" then
-		return Vfx.kemuri(shape, origin)
+		return Vfx.kemuri(shape, origin, doku)
 	elseif mitame == "Shogeki" then
 		return Vfx.shogeki(shape, origin)
 	end
@@ -708,10 +710,25 @@ local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei, chosei: b
 	container:SetAttribute("Akusento", akusento)
 	container:SetAttribute("Hamon", hamon)
 	container:SetAttribute("Ichi", position)
-	hikari(container, Enum.PartType.Ball, Vector3.one * def.Shin, CFrame.new(position), def.ShinIro, 0, def.ShinNokori)
+	-- 酉花の技は、芯を毒の緑にし、紫の暈を添える（#141）
+	local doku = if hantei.doku then Config.HibanaHade.Doku else nil
+	local shinIro = if doku then doku.ShinIro else def.ShinIro
+	hikari(container, Enum.PartType.Ball, Vector3.one * def.Shin, CFrame.new(position), shinIro, 0, def.ShinNokori)
 	if def.Kasa > 0 then
 		local size = Vector3.one * def.Kasa
-		hikari(container, Enum.PartType.Ball, size, CFrame.new(position), def.KasaIro, def.KasaToumei, def.KasaNokori)
+		local kasaIro = if doku then doku.KasaIro else def.KasaIro
+		hikari(container, Enum.PartType.Ball, size, CFrame.new(position), kasaIro, def.KasaToumei, def.KasaNokori)
+	elseif doku then
+		local size = Vector3.one * doku.Kasa
+		hikari(
+			container,
+			Enum.PartType.Ball,
+			size,
+			CFrame.new(position),
+			doku.KasaIro,
+			doku.KasaToumei,
+			doku.KasaNokori
+		)
 	end
 	container.Parent = workspace
 end
@@ -753,7 +770,7 @@ end
 -- 足もとの上に炸裂の芯（閃光が膨らんで消える）を一瞬出し、芯から刃の周りへ大きな波紋を広げる（クライアントが描く）。外の玉は
 -- 今までと同じ秒で消し、敵を長く隠さない。外の玉の縁・芯・波紋は判定の半径の中（HibanaHade.kemuriOf・Config の Hamon.Kemuri）。値は chosei で、重なりを抑えた版（刃の体の周りに玉の縁を入れず、
 -- 玉を薄く、内の玉と芯を早く消す）か抑える前の版（HibanaHade.kemuriDefOf）。球でなければ何も出さずに false を返す
-local function kemuriHade(shape: HitShape.Shape, origin: HitShape.Origin, chosei: boolean): boolean
+local function kemuriHade(shape: HitShape.Shape, origin: HitShape.Origin, chosei: boolean, doku: boolean?): boolean
 	if shape.kind ~= "Sphere" then
 		return false
 	end
@@ -762,6 +779,8 @@ local function kemuriHade(shape: HitShape.Shape, origin: HitShape.Origin, chosei
 	local groundY = jimenOf(position)
 	local okisa = HibanaHade.kemuriOf(shape.radius, def)
 	local model = matome(KEMURI_NAME, math.max(def.Nokori, def.UchiNokori, def.ShinNokori))
+	-- 酉花の C4 は毒の煙（#141）
+	local dokuIro = if doku then Config.HibanaHade.Doku else nil
 	model:SetAttribute("Radius", shape.radius)
 	model:SetAttribute("Hade", true)
 	model:SetAttribute("Chosei", chosei)
@@ -803,8 +822,24 @@ local function kemuriHade(shape: HitShape.Shape, origin: HitShape.Origin, chosei
 			)
 		end
 	end
-	tama(def.Tama, okisa.soto, okisa.sotoOkisa, def.Toumei, def.Iro, 0, def.Nokori)
-	tama(def.Uchi, okisa.uchi, okisa.uchiOkisa, def.UchiToumei, def.UchiIro, 0.5, def.UchiNokori)
+	tama(
+		def.Tama,
+		okisa.soto,
+		okisa.sotoOkisa,
+		def.Toumei,
+		(if dokuIro then dokuIro.KemuriIro else def.Iro),
+		0,
+		def.Nokori
+	)
+	tama(
+		def.Uchi,
+		okisa.uchi,
+		okisa.uchiOkisa,
+		def.UchiToumei,
+		(if dokuIro then dokuIro.KemuriUchiIro else def.UchiIro),
+		0.5,
+		def.UchiNokori
+	)
 	-- 炸裂の芯
 	local kiten = Vector3.new(position.X, groundY + def.ShinTakasa, position.Z)
 	local shin = hikari(
@@ -812,7 +847,7 @@ local function kemuriHade(shape: HitShape.Shape, origin: HitShape.Origin, chosei
 		Enum.PartType.Ball,
 		Vector3.one * def.ShinHajime,
 		CFrame.new(kiten),
-		def.ShinIro,
+		(if dokuIro then dokuIro.KemuriShinIro else def.ShinIro),
 		0,
 		def.ShinNokori
 	)
@@ -897,10 +932,10 @@ end
 
 -- 煙玉の炸裂（C4。Config.luau の判定の Mitame の Kemuri）。派手な版（重なりを抑えた版か抑える前の版）か今までの見た目を出して
 -- 数える。出したら true
-function Vfx.kemuri(shape: HitShape.Shape, origin: HitShape.Origin): boolean
+function Vfx.kemuri(shape: HitShape.Shape, origin: HitShape.Origin, doku: boolean?): boolean
 	local hade = Vfx.hade()
 	local chosei = Vfx.chosei()
-	local shown = if hade then kemuriHade(shape, origin, chosei) else kemuriMae(shape, origin)
+	local shown = if hade then kemuriHade(shape, origin, chosei, doku) else kemuriMae(shape, origin)
 	if shown then
 		if hade then
 			kazoeru("KemuriShin")

@@ -17,11 +17,13 @@ Buki.HANDLE = "Handle"
 Buki.GRIP = "Grip"
 
 -- 武器のモデルの ID。NINJAMCP の武器の英名にする
-Buki.ids = { "Shuriken", "Oodenta", "Gyuto" }
+Buki.ids = { "Shuriken", "DokuShuriken", "Oodenta", "Gyuto" }
 
 -- 武器の画面に出す名前
 Buki.names = {
 	Shuriken = "手裏剣",
+	-- 酉花の手裏剣。NINJAMCP の武器は手裏剣で、毒は奥義の名前で言うので、武器の名前は手裏剣のまま
+	DokuShuriken = "手裏剣",
 	Oodenta = "大典太",
 	Gyuto = "牛刀",
 } :: { [string]: string }
@@ -29,6 +31,7 @@ Buki.names = {
 -- 武器の武器種。同じ武器種の武器を持つキャラクターは技を共有する
 Buki.bukishuOf = {
 	Shuriken = "Shuriken",
+	DokuShuriken = "Doku",
 	Oodenta = "Katana",
 	Gyuto = "Katana",
 } :: { [string]: string }

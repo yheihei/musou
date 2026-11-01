@@ -1,6 +1,7 @@
 --!strict
 -- キャラクターの定義表。ID は NINJAMCP の英名、奥義の ID は NINJAMCP の忍術の英名、
 -- 武器の ID は NINJAMCP の武器の英名（武器のモデルの名前。Buki.luau）を使う。
+-- 酉花の DokuShuriken だけは、NINJAMCP の手裏剣を毒の見た目と武器種にした本作の ID（#141 の PM判断 2026-11-01 16:07）。
 -- 能力値は Config.luau にキャラクター ID ごとに置く。
 -- NPC の上忍と首領は、ステージの人選が決まったら足す。
 -- 本作の試験用の NPC（試験用ステージで使い、伊賀第1ステージの仮版も人選の確定まで流用する）は、
@@ -12,7 +13,7 @@
 local Gun = require("./Gun")
 
 export type ClanId = "Iga" | "Koga" | "Fuma" | "Saika"
-export type Bukishu = "Shuriken" | "Katana"
+export type Bukishu = "Shuriken" | "Katana" | "Doku"
 
 export type Character = {
 	id: string,
@@ -75,8 +76,8 @@ local definitions: { [string]: Character } = {
 		displayName = "酉花",
 		clan = "Iga",
 		playable = true,
-		bukishu = "Shuriken",
-		buki = "Shuriken",
+		bukishu = "Doku",
+		buki = "DokuShuriken",
 		ougi = "PoisonShuriken",
 	},
 	Sekishusai = {

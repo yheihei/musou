@@ -254,9 +254,12 @@ test(
 )
 
 test(
-	"刃と酉花は同じ弧で、手裏剣を投げる技・刀セット・知らないキャラクターには出さない",
+	"酉花は刃と別の弧で、手裏剣を投げる技・刀セット・知らないキャラクターには出さない",
 	function()
-		expect(Furinuki.of("Torika", "Attack", 4, nil)).toEqual(Furinuki.of("Jin", "Attack", 4, nil))
+		local doku = Furinuki.defsOf("Doku", "Attack", 1) :: { Config.FurinukiKoDef }
+		local shuriken = Furinuki.defsOf("Shuriken", "Attack", 1) :: { Config.FurinukiKoDef }
+		expect(doku[1].Ugoki ~= shuriken[1].Ugoki).toBe(true)
+		expect(Furinuki.of("Torika", "Attack", 3, nil)).toBe(nil)
 		expect(Furinuki.of("Jin", "Attack", 3, nil)).toBe(nil)
 		expect(Furinuki.of("Jin", "ChargeKogeki", 4, nil)).toBe(nil)
 		expect(Furinuki.of("Jin", "JumpAttack", nil, nil)).toBe(nil)

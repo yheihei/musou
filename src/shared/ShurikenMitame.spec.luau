@@ -46,6 +46,13 @@ test(
 		for index = 1, 5 do
 			expected[`Config.Bukishu.Shuriken.ChargeKogeki.6.Hits.{index}`] = "Shuriken"
 		end
+		-- 毒の武器種（酉花。#141）は手裏剣セットの写しで同じ判定に付き、奥義の毒手裏剣の 12 方向にも付く
+		for path, mitame in table.clone(expected) do
+			expected[string.gsub(path, "Bukishu.Shuriken", "Bukishu.Doku")] = mitame
+		end
+		for index = 1, 12 do
+			expected[`Config.Ougi.Timelines.PoisonShuriken.Hits.{index}`] = "Shuriken"
+		end
 		expect(found).toEqual(expected)
 		-- どれも直線で、太さは3段目と同じ（写して大きくした手裏剣の先端から先端とそろう）
 		local set = Config.Bukishu.Shuriken

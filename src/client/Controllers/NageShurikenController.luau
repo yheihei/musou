@@ -52,6 +52,7 @@ local NageShurikenController = {}
 
 -- 写す武器のモデルの ID、写したモデルの名前、置く Folder の名前
 local SHURIKEN_BUKI = "Shuriken"
+local DOKU_BUKI = "DokuShuriken"
 local SHURIKEN_NAME = "NageShuriken"
 local FOLDER_NAME = "ShurikenMitame"
 -- 刃を水平に寝かせる回転。武器の手裏剣のモデルは刃が Y と Z の面に並び、薄い向きが X なので、X を上へ向ける
@@ -71,6 +72,8 @@ type Machi = {
 	okurete: boolean,
 	-- 締めの判定の手裏剣か（派手な版の残光を金で長くする）
 	shime: boolean,
+	-- 写す武器のモデルの ID
+	buki: string,
 }
 
 -- 飛んでいる手裏剣
@@ -85,7 +88,7 @@ type Tobi = {
 }
 
 -- 写して大きさを合わせた手裏剣（1回だけ作り、投げるたびに写す）
-local genkei: Model? = nil
+local genkei: { [string]: Model } = {}
 local container: Folder? = nil
 -- キャラクターごとの、最後に読んだ ActionStartedAt
 local lastHajime: { [Model]: number } = {}
@@ -117,12 +120,13 @@ end
 
 -- 写す元の手裏剣。武器の手裏剣のモデル（ReplicatedStorage.Weapons）を写して ShurikenMitame.OKISA 倍にし、部品を固定して
 -- 当たり判定・接触・空間クエリ・影から外したもの。写すモデルが無ければ nil
-local function genkeiOf(): Model?
-	if genkei then
-		return genkei
+local function genkeiOf(bukiId: string): Model?
+	local cached = genkei[bukiId]
+	if cached then
+		return cached
 	end
 	local folder = ReplicatedStorage:FindFirstChild(Buki.FOLDER)
-	local template = folder and folder:FindFirstChild(SHURIKEN_BUKI)
+	local template = folder and folder:FindFirstChild(bukiId)
 	local handle = template and template:FindFirstChild(Buki.HANDLE)
 	if not template or not template:IsA("Model") or not handle or not handle:IsA("BasePart") then
 		return nil
@@ -137,10 +141,13 @@ local function genkeiOf(): Model?
 			descendant.CanQuery = false
 			descendant.CanTouch = false
 			descendant.CastShadow = false
+		elseif descendant:IsA("ParticleEmitter") then
+			-- 持っている武器の滴り（DokuShuriken）は、たくさん飛ぶ手裏剣には付けない
+			descendant.Enabled = false
 		end
 	end
 	model:ScaleTo(ShurikenMitame.OKISA)
-	genkei = model
+	genkei[bukiId] = model
 	return model
 end
 
@@ -162,7 +169,7 @@ end
 
 -- 派手な版の残光を手裏剣の Model の中に作る。台の Part は見えず、固定して当たり判定・接触・空間クエリ・影から外す。
 -- 台と、後ろの端の Attachment を返す（台は手裏剣の位置に、後ろの端は台の後ろへ置き直す）
-local function zankoOf(model: Model, shime: boolean): (BasePart, Attachment)
+local function zankoOf(model: Model, shime: boolean, doku: boolean): (BasePart, Attachment)
 	local def = Config.HibanaHade.Zanko
 	local dai = Instance.new("Part")
 	dai.Name = ZANKO_NAME
@@ -180,6 +187,9 @@ local function zankoOf(model: Model, shime: boolean): (BasePart, Attachment)
 	ato.Name = ZANKO_ATO
 	ato.Parent = dai
 	local iro = if shime then def.ShimeIro else def.Iro
+	if doku then
+		iro = if shime then Config.HibanaHade.Doku.ZankoShimeIro else Config.HibanaHade.Doku.ZankoIro
+	end
 	local beam = Instance.new("Beam")
 	beam.Attachment0 = saki
 	beam.Attachment1 = ato
@@ -212,7 +222,7 @@ local function nageru(item: Machi, now: number)
 		count("Owatte")
 		return
 	end
-	local source = genkeiOf()
+	local source = genkeiOf(item.buki)
 	if not source then
 		return
 	end
@@ -233,7 +243,7 @@ local function nageru(item: Machi, now: number)
 	if HibanaHade.hadeOf(workspace:GetAttribute(HibanaHade.ATTRIBUTE)) then
 		local def = Config.HibanaHade.Zanko
 		zankoNagasa = if item.shime then def.ShimeNagasa else def.Nagasa
-		dai, ato = zankoOf(model, item.shime)
+		dai, ato = zankoOf(model, item.shime, item.buki == DOKU_BUKI)
 	end
 	local function place(t: number)
 		local kyori = ShurikenMitame.kyoriOf(length, speed, t)
@@ -326,6 +336,12 @@ local function shiru(character: Model, player: Player, hajime: number, now: numb
 	-- 締めの判定の時刻（派手な版の残光を金で長くする。サーバーと同じ決め方）
 	local definition = Characters.get(characterIdOf(character, player))
 	local bukishu = definition and definition.bukishu or "Shuriken"
+	-- 投げるのは自分の武器のモデル。刃は手に持たないが手裏剣を投げ、酉花は毒の手裏剣を投げる（#141）
+	local buki = if definition
+			and definition.buki
+			and Buki.bukishuOf[definition.buki] == bukishu
+		then definition.buki
+		else SHURIKEN_BUKI
 	local shimeAt = HibanaHade.shimeOf(bukishu, action, step, timeline)
 	for _, yotei in ShurikenMitame.yoteiOf(timeline, hajime, now) do
 		if yotei.jotai == "Owari" then
@@ -338,6 +354,7 @@ local function shiru(character: Model, player: Player, hajime: number, now: numb
 				yotei = yotei,
 				okurete = yotei.jotai == "Tobu",
 				shime = HibanaHade.isShime(yotei.nage.at, shimeAt),
+				buki = buki,
 			})
 		end
 	end

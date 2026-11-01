@@ -93,6 +93,23 @@ Kiseki.TEASHI = {
 			[1] = { "RightHand" }, -- 受けた構えから右の拳を前へ突き出す
 		},
 	},
+	-- 酉花（#141）。Motions.luau の Doku の手足
+	Doku = {
+		Attack = {
+			[1] = { "RightHand" }, -- 踏み込んで突く
+			[2] = { "RightHand" }, -- 腕を払って撒く
+			[4] = { "RightHand" }, -- 上がりながら返す
+			[6] = { "RightHand" }, -- 回りながら大きく払う
+		},
+		ChargeKogeki = {
+			[1] = { "LeftFoot" }, -- 踏み込んで回し蹴り
+			[2] = { "LeftFoot" }, -- 跳び上がって蹴り上げる
+			[3] = { "RightHand", "LeftHand" }, -- 跳んで回って周りを払う
+		},
+		GuardCounter = {
+			[1] = { "RightHand" }, -- 受けた構えから右の拳を前へ突き出す
+		},
+	},
 } :: { [string]: { [string]: { [number]: { Teashi } } } }
 
 -- R15 の体で、関節 joint の位置にある Attachment の名前（前腕・すねの部品の中）

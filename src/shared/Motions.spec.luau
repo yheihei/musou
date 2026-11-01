@@ -95,7 +95,11 @@ test("キャラクターの行動のモーションは武器種の項目から�
 		expect(Motions.forAction("Jin", "ChargeKogeki", 3)).toBe(Motions.Bukishu.Shuriken.ChargeKogeki[3])
 	end)
 	withMotion(Motions.Bukishu.Shuriken, "Guard", 222, function()
-		expect(Motions.forAction("Torika", "Guard")).toBe(222)
+		expect(Motions.forAction("Jin", "Guard")).toBe(222)
+	end)
+	-- 酉花は毒の武器種の項目から引く（#141）
+	withMotion(Motions.Bukishu.Doku, "Guard", 333, function()
+		expect(Motions.forAction("Torika", "Guard")).toBe(333)
 	end)
 end)
 
@@ -115,14 +119,14 @@ test(
 		withMotion(Motions.Bukishu.Katana.Attack, 1, 101, function()
 			expect(Motions.forAction("Sekishusai", "GuardCounter")).toBe(101)
 		end)
-		-- 手裏剣セット（刃・酉花）は専用の項目（#56 の PM判断 2026-10-31 09:24）
-		local senyo = Motions.MeshySources.Bukishu.Shuriken.GuardCounter :: Motions.MeshySource
-		for _, id in { "Jin", "Torika" } do
+		-- 手裏剣セット（刃）と毒の武器種（酉花）は専用の項目（#56 の PM判断 2026-10-31 09:24）
+		for id, bukishu in { Jin = "Shuriken", Torika = "Doku" } do
+			local senyo = Motions.MeshySources.Bukishu[bukishu].GuardCounter :: Motions.MeshySource
 			expect(Motions.sourceForAction(id, "GuardCounter")).toBe(senyo)
-			expect(Motions.actionLabelOf(id, "GuardCounter")).toBe("Shuriken GuardCounter")
+			expect(Motions.actionLabelOf(id, "GuardCounter")).toBe(`{bukishu} GuardCounter`)
 			for _, body in Motions.BODIES do
 				expect(Motions.forAction(id, "GuardCounter", nil, body)).toBe(
-					Motions.actionOf("Shuriken", "GuardCounter", nil, body)
+					Motions.actionOf(bukishu, "GuardCounter", nil, body)
 				)
 			end
 		end
@@ -765,7 +769,9 @@ test(
 		local shuriken = Motions.MeshySources.Bukishu.Shuriken
 		local katana = Motions.MeshySources.Bukishu.Katana
 		expect(Motions.sourceForAction("Jin", "Attack", 3)).toBe(shuriken.Attack[3])
-		expect(Motions.sourceForAction("Torika", "ChargeKogeki", 6)).toBe(shuriken.ChargeKogeki[6])
+		expect(Motions.sourceForAction("Torika", "ChargeKogeki", 6)).toBe(
+			Motions.MeshySources.Bukishu.Doku.ChargeKogeki[6]
+		)
 		expect(Motions.sourceForAction("KanaOni", "Guard")).toBe(katana.Guard)
 		expect(Motions.sourceForAction("Sekishusai", "Attack")).toBe(katana.Attack[1])
 		expect(Motions.sourceForAction("Jin", "Ougi")).toBe(Motions.MeshySources.Ougi.Katon)
@@ -807,7 +813,7 @@ test("行動と型の項目の名前は、取得元の項目の名前と同じ�
 	expect(Motions.actionLabelOf("Hayate", "Attack", 1)).toBe(nil)
 	expect(Motions.actionLabelOf("Nobody", "Ougi")).toBe(nil)
 	expect(Motions.kataLabelOf("ShikenJonin2", "Senpu")).toBe("Katana ChargeKogeki 4")
-	expect(Motions.kataLabelOf("Torika", "Kesagiri")).toBe("Shuriken Attack 1")
+	expect(Motions.kataLabelOf("Torika", "Kesagiri")).toBe("Doku Attack 1")
 	expect(Motions.kataLabelOf("ShikenJonin2", "Nai")).toBe(nil)
 end)
 
@@ -919,6 +925,9 @@ test(
 			local label = Motions.meshySlotLabel(slot)
 			if slot.group == "Shuriken" or label == "Ougi Katon" then
 				count += 1
+				expect(slot.boneId).toBe(JIN_BONE_IDS[slot.source.clip])
+			elseif slot.group == "Doku" or label == "Ougi PoisonShuriken" then
+				-- 酉花は公開済みの写しの組み替え（#141）
 				expect(slot.boneId).toBe(JIN_BONE_IDS[slot.source.clip])
 			elseif slot.group ~= "Genin" then
 				expect(slot.boneId).toBe(0)
@@ -1077,7 +1086,7 @@ test(
 							expect(slot.boneId).toBe(404)
 						elseif label == "Ougi Kinton" then
 							expect(slot.boneId).toBe(505)
-						else
+						elseif slot.group ~= "Doku" and label ~= "Ougi PoisonShuriken" then
 							expect(slot.boneId).toBe(0)
 						end
 					end
@@ -1458,13 +1467,13 @@ test(
 )
 
 test(
-	"打つコマを書いたのは手裏剣セットの攻撃だけで、どれも早い順に区間の中にある",
+	"打つコマを書いたのは手裏剣セットと毒の武器種の攻撃だけで、どれも早い順に区間の中にある",
 	function()
 		for _, slot in Motions.meshySlots() do
 			local source = slot.source
 			local utsu = source.utsu
 			if utsu then
-				expect(slot.group).toBe("Shuriken")
+				expect(slot.group == "Shuriken" or slot.group == "Doku").toBe(true)
 				local last = source.from
 				for _, frame in utsu do
 					expect(frame > last).toBe(true)

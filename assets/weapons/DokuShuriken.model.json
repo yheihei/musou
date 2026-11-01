@@ -1,0 +1,1236 @@
+{
+  "ClassName": "Model",
+  "attributes": {
+    "Rojo_Target_PrimaryPart": "DokuShuriken.Handle"
+  },
+  "Children": [
+    {
+      "Name": "Handle",
+      "ClassName": "Part",
+      "Properties": {
+        "Size": [
+          0.12,
+          0.72,
+          0.72
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.16,
+          0.08,
+          0.26
+        ],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Cylinder"
+      },
+      "Children": [
+        {
+          "Name": "Grip",
+          "ClassName": "Attachment",
+          "Properties": {
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0.72
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        {
+          "Name": "DokuShizuku",
+          "ClassName": "ParticleEmitter",
+          "Properties": {
+            "Rate": 7,
+            "Lifetime": {
+              "NumberRange": [
+                0.35,
+                0.6
+              ]
+            },
+            "Speed": {
+              "NumberRange": [
+                0.6,
+                1.4
+              ]
+            },
+            "SpreadAngle": {
+              "Vector2": [
+                180,
+                180
+              ]
+            },
+            "Acceleration": [
+              0,
+              -14,
+              0
+            ],
+            "LightEmission": 0.6,
+            "Drag": 0,
+            "Size": {
+              "NumberSequence": {
+                "keypoints": [
+                  {
+                    "time": 0,
+                    "value": 0.16,
+                    "envelope": 0
+                  },
+                  {
+                    "time": 1,
+                    "value": 0.05,
+                    "envelope": 0
+                  }
+                ]
+              }
+            },
+            "Color": {
+              "ColorSequence": {
+                "keypoints": [
+                  {
+                    "time": 0,
+                    "color": [
+                      0.45,
+                      0.95,
+                      0.32
+                    ]
+                  },
+                  {
+                    "time": 1,
+                    "color": [
+                      0.55,
+                      0.25,
+                      0.85
+                    ]
+                  }
+                ]
+              }
+            },
+            "Transparency": {
+              "NumberSequence": {
+                "keypoints": [
+                  {
+                    "time": 0,
+                    "value": 0.1,
+                    "envelope": 0
+                  },
+                  {
+                    "time": 1,
+                    "value": 0.7,
+                    "envelope": 0
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "attributes": {
+        "Rojo_Id": "DokuShuriken.Handle"
+      }
+    },
+    {
+      "Name": "Hole",
+      "ClassName": "Part",
+      "Properties": {
+        "Size": [
+          0.14,
+          0.28,
+          0.28
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.45,
+          0.95,
+          0.32
+        ],
+        "Material": "Neon",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Cylinder"
+      },
+      "attributes": {
+        "Rojo_Id": "DokuShuriken.Hole"
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "DokuShuriken.Handle",
+            "Rojo_Target_Part1": "DokuShuriken.Hole"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "FrontA",
+      "ClassName": "WedgePart",
+      "Properties": {
+        "Size": [
+          0.1,
+          0.32,
+          0.82
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.16,
+              -0.59
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.16,
+          0.62
+        ],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "attributes": {
+        "Rojo_Id": "DokuShuriken.FrontA"
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "DokuShuriken.Handle",
+            "Rojo_Target_Part1": "DokuShuriken.FrontA"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0.16,
+                  -0.59
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "FrontB",
+      "ClassName": "WedgePart",
+      "Properties": {
+        "Size": [
+          0.1,
+          0.32,
+          0.82
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              -0.16,
+              -0.59
+            ],
+            "orientation": [
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.16,
+          0.62
+        ],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "attributes": {
+        "Rojo_Id": "DokuShuriken.FrontB"
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "DokuShuriken.Handle",
+            "Rojo_Target_Part1": "DokuShuriken.FrontB"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  -0.16,
+                  -0.59
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    -1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "BackA",
+      "ClassName": "WedgePart",
+      "Properties": {
+        "Size": [
+          0.1,
+          0.32,
+          0.82
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.16,
+              0.59
+            ],
+            "orientation": [
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.16,
+          0.62
+        ],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "attributes": {
+        "Rojo_Id": "DokuShuriken.BackA"
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "DokuShuriken.Handle",
+            "Rojo_Target_Part1": "DokuShuriken.BackA"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0.16,
+                  0.59
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "BackB",
+      "ClassName": "WedgePart",
+      "Properties": {
+        "Size": [
+          0.1,
+          0.32,
+          0.82
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              -0.16,
+              0.59
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.16,
+          0.62
+        ],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "attributes": {
+        "Rojo_Id": "DokuShuriken.BackB"
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "DokuShuriken.Handle",
+            "Rojo_Target_Part1": "DokuShuriken.BackB"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  -0.16,
+                  0.59
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    -1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "TopA",
+      "ClassName": "WedgePart",
+      "Properties": {
+        "Size": [
+          0.1,
+          0.32,
+          0.82
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.59,
+              0.16
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.16,
+          0.62
+        ],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "attributes": {
+        "Rojo_Id": "DokuShuriken.TopA"
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "DokuShuriken.Handle",
+            "Rojo_Target_Part1": "DokuShuriken.TopA"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0.59,
+                  0.16
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "TopB",
+      "ClassName": "WedgePart",
+      "Properties": {
+        "Size": [
+          0.1,
+          0.32,
+          0.82
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              0.59,
+              -0.16
+            ],
+            "orientation": [
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.16,
+          0.62
+        ],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "attributes": {
+        "Rojo_Id": "DokuShuriken.TopB"
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "DokuShuriken.Handle",
+            "Rojo_Target_Part1": "DokuShuriken.TopB"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0.59,
+                  -0.16
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ],
+                  [
+                    0,
+                    -1,
+                    0
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "BottomA",
+      "ClassName": "WedgePart",
+      "Properties": {
+        "Size": [
+          0.1,
+          0.32,
+          0.82
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              -0.59,
+              0.16
+            ],
+            "orientation": [
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.16,
+          0.62
+        ],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "attributes": {
+        "Rojo_Id": "DokuShuriken.BottomA"
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "DokuShuriken.Handle",
+            "Rojo_Target_Part1": "DokuShuriken.BottomA"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  -0.59,
+                  0.16
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "BottomB",
+      "ClassName": "WedgePart",
+      "Properties": {
+        "Size": [
+          0.1,
+          0.32,
+          0.82
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0,
+              -0.59,
+              -0.16
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                -1,
+                0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.36,
+          0.16,
+          0.62
+        ],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanQuery": false,
+        "CanTouch": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "attributes": {
+        "Rojo_Id": "DokuShuriken.BottomB"
+      },
+      "Children": [
+        {
+          "Name": "Weld",
+          "ClassName": "Weld",
+          "attributes": {
+            "Rojo_Target_Part0": "DokuShuriken.Handle",
+            "Rojo_Target_Part1": "DokuShuriken.BottomB"
+          },
+          "Properties": {
+            "C0": {
+              "CFrame": {
+                "position": [
+                  0,
+                  -0.59,
+                  -0.16
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ],
+                  [
+                    0,
+                    -1,
+                    0
+                  ]
+                ]
+              }
+            },
+            "C1": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

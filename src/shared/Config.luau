@@ -115,6 +115,8 @@ export type HitDef = {
 	Interval: number?,
 	-- 判定の見た目。付けると技の仮エフェクト（Combat/Vfx.shape）の代わりにこれを出す。判定は変えない。省くと仮エフェクト
 	Mitame: Mitame?,
+	-- 当てた敵を毒にする（Poison 節。#141 の酉花の C4〜C6）
+	Doku: boolean?,
 }
 
 -- プレイヤーの地上の攻撃（通常攻撃の段とチャージ攻撃）の、入力の方向への向きの補正と横の調整（#99 の PM判断 2026-10-23。
@@ -167,6 +169,7 @@ export type BukishuDef = {
 export type BukishuSection = {
 	Shuriken: BukishuDef,
 	Katana: BukishuDef,
+	Doku: BukishuDef,
 }
 
 export type ActionSection = {
@@ -311,10 +314,25 @@ export type HamonDef = {
 	Iro: { number },
 }
 
+-- 酉花の毒の見た目の色（#141）。命中の光の芯と暈、毒の煙玉の外と内と芯、投げた手裏剣の残光
+export type DokuHadeDef = {
+	ShinIro: { number },
+	Kasa: number,
+	KasaToumei: number,
+	KasaNokori: number,
+	KasaIro: { number },
+	KemuriIro: { number },
+	KemuriUchiIro: { number },
+	KemuriShinIro: { number },
+	ZankoIro: { number },
+	ZankoShimeIro: { number },
+}
+
 -- 刃の攻撃の派手な版の見た目（#49）。ShimeWaza は締めの判定を持つ技（武器種・行動・段）。KemuriKyu は C4 の煙玉と締めの火花の
 -- 重なりを抑える前の版（見比べに残す）。Shime は同じ技の1回の締めの最初の1体の強い光、ShimeKo はほかの体の光、Hamon は命中の波紋
 export type HibanaHadeSection = {
 	ShimeWaza: { [string]: { [string]: { [number]: boolean } } },
+	Doku: DokuHadeDef,
 	Tsujo: HibanaHadeDef,
 	Shime: HibanaHadeDef,
 	Kemuri: KemuriHadeDef,
@@ -437,6 +455,12 @@ export type FurinukiUkeSection = {
 	Nokori: number,
 }
 
+export type FurinukiBukishuIroDef = {
+	Iro: { number },
+	ShinIro: { number },
+	AuraIro: { number },
+}
+
 -- 派手な見た目の振り抜きの弧と手元の光（#49 の PM判断 2026-10-30 23:32）
 export type FurinukiHadeSection = {
 	HabaSaisho: number,
@@ -457,6 +481,8 @@ export type FurinukiHadeSection = {
 		Shime: FurinukiHadeYakuSection,
 		Kaeshi: FurinukiHadeYakuSection,
 	},
+	-- 武器種ごとの役目の色の差し替え（Yaku の Iro・ShinIro・AuraIro）。無い武器種は Yaku の色のまま
+	BukishuIro: { [string]: { [string]: FurinukiBukishuIroDef } },
 }
 
 -- 振り抜きの弧と手元の光（#49）
@@ -2192,6 +2218,8 @@ local Config: Config = {
 				},
 			},
 		},
+		-- 毒の武器種（酉花。#141 の PM判断 2026-11-01 16:07）。手裏剣セットと同じ判定の写しに、C4〜C6 の毒を足す（ファイルの終わりで作る）
+		Doku = nil :: any,
 	},
 
 	-- 奥義（Q）と奥義ゲージ。ストック1本で1回発動し、発動中は無敵。本数の計算は OugiGauge.luau にある
@@ -2248,6 +2276,7 @@ local Config: Config = {
 						Power = 1.2,
 						Reaction = "Flinch",
 						Knockback = 6,
+						Mitame = "Shuriken",
 					},
 					{
 						Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 120 },
@@ -2257,6 +2286,7 @@ local Config: Config = {
 						Power = 1.2,
 						Reaction = "Flinch",
 						Knockback = 6,
+						Mitame = "Shuriken",
 					},
 					{
 						Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 120 },
@@ -2266,6 +2296,7 @@ local Config: Config = {
 						Power = 1.2,
 						Reaction = "Flinch",
 						Knockback = 6,
+						Mitame = "Shuriken",
 					},
 					{
 						Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 120 },
@@ -2275,6 +2306,7 @@ local Config: Config = {
 						Power = 1.2,
 						Reaction = "Flinch",
 						Knockback = 6,
+						Mitame = "Shuriken",
 					},
 					{
 						Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 120 },
@@ -2284,6 +2316,7 @@ local Config: Config = {
 						Power = 1.2,
 						Reaction = "Flinch",
 						Knockback = 6,
+						Mitame = "Shuriken",
 					},
 					{
 						Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 120 },
@@ -2293,6 +2326,7 @@ local Config: Config = {
 						Power = 1.2,
 						Reaction = "Flinch",
 						Knockback = 6,
+						Mitame = "Shuriken",
 					},
 					{
 						Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 120 },
@@ -2302,6 +2336,7 @@ local Config: Config = {
 						Power = 1.2,
 						Reaction = "Flinch",
 						Knockback = 6,
+						Mitame = "Shuriken",
 					},
 					{
 						Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 120 },
@@ -2311,6 +2346,7 @@ local Config: Config = {
 						Power = 1.2,
 						Reaction = "Flinch",
 						Knockback = 6,
+						Mitame = "Shuriken",
 					},
 					{
 						Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 120 },
@@ -2320,6 +2356,7 @@ local Config: Config = {
 						Power = 1.2,
 						Reaction = "Flinch",
 						Knockback = 6,
+						Mitame = "Shuriken",
 					},
 					{
 						Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 120 },
@@ -2329,6 +2366,7 @@ local Config: Config = {
 						Power = 1.2,
 						Reaction = "Flinch",
 						Knockback = 6,
+						Mitame = "Shuriken",
 					},
 					{
 						Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 120 },
@@ -2338,6 +2376,7 @@ local Config: Config = {
 						Power = 1.2,
 						Reaction = "Flinch",
 						Knockback = 6,
+						Mitame = "Shuriken",
 					},
 					{
 						Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 120 },
@@ -2347,6 +2386,7 @@ local Config: Config = {
 						Power = 1.2,
 						Reaction = "Flinch",
 						Knockback = 6,
+						Mitame = "Shuriken",
 					},
 				},
 			},
@@ -2547,6 +2587,25 @@ local Config: Config = {
 				-- ガードカウンターの返し（#56 の PM判断 2026-10-31 09:24「確定命中火花」。段は GuardCounter.STEP）
 				GuardCounter = { [1] = true },
 			},
+			-- 酉花。判定は手裏剣セットと同じなので締めも同じ
+			Doku = {
+				Attack = { [6] = true },
+				ChargeKogeki = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
+				GuardCounter = { [1] = true },
+			},
+		},
+		-- 酉花の毒の見た目の色（#141 の PM判断 2026-11-01 16:07。トリカブトの紫と毒の緑。見た目の値で、画面で確かめて詰める）
+		Doku = {
+			ShinIro = { 205, 255, 165 },
+			Kasa = 2.6,
+			KasaToumei = 0.5,
+			KasaNokori = 0.14,
+			KasaIro = { 135, 60, 215 },
+			KemuriIro = { 105, 190, 80 },
+			KemuriUchiIro = { 90, 45, 135 },
+			KemuriShinIro = { 200, 255, 140 },
+			ZankoIro = { 125, 235, 95 },
+			ZankoShimeIro = { 190, 110, 255 },
 		},
 		-- 通常の段の命中。白い芯を 0.05 秒（60 fps で3コマ）だけ光らせる
 		Tsujo = {
@@ -2877,6 +2936,14 @@ local Config: Config = {
 					AuraFukurami = 1.4,
 				},
 			},
+			-- 武器種ごとの色の差し替え（#141 の PM判断 2026-11-01 16:07）。酉花は紫の光に毒の緑の芯、締めは緑の光に薄い芯
+			BukishuIro = {
+				Doku = {
+					Ren = { Iro = { 140, 65, 225 }, ShinIro = { 200, 255, 160 }, AuraIro = { 175, 245, 130 } },
+					Shime = { Iro = { 95, 215, 85 }, ShinIro = { 240, 255, 225 }, AuraIro = { 205, 150, 255 } },
+					Kaeshi = { Iro = { 165, 80, 245 }, ShinIro = { 235, 255, 215 }, AuraIro = { 215, 170, 255 } },
+				},
+			},
 		},
 		Waza = {
 			Shuriken = {
@@ -2942,6 +3009,75 @@ local Config: Config = {
 				},
 				-- ガードカウンター（段は GuardCounter.STEP）。受けた構えから右の拳を顎の高さで前へ突き出す（Motions の id200 の4発目）
 				-- のに合わせ、前の扇（140 度の中に縮める）を内から外へ一気に広げる衝撃
+				GuardCounter = {
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },
+					},
+				},
+			},
+			-- 酉花（#141）。腕で振り撒く動きに合わせる（Motions.luau の Doku）
+			Doku = {
+				Attack = {
+					-- 1段目 踏み込んで右手を前へ突く
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 1 },
+					},
+					-- 2段目 右から左へ腕を払って撒く
+					[2] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Katamuki = -8, Takasa = 1.2 },
+					},
+					-- 4段目 左から右へ上がりながら返す
+					[4] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Katamuki = 15, Takasa = 1.2 },
+					},
+					-- 6段目 回りながら膝の高さを左から右へ大きく払う。連撃の締め
+					[6] = {
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = -135,
+							Made = 135,
+							Katamuki = 8,
+							Takasa = 0.4,
+							Shime = true,
+						},
+					},
+				},
+				ChargeKogeki = {
+					-- C1 踏み込んで回し蹴り。右から左へ高く払う。締め
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Takasa = 1.4, Shime = true },
+					},
+					-- C2 跳び上がって蹴り上げる。左の下から右の上へ払う。締め
+					[2] = {
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = -90,
+							Made = 90,
+							Katamuki = 25,
+							Takasa = 0.6,
+							Shime = true,
+						},
+					},
+					-- C3 跳んで回り、追い打ちの3回は前の高い所まで縦に突き上げる。最後の追い打ちが締め
+					[3] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0 },
+						{
+							Hit = 2,
+							Men = "Tate",
+							Ugoki = "Tsuki",
+							Kara = -10,
+							Made = 60,
+							Takasa = 0,
+							Shime = true,
+							Hade = { Men = "Yoko", Kara = -90, Made = 90, Taoshi = 30 },
+						},
+					},
+				},
+				-- ガードカウンター。手裏剣セットと同じ右の突き
 				GuardCounter = {
 					[1] = {
 						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },
@@ -4550,5 +4686,29 @@ local Config: Config = {
 		SkipHeight = 52,
 	},
 }
+
+-- 表 value の深い写し
+local function utsushi(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, item in value do
+		copy[key] = utsushi(item)
+	end
+	return copy
+end
+
+-- 毒の武器種（酉花。#141 の PM判断 2026-11-01 16:07）。判定の形・時間・威力は手裏剣セットと同じで、C4 の煙玉・C5 の八方の撒き・
+-- C6 の雨と締めの当たりを毒にする（毒は Poison 節）。手足・弧・モーションは武器種ごとの表（Kiseki.luau・Furinuki 節・Motions.luau）
+do
+	local doku = utsushi(Config.Bukishu.Shuriken) :: BukishuDef
+	for _, step in { 4, 5, 6 } do
+		for _, hit in doku.ChargeKogeki[step].Hits :: { HitDef } do
+			hit.Doku = true
+		end
+	end
+	Config.Bukishu.Doku = doku
+end
 
 return Config

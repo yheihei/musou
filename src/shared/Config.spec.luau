@@ -2259,7 +2259,32 @@ local function collectDisallowed(value: any, path: string, found: { string })
 end
 
 test("整理の前後で全ての値が一致する", function()
+	-- 整理の後に足した酉花の毒の武器種（#141）。手裏剣セットの写しに C4〜C6 の毒だけが足されていることも確かめる
+	local doku = Config.Bukishu.Doku
+	for _, group in { "Attack", "ChargeKogeki" } do
+		for index, timeline in (doku :: any)[group] :: { Config.ActionTimeline } do
+			for _, hit in timeline.Hits :: { Config.HitDef } do
+				expect(hit.Doku == true).toBe(group == "ChargeKogeki" and index >= 4)
+				hit.Doku = nil
+			end
+		end
+	end
+	expect(doku).toEqual(SNAPSHOT.Bukishu.Shuriken)
+	SNAPSHOT.Bukishu.Doku = doku
+	for _, hit in SNAPSHOT.Ougi.Timelines.PoisonShuriken.Hits do
+		hit.Mitame = "Shuriken"
+	end
+	SNAPSHOT.HibanaHade.Doku = Config.HibanaHade.Doku
+	SNAPSHOT.HibanaHade.ShimeWaza.Doku = Config.HibanaHade.ShimeWaza.Doku
+	SNAPSHOT.Furinuki.Waza.Doku = Config.Furinuki.Waza.Doku
+	SNAPSHOT.Furinuki.Hade.BukishuIro = Config.Furinuki.Hade.BukishuIro
 	expect(Config).toEqual(SNAPSHOT)
+	-- 確かめるために消した毒を戻す
+	for _, index in { 4, 5, 6 } do
+		for _, hit in doku.ChargeKogeki[index].Hits :: { Config.HitDef } do
+			hit.Doku = true
+		end
+	end
 end)
 
 test("値は数値・文字列・真偽値と表だけで、Roblox の型を含まない", function()

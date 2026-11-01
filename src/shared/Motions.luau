@@ -218,6 +218,7 @@ end
 Motions.Bukishu = {
 	Shuriken = emptyBukishu(true),
 	Katana = emptyBukishu(),
+	Doku = emptyBukishu(true),
 } :: { [string]: BukishuMotions }
 
 -- 奥義のモーション。キャラクター定義の ougi（忍術の英名）ごとに置く。R15 の体で流す ID を入れる
@@ -263,9 +264,41 @@ Motions.BoneBukishu = {
 	Katana = emptyBukishu(),
 } :: { [string]: BukishuMotions }
 
+-- 酉花の毒の武器種（#141 の PM判断 2026-11-01 16:07）。公開済みの手裏剣セットの写しを、腕で振り撒く並びに組み替えたもの。
+-- 区間は MeshySources.Bukishu.Doku。新しいクリップを公開できたら差し替える
+do
+	local s = Motions.BoneBukishu.Shuriken
+	Motions.BoneBukishu.Doku = {
+		Attack = {
+			s.Attack[2], -- id240
+			s.Attack[5], -- id133
+			s.Attack[1], -- id219
+			s.Attack[2], -- id240
+			95026332545386, -- id132（火遁と同じ写し）
+			s.ChargeKogeki[5], -- id238
+		},
+		ChargeKogeki = {
+			s.Attack[4], -- id216
+			s.ChargeKogeki[3], -- id422
+			s.Attack[6], -- id397
+			s.Attack[3], -- id393
+			s.KinkyuKaihi, -- id384
+			s.ChargeKogeki[4], -- id127
+		},
+		JumpAttack = s.JumpAttack,
+		Guard = s.Guard,
+		GuardHit = s.GuardHit,
+		GuardCounter = s.GuardCounter,
+		KinkyuKaihi = s.KinkyuKaihi,
+		Flinch = s.Flinch,
+		Down = s.Down,
+		GetUp = s.GetUp,
+	}
+end
+
 Motions.BoneOugi = {
 	Katon = 95026332545386, -- id132
-	PoisonShuriken = 0,
+	PoisonShuriken = 87894644651004, -- id397（跳んで回りながら撒く。#141 の暫定。公開済みの写し）
 	MutoDori = 0,
 	Kinton = 0,
 } :: { [string]: number }
@@ -507,6 +540,36 @@ Motions.MeshySources = {
 			Down = meshy(190, 0.5, 2.4), -- 蹴られて仰向けに倒れる
 			GetUp = meshy(3, 0, 1.867), -- 仰向けから起き上がる
 		},
+		-- 毒の武器種（酉花。#141 の PM判断 2026-11-01 16:07）。判定は手裏剣セットと同じで、蹴りより腕で振り撒く動きを前に出し、
+		-- 3段目は横の手首の返し、5段目は両手の押し出し、C4 は投げつける毒の煙玉、C5 は素早い回り、C6 は上げた手の雨から叩きつける。
+		-- 打つコマは GLB の手足の速さ（刃のリグ、15 コマ/秒で読んだ）で、1段目は右手が正面へ伸び切るコマ
+		Doku = {
+			Attack = {
+				meshy(240, 0.6, 1, nil, { 0.8 }), -- 踏み込んで右手を前へ突く
+				meshy(133, 0.4, 0.93, nil, { 0.6 }), -- 右から左へ腕を払って撒く
+				meshy(219, 0.4, 0.8, nil, { 0.57 }), -- 手首を返して横から投げる
+				meshy(240, 1.3, 1.83, nil, { 1.47 }), -- 左から右へ上がりながら返す
+				meshy(132, 0.8, 1.2, nil, { 0.97 }), -- 両手を前へ押し出して3枚放つ
+				meshy(238, 0.4, 1.6, nil, { 0.93 }), -- 回りながら膝の高さを大きく払う
+			},
+			ChargeKogeki = {
+				meshy(216, 1, 1.6, nil, { 1.3 }), -- C1 踏み込んで回し蹴り
+				meshy(422, 0, 1.03, nil, { 0.33 }), -- C2 跳び上がって蹴り上げる
+				meshy(397, 0.66, 2.73, nil, { 1.25 }), -- C3 跳んで回って周りを払い、宙で追い打つ
+				meshy(393, 1.39, 2, nil, { 1.62 }), -- C4 頭の上から毒の煙玉を足もとへ投げつける
+				meshy(384, 0, 1.2, nil, { 0.4, 0.6, 0.8 }), -- C5 素早く回りながら八方へ3回撒く
+				-- C6 上げた手から毒の手裏剣の雨を3回降らせ、手を下ろして地面を叩く
+				meshy(127, 1.2, 3.033, nil, { 1.33, 1.47, 1.6, 1.8 }),
+			},
+			JumpAttack = meshy(508, 0.3, 1.5, "all"),
+			Guard = meshy(138, 0, 3.5),
+			GuardHit = meshy(140, 0.4, 1.1),
+			GuardCounter = meshy(200, 1.23, 1.9, nil, { 1.37 }),
+			KinkyuKaihi = meshy(384, 0, 1.2),
+			Flinch = meshy(179, 0, 0.8),
+			Down = meshy(190, 0.5, 2.4),
+			GetUp = meshy(3, 0, 1.867),
+		},
 		-- 刀セット（石舟斎・金鬼）。#68（攻撃）・#121（防御・被弾）
 		Katana = {
 			Attack = {
@@ -537,7 +600,7 @@ Motions.MeshySources = {
 	-- 奥義。#120（火遁・毒手裏剣）・#121（無刀取り・金遁）
 	Ougi = {
 		Katon = meshy(132, 0.6, 2.6), -- 踏み込んで両手を前へ突き出したまま保つ（炎を吐く間）
-		PoisonShuriken = meshy(91, 1.5, 4.9), -- 屈んで回りながら刃を振り回す後半（12 方向へ撒く）
+		PoisonShuriken = meshy(397, 0.66, 2.73), -- 跳んで回りながら 12 方向へ撒く（#141 の暫定。公開の後は id91 の屈んで回る後半 1.5〜4.9）
 		MutoDori = meshy(202, 0.2, 3.2), -- 斬って蹴り上げ、膝をついて叩きつける
 		Kinton = meshy(125, 0, 2.7), -- 屈んで溜めてから両腕を上げる（地面から刃が出る）
 	},
@@ -568,7 +631,7 @@ Motions.BoneGeninSources = {
 } :: { [string]: MeshySource }
 
 -- 取得元を並べる順。武器種の項目、奥義、下忍の項目（待機と移動を除く）
-local MESHY_BUKISHU = { "Shuriken", "Katana" }
+local MESHY_BUKISHU = { "Shuriken", "Katana", "Doku" }
 local BUKISHU_ITEMS = {
 	"Attack",
 	"ChargeKogeki",

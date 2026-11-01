@@ -37,7 +37,8 @@ test(
 							expect(hit.Shape.Kind ~= "Line").toBe(true)
 						end
 					end
-					local want = bukishu == "Shuriken" and table.find(expected[action], step) ~= nil
+					local want = (bukishu == "Shuriken" or bukishu == "Doku")
+						and table.find(expected[action], step) ~= nil
 					expect(kiseki).toBe(if want then #hitsOf(timeline) else 0)
 				end
 			end
@@ -126,7 +127,8 @@ test("C4 は煙玉（Kemuri）、C6 の締めの球は衝撃（Shogeki）で、�
 			end
 		end
 	end
-	expect(count).toBe(2)
+	-- 手裏剣セットと、その写しの毒の武器種に2つずつ
+	expect(count).toBe(4)
 end)
 
 test(
@@ -167,12 +169,12 @@ test("攻撃の速さで行動が伸びると、出す間も MAE も同じ倍率
 end)
 
 test(
-	"刃と酉花（同じ手裏剣セット）は同じ手足に引き、刀セットと判定の無い行動と知らないキャラクターには引かない",
+	"刃と酉花は武器種ごとの手足に引き、刀セットと判定の無い行動と知らないキャラクターには引かない",
 	function()
 		local jin = Kiseki.of("Jin", "Attack", 6, nil) :: Kiseki.Yotei
 		expect(jin.teashi).toEqual({ "RightHand", "LeftHand" })
 		local torika = Kiseki.of("Torika", "Attack", 6, nil) :: Kiseki.Yotei
-		expect(torika.teashi).toEqual(jin.teashi)
+		expect(torika.teashi).toEqual({ "RightHand" })
 		expect(Kiseki.of("Jin", "ChargeKogeki", 3, nil) ~= nil).toBe(true)
 		expect(Kiseki.of("Jin", "Attack", 3, nil)).toBe(nil)
 		expect(Kiseki.of("Jin", "ChargeKogeki", 4, nil)).toBe(nil)
@@ -233,10 +235,10 @@ test(
 			end
 		end
 		-- 2026-10-30 は R15 の体の手裏剣セットの攻撃のモーションがどれも 0 で、酉花の斬る・蹴る技は仮の板
-		withMotion(Motions.Bukishu.Shuriken.Attack, 1, 0, function()
+		withMotion(Motions.Bukishu.Doku.Attack, 1, 0, function()
 			expect(Kiseki.ugokuOf(nil, "Torika", "Attack", 1, "R15")).toBe(false)
 			-- R15 の体にモーションが入れば、自動で軌跡に替わる
-			withMotion(Motions.Bukishu.Shuriken.Attack, 1, 101, function()
+			withMotion(Motions.Bukishu.Doku.Attack, 1, 101, function()
 				expect(Kiseki.ugokuOf(nil, "Torika", "Attack", 1, "R15")).toBe(true)
 			end)
 		end)

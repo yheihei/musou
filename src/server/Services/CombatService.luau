@@ -259,6 +259,16 @@ local function playHitSound(player: Player, model: Model)
 	SoundPlayer.playAt("Hit", model:GetPivot().Position)
 end
 
+-- 当てた体 model を毒にする（酉花の奥義と C4〜C6。下忍の個体は EnemyService.poison、上忍と首領は JoninService.poison）
+local function dokuWoTsukeru(player: Player, model: Model)
+	local joninId = JoninKotaiService.idOf(model)
+	if joninId then
+		JoninService.poison(joninId, player)
+	else
+		EnemyService.poison(model, player)
+	end
+end
+
 -- 当てた体 model に、攻撃元 origin の側の火花を出す（#49）。まとめて当てたときは、1人の攻撃につき Config.Hibana の数まで。
 -- hantei は当てた判定（派手な版の火花の強さと向き）
 local function showHibana(player: Player, origin: Vector3, model: Model, hantei: Vfx.Hantei)
@@ -314,6 +324,9 @@ local function hitOne(
 		if onHit then
 			onHit(player, model)
 		end
+		if hit.Doku then
+			dokuWoTsukeru(player, model)
+		end
 	end
 	return landed, killed
 end
@@ -353,6 +366,7 @@ local function doHit(
 		waza = label or waza,
 		mitame = hit.Mitame,
 		kumi = kumi,
+		doku = bukishuNameOf(player) == "Doku",
 	}
 	-- 判定に見た目（Mitame。#49）があれば技の仮エフェクトの代わりにそれを出し、出せなければ仮エフェクトを出す（二重に出さない）。
 	-- 斬る・蹴る判定は、クライアントが軌跡を引かない体なら仮エフェクトを出す
@@ -360,7 +374,7 @@ local function doHit(
 	if mitame == Kiseki.MITAME and kisekiKari then
 		mitame = nil
 	end
-	if not (mitame and Vfx.mitame(mitame, shape, origin)) then
+	if not (mitame and Vfx.mitame(mitame, shape, origin, hantei.doku)) then
 		style.draw(shape, origin)
 	end
 	local attack = PlayerService.getStats(player).Attack
@@ -701,14 +715,7 @@ function CombatService.start()
 	-- 酉花の毒手裏剣。周りへ毒手裏剣を撒き、当たった敵を毒にする
 	CombatService.registerOugi("PoisonShuriken", {
 		draw = colored(POISON_COLOR),
-		onHit = function(player: Player, model: Model)
-			local joninId = JoninKotaiService.idOf(model)
-			if joninId then
-				JoninService.poison(joninId, player)
-			else
-				EnemyService.poison(model, player)
-			end
-		end,
+		onHit = dokuWoTsukeru,
 	})
 	-- 石舟斎の無刀取り。周りを打ち上げ、空中の敵をまとめて斬る
 	CombatService.registerOugi("MutoDori", { draw = colored(MUTODORI_COLOR) })

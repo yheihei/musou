@@ -50,13 +50,16 @@ test("武器はモデルのある武器で、武器種はキャラクターの�
 	end
 end)
 
-test("M1 の4人の武器は刃と酉花が手裏剣、石舟斎が大典太、金鬼が牛刀", function()
-	local bukiOf = {}
-	for _, id in { "Jin", "Torika", "Sekishusai", "KanaOni" } do
-		bukiOf[id] = (Characters.get(id) :: Characters.Character).buki
+test(
+	"M1 の4人の武器は刃が手裏剣、酉花が毒の手裏剣、石舟斎が大典太、金鬼が牛刀",
+	function()
+		local bukiOf = {}
+		for _, id in { "Jin", "Torika", "Sekishusai", "KanaOni" } do
+			bukiOf[id] = (Characters.get(id) :: Characters.Character).buki
+		end
+		expect(bukiOf).toEqual({ Jin = "Shuriken", Torika = "DokuShuriken", Sekishusai = "Oodenta", KanaOni = "Gyuto" })
 	end
-	expect(bukiOf).toEqual({ Jin = "Shuriken", Torika = "Shuriken", Sekishusai = "Oodenta", KanaOni = "Gyuto" })
-end)
+)
 
 test("M1 の操作キャラクター4人は伊賀に属する", function()
 	for _, id in { "Jin", "Torika", "Sekishusai", "KanaOni" } do
