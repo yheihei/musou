@@ -36,6 +36,8 @@ local CHARGES = { "C1", "C2", "C3", "C4", "C5", "C6" }
 -- 2026-11-01 のテストプレイで、走っている間の親の骨の向きの平均から計算した（根元から見た右・上・後ろの向き）。
 -- 1126 石舟斎は右腕だけで、刀を片手で後ろへ流す。腕の向き (0.45, -0.25, 0.86)、前腕 (0.35, -0.45, 0.82)、切っ先 (0.28, 0.12, 0.95)。
 -- 1227 金鬼は両腕で、斬馬刀を両手で持って引きずる。握る位置 (0.35, -1.25, -0.15)、切っ先 (0.22, -0.2, 0.95)。肩も固定して両手を柄に残す
+-- 1228 金鬼の中継の姿。担ぎと引きずりは刃の向きがほぼ逆で、そのまま合成すると刃が体の前を大回りして床へ入る（2026-11-02 のテストプレイ）。
+-- 間にこの姿を通すと、切っ先は右の後ろだけを通る。握る位置 (0.8, -0.4, -0.5)、切っ先 (0.45, 0.5, 0.75)、刃の向きは体の外 (1, 0.1, -0.3)
 type HashiriUde = { side: string, kata: number, q: { { number } } }
 local HASHIRI: { [number]: { mei: string, ude: { HashiriUde } } } = {
 	[1126] = {
@@ -71,6 +73,29 @@ local HASHIRI: { [number]: { mei: string, ude: { HashiriUde } } } = {
 					{ -0.59895, 0, 0.55137, 0.58074 },
 					{ -0.28549, 0.62924, 0.08446, 0.71793 },
 					{ -0.08572, 0.37882, 0.44318, 0.80792 },
+				},
+			},
+		},
+	},
+	[1228] = {
+		mei = "kanaoni_KamaeNaka",
+		ude = {
+			{
+				side = "Right",
+				kata = 1,
+				q = {
+					{ 0.22295, 0, -0.12824, 0.96636 },
+					{ 0.14224, -0.00591, -0.89006, 0.43305 },
+					{ -0.95155, 0.1327, -0.26614, 0.07814 },
+				},
+			},
+			{
+				side = "Left",
+				kata = 1,
+				q = {
+					{ -0.67326, 0, 0.51897, 0.52668 },
+					{ -0.27028, 0.51413, 0.11673, 0.8056 },
+					{ -0.07645, 0.30066, -0.31719, 0.89619 },
 				},
 			},
 		},
@@ -217,7 +242,8 @@ for _, item in items do
 end
 for clip, def in HASHIRI do
 	if not only or only[clip] then
-		local sequence = buildHashiri(if mei then `{mei}_KamaeHashiri` else `Ugoki_{clip}_{def.mei}`, def.ude)
+		local sequence =
+			buildHashiri(if mei then `{mei}_{string.match(def.mei, "_(.+)$")}` else `Ugoki_{clip}_{def.mei}`, def.ude)
 		sequence.Parent = folder
 		print(sequence.Name, 1, 2)
 	end

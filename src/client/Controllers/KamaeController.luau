@@ -1,6 +1,7 @@
 --!strict
 -- 自分のキャラクターの骨の体に、武器種の構えを重ねる（#141。石舟斎の青眼と金鬼の担ぎ）。止まっている間は足までの構え、
 -- 走っている間と空中は腕だけの構えを流す。行動のモーションは優先度が上（Action）なので、行動の間は隠れ、終わると構えに戻る。
+-- 刃の向きが逆の構え（金鬼の担ぎと引きずり）は、そのまま合成すると刃が体の前を大回りして床へ入るので、間に中継の姿（Naka）を通す。
 -- 構えの無い武器種と R15 の体には何もしない
 
 local Players = game:GetService("Players")
@@ -66,31 +67,46 @@ local function watch(character: Model)
 	if not tachi or not hashiri then
 		return
 	end
+	local naka = Motions.kamaeContentOf(tests, characterId, "Naka")
 	local section = Config.Kamae
 	local tachiTrack, hashiriTrack = trackOf(animator, tachi), trackOf(animator, hashiri)
+	local nakaTrack = if naka then trackOf(animator, naka) else nil
+	local current = tachiTrack
 	local moving = false
+	-- 中継の姿へ移り始めた後、先の構えへ移る時刻
+	local nakaUntil: number? = nil
+	local function switchTo(track: AnimationTrack, fade: number)
+		if track ~= current then
+			current:Stop(fade)
+			track:Play(fade)
+			current = track
+		end
+	end
 	tachiTrack:Play(section.FadeTachi)
 	local connection: RBXScriptConnection
 	connection = RunService.Heartbeat:Connect(function()
 		if not character.Parent or humanoid.Health <= 0 then
 			connection:Disconnect()
-			tachiTrack:Stop(section.FadeHashiri)
-			hashiriTrack:Stop(section.FadeHashiri)
+			current:Stop(section.FadeHashiri)
 			return
 		end
 		local velocity = root.AssemblyLinearVelocity
 		local speed = math.sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z)
 		local inAir = humanoid.FloorMaterial == Enum.Material.Air
 		local now = inAir or speed > (if moving then section.StopSpeed else section.MoveSpeed)
+		local fade = if now then section.FadeHashiri else section.FadeTachi
+		local target = if now then hashiriTrack else tachiTrack
 		if now ~= moving then
 			moving = now
-			if moving then
-				tachiTrack:Stop(section.FadeHashiri)
-				hashiriTrack:Play(section.FadeHashiri)
+			if nakaTrack then
+				switchTo(nakaTrack, fade / 2)
+				nakaUntil = os.clock() + fade / 2
 			else
-				hashiriTrack:Stop(section.FadeTachi)
-				tachiTrack:Play(section.FadeTachi)
+				switchTo(target, fade)
 			end
+		elseif nakaUntil and os.clock() >= nakaUntil then
+			nakaUntil = nil
+			switchTo(target, fade / 2)
 		end
 	end)
 end

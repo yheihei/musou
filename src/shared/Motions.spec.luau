@@ -1860,6 +1860,19 @@ test(
 	end
 )
 
+test(
+	"中継の姿は金鬼だけが持ち、公開するまでは無いものとして扱い、一時 ID は先に使う（#141）",
+	function()
+		expect(Motions.KamaeClips.Zanbato.Naka).toBe(1228)
+		expect(Motions.KamaeClips.Katana.Naka).toBe(nil)
+		expect(Motions.kamaeContentOf(nil, "Sekishusai", "Naka")).toBe(nil)
+		expect(Motions.kamaeContentOf(nil, "KanaOni", "Naka")).toBe(nil)
+		local content = "0123456789abcdef0123456789abcdef"
+		local tests = { ["Zanbato KamaeNaka@Bone"] = { id = 0, content = content } }
+		expect(Motions.kamaeContentOf(tests, "KanaOni", "Naka")).toBe(content)
+	end
+)
+
 test("打つコマはどれも早い順に区間の中にある", function()
 	for _, slot in Motions.meshySlots() do
 		local source = slot.source

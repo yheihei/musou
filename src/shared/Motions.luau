@@ -775,11 +775,13 @@ Motions.MeshySources = {
 export type Kamae = {
 	Tachi: number,
 	Hashiri: number,
+	-- 待機の構えと走りの構えの間に通す姿。2つの刃の向きが逆で、そのまま合成すると刃が大回りする武器種だけ
+	Naka: number?,
 }
 
 Motions.KamaeClips = {
 	Katana = { Tachi = 1124, Hashiri = 1126 },
-	Zanbato = { Tachi = 1225, Hashiri = 1227 },
+	Zanbato = { Tachi = 1225, Hashiri = 1227, Naka = 1228 },
 } :: { [string]: Kamae }
 
 -- 武器種の取得元 sources の行のクリップから、骨の体の ID の一覧を作る。公開していないクリップの項目は 0
@@ -888,7 +890,7 @@ end
 function Motions.kamaeContentOf(
 	tests: { [string]: MotionTest }?,
 	characterId: string,
-	kind: "Tachi" | "Hashiri"
+	kind: "Tachi" | "Hashiri" | "Naka"
 ): string?
 	local character = Characters.get(characterId)
 	local bukishu = if character then character.bukishu else nil
@@ -897,7 +899,7 @@ function Motions.kamaeContentOf(
 		return nil
 	end
 	local test = if tests then tests[Motions.testKeyOf(`{bukishu} Kamae{kind}`, "Bone")] else nil
-	return Motions.contentOf(Motions.BoneClips[clips[kind]] or 0, if test then test.content else nil)
+	return Motions.contentOf(Motions.BoneClips[clips[kind] or 0] or 0, if test then test.content else nil)
 end
 
 -- 取得元を並べる順。武器種の項目、奥義、下忍の項目（待機と移動を除く）
