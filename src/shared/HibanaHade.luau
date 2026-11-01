@@ -15,6 +15,10 @@
 -- - C4 の煙玉と C4 の締めの火花は、workspace の Attribute の KemuriChosei が false なら重なりを抑える前の版（Config の
 --   KemuriKyu）、nil か true なら抑えた版（Kemuri）。抑えた版は刃の体の周りに玉の縁を入れず、C4 の締めの火花の芯と暈を替える
 --   （#49 の PM判断 2026-10-31 11:45。choseiOf・kemuriDefOf・hibanaOf）
+-- - 命中の線の版は、workspace の Attribute の HibanaKata（kataOf。#49 の PM判断 2026-11-01 08:58「敵に攻撃を与えた時の、線みたいなのが
+--   不自然」）。Suji は今までの派手な版。Hikari（既定）は命中の筋と一閃・C4 の芯から散る筋・C6 の一閃を出さず光だけにし、締めの判定は
+--   判定ごとの最初の1体だけ締めの芯と暈を出す（kataHibanaOf・akusentoOf）。Tobichiri は Hikari に、外へ飛んで細りながら消える短い
+--   火花を足す（tobichiriKeyOf・tobichiriMukiOf・tobichiriOf。描くのはクライアントの HibanaController）
 
 local ActionState = require("./ActionState")
 local Config = require("./Config")
@@ -35,6 +39,12 @@ local KIZAMI = 0.1
 -- 筋の上下の角度（度）と長さの割合（0 が SujiMijikai、1 が SujiNagai）を、筋の順に繰り返す
 local SUJI_AGE = { 22, -14, 32, -24, 8, -6, 28, -18 }
 local SUJI_NAGASA = { 1, 0.35, 0.8, 0.15, 0.6, 0.95, 0.3, 0.7 }
+
+-- 命中の線の版を決める workspace の Attribute（窓口の SetHibanaKata が書く）と、版の並びと既定の版
+HibanaHade.KATA_ATTRIBUTE = "HibanaKata"
+export type Kata = "Suji" | "Hikari" | "Tobichiri"
+HibanaHade.KATA = { "Suji", "Hikari", "Tobichiri" } :: { Kata }
+HibanaHade.KATA_KITEI = "Hikari" :: Kata
 
 -- Attribute の値 value から、派手な版を出すか。false のときだけ今までの見た目
 function HibanaHade.hadeOf(value: unknown): boolean
@@ -75,6 +85,86 @@ function HibanaHade.hibanaOf(shime: boolean, mitame: string?, chosei: boolean): 
 		def = created
 	end
 	return def
+end
+
+-- Attribute の HibanaKata の値 value から、命中の線の版。版の名前でなければ既定の版
+function HibanaHade.kataOf(value: unknown): Kata
+	for _, kata in HibanaHade.KATA do
+		if value == kata then
+			return kata
+		end
+	end
+	return HibanaHade.KATA_KITEI
+end
+
+-- 締めの判定の当たり（shime）が、判定ごとの最初の1体の強い当たりか。zumi はその判定でもう強い当たりを出したか。
+-- C4 の煙玉（mitame が Kemuri）は芯の炸裂を強い当たりにするので、当たった体には出さない
+function HibanaHade.akusentoOf(shime: boolean, mitame: string?, zumi: boolean): boolean
+	return shime and mitame ~= "Kemuri" and not zumi
+end
+
+-- 線の版に合わせた火花の値（替える元の表と、光だけか締めの小さい光かごとに1つ作って使い回す）
+local kataHibana: { [Config.HibanaHadeDef]: { [string]: Config.HibanaHadeDef } } = {}
+
+-- 命中の火花の値 def（hibanaOf）を線の版 kata に合わせる。Suji なら def のまま。Hikari と Tobichiri は筋と一閃を出さず
+-- （数と長さと秒を 0）、締めの当たり（shime）で強い当たり（akusento）でなければ、芯を Config の Hikari の ShimeShin・
+-- ShimeShinNokori まで小さく短くして暈を出さない。通常の段と強い当たりは def の芯と暈のまま
+function HibanaHade.kataHibanaOf(
+	def: Config.HibanaHadeDef,
+	kata: Kata,
+	shime: boolean,
+	akusento: boolean
+): Config.HibanaHadeDef
+	if kata == "Suji" then
+		return def
+	end
+	local key = if shime and not akusento then "Ko" else "Hikari"
+	local cache = kataHibana[def]
+	if not cache then
+		cache = {}
+		kataHibana[def] = cache
+	end
+	local made = cache[key]
+	if not made then
+		local created = table.clone(def)
+		created.Suji = 0
+		created.SujiNokori = 0
+		created.Issen = 0
+		created.IssenNokori = 0
+		if key == "Ko" then
+			local hikari = Config.HibanaHade.Hikari
+			created.Shin = math.min(def.Shin, hikari.ShimeShin)
+			created.ShinNokori = math.min(def.ShinNokori, hikari.ShimeShinNokori)
+			created.Kasa = 0
+			created.KasaNokori = 0
+		end
+		cache[key] = created
+		made = created
+	end
+	return made
+end
+
+-- 飛び散る火花（Tobichiri）の種類の名前（Config の HibanaHade.Tobichiri のキー）。締めでなければ Tsujo、強い当たりなら Akusento
+function HibanaHade.tobichiriKeyOf(shime: boolean, akusento: boolean): string
+	if not shime then
+		return "Tsujo"
+	end
+	return if akusento then "Akusento" else "Shime"
+end
+
+-- 減速しながら進む割合（0 から 1。始めが速い）
+local function genso(u: number): number
+	return 1 - (1 - u) ^ 3
+end
+
+-- 飛び散る火花 def の、飛ばしてからの秒の割合 u（0〜1）の、先の端と後ろの端の進んだ割合（飛ぶ距離に対して）・先の幅・透明度。
+-- 後ろの端は全体の Okure の割合だけ遅れて同じ減速で追い、u = 1 で先に追いつく（長さ 0）。幅は細り、透明度は 1 へ上がる
+function HibanaHade.tobichiriOf(def: Config.TobichiriDef, u: number): (number, number, number, number)
+	local t = math.clamp(u, 0, 1)
+	local okure = math.clamp(def.Okure, 0, 0.99)
+	local saki = genso(t)
+	local ato = genso(math.clamp((t - okure) / (1 - okure), 0, 1))
+	return saki, ato, def.Futosa * (1 - t), t * t
 end
 
 -- 武器種 bukishu の行動 action（段か C の番号 step）が、締めの判定を持つ技か
@@ -132,6 +222,16 @@ function HibanaHade.mukiOf(kind: string, look: vector, moto: vector, center: vec
 		end
 	end
 	return suihei(look) or vector.create(0, 0, -1)
+end
+
+-- 攻撃の向き muki（水平にして使う。無ければ -Z）を、上から見て右回りに yaw 度、上へ age 度回した単位ベクトル（飛び散る火花の向き）
+function HibanaHade.tobichiriMukiOf(muki: vector, yaw: number, age: number): vector
+	local flat = suihei(muki) or vector.create(0, 0, -1)
+	local y = math.rad(yaw)
+	local x = flat.x * math.cos(y) - flat.z * math.sin(y)
+	local z = flat.x * math.sin(y) + flat.z * math.cos(y)
+	local a = math.rad(age)
+	return vector.create(x * math.cos(a), math.sin(a), z * math.cos(a))
 end
 
 -- count 本の筋の index 本目の、攻撃の向きからの左右の角度（度。-hiraki から hiraki まで均等に並べる）と上下の角度（度）と

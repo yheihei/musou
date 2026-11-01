@@ -324,6 +324,31 @@ export type ZankoDef = {
 	ShimeIro: { number },
 }
 
+-- 命中の線の版が Hikari・Tobichiri のときの締めの当たりの光（#49 の PM判断 2026-11-01 08:58「finishers get one stronger short
+-- accent, not a full bright burst per victim」）。判定ごとの最初の1体だけ締めの火花（Shime）の芯と暈を出し、ほかの体は芯の直径
+-- ShimeShin・残す秒 ShimeShinNokori だけにする（暈は出さない）
+export type HikariDef = {
+	ShimeShin: number,
+	ShimeShinNokori: number,
+}
+
+-- 命中の線の版が Tobichiri のときの、外へ飛んで細りながら消える短い火花1種（#49 の PM判断 2026-11-01 08:58）。Kazu 本を、
+-- 攻撃の向きから左右へ Hiraki 度まで（180 なら全周）・上へ AgeShita〜AgeUe 度の乱れた向きへ、KyoriMijikai〜KyoriNagai
+-- スタッドまで減速しながら飛ばし、Nokori 秒で消す。先の幅 Futosa から後ろの端で幅 0 の尖った線で、後ろの端は全体の秒の
+-- Okure の割合だけ遅れて追い、着くときに長さ 0 になる（HibanaHade.tobichiriOf）。描くのはクライアントの HibanaController
+export type TobichiriDef = {
+	Kazu: number,
+	Hiraki: number,
+	AgeShita: number,
+	AgeUe: number,
+	KyoriMijikai: number,
+	KyoriNagai: number,
+	Nokori: number,
+	Futosa: number,
+	Okure: number,
+	Iro: { number },
+}
+
 -- 刃の攻撃の派手な版の見た目（#49）。ShimeWaza は締めの判定を持つ技（武器種・行動・段）。KemuriKyu は C4 の煙玉と締めの火花の
 -- 重なりを抑える前の版（見比べに残す）
 export type HibanaHadeSection = {
@@ -334,6 +359,8 @@ export type HibanaHadeSection = {
 	KemuriKyu: KemuriHadeDef,
 	Shogeki: ShogekiHadeDef,
 	Zanko: ZankoDef,
+	Hikari: HikariDef,
+	Tobichiri: { Tsujo: TobichiriDef, Shime: TobichiriDef, Akusento: TobichiriDef, Kemuri: TobichiriDef },
 }
 
 export type HitboxSection = {
@@ -2699,6 +2726,68 @@ local Config: Config = {
 			Hikari = 1,
 			Iro = { 190, 225, 255 },
 			ShimeIro = { 255, 205, 110 },
+		},
+		-- 命中の線の版（#49 の PM判断 2026-11-01 08:58。本人「敵に攻撃を与えた時の、線みたいなのが不自然」「光るのはいい」）。
+		-- workspace の Attribute の HibanaKata（窓口の SetHibanaKata）が Suji なら今までの派手な版（命中の筋と一閃、C4 の芯から散る
+		-- 8本の筋、C6 の一閃）。Hikari（既定）は光だけで、筋・一閃・C4 の筋・C6 の一閃を出さず、締めの判定は最初の1体だけ強く光らせる。
+		-- Tobichiri は Hikari に、外へ飛んで細りながら消える短い火花を足す。見た目の値で、画面で確かめた値ではない
+		Hikari = {
+			ShimeShin = 1.9,
+			ShimeShinNokori = 0.06,
+		},
+		Tobichiri = {
+			-- 通常の段の当たり。淡い黄の細い火花 3 本を攻撃の向きの左右 55 度まで、短く
+			Tsujo = {
+				Kazu = 3,
+				Hiraki = 55,
+				AgeShita = 0,
+				AgeUe = 35,
+				KyoriMijikai = 1.2,
+				KyoriNagai = 2.2,
+				Nokori = 0.12,
+				Futosa = 0.12,
+				Okure = 0.35,
+				Iro = { 255, 238, 180 },
+			},
+			-- 締めの判定の最初の1体でない当たり。通常の段と同じ数で金にする
+			Shime = {
+				Kazu = 3,
+				Hiraki = 60,
+				AgeShita = 0,
+				AgeUe = 35,
+				KyoriMijikai = 1.4,
+				KyoriNagai = 2.4,
+				Nokori = 0.13,
+				Futosa = 0.13,
+				Okure = 0.35,
+				Iro = { 255, 210, 110 },
+			},
+			-- 締めの判定の最初の1体（判定ごとに1回の強い当たり）。金の火花 6 本を左右 75 度まで、長く
+			Akusento = {
+				Kazu = 6,
+				Hiraki = 75,
+				AgeShita = -5,
+				AgeUe = 40,
+				KyoriMijikai = 2.2,
+				KyoriNagai = 3.8,
+				Nokori = 0.17,
+				Futosa = 0.17,
+				Okure = 0.3,
+				Iro = { 255, 205, 95 },
+			},
+			-- C4 の煙玉の炸裂の芯から（今までの8本の筋の代わり）。全周の乱れた向きへ 8 本
+			Kemuri = {
+				Kazu = 8,
+				Hiraki = 180,
+				AgeShita = 8,
+				AgeUe = 45,
+				KyoriMijikai = 2.6,
+				KyoriNagai = 4.4,
+				Nokori = 0.18,
+				Futosa = 0.18,
+				Okure = 0.3,
+				Iro = { 255, 196, 100 },
+			},
 		},
 	},
 

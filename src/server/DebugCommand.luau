@@ -174,6 +174,30 @@ function DebugCommand.start()
 		end
 	)
 
+	-- 派手な見た目の命中の線を、今までの筋と一閃（Suji）・光だけ（Hikari。既定）・光と飛び散る火花（Tobichiri）で切り替えて比べる
+	-- （#49 の PM判断 2026-11-01 08:58。workspace の Attribute。サーバーが当たりごとに読む。HibanaHade.luau）
+	DebugCommand.register(
+		"SetHibanaKata",
+		"[Suji|Hikari|Tobichiri]",
+		"命中の線を今までの筋と一閃（Suji）・光だけ（Hikari）・光と飛び散る火花（Tobichiri）にする。省くと今の値を返す",
+		function(value)
+			if value ~= nil then
+				if not table.find(HibanaHade.KATA, value) then
+					error(`Suji・Hikari・Tobichiri のどれかで指定する（{tostring(value)}）`, 0)
+				end
+				workspace:SetAttribute(HibanaHade.KATA_ATTRIBUTE, value)
+			end
+			local kata = HibanaHade.kataOf(workspace:GetAttribute(HibanaHade.KATA_ATTRIBUTE))
+			local setsumei = if kata == "Suji"
+				then "今までの筋と一閃"
+				elseif kata == "Hikari" then "光だけ"
+				else "光と飛び散る火花"
+			local hade = HibanaHade.hadeOf(workspace:GetAttribute(HibanaHade.ATTRIBUTE))
+			local chui = if hade then "" else "。KisekiHade が false の間は今までの見た目"
+			return `{HibanaHade.KATA_ATTRIBUTE} は {kata}（{setsumei}。次の当たりから{chui}）`
+		end
+	)
+
 	local bindable = ServerStorage:WaitForChild("DebugCommand") :: BindableFunction
 	bindable.OnInvoke = DebugCommand.invoke
 	-- Attribute の入口は Studio だけで受け付ける（公開サーバーでは開発者コンソールから Invoke を呼ぶ）

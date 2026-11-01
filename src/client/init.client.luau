@@ -41,6 +41,7 @@ local SpawnCameraController = require(Controllers:WaitForChild("SpawnCameraContr
 local GuardCameraController = require(Controllers:WaitForChild("GuardCameraController"))
 local KotaiFukaController = require(Controllers:WaitForChild("KotaiFukaController"))
 local NageShurikenController = require(Controllers:WaitForChild("NageShurikenController"))
+local HibanaController = require(Controllers:WaitForChild("HibanaController"))
 
 -- 入室直後の PartyState と特技と秘計の熟練度の記録を受け取るため、画面より先に始める
 PartyClient.start()
@@ -96,5 +97,8 @@ KotaiFukaController.start()
 -- 手裏剣セットの投げた手裏剣（判定の見た目 Shuriken）を、行動の Attribute とサーバーの時間軸から自分の画面で飛ばす（#49）。
 -- 自分とほかのプレイヤーの分を描く。判定はサーバーだけが決める
 NageShurikenController.start()
+-- 命中の線の版が Tobichiri のとき、サーバーの命中の火花と C4 の煙玉に書いた位置と向きから、外へ飛んで細りながら消える火花を
+-- 自分の画面で出す（#49）
+HibanaController.start()
 -- 効果音を先に読み込み、最初に鳴らすときの遅れを無くす
 task.spawn(SoundPlayer.preload)

@@ -474,3 +474,137 @@ test("残光は投げた所より後ろへ延ばさず、上限まで", function
 	expect(HibanaHade.zankoOf(-1, def.Nagasa)).toBe(0)
 	expect(def.ShimeNagasa >= def.Nagasa).toBe(true)
 end)
+
+test(
+	"命中の線の版は Suji・Hikari・Tobichiri で、ほかの値は既定の Hikari（#49 の PM判断 2026-11-01 08:58）",
+	function()
+		expect(HibanaHade.kataOf("Suji")).toBe("Suji")
+		expect(HibanaHade.kataOf("Hikari")).toBe("Hikari")
+		expect(HibanaHade.kataOf("Tobichiri")).toBe("Tobichiri")
+		expect(HibanaHade.kataOf(nil)).toBe("Hikari")
+		expect(HibanaHade.kataOf("suji")).toBe("Hikari")
+		expect(HibanaHade.kataOf(true)).toBe("Hikari")
+		expect(HibanaHade.KATA_KITEI).toBe("Hikari")
+	end
+)
+
+test(
+	"Suji は今までの火花のまま、Hikari と Tobichiri は筋と一閃を出さず、締めは判定の最初の1体だけ強く光らせる",
+	function()
+		local tsujo, shime = SECTION.Tsujo, SECTION.Shime
+		-- Suji: 同じ表
+		expect(HibanaHade.kataHibanaOf(shime, "Suji", true, false)).toBe(shime)
+		expect(HibanaHade.kataHibanaOf(tsujo, "Suji", false, false)).toBe(tsujo)
+		for _, kata in { "Hikari", "Tobichiri" } :: { HibanaHade.Kata } do
+			-- 通常の段: 芯はそのままで、筋と一閃なし
+			local t = HibanaHade.kataHibanaOf(tsujo, kata, false, false)
+			expect(t.Shin).toBe(tsujo.Shin)
+			expect(t.ShinNokori).toBe(tsujo.ShinNokori)
+			expect(t.Suji).toBe(0)
+			expect(t.Issen).toBe(0)
+			-- 締めの強い当たり: 芯と暈は締めのまま、筋と一閃なし
+			local a = HibanaHade.kataHibanaOf(shime, kata, true, true)
+			expect(a.Shin).toBe(shime.Shin)
+			expect(a.Kasa).toBe(shime.Kasa)
+			expect(a.Suji).toBe(0)
+			expect(a.Issen).toBe(0)
+			expect(math.max(a.ShinNokori, a.KasaNokori, a.SujiNokori, a.IssenNokori)).toBe(
+				math.max(shime.ShinNokori, shime.KasaNokori)
+			)
+			-- 締めのほかの体: 小さい芯だけ（暈なし）。通常の段の芯より大きく、強い当たりより小さい
+			local k = HibanaHade.kataHibanaOf(shime, kata, true, false)
+			expect(k.Shin).toBe(SECTION.Hikari.ShimeShin)
+			expect(k.Kasa).toBe(0)
+			expect(k.Suji).toBe(0)
+			expect(k.Issen).toBe(0)
+			expect(k.Shin > tsujo.Shin and k.Shin < shime.Shin).toBe(true)
+			-- 同じ元の表と種類は同じ表を使い回す
+			expect(HibanaHade.kataHibanaOf(shime, kata, true, false)).toBe(k)
+		end
+		-- C4 の締めの火花（芯 1.6・暈なし）は、ほかの体でも小さいほうのまま
+		local c4 = HibanaHade.hibanaOf(true, "Kemuri", true)
+		local c4k = HibanaHade.kataHibanaOf(c4, "Hikari", true, false)
+		expect(c4k.Shin).toBe(math.min(c4.Shin, SECTION.Hikari.ShimeShin))
+		expect(c4k.ShinNokori <= c4.ShinNokori).toBe(true)
+	end
+)
+
+test(
+	"強い当たりは締めの判定の最初の1体だけで、C4 の煙玉の当たりには出さない",
+	function()
+		expect(HibanaHade.akusentoOf(true, nil, false)).toBe(true)
+		expect(HibanaHade.akusentoOf(true, "Kiseki", false)).toBe(true)
+		expect(HibanaHade.akusentoOf(true, "Kiseki", true)).toBe(false)
+		expect(HibanaHade.akusentoOf(false, nil, false)).toBe(false)
+		expect(HibanaHade.akusentoOf(true, "Kemuri", false)).toBe(false)
+		expect(HibanaHade.tobichiriKeyOf(false, false)).toBe("Tsujo")
+		expect(HibanaHade.tobichiriKeyOf(true, true)).toBe("Akusento")
+		expect(HibanaHade.tobichiriKeyOf(true, false)).toBe("Shime")
+		for _, key in { "Tsujo", "Shime", "Akusento", "Kemuri" } do
+			expect((SECTION.Tobichiri :: any)[key] ~= nil).toBe(true)
+		end
+	end
+)
+
+test(
+	"飛び散る火花は外へ減速しながら進み、後ろの端が追いついて長さ 0・幅 0・透明で消える",
+	function()
+		for _, def in
+			{ SECTION.Tobichiri.Tsujo, SECTION.Tobichiri.Shime, SECTION.Tobichiri.Akusento, SECTION.Tobichiri.Kemuri }
+		do
+			local saki0, ato0, futosa0, toumei0 = HibanaHade.tobichiriOf(def, 0)
+			expect(saki0).toBe(0)
+			expect(ato0).toBe(0)
+			expect(futosa0).toBe(def.Futosa)
+			expect(toumei0).toBe(0)
+			local maeSaki, maeAto = 0, 0
+			for i = 1, 20 do
+				local saki, ato, futosa, toumei = HibanaHade.tobichiriOf(def, i / 20)
+				expect(saki >= maeSaki).toBe(true)
+				expect(ato >= maeAto).toBe(true)
+				expect(ato <= saki + 1e-9).toBe(true)
+				expect(futosa <= def.Futosa).toBe(true)
+				expect(toumei >= 0 and toumei <= 1).toBe(true)
+				maeSaki, maeAto = saki, ato
+			end
+			-- 始めは先だけが進む（線が伸びる）
+			local saki, ato = HibanaHade.tobichiriOf(def, def.Okure / 2)
+			expect(saki > 0 and ato == 0).toBe(true)
+			local saki1, ato1, futosa1, toumei1 = HibanaHade.tobichiriOf(def, 1)
+			expect(saki1).toBeNear(1)
+			expect(ato1).toBeNear(1)
+			expect(futosa1).toBeNear(0)
+			expect(toumei1).toBeNear(1)
+			-- 範囲の外は端に収める
+			expect((HibanaHade.tobichiriOf(def, 2))).toBeNear(1)
+			expect(def.KyoriMijikai <= def.KyoriNagai).toBe(true)
+			expect(def.Nokori <= 0.2).toBe(true)
+		end
+		-- 締めの強い当たりは通常の段より多く長い。C4 の芯から散る火花は判定の半径 11 の半分より内で止まる
+		expect(SECTION.Tobichiri.Akusento.Kazu > SECTION.Tobichiri.Tsujo.Kazu).toBe(true)
+		expect(SECTION.Tobichiri.Akusento.KyoriNagai > SECTION.Tobichiri.Tsujo.KyoriNagai).toBe(true)
+		expect(SECTION.Tobichiri.Kemuri.KyoriNagai < 11 / 2).toBe(true)
+	end
+)
+
+test(
+	"飛び散る火花の向きは、攻撃の向きを右回りに左右・上へ回した単位ベクトル",
+	function()
+		local mae = v(0, 0, -1)
+		local same = HibanaHade.tobichiriMukiOf(mae, 0, 0)
+		expect(same.x).toBeNear(0)
+		expect(same.z).toBeNear(-1)
+		-- -Z を向いて右回りに 90 度は +X
+		local migi = HibanaHade.tobichiriMukiOf(mae, 90, 0)
+		expect(migi.x).toBeNear(1)
+		expect(migi.z).toBeNear(0)
+		local ue = HibanaHade.tobichiriMukiOf(v(3, 2, 0), 0, 90)
+		expect(ue.y).toBeNear(1)
+		local naname = HibanaHade.tobichiriMukiOf(v(1, 0, 1), 30, 20)
+		expect(vector.magnitude(naname)).toBeNear(1)
+		expect(naname.y).toBeNear(math.sin(math.rad(20)))
+		-- 水平の向きが無ければ -Z から回す
+		local nashi = HibanaHade.tobichiriMukiOf(v(0, 1, 0), 0, 0)
+		expect(nashi.z).toBeNear(-1)
+	end
+)

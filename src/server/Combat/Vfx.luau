@@ -10,8 +10,11 @@
 -- 命中の火花・C4 の煙玉・C6 の締めの衝撃には、派手な版（#49 の PM判断 2026-10-30 23:32。値は Config.luau の HibanaHade 節、
 -- 決め方は HibanaHade.luau）がある。workspace の Attribute の KisekiHade が false なら今までの見た目（hibanaMae・kemuriMae・
 -- shogekiMae）、nil か true なら派手な版を出す。派手な版の C4 の煙玉と C4 の締めの火花は、Attribute の KemuriChosei が false なら
--- 重なりを抑える前の版（#49 の PM判断 2026-10-31 11:45 の比較。Config の KemuriKyu）にする。出した数は workspace の Folder の
--- KogekiMitame の Attribute に書く（kazoeru）
+-- 重なりを抑える前の版（#49 の PM判断 2026-10-31 11:45 の比較。Config の KemuriKyu）にする。派手な版の命中の線は、Attribute の
+-- HibanaKata（#49 の PM判断 2026-11-01 08:58。HibanaHade.kataOf）で、Suji なら今までの筋・一閃・C4 の芯から散る筋・C6 の一閃を出し、
+-- Hikari（既定）と Tobichiri は出さずに光だけにして、締めの判定は判定ごとの最初の1体だけ強く光らせる。Tobichiri は火花の Model に
+-- 飛び散る火花の種類・位置・向きを書き、クライアントの HibanaController が外へ飛んで細りながら消える火花を描く。出した数は
+-- workspace の Folder の KogekiMitame の Attribute に書く（kazoeru）
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -623,6 +626,14 @@ function Vfx.hade(): boolean
 	return HibanaHade.hadeOf(workspace:GetAttribute(HibanaHade.ATTRIBUTE))
 end
 
+-- 派手な版の今の命中の線の版（workspace の Attribute の HibanaKata。無ければ既定の Hikari）
+function Vfx.kata(): HibanaHade.Kata
+	return HibanaHade.kataOf(workspace:GetAttribute(HibanaHade.KATA_ATTRIBUTE))
+end
+
+-- 締めの強い当たりをもう出した判定（判定ごとに最初の1体だけ。判定の表は当たった体で同じものを使う。弱い参照）
+local akusentoZumi: { [Hantei]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 -- 派手な版の C4 の煙玉と締めの火花が、重なりを抑えた版か（workspace の Attribute の KemuriChosei が false でなければ抑えた版）
 function Vfx.chosei(): boolean
 	return HibanaHade.choseiOf(workspace:GetAttribute(HibanaHade.CHOSEI_ATTRIBUTE))
@@ -633,7 +644,8 @@ end
 -- 引いた数）・Mae（今までの見た目の火花）・Osaeta（Hibana 節の上限で出さなかった当たり）・ShimeAtari（締めの判定で当てた数。
 -- 上限で火花を出さなかった分も含む）・Kemuri と KemuriShin と KemuriChosei（C4 の煙玉と、そのうち派手な版の炸裂の芯と、
 -- そのうち重なりを抑えた版）・Shogeki と ShogekiIssen（C6 の締めの衝撃と、そのうち派手な版の一閃）と、最後の火花の版（Hade）・
--- 技（Waza）・種類（Shurui。Tsujo・Shime・Mae）
+-- 技（Waza）・種類（Shurui。Tsujo・Shime・Mae）・命中の線の版（Kata）。Akusento（Hikari・Tobichiri の締めの強い当たり）と
+-- Tobichiri（飛び散る火花を書いた火花と C4 の煙玉）も数える
 local kirokuFolder: Folder? = nil
 local kirokuKazu: { [string]: number } = {
 	Hibana = 0,
@@ -648,6 +660,8 @@ local kirokuKazu: { [string]: number } = {
 	KemuriChosei = 0,
 	Shogeki = 0,
 	ShogekiIssen = 0,
+	Akusento = 0,
+	Tobichiri = 0,
 }
 
 local function kirokuOf(): Folder
@@ -698,9 +712,19 @@ end
 -- （HibanaHade.mukiOf。箱と直線は判定の向き、扇と球は攻撃元から体への向き）へ鋭く散る細い筋を出す。締めの判定（hantei.shime）
 -- なら、大きな芯に金の暈を重ね、金の長い筋を散らし、当たった体を傾けた一閃で横切る（判定の形の中だけ。HibanaHade.issenOf）。
 -- C4 の煙玉の締めは、重なりを抑えた版（chosei）なら芯を小さく短くして暈を出さない（HibanaHade.hibanaOf）。
--- 芯が先に消え、筋と一閃が少し残る。引いた一閃の長さを返す（引かなければ 0）
-local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei, chosei: boolean): number
-	local def = HibanaHade.hibanaOf(hantei.shime, hantei.mitame, chosei)
+-- 芯が先に消え、筋と一閃が少し残る。命中の線の版 kata が Suji でなければ、筋と一閃を出さず、締めの判定は強い当たり（akusento。
+-- 判定の最初の1体）だけ締めの芯と暈、ほかの体は小さい芯だけにする（HibanaHade.kataHibanaOf）。Tobichiri なら、飛び散る火花の
+-- 種類（Tobichiri）・芯の位置（Ichi）・攻撃の向き（Muki）を Attribute に書く。引いた一閃の長さを返す（引かなければ 0）
+local function hibanaHade(
+	model: Model,
+	moto: Vector3,
+	hantei: Hantei,
+	chosei: boolean,
+	kata: HibanaHade.Kata,
+	akusento: boolean
+): number
+	local def =
+		HibanaHade.kataHibanaOf(HibanaHade.hibanaOf(hantei.shime, hantei.mitame, chosei), kata, hantei.shime, akusento)
 	local center = model:GetPivot().Position
 	local position: Vector3 = Hibana.ichiOf(center, moto, HIBANA_OUT)
 	local muki: Vector3 = HibanaHade.mukiOf(hantei.shape.kind, hantei.origin.look, moto, center)
@@ -711,6 +735,13 @@ local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei, chosei: b
 	container:SetAttribute("Shurui", if hantei.shime then "Shime" else "Tsujo")
 	container:SetAttribute("Waza", hantei.waza)
 	container:SetAttribute("Shin", def.Shin)
+	container:SetAttribute("Kata", kata)
+	container:SetAttribute("Akusento", akusento and kata ~= "Suji")
+	if kata == "Tobichiri" then
+		container:SetAttribute("Tobichiri", HibanaHade.tobichiriKeyOf(hantei.shime, akusento))
+		container:SetAttribute("Ichi", position)
+		container:SetAttribute("Muki", muki)
+	end
 	hikari(container, Enum.PartType.Ball, Vector3.one * def.Shin, CFrame.new(position), def.ShinIro, 0, def.ShinNokori)
 	if def.Kasa > 0 then
 		local size = Vector3.one * def.Kasa
@@ -764,7 +795,12 @@ end
 -- 足もとの上に炸裂の芯（閃光が膨らんで消える）と、芯から外へ散る金の筋を一瞬出す。外の玉は今までと同じ秒で消し、敵を長く隠さない。
 -- 外の玉の縁・芯・筋は判定の半径の中（HibanaHade.kemuriOf）。値は chosei で、重なりを抑えた版（刃の体の周りに玉の縁を入れず、
 -- 玉を薄く、内の玉と芯を早く消す）か抑える前の版（HibanaHade.kemuriDefOf）。球でなければ何も出さずに false を返す
-local function kemuriHade(shape: HitShape.Shape, origin: HitShape.Origin, chosei: boolean): boolean
+local function kemuriHade(
+	shape: HitShape.Shape,
+	origin: HitShape.Origin,
+	chosei: boolean,
+	kata: HibanaHade.Kata
+): boolean
 	if shape.kind ~= "Sphere" then
 		return false
 	end
@@ -834,7 +870,15 @@ local function kemuriHade(shape: HitShape.Shape, origin: HitShape.Origin, chosei
 			Transparency = 1,
 		})
 	)
-	for index = 1, def.Suji do
+	-- 芯から散る筋は、命中の線の版が Suji のときだけ（Tobichiri は飛び散る火花をクライアントが描く。Hikari は出さない）
+	model:SetAttribute("Kata", kata)
+	if kata == "Tobichiri" then
+		model:SetAttribute("Tobichiri", "Kemuri")
+		model:SetAttribute("Ichi", kiten)
+		model:SetAttribute("Muki", forwardOf(origin))
+	end
+	local suji = if kata == "Suji" then def.Suji else 0
+	for index = 1, suji do
 		local angle = (index + math.random() * 0.4) / def.Suji * math.pi * 2
 		local age = KEMURI_SUJI_AGE[(index - 1) % #KEMURI_SUJI_AGE + 1]
 		local direction = (CFrame.Angles(0, angle, 0) * CFrame.Angles(math.rad(age), 0, 0)).LookVector
@@ -859,8 +903,9 @@ end
 
 -- 派手な版の締めの衝撃（C6 の締めの球）。判定の球の中心の足もとの地面に、太い金の輪を外の縁が判定の半径に来るまで広げ、
 -- 少し遅れて白い細い輪を後から追わせ、体の中心の高さに、正面に直交して左右へ延びる一閃（白い芯と金の淡い光）を出して細くしながら
--- 消す（輪と一閃は判定の半径の中。HibanaHade.shogekiOf）。球でなければ何も出さずに false と 0 を返す。出したら true と一閃の長さ
-local function shogekiHade(shape: HitShape.Shape, origin: HitShape.Origin): (boolean, number)
+-- 消す（輪と一閃は判定の半径の中。HibanaHade.shogekiOf）。一閃は命中の線の版 kata が Suji のときだけ出す。
+-- 球でなければ何も出さずに false と 0 を返す。出したら true と一閃の長さ（出さなければ 0）
+local function shogekiHade(shape: HitShape.Shape, origin: HitShape.Origin, kata: HibanaHade.Kata): (boolean, number)
 	if shape.kind ~= "Sphere" then
 		return false, 0
 	end
@@ -872,7 +917,8 @@ local function shogekiHade(shape: HitShape.Shape, origin: HitShape.Origin): (boo
 	model:SetAttribute("Radius", shape.radius)
 	model:SetAttribute("Hade", true)
 	model:SetAttribute("Soto", wa + def.Haba / 2)
-	model:SetAttribute("Issen", issen * 2)
+	model:SetAttribute("Issen", if kata == "Suji" then issen * 2 else 0)
+	model:SetAttribute("Kata", kata)
 	local tweens: { Tween } = {}
 	-- count 本の棒の輪を、半径 kara から made まで広げながら消す（okure 秒遅れて広げ始める）
 	local function waOf(
@@ -913,6 +959,13 @@ local function shogekiHade(shape: HitShape.Shape, origin: HitShape.Origin): (boo
 	local hajime = shape.radius * def.Hajime
 	waOf(def.Wa, def.Haba, hajime, wa, def.Iro, def.Toumei, 0)
 	waOf(def.Nami, def.NamiHaba, hajime / 2, nami, def.NamiIro, def.NamiToumei, def.NamiOkure)
+	if kata ~= "Suji" then
+		model.Parent = workspace
+		for _, played in tweens do
+			played:Play()
+		end
+		return true, 0
+	end
 	-- 一閃。X を正面に直交する左右の向きにして、体の中心の高さに置く
 	local forward = forwardOf(origin)
 	local frame = CFrame.lookAt(position, position + forward)
@@ -943,12 +996,16 @@ end
 function Vfx.kemuri(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 	local hade = Vfx.hade()
 	local chosei = Vfx.chosei()
-	local shown = if hade then kemuriHade(shape, origin, chosei) else kemuriMae(shape, origin)
+	local kata = Vfx.kata()
+	local shown = if hade then kemuriHade(shape, origin, chosei, kata) else kemuriMae(shape, origin)
 	if shown then
 		if hade then
 			kazoeru("KemuriShin")
 			if chosei then
 				kazoeru("KemuriChosei")
+			end
+			if kata == "Tobichiri" then
+				kazoeru("Tobichiri")
 			end
 		end
 		kazoeru("Kemuri")
@@ -965,7 +1022,7 @@ function Vfx.shogeki(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 		end
 		return shown
 	end
-	local shown, issen = shogekiHade(shape, origin)
+	local shown, issen = shogekiHade(shape, origin, Vfx.kata())
 	if shown then
 		if issen > 0 then
 			kazoeru("ShogekiIssen")
@@ -979,13 +1036,24 @@ end
 -- の側の火花を、派手な版（判定 hantei の締めかどうかで強さを分ける）か今までの見た目で出して数える
 function Vfx.hibana(model: Model, moto: Vector3, hantei: Hantei)
 	local hade = Vfx.hade()
+	local kata = Vfx.kata()
 	local shurui
 	if hade then
-		local issen = hibanaHade(model, moto, hantei, Vfx.chosei())
+		local akusento = HibanaHade.akusentoOf(hantei.shime, hantei.mitame, akusentoZumi[hantei] == true)
+		if akusento then
+			akusentoZumi[hantei] = true
+		end
+		local issen = hibanaHade(model, moto, hantei, Vfx.chosei(), kata, akusento)
 		shurui = if hantei.shime then "Shime" else "Tsujo"
 		kazoeru(shurui)
 		if issen > 0 then
 			kazoeru("Issen")
+		end
+		if akusento and kata ~= "Suji" then
+			kazoeru("Akusento")
+		end
+		if kata == "Tobichiri" then
+			kazoeru("Tobichiri")
 		end
 	else
 		hibanaMae(model, moto)
@@ -997,6 +1065,7 @@ function Vfx.hibana(model: Model, moto: Vector3, hantei: Hantei)
 	end
 	local folder = kirokuOf()
 	folder:SetAttribute("Hade", hade)
+	folder:SetAttribute("Kata", kata)
 	folder:SetAttribute("Waza", hantei.waza)
 	folder:SetAttribute("Shurui", shurui)
 	kazoeru("Hibana")
