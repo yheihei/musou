@@ -120,11 +120,11 @@ test(
 			Motions.sourceForAction(katanaId, "Attack", 1)
 		)
 		expect(Motions.actionLabelOf(katanaId, "GuardCounter")).toBe("Katana Attack 1")
-		-- 金鬼の1段目は振りかぶりが長いので、後半だけの専用の項目（同じクリップなので同じ ID）
+		-- 金鬼は1段目が横に払う回しなので、6段目の叩きつけの振り下ろしだけの専用の項目（同じクリップなので同じ ID）
 		local zanbato = Motions.MeshySources.Bukishu.Zanbato.GuardCounter :: Motions.MeshySource
 		expect(Motions.sourceForAction("KanaOni", "GuardCounter")).toBe(zanbato)
 		expect(Motions.actionLabelOf("KanaOni", "GuardCounter")).toBe("Zanbato GuardCounter")
-		expect(zanbato.clip).toBe(Motions.MeshySources.Bukishu.Zanbato.Attack[1].clip)
+		expect(zanbato.clip).toBe(Motions.MeshySources.Bukishu.Zanbato.Attack[6].clip)
 		expect(Motions.forAction("KanaOni", "GuardCounter", nil, "Bone")).toBe(Motions.BoneClips[zanbato.clip])
 		expect(Motions.forAction("KanaOni", "GuardCounter", nil, "R15")).toBe(0)
 		withMotion(Motions.Bukishu.Katana.Attack, 1, 101, function()
@@ -283,7 +283,7 @@ test(
 )
 
 test(
-	"同じクリップの項目の行動が続くとき（刀の逆袈裟と突き、刀セットのガードカウンターの後の1段目、ガードで受け直した硬直）は、前の行動と別のトラックで流し、1つの ID に2本まで読み込む",
+	"同じクリップの項目の行動が続くとき（刀の袈裟と逆袈裟、刀セットのガードカウンターの後の1段目、ガードで受け直した硬直）は、前の行動と別のトラックで流し、1つの ID に2本まで読み込む",
 	function()
 		-- 公開すると同じクリップの項目には同じ ID が入るので、クリップの番号を ID の代わりにして、MotionController の選び方をまねる
 		local function nagasu(characterId: string, actions: { { any } }): ({ any }, { [number]: { any } })
@@ -305,23 +305,23 @@ test(
 			end
 			return played, loaded
 		end
-		-- 刀の C1 と C2 は同じクリップ（Thrust_Slash の突きと斬り上げ）。通常攻撃から続くのは C(n+1) の順なので、ここでは
+		-- 刀の1段目と2段目は同じクリップ（Left_Slash の袈裟と逆袈裟）。通常攻撃から続くのは C(n+1) の順なので、ここでは
 		-- 行動のトラックの選び方だけを、続けて出した場合で確かめる
 		local katana = Motions.MeshySources.Bukishu.Katana
-		expect(katana.ChargeKogeki[1].clip).toBe(katana.ChargeKogeki[2].clip)
+		expect(katana.Attack[1].clip).toBe(katana.Attack[2].clip)
 		local played, loaded = nagasu("Sekishusai", {
-			{ "ChargeKogeki", 1 },
-			{ "ChargeKogeki", 2 },
+			{ "Attack", 1 },
+			{ "Attack", 2 },
 			{ "Attack", 3 },
-			{ "ChargeKogeki", 1 },
-			{ "ChargeKogeki", 2 },
+			{ "Attack", 1 },
+			{ "Attack", 2 },
 		})
 		expect(played[1] ~= played[2]).toBe(true)
-		expect(#loaded[katana.ChargeKogeki[1].clip]).toBe(2)
+		expect(#loaded[katana.Attack[1].clip]).toBe(2)
 		-- 前の版（1つの ID に1本）では、同じクリップの2つが同じトラックになって重ねて移れなかった
 		local single: { [number]: any } = {}
 		local function maeNoBan(step: number): any
-			local clip = (Motions.sourceForAction("Sekishusai", "ChargeKogeki", step) :: Motions.MeshySource).clip
+			local clip = (Motions.sourceForAction("Sekishusai", "Attack", step) :: Motions.MeshySource).clip
 			single[clip] = single[clip] or { clip = clip }
 			return single[clip]
 		end
@@ -721,7 +721,7 @@ test("取得元の項目は、今入っている ID と名前を持つ", functio
 			local katana = Motions.meshySlots("Katana")
 			expect(Motions.meshySlotLabel(katana[1])).toBe("Katana Attack 1")
 			expect(katana[2].id).toBe(777)
-			expect(katana[2].source.clip).toBe(240)
+			expect(katana[2].source.clip).toBe(97)
 			expect(Motions.meshySlotLabel(katana[13])).toBe("Katana JumpAttack")
 			local genin = Motions.meshySlots("Genin")
 			expect(Motions.meshySlotLabel(genin[5])).toBe("Genin Down")
@@ -916,6 +916,24 @@ local JIN_BONE_IDS = {
 	[190] = 113638869551575,
 	[3] = 107799197551386,
 	[132] = 95026332545386,
+	-- 2026-11-01 に公開した刀セットと奥義の 17 本（#141）
+	[4] = 110459143936476,
+	[91] = 99317155113461,
+	[97] = 128056119888542,
+	[99] = 138845170170243,
+	[102] = 105851122617297,
+	[105] = 121561380941731,
+	[125] = 79297112154727,
+	[128] = 99038457614314,
+	[148] = 96295102912754,
+	[149] = 98553658907080,
+	[157] = 98116576823376,
+	[178] = 70508506815853,
+	[189] = 104677605943963,
+	[202] = 87109319566535,
+	[221] = 80293612350358,
+	[241] = 97783311569653,
+	[242] = 97672653537279,
 }
 
 test(
@@ -1640,7 +1658,9 @@ local function expectBukiUtsu(characterId: string, bukishu: string, attackSpeed:
 						local before, after = knots[index - 1], knots[index]
 						local speed = (after.clip - before.clip) / (after.at - before.at)
 						if index == #knots then
-							expectSpeed(`{label} の戻り`, speed, AFTER_MIN, AFTER_MAX)
+							-- 金鬼の叩きつけはクリップの終わりが近いので、叩いたまま重く止まる
+							local omoku = bukishu == "Zanbato" and step == 6
+							expectSpeed(`{label} の戻り`, speed, if omoku then 0.25 else AFTER_MIN, AFTER_MAX)
 						else
 							expectSpeed(`{label} の準備か打つコマの間`, speed, BETWEEN_MIN, PREP_MAX)
 						end
@@ -1686,8 +1706,8 @@ test(
 		-- 12 項目のうち、同じ段で同じクリップなのは、地面へ叩きつける C6 くらいにする
 		expect(sameKatana <= 2).toBe(true)
 		expect(sameShuriken <= 2).toBe(true)
-		-- 重い大振りを主にする。回し払い・叩きつけ・跳んで回るクリップで 12 項目の半分以上
-		local omoi = { [238] = true, [127] = true, [397] = true }
+		-- 重い大振りを主にする。Reaping_Swing・Heavy_Hammer_Swing・Double_Blade_Spin・Weapon_Combo_2・Charged_Upward_Slash で半分以上
+		local omoi = { [99] = true, [128] = true, [91] = true, [241] = true, [221] = true }
 		local count = 0
 		for _, kind in { "Attack", "ChargeKogeki" } do
 			for _, source in (zanbato :: any)[kind] :: { Motions.MeshySource } do
@@ -1711,12 +1731,12 @@ test(
 				expect(kinshi[source.clip]).toBe(nil)
 			end
 		end
-		-- 右手の斬り・突き・斬り返しを 1〜4段目に、回転斬りと唐竹割りを 5・6段目に置く
+		-- 袈裟・逆袈裟・横薙ぎ・突きを 1〜4段目に、回転斬りと唐竹割りを 5・6段目に置く
 		local clips = {}
 		for step, source in katana.Attack do
 			clips[step] = source.clip
 		end
-		expect(clips).toEqual({ 219, 240, 133, 240, 216, 127 })
+		expect(clips).toEqual({ 97, 97, 202, 240, 105, 4 })
 	end
 )
 

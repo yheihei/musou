@@ -474,6 +474,8 @@ lune run kensho/meshy-rig/tools/jin_bundle <scratchpad>/copy.rbxl <scratchpad>/b
 
 クリップ編集の画面操作を通さずに、Meshy の GLB から骨の体の写しを Lune で組む。
 対象は刀セットと毒手裏剣・無刀取り・金遁のクリップで、残るのは公開（上の「刃の骨の体のクリップを公開する手順」の2行目から）だけになる。
+2026-11-01 に、できた `katana-bone.rbxl` の `ServerStorage.KoukaiMachi` の 17 本を本人のアカウントで公開した（#141。ID は `Motions.luau` の `BoneClips`。説明は `musou #141 #68 bone body clip, hips stripped`）。
+手順は前と同じで、右クリックのメニューは項目の数が変わることがあるので、「保存 / エクスポート」の位置を画面で確かめる（「パッケージに変換」が開いたら取り消して破棄する）。
 写しの rbxl から使うのは Hips の休息の向きと `AnimationRigData` で、Pose はすべて GLB から作る。
 
 ```bash
@@ -491,7 +493,7 @@ lune run kensho/meshy-rig/tools/glb_clips bundle <scratchpad>/copy.rbxl ~/musou-
 | `bundle` | テストプレイで一時 ID を試す本。`jin_bundle` と同じ形（`clip_bundle.luau` を共用） |
 
 `build` の写しは 17 本（丸ごと、30 コマ/秒）。
-対象の項目は `tools/honrai.luau` の本来の表で、`Motions.luau` の暫定の表（公開済みの 20 本の組み替え）は見ない。
+対象の項目は `tools/honrai.luau` の本来の表（`Motions.luau` の `MeshySources` と同じ）。
 腰の移動は表の `strip` のとおり抜く。
 `Katana Attack 4`（id240）・`Katana ChargeKogeki 2`（id240）・`Katana ChargeKogeki 4`（id397）・ジャンプ攻撃（id508）・起き上がり（id003）は、公開済みの写しの ID をそのまま使う。
 

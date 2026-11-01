@@ -1,6 +1,6 @@
 --!strict
 -- 石舟斎と金鬼の本来の表（#141 の PM判断 2026-11-01 16:07。理由と動きの言葉は docs/adr/0007）。
--- 公開待ちの 17 本を公開するまで、ゲームは Motions.luau の暫定の表で動く。glb_clips.luau はこの表で本を組み、公開の後は
+-- 17 本は 2026-11-01 に公開し、Motions.luau の MeshySources もこの表と同じ。区間を詰めたらどちらも直す。glb_clips.luau はこの表で本を組み、公開の後は
 -- Motions.luau の MeshySources の行をこの表へ替える。区間と打つコマは GLB の計算の見積もりで、公開の後に画面で詰める
 
 local Honrai = {}
@@ -28,18 +28,18 @@ Honrai.CLIPS = {
 
 -- 項目の行。公開済みのクリップの行もある（id240・id397・id508・id003）
 Honrai.ROWS = {
-	{ group = "Katana", item = "Attack", step = 1, clip = 97, from = 0.5, to = 1.1, strip = "xz", utsu = { 0.8 } },
+	{ group = "Katana", item = "Attack", step = 1, clip = 97, from = 0.56, to = 1.1, strip = "xz", utsu = { 0.8 } },
 	{ group = "Katana", item = "Attack", step = 2, clip = 97, from = 1.2, to = 1.8, strip = "xz", utsu = { 1.35 } },
 	{ group = "Katana", item = "Attack", step = 3, clip = 202, from = 1.2, to = 1.9, strip = "xz", utsu = { 1.47 } },
 	{ group = "Katana", item = "Attack", step = 4, clip = 240, from = 0.62, to = 1.05, strip = "xz", utsu = { 0.83 } },
 	{ group = "Katana", item = "Attack", step = 5, clip = 105, from = 1.2, to = 2.2, strip = "xz", utsu = { 1.6 } },
-	{ group = "Katana", item = "Attack", step = 6, clip = 4, from = 0.3, to = 1.7, strip = "xz", utsu = { 1.13 } },
+	{ group = "Katana", item = "Attack", step = 6, clip = 4, from = 0.5, to = 1.7, strip = "xz", utsu = { 1.13 } },
 	{
 		group = "Katana",
 		item = "ChargeKogeki",
 		step = 1,
 		clip = 242,
-		from = 0.2,
+		from = 0.25,
 		to = 1.7,
 		strip = "xz",
 		utsu = { 1.23 },
@@ -59,7 +59,7 @@ Honrai.ROWS = {
 		item = "ChargeKogeki",
 		step = 3,
 		clip = 102,
-		from = 0.3,
+		from = 0.4,
 		to = 2,
 		strip = "xz",
 		utsu = { 1.07 },
@@ -134,7 +134,7 @@ Honrai.ROWS = {
 		step = 3,
 		clip = 91,
 		from = 0.7,
-		to = 2,
+		to = 2.2,
 		strip = "xz",
 		utsu = { 1.1, 1.33, 1.5, 1.67 },
 	},
