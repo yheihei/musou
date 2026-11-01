@@ -30,13 +30,15 @@ local Vfx = {}
 
 -- 当てたと決めた判定（命中の火花の強さを決める。表は判定ごとに1つで、当たった体で同じものを使う）。
 -- shime は締めの判定か（HibanaHade.isShime）、waza は記録に書く技（「ChargeKogeki 6」の形）、mitame は判定の見た目
--- （C4 の煙玉 Kemuri の締めの火花の芯と暈を替える。HibanaHade.hibanaOf）
+-- （C4 の煙玉 Kemuri の締めの火花の芯と暈を替える。HibanaHade.hibanaOf）、kumi は締めの強い当たりを1つにまとめる組
+-- （同じプレイヤーの同じ技の1回の締め。C5 の3回目の8方向は8つの判定でも1組。無ければ判定ごと）
 export type Hantei = {
 	shape: HitShape.Shape,
 	origin: HitShape.Origin,
 	shime: boolean,
 	waza: string,
 	mitame: Config.Mitame?,
+	kumi: string?,
 }
 
 -- 扇を描く板の間隔（度）
@@ -619,8 +621,34 @@ function Vfx.hade(): boolean
 	return HibanaHade.hadeOf(workspace:GetAttribute(HibanaHade.ATTRIBUTE))
 end
 
--- 締めの強い当たりをもう出した判定（判定ごとに最初の1体だけ。判定の表は当たった体で同じものを使う。弱い参照）
+-- 締めの強い当たりをもう出した判定（判定ごとに最初の1体だけ。判定の表は当たった体で同じものを使う。弱い参照）と、
+-- もう出した組（Hantei.kumi。出した時刻。AKUSENTO_NOKORI 秒より古い組は次に数えるときに消す）
 local akusentoZumi: { [Hantei]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local akusentoKumi: { [string]: number } = {}
+local AKUSENTO_NOKORI = 5
+
+-- 判定 hantei の締めの当たりを強い当たりとして出したかと、出したと覚える
+local function akusentoZumiOf(hantei: Hantei): boolean
+	local kumi = hantei.kumi
+	if not kumi then
+		return akusentoZumi[hantei] == true
+	end
+	local now = os.clock()
+	for key, at in akusentoKumi do
+		if now - at > AKUSENTO_NOKORI then
+			akusentoKumi[key] = nil
+		end
+	end
+	return akusentoKumi[kumi] ~= nil
+end
+
+local function akusentoOboeru(hantei: Hantei)
+	akusentoZumi[hantei] = true
+	local kumi = hantei.kumi
+	if kumi then
+		akusentoKumi[kumi] = os.clock()
+	end
+end
 
 -- 派手な版の C4 の煙玉と締めの火花が、重なりを抑えた版か（workspace の Attribute の KemuriChosei が false でなければ抑えた版）
 function Vfx.chosei(): boolean
@@ -901,9 +929,9 @@ function Vfx.hibana(model: Model, moto: Vector3, hantei: Hantei)
 	local hade = Vfx.hade()
 	local shurui
 	if hade then
-		local akusento = HibanaHade.akusentoOf(hantei.shime, hantei.mitame, akusentoZumi[hantei] == true)
+		local akusento = HibanaHade.akusentoOf(hantei.shime, hantei.mitame, akusentoZumiOf(hantei))
 		if akusento then
-			akusentoZumi[hantei] = true
+			akusentoOboeru(hantei)
 		end
 		hibanaHade(model, moto, hantei, Vfx.chosei(), akusento)
 		shurui = if hantei.shime then "Shime" else "Tsujo"

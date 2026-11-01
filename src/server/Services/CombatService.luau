@@ -42,7 +42,8 @@
 --   15:45 の4。空振りには出さない）。火花は1人の攻撃につき Config.Hibana.Interval 秒の中で Max 回まで（Hibana.luau）。
 --   火花の派手な版（#49 の PM判断 2026-10-30 23:32。Config.HibanaHade）では、締めの判定（6段目と C1〜C6 の一番遅い判定。
 --   HibanaHade.shimeOf。行動の始めに、伸び縮みさせたタイムラインから決める）の当たりの火花を、通常の段より強く出す。
---   火花に判定の形と原点と技を渡し（Vfx.Hantei）、攻撃の向きと締めの一閃を判定の形の中に収める
+--   火花に判定の形と原点と技を渡し（Vfx.Hantei）、締めは同じ技の1回の締めで最初の1体だけ強く光らせる（kumi。#49 の
+--   PM判断 2026-11-01 09:40）
 -- - 負荷の記録の間だけ（#76。KotaiFukaService が setHanteiListener で登録する）、判定1つごとに、技・行動を始めた時刻・
 --   当てた数・倒した下忍の数を知らせる（遅れて届く当たりは、届き終えてから知らせる。当たり方は変えない）
 -- - ガードカウンター（#56 の PM判断 2026-10-24 13:34）は、ガードを押している間のチャージ攻撃がガードの成功の受付の窓に
@@ -343,8 +344,16 @@ local function doHit(
 		base = { position = base.position, look = look }
 	end
 	local origin = HitShape.rotate(base, hit.Yaw or 0)
-	local hantei: Vfx.Hantei =
-		{ shape = shape, origin = origin, shime = shime == true, waza = label or waza, mitame = hit.Mitame }
+	-- 締めの判定は、同じ技の1回の締め（C5 の8方向など、同じ時刻の判定がいくつあっても）で強い当たりを1つにまとめる組（kumi）
+	local kumi = if shime then `{player.UserId}:{hajime}:{waza}` else nil
+	local hantei: Vfx.Hantei = {
+		shape = shape,
+		origin = origin,
+		shime = shime == true,
+		waza = label or waza,
+		mitame = hit.Mitame,
+		kumi = kumi,
+	}
 	-- 判定に見た目（Mitame。#49）があれば技の仮エフェクトの代わりにそれを出し、出せなければ仮エフェクトを出す（二重に出さない）。
 	-- 斬る・蹴る判定は、クライアントが軌跡を引かない体なら仮エフェクトを出す
 	local mitame = hit.Mitame
