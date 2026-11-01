@@ -13,7 +13,8 @@
 -- - イベントシーンの役者の雛形（EventSceneService）も、組んだ体の写しで作る。EventSceneService.start は start より先に呼ばれ
 --   （init.server.luau）、組むのを待たずに雛形を作るので、組み終えたことを assembled で知らせ、待たない readyBodyOf で引かせる
 -- - 上忍と首領の個体の雛形（JoninKotaiService）も、readyBodyOf で引いた組んだ体の写しで作る（#143。出し入れを止めないよう待たない）。
---   倒れたときの寝かせ方と待機と移動のモーションは JoninKotaiService が受け持つ（keepHeightOnDeath と watchFall はプレイヤーだけ）
+--   倒れたときの寝かせ方と待機と移動のモーションは JoninKotaiService が受け持つ（keepHeightOnDeath と watchFall はプレイヤーだけ）。
+--   試験の上忍と首領の個体は、見た目を大きくした写しで出す（scaleBody）
 -- - 組めなかった型紙（メッシュを読めない・骨が足りないなど）は warn して、そのキャラクターは R15 の体で出す
 -- - 型紙の無いキャラクターは R15 の体のまま
 -- - 倒れた骨の体は、HumanoidRootPart が地面まで下りる分だけ、HumanoidRootPart と char1 の Weld を HipHeight まで持ち上げ、
@@ -34,6 +35,7 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
+local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Karada = require(ReplicatedStorage.Shared.Karada)
 local KaradaDown = require(ReplicatedStorage.Shared.KaradaDown)
@@ -152,6 +154,22 @@ end
 -- jibunDake なら窓口 SetKaradaDaiyaku の代役をたどらず、自分の型紙の体だけを返す（イベントシーンの役者）
 function KaradaService.readyBodyOf(characterId: string, jibunDake: boolean?): Model?
 	return bodies[if jibunDake then characterId else daiyaku[characterId] or characterId]
+end
+
+-- 組んだ体の写し model の見た目を scale 倍にする（試験の上忍と首領の個体。#143）。モデルの縮尺に掛けるので、モーションの移動の量と、
+-- 先に付けた武器と握りの位置も同じだけ大きくなる。HumanoidRootPart の大きさと HipHeight は戻し、char1 の足もとが地面に着くよう
+-- Weld を決め直す（立つ高さ・Hanno の standHeight・型の判定の上下の差を今の体と同じに保つ）。歩く速さは WalkSpeed と、
+-- 縮尺によらない歩きの寄せ（BoneIdoKasoku）で決まるので変わらない。ScaleTo が Weld と HipHeight に掛けるかによらず書き直す
+function KaradaService.scaleBody(model: Model, scale: number)
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	local part = model:FindFirstChild(Karada.PART) :: BasePart
+	local weld = root:FindFirstChildOfClass("Weld") :: Weld
+	local hipHeight, rootSize = humanoid.HipHeight, root.Size
+	model:ScaleTo(model:GetScale() * scale)
+	humanoid.HipHeight = hipHeight
+	root.Size = rootSize
+	weld.C0 = CFrame.new(0, -Karada.rootLiftOf(part.Size.Y, hipHeight, rootSize.Y), 0)
 end
 
 -- 骨の体 character が倒れたら、char1 を立っていたときの高さに残す（#139 の PM判断 2026-10-29 17:45 の
@@ -284,8 +302,10 @@ local function registerDebugCommands()
 			end
 			if source == "off" then
 				daiyaku[characterId] = nil
+				local character = Characters.get(characterId)
 				local own = if bodies[characterId]
 					then "次に出す体から自分の型紙の骨の体"
+					elseif character and character.shiken then "次に出す体から軍の下忍の型紙の骨の体"
 					else "組めた型紙が無いので、次に出す体から R15 の体"
 				return `{characterId} の代役をやめた（{own}）`
 			end

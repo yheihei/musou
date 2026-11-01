@@ -1,5 +1,8 @@
 --!strict
+local Characters = require("./Characters")
+local Config = require("./Config")
 local JoninKarada = require("./JoninKarada")
+local Karada = require("./Karada")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -99,5 +102,106 @@ test(
 
 		local hanno = readSource("src/server/Combat/Hanno.luau")
 		expect(string.find(hanno, "function Hanno.nekasu(body: Body, now: number)", 1, true) ~= nil).toBe(true)
+	end
+)
+
+test(
+	"試験の上忍と首領は、軍の下忍の型紙を借りる。ほかのキャラクターは借りない（#143）",
+	function()
+		local count = 0
+		for id, character in Characters.definitions do
+			if character.shiken then
+				count += 1
+				expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe("GeninFuma")
+				expect(JoninKarada.kariKaradaOf(id, "Mikatagun")).toBe("GeninIga")
+			else
+				expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe(nil)
+				expect(JoninKarada.kariKaradaOf(id, "Mikatagun")).toBe(nil)
+			end
+		end
+		expect(count > 0).toBe(true)
+		expect(JoninKarada.kariKaradaOf("Nobody", "Tekigun")).toBe(nil)
+	end
+)
+
+test("借りる型紙は assets/karada にある（#143）", function()
+	for _, id in Config.Appearance.ShikenKarada do
+		expect(testkit.readFile(`assets/karada/{id}.rbxmx`) ~= nil).toBe(true)
+	end
+end)
+
+test(
+	"見た目を大きくするのは試験の上忍と首領だけで、目安の 1.15〜1.25 の中（#143）",
+	function()
+		for id, character in Characters.definitions do
+			local scale = JoninKarada.scaleOf(id)
+			if character.shiken then
+				expect(scale >= 1.15 and scale <= 1.25).toBe(true)
+			else
+				expect(scale).toBe(1)
+			end
+		end
+		expect(JoninKarada.scaleOf("Nobody")).toBe(1)
+	end
+)
+
+test(
+	"大きくした体も、足もとが地面に着く（HipHeight と HumanoidRootPart は変えない。#143）",
+	function()
+		local hipHeight = Config.Appearance.BoneHipHeight
+		local rootHeight = Config.Appearance.BoneRootSize[2]
+		for _, partHeight in { 5, 5 * Config.Appearance.ShikenKaradaScale } do
+			local rootY = hipHeight + rootHeight / 2
+			local partY = rootY - Karada.rootLiftOf(partHeight, hipHeight, rootHeight)
+			expect(math.abs(partY - partHeight / 2) < 1e-6).toBe(true)
+		end
+	end
+)
+
+test(
+	"試験の上忍と首領の体の作り方（窓口の代役が優先、武器ごと大きくする、半径は R15。#143）",
+	function()
+		local kotai = readSource("src/server/Services/JoninKotaiService.luau")
+		-- 窓口の代役と自分の型紙の体を先に引き、無ければ軍の下忍の型紙
+		expect(
+			string.find(
+				kotai,
+				"KaradaService.readyBodyOf(id) or (if kari then KaradaService.readyBodyOf(kari) else nil)",
+				1,
+				true
+			) ~= nil
+		).toBe(true)
+		-- 武器は大きくする前に付けて一緒に大きくし、名札は大きくした後に付ける
+		local buki = string.find(kotai, "Appearance.attachBuki(model, id)", 1, true) :: number
+		local scale = string.find(kotai, "KaradaService.scaleBody(model, scale)", 1, true) :: number
+		local nafuda = string.find(kotai, "Appearance.attachNameTag(model, id)", 1, true) :: number
+		expect(buki ~= nil and scale ~= nil and nafuda ~= nil).toBe(true)
+		expect(buki < scale and scale < nafuda).toBe(true)
+		-- 当たりの半径は、個体の体（骨の体と武器）でなく、武器を持たない R15 の体で測る
+		expect(string.find(kotai, "model:GetExtentsSize()", 1, true)).toBe(nil)
+		expect(string.find(kotai, "r15:GetExtentsSize()", 1, true) ~= nil).toBe(true)
+		expect(string.find(kotai, "hankei = round(kotai.radius)", 1, true) ~= nil).toBe(true)
+
+		local karada = readSource("src/server/Services/KaradaService.luau")
+		-- HumanoidRootPart と HipHeight は戻し、char1 の足もとを合わせ直す
+		local scaleBody = string.match(karada, "function KaradaService%.scaleBody.-\nend\n") :: string
+		expect(scaleBody ~= nil).toBe(true)
+		for _, line in
+			{
+				"model:ScaleTo(model:GetScale() * scale)",
+				"humanoid.HipHeight = hipHeight",
+				"root.Size = rootSize",
+				"Karada.rootLiftOf(part.Size.Y, hipHeight, rootSize.Y)",
+			}
+		do
+			expect(string.find(scaleBody, line, 1, true) ~= nil).toBe(true)
+		end
+
+		-- 下忍の武器を持つキャラクターは、下忍と同じ握り
+		local appearance = readSource("src/shared/Appearance.luau")
+		expect(
+			string.find(appearance, "if bukiId == Buki.GENIN then\n\t\tAppearance.attachGeninBuki(model)", 1, true)
+				~= nil
+		).toBe(true)
 	end
 )

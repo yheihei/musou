@@ -943,6 +943,8 @@ export type AppearanceSection = {
 	BoneDownNeru: number,
 	BoneDownOkiru: number,
 	BoneDownYure: number,
+	ShikenKarada: { [string]: string },
+	ShikenKaradaScale: number,
 	BoneKotaiIdo: {
 		MoveThreshold: number,
 		IdleDelay: number,
@@ -4635,6 +4637,12 @@ local Config: Config = {
 		BoneDownOkiru = 0.6,
 		-- かける度合いを 0 から 1 まで動かす秒数（一気に変えない）。起き上がり（0.5 秒）の途中で腰が落ちないよう決めた仮の値
 		BoneDownYure = 0.12,
+		-- 試験の上忍と首領（Characters の shiken。人選が決まるまでの仮。#143）の骨の体（決まりは JoninKarada.luau）。
+		-- ShikenKarada は軍ごとに借りる下忍の型紙の ID（同じキャラクターがステージによって別の軍に付くので、軍で決める）。
+		-- ShikenKaradaScale は、下忍の群れに紛れないよう見た目を大きくする倍率（KaradaService.scaleBody）。目安 1.15〜1.25 の
+		-- 真ん中で決めた仮の値で、Studio で未確認
+		ShikenKarada = { Tekigun = "GeninFuma", Mikatagun = "GeninIga" },
+		ShikenKaradaScale = 1.2,
 		-- 骨の体の上忍と首領の個体（JoninKotaiService。#143）の待機と移動のモーションと歩き（決まりは JoninKarada.luau）。
 		-- NPC の体では Animate が動かないので、サーバーが Ninja パックの待機と走りを体の水平の速さで選んで流す。
 		-- MoveThreshold（この速さ（スタッド/秒）を超えたら走り）と RunSpeed（走りを等速で流したときに見合う歩く速さ）は

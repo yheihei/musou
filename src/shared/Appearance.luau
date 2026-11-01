@@ -339,6 +339,11 @@ end
 function Appearance.attachBuki(model: Model, characterId: string)
 	local character = Characters.get(characterId)
 	local bukiId = if character and character.bukiSouchaku ~= false then character.buki else nil
+	-- 下忍の武器を持つキャラクター（試験の上忍と首領。#143）は、下忍と同じ握りにする
+	if bukiId == Buki.GENIN then
+		Appearance.attachGeninBuki(model)
+		return
+	end
 	mountBuki(model, bukiId, if bukiId then boneMountOf(bukiId) else BONE_BUKI_MOUNT)
 end
 

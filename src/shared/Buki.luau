@@ -25,7 +25,7 @@ Buki.GRIP = "Grip"
 -- 武器のモデルの ID。NINJAMCP の武器の英名にする（酉花の毒の手裏剣と、下忍の忍者刀は NINJAMCP に無いので、ここで決めた名前）
 Buki.ids = { "Shuriken", "DokuShuriken", "Oodenta", "Gyuto", "Ninjato" }
 
--- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。キャラクターの武器ではないので、武器種（bukishuOf）は無い
+-- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。試験の上忍と首領も持つ（#143）。武器種（bukishuOf）は無い
 Buki.GENIN = "Ninjato"
 
 -- 武器の画面に出す名前

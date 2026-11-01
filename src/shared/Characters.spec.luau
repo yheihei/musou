@@ -50,6 +50,18 @@ test("武器はモデルのある武器で、武器種はキャラクターの�
 	end
 end)
 
+test("試験の上忍と首領は下忍と同じ武器を持ち、武器種は持たない（#143）", function()
+	local count = 0
+	for _, character in Characters.definitions do
+		if character.shiken then
+			count += 1
+			expect(character.buki).toBe(Buki.GENIN)
+			expect(character.bukishu).toBe(nil)
+		end
+	end
+	expect(count > 0).toBe(true)
+end)
+
 test(
 	"M1 の4人の武器は刃が手裏剣、酉花が毒の手裏剣、石舟斎が大典太、金鬼が牛刀",
 	function()

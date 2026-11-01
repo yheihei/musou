@@ -8,7 +8,11 @@
 -- - NPC の体では Animate（LocalScript）が動かないので、骨の体の個体の待機と移動はサーバーが流す（idoOf）。R15 の仮の見た目の
 --   個体は今までどおり流さない（待機の姿のまま）。骨の体は流さないと型紙の姿（腕を広げた形）のまま立つ
 -- - 骨の体はモデルの縮尺で Humanoid の歩きの加速と減速が弱まる（KaradaIdo）ので、個体の水平の速さも寄せる（yoseSakiOf）
+-- - 試験の上忍と首領は型紙が無いので、人選が決まるまでの仮の体として軍の下忍の型紙を借り（kariKaradaOf）、群れに紛れないよう
+--   見た目を大きくする（scaleOf）。窓口 SetKaradaDaiyaku の代役が既定より優先
 
+local Characters = require("./Characters")
+local Config = require("./Config")
 local KaradaIdo = require("./KaradaIdo")
 local Motions = require("./Motions")
 
@@ -19,6 +23,21 @@ local JoninKarada = {}
 function JoninKarada.templateKeyOf(gun: string, characterId: string, karada: string?): string
 	local key = `{gun}/{characterId}`
 	return if karada then `{key}:{karada}` else key
+end
+
+-- キャラクター characterId が軍 gun で自分の型紙の体の代わりに借りる型紙の ID。試験の上忍と首領だけで、ほかは nil（#143）
+function JoninKarada.kariKaradaOf(characterId: string, gun: string): string?
+	local character = Characters.get(characterId)
+	if not character or not character.shiken then
+		return nil
+	end
+	return Config.Appearance.ShikenKarada[gun]
+end
+
+-- キャラクター characterId の骨の体の見た目の倍率（KaradaService.scaleBody に渡す）。試験の上忍と首領だけ大きくし、ほかは 1（#143）
+function JoninKarada.scaleOf(characterId: string): number
+	local character = Characters.get(characterId)
+	return if character and character.shiken then Config.Appearance.ShikenKaradaScale else 1
 end
 
 -- 骨の体の個体に流す待機と移動のモーション（Motions.LocomotionAnimations の項目。"Idle" か "Run"）。current は今流している項目、

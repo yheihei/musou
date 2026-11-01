@@ -2541,6 +2541,8 @@ local SNAPSHOT = {
 		BoneDownNeru = 0.2,
 		BoneDownOkiru = 0.6,
 		BoneDownYure = 0.12,
+		ShikenKarada = { Tekigun = "GeninFuma", Mikatagun = "GeninIga" },
+		ShikenKaradaScale = 1.2,
 		BoneKotaiIdo = {
 			MoveThreshold = 0.75,
 			IdleDelay = 0.3,

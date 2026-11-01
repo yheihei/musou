@@ -5,7 +5,7 @@
 -- 能力値は Config.luau にキャラクター ID ごとに置く。
 -- NPC の上忍と首領は、ステージの人選が決まったら足す。
 -- 本作の試験用の NPC（試験用ステージで使い、伊賀第1ステージの仮版も人選の確定まで流用する）は、
--- ID を Shiken で始め、shiken を true にする。
+-- ID を Shiken で始め、shiken を true にする。武器は下忍と同じ忍者刀（体は軍の下忍の型紙。JoninKarada.luau。#143）。
 -- 戦場の上忍と首領の名前（senjoNameOf。#119）は、軍と役目の短い表記を頭に付け、色を見なくても名前だけで所属を言い分けさせる。
 -- 表記は実際の軍（配置の部隊の軍とステージの首領の軍）から決め、クランや番号から推し量らない。
 -- プレイヤーの名前・操作キャラクターの名札・台詞の話者・出撃前の画面は、表示名（displayName）のまま出す。
@@ -111,6 +111,7 @@ local definitions: { [string]: Character } = {
 		displayName = "試験の首領",
 		clan = "Fuma",
 		playable = false,
+		buki = "Ninjato",
 		shiken = true,
 		initial = "首",
 	},
@@ -119,6 +120,7 @@ local definitions: { [string]: Character } = {
 		displayName = "試験の上忍1",
 		clan = "Fuma",
 		playable = false,
+		buki = "Ninjato",
 		shiken = true,
 		initial = "一",
 		bango = "1",
@@ -128,6 +130,7 @@ local definitions: { [string]: Character } = {
 		displayName = "試験の上忍2",
 		clan = "Fuma",
 		playable = false,
+		buki = "Ninjato",
 		shiken = true,
 		initial = "二",
 		bango = "2",
@@ -137,6 +140,7 @@ local definitions: { [string]: Character } = {
 		displayName = "試験の上忍3",
 		clan = "Iga",
 		playable = false,
+		buki = "Ninjato",
 		shiken = true,
 		initial = "三",
 		bango = "3",
@@ -147,6 +151,7 @@ local definitions: { [string]: Character } = {
 		displayName = "試験の上忍4",
 		clan = "Fuma",
 		playable = false,
+		buki = "Ninjato",
 		shiken = true,
 		initial = "四",
 		bango = "4",
@@ -156,6 +161,7 @@ local definitions: { [string]: Character } = {
 		displayName = "試験の上忍5",
 		clan = "Fuma",
 		playable = false,
+		buki = "Ninjato",
 		shiken = true,
 		initial = "五",
 		bango = "5",

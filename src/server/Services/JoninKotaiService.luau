@@ -15,6 +15,9 @@
 --   HipHeight は組んだときの値のまま）。骨の体はテクスチャのままで、敵軍の軍の色で塗らない（敵味方は名札の文と軍の色の体力バーと
 --   予備動作の光の色で見分ける）。雛形の鍵には組んだ体の型紙の ID を足し（JoninKarada.templateKeyOf）、代役を替えるか外したら
 --   次に出す個体から別の雛形にする。決まりは ReplicatedStorage.Shared.JoninKarada。
+--   試験の上忍と首領は型紙が無いので、代役が無ければ軍の下忍の型紙の体を借り、武器（下忍と同じ忍者刀）ごと見た目を大きくして出す
+--   （JoninKarada.kariKaradaOf・scaleOf、KaradaService.scaleBody。#143）。組めていなければ R15 の仮の見た目に武器。
+--   当たりの半径は、体と武器で型の判定と押し戻しを変えないよう、武器を持たない R15 の体の大きさで測る（r15Hankei）。
 --   骨の体の個体は、Animate が動かない NPC の体なので、待機と移動のモーション（Ninja パックの待機と走り）をサーバーが体の
 --   水平の速さで選んで流す（JoninKarada.idoOf。反応の最中と倒れた体は待機）。歩きの加速と減速はモデルの縮尺で弱まるので、
 --   物理を進める前に水平の速さを寄せる（JoninKarada.yoseSakiOf・KaradaIdo.yose）。立っているところで倒れたら、その場に寝かせる
@@ -144,6 +147,7 @@
 --   戻す点がその個体の軍を止める落石の岩の並びの中なら、戻す前にいた側の岩の外へ寄せる
 
 local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -371,6 +375,8 @@ local folder: Folder
 -- 軍とキャラクター ID（「Tekigun/ShikenJonin1」。骨の体は組んだ体の型紙の ID を足した「Tekigun/ShikenJonin1:Jin」。
 -- JoninKarada.templateKeyOf）から引く、個体の雛形（名札と武器まで付けたもの）
 local templates: { [string]: Model } = {}
+-- 個体の当たりの半径（型の判定の相手の半径と Hanno の押し戻し。measureR15Hankei が測る）
+local r15Hankei: number? = nil
 -- キャラクター ID から引く、地面が見つからず出せなかった時刻（os.clock）
 local spawnFailedAt: { [string]: number } = {}
 -- キャラクター ID から引く、出ている個体（倒れて消えるのを待つ個体を含む）
@@ -744,23 +750,42 @@ local function ochita(kotai: Kotai): boolean
 end
 
 -- 骨の体の個体の雛形。組んだ骨の体 body の写しに、名札と武器を付ける（EventSceneService の役者の雛形と同じ。ApplyDescription は
--- 当てないので、HipHeight は組んだときの値のまま）。テクスチャのままで、軍の色では塗らない（#143）
+-- 当てないので、HipHeight は組んだときの値のまま）。テクスチャのままで、軍の色では塗らない（#143）。
+-- 武器は大きくする前に付けて体と一緒に大きくし、名札は大きくした後に付ける（頭の骨からの高さは今の体と同じ）
 local function honeTemplateOf(id: string, body: Model): Model
 	local model = body:Clone()
 	model.Name = id
 	model:SetAttribute("CharacterId", id)
 	model:SetAttribute(KARADA_ATTRIBUTE, body.Name)
-	Appearance.attachNameTag(model, id)
 	Appearance.attachBuki(model, id)
+	local scale = JoninKarada.scaleOf(id)
+	if scale ~= 1 then
+		KaradaService.scaleBody(model, scale)
+	end
+	Appearance.attachNameTag(model, id)
 	return model
+end
+
+-- 武器を持たない R15 の体の大きさから、個体の当たりの半径（r15Hankei）を1回だけ測る。キャラクターで色しか変わらない
+local function measureR15Hankei(id: string)
+	if r15Hankei then
+		return
+	end
+	local r15 = Players:CreateHumanoidModelFromDescription(Appearance.describe(id), Enum.HumanoidRigType.R15)
+	local size = r15:GetExtentsSize()
+	r15:Destroy()
+	r15Hankei = math.max(size.X, size.Z) / 2
 end
 
 -- 軍 gun のキャラクターの個体の雛形。初めて出すときに作る。敵軍は胴と腕を軍の色（Colors.Body）で塗る（#142）。
 -- 軍ごとに分けるので、同じキャラクターが別のステージで別の軍に付いても、前の軍の色の雛形を使わない。
 -- 骨の体を組み終えたキャラクター（代役を含む）は、組んだ体の写しで作る（#143）。組むのを待たない（readyBodyOf。待つと出し入れが
--- 止まる）ので、起動の直後でまだ組んでいる途中なら R15 の仮の見た目で出し、組み終えた後に出す個体から骨の体にする
+-- 止まる）ので、起動の直後でまだ組んでいる途中なら R15 の仮の見た目で出し、組み終えた後に出す個体から骨の体にする。
+-- 試験の上忍と首領は、窓口の代役も自分の型紙の体も無ければ、軍の下忍の型紙の体を借りる
 local function templateOf(id: string, gun: Gun.Gun): Model
-	local body = KaradaService.readyBodyOf(id)
+	measureR15Hankei(id)
+	local kari = JoninKarada.kariKaradaOf(id, gun)
+	local body = KaradaService.readyBodyOf(id) or (if kari then KaradaService.readyBodyOf(kari) else nil)
 	local key = JoninKarada.templateKeyOf(gun, id, if body then body.Name else nil)
 	local template = templates[key]
 	if not template then
@@ -813,7 +838,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 	-- 骨の体の個体は、雛形に付けた組んだ体の型紙の ID を覚える（待機と移動と歩きの寄せ。#143）
 	local karada = model:GetAttribute(KARADA_ATTRIBUTE)
 	local hone = if type(karada) == "string" then karada else nil
-	local size = model:GetExtentsSize()
+	local hankei = r15Hankei :: number
 	local reaction = Config.EnemyReaction
 	local id = jonin.id
 	local kotai: Kotai = {
@@ -822,14 +847,14 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		model = model,
 		humanoid = humanoid,
 		root = root,
-		radius = math.max(size.X, size.Z) / 2,
+		radius = hankei,
 		body = Hanno.newBody(model, humanoid, root, {
 			scale = reaction.JoninScale,
 			-- 地上の通常の当たりでは、のけぞりの窓でのけぞるか踏ん張るかを決める（#99 の PM判断 2026-10-30）
 			hirumi = if jonin.shuryo then Config.Hirumi.Shuryo else Config.Hirumi.Jonin,
 			-- のけぞったら小さく押し戻す（#99 の PM判断 2026-10-23）
 			pushDistance = reaction.JoninFlinchPush,
-			radius = math.max(size.X, size.Z) / 2,
+			radius = hankei,
 			onFell = function()
 				onFell(id)
 			end,
@@ -1856,7 +1881,8 @@ local function registerDebugCommands()
 			.. "最後に当てた型の結果・最後に出した型の踏み込み fumikomi（計画 keikaku・打ち切った距離 kyoka・動いた距離 ugoita・"
 			.. "打ち切った理由 riyu・向き直った角度 tsuibi・狙いを固定したか kotei・終えたか owari）・"
 			.. "骨の体の個体なら組んだ体の型紙の ID karada（代役なら借りた型紙。#143）と流している待機と移動のモーション ido"
-			.. "（Idle・Run）と被弾の反応のモーション hannoMotion（Flinch・Knockback・Launch・Down・GetUp））を JSON で返す",
+			.. "（Idle・Run）と被弾の反応のモーション hannoMotion（Flinch・Knockback・Launch・Down・GetUp）、"
+			.. "当たりの半径 hankei（武器を持たない R15 の体で測る。#143））を JSON で返す",
 		function()
 			local points = memberPoints()
 			local now = os.clock()
@@ -1903,6 +1929,7 @@ local function registerDebugCommands()
 					seme = if EnemyService.semeKazuOf(id) > 0 then EnemyService.semeKazuOf(id) else nil,
 					motion = motion,
 					karada = kotai.hone,
+					hankei = round(kotai.radius),
 					ido = if kotai.ido then kotai.ido.item else nil,
 					hannoMotion = if kotai.ido then kotai.ido.hannoItem else nil,
 					fumikomi = fumikomiOf(kotai),
