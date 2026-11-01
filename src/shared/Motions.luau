@@ -233,7 +233,9 @@ Motions.Ougi = {
 -- クリップ編集で読み込んだ元クリップの写しを丸ごと公開した ID を入れる。写しは縮尺を掛けず、腰の移動だけを MeshySources の
 -- strip のとおり MeshyRig.stripRoot で抜いたもの。0 の項目は骨の体では流さず、R15 の体の ID に代えない
 -- （#16 の PM判断 2026-10-29 17:45）。刃の手裏剣セットと火遁は 2026-10-30 に本人のアカウントで公開した（#139。
--- 名前は Jin_Bone_idNNN_…。kensho/meshy-rig/README.md）。同じクリップの項目には同じ ID を入れる。刀セットとほかの奥義はまだ 0
+-- 名前は Jin_Bone_idNNN_…。kensho/meshy-rig/README.md）。同じクリップの項目には同じ ID を入れる。
+-- 骨はどの体も同じ名前の 24 本なので、公開した写しは石舟斎と金鬼の骨の体にもそのまま流せる。刀セットの ID は、取得元の行の
+-- クリップから MeshySources の後で引く（boneMotionsOf。行と ID を食い違わせない）。毒手裏剣はまだ 0
 Motions.BoneBukishu = {
 	Shuriken = {
 		Attack = {
@@ -261,7 +263,6 @@ Motions.BoneBukishu = {
 		Down = 113638869551575, -- id190
 		GetUp = 107799197551386, -- id003
 	},
-	Katana = emptyBukishu(),
 } :: { [string]: BukishuMotions }
 
 -- 酉花の毒の武器種（#141 の PM判断 2026-11-01 16:07）。公開済みの手裏剣セットの写しを、腕で振り撒く並びに組み替えたもの。
@@ -299,9 +300,35 @@ end
 Motions.BoneOugi = {
 	Katon = 95026332545386, -- id132
 	PoisonShuriken = 87894644651004, -- id397（跳んで回りながら撒く。#141 の暫定。公開済みの写し）
-	MutoDori = 0,
+	MutoDori = 87894644651004, -- id397（MeshySources.Ougi の暫定の行と同じクリップ）
 	Kinton = 0,
 } :: { [string]: number }
+
+-- 骨の体の写しを公開したクリップの ID（Meshy の番号ごと。2026-10-30 に公開した 20 本で、BoneBukishu.Shuriken と BoneOugi.Katon の
+-- 値と同じ）。id508 だけ腰の移動をすべて抜いた写し（ジャンプ攻撃の行の strip と同じ）、ほかは水平の移動だけを抜いた写し。
+-- 公開待ちのクリップを公開したら、ここへ足して取得元の行を docs/adr/0007 の本来の表へ替える
+Motions.BoneClips = {
+	[3] = 107799197551386,
+	[127] = 97281595401092,
+	[132] = 95026332545386,
+	[133] = 81932335635513,
+	[138] = 83282513615268,
+	[140] = 78867051143299,
+	[179] = 85903419247934,
+	[190] = 113638869551575,
+	[200] = 121482684551763,
+	[206] = 77113267913567,
+	[216] = 102184450908120,
+	[218] = 101161871524901,
+	[219] = 90499071884960,
+	[238] = 119621813074345,
+	[240] = 129623564187308,
+	[384] = 131749452150575,
+	[393] = 78255828474738,
+	[397] = 87894644651004,
+	[422] = 72988271987070,
+	[508] = 117207442500271,
+} :: { [number]: number }
 
 -- 体の並び（窓口と検証で体を確かめるときに使う）
 Motions.BODIES = { "R15", "Bone" } :: { Body }
@@ -323,7 +350,7 @@ Motions.Kata = {
 	Senpu = { action = "ChargeKogeki", step = 4 }, -- 回転斬り
 	Shurikenuchi = { action = "Attack", step = 3 }, -- 横薙ぎ（手裏剣セットは手裏剣を投げる段）
 	Daichiwari = { action = "ChargeKogeki", step = 6 }, -- 大上段から斬り下ろす
-	Shogekiha = { action = "ChargeKogeki", step = 1 }, -- 溜めてから突進して斬る
+	Shogekiha = { action = "ChargeKogeki", step = 1 }, -- 溜めてから突進して突く
 } :: { [string]: KataMotion }
 
 -- 武器種の決まっていない NPC（試験用の上忍と首領など）が、型のモーションを引く武器種
@@ -406,39 +433,24 @@ local GENIN_PRIORITIES: { [string]: GeninPriority } = {
 -- 使う Meshy のモーションライブラリのクリップ。名前と長さは、fal の rigging/multi-animation の応答の GLB から読んだ値（2026-10-13）
 Motions.MeshyClips = {
 	[3] = { name = "Arise", length = 1.867 },
-	[4] = { name = "Attack", length = 2.833 },
 	[7] = { name = "BeHit_FlyUp", length = 1.533 },
-	[91] = { name = "Double_Blade_Spin", length = 5.7 },
-	[97] = { name = "Left_Slash", length = 3.2 },
-	[99] = { name = "Reaping_Swing", length = 5.933 },
-	[102] = { name = "Sword_Judgment", length = 4.367 },
-	[105] = { name = "Triple_Combo_Attack", length = 4.367 },
 	[125] = { name = "Charged_Spell_Cast", length = 2.7 },
 	[127] = { name = "Charged_Ground_Slam", length = 3.033 },
-	[128] = { name = "Heavy_Hammer_Swing", length = 1.867 },
 	[132] = { name = "mage_soell_cast_3", length = 3.367 },
 	[133] = { name = "mage_soell_cast_4", length = 2.233 },
 	[138] = { name = "Block1", length = 3.5 },
 	[140] = { name = "Block3", length = 1.533 },
-	[148] = { name = "Sword_Parry_Backward", length = 1.367 },
-	[149] = { name = "Two_Handed_Parry", length = 1.367 },
-	[157] = { name = "Stand_Dodge_1", length = 1.3 },
-	[178] = { name = "Hit_Reaction", length = 1.667 },
 	[179] = { name = "Hit_Reaction_1", length = 1.233 },
 	[182] = { name = "Shot_and_Blown_Back", length = 2.7 },
 	[189] = { name = "dying_backwards", length = 2.233 },
 	[190] = { name = "Knock_Down_1", length = 3.3 },
 	[200] = { name = "Punch_Combo_1", length = 2.233 },
-	[202] = { name = "Weapon_Combo_1", length = 3.533 },
 	[206] = { name = "Spartan_Kick", length = 1.433 },
 	[216] = { name = "Lunge_Spin_Kick", length = 1.667 },
 	[218] = { name = "Step_in_High_Kick", length = 1.333 },
 	[219] = { name = "Right_Hand_Sword_Slash", length = 1.533 },
-	[221] = { name = "Charged_Upward_Slash", length = 3.2 },
 	[238] = { name = "Axe_Spin_Attack", length = 2.533 },
 	[240] = { name = "Thrust_Slash", length = 3.033 },
-	[241] = { name = "Weapon_Combo_2", length = 4.533 },
-	[242] = { name = "Charged_Slash", length = 2.233 },
 	[384] = { name = "Quick_Step_and_Spin_Dodge", length = 1.2 },
 	[393] = { name = "baseball_pitching", length = 4 },
 	[397] = { name = "360_Power_Spin_Jump", length = 3.067 },
@@ -483,6 +495,8 @@ end
 --   戻りは等速に近くなる。from は振りかぶり・溜め・構えが残る所、to は振り抜いた後か戻り切って手足が止まる所にする。
 --   速さ（クリップの秒 ÷ 行動の秒）の目安は、準備と打つコマの間が 5 以下、戻りが 0.6〜3（Motions.spec.luau で確かめる）。
 --   流すのは自分の行動（MotionController が KogekiYotei の判定の時刻を渡す）だけで、上忍と首領の型は今までどおり等速
+-- - 武器を持つ体の打つコマ（#141）は、手足の先でなく切っ先（手の骨から Buki.boneNigiri の向きへ刃の長さ）が正面を通るコマで
+--   見積もる。払いでは切っ先が手より遅れて正面を通る（id219 は手が 0.57、刀の切っ先が 0.62）
 Motions.MeshySources = {
 	Bukishu = {
 		-- 手裏剣セット（刃・酉花）。#67（攻撃）・#120（防御・被弾）
@@ -570,38 +584,53 @@ Motions.MeshySources = {
 			Down = meshy(190, 0.5, 2.4),
 			GetUp = meshy(3, 0, 1.867),
 		},
-		-- 刀セット（石舟斎・金鬼）。#68（攻撃）・#121（防御・被弾）
+		-- 刀セット（石舟斎）。#68（攻撃）・#121（防御・被弾）。#141 の PM判断 2026-11-01 16:07 で、公開済みの 20 本から作った暫定の表
+		-- （本来の表は docs/adr/0007。公開待ちの 17 本が公開されたら替える）。打つコマは GLB の右手と切っ先（手の骨から刃の向き
+		-- Buki.boneNigiri の Oodenta に 3.9 スタッド）の位置で、切っ先が正面を通る・前へ伸び切る・地面へ届くコマ（画面では未確認）
 		Katana = {
 			Attack = {
-				meshy(97, 0.3, 1.4), -- 袈裟斬り。振りかぶって斜めに斬り下ろす
-				meshy(97, 1.9, 2.8), -- 逆袈裟。同じクリップの斬り返し
-				meshy(99, 3.3, 4.3), -- 横薙ぎ。クリップの終わりの横の払い
-				meshy(240, 0.1, 0.9), -- 踏み込んで突く。同じクリップの前半の突き
-				meshy(105, 1.2, 2.2), -- 回転斬り。跳んで回って斬る
-				meshy(4, 0.3, 1.7), -- 唐竹割り。両手で振りかぶって真下へ斬る
+				-- 袈裟斬り。切っ先が右の後ろから右を回り、正面（0.62）を通って左へ振り抜くまで
+				meshy(219, 0.4, 0.84, nil, { 0.62 }),
+				-- 逆袈裟。切っ先が左から正面（1.53）を通って右上へ斬り上げ、右で止まるまで
+				meshy(240, 1.42, 1.83, nil, { 1.53 }),
+				-- 横薙ぎ。切っ先を高くしたまま、右の後ろから正面（0.66）を通って左へ払うまで
+				meshy(133, 0.5, 1.07, nil, { 0.66 }),
+				-- 踏み込んで突く。右手を引いた所から、まっすぐ前へ伸び切り（0.83）、手首を返し始めるまで
+				meshy(240, 0.62, 1.05, nil, { 0.83 }),
+				-- 回転斬り。左足を軸に回り始めた所から、切っ先が後ろを通り（1.05）、一周して正面で構えるまで
+				meshy(216, 0.72, 1.6, nil, { 1.05 }),
+				-- 唐竹割り。右手を頭の上に上げた所から、膝をついて切っ先が地面へ届き（1.75）、立ち上がり始めるまで
+				meshy(127, 1.4, 2.6, nil, { 1.75 }),
 			},
 			ChargeKogeki = {
-				meshy(242, 0.2, 1.7), -- C1 溜めてから斬る
-				meshy(221, 0.3, 2), -- C2 屈んで溜めてから斬り上げる
-				meshy(102, 0.3, 2), -- C3 跳び上がってから斬り下ろして着地する
-				meshy(91, 0.3, 1.9), -- C4 跳んで回る回転斬り
-				meshy(241, 0.4, 4), -- C5 乱れ斬りの後に斬り払う
-				meshy(128, 0, 1.867), -- C6 大上段から地面まで振り下ろす
+				-- C1 右手を引いて溜めた所から、前へ伸び切り（0.83）、手首を返すまで
+				meshy(240, 0.25, 1.18, nil, { 0.83 }),
+				-- C2 逆袈裟の後半。切っ先が左の低い所から正面を通り、右上へ斬り上げ（1.56）、頭の高さへ戻るまで
+				meshy(240, 1.42, 2.2, nil, { 1.56 }),
+				-- C3 踏み切りから、宙で切っ先を前へ落とし（0.33。最初の判定）、追い打ちの3回は宙で構えた間に出て、着地するまで
+				meshy(422, 0, 1.03, nil, { 0.33 }),
+				-- C4 回り始めから、切っ先が低く正面を通り（0.99）、右手を前の上へ上げるまで
+				meshy(397, 0.8, 1.4, nil, { 0.99 }),
+				-- C5 右手で2回叩き下ろす間（0.88・1.37）に切っ先が頭の上を回る。締めの払いは2回目の叩き下ろし
+				meshy(200, 0.4, 2, nil, { 0.62, 0.75, 0.88, 1, 1.12, 1.37 }),
+				-- C6 右手を上げて溜めた所から、膝をついて切っ先が地面へ届き（1.75）、立ち上がるまで
+				meshy(127, 0.9, 3.033, nil, { 1.75 }),
 			},
-			JumpAttack = meshy(102, 0.9, 1.9, "all"), -- 落ちながら斬り下ろして着地する（C3 と同じクリップの後半）
-			Guard = meshy(149, 0, 1.367), -- 両手で刀を横に構える（くり返す）
-			GuardHit = meshy(148, 0, 1.367),
-			KinkyuKaihi = meshy(157, 0, 1.3), -- 横へ踏み出してかわす
-			Flinch = meshy(178, 0, 0.9),
-			Down = meshy(189, 0.3, 2.2), -- 後ろへ倒れて仰向けになる
-			GetUp = meshy(3, 0, 1.867),
+			JumpAttack = meshy(508, 0.3, 1.5, "all"), -- 急降下して着地する。着地の構えまで
+			Guard = meshy(138, 0, 3.5), -- 両腕を上げた構え（くり返す）
+			GuardHit = meshy(140, 0.4, 1.1), -- 構えたまま受けてのけぞる
+			KinkyuKaihi = meshy(384, 0, 1.2), -- 素早く踏み出して回る（向きを変えずに方向へ動くので転がらない）
+			Flinch = meshy(179, 0, 0.8),
+			Down = meshy(190, 0.5, 2.4), -- 蹴られて仰向けに倒れる
+			GetUp = meshy(3, 0, 1.867), -- 仰向けから起き上がる
 		},
 	},
 	-- 奥義。#120（火遁・毒手裏剣）・#121（無刀取り・金遁）
 	Ougi = {
 		Katon = meshy(132, 0.6, 2.6), -- 踏み込んで両手を前へ突き出したまま保つ（炎を吐く間）
 		PoisonShuriken = meshy(397, 0.66, 2.73), -- 跳んで回りながら 12 方向へ撒く（#141 の暫定。公開の後は id91 の屈んで回る後半 1.5〜4.9）
-		MutoDori = meshy(202, 0.2, 3.2), -- 斬って蹴り上げ、膝をついて叩きつける
+		-- 回りながら低く払い（0.99。最初の判定）、跳んで叩き下ろし、回り直して構えるまで。公開済みのクリップの暫定（#141）
+		MutoDori = meshy(397, 0.6, 2.73, nil, { 0.99 }),
 		Kinton = meshy(125, 0, 2.7), -- 屈んで溜めてから両腕を上げる（地面から刃が出る）
 	},
 	-- 下忍（#88）。被弾の反応は反応の状態の間だけ等速で流れる（のけぞり 0.35 秒、ダウン 1 秒、起き上がり 0.5 秒）。
@@ -618,6 +647,34 @@ Motions.MeshySources = {
 		GetUp = meshy(3, 1.2, 1.7, "all"), -- しゃがんだ所から立つ所（仰向けから座る前半は起き上がりの 0.5 秒に入らない）
 	},
 } :: MeshySourceSection
+
+-- 武器種の取得元 sources の行のクリップから、骨の体の ID の一覧を作る。公開していないクリップの項目は 0
+local function boneMotionsOf(sources: BukishuSources): BukishuMotions
+	local function idOf(source: MeshySource): number
+		return Motions.BoneClips[source.clip] or 0
+	end
+	local function listOf(list: { MeshySource }): { number }
+		local ids = {}
+		for index, source in list do
+			ids[index] = idOf(source)
+		end
+		return ids
+	end
+	return {
+		Attack = listOf(sources.Attack),
+		ChargeKogeki = listOf(sources.ChargeKogeki),
+		JumpAttack = idOf(sources.JumpAttack),
+		Guard = idOf(sources.Guard),
+		GuardHit = idOf(sources.GuardHit),
+		GuardCounter = if sources.GuardCounter then idOf(sources.GuardCounter) else nil,
+		KinkyuKaihi = idOf(sources.KinkyuKaihi),
+		Flinch = idOf(sources.Flinch),
+		Down = idOf(sources.Down),
+		GetUp = idOf(sources.GetUp),
+	}
+end
+
+Motions.BoneBukishu.Katana = boneMotionsOf(Motions.MeshySources.Bukishu.Katana)
 
 -- 骨の体の下忍の項目（Motions.BoneGenin）を流す区間。公開済みの刃の骨の体の写しの区間で、新しく公開するものは無い
 -- （DumpMotions の取得元の一覧には入れない）

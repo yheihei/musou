@@ -272,7 +272,7 @@ test(
 )
 
 test(
-	"同じクリップの項目の行動が続くとき（刀の通常攻撃の1段目と2段目、刀セットのガードカウンターの後の1段目、ガードで受け直した硬直）は、前の行動と別のトラックで流し、1つの ID に2本まで読み込む",
+	"同じクリップの項目の行動が続くとき（刀の逆袈裟と突き、刀セットのガードカウンターの後の1段目、ガードで受け直した硬直）は、前の行動と別のトラックで流し、1つの ID に2本まで読み込む",
 	function()
 		-- 公開すると同じクリップの項目には同じ ID が入るので、クリップの番号を ID の代わりにして、MotionController の選び方をまねる
 		local function nagasu(characterId: string, actions: { { any } }): ({ any }, { [number]: { any } })
@@ -294,24 +294,28 @@ test(
 			end
 			return played, loaded
 		end
-		-- 刀の1段目と2段目は同じクリップ（Left_Slash の斬り下ろしと斬り返し）
+		-- 刀の C1 と C2 は同じクリップ（Thrust_Slash の突きと斬り上げ）。通常攻撃から続くのは C(n+1) の順なので、ここでは
+		-- 行動のトラックの選び方だけを、続けて出した場合で確かめる
 		local katana = Motions.MeshySources.Bukishu.Katana
-		expect(katana.Attack[1].clip).toBe(katana.Attack[2].clip)
-		local played, loaded = nagasu(
-			"Sekishusai",
-			{ { "Attack", 1 }, { "Attack", 2 }, { "Attack", 3 }, { "Attack", 1 }, { "Attack", 2 } }
-		)
+		expect(katana.ChargeKogeki[1].clip).toBe(katana.ChargeKogeki[2].clip)
+		local played, loaded = nagasu("Sekishusai", {
+			{ "ChargeKogeki", 1 },
+			{ "ChargeKogeki", 2 },
+			{ "Attack", 3 },
+			{ "ChargeKogeki", 1 },
+			{ "ChargeKogeki", 2 },
+		})
 		expect(played[1] ~= played[2]).toBe(true)
-		expect(#loaded[katana.Attack[1].clip]).toBe(2)
-		-- 前の版（1つの ID に1本）では、1段目と2段目が同じトラックになって重ねて移れなかった
+		expect(#loaded[katana.ChargeKogeki[1].clip]).toBe(2)
+		-- 前の版（1つの ID に1本）では、同じクリップの2つが同じトラックになって重ねて移れなかった
 		local single: { [number]: any } = {}
 		local function maeNoBan(step: number): any
-			local clip = (Motions.sourceForAction("Sekishusai", "Attack", step) :: Motions.MeshySource).clip
+			local clip = (Motions.sourceForAction("Sekishusai", "ChargeKogeki", step) :: Motions.MeshySource).clip
 			single[clip] = single[clip] or { clip = clip }
 			return single[clip]
 		end
 		expect(maeNoBan(1)).toBe(maeNoBan(2))
-		-- 次の連撃の1段目と2段目は、読み込んだ2本を使い回す
+		-- 2回目は読み込んだ2本を使い回す
 		expect(played[4]).toBe(played[1])
 		expect(played[5]).toBe(played[2])
 		-- 刀セットのガードカウンターは通常攻撃の1段目を流用するので、反撃の後に先行入力の1段目が続いても別のトラックで流す。
@@ -699,7 +703,7 @@ test("取得元の項目は、今入っている ID と名前を持つ", functio
 			local katana = Motions.meshySlots("Katana")
 			expect(Motions.meshySlotLabel(katana[1])).toBe("Katana Attack 1")
 			expect(katana[2].id).toBe(777)
-			expect(katana[2].source.clip).toBe(97)
+			expect(katana[2].source.clip).toBe(240)
 			expect(Motions.meshySlotLabel(katana[13])).toBe("Katana JumpAttack")
 			local genin = Motions.meshySlots("Genin")
 			expect(Motions.meshySlotLabel(genin[5])).toBe("Genin Down")
@@ -895,7 +899,7 @@ local JIN_BONE_IDS = {
 }
 
 test(
-	"骨の体の一覧は R15 の体の一覧と同じ項目を持ち、刃の手裏剣セットと火遁は項目のクリップを公開した ID、ほかは 0",
+	"骨の体の一覧は R15 の体の一覧と同じ項目を持ち、公開したクリップの項目はそのクリップの ID、ほかは 0",
 	function()
 		-- #16 の PM判断（2026-10-29 17:45）。元クリップの写しの ID は公開の後に入れる（刃は 2026-10-30）
 		for bukishu, motions in Motions.Bukishu do
@@ -919,22 +923,28 @@ test(
 		table.sort(boneOugi)
 		expect(boneOugi).toEqual(ougi)
 		expect(Motions.BODIES).toEqual({ "R15", "Bone" })
-		-- 項目ごとの骨の体の ID は、項目のクリップを公開した ID（同じクリップの項目は同じ ID）
+		-- 公開したクリップの一覧は、公開した 20 本と同じ
+		expect(Motions.BoneClips).toEqual(JIN_BONE_IDS)
+		-- 項目ごとの骨の体の ID は、項目のクリップを公開した ID（同じクリップの項目は同じ ID）。公開していないクリップの項目は 0
 		local count = 0
 		for _, slot in Motions.meshySlots() do
-			local label = Motions.meshySlotLabel(slot)
-			if slot.group == "Shuriken" or label == "Ougi Katon" then
-				count += 1
-				expect(slot.boneId).toBe(JIN_BONE_IDS[slot.source.clip])
-			elseif slot.group == "Doku" or label == "Ougi PoisonShuriken" then
-				-- 酉花は公開済みの写しの組み替え（#141）
-				expect(slot.boneId).toBe(JIN_BONE_IDS[slot.source.clip])
-			elseif slot.group ~= "Genin" then
-				expect(slot.boneId).toBe(0)
+			if slot.group ~= "Genin" then
+				local id = JIN_BONE_IDS[slot.source.clip]
+				if id then
+					count += 1
+				end
+				expect(slot.boneId).toBe(id or 0)
 			end
 		end
-		-- 手裏剣セットの20項目（ガードカウンターの専用の項目を含む）と火遁。ガードカウンターは C6 と同じクリップ
-		expect(count).toBe(21)
+		-- 公開していないクリップの項目は、まだ毒手裏剣と金遁だけ
+		local expected = 0
+		for _, slot in Motions.meshySlots() do
+			if slot.group ~= "Genin" then
+				expected += 1
+			end
+		end
+		expect(count).toBe(expected - 1)
+		expect(Motions.BoneOugi.Kinton).toBe(0)
 		-- 公開した ID は 20 本とも別々
 		local seen = {}
 		for _, id in JIN_BONE_IDS do
@@ -1086,7 +1096,7 @@ test(
 							expect(slot.boneId).toBe(404)
 						elseif label == "Ougi Kinton" then
 							expect(slot.boneId).toBe(505)
-						elseif slot.group ~= "Doku" and label ~= "Ougi PoisonShuriken" then
+						elseif slot.group == "Shuriken" or label == "Ougi Katon" then
 							expect(slot.boneId).toBe(0)
 						end
 					end
@@ -1459,28 +1469,104 @@ test(
 		expectSpeed("ガードカウンターの戻り", Motions.segmentPiece(segment, times[1]), AFTER_MIN, AFTER_MAX)
 		-- 打つ姿の重みは判定の時刻に満ちる（重ねて移る秒を判定までの残りに縮める）
 		expect(Motions.fadeOf(source, times, 0.03, 0.1)).toBeNear(1 / 30, 1e-9)
-		-- 刀セットは1段目の区間を等速で流す（打つコマが無い）
+		-- 刀セットは1段目の区間を流し、打つコマが判定の時刻に来る
 		local katana = Motions.sourceForAction("Sekishusai", "GuardCounter") :: Motions.MeshySource
 		expect(katana).toBe(Motions.MeshySources.Bukishu.Katana.Attack[1])
-		expect(Motions.segmentOf(katana, Motions.MeshyClips[katana.clip].length, duration, times).knots).toBe(nil)
+		local katanaSegment = Motions.segmentOf(katana, Motions.MeshyClips[katana.clip].length, duration, times)
+		expect(Motions.segmentPosition(katanaSegment, times[1])).toBeNear((katana.utsu :: { number })[1], 1e-9)
+		expectSpeed(
+			"刀セットのガードカウンターの準備",
+			Motions.segmentPiece(katanaSegment, 0),
+			BETWEEN_MIN,
+			PREP_MAX
+		)
+	end
+)
+
+-- 刀を振る武器種の 12 項目を、キャラクターの攻撃の速さで流したときに、打つコマが判定の時刻に来て、区切りの速さが目安に収まるか
+local function expectBukiUtsu(characterId: string, bukishu: string, attackSpeed: number)
+	local sources = Motions.MeshySources.Bukishu[bukishu]
+	for _, kind in { "Attack", "ChargeKogeki" } do
+		for step, source in (sources :: any)[kind] :: { Motions.MeshySource } do
+			local label = `{bukishu} {kind} {step}`
+			local utsu = source.utsu
+			if not utsu or #utsu == 0 then
+				error(`{label} に打つコマが無い`)
+			end
+			local clip = Motions.MeshyClips[source.clip] :: Motions.MeshyClip
+			local base = KogekiYotei.timelineOf(characterId, kind, step) :: ActionState.Timeline
+			-- 公開したクリップの項目だけを流す（ID が 0 の項目は流れない）
+			expect(Motions.actionOf(bukishu, kind, step, "Bone")).toBe(Motions.BoneClips[source.clip])
+			for _, rate in { attackSpeed, attackSpeed * 1.25, attackSpeed * 0.8 } do
+				local duration = ActionState.duration(base) / rate
+				local timeline = KogekiYotei.of(characterId, kind, step, duration) :: ActionState.Timeline
+				local times = KogekiYotei.timesOf(timeline)
+				expect(#utsu <= #times).toBe(true)
+				local segment = Motions.segmentOf(source, clip.length, duration, times)
+				local knots = segment.knots
+				if not knots or #knots ~= #utsu + 2 then
+					error(`{label} の折れ線の節が打つコマの数と合わない（攻撃の速さ {rate}）`)
+				end
+				for index, frame in utsu do
+					local at = Motions.segmentPosition(segment, times[index])
+					if math.abs(at - frame) > 0.02 then
+						error(`{label} の {index} 回目の判定の時刻のコマが {at}（打つコマ {frame}）`)
+					end
+				end
+				if rate == attackSpeed then
+					for index = 2, #knots do
+						local before, after = knots[index - 1], knots[index]
+						local speed = (after.clip - before.clip) / (after.at - before.at)
+						if index == #knots then
+							expectSpeed(`{label} の戻り`, speed, AFTER_MIN, AFTER_MAX)
+						else
+							expectSpeed(`{label} の準備か打つコマの間`, speed, BETWEEN_MIN, PREP_MAX)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+test(
+	"刀セットの 12 項目は、公開したクリップの区間で、打つコマが判定の時刻に来て、区切りの速さが目安に収まる（#141）",
+	function()
+		expectBukiUtsu("Sekishusai", "Katana", 1)
 	end
 )
 
 test(
-	"打つコマを書いたのは手裏剣セットと毒の武器種の攻撃だけで、どれも早い順に区間の中にある",
+	"刀セットのモーションは石舟斎の剣術に読める右手の振りを主にし、蹴りと投げのクリップを使わない（#141）",
 	function()
-		for _, slot in Motions.meshySlots() do
-			local source = slot.source
-			local utsu = source.utsu
-			if utsu then
-				expect(slot.group == "Shuriken" or slot.group == "Doku").toBe(true)
-				local last = source.from
-				for _, frame in utsu do
-					expect(frame > last).toBe(true)
-					last = frame
-				end
-				expect(last < source.to).toBe(true)
+		local katana = Motions.MeshySources.Bukishu.Katana
+		-- 蹴り（Spartan_Kick・Step_in_High_Kick）と投げ（baseball_pitching）
+		local kinshi = { [206] = true, [218] = true, [393] = true }
+		for _, kind in { "Attack", "ChargeKogeki" } do
+			for _, source in (katana :: any)[kind] :: { Motions.MeshySource } do
+				expect(kinshi[source.clip]).toBe(nil)
 			end
 		end
+		-- 右手の斬り・突き・斬り返しを 1〜4段目に、回転斬りと唐竹割りを 5・6段目に置く
+		local clips = {}
+		for step, source in katana.Attack do
+			clips[step] = source.clip
+		end
+		expect(clips).toEqual({ 219, 240, 133, 240, 216, 127 })
 	end
 )
+
+test("打つコマはどれも早い順に区間の中にある", function()
+	for _, slot in Motions.meshySlots() do
+		local source = slot.source
+		local utsu = source.utsu
+		if utsu then
+			local last = source.from
+			for _, frame in utsu do
+				expect(frame > last).toBe(true)
+				last = frame
+			end
+			expect(last < source.to).toBe(true)
+		end
+	end
+end)

@@ -518,6 +518,7 @@ local SNAPSHOT = {
 							Power = 1,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -533,6 +534,7 @@ local SNAPSHOT = {
 							Power = 1,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -548,6 +550,7 @@ local SNAPSHOT = {
 							Power = 1.1,
 							Reaction = "Flinch",
 							Knockback = 10,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -563,6 +566,7 @@ local SNAPSHOT = {
 							Power = 1.2,
 							Reaction = "Flinch",
 							Knockback = 12,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -578,6 +582,7 @@ local SNAPSHOT = {
 							Power = 1.2,
 							Reaction = "Flinch",
 							Knockback = 12,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -589,10 +594,11 @@ local SNAPSHOT = {
 					Advance = 2,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 10, Width = 10 },
+							Shape = { Kind = "Box", Range = 10, Width = 10, Height = 16 },
 							Power = 2.4,
 							Reaction = "Knockback",
 							Knockback = 45,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -610,6 +616,7 @@ local SNAPSHOT = {
 							Power = 2.2,
 							Reaction = "Knockback",
 							Knockback = 45,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -625,6 +632,7 @@ local SNAPSHOT = {
 							Power = 1.7,
 							Reaction = "Launch",
 							Knockback = 55,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -640,6 +648,7 @@ local SNAPSHOT = {
 							Power = 1.3,
 							Reaction = "Launch",
 							Knockback = 45,
+							Mitame = "Kiseki",
 						},
 						{
 							Shape = { Kind = "Box", Range = 9, Width = 9, Height = 18 },
@@ -649,6 +658,7 @@ local SNAPSHOT = {
 							Power = 0.5,
 							Reaction = "Launch",
 							Knockback = 20,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -665,6 +675,7 @@ local SNAPSHOT = {
 							Power = 1.9,
 							Reaction = "Knockback",
 							Knockback = 55,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -682,6 +693,7 @@ local SNAPSHOT = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 5,
+							Mitame = "Kiseki",
 						},
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 10 },
@@ -689,6 +701,7 @@ local SNAPSHOT = {
 							Power = 1.4,
 							Reaction = "Knockback",
 							Knockback = 45,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -700,10 +713,11 @@ local SNAPSHOT = {
 					Advance = 3,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 14, Width = 12 },
+							Shape = { Kind = "Box", Range = 14, Width = 12, Height = 24 },
 							Power = 3.2,
 							Reaction = "Knockback",
 							Knockback = 65,
+							Mitame = "Kiseki",
 						},
 						{
 							Shape = { Kind = "Sphere", Radius = 13 },
@@ -711,6 +725,7 @@ local SNAPSHOT = {
 							Power = 1.5,
 							Reaction = "Knockback",
 							Knockback = 50,
+							Mitame = "Shogeki",
 						},
 					},
 				},
@@ -723,10 +738,11 @@ local SNAPSHOT = {
 				Advance = 0,
 				Hits = {
 					{
-						Shape = { Kind = "Box", Range = 9, Width = 8, Height = 12 },
+						Shape = { Kind = "Sphere", Radius = 9 },
 						Power = 1.8,
 						Reaction = "Knockback",
 						Knockback = 35,
+						Mitame = "Shogeki",
 					},
 				},
 			},
@@ -1023,6 +1039,11 @@ local SNAPSHOT = {
 	HibanaHade = {
 		ShimeWaza = {
 			Shuriken = {
+				Attack = { [6] = true },
+				ChargeKogeki = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
+				GuardCounter = { [1] = true },
+			},
+			Katana = {
 				Attack = { [6] = true },
 				ChargeKogeki = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
 				GuardCounter = { [1] = true },
@@ -1342,6 +1363,100 @@ local SNAPSHOT = {
 							Takasa = 0,
 							Shime = true,
 							Hade = { Men = "Yoko", Kara = -90, Made = 90, Taoshi = 30 },
+						},
+					},
+				},
+				GuardCounter = {
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },
+					},
+				},
+			},
+			Katana = {
+				Attack = {
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Katamuki = -8, Takasa = 0.6 },
+					},
+					[2] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Katamuki = 18, Takasa = 0.8 },
+					},
+					[3] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 70, Made = -70, Katamuki = -6, Takasa = 1.4 },
+					},
+					[4] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -30, Made = 30, Takasa = 0.4 },
+					},
+					[5] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 180, Made = -180, Takasa = 0.2 },
+					},
+					[6] = {
+						{
+							Hit = 1,
+							Men = "Tate",
+							Ugoki = "Harai",
+							Kara = 100,
+							Made = -15,
+							Takasa = 0.5,
+							Shime = true,
+							Hade = { Kara = 65, Takasa = -0.5, Mawashi = -25 },
+						},
+					},
+				},
+				ChargeKogeki = {
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -40, Made = 40, Takasa = 0.4, Shime = true },
+					},
+					[2] = {
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = -50,
+							Made = 50,
+							Katamuki = 28,
+							Takasa = 0.6,
+							Shime = true,
+						},
+					},
+					[3] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0.4 },
+						{
+							Hit = 2,
+							Men = "Tate",
+							Ugoki = "Tsuki",
+							Kara = -10,
+							Made = 60,
+							Takasa = 0,
+							Shime = true,
+							Hade = { Men = "Yoko", Kara = -90, Made = 90, Taoshi = 30 },
+						},
+					},
+					[4] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -180, Made = 180, Takasa = 0, Shime = true },
+					},
+					[5] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 60, Made = -60, Katamuki = 25, Takasa = 0.6 },
+						{
+							Hit = 2,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = -90,
+							Made = 90,
+							Katamuki = 10,
+							Takasa = 0.4,
+							Shime = true,
+						},
+					},
+					[6] = {
+						{
+							Hit = 1,
+							Men = "Tate",
+							Ugoki = "Harai",
+							Kara = 100,
+							Made = -15,
+							Takasa = 0.5,
+							Shime = true,
+							Hade = { Kara = 65, Takasa = -0.5, Mawashi = -20 },
 						},
 					},
 				},

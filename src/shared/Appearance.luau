@@ -46,7 +46,8 @@ local BUKI_NAME = "Buki"
 -- X 軸まわりに 90 度回して、武器の刃先（Grip の前）を拳の前へ、峰（Grip の上）を腕の上へ向ける
 local BUKI_MOUNT = CFrame.Angles(math.rad(90), 0, 0)
 -- 骨の体で武器を握る位置の骨の名前と、右手の骨から見たその位置と向き。
--- 2026-10-29 の Studio のテストプレイで、刃の右手の骨の子にこの骨を作って手裏剣を付け、走りの間も骨に追従した値
+-- 2026-10-29 の Studio のテストプレイで、刃の右手の骨の子にこの骨を作って手裏剣を付け、走りの間も骨に追従した値。
+-- 切っ先が肘へ向く握りなので、刃のある武器は Buki.boneMountOf の握りにする（boneMountOf）
 local BONE_GRIP_NAME = "BukiGrip"
 local BONE_BUKI_MOUNT = CFrame.new(0, 0.12, 0) * CFrame.Angles(math.rad(-90), 0, 0)
 
@@ -260,6 +261,16 @@ local function weldToHand(buki: Model, handle: BasePart, grip: Attachment, hand:
 	weld.Parent = handle
 end
 
+-- 武器 bukiId を骨の体の右手の骨で握る位置と向き
+local function boneMountOf(bukiId: string): CFrame
+	local mount = Buki.boneMountOf(bukiId)
+	if not mount then
+		return BONE_BUKI_MOUNT
+	end
+	local migi: Vector3, ue: Vector3, mae: Vector3 = mount.migi, mount.ue, mount.mae
+	return CFrame.fromMatrix(Vector3.new(0, mount.ichi, 0), migi, ue, -mae)
+end
+
 -- 武器を骨の体の右手の骨に付ける。右手の骨の子に握る位置の骨を作り（mount は右手の骨から見たその位置と向き）、
 -- その骨と武器の Grip を RigidConstraint でつなぐ
 local function mountOnBone(buki: Model, handle: BasePart, grip: Attachment, handBone: Bone, mount: CFrame)
@@ -328,7 +339,7 @@ end
 function Appearance.attachBuki(model: Model, characterId: string)
 	local character = Characters.get(characterId)
 	local bukiId = if character and character.bukiSouchaku ~= false then character.buki else nil
-	mountBuki(model, bukiId, BONE_BUKI_MOUNT)
+	mountBuki(model, bukiId, if bukiId then boneMountOf(bukiId) else BONE_BUKI_MOUNT)
 end
 
 -- 下忍の体に下忍の武器（Buki.GENIN）を持たせる（#142）。EnemyService が体のひな形に1回だけ付け、複製した体が持ち回る。

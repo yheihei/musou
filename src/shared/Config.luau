@@ -1974,7 +1974,8 @@ local Config: Config = {
 				},
 			},
 		},
-		-- 刀セット（石舟斎・金鬼）。前方の箱と扇で斬る。金鬼の重さは攻撃の速さで出す
+		-- 刀セット（石舟斎）。前方の箱と扇で斬る。斬る判定は右手の軌跡と判定の届く所までの弧で見せ（見た目 Kiseki。Kiseki.luau・Furinuki.luau）、
+		-- 地面を叩く球は衝撃の輪で見せる（見た目 Shogeki）。モーションは Motions.luau の MeshySources（公開済みのクリップの暫定の表）
 		Katana = {
 			-- 地上の攻撃（通常攻撃の段とチャージ攻撃）の向きの補正と横の調整（#99 の PM判断 2026-10-23 の仮値）。
 			-- 発生の前は段の始めの向きから ±20 度、振り始めてからさらに ±10 度まで 400 度/秒で回し、横の入力で1段に 0.5 スタッドまで動く
@@ -1993,6 +1994,7 @@ local Config: Config = {
 							Power = 1,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -2009,6 +2011,7 @@ local Config: Config = {
 							Power = 1,
 							Reaction = "Flinch",
 							Knockback = 8,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -2025,6 +2028,7 @@ local Config: Config = {
 							Power = 1.1,
 							Reaction = "Flinch",
 							Knockback = 10,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -2041,6 +2045,7 @@ local Config: Config = {
 							Power = 1.2,
 							Reaction = "Flinch",
 							Knockback = 12,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -2057,10 +2062,11 @@ local Config: Config = {
 							Power = 1.2,
 							Reaction = "Flinch",
 							Knockback = 12,
+							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- 6段目 唐竹割り。締めで吹き飛ばす
+				-- 6段目 唐竹割り。締めで吹き飛ばす。縦の弧が見えるよう、箱の高さを上げた
 				{
 					Startup = 0.14,
 					Active = 0.1,
@@ -2069,16 +2075,17 @@ local Config: Config = {
 					Advance = 2,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 10, Width = 10 },
+							Shape = { Kind = "Box", Range = 10, Width = 10, Height = 16 },
 							Power = 2.4,
 							Reaction = "Knockback",
 							Knockback = 45,
+							Mitame = "Kiseki",
 						},
 					},
 				},
 			},
 			ChargeKogeki = {
-				-- C1 溜めてから突進して斬る
+				-- C1 溜めてから突進して突く
 				{
 					Startup = 0.2,
 					Active = 0.1,
@@ -2091,6 +2098,7 @@ local Config: Config = {
 							Power = 2.2,
 							Reaction = "Knockback",
 							Knockback = 45,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -2107,6 +2115,7 @@ local Config: Config = {
 							Power = 1.7,
 							Reaction = "Launch",
 							Knockback = 55,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -2123,6 +2132,7 @@ local Config: Config = {
 							Power = 1.3,
 							Reaction = "Launch",
 							Knockback = 45,
+							Mitame = "Kiseki",
 						},
 						{
 							Shape = { Kind = "Box", Range = 9, Width = 9, Height = 18 },
@@ -2132,6 +2142,7 @@ local Config: Config = {
 							Power = 0.5,
 							Reaction = "Launch",
 							Knockback = 20,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -2149,6 +2160,7 @@ local Config: Config = {
 							Power = 1.9,
 							Reaction = "Knockback",
 							Knockback = 55,
+							Mitame = "Kiseki",
 						},
 					},
 				},
@@ -2167,6 +2179,7 @@ local Config: Config = {
 							Power = 0.5,
 							Reaction = "Flinch",
 							Knockback = 5,
+							Mitame = "Kiseki",
 						},
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 10 },
@@ -2174,10 +2187,11 @@ local Config: Config = {
 							Power = 1.4,
 							Reaction = "Knockback",
 							Knockback = 45,
+							Mitame = "Kiseki",
 						},
 					},
 				},
-				-- C6 大上段から斬り下ろし、衝撃波で周りも吹き飛ばす
+				-- C6 大上段から斬り下ろし、衝撃波で周りも吹き飛ばす。斬り下ろしは縦の弧、衝撃波は地面の輪で見せる
 				{
 					Startup = 0.3,
 					Active = 0.2,
@@ -2186,10 +2200,11 @@ local Config: Config = {
 					Advance = 3,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 14, Width = 12 },
+							Shape = { Kind = "Box", Range = 14, Width = 12, Height = 24 },
 							Power = 3.2,
 							Reaction = "Knockback",
 							Knockback = 65,
+							Mitame = "Kiseki",
 						},
 						{
 							Shape = { Kind = "Sphere", Radius = 13 },
@@ -2197,11 +2212,13 @@ local Config: Config = {
 							Power = 1.5,
 							Reaction = "Knockback",
 							Knockback = 50,
+							Mitame = "Shogeki",
 						},
 					},
 				},
 			},
-			-- ジャンプ攻撃 落ちながら前へ斬り下ろす
+			-- ジャンプ攻撃 落ちながら斬り下ろし、着地の衝撃で周りを吹き飛ばす。判定の半径に広がる地面の輪で見せる
+			-- （前は前方の箱で、仮エフェクトの板が棒に見えた。#141）
 			JumpAttack = {
 				Startup = 0.14,
 				Active = 0.1,
@@ -2210,10 +2227,11 @@ local Config: Config = {
 				Advance = 0,
 				Hits = {
 					{
-						Shape = { Kind = "Box", Range = 9, Width = 8, Height = 12 },
+						Shape = { Kind = "Sphere", Radius = 9 },
 						Power = 1.8,
 						Reaction = "Knockback",
 						Knockback = 35,
+						Mitame = "Shogeki",
 					},
 				},
 			},
@@ -2520,12 +2538,12 @@ local Config: Config = {
 		-- 倒れている・起き上がる間の反撃はダメージだけを通し、反応を延ばさない（複数のプレイヤーの交互の反撃で拘束し続けない）。
 		-- 反撃の吹き飛びから起き上がるまで（約 1.7 秒）より長くし、起き上がった後に型を出せる間を残す
 		JoninKankaku = 2.5,
-		-- 反撃の技。手裏剣・刀で共通。前方 140 度・半径 8 スタッドの扇を、通常攻撃1発（手裏剣・刀の1段目と同じ倍率 1）で
+		-- 反撃の技。武器種で共通。前方 140 度・半径 8 スタッドの扇を、通常攻撃1発（手裏剣・刀の1段目と同じ倍率 1）で
 		-- 吹き飛ばす（初速 45 を比べる起点）。その場で出し、攻撃の速さで伸び縮みさせない。終わったときにガードを押したままなら
 		-- ガードへ戻る。モーションは Motions.luau（専用の項目の無い武器種は通常攻撃の1段目の流用）。
-		-- 判定の見た目は斬る技と同じ Kiseki で、手足を動かすモーションを流す体（刃）にはクライアントが受けの集中光・返しの弧・
+		-- 判定の見た目は斬る技と同じ Kiseki で、手足を動かすモーションを流す体（骨の体）にはクライアントが受けの集中光・返しの弧・
 		-- 手足の軌跡を出し（Furinuki 節の Hade の Uke・Yaku の Kaeshi と Waza の GuardCounter。#56 の PM判断 2026-10-31 09:24）、
-		-- サーバーは扇の仮の板を出さない。流さない体（酉花・石舟斎・金鬼の R15 の体）は今までどおり仮の板と短い斬撃
+		-- サーバーは扇の仮の板を出さない。流さない体（R15 の体）は今までどおり仮の板と短い斬撃
 		Timeline = {
 			Startup = 0.05,
 			Active = 0.08,
@@ -2589,6 +2607,12 @@ local Config: Config = {
 			},
 			-- 酉花。判定は手裏剣セットと同じなので締めも同じ
 			Doku = {
+				Attack = { [6] = true },
+				ChargeKogeki = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
+				GuardCounter = { [1] = true },
+			},
+			-- 刀セットも同じ並びで締める（#141）
+			Katana = {
 				Attack = { [6] = true },
 				ChargeKogeki = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
 				GuardCounter = { [1] = true },
@@ -3078,6 +3102,114 @@ local Config: Config = {
 					},
 				},
 				-- ガードカウンター。手裏剣セットと同じ右の突き
+				GuardCounter = {
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },
+					},
+				},
+			},
+			-- 刀セット（石舟斎。#141）。弧は切っ先の通る向きに合わせた（Motions.luau の打つコマの所の切っ先。GLB からの見積もり）
+			Katana = {
+				Attack = {
+					-- 1段目 袈裟斬り。右から左へ、左が少し上がりながら払う
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Katamuki = -8, Takasa = 0.6 },
+					},
+					-- 2段目 逆袈裟。左から右へ上がりながら払う
+					[2] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Katamuki = 18, Takasa = 0.8 },
+					},
+					-- 3段目 横薙ぎ。切っ先を高くして右から左へ払う
+					[3] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 70, Made = -70, Katamuki = -6, Takasa = 1.4 },
+					},
+					-- 4段目 突き。前の細い箱の先へ内から外へ広げる
+					[4] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -30, Made = 30, Takasa = 0.4 },
+					},
+					-- 5段目 回転斬り。右から後ろを回って一周する
+					[5] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 180, Made = -180, Takasa = 0.2 },
+					},
+					-- 6段目 唐竹割り。頭上から前の下へ縦に斬り下ろす。連撃の締め
+					[6] = {
+						{
+							Hit = 1,
+							Men = "Tate",
+							Ugoki = "Harai",
+							Kara = 100,
+							Made = -15,
+							Takasa = 0.5,
+							Shime = true,
+							Hade = { Kara = 65, Takasa = -0.5, Mawashi = -25 },
+						},
+					},
+				},
+				ChargeKogeki = {
+					-- C1 突き。前へ突き出す。締め
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -40, Made = 40, Takasa = 0.4, Shime = true },
+					},
+					-- C2 斬り上げ。左の下から右の上へ払う。締め
+					[2] = {
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = -50,
+							Made = 50,
+							Katamuki = 28,
+							Takasa = 0.6,
+							Shime = true,
+						},
+					},
+					-- C3 前へ斬り、追い打ちの3回は前の高い所まで縦に突き上げる。最後の追い打ちが締め
+					[3] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0.4 },
+						{
+							Hit = 2,
+							Men = "Tate",
+							Ugoki = "Tsuki",
+							Kara = -10,
+							Made = 60,
+							Takasa = 0,
+							Shime = true,
+							Hade = { Men = "Yoko", Kara = -90, Made = 90, Taoshi = 30 },
+						},
+					},
+					-- C4 回転斬り。左から前を通って一周する。締め
+					[4] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -180, Made = 180, Takasa = 0, Shime = true },
+					},
+					-- C5 乱れ斬りは右の上から左の下へ切っ先を落とし、締めの払いで左から右へ返す
+					[5] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 60, Made = -60, Katamuki = 25, Takasa = 0.6 },
+						{
+							Hit = 2,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = -90,
+							Made = 90,
+							Katamuki = 10,
+							Takasa = 0.4,
+							Shime = true,
+						},
+					},
+					-- C6 大上段。頭上から前の下へ縦に斬り下ろす。衝撃波の球は地面の輪（見た目 Shogeki）で、弧は出さない
+					[6] = {
+						{
+							Hit = 1,
+							Men = "Tate",
+							Ugoki = "Harai",
+							Kara = 100,
+							Made = -15,
+							Takasa = 0.5,
+							Shime = true,
+							Hade = { Kara = 65, Takasa = -0.5, Mawashi = -20 },
+						},
+					},
+				},
+				-- ガードカウンター（段は GuardCounter.STEP）。受けた構えから1段目の斬りに合わせ、前の扇を内から外へ広げる
 				GuardCounter = {
 					[1] = {
 						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },

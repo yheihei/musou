@@ -8,6 +8,11 @@
 --   （手裏剣は前が先端の1つで、上と前で張る面に刃が並ぶ）
 -- - Handle 以外の部品は Weld で Handle に溶接してある
 -- - モデルの PrimaryPart は Handle にしてあるが、Rojo のライブ同期では入らないことがある。使う側は Handle を名前で引く
+-- - 骨の体で武器を握る向きは boneNigiri（刀と牛刀）。骨の体の右手の骨は、+Y が指の向き、(-X, 0, -Z) の向きが親指の向き
+--   （型紙の骨で、T 字の姿の親指の向きが体の前）。切っ先を親指の向きと指の向きの間へ taoshi 度だけ倒して握らせる。
+--   親指の向きそのものだと、クリップの払いの間に手が腕の軸の周りに回るので切っ先が速く回りすぎ、指の向きそのものだと、腕を
+--   下げた待機で刃が床へ刺さる。払いの向きは刃（指の側）が先に立つ（GLB の 5 本の斬りで、刃の側の向きと払う向きの
+--   余弦 0.91〜0.99）。切っ先を肘へ向けると前腕に刺さるので、刀と牛刀の握りは手裏剣の握りと分ける（2026-11-01。#141）
 
 local Buki = {}
 
@@ -39,6 +44,41 @@ Buki.bukishuOf = {
 	Oodenta = "Katana",
 	Gyuto = "Katana",
 } :: { [string]: string }
+
+-- 武器を握る向きの値。taoshi は切っ先を指の向きから親指の向きへ倒す角度（度）、ichi は手の骨から握る位置までの指の向きの距離
+export type BoneNigiri = {
+	taoshi: number,
+	ichi: number,
+}
+
+-- 骨の体の握りの向きと位置（右手の骨から見た値）。migi・ue・mae は武器の右・峰・切っ先の向き（単位ベクトル）
+export type BoneMount = {
+	ichi: number,
+	migi: vector,
+	ue: vector,
+	mae: vector,
+}
+
+-- 骨の体で別の握りにする武器。無い武器（手裏剣）は Appearance.luau の握りのまま。刀は腕を下げたとき切っ先が床の上に来る角度
+Buki.boneNigiri = {
+	Oodenta = { taoshi = 60, ichi = 0.2 },
+} :: { [string]: BoneNigiri }
+
+-- 武器 id の骨の体の握り。別の握りにしない武器は nil
+function Buki.boneMountOf(id: string): BoneMount?
+	local nigiri = Buki.boneNigiri[id]
+	if not nigiri then
+		return nil
+	end
+	local angle = math.rad(nigiri.taoshi)
+	local yubi = vector.create(0, 1, 0)
+	local oyayubi = vector.create(-math.sqrt(0.5), 0, -math.sqrt(0.5))
+	local mae = yubi * math.cos(angle) + oyayubi * math.sin(angle)
+	-- 刃は指の側。峰はその逆で、切っ先に直交する
+	local ha = vector.normalize(yubi - mae * vector.dot(yubi, mae))
+	local ue = -ha
+	return { ichi = nigiri.ichi, migi = vector.cross(mae, ue), ue = ue, mae = mae }
+end
 
 function Buki.isBuki(id: string): boolean
 	return table.find(Buki.ids, id) ~= nil

@@ -25,26 +25,56 @@ test(
 	"見た目 Kiseki は手裏剣セットの斬る・蹴る技（1・2・4・6段目、C1〜C3）の判定に全部付き、ほかの技には付かない",
 	function()
 		local expected = { Attack = { 1, 2, 4, 6 }, ChargeKogeki = { 1, 2, 3 } }
+		for _, action in ITEMS do
+			local list = (SHURIKEN :: any)[action] :: { ActionState.Timeline }
+			for step, timeline in list do
+				local kiseki = 0
+				for _, hit in hitsOf(timeline) do
+					if hit.Mitame == "Kiseki" then
+						kiseki += 1
+						-- 飛び道具（直線）には付けない
+						expect(hit.Shape.Kind ~= "Line").toBe(true)
+					end
+				end
+				local want = table.find(expected[action], step) ~= nil
+				expect(kiseki).toBe(if want then #hitsOf(timeline) else 0)
+			end
+		end
+		for _, hit in hitsOf(SHURIKEN.JumpAttack) do
+			expect(hit.Mitame).toBe(nil)
+		end
+	end
+)
+
+test(
+	"刀を振る武器種は、どの判定にも見た目があり（仮の板を出さない）、球は衝撃の輪、ほかは軌跡と弧（#141）",
+	function()
 		for bukishu, set in Config.Bukishu do
+			if bukishu == "Shuriken" or bukishu == "Doku" then
+				continue
+			end
 			for _, action in ITEMS do
-				local list = (set :: any)[action] :: { ActionState.Timeline }
-				for step, timeline in list do
+				for _, timeline in (set :: any)[action] :: { ActionState.Timeline } do
 					local kiseki = 0
 					for _, hit in hitsOf(timeline) do
-						if hit.Mitame == "Kiseki" then
+						expect(hit.Mitame ~= nil).toBe(true)
+						expect(hit.Shape.Kind ~= "Line").toBe(true)
+						if hit.Mitame == "Shogeki" then
+							expect(hit.Shape.Kind).toBe("Sphere")
+						else
+							expect(hit.Mitame).toBe("Kiseki")
 							kiseki += 1
-							-- 飛び道具（直線）には付けない
-							expect(hit.Shape.Kind ~= "Line").toBe(true)
 						end
 					end
-					local want = (bukishu == "Shuriken" or bukishu == "Doku")
-						and table.find(expected[action], step) ~= nil
-					expect(kiseki).toBe(if want then #hitsOf(timeline) else 0)
+					-- どの技も、振っている刃の軌跡と弧を出す
+					expect(kiseki > 0).toBe(true)
 				end
 			end
-			for _, hit in hitsOf(set.JumpAttack) do
-				expect(hit.Mitame).toBe(nil)
-			end
+			-- ジャンプ攻撃は着地の衝撃の輪
+			local jump = hitsOf(set.JumpAttack)
+			expect(#jump).toBe(1)
+			expect(jump[1].Mitame).toBe("Shogeki")
+			expect(jump[1].Shape.Kind).toBe("Sphere")
 		end
 	end
 )
@@ -90,21 +120,18 @@ test("軌跡を引く手足の表は、見た目 Kiseki の付いた技と同じ
 	end
 end)
 
-test(
-	"ガードカウンターは手裏剣セットだけ表で引き（段は無くてよい）、刀セットには引かない",
-	function()
-		expect(Kiseki.teashiOf("Shuriken", GuardCounter.ACTION, nil)).toEqual({ "RightHand" })
-		expect(Kiseki.teashiOf("Katana", GuardCounter.ACTION, nil)).toBe(nil)
-		local jin = Kiseki.of("Jin", GuardCounter.ACTION, nil, nil)
-		expect(jin ~= nil).toBe(true)
-		if jin then
-			-- 返しの判定（0.05 秒）の MAE 秒前（行動の開始より前にしない）から、持続の終わりと判定の ATO 秒後の遅い方まで
-			expect(jin.mado.from).toBeNear(0)
-			expect(jin.mado.to).toBeNear(math.max(0.05 + 0.08, 0.05 + Kiseki.ATO))
-		end
-		expect(Kiseki.of("Sekishusai", GuardCounter.ACTION, nil, nil)).toBe(nil)
+test("ガードカウンターはどの武器種も表で引く（段は無くてよい）", function()
+	expect(Kiseki.teashiOf("Shuriken", GuardCounter.ACTION, nil)).toEqual({ "RightHand" })
+	expect(Kiseki.teashiOf("Katana", GuardCounter.ACTION, nil)).toEqual({ "RightHand" })
+	local jin = Kiseki.of("Jin", GuardCounter.ACTION, nil, nil)
+	expect(jin ~= nil).toBe(true)
+	if jin then
+		-- 返しの判定（0.05 秒）の MAE 秒前（行動の開始より前にしない）から、持続の終わりと判定の ATO 秒後の遅い方まで
+		expect(jin.mado.from).toBeNear(0)
+		expect(jin.mado.to).toBeNear(math.max(0.05 + 0.08, 0.05 + Kiseki.ATO))
 	end
-)
+	expect((Kiseki.of("Sekishusai", GuardCounter.ACTION, nil, nil) :: Kiseki.Yotei).teashi).toEqual({ "RightHand" })
+end)
 
 test("C4 は煙玉（Kemuri）、C6 の締めの球は衝撃（Shogeki）で、どちらも球", function()
 	local c4 = hitsOf(SHURIKEN.ChargeKogeki[4])
@@ -114,14 +141,16 @@ test("C4 は煙玉（Kemuri）、C6 の締めの球は衝撃（Shogeki）で、�
 	local c6 = hitsOf(SHURIKEN.ChargeKogeki[6])
 	expect(c6[#c6].Mitame).toBe("Shogeki")
 	expect(c6[#c6].Shape.Kind).toBe("Sphere")
-	-- ほかに Kemuri と Shogeki は無い
+	-- 手裏剣セットのほかの技に Kemuri と Shogeki は無く、Kemuri は手裏剣セットだけ
 	local count = 0
-	for _, set in Config.Bukishu do
+	for bukishu, set in Config.Bukishu do
 		for _, action in ITEMS do
 			for _, timeline in (set :: any)[action] :: { ActionState.Timeline } do
 				for _, hit in hitsOf(timeline) do
-					if hit.Mitame == "Kemuri" or hit.Mitame == "Shogeki" then
+					if bukishu == "Shuriken" and (hit.Mitame == "Kemuri" or hit.Mitame == "Shogeki") then
 						count += 1
+					elseif hit.Mitame == "Kemuri" and bukishu ~= "Doku" then
+						error(`{bukishu} に煙玉の見た目がある`, 0)
 					end
 				end
 			end
@@ -169,7 +198,7 @@ test("攻撃の速さで行動が伸びると、出す間も MAE も同じ倍率
 end)
 
 test(
-	"刃と酉花は武器種ごとの手足に引き、刀セットと判定の無い行動と知らないキャラクターには引かない",
+	"刃と酉花は武器種ごとの手足に引き、判定の無い行動と知らないキャラクターには引かない",
 	function()
 		local jin = Kiseki.of("Jin", "Attack", 6, nil) :: Kiseki.Yotei
 		expect(jin.teashi).toEqual({ "RightHand", "LeftHand" })
@@ -180,7 +209,7 @@ test(
 		expect(Kiseki.of("Jin", "ChargeKogeki", 4, nil)).toBe(nil)
 		expect(Kiseki.of("Jin", "JumpAttack", nil, nil)).toBe(nil)
 		expect(Kiseki.of("Jin", "Guard", nil, nil)).toBe(nil)
-		expect(Kiseki.of("Sekishusai", "Attack", 1, nil)).toBe(nil)
+		expect(Kiseki.of("Sekishusai", "JumpAttack", nil, nil)).toBe(nil)
 		expect(Kiseki.of("Nobody", "Attack", 1, nil)).toBe(nil)
 	end
 )
@@ -250,29 +279,28 @@ test(
 )
 
 test(
-	"軌跡を引く手足の無い刀セットの技は、モーションがあっても仮の板の側にする（ガードカウンターは1段目を借りる）",
+	"刀セットは右手に引き、骨の体は公開したモーションで軌跡に、R15 の体は ID が 0 なので仮の板にする（#141）",
 	function()
 		local katana = "Sekishusai"
 		expect((Characters.get(katana) :: Characters.Character).bukishu).toBe("Katana")
-		expect(Kiseki.TEASHI.Katana).toBe(nil)
-		for _, body: Motions.Body in { "R15", "Bone" } :: { Motions.Body } do
-			local list = if body == "Bone" then Motions.BoneBukishu.Katana.Attack else Motions.Bukishu.Katana.Attack
-			withMotion(list, 1, 101, function()
-				-- モーションは流れる（刀セットのガードカウンターは1段目のモーションを借りる）
-				expect(Motions.chooseAction(nil, katana, "GuardCounter", nil, body) ~= nil).toBe(true)
-				expect(Motions.chooseAction(nil, katana, "Attack", 1, body) ~= nil).toBe(true)
-				-- それでもクライアントは描かないので、サーバーが仮の板を出す
-				expect(Kiseki.ugokuOf(nil, katana, "GuardCounter", nil, body)).toBe(false)
-				expect(Kiseki.ugokuOf(nil, katana, "Attack", 1, body)).toBe(false)
-			end)
-			-- 窓口の差し替えでも同じ
-			local label = Motions.actionLabelOf(katana, "Attack", 1) :: string
-			local key = if body == "Bone" then Motions.testKeyOf(label, "Bone") else label
-			local tests: { [string]: Motions.MotionTest } = { [key] = { id = 507770239 } }
-			expect(Kiseki.ugokuOf(tests, katana, "GuardCounter", nil, body)).toBe(false)
+		for action, steps in Kiseki.TEASHI.Katana do
+			for step, teashi in steps do
+				expect(teashi).toEqual({ "RightHand" })
+				expect(Kiseki.ugokuOf(nil, katana, action, step, "Bone")).toBe(true)
+				expect(Kiseki.ugokuOf(nil, katana, action, step, "R15")).toBe(false)
+			end
 		end
-		-- 手裏剣セットの骨の体のガードカウンターは今までどおり軌跡
-		expect(Kiseki.ugokuOf(nil, "Jin", "GuardCounter", nil, "Bone")).toBe(true)
+		-- 刀セットのガードカウンターは1段目のモーションを借り、軌跡は表で引く
+		expect(Motions.chooseAction(nil, katana, "GuardCounter", nil, "Bone") ~= nil).toBe(true)
+		expect(Kiseki.ugokuOf(nil, katana, "GuardCounter", nil, "Bone")).toBe(true)
+		-- 骨の体の ID が 0 の項目は仮の板
+		withMotion(Motions.BoneBukishu.Katana.Attack, 1, 0, function()
+			expect(Kiseki.ugokuOf(nil, katana, "Attack", 1, "Bone")).toBe(false)
+			expect(Kiseki.ugokuOf(nil, katana, "GuardCounter", nil, "Bone")).toBe(false)
+		end)
+		-- 表に無い技（ジャンプ攻撃）は、モーションがあっても軌跡の側にしない
+		expect(Motions.chooseAction(nil, katana, "JumpAttack", nil, "Bone") ~= nil).toBe(true)
+		expect(Kiseki.ugokuOf(nil, katana, "JumpAttack", nil, "Bone")).toBe(false)
 	end
 )
 

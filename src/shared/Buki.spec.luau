@@ -112,6 +112,32 @@ test("下忍の武器は武器の ID の1つで、部品は2つ（#142。同時�
 	expect(count).toBe(2)
 end)
 
+test(
+	"刀の握りは切っ先を指の向きから親指の向きへ倒し、肘へ向けず、刃が指の側に来る（#141）",
+	function()
+		local mount = Buki.boneMountOf("Oodenta") :: Buki.BoneMount
+		expect(mount ~= nil).toBe(true)
+		local nigiri = Buki.boneNigiri.Oodenta
+		-- 3つの向きは単位ベクトルで直交し、右 = 切っ先 × 峰（vector は単精度なので誤差は 1e-5）
+		for _, axis in { mount.migi, mount.ue, mount.mae } do
+			expect(vector.magnitude(axis)).toBeNear(1, 1e-5)
+		end
+		expect(vector.dot(mount.migi, mount.ue)).toBeNear(0, 1e-5)
+		expect(vector.dot(mount.ue, mount.mae)).toBeNear(0, 1e-5)
+		expect(vector.magnitude(vector.cross(mount.mae, mount.ue) - mount.migi)).toBeNear(0, 1e-5)
+		-- 切っ先は指の向き（+Y）から taoshi 度で、肘（-Y）へ向かない
+		expect(mount.mae.y).toBeNear(math.cos(math.rad(nigiri.taoshi)), 1e-5)
+		expect(mount.mae.y > 0).toBe(true)
+		-- 親指の向きは (-X, -Z) の側
+		expect(mount.mae.x < 0 and mount.mae.z < 0).toBe(true)
+		-- 峰は指の逆の側
+		expect(mount.ue.y < 0).toBe(true)
+		expect(mount.ichi).toBe(nigiri.ichi)
+		-- 手裏剣は今までの握りのまま
+		expect(Buki.boneMountOf("Shuriken")).toBe(nil)
+	end
+)
+
 test("武器の ID を見分ける", function()
 	expect(Buki.isBuki("Oodenta")).toBe(true)
 	expect(Buki.isBuki("Katana")).toBe(false)

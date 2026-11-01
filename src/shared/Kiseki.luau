@@ -19,7 +19,8 @@
 --   クライアントは引かず、サーバーが判定の形の仮の板（Combat/Vfx.shape）を出す（#49 の PM判断 2026-10-30 17:45 の1。
 --   1d8f4a1 で仮の板を止めたのが R15 の体にも及び、空振りがほぼ見えなくなっていた）。モーションが入れば自動で軌跡に替わる
 -- - ガードカウンター（行動 GuardCounter。#56 の PM判断 2026-10-31 09:24）も判定に Kiseki が付き、表では段 GuardCounter.STEP で
---   引く。手裏剣セットにだけ手足を置き、ほかの武器種（刀セット）は表に無いので引かない（サーバーが仮の板を出す）
+--   引く。どの武器種も手足を置く
+-- - 刀セット（#141）は右手で斬るので、どの技も右手に引く。武器の刃が長くても軌跡は手元に短く引き、判定の届く所は弧で見せる
 
 local ActionState = require("./ActionState")
 local Characters = require("./Characters")
@@ -110,6 +111,27 @@ Kiseki.TEASHI = {
 			[1] = { "RightHand" }, -- 受けた構えから右の拳を前へ突き出す
 		},
 	},
+	Katana = {
+		Attack = {
+			[1] = { "RightHand" }, -- 袈裟斬り
+			[2] = { "RightHand" }, -- 逆袈裟
+			[3] = { "RightHand" }, -- 横薙ぎ
+			[4] = { "RightHand" }, -- 踏み込んで突く
+			[5] = { "RightHand" }, -- 回転斬り
+			[6] = { "RightHand" }, -- 唐竹割り
+		},
+		ChargeKogeki = {
+			[1] = { "RightHand" }, -- 溜めてから突進して突く
+			[2] = { "RightHand" }, -- 斬り上げる
+			[3] = { "RightHand" }, -- 斬り上げてから跳んで追い打ち
+			[4] = { "RightHand" }, -- 回転斬り
+			[5] = { "RightHand" }, -- 乱れ斬りの後に斬り払う
+			[6] = { "RightHand" }, -- 大上段から斬り下ろす（衝撃波の球は地面の輪）
+		},
+		GuardCounter = {
+			[1] = { "RightHand" }, -- 受けた構えから1段目の斬り
+		},
+	},
 } :: { [string]: { [string]: { [number]: { Teashi } } } }
 
 -- R15 の体で、関節 joint の位置にある Attachment の名前（前腕・すねの部品の中）
@@ -136,9 +158,8 @@ end
 -- 体 body のキャラクター characterId が、行動 action（段 step）で手足を動かすモーションを流すか。窓口の SetMotion の差し替え
 -- tests を含め、MotionController と同じ選び方（Motions.chooseAction）で流すものがあれば true。false の体には軌跡を引かず、
 -- サーバーが仮の板を出す（サーバーの CombatService とクライアントの KisekiController が同じ値で決め、二重に出さない）。
--- 軌跡を引く手足が表 TEASHI に無い技（刀セットの技と、刀セットのガードカウンター）は、モーションがあってもクライアントが
--- 何も描かないので false にして仮の板を出す（2026-10-31 の読み直し。刀セットのガードカウンターは1段目のモーションを借りるので、
--- 刀セットの1段目に ID が入るか窓口で差し替えると、板も軌跡も出なくなっていた）
+-- 軌跡を引く手足が表 TEASHI に無い技は、モーションがあってもクライアントが何も描かないので false にして仮の板を出す
+-- （2026-10-31 の読み直し。表に無い技で、板も軌跡も出なくなっていた）
 function Kiseki.ugokuOf(
 	tests: { [string]: Motions.MotionTest }?,
 	characterId: string,

@@ -17,22 +17,23 @@ local function hitsOf(timeline: ActionState.Timeline): { Config.HitDef }
 	return timeline.Hits or {}
 end
 
--- 手裏剣セットの技のタイムライン。ガードカウンター（段 GuardCounter.STEP）は武器種で共通の Config.GuardCounter
-local function timelineOf(action: string, step: number): ActionState.Timeline
+-- 武器種（省くと手裏剣セット）の技のタイムライン。ガードカウンター（段 GuardCounter.STEP）は武器種で共通の Config.GuardCounter
+local function timelineOf(action: string, step: number, bukishu: string?): ActionState.Timeline
 	if action == GuardCounter.ACTION then
 		return Config.GuardCounter.Timeline
 	end
-	return ((SHURIKEN :: any)[action] :: { ActionState.Timeline })[step]
+	local set = if bukishu then (Config.Bukishu :: any)[bukishu] else SHURIKEN
+	return ((set :: any)[action] :: { ActionState.Timeline })[step]
 end
 
 -- 弧の決め方を、技・判定の形・決め方の組で並べる
 type Kumi = { action: string, step: number, shape: HitShape.Shape, def: Config.FurinukiKoDef }
 
-local function kumiList(): { Kumi }
+local function kumiList(bukishu: string?): { Kumi }
 	local list: { Kumi } = {}
-	for action, steps in SECTION.Waza.Shuriken do
+	for action, steps in SECTION.Waza[bukishu or "Shuriken"] do
 		for step, defs in steps do
-			local hits = hitsOf(timelineOf(action, step))
+			local hits = hitsOf(timelineOf(action, step, bukishu))
 			for _, def in defs do
 				table.insert(list, {
 					action = action,
@@ -108,23 +109,25 @@ test(
 test(
 	"弧は帯の太さまで含めて判定の形の中に収まり、判定の届く距離の近くまで届く",
 	function()
-		for _, kumi in kumiList() do
-			local katachi = Furinuki.koOf(kumi.shape, kumi.def) :: Furinuki.Katachi
-			expect(katachi ~= nil).toBe(true)
-			local todoku = Furinuki.todokuOf(kumi.shape) :: number
-			-- 帯の外の縁は届く距離の HankeiWariai 倍（短い手足より広い届く所を見せ、判定より外には出さない）
-			expect(katachi.hankei + katachi.haba / 2).toBeNear(todoku * SECTION.HankeiWariai)
-			expect(katachi.hankei + katachi.haba / 2 <= todoku).toBe(true)
-			local n = Furinuki.setsuOf(katachi)
-			local scales = if katachi.ugoki == "Tsuki" then { SECTION.TsukiKara, 1 } else { 1 }
-			for _, scale in scales do
-				for index = 0, n do
-					local u = index / n
-					if not obiGaHairu(kumi.shape, katachi, u, scale) then
-						error(
-							`{kumi.action} {kumi.step} の判定 {kumi.def.Hit} の弧の u={u} が判定の外に出る`,
-							0
-						)
+		for bukishu in SECTION.Waza do
+			for _, kumi in kumiList(bukishu) do
+				local katachi = Furinuki.koOf(kumi.shape, kumi.def) :: Furinuki.Katachi
+				expect(katachi ~= nil).toBe(true)
+				local todoku = Furinuki.todokuOf(kumi.shape) :: number
+				-- 帯の外の縁は届く距離の HankeiWariai 倍（短い手足より広い届く所を見せ、判定より外には出さない）
+				expect(katachi.hankei + katachi.haba / 2).toBeNear(todoku * SECTION.HankeiWariai)
+				expect(katachi.hankei + katachi.haba / 2 <= todoku).toBe(true)
+				local n = Furinuki.setsuOf(katachi)
+				local scales = if katachi.ugoki == "Tsuki" then { SECTION.TsukiKara, 1 } else { 1 }
+				for _, scale in scales do
+					for index = 0, n do
+						local u = index / n
+						if not obiGaHairu(kumi.shape, katachi, u, scale) then
+							error(
+								`{bukishu} {kumi.action} {kumi.step} の判定 {kumi.def.Hit} の弧の u={u} が判定の外に出る`,
+								0
+							)
+						end
 					end
 				end
 			end
@@ -254,7 +257,7 @@ test(
 )
 
 test(
-	"酉花は刃と別の弧で、手裏剣を投げる技・刀セット・知らないキャラクターには出さない",
+	"酉花は刃と別の弧で、手裏剣を投げる技・ジャンプ攻撃・知らないキャラクターには出さない",
 	function()
 		local doku = Furinuki.defsOf("Doku", "Attack", 1) :: { Config.FurinukiKoDef }
 		local shuriken = Furinuki.defsOf("Shuriken", "Attack", 1) :: { Config.FurinukiKoDef }
@@ -263,7 +266,7 @@ test(
 		expect(Furinuki.of("Jin", "Attack", 3, nil)).toBe(nil)
 		expect(Furinuki.of("Jin", "ChargeKogeki", 4, nil)).toBe(nil)
 		expect(Furinuki.of("Jin", "JumpAttack", nil, nil)).toBe(nil)
-		expect(Furinuki.of("Sekishusai", "Attack", 1, nil)).toBe(nil)
+		expect(Furinuki.of("Sekishusai", "JumpAttack", nil, nil)).toBe(nil)
 		expect(Furinuki.of("Nobody", "Attack", 1, nil)).toBe(nil)
 	end
 )
@@ -773,8 +776,52 @@ test(
 		expect(#mae.ko).toBe(1)
 		expect(mae.ko[1].kaeshi).toBe(nil)
 		expect(mae.uke).toBe(nil)
-		-- 刀セット（石舟斎）と、ほかの技には受けの集中光を出さない
-		expect(Furinuki.of("Sekishusai", GuardCounter.ACTION, nil, nil, true)).toBe(nil)
+		-- 石舟斎も同じ返しの弧と受けの集中光を出し、ほかの技には受けの集中光を出さない
+		local sekishusai = Furinuki.of("Sekishusai", GuardCounter.ACTION, nil, nil, true) :: Furinuki.Yotei
+		expect(sekishusai.ko[1].kaeshi).toBe(true)
+		expect(sekishusai.uke ~= nil).toBe(true)
 		expect(hadeYoteiOf("Attack", 1).uke).toBe(nil)
+		expect((Furinuki.of("Sekishusai", "Attack", 1, nil, true) :: Furinuki.Yotei).uke).toBe(nil)
+	end
+)
+
+test(
+	"刀セットの弧は12の技のどれにも出て、派手な見た目でも2層とも判定の中に収まり、判定の届く距離の近くまで届く（#141）",
+	function()
+		for _, action in { "Attack", "ChargeKogeki" } do
+			for step = 1, 6 do
+				local timeline = timelineOf(action, step, "Katana")
+				local yotei = Furinuki.of("Sekishusai", action, step, nil, true) :: Furinuki.Yotei
+				expect(yotei ~= nil).toBe(true)
+				expect(#yotei.ko > 0).toBe(true)
+				for _, ko in yotei.ko do
+					local katachi = ko.katachi
+					local shape = HitShape.fromDef(hitsOf(timeline)[ko.hit].Shape, Config.Hitbox.Height)
+					expect(katachi.hankei + katachi.haba / 2).toBeNear(
+						(Furinuki.todokuOf(shape) :: number) * SECTION.HankeiWariai
+					)
+					local kara = katachi.tsukiKara :: number
+					local scales = if katachi.ugoki == "Tsuki" then { kara, (kara + 1) / 2, 1 } else { 1 }
+					for _, scale in scales do
+						for _, sou in { "Kasa", "Shin" } :: { Furinuki.Sou } do
+							local soto = hadeObiNoSoto(shape, katachi, sou, scale)
+							if soto then
+								error(
+									`Katana {action} {step} の判定 {ko.hit} の弧の {soto} が判定の外に出る`,
+									0
+								)
+							end
+						end
+					end
+				end
+			end
+		end
+		-- 回転斬りは周り全部を払い、唐竹割りと大上段は縦
+		local go = (Furinuki.of("Sekishusai", "Attack", 5, nil, true) :: Furinuki.Yotei).ko[1].katachi
+		expect(math.abs(go.made - go.kara) >= 300).toBe(true)
+		expect((Furinuki.of("Sekishusai", "Attack", 6, nil, true) :: Furinuki.Yotei).ko[1].katachi.men).toBe("Tate")
+		expect((Furinuki.of("Sekishusai", "ChargeKogeki", 6, nil, true) :: Furinuki.Yotei).ko[1].katachi.men).toBe(
+			"Tate"
+		)
 	end
 )
