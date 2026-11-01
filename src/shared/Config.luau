@@ -1362,6 +1362,8 @@ export type TouchControlsSection = {
 	TabletGuardSize: number,
 	TabletOugiSize: number,
 	TabletJumpSize: number,
+	OugiTapMoveMax: number,
+	OugiTapTimeMax: number,
 	HikeiNoticeMax: number,
 }
 
@@ -5329,6 +5331,11 @@ local Config: Config = {
 		TabletGuardSize = 68,
 		TabletOugiSize = 68,
 		TabletJumpSize = 68,
+		-- タブレットの奥義のボタンを、離した瞬間に奥義を出すタップとみなす、始めた点からの一番遠い移動（ピクセル）と、始めてからの
+		-- 秒の上限（OugiTap.luau。#144 の PM判断 2026-11-01 17:00）。移動は親指の腹のぶれ（10 インチで約 4.6 ミリ）を許し、
+		-- カメラのドラッグより十分に短い。秒は親指を置いたまま休めてから離したときに出さないため。仮の値
+		OugiTapMoveMax = 24,
+		OugiTapTimeMax = 0.8,
 		-- タッチの配置で積む秘計の知らせの数の上限（超えたら古いものから消す）。知らせは文字が読めるよう
 		-- ほかの部品ほど縮めないので（SmallScreen 節の MinTextSize）、積む数を減らしてボタンと重ねない
 		HikeiNoticeMax = 1,

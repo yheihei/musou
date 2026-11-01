@@ -34,6 +34,12 @@
 --   ボタンを隠したとき・窓の焦点が外れたとき（アプリを裏へ回した）・Roblox のメニューを開いたときは、押している指は
 --   離したことにする（離した知らせが来ないまま押したことになって残り、ボタンを押し直しても送らなくならないように。
 --   #56 の PM判断 2026-10-27 13:51 の3）。押したまま戻っても、押し直すまで始めない
+-- - 奥義のボタンだけは、タップかカメラの操作かを見分ける（#144 の PM判断 2026-11-01 17:00。決まりは ReplicatedStorage.Shared.OugiTap）。
+--   ほかで始めた指がボタンの上へ動いてきても押したことにせず、タブレットではボタンの上で始めた指を離した瞬間に、ほとんど動かず
+--   短かったときだけ送る（押した見た目は押した瞬間に出し、動きすぎたら消す）。スマホなどは押した瞬間に送るまま。確認用に、ボタンの
+--   Attribute の SaigoHantei（Tap・Yokogiri・Drag・Nagaoshi・Torikeshi）と OkuttaKaisu に書く。模擬のクリックでは指を
+--   動かせないので、Studio では PlayerGui.TouchControls.OugiGiji（BindableEvent）を Fire(状態, 指の番号, x, y) で呼ぶと同じ処理を
+--   通る（状態は Begin・Change・End・Cancel。覚えていない指の Change は横切り）
 -- - ガード中にサムスティックを倒すと緊急回避になる（InputController が Humanoid.MoveDirection から判定する。PC と同じ処理）
 -- - 奥義のボタンにストックの本数を出し、0 本なら暗くする。本数の札は、本数があれば HUD のストックの丸と同じ金、0 本なら
 --   弱い金属の色にし、体力が危ないときの赤と分ける（#182・#178 の PM判断 10/21 09:50。判断は ReplicatedStorage.Shared.OugiHyoji、
@@ -69,6 +75,7 @@ local DaiEnshutsu = require(ReplicatedStorage.Shared.DaiEnshutsu)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HikeiMai = require(ReplicatedStorage.Shared.HikeiMai)
 local OugiHyoji = require(ReplicatedStorage.Shared.OugiHyoji)
+local OugiTap = require(ReplicatedStorage.Shared.OugiTap)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
@@ -106,13 +113,12 @@ type View = {
 	button: TextButton,
 	scaler: UIScale,
 	stroke: UIStroke,
-	-- 押している指（マウスの左ボタンも含む）
-	touches: { [InputObject]: boolean },
+	-- 押している指（マウスの左ボタンも含む。奥義のボタンの模擬の指は InputObject でない）
+	touches: { [any]: boolean },
 	-- 使えない見た目にするか
 	dimmed: boolean,
 	-- 丸い操作ボタンか（秘計の枚でないか）
 	round: boolean,
-	onPress: () -> (),
 	-- 離したときに呼ぶ（押している間続く操作だけ）
 	onRelease: (() -> ())?,
 }
@@ -141,6 +147,10 @@ local guard: View
 local ougi: View
 local ougiStock: TextLabel
 local ougiStockFuchi: UIStroke
+-- 奥義のボタンを押している指の判定と、今の決まり（タブレットは離した瞬間）、送った回数（確認用の Attribute）
+local ougiTap = OugiTap.new()
+local ougiMode: OugiTap.Mode = "Oshi"
+local ougiOkutta = 0
 local hikeiCards: { HikeiCard } = {}
 -- 前に読んだ秘計の使用済み（自分の秘計を使った枚を見分ける。まだ読んでいなければ nil）と、光らせた回数（確認用の Attribute）
 local lastUsed: { string }? = nil
@@ -196,7 +206,7 @@ local function isEnded(input: InputObject): boolean
 end
 
 -- 押したら onPress を呼び、押した指を離すまで見張る。ボタンの外で離しても受け取れるよう、入力そのものの状態を見る
-local function bind(view: View)
+local function bind(view: View, onPress: () -> ())
 	view.button.InputBegan:Connect(function(input: InputObject)
 		local kind = input.UserInputType
 		if kind ~= Enum.UserInputType.Touch and kind ~= Enum.UserInputType.MouseButton1 then
@@ -208,7 +218,7 @@ local function bind(view: View)
 		local first = next(view.touches) == nil
 		view.touches[input] = true
 		if first then
-			view.onPress()
+			onPress()
 		end
 		refreshLook(view)
 		-- 届くのが遅れて、もう離していることがある
@@ -226,13 +236,81 @@ local function bind(view: View)
 	end)
 end
 
--- ボタンを作る。round なら丸いボタン、そうでなければ角を少し丸めた四角い枚にする。地は墨、縁は薄い金属（HudIsho.fuchi）
+-- 奥義の判定の結果を受ける。Tap なら奥義を送る。確認用に Attribute へ書く
+local function ougiHantei(hantei: OugiTap.Hantei?)
+	if not hantei or hantei == "Oshita" then
+		return
+	end
+	ougi.button:SetAttribute("SaigoHantei", hantei)
+	if hantei == "Tap" then
+		ougiOkutta += 1
+		ougi.button:SetAttribute("OkuttaKaisu", ougiOkutta)
+		InputController.ougi()
+	end
+end
+
+-- 奥義のボタンの押した見た目を、判定が覚えている指にそろえる
+local function ougiLook(yubi: any)
+	ougi.touches[yubi] = if OugiTap.isOshite(ougiTap, yubi) then true else nil
+	refreshLook(ougi)
+end
+
+local function ougiBegan(yubi: any, jotai: string, x: number, y: number)
+	ougiHantei(OugiTap.began(ougiTap, yubi, jotai, x, y, os.clock(), ougiMode))
+	ougiLook(yubi)
+end
+
+local function ougiMoved(yubi: any, x: number, y: number)
+	local hantei = OugiTap.moved(ougiTap, yubi, x, y)
+	if hantei then
+		ougiHantei(hantei)
+		ougiLook(yubi)
+	end
+end
+
+local function ougiEnded(yubi: any, x: number, y: number, cancelled: boolean)
+	if OugiTap.isOshite(ougiTap, yubi) then
+		ougiHantei(OugiTap.ended(ougiTap, yubi, x, y, os.clock(), cancelled))
+		ougiLook(yubi)
+	end
+end
+
+-- 奥義のボタンの指を見張る。ボタンに届いた指の状態を判定に渡し、覚えた指の移動と離した知らせを渡す
+local function bindOugi(view: View)
+	view.button.InputBegan:Connect(function(input: InputObject)
+		local kind = input.UserInputType
+		if (kind ~= Enum.UserInputType.Touch and kind ~= Enum.UserInputType.MouseButton1) or view.touches[input] then
+			return
+		end
+		local position = input.Position
+		ougiBegan(input, input.UserInputState.Name, position.X, position.Y)
+		if not view.touches[input] then
+			return
+		end
+		local connection: RBXScriptConnection
+		connection = input.Changed:Connect(function()
+			local now = input.Position
+			if isEnded(input) then
+				connection:Disconnect()
+				ougiEnded(input, now.X, now.Y, input.UserInputState == Enum.UserInputState.Cancel)
+			else
+				ougiMoved(input, now.X, now.Y)
+				if not view.touches[input] then
+					connection:Disconnect()
+				end
+			end
+		end)
+	end)
+end
+
+-- ボタンを作る。round なら丸いボタン、そうでなければ角を少し丸めた四角い枚にする。地は墨、縁は薄い金属（HudIsho.fuchi）。
+-- onPress を省くと、押した指の見張りを呼び出し側で付ける
 local function newView(
 	name: string,
 	text: string,
 	textSize: number,
 	round: boolean,
-	onPress: () -> (),
+	onPress: (() -> ())?,
 	onRelease: (() -> ())?
 ): View
 	local stroke: UIStroke = HudIsho.fuchi(IDLE_STROKE, HudIsho.Mai.Fuchi)
@@ -262,10 +340,11 @@ local function newView(
 		touches = {},
 		dimmed = false,
 		round = round,
-		onPress = onPress,
 		onRelease = onRelease,
 	}
-	bind(view)
+	if onPress then
+		bind(view, onPress)
+	end
 	table.insert(views, view)
 	return view
 end
@@ -285,7 +364,22 @@ local function buildGui()
 	end, function()
 		InputController.releaseGuard(SOURCE)
 	end)
-	ougi = newView("Ougi", "奥義", Ui.TextSize.Large, true, InputController.ougi)
+	ougi = newView("Ougi", "奥義", Ui.TextSize.Large, true)
+	bindOugi(ougi)
+	-- 確認用の指の模擬（模擬のクリックでは指を動かせない）。本物の指と同じ判定を通る
+	local giji: BindableEvent = Ui.create("BindableEvent", { Name = "OugiGiji", Parent = screen })
+	giji.Event:Connect(function(jotai: string, yubi: any, x: number, y: number)
+		local key = `Giji{yubi}`
+		if OugiTap.isOshite(ougiTap, key) then
+			if jotai == "End" or jotai == "Cancel" then
+				ougiEnded(key, x, y, jotai == "Cancel")
+			else
+				ougiMoved(key, x, y)
+			end
+		elseif jotai ~= "End" then
+			ougiBegan(key, jotai, x, y)
+		end
+	end)
 	-- 奥義のストックの本数の札。右上の角に重ねる。塗り分けは refreshOugi（作るときは 0 本の見た目）
 	local kara = HudIsho.jotaiIroOf(false)
 	ougiStock = Ui.text({
@@ -457,6 +551,7 @@ end
 local function applyLayout(sumaho: boolean, tablet: boolean): TouchLayout.Layout
 	local size = screen.AbsoluteSize
 	local layout = TouchLayout.compute(size.X, size.Y, nil, sumaho, tablet)
+	ougiMode = if layout.tabletBotan then "Tap" else "Oshi"
 	local p = Config.TouchControls
 	place(attack, layout.attack, layout, p.AttackSize)
 	place(chargeKogeki, layout.chargeKogeki, layout, p.ChargeKogekiSize)
@@ -503,6 +598,7 @@ end
 
 -- 押している指を全部離したことにする
 local function releaseAll()
+	OugiTap.clear(ougiTap)
 	for _, view in views do
 		if next(view.touches) == nil then
 			continue
@@ -707,9 +803,16 @@ function TouchControlsController.start()
 
 	-- 指を離した通知を、ボタンの見張りとは別にも受け、押したままにならないようにする
 	UserInputService.TouchEnded:Connect(function(input)
+		local position = input.Position
+		ougiEnded(input, position.X, position.Y, false)
 		for _, view in views do
 			release(view, input)
 		end
+	end)
+	-- 奥義のボタンの上で始めた指の移動（ボタンの見張りとは別にも受け、動いて戻った指を見落とさない）
+	UserInputService.TouchMoved:Connect(function(input)
+		local position = input.Position
+		ougiMoved(input, position.X, position.Y)
 	end)
 	-- 窓の焦点が外れた（アプリを裏へ回した）とメニューを開いた間は、離した知らせが届かないことがあるので、押している指を
 	-- 離したことにする（InputController も同じ場面でタッチの分を離す）

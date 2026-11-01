@@ -2796,6 +2796,8 @@ local SNAPSHOT = {
 		TabletGuardSize = 68,
 		TabletOugiSize = 68,
 		TabletJumpSize = 68,
+		OugiTapMoveMax = 24,
+		OugiTapTimeMax = 0.8,
 		HikeiNoticeMax = 1,
 	},
 	SmallScreen = {
