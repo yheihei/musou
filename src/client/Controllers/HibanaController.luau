@@ -6,8 +6,8 @@
 -- サーバーが決める。新しい Remote は使わない。
 --
 -- - 火花は1本ずつ、カメラへ向けた Beam（先の幅 Futosa から後ろの端で幅 0 の尖った線。先が明るく後ろが透明）で、先の端と後ろの端の
---   Attachment を Heartbeat で動かす（HibanaHade.tobichiriOf）。向きは攻撃の向きから左右 Hiraki 度・上へ AgeShita〜AgeUe 度の乱れた
---   向き（HibanaHade.tobichiriMukiOf）、飛ぶ距離は KyoriMijikai〜KyoriNagai、秒は Nokori の 0.8〜1.2 倍で、1本ずつ乱数で決める
+--   Attachment を Heartbeat で動かす（HibanaHade.tobichiriOf）。向きは攻撃の向きを Kijun 度回した向き（当たりは 180 で攻撃元の
+--   側へ跳ね返す）から左右 Hiraki 度・上へ AgeShita〜AgeUe 度の乱れた向き（HibanaHade.tobichiriMukiOf）、飛ぶ距離は KyoriMijikai〜KyoriNagai、秒は Nokori の 0.8〜1.2 倍で、1本ずつ乱数で決める
 --   （等間隔に並べない）
 -- - Attachment は workspace.Terrain に置き、Heartbeat が止まっても消えるよう Debris にも渡す
 -- - 確かめる用に、workspace の Folder の HibanaTobichiri（自分の画面にだけある）の Attribute に、出した火花の Model の数（Kaisu）と
@@ -75,7 +75,7 @@ local function tobasu(def: Config.TobichiriDef, ichi: Vector3, muki: Vector3)
 	local now = os.clock()
 	local iro = Color3.fromRGB(def.Iro[1], def.Iro[2], def.Iro[3])
 	for _ = 1, def.Kazu do
-		local yaw = random:NextNumber(-def.Hiraki, def.Hiraki)
+		local yaw = def.Kijun + random:NextNumber(-def.Hiraki, def.Hiraki)
 		local age = random:NextNumber(def.AgeShita, def.AgeUe)
 		local nokori = def.Nokori * random:NextNumber(NOKORI_MIN, NOKORI_MAX)
 		local saki = Instance.new("Attachment")

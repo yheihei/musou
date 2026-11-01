@@ -580,6 +580,10 @@ test(
 			expect(def.KyoriMijikai <= def.KyoriNagai).toBe(true)
 			expect(def.Nokori <= 0.2).toBe(true)
 		end
+		-- 当たりの火花は攻撃元の側へ跳ね返す（攻撃の向きのままだと当たった体の中へ飛んで隠れる）
+		for _, key in { "Tsujo", "Shime", "Akusento" } do
+			expect((SECTION.Tobichiri :: any)[key].Kijun).toBe(180)
+		end
 		-- 締めの強い当たりは通常の段より多く長い。C4 の芯から散る火花は判定の半径 11 の半分より内で止まる
 		expect(SECTION.Tobichiri.Akusento.Kazu > SECTION.Tobichiri.Tsujo.Kazu).toBe(true)
 		expect(SECTION.Tobichiri.Akusento.KyoriNagai > SECTION.Tobichiri.Tsujo.KyoriNagai).toBe(true)

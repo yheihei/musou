@@ -333,11 +333,13 @@ export type HikariDef = {
 }
 
 -- 命中の線の版が Tobichiri のときの、外へ飛んで細りながら消える短い火花1種（#49 の PM判断 2026-11-01 08:58）。Kazu 本を、
--- 攻撃の向きから左右へ Hiraki 度まで（180 なら全周）・上へ AgeShita〜AgeUe 度の乱れた向きへ、KyoriMijikai〜KyoriNagai
+-- 攻撃の向きを Kijun 度回した向き（180 で攻撃元の側へ跳ね返る。攻撃の向きのままだと当たった体の中へ飛んで隠れた）から
+-- 左右へ Hiraki 度まで（180 なら全周）・上へ AgeShita〜AgeUe 度の乱れた向きへ、KyoriMijikai〜KyoriNagai
 -- スタッドまで減速しながら飛ばし、Nokori 秒で消す。先の幅 Futosa から後ろの端で幅 0 の尖った線で、後ろの端は全体の秒の
 -- Okure の割合だけ遅れて追い、着くときに長さ 0 になる（HibanaHade.tobichiriOf）。描くのはクライアントの HibanaController
 export type TobichiriDef = {
 	Kazu: number,
+	Kijun: number,
 	Hiraki: number,
 	AgeShita: number,
 	AgeUe: number,
@@ -2736,55 +2738,59 @@ local Config: Config = {
 			ShimeShinNokori = 0.06,
 		},
 		Tobichiri = {
-			-- 通常の段の当たり。淡い黄の細い火花 3 本を攻撃の向きの左右 55 度まで、短く
+			-- 通常の段の当たり。淡い黄の細い火花 3 本を、当たった面から攻撃元の側の左右 75 度まで、短く
 			Tsujo = {
 				Kazu = 3,
-				Hiraki = 55,
+				Kijun = 180,
+				Hiraki = 75,
 				AgeShita = 0,
 				AgeUe = 35,
 				KyoriMijikai = 1.2,
 				KyoriNagai = 2.2,
 				Nokori = 0.12,
-				Futosa = 0.12,
+				Futosa = 0.22,
 				Okure = 0.35,
 				Iro = { 255, 238, 180 },
 			},
 			-- 締めの判定の最初の1体でない当たり。通常の段と同じ数で金にする
 			Shime = {
 				Kazu = 3,
-				Hiraki = 60,
+				Kijun = 180,
+				Hiraki = 75,
 				AgeShita = 0,
 				AgeUe = 35,
 				KyoriMijikai = 1.4,
 				KyoriNagai = 2.4,
 				Nokori = 0.13,
-				Futosa = 0.13,
+				Futosa = 0.24,
 				Okure = 0.35,
 				Iro = { 255, 210, 110 },
 			},
-			-- 締めの判定の最初の1体（判定ごとに1回の強い当たり）。金の火花 6 本を左右 75 度まで、長く
+			-- 締めの判定の最初の1体（判定ごとに1回の強い当たり）。金の火花 6 本を攻撃元の側の左右 85 度まで、長く
 			Akusento = {
 				Kazu = 6,
-				Hiraki = 75,
+				Kijun = 180,
+				Hiraki = 85,
 				AgeShita = -5,
 				AgeUe = 40,
 				KyoriMijikai = 2.2,
 				KyoriNagai = 3.8,
 				Nokori = 0.17,
-				Futosa = 0.17,
+				Futosa = 0.3,
 				Okure = 0.3,
 				Iro = { 255, 205, 95 },
 			},
 			-- C4 の煙玉の炸裂の芯から（今までの8本の筋の代わり）。全周の乱れた向きへ 8 本
 			Kemuri = {
 				Kazu = 8,
+				Kijun = 0,
 				Hiraki = 180,
 				AgeShita = 8,
 				AgeUe = 45,
 				KyoriMijikai = 2.6,
 				KyoriNagai = 4.4,
 				Nokori = 0.18,
-				Futosa = 0.18,
+				Futosa = 0.3,
 				Okure = 0.3,
 				Iro = { 255, 196, 100 },
 			},
