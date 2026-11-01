@@ -86,7 +86,9 @@ test(
 
 		local event = readSource("src/server/Services/EventSceneService.luau")
 		-- 組んでいる途中でも待たない（待つと、その間に流したイベントシーンで役者の雛形が無い）
-		expect(string.find(event, "KaradaService.readyBodyOf(characterId)", 1, true) ~= nil).toBe(true)
+		-- 窓口 SetKaradaDaiyaku の代役はたどらない（役者は替えない。代役の後に初めて作る雛形も自分の型紙の体か仮の見た目）
+		expect(string.find(event, "KaradaService.readyBodyOf(characterId, true)", 1, true) ~= nil).toBe(true)
+		expect(string.find(event, "KaradaService.readyBodyOf(characterId)", 1, true)).toBe(nil)
 		expect(string.find(event, "KaradaService.bodyOf(", 1, true)).toBe(nil)
 		-- EventSceneService.start は KaradaService.start より先に呼ばれるので、組み終えた知らせで替える
 		expect(string.find(event, "KaradaService.assembled:Connect(useBoneBody)", 1, true) ~= nil).toBe(true)

@@ -74,7 +74,7 @@ end
 
 -- 役者の雛形を作る。骨の体を組み終えていればその写し、ほかは仮の見た目（R15）
 local function createTemplate(characterId: string): Model
-	local body = KaradaService.readyBodyOf(characterId)
+	local body = KaradaService.readyBodyOf(characterId, true)
 	if body then
 		return boneTemplateOf(characterId, body)
 	end
@@ -109,7 +109,7 @@ end
 -- 仮の見た目を作っている途中なら、作り終えた方が骨の体の雛形を見つけて自分のモデルを捨てる）。
 -- 替える前に写した役者は、そのシーンの終わりまで仮の見た目のまま
 local function useBoneBody(characterId: string)
-	local body = KaradaService.readyBodyOf(characterId)
+	local body = KaradaService.readyBodyOf(characterId, true)
 	if not body or not Characters.get(characterId) then
 		return
 	end

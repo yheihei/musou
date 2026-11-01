@@ -148,9 +148,10 @@ function KaradaService.bodyOf(characterId: string): Model?
 	return bodies[id]
 end
 
--- キャラクター characterId の、組み終えた骨の体（bodyOf と違って待たない）。型紙が無い・組めなかった・組んでいる途中なら nil
-function KaradaService.readyBodyOf(characterId: string): Model?
-	return bodies[daiyaku[characterId] or characterId]
+-- キャラクター characterId の、組み終えた骨の体（bodyOf と違って待たない）。型紙が無い・組めなかった・組んでいる途中なら nil。
+-- jibunDake なら窓口 SetKaradaDaiyaku の代役をたどらず、自分の型紙の体だけを返す（イベントシーンの役者）
+function KaradaService.readyBodyOf(characterId: string, jibunDake: boolean?): Model?
+	return bodies[if jibunDake then characterId else daiyaku[characterId] or characterId]
 end
 
 -- 骨の体 character が倒れたら、char1 を立っていたときの高さに残す（#139 の PM判断 2026-10-29 17:45 の
