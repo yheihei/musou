@@ -1498,6 +1498,103 @@ test(
 )
 
 test(
+	"試験の上忍と首領の刀の型は、見える打つ回数が判定の回数と同じで、判定の時刻に打って等速で振る（#108）",
+	function()
+		local own = Motions.BoneKataKatana
+		local actual: { [string]: boolean } = {}
+		for kataId, entry in own do
+			actual[kataId] = true
+			local label = `BoneKataKatana {kataId}`
+			local source = entry.source
+			local utsu = source.utsu :: { number }
+			local clip = Motions.MeshyClips[source.clip] :: Motions.MeshyClip
+			expect(source.to <= clip.length).toBe(true)
+			-- ID は公開済みのクリップ（手で作ったクリップか、ハヤテと同じ投げるクリップ）
+			expect(entry.id > 0).toBe(true)
+			local def = Config.Kata.Jonin[kataId] or Config.Kata.Shuryo[kataId]
+			for _, rate in { 1, 1.25, 0.8 } do
+				local timeline = Kata.timelineOf(def, rate)
+				local duration = ActionState.duration(timeline)
+				local times = KogekiYotei.timesOf(timeline)
+				expect(#utsu).toBe(#times)
+				local segment = Motions.segmentOf(source, clip.length, duration, times)
+				for index, frame in utsu do
+					expect(Motions.segmentPosition(segment, times[index])).toBeNear(frame, 0.02)
+				end
+				if rate == 1 then
+					local knots = segment.knots :: { Motions.Knot }
+					for index = 2, #knots do
+						local before, after = knots[index - 1], knots[index]
+						local speed = (after.clip - before.clip) / (after.at - before.at)
+						if index == 2 then
+							-- 予備動作は振りかぶりを伸ばす（ゆっくり構える）
+							expectSpeed(`{label} の準備`, speed, 0.15, PREP_MAX)
+						elseif index == #knots then
+							expectSpeed(`{label} の戻り`, speed, 0.25, AFTER_MAX)
+						else
+							-- 振る・打つコマの間・振り抜きは等速に近い
+							expectSpeed(`{label} の振り`, speed, 0.8, 1.2)
+						end
+					end
+				end
+			end
+		end
+		local expected: { [string]: boolean } = {}
+		for kataId in Motions.Kata do
+			expected[kataId] = true
+		end
+		expect(actual).toEqual(expected)
+	end
+)
+
+test(
+	"kamae と zan があると、打つコマの前後を等速で流し、準備と戻りを伸ばす（#108）",
+	function()
+		local source: Motions.MeshySource =
+			{ clip = 1, from = 0, to = 1, strip = "xz", utsu = { 0.4 }, kamae = 0.3, zan = 0.6 }
+		local knots = Motions.segmentOf(source, 1, 2, { 1 }).knots :: { Motions.Knot }
+		expect(#knots).toBe(5)
+		expect(knots[2].at).toBeNear(0.9, 1e-6)
+		expect(knots[2].clip).toBeNear(0.3, 1e-6)
+		expect(knots[3].at).toBeNear(1, 1e-6)
+		expect(knots[4].at).toBeNear(1.2, 1e-6)
+		expect(knots[4].clip).toBeNear(0.6, 1e-6)
+		expect(knots[5].at).toBeNear(2, 1e-6)
+		expect(knots[5].clip).toBeNear(1, 1e-6)
+		-- 振る時間より短い予備動作では、振りかぶりの節を置かない
+		local short = Motions.segmentOf(source, 1, 2, { 0.05 }).knots :: { Motions.Knot }
+		expect(short[2].clip).toBeNear(0.4, 1e-6)
+		-- 振り抜く時間が足りなければ、振り抜きの節を置かない
+		local late = Motions.segmentOf(source, 1, 1.1, { 1 }).knots :: { Motions.Knot }
+		expect(late[#late - 1].clip).toBeNear(0.4, 1e-6)
+		-- kamae と zan が無い項目の節は今までどおり
+		local plain: Motions.MeshySource = { clip = 1, from = 0, to = 1, strip = "xz", utsu = { 0.4 } }
+		expect(#(Motions.segmentOf(plain, 1, 2, { 1 }).knots :: { Motions.Knot })).toBe(3)
+	end
+)
+
+test(
+	"kataIds は、上忍と首領の骨の体の型の ID を重なりなく小さい順に返す（#108）",
+	function()
+		local ids = Motions.kataIds()
+		expect(#ids > 0).toBe(true)
+		for index = 2, #ids do
+			expect(ids[index - 1] < ids[index]).toBe(true)
+		end
+		local has: { [number]: boolean } = {}
+		for _, id in ids do
+			has[id] = true
+		end
+		for _, entry in Motions.BoneKataKatana do
+			expect(has[entry.id]).toBe(true)
+		end
+		for _, entry in Motions.BoneKata.Hayate do
+			expect(has[entry.id]).toBe(true)
+		end
+	end
+)
+
+test(
 	"骨の体のハヤテの6つの型は、公開済みの写しの区間で、打つコマが判定の時刻に来て、区切りの速さが目安に収まる（#143）",
 	function()
 		local own = Motions.BoneKata.Hayate
@@ -1575,12 +1672,14 @@ test(
 		expect(Motions.ownKataOf("Hayate", "Kesagiri")).toBe(nil)
 		expect(Motions.forKata("Hayate", "Kesagiri", "R15")).toBe(Motions.Bukishu.Katana.Attack[1])
 		expect(Motions.sourceForKata("Hayate", "Kesagiri", "R15")).toBe(katana.Attack[1])
-		-- ほかのキャラクターの骨の体も今までどおり
+		-- 武器種の決まっていない上忍と首領の骨の体は刀の型（#108）。武器種のあるキャラクターは今までどおり
 		for _, id in { "ShikenShuryo", "ShikenJonin1" } do
-			expect(Motions.forKata(id, "Kesagiri", "Bone")).toBe(Motions.BoneBukishu.Katana.Attack[1])
-			expect(Motions.sourceForKata(id, "Kesagiri", "Bone")).toBe(katana.Attack[1])
+			expect(Motions.ownKataOf(id, "Kesagiri", "Bone")).toBe(Motions.BoneKataKatana.Kesagiri)
+			expect(Motions.forKata(id, "Kesagiri", "Bone")).toBe(Motions.BoneBukishu.Katana.Attack[2])
+			expect(Motions.sourceForKata(id, "Kesagiri", "Bone")).toBe(Motions.BoneKataKatana.Kesagiri.source)
+			expect(Motions.ownKataOf(id, "Kesagiri", "R15")).toBe(nil)
 		end
-		for _, id in { "ShikenShuryo", "ShikenJonin1", "Jin", "Torika", "Sekishusai", "KanaOni" } do
+		for _, id in { "Jin", "Torika", "Sekishusai", "KanaOni" } do
 			expect(Motions.ownKataOf(id, "Kesagiri", "Bone")).toBe(nil)
 		end
 		expect(Motions.forKata("Jin", "Kesagiri", "Bone")).toBe(Motions.BoneBukishu.Shuriken.Attack[1])

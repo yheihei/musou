@@ -25,6 +25,7 @@
 --   流し直さない。ダウンの ID が 0 の体（今の R15 の体。倒れると関節が外れる）は何も流さない。骨の体の高さはサーバーの
 --   KaradaService が倒れたときに持ち上げる（#139 の PM判断 2026-10-29 17:45 の「既存のダウン素材を通す段階で限定対処」）
 
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -194,7 +195,20 @@ local function watch(character: Model)
 	end
 end
 
+-- 上忍と首領の型のモーションを先に読み込む（#108）。サーバーの個体が流すモーションは、読み込むまでこのクライアントで動かない
+-- （最初の型の始めの約 0.3 秒）
+local function preloadKata()
+	local animations = {}
+	for _, motionId in Motions.kataIds() do
+		local animation = Instance.new("Animation")
+		animation.AnimationId = `rbxassetid://{motionId}`
+		table.insert(animations, animation)
+	end
+	ContentProvider:PreloadAsync(animations)
+end
+
 function MotionController.start()
+	task.spawn(preloadKata)
 	local player = Players.LocalPlayer
 	player.CharacterAdded:Connect(watch)
 	if player.Character then

@@ -101,13 +101,17 @@ export type Strip = "xz" | "all" | "pose"
 -- utsu は打つ・斬る・蹴る・手を離すコマ（クリップの頭からの秒）を早い順に並べたもの。i 番目のコマが、技の i 番目の判定の
 -- 時刻（同じ時刻の判定はまとめる。KogekiYotei.timesOf）に来るよう、区間を判定の時刻で区切って流す（segmentOf の折れ線。
 -- #49 の PM判断 2026-10-30 15:45。判定の時刻と入力の応答は変えず、準備・打つ所・戻りの区切りごとに流す速さを変える）。
--- 判定の数より少なくてよく、残りの判定は最後の打つコマから to までの区切りの中に来る
+-- 判定の数より少なくてよく、残りの判定は最後の打つコマから to までの区切りの中に来る。
+-- kamae は振りかぶり切ったコマで、そこから最初の打つコマまでを等速で振る（予備動作の長い型で、準備だけを引き伸ばす。#108）。
+-- zan は振り抜き切ったコマで、最後の打つコマからそこまでを等速で振り抜き、残りを残りの時間で戻す（#108）
 export type MeshySource = {
 	clip: number,
 	from: number,
 	to: number,
 	strip: Strip,
 	utsu: { number }?,
+	kamae: number?,
+	zan: number?,
 }
 
 -- 武器種1つぶんの取得元（BukishuMotions と同じ項目）
@@ -597,7 +601,7 @@ end
 --   戻りは等速に近くなる。from は振りかぶり・溜め・構えが残る所、to は振り抜いた後か戻り切って手足が止まる所にする。
 --   速さ（クリップの秒 ÷ 行動の秒）の目安は、準備と打つコマの間が 5 以下、戻りが 0.6〜3（Motions.spec.luau で確かめる）。
 --   流すのは自分の行動（MotionController が KogekiYotei の判定の時刻を渡す）と、キャラクターごとの型（BoneKata。JoninKotaiService が
---   判定の時刻を渡す）で、ほかの上忍と首領の型は今までどおり等速
+--   判定の時刻を渡す。武器種の決まっていない上忍と首領の BoneKataKatana も）で、ほかの上忍と首領の型は今までどおり等速
 -- - 武器を持つ体の打つコマ（#141）は、手足の先でなく切っ先（手の骨から Buki.boneNigiri の向きへ刃の長さ）が正面を通るコマ
 --   見積もる。払いでは切っ先が手より遅れて正面を通る（id219 は手が 0.57、刀の切っ先が 0.62）
 Motions.MeshySources = {
@@ -844,6 +848,38 @@ do
 			Shogekiha = { id = Motions.BoneOugi.Katon, source = meshy(132, 0.1, 3.3, nil, { 1 }) }, -- id132
 		},
 	} :: { [string]: { [string]: OwnKata } }
+	-- 武器種の決まっていない上忍と首領（試験の上忍と首領）の型（#108 の PM判断 2026-11-01）。公開済みの手で作った刀のクリップから、
+	-- 型の形に合う区間を選ぶ（kensho/meshy-rig/tools/ugoki/sekishusai.py のキー）。予備動作の間は振りかぶり切るまでを伸ばして流し、
+	-- 振りかぶり切ったコマから判定の時刻に打つコマへ等速で振って、等速で振り抜く
+	local k = Motions.BoneBukishu.Katana
+	local function kata(
+		id: number,
+		clip: number,
+		from: number,
+		to: number,
+		kamae: number,
+		utsu: { number },
+		zan: number
+	): OwnKata
+		return {
+			id = id,
+			source = { clip = clip, from = from, to = to, strip = "xz", utsu = utsu, kamae = kamae, zan = zan },
+		}
+	end
+	Motions.BoneKataKatana = {
+		-- 右肩の上へ捻り上げ（0.09）、左下へ斬り（0.18）、振り抜く（0.26）
+		Kesagiri = kata(k.Attack[2], 1102, 0, 0.48, 0.09, { 0.18 }, 0.26),
+		-- 斬り上げの後の八相から（0.38）、右袈裟（0.44）・左袈裟（0.66）・面（0.88）の3回。斬り上げは流さない（判定が3回なので）
+		Renzan = kata(k.ChargeKogeki[3], 1113, 0.24, 1.3, 0.38, { 0.44, 0.66, 0.88 }, 0.96),
+		-- 深く沈んで捻り（0.23）、正面を払い（0.32）、低く一周する（0.66）
+		Senpu = kata(k.ChargeKogeki[4], 1114, 0, 0.94, 0.23, { 0.32 }, 0.66),
+		-- 手で投げる（刀を持ったまま）。ハヤテと同じ区間で、振りかぶって手を離す（1.62）まで等速に近い
+		Shurikenuchi = { id = s.Attack[3], source = meshy(393, 1, 3.1, nil, { 1.62 }) }, -- id393
+		-- 大きく反って溜め（0.44）、床まで斬り下ろし（0.62）、止まる（1.0）。0.52 は判定にしない
+		Daichiwari = kata(k.ChargeKogeki[6], 1116, 0, 1.32, 0.44, { 0.62 }, 1),
+		-- 脇構えに沈んで溜め（0.3）、飛び込みながら一文字に斬り（0.38）、片手で振り抜く（0.7）
+		Shogekiha = kata(k.ChargeKogeki[1], 1111, 0, 0.93, 0.3, { 0.38 }, 0.7),
+	} :: { [string]: OwnKata }
 end
 
 -- キャラクター characterId の骨の体の構えの Animation.AnimationId の文字列（kind は Tachi か Hashiri）。無ければ nil。
@@ -925,12 +961,17 @@ local function kataBukishuOf(characterId: string): string
 	return if character and character.bukishu then character.bukishu else Motions.KATA_BUKISHU
 end
 
--- 上忍か首領 characterId の体 body のキャラクターごとの型の項目（BoneKata）。骨の体だけで、無ければ nil
+-- 上忍か首領 characterId の体 body のキャラクターごとの型の項目（BoneKata。武器種の決まっていない NPC は BoneKataKatana）。
+-- 骨の体だけで、無ければ nil
 function Motions.ownKataOf(characterId: string, kataId: string, body: Body?): OwnKata?
 	if body ~= "Bone" then
 		return nil
 	end
 	local list = Motions.BoneKata[characterId]
+	if not list then
+		local character = Characters.get(characterId)
+		list = if character and character.bukishu then nil else Motions.BoneKataKatana
+	end
 	return if list then list[kataId] else nil
 end
 
@@ -974,6 +1015,27 @@ function Motions.sourceForAction(characterId: string, action: string, step: numb
 		return nil
 	end
 	return Motions.sourceOf(character.bukishu, itemOf(character.bukishu, action, step))
+end
+
+-- 骨の体の上忍と首領の型で流すモーションの ID を、重なりなく小さい順に返す（クライアントの読み込みの先回りに使う。#108）
+function Motions.kataIds(): { number }
+	local found: { [number]: boolean } = {}
+	for _, list in Motions.BoneKata do
+		for _, entry in list do
+			found[entry.id] = true
+		end
+	end
+	for _, entry in Motions.BoneKataKatana do
+		found[entry.id] = true
+	end
+	local ids: { number } = {}
+	for id in found do
+		if id > 0 then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	return ids
 end
 
 -- 上忍か首領の体 body（省くと R15）の型のモーションの取得元。forKata と同じ項目（キャラクターごとの型か、流用する武器種の
@@ -1187,11 +1249,23 @@ local SEGMENT_EDGE = 0.05
 -- 頭の (0, start) と終わりの (duration, stop) を含む。行動の時刻とクリップの秒がどちらも前の節より進み、行動の終わりと区間の
 -- 終わりより手前の打つコマだけを使う（使えない打つコマは飛ばし、次の打つコマはそのまま次の判定の時刻に合わせる）。
 -- 打つコマか判定の時刻が無いか、行動の長さが分からないか終わりが無い、使える打つコマが無いときは nil（等速）
-local function knotsOf(utsu: { number }?, times: { number }?, start: number, stop: number, duration: number?): { Knot }?
+local function knotsOf(
+	source: MeshySource,
+	times: { number }?,
+	start: number,
+	stop: number,
+	duration: number?
+): { Knot }?
+	local utsu = source.utsu
 	if not utsu or not times or duration == nil or duration <= 0 or duration == math.huge then
 		return nil
 	end
 	local knots: { Knot } = { { at = 0, clip = start } }
+	-- 振りかぶり切ったコマから最初の打つコマまでは等速。その前を準備に引き伸ばす
+	local kamae, first, firstAt = source.kamae, utsu[1], times[1]
+	if kamae and first and firstAt and kamae > start and kamae < first and firstAt - (first - kamae) > 0 then
+		table.insert(knots, { at = firstAt - (first - kamae), clip = kamae })
+	end
 	for index, clip in utsu do
 		local at = times[index]
 		if at == nil then
@@ -1204,6 +1278,11 @@ local function knotsOf(utsu: { number }?, times: { number }?, start: number, sto
 	end
 	if #knots == 1 then
 		return nil
+	end
+	-- 最後の打つコマから振り抜き切るコマまでは等速。その後を残りの時間で戻す
+	local zan, last = source.zan, knots[#knots]
+	if zan and zan > last.clip and zan < stop and last.at + (zan - last.clip) < duration then
+		table.insert(knots, { at = last.at + (zan - last.clip), clip = zan })
 	end
 	table.insert(knots, { at = duration, clip = stop })
 	return knots
@@ -1233,7 +1312,7 @@ function Motions.segmentOf(source: MeshySource?, length: number, duration: numbe
 			start, stop = 0, length
 		end
 	end
-	local knots = if source then knotsOf(source.utsu, times, start, stop, duration) else nil
+	local knots = if source then knotsOf(source, times, start, stop, duration) else nil
 	return {
 		start = start,
 		stop = stop,

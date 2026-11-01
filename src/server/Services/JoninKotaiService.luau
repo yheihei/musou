@@ -86,8 +86,8 @@
 --   その項目の取得元の区間（Motions.sourceForKata）を型の長さに合わせて流し、区間の終わりで止める（MotionPlayer）。
 --   窓口の SetMotion で差し替えた武器種の項目は、差し替えの ID と区間で流す。ID と差し替えは個体の体の種類
 --   （Appearance.motionBodyOf。骨の体の個体は Bone）ごとに選ぶ（Motions.chooseKata。#16。武器種の無い上忍と首領は刀セットで、
---   刀セットの ID は R15 の体も骨の体もまだ 0）。骨の体のキャラクターごとの型（Motions.ownKataOf。#143 のハヤテの素手）はその項目を、
---   打つコマを判定の時刻に合わせて流す
+--   R15 の体の刀セットの ID はまだ 0）。骨の体のキャラクターごとの型（Motions.ownKataOf。#143 のハヤテの素手と、#108 の試験の上忍と
+--   首領の刀）はその項目を、打つコマを判定の時刻に合わせて流す。型のモーションは個体が出たときに先に読み込む（preloadKata。#108）
 -- - 敵軍の上忍と首領が考えるたびに、setHikeiDecider で登録した秘計の判断を呼ぶ。個体として出ていない上忍と首領にも呼ぶ
 -- - 迎え撃ちの間（setGeigekiProvider で登録した関数が true を返す首領。#134 の比べる設定）は、追いかける範囲（本陣の範囲）の
 --   中の相手を AggroRange より遠くても狙い（Kata.chooseTarget の uchi）、範囲の中を歩いて向かって型で戦う。範囲の外へは追わない
@@ -386,6 +386,8 @@ local r15Hankei: number? = nil
 local spawnFailedAt: { [string]: number } = {}
 -- キャラクター ID から引く、出ている個体（倒れて消えるのを待つ個体を含む）
 local kotaiOf: { [string]: Kotai } = {}
+-- サーバーで読み込みを始めた型のモーション（content。preloadKata。#108）
+local kataYomikomi: { [string]: boolean } = {}
 -- 個体のモデルから引くキャラクター ID
 local idOfModel: { [Model]: string } = {}
 -- 上忍か首領がのけぞらない状態かを返す関数（秘計の鬼神化が登録する）
@@ -992,7 +994,8 @@ end
 
 -- 型のモーションを個体に再生する。武器種の行動のモーションを流用し（Motions.chooseKata）、その項目の区間を
 -- 型の長さ duration に合わせた速さで流して、区間の終わりで止める。モーションの無い型（ID が 0）は再生しない。
--- 骨の体のキャラクターごとの型（Motions.ownKataOf。#143 のハヤテの素手）は、打つコマを判定の時刻に合わせて流す
+-- 骨の体のキャラクターごとの型（Motions.ownKataOf。#143 のハヤテの素手と #108 の試験の上忍と首領の刀）は、打つコマを判定の時刻に
+-- 合わせて流す
 local function playMotion(
 	kotai: Kotai,
 	kataId: string,
@@ -1016,6 +1019,19 @@ local function playMotion(
 		times = if Motions.ownKataOf(kotai.id, kataId, body) then KogekiYotei.timesOf(timeline) else nil,
 	})
 	return playing
+end
+
+-- 個体の型のモーションを先に読み込む（#108）。読み込む前のトラックは長さが 0 で、最初の型の始めの約 0.3 秒は動かない。
+-- 読み込みはアセットごとに1回でよいので、サーバーで初めて出会うモーションだけ読み込む
+local function preloadKata(kotai: Kotai, jonin: Jonin.Jonin)
+	local body = Appearance.motionBodyOf(kotai.model)
+	for _, entry in Kata.listOf(jonin.shuryo) do
+		local content = Motions.chooseKata(MotionPlayer.tests(), kotai.id, entry.id, body)
+		if content and not kataYomikomi[content] then
+			kataYomikomi[content] = true
+			trackOf(kotai, content)
+		end
+	end
 end
 
 -- 骨の体の個体に、待機か移動のモーション item（Idle・Run）をくり返し流す（#143。Ninja パックの中のアニメーション
@@ -1331,7 +1347,9 @@ local function startRun(
 	table.insert(run.marks, Vfx.glow(kotai.model, GLOW_COLORS[kotai.gun], yobiDosa))
 	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
 	run.track = playMotion(kotai, entry.id, duration, timeline)
-	task.delay(yobiDosa, swing, kotai, run)
+	for _, at in KogekiYotei.timesOf(timeline) do
+		task.delay(at, swing, kotai, run)
+	end
 	for _, scheduled in ActionState.hits(timeline) do
 		task.delay(scheduled.at, fireHit, kotai, run, scheduled.hit, aite)
 	end
@@ -1372,7 +1390,9 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 	task.delay(duration, finishRun, kotai, run)
 	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
 	run.track = playMotion(kotai, entry.id, duration, timeline)
-	task.delay(timeline.Startup, swing, kotai, run)
+	for _, at in KogekiYotei.timesOf(timeline) do
+		task.delay(at, swing, kotai, run)
+	end
 end
 
 -- 単騎でデータの上で戦う間（#102・#181。型で狙う相手がいない間）の個体。データの相手の位置 aite から GeninKotai 節の Spread の
@@ -1803,6 +1823,9 @@ local function step(jonin: Jonin.Jonin, points: { Jittaikaken.Point }, now: numb
 	local appear = Jittaikaken.shouldAppear(present, distance)
 	if appear and not kotai then
 		kotai = spawn(jonin, now)
+		if kotai then
+			preloadKata(kotai, jonin)
+		end
 	elseif not appear and kotai and not kotai.dying then
 		-- 落ちている途中（体が消える高さの上）で全員から離れた個体も、データの位置の真下に地面が無ければ、落ちたときと同じく
 		-- 最後に立っていた位置へ戻す。前はそのまま消し、データの位置が奈落の上に残って（落ちている間も位置を写すため）、
