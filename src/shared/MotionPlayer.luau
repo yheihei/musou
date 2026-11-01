@@ -33,6 +33,8 @@ export type Options = {
 	duration: number?,
 	-- 重ねて移る秒数
 	fade: number,
+	-- 区間の終わりで止めるときに重ねて移る秒数。nil は fade と同じ
+	endFade: number?,
 	-- くり返すか
 	looped: boolean?,
 	-- 区間の終わりで、終わりの姿のまま止めて残すか（くり返さないときだけ）。false なら止める
@@ -126,7 +128,7 @@ local function scheduleEnd(
 			track.TimePosition = target
 		else
 			track:AdjustSpeed(0)
-			track:Stop(options.fade)
+			track:Stop(options.endFade or options.fade)
 		end
 	end)
 end

@@ -468,7 +468,11 @@ test(
 		expect(Motions.geninIdOf("Attack", "R15")).toBe(Motions.Genin.Attack)
 		expect(Motions.geninSourceOf("GetUp", "R15")).toBe(Motions.MeshySources.Genin.GetUp)
 		-- 区間は骨の体の区間。倒れている間はのけぞりの終わりの姿
-		expect(Motions.geninSourceOf("Attack", "Bone")).toBe(Motions.MeshySources.Genin.Attack)
+		expect(Motions.geninSourceOf("Attack", "Bone")).toEqual({ clip = 219, from = 0.25, to = 0.8, strip = "xz" })
+		-- 斬る瞬間に、id219 の右手が前を払う 0.5〜0.6 秒が来る
+		local kiruKoma = (Motions.geninSourceOf("Attack", "Bone") :: any).from + Config.Genin.KiruMa
+		expect(kiruKoma >= 0.5 and kiruKoma <= 0.6).toBe(true)
+		expect(Motions.geninSourceOf("Attack", "R15")).toBe(Motions.MeshySources.Genin.Attack)
 		expect(Motions.geninSourceOf("Down", "Bone")).toEqual({ clip = 179, from = 0.5, to = 0.6, strip = "xz" })
 		expect(Motions.geninSourceOf("Idle", "Bone")).toBe(nil)
 	end

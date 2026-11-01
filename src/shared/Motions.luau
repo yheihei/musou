@@ -401,7 +401,7 @@ Motions.Genin = {
 -- 下忍の項目のクリップのうち、刃の骨の体の写しを公開してあるもの（BoneBukishu.Shuriken）を入れる。骨の体はどれも刃と同じ
 -- 名前の 24 本の骨なので（4クランの下忍も同じ。2026-11-01 に GLB で照合）、そのまま流せる。区間は BoneGeninSources。
 -- R15 の写しは無いので、R15 の体の下忍は今までどおり流さない
--- - 攻撃は id219、のけぞりは id179（下忍の取得元と同じクリップと区間）、起き上がりは id003（取得元と同じ区間。公開した写しは
+-- - 攻撃は id219（区間は BoneGeninSources）、のけぞりは id179（下忍の取得元と同じクリップと区間）、起き上がりは id003（取得元と同じ区間。公開した写しは
 --   腰の水平の移動だけを抜いたもの）
 -- - 吹き飛び（id182）・打ち上げ（id7）・倒れている間（id189）の骨の体の写しは無い。骨の体は何も流さないと両腕を水平に
 --   広げた Meshy のリグの基本の姿になり、飛んでいる間も倒れている間もその姿だった（2026-11-01 の Studio）ので、
@@ -723,7 +723,9 @@ Motions.BoneBukishu.Zanbato = boneMotionsOf(Motions.MeshySources.Bukishu.Zanbato
 -- 骨の体の下忍の項目（Motions.BoneGenin）を流す区間。公開済みの刃の骨の体の写しの区間で、新しく公開するものは無い
 -- （DumpMotions の取得元の一覧には入れない）
 Motions.BoneGeninSources = {
-	Attack = Motions.MeshySources.Genin.Attack,
+	-- 持った刃が見えるので、斬る瞬間（Config の Genin 節の KiruMa 0.3 秒）に右手が前を払うように切る（id219 の右手が
+	-- 一番速いのは 0.53〜0.57 秒なので頭の 0.25 秒を飛ばす）。手が頭のそばを上がる 0.8 秒より後は流さない（刃が頭に重なる）
+	Attack = meshy(219, 0.25, 0.8),
 	Flinch = Motions.MeshySources.Genin.Flinch,
 	Knockback = meshy(179, 0, 0.6), -- のけぞりで代える（Motions.BoneGenin）
 	Launch = meshy(179, 0, 0.6),

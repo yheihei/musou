@@ -1146,6 +1146,7 @@ local function playAttack(enemy: Enemy): boolean
 	MotionPlayer.play(track, {
 		source = Motions.geninSourceOf("Attack", bodyOf(rig)),
 		fade = Config.GeninMotion.ActionFade,
+		endFade = Config.GeninMotion.AttackEndFade,
 		looped = false,
 		hold = false,
 	})

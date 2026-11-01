@@ -745,6 +745,7 @@ export type GeninMotionSection = {
 	RunSpeed: number,
 	LocomotionFade: number,
 	ActionFade: number,
+	AttackEndFade: number,
 	LandFade: number,
 }
 
@@ -3702,8 +3703,8 @@ local Config: Config = {
 		-- 斬り（#99 の PM判断 2026-10-23。仮の値）。攻撃を始めてから KiruMa 秒の斬る瞬間に、届く相手にだけ当てる（モーションの
 		-- 頭では当てない）。斬る前の FumikomiJikan 秒で、始めに向いた相手の方向へ Fumikomi スタッド踏み込む（壁・道の障壁・
 		-- 落石の岩の手前で打ち切る）。届くのは、斬る瞬間の位置から AttackRange 以内で、正面から左右 KiruKakudo / 2 度の中の相手
-		-- （向きは始めに固定するので、避けた相手へ向き直って当てない）。KiruMa は攻撃のモーション（Motions.luau の Genin の
-		-- Attack。ID はまだ 0）が入ったら、斬る瞬間に合わせる
+		-- （向きは始めに固定するので、避けた相手へ向き直って当てない）。骨の体の攻撃のモーションは、斬る瞬間に右手が前を払う
+		-- ように区間を切ってある（Motions.luau の BoneGeninSources。#142）。KiruMa を変えたら区間も直す
 		KiruMa = 0.3,
 		FumikomiJikan = 0.15,
 		Fumikomi = 0.5,
@@ -4163,6 +4164,7 @@ local Config: Config = {
 		RunSpeed = 16,
 		LocomotionFade = 0.2, -- 待機と移動のモーションを切り替えるときに、重ねて移る秒数（Roblox 標準の Animate と同じ）
 		ActionFade = 0.1, -- 攻撃と被弾の反応のモーションを始めるときと止めるときに、重ねて移る秒数
+		AttackEndFade = 0.25, -- 攻撃のモーションの区間の終わりから待機と移動へ戻るときに、重ねて移る秒数（骨の体の斬りは振り切った所で止めるので、すぐ戻すと腕が跳ねる）
 		-- 吹き飛び・打ち上げのモーションからダウンのモーションへ移るときに、重ねて移る秒数（ほかの移り方は ActionFade）。
 		-- 重ねると、着地で仰向けに回した体に飛ぶ反りが足される見込み（Motions.geninReactionFadeOf）。0.1 と比べる仮の値
 		LandFade = 0,
