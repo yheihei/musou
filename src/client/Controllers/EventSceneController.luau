@@ -90,7 +90,7 @@ type Playback = {
 	folder: Folder,
 	cameraTween: Tween?,
 	-- 隠したプレイヤーの名札
-	hiddenTags: { BillboardGui },
+	hiddenTags: { BillboardGui | ParticleEmitter },
 }
 
 type Letterbox = {
@@ -205,7 +205,7 @@ local function setControlsEnabled(enabled: boolean)
 	end
 end
 
--- プレイヤーのキャラクターと名札を自分の画面で隠す。名札は隠したものを覚えておき、元に戻すときに出し直す
+-- プレイヤーのキャラクターと名札と武器の粒を自分の画面で隠す。名札と粒は隠したものを覚えておき、元に戻すときに出し直す
 local function hideCharacters(playback: Playback)
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
@@ -215,7 +215,8 @@ local function hideCharacters(playback: Playback)
 		for _, descendant in character:GetDescendants() do
 			if descendant:IsA("BasePart") or descendant:IsA("Decal") then
 				descendant.LocalTransparencyModifier = 1
-			elseif descendant:IsA("BillboardGui") and descendant.Enabled then
+			elseif (descendant:IsA("BillboardGui") or descendant:IsA("ParticleEmitter")) and descendant.Enabled then
+				-- 粒は酉花の武器の毒の滴り（#141）。体を隠しても消えないので止める
 				descendant.Enabled = false
 				table.insert(playback.hiddenTags, descendant)
 			end

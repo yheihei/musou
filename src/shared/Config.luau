@@ -916,6 +916,8 @@ export type LabelSentakuSection = {
 }
 
 export type AppearanceSection = {
+	GeninBukiIchi: { number },
+	GeninBukiMuki: { number },
 	BoneHeadLift: number,
 	BoneHipHeight: number,
 	BoneRootSize: { number },
