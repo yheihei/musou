@@ -122,9 +122,9 @@ Kiseki.TEASHI = {
 			[6] = { "RightHand" }, -- 唐竹割り
 		},
 		ChargeKogeki = {
-			[1] = { "RightHand" }, -- 溜めてから突進して突く
+			[1] = { "RightHand" }, -- 溜めてから斬る
 			[2] = { "RightHand" }, -- 斬り上げる
-			[3] = { "RightHand" }, -- 斬り上げてから跳んで追い打ち
+			[3] = { "RightHand" }, -- 跳んで斬り下ろしてから追い打ち
 			[4] = { "RightHand" }, -- 回転斬り
 			[5] = { "RightHand" }, -- 乱れ斬りの後に斬り払う
 			[6] = { "RightHand" }, -- 大上段から斬り下ろす（衝撃波の球は地面の輪）

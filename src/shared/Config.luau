@@ -3535,13 +3535,13 @@ local Config: Config = {
 					[1] = {
 						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Katamuki = -8, Takasa = 0.6 },
 					},
-					-- 2段目 逆袈裟。左から右へ上がりながら払う
+					-- 2段目 逆袈裟。左から右へ下がりながら払う
 					[2] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Katamuki = 18, Takasa = 0.8 },
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Katamuki = -18, Takasa = 0.8 },
 					},
-					-- 3段目 横薙ぎ。切っ先を高くして右から左へ払う
+					-- 3段目 横薙ぎ。切っ先を高くして左から右へ払う
 					[3] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 70, Made = -70, Katamuki = -6, Takasa = 1.4 },
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -70, Made = 70, Katamuki = -6, Takasa = 1.4 },
 					},
 					-- 4段目 突き。前の細い箱の先へ内から外へ広げる
 					[4] = {
@@ -3566,9 +3566,9 @@ local Config: Config = {
 					},
 				},
 				ChargeKogeki = {
-					-- C1 突き。前へ突き出す。締め
+					-- C1 溜めてから左から右へ大きく斬る。締め
 					[1] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -40, Made = 40, Takasa = 0.4, Shime = true },
+						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Takasa = 0.4, Shime = true },
 					},
 					-- C2 斬り上げ。左の下から右の上へ払う。締め
 					[2] = {
@@ -3583,7 +3583,8 @@ local Config: Config = {
 							Shime = true,
 						},
 					},
-					-- C3 前へ斬り、追い打ちの3回は前の高い所まで縦に突き上げる。最後の追い打ちが締め
+					-- C3 跳んで前へ斬り下ろす所は前へ広げ（判定の箱が低く、縦の弧は入らない）、追い打ちの3回は前の高い所まで
+					-- 縦に突き上げる。最後の追い打ちが締め
 					[3] = {
 						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0.4 },
 						{
@@ -3610,8 +3611,7 @@ local Config: Config = {
 							Ugoki = "Harai",
 							Kara = -90,
 							Made = 90,
-							Katamuki = 10,
-							Takasa = 0.4,
+							Takasa = 1.2,
 							Shime = true,
 						},
 					},
@@ -3639,8 +3639,21 @@ local Config: Config = {
 			-- 斬馬刀セット（金鬼。#141）。弧を判定の半径まで広げ、太さ（Futosa）で牛刀の幅と重さを見せる
 			Zanbato = {
 				Attack = {
-					-- 1段目 左の上から前の低い所を通って右へ払う
+					-- 1段目 右の低い所から前を通って左の上へ払う
 					[1] = {
+						{
+							Hit = 1,
+							Men = "Yoko",
+							Ugoki = "Harai",
+							Kara = 100,
+							Made = -100,
+							Katamuki = -10,
+							Takasa = 0,
+							Futosa = 1.5,
+						},
+					},
+					-- 2段目 左の上から前を通って右へ払い返す
+					[2] = {
 						{
 							Hit = 1,
 							Men = "Yoko",
@@ -3648,37 +3661,23 @@ local Config: Config = {
 							Kara = -100,
 							Made = 100,
 							Katamuki = -10,
-							Takasa = 0,
+							Takasa = 1,
 							Futosa = 1.5,
 						},
 					},
-					-- 2段目 右から前の低い所を通って左へ払い返す
-					[2] = {
+					-- 3段目 右から前を通って左へ高く払う
+					[3] = {
 						{
 							Hit = 1,
 							Men = "Yoko",
 							Ugoki = "Harai",
 							Kara = 100,
-							Made = -100,
-							Katamuki = -6,
-							Takasa = 0.2,
+							Made = -110,
+							Takasa = 1.5,
 							Futosa = 1.5,
 						},
 					},
-					-- 3段目 頭の上から前の地面へ縦に叩きつける。切っ先は少し左へ落ちる
-					[3] = {
-						{
-							Hit = 1,
-							Men = "Tate",
-							Ugoki = "Harai",
-							Kara = 80,
-							Made = -15,
-							Takasa = 0,
-							Futosa = 1.5,
-							Hade = { Kara = 60, Takasa = -0.5, Mawashi = -25 },
-						},
-					},
-					-- 4段目 左の低い所から右の上へ払い上げる
+					-- 4段目 左の上から前を通って右の下へ斬り下ろす
 					[4] = {
 						{
 							Hit = 1,
@@ -3686,12 +3685,12 @@ local Config: Config = {
 							Ugoki = "Harai",
 							Kara = -110,
 							Made = 110,
-							Katamuki = 12,
-							Takasa = 0.5,
+							Katamuki = -6,
+							Takasa = 0.2,
 							Futosa = 1.5,
 						},
 					},
-					-- 5段目 右から後ろを回って低く一周する
+					-- 5段目 回って右から後ろへ低く一周する（判定は全周）
 					[5] = {
 						{
 							Hit = 1,
@@ -3699,7 +3698,7 @@ local Config: Config = {
 							Ugoki = "Harai",
 							Kara = 180,
 							Made = -180,
-							Takasa = -0.5,
+							Takasa = 1,
 							Futosa = 1.5,
 						},
 					},
@@ -3719,15 +3718,14 @@ local Config: Config = {
 					},
 				},
 				ChargeKogeki = {
-					-- C1 左の上から前の低い所を通って右へ大きく払う。締め
+					-- C1 右から前を通って左へ大きく払う。締め
 					[1] = {
 						{
 							Hit = 1,
 							Men = "Yoko",
 							Ugoki = "Harai",
-							Kara = -100,
-							Made = 100,
-							Katamuki = -10,
+							Kara = 100,
+							Made = -100,
 							Takasa = 0,
 							Shime = true,
 							Futosa = 1.5,
@@ -3747,27 +3745,26 @@ local Config: Config = {
 							Hade = { Mawashi = 20 },
 						},
 					},
-					-- C3 低く払って打ち上げ、追い打ちの3回は頭の上から右前へ叩く。最後の追い打ちが締め
+					-- C3 回りながら右から左へ払い、追い打ちの3回は低く右から左へ払う。最後の追い打ちが締め
 					[3] = {
 						{
 							Hit = 1,
 							Men = "Yoko",
 							Ugoki = "Harai",
-							Kara = -100,
-							Made = 100,
-							Takasa = -0.5,
+							Kara = 100,
+							Made = -100,
+							Takasa = 1,
 							Futosa = 1.5,
 						},
 						{
 							Hit = 2,
-							Men = "Tate",
+							Men = "Yoko",
 							Ugoki = "Harai",
-							Kara = 80,
-							Made = -10,
-							Takasa = 0,
+							Kara = 100,
+							Made = -100,
+							Takasa = -0.3,
 							Shime = true,
 							Futosa = 1.5,
-							Hade = { Kara = 60, Takasa = -0.5, Mawashi = 25 },
 						},
 					},
 					-- C4 右から後ろを回って一周する。締め
@@ -3783,7 +3780,7 @@ local Config: Config = {
 							Futosa = 1.5,
 						},
 					},
-					-- C5 重い連撃は左から右へ、締めはさらに広く左から右へ払う
+					-- C5 重い連撃は左から前へ叩き、締めは左の上から右の下へ広く払う
 					[5] = {
 						{
 							Hit = 1,
@@ -3791,7 +3788,7 @@ local Config: Config = {
 							Ugoki = "Harai",
 							Kara = -100,
 							Made = 100,
-							Katamuki = 8,
+							Katamuki = -6,
 							Takasa = 0.2,
 							Futosa = 1.5,
 						},
@@ -3801,7 +3798,7 @@ local Config: Config = {
 							Ugoki = "Harai",
 							Kara = -120,
 							Made = 120,
-							Katamuki = 8,
+							Katamuki = -6,
 							Takasa = 0.2,
 							Shime = true,
 							Futosa = 1.5,
@@ -3818,7 +3815,7 @@ local Config: Config = {
 							Takasa = 0,
 							Shime = true,
 							Futosa = 1.5,
-							Hade = { Kara = 65, Takasa = -0.5, Mawashi = -25 },
+							Hade = { Kara = 65, Takasa = -0.5, Mawashi = 15 },
 						},
 					},
 				},

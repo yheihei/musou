@@ -2980,6 +2980,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.HibanaHade.Doku = Config.HibanaHade.Doku
 	SNAPSHOT.HibanaHade.ShimeWaza.Doku = Config.HibanaHade.ShimeWaza.Doku
 	SNAPSHOT.Furinuki.Waza.Doku = Config.Furinuki.Waza.Doku
+	SNAPSHOT.Furinuki.Waza.Katana = Config.Furinuki.Waza.Katana
+	SNAPSHOT.Furinuki.Waza.Zanbato = Config.Furinuki.Waza.Zanbato
 	SNAPSHOT.Furinuki.Hade.BukishuIro = Config.Furinuki.Hade.BukishuIro
 	SNAPSHOT.KameraYure = Config.KameraYure
 	expect(Config).toEqual(SNAPSHOT)
