@@ -2304,9 +2304,13 @@ local function onEnemyDied(enemy: Enemy)
 		zensenDefeatedEvent:Fire(enemy.model, enemy.butai, enemy.gun, position)
 	end
 
+	-- 倒れた姿を CorpseLifetime 秒だけ見せてから、プールへ返す（片付けや奈落で先に返していたら何もしない）。
+	-- 寝かせる前に倒れた体の表へ入れる（寝かせたときの反応の知らせ onHannoChanged は、表に無い体には流さない。#142）
+	corpses[enemy.model] = enemy
 	-- Humanoid を自分で力を出さない状態にして、その場に倒す（Dead の状態にしない体を、Dead のときと同じように倒す）。
 	-- 待機と移動と攻撃のモーションは止める（被弾の反応のモーションは、倒れたまま残す間も続ける）。
-	-- 骨の体は物理では倒れ込まない（char1 が地面に沈んで立ったまま残る）ので、先にその場に仰向けに寝かせて固定する（#142）
+	-- 骨の体は物理では倒れ込まない（char1 が地面に沈んで立ったまま残る）ので、先にその場に仰向けに寝かせて固定する（#142）。
+	-- 寝かせるとダウンの反応になり、骨の体のダウンのモーションが流れる（のけぞっていない体を倒したときも、両腕を広げた姿にしない）
 	local rig = rigs[enemy.model]
 	if rig and isIntact(enemy.model, rig) then
 		stopActing(rig)
@@ -2316,8 +2320,6 @@ local function onEnemyDied(enemy: Enemy)
 		end
 		enemy.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 	end
-	-- 倒れた姿を CorpseLifetime 秒だけ見せてから、プールへ返す（片付けや奈落で先に返していたら何もしない）
-	corpses[enemy.model] = enemy
 	task.delay(Config.EnemyAI.CorpseLifetime, function()
 		if corpses[enemy.model] == enemy then
 			corpses[enemy.model] = nil
