@@ -96,3 +96,8 @@ test(
 		expect(string.find(event, "Appearance.attachBuki(model, characterId)", 1, true) ~= nil).toBe(true)
 	end
 )
+
+test("下忍のクランの型紙の ID は Genin とクランの ID（#142）", function()
+	expect(Karada.geninIdOf("Iga")).toBe("GeninIga")
+	expect(Karada.geninIdOf("Fuma")).toBe("GeninFuma")
+end)

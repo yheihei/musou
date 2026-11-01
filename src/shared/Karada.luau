@@ -71,6 +71,12 @@ function Karada.jointsOf(boneNames: { string }): ({ [string]: string }, { string
 	return found, missing
 end
 
+-- 下忍のクラン clan（Characters.ClanId）の骨の体の型紙の ID（assets/karada/Genin<クラン>.rbxmx。#142。4クランは同じ形・
+-- 同じリグの色違い）。型紙が無いクランの下忍は R15 の体（EnemyService）
+function Karada.geninIdOf(clan: string): string
+	return `Genin{clan}`
+end
+
 -- 骨の体の HumanoidRootPart の中心の、char1 の中心からの高さ（スタッド）。char1 の足もと（下の面）から HipHeight と
 -- HumanoidRootPart の高さの半分だけ上に HumanoidRootPart の中心が来るようにする（Humanoid が立たせる高さと合わせる）
 function Karada.rootLiftOf(partHeight: number, hipHeight: number, rootHeight: number): number

@@ -20,6 +20,9 @@
 -- - 落ちた骨の体は、体の消える高さに近づいたら体力を 0 にして倒れたことにする（watchFall）。骨の体は首の関節が無いので、
 --   R15 の体のように頭が消えて倒れることが無い
 -- - 窓口の DumpKarada で、組んだ体の様子を JSON で読む（確認用）
+-- - 窓口の SetKaradaDaiyaku で、キャラクターの体を別の型紙の組んだ体で代役にできる（bodyOf・readyBodyOf がその体を返す）。
+--   型紙のメッシュをアップロードする前に、酉花・下忍・ハヤテを骨の体で出す経路を刃の体で試す用（#141・#142・#143）。
+--   テストプレイの中だけで、サーバーを止めると消える。イベントシーンの役者の雛形は替えない
 
 local AssetService = game:GetService("AssetService")
 local HttpService = game:GetService("HttpService")
@@ -45,6 +48,8 @@ local WAIT_TIMEOUT = 15
 local bodies: { [string]: Model } = {}
 local pending: { [string]: boolean } = {}
 local failures: { [string]: string } = {}
+-- 窓口 SetKaradaDaiyaku の代役（キャラクター ID → 体を借りる型紙の ID）
+local daiyaku: { [string]: string } = {}
 
 local assembledEvent = Instance.new("BindableEvent")
 -- 骨の体を組み終えたときに、キャラクター ID で発火する
@@ -133,16 +138,17 @@ end
 -- キャラクター characterId の骨の体（組んだもの。出現には写しを使う）。組んでいる途中なら組み終わるまで待つ。
 -- 型紙が無いか組めなかったら nil（R15 の体で出す）
 function KaradaService.bodyOf(characterId: string): Model?
+	local id = daiyaku[characterId] or characterId
 	local started = os.clock()
-	while pending[characterId] and os.clock() - started < WAIT_TIMEOUT do
+	while pending[id] and os.clock() - started < WAIT_TIMEOUT do
 		task.wait()
 	end
-	return bodies[characterId]
+	return bodies[id]
 end
 
 -- キャラクター characterId の、組み終えた骨の体（bodyOf と違って待たない）。型紙が無い・組めなかった・組んでいる途中なら nil
 function KaradaService.readyBodyOf(characterId: string): Model?
-	return bodies[characterId]
+	return bodies[daiyaku[characterId] or characterId]
 end
 
 -- 骨の体 character が倒れたら、char1 を立っていたときの高さに残す（#139 の PM判断 2026-10-29 17:45 の
@@ -256,7 +262,41 @@ local function registerDebugCommands()
 				end
 				result[id] = entry
 			end
+			for id, source in daiyaku do
+				local entry = result[id] or {}
+				entry.daiyaku = source
+				result[id] = entry
+			end
 			return HttpService:JSONEncode(result)
+		end
+	)
+	DebugCommand.register(
+		"SetKaradaDaiyaku",
+		"<キャラクター ID> <型紙の ID | off>",
+		"キャラクター（下忍は Genin<クラン>）を、組めた型紙の骨の体で代役にする（次に体を出すときから。型紙のメッシュを"
+			.. "アップロードする前に骨の体の経路を試す用。サーバーを止めると消える。イベントシーンの役者は替えない）。off で戻す",
+		function(characterId, source)
+			if type(characterId) ~= "string" or characterId == "" or type(source) ~= "string" or source == "" then
+				error("<キャラクター ID> <型紙の ID | off> を渡す", 0)
+			end
+			if source == "off" then
+				daiyaku[characterId] = nil
+				local own = if bodies[characterId]
+					then "自分の型紙の骨の体"
+					else "R15 の体（自分の型紙の骨の体が無い）"
+				return `{characterId} の代役をやめた（次に出す体から{own}）`
+			end
+			if source == characterId then
+				error(`{characterId} を自分の代役にはできない`, 0)
+			end
+			if not bodies[source] then
+				error(
+					`{source} の骨の体が無い（組めた型紙は DumpKarada で ready が true のもの）`,
+					0
+				)
+			end
+			daiyaku[characterId] = source
+			return `{characterId} を {source} の骨の体で代役にした（次に出す体から）`
 		end
 	)
 end
