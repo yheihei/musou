@@ -11,6 +11,7 @@
 -- 骨の体（Meshy 製の本番キャラクター。HumanoidRigDescription で関節を骨に対応づけ、R15 の部品を持たない体。#139）には、
 -- 頭の部品の代わりに頭の骨（Bone の Head）へ名札を付け、右手の部品の代わりに右手の骨（Bone の RightHand）へ武器を付け、
 -- ApplyDescription が書き換える HipHeight を当てる前の値へ戻す（isBoneBody）。R15 の体の扱いは変えない。
+-- 下忍の体のひな形にも、同じ付け方で下忍の武器を持たせる（attachGeninBuki。#142）。
 -- Roblox の API を使うので、Lune のテストからは読まない。
 
 local Players = game:GetService("Players")
@@ -259,18 +260,16 @@ local function weldToHand(buki: Model, handle: BasePart, grip: Attachment, hand:
 	weld.Parent = handle
 end
 
--- 武器を骨の体の右手の骨に付ける。右手の骨の子に握る位置の骨を作り、その骨と武器の Grip を RigidConstraint でつなぐ
-local function mountOnBone(buki: Model, handle: BasePart, grip: Attachment, handBone: Bone)
+-- 武器を骨の体の右手の骨に付ける。右手の骨の子に握る位置の骨を作り（mount は右手の骨から見たその位置と向き）、
+-- その骨と武器の Grip を RigidConstraint でつなぐ
+local function mountOnBone(buki: Model, handle: BasePart, grip: Attachment, handBone: Bone, mount: CFrame)
 	local gripBone = Instance.new("Bone")
 	gripBone.Name = BONE_GRIP_NAME
-	gripBone.CFrame = BONE_BUKI_MOUNT
+	gripBone.CFrame = mount
 	gripBone.Parent = handBone
 	-- 先に握る位置（今のモーションの右手の骨）へ動かしてから付ける
 	buki:PivotTo(
-		handBone.TransformedWorldCFrame
-			* BONE_BUKI_MOUNT
-			* grip.CFrame:Inverse()
-			* handle.CFrame:ToObjectSpace(buki:GetPivot())
+		handBone.TransformedWorldCFrame * mount * grip.CFrame:Inverse() * handle.CFrame:ToObjectSpace(buki:GetPivot())
 	)
 	local rigid = Instance.new("RigidConstraint")
 	rigid.Name = "BukiRigid"
@@ -279,16 +278,14 @@ local function mountOnBone(buki: Model, handle: BasePart, grip: Attachment, hand
 	rigid.Parent = handle
 end
 
--- キャラクターの武器のモデルを右手に溶接する。付け直すときは古い武器を外す。武器の無いキャラクターと、
--- 武器を付けないキャラクター（キャラクター定義の bukiSouchaku が false。刃。#47）には付けない。
--- 骨の体は、右手の骨の子に握る位置の骨を作り、RigidConstraint で武器の Grip を付ける（Bone は Attachment の仲間）
-function Appearance.attachBuki(model: Model, characterId: string)
+-- 武器のモデル bukiId を右手に溶接する（nil なら付けない）。付け直すときは古い武器を外す。
+-- 骨の体は、右手の骨の子に握る位置の骨を作り、RigidConstraint で武器の Grip を付ける（Bone は Attachment の仲間）。
+-- boneMount は、骨の体で右手の骨から見た握る位置と向き
+local function mountBuki(model: Model, bukiId: string?, boneMount: CFrame)
 	local old = model:FindFirstChild(BUKI_NAME)
 	if old then
 		old:Destroy()
 	end
-	local character = Characters.get(characterId)
-	local bukiId = if character and character.bukiSouchaku ~= false then character.buki else nil
 	local hand = model:FindFirstChild("RightHand") :: BasePart?
 	local handGrip = hand and hand:FindFirstChild("RightGripAttachment") :: Attachment?
 	local handBone = if not hand and Appearance.isBoneBody(model) then boneOf(model, "RightHand") else nil
@@ -319,11 +316,31 @@ function Appearance.attachBuki(model: Model, characterId: string)
 	buki.PrimaryPart = handle
 	buki:SetAttribute("BukiId", bukiId)
 	if handBone then
-		mountOnBone(buki, handle, grip, handBone)
+		mountOnBone(buki, handle, grip, handBone, boneMount)
 	else
 		weldToHand(buki, handle, grip, hand :: BasePart, handGrip :: Attachment)
 	end
 	buki.Parent = model
+end
+
+-- キャラクターの武器のモデルを右手に溶接する。武器の無いキャラクターと、
+-- 武器を付けないキャラクター（キャラクター定義の bukiSouchaku が false。刃。#47）には付けない
+function Appearance.attachBuki(model: Model, characterId: string)
+	local character = Characters.get(characterId)
+	local bukiId = if character and character.bukiSouchaku ~= false then character.buki else nil
+	mountBuki(model, bukiId, BONE_BUKI_MOUNT)
+end
+
+-- 下忍の体に下忍の武器（Buki.GENIN）を持たせる（#142）。EnemyService が体のひな形に1回だけ付け、複製した体が持ち回る。
+-- R15 の体はキャラクターと同じ握りの Attachment、骨の体は Config.luau の Appearance 節の GeninBukiIchi・GeninBukiMuki で握る
+function Appearance.attachGeninBuki(model: Model)
+	local ichi = Config.Appearance.GeninBukiIchi
+	local muki = Config.Appearance.GeninBukiMuki
+	mountBuki(
+		model,
+		Buki.GENIN,
+		CFrame.new(ichi[1], ichi[2], ichi[3]) * CFrame.Angles(math.rad(muki[1]), math.rad(muki[2]), math.rad(muki[3]))
+	)
 end
 
 -- NPC（上忍・首領・役者）のモデルを作る。置き場所は呼び出し側が決める。

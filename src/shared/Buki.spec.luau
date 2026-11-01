@@ -100,6 +100,18 @@ test("モデルはスクリプトを含まない", function()
 	end
 end)
 
+test("下忍の武器は武器の ID の1つで、部品は2つ（#142。同時に 40〜55 体が持つ）", function()
+	expect(Buki.isBuki(Buki.GENIN)).toBe(true)
+	expect(#(Buki.names[Buki.GENIN] or "") > 0).toBe(true)
+	local count = 0
+	each(load(Buki.GENIN), function(node)
+		if PART_CLASSES[node.ClassName] then
+			count += 1
+		end
+	end)
+	expect(count).toBe(2)
+end)
+
 test("武器の ID を見分ける", function()
 	expect(Buki.isBuki("Oodenta")).toBe(true)
 	expect(Buki.isBuki("Katana")).toBe(false)

@@ -214,6 +214,11 @@
 --   ID は今までどおり（攻撃と被弾の反応は 0）。待機と移動は両方の体で同じ
 -- - 体が壊されていないか（isIntact）は、骨の体では char1 も見る（char1 が消えた体を使い回さない）
 --
+-- 下忍の武器（#142。モデルは Buki.GENIN、持たせるのは Appearance.attachGeninBuki）
+-- - 素手で斬って見えないよう、両軍・どのクラン・どちらの体の下忍にも同じ忍者刀を持たせる。上忍には持たせない
+-- - ひな形に付けて複製で増やす。武器は体の子なので、プールへ返しても出し直しても体と一緒に動き、体を壊せば一緒に消える
+-- - 見た目専用で、当たらず重さも持たない。攻撃判定の半径は武器を付ける前の大きさ（Template の sunpo）で測る
+--
 -- 負荷の記録（#76 の上限の比較。記録は KotaiFukaService）
 -- - 記録の間だけ登録される関数（setFukaListener）に、考える処理1回にかかった時間と、プールが空で新しく作った体
 --   （先読みでない生成）の軍と作るのにかかった時間を知らせる。fukaSnapshot で体の数と敵軍の下忍の位置を返す。動きは変えない
@@ -446,6 +451,8 @@ type Template = {
 	-- 骨の体のひな形なら、写した組んだ体の名前（#142）。R15 の体は nil
 	karada: string?,
 	model: Model,
+	-- 武器を付ける前の体の大きさ（攻撃判定の半径を測る。武器で命中を変えない。#142）
+	sunpo: Vector3,
 	-- 体の衝突のグループ
 	group: string,
 	pool: KotaiPool.Pool<Model>,
@@ -739,6 +746,11 @@ local function templateFor(kind: string, gun: Gun.Gun, color: Color3?, clan: Cha
 	local model = if body
 		then buildKaradaTemplate(kind, ENEMY_DEFS[kind], body)
 		else buildTemplate(kind, ENEMY_DEFS[kind], paint)
+	local sunpo = model:GetExtentsSize()
+	-- 下忍はひな形に武器を持たせる（複製した体もプールの体も持つ。#142）
+	if kind == "Genin" then
+		Appearance.attachGeninBuki(model)
+	end
 	-- 体はプレイヤーにもほかの体にもぶつからない。軍のグループにするのは、秘計の落石の岩が相手の軍の体だけを止めるため。
 	-- 複製した体もこのグループになる
 	local group = CollisionGroups.kotaiGroupOf(gun)
@@ -750,6 +762,7 @@ local function templateFor(kind: string, gun: Gun.Gun, color: Color3?, clan: Cha
 		color = paint,
 		karada = karada,
 		model = model,
+		sunpo = sunpo,
 		group = group,
 		pool = KotaiPool.new(Config.KotaiPool.MaxIdle[gun]),
 	}
@@ -3161,8 +3174,8 @@ function EnemyService.start()
 
 	for kind in ENEMY_DEFS do
 		-- 腕まで含めた横幅の半分を半径にする（空間クエリで体のパーツに当てていたときと同じ広さ。軍と色によらない）。
-		-- R15 の体のひな形で測り、骨の体の下忍も同じ半径にする（命中と被ダメージを体で変えない。#142）
-		local size = templateFor(kind, AITE_GUN).model:GetExtentsSize()
+		-- R15 の体のひな形の武器を付ける前の大きさで測り、骨の体の下忍も同じ半径にする（命中と被ダメージを体と武器で変えない。#142）
+		local size = templateFor(kind, AITE_GUN).sunpo
 		radii[kind] = math.max(size.X, size.Z) / 2
 	end
 	-- 部隊の下忍の個体の体のひな形（ステージごとの両軍のクランの色。敵軍はどのステージも軍の色の1つ）を先に作る

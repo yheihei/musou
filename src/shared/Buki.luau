@@ -16,8 +16,11 @@ Buki.FOLDER = "Weapons"
 Buki.HANDLE = "Handle"
 Buki.GRIP = "Grip"
 
--- 武器のモデルの ID。NINJAMCP の武器の英名にする
-Buki.ids = { "Shuriken", "DokuShuriken", "Oodenta", "Gyuto" }
+-- 武器のモデルの ID。NINJAMCP の武器の英名にする（酉花の毒の手裏剣と、下忍の忍者刀は NINJAMCP に無いので、ここで決めた名前）
+Buki.ids = { "Shuriken", "DokuShuriken", "Oodenta", "Gyuto", "Ninjato" }
+
+-- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。キャラクターの武器ではないので、武器種（bukishuOf）は無い
+Buki.GENIN = "Ninjato"
 
 -- 武器の画面に出す名前
 Buki.names = {
@@ -26,6 +29,7 @@ Buki.names = {
 	DokuShuriken = "手裏剣",
 	Oodenta = "大典太",
 	Gyuto = "牛刀",
+	Ninjato = "忍者刀",
 } :: { [string]: string }
 
 -- 武器の武器種。同じ武器種の武器を持つキャラクターは技を共有する

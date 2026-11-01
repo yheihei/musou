@@ -148,7 +148,7 @@ test(
 				~= nil
 		).toBe(true)
 		-- 攻撃判定の半径は R15 の体のひな形で測る（クランを渡さない）
-		expect(string.find(enemy, "templateFor(kind, AITE_GUN).model:GetExtentsSize()", 1, true) ~= nil).toBe(true)
+		expect(string.find(enemy, "templateFor(kind, AITE_GUN).sunpo", 1, true) ~= nil).toBe(true)
 		-- 立ったまま倒れた骨の体は寝かせてから Physics にし、骨の体は char1 も壊されていないかを見る
 		expect(string.find(enemy, "Hanno.nekasu(enemy.body, os.clock())", 1, true) ~= nil).toBe(true)
 		expect(string.find(enemy, "(part == nil or part.Parent == model)", 1, true) ~= nil).toBe(true)
@@ -161,5 +161,23 @@ test(
 
 		local hanno = readSource("src/server/Combat/Hanno.luau")
 		expect(string.find(hanno, "function Hanno.nekasu(body: Body, now: number)", 1, true) ~= nil).toBe(true)
+	end
+)
+
+test(
+	"下忍の武器はひな形に付け、攻撃判定の半径は付ける前の大きさで測る（#142）",
+	function()
+		local enemy = readSource("src/server/Services/EnemyService.luau")
+		local sunpo = string.find(enemy, "local sunpo = model:GetExtentsSize()", 1, true) :: number
+		local attach =
+			string.find(enemy, 'if kind == "Genin" then\n\t\tAppearance.attachGeninBuki(model)', 1, true) :: number
+		local group = string.find(enemy, "CollisionGroups.apply(model, group)", 1, true) :: number
+		expect(sunpo ~= nil and attach ~= nil and group ~= nil).toBe(true)
+		expect(sunpo < attach).toBe(true)
+		-- 武器の部品も体と同じ衝突のグループにする
+		expect(attach < group).toBe(true)
+		-- ひな形だけに付ける（複製するたびに付けない）
+		local _, count = string.gsub(enemy, "Appearance%.attachGeninBuki%(", "")
+		expect(count).toBe(1)
 	end
 )

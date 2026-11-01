@@ -1996,6 +1996,8 @@ local SNAPSHOT = {
 			Fade = 0.2,
 			Tochaku = 0.5,
 		},
+		GeninBukiIchi = { 0.06, 0.3, 0 },
+		GeninBukiMuki = { 37, 30, 160 },
 	},
 	NafudaZurashi = {
 		Step = 24,
