@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>モーション確認</title>
+<style>
+  :root { --bg:#20242a; --fg:#e8e8e8; --dim:#9aa3ad; --hit:#ff5a4a; --panel:#2b3038; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:13px/1.35 -apple-system,"Hiragino Sans",sans-serif; }
+  #bar { display:flex; flex-wrap:wrap; gap:4px; padding:6px 8px; background:var(--panel); align-items:center; }
+  #bar button { background:#3a414c; color:var(--fg); border:0; padding:4px 8px; border-radius:4px; cursor:pointer; }
+  #bar button.on { background:#5b7cb8; }
+  #bar .sep { width:1px; height:18px; background:#555; margin:0 4px; }
+  #wrap { position:relative; }
+  canvas { display:block; }
+  #labels { position:absolute; left:0; top:0; pointer-events:none; }
+  .lab { position:absolute; font-size:11px; color:var(--fg); text-shadow:0 0 3px #000; white-space:nowrap; }
+  .lab.hit { color:var(--hit); font-weight:bold; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="bar"></div>
+<div id="wrap"><canvas id="c"></canvas><div id="labels"></div></div>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const STUD = 34;
+const canvas = document.getElementById("c");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.autoClear = false;
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444455, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(1, 3, 2);
+scene.add(sun);
+const grid = new THREE.GridHelper(10, 20, 0x667788, 0x3b444e);
+scene.add(grid);
+
+const params = new URLSearchParams(location.search);
+const state = { chara: null, charas: {}, clip: null, mode: "play", view: "tq", speed: 1, time: 0, playing: true };
+
+function buildWeapon(model, taoshi, ichi) {
+  const group = new THREE.Group();
+  const handle = model.Children.find((c) => c.Name === "Handle");
+  const grip = handle.Children.find((c) => c.Name === "Grip").Properties.CFrame.CFrame.position;
+  for (const part of model.Children) {
+    if (part.ClassName !== "Part" && part.ClassName !== "WedgePart") continue;
+    const p = part.Properties;
+    const size = p.Size;
+    const geo = new THREE.BoxGeometry(size[0] * STUD, size[1] * STUD, size[2] * STUD);
+    const col = p.Color ? new THREE.Color(p.Color[0], p.Color[1], p.Color[2]) : new THREE.Color(0xcccccc);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, metalness: 0.3, roughness: 0.5 }));
+    const cf = p.CFrame.CFrame;
+    const o = cf.orientation;
+    const m = new THREE.Matrix4().set(o[0][0], o[0][1], o[0][2], (cf.position[0] - grip[0]) * STUD,
+      o[1][0], o[1][1], o[1][2], (cf.position[1] - grip[1]) * STUD,
+      o[2][0], o[2][1], o[2][2], (cf.position[2] - grip[2]) * STUD, 0, 0, 0, 1);
+    mesh.applyMatrix4(m);
+    group.add(mesh);
+  }
+  // 手の骨から見た握り（Buki.boneMountOf と Appearance.luau）。glTF の骨は FBX の骨を Y 軸まわりに 180 度ねじった向き
+  const a = THREE.MathUtils.degToRad(taoshi);
+  const yubi = new THREE.Vector3(0, 1, 0);
+  const oya = new THREE.Vector3(-Math.SQRT1_2, 0, -Math.SQRT1_2);
+  const mae = yubi.clone().multiplyScalar(Math.cos(a)).add(oya.clone().multiplyScalar(Math.sin(a)));
+  const ha = yubi.clone().sub(mae.clone().multiplyScalar(yubi.dot(mae))).normalize();
+  const ue = ha.clone().multiplyScalar(-1);
+  const migi = mae.clone().cross(ue);
+  const mount = new THREE.Matrix4().makeBasis(migi, ue, mae.clone().multiplyScalar(-1));
+  mount.setPosition(0, ichi, 0);
+  const flip = new THREE.Matrix4().makeRotationY(Math.PI);
+  const holder = new THREE.Group();
+  holder.applyMatrix4(flip.multiply(mount));
+  holder.add(group);
+  return holder;
+}
+
+async function loadChara(id, def) {
+  const loader = new GLTFLoader();
+  const gltf = await new Promise((res, rej) => loader.load(def.glb, res, undefined, rej));
+  const root = gltf.scene;
+  const bones = {};
+  root.traverse((o) => { if (o.isBone) bones[o.name] = o; o.frustumCulled = false; });
+  const data = await (await fetch(def.json + "?" + Date.now())).json();
+  const model = await (await fetch(def.weapon)).json();
+  const weapon = buildWeapon(model, data.taoshi, data.ichi);
+  bones.RightHand.add(weapon);
+  scene.add(root);
+  root.visible = false;
+  const rest = {};
+  for (const n in bones) rest[n] = { q: bones[n].quaternion.clone(), p: bones[n].position.clone() };
+  state.charas[id] = { root, bones, data, rest, weapon };
+}
+
+function applyFrame(ch, clip, t) {
+  const f = Math.min(t * clip.fps, clip.frames - 1.0001);
+  const i = Math.max(Math.floor(f), 0);
+  const k = f - i;
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  for (const name in clip.tracks) {
+    const tr = clip.tracks[name];
+    qa.fromArray(tr[i]);
+    qb.fromArray(tr[Math.min(i + 1, tr.length - 1)]);
+    ch.bones[name].quaternion.copy(qa).slerp(qb, k);
+  }
+  const a = clip.hips[i], b = clip.hips[Math.min(i + 1, clip.hips.length - 1)];
+  ch.bones.Hips.position.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
+  ch.root.updateMatrixWorld(true);
+}
+
+const trailGeo = new THREE.BufferGeometry();
+const trailLine = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xffcc55 }));
+trailLine.frustumCulled = false;
+scene.add(trailLine);
+function setTrail(clip, upto) {
+  const pts = [];
+  const last = Math.min(Math.floor(upto * clip.fps), clip.tips.length - 1);
+  for (let i = Math.max(0, last - 40); i <= last; i++) {
+    const p = clip.tips[i];
+    pts.push(new THREE.Vector3(p[0] / 100, p[1] / 100, p[2] / 100));
+  }
+  trailGeo.setFromPoints(pts);
+}
+
+const VIEWS = {
+  tq: { pos: [-5.4, 3.0, 4.6], at: [0, 0.9, 0.7] },
+  front: { pos: [0, 1.2, 6.6], at: [0, 1.0, 0.4] },
+  side: { pos: [-6.2, 1.1, 0.9], at: [0, 1.0, 0.9] },
+  back: { pos: [-1.2, 3.2, -6.6], at: [0, 1.0, 0.9] },
+  top: { pos: [0.001, 6.5, 0.4], at: [0, 0, 0.4] },
+  close: { pos: [-1.5, 1.35, 1.5], at: [0, 0.95, 0.3] },
+  closef: { pos: [0.5, 1.2, 2.3], at: [0, 1.0, 0.2] },
+};
+function camFor(view, aspect) {
+  const v = VIEWS[view];
+  const cam = new THREE.PerspectiveCamera(32, aspect, 0.1, 50);
+  cam.position.set(...v.pos);
+  cam.lookAt(...v.at);
+  return cam;
+}
+
+function size() {
+  const w = window.innerWidth, h = window.innerHeight - document.getElementById("bar").offsetHeight;
+  renderer.setSize(w, h, false);
+  canvas.style.width = w + "px";
+  canvas.style.height = h + "px";
+  return [w, h];
+}
+
+function clearLabels() { document.getElementById("labels").innerHTML = ""; }
+function label(x, y, text, hit) {
+  const d = document.createElement("div");
+  d.className = "lab" + (hit ? " hit" : "");
+  d.style.left = x + 3 + "px";
+  d.style.top = y + 2 + "px";
+  d.textContent = text;
+  document.getElementById("labels").appendChild(d);
+}
+
+function renderCell(cam, x, y, w, h, H) {
+  renderer.setViewport(x, H - y - h, w, h);
+  renderer.setScissor(x, H - y - h, w, h);
+  renderer.setScissorTest(true);
+  renderer.render(scene, cam);
+}
+
+function nearHit(clip, t, tol) { return clip.hits.some((h) => Math.abs(h - t) < tol); }
+
+// 区切った時刻を並べる。opts.times が無ければ等間隔に打つコマを足す。opts.save でファイルに書き出す
+window.sheet = async function (charaId, clipNames, opts = {}) {
+  const ch = state.charas[charaId];
+  state.mode = "sheet";
+  for (const id in state.charas) state.charas[id].root.visible = id === charaId;
+  const views = opts.views || ["tq"];
+  const cols = opts.times ? opts.times.length : opts.cols || 8;
+  const rows = clipNames.length * views.length;
+  const W = opts.w || 1500;
+  const cw = Math.floor(W / cols);
+  const chh = opts.cellh || Math.floor(cw * 1.05);
+  const H = chh * rows;
+  renderer.setSize(W, H, false);
+  canvas.style.width = W + "px";
+  canvas.style.height = H + "px";
+  clearLabels();
+  renderer.setClearColor(0x20242a);
+  renderer.setScissorTest(false);
+  renderer.clear();
+  const texts = [];
+  let row = 0;
+  for (const name of clipNames) {
+    const clip = ch.data.clips[name];
+    const times = opts.times ? opts.times.slice() : [];
+    if (!opts.times) for (let i = 0; i < cols; i++) times.push(cols > 1 ? (clip.length * i) / (cols - 1) : 0);
+    if (!opts.times) for (const hit of clip.hits) {
+      let best = 0, bd = 1e9;
+      times.forEach((t, i) => { if (clip.hits.includes(t)) return; const d = Math.abs(t - hit); if (d < bd) { bd = d; best = i; } });
+      times[best] = hit;
+    }
+    times.sort((a, b) => a - b);
+    for (const view of views) {
+      const cam = camFor(view, cw / chh);
+      times.forEach((t, i) => {
+        applyFrame(ch, clip, t);
+        setTrail(clip, t);
+        renderCell(cam, i * cw, row * chh, cw, chh, H);
+        texts.push([i * cw + 4, row * chh + 14, (i === 0 ? name + " " : "") + t.toFixed(2), nearHit(clip, t, 0.001)]);
+      });
+      row++;
+    }
+  }
+  const out = document.createElement("canvas");
+  out.width = W; out.height = H;
+  const g = out.getContext("2d");
+  g.drawImage(canvas, 0, 0);
+  g.font = "bold 13px sans-serif";
+  for (const [x, y, text, hit] of texts) {
+    g.fillStyle = "#000"; g.fillText(text, x + 1, y + 1);
+    g.fillStyle = hit ? "#ff5a4a" : "#e8e8e8"; g.fillText(text, x, y);
+  }
+  const data = out.toDataURL("image/jpeg", 0.85);
+  if (opts.save) await fetch("/save", { method: "POST", body: JSON.stringify({ name: opts.save, data }) });
+  return { size: [W, H], checks: clipNames.map((n) => [n, ch.data.clips[n].check]) };
+};
+
+// 実時間のコマを順に書き出す（動画にする）。左が後ろのカメラ（ゲームの画）、右が斜め前
+window.record = async function (charaId, clipNames, opts = {}) {
+  const ch = state.charas[charaId];
+  state.mode = "record";
+  for (const id in state.charas) state.charas[id].root.visible = id === charaId;
+  const W = opts.w || 1280, H = opts.h || 720, fps = opts.fps || 30;
+  renderer.setSize(W, H, false);
+  canvas.style.width = W + "px"; canvas.style.height = H + "px";
+  const out = document.createElement("canvas");
+  out.width = W; out.height = H;
+  const g = out.getContext("2d");
+  const camA = camFor("back", (W / 2) / H), camB = camFor("tq", (W / 2) / H);
+  const speeds = opts.speeds || [1, 0.5];
+  let n = opts.start || 0;
+  const pending = [];
+  async function frame(clip, t, title, speed) {
+    applyFrame(ch, clip, t);
+    setTrail(clip, t);
+    const hit = clip.hits.some((h) => Math.abs(h - t) < 0.034 * Math.max(speed, 0.5));
+    renderer.setClearColor(hit ? 0x6a2a24 : 0x20242a);
+    renderer.setScissorTest(false);
+    renderer.clear();
+    renderCell(camA, 0, 0, W / 2, H, H);
+    renderCell(camB, W / 2, 0, W / 2, H, H);
+    g.drawImage(canvas, 0, 0);
+    g.font = "bold 30px sans-serif";
+    g.fillStyle = "#000"; g.fillText(title, 22, 46);
+    g.fillStyle = "#fff"; g.fillText(title, 20, 44);
+    g.font = "22px sans-serif";
+    const sp = speed === 1 ? "等速" : speed + " 倍速";
+    g.fillStyle = "#ddd"; g.fillText(`${sp}  ${t.toFixed(2)} 秒`, 20, 78);
+    if (hit) { g.font = "bold 34px sans-serif"; g.fillStyle = "#ff6a58"; g.fillText("判定", 20, 122); }
+    const data = out.toDataURL("image/jpeg", 0.88);
+    const name = `${opts.prefix || charaId}_${String(n).padStart(5, "0")}.jpg`;
+    n++;
+    pending.push(fetch("/save", { method: "POST", body: JSON.stringify({ name, data }) }));
+    if (pending.length > 16) { await Promise.all(pending); pending.length = 0; }
+  }
+  for (const speed of speeds) {
+    for (const name of clipNames) {
+      const clip = ch.data.clips[name];
+      const title = clip.label || name;
+      const count = Math.round((clip.length / speed) * fps);
+      for (let i = 0; i <= count; i++) await frame(clip, (i / count) * clip.length, title, speed);
+      for (let i = 0; i < 10; i++) await frame(clip, clip.length, title, speed);
+    }
+  }
+  await Promise.all(pending);
+  return n;
+};
+
+function playFrame(now) {
+  requestAnimationFrame(playFrame);
+  if (state.mode !== "play" || !state.chara || !state.clip) return;
+  const ch = state.charas[state.chara];
+  const clip = ch.data.clips[state.clip];
+  const dt = Math.min((now - (state.last || now)) / 1000, 0.1);
+  state.last = now;
+  state.time += dt * state.speed;
+  if (state.time > clip.length + 0.5) state.time = 0;
+  const t = Math.min(state.time, clip.length);
+  applyFrame(ch, clip, t);
+  setTrail(clip, t);
+  const [W, H] = size();
+  renderer.setClearColor(nearHit(clip, t, 0.034) ? 0x5a2a26 : 0x20242a);
+  renderer.setScissorTest(false);
+  renderer.clear();
+  const cam = camFor(state.view, W / H);
+  renderCell(cam, 0, 0, W, H, H);
+  clearLabels();
+  label(8, 8, `${clip.label || state.clip}  ${t.toFixed(2)} / ${clip.length.toFixed(2)}`, nearHit(clip, t, 0.034));
+}
+requestAnimationFrame(playFrame);
+
+function bar() {
+  const el = document.getElementById("bar");
+  el.innerHTML = "";
+  const btn = (text, on, fn) => { const b = document.createElement("button"); b.textContent = text; if (on) b.className = "on"; b.onclick = fn; el.appendChild(b); };
+  const sep = () => { const s = document.createElement("div"); s.className = "sep"; el.appendChild(s); };
+  for (const id in state.charas) btn(id, id === state.chara, () => { window.select(id); });
+  sep();
+  for (const v of Object.keys(VIEWS)) btn(v, v === state.view, () => { state.view = v; bar(); });
+  sep();
+  for (const s of [1, 0.5, 0.25]) btn("x" + s, s === state.speed, () => { state.speed = s; bar(); });
+  sep();
+  if (state.chara) for (const n in state.charas[state.chara].data.clips) btn(n, n === state.clip, () => { state.clip = n; state.time = 0; state.mode = "play"; bar(); });
+}
+window.select = function (id, clip) {
+  state.chara = id;
+  state.mode = "play";
+  for (const k in state.charas) state.charas[k].root.visible = k === id;
+  const names = Object.keys(state.charas[id].data.clips);
+  state.clip = clip || names[0];
+  state.time = 0;
+  bar();
+};
+window.state = state;
+window.reload = async function () {
+  for (const id in state.charas) {
+    const def = window.DEFS[id];
+    state.charas[id].data = await (await fetch(def.json + "?" + Date.now())).json();
+  }
+  bar();
+  return "reloaded";
+};
+
+const defs = await (await fetch("defs.json?" + Date.now())).json();
+window.DEFS = defs;
+for (const id in defs) await loadChara(id, defs[id]);
+window.select(Object.keys(defs)[0]);
+window.ready = true;
+</script>
+</body>
+</html>

@@ -470,6 +470,35 @@ lune run kensho/meshy-rig/tools/jin_bundle <scratchpad>/copy.rbxl <scratchpad>/b
 - 2026-10-29 20時台の Studio（1人、窓は最小化で値だけ）で、`jin_server.luau`・`jin_client.luau` と同じ関数を、コマを間引いた id004（0.3・1.1・1.7 秒）と id182（0.5・0.9・1.0 秒）で流した。一時 ID はサーバーとクライアントで同じになり（差し替え 8 件と一致）、攻撃1〜3段は一時 ID が速さ 4.67・4.67・4.00（区間 1.4 秒を行動の長さ 0.30・0.30・0.35 秒で）で流れ、窓口の下忍は 30 → 17.27 → 4.54 → -6.92 の3発で倒れ、のけぞりは速さ 1.14 で 0.6 秒の位置を流れ、`Damage yhei_hei 10 Flinch` は「ダメージ 8.93…体力 312.0 → 303.1」（前の回と同じ）
 - 10/29 20時台の値は、id004 と id182 を代わりに当てた前の版（`jin_server.luau` は約 40KB）。コマンドバーに一度に貼れるかは確かめていない（Studio では execute_luau で送った）
 
+### 手でクリップを作る（`tools/ugoki/`。2026-11-01、#141）
+
+石舟斎と金鬼の攻撃は、ライブラリのクリップの切り貼りでなく、骨の動きを計算して作る。
+キーに書くのは腰・胸・刀（握る位置と切っ先の向きと刃の向き）・足で、両手と両足は `rig.py`・`solve.py` が解く。
+両手は柄の上に残り、右手の向きは `Buki.boneMountOf` の握りから逆算するので、ゲームの武器の向きと一致する。
+
+| ファイル | 中身 |
+|---|---|
+| `sekishusai.py`・`kanaoni.py` | 技ごとのキー。時刻は `Config.luau` のタイムライン（金鬼は攻撃の速さ 0.8 で割った実時間）で、打つコマが判定の時刻 |
+| `viewer.html`・`serve.py` | 手元で動きを見る画面（three.js）。`sheet` はコマの一覧、`record` は動画にするコマの書き出し |
+| `testplay.py` | テストプレイへ送って一時 ID で流す（公開の前に試す） |
+| `ugoki_clips.luau` | 公開を待つ rbxl を書く（`ServerStorage.KoukaiMachi`。公開の手順は上と同じ） |
+
+```bash
+python3 -I kensho/meshy-rig/tools/ugoki/sekishusai.py
+```
+
+```bash
+python3 -I kensho/meshy-rig/tools/ugoki/kanaoni.py
+```
+
+```bash
+lune run kensho/meshy-rig/tools/ugoki/ugoki_clips ~/musou-work/motions/ugoki-bone.rbxl
+```
+
+- 出力は `~/musou-work/motions/ugoki/<キャラクター>.json`。各行の `check` は、届かず寄せた距離 `moved`、脚の不足 `short_leg`、刃と頭の近さ `head`、切っ先の低さ `ground`、腕の1コマの回転 `pop`
+- モデルは頭が大きく腕が短い（肩の高さ約 96、腕の長さ約 35）ので、頭の真上へ手が届かない。真っ向の振りかぶりは顔の前、大きな振りかぶりは右肩の上（八相）を通す
+- 重い金鬼は、`LAG` で腰と胸を刃より先に動かす。刃のキーは打つコマのとおりにする（切っ先を遅らせると、判定の時に刃がまだ上にある）
+
 ### GLB からクリップを組む（`tools/glb_clips.luau`。2026-11-01、#68）
 
 クリップ編集の画面操作を通さずに、Meshy の GLB から骨の体の写しを Lune で組む。
