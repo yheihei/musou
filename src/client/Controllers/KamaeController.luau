@@ -60,6 +60,8 @@ local function watch(character: Model)
 	if not humanoid or not animator or not root or not waitBoneBody(character) then
 		return
 	end
+	-- 出現と同じ瞬間に流したトラックはすぐ破棄される（Stopped の後に Destroying。2026-11-02 の Studio。1 コマ後からは残る）
+	task.wait()
 	local characterId = characterIdOf(character)
 	local tests = MotionPlayer.tests()
 	local tachi = Motions.kamaeContentOf(tests, characterId, "Tachi")
