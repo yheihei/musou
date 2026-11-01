@@ -12,6 +12,8 @@
 --   この縮尺で弱まるので、自分のクライアントの KaradaIdoController が R15 の体にそろえる（KaradaIdo.luau）
 -- - イベントシーンの役者の雛形（EventSceneService）も、組んだ体の写しで作る。EventSceneService.start は start より先に呼ばれ
 --   （init.server.luau）、組むのを待たずに雛形を作るので、組み終えたことを assembled で知らせ、待たない readyBodyOf で引かせる
+-- - 上忍と首領の個体の雛形（JoninKotaiService）も、readyBodyOf で引いた組んだ体の写しで作る（#143。出し入れを止めないよう待たない）。
+--   倒れたときの寝かせ方と待機と移動のモーションは JoninKotaiService が受け持つ（keepHeightOnDeath と watchFall はプレイヤーだけ）
 -- - 組めなかった型紙（メッシュを読めない・骨が足りないなど）は warn して、そのキャラクターは R15 の体で出す
 -- - 型紙の無いキャラクターは R15 の体のまま
 -- - 倒れた骨の体は、HumanoidRootPart が地面まで下りる分だけ、HumanoidRootPart と char1 の Weld を HipHeight まで持ち上げ、

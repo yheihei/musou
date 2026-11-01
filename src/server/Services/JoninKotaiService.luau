@@ -10,6 +10,15 @@
 -- - 見た目は仮の見た目の共通関数（Appearance.createModel）の名札と武器に、軍の色の体力バーを足す。
 --   敵軍の個体は、胴と腕をキャラクターの色の代わりに軍の色（Colors.Body。#142 の PM判断 2026-10-23「本番モデル導入までの
 --   敵味方識別を先行」）で塗る。味方軍の個体はキャラクターの色のまま。雛形はキャラクターと軍ごとに作る。
+--   骨の体（#139）を組み終えたキャラクター（窓口 SetKaradaDaiyaku の代役を含む。#143）は、R15 の仮の見た目の代わりに
+--   KaradaService が組んだ体の写しに名札と武器を付けて雛形にする（イベントシーンの役者の雛形と同じ。ApplyDescription は当てないので
+--   HipHeight は組んだときの値のまま）。骨の体はテクスチャのままで、敵軍の軍の色で塗らない（敵味方は名札の文と軍の色の体力バーと
+--   予備動作の光の色で見分ける）。雛形の鍵には組んだ体の型紙の ID を足し（JoninKarada.templateKeyOf）、代役を替えるか外したら
+--   次に出す個体から別の雛形にする。決まりは ReplicatedStorage.Shared.JoninKarada。
+--   骨の体の個体は、Animate が動かない NPC の体なので、待機と移動のモーション（Ninja パックの待機と走り）をサーバーが体の
+--   水平の速さで選んで流す（JoninKarada.idoOf。反応の最中と倒れた体は待機）。歩きの加速と減速はモデルの縮尺で弱まるので、
+--   物理を進める前に水平の速さを寄せる（JoninKarada.yoseSakiOf・KaradaIdo.yose）。立っているところで倒れたら、その場に寝かせる
+--   （Hanno.taoreNokosu。そのままだと体が HipHeight だけ地面へ沈む）。R15 の個体の扱いは変えない。
 --   名札の文は、上忍のデータの名前（軍と役目の表記つきの「敵将1」「味方首領 ハヤテ」。Appearance.setNameTagText。#119）にする。
 --   出す位置の高さは地面の高さの共通関数（Ground.placeCharacter）で決める。出す位置がその個体の軍を止める秘計の落石の岩の並びの
 --   中なら、今いる側の岩の外へ寄せて出す（RakusekiService.sotoOf。#99。地面の高さの計算は岩を数えないので、そのままだと柱の中に
@@ -71,7 +80,8 @@
 -- - 型のモーションは、武器種の行動のモーションを流用し（Motions.forKata）、個体の Animator で再生する（ID が 0 なら再生しない）。
 --   その項目の取得元の区間（Motions.sourceForKata）を型の長さに合わせて流し、区間の終わりで止める（MotionPlayer）。
 --   窓口の SetMotion で差し替えた武器種の項目は、差し替えの ID と区間で流す。ID と差し替えは個体の体の種類
---   （Appearance.motionBodyOf。今の個体は R15 の体）ごとに選ぶ（Motions.chooseKata。#16）
+--   （Appearance.motionBodyOf。骨の体の個体は Bone）ごとに選ぶ（Motions.chooseKata。#16。武器種の無い上忍と首領は刀セットで、
+--   刀セットの ID は R15 の体も骨の体もまだ 0）
 -- - 敵軍の上忍と首領が考えるたびに、setHikeiDecider で登録した秘計の判断を呼ぶ。個体として出ていない上忍と首領にも呼ぶ
 -- - 迎え撃ちの間（setGeigekiProvider で登録した関数が true を返す首領。#134 の比べる設定）は、追いかける範囲（本陣の範囲）の
 --   中の相手を AggroRange より遠くても狙い（Kata.chooseTarget の uchi）、範囲の中を歩いて向かって型で戦う。範囲の外へは追わない
@@ -133,6 +143,7 @@
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
@@ -146,7 +157,9 @@ local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jittaikaken = require(ReplicatedStorage.Shared.Jittaikaken)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
 local Fumikomi = require(ReplicatedStorage.Shared.Fumikomi)
+local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
 local Kata = require(ReplicatedStorage.Shared.Kata)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KyotenKogeki = require(ReplicatedStorage.Shared.KyotenKogeki)
@@ -167,6 +180,7 @@ local ButaiService = require(script.Parent.ButaiService)
 local DamageService = require(script.Parent.DamageService)
 local EnemyService = require(script.Parent.EnemyService)
 local JoninService = require(script.Parent.JoninService)
+local KaradaService = require(script.Parent.KaradaService)
 local KyotenService = require(script.Parent.KyotenService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local RakusekiService = require(script.Parent.RakusekiService)
@@ -248,6 +262,13 @@ type HitRecord = {
 	health: number?,
 }
 
+-- 骨の体の個体の待機と移動のモーション（#143）。流している項目（Idle・Run）とそのトラック、体が止まった時刻（os.clock）
+type Ido = {
+	item: string?,
+	track: AnimationTrack?,
+	stillSince: number?,
+}
+
 -- 出ている個体
 type Kotai = {
 	id: string,
@@ -289,6 +310,10 @@ type Kotai = {
 	atozusari: boolean?,
 	atozusariAt: number?,
 	atozusariIchi: Kata.Point?,
+	-- 骨の体の個体なら、組んだ体の型紙の ID（代役なら借りた型紙。#143）と、流している待機か移動のモーション（Idle・Run）・
+	-- そのトラック・止まった時刻（os.clock）。R15 の個体は nil
+	hone: string?,
+	ido: Ido?,
 }
 
 local JoninKotaiService = {}
@@ -334,8 +359,12 @@ local TURN_THRESHOLD = 20
 -- 型のモーションを始めるときと止めるときに、重ねて移る秒数
 local MOTION_FADE_TIME = 0.1
 
+-- 骨の体の雛形に付ける、組んだ体の型紙の ID の Attribute の名前（#143）
+local KARADA_ATTRIBUTE = "Karada"
+
 local folder: Folder
--- 軍とキャラクター ID（「Tekigun/ShikenJonin1」）から引く、個体の雛形（仮の見た目の名札と武器まで付けたもの）
+-- 軍とキャラクター ID（「Tekigun/ShikenJonin1」。骨の体は組んだ体の型紙の ID を足した「Tekigun/ShikenJonin1:Jin」。
+-- JoninKarada.templateKeyOf）から引く、個体の雛形（名札と武器まで付けたもの）
 local templates: { [string]: Model } = {}
 -- キャラクター ID から引く、地面が見つからず出せなかった時刻（os.clock）
 local spawnFailedAt: { [string]: number } = {}
@@ -707,13 +736,28 @@ local function ochita(kotai: Kotai): boolean
 		or kotai.root.Position.Y < workspace.FallenPartsDestroyHeight
 end
 
+-- 骨の体の個体の雛形。組んだ骨の体 body の写しに、名札と武器を付ける（EventSceneService の役者の雛形と同じ。ApplyDescription は
+-- 当てないので、HipHeight は組んだときの値のまま）。テクスチャのままで、軍の色では塗らない（#143）
+local function honeTemplateOf(id: string, body: Model): Model
+	local model = body:Clone()
+	model.Name = id
+	model:SetAttribute("CharacterId", id)
+	model:SetAttribute(KARADA_ATTRIBUTE, body.Name)
+	Appearance.attachNameTag(model, id)
+	Appearance.attachBuki(model, id)
+	return model
+end
+
 -- 軍 gun のキャラクターの個体の雛形。初めて出すときに作る。敵軍は胴と腕を軍の色（Colors.Body）で塗る（#142）。
--- 軍ごとに分けるので、同じキャラクターが別のステージで別の軍に付いても、前の軍の色の雛形を使わない
+-- 軍ごとに分けるので、同じキャラクターが別のステージで別の軍に付いても、前の軍の色の雛形を使わない。
+-- 骨の体を組み終えたキャラクター（代役を含む）は、組んだ体の写しで作る（#143）。組むのを待たない（readyBodyOf。待つと出し入れが
+-- 止まる）ので、起動の直後でまだ組んでいる途中なら R15 の仮の見た目で出し、組み終えた後に出す個体から骨の体にする
 local function templateOf(id: string, gun: Gun.Gun): Model
-	local key = `{gun}/{id}`
+	local body = KaradaService.readyBodyOf(id)
+	local key = JoninKarada.templateKeyOf(gun, id, if body then body.Name else nil)
 	local template = templates[key]
 	if not template then
-		template = Appearance.createModel(id, Colors.Body[gun])
+		template = if body then honeTemplateOf(id, body) else Appearance.createModel(id, Colors.Body[gun])
 		templates[key] = template
 	end
 	return template :: Model
@@ -759,6 +803,9 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 	-- 吹き飛びの挙動を安定させるため物理はサーバーが持つ
 	root:SetNetworkOwner(nil)
 
+	-- 骨の体の個体は、雛形に付けた組んだ体の型紙の ID を覚える（待機と移動と歩きの寄せ。#143）
+	local karada = model:GetAttribute(KARADA_ATTRIBUTE)
+	local hone = if type(karada) == "string" then karada else nil
 	local size = model:GetExtentsSize()
 	local reaction = Config.EnemyReaction
 	local id = jonin.id
@@ -797,6 +844,8 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		atozusari = nil,
 		atozusariAt = nil,
 		atozusariIchi = nil,
+		hone = hone,
+		ido = if hone then { item = nil, track = nil, stillSince = nil } else nil,
 	}
 	kotaiOf[id] = kotai
 	idOfModel[model] = id
@@ -839,6 +888,25 @@ local function faceToward(kotai: Kotai, position: Vector3, threshold: number?)
 	kotai.root.CFrame = CFrame.lookAt(here, here + look)
 end
 
+-- 個体の Animator に、モーション content（Animation.AnimationId に入れる文字列）のトラックを読み込む。読み込んだものは使い回す
+local function trackOf(kotai: Kotai, content: string): AnimationTrack
+	local track = kotai.tracks[content]
+	if track then
+		return track
+	end
+	local animator = kotai.humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		local created = Instance.new("Animator")
+		created.Parent = kotai.humanoid
+		animator = created
+	end
+	local animation = Instance.new("Animation")
+	animation.AnimationId = content
+	local loaded = (animator :: Animator):LoadAnimation(animation)
+	kotai.tracks[content] = loaded
+	return loaded
+end
+
 -- 型のモーションを個体に再生する。武器種の行動のモーションを流用し（Motions.chooseKata）、その項目の区間を
 -- 型の長さ duration に合わせた速さで流して、区間の終わりで止める。モーションの無い型（ID が 0）は再生しない
 local function playMotion(kotai: Kotai, kataId: string, duration: number): AnimationTrack?
@@ -847,21 +915,7 @@ local function playMotion(kotai: Kotai, kataId: string, duration: number): Anima
 	if not content then
 		return nil
 	end
-	local track = kotai.tracks[content]
-	if not track then
-		local animator = kotai.humanoid:FindFirstChildOfClass("Animator")
-		if not animator then
-			local created = Instance.new("Animator")
-			created.Parent = kotai.humanoid
-			animator = created
-		end
-		local animation = Instance.new("Animation")
-		animation.AnimationId = content
-		local loaded = (animator :: Animator):LoadAnimation(animation)
-		kotai.tracks[content] = loaded
-		track = loaded
-	end
-	local playing = track :: AnimationTrack
+	local playing = trackOf(kotai, content)
 	playing.Priority = Enum.AnimationPriority.Action
 	-- 型を終えても（finishRun）トラックは止めないので、区間の終わりで止める
 	MotionPlayer.play(playing, {
@@ -872,6 +926,80 @@ local function playMotion(kotai: Kotai, kataId: string, duration: number): Anima
 		hold = false,
 	})
 	return playing
+end
+
+-- 骨の体の個体に、待機か移動のモーション item（Idle・Run）をくり返し流す（#143。Ninja パックの中のアニメーション
+-- Motions.locomotionContentOf。骨の体は HumanoidRigDescription で R15 のモーションを骨へ移す）。同じ項目を流していれば何もしない。
+-- 走りは、歩く速さと Config.luau の Appearance 節の BoneKotaiIdo の RunSpeed の比の速さで流す。型のモーション（Action）が上に重なる
+local function setIdo(kotai: Kotai, ido: Ido, item: string)
+	if ido.item == item then
+		return
+	end
+	local params = Config.Appearance.BoneKotaiIdo
+	local previous = ido.track
+	ido.item = item
+	ido.track = nil
+	if previous then
+		previous:Stop(params.Fade)
+	end
+	local content = Motions.locomotionContentOf(item, nil)
+	if not content then
+		return
+	end
+	local track = trackOf(kotai, content)
+	track.Priority = if item == "Run" then Enum.AnimationPriority.Movement else Enum.AnimationPriority.Idle
+	track.Looped = true
+	local speed = if item == "Run" then Motions.geninRunPlaybackOf(kotai.humanoid.WalkSpeed, params.RunSpeed) else 1
+	track:Play(params.Fade, 1, speed)
+	ido.track = track
+end
+
+-- 骨の体の個体を、物理を進める前に1フレーム進める（#143）。歩きの加速と減速を R15 の体にそろえるよう、水平の速さを寄せる先
+-- （JoninKarada.yoseSakiOf。型の最中と反応の最中と、歩いて向かう先に着いた体は 0）へ、自分のキャラクターの KaradaIdoController と
+-- 同じく毎秒 Appearance 節の BoneIdoKasoku まで寄せる。固定している体（飛んでいる・倒れている間）と倒れた体は寄せない。
+-- そのうえで、体の水平の速さで待機と移動のモーションを選び直す（JoninKarada.idoOf）
+local function honeStep(kotai: Kotai, ido: Ido, dt: number, now: number)
+	local humanoid, root = kotai.humanoid, kotai.root
+	local params = Config.Appearance.BoneKotaiIdo
+	local alive = not kotai.dying and humanoid.Health > 0
+	local kind = Hanno.kindOf(kotai.body)
+	local speed = 0
+	if not root.Anchored then
+		local velocity = root.AssemblyLinearVelocity
+		-- 上忍と首領には、プレイヤーの攻撃の前進のような拘束（Push）を置かない
+		if alive and KaradaIdo.yoseruka(humanoid:GetState().Name, humanoid.Health, false) then
+			local here = root.Position
+			local walkTo = humanoid.WalkToPoint
+			local move = humanoid.MoveDirection
+			local nokori = Vector3.new(walkTo.X - here.X, 0, walkTo.Z - here.Z).Magnitude
+			local tx, tz = JoninKarada.yoseSakiOf(
+				move.X,
+				move.Z,
+				humanoid.WalkSpeed,
+				kotai.run ~= nil or kind ~= nil,
+				nokori,
+				params.Tochaku
+			)
+			if tx and tz then
+				local x, z = KaradaIdo.yose(velocity.X, velocity.Z, tx, tz, Config.Appearance.BoneIdoKasoku * dt)
+				velocity = Vector3.new(x, velocity.Y, z)
+				root.AssemblyLinearVelocity = velocity
+			end
+		end
+		speed = math.sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z)
+	end
+	if speed > params.MoveThreshold then
+		ido.stillSince = nil
+	elseif not ido.stillSince then
+		ido.stillSince = now
+	end
+	local stillSince = ido.stillSince
+	local stillFor = if stillSince then now - stillSince else 0
+	setIdo(
+		kotai,
+		ido,
+		JoninKarada.idoOf(ido.item, kind, alive, speed, stillFor, params.MoveThreshold, params.IdleDelay)
+	)
 end
 
 -- 予備動作が明けたら、型を振る音を鳴らす（型をやめていたら鳴らさない）
@@ -1509,7 +1637,8 @@ local function onDamaged(id: string, _amount: number, hit: JoninService.Hit?, at
 	end
 end
 
--- 倒れたら、出している型をやめ、その場に倒し、しばらくして消す
+-- 倒れたら、出している型をやめ、その場に倒し、しばらくして消す。骨の体の個体は、立っているところで倒れたら、その場に寝かせる
+-- （Hanno.taoreNokosu。飛んでいれば着地して寝る。#143）
 local function onDefeated(id: string)
 	local kotai = kotaiOf[id]
 	if not kotai or kotai.dying then
@@ -1523,6 +1652,9 @@ local function onDefeated(id: string)
 	kotai.barRate = 0
 	Appearance.setHealthBar(kotai.model, 0)
 	kotai.humanoid.Health = 0
+	if kotai.hone then
+		Hanno.taoreNokosu(kotai.body, os.clock())
+	end
 	task.delay(Config.Jittaikaken.CorpseLifetime, function()
 		if kotaiOf[id] == kotai then
 			despawn(id)
@@ -1671,7 +1803,9 @@ local function registerDebugCommands()
 			.. "斬りかかっている下忍の体の数 seme（単騎の上忍。#102）・"
 			.. "型のモーションを流している間はその ID（一時 ID のときは無し）と AnimationId の文字列（content）と位置（秒）と速さ（motion）・"
 			.. "最後に当てた型の結果・最後に出した型の踏み込み fumikomi（計画 keikaku・打ち切った距離 kyoka・動いた距離 ugoita・"
-			.. "打ち切った理由 riyu・向き直った角度 tsuibi・狙いを固定したか kotei・終えたか owari））を JSON で返す",
+			.. "打ち切った理由 riyu・向き直った角度 tsuibi・狙いを固定したか kotei・終えたか owari）・"
+			.. "骨の体の個体なら組んだ体の型紙の ID karada（代役なら借りた型紙。#143）と流している待機と移動のモーション ido"
+			.. "（Idle・Run））を JSON で返す",
 		function()
 			local points = memberPoints()
 			local now = os.clock()
@@ -1717,6 +1851,8 @@ local function registerDebugCommands()
 						else nil,
 					seme = if EnemyService.semeKazuOf(id) > 0 then EnemyService.semeKazuOf(id) else nil,
 					motion = motion,
+					karada = kotai.hone,
+					ido = if kotai.ido then kotai.ido.item else nil,
 					fumikomi = fumikomiOf(kotai),
 					lastHit = if lastHit
 						then {
@@ -1841,6 +1977,23 @@ function JoninKotaiService.start()
 		end
 	end)
 	registerDebugCommands()
+	-- 骨の体の個体の歩きの寄せと待機と移動のモーションは、物理を進める前にフレームごとに進める（#143）。1体の失敗で
+	-- ほかの個体を止めないよう、失敗した個体はそれをやめて警告する
+	RunService.PreSimulation:Connect(function(dt: number)
+		local now = os.clock()
+		for _, kotai in kotaiOf do
+			local ido = kotai.ido
+			if ido then
+				local ok, err = pcall(honeStep, kotai, ido, dt, now)
+				if not ok then
+					kotai.ido = nil
+					warn(
+						`JoninKotaiService: {kotai.id} の骨の体を進められなかったので、歩きの寄せと待機と移動のモーションをやめる: {err}`
+					)
+				end
+			end
+		end
+	end)
 
 	task.spawn(function()
 		while true do

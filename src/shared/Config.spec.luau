@@ -1989,6 +1989,13 @@ local SNAPSHOT = {
 		BoneDownNeru = 0.2,
 		BoneDownOkiru = 0.6,
 		BoneDownYure = 0.12,
+		BoneKotaiIdo = {
+			MoveThreshold = 0.75,
+			IdleDelay = 0.3,
+			RunSpeed = 16,
+			Fade = 0.2,
+			Tochaku = 0.5,
+		},
 	},
 	NafudaZurashi = {
 		Step = 24,

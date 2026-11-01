@@ -898,6 +898,13 @@ export type AppearanceSection = {
 	BoneDownNeru: number,
 	BoneDownOkiru: number,
 	BoneDownYure: number,
+	BoneKotaiIdo: {
+		MoveThreshold: number,
+		IdleDelay: number,
+		RunSpeed: number,
+		Fade: number,
+		Tochaku: number,
+	},
 }
 
 -- 出来事1種類ぶんの士気の上下の量
@@ -3856,6 +3863,21 @@ local Config: Config = {
 		BoneDownOkiru = 0.6,
 		-- かける度合いを 0 から 1 まで動かす秒数（一気に変えない）。起き上がり（0.5 秒）の途中で腰が落ちないよう決めた仮の値
 		BoneDownYure = 0.12,
+		-- 骨の体の上忍と首領の個体（JoninKotaiService。#143）の待機と移動のモーションと歩き（決まりは JoninKarada.luau）。
+		-- NPC の体では Animate が動かないので、サーバーが Ninja パックの待機と走りを体の水平の速さで選んで流す。
+		-- MoveThreshold（この速さ（スタッド/秒）を超えたら走り）と RunSpeed（走りを等速で流したときに見合う歩く速さ）は
+		-- Roblox 標準の Animate の 0.75・16、IdleDelay（止まってから待機に移るまでの秒数）は下忍の GeninMotion 節と同じ 0.3、
+		-- Fade（切り替えで重ねて移る秒数）は標準の Animate と同じ 0.2 にした仮の値。
+		-- 歩きの加速と減速は自分のキャラクターと同じ BoneIdoKasoku で寄せる。Tochaku は、歩いて向かう先（Humanoid.WalkToPoint）まで
+		-- この距離（スタッド）より近ければ着いたとみなして速さを 0 へ寄せる距離で、個体が歩かずに止まる距離
+		-- （JoninKotaiService の STOP_TOLERANCE 0.75）より短くした仮の値
+		BoneKotaiIdo = {
+			MoveThreshold = 0.75,
+			IdleDelay = 0.3,
+			RunSpeed = 16,
+			Fade = 0.2,
+			Tochaku = 0.5,
+		},
 	},
 
 	-- 頭上の名札（上忍・首領の個体とプレイヤーのキャラクターの名前）が画面の上で重なるときだけ、名前の文字を上へずらし、

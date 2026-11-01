@@ -83,13 +83,15 @@ test(
 		local kotaiPath = "src/server/Services/JoninKotaiService.luau"
 		local kotai = readSource(kotaiPath)
 		expectLines(kotaiPath, kotai, {
-			"local key = `{gun}/{id}`",
-			"template = Appearance.createModel(id, Colors.Body[gun])",
+			"local key = JoninKarada.templateKeyOf(gun, id,",
+			"else Appearance.createModel(id, Colors.Body[gun])",
 			"pcall(templateOf, jonin.id, jonin.gun)",
 			"local model = (template :: Model):Clone()",
 		})
 		expect(countOf(kotai, "Appearance.createModel(")).toBe(1)
-		expect(countOf(kotai, ":Clone()")).toBe(1)
+		-- 雛形の写しと、骨の体の雛形（組んだ体の写し。テクスチャのままで軍の色に塗らない。#143）の2つ
+		expect(countOf(kotai, ":Clone()")).toBe(2)
+		expectLines(kotaiPath, kotai, { "local model = body:Clone()" })
 
 		local appearancePath = "src/shared/Appearance.luau"
 		local appearance = readSource(appearancePath)

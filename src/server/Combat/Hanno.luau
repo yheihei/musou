@@ -37,7 +37,8 @@
 --   頂の上を向いた面に当たったら、面に沿って滑らせ、岩から離れる水平の速さを EnemyReaction 節の RockSlideOff 以上にして
 --   岩の外へ滑り落とす。着地の床は今までどおり Ground.raycast で探す（岩を床にしない）。岩の光線は、岩が1つも無ければ当てない
 -- - 倒された個体（Humanoid の体力が 0）は、飛んでいれば着地まで飛び、倒れたまま残る。
---   倒れている間か起き上がる途中で倒されても、倒れたまま残る
+--   倒れている間か起き上がる途中で倒されても、倒れたまま残る。立っているところで倒された骨の体の上忍と首領（#143）は、
+--   taoreNokosu でその場に寝かせて倒れたまま残す（R15 の体は物理で倒れ込む）
 -- - 奈落に落ちたら、個体の onFell を呼ぶ（無ければ体力を 0 にしてモデルを消す）
 -- - 反応の最中は、近づくことも攻撃することもしない（busy で確かめる）
 -- - 飛んでいる間の状態には、飛ばした攻撃の反応（吹き飛びか打ち上げ）を持たせる。空中でののけぞりで浮かせ直したときは、
@@ -706,6 +707,33 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 		startPush(body, hit.origin, now)
 	end
 	return kekka
+end
+
+-- 倒された体を、立っているところ（反応の外か、のけぞりの間）から、その場の地面に仰向けに寝かせて倒れたまま残す（骨の体の
+-- 上忍と首領の個体。#143）。骨の体は当たり判定のある部品が HumanoidRootPart（箱）だけで、倒れると Humanoid が HipHeight で
+-- 持ち上げなくなり、箱が地面に立ったまま体（char1）が HipHeight だけ地面へ沈む（KaradaService の keepHeightOnDeath と同じ理由。
+-- プレイヤーの骨の体はダウンのモーションで寝るが、上忍と首領の骨の体にはそのモーションが無い）。向きは今の水平の向きのまま。
+-- R15 の体は物理で倒れ込むので呼ばない。体力が残っている体と、飛んでいる・倒れている・起き上がる間の体には何もしない
+-- （着地か寝かせ直しで倒れたまま残る）
+function Hanno.taoreNokosu(body: Body, now: number)
+	local state = body.state
+	if body.humanoid.Health > 0 or (state ~= nil and state.kind ~= "Flinch") then
+		return
+	end
+	stopPush(body)
+	anchor(body)
+	local position = body.root.Position
+	local look = body.root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	body.facing = if flat.Magnitude > 1e-3 then CFrame.lookAt(Vector3.zero, flat.Unit) else CFrame.identity
+	local below = Ground.raycast(
+		position,
+		Vector3.new(0, -(body.standHeight + BELOW_MARGIN), 0),
+		Ground.excludedOf(excludedFolders),
+		true
+	)
+	lieDown(body, position.X, if below then below.Position.Y else position.Y - body.standHeight, position.Z)
+	stayDown(body, now)
 end
 
 -- 反応の最中か（近づくことも攻撃することもしない）。のけぞりが明けていたら外して false を返す
