@@ -883,7 +883,8 @@ do
 end
 
 -- キャラクター characterId の骨の体の構えの Animation.AnimationId の文字列（kind は Tachi か Hashiri）。無ければ nil。
--- 窓口の差し替えは "<武器種> Kamae<kind>@Bone" の content（一時 ID）を先に使う
+-- 差し替え "<武器種> Kamae<kind>@Bone" の content（一時 ID）を先に使う。窓口の SetMotion は構えの項目を断るので、
+-- 差し替えは試す道具（kensho/meshy-rig/tools/ugoki/testplay.py）が Attribute へ直に書く
 function Motions.kamaeContentOf(
 	tests: { [string]: MotionTest }?,
 	characterId: string,

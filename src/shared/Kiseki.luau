@@ -114,17 +114,17 @@ Kiseki.TEASHI = {
 	},
 	Katana = {
 		Attack = {
-			[1] = { "RightHand" }, -- 袈裟斬り
-			[2] = { "RightHand" }, -- 逆袈裟
-			[3] = { "RightHand" }, -- 横薙ぎ
-			[4] = { "RightHand" }, -- 踏み込んで突く
+			[1] = { "RightHand" }, -- 正面打ち
+			[2] = { "RightHand" }, -- 袈裟斬り
+			[3] = { "RightHand" }, -- 胴
+			[4] = { "RightHand" }, -- 諸手突き
 			[5] = { "RightHand" }, -- 回転斬り
 			[6] = { "RightHand" }, -- 唐竹割り
 		},
 		ChargeKogeki = {
-			[1] = { "RightHand" }, -- 溜めてから斬る
-			[2] = { "RightHand" }, -- 斬り上げる
-			[3] = { "RightHand" }, -- 跳んで斬り下ろしてから追い打ち
+			[1] = { "RightHand" }, -- 脇構えに溜めて一文字に斬る
+			[2] = { "RightHand" }, -- 下段から斬り上げる
+			[3] = { "RightHand" }, -- 斬り上げてから、右袈裟、左袈裟、面
 			[4] = { "RightHand" }, -- 回転斬り
 			[5] = { "RightHand" }, -- 乱れ斬りの後に斬り払う
 			[6] = { "RightHand" }, -- 大上段から斬り下ろす（衝撃波の球は地面の輪）

@@ -128,6 +128,16 @@ function Sounds.bukishuOtoOf(bukishu: string, oto: string): string
 	return hyo and hyo[oto] or oto
 end
 
+-- 武器種 bukishu の技の音 oto（読み替える前の名前）を、行動の始めから何秒待って鳴らすか。振り音（Swing・ChargeKogeki）を、最初の
+-- 判定の時刻 firstAt（行動の始めからの秒）の Config.luau の Sound 節の FuriMae 秒前に鳴らす（#141）。FuriMae の無い武器種とほかの音は 0
+function Sounds.furiOtoMachiOf(bukishu: string, oto: string, firstAt: number?): number
+	local mae = Config.Sound.FuriMae[bukishu]
+	if not mae or not firstAt or (oto ~= "Swing" and oto ~= "ChargeKogeki") then
+		return 0
+	end
+	return math.max(firstAt - mae, 0)
+end
+
 -- 武器種 bukishu の命中の音を続けて鳴らす最短の間隔（秒）。Config.luau の Sound 節の HitIntervalBukishu に無ければ HitInterval
 function Sounds.hitIntervalOf(bukishu: string): number
 	return Config.Sound.HitIntervalBukishu[bukishu] or Config.Sound.HitInterval

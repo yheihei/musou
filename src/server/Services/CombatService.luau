@@ -40,6 +40,8 @@
 --   奥義は Ougi）を、当てたときに Hit を鳴らす。命中の音は1人の攻撃につき Config.Sound.HitInterval 秒に1回まで。
 --   Swing・ChargeKogeki・Hit と間隔は、キャラクターの武器種の音に読み替える（Sounds.bukishuOtoOf・hitIntervalOf。#138。
 --   ガードカウンターの Swing も。刃の手裏剣は読み替えず今までの音のまま）
+--   振りかぶりの長い武器種（Config の Sound 節の FuriMae。刀・斬馬刀）の Swing・ChargeKogeki は、最初の判定の手前まで待って鳴らし、
+--   それまでに別の行動へ移ったら鳴らさない（#141。Sounds.furiOtoMachiOf）
 -- - 当てたと決まった体には、白い光（Vfx.hit）に重ねて、攻撃元の側に短い火花（Vfx.hibana）を出す（#49 の PM判断 2026-10-30
 --   15:45 の4。空振りには出さない）。火花は1人の攻撃につき Config.Hibana.Interval 秒の中で Max 回まで（Hibana.luau）。
 --   火花の派手な版（#49 の PM判断 2026-10-30 23:32。Config.HibanaHade）では、締めの判定（6段目と C1〜C6 の一番遅い判定。
@@ -519,8 +521,23 @@ local function perform(
 	step: number?
 )
 	local root = getRoot(player)
-	if root and style.sound then
-		SoundPlayer.playAt(Sounds.bukishuOtoOf(bukishuNameOf(player), style.sound), root)
+	local styleSound = style.sound
+	if root and styleSound then
+		local bukishu = bukishuNameOf(player)
+		local name = Sounds.bukishuOtoOf(bukishu, styleSound)
+		local first = ActionState.hits(timeline)[1]
+		local machi = Sounds.furiOtoMachiOf(bukishu, styleSound, if first then first.at else nil)
+		if machi > 0 then
+			task.delay(machi, function()
+				local _, startedAt = ActionService.current(player)
+				local current = getRoot(player)
+				if startedAt == t and current then
+					SoundPlayer.playAt(name, current)
+				end
+			end)
+		else
+			SoundPlayer.playAt(name, root)
+		end
 	end
 	if root and steer then
 		local direction = root.CFrame.LookVector

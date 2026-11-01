@@ -201,3 +201,21 @@ test("拠点の制圧で決めた効果音は、どれも登録表にある", fu
 		end
 	end
 end)
+
+test(
+	"振り音は、FuriMae のある武器種だけ最初の判定の手前まで待って鳴らす（#141）",
+	function()
+		for bukishu, mae in Config.Sound.FuriMae do
+			expect(Sounds.furiOtoMachiOf(bukishu, "Swing", 0.5)).toBeNear(0.5 - mae, 1e-6)
+			expect(Sounds.furiOtoMachiOf(bukishu, "ChargeKogeki", 0.5)).toBeNear(0.5 - mae, 1e-6)
+			-- 発生の方が短ければ行動の始めに鳴らす
+			expect(Sounds.furiOtoMachiOf(bukishu, "Swing", mae / 2)).toBe(0)
+			-- 振り音でない音と、判定の無い行動は待たない
+			expect(Sounds.furiOtoMachiOf(bukishu, "Ougi", 0.5)).toBe(0)
+			expect(Sounds.furiOtoMachiOf(bukishu, "Swing", nil)).toBe(0)
+		end
+		-- 刃と酉花の音は行動の始めのまま
+		expect(Sounds.furiOtoMachiOf("Shuriken", "Swing", 0.5)).toBe(0)
+		expect(Sounds.furiOtoMachiOf("Doku", "ChargeKogeki", 0.5)).toBe(0)
+	end
+)
