@@ -5,8 +5,9 @@
 -- 使い方（リポジトリの直下で）:
 --   python3 -I kensho/meshy-rig/tools/ugoki/sekishusai.py
 --   python3 -I kensho/meshy-rig/tools/ugoki/kanaoni.py
---   lune run kensho/meshy-rig/tools/ugoki/ugoki_clips <出力.rbxl> [クリップの番号 ...]
--- 番号を渡すとその本だけを書く（直した本だけ公開し直すとき）
+--   lune run kensho/meshy-rig/tools/ugoki/ugoki_clips <出力.rbxl> [--mei=名前の頭] [クリップの番号 ...]
+-- 番号を渡すとその本だけを書く（直した本だけ公開し直すとき）。--mei を渡すと名前を「<頭>_<技>」にする（数字の並びは Roblox の
+-- 文字の検閲で # に伏せられることがあり、同じ名前の公開も避ける）
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -42,6 +43,17 @@ local LOWER = {
 local NAMES = { "A1", "A2", "A3", "A4", "A5", "A6" }
 local CHARGES = { "C1", "C2", "C3", "C4", "C5", "C6" }
 
+-- 石舟斎の走る間の構え（クリップ 1126）。刃と同じ Ninja の走りに、右腕と右手だけを重ねて刀を後ろへ流す（1本の姿のくり返し）。
+-- 値は Pose の回転（x, y, z, w）。2026-11-01 のテストプレイで、走っている間の右の肩の骨の向きの平均から、腕の向き
+-- (0.45, -0.25, 0.86)、前腕の向き (0.35, -0.45, 0.82)、切っ先の向き (0.28, 0.12, 0.95)（根元から見た右・上・後ろ）で計算した
+local HASHIRI_CLIP = 1126
+local HASHIRI = {
+	{ "RightArm", { 0.1197, 0, -0.45914, 0.88026 } },
+	{ "RightForeArm", { -0.04654, 0.65977, -0.19545, 0.72411 } },
+	{ "RightHand", { 0.10404, 0.49832, -0.22731, 0.83017 } },
+}
+local HASHIRI_PARENTS = { "Hips", "Spine02", "Spine01", "Spine", "RightShoulder" }
+
 type Item = { chara: string, name: string, clip: number }
 
 local items: { Item } = {}
@@ -56,7 +68,7 @@ local function add(chara: string, base: number, others: { [string]: number })
 		table.insert(items, { chara = chara, name = name, clip = base + offset })
 	end
 end
-add("sekishusai", 1100, { J = 21, Guard = 22, GuardHit = 23, Kamae = 24, KamaeHashiri = 26, KamaeKuchu = 27 })
+add("sekishusai", 1100, { J = 21, Guard = 22, GuardHit = 23, Kamae = 24 })
 add("kanaoni", 1200, { J = 21, Guard = 22, GuardHit = 23, GC = 24, Kamae = 25, KamaeUe = 26 })
 table.sort(items, function(a, b)
 	return a.clip < b.clip
@@ -75,7 +87,7 @@ end
 
 local function build(rig: GlbData.Rig, item: Item, clip: any): any
 	local stance = string.sub(item.name, 1, 5) == "Kamae"
-	local upper = item.name == "KamaeUe" or item.name == "KamaeKuchu"
+	local upper = item.name == "KamaeUe"
 	local sequence = Instance.new("KeyframeSequence")
 	sequence.Name = string.format("Ugoki_%d_%s_%s", item.clip, item.chara, item.name)
 	sequence.Loop = stance
@@ -113,15 +125,45 @@ local function build(rig: GlbData.Rig, item: Item, clip: any): any
 	return sequence
 end
 
-local outPath = process.args[1]
-assert(outPath, "引数は <出力.rbxl> [クリップの番号 ...]")
-local only: { [number]: boolean }? = nil
-if process.args[2] then
-	local chosen: { [number]: boolean } = {}
-	for index = 2, #process.args do
-		chosen[tonumber(process.args[index]) :: number] = true
+local function buildHashiri(name: string): any
+	local sequence = Instance.new("KeyframeSequence")
+	sequence.Name = name
+	sequence.Loop = true
+	sequence.Priority = Enum.AnimationPriority.Movement
+	sequence.AuthoredHipHeight = 2
+	for _, time in { 0, 1 } do
+		local keyframe = Instance.new("Keyframe")
+		keyframe.Name = if time == 1 then "End" else "Keyframe"
+		keyframe.Time = time
+		-- 親の骨は重み 0 で、Ninja の走りのまま
+		local pose = addPose(keyframe, ROOT_PART, CFrame.new(), 0)
+		for _, parent in HASHIRI_PARENTS do
+			pose = addPose(pose, parent, CFrame.new(), 0)
+		end
+		for _, entry in HASHIRI do
+			local q = entry[2] :: { number }
+			pose = addPose(pose, entry[1] :: string, CFrame.new(0, 0, 0, q[1], q[2], q[3], q[4]), 1)
+		end
+		addPose(keyframe, ARMATURE, CFrame.new(), 1)
+		keyframe.Parent = sequence
 	end
-	only = chosen
+	return sequence
+end
+
+local outPath = process.args[1]
+assert(outPath, "引数は <出力.rbxl> [--mei=名前の頭] [クリップの番号 ...]")
+local only: { [number]: boolean }? = nil
+local mei: string? = nil
+for index = 2, #process.args do
+	local arg = process.args[index]
+	local head = string.match(arg, "^%-%-mei=(.+)$")
+	if head then
+		mei = head
+	else
+		local chosen = only or {}
+		chosen[tonumber(arg) :: number] = true
+		only = chosen
+	end
 end
 
 local game = Instance.new("DataModel")
@@ -140,9 +182,17 @@ for _, item in items do
 		end
 		local clip = assert(data[item.chara][item.name], `{item.chara} の {item.name} が無い`)
 		local sequence = build(rigs[item.chara], item, clip)
+		if mei then
+			sequence.Name = `{mei}_{item.name}`
+		end
 		sequence.Parent = folder
 		print(sequence.Name, clip.length, clip.frames)
 	end
+end
+if not only or only[HASHIRI_CLIP] then
+	local sequence = buildHashiri(if mei then `{mei}_KamaeHashiri` else `Ugoki_{HASHIRI_CLIP}_sekishusai_KamaeHashiri`)
+	sequence.Parent = folder
+	print(sequence.Name, 1, 2)
 end
 fs.writeFile(outPath, roblox.serializePlace(game))
 print(`{outPath} に {#folder:GetChildren()} 本を書いた`)

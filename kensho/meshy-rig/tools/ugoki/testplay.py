@@ -87,7 +87,7 @@ def run(studio_id, calls):
 
 
 CHARAS = {
-    "sekishusai": ("Katana", {"A1":"Attack 1","A2":"Attack 2","A3":"Attack 3","A4":"Attack 4","A5":"Attack 5","A6":"Attack 6","C1":"ChargeKogeki 1","C2":"ChargeKogeki 2","C3":"ChargeKogeki 3","C4":"ChargeKogeki 4","C5":"ChargeKogeki 5","C6":"ChargeKogeki 6","J":"JumpAttack","Guard":"Guard","GuardHit":"GuardHit","Kamae":"KamaeTachi","KamaeHashiri":"KamaeHashiri","KamaeKuchu":"KamaeKuchu"}),
+    "sekishusai": ("Katana", {"A1":"Attack 1","A2":"Attack 2","A3":"Attack 3","A4":"Attack 4","A5":"Attack 5","A6":"Attack 6","C1":"ChargeKogeki 1","C2":"ChargeKogeki 2","C3":"ChargeKogeki 3","C4":"ChargeKogeki 4","C5":"ChargeKogeki 5","C6":"ChargeKogeki 6","J":"JumpAttack","Guard":"Guard","GuardHit":"GuardHit","Kamae":"KamaeTachi"}),
     "kanaoni": ("Zanbato", {"A1":"Attack 1","A2":"Attack 2","A3":"Attack 3","A4":"Attack 4","A5":"Attack 5","A6":"Attack 6","C1":"ChargeKogeki 1","C2":"ChargeKogeki 2","C3":"ChargeKogeki 3","C4":"ChargeKogeki 4","C5":"ChargeKogeki 5","C6":"ChargeKogeki 6","J":"JumpAttack","Guard":"Guard","GuardHit":"GuardHit","GC":"GuardCounter","Kamae":"KamaeTachi","KamaeUe":"KamaeHashiri"}),
 }
 def main(studio_id, names):
@@ -99,7 +99,7 @@ def main(studio_id, names):
         data = json.load(open(os.path.expanduser(f"~/musou-work/motions/ugoki/{chara}.json")))
         for name, clip in data["clips"].items():
             key = f"{chara}_{name}"
-            upper = name in ("KamaeUe", "KamaeKuchu")
+            upper = name == "KamaeUe"
             stance = name.startswith("Kamae")
             text = clip_text(rig, clip, key, priority="Movement" if stance else "Action", loop=stance, upper_only=upper)
             parts = [text[i:i+28000] for i in range(0, len(text), 28000)]

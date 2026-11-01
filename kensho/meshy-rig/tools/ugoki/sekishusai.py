@@ -5,7 +5,6 @@
 前足を先に着いて後ろ足を残す。片手で振る技は左手を離して広げ、腕を刃より先へ伸ばす（切っ先は腕より 60 度遅れる握り）。
 """
 
-import math
 import os
 import sys
 
@@ -263,50 +262,7 @@ def charge(stance):
     ]
 
 
-def hashiri_channels(phase):
-    """走りの1周の位相 phase（0〜1）の値。右足が前に着く所が 0、左足が前に着く所が 0.5。低い姿勢で、右手の刀は後ろへ流す"""
-
-    def foot(pre, ph, side):
-        # 前に着いてから後ろへ蹴り出すまでが接地、そこから振り戻す
-        if ph < 0.5:
-            k = ph / 0.5
-            z = 26.0 - 50.0 * k
-            up = 0.0
-            heel = 44.0 * max(0.0, (k - 0.55) / 0.45) ** 1.5
-        else:
-            k = (ph - 0.5) / 0.5
-            ease = k * k * (3.0 - 2.0 * k)
-            z = -24.0 + 50.0 * ease
-            up = 22.0 * math.sin(math.pi * k) ** 0.8
-            heel = 44.0 * (1.0 - k) ** 1.2 - 16.0 * k ** 3
-        return {pre + "x": side * 4.0, pre + "z": z, pre + "u": up, pre + "p": heel, pre + "y": 0.0, pre + "w": 0.0}
-
-    c2, s2 = math.cos(2.0 * math.pi * phase), math.sin(2.0 * math.pi * phase)
-    c4 = math.cos(4.0 * math.pi * phase)
-    values = dict(
-        spin=0.0, hx=0.0, hy=-19.0 + 3.0 * c4, hz=9.0, hyaw=10.0 * c2 - 4.0, hpitch=24.0, hroll=-3.0 * s2,
-        cyaw=-13.0 * c2 - 6.0, cpitch=24.0 - 2.0 * c4, croll=2.0 * s2,
-        hdyaw=2.0, hdpitch=6.0, hdroll=0.0,
-        gx=0.0, gy=-122.0 + 4.0 * c2, gr=31.0, gh=60.0 + 2.0 * c4, ty=-156.0 + 4.0 * c2, tp=12.0 + 4.0 * s2, tr=0.0,
-        lgap=17.0, relb=18.0, lelb=38.0, lw=0.0, lhx=16.0, lhy=-21.0 - 3.0 * c2, lhz=7.0 + 17.0 * c2,
-    )
-    values.update(foot("rf", phase, 1.0))
-    values.update(foot("lf", (phase + 0.5) % 1.0, -1.0))
-    return values
-
-
-def hashiri_keys(period):
-    """1周ぶんのキー。つなぎ目でも速さがつながるよう、前後へ少しはみ出して置く"""
-    keys = []
-    steps = int(round(period * 30))
-    for i in range(-2, steps + 3):
-        keys.append(K(i / 30.0, hashiri_channels((i / steps) % 1.0)))
-    return keys
-
-
 def others(stance):
-    kuchu = hashiri_channels(0.25)
-    kuchu.update(hpitch=8.0, hz=0.0, hy=0.0, hyaw=-4.0, cyaw=-8.0, cpitch=12.0, gh=74.0, tp=12.0, lhz=-10.0, lhy=-14.0)
     guard = P(CHUDAN, gy=-6.0, gr=34.0, gh=108.0, ty=-68.0, tp=18.0, tr=90.0, hy=-9.0, hz=-2.0, cyaw=-6.0, relb=50.0, lelb=40.0)
     return [
         # ジャンプ攻撃。空中で反って振りかぶり、着地で床まで打つ
@@ -333,11 +289,8 @@ def others(stance):
             ],
             label="ガードの被弾",
         ),
-        # 構え。Kamae は止まっている間（足まで）、KamaeHashiri は走る間（足まで。腰を落として刀を後ろへ流す）、
-        # KamaeKuchu は空中（腕と胴だけ。testplay_text の upper_only）
+        # 構え。Kamae は止まっている間（足まで）。走る間は刃と同じ Ninja の走りに、右腕だけを重ねる（ugoki_clips.luau の HASHIRI）
         Clip("Kamae", 2.0, [K(0.0, CHUDAN), K(1.0, P(CHUDAN, hy=-7.0, gh=74.5, tp=26.0)), K(2.0, CHUDAN)], label="青眼の構え"),
-        Clip("KamaeHashiri", 0.4, hashiri_keys(0.4), label="走り"),
-        Clip("KamaeKuchu", 1.0, [K(0.0, kuchu), K(0.5, P(kuchu, tp=16.0, lhz=-14.0)), K(1.0, kuchu)], label="空中"),
     ]
 
 
