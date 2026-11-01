@@ -297,13 +297,16 @@ export type ZankoDef = {
 
 -- 命中の波紋1種（#49 の PM判断 2026-11-01 09:40。本人「線みたいなのが不自然」「光るのはいい」、表現は開発に任された）。
 -- 当たった所に、カメラへ向けた細い輪を、半径 Hajime から Owari スタッドまで減速しながら Nokori 秒で広げ、線の太さ Futosa
--- ピクセルから細くしながら透明にして消す（HibanaHade.hamonOf）。Akarusa は光の強さ（BillboardGui の Brightness）、Iro は色。
--- 描くのはクライアントの HibanaController
+-- ピクセルから細くしながら透明にして消す（HibanaHade.hamonOf）。輪の中は出始めに透明度 Naka で淡く光らせ、全体の秒の
+-- NakaNokori の割合で抜いて輪だけにする（細い輪だけでは UI の円に見えた）。Akarusa は光の強さ（BillboardGui の Brightness）、
+-- Iro は色。描くのはクライアントの HibanaController
 export type HamonDef = {
 	Hajime: number,
 	Owari: number,
 	Futosa: number,
 	Nokori: number,
+	Naka: number,
+	NakaNokori: number,
 	Akarusa: number,
 	Iro: { number },
 }
@@ -2663,6 +2666,8 @@ local Config: Config = {
 				Owari = 2,
 				Futosa = 4,
 				Nokori = 0.14,
+				Naka = 0.55,
+				NakaNokori = 0.35,
 				Akarusa = 2,
 				Iro = { 255, 250, 235 },
 			},
@@ -2671,6 +2676,8 @@ local Config: Config = {
 				Owari = 2.4,
 				Futosa = 5,
 				Nokori = 0.15,
+				Naka = 0.55,
+				NakaNokori = 0.35,
 				Akarusa = 2,
 				Iro = { 255, 225, 150 },
 			},
@@ -2679,6 +2686,8 @@ local Config: Config = {
 				Owari = 4.2,
 				Futosa = 7,
 				Nokori = 0.2,
+				Naka = 0.45,
+				NakaNokori = 0.35,
 				Akarusa = 3,
 				Iro = { 255, 205, 95 },
 			},
@@ -2687,6 +2696,8 @@ local Config: Config = {
 				Owari = 8,
 				Futosa = 8,
 				Nokori = 0.22,
+				Naka = 0.8,
+				NakaNokori = 0.25,
 				Akarusa = 3,
 				Iro = { 255, 210, 120 },
 			},

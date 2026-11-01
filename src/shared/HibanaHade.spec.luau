@@ -338,10 +338,14 @@ test(
 test("波紋は始めが速く減速しながら広がり、細くなって透明で消える", function()
 	for _, key in { "Tsujo", "Shime", "Akusento", "Kemuri" } do
 		local def = (SECTION.Hamon :: any)[key] :: Config.HamonDef
-		local hankei0, futosa0, toumei0 = HibanaHade.hamonOf(def, 0)
+		local hankei0, futosa0, toumei0, naka0 = HibanaHade.hamonOf(def, 0)
 		expect(hankei0).toBeNear(def.Hajime)
 		expect(futosa0).toBeNear(def.Futosa)
 		expect(toumei0).toBeNear(0)
+		-- 輪の中は出始めだけ淡く光り、NakaNokori の割合で抜ける（C4 の大きな輪の中は刃を隠さないよう薄く）
+		expect(naka0).toBeNear(def.Naka)
+		expect((select(4, HibanaHade.hamonOf(def, def.NakaNokori)))).toBeNear(1)
+		expect(def.Naka >= 0.4 and def.Naka < 1).toBe(true)
 		local mae, maeNobi = hankei0, math.huge
 		for i = 1, 20 do
 			local hankei, futosa, toumei = HibanaHade.hamonOf(def, i / 20)
@@ -367,4 +371,5 @@ test("波紋は始めが速く減速しながら広がり、細くなって透�
 	expect(h.Akusento.Owari > h.Shime.Owari and h.Shime.Owari > h.Tsujo.Owari).toBe(true)
 	expect(h.Akusento.Futosa > h.Shime.Futosa and h.Shime.Futosa > h.Tsujo.Futosa).toBe(true)
 	expect(h.Akusento.Nokori >= h.Tsujo.Nokori).toBe(true)
+	expect(h.Kemuri.Naka >= 0.75).toBe(true)
 end)

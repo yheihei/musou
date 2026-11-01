@@ -5,7 +5,8 @@
 -- 判定と命中はサーバーが決める。新しい Remote は使わない。
 --
 -- - 輪は BillboardGui（大きさはスタッド）の中の丸い Frame の UIStroke で、Heartbeat ごとに半径・線の太さ・透明度を
---   HibanaHade.hamonOf に合わせる（減速しながら広がり、細くなって消える）。AlwaysOnTop にせず、体の向こうの輪は体に隠れる
+--   HibanaHade.hamonOf に合わせる（減速しながら広がり、細くなって消える）。輪の中（Frame の背景）は出始めだけ淡く光って抜ける。
+--   AlwaysOnTop にせず、体の向こうの輪は体に隠れる
 -- - 台の Attachment は workspace.Terrain に置き、Heartbeat が止まっても消えるよう Debris にも渡す
 -- - 確かめる用に、workspace の Folder の HibanaHamon（自分の画面にだけある）の Attribute に、出した輪の数（Kaisu）と最後の種類
 --   （Shurui）を書く
@@ -28,6 +29,7 @@ local DEBRIS_AMARI = 0.2
 type Wa = {
 	dai: Attachment,
 	gui: BillboardGui,
+	maru: Frame,
 	sen: UIStroke,
 	hajime: number,
 	def: Config.HamonDef,
@@ -52,10 +54,11 @@ end
 
 -- 輪の半径・線の太さ・透明度を、出してからの秒 t に合わせる
 local function place(item: Wa, t: number)
-	local hankei, futosa, toumei = HibanaHade.hamonOf(item.def, t / item.def.Nokori)
+	local hankei, futosa, toumei, naka = HibanaHade.hamonOf(item.def, t / item.def.Nokori)
 	item.gui.Size = UDim2.fromScale(hankei * 2, hankei * 2)
 	item.sen.Thickness = futosa
 	item.sen.Transparency = toumei
+	item.maru.BackgroundTransparency = naka
 end
 
 -- 種類 def の波紋を、位置 ichi に出す
@@ -69,18 +72,20 @@ local function dasu(def: Config.HamonDef, ichi: Vector3)
 	gui.LightInfluence = 0
 	gui.Brightness = def.Akarusa
 	gui.ResetOnSpawn = false
+	local iro = Color3.fromRGB(def.Iro[1], def.Iro[2], def.Iro[3])
 	local maru = Instance.new("Frame")
 	maru.Size = UDim2.fromScale(1, 1)
-	maru.BackgroundTransparency = 1
+	maru.BackgroundColor3 = iro
+	maru.BorderSizePixel = 0
 	local kado = Instance.new("UICorner")
 	kado.CornerRadius = UDim.new(0.5, 0)
 	kado.Parent = maru
 	local sen = Instance.new("UIStroke")
 	sen.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	sen.Color = Color3.fromRGB(def.Iro[1], def.Iro[2], def.Iro[3])
+	sen.Color = iro
 	sen.Parent = maru
 	maru.Parent = gui
-	local item: Wa = { dai = dai, gui = gui, sen = sen, hajime = os.clock(), def = def }
+	local item: Wa = { dai = dai, gui = gui, maru = maru, sen = sen, hajime = os.clock(), def = def }
 	place(item, 0)
 	gui.Parent = dai
 	dai.Parent = workspace.Terrain

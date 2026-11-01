@@ -92,12 +92,17 @@ function HibanaHade.hamonKeyOf(shime: boolean, akusento: boolean): string
 	return if akusento then "Akusento" else "Shime"
 end
 
--- 波紋 def の、出してからの秒の割合 u（0〜1）の、輪の半径（スタッド）・線の太さ（ピクセル）・透明度。半径は始めが速く
--- 減速しながら Hajime から Owari まで広がり、太さは細り、透明度は終わりへ向けて 1 へ上がる
-function HibanaHade.hamonOf(def: Config.HamonDef, u: number): (number, number, number)
+-- 波紋 def の、出してからの秒の割合 u（0〜1）の、輪の半径（スタッド）・線の太さ（ピクセル）・輪の透明度・輪の中の透明度。
+-- 半径は始めが速く減速しながら Hajime から Owari まで広がり、太さは細り、輪の透明度は終わりへ向けて 1 へ上がる。輪の中は
+-- Naka から NakaNokori の割合までに 1 へ上がる
+function HibanaHade.hamonOf(def: Config.HamonDef, u: number): (number, number, number, number)
 	local t = math.clamp(u, 0, 1)
 	local hirogari = 1 - (1 - t) ^ 3
-	return def.Hajime + (def.Owari - def.Hajime) * hirogari, def.Futosa * (1 - t), t * t
+	local naka = math.clamp(t / math.max(def.NakaNokori, 1e-6), 0, 1)
+	return def.Hajime + (def.Owari - def.Hajime) * hirogari,
+		def.Futosa * (1 - t),
+		t * t,
+		def.Naka + (1 - def.Naka) * naka
 end
 
 -- 武器種 bukishu の行動 action（段か C の番号 step）が、締めの判定を持つ技か
