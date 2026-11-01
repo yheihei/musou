@@ -490,11 +490,10 @@ lune run kensho/meshy-rig/tools/glb_clips bundle <scratchpad>/copy.rbxl ~/musou-
 | `build` | `ServerStorage.KoukaiMachi` に写しを置いた rbxl。名前と長さと項目の表を出し、読み直して比べる。すでにあるファイルは `--overwrite` が無ければ止まる |
 | `bundle` | テストプレイで一時 ID を試す本。`jin_bundle` と同じ形（`clip_bundle.luau` を共用） |
 
-`build` の写しは 17 クリップで 18 本（丸ごと、30 コマ/秒）。
-腰の移動は `Motions.luau` の `strip` のとおり抜く。
-id102 だけ、C3（`xz`）とジャンプ攻撃（`all`）で抜き方が違うので2本にした（`Jin_Bone_id102_Sword_Judgment` と `Jin_Bone_id102_Sword_Judgment_all`）。
-`Katana Attack 4`（id240）と `Katana GetUp`（id003）は、公開済みの写しの ID をそのまま使う。
-毒手裏剣は `Motions.luau` で公開済みの id397 を暫定で流している（#141）ので、`build` と `bundle` は公開の後の id091 の 1.5〜4.9 秒として扱う。
+`build` の写しは 17 本（丸ごと、30 コマ/秒）。
+対象の項目は `tools/honrai.luau` の本来の表で、`Motions.luau` の暫定の表（公開済みの 20 本の組み替え）は見ない。
+腰の移動は表の `strip` のとおり抜く。
+`Katana Attack 4`（id240）・`Katana ChargeKogeki 2`（id240）・`Katana ChargeKogeki 4`（id397）・ジャンプ攻撃（id508）・起き上がり（id003）は、公開済みの写しの ID をそのまま使う。
 
 GLB の値とクリップ編集のクリップの対応は次のとおり。
 `FLIP` は骨から見た Y 軸まわりの 180 度で、FBX の骨は GLB の骨をこの分ねじった向き。休息は、リグの GLB（`rig.rigged_character_glb.glb`）のノードの値。

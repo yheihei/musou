@@ -22,19 +22,22 @@ local roblox = require("@lune/roblox")
 local ClipBundle = require("./clip_bundle")
 local FbxData = require("./fbx_data")
 local GlbData = require("./glb_data")
+local Honrai = require("./honrai")
 local Motions = require("../../../src/shared/Motions") :: any
 
 local Instance = roblox.Instance :: any
 
--- 公開を待つクリップ。刀セットとほかの奥義のクリップのうち、刃の骨の体の写しを公開していないもの
-local KOUKAI_MACHI = { 97, 99, 105, 4, 242, 221, 102, 91, 241, 128, 149, 148, 157, 178, 189, 202, 125 }
+-- 公開を待つクリップ（honrai.luau）
+local KOUKAI_MACHI = {}
+for clip in Honrai.CLIPS do
+	table.insert(KOUKAI_MACHI, clip)
+end
+table.sort(KOUKAI_MACHI)
 local FOLDER = "KoukaiMachi"
 -- 刃の骨の体の写し（AnimationRigData の取り元）
 local TEMPLATE = "Jin_Bone_id219_Right_Hand_Sword_Slash"
 -- 取り込みの縮尺（背丈 170 を 5 スタッドに）
 local STUD = 5 / 170
--- 公開の後の毒手裏剣の項目
-local POISON_SHURIKEN = { clip = 91, from = 1.5, to = 4.9, strip = "xz" }
 
 local command, placePath, jinDir = process.args[1], process.args[2], process.args[3]
 assert(command and placePath and jinDir, "引数は kuraberu|build|bundle <rbxl> <刃のフォルダ> ...")
@@ -47,17 +50,18 @@ local function glbPath(clip: number): string
 	return string.format("%s/motions/id%03d.glb", jinDir, clip)
 end
 
--- 刀セットと、刃の火遁のほかの奥義の項目。毒手裏剣は Motions.luau で公開済みの id397 を暫定で流している（#141）ので、公開を待つ
--- id91 の区間（Motions.luau のコメントの「公開の後」）に置き換える
+-- 石舟斎と金鬼の本来の表の項目（honrai.luau）。公開済みのクリップの ID は Motions.luau の BoneClips から引く
 local function katanaSlots(): { any }
-	local slots = Motions.meshySlots("Katana")
-	for _, slot in Motions.meshySlots("Ougi") do
-		if slot.item == "PoisonShuriken" then
-			slot.source = POISON_SHURIKEN
-		end
-		if slot.item ~= "Katon" then
-			table.insert(slots, slot)
-		end
+	local slots = {}
+	for _, row in Honrai.ROWS do
+		table.insert(slots, {
+			group = row.group,
+			item = row.item,
+			step = row.step,
+			source = { clip = row.clip, from = row.from, to = row.to, strip = row.strip, utsu = row.utsu },
+			id = 0,
+			boneId = Motions.BoneClips[row.clip] or 0,
+		})
 	end
 	return slots
 end
@@ -379,8 +383,8 @@ local function koukaiList(): { any }
 		table.sort(strips, function(a, b)
 			return if a == "xz" then b ~= "xz" else b ~= "xz" and a < b
 		end)
-		local info = Motions.MeshyClips[clip]
-		assert(info, `id{clip} が MeshyClips に無い`)
+		local info = Honrai.CLIPS[clip]
+		assert(info, `id{clip} が honrai.luau に無い`)
 		for _, strip in strips do
 			local name = string.format("Jin_Bone_id%03d_%s", clip, info.name)
 			table.insert(list, {
