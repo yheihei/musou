@@ -127,7 +127,7 @@ def qbetween(a, b):
 
 
 def euler(yaw=0.0, pitch=0.0, roll=0.0):
-    """体の前（+Z）から見た回転。yaw は左へ、pitch は前へ倒す、roll は左肩を下げる"""
+    """体の前（+Z）から見た回転。yaw は左へ、pitch は前へ倒す、roll は左肩を上げる"""
     return qmul(qmul(qaxis((0, 1, 0), yaw), qaxis((1, 0, 0), pitch)), qaxis((0, 0, 1), roll))
 
 

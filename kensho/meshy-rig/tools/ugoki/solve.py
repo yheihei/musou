@@ -43,7 +43,7 @@ DEFAULTS = {
     "hdyaw": 0.0, "hdpitch": 0.0, "hdroll": 0.0,
     "gy": 0.0, "gr": 30.0, "gh": 90.0, "gx": 0.0,
     "ty": 0.0, "tp": 15.0, "tr": 0.0,
-    "lgap": 22.0, "lw": 1.0,
+    "lgap": 22.0, "lw": 1.0, "lhx": 20.0, "lhy": -30.0, "lhz": 6.0,
     "relb": 30.0, "lelb": 30.0,
     "rfx": 0.0, "rfz": 0.0, "rfu": 0.0, "rfy": 0.0, "rfp": 0.0, "rfw": 0.0,
     "lfx": 0.0, "lfz": 0.0, "lfu": 0.0, "lfy": 0.0, "lfp": 0.0, "lfw": 0.0,
@@ -54,7 +54,7 @@ GROUPS = {
     "hips": ("spin", "hx", "hy", "hz", "hyaw", "hpitch", "hroll"),
     "chest": ("cyaw", "cpitch", "croll"),
     "head": ("hdyaw", "hdpitch", "hdroll"),
-    "grip": ("gy", "gr", "gh", "gx", "lgap", "lw", "relb", "lelb"),
+    "grip": ("gy", "gr", "gh", "gx", "lgap", "lw", "lhx", "lhy", "lhz", "relb", "lelb"),
     "tip": ("ty", "tp", "tr"),
     "feet": ("rfx", "rfz", "rfu", "rfy", "rfp", "rfw", "lfx", "lfz", "lfu", "lfy", "lfp", "lfw"),
 }
@@ -277,7 +277,7 @@ class Solver:
         down = (0.0, -1.0, 0.0)
         pole_r = add(mul(down, math.cos(math.radians(c["relb"]))), mul(side_r, math.sin(math.radians(c["relb"]))))
         pole_l = add(mul(down, math.cos(math.radians(c["lelb"]))), mul(side_l, math.sin(math.radians(c["lelb"]))))
-        # 左手の重み lw。1 で柄の上、0 で体の横へ下げる（担ぐ間は右手だけで持つ）
+        # 左手の重み lw。1 で柄の上、0 で胸から見た (lhx, lhy, lhz) へ離す（担ぐ間は下げ、片手で振る間は広げて釣り合いを取る）
         lw = max(0.0, min(1.0, c["lw"]))
         free_left_q = qmul(chest_q, qmul(qconj(rig.rest_rot["Spine"]), rig.rest_rot["LeftHand"]))
         free_left_q = qmul(free_left_q, qaxis((0, 0, 1), -70.0))
@@ -287,8 +287,11 @@ class Solver:
             hilt_l = sub(g, mul(tip, lgap))
             wrist_l = sub(hilt_l, mul(fingers_l, w.ichi))
             b_l = rig.bones["LeftShoulder"]
-            free_at = add(add(chest_pos, qrot(chest_q, b_l["t"])), qrot(chest_q, (20.0, -30.0, 6.0)))
+            free_at = add(add(chest_pos, qrot(chest_q, b_l["t"])), qrot(chest_q, (c["lhx"], c["lhy"], c["lhz"])))
             wrist_l = lerp(free_at, wrist_l, lw)
+            # 離す途中と握り直す途中は肩の外を回す（まっすぐ移すと手が肩を通り、腕が1コマで裏返る）
+            bulge = math.sin(math.pi * lw)
+            wrist_l = add(wrist_l, qrot(chest_q, (24.0 * bulge, -10.0 * bulge, 6.0 * bulge)))
             qc_r, sh_r = clav("Right", wrist_r)
             qc_l, sh_l = clav("Left", wrist_l)
             over_r = length(sub(wrist_r, sh_r)) - (rig.upper["Right"] + rig.fore["Right"] - 0.5)
