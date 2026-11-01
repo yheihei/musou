@@ -336,6 +336,24 @@ Motions.Genin = {
 	GetUp = 0,
 } :: GeninMotions
 
+-- 骨の体の下忍（#142）で流す、攻撃と被弾の反応のモーション（項目は Motions.Genin と同じ。待機と移動は Motions.Genin のまま）。
+-- 下忍の項目のクリップのうち、刃の骨の体の写しを公開してあるもの（BoneBukishu.Shuriken）を入れる。骨の体はどれも刃と同じ
+-- 名前の 24 本の骨なので（4クランの下忍も同じ。2026-11-01 に GLB で照合）、そのまま流せる。区間は BoneGeninSources。
+-- R15 の写しは無いので、R15 の体の下忍は今までどおり流さない
+-- - 攻撃は id219、のけぞりは id179（下忍の取得元と同じクリップと区間）、起き上がりは id003（取得元と同じ区間。公開した写しは
+--   腰の水平の移動だけを抜いたもの）
+-- - 吹き飛び（id182）・打ち上げ（id7）・倒れている間（id189）の骨の体の写しは無い。骨の体は何も流さないと両腕を水平に
+--   広げた Meshy のリグの基本の姿になり、飛んでいる間も倒れている間もその姿だった（2026-11-01 の Studio）ので、
+--   のけぞりの id179 で代える。飛んでいる間は頭から流し、倒れている間は終わりの姿（反り返って腕を胸の前に曲げた姿）で止める
+Motions.BoneGenin = {
+	Attack = Motions.BoneBukishu.Shuriken.Attack[1],
+	Flinch = Motions.BoneBukishu.Shuriken.Flinch,
+	Knockback = Motions.BoneBukishu.Shuriken.Flinch,
+	Launch = Motions.BoneBukishu.Shuriken.Flinch,
+	Down = Motions.BoneBukishu.Shuriken.Flinch,
+	GetUp = Motions.BoneBukishu.Shuriken.GetUp,
+} :: { [string]: number }
+
 -- 下忍のモーションの項目の並び（Motions.Genin の項目と同じ。窓口で項目を確かめて並べるときに使う）
 Motions.GENIN_ITEMS = { "Idle", "Run", "Attack", "Flinch", "Knockback", "Launch", "Down", "GetUp" } :: { string }
 
@@ -537,6 +555,17 @@ Motions.MeshySources = {
 		GetUp = meshy(3, 1.2, 1.7, "all"), -- しゃがんだ所から立つ所（仰向けから座る前半は起き上がりの 0.5 秒に入らない）
 	},
 } :: MeshySourceSection
+
+-- 骨の体の下忍の項目（Motions.BoneGenin）を流す区間。公開済みの刃の骨の体の写しの区間で、新しく公開するものは無い
+-- （DumpMotions の取得元の一覧には入れない）
+Motions.BoneGeninSources = {
+	Attack = Motions.MeshySources.Genin.Attack,
+	Flinch = Motions.MeshySources.Genin.Flinch,
+	Knockback = meshy(179, 0, 0.6), -- のけぞりで代える（Motions.BoneGenin）
+	Launch = meshy(179, 0, 0.6),
+	Down = meshy(179, 0.5, 0.6), -- のけぞりの終わりの姿で止める
+	GetUp = meshy(3, 1.2, 1.7), -- 下忍の取得元と同じ区間（写しは水平だけ抜いたもの）
+} :: { [string]: MeshySource }
 
 -- 取得元を並べる順。武器種の項目、奥義、下忍の項目（待機と移動を除く）
 local MESHY_BUKISHU = { "Shuriken", "Katana" }
@@ -968,12 +997,14 @@ function Motions.isGeninItem(item: unknown): boolean
 	return type(item) == "string" and table.find(Motions.GENIN_ITEMS, item) ~= nil
 end
 
--- 下忍のモーションの項目の ID。項目でなければ 0
-function Motions.geninIdOf(item: string): number
+-- 下忍のモーションの項目の、体 body（省くと R15）で流す ID。項目でなければ 0。骨の体の攻撃と被弾の反応は Motions.BoneGenin から
+-- 引く。ただし窓口の SetGeninMotion で差し替えた項目は、骨の体にも差し替えた ID を流す（候補を骨の体でも試せるように）
+function Motions.geninIdOf(item: string, body: Body?): number
 	if not Motions.isGeninItem(item) then
 		return 0
 	end
-	local id = (Motions.Genin :: any)[item]
+	local bone = body == "Bone" and not Motions.isGeninLocomotion(item) and Motions.GeninTests[item] == nil
+	local id = if bone then Motions.BoneGenin[item] else (Motions.Genin :: any)[item]
 	return if type(id) == "number" then id else 0
 end
 
@@ -1016,23 +1047,26 @@ function Motions.setGeninContent(item: string, content: string, source: MeshySou
 	return true
 end
 
--- 下忍のモーションの項目の Animation.AnimationId に入れる文字列。一時 ID に差し替えた項目はその一時 ID、
--- ほかは項目の ID（rbxassetid://）。ID が 0 か項目でなければ nil
-function Motions.geninContentOf(item: string): string?
+-- 下忍のモーションの項目の、体 body（省くと R15）で Animation.AnimationId に入れる文字列。一時 ID に差し替えた項目は
+-- どちらの体もその一時 ID、ほかは項目の ID（rbxassetid://。geninIdOf）。ID が 0 か項目でなければ nil
+function Motions.geninContentOf(item: string, body: Body?): string?
 	local temp = Motions.GeninTestContents[item]
 	if temp then
 		return temp
 	end
-	local id = Motions.geninIdOf(item)
+	local id = Motions.geninIdOf(item, body)
 	return if id > 0 then `rbxassetid://{id}` else nil
 end
 
--- 下忍のモーションの項目の取得元（区間）。窓口で差し替えた項目は差し替えの区間（丸ごとなら nil）。
--- 待機と移動（Ninja パック）と、項目でなければ nil
-function Motions.geninSourceOf(item: string): MeshySource?
+-- 下忍のモーションの項目の、体 body（省くと R15）で流す取得元（区間）。窓口で差し替えた項目は、どちらの体も差し替えの区間
+-- （丸ごとなら nil）。骨の体は Motions.BoneGeninSources。待機と移動（Ninja パック）と、項目でなければ nil
+function Motions.geninSourceOf(item: string, body: Body?): MeshySource?
 	local test = Motions.GeninTests[item]
 	if test ~= nil then
 		return if test then test else nil
+	end
+	if body == "Bone" then
+		return Motions.BoneGeninSources[item]
 	end
 	return Motions.MeshySources.Genin[item]
 end

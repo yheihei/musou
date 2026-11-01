@@ -210,6 +210,8 @@
 --   0 へ寄せる（yoseIdo）。R15 の体の歩きは変えない
 -- - 立ったまま倒れた骨の体は、Humanoid を Physics にする前に、その場に仰向けに寝かせて固定する（Hanno.nekasu。物理に任せると
 --   倒れ込まずに char1 が地面に沈んだまま立って残る）。飛んでいる・倒れている体は、R15 の体と同じく Hanno が倒れたまま残す
+-- - 骨の体の攻撃と被弾の反応は、公開済みの刃の骨の体の写し（Motions.BoneGenin・BoneGeninSources）を流す。R15 の体の下忍の
+--   ID は今までどおり（攻撃と被弾の反応は 0）。待機と移動は両方の体で同じ
 -- - 体が壊されていないか（isIntact）は、骨の体では char1 も見る（char1 が消えた体を使い回さない）
 --
 -- 負荷の記録（#76 の上限の比較。記録は KotaiFukaService）
@@ -985,11 +987,16 @@ local function updateTokens(candidates: { [Player]: { KogekiToken.Candidate } },
 	end
 end
 
--- 体の Animator に、下忍のモーションの項目 item の今の ID（窓口で一時 ID に差し替えていればその一時 ID）のトラックを
--- 読み込む。読み込んだものは体ごと・項目ごとに使い回し（プールをまたいでも残す）、ID が変わっていたら前のトラックを捨てて
--- 読み込み直す。ID が 0 か、読み込めなければ nil
+-- 体に流すモーションの体の種類（骨の体は Bone。攻撃と被弾の反応の ID と区間を体で選ぶ。#142）
+local function bodyOf(rig: Rig): Motions.Body
+	return if rig.part then "Bone" else "R15"
+end
+
+-- 体の Animator に、下忍のモーションの項目 item の、体の種類で選んだ今の ID（窓口で一時 ID に差し替えていればその一時 ID）の
+-- トラックを読み込む。読み込んだものは体ごと・項目ごとに使い回し（プールをまたいでも残す）、ID が変わっていたら前のトラックを
+-- 捨てて読み込み直す。ID が 0 か、読み込めなければ nil
 local function trackFor(rig: Rig, item: string): AnimationTrack?
-	local content = Motions.geninContentOf(item)
+	local content = Motions.geninContentOf(item, bodyOf(rig))
 	local tracks = rig.motion.tracks
 	local loaded = tracks[item]
 	if loaded then
@@ -1124,7 +1131,7 @@ local function playAttack(enemy: Enemy): boolean
 	end
 	track.Priority = MOTION_PRIORITIES[Motions.geninPriorityOf("Attack")]
 	MotionPlayer.play(track, {
-		source = Motions.geninSourceOf("Attack"),
+		source = Motions.geninSourceOf("Attack", bodyOf(rig)),
 		fade = Config.GeninMotion.ActionFade,
 		looped = false,
 		hold = false,
@@ -1164,7 +1171,7 @@ local function playReaction(rig: Rig, item: string?)
 	end
 	track.Priority = MOTION_PRIORITIES[Motions.geninPriorityOf(item)]
 	MotionPlayer.play(track, {
-		source = Motions.geninSourceOf(item),
+		source = Motions.geninSourceOf(item, bodyOf(rig)),
 		fade = fade,
 		looped = false,
 		hold = true,
@@ -3352,18 +3359,24 @@ function EnemyService.start()
 			.. "出ている下忍の体の数（bodies。倒れた姿を見せている体も入る）・そのうち生きている数（alive）・"
 			.. "待機と移動を止めている数（locomotionStopped。倒れた後・飛んでいる間・倒れている間）・"
 			.. "プールにある下忍の体の数（pooled）とそのうち何かを流している数（pooledPlaying。0 になる）・"
-			.. "下忍の移動のモーションを流す速さ（runPlayback）・一時 ID に差し替えた項目（temp）を添える",
+			.. "下忍の移動のモーションを流す速さ（runPlayback）・一時 ID に差し替えた項目（temp）を添える。"
+			.. "骨の体の下忍に流す ID と区間は boneIds・boneSegments（#142）",
 		function()
 			local ids: { [string]: number } = {}
+			local boneIds: { [string]: number } = {}
 			local playing: { [string]: number } = {}
 			local segments: { [string]: any } = {}
+			local boneSegments: { [string]: any } = {}
 			local sample: { [string]: any } = {}
 			for _, item in Motions.GENIN_ITEMS do
 				ids[item] = Motions.geninIdOf(item)
+				boneIds[item] = Motions.geninIdOf(item, "Bone")
 				playing[item] = 0
 				if not Motions.isGeninLocomotion(item) then
 					local source = Motions.geninSourceOf(item)
 					segments[item] = if source then { from = source.from, to = source.to } else "whole"
+					local boneSource = Motions.geninSourceOf(item, "Bone")
+					boneSegments[item] = if boneSource then { from = boneSource.from, to = boneSource.to } else "whole"
 				end
 			end
 			local bodies, alive, stopped, pooled, pooledPlaying = 0, 0, 0, 0, 0
@@ -3405,8 +3418,10 @@ function EnemyService.start()
 			end
 			return HttpService:JSONEncode({
 				ids = ids,
+				boneIds = boneIds,
 				playing = playing,
 				segments = segments,
+				boneSegments = boneSegments,
 				sample = sample,
 				bodies = bodies,
 				alive = alive,

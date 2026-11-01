@@ -431,6 +431,71 @@ test(
 )
 
 test(
+	"骨の体の下忍は、攻撃と被弾の反応に公開済みの刃の骨の体の写しを流し、待機と移動は R15 の体と同じ",
+	function()
+		local shuriken = Motions.BoneBukishu.Shuriken
+		expect(Motions.geninIdOf("Attack", "Bone")).toBe(shuriken.Attack[1])
+		expect(Motions.geninIdOf("Flinch", "Bone")).toBe(shuriken.Flinch)
+		-- 吹き飛び・打ち上げ・倒れている間の写しは無いので、のけぞりで代える
+		for _, item in { "Knockback", "Launch", "Down" } do
+			expect(Motions.geninIdOf(item, "Bone")).toBe(shuriken.Flinch)
+		end
+		expect(Motions.geninIdOf("GetUp", "Bone")).toBe(shuriken.GetUp)
+		expect(Motions.geninIdOf("Idle", "Bone")).toBe(Motions.Genin.Idle)
+		expect(Motions.geninContentOf("Run", "Bone")).toBe(`rbxassetid://{Motions.Genin.Run}`)
+		expect(Motions.geninIdOf("Jump", "Bone")).toBe(0)
+		-- R15 の体は今までどおり
+		expect(Motions.geninIdOf("Attack", "R15")).toBe(Motions.Genin.Attack)
+		expect(Motions.geninSourceOf("GetUp", "R15")).toBe(Motions.MeshySources.Genin.GetUp)
+		-- 区間は骨の体の区間。倒れている間はのけぞりの終わりの姿
+		expect(Motions.geninSourceOf("Attack", "Bone")).toBe(Motions.MeshySources.Genin.Attack)
+		expect(Motions.geninSourceOf("Down", "Bone")).toEqual({ clip = 179, from = 0.5, to = 0.6, strip = "xz" })
+		expect(Motions.geninSourceOf("Idle", "Bone")).toBe(nil)
+	end
+)
+
+test(
+	"骨の体の下忍の ID は、同じクリップを同じ抜き方で公開した刃の骨の体の写し",
+	function()
+		local boneSlots: { [number]: Motions.MeshySlot } = {}
+		for _, slot in Motions.meshySlots("Shuriken") do
+			if slot.boneId and slot.boneId > 0 then
+				boneSlots[slot.boneId] = slot
+			end
+		end
+		for _, item in Motions.GENIN_ITEMS do
+			if Motions.isGeninLocomotion(item) then
+				continue
+			end
+			local id = Motions.geninIdOf(item, "Bone")
+			local source = Motions.geninSourceOf(item, "Bone") :: Motions.MeshySource
+			local slot = boneSlots[id]
+			expect(slot ~= nil).toBe(true)
+			expect(source.clip).toBe(slot.source.clip)
+			expect(source.strip).toBe(slot.source.strip)
+			local length = Motions.MeshyClips[source.clip].length
+			expect(source.from >= 0 and source.to <= length and source.from < source.to).toBe(true)
+		end
+	end
+)
+
+test("窓口で差し替えた下忍の項目は、骨の体にも差し替えた ID と区間で流す", function()
+	local temp = "f25413323a93d8928c155abc5c7b6abd"
+	withMotion(Motions.Genin :: any, "Flinch", Motions.Genin.Flinch, function()
+		expect(Motions.setGeninId("Flinch", 0)).toBe(true)
+		expect(Motions.geninIdOf("Flinch", "Bone")).toBe(0)
+		expect(Motions.geninContentOf("Flinch", "Bone")).toBe(nil)
+		expect(Motions.geninSourceOf("Flinch", "Bone")).toBe(nil)
+		expect(Motions.setGeninContent("Flinch", temp, { clip = 0, from = 0, to = 0.4, strip = "xz" })).toBe(true)
+		expect(Motions.geninContentOf("Flinch", "Bone")).toBe(temp)
+		expect(Motions.geninSourceOf("Flinch", "Bone")).toEqual({ clip = 0, from = 0, to = 0.4, strip = "xz" })
+	end)
+	Motions.GeninTests.Flinch = nil
+	Motions.GeninTestContents.Flinch = nil
+	expect(Motions.geninIdOf("Flinch", "Bone")).toBe(Motions.BoneBukishu.Shuriken.Flinch)
+end)
+
+test(
 	"下忍のモーションは、待機・移動・攻撃・被弾の反応の順に上の優先度で重ね、待機と移動だけをくり返す",
 	function()
 		expect(Motions.geninPriorityOf("Idle")).toBe("Idle")
