@@ -2368,7 +2368,8 @@ local Config: Config = {
 							Mitame = "Kiseki",
 						},
 						{
-							Shape = { Kind = "Box", Range = 12, Width = 10 },
+							-- 最後の払いは斬る弧に合わせた前の扇（本人の判断 2026-11-02。届く距離は片手の斬りの箱と同じ 12）
+							Shape = { Kind = "Sector", Radius = 12, Angle = 140 },
 							Delay = 0.75,
 							Power = 1.9,
 							Reaction = "Knockback",

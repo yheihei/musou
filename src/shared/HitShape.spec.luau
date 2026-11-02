@@ -238,3 +238,26 @@ test(
 		expect(inside(shape, ORIGIN, at(0, 13.5))).toBe(false)
 	end
 )
+
+-- 石舟斎の C5 の最後の払いも前の扇（本人の判断 2026-11-02）。前の5回の片手の斬りは箱のまま
+test(
+	"刀の C5 は最後の払いだけ前の扇で、弧の端に当たり、横の外・背後・届く距離の外に当たらない",
+	function()
+		local hits = Config.Bukishu.Katana.ChargeKogeki[5].Hits :: { Config.HitDef }
+		expect(#hits).toBe(6)
+		for index = 1, 5 do
+			expect(hits[index].Shape.Kind).toBe("Box")
+		end
+		local shape = HitShape.fromDef(hits[6].Shape, Config.Hitbox.Height)
+		local function at(kakudo: number, kyori: number): vector
+			local rad = math.rad(kakudo)
+			return v(math.sin(rad) * kyori, 0, -math.cos(rad) * kyori)
+		end
+		expect(inside(shape, ORIGIN, at(0, 12))).toBe(true)
+		expect(inside(shape, ORIGIN, at(69, 11))).toBe(true)
+		expect(inside(shape, ORIGIN, at(-69, 11))).toBe(true)
+		expect(inside(shape, ORIGIN, at(71, 11))).toBe(false)
+		expect(inside(shape, ORIGIN, at(180, 6))).toBe(false)
+		expect(inside(shape, ORIGIN, at(0, 12.5))).toBe(false)
+	end
+)
