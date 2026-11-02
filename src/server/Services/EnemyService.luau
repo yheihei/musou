@@ -1198,7 +1198,7 @@ local function playReaction(rig: Rig, item: string?)
 end
 
 -- 倒れるモーションをサーバーで1回だけ先に読み込む。読み込む前のトラックは長さが 0 で、最初に倒した体の区間が約 0.3 秒だけ等速になり、
--- その後で飛ぶ（#142）。LoadAnimation だけでは読み込まれず、流し始めると読み込まれる（2026-11-02 の Studio）ので、重み 0 で流して止める
+-- その後で飛ぶ（#142）。体を作るときの LoadAnimation では長さが 0 のままだった（2026-11-02 の Studio）ので、出した体で重み 0 で流して止める
 local function yomikomuTaore(rig: Rig)
 	if taoreYomikomi then
 		return

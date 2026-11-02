@@ -986,7 +986,6 @@ local function status(place: Place, folder: string): string
 			for step, source in section.ChargeKogeki do
 				table.insert(items, { `{label} C{step}`, source })
 			end
-			table.insert(items, { `{label} JumpAttack`, section.JumpAttack })
 		else
 			for _, name in { "Guard", "GuardHit", "KinkyuKaihi", "Flinch", "Down", "GetUp" } do
 				table.insert(items, { `{label} {name}`, section[name] })

@@ -212,6 +212,8 @@ local FUNBARI_INTERVAL = 0.1
 local reacting: { [Body]: boolean } = {}
 -- 押し戻しの最中の個体。フレームごとに動かす
 local pushing: { [Body]: boolean } = {}
+-- 倒れるモーションの間に体を上げている個体。光線を当てないので、reacting と分けてフレームごとに動かす
+local ageteiru: { [Body]: boolean } = {}
 -- 押し戻す向きの壁を探す光線の設定（使い回す）
 local wallParams = RaycastParams.new()
 wallParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -361,7 +363,7 @@ local function stayDown(body: Body, now: number)
 end
 
 -- 倒された体を、地面の高さ groundY の (x, z) に倒したまま残す（消えるのを待つ）。倒れるモーションのある体は立った高さで
--- 固定してモーション（item）で倒し、体を上げ終えるまで update で動かす。ほかの体は仰向けに寝かせる
+-- 固定してモーション（item）で倒し、体を上げ終えるまで updateAge で動かす。ほかの体は仰向けに寝かせる
 local function taosu(body: Body, x: number, groundY: number, z: number, now: number, item: string)
 	if not body.taore then
 		lieDown(body, x, groundY, z)
@@ -375,8 +377,21 @@ local function taosu(body: Body, x: number, groundY: number, z: number, now: num
 		body,
 		{ kind = "Down", startedAt = now, untilTime = math.huge, trajectory = nil, taore = item, taoreY = y }
 	)
-	reacting[body] = true
+	reacting[body] = nil
+	ageteiru[body] = true
 	ensureHeartbeat()
+end
+
+-- 倒れるモーションの間、寝姿が地面へ沈まないよう体を上げる。上げ終えたらフレームごとに動かす対象から外す
+local function updateAge(body: Body, state: State, now: number)
+	local params = Config.EnemyReaction
+	local t = if params.TaoreAgeByo > 0 then math.clamp((now - state.startedAt) / params.TaoreAgeByo, 0, 1) else 1
+	local position = body.root.Position
+	local y = (state.taoreY :: number) + body.standHeight * params.TaoreAge * t
+	body.root.CFrame = CFrame.new(position.X, y, position.Z) * body.facing
+	if t >= 1 then
+		ageteiru[body] = nil
+	end
 end
 
 -- 着地して仰向けに倒れる
@@ -477,7 +492,8 @@ local function updateFlight(body: Body, state: State, now: number, excluded: { I
 	local from = body.root.Position
 	if now - (state.flightStartedAt or state.startedAt) > MAX_FLIGHT_TIME then
 		-- 床の無い急な面の間などで着地できないまま時間が過ぎたら、その場（今の高さのまま）に倒れる
-		land(body, from.X, from.Y - body.lieHeight, from.Z, now)
+		local sage = if body.taore and body.humanoid.Health <= 0 then body.standHeight else body.lieHeight
+		land(body, from.X, from.Y - sage, from.Z, now)
 		return
 	end
 	local trajectory = state.trajectory :: Trajectory.Trajectory
@@ -518,23 +534,12 @@ local function update(body: Body, now: number, excluded: { Instance })
 		reacting[body] = nil
 		return
 	end
-	if state.taore then
-		-- 倒れるモーションの間、寝姿が地面へ沈まないよう体を上げる。上げ終えたらフレームごとに動かす対象から外す
-		local params = Config.EnemyReaction
-		local t = if params.TaoreAgeByo > 0 then math.clamp((now - state.startedAt) / params.TaoreAgeByo, 0, 1) else 1
-		local position = body.root.Position
-		local y = (state.taoreY :: number) + body.standHeight * params.TaoreAge * t
-		body.root.CFrame = CFrame.new(position.X, y, position.Z) * body.facing
-		if t >= 1 then
-			reacting[body] = nil
-		end
-		return
-	end
 	if state.kind ~= "Air" and body.humanoid.Health <= 0 then
-		-- 倒れている間か起き上がる途中で倒された個体は、寝かせ直して倒れたまま残す
+		-- 起き上がる途中で倒された個体は、立った高さにいるので倒して残す。倒れている間に倒された個体は、寝たまま残す
 		if state.kind == "GetUp" then
 			local position = body.root.Position
-			lieDown(body, position.X, body.groundY or (position.Y - body.standHeight), position.Z)
+			taosu(body, position.X, body.groundY or (position.Y - body.standHeight), position.Z, now, "TaoreChakuchi")
+			return
 		end
 		stayDown(body, now)
 		return
@@ -573,6 +578,21 @@ local function onHeartbeat()
 			if not ok then
 				stopPush(body)
 				warn(`Hanno: {body.model.Name} を押し戻せなかった: {err}`)
+			end
+		end
+	end
+	if next(ageteiru) ~= nil then
+		local now = os.clock()
+		for body in ageteiru do
+			local state = body.state
+			if not body.model.Parent or not (state and state.taoreY) then
+				ageteiru[body] = nil
+				continue
+			end
+			local ok, err = pcall(updateAge, body, state, now)
+			if not ok then
+				ageteiru[body] = nil
+				warn(`Hanno: {body.model.Name} を上げられなかった: {err}`)
 			end
 		end
 	end
@@ -858,6 +878,7 @@ end
 -- フレームごとに動かす対象から外す（個体を消すとき）
 function Hanno.forget(body: Body)
 	reacting[body] = nil
+	ageteiru[body] = nil
 	stopPush(body)
 end
 

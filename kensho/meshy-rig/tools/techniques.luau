@@ -50,7 +50,6 @@ for _, set in { "Shuriken", "Katana", "Zanbato" } do
 	for step, source in sources.ChargeKogeki do
 		add(`{label} C{step}`, source, bukishu.ChargeKogeki[step])
 	end
-	add(`{label} ジャンプ攻撃`, sources.JumpAttack, bukishu.JumpAttack, { fall = Config.Jump.DiveSpeed })
 	local guard = sources.Guard
 	add(
 		`{label} ガード`,
