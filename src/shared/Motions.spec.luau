@@ -1960,3 +1960,95 @@ test(
 		expect(Motions.forKata("Karma", "KarmaMusou", "Bone")).toBe(0)
 	end
 )
+
+test(
+	"無刀取りは骨の体だけ区間の列で流し、窓口の差し替えがあれば列を使わない",
+	function()
+		local list = Motions.renzokuOf(nil, "Sekishusai", "Ougi", "Bone")
+		expect(list).toBe(Motions.BoneOugiRenzoku.MutoDori)
+		expect(Motions.renzokuOf(nil, "Sekishusai", "Ougi", "R15")).toBe(nil)
+		expect(Motions.renzokuOf(nil, "Sekishusai", "Attack", "Bone")).toBe(nil)
+		expect(Motions.renzokuOf(nil, "Jin", "Ougi", "Bone")).toBe(nil)
+		local label = Motions.actionLabelOf("Sekishusai", "Ougi", nil) :: string
+		local tests = { [Motions.testKeyOf(label, "Bone")] = { id = 5 } }
+		expect(Motions.renzokuOf(tests :: any, "Sekishusai", "Ougi", "Bone")).toBe(nil)
+		-- 差し替えは R15 の項目には当たらない
+		local r15 = { [Motions.testKeyOf(label, "R15")] = { id = 5 } }
+		expect(Motions.renzokuOf(r15 :: any, "Sekishusai", "Ougi", "Bone")).toBe(list)
+	end
+)
+
+test(
+	"無刀取りの区間の列は行動の頭から終わりまで隙間なく続き、公開済みの石舟斎のクリップの中で流す",
+	function()
+		local list = Motions.BoneOugiRenzoku.MutoDori
+		local timeline = Config.Ougi.Timelines.MutoDori
+		local ids = Motions.idsOf("Sekishusai", "Bone")
+		expect(list[1].hajime).toBe(0)
+		expect(list[#list].owari).toBeNear(ActionState.duration(timeline))
+		for index, koma in list do
+			if index > 1 then
+				expect(koma.hajime).toBeNear(list[index - 1].owari)
+			end
+			expect(koma.owari > koma.hajime).toBe(true)
+			local clip = Motions.MeshyClips[koma.source.clip]
+			expect(clip ~= nil).toBe(true)
+			expect(koma.source.from >= 0).toBe(true)
+			expect(koma.source.to <= clip.length).toBe(true)
+			expect(koma.source.to > koma.source.from).toBe(true)
+			-- 武器種の項目と同じ本なので、読み込みの先回りに入っている（公開していないクリップを使わない）
+			expect(table.find(ids, Motions.BoneClips[koma.source.clip]) ~= nil).toBe(true)
+			-- 流す速さは目安（準備と打つコマの間が 5 以下）の中
+			local speed = (koma.source.to - koma.source.from) / (koma.owari - koma.hajime)
+			expect(speed > 0.4 and speed <= 5).toBe(true)
+		end
+	end
+)
+
+test("無刀取りの区間の列は、斬るコマが判定の時刻に来る", function()
+	local list = Motions.BoneOugiRenzoku.MutoDori
+	local hits = ActionState.hits(Config.Ougi.Timelines.MutoDori)
+	-- 行動の秒 at のときに流している区間とクリップの秒
+	local function clipAt(at: number): (number, number)
+		for _, koma in list do
+			if at >= koma.hajime and at < koma.owari then
+				local segment = Motions.segmentOf(
+					koma.source,
+					10,
+					koma.owari - koma.hajime,
+					if koma.utsuAt then { koma.utsuAt[1] - koma.hajime } else nil
+				)
+				return koma.source.clip, Motions.segmentPosition(segment, at - koma.hajime)
+			end
+		end
+		error("区間が無い")
+	end
+	-- 打ち上げは C4 の一周の途中（打つコマ 0.32）
+	local clip1, position1 = clipAt(hits[1].at)
+	expect(clip1).toBe(1114)
+	expect(math.abs(position1 - 0.32) < 0.02).toBe(true)
+	-- 連斬の1〜5回目は C5 の片手の5回の斬り（0.2・0.33・0.46・0.59・0.72）
+	for index, koma in { 0.2, 0.33, 0.46, 0.59, 0.72 } do
+		local clip, position = clipAt(hits[index + 1].at)
+		expect(clip).toBe(1115)
+		expect(math.abs(position - koma) < 0.02).toBe(true)
+	end
+	-- 連斬の6回目は回転斬りの斬り（0.18）
+	local clip7, position7 = clipAt(hits[7].at)
+	expect(clip7).toBe(1105)
+	expect(math.abs(position7 - 0.18) < 0.02).toBe(true)
+	-- 最後の一撃は C5 の両手の払い（0.95）
+	local clipLast, positionLast = clipAt(hits[#hits].at)
+	expect(clipLast).toBe(1115)
+	expect(positionLast).toBeNear(0.95)
+end)
+
+test("区間の列は行動の長さに合わせて伸び縮みさせる", function()
+	local list = Motions.BoneOugiRenzoku.MutoDori
+	local base = list[#list].owari
+	expect(Motions.renzokuScaleOf(list, base)).toBeNear(1)
+	expect(Motions.renzokuScaleOf(list, base * 2)).toBeNear(2)
+	expect(Motions.renzokuScaleOf(list, nil)).toBe(1)
+	expect(Motions.renzokuScaleOf(list, 0)).toBe(1)
+	expect(Motions.renzokuScaleOf(list, math.huge)).toBe(1)
+end)

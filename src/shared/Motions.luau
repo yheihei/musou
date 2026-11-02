@@ -113,6 +113,14 @@ export type MeshySource = {
 	zan: number?,
 }
 
+-- 奥義を区間の列で流す1区間（Motions.BoneOugiRenzoku）
+export type RenzokuKoma = {
+	source: MeshySource,
+	hajime: number,
+	owari: number,
+	utsuAt: { number }?,
+}
+
 -- 武器種1つぶんの取得元（BukishuMotions と同じ項目）
 export type BukishuSources = {
 	Attack: { MeshySource },
@@ -308,7 +316,7 @@ end
 Motions.BoneOugi = {
 	Katon = 95026332545386, -- id132
 	PoisonShuriken = 99317155113461, -- id091
-	MutoDori = 87109319566535, -- id202
+	MutoDori = 134314220315585, -- 石舟斎の C5（下の BoneOugiRenzoku で流す。窓口の差し替えの基準）
 	Kinton = 79297112154727, -- id125
 } :: { [string]: number }
 
@@ -516,7 +524,6 @@ Motions.MeshyClips = {
 	[189] = { name = "dying_backwards", length = 2.233 },
 	[190] = { name = "Knock_Down_1", length = 3.3 },
 	[200] = { name = "Punch_Combo_1", length = 2.233 },
-	[202] = { name = "Weapon_Combo_1", length = 3.533 },
 	[206] = { name = "Spartan_Kick", length = 1.433 },
 	[216] = { name = "Lunge_Spin_Kick", length = 1.667 },
 	[218] = { name = "Step_in_High_Kick", length = 1.333 },
@@ -745,7 +752,8 @@ Motions.MeshySources = {
 	Ougi = {
 		Katon = meshy(132, 0.6, 2.6), -- 踏み込んで両手を前へ突き出したまま保つ（炎を吐く間）
 		PoisonShuriken = meshy(91, 1.5, 4.9), -- 屈んで回りながら 12 方向へ撒く（#141）
-		MutoDori = meshy(202, 0.2, 3.2, nil, { 0.73 }), -- 斬って蹴り上げ、膝をついて叩きつける（#141）
+		-- 片手の乱れ斬りの後に、両手で横へ払う。骨の体は BoneOugiRenzoku の区間の列で流す（#141 #106）
+		MutoDori = ugoki(1115, 1.4, { 0.2, 0.33, 0.46, 0.59, 0.72, 0.95 }),
 		Kinton = meshy(125, 0, 2.7), -- 屈んで溜めてから両腕を上げる（地面から刃が出る。#141）
 	},
 	-- 下忍（#88）。被弾の反応は反応の状態の間だけ等速で流れる（のけぞり 0.35 秒、ダウン 1 秒、起き上がり 0.5 秒）。
@@ -943,6 +951,29 @@ function Motions.kamaeContentOf(
 	local test = if tests then tests[Motions.testKeyOf(`{bukishu} Kamae{kind}`, "Bone")] else nil
 	return Motions.contentOf(Motions.BoneClips[clips[kind] or 0] or 0, if test then test.content else nil)
 end
+
+-- 骨の体の奥義を、公開済みのクリップの区間を並べて流す振付（#141 #106 の PM判断 2026-11-02 17:53。本人のイメージは「その場で周囲を
+-- 猛烈に斬り刻む」。新しいクリップを公開せず、そのキャラクターの攻撃のクリップから作る。読み込みは武器種の項目と同じ本で済む）。
+-- hajime と owari はその区間を流す行動の秒で、行動の長さに合わせて伸び縮みさせる（renzokuScaleOf）。utsuAt は取得元の打つコマ（utsu）を
+-- 合わせる行動の秒で、省くと区間を等速で流す。次の区間へは重ねて移る（MotionController）。クリップの腰の水平の動きは小さく（ugoki）、
+-- 足の位置は Clip の adv を引いて解いてあるので、前進 0 のこの奥義では足が少しずれる（画面で確かめる）。振付は開発の仮で、遊んで確かめていない
+Motions.BoneOugiRenzoku = {
+	MutoDori = {
+		-- 深く沈んで片手で低く一周する（C4）。一周の途中の 0.32 が最初の判定（打ち上げ）に来る
+		{ source = ugoki(1114, 0.54), hajime = 0, owari = 0.33 },
+		-- 片手で右へ左へ5回斬り交わす（C5）。0.13 ごとの斬りが連斬の判定の 0.11 秒ごとに来る
+		{ source = { clip = 1115, from = 0.2, to = 0.79, strip = "xz" }, hajime = 0.33, owari = 0.83 },
+		-- 回転斬りでもう一周する（5段目）。0.18 の斬りが連斬の6回目に来る
+		{ source = { clip = 1105, from = 0.12, to = 0.45, strip = "xz" }, hajime = 0.83, owari = 1.16 },
+		-- 両手に戻して左の後ろへ引き、最後の一撃で右へ大きく払う（C5 の終わり）
+		{
+			source = { clip = 1115, from = 0.79, to = 1.3, strip = "xz", utsu = { 0.95 } },
+			hajime = 1.16,
+			owari = 1.75,
+			utsuAt = { 1.4 },
+		},
+	},
+} :: { [string]: { RenzokuKoma } }
 
 -- 取得元を並べる順。武器種の項目、奥義、下忍の項目（待機と移動を除く）
 local MESHY_BUKISHU = { "Shuriken", "Katana", "Doku", "Zanbato" }
@@ -1222,6 +1253,38 @@ function Motions.chooseKata(
 		body
 	)
 	return Motions.contentOf(id, temp), source
+end
+
+-- キャラクター characterId の体 body の行動 action を区間の列で流すときの列（BoneOugiRenzoku）。列の無い行動と、窓口の SetMotion で
+-- 差し替えた項目は nil（1本の区間で流す。MotionController が使う）
+function Motions.renzokuOf(
+	tests: { [string]: MotionTest }?,
+	characterId: string,
+	action: string,
+	body: Body
+): { RenzokuKoma }?
+	if action ~= "Ougi" or body ~= "Bone" then
+		return nil
+	end
+	local character = Characters.get(characterId)
+	local list = if character and character.ougi then Motions.BoneOugiRenzoku[character.ougi] else nil
+	if not list then
+		return nil
+	end
+	local label = Motions.actionLabelOf(characterId, action, nil)
+	if tests and label and tests[Motions.testKeyOf(label, body)] then
+		return nil
+	end
+	return list
+end
+
+-- 区間の列 list を長さ duration の行動に合わせる倍率（列の秒に掛ける）。長さが分からなければ 1
+function Motions.renzokuScaleOf(list: { RenzokuKoma }, duration: number?): number
+	local base = list[#list].owari
+	if not duration or duration <= 0 or duration == math.huge or base <= 0 then
+		return 1
+	end
+	return duration / base
 end
 
 -- キャラクターが体 body（省くと R15）の行動で使うモーションの ID を、重なりなく小さい順に返す（読み込みの先回りに使う）

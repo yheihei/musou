@@ -18,6 +18,8 @@
 --   その体の ID が 0 の行動は流さない。窓口の差し替えも体ごと（骨の体の差し替えは R15 の体では使わない）
 -- - 公開していないクリップの一時 ID（RegisterKeyframeSequence が返す文字列）は、登録したクライアントでしか読めないので、
 --   試すときはクライアントで登録してから、その一時 ID を窓口の SetMotion に渡す（#139。Studio のテストプレイだけ）
+-- - 石舟斎の無刀取り（骨の体。#141 #106）は、1本の区間でなく公開済みのクリップの区間の列を、サーバーの時間軸に合わせて順に流す
+--   （Motions.renzokuOf。区間は hold で残し、次の区間へ RENZOKU_FADE 秒で移る）。行動が変わるか倒れたら、残りの区間は流さない
 -- - 読み込んだトラックはモーションの ID ごとに使い回す。同じクリップ（同じ ID）の項目の行動が続くとき（刀の通常攻撃の
 --   1段目と2段目、刀セットのガードカウンターの後の1段目、ガードで受け直した硬直）は、同じ ID のもう1本のトラックで流し、
 --   前の行動のトラックを重ねて止める（Motions.reusableTrackOf。1本のままだと前の行動の姿から重ねて移れず、次の区間の頭へ跳ぶ）
@@ -39,6 +41,8 @@ local MotionController = {}
 
 -- モーションを切り替えるときに重ねて移る秒数
 local FADE_TIME = 0.1
+-- 奥義の区間の列（Motions.renzokuOf）の次の区間へ重ねて移る秒数
+local RENZOKU_FADE = 0.05
 
 local PRIORITIES: { [Motions.Priority]: Enum.AnimationPriority } = {
 	Action = Enum.AnimationPriority.Action,
@@ -55,6 +59,8 @@ type Rig = {
 	current: AnimationTrack?,
 	-- 倒れたか（倒れた後は行動のモーションを流さない）
 	dead: boolean,
+	-- 奥義の区間の列の番号。行動が変わるたびに増やし、前の列の残りの区間を捨てる
+	renzoku: number,
 }
 
 -- キャラクターの ID。見た目を当てた後はキャラクターの Attribute に、その前は Player の Attribute にある
@@ -98,12 +104,64 @@ local function hitTimesOf(characterId: string, action: string, step: number?, du
 	return if timeline then KogekiYotei.timesOf(timeline) else nil
 end
 
+-- 奥義の区間の列 list を順に流す。duration は行動の長さ、elapsed は行動を始めてからの秒（サーバーの時間軸）。過ぎた区間は流さず、
+-- 流している区間の途中で知ったら、その分だけ進めた位置から流す
+local function playRenzoku(rig: Rig, list: { Motions.RenzokuKoma }, duration: number?, elapsed: number?)
+	local token = rig.renzoku
+	local scale = Motions.renzokuScaleOf(list, duration)
+	local kiten = os.clock() - (elapsed or 0)
+	local function koma(item: Motions.RenzokuKoma)
+		if rig.renzoku ~= token or rig.dead then
+			return
+		end
+		local content = Motions.contentOf(Motions.BoneClips[item.source.clip] or 0)
+		if not content then
+			return
+		end
+		local previous = rig.current
+		if previous then
+			previous:Stop(RENZOKU_FADE)
+		end
+		local hajime = item.hajime * scale
+		local times: { number }? = nil
+		if item.utsuAt then
+			local kokomade: { number } = {}
+			for _, at in item.utsuAt do
+				table.insert(kokomade, at * scale - hajime)
+			end
+			times = kokomade
+		end
+		local track = trackOf(rig, content, previous)
+		track.Priority = PRIORITIES[Motions.priorityOf("Ougi")]
+		MotionPlayer.play(track, {
+			source = item.source,
+			duration = (item.owari - item.hajime) * scale,
+			fade = RENZOKU_FADE,
+			hold = true,
+			elapsed = math.max(os.clock() - kiten - hajime, 0),
+			times = times,
+		})
+		rig.current = track
+	end
+	for _, item in list do
+		local machi = item.hajime * scale - (os.clock() - kiten)
+		if item.owari * scale > os.clock() - kiten then
+			if machi <= 0 then
+				koma(item)
+			else
+				task.delay(machi, koma, item)
+			end
+		end
+	end
+end
+
 -- キャラクターの今の行動のモーションを再生する。待機に戻ったか、モーションの無い行動なら止める
 local function play(rig: Rig)
 	if rig.dead then
 		return
 	end
 	local character = rig.character
+	rig.renzoku += 1
 	local previous = rig.current
 	rig.current = nil
 	local action = character:GetAttribute("Action")
@@ -116,8 +174,14 @@ local function play(rig: Rig)
 	local elapsed = if startedAt then workspace:GetServerTimeNow() - startedAt else nil
 	if type(action) == "string" then
 		local characterId = characterIdOf(character)
-		content, source =
-			Motions.chooseAction(MotionPlayer.tests(), characterId, action, step, Appearance.motionBodyOf(character))
+		local body = Appearance.motionBodyOf(character)
+		local renzoku = Motions.renzokuOf(MotionPlayer.tests(), characterId, action, body)
+		if renzoku then
+			rig.current = previous
+			playRenzoku(rig, renzoku, duration, elapsed)
+			return
+		end
+		content, source = Motions.chooseAction(MotionPlayer.tests(), characterId, action, step, body)
 		times = hitTimesOf(characterId, action, step, duration)
 	end
 	local fade = Motions.fadeOf(source, times, elapsed, FADE_TIME)
@@ -147,6 +211,7 @@ end
 -- 倒れたときの姿を流す。ダウンの区間を等速で流し、終わりの姿で残す。その体のダウンの ID が 0 なら前の行動を止めるだけ
 local function playDeath(rig: Rig)
 	rig.dead = true
+	rig.renzoku += 1
 	local character = rig.character
 	local previous = rig.current
 	rig.current = nil
@@ -175,7 +240,8 @@ local function watch(character: Model)
 	if not animator then
 		return
 	end
-	local rig: Rig = { character = character, animator = animator, tracks = {}, current = nil, dead = false }
+	local rig: Rig =
+		{ character = character, animator = animator, tracks = {}, current = nil, dead = false, renzoku = 0 }
 	if (humanoid :: Humanoid).Health <= 0 then
 		return
 	end
