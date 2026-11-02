@@ -359,10 +359,10 @@ function KintonMitame.jikuOf(kaku: number, mizuhei: number, toCamera: vector?): 
 	return vector.cross(mune, back), mune, back
 end
 
--- カメラとプレイヤーの間の包丁の透かす濃さ。fukasa と shin は包丁とプレイヤーのカメラからの奥行き、yoko は包丁の視線からの横のずれ
+-- カメラとプレイヤーの間の包丁の透かす濃さ（カメラのすぐ前は 1 で隠す）。fukasa と shin は包丁とプレイヤーのカメラからの奥行き、yoko は包丁の視線からの横のずれ
 function KintonMitame.temaeOf(fukasa: number, shin: number, yoko: number): number
 	if fukasa < shin and math.abs(yoko) <= DEF.Temae.Haba then
-		return DEF.Temae.Toumei
+		return if fukasa < DEF.Temae.Kin then 1 else DEF.Temae.Toumei
 	end
 	return 0
 end

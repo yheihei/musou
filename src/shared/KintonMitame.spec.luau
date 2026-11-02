@@ -218,6 +218,10 @@ test("カメラとプレイヤーの間で視線に近い包丁だけ透かす",
 	expect(KintonMitame.temaeOf(10, 20, -temae.Haba)).toBe(temae.Toumei)
 	expect(KintonMitame.temaeOf(10, 20, temae.Haba + 1)).toBe(0)
 	expect(KintonMitame.temaeOf(30, 20, 0)).toBe(0)
+	-- カメラのすぐ前の包丁は隠す（横へ外れていれば隠さない）
+	expect(KintonMitame.temaeOf(temae.Kin - 1, 20, 0)).toBe(1)
+	expect(KintonMitame.temaeOf(temae.Kin + 1, 20, 0)).toBe(temae.Toumei)
+	expect(KintonMitame.temaeOf(temae.Kin - 1, 20, temae.Haba + 1)).toBe(0)
 end)
 
 test("包丁は地面の下から抜け、少し行き過ぎて戻り、沈み切って終わる", function()
@@ -271,8 +275,11 @@ test(
 		local nokori = DEF.Nokori + DEF.Shizumi
 		expect(YOTEI.wa[1].at + nokori < YOTEI.okina.shime).toBe(true)
 		expect(YOTEI.wa[2].at + DEF.Nokori < YOTEI.okina.shime).toBe(true)
-		expect(YOTEI.wa[4].at + DEF.Agari < YOTEI.okina.shime).toBe(true)
-		expect(YOTEI.wa[4].at + DEF.Nokori > YOTEI.okina.shime).toBe(true)
+		-- 3 つ目と 4 つ目の輪は沈み始める前に締めの時刻が来る（2026-11-03 の Studio で、沈み始めが締めの時刻ちょうどの 3 つ目が打ち上がらなかった）
+		for _, index in { 3, 4 } do
+			expect(YOTEI.wa[index].at + DEF.Agari < YOTEI.okina.shime).toBe(true)
+			expect(YOTEI.wa[index].at + DEF.Nokori > YOTEI.okina.shime + 0.01).toBe(true)
+		end
 	end
 )
 

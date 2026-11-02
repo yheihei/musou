@@ -6,7 +6,7 @@
 --
 -- - 自分とほかのプレイヤーのキャラクターを Heartbeat の接続1つで見回り、金遁を始めたら（ActionStartedAt が変わったら）予定を引く
 -- - 判定の時刻に、そのときの体の位置を中心に輪の包丁を地面から抜く。抜けた瞬間は焼けた鉄の色で、短く冷めて鋼になる（鍛冶の焼き入れ）。
---   根元の地面には割れ目と火花を出す。カメラとプレイヤーの間の包丁は透かす
+--   根元の地面には割れ目と火花を出す。カメラとプレイヤーの間の包丁は透かし、カメラのすぐ前の包丁は隠す
 -- - 判定の時刻を過ぎてから知った包丁は、抜け始めてからの秒の所から出し、終わっていれば出さない
 -- - 大きな牛刀はカメラの向こう側に構え（刃の全面を見せる）、切っ先の星を光らせて1周払い、締めの判定の時刻に回り切る。払いの帯（Trail）が
 --   判定の円を塗る。回り切った時刻に立っている輪の包丁は真上へ打ち上げ、刃から火花を散らす
@@ -651,9 +651,10 @@ local function kaiWoSusumeru(kai: Kai, now: number): boolean
 	if not kai.uchiageta and t >= okinaYotei.shime then
 		kai.uchiageta = true
 		for _, item in hochoList do
-			-- 沈み始めた包丁は沈むまま
-			if item.kai == kai and now - item.at < DEF.Nokori * yotei.bai then
-				item.uchiage = kai.hajime + okinaYotei.shime
+			-- 締めの判定の時刻より前に沈み始めた包丁は沈むまま（コマの遅れで結果を変えないよう、締めの判定の時刻で比べる）
+			local uchiage = kai.hajime + okinaYotei.shime
+			if item.kai == kai and uchiage - item.at < DEF.Nokori * yotei.bai then
+				item.uchiage = uchiage
 			end
 		end
 	end

@@ -479,7 +479,7 @@ export type KintonMitameSection = {
 	Saisho: number,
 	Zure: number,
 	Men: number,
-	Temae: { Haba: number, Toumei: number },
+	Temae: { Haba: number, Toumei: number, Kin: number },
 	Agari: number,
 	Hane: number,
 	Uki: number,
@@ -3606,9 +3606,10 @@ local Config: Config = {
 	-- 半径と判定の半径が一致する。偶数番の包丁は切っ先を輪の幅の Retsu 倍だけ内へ下げて、輪の幅を埋める。Saisho は根元の半径の下限
 	-- （体に刺さらない）、Zure は輪ごとに並びをずらす角度（度。外の輪が内の輪の隙間から見える）、Men は刃の面を輪の内側の向きから
 	-- カメラの向きへ寄せる割合（横の包丁が細い線に潰れない。寄せた分だけ刃の角は判定の半径から多くて約 1 スタッド外へ出る）。
-	-- Temae はカメラとプレイヤーの間の包丁で、Haba スタッドより視線に近ければ Toumei の濃さで透かす（敵と足元を隠さない）。
+	-- Temae はカメラとプレイヤーの間の包丁で、Haba スタッドより視線に近ければ Toumei の濃さで透かし（敵と足元を隠さない）、カメラからの
+	-- 奥行きが Kin スタッドより近ければ隠す（カメラは体から約 13.5 スタッド後ろで、3 つ目の輪の根元がレンズの前に来る）。
 	-- Agari は地面から抜ける秒、Hane は抜けた勢いの行き過ぎの強さ（Back の係数）、Uki は柄尻を地面から浮かせる高さ（スタッド。柄まで
-	-- 見せて包丁と読ませる）、Nokori は抜け始めから沈み始めまでの秒、Shizumi は沈む秒（内の輪は大きな牛刀を払う前に沈む）。
+	-- 見せて包丁と読ませる）、Nokori は抜け始めから沈み始めまでの秒、Shizumi は沈む秒（内の 2 つの輪は締めの判定までに沈み、外の 2 つの輪は立ったまま打ち上がる）。
 	-- Tobi は締めの判定の時刻に立っている包丁の打ち上げで、秒と高さ（スタッド）と回る速さ（度/秒）。真上へ飛ぶので判定の半径の外へ出ない。
 	-- Ware は包丁の根元の地面の割れ目で、幅の余り（スタッド）・奥行き・厚み・消える秒・透明度と、散らす火花の数。
 	-- Netsu は溜めで足元の地面が焼ける円で、Kara 秒（手を地面へ振り下ろし始める）から最初の輪の時刻までに半径 Hankei まで広がり、
@@ -3660,12 +3661,12 @@ local Config: Config = {
 		Saisho = 3,
 		Zure = 37,
 		Men = 0.5,
-		Temae = { Haba = 7, Toumei = 0.7 },
+		Temae = { Haba = 7, Toumei = 0.7, Kin = 8 },
 		Agari = 0.1,
 		Hane = 1.7,
 		Uki = 0.4,
 		Same = 0.18,
-		Nokori = 0.5,
+		Nokori = 0.55,
 		Shizumi = 0.1,
 		Tobi = { Byo = 0.3, Takasa = 14, Kaiten = 900 },
 		Ware = { Yoyu = 1, Okuyuki = 0.7, Atsumi = 0.12, Byo = 0.28, Toumei = 0.15, Hibana = 6 },
