@@ -20,10 +20,13 @@ local Push = {}
 -- 地上の攻撃の段の向きの補正と横の調整（steer）。turnBefore・turnAfter・turnSpeed・side は Config.luau の SteerDef と同じ。
 -- startup は発生（秒）、label は記録に書く技の名前（Attack 3・ChargeKogeki 4 など）。base は段の始めの向き（yaw、度）で、
 -- 攻撃の入力に方向を添えたときだけある（クライアントはその向きへ向き直る。無ければ今の向きのまま）。advanceFrom は前進を
--- 始める時刻（秒。省くと 0）で、それまでは止まり、そこから duration の終わりまでで distance 動く
+-- 始める時刻（秒。省くと 0）で、それまでは止まり、そこから duration の終わりまでで distance 動く。tomari と haba は武器種の
+-- Fumikomi の値で、あればクライアントが毎フレーム、前の道の相手の手前と足元の床の端で前進を止める（#141）
 export type Steer = {
 	startup: number,
 	advanceFrom: number?,
+	tomari: number?,
+	haba: number?,
 	base: number?,
 	turnBefore: number,
 	turnAfter: number,
@@ -110,6 +113,8 @@ function Push.steer(root: BasePart, direction: Vector3, distance: number, durati
 	attach(root, constraint, seconds, {
 		Startup = math.clamp(steer.startup, 0, seconds),
 		AdvanceFrom = advanceFrom,
+		Tomari = steer.tomari,
+		Haba = steer.haba,
 		Speed = velocity.Magnitude,
 		TurnBefore = steer.turnBefore,
 		TurnAfter = steer.turnAfter,

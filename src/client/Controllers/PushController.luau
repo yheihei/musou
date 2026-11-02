@@ -12,6 +12,8 @@
 -- - 拘束の速さ（前進）の向きを今の向きに合わせ、横の入力で、1段の合計 Side スタッドまで横の速さを足す。
 --   動かすのは拘束（物理）なので、壁・道の障壁・落石の岩は当たりで止まり、すり抜けない
 -- - 物理を進めた時間で Duration 秒たったら外す（前進の量をそろえる）
+-- - 拘束に Attribute の Tomari があれば（武器種の Fumikomi。#141）、毎フレーム、今の向きの前の道にいる一番近い敵軍の体の手前で
+--   前進を止め、足元の床の端の手前で前進と横の動きを止める。体どうしはぶつからないので、止めないと相手を通り越す
 -- - 段の途中の方向の入力は Humanoid.MoveDirection。Player の Attribute の KogekiHoseiInput（窓口の SetKogekiHoseiInput）が
 --   あればそれを使う（段の始めの向きに使うかはサーバーが決めて Base に書く）
 -- - 段ごとの結果を新しい順に LocalPlayer の Attribute の KogekiHoseiLog に書く（確認用。README「設計メモ」）
@@ -29,6 +31,14 @@ local NAME = "Push"
 local LOG_MAX = 20
 -- 拘束の中の LinearVelocity が届くのを待つ秒数
 local CONSTRAINT_WAIT = 1
+-- 前進を止める相手のいるフォルダ（EnemyService と JoninKotaiService）と、敵軍の体の衝突のグループ（CollisionGroups.ENEMY）
+local AITE_FOLDERS = { "Enemies", "JoninKotai" }
+local ENEMY_GROUP = "Enemy"
+-- 足元を確かめる点の、動く先からさらに前への距離と、立っている高さより下へ探す深さ（スタッド）と、床とみなす面の法線の上向きの
+-- 成分の下限（FumikomiDosa と同じ考え方）
+local YUKA_MAE = 0.5
+local YUKA_FUKASA = 2
+local YUKA_NORMAL_Y = 0.7
 
 -- 補正の記録（新しい順）
 local logEntries: { string } = {}
@@ -103,6 +113,53 @@ local function logResult(
 	)
 end
 
+-- 前進を止める相手（敵軍の倒れていない体）の位置と半径
+local function aiteOf(): { KogekiHosei.Aite }
+	local list: { KogekiHosei.Aite } = {}
+	for _, name in AITE_FOLDERS do
+		local folder = workspace:FindFirstChild(name)
+		for _, model in if folder then folder:GetChildren() else {} do
+			local part = model:FindFirstChild("HumanoidRootPart")
+			local humanoid = model:FindFirstChildOfClass("Humanoid")
+			if
+				part
+				and part:IsA("BasePart")
+				and part.CollisionGroup == ENEMY_GROUP
+				and humanoid
+				and humanoid.Health > 0
+			then
+				table.insert(list, { position = part.Position, radius = math.max(part.Size.X, part.Size.Z) / 2 })
+			end
+		end
+	end
+	return list
+end
+
+-- root から水平の (x, z) へ distance 動いた先の足元に床があるか
+local function yukaOf(
+	character: Model,
+	root: BasePart,
+	humanoid: Humanoid,
+	x: number,
+	z: number,
+	distance: number
+): boolean
+	local length = math.sqrt(x * x + z * z)
+	if length < 1e-6 then
+		return true
+	end
+	local along = distance + YUKA_MAE
+	local point = root.Position + Vector3.new(x / length * along, 0, z / length * along)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	params.RespectCanCollide = true
+	params.CollisionGroup = root.CollisionGroup
+	local below =
+		workspace:Raycast(point, Vector3.new(0, -(humanoid.HipHeight + root.Size.Y / 2 + YUKA_FUKASA), 0), params)
+	return below ~= nil and below.Normal.Y >= YUKA_NORMAL_Y
+end
+
 -- 拘束を、届いてから Duration 秒で外す
 local function removeLater(child: Instance)
 	local duration = child:GetAttribute("Duration")
@@ -135,6 +192,10 @@ local function steer(character: Model, root: BasePart, attachment: Instance)
 		TurnSpeed = numberAttribute(attachment, "TurnSpeed"),
 		Side = numberAttribute(attachment, "Side"),
 	}
+	local tomari = attachment:GetAttribute("Tomari")
+	local fumikomi = if type(tomari) == "number"
+		then { Tomari = tomari, Haba = numberAttribute(attachment, "Haba") }
+		else nil
 	local labelValue = attachment:GetAttribute("Label")
 	local label = if type(labelValue) == "string" then labelValue else "?"
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -150,13 +211,28 @@ local function steer(character: Model, root: BasePart, attachment: Instance)
 	end
 	local state = KogekiHosei.start(yawOfRoot(root), startInput, startup, duration - startup, advanceFrom)
 	local faced = yawOfRoot(root)
-	-- share は前進の速さに掛ける割合（持続の終わりをまたぐフレームで縮める）
-	local function apply(side: number, share: number)
+	-- share は前進の速さに掛ける割合（持続の終わりをまたぐフレームで縮める）。dt は今のフレームの長さ（最初の 1 回は省く）
+	local function apply(side: number, share: number, dt: number?)
 		if math.abs(KogekiHosei.angleDiff(state.yaw, faced)) > 1e-3 then
 			face(root, state.yaw)
 			faced = state.yaw
 		end
-		local x, z = KogekiHosei.velocity(state.yaw, speed * share, side)
+		local advance = speed * share
+		if fumikomi and dt and advance > 0 then
+			local position = root.Position
+			local lookX, lookZ = KogekiHosei.lookOf(state.yaw)
+			advance = KogekiHosei.fumikomiOf(advance * dt, position.X, position.Z, lookX, lookZ, aiteOf(), fumikomi)
+				/ dt
+		end
+		local x, z = KogekiHosei.velocity(state.yaw, advance, side)
+		if
+			fumikomi
+			and dt
+			and humanoid
+			and not yukaOf(character, root, humanoid, x, z, math.sqrt(x * x + z * z) * dt)
+		then
+			x, z = 0, 0
+		end
 		constraint.PlaneVelocity = Vector2.new(x, z)
 	end
 	apply(0, if advanceFrom > 0 then 0 else 1)
@@ -177,7 +253,7 @@ local function steer(character: Model, root: BasePart, attachment: Instance)
 		end
 		local side, share
 		state, side, share = KogekiHosei.update(state, params, dt, inputOf(humanoid))
-		apply(side, share)
+		apply(side, share, dt)
 	end)
 end
 

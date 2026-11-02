@@ -93,7 +93,6 @@ local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
 local PlayerService = require(script.Parent.PlayerService)
 local Hitbox = require(script.Parent.Parent.Combat.Hitbox)
-local FumikomiDosa = require(script.Parent.Parent.Combat.FumikomiDosa)
 local Push = require(script.Parent.Parent.Combat.Push)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 
@@ -367,15 +366,6 @@ end
 -- look を渡すと、root の向きの代わりにその水平の向きへ出す（地上の攻撃の段。hitLookOf）。
 -- kisekiKari なら、斬る・蹴る判定（見た目 Kiseki）にも技の仮エフェクトを出す（手足を動かすモーションの無い体。kisekiKariOf）。
 -- shime はこの判定が締めか（HibanaHade.isShime）、label は記録に書く技（命中の火花の強さと記録。Vfx.Hantei）
--- プレイヤーの攻撃の相手（敵軍の下忍の体と、上忍・首領の個体）
-local function aiteTargets(): { HitShape.Target<Model> }
-	local targets = EnemyService.getTargets(AITE_GUN)
-	for _, target in JoninKotaiService.getTargets(AITE_GUN) do
-		table.insert(targets, target)
-	end
-	return targets
-end
-
 local function doHit(
 	player: Player,
 	root: BasePart,
@@ -417,7 +407,10 @@ local function doHit(
 	end
 	local attack = PlayerService.getStats(player).Attack
 	local position: Vector3 = origin.position
-	local targets = aiteTargets()
+	local targets = EnemyService.getTargets(AITE_GUN)
+	for _, target in JoninKotaiService.getTargets(AITE_GUN) do
+		table.insert(targets, target)
+	end
 	-- この判定で当てた数と倒した下忍の数、まだ届いていない当たりの数
 	local ateta, taoshita, pending = 0, 0, 0
 	local function count(landed: boolean, killed: boolean)
@@ -493,9 +486,12 @@ end
 -- 地上の攻撃の段の向きの補正と横の調整（#99）。label は記録に書く技の名前
 local function steerOf(player: Player, timeline: ActionState.Timeline, label: string): Push.Steer
 	local steer = KogekiHosei.steerOf(bukishuOf(player), timeline)
+	local fumikomi = bukishuOf(player).Fumikomi
 	return {
 		startup = timeline.Startup,
 		advanceFrom = timeline.AdvanceFrom,
+		tomari = fumikomi and fumikomi.Tomari,
+		haba = fumikomi and fumikomi.Haba,
 		base = baseYawOf(player),
 		turnBefore = steer.TurnBefore,
 		turnAfter = steer.TurnAfter,
@@ -518,40 +514,9 @@ local function kisekiKariOf(player: Player, action: string, step: number?): bool
 	return not Kiseki.ugokuOf(MotionPlayer.tests(), characterId, action, step, body)
 end
 
--- 地上の攻撃の段の前進の量（#141）。武器種に Fumikomi があれば、前の道の一番近い相手の手前と、足元の床の端の手前で止める。
--- 窓口の SetFumikomiBai の倍率も掛ける
-local function fumikomiOf(player: Player, root: BasePart, direction: Vector3, timeline: ActionState.Timeline): number
-	local fumikomi = bukishuOf(player).Fumikomi
-	if not fumikomi or timeline.Advance <= 0 then
-		return timeline.Advance
-	end
-	local position = root.Position
-	local advance = KogekiHosei.fumikomiOf(
-		timeline.Advance * fumikomiBai,
-		position.X,
-		position.Z,
-		direction.X,
-		direction.Z,
-		aiteTargets(),
-		fumikomi
-	)
-	local humanoid = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		return advance
-	end
-	local flat = Vector3.new(direction.X, 0, direction.Z)
-	if flat.Magnitude < 1e-6 then
-		return advance
-	end
-	local allowed = FumikomiDosa.reach(
-		root,
-		flat.Unit,
-		advance,
-		math.max(root.Size.X, root.Size.Z) / 2,
-		humanoid.HipHeight + root.Size.Y / 2,
-		root.CollisionGroup
-	)
-	return allowed
+-- 地上の攻撃の段の前進の量（#141）。武器種に Fumikomi があれば、窓口の SetFumikomiBai の倍率を掛ける
+local function advanceOf(player: Player, timeline: ActionState.Timeline): number
+	return if bukishuOf(player).Fumikomi then timeline.Advance * fumikomiBai else timeline.Advance
 end
 
 -- 時刻 t に始めた行動 waza の前進と判定を出し、技の効果音を鳴らす。判定の時刻までに別の行動に変わっていたら出さない。
@@ -592,13 +557,7 @@ local function perform(
 			local x, z = KogekiHosei.lookOf(base)
 			direction = Vector3.new(x, 0, z)
 		end
-		Push.steer(
-			root,
-			direction,
-			fumikomiOf(player, root, direction, timeline),
-			timeline.Startup + timeline.Active,
-			steer
-		)
+		Push.steer(root, direction, advanceOf(player, timeline), timeline.Startup + timeline.Active, steer)
 	elseif root then
 		-- 地上の攻撃に割り込んだ奥義などは、前の段の前進と補正を引き継がない
 		Push.stopSteer(root)

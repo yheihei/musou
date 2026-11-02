@@ -180,7 +180,7 @@ local function reachOf(shape: Config.ShapeDef): (number, number)
 end
 
 test(
-	"金鬼の斬馬刀は、どの段も石舟斎の刀と同じかより遠くまで広く届き、発生は短くならず、前進は大きくならず、受付は刀より後（#141）",
+	"金鬼の斬馬刀は、どの段も石舟斎の刀と同じかより遠くまで広く届き、発生は短くならず、1歩は 5 スタッドまでで、受付は刀より後（#141）",
 	function()
 		local katana, zanbato = Config.Bukishu.Katana, Config.Bukishu.Zanbato
 		for _, kind in { "Attack", "ChargeKogeki" } do

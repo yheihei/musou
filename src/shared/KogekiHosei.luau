@@ -16,7 +16,7 @@
 --   （横いっぱいに入れ続けると、持続の終わりでちょうど Side 動く）。動かした量（向きを問わない）の1段の合計は Side まで
 -- - 方向を入れていなければ、向きはそのまま、横にも動かさない
 -- - 前進（Advance）は今の向きへ進める（velocity）。前進の量は変えない。段に AdvanceFrom があれば、その秒までは前へ進まない
--- - 武器種に Fumikomi があれば、段の始めに、前の道にいる一番近い相手の手前で前進を止める（fumikomiOf。#141）
+-- - 武器種に Fumikomi があれば、クライアントが毎フレーム、前の道にいる一番近い相手の手前で前進を止める（fumikomiOf。#141）
 -- - 持続の終わりをまたぐフレームは、残りの秒の割合（share）だけ前進と横の速さを縮める（フレームの粗さで多く動かない）
 
 local Config = require("./Config")
@@ -25,6 +25,9 @@ export type Steer = Config.SteerDef
 
 -- 水平の方向の入力（Humanoid.MoveDirection の x と z）
 export type Input = { x: number, z: number }
+
+-- 前進を止める相手（水平の位置と半径）
+export type Aite = { position: vector, radius: number? }
 
 -- 1段の補正の状態
 export type State = {
@@ -216,7 +219,7 @@ function KogekiHosei.fumikomiOf(
 	z: number,
 	lookX: number,
 	lookZ: number,
-	targets: { { position: vector, radius: number? } },
+	targets: { Aite },
 	fumikomi: { Tomari: number, Haba: number }
 ): number
 	local limit = advance
