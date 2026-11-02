@@ -375,6 +375,10 @@ export type KamaeSection = {
 	FadeHashiri: number,
 	MoveSpeed: number,
 	StopSpeed: number,
+	-- 空中の姿（KamaeController。#141）へ移る秒、着地から戻り始めるまでの秒、戻る秒
+	KuchuFadeIn: number,
+	KuchuHold: number,
+	KuchuFadeOut: number,
 }
 
 export type TemaeTomeiSection = {
@@ -824,6 +828,8 @@ export type JoninKogekiSection = {
 }
 
 export type KyotenSection = {
+	-- 区画の飾りの床（当たり判定の無い板）を出撃のときに下げる高さ（スタッド）。飾りのフォルダの子のフォルダの名前で引く（#86）
+	YukaSage: { [string]: number },
 	-- 耐久の上限。今の所属の軍の名前で引き、通常拠点と本陣で分ける（全部のステージで同じ。#134）
 	Taikyu: { [string]: { Kyoten: number, Honjin: number } },
 	-- 試験のためにステージと今の所属の軍で替える耐久の上限（#134）。ステージ ID と軍の名前で引き、無ければ Taikyu
@@ -3306,6 +3312,11 @@ local Config: Config = {
 		FadeHashiri = 0.15,
 		MoveSpeed = 3,
 		StopSpeed = 1.5,
+		-- 着地で標準の Animate が落下から待機か走りへ移る約 0.15 秒の前半は空中の姿のまま隠し、背中から胴を通る腕を見せない。走って着地する間は足が止まるので長くしない
+		-- （#141 の PM判断 2026-11-02 17:42）。画と値で決めた見た目の値で、遊んで確かめた値ではない
+		KuchuFadeIn = 0.08,
+		KuchuHold = 0.12,
+		KuchuFadeOut = 0.15,
 	},
 
 	-- カメラのすぐ手前の下忍を自分の画面でだけ薄くする（#179。TemaeTomei.luau）。カメラはプレイヤーから約 13.4 スタッド。
@@ -4508,6 +4519,12 @@ local Config: Config = {
 
 	-- 拠点の耐久と制圧。範囲の中でその拠点の軍の下忍が倒れると耐久が減り、0 で相手の軍に制圧される。計算は Kyoten.luau にある
 	Kyoten = {
+		-- 伊賀1の仮版の道（上面 0.1）と広場（上面 0.15）の板を、0.03 と 0.05 へ下げる。体は当たり判定のある床（0）に立つので、
+		-- 板の分だけ足が埋まって見えた（#86 の PM判断 2026-11-02 17:42。全員・全拠点で同じ）。プレースの板は置いたままにする
+		YukaSage = {
+			Michi = 0.07,
+			Hiroba = 0.1,
+		},
 		-- 耐久の上限。今の所属の軍の名前で引く。全部のステージ（試験用ステージ Test も）で同じ（#134 の PM判断 2026-10-22 15:36）。
 		-- 10/21 19:45 の PM判断（本人の通常プレイの後の「耐久力80ぐらい。本陣はもっと多く。敵がサクサク倒せるようになった」）で
 		-- 伊賀1系の敵軍の拠点だけにしていた 80・120 を、味方軍の拠点とほかのステージにも広げた（前は 30・50）。

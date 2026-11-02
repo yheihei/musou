@@ -208,7 +208,8 @@ KyotenService.BAN_ATTRIBUTE = "Ban"
 -- 足が光る層に沈んで見え、厚み 0.1・浮かせ 0.05・透明度 0.85 で足が見えて赤と青も分かった。表示だけの値で、範囲の判定は目印で決める）。
 -- 2026-11-01 に、地面の一番高い面から浮かせる形にして（下の MARKER_SAGASU_*）、厚み 0.05・浮かせ 0.02 にした。伊賀1の広場の板
 -- （上面 0.15）の上に厚み 0.1・浮かせ 0.05 で敷くと、体は当たり判定のある床（0）に立つので、靴が 0.2〜0.3 の板の中で青く見えた
-local MARKER_THICKNESS = 0.05
+-- 2026-11-02 に、敵の本陣で足が赤い面に埋まって見える本人の報告（#86）から、厚み 0.01 にして、飾りの床も下げた（yukaSageru）
+local MARKER_THICKNESS = 0.01
 local MARKER_UKI = 0.02
 local MARKER_TRANSPARENCY = 0.85
 -- 板を敷く高さを決めるために地面の面を探す、範囲の中の間隔と、目印の下の面からの上下の幅（スタッド）。この幅の中の一番高い面
@@ -216,6 +217,9 @@ local MARKER_TRANSPARENCY = 0.85
 -- 敷いた板の上面 0.15 と重なり、縞とまだらに見えた。幅より高い柵・箱・建物は数えず、板はその中を通す）
 local MARKER_SAGASU_KANKAKU = 4
 local MARKER_SAGASU_HABA = 0.5
+-- 区画の飾りのフォルダの名前（tools/place/iga1_kari.luau の KAZARI）と、下げた板に付ける Attribute の名前
+local KAZARI_FOLDER = "KariSenjo"
+local YUKA_SAGETA = "YukaSageta"
 
 -- 出撃したプレイヤーの軍
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
@@ -428,6 +432,24 @@ local function jimenTakasaOf(entry: Entry, soko: number): { number }
 		end
 	end
 	return takasa
+end
+
+-- 区画の飾りの床（道と広場の板）を Config の高さだけ下げる。当たり判定の無い板で、体はその下の床に立つので、板の分だけ足が埋まって
+-- 見える（#86）。同じサーバーで出撃し直しても下げ直さない。板の無い区画では何もしない。プレースの板は置いたまま
+local function yukaSageru(kukaku: Instance)
+	local kazari = kukaku:FindFirstChild(KAZARI_FOLDER)
+	if not kazari then
+		return
+	end
+	for name, sage in Config.Kyoten.YukaSage do
+		local ban = kazari:FindFirstChild(name)
+		for _, part in if ban then ban:GetChildren() else {} do
+			if part:IsA("BasePart") and not part.CanCollide and not part:GetAttribute(YUKA_SAGETA) then
+				part:SetAttribute(YUKA_SAGETA, true)
+				part.CFrame -= Vector3.new(0, sage, 0)
+			end
+		end
+	end
 end
 
 -- 拠点の範囲に軍の色の板を敷く。名前と耐久の名札は、クライアント（LabelSentakuController）が選んで出す
@@ -1488,6 +1510,9 @@ local function onStarted(info: StageService.StartInfo)
 	haichi = loaded
 	local stage = Stages.get(info.stageId)
 	stageKukaku = if stage then KukakuService.get(stage.kukaku) else nil
+	if stageKukaku then
+		yukaSageru(stageKukaku)
+	end
 	local names: { [string]: string } = {}
 	for _, kyoten in (Haichi.get(info.stageId) :: Haichi.Haichi).kyoten do
 		if kyoten.name then

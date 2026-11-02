@@ -3,7 +3,10 @@
 -- 走っている間と空中は腕だけの構えを流す。行動のモーションは優先度が上（Action）なので、行動の間は隠れ、終わると構えに戻る。
 -- 刃の向きが逆の構え（金鬼の担ぎと引きずり）は、そのまま合成すると刃が体の前を大回りして床へ入るので、間に中継の姿（Naka）を通す。
 -- 構えの無い武器種と R15 の体には何もしない
+-- 空中の間は、標準のジャンプと落下の上に両手が体の横にある姿を重ねる（Motions.kuchuShiseiContentOf）。優先度は待機の構えと
+-- 走りの構えより下（Idle）なので、石舟斎の右腕は走りの構えのまま。金鬼には重ねない。自分の Animator で流すので、ほかの人にも見える
 
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -53,6 +56,43 @@ local function waitBoneBody(character: Model): boolean
 	return false
 end
 
+-- 空中の間だけ空中の姿を重ねる。着地したらすぐに止めず、標準の落下が待機か走りへ移り終わってから戻す
+local function watchKuchu(character: Model, humanoid: Humanoid, animator: Animator, content: string)
+	local section = Config.Kamae
+	local animation = Instance.new("Animation")
+	animation.AnimationId = content
+	task.spawn(function()
+		ContentProvider:PreloadAsync({ animation })
+	end)
+	local track = animator:LoadAnimation(animation)
+	track.Priority = Enum.AnimationPriority.Idle
+	track.Looped = true
+	local playing = false
+	local landedAt: number? = nil
+	local connection: RBXScriptConnection
+	connection = RunService.Heartbeat:Connect(function()
+		if not character.Parent or humanoid.Health <= 0 then
+			connection:Disconnect()
+			track:Stop(section.KuchuFadeOut)
+			return
+		end
+		local state = humanoid:GetState()
+		if state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall then
+			landedAt = nil
+			if not playing then
+				playing = true
+				track:Play(section.KuchuFadeIn)
+			end
+		elseif playing then
+			landedAt = landedAt or os.clock()
+			if os.clock() - (landedAt :: number) >= section.KuchuHold then
+				playing = false
+				track:Stop(section.KuchuFadeOut)
+			end
+		end
+	end)
+end
+
 local function watch(character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	local animator = humanoid and humanoid:WaitForChild("Animator", 10) :: Animator?
@@ -63,6 +103,10 @@ local function watch(character: Model)
 	-- 出現と同じ瞬間に流したトラックはすぐ破棄される（Stopped の後に Destroying。2026-11-02 の Studio。1 コマ後からは残る）
 	task.wait()
 	local characterId = characterIdOf(character)
+	local kuchu = Motions.kuchuShiseiContentOf(characterId)
+	if kuchu then
+		watchKuchu(character, humanoid, animator, kuchu)
+	end
 	local tests = MotionPlayer.tests()
 	local tachi = Motions.kamaeContentOf(tests, characterId, "Tachi")
 	local hashiri = Motions.kamaeContentOf(tests, characterId, "Hashiri")

@@ -1871,6 +1871,16 @@ test("中継の姿は金鬼だけが持ち、一時 ID は先に使う（#141）
 	expect(Motions.kamaeContentOf(tests, "KanaOni", "Naka")).toBe(content)
 end)
 
+test("空中の姿は刃・酉花・石舟斎だけで、金鬼と武器種の無い人は標準のまま", function()
+	local content = `rbxassetid://{Motions.KuchuShisei}`
+	expect(Motions.kuchuShiseiContentOf("Jin")).toBe(content)
+	expect(Motions.kuchuShiseiContentOf("Torika")).toBe(content)
+	expect(Motions.kuchuShiseiContentOf("Sekishusai")).toBe(content)
+	expect(Motions.kuchuShiseiContentOf("KanaOni")).toBe(nil)
+	expect(Motions.kuchuShiseiContentOf("ShikenJonin1")).toBe(nil)
+	expect(Motions.kuchuShiseiContentOf("Inai")).toBe(nil)
+end)
+
 test("打つコマはどれも早い順に区間の中にある", function()
 	for _, slot in Motions.meshySlots() do
 		local source = slot.source

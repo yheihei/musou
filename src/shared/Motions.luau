@@ -774,6 +774,22 @@ Motions.KamaeClips = {
 	Zanbato = { Tachi = 1225, Hashiri = 1227, Naka = 1228 },
 } :: { [string]: Kamae }
 
+-- 骨の体の空中の姿（#141 の PM判断 2026-11-02 17:42）。Ninja パックの待機の1コマで、両手が体の横にある。公開済みのカタログの
+-- アニメーションで、新しい公開は要らない。標準のジャンプと落下は、手が頭の高さから背中へ回り、着地で胴を通って戻る。
+-- 武器種を KUCHU_SHISEI_NASHI に置くと標準のまま（金鬼は本人の確認で腕に問題なし。#141 の PM判断 2026-11-02 17:45）
+Motions.KuchuShisei = 10921156883
+Motions.KUCHU_SHISEI_NASHI = { Zanbato = true } :: { [string]: boolean }
+
+-- キャラクター characterId の骨の体の空中の姿の Animation.AnimationId の文字列。武器種の無い人と標準のままの武器種は nil
+function Motions.kuchuShiseiContentOf(characterId: string): string?
+	local character = Characters.get(characterId)
+	local bukishu = if character then character.bukishu else nil
+	if not bukishu or Motions.KUCHU_SHISEI_NASHI[bukishu] then
+		return nil
+	end
+	return Motions.contentOf(Motions.KuchuShisei)
+end
+
 -- 武器種の取得元 sources の行のクリップから、骨の体の ID の一覧を作る。公開していないクリップの項目は 0
 local function boneMotionsOf(sources: BukishuSources): BukishuMotions
 	local function idOf(source: MeshySource): number
