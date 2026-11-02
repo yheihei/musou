@@ -6,6 +6,7 @@
 -- 当たり判定のある見た目（秘計の落石の岩など）は CanQuery が効かないので、タグ NotGround（IGNORE_TAG）を付けて除く。
 -- 再出撃の足場の検査（#117）のために、真上から下へ並ぶ面の一覧（surfacesAt）と、箱の中に物が無いか（isClear）も返す。
 -- 足場の高さが分かっている場所には、その近くだけを探して立たせる（placeCharacterNear。上の屋根や柵に当てない）。
+-- 足もとの半球の判定と見た目は、同じ足もと（ashimotoOf）を使う。
 -- 地面が無い（奈落の上）かは、警告を出さずに hasGroundAt で確かめる
 
 local CollectionService = game:GetService("CollectionService")
@@ -23,6 +24,11 @@ local RAY_TOP = 1000
 local RAY_LENGTH = 2000
 -- キャラクターに当たって除外し直す回数の上限
 local MAX_RETRIES = 8
+-- 足もとを探す範囲（体の中心の上と下。スタッド）。ジャンプの頂点（高さ 7.2 と立つ高さ約 3）からも地面に届く長さ。
+-- 見つからないときは体の中心から ASHIMOTO_SAGE 下げる
+local ASHIMOTO_UE = 2
+local ASHIMOTO_SHITA = 20
+local ASHIMOTO_SAGE = 3
 
 local function characterOf(part: BasePart): Model?
 	local model = part:FindFirstAncestorOfClass("Model")
@@ -127,6 +133,13 @@ function Ground.heightNear(x: number, z: number, y: number, above: number, below
 	local result =
 		Ground.raycast(Vector3.new(x, y + above, z), Vector3.new(0, -(above + below), 0), Ground.excludedOf(), true)
 	return if result then result.Position.Y else nil
+end
+
+-- 体の中心 position の足もと（真下の地面の位置）。足もとの半球の判定の原点と、その見た目の中心に使う。
+-- 地面が見つからなければ体の中心から下げた位置（警告は出さない）
+function Ground.ashimotoOf(position: Vector3): Vector3
+	local y = Ground.heightNear(position.X, position.Z, position.Y, ASHIMOTO_UE, ASHIMOTO_SHITA)
+	return Vector3.new(position.X, y or position.Y - ASHIMOTO_SAGE, position.Z)
 end
 
 -- Humanoid を持つモデルを、高さ y の近くの地面（heightNear）に足が付く高さで (x, z) に置く。

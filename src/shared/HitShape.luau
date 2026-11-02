@@ -1,5 +1,5 @@
 --!strict
--- 攻撃判定の形。前方の箱・扇・球・直線・輪と、判定の原点・対象の位置から当たった対象を求める。
+-- 攻撃判定の形。前方の箱・扇・球・直線・輪・半球と、判定の原点・対象の位置から当たった対象を求める。
 -- 位置は vector（Roblox では Vector3 と同じ値）で受け取り、Instance には触らない。
 -- 部隊データの下忍の位置にも、個体の位置にも同じ関数を使う。
 --
@@ -7,6 +7,9 @@
 -- - 対象は半径を持つ円柱として扱い、半径の分だけ形からはみ出していても当てる
 -- - 直線は飛び道具用。前へ進んだ距離を速さで割った秒数を、当たるまでの時間差として返す
 -- - 輪は原点を中心に、水平の距離が内側と外側の半径の間に入る対象に当てる（向きは見ない。金遁の外へ広がる輪）
+-- - 半球は原点を平らな面の中心（足もと）とし、原点からの3次元の距離が半径の内で、原点より上の対象に当てる（向きは見ない。
+--   無刀取り。円柱と違い、頭上の縁の角には当たらない）。原点は呼ぶ側が足もとへ下げて渡す（Ground.ashimotoOf）。
+--   対象の半径の分だけ、距離の外と足もとの下へはみ出していても当てる
 -- - 技の形は Config.luau の ShapeDef で書き、fromDef でこの形にする
 
 local Config = require("./Config")
@@ -49,7 +52,12 @@ export type Ring = {
 	height: number,
 }
 
-export type Shape = Box | Sector | Sphere | Line | Ring
+export type Hemisphere = {
+	kind: "Hemisphere",
+	radius: number,
+}
+
+export type Shape = Box | Sector | Sphere | Line | Ring | Hemisphere
 
 -- 判定の原点。look は向きで、水平成分だけを使う
 export type Origin = {
@@ -66,7 +74,7 @@ export type Target<T> = {
 
 export type Hit<T> = {
 	ref: T,
-	-- 原点からの距離。箱と直線は前への距離、扇と輪は水平の距離、球は直線距離
+	-- 原点からの距離。箱と直線は前への距離、扇と輪は水平の距離、球と半球は直線距離
 	distance: number,
 	-- 当たるまでの時間差（秒）。直線以外は 0
 	delay: number,
@@ -105,6 +113,8 @@ function HitShape.fromDef(def: Config.ShapeDef, defaultHeight: number): Shape
 		return { kind = "Sphere", radius = def.Radius :: number }
 	elseif def.Kind == "Ring" then
 		return { kind = "Ring", inner = def.Inner or 0, outer = def.Radius :: number, height = height }
+	elseif def.Kind == "Hemisphere" then
+		return { kind = "Hemisphere", radius = def.Radius :: number }
 	end
 	return { kind = "Line", length = def.Length :: number, width = def.Width :: number, speed = def.Speed :: number }
 end
@@ -126,6 +136,10 @@ function HitShape.test(shape: Shape, origin: Origin, position: vector, radius: n
 	if shape.kind == "Sphere" then
 		local distance = vector.magnitude(position - origin.position)
 		return distance <= shape.radius + r, distance
+	elseif shape.kind == "Hemisphere" then
+		local offset = position - origin.position
+		local distance = vector.magnitude(offset)
+		return distance <= shape.radius + r and offset.y >= -r, distance
 	end
 
 	local forward, side, up = localOf(origin, position)

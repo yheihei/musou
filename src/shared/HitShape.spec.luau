@@ -101,6 +101,63 @@ test("球は向きによらず半径以内に当たる", function()
 	expect(inside(SPHERE, ORIGIN, v(9, 0, 0), 1)).toBe(true)
 end)
 
+local HEMISPHERE: HitShape.Shape = { kind = "Hemisphere", radius = 20 }
+
+test("半球は向きによらず、足もとの原点から半径以内の上に当たる", function()
+	for _, look in { v(0, 0, -1), v(1, 0, 0), v(0, 0, 1) } do
+		local origin: HitShape.Origin = { position = v(0, 0, 0), look = look }
+		expect(inside(HEMISPHERE, origin, v(19, 3, 0))).toBe(true)
+		expect(inside(HEMISPHERE, origin, v(0, 3, -19))).toBe(true)
+		expect(inside(HEMISPHERE, origin, v(-10, 10, 10))).toBe(true)
+		expect(inside(HEMISPHERE, origin, v(0, 20, 0))).toBe(true)
+	end
+end)
+
+test("半球の縁ちょうどは当たり、外は当たらない", function()
+	expect(inside(HEMISPHERE, ORIGIN, v(20, 0, 0))).toBe(true)
+	expect(inside(HEMISPHERE, ORIGIN, v(20.01, 0, 0))).toBe(false)
+	expect(inside(HEMISPHERE, ORIGIN, v(0, 20.01, 0))).toBe(false)
+	expect(inside(HEMISPHERE, ORIGIN, v(12, 16, 0))).toBe(true)
+	expect(inside(HEMISPHERE, ORIGIN, v(12.1, 16.1, 0))).toBe(false)
+end)
+
+test("半球は頭上の縁の角に当たらない（同じ半径と高さの円柱なら当たる所）", function()
+	local cylinder: HitShape.Shape = { kind = "Sector", radius = 20, angle = 360, height = 40 }
+	local kado = v(16, 16, 0)
+	expect(inside(cylinder, ORIGIN, kado)).toBe(true)
+	expect(inside(HEMISPHERE, ORIGIN, kado)).toBe(false)
+end)
+
+test(
+	"半球は足もとの下に当たらず、対象の半径の分だけはみ出していても当たる",
+	function()
+		expect(inside(HEMISPHERE, ORIGIN, v(5, -0.01, 0))).toBe(false)
+		expect(inside(HEMISPHERE, ORIGIN, v(5, -2, 0))).toBe(false)
+		expect(inside(HEMISPHERE, ORIGIN, v(5, -2, 0), 2)).toBe(true)
+		expect(inside(HEMISPHERE, ORIGIN, v(5, -2.01, 0), 2)).toBe(false)
+		expect(inside(HEMISPHERE, ORIGIN, v(21, 0, 0))).toBe(false)
+		expect(inside(HEMISPHERE, ORIGIN, v(21, 0, 0), 1)).toBe(true)
+		expect(inside(HEMISPHERE, ORIGIN, v(0, 21, 0), 1)).toBe(true)
+	end
+)
+
+test("半球の距離は3次元の距離で、近い順に返す", function()
+	local hits = HitShape.query(HEMISPHERE, ORIGIN, {
+		{ ref = "ue", position = v(0, 15, 0) },
+		{ ref = "soba", position = v(3, 4, 0) },
+		{ ref = "soto", position = v(18, 18, 0) },
+	})
+	expect(#hits).toBe(2)
+	expect(hits[1].ref).toBe("soba")
+	expect(hits[1].distance).toBeNear(5)
+	expect(hits[1].delay).toBe(0)
+	expect(hits[2].ref).toBe("ue")
+end)
+
+test("Config の半球は半径だけで作る", function()
+	expect(HitShape.fromDef({ Kind = "Hemisphere", Radius = 24 }, 4)).toEqual({ kind = "Hemisphere", radius = 24 })
+end)
+
 local LINE: HitShape.Shape = { kind = "Line", length = 40, width = 2, speed = 80 }
 
 test("直線は前方の細い範囲に当たる", function()

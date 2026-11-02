@@ -134,11 +134,11 @@ function Furinuki.yakuOf(shime: boolean?, kaeshi: boolean?): Config.FurinukiHade
 	return if shime then yaku.Shime else yaku.Ren
 end
 
--- 判定の形の届く距離（箱は奥行き、扇と球は半径、輪は外側の半径）。直線（飛び道具）は弧を出さないので nil
+-- 判定の形の届く距離（箱は奥行き、扇と球と半球は半径、輪は外側の半径）。直線（飛び道具）は弧を出さないので nil
 function Furinuki.todokuOf(shape: HitShape.Shape): number?
 	if shape.kind == "Box" then
 		return shape.range
-	elseif shape.kind == "Sector" or shape.kind == "Sphere" then
+	elseif shape.kind == "Sector" or shape.kind == "Sphere" or shape.kind == "Hemisphere" then
 		return shape.radius
 	elseif shape.kind == "Ring" then
 		return shape.outer

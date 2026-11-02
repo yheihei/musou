@@ -1114,34 +1114,38 @@ local SNAPSHOT = {
 				},
 			},
 			MutoDori = {
-				Startup = 0.3,
-				Active = 1.1,
-				Recovery = 0.35,
+				Startup = 0.2,
+				Active = 1.25,
+				Recovery = 0.3,
 				CancelFrom = 1.75,
 				Advance = 0,
 				Interrupt = true,
 				Hits = {
 					{
-						Shape = { Kind = "Sector", Radius = 12, Angle = 360, Height = 10 },
-						Power = 2,
+						Shape = { Kind = "Hemisphere", Radius = 15 },
+						Power = 1.6,
 						Reaction = "Launch",
-						Knockback = 45,
+						Knockback = 30,
+						Mitame = "Hankyu",
 					},
 					{
-						Shape = { Kind = "Sector", Radius = 18, Angle = 360, Height = 30 },
-						Delay = 0.25,
-						Repeat = 5,
-						Interval = 0.14,
-						Power = 1.2,
+						Shape = { Kind = "Hemisphere", Radius = 24 },
+						Delay = 0.13,
+						Repeat = 9,
+						Interval = 0.11,
+						Power = 0.8,
 						Reaction = "Flinch",
+						Oshi = 0,
 						Knockback = 5,
+						Mitame = "Hankyu",
 					},
 					{
-						Shape = { Kind = "Sector", Radius = 18, Angle = 360, Height = 30 },
-						Delay = 1,
-						Power = 4,
+						Shape = { Kind = "Hemisphere", Radius = 24 },
+						Delay = 1.2,
+						Power = 3.2,
 						Reaction = "Knockback",
 						Knockback = 60,
+						Mitame = "Hankyu",
 					},
 				},
 			},
@@ -2950,6 +2954,7 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Furinuki.Waza.Zanbato = Config.Furinuki.Waza.Zanbato
 	SNAPSHOT.Furinuki.Hade.BukishuIro = Config.Furinuki.Hade.BukishuIro
 	SNAPSHOT.KameraYure = Config.KameraYure
+	SNAPSHOT.MutoDoriMitame = Config.MutoDoriMitame
 	SNAPSHOT.Kamae = Config.Kamae
 	SNAPSHOT.KuchuUde = Config.KuchuUde
 	SNAPSHOT.Kyoten.YukaSage = Config.Kyoten.YukaSage

@@ -1,6 +1,7 @@
 --!strict
 local ActionState = require("./ActionState")
 local Config = require("./Config")
+local HitShape = require("./HitShape")
 local Trajectory = require("./Trajectory")
 local testkit = require("@testkit")
 
@@ -224,31 +225,71 @@ local function simulate(
 	return result
 end
 
+-- 足もとの半球の判定（足もとは原点、地面は 0）。敵の中心が (x, y) にいて、体の水平の半径が radius なら当たるか
+local function hankyuNiHairu(shape: Config.ShapeDef, x: number, y: number, radius: number): boolean
+	local origin: HitShape.Origin = { position = v(0, 0, 0), look = v(0, 0, -1) }
+	local inside = HitShape.test(HitShape.fromDef(shape, Config.Hitbox.Height), origin, v(x, y, 0), radius)
+	return inside
+end
+
+-- 足もとの半径 hankei の半球に、高さ standHeight で立つ敵が当たる一番遠い水平の距離
+local function fuchiOf(hankei: number, standHeight: number, radius: number): number
+	local soto = hankei + radius
+	return math.sqrt(soto * soto - standHeight * standHeight)
+end
+
 test(
-	"無刀取りの空中への斬撃は、打ち上げた敵が着地する前に段数のすべてが判定の高さの中で届く",
+	"無刀取りの連斬と最後の一撃は、打ち上げた敵が半球の外へ抜けず、段数のすべてが空中の敵に届く",
 	function()
 		local timeline = Config.Ougi.Timelines.MutoDori
 		local hits = timeline.Hits :: { Config.HitDef }
-		local launch, aerial = hits[1], hits[2]
-		-- 下忍（立つ高さ 3）と、反応を弱める上忍（体が大きく、立つ高さ 4.2）を、すぐそばと打ち上げの円の縁に置く
-		local cases = {
-			{ standHeight = 3, scale = 1, startX = 2 },
-			{ standHeight = 3, scale = 1, startX = launch.Shape.Radius :: number },
-			{ standHeight = 4.2, scale = Config.EnemyReaction.JoninScale, startX = 2 },
-			{ standHeight = 4.2, scale = Config.EnemyReaction.JoninScale, startX = launch.Shape.Radius :: number },
-		}
-		for _, case in cases do
-			local results = simulate(timeline, case.standHeight, case.scale, case.startX)
-			-- 打ち上げ 1 回、空中への斬撃 Repeat 回、最後の一撃 1 回
-			expect(#results).toBe(1 + (aerial.Repeat or 1) + 1)
-			for index = 2, #results do
-				local item = results[index]
-				expect(item.airborne).toBe(true)
-				-- 技を出す人（原点に、敵と同じ高さで立つ）の判定の円柱の中に敵がいる（外へ流れても届く）
-				expect(math.abs(item.y - case.standHeight) <= (aerial.Shape.Height :: number) / 2).toBe(true)
-				expect(math.abs(item.x) <= (aerial.Shape.Radius :: number)).toBe(true)
+		local launch, ren, shime = hits[1], hits[2], hits[3]
+		-- 下忍（立つ高さ 3）と、反応を弱める上忍（立つ高さ 4.2）を、すぐそばと打ち上げの半球の縁に置く。体の半径は 0〜2 で確かめる
+		for _, radius in { 0, 1, 2 } do
+			local launchRadius = launch.Shape.Radius :: number
+			local cases = {
+				{ standHeight = 3, scale = 1, startX = 2 },
+				{ standHeight = 3, scale = 1, startX = fuchiOf(launchRadius, 3, radius) },
+				{ standHeight = 4.2, scale = Config.EnemyReaction.JoninScale, startX = 2 },
+				{
+					standHeight = 4.2,
+					scale = Config.EnemyReaction.JoninScale,
+					startX = fuchiOf(launchRadius, 4.2, radius),
+				},
+			}
+			for _, case in cases do
+				local results = simulate(timeline, case.standHeight, case.scale, case.startX)
+				-- 打ち上げ 1 回、連斬 Repeat 回、最後の一撃 1 回
+				expect(#results).toBe(1 + (ren.Repeat or 1) + 1)
+				expect(hankyuNiHairu(launch.Shape, results[1].x, results[1].y, radius)).toBe(true)
+				for index = 2, #results do
+					local item = results[index]
+					expect(item.airborne).toBe(true)
+					local shape = if index == #results then shime.Shape else ren.Shape
+					expect(hankyuNiHairu(shape, item.x, item.y, radius)).toBe(true)
+				end
 			end
 		end
+	end
+)
+
+test(
+	"無刀取りの打ち上げの外の敵は、押し戻されずに地上で連斬と最後の一撃を全部受ける",
+	function()
+		local timeline = Config.Ougi.Timelines.MutoDori
+		local hits = timeline.Hits :: { Config.HitDef }
+		local launch, ren, shime = hits[1], hits[2], hits[3]
+		expect(ren.Reaction).toBe("Flinch")
+		expect(ren.Oshi).toBe(0)
+		-- ドームの縁の敵は打ち上げに当たらず、連斬と最後の一撃の半径の中にいる
+		for _, radius in { 0, 1, 2 } do
+			local x = fuchiOf(ren.Shape.Radius :: number, 3, radius) - 0.01
+			expect(hankyuNiHairu(launch.Shape, x, 3, radius)).toBe(false)
+			expect(hankyuNiHairu(ren.Shape, x, 3, radius)).toBe(true)
+			expect(hankyuNiHairu(shime.Shape, x, 3, radius)).toBe(true)
+		end
+		-- 打ち上げの判定は連斬より小さい（打ち上げをドーム全部に広げると、縁の敵が外へ流れて連斬が空振りする）
+		expect((launch.Shape.Radius :: number) < (ren.Shape.Radius :: number)).toBe(true)
 	end
 )
 

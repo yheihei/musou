@@ -78,10 +78,10 @@ export type Reaction = "None" | "Flinch" | "Knockback" | "Launch" | "Kizetsu"
 
 -- 攻撃判定の形。HitShape.luau の形に直して使う。Kind ごとに使う寸法（スタッド）が違う
 -- Box は Range・Width・Height、Sector は Radius・Angle（度）・Height、Sphere は Radius、
--- Line は Length・Width・Speed（スタッド/秒）、Ring は Inner（内側の半径。省くと 0）・Radius（外側の半径）・Height。
--- Height を省くと Hitbox 節の Height を使う
+-- Line は Length・Width・Speed（スタッド/秒）、Ring は Inner（内側の半径。省くと 0）・Radius（外側の半径）・Height、
+-- Hemisphere は Radius（足もとを平らな面の中心にした半球）。Height を省くと Hitbox 節の Height を使う
 export type ShapeDef = {
-	Kind: "Box" | "Sector" | "Sphere" | "Line" | "Ring",
+	Kind: "Box" | "Sector" | "Sphere" | "Line" | "Ring" | "Hemisphere",
 	Range: number?,
 	Width: number?,
 	Height: number?,
@@ -98,8 +98,10 @@ export type ShapeDef = {
 -- 振り抜きの弧を出す（手足と出す間は Kiseki.luau、弧と光は Furinuki.luau と Furinuki 節、描くのは KisekiController）。
 -- 手足を動かすモーションの無い体（Kiseki.ugokuOf）には出さず、サーバーが仮エフェクトを出す。
 -- Kemuri は煙玉の炸裂（球だけ）、Shogeki は地面に広がる衝撃の輪（球だけ）で、どちらもサーバーの Combat/Vfx が判定の半径に
--- 合わせて描く（#49 の PM判断 2026-10-30 15:45 の4）
-export type Mitame = "Shuriken" | "Kiseki" | "Kemuri" | "Shogeki"
+-- 合わせて描く（#49 の PM判断 2026-10-30 15:45 の4）。
+-- Hankyu は足もとの半球（半球だけ）で、サーバーは何も描かず、クライアントが判定の半径のドームと判定の時刻に走る斬撃の弧を描く
+-- （形と予定は MutoDoriMitame.luau と MutoDoriMitame 節、描くのは MutoDoriController。#141 #106 の PM判断 2026-11-02 17:53）
+export type Mitame = "Shuriken" | "Kiseki" | "Kemuri" | "Shogeki" | "Hankyu"
 
 -- 技の判定1つ。発生（Startup）から Delay 秒後に出て、Repeat 回を Interval 秒ごとに繰り返す
 export type HitDef = {
@@ -398,6 +400,57 @@ export type TemaeTomeiSection = {
 	Tomeido: number,
 	Hayasa: number,
 	Kankaku: number,
+}
+
+-- 無刀取りの見た目の弧の種類ごとの値。Haba は芯の太さ、KasaHaba は外の光の太さ（どちらもスタッド）、Nokori は走り出してから消えるまでの秒
+export type MutoDoriKoDef = {
+	Haba: number,
+	KasaHaba: number,
+	Nokori: number,
+}
+
+export type MutoDoriMitameSection = {
+	Mune: number,
+	WaAge: number,
+	Hashiri: number,
+	Okure: number,
+	KoMax: number,
+	OtoKankaku: number,
+	Chikai: number,
+	ChikaiHaba: number,
+	ShinIro: { number },
+	KasaIro: { number },
+	ShinToumei: number,
+	KasaToumei: number,
+	Ren: MutoDoriKoDef & {
+		Kazu: number,
+		Kaikaku: number,
+		Kaiten: number,
+		Hankei: { number },
+		Keisha: { number },
+	},
+	Uchiage: MutoDoriKoDef & {
+		WaKazu: number,
+		NoboriKazu: number,
+		NoboriKakudo: number,
+	},
+	Shime: MutoDoriKoDef & {
+		WaKazu: number,
+	},
+	Dome: {
+		Hone: number,
+		Takasa: { number },
+		Wakazu: number,
+		Haba: number,
+		Toumei: number,
+		Iro: { number },
+		Hajime: number,
+		Akarusa: number,
+		AkarusaByo: number,
+		Kie: number,
+	},
+	Kara: { Toumei: number, Iro: { number } },
+	Yuka: { Toumei: number, Age: number, Atsumi: number, Iro: { number } },
 }
 
 export type KameraYureSection = {
@@ -1577,6 +1630,7 @@ export type Config = {
 	Hitbox: HitboxSection,
 	Hibana: HibanaSection,
 	KameraYure: KameraYureSection,
+	MutoDoriMitame: MutoDoriMitameSection,
 	TemaeTomei: TemaeTomeiSection,
 	Kamae: KamaeSection,
 	KuchuUde: KuchuUdeSection,
@@ -2928,37 +2982,50 @@ local Config: Config = {
 					},
 				},
 			},
-			-- 石舟斎の無刀取り。短く構えてから周りを打ち上げ、空中の敵へ斬撃を重ね、最後の一撃で吹き飛ばす。
-			-- 空中への斬撃の段数は2つ目の判定の Repeat。高さ 30・半径 18 の円柱で、打ち上げて外へ流れた敵にも届かせる
+			-- 石舟斎の無刀取り。その場で周りを斬り刻む足もとの半球（#141 #106 の PM判断 2026-11-02 17:53。本人のイメージは「大きめの
+			-- 半球状の範囲を、その場で猛烈に斬り刻む」。値は開発の仮の値で、遊んで確かめた値ではない）。見た目のドームは判定の半径
+			-- そのもの（MutoDoriMitame.luau）。倍率の合計 12 と全体の 1.75 秒は前の円柱の版と同じ（上忍と首領への総ダメージは変えない）。
+			-- 半径は前の円柱の 18 より大きい 24（金遁の締めの 26 の少し内）で、下忍は打ち上げの内なら 2 回目（0.33 秒）、外でも 3 回目
+			-- （0.55 秒）で倒れる（体力 30・攻撃 13。前は 0.55 秒と 0.69 秒）。
+			-- 1つ目は打ち上げ。周りの内側（半径 15）だけを打ち上げる。打ち上げの横の初速は 30 × LaunchDrift = 4.5、空中の連斬の
+			-- 浮かせ直し（AirLift 16・AirDrift 3）で 0.11 秒ごとに約 1.03 上がり 0.33 外へ流れるので、最後の一撃の時に打ち上げた敵は
+			-- 元の位置から外へ約 3.8、足もとから高さ約 15 に来る。半径 24 の中に残る元の水平の距離は √(24² − 15²) − 3.8 ≒ 14.9 で、
+			-- 半径 15 の内（足もとからの距離で測るので水平は 14.7 まで）が収まる。打ち上げをドーム全部に広げると縁の敵は外へ抜けるので、
+			-- 外側（半径 15〜24）の敵は打ち上げず、Oshi 0 で押し戻さずに地上でのけぞらせて斬り続ける（Trajectory.spec.luau で確かめる）。
+			-- 2つ目は連斬。ドーム全部へ 0.11 秒ごとに当て、判定ごとに弧が走る。3つ目は最後の一撃で、少し間を空けて全部を吹き飛ばす
 			MutoDori = {
-				Startup = 0.3,
-				Active = 1.1,
-				Recovery = 0.35,
+				Startup = 0.2,
+				Active = 1.25,
+				Recovery = 0.3,
 				CancelFrom = 1.75,
 				Advance = 0,
 				Interrupt = true,
 				Hits = {
 					{
-						Shape = { Kind = "Sector", Radius = 12, Angle = 360, Height = 10 },
-						Power = 2,
+						Shape = { Kind = "Hemisphere", Radius = 15 },
+						Power = 1.6,
 						Reaction = "Launch",
-						Knockback = 45,
+						Knockback = 30,
+						Mitame = "Hankyu",
 					},
 					{
-						Shape = { Kind = "Sector", Radius = 18, Angle = 360, Height = 30 },
-						Delay = 0.25,
-						Repeat = 5,
-						Interval = 0.14,
-						Power = 1.2,
+						Shape = { Kind = "Hemisphere", Radius = 24 },
+						Delay = 0.13,
+						Repeat = 9,
+						Interval = 0.11,
+						Power = 0.8,
 						Reaction = "Flinch",
+						Oshi = 0,
 						Knockback = 5,
+						Mitame = "Hankyu",
 					},
 					{
-						Shape = { Kind = "Sector", Radius = 18, Angle = 360, Height = 30 },
-						Delay = 1,
-						Power = 4,
+						Shape = { Kind = "Hemisphere", Radius = 24 },
+						Delay = 1.2,
+						Power = 3.2,
 						Reaction = "Knockback",
 						Knockback = 60,
+						Mitame = "Hankyu",
 					},
 				},
 			},
@@ -3382,6 +3449,72 @@ local Config: Config = {
 		Tomeido = 0.8,
 		Hayasa = 4,
 		Kankaku = 0.1,
+	},
+
+	-- 無刀取りの見た目（#141 #106 の PM判断 2026-11-02 17:53。形と予定は MutoDoriMitame.luau、描くのはクライアントの MutoDoriController）。
+	-- 足もとの半球の判定と同じ半径のドームの輪郭を出し、判定ごとにその内側を斬撃の弧が走る。どれも自分の画面だけの部品で、複製しない。
+	-- 弧は芯と外の光の2層で、連斬の弧の円の中心は足もとから Mune の高さ、地面を回る輪は WaAge の高さ。走り出してから Hashiri 秒で先が端へ着き、尾が Okure 秒遅れて
+	-- 追い、消えるまで細くなる。部品は1回の奥義で先に作って使い回し、同時に走る弧は KoMax まで。カメラから Chikai より近い弧は
+	-- 太さを ChikaiHaba 倍まで細くする（手前の弧が画面を塞がない）。OtoKankaku は連斬の振りの音を鳴らす判定の間隔（回）。
+	-- Ren は連斬の弧で、判定ごとに Kazu 本を、Kaikaku 度開いて、Kaiten 度ずつ向きを回して（黄金角。周りに偏らない）、判定の半径に
+	-- 対する Hankei の割合の半径と、Keisha の度の傾きを順に使う。割合の上限は Mune と外の光の太さの半分を足して半径に収まる所まで。
+	-- Uchiage は打ち上げの弧で、打ち上げの半径の縁の地面を回る WaKazu 本と、下から斬り上げる NoboriKazu 本（NoboriKakudo 度まで）。
+	-- Shime は最後の一撃の弧で、地面を回る WaKazu 本と、頭上を越える2本。
+	-- Dome は輪郭で、縦の線 Hone 本（底から頂まで）と、Takasa の仰角（度）の輪を Wakazu 本に分けて描く。発生の間に大きさを Hajime
+	-- の割合から広げ、判定のたびに Akarusa の明るさから AkarusaByo 秒で戻し、最後の一撃から Kie 秒で消す。
+	-- Kara は外から見えるドームの面（足もとを中心にした球で、下の半分は地面に隠れる。内からは見えない）、Yuka は足もとの円の板。
+	-- 値は見た目の値で、画面で確かめた値ではない
+	MutoDoriMitame = {
+		Mune = 3.5,
+		WaAge = 0.4,
+		Hashiri = 0.07,
+		Okure = 0.03,
+		KoMax = 12,
+		OtoKankaku = 2,
+		Chikai = 12,
+		ChikaiHaba = 0.2,
+		ShinIro = { 245, 252, 255 },
+		KasaIro = { 90, 215, 225 },
+		ShinToumei = 0.05,
+		KasaToumei = 0.72,
+		Ren = {
+			Kazu = 3,
+			Kaikaku = 150,
+			Kaiten = 137.5,
+			Hankei = { 0.8, 0.55, 0.7, 0.45 },
+			Keisha = { 18, 64, 36, 80, 26, 52 },
+			Haba = 0.9,
+			KasaHaba = 2,
+			Nokori = 0.17,
+		},
+		Uchiage = {
+			WaKazu = 4,
+			NoboriKazu = 4,
+			NoboriKakudo = 75,
+			Haba = 1.2,
+			KasaHaba = 3,
+			Nokori = 0.2,
+		},
+		Shime = {
+			WaKazu = 4,
+			Haba = 1.6,
+			KasaHaba = 4,
+			Nokori = 0.3,
+		},
+		Dome = {
+			Hone = 8,
+			Takasa = { 1, 30, 60 },
+			Wakazu = 4,
+			Haba = 0.28,
+			Toumei = 0.35,
+			Iro = { 150, 235, 240 },
+			Hajime = 0.35,
+			Akarusa = 3,
+			AkarusaByo = 0.09,
+			Kie = 0.3,
+		},
+		Kara = { Toumei = 0.9, Iro = { 110, 220, 230 } },
+		Yuka = { Toumei = 0.88, Age = 0.1, Atsumi = 0.1, Iro = { 90, 215, 225 } },
 	},
 
 	-- 攻撃を当てたときのカメラの揺れ（#141 の PM判断 2026-11-01 16:07「金鬼は重さ」）。当てた本人の画面だけで、形は

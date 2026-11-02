@@ -47,6 +47,7 @@ local SpawnCameraController = require(Controllers:WaitForChild("SpawnCameraContr
 local GuardCameraController = require(Controllers:WaitForChild("GuardCameraController"))
 local KotaiFukaController = require(Controllers:WaitForChild("KotaiFukaController"))
 local NageShurikenController = require(Controllers:WaitForChild("NageShurikenController"))
+local MutoDoriController = require(Controllers:WaitForChild("MutoDoriController"))
 local HibanaController = require(Controllers:WaitForChild("HibanaController"))
 local KameraYureController = require(Controllers:WaitForChild("KameraYureController"))
 local TemaeTomeiController = require(Controllers:WaitForChild("TemaeTomeiController"))
@@ -111,6 +112,8 @@ KotaiFukaController.start()
 -- 手裏剣セットの投げた手裏剣（判定の見た目 Shuriken）を、行動の Attribute とサーバーの時間軸から自分の画面で飛ばす（#49）。
 -- 自分とほかのプレイヤーの分を描く。判定はサーバーだけが決める
 NageShurikenController.start()
+-- 石舟斎の無刀取り（判定の見た目 Hankyu）のドームと斬撃の弧を、行動の Attribute とサーバーの時間軸から自分の画面で描く（#141 #106）
+MutoDoriController.start()
 -- サーバーの命中の光と C4 の煙玉に書いた種類と位置から、命中の波紋（カメラへ向けた細い輪）を自分の画面で出す（#49）
 HibanaController.start()
 -- 重い武器を当てた本人のカメラを短く揺らす（KameraYure.luau）

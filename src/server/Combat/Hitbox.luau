@@ -1,11 +1,13 @@
 --!strict
 -- 攻撃判定を戦場の対象に当てる。形の計算は ReplicatedStorage.Shared.HitShape が持つ。
 -- ここは判定の原点を作り、デバッグ表示がオンなら判定の形を半透明のパーツで描く。
+-- 半球の原点は体の中心でなく足もと（Ground.ashimotoOf。クライアントの見た目の中心と同じ決め方）にする。
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ground = require(ReplicatedStorage.Shared.Ground)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 
 local Hitbox = {}
@@ -32,6 +34,14 @@ end
 -- root の位置と向きを判定の原点にする
 function Hitbox.originOf(root: BasePart): HitShape.Origin
 	return { position = root.Position, look = root.CFrame.LookVector }
+end
+
+-- 形 shape の判定の原点。半球は root の足もと、ほかの形は root の位置。向きは root の向き
+function Hitbox.originFor(shape: HitShape.Shape, root: BasePart): HitShape.Origin
+	if shape.kind == "Hemisphere" then
+		return { position = Ground.ashimotoOf(root.Position), look = root.CFrame.LookVector }
+	end
+	return Hitbox.originOf(root)
 end
 
 local function getDebugFolder(): Folder
@@ -76,7 +86,8 @@ local function drawShape(shape: HitShape.Shape, origin: HitShape.Origin)
 
 	if shape.kind == "Box" then
 		drawBar(position, forward, shape.range, shape.width, shape.height)
-	elseif shape.kind == "Sphere" then
+	elseif shape.kind == "Sphere" or shape.kind == "Hemisphere" then
+		-- 半球は足もとを中心にした球で描く（下の半分は地面に隠れる）
 		local diameter = shape.radius * 2
 		debugPart(Vector3.new(diameter, diameter, diameter), CFrame.new(position), Enum.PartType.Ball)
 	elseif shape.kind == "Sector" then

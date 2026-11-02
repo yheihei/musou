@@ -27,6 +27,8 @@
 --   そのときの行動・本数）はプレイヤーごとに OUGI_LOG_MAX 件まで覚え、窓口の DumpOugi で返す
 -- - 奥義は刃の火遁、酉花の毒手裏剣、石舟斎の無刀取り、金鬼の金遁。毒手裏剣は、当てた敵を毒にする
 --   （下忍の個体は EnemyService.poison、上忍と首領は JoninService.poison）
+-- - 無刀取りの判定は足もとの半球で、原点は判定を出すたびに体の足もとへ下げる（Hitbox.originFor）。判定の見た目 Hankyu は
+--   クライアントの MutoDoriController が描くので、ここは連斬の振りの音だけを鳴らす（#141 #106 の PM判断 2026-11-02 17:53）
 -- - 判定の見た目は技の仮エフェクト（Vfx.shape など）で描く。判定に見た目（Config.luau の判定の Mitame）があれば、代わりに
 --   Vfx.mitame で出す（#49 の PM判断 2026-10-30。今は手裏剣セットの手裏剣を投げる直線（3段目・5段目・C5・C6）で、判定1つにつき
 --   武器の手裏剣のモデルが1枚、判定の直線に沿って飛ぶ）。見た目だけで、判定の時刻・形・速さ・ダメージ・反応は変えない。
@@ -82,6 +84,7 @@ local Kanki = require(ReplicatedStorage.Shared.Kanki)
 local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
 local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
+local MutoDoriMitame = require(ReplicatedStorage.Shared.MutoDoriMitame)
 local OugiHatsudo = require(ReplicatedStorage.Shared.OugiHatsudo)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -172,7 +175,7 @@ local function colored(color: Color3): Draw
 	end
 end
 
--- 毒手裏剣と無刀取りの仮エフェクトの色
+-- 毒手裏剣と無刀取りの仮エフェクトの色（無刀取りの仮エフェクトは、判定の見た目 Hankyu を出せない形のときだけ）
 local POISON_COLOR = Color3.fromRGB(150, 230, 90)
 local MUTODORI_COLOR = Color3.fromRGB(220, 235, 255)
 
@@ -381,7 +384,7 @@ local function doHit(
 	label: string?
 )
 	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
-	local base = Hitbox.originOf(root)
+	local base = Hitbox.originFor(shape, root)
 	if look then
 		base = { position = base.position, look = look }
 	end
@@ -606,6 +609,20 @@ function CombatService.registerOugi(id: string, entry: OugiEntry)
 	ougiEntries[id] = entry
 end
 
+-- 無刀取りの連斬の振りの音を、時刻 t に始めた行動の決まった判定の時刻に鳴らす。それまでに別の行動へ移っていたら鳴らさない
+local function mutoDoriOto(player: Player, t: number, timeline: ActionState.Timeline)
+	local name = Sounds.bukishuOtoOf(bukishuNameOf(player), "Swing")
+	for _, at in MutoDoriMitame.otoOf(timeline) do
+		task.delay(at, function()
+			local _, startedAt = ActionService.current(player)
+			local root = getRoot(player)
+			if startedAt == t and root then
+				SoundPlayer.playAt(name, root)
+			end
+		end)
+	end
+end
+
 -- 使うキャラクターの奥義の ID とタイムライン。中身か技の無い奥義は nil
 local function ougiOf(player: Player): (string?, ActionState.Timeline?)
 	local character = Characters.get(PlayerService.getCharacterId(player))
@@ -750,8 +767,8 @@ function CombatService.start()
 		draw = colored(POISON_COLOR),
 		onHit = dokuWoTsukeru,
 	})
-	-- 石舟斎の無刀取り。周りを打ち上げ、空中の敵をまとめて斬る
-	CombatService.registerOugi("MutoDori", { draw = colored(MUTODORI_COLOR) })
+	-- 石舟斎の無刀取り。足もとの半球の中をその場で斬り刻み、最後に吹き飛ばす
+	CombatService.registerOugi("MutoDori", { draw = colored(MUTODORI_COLOR), perform = mutoDoriOto })
 	-- 金鬼の金遁。地面から金属の刃を突き出す輪を外へ広げる
 	CombatService.registerOugi("Kinton", { draw = Vfx.blades })
 

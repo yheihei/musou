@@ -6,7 +6,8 @@
 -- 手裏剣を投げる直線（3段目・5段目・C5・C6）で、武器の手裏剣のモデルを判定1つにつき1枚写して飛ばす。描くのはクライアントの
 -- NageShurikenController で、Vfx.mitame は描かずに仮エフェクトだけを止める）。斬る・蹴る判定の Kiseki もクライアントの
 -- KisekiController が手足に軌跡を引くので描かず（手足を動かすモーションの無い体は、CombatService が Vfx.mitame を呼ばずに
--- 仮エフェクトを出す。Kiseki.ugokuOf）、C4 の煙玉の Kemuri と C6 の締めの Shogeki はここで描く。命中には火花（Vfx.hibana）を添える。
+-- 仮エフェクトを出す。Kiseki.ugokuOf）、C4 の煙玉の Kemuri と C6 の締めの Shogeki はここで描く。無刀取りの足もとの半球の Hankyu も
+-- クライアントの MutoDoriController が描くので描かない。命中には火花（Vfx.hibana）を添える。
 -- 命中の火花・C4 の煙玉・C6 の締めの衝撃には、派手な版（#49 の PM判断 2026-10-30 23:32。値は Config.luau の HibanaHade 節、
 -- 決め方は HibanaHade.luau）がある。workspace の Attribute の KisekiHade が false なら今までの見た目（hibanaMae・kemuriMae・
 -- shogekiMae）、nil か true なら派手な版を出す。派手な版の C4 の煙玉と C4 の締めの火花は、Attribute の KemuriChosei が false なら
@@ -195,7 +196,7 @@ function Vfx.shape(shape: HitShape.Shape, origin: HitShape.Origin, color: Color3
 
 	if shape.kind == "Box" then
 		bar(position, forward, shape.range, shape.width, color)
-	elseif shape.kind == "Sphere" then
+	elseif shape.kind == "Sphere" or shape.kind == "Hemisphere" then
 		Vfx.ring(position, shape.radius, color)
 	elseif shape.kind == "Sector" then
 		local steps = math.max(math.ceil(shape.angle / SECTOR_STEP), 2)
@@ -244,6 +245,9 @@ function Vfx.mitame(mitame: Config.Mitame, shape: HitShape.Shape, origin: HitSha
 	-- CombatService がここを呼ばずに仮エフェクトを出す）
 	if mitame == "Kiseki" then
 		return true
+	elseif mitame == "Hankyu" then
+		-- 足もとの半球は、クライアントがドームと斬撃の弧を描く（MutoDoriController）。半球でなければクライアントも描かない
+		return shape.kind == "Hemisphere"
 	elseif mitame == "Kemuri" then
 		return Vfx.kemuri(shape, origin, doku)
 	elseif mitame == "Shogeki" then
