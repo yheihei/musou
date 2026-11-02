@@ -217,7 +217,7 @@ local MARKER_TRANSPARENCY = 0.85
 -- 敷いた板の上面 0.15 と重なり、縞とまだらに見えた。幅より高い柵・箱・建物は数えず、板はその中を通す）
 local MARKER_SAGASU_KANKAKU = 4
 local MARKER_SAGASU_HABA = 0.5
--- 区画の飾りのフォルダの名前（tools/place/iga1_kari.luau の KAZARI）と、下げた板に付ける Attribute の名前
+-- 区画の飾りのフォルダの名前（tools/place/iga1_kari.luau の KAZARI）と、下げた板に下げた量を書く Attribute の名前（同じ道具が読む）
 local KAZARI_FOLDER = "KariSenjo"
 local YUKA_SAGETA = "YukaSageta"
 
@@ -445,7 +445,7 @@ local function yukaSageru(kukaku: Instance)
 		local ban = kazari:FindFirstChild(name)
 		for _, part in if ban then ban:GetChildren() else {} do
 			if part:IsA("BasePart") and not part.CanCollide and not part:GetAttribute(YUKA_SAGETA) then
-				part:SetAttribute(YUKA_SAGETA, true)
+				part:SetAttribute(YUKA_SAGETA, sage)
 				part.CFrame -= Vector3.new(0, sage, 0)
 			end
 		end

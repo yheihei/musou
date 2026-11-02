@@ -557,6 +557,22 @@ test(
 	end
 )
 
+test(
+	"出撃のときにサーバーが下げた飾りの床は中身の印を変えず、手で動かした床は変える",
+	function()
+		local place = makePlace()
+		expect(run(place).ok).toBe(true)
+		local kazari = place.kukaku.KariSenjo
+		local before = Iga1Kari.fingerprint(kazari)
+		local ban = kazari.Hiroba:GetChildren()[1]
+		ban:SetAttribute("YukaSageta", 0.1)
+		ban.CFrame -= Vector3.new(0, 0.1, 0)
+		expect((Iga1Kari.fingerprint(kazari))).toBe(before)
+		ban:SetAttribute("YukaSageta", nil)
+		expect((Iga1Kari.fingerprint(kazari)) ~= before).toBe(true)
+	end
+)
+
 test("競合: 印の型・版が違う、印はあるが中身の印が無いときは止まる", function()
 	local cases = {
 		{ value = 1, text = "が文字列でない" },

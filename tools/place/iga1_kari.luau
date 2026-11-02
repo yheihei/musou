@@ -68,6 +68,8 @@ local ROOT_ATTRIBUTES = { [MARK] = true, [HASH] = true, [KAZU] = true, [KAI] = t
 -- 目印のタグと、旗を塗るタグ（Shared の Mejirushi.luau と同じ名前）
 local MEJIRUSHI_TAG = "Mejirushi"
 local IRO_TAG = "KyotenIro"
+-- 出撃のときにサーバーが飾りの床を下げた量を書く Attribute（KyotenService の yukaSageru。#86）
+local YUKA_SAGETA = "YukaSageta"
 -- 目印のフォルダの下の、この道具が置くフォルダ
 local OWNED = { "Kyoten", "Tsunagari", "TaihiChiten", "RakusekiChiten", "DaikakeiChiiki" }
 
@@ -282,7 +284,10 @@ local function describe(instance: Instance, base: Instance): string
 	if instance:IsA("BasePart") then
 		local part = instance :: BasePart
 		local numbers = {}
-		for _, value in { part.CFrame:GetComponents() } do
+		-- 出撃している間にサーバーが下げた飾りの床は、下げる前の高さで数える
+		local sageta = part:GetAttribute(YUKA_SAGETA)
+		local frame = if typeof(sageta) == "number" then part.CFrame + Vector3.new(0, sageta, 0) else part.CFrame
+		for _, value in { frame:GetComponents() } do
 			table.insert(numbers, number3(value))
 		end
 		local size = part.Size
@@ -298,7 +303,7 @@ local function describe(instance: Instance, base: Instance): string
 	end
 	local attributes = {}
 	for key, value in instance:GetAttributes() do
-		if not (instance == base and ROOT_ATTRIBUTES[key]) then
+		if not (instance == base and ROOT_ATTRIBUTES[key]) and key ~= YUKA_SAGETA then
 			table.insert(attributes, `{key}={typeof(value)}:{tostring(value)}`)
 		end
 	end
