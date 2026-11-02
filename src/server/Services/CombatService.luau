@@ -128,8 +128,10 @@ local CombatService = {}
 
 -- 判定1つの結果を知らせる関数（負荷の記録の間だけ登録される）
 local hanteiListener: HanteiListener? = nil
--- 武器種に Fumikomi がある段の前進に掛ける倍率（窓口の SetFumikomiBai。#141 の試しを遊んで比べる用）
+-- 武器種に Fumikomi がある段の前進に掛ける倍率（窓口の SetFumikomiBai）と、技ごとの押し戻しの倍率（HitDef の Oshi）を使うか
+-- （窓口の SetOshi）。#141 の試しを遊んで比べる用
 local fumikomiBai = 1
+local oshiYuko = true
 
 -- プレイヤー（味方軍）の攻撃を当てる体の軍（下忍の個体と窓口で出した敵、上忍と首領の個体）
 local AITE_GUN: Gun.Gun = "Tekigun"
@@ -329,7 +331,8 @@ local function hitOne(
 	if joninId and joninHanno then
 		hanno = joninHanno(player, joninId, hanno)
 	end
-	local reaction = { reaction = hanno, origin = origin, force = hit.Knockback }
+	local reaction =
+		{ reaction = hanno, origin = origin, force = hit.Knockback, oshi = if oshiYuko then hit.Oshi else nil }
 	local landed
 	local killed = false
 	if joninId then
@@ -907,15 +910,29 @@ function CombatService.start()
 	DebugCommand.register(
 		"SetFumikomiBai",
 		"<倍率>",
-		"金鬼の攻撃の前進（#141 の試し。武器種に Fumikomi がある段）に掛ける倍率を決める。1 が Config の値、0.17 で前の値の"
-			.. "約 0.5 スタッド。テストプレイを止めれば消える",
+		"攻撃の前進（#141 の試し。武器種に Fumikomi がある段）に掛ける倍率を決める。1 が Config の値で、金鬼は 0.17 で"
+			.. "前の約 0.5 スタッド。テストプレイを止めれば消える",
 		function(value)
 			local bai = DebugCommand.toNumber(value, "倍率")
 			if bai < 0 then
 				error("倍率は 0 以上にする", 0)
 			end
 			fumikomiBai = bai
-			return `金鬼の攻撃の前進の倍率を {bai} にした`
+			return `攻撃の前進の倍率を {bai} にした`
+		end
+	)
+	DebugCommand.register(
+		"SetOshi",
+		"<on|off>",
+		"技ごとの押し戻しの倍率（#141 の試し。HitDef の Oshi）を使うかを決める。off で下忍 0.5・上忍と首領 0.25 スタッドの前の値。"
+			.. "テストプレイを止めれば消える",
+		function(value)
+			local text = string.lower(tostring(value))
+			if text ~= "on" and text ~= "off" then
+				error("on か off を指定する", 0)
+			end
+			oshiYuko = text == "on"
+			return `技ごとの押し戻しを {text} にした`
 		end
 	)
 	DebugCommand.register(

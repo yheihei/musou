@@ -108,6 +108,8 @@ export type HitDef = {
 	-- 技の倍率。与ダメージは 倍率 × 攻撃 を、受ける側の防御で軽減したもの
 	Power: number,
 	Reaction: Reaction,
+	-- のけぞりの押し戻しの倍率（#141）。体の押し戻す距離（EnemyReaction 節の FlinchPush・JoninFlinchPush）に掛ける。省くと 1
+	Oshi: number?,
 	-- 吹き飛ばす強さ。吹き飛びと打ち上げの初速を決める（Trajectory.luau、EnemyReaction 節）
 	Knockback: number,
 	Delay: number?,
@@ -1756,6 +1758,8 @@ local Config: Config = {
 		Shuriken = {
 			-- 地上の攻撃（通常攻撃の段とチャージ攻撃）の向きの補正と横の調整（#99 の PM判断 2026-10-23 の仮値）。
 			-- 発生の前は段の始めの向きから ±20 度、振り始めてからさらに ±10 度まで 400 度/秒で回し、横の入力で1段に 0.5 スタッドまで動く
+			-- 踏み込みが相手を通り越さない（#141）
+			Fumikomi = { Tomari = 1.5, Haba = 1 },
 			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
 			Attack = {
 				-- 1段目 斬り払い。右手の軌跡で見せる（#49）
@@ -1764,12 +1768,13 @@ local Config: Config = {
 					Active = 0.08,
 					Recovery = 0.17,
 					CancelFrom = 0.26,
-					Advance = 1,
+					Advance = 1.5,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 7, Width = 8 },
 							Power = 1,
 							Reaction = "Flinch",
+							Oshi = 1.5,
 							Knockback = 8,
 							Mitame = "Kiseki",
 						},
@@ -1781,12 +1786,13 @@ local Config: Config = {
 					Active = 0.08,
 					Recovery = 0.17,
 					CancelFrom = 0.26,
-					Advance = 1,
+					Advance = 1.5,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 7, Width = 8 },
 							Power = 1,
 							Reaction = "Flinch",
+							Oshi = 1.5,
 							Knockback = 8,
 							Mitame = "Kiseki",
 						},
@@ -1816,12 +1822,13 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.2,
 					CancelFrom = 0.32,
-					Advance = 1,
+					Advance = 1.5,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 8, Angle = 180 },
 							Power = 1.1,
 							Reaction = "Flinch",
+							Oshi = 1.5,
 							Knockback = 10,
 							Mitame = "Kiseki",
 						},
@@ -1867,7 +1874,7 @@ local Config: Config = {
 					Active = 0.12,
 					Recovery = 0.46,
 					CancelFrom = 0.68,
-					Advance = 2,
+					Advance = 2.5,
 					Hits = {
 						{
 							Shape = { Kind = "Sphere", Radius = 9 },
@@ -1886,7 +1893,7 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.42,
 					CancelFrom = 0.7,
-					Advance = 2,
+					Advance = 2.5,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 9, Width = 8 },
@@ -1903,7 +1910,7 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.46,
 					CancelFrom = 0.7,
-					Advance = 1,
+					Advance = 1.5,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 8, Angle = 120 },
@@ -2138,6 +2145,8 @@ local Config: Config = {
 		Katana = {
 			-- 地上の攻撃（通常攻撃の段とチャージ攻撃）の向きの補正と横の調整（#99 の PM判断 2026-10-23 の仮値）。
 			-- 発生の前は段の始めの向きから ±20 度、振り始めてからさらに ±10 度まで 400 度/秒で回し、横の入力で1段に 0.5 スタッドまで動く
+			-- 踏み込みが相手を通り越さない（#141）
+			Fumikomi = { Tomari = 2, Haba = 1.5 },
 			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
 			Attack = {
 				-- 1段目 正面打ち。振りかぶって真っ向を打ち、右足で踏み込む
@@ -2146,12 +2155,13 @@ local Config: Config = {
 					Active = 0.08,
 					Recovery = 0.22,
 					CancelFrom = 0.42,
-					Advance = 1.5,
+					Advance = 2,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 9, Height = 16 },
 							Power = 1.25,
 							Reaction = "Flinch",
+							Oshi = 2,
 							Knockback = 8,
 							Mitame = "Kiseki",
 						},
@@ -2163,12 +2173,13 @@ local Config: Config = {
 					Active = 0.08,
 					Recovery = 0.22,
 					CancelFrom = 0.4,
-					Advance = 1.5,
+					Advance = 2,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 10 },
 							Power = 1.25,
 							Reaction = "Flinch",
+							Oshi = 2,
 							Knockback = 8,
 							Mitame = "Kiseki",
 						},
@@ -2180,12 +2191,13 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.22,
 					CancelFrom = 0.42,
-					Advance = 1,
+					Advance = 1.5,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 11, Angle = 140 },
 							Power = 1.35,
 							Reaction = "Flinch",
+							Oshi = 2,
 							Knockback = 10,
 							Mitame = "Kiseki",
 						},
@@ -2203,6 +2215,7 @@ local Config: Config = {
 							Shape = { Kind = "Box", Range = 13, Width = 4 },
 							Power = 1.5,
 							Reaction = "Flinch",
+							Oshi = 2,
 							Knockback = 12,
 							Mitame = "Kiseki",
 						},
@@ -2214,12 +2227,13 @@ local Config: Config = {
 					Active = 0.14,
 					Recovery = 0.24,
 					CancelFrom = 0.5,
-					Advance = 1,
+					Advance = 1.5,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 11, Angle = 360 },
 							Power = 1.5,
 							Reaction = "Flinch",
+							Oshi = 2,
 							Knockback = 12,
 							Mitame = "Kiseki",
 						},
@@ -2231,7 +2245,7 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.5,
 					CancelFrom = 0.92,
-					Advance = 2,
+					Advance = 2.5,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 11, Height = 16 },
@@ -2267,7 +2281,7 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.5,
 					CancelFrom = 0.88,
-					Advance = 1,
+					Advance = 2,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 11, Angle = 100, Height = 20 },
@@ -2467,6 +2481,7 @@ local Config: Config = {
 							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
 							Power = 1.4,
 							Reaction = "Flinch",
+							Oshi = 4,
 							Knockback = 10,
 							Mitame = "Kiseki",
 						},
@@ -2485,6 +2500,7 @@ local Config: Config = {
 							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
 							Power = 1.4,
 							Reaction = "Flinch",
+							Oshi = 4,
 							Knockback = 10,
 							Mitame = "Kiseki",
 						},
@@ -2503,6 +2519,7 @@ local Config: Config = {
 							Shape = { Kind = "Box", Range = 14, Width = 14, Height = 20 },
 							Power = 1.7,
 							Reaction = "Flinch",
+							Oshi = 5,
 							Knockback = 14,
 							Mitame = "Kiseki",
 						},
@@ -2521,6 +2538,7 @@ local Config: Config = {
 							Shape = { Kind = "Sector", Radius = 14, Angle = 220 },
 							Power = 1.6,
 							Reaction = "Flinch",
+							Oshi = 4,
 							Knockback = 12,
 							Mitame = "Kiseki",
 						},
@@ -2539,6 +2557,7 @@ local Config: Config = {
 							Shape = { Kind = "Sector", Radius = 14, Angle = 360 },
 							Power = 1.6,
 							Reaction = "Flinch",
+							Oshi = 4,
 							Knockback = 12,
 							Mitame = "Kiseki",
 						},
@@ -2667,6 +2686,7 @@ local Config: Config = {
 							Shape = { Kind = "Sector", Radius = 14, Angle = 200 },
 							Power = 1.1,
 							Reaction = "Flinch",
+							Oshi = 2,
 							Knockback = 6,
 							Mitame = "Kiseki",
 						},
@@ -2675,6 +2695,7 @@ local Config: Config = {
 							Delay = 0.32,
 							Power = 1.1,
 							Reaction = "Flinch",
+							Oshi = 2,
 							Knockback = 6,
 							Mitame = "Kiseki",
 						},

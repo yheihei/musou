@@ -324,6 +324,21 @@ local function groundSteps(): { { name: string, bukishu: Config.BukishuDef, time
 	return list
 end
 
+test(
+	"押し戻しの倍率（Oshi）は、のけぞりの判定にだけ付き、下忍が 2.5 スタッドまで（#141）",
+	function()
+		local wrong = {}
+		for _, step in groundSteps() do
+			for _, hit in step.timeline.Hits or {} do
+				if hit.Oshi and (hit.Reaction ~= "Flinch" or hit.Oshi * Config.EnemyReaction.FlinchPush > 2.5) then
+					table.insert(wrong, step.name)
+				end
+			end
+		end
+		expect(wrong).toEqual({})
+	end
+)
+
 test("地上の攻撃のその場で止まる段（InPlace）は、前進（Advance）が 0", function()
 	local wrong = {}
 	for _, step in groundSteps() do

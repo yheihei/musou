@@ -139,6 +139,7 @@ local SNAPSHOT = {
 	},
 	Bukishu = {
 		Shuriken = {
+			Fumikomi = { Tomari = 1.5, Haba = 1 },
 			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
 			Attack = {
 				{
@@ -146,12 +147,13 @@ local SNAPSHOT = {
 					Active = 0.08,
 					Recovery = 0.17,
 					CancelFrom = 0.26,
-					Advance = 1,
+					Advance = 1.5,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 7, Width = 8 },
 							Power = 1,
 							Reaction = "Flinch",
+							Oshi = 1.5,
 							Knockback = 8,
 							Mitame = "Kiseki",
 						},
@@ -162,12 +164,13 @@ local SNAPSHOT = {
 					Active = 0.08,
 					Recovery = 0.17,
 					CancelFrom = 0.26,
-					Advance = 1,
+					Advance = 1.5,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 7, Width = 8 },
 							Power = 1,
 							Reaction = "Flinch",
+							Oshi = 1.5,
 							Knockback = 8,
 							Mitame = "Kiseki",
 						},
@@ -195,12 +198,13 @@ local SNAPSHOT = {
 					Active = 0.1,
 					Recovery = 0.2,
 					CancelFrom = 0.32,
-					Advance = 1,
+					Advance = 1.5,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 8, Angle = 180 },
 							Power = 1.1,
 							Reaction = "Flinch",
+							Oshi = 1.5,
 							Knockback = 10,
 							Mitame = "Kiseki",
 						},
@@ -244,7 +248,7 @@ local SNAPSHOT = {
 					Active = 0.12,
 					Recovery = 0.46,
 					CancelFrom = 0.68,
-					Advance = 2,
+					Advance = 2.5,
 					Hits = {
 						{
 							Shape = { Kind = "Sphere", Radius = 9 },
@@ -262,7 +266,7 @@ local SNAPSHOT = {
 					Active = 0.1,
 					Recovery = 0.42,
 					CancelFrom = 0.7,
-					Advance = 2,
+					Advance = 2.5,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 9, Width = 8 },
@@ -278,7 +282,7 @@ local SNAPSHOT = {
 					Active = 0.1,
 					Recovery = 0.46,
 					CancelFrom = 0.7,
-					Advance = 1,
+					Advance = 1.5,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 8, Angle = 120 },

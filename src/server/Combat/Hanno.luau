@@ -159,6 +159,8 @@ export type Hit = {
 	origin: Vector3,
 	-- 技の吹き飛ばす強さ（Config.luau の HitDef の Knockback）
 	force: number,
+	-- のけぞりの押し戻しの倍率（Config.luau の HitDef の Oshi。#141）。省くと 1
+	oshi: number?,
 }
 
 -- 個体を作るときの中身
@@ -603,10 +605,10 @@ end
 
 -- 攻撃元 origin から離れる向きへの押し戻しを始める。押し戻しの最中なら、今の位置から押し直す。
 -- 壁までの距離は始めに1回だけ測り、体の半径を残して打ち切る（打ち切って 0 なら動かさない）
-local function startPush(body: Body, origin: Vector3, now: number)
+local function startPush(body: Body, origin: Vector3, now: number, oshi: number?)
 	local root = body.root
 	local direction = Oshimodoshi.direction(origin, root.Position, -root.CFrame.LookVector)
-	local kyori = body.pushDistance
+	local kyori = body.pushDistance * (oshi or 1)
 	local ugoki = 0
 	if kyori > 0 and direction.Magnitude > 0.5 then
 		local length = kyori + body.radius + Oshimodoshi.GAP
@@ -705,7 +707,7 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 		setState(body, { kind = "Flinch", startedAt = now, untilTime = untilTime, trajectory = nil })
 	end
 	if not body.root.Anchored then
-		startPush(body, hit.origin, now)
+		startPush(body, hit.origin, now, hit.oshi)
 	end
 	return kekka
 end
