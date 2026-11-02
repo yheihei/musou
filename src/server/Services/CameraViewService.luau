@@ -99,7 +99,7 @@ local function registerDebugCommands()
 			elseif text == "off" or text == "false" then
 				workspace:SetAttribute("TemaeTomei", false)
 			else
-				error("on か off か default を指定する")
+				error("on か off か default を指定する", 0)
 			end
 			return `TemaeTomei を {text} にした`
 		end
