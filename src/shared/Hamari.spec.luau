@@ -89,6 +89,15 @@ test("出した後は合計と用意を消し、もう一度はめるまで始�
 	expect({ Hamari.hajimeru(PARAMS, jotai, 8, nil, false) }).toEqual({ false, false })
 end)
 
+test("用意の間は、動ける秒が続いても合計を消さない（#108）", function()
+	local jotai = Hamari.susumu(PARAMS, Hamari.new(), 0, "Kosoku")
+	jotai = susumu(jotai, 0, 8, "Kosoku")
+	jotai = Hamari.junbi(jotai, 8)
+	jotai = susumu(jotai, 8, 9, "Jiyu")
+	expect(jotai.tsumi).toBe(8)
+	expect(jotai.junbi).toBe(8)
+end)
+
 test(
 	"カルマの Hamari は無双を指し、Todoku が判定の半径で、無双は重みで選ばれない（#108）",
 	function()
