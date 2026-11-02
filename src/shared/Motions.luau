@@ -774,20 +774,38 @@ Motions.KamaeClips = {
 	Zanbato = { Tachi = 1225, Hashiri = 1227, Naka = 1228 },
 } :: { [string]: Kamae }
 
--- 骨の体の空中の姿（#141 の PM判断 2026-11-02 17:42）。Ninja パックの待機の1コマで、両手が体の横にある。公開済みのカタログの
--- アニメーションで、新しい公開は要らない。標準のジャンプと落下は、手が頭の高さから背中へ回り、着地で胴を通って戻る。
--- 武器種を KUCHU_SHISEI_NASHI に置くと標準のまま（金鬼は本人の確認で腕に問題なし。#141 の PM判断 2026-11-02 17:45）
-Motions.KuchuShisei = 10921156883
-Motions.KUCHU_SHISEI_NASHI = { Zanbato = true } :: { [string]: boolean }
+-- 骨の体の空中の腕（#141 の PM判断 2026-11-02 17:42。KuchuUdeController）。武器種ごとの体の横へ向ける腕。標準のジャンプと落下は
+-- 手が頭の高さから背中へ回り、着地で胴を通って戻る。石舟斎の右腕は走りの構えが上にある（本人の褒めた形）。
+-- 表に無い武器種（金鬼。本人の確認で腕に問題なし。#141 の PM判断 2026-11-02 17:45）は標準のまま
+Motions.KuchuUde = {
+	Shuriken = { "Left", "Right" },
+	Doku = { "Left", "Right" },
+	Katana = { "Left" },
+} :: { [string]: { string } }
 
--- キャラクター characterId の骨の体の空中の姿の Animation.AnimationId の文字列。武器種の無い人と標準のままの武器種は nil
-function Motions.kuchuShiseiContentOf(characterId: string): string?
+-- キャラクター characterId の体の横へ向ける腕（"Left" か "Right"）の一覧。武器種の無い人と表に無い武器種は nil
+function Motions.kuchuUdeOf(characterId: string): { string }?
 	local character = Characters.get(characterId)
 	local bukishu = if character then character.bukishu else nil
-	if not bukishu or Motions.KUCHU_SHISEI_NASHI[bukishu] then
-		return nil
+	return if bukishu then Motions.KuchuUde[bukishu] else nil
+end
+
+-- 流れているアニメーション animationId（数字の文字列）が標準のジャンプか落下か
+function Motions.isKuchuAnimation(animationId: string): boolean
+	for _, kind in { "Jump", "Fall" } do
+		for _, id in Motions.LocomotionAnimations[kind] do
+			if tostring(id) == animationId then
+				return true
+			end
+		end
 	end
-	return Motions.contentOf(Motions.KuchuShisei)
+	return false
+end
+
+-- 腕を体の横へ向ける重み（0〜1）。jump はジャンプと落下の重みの和、action は行動のモーションの重みの和、bai は jump に掛ける倍率。
+-- 行動のモーション（吹き飛びやダウンなど）が流れている間は、その腕を上書きしない
+function Motions.kuchuUdeOmomiOf(jump: number, action: number, bai: number): number
+	return math.clamp(jump * bai, 0, 1) * (1 - math.clamp(action, 0, 1))
 end
 
 -- 武器種の取得元 sources の行のクリップから、骨の体の ID の一覧を作る。公開していないクリップの項目は 0

@@ -1871,15 +1871,31 @@ test("中継の姿は金鬼だけが持ち、一時 ID は先に使う（#141）
 	expect(Motions.kamaeContentOf(tests, "KanaOni", "Naka")).toBe(content)
 end)
 
-test("空中の姿は刃・酉花・石舟斎だけで、金鬼と武器種の無い人は標準のまま", function()
-	local content = `rbxassetid://{Motions.KuchuShisei}`
-	expect(Motions.kuchuShiseiContentOf("Jin")).toBe(content)
-	expect(Motions.kuchuShiseiContentOf("Torika")).toBe(content)
-	expect(Motions.kuchuShiseiContentOf("Sekishusai")).toBe(content)
-	expect(Motions.kuchuShiseiContentOf("KanaOni")).toBe(nil)
-	expect(Motions.kuchuShiseiContentOf("ShikenJonin1")).toBe(nil)
-	expect(Motions.kuchuShiseiContentOf("Inai")).toBe(nil)
-end)
+test(
+	"空中の腕は刃と酉花が両腕、石舟斎が左腕だけで、金鬼と武器種の無い人は標準のまま",
+	function()
+		expect(Motions.kuchuUdeOf("Jin")).toEqual({ "Left", "Right" })
+		expect(Motions.kuchuUdeOf("Torika")).toEqual({ "Left", "Right" })
+		expect(Motions.kuchuUdeOf("Sekishusai")).toEqual({ "Left" })
+		expect(Motions.kuchuUdeOf("KanaOni")).toBe(nil)
+		expect(Motions.kuchuUdeOf("ShikenJonin1")).toBe(nil)
+		expect(Motions.kuchuUdeOf("Inai")).toBe(nil)
+	end
+)
+
+test(
+	"空中の腕はジャンプと落下の間だけ効き、行動のモーションの間は効かない",
+	function()
+		expect(Motions.isKuchuAnimation("10921160088")).toBe(true)
+		expect(Motions.isKuchuAnimation("10921159222")).toBe(true)
+		expect(Motions.isKuchuAnimation("10921155160")).toBe(false)
+		expect(Motions.kuchuUdeOmomiOf(0, 0, 2)).toBe(0)
+		expect(Motions.kuchuUdeOmomiOf(0.25, 0, 2)).toBe(0.5)
+		expect(Motions.kuchuUdeOmomiOf(1, 0, 2)).toBe(1)
+		expect(Motions.kuchuUdeOmomiOf(1, 1, 2)).toBe(0)
+		expect(Motions.kuchuUdeOmomiOf(1, 0.5, 2)).toBe(0.5)
+	end
+)
 
 test("打つコマはどれも早い順に区間の中にある", function()
 	for _, slot in Motions.meshySlots() do

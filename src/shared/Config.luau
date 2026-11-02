@@ -375,10 +375,16 @@ export type KamaeSection = {
 	FadeHashiri: number,
 	MoveSpeed: number,
 	StopSpeed: number,
-	-- 空中の姿（KamaeController。#141）へ移る秒、着地から戻り始めるまでの秒、戻る秒
-	KuchuFadeIn: number,
-	KuchuHold: number,
-	KuchuFadeOut: number,
+}
+
+-- 空中の腕（KuchuUdeController。#141）。上腕と前腕を向ける向き（体の向きで、1 下がる間に Soto 外へ、Mae 前へ）と、
+-- 標準のジャンプと落下の重みに掛ける倍率
+export type KuchuUdeSection = {
+	UdeSoto: number,
+	UdeMae: number,
+	HijiSoto: number,
+	HijiMae: number,
+	OmomiBai: number,
 }
 
 export type TemaeTomeiSection = {
@@ -1539,6 +1545,7 @@ export type Config = {
 	KameraYure: KameraYureSection,
 	TemaeTomei: TemaeTomeiSection,
 	Kamae: KamaeSection,
+	KuchuUde: KuchuUdeSection,
 	Furinuki: FurinukiSection,
 	Genin: EnemySection,
 	Jonin: EnemySection,
@@ -3312,11 +3319,16 @@ local Config: Config = {
 		FadeHashiri = 0.15,
 		MoveSpeed = 3,
 		StopSpeed = 1.5,
-		-- 着地で標準の Animate が落下から待機か走りへ移る約 0.15 秒の前半は空中の姿のまま隠し、背中から胴を通る腕を見せない。走って着地する間は足が止まるので長くしない
-		-- （#141 の PM判断 2026-11-02 17:42）。画と値で決めた見た目の値で、遊んで確かめた値ではない
-		KuchuFadeIn = 0.08,
-		KuchuHold = 0.12,
-		KuchuFadeOut = 0.15,
+	},
+
+	-- 空中の腕（#141 の PM判断 2026-11-02 17:42。腕は体の横へ、足と胴は標準のジャンプのまま）。画と値で決めた見た目の値で、遊んで
+	-- 確かめた値ではない。OmomiBai は 2 なので、標準の落下が待機へ半分移るまで腕は体の横のまま
+	KuchuUde = {
+		UdeSoto = 0.42,
+		UdeMae = -0.05,
+		HijiSoto = 0.28,
+		HijiMae = -0.25,
+		OmomiBai = 2,
 	},
 
 	-- カメラのすぐ手前の下忍を自分の画面でだけ薄くする（#179。TemaeTomei.luau）。カメラはプレイヤーから約 13.4 スタッド。
