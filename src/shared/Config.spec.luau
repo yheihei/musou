@@ -1205,6 +1205,7 @@ local SNAPSHOT = {
 	},
 	Jump = {
 		Height = 7.2,
+		AirMargin = 1,
 	},
 	Guard = {
 		Angle = 140,

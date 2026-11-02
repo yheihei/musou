@@ -83,6 +83,7 @@ local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Actions = require(ReplicatedStorage.Shared.Actions)
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ground = require(ReplicatedStorage.Shared.Ground)
 local GuardCounter = require(ReplicatedStorage.Shared.GuardCounter)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local KinkyuKaihi = require(ReplicatedStorage.Shared.KinkyuKaihi)
@@ -299,7 +300,20 @@ end
 -- ジャンプや落下で空中にいるか
 function ActionService.isAirborne(player: Player): boolean
 	local humanoid = getHumanoid(player)
-	return humanoid ~= nil and AIR_STATES[humanoid:GetState()] == true
+	if not humanoid then
+		return false
+	end
+	if AIR_STATES[humanoid:GetState()] then
+		return true
+	end
+	-- サーバーの状態はジャンプの頂点で Landed から Running に替わり、降りている間も Running のまま（2026-11-02 の Studio の実キーの
+	-- ジャンプ。降りる間に通常攻撃が地上の技で出た）。足もとの床が無く、足の下の Config.luau の Jump 節の AirMargin にも地面が無ければ空中
+	local root = (player.Character :: Model):FindFirstChild("HumanoidRootPart") :: BasePart?
+	if humanoid.FloorMaterial ~= Enum.Material.Air or not root then
+		return false
+	end
+	local depth = humanoid.HipHeight + root.Size.Y / 2 + Config.Jump.AirMargin
+	return Ground.raycast(root.Position, Vector3.new(0, -depth, 0), Ground.excludedOf(), true) == nil
 end
 
 -- 今の行動をキャラクターの Attribute に書く。待機に戻ったときは action を nil にする。

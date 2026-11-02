@@ -214,6 +214,7 @@ export type KinkyuKaihiSection = {
 
 export type JumpSection = {
 	Height: number,
+	AirMargin: number,
 }
 
 export type DamageSection = {
@@ -2989,6 +2990,8 @@ local Config: Config = {
 	-- ジャンプ。操作は Roblox 標準の Space と A
 	Jump = {
 		Height = 7.2, -- ジャンプの高さ（スタッド）。攻撃・ガード・奥義・被弾の最中は 0 にして跳べなくする
+		-- 足の下のこの距離（スタッド）に地面があれば、落ちている途中でも地上とみなす（ActionService.isAirborne。下り坂の一瞬と着地の直前）
+		AirMargin = 1,
 	},
 
 	-- ガード（Shift / L1）。押している間は動けず、向きも変わらない。正面の判定は Guard.luau が計算する
