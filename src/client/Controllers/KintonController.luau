@@ -94,6 +94,8 @@ type Hocho = {
 	uchiage: number?,
 	nokori: number?,
 	zure: number,
+	-- 透かしている濃さ（LocalTransparencyModifier）
+	toumei: number,
 }
 
 type Okina = {
@@ -189,6 +191,24 @@ local function genkeiOf(nagasa: number, okina: boolean): Model
 end
 
 -- 写した包丁の部品と、冷ます部品。冷ます部品は焼けた鉄の色で始める
+-- 今のカメラから見た、位置 position の包丁の透かす濃さ。fallback は見ている人の体が無いときの奥行きの基準の位置
+local function temaeNow(position: Vector3, fallback: Vector3): number
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return 0
+	end
+	local cf = camera.CFrame
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local kara = position - cf.Position
+	local look = cf.LookVector
+	return KintonMitame.temaeOf(
+		kara:Dot(look),
+		((if root then root.Position else fallback) - cf.Position):Dot(look),
+		kara:Dot(cf.RightVector)
+	)
+end
+
 local function buhinOf(model: Model, toumei: number): ({ BasePart }, { Hagane })
 	local parts: { BasePart } = {}
 	local hagane: { Hagane } = {}
@@ -293,16 +313,7 @@ local function waWoDasu(kai: Kai, wa: KintonMitame.WaYotei, root: BasePart, now:
 		local toCamera = if cameraCFrame then cameraCFrame.Position - position else Vector3.zero
 		local right, up, back = KintonMitame.jikuOf(haichi.kaku, haichi.mizuhei, toCamera :: any)
 		local sue = CFrame.fromMatrix(position, right :: any, up :: any, back :: any)
-		local toumei = 0
-		if cameraCFrame then
-			local kara = position - cameraCFrame.Position
-			local look = cameraCFrame.LookVector
-			toumei = KintonMitame.temaeOf(
-				kara:Dot(look),
-				(center - cameraCFrame.Position):Dot(look),
-				kara:Dot(cameraCFrame.RightVector)
-			)
-		end
+		local toumei = temaeNow(position, center)
 		local model = genkeiOf(nagasa, false):Clone()
 		model.Name = HOCHO_NAME
 		model:SetAttribute("Wa", wa.bango)
@@ -328,6 +339,7 @@ local function waWoDasu(kai: Kai, wa: KintonMitame.WaYotei, root: BasePart, now:
 			uchiage = nil,
 			nokori = nil,
 			zure = zure,
+			toumei = toumei,
 		})
 		-- 動かすのが止まっても消す
 		Debris:AddItem(model, (DEF.Nokori + DEF.Shizumi + DEF.Tobi.Byo) * bai + DEBRIS_AMARI)
@@ -364,6 +376,14 @@ local function hochoWoUgokasu(item: Hocho, now: number): boolean
 	if zure ~= item.zure then
 		item.zure = zure
 		item.model:PivotTo(item.sue + Vector3.new(0, zure, 0))
+	end
+	-- 奥義の途中でカメラを回しても、すぐ前に来た包丁で画面を塞がない
+	local toumei = temaeNow(item.sue.Position, item.sue.Position)
+	if toumei ~= item.toumei then
+		item.toumei = toumei
+		for _, part in item.parts do
+			part.LocalTransparencyModifier = toumei
+		end
 	end
 	return true
 end

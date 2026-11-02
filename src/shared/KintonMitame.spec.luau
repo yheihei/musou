@@ -222,6 +222,9 @@ test("カメラとプレイヤーの間で視線に近い包丁だけ透かす",
 	expect(KintonMitame.temaeOf(temae.Kin - 1, 20, 0)).toBe(1)
 	expect(KintonMitame.temaeOf(temae.Kin + 1, 20, 0)).toBe(temae.Toumei)
 	expect(KintonMitame.temaeOf(temae.Kin - 1, 20, temae.Haba + 1)).toBe(0)
+	-- 見ている人の体がカメラのすぐ近くでも、すぐ前の包丁は隠す（ほかの人の金遁を見ていて、カメラの近くに立っているとき）
+	expect(KintonMitame.temaeOf(temae.Kin - 1, temae.Kin - 3, 0)).toBe(1)
+	expect(KintonMitame.temaeOf(temae.Kin - 1, -5, 0)).toBe(1)
 end)
 
 test("包丁は地面の下から抜け、少し行き過ぎて戻り、沈み切って終わる", function()

@@ -359,12 +359,16 @@ function KintonMitame.jikuOf(kaku: number, mizuhei: number, toCamera: vector?): 
 	return vector.cross(mune, back), mune, back
 end
 
--- カメラとプレイヤーの間の包丁の透かす濃さ（カメラのすぐ前は 1 で隠す）。fukasa と shin は包丁とプレイヤーのカメラからの奥行き、yoko は包丁の視線からの横のずれ
+-- 視線の近くの包丁の透かす濃さ。カメラのすぐ前は誰の奥義でも 1 で隠し、カメラと見ている人の体の間は透かす。fukasa と shin は包丁と
+-- 見ている人の体のカメラからの奥行き、yoko は包丁の視線からの横のずれ
 function KintonMitame.temaeOf(fukasa: number, shin: number, yoko: number): number
-	if fukasa < shin and math.abs(yoko) <= DEF.Temae.Haba then
-		return if fukasa < DEF.Temae.Kin then 1 else DEF.Temae.Toumei
+	if math.abs(yoko) > DEF.Temae.Haba then
+		return 0
 	end
-	return 0
+	if fukasa < DEF.Temae.Kin then
+		return 1
+	end
+	return if fukasa < shin then DEF.Temae.Toumei else 0
 end
 
 -- 抜け始めてから t 秒の、落ち着いた高さからの上下のずれ（スタッド）と、沈み切ったか。takasa は沈めている深さ。
