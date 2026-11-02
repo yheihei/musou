@@ -1252,7 +1252,8 @@ local function drawAreas(kotai: Kotai, run: Run, look: Vector3, allowed: number)
 			end
 		end
 		local origin = HitShape.rotate({ position = position + look * hani.offset, look = look }, hit.Yaw or 0)
-		for _, part in Vfx.area(shape, origin, run.groundY, color, lifetime) do
+		-- 敵軍の型はプレイヤーが見て避けるので、群れの陰でも読めるように体の手前にも描く（#108）
+		for _, part in Vfx.area(shape, origin, run.groundY, color, lifetime, kotai.gun == "Tekigun") do
 			table.insert(run.areas, part)
 		end
 	end

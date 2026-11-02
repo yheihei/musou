@@ -61,6 +61,8 @@ local BLADE_FALLBACK_DROP = 3
 local AREA_THICKNESS = 0.2
 local AREA_LIFT = 0.15
 local AREA_TRANSPARENCY = 0.55
+-- 敵軍の型の予備動作の範囲に重ねて体の手前にも描く面の透明度（#108。群れの陰でも範囲が読めるように。見た目の値）
+local AREA_ZENMEN_TRANSPARENCY = 0.72
 -- 予備動作で扇と輪の範囲を描く棒の間隔（度）と太さ（スタッド）
 local AREA_STEP = 10
 local AREA_BAR_WIDTH = 0.5
@@ -257,6 +259,30 @@ local function plate(size: Vector3, cframe: CFrame, color: Color3, lifetime: num
 	return part
 end
 
+-- 地面の板は、カメラとの間に立つ下忍の陰で見えなくなるので、同じ形の面を体の手前（AlwaysOnTop）にも重ねる（#108）。
+-- 板が消えるときに一緒に消える
+local function zenmen(part: Part, color: Color3)
+	local adornment: HandleAdornment
+	if part.Shape == Enum.PartType.Cylinder then
+		-- 板の円柱は X が軸、この面の円柱は Z が軸
+		local cylinder = Instance.new("CylinderHandleAdornment")
+		cylinder.Height = part.Size.X
+		cylinder.Radius = part.Size.Y / 2
+		cylinder.CFrame = CFrame.Angles(0, math.rad(90), 0)
+		adornment = cylinder
+	else
+		local box = Instance.new("BoxHandleAdornment")
+		box.Size = part.Size
+		adornment = box
+	end
+	adornment.Adornee = part
+	adornment.AlwaysOnTop = true
+	adornment.ZIndex = 1
+	adornment.Color3 = color
+	adornment.Transparency = AREA_ZENMEN_TRANSPARENCY
+	adornment.Parent = part
+end
+
 -- 判定の範囲を地面に描く（上忍と首領の型の予備動作）。高さ groundY の地面に薄い板で描き、lifetime 秒で消す。
 -- 箱と直線は前へ延びる板、球と周り全体の扇は円板、扇は原点から放射状の棒、輪は内側から外側への棒で描く。描いた板を返す
 function Vfx.area(
@@ -264,7 +290,8 @@ function Vfx.area(
 	origin: HitShape.Origin,
 	groundY: number,
 	color: Color3,
-	lifetime: number
+	lifetime: number,
+	temaeNimo: boolean?
 ): { BasePart }
 	local position: Vector3 = origin.position
 	local center = Vector3.new(position.X, groundY + AREA_LIFT, position.Z)
@@ -307,6 +334,11 @@ function Vfx.area(
 	else
 		-- 球と、周り全体の扇
 		disc(shape.radius)
+	end
+	if temaeNimo then
+		for _, part in parts do
+			zenmen(part :: Part, color)
+		end
 	end
 	return parts
 end
