@@ -1,0 +1,123 @@
+--!strict
+-- 上忍の個体の「はめ」の見張り（#108 の PM判断 2026-11-03 07:30、本人 11/02「カルマをはめて無限に蹂躙できそうな時」に無双）。
+-- プレイヤーの攻撃の反応で動けない時間が長く続いたら、抜け出す型（カルマの無双）を1回だけ用意する。普段のコンボを罰しない。
+-- 体を動かして型を出すのは JoninKotaiService で、ここは時刻と状態だけを扱い、Roblox の API は使わない。数値は Config.luau の
+-- Kata 節の Hamari（持つキャラクターだけ）。
+--
+-- - 数えるのは、プレイヤーの攻撃で始まった反応（のけぞり・飛んでいる間・倒れている間・起き上がり）で動けない秒（Kosoku）だけ。
+--   ダメージ・毒・当たった回数は数えない。自分の型・後隙・待ちは動ける秒（Jiyu）で、プレイヤー以外で始まった反応（Hoka）は
+--   どちらにも数えない
+-- - 動ける秒が続けて Kaiho に達したら、合計を 0 に戻す（本当に解放された）。それより短い切れ目では合計を消さない
+-- - 合計が Genkai に達しても、型の待ち（無双の 45 秒）が明けるまでは用意しない。待ちだけでは出さない
+-- - 用意（junbi）の間は、飛ばされ直さずに今の軌道のまま落ちて起き上がる（瞬間移動・即死級の当たり・プレイヤーの入力の取り消しは
+--   しない）。立ったら、相手が Todoku の中なら型を出す。相手が離れていたら出さず、気絶している相手がいる間は待つ。
+--   用意は Kigen 秒で切れる（いつまでも持ち越さない）。個体が消えたら状態ごと無くなる
+-- - 出したら合計を 0 に戻す
+
+local Config = require("./Config")
+
+export type Params = Config.HamariDef
+
+-- 今の個体の様子。Kosoku はプレイヤーの攻撃の反応で動けない、Jiyu は動ける、Hoka はそれ以外の反応で動けない
+export type Yosu = "Kosoku" | "Jiyu" | "Hoka"
+
+-- 個体ごとの状態。関数は書き換えずに新しい状態を返す
+export type Jotai = {
+	-- 今の連なりで動けなかった秒の合計
+	tsumi: number,
+	-- 続けて動ける秒
+	jiyu: number,
+	-- 前に進めた時刻。まだ進めていなければ nil
+	at: number?,
+	-- 用意を始めた時刻。用意の間でなければ nil
+	junbi: number?,
+	-- 合計が Genkai に達して待ちで見送ったことを記録したか（連なりごとに1回）
+	miokuri: boolean,
+}
+
+-- 型を出す時の判断。Dasu は出す、Matsu は相手の気絶が明けるのを待つ、Todokanai は相手が離れたので用意をやめる
+export type Handan = "Dasu" | "Matsu" | "Todokanai"
+
+local Hamari = {}
+
+-- まだ何も数えていない状態
+function Hamari.new(): Jotai
+	return { tsumi = 0, jiyu = 0, at = nil, junbi = nil, miokuri = false }
+end
+
+-- 時刻 now まで、様子 yosu のまま進めた状態
+function Hamari.susumu(params: Params, jotai: Jotai, now: number, yosu: Yosu): Jotai
+	local tsugi = table.clone(jotai)
+	local dt = if jotai.at then math.max(0, now - jotai.at) else 0
+	tsugi.at = now
+	if yosu == "Kosoku" then
+		tsugi.tsumi += dt
+		tsugi.jiyu = 0
+	elseif yosu == "Jiyu" then
+		tsugi.jiyu += dt
+		if tsugi.jiyu >= params.Kaiho then
+			tsugi.tsumi = 0
+			tsugi.miokuri = false
+		end
+	end
+	return tsugi
+end
+
+-- 時刻 now に用意を始めるか。出している型が無く（kataChu が false）、合計が Genkai に達し、型の待ちが明けて（machiAt より後）いれば true。
+-- 第2の返り値は、合計が Genkai に達したのに待ちで見送っているか
+function Hamari.hajimeru(
+	params: Params,
+	jotai: Jotai,
+	now: number,
+	machiAt: number?,
+	kataChu: boolean
+): (boolean, boolean)
+	if jotai.junbi ~= nil or kataChu or jotai.tsumi < params.Genkai then
+		return false, false
+	end
+	if machiAt ~= nil and now < machiAt then
+		return false, true
+	end
+	return true, false
+end
+
+-- 待ちで見送ったことを記録した状態
+function Hamari.miokutta(jotai: Jotai): Jotai
+	local tsugi = table.clone(jotai)
+	tsugi.miokuri = true
+	return tsugi
+end
+
+-- 時刻 now に用意を始めた状態
+function Hamari.junbi(jotai: Jotai, now: number): Jotai
+	local tsugi = table.clone(jotai)
+	tsugi.junbi = now
+	return tsugi
+end
+
+-- 時刻 now に用意が切れているか
+function Hamari.kireta(params: Params, jotai: Jotai, now: number): boolean
+	local junbi = jotai.junbi
+	return junbi ~= nil and now - junbi >= params.Kigen
+end
+
+-- 立って動ける個体が型を出すかの判断。chikai は一番近い相手までの水平の距離（相手がいなければ nil）、kizetsu は Todoku の中に
+-- 気絶している相手がいるか（明けた後に Yobi ぶんの逃げる時間を残すため、待つ）
+function Hamari.handan(params: Params, chikai: number?, kizetsu: boolean): Handan
+	if chikai == nil or chikai > params.Todoku then
+		return "Todokanai"
+	end
+	return if kizetsu then "Matsu" else "Dasu"
+end
+
+-- 型を出したか、用意をやめた後の状態。合計を 0 から数え直す
+function Hamari.owari(jotai: Jotai): Jotai
+	local tsugi = table.clone(jotai)
+	tsugi.tsumi = 0
+	tsugi.jiyu = 0
+	tsugi.junbi = nil
+	tsugi.miokuri = false
+	return tsugi
+end
+
+return Hamari

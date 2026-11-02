@@ -1,0 +1,110 @@
+--!strict
+local Config = require("./Config")
+local Hamari = require("./Hamari")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+local PARAMS: Hamari.Params = { Kata = "X", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 28 }
+
+-- 時刻 from から to まで 0.25 秒ごとに様子 yosu で進める
+local function susumu(jotai: Hamari.Jotai, from: number, to: number, yosu: Hamari.Yosu): Hamari.Jotai
+	local now = from
+	local state = jotai
+	while now < to - 1e-9 do
+		now += 0.25
+		state = Hamari.susumu(PARAMS, state, now, yosu)
+	end
+	return state
+end
+
+test(
+	"動けない秒だけを数え、動ける秒とプレイヤー以外の反応は合計に足さない（#108）",
+	function()
+		local jotai = Hamari.susumu(PARAMS, Hamari.new(), 0, "Jiyu")
+		jotai = susumu(jotai, 0, 3, "Kosoku")
+		expect(jotai.tsumi).toBe(3)
+		jotai = susumu(jotai, 3, 3.5, "Jiyu")
+		expect(jotai.tsumi).toBe(3)
+		jotai = susumu(jotai, 3.5, 5.5, "Hoka")
+		expect(jotai.tsumi).toBe(3)
+		expect(jotai.jiyu).toBe(0.5)
+	end
+)
+
+test("短い切れ目では合計を消さず、続けて Kaiho 秒動けたら 0 に戻す（#108）", function()
+	local jotai = Hamari.susumu(PARAMS, Hamari.new(), 0, "Kosoku")
+	jotai = susumu(jotai, 0, 4, "Kosoku")
+	-- 0.5 秒だけ動ける切れ目
+	jotai = susumu(jotai, 4, 4.5, "Jiyu")
+	expect(jotai.tsumi).toBe(4)
+	jotai = susumu(jotai, 4.5, 6, "Kosoku")
+	expect(jotai.tsumi).toBe(5.5)
+	expect(jotai.jiyu).toBe(0)
+	-- 続けて 0.75 秒動けた
+	jotai = susumu(jotai, 6, 6.75, "Jiyu")
+	expect(jotai.tsumi).toBe(0)
+end)
+
+test(
+	"合計が Genkai に達して待ちが明けていれば用意を始め、待ちだけでは始めない（#108）",
+	function()
+		local jotai = Hamari.susumu(PARAMS, Hamari.new(), 0, "Kosoku")
+		jotai = susumu(jotai, 0, 7.75, "Kosoku")
+		expect({ Hamari.hajimeru(PARAMS, jotai, 7.75, nil, false) }).toEqual({ false, false })
+		jotai = susumu(jotai, 7.75, 8, "Kosoku")
+		expect({ Hamari.hajimeru(PARAMS, jotai, 8, nil, false) }).toEqual({ true, false })
+		-- 待ちの間は見送り（連なりごとに1回記録する印を付ける）、明けたら始める
+		expect(Hamari.miokutta(jotai).miokuri).toBe(true)
+		expect({ Hamari.hajimeru(PARAMS, jotai, 8, 20, false) }).toEqual({ false, true })
+		expect({ Hamari.hajimeru(PARAMS, jotai, 20, 20, false) }).toEqual({ true, false })
+		-- 型の最中は始めない
+		expect({ Hamari.hajimeru(PARAMS, jotai, 8, nil, true) }).toEqual({ false, false })
+		-- 用意の間は始め直さない
+		expect({ Hamari.hajimeru(PARAMS, Hamari.junbi(jotai, 8), 9, nil, false) }).toEqual({ false, false })
+		-- 待ちが明けていても、合計が足りなければ始めない
+		expect({ Hamari.hajimeru(PARAMS, Hamari.new(), 100, nil, false) }).toEqual({ false, false })
+	end
+)
+
+test("用意は Kigen 秒で切れ、出すか判断は相手の距離と気絶で決まる（#108）", function()
+	local jotai = Hamari.junbi(Hamari.new(), 10)
+	expect(Hamari.kireta(PARAMS, jotai, 15.9)).toBe(false)
+	expect(Hamari.kireta(PARAMS, jotai, 16)).toBe(true)
+	expect(Hamari.kireta(PARAMS, Hamari.new(), 100)).toBe(false)
+	expect(Hamari.handan(PARAMS, 5, false)).toBe("Dasu")
+	expect(Hamari.handan(PARAMS, 28, false)).toBe("Dasu")
+	expect(Hamari.handan(PARAMS, 5, true)).toBe("Matsu")
+	expect(Hamari.handan(PARAMS, 28.1, false)).toBe("Todokanai")
+	expect(Hamari.handan(PARAMS, 40, true)).toBe("Todokanai")
+	expect(Hamari.handan(PARAMS, nil, false)).toBe("Todokanai")
+end)
+
+test("出した後は合計と用意を消し、もう一度はめるまで始めない（#108）", function()
+	local jotai = Hamari.susumu(PARAMS, Hamari.new(), 0, "Kosoku")
+	jotai = susumu(jotai, 0, 8, "Kosoku")
+	jotai = Hamari.owari(Hamari.junbi(jotai, 8))
+	expect(jotai.tsumi).toBe(0)
+	expect(jotai.junbi).toBe(nil)
+	expect({ Hamari.hajimeru(PARAMS, jotai, 8, nil, false) }).toEqual({ false, false })
+end)
+
+test(
+	"カルマの Hamari は無双を指し、Todoku が判定の半径で、無双は重みで選ばれない（#108）",
+	function()
+		local params = (Config.Kata.Hamari :: { [string]: Hamari.Params }).Karma
+		local def = (Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }).Karma[params.Kata]
+		expect(params.Kata).toBe("KarmaMusou")
+		expect(def.Weight).toBe(0)
+		expect(def.HajimeMachi).toBe(nil)
+		expect(def.Machi).toBe(45)
+		expect(params.Genkai).toBe(8)
+		expect(params.Kaiho).toBe(0.75)
+		expect(params.Todoku).toBe((def.Hits[1].Shape :: any).Radius)
+		-- 用意の間に倒れて起き上がるより Kigen が長い（吹き飛びの落下と Down と GetUp）。明けてから Yobi ぶん逃げられる
+		local reaction = Config.EnemyReaction
+		expect(params.Kigen > reaction.Down + reaction.GetUp + ((Config.Action.Kizetsu.Recovery :: number) + 1)).toBe(
+			true
+		)
+	end
+)

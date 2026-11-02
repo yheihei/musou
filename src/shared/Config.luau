@@ -865,6 +865,16 @@ export type KataDef = {
 	Hitomi: boolean?,
 }
 
+-- はめの見張り（#108 の PM判断 2026-11-03 07:30）。Kata は抜け出す型の ID、Genkai は用意を始める動けない秒の合計、Kaiho は合計を
+-- 0 に戻す続けて動ける秒、Kigen は用意が切れる秒、Todoku は型を出す相手の距離の上限。決め方は Hamari.luau
+export type HamariDef = {
+	Kata: string,
+	Genkai: number,
+	Kaiho: number,
+	Kigen: number,
+	Todoku: number,
+}
+
 -- 鎖鎌の分銅の動き（#108）。Harai は判定の時刻を真ん中に扇を薙ぐ。Mawashi は体の周りで回す。
 -- Hankei は判定の Radius と同じにする（Config.spec.luau。見た目と当たりをそろえる）
 export type KusariDef = {
@@ -899,6 +909,8 @@ export type KataSection = {
 	Shuryo: { [string]: KataDef },
 	-- キャラクターごとの型（#108）。ここに置いたキャラクターは Jonin と Shuryo の型の代わりにこの型だけを出す。型 ID は重ねない
 	Kojin: { [string]: { [string]: KataDef } }?,
+	-- はめの見張りを持つキャラクター（#108）。Hamari.luau
+	Hamari: { [string]: HamariDef }?,
 }
 
 export type KosenSection = {
@@ -4701,7 +4713,8 @@ local Config: Config = {
 		},
 		-- キャラクターごとの型（#108 の PM判断 2026-11-02 23:00。値はすべて仮で、本人の実プレイで直す）。
 		-- カルマ。左手に鎌、右手に分銅（公式の絵のとおり。Characters.luau）。通常は 鎌→蹴り→鎖の薙ぎ払いの3段で、
-		-- 回し（C1）・瞳術（C2）・無双（ごくたま）を混ぜる。大きい型は当たる前に足元へ予兆を出し、後隙を長く取って反撃の機会を残す
+		-- 回し（C1）・瞳術（C2）を混ぜる。無双は、はめられたときだけ（下の Hamari 節）。大きい型は当たる前に足元へ予兆を出し、
+		-- 後隙を長く取って反撃の機会を残す
 		Kojin = {
 			Karma = {
 				-- 1段目。左手の鎌で引っ掛ける。素早く前だけ
@@ -4815,14 +4828,14 @@ local Config: Config = {
 						},
 					},
 				},
-				-- 無双。長い鎖を大きく回し、広い円の中へ続けて当てる。ごくたま（45 秒に1回まで。出てから 30 秒は出さない）。
+				-- 無双。長い鎖を大きく回し、広い円の中へ続けて当てる。はめられたときだけ出す（重み 0。Hamari 節が決める。#108 の PM判断
+				-- 2026-11-03 07:30 で、重みと出てからの待ちによる抽選をやめた）。45 秒に1回まで（待ちだけでは出さない）。
 				-- 予備動作 1.6 秒は、円の中心の近くからでも円の外（半径 28。歩く速さ 22〜26）へ出られる長さ。のけぞらない当たり
 				-- （None）なので、受けながらでも歩いて出られる。回る速さは判定の間隔 0.33 秒で 1 周。後隙 2.2 秒が大きな反撃の機会
 				KarmaMusou = {
 					Maai = 18,
-					Weight = 1.5,
+					Weight = 0,
 					Machi = 45,
-					HajimeMachi = 30,
 					YobiDosa = 1.6,
 					Active = 3,
 					Recovery = 2.2,
@@ -4842,6 +4855,14 @@ local Config: Config = {
 					},
 				},
 			},
+		},
+		-- はめの見張り（#108 の PM判断 2026-11-03 07:30。値は PM の試しの仮説で、本人の実プレイで直す。決まりは Hamari.luau）。
+		-- プレイヤーの攻撃の反応で動けない秒の合計が Genkai に達し、型の待ちが明けていたら、Kata を1回用意する。用意の間は飛ばされ直さず、
+		-- 起き上がったら出す。続けて Kaiho 秒動けたら合計を 0 に戻す（通常のコンボは Hirumi 節の踏ん張りで解放されて、ここに来ない）。
+		-- Kigen は、用意から切れるまでの秒（飛んで倒れて起き上がる間と、相手の気絶が明けるのを待つ間より長く）。
+		-- Todoku は、相手がこの距離より離れていたら出さずに用意をやめる距離（判定の半径。Hamari.spec.luau）
+		Hamari = {
+			Karma = { Kata = "KarmaMusou", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 28 },
 		},
 	},
 

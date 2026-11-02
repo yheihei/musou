@@ -141,6 +141,12 @@
 --   Machi 秒は選ばない（Kata.choose。出した時刻を machi に書く）。続きのある型（Tsugi）は、後隙が明けたら次の判断を待たずに続きを
 --   出す（tsugiWoDasu。のけぞった型は cancelRun で run が消えるので続かない）。足元の範囲は YochoNokoru の型だけ判定の終わりまで残す。
 --   分銅の型は個体の Attribute（Kusari.KATA・AT・BAI）に出している型を書き、描くのはクライアントの KusariController
+-- - はめの見張り（Config.luau の Kata 節の Hamari を持つキャラクター。#108 の PM判断 2026-11-03 07:30。決まりは
+--   ReplicatedStorage.Shared.Hamari）。考える間隔ごとに、プレイヤーの攻撃で始まった反応で動けない秒を数え（hamariWoSusumeru）、合計が
+--   Genkai に達して型の待ちが明けていたら用意する。用意の間と、用意から出した型の判定の終わりまでは、攻撃のダメージは受けるが
+--   飛ばされ直さず（onDamaged で反応をのけぞりに替えて踏ん張らせる）、今の軌道のまま落ちて起き上がる。立ったら、相手が Todoku の
+--   中なら型を出す（予兆の範囲と体の光は普段の型と同じ）。相手が離れていたら出さず、Todoku の中に気絶しているプレイヤーがいる間は
+--   待つ（fight）。用意は Kigen 秒で切れ、撤退・隙の後ずさり・AI を止めたらやめる。窓口 DumpHamari で合計と記録を読む
 -- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、出す位置を通れる範囲の中へ寄せ、歩く先（相手への
 --   間合い・戻る位置）を壁を回り込む次の点にし（MichiShohekiService.nextPoint）、壁の向こうの相手を狙わない。
 --   自分の軍を止める落石の岩の向こうの相手も、型で狙わない（Rakuseki.mitooshiOf。データの上の戦いの相手と同じ岩。#114 の PM判断
@@ -164,6 +170,7 @@ local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local Hamari = require(ReplicatedStorage.Shared.Hamari)
 local Hirumi = require(ReplicatedStorage.Shared.Hirumi)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
@@ -191,6 +198,7 @@ local FumikomiDosa = require(script.Parent.Parent.Combat.FumikomiDosa)
 local Hanno = require(script.Parent.Parent.Combat.Hanno)
 local Hitbox = require(script.Parent.Parent.Combat.Hitbox)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
+local ActionService = require(script.Parent.ActionService)
 local ButaiService = require(script.Parent.ButaiService)
 local DamageService = require(script.Parent.DamageService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -215,6 +223,8 @@ export type Aite = {
 	list: () -> { HitShape.Target<Instance> },
 	-- 相手 ref に、攻撃元の位置 origin・防御で軽減する前の威力 power・判定 hit の攻撃を当てる。当てられなければ nil
 	hit: (ref: Instance, origin: Vector3, power: number, hit: Config.HitDef) -> HitResult?,
+	-- 相手 ref が気絶して動けないか（はめの無双を、明けて逃げる時間を残すまで待つ。#108）。無ければ見ない
+	kizetsu: ((ref: Instance) -> boolean)?,
 }
 
 -- 秘計を使う判断に渡す、考える間隔ごとの敵軍の上忍か首領の様子
@@ -255,6 +265,8 @@ type Run = {
 	drawn: boolean,
 	-- 単騎でデータの上で戦う間の、見た目だけの型か（判定・範囲・光・踏み込みを出さない。#102・#181）
 	furi: boolean?,
+	-- はめの見張りの用意から出した型か（判定の終わりまで飛ばされ直さない。#108）
+	hamari: boolean?,
 	-- 近方の将の拠点の攻撃の型なら、攻撃している拠点 ID（判定の時刻ごとに拠点の耐久を減らす。#134）
 	kyoten: string?,
 	-- 明示的に耐える型か、踏ん張る間に出し始めた型なら、のけぞらずに踏ん張る間が切れる時刻（判定の終わり。os.clock。#99）
@@ -316,6 +328,9 @@ type Kotai = {
 	nextKataAt: number,
 	-- 型 ID から引く、その型を選べるようになる時刻（os.clock。Machi と HajimeMachi のある型だけ。#108）
 	machi: { [string]: number },
+	-- はめの見張りの状態（Kata 節の Hamari を持つキャラクターだけ）と、今の反応がプレイヤーの攻撃で始まったか（#108）
+	hamari: Hamari.Jotai?,
+	hannoPlayer: boolean,
 	-- 出している型
 	run: Run?,
 	-- 最後に型の判定を当てた結果（確認用）
@@ -384,6 +399,13 @@ local TURN_THRESHOLD = 20
 -- 型のモーションを始めるときと止めるときに、重ねて移る秒数
 local MOTION_FADE_TIME = 0.1
 
+-- はめの用意に入った瞬間の体の光の秒数（#108。無双の予兆は普段の型と同じ足元の範囲と光）
+local HAMARI_HIKARI_BYO = 0.5
+-- 窓口 DumpHamari に残す、はめの見張りの出来事の数
+local HAMARI_KIROKU_KAZU = 40
+-- 解放された連なりを記録に残す、動けなかった秒の合計の下限
+local HAMARI_KIROKU_TSUMI = 1
+
 -- 本番の体がまだのキャラクターの赤い輪郭の色（#108）
 local KARI_RINKAKU_COLOR = Color3.fromRGB(235, 60, 80)
 -- 骨の体の雛形に付ける、組んだ体の型紙の ID の Attribute の名前（#143）
@@ -416,10 +438,18 @@ local hikeiDecider: ((situation: Situation) -> ())? = nil
 local geigekiProvider: ((id: string) -> boolean)? = nil
 -- 上忍の率いる部隊が撤退か突破で行き先へ動いているか（相手を狙わずに部隊へ戻る）を返す関数（HoshinService が登録する。#102）
 local tettaiProvider: ((id: string) -> boolean)? = nil
+-- はめの見張りの出来事（窓口 DumpHamari。調整の前に、発動の理由・動けなかった秒・動けた秒・待ちの残りを読む。#108）
+local hamariKiroku: { { [string]: any } } = {}
 -- 型の選択と、次の型を選べる時刻に使う乱数
 local random = Random.new()
 -- 骨の体の個体の反応の状態が変わったときに、被弾の反応のモーションを流す関数（下で決める。#143）
 local onHoneHanno: (kotai: Kotai, state: Hanno.State?, previous: Hanno.State?) -> ()
+
+-- キャラクター id のはめの見張りの値（Kata 節の Hamari）。持たなければ nil
+local function hamariOf(id: string): Hamari.Params?
+	local table_ = Config.Kata.Hamari
+	return if table_ then table_[id] else nil
+end
 
 -- 上忍か首領がのけぞらない状態かを返す関数を登録する。どれかが true を返せば、のけぞりを起こさない
 function JoninKotaiService.addNoFlinchProvider(provider: (id: string) -> boolean)
@@ -516,6 +546,9 @@ local MEMBER_AITE: Aite = {
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		return { result = outcome.result, amount = outcome.amount, health = if humanoid then humanoid.Health else nil }
+	end,
+	kizetsu = function(ref: Instance): boolean
+		return ref:IsA("Player") and ActionService.current(ref :: Player) == "Kizetsu"
 	end,
 }
 
@@ -923,6 +956,8 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		-- 出てすぐには型を出さない
 		nextKataAt = Kata.nextTime(now, random:NextNumber()),
 		machi = Kata.machiOf(Kata.listOf(jonin.shuryo, nil, id), now),
+		hamari = if hamariOf(id) then Hamari.new() else nil,
+		hannoPlayer = false,
 		run = nil,
 		lastHit = nil,
 		semeUke = { hanno = 0, dake = 0 },
@@ -1664,6 +1699,130 @@ local function yameAtozusari(kotai: Kotai, jonin: Jonin.Jonin)
 end
 
 -- 相手 aite と戦う。狙う相手を選んで間合いまで近づき、型を選べる時刻なら型を出す。狙える相手がいなければ false を返す
+-- はめの見張りの出来事を残す（#108）
+local function hamariWoKiroku(kotai: Kotai, kind: string, jotai: Hamari.Jotai, now: number, tsumi: number?)
+	local params = hamariOf(kotai.id)
+	local machiAt = if params then kotai.machi[params.Kata] else nil
+	table.insert(hamariKiroku, {
+		at = math.round(now * 100) / 100,
+		id = kotai.id,
+		kind = kind,
+		tsumi = math.round((tsumi or jotai.tsumi) * 100) / 100,
+		jiyu = math.round(jotai.jiyu * 100) / 100,
+		machi = if machiAt then math.max(0, math.round((machiAt - now) * 100) / 100) else 0,
+	})
+	if #hamariKiroku > HAMARI_KIROKU_KAZU then
+		table.remove(hamariKiroku, 1)
+	end
+end
+
+-- はめの用意をやめる（型を出さずに合計を数え直す）。riyu は記録の理由
+local function hamariWoYameru(kotai: Kotai, now: number, riyu: string)
+	local jotai = kotai.hamari
+	if jotai and jotai.junbi then
+		hamariWoKiroku(kotai, riyu, jotai, now)
+		kotai.hamari = Hamari.owari(jotai)
+	end
+end
+
+-- 考える間隔ごとに、はめの見張りを進める。動けない秒を数え、合計が足りて型の待ちが明けていたら用意を始める。
+-- 型を出すのは立って動けるようになった個体の fight
+local function hamariWoSusumeru(kotai: Kotai, now: number)
+	local params = hamariOf(kotai.id)
+	local jotai = kotai.hamari
+	if not params or not jotai then
+		return
+	end
+	local busy = Hanno.busy(kotai.body, now)
+	if not busy then
+		kotai.hannoPlayer = false
+	end
+	local yosu: Hamari.Yosu = if not busy then "Jiyu" elseif kotai.hannoPlayer then "Kosoku" else "Hoka"
+	local mae = jotai.tsumi
+	jotai = Hamari.susumu(params, jotai, now, yosu)
+	if mae >= HAMARI_KIROKU_TSUMI and jotai.tsumi == 0 then
+		hamariWoKiroku(kotai, "Kaiho", jotai, now, mae)
+	end
+	kotai.hamari = jotai
+	-- 撤退・隙の後ずさり・AI を止めている間は出さない
+	if not aiEnabled or isTettai(kotai.id) or JoninService.isAtozusari(kotai.id) then
+		hamariWoYameru(kotai, now, "Yameta")
+		return
+	end
+	if jotai.junbi then
+		if Hamari.kireta(params, jotai, now) then
+			hamariWoYameru(kotai, now, "Kigen")
+		end
+		return
+	end
+	local hajimeru, miokuru = Hamari.hajimeru(params, jotai, now, kotai.machi[params.Kata], kotai.run ~= nil)
+	if hajimeru then
+		hamariWoKiroku(kotai, "Junbi", jotai, now)
+		kotai.hamari = Hamari.junbi(jotai, now)
+		Vfx.glow(kotai.model, GLOW_COLORS[kotai.gun], HAMARI_HIKARI_BYO)
+	elseif miokuru and not jotai.miokuri then
+		hamariWoKiroku(kotai, "Machi", jotai, now)
+		kotai.hamari = Hamari.miokutta(jotai)
+	end
+end
+
+-- はめの用意の間か、用意から出した型の判定の終わりまでか（攻撃のダメージは受けるが飛ばされ直さない。onDamaged）
+local function hamariYoke(kotai: Kotai, now: number): boolean
+	local jotai = kotai.hamari
+	if jotai and jotai.junbi then
+		return true
+	end
+	local run = kotai.run
+	return run ~= nil and run.hamari == true and run.taeruMade ~= nil and now < run.taeruMade
+end
+
+-- はめの用意の間に立って動ける個体の判断（candidates は狙える相手の候補）。一番近い相手が Todoku の中なら型を出し、Todoku の中に
+-- 気絶している相手がいる間は待つ。相手が離れていたら用意をやめる。型を出すか待つなら true（次の判断へ進まない）
+local function hamariWoDasu(
+	kotai: Kotai,
+	jonin: Jonin.Jonin,
+	candidates: { Kata.Candidate<Instance> },
+	positionOf: { [Instance]: Vector3 },
+	aite: Aite,
+	now: number
+): boolean
+	local params = hamariOf(kotai.id)
+	local jotai = kotai.hamari
+	if not params or not jotai or not jotai.junbi then
+		return false
+	end
+	local chikai: Kata.Candidate<Instance>? = nil
+	local kizetsu = false
+	local kizetsuOf = aite.kizetsu
+	for _, candidate in candidates do
+		if not chikai or candidate.distance < chikai.distance then
+			chikai = candidate
+		end
+		if kizetsuOf and candidate.distance <= params.Todoku and kizetsuOf(candidate.key) then
+			kizetsu = true
+		end
+	end
+	local handan = Hamari.handan(params, if chikai then chikai.distance else nil, kizetsu)
+	if handan == "Matsu" then
+		Hanno.stopWalking(kotai.body)
+		return true
+	end
+	local entry = Kata.get(params.Kata)
+	if handan == "Todokanai" or not chikai or not entry then
+		hamariWoYameru(kotai, now, "Todokanai")
+		return false
+	end
+	hamariWoKiroku(kotai, "Dashita", jotai, now)
+	kotai.hamari = Hamari.owari(jotai)
+	setTarget(kotai, chikai.key)
+	startRun(kotai, jonin, entry, positionOf[chikai.key], aite, now, chikai.key)
+	local run = kotai.run
+	if run then
+		run.hamari = true
+	end
+	return true
+end
+
 local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: Aite, now: number): boolean
 	local position = kotai.root.Position
 	local here: Kata.Point = { x = position.X, z = position.Z }
@@ -1684,6 +1843,9 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 		positionOf[target.ref] = at
 		zoneOfRef[target.ref] = clamp
 		table.insert(candidates, Kata.candidateOf(target.ref, here, { x = at.X, z = at.Z }, clamp))
+	end
+	if hamariWoDasu(kotai, jonin, candidates, positionOf, aite, now) then
+		return true
 	end
 	local attacker = kotai.lastAttacker
 	local remembered: Kata.Attacker<Instance>? = if attacker then { key = attacker, at = kotai.lastAttackedAt } else nil
@@ -1729,6 +1891,7 @@ end
 -- 体力と毒の見た目もデータに合わせる
 local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	syncHealth(kotai, jonin)
+	hamariWoSusumeru(kotai, now)
 	if JoninService.isPoisoned(kotai.id) then
 		showPoisonLook(kotai)
 	else
@@ -1896,12 +2059,25 @@ local function onDamaged(id: string, _amount: number, hit: JoninService.Hit?, at
 	if hit then
 		local run = kotai.run
 		local taeruMade = if run then run.taeruMade else nil
-		local kekka = Hanno.react(kotai.body, hit, now, isNoFlinch(id), {
+		local maeBusy = Hanno.busy(kotai.body, now)
+		-- はめの用意の間は飛ばされ直さず、踏ん張って今の軌道のまま落ちる（#108）
+		local yoke = hamariYoke(kotai, now) and not kotai.dying
+		if yoke then
+			hit = table.clone(hit)
+			hit.reaction = "Flinch"
+		end
+		local kekka = Hanno.react(kotai.body, hit, now, isNoFlinch(id) or yoke, {
 			taeru = taeruMade ~= nil and now < taeruMade,
 			oshiDake = hit.dakeIfBusy == true,
 		})
 		if Hanno.busy(kotai.body, now) then
 			cancelRun(kotai, now)
+			-- はめの見張りが数えるのは、プレイヤーの攻撃で始まった反応だけ
+			if attacker then
+				kotai.hannoPlayer = true
+			elseif not maeBusy then
+				kotai.hannoPlayer = false
+			end
 		end
 		if kekka then
 			local params = if jonin.shuryo then Config.Hirumi.Shuryo else Config.Hirumi.Jonin
@@ -2153,6 +2329,53 @@ local function registerDebugCommands()
 				return a.id < b.id
 			end)
 			return HttpService:JSONEncode(list)
+		end
+	)
+	DebugCommand.register(
+		"DumpHamari",
+		"",
+		"はめの見張り（#108）の今の状態（動けなかった秒 tsumi・続けて動ける秒 jiyu・用意の間か junbi・無双の待ちの残り machi・反応が"
+			.. "プレイヤーの攻撃で始まったか hannoPlayer）と、出来事の記録（Junbi 用意した / Dashita 出した / Machi 待ちで見送った / Kaiho "
+			.. "解放された / Todokanai 相手が離れた / Kigen 切れた / Yameta 撤退か AI 停止）を返す（確認用）",
+		function()
+			local now = os.clock()
+			local list = {}
+			for id, kotai in kotaiOf do
+				local jotai = kotai.hamari
+				local params = hamariOf(id)
+				if jotai and params then
+					local machiAt = kotai.machi[params.Kata]
+					table.insert(list, {
+						id = id,
+						tsumi = round(jotai.tsumi),
+						jiyu = round(jotai.jiyu),
+						junbi = jotai.junbi ~= nil,
+						machi = if machiAt then math.max(0, round(machiAt - now)) else 0,
+						hannoPlayer = kotai.hannoPlayer,
+						hanno = Hanno.kindOf(kotai.body),
+						kata = if kotai.run then kotai.run.id else nil,
+					})
+				end
+			end
+			return HttpService:JSONEncode({ now = round(now), kotai = list, kiroku = hamariKiroku })
+		end
+	)
+	DebugCommand.register(
+		"ResetHamari",
+		"<キャラクター ID> [動けなかった秒]",
+		"はめの見張り（#108）の状態と無双の待ちと記録を消す。秒を渡すと、動けなかった秒の合計をその値から数える（確認用）",
+		function(id, tsumi)
+			local kotai = if type(id) == "string" then kotaiOf[id] else nil
+			local params = if kotai then hamariOf(kotai.id) else nil
+			if not kotai or not params then
+				return `{tostring(id)} ははめの見張りを持つ個体として出ていない`
+			end
+			local jotai = Hamari.new()
+			jotai.tsumi = tonumber(tsumi) or 0
+			kotai.hamari = jotai
+			kotai.machi[params.Kata] = nil
+			table.clear(hamariKiroku)
+			return `{kotai.id} のはめの見張りを {jotai.tsumi} 秒から数える`
 		end
 	)
 	DebugCommand.register(

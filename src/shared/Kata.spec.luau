@@ -595,10 +595,10 @@ test(
 			end
 			return found
 		end
-		-- 近い: 瞳術と単独の薙ぎは出さず、続きだけの蹴りも出さない
-		expect(chosenAt(5)).toEqual({ KarmaKama = true, KarmaMawashi = true, KarmaMusou = true })
-		-- 中くらい: 瞳術・薙ぎ・回し・無双。鎌は届かない
-		expect(chosenAt(10)).toEqual({ KarmaHitomi = true, KarmaMawashi = true, KarmaMusou = true, KarmaNage = true })
+		-- 近い: 瞳術と単独の薙ぎは出さず、続きだけの蹴りも、はめのときだけの無双も出さない
+		expect(chosenAt(5)).toEqual({ KarmaKama = true, KarmaMawashi = true })
+		-- 中くらい: 瞳術・薙ぎ・回し。鎌は届かない
+		expect(chosenAt(10)).toEqual({ KarmaHitomi = true, KarmaMawashi = true, KarmaNage = true })
 		-- 遠い: 瞳術だけ
 		expect(chosenAt(20)).toEqual({ KarmaHitomi = true })
 		expect(chosenAt(21)).toEqual({})
@@ -608,11 +608,6 @@ test(
 		expect(chosenAt(5, machi, 100 + KARMA.KarmaMawashi.HajimeMachi :: number)).toEqual({
 			KarmaKama = true,
 			KarmaMawashi = true,
-		})
-		expect(chosenAt(5, machi, 100 + KARMA.KarmaMusou.HajimeMachi :: number)).toEqual({
-			KarmaKama = true,
-			KarmaMawashi = true,
-			KarmaMusou = true,
 		})
 	end
 )
@@ -632,7 +627,8 @@ test(
 		end
 		-- 瞳術は細い扇なので横へ出る距離は短く、予備動作は 1 秒以上
 		expect(KARMA.KarmaHitomi.YobiDosa >= 1).toBe(true)
-		-- 無双はごくたま。のけぞらない当たりで、受けながら歩いて出られる
+		-- 無双は重みで選ばれない（はめの見張りが出す。Hamari.spec.luau）。のけぞらない当たりで、受けながら歩いて出られる
+		expect(KARMA.KarmaMusou.Weight).toBe(0)
 		expect(KARMA.KarmaMusou.Machi :: number >= 40).toBe(true)
 		expect(KARMA.KarmaMusou.Hits[1].Reaction).toBe("None")
 		-- 回す型は判定の終わりまで予兆を残す
