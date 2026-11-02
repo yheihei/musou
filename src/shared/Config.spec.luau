@@ -2955,6 +2955,7 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Furinuki.Hade.BukishuIro = Config.Furinuki.Hade.BukishuIro
 	SNAPSHOT.KameraYure = Config.KameraYure
 	SNAPSHOT.MutoDoriMitame = Config.MutoDoriMitame
+	SNAPSHOT.KintonMitame = Config.KintonMitame
 	SNAPSHOT.Kamae = Config.Kamae
 	SNAPSHOT.KuchuUde = Config.KuchuUde
 	SNAPSHOT.Kyoten.YukaSage = Config.Kyoten.YukaSage

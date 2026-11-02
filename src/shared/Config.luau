@@ -453,6 +453,65 @@ export type MutoDoriMitameSection = {
 	Yuka: { Toumei: number, Age: number, Atsumi: number, Iro: { number } },
 }
 
+-- 金鬼の金遁の見た目（#107 #141。KintonController）。輪1つの包丁の数と全長（スタッド）
+export type KintonWaDef = {
+	Kazu: number,
+	Nagasa: number,
+}
+
+export type KintonMitameSection = {
+	Katachi: {
+		Tsuka: number,
+		TsukaTakasa: number,
+		TsukaAtsumi: number,
+		TsukaSage: number,
+		Kuchigane: number,
+		Haba: number,
+		Saki: number,
+		Atsumi: number,
+		HaHaba: number,
+		Mune: number,
+	},
+	Iro: { [string]: { number } },
+	Wa: { KintonWaDef },
+	Katamuki: number,
+	Retsu: number,
+	Saisho: number,
+	Zure: number,
+	Men: number,
+	Temae: { Haba: number, Toumei: number },
+	Agari: number,
+	Hane: number,
+	Uki: number,
+	Same: number,
+	Nokori: number,
+	Shizumi: number,
+	Tobi: { Byo: number, Takasa: number, Kaiten: number },
+	Ware: { Yoyu: number, Okuyuki: number, Atsumi: number, Byo: number, Toumei: number, Hibana: number },
+	Netsu: { Kara: number, Hankei: number, Atsumi: number, Toumei: number, Kie: number },
+	Okina: {
+		Hankei: number,
+		Katamuki: number,
+		Kamae: number,
+		KamaeKaku: number,
+		DeruMae: number,
+		HaraiMae: number,
+		Kire: number,
+		Taoshi: number,
+		Yoin: number,
+		YoinKatamuki: number,
+		YoinByo: number,
+		Kieru: number,
+		KieruByo: number,
+		Kiseki: { Toumei: number, Nokori: number, Hikari: number, Iro: { number } },
+		Hibana: number,
+		Kirari: { Okisa: number, Byo: number, Mae: number },
+	},
+	JimenSage: number,
+	Oto: { Wa: string, Harai: string, Shime: string },
+	BuhinJogen: number,
+}
+
 export type KameraYureSection = {
 	Bukishu: { [string]: KameraYureDef },
 	Nagasa: number,
@@ -1631,6 +1690,7 @@ export type Config = {
 	Hibana: HibanaSection,
 	KameraYure: KameraYureSection,
 	MutoDoriMitame: MutoDoriMitameSection,
+	KintonMitame: KintonMitameSection,
 	TemaeTomei: TemaeTomeiSection,
 	Kamae: KamaeSection,
 	KuchuUde: KuchuUdeSection,
@@ -3029,8 +3089,9 @@ local Config: Config = {
 					},
 				},
 			},
-			-- 金鬼の金遁。長く溜めてから、地面から金属の刃を突き出す輪を内側から外へ広げて打ち上げ、
-			-- 最後の輪（周り全体）で吹き飛ばす。輪は 0.15 秒おきに 6 スタッドずつ外へ広がる
+			-- 金鬼の金遁。長く溜めてから、地面から包丁を突き出す輪を内側から外へ広げて打ち上げ、
+			-- 最後の輪（周り全体）を大きな牛刀の大振りにして吹き飛ばす。輪は 0.15 秒おきに 6 スタッドずつ外へ広がる。
+			-- 見た目は KintonMitame 節で、この時刻と半径から決める（#107 #141）
 			Kinton = {
 				Startup = 0.6,
 				Active = 0.9,
@@ -3529,6 +3590,107 @@ local Config: Config = {
 		Shindo = 14,
 		Yoko = 0.5,
 		Aida = 0.12,
+	},
+
+	-- 金鬼の金遁の見た目（#107 #141 の PM判断 2026-11-02 17:53「今の周囲の棒状のものではなく、包丁と読める形・演出」。金鬼は伝説の
+	-- 鍛冶職人）。判定（Ougi 節の Timelines の Kinton）は変えず、判定の時刻と半径に合わせて描く。描くのはクライアントの KintonController、
+	-- 計算は KintonMitame.luau で、サーバーは描かず複製しない。どの値も見た目の値で、画面で確かめた値ではない。秒は攻撃の速さ 1 のとき。
+	-- Katachi は包丁の形で、どれも全長に対する割合。向きは武器の牛刀（assets/weapons/Gyuto）と同じで、柄尻から -Z が切っ先、+Y が峰、
+	-- -Y が刃。Tsuka は柄の長さ、TsukaTakasa と TsukaAtsumi は柄の高さと厚み、TsukaSage は柄の上を峰から下げる量、Kuchigane は口金の長さ、
+	-- Haba は刃の幅（遠くでも棒に見えないよう本物の牛刀より太く、柄との段差で包丁と読ませる）、Saki は刃のうち切っ先へ細る部分の
+	-- 割合、Atsumi は刃の厚み、HaHaba は白い刃先の帯の幅、Mune は暗い峰の帯の幅。
+	-- Iro は色。Mi が刃、Ha が刃先、Mune が峰、Tsuka が柄、Kuchigane が口金、Tsuchi が鎚の跡、Byo が柄の鋲、Atsui が抜けた瞬間の焼けた
+	-- 鉄（Same 秒で鋼へ冷める。鍛冶の焼き入れ）、Ware が地面の割れ目、Hibana と HibanaSaki が火花の出始めと終わり。
+	-- Wa は判定の輪ごとの包丁（内から外の順で、数と全長）。外の輪ほど大きく、1人の奥義で 28 本。
+	-- Katamuki は包丁を外へ倒す角度（度。カメラの側の面を上へ向ける）。切っ先が輪の外の半径に届く所に根元を置くので、見た目の届く
+	-- 半径と判定の半径が一致する。偶数番の包丁は切っ先を輪の幅の Retsu 倍だけ内へ下げて、輪の幅を埋める。Saisho は根元の半径の下限
+	-- （体に刺さらない）、Zure は輪ごとに並びをずらす角度（度。外の輪が内の輪の隙間から見える）、Men は刃の面を輪の内側の向きから
+	-- カメラの向きへ寄せる割合（横の包丁が細い線に潰れない。寄せた分だけ刃の角は判定の半径から多くて約 1 スタッド外へ出る）。
+	-- Temae はカメラとプレイヤーの間の包丁で、Haba スタッドより視線に近ければ Toumei の濃さで透かす（敵と足元を隠さない）。
+	-- Agari は地面から抜ける秒、Hane は抜けた勢いの行き過ぎの強さ（Back の係数）、Uki は柄尻を地面から浮かせる高さ（スタッド。柄まで
+	-- 見せて包丁と読ませる）、Nokori は抜け始めから沈み始めまでの秒、Shizumi は沈む秒（内の輪は大きな牛刀を払う前に沈む）。
+	-- Tobi は締めの判定の時刻に立っている包丁の打ち上げで、秒と高さ（スタッド）と回る速さ（度/秒）。真上へ飛ぶので判定の半径の外へ出ない。
+	-- Ware は包丁の根元の地面の割れ目で、幅の余り（スタッド）・奥行き・厚み・消える秒・透明度と、散らす火花の数。
+	-- Netsu は溜めで足元の地面が焼ける円で、Kara 秒（手を地面へ振り下ろし始める）から最初の輪の時刻までに半径 Hankei まで広がり、
+	-- Kie 秒で消える。
+	-- Okina は締めの大きな牛刀の大振り。Hankei は柄尻の半径、Katamuki は払う間に切っ先を水平から上げる角度（度。向こう側の面をカメラへ
+	-- 見せる）で、全長はこの傾きで切っ先の水平の距離が締めの判定の半径になる長さにする（KintonMitame.okinaNagasaOf）。Kamae は構えの
+	-- 傾き（度）、KamaeKaku は構える向き（カメラの向きからの角度（度）。向こう側に出して刃の全面を見せる）。DeruMae と HaraiMae は締めの
+	-- 判定の何秒前に地面から出て、何秒前に払い始めるか。払いは1周で、締めの判定の時刻に回り切り、Kire 乗で加速する。Taoshi は払いの
+	-- 割合のどこまでで構えの傾きから払いの傾きへ倒すか。回り切った後は Yoin 度だけ YoinByo 秒で減速しながら進み、切っ先を YoinKatamuki
+	-- 度まで上げて（腕を上げ切るモーションの高さと合う）、形を見せて、締めの判定の Kieru 秒後から KieruByo 秒で消える。Kiseki は払いの
+	-- 帯（Trail。柄尻から切っ先まで。判定の円を塗る）、Hibana は締めの判定の時刻に刃から散らす火花の数、Kirari は払う直前（Mae 秒前）と
+	-- 余韻の終わりに切っ先で光る星の大きさと秒。
+	-- JimenSage は地面が見つからないときに体の高さから下げる量（スタッド）、Oto は鳴らす音の名前（Sounds.luau。輪ごと・払い始め・締め。
+	-- どれも登録済みの音で、まだ誰も聞いていない）、BuhinJogen は同時に出す部品の数の上限（1人の奥義は KintonMitame.buhinKazuOf の数）
+	KintonMitame = {
+		Katachi = {
+			Tsuka = 0.27,
+			TsukaTakasa = 0.085,
+			TsukaAtsumi = 0.055,
+			TsukaSage = 0.012,
+			Kuchigane = 0.035,
+			Haba = 0.23,
+			Saki = 0.42,
+			Atsumi = 0.028,
+			HaHaba = 0.035,
+			Mune = 0.016,
+		},
+		Iro = {
+			Mi = { 205, 211, 222 },
+			Ha = { 255, 252, 240 },
+			Mune = { 70, 74, 84 },
+			Tsuka = { 72, 42, 24 },
+			Kuchigane = { 232, 180, 70 },
+			Tsuchi = { 128, 132, 142 },
+			Byo = { 236, 226, 200 },
+			Atsui = { 255, 135, 40 },
+			Ware = { 255, 140, 45 },
+			Hibana = { 255, 170, 60 },
+			HibanaSaki = { 255, 235, 150 },
+		},
+		Wa = {
+			{ Kazu = 4, Nagasa = 9 },
+			{ Kazu = 6, Nagasa = 12 },
+			{ Kazu = 8, Nagasa = 15 },
+			{ Kazu = 10, Nagasa = 18 },
+		},
+		Katamuki = 12,
+		Retsu = 0.35,
+		Saisho = 3,
+		Zure = 37,
+		Men = 0.5,
+		Temae = { Haba = 7, Toumei = 0.7 },
+		Agari = 0.1,
+		Hane = 1.7,
+		Uki = 0.4,
+		Same = 0.18,
+		Nokori = 0.5,
+		Shizumi = 0.1,
+		Tobi = { Byo = 0.3, Takasa = 14, Kaiten = 900 },
+		Ware = { Yoyu = 1, Okuyuki = 0.7, Atsumi = 0.12, Byo = 0.28, Toumei = 0.15, Hibana = 6 },
+		Netsu = { Kara = 0.35, Hankei = 3, Atsumi = 0.15, Toumei = 0.45, Kie = 0.2 },
+		Okina = {
+			Hankei = 1.5,
+			Katamuki = 10,
+			Kamae = 45,
+			KamaeKaku = -50,
+			DeruMae = 0.35,
+			HaraiMae = 0.2,
+			Kire = 1.7,
+			Taoshi = 0.3,
+			Yoin = 50,
+			YoinKatamuki = 35,
+			YoinByo = 0.25,
+			Kieru = 0.3,
+			KieruByo = 0.15,
+			Kiseki = { Toumei = 0.35, Nokori = 0.16, Hikari = 0.8, Iro = { 255, 240, 205 } },
+			Hibana = 40,
+			Kirari = { Okisa = 7, Byo = 0.22, Mae = 0.04 },
+		},
+		JimenSage = 3,
+		Oto = { Wa = "Guard", Harai = "ZanbatoChargeKogeki", Shime = "Guard" },
+		BuhinJogen = 480,
 	},
 
 	-- 斬る・蹴る技（判定の見た目 Kiseki）の振り抜きの弧と手元の光（#49 の PM判断 2026-10-30 の本人の近接演出要望）。

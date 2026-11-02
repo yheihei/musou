@@ -50,6 +50,7 @@ local NageShurikenController = require(Controllers:WaitForChild("NageShurikenCon
 local MutoDoriController = require(Controllers:WaitForChild("MutoDoriController"))
 local HibanaController = require(Controllers:WaitForChild("HibanaController"))
 local KameraYureController = require(Controllers:WaitForChild("KameraYureController"))
+local KintonController = require(Controllers:WaitForChild("KintonController"))
 local TemaeTomeiController = require(Controllers:WaitForChild("TemaeTomeiController"))
 
 -- 入室直後の PartyState と特技と秘計の熟練度の記録を受け取るため、画面より先に始める
@@ -114,6 +115,9 @@ KotaiFukaController.start()
 NageShurikenController.start()
 -- 石舟斎の無刀取り（判定の見た目 Hankyu）のドームと斬撃の弧を、行動の Attribute とサーバーの時間軸から自分の画面で描く（#141 #106）
 MutoDoriController.start()
+-- 金鬼の金遁の包丁と大きな牛刀を、行動の Attribute とサーバーの時間軸から自分の画面で描く（#107 #141）。
+-- 自分とほかのプレイヤーの分を描く。判定はサーバーだけが決める
+KintonController.start()
 -- サーバーの命中の光と C4 の煙玉に書いた種類と位置から、命中の波紋（カメラへ向けた細い輪）を自分の画面で出す（#49）
 HibanaController.start()
 -- 重い武器を当てた本人のカメラを短く揺らす（KameraYure.luau）

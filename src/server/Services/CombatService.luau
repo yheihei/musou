@@ -29,6 +29,7 @@
 --   （下忍の個体は EnemyService.poison、上忍と首領は JoninService.poison）
 -- - 無刀取りの判定は足もとの半球で、原点は判定を出すたびに体の足もとへ下げる（Hitbox.originFor）。判定の見た目 Hankyu は
 --   クライアントの MutoDoriController が描くので、ここは連斬の振りの音だけを鳴らす（#141 #106 の PM判断 2026-11-02 17:53）
+-- - 金遁の見た目（包丁と大きな牛刀）はクライアントの KintonController が描くので、ここは描かず、金属の音だけ鳴らす（#107 #141）
 -- - 判定の見た目は技の仮エフェクト（Vfx.shape など）で描く。判定に見た目（Config.luau の判定の Mitame）があれば、代わりに
 --   Vfx.mitame で出す（#49 の PM判断 2026-10-30。今は手裏剣セットの手裏剣を投げる直線（3段目・5段目・C5・C6）で、判定1つにつき
 --   武器の手裏剣のモデルが1枚、判定の直線に沿って飛ぶ）。見た目だけで、判定の時刻・形・速さ・ダメージ・反応は変えない。
@@ -82,6 +83,7 @@ local KameraYure = require(ReplicatedStorage.Shared.KameraYure)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Kanki = require(ReplicatedStorage.Shared.Kanki)
 local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
+local KintonMitame = require(ReplicatedStorage.Shared.KintonMitame)
 local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local MutoDoriMitame = require(ReplicatedStorage.Shared.MutoDoriMitame)
@@ -105,20 +107,24 @@ export type Draw = (shape: HitShape.Shape, origin: HitShape.Origin) -> ()
 -- 当てた敵に付ける追加の中身（毒など）
 export type OnHit = (player: Player, model: Model) -> ()
 
--- 奥義の中身。仮エフェクトの描き方と、判定のほかに出す中身（追撃など）と、当てた敵に付ける中身（毒など）
+-- 奥義の中身。仮エフェクトの描き方と、判定のほかに出す中身（追撃など）と、当てた敵に付ける中身（毒など）。
+-- saigoShime なら一番遅い判定を締めにする（命中の光と金鬼のカメラの揺れを強くする）
 export type OugiEntry = {
 	draw: Draw,
 	perform: ((player: Player, t: number, timeline: ActionState.Timeline) -> ())?,
 	onHit: OnHit?,
+	saigoShime: boolean?,
 }
 
 -- 技の見せ方。仮エフェクトの描き方、当てたときに奥義ゲージを溜めるか、出したときに鳴らす効果音、当てた敵に付ける中身。
--- joninHanno を渡すと、上忍と首領に当てるときの反応をそれで決め直す（ガードカウンターで反応を延ばさない。#56）
+-- joninHanno を渡すと、上忍と首領に当てるときの反応をそれで決め直す（ガードカウンターで反応を延ばさない。#56）。
+-- saigoShime なら、武器種の締めの技の表（HibanaHade.shimeOf）によらず一番遅い判定を締めにする（奥義の OugiEntry）
 type Style = {
 	draw: Draw,
 	gauge: boolean,
 	sound: string?,
 	onHit: OnHit?,
+	saigoShime: boolean?,
 	joninHanno: ((player: Player, id: string, reaction: Config.Reaction) -> Config.Reaction)?,
 }
 
@@ -573,7 +579,9 @@ local function perform(
 	local hitOnce: { [number]: { [Model]: boolean } }? = if timeline.HitOnce then {} else nil
 	local kisekiKari = kisekiKariOf(player, waza, step)
 	-- 締めの判定の時刻（6段目と C1〜C6 の一番遅い判定。命中の火花を強くする。#49 の PM判断 2026-10-30 23:32）と記録に書く技
-	local shimeAt = HibanaHade.shimeOf(bukishuNameOf(player), waza, step, timeline)
+	local shimeAt = if style.saigoShime
+		then HibanaHade.shimeAtOf(timeline)
+		else HibanaHade.shimeOf(bukishuNameOf(player), waza, step, timeline)
 	local label = if step then `{waza} {step}` else waza
 	for _, scheduled in ActionState.hits(timeline) do
 		local once: { [Model]: boolean }? = nil
@@ -742,13 +750,13 @@ local function registerActions()
 			local id = ougiOf(player)
 			local entry = if id then ougiEntries[id] else nil
 			if entry then
-				perform(
-					player,
-					t,
-					timeline,
-					{ draw = entry.draw, gauge = false, sound = "Ougi", onHit = entry.onHit },
-					Actions.Ougi
-				)
+				perform(player, t, timeline, {
+					draw = entry.draw,
+					gauge = false,
+					sound = "Ougi",
+					onHit = entry.onHit,
+					saigoShime = entry.saigoShime,
+				}, Actions.Ougi)
 				if entry.perform then
 					entry.perform(player, t, timeline)
 				end
@@ -756,6 +764,19 @@ local function registerActions()
 			return nil
 		end,
 	})
+end
+
+-- 金遁の金属の音を、輪と払い始めと締めの時刻に鳴らす（#107 #141。KintonMitame.otoOf）。行動が変わっていたら鳴らさない
+local function kintonNoOto(player: Player, t: number, timeline: ActionState.Timeline)
+	for _, oto in KintonMitame.otoOf(timeline) do
+		task.delay(oto.at, function()
+			local _, startedAt = ActionService.current(player)
+			local current = getRoot(player)
+			if startedAt == t and current then
+				SoundPlayer.playAt(oto.name, current)
+			end
+		end)
+	end
 end
 
 function CombatService.start()
@@ -769,8 +790,12 @@ function CombatService.start()
 	})
 	-- 石舟斎の無刀取り。足もとの半球の中をその場で斬り刻み、最後に吹き飛ばす
 	CombatService.registerOugi("MutoDori", { draw = colored(MUTODORI_COLOR), perform = mutoDoriOto })
-	-- 金鬼の金遁。地面から金属の刃を突き出す輪を外へ広げる
-	CombatService.registerOugi("Kinton", { draw = Vfx.blades })
+	-- 金鬼の金遁。地面から包丁を突き出す輪を外へ広げ、大きな牛刀の大振りで締める。見た目はクライアントの KintonController が描く
+	CombatService.registerOugi(KintonMitame.OUGI, {
+		draw = function() end,
+		perform = kintonNoOto,
+		saigoShime = true,
+	})
 
 	DebugCommand.register(
 		"PlaySound",
