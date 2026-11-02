@@ -38,8 +38,11 @@
 --   岩の外へ滑り落とす。着地の床は今までどおり Ground.raycast で探す（岩を床にしない）。岩の光線は、岩が1つも無ければ当てない
 -- - 倒された個体（Humanoid の体力が 0）は、飛んでいれば着地まで飛び、倒れたまま残る。
 --   倒れている間か起き上がる途中で倒されても、倒れたまま残る
--- - 立ったまま倒された骨の体の下忍（#142）と上忍・首領（#143）は、nekasu でその場に仰向けに寝かせる（足の下に床が無ければ、落ちて着地してから）。
+-- - 立ったまま倒された骨の体の下忍（#142）と上忍・首領（#143）は、nekasu でその場に倒す（足の下に床が無ければ、落ちて着地してから）。
 --   骨の体は当たり判定が HumanoidRootPart だけなので、R15 の体のように物理で倒れ込まず、char1 が地面に沈んで立ったまま残るため
+-- - 倒された骨の体（Options の taore）は、着地でも立ったまま倒されても体を一度に寝かせず、立った高さで固定して倒れるモーションで
+--   倒す（State の taore。#142 の PM判断 2026-11-02 16:12、本人「下忍がやられた時に急に倒れる」）。倒れた後の姿はモーションの
+--   終わりの姿で、モーションの寝姿が地面へ沈む分だけ、Config.luau の EnemyReaction 節の TaoreAge まで体を上げる（TaoreByo 秒かけて）
 -- - 奈落に落ちたら、個体の onFell を呼ぶ（無ければ体力を 0 にしてモデルを消す）
 -- - 反応の最中は、近づくことも攻撃することもしない（busy で確かめる）
 -- - 飛んでいる間の状態には、飛ばした攻撃の反応（吹き飛びか打ち上げ）を持たせる。空中でののけぞりで浮かせ直したときは、
@@ -77,6 +80,10 @@ export type State = {
 	flightStartedAt: number?,
 	-- 飛んでいる間の、飛ばした攻撃の反応（Knockback か Launch）。空中でののけぞりで浮かせ直したときは、前の飛び方を引き継ぐ
 	reaction: Config.Reaction?,
+	-- Down の間の、倒れるモーションで倒しているか（体は立った高さのまま。Motions.geninReactionOf が Taore を選ぶ）
+	taore: boolean?,
+	-- 倒れるモーションの間に体を上げる元の高さ（HumanoidRootPart の中心。今の TaoreAge までの差は update で足す）
+	taoreY: number?,
 }
 
 -- 押し戻しの最中の中身
@@ -112,6 +119,8 @@ export type Body = {
 	standHeight: number,
 	-- 倒れているときの、地面から HumanoidRootPart の中心までの高さ
 	lieHeight: number,
+	-- 倒された体を、一度に寝かせず倒れるモーションで倒すか（骨の体）
+	taore: boolean,
 	-- 吹き飛び・打ち上げ・浮かせ直しの初速に掛ける倍率
 	scale: number,
 	-- 上忍と首領ののけぞりの窓（Config.luau の Hirumi 節の Jonin か Shuryo）。nil なら下忍（EnemyReaction 節の Flinch 秒のけぞる）
@@ -167,6 +176,8 @@ export type Hit = {
 export type Options = {
 	-- 倒れているときの、地面から HumanoidRootPart の中心までの高さ。省くと LIE_HEIGHT
 	lieHeight: number?,
+	-- 倒された体を、一度に寝かせず倒れるモーションで倒すか（骨の体）。省くと倒さない
+	taore: boolean?,
 	scale: number?,
 	hirumi: Config.HirumiDef?,
 	-- 押し戻す距離。省くと EnemyReaction 節の FlinchPush（下忍）
@@ -214,6 +225,8 @@ local rockCount = 0
 -- 光線を当てないフォルダ（個体を置くフォルダ）
 local excludedFolders: { Instance } = {}
 local heartbeat: RBXScriptConnection? = nil
+-- フレームごとに動かす接続を、まだ無ければ作る（下で定義する）
+local ensureHeartbeat: () -> ()
 
 -- 光線を当てないフォルダを足す。個体を置くフォルダを渡す（個体どうしには当てない）
 function Hanno.excludeFolder(folder: Instance)
@@ -234,6 +247,7 @@ function Hanno.newBody(model: Model, humanoid: Humanoid, root: BasePart, options
 		root = root,
 		standHeight = humanoid.HipHeight + root.Size.Y / 2,
 		lieHeight = o.lieHeight or LIE_HEIGHT,
+		taore = o.taore == true,
 		scale = o.scale or 1,
 		hirumi = o.hirumi,
 		hirumiJotai = Hirumi.new(),
@@ -345,13 +359,32 @@ local function stayDown(body: Body, now: number)
 	reacting[body] = nil
 end
 
--- 着地して仰向けに倒れる
-local function land(body: Body, x: number, groundY: number, z: number, now: number)
-	lieDown(body, x, groundY, z)
-	if body.humanoid.Health <= 0 then
+-- 倒された体を、地面の高さ groundY の (x, z) に倒したまま残す（消えるのを待つ）。倒れるモーションのある体は立った高さで
+-- 固定してモーションで倒し、体を上げ終えるまで update で動かす。ほかの体は仰向けに寝かせる
+local function taosu(body: Body, x: number, groundY: number, z: number, now: number)
+	if not body.taore then
+		lieDown(body, x, groundY, z)
 		stayDown(body, now)
 		return
 	end
+	body.groundY = groundY
+	local y = groundY + body.standHeight
+	body.root.CFrame = CFrame.new(x, y, z) * body.facing
+	setState(
+		body,
+		{ kind = "Down", startedAt = now, untilTime = math.huge, trajectory = nil, taore = true, taoreY = y }
+	)
+	reacting[body] = true
+	ensureHeartbeat()
+end
+
+-- 着地して仰向けに倒れる
+local function land(body: Body, x: number, groundY: number, z: number, now: number)
+	if body.humanoid.Health <= 0 then
+		taosu(body, x, groundY, z, now)
+		return
+	end
+	lieDown(body, x, groundY, z)
 	setState(body, { kind = "Down", startedAt = now, untilTime = now + Config.EnemyReaction.Down, trajectory = nil })
 end
 
@@ -484,6 +517,18 @@ local function update(body: Body, now: number, excluded: { Instance })
 		reacting[body] = nil
 		return
 	end
+	if state.taore then
+		-- 倒れるモーションの間、寝姿が地面へ沈まないよう体を上げる。上げ終えたらフレームごとに動かす対象から外す
+		local params = Config.EnemyReaction
+		local t = if params.TaoreByo > 0 then math.clamp((now - state.startedAt) / params.TaoreByo, 0, 1) else 1
+		local position = body.root.Position
+		body.root.CFrame = CFrame.new(position.X, (state.taoreY :: number) + params.TaoreAge * t, position.Z)
+			* body.facing
+		if t >= 1 then
+			reacting[body] = nil
+		end
+		return
+	end
 	if state.kind ~= "Air" and body.humanoid.Health <= 0 then
 		-- 倒れている間か起き上がる途中で倒された個体は、寝かせ直して倒れたまま残す
 		if state.kind == "GetUp" then
@@ -557,8 +602,7 @@ local function onHeartbeat()
 	end
 end
 
--- フレームごとに動かす接続を、まだ無ければ作る
-local function ensureHeartbeat()
+function ensureHeartbeat()
 	if not heartbeat then
 		heartbeat = RunService.Heartbeat:Connect(onHeartbeat)
 	end
@@ -782,11 +826,10 @@ function Hanno.hirumiKirokuOf(body: Body, now: number): { [string]: any }?
 	}
 end
 
--- 立ったまま倒された個体を、その場に仰向けに寝かせて、倒れたまま残す（骨の体の下忍と上忍・首領。#142・#143）。骨の体は当たり判定が
+-- 立ったまま倒された個体を、その場に倒して、倒れたまま残す（骨の体の下忍と上忍・首領。#142・#143）。骨の体は当たり判定が
 -- HumanoidRootPart だけで、Humanoid を自分で力を出さない状態（Physics）にしても R15 の体のように倒れ込まず、HumanoidRootPart が
 -- 地面に着いて char1 が HipHeight だけ地面に沈み、立ったまま残る（HumanoidRootPart と char1 を Weld で持ち上げてつないでいる。
--- Karada.rootLiftOf）。そこで、吹き飛び・打ち上げの後のダウンと同じ寝姿（HumanoidRootPart を固定し、地面から lieHeight の高さで
--- 仰向け）にする。足の下（立っているときの高さまで）に床が無ければ、その場から落として着地させてから寝かせる（奈落なら onFell）。
+-- Karada.rootLiftOf）。そこで、HumanoidRootPart を固定して倒す（taosu）。足の下（立っているときの高さまで）に床が無ければ、その場から落として着地させてから寝かせる（奈落なら onFell）。
 -- 体力が残っている個体と、飛んでいる・倒れている・起き上がっている個体は何もしない（update が着地させるか寝かせ直して、
 -- 倒れたまま残す）
 function Hanno.nekasu(body: Body, now: number)
@@ -797,7 +840,7 @@ function Hanno.nekasu(body: Body, now: number)
 	stopPush(body)
 	local root = body.root
 	local position = root.Position
-	-- 寝かせる向きは今の向き（歩いて向きが変わっている。水平の向きだけ）
+	-- 倒す向きは今の向き（歩いて向きが変わっている。水平の向きだけ）
 	local look = root.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	body.facing = if flat.Magnitude > 1e-3 then CFrame.lookAt(Vector3.zero, flat.Unit) else root.CFrame.Rotation
@@ -808,8 +851,7 @@ function Hanno.nekasu(body: Body, now: number)
 		return
 	end
 	anchor(body)
-	lieDown(body, position.X, below.Position.Y, position.Z)
-	stayDown(body, now)
+	taosu(body, position.X, below.Position.Y, position.Z, now)
 end
 
 -- フレームごとに動かす対象から外す（個体を消すとき）

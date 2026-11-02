@@ -573,6 +573,8 @@ export type EnemyReactionSection = {
 	Flinch: number,
 	Down: number,
 	GetUp: number,
+	TaoreByo: number,
+	TaoreAge: number,
 	JoninScale: number,
 	FlinchPush: number,
 	JoninFlinchPush: number,
@@ -3974,6 +3976,10 @@ local Config: Config = {
 		Flinch = 0.35, -- 下忍が地上でのけぞって、動けず攻撃もしない秒数（上忍と首領は Hirumi 節）
 		Down = 1, -- 着地してから起き上がり始めるまでの秒数
 		GetUp = 0.5, -- 起き上がりの秒数
+		-- 倒された骨の体を倒れるモーション（Motions.BoneGeninSources の Taore）で倒す秒数と、その間に体を上げる高さ（スタッド。モーションの
+		-- 寝姿は腰と頭が地面の下へ入るので。#142 の PM判断 2026-11-02 16:12。撃破のテンポを落とさない長さ）
+		TaoreByo = 0.7,
+		TaoreAge = 0,
 		JoninScale = 0.5, -- 上忍の吹き飛び・打ち上げ・浮かせ直しの初速に掛ける倍率（飛ぶ距離は下忍の 0.25 倍）
 		-- 地上でのけぞりの攻撃（通常の当たり）を受けたときの押し戻し（#99 の PM判断 2026-10-23。PM の未検証の仮の値）。
 		-- 攻撃元から離れる向きへ FlinchPushTime 秒で動かす（Oshimodoshi.luau）。動かすだけで、攻撃の中断は下忍は Flinch、

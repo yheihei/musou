@@ -872,6 +872,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		radius = hankei,
 		body = Hanno.newBody(model, humanoid, root, {
 			scale = reaction.JoninScale,
+			taore = hone ~= nil,
 			-- 地上の通常の当たりでは、のけぞりの窓でのけぞるか踏ん張るかを決める（#99 の PM判断 2026-10-30）
 			hirumi = if jonin.shuryo then Config.Hirumi.Shuryo else Config.Hirumi.Jonin,
 			-- のけぞったら小さく押し戻す（#99 の PM判断 2026-10-23）
@@ -983,7 +984,7 @@ function onHoneHanno(kotai: Kotai, state: Hanno.State?, previous: Hanno.State?)
 	if not Motions.geninReactionRestarts(if previous then previous.kind else nil, kind) then
 		return
 	end
-	local item = Motions.geninReactionOf(kind, if state then state.reaction else nil)
+	local item = Motions.geninReactionOf(kind, if state then state.reaction else nil, state and state.taore)
 	local params = Config.GeninMotion
 	local fade = Motions.geninReactionFadeOf(ido.hannoItem, item, params.ActionFade, params.LandFade)
 	local content = if item then Motions.geninContentOf(item, "Bone") else nil
@@ -1001,6 +1002,7 @@ function onHoneHanno(kotai: Kotai, state: Hanno.State?, previous: Hanno.State?)
 	track.Priority = Enum.AnimationPriority.Action2
 	MotionPlayer.play(track, {
 		source = Motions.geninSourceOf(item, "Bone"),
+		duration = if item == "Taore" then Config.EnemyReaction.TaoreByo else nil,
 		fade = fade,
 		looped = false,
 		hold = true,
@@ -1794,8 +1796,8 @@ local function onDamaged(id: string, _amount: number, hit: JoninService.Hit?, at
 	end
 end
 
--- 倒れたら、出している型をやめ、その場に倒し、しばらくして消す。骨の体の個体は、立っているところで倒れたら、その場に寝かせる
--- （Hanno.nekasu。飛んでいれば着地して寝る。#143）
+-- 倒れたら、出している型をやめ、その場に倒し、しばらくして消す。骨の体の個体は、立っているところで倒れたら、その場で倒れる
+-- モーションで倒す（Hanno.nekasu。飛んでいれば着地して倒す。#143・#142）
 local function onDefeated(id: string)
 	local kotai = kotaiOf[id]
 	if not kotai or kotai.dying then

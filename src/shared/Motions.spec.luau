@@ -544,6 +544,8 @@ test(
 		expect(Motions.geninReactionOf("Air", "Launch")).toBe("Launch")
 		expect(Motions.geninReactionOf("Air", nil)).toBe("Knockback")
 		expect(Motions.geninReactionOf("Down", "Launch")).toBe("Down")
+		expect(Motions.geninReactionOf("Down", nil, true)).toBe("Taore")
+		expect(Motions.geninReactionOf("Down", nil, false)).toBe("Down")
 		expect(Motions.geninReactionOf("GetUp", nil)).toBe("GetUp")
 		expect(Motions.geninReactionOf(nil, nil)).toBe(nil)
 	end

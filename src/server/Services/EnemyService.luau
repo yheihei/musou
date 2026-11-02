@@ -208,7 +208,7 @@
 --   スタッド滑った）ので、物理を進める前に、水平の速さを歩く先（MoveTo に渡した点）へ向かう WalkSpeed へ Appearance 節の
 --   BoneIdoKasoku で寄せ、歩く先の ARRIVAL_GAP 以内（R15 の体の MoveTo が止まる手前）か、止めた・反応の最中・斬りの最中なら
 --   0 へ寄せる（yoseIdo）。R15 の体の歩きは変えない
--- - 立ったまま倒れた骨の体は、Humanoid を Physics にする前に、その場に仰向けに寝かせて固定する（Hanno.nekasu。物理に任せると
+-- - 立ったまま倒れた骨の体は、Humanoid を Physics にする前に、その場で固定して倒れるモーションで倒す（Hanno.nekasu。物理に任せると
 --   倒れ込まずに char1 が地面に沈んだまま立って残る）。飛んでいる・倒れている体は、R15 の体と同じく Hanno が倒れたまま残す
 -- - 骨の体の攻撃と被弾の反応は、公開済みの刃の骨の体の写し（Motions.BoneGenin・BoneGeninSources）を流す。R15 の体の下忍の
 --   ID は今までどおり（攻撃と被弾の反応は 0）。待機と移動は両方の体で同じ
@@ -1186,6 +1186,7 @@ local function playReaction(rig: Rig, item: string?)
 	track.Priority = MOTION_PRIORITIES[Motions.geninPriorityOf(item)]
 	MotionPlayer.play(track, {
 		source = Motions.geninSourceOf(item, bodyOf(rig)),
+		duration = if item == "Taore" then Config.EnemyReaction.TaoreByo else nil,
 		fade = fade,
 		looped = false,
 		hold = true,
@@ -1205,7 +1206,7 @@ local function onHannoChanged(enemy: Enemy, state: Hanno.State?, previous: Hanno
 	end
 	local kind = if state then state.kind else nil
 	if Motions.geninReactionRestarts(if previous then previous.kind else nil, kind) then
-		playReaction(rig, Motions.geninReactionOf(kind, if state then state.reaction else nil))
+		playReaction(rig, Motions.geninReactionOf(kind, if state then state.reaction else nil, state and state.taore))
 	end
 	refreshLocomotion(enemy, os.clock())
 end
@@ -2319,12 +2320,12 @@ local function onEnemyDied(enemy: Enemy)
 	end
 
 	-- 倒れた姿を CorpseLifetime 秒だけ見せてから、プールへ返す（片付けや奈落で先に返していたら何もしない）。
-	-- 寝かせる前に倒れた体の表へ入れる（寝かせたときの反応の知らせ onHannoChanged は、表に無い体には流さない。#142）
+	-- 倒す前に倒れた体の表へ入れる（寝かせたときの反応の知らせ onHannoChanged は、表に無い体には流さない。#142）
 	corpses[enemy.model] = enemy
 	-- Humanoid を自分で力を出さない状態にして、その場に倒す（Dead の状態にしない体を、Dead のときと同じように倒す）。
 	-- 待機と移動と攻撃のモーションは止める（被弾の反応のモーションは、倒れたまま残す間も続ける）。
-	-- 骨の体は物理では倒れ込まない（char1 が地面に沈んで立ったまま残る）ので、先にその場に仰向けに寝かせて固定する（#142）。
-	-- 寝かせるとダウンの反応になり、骨の体のダウンのモーションが流れる（のけぞっていない体を倒したときも、両腕を広げた姿にしない）
+	-- 骨の体は物理では倒れ込まない（char1 が地面に沈んで立ったまま残る）ので、先にその場で固定する（#142）。
+	-- 固定すると倒れるモーションが流れる（のけぞっていない体を倒したときも、両腕を広げた姿にしない）
 	local rig = rigs[enemy.model]
 	if rig and isIntact(enemy.model, rig) then
 		stopActing(rig)
@@ -2487,6 +2488,7 @@ local function spawnEnemy(
 	local reaction = Config.EnemyReaction
 	local body = Hanno.newBody(model, humanoid, root, {
 		lieHeight = LIE_HEIGHT * def.Scale,
+		taore = rig.part ~= nil,
 		scale = if kind == "Jonin" then reaction.JoninScale else 1,
 		-- 上忍は、上忍と首領の個体と同じのけぞりの窓（通常の上忍）でのけぞるか踏ん張るかを決める（#99 の PM判断 2026-10-30）
 		hirumi = if kind == "Jonin" then Config.Hirumi.Jonin else nil,

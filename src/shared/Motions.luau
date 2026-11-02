@@ -471,6 +471,8 @@ Motions.BoneGenin = {
 	Launch = Motions.BoneBukishu.Shuriken.Flinch,
 	Down = Motions.BoneBukishu.Shuriken.Flinch,
 	GetUp = Motions.BoneBukishu.Shuriken.GetUp,
+	-- 倒された体を倒す（刀セットのダウンの公開済みの写し）。生きてダウンする体は今までどおり Down
+	Taore = Motions.BoneClips[189],
 } :: { [string]: number }
 
 -- 下忍のモーションの項目の並び（Motions.Genin の項目と同じ。窓口で項目を確かめて並べるときに使う）
@@ -487,6 +489,7 @@ local GENIN_PRIORITIES: { [string]: GeninPriority } = {
 	Launch = "Action2",
 	Down = "Action2",
 	GetUp = "Action2",
+	Taore = "Action2",
 }
 
 -- 使う Meshy のモーションライブラリのクリップ。名前と長さは、fal の rigging/multi-animation の応答の GLB から読んだ値（2026-10-13）
@@ -807,6 +810,7 @@ Motions.BoneGeninSources = {
 	Knockback = meshy(179, 0, 0.6), -- のけぞりで代える（Motions.BoneGenin）
 	Launch = meshy(179, 0, 0.6),
 	Down = meshy(179, 0.5, 0.6), -- のけぞりの終わりの姿で止める
+	Taore = meshy(189, 0.3, 2.2), -- 後ろへ倒れて仰向けになる（刀セットのダウンと同じ区間。#142 の PM判断 2026-11-02 16:12）
 	GetUp = meshy(3, 1.2, 1.7), -- 下忍の取得元と同じ区間（写しは水平だけ抜いたもの）
 } :: { [string]: MeshySource }
 
@@ -1492,15 +1496,15 @@ function Motions.geninRunPlaybackOf(walkSpeed: number, runSpeed: number): number
 end
 
 -- 反応（Hanno）の状態の種類 kind（Flinch・Air・Down・GetUp。反応の最中でなければ nil）と、飛んでいる間の反応 reaction
--- （Config.luau の Reaction）から引く、下忍の被弾の反応のモーションの項目。打ち上げで飛んでいれば Launch、
--- ほかの飛び方は Knockback。反応の最中でなければ nil
-function Motions.geninReactionOf(kind: string?, reaction: string?): string?
+-- （Config.luau の Reaction）、倒れるモーションで倒しているか taore から引く、下忍の被弾の反応のモーションの項目。打ち上げで
+-- 飛んでいれば Launch、ほかの飛び方は Knockback。反応の最中でなければ nil
+function Motions.geninReactionOf(kind: string?, reaction: string?, taore: boolean?): string?
 	if kind == "Flinch" then
 		return "Flinch"
 	elseif kind == "Air" then
 		return if reaction == "Launch" then "Launch" else "Knockback"
 	elseif kind == "Down" then
-		return "Down"
+		return if taore then "Taore" else "Down"
 	elseif kind == "GetUp" then
 		return "GetUp"
 	end
