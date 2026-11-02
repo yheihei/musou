@@ -30,6 +30,7 @@ local KaradaDownController = require(Controllers:WaitForChild("KaradaDownControl
 local MotionController = require(Controllers:WaitForChild("MotionController"))
 local KamaeController = require(Controllers:WaitForChild("KamaeController"))
 local KuchuUdeController = require(Controllers:WaitForChild("KuchuUdeController"))
+local KusariController = require(Controllers:WaitForChild("KusariController"))
 local KisekiController = require(Controllers:WaitForChild("KisekiController"))
 local HikeiMejirushiController = require(Controllers:WaitForChild("HikeiMejirushiController"))
 local LabelSentakuController = require(Controllers:WaitForChild("LabelSentakuController"))
@@ -78,6 +79,7 @@ MotionController.start()
 -- 石舟斎の中段と金鬼の担ぎを、行動のない間に重ねる（#141）
 KamaeController.start()
 KuchuUdeController.start()
+KusariController.start()
 -- 斬る・蹴る技の間だけ、技の手足の先に短い軌跡を引く（プレイヤー全員のキャラクター。自分の画面でだけ作る。#49）
 KisekiController.start()
 HikeiMejirushiController.start()

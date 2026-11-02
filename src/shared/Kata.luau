@@ -16,8 +16,11 @@
 -- - 型を出し終えたら、Interval 秒に 0〜IntervalRandom 秒を足した後に、次の型を選ぶ
 -- - 踏み込みのある型（Fumikomi）は、判定の時刻ごとに、判定の時刻に終わる FumikomiJikan 秒で前へ踏み込む。追従のある型（Tsuibi）は、
 --   最初の判定の NeraiKotei 秒前まで相手の方へ向き直り、そこから狙いを固定する（#99 の PM判断 2026-10-23。計算は Fumikomi.luau）
--- - 岩と道の障壁の壁に遮られる型（Saegirareru。手裏剣打ちと衝撃波だけ。#91 の PM判断 2026-10-29 朝）は、判定を出す位置から
---   見通せない相手に当たらない（ateruKohoOf）。ほかの型は形に入った相手すべてに当たる
+-- - 岩と道の障壁の壁に遮られる型（Saegirareru。手裏剣打ち・衝撃波とカルマの分銅と瞳術。#91 の PM判断 2026-10-29 朝）は、判定を
+--   出す位置から見通せない相手に当たらない（ateruKohoOf）。ほかの型は形に入った相手すべてに当たる
+-- - キャラクターごとの型（Kojin。#108）を持つキャラクターは、Jonin と Shuryo の型の代わりにその型だけを出す（listOf）。型には、
+--   近すぎる相手へ選ばない距離（MaaiUchi）・出した後に選べない秒数（Machi）・出てから初めて選べるまでの秒数（HajimeMachi。machiOf）・
+--   続けて出す型（Tsugi。tsugiOf）がある
 -- - 位置は水平の (x, z) で扱う
 
 local ActionState = require("./ActionState")
@@ -147,16 +150,24 @@ function Kata.approachPoint(here: Point, target: Point, clamp: Clamp, params: Pa
 	return clamp({ x = target.x + awayX * p.Maai, z = target.z + awayZ * p.Maai })
 end
 
--- 出せる型を ID の順に並べる。上忍は Jonin の型だけ、首領は Shuryo の型も足す
-function Kata.listOf(shuryo: boolean, params: Params?): { Entry }
+-- 出せる型を ID の順に並べる。上忍は Jonin の型だけ、首領は Shuryo の型も足す。
+-- キャラクターごとの型（Kojin）を持つキャラクター characterId は、その型だけ
+function Kata.listOf(shuryo: boolean, params: Params?, characterId: string?): { Entry }
 	local p = params or Config.Kata
 	local entries: { Entry } = {}
-	for id, def in p.Jonin do
-		table.insert(entries, { id = id, def = def, shuryo = false })
-	end
-	if shuryo then
-		for id, def in p.Shuryo do
-			table.insert(entries, { id = id, def = def, shuryo = true })
+	local kojin = if characterId and p.Kojin then p.Kojin[characterId] else nil
+	if kojin then
+		for id, def in kojin do
+			table.insert(entries, { id = id, def = def, shuryo = false })
+		end
+	else
+		for id, def in p.Jonin do
+			table.insert(entries, { id = id, def = def, shuryo = false })
+		end
+		if shuryo then
+			for id, def in p.Shuryo do
+				table.insert(entries, { id = id, def = def, shuryo = true })
+			end
 		end
 	end
 	table.sort(entries, function(a, b)
@@ -176,16 +187,58 @@ function Kata.get(id: string, params: Params?): Entry?
 	if shuryo then
 		return { id = id, def = shuryo, shuryo = true }
 	end
+	for _, kojin in p.Kojin or {} do
+		local def = kojin[id]
+		if def then
+			return { id = id, def = def, shuryo = false }
+		end
+	end
 	return nil
 end
 
+-- 型の一覧 entries の、個体が時刻 now に出たときの、選べるようになる時刻の表（HajimeMachi のある型だけ。choose に渡す）
+function Kata.machiOf(entries: { Entry }, now: number): { [string]: number }
+	local machi: { [string]: number } = {}
+	for _, entry in entries do
+		local hajime = entry.def.HajimeMachi
+		if hajime then
+			machi[entry.id] = now + hajime
+		end
+	end
+	return machi
+end
+
+-- 型 def を出し終えたときに続けて出す型。続きが無いか、相手までの水平の距離 distance が続きの型の間合いの外なら nil
+function Kata.tsugiOf(def: Def, distance: number, params: Params?): Entry?
+	local tsugi = def.Tsugi
+	local entry = if tsugi then Kata.get(tsugi, params) else nil
+	if not entry or distance > entry.def.Maai then
+		return nil
+	end
+	return entry
+end
+
 -- 狙う相手までの水平の距離 distance で、間合い（型の Maai）に入っている型から、重みに比例して1つ選んで型 ID を返す。
--- roll は 0 以上 1 未満の乱数。間合いに入っている型が無ければ nil
-function Kata.choose(entries: { Entry }, distance: number, roll: number): string?
+-- roll は 0 以上 1 未満の乱数。間合いに入っている型が無ければ nil。近すぎる相手へ出さない型（MaaiUchi）は除く。
+-- machi を渡すと、表の時刻が now より後の型（Machi・HajimeMachi で待っている型）も除く
+function Kata.choose(
+	entries: { Entry },
+	distance: number,
+	roll: number,
+	machi: { [string]: number }?,
+	now: number?
+): string?
 	local usable: { Entry } = {}
 	local total = 0
 	for _, entry in entries do
-		if distance <= entry.def.Maai and entry.def.Weight > 0 then
+		local machiAt = if machi then machi[entry.id] else nil
+		local matsu = machiAt ~= nil and now ~= nil and now < machiAt
+		if
+			distance <= entry.def.Maai
+			and distance >= (entry.def.MaaiUchi or 0)
+			and entry.def.Weight > 0
+			and not matsu
+		then
 			table.insert(usable, entry)
 			total += entry.def.Weight
 		end

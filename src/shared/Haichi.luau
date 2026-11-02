@@ -145,7 +145,8 @@ local definitions: { [string]: Haichi } = {
 			{ id = "Mikata1", gun = "Mikatagun", jonin = "ShikenJonin3", hoshin = "Koryaku", kyoten = "Monzen" },
 			{ id = "Mikata2", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "IgaHonjin" },
 			{ id = "Teki1", gun = "Tekigun", jonin = "ShikenJonin1", hoshin = "Koryaku", kyoten = "Fumoto" },
-			{ id = "Teki2", gun = "Tekigun", jonin = "ShikenJonin2", hoshin = "Boei", kyoten = "Fumoto" },
+			-- カルマ（#108）。峠のふもとの守りなので、前線で必ず会う
+			{ id = "Teki2", gun = "Tekigun", jonin = "Karma", hoshin = "Boei", kyoten = "Fumoto" },
 			{ id = "Teki3", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "FumaHonjin" },
 			{ id = "Teki4", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Gakeshita" },
 			{ id = "Teki5", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Kawakami" },

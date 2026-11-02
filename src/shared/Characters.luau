@@ -29,6 +29,10 @@ export type Character = {
 	-- 刃はクナイ（2026-10-30 の本人の感想「刃の腕に手裏剣が刺さってる」と #47 の PM判断、#141 の PM判断 2026-11-02 16:12）、
 	-- 酉花は何も持たない（同じ PM判断）。武器種・武器・技と、投げた手裏剣の見た目は変わらない
 	teBuki: (string | false)?,
+	-- 左手に持つ武器のモデル（hidariBukiOf）。省くと持たない
+	hidariBuki: string?,
+	-- 本番の体（型紙）ができるまで、試験の上忍と同じく軍の下忍の型紙を大きくして借りるか（JoninKarada.luau。#143）
+	kariKarada: boolean?,
 	-- 試験用ステージにだけ出る試験用の NPC か
 	shiken: boolean?,
 	-- ミニマップで上忍と首領に添える頭文字。省くと表示名の1文字目
@@ -105,6 +109,18 @@ local definitions: { [string]: Character } = {
 		displayName = "ハヤテ",
 		clan = "Iga",
 		playable = false,
+	},
+	-- カルマ（NINJAMCP #024 Karma。武器 鎖鎌）。伊賀第1ステージの敵軍の上忍（役は #143 の仮）。公式の絵のとおり左手に鎌、右手に分銅
+	-- （#108 の PM判断 2026-11-02 23:00）。本番の体は #143 で作るまで下忍の型紙を借りる
+	Karma = {
+		id = "Karma",
+		displayName = "カルマ",
+		clan = "Fuma",
+		playable = false,
+		buki = "Kama",
+		teBuki = "Fundo",
+		hidariBuki = "Kama",
+		kariKarada = true,
 	},
 	-- 試験用ステージの敵軍の首領と上忍、味方軍の上忍。表示名の1文字目がそろって「試」になるので、ミニマップの頭文字を分ける。
 	-- 戦場の名前は「試験の上忍」を番号に縮めて「敵将1」「味方将3」、首領は「敵首領」（仮の名前。人選の確定で替える）
@@ -238,6 +254,12 @@ function Characters.teBukiOf(id: string): string?
 		return character.buki
 	end
 	return character.teBuki or nil
+end
+
+-- キャラクター id が左手に持つ武器のモデルの ID。持たなければ nil
+function Characters.hidariBukiOf(id: string): string?
+	local character = Characters.get(id)
+	return if character then character.hidariBuki else nil
 end
 
 return Characters

@@ -23,10 +23,16 @@ Buki.HANDLE = "Handle"
 Buki.GRIP = "Grip"
 
 -- 武器のモデルの ID。NINJAMCP の武器の英名にする（酉花の毒の手裏剣と、下忍の忍者刀と、刃のクナイは NINJAMCP に無いので、ここで決めた名前）
-Buki.ids = { "Shuriken", "DokuShuriken", "Oodenta", "Gyuto", "Ninjato", "Kunai" }
+Buki.ids = { "Shuriken", "DokuShuriken", "Oodenta", "Gyuto", "Ninjato", "Kunai", "Kama", "Fundo" }
 
 -- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。試験の上忍と首領も持つ（#143）。武器種（bukishuOf）は無い
 Buki.GENIN = "Ninjato"
+
+-- 左手で持つ武器の名前（モデルの名前。Appearance.attachBuki）と、カルマの鎖（Beam）の名前と両端の Attachment の名前（#108）
+Buki.HIDARI = "BukiHidari"
+Buki.KUSARI = "Kusari"
+Buki.KUSARI_MOTO = "KusariMoto"
+Buki.KUSARI_SAKI = "KusariSaki"
 
 -- 刃が右手に持つモデルの ID（#141 の PM判断 2026-11-02 16:12）。見た目だけで、武器種と技は手裏剣のまま（武器種は無い）
 Buki.KUNAI = "Kunai"
@@ -40,6 +46,9 @@ Buki.names = {
 	Gyuto = "牛刀",
 	Ninjato = "忍者刀",
 	Kunai = "クナイ",
+	-- カルマの鎖鎌（NINJAMCP の Chain Sickle）。左手の鎌と右手の分銅を鎖でつなぐ（#108・#143）
+	Kama = "鎖鎌",
+	Fundo = "分銅",
 } :: { [string]: string }
 
 -- 武器の武器種。同じ武器種の武器を持つキャラクターは技を共有する
@@ -70,6 +79,17 @@ Buki.boneNigiri = {
 	Oodenta = { taoshi = 60, ichi = 0.2 },
 	Gyuto = { taoshi = 70, ichi = 0.2 },
 } :: { [string]: BoneNigiri }
+
+-- 骨の体で左手に握る武器の握り（#108）。向きは下忍の型紙の骨で、待機の姿の左手から柄が上（少し前と外）へ立ち、刃が前を向くよう、
+-- テストプレイで待機の左手の骨の向きを読んで決めた（本番の体の骨が違えば測り直す）
+Buki.boneHidari = {
+	Kama = {
+		ichi = 0.15,
+		migi = vector.cross(vector.create(0.96, -0.18, 0.21), vector.create(0.114, -0.448, -0.887)),
+		ue = vector.create(0.114, -0.448, -0.887),
+		mae = vector.create(0.96, -0.18, 0.21),
+	},
+} :: { [string]: BoneMount }
 
 -- 武器 id の骨の体の握り。別の握りにしない武器は nil
 function Buki.boneMountOf(id: string): BoneMount?

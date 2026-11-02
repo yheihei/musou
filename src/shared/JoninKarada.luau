@@ -25,19 +25,21 @@ function JoninKarada.templateKeyOf(gun: string, characterId: string, karada: str
 	return if karada then `{key}:{karada}` else key
 end
 
--- キャラクター characterId が軍 gun で自分の型紙の体の代わりに借りる型紙の ID。試験の上忍と首領だけで、ほかは nil（#143）
+-- キャラクター characterId が軍 gun で自分の型紙の体の代わりに借りる型紙の ID。試験の上忍と首領と、本番の体がまだのキャラクター
+-- （kariKarada。カルマ）だけで、ほかは nil（#143）
 function JoninKarada.kariKaradaOf(characterId: string, gun: string): string?
 	local character = Characters.get(characterId)
-	if not character or not character.shiken then
+	if not character or not (character.shiken or character.kariKarada) then
 		return nil
 	end
 	return Config.Appearance.ShikenKarada[gun]
 end
 
--- キャラクター characterId の骨の体の見た目の倍率（KaradaService.scaleBody に渡す）。試験の上忍と首領だけ大きくし、ほかは 1（#143）
+-- キャラクター characterId の骨の体の見た目の倍率（KaradaService.scaleBody に渡す）。下忍の型紙を借りるキャラクターだけ大きくし、
+-- ほかは 1（#143）
 function JoninKarada.scaleOf(characterId: string): number
 	local character = Characters.get(characterId)
-	return if character and character.shiken then Config.Appearance.ShikenKaradaScale else 1
+	return if character and (character.shiken or character.kariKarada) then Config.Appearance.ShikenKaradaScale else 1
 end
 
 -- 骨の体の個体に流す待機と移動のモーション（Motions.LocomotionAnimations の項目。"Idle" か "Run"）。current は今流している項目、

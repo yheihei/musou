@@ -106,11 +106,11 @@ test(
 )
 
 test(
-	"試験の上忍と首領は、軍の下忍の型紙を借りる。ほかのキャラクターは借りない（#143）",
+	"試験の上忍と首領と、本番の体がまだのカルマは、軍の下忍の型紙を借りる。ほかのキャラクターは借りない（#143）",
 	function()
 		local count = 0
 		for id, character in Characters.definitions do
-			if character.shiken then
+			if character.shiken or character.kariKarada then
 				count += 1
 				expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe("GeninFuma")
 				expect(JoninKarada.kariKaradaOf(id, "Mikatagun")).toBe("GeninIga")
@@ -131,11 +131,11 @@ test("借りる型紙は assets/karada にある（#143）", function()
 end)
 
 test(
-	"見た目を大きくするのは試験の上忍と首領だけで、目安の 1.15〜1.25 の中（#143）",
+	"見た目を大きくするのは下忍の型紙を借りるキャラクターだけで、目安の 1.15〜1.25 の中（#143）",
 	function()
 		for id, character in Characters.definitions do
 			local scale = JoninKarada.scaleOf(id)
-			if character.shiken then
+			if character.shiken or character.kariKarada then
 				expect(scale >= 1.15 and scale <= 1.25).toBe(true)
 			else
 				expect(scale).toBe(1)

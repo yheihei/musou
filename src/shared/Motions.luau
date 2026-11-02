@@ -423,6 +423,10 @@ Motions.GUARD_COUNTER = { action = "Attack", step = 1 } :: KataMotion
 -- 武器種 bukishu の行動 action と段 step のモーションを引く、武器種の行動の項目。ガードカウンターは、取得元に専用の項目の
 -- ある武器種はその項目（段は無い）、無い武器種は GUARD_COUNTER。ほかはそのまま
 local function itemOf(bukishu: string, action: string, step: number?): (string, number?)
+	-- 気絶はのけぞりのモーションで、行動の長さまで止める（Kizetsu の秒の間、のけぞった姿のまま。#108）
+	if action == "Kizetsu" then
+		return "Flinch", nil
+	end
 	if action == "GuardCounter" then
 		local sources = Motions.MeshySources.Bukishu[bukishu]
 		if sources and sources.GuardCounter then
@@ -875,6 +879,18 @@ do
 			-- 両手で押し放つ。腰を落として手を上げ、踏み込んで両手を前へ突き出し（1）、保ってから手を戻して立つまで
 			Shogekiha = { id = Motions.BoneOugi.Katon, source = meshy(132, 0.1, 3.3, nil, { 1 }) }, -- id132
 		},
+		-- カルマ（#108 の PM判断 2026-11-02 23:00）。左手に鎌、右手に分銅。回し（KarmaMawashi）と無双（KarmaMusou）は項目を置かず、待機のまま
+		-- 右腕を KusariController が頭の上へ上げる
+		Karma = {
+			-- 構えから左の拳を出す区間（0.62）。左手の鎌で引っ掛ける形になる
+			KarmaKama = { id = s.ChargeKogeki[6], source = meshy(200, 0.2, 0.86, nil, { 0.62 }) }, -- id200
+			-- 前蹴り。ハヤテの Kesagiri と同じ区間（0.6）
+			KarmaKeri = { id = s.ChargeKogeki[1], source = meshy(206, 0.1, 1.4, nil, { 0.6 }) }, -- id206
+			-- 右手で投げる（1.58）。分銅は右手にある
+			KarmaNage = { id = s.Attack[3], source = meshy(393, 1, 3.1, nil, { 1.58 }) }, -- id393
+			-- 腰を落として両手を前へ突き出す（1）。目の光が主役
+			KarmaHitomi = { id = Motions.BoneOugi.Katon, source = meshy(132, 0.1, 3.3, nil, { 1 }) }, -- id132
+		},
 	} :: { [string]: { [string]: OwnKata } }
 	-- 武器種の決まっていない上忍と首領（試験の上忍と首領）の型（#108 の PM判断 2026-11-01）。公開済みの手で作った刀のクリップから、
 	-- 型の形に合う区間を選ぶ（kensho/meshy-rig/tools/ugoki/sekishusai.py のキー）。予備動作の間は振りかぶり切るまでを伸ばして流し、
@@ -962,7 +978,7 @@ end
 export type Priority = "Action" | "Action2"
 
 -- 被弾の反応の行動
-local REACTIONS = { Flinch = true, Down = true, GetUp = true, GuardHit = true }
+local REACTIONS = { Flinch = true, Kizetsu = true, Down = true, GetUp = true, GuardHit = true }
 -- 行動が続く間くり返すモーション。ガードは離すまで続く
 local LOOPED = { Guard = true }
 
@@ -1006,13 +1022,13 @@ end
 -- 上忍か首領の体 body（省くと R15）の型で再生するモーションの ID。キャラクターごとの型（ownKataOf）があればその ID、
 -- 無ければキャラクターの武器種（無ければ KATA_BUKISHU）の行動の項目から、型の行動と段で引く。項目の無い型は 0
 function Motions.forKata(characterId: string, kataId: string, body: Body?): number
-	local entry = Motions.Kata[kataId]
-	if not entry then
-		return 0
-	end
 	local own = Motions.ownKataOf(characterId, kataId, body)
 	if own then
 		return own.id
+	end
+	local entry = Motions.Kata[kataId]
+	if not entry then
+		return 0
 	end
 	return Motions.actionOf(kataBukishuOf(characterId), entry.action, entry.step, body)
 end
@@ -1069,13 +1085,13 @@ end
 -- 上忍か首領の体 body（省くと R15）の型のモーションの取得元。forKata と同じ項目（キャラクターごとの型か、流用する武器種の
 -- 行動の項目）を引く。無ければ nil
 function Motions.sourceForKata(characterId: string, kataId: string, body: Body?): MeshySource?
-	local entry = Motions.Kata[kataId]
-	if not entry then
-		return nil
-	end
 	local own = Motions.ownKataOf(characterId, kataId, body)
 	if own then
 		return own.source
+	end
+	local entry = Motions.Kata[kataId]
+	if not entry then
+		return nil
 	end
 	return Motions.sourceOf(kataBukishuOf(characterId), entry.action, entry.step)
 end

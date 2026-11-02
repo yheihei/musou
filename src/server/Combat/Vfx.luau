@@ -63,11 +63,17 @@ local AREA_LIFT = 0.15
 local AREA_TRANSPARENCY = 0.55
 -- 敵軍の型の予備動作の範囲に重ねて体の手前にも描く面の透明度（#108。群れの陰でも範囲が読めるように。見た目の値）
 local AREA_ZENMEN_TRANSPARENCY = 0.72
+-- 判定が出ている間に薄くした範囲の透明度（#108）
+local AREA_USUKU_TRANSPARENCY = 0.82
+local AREA_USUKU_ZENMEN_TRANSPARENCY = 0.93
 -- 予備動作で扇と輪の範囲を描く棒の間隔（度）と太さ（スタッド）
 local AREA_STEP = 10
 local AREA_BAR_WIDTH = 0.5
 -- 予備動作で光らせる体の塗りの透明度
 local GLOW_FILL_TRANSPARENCY = 0.45
+-- 気絶の光の色と、火花を出す体の中心からの高さ（#108）
+local KIZETSU_COLOR = Color3.fromRGB(230, 40, 70)
+local KIZETSU_TAKASA = 3.6
 -- 斬撃の色・長さ・太さ（スタッド）・体の中心から正面へ離す距離（スタッド）・傾き（度）・残す秒数
 -- （交戦の前線の下忍の攻撃の動作。モーションが無い間の仮の見た目）
 local SLASH_COLOR = Color3.fromRGB(235, 235, 245)
@@ -343,6 +349,18 @@ function Vfx.area(
 	return parts
 end
 
+-- 描いた判定の範囲を薄くする（カルマの回しと無双。#108）。当たる範囲は残すが、判定が出ている間は戦う相手と足元を隠さない
+function Vfx.areaUsuku(parts: { BasePart })
+	for _, part in parts do
+		part.Transparency = AREA_USUKU_TRANSPARENCY
+		local adornment = part:FindFirstChildOfClass("CylinderHandleAdornment")
+			or part:FindFirstChildOfClass("BoxHandleAdornment")
+		if adornment then
+			adornment.Transparency = AREA_USUKU_ZENMEN_TRANSPARENCY
+		end
+	end
+end
+
 -- 体を光らせる（上忍と首領の型の予備動作）。lifetime 秒で消す。付けた Highlight を返す
 function Vfx.glow(model: Model, color: Color3, lifetime: number): Highlight
 	local highlight = Instance.new("Highlight")
@@ -353,6 +371,36 @@ function Vfx.glow(model: Model, color: Color3, lifetime: number): Highlight
 	highlight.Parent = model
 	Debris:AddItem(highlight, lifetime)
 	return highlight
+end
+
+-- 気絶の見た目（カルマの瞳術。#108）。体を暗い赤で光らせ、頭の上に赤い火花を散らす。tsuzuku が false を返したら（明けたか起きたら）消す
+function Vfx.kizetsu(model: Model, root: BasePart, tsuzuku: () -> boolean)
+	local highlight = Instance.new("Highlight")
+	highlight.FillColor = KIZETSU_COLOR
+	highlight.FillTransparency = GLOW_FILL_TRANSPARENCY
+	highlight.OutlineColor = KIZETSU_COLOR
+	highlight.OutlineTransparency = 0
+	highlight.Parent = model
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "Kizetsu"
+	attachment.Position = Vector3.new(0, KIZETSU_TAKASA, 0)
+	attachment.Parent = root
+	local hibana = Instance.new("ParticleEmitter")
+	hibana.Color = ColorSequence.new(KIZETSU_COLOR)
+	hibana.Size = NumberSequence.new(0.6, 0)
+	hibana.Lifetime = NumberRange.new(0.5, 0.8)
+	hibana.Rate = 18
+	hibana.Speed = NumberRange.new(1, 2)
+	hibana.SpreadAngle = Vector2.new(180, 180)
+	hibana.LightEmission = 1
+	hibana.Parent = attachment
+	task.spawn(function()
+		while model.Parent and tsuzuku() do
+			task.wait(0.1)
+		end
+		highlight:Destroy()
+		attachment:Destroy()
+	end)
 end
 
 -- 炎の仮エフェクト。扇の中に炎の塊を散らす。扇でない形は形のとおりに描く

@@ -72,8 +72,9 @@ export type OugiSection = {
 	Timelines: { [string]: ActionTimeline },
 }
 
--- 攻撃を受けた側の反応。None は中断しない、Flinch はのけぞり、Knockback は吹き飛び、Launch は打ち上げ
-export type Reaction = "None" | "Flinch" | "Knockback" | "Launch"
+-- 攻撃を受けた側の反応。None は中断しない、Flinch はのけぞり、Knockback は吹き飛び、Launch は打ち上げ、
+-- Kizetsu は気絶（プレイヤーだけ。カルマの瞳術。#108。Damage.luau）
+export type Reaction = "None" | "Flinch" | "Knockback" | "Launch" | "Kizetsu"
 
 -- 攻撃判定の形。HitShape.luau の形に直して使う。Kind ごとに使う寸法（スタッド）が違う
 -- Box は Range・Width・Height、Sector は Radius・Angle（度）・Height、Sphere は Radius、
@@ -182,6 +183,7 @@ export type BukishuSection = {
 export type ActionSection = {
 	BufferTime: number,
 	Flinch: ActionTimeline,
+	Kizetsu: ActionTimeline,
 	Down: ActionTimeline,
 	GetUp: ActionTimeline,
 	GuardHit: ActionTimeline,
@@ -219,6 +221,7 @@ export type JumpSection = {
 
 export type DamageSection = {
 	FlinchImmunity: number,
+	KizetsuImmunity: number,
 	GetUpInvulnerable: number,
 }
 
@@ -734,6 +737,35 @@ export type KataDef = {
 	-- true なら、明示的に耐える型（#99 の PM判断 2026-10-30）。予備動作から判定の終わり（Active の終わり）まで、のけぞりの攻撃で
 	-- のけぞらずに踏ん張る（Hirumi.luau）。無ければ、のけぞりの攻撃でのけぞり、型をやめる
 	Taeru: boolean?,
+	-- この距離より近い相手には、この型を選ばない（スタッド。#108）。Tsugi で続けて出すときは見ない
+	MaaiUchi: number?,
+	-- 型を終えたら、続けてこの型を出す（型 ID。#108）。次の型の間合いに相手がいなければ続けない。のけぞったら続かない
+	Tsugi: string?,
+	-- この型を出してから、次に選べるまでの秒数（#108）
+	Machi: number?,
+	-- 個体が出てから、この型を初めて選べるまでの秒数（#108）
+	HajimeMachi: number?,
+	-- true なら、足元の範囲を予備動作の間だけでなく判定の終わりまで残す（#108。続けて当たる型の、当たる範囲を見せ続ける）
+	YochoNokoru: boolean?,
+	-- 分銅の動き（#108。描くのはクライアントの KusariController。計算は Kusari.luau）
+	Kusari: KusariDef?,
+	-- true なら、予備動作の間、目を光らせる（カルマの瞳術。#108。描くのは KusariController）
+	Hitomi: boolean?,
+}
+
+-- 鎖鎌の分銅の動き（#108）。Harai は判定の時刻を真ん中に扇を薙ぐ。Mawashi は体の周りで回す。
+-- Hankei は判定の Radius と同じにする（Config.spec.luau。見た目と当たりをそろえる）
+export type KusariDef = {
+	Kind: "Harai" | "Mawashi",
+	Hankei: number,
+	-- 分銅が手へ戻る秒数
+	Modori: number,
+	-- Harai: 薙ぐ角度（度）と、判定の時刻の前後それぞれの秒数
+	Kakudo: number?,
+	Nobi: number?,
+	-- Mawashi: 回る速さ（回/秒）と、予備動作の終わりのこの秒数だけ手元で回して見せる
+	Kaiten: number?,
+	Tame: number?,
 }
 
 -- 上忍と首領の個体の戦い方。狙う相手を選んで間合いまで近づき、型を出す
@@ -753,6 +785,8 @@ export type KataSection = {
 	Jonin: { [string]: KataDef },
 	-- 首領だけが出す型。型 ID は Jonin と重ねない
 	Shuryo: { [string]: KataDef },
+	-- キャラクターごとの型（#108）。ここに置いたキャラクターは Jonin と Shuryo の型の代わりにこの型だけを出す。型 ID は重ねない
+	Kojin: { [string]: { [string]: KataDef } }?,
 }
 
 export type KosenSection = {
@@ -2994,6 +3028,9 @@ local Config: Config = {
 		BufferTime = 0.4, -- 受け付けられなかった入力を先行入力として持っておく秒数
 		-- 被弾の反応。吹き飛びと打ち上げはダウンにし、ダウンの後は起き上がりを続ける
 		Flinch = { Startup = 0, Active = 0, Recovery = 0.35, CancelFrom = 0.35, Advance = 0 },
+		-- 気絶（カルマの瞳術。#108 の PM判断 2026-11-02 23:00。仮の値）。動けないが、攻撃を受けたら起きる（Damage.luau）。
+		-- 1.5 秒は、カルマが後隙 0.9 秒の後に歩いて（14 スタッド/秒）着く前に、瞳術の間合いの半分（10 スタッド）の相手が起きる長さ
+		Kizetsu = { Startup = 0, Active = 0, Recovery = 1.5, CancelFrom = 1.5, Advance = 0 },
 		Down = { Startup = 0, Active = 0, Recovery = 0.8, CancelFrom = 0.8, Advance = 0, Next = "GetUp" },
 		GetUp = { Startup = 0, Active = 0, Recovery = 0.5, CancelFrom = 0.5, Advance = 0 },
 		-- ガードで受けたときの短い硬直。ガードは続いていて、押したままならガードに戻る
@@ -3064,6 +3101,9 @@ local Config: Config = {
 	-- プレイヤーの被ダメージ。無敵・反応・防御の軽減・押し戻す向きの判定は Damage.luau が計算する
 	Damage = {
 		FlinchImmunity = 1, -- のけぞりが明けてから、次の攻撃でのけぞらない秒数（囲まれての連続ののけぞりを防ぐ）
+		-- 気絶が明けてから（起こされてからも）、次の気絶を受けない秒数（#108。気絶のつなぎ合わせで動けないままにしない。仮の値）。
+		-- この間に受けた気絶の攻撃はのけぞりの扱いになる
+		KizetsuImmunity = 8,
 		GetUpInvulnerable = 0.8, -- 起き上がった後の無敵の秒数。ダウンと起き上がりの間も無敵
 		-- 地上でのけぞったときに、攻撃した側から離れる向きへ押し戻す距離（スタッド）と秒数（#99 の PM判断 2026-10-23 の仮値）。
 		-- のけぞりを始めた当たりだけで押す（のけぞらない間・鬼神化・ガード・無敵では押さない）。秒数はのけぞり（Action 節の
@@ -4359,6 +4399,150 @@ local Config: Config = {
 						Power = 2,
 						Reaction = "Knockback",
 						Knockback = 55,
+					},
+				},
+			},
+		},
+		-- キャラクターごとの型（#108 の PM判断 2026-11-02 23:00。値はすべて仮で、本人の実プレイで直す）。
+		-- カルマ。左手に鎌、右手に分銅（公式の絵のとおり。Characters.luau）。通常は 鎌→蹴り→鎖の薙ぎ払いの3段で、
+		-- 回し（C1）・瞳術（C2）・無双（ごくたま）を混ぜる。大きい型は当たる前に足元へ予兆を出し、後隙を長く取って反撃の機会を残す
+		Kojin = {
+			Karma = {
+				-- 1段目。左手の鎌で引っ掛ける。素早く前だけ
+				KarmaKama = {
+					Maai = 7,
+					Weight = 5,
+					YobiDosa = 0.45,
+					Active = 0.1,
+					Recovery = 0.2,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "KarmaKeri",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 6.5 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2段目。前蹴り。続きだけで出す（Weight 0）。のけぞった相手が立て直す前に届くよう踏み込む
+				KarmaKeri = {
+					Maai = 9,
+					Weight = 0,
+					YobiDosa = 0.35,
+					Active = 0.1,
+					Recovery = 0.2,
+					Fumikomi = 2,
+					Tsuibi = 20,
+					Tsugi = "KarmaNage",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 7, Width = 6 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 8,
+						},
+					},
+				},
+				-- 3段目。分銅を投げて前を広く薙ぐ。離れた相手へも単独で出す（MaaiUchi より遠いとき）。薙ぐ扇が足元に出る。
+				-- 予備動作 0.85 秒は、足元の扇を見てから扇の外（半径 16。プレイヤーの歩く速さ 22〜26）へ出られる長さ（2026-11-03 の
+				-- テストプレイの自動操作で、0.7 秒・反応 0.3 秒では 10 スタッド先から出られなかった）。
+				-- 後隙 1.1 秒の間に近づいて反撃できる。岩と道の障壁の壁の向こうへは届かない
+				KarmaNage = {
+					Maai = 16,
+					MaaiUchi = 8,
+					Weight = 2,
+					YobiDosa = 0.85,
+					Active = 0.2,
+					Recovery = 1.1,
+					Tsuibi = 30,
+					Saegirareru = true,
+					Kusari = { Kind = "Harai", Hankei = 16, Kakudo = 140, Nobi = 0.18, Modori = 0.35 },
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 16, Angle = 140 },
+							Power = 1.6,
+							Reaction = "Knockback",
+							Knockback = 35,
+						},
+					},
+				},
+				-- C1。頭の上で分銅を回し、周りへ近づかせない。予兆の円は判定の終わりまで残る。回す間はのけぞらないが、1.5 秒で止まり、
+				-- 後隙 1.3 秒が反撃の機会（「短い緩急、長時間棒立ちで待たせない」）。予備動作 1 秒は、間合い 5 スタッドの相手が見てから
+				-- 円の外（半径 12）へ歩いて出られる長さ（2026-11-03 のテストプレイで 0.8 秒では 7 スタッド先から出られなかった）。10 秒に1回まで
+				KarmaMawashi = {
+					Maai = 11,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 1,
+					Active = 1.5,
+					Recovery = 1.3,
+					Taeru = true,
+					YochoNokoru = true,
+					Kusari = { Kind = "Mawashi", Hankei = 12, Kaiten = 2.5, Tame = 0.5, Modori = 0.3 },
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 12, Angle = 360, Height = 8 },
+							Delay = 0.1,
+							Repeat = 4,
+							Interval = 0.4,
+							Power = 0.6,
+							Reaction = "Knockback",
+							Knockback = 30,
+						},
+					},
+				},
+				-- C2。瞳術。目を光らせて前の細い扇を見据え、当たると気絶（Action 節の Kizetsu）。予備動作 1.1 秒は横へ出るには十分な長さ。
+				-- 当てても威力は小さく、後隙 0.9 秒の後に歩いて近づくので、気絶の間に次の攻撃がすぐには来ない（MaaiUchi より近い相手へは
+				-- 出さない）。気絶は起こされるか明けた後 KizetsuImmunity 秒は重ならず、攻撃を受ければ起きる。13 秒に1回まで
+				KarmaHitomi = {
+					Maai = 20,
+					MaaiUchi = 8,
+					Weight = 2.5,
+					Machi = 13,
+					HajimeMachi = 8,
+					YobiDosa = 1.1,
+					Active = 0.1,
+					Recovery = 0.9,
+					Taeru = true,
+					Saegirareru = true,
+					Hitomi = true,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 20, Angle = 55 },
+							Power = 0.4,
+							Reaction = "Kizetsu",
+							Knockback = 0,
+						},
+					},
+				},
+				-- 無双。長い鎖を大きく回し、広い円の中へ続けて当てる。ごくたま（45 秒に1回まで。出てから 30 秒は出さない）。
+				-- 予備動作 1.6 秒は、円の中心の近くからでも円の外（半径 28。歩く速さ 22〜26）へ出られる長さ。のけぞらない当たり
+				-- （None）なので、受けながらでも歩いて出られる。回る速さは判定の間隔 0.33 秒で 1 周。後隙 2.2 秒が大きな反撃の機会
+				KarmaMusou = {
+					Maai = 18,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 1.6,
+					Active = 3,
+					Recovery = 2.2,
+					Taeru = true,
+					YochoNokoru = true,
+					Kusari = { Kind = "Mawashi", Hankei = 28, Kaiten = 3, Tame = 0.8, Modori = 0.4 },
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 28, Angle = 360, Height = 8 },
+							Delay = 0.1,
+							Repeat = 9,
+							Interval = 0.33,
+							Power = 0.6,
+							Reaction = "None",
+							Knockback = 0,
+						},
 					},
 				},
 			},

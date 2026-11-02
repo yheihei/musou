@@ -193,3 +193,23 @@ test("武器の ID を見分ける", function()
 	expect(Buki.isBuki("Oodenta")).toBe(true)
 	expect(Buki.isBuki("Katana")).toBe(false)
 end)
+
+test(
+	"カルマの鎌は Grip の前に頭があって刃が下へ出て、左手の握りは正規直交で、鎖の両端の Attachment がある（#108）",
+	function()
+		local mount = Buki.boneHidari.Kama
+		expect(math.abs(vector.magnitude(mount.mae) - 1) < 0.02).toBe(true)
+		expect(math.abs(vector.magnitude(mount.ue) - 1) < 0.02).toBe(true)
+		expect(math.abs(vector.dot(mount.mae, mount.ue)) < 0.02).toBe(true)
+		local found: { [string]: boolean } = {}
+		for _, id in { "Kama", "Fundo" } do
+			each(load(id), function(node)
+				if node.Name == Buki.KUSARI_MOTO or node.Name == Buki.KUSARI_SAKI then
+					found[node.Name :: string] = true
+				end
+			end)
+		end
+		expect(found[Buki.KUSARI_MOTO]).toBe(true)
+		expect(found[Buki.KUSARI_SAKI]).toBe(true)
+	end
+)

@@ -183,6 +183,7 @@ local motionTests: { [string]: Motions.MotionTest } = {}
 -- 被弾の反応の行動。入力からは始めず、interrupt と続き（Next）で始める
 local REACTIONS: { [string]: ActionState.Timeline } = {
 	Flinch = Config.Action.Flinch,
+	Kizetsu = Config.Action.Kizetsu,
 	Down = Config.Action.Down,
 	GetUp = Config.Action.GetUp,
 	GuardHit = Config.Action.GuardHit,
@@ -203,6 +204,7 @@ local LOCKS: { [string]: Lock } = {
 	GuardHit = FULL_LOCK,
 	KinkyuKaihi = FULL_LOCK,
 	Flinch = FULL_LOCK,
+	Kizetsu = FULL_LOCK,
 	Down = FULL_LOCK,
 	GetUp = FULL_LOCK,
 }

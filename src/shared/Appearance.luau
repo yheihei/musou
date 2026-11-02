@@ -49,6 +49,10 @@ local BUKI_MOUNT = CFrame.Angles(math.rad(90), 0, 0)
 -- 2026-10-29 の Studio のテストプレイで、刃の右手の骨の子にこの骨を作って手裏剣を付け、走りの間も骨に追従した値。
 -- 切っ先が肘へ向く握りなので、刃のある武器は Buki.boneMountOf の握りにする（boneMountOf）
 local BONE_GRIP_NAME = "BukiGrip"
+-- カルマの鎖の幅・色・たるみ（Beam の CurveSize。#108）
+local KUSARI_HABA = 0.14
+local KUSARI_IRO = Color3.fromRGB(70, 68, 72)
+local KUSARI_TARUMI = 1.5
 local BONE_BUKI_MOUNT = CFrame.new(0, 0.12, 0) * CFrame.Angles(math.rad(-90), 0, 0)
 
 -- 骨の体か。HumanoidRigDescription があり、R15 の部品（LowerTorso）を持たない体。
@@ -271,6 +275,16 @@ local function boneMountOf(bukiId: string): CFrame
 	return CFrame.fromMatrix(Vector3.new(0, mount.ichi, 0), migi, ue, -mae)
 end
 
+-- 武器 bukiId を骨の体の左手の骨で握る位置と向き（#108）
+local function boneMountHidariOf(bukiId: string): CFrame
+	local mount = Buki.boneHidari[bukiId]
+	if not mount then
+		return BONE_BUKI_MOUNT
+	end
+	local migi: Vector3, ue: Vector3, mae: Vector3 = mount.migi, mount.ue, mount.mae
+	return CFrame.fromMatrix(Vector3.new(0, mount.ichi, 0), migi, ue, -mae)
+end
+
 -- 武器を骨の体の右手の骨に付ける。右手の骨の子に握る位置の骨を作り（mount は右手の骨から見たその位置と向き）、
 -- その骨と武器の Grip を RigidConstraint でつなぐ
 local function mountOnBone(buki: Model, handle: BasePart, grip: Attachment, handBone: Bone, mount: CFrame)
@@ -299,15 +313,17 @@ end
 
 -- 武器のモデル bukiId を右手に溶接する（nil なら付けない）。付け直すときは古い武器を外す。
 -- 骨の体は、右手の骨の子に握る位置の骨を作り、RigidConstraint で武器の Grip を付ける（Bone は Attachment の仲間）。
--- boneMount は、骨の体で右手の骨から見た握る位置と向き
-local function mountBuki(model: Model, bukiId: string?, boneMount: CFrame)
-	local old = model:FindFirstChild(BUKI_NAME)
+-- boneMount は、骨の体で右手の骨から見た握る位置と向き。hidari が true なら左手に付け、モデルの名前は Buki.HIDARI にする（#108）
+local function mountBuki(model: Model, bukiId: string?, boneMount: CFrame, hidari: boolean?)
+	local name = if hidari then Buki.HIDARI else BUKI_NAME
+	local side = if hidari then "Left" else "Right"
+	local old = model:FindFirstChild(name)
 	if old then
 		old:Destroy()
 	end
-	local hand = model:FindFirstChild("RightHand") :: BasePart?
-	local handGrip = hand and hand:FindFirstChild("RightGripAttachment") :: Attachment?
-	local handBone = if not hand and Appearance.isBoneBody(model) then boneOf(model, "RightHand") else nil
+	local hand = model:FindFirstChild(`{side}Hand`) :: BasePart?
+	local handGrip = hand and hand:FindFirstChild(`{side}GripAttachment`) :: Attachment?
+	local handBone = if not hand and Appearance.isBoneBody(model) then boneOf(model, `{side}Hand`) else nil
 	if handBone then
 		local oldGrip = handBone:FindFirstChild(BONE_GRIP_NAME)
 		if oldGrip then
@@ -331,7 +347,7 @@ local function mountBuki(model: Model, bukiId: string?, boneMount: CFrame)
 		buki:Destroy()
 		return
 	end
-	buki.Name = BUKI_NAME
+	buki.Name = name
 	buki.PrimaryPart = handle
 	buki:SetAttribute("BukiId", bukiId)
 	if handBone then
@@ -340,6 +356,30 @@ local function mountBuki(model: Model, bukiId: string?, boneMount: CFrame)
 		weldToHand(buki, handle, grip, hand :: BasePart, handGrip :: Attachment)
 	end
 	buki.Parent = model
+end
+
+-- 左手の武器の Attachment（Buki.KUSARI_MOTO）と右手の武器の Attachment（Buki.KUSARI_SAKI）を鎖でつなぐ。たるんで見せる見た目だけ
+local function kusariWoTsunagu(model: Model)
+	local hidari = model:FindFirstChild(Buki.HIDARI)
+	local migi = model:FindFirstChild(BUKI_NAME)
+	local moto = hidari and hidari:FindFirstChild(Buki.KUSARI_MOTO, true) :: Attachment?
+	local saki = migi and migi:FindFirstChild(Buki.KUSARI_SAKI, true) :: Attachment?
+	if not moto or not saki then
+		return
+	end
+	local kusari = Instance.new("Beam")
+	kusari.Name = Buki.KUSARI
+	kusari.Attachment0 = moto
+	kusari.Attachment1 = saki
+	kusari.Width0 = KUSARI_HABA
+	kusari.Width1 = KUSARI_HABA
+	kusari.Color = ColorSequence.new(KUSARI_IRO)
+	kusari.FaceCamera = true
+	kusari.Segments = 16
+	kusari.CurveSize0 = KUSARI_TARUMI
+	kusari.CurveSize1 = -KUSARI_TARUMI
+	kusari.LightInfluence = 0.5
+	kusari.Parent = moto.Parent
 end
 
 -- キャラクターの右手に持つ武器のモデル（Characters.teBukiOf）を右手に溶接する。持たないキャラクター（武器の無いキャラクターと酉花）
@@ -354,6 +394,14 @@ function Appearance.attachBuki(model: Model, characterId: string)
 	-- 刃のクナイも、指で握って切っ先を親指の側へ向ける下忍と同じ握りにする（骨は同じ名前の 24 本）
 	if bukiId == Buki.KUNAI then
 		mountBuki(model, bukiId, geninBoneMount())
+		return
+	end
+	local hidari = Characters.hidariBukiOf(characterId)
+	if hidari then
+		-- 左手の武器と右手の武器（カルマの鎌と分銅）を鎖でつなぐ（#108）
+		mountBuki(model, bukiId, CFrame.new(0, 0.3, 0))
+		mountBuki(model, hidari, boneMountHidariOf(hidari), true)
+		kusariWoTsunagu(model)
 		return
 	end
 	mountBuki(model, bukiId, if bukiId then boneMountOf(bukiId) else BONE_BUKI_MOUNT)

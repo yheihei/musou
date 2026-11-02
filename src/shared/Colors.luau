@@ -37,6 +37,8 @@ Colors.Character = {
 	Sekishusai = Color3.fromRGB(43, 138, 150),
 	KanaOni = Color3.fromRGB(190, 100, 45),
 	Hayate = Color3.fromRGB(52, 140, 90),
+	-- 赤い瞳の瞳術（NINJAMCP）。軍の赤とは別の暗い赤
+	Karma = Color3.fromRGB(140, 30, 60),
 	-- 試験用の NPC。敵軍は風魔に近い紫、味方軍は伊賀に近い青
 	ShikenShuryo = Color3.fromRGB(90, 40, 100),
 	ShikenJonin1 = Color3.fromRGB(130, 70, 140),

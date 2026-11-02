@@ -31,11 +31,13 @@ local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ActionService = require(script.Parent.ActionService)
 local PlayerService = require(script.Parent.PlayerService)
 local Push = require(script.Parent.Parent.Combat.Push)
+local Vfx = require(script.Parent.Parent.Combat.Vfx)
 
 -- 無敵とのけぞらない間が切れる時刻
 type Record = {
 	invulnerableUntil: number,
 	flinchImmuneUntil: number,
+	kizetsuImmuneUntil: number,
 }
 
 local DamageService = {}
@@ -177,6 +179,7 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 		forceField = character:FindFirstChildOfClass("ForceField") ~= nil,
 		invulnerableUntil = record.invulnerableUntil,
 		flinchImmuneUntil = record.flinchImmuneUntil,
+		kizetsuImmuneUntil = record.kizetsuImmuneUntil,
 		noFlinch = isNoFlinch(player),
 		guardHeld = ActionService.isGuardHeld(player),
 		position = root.Position,
@@ -185,6 +188,7 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 	}, attack, t)
 	record.invulnerableUntil = outcome.invulnerableUntil
 	record.flinchImmuneUntil = outcome.flinchImmuneUntil
+	record.kizetsuImmuneUntil = outcome.kizetsuImmuneUntil
 
 	if outcome.amount > 0 then
 		humanoid.Health = math.max(humanoid.Health - outcome.amount, 0)
@@ -200,6 +204,10 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 		ActionService.interrupt(player, outcome.action)
 		if outcome.action == "Down" then
 			SoundPlayer.playAt("Down", root)
+		elseif outcome.action == "Kizetsu" then
+			Vfx.kizetsu(character, root, function(): boolean
+				return ActionService.current(player) == "Kizetsu"
+			end)
 		end
 		local muki = outcome.oshimodoshi
 		if muki and outcome.action == "Flinch" then
@@ -219,10 +227,10 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 end
 
 local function track(player: Player)
-	records[player] = { invulnerableUntil = 0, flinchImmuneUntil = 0 }
+	records[player] = { invulnerableUntil = 0, flinchImmuneUntil = 0, kizetsuImmuneUntil = 0 }
 	-- 出現し直したら、無敵とのけぞらない間を消す
 	player.CharacterAdded:Connect(function()
-		records[player] = { invulnerableUntil = 0, flinchImmuneUntil = 0 }
+		records[player] = { invulnerableUntil = 0, flinchImmuneUntil = 0, kizetsuImmuneUntil = 0 }
 	end)
 end
 

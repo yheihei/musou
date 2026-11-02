@@ -537,3 +537,106 @@ test("飛び道具の届く長さは、遮られる型だけ見通しの境目�
 	local kesa = (Kata.get("Kesagiri", Config.Kata) :: Kata.Entry).def
 	expect(Kata.todokuNagasaOf(kesa, 0, 0, 1, 0, 30, mitooshi)).toBe(30)
 end)
+
+local KARMA = (Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }).Karma
+
+test(
+	"カルマはカルマの型だけを選び、ほかのキャラクターの型の並びは変わらない（#108）",
+	function()
+		local ids = {}
+		for _, entry in Kata.listOf(false, nil, "Karma") do
+			table.insert(ids, entry.id)
+			expect(entry.shuryo).toBe(false)
+		end
+		expect(ids).toEqual({
+			"KarmaHitomi",
+			"KarmaKama",
+			"KarmaKeri",
+			"KarmaMawashi",
+			"KarmaMusou",
+			"KarmaNage",
+		})
+		local ids2 = {}
+		for _, entry in Kata.listOf(false, nil, "ShikenJonin1") do
+			table.insert(ids2, entry.id)
+		end
+		expect(ids2).toEqual({ "Kesagiri", "Renzan", "Senpu", "Shurikenuchi" })
+		expect((Kata.get("KarmaNage") :: Kata.Entry).def).toBe(KARMA.KarmaNage)
+	end
+)
+
+test(
+	"カルマの通常は 鎌→蹴り→薙ぎ の3段で、続きだけで出す蹴りは選ばれず、相手が間合いの外なら続かない（#108）",
+	function()
+		expect(KARMA.KarmaKama.Tsugi).toBe("KarmaKeri")
+		expect(KARMA.KarmaKeri.Tsugi).toBe("KarmaNage")
+		expect(KARMA.KarmaNage.Tsugi).toBe(nil)
+		expect(KARMA.KarmaKeri.Weight).toBe(0)
+		local keri = Kata.tsugiOf(KARMA.KarmaKama, 5) :: Kata.Entry
+		expect(keri.id).toBe("KarmaKeri")
+		expect(Kata.tsugiOf(KARMA.KarmaKama, KARMA.KarmaKeri.Maai + 1)).toBe(nil)
+		expect(Kata.tsugiOf(KARMA.KarmaNage, 1)).toBe(nil)
+		-- 続きは MaaiUchi を見ない（蹴りの後に近くの相手へ薙ぐ）
+		expect((Kata.tsugiOf(KARMA.KarmaKeri, 2) :: Kata.Entry).id).toBe("KarmaNage")
+	end
+)
+
+test(
+	"近すぎる相手へ出さない型と、待っている型は選ばない。待ち時間が過ぎたら選ぶ（#108）",
+	function()
+		local entries = Kata.listOf(false, nil, "Karma")
+		local function chosenAt(distance: number, machi: { [string]: number }?, now: number?): { [string]: boolean }
+			local found: { [string]: boolean } = {}
+			for roll = 0, 0.999, 0.01 do
+				local id = Kata.choose(entries, distance, roll, machi, now)
+				if id then
+					found[id] = true
+				end
+			end
+			return found
+		end
+		-- 近い: 瞳術と単独の薙ぎは出さず、続きだけの蹴りも出さない
+		expect(chosenAt(5)).toEqual({ KarmaKama = true, KarmaMawashi = true, KarmaMusou = true })
+		-- 中くらい: 瞳術・薙ぎ・回し・無双。鎌は届かない
+		expect(chosenAt(10)).toEqual({ KarmaHitomi = true, KarmaMawashi = true, KarmaMusou = true, KarmaNage = true })
+		-- 遠い: 瞳術だけ
+		expect(chosenAt(20)).toEqual({ KarmaHitomi = true })
+		expect(chosenAt(21)).toEqual({})
+		-- 出た直後の個体は、HajimeMachi の型を選ばない
+		local machi = Kata.machiOf(entries, 100)
+		expect(chosenAt(5, machi, 100)).toEqual({ KarmaKama = true })
+		expect(chosenAt(5, machi, 100 + KARMA.KarmaMawashi.HajimeMachi :: number)).toEqual({
+			KarmaKama = true,
+			KarmaMawashi = true,
+		})
+		expect(chosenAt(5, machi, 100 + KARMA.KarmaMusou.HajimeMachi :: number)).toEqual({
+			KarmaKama = true,
+			KarmaMawashi = true,
+			KarmaMusou = true,
+		})
+	end
+)
+
+test(
+	"カルマの大技は、予兆が足元の範囲と同じ判定で、見てから範囲の外へ出られ、後隙が反撃の機会になる（#108 の仮の値）",
+	function()
+		-- プレイヤーで一番遅い歩く速さ
+		local aruki = Config.Stats.Characters.KanaOni.WalkSpeed
+		for _, id in { "KarmaNage", "KarmaMawashi", "KarmaMusou" } do
+			local def = KARMA[id]
+			local shape = def.Hits[1].Shape :: any
+			local deru = shape.Radius / aruki
+			-- 範囲の真ん中から歩いて出られる予備動作（無双は 28 スタッドの中心から）
+			expect(def.YobiDosa >= deru * 0.9).toBe(true)
+			expect(def.Recovery >= 1).toBe(true)
+		end
+		-- 瞳術は細い扇なので横へ出る距離は短く、予備動作は 1 秒以上
+		expect(KARMA.KarmaHitomi.YobiDosa >= 1).toBe(true)
+		-- 無双はごくたま。のけぞらない当たりで、受けながら歩いて出られる
+		expect(KARMA.KarmaMusou.Machi :: number >= 40).toBe(true)
+		expect(KARMA.KarmaMusou.Hits[1].Reaction).toBe("None")
+		-- 回す型は判定の終わりまで予兆を残す
+		expect(KARMA.KarmaMawashi.YochoNokoru).toBe(true)
+		expect(KARMA.KarmaMusou.YochoNokoru).toBe(true)
+	end
+)

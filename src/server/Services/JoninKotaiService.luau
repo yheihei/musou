@@ -137,6 +137,10 @@
 --   AutoRotate を戻して、次の判断から今までどおり戦う。AI を止めている間（SetJoninAI false）も、隙の間は後ずさる
 -- - 狙う相手が変わったら targetChanged、型を出し始めたら kataStarted で知らせる（首領戦の記録が受ける）
 -- - 窓口の SetJoninAI false で戦いと秘計の判断を止める（個体は戻る位置へ戻る）。UseKata で型を1回出させる
+-- - キャラクターごとの型（Config.luau の Kata 節の Kojin。#108 のカルマ）を持つ個体は、その型だけを選ぶ（Kata.listOf）。型を出したら
+--   Machi 秒は選ばない（Kata.choose。出した時刻を machi に書く）。続きのある型（Tsugi）は、後隙が明けたら次の判断を待たずに続きを
+--   出す（tsugiWoDasu。のけぞった型は cancelRun で run が消えるので続かない）。足元の範囲は YochoNokoru の型だけ判定の終わりまで残す。
+--   分銅の型は個体の Attribute（Kusari.KATA・AT・BAI）に出している型を書き、描くのはクライアントの KusariController
 -- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、出す位置を通れる範囲の中へ寄せ、歩く先（相手への
 --   間合い・戻る位置）を壁を回り込む次の点にし（MichiShohekiService.nextPoint）、壁の向こうの相手を狙わない。
 --   自分の軍を止める落石の岩の向こうの相手も、型で狙わない（Rakuseki.mitooshiOf。データの上の戦いの相手と同じ岩。#114 の PM判断
@@ -169,6 +173,7 @@ local Fumikomi = require(ReplicatedStorage.Shared.Fumikomi)
 local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
 local Kata = require(ReplicatedStorage.Shared.Kata)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
+local Kusari = require(ReplicatedStorage.Shared.Kusari)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KyotenKogeki = require(ReplicatedStorage.Shared.KyotenKogeki)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
@@ -255,6 +260,9 @@ type Run = {
 	taeruMade: number?,
 	-- 手裏剣を投げる型の、投げるサーバーの時刻（kataNageWo。#108）
 	nageAt: number?,
+	-- 戦う相手と、狙う相手（続きの型を出すときに使う。#108）
+	aite: Aite?,
+	aiteRef: Instance?,
 }
 
 -- 最後に出した型の踏み込み（確認用）
@@ -305,6 +313,8 @@ type Kotai = {
 	lastAttackedAt: number,
 	-- 次に型を選べる時刻（os.clock）
 	nextKataAt: number,
+	-- 型 ID から引く、その型を選べるようになる時刻（os.clock。Machi と HajimeMachi のある型だけ。#108）
+	machi: { [string]: number },
 	-- 出している型
 	run: Run?,
 	-- 最後に型の判定を当てた結果（確認用）
@@ -686,6 +696,7 @@ local function cancelRun(kotai: Kotai, now: number)
 		nageYameru(kotai, run)
 	end
 	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
+	kotai.model:SetAttribute(Kusari.AT, nil)
 	local dosa = run.dosa
 	if dosa then
 		FumikomiDosa.stop(dosa)
@@ -898,6 +909,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		lastAttackedAt = -math.huge,
 		-- 出てすぐには型を出さない
 		nextKataAt = Kata.nextTime(now, random:NextNumber()),
+		machi = Kata.machiOf(Kata.listOf(jonin.shuryo, nil, id), now),
 		run = nil,
 		lastHit = nil,
 		semeUke = { hanno = 0, dake = 0 },
@@ -1042,7 +1054,7 @@ end
 -- 読み込みはアセットごとに1回でよいので、サーバーで初めて出会うモーションだけ読み込む
 local function preloadKata(kotai: Kotai, jonin: Jonin.Jonin)
 	local body = Appearance.motionBodyOf(kotai.model)
-	for _, entry in Kata.listOf(jonin.shuryo) do
+	for _, entry in Kata.listOf(jonin.shuryo, nil, kotai.id) do
 		local content = Motions.chooseKata(MotionPlayer.tests(), kotai.id, entry.id, body)
 		if content and not kataYomikomi[content] then
 			kataYomikomi[content] = true
@@ -1191,9 +1203,9 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	end
 	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
 	local origin = HitShape.rotate({ position = kotai.root.Position, look = run.look }, hit.Yaw or 0)
-	-- 手裏剣はクライアントが手元から描く（kataNageWo。#108）。ほかの型は仮エフェクト
+	-- 手裏剣はクライアントが手元から描く（kataNageWo。#108）。分銅の型もクライアントが分銅を描く（KusariController）。ほかの型は仮エフェクト
 	local mitame = hit.Mitame
-	if not (mitame and Vfx.mitame(mitame, shape, origin)) then
+	if not run.entry.def.Kusari and not (mitame and Vfx.mitame(mitame, shape, origin)) then
 		Vfx.shape(shape, origin, KATA_COLOR)
 	end
 	local position: Vector3 = origin.position
@@ -1219,24 +1231,32 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	end
 end
 
--- 後隙が明けたら型を終え、次の型を選べる時刻を決める
+-- 続きのある型（Tsugi）の後隙が明けたら、続きの型を出す（下の startRun を呼ぶ）。出したら true
+local tsugiWoDasu: (kotai: Kotai, run: Run) -> boolean
+
+-- 後隙が明けたら型を終え、次の型を選べる時刻を決める。続きのある型は続きを出す
 local function finishRun(kotai: Kotai, run: Run)
 	if kotai.run ~= run then
 		return
 	end
 	kotai.run = nil
 	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
-	kotai.nextKataAt = Kata.nextTime(os.clock(), random:NextNumber())
+	kotai.model:SetAttribute(Kusari.AT, nil)
+	if not tsugiWoDasu(kotai, run) then
+		kotai.nextKataAt = Kata.nextTime(os.clock(), random:NextNumber())
+	end
 end
 
 -- 予備動作の足元の範囲を描く（描いていた範囲は消す）。判定ごとに、向き look で踏み込んだ後の位置（打ち切った距離 allowed まで）へ
--- ずらし、繰り返す判定は一番先の位置まで箱と直線を伸ばす（移動を含む最終到達範囲。#99）。予備動作が明けるまで残す
+-- ずらし、繰り返す判定は一番先の位置まで箱と直線を伸ばす（移動を含む最終到達範囲。#99）。予備動作が明けるまで残す。
+-- YochoNokoru の型は判定の終わりまで残す（#108）
 local function drawAreas(kotai: Kotai, run: Run, look: Vector3, allowed: number)
 	for _, area in run.areas do
 		area:Destroy()
 	end
 	table.clear(run.areas)
-	local lifetime = run.startedAt + run.timeline.Startup - os.clock()
+	local nokoru = if run.entry.def.YochoNokoru then run.timeline.Active else 0
+	local lifetime = run.startedAt + run.timeline.Startup + nokoru - os.clock()
 	if lifetime <= 0 then
 		return
 	end
@@ -1295,6 +1315,17 @@ local function kataNageWo(kotai: Kotai, run: Run)
 	model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, run.nageAt)
 end
 
+-- 分銅か目の光のある型なら、クライアントが描けるよう、型 ID・攻撃の速さ・型を出し始めたサーバーの時刻を個体の Attribute に書く（#108）
+local function kusariWo(kotai: Kotai, entry: Kata.Entry, attackSpeed: number)
+	if not entry.def.Kusari and not entry.def.Hitomi then
+		return
+	end
+	local model = kotai.model
+	model:SetAttribute(Kusari.KATA, entry.id)
+	model:SetAttribute(Kusari.BAI, attackSpeed)
+	model:SetAttribute(Kusari.AT, workspace:GetServerTimeNow())
+end
+
 -- 型 entry を出す。狙う相手の位置 targetPosition の方を向いて止まり、予備動作の間は足元に判定の範囲を描いて体を光らせる。
 -- 判定の時刻ごとに相手 aite へ判定を当て、後隙が明けたら次の型を選べる時刻を決める。
 -- 踏み込みか追従のある型は、狙う相手 aiteRef（の体）の方へ踏み込み、予備動作の前半だけ向き直る（#99。相手の体へ食い込む手前で止める）。
@@ -1333,6 +1364,8 @@ local function startRun(
 		dosa = nil,
 		drawn = false,
 		kyoten = kyotenId,
+		aite = aite,
+		aiteRef = aiteRef,
 		-- 明示的に耐える型と、踏ん張る間に出し始めた型は、判定の終わりまで踏ん張る（#99 の PM判断 2026-10-30）
 		taeruMade = Hirumi.kataTaeruMade(
 			Hanno.hirumiJotaiOf(kotai.body),
@@ -1342,6 +1375,9 @@ local function startRun(
 		),
 	}
 	kotai.run = run
+	if entry.def.Machi then
+		kotai.machi[entry.id] = os.clock() + entry.def.Machi
+	end
 	-- 見た目やモーションの用意で失敗しても型の最中のまま残らないよう、終わりは先に予約する
 	task.delay(duration, finishRun, kotai, run)
 	-- 踏み込みと、予備動作の前半の追従（#99）
@@ -1391,9 +1427,20 @@ local function startRun(
 	-- 予備動作の見た目。判定ごとに足元へ範囲を描き、体を光らせる
 	drawAreas(kotai, run, run.look, run.allowed)
 	run.drawn = true
-	table.insert(run.marks, Vfx.glow(kotai.model, GLOW_COLORS[kotai.gun], yobiDosa))
+	if entry.def.YochoNokoru then
+		task.delay(yobiDosa, function()
+			if kotai.run == run then
+				Vfx.areaUsuku(run.areas)
+			end
+		end)
+	end
+	-- 瞳術は目の光を見せるので体を光らせない（KusariController）
+	if not entry.def.Hitomi then
+		table.insert(run.marks, Vfx.glow(kotai.model, GLOW_COLORS[kotai.gun], yobiDosa))
+	end
 	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
 	kataNageWo(kotai, run)
+	kusariWo(kotai, entry, jonin.stats.AttackSpeed)
 	run.track = playMotion(kotai, entry.id, duration, timeline)
 	for _, at in KogekiYotei.timesOf(timeline) do
 		task.delay(at, swing, kotai, run)
@@ -1404,15 +1451,47 @@ local function startRun(
 	kataStartedEvent:Fire(kotai.id, entry.id)
 end
 
+tsugiWoDasu = function(kotai: Kotai, run: Run): boolean
+	local aite, aiteRef = run.aite, run.aiteRef
+	local target = if aiteRef then aiteRootOf(aiteRef) else nil
+	if run.furi or not run.entry.def.Tsugi or not aite or not target then
+		return false
+	end
+	local now = os.clock()
+	local jonin = JoninService.get(kotai.id)
+	if
+		not jonin
+		or Jonin.isDefeated(jonin)
+		or kotai.dying
+		or kotaiOf[kotai.id] ~= kotai
+		or Hanno.busy(kotai.body, now)
+		or JoninService.isAtozusari(kotai.id)
+		or StageService.getPhase() ~= "Battle"
+	then
+		return false
+	end
+	local here, at = kotai.root.Position, target.Position
+	local entry = Kata.tsugiOf(run.entry.def, Vector3.new(at.X - here.X, 0, at.Z - here.Z).Magnitude)
+	if not entry then
+		return false
+	end
+	startRun(kotai, jonin, entry, at, aite, now, aiteRef)
+	return true
+end
+
 -- 単騎でデータの上で戦う間の、見た目だけの型を出す（#102・#181）。相手の位置 aitePosition の方を向いて、型のモーションと
 -- 振る音だけを出す（投げる型は手裏剣の見た目も飛ばす。判定・予備動作の範囲・体の光・踏み込みは出さない。損害はデータの計算が数える）。型の最中と同じく、
 -- 終わるまで動かず、攻撃を受けて飛んだらやめる（cancelRun）。出せる型が無ければ出さない
 local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3)
 	-- 間合いを問わず、重みで1つ選ぶ
-	local kataId = Kata.choose(Kata.listOf(jonin.shuryo), 0, random:NextNumber())
+	local kataId =
+		Kata.choose(Kata.listOf(jonin.shuryo, nil, kotai.id), 0, random:NextNumber(), kotai.machi, os.clock())
 	local entry = if kataId then Kata.get(kataId) else nil
 	if not entry then
 		return
+	end
+	if entry.def.Machi then
+		kotai.machi[entry.id] = os.clock() + entry.def.Machi
 	end
 	Hanno.stopWalking(kotai.body)
 	faceToward(kotai, aitePosition)
@@ -1438,6 +1517,7 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 	task.delay(duration, finishRun, kotai, run)
 	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
 	kataNageWo(kotai, run)
+	kusariWo(kotai, entry, jonin.stats.AttackSpeed)
 	run.track = playMotion(kotai, entry.id, duration, timeline)
 	for _, at in KogekiYotei.timesOf(timeline) do
 		task.delay(at, swing, kotai, run)
@@ -1503,7 +1583,7 @@ local function kyotenSen(
 	Hanno.stopWalking(kotai.body)
 	if now >= kotai.nextKataAt then
 		-- 拠点は動かないので、型の間合いで選び分けず、重みで1つ選ぶ（首領は拠点を攻撃しないので、上忍の型だけ）
-		local kataId = Kata.choose(Kata.listOf(false), 0, random:NextNumber())
+		local kataId = Kata.choose(Kata.listOf(false, nil, kotai.id), 0, random:NextNumber(), kotai.machi, now)
 		local entry = if kataId then Kata.get(kataId) else nil
 		if entry then
 			startRun(kotai, jonin, entry, centerPosition, aite, now, nil, kyotenId)
@@ -1602,7 +1682,13 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 		faceToward(kotai, targetPosition, TURN_THRESHOLD)
 	end
 	if now >= kotai.nextKataAt then
-		local kataId = Kata.choose(Kata.listOf(jonin.shuryo), Kata.distance(here, center), random:NextNumber())
+		local kataId = Kata.choose(
+			Kata.listOf(jonin.shuryo, nil, kotai.id),
+			Kata.distance(here, center),
+			random:NextNumber(),
+			kotai.machi,
+			now
+		)
 		local entry = if kataId then Kata.get(kataId) else nil
 		if entry and chosen then
 			startRun(kotai, jonin, entry, targetPosition, aite, now, chosen)
@@ -1944,6 +2030,11 @@ local function kataIds(): { string }
 	local ids = {}
 	for _, entry in Kata.listOf(true) do
 		table.insert(ids, entry.id)
+	end
+	for characterId in Config.Kata.Kojin or {} do
+		for _, entry in Kata.listOf(false, nil, characterId) do
+			table.insert(ids, entry.id)
+		end
 	end
 	return ids
 end

@@ -498,3 +498,70 @@ test("引数の状態は書き換えない", function()
 	expect(state.invulnerableUntil).toBe(0)
 	expect(state.flinchImmuneUntil).toBe(0)
 end)
+
+test("気絶の攻撃は気絶を始める。ダメージと奥義ゲージは受ける（#108）", function()
+	local outcome = Damage.resolve(defender(), attack(10, "Kizetsu"), 10)
+	expect(outcome.result).toBe("Hit")
+	expect(outcome.action).toBe("Kizetsu")
+	expect(outcome.amount > 0).toBe(true)
+	expect(outcome.gauge > 0).toBe(true)
+	expect(outcome.kizetsuImmuneUntil).toBe(
+		10 + ActionState.duration(Config.Action.Kizetsu) + Config.Damage.KizetsuImmunity
+	)
+	expect(outcome.oshimodoshi).toBe(nil)
+end)
+
+test(
+	"気絶しない間に受けた気絶の攻撃はのけぞりで、のけぞらない間ならダメージだけ（気絶を重ねない。#108）",
+	function()
+		local outcome = Damage.resolve(defender({ kizetsuImmuneUntil = 20 }), attack(10, "Kizetsu"), 10)
+		expect(outcome.action).toBe("Flinch")
+		local flinchImmune =
+			Damage.resolve(defender({ kizetsuImmuneUntil = 20, flinchImmuneUntil = 20 }), attack(10, "Kizetsu"), 10)
+		expect(flinchImmune.action).toBe(nil)
+		expect(flinchImmune.result).toBe("Hit")
+	end
+)
+
+test(
+	"気絶は、攻撃を受けると起きる。のけぞらない間でも、反応の無い攻撃でも起きる（拘束を続けない。#108）",
+	function()
+		local sleeping = { action = "Kizetsu", startedAt = 10, flinchImmuneUntil = 30, kizetsuImmuneUntil = 19.5 }
+		for _, reaction in { "None", "Flinch", "Kizetsu" } :: { Damage.Reaction } do
+			local outcome = Damage.resolve(defender(sleeping), attack(10, reaction), 10.5)
+			expect(outcome.action).toBe("Flinch")
+			expect(outcome.kizetsuImmuneUntil).toBe(
+				10.5 + ActionState.duration(Config.Action.Flinch) + Config.Damage.KizetsuImmunity
+			)
+		end
+		for _, reaction in { "Knockback", "Launch" } :: { Damage.Reaction } do
+			expect(Damage.resolve(defender(sleeping), attack(10, reaction), 10.5).action).toBe("Down")
+		end
+	end
+)
+
+test(
+	"気絶の攻撃は、鬼神化は踏ん張り、無敵は受けず、正面のガードは防ぐ（#108）",
+	function()
+		local noFlinch = Damage.resolve(defender({ noFlinch = true }), attack(10, "Kizetsu"), 10)
+		expect(noFlinch.action).toBe(nil)
+		expect(noFlinch.funbari).toBe(true)
+		local muteki = Damage.resolve(defender({ invulnerableUntil = 20 }), attack(10, "Kizetsu"), 10)
+		expect(muteki.result).toBe("Invulnerable")
+		expect(muteki.action).toBe(nil)
+		local guard = Damage.resolve(defender({ action = "Guard", startedAt = 9 }), attack(10, "Kizetsu"), 10)
+		expect(guard.result).toBe("Guard")
+		expect(guard.action).toBe("GuardHit")
+	end
+)
+
+test(
+	"カルマの瞳術で続けて気絶しない: 瞳術の待ち時間と気絶の秒数の和が、1回の気絶の後の気絶しない間より長くても、次の瞳術の前に動ける（#108）",
+	function()
+		local hitomi = (Config.Kata.Kojin :: any).Karma.KarmaHitomi
+		expect(ActionState.duration(Config.Action.Kizetsu) < hitomi.Machi).toBe(true)
+		-- 気絶の間に瞳術の後隙が明けて歩いて来ても、半分の間合いの相手は起きた後
+		local walk = Config.Stats.Jonin.WalkSpeed
+		expect(hitomi.Recovery + hitomi.Maai / 2 / walk >= ActionState.duration(Config.Action.Kizetsu)).toBe(true)
+	end
+)

@@ -1911,3 +1911,52 @@ test("打つコマはどれも早い順に区間の中にある", function()
 		end
 	end
 end)
+
+test(
+	"カルマの 鎌・蹴り・薙ぎ・瞳術は公開済みの写しの区間で、打つコマが判定の時刻に来て、速さが目安に収まる（#108）",
+	function()
+		local own = Motions.BoneKata.Karma
+		local defs = (Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }).Karma
+		local count = 0
+		for kataId, entry in own do
+			count += 1
+			local label = `Karma {kataId}`
+			local source = entry.source
+			local utsu = source.utsu :: { number }
+			local clip = Motions.MeshyClips[source.clip] :: Motions.MeshyClip
+			expect(source.to <= clip.length).toBe(true)
+			local published = false
+			for _, slot in Motions.meshySlots() do
+				if slot.source.clip == source.clip and slot.boneId == entry.id and entry.id > 0 then
+					published = true
+				end
+			end
+			if not published then
+				error(`{label} の ID {entry.id} は id{source.clip} の公開済みの写しでない`)
+			end
+			local timeline = Kata.timelineOf(defs[kataId], 1)
+			local duration = ActionState.duration(timeline)
+			local times = KogekiYotei.timesOf(timeline)
+			expect(#utsu).toBe(#times)
+			local segment = Motions.segmentOf(source, clip.length, duration, times)
+			local knots = segment.knots :: { { at: number, clip: number } }
+			expect(#knots).toBe(#utsu + 2)
+			expect(Motions.segmentPosition(segment, times[1])).toBeNear(utsu[1], 0.02)
+			for index = 2, #knots do
+				local before, after = knots[index - 1], knots[index]
+				local speed = (after.clip - before.clip) / (after.at - before.at)
+				if index == #knots then
+					expectSpeed(`{label} の戻り`, speed, AFTER_MIN, AFTER_MAX)
+				else
+					expectSpeed(`{label} の準備と打つコマの間`, speed, BETWEEN_MIN, PREP_MAX)
+				end
+			end
+			expect(Motions.forKata("Karma", kataId, "Bone")).toBe(entry.id)
+			expect(Motions.sourceForKata("Karma", kataId, "Bone")).toBe(source)
+		end
+		expect(count).toBe(4)
+		-- 回しと無双は項目が無く、待機のまま右腕を上げる（KusariController）
+		expect(Motions.forKata("Karma", "KarmaMawashi", "Bone")).toBe(0)
+		expect(Motions.forKata("Karma", "KarmaMusou", "Bone")).toBe(0)
+	end
+)

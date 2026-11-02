@@ -41,7 +41,7 @@ test(
 		expect(Characters.teBukiOf("ShikenJonin1")).toBe(Buki.GENIN)
 		expect(Characters.teBukiOf("Nobody")).toBe(nil)
 		for id, character in Characters.definitions do
-			expect(character.teBuki == nil).toBe(id ~= "Jin" and id ~= "Torika")
+			expect(character.teBuki == nil).toBe(id ~= "Jin" and id ~= "Torika" and id ~= "Karma")
 		end
 		expect((Characters.get("Torika") :: Characters.Character).buki).toBe("DokuShuriken")
 		expect((Characters.get("Torika") :: Characters.Character).bukishu).toBe("Doku")

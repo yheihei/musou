@@ -2956,6 +2956,10 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Sound.FuriMae = Config.Sound.FuriMae
 	SNAPSHOT.Sound.Hajime = Config.Sound.Hajime
 	SNAPSHOT.TemaeTomei = Config.TemaeTomei
+	-- カルマの型と気絶（#108）
+	SNAPSHOT.Kata.Kojin = Config.Kata.Kojin
+	SNAPSHOT.Action.Kizetsu = Config.Action.Kizetsu
+	SNAPSHOT.Damage.KizetsuImmunity = Config.Damage.KizetsuImmunity
 	-- 刀セットと斬馬刀セットは手で作ったクリップに合わせて発生と受付と倍率を決め直した（#141）
 	SNAPSHOT.Bukishu.Katana = Config.Bukishu.Katana
 	SNAPSHOT.Bukishu.Zanbato = Config.Bukishu.Zanbato

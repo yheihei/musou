@@ -17,6 +17,9 @@
 --   （#99 の PM判断 2026-10-23）。のけぞらない間・鬼神化・ガード・無敵・ダウン・空中・反応の無い攻撃では押し戻さないので、
 --   囲まれて続けて当たっても、押し戻しはのけぞり1回に1回で、動けない時間（のけぞり）を延ばさない
 -- - 吹き飛びと打ち上げはダウンにする。ダウンと起き上がりの間と、その後の GetUpInvulnerable 秒は無敵
+-- - 気絶の攻撃（カルマの瞳術。#108 の PM判断 2026-11-02 23:00）は Kizetsu を始める。明けてから（起こされてからも）KizetsuImmunity 秒の間は
+--   気絶せず、のけぞりの扱いにする。鬼神化は踏ん張る。気絶の間に攻撃を受けたら起きる（吹き飛びと打ち上げはダウン、ほかはのけぞり。
+--   のけぞらない間でものけぞる）ので、気絶のまま続けて当てられない
 -- - 奥義ゲージは、受けたダメージ × GainPerDamageTaken だけ溜まる
 -- 数値は Config.luau の Damage 節・Guard 節・GuardCounter 節・KinkyuKaihi 節・Action 節にある。
 
@@ -51,6 +54,8 @@ export type Defender = {
 	invulnerableUntil: number,
 	-- のけぞらない間が切れる時刻
 	flinchImmuneUntil: number,
+	-- 気絶しない間が切れる時刻。省くと 0
+	kizetsuImmuneUntil: number?,
 	-- のけぞらない状態か（秘計の鬼神化）。省くと false
 	noFlinch: boolean?,
 	-- ガードのボタンを押しているか。省くと押している（ガードの最中なら押したまま）。false なら、ガードを離した後に残った
@@ -69,13 +74,14 @@ export type Outcome = {
 	result: Result,
 	-- 体力から引く量
 	amount: number,
-	-- 反応として始める行動（Flinch・Down・GuardHit）。中断しないなら nil
+	-- 反応として始める行動（Flinch・Kizetsu・Down・GuardHit）。中断しないなら nil
 	action: string?,
 	-- 奥義ゲージの増加
 	gauge: number,
 	-- この攻撃を受けた後の、無敵とのけぞらない間が切れる時刻
 	invulnerableUntil: number,
 	flinchImmuneUntil: number,
+	kizetsuImmuneUntil: number,
 	-- 押し戻す水平の向き（長さ 1）。押し戻さないなら nil。距離と秒数は Config.luau の Damage 節の
 	-- OshimodoshiDistance・OshimodoshiDuration
 	oshimodoshi: vector?,
@@ -85,7 +91,7 @@ export type Outcome = {
 
 local Damage = {}
 
-Damage.reactions = { "None", "Flinch", "Knockback", "Launch" } :: { Reaction }
+Damage.reactions = { "None", "Flinch", "Knockback", "Launch", "Kizetsu" } :: { Reaction }
 
 local EPSILON = 1e-6
 
@@ -148,6 +154,7 @@ function Damage.resolve(defender: Defender, attack: Attack, now: number): Outcom
 		gauge = 0,
 		invulnerableUntil = defender.invulnerableUntil,
 		flinchImmuneUntil = defender.flinchImmuneUntil,
+		kizetsuImmuneUntil = defender.kizetsuImmuneUntil or 0,
 		oshimodoshi = nil,
 		funbari = false,
 	}
@@ -165,7 +172,28 @@ function Damage.resolve(defender: Defender, attack: Attack, now: number): Outcom
 	outcome.gauge = outcome.amount * Config.Ougi.GainPerDamageTaken
 
 	local reaction = attack.reaction
-	if reaction == "Flinch" then
+	local kizetsuChu = defender.action == "Kizetsu"
+	if reaction == "Kizetsu" then
+		if defender.noFlinch then
+			outcome.funbari = true
+			return outcome
+		end
+		if now >= outcome.kizetsuImmuneUntil and not kizetsuChu then
+			outcome.action = "Kizetsu"
+			outcome.kizetsuImmuneUntil = now
+				+ ActionState.duration(Config.Action.Kizetsu)
+				+ Config.Damage.KizetsuImmunity
+			return outcome
+		end
+		reaction = "Flinch"
+	end
+	-- 気絶の間に受けた攻撃は起こす。反応の無い攻撃（None）も、のけぞらない間でも
+	if kizetsuChu and reaction ~= "Knockback" and reaction ~= "Launch" then
+		outcome.action = "Flinch"
+		outcome.flinchImmuneUntil = now + ActionState.duration(Config.Action.Flinch) + Config.Damage.FlinchImmunity
+		-- 起こされた分だけ早く明けるので、気絶しない間は今から数え直す
+		outcome.kizetsuImmuneUntil = now + ActionState.duration(Config.Action.Flinch) + Config.Damage.KizetsuImmunity
+	elseif reaction == "Flinch" then
 		if defender.noFlinch then
 			-- 鬼神化は踏ん張る。のけぞらず、押し戻さない
 			outcome.funbari = true
