@@ -1197,6 +1197,26 @@ local function playReaction(rig: Rig, item: string?)
 	motion.reactionItem = item
 end
 
+-- 倒れるモーションをサーバーで1回だけ先に読み込む。読み込む前のトラックは長さが 0 で、最初に倒した体の区間が約 0.3 秒だけ等速になり、
+-- その後で飛ぶ（#142）。LoadAnimation だけでは読み込まれず、流し始めると読み込まれる（2026-11-02 の Studio）ので、重み 0 で流して止める
+local function yomikomuTaore(rig: Rig)
+	if taoreYomikomi then
+		return
+	end
+	taoreYomikomi = true
+	local track = trackFor(rig, "Taore")
+	if not track then
+		return
+	end
+	track:Play(0, 0, 0)
+	task.delay(Config.EnemyAI.CorpseLifetime, function()
+		-- 倒れて流している体は止めない
+		if rig.motion.reactionTrack ~= track then
+			track:Stop(0)
+		end
+	end)
+end
+
 -- 反応（Hanno）の状態が変わったら、被弾の反応のモーションを流し（反応が終わったら止め）、待機と移動を決め直す。
 -- のけぞりと飛ぶ反応は攻撃を受けるたびに流し直し、ダウンと起き上がりは種類が変わったときだけ流す
 local function onHannoChanged(enemy: Enemy, state: Hanno.State?, previous: Hanno.State?)
@@ -2386,13 +2406,7 @@ local function createBody(template: Template): Model
 	}
 	-- 骨の体は、骨を持つ部品（char1）も覚える（壊されていないかを見る。#142）
 	local part = if template.karada then model:FindFirstChild(Karada.PART) :: BasePart? else nil
-	local rig: Rig = { template = template, humanoid = humanoid, root = root, part = part, uses = 0, motion = motion }
-	rigs[model] = rig
-	-- 倒れるモーションを先に読み込む。読み込む前のトラックは長さが 0 で、最初に倒した体の区間が飛ぶ（#142）。読み込みはアセットごとに 1 回でよい
-	if part and not taoreYomikomi then
-		taoreYomikomi = true
-		trackFor(rig, "Taore")
-	end
+	rigs[model] = { template = template, humanoid = humanoid, root = root, part = part, uses = 0, motion = motion }
 	-- 体を壊したら、読み込んだトラックを手放す
 	model.Destroying:Once(function()
 		table.clear(motion.tracks)
@@ -2475,6 +2489,9 @@ local function spawnEnemy(
 		stopMotions(rig)
 	end
 	model.Parent = enemiesFolder
+	if rig.part then
+		yomikomuTaore(rig)
+	end
 	-- 出ている間の読み込みの扱いは、新しく作った体と同じに戻す（Persistent はプールの間だけ）
 	model.ModelStreamingMode = template.model.ModelStreamingMode
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
