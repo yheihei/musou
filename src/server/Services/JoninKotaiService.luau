@@ -667,6 +667,7 @@ local function aiteOf(kotai: Kotai): Aite?
 			end
 			return hitKarada(ref, origin, power, hit)
 		end,
+		kizetsu = base.kizetsu,
 	}
 end
 
@@ -1776,8 +1777,9 @@ local function hamariYoke(kotai: Kotai, now: number): boolean
 	return run ~= nil and run.hamari == true and run.taeruMade ~= nil and now < run.taeruMade
 end
 
--- はめの用意の間に立って動ける個体の判断（candidates は狙える相手の候補）。一番近い相手が Todoku の中なら型を出し、Todoku の中に
--- 気絶している相手がいる間は待つ。相手が離れていたら用意をやめる。型を出すか待つなら true（次の判断へ進まない）
+-- はめの用意の間に立って動ける個体の判断（candidates は狙える相手の候補）。一番近いプレイヤーが Todoku の中なら型を出し、Todoku の
+-- 中に気絶しているプレイヤーがいる間は待つ。プレイヤーが離れていたら用意をやめる（単騎の個体の候補に混ざる下忍の体は見ない。はめた人が
+-- 離れた後に下忍へ出して待ちを使わない）。型を出すか待つなら true（次の判断へ進まない）
 local function hamariWoDasu(
 	kotai: Kotai,
 	jonin: Jonin.Jonin,
@@ -1795,11 +1797,13 @@ local function hamariWoDasu(
 	local kizetsu = false
 	local kizetsuOf = aite.kizetsu
 	for _, candidate in candidates do
-		if not chikai or candidate.distance < chikai.distance then
-			chikai = candidate
-		end
-		if kizetsuOf and candidate.distance <= params.Todoku and kizetsuOf(candidate.key) then
-			kizetsu = true
+		if candidate.key:IsA("Player") then
+			if not chikai or candidate.distance < chikai.distance then
+				chikai = candidate
+			end
+			if kizetsuOf and candidate.distance <= params.Todoku and kizetsuOf(candidate.key) then
+				kizetsu = true
+			end
 		end
 	end
 	local handan = Hamari.handan(params, if chikai then chikai.distance else nil, kizetsu)
