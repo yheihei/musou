@@ -496,16 +496,6 @@ local SNAPSHOT = {
 					},
 				},
 			},
-			JumpAttack = {
-				Startup = 0.12,
-				Active = 0.1,
-				Recovery = 0.3,
-				CancelFrom = 0.45,
-				Advance = 0,
-				Hits = {
-					{ Shape = { Kind = "Sphere", Radius = 8 }, Power = 1.5, Reaction = "Knockback", Knockback = 30 },
-				},
-			},
 		},
 		Katana = {
 			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
@@ -731,22 +721,6 @@ local SNAPSHOT = {
 							Knockback = 50,
 							Mitame = "Shogeki",
 						},
-					},
-				},
-			},
-			JumpAttack = {
-				Startup = 0.14,
-				Active = 0.1,
-				Recovery = 0.34,
-				CancelFrom = 0.5,
-				Advance = 0,
-				Hits = {
-					{
-						Shape = { Kind = "Sphere", Radius = 9 },
-						Power = 1.8,
-						Reaction = "Knockback",
-						Knockback = 35,
-						Mitame = "Shogeki",
 					},
 				},
 			},
@@ -983,22 +957,6 @@ local SNAPSHOT = {
 							Knockback = 55,
 							Mitame = "Shogeki",
 						},
-					},
-				},
-			},
-			JumpAttack = {
-				Startup = 0.14,
-				Active = 0.1,
-				Recovery = 0.36,
-				CancelFrom = 0.52,
-				Advance = 0,
-				Hits = {
-					{
-						Shape = { Kind = "Sphere", Radius = 12 },
-						Power = 1.8,
-						Reaction = "Knockback",
-						Knockback = 38,
-						Mitame = "Shogeki",
 					},
 				},
 			},
@@ -1247,7 +1205,6 @@ local SNAPSHOT = {
 	},
 	Jump = {
 		Height = 7.2,
-		DiveSpeed = 90,
 	},
 	Guard = {
 		Angle = 140,

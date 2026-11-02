@@ -23,7 +23,7 @@ local TAISHO: { [string]: boolean } = {
 }
 
 -- 寄せるか。stateName は Humanoid の今の状態の名前、health は体力、kosoku は HumanoidRootPart にサーバーの拘束
--- （Push。攻撃の前進・緊急回避・ジャンプ攻撃の落下）があるか。拘束の間はサーバーの動かし方のまま
+-- （Push。攻撃の前進・緊急回避）があるか。拘束の間はサーバーの動かし方のまま
 function KaradaIdo.yoseruka(stateName: string, health: number, kosoku: boolean): boolean
 	return health > 0 and not kosoku and TAISHO[stateName] == true
 end

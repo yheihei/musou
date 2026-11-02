@@ -56,20 +56,17 @@ test(
 test(
 	"送り直しを捨てるのは、先行入力が緊急回避のとき（#56 の PM判断 2026-10-27 15:48）と地上のチャージ攻撃のとき（#137 の PM判断 2026-10-30）だけ",
 	function()
-		expect(Actions.isSaisouMushi("KinkyuKaihi", true, false)).toBe(true)
-		expect(Actions.isSaisouMushi("KinkyuKaihi", true, true)).toBe(true)
-		expect(Actions.isSaisouMushi("ChargeKogeki", true, false)).toBe(true)
-		-- 空中の送り直しはジャンプ攻撃になり、今までどおり先行入力のチャージ攻撃を上書きする
-		expect(Actions.isSaisouMushi("ChargeKogeki", true, true)).toBe(false)
+		expect(Actions.isSaisouMushi("KinkyuKaihi", true)).toBe(true)
+		expect(Actions.isSaisouMushi("ChargeKogeki", true)).toBe(true)
 		-- 押し直した通常攻撃（送り直しでない）は今までどおり上書きする
 		for _, buffered in { "KinkyuKaihi", "ChargeKogeki" } do
-			expect(Actions.isSaisouMushi(buffered, false, false)).toBe(false)
+			expect(Actions.isSaisouMushi(buffered, false)).toBe(false)
 		end
 		-- ほかの先行入力（ガードにも広げない）と、先行入力の無いときは今までどおり
-		for _, buffered in { "Attack", "JumpAttack", "Ougi", "Guard" } do
-			expect(Actions.isSaisouMushi(buffered, true, false)).toBe(false)
+		for _, buffered in { "Attack", "Ougi", "Guard" } do
+			expect(Actions.isSaisouMushi(buffered, true)).toBe(false)
 		end
-		expect(Actions.isSaisouMushi(nil, true, false)).toBe(false)
+		expect(Actions.isSaisouMushi(nil, true)).toBe(false)
 	end
 )
 

@@ -71,15 +71,15 @@ function Actions.isSaisou(action: unknown, mark: unknown): boolean
 end
 
 -- 押しっぱなしの通常攻撃の送り直しを捨て、先行入力を上書きしないか。buffered は今の先行入力、saisou は届いた入力が
--- 送り直しか（isSaisou）、airborne は空中にいるか（空中の通常攻撃はジャンプ攻撃になり、空中のチャージ攻撃は出さない）。
--- 先行入力が自分で入れた緊急回避のとき（#56 の PM判断 2026-10-27 15:48）と、地上で先行入力が自分で入れたチャージ攻撃のとき
+-- 送り直しか（isSaisou）。
+-- 先行入力が自分で入れた緊急回避のとき（#56 の PM判断 2026-10-27 15:48）と、先行入力が自分で入れたチャージ攻撃のとき
 -- （#137 の PM判断 2026-10-30）の送り直しだけ true。押し直した通常攻撃（印の無い送り）と、ほかの先行入力（ガード・奥義・
 -- 通常攻撃）は今までどおり1つの枠で後の入力が勝つ。新しい長い入力の列は作らない
-function Actions.isSaisouMushi(buffered: string?, saisou: boolean, airborne: boolean): boolean
+function Actions.isSaisouMushi(buffered: string?, saisou: boolean): boolean
 	if not saisou then
 		return false
 	end
-	return buffered == Actions.KinkyuKaihi or (buffered == Actions.ChargeKogeki and not airborne)
+	return buffered == Actions.KinkyuKaihi or buffered == Actions.ChargeKogeki
 end
 
 -- 行動と引数の組を受け付けるか。引数の無い行動は、余分な引数が来ても受け付ける（読まないだけ）。

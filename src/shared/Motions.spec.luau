@@ -263,7 +263,7 @@ test("被弾の反応は攻撃より上の優先度で重ね、ガードだけ�
 	for _, action in { "Flinch", "Down", "GetUp", "GuardHit" } do
 		expect(Motions.priorityOf(action)).toBe("Action2")
 	end
-	for _, action in { "Attack", "ChargeKogeki", "JumpAttack", "Guard", "KinkyuKaihi", "Ougi" } do
+	for _, action in { "Attack", "ChargeKogeki", "Guard", "KinkyuKaihi", "Ougi" } do
 		expect(Motions.priorityOf(action)).toBe("Action")
 		expect(Motions.isLooped(action)).toBe(action == "Guard")
 	end
@@ -646,9 +646,9 @@ test("取得元の項目は、武器種の項目と段・奥義・下忍の数�
 	expected += #Motions.GENIN_ITEMS - 2
 	expect(#Motions.meshySlots()).toBe(expected)
 	-- 手裏剣セットと斬馬刀セットにガードカウンターの専用の項目がある（#56・#141）
-	expect(#Motions.meshySlots("Shuriken")).toBe(20)
-	expect(#Motions.meshySlots("Katana")).toBe(19)
-	expect(#Motions.meshySlots("Zanbato")).toBe(20)
+	expect(#Motions.meshySlots("Shuriken")).toBe(19)
+	expect(#Motions.meshySlots("Katana")).toBe(18)
+	expect(#Motions.meshySlots("Zanbato")).toBe(19)
 	expect(#Motions.meshySlots("Ougi")).toBe(4)
 	expect(#Motions.meshySlots("Genin")).toBe(6)
 	expect(#Motions.meshySlots("Bow")).toBe(0)
@@ -701,7 +701,7 @@ test("取得元の項目は、今入っている ID と名前を持つ", functio
 			expect(Motions.meshySlotLabel(katana[1])).toBe("Katana Attack 1")
 			expect(katana[2].id).toBe(777)
 			expect(katana[2].source.clip).toBe(1102)
-			expect(Motions.meshySlotLabel(katana[13])).toBe("Katana JumpAttack")
+			expect(Motions.meshySlotLabel(katana[13])).toBe("Katana Guard")
 			local genin = Motions.meshySlots("Genin")
 			expect(Motions.meshySlotLabel(genin[5])).toBe("Genin Down")
 			expect(genin[5].id).toBe(888)
@@ -887,7 +887,6 @@ local JIN_BONE_IDS = {
 	[127] = 97281595401092,
 	[238] = 119621813074345,
 	[200] = 121482684551763,
-	[508] = 117207442500271,
 	[138] = 83282513615268,
 	[140] = 78867051143299,
 	[384] = 131749452150575,
@@ -926,7 +925,6 @@ local JIN_BONE_IDS = {
 	[1114] = 104320347676785,
 	[1115] = 134314220315585,
 	[1116] = 78010687152437,
-	[1121] = 119114399863180,
 	[1122] = 135809123009038,
 	[1123] = 120529021891888,
 	[1124] = 73151336963666,
@@ -943,7 +941,6 @@ local JIN_BONE_IDS = {
 	[1214] = 109677459986773,
 	[1215] = 137227846439654,
 	[1216] = 89821211087403,
-	[1221] = 92211969231147,
 	[1222] = 70764623911751,
 	[1223] = 81824066225329,
 	[1224] = 101516295147975,
@@ -1190,26 +1187,21 @@ test("取得元の項目はどれも、公開するときの腰の移動の抜�
 	end
 end)
 
-test(
-	"操作キャラクターはジャンプ攻撃だけ縦も抜き、ほかの項目は水平だけを抜く（PM判断 2026-10-17。#67）",
-	function()
-		for bukishu, sources in Motions.MeshySources.Bukishu do
-			for item, value in sources :: any do
-				local list = if value.clip then { value } else value
-				for _, source in list do
-					-- 手で作ったクリップ（1100 番台から）は抜かずに公開するので、ジャンプ攻撃も xz の印のまま
-					local expected = if item == "JumpAttack" and source.clip < 1100 then "all" else "xz"
-					if source.strip ~= expected then
-						error(`{bukishu} {item} の抜き方が {source.strip}（{expected} のはず）`)
-					end
+test("操作キャラクターの項目は水平だけを抜く（PM判断 2026-10-17。#67）", function()
+	for bukishu, sources in Motions.MeshySources.Bukishu do
+		for item, value in sources :: any do
+			local list = if value.clip then { value } else value
+			for _, source in list do
+				if source.strip ~= "xz" then
+					error(`{bukishu} {item} の抜き方が {source.strip}（xz のはず）`)
 				end
 			end
 		end
-		for _, source in Motions.MeshySources.Ougi do
-			expect(source.strip).toBe("xz")
-		end
 	end
-)
+	for _, source in Motions.MeshySources.Ougi do
+		expect(source.strip).toBe("xz")
+	end
+end)
 
 test(
 	"下忍は吹き飛び・打ち上げ・起き上がりを全軸、ダウンを移動と回転で抜く（PM判断 2026-10-17。#88）",

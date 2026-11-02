@@ -39,7 +39,7 @@ test(
 
 test("ほかの行動・行動の無いときは直さない", function()
 	expect(KaradaDown.taishoka(nil, 303)).toBe(false)
-	for _, action in { "Attack", "ChargeKogeki", "Flinch", "GuardHit", "KinkyuKaihi", "JumpAttack", "Ougi" } do
+	for _, action in { "Attack", "ChargeKogeki", "Flinch", "GuardHit", "KinkyuKaihi", "Ougi" } do
 		expect(KaradaDown.taishoka(action, 303)).toBe(false)
 	end
 end)

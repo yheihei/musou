@@ -1,5 +1,5 @@
 --!strict
--- プレイヤーの攻撃の中身。通常攻撃・チャージ攻撃・ジャンプ攻撃・奥義のタイムラインと判定を ActionService に登録する。
+-- プレイヤーの攻撃の中身。通常攻撃・チャージ攻撃・奥義のタイムラインと判定を ActionService に登録する。
 -- 入力の受け取りと行動の状態遷移は ActionService が持ち、コンボの段数と当たり判定はここで決める。
 --
 -- - 通常攻撃の段とチャージ攻撃 C1〜C6 は武器種ごとに Config.luau の Bukishu 節にあり、キャラクターの武器種から引く
@@ -36,7 +36,7 @@
 --   プレイヤーの体がその技で手足を動かすモーションを流さないとき（Kiseki.ugokuOf。今は R15 の体の手裏剣セットで、酉花など）は、
 --   クライアントも軌跡を引かないので、今までどおり技の仮エフェクト（仮の板）を出す（#49 の PM判断 2026-10-30 17:45 の1）。
 --   決めるのは行動の始め（perform）で、窓口の SetMotion の差し替えも含める
--- - 効果音は、技を出したときに技の音（通常攻撃とジャンプ攻撃は Swing、チャージ攻撃は ChargeKogeki、
+-- - 効果音は、技を出したときに技の音（通常攻撃は Swing、チャージ攻撃は ChargeKogeki、
 --   奥義は Ougi）を、当てたときに Hit を鳴らす。命中の音は1人の攻撃につき Config.Sound.HitInterval 秒に1回まで。
 --   Swing・ChargeKogeki・Hit と間隔は、キャラクターの武器種の音に読み替える（Sounds.bukishuOtoOf・hitIntervalOf。#138。
 --   ガードカウンターの Swing も。刃の手裏剣は読み替えず今までの音のまま）
@@ -120,7 +120,7 @@ type Style = {
 }
 
 -- 判定1つの結果を知らせる関数（負荷の記録の間だけ KotaiFukaService が登録する。#76）。waza は技（Attack・ChargeKogeki・
--- JumpAttack・Ougi）、hajime は行動を始めた時刻（同じ行動の判定を1回の技にまとめる）、ateta は当てた数（下忍・上忍・首領）、
+-- Ougi）、hajime は行動を始めた時刻（同じ行動の判定を1回の技にまとめる）、ateta は当てた数（下忍・上忍・首領）、
 -- taoshita はその判定で倒した下忍の数
 export type HanteiListener = (player: Player, waza: string, hajime: number, ateta: number, taoshita: number) -> ()
 
@@ -143,8 +143,6 @@ local lastHitSound: { [Player]: number } = {}
 local hibanaJotai: { [Player]: Hibana.State } = {}
 -- 当てたときのカメラの揺れの覚え（KameraYure.luau。1人ごと）
 local yureJotai: { [Player]: KameraYure.State } = {}
--- 今の空中でジャンプ攻撃を出したか。着地で消す
-local jumpAttacked: { [Player]: boolean } = {}
 -- 奥義の ID（キャラクター定義の ougi）から引く中身
 local ougiEntries: { [string]: OugiEntry } = {}
 
@@ -684,26 +682,6 @@ local function registerActions()
 		end,
 	})
 
-	-- ジャンプ攻撃。空中の通常攻撃で、着地まで1回だけ出せる。発生までの間に真下へ落とす
-	ActionService.register(ActionService.JumpAttack, {
-		timeline = function(player)
-			if jumpAttacked[player] or not ActionService.isAirborne(player) then
-				return nil
-			end
-			return scaled(player, bukishuOf(player).JumpAttack)
-		end,
-		begin = function(player, t, timeline)
-			jumpAttacked[player] = true
-			combos[player] = Combo.new()
-			local root = getRoot(player)
-			if root then
-				Push.fall(root, Config.Jump.DiveSpeed, timeline.Startup)
-			end
-			perform(player, t, timeline, SLASH, ActionService.JumpAttack)
-			return nil
-		end,
-	})
-
 	-- 奥義。ストックが1本以上あり、中身を登録した奥義のときだけ出せる。地上ののけぞりとガードで受けた硬直の最中は
 	-- 割り込んで出せ、ダウンと起き上がりの最中は出せない（OugiHatsudo）。出せないときは理由を覚えて入力を捨てる。
 	-- 倒れた体（ActionService.isAlive。ほかの入口と同じ判定）でも出さない。奥義の最中に先行入力した次の奥義を、その奥義の
@@ -987,23 +965,13 @@ function CombatService.start()
 		end
 	end)
 
-	-- 出現し直したら1段目から始める。着地したらジャンプ攻撃をまた出せる
-	local function watch(player: Player, character: Model)
-		combos[player] = Combo.new()
-		jumpAttacked[player] = nil
-		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
-		humanoid.StateChanged:Connect(function(_, state)
-			if state ~= Enum.HumanoidStateType.Jumping and state ~= Enum.HumanoidStateType.Freefall then
-				jumpAttacked[player] = nil
-			end
-		end)
-	end
+	-- 出現し直したら1段目から始める
 	local function track(player: Player)
-		player.CharacterAdded:Connect(function(character)
-			watch(player, character)
+		player.CharacterAdded:Connect(function()
+			combos[player] = Combo.new()
 		end)
 		if player.Character then
-			task.spawn(watch, player, player.Character)
+			combos[player] = Combo.new()
 		end
 	end
 	Players.PlayerAdded:Connect(track)
@@ -1012,7 +980,6 @@ function CombatService.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		combos[player] = nil
-		jumpAttacked[player] = nil
 		lastHitSound[player] = nil
 		hibanaJotai[player] = nil
 		yureJotai[player] = nil

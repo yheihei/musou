@@ -494,9 +494,7 @@ local function ukeTsuzukeru(
 			local kaeru = d.run
 			if kaeru then
 				state = kaeru(state, event.at)
-			elseif
-				not Actions.isSaisouMushi(state.buffered, d.saisou == true and d.action == "Attack", input.airborne)
-			then
+			elseif not Actions.isSaisouMushi(state.buffered, d.saisou == true and d.action == "Attack") then
 				state, action = ActionState.step(state, event.at, d.action, timelineOfKaihi, buffer)
 			end
 		else
@@ -880,9 +878,9 @@ test(
 		local state = step(ActionState.new(), 0, "Attack")
 		state = step(state, 0.1, "ChargeKogeki")
 		expect(state.buffered).toBe("ChargeKogeki")
-		expect(Actions.isSaisouMushi(state.buffered, true, false)).toBe(true)
+		expect(Actions.isSaisouMushi(state.buffered, true)).toBe(true)
 		-- 押し直した通常攻撃（印なし）は今までどおり上書きする
-		expect(Actions.isSaisouMushi(state.buffered, false, false)).toBe(false)
+		expect(Actions.isSaisouMushi(state.buffered, false)).toBe(false)
 		expect(step(state, 0.2, "Attack").buffered).toBe("Attack")
 
 		-- 攻撃の最中に押したガードの先行入力は、今までどおり送り直しで上書きする（ガードには広げない）
@@ -895,7 +893,7 @@ test(
 			BUFFER_TIME
 		)
 		expect(guarding.buffered).toBe("Guard")
-		expect(Actions.isSaisouMushi(guarding.buffered, true, false)).toBe(false)
+		expect(Actions.isSaisouMushi(guarding.buffered, true)).toBe(false)
 		expect(ActionState.step(guarding, 0.2, "Attack", timelineOfKaihi, BUFFER_TIME).buffered).toBe("Attack")
 	end
 )
@@ -931,7 +929,7 @@ local function kogekiTsuzukeru(
 			local kaeru = d.run
 			if kaeru then
 				state = kaeru(state, event.at)
-			elseif not Actions.isSaisouMushi(state.buffered, d.saisou == true and d.action == "Attack", false) then
+			elseif not Actions.isSaisouMushi(state.buffered, d.saisou == true and d.action == "Attack") then
 				state, action = ActionState.step(state, event.at, d.action, timelineOf, buffer)
 			end
 		else
@@ -1189,7 +1187,6 @@ test("Config の行動のタイムラインは長さが正で、受付は行動�
 		for _, timeline in set.ChargeKogeki do
 			table.insert(all, timeline)
 		end
-		table.insert(all, set.JumpAttack)
 	end
 	for _, timeline in Config.Ougi.Timelines do
 		table.insert(all, timeline)

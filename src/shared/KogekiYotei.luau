@@ -5,7 +5,7 @@
 -- 出すのに使う。判定と命中はサーバーだけが決め、ここは見た目のための読み取りだけ。Roblox の API は使わない
 --
 -- - 通常攻撃（Attack）の段とチャージ攻撃（ChargeKogeki）の C は、キャラクターの武器種の Config.Bukishu 節から引く。
---   ジャンプ攻撃（JumpAttack）も武器種から、ガードカウンター（GuardCounter）は Config.GuardCounter.Timeline、奥義（Ougi）は
+--   ガードカウンター（GuardCounter）は Config.GuardCounter.Timeline、奥義（Ougi）は
 --   キャラクターの奥義の Config.Ougi.Timelines から引く。ほかの行動（ガード・被弾など）は判定が無いので nil
 -- - サーバーはタイムラインを攻撃の速さの倍率で一律に伸び縮みさせて行動の長さ（ActionDuration）に書くので、
 --   倍率は 元の長さ ÷ ActionDuration で戻せる（クライアントは能力値を読まなくてよい）
@@ -36,9 +36,6 @@ function KogekiYotei.timelineOf(characterId: string, action: string, step: numbe
 	local set = Config.Bukishu[character.bukishu or "Shuriken"]
 	if not set then
 		return nil
-	end
-	if action == "JumpAttack" then
-		return set.JumpAttack
 	end
 	local list = if action == "Attack" then set.Attack elseif action == "ChargeKogeki" then set.ChargeKogeki else nil
 	if not list or type(step) ~= "number" then

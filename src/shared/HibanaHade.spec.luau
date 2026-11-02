@@ -71,10 +71,8 @@ test(
 				"ChargeKogeki 6",
 			})
 		end
-		expect(HibanaHade.shimeWazaOf("Shuriken", "JumpAttack", nil)).toBe(false)
 		expect(HibanaHade.shimeWazaOf("Shuriken", "Attack", nil)).toBe(false)
 		expect(HibanaHade.shimeWazaOf("Katana", "Attack", 6)).toBe(true)
-		expect(HibanaHade.shimeWazaOf("Katana", "JumpAttack", nil)).toBe(false)
 		expect(HibanaHade.shimeOf("Shuriken", "Attack", 5, timelineOf("Attack", 5))).toBe(nil)
 		-- ガードカウンターは段を持たず、返しの判定（0.05 秒）が締めの火花（#56 の PM判断 2026-10-31 09:24）
 		expect(HibanaHade.shimeWazaOf("Shuriken", GuardCounter.ACTION, nil)).toBe(true)

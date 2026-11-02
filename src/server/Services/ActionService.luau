@@ -7,10 +7,11 @@
 -- - 行動と引数は Actions.validate で確かめ、不正な値は捨てる
 -- - 行動を始めるたびに、キャラクターの Attribute の Action・ActionStep・ActionDuration・ActionStartedAt を書く。
 --   クライアントのモーションの再生は、最後に書く ActionStartedAt の変化を見て残りを読む
--- - 地上の攻撃（通常攻撃とチャージ攻撃）・奥義・ガード・被弾の反応の最中は歩き・ジャンプ・向きの変更を止め、
---   ジャンプ攻撃の最中はジャンプだけを止める。地上の攻撃の最中は、段の前進と、クライアントの入力の方向への小さな向きの補正と
+-- - 地上の攻撃（通常攻撃とチャージ攻撃）・奥義・ガード・被弾の反応の最中は歩き・ジャンプ・向きの変更を止める。
+--   地上の攻撃の最中は、段の前進と、クライアントの入力の方向への小さな向きの補正と
 --   横の調整（CombatService が置く Push.steer の拘束。#99 の PM判断 2026-10-23）だけで動き、自由に走らない
--- - 空中の通常攻撃はジャンプ攻撃（JumpAttack）にし、空中のチャージ攻撃は捨てる
+-- - 空中の通常攻撃とチャージ攻撃は捨てる（ジャンプ攻撃は無い。#141 の PM判断 2026-11-02 16:12）。押しっぱなしの通常攻撃は、
+--   着地した後の送り直しで始まる
 -- - 通常攻撃とチャージ攻撃の入力に添えた移動の方向は、最後に受け取ったものを kogekiDirectionOf で返す（#99。CombatService が
 --   段の始めの向きに使う）。方向を入れずに押したか不正なら nil
 -- - ガードは押している間続き、離すと終わる。攻撃の最中に押したガードはキャンセル受付から始まる。
@@ -32,8 +33,7 @@
 --   ActionState.interruptKeeping。#56 の PM判断 2026-10-27 15:48。期限は入力した時刻から数え、受け直しで延ばさない）
 -- - 押しっぱなしの通常攻撃の送り直し（クライアントが2回目から印を付ける。Actions.isSaisou）は、先行入力に緊急回避を
 --   持っている間（#56 の PM判断 2026-10-27 15:48）と、地上で先行入力にチャージ攻撃を持っている間（#137 の PM判断 2026-10-30）は
---   捨て、先行入力を上書きしない（Actions.isSaisouMushi）。空中の送り直しはジャンプ攻撃にして、今までどおり先行入力の
---   チャージ攻撃を上書きする。印の無い通常攻撃（押し始め・押し直し・印を送らないクライアント）と、ほかの先行入力（ガード・
+--   捨て、先行入力を上書きしない（Actions.isSaisouMushi）。印の無い通常攻撃（押し始め・押し直し・印を送らないクライアント）と、ほかの先行入力（ガード・
 --   奥義など）は今までどおり1つの枠で後の入力が勝ち、期限切れ・被弾の中断・戦闘のフェーズの外で捨てるのも今までどおり
 -- - イベントシーンのフェーズの間は行動を受け付けない。ガードを離す入力だけは受け、押したままにならないようにする。
 --   受けておいた先行入力も捨て、ガードを押したままでもガードに戻さない（始まっていた行動は最後まで進める）
@@ -42,7 +42,7 @@
 --   戦闘の最中に受けておいた先行入力も、戦闘のフェーズを離れたら（決着の止めの一撃の最中に入れた次の攻撃や奥義も）捨て、
 --   リザルトの裏で始めない（#109 の PM判断 2026-10-29 09:45。始まっていた行動は最後まで進める）
 -- - 秘計の枚の番号は、onHikei で登録した関数（HikeiService）に渡す。行動の状態遷移には入れない
--- - 攻撃（通常攻撃・チャージ攻撃・ジャンプ攻撃・奥義）を始めると決まったら、中身（当たり判定・奥義ゲージの消費）より先に
+-- - 攻撃（通常攻撃・チャージ攻撃・奥義）を始めると決まったら、中身（当たり判定・奥義ゲージの消費）より先に
 --   onOffense で登録した関数を呼ぶ（再出撃の保護を先に外し、守られたまま攻撃できないようにする。DamageService）。
 --   出せなかった入力（ストック0の奥義、ダウン中の奥義、空中のチャージ攻撃など）では呼ばない（#117 の PM判断 10/18）。
 --   秘計は HikeiService が発動を決めたときに beginOffense を呼ぶ
@@ -112,8 +112,6 @@ type Lock = {
 
 local ActionService = {}
 
--- 空中の通常攻撃から始める行動。入力からは直接始めない
-ActionService.JumpAttack = "JumpAttack"
 -- ガードカウンター。ガードを押している間のチャージ攻撃の入力が、ガードの成功の受付の窓に入ったら始める（#56）
 ActionService.GuardCounter = GuardCounter.ACTION
 
@@ -142,7 +140,6 @@ local offenseHandlers: { (Player, string) -> (() -> ())? } = {}
 local OFFENSE: { [string]: boolean } = {
 	[Actions.Attack] = true,
 	[Actions.ChargeKogeki] = true,
-	[ActionService.JumpAttack] = true,
 	[ActionService.GuardCounter] = true,
 	[Actions.Ougi] = true,
 }
@@ -194,14 +191,12 @@ local REACTIONS: { [string]: ActionState.Timeline } = {
 local GUARD: ActionState.Timeline = { Startup = 0, Active = math.huge, Recovery = 0, CancelFrom = 0, Advance = 0 }
 
 local FULL_LOCK: Lock = { walk = true, jump = true, turn = true }
-local JUMP_LOCK: Lock = { walk = false, jump = true, turn = false }
 -- 最中に動きを止める行動。載っていない行動は何も止めない。
 -- 地上の攻撃は、走りと前進の拘束が競合しないよう歩きと向きの変更も止める（向きと横は Push.steer の間だけクライアントが補正する。#99）
 local LOCKS: { [string]: Lock } = {
 	Attack = FULL_LOCK,
 	ChargeKogeki = FULL_LOCK,
 	GuardCounter = FULL_LOCK,
-	JumpAttack = JUMP_LOCK,
 	Ougi = FULL_LOCK,
 	Guard = FULL_LOCK,
 	GuardHit = FULL_LOCK,
@@ -624,9 +619,7 @@ local function onAction(player: Player, action: unknown, argument: unknown, mark
 		kaihiDirections[player] = Actions.horizontal(argument :: any)
 	elseif action == Actions.Attack or action == Actions.ChargeKogeki then
 		local machine = machines[player]
-		if
-			Actions.isSaisouMushi(if machine then machine.buffered else nil, saisou, ActionService.isAirborne(player))
-		then
+		if Actions.isSaisouMushi(if machine then machine.buffered else nil, saisou) then
 			-- 押しっぱなしの送り直しでは、先行入力の緊急回避（#56 の PM判断 2026-10-27 15:48）と地上のチャージ攻撃
 			-- （#137 の PM判断 2026-10-30）を上書きしない。方向も読まない（チャージ攻撃は押したときの方向で出す）
 			entry.mushi = true
@@ -636,12 +629,8 @@ local function onAction(player: Player, action: unknown, argument: unknown, mark
 		kogekiDirections[player] = Actions.kogekiDirection(argument) :: any
 	end
 	local input = action :: string
-	if ActionService.isAirborne(player) then
-		if input == Actions.ChargeKogeki then
-			return true
-		elseif input == Actions.Attack then
-			input = ActionService.JumpAttack
-		end
+	if (input == Actions.Attack or input == Actions.ChargeKogeki) and ActionService.isAirborne(player) then
+		return true
 	end
 	advance(player, input)
 	return true

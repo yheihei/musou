@@ -1,6 +1,5 @@
 --!strict
--- プレイヤーのキャラクターを、サーバーから拘束（LinearVelocity）で動かす。攻撃の前進量、緊急回避、
--- ジャンプ攻撃の落下に使う。
+-- プレイヤーのキャラクターを、サーバーから拘束（LinearVelocity）で動かす。攻撃の前進量と緊急回避に使う。
 -- キャラクターの物理の持ち主はクライアントなので、速さを直接書かずに拘束を置き、クライアントの物理で動かす。
 -- 水平に動かすときは上下の速さを縛らないので、落下とジャンプはそのまま続く。
 --
@@ -51,7 +50,7 @@ function Push.stop(root: BasePart)
 	end
 end
 
--- 地上の攻撃の段の拘束（steer で置いたもの）だけを外す。ほかの拘束（ジャンプ攻撃の落下など）は残す
+-- 地上の攻撃の段の拘束（steer で置いたもの）だけを外す。ほかの拘束（緊急回避など）は残す
 function Push.stopSteer(root: BasePart)
 	local attachment = root:FindFirstChild(NAME)
 	if attachment and attachment:GetAttribute("Startup") ~= nil then
@@ -123,19 +122,6 @@ function Push.steer(root: BasePart, direction: Vector3, distance: number, durati
 		Label = steer.label,
 		Base = steer.base,
 	})
-end
-
--- root を duration 秒、speed スタッド/秒で真下へ落とす（ジャンプ攻撃の叩きつけ）。水平の動きは縛らない
-function Push.fall(root: BasePart, speed: number, duration: number)
-	Push.stop(root)
-	if speed <= 0 then
-		return
-	end
-	local constraint = Instance.new("LinearVelocity")
-	constraint.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
-	constraint.LineDirection = Vector3.new(0, -1, 0)
-	constraint.LineVelocity = speed
-	attach(root, constraint, math.max(duration, MIN_DURATION))
 end
 
 return Push

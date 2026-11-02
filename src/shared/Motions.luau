@@ -42,7 +42,6 @@ export type BukishuMotions = {
 	Attack: { number },
 	-- チャージ攻撃の C1〜C6
 	ChargeKogeki: { number },
-	JumpAttack: number,
 	Guard: number,
 	GuardHit: number,
 	-- ガードカウンターの専用のモーション。項目の無い武器種は通常攻撃の1段目を流用する（GUARD_COUNTER）
@@ -118,7 +117,6 @@ export type MeshySource = {
 export type BukishuSources = {
 	Attack: { MeshySource },
 	ChargeKogeki: { MeshySource },
-	JumpAttack: MeshySource,
 	Guard: MeshySource,
 	GuardHit: MeshySource,
 	GuardCounter: MeshySource?,
@@ -214,7 +212,6 @@ local function emptyBukishu(guardCounter: boolean?): BukishuMotions
 	return {
 		Attack = { 0, 0, 0, 0, 0, 0 },
 		ChargeKogeki = { 0, 0, 0, 0, 0, 0 },
-		JumpAttack = 0,
 		Guard = 0,
 		GuardHit = 0,
 		GuardCounter = if guardCounter then 0 else nil,
@@ -267,7 +264,6 @@ Motions.BoneBukishu = {
 			119621813074345, -- id238
 			121482684551763, -- id200
 		},
-		JumpAttack = 117207442500271, -- id508（腰の移動をすべて抜いた写し）
 		Guard = 83282513615268, -- id138
 		GuardHit = 78867051143299, -- id140
 		GuardCounter = 121482684551763, -- id200（C6 と同じクリップの写し）
@@ -299,7 +295,6 @@ do
 			s.KinkyuKaihi, -- id384
 			s.ChargeKogeki[4], -- id127
 		},
-		JumpAttack = s.JumpAttack,
 		Guard = s.Guard,
 		GuardHit = s.GuardHit,
 		GuardCounter = s.GuardCounter,
@@ -318,7 +313,7 @@ Motions.BoneOugi = {
 } :: { [string]: number }
 
 -- 骨の体の写しを公開したクリップの ID（Meshy の番号ごと。2026-10-30 に公開した 20 本で、BoneBukishu.Shuriken と BoneOugi.Katon の
--- 値と同じ）。id508 だけ腰の移動をすべて抜いた写し（ジャンプ攻撃の行の strip と同じ）、ほかは水平の移動だけを抜いた写し。
+-- 値と同じ）。どれも水平の移動だけを抜いた写し。
 -- 2026-11-01 に公開した刀セットと奥義の 17 本も入れた（#141。取得元の行は docs/adr/0007 の本来の表）
 Motions.BoneClips = {
 	[3] = 107799197551386,
@@ -357,7 +352,6 @@ Motions.BoneClips = {
 	[393] = 78255828474738,
 	[397] = 87894644651004,
 	[422] = 72988271987070,
-	[508] = 117207442500271,
 	-- 手で作ったクリップ（#141。2026-11-01 に公開。1100 番台が石舟斎、1200 番台が金鬼）
 	[1101] = 139036239939845,
 	[1102] = 111451948360880,
@@ -371,7 +365,6 @@ Motions.BoneClips = {
 	[1114] = 104320347676785,
 	[1115] = 134314220315585,
 	[1116] = 78010687152437,
-	[1121] = 119114399863180,
 	[1122] = 135809123009038,
 	[1123] = 120529021891888,
 	[1124] = 73151336963666,
@@ -388,7 +381,6 @@ Motions.BoneClips = {
 	[1214] = 109677459986773,
 	[1215] = 137227846439654,
 	[1216] = 89821211087403,
-	[1221] = 92211969231147,
 	[1222] = 70764623911751,
 	[1223] = 81824066225329,
 	[1224] = 101516295147975,
@@ -526,7 +518,6 @@ Motions.MeshyClips = {
 	[393] = { name = "baseball_pitching", length = 4 },
 	[397] = { name = "360_Power_Spin_Jump", length = 3.067 },
 	[422] = { name = "Rising_Flying_Kick", length = 1.533 },
-	[508] = { name = "Dive_Down_and_Land_2", length = 3.1 },
 	[1101] = { name = "Sekishusai_A1", length = 0.5 },
 	[1102] = { name = "Sekishusai_A2", length = 0.48 },
 	[1103] = { name = "Sekishusai_A3", length = 0.5 },
@@ -539,7 +530,6 @@ Motions.MeshyClips = {
 	[1114] = { name = "Sekishusai_C4", length = 0.94 },
 	[1115] = { name = "Sekishusai_C5", length = 1.4 },
 	[1116] = { name = "Sekishusai_C6", length = 1.32 },
-	[1121] = { name = "Sekishusai_J", length = 0.64 },
 	[1122] = { name = "Sekishusai_Guard", length = 1.2 },
 	[1123] = { name = "Sekishusai_GuardHit", length = 0.6 },
 	[1201] = { name = "KanaOni_A1", length = 1.05 },
@@ -554,7 +544,6 @@ Motions.MeshyClips = {
 	[1214] = { name = "KanaOni_C4", length = 1.375 },
 	[1215] = { name = "KanaOni_C5", length = 1.85 },
 	[1216] = { name = "KanaOni_C6", length = 2 },
-	[1221] = { name = "KanaOni_J", length = 0.925 },
 	[1222] = { name = "KanaOni_Guard", length = 1.2 },
 	[1223] = { name = "KanaOni_GuardHit", length = 0.75 },
 	[1224] = { name = "KanaOni_GC", length = 0.4375 },
@@ -592,8 +581,7 @@ end
 --   区間もその長さに合わせて直す（丸ごと流すなら from 0、to にそのモーションの長さ）
 -- - 下忍の待機と移動は Ninja パックなので、ここには無い
 -- - 腰の移動の抜き方（strip）は PM判断（2026-10-17。#67・#88）。操作キャラクターは、ゲームの前進・回避と重なる水平の移動を
---   抜き（xz）、縦の移動と回転は残す（屈む・跳ぶ・倒れる演技と、足が床に着いたままになる）。ジャンプ攻撃だけは
---   落下をゲーム（Push.fall）が決めるので、縦も抜く（all）。地上で跳ぶ技（手裏剣 C3・刀 C3 など）は、ゲームが上下に
+--   抜き（xz）、縦の移動と回転は残す（屈む・跳ぶ・倒れる演技と、足が床に着いたままになる）。地上で跳ぶ技（手裏剣 C3・刀 C3 など）は、ゲームが上下に
 --   動かさないので縦を残す。下忍は Hanno が根元の部品を動かして回すので、吹き飛び・打ち上げ・起き上がりは all、ダウンは pose。
 --   比べた値は kensho/meshy-rig/tools/hikaku_player.py（操作キャラクター）と MeshyRig.hikaku（下忍）で出す
 -- - 打つコマ（utsu）を書いた項目は、区間を判定の時刻で区切った折れ線で流す（#49 の PM判断 2026-10-30 15:45）。
@@ -647,7 +635,6 @@ Motions.MeshySources = {
 				-- 締めは4回目の突き（1.37）で出て、構えに戻るまで
 				meshy(200, 0.4, 2, nil, { 0.62, 0.88, 1.12, 1.37 }),
 			},
-			JumpAttack = meshy(508, 0.3, 1.5, "all"), -- 急降下して着地する。着地の構えまで
 			Guard = meshy(138, 0, 3.5), -- 両腕を上げた構え（くり返す）
 			GuardHit = meshy(140, 0.4, 1.1), -- 構えたまま受けてのけぞる
 			-- ガードカウンター（#56 の PM判断 2026-10-31 09:24）。C6 と同じ Punch_Combo_1 の4発目の右の突きだけを流す。
@@ -683,7 +670,6 @@ Motions.MeshySources = {
 				-- C6 上げた手から毒の手裏剣の雨を3回降らせ、手を下ろして地面を叩く
 				meshy(127, 1.2, 3.033, nil, { 1.33, 1.47, 1.6, 1.8 }),
 			},
-			JumpAttack = meshy(508, 0.3, 1.5, "all"),
 			Guard = meshy(138, 0, 3.5),
 			GuardHit = meshy(140, 0.4, 1.1),
 			GuardCounter = meshy(200, 1.23, 1.9, nil, { 1.37 }),
@@ -711,7 +697,6 @@ Motions.MeshySources = {
 				ugoki(1115, 1.4, { 0.2, 0.33, 0.46, 0.59, 0.72, 0.95 }), -- C5 片手の乱れ斬りの後に、両手で横へ払う
 				ugoki(1116, 1.32, { 0.52, 0.62 }), -- C6 大上段に溜めて床まで斬り下ろす
 			},
-			JumpAttack = ugoki(1121, 0.64, { 0.2 }), -- 空中で振りかぶり、着地で打つ
 			Guard = ugoki(1122, 1.2), -- 刀を顔の前で横にして受ける
 			GuardHit = ugoki(1123, 0.6), -- 受けて押し下がる
 			KinkyuKaihi = meshy(157, 0, 1.3), -- 横へ踏み出してかわす
@@ -738,7 +723,6 @@ Motions.MeshySources = {
 				ugoki(1215, 1.85, { 0.425, 0.825, 1.275 }), -- C5 左右へ重く払い、払い飛ばす
 				ugoki(1216, 2, { 0.875, 1 }), -- C6 ゆっくり担ぎ上げて、渾身の力で叩きつける
 			},
-			JumpAttack = ugoki(1221, 0.925, { 0.225 }), -- 空中で頭の上に上げ、落ちながら叩きつける
 			Guard = ugoki(1222, 1.2), -- 幅の広い刃を立てて盾にする
 			GuardHit = ugoki(1223, 0.75), -- 受けて押し下がる
 			GuardCounter = ugoki(1224, 0.4375, { 0.0625 }), -- 立てた刃をそのまま叩き落とす
@@ -800,7 +784,6 @@ local function boneMotionsOf(sources: BukishuSources): BukishuMotions
 	return {
 		Attack = listOf(sources.Attack),
 		ChargeKogeki = listOf(sources.ChargeKogeki),
-		JumpAttack = idOf(sources.JumpAttack),
 		Guard = idOf(sources.Guard),
 		GuardHit = idOf(sources.GuardHit),
 		GuardCounter = if sources.GuardCounter then idOf(sources.GuardCounter) else nil,
@@ -908,7 +891,6 @@ local MESHY_BUKISHU = { "Shuriken", "Katana", "Doku", "Zanbato" }
 local BUKISHU_ITEMS = {
 	"Attack",
 	"ChargeKogeki",
-	"JumpAttack",
 	"Guard",
 	"GuardHit",
 	"GuardCounter",

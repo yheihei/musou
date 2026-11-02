@@ -168,8 +168,6 @@ export type BukishuDef = {
 	Attack: { ActionTimeline },
 	-- チャージ攻撃。C1 から順に並べる。通常攻撃を n 段出した後は C(n+1) になる
 	ChargeKogeki: { ActionTimeline },
-	-- ジャンプ攻撃。空中の通常攻撃で、着地まで1回だけ出せる叩きつけ
-	JumpAttack: ActionTimeline,
 	-- 地上の攻撃（通常攻撃の段とチャージ攻撃）の向きの補正と横の調整（#99）。段の Steer で段ごとに替えられる
 	Steer: SteerDef,
 }
@@ -216,7 +214,6 @@ export type KinkyuKaihiSection = {
 
 export type JumpSection = {
 	Height: number,
-	DiveSpeed: number,
 }
 
 export type DamageSection = {
@@ -1749,7 +1746,7 @@ local Config: Config = {
 		ComboResetTime = 0.5,
 	},
 
-	-- 武器種ごとの技（通常攻撃6段、チャージ攻撃 C1〜C6、ジャンプ攻撃）。同じ武器種のキャラクターで共有する（ADR 0004）。
+	-- 武器種ごとの技（通常攻撃6段、チャージ攻撃 C1〜C6）。同じ武器種のキャラクターで共有する（ADR 0004）。
 	-- 行動のタイムラインに判定（Hits）を足したもの。時間はキャラクターの攻撃の速さ（Stats 節の AttackSpeed）で割る。
 	-- 地上の攻撃の最中は歩かず、段の前進（Advance）と、入力の方向への小さな向きの補正と横の調整（Steer）だけで動く（#99）。
 	-- その場で止まる段（InPlace）は前進も横の調整もしない
@@ -2128,17 +2125,6 @@ local Config: Config = {
 					},
 				},
 			},
-			-- ジャンプ攻撃 急降下して着地の衝撃で周りを吹き飛ばす
-			JumpAttack = {
-				Startup = 0.12,
-				Active = 0.1,
-				Recovery = 0.3,
-				CancelFrom = 0.45,
-				Advance = 0,
-				Hits = {
-					{ Shape = { Kind = "Sphere", Radius = 8 }, Power = 1.5, Reaction = "Knockback", Knockback = 30 },
-				},
-			},
 		},
 		-- 刀セット（石舟斎）。判定の奥行きは刃より長く金鬼より短い 10〜13（本人の感想 2026-11-01）。前方の箱と扇で斬る。斬る判定は右手の軌跡と判定の届く所までの弧で見せ（見た目 Kiseki。Kiseki.luau・Furinuki.luau）、
 		-- 地面を叩く球は衝撃の輪で見せる（見た目 Shogeki）。モーションは Motions.luau の MeshySources（公開済みのクリップの暫定の表）
@@ -2435,24 +2421,6 @@ local Config: Config = {
 					},
 				},
 			},
-			-- ジャンプ攻撃 落ちながら斬り下ろし、着地の衝撃で周りを吹き飛ばす。判定の半径に広がる地面の輪で見せる
-			-- （前は前方の箱で、仮エフェクトの板が棒に見えた。#141）
-			JumpAttack = {
-				Startup = 0.2,
-				Active = 0.1,
-				Recovery = 0.34,
-				CancelFrom = 0.56,
-				Advance = 0,
-				Hits = {
-					{
-						Shape = { Kind = "Sphere", Radius = 10 },
-						Power = 1.8,
-						Reaction = "Knockback",
-						Knockback = 35,
-						Mitame = "Shogeki",
-					},
-				},
-			},
 		},
 		-- 斬馬刀セット（金鬼。#141 の PM判断 2026-11-01 16:07）。とても広い間合いで群れをまとめて払う。発生は刀より少し長く、
 		-- 受付は刀より少し後（金鬼の攻撃の速さ 0.8 でさらに 1.25 倍）。倍率は刀と同じ程度（金鬼は攻撃力が高い）。
@@ -2736,23 +2704,6 @@ local Config: Config = {
 					},
 				},
 			},
-			-- ジャンプ攻撃 落ちながら叩きつけ、着地の衝撃で周りを吹き飛ばす。判定の半径に広がる地面の輪で見せる
-			JumpAttack = {
-				Startup = 0.18,
-				Active = 0.1,
-				Recovery = 0.46,
-				CancelFrom = 0.66,
-				Advance = 0,
-				Hits = {
-					{
-						Shape = { Kind = "Sphere", Radius = 12 },
-						Power = 2,
-						Reaction = "Knockback",
-						Knockback = 38,
-						Mitame = "Shogeki",
-					},
-				},
-			},
 		},
 		-- 毒の武器種（酉花。#141 の PM判断 2026-11-01 16:07）。手裏剣セットと同じ判定の写しに、C4〜C6 の毒を足す（ファイルの終わりで作る）
 		Doku = nil :: any,
@@ -3021,7 +2972,7 @@ local Config: Config = {
 	-- Startup は判定が出るまで、Active は判定が出ている間、Recovery はその後の硬直の秒数。
 	-- 開始から CancelFrom 秒たつと次の行動を受け付ける。Advance は発生と持続の間に前へ進む量。
 	-- Interrupt の行動は、受付の前でも今の行動に割り込める。
-	-- 通常攻撃・チャージ攻撃・ジャンプ攻撃は Bukishu 節、奥義は Ougi 節の Timelines にある
+	-- 通常攻撃・チャージ攻撃は Bukishu 節、奥義は Ougi 節の Timelines にある
 	Action = {
 		BufferTime = 0.4, -- 受け付けられなかった入力を先行入力として持っておく秒数
 		-- 被弾の反応。吹き飛びと打ち上げはダウンにし、ダウンの後は起き上がりを続ける
@@ -3035,7 +2986,6 @@ local Config: Config = {
 	-- ジャンプ。操作は Roblox 標準の Space と A
 	Jump = {
 		Height = 7.2, -- ジャンプの高さ（スタッド）。攻撃・ガード・奥義・被弾の最中は 0 にして跳べなくする
-		DiveSpeed = 90, -- ジャンプ攻撃で真下へ落ちる速さ（スタッド/秒）。発生までの間だけ落とす
 	},
 
 	-- ガード（Shift / L1）。押している間は動けず、向きも変わらない。正面の判定は Guard.luau が計算する

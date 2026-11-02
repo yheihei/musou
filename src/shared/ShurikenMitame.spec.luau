@@ -33,7 +33,7 @@ local function collectMitame(value: any, path: string, found: { [string]: string
 end
 
 test(
-	"見た目 Shuriken は手裏剣セットの手裏剣を投げる直線（3段目・5段目・C5・C6）にだけ付き、斬る・蹴る判定、C6 の締め、ジャンプ攻撃・奥義・刀セットには付けない",
+	"見た目 Shuriken は手裏剣セットの手裏剣を投げる直線（3段目・5段目・C5・C6）にだけ付き、斬る・蹴る判定、C6 の締め、奥義・刀セットには付けない",
 	function()
 		local found = {}
 		collectMitame(Config, "Config", found)

@@ -3,6 +3,7 @@ local ActionState = require("./ActionState")
 local Characters = require("./Characters")
 local Combo = require("./Combo")
 local Config = require("./Config")
+local Motions = require("./Motions")
 local Stats = require("./Stats")
 local testkit = require("@testkit")
 
@@ -108,15 +109,13 @@ test(
 	end
 )
 
-test("どの武器種もジャンプ攻撃は1回の叩きつけで、周りの敵を吹き飛ばす", function()
-	for _, bukishu in { "Shuriken", "Katana", "Zanbato" } do
-		local jumpAttack = ((Config.Bukishu :: any)[bukishu] :: Config.BukishuDef).JumpAttack
-		local hits = ActionState.hits(jumpAttack)
-		expect(#hits).toBe(1)
-		expect(hits[1].hit.Reaction).toBe("Knockback")
+test("どの武器種にもジャンプ攻撃は無く、ジャンプはそのまま跳べる（#141）", function()
+	for _, bukishu in { "Shuriken", "Katana", "Zanbato", "Doku" } do
+		expect(((Config.Bukishu :: any)[bukishu] :: any).JumpAttack).toBe(nil)
+		expect(((Motions.Bukishu :: any)[bukishu] :: any).JumpAttack).toBe(nil)
+		expect(((Motions.BoneBukishu :: any)[bukishu] :: any).JumpAttack).toBe(nil)
 	end
 	expect(Config.Jump.Height > 0).toBe(true)
-	expect(Config.Jump.DiveSpeed > 0).toBe(true)
 end)
 
 test("C2 と C3 は打ち上げ、C1 と C4 は吹き飛ばす", function()
@@ -234,7 +233,6 @@ test("技の判定は形ごとの寸法を持ち、持続の間に出て、受�
 		for _, timeline in set.ChargeKogeki do
 			table.insert(all, timeline)
 		end
-		table.insert(all, set.JumpAttack)
 	end
 	for _, timeline in Config.Ougi.Timelines do
 		table.insert(all, timeline)

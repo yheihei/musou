@@ -45,7 +45,7 @@ local function proSoundEffects(id: number, name: string, duration: number): Defi
 end
 
 local definitions: { [string]: Definition } = {
-	-- 攻撃の空振り（通常攻撃とジャンプ攻撃を出したとき）
+	-- 攻撃の空振り（通常攻撃を出したとき）
 	Swing = proSoundEffects(9126013776, "Swish Med High End Sharp Swords Fast Punches (SFX)", 0.44),
 	-- 攻撃が当たったとき
 	Hit = proSoundEffects(9113520887, "Body Hit With Rubber Glove 7 (SFX)", 0.45),

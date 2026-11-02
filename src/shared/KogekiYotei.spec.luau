@@ -13,7 +13,7 @@ end
 test("刃の通常攻撃とチャージ攻撃は、手裏剣セットの段と C を引く", function()
 	expect(KogekiYotei.timelineOf("Jin", "Attack", 3)).toBe(Config.Bukishu.Shuriken.Attack[3])
 	expect(KogekiYotei.timelineOf("Jin", "ChargeKogeki", 6)).toBe(Config.Bukishu.Shuriken.ChargeKogeki[6])
-	expect(KogekiYotei.timelineOf("Jin", "JumpAttack", nil)).toBe(Config.Bukishu.Shuriken.JumpAttack)
+	expect(KogekiYotei.timelineOf("Jin", "JumpAttack", nil)).toBe(nil)
 end)
 
 test("ガードカウンターと奥義は、それぞれの節から引く", function()

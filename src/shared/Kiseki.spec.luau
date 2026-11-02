@@ -40,9 +40,6 @@ test(
 				expect(kiseki).toBe(if want then #hitsOf(timeline) else 0)
 			end
 		end
-		for _, hit in hitsOf(SHURIKEN.JumpAttack) do
-			expect(hit.Mitame).toBe(nil)
-		end
 	end
 )
 
@@ -70,11 +67,6 @@ test(
 					expect(kiseki > 0).toBe(true)
 				end
 			end
-			-- ジャンプ攻撃は着地の衝撃の輪
-			local jump = hitsOf(set.JumpAttack)
-			expect(#jump).toBe(1)
-			expect(jump[1].Mitame).toBe("Shogeki")
-			expect(jump[1].Shape.Kind).toBe("Sphere")
 		end
 	end
 )
@@ -206,9 +198,7 @@ test(
 		expect(Kiseki.of("Jin", "ChargeKogeki", 3, nil) ~= nil).toBe(true)
 		expect(Kiseki.of("Jin", "Attack", 3, nil)).toBe(nil)
 		expect(Kiseki.of("Jin", "ChargeKogeki", 4, nil)).toBe(nil)
-		expect(Kiseki.of("Jin", "JumpAttack", nil, nil)).toBe(nil)
 		expect(Kiseki.of("Jin", "Guard", nil, nil)).toBe(nil)
-		expect(Kiseki.of("Sekishusai", "JumpAttack", nil, nil)).toBe(nil)
 		expect(Kiseki.of("Nobody", "Attack", 1, nil)).toBe(nil)
 	end
 )
@@ -297,9 +287,6 @@ test(
 			expect(Kiseki.ugokuOf(nil, katana, "Attack", 1, "Bone")).toBe(false)
 			expect(Kiseki.ugokuOf(nil, katana, "GuardCounter", nil, "Bone")).toBe(false)
 		end)
-		-- 表に無い技（ジャンプ攻撃）は、モーションがあっても軌跡の側にしない
-		expect(Motions.chooseAction(nil, katana, "JumpAttack", nil, "Bone") ~= nil).toBe(true)
-		expect(Kiseki.ugokuOf(nil, katana, "JumpAttack", nil, "Bone")).toBe(false)
 	end
 )
 
