@@ -93,6 +93,7 @@ local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
 local PlayerService = require(script.Parent.PlayerService)
 local Hitbox = require(script.Parent.Parent.Combat.Hitbox)
+local FumikomiDosa = require(script.Parent.Parent.Combat.FumikomiDosa)
 local Push = require(script.Parent.Parent.Combat.Push)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 
@@ -517,14 +518,15 @@ local function kisekiKariOf(player: Player, action: string, step: number?): bool
 	return not Kiseki.ugokuOf(MotionPlayer.tests(), characterId, action, step, body)
 end
 
--- 地上の攻撃の段の前進の量（#141）。武器種に Fumikomi があれば、前の道の一番近い相手の手前で止める。窓口の SetFumikomiBai の倍率も掛ける
+-- 地上の攻撃の段の前進の量（#141）。武器種に Fumikomi があれば、前の道の一番近い相手の手前と、足元の床の端の手前で止める。
+-- 窓口の SetFumikomiBai の倍率も掛ける
 local function fumikomiOf(player: Player, root: BasePart, direction: Vector3, timeline: ActionState.Timeline): number
 	local fumikomi = bukishuOf(player).Fumikomi
 	if not fumikomi or timeline.Advance <= 0 then
 		return timeline.Advance
 	end
 	local position = root.Position
-	return KogekiHosei.fumikomiOf(
+	local advance = KogekiHosei.fumikomiOf(
 		timeline.Advance * fumikomiBai,
 		position.X,
 		position.Z,
@@ -533,6 +535,23 @@ local function fumikomiOf(player: Player, root: BasePart, direction: Vector3, ti
 		aiteTargets(),
 		fumikomi
 	)
+	local humanoid = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return advance
+	end
+	local flat = Vector3.new(direction.X, 0, direction.Z)
+	if flat.Magnitude < 1e-6 then
+		return advance
+	end
+	local allowed = FumikomiDosa.reach(
+		root,
+		flat.Unit,
+		advance,
+		math.max(root.Size.X, root.Size.Z) / 2,
+		humanoid.HipHeight + root.Size.Y / 2,
+		root.CollisionGroup
+	)
+	return allowed
 end
 
 -- 時刻 t に始めた行動 waza の前進と判定を出し、技の効果音を鳴らす。判定の時刻までに別の行動に変わっていたら出さない。

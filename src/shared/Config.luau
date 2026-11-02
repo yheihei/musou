@@ -2452,7 +2452,7 @@ local Config: Config = {
 			-- 発生の前の向きと横の調整を刃と刀より広げた。遊んで確かめた値ではない）
 			Steer = { TurnBefore = 35, TurnAfter = 10, TurnSpeed = 400, Side = 1.5 },
 			-- 踏み込みが相手を通り越さない（#141）
-			Fumikomi = { Tomari = 2.5, Haba = 4 },
+			Fumikomi = { Tomari = 1.5, Haba = 1.5 },
 			Attack = {
 				-- 1段目 右の後ろへ引き絞り、腰から回して左へ大きく払う
 				{
