@@ -1386,6 +1386,10 @@ end
 -- 下忍のモーションの項目の、体 body（省くと R15）で流す ID。項目でなければ 0。骨の体の攻撃と被弾の反応は Motions.BoneGenin から
 -- 引く。ただし窓口の SetGeninMotion で差し替えた項目は、骨の体にも差し替えた ID を流す（候補を骨の体でも試せるように）
 function Motions.geninIdOf(item: string, body: Body?): number
+	-- 倒れる項目は骨の体だけにある（R15 の体は物理で倒れ込む。窓口の差し替えの項目にも入れない）
+	if item == "Taore" then
+		return if body == "Bone" then Motions.BoneGenin.Taore else 0
+	end
 	if not Motions.isGeninItem(item) then
 		return 0
 	end
