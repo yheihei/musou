@@ -46,6 +46,10 @@ local WAVE_TIME = 0.4
 -- 動揺したプレイヤーの頭の上に出す札の名前と色
 local LABEL_NAME = "Doyo"
 local LABEL_COLOR = Color3.fromRGB(190, 120, 255)
+-- 札の枠の中心の高さと1行の高さ（どちらも名札 Appearance.attachNameTag と同じ）。文字は枠の3行の1行目で、名札のすぐ上。
+-- 高さをスタッドでずらすとカメラが遠いほど名札に重なるので、ピクセルの行で分ける
+local LABEL_OFFSET = Vector3.new(0, 2.4, 0)
+local LABEL_LINE = 28
 
 -- 動揺させた対象
 type Target = {
@@ -132,13 +136,13 @@ local function addLabel(player: Player)
 	end
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = LABEL_NAME
-	billboard.Size = UDim2.fromOffset(80, 28)
-	billboard.StudsOffset = Vector3.new(0, 2.5, 0) + Appearance.headLiftOf(head)
+	billboard.Size = UDim2.fromOffset(80, LABEL_LINE * 3)
+	billboard.StudsOffset = LABEL_OFFSET + Appearance.headLiftOf(head)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 150
 	local text = Instance.new("TextLabel")
 	text.Name = "Text"
-	text.Size = UDim2.fromScale(1, 1)
+	text.Size = UDim2.new(1, 0, 0, LABEL_LINE)
 	text.BackgroundTransparency = 1
 	text.Font = Enum.Font.GothamBold
 	text.TextScaled = true

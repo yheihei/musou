@@ -77,3 +77,23 @@ test("動揺の補正は攻撃と防御を下げ、体力は変えない", funct
 	expect(Daikatsu.doyoShiki(PARAMS)).toBe(20)
 	expect(Daikatsu.doyoShiki()).toBe(Config.Daikatsu.Shiki)
 end)
+
+test(
+	"動揺の札は名札と同じ高さを中心にした枠の1行目に出し、名札に重ならない",
+	function()
+		local service = testkit.readFile("src/server/Services/DaikatsuService.luau") :: string
+		local appearance = testkit.readFile("src/shared/Appearance.luau") :: string
+		expect(service ~= nil and appearance ~= nil).toBe(true)
+		local function mustFind(source: string, text: string, label: string)
+			if not string.find(source, text, 1, true) then
+				error(`{label} に「{text}」が無い`)
+			end
+		end
+		mustFind(appearance, "tag.StudsOffset = Vector3.new(0, 2.4, 0)", "Appearance.luau")
+		mustFind(appearance, "tag.Size = UDim2.fromOffset(160, 28)", "Appearance.luau")
+		mustFind(service, "local LABEL_OFFSET = Vector3.new(0, 2.4, 0)", "DaikatsuService.luau")
+		mustFind(service, "local LABEL_LINE = 28", "DaikatsuService.luau")
+		mustFind(service, "billboard.Size = UDim2.fromOffset(80, LABEL_LINE * 3)", "DaikatsuService.luau")
+		mustFind(service, "text.Size = UDim2.new(1, 0, 0, LABEL_LINE)", "DaikatsuService.luau")
+	end
+)
