@@ -667,7 +667,6 @@ local function showPoisonLook(kotai: Kotai)
 	fire.Parent = kotai.root
 end
 
--- 出している型をやめる。予備動作の見た目とモーションを消し、次の型を選べる時刻を決め直す
 -- 手裏剣を投げなかったことをクライアントへ知らせ、複製の遅れの間に描いた分を消させる（#108）
 local function nageYameru(kotai: Kotai, run: Run)
 	if run.nageAt then
@@ -675,6 +674,7 @@ local function nageYameru(kotai: Kotai, run: Run)
 	end
 end
 
+-- 出している型をやめる。予備動作の見た目とモーションを消し、次の型を選べる時刻を決め直す
 local function cancelRun(kotai: Kotai, now: number)
 	local run = kotai.run
 	if not run then
@@ -1271,7 +1271,6 @@ local function turnAreas(kotai: Kotai, run: Run, from: Vector3, to: Vector3)
 	end
 end
 
--- 型 entry を出す。狙う相手の位置 targetPosition の方を向いて止まり、予備動作の間は足元に判定の範囲を描いて体を光らせる。
 -- 手裏剣を投げる型なら、クライアントが手元から描けるよう、投げる時刻・向き・届く長さ・速さを個体の Attribute に書く（#108）。
 -- 向きが予備動作の間に変わらない型（Tsuibi・Fumikomi が無い）だけが手裏剣を投げるので、型の始めに決まる
 local function kataNageWo(kotai: Kotai, run: Run)
@@ -1293,6 +1292,7 @@ local function kataNageWo(kotai: Kotai, run: Run)
 	model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, run.nageAt)
 end
 
+-- 型 entry を出す。狙う相手の位置 targetPosition の方を向いて止まり、予備動作の間は足元に判定の範囲を描いて体を光らせる。
 -- 判定の時刻ごとに相手 aite へ判定を当て、後隙が明けたら次の型を選べる時刻を決める。
 -- 踏み込みか追従のある型は、狙う相手 aiteRef（の体）の方へ踏み込み、予備動作の前半だけ向き直る（#99。相手の体へ食い込む手前で止める）。
 -- kyotenId を渡すと拠点を攻撃する型にし、判定の時刻ごとに拠点の耐久も減らす（#134）
@@ -1402,7 +1402,7 @@ local function startRun(
 end
 
 -- 単騎でデータの上で戦う間の、見た目だけの型を出す（#102・#181）。相手の位置 aitePosition の方を向いて、型のモーションと
--- 振る音だけを出す（判定・予備動作の範囲・体の光・踏み込みは出さない。損害はデータの計算が数える）。型の最中と同じく、
+-- 振る音だけを出す（投げる型は手裏剣の見た目も飛ばす。判定・予備動作の範囲・体の光・踏み込みは出さない。損害はデータの計算が数える）。型の最中と同じく、
 -- 終わるまで動かず、攻撃を受けて飛んだらやめる（cancelRun）。出せる型が無ければ出さない
 local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3)
 	-- 間合いを問わず、重みで1つ選ぶ
