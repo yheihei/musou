@@ -55,7 +55,8 @@ function Hamari.susumu(params: Params, jotai: Jotai, now: number, yosu: Yosu): J
 		tsugi.jiyu = 0
 	elseif yosu == "Jiyu" then
 		tsugi.jiyu += dt
-		if tsugi.jiyu >= params.Kaiho then
+		-- 用意の間（気絶が明けるのを待つ間）は数え直さない。用意は Kigen で切れる
+		if tsugi.jiyu >= params.Kaiho and tsugi.junbi == nil then
 			tsugi.tsumi = 0
 			tsugi.miokuri = false
 		end
