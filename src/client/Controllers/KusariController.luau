@@ -209,6 +209,11 @@ local function step()
 			keshite(model)
 		end
 	end
+	for model, _ in honeOf do
+		if not model:IsDescendantOf(workspace) then
+			honeOf[model] = nil
+		end
+	end
 	for _, model in kotaiFolder:GetChildren() do
 		local at = model:GetAttribute(Kusari.AT)
 		if not model:IsA("Model") or type(at) ~= "number" then
