@@ -289,6 +289,14 @@ local function mountOnBone(buki: Model, handle: BasePart, grip: Attachment, hand
 	rigid.Parent = handle
 end
 
+-- 骨の体の下忍の武器の握りの位置と向き（Config.luau の Appearance 節の GeninBukiIchi・GeninBukiMuki）
+local function geninBoneMount(): CFrame
+	local ichi = Config.Appearance.GeninBukiIchi
+	local muki = Config.Appearance.GeninBukiMuki
+	return CFrame.new(ichi[1], ichi[2], ichi[3])
+		* CFrame.Angles(math.rad(muki[1]), math.rad(muki[2]), math.rad(muki[3]))
+end
+
 -- 武器のモデル bukiId を右手に溶接する（nil なら付けない）。付け直すときは古い武器を外す。
 -- 骨の体は、右手の骨の子に握る位置の骨を作り、RigidConstraint で武器の Grip を付ける（Bone は Attachment の仲間）。
 -- boneMount は、骨の体で右手の骨から見た握る位置と向き
@@ -334,14 +342,18 @@ local function mountBuki(model: Model, bukiId: string?, boneMount: CFrame)
 	buki.Parent = model
 end
 
--- キャラクターの武器のモデルを右手に溶接する。武器の無いキャラクターと、
--- 武器を付けないキャラクター（キャラクター定義の bukiSouchaku が false。刃。#47）には付けない
+-- キャラクターの右手に持つ武器のモデル（Characters.teBukiOf）を右手に溶接する。持たないキャラクター（武器の無いキャラクターと酉花）
+-- には付けない
 function Appearance.attachBuki(model: Model, characterId: string)
-	local character = Characters.get(characterId)
-	local bukiId = if character and character.bukiSouchaku ~= false then character.buki else nil
+	local bukiId = Characters.teBukiOf(characterId)
 	-- 下忍の武器を持つキャラクター（試験の上忍と首領。#143）は、下忍と同じ握りにする
 	if bukiId == Buki.GENIN then
 		Appearance.attachGeninBuki(model)
+		return
+	end
+	-- 刃のクナイも、指で握って切っ先を親指の側へ向ける下忍と同じ握りにする（骨は同じ名前の 24 本）
+	if bukiId == Buki.KUNAI then
+		mountBuki(model, bukiId, geninBoneMount())
 		return
 	end
 	mountBuki(model, bukiId, if bukiId then boneMountOf(bukiId) else BONE_BUKI_MOUNT)
@@ -350,13 +362,7 @@ end
 -- 下忍の体に下忍の武器（Buki.GENIN）を持たせる（#142）。EnemyService が体のひな形に1回だけ付け、複製した体が持ち回る。
 -- R15 の体はキャラクターと同じ握りの Attachment、骨の体は Config.luau の Appearance 節の GeninBukiIchi・GeninBukiMuki で握る
 function Appearance.attachGeninBuki(model: Model)
-	local ichi = Config.Appearance.GeninBukiIchi
-	local muki = Config.Appearance.GeninBukiMuki
-	mountBuki(
-		model,
-		Buki.GENIN,
-		CFrame.new(ichi[1], ichi[2], ichi[3]) * CFrame.Angles(math.rad(muki[1]), math.rad(muki[2]), math.rad(muki[3]))
-	)
+	mountBuki(model, Buki.GENIN, geninBoneMount())
 end
 
 -- NPC（上忍・首領・役者）のモデルを作る。置き場所は呼び出し側が決める。

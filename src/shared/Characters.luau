@@ -25,9 +25,10 @@ export type Character = {
 	bukishu: Bukishu?,
 	buki: string?,
 	ougi: string?,
-	-- 右手に武器のモデルを付けるか。省くと付ける。false は付けない（刃。2026-10-30 の本人の感想「刃の腕に手裏剣が刺さってる」と
-	-- #47 の PM判断から）。武器種・武器・技と、投げた手裏剣の見た目は変わらない
-	bukiSouchaku: boolean?,
+	-- 右手に持つ武器のモデル（teBukiOf）。省くと buki。false は何も持たない。手裏剣は手に持つと腕に刺さって見えるので、
+	-- 刃はクナイ（2026-10-30 の本人の感想「刃の腕に手裏剣が刺さってる」と #47 の PM判断、#141 の PM判断 2026-11-02 16:12）、
+	-- 酉花は何も持たない（同じ PM判断）。武器種・武器・技と、投げた手裏剣の見た目は変わらない
+	teBuki: (string | false)?,
 	-- 試験用ステージにだけ出る試験用の NPC か
 	shiken: boolean?,
 	-- ミニマップで上忍と首領に添える頭文字。省くと表示名の1文字目
@@ -69,7 +70,7 @@ local definitions: { [string]: Character } = {
 		bukishu = "Shuriken",
 		buki = "Shuriken",
 		ougi = "Katon",
-		bukiSouchaku = false,
+		teBuki = "Kunai",
 	},
 	Torika = {
 		id = "Torika",
@@ -79,6 +80,7 @@ local definitions: { [string]: Character } = {
 		bukishu = "Doku",
 		buki = "DokuShuriken",
 		ougi = "PoisonShuriken",
+		teBuki = false,
 	},
 	Sekishusai = {
 		id = "Sekishusai",
@@ -224,6 +226,18 @@ function Characters.senjoNameOf(id: string, gun: Gun.Gun, shuryo: boolean): stri
 	end
 	local name = if character then character.displayName else id
 	return `{hyoki} {name}`
+end
+
+-- キャラクター id が右手に持つ武器のモデルの ID。持たなければ nil
+function Characters.teBukiOf(id: string): string?
+	local character = Characters.get(id)
+	if not character then
+		return nil
+	end
+	if character.teBuki == nil then
+		return character.buki
+	end
+	return character.teBuki or nil
 end
 
 return Characters

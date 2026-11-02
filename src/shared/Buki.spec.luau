@@ -100,6 +100,11 @@ test("モデルはスクリプトを含まない", function()
 	end
 end)
 
+test("刃のクナイは見た目だけのモデルで、武器種を持たない（#141）", function()
+	expect(Buki.isBuki(Buki.KUNAI)).toBe(true)
+	expect(Buki.bukishuOf[Buki.KUNAI]).toBe(nil)
+end)
+
 test("下忍の武器は武器の ID の1つで、部品は2つ（#142。同時に 40〜55 体が持つ）", function()
 	expect(Buki.isBuki(Buki.GENIN)).toBe(true)
 	expect(#(Buki.names[Buki.GENIN] or "") > 0).toBe(true)
