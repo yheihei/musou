@@ -42,7 +42,8 @@
 --   骨の体は当たり判定が HumanoidRootPart だけなので、R15 の体のように物理で倒れ込まず、char1 が地面に沈んで立ったまま残るため
 -- - 倒された骨の体（Options の taore）は、着地でも立ったまま倒されても体を一度に寝かせず、立った高さで固定して倒れるモーションで
 --   倒す（State の taore。#142 の PM判断 2026-11-02 16:12、本人「下忍がやられた時に急に倒れる」）。倒れた後の姿はモーションの
---   終わりの姿で、モーションの寝姿が地面へ沈む分だけ、Config.luau の EnemyReaction 節の TaoreAge まで体を上げる（TaoreByo 秒かけて）
+--   終わりの姿で、モーションの寝姿が地面へ沈む分だけ、立っているときの高さの Config.luau の EnemyReaction 節の TaoreAge の割合まで
+--   体を上げる（TaoreAgeByo 秒かけて）
 -- - 奈落に落ちたら、個体の onFell を呼ぶ（無ければ体力を 0 にしてモデルを消す）
 -- - 反応の最中は、近づくことも攻撃することもしない（busy で確かめる）
 -- - 飛んでいる間の状態には、飛ばした攻撃の反応（吹き飛びか打ち上げ）を持たせる。空中でののけぞりで浮かせ直したときは、
@@ -520,10 +521,10 @@ local function update(body: Body, now: number, excluded: { Instance })
 	if state.taore then
 		-- 倒れるモーションの間、寝姿が地面へ沈まないよう体を上げる。上げ終えたらフレームごとに動かす対象から外す
 		local params = Config.EnemyReaction
-		local t = if params.TaoreByo > 0 then math.clamp((now - state.startedAt) / params.TaoreByo, 0, 1) else 1
+		local t = if params.TaoreAgeByo > 0 then math.clamp((now - state.startedAt) / params.TaoreAgeByo, 0, 1) else 1
 		local position = body.root.Position
-		body.root.CFrame = CFrame.new(position.X, (state.taoreY :: number) + params.TaoreAge * t, position.Z)
-			* body.facing
+		local y = (state.taoreY :: number) + body.standHeight * params.TaoreAge * t
+		body.root.CFrame = CFrame.new(position.X, y, position.Z) * body.facing
 		if t >= 1 then
 			reacting[body] = nil
 		end

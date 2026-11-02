@@ -1,8 +1,10 @@
 --!strict
 -- クライアント側エントリーポイント
 
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Motions = require(ReplicatedStorage.Shared.Motions)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 
 local Controllers = script:WaitForChild("Controllers")
@@ -113,3 +115,9 @@ KameraYureController.start()
 TemaeTomeiController.start()
 -- 効果音を先に読み込み、最初に鳴らすときの遅れを無くす
 task.spawn(SoundPlayer.preload)
+-- 倒れるモーションを先に読み込む。読み込む前は、最初に倒したときに約 0.3 秒だけ基本の姿（両腕を広げて立つ姿）が見える（#142）
+task.spawn(function()
+	local animation = Instance.new("Animation")
+	animation.AnimationId = Motions.geninContentOf("Taore", "Bone") :: string
+	ContentProvider:PreloadAsync({ animation })
+end)
