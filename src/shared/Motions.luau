@@ -431,7 +431,7 @@ Motions.GUARD_COUNTER = { action = "Attack", step = 1 } :: KataMotion
 -- 武器種 bukishu の行動 action と段 step のモーションを引く、武器種の行動の項目。ガードカウンターは、取得元に専用の項目の
 -- ある武器種はその項目（段は無い）、無い武器種は GUARD_COUNTER。ほかはそのまま
 local function itemOf(bukishu: string, action: string, step: number?): (string, number?)
-	-- 気絶はのけぞりのモーションで、行動の長さまで止める（Kizetsu の秒の間、のけぞった姿のまま。#108）
+	-- 気絶はのけぞりのモーションを、行動の長さまで伸ばしてゆっくり流す（#108）
 	if action == "Kizetsu" then
 		return "Flinch", nil
 	end

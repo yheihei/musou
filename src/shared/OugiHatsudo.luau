@@ -8,9 +8,11 @@
 -- - 被弾の反応のうち、地上ののけぞり（Flinch）とガードで受けた硬直（GuardHit）の最中は、割り込んで出せる
 --   （#117 の PM判断で #65 の決まりを変えた仮採用。囲まれたときに、ストックを使って抜け出す手段にする）
 -- - ダウン（Down）と起き上がり（GetUp）の最中は出せない。空中でのけぞっている間も出せない（AirFlinch）
+-- - 気絶（Kizetsu。カルマの瞳術。#108）の最中も出せない。のけぞりと違い、当たったら動けないことを読み合いにする型なので（仮の判断）。
+--   ストックで抜けられるようにするなら WARIKOMI へ移す
 -- - 1本の消費・威力・射程・無敵の時間・奥義の命中でゲージが溜まらないことは、割り込んだときも変えない
 
-export type Reason = "Dead" | "NoStock" | "NoOugi" | "Down" | "GetUp" | "AirFlinch"
+export type Reason = "Dead" | "NoStock" | "NoOugi" | "Down" | "GetUp" | "AirFlinch" | "Kizetsu"
 
 local OugiHatsudo = {}
 
@@ -18,6 +20,7 @@ local OugiHatsudo = {}
 local KINSHI: { [string]: Reason } = {
 	Down = "Down",
 	GetUp = "GetUp",
+	Kizetsu = "Kizetsu",
 }
 
 -- 奥義で割り込める被弾の反応

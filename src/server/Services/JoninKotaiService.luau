@@ -136,7 +136,7 @@
 --   攻撃は受け、反応（Combat/Hanno）もふだんどおり。敵軍の上忍と首領は秘計の判断も呼ばない。隙が終わったら、歩く速さと
 --   AutoRotate を戻して、次の判断から今までどおり戦う。AI を止めている間（SetJoninAI false）も、隙の間は後ずさる
 -- - 狙う相手が変わったら targetChanged、型を出し始めたら kataStarted で知らせる（首領戦の記録が受ける）
--- - 窓口の SetJoninAI false で戦いと秘計の判断を止める（個体は戻る位置へ戻る）。UseKata で型を1回出させる
+-- - 窓口の SetJoninAI false で戦いと秘計の判断を止める（個体は戻る位置へ戻る）。UseKata で型を1回出させる（続きのある型は続きも出る）
 -- - キャラクターごとの型（Config.luau の Kata 節の Kojin。#108 のカルマ）を持つ個体は、その型だけを選ぶ（Kata.listOf）。型を出したら
 --   Machi 秒は選ばない（Kata.choose。出した時刻を machi に書く）。続きのある型（Tsugi）は、後隙が明けたら次の判断を待たずに続きを
 --   出す（tsugiWoDasu。のけぞった型は cancelRun で run が消えるので続かない）。足元の範囲は YochoNokoru の型だけ判定の終わりまで残す。
@@ -1464,10 +1464,22 @@ local function startRun(
 	kataStartedEvent:Fire(kotai.id, entry.id)
 end
 
+-- 続きを出すのは、次の型を選ぶときと同じ条件を満たすときだけ。部隊が撤退か突破で動いていない、相手が戦う相手の一覧にまだいて
+-- （下忍は倒れたら抜ける）、間に壁と岩が無い。AI を止めている間は UseKata で出した型の続きだけが通る（止めると型は消える）
 tsugiWoDasu = function(kotai: Kotai, run: Run): boolean
 	local aite, aiteRef = run.aite, run.aiteRef
 	local target = if aiteRef then aiteRootOf(aiteRef) else nil
-	if run.furi or not run.entry.def.Tsugi or not aite or not target then
+	if run.furi or not run.entry.def.Tsugi or not aite or not target or isTettai(kotai.id) then
+		return false
+	end
+	local itsu = false
+	for _, candidate in aite.list() do
+		if candidate.ref == aiteRef then
+			itsu = true
+			break
+		end
+	end
+	if not itsu then
 		return false
 	end
 	local now = os.clock()
@@ -1484,6 +1496,9 @@ tsugiWoDasu = function(kotai: Kotai, run: Run): boolean
 		return false
 	end
 	local here, at = kotai.root.Position, target.Position
+	if not mitooshiOf(kotai.gun)(here.X, here.Z, at.X, at.Z) then
+		return false
+	end
 	local entry = Kata.tsugiOf(run.entry.def, Vector3.new(at.X - here.X, 0, at.Z - here.Z).Magnitude)
 	if not entry then
 		return false

@@ -136,3 +136,9 @@ test(
 		end
 	end
 )
+
+test("気絶の最中は奥義を出せない（#108）", function()
+	expect(OugiHatsudo.rejectReason(4, true, "Kizetsu", false)).toBe("Kizetsu")
+	expect(OugiHatsudo.rejectReason(4, true, "Kizetsu", true)).toBe("Kizetsu")
+	expect(OugiHatsudo.isWarikomi("Kizetsu")).toBe(false)
+end)

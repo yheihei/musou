@@ -150,7 +150,10 @@ local function boneOf(model: Model, name: string): Bone?
 			end
 		end
 		list = found
-		honeOf[model] = found
+		-- まだ骨が届いていない体は覚えない（次のコマで探し直す）
+		if found.Spine then
+			honeOf[model] = found
+		end
 	end
 	return (list :: { [string]: Bone })[name]
 end
