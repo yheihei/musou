@@ -202,6 +202,18 @@ test("拠点の制圧で決めた効果音は、どれも登録表にある", fu
 	end
 end)
 
+test("頭の無音を飛ばす効果音は、音が立ち上がる前の位置から鳴らす（#138）", function()
+	-- 2026-11-02 の Studio で測った、音が立ち上がる位置（秒）
+	local tachiagari =
+		{ KatanaHit = 0.2, Hurt = 0.19, ZanbatoChargeKogeki = 0.53, DokuChargeKogeki = 0.7, HikeiHatsudo = 0.65 }
+	for name, at in tachiagari do
+		local hajime = Sounds.hajimeOf(name)
+		expect(hajime > 0).toBe(true)
+		expect(hajime < at).toBe(true)
+		expect(at - hajime <= 0.1).toBe(true)
+	end
+end)
+
 test(
 	"振り音は、FuriMae のある武器種だけ最初の判定の手前まで待って鳴らす（#141）",
 	function()
