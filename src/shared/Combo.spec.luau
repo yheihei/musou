@@ -194,7 +194,9 @@ test(
 					error(`{label} の判定が狭い（奥行き {range}、幅 {width}）`, 0)
 				end
 				expect(timeline.Startup >= base.Startup).toBe(true)
-				expect(timeline.Advance <= base.Advance).toBe(true)
+				-- 前進は1歩を大きくした（#141）が、1歩は跳びかからない大きさまでで、前進を始める時刻は持続の終わりより前
+				expect(timeline.Advance <= 5).toBe(true)
+				expect((timeline.AdvanceFrom or 0) < timeline.Startup + timeline.Active).toBe(true)
 				-- 受付は攻撃の速さで割る前の値で、刀より後で 2 倍まで（金鬼はこの上に 1.25 倍）。重い刃を振り抜いて止める分だけ遅い
 				expect(timeline.CancelFrom >= base.CancelFrom).toBe(true)
 				expect(timeline.CancelFrom <= base.CancelFrom * 2 + 1e-9).toBe(true)

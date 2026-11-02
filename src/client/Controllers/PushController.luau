@@ -127,6 +127,7 @@ local function steer(character: Model, root: BasePart, attachment: Instance)
 	local constraint = found :: LinearVelocity
 	local duration = numberAttribute(attachment, "Duration")
 	local startup = numberAttribute(attachment, "Startup")
+	local advanceFrom = numberAttribute(attachment, "AdvanceFrom")
 	local speed = numberAttribute(attachment, "Speed")
 	local params: KogekiHosei.Steer = {
 		TurnBefore = numberAttribute(attachment, "TurnBefore"),
@@ -147,7 +148,7 @@ local function steer(character: Model, root: BasePart, attachment: Instance)
 		local x, z = KogekiHosei.lookOf(base)
 		startInput = { x = x, z = z }
 	end
-	local state = KogekiHosei.start(yawOfRoot(root), startInput, startup, duration - startup)
+	local state = KogekiHosei.start(yawOfRoot(root), startInput, startup, duration - startup, advanceFrom)
 	local faced = yawOfRoot(root)
 	-- share は前進の速さに掛ける割合（持続の終わりをまたぐフレームで縮める）
 	local function apply(side: number, share: number)
@@ -158,7 +159,7 @@ local function steer(character: Model, root: BasePart, attachment: Instance)
 		local x, z = KogekiHosei.velocity(state.yaw, speed * share, side)
 		constraint.PlaneVelocity = Vector2.new(x, z)
 	end
-	apply(0, 1)
+	apply(0, if advanceFrom > 0 then 0 else 1)
 
 	local connection: RBXScriptConnection
 	connection = RunService.PreSimulation:Connect(function(dt: number)
@@ -171,7 +172,7 @@ local function steer(character: Model, root: BasePart, attachment: Instance)
 			if not replaced then
 				attachment:Destroy()
 			end
-			logResult(label, state, origin, root, speed * duration, replaced)
+			logResult(label, state, origin, root, speed * (duration - advanceFrom), replaced)
 			return
 		end
 		local side, share

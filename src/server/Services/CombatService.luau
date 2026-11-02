@@ -128,6 +128,8 @@ local CombatService = {}
 
 -- 判定1つの結果を知らせる関数（負荷の記録の間だけ登録される）
 local hanteiListener: HanteiListener? = nil
+-- 武器種に Fumikomi がある段の前進に掛ける倍率（窓口の SetFumikomiBai。#141 の試しを遊んで比べる用）
+local fumikomiBai = 1
 
 -- プレイヤー（味方軍）の攻撃を当てる体の軍（下忍の個体と窓口で出した敵、上忍と首領の個体）
 local AITE_GUN: Gun.Gun = "Tekigun"
@@ -364,6 +366,15 @@ end
 -- look を渡すと、root の向きの代わりにその水平の向きへ出す（地上の攻撃の段。hitLookOf）。
 -- kisekiKari なら、斬る・蹴る判定（見た目 Kiseki）にも技の仮エフェクトを出す（手足を動かすモーションの無い体。kisekiKariOf）。
 -- shime はこの判定が締めか（HibanaHade.isShime）、label は記録に書く技（命中の火花の強さと記録。Vfx.Hantei）
+-- プレイヤーの攻撃の相手（敵軍の下忍の体と、上忍・首領の個体）
+local function aiteTargets(): { HitShape.Target<Model> }
+	local targets = EnemyService.getTargets(AITE_GUN)
+	for _, target in JoninKotaiService.getTargets(AITE_GUN) do
+		table.insert(targets, target)
+	end
+	return targets
+end
+
 local function doHit(
 	player: Player,
 	root: BasePart,
@@ -405,10 +416,7 @@ local function doHit(
 	end
 	local attack = PlayerService.getStats(player).Attack
 	local position: Vector3 = origin.position
-	local targets = EnemyService.getTargets(AITE_GUN)
-	for _, target in JoninKotaiService.getTargets(AITE_GUN) do
-		table.insert(targets, target)
-	end
+	local targets = aiteTargets()
 	-- この判定で当てた数と倒した下忍の数、まだ届いていない当たりの数
 	local ateta, taoshita, pending = 0, 0, 0
 	local function count(landed: boolean, killed: boolean)
@@ -486,6 +494,7 @@ local function steerOf(player: Player, timeline: ActionState.Timeline, label: st
 	local steer = KogekiHosei.steerOf(bukishuOf(player), timeline)
 	return {
 		startup = timeline.Startup,
+		advanceFrom = timeline.AdvanceFrom,
 		base = baseYawOf(player),
 		turnBefore = steer.TurnBefore,
 		turnAfter = steer.TurnAfter,
@@ -506,6 +515,24 @@ local function kisekiKariOf(player: Player, action: string, step: number?): bool
 	local characterId = PlayerService.getCharacterId(player)
 	local body = Appearance.motionBodyOf(character)
 	return not Kiseki.ugokuOf(MotionPlayer.tests(), characterId, action, step, body)
+end
+
+-- 地上の攻撃の段の前進の量（#141）。武器種に Fumikomi があれば、前の道の一番近い相手の手前で止める。窓口の SetFumikomiBai の倍率も掛ける
+local function fumikomiOf(player: Player, root: BasePart, direction: Vector3, timeline: ActionState.Timeline): number
+	local fumikomi = bukishuOf(player).Fumikomi
+	if not fumikomi or timeline.Advance <= 0 then
+		return timeline.Advance
+	end
+	local position = root.Position
+	return KogekiHosei.fumikomiOf(
+		timeline.Advance * fumikomiBai,
+		position.X,
+		position.Z,
+		direction.X,
+		direction.Z,
+		aiteTargets(),
+		fumikomi
+	)
 end
 
 -- 時刻 t に始めた行動 waza の前進と判定を出し、技の効果音を鳴らす。判定の時刻までに別の行動に変わっていたら出さない。
@@ -546,7 +573,13 @@ local function perform(
 			local x, z = KogekiHosei.lookOf(base)
 			direction = Vector3.new(x, 0, z)
 		end
-		Push.steer(root, direction, timeline.Advance, timeline.Startup + timeline.Active, steer)
+		Push.steer(
+			root,
+			direction,
+			fumikomiOf(player, root, direction, timeline),
+			timeline.Startup + timeline.Active,
+			steer
+		)
 	elseif root then
 		-- 地上の攻撃に割り込んだ奥義などは、前の段の前進と補正を引き継がない
 		Push.stopSteer(root)
@@ -891,6 +924,20 @@ function CombatService.start()
 					else nil,
 				fukitobashi = fukitobashi,
 			})
+		end
+	)
+	DebugCommand.register(
+		"SetFumikomiBai",
+		"<倍率>",
+		"金鬼の攻撃の前進（#141 の試し。武器種に Fumikomi がある段）に掛ける倍率を決める。1 が Config の値、0.17 で前の値の"
+			.. "約 0.5 スタッド。テストプレイを止めれば消える",
+		function(value)
+			local bai = DebugCommand.toNumber(value, "倍率")
+			if bai < 0 then
+				error("倍率は 0 以上にする", 0)
+			end
+			fumikomiBai = bai
+			return `金鬼の攻撃の前進の倍率を {bai} にした`
 		end
 	)
 	DebugCommand.register(

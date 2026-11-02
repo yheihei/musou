@@ -228,6 +228,7 @@ function ActionState.scale(timeline: Timeline, speed: number): Timeline
 	scaled.Active = timeline.Active / speed
 	scaled.Recovery = timeline.Recovery / speed
 	scaled.CancelFrom = timeline.CancelFrom / speed
+	scaled.AdvanceFrom = if timeline.AdvanceFrom then timeline.AdvanceFrom / speed else nil
 	local hits = timeline.Hits
 	if hits then
 		local scaledHits = {}

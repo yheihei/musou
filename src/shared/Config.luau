@@ -140,6 +140,9 @@ export type ActionTimeline = {
 	CancelFrom: number,
 	-- 前進量（スタッド）。発生から持続の終わりまでに、向いている方へ動く
 	Advance: number,
+	-- 前進を始める時刻（段の始めからの秒。攻撃の速さで割る前の値）。ここから持続の終わりまでで Advance 動く。省くと 0
+	-- （段の始めから等速）。プレイヤーの地上の攻撃で使う
+	AdvanceFrom: number?,
 	-- その場で止まる段（#99）。手裏剣を投げる段と、その場で溜める・回る技。Advance を 0 にし、横の調整もしない
 	-- （向きの補正は残す）。プレイヤーの地上の攻撃で使う
 	InPlace: boolean?,
@@ -156,6 +159,9 @@ export type ActionTimeline = {
 
 -- 武器種1つぶんの技
 export type BukishuDef = {
+	-- 踏み込みを狙う相手の手前で止める（#141）。省くと止めない。Tomari は相手の体の手前に残す距離、Haba は前の道の左右の幅
+	-- （どちらもスタッド）。計算は KogekiHosei.fumikomiOf
+	Fumikomi: { Tomari: number, Haba: number }?,
 	-- 通常攻撃の段。1段目から順に並べる
 	Attack: { ActionTimeline },
 	-- チャージ攻撃。C1 から順に並べる。通常攻撃を n 段出した後は C(n+1) になる
@@ -2437,10 +2443,16 @@ local Config: Config = {
 		-- 斬馬刀セット（金鬼。#141 の PM判断 2026-11-01 16:07）。とても広い間合いで群れをまとめて払う。発生は刀より少し長く、前進は小さく、
 		-- 受付は刀より少し後（金鬼の攻撃の速さ 0.8 でさらに 1.25 倍）。倍率は刀と同じ程度（金鬼は攻撃力が高い）。
 		-- 判定は牛刀の切っ先（体から約 9 スタッド）と、その先の弧の届く所に合わせた。
+		-- 前進（#141 の PM判断 2026-11-02 13:31）は構えの間は止まり、踏み出す足に合わせて打つ所へ一気に出る（AdvanceFrom）。
+		-- 秒あたりの前進は刃と刀と同じくらいで、1歩を大きくした。C4 の一周だけその場。遊んで確かめた値ではない。
+		-- クリップの足の位置は前の前進で計算してあるので、公開し直すまでは足が地面を少し滑る
 		-- 斬る判定は右手の軌跡と判定の届く所までの弧で、地面を叩く球は衝撃の輪で見せる。値は GLB からの見積もりで、画面で詰める
 		Zanbato = {
-			-- 入力への応答は刃と刀のまま（#99 の PM判断 2026-10-23 の仮値と同じ）
-			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
+			-- 入力への応答（#141 の PM判断 2026-11-02 13:31「あまり動かなくて攻撃調整がしにくい」。振りかぶりが長いので
+			-- 発生の前の向きと横の調整を刃と刀より広げた。遊んで確かめた値ではない）
+			Steer = { TurnBefore = 35, TurnAfter = 10, TurnSpeed = 400, Side = 1.5 },
+			-- 踏み込みが相手を通り越さない（#141）
+			Fumikomi = { Tomari = 2.5, Haba = 4 },
 			Attack = {
 				-- 1段目 右の後ろへ引き絞り、腰から回して左へ大きく払う
 				{
@@ -2448,7 +2460,8 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.34,
 					CancelFrom = 0.7,
-					Advance = 0.5,
+					Advance = 3,
+					AdvanceFrom = 0.24,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
@@ -2465,7 +2478,8 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.3,
 					CancelFrom = 0.58,
-					Advance = 0.5,
+					Advance = 3,
+					AdvanceFrom = 0.16,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
@@ -2482,7 +2496,8 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.38,
 					CancelFrom = 0.74,
-					Advance = 0.5,
+					Advance = 3.5,
+					AdvanceFrom = 0.26,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 14, Width = 14, Height = 20 },
@@ -2499,7 +2514,8 @@ local Config: Config = {
 					Active = 0.12,
 					Recovery = 0.32,
 					CancelFrom = 0.6,
-					Advance = 1,
+					Advance = 3.5,
+					AdvanceFrom = 0.16,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 220 },
@@ -2516,7 +2532,8 @@ local Config: Config = {
 					Active = 0.18,
 					Recovery = 0.32,
 					CancelFrom = 0.68,
-					Advance = 0.5,
+					Advance = 3,
+					AdvanceFrom = 0.16,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 360 },
@@ -2533,7 +2550,8 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.73,
 					CancelFrom = 1.2,
-					Advance = 1,
+					Advance = 5,
+					AdvanceFrom = 0.25,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 14, Width = 14, Height = 20 },
@@ -2560,7 +2578,8 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.5,
 					CancelFrom = 1.12,
-					Advance = 2,
+					Advance = 4,
+					AdvanceFrom = 0.34,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 200 },
@@ -2577,7 +2596,8 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 0.55,
 					CancelFrom = 1.05,
-					Advance = 0.5,
+					Advance = 2,
+					AdvanceFrom = 0.24,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 140, Height = 20 },
@@ -2594,7 +2614,8 @@ local Config: Config = {
 					Active = 0.6,
 					Recovery = 0.4,
 					CancelFrom = 1.36,
-					Advance = 0.5,
+					Advance = 3,
+					AdvanceFrom = 0.2,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
@@ -2639,7 +2660,8 @@ local Config: Config = {
 					Active = 0.72,
 					Recovery = 0.42,
 					CancelFrom = 1.48,
-					Advance = 1,
+					Advance = 4,
+					AdvanceFrom = 0.2,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 200 },
@@ -2672,7 +2694,8 @@ local Config: Config = {
 					Active = 0.2,
 					Recovery = 0.7,
 					CancelFrom = 1.6,
-					Advance = 1.5,
+					Advance = 5,
+					AdvanceFrom = 0.5,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 14, Width = 14, Height = 24 },

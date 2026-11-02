@@ -15,7 +15,8 @@
 -- - 横の調整: 入力の、今の向きに直角な成分（右が正）に、Side を発生から持続の終わりまでの秒で割った速さを掛けて横へ動かす
 --   （横いっぱいに入れ続けると、持続の終わりでちょうど Side 動く）。動かした量（向きを問わない）の1段の合計は Side まで
 -- - 方向を入れていなければ、向きはそのまま、横にも動かさない
--- - 前進（Advance）は今の向きへ進める（velocity）。前進の量は変えない
+-- - 前進（Advance）は今の向きへ進める（velocity）。前進の量は変えない。段に AdvanceFrom があれば、その秒までは前へ進まない
+-- - 武器種に Fumikomi があれば、段の始めに、前の道にいる一番近い相手の手前で前進を止める（fumikomiOf。#141）
 -- - 持続の終わりをまたぐフレームは、残りの秒の割合（share）だけ前進と横の速さを縮める（フレームの粗さで多く動かない）
 
 local Config = require("./Config")
@@ -32,6 +33,8 @@ export type State = {
 	-- 発生（秒）と、段の始めから持続の終わりまでの秒（前進と補正が効く間）
 	startup: number,
 	window: number,
+	-- 前進を始める秒
+	advanceFrom: number,
 	-- 段の始めに選んだ向き
 	base: number,
 	-- 振り始めたときの向き。振り始める前は nil
@@ -128,15 +131,16 @@ function KogekiHosei.steerOf(bukishu: Config.BukishuDef, timeline: Config.Action
 	return steer
 end
 
--- 段を始める。yaw はそれまでの向き、input は方向の入力。startup は発生、active は持続（秒）。
--- 方向を入れていれば、その向きを段の始めの向きにする
-function KogekiHosei.start(yaw: number, input: Input?, startup: number, active: number): State
+-- 段を始める。yaw はそれまでの向き、input は方向の入力。startup は発生、active は持続、advanceFrom は前進を始める時刻
+-- （秒。省くと 0）。方向を入れていれば、その向きを段の始めの向きにする
+function KogekiHosei.start(yaw: number, input: Input?, startup: number, active: number, advanceFrom: number?): State
 	local given = inputOf(input)
 	local base = KogekiHosei.angleDiff(if given then KogekiHosei.yawOf(given.x, given.z) else yaw, 0)
 	return {
 		elapsed = 0,
 		startup = math.max(startup, 0),
 		window = math.max(startup, 0) + math.max(active, 0),
+		advanceFrom = math.max(advanceFrom or 0, 0),
 		base = base,
 		swing = if startup <= 0 then base else nil,
 		yaw = base,
@@ -152,8 +156,8 @@ function KogekiHosei.isOver(state: State): boolean
 end
 
 -- dt 秒進める。input は今の方向の入力。次の状態と、その dt 秒の横の速さ（スタッド/秒、右が正）と、
--- dt 秒のうち持続の終わりまでに入る割合（share。前進の速さに掛ける）を返す。横の速さには share を掛けてある。
--- 引数の状態は書き換えない
+-- dt 秒のうち前進を始めてから持続の終わりまでに入る割合（share。前進の速さに掛ける）を返す。横の速さには持続の終わりまでに
+-- 入る割合を掛けてある。引数の状態は書き換えない
 function KogekiHosei.update(state: State, steer: Steer, dt: number, input: Input?): (State, number, number)
 	if KogekiHosei.isOver(state) or dt <= 0 then
 		return state, 0, 0
@@ -162,7 +166,8 @@ function KogekiHosei.update(state: State, steer: Steer, dt: number, input: Input
 	next.elapsed = state.elapsed + dt
 	-- 持続の終わりまでに入る秒と割合
 	local inside = math.min(dt, state.window - state.elapsed)
-	local share = inside / dt
+	local keep = inside / dt
+	local share = math.max(state.elapsed + inside - math.max(state.elapsed, state.advanceFrom), 0) / dt
 	-- 発生を過ぎたら、そのときの向きを振り始めの向きにする
 	if next.swing == nil and state.elapsed >= state.startup then
 		next.swing = state.yaw
@@ -193,7 +198,7 @@ function KogekiHosei.update(state: State, steer: Steer, dt: number, input: Input
 		next.sideUsed = state.sideUsed + math.abs(side) * inside
 		next.sideNet = state.sideNet + side * inside
 	end
-	return next, side * share, share
+	return next, side * keep, share
 end
 
 -- 前進の速さ advance（スタッド/秒）を yaw の向きへ、横の速さ side（右が正）を右へ足した水平の速さ (x, z)
@@ -201,6 +206,30 @@ function KogekiHosei.velocity(yaw: number, advance: number, side: number): (numb
 	local lx, lz = KogekiHosei.lookOf(yaw)
 	local rx, rz = KogekiHosei.rightOf(yaw)
 	return lx * advance + rx * side, lz * advance + rz * side
+end
+
+-- 前進の量（#141）。向き (lookX, lookZ。単位ベクトル) へ advance スタッド進むとき、前の道（左右 fumikomi.Haba の中）にいる一番近い
+-- 相手の体の手前 fumikomi.Tomari で止まる量。相手が手前 Tomari より近ければ 0。後ろと横の相手は見ない
+function KogekiHosei.fumikomiOf(
+	advance: number,
+	x: number,
+	z: number,
+	lookX: number,
+	lookZ: number,
+	targets: { { position: vector, radius: number? } },
+	fumikomi: { Tomari: number, Haba: number }
+): number
+	local limit = advance
+	for _, target in targets do
+		local dx, dz = target.position.x - x, target.position.z - z
+		local mae = dx * lookX + dz * lookZ
+		local yoko = math.abs(dx * lookZ - dz * lookX)
+		local radius = target.radius or 0
+		if mae > 0 and yoko <= fumikomi.Haba + radius then
+			limit = math.min(limit, mae - radius - fumikomi.Tomari)
+		end
+	end
+	return math.max(limit, 0)
 end
 
 -- 回した角度（右を正、度）。段の始めに選び直した角度、発生の前に段の始めの向きから回した角度、

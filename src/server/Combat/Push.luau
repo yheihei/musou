@@ -19,9 +19,11 @@ local Push = {}
 
 -- 地上の攻撃の段の向きの補正と横の調整（steer）。turnBefore・turnAfter・turnSpeed・side は Config.luau の SteerDef と同じ。
 -- startup は発生（秒）、label は記録に書く技の名前（Attack 3・ChargeKogeki 4 など）。base は段の始めの向き（yaw、度）で、
--- 攻撃の入力に方向を添えたときだけある（クライアントはその向きへ向き直る。無ければ今の向きのまま）
+-- 攻撃の入力に方向を添えたときだけある（クライアントはその向きへ向き直る。無ければ今の向きのまま）。advanceFrom は前進を
+-- 始める時刻（秒。省くと 0）で、それまでは止まり、そこから duration の終わりまでで distance 動く
 export type Steer = {
 	startup: number,
+	advanceFrom: number?,
 	base: number?,
 	turnBefore: number,
 	turnAfter: number,
@@ -95,15 +97,19 @@ function Push.steer(root: BasePart, direction: Vector3, distance: number, durati
 	Push.stop(root)
 	local flat = Vector3.new(direction.X, 0, direction.Z)
 	local seconds = math.max(duration, MIN_DURATION)
-	local velocity = if distance > 0 and flat.Magnitude > 1e-6 then flat.Unit * (distance / seconds) else Vector3.zero
+	local advanceFrom = math.clamp(steer.advanceFrom or 0, 0, seconds - MIN_DURATION)
+	local velocity = if distance > 0 and flat.Magnitude > 1e-6
+		then flat.Unit * (distance / (seconds - advanceFrom))
+		else Vector3.zero
 	local constraint = Instance.new("LinearVelocity")
 	constraint.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
 	constraint.PrimaryTangentAxis = Vector3.xAxis
 	constraint.SecondaryTangentAxis = Vector3.zAxis
-	constraint.PlaneVelocity = Vector2.new(velocity.X, velocity.Z)
+	constraint.PlaneVelocity = if advanceFrom > 0 then Vector2.zero else Vector2.new(velocity.X, velocity.Z)
 	-- Startup があることで、クライアントは地上の攻撃の段の拘束と見分ける。Speed は前進の速さ（スタッド/秒）
 	attach(root, constraint, seconds, {
 		Startup = math.clamp(steer.startup, 0, seconds),
+		AdvanceFrom = advanceFrom,
 		Speed = velocity.Magnitude,
 		TurnBefore = steer.turnBefore,
 		TurnAfter = steer.turnAfter,

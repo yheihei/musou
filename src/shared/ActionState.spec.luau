@@ -1129,6 +1129,10 @@ test("攻撃の速さで時間を割り、前進量はそのまま", function()
 	expect(timeline.Startup).toBe(0.1)
 	expect(((timeline.Hits :: { any })[1]).Delay).toBe(0.1)
 	expect(ActionState.scale(timeline, 1)).toBe(timeline)
+	local withFrom = table.clone(timeline)
+	withFrom.AdvanceFrom = 0.24
+	expect(ActionState.scale(withFrom, 0.8).AdvanceFrom).toBeNear(0.3)
+	expect(ActionState.scale(timeline, 0.8).AdvanceFrom).toBe(nil)
 end)
 
 test("判定は発生から Delay 秒後に出て、繰り返す判定は Interval ごとに並ぶ", function()

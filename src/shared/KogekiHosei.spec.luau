@@ -210,6 +210,57 @@ test(
 	end
 )
 
+test("AdvanceFrom より前は進まず、そこから持続の終わりまでで Advance 進む", function()
+	local speed = 3 / (0.625 - 0.3)
+	for _, hz in { 60, 15, 7 } do
+		local state = KogekiHosei.start(0, nil, 0.5, 0.125, 0.3)
+		local advanced = 0
+		local before = 0
+		while not KogekiHosei.isOver(state) do
+			local elapsed = state.elapsed
+			local next, _, share = KogekiHosei.update(state, STEER, 1 / hz, nil)
+			state = next
+			advanced += speed * share / hz
+			if elapsed + 1 / hz <= 0.3 then
+				before += share
+			end
+		end
+		expect(before).toBe(0)
+		expect(advanced).toBeNear(3, 1e-6)
+	end
+end)
+
+test("AdvanceFrom の前も、横の調整と向きの補正は効く", function()
+	local state = KogekiHosei.start(0, nil, 0.5, 0.125, 0.3)
+	local _, side, share = KogekiHosei.update(state, STEER, 0.1, rightOf(0, 90))
+	expect(share).toBe(0)
+	expect(side > 0).toBe(true)
+end)
+
+test("踏み込みは前の道の一番近い相手の手前で止まる", function()
+	local fumikomi = { Tomari = 2.5, Haba = 4 }
+	local function at(x: number, z: number, radius: number?)
+		return { position = vector.create(x, 0, z), radius = radius }
+	end
+	-- 北（-z）を向いて原点に立つ
+	local function of(targets)
+		return KogekiHosei.fumikomiOf(3, 0, 0, 0, -1, targets, fumikomi)
+	end
+	expect(of({})).toBe(3)
+	expect(of({ at(0, -20) })).toBe(3)
+	-- 体の半径の分だけ手前で止まる
+	expect(of({ at(0, -5) })).toBeNear(2.5)
+	expect(of({ at(0, -5, 1) })).toBeNear(1.5)
+	-- 一番近い相手で止まる
+	expect(of({ at(0, -5), at(1, -4) })).toBeNear(1.5)
+	-- 手前より近ければ進まない（後ろへは下がらない）
+	expect(of({ at(0, -1) })).toBe(0)
+	-- 後ろと横の相手は見ない
+	expect(of({ at(0, 1) })).toBe(3)
+	expect(of({ at(4.5, -3) })).toBe(3)
+	expect(of({ at(4.5, -3, 1) })).toBeNear(0)
+end)
+
 test("左へ入れると横の速さは負（右が正）", function()
 	local state = KogekiHosei.start(0, nil, 0.06, 0.08)
 	local _, side = KogekiHosei.update(state, STEER, DT, rightOf(0, -90))
