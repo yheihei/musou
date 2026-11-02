@@ -1002,7 +1002,7 @@ function onHoneHanno(kotai: Kotai, state: Hanno.State?, previous: Hanno.State?)
 	track.Priority = Enum.AnimationPriority.Action2
 	MotionPlayer.play(track, {
 		source = Motions.geninSourceOf(item, "Bone"),
-		duration = if item == "Taore" then Config.EnemyReaction.TaoreByo else nil,
+		duration = Config.EnemyReaction.TaoreByo[item],
 		fade = fade,
 		looped = false,
 		hold = true,

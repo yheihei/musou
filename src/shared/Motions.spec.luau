@@ -544,12 +544,14 @@ test(
 		expect(Motions.geninReactionOf("Air", "Launch")).toBe("Launch")
 		expect(Motions.geninReactionOf("Air", nil)).toBe("Knockback")
 		expect(Motions.geninReactionOf("Down", "Launch")).toBe("Down")
-		expect(Motions.geninReactionOf("Down", nil, true)).toBe("Taore")
-		expect(Motions.geninContentOf("Taore", "Bone")).toBe(`rbxassetid://{Motions.BoneClips[189]}`)
-		expect(Motions.geninContentOf("Taore", "R15")).toBe(nil)
-		expect(Motions.geninPriorityOf("Taore")).toBe("Action2")
-		expect((Motions.geninSourceOf("Taore", "Bone") :: Motions.MeshySource).clip).toBe(189)
-		expect(Motions.geninReactionOf("Down", nil, false)).toBe("Down")
+		for _, item in { "Taore", "TaoreChakuchi" } do
+			expect(Motions.geninReactionOf("Down", nil, item)).toBe(item)
+			expect(Motions.geninContentOf(item, "Bone")).toBe(`rbxassetid://{Motions.BoneClips[189]}`)
+			expect(Motions.geninContentOf(item, "R15")).toBe(nil)
+			expect(Motions.geninPriorityOf(item)).toBe("Action2")
+			expect((Motions.geninSourceOf(item, "Bone") :: Motions.MeshySource).clip).toBe(189)
+			expect((Config.EnemyReaction.TaoreByo[item] or 0) > 0).toBe(true)
+		end
 		expect(Motions.geninReactionOf("GetUp", nil)).toBe("GetUp")
 		expect(Motions.geninReactionOf(nil, nil)).toBe(nil)
 	end

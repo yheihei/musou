@@ -473,6 +473,7 @@ Motions.BoneGenin = {
 	GetUp = Motions.BoneBukishu.Shuriken.GetUp,
 	-- 倒された体を倒す（刀セットのダウンの公開済みの写し）。生きてダウンする体は今までどおり Down
 	Taore = Motions.BoneClips[189],
+	TaoreChakuchi = Motions.BoneClips[189],
 } :: { [string]: number }
 
 -- 下忍のモーションの項目の並び（Motions.Genin の項目と同じ。窓口で項目を確かめて並べるときに使う）
@@ -490,6 +491,7 @@ local GENIN_PRIORITIES: { [string]: GeninPriority } = {
 	Down = "Action2",
 	GetUp = "Action2",
 	Taore = "Action2",
+	TaoreChakuchi = "Action2",
 }
 
 -- 使う Meshy のモーションライブラリのクリップ。名前と長さは、fal の rigging/multi-animation の応答の GLB から読んだ値（2026-10-13）
@@ -810,7 +812,9 @@ Motions.BoneGeninSources = {
 	Knockback = meshy(179, 0, 0.6), -- のけぞりで代える（Motions.BoneGenin）
 	Launch = meshy(179, 0, 0.6),
 	Down = meshy(179, 0.5, 0.6), -- のけぞりの終わりの姿で止める
-	Taore = meshy(189, 0.3, 2.2), -- 後ろへ倒れて仰向けになる（刀セットのダウンと同じ区間。#142 の PM判断 2026-11-02 16:12）
+	-- 後ろへ倒れて仰向けになる（刀セットのダウンと同じ区間。#142 の PM判断 2026-11-02 16:12）。よろけて膝が折れ（〜1.0）、一気に倒れる（〜1.3）
+	Taore = meshy(189, 0.3, 2.2),
+	TaoreChakuchi = meshy(189, 0.9, 2.2), -- 飛んで着地したら、立ち直らずによろけの終わりから倒れる
 	GetUp = meshy(3, 1.2, 1.7), -- 下忍の取得元と同じ区間（写しは水平だけ抜いたもの）
 } :: { [string]: MeshySource }
 
@@ -1387,8 +1391,8 @@ end
 -- 引く。ただし窓口の SetGeninMotion で差し替えた項目は、骨の体にも差し替えた ID を流す（候補を骨の体でも試せるように）
 function Motions.geninIdOf(item: string, body: Body?): number
 	-- 倒れる項目は骨の体だけにある（R15 の体は物理で倒れ込む。窓口の差し替えの項目にも入れない）
-	if item == "Taore" then
-		return if body == "Bone" then Motions.BoneGenin.Taore else 0
+	if item == "Taore" or item == "TaoreChakuchi" then
+		return if body == "Bone" then Motions.BoneGenin[item] else 0
 	end
 	if not Motions.isGeninItem(item) then
 		return 0
@@ -1500,15 +1504,15 @@ function Motions.geninRunPlaybackOf(walkSpeed: number, runSpeed: number): number
 end
 
 -- 反応（Hanno）の状態の種類 kind（Flinch・Air・Down・GetUp。反応の最中でなければ nil）と、飛んでいる間の反応 reaction
--- （Config.luau の Reaction）、倒れるモーションで倒しているか taore から引く、下忍の被弾の反応のモーションの項目。打ち上げで
+-- （Config.luau の Reaction）、倒している倒れるモーションの項目 taore から引く、下忍の被弾の反応のモーションの項目。打ち上げで
 -- 飛んでいれば Launch、ほかの飛び方は Knockback。反応の最中でなければ nil
-function Motions.geninReactionOf(kind: string?, reaction: string?, taore: boolean?): string?
+function Motions.geninReactionOf(kind: string?, reaction: string?, taore: string?): string?
 	if kind == "Flinch" then
 		return "Flinch"
 	elseif kind == "Air" then
 		return if reaction == "Launch" then "Launch" else "Knockback"
 	elseif kind == "Down" then
-		return if taore then "Taore" else "Down"
+		return taore or "Down"
 	elseif kind == "GetUp" then
 		return "GetUp"
 	end

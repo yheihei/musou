@@ -81,8 +81,8 @@ export type State = {
 	flightStartedAt: number?,
 	-- 飛んでいる間の、飛ばした攻撃の反応（Knockback か Launch）。空中でののけぞりで浮かせ直したときは、前の飛び方を引き継ぐ
 	reaction: Config.Reaction?,
-	-- Down の間の、倒れるモーションで倒しているか（体は立った高さのまま。Motions.geninReactionOf が Taore を選ぶ）
-	taore: boolean?,
+	-- Down の間の、倒している倒れるモーションの項目（体は立った高さのまま。立ったまま倒れたら Taore、着地して倒れたら TaoreChakuchi）
+	taore: string?,
 	-- 倒れるモーションの間に体を上げる元の高さ（HumanoidRootPart の中心。今の TaoreAge までの差は update で足す）
 	taoreY: number?,
 }
@@ -361,8 +361,8 @@ local function stayDown(body: Body, now: number)
 end
 
 -- 倒された体を、地面の高さ groundY の (x, z) に倒したまま残す（消えるのを待つ）。倒れるモーションのある体は立った高さで
--- 固定してモーションで倒し、体を上げ終えるまで update で動かす。ほかの体は仰向けに寝かせる
-local function taosu(body: Body, x: number, groundY: number, z: number, now: number)
+-- 固定してモーション（item）で倒し、体を上げ終えるまで update で動かす。ほかの体は仰向けに寝かせる
+local function taosu(body: Body, x: number, groundY: number, z: number, now: number, item: string)
 	if not body.taore then
 		lieDown(body, x, groundY, z)
 		stayDown(body, now)
@@ -373,7 +373,7 @@ local function taosu(body: Body, x: number, groundY: number, z: number, now: num
 	body.root.CFrame = CFrame.new(x, y, z) * body.facing
 	setState(
 		body,
-		{ kind = "Down", startedAt = now, untilTime = math.huge, trajectory = nil, taore = true, taoreY = y }
+		{ kind = "Down", startedAt = now, untilTime = math.huge, trajectory = nil, taore = item, taoreY = y }
 	)
 	reacting[body] = true
 	ensureHeartbeat()
@@ -382,7 +382,7 @@ end
 -- 着地して仰向けに倒れる
 local function land(body: Body, x: number, groundY: number, z: number, now: number)
 	if body.humanoid.Health <= 0 then
-		taosu(body, x, groundY, z, now)
+		taosu(body, x, groundY, z, now, "TaoreChakuchi")
 		return
 	end
 	lieDown(body, x, groundY, z)
@@ -852,7 +852,7 @@ function Hanno.nekasu(body: Body, now: number)
 		return
 	end
 	anchor(body)
-	taosu(body, position.X, below.Position.Y, position.Z, now)
+	taosu(body, position.X, below.Position.Y, position.Z, now, "Taore")
 end
 
 -- フレームごとに動かす対象から外す（個体を消すとき）

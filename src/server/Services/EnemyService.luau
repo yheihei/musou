@@ -625,6 +625,8 @@ local aiEnabled = true
 -- 窓口の SetGeninLandFade で差し替えた、吹き飛び・打ち上げからダウンへ移るときに重ねる秒数（nil は Config.luau の
 -- GeninMotion 節の LandFade。サーバーを止めるまで続く。確認用）
 local landFadeOverride: number? = nil
+-- サーバーで倒れるモーションの読み込みを始めたか
+local taoreYomikomi = false
 -- 攻撃トークン。下忍はモデルの名前、プレイヤーは UserId の文字列で引く
 local tokens = KogekiToken.new()
 -- 最後に考えたときの、プレイヤーのキーごとの攻撃トークンの候補（窓口の DumpKogekiToken で出す）
@@ -1186,7 +1188,7 @@ local function playReaction(rig: Rig, item: string?)
 	track.Priority = MOTION_PRIORITIES[Motions.geninPriorityOf(item)]
 	MotionPlayer.play(track, {
 		source = Motions.geninSourceOf(item, bodyOf(rig)),
-		duration = if item == "Taore" then Config.EnemyReaction.TaoreByo else nil,
+		duration = Config.EnemyReaction.TaoreByo[item],
 		fade = fade,
 		looped = false,
 		hold = true,
@@ -2384,7 +2386,13 @@ local function createBody(template: Template): Model
 	}
 	-- 骨の体は、骨を持つ部品（char1）も覚える（壊されていないかを見る。#142）
 	local part = if template.karada then model:FindFirstChild(Karada.PART) :: BasePart? else nil
-	rigs[model] = { template = template, humanoid = humanoid, root = root, part = part, uses = 0, motion = motion }
+	local rig: Rig = { template = template, humanoid = humanoid, root = root, part = part, uses = 0, motion = motion }
+	rigs[model] = rig
+	-- 倒れるモーションを先に読み込む。読み込む前のトラックは長さが 0 で、最初に倒した体の区間が飛ぶ（#142）。読み込みはアセットごとに 1 回でよい
+	if part and not taoreYomikomi then
+		taoreYomikomi = true
+		trackFor(rig, "Taore")
+	end
 	-- 体を壊したら、読み込んだトラックを手放す
 	model.Destroying:Once(function()
 		table.clear(motion.tracks)

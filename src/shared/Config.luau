@@ -573,7 +573,7 @@ export type EnemyReactionSection = {
 	Flinch: number,
 	Down: number,
 	GetUp: number,
-	TaoreByo: number,
+	TaoreByo: { [string]: number },
 	TaoreAge: number,
 	TaoreAgeByo: number,
 	JoninScale: number,
@@ -3977,10 +3977,11 @@ local Config: Config = {
 		Flinch = 0.35, -- 下忍が地上でのけぞって、動けず攻撃もしない秒数（上忍と首領は Hirumi 節）
 		Down = 1, -- 着地してから起き上がり始めるまでの秒数
 		GetUp = 0.5, -- 起き上がりの秒数
-		-- 倒された骨の体を倒れるモーション（Motions.BoneGeninSources の Taore）で倒す秒数（#142 の PM判断 2026-11-02 16:12。撃破のテンポを
-		-- 落とさない長さ。この長さで、頭が立った高さから地面まで約 0.35 秒で落ちる）。モーションの寝姿は腰と頭の骨が地面の約 0.37 下、
-		-- 足が約 0.6 下へ入るので（2026-11-02 の Studio）、TaoreAgeByo 秒で、立っているときの高さの TaoreAge の割合だけ体を上げる
-		TaoreByo = 0.7,
+		-- 倒された骨の体を倒れるモーション（Motions.BoneGeninSources の Taore・TaoreChakuchi）で倒す秒数（項目ごと。#142 の PM判断
+		-- 2026-11-02 16:12。撃破のテンポを落とさない長さ。立ったまま倒れると頭が地面まで約 0.35 秒、着地して倒れると約 0.15 秒で落ちる）。
+		-- モーションの寝姿は腰と頭の骨が地面の約 0.37 下、足が約 0.6 下へ入るので（2026-11-02 の Studio）、TaoreAgeByo 秒で、
+		-- 立っているときの高さの TaoreAge の割合だけ体を上げる
+		TaoreByo = { Taore = 0.7, TaoreChakuchi = 0.48 },
 		TaoreAge = 0.25,
 		TaoreAgeByo = 0.35,
 		JoninScale = 0.5, -- 上忍の吹き飛び・打ち上げ・浮かせ直しの初速に掛ける倍率（飛ぶ距離は下忍の 0.25 倍）

@@ -1903,7 +1903,7 @@ local SNAPSHOT = {
 		Flinch = 0.35,
 		Down = 1,
 		GetUp = 0.5,
-		TaoreByo = 0.7,
+		TaoreByo = { Taore = 0.7, TaoreChakuchi = 0.48 },
 		TaoreAge = 0.25,
 		TaoreAgeByo = 0.35,
 		JoninScale = 0.5,
