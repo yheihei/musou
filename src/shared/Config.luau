@@ -371,6 +371,16 @@ export type KamaeSection = {
 	StopSpeed: number,
 }
 
+export type TemaeTomeiSection = {
+	Yuko: boolean,
+	Kin: number,
+	En: number,
+	Mae: number,
+	Tomeido: number,
+	Hayasa: number,
+	Kankaku: number,
+}
+
 export type KameraYureSection = {
 	Bukishu: { [string]: KameraYureDef },
 	Nagasa: number,
@@ -1512,6 +1522,7 @@ export type Config = {
 	Hitbox: HitboxSection,
 	Hibana: HibanaSection,
 	KameraYure: KameraYureSection,
+	TemaeTomei: TemaeTomeiSection,
 	Kamae: KamaeSection,
 	Furinuki: FurinukiSection,
 	Genin: EnemySection,
@@ -3295,6 +3306,19 @@ local Config: Config = {
 		FadeHashiri = 0.15,
 		MoveSpeed = 3,
 		StopSpeed = 1.5,
+	},
+
+	-- カメラのすぐ手前の下忍を自分の画面でだけ薄くする（#179。TemaeTomei.luau）。カメラはプレイヤーから約 13.4 スタッド。
+	-- プレイヤーより Mae 以上手前で、カメラから Kin で Tomeido まで、En で 0 まで薄い。Hayasa は 1 秒に変わる薄さ、Kankaku は
+	-- 探し直す秒。画で決めた見た目の値で、遊んで確かめた値ではない
+	TemaeTomei = {
+		Yuko = true,
+		Kin = 7,
+		En = 11,
+		Mae = 2,
+		Tomeido = 0.8,
+		Hayasa = 4,
+		Kankaku = 0.1,
 	},
 
 	-- 攻撃を当てたときのカメラの揺れ（#141 の PM判断 2026-11-01 16:07「金鬼は重さ」）。当てた本人の画面だけで、形は

@@ -45,6 +45,7 @@ local KotaiFukaController = require(Controllers:WaitForChild("KotaiFukaControlle
 local NageShurikenController = require(Controllers:WaitForChild("NageShurikenController"))
 local HibanaController = require(Controllers:WaitForChild("HibanaController"))
 local KameraYureController = require(Controllers:WaitForChild("KameraYureController"))
+local TemaeTomeiController = require(Controllers:WaitForChild("TemaeTomeiController"))
 
 -- 入室直後の PartyState と特技と秘計の熟練度の記録を受け取るため、画面より先に始める
 PartyClient.start()
@@ -108,5 +109,7 @@ NageShurikenController.start()
 HibanaController.start()
 -- 重い武器を当てた本人のカメラを短く揺らす（KameraYure.luau）
 KameraYureController.start()
+-- カメラのすぐ手前の下忍を自分の画面でだけ薄くする（TemaeTomei.luau）
+TemaeTomeiController.start()
 -- 効果音を先に読み込み、最初に鳴らすときの遅れを無くす
 task.spawn(SoundPlayer.preload)

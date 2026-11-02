@@ -86,6 +86,26 @@ end
 
 local function registerDebugCommands()
 	DebugCommand.register(
+		"SetTemaeTomei",
+		"<on|off|default>",
+		"カメラのすぐ手前の下忍を薄くする処理（#179。クライアントの TemaeTomeiController）を切り替える。"
+			.. "default で Config の TemaeTomei 節の Yuko に戻す。テストプレイを止めれば消える",
+		function(value)
+			local text = string.lower(tostring(value))
+			if text == "default" then
+				workspace:SetAttribute("TemaeTomei", nil)
+			elseif text == "on" or text == "true" then
+				workspace:SetAttribute("TemaeTomei", true)
+			elseif text == "off" or text == "false" then
+				workspace:SetAttribute("TemaeTomei", false)
+			else
+				error("on か off か default を指定する")
+			end
+			return `TemaeTomei を {text} にした`
+		end
+	)
+
+	DebugCommand.register(
 		"DumpCameraView",
 		"<プレイヤー名>",
 		"サーバーが使うプレイヤーの視界（出どころ・最後に届いてからの秒数・カメラの位置と向き・縦の画角・横と縦の比・捨てた回数）を JSON で返す",
