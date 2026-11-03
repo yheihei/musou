@@ -137,12 +137,12 @@ test("借りる型紙は assets/karada にある（#143）", function()
 end)
 
 test(
-	"見た目を大きくするのは下忍の型紙を借りるキャラクターだけで、目安の 1.15〜1.25 の中（#143）",
+	"見た目を大きくするのは下忍の型紙を借りるキャラクターだけで、全高 3.85 の型紙がほかの将と同じ約 5 になる（#143）",
 	function()
 		for id, character in Characters.definitions do
 			local scale = JoninKarada.scaleOf(id)
 			if character.shiken then
-				expect(scale >= 1.15 and scale <= 1.25).toBe(true)
+				expect(math.abs(3.85 * scale - 5) < 0.01).toBe(true)
 			else
 				expect(scale).toBe(1)
 			end
@@ -156,7 +156,7 @@ test(
 	function()
 		local hipHeight = Config.Appearance.BoneHipHeight
 		local rootHeight = Config.Appearance.BoneRootSize[2]
-		for _, partHeight in { 5, 5 * Config.Appearance.ShikenKaradaScale } do
+		for _, partHeight in { 3.85, 3.85 * Config.Appearance.ShikenKaradaScale } do
 			local rootY = hipHeight + rootHeight / 2
 			local partY = rootY - Karada.rootLiftOf(partHeight, hipHeight, rootHeight)
 			expect(math.abs(partY - partHeight / 2) < 1e-6).toBe(true)
