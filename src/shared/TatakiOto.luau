@@ -3,8 +3,8 @@
 -- 値は Config.luau の TatakiOto 節にある。
 --
 -- - 敵将の型のうち Settchi の付いた型（JoninKotaiService）の、最初の判定の時刻に 1 回だけ鳴らす。逢魔刻の輪のように判定が続いても 1 打撃 1 回
--- - 素材を Roblox に登録するまで Id は nil で、登録済みの低い打撃音（Config.luau の TatakiOto 節の Daiyaku）で代える
--- - 登録の前でも、登録済みの別の音で鳴る時と回数を試せる（窓口の SetTatakiOtoShiken が、このモジュールの Attribute の ShikenId に書く）
+-- - Id を nil にすると、登録済みの低い打撃音（Config.luau の TatakiOto 節の Daiyaku）で代える
+-- - 登録済みの別の音で鳴る時と回数を試せる（窓口の SetTatakiOtoShiken が、このモジュールの Attribute の ShikenId に書く）
 
 local Kanki = require("./Kanki")
 

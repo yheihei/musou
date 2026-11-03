@@ -2725,6 +2725,7 @@ local SNAPSHOT = {
 		SerifuMatome = 4,
 	},
 	MusouOto = {
+		Id = 87007318225151,
 		Volume = 0.8,
 	},
 	Kanki = {

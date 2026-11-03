@@ -4,8 +4,8 @@
 --
 -- - プレイヤーの奥義（CombatService）と、敵将の型のうち MusouHatsudo の付いた型（JoninKotaiService）の出し始めに 1 回だけ鳴らす。
 --   当たるたびには鳴らさない。通常攻撃・秘計・命中の音は替えない
--- - 素材を Roblox に登録するまで Id は nil で、プレイヤーの奥義は今までの音（Sounds の Ougi）のまま、敵将の型は鳴らさない
--- - 登録の前でも、登録済みの別の音で鳴る時と回数を試せる（窓口の SetMusouOtoShiken が、このモジュールの Attribute の ShikenId に書く）
+-- - Id を nil にすると、プレイヤーの奥義は今までの音（Sounds の Ougi）に戻り、敵将の型は鳴らさない
+-- - 登録済みの別の音で鳴る時と回数を試せる（窓口の SetMusouOtoShiken が、このモジュールの Attribute の ShikenId に書く）
 
 local Kanki = require("./Kanki")
 
@@ -16,7 +16,7 @@ MusouOto.SOZAI = {
 	-- OtoLogic の公式ページの曲名
 	name = "シャキーン04-2（短）",
 	file = "Onoma-Syakiin04-2(Short).mp3",
-	-- 素材の長さ（秒）。鳴らし終えた Sound を消す時刻に使う
+	-- 素材の長さ（秒）。鳴らし終えた Sound を消す時刻に使う（登録した音の TimeLength は 2.13）
 	nagasa = 2.168,
 	source = "OtoLogic",
 	page = "https://otologic.jp/free/se/syakiin01.html",

@@ -17,10 +17,10 @@ test(
 	end
 )
 
-test("素材は本人の添付音で、登録の前は今までの音のまま（#138）", function()
+test("素材は本人の添付音で、登録したアセットを鳴らす（#138）", function()
 	expect(MusouOto.SOZAI.file).toBe("Onoma-Syakiin04-2(Short).mp3")
 	expect(MusouOto.SOZAI.license).toBe("CC BY 4.0")
-	expect(Config.MusouOto.Id).toBe(nil)
+	expect(Config.MusouOto.Id).toBe(87007318225151)
 	expect(Config.MusouOto.Volume > 0).toBe(true)
 end)
 

@@ -6617,15 +6617,17 @@ local Config: Config = {
 	-- 登録したアセット ID で、登録するまで nil（プレイヤーの奥義は今までの音のまま、敵将の型は鳴らさない）。変えたら Config.spec.luau の
 	-- スナップショットにも同じ値を書く。Volume は今までの奥義の音（Sound 節の Volume の Ougi）と同じで、聞いて決めた値ではない
 	MusouOto = {
-		Id = nil,
+		-- 2026-11-04 に本人の依頼で登録（yhei_hei。Onoma-Syakiin04-2(Short)）
+		Id = 87007318225151,
 		Volume = 0.8,
 	},
 
 	-- 棍棒の接地音（#138 の PM判断 2026-11-04 07:34。TatakiOto.luau）。Id は本人の添付音 Cannon01-1.mp3 を Roblox に登録したアセット ID で、
-	-- 登録するまで nil（Daiyaku の登録済みの音で代える）。Hajime は素材の頭の無音を飛ばす秒（2026-11-04 に ffmpeg の RMS で測った。0.05 秒から音が立つ）。
+	-- nil にすると Daiyaku の登録済みの音で代える。Hajime は素材の頭の無音を飛ばす秒（2026-11-04 に ffmpeg の RMS で測った。0.05 秒から音が立つ）。
 	-- 音量は無双の発動音と同じ仮の値で、本物の音はまだ誰も聞いていない
 	TatakiOto = {
-		Id = nil,
+		-- 2026-11-04 に本人の依頼で登録（yhei_hei。Cannon01-1）
+		Id = 80194997072859,
 		Volume = 0.8,
 		Hajime = 0.04,
 		Daiyaku = "ZanbatoHit",

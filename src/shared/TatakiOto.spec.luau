@@ -15,11 +15,14 @@ test(
 	end
 )
 
-test("素材は本人の添付音で、登録の前は登録済みの打撃音で代える（#138）", function()
-	expect(TatakiOto.SOZAI.file).toBe("Cannon01-1.mp3")
-	expect(Config.TatakiOto.Id).toBe(nil)
-	expect(Sounds.get(Config.TatakiOto.Daiyaku) ~= nil).toBe(true)
-end)
+test(
+	"素材は本人の添付音で、登録したアセットを鳴らす。代わりの音も登録表にある（#138）",
+	function()
+		expect(TatakiOto.SOZAI.file).toBe("Cannon01-1.mp3")
+		expect(Config.TatakiOto.Id).toBe(80194997072859)
+		expect(Sounds.get(Config.TatakiOto.Daiyaku) ~= nil).toBe(true)
+	end
+)
 
 test("接地音を鳴らす型は棍棒を地面へ叩きつける 6 つだけ（#138）", function()
 	local kojin = Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
