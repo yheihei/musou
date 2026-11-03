@@ -2989,6 +2989,7 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.EnemyReaction.Seni = Config.EnemyReaction.Seni
 	-- 待機の姿と打つ瞬間の顔（#143 #108 の PM判断 2026-11-04 07:34）
 	SNAPSHOT.Taiki = Config.Taiki
+	SNAPSHOT.Settchi = Config.Settchi
 	SNAPSHOT.Appearance.BoneKaoUchi = Config.Appearance.BoneKaoUchi
 	expect(Config).toEqual(SNAPSHOT)
 	-- 確かめるために消した毒を戻す

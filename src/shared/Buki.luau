@@ -61,6 +61,9 @@ Buki.bukishuOf = {
 	Gyuto = "Zanbato",
 } :: { [string]: string }
 
+-- 棍棒の握り（Grip）から先までの距離（スタッド。assets/weapons/Club の Grip から Bo4 の端まで）
+Buki.CLUB_SAKI = 4.82
+
 -- 武器を握る向きの値。taoshi は切っ先を指の向きから親指の向きへ倒す角度（度）、ichi は手の骨から握る位置までの指の向きの距離
 export type BoneNigiri = {
 	taoshi: number,

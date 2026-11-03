@@ -1433,7 +1433,13 @@ local function kusariWo(kotai: Kotai, entry: Kata.Entry, attackSpeed: number, fu
 	if furi and entry.def.Omagatoki then
 		return
 	end
-	if not entry.def.Kusari and not entry.def.Hitomi and not entry.def.Kyojin and not entry.def.Omagatoki then
+	if
+		not entry.def.Kusari
+		and not entry.def.Hitomi
+		and not entry.def.Kyojin
+		and not entry.def.Omagatoki
+		and not entry.def.Settchi
+	then
 		return
 	end
 	local model = kotai.model

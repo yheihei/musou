@@ -1911,6 +1911,7 @@ export type Config = {
 	TatakiOto: TatakiOtoSection,
 	KataOto: KataOtoSection,
 	Taiki: TaikiSection,
+	Settchi: { Mae: number, Ato: number, Modori: number, Uki: number },
 	GekihaEnshutsu: GekihaEnshutsuSection,
 	DaiEnshutsu: DaiEnshutsuSection,
 	Sumiobi: SumiobiSection,
@@ -3750,7 +3751,7 @@ local Config: Config = {
 					Ude = { 0.42, -0.9, 0 },
 					Hiji = { 0.25, -0.9, 0.35 },
 					Te = { 0.25, -0.9, 0.3 },
-					Buki = { 0.4, -0.35, 0.85 },
+					Buki = { 0.42, -0.22, 0.88 },
 				},
 				HidariAshi = { Oku = { -0.62, 0.28 }, Tsumasaki = -18 },
 				MigiAshi = { Oku = { 0.62, -0.2 }, Tsumasaki = 22 },
@@ -3765,7 +3766,7 @@ local Config: Config = {
 					Ude = { 0.42, -0.9, 0 },
 					Hiji = { 0.25, -0.9, 0.35 },
 					Te = { 0.25, -0.9, 0.3 },
-					Buki = { 0.4, -0.35, 0.85 },
+					Buki = { 0.42, -0.22, 0.88 },
 				},
 				HidariAshi = { Oku = { -0.62, 0.28 }, Tsumasaki = -18 },
 				MigiAshi = { Oku = { 0.62, -0.2 }, Tsumasaki = 22 },
@@ -6627,6 +6628,15 @@ local Config: Config = {
 		Volume = 0.8,
 		Hajime = 0.04,
 		Daiyaku = "ZanbatoHit",
+	},
+
+	-- 叩きつける型で棍棒の先を地面へ届かせる（Settchi.luau と SettchiController。#108 の PM判断 2026-11-04 07:34。見た目の仮の値で、判定には関係しない）。
+	-- Mae は判定の前に手首を回し始める秒、Ato は保つ秒、Modori は戻す秒、Uki は棍棒の先の中心を地面から浮かせる高さ（先の太さの半分）
+	Settchi = {
+		Mae = 0.08,
+		Ato = 0.3,
+		Modori = 0.25,
+		Uki = 0.35,
 	},
 
 	-- 敵将の型の当たりの音（KataOto.luau。#138）。AtariKankaku は 1 体の型が続けて当てたときに当たりの音を鳴らす最短の秒。
