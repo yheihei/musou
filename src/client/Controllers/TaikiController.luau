@@ -218,7 +218,9 @@ local function actionNoOmomi(animator: Animator?): number
 	end
 	local omomi = 0
 	for _, track in animator:GetPlayingAnimationTracks() do
-		if track.Priority.Value >= Enum.AnimationPriority.Action.Value then
+		-- 標準の Animate の待機と移動の優先度は Core で、Value は Action より大きい（1000）
+		local priority = track.Priority
+		if priority ~= Enum.AnimationPriority.Core and priority.Value >= Enum.AnimationPriority.Action.Value then
 			omomi += track.WeightCurrent
 		end
 	end
