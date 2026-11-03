@@ -5819,10 +5819,10 @@ local Config: Config = {
 		BoneKaoAge = { Kakudo = { Karma = 20, Jin = 20, Aun = 20, Atoza = 20 }, Neru = 0.3, Tatsu = 0.6, Byo = 0.15 },
 		-- 試験の上忍と首領（Characters の shiken。人選が決まるまでの仮。#143）の骨の体（決まりは JoninKarada.luau）。
 		-- ShikenKarada は軍ごとに借りる下忍の型紙の ID（同じキャラクターがステージによって別の軍に付くので、軍で決める）。
-		-- ShikenKaradaScale は、下忍の群れに紛れないよう見た目を大きくする倍率（KaradaService.scaleBody）。借りる型紙の全高 3.85 を、
-		-- ほかの上忍と首領と同じ全高 5 にする
+		-- ShikenKaradaScale は、下忍の群れに紛れないよう見た目を大きくする倍率（KaradaService.scaleBody）。目安 1.15〜1.25 の
+		-- 真ん中で決めた仮の値で、Studio で未確認
 		ShikenKarada = { Tekigun = "GeninFuma", Mikatagun = "GeninIga" },
-		ShikenKaradaScale = 1.3,
+		ShikenKaradaScale = 1.2,
 		-- 骨の体の上忍と首領の個体（JoninKotaiService。#143）の待機と移動のモーションと歩き（決まりは JoninKarada.luau）。
 		-- NPC の体では Animate が動かないので、サーバーが Ninja パックの待機と走りを体の水平の速さで選んで流す。
 		-- MoveThreshold（この速さ（スタッド/秒）を超えたら走り）と RunSpeed（走りを等速で流したときに見合う歩く速さ）は
