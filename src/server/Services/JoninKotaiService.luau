@@ -186,6 +186,7 @@ local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
 local Fumikomi = require(ReplicatedStorage.Shared.Fumikomi)
 local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
 local Kata = require(ReplicatedStorage.Shared.Kata)
+local KataOto = require(ReplicatedStorage.Shared.KataOto)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local Kusari = require(ReplicatedStorage.Shared.Kusari)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
@@ -194,7 +195,9 @@ local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
+local Kanki = require(ReplicatedStorage.Shared.Kanki)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local TatakiOto = require(ReplicatedStorage.Shared.TatakiOto)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Tanki = require(ReplicatedStorage.Shared.Tanki)
@@ -326,6 +329,8 @@ type Kotai = {
 	body: Hanno.Body,
 	-- 倒れて消えるのを待っているか
 	dying: boolean,
+	-- プレイヤーへの当たりの音を最後に鳴らした時刻（os.clock。KataOto.luau）
+	atariOtoAt: number,
 	-- 体力バーに出している残りの割合
 	barRate: number?,
 	-- 狙っている相手（Aite の候補の ref）
@@ -548,7 +553,10 @@ local MEMBER_AITE: Aite = {
 			return nil
 		end
 		local player = ref :: Player
-		local outcome = DamageService.damage(player, { origin = origin, power = power, reaction = hit.Reaction })
+		local outcome = DamageService.damage(
+			player,
+			{ origin = origin, power = power, reaction = hit.Reaction, tsuranuku = hit.Tsuranuku }
+		)
 		if not outcome then
 			return nil
 		end
@@ -933,6 +941,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		body = Hanno.newBody(model, humanoid, root, {
 			scale = reaction.JoninScale,
 			taore = hone ~= nil,
+			seni = hone ~= nil,
 			-- 地上の通常の当たりでは、のけぞりの窓でのけぞるか踏ん張るかを決める（#99 の PM判断 2026-10-30）
 			hirumi = if jonin.shuryo then Config.Hirumi.Shuryo else Config.Hirumi.Jonin,
 			-- のけぞったら小さく押し戻す（#99 の PM判断 2026-10-23）
@@ -952,6 +961,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 				else nil,
 		}),
 		dying = false,
+		atariOtoAt = -math.huge,
 		barRate = nil,
 		target = nil,
 		lastAttacker = nil,
@@ -1187,9 +1197,17 @@ local function honeStep(kotai: Kotai, ido: Ido, dt: number, now: number)
 end
 
 -- 予備動作が明けたら、型を振る音を鳴らす（型をやめていたら鳴らさない）
-local function swing(kotai: Kotai, run: Run)
+local function swing(kotai: Kotai, run: Run, saigo: boolean)
 	if kotai.run == run then
-		SoundPlayer.playAt("Swing", kotai.root)
+		local oto = KataOto.furiOf(run.entry.def, saigo)
+		SoundPlayer.playAt(oto.Sound, kotai.root, oto.Volume)
+	end
+end
+
+-- 棍棒が地面に届いた音（#138）。型をやめていたら鳴らさない
+local function tatakiOto(kotai: Kotai, run: Run)
+	if kotai.run == run then
+		SoundPlayer.playTataki(kotai.root)
 	end
 end
 
@@ -1216,6 +1234,19 @@ local function applyHit(
 		return nil
 	end
 	local result = aite.hit(ref, origin, power, hit)
+	-- プレイヤーに当たった音（#138）。下忍への当たりは hitKarada が鳴らす。続けて当たっても鳴らしすぎない
+	local atari = KataOto.atariOf(kotai.run and kotai.run.entry.def)
+	if result and result.result == "Hit" and atari and ref:IsA("Player") then
+		local now = os.clock()
+		if now - kotai.atariOtoAt >= Config.KataOto.AtariKankaku then
+			kotai.atariOtoAt = now
+			local character = (ref :: Player).Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				SoundPlayer.playAt(atari.Sound, root, atari.Volume)
+			end
+		end
+	end
 	if result then
 		kotai.lastHit = {
 			kata = kataId,
@@ -1535,10 +1566,15 @@ local function startRun(
 		SoundPlayer.playMusouHatsudo(kotai.root)
 	end
 	run.track = playMotion(kotai, entry.id, duration, timeline)
-	for _, at in KogekiYotei.timesOf(timeline) do
-		task.delay(at, swing, kotai, run)
+	local furiTimes = KogekiYotei.timesOf(timeline)
+	for index, at in furiTimes do
+		task.delay(at, swing, kotai, run, index == #furiTimes)
 	end
-	for _, scheduled in ActionState.hits(timeline) do
+	local scheduledHits = ActionState.hits(timeline)
+	if entry.def.Settchi and scheduledHits[1] then
+		task.delay(scheduledHits[1].at, tatakiOto, kotai, run)
+	end
+	for _, scheduled in scheduledHits do
 		task.delay(scheduled.at, fireHit, kotai, run, scheduled.hit, aite)
 	end
 	kataStartedEvent:Fire(kotai.id, entry.id)
@@ -2155,6 +2191,7 @@ local function onDamaged(id: string, _amount: number, hit: JoninService.Hit?, at
 		local kekka = Hanno.react(kotai.body, hit, now, isNoFlinch(id) or yoke, {
 			taeru = taeruMade ~= nil and now < taeruMade,
 			oshiDake = hit.dakeIfBusy == true,
+			tsuranuku = hit.tsuranuku,
 		})
 		if Hanno.busy(kotai.body, now) then
 			cancelRun(kotai, now)
@@ -2330,6 +2367,25 @@ local function kataIds(): { string }
 end
 
 local function registerDebugCommands()
+	DebugCommand.register(
+		"SetTatakiOtoShiken",
+		"<アセット ID|off>",
+		"棍棒の接地音の代わりに、登録済みの別の音を試す（素材を登録する前に、鳴る時と回数を確かめる用。LogSound true で [Sound] TatakiSettchi の行が出る）。"
+			.. "off で試すのをやめる（テストプレイを止めれば消える）",
+		function(value)
+			local module = ReplicatedStorage.Shared.TatakiOto
+			local id = tonumber(value)
+			if value == "off" or value == false or id == 0 then
+				module:SetAttribute(TatakiOto.SHIKEN_ATTRIBUTE, nil)
+				return `接地音の代わりの音をやめた（素材 {tostring(Config.TatakiOto.Id)}、無ければ {Config.TatakiOto.Daiyaku}）`
+			end
+			if not Kanki.isAssetId(id) then
+				error("アセット ID は 1 以上の整数か off で指定する", 0)
+			end
+			module:SetAttribute(TatakiOto.SHIKEN_ATTRIBUTE, id)
+			return `棍棒の接地音の代わりに {id} を鳴らす`
+		end
+	)
 	DebugCommand.register(
 		"DumpJoninKotai",
 		"",

@@ -644,7 +644,9 @@ test(
 		expect(Kata.timelineOf(KARMA.KarmaHitomi, hayasa).Startup >= 1 - 1e-6).toBe(true)
 		-- 無双は普段もたまに選ばれる（重みと待ちは Hamari.spec.luau）。のけぞらない当たりで、受けながら歩いて出られる
 		expect(KARMA.KarmaMusou.Machi :: number >= 40).toBe(true)
-		expect(KARMA.KarmaMusou.Hits[1].Reaction).toBe("None")
+		expect(KARMA.KarmaMusou.Hits[1].Reaction).toBe("Flinch")
+		expect(KARMA.KarmaMusou.Hits[1].Tsuranuku).toBe(true)
+		expect((KARMA.KarmaMusou.Hits[1].Saigo :: any).Reaction).toBe("Knockback")
 		-- 回す型は判定の終わりまで予兆を残す
 		expect(KARMA.KarmaMawashi.YochoNokoru).toBe(true)
 		expect(KARMA.KarmaMusou.YochoNokoru).toBe(true)

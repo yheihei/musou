@@ -51,24 +51,26 @@ local PROJECTILE_SIZE = Vector3.new(1.4, 0.2, 1.4)
 -- 予備動作で地面に描く判定の範囲の板の厚み・地面から浮かせる高さ（スタッド）・透明度
 local AREA_THICKNESS = 0.2
 local AREA_LIFT = 0.15
-local AREA_TRANSPARENCY = 0.55
+local AREA_TRANSPARENCY = 0.76
 -- 敵軍の型の予備動作の範囲に重ねて体の手前にも描く面の透明度（#108。群れの陰でも範囲が読めるように。見た目の値）
-local AREA_ZENMEN_TRANSPARENCY = 0.72
+local AREA_ZENMEN_TRANSPARENCY = 0.88
 -- 判定が出ている間に薄くした範囲の透明度（#108）
-local AREA_USUKU_TRANSPARENCY = 0.82
-local AREA_USUKU_ZENMEN_TRANSPARENCY = 0.93
+local AREA_USUKU_TRANSPARENCY = 0.9
+local AREA_USUKU_ZENMEN_TRANSPARENCY = 0.96
 -- 予備動作で扇の範囲を描く棒の間隔（度）と太さ（スタッド）
 local AREA_STEP = 10
 local AREA_BAR_WIDTH = 0.5
 -- 順に広がる輪の予兆（#108）。後の輪ほど薄くする透明度の差と、外周の線の細かさ（1 スタッドの画素）・太さ（画素）・明るさ・色へ混ぜる白の割合。
 -- 線は夕闇の中でも輪の境目が読めるよう、光の影響を受けない SurfaceGui で描く（見た目の値）
-local AREA_WA_JUN_USUKU = 0.12
+local AREA_WA_JUN_USUKU = 0.05
 local AREA_WA_FUCHI_PPS = 8
 local AREA_WA_FUCHI_FUTOSA = 6
 local AREA_WA_FUCHI_AKARUSA = 2
 local AREA_WA_FUCHI_SHIRO = 0.45
 -- 予備動作で光らせる体の塗りの透明度
-local GLOW_FILL_TRANSPARENCY = 0.45
+local GLOW_FILL_TRANSPARENCY = 0.72
+-- 予備動作で光らせる体の輪郭の透明度（#108 の PM判断 2026-11-04 07:34「赤黄予兆は薄く控えめに」）
+local GLOW_OUTLINE_TRANSPARENCY = 0.35
 -- 気絶の光の色と、火花を出す体の中心からの高さ（#108）
 local KIZETSU_COLOR = Color3.fromRGB(230, 40, 70)
 local KIZETSU_TAKASA = 3.6
@@ -346,6 +348,27 @@ local function waNoIta(
 	return dai
 end
 
+-- 板の外周に線を付ける（箱と直線の範囲。#108 の PM判断 2026-11-04 07:34。面を薄くした分、線で範囲を読ませる）。板と一緒に消える
+local function fuchiWoTsukeru(part: BasePart, color: Color3)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = AREA_WA_FUCHI_PPS
+	gui.LightInfluence = 0
+	gui.Brightness = AREA_WA_FUCHI_AKARUSA
+	gui.Adornee = part
+	gui.Parent = part
+	local waku = Instance.new("Frame")
+	waku.Size = UDim2.fromScale(1, 1)
+	waku.BackgroundTransparency = 1
+	waku.Parent = gui
+	local sen = Instance.new("UIStroke")
+	sen.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	sen.Thickness = AREA_WA_FUCHI_FUTOSA
+	sen.Color = color:Lerp(Color3.new(1, 1, 1), AREA_WA_FUCHI_SHIRO)
+	sen.Parent = waku
+end
+
 -- 判定の範囲を地面に描く（上忍と首領の型の予備動作）。高さ groundY の地面に薄い板で描き、lifetime 秒で消す。
 -- 箱と直線は前へ延びる板、球と周り全体の扇は円板、扇は原点から放射状の棒、穴のある輪は輪の面で描く。描いた板を返す。
 -- junban（0 から）は順に広がる輪の何番目か。外周の線を付け、後の輪ほど薄くして、順番と境目を読ませる（#108）
@@ -368,10 +391,9 @@ function Vfx.area(
 		local size = Vector3.new(width, AREA_THICKNESS, length)
 		table.insert(parts, plate(size, CFrame.lookAt(middle, middle + direction), color, lifetime))
 	end
+	-- 円板。面を薄くした分、外周の線で範囲を読ませる（#108 の PM判断 2026-11-04 07:34）
 	local function disc(radius: number)
-		local size = Vector3.new(AREA_THICKNESS, radius * 2, radius * 2)
-		local cframe = CFrame.new(center) * CFrame.Angles(0, 0, math.rad(90))
-		table.insert(parts, plate(size, cframe, color, lifetime, Enum.PartType.Cylinder))
+		table.insert(parts, waNoIta(center, 0, radius, color, lifetime, temaeNimo == true, 0))
 	end
 	-- 原点の周りの from 度から to 度まで、inner から outer までの棒を並べる
 	local function spokes(from: number, to: number, inner: number, outer: number)
@@ -386,8 +408,10 @@ function Vfx.area(
 
 	if shape.kind == "Box" then
 		strip(center, forward, shape.range, shape.width)
+		fuchiWoTsukeru(parts[#parts], color)
 	elseif shape.kind == "Line" then
 		strip(center, forward, shape.length, shape.width)
+		fuchiWoTsukeru(parts[#parts], color)
 	elseif shape.kind == "Ring" then
 		if shape.inner > 0 or junban then
 			return { waNoIta(center, shape.inner, shape.outer, color, lifetime, temaeNimo == true, junban or 0) }
@@ -399,7 +423,12 @@ function Vfx.area(
 		-- 球と、周り全体の扇
 		disc(shape.radius)
 	end
-	if temaeNimo then
+	if
+		temaeNimo
+		and shape.kind ~= "Sphere"
+		and not (shape.kind == "Sector" and shape.angle >= 360)
+		and shape.kind ~= "Ring"
+	then
 		for _, part in parts do
 			zenmen(part :: Part, color)
 		end
@@ -430,7 +459,7 @@ function Vfx.glow(model: Model, color: Color3, lifetime: number): Highlight
 	highlight.FillColor = color
 	highlight.FillTransparency = GLOW_FILL_TRANSPARENCY
 	highlight.OutlineColor = color
-	highlight.OutlineTransparency = 0
+	highlight.OutlineTransparency = GLOW_OUTLINE_TRANSPARENCY
 	highlight.Parent = model
 	Debris:AddItem(highlight, lifetime)
 	return highlight

@@ -318,6 +318,21 @@ test("のけぞりの攻撃はのけぞりを始め、明けてからしばら�
 	expect(after.action).toBe("Flinch")
 end)
 
+test(
+	"のけぞらない間を貫く攻撃はのけぞらせ、無敵・ガード・鬼神化は貫かない（#108）",
+	function()
+		local tsuranuku: Damage.Attack = { origin = ORIGIN, power = 10, reaction = "Flinch", tsuranuku = true }
+		local during = Damage.resolve(defender({ flinchImmuneUntil = 20 }), tsuranuku, 10)
+		expect(during.action).toBe("Flinch")
+		expect(during.flinchImmuneUntil > 20 - 10).toBe(true)
+		expect(Damage.resolve(defender({ invulnerableUntil = 20 }), tsuranuku, 10).action).toBe(nil)
+		expect(Damage.resolve(defender({ forceField = true }), tsuranuku, 10).action).toBe(nil)
+		local kishin = Damage.resolve(defender({ noFlinch = true, flinchImmuneUntil = 20 }), tsuranuku, 10)
+		expect(kishin.action).toBe(nil)
+		expect(kishin.funbari).toBe(true)
+	end
+)
+
 test("吹き飛びと打ち上げはダウンにし、起き上がった後まで無敵にする", function()
 	for _, reaction in { "Knockback", "Launch" } :: { Damage.Reaction } do
 		local outcome = Damage.resolve(defender(), attack(10, reaction), 10)

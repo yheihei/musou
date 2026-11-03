@@ -249,13 +249,28 @@ export type ScheduledHit = {
 	hit: Config.HitDef,
 }
 
--- 判定を、行動の開始から出るまでの秒数と組にして、出る順に並べる。繰り返す判定は回数だけ並べる
+-- 判定の最後の回に出す判定。Saigo があれば反応を替えた写しを返す（無双の最終段。#108）。Saigo の吹き飛びは Tsuranuku を持たない
+local function saigoOf(hit: Config.HitDef): Config.HitDef
+	local saigo = hit.Saigo
+	if not saigo then
+		return hit
+	end
+	local copy = table.clone(hit)
+	copy.Reaction = saigo.Reaction
+	copy.Knockback = saigo.Knockback
+	copy.Tsuranuku = nil
+	copy.Saigo = nil
+	return copy
+end
+
+-- 判定を、行動の開始から出るまでの秒数と組にして、出る順に並べる。繰り返す判定は回数だけ並べる（Saigo の付いた判定は、最後の回の反応を替える）
 function ActionState.hits(timeline: Timeline): { ScheduledHit }
 	local list: { ScheduledHit } = {}
 	for _, hit in timeline.Hits or {} do
-		for index = 1, hit.Repeat or 1 do
+		local kaisu = hit.Repeat or 1
+		for index = 1, kaisu do
 			local at = timeline.Startup + (hit.Delay or 0) + (index - 1) * (hit.Interval or 0)
-			table.insert(list, { at = at, hit = hit })
+			table.insert(list, { at = at, hit = if index == kaisu then saigoOf(hit) else hit })
 		end
 	end
 	table.sort(list, function(a, b)

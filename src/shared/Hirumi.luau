@@ -74,12 +74,13 @@ function Hirumi.tsuzuku(params: Params, jotai: Jotai, now: number): boolean
 end
 
 -- 時刻 now に地上でのけぞりの攻撃を受けたときの決め方。taeru は明示的に耐える間（耐える型・踏ん張る間に出し始めた型）か
-function Hirumi.kimeru(params: Params, jotai: Jotai, now: number, taeru: boolean): Kekka
+function Hirumi.kimeru(params: Params, jotai: Jotai, now: number, taeru: boolean, tsuranuku: boolean?): Kekka
 	local tsugi = table.clone(jotai)
 	if taeru then
 		return { kimekata = "Taeru", akeru = nil, taiseiHajime = false, jotai = tsugi }
 	end
-	if Hirumi.taiseiChu(jotai, now) then
+	-- 踏ん張る間を貫く攻撃（無双。#108）は、踏ん張る間でものけぞらせる。耐える型（taeru）は貫かない
+	if Hirumi.taiseiChu(jotai, now) and not tsuranuku then
 		return { kimekata = "Taisei", akeru = nil, taiseiHajime = false, jotai = tsugi }
 	end
 	if not Hirumi.tsuzuku(params, jotai, now) then

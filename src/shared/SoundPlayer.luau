@@ -9,6 +9,7 @@
 -- - Config.luau の Sound 節の Hajime にある効果音は、素材の途中（Sounds.hajimeOf の秒）から鳴らす。playAt は Sound を作るときに
 --   TimePosition に入れ（Play は最後に書いた TimePosition から鳴らす）、playUi は使い回す Sound を毎回その位置に戻して Play で鳴らす
 -- - 無双乱舞の発動音（MusouOto.luau）は登録表に入れず、playMusouHatsudo で鳴らす。素材が無ければ鳴らさず false を返す（#138）
+-- - 棍棒の接地音（TatakiOto.luau）も登録表に入れず、playTataki で鳴らす。素材が無ければ登録済みの音で代える（#138）
 -- - setLogging(true) の間は、鳴らした効果音を [Sound] の行でコンソールに出す（テストプレイでは音を聞けないので、確認用）。
 --   切り替えはこのモジュールの Attribute の Log に書き、サーバーから書けばクライアントにも複製される
 
@@ -20,6 +21,7 @@ local SoundService = game:GetService("SoundService")
 local Config = require("./Config")
 local MusouOto = require("./MusouOto")
 local Sounds = require("./Sounds")
+local TatakiOto = require("./TatakiOto")
 
 local SoundPlayer = {}
 
@@ -94,13 +96,17 @@ local function narasu(name: string, sound: Sound, lifetime: number, where: BaseP
 	log(name, place)
 end
 
--- 効果音 name を where（パーツか位置）で鳴らす。サーバーから呼ぶと全員に聞こえる
-function SoundPlayer.playAt(name: string, where: BasePart | Vector3)
+-- 効果音 name を where（パーツか位置）で鳴らす。サーバーから呼ぶと全員に聞こえる。volume を渡すと、登録表の音量の代わりにそれで鳴らす
+function SoundPlayer.playAt(name: string, where: BasePart | Vector3, volume: number?)
 	local definition = definitionOf(name)
 	if not definition then
 		return
 	end
-	narasu(name, create(name, definition), definition.duration + CLEANUP_MARGIN, where)
+	local sound = create(name, definition)
+	if volume then
+		sound.Volume = volume
+	end
+	narasu(name, sound, definition.duration + CLEANUP_MARGIN, where)
 end
 
 -- 無双乱舞の発動音のアセット ID。試す音があればそれ、無ければ登録した素材。どちらも無ければ nil
@@ -120,6 +126,31 @@ function SoundPlayer.playMusouHatsudo(where: BasePart | Vector3): boolean
 	sound.Volume = Config.MusouOto.Volume
 	narasu(sound.Name, sound, MusouOto.SOZAI.nagasa + CLEANUP_MARGIN, where)
 	return true
+end
+
+-- 棍棒の接地音を where で鳴らす（TatakiOto.luau。#138）。サーバーから呼ぶと全員に聞こえる。素材か試す音が無ければ、登録済みの代わりの音を鳴らす。
+-- どちらもコンソールの行は TatakiSettchi で出す（鳴らした回数を数える）
+function SoundPlayer.playTataki(where: BasePart | Vector3)
+	local section = Config.TatakiOto
+	local id = TatakiOto.idOf(section.Id, script.Parent.TatakiOto:GetAttribute(TatakiOto.SHIKEN_ATTRIBUTE))
+	local sound = Instance.new("Sound")
+	sound.Name = "TatakiSettchi"
+	local lifetime = TatakiOto.SOZAI.nagasa + CLEANUP_MARGIN
+	if id then
+		sound.SoundId = `rbxassetid://{id}`
+		sound.Volume = section.Volume
+		sound.TimePosition = section.Hajime
+	else
+		local definition = definitionOf(section.Daiyaku)
+		if not definition then
+			sound:Destroy()
+			return
+		end
+		sound.SoundId = `rbxassetid://{definition.id}`
+		sound.Volume = Config.Sound.Volume[section.Daiyaku] or 0.5
+		lifetime = definition.duration + CLEANUP_MARGIN
+	end
+	narasu(sound.Name, sound, lifetime, where)
 end
 
 local function localSound(name: string): Sound?

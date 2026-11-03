@@ -153,6 +153,8 @@ export type Hit = {
 	origin: Vector3,
 	-- 技の吹き飛ばす強さ（Config.luau の HitDef の Knockback）
 	force: number,
+	-- 踏ん張る間を貫いてのけぞらせるか（Config.luau の HitDef の Tsuranuku。#108）
+	tsuranuku: boolean?,
 	-- 届いたときに個体が飛んでいる・倒れている・起き上がる間なら、反応を足さずダメージだけにするか（下忍の体の斬り。#99 の
 	-- PM判断 2026-10-28。damaged は遅れて届くので、当てた時でなく届いた時の個体の状態で決める）
 	dakeIfBusy: boolean?,

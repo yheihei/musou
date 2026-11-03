@@ -44,6 +44,9 @@
 --   倒す（State の taore。#142 の PM判断 2026-11-02 16:12、本人「下忍がやられた時に急に倒れる」）。倒れた後の姿はモーションの
 --   終わりの姿で、モーションの寝姿が地面へ沈む分だけ、立っているときの高さの Config.luau の EnemyReaction 節の TaoreAge の割合まで
 --   体を上げる（TaoreAgeByo 秒かけて）
+-- - 骨の体の上忍と首領（Options の seni）は、生きたまま倒れて起きるとき、体の傾きを一度に変えない（#143 の PM判断 2026-11-04 07:34、本人
+--   「カルマやアトザ、アウン。ダウン時にいきなり倒れる」）。飛んでいる間は後ろへ傾け、着地から寝姿へ・寝姿から立つ姿へは Seni 節の秒で寄せる。
+--   はめの無双の起き上がり（okosu）は今までどおりすぐ立つ
 -- - 奈落に落ちたら、個体の onFell を呼ぶ（無ければ体力を 0 にしてモデルを消す）
 -- - 反応の最中は、近づくことも攻撃することもしない（busy で確かめる）
 -- - 飛んでいる間の状態には、飛ばした攻撃の反応（吹き飛びか打ち上げ）を持たせる。空中でののけぞりで浮かせ直したときは、
@@ -85,6 +88,19 @@ export type State = {
 	taore: string?,
 	-- 倒れるモーションの間に体を上げる元の高さ（HumanoidRootPart の中心。今の TaoreAge までの差は update で足す）
 	taoreY: number?,
+	-- 倒れる・起きるときの姿勢の遷移（Body の seni の体だけ。終わったら nil）
+	seni: Seni?,
+	-- 飛んでいる間の後ろへの傾き（度）と、最後に傾きを寄せた時刻（Body の seni の体だけ）
+	katamuki: number?,
+	katamukiAt: number?,
+}
+
+-- 倒れる・起きるときの姿勢の遷移の中身
+type Seni = {
+	kara: CFrame,
+	made: CFrame,
+	startedAt: number,
+	byo: number,
 }
 
 -- 押し戻しの最中の中身
@@ -122,6 +138,8 @@ export type Body = {
 	lieHeight: number,
 	-- 倒された体を、一度に寝かせず倒れるモーションで倒すか（骨の体）
 	taore: boolean,
+	-- 生きたまま倒れて起きるときに、体の傾きを一度に変えないか（骨の体の上忍と首領）
+	seni: boolean,
 	-- 吹き飛び・打ち上げ・浮かせ直しの初速に掛ける倍率
 	scale: number,
 	-- 上忍と首領ののけぞりの窓（Config.luau の Hirumi 節の Jonin か Shuryo）。nil なら下忍（EnemyReaction 節の Flinch 秒のけぞる）
@@ -160,6 +178,8 @@ export type ReactOptions = {
 	taeru: boolean?,
 	-- のけぞらせず、押し戻すだけにするか（下忍の体の斬り。単騎の上忍。#102）
 	oshiDake: boolean?,
+	-- 踏ん張る間を貫いてのけぞらせるか（無双。#108）
+	tsuranuku: boolean?,
 }
 
 -- 攻撃を当てたときの反応の中身
@@ -171,6 +191,8 @@ export type Hit = {
 	force: number,
 	-- のけぞりの押し戻しの倍率（Config.luau の HitDef の Oshi。#141）。省くと 1
 	oshi: number?,
+	-- 踏ん張る間を貫いてのけぞらせるか（Config.luau の HitDef の Tsuranuku。#108）
+	tsuranuku: boolean?,
 }
 
 -- 個体を作るときの中身
@@ -179,6 +201,8 @@ export type Options = {
 	lieHeight: number?,
 	-- 倒された体を、一度に寝かせず倒れるモーションで倒すか（骨の体）。省くと倒さない
 	taore: boolean?,
+	-- 生きたまま倒れて起きるときに、体の傾きを一度に変えないか（骨の体の上忍と首領）。省くと今までどおり一度に変える
+	seni: boolean?,
 	scale: number?,
 	hirumi: Config.HirumiDef?,
 	-- 押し戻す距離。省くと EnemyReaction 節の FlinchPush（下忍）
@@ -251,6 +275,7 @@ function Hanno.newBody(model: Model, humanoid: Humanoid, root: BasePart, options
 		standHeight = humanoid.HipHeight + root.Size.Y / 2,
 		lieHeight = o.lieHeight or LIE_HEIGHT,
 		taore = o.taore == true,
+		seni = o.seni == true,
 		scale = o.scale or 1,
 		hirumi = o.hirumi,
 		hirumiJotai = Hirumi.new(),
@@ -350,10 +375,43 @@ local function facingToward(body: Body, origin: Vector3): CFrame
 	return CFrame.lookAt(Vector3.zero, back.Unit)
 end
 
+-- 地面の高さ groundY の (x, z) に仰向けに寝かせたときの CFrame
+local function lieCFrameOf(body: Body, x: number, groundY: number, z: number): CFrame
+	return CFrame.new(x, groundY + body.lieHeight, z) * body.facing * CFrame.Angles(math.rad(90), 0, 0)
+end
+
 -- 地面の高さ groundY の (x, z) に仰向けに寝かせる
 local function lieDown(body: Body, x: number, groundY: number, z: number)
 	body.groundY = groundY
-	body.root.CFrame = CFrame.new(x, groundY + body.lieHeight, z) * body.facing * CFrame.Angles(math.rad(90), 0, 0)
+	body.root.CFrame = lieCFrameOf(body, x, groundY, z)
+end
+
+-- 姿勢の遷移を経過の分だけ進める。終わったら state から外す
+local function updateSeni(body: Body, state: State, now: number)
+	local seni = state.seni
+	if not seni then
+		return
+	end
+	local t = if seni.byo > 0 then math.clamp((now - seni.startedAt) / seni.byo, 0, 1) else 1
+	body.root.CFrame = seni.kara:Lerp(seni.made, t * t * (3 - 2 * t))
+	if t >= 1 then
+		state.seni = nil
+	end
+end
+
+-- 飛んでいる間の向き。Body の seni の体は、後ろへ傾きを寄せていく（倒された体は戻す。倒れるモーションは立った姿から流す）
+local function flightRotationOf(body: Body, state: State, now: number): CFrame
+	if not body.seni then
+		return body.facing
+	end
+	local params = Config.EnemyReaction.Seni
+	local mokuhyo = if body.humanoid.Health > 0 then params.SoraKakudo else 0
+	local ima = state.katamuki or 0
+	local haba = params.SoraSokudo * (now - (state.katamukiAt or now))
+	ima += math.clamp(mokuhyo - ima, -haba, haba)
+	state.katamuki = ima
+	state.katamukiAt = now
+	return body.facing * CFrame.Angles(math.rad(ima), 0, 0)
 end
 
 -- 倒された個体を倒れたまま残し、消えるのを待つ
@@ -400,8 +458,29 @@ local function land(body: Body, x: number, groundY: number, z: number, now: numb
 		taosu(body, x, groundY, z, now, "TaoreChakuchi")
 		return
 	end
+	local untilTime = now + Config.EnemyReaction.Down
+	if body.seni then
+		-- 着地の足元から、今の傾きのまま寝姿へ寄せる
+		body.groundY = groundY
+		local rotation = body.root.CFrame.Rotation
+		local kara = CFrame.new(x, groundY + body.standHeight, z) * rotation
+		body.root.CFrame = kara
+		setState(body, {
+			kind = "Down",
+			startedAt = now,
+			untilTime = untilTime,
+			trajectory = nil,
+			seni = {
+				kara = kara,
+				made = lieCFrameOf(body, x, groundY, z),
+				startedAt = now,
+				byo = Config.EnemyReaction.Seni.NeruByo,
+			},
+		})
+		return
+	end
 	lieDown(body, x, groundY, z)
-	setState(body, { kind = "Down", startedAt = now, untilTime = now + Config.EnemyReaction.Down, trajectory = nil })
+	setState(body, { kind = "Down", startedAt = now, untilTime = untilTime, trajectory = nil })
 end
 
 -- 足の下（HumanoidRootPart の中心から立っているときの高さまで）に床（上を向いた面）があれば着地させ、true を返す。
@@ -524,7 +603,7 @@ local function updateFlight(body: Body, state: State, now: number, excluded: { I
 			return
 		end
 	end
-	body.root.CFrame = CFrame.new(position) * body.facing
+	body.root.CFrame = CFrame.new(position) * flightRotationOf(body, state, now)
 end
 
 -- 飛んでいる・倒れている・起き上がっている個体を進める
@@ -559,6 +638,11 @@ local function update(body: Body, now: number, excluded: { Instance })
 			taosu(body, position.X, body.groundY or (position.Y - body.standHeight), position.Z, now, "TaoreChakuchi")
 			return
 		end
+		-- 寝姿へ寄せている途中で倒されたら、寝姿にして残す
+		local seni = state.seni
+		if seni then
+			body.root.CFrame = seni.made
+		end
 		stayDown(body, now)
 		return
 	end
@@ -566,13 +650,34 @@ local function update(body: Body, now: number, excluded: { Instance })
 		updateFlight(body, state, now, excluded)
 	elseif state.kind == "Down" and now >= state.untilTime then
 		-- 起き上がる
+		local neteiru = body.root.CFrame
 		standUp(body)
-		setState(
-			body,
-			{ kind = "GetUp", startedAt = now, untilTime = now + Config.EnemyReaction.GetUp, trajectory = nil }
-		)
+		local seni: Seni? = nil
+		if body.seni then
+			seni = {
+				kara = neteiru,
+				made = body.root.CFrame,
+				startedAt = now,
+				byo = Config.EnemyReaction.Seni.OkiruByo,
+			}
+			body.root.CFrame = neteiru
+		end
+		setState(body, {
+			kind = "GetUp",
+			startedAt = now,
+			untilTime = now + Config.EnemyReaction.GetUp,
+			trajectory = nil,
+			seni = seni,
+		})
 	elseif state.kind == "GetUp" and now >= state.untilTime then
+		-- 遷移が残っていれば立つ姿にしてから動き出す
+		local seni = state.seni
+		if seni then
+			body.root.CFrame = seni.made
+		end
 		finishGetUp(body, now)
+	else
+		updateSeni(body, state, now)
 	end
 end
 
@@ -648,10 +753,20 @@ local function startFlight(
 	now: number,
 	reaction: Config.Reaction
 )
+	-- 傾きは前の状態から続ける（倒れているところから飛ばしても、一度に立たせない）
+	local previous = body.state
+	local katamuki = 0
+	if body.seni and previous then
+		if previous.kind == "Air" then
+			katamuki = previous.katamuki or 0
+		elseif previous.kind == "Down" and not previous.seni then
+			katamuki = 90
+		end
+	end
 	body.facing = facingToward(body, attackOrigin)
 	stopPush(body)
 	anchor(body)
-	body.root.CFrame = CFrame.new(position) * body.facing
+	body.root.CFrame = CFrame.new(position) * body.facing * CFrame.Angles(math.rad(katamuki), 0, 0)
 	setState(body, {
 		kind = "Air",
 		startedAt = now,
@@ -659,6 +774,8 @@ local function startFlight(
 		trajectory = Trajectory.new(position, velocity),
 		flightStartedAt = now,
 		reaction = reaction,
+		katamuki = katamuki,
+		katamukiAt = now,
 	})
 	reacting[body] = true
 	ensureHeartbeat()
@@ -766,7 +883,7 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 		untilTime = now + params.Flinch
 	elseif not o.oshiDake then
 		-- 上忍と首領は、のけぞりの窓で決める。踏ん張るなら押し戻さない
-		local decided = Hirumi.kimeru(hirumi, body.hirumiJotai, now, o.taeru == true)
+		local decided = Hirumi.kimeru(hirumi, body.hirumiJotai, now, o.taeru == true, o.tsuranuku == true)
 		kekka = decided
 		body.hirumiJotai = decided.jotai
 		body.hirumiSaigo = { kimekata = decided.kimekata, at = now }
@@ -811,7 +928,7 @@ function Hanno.okosu(body: Body, now: number): Kind?
 		setState(body, nil)
 		return state.kind
 	end
-	if state.kind == "Down" then
+	if state.kind == "Down" or state.seni then
 		standUp(body)
 	end
 	finishGetUp(body, now)

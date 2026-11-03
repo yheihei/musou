@@ -208,3 +208,12 @@ test("首領の強い型（大地割り・衝撃波）だけが明示的に耐�
 		expect(def.Taeru).toBe(nil)
 	end
 end)
+
+test("踏ん張る間を貫く攻撃はのけぞらせ、耐える型は貫かない（#108）", function()
+	local params = Config.Hirumi.Jonin
+	local jotai = Hirumi.new()
+	jotai.taiseiMade = 100
+	expect(Hirumi.kimeru(params, jotai, 10, false).kimekata).toBe("Taisei")
+	expect(Hirumi.kimeru(params, jotai, 10, false, true).kimekata).toBe("Hirumu")
+	expect(Hirumi.kimeru(params, jotai, 10, true, true).kimekata).toBe("Taeru")
+end)

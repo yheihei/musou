@@ -10,7 +10,8 @@
 --   受け（被ダメージ・奥義ゲージと、のけぞり・ダウンの決まり）、硬直をやり直さない（#56 の PM判断 2026-10-27 13:51 の2。
 --   離したのに硬直をやり直し続けて動けず、無傷のままにしない）。硬直そのものは縮めず、明けたら待機に戻る
 -- - 与ダメージは Stats.damage で求め、威力を受ける側の防御で軽減する
--- - のけぞりは、明けてから FlinchImmunity 秒の間は起こさない（ダメージは受ける）
+-- - のけぞりは、明けてから FlinchImmunity 秒の間は起こさない（ダメージは受ける）。のけぞらない間を貫く攻撃（tsuranuku。連撃の 2 段目と
+--   無双。#108 の PM判断 2026-11-04 07:34）は、その間でものけぞらせる。無敵・ガード・鬼神化は貫かない
 -- - のけぞらない状態（秘計の鬼神化）では、のけぞりを起こさない（ダメージは受け、吹き飛びと打ち上げはダウンになる）。
 --   のけぞりの攻撃を受けたら踏ん張ったこと（funbari）を返し、窓口が「当たったが耐えた」の見た目を出す
 -- - 地上でのけぞりを始めた当たりだけ、攻撃元から離れる水平の向き（oshimodoshi）を返し、窓口が小さく押し戻す
@@ -40,6 +41,8 @@ export type Attack = {
 	reaction: Reaction,
 	-- ガードで防げるか。省くと true（秘計の火や爆発は false）
 	guardable: boolean?,
+	-- のけぞらない間（FlinchImmunity）を貫くか。省くと false
+	tsuranuku: boolean?,
 }
 
 -- 受ける側の状態
@@ -197,7 +200,7 @@ function Damage.resolve(defender: Defender, attack: Attack, now: number): Outcom
 		if defender.noFlinch then
 			-- 鬼神化は踏ん張る。のけぞらず、押し戻さない
 			outcome.funbari = true
-		elseif now >= defender.flinchImmuneUntil then
+		elseif now >= defender.flinchImmuneUntil or attack.tsuranuku then
 			outcome.action = "Flinch"
 			outcome.flinchImmuneUntil = now + ActionState.duration(Config.Action.Flinch) + Config.Damage.FlinchImmunity
 			if not defender.airborne then

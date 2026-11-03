@@ -2978,6 +2978,15 @@ test("整理の前後で全ての値が一致する", function()
 	-- 刀セットと斬馬刀セットは手で作ったクリップに合わせて発生と受付と倍率を決め直した（#141）
 	SNAPSHOT.Bukishu.Katana = Config.Bukishu.Katana
 	SNAPSHOT.Bukishu.Zanbato = Config.Bukishu.Zanbato
+	-- 無双の各命中ののけぞりと最終段（#108 の PM判断 2026-11-04 07:34）
+	SNAPSHOT.Ougi.Timelines.Katon = Config.Ougi.Timelines.Katon
+	SNAPSHOT.Ougi.Timelines.PoisonShuriken = Config.Ougi.Timelines.PoisonShuriken
+	SNAPSHOT.Ougi.Timelines.MutoDori = Config.Ougi.Timelines.MutoDori
+	-- 棍棒の接地音と敵将の型の音（#138 の PM判断 2026-11-04 07:34）
+	SNAPSHOT.TatakiOto = Config.TatakiOto
+	SNAPSHOT.KataOto = Config.KataOto
+	-- 上忍と首領の倒れの遷移（#143 の PM判断 2026-11-04 07:34）
+	SNAPSHOT.EnemyReaction.Seni = Config.EnemyReaction.Seni
 	expect(Config).toEqual(SNAPSHOT)
 	-- 確かめるために消した毒を戻す
 	for _, index in { 4, 5, 6 } do

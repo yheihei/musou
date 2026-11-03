@@ -124,6 +124,11 @@ export type HitDef = {
 	Mitame: Mitame?,
 	-- 当てた敵を毒にする（Poison 節。#141 の酉花の C4〜C6）
 	Doku: boolean?,
+	-- のけぞりの攻撃が、のけぞらない間（プレイヤーの Damage 節の FlinchImmunity と、上忍・首領の Hirumi 節の踏ん張る間）を貫く
+	-- （#108 の PM判断 2026-11-04 07:34。連撃の 2 段目と無双）。無敵・ガード・鬼神化・耐える型は貫かない
+	Tsuranuku: boolean?,
+	-- Repeat の最後の 1 回だけ反応を替える（無双の最終段の吹き飛び。#108）。Tsuranuku も外す（ActionState.hits）
+	Saigo: { Reaction: Reaction, Knockback: number }?,
 }
 
 -- プレイヤーの地上の攻撃（通常攻撃の段とチャージ攻撃）の、入力の方向への向きの補正と横の調整（#99 の PM判断 2026-10-23。
@@ -720,6 +725,7 @@ export type EnemyReactionSection = {
 	TaoreByo: { [string]: number },
 	TaoreAge: number,
 	TaoreAgeByo: number,
+	Seni: { SoraKakudo: number, SoraSokudo: number, NeruByo: number, OkiruByo: number },
 	JoninScale: number,
 	FlinchPush: number,
 	JoninFlinchPush: number,
@@ -848,6 +854,19 @@ export type JittaikakenSection = {
 
 -- 上忍と首領の型1つ。予備動作（YobiDosa 秒）の後に判定を出し（Active 秒）、後隙（Recovery 秒）の間は動かない。
 -- 判定は予備動作の後 Delay 秒で出る。形・威力・反応の書き方はプレイヤーの技の判定と同じで、威力は 倍率 × 上忍の攻撃
+-- 敵将の型の音 1 つ。Sound は Sounds.luau の登録表の名前で、Volume はこの型で鳴らす音量（新しい素材を足さずに流用する）
+export type KataOtoItem = {
+	Sound: string,
+	Volume: number,
+}
+
+-- 敵将の型の振りと当たりの音。Saigo は最後の判定の時刻の振りの音
+export type KataOtoDef = {
+	Furi: KataOtoItem,
+	Atari: KataOtoItem?,
+	Saigo: KataOtoItem?,
+}
+
 export type KataDef = {
 	-- 型を出し始める、狙う相手の中心までの水平の距離の上限（間合い。スタッド）
 	Maai: number,
@@ -885,6 +904,10 @@ export type KataDef = {
 	Kyojin: KyojinDef?,
 	-- true なら、型の出し始めに無双乱舞の発動音を 1 回鳴らす（MusouOto.luau。#138）
 	MusouHatsudo: boolean?,
+	-- true なら、最初の判定の時刻に棍棒の接地音を 1 回鳴らす（TatakiOto.luau。#138）
+	Settchi: boolean?,
+	-- 振りと当たりの音（KataOto.luau。#138）。省くと振りは Swing だけ
+	Oto: KataOtoDef?,
 	-- true なら、型の間、近くのプレイヤーの画面を夕闇の色にする（アトザの逢魔刻。#108。描くのは OmagatokiController。計算は Omagatoki.luau）
 	Omagatoki: boolean?,
 	-- true なら、1回の型で同じ相手には1度だけ当てる（順に広がる輪で当たり続けないように。#108。Kata.ikkaiDake）
@@ -1494,6 +1517,19 @@ export type MusouOtoSection = {
 	Volume: number,
 }
 
+-- 棍棒の接地音（#138 の PM判断 2026-11-04 07:34）
+export type TatakiOtoSection = {
+	Id: number?,
+	Volume: number,
+	Hajime: number,
+	Daiyaku: string,
+}
+
+-- 敵将の型の音の間隔（#138）
+export type KataOtoSection = {
+	AtariKankaku: number,
+}
+
 export type KankiSection = {
 	Id: number?,
 	Bamen: { [string]: KankiBamen },
@@ -1834,6 +1870,8 @@ export type Config = {
 	Uchitori: UchitoriSection,
 	Kanki: KankiSection,
 	MusouOto: MusouOtoSection,
+	TatakiOto: TatakiOtoSection,
+	KataOto: KataOtoSection,
 	GekihaEnshutsu: GekihaEnshutsuSection,
 	DaiEnshutsu: DaiEnshutsuSection,
 	Sumiobi: SumiobiSection,
@@ -2993,6 +3031,7 @@ local Config: Config = {
 						Interval = 0.15,
 						Power = 2,
 						Reaction = "Flinch",
+						Tsuranuku = true,
 						Knockback = 5,
 					},
 					{
@@ -3005,7 +3044,8 @@ local Config: Config = {
 				},
 			},
 			-- 酉花の毒手裏剣。周りの12方向へ毒手裏剣を3回撒き、当たった敵を毒にする（毒は Poison 節）。
-			-- 近くでは直線が重なるので、1回の撒き（同じ時刻の12本）は1体に1回だけ当てる
+			-- 近くでは直線が重なるので、1回の撒き（同じ時刻の12本）は1体に1回だけ当てる。
+			-- 3回目の撒きは吹き飛ばす（Saigo。無双の最終段。#108 の PM判断 2026-11-04 07:34）
 			PoisonShuriken = {
 				Startup = 0.2,
 				Active = 0.8,
@@ -3022,7 +3062,9 @@ local Config: Config = {
 						Interval = 0.3,
 						Power = 1.2,
 						Reaction = "Flinch",
+						Tsuranuku = true,
 						Knockback = 6,
+						Saigo = { Reaction = "Knockback", Knockback = 45 },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3032,7 +3074,9 @@ local Config: Config = {
 						Interval = 0.3,
 						Power = 1.2,
 						Reaction = "Flinch",
+						Tsuranuku = true,
 						Knockback = 6,
+						Saigo = { Reaction = "Knockback", Knockback = 45 },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3042,7 +3086,9 @@ local Config: Config = {
 						Interval = 0.3,
 						Power = 1.2,
 						Reaction = "Flinch",
+						Tsuranuku = true,
 						Knockback = 6,
+						Saigo = { Reaction = "Knockback", Knockback = 45 },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3052,7 +3098,9 @@ local Config: Config = {
 						Interval = 0.3,
 						Power = 1.2,
 						Reaction = "Flinch",
+						Tsuranuku = true,
 						Knockback = 6,
+						Saigo = { Reaction = "Knockback", Knockback = 45 },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3062,7 +3110,9 @@ local Config: Config = {
 						Interval = 0.3,
 						Power = 1.2,
 						Reaction = "Flinch",
+						Tsuranuku = true,
 						Knockback = 6,
+						Saigo = { Reaction = "Knockback", Knockback = 45 },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3072,7 +3122,9 @@ local Config: Config = {
 						Interval = 0.3,
 						Power = 1.2,
 						Reaction = "Flinch",
+						Tsuranuku = true,
 						Knockback = 6,
+						Saigo = { Reaction = "Knockback", Knockback = 45 },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3082,7 +3134,9 @@ local Config: Config = {
 						Interval = 0.3,
 						Power = 1.2,
 						Reaction = "Flinch",
+						Tsuranuku = true,
 						Knockback = 6,
+						Saigo = { Reaction = "Knockback", Knockback = 45 },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3092,7 +3146,9 @@ local Config: Config = {
 						Interval = 0.3,
 						Power = 1.2,
 						Reaction = "Flinch",
+						Tsuranuku = true,
 						Knockback = 6,
+						Saigo = { Reaction = "Knockback", Knockback = 45 },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3102,7 +3158,9 @@ local Config: Config = {
 						Interval = 0.3,
 						Power = 1.2,
 						Reaction = "Flinch",
+						Tsuranuku = true,
 						Knockback = 6,
+						Saigo = { Reaction = "Knockback", Knockback = 45 },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3112,7 +3170,9 @@ local Config: Config = {
 						Interval = 0.3,
 						Power = 1.2,
 						Reaction = "Flinch",
+						Tsuranuku = true,
 						Knockback = 6,
+						Saigo = { Reaction = "Knockback", Knockback = 45 },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3122,7 +3182,9 @@ local Config: Config = {
 						Interval = 0.3,
 						Power = 1.2,
 						Reaction = "Flinch",
+						Tsuranuku = true,
 						Knockback = 6,
+						Saigo = { Reaction = "Knockback", Knockback = 45 },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3132,7 +3194,9 @@ local Config: Config = {
 						Interval = 0.3,
 						Power = 1.2,
 						Reaction = "Flinch",
+						Tsuranuku = true,
 						Knockback = 6,
+						Saigo = { Reaction = "Knockback", Knockback = 45 },
 						Mitame = "Shuriken",
 					},
 				},
@@ -3170,6 +3234,7 @@ local Config: Config = {
 						Interval = 0.11,
 						Power = 0.8,
 						Reaction = "Flinch",
+						Tsuranuku = true,
 						Oshi = 0,
 						Knockback = 5,
 						Mitame = "Hankyu",
@@ -4461,6 +4526,10 @@ local Config: Config = {
 		TaoreByo = { Taore = 0.9, TaoreChakuchi = 0.7 },
 		TaoreAge = 0.25,
 		TaoreAgeByo = 0.4,
+		-- 骨の体の上忍と首領が生きたまま倒れて起きるときの姿勢の遷移（#143 の PM判断 2026-11-04 07:34。Combat/Hanno。見た目の仮の値で、判定には関係しない）。
+		-- 飛んでいる間は SoraKakudo 度まで SoraSokudo 度/秒で後ろへ傾ける。着地から寝姿まで NeruByo 秒、寝姿から立つ姿まで OkiruByo 秒。
+		-- 倒れている間（Down）と起き上がり（GetUp）の秒の中で動かす
+		Seni = { SoraKakudo = 45, SoraSokudo = 240, NeruByo = 0.28, OkiruByo = 0.25 },
 		JoninScale = 0.5, -- 上忍の吹き飛び・打ち上げ・浮かせ直しの初速に掛ける倍率（飛ぶ距離は下忍の 0.25 倍）
 		-- 地上でのけぞりの攻撃（通常の当たり）を受けたときの押し戻し（#99 の PM判断 2026-10-23。PM の未検証の仮の値）。
 		-- 攻撃元から離れる向きへ FlinchPushTime 秒で動かす（Oshimodoshi.luau）。動かすだけで、攻撃の中断は下忍は Flinch、
@@ -4822,6 +4891,10 @@ local Config: Config = {
 			Karma = {
 				-- 1段目。左手の鎌で引っ掛ける。素早く前だけ
 				KarmaKama = {
+					Oto = {
+						Furi = { Sound = "KatanaSwing", Volume = 0.4 },
+						Atari = { Sound = "KatanaHit", Volume = 0.45 },
+					},
 					Maai = 7,
 					Weight = 5,
 					YobiDosa = 0.45,
@@ -4839,8 +4912,11 @@ local Config: Config = {
 						},
 					},
 				},
-				-- 2段目。前蹴り。続きだけで出す（Weight 0）。のけぞった相手が立て直す前に届くよう踏み込む
+				-- 2段目。前蹴り。続きだけで出す（Weight 0）。のけぞった相手が立て直す前に届くよう踏み込む。
+				-- 1段目ののけぞりの後の FlinchImmunity を貫いて、当たったらのけぞらせる（Tsuranuku。#108 の PM判断 2026-11-04 07:34）。
+				-- 3段目の薙ぎは Knockback なので、もともとのけぞらない間に関わらず飛ぶ
 				KarmaKeri = {
+					Oto = { Furi = { Sound = "Swing", Volume = 0.4 }, Atari = { Sound = "Hit", Volume = 0.5 } },
 					Maai = 9,
 					Weight = 0,
 					YobiDosa = 0.35,
@@ -4854,6 +4930,7 @@ local Config: Config = {
 							Shape = { Kind = "Box", Range = 7, Width = 6 },
 							Power = 1,
 							Reaction = "Flinch",
+							Tsuranuku = true,
 							Knockback = 8,
 						},
 					},
@@ -4865,6 +4942,10 @@ local Config: Config = {
 				-- テストプレイの自動操作で、金鬼は 0.85 秒・反応 0.3 秒では 10 スタッド先から出られなかった）。
 				-- 後隙 1.1 秒（割って約 0.92 秒）の間に近づいて反撃できる。岩と道の障壁の壁の向こうへは届かない
 				KarmaNage = {
+					Oto = {
+						Furi = { Sound = "ChargeKogeki", Volume = 0.5 },
+						Atari = { Sound = "ZanbatoHit", Volume = 0.45 },
+					},
 					Maai = 16,
 					MaaiUchi = 8,
 					Weight = 2,
@@ -4896,6 +4977,7 @@ local Config: Config = {
 				-- 相手が見てから円の外（半径 12）へ歩いて出られる長さ（2026-11-03 のテストプレイで 0.8 秒では 7 スタッド先から出られなかった）。
 				-- 10 秒に1回まで。Kaiten は割った後の判定の間隔で 1 周
 				KarmaMawashi = {
+					Oto = { Furi = { Sound = "KinkyuKaihi", Volume = 0.25 } },
 					Maai = 11,
 					Weight = 3,
 					Machi = 10,
@@ -4923,6 +5005,7 @@ local Config: Config = {
 				-- 当てても威力は小さく、後隙 1.1 秒（割って約 0.92 秒）の後に歩いて近づくので、気絶の間に次の攻撃がすぐには来ない（MaaiUchi より近い
 				-- 相手へは出さない）。気絶は起こされるか明けた後 KizetsuImmunity 秒は重ならず、攻撃を受ければ起きる。13 秒に1回まで
 				KarmaHitomi = {
+					Oto = { Furi = { Sound = "DokuSwing", Volume = 0.4 } },
 					Maai = 20,
 					MaaiUchi = 8,
 					Weight = 2.5,
@@ -4946,9 +5029,14 @@ local Config: Config = {
 				-- 無双。長い鎖を大きく回し、広い円の中へ続けて当てる。普段は抽選でたまに出し（本人 2026-11-03）、はめられたら抜け出すためにも出す
 				-- （下の Hamari 節）。出撃から 30 秒は選ばず、出したら 45 秒は選ばない。Weight・Machi・HajimeMachi はアウンとアトザの大技と同じ。
 				-- 予備動作 2.88 秒（割って 2.4 秒）は、攻撃の残りと反応の後に円の中心の近くからでも最初の当たりの前に円の外（半径 28）へ歩いて出られる
-				-- 長さ（#108 の PM判断 2026-11-03 09:06 の仮説。1.6 秒では金鬼の 2.28 秒に足りなかった）。のけぞらない当たり（None）なので、受けながらでも
-				-- 歩いて出られる。回る速さは割った後の判定の間隔（0.275 秒）で 1 周。後隙（割って約 1.83 秒）が大きな反撃の機会
+				-- 長さ（#108 の PM判断 2026-11-03 09:06 の仮説。1.6 秒では金鬼の 2.28 秒に足りなかった）。当たるたびにのけぞり（Tsuranuku）、最後の 1 回は
+				-- 吹き飛ばしてダウンさせる（Saigo。#108 の PM判断 2026-11-04 07:34）。回る速さは割った後の判定の間隔（0.275 秒）で 1 周。
+				-- 後隙（割って約 1.83 秒）が大きな反撃の機会
 				KarmaMusou = {
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
 					Maai = 18,
 					Weight = 1.5,
 					Machi = 45,
@@ -4967,8 +5055,10 @@ local Config: Config = {
 							Repeat = 9,
 							Interval = 0.33,
 							Power = 0.6,
-							Reaction = "None",
-							Knockback = 0,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 5,
+							Saigo = { Reaction = "Knockback", Knockback = 45 },
 						},
 					},
 				},
@@ -5011,6 +5101,7 @@ local Config: Config = {
 							Shape = { Kind = "Box", Range = 9, Width = 8 },
 							Power = 1.1,
 							Reaction = "Flinch",
+							Tsuranuku = true,
 							Knockback = 8,
 						},
 					},
@@ -5018,6 +5109,7 @@ local Config: Config = {
 				-- 3段目。担ぎ上げて前の地面へ叩きつけ、吹き飛ばす。少し離れた相手へも単独で出す（MaaiUchi より遠いとき）。
 				-- 細長い範囲なので、横へ歩いて避ける。後隙 1 秒の間に近づいて反撃できる
 				AunTataki = {
+					Settchi = true,
 					Maai = 12,
 					MaaiUchi = 6,
 					Weight = 2,
@@ -5060,6 +5152,7 @@ local Config: Config = {
 				-- 大きいまま膝をつく後隙 2.2 秒が大きな反撃の機会で、終わりの 0.5 秒で元の大きさへ戻る。カルマの無双と同じく、普段は抽選でたまに出し（本人 2026-11-03）、
 				-- はめられたら抜け出すためにも出す（下の Hamari 節）。出撃から 30 秒は選ばず、出したら 45 秒は選ばない
 				AunKyojin = {
+					Settchi = true,
 					Maai = 14,
 					Weight = 1.5,
 					Machi = 45,
@@ -5119,6 +5212,7 @@ local Config: Config = {
 							Shape = { Kind = "Box", Range = 9, Width = 8 },
 							Power = 1.2,
 							Reaction = "Flinch",
+							Tsuranuku = true,
 							Knockback = 8,
 						},
 					},
@@ -5126,6 +5220,7 @@ local Config: Config = {
 				-- 3段目。跳んで前の地面へ叩き下ろす。地面から衝撃が噴き上がって吹き飛ばす。少し離れた相手へも単独で出す（MaaiUchi より遠いとき）。
 				-- 幅 9 の細長い範囲なので、横へ歩いて避ける。後隙 1.1 秒の間に近づいて反撃できる
 				AtozaTataki = {
+					Settchi = true,
 					Maai = 13,
 					MaaiUchi = 6,
 					Weight = 2,
@@ -5147,6 +5242,7 @@ local Config: Config = {
 				-- C1。地割り。頭の上へ担いで地面を叩き、周りをまとめて打ち上げる。予備動作 1.2 秒は、間合い 5 スタッドの相手が見てから円の外（半径 14）へ
 				-- 歩いて出られる長さ。後隙 1.2 秒が反撃の機会。9 秒に1回まで
 				AtozaJiwari = {
+					Settchi = true,
 					Maai = 9,
 					Weight = 3,
 					Machi = 9,
@@ -5168,6 +5264,7 @@ local Config: Config = {
 				-- 離れた相手へ、前へ遠く届く衝撃で吹き飛ばす。岩と道の障壁の壁の向こうの相手には当たらない（#91 の PM判断 2026-10-29 朝）。
 				-- 幅 6 なので、横へ歩いて避ける。予備動作 1 秒、後隙 1.1 秒
 				AtozaShogeki = {
+					Settchi = true,
 					Maai = 20,
 					MaaiUchi = 8,
 					Weight = 2.5,
@@ -5194,6 +5291,7 @@ local Config: Config = {
 				-- 飛ばされた先の輪で当たり続けない。後隙 2 秒が大きな反撃の機会。カルマの無双と同じく、普段は抽選でたまに出し（本人 2026-11-03）、
 				-- はめられたら抜け出すためにも出す（下の Hamari 節）。出撃から 30 秒は選ばず、出したら 45 秒は選ばない
 				AtozaOmagatoki = {
+					Settchi = true,
 					Maai = 20,
 					Weight = 1.5,
 					Machi = 45,
@@ -6384,6 +6482,23 @@ local Config: Config = {
 	MusouOto = {
 		Id = nil,
 		Volume = 0.8,
+	},
+
+	-- 棍棒の接地音（#138 の PM判断 2026-11-04 07:34。TatakiOto.luau）。Id は本人の添付音 Cannon01-1.mp3 を Roblox に登録したアセット ID で、
+	-- 登録するまで nil（Daiyaku の登録済みの音で代える）。Hajime は素材の頭の無音を飛ばす秒（2026-11-04 に ffmpeg の RMS で測った。0.05 秒から音が立つ）。
+	-- 音量は無双の発動音と同じ仮の値で、本物の音はまだ誰も聞いていない
+	TatakiOto = {
+		Id = nil,
+		Volume = 0.8,
+		Hajime = 0.04,
+		Daiyaku = "ZanbatoHit",
+	},
+
+	-- 敵将の型の当たりの音（KataOto.luau。#138）。AtariKankaku は 1 体の型が続けて当てたときに当たりの音を鳴らす最短の秒。
+	-- カルマの型の音は Kata 節の型の Oto に書く。登録済みの音をプレイヤーの攻撃の音より下げて流用し（鎌 KatanaSwing、蹴り Swing、鎖 ChargeKogeki、
+	-- 回しと無双の 1 周 KinkyuKaihi、瞳術の閃き DokuSwing）、回しと無双は 1 周ごとに鳴るのでさらに下げる（群れの中で飽和させない）。音を聞いて合わせる前の仮の値
+	KataOto = {
+		AtariKankaku = 0.2,
 	},
 
 	-- 祝賀・良報の短い歓声（#138 の PM判断 2026-10-30。本人の「良いことが起きた時のチャキーンを短い歓声へ。長ければ切る」）。

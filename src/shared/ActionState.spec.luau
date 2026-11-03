@@ -1225,3 +1225,64 @@ test("刃の火遁は前方の扇に多段で当たり、最後の一撃だけ�
 	end
 	expect(hits[#hits].at > hits[#hits - 1].at).toBe(true)
 end)
+
+test(
+	"Saigo の付いた判定は最後の回だけ反応を替え、のけぞらない間を貫かない（#108）",
+	function()
+		local hit: Config.HitDef = {
+			Shape = { Kind = "Sector", Radius = 10, Angle = 360 },
+			Repeat = 3,
+			Interval = 0.5,
+			Power = 1,
+			Reaction = "Flinch",
+			Tsuranuku = true,
+			Knockback = 5,
+			Saigo = { Reaction = "Knockback", Knockback = 45 },
+		}
+		local timeline: Config.ActionTimeline =
+			{ Startup = 1, Active = 1, Recovery = 1, CancelFrom = 3, Advance = 0, Hits = { hit } }
+		local hits = ActionState.hits(timeline)
+		expect(#hits).toBe(3)
+		expect(hits[1].hit.Reaction).toBe("Flinch")
+		expect(hits[2].hit.Tsuranuku).toBe(true)
+		expect(hits[3].hit.Reaction).toBe("Knockback")
+		expect(hits[3].hit.Knockback).toBe(45)
+		expect(hits[3].hit.Tsuranuku).toBe(nil)
+		expect(hits[3].at).toBeNear(2)
+		-- もとの判定は書き換えない
+		expect(hit.Reaction).toBe("Flinch")
+	end
+)
+
+test(
+	"味方と敵の無双は、最後の判定で吹き飛ばすか打ち上げる（#108 の PM判断 2026-11-04 07:34）",
+	function()
+		local function saigoNoHanno(timeline: Config.ActionTimeline): Config.Reaction
+			local hits = ActionState.hits(timeline)
+			return hits[#hits].hit.Reaction
+		end
+		for id, timeline in Config.Ougi.Timelines do
+			local reaction = saigoNoHanno(timeline)
+			if reaction ~= "Knockback" and reaction ~= "Launch" then
+				error(`奥義 {id} の最後の判定が {reaction}`)
+			end
+		end
+		for _, kata in Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } } do
+			for id, def in kata do
+				if def.MusouHatsudo then
+					local reaction = saigoNoHanno({
+						Startup = def.YobiDosa,
+						Active = def.Active,
+						Recovery = def.Recovery,
+						CancelFrom = def.YobiDosa + def.Active + def.Recovery,
+						Advance = 0,
+						Hits = def.Hits,
+					})
+					if reaction ~= "Knockback" and reaction ~= "Launch" then
+						error(`型 {id} の最後の判定が {reaction}`)
+					end
+				end
+			end
+		end
+	end
+)

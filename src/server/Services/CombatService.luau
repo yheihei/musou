@@ -339,8 +339,13 @@ local function hitOne(
 	if joninId and joninHanno then
 		hanno = joninHanno(player, joninId, hanno)
 	end
-	local reaction =
-		{ reaction = hanno, origin = origin, force = hit.Knockback, oshi = if oshiYuko then hit.Oshi else nil }
+	local reaction = {
+		reaction = hanno,
+		origin = origin,
+		force = hit.Knockback,
+		oshi = if oshiYuko then hit.Oshi else nil,
+		tsuranuku = hit.Tsuranuku,
+	}
 	local landed
 	local killed = false
 	if joninId then
