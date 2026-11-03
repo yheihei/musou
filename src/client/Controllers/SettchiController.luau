@@ -26,9 +26,10 @@ local function kaku(model: Model, serverNow: number)
 	if model:GetAttribute(Kusari.AT) == nil or type(kataId) ~= "string" or type(hantei) ~= "number" then
 		return
 	end
-	local omomi = Settchi.omomiOf(serverNow - hantei)
+	local t = serverNow - hantei
+	local omomi = Settchi.omomiOf(t)
 	local entry = Kata.get(kataId)
-	if omomi <= 0 or not entry or not entry.def.Settchi then
+	if not entry or not entry.def.Settchi then
 		return
 	end
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -51,7 +52,14 @@ local function kaku(model: Model, serverNow: number)
 	local v = saki - moto
 	local yoko = Vector3.new(v.X, 0, v.Z)
 	local ground = root.Position.Y - humanoid.HipHeight - root.Size.Y / 2
-	local yokoBai, takasa = Settchi.mukiOf(yoko.Magnitude, v.Y, ground + Config.Settchi.Uki - moto.Y)
+	local mokuhyoY = ground + Config.Settchi.Uki - moto.Y
+	-- 判定の前後のほかは、クリップの振り抜きで先が地面へ入るときだけ上げる（下へは引かない）
+	if v.Y < mokuhyoY then
+		omomi = 1
+	elseif omomi <= 0 then
+		return
+	end
+	local yokoBai, takasa = Settchi.mukiOf(yoko.Magnitude, v.Y, mokuhyoY)
 	local mokuhyo = (yoko * yokoBai + Vector3.new(0, takasa, 0)).Unit
 	local kaiten = CFrame.new():Lerp(HoneKaki.mukeruKaiten(v.Unit, mokuhyo), omomi)
 	HoneKaki.mawasu(te, hiji.TransformedWorldCFrame, kaiten)
