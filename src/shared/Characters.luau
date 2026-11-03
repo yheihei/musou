@@ -120,7 +120,8 @@ local definitions: { [string]: Character } = {
 		hidariBuki = "Kama",
 	},
 	-- アウン（NINJAMCP #029 Aum。武器 棍棒。アトザの弟）。伊賀第1ステージの敵軍の上忍（役は #143 の仮）。体を大きくして叩きつける
-	-- 巨人の一撃を持つ（#108。カルマの次の1体）。体は #143 の候補を取り込んだ型紙（assets/karada/Aun.rbxmx。頭は 0.75 倍。採用は未決）
+	-- 巨人の一撃を持つ（#108。カルマの次の1体）。体は #143 の候補を取り込んだ型紙（assets/karada/Aun.rbxmx。目の高さ 4.0、全高 5.50。
+	-- 頭は 0.675 倍、胴と手足は 0.878 倍。採用は未決）
 	Aun = {
 		id = "Aun",
 		displayName = "アウン",
@@ -130,7 +131,7 @@ local definitions: { [string]: Character } = {
 		initial = "ウ",
 	},
 	-- アトザ（NINJAMCP #013 Atoza。武器 棍棒。アウンの兄）。伊賀第1ステージの敵軍の首領（役は #143 の仮）。体は #143 の候補を取り込んだ
-	-- 型紙（assets/karada/Atoza.rbxmx。頭は 0.80 倍。採用は未決）
+	-- 型紙（assets/karada/Atoza.rbxmx。目の高さ 4.0、全高 5.05。頭は 0.72 倍、胴と手足は 0.85 倍。採用は未決）
 	Atoza = {
 		id = "Atoza",
 		displayName = "アトザ",

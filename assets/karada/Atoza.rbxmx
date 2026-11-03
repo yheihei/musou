@@ -2,7 +2,7 @@
   <Item class="Model" referent="0">
     <Properties>
       <string name="Name">Atoza</string>
-      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQaENbOA8zSgPwcAAABNZXNoVXJpAhwAAAByYnhhc3NldGlkOi8vMTA5NDI1MzQyOTg1NjQ4CgAAAFRleHR1cmVVcmkCGwAAAHJieGFzc2V0aWQ6Ly84MDYxODYzODQxMTgwNA==</BinaryString>
+      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAACgceGgPwcAAABNZXNoVXJpAhsAAAByYnhhc3NldGlkOi8vOTExNzY3MjY4OTAyNTMKAAAAVGV4dHVyZVVyaQIcAAAAcmJ4YXNzZXRpZDovLzExMTc1NzU4Mjc3ODE0Ng==</BinaryString>
       <Ref name="PrimaryPart">1</Ref>
     </Properties>
     <Item class="Part" referent="1">
@@ -11,7 +11,7 @@
         <bool name="Anchored">true</bool>
         <CoordinateFrame name="CFrame">
           <X>0</X>
-          <Y>78.979004</Y>
+          <Y>76.58417</Y>
           <Z>0</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -27,9 +27,9 @@
         <bool name="CanQuery">false</bool>
         <bool name="CanTouch">false</bool>
         <Vector3 name="size">
-          <X>158.2976</X>
-          <Y>157.958</Y>
-          <Z>54.76303</Z>
+          <X>158.28333</X>
+          <Y>153.16832</Y>
+          <Z>49.283173</Z>
         </Vector3>
         <float name="Transparency">1</float>
       </Properties>
@@ -37,9 +37,9 @@
         <Properties>
           <string name="Name">Hips</string>
           <CoordinateFrame name="CFrame">
-            <X>0.36672974</X>
-            <Y>-13.930298</Y>
-            <Z>-1.6386261</Z>
+            <X>0.36665344</X>
+            <Y>-11.508331</Y>
+            <Z>-1.5431061</Z>
             <R00>0.99946594</R00>
             <R01>0.023406982</R01>
             <R02>0.02305603</R02>
@@ -145,9 +145,9 @@
                     <Properties>
                       <string name="Name">headfront</string>
                       <CoordinateFrame name="CFrame">
-                        <X>-0.68914795</X>
-                        <Y>1.1873169</Y>
-                        <Z>-21.888947</Z>
+                        <X>-0.62023926</X>
+                        <Y>1.0686035</Y>
+                        <Z>-19.700058</Z>
                         <R00>-0.9989624</R00>
                         <R01>-0.031417847</R01>
                         <R02>-0.03315735</R02>
@@ -435,7 +435,7 @@
                 <CoordinateFrame name="CFrame">
                   <X>-0</X>
                   <Y>28.66655</Y>
-                  <Z>0</Z>
+                  <Z>-0</Z>
                   <R00>0.5168915</R00>
                   <R01>0.28852844</R01>
                   <R02>-0.805954</R02>
@@ -451,7 +451,7 @@
                 <Properties>
                   <string name="Name">RightToeBase</string>
                   <CoordinateFrame name="CFrame">
-                    <X>0.000015258789</X>
+                    <X>0</X>
                     <Y>15.77095</Y>
                     <Z>0</Z>
                     <R00>-0.44377136</R00>
