@@ -99,7 +99,7 @@ test("用意の間は、動ける秒が続いても合計を消さない（#108�
 end)
 
 test(
-	"型を持つ敵将は全員カルマと同じはめの無双を持ち、発動音つきの型はそれだけで、重みで選ばれない（#108）",
+	"型を持つ敵将は全員カルマと同じはめの無双を持ち、発動音つきの型はそれだけで、普段も同じ重みと待ちでたまに出す（#108）",
 	function()
 		local kojin = Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
 		local hamari = Config.Kata.Hamari :: { [string]: Hamari.Params }
@@ -112,8 +112,8 @@ test(
 				expect(def.MusouHatsudo == true).toBe(kataId == params.Kata)
 			end
 			local def = kata[params.Kata]
-			expect(def.Weight).toBe(0)
-			expect(def.HajimeMachi).toBe(nil)
+			expect(def.Weight).toBe(1.5)
+			expect(def.HajimeMachi).toBe(30)
 			expect(def.Machi).toBe(45)
 			-- 判定の終わりまで飛ばされず、無敵の間（taeruMade）もこれで決まる
 			expect(def.Taeru).toBe(true)

@@ -596,16 +596,17 @@ test(
 			end
 			return found
 		end
-		-- 近い: 瞳術と単独の薙ぎは出さず、続きだけの蹴りも、はめのときだけの無双も出さない
-		expect(chosenAt(5)).toEqual({ KarmaKama = true, KarmaMawashi = true })
-		-- 中くらい: 瞳術・薙ぎ・回し。鎌は届かない
-		expect(chosenAt(10)).toEqual({ KarmaHitomi = true, KarmaMawashi = true, KarmaNage = true })
+		-- 近い: 瞳術と単独の薙ぎは出さず、続きだけの蹴りも出さない
+		expect(chosenAt(5)).toEqual({ KarmaKama = true, KarmaMawashi = true, KarmaMusou = true })
+		-- 中くらい: 瞳術・薙ぎ・回し・無双。鎌は届かない
+		expect(chosenAt(10)).toEqual({ KarmaHitomi = true, KarmaMawashi = true, KarmaNage = true, KarmaMusou = true })
 		-- 遠い: 瞳術だけ
 		expect(chosenAt(20)).toEqual({ KarmaHitomi = true })
 		expect(chosenAt(21)).toEqual({})
-		-- 出た直後の個体は、HajimeMachi の型を選ばない
+		-- 出た直後の個体は、HajimeMachi の型を選ばない（無双は 30 秒たってから）
 		local machi = Kata.machiOf(entries, 100)
 		expect(chosenAt(5, machi, 100)).toEqual({ KarmaKama = true })
+		expect(chosenAt(5, machi, 130).KarmaMusou).toBe(true)
 		expect(chosenAt(5, machi, 100 + KARMA.KarmaMawashi.HajimeMachi :: number)).toEqual({
 			KarmaKama = true,
 			KarmaMawashi = true,
@@ -641,8 +642,7 @@ test(
 		expect(musou.Startup >= 2.4 - 1e-6).toBe(true)
 		-- 瞳術は細い扇なので横へ出る距離は短く、予備動作は 1 秒以上
 		expect(Kata.timelineOf(KARMA.KarmaHitomi, hayasa).Startup >= 1 - 1e-6).toBe(true)
-		-- 無双は重みで選ばれない（はめの見張りが出す。Hamari.spec.luau）。のけぞらない当たりで、受けながら歩いて出られる
-		expect(KARMA.KarmaMusou.Weight).toBe(0)
+		-- 無双は普段もたまに選ばれる（重みと待ちは Hamari.spec.luau）。のけぞらない当たりで、受けながら歩いて出られる
 		expect(KARMA.KarmaMusou.Machi :: number >= 40).toBe(true)
 		expect(KARMA.KarmaMusou.Hits[1].Reaction).toBe("None")
 		-- 回す型は判定の終わりまで予兆を残す
@@ -673,6 +673,28 @@ test(
 		expect(AUN.AunTataki.Recovery >= 1).toBe(true)
 	end
 )
+
+test("無双を除いた一覧には発動音の型だけが無く、抽選でも選ばれない（#108）", function()
+	for id, kata in Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } } do
+		local list = Kata.listOf(id == "Atoza", nil, id)
+		local nashi = Kata.musouNashi(list)
+		local musou = 0
+		for _, def in kata do
+			if def.MusouHatsudo then
+				musou += 1
+			end
+		end
+		expect(musou).toBe(1)
+		expect(#nashi).toBe(#list - 1)
+		for _, entry in nashi do
+			expect(entry.def.MusouHatsudo).toBe(nil)
+		end
+		for roll = 0, 0.99, 0.01 do
+			local kataId = Kata.choose(nashi, 0, roll) :: string
+			expect(kata[kataId].MusouHatsudo).toBe(nil)
+		end
+	end
+end)
 
 local ATOZA = (Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }).Atoza
 

@@ -208,6 +208,17 @@ function Kata.machiOf(entries: { Entry }, now: number): { [string]: number }
 	return machi
 end
 
+-- entries から無双（発動音の型。MusouHatsudo）を除いた一覧。プレイヤーを狙わないときの抽選に使う（#108）
+function Kata.musouNashi(entries: { Entry }): { Entry }
+	local list: { Entry } = {}
+	for _, entry in entries do
+		if not entry.def.MusouHatsudo then
+			table.insert(list, entry)
+		end
+	end
+	return list
+end
+
 -- 型 def を出し終えたときに続けて出す型。続きが無いか、相手までの水平の距離 distance が続きの型の間合いの外なら nil
 function Kata.tsugiOf(def: Def, distance: number, params: Params?): Entry?
 	local tsugi = def.Tsugi
