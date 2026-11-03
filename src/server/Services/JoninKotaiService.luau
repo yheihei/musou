@@ -1254,7 +1254,8 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	local origin = HitShape.rotate({ position = kotai.root.Position, look = run.look }, hit.Yaw or 0)
 	-- 手裏剣はクライアントが手元から描く（kataNageWo。#108）。分銅の型もクライアントが分銅を描く（KusariController）。ほかの型は仮エフェクト
 	local mitame = hit.Mitame
-	if not run.entry.def.Kusari and not (mitame and Vfx.mitame(mitame, shape, origin)) then
+	-- 瞳術はクライアントが目の閃きと視線を描くので、体から出る光の棒を出さない（#108 の PM判断 2026-11-03 10:00）
+	if not run.entry.def.Kusari and not run.entry.def.Hitomi and not (mitame and Vfx.mitame(mitame, shape, origin)) then
 		Vfx.shape(shape, origin, KATA_COLOR)
 	end
 	local position: Vector3 = origin.position

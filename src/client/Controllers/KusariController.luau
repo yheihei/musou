@@ -417,14 +417,15 @@ local function step()
 		end
 		local hitomi = if entry.def.Hitomi then Kusari.hitomiOf(timeline, t) else nil
 		if hitomi then
-			if not current.hitomi then
-				hitomiWoDasu(current)
-			end
 			local spineWorld = muneWoMawasu(model :: Model, root, 0, -hitomi.mune)
 			if spineWorld then
 				udeWoOrosu(model :: Model, root, hitomi.ude, spineWorld)
 				local atama = atamaWoMukeru(model :: Model, root, hitomi, spineWorld)
 				if atama then
+					-- 骨の無い体（R15 の代わりの体や、まだ届いていない体）は目の位置が分からないので出さない
+					if not current.hitomi then
+						hitomiWoDasu(current)
+					end
 					local shape = entry.def.Hits[1].Shape :: any
 					hitomiWoKaku(current, atama, root, hitomi, t, shape.Radius)
 				end
