@@ -115,6 +115,13 @@ for i, n in {"Torika", "Sekishusai", "KanaOni", "Hayate", "GeninIga", "GeninKoga
 骨の名前が同じなので、刃の骨の体の写しとして公開したモーション（`Motions.BoneBukishu`）は、どの体にもそのまま流せる。
 コードは型紙があれば骨の体で出すので、型紙を足すだけで切り替わる。
 
+### 取り込みでできる資産の持ち主と共有（2026-11-03 #143）
+
+- 持ち主: 今ある型紙の 15 資産（メッシュ 6・テクスチャ 9）はどれも User `yhei_hei`（11726025429）で、プレースの `game.CreatorId` と同じ。公開 API の `IsForSale` はどれも false
+- 取り込みの後の手順: 今まで共有・公開・権限の操作はしていない。自分の資産は共有の設定によらず自分のゲームで使える（Roblox の Asset privacy の文書）
+- 共有の既定: 同じ文書では、メッシュと画像は Open Use で作られ、Creator Dashboard の Asset Privacy を有効にすると Restricted で作られる。Open Use は Restricted へ戻せない
+- 本人のアカウントの Asset Privacy の設定と、今の資産が Open Use か Restricted かは未確認（サインインが要るので調べていない）。公開サーバーでの読み込みも未確認
+
 ## 石舟斎と金鬼のモーション（#141 の PM判断 2026-11-01 16:07）
 
 入力とコンボの構造（通常6段と C1〜C6）は共通で、最後の動きはキャラクターごとに分ける。
