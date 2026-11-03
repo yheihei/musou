@@ -2,7 +2,7 @@
   <Item class="Model" referent="0">
     <Properties>
       <string name="Name">Atoza</string>
-      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAABATh6ePwcAAABNZXNoVXJpAhwAAAByYnhhc3NldGlkOi8vMTEzODIyNzYwNzYyODAwCgAAAFRleHR1cmVVcmkCHAAAAHJieGFzc2V0aWQ6Ly8xMTY2MTM5NzA3MTQ2OTU=</BinaryString>
+      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAAAgHh6ePwcAAABNZXNoVXJpAhwAAAByYnhhc3NldGlkOi8vMTA5NDI1MzQyOTg1NjQ4CgAAAFRleHR1cmVVcmkCGwAAAHJieGFzc2V0aWQ6Ly84MDYxODYzODQxMTgwNA==</BinaryString>
       <Ref name="PrimaryPart">1</Ref>
     </Properties>
     <Item class="Part" referent="1">
@@ -11,25 +11,25 @@
         <bool name="Anchored">true</bool>
         <CoordinateFrame name="CFrame">
           <X>0</X>
-          <Y>85</Y>
+          <Y>78.979004</Y>
           <Z>0</Z>
           <R00>1</R00>
-          <R01>-0</R01>
+          <R01>0</R01>
           <R02>0</R02>
           <R10>0</R10>
           <R11>1</R11>
           <R12>0</R12>
-          <R20>-0</R20>
-          <R21>-0</R21>
+          <R20>0</R20>
+          <R21>0</R21>
           <R22>1</R22>
         </CoordinateFrame>
         <bool name="CanCollide">false</bool>
         <bool name="CanQuery">false</bool>
         <bool name="CanTouch">false</bool>
         <Vector3 name="size">
-          <X>158.29762</X>
-          <Y>170</Y>
-          <Z>68.36055</Z>
+          <X>158.2976</X>
+          <Y>157.958</Y>
+          <Z>54.76303</Z>
         </Vector3>
         <float name="Transparency">1</float>
       </Properties>
@@ -38,8 +38,8 @@
           <string name="Name">Hips</string>
           <CoordinateFrame name="CFrame">
             <X>0.36672974</X>
-            <Y>-19.95131</Y>
-            <Z>-1.8263855</Z>
+            <Y>-13.930298</Y>
+            <Z>-1.6386261</Z>
             <R00>0.99946594</R00>
             <R01>0.023406982</R01>
             <R02>0.02305603</R02>
@@ -145,9 +145,9 @@
                     <Properties>
                       <string name="Name">headfront</string>
                       <CoordinateFrame name="CFrame">
-                        <X>-0.86143494</X>
-                        <Y>1.4841461</Y>
-                        <Z>-27.361176</Z>
+                        <X>-0.68914795</X>
+                        <Y>1.1873169</Y>
+                        <Z>-21.888947</Z>
                         <R00>-0.9989624</R00>
                         <R01>-0.031417847</R01>
                         <R02>-0.03315735</R02>

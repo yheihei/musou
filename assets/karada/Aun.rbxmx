@@ -2,7 +2,7 @@
   <Item class="Model" referent="0">
     <Properties>
       <string name="Name">Aun</string>
-      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAABANh6ePwcAAABNZXNoVXJpAhsAAAByYnhhc3NldGlkOi8vODU1ODQ2MTc1NDQ1ODAKAAAAVGV4dHVyZVVyaQIcAAAAcmJ4YXNzZXRpZDovLzEwODg1MDY3NTMxNjg0Ng==</BinaryString>
+      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAAAgHh6ePwcAAABNZXNoVXJpAhsAAAByYnhhc3NldGlkOi8vOTg0MTYxNTM4MDQwMjAKAAAAVGV4dHVyZVVyaQIcAAAAcmJ4YXNzZXRpZDovLzEyOTk3ODM5NzExMjk0Ng==</BinaryString>
       <Ref name="PrimaryPart">1</Ref>
     </Properties>
     <Item class="Part" referent="1">
@@ -11,16 +11,16 @@
         <bool name="Anchored">true</bool>
         <CoordinateFrame name="CFrame">
           <X>0</X>
-          <Y>85</Y>
+          <Y>76.09842</Y>
           <Z>0</Z>
           <R00>1</R00>
-          <R01>-0</R01>
+          <R01>0</R01>
           <R02>0</R02>
           <R10>0</R10>
           <R11>1</R11>
           <R12>0</R12>
-          <R20>-0</R20>
-          <R21>-0</R21>
+          <R20>0</R20>
+          <R21>0</R21>
           <R22>1</R22>
         </CoordinateFrame>
         <bool name="CanCollide">false</bool>
@@ -28,8 +28,8 @@
         <bool name="CanTouch">false</bool>
         <Vector3 name="size">
           <X>146.51651</X>
-          <Y>170</Y>
-          <Z>70.527374</Z>
+          <Y>152.19684</Y>
+          <Z>53.46408</Z>
         </Vector3>
         <float name="Transparency">1</float>
       </Properties>
@@ -38,8 +38,8 @@
           <string name="Name">Hips</string>
           <CoordinateFrame name="CFrame">
             <X>0.36672974</X>
-            <Y>-28.019897</Y>
-            <Z>-9.50824</Z>
+            <Y>-19.118317</Y>
+            <Z>-7.8509674</Z>
             <R00>0.99967957</R00>
             <R01>-0.018707275</R01>
             <R02>-0.016998291</R02>
@@ -73,8 +73,8 @@
             <Properties>
               <string name="Name">Spine01</string>
               <CoordinateFrame name="CFrame">
-                <X>-0</X>
-                <Y>9.703659</Y>
+                <X>0</X>
+                <Y>9.703674</Y>
                 <Z>-0</Z>
                 <R00>1</R00>
                 <R01>0</R01>
@@ -145,9 +145,9 @@
                     <Properties>
                       <string name="Name">headfront</string>
                       <CoordinateFrame name="CFrame">
-                        <X>-0.8210602</X>
-                        <Y>1.3282318</Y>
-                        <Z>-23.549408</Z>
+                        <X>-0.61579895</X>
+                        <Y>0.99617004</Y>
+                        <Z>-17.662064</Z>
                         <R00>-0.99871826</R00>
                         <R01>-0.03479004</R01>
                         <R02>-0.03678894</R02>
@@ -220,7 +220,7 @@
                       <Properties>
                         <string name="Name">LeftHand</string>
                         <CoordinateFrame name="CFrame">
-                          <X>-0.000015258789</X>
+                          <X>0</X>
                           <Y>15.775436</Y>
                           <Z>0.000015258789</Z>
                           <R00>0.9940491</R00>
@@ -377,7 +377,7 @@
                   <CoordinateFrame name="CFrame">
                     <X>-0</X>
                     <Y>11.399155</Y>
-                    <Z>0</Z>
+                    <Z>0.000015258789</Z>
                     <R00>-0.9449005</R00>
                     <R01>-0.23493958</R01>
                     <R02>0.22798157</R02>

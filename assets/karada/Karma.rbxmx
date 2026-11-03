@@ -2,7 +2,7 @@
   <Item class="Model" referent="0">
     <Properties>
       <string name="Name">Karma</string>
-      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAADApiCiPwcAAABNZXNoVXJpAhwAAAByYnhhc3NldGlkOi8vMTE5MjMxMjU5NjAzNzI1CgAAAFRleHR1cmVVcmkCHAAAAHJieGFzc2V0aWQ6Ly8xMTc4Mjg0NTEwNDU2MTI=</BinaryString>
+      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAADgTWKgPwcAAABNZXNoVXJpAhwAAAByYnhhc3NldGlkOi8vMTIxOTY1OTQwOTM0OTc0CgAAAFRleHR1cmVVcmkCHAAAAHJieGFzc2V0aWQ6Ly8xMDM4NjI2MTg0NjI2NTM=</BinaryString>
       <Ref name="PrimaryPart">1</Ref>
     </Properties>
     <Item class="Part" referent="1">
@@ -11,25 +11,25 @@
         <bool name="Anchored">true</bool>
         <CoordinateFrame name="CFrame">
           <X>0</X>
-          <Y>70.61078</Y>
+          <Y>70.56877</Y>
           <Z>0</Z>
           <R00>1</R00>
-          <R01>-0</R01>
+          <R01>0</R01>
           <R02>0</R02>
           <R10>0</R10>
           <R11>1</R11>
           <R12>0</R12>
-          <R20>-0</R20>
-          <R21>-0</R21>
+          <R20>0</R20>
+          <R21>0</R21>
           <R22>1</R22>
         </CoordinateFrame>
         <bool name="CanCollide">false</bool>
         <bool name="CanQuery">false</bool>
         <bool name="CanTouch">false</bool>
         <Vector3 name="size">
-          <X>157.99835</X>
-          <Y>141.22156</Y>
-          <Z>44.971436</Z>
+          <X>157.99545</X>
+          <Y>141.13754</Y>
+          <Z>44.9608</Z>
         </Vector3>
         <float name="Transparency">1</float>
       </Properties>
@@ -37,9 +37,9 @@
         <Properties>
           <string name="Name">Hips</string>
           <CoordinateFrame name="CFrame">
-            <X>0.7334595</X>
-            <Y>-15.097595</Y>
-            <Z>-3.9680328</Z>
+            <X>0.7314453</X>
+            <Y>-15.139603</Y>
+            <Z>-3.9627075</Z>
             <R00>0.9998627</R00>
             <R01>0.012268066</R01>
             <R02>0.011276245</R02>
