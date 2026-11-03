@@ -625,6 +625,12 @@ test(
 			expect(def.YobiDosa >= deru * 0.9).toBe(true)
 			expect(def.Recovery >= 1).toBe(true)
 		end
+		-- 無双は、距離 4 で攻撃の残り 0.5 秒と反応 0.3 秒を使ってから歩き出しても、最初の当たりの前に円の外へ出られる（#108 の PM判断
+		-- 2026-11-03 09:06。テストプレイの金鬼で 1.99 秒）
+		local musou = KARMA.KarmaMusou
+		local musouShape = musou.Hits[1].Shape :: any
+		local deruMade = 0.5 + 0.3 + (musouShape.Radius - 4) / aruki
+		expect(deruMade < musou.YobiDosa + (musou.Hits[1].Delay or 0)).toBe(true)
 		-- 瞳術は細い扇なので横へ出る距離は短く、予備動作は 1 秒以上
 		expect(KARMA.KarmaHitomi.YobiDosa >= 1).toBe(true)
 		-- 無双は重みで選ばれない（はめの見張りが出す。Hamari.spec.luau）。のけぞらない当たりで、受けながら歩いて出られる
