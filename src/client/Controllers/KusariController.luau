@@ -302,7 +302,7 @@ local function hitomiWoDasu(mitame: Mitame)
 		local part = buhinWoTsukuru(`Hitomi{index}`, HITOMI_SIZE, HITOMI_IRO, Enum.Material.Neon)
 		local light = Instance.new("PointLight")
 		light.Color = HITOMI_IRO
-		light.Range = 6
+		light.Range = 5
 		light.Brightness = 0
 		light.Parent = part
 		local naka = Instance.new("Attachment")
@@ -333,14 +333,14 @@ local function hitomiWoKaku(
 	hankei: number
 )
 	local myaku = 1 + 0.25 * math.sin(2 * math.pi * HITOMI_MYAKU * t) ^ 2
-	local size = HITOMI_SIZE * jotai.me * myaku * (1 + 0.6 * jotai.hirameki)
+	local size = HITOMI_SIZE * jotai.me * myaku * (1 + 0.3 * jotai.hirameki)
 	for index, tama in mitame.hitomi or {} do
 		local yoko = if index == 1 then -HITOMI_YOKO else HITOMI_YOKO
 		tama.Size = Vector3.new(size, size, size)
 		tama.CFrame = atama * CFrame.new(HITOMI_ICHI + Vector3.new(yoko, 0, 0))
 		local light = tama:FindFirstChildOfClass("PointLight")
 		if light then
-			light.Brightness = 2 * jotai.hikari + 6 * jotai.hirameki
+			light.Brightness = 1.2 * jotai.hikari + 2.5 * jotai.hirameki
 		end
 	end
 	for _, sen in mitame.hirameki or {} do
