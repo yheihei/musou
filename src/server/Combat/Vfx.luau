@@ -152,34 +152,34 @@ local JIMEN_FALLBACK_DROP = 3
 -- 派手な版（#49 の PM判断 2026-10-30 23:32。値は Config.luau の HibanaHade 節）。出した数を書く Folder の名前（workspace の子）
 local KIROKU_NAME = "KogekiMitame"
 
-local function flash(part: BasePart, lifetime: number)
+local function flash(part: BasePart, lifetime: number, toumei: number?)
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	part.Material = Enum.Material.Neon
-	part.Transparency = 0.4
+	part.Transparency = toumei or 0.4
 	part.Parent = workspace
 	Debris:AddItem(part, lifetime)
 end
 
 -- 原点から direction の向きに length だけ延びる板
-local function bar(from: Vector3, direction: Vector3, length: number, width: number, color: Color3)
+local function bar(from: Vector3, direction: Vector3, length: number, width: number, color: Color3, toumei: number?)
 	local center = from + direction * (length / 2)
 	local part = Instance.new("Part")
 	part.Size = Vector3.new(width, 0.4, length)
 	part.CFrame = CFrame.lookAt(center, center + direction)
 	part.Color = color
-	flash(part, 0.12)
+	flash(part, 0.12, toumei)
 end
 
-function Vfx.ring(center: Vector3, radius: number, color: Color3)
+function Vfx.ring(center: Vector3, radius: number, color: Color3, toumei: number?)
 	local part = Instance.new("Part")
 	part.Shape = Enum.PartType.Cylinder
 	part.Size = Vector3.new(0.4, radius * 2, radius * 2)
 	part.CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.rad(90))
 	part.Color = color
-	flash(part, 0.18)
+	flash(part, 0.18, toumei)
 end
 
 -- 原点の向きの水平成分
@@ -188,31 +188,31 @@ local function forwardOf(origin: HitShape.Origin): Vector3
 	return if flat.Magnitude > 1e-6 then flat.Unit else Vector3.new(0, 0, -1)
 end
 
--- 判定の形に合わせた仮エフェクト。直線は飛び道具が前へ飛ぶ
-function Vfx.shape(shape: HitShape.Shape, origin: HitShape.Origin, color: Color3)
+-- 判定の形に合わせた仮エフェクト。直線は飛び道具が前へ飛ぶ。toumei は透明度（省くと 0.4）
+function Vfx.shape(shape: HitShape.Shape, origin: HitShape.Origin, color: Color3, toumei: number?)
 	local position: Vector3 = origin.position
 	local forward = forwardOf(origin)
 
 	if shape.kind == "Box" then
-		bar(position, forward, shape.range, shape.width, color)
+		bar(position, forward, shape.range, shape.width, color, toumei)
 	elseif shape.kind == "Sphere" or shape.kind == "Hemisphere" then
-		Vfx.ring(position, shape.radius, color)
+		Vfx.ring(position, shape.radius, color, toumei)
 	elseif shape.kind == "Sector" then
 		local steps = math.max(math.ceil(shape.angle / SECTOR_STEP), 2)
 		for i = 0, steps do
 			local angle = math.rad(-shape.angle / 2 + shape.angle * i / steps)
 			local direction = CFrame.fromAxisAngle(Vector3.yAxis, angle):VectorToWorldSpace(forward)
-			bar(position, direction, shape.radius, 0.6, color)
+			bar(position, direction, shape.radius, 0.6, color, toumei)
 		end
 	elseif shape.kind == "Ring" then
-		Vfx.ring(position, shape.outer, color)
+		Vfx.ring(position, shape.outer, color, toumei)
 	else
 		local projectile = Instance.new("Part")
 		projectile.Size = PROJECTILE_SIZE
 		projectile.CFrame = CFrame.lookAt(position, position + forward)
 		projectile.Color = color
 		local seconds = shape.length / shape.speed
-		flash(projectile, seconds)
+		flash(projectile, seconds, toumei)
 		TweenService:Create(projectile, TweenInfo.new(seconds, Enum.EasingStyle.Linear), {
 			CFrame = CFrame.lookAt(position + forward * shape.length, position + forward * (shape.length + 1))
 				* CFrame.Angles(0, math.rad(720), 0),

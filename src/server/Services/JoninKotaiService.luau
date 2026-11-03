@@ -406,6 +406,8 @@ local GLOW_COLORS: { [Gun.Gun]: Color3 } = {
 	Mikatagun = YOBIDOSA_COLORS.Mikatagun,
 }
 local KATA_COLOR = Color3.fromRGB(255, 160, 80)
+-- 判定を出したときの仮エフェクトの透明度（#108 の PM判断 2026-11-04 07:34「赤黄予兆は薄く控えめに」。前は光る板が体を覆って見えなかった）
+local KATA_TOUMEI = 0.82
 -- プレイヤーの体の水平の半径（型の判定に使う。胴の幅の半分に少し足す）
 local PLAYER_RADIUS = 1.5
 -- 近づく位置からこの距離（スタッド）より離れていなければ、歩かずにその場で止まる
@@ -1290,7 +1292,7 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	local mitame = hit.Mitame
 	-- 瞳術はクライアントが目の閃きと視線を描くので、体から出る光の棒を出さない（#108 の PM判断 2026-11-03 10:00）
 	if not run.entry.def.Kusari and not run.entry.def.Hitomi and not (mitame and Vfx.mitame(mitame, shape, origin)) then
-		Vfx.shape(shape, origin, KATA_COLOR)
+		Vfx.shape(shape, origin, KATA_COLOR, KATA_TOUMEI)
 	end
 	-- 順に広がる輪は、噴き上がった輪の予兆から消す（#108）
 	local hitAreas = run.hitAreas
