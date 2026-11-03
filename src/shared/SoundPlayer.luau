@@ -202,6 +202,15 @@ function SoundPlayer.preload(): (number, number)
 		sound.Parent = SoundService
 		table.insert(sounds, sound)
 	end
+	-- 接地音は判定の瞬間に鳴るので、読み込みで遅れないように先に読む（2026-11-04 の Studio で、読まないと 1 回目だけ約 0.35 秒遅れた。#138）
+	local tataki = TatakiOto.idOf(Config.TatakiOto.Id, script.Parent.TatakiOto:GetAttribute(TatakiOto.SHIKEN_ATTRIBUTE))
+	if tataki then
+		local sound = Instance.new("Sound")
+		sound.Name = "TatakiSettchi"
+		sound.SoundId = `rbxassetid://{tataki}`
+		sound.Parent = SoundService
+		table.insert(sounds, sound)
+	end
 	ContentProvider:PreloadAsync(sounds)
 	local loaded = 0
 	for _, sound in sounds do
