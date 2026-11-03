@@ -98,10 +98,10 @@ function Jonin.modifiersOf(gun: Gun.Gun): { Stats.Modifier }
 	}
 end
 
--- 能力値。id はキャラクター ID、modifiers は支配エリアの補正を除いた補正、shihaiArea は自分の軍の支配エリアの中か、
+-- 能力値。characterId はキャラクター ID、modifiers は支配エリアの補正を除いた補正、shihaiArea は自分の軍の支配エリアの中か、
 -- hikeiHosei は秘計の効果の補正（秘計 ID の順に足す）
 local function statsOf(
-	id: string,
+	characterId: string,
 	shuryo: boolean,
 	modifiers: { Stats.Modifier },
 	shihaiArea: boolean,
@@ -121,7 +121,7 @@ local function statsOf(
 			table.insert(list, modifier)
 		end
 	end
-	return Stats.compute(Stats.npcBaseOf(shuryo, id), list)
+	return Stats.compute(Stats.npcBaseOf(shuryo, characterId), list)
 end
 
 -- 開始時の上忍か首領を作る。体力は最大の体力から始める。支配エリアの外にいるものとして作る。
