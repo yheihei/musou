@@ -5815,8 +5815,8 @@ local Config: Config = {
 		BoneDownYure = 0.12,
 		-- 骨の体の顔を少し上げる（決まりは KaradaKao。本人の 2026-11-03）。Kakudo はキャラクターごとの上げる角度（度。20 で顔の向きが
 		-- 水平から 10 度下くらい）、Neru と Tatsu は頭の骨の +Y の高さ成分で、Neru 以下は上げず Tatsu 以上は全部上げる、Byo は 0 から 1 まで
-		-- 寄せる秒。カルマと刃だけで試す仮の値
-		BoneKaoAge = { Kakudo = { Karma = 20, Jin = 20 }, Neru = 0.3, Tatsu = 0.6, Byo = 0.15 },
+		-- 寄せる秒。カルマと刃、同じく顔が髪に隠れるアウンとアトザで試す仮の値
+		BoneKaoAge = { Kakudo = { Karma = 20, Jin = 20, Aun = 20, Atoza = 20 }, Neru = 0.3, Tatsu = 0.6, Byo = 0.15 },
 		-- 試験の上忍と首領（Characters の shiken。人選が決まるまでの仮。#143）の骨の体（決まりは JoninKarada.luau）。
 		-- ShikenKarada は軍ごとに借りる下忍の型紙の ID（同じキャラクターがステージによって別の軍に付くので、軍で決める）。
 		-- ShikenKaradaScale は、下忍の群れに紛れないよう見た目を大きくする倍率（KaradaService.scaleBody）。目安 1.15〜1.25 の
