@@ -25,8 +25,8 @@ function Title.canShow(phase: RemoteSchema.Phase?, active: boolean): boolean
 	return phase == nil or phase == "Lobby" or not active
 end
 
--- タイトル画面のはじめるの下に出すクレジットの行。kanki は祝賀・良報の歓声（OtoLogic の素材。Kanki.luau）を使っているか
--- （素材を登録したか、窓口の SetKankiShiken で試しているか）。使っていなければ出さない
+-- タイトル画面のはじめるの下に出すクレジットの行。kanki は OtoLogic の素材（祝賀・良報の歓声 Kanki.luau・無双乱舞の発動音 MusouOto.luau）を
+-- 使っているか（素材を登録したか、窓口の SetKankiShiken・SetMusouOtoShiken で試しているか）。使っていなければ出さない
 function Title.creditsOf(kanki: boolean): { string }
 	return if kanki then { Kanki.CREDIT } else {}
 end

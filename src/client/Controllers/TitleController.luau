@@ -16,8 +16,8 @@
 -- - 窓口の ShowTitle が Player の Attribute（Title.REQUEST_ATTRIBUTE）を書き換えたら、もう一度出す（確認用）
 -- - 出撃メンバーとしてステージに出ている間は出さない。出している間に出撃したら、押さずに閉じる（Title.canShow）
 -- - 後ろの画面は幕で覆う。押した音は Confirm
--- - 祝賀・良報の歓声（OtoLogic の素材）を使っている間は、はじめるの下にクレジット（Title.creditsOf）を出す。素材を登録したか
---   （Config.luau の Kanki 節の Id）、窓口の SetKankiShiken で試しているか（ReplicatedStorage.Shared.Kanki の Attribute）を、
+-- - 祝賀・良報の歓声か無双乱舞の発動音（OtoLogic の素材）を使っている間は、はじめるの下にクレジット（Title.creditsOf）を出す。素材を登録したか
+--   （Config.luau の Kanki 節と MusouOto 節の Id）、窓口で試しているか（ReplicatedStorage.Shared.Kanki と MusouOto の Attribute）を、
 --   開くたびに見る
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、中身を安全な範囲（トップバーとノッチの内側）の中央に置き、
 --   行の間隔を詰める。それでも高さに収まらなければ、文字が読める下限とボタンが押せる大きさを下回らない範囲で縮める（Ui.fitHeight）
@@ -72,7 +72,7 @@ type Gui = {
 	hajimeru: TextButton,
 	-- はじめるのボタンの右に出す、ゲームパッドの A の絵
 	glyph: ImageLabel,
-	-- はじめるの下のクレジットの行（歓声を使っていなければ隠す）
+	-- はじめるの下のクレジットの行（OtoLogic の素材を使っていなければ隠す）
 	credit: TextLabel,
 }
 
