@@ -87,6 +87,47 @@ test("能力値は上忍と首領の役目で決まり、体力は最大から�
 	expect(shuryo.butai).toBe(nil)
 end)
 
+test(
+	"カルマだけ基本の能力値 5 項目が上忍の 1.2 倍で、ほかの上忍と首領は変わらない（#108）",
+	function()
+		local kihon = Config.Stats.Jonin
+		local karma = Jonin.new(entry("Karma", false), { x = 0, z = 0 })
+		for _, name in Stats.names do
+			expect((karma.stats :: any)[name]).toBeNear((kihon :: any)[name] * 1.2)
+		end
+		expect(karma.stats.MaxHealth).toBeNear(720)
+		expect(karma.stats.Attack).toBeNear(16.8)
+		expect(karma.stats.Defense).toBeNear(14.4)
+		expect(karma.stats.WalkSpeed).toBeNear(16.8)
+		expect(karma.stats.AttackSpeed).toBeNear(1.2)
+		expect(karma.health).toBeNear(720)
+		for _, id in { "Aun", "ShikenJonin1" } do
+			expect(Jonin.new(entry(id, false), { x = 0, z = 0 }).stats).toEqual(kihon)
+		end
+		expect(Jonin.new(entry("Atoza", true), { x = 0, z = 0 }).stats).toEqual(Config.Stats.Shuryo)
+	end
+)
+
+test(
+	"カルマの倍率は求め直しても重ならず、人数・支配エリア・秘計の補正はその上に掛かる（#108）",
+	function()
+		local karma = Jonin.new(entry("Karma", false), { x = 0, z = 0 })
+		Jonin.setShihaiArea(karma, true)
+		expect(karma.stats.Attack).toBeNear(16.8 * Config.ShihaiArea.Attack)
+		expect(karma.stats.AttackSpeed).toBeNear(1.2)
+		Jonin.setHikeiHosei(karma, "Kishinka", { { stat = "Attack", multiply = 2 } })
+		expect(karma.stats.Attack).toBeNear(16.8 * Config.ShihaiArea.Attack * 2)
+		Jonin.setHikeiHosei(karma, "Kishinka", nil)
+		Jonin.setShihaiArea(karma, false)
+		expect(karma.stats.Attack).toBeNear(16.8)
+		expect(karma.stats.MaxHealth).toBeNear(720)
+		expect(Config.Stats.Jonin.Attack).toBe(14)
+		local yonin = Jonin.new(entry("Karma", false), { x = 0, z = 0 }, 4)
+		expect(yonin.stats.MaxHealth).toBeNear(720 * Config.PartySize.JoninHealth[4])
+		expect(yonin.stats.Attack).toBeNear(16.8)
+	end
+)
+
 test("体力は 0 から最大までに収め、0 になったときだけ倒れたと返す", function()
 	local jonin = Jonin.new(entry("ShikenJonin1", false), { x = 0, z = 0 })
 	expect(Jonin.setHealth(jonin, 99999)).toBe(false)

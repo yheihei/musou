@@ -5,6 +5,7 @@ local ActionState = require("./ActionState")
 local Config = require("./Config")
 local Kata = require("./Kata")
 local Kusari = require("./Kusari")
+local Stats = require("./Stats")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -147,11 +148,14 @@ test("攻撃の速さで割っても判定の時刻にそろう", function()
 end)
 
 test(
-	"無双の回る速さは判定の間隔で 1 周（円の中のどこでも判定ごとに分銅が通る）",
+	"回しと無双の回る速さは攻撃の速さで割った判定の間隔で 1 周（円の中のどこでも判定ごとに分銅が通る）",
 	function()
-		local def = KARMA.KarmaMusou
-		local kusari = def.Kusari :: Kusari.Def
-		local interval = def.Hits[1].Interval :: number
-		expect(math.abs((kusari.Kaiten :: number) * interval - 1) < 0.02).toBe(true)
+		local hayasa = Stats.npcBaseOf(false, "Karma").AttackSpeed
+		for _, id in { "KarmaMawashi", "KarmaMusou" } do
+			local def = KARMA[id]
+			local kusari = def.Kusari :: Kusari.Def
+			local interval = def.Hits[1].Interval :: number / hayasa
+			expect(math.abs((kusari.Kaiten :: number) * interval - 1) < 0.02).toBe(true)
+		end
 	end
 )

@@ -6,6 +6,7 @@ local HitShape = require("./HitShape")
 local Kata = require("./Kata")
 local MichiShoheki = require("./MichiShoheki")
 local Rakuseki = require("./Rakuseki")
+local Stats = require("./Stats")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -617,22 +618,29 @@ test(
 	function()
 		-- プレイヤーで一番遅い歩く速さ
 		local aruki = Config.Stats.Characters.KanaOni.WalkSpeed
+		-- カルマの攻撃の速さ（基本の能力値の 1.2 倍。実際の時間はこれで割った後）
+		local hayasa = Stats.npcBaseOf(false, "Karma").AttackSpeed
 		for _, id in { "KarmaNage", "KarmaMawashi", "KarmaMusou" } do
 			local def = KARMA[id]
+			local timeline = Kata.timelineOf(def, hayasa)
 			local shape = def.Hits[1].Shape :: any
 			local deru = shape.Radius / aruki
 			-- 範囲の真ん中から歩いて出られる予備動作（無双は 28 スタッドの中心から）
-			expect(def.YobiDosa >= deru * 0.9).toBe(true)
-			expect(def.Recovery >= 1).toBe(true)
+			expect(timeline.Startup >= deru * 0.9).toBe(true)
+			-- 2026-11-03 のテストプレイで出られた 1 秒を、速くしても切らない
+			expect(timeline.Startup >= 1 - 1e-6).toBe(true)
+			expect(timeline.Recovery >= 0.9).toBe(true)
 		end
 		-- 無双は、距離 4 で攻撃の残り 0.5 秒と反応 0.3 秒を使ってから歩き出しても、最初の当たりの前に円の外へ出られる（#108 の PM判断
 		-- 2026-11-03 09:06。テストプレイの金鬼で 1.99 秒）
-		local musou = KARMA.KarmaMusou
-		local musouShape = musou.Hits[1].Shape :: any
-		local deruMade = 0.5 + 0.3 + (musouShape.Radius - 4) / aruki
-		expect(deruMade < musou.YobiDosa + (musou.Hits[1].Delay or 0)).toBe(true)
+		local musou = Kata.timelineOf(KARMA.KarmaMusou, hayasa)
+		local musouHit = (musou.Hits :: { any })[1]
+		local deruMade = 0.5 + 0.3 + (musouHit.Shape.Radius - 4) / aruki
+		expect(deruMade < musou.Startup + (musouHit.Delay or 0)).toBe(true)
+		-- PM判断の 2.4 秒の予兆を、速くしても切らない
+		expect(musou.Startup >= 2.4 - 1e-6).toBe(true)
 		-- 瞳術は細い扇なので横へ出る距離は短く、予備動作は 1 秒以上
-		expect(KARMA.KarmaHitomi.YobiDosa >= 1).toBe(true)
+		expect(Kata.timelineOf(KARMA.KarmaHitomi, hayasa).Startup >= 1 - 1e-6).toBe(true)
 		-- 無双は重みで選ばれない（はめの見張りが出す。Hamari.spec.luau）。のけぞらない当たりで、受けながら歩いて出られる
 		expect(KARMA.KarmaMusou.Weight).toBe(0)
 		expect(KARMA.KarmaMusou.Machi :: number >= 40).toBe(true)

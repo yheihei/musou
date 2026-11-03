@@ -24,6 +24,7 @@ export type StatsSection = {
 	Characters: { [string]: StatValues },
 	Jonin: StatValues,
 	Shuryo: StatValues,
+	NpcBairitsu: { [string]: number },
 	MikatagunScale: number,
 	DefenseHalf: number,
 	MinDamage: number,
@@ -1885,9 +1886,12 @@ local Config: Config = {
 			-- 金鬼は重く遅い。攻撃の速さを落とし、威力を上げる
 			KanaOni = { MaxHealth = 360, Attack = 16, Defense = 14, WalkSpeed = 22, AttackSpeed = 0.8 },
 		},
-		-- 上忍と首領（NPC）の基本の能力値。キャラクターごとの値はまだ無く、役目で決める
+		-- 上忍と首領（NPC）の基本の能力値。役目で決める
 		Jonin = { MaxHealth = 600, Attack = 14, Defense = 12, WalkSpeed = 14, AttackSpeed = 1 },
 		Shuryo = { MaxHealth = 1200, Attack = 16, Defense = 16, WalkSpeed = 14, AttackSpeed = 1 },
+		-- キャラクターごとの基本の能力値の倍率。役目の値の 5 項目すべてに掛ける（軍の補正・人数・支配エリア・秘計の前）。
+		-- カルマは本人の「全てのステータスを上忍の1.2倍」（#108 の PM判断 2026-11-03 15:03）
+		NpcBairitsu = { Karma = 1.2 },
 		MikatagunScale = 0.9, -- 味方軍の上忍と首領の体力・攻撃・防御に掛ける倍率。味方軍は敵軍よりやや弱くする
 		DefenseHalf = 100, -- 防御がこの値のとき、受けるダメージが半分になる
 		MinDamage = 1, -- 与ダメージの下限
@@ -4848,14 +4852,15 @@ local Config: Config = {
 				},
 				-- 3段目。頭の上で分銅を回して、鎖を伸ばして前を広く薙ぐ（投げの形はやめた。#108 の PM判断 2026-11-03 10:00）。離れた相手へも
 				-- 単独で出す（MaaiUchi より遠いとき）。薙ぐ扇が足元に出る。
-				-- 予備動作 1 秒は、足元の扇を見てから扇の外（半径 16。プレイヤーの歩く速さ 22〜26）へ出られる長さ（2026-11-03 の
+				-- カルマの型の秒は攻撃の速さ 1.2 で割る前の値（Stats 節の NpcBairitsu）。予兆の長い 4 つの型は、割った後の予備動作で書く。
+				-- 予備動作 1.2 秒（割って 1 秒）は、足元の扇を見てから扇の外（半径 16。プレイヤーの歩く速さ 22〜26）へ出られる長さ（2026-11-03 の
 				-- テストプレイの自動操作で、金鬼は 0.85 秒・反応 0.3 秒では 10 スタッド先から出られなかった）。
-				-- 後隙 1.1 秒の間に近づいて反撃できる。岩と道の障壁の壁の向こうへは届かない
+				-- 後隙 1.1 秒（割って約 0.92 秒）の間に近づいて反撃できる。岩と道の障壁の壁の向こうへは届かない
 				KarmaNage = {
 					Maai = 16,
 					MaaiUchi = 8,
 					Weight = 2,
-					YobiDosa = 1,
+					YobiDosa = 1.2,
 					Active = 0.2,
 					Recovery = 1.1,
 					Tsuibi = 30,
@@ -4878,20 +4883,21 @@ local Config: Config = {
 						},
 					},
 				},
-				-- C1。頭の上で分銅を回し、周りへ近づかせない。予兆の円は判定の終わりまで残る。回す間はのけぞらないが、1.5 秒で止まり、
-				-- 後隙 1.3 秒が反撃の機会（「短い緩急、長時間棒立ちで待たせない」）。予備動作 1 秒は、間合い 5 スタッドの相手が見てから
-				-- 円の外（半径 12）へ歩いて出られる長さ（2026-11-03 のテストプレイで 0.8 秒では 7 スタッド先から出られなかった）。10 秒に1回まで
+				-- C1。頭の上で分銅を回し、周りへ近づかせない。予兆の円は判定の終わりまで残る。回す間はのけぞらないが、割って 1.25 秒で止まり、
+				-- 後隙（割って約 1.08 秒）が反撃の機会（「短い緩急、長時間棒立ちで待たせない」）。予備動作 1.2 秒（割って 1 秒）は、間合い 5 スタッドの
+				-- 相手が見てから円の外（半径 12）へ歩いて出られる長さ（2026-11-03 のテストプレイで 0.8 秒では 7 スタッド先から出られなかった）。
+				-- 10 秒に1回まで。Kaiten は割った後の判定の間隔で 1 周
 				KarmaMawashi = {
 					Maai = 11,
 					Weight = 3,
 					Machi = 10,
 					HajimeMachi = 4,
-					YobiDosa = 1,
+					YobiDosa = 1.2,
 					Active = 1.5,
 					Recovery = 1.3,
 					Taeru = true,
 					YochoNokoru = true,
-					Kusari = { Kind = "Mawashi", Hankei = 12, Kaiten = 2.5, Tame = 0.5, Modori = 0.3 },
+					Kusari = { Kind = "Mawashi", Hankei = 12, Kaiten = 3, Tame = 0.5, Modori = 0.3 },
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 12, Angle = 360, Height = 8 },
@@ -4905,18 +4911,18 @@ local Config: Config = {
 					},
 				},
 				-- C2。瞳術。両腕を下ろして頭を伏せ、顔を上げて前の細い扇を見据え、目が閃くと当たって気絶（Action 節の Kizetsu）。手は使わない
-				-- （#108 の PM判断 2026-11-03 10:00。姿と光は Kusari.hitomiOf と KusariController）。予備動作 1.1 秒は横へ出るには十分な長さ。
-				-- 当てても威力は小さく、後隙 0.9 秒の後に歩いて近づくので、気絶の間に次の攻撃がすぐには来ない（MaaiUchi より近い相手へは
-				-- 出さない）。気絶は起こされるか明けた後 KizetsuImmunity 秒は重ならず、攻撃を受ければ起きる。13 秒に1回まで
+				-- （#108 の PM判断 2026-11-03 10:00。姿と光は Kusari.hitomiOf と KusariController）。予備動作 1.2 秒（割って 1 秒）は横へ出るには十分な長さ。
+				-- 当てても威力は小さく、後隙 1.1 秒（割って約 0.92 秒）の後に歩いて近づくので、気絶の間に次の攻撃がすぐには来ない（MaaiUchi より近い
+				-- 相手へは出さない）。気絶は起こされるか明けた後 KizetsuImmunity 秒は重ならず、攻撃を受ければ起きる。13 秒に1回まで
 				KarmaHitomi = {
 					Maai = 20,
 					MaaiUchi = 8,
 					Weight = 2.5,
 					Machi = 13,
 					HajimeMachi = 8,
-					YobiDosa = 1.1,
+					YobiDosa = 1.2,
 					Active = 0.1,
-					Recovery = 0.9,
+					Recovery = 1.1,
 					Taeru = true,
 					Saegirareru = true,
 					Hitomi = true,
@@ -4931,19 +4937,19 @@ local Config: Config = {
 				},
 				-- 無双。長い鎖を大きく回し、広い円の中へ続けて当てる。はめられたときだけ出す（重み 0。Hamari 節が決める。#108 の PM判断
 				-- 2026-11-03 07:30 で、重みと出てからの待ちによる抽選をやめた）。45 秒に1回まで（待ちだけでは出さない）。
-				-- 予備動作 2.4 秒は、攻撃の残りと反応の後に円の中心の近くからでも最初の当たりの前に円の外（半径 28）へ歩いて出られる長さ（#108 の
-				-- PM判断 2026-11-03 09:06 の仮説。1.6 秒では金鬼の 2.28 秒に足りなかった）。のけぞらない当たり（None）なので、受けながらでも
-				-- 歩いて出られる。回る速さは判定の間隔 0.33 秒で 1 周。後隙 2.2 秒が大きな反撃の機会
+				-- 予備動作 2.88 秒（割って 2.4 秒）は、攻撃の残りと反応の後に円の中心の近くからでも最初の当たりの前に円の外（半径 28）へ歩いて出られる
+				-- 長さ（#108 の PM判断 2026-11-03 09:06 の仮説。1.6 秒では金鬼の 2.28 秒に足りなかった）。のけぞらない当たり（None）なので、受けながらでも
+				-- 歩いて出られる。回る速さは割った後の判定の間隔（0.275 秒）で 1 周。後隙（割って約 1.83 秒）が大きな反撃の機会
 				KarmaMusou = {
 					Maai = 18,
 					Weight = 0,
 					Machi = 45,
-					YobiDosa = 2.4,
+					YobiDosa = 2.88,
 					Active = 3,
 					Recovery = 2.2,
 					Taeru = true,
 					YochoNokoru = true,
-					Kusari = { Kind = "Mawashi", Hankei = 28, Kaiten = 3, Tame = 1.6, Modori = 0.4 },
+					Kusari = { Kind = "Mawashi", Hankei = 28, Kaiten = 3.64, Tame = 1.6, Modori = 0.4 },
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 28, Angle = 360, Height = 8 },

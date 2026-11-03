@@ -2,7 +2,7 @@
 -- 名前を持つ上忍と首領のデータ。上忍は部隊を率いて部隊とともに動き、首領は本陣にとどまる。
 -- 開始時の顔ぶれは、配置の構成（Haichi.luau の部隊の上忍）とステージの定義（Stages.luau の両軍の首領）から決める。
 -- 画面に出す名前は、顔ぶれの軍と役目の短い表記つきの戦場の名前（Characters.senjoNameOf。「敵将1」「味方首領 ハヤテ」。#119）。
--- 能力値は Config.luau の Stats 節（上忍は Jonin、首領は Shuryo）に、補正を Stats.compute で足して求める。
+-- 能力値は Config.luau の Stats 節（上忍は Jonin、首領は Shuryo。キャラクターごとの倍率 NpcBairitsu を掛ける）に、補正を Stats.compute で足して求める。
 -- 味方軍の上忍と首領は、体力・攻撃・防御に Stats 節の MikatagunScale を掛けて敵軍よりやや弱くする。
 -- 自分の軍の支配エリアの中では、攻撃と防御が上がる（ShihaiArea.modifiersOf）。
 -- 秘計の効果（鬼神化など）の補正は、秘計 ID ごとに setHikeiHosei で足し外しする。
@@ -98,9 +98,10 @@ function Jonin.modifiersOf(gun: Gun.Gun): { Stats.Modifier }
 	}
 end
 
--- 能力値。modifiers は支配エリアの補正を除いた補正、shihaiArea は自分の軍の支配エリアの中か、
+-- 能力値。id はキャラクター ID、modifiers は支配エリアの補正を除いた補正、shihaiArea は自分の軍の支配エリアの中か、
 -- hikeiHosei は秘計の効果の補正（秘計 ID の順に足す）
 local function statsOf(
+	id: string,
 	shuryo: boolean,
 	modifiers: { Stats.Modifier },
 	shihaiArea: boolean,
@@ -120,7 +121,7 @@ local function statsOf(
 			table.insert(list, modifier)
 		end
 	end
-	return Stats.compute(Stats.npcBaseOf(shuryo), list)
+	return Stats.compute(Stats.npcBaseOf(shuryo, id), list)
 end
 
 -- 開始時の上忍か首領を作る。体力は最大の体力から始める。支配エリアの外にいるものとして作る。
@@ -131,7 +132,7 @@ function Jonin.new(entry: Entry, position: Point, partySize: number?): Jonin
 	for _, modifier in PartySize.modifiersOf(entry.gun, partySize or 1) do
 		table.insert(modifiers, modifier)
 	end
-	local stats = statsOf(entry.shuryo, modifiers, false, {})
+	local stats = statsOf(entry.id, entry.shuryo, modifiers, false, {})
 	return {
 		id = entry.id,
 		displayName = Characters.senjoNameOf(entry.id, entry.gun, entry.shuryo),
@@ -175,7 +176,7 @@ function Jonin.setShihaiArea(jonin: Jonin, inside: boolean): boolean
 		return false
 	end
 	jonin.shihaiArea = inside
-	jonin.stats = statsOf(jonin.shuryo, jonin.modifiers, inside, jonin.hikeiHosei)
+	jonin.stats = statsOf(jonin.id, jonin.shuryo, jonin.modifiers, inside, jonin.hikeiHosei)
 	return true
 end
 
@@ -183,7 +184,7 @@ end
 -- 体力の最大を変える補正は渡さない（今の体力はそのまま）
 function Jonin.setHikeiHosei(jonin: Jonin, hikeiId: string, modifiers: { Stats.Modifier }?)
 	jonin.hikeiHosei[hikeiId] = if modifiers then table.clone(modifiers) else nil
-	jonin.stats = statsOf(jonin.shuryo, jonin.modifiers, jonin.shihaiArea, jonin.hikeiHosei)
+	jonin.stats = statsOf(jonin.id, jonin.shuryo, jonin.modifiers, jonin.shihaiArea, jonin.hikeiHosei)
 end
 
 -- position から target へまっすぐ distance だけ歩いた位置と、target から stopDistance 以内に着いたかを返す。

@@ -560,8 +560,9 @@ test(
 	function()
 		local hitomi = (Config.Kata.Kojin :: any).Karma.KarmaHitomi
 		expect(ActionState.duration(Config.Action.Kizetsu) < hitomi.Machi).toBe(true)
-		-- 気絶の間に瞳術の後隙が明けて歩いて来ても、半分の間合いの相手は起きた後
-		local walk = Config.Stats.Jonin.WalkSpeed
-		expect(hitomi.Recovery + hitomi.Maai / 2 / walk >= ActionState.duration(Config.Action.Kizetsu)).toBe(true)
+		-- 気絶の間に瞳術の後隙が明けて歩いて来ても、半分の間合いの相手は起きた後（カルマの能力値の倍率で速くなった分を入れる）
+		local karma = Stats.npcBaseOf(false, "Karma")
+		local ato = hitomi.Recovery / karma.AttackSpeed
+		expect(ato + hitomi.Maai / 2 / karma.WalkSpeed >= ActionState.duration(Config.Action.Kizetsu)).toBe(true)
 	end
 )

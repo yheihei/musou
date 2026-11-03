@@ -49,6 +49,7 @@ local SNAPSHOT = {
 		},
 		Jonin = { MaxHealth = 600, Attack = 14, Defense = 12, WalkSpeed = 14, AttackSpeed = 1 },
 		Shuryo = { MaxHealth = 1200, Attack = 16, Defense = 16, WalkSpeed = 14, AttackSpeed = 1 },
+		NpcBairitsu = { Karma = 1.2 },
 		MikatagunScale = 0.9,
 		DefenseHalf = 100,
 		MinDamage = 1,
