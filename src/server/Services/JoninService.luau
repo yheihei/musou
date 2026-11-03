@@ -184,6 +184,8 @@ local shuryoIchiOf: { [string]: Jonin.Point } = {}
 local kotaiOf: { [string]: boolean } = {}
 -- キャラクター ID から引く、毒の中身
 local poisonOf: { [string]: Poison } = {}
+-- 無敵が切れる時刻（os.clock）。はめの無双の判定の終わりまで（#108）
+local mutekiMade: { [string]: number } = {}
 -- キャラクター ID から引く、差し替えた目的地を返す関数（秘計の挑発で誘い出された上忍など）
 local overrideOf: { [string]: () -> Jonin.Point? } = {}
 -- 差し替えを外した後、率いる部隊へ歩いて戻る途中の上忍のキャラクター ID
@@ -498,12 +500,27 @@ function JoninService.setShihaiAreaProvider(provider: (gun: Gun.Gun, position: J
 	shihaiAreaProvider = provider
 end
 
+-- made（os.clock の時刻）まで無敵にする。nil で解く（#108。はめの無双の判定の終わりまで）
+function JoninService.setMuteki(id: string, made: number?)
+	mutekiMade[id] = made
+end
+
+-- 無敵の間か
+function JoninService.isMuteki(id: string): boolean
+	local made = mutekiMade[id]
+	return made ~= nil and os.clock() < made
+end
+
 -- 体力を書き換える。倒れたら、率いていた部隊は残して士気だけ下げ、毒と目的地の差し替えを外す。
 -- attacker を渡すと、倒れたときにその人の撃破数に1を足す。いなければ false
 function JoninService.setHealth(id: string, value: number, attacker: Player?): boolean
 	local jonin = find(id)
 	if not jonin then
 		return false
+	end
+	-- 無敵の間は体力を減らさない（毒とデータの戦いもここを通る）
+	if value < jonin.health and JoninService.isMuteki(id) then
+		return true
 	end
 	local before = jonin.health
 	local defeated = Jonin.setHealth(jonin, value)
@@ -549,6 +566,11 @@ end
 function JoninService.damage(id: string, power: number, attacker: Player?, hit: Hit?): (number, boolean)
 	local jonin = find(id)
 	if not jonin or Jonin.isDefeated(jonin) or power <= 0 then
+		return 0, false
+	end
+	-- 無敵の間は減らさず、当たったことだけ知らせる（個体は踏ん張りの波紋を見せる）
+	if JoninService.isMuteki(id) then
+		damagedEvent:Fire(id, 0, hit, attacker)
 		return 0, false
 	end
 	local amount = Jonin.damageOf(jonin, power)
@@ -1044,6 +1066,7 @@ local function clear()
 	table.clear(shuryoIchiOf)
 	table.clear(kotaiOf)
 	table.clear(poisonOf)
+	table.clear(mutekiMade)
 	table.clear(overrideOf)
 	table.clear(returningOf)
 	table.clear(strandedAt)
@@ -2015,6 +2038,10 @@ local function registerDebugCommands()
 		"上忍か首領の体力を書き換える。0 にすると倒れ、率いていた部隊の士気が下がる（確認用）",
 		function(id, value)
 			local health = DebugCommand.toNumber(value, "体力")
+			-- 窓口は無敵の間でも書き換える
+			if type(id) == "string" then
+				mutekiMade[id] = nil
+			end
 			if type(id) ~= "string" or not JoninService.setHealth(id, health) then
 				return `{tostring(id)} は出撃したステージの上忍と首領にいない`
 			end

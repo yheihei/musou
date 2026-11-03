@@ -99,21 +99,41 @@ test("用意の間は、動ける秒が続いても合計を消さない（#108�
 end)
 
 test(
-	"カルマの Hamari は無双を指し、Todoku が判定の半径で、無双は重みで選ばれない（#108）",
+	"型を持つ敵将は全員カルマと同じはめの無双を持ち、発動音つきの型はそれだけで、重みで選ばれない（#108）",
 	function()
-		local params = (Config.Kata.Hamari :: { [string]: Hamari.Params }).Karma
-		local def = (Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }).Karma[params.Kata]
-		expect(params.Kata).toBe("KarmaMusou")
-		expect(def.Weight).toBe(0)
-		expect(def.HajimeMachi).toBe(nil)
-		expect(def.Machi).toBe(45)
-		expect(params.Genkai).toBe(8)
-		expect(params.Kaiho).toBe(0.75)
-		expect(params.Todoku).toBe((def.Hits[1].Shape :: any).Radius)
-		-- 用意の間に倒れて起き上がるより Kigen が長い（吹き飛びの落下と Down と GetUp）。明けてから Yobi ぶん逃げられる
-		local reaction = Config.EnemyReaction
-		expect(params.Kigen > reaction.Down + reaction.GetUp + ((Config.Action.Kizetsu.Recovery :: number) + 1)).toBe(
-			true
-		)
+		local kojin = Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }
+		local hamari = Config.Kata.Hamari :: { [string]: Hamari.Params }
+		local karma = hamari.Karma
+		for id, kata in kojin do
+			local params = hamari[id]
+			expect(params ~= nil).toBe(true)
+			-- 無双乱舞の発動音を鳴らす型は、はめの見張りが出す1つだけ
+			for kataId, def in kata do
+				expect(def.MusouHatsudo == true).toBe(kataId == params.Kata)
+			end
+			local def = kata[params.Kata]
+			expect(def.Weight).toBe(0)
+			expect(def.HajimeMachi).toBe(nil)
+			expect(def.Machi).toBe(45)
+			-- 判定の終わりまで飛ばされず、無敵の間（taeruMade）もこれで決まる
+			expect(def.Taeru).toBe(true)
+			expect(params.Genkai).toBe(karma.Genkai)
+			expect(params.Kaiho).toBe(karma.Kaiho)
+			expect(params.Kigen).toBe(karma.Kigen)
+			-- Todoku は判定の一番外の半径
+			local hankei = 0
+			for _, hit in def.Hits do
+				hankei = math.max(hankei, (hit.Shape :: any).Radius)
+			end
+			expect(params.Todoku).toBe(hankei)
+		end
+		for id in hamari do
+			expect(kojin[id] ~= nil).toBe(true)
+		end
+		expect(karma.Kata).toBe("KarmaMusou")
+		expect(hamari.Aun.Kata).toBe("AunKyojin")
+		expect(hamari.Atoza.Kata).toBe("AtozaOmagatoki")
+		-- 用意は飛んでいる間と相手の気絶が明けるのを待つ間より長く持つ。明けてから Yobi ぶん逃げられる
+		expect(karma.Kigen > (Config.Action.Kizetsu.Recovery :: number) + 1).toBe(true)
 	end
 )

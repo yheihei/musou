@@ -145,10 +145,12 @@
 --   夕闇の色はクライアントの OmagatokiController が、分銅の型と同じ Attribute を見て描く
 -- - はめの見張り（Config.luau の Kata 節の Hamari を持つキャラクター。#108 の PM判断 2026-11-03 07:30。決まりは
 --   ReplicatedStorage.Shared.Hamari）。考える間隔ごとに、プレイヤーの攻撃で始まった反応で動けない秒を数え（hamariWoSusumeru）、合計が
---   Genkai に達して型の待ちが明けていたら用意する。用意の間と、用意から出した型の判定の終わりまでは、攻撃のダメージは受けるが
---   飛ばされ直さず（onDamaged で反応をのけぞりに替えて踏ん張らせる）、今の軌道のまま落ちて起き上がる。立ったら、相手が Todoku の
---   中なら型を出す（予兆の範囲と体の光は普段の型と同じ）。相手が離れていたら出さず、Todoku の中に気絶しているプレイヤーがいる間は
---   待つ（fight）。用意は Kigen 秒で切れ、撤退・隙の後ずさり・AI を止めたらやめる。窓口 DumpHamari で合計と記録を読む
+--   Genkai に達して型の待ちが明けていたら用意する。用意の間は飛ばされ直さず（onDamaged で反応をのけぞりに替えて踏ん張らせる）、
+--   のけぞり・倒れ・起き上がりの途中なら待たずに今すぐ立ち（hamariDeOkiru。本人 2026-11-03）、飛んでいれば今の軌道のまま落ちて着地で
+--   立つ。立ったら、相手が Todoku の中なら型を出す（予兆の範囲と体の光は普段の型と同じ）。出した型の判定の終わりまでは無敵で
+--   （JoninService.setMuteki。当たりは踏ん張りの波紋で見せる）、後隙は反撃の機会なので無敵にしない。相手が離れていたら出さず、
+--   Todoku の中に気絶しているプレイヤーがいる間は待つ（fight）。用意は Kigen 秒で切れ、撤退・隙の後ずさり・AI を止めたらやめる。
+--   窓口 DumpHamari で合計と記録を読む
 -- - 道の障壁（#129 の可逆の試験。MichiShohekiService）を置いている間は、出す位置を通れる範囲の中へ寄せ、歩く先（相手への
 --   間合い・戻る位置）を壁を回り込む次の点にし（MichiShohekiService.nextPoint）、壁の向こうの相手を狙わない。
 --   自分の軍を止める落石の岩の向こうの相手も、型で狙わない（Rakuseki.mitooshiOf。データの上の戦いの相手と同じ岩。#114 の PM判断
@@ -736,6 +738,9 @@ local function cancelRun(kotai: Kotai, now: number)
 	end
 	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
 	kotai.model:SetAttribute(Kusari.AT, nil)
+	if run.hamari then
+		JoninService.setMuteki(kotai.id, nil)
+	end
 	local dosa = run.dosa
 	if dosa then
 		FumikomiDosa.stop(dosa)
@@ -1796,7 +1801,19 @@ local function hamariWoSusumeru(kotai: Kotai, now: number)
 	end
 end
 
--- はめの用意の間か、用意から出した型の判定の終わりまでか（攻撃のダメージは受けるが飛ばされ直さない。onDamaged）
+-- はめの用意に入っていたら、のけぞり・倒れ・起き上がりの残りを待たずに今すぐ立つ。飛んでいる間は着地を待つ
+local function hamariDeOkiru(kotai: Kotai, now: number)
+	local jotai = kotai.hamari
+	if not jotai or not jotai.junbi then
+		return
+	end
+	local kara = Hanno.okosu(kotai.body, now)
+	if kara then
+		hamariWoKiroku(kotai, `Okita{kara}`, jotai, now)
+	end
+end
+
+-- はめの用意の間か、用意から出した型の判定の終わりまでか（飛ばされ直さない。onDamaged）
 local function hamariYoke(kotai: Kotai, now: number): boolean
 	local jotai = kotai.hamari
 	if jotai and jotai.junbi then
@@ -1852,6 +1869,8 @@ local function hamariWoDasu(
 	local run = kotai.run
 	if run then
 		run.hamari = true
+		-- 判定の終わりまで無敵。後隙は反撃の機会なので無敵にしない
+		JoninService.setMuteki(kotai.id, run.taeruMade)
 	end
 	return true
 end
@@ -1925,6 +1944,7 @@ end
 local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	syncHealth(kotai, jonin)
 	hamariWoSusumeru(kotai, now)
+	hamariDeOkiru(kotai, now)
 	if JoninService.isPoisoned(kotai.id) then
 		showPoisonLook(kotai)
 	else
@@ -2367,8 +2387,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpHamari",
 		"",
-		"はめの見張り（#108）の今の状態（動けなかった秒 tsumi・続けて動ける秒 jiyu・用意の間か junbi・無双の待ちの残り machi・反応が"
-			.. "プレイヤーの攻撃で始まったか hannoPlayer）と、出来事の記録（Junbi 用意した / Dashita 出した / Machi 待ちで見送った / Kaiho "
+		"はめの見張り（#108）の今の状態（動けなかった秒 tsumi・続けて動ける秒 jiyu・用意の間か junbi・無敵の間か muteki・無双の待ちの残り machi・反応が"
+			.. "プレイヤーの攻撃で始まったか hannoPlayer）と、出来事の記録（Junbi 用意した / Okita〜 反応の種類の途中で立った / Dashita 出した / Machi 待ちで見送った / Kaiho "
 			.. "解放された / Todokanai 相手が離れた / Kigen 切れた / Yameta 撤退か AI 停止）を返す（確認用）",
 		function()
 			local now = os.clock()
@@ -2383,6 +2403,7 @@ local function registerDebugCommands()
 						tsumi = round(jotai.tsumi),
 						jiyu = round(jotai.jiyu),
 						junbi = jotai.junbi ~= nil,
+						muteki = JoninService.isMuteki(id),
 						machi = if machiAt then math.max(0, round(machiAt - now)) else 0,
 						hannoPlayer = kotai.hannoPlayer,
 						hanno = Hanno.kindOf(kotai.body),

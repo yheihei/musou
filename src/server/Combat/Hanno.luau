@@ -528,6 +528,24 @@ local function updateFlight(body: Body, state: State, now: number, excluded: { I
 end
 
 -- 飛んでいる・倒れている・起き上がっている個体を進める
+-- 寝た姿勢から、立った高さへ戻す
+local function standUp(body: Body)
+	local position = body.root.Position
+	local groundY = body.groundY or position.Y
+	body.root.CFrame = CFrame.new(position.X, groundY + body.standHeight, position.Z) * body.facing
+end
+
+-- 起き上がりを終えて、固定を外して動き出す
+local function finishGetUp(body: Body, now: number)
+	setState(body, nil)
+	reacting[body] = nil
+	release(body)
+	-- 上忍と首領ののけぞりの連なりは、起き上がりが明けてから Tsunagi 秒の中に受けたら続く
+	if body.hirumi then
+		body.hirumiJotai = Hirumi.aketa(body.hirumiJotai, now)
+	end
+end
+
 local function update(body: Body, now: number, excluded: { Instance })
 	local state = body.state
 	if not state then
@@ -548,21 +566,13 @@ local function update(body: Body, now: number, excluded: { Instance })
 		updateFlight(body, state, now, excluded)
 	elseif state.kind == "Down" and now >= state.untilTime then
 		-- 起き上がる
-		local position = body.root.Position
-		local groundY = body.groundY or position.Y
-		body.root.CFrame = CFrame.new(position.X, groundY + body.standHeight, position.Z) * body.facing
+		standUp(body)
 		setState(
 			body,
 			{ kind = "GetUp", startedAt = now, untilTime = now + Config.EnemyReaction.GetUp, trajectory = nil }
 		)
 	elseif state.kind == "GetUp" and now >= state.untilTime then
-		setState(body, nil)
-		reacting[body] = nil
-		release(body)
-		-- 上忍と首領ののけぞりの連なりは、起き上がりが明けてから Tsunagi 秒の中に受けたら続く
-		if body.hirumi then
-			body.hirumiJotai = Hirumi.aketa(body.hirumiJotai, now)
-		end
+		finishGetUp(body, now)
 	end
 end
 
@@ -788,6 +798,24 @@ function Hanno.busy(body: Body, now: number): boolean
 	end
 	setState(body, nil)
 	return false
+end
+
+-- のけぞり・倒れ・起き上がりの残りを待たずに、今すぐ立たせる（はめの無双。#108）。飛んでいる間は立たせない（着地を待つ）。
+-- 立たせたら、それまでの反応の種類を返す。反応の最中でないか、飛んでいるか、倒されていれば nil
+function Hanno.okosu(body: Body, now: number): Kind?
+	local state = body.state
+	if not state or state.kind == "Air" or body.humanoid.Health <= 0 then
+		return nil
+	end
+	if state.kind == "Flinch" then
+		setState(body, nil)
+		return state.kind
+	end
+	if state.kind == "Down" then
+		standUp(body)
+	end
+	finishGetUp(body, now)
+	return state.kind
 end
 
 -- 反応の種類。反応の最中でなければ nil
