@@ -60,12 +60,13 @@ local AREA_USUKU_ZENMEN_TRANSPARENCY = 0.93
 -- 予備動作で扇の範囲を描く棒の間隔（度）と太さ（スタッド）
 local AREA_STEP = 10
 local AREA_BAR_WIDTH = 0.5
--- 順に広がる輪の予兆（#108）。後の輪ほど薄くする透明度の差と、外周の線の太さ・透明度・色へ混ぜる白の割合（輪の境目が読めるように。見た目の値）
+-- 順に広がる輪の予兆（#108）。後の輪ほど薄くする透明度の差と、外周の線の細かさ（1 スタッドの画素）・太さ（画素）・明るさ・色へ混ぜる白の割合。
+-- 線は夕闇の中でも輪の境目が読めるよう、光の影響を受けない SurfaceGui で描く（見た目の値）
 local AREA_WA_JUN_USUKU = 0.12
-local AREA_WA_FUCHI = 0.7
-local AREA_WA_FUCHI_TRANSPARENCY = 0.1
+local AREA_WA_FUCHI_PPS = 8
+local AREA_WA_FUCHI_FUTOSA = 6
+local AREA_WA_FUCHI_AKARUSA = 2
 local AREA_WA_FUCHI_SHIRO = 0.45
-local AREA_WA_FUCHI_NAME = "WaFuchi"
 -- 予備動作で光らせる体の塗りの透明度
 local GLOW_FILL_TRANSPARENCY = 0.45
 -- 気絶の光の色と、火花を出す体の中心からの高さ（#108）
@@ -291,7 +292,7 @@ local function zenmen(part: Part, color: Color3)
 	adornment.Parent = part
 end
 
--- 輪の範囲の板（#108）。Part には穴を開けられないので、透明な台に穴のある円柱の面を付ける。台の子の面は台と一緒に消える
+-- 輪の範囲の板（#108）。Part には穴を開けられないので、透明な台に穴のある円柱の面と外周の線を付ける。どちらも台と一緒に消える
 local function waNoIta(
 	center: Vector3,
 	inner: number,
@@ -301,36 +302,47 @@ local function waNoIta(
 	temaeNimo: boolean,
 	junban: number
 ): BasePart
-	local size = Vector3.new(AREA_THICKNESS, AREA_THICKNESS, AREA_THICKNESS)
+	local size = Vector3.new(outer * 2, AREA_THICKNESS, outer * 2)
 	local dai = plate(size, CFrame.new(center), color, lifetime)
 	dai.Transparency = 1
-	local function men(
-		naka: number,
-		iro: Color3,
-		toumei: number,
-		temae: boolean,
-		zIndex: number
-	): CylinderHandleAdornment
+	local function men(toumei: number, temae: boolean, zIndex: number)
 		local cylinder = Instance.new("CylinderHandleAdornment")
 		cylinder.Height = AREA_THICKNESS
 		cylinder.Radius = outer
-		cylinder.InnerRadius = naka
+		cylinder.InnerRadius = inner
 		cylinder.CFrame = CFrame.Angles(math.rad(90), 0, 0)
 		cylinder.Adornee = dai
 		cylinder.AlwaysOnTop = temae
 		cylinder.ZIndex = zIndex
-		cylinder.Color3 = iro
+		cylinder.Color3 = color
 		cylinder.Transparency = toumei
 		cylinder.Parent = dai
-		return cylinder
 	end
 	local usuku = AREA_WA_JUN_USUKU * junban
-	men(inner, color, AREA_TRANSPARENCY + usuku, false, 0)
+	men(AREA_TRANSPARENCY + usuku, false, 0)
 	if temaeNimo then
-		men(inner, color, AREA_ZENMEN_TRANSPARENCY + usuku, true, 1)
+		men(AREA_ZENMEN_TRANSPARENCY + usuku, true, 1)
 	end
-	local fuchi = color:Lerp(Color3.new(1, 1, 1), AREA_WA_FUCHI_SHIRO)
-	men(outer - AREA_WA_FUCHI, fuchi, AREA_WA_FUCHI_TRANSPARENCY, temaeNimo, 2).Name = AREA_WA_FUCHI_NAME
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = AREA_WA_FUCHI_PPS
+	gui.LightInfluence = 0
+	gui.Brightness = AREA_WA_FUCHI_AKARUSA
+	gui.Adornee = dai
+	gui.Parent = dai
+	local maru = Instance.new("Frame")
+	maru.Size = UDim2.fromScale(1, 1)
+	maru.BackgroundTransparency = 1
+	maru.Parent = gui
+	local kado = Instance.new("UICorner")
+	kado.CornerRadius = UDim.new(0.5, 0)
+	kado.Parent = maru
+	local sen = Instance.new("UIStroke")
+	sen.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	sen.Thickness = AREA_WA_FUCHI_FUTOSA
+	sen.Color = color:Lerp(Color3.new(1, 1, 1), AREA_WA_FUCHI_SHIRO)
+	sen.Parent = maru
 	return dai
 end
 
@@ -403,7 +415,7 @@ function Vfx.areaUsuku(parts: { BasePart })
 			part.Transparency = AREA_USUKU_TRANSPARENCY
 		end
 		for _, child in part:GetChildren() do
-			if child:IsA("HandleAdornment") and child.Name ~= AREA_WA_FUCHI_NAME then
+			if child:IsA("HandleAdornment") then
 				child.Transparency = if child.AlwaysOnTop
 					then AREA_USUKU_ZENMEN_TRANSPARENCY
 					else AREA_USUKU_TRANSPARENCY
