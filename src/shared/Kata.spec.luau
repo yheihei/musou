@@ -748,8 +748,16 @@ test("Ikkai の型は同じ相手へ2度当てない。ほかの型は何度で�
 	local atatta: { [string]: boolean } = {}
 	local def = ATOZA.AtozaOmagatoki
 	expect(Kata.ikkaiDake(def, atatta, "A")).toBe(true)
+	Kata.ikkaiOboeru(atatta, "A", "Hit")
 	expect(Kata.ikkaiDake(def, atatta, "A")).toBe(false)
 	expect(Kata.ikkaiDake(def, atatta, "B")).toBe(true)
+	-- 緊急回避の無敵で受けた相手と、当てられなかった相手は覚えない。ガードで受けた相手は覚える
+	Kata.ikkaiOboeru(atatta, "B", "Invulnerable")
+	expect(Kata.ikkaiDake(def, atatta, "B")).toBe(true)
+	Kata.ikkaiOboeru(atatta, "B", nil)
+	expect(Kata.ikkaiDake(def, atatta, "B")).toBe(true)
+	Kata.ikkaiOboeru(atatta, "B", "Guard")
+	expect(Kata.ikkaiDake(def, atatta, "B")).toBe(false)
 	local futsu = ATOZA.AtozaHarai
 	expect(Kata.ikkaiDake(futsu, {}, "A")).toBe(true)
 	local nanimo: { [string]: boolean } = { A = true }

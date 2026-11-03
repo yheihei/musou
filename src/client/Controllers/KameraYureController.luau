@@ -34,18 +34,25 @@ local function step()
 	end
 end
 
+-- 強さ kyosa で揺らす。巨人の一撃の KyojinController は、当てた本人でなくても近くのカメラを揺らすのでここを直に呼ぶ（#108）
+function KameraYureController.yureru(kyosa: number)
+	if kyosa <= 0 or GuiService.ReducedMotionEnabled then
+		return
+	end
+	tsuyosa = kyosa
+	hajime = os.clock()
+	if not bound then
+		bound = true
+		RunService:BindToRenderStep(STEP_NAME, Enum.RenderPriority.Camera.Value + 1, step)
+	end
+end
+
 function KameraYureController.start()
 	local player = Players.LocalPlayer
 	player:GetAttributeChangedSignal("KameraYureKaisu"):Connect(function()
 		local kyosa = player:GetAttribute("KameraYureTsuyosa")
-		if type(kyosa) ~= "number" or kyosa <= 0 or GuiService.ReducedMotionEnabled then
-			return
-		end
-		tsuyosa = kyosa
-		hajime = os.clock()
-		if not bound then
-			bound = true
-			RunService:BindToRenderStep(STEP_NAME, Enum.RenderPriority.Camera.Value + 1, step)
+		if type(kyosa) == "number" then
+			KameraYureController.yureru(kyosa)
 		end
 	end)
 end

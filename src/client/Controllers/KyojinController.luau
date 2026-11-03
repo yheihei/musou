@@ -6,7 +6,8 @@
 -- - 型の Kyojin の間だけ、自分の画面で骨の体の縮尺を毎コマ替える。サーバーの体は変えないので複製は増えない。足は地面に残る
 --   （Appearance.scaleBoneBody）。R15 の代わりの体は替えない
 -- - 型がやめられたら（のけぞり・吹き飛び・倒れ）、その大きさから YAME_MODORI 秒で戻す
--- - 叩きつけの時刻に、円の近くにいる本人のカメラを揺らす（KameraYureController の入口へ自分で書く）。判定とは関係ない
+-- - 叩きつけの時刻に、円の近くにいる本人のカメラを揺らす（KameraYureController.yureru）。判定とは関係ない
+-- - 読み込み直された体はサーバーの大きさに戻っているので、書いた高さと違えば元の大きさから書き直す（StreamingEnabled）
 -- - 画面が描かれていない間も値が進むよう Heartbeat で動かす
 
 local Players = game:GetService("Players")
@@ -21,6 +22,8 @@ local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local Kusari = require(ReplicatedStorage.Shared.Kusari)
 local Kyojin = require(ReplicatedStorage.Shared.Kyojin)
 
+local KameraYureController = require(script.Parent.KameraYureController)
+
 local KyojinController = {}
 
 local FOLDER_NAME = "JoninKotai"
@@ -31,6 +34,8 @@ local YURE_TSUYOSA = 0.5
 
 type Jotai = {
 	bai: number,
+	-- 最後に書いた体の高さ（読み込み直しの見分け）
+	takasa: number?,
 	at: number,
 	uchita: boolean,
 	yameAt: number?,
@@ -40,21 +45,25 @@ type Jotai = {
 local jotaiOf: { [Model]: Jotai } = {}
 
 local function baiWoKaku(model: Model, jotai: Jotai, bai: number)
-	if math.abs(bai / jotai.bai - 1) < 1e-3 then
-		return
-	end
 	-- 届いていない部品があれば次のコマで書く（StreamingEnabled）
 	local root = model:FindFirstChild("HumanoidRootPart")
+	local part = model:FindFirstChild(Karada.PART) :: BasePart?
 	if
 		not root
 		or not root:FindFirstChildOfClass("Weld")
-		or not model:FindFirstChild(Karada.PART)
+		or not part
 		or not model:FindFirstChildOfClass("Humanoid")
 	then
 		return
 	end
-	Appearance.scaleBoneBody(model, bai / jotai.bai)
-	jotai.bai = bai
+	if jotai.takasa and math.abs(part.Size.Y - jotai.takasa) > 1e-3 then
+		jotai.bai = 1
+	end
+	if math.abs(bai / jotai.bai - 1) >= 1e-3 then
+		Appearance.scaleBoneBody(model, bai / jotai.bai)
+		jotai.bai = bai
+	end
+	jotai.takasa = part.Size.Y
 end
 
 local function yureru(model: Model, radius: number)
@@ -65,9 +74,7 @@ local function yureru(model: Model, radius: number)
 	if not root or not moto or (root.Position - moto.Position).Magnitude > radius * YURE_KYORI then
 		return
 	end
-	local kaisu = player:GetAttribute("KameraYureKaisu")
-	player:SetAttribute("KameraYureTsuyosa", YURE_TSUYOSA)
-	player:SetAttribute("KameraYureKaisu", (if type(kaisu) == "number" then kaisu else 0) + 1)
+	KameraYureController.yureru(YURE_TSUYOSA)
 end
 
 local function step()

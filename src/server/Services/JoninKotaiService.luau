@@ -1212,11 +1212,11 @@ local function applyHit(
 	power: number,
 	hit: Config.HitDef,
 	aite: Aite
-)
+): HitResult?
 	-- 飛び道具の当たりは遅れて届く。決着して戦闘のフェーズが終わっていたら当てない。伏兵の奇襲のきっかけの隙の間に届いた当たりも
 	-- 当てない（隙の前に出した型の、まだ当たっていない判定。#113）
 	if StageService.getPhase() ~= "Battle" or JoninService.isAtozusari(kotai.id) then
-		return
+		return nil
 	end
 	local result = aite.hit(ref, origin, power, hit)
 	if result then
@@ -1228,6 +1228,7 @@ local function applyHit(
 			health = result.health,
 		}
 	end
+	return result
 end
 
 -- 型の判定を1つ出し、形に入った相手に当てる。型をやめていたら出さない。
@@ -1298,7 +1299,10 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 				end
 			end)
 		else
-			applyHit(kotai, run.id, target.ref, position, power, hit, aite)
+			local result = applyHit(kotai, run.id, target.ref, position, power, hit, aite)
+			if atatta then
+				Kata.ikkaiOboeru(atatta, target.ref, if result then result.result else nil)
+			end
 		end
 	end
 end

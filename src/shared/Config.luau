@@ -5035,11 +5035,11 @@ local Config: Config = {
 				},
 				-- 巨人の一撃。体が倍の大きさになって棍棒を担ぎ上げ、渾身の力で地面を叩く。地面に広がる衝撃が足元の円の中へ当たって打ち上げる。
 				-- 予備動作 2 秒は、攻撃の残り 0.5 秒と反応 0.3 秒の後に、中心の近くからでも円の外（半径 20）へ歩いて出られる長さ（Kata.spec.luau）。
-				-- 大きいまま膝をつく後隙 2.2 秒が大きな反撃の機会で、終わりの 0.5 秒で元の大きさへ戻る。18 秒に1回まで
+				-- 大きいまま膝をつく後隙 2.2 秒が大きな反撃の機会で、終わりの 0.5 秒で元の大きさへ戻る。24 秒に1回まで（18 秒では AI ありの 70 秒に 3 回出た）
 				AunKyojin = {
 					Maai = 14,
 					Weight = 2.5,
-					Machi = 18,
+					Machi = 24,
 					HajimeMachi = 6,
 					YobiDosa = 2,
 					Active = 0.1,
@@ -5049,7 +5049,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Sphere", Radius = 20 },
-							Power = 2.4,
+							Power = 3,
 							Reaction = "Launch",
 							Knockback = 55,
 							Mitame = "Shogeki",
