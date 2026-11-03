@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
+local Karada = require(ReplicatedStorage.Shared.Karada)
 local Kata = require(ReplicatedStorage.Shared.Kata)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local Kusari = require(ReplicatedStorage.Shared.Kusari)
@@ -40,6 +41,16 @@ local jotaiOf: { [Model]: Jotai } = {}
 
 local function baiWoKaku(model: Model, jotai: Jotai, bai: number)
 	if math.abs(bai / jotai.bai - 1) < 1e-3 then
+		return
+	end
+	-- 届いていない部品があれば次のコマで書く（StreamingEnabled）
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if
+		not root
+		or not root:FindFirstChildOfClass("Weld")
+		or not model:FindFirstChild(Karada.PART)
+		or not model:FindFirstChildOfClass("Humanoid")
+	then
 		return
 	end
 	Appearance.scaleBoneBody(model, bai / jotai.bai)
