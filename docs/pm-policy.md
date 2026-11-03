@@ -23,7 +23,7 @@ PM は可逆な仕様の詳細・仮数値・UI と演出・優先順・検証�
 本人の新しい直接指示を優先し、本人の決定・PM の判断・未検証の仮説を分けて記録する。
 
 - 既承認の Humanoid 採用、[#91](https://github.com/yheihei/musou/issues/91) の先行、秘計の重複禁止を尊重する。
-- [#142](https://github.com/yheihei/musou/issues/142#issuecomment-6188626711) の伊賀の明るい青・4クランの共通形状とリグ、[#82](https://github.com/yheihei/musou/issues/82#issuecomment-6157428482) の味方比率等の承認済み判断を蒸し返さない。
+- [#142](https://github.com/yheihei/musou/issues/142#issuecomment-6606056165) の伊賀のほぼ黒の紺、[#142](https://github.com/yheihei/musou/issues/142#issuecomment-6188626711) の4クランの共通形状とリグ、[#82](https://github.com/yheihei/musou/issues/82#issuecomment-6157428482) の味方比率等の承認済み判断を蒸し返さない。
 - ゲームの根本や、大規模で戻しづらい変更は本人へ相談する。既承認の根本方針を変える場合も含む。
 - 支払い、公開・配信、認証・権限・セキュリティの変更、復元不能な削除は、この委任では許可されない。
 - VLCNP の 2 時間・1 ticket 制限は musou に適用しない。

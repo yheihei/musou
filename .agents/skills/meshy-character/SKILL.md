@@ -132,6 +132,7 @@ python3 "$SKILL/scripts/clan_colors.py" --base "$HOME/musou-work/characters/geni
 ```
 
 - クランの色は `src/shared/Colors.luau` の `Colors.Clan` から読む
+- 伊賀はほぼ黒の元の紺で決まり（本人 2026-11-03）。元の FBX（`rig.rigged_character_fbx.fbx`）の絵のまま使う。`genin_iga.fbx` と、それから作った `head_kogata/s060_h/rig.fbx` の絵は前の明るい青なので、取り込んだら型紙の `TextureUri` を `107733846550777` に直す
 - 塗るのは色相が青（200〜265 度）の装束だけで、肌・灰色の帯と腕の布・黒い線は残る。紺でない元から作るときは、スクリプトの色相の帯を直す
 - 各画素の明るさの比で陰影を残し、装束の平均の色がクランの色になる
 - できたもの: `genin_<クラン>/genin_<クラン>.fbx`（Studio に取り込む本体）・`.glb`・`texture.jpg`

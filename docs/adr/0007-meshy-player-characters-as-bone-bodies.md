@@ -100,7 +100,7 @@ PM判断（2026-10-30）で、型紙から出撃する刃と公開済みの 20 �
 | `Sekishusai` | `~/musou-work/characters/sekishusai/rig.rigged_character_fbx.fbx` |
 | `KanaOni` | `~/musou-work/characters/kanaoni/rig.rigged_character_fbx.fbx` |
 | `Hayate` | `~/musou-work/characters/hayate/rig.rigged_character_fbx.fbx` |
-| `GeninIga` | `~/musou-work/characters/genin_iga/genin_iga.fbx` |
+| `GeninIga` | `~/musou-work/characters/genin_iga/rig.rigged_character_fbx.fbx`（元の紺。`genin_iga.fbx` は前の明るい青） |
 | `GeninKoga` | `~/musou-work/characters/genin_koga/genin_koga.fbx` |
 | `GeninFuma` | `~/musou-work/characters/genin_fuma/genin_fuma.fbx` |
 | `GeninSaika` | `~/musou-work/characters/genin_saika/genin_saika.fbx` |
@@ -131,7 +131,7 @@ for i, n in {"Torika", "Sekishusai", "KanaOni", "Hayate", "GeninIga", "GeninKoga
 - 金鬼と石舟斎の頭（2026-11-03 21:38）: 本人の「2 体も直す」で、金鬼は頭 0.90 倍、石舟斎は頭 0.80 倍にした FBX（`~/musou-work/characters/kanaoni/head_kogata/s090/rig.fbx`、`~/musou-work/characters/sekishusai/head_kogata/s080/rig.fbx`）を開発が別の Baseplate へ取り込み、`~/musou-work/karada/karada-kanaoni-sekishusai.rbxl` に保存した。全高 5 での頭高比と頭面積は、金鬼 0.415・2.60 → 0.391・2.30、石舟斎 0.458・2.23 → 0.404・1.71。金鬼はメッシュ `110858410671459`、テクスチャ `134841609660035`、`ImportScale` 0.030390。石舟斎はメッシュ `96549203785657`、テクスチャ `99960707577640`、`ImportScale` 0.031862。クリップは外した。前のメッシュ（金鬼 `138109724222749`、石舟斎 `124714010349633`）とテクスチャ（金鬼 `107691889782457`、石舟斎 `82878080755580`）は戻すときのために残る。手作りのクリップ（`kensho/meshy-rig/tools/ugoki`）は 1 スタッド = 34 で足を解いてあるので、踏み込みの足が前進の量の約 3%（金鬼）・約 8%（石舟斎）だけ滑る計算で、画面では未確認。画像は `docs/shots/143/2026-11-03-zenin-narabi.jpg`・`2026-11-03-sekishusai-kanaoni.jpg`・`2026-11-03-sekishusai-kogeki.jpg`・`2026-11-03-kanaoni-kogeki.jpg`
 - 体つきの基準（2026-11-03）: 本人の「今後作るときはカルマを基準に」で、今のカルマを基準にした。値と道具は Skill `meshy-character` の「カルマを基準に頭と体を整える」
 - 下忍の伊賀と風魔（2026-11-03 21:58）: 本人の「ちょっと頭でかくて邪魔」「カルマ基準で」「背は低めに。カルマの目の高さぐらい」で、頭 0.60 倍・胴 0.86 倍・手足 0.70 倍の FBX（`~/musou-work/characters/genin_<クラン>/head_kogata/s060_h/rig.fbx`）を取り込んだ。メッシュ `114165353383672`、テクスチャは伊賀 `107733846550777`・風魔 `111170837891141`、rbxl は `~/musou-work/karada/karada-genin-iga-fuma.rbxl`。甲賀と雑賀は前の体のまま
-- 伊賀の色（2026-11-03）: `genin_iga.fbx` の絵は明るい青（`132340410320081`）で、2026-11-01 から使っていた絵（`107733846550777`）はほぼ黒の元の紺だった。頭を直して取り込むと青に変わり、本人の「伊賀の下忍って黒じゃなかったっけ」で前の絵に戻した。#142 の 10/15 の決定（明るめの青）とは違うので、色は本人に確かめる
+- 伊賀の色（2026-11-03）: `genin_iga.fbx` の絵は明るい青（`132340410320081`）で、2026-11-01 から使っていた絵（`107733846550777`）はほぼ黒の元の紺だった。頭を直して取り込むと青に変わり、本人の「伊賀の下忍って黒じゃなかったっけ」で前の絵に戻し、本人が黒で決めた（#142 の 10/15 の明るめの青を置き換える）。`Colors.Clan.Iga` も元の絵の装束の平均の色にした。取り込み直すと FBX の絵（青）が上がるので、型紙の `TextureUri` を `107733846550777` に直す
 - 下忍の全高（2026-11-03）: いったん 3.85 にしたが、本人の「上忍と同じにして。小さくて子供みたいだから」で 5 に戻した（`ImportScale` 0.035186）。rbxl のモデルは 3.85 の縮尺のままなので、型紙を書き出し直したら `ImportScale` を直す
 - アウンとアトザの目の高さ（2026-11-03 22:34）: 本人の「アウンとアトザが子供みたい」「戦場で会うと小さい」で測った。倍率の補正はなく全高は全員 5 で、全高 5 の目の高さがアウン 3.54・アトザ 3.88（下忍 3.96、酉花 4.07）だった。本人の「単純に 1.2 倍にすると体格が良くなる」「髪の毛じゃなく目線の高さで大きさ決めないと」で、大きさは目の高さで決めることにし、適用は本人の「アウンとアトザだけ」。アウンは頭 0.675 倍・胴と手足 0.878 倍（`ImportScale` 0.037401、全高 5.50、メッシュ `127376551988774`、テクスチャ `121027473216282`）、アトザは頭 0.72 倍・胴と手足 0.85 倍（0.032970、全高 5.05、メッシュ `91176726890253`、テクスチャ `111757582778146`）。FBX は `~/musou-work/characters/<aun|atoza>/head_kogata/me400_h/rig.fbx`、rbxl は `~/musou-work/karada/karada-aun-atoza-me400.rbxl`。待機で腰を落とす差は残り、頭の骨の高さはアウン 2.40 → 2.76、アトザ 2.55 → 2.65（酉花 2.75、走る下忍 3.09）
 - 上げた直後のメッシュは、テストプレイで HTTP 502 になって体が消え、武器と札だけが残ることがある（2026-11-03 にアウンとカルマで各 1 回。どちらも次のテストプレイで出た）

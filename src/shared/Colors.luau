@@ -24,7 +24,7 @@ Colors.Body = {
 
 -- クランの色。下忍の見た目など、クランを見分けるところで使う（仮モデルの敵軍の下忍の体は Colors.Body）
 Colors.Clan = {
-	Iga = Color3.fromRGB(40, 60, 130),
+	Iga = Color3.fromRGB(42, 47, 65),
 	Koga = Color3.fromRGB(80, 130, 60),
 	Fuma = Color3.fromRGB(100, 50, 120),
 	Saika = Color3.fromRGB(200, 120, 40),

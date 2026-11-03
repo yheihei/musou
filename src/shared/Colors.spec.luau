@@ -44,8 +44,8 @@ test(
 			-- 軍の色（ミニマップ・HUD・体力バー）
 			"Mikatagun = Color3.fromRGB(60, 130, 230),",
 			"Tekigun = Color3.fromRGB(220, 60, 50),",
-			-- 本番の4クランのモデルの色（#142 の 10/14 のコメント、10/15 の開発者の決定）
-			"Iga = Color3.fromRGB(40, 60, 130),",
+			-- 本番の4クランのモデルの色（#142 の 10/14 のコメント、10/15 の開発者の決定。伊賀は 2026-11-03 の本人の決定で元の絵の紺）
+			"Iga = Color3.fromRGB(42, 47, 65),",
 			"Koga = Color3.fromRGB(80, 130, 60),",
 			"Fuma = Color3.fromRGB(100, 50, 120),",
 			"Saika = Color3.fromRGB(200, 120, 40),",
