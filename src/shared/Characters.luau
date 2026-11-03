@@ -31,8 +31,6 @@ export type Character = {
 	teBuki: (string | false)?,
 	-- 左手に持つ武器のモデル（hidariBukiOf）。省くと持たない
 	hidariBuki: string?,
-	-- 本番の体（型紙）ができるまで、試験の上忍と同じく軍の下忍の型紙を大きくして借りるか（JoninKarada.luau。#143）
-	kariKarada: boolean?,
 	-- 試験用ステージにだけ出る試験用の NPC か
 	shiken: boolean?,
 	-- ミニマップで上忍と首領に添える頭文字。省くと表示名の1文字目
@@ -111,7 +109,7 @@ local definitions: { [string]: Character } = {
 		playable = false,
 	},
 	-- カルマ（NINJAMCP #024 Karma。武器 鎖鎌）。伊賀第1ステージの敵軍の上忍（役は #143 の仮）。公式の絵のとおり左手に鎌、右手に分銅
-	-- （#108 の PM判断 2026-11-02 23:00）。体は #143 の候補を試しに取り込んだ型紙（assets/karada/Karma.rbxmx。採用は未決）
+	-- （#108 の PM判断 2026-11-02 23:00）。体は #143 の候補を取り込んだ型紙（assets/karada/Karma.rbxmx。頭は 0.60 倍。採用は未決）
 	Karma = {
 		id = "Karma",
 		displayName = "カルマ",
@@ -122,25 +120,23 @@ local definitions: { [string]: Character } = {
 		hidariBuki = "Kama",
 	},
 	-- アウン（NINJAMCP #029 Aum。武器 棍棒。アトザの弟）。伊賀第1ステージの敵軍の上忍（役は #143 の仮）。体を大きくして叩きつける
-	-- 巨人の一撃を持つ（#108。カルマの次の1体）。本番の体は #143 で作るまで下忍の型紙を借りる
+	-- 巨人の一撃を持つ（#108。カルマの次の1体）。体は #143 の候補を取り込んだ型紙（assets/karada/Aun.rbxmx。採用は未決）
 	Aun = {
 		id = "Aun",
 		displayName = "アウン",
 		clan = "Fuma",
 		playable = false,
 		buki = "Club",
-		kariKarada = true,
 		initial = "ウ",
 	},
-	-- アトザ（NINJAMCP #013 Atoza。武器 棍棒。アウンの兄）。伊賀第1ステージの敵軍の首領（役は #143 の仮）。本番の体は #143 で作るまで
-	-- 下忍の型紙を借りる
+	-- アトザ（NINJAMCP #013 Atoza。武器 棍棒。アウンの兄）。伊賀第1ステージの敵軍の首領（役は #143 の仮）。体は #143 の候補を取り込んだ
+	-- 型紙（assets/karada/Atoza.rbxmx。採用は未決）
 	Atoza = {
 		id = "Atoza",
 		displayName = "アトザ",
 		clan = "Fuma",
 		playable = false,
 		buki = "Club",
-		kariKarada = true,
 		initial = "ト",
 	},
 	-- 試験用ステージの敵軍の首領と上忍、味方軍の上忍。表示名の1文字目がそろって「試」になるので、ミニマップの頭文字を分ける。

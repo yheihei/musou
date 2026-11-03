@@ -167,7 +167,6 @@ local RunService = game:GetService("RunService")
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Atozusari = require(ReplicatedStorage.Shared.Atozusari)
-local Characters = require(ReplicatedStorage.Shared.Characters)
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
@@ -411,8 +410,6 @@ local HAMARI_KIROKU_KAZU = 40
 -- 解放された連なりを記録に残す、動けなかった秒の合計の下限
 local HAMARI_KIROKU_TSUMI = 1
 
--- 本番の体がまだのキャラクターの赤い輪郭の色（#108）
-local KARI_RINKAKU_COLOR = Color3.fromRGB(235, 60, 80)
 -- 骨の体の雛形に付ける、組んだ体の型紙の ID の Attribute の名前（#143）
 local KARADA_ATTRIBUTE = "Karada"
 -- 個体が今の型の最初の判定を出す時刻（サーバーの時刻。workspace:GetServerTimeNow）の Attribute の名前。クライアントの見た目
@@ -838,16 +835,6 @@ local function honeTemplateOf(id: string, body: Model): Model
 		KaradaService.scaleBody(model, scale)
 	end
 	Appearance.attachNameTag(model, id)
-	-- 本番の体がまだのキャラクターは、同じ型紙を使う下忍の群れと見分けるよう赤い輪郭を付ける（#108。#143 で本番の体になったら外れる）
-	local character = Characters.get(id)
-	if character and character.kariKarada then
-		local rinkaku = Instance.new("Highlight")
-		rinkaku.Name = "KariRinkaku"
-		rinkaku.FillTransparency = 1
-		rinkaku.OutlineColor = KARI_RINKAKU_COLOR
-		rinkaku.DepthMode = Enum.HighlightDepthMode.Occluded
-		rinkaku.Parent = model
-	end
 	return model
 end
 

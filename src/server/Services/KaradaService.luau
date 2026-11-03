@@ -297,9 +297,7 @@ local function registerDebugCommands()
 				local character = Characters.get(characterId)
 				local own = if bodies[characterId]
 					then "次に出す体から自分の型紙の骨の体"
-					elseif
-						character and (character.shiken or character.kariKarada)
-					then "次に出す体から軍の下忍の型紙の骨の体"
+					elseif character and character.shiken then "次に出す体から軍の下忍の型紙の骨の体"
 					else "組めた型紙が無いので、次に出す体から R15 の体"
 				return `{characterId} の代役をやめた（{own}）`
 			end

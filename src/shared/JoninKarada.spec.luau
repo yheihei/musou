@@ -106,11 +106,11 @@ test(
 )
 
 test(
-	"試験の上忍と首領と、本番の体がまだのアウンとアトザは、軍の下忍の型紙を借りる。ほかのキャラクターは借りない（#143）",
+	"試験の上忍と首領は、軍の下忍の型紙を借りる。ほかのキャラクターは借りない（#143）",
 	function()
 		local count = 0
 		for id, character in Characters.definitions do
-			if character.shiken or character.kariKarada then
+			if character.shiken then
 				count += 1
 				expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe("GeninFuma")
 				expect(JoninKarada.kariKaradaOf(id, "Mikatagun")).toBe("GeninIga")
@@ -121,9 +121,12 @@ test(
 		end
 		expect(count > 0).toBe(true)
 		expect(JoninKarada.kariKaradaOf("Nobody", "Tekigun")).toBe(nil)
-		-- カルマは自分の型紙の体で、大きくしない（#143）
-		expect(JoninKarada.kariKaradaOf("Karma", "Tekigun")).toBe(nil)
-		expect(JoninKarada.scaleOf("Karma")).toBe(1)
+		-- カルマとアウンとアトザは自分の型紙の体で、大きくしない（#143）
+		for _, id in { "Karma", "Aun", "Atoza" } do
+			expect(JoninKarada.kariKaradaOf(id, "Tekigun")).toBe(nil)
+			expect(JoninKarada.scaleOf(id)).toBe(1)
+			expect(testkit.readFile(`assets/karada/{id}.rbxmx`) ~= nil).toBe(true)
+		end
 	end
 )
 
@@ -138,7 +141,7 @@ test(
 	function()
 		for id, character in Characters.definitions do
 			local scale = JoninKarada.scaleOf(id)
-			if character.shiken or character.kariKarada then
+			if character.shiken then
 				expect(scale >= 1.15 and scale <= 1.25).toBe(true)
 			else
 				expect(scale).toBe(1)

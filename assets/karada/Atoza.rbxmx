@@ -1,0 +1,475 @@
+<roblox version="4">
+  <Item class="Model" referent="0">
+    <Properties>
+      <string name="Name">Atoza</string>
+      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAABATh6ePwcAAABNZXNoVXJpAhwAAAByYnhhc3NldGlkOi8vMTEzODIyNzYwNzYyODAwCgAAAFRleHR1cmVVcmkCHAAAAHJieGFzc2V0aWQ6Ly8xMTY2MTM5NzA3MTQ2OTU=</BinaryString>
+      <Ref name="PrimaryPart">1</Ref>
+    </Properties>
+    <Item class="Part" referent="1">
+      <Properties>
+        <string name="Name">char1</string>
+        <bool name="Anchored">true</bool>
+        <CoordinateFrame name="CFrame">
+          <X>0</X>
+          <Y>85</Y>
+          <Z>0</Z>
+          <R00>1</R00>
+          <R01>-0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>-0</R20>
+          <R21>-0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <bool name="CanCollide">false</bool>
+        <bool name="CanQuery">false</bool>
+        <bool name="CanTouch">false</bool>
+        <Vector3 name="size">
+          <X>158.29762</X>
+          <Y>170</Y>
+          <Z>68.36055</Z>
+        </Vector3>
+        <float name="Transparency">1</float>
+      </Properties>
+      <Item class="Bone" referent="2">
+        <Properties>
+          <string name="Name">Hips</string>
+          <CoordinateFrame name="CFrame">
+            <X>0.36672974</X>
+            <Y>-19.95131</Y>
+            <Z>-1.8263855</Z>
+            <R00>0.99946594</R00>
+            <R01>0.023406982</R01>
+            <R02>0.02305603</R02>
+            <R10>-0.02305603</R10>
+            <R11>0.9996033</R11>
+            <R12>-0.015945435</R12>
+            <R20>-0.023406982</R20>
+            <R21>0.015396118</R21>
+            <R22>0.9996033</R22>
+          </CoordinateFrame>
+        </Properties>
+        <Item class="Bone" referent="3">
+          <Properties>
+            <string name="Name">Spine02</string>
+            <CoordinateFrame name="CFrame">
+              <X>0</X>
+              <Y>10.339294</Y>
+              <Z>0</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>-0</R02>
+              <R10>-0</R10>
+              <R11>1</R11>
+              <R12>-0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+          <Item class="Bone" referent="4">
+            <Properties>
+              <string name="Name">Spine01</string>
+              <CoordinateFrame name="CFrame">
+                <X>0</X>
+                <Y>10.339279</Y>
+                <Z>-0</Z>
+                <R00>1</R00>
+                <R01>-0</R01>
+                <R02>-0</R02>
+                <R10>0</R10>
+                <R11>1</R11>
+                <R12>0</R12>
+                <R20>0</R20>
+                <R21>-0</R21>
+                <R22>1</R22>
+              </CoordinateFrame>
+            </Properties>
+            <Item class="Bone" referent="5">
+              <Properties>
+                <string name="Name">Spine</string>
+                <CoordinateFrame name="CFrame">
+                  <X>-0</X>
+                  <Y>10.652618</Y>
+                  <Z>0</Z>
+                  <R00>0.9990387</R00>
+                  <R01>0.031143188</R01>
+                  <R02>0.030639648</R02>
+                  <R10>-0.031082153</R10>
+                  <R11>0.9995117</R11>
+                  <R12>-0.0025482178</R12>
+                  <R20>-0.030700684</R20>
+                  <R21>0.0016021729</R21>
+                  <R22>0.999527</R22>
+                </CoordinateFrame>
+              </Properties>
+              <Item class="Bone" referent="6">
+                <Properties>
+                  <string name="Name">neck</string>
+                  <CoordinateFrame name="CFrame">
+                    <X>-0</X>
+                    <Y>6.633148</Y>
+                    <Z>-0</Z>
+                    <R00>1</R00>
+                    <R01>0</R01>
+                    <R02>0</R02>
+                    <R10>-0</R10>
+                    <R11>1</R11>
+                    <R12>-0</R12>
+                    <R20>-0</R20>
+                    <R21>0</R21>
+                    <R22>1</R22>
+                  </CoordinateFrame>
+                </Properties>
+                <Item class="Bone" referent="7">
+                  <Properties>
+                    <string name="Name">Head</string>
+                    <CoordinateFrame name="CFrame">
+                      <X>0</X>
+                      <Y>6.811035</Y>
+                      <Z>0</Z>
+                      <R00>0.99253845</R00>
+                      <R01>-0.08187866</R01>
+                      <R02>-0.09036255</R02>
+                      <R10>0.08811951</R10>
+                      <R11>0.9938202</R11>
+                      <R12>0.06742859</R12>
+                      <R20>0.08427429</R20>
+                      <R21>-0.07489014</R21>
+                      <R22>0.9936218</R22>
+                    </CoordinateFrame>
+                  </Properties>
+                  <Item class="Bone" referent="8">
+                    <Properties>
+                      <string name="Name">headfront</string>
+                      <CoordinateFrame name="CFrame">
+                        <X>-0.86143494</X>
+                        <Y>1.4841461</Y>
+                        <Z>-27.361176</Z>
+                        <R00>-0.9989624</R00>
+                        <R01>-0.031417847</R01>
+                        <R02>-0.03315735</R02>
+                        <R10>0.031417847</R10>
+                        <R11>0.054138184</R11>
+                        <R12>-0.9980316</R12>
+                        <R20>0.03315735</R20>
+                        <R21>-0.9980316</R21>
+                        <R22>-0.053085327</R22>
+                      </CoordinateFrame>
+                    </Properties>
+                  </Item>
+                </Item>
+              </Item>
+              <Item class="Bone" referent="9">
+                <Properties>
+                  <string name="Name">LeftShoulder</string>
+                  <CoordinateFrame name="CFrame">
+                    <X>-3.8745575</X>
+                    <Y>3.8283844</Y>
+                    <Z>-0.3181305</Z>
+                    <R00>-0.0206604</R00>
+                    <R01>-0.99835205</R01>
+                    <R02>0.053588867</R02>
+                    <R10>0.018508911</R10>
+                    <R11>-0.053985596</R11>
+                    <R12>-0.9983673</R12>
+                    <R20>0.99961853</R20>
+                    <R21>-0.019638062</R21>
+                    <R22>0.019592285</R22>
+                  </CoordinateFrame>
+                </Properties>
+                <Item class="Bone" referent="10">
+                  <Properties>
+                    <string name="Name">LeftArm</string>
+                    <CoordinateFrame name="CFrame">
+                      <X>0</X>
+                      <Y>16.142502</Y>
+                      <Z>-0.000030517578</Z>
+                      <R00>-0.3477478</R00>
+                      <R01>-0.02772522</R01>
+                      <R02>0.93717957</R02>
+                      <R10>0.13154602</R10>
+                      <R11>0.9882355</R11>
+                      <R12>0.078048706</R12>
+                      <R20>-0.9283142</R20>
+                      <R21>0.15042114</R21>
+                      <R22>-0.3400116</R22>
+                    </CoordinateFrame>
+                  </Properties>
+                  <Item class="Bone" referent="11">
+                    <Properties>
+                      <string name="Name">LeftForeArm</string>
+                      <CoordinateFrame name="CFrame">
+                        <X>-0.000015258789</X>
+                        <Y>17.06517</Y>
+                        <Z>0</Z>
+                        <R00>0.9593506</R00>
+                        <R01>0.15237427</R01>
+                        <R02>0.23754883</R02>
+                        <R10>-0.12887573</R10>
+                        <R11>0.98535156</R11>
+                        <R12>-0.1116333</R12>
+                        <R20>-0.25108337</R20>
+                        <R21>0.07647705</R21>
+                        <R22>0.9649353</R22>
+                      </CoordinateFrame>
+                    </Properties>
+                    <Item class="Bone" referent="12">
+                      <Properties>
+                        <string name="Name">LeftHand</string>
+                        <CoordinateFrame name="CFrame">
+                          <X>-0.000015258789</X>
+                          <Y>19.080856</Y>
+                          <Z>-0</Z>
+                          <R00>0.999176</R00>
+                          <R01>-0.01751709</R01>
+                          <R02>-0.03642273</R02>
+                          <R10>0.02218628</R10>
+                          <R11>0.9910126</R11>
+                          <R12>0.13188171</R12>
+                          <R20>0.03378296</R20>
+                          <R21>-0.13258362</R21>
+                          <R22>0.9906006</R22>
+                        </CoordinateFrame>
+                      </Properties>
+                    </Item>
+                  </Item>
+                </Item>
+              </Item>
+              <Item class="Bone" referent="13">
+                <Properties>
+                  <string name="Name">RightShoulder</string>
+                  <CoordinateFrame name="CFrame">
+                    <X>3.938858</X>
+                    <Y>4.2602386</Y>
+                    <Z>0.32341003</Z>
+                    <R00>0.078048706</R00>
+                    <R01>0.9955139</R01>
+                    <R02>0.05357361</R02>
+                    <R10>-0.015365601</R10>
+                    <R11>0.05493164</R11>
+                    <R12>-0.9983673</R12>
+                    <R20>-0.9968262</R20>
+                    <R21>0.07710266</R21>
+                    <R22>0.019592285</R22>
+                  </CoordinateFrame>
+                </Properties>
+                <Item class="Bone" referent="14">
+                  <Properties>
+                    <string name="Name">RightArm</string>
+                    <CoordinateFrame name="CFrame">
+                      <X>0</X>
+                      <Y>15.264969</Y>
+                      <Z>-0.000030517578</Z>
+                      <R00>-0.34631348</R00>
+                      <R01>0.023651123</R01>
+                      <R02>-0.93782043</R02>
+                      <R10>-0.13305664</R10>
+                      <R11>0.9883423</R11>
+                      <R12>0.07406616</R12>
+                      <R20>0.92863464</R20>
+                      <R21>0.1504364</R21>
+                      <R22>-0.3391266</R22>
+                    </CoordinateFrame>
+                  </Properties>
+                  <Item class="Bone" referent="15">
+                    <Properties>
+                      <string name="Name">RightForeArm</string>
+                      <CoordinateFrame name="CFrame">
+                        <X>-0.000015258789</X>
+                        <Y>17.064865</Y>
+                        <Z>0</Z>
+                        <R00>0.9661102</R00>
+                        <R01>-0.13279724</R01>
+                        <R02>-0.22137451</R02>
+                        <R10>0.11222839</R10>
+                        <R11>0.98831177</R11>
+                        <R12>-0.10310364</R12>
+                        <R20>0.23248291</R20>
+                        <R21>0.07476807</R21>
+                        <R22>0.96972656</R22>
+                      </CoordinateFrame>
+                    </Properties>
+                    <Item class="Bone" referent="16">
+                      <Properties>
+                        <string name="Name">RightHand</string>
+                        <CoordinateFrame name="CFrame">
+                          <X>0</X>
+                          <Y>19.076645</Y>
+                          <Z>-0</Z>
+                          <R00>0.99549866</R00>
+                          <R01>-0.07598877</R01>
+                          <R02>-0.05670166</R02>
+                          <R10>0.08230591</R10>
+                          <R11>0.9894562</R11>
+                          <R12>0.119140625</R12>
+                          <R20>0.047058105</R20>
+                          <R21>-0.1232605</R21>
+                          <R22>0.9912567</R22>
+                        </CoordinateFrame>
+                      </Properties>
+                    </Item>
+                  </Item>
+                </Item>
+              </Item>
+            </Item>
+          </Item>
+        </Item>
+        <Item class="Bone" referent="17">
+          <Properties>
+            <string name="Name">LeftUpLeg</string>
+            <CoordinateFrame name="CFrame">
+              <X>-10.406555</X>
+              <Y>-5.789871</Y>
+              <Z>-0.15454102</Z>
+              <R00>0.8961792</R00>
+              <R01>-0.2521057</R01>
+              <R02>0.3651123</R02>
+              <R10>-0.32165527</R10>
+              <R11>-0.93595886</R11>
+              <R12>0.14326477</R12>
+              <R20>0.30560303</R20>
+              <R21>-0.24581909</R21>
+              <R22>-0.9198761</R22>
+            </CoordinateFrame>
+          </Properties>
+          <Item class="Bone" referent="18">
+            <Properties>
+              <string name="Name">LeftLeg</string>
+              <CoordinateFrame name="CFrame">
+                <X>0</X>
+                <Y>23.957382</Y>
+                <Z>0</Z>
+                <R00>0.90283203</R00>
+                <R01>0.3551941</R01>
+                <R02>-0.2423706</R02>
+                <R10>-0.271698</R10>
+                <R11>0.90808105</R11>
+                <R12>0.31869507</R12>
+                <R20>0.33328247</R20>
+                <R21>-0.22187805</R21>
+                <R22>0.9163513</R22>
+              </CoordinateFrame>
+            </Properties>
+            <Item class="Bone" referent="19">
+              <Properties>
+                <string name="Name">LeftFoot</string>
+                <CoordinateFrame name="CFrame">
+                  <X>-0</X>
+                  <Y>24.474289</Y>
+                  <Z>-0</Z>
+                  <R00>0.69137573</R00>
+                  <R01>-0.38064575</R01>
+                  <R02>0.61408997</R02>
+                  <R10>0.6442261</R10>
+                  <R11>0.70954895</R11>
+                  <R12>-0.28549194</R12>
+                  <R20>-0.32707214</R20>
+                  <R21>0.59298706</R21>
+                  <R22>0.73579407</R22>
+                </CoordinateFrame>
+              </Properties>
+              <Item class="Bone" referent="20">
+                <Properties>
+                  <string name="Name">LeftToeBase</string>
+                  <CoordinateFrame name="CFrame">
+                    <X>0</X>
+                    <Y>11.541977</Y>
+                    <Z>0</Z>
+                    <R00>-0.3453827</R00>
+                    <R01>-0.69873047</R01>
+                    <R02>0.6264801</R02>
+                    <R10>0.0096588135</R10>
+                    <R11>0.6648712</R11>
+                    <R12>0.7468872</R12>
+                    <R20>-0.9384155</R20>
+                    <R21>0.26400757</R21>
+                    <R22>-0.22288513</R22>
+                  </CoordinateFrame>
+                </Properties>
+              </Item>
+            </Item>
+          </Item>
+        </Item>
+        <Item class="Bone" referent="21">
+          <Properties>
+            <string name="Name">RightUpLeg</string>
+            <CoordinateFrame name="CFrame">
+              <X>10.778946</X>
+              <Y>-5.5137024</Y>
+              <Z>0.3374176</Z>
+              <R00>0.9042053</R00>
+              <R01>0.2932434</R01>
+              <R02>-0.31053162</R02>
+              <R10>0.3460083</R10>
+              <R11>-0.9291687</R11>
+              <R12>0.13008118</R12>
+              <R20>-0.25039673</R20>
+              <R21>-0.22506714</R21>
+              <R22>-0.9416199</R22>
+            </CoordinateFrame>
+          </Properties>
+          <Item class="Bone" referent="22">
+            <Properties>
+              <string name="Name">RightLeg</string>
+              <CoordinateFrame name="CFrame">
+                <X>0</X>
+                <Y>24.744644</Y>
+                <Z>0</Z>
+                <R00>0.90626526</R00>
+                <R01>-0.4220581</R01>
+                <R02>0.023468018</R02>
+                <R10>0.26602173</R10>
+                <R11>0.6125946</R11>
+                <R12>0.74427795</R12>
+                <R20>-0.32850647</R20>
+                <R21>-0.6682739</R21>
+                <R22>0.66744995</R22>
+              </CoordinateFrame>
+            </Properties>
+            <Item class="Bone" referent="23">
+              <Properties>
+                <string name="Name">RightFoot</string>
+                <CoordinateFrame name="CFrame">
+                  <X>-0</X>
+                  <Y>28.66655</Y>
+                  <Z>0</Z>
+                  <R00>0.5168915</R00>
+                  <R01>0.28852844</R01>
+                  <R02>-0.805954</R02>
+                  <R10>-0.82247925</R10>
+                  <R11>-0.09370422</R11>
+                  <R12>-0.56103516</R12>
+                  <R20>-0.23739624</R20>
+                  <R21>0.95288086</R21>
+                  <R22>0.18887329</R22>
+                </CoordinateFrame>
+              </Properties>
+              <Item class="Bone" referent="24">
+                <Properties>
+                  <string name="Name">RightToeBase</string>
+                  <CoordinateFrame name="CFrame">
+                    <X>0.000015258789</X>
+                    <Y>15.77095</Y>
+                    <Z>0</Z>
+                    <R00>-0.44377136</R00>
+                    <R01>0.39109802</R01>
+                    <R02>-0.80630493</R02>
+                    <R10>-0.106277466</R10>
+                    <R11>0.87042236</R11>
+                    <R12>0.48069763</R12>
+                    <R20>0.8898163</R20>
+                    <R21>0.29901123</R21>
+                    <R22>-0.34469604</R22>
+                  </CoordinateFrame>
+                </Properties>
+              </Item>
+            </Item>
+          </Item>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+</roblox>
