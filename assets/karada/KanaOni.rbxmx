@@ -2,7 +2,7 @@
   <Item class="Model" referent="0">
     <Properties>
       <string name="Name">KanaOni</string>
-      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAACAHh6ePwcAAABNZXNoVXJpAhwAAAByYnhhc3NldGlkOi8vMTM4MTA5NzI0MjIyNzQ5CgAAAFRleHR1cmVVcmkCHAAAAHJieGFzc2V0aWQ6Ly8xMDc2OTE4ODk3ODI0NTc=</BinaryString>
+      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAACAqx6fPwcAAABNZXNoVXJpAhwAAAByYnhhc3NldGlkOi8vMTEwODU4NDEwNjcxNDU5CgAAAFRleHR1cmVVcmkCHAAAAHJieGFzc2V0aWQ6Ly8xMzQ4NDE2MDk2NjAwMzU=</BinaryString>
       <Ref name="PrimaryPart">1</Ref>
     </Properties>
     <Item class="Part" referent="1">
@@ -11,7 +11,7 @@
         <bool name="Anchored">true</bool>
         <CoordinateFrame name="CFrame">
           <X>0</X>
-          <Y>84.999985</Y>
+          <Y>82.26454</Y>
           <Z>0</Z>
           <R00>-1</R00>
           <R01>0</R01>
@@ -28,8 +28,8 @@
         <bool name="CanTouch">false</bool>
         <Vector3 name="size">
           <X>155.66183</X>
-          <Y>169.99997</Y>
-          <Z>67.44293</Z>
+          <Y>164.52907</Y>
+          <Z>64.452866</Z>
         </Vector3>
         <float name="Transparency">1</float>
       </Properties>
@@ -38,8 +38,8 @@
           <string name="Name">Hips</string>
           <CoordinateFrame name="CFrame">
             <X>0.36672974</X>
-            <Y>-15.917114</Y>
-            <Z>-4.2835693</Z>
+            <Y>-13.181671</Y>
+            <Z>-5.7779694</Z>
             <R00>0.9999695</R00>
             <R01>-0.0056610107</R01>
             <R02>-0.0056152344</R02>
@@ -145,9 +145,9 @@
                     <Properties>
                       <string name="Name">headfront</string>
                       <CoordinateFrame name="CFrame">
-                        <X>-0.81929016</X>
-                        <Y>1.3860626</Y>
-                        <Z>-24.846375</Z>
+                        <X>-0.73735046</X>
+                        <Y>1.2474518</Y>
+                        <Z>-22.36174</Z>
                         <R00>-0.9988556</R00>
                         <R01>-0.03289795</R01>
                         <R02>-0.03477478</R02>
@@ -186,7 +186,7 @@
                     <CoordinateFrame name="CFrame">
                       <X>0</X>
                       <Y>17.405869</Y>
-                      <Z>-0.000030517578</Z>
+                      <Z>-0.000045776367</Z>
                       <R00>-0.16647339</R00>
                       <R01>-0.18829346</R01>
                       <R02>0.9678955</R02>
