@@ -22,10 +22,11 @@ Codex で作った5表情（`tsujo.png` など）は「旧」として残し、�
 | 石舟斎 | `Sekishusai` | #038 | `https://cn-lore-mcp.nubonba.workers.dev/images/038.jpg` | 1024 × 1021 | 690・136・10 |
 | 金鬼 | `KanaOni` | #005 | `https://cn-lore-mcp.nubonba.workers.dev/images/005.jpg` | 1000 × 1000 | 580・222・95 |
 | ハヤテ | `Hayate` | #014 | `https://cn-lore-mcp.nubonba.workers.dev/images/014.jpg` | 1000 × 1000 | 670・128・110 |
+| カルマ | `Karma` | #024 | `https://cn-lore-mcp.nubonba.workers.dev/images/024.jpg` | 1000 × 1000 | 580・240・105 |
 
 - 石舟斎は高い髷の先まで入れたので、ほかの4人より顔が小さい
 - ハヤテは相棒の鷹ナルカミの頭まで入れたので、顔が右に寄る
-- NPC（#25）は人選が決まってから、同じ手順で足す
+- NPC（#25）は人選が決まってから、同じ手順で足す。カルマだけ先に切り抜いた（#25 の PM判断 2026-11-03 15:03）。Roblox への登録は本人の判断待ちで、`KaoGraphic.luau` のアセット ID は 0
 - 5枚は 2026-10-30 に Studio MCP の `upload_image` で登録した（刃 83032462007569・酉花 94863058497132・石舟斎 101944848308322・金鬼 130959948282490・ハヤテ 82317754071302）
 
 ### 規格

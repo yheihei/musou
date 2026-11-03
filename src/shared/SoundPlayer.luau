@@ -8,6 +8,7 @@
 -- - 登録表に無い名前は警告を出して鳴らさない
 -- - Config.luau の Sound 節の Hajime にある効果音は、素材の途中（Sounds.hajimeOf の秒）から鳴らす。playAt は Sound を作るときに
 --   TimePosition に入れ（Play は最後に書いた TimePosition から鳴らす）、playUi は使い回す Sound を毎回その位置に戻して Play で鳴らす
+-- - 無双乱舞の発動音（MusouOto.luau）は登録表に入れず、playMusouHatsudo で鳴らす。素材が無ければ鳴らさず false を返す（#138）
 -- - setLogging(true) の間は、鳴らした効果音を [Sound] の行でコンソールに出す（テストプレイでは音を聞けないので、確認用）。
 --   切り替えはこのモジュールの Attribute の Log に書き、サーバーから書けばクライアントにも複製される
 
@@ -17,6 +18,7 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
 local Config = require("./Config")
+local MusouOto = require("./MusouOto")
 local Sounds = require("./Sounds")
 
 local SoundPlayer = {}
@@ -69,17 +71,11 @@ local function definitionOf(name: string): Sounds.Definition?
 	return definition
 end
 
--- 効果音 name を where（パーツか位置）で鳴らす。サーバーから呼ぶと全員に聞こえる
-function SoundPlayer.playAt(name: string, where: BasePart | Vector3)
-	local definition = definitionOf(name)
-	if not definition then
-		return
-	end
-	local sound = create(name, definition)
+-- 作った Sound を where（パーツか位置）で鳴らし、lifetime 秒で消す
+local function narasu(name: string, sound: Sound, lifetime: number, where: BasePart | Vector3)
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.RollOffMinDistance = Config.Sound.RollOffMinDistance
 	sound.RollOffMaxDistance = Config.Sound.RollOffMaxDistance
-	local lifetime = definition.duration + CLEANUP_MARGIN
 	local place: string
 	if typeof(where) == "Vector3" then
 		local attachment = Instance.new("Attachment")
@@ -96,6 +92,34 @@ function SoundPlayer.playAt(name: string, where: BasePart | Vector3)
 	sound:Play()
 	Debris:AddItem(sound, lifetime)
 	log(name, place)
+end
+
+-- 効果音 name を where（パーツか位置）で鳴らす。サーバーから呼ぶと全員に聞こえる
+function SoundPlayer.playAt(name: string, where: BasePart | Vector3)
+	local definition = definitionOf(name)
+	if not definition then
+		return
+	end
+	narasu(name, create(name, definition), definition.duration + CLEANUP_MARGIN, where)
+end
+
+-- 無双乱舞の発動音のアセット ID。試す音があればそれ、無ければ登録した素材。どちらも無ければ nil
+local function musouHatsudoId(): number?
+	return MusouOto.idOf(Config.MusouOto.Id, script.Parent.MusouOto:GetAttribute(MusouOto.SHIKEN_ATTRIBUTE))
+end
+
+-- 無双乱舞の発動音を where で鳴らす。サーバーから呼ぶと全員に聞こえる。素材が無ければ鳴らさず false を返す
+function SoundPlayer.playMusouHatsudo(where: BasePart | Vector3): boolean
+	local id = musouHatsudoId()
+	if not id then
+		return false
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = "MusouHatsudo"
+	sound.SoundId = `rbxassetid://{id}`
+	sound.Volume = Config.MusouOto.Volume
+	narasu(sound.Name, sound, MusouOto.SOZAI.nagasa + CLEANUP_MARGIN, where)
+	return true
 end
 
 local function localSound(name: string): Sound?
@@ -138,6 +162,14 @@ function SoundPlayer.preload(): (number, number)
 		if sound then
 			table.insert(sounds, sound)
 		end
+	end
+	local hatsudo = musouHatsudoId()
+	if hatsudo then
+		local sound = Instance.new("Sound")
+		sound.Name = "MusouHatsudo"
+		sound.SoundId = `rbxassetid://{hatsudo}`
+		sound.Parent = SoundService
+		table.insert(sounds, sound)
 	end
 	ContentProvider:PreloadAsync(sounds)
 	local loaded = 0

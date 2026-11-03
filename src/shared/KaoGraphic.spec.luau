@@ -69,6 +69,16 @@ test(
 	end
 )
 
+test("カルマは公式原画の出典があり、登録するまで顔の枠を出さない（#25）", function()
+	expect(KaoGraphic.genga.Karma.ninja).toBe("#024")
+	if KaoGraphic.genga.Karma.assetId == 0 then
+		expect(KaoGraphic.get("Karma", "Tsujo")).toBe(nil)
+		expect(KaoGraphic.imageOf("Karma", "Kumon")).toBe(nil)
+	else
+		expect(KaoGraphic.imageOf("Karma", "Kumon")).toBe(`rbxassetid://{KaoGraphic.genga.Karma.assetId}`)
+	end
+end)
+
 test("M1 の5人の5表情を引ける", function()
 	for _, characterId in M1 do
 		for _, hyojo in RemoteSchema.hyojo do

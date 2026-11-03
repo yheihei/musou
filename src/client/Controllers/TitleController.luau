@@ -30,6 +30,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local Kanki = require(ReplicatedStorage.Shared.Kanki)
+local MusouOto = require(ReplicatedStorage.Shared.MusouOto)
 local Notice = require(ReplicatedStorage.Shared.Notice)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
@@ -227,7 +228,12 @@ end
 local function refreshCredit(current: Gui)
 	local kanki = Kanki.idOf(Config.Kanki.Id, ReplicatedStorage.Shared.Kanki:GetAttribute(Kanki.SHIKEN_ATTRIBUTE))
 		~= nil
-	local lines = Title.creditsOf(kanki)
+	-- 無双乱舞の発動音（#138）も同じ OtoLogic の素材なので、同じ行で表記する
+	local musou = MusouOto.idOf(
+		Config.MusouOto.Id,
+		ReplicatedStorage.Shared.MusouOto:GetAttribute(MusouOto.SHIKEN_ATTRIBUTE)
+	) ~= nil
+	local lines = Title.creditsOf(kanki or musou)
 	current.credit.Text = table.concat(lines, "\n")
 	current.credit.Visible = #lines > 0
 end

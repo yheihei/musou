@@ -2724,6 +2724,9 @@ local SNAPSHOT = {
 		SerifuDelay = 0.6,
 		SerifuMatome = 4,
 	},
+	MusouOto = {
+		Volume = 0.8,
+	},
 	Kanki = {
 		Id = 122653341021654,
 		Bamen = {

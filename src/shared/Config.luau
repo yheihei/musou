@@ -883,6 +883,8 @@ export type KataDef = {
 	Hitomi: boolean?,
 	-- 型の間に体を大きくする（アウンの巨人の一撃。#108。描くのはクライアントの KyojinController。計算は Kyojin.luau）
 	Kyojin: KyojinDef?,
+	-- true なら、型の出し始めに無双乱舞の発動音を 1 回鳴らす（MusouOto.luau。#138）
+	MusouHatsudo: boolean?,
 	-- true なら、型の間、近くのプレイヤーの画面を夕闇の色にする（アトザの逢魔刻。#108。描くのは OmagatokiController。計算は Omagatoki.luau）
 	Omagatoki: boolean?,
 	-- true なら、1回の型で同じ相手には1度だけ当てる（順に広がる輪で当たり続けないように。#108。Kata.ikkaiDake）
@@ -1487,6 +1489,11 @@ export type KankiBamen = {
 }
 
 -- 祝賀・良報の短い歓声（#138 の PM判断 2026-10-30）
+export type MusouOtoSection = {
+	Id: number?,
+	Volume: number,
+}
+
 export type KankiSection = {
 	Id: number?,
 	Bamen: { [string]: KankiBamen },
@@ -1826,6 +1833,7 @@ export type Config = {
 	Sound: SoundSection,
 	Uchitori: UchitoriSection,
 	Kanki: KankiSection,
+	MusouOto: MusouOtoSection,
 	GekihaEnshutsu: GekihaEnshutsuSection,
 	DaiEnshutsu: DaiEnshutsuSection,
 	Sumiobi: SumiobiSection,
@@ -4949,6 +4957,7 @@ local Config: Config = {
 					Recovery = 2.2,
 					Taeru = true,
 					YochoNokoru = true,
+					MusouHatsudo = true,
 					Kusari = { Kind = "Mawashi", Hankei = 28, Kaiten = 3.64, Tame = 1.6, Modori = 0.4 },
 					Hits = {
 						{
@@ -5057,6 +5066,7 @@ local Config: Config = {
 					Active = 0.1,
 					Recovery = 2.2,
 					Taeru = true,
+					MusouHatsudo = true,
 					Kyojin = { Bai = 2, Nobi = 0.9, Modori = 0.5 },
 					Hits = {
 						{
@@ -5192,6 +5202,7 @@ local Config: Config = {
 					YochoNokoru = true,
 					YochoKieru = true,
 					Ikkai = true,
+					MusouHatsudo = true,
 					Omagatoki = true,
 					Hits = {
 						{
@@ -6358,6 +6369,14 @@ local Config: Config = {
 		-- 討ち取りの台詞を出す最短の間隔（秒）。この間の最終撃破は台詞を1本にまとめる（同時の撃破で同じ台詞を重ねず、戦闘中の
 		-- 台詞の順番待ちに積まない）。戦闘中の台詞を出しておく秒数（Serifu 節の BattleTime）と同じ
 		SerifuMatome = 4,
+	},
+
+	-- 無双乱舞の発動音（#138 の PM判断 2026-11-03 15:41。MusouOto.luau）。Id は OtoLogic の「シャキーン04-2（短）」を Roblox に音として
+	-- 登録したアセット ID で、登録するまで nil（プレイヤーの奥義は今までの音のまま、敵将の型は鳴らさない）。変えたら Config.spec.luau の
+	-- スナップショットにも同じ値を書く。Volume は今までの奥義の音（Sound 節の Volume の Ougi）と同じで、聞いて決めた値ではない
+	MusouOto = {
+		Id = nil,
+		Volume = 0.8,
 	},
 
 	-- 祝賀・良報の短い歓声（#138 の PM判断 2026-10-30。本人の「良いことが起きた時のチャキーンを短い歓声へ。長ければ切る」）。

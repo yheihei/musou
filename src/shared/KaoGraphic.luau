@@ -36,6 +36,8 @@ local genga: { [string]: Genga } = {
 	Sekishusai = { ninja = "#038", assetId = 101944848308322 },
 	KanaOni = { ninja = "#005", assetId = 130959948282490 },
 	Hayate = { ninja = "#014", assetId = 82317754071302 },
+	-- 登録待ち（#25 の PM判断 2026-11-03 15:03。カルマの戦況の台詞に先に顔を出す）。登録するまで顔の枠は出ない
+	Karma = { ninja = "#024", assetId = 0 },
 }
 
 -- 旧の生成画像（Codex で作った5表情。公式原画を登録するまでの代わりと、戻すときのために残す）

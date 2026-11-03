@@ -82,6 +82,7 @@ local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
 local KameraYure = require(ReplicatedStorage.Shared.KameraYure)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Kanki = require(ReplicatedStorage.Shared.Kanki)
+local MusouOto = require(ReplicatedStorage.Shared.MusouOto)
 local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
 local KintonMitame = require(ReplicatedStorage.Shared.KintonMitame)
 local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
@@ -750,10 +751,13 @@ local function registerActions()
 			local id = ougiOf(player)
 			local entry = if id then ougiEntries[id] else nil
 			if entry then
+				-- 無双乱舞の発動音の素材があれば、今までの奥義の音に代えて 1 回鳴らす（#138）
+				local root = getRoot(player)
+				local hatsudo = root ~= nil and SoundPlayer.playMusouHatsudo(root)
 				perform(player, t, timeline, {
 					draw = entry.draw,
 					gauge = false,
-					sound = "Ougi",
+					sound = if hatsudo then nil else "Ougi",
 					onHit = entry.onHit,
 					saigoShime = entry.saigoShime,
 				}, Actions.Ougi)
@@ -842,6 +846,25 @@ function CombatService.start()
 			end
 			module:SetAttribute(Kanki.SHIKEN_ATTRIBUTE, id)
 			return `歓声の代わりに {id} を鳴らす（クライアントの PlayerScripts.Client.KankiKanri の Attribute で確かめる）`
+		end
+	)
+	DebugCommand.register(
+		"SetMusouOtoShiken",
+		"<アセット ID|off>",
+		"無双乱舞の発動音の代わりに、登録済みの別の音を試す（発動音の素材を登録する前に、鳴る時と回数を確かめる用。"
+			.. "LogSound true で [Sound] MusouHatsudo の行が出る）。off で試すのをやめる（テストプレイを止めれば消える）",
+		function(value)
+			local module = ReplicatedStorage.Shared.MusouOto
+			local id = tonumber(value)
+			if value == "off" or value == false or id == 0 then
+				module:SetAttribute(MusouOto.SHIKEN_ATTRIBUTE, nil)
+				return `発動音の代わりの音をやめた（発動音の素材 {tostring(Config.MusouOto.Id)}）`
+			end
+			if not Kanki.isAssetId(id) then
+				error("アセット ID は 1 以上の整数か off で指定する", 0)
+			end
+			module:SetAttribute(MusouOto.SHIKEN_ATTRIBUTE, id)
+			return `無双乱舞の発動音の代わりに {id} を鳴らす`
 		end
 	)
 	DebugCommand.register(

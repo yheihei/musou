@@ -1529,6 +1529,9 @@ local function startRun(
 	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
 	kataNageWo(kotai, run)
 	kusariWo(kotai, entry, jonin.stats.AttackSpeed)
+	if entry.def.MusouHatsudo then
+		SoundPlayer.playMusouHatsudo(kotai.root)
+	end
 	run.track = playMotion(kotai, entry.id, duration, timeline)
 	for _, at in KogekiYotei.timesOf(timeline) do
 		task.delay(at, swing, kotai, run)
