@@ -1913,7 +1913,7 @@ test("打つコマはどれも早い順に区間の中にある", function()
 end)
 
 test(
-	"カルマの 鎌・蹴り・薙ぎ・瞳術は公開済みの写しの区間で、打つコマが判定の時刻に来て、速さが目安に収まる（#108）",
+	"カルマの 鎌・蹴りは公開済みの写しの区間で、打つコマが判定の時刻に来て、速さが目安に収まる（#108）",
 	function()
 		local own = Motions.BoneKata.Karma
 		local defs = (Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }).Karma
@@ -1954,10 +1954,11 @@ test(
 			expect(Motions.forKata("Karma", kataId, "Bone")).toBe(entry.id)
 			expect(Motions.sourceForKata("Karma", kataId, "Bone")).toBe(source)
 		end
-		expect(count).toBe(4)
-		-- 回しと無双は項目が無く、待機のまま右腕を上げる（KusariController）
-		expect(Motions.forKata("Karma", "KarmaMawashi", "Bone")).toBe(0)
-		expect(Motions.forKata("Karma", "KarmaMusou", "Bone")).toBe(0)
+		expect(count).toBe(2)
+		-- 薙ぎと回しと瞳術と無双は項目が無く、待機のまま腕と胸と頭の骨を書く（KusariController）
+		for _, kataId in { "KarmaNage", "KarmaMawashi", "KarmaHitomi", "KarmaMusou" } do
+			expect(Motions.forKata("Karma", kataId, "Bone")).toBe(0)
+		end
 	end
 )
 

@@ -885,7 +885,7 @@ export type KusariDef = {
 	-- Harai: 薙ぐ角度（度）と、判定の時刻の前後それぞれの秒数
 	Kakudo: number?,
 	Nobi: number?,
-	-- Mawashi: 回る速さ（回/秒）と、予備動作の終わりのこの秒数だけ手元で回して見せる
+	-- 回る速さ（回/秒）と、Mawashi は判定の前の、Harai は薙ぎ始める前のこの秒数だけ頭の上で回して見せる
 	Kaiten: number?,
 	Tame: number?,
 }
@@ -4755,7 +4755,8 @@ local Config: Config = {
 						},
 					},
 				},
-				-- 3段目。分銅を投げて前を広く薙ぐ。離れた相手へも単独で出す（MaaiUchi より遠いとき）。薙ぐ扇が足元に出る。
+				-- 3段目。頭の上で分銅を回して、鎖を伸ばして前を広く薙ぐ（投げの形はやめた。#108 の PM判断 2026-11-03 10:00）。離れた相手へも
+				-- 単独で出す（MaaiUchi より遠いとき）。薙ぐ扇が足元に出る。
 				-- 予備動作 1 秒は、足元の扇を見てから扇の外（半径 16。プレイヤーの歩く速さ 22〜26）へ出られる長さ（2026-11-03 の
 				-- テストプレイの自動操作で、金鬼は 0.85 秒・反応 0.3 秒では 10 スタッド先から出られなかった）。
 				-- 後隙 1.1 秒の間に近づいて反撃できる。岩と道の障壁の壁の向こうへは届かない
@@ -4768,7 +4769,15 @@ local Config: Config = {
 					Recovery = 1.1,
 					Tsuibi = 30,
 					Saegirareru = true,
-					Kusari = { Kind = "Harai", Hankei = 16, Kakudo = 140, Nobi = 0.18, Modori = 0.35 },
+					Kusari = {
+						Kind = "Harai",
+						Hankei = 16,
+						Kakudo = 140,
+						Nobi = 0.18,
+						Modori = 0.35,
+						Kaiten = 2,
+						Tame = 0.7,
+					},
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 16, Angle = 140 },
@@ -4804,7 +4813,8 @@ local Config: Config = {
 						},
 					},
 				},
-				-- C2。瞳術。目を光らせて前の細い扇を見据え、当たると気絶（Action 節の Kizetsu）。予備動作 1.1 秒は横へ出るには十分な長さ。
+				-- C2。瞳術。両腕を下ろして頭を伏せ、顔を上げて前の細い扇を見据え、目が閃くと当たって気絶（Action 節の Kizetsu）。手は使わない
+				-- （#108 の PM判断 2026-11-03 10:00。姿と光は Kusari.hitomiOf と KusariController）。予備動作 1.1 秒は横へ出るには十分な長さ。
 				-- 当てても威力は小さく、後隙 0.9 秒の後に歩いて近づくので、気絶の間に次の攻撃がすぐには来ない（MaaiUchi より近い相手へは
 				-- 出さない）。気絶は起こされるか明けた後 KizetsuImmunity 秒は重ならず、攻撃を受ければ起きる。13 秒に1回まで
 				KarmaHitomi = {

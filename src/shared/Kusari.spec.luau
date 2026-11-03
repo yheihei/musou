@@ -37,10 +37,82 @@ test("薙ぎは判定の時刻に伸びきって扇の真ん中を通り、後�
 	local jotai = Kusari.jotaiOf(kusari, timeline, at) :: Kusari.Jotai
 	near(jotai.hankei, kusari.Hankei)
 	near(jotai.kakudo, 0)
+	near(jotai.nobasu, 1)
 	local hajime = Kusari.jotaiOf(kusari, timeline, at - (kusari.Nobi :: number)) :: Kusari.Jotai
-	near(hajime.kakudo, -math.rad(kusari.Kakudo :: number) / 2)
+	near(hajime.kakudo, math.rad(kusari.Kakudo :: number) / 2)
 	expect(Kusari.jotaiOf(kusari, timeline, at + (kusari.Nobi :: number) + kusari.Modori + 0.01)).toBe(nil)
-	expect(jotai.ude).toBe(0)
+end)
+
+test(
+	"薙ぎの前は頭の上の小さい輪で回し、同じ回る向きのまま角度がつながって薙ぎに入る（投げに見えない）",
+	function()
+		local def = KARMA.KarmaNage
+		local kusari = def.Kusari :: Kusari.Def
+		local timeline = Kata.timelineOf(def, 1)
+		local from = timeline.Startup - (kusari.Nobi :: number)
+		local hajime = from - (kusari.Tame :: number)
+		expect(hajime > 0).toBe(true)
+		expect(Kusari.jotaiOf(kusari, timeline, hajime - 0.01)).toBe(nil)
+		local mae = Kusari.jotaiOf(kusari, timeline, hajime + 0.3) :: Kusari.Jotai
+		expect(mae.hankei < 5).toBe(true)
+		expect(mae.takasa > 3).toBe(true)
+		near(mae.ude, 1)
+		near(mae.nobasu, 0)
+		-- 回し終わりと薙ぎ始めで角度と半径が飛ばない
+		local kire = Kusari.jotaiOf(kusari, timeline, from - 1e-6) :: Kusari.Jotai
+		local tsugi = Kusari.jotaiOf(kusari, timeline, from) :: Kusari.Jotai
+		expect(math.abs(kire.kakudo - tsugi.kakudo) < 1e-3).toBe(true)
+		expect(math.abs(kire.hankei - tsugi.hankei) < 1e-3).toBe(true)
+		expect(math.abs(kire.takasa - tsugi.takasa) < 1e-3).toBe(true)
+		-- 回す間も薙ぐ間も手へ戻る間も、角度は小さくなる向きだけに進む
+		local before = (Kusari.jotaiOf(kusari, timeline, hajime) :: Kusari.Jotai).kakudo
+		local owari = timeline.Startup + (kusari.Nobi :: number) + kusari.Modori
+		local t = hajime + 0.01
+		while t < owari do
+			local now = (Kusari.jotaiOf(kusari, timeline, t) :: Kusari.Jotai).kakudo
+			expect(now < before).toBe(true)
+			before = now
+			t += 0.01
+		end
+		-- 胸は回す間に右へ引き、判定の後に左へ振っている
+		expect((Kusari.jotaiOf(kusari, timeline, from) :: Kusari.Jotai).hineri > 0).toBe(true)
+		expect((Kusari.jotaiOf(kusari, timeline, timeline.Startup + 0.15) :: Kusari.Jotai).hineri < 0).toBe(true)
+	end
+)
+
+test(
+	"瞳術は判定の時刻に閃き、手を使わず（両腕を下ろす）、後は姿を戻して消える",
+	function()
+		local def = KARMA.KarmaHitomi
+		expect(def.Hitomi).toBe(true)
+		local timeline = Kata.timelineOf(def, 1)
+		local at = timeline.Startup
+		local hajime = Kusari.hitomiOf(timeline, 0) :: Kusari.HitomiJotai
+		near(hajime.hirameki, 0)
+		near(hajime.miru, 0)
+		-- 伏せている間は頭を下げ、光は細い
+		local fuse = Kusari.hitomiOf(timeline, at * 0.35) :: Kusari.HitomiJotai
+		expect(fuse.kubi > 0).toBe(true)
+		near(fuse.ude, 1)
+		expect(fuse.hikari < 0.5).toBe(true)
+		-- 判定の時刻に相手を見据えて閃きが最大
+		local kiri = Kusari.hitomiOf(timeline, at) :: Kusari.HitomiJotai
+		near(kiri.hirameki, 1)
+		near(kiri.miru, 1)
+		near(kiri.kubi, 0)
+		near(kiri.ude, 1)
+		expect(kiri.me > fuse.me).toBe(true)
+		-- 閃きは判定の時刻の前には出ていない
+		near((Kusari.hitomiOf(timeline, at - 0.1) :: Kusari.HitomiJotai).hirameki, 0)
+		expect(Kusari.hitomiOf(timeline, -0.01)).toBe(nil)
+		-- 後隙の中で姿を戻し終える
+		expect(Kusari.hitomiOf(timeline, ActionState.duration(timeline))).toBe(nil)
+	end
+)
+
+test("攻撃の速さで割っても瞳術の閃きは判定の時刻にそろう", function()
+	local timeline = Kata.timelineOf(KARMA.KarmaHitomi, 1.25)
+	near((Kusari.hitomiOf(timeline, timeline.Startup) :: Kusari.HitomiJotai).hirameki, 1)
 end)
 
 test(

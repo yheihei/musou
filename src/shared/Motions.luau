@@ -887,17 +887,14 @@ do
 			-- 両手で押し放つ。腰を落として手を上げ、踏み込んで両手を前へ突き出し（1）、保ってから手を戻して立つまで
 			Shogekiha = { id = Motions.BoneOugi.Katon, source = meshy(132, 0.1, 3.3, nil, { 1 }) }, -- id132
 		},
-		-- カルマ（#108 の PM判断 2026-11-02 23:00）。左手に鎌、右手に分銅。回し（KarmaMawashi）と無双（KarmaMusou）は項目を置かず、待機のまま
-		-- 右腕を KusariController が頭の上へ上げる
+		-- カルマ（#108 の PM判断 2026-11-02 23:00）。左手に鎌、右手に分銅。薙ぎ（KarmaNage）と回し（KarmaMawashi）と瞳術（KarmaHitomi）と
+		-- 無双（KarmaMusou）は項目を置かず、待機のまま KusariController が腕と胸と頭の骨を書く（2026-11-03 10:00 の PM判断で、薙ぎの投げと
+		-- 瞳術の両手の突きをやめた）
 		Karma = {
 			-- 構えから左の拳を出す区間（0.62）。左手の鎌で引っ掛ける形になる
 			KarmaKama = { id = s.ChargeKogeki[6], source = meshy(200, 0.2, 0.86, nil, { 0.62 }) }, -- id200
 			-- 前蹴り。ハヤテの Kesagiri と同じ区間（0.6）
 			KarmaKeri = { id = s.ChargeKogeki[1], source = meshy(206, 0.1, 1.4, nil, { 0.6 }) }, -- id206
-			-- 右手で投げる（1.58）。分銅は右手にある
-			KarmaNage = { id = s.Attack[3], source = meshy(393, 1, 3.1, nil, { 1.58 }) }, -- id393
-			-- 腰を落として両手を前へ突き出す（1）。目の光が主役
-			KarmaHitomi = { id = Motions.BoneOugi.Katon, source = meshy(132, 0.1, 3.3, nil, { 1 }) }, -- id132
 		},
 	} :: { [string]: { [string]: OwnKata } }
 	-- 武器種の決まっていない上忍と首領（試験の上忍と首領）の型（#108 の PM判断 2026-11-01）。公開済みの手で作った刀のクリップから、
