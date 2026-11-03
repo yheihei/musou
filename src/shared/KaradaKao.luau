@@ -26,4 +26,23 @@ function KaradaKao.yoseOf(omomi: number, mokuhyo: number, dt: number): number
 	return omomi + math.clamp(mokuhyo - omomi, -haba, haba)
 end
 
+-- 打つ瞬間に顔を前へ向ける度合い（0〜1。#108）。ima は今のサーバーの時刻、hantei は型の判定の時刻（個体の Attribute の KataHanteiAt）。
+-- 向けないキャラクターと、判定から遠い間は 0
+function KaradaKao.uchiOf(characterId: string, ima: number, hantei: unknown): number
+	local c = Config.Appearance.BoneKaoUchi
+	if not c.Kyara[characterId] or type(hantei) ~= "number" then
+		return 0
+	end
+	local t = ima - hantei
+	if t < -c.Mae or t > c.Ato + c.Modori then
+		return 0
+	end
+	if t < 0 then
+		return 1 + t / c.Mae
+	elseif t <= c.Ato then
+		return 1
+	end
+	return 1 - (t - c.Ato) / c.Modori
+end
+
 return KaradaKao

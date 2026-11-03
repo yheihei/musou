@@ -80,15 +80,16 @@ export type BoneMount = {
 Buki.boneNigiri = {
 	Oodenta = { taoshi = 60, ichi = 0.2 },
 	Gyuto = { taoshi = 70, ichi = 0.2 },
-	-- 牛刀のクリップを流すので同じ握り（#108）
-	Club = { taoshi = 70, ichi = 0.2 },
+	-- 牛刀のクリップを流すので同じ向き（#108）。握る位置は手首から離す（アウンとアトザの手の中。#108 の PM判断 2026-11-04 07:34）
+	Club = { taoshi = 70, ichi = 0.5 },
 } :: { [string]: BoneNigiri }
 
 -- 骨の体で左手に握る武器の握り（#108）。向きは下忍の型紙の骨で、待機の姿の左手から柄が上（少し前と外）へ立ち、刃が前を向くよう、
 -- テストプレイで待機の左手の骨の向きを読んで決めた（本番の体の骨が違えば測り直す）
 Buki.boneHidari = {
 	Kama = {
-		ichi = 0.15,
+		-- 手の骨の根元は手首より肘の側にあるので、手の中まで離す（#143 の PM判断 2026-11-04 07:34「手首ぐらいから生えてる」。2026-11-04 の Studio で手の中）
+		ichi = 0.62,
 		migi = vector.cross(vector.create(0.96, -0.18, 0.21), vector.create(0.114, -0.448, -0.887)),
 		ue = vector.create(0.114, -0.448, -0.887),
 		mae = vector.create(0.96, -0.18, 0.21),

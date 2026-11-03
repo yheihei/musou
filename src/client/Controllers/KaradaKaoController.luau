@@ -12,13 +12,19 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local KaradaKao = require(ReplicatedStorage.Shared.KaradaKao)
 local Kata = require(ReplicatedStorage.Shared.Kata)
 local Kusari = require(ReplicatedStorage.Shared.Kusari)
 
+local HoneKaki = require(script.Parent.Parent.HoneKaki)
+local TaikiController = require(script.Parent.TaikiController)
+
 local KaradaKaoController = {}
 
 local KOTAI_FOLDER = "JoninKotai"
+-- 型の判定の時刻の、個体の Attribute（JoninKotaiService）
+local HANTEI_ATTRIBUTE = "KataHanteiAt"
 -- 頭の骨の名前
 local ATAMA_BONE = "Head"
 -- 頭の骨がまだ届いていない体を探し直す秒
@@ -64,6 +70,8 @@ local function kakiKae(model: Model, characterId: string, now: number, dt: numbe
 		return
 	end
 	local mokuhyo = if hitomiNoMaKa(model) then 0 else KaradaKao.tachiOf(atama.TransformedWorldCFrame.YVector.Y)
+	-- 待機の姿は頭の向きを含むので、その分だけ弱める（TaikiController）
+	mokuhyo *= 1 - TaikiController.omomiOf(model)
 	current.omomi = KaradaKao.yoseOf(current.omomi, mokuhyo, dt)
 	if current.omomi <= 0 or atama.Transform == current.kaita then
 		return
@@ -71,6 +79,20 @@ local function kakiKae(model: Model, characterId: string, now: number, dt: numbe
 	local kaita = atama.Transform * CFrame.Angles(kakudo * current.omomi, 0, 0)
 	atama.Transform = kaita
 	current.kaita = kaita
+	-- 打つ瞬間は顔を前へ向ける（#108）。振りかぶりの上向きはそのまま
+	local uchi = KaradaKao.uchiOf(characterId, workspace:GetServerTimeNow(), model:GetAttribute(HANTEI_ATTRIBUTE))
+	local kubi = atama.Parent
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if uchi > 0 and kubi and kubi:IsA("Bone") and root and root:IsA("BasePart") then
+		local oya = kubi.TransformedWorldCFrame
+		local kao = -(oya * atama.CFrame * atama.Transform).ZVector
+		local look = root.CFrame.LookVector
+		local fuse = math.rad(Config.Appearance.BoneKaoUchi.Fuse)
+		local mae = (Vector3.new(look.X, 0, look.Z).Unit * math.cos(fuse) - Vector3.yAxis * math.sin(fuse)).Unit
+		local kaiten = CFrame.new():Lerp(HoneKaki.mukeruKaiten(kao, mae), uchi)
+		HoneKaki.mawasu(atama, oya, kaiten)
+		current.kaita = atama.Transform
+	end
 end
 
 local function characterIdOf(character: Model, player: Player): string?

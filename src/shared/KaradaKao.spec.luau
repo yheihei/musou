@@ -27,3 +27,15 @@ test("度合いは一気に変えず、Byo 秒で 0 から 1 まで寄せる", f
 	expect(KaradaKao.yoseOf(1, 0, byo * 2)).toBe(0)
 	expect(KaradaKao.yoseOf(0.5, 0.5, byo)).toBe(0.5)
 end)
+
+test("打つ瞬間だけ顔を前へ向ける。向けるのはアウンとアトザだけ（#108）", function()
+	local c = Config.Appearance.BoneKaoUchi
+	expect(KaradaKao.uchiOf("Karma", 10, 10)).toBe(0)
+	expect(KaradaKao.uchiOf("Aun", 10, nil)).toBe(0)
+	expect(KaradaKao.uchiOf("Aun", 10, 10)).toBe(1)
+	expect(KaradaKao.uchiOf("Atoza", 10 + c.Ato, 10)).toBe(1)
+	expect(KaradaKao.uchiOf("Aun", 10 - c.Mae - 0.01, 10)).toBe(0)
+	expect(KaradaKao.uchiOf("Aun", 10 + c.Ato + c.Modori + 0.01, 10)).toBe(0)
+	local mae = KaradaKao.uchiOf("Aun", 10 - c.Mae / 2, 10)
+	expect(mae > 0 and mae < 1).toBe(true)
+end)

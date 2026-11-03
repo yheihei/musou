@@ -1250,6 +1250,7 @@ export type AppearanceSection = {
 	BoneDownNeru: number,
 	BoneDownOkiru: number,
 	BoneDownYure: number,
+	BoneKaoUchi: { Kyara: { [string]: boolean }, Mae: number, Ato: number, Modori: number, Fuse: number },
 	BoneKaoAge: {
 		Kakudo: { [string]: number },
 		Neru: number,
@@ -1515,6 +1516,43 @@ export type KankiBamen = {
 export type MusouOtoSection = {
 	Id: number?,
 	Volume: number,
+}
+
+-- 待機の姿の腕（体から見た向き { 右, 上, 前 }。Buki は握る武器の切っ先の向き）
+export type TaikiUde = {
+	Ude: { number },
+	Hiji: { number },
+	Te: { number },
+	Buki: { number }?,
+}
+
+-- 待機の姿の足（Oku は足首を置く位置 { 右, 前 }、Tsumasaki は足先を外へ開く角度（度）、Hiza は膝の向きを右へ振る量）
+export type TaikiAshi = {
+	Oku: { number },
+	Tsumasaki: number,
+	Hiza: number?,
+}
+
+-- 待機の姿。Koshi は腰の骨をずらす量 { 右, 上, 前 }、回転は { 前後（+ で反る）, 左右, 傾き } の度
+export type TaikiPose = {
+	Koshi: { number },
+	KoshiKaiten: { number },
+	Mune: { number },
+	Atama: { number },
+	Hidari: TaikiUde,
+	Migi: TaikiUde,
+	HidariAshi: TaikiAshi,
+	MigiAshi: TaikiAshi,
+}
+
+-- 待機の姿（#143 の PM判断 2026-11-04 07:34。Taiki.luau）
+export type TaikiSection = {
+	Byo: number,
+	Hayasa: number,
+	ActionGendo: number,
+	Iki: { Haba: number, Shuki: number },
+	Hone: { string },
+	Poses: { [string]: TaikiPose },
 }
 
 -- 棍棒の接地音（#138 の PM判断 2026-11-04 07:34）
@@ -1872,6 +1910,7 @@ export type Config = {
 	MusouOto: MusouOtoSection,
 	TatakiOto: TatakiOtoSection,
 	KataOto: KataOtoSection,
+	Taiki: TaikiSection,
 	GekihaEnshutsu: GekihaEnshutsuSection,
 	DaiEnshutsu: DaiEnshutsuSection,
 	Sumiobi: SumiobiSection,
@@ -3639,6 +3678,99 @@ local Config: Config = {
 	Hibana = {
 		Max = 4,
 		Interval = 0.1,
+	},
+
+	-- 骨の体の待機の姿（#143 の PM判断 2026-11-04 07:34。Taiki.luau と TaikiController）。新しいアニメの公開なしで、止まっている間だけ骨を書いて姿を作る。
+	-- Byo は度合いを寄せる秒、Hayasa はこれより速いと待機にしない速さ（スタッド/秒）、ActionGendo はこれより重い行動のモーションが流れていたら待機にしない重み、
+	-- Iki は腰の上下の幅（スタッド）と周期（秒）、Hone は書く骨の名前（無い体には描かない）。姿はどれも画面で決めた見た目の仮の値で、判定には関係しない。
+	-- カルマは足をそろえ気味に立ち、顔を少し上げて傾け、鎌は手の中で前へ寝かせる。アウンとアトザは足を開いて膝を少しだけ曲げ、棍棒を右手で低く前へ下げる。
+	-- 酉花は半身に構え、左手を前へ、手裏剣の右手を腰の横に引く
+	Taiki = {
+		Byo = 0.18,
+		Hayasa = 1.2,
+		ActionGendo = 0.05,
+		Iki = { Haba = 0.018, Shuki = 2.8 },
+		Hone = {
+			"Hips",
+			"Spine02",
+			"Spine01",
+			"Spine",
+			"neck",
+			"Head",
+			"LeftShoulder",
+			"LeftArm",
+			"LeftForeArm",
+			"LeftHand",
+			"RightShoulder",
+			"RightArm",
+			"RightForeArm",
+			"RightHand",
+			"LeftUpLeg",
+			"LeftLeg",
+			"LeftFoot",
+			"LeftToeBase",
+			"RightUpLeg",
+			"RightLeg",
+			"RightFoot",
+			"RightToeBase",
+		},
+		Poses = {
+			Karma = {
+				Koshi = { 0, -0.05, 0 },
+				KoshiKaiten = { 2, -10, -2 },
+				Mune = { 0, 4, 0 },
+				Atama = { 7, 12, -5 },
+				Hidari = {
+					Ude = { -0.3, -0.95, 0 },
+					Hiji = { -0.22, -0.9, 0.35 },
+					Te = { -0.15, -0.9, -0.1 },
+					Buki = { -0.12, -0.3, 0.95 },
+				},
+				Migi = { Ude = { 0.28, -0.96, 0 }, Hiji = { 0.14, -0.96, 0.22 }, Te = { 0.1, -0.97, 0.2 } },
+				HidariAshi = { Oku = { -0.3, 0.18 }, Tsumasaki = -12 },
+				MigiAshi = { Oku = { 0.42, -0.12 }, Tsumasaki = 20 },
+			},
+			Torika = {
+				Koshi = { 0, -0.26, 0 },
+				KoshiKaiten = { -3, -24, 2 },
+				Mune = { -2, 7, 0 },
+				Atama = { 3, 6, -3 },
+				Hidari = { Ude = { -0.5, -0.72, 0.48 }, Hiji = { 0.1, 0.35, 0.93 }, Te = { 0.12, 0.45, 0.88 } },
+				Migi = { Ude = { 0.55, -0.72, -0.42 }, Hiji = { -0.1, -0.25, 0.96 }, Te = { -0.15, -0.1, 0.98 } },
+				HidariAshi = { Oku = { -0.2, 0.48 }, Tsumasaki = -8, Hiza = 0.15 },
+				MigiAshi = { Oku = { 0.42, -0.4 }, Tsumasaki = 38 },
+			},
+			Aun = {
+				Koshi = { 0, -0.16, 0 },
+				KoshiKaiten = { 5, 0, 0 },
+				Mune = { -1, 0, 0 },
+				Atama = { 0, 0, 0 },
+				Hidari = { Ude = { -0.55, -0.83, 0.05 }, Hiji = { -0.25, -0.9, 0.35 }, Te = { -0.15, -0.9, 0.4 } },
+				Migi = {
+					Ude = { 0.42, -0.9, 0 },
+					Hiji = { 0.25, -0.9, 0.35 },
+					Te = { 0.25, -0.9, 0.3 },
+					Buki = { 0.4, -0.35, 0.85 },
+				},
+				HidariAshi = { Oku = { -0.62, 0.28 }, Tsumasaki = -18 },
+				MigiAshi = { Oku = { 0.62, -0.2 }, Tsumasaki = 22 },
+			},
+			Atoza = {
+				Koshi = { 0, -0.16, 0 },
+				KoshiKaiten = { 5, 0, 0 },
+				Mune = { -1, 0, 0 },
+				Atama = { 0, 0, 0 },
+				Hidari = { Ude = { -0.55, -0.83, 0.05 }, Hiji = { -0.25, -0.9, 0.35 }, Te = { -0.15, -0.9, 0.4 } },
+				Migi = {
+					Ude = { 0.42, -0.9, 0 },
+					Hiji = { 0.25, -0.9, 0.35 },
+					Te = { 0.25, -0.9, 0.3 },
+					Buki = { 0.4, -0.35, 0.85 },
+				},
+				HidariAshi = { Oku = { -0.62, 0.28 }, Tsumasaki = -18 },
+				MigiAshi = { Oku = { 0.62, -0.2 }, Tsumasaki = 22 },
+			},
+		},
 	},
 
 	-- 石舟斎と金鬼の構え（KamaeController。#141）。待機の構えと走りの構えへ移る秒（中継の姿のある武器種は、中継まで半分、そこから半分）と、走りの構えに入る速さと戻す速さ（スタッド/秒）
@@ -5922,6 +6054,9 @@ local Config: Config = {
 		-- 水平から 10 度下くらい）、Neru と Tatsu は頭の骨の +Y の高さ成分で、Neru 以下は上げず Tatsu 以上は全部上げる、Byo は 0 から 1 まで
 		-- 寄せる秒。カルマと刃、同じく顔が髪に隠れるアウンとアトザで試す仮の値
 		BoneKaoAge = { Kakudo = { Karma = 20, Jin = 20, Aun = 20, Atoza = 20 }, Neru = 0.3, Tatsu = 0.6, Byo = 0.15 },
+		-- 打つ瞬間に顔を前へ向ける（#108 の PM判断 2026-11-04 07:34。KaradaKao.uchiOf。振りかぶりで上を向くのはそのまま）。Mae は判定のこの秒前から向け始める秒、
+		-- Ato は判定の後に保つ秒、Modori は戻す秒、Fuse は水平から下へ向ける角度（度）。アウンとアトザの見た目の仮の値
+		BoneKaoUchi = { Kyara = { Aun = true, Atoza = true }, Mae = 0.18, Ato = 0.35, Modori = 0.2, Fuse = 6 },
 		-- 試験の上忍と首領（Characters の shiken。人選が決まるまでの仮。#143）の骨の体（決まりは JoninKarada.luau）。
 		-- ShikenKarada は軍ごとに借りる下忍の型紙の ID（同じキャラクターがステージによって別の軍に付くので、軍で決める）。
 		-- ShikenKaradaScale は、下忍の群れに紛れないよう見た目を大きくする倍率（KaradaService.scaleBody）。目安 1.15〜1.25 の
