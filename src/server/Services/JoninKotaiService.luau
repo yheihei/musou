@@ -429,6 +429,8 @@ local KARADA_ATTRIBUTE = "Karada"
 -- 個体が今の型の最初の判定を出す時刻（サーバーの時刻。workspace:GetServerTimeNow）の Attribute の名前。クライアントの見た目
 -- （鷹ナルカミ。NarukamiController）だけが読む（#143）
 local KATA_HANTEI_ATTRIBUTE = "KataHanteiAt"
+-- 型の終わりの時刻（サーバーの時刻）を書く個体の Attribute。やめた型は消す。アウンとアトザが打ってから型の終わりまで前を向くのに使う（KaradaKaoController）
+local KATA_OWARI_ATTRIBUTE = "KataOwariAt"
 
 local folder: Folder
 -- 軍とキャラクター ID（「Tekigun/ShikenJonin1」。骨の体は組んだ体の型紙の ID を足した「Tekigun/ShikenJonin1:Jin」。
@@ -753,6 +755,7 @@ local function cancelRun(kotai: Kotai, now: number)
 	end
 	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
 	kotai.model:SetAttribute(Kusari.AT, nil)
+	kotai.model:SetAttribute(KATA_OWARI_ATTRIBUTE, nil)
 	if run.musou then
 		JoninService.setMuteki(kotai.id, nil)
 	end
@@ -1568,6 +1571,7 @@ local function startRun(
 		table.insert(run.marks, Vfx.glow(kotai.model, GLOW_COLORS[kotai.gun], yobiDosa))
 	end
 	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
+	kotai.model:SetAttribute(KATA_OWARI_ATTRIBUTE, workspace:GetServerTimeNow() + duration)
 	kataNageWo(kotai, run)
 	kusariWo(kotai, entry, jonin.stats.AttackSpeed)
 	if entry.def.MusouHatsudo then
@@ -1673,6 +1677,7 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 	kotai.run = run
 	task.delay(duration, finishRun, kotai, run)
 	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
+	kotai.model:SetAttribute(KATA_OWARI_ATTRIBUTE, workspace:GetServerTimeNow() + duration)
 	kataNageWo(kotai, run)
 	kusariWo(kotai, entry, jonin.stats.AttackSpeed, true)
 	run.track = playMotion(kotai, entry.id, duration, timeline)

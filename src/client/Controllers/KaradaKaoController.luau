@@ -25,6 +25,8 @@ local KaradaKaoController = {}
 local KOTAI_FOLDER = "JoninKotai"
 -- 型の判定の時刻の、個体の Attribute（JoninKotaiService）
 local HANTEI_ATTRIBUTE = "KataHanteiAt"
+-- 型の終わりの時刻の、個体の Attribute（JoninKotaiService。やめた型は nil）
+local OWARI_ATTRIBUTE = "KataOwariAt"
 -- 頭の骨の名前
 local ATAMA_BONE = "Head"
 -- 頭の骨がまだ届いていない体を探し直す秒
@@ -69,30 +71,38 @@ local function kakiKae(model: Model, characterId: string, now: number, dt: numbe
 	if not atama then
 		return
 	end
+	-- 打つ瞬間から型の終わりまでは顔を前へ向ける（#108）。振りかぶりの上向きはそのまま。飛んでいる間と倒れている間（固定された体）は向けない
+	local root = model:FindFirstChild("HumanoidRootPart")
+	local uchi = if root
+			and root:IsA("BasePart")
+			and not root.Anchored
+		then KaradaKao.uchiOf(
+			characterId,
+			workspace:GetServerTimeNow(),
+			model:GetAttribute(HANTEI_ATTRIBUTE),
+			model:GetAttribute(OWARI_ATTRIBUTE)
+		)
+		else 0
 	local mokuhyo = if hitomiNoMaKa(model) then 0 else KaradaKao.tachiOf(atama.TransformedWorldCFrame.YVector.Y)
-	-- 待機の姿は頭の向きを含むので、その分だけ弱める（TaikiController）
-	mokuhyo *= 1 - TaikiController.omomiOf(model)
+	-- 待機の姿は頭の向きを含むので、その分だけ弱める（TaikiController）。前へ向ける間も足さない
+	mokuhyo *= (1 - TaikiController.omomiOf(model)) * (1 - uchi)
 	current.omomi = KaradaKao.yoseOf(current.omomi, mokuhyo, dt)
-	if current.omomi <= 0 or atama.Transform == current.kaita then
+	if (current.omomi <= 0 and uchi <= 0) or atama.Transform == current.kaita then
 		return
 	end
-	local kaita = atama.Transform * CFrame.Angles(kakudo * current.omomi, 0, 0)
-	atama.Transform = kaita
-	current.kaita = kaita
-	-- 打つ瞬間は顔を前へ向ける（#108）。振りかぶりの上向きはそのまま
-	local uchi = KaradaKao.uchiOf(characterId, workspace:GetServerTimeNow(), model:GetAttribute(HANTEI_ATTRIBUTE))
+	if current.omomi > 0 then
+		atama.Transform *= CFrame.Angles(kakudo * current.omomi, 0, 0)
+	end
 	local kubi = atama.Parent
-	local root = model:FindFirstChild("HumanoidRootPart")
-	if uchi > 0 and kubi and kubi:IsA("Bone") and root and root:IsA("BasePart") then
+	if uchi > 0 and root and kubi and kubi:IsA("Bone") then
 		local oya = kubi.TransformedWorldCFrame
 		local kao = -(oya * atama.CFrame * atama.Transform).ZVector
-		local look = root.CFrame.LookVector
+		local look = (root :: BasePart).CFrame.LookVector
 		local fuse = math.rad(Config.Appearance.BoneKaoUchi.Fuse)
 		local mae = (Vector3.new(look.X, 0, look.Z).Unit * math.cos(fuse) - Vector3.yAxis * math.sin(fuse)).Unit
-		local kaiten = CFrame.new():Lerp(HoneKaki.mukeruKaiten(kao, mae), uchi)
-		HoneKaki.mawasu(atama, oya, kaiten)
-		current.kaita = atama.Transform
+		HoneKaki.mawasu(atama, oya, CFrame.new():Lerp(HoneKaki.mukeruKaiten(kao, mae), uchi))
 	end
+	current.kaita = atama.Transform
 end
 
 local function characterIdOf(character: Model, player: Player): string?

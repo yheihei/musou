@@ -6056,8 +6056,8 @@ local Config: Config = {
 		-- 水平から 10 度下くらい）、Neru と Tatsu は頭の骨の +Y の高さ成分で、Neru 以下は上げず Tatsu 以上は全部上げる、Byo は 0 から 1 まで
 		-- 寄せる秒。カルマと刃、同じく顔が髪に隠れるアウンとアトザで試す仮の値
 		BoneKaoAge = { Kakudo = { Karma = 20, Jin = 20, Aun = 20, Atoza = 20 }, Neru = 0.3, Tatsu = 0.6, Byo = 0.15 },
-		-- 打つ瞬間に顔を前へ向ける（#108 の PM判断 2026-11-04 07:34。KaradaKao.uchiOf。振りかぶりで上を向くのはそのまま）。Mae は判定のこの秒前から向け始める秒、
-		-- Ato は判定の後に保つ秒、Modori は戻す秒、Fuse は水平から下へ向ける角度（度）。アウンとアトザの見た目の仮の値
+		-- 打つ瞬間から型の終わりまで顔を前へ向ける（#108 の PM判断 2026-11-04 07:34。KaradaKao.uchiOf。振りかぶりで上を向くのはそのまま）。Mae は判定のこの秒前から向け始める秒、
+		-- Ato は型をやめて終わりの時刻が無いときに判定の後に保つ秒、Modori は型が終わってから戻す秒、Fuse は水平から下へ向ける角度（度）。アウンとアトザの見た目の仮の値
 		BoneKaoUchi = { Kyara = { Aun = true, Atoza = true }, Mae = 0.18, Ato = 0.35, Modori = 0.2, Fuse = 6 },
 		-- 試験の上忍と首領（Characters の shiken。人選が決まるまでの仮。#143）の骨の体（決まりは JoninKarada.luau）。
 		-- ShikenKarada は軍ごとに借りる下忍の型紙の ID（同じキャラクターがステージによって別の軍に付くので、軍で決める）。

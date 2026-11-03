@@ -26,23 +26,27 @@ function KaradaKao.yoseOf(omomi: number, mokuhyo: number, dt: number): number
 	return omomi + math.clamp(mokuhyo - omomi, -haba, haba)
 end
 
--- 打つ瞬間に顔を前へ向ける度合い（0〜1。#108）。ima は今のサーバーの時刻、hantei は型の判定の時刻（個体の Attribute の KataHanteiAt）。
--- 向けないキャラクターと、判定から遠い間は 0
-function KaradaKao.uchiOf(characterId: string, ima: number, hantei: unknown): number
+-- 顔を前へ向ける度合い（0〜1。#108）。振りかぶりで上を向くのはそのままで、判定の少し前から前へ向け、判定の後は型の終わりまで前を向いたままにする
+-- （本人 2026-11-04「叩きつけた後、なぜか顔が上を向く」。クリップの戻りの姿に顔を上げる角度が足されて、水平から約 30 度上を向いていた）。
+-- ima は今のサーバーの時刻、hantei は型の判定の時刻（個体の Attribute の KataHanteiAt）、owari は型の終わりの時刻（KataOwariAt。やめた型は nil で、判定から Ato 秒まで）。
+-- 向けないキャラクターと、判定より前で離れている間は 0
+function KaradaKao.uchiOf(characterId: string, ima: number, hantei: unknown, owari: unknown): number
 	local c = Config.Appearance.BoneKaoUchi
 	if not c.Kyara[characterId] or type(hantei) ~= "number" then
 		return 0
 	end
 	local t = ima - hantei
-	if t < -c.Mae or t > c.Ato + c.Modori then
+	if t < -c.Mae then
 		return 0
-	end
-	if t < 0 then
+	elseif t < 0 then
 		return 1 + t / c.Mae
-	elseif t <= c.Ato then
+	end
+	local made = if type(owari) == "number" and owari > hantei then owari else hantei + c.Ato
+	local ato = ima - made
+	if ato <= 0 then
 		return 1
 	end
-	return 1 - (t - c.Ato) / c.Modori
+	return math.max(1 - ato / c.Modori, 0)
 end
 
 return KaradaKao

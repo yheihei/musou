@@ -39,3 +39,20 @@ test("打つ瞬間だけ顔を前へ向ける。向けるのはアウンとア�
 	local mae = KaradaKao.uchiOf("Aun", 10 - c.Mae / 2, 10)
 	expect(mae > 0 and mae < 1).toBe(true)
 end)
+
+test(
+	"判定の後は型の終わりまで前を向いたままで、終わったら戻す（本人 2026-11-04）",
+	function()
+		local c = Config.Appearance.BoneKaoUchi
+		-- 判定から 2 秒後に終わる型
+		expect(KaradaKao.uchiOf("Atoza", 11.9, 10, 12)).toBe(1)
+		expect(KaradaKao.uchiOf("Atoza", 12, 10, 12)).toBe(1)
+		local modori = KaradaKao.uchiOf("Atoza", 12 + c.Modori / 2, 10, 12)
+		expect(modori > 0 and modori < 1).toBe(true)
+		expect(KaradaKao.uchiOf("Atoza", 12 + c.Modori + 0.01, 10, 12)).toBe(0)
+		-- 前の型の終わりの時刻が残っていても、次の型の判定より前（振りかぶり）は向けない
+		expect(KaradaKao.uchiOf("Atoza", 20, 21, 12)).toBe(0)
+		-- 前の型の終わりは次の型の判定より前なので、次の型の Ato で見る
+		expect(KaradaKao.uchiOf("Atoza", 21, 21, 12)).toBe(1)
+	end
+)
