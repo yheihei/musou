@@ -2,7 +2,7 @@
   <Item class="Model" referent="0">
     <Properties>
       <string name="Name">Hayate</string>
-      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAABANh6ePwcAAABNZXNoVXJpAhsAAAByYnhhc3NldGlkOi8vOTY3MzU2NjEyMTYyMDQKAAAAVGV4dHVyZVVyaQIbAAAAcmJ4YXNzZXRpZDovLzk2OTI1NDM2NzE5MjU5</BinaryString>
+      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAADgcEagPwcAAABNZXNoVXJpAhwAAAByYnhhc3NldGlkOi8vMTIwOTM2NjA0NTM5ODI5CgAAAFRleHR1cmVVcmkCHAAAAHJieGFzc2V0aWQ6Ly8xMTIwMjE5ODA5NzY5MTQ=</BinaryString>
       <Ref name="PrimaryPart">1</Ref>
     </Properties>
     <Item class="Part" referent="1">
@@ -11,7 +11,7 @@
         <bool name="Anchored">true</bool>
         <CoordinateFrame name="CFrame">
           <X>0</X>
-          <Y>85</Y>
+          <Y>78.64891</Y>
           <Z>0</Z>
           <R00>-1</R00>
           <R01>0</R01>
@@ -28,8 +28,8 @@
         <bool name="CanTouch">false</bool>
         <Vector3 name="size">
           <X>146.79468</X>
-          <Y>170</Y>
-          <Z>65.19319</Z>
+          <Y>157.2978</Y>
+          <Z>52.154556</Z>
         </Vector3>
         <float name="Transparency">1</float>
       </Properties>
@@ -38,8 +38,8 @@
           <string name="Name">Hips</string>
           <CoordinateFrame name="CFrame">
             <X>0.36672974</X>
-            <Y>-23.985504</Y>
-            <Z>-2.2387238</Z>
+            <Y>-17.634415</Y>
+            <Z>-2.021347</Z>
             <R00>0.9997101</R00>
             <R01>-0.01727295</R01>
             <R02>-0.016830444</R02>
@@ -145,9 +145,9 @@
                     <Properties>
                       <string name="Name">headfront</string>
                       <CoordinateFrame name="CFrame">
-                        <X>-0.8251648</X>
-                        <Y>1.4252777</Y>
-                        <Z>-26.255249</Z>
+                        <X>-0.66012573</X>
+                        <Y>1.140213</Y>
+                        <Z>-21.004196</Z>
                         <R00>-0.9989624</R00>
                         <R01>-0.03137207</R01>
                         <R02>-0.033096313</R02>
