@@ -57,9 +57,15 @@ local AREA_ZENMEN_TRANSPARENCY = 0.72
 -- 判定が出ている間に薄くした範囲の透明度（#108）
 local AREA_USUKU_TRANSPARENCY = 0.82
 local AREA_USUKU_ZENMEN_TRANSPARENCY = 0.93
--- 予備動作で扇と輪の範囲を描く棒の間隔（度）と太さ（スタッド）
+-- 予備動作で扇の範囲を描く棒の間隔（度）と太さ（スタッド）
 local AREA_STEP = 10
 local AREA_BAR_WIDTH = 0.5
+-- 順に広がる輪の予兆（#108）。後の輪ほど薄くする透明度の差と、外周の線の太さ・透明度・色へ混ぜる白の割合（輪の境目が読めるように。見た目の値）
+local AREA_WA_JUN_USUKU = 0.12
+local AREA_WA_FUCHI = 0.7
+local AREA_WA_FUCHI_TRANSPARENCY = 0.1
+local AREA_WA_FUCHI_SHIRO = 0.45
+local AREA_WA_FUCHI_NAME = "WaFuchi"
 -- 予備動作で光らせる体の塗りの透明度
 local GLOW_FILL_TRANSPARENCY = 0.45
 -- 気絶の光の色と、火花を出す体の中心からの高さ（#108）
@@ -285,15 +291,60 @@ local function zenmen(part: Part, color: Color3)
 	adornment.Parent = part
 end
 
+-- 輪の範囲の板（#108）。Part には穴を開けられないので、透明な台に穴のある円柱の面を付ける。台の子の面は台と一緒に消える
+local function waNoIta(
+	center: Vector3,
+	inner: number,
+	outer: number,
+	color: Color3,
+	lifetime: number,
+	temaeNimo: boolean,
+	junban: number
+): BasePart
+	local size = Vector3.new(AREA_THICKNESS, AREA_THICKNESS, AREA_THICKNESS)
+	local dai = plate(size, CFrame.new(center), color, lifetime)
+	dai.Transparency = 1
+	local function men(
+		naka: number,
+		iro: Color3,
+		toumei: number,
+		temae: boolean,
+		zIndex: number
+	): CylinderHandleAdornment
+		local cylinder = Instance.new("CylinderHandleAdornment")
+		cylinder.Height = AREA_THICKNESS
+		cylinder.Radius = outer
+		cylinder.InnerRadius = naka
+		cylinder.CFrame = CFrame.Angles(math.rad(90), 0, 0)
+		cylinder.Adornee = dai
+		cylinder.AlwaysOnTop = temae
+		cylinder.ZIndex = zIndex
+		cylinder.Color3 = iro
+		cylinder.Transparency = toumei
+		cylinder.Parent = dai
+		return cylinder
+	end
+	local usuku = AREA_WA_JUN_USUKU * junban
+	men(inner, color, AREA_TRANSPARENCY + usuku, false, 0)
+	if temaeNimo then
+		men(inner, color, AREA_ZENMEN_TRANSPARENCY + usuku, true, 1)
+	end
+	local fuchi = color:Lerp(Color3.new(1, 1, 1), AREA_WA_FUCHI_SHIRO)
+	men(outer - AREA_WA_FUCHI, fuchi, AREA_WA_FUCHI_TRANSPARENCY, temaeNimo, 2).Name = AREA_WA_FUCHI_NAME
+	return dai
+end
+
 -- 判定の範囲を地面に描く（上忍と首領の型の予備動作）。高さ groundY の地面に薄い板で描き、lifetime 秒で消す。
--- 箱と直線は前へ延びる板、球と周り全体の扇は円板、扇は原点から放射状の棒、輪は内側から外側への棒で描く。描いた板を返す
+-- 箱と直線は前へ延びる板、球と周り全体の扇は円板、扇は原点から放射状の棒、穴のある輪は輪の面で描く。描いた板を返す。
+-- junban（0 から）は順に広がる輪の何番目か。外周の線を付け、後の輪ほど薄くして、順番と境目を読ませる（#108）
 function Vfx.area(
 	shape: HitShape.Shape,
 	origin: HitShape.Origin,
 	groundY: number,
 	color: Color3,
 	lifetime: number,
-	temaeNimo: boolean?
+	temaeNimo: boolean?,
+	junban: number?
 ): { BasePart }
 	local position: Vector3 = origin.position
 	local center = Vector3.new(position.X, groundY + AREA_LIFT, position.Z)
@@ -326,11 +377,10 @@ function Vfx.area(
 	elseif shape.kind == "Line" then
 		strip(center, forward, shape.length, shape.width)
 	elseif shape.kind == "Ring" then
-		if shape.inner <= 0 then
-			disc(shape.outer)
-		else
-			spokes(0, 360 - AREA_STEP, shape.inner, shape.outer)
+		if shape.inner > 0 or junban then
+			return { waNoIta(center, shape.inner, shape.outer, color, lifetime, temaeNimo == true, junban or 0) }
 		end
+		disc(shape.outer)
 	elseif shape.kind == "Sector" and shape.angle < 360 then
 		spokes(-shape.angle / 2, shape.angle / 2, 0, shape.radius)
 	else
@@ -345,14 +395,19 @@ function Vfx.area(
 	return parts
 end
 
--- 描いた判定の範囲を薄くする（カルマの回しと無双。#108）。当たる範囲は残すが、判定が出ている間は戦う相手と足元を隠さない
+-- 描いた判定の範囲を薄くする（カルマの回しと無双。#108）。当たる範囲は残すが、判定が出ている間は戦う相手と足元を隠さない。
+-- 輪の板は台を透明のままにし、面だけ薄くする。外周の線は境目を読ませるので残す
 function Vfx.areaUsuku(parts: { BasePart })
 	for _, part in parts do
-		part.Transparency = AREA_USUKU_TRANSPARENCY
-		local adornment = part:FindFirstChildOfClass("CylinderHandleAdornment")
-			or part:FindFirstChildOfClass("BoxHandleAdornment")
-		if adornment then
-			adornment.Transparency = AREA_USUKU_ZENMEN_TRANSPARENCY
+		if part.Transparency < 1 then
+			part.Transparency = AREA_USUKU_TRANSPARENCY
+		end
+		for _, child in part:GetChildren() do
+			if child:IsA("HandleAdornment") and child.Name ~= AREA_WA_FUCHI_NAME then
+				child.Transparency = if child.AlwaysOnTop
+					then AREA_USUKU_ZENMEN_TRANSPARENCY
+					else AREA_USUKU_TRANSPARENCY
+			end
 		end
 	end
 end
