@@ -278,3 +278,55 @@ test("連斬の振りの音は、連斬の判定の間隔ごとに、判定の�
 		expect(at).toBe(ren[(index - 1) * Config.MutoDoriMitame.OtoKankaku + 1])
 	end
 end)
+
+test(
+	"刀は連斬の間に半球をなぞる。低い所も高い所も四方も通り、体は回り切って元の向きへ戻る（本人の 2026-11-03）",
+	function()
+		local yotei = MutoDoriMitame.yoteiOf(TIMELINE)
+		local kukan = MutoDoriMitame.kenKukanOf(yotei) :: MutoDoriMitame.KenKukan
+		local def = Config.MutoDoriMitame.Ken
+		expect(kukan.hajime).toBe(yotei[1].at - def.Mae)
+		expect(MutoDoriMitame.kenOf(kukan, kukan.hajime - 0.01)).toBe(nil)
+		expect(MutoDoriMitame.kenOf(kukan, kukan.owari)).toBe(nil)
+		-- 最後の一撃の前に腕を返す（締めは両手の払いのクリップ）
+		expect(kukan.owari < yotei[#yotei].at).toBe(true)
+		-- 上下と四方の8区画をどれも通る
+		local toori: { [string]: boolean } = {}
+		local maeKaradaKaku = -1
+		local t = kukan.hajime
+		while t < kukan.owari do
+			local jotai = MutoDoriMitame.kenOf(kukan, t) :: MutoDoriMitame.KenJotai
+			expect(jotai.karada >= maeKaradaKaku).toBe(true)
+			maeKaradaKaku = jotai.karada
+			expect(jotai.gyokaku >= 0 and jotai.gyokaku <= math.pi / 2).toBe(true)
+			local hoko = math.floor((jotai.kakudo % (2 * math.pi)) / (math.pi / 2))
+			local takasa = if jotai.gyokaku > math.rad(45) then "Taka" else "Hiku"
+			toori[takasa .. hoko] = true
+			t += 0.005
+		end
+		for _, takasa in { "Taka", "Hiku" } do
+			for hoko = 0, 3 do
+				expect({ takasa, hoko, toori[takasa .. hoko] }).toEqual({ takasa, hoko, true })
+			end
+		end
+		-- 終わりで体はちょうど Kaiten 回で、腕の重みは 0 へ戻る
+		local owari = MutoDoriMitame.kenOf(kukan, kukan.owari - 1e-6) :: MutoDoriMitame.KenJotai
+		expect(math.abs(owari.karada - 2 * math.pi * def.Kaiten) < 1e-3).toBe(true)
+		expect(owari.omomi < 1e-3).toBe(true)
+		expect((MutoDoriMitame.kenOf(kukan, (kukan.hajime + kukan.owari) / 2) :: MutoDoriMitame.KenJotai).omomi).toBe(1)
+	end
+)
+
+test("光の刃の先は判定の半球の面に届いて外へ出ない", function()
+	local hankei = 24
+	local te = vector.create(1, 3, -1)
+	for _, gyokaku in { 5, 45, 80 } do
+		local muki = MutoDoriMitame.kenMukiOf({ karada = 0, kakudo = 1, gyokaku = math.rad(gyokaku), omomi = 1 })
+		local saki = MutoDoriMitame.kenSakiOf(te, muki, hankei)
+		expect(math.abs(vector.magnitude(saki) - hankei) < 1e-3).toBe(true)
+		expect(saki.y > 0).toBe(true)
+	end
+	-- 手が面の外なら伸ばさない
+	local soto = vector.create(30, 0, 0)
+	expect(MutoDoriMitame.kenSakiOf(soto, vector.create(1, 0, 0), hankei)).toEqual(soto)
+end)

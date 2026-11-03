@@ -1,5 +1,6 @@
 --!strict
--- 石舟斎の奥義「無刀取り」の見た目の形と予定（#141 #106 の PM判断 2026-11-02 17:53「見た目だけ半球にして命中範囲と食い違わせない」）。
+-- 石舟斎の奥義の見た目の形と予定（#141 #106 の PM判断 2026-11-02 17:53「見た目だけ半球にして命中範囲と食い違わせない」。識別子の MutoDori は
+-- 前の名前の無刀取りのまま。画面の名前は Characters.ougiNames）。
 -- 判定（Config.luau の Ougi 節の Timelines.MutoDori。見た目 Hankyu の足もとの半球）から、ドームの輪郭と、判定ごとに走る斬撃の弧を
 -- 決める。描くのはクライアントの MutoDoriController で、判定と命中はサーバーだけが決める。位置は足もとからの vector で返し、
 -- Roblox の API は使わない。値は Config.luau の MutoDoriMitame 節
@@ -9,6 +10,8 @@
 -- - 弧は外の光の太さの半分まで含めて判定の半径の中に、線の中心は足もとより上に収め、見た目で判定の外まで届くように見せない
 --   （koOf。spec で確かめる）。打ち上げの弧は打ち上げの半径に収める（打ち上げるのは内側だけ。Timelines.MutoDori のコメント）
 -- - 同時に走る弧の数は、1回の奥義で先に作る部品の数（Config の KoMax）を超えない（spec で確かめる）。超えた弧は出さない
+-- - 連斬の間は刀を半球状に振り回す（kenOf。本人の 2026-11-03「剣を半球状に振り回すやつ」）。体を回しながら刀の仰角を上げ下げし、切っ先の光は
+--   判定の半球の面まで届いて（kenSakiOf）面をなぞる
 
 local ActionState = require("./ActionState")
 local Config = require("./Config")
@@ -43,6 +46,21 @@ export type Ko = En & {
 	haba: number,
 	kasaHaba: number,
 	nokori: number,
+}
+
+-- 刀を振り回す間の区間（行動の開始からの秒）
+export type KenKukan = {
+	hajime: number,
+	owari: number,
+}
+
+-- 刀の様子。karada は体の水平の回転（体の正面から右回り。ラジアン）、kakudo は刀の水平の向き（体の正面の向きを 0 に右回り）、gyokaku は
+-- 刀の仰角（ラジアン）、omomi は腕を書く重み（0〜1）
+export type KenJotai = {
+	karada: number,
+	kakudo: number,
+	gyokaku: number,
+	omomi: number,
 }
 
 local UP = vector.create(0, 1, 0)
@@ -98,6 +116,57 @@ function MutoDoriMitame.otoOf(timeline: ActionState.Timeline): { number }
 		end
 	end
 	return list
+end
+
+-- 判定の予定 yotei から、刀を振り回す区間を返す。連斬が無ければ nil
+function MutoDoriMitame.kenKukanOf(yotei: { Uchi }): KenKukan?
+	local def = Config.MutoDoriMitame.Ken
+	local saigo: number? = nil
+	for _, uchi in yotei do
+		if uchi.kind == "Ren" then
+			saigo = uchi.at
+		end
+	end
+	if not saigo or not yotei[1] then
+		return nil
+	end
+	return { hajime = yotei[1].at - def.Mae, owari = saigo + def.Ato }
+end
+
+-- 区間 kukan の間の秒 keika の刀の様子。区間の外では nil（体は回り切っているので書かなくてよい）
+function MutoDoriMitame.kenOf(kukan: KenKukan, keika: number): KenJotai?
+	if keika < kukan.hajime or keika >= kukan.owari then
+		return nil
+	end
+	local def = Config.MutoDoriMitame.Ken
+	local p = (keika - kukan.hajime) / (kukan.owari - kukan.hajime)
+	-- 回し始めと回し終わりをなめらかにし、終わりで体の向きがちょうど元へ戻る
+	local karada = 2 * math.pi * def.Kaiten * p * p * (3 - 2 * p)
+	local nami = (1 - math.cos(2 * math.pi * def.Nami * p)) / 2
+	local gyokaku = math.rad(def.Hiku + (def.Taka - def.Hiku) * nami)
+	local ire = def.Ire / (kukan.owari - kukan.hajime)
+	return {
+		karada = karada,
+		kakudo = karada + math.rad(def.UdeKakudo),
+		gyokaku = gyokaku,
+		omomi = math.clamp(math.min(p, 1 - p) / ire, 0, 1),
+	}
+end
+
+-- 刀の向きの単位ベクトル（x は体の右、y は上、z は体の後ろ。足もとからの位置と同じ向き）
+function MutoDoriMitame.kenMukiOf(jotai: KenJotai): vector
+	local cosG = math.cos(jotai.gyokaku)
+	return vector.create(math.sin(jotai.kakudo) * cosG, math.sin(jotai.gyokaku), -math.cos(jotai.kakudo) * cosG)
+end
+
+-- 手の位置 te（足もとから）から向き muki へ伸ばした光の刃の先が、半径 hankei の半球の面に届く位置（足もとから）。手が面の外なら手の位置
+function MutoDoriMitame.kenSakiOf(te: vector, muki: vector, hankei: number): vector
+	local b = vector.dot(te, muki)
+	local c = vector.dot(te, te) - hankei * hankei
+	if c >= 0 then
+		return te
+	end
+	return te + muki * (-b + math.sqrt(b * b - c))
 end
 
 -- 円 en の割合 u（0 が始め、1 が終わり）の点（足もとから）

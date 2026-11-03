@@ -1,5 +1,5 @@
 --!strict
--- 石舟斎の奥義「無刀取り」の見た目（#141 #106 の PM判断 2026-11-02 17:53「見た目だけ半球にして命中範囲と食い違わせない」）。
+-- 石舟斎の奥義の見た目（#141 #106 の PM判断 2026-11-02 17:53「見た目だけ半球にして命中範囲と食い違わせない」）。
 -- 足もとの半球の判定と同じ半径のドームの輪郭を出し、判定の時刻ごとに、その内側を斬撃の弧が走る。形と予定は
 -- ReplicatedStorage.Shared.MutoDoriMitame、値は Config.luau の MutoDoriMitame 節。判定と命中はサーバーだけが決め、ここは見た目だけで、
 -- 自分の画面だけに描く（サーバーとほかのクライアントへは複製しない）。新しい Remote は使わず、プレイヤーのキャラクターの行動の
@@ -16,6 +16,9 @@
 --   線はどれも台に付けた Attachment の間の Beam（カメラへ向け、内からも見える。Attachment の向きを線の向きにして曲げ、円弧に沿わせる）。
 --   Heartbeat が止まっても残らないよう Debris にも渡す
 -- - カメラに近い弧は細くする（MutoDoriMitame.chikaiHabaOf。手前の弧が画面を塞がない）
+-- - 連斬の間は刀を半球状に振り回す（本人の 2026-11-03）。物理を進める前（PreSimulation。Animator が Transform を書いた後）に腰を回し、両腕と
+--   右手の骨を書いて刃を MutoDoriMitame.kenOf の向きへ向け、手から半球の面まで光の刃を伸ばして、通った跡（Trail）を引く。Transform は複製
+--   されないので全員の画面でここが書く。骨の無い体は光の刃だけ。足と胴の形は奥義のクリップのまま
 -- - 確かめるために、部品は workspace の Folder の MutoDori（自分の画面にだけある）の子の Folder（Kai。キャラクターごと）に置き、
 --   Kai の Attribute に、出した人（Hito）・行動を始めた時刻（Hajime）・ドームの半径（Hankei）・部品の数（Buhin）を書く。Folder の
 --   MutoDori の Attribute には、出した奥義の数（Kaisu）・出した判定の数（Uchi）・走らせた弧の数（Ko）・部品が足りずに出さなかった弧の数
@@ -28,6 +31,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local HoneKaki = require(script.Parent.Parent.HoneKaki)
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -46,6 +50,9 @@ local KO_SEGMENTS = 10
 local DOME_SEGMENTS = 12
 -- 弧の頭の太さの倍率（尾は 0、真ん中が 1。振り抜く先を尖らせる）
 local SAKI_HABA = 0.3
+-- 武器の握りの骨の名前（Appearance.luau）。左腕を開く向きの高さの成分（下げる向きが正でない）
+local BUKI_GRIP = "BukiGrip"
+local HIDARI_SAGE = -0.3
 -- 弧の尾と先がこの割合より近ければ描かない（走り出しと消える間際）
 local KO_SAISHO = 0.01
 -- Debris に渡す秒に足す余り（Heartbeat で消すのが先）
@@ -70,6 +77,15 @@ type KoBuhin = {
 	at: number,
 }
 
+-- 刀を振り回す部品。ne は光の刃の根元、saki は先（Attachment は台に付ける）、hikari は根元から先の Beam の芯と外の光、ato は通った跡
+type KenBuhin = {
+	ne: Attachment,
+	saki: Attachment,
+	shin: Beam,
+	kasa: Beam,
+	ato: Trail,
+}
+
 -- 1回の奥義
 type Kai = {
 	character: Model,
@@ -92,6 +108,10 @@ type Kai = {
 	uchiAt: number?,
 	-- ドームの大きさをもう書かなくてよいか
 	hirogatta: boolean,
+	-- 刀を振り回す区間と部品と、体の骨
+	kenKukan: MutoDoriMitame.KenKukan?,
+	ken: KenBuhin,
+	hone: { [string]: Bone },
 }
 
 local container: Folder? = nil
@@ -198,6 +218,103 @@ local function chushinWoOku(kai: Kai, center: Vector3)
 	folderOf():SetAttribute("Chushin", center)
 end
 
+-- 光の刃を消す
+local function kenWoKesu(kai: Kai)
+	local ken = kai.ken
+	ken.shin.Enabled = false
+	ken.kasa.Enabled = false
+	ken.ato.Enabled = false
+end
+
+-- 腰を水平に angle だけ回して、Spine の world の CFrame を返す。腰の移動は回さない
+local function koshiWoMawasu(hone: { [string]: Bone }, angle: number): CFrame?
+	local hips, spine2, spine1, spine = hone.Hips, hone.Spine02, hone.Spine01, hone.Spine
+	if not hips or not spine2 or not spine1 or not spine then
+		return nil
+	end
+	local world = hips.TransformedWorldCFrame
+	local base = world * hips.Transform:Inverse()
+	local mawashita = CFrame.new(world.Position) * CFrame.fromAxisAngle(Vector3.yAxis, -angle) * world.Rotation
+	hips.Transform = base:Inverse() * mawashita
+	local oya = mawashita
+	for _, item in { spine2, spine1, spine } do
+		oya = oya * item.CFrame * item.Transform
+	end
+	return oya
+end
+
+-- 片腕の肩から肘の先までを world の向き muki へ向け、肘の先の骨の world の CFrame を返す。omomi で今の姿と混ぜる
+local function udeWoMukeru(kata: Bone, ude: Bone, hiji: Bone, spineWorld: CFrame, muki: Vector3, omomi: number): CFrame
+	kata.Transform = kata.Transform:Lerp(CFrame.identity, omomi)
+	local udeBase = spineWorld * kata.CFrame * kata.Transform * ude.CFrame
+	ude.Transform = ude.Transform:Lerp(HoneKaki.mukeru(udeBase, muki), omomi)
+	local hijiBase = udeBase * ude.Transform * hiji.CFrame
+	hiji.Transform = hiji.Transform:Lerp(HoneKaki.mukeru(hijiBase, muki), omomi)
+	return hijiBase * hiji.Transform
+end
+
+-- 体を回して右腕と刃を刀の向きへ向け、右手の world の位置を返す。骨の無い体は nil
+local function karadaWoKaku(kai: Kai, jotai: MutoDoriMitame.KenJotai, muki: Vector3): Vector3?
+	local hone = kai.hone
+	local spineWorld = koshiWoMawasu(hone, jotai.karada)
+	local kata, ude, hiji, te = hone.RightShoulder, hone.RightArm, hone.RightForeArm, hone.RightHand
+	if not spineWorld or not kata or not ude or not hiji or not te then
+		return nil
+	end
+	local rootCFrame = kai.root.CFrame
+	local hijiWorld = udeWoMukeru(kata, ude, hiji, spineWorld, muki, jotai.omomi)
+	local teBase = hijiWorld * te.CFrame
+	-- 握りの骨の前（-Z）が刃先（Buki.luau）。手の骨を回して刃を腕の延長へ向ける
+	local grip = te:FindFirstChild(BUKI_GRIP)
+	if grip and grip:IsA("Bone") then
+		local ima = (teBase * te.Transform * grip.CFrame).LookVector
+		local kaiten = HoneKaki.mukeruKaiten(ima, muki)
+		local kaketa = teBase.Rotation:Inverse() * kaiten * teBase.Rotation * te.Transform
+		te.Transform = te.Transform:Lerp(kaketa, jotai.omomi)
+	end
+	-- 左腕は刀と反対へ開いて釣り合いを取る
+	local hKata, hUde, hHiji = hone.LeftShoulder, hone.LeftArm, hone.LeftForeArm
+	if hKata and hUde and hHiji then
+		local hanTai =
+			rootCFrame:VectorToWorldSpace(Vector3.new(-math.sin(jotai.kakudo), HIDARI_SAGE, math.cos(jotai.kakudo)))
+		udeWoMukeru(hKata, hUde, hHiji, spineWorld, hanTai, jotai.omomi)
+	end
+	return (teBase * te.Transform).Position
+end
+
+-- 物理を進める前に、振り回す区間の奥義の体と光の刃を書く
+local function kenWoFuru(kai: Kai, now: number)
+	local keika = now - kai.startedAt
+	local jotai = if kai.kenKukan and keika < kai.kieAt then MutoDoriMitame.kenOf(kai.kenKukan, keika) else nil
+	local ken = kai.ken
+	if not jotai or not kai.root.Parent then
+		if ken.ato.Enabled then
+			kenWoKesu(kai)
+		end
+		return
+	end
+	local rootCFrame = kai.root.CFrame
+	local muki = rootCFrame:VectorToWorldSpace(MutoDoriMitame.kenMukiOf(jotai) :: any)
+	local teWorld = karadaWoKaku(kai, jotai, muki) or (rootCFrame.Position + Vector3.yAxis)
+	local center = kai.dai.Position
+	-- 光の刃は手の少し先から半球の面まで
+	local te = teWorld - center
+	local saki = MutoDoriMitame.kenSakiOf(te :: any, muki :: any, kai.hankei)
+	ken.ne.Position = te + muki * DEF.Ken.Tsuba
+	ken.saki.Position = saki :: any
+	ken.shin.Enabled = true
+	ken.kasa.Enabled = true
+	ken.ato.Enabled = true
+	ken.shin.Width0 = DEF.Ken.Haba * jotai.omomi
+	ken.kasa.Width0 = DEF.Ken.KasaHaba * jotai.omomi
+	ken.shin.Width1 = 0
+	ken.kasa.Width1 = 0
+	local kyori = (ken.saki.Position - Vector3.zero).Magnitude
+	local folder = folderOf()
+	folder:SetAttribute("KenSaidai", math.max((folder:GetAttribute("KenSaidai") :: number?) or 0, kyori))
+	folder:SetAttribute("KenKaku", ((folder:GetAttribute("KenKaku") :: number?) or 0) + 1)
+end
+
 -- 1回の奥義の部品を作る
 local function tsukuru(
 	character: Model,
@@ -274,6 +391,29 @@ local function tsukuru(
 		table.insert(ko, { ten = ten, shin = shin, kasa = kasa, katachi = nil, at = 0 })
 	end
 
+	local ne, saki = Instance.new("Attachment"), Instance.new("Attachment")
+	ne.Parent = dai
+	saki.Parent = dai
+	local kenShin = beamOf(ne, saki, dai, shinIro, DEF.ShinToumei, 1)
+	local kenKasa = beamOf(ne, saki, dai, kasaIro, DEF.Ken.KasaToumei, 1)
+	local ato = Instance.new("Trail")
+	ato.Attachment0 = ne
+	ato.Attachment1 = saki
+	ato.Lifetime = DEF.Ken.Ato2
+	ato.Color = ColorSequence.new(kasaIro)
+	ato.Transparency = NumberSequence.new(DEF.Ken.AtoToumei, 1)
+	ato.LightEmission = 1
+	ato.LightInfluence = 0
+	ato.Enabled = false
+	ato.Parent = dai
+	local hone: { [string]: Bone } = {}
+	for _, item in character:GetDescendants() do
+		-- 武器の握りの骨は両手にあるので、手の子を別に引く
+		if item:IsA("Bone") and item.Name ~= BUKI_GRIP then
+			hone[item.Name] = item
+		end
+	end
+
 	local last = yotei[#yotei]
 	local kai: Kai = {
 		character = character,
@@ -293,7 +433,11 @@ local function tsukuru(
 		kieAt = last.at,
 		uchiAt = nil,
 		hirogatta = false,
+		kenKukan = MutoDoriMitame.kenKukanOf(yotei),
+		ken = { ne = ne, saki = saki, shin = kenShin, kasa = kenKasa, ato = ato },
+		hone = hone,
 	}
+	kenWoKesu(kai)
 	chushinWoOku(kai, Ground.ashimotoOf(root.Position))
 	domeWoOku(kai, DEF.Dome.Hajime)
 	folder:SetAttribute("Hito", character.Name)
@@ -512,6 +656,14 @@ end
 function MutoDoriController.start()
 	folderOf()
 	RunService.Heartbeat:Connect(update)
+	RunService.PreSimulation:Connect(function()
+		if #kais > 0 then
+			local now = workspace:GetServerTimeNow()
+			for _, kai in kais do
+				kenWoFuru(kai, now)
+			end
+		end
+	end)
 end
 
 return MutoDoriController

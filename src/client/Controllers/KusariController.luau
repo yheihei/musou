@@ -16,6 +16,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local HoneKaki = require(script.Parent.Parent.HoneKaki)
 local Buki = require(ReplicatedStorage.Shared.Buki)
 local Kata = require(ReplicatedStorage.Shared.Kata)
 local Kusari = require(ReplicatedStorage.Shared.Kusari)
@@ -188,24 +189,6 @@ local function boneOf(model: Model, name: string): Bone?
 	return (list :: { [string]: Bone })[name]
 end
 
--- 骨の長さの向き（+Y）を、world の向き direction へ向ける Transform（KuchuUdeController と同じ）
-local function mukeru(base: CFrame, direction: Vector3): CFrame
-	local d = base:VectorToObjectSpace(direction).Unit
-	local axis = Vector3.new(d.Z, 0, -d.X)
-	local length = axis.Magnitude
-	if length < 1e-4 then
-		return CFrame.identity
-	end
-	return CFrame.fromAxisAngle(axis / length, math.atan2(length, d.Y))
-end
-
--- 骨を world の回転 kaiten の分だけ回す。oya は親の骨の world の CFrame。回した後の骨の world の CFrame を返す
-local function mawasu(hone: Bone, oya: CFrame, kaiten: CFrame): CFrame
-	local base = oya * hone.CFrame
-	hone.Transform = base.Rotation:Inverse() * kaiten * base.Rotation * hone.Transform
-	return base * hone.Transform
-end
-
 -- 背骨の 3 本に胸の回転を分けて掛けて、Spine の world の CFrame を返す。hineri は体の正面から右回り、mae は前へ倒す角度
 local function muneWoMawasu(model: Model, root: BasePart, hineri: number, mae: number): CFrame?
 	local hips = boneOf(model, "Hips")
@@ -217,7 +200,7 @@ local function muneWoMawasu(model: Model, root: BasePart, hineri: number, mae: n
 		* CFrame.fromAxisAngle(root.CFrame.RightVector, -mae / #list)
 	local world = hips.TransformedWorldCFrame
 	for _, hone in list do
-		world = mawasu(hone, world, kaiten)
+		world = HoneKaki.mawasu(hone, world, kaiten)
 	end
 	return world
 end
@@ -235,9 +218,9 @@ local function udeWoAgeru(model: Model, root: BasePart, jotai: Kusari.Jotai, spi
 		root.CFrame:VectorToWorldSpace(Vector3.new(math.sin(jotai.kakudo) * yoko, tate, -math.cos(jotai.kakudo) * yoko))
 	kata.Transform = kata.Transform:Lerp(CFrame.identity, omomi)
 	local udeBase = spineWorld * kata.CFrame * kata.Transform * ude.CFrame
-	ude.Transform = ude.Transform:Lerp(mukeru(udeBase, muki), omomi)
+	ude.Transform = ude.Transform:Lerp(HoneKaki.mukeru(udeBase, muki), omomi)
 	local hijiBase = udeBase * ude.Transform * hiji.CFrame
-	hiji.Transform = hiji.Transform:Lerp(mukeru(hijiBase, muki), omomi)
+	hiji.Transform = hiji.Transform:Lerp(HoneKaki.mukeru(hijiBase, muki), omomi)
 end
 
 -- 両腕を下ろす。重み omomi で今のモーションの姿と混ぜる
@@ -252,10 +235,10 @@ local function udeWoOrosu(model: Model, root: BasePart, omomi: number, spineWorl
 		kata.Transform = kata.Transform:Lerp(CFrame.identity, omomi)
 		local udeBase = spineWorld * kata.CFrame * kata.Transform * ude.CFrame
 		local udeMuki = root.CFrame:VectorToWorldSpace(Vector3.new(soto * ORO_UDE_SOTO, -1, 0))
-		ude.Transform = ude.Transform:Lerp(mukeru(udeBase, udeMuki), omomi)
+		ude.Transform = ude.Transform:Lerp(HoneKaki.mukeru(udeBase, udeMuki), omomi)
 		local hijiBase = udeBase * ude.Transform * hiji.CFrame
 		local hijiMuki = root.CFrame:VectorToWorldSpace(Vector3.new(soto * ORO_HIJI_SOTO, -1, -ORO_HIJI_MAE))
-		hiji.Transform = hiji.Transform:Lerp(mukeru(hijiBase, hijiMuki), omomi)
+		hiji.Transform = hiji.Transform:Lerp(HoneKaki.mukeru(hijiBase, hijiMuki), omomi)
 	end
 end
 
@@ -273,7 +256,7 @@ local function atamaWoMukeru(model: Model, root: BasePart, jotai: Kusari.HitomiJ
 	if jiku.Magnitude > 1e-4 then
 		kaiten *= CFrame.fromAxisAngle(jiku.Unit, math.atan2(jiku.Magnitude, kao:Dot(hoshii)) * jotai.miru)
 	end
-	return mawasu(atama, kubiWorld, kaiten)
+	return HoneKaki.mawasu(atama, kubiWorld, kaiten)
 end
 
 local function hikariSen(a0: Attachment, a1: Attachment, iro: Color3): Beam

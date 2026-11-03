@@ -136,7 +136,7 @@
 |---|---|---|---|---|---|---|---|
 | `Ougi.Katon.Name` | 奥義の名前 | 火遁 | Katon | なし | `src/shared/Characters.luau:41` | 訳案 | NINJAMCP #001 の忍術 |
 | `Ougi.PoisonShuriken.Name` | 奥義の名前 | 毒手裏剣 | Poison Shuriken | なし | `src/shared/Characters.luau:42` | 訳案 | NINJAMCP #012 の忍術、識別子は `PoisonShuriken`、推定超過（札の詳細 約94px・14px の2行、英語は2行に折れて武器と合わせて3行） |
-| `Ougi.MutoDori.Name` | 奥義の名前 | 無刀取り | Muto Dori | なし | `src/shared/Characters.luau:43` | 訳案 | NINJAMCP #038 の忍術、識別子は `MutoDori` |
+| `Ougi.MutoDori.Name` | 奥義の名前 | 大典太乱舞 | Oodenta Ranbu | なし | `src/shared/Characters.luau:43` | 訳案 | 公式の刀の名前（NINJAMCP #038）から。公式の忍術の無刀取りは奥義に合わないので替えた（本人の 2026-11-03）。識別子は `MutoDori` のまま |
 | `Ougi.Kinton.Name` | 奥義の名前 | 金遁 | Kinton | なし | `src/shared/Characters.luau:44` | 訳案 | NINJAMCP #005 の忍術 |
 
 ## 武器

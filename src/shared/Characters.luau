@@ -58,7 +58,7 @@ Characters.clanNames = {
 Characters.ougiNames = {
 	Katon = "火遁",
 	PoisonShuriken = "毒手裏剣",
-	MutoDori = "無刀取り",
+	MutoDori = "大典太乱舞", -- 公式の刀の名前（NINJAMCP #038）から。周りを半球状に斬り刻む奥義で、公式の忍術の無刀取りは奥義の名前に合わない（本人の 2026-11-03）
 	Kinton = "金遁",
 } :: { [string]: string }
 

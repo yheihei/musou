@@ -25,9 +25,9 @@
 --   （奥義の最中に先行入力した次の奥義を含む）では出さない
 --   （判定は ReplicatedStorage.Shared.OugiHatsudo。#117 の仮採用）。奥義の入力の結果（出したか、出せなかった理由と
 --   そのときの行動・本数）はプレイヤーごとに OUGI_LOG_MAX 件まで覚え、窓口の DumpOugi で返す
--- - 奥義は刃の火遁、酉花の毒手裏剣、石舟斎の無刀取り、金鬼の金遁。毒手裏剣は、当てた敵を毒にする
+-- - 奥義は刃の火遁、酉花の毒手裏剣、石舟斎の大典太乱舞（識別子は MutoDori）、金鬼の金遁。毒手裏剣は、当てた敵を毒にする
 --   （下忍の個体は EnemyService.poison、上忍と首領は JoninService.poison）
--- - 無刀取りの判定は足もとの半球で、原点は判定を出すたびに体の足もとへ下げる（Hitbox.originFor）。判定の見た目 Hankyu は
+-- - 大典太乱舞の判定は足もとの半球で、原点は判定を出すたびに体の足もとへ下げる（Hitbox.originFor）。判定の見た目 Hankyu は
 --   クライアントの MutoDoriController が描くので、ここは連斬の振りの音だけを鳴らす（#141 #106 の PM判断 2026-11-02 17:53）
 -- - 金遁の見た目（包丁と大きな牛刀）はクライアントの KintonController が描くので、ここは描かず、金属の音だけ鳴らす（#107 #141）
 -- - 判定の見た目は技の仮エフェクト（Vfx.shape など）で描く。判定に見た目（Config.luau の判定の Mitame）があれば、代わりに
@@ -788,7 +788,7 @@ function CombatService.start()
 		draw = colored(POISON_COLOR),
 		onHit = dokuWoTsukeru,
 	})
-	-- 石舟斎の無刀取り。足もとの半球の中をその場で斬り刻み、最後に吹き飛ばす
+	-- 石舟斎の大典太乱舞。足もとの半球の中をその場で刀を振り回して斬り刻み、最後に吹き飛ばす
 	CombatService.registerOugi("MutoDori", { draw = colored(MUTODORI_COLOR), perform = mutoDoriOto })
 	-- 金鬼の金遁。地面から包丁を突き出す輪を外へ広げ、大きな牛刀の大振りで締める。見た目はクライアントの KintonController が描く
 	CombatService.registerOugi(KintonMitame.OUGI, {

@@ -451,6 +451,22 @@ export type MutoDoriMitameSection = {
 	},
 	Kara: { Toumei: number, Iro: { number } },
 	Yuka: { Toumei: number, Age: number, Atsumi: number, Iro: { number } },
+	Ken: {
+		Kaiten: number,
+		Nami: number,
+		Hiku: number,
+		Taka: number,
+		UdeKakudo: number,
+		Mae: number,
+		Ato: number,
+		Ire: number,
+		Tsuba: number,
+		Haba: number,
+		KasaHaba: number,
+		KasaToumei: number,
+		Ato2: number,
+		AtoToumei: number,
+	},
 }
 
 -- 金鬼の金遁の見た目（#107 #141。KintonController）。輪1つの包丁の数と全長（スタッド）
@@ -3524,7 +3540,7 @@ local Config: Config = {
 		Kankaku = 0.1,
 	},
 
-	-- 無刀取りの見た目（#141 #106 の PM判断 2026-11-02 17:53。形と予定は MutoDoriMitame.luau、描くのはクライアントの MutoDoriController）。
+	-- 石舟斎の奥義の見た目（#141 #106 の PM判断 2026-11-02 17:53。形と予定は MutoDoriMitame.luau、描くのはクライアントの MutoDoriController）。
 	-- 足もとの半球の判定と同じ半径のドームの輪郭を出し、判定ごとにその内側を斬撃の弧が走る。どれも自分の画面だけの部品で、複製しない。
 	-- 弧は芯と外の光の2層で、連斬の弧の円の中心は足もとから Mune の高さ、地面を回る輪は WaAge の高さ。走り出してから Hashiri 秒で先が端へ着き、尾が Okure 秒遅れて
 	-- 追い、消えるまで細くなる。部品は1回の奥義で先に作って使い回し、同時に走る弧は KoMax まで。カメラから Chikai より近い弧は
@@ -3588,6 +3604,26 @@ local Config: Config = {
 		},
 		Kara = { Toumei = 0.9, Iro = { 110, 220, 230 } },
 		Yuka = { Toumei = 0.88, Age = 0.1, Atsumi = 0.1, Iro = { 90, 215, 225 } },
+		-- 刀を半球状に振り回す（本人の 2026-11-03「剣を半球状に振り回すやつ」）。連斬の間に体を Kaiten 回まわし、刀の仰角を Hiku〜Taka 度の間で
+		-- Nami 回上げ下げして、切っ先の光で半球をなぞる。Mae は最初の判定の何秒前から、Ato は連斬の最後の判定の何秒後まで回すか。
+		-- UdeKakudo は体の正面から刀までの水平の角度（度）。Ire は腕を書く重みを入れる秒と抜く秒。Tsuba は手から光の刃の根元までの距離で、
+		-- Haba・KasaHaba は根元の幅、KasaToumei は光の透明度。Ato2 は光の刃が通った跡の残る秒で、AtoToumei は跡の透明度。どれも見た目の値
+		Ken = {
+			Kaiten = 3,
+			Nami = 5,
+			Hiku = 5,
+			Taka = 80,
+			UdeKakudo = 60,
+			Mae = 0.1,
+			Ato = 0.09,
+			Ire = 0.1,
+			Tsuba = 5,
+			Haba = 0.35,
+			KasaHaba = 1.2,
+			KasaToumei = 0.55,
+			Ato2 = 0.12,
+			AtoToumei = 0.6,
+		},
 	},
 
 	-- 攻撃を当てたときのカメラの揺れ（#141 の PM判断 2026-11-01 16:07「金鬼は重さ」）。当てた本人の画面だけで、形は
