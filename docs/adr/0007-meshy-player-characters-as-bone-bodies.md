@@ -122,6 +122,8 @@ for i, n in {"Torika", "Sekishusai", "KanaOni", "Hayate", "GeninIga", "GeninKoga
 - 共有の既定: 同じ文書では、メッシュと画像は Open Use で作られ、Creator Dashboard の Asset Privacy を有効にすると Restricted で作られる。Open Use は Restricted へ戻せない
 - 本人のアカウントの Asset Privacy の設定と、今の資産が Open Use か Restricted かは未確認（サインインが要るので調べていない）。公開サーバーでの読み込みも未確認
 - 新しい取り込みの前に、本人が今の Asset Privacy の設定を確かめる（#143 の PM判断 2026-11-03 11:50）。前の 8 体・`IsForSale`・`CreatorId` の一致からは推し量らない。Restricted で持ち主が `yhei_hei` なら取り込む。Open Use か分からなければ、アップロードの前に止める。Open Use は戻せないので、PM と開発は設定を変えず、共有の判断を代わりにしない
+- カルマの候補（2026-11-03 13:30）: 本人が Asset Privacy を有効にした後、本人の依頼で開発が別の Baseplate へ取り込み、`~/musou-work/karada/karada-karma.rbxl` に保存した。メッシュ `71885876609050`、テクスチャ `124832683545621`、持ち主はどちらも `yhei_hei`。2 つが実際に Restricted かは Creator Dashboard を読んでいないので未確認
+- FBX にクリップがあると、取り込みの既定の設定でアニメーションの資産も 1 本上がる（カルマは clip0 が `134000710684080`。ゲームでは使わない）
 
 ## 石舟斎と金鬼のモーション（#141 の PM判断 2026-11-01 16:07）
 

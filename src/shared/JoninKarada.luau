@@ -26,7 +26,7 @@ function JoninKarada.templateKeyOf(gun: string, characterId: string, karada: str
 end
 
 -- キャラクター characterId が軍 gun で自分の型紙の体の代わりに借りる型紙の ID。試験の上忍と首領と、本番の体がまだのキャラクター
--- （kariKarada。カルマ）だけで、ほかは nil（#143）
+-- （kariKarada。アウンとアトザ）だけで、ほかは nil（#143）
 function JoninKarada.kariKaradaOf(characterId: string, gun: string): string?
 	local character = Characters.get(characterId)
 	if not character or not (character.shiken or character.kariKarada) then

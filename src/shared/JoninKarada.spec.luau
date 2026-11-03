@@ -106,7 +106,7 @@ test(
 )
 
 test(
-	"試験の上忍と首領と、本番の体がまだのカルマは、軍の下忍の型紙を借りる。ほかのキャラクターは借りない（#143）",
+	"試験の上忍と首領と、本番の体がまだのアウンとアトザは、軍の下忍の型紙を借りる。ほかのキャラクターは借りない（#143）",
 	function()
 		local count = 0
 		for id, character in Characters.definitions do
@@ -121,6 +121,9 @@ test(
 		end
 		expect(count > 0).toBe(true)
 		expect(JoninKarada.kariKaradaOf("Nobody", "Tekigun")).toBe(nil)
+		-- カルマは自分の型紙の体で、大きくしない（#143）
+		expect(JoninKarada.kariKaradaOf("Karma", "Tekigun")).toBe(nil)
+		expect(JoninKarada.scaleOf("Karma")).toBe(1)
 	end
 )
 

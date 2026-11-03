@@ -111,7 +111,7 @@ local definitions: { [string]: Character } = {
 		playable = false,
 	},
 	-- カルマ（NINJAMCP #024 Karma。武器 鎖鎌）。伊賀第1ステージの敵軍の上忍（役は #143 の仮）。公式の絵のとおり左手に鎌、右手に分銅
-	-- （#108 の PM判断 2026-11-02 23:00）。本番の体は #143 で作るまで下忍の型紙を借りる
+	-- （#108 の PM判断 2026-11-02 23:00）。体は #143 の候補を試しに取り込んだ型紙（assets/karada/Karma.rbxmx。採用は未決）
 	Karma = {
 		id = "Karma",
 		displayName = "カルマ",
@@ -120,7 +120,6 @@ local definitions: { [string]: Character } = {
 		buki = "Kama",
 		teBuki = "Fundo",
 		hidariBuki = "Kama",
-		kariKarada = true,
 	},
 	-- アウン（NINJAMCP #029 Aum。武器 棍棒。アトザの弟）。伊賀第1ステージの敵軍の上忍（役は #143 の仮）。体を大きくして叩きつける
 	-- 巨人の一撃を持つ（#108。カルマの次の1体）。本番の体は #143 で作るまで下忍の型紙を借りる
