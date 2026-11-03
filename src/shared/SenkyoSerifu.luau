@@ -72,6 +72,8 @@ export type Entry = {
 	by: string?,
 	seconds: number?,
 	value: number?,
+	-- true なら、jonin の将が出るステージでだけ流れる行。表を引くステージにその将がいなくても誤りにしない（伊賀1の敵将の台詞。#108）
+	shoGaDeruToki: boolean?,
 }
 
 -- 戦況の変化。サーバーが拾って pick に渡す
@@ -124,12 +126,54 @@ SenkyoSerifu.kikkakeList = {
 
 local definitions: { [string]: { Entry } } = {
 	-- 伊賀第1ステージ（docs/story/iga-1.md の戦闘中の台詞の下書き）。確定版（#14）で文と人選が変わったら直す。
-	-- 話者と条件が NPC の上忍と首領（令・餡音・紫苑・アトザ・アウン・呂屯・断）の台詞は、人選が決まって
-	-- Characters.luau に足してから置く（#117）。今はハヤテと操作キャラクターの台詞だけ
+	-- 味方軍の上忍（令・餡音・紫苑）が話す台詞は、人選が決まって Characters.luau に足してから置く（#117）。敵将はアトザ・アウン・カルマ（#14）。
+	-- 敵の秘計を前提にする B04 B18 B19 は、敵軍が秘計を持ち込まない間は流れないので置かない（#135）
 	Iga1 = {
 		{ id = "Iga1B01", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Tsujo" },
 		{ id = "Iga1B02", kikkake = "Seiatsu", gun = "Tekigun", speaker = "Hayate", hyojo = "Ikari" },
 		{ id = "Iga1B05", kikkake = "Koritsu", gun = "Mikatagun", speaker = "Hayate", hyojo = "Odoroki" },
+		{
+			id = "Iga1B25",
+			shoGaDeruToki = true,
+			kikkake = "Shutsugen",
+			jonin = "Aun",
+			speaker = "Aun",
+			hyojo = "Yorokobi",
+		},
+		{
+			id = "Iga1B26",
+			shoGaDeruToki = true,
+			kikkake = "Shutsugen",
+			jonin = "Karma",
+			speaker = "Karma",
+			hyojo = "Tsujo",
+		},
+		{
+			id = "Iga1B16",
+			shoGaDeruToki = true,
+			kikkake = "Shutsugen",
+			jonin = "Atoza",
+			speaker = "Atoza",
+			hyojo = "Ikari",
+		},
+		{
+			id = "Iga1B17",
+			shoGaDeruToki = true,
+			kikkake = "TairyokuHanbun",
+			jonin = "Atoza",
+			speaker = "Atoza",
+			hyojo = "Odoroki",
+		},
+		-- 倒された本人の言葉の後に、ハヤテの言葉が続く
+		{ id = "Iga1B12", shoGaDeruToki = true, kikkake = "Gekiha", jonin = "Aun", speaker = "Aun", hyojo = "Kumon" },
+		{
+			id = "Iga1B13",
+			shoGaDeruToki = true,
+			kikkake = "Gekiha",
+			jonin = "Karma",
+			speaker = "Karma",
+			hyojo = "Kumon",
+		},
 		{ id = "Iga1B15", kikkake = "Gekiha", gun = "Tekigun", speaker = "Hayate", hyojo = "Yorokobi" },
 		{
 			id = "Iga1B20",
@@ -561,7 +605,14 @@ function SenkyoSerifu.check(): { string }
 			table.insert(problems, `ステージ {stageId} の senkyoSerifu が指す {source} の表が無い`)
 			continue
 		end
-		checkEntries(`{stageId}（{source} の表）`, stage, entries, problems)
+		local npcs = npcsOf(stage)
+		local nagareru = {}
+		for _, entry in entries do
+			if not (entry.shoGaDeruToki and entry.jonin and not npcs[entry.jonin]) then
+				table.insert(nagareru, entry)
+			end
+		end
+		checkEntries(`{stageId}（{source} の表）`, stage, nagareru, problems)
 	end
 	return problems
 end

@@ -128,8 +128,16 @@ test(
 				rows[cells[1]] = cells
 			end
 		end
-		local names =
-			{ Hayate = "ハヤテ", Jin = "刃", Torika = "酉花", Sekishusai = "石舟斎", KanaOni = "金鬼" }
+		local names = {
+			Hayate = "ハヤテ",
+			Jin = "刃",
+			Torika = "酉花",
+			Sekishusai = "石舟斎",
+			KanaOni = "金鬼",
+			Atoza = "アトザ",
+			Aun = "アウン",
+			Karma = "カルマ",
+		}
 		local hyojo = { Tsujo = "通常", Ikari = "怒り", Odoroki = "驚き", Yorokobi = "喜び", Kumon = "苦悶" }
 		local entries = SenkyoSerifu.entriesOf("Iga1")
 		expect(#entries > 0).toBe(true)
@@ -141,6 +149,29 @@ test(
 			expect(row[4]).toBe(hyojo[e.hyojo])
 			expect(row[5]).toBe(Serifu.textOf(e.id))
 		end
+	end
+)
+
+test(
+	"伊賀1の敵将の台詞は、その将の出ない伊賀1・敗北確認では流れず、誤りにしない（#108）",
+	function()
+		local byId: { [string]: SenkyoSerifu.Entry } = {}
+		for _, e in SenkyoSerifu.entriesOf("Iga1Haiboku") do
+			byId[e.id] = e
+		end
+		for _, id in { "Iga1B12", "Iga1B13", "Iga1B16", "Iga1B17", "Iga1B25", "Iga1B26" } do
+			local e = byId[id]
+			expect(e ~= nil and e.shoGaDeruToki == true and e.jonin == e.speaker).toBe(true)
+		end
+		-- 倒された本人の言葉が、ハヤテの言葉より先に並ぶ
+		local picked = SenkyoSerifu.pick(
+			SenkyoSerifu.entriesOf("Iga1"),
+			{ kikkake = "Gekiha", jonin = "Aun", gun = "Tekigun", shuryo = false },
+			{},
+			{}
+		)
+		expect(picked[1].id).toBe("Iga1B12")
+		expect(picked[2].id).toBe("Iga1B15")
 	end
 )
 
