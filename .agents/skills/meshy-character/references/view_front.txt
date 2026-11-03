@@ -2,6 +2,7 @@ Using the attached character illustration, draw the same character as a full-bod
 
 - Keep the face, hairstyle, costume design and colors exactly as in the illustration.
 - Clean 3D anime-style game character render with soft, even shading. Not a flat drawing, not photoreal.
+- Proportions: the head including hair is about 35% of the total height, with a slim torso and slim limbs, unless the illustration clearly shows a large build.
 - Strict front view, facing the camera, standing straight, feet flat and slightly apart.
 - T-pose: both arms stretched out horizontally to the sides, palms down, fingers together.
 - The whole body from the top of the head to the soles of the feet is visible, centered, with a small margin on every side.
