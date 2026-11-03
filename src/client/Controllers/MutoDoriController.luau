@@ -309,10 +309,12 @@ local function kenWoFuru(kai: Kai, now: number)
 	ken.kasa.Width0 = DEF.Ken.KasaHaba * jotai.omomi
 	ken.shin.Width1 = 0
 	ken.kasa.Width1 = 0
-	local kyori = (ken.saki.Position - Vector3.zero).Magnitude
+	-- 確かめる用に、光の刃の先の足もとからの距離の一番大きい値を書く
+	local kyori = ken.saki.Position.Magnitude
 	local folder = folderOf()
-	folder:SetAttribute("KenSaidai", math.max((folder:GetAttribute("KenSaidai") :: number?) or 0, kyori))
-	folder:SetAttribute("KenKaku", ((folder:GetAttribute("KenKaku") :: number?) or 0) + 1)
+	if kyori > ((folder:GetAttribute("KenSaidai") :: number?) or 0) then
+		folder:SetAttribute("KenSaidai", kyori)
+	end
 end
 
 -- 1回の奥義の部品を作る
