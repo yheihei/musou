@@ -183,7 +183,7 @@ test(
 			Mikata2 = { "Mikatagun", "Shuryo", "Hayate", "IgaHonjin" },
 			Teki1 = { "Tekigun", "Jonin", "Aun", "-" },
 			Teki2 = { "Tekigun", "Jonin", "Karma", "-" },
-			Teki3 = { "Tekigun", "Shuryo", "ShikenShuryo", "FumaHonjin" },
+			Teki3 = { "Tekigun", "Shuryo", "Atoza", "FumaHonjin" },
 			Teki4 = { "Tekigun", "Shubi", "-", "Gakeshita" },
 			Teki5 = { "Tekigun", "Shubi", "-", "Kawakami" },
 			ShubiMonzen = { "Mikatagun", "Shubi", "-", "Monzen" },
@@ -214,7 +214,7 @@ test(
 		expect(Gundan.saOf(state)).toBe(expected.Mikatagun - expected.Tekigun)
 		-- 伏兵の出所は、上忍ならその上忍の軍団、プレイヤー（キャラクター ID を渡さない）なら味方軍の首領の軍団
 		expect((Gundan.fukuheiGundanOf(state, "Tekigun", "Aun") :: Gundan.Gundan).id).toBe("Teki1")
-		expect((Gundan.fukuheiGundanOf(state, "Tekigun", "ShikenShuryo") :: Gundan.Gundan).id).toBe("Teki3")
+		expect((Gundan.fukuheiGundanOf(state, "Tekigun", "Atoza") :: Gundan.Gundan).id).toBe("Teki3")
 		expect(Gundan.fukuheiGundanOf(state, "Mikatagun", "Jin")).toBe(nil)
 		expect((Gundan.fukuheiGundanOf(state, "Mikatagun", nil) :: Gundan.Gundan).id).toBe("Mikata2")
 		expectKensaOk(state)
@@ -259,7 +259,7 @@ test(
 			Mikata2 = { "Mikatagun", "Shuryo", "Hayate", "IgaHonjin", 40, 80 },
 			Teki1 = { "Tekigun", "Jonin", "Aun", "-", 45, 90 },
 			Teki2 = { "Tekigun", "Jonin", "Karma", "-", 45, 90 },
-			Teki3 = { "Tekigun", "Shuryo", "ShikenShuryo", "FumaHonjin", 60, 120 },
+			Teki3 = { "Tekigun", "Shuryo", "Atoza", "FumaHonjin", 60, 120 },
 			Teki4 = { "Tekigun", "Shubi", "-", "Gakeshita", 45, 90 },
 			Teki5 = { "Tekigun", "Shubi", "-", "Kawakami", 45, 90 },
 			ShubiMonzen = { "Mikatagun", "Shubi", "-", "Monzen", 0, 90 },
@@ -1549,7 +1549,7 @@ test(
 			Mikata2 = { "Mikatagun", "Shuryo", "Hayate", "IgaHonjin", 40, 80 },
 			Teki1 = { "Tekigun", "Jonin", "Aun", "-", 30, 60 },
 			Teki2 = { "Tekigun", "Jonin", "Karma", "-", 30, 60 },
-			Teki3 = { "Tekigun", "Shuryo", "ShikenShuryo", "FumaHonjin", 40, 80 },
+			Teki3 = { "Tekigun", "Shuryo", "Atoza", "FumaHonjin", 40, 80 },
 			Teki4 = { "Tekigun", "Shubi", "-", "Gakeshita", 30, 60 },
 			Teki5 = { "Tekigun", "Shubi", "-", "Kawakami", 30, 60 },
 			ShubiMonzen = { "Mikatagun", "Shubi", "-", "Monzen", 0, 90 },

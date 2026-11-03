@@ -271,6 +271,18 @@ function Kata.timelineOf(def: Def, attackSpeed: number?): ActionState.Timeline
 	return ActionState.scale(timeline, attackSpeed or 1)
 end
 
+-- 型 def の判定を相手 ref に当ててよいか。Ikkai の型は、atatta に覚えた相手へ2度当てない（#108）。当ててよければ覚える
+function Kata.ikkaiDake<T>(def: Def, atatta: { [T]: boolean }, ref: T): boolean
+	if not def.Ikkai then
+		return true
+	end
+	if atatta[ref] then
+		return false
+	end
+	atatta[ref] = true
+	return true
+end
+
 -- 型のタイムライン timeline の判定ごと（Hits の順）の、判定が出る時刻（型を出し始めてからの秒）の並び。繰り返す判定は回数だけ並べる
 function Kata.hitTimesOf(timeline: ActionState.Timeline): { { number } }
 	local list: { { number } } = {}

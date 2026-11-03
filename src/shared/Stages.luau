@@ -71,10 +71,10 @@ local definitions: { [string]: Stage } = {
 		order = 1,
 		next = nil,
 		tekigun = "Fuma",
-		-- 仮版（#179）は試験用ステージの首領と上忍を流用する。人選の確定（#14）で正式な首領と NPC に替える
+		-- 仮版（#179）は敵軍の首領をアトザに（#108）、味方軍の上忍は試験用ステージから流用する。人選の確定（#14）で正式な首領と NPC に替える
 		shuryo = {
 			mikatagun = "Hayate",
-			tekigun = "ShikenShuryo",
+			tekigun = "Atoza",
 		},
 		-- カルマを遊べる1体にしてからアウンへ（#108 の PM判断 2026-11-02 23:00）。ほかの上忍は人選の確定（#14）まで試験の上忍のまま
 		npcs = { "Aun", "Karma", "ShikenJonin3" },
@@ -124,7 +124,7 @@ local definitions: { [string]: Stage } = {
 		tekigun = "Fuma",
 		shuryo = {
 			mikatagun = "Hayate",
-			tekigun = "ShikenShuryo",
+			tekigun = "Atoza",
 		},
 		npcs = { "Aun", "Karma", "ShikenJonin3" },
 		kukaku = "Iga1",

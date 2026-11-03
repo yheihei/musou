@@ -141,6 +141,8 @@
 --   Machi 秒は選ばない（Kata.choose。出した時刻を machi に書く）。続きのある型（Tsugi）は、後隙が明けたら次の判断を待たずに続きを
 --   出す（tsugiWoDasu。のけぞった型は cancelRun で run が消えるので続かない）。足元の範囲は YochoNokoru の型だけ判定の終わりまで残す。
 --   分銅の型は個体の Attribute（Kusari.KATA・AT・BAI）に出している型を書き、描くのはクライアントの KusariController
+-- - 順に広がる輪（アトザの逢魔刻。#108）は、判定を出した輪の足元の範囲から消し（YochoKieru）、同じ相手には1回の型で1度だけ当てる（Ikkai。Kata.ikkaiDake）。
+--   夕闇の色はクライアントの OmagatokiController が、分銅の型と同じ Attribute を見て描く
 -- - はめの見張り（Config.luau の Kata 節の Hamari を持つキャラクター。#108 の PM判断 2026-11-03 07:30。決まりは
 --   ReplicatedStorage.Shared.Hamari）。考える間隔ごとに、プレイヤーの攻撃で始まった反応で動けない秒を数え（hamariWoSusumeru）、合計が
 --   Genkai に達して型の待ちが明けていたら用意する。用意の間と、用意から出した型の判定の終わりまでは、攻撃のダメージは受けるが
@@ -269,6 +271,9 @@ type Run = {
 	hamari: boolean?,
 	-- 近方の将の拠点の攻撃の型なら、攻撃している拠点 ID（判定の時刻ごとに拠点の耐久を減らす。#134）
 	kyoten: string?,
+	-- 判定ごとの足元の範囲（YochoKieru の型だけ）と、当てた相手（Ikkai の型だけ）。#108
+	hitAreas: { [Config.HitDef]: { BasePart } }?,
+	atatta: { [Instance]: boolean }?,
 	-- 明示的に耐える型か、踏ん張る間に出し始めた型なら、のけぞらずに踏ん張る間が切れる時刻（判定の終わり。os.clock。#99）
 	taeruMade: number?,
 	-- 手裏剣を投げる型の、投げるサーバーの時刻（kataNageWo。#108）
@@ -1258,6 +1263,15 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	if not run.entry.def.Kusari and not run.entry.def.Hitomi and not (mitame and Vfx.mitame(mitame, shape, origin)) then
 		Vfx.shape(shape, origin, KATA_COLOR)
 	end
+	-- 順に広がる輪は、噴き上がった輪の予兆から消す（#108）
+	local hitAreas = run.hitAreas
+	local kieru = if hitAreas then hitAreas[hit] else nil
+	if hitAreas and kieru then
+		for _, area in kieru do
+			area:Destroy()
+		end
+		hitAreas[hit] = nil
+	end
 	local position: Vector3 = origin.position
 	local power = hit.Power * jonin.stats.Attack
 	-- 拠点を攻撃する型は、判定の時刻ごとに拠点の耐久を減らす（将がまだその拠点を攻撃してよいときだけ。#134 の PM判断 2026-10-24 朝）
@@ -1266,7 +1280,15 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 		KyotenService.joninKogekiAtaru(kyotenId, kotai.id)
 	end
 	local koho = Kata.ateruKohoOf(run.entry.def, position.X, position.Z, aite.list(), mitooshiOf(kotai.gun))
+	local atatta = run.atatta
+	if run.entry.def.Ikkai and not atatta then
+		atatta = {}
+		run.atatta = atatta
+	end
 	for _, target in Hitbox.query(shape, origin, koho) do
+		if atatta and not Kata.ikkaiDake(run.entry.def, atatta, target.ref) then
+			continue
+		end
 		if target.delay > 0 then
 			-- 届くまでに体が使い回されたら（下忍の個体を部隊へ戻し、同じ体を別の場所に出し直していたら）当てない
 			local use = EnemyService.useOf(target.ref)
@@ -1325,8 +1347,15 @@ local function drawAreas(kotai: Kotai, run: Run, look: Vector3, allowed: number)
 		end
 		local origin = HitShape.rotate({ position = position + look * hani.offset, look = look }, hit.Yaw or 0)
 		-- 敵軍の型はプレイヤーが見て避けるので、群れの陰でも読めるように体の手前にも描く（#108）
-		for _, part in Vfx.area(shape, origin, run.groundY, color, lifetime, kotai.gun == "Tekigun") do
+		local parts = Vfx.area(shape, origin, run.groundY, color, lifetime, kotai.gun == "Tekigun")
+		for _, part in parts do
 			table.insert(run.areas, part)
+		end
+		-- 判定の時刻に消せるよう、判定を出すときの表（タイムラインの Hits）で引けるように覚える
+		if run.entry.def.YochoKieru and run.timeline.Hits then
+			local hitAreas = run.hitAreas or {}
+			hitAreas[run.timeline.Hits[index]] = parts
+			run.hitAreas = hitAreas
 		end
 	end
 end
@@ -1365,9 +1394,13 @@ local function kataNageWo(kotai: Kotai, run: Run)
 	model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, run.nageAt)
 end
 
--- 分銅か目の光か体の大きさの変わる型なら、クライアントが描けるよう、型 ID・攻撃の速さ・型を出し始めたサーバーの時刻を個体の Attribute に書く（#108）
-local function kusariWo(kotai: Kotai, entry: Kata.Entry, attackSpeed: number)
-	if not entry.def.Kusari and not entry.def.Hitomi and not entry.def.Kyojin then
+-- 分銅か目の光か体の大きさか空の色の変わる型なら、クライアントが描けるよう、型 ID・攻撃の速さ・型を出し始めたサーバーの時刻を個体の Attribute に書く（#108）
+local function kusariWo(kotai: Kotai, entry: Kata.Entry, attackSpeed: number, furi: boolean?)
+	-- 単騎の見た目だけの型（判定なし）では、空の色を替えない
+	if furi and entry.def.Omagatoki then
+		return
+	end
+	if not entry.def.Kusari and not entry.def.Hitomi and not entry.def.Kyojin and not entry.def.Omagatoki then
 		return
 	end
 	local model = kotai.model
@@ -1582,7 +1615,7 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 	task.delay(duration, finishRun, kotai, run)
 	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
 	kataNageWo(kotai, run)
-	kusariWo(kotai, entry, jonin.stats.AttackSpeed)
+	kusariWo(kotai, entry, jonin.stats.AttackSpeed, true)
 	run.track = playMotion(kotai, entry.id, duration, timeline)
 	for _, at in KogekiYotei.timesOf(timeline) do
 		task.delay(at, swing, kotai, run)

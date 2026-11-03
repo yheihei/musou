@@ -150,7 +150,7 @@ test("クランの試験用ステージを引け、ストーリーのステー�
 end)
 
 test(
-	"伊賀1・敗北確認は伊賀第1ステージと同じ区画と首領の試験用ステージで、開発確認用の欄に出てストーリーには入らない",
+	"伊賀1・敗北確認は伊賀第1ステージと同じ区画で試験の首領の試験用ステージで、開発確認用の欄に出てストーリーには入らない",
 	function()
 		local iga1 = Stages.get("Iga1") :: Stages.Stage
 		local haiboku = Stages.get("Iga1Haiboku") :: Stages.Stage
@@ -159,7 +159,8 @@ test(
 		expect(haiboku.clan).toBe(iga1.clan)
 		expect(haiboku.tekigun).toBe(iga1.tekigun)
 		expect(haiboku.kukaku).toBe(iga1.kukaku)
-		expect(haiboku.shuryo).toEqual(iga1.shuryo)
+		-- 敵軍の首領だけ試験の首領のまま（伊賀第1ステージはアトザ。#108）
+		expect(haiboku.shuryo).toEqual({ mikatagun = (iga1.shuryo :: any).mikatagun, tekigun = "ShikenShuryo" })
 		expect(haiboku.kyotenBan).toBe(true)
 		expect(haiboku.eventScenes).toEqual(iga1.eventScenes)
 		-- 戦況の台詞は伊賀第1ステージの表を引く

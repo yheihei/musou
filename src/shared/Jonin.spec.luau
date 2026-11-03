@@ -57,7 +57,7 @@ test(
 		expect(shuryo).toEqual({ "ShikenShuryo" })
 		jonin, shuryo = tekigunOf("Iga1")
 		expect(jonin).toEqual({ "Aun", "Karma" })
-		expect(shuryo).toEqual({ "ShikenShuryo" })
+		expect(shuryo).toEqual({ "Atoza" })
 	end
 )
 
@@ -326,7 +326,8 @@ test(
 			end
 			namesOf[stageId] = names
 		end
-		local iga1 = { "味方将3", "敵将 アウン", "敵将 カルマ", "味方首領 ハヤテ", "敵首領" }
+		local iga1 =
+			{ "味方将3", "敵将 アウン", "敵将 カルマ", "味方首領 ハヤテ", "敵首領 アトザ" }
 		expect(namesOf.Iga1).toEqual(iga1)
 		expect(namesOf.Iga1Gundan).toEqual(iga1)
 		expect(namesOf.Test).toEqual({ "味方将3", "敵将1", "敵将2", "味方首領 ハヤテ", "敵首領" })

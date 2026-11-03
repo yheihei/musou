@@ -242,6 +242,8 @@ function Vfx.mitame(mitame: Config.Mitame, shape: HitShape.Shape, origin: HitSha
 		return Vfx.kemuri(shape, origin, doku)
 	elseif mitame == "Shogeki" then
 		return Vfx.shogeki(shape, origin)
+	elseif mitame == "Funshutsu" then
+		return Vfx.funshutsu(shape, origin)
 	end
 	return false
 end
@@ -1003,6 +1005,81 @@ function Vfx.shogeki(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 		kazoeru("Shogeki")
 	end
 	return shown
+end
+
+-- 噴き上がる板1枚の、根元の位置と外の向きと横と奥の幅と遅れの秒
+type Ita = { ichi: Vector3, muki: Vector3, yoko: number, oku: number, okure: number }
+
+-- 地面から噴き上がる衝撃（アトザの型。Config.luau の判定の Mitame の Funshutsu と Kata 節の Funshutsu。#108）。輪は判定の輪の幅の中に、箱は判定の箱の中に
+-- 板を立て、上へ伸ばしながら消す。判定の面の外には出さず、体からは何も出さない。箱は根元から先へ少しずつ遅らせる。輪か箱でなければ描かず false を返す
+function Vfx.funshutsu(shape: HitShape.Shape, origin: HitShape.Origin): boolean
+	local def = Config.Kata.Funshutsu
+	local position: Vector3 = origin.position
+	local ita: { Ita } = {}
+	if shape.kind == "Ring" then
+		local retsu = if shape.outer - shape.inner > def.RetsuHaba then 2 else 1
+		local haba = (shape.outer - shape.inner) / retsu
+		for r = 1, retsu do
+			local radius = shape.inner + haba * (r - 0.5)
+			local shuu = 2 * math.pi * radius
+			local count = math.clamp(math.ceil(shuu / def.Kankaku), 4, def.Kazu)
+			for i = 1, count do
+				local angle = (i + (r % 2) / 2) / count * math.pi * 2
+				local muki = Vector3.new(math.cos(angle), 0, math.sin(angle))
+				table.insert(ita, {
+					ichi = position + muki * radius,
+					muki = muki,
+					yoko = shuu / count * def.Ume,
+					oku = haba * def.Ume,
+					okure = 0,
+				})
+			end
+		end
+	elseif shape.kind == "Box" then
+		local muki = forwardOf(origin)
+		local count = math.clamp(math.ceil(shape.range / def.Kankaku), 2, def.Kazu)
+		for i = 1, count do
+			table.insert(ita, {
+				ichi = position + muki * (shape.range * (i - 0.5) / count),
+				muki = muki,
+				yoko = shape.width * def.Ume,
+				oku = shape.range / count * def.Ume,
+				okure = def.Okure * (i - 1) / count,
+			})
+		end
+	else
+		return false
+	end
+	local model = matome("Funshutsu", def.Nokori + def.Okure)
+	local tweens: { Tween } = {}
+	for _, one in ita do
+		local ichi = Vector3.new(one.ichi.X, jimenOf(one.ichi), one.ichi.Z)
+		local part = Instance.new("Part")
+		part.Size = Vector3.new(one.yoko, SHOGEKI_THICKNESS, one.oku)
+		part.CFrame = CFrame.lookAt(ichi, ichi + one.muki)
+		part.Color = Color3.fromRGB(def.Iro[1], def.Iro[2], def.Iro[3])
+		part.Material = Enum.Material.Neon
+		part.Transparency = def.Toumei
+		mitameBuhin(part)
+		part.Parent = model
+		local info = TweenInfo.new(def.Nokori, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, one.okure)
+		table.insert(
+			tweens,
+			TweenService:Create(part, info, {
+				Size = Vector3.new(one.yoko, def.Takasa, one.oku),
+				CFrame = CFrame.lookAt(
+					ichi + Vector3.yAxis * def.Takasa / 2,
+					ichi + Vector3.yAxis * def.Takasa / 2 + one.muki
+				),
+				Transparency = 1,
+			})
+		)
+	end
+	model.Parent = workspace
+	for _, played in tweens do
+		played:Play()
+	end
+	return true
 end
 
 -- 命中の火花（Hibana.luau。CombatService が当てたと決めた体にだけ、Hibana 節の上限の中で呼ぶ）。当たった体 model に、攻撃元 moto

@@ -2965,6 +2965,9 @@ test("整理の前後で全ての値が一致する", function()
 	-- カルマの型と気絶（#108）
 	SNAPSHOT.Kata.Kojin = Config.Kata.Kojin
 	SNAPSHOT.Kata.Hamari = Config.Kata.Hamari
+	-- アトザの逢魔刻の見た目（#108）
+	SNAPSHOT.Kata.OmagatokiMitame = Config.Kata.OmagatokiMitame
+	SNAPSHOT.Kata.Funshutsu = Config.Kata.Funshutsu
 	SNAPSHOT.Action.Kizetsu = Config.Action.Kizetsu
 	SNAPSHOT.Damage.KizetsuImmunity = Config.Damage.KizetsuImmunity
 	-- 刀セットと斬馬刀セットは手で作ったクリップに合わせて発生と受付と倍率を決め直した（#141）

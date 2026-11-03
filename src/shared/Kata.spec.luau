@@ -665,3 +665,93 @@ test(
 		expect(AUN.AunTataki.Recovery >= 1).toBe(true)
 	end
 )
+
+local ATOZA = (Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }).Atoza
+
+test(
+	"アトザは自分の型だけを出し、払い→斬り上げ→叩き下ろしと続き、大きい型は待ちで間を空ける（#108）",
+	function()
+		local ids: { string } = {}
+		for _, entry in Kata.listOf(true, nil, "Atoza") do
+			table.insert(ids, entry.id)
+		end
+		table.sort(ids)
+		expect(ids).toEqual({
+			"AtozaHarai",
+			"AtozaJiwari",
+			"AtozaKachiage",
+			"AtozaOmagatoki",
+			"AtozaShogeki",
+			"AtozaTataki",
+		})
+		expect(ATOZA.AtozaHarai.Tsugi).toBe("AtozaKachiage")
+		expect(ATOZA.AtozaKachiage.Tsugi).toBe("AtozaTataki")
+		expect(ATOZA.AtozaTataki.Tsugi).toBe(nil)
+		expect(ATOZA.AtozaKachiage.Weight).toBe(0)
+		for _, id in { "AtozaJiwari", "AtozaShogeki", "AtozaOmagatoki" } do
+			expect(ATOZA[id].Machi ~= nil and ATOZA[id].Taeru).toBe(true)
+		end
+		-- 大きい型の後隙は、歩いて近づいて反撃できる長さ
+		expect(ATOZA.AtozaOmagatoki.Recovery >= 2).toBe(true)
+		expect(ATOZA.AtozaJiwari.Recovery >= 1).toBe(true)
+		expect(ATOZA.AtozaShogeki.Recovery >= 1).toBe(true)
+		expect(ATOZA.AtozaTataki.Recovery >= 1).toBe(true)
+	end
+)
+
+test("逢魔刻の輪はすき間なく外へ広がり、判定の終わりまでに全部出る（#108）", function()
+	local def = ATOZA.AtozaOmagatoki
+	expect(#def.Hits).toBe(3)
+	local mae = 0
+	local okure = 0
+	for _, hit in def.Hits do
+		local shape = hit.Shape
+		expect(shape.Kind).toBe("Ring")
+		expect(shape.Inner or 0).toBe(mae)
+		mae = shape.Radius :: number
+		local delay = hit.Delay or 0
+		expect(delay >= okure).toBe(true)
+		okure = delay
+	end
+	expect(okure < def.Active).toBe(true)
+	expect(def.YochoNokoru == true and def.YochoKieru == true and def.Ikkai == true and def.Omagatoki == true).toBe(
+		true
+	)
+end)
+
+test(
+	"逢魔刻は、見てから避けられる。攻撃の残りと反応の後に最初の輪を出られ、輪の間隔で次の輪の外へ歩ける（#108）",
+	function()
+		local def = ATOZA.AtozaOmagatoki
+		-- 一番遅い金鬼の歩く速さ 22、攻撃の残り 0.5 秒、反応 0.3 秒、体の半径は余裕を見て 2
+		local aruki, nokori, hanno, karada = 22, 0.5, 0.3, 2
+		local hits = def.Hits
+		-- 間合いの一番近い 5 スタッドから、最初の輪の外へ
+		local radius1 = hits[1].Shape.Radius :: number
+		expect(nokori + hanno + (radius1 - 5 + karada) / aruki < def.YobiDosa).toBe(true)
+		-- 次の輪の真ん中に立っていても、波が通ってからの反応の後に、その輪の内か外へ出られる
+		for index = 2, #hits do
+			local shape = hits[index].Shape
+			local kankaku = (hits[index].Delay or 0) - (hits[index - 1].Delay or 0)
+			local haba = (shape.Radius :: number) - (shape.Inner :: number)
+			expect(hanno + (haba / 2 + karada) / aruki < kankaku).toBe(true)
+		end
+	end
+)
+
+test("地割りも、反応の後に円の外へ歩いて出られる（#108）", function()
+	local radius = ATOZA.AtozaJiwari.Hits[1].Shape.Radius :: number
+	expect(0.3 + (radius - 5 + 2) / 22 < ATOZA.AtozaJiwari.YobiDosa).toBe(true)
+end)
+
+test("Ikkai の型は同じ相手へ2度当てない。ほかの型は何度でも当てる（#108）", function()
+	local atatta: { [string]: boolean } = {}
+	local def = ATOZA.AtozaOmagatoki
+	expect(Kata.ikkaiDake(def, atatta, "A")).toBe(true)
+	expect(Kata.ikkaiDake(def, atatta, "A")).toBe(false)
+	expect(Kata.ikkaiDake(def, atatta, "B")).toBe(true)
+	local futsu = ATOZA.AtozaHarai
+	expect(Kata.ikkaiDake(futsu, {}, "A")).toBe(true)
+	local nanimo: { [string]: boolean } = { A = true }
+	expect(Kata.ikkaiDake(futsu, nanimo, "A")).toBe(true)
+end)

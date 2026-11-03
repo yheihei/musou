@@ -101,7 +101,8 @@ export type ShapeDef = {
 -- 合わせて描く（#49 の PM判断 2026-10-30 15:45 の4）。
 -- Hankyu は足もとの半球（半球だけ）で、サーバーは何も描かず、クライアントが判定の半径のドームと判定の時刻に走る斬撃の弧を描く
 -- （形と予定は MutoDoriMitame.luau と MutoDoriMitame 節、描くのは MutoDoriController。#141 #106 の PM判断 2026-11-02 17:53）
-export type Mitame = "Shuriken" | "Kiseki" | "Kemuri" | "Shogeki" | "Hankyu"
+-- Funshutsu は地面から噴き上がる衝撃（輪と箱だけ。サーバーの Combat/Vfx.funshutsu が判定の面に合わせて描く。アトザの型。#108）。
+export type Mitame = "Shuriken" | "Kiseki" | "Kemuri" | "Shogeki" | "Hankyu" | "Funshutsu"
 
 -- 技の判定1つ。発生（Startup）から Delay 秒後に出て、Repeat 回を Interval 秒ごとに繰り返す
 export type HitDef = {
@@ -881,6 +882,41 @@ export type KataDef = {
 	Hitomi: boolean?,
 	-- 型の間に体を大きくする（アウンの巨人の一撃。#108。描くのはクライアントの KyojinController。計算は Kyojin.luau）
 	Kyojin: KyojinDef?,
+	-- true なら、型の間、近くのプレイヤーの画面を夕闇の色にする（アトザの逢魔刻。#108。描くのは OmagatokiController。計算は Omagatoki.luau）
+	Omagatoki: boolean?,
+	-- true なら、1回の型で同じ相手には1度だけ当てる（順に広がる輪で当たり続けないように。#108。Kata.ikkaiDake）
+	Ikkai: boolean?,
+	-- true なら、判定を出したらその判定の足元の範囲を消す（順に広がる輪で、まだ来ていない輪だけを見せる。#108）
+	YochoKieru: boolean?,
+}
+
+-- 逢魔刻の夕闇の色（#108）。見た目だけ。Iro は画面に掛ける色（RGB）、Akarusa・Kontorasuto・Azayaka は ColorCorrectionEffect の Brightness・Contrast・
+-- Saturation、Nobi は型の始めから色が付き切るまでの秒、Modori は型の終わりの前から戻す秒、YameModori は型がやめられたか離れたときに戻す秒、
+-- Todoku は色が付く、個体からの距離（Kata 節の AggroRange と同じ）
+export type OmagatokiMitameDef = {
+	Iro: { number },
+	Akarusa: number,
+	Kontorasuto: number,
+	Azayaka: number,
+	Nobi: number,
+	Modori: number,
+	YameModori: number,
+	Todoku: number,
+}
+
+-- 地面から噴き上がる衝撃の見た目（#108）。判定は変わらない。Takasa は板の伸びる高さ、Kankaku は板の間隔の目安、Kazu は列ごとの板の数の上限、
+-- RetsuHaba は輪の幅がこれより広いと2列にする幅、Ume は列の幅に板が占める割合、Nokori は消えるまでの秒、Okure は箱の根元から先までの遅れの秒、
+-- Iro は色（RGB）、Toumei は始めの透明度
+export type FunshutsuDef = {
+	Takasa: number,
+	Kankaku: number,
+	Kazu: number,
+	RetsuHaba: number,
+	Ume: number,
+	Nokori: number,
+	Okure: number,
+	Iro: { number },
+	Toumei: number,
 }
 
 -- 型の間の体の大きさ（#108）。見た目だけで、当たりと判定は変わらない。Bai は大きくなった倍率、Nobi は型の始めから大きくなり切るまでの秒、
@@ -937,6 +973,9 @@ export type KataSection = {
 	Kojin: { [string]: { [string]: KataDef } }?,
 	-- はめの見張りを持つキャラクター（#108）。Hamari.luau
 	Hamari: { [string]: HamariDef }?,
+	-- 逢魔刻の夕闇の色と、噴き上がる衝撃の見た目（#108）
+	OmagatokiMitame: OmagatokiMitameDef,
+	Funshutsu: FunshutsuDef,
 }
 
 export type KosenSection = {
@@ -5018,6 +5057,157 @@ local Config: Config = {
 					},
 				},
 			},
+			-- アトザ（#108。アウンの次の1体）。風魔の首領で、棍棒で戦う。振りはアウンより重くて遅く、当たりは広い。通常は 払い→斬り上げ→跳んで叩き下ろす3段で、
+			-- のけぞらせれば続きが止まる（首領は Hirumi 節の Shuryo で踏ん張りやすい）。周りを打ち上げる地割り（C1）と、前へ遠く届く衝撃と、
+			-- 忍術 逢魔刻（NINJAMCP の Time for Disasters）を混ぜる。大きい型は当たる前に足元へ予兆を出し、後隙を長く取って反撃の機会を残す
+			Atoza = {
+				-- 1段目。深く引き絞って、踏み込んで払う
+				AtozaHarai = {
+					Maai = 9,
+					Weight = 5,
+					YobiDosa = 0.7,
+					Active = 0.1,
+					Recovery = 0.45,
+					Fumikomi = 2,
+					Tsuibi = 20,
+					Tsugi = "AtozaKachiage",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 10, Width = 9 },
+							Power = 1.3,
+							Reaction = "Flinch",
+							Knockback = 8,
+						},
+					},
+				},
+				-- 2段目。屈んで床から真上へ振り上げる。続きだけで出す（Weight 0）
+				AtozaKachiage = {
+					Maai = 11,
+					Weight = 0,
+					YobiDosa = 0.5,
+					Active = 0.1,
+					Recovery = 0.45,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "AtozaTataki",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 8 },
+							Power = 1.2,
+							Reaction = "Flinch",
+							Knockback = 8,
+						},
+					},
+				},
+				-- 3段目。跳んで前の地面へ叩き下ろす。地面から衝撃が噴き上がって吹き飛ばす。少し離れた相手へも単独で出す（MaaiUchi より遠いとき）。
+				-- 幅 9 の細長い範囲なので、横へ歩いて避ける。後隙 1.1 秒の間に近づいて反撃できる
+				AtozaTataki = {
+					Maai = 13,
+					MaaiUchi = 6,
+					Weight = 2,
+					YobiDosa = 1,
+					Active = 0.1,
+					Recovery = 1.1,
+					Fumikomi = 2,
+					Tsuibi = 25,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 13, Width = 9 },
+							Power = 2,
+							Reaction = "Knockback",
+							Knockback = 40,
+							Mitame = "Funshutsu",
+						},
+					},
+				},
+				-- C1。地割り。頭の上へ担いで地面を叩き、周りをまとめて打ち上げる。予備動作 1.2 秒は、間合い 5 スタッドの相手が見てから円の外（半径 14）へ
+				-- 歩いて出られる長さ。後隙 1.2 秒が反撃の機会。9 秒に1回まで
+				AtozaJiwari = {
+					Maai = 9,
+					Weight = 3,
+					Machi = 9,
+					HajimeMachi = 3,
+					YobiDosa = 1.2,
+					Active = 0.1,
+					Recovery = 1.2,
+					Taeru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 14, Height = 10 },
+							Power = 2,
+							Reaction = "Launch",
+							Knockback = 50,
+							Mitame = "Funshutsu",
+						},
+					},
+				},
+				-- 離れた相手へ、前へ遠く届く衝撃で吹き飛ばす。岩と道の障壁の壁の向こうの相手には当たらない（#91 の PM判断 2026-10-29 朝）。
+				-- 幅 6 なので、横へ歩いて避ける。予備動作 1 秒、後隙 1.1 秒
+				AtozaShogeki = {
+					Maai = 20,
+					MaaiUchi = 8,
+					Weight = 2.5,
+					Machi = 8,
+					HajimeMachi = 2,
+					YobiDosa = 1,
+					Active = 0.1,
+					Recovery = 1.1,
+					Saegirareru = true,
+					Taeru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 24, Width = 6 },
+							Power = 1.8,
+							Reaction = "Knockback",
+							Knockback = 50,
+							Mitame = "Funshutsu",
+						},
+					},
+				},
+				-- 逢魔刻。空が夕闇に変わり（OmagatokiMitame）、棍棒を地面へ叩きつけると、足元から外へ3重の輪が 0.9 秒ごとに順に噴き上がる。予兆は3つとも足元に出て、
+				-- 噴き上がった輪から消える（YochoKieru）。前の波が通った内側へ歩いて入るか、外へ出れば当たらず、内側へ入れば棍棒の届く所で殴れる。
+				-- 予備動作 1.8 秒と輪の間隔は、攻撃の残りと反応の後に動いて間に合う長さ（Kata.spec.luau）。同じ相手には1回の型で1度だけ当てる（Ikkai）ので、
+				-- 飛ばされた先の輪で当たり続けない。後隙 2 秒が大きな反撃の機会。25 秒に1回まで
+				AtozaOmagatoki = {
+					Maai = 20,
+					Weight = 1.5,
+					Machi = 25,
+					HajimeMachi = 10,
+					YobiDosa = 1.8,
+					Active = 1.9,
+					Recovery = 2,
+					Taeru = true,
+					YochoNokoru = true,
+					YochoKieru = true,
+					Ikkai = true,
+					Omagatoki = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 12, Height = 10 },
+							Power = 1.2,
+							Reaction = "Launch",
+							Knockback = 40,
+							Mitame = "Funshutsu",
+						},
+						{
+							Shape = { Kind = "Ring", Inner = 12, Radius = 24, Height = 10 },
+							Delay = 0.9,
+							Power = 1.2,
+							Reaction = "Launch",
+							Knockback = 40,
+							Mitame = "Funshutsu",
+						},
+						{
+							Shape = { Kind = "Ring", Inner = 24, Radius = 36, Height = 10 },
+							Delay = 1.8,
+							Power = 1.2,
+							Reaction = "Launch",
+							Knockback = 40,
+							Mitame = "Funshutsu",
+						},
+					},
+				},
+			},
 		},
 		-- はめの見張り（#108 の PM判断 2026-11-03 07:30。値は PM の試しの仮説で、本人の実プレイで直す。決まりは Hamari.luau）。
 		-- プレイヤーの攻撃の反応で動けない秒の合計が Genkai に達し、型の待ちが明けていたら、Kata を1回用意する。用意の間は飛ばされ直さず、
@@ -5026,6 +5216,29 @@ local Config: Config = {
 		-- Todoku は、相手がこの距離より離れていたら出さずに用意をやめる距離（判定の半径。Hamari.spec.luau）
 		Hamari = {
 			Karma = { Kata = "KarmaMusou", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 28 },
+		},
+		-- 逢魔刻の夕闇の色。値は見た目の仮で、判定には関係しない。Todoku は AggroRange と同じ（狙われる距離で色が付く）
+		OmagatokiMitame = {
+			Iro = { 255, 165, 125 },
+			Akarusa = -0.12,
+			Kontorasuto = 0.12,
+			Azayaka = -0.15,
+			Nobi = 0.8,
+			Modori = 0.8,
+			YameModori = 0.3,
+			Todoku = 50,
+		},
+		-- 地面から噴き上がる衝撃の見た目。値は見た目の仮で、判定には関係しない。1回の板は列ごとに Kazu 枚まで（輪は2列まで）
+		Funshutsu = {
+			Takasa = 12,
+			Kankaku = 5,
+			Kazu = 12,
+			RetsuHaba = 8,
+			Ume = 0.7,
+			Nokori = 0.5,
+			Okure = 0.15,
+			Iro = { 255, 120, 60 },
+			Toumei = 0.25,
 		},
 	},
 
