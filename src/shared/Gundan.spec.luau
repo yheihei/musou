@@ -181,7 +181,7 @@ test(
 		expect(rows).toEqual({
 			Mikata1 = { "Mikatagun", "Jonin", "ShikenJonin3", "-" },
 			Mikata2 = { "Mikatagun", "Shuryo", "Hayate", "IgaHonjin" },
-			Teki1 = { "Tekigun", "Jonin", "ShikenJonin1", "-" },
+			Teki1 = { "Tekigun", "Jonin", "Aun", "-" },
 			Teki2 = { "Tekigun", "Jonin", "Karma", "-" },
 			Teki3 = { "Tekigun", "Shuryo", "ShikenShuryo", "FumaHonjin" },
 			Teki4 = { "Tekigun", "Shubi", "-", "Gakeshita" },
@@ -213,7 +213,7 @@ test(
 		expect(totalsOf(state)).toEqual({ expected.Mikatagun, expected.Tekigun })
 		expect(Gundan.saOf(state)).toBe(expected.Mikatagun - expected.Tekigun)
 		-- 伏兵の出所は、上忍ならその上忍の軍団、プレイヤー（キャラクター ID を渡さない）なら味方軍の首領の軍団
-		expect((Gundan.fukuheiGundanOf(state, "Tekigun", "ShikenJonin1") :: Gundan.Gundan).id).toBe("Teki1")
+		expect((Gundan.fukuheiGundanOf(state, "Tekigun", "Aun") :: Gundan.Gundan).id).toBe("Teki1")
 		expect((Gundan.fukuheiGundanOf(state, "Tekigun", "ShikenShuryo") :: Gundan.Gundan).id).toBe("Teki3")
 		expect(Gundan.fukuheiGundanOf(state, "Mikatagun", "Jin")).toBe(nil)
 		expect((Gundan.fukuheiGundanOf(state, "Mikatagun", nil) :: Gundan.Gundan).id).toBe("Mikata2")
@@ -257,7 +257,7 @@ test(
 		expect(rowsOf(state)).toEqual({
 			Mikata1 = { "Mikatagun", "Jonin", "ShikenJonin3", "-", 30, 60 },
 			Mikata2 = { "Mikatagun", "Shuryo", "Hayate", "IgaHonjin", 40, 80 },
-			Teki1 = { "Tekigun", "Jonin", "ShikenJonin1", "-", 45, 90 },
+			Teki1 = { "Tekigun", "Jonin", "Aun", "-", 45, 90 },
 			Teki2 = { "Tekigun", "Jonin", "Karma", "-", 45, 90 },
 			Teki3 = { "Tekigun", "Shuryo", "ShikenShuryo", "FumaHonjin", 60, 120 },
 			Teki4 = { "Tekigun", "Shubi", "-", "Gakeshita", 45, 90 },
@@ -1547,7 +1547,7 @@ test(
 		expect(rowsOf(gundan)).toEqual({
 			Mikata1 = { "Mikatagun", "Jonin", "ShikenJonin3", "-", 30, 60 },
 			Mikata2 = { "Mikatagun", "Shuryo", "Hayate", "IgaHonjin", 40, 80 },
-			Teki1 = { "Tekigun", "Jonin", "ShikenJonin1", "-", 30, 60 },
+			Teki1 = { "Tekigun", "Jonin", "Aun", "-", 30, 60 },
 			Teki2 = { "Tekigun", "Jonin", "Karma", "-", 30, 60 },
 			Teki3 = { "Tekigun", "Shuryo", "ShikenShuryo", "FumaHonjin", 40, 80 },
 			Teki4 = { "Tekigun", "Shubi", "-", "Gakeshita", 30, 60 },

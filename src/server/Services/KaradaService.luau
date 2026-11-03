@@ -161,15 +161,7 @@ end
 -- Weld を決め直す（立つ高さ・Hanno の standHeight・型の判定の上下の差を今の体と同じに保つ）。歩く速さは WalkSpeed と、
 -- 縮尺によらない歩きの寄せ（BoneIdoKasoku）で決まるので変わらない。ScaleTo が Weld と HipHeight に掛けるかによらず書き直す
 function KaradaService.scaleBody(model: Model, scale: number)
-	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
-	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
-	local part = model:FindFirstChild(Karada.PART) :: BasePart
-	local weld = root:FindFirstChildOfClass("Weld") :: Weld
-	local hipHeight, rootSize = humanoid.HipHeight, root.Size
-	model:ScaleTo(model:GetScale() * scale)
-	humanoid.HipHeight = hipHeight
-	root.Size = rootSize
-	weld.C0 = CFrame.new(0, -Karada.rootLiftOf(part.Size.Y, hipHeight, rootSize.Y), 0)
+	Appearance.scaleBoneBody(model, scale)
 end
 
 -- 骨の体 character が倒れたら、char1 を立っていたときの高さに残す（#139 の PM判断 2026-10-29 17:45 の

@@ -21,6 +21,7 @@ local Buki = require("./Buki")
 local Characters = require("./Characters")
 local Colors = require("./Colors")
 local Config = require("./Config")
+local Karada = require("./Karada")
 local Motions = require("./Motions")
 
 local Appearance = {}
@@ -463,6 +464,20 @@ function Appearance.applyToCharacter(model: Model, characterId: string)
 	model:SetAttribute("CharacterId", characterId)
 	Appearance.attachNameTag(model, characterId)
 	Appearance.attachBuki(model, characterId)
+end
+
+-- 骨の体 model の見た目を今の scale 倍にする（KaradaService.scaleBody とアウンの巨人の一撃の KyojinController。#108）。
+-- HumanoidRootPart の大きさと HipHeight は保って、足を地面に残す
+function Appearance.scaleBoneBody(model: Model, scale: number)
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	local part = model:FindFirstChild(Karada.PART) :: BasePart
+	local weld = root:FindFirstChildOfClass("Weld") :: Weld
+	local hipHeight, rootSize = humanoid.HipHeight, root.Size
+	model:ScaleTo(model:GetScale() * scale)
+	humanoid.HipHeight = hipHeight
+	root.Size = rootSize
+	weld.C0 = CFrame.new(0, -Karada.rootLiftOf(part.Size.Y, hipHeight, rootSize.Y), 0)
 end
 
 return Appearance

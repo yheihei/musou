@@ -23,7 +23,7 @@ Buki.HANDLE = "Handle"
 Buki.GRIP = "Grip"
 
 -- 武器のモデルの ID。NINJAMCP の武器の英名にする（酉花の毒の手裏剣と、下忍の忍者刀と、刃のクナイは NINJAMCP に無いので、ここで決めた名前）
-Buki.ids = { "Shuriken", "DokuShuriken", "Oodenta", "Gyuto", "Ninjato", "Kunai", "Kama", "Fundo" }
+Buki.ids = { "Shuriken", "DokuShuriken", "Oodenta", "Gyuto", "Ninjato", "Kunai", "Kama", "Fundo", "Club" }
 
 -- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。試験の上忍と首領も持つ（#143）。武器種（bukishuOf）は無い
 Buki.GENIN = "Ninjato"
@@ -49,6 +49,8 @@ Buki.names = {
 	-- カルマの鎖鎌（NINJAMCP の Chain Sickle）。左手の鎌と右手の分銅を鎖でつなぐ（#108・#143）
 	Kama = "鎖鎌",
 	Fundo = "分銅",
+	-- アトザとアウンの棍棒（NINJAMCP の Club）。公式の絵のとおり、とげの付いた太い棒で、柄の端に輪がある（#108）
+	Club = "棍棒",
 } :: { [string]: string }
 
 -- 武器の武器種。同じ武器種の武器を持つキャラクターは技を共有する
@@ -78,6 +80,8 @@ export type BoneMount = {
 Buki.boneNigiri = {
 	Oodenta = { taoshi = 60, ichi = 0.2 },
 	Gyuto = { taoshi = 70, ichi = 0.2 },
+	-- 牛刀のクリップを流すので同じ握り（#108）
+	Club = { taoshi = 70, ichi = 0.2 },
 } :: { [string]: BoneNigiri }
 
 -- 骨の体で左手に握る武器の握り（#108）。向きは下忍の型紙の骨で、待機の姿の左手から柄が上（少し前と外）へ立ち、刃が前を向くよう、

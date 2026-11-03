@@ -182,9 +182,9 @@ test(
 		expect(string.find(kotai, "r15:GetExtentsSize()", 1, true) ~= nil).toBe(true)
 		expect(string.find(kotai, "hankei = round(kotai.radius)", 1, true) ~= nil).toBe(true)
 
-		local karada = readSource("src/server/Services/KaradaService.luau")
-		-- HumanoidRootPart と HipHeight は戻し、char1 の足もとを合わせ直す
-		local scaleBody = string.match(karada, "function KaradaService%.scaleBody.-\nend\n") :: string
+		-- HumanoidRootPart と HipHeight は戻し、char1 の足もとを合わせ直す（KaradaService.scaleBody と KyojinController が使う）
+		local appearance = readSource("src/shared/Appearance.luau")
+		local scaleBody = string.match(appearance, "function Appearance%.scaleBoneBody.-\nend\n") :: string
 		expect(scaleBody ~= nil).toBe(true)
 		for _, line in
 			{
@@ -198,7 +198,6 @@ test(
 		end
 
 		-- 下忍の武器を持つキャラクターは、下忍と同じ握り
-		local appearance = readSource("src/shared/Appearance.luau")
 		expect(
 			string.find(appearance, "if bukiId == Buki.GENIN then\n\t\tAppearance.attachGeninBuki(model)", 1, true)
 				~= nil

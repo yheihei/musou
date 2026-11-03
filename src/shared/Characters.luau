@@ -122,6 +122,28 @@ local definitions: { [string]: Character } = {
 		hidariBuki = "Kama",
 		kariKarada = true,
 	},
+	-- アウン（NINJAMCP #029 Aum。武器 棍棒。アトザの弟）。伊賀第1ステージの敵軍の上忍（役は #143 の仮）。体を大きくして叩きつける
+	-- 巨人の一撃を持つ（#108。カルマの次の1体）。本番の体は #143 で作るまで下忍の型紙を借りる
+	Aun = {
+		id = "Aun",
+		displayName = "アウン",
+		clan = "Fuma",
+		playable = false,
+		buki = "Club",
+		kariKarada = true,
+		initial = "ウ",
+	},
+	-- アトザ（NINJAMCP #013 Atoza。武器 棍棒。アウンの兄）。伊賀第1ステージの敵軍の首領（役は #143 の仮）。本番の体は #143 で作るまで
+	-- 下忍の型紙を借りる
+	Atoza = {
+		id = "Atoza",
+		displayName = "アトザ",
+		clan = "Fuma",
+		playable = false,
+		buki = "Club",
+		kariKarada = true,
+		initial = "ト",
+	},
 	-- 試験用ステージの敵軍の首領と上忍、味方軍の上忍。表示名の1文字目がそろって「試」になるので、ミニマップの頭文字を分ける。
 	-- 戦場の名前は「試験の上忍」を番号に縮めて「敵将1」「味方将3」、首領は「敵首領」（仮の名前。人選の確定で替える）
 	ShikenShuryo = {

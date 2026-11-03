@@ -1913,6 +1913,53 @@ test("打つコマはどれも早い順に区間の中にある", function()
 end)
 
 test(
+	"アウンの棍棒の型は金鬼の公開済みのクリップで、判定の時刻に打ち、準備と戻りが目安に収まる（#108）",
+	function()
+		local own = Motions.BoneKata.Aun
+		local defs = (Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }).Aun
+		local z = Motions.BoneBukishu.Zanbato
+		local ids: { [number]: boolean } = {}
+		for _, id in z.Attack do
+			ids[id] = true
+		end
+		for _, id in z.ChargeKogeki do
+			ids[id] = true
+		end
+		local count = 0
+		for kataId, entry in own do
+			count += 1
+			local label = `Aun {kataId}`
+			local source = entry.source
+			local utsu = source.utsu :: { number }
+			local clip = Motions.MeshyClips[source.clip] :: Motions.MeshyClip
+			expect(source.to <= clip.length).toBe(true)
+			expect(ids[entry.id]).toBe(true)
+			expect(entry.id > 0).toBe(true)
+			local timeline = Kata.timelineOf(defs[kataId], 1)
+			local duration = ActionState.duration(timeline)
+			local times = KogekiYotei.timesOf(timeline)
+			expect(#utsu).toBe(#times)
+			local segment = Motions.segmentOf(source, clip.length, duration, times)
+			local knots = segment.knots :: { Motions.Knot }
+			expect(Motions.segmentPosition(segment, times[1])).toBeNear(utsu[1], 0.02)
+			for index = 2, #knots do
+				local before, after = knots[index - 1], knots[index]
+				local speed = (after.clip - before.clip) / (after.at - before.at)
+				if index == 2 then
+					expectSpeed(`{label} の準備`, speed, 0.15, PREP_MAX)
+				elseif index == #knots then
+					expectSpeed(`{label} の戻り`, speed, 0.25, AFTER_MAX)
+				else
+					expectSpeed(`{label} の振り`, speed, 0.8, 1.2)
+				end
+			end
+			expect(Motions.forKata("Aun", kataId, "Bone")).toBe(entry.id)
+		end
+		expect(count).toBe(5)
+	end
+)
+
+test(
 	"カルマの 鎌・蹴りは公開済みの写しの区間で、打つコマが判定の時刻に来て、速さが目安に収まる（#108）",
 	function()
 		local own = Motions.BoneKata.Karma

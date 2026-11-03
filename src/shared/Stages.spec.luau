@@ -167,7 +167,8 @@ test(
 		expect(iga1.senkyoSerifu).toBe(nil)
 		-- NPC は伊賀第1ステージの NPC（カルマの枠は試験の上忍2のまま）に、足した敵軍の上忍2人を加えたもの
 		for _, id in iga1.npcs do
-			expect(table.find(haiboku.npcs, if id == "Karma" then "ShikenJonin2" else id) ~= nil).toBe(true)
+			local kawari = if id == "Karma" then "ShikenJonin2" elseif id == "Aun" then "ShikenJonin1" else id
+			expect(table.find(haiboku.npcs, kawari) ~= nil).toBe(true)
 		end
 		expect(#haiboku.npcs).toBe(#iga1.npcs + 2)
 		expect(table.find(haiboku.npcs, "ShikenJonin4") ~= nil).toBe(true)

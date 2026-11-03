@@ -1365,9 +1365,9 @@ local function kataNageWo(kotai: Kotai, run: Run)
 	model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, run.nageAt)
 end
 
--- 分銅か目の光のある型なら、クライアントが描けるよう、型 ID・攻撃の速さ・型を出し始めたサーバーの時刻を個体の Attribute に書く（#108）
+-- 分銅か目の光か体の大きさの変わる型なら、クライアントが描けるよう、型 ID・攻撃の速さ・型を出し始めたサーバーの時刻を個体の Attribute に書く（#108）
 local function kusariWo(kotai: Kotai, entry: Kata.Entry, attackSpeed: number)
-	if not entry.def.Kusari and not entry.def.Hitomi then
+	if not entry.def.Kusari and not entry.def.Hitomi and not entry.def.Kyojin then
 		return
 	end
 	local model = kotai.model

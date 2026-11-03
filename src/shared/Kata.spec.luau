@@ -642,3 +642,26 @@ test(
 		expect(KARMA.KarmaMusou.YochoNokoru).toBe(true)
 	end
 )
+
+local AUN = (Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } }).Aun
+
+test(
+	"アウンは自分の型だけを出し、払い→返し→叩きつけと続き、大きい型は待ちで間を空ける（#108）",
+	function()
+		local ids: { string } = {}
+		for _, entry in Kata.listOf(false, nil, "Aun") do
+			table.insert(ids, entry.id)
+		end
+		table.sort(ids)
+		expect(ids).toEqual({ "AunHarai", "AunKaeshi", "AunKyojin", "AunSenpu", "AunTataki" })
+		expect(AUN.AunHarai.Tsugi).toBe("AunKaeshi")
+		expect(AUN.AunKaeshi.Tsugi).toBe("AunTataki")
+		expect(AUN.AunTataki.Tsugi).toBe(nil)
+		expect(AUN.AunKaeshi.Weight).toBe(0)
+		expect(AUN.AunSenpu.Machi ~= nil and AUN.AunKyojin.Machi ~= nil).toBe(true)
+		-- 大きい型の後隙は、歩いて近づいて反撃できる長さ
+		expect(AUN.AunKyojin.Recovery >= 2).toBe(true)
+		expect(AUN.AunSenpu.Recovery >= 1).toBe(true)
+		expect(AUN.AunTataki.Recovery >= 1).toBe(true)
+	end
+)

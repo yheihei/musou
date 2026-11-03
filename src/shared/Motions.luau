@@ -929,6 +929,21 @@ do
 		-- 脇構えに沈んで溜め（0.3）、飛び込みながら一文字に斬り（0.38）、片手で振り抜く（0.7）
 		Shogekiha = kata(k.ChargeKogeki[1], 1111, 0, 0.93, 0.3, { 0.38 }, 0.7),
 	} :: { [string]: OwnKata }
+	-- アウンの棍棒（#108）。金鬼の牛刀の重いクリップから型の形に合うものを流す。予備動作の間は担ぎ上げ切るまでを伸ばして流し、
+	-- 担ぎ上げ切ったコマから判定の時刻に打つコマへ等速で振る（kensho/meshy-rig/tools/ugoki/kanaoni.py のキー）。新しい公開はない
+	local z = Motions.BoneBukishu.Zanbato
+	Motions.BoneKata.Aun = {
+		-- 右の後ろへ引き絞り（0.36）、右から左へ払い（0.5）、振り抜く（0.7）
+		AunHarai = kata(z.Attack[1], 1201, 0, 1.05, 0.36, { 0.5 }, 0.7),
+		-- 引き戻し（0.3）、左から右へ返し（0.375）、振り抜く（0.6）
+		AunKaeshi = kata(z.Attack[2], 1202, 0, 0.875, 0.3, { 0.375 }, 0.6),
+		-- 頭の上へ担ぎ上げ（0.4）、地面へ叩きつけ（0.5）、止まる（0.8）
+		AunTataki = kata(z.Attack[3], 1203, 0, 1.1, 0.4, { 0.5 }, 0.8),
+		-- 大きく捻り（0.5）、払って（0.575）一周する（0.98）
+		AunSenpu = kata(z.ChargeKogeki[4], 1214, 0, 1.375, 0.5, { 0.575 }, 0.98),
+		-- ゆっくり担ぎ上げ（0.8）、渾身の力で地面を叩き（0.875）、深く沈んで止まる（1）。大きな体のまま後隙の間に起きる
+		AunKyojin = kata(z.ChargeKogeki[6], 1216, 0, 2, 0.8, { 0.875 }, 1),
+	}
 end
 
 -- キャラクター characterId の骨の体の構えの Animation.AnimationId の文字列（kind は Tachi か Hashiri か Naka）。無ければ nil。

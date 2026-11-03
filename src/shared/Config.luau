@@ -879,6 +879,16 @@ export type KataDef = {
 	Kusari: KusariDef?,
 	-- true なら、予備動作の間、目を光らせる（カルマの瞳術。#108。描くのは KusariController）
 	Hitomi: boolean?,
+	-- 型の間に体を大きくする（アウンの巨人の一撃。#108。描くのはクライアントの KyojinController。計算は Kyojin.luau）
+	Kyojin: KyojinDef?,
+}
+
+-- 型の間の体の大きさ（#108）。見た目だけで、当たりと判定は変わらない。Bai は大きくなった倍率、Nobi は型の始めから大きくなり切るまでの秒、
+-- Modori は型の終わりの前から元の大きさへ戻す秒
+export type KyojinDef = {
+	Bai: number,
+	Nobi: number,
+	Modori: number,
 }
 
 -- はめの見張り（#108 の PM判断 2026-11-03 07:30）。Kata は抜け出す型の ID、Genkai は用意を始める動けない秒の合計、Kaiho は合計を
@@ -4898,6 +4908,112 @@ local Config: Config = {
 							Power = 0.6,
 							Reaction = "None",
 							Knockback = 0,
+						},
+					},
+				},
+			},
+			-- アウン（#108。カルマの次の1体。本人の「カルマ1体を遊べる見本にしてから他2人へ」2026-11-02 22:58）。棍棒で、振りは刃物より重い。
+			-- 通常は 払い→返し→叩きつけの3段で、のけぞらせれば続きが止まる。周りを払う大振り（C1）と、体を大きくして叩きつける巨人の一撃
+			-- （NINJAMCP の忍術 A Titan's Blow）を混ぜる。大きい型は当たる前に足元へ予兆を出し、後隙を長く取って反撃の機会を残す
+			Aun = {
+				-- 1段目。右から左へ大きく払う
+				AunHarai = {
+					Maai = 8,
+					Weight = 5,
+					YobiDosa = 0.6,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "AunKaeshi",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 8 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2段目。流れた棍棒を引き戻して左から右へ返す。続きだけで出す（Weight 0）
+				AunKaeshi = {
+					Maai = 10,
+					Weight = 0,
+					YobiDosa = 0.45,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Tsugi = "AunTataki",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 8 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Knockback = 8,
+						},
+					},
+				},
+				-- 3段目。担ぎ上げて前の地面へ叩きつけ、吹き飛ばす。少し離れた相手へも単独で出す（MaaiUchi より遠いとき）。
+				-- 細長い範囲なので、横へ歩いて避ける。後隙 1 秒の間に近づいて反撃できる
+				AunTataki = {
+					Maai = 12,
+					MaaiUchi = 6,
+					Weight = 2,
+					YobiDosa = 0.85,
+					Active = 0.1,
+					Recovery = 1,
+					Fumikomi = 2,
+					Tsuibi = 25,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 12, Width = 7 },
+							Power = 1.7,
+							Reaction = "Knockback",
+							Knockback = 35,
+						},
+					},
+				},
+				-- C1。大きく捻って一周し、周りを吹き飛ばす。予備動作 0.95 秒は、間合い 5 スタッドの相手が見てから円の外（半径 11）へ歩いて出られる長さ。
+				-- 後隙 1.2 秒が反撃の機会。10 秒に1回まで
+				AunSenpu = {
+					Maai = 8,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 0.95,
+					Active = 0.1,
+					Recovery = 1.2,
+					Taeru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 11, Angle = 360, Height = 8 },
+							Power = 1.4,
+							Reaction = "Knockback",
+							Knockback = 40,
+						},
+					},
+				},
+				-- 巨人の一撃。体が倍の大きさになって棍棒を担ぎ上げ、渾身の力で地面を叩く。地面に広がる衝撃が足元の円の中へ当たって打ち上げる。
+				-- 予備動作 2 秒は、攻撃の残り 0.5 秒と反応 0.3 秒の後に、中心の近くからでも円の外（半径 20）へ歩いて出られる長さ（Kata.spec.luau）。
+				-- 大きいまま膝をつく後隙 2.2 秒が大きな反撃の機会で、終わりの 0.5 秒で元の大きさへ戻る。18 秒に1回まで
+				AunKyojin = {
+					Maai = 14,
+					Weight = 2.5,
+					Machi = 18,
+					HajimeMachi = 6,
+					YobiDosa = 2,
+					Active = 0.1,
+					Recovery = 2.2,
+					Taeru = true,
+					Kyojin = { Bai = 2, Nobi = 0.9, Modori = 0.5 },
+					Hits = {
+						{
+							Shape = { Kind = "Sphere", Radius = 20 },
+							Power = 2.4,
+							Reaction = "Launch",
+							Knockback = 55,
+							Mitame = "Shogeki",
 						},
 					},
 				},
