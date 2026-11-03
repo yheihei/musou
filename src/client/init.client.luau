@@ -30,6 +30,7 @@ local KaradaDownController = require(Controllers:WaitForChild("KaradaDownControl
 local MotionController = require(Controllers:WaitForChild("MotionController"))
 local KamaeController = require(Controllers:WaitForChild("KamaeController"))
 local KuchuUdeController = require(Controllers:WaitForChild("KuchuUdeController"))
+local KaradaKaoController = require(Controllers:WaitForChild("KaradaKaoController"))
 local KusariController = require(Controllers:WaitForChild("KusariController"))
 local KyojinController = require(Controllers:WaitForChild("KyojinController"))
 local OmagatokiController = require(Controllers:WaitForChild("OmagatokiController"))
@@ -83,6 +84,8 @@ MotionController.start()
 -- 石舟斎の中段と金鬼の担ぎを、行動のない間に重ねる（#141）
 KamaeController.start()
 KuchuUdeController.start()
+-- 骨の体の顔を少し上げる（本人の 2026-11-03）
+KaradaKaoController.start()
 KusariController.start()
 KyojinController.start()
 OmagatokiController.start()

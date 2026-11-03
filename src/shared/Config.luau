@@ -1224,6 +1224,12 @@ export type AppearanceSection = {
 	BoneDownNeru: number,
 	BoneDownOkiru: number,
 	BoneDownYure: number,
+	BoneKaoAge: {
+		Kakudo: { [string]: number },
+		Neru: number,
+		Tatsu: number,
+		Byo: number,
+	},
 	ShikenKarada: { [string]: string },
 	ShikenKaradaScale: number,
 	BoneKotaiIdo: {
@@ -5790,6 +5796,10 @@ local Config: Config = {
 		BoneDownOkiru = 0.6,
 		-- かける度合いを 0 から 1 まで動かす秒数（一気に変えない）。起き上がり（0.5 秒）の途中で腰が落ちないよう決めた仮の値
 		BoneDownYure = 0.12,
+		-- 骨の体の顔を少し上げる（決まりは KaradaKao。本人の 2026-11-03）。Kakudo はキャラクターごとの上げる角度（度。20 で顔の向きが
+		-- 水平から 10 度下くらい）、Neru と Tatsu は頭の骨の +Y の高さ成分で、Neru 以下は上げず Tatsu 以上は全部上げる、Byo は 0 から 1 まで
+		-- 寄せる秒。カルマと刃だけで試す仮の値
+		BoneKaoAge = { Kakudo = { Karma = 20, Jin = 20 }, Neru = 0.3, Tatsu = 0.6, Byo = 0.15 },
 		-- 試験の上忍と首領（Characters の shiken。人選が決まるまでの仮。#143）の骨の体（決まりは JoninKarada.luau）。
 		-- ShikenKarada は軍ごとに借りる下忍の型紙の ID（同じキャラクターがステージによって別の軍に付くので、軍で決める）。
 		-- ShikenKaradaScale は、下忍の群れに紛れないよう見た目を大きくする倍率（KaradaService.scaleBody）。目安 1.15〜1.25 の
