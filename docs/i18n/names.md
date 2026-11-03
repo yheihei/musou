@@ -4,7 +4,7 @@
 キャラクター・奥義・武器の英名は、NINJAMCP の `get_character` で照合した（2026-10-18）。
 クランの英名は NINJAMCP に無いので、本作の暫定表示にし、状態は未照合のまま残した。
 英名は表示名で、識別子（`Characters.luau` などの ID）とは別物である（ADR 0005）。
-出典の行は `210076b` の時点のもの（拠点の名前は `3ec2748`、`dddeaa4` で足した試験用ステージの拠点の名前は `0697f7a`、`14f76de` で足した試験の上忍4・5と伊賀1・敗北確認は `2787d49`、`54b5fc5` で足した戦場の上忍と首領の名前は `ed76ce1`、`04ffe23` で足したカルマの名前は `04ffe23` の時点。そのあとでずれた行は README の「差分の追跡」）。
+出典の行は `210076b` の時点のもの（拠点の名前は `3ec2748`、`dddeaa4` で足した試験用ステージの拠点の名前は `0697f7a`、`14f76de` で足した試験の上忍4・5と伊賀1・敗北確認は `2787d49`、`54b5fc5` で足した戦場の上忍と首領の名前は `ed76ce1`、`04ffe23` で足したカルマの名前は `04ffe23`、`bfa4fa2` で直した石舟斎の奥義の名前は `bfa4fa2` の時点。そのあとでずれた行は README の「差分の追跡」）。
 列と状態の意味は [README](README.md) にある。
 
 ## キャラクター
@@ -136,7 +136,7 @@
 |---|---|---|---|---|---|---|---|
 | `Ougi.Katon.Name` | 奥義の名前 | 火遁 | Katon | なし | `src/shared/Characters.luau:41` | 訳案 | NINJAMCP #001 の忍術 |
 | `Ougi.PoisonShuriken.Name` | 奥義の名前 | 毒手裏剣 | Poison Shuriken | なし | `src/shared/Characters.luau:42` | 訳案 | NINJAMCP #012 の忍術、識別子は `PoisonShuriken`、推定超過（札の詳細 約94px・14px の2行、英語は2行に折れて武器と合わせて3行） |
-| `Ougi.MutoDori.Name` | 奥義の名前 | 大典太乱舞 | Oodenta Ranbu | なし | `src/shared/Characters.luau:43` | 訳案 | 公式の刀の名前（NINJAMCP #038）から。公式の忍術の無刀取りは奥義に合わないので替えた（本人の 2026-11-03）。識別子は `MutoDori` のまま |
+| `Ougi.MutoDori.Name` | 奥義の名前 | 大典太乱舞 | Oodenta Ranbu | なし | `src/shared/Characters.luau:61`（`bfa4fa2` の時点） | 訳案 | 公式の刀の名前（NINJAMCP #038）から。公式の忍術の無刀取りは奥義に合わないので替えた（本人の 2026-11-03）。識別子は `MutoDori` のまま、推定超過（札の詳細 約94px・14px の2行、英語は約104px で2行に折れて武器と合わせて3行） |
 | `Ougi.Kinton.Name` | 奥義の名前 | 金遁 | Kinton | なし | `src/shared/Characters.luau:44` | 訳案 | NINJAMCP #005 の忍術 |
 
 ## 武器
