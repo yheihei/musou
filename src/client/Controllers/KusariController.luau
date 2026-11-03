@@ -36,11 +36,11 @@ local ATO_BYO = 0.2
 -- 分銅が手の近くにあるとき、手の位置から離していく距離（スタッド）
 local TE_KYORI = 3
 -- 目の光の玉の直径・頭の骨（ATAMA_BONE）から見た両目の真ん中の位置と左右の幅・脈の速さ（回/秒）・色。仮の値で、直径と位置と幅は
--- カルマの型紙の体の目に合わせた（#143。テストプレイで玉を動かして合わせた）。体を替えたら測り直す
-local HITOMI_SIZE = 0.16
+-- カルマの型紙の体の目に合わせた（#143。頭を 0.75 倍にした体は、頭の見かけが前の 0.839 倍なので値も同じ倍率）。体を替えたら測り直す
+local HITOMI_SIZE = 0.134
 local ATAMA_BONE = "Head"
-local HITOMI_ICHI = Vector3.new(-0.06, 0.56, -0.8)
-local HITOMI_YOKO = 0.36
+local HITOMI_ICHI = Vector3.new(-0.05, 0.47, -0.671)
+local HITOMI_YOKO = 0.302
 local HITOMI_MYAKU = 4
 local HITOMI_IRO = Color3.fromRGB(255, 25, 50)
 -- 閃きの光の線の色・横と縦の長さ・根元の幅。視線の根元と先の幅。視線の先の高さ（体の中心から足元まで）

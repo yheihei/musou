@@ -2,7 +2,7 @@
   <Item class="Model" referent="0">
     <Properties>
       <string name="Name">Karma</string>
-      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAABANh6ePwcAAABNZXNoVXJpAhsAAAByYnhhc3NldGlkOi8vNzE4ODU4NzY2MDkwNTAKAAAAVGV4dHVyZVVyaQIcAAAAcmJ4YXNzZXRpZDovLzEyNDgzMjY4MzU0NTYyMQ==</BinaryString>
+      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAADgP9egPwcAAABNZXNoVXJpAhwAAAByYnhhc3NldGlkOi8vMTAxOTE2MTkyNjAzMzE5CgAAAFRleHR1cmVVcmkCHAAAAHJieGFzc2V0aWQ6Ly8xMDEyMjA4ODY5Nzg2OTQ=</BinaryString>
       <Ref name="PrimaryPart">1</Ref>
     </Properties>
     <Item class="Part" referent="1">
@@ -11,7 +11,7 @@
         <bool name="Anchored">true</bool>
         <CoordinateFrame name="CFrame">
           <X>0</X>
-          <Y>85</Y>
+          <Y>76.006744</Y>
           <Z>0</Z>
           <R00>-1</R00>
           <R01>0</R01>
@@ -28,8 +28,8 @@
         <bool name="CanTouch">false</bool>
         <Vector3 name="size">
           <X>157.99835</X>
-          <Y>170</Y>
-          <Z>74.91412</Z>
+          <Y>152.01347</Y>
+          <Z>56.19995</Z>
         </Vector3>
         <float name="Transparency">1</float>
       </Properties>
@@ -38,8 +38,8 @@
           <string name="Name">Hips</string>
           <CoordinateFrame name="CFrame">
             <X>0.7334595</X>
-            <Y>-29.486816</Y>
-            <Z>-4.188904</Z>
+            <Y>-20.493546</Y>
+            <Z>-4.0508575</Z>
             <R00>0.9998627</R00>
             <R01>0.012268066</R01>
             <R02>0.011276245</R02>
@@ -146,7 +146,7 @@
                       <string name="Name">head_end</string>
                       <CoordinateFrame name="CFrame">
                         <X>-0</X>
-                        <Y>59.61693</Y>
+                        <Y>44.712692</Y>
                         <Z>-0</Z>
                         <R00>1</R00>
                         <R01>-0</R01>
@@ -164,9 +164,9 @@
                     <Properties>
                       <string name="Name">headfront</string>
                       <CoordinateFrame name="CFrame">
-                        <X>-0.85787964</X>
-                        <Y>1.4817963</Y>
-                        <Z>-27.296295</Z>
+                        <X>-0.64341736</X>
+                        <Y>1.1113434</Y>
+                        <Z>-20.472214</Z>
                         <R00>-0.9989624</R00>
                         <R01>-0.03137207</R01>
                         <R02>-0.033096313</R02>
@@ -221,7 +221,7 @@
                     <Properties>
                       <string name="Name">LeftForeArm</string>
                       <CoordinateFrame name="CFrame">
-                        <X>0</X>
+                        <X>0.000015258789</X>
                         <Y>17.318054</Y>
                         <Z>0</Z>
                         <R00>0.94963074</R00>
@@ -376,7 +376,7 @@
               <Properties>
                 <string name="Name">LeftFoot</string>
                 <CoordinateFrame name="CFrame">
-                  <X>0</X>
+                  <X>-0</X>
                   <Y>20.292786</Y>
                   <Z>-0</Z>
                   <R00>0.6846771</R00>
