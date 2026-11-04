@@ -27,23 +27,20 @@ test(
 	end
 )
 
-test(
-	"寝姿はカルマ・アウン・アトザの型紙だけ決め、ほかの型紙と R15 の体は既定のまま",
-	function()
-		for _, karada in { "Karma", "Aun", "Atoza" } do
-			local takasa, katamuki = JoninKarada.neOf(karada)
-			-- 今までの高さ 1 より低く、地面に沈めない。頭の側が下がる小さな傾き
-			expect((takasa :: number) > 0.3 and (takasa :: number) < 1).toBe(true)
-			expect((katamuki :: number) > 0 and (katamuki :: number) < 15).toBe(true)
-		end
-		local takasa, katamuki = JoninKarada.neOf("Hayate")
-		expect(takasa).toBe(nil)
-		expect(katamuki).toBe(nil)
-		takasa, katamuki = JoninKarada.neOf(nil)
-		expect(takasa).toBe(nil)
-		expect(katamuki).toBe(nil)
+test("寝姿は決めた型紙だけ値を持ち、ほかの型紙と R15 の体は既定のまま", function()
+	for _, karada in { "Karma", "Aun", "Atoza", "Hayate", "GeninIga", "GeninFuma" } do
+		local takasa, katamuki = JoninKarada.neOf(karada)
+		-- 今までの高さ 1 より低く、地面に沈めない。頭の側が下がる小さな傾き
+		expect((takasa :: number) > 0.3 and (takasa :: number) < 1).toBe(true)
+		expect((katamuki :: number) > 0 and (katamuki :: number) < 15).toBe(true)
 	end
-)
+	local takasa, katamuki = JoninKarada.neOf("Jin")
+	expect(takasa).toBe(nil)
+	expect(katamuki).toBe(nil)
+	takasa, katamuki = JoninKarada.neOf(nil)
+	expect(takasa).toBe(nil)
+	expect(katamuki).toBe(nil)
+end)
 
 test(
 	"姿勢の遷移の高さは両端で向きに合い、倒れるときは遅く、起きるときは早く進む",
