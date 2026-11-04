@@ -323,7 +323,7 @@ function Hikei.fusokuTextOf(fusoku: Fusoku): string
 	if fusoku == "Oboe" then
 		return "覚えた秘計がないので、秘計なしで出撃します"
 	end
-	return "持ち込める秘計がありません。ほかのメンバーの選択を調整できます"
+	return "覚えた秘計がほかのメンバーに渡り、秘計なしで出撃します。選び直すと調整できます"
 end
 
 -- 空の使用記録。ステージの開始ごとに作り直す
