@@ -31,7 +31,7 @@ test("試験用ステージでは、部隊を率いる上忍3人と両軍の首�
 end)
 
 test(
-	"伊賀1・敗北確認では敵軍の上忍4人と首領1人が重ならずに出て、伊賀第1ステージは上忍2人と首領1人のまま",
+	"伊賀1・敗北確認では敵軍の上忍4人と首領1人が重ならずに出て、伊賀第1ステージは上忍3人と首領1人",
 	function()
 		-- 敵軍の上忍と首領の ID を顔ぶれの順に返す。両軍を通して ID が重ならないことも確かめる
 		local function tekigunOf(stageId: string): ({ string }, { string })
@@ -56,7 +56,7 @@ test(
 		expect(jonin).toEqual({ "ShikenJonin1", "ShikenJonin2", "ShikenJonin4", "ShikenJonin5" })
 		expect(shuryo).toEqual({ "ShikenShuryo" })
 		jonin, shuryo = tekigunOf("Iga1")
-		expect(jonin).toEqual({ "Aun", "Karma" })
+		expect(jonin).toEqual({ "Aun", "Karma", "ShikenJonin4" })
 		expect(shuryo).toEqual({ "Atoza" })
 	end
 )
@@ -367,8 +367,15 @@ test(
 			end
 			namesOf[stageId] = names
 		end
-		local iga1 =
-			{ "味方将3", "敵将 アウン", "敵将 カルマ", "味方首領 ハヤテ", "敵首領 アトザ" }
+		local iga1 = {
+			"味方将3",
+			"味方将6",
+			"敵将 アウン",
+			"敵将 カルマ",
+			"敵将4",
+			"味方首領 ハヤテ",
+			"敵首領 アトザ",
+		}
 		expect(namesOf.Iga1).toEqual(iga1)
 		expect(namesOf.Iga1Gundan).toEqual(iga1)
 		expect(namesOf.Test).toEqual({ "味方将3", "敵将1", "敵将2", "味方首領 ハヤテ", "敵首領" })

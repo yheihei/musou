@@ -166,12 +166,14 @@ test(
 		-- 戦況の台詞は伊賀第1ステージの表を引く
 		expect(haiboku.senkyoSerifu).toBe("Iga1")
 		expect(iga1.senkyoSerifu).toBe(nil)
-		-- NPC は伊賀第1ステージの NPC（カルマの枠は試験の上忍2のまま）に、足した敵軍の上忍2人を加えたもの
+		-- NPC は伊賀第1ステージの NPC（カルマの枠は試験の上忍2のまま）から左に足した味方の上忍を除き、足した敵軍の上忍を加えたもの
 		for _, id in iga1.npcs do
-			local kawari = if id == "Karma" then "ShikenJonin2" elseif id == "Aun" then "ShikenJonin1" else id
-			expect(table.find(haiboku.npcs, kawari) ~= nil).toBe(true)
+			if id ~= "ShikenJonin6" then
+				local kawari = if id == "Karma" then "ShikenJonin2" elseif id == "Aun" then "ShikenJonin1" else id
+				expect(table.find(haiboku.npcs, kawari) ~= nil).toBe(true)
+			end
 		end
-		expect(#haiboku.npcs).toBe(#iga1.npcs + 2)
+		expect(#haiboku.npcs).toBe(5)
 		expect(table.find(haiboku.npcs, "ShikenJonin4") ~= nil).toBe(true)
 		expect(table.find(haiboku.npcs, "ShikenJonin5") ~= nil).toBe(true)
 		local shiken = {}

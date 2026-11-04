@@ -77,7 +77,7 @@ local definitions: { [string]: Stage } = {
 			tekigun = "Atoza",
 		},
 		-- カルマを遊べる1体にしてからアウンへ（#108 の PM判断 2026-11-02 23:00）。ほかの上忍は人選の確定（#14）まで試験の上忍のまま
-		npcs = { "Aun", "Karma", "ShikenJonin3" },
+		npcs = { "Aun", "Karma", "ShikenJonin3", "ShikenJonin4", "ShikenJonin6" },
 		kukaku = "Iga1",
 		eventScenes = {},
 		-- 道の障壁は、本人の「とりあえず既定ONにしてみてよ。テストするから」（2026-10-21）で入にした（#129）。
@@ -126,7 +126,7 @@ local definitions: { [string]: Stage } = {
 			mikatagun = "Hayate",
 			tekigun = "Atoza",
 		},
-		npcs = { "Aun", "Karma", "ShikenJonin3" },
+		npcs = { "Aun", "Karma", "ShikenJonin3", "ShikenJonin4", "ShikenJonin6" },
 		kukaku = "Iga1",
 		eventScenes = {},
 		shiken = true,

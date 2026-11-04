@@ -939,6 +939,9 @@ test(
 			FumaHonjin = "Teki3",
 			Gakeshita = "Teki4",
 			Kawakami = "Teki5",
+			Gakeue = "Teki7",
+			Chufuku = "Teki8",
+			Suigen = "Teki9",
 		})
 		expect(Haichi.shozokuButaiOf((Haichi.get("Test") :: Haichi.Haichi).butai)).toEqual({
 			MikataHonjin = "Mikata2",
@@ -1000,15 +1003,15 @@ test(
 		local function kyotenOf(gundan: string): KaishiHoju
 			return { heisu = mokuhyo, gundan = gundan, mae = yobihei, ato = yobihei - mokuhyo }
 		end
-		-- 伊賀1: 門前（味方将3の部隊 Mikata1 30 が始まる）・竹林・川辺の 3 か所で 10 ずつ、各拠点の守備の軍団の予備兵 90 → 80。
-		-- 前の決まりでは門前は Mikata1 が去るまで作らなかった（去った後に同じ 10 を使う）
+		-- 伊賀1: 門前（味方将3の部隊 Mikata1 が始まる）・竹林（味方将6の部隊 Mikata3 が始まる）・川辺の 3 か所で 10 ずつ、各拠点の守備の
+		-- 軍団の予備兵 90 → 80。前の決まりでは門前と竹林は部隊が去るまで作らなかった（去った後に同じ 10 を使う）
 		local ima, mae = kaishiHojuOf("Iga1")
 		expect(ima).toEqual({
 			Monzen = kyotenOf("ShubiMonzen"),
 			Chikurin = kyotenOf("ShubiChikurin"),
 			Kawabe = kyotenOf("ShubiKawabe"),
 		})
-		expect(mae).toEqual({ Chikurin = mokuhyo, Kawabe = mokuhyo })
+		expect(mae).toEqual({ Kawabe = mokuhyo })
 		-- 試験用ステージ: 西（Mikata1 が始まる）・中央（敵将1の部隊 Teki1 が始まる）で 10 ずつ。前の決まりでは開始の直後は 0
 		ima, mae = kaishiHojuOf("Test")
 		expect(ima).toEqual({ Nishi = kyotenOf("ShubiNishi"), Chuo = kyotenOf("ShubiChuo") })
@@ -1022,8 +1025,17 @@ test(
 			Fumoto = kyotenOf("ShubiFumoto"),
 			Gakeshita = kyotenOf("ShubiGakeshita"),
 			Kawakami = kyotenOf("ShubiKawakami"),
+			Gakeue = kyotenOf("ShubiGakeue"),
+			Chufuku = kyotenOf("ShubiChufuku"),
+			Suigen = kyotenOf("ShubiSuigen"),
 		})
-		expect(mae).toEqual({ Chikurin = mokuhyo, Kawabe = mokuhyo })
+		expect(mae).toEqual({
+			Chikurin = mokuhyo,
+			Kawabe = mokuhyo,
+			Gakeue = mokuhyo,
+			Chufuku = mokuhyo,
+			Suigen = mokuhyo,
+		})
 	end
 )
 
@@ -1128,13 +1140,13 @@ test(
 )
 
 test(
-	"伊賀1の敵軍の守備は倍率（#134 の PM判断 2026-10-24）で守備の上限より多い 45・60 から始まり、上限で切り落とさず、"
+	"伊賀1の敵軍の守備は倍率と将の増量で守備の上限より多い 45・90 から始まり、上限で切り落とさず、"
 		.. "欠員の補充は目標の 10 まで（崖下の Teki4 と風魔の本陣の Teki3）",
 	function()
 		local state = (Gundan.forStage("Iga1")) :: Gundan.State
 		local cases: { { kyoten: string, honjin: boolean, butai: string, shoki: number } } = {
 			{ kyoten = "Gakeshita", honjin = false, butai = "Teki4", shoki = 45 },
-			{ kyoten = "FumaHonjin", honjin = true, butai = "Teki3", shoki = 60 },
+			{ kyoten = "FumaHonjin", honjin = true, butai = "Teki3", shoki = 90 },
 		}
 		for _, case in cases do
 			local heisu = Haichi.heisuOf("Iga1", case.butai) :: number

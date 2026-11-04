@@ -181,11 +181,16 @@ test(
 		expect(rows).toEqual({
 			Mikata1 = { "Mikatagun", "Jonin", "ShikenJonin3", "-" },
 			Mikata2 = { "Mikatagun", "Shuryo", "Hayate", "IgaHonjin" },
+			Mikata3 = { "Mikatagun", "Jonin", "ShikenJonin6", "-" },
 			Teki1 = { "Tekigun", "Jonin", "Aun", "-" },
 			Teki2 = { "Tekigun", "Jonin", "Karma", "-" },
 			Teki3 = { "Tekigun", "Shuryo", "Atoza", "FumaHonjin" },
 			Teki4 = { "Tekigun", "Shubi", "-", "Gakeshita" },
 			Teki5 = { "Tekigun", "Shubi", "-", "Kawakami" },
+			Teki6 = { "Tekigun", "Jonin", "ShikenJonin4", "-" },
+			Teki7 = { "Tekigun", "Shubi", "-", "Gakeue" },
+			Teki8 = { "Tekigun", "Shubi", "-", "Chufuku" },
+			Teki9 = { "Tekigun", "Shubi", "-", "Suigen" },
 			ShubiMonzen = { "Mikatagun", "Shubi", "-", "Monzen" },
 			ShubiChikurin = { "Mikatagun", "Shubi", "-", "Chikurin" },
 			ShubiKawabe = { "Mikatagun", "Shubi", "-", "Kawabe" },
@@ -248,42 +253,48 @@ local function uchiwakeOf(state: Gundan.State): { [string]: { haichi: number, yo
 end
 
 test(
-	"伊賀1の開始時の帳簿は敵軍だけ 1.5 倍（#134 の PM判断 2026-10-24）: 敵軍は配置 240・予備 615 の 855（Teki1・2・4・5 は 45・90、"
-		.. "Teki3 は 60・120、峠のふもとの部隊の無い守備は 0・135）で、味方軍は配置 70・予備 410 の 480 のまま",
+	"伊賀1の開始時の帳簿（#117 の PM判断 2026-11-04 09:02）: 敵軍は配置 519・予備 1173 の 1692（将の部隊 Teki1・2・6 は 68・136、"
+		.. "首領の配下 Teki3 は 90・180、将のいない守備 Teki4・5・7・8・9 は 45・90、峠のふもとの部隊の無い守備は 0・135）で、味方軍は"
+		.. "配置 120・予備 510 の 630（将の部隊 36・72、首領の配下 48・96、部隊の無い守備は 0・90）",
 	function()
 		local state, problems = Gundan.forStage("Iga1", PARAMS)
 		expect(problems).toEqual({})
 		assert(state, "伊賀1の帳簿が作れない")
 		expect(rowsOf(state)).toEqual({
-			Mikata1 = { "Mikatagun", "Jonin", "ShikenJonin3", "-", 30, 60 },
-			Mikata2 = { "Mikatagun", "Shuryo", "Hayate", "IgaHonjin", 40, 80 },
-			Teki1 = { "Tekigun", "Jonin", "Aun", "-", 45, 90 },
-			Teki2 = { "Tekigun", "Jonin", "Karma", "-", 45, 90 },
-			Teki3 = { "Tekigun", "Shuryo", "Atoza", "FumaHonjin", 60, 120 },
+			Mikata1 = { "Mikatagun", "Jonin", "ShikenJonin3", "-", 36, 72 },
+			Mikata2 = { "Mikatagun", "Shuryo", "Hayate", "IgaHonjin", 48, 96 },
+			Mikata3 = { "Mikatagun", "Jonin", "ShikenJonin6", "-", 36, 72 },
+			Teki1 = { "Tekigun", "Jonin", "Aun", "-", 68, 136 },
+			Teki2 = { "Tekigun", "Jonin", "Karma", "-", 68, 136 },
+			Teki3 = { "Tekigun", "Shuryo", "Atoza", "FumaHonjin", 90, 180 },
 			Teki4 = { "Tekigun", "Shubi", "-", "Gakeshita", 45, 90 },
 			Teki5 = { "Tekigun", "Shubi", "-", "Kawakami", 45, 90 },
+			Teki6 = { "Tekigun", "Jonin", "ShikenJonin4", "-", 68, 136 },
+			Teki7 = { "Tekigun", "Shubi", "-", "Gakeue", 45, 90 },
+			Teki8 = { "Tekigun", "Shubi", "-", "Chufuku", 45, 90 },
+			Teki9 = { "Tekigun", "Shubi", "-", "Suigen", 45, 90 },
 			ShubiMonzen = { "Mikatagun", "Shubi", "-", "Monzen", 0, 90 },
 			ShubiChikurin = { "Mikatagun", "Shubi", "-", "Chikurin", 0, 90 },
 			ShubiKawabe = { "Mikatagun", "Shubi", "-", "Kawabe", 0, 90 },
 			ShubiFumoto = { "Tekigun", "Shubi", "-", "Fumoto", 0, 135 },
 		})
 		expect(uchiwakeOf(state)).toEqual({
-			Mikatagun = { haichi = 70, yobihei = 410 },
-			Tekigun = { haichi = 240, yobihei = 615 },
+			Mikatagun = { haichi = 120, yobihei = 510 },
+			Tekigun = { haichi = 519, yobihei = 1173 },
 		})
-		expect(totalsOf(state)).toEqual({ 480, 855 })
-		expect(Gundan.shokiOf(state, "Mikatagun")).toBe(480)
-		expect(Gundan.shokiOf(state, "Tekigun")).toBe(855)
-		expect(Gundan.saText(Gundan.saOf(state))).toBe("-375")
-		-- 倍率を掛ける前（同じ構成の伊賀1・軍団の帳簿）の敵軍 570 のちょうど 1.5 倍で、味方軍は同じ
+		expect(totalsOf(state)).toEqual({ 630, 1692 })
+		expect(Gundan.shokiOf(state, "Mikatagun")).toBe(630)
+		expect(Gundan.shokiOf(state, "Tekigun")).toBe(1692)
+		expect(Gundan.saText(Gundan.saOf(state))).toBe("-1062")
+		-- 倍率を掛ける前（同じ構成の伊賀1・軍団の帳簿）の敵軍は 1125 で、将の部隊の 67.5 を 68 に丸めた分だけ 1.5 倍より多い。味方軍は同じ
 		local mae = Gundan.forStage("Iga1Gundan", PARAMS) :: Gundan.State
-		expect(Gundan.soheiryokuOf(state, "Tekigun")).toBe(Gundan.soheiryokuOf(mae, "Tekigun") * 1.5)
+		expect(Gundan.soheiryokuOf(mae, "Tekigun")).toBe(1125)
 		expect(rowsOf(state).Mikata1).toEqual(rowsOf(mae).Mikata1)
 		expect(rowsOf(state).Mikata2).toEqual(rowsOf(mae).Mikata2)
 		-- 上忍の軍団の定員（増援が目指す数）は新しい開始時の兵数。部隊の無い守備の軍団は守備の上限のまま
-		expect(getOf(state, "Teki1").saihenMax).toBe(45)
-		expect(getOf(state, "Teki2").saihenMax).toBe(45)
-		expect(getOf(state, "Mikata1").saihenMax).toBe(30)
+		expect(getOf(state, "Teki1").saihenMax).toBe(68)
+		expect(getOf(state, "Teki2").saihenMax).toBe(68)
+		expect(getOf(state, "Mikata1").saihenMax).toBe(36)
 		expect(getOf(state, "ShubiFumoto").saihenMax).toBe(Config.Kyoten.Shubi.Kyoten)
 		-- 配置（戦場の部隊の兵数。ButaiService も Haichi.heisuOf で作る）と帳簿が合う
 		local actual: { [string]: number } = {}
@@ -314,9 +325,12 @@ test(
 			ShubiFumoto = { "Tekigun", "Shubi", "-", "Fumoto", 0, 90 },
 			ShubiGakeshita = { "Tekigun", "Shubi", "-", "Gakeshita", 0, 90 },
 			ShubiKawakami = { "Tekigun", "Shubi", "-", "Kawakami", 0, 90 },
+			ShubiGakeue = { "Tekigun", "Shubi", "-", "Gakeue", 0, 90 },
+			ShubiChufuku = { "Tekigun", "Shubi", "-", "Chufuku", 0, 90 },
+			ShubiSuigen = { "Tekigun", "Shubi", "-", "Suigen", 0, 90 },
 		})
-		-- 敵軍は上忍4人の軍団と首領の軍団と守備の軍団3つ。味方軍は伊賀1と同じ
-		expect(totalsOf(state)).toEqual({ 480, 750 })
+		-- 敵軍は上忍4人の軍団と首領の軍団と守備の軍団6つ。味方軍は将2人だけの前の構成（通常の伊賀1の #117 の増量を受けない）
+		expect(totalsOf(state)).toEqual({ 480, 1020 })
 		-- 首領の伏兵は首領の軍団から、試験の上忍4・5の軍団はそれぞれの上忍が率いる
 		expect((Gundan.fukuheiGundanOf(state, "Tekigun", "ShikenShuryo") :: Gundan.Gundan).id).toBe("Teki3")
 		expect((Gundan.ofJonin(state, "ShikenJonin4") :: Gundan.Gundan).butai).toBe("Teki4")
@@ -1535,33 +1549,38 @@ test(
 
 test(
 	"伊賀1・軍団の帳簿の開始時の帳簿は、伊賀1の敵軍の倍率（#134 の PM判断 2026-10-24）を掛けない前の値のまま"
-		.. "（味方軍 480・敵軍 570・差 -90）で、味方軍は通常の伊賀1と同じ",
+		.. "（味方軍 630・敵軍 1125・差 -495）で、味方軍は通常の伊賀1と同じ",
 	function()
 		local iga1 = Gundan.forStage("Iga1", PARAMS) :: Gundan.State
 		local state, problems = Gundan.forStage("Iga1Gundan", PARAMS)
 		expect(problems).toEqual({})
 		local gundan = state :: Gundan.State
-		expect(totalsOf(gundan)).toEqual({ 480, 570 })
+		expect(totalsOf(gundan)).toEqual({ 630, 1125 })
 		expect(Gundan.soheiryokuOf(gundan, "Mikatagun")).toBe(Gundan.soheiryokuOf(iga1, "Mikatagun"))
-		expect(Gundan.saText(Gundan.saOf(gundan))).toBe("-90")
+		expect(Gundan.saText(Gundan.saOf(gundan))).toBe("-495")
 		expect(rowsOf(gundan)).toEqual({
-			Mikata1 = { "Mikatagun", "Jonin", "ShikenJonin3", "-", 30, 60 },
-			Mikata2 = { "Mikatagun", "Shuryo", "Hayate", "IgaHonjin", 40, 80 },
-			Teki1 = { "Tekigun", "Jonin", "Aun", "-", 30, 60 },
-			Teki2 = { "Tekigun", "Jonin", "Karma", "-", 30, 60 },
-			Teki3 = { "Tekigun", "Shuryo", "Atoza", "FumaHonjin", 40, 80 },
+			Mikata1 = { "Mikatagun", "Jonin", "ShikenJonin3", "-", 36, 72 },
+			Mikata2 = { "Mikatagun", "Shuryo", "Hayate", "IgaHonjin", 48, 96 },
+			Mikata3 = { "Mikatagun", "Jonin", "ShikenJonin6", "-", 36, 72 },
+			Teki1 = { "Tekigun", "Jonin", "Aun", "-", 45, 90 },
+			Teki2 = { "Tekigun", "Jonin", "Karma", "-", 45, 90 },
+			Teki3 = { "Tekigun", "Shuryo", "Atoza", "FumaHonjin", 60, 120 },
 			Teki4 = { "Tekigun", "Shubi", "-", "Gakeshita", 30, 60 },
 			Teki5 = { "Tekigun", "Shubi", "-", "Kawakami", 30, 60 },
+			Teki6 = { "Tekigun", "Jonin", "ShikenJonin4", "-", 45, 90 },
+			Teki7 = { "Tekigun", "Shubi", "-", "Gakeue", 30, 60 },
+			Teki8 = { "Tekigun", "Shubi", "-", "Chufuku", 30, 60 },
+			Teki9 = { "Tekigun", "Shubi", "-", "Suigen", 30, 60 },
 			ShubiMonzen = { "Mikatagun", "Shubi", "-", "Monzen", 0, 90 },
 			ShubiChikurin = { "Mikatagun", "Shubi", "-", "Chikurin", 0, 90 },
 			ShubiKawabe = { "Mikatagun", "Shubi", "-", "Kawabe", 0, 90 },
 			ShubiFumoto = { "Tekigun", "Shubi", "-", "Fumoto", 0, 90 },
 		})
 		expect(uchiwakeOf(gundan)).toEqual({
-			Mikatagun = { haichi = 70, yobihei = 410 },
-			Tekigun = { haichi = 160, yobihei = 410 },
+			Mikatagun = { haichi = 120, yobihei = 510 },
+			Tekigun = { haichi = 345, yobihei = 780 },
 		})
-		expect(getOf(gundan, "Teki1").saihenMax).toBe(30)
+		expect(getOf(gundan, "Teki1").saihenMax).toBe(45)
 		expectKensaOk(gundan)
 	end
 )
@@ -1593,36 +1612,36 @@ test(
 			return Gundan.soheiryokuOf(state, "Tekigun")
 		end
 		-- 損耗（交戦で 20 減る）
-		expect(Gundan.douki(state, "Teki1", 10)).toBe(20)
-		expect(tekigun()).toBe(550)
+		expect(Gundan.douki(state, "Teki1", 25)).toBe(20)
+		expect(tekigun()).toBe(1105)
 		-- 部隊喪失で、補充へ帰らずに増援（#181 の PM判断 2026-10-23 00:38）
-		expect(Gundan.douki(state, "Teki1", 0)).toBe(10)
+		expect(Gundan.douki(state, "Teki1", 0)).toBe(25)
 		expect(Gundan.removeButai(state, "Teki1", "Haiso")).toBe(0)
 		expect(gundan.jotai).toBe("Zoen")
-		expect(tekigun()).toBe(540)
-		-- 増援を 5 ずつ出して合流させ、定員の 30 まで立て直す。増援では総兵力は変わらない
+		expect(tekigun()).toBe(1080)
+		-- 増援を 5 ずつ出して合流させ、定員の 45 まで立て直す。増援では総兵力は変わらない
 		local bin = 0
 		while Gundan.genzaiheiOf(gundan) < gundan.saihenMax do
 			bin += 1
 			local zoenId = `Teki1Zoen{bin}`
 			expect(Gundan.zoen(state, "Teki1", zoenId, 5)).toBe(5)
-			expect(tekigun()).toBe(540)
+			expect(tekigun()).toBe(1080)
 			expect(Gundan.gouryu(state, zoenId) ~= nil).toBe(true)
 		end
-		expect(bin).toBe(6)
+		expect(bin).toBe(9)
 		expect(gundan.jotai).toBe("Kenzai")
-		expect(gundan.heisu).toEqual({ Teki1 = 30 })
-		expect(gundan.yobihei).toBe(30)
-		expect(tekigun()).toBe(540)
-		-- 撃破で再起待ち（部隊 30 は上忍なしで残る）
+		expect(gundan.heisu).toEqual({ Teki1 = 45 })
+		expect(gundan.yobihei).toBe(45)
+		expect(tekigun()).toBe(1080)
+		-- 撃破で再起待ち（部隊 45 は上忍なしで残る）
 		local jotai, counted = Gundan.gekiha(state, "Teki1", 100)
 		expect(jotai).toBe("Saikimachi")
 		expect(counted).toBe(true)
 		-- 再起で予備兵から 10 の損耗
 		expect(Gundan.saiki(state, "Teki1", "Fumoto", 145, nil, PARAMS)).toBe(0.5)
-		expect(tekigun()).toBe(530)
+		expect(tekigun()).toBe(1070)
 		-- 再起先で再編せず、増援で進む（#181 の PM判断 2026-10-23 20:00）。増援の合流で作る部隊は旧部隊と別の部隊で、
-		-- 予備兵の 20 が尽きたところで健在のまま止まる
+		-- 予備兵の 35 が尽きたところで健在のまま止まる
 		expect(gundan.jotai).toBe("Zoen")
 		local created: { string } = {}
 		while gundan.yobihei > 0 do
@@ -1633,23 +1652,23 @@ test(
 			if move.created then
 				table.insert(created, move.butai)
 			end
-			expect(tekigun()).toBe(530)
+			expect(tekigun()).toBe(1070)
 		end
 		expect(created).toEqual({ "Teki1Saihen1" })
 		expect(gundan.jotai).toBe("Kenzai")
-		expect(gundan.heisu).toEqual({ Teki1 = 30, Teki1Saihen1 = 20 })
+		expect(gundan.heisu).toEqual({ Teki1 = 45, Teki1Saihen1 = 35 })
 		expect(gundan.yobihei).toBe(0)
-		expect(tekigun()).toBe(530)
+		expect(tekigun()).toBe(1070)
 		-- 両方の部隊が尽き、予備兵も無いので上忍は突撃に移る。突撃の上忍が倒れたら退場
-		expect(Gundan.douki(state, "Teki1", 0)).toBe(30)
+		expect(Gundan.douki(state, "Teki1", 0)).toBe(45)
 		expect(Gundan.removeButai(state, "Teki1", "Haiso")).toBe(0)
-		expect(Gundan.douki(state, "Teki1Saihen1", 0)).toBe(20)
+		expect(Gundan.douki(state, "Teki1Saihen1", 0)).toBe(35)
 		expect(Gundan.removeButai(state, "Teki1Saihen1", "Haiso")).toBe(0)
 		expect(gundan.jotai).toBe("Totsugeki")
 		expect(Gundan.gekiha(state, "Teki1", 300)).toBe("Taijo")
-		expect(tekigun()).toBe(480)
-		expect(gundan.sonmo).toEqual({ Sento = 80, Haiso = 0, Kanraku = 0, Saiki = 10 })
-		expect(Gundan.sonmoOf(gundan)).toBe(90)
+		expect(tekigun()).toBe(990)
+		expect(gundan.sonmo).toEqual({ Sento = 125, Haiso = 0, Kanraku = 0, Saiki = 10 })
+		expect(Gundan.sonmoOf(gundan)).toBe(135)
 		expectKensaOk(state)
 	end
 )

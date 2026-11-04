@@ -111,10 +111,11 @@ Haichi.hoshinList = { "Koryaku", "Boei", "Kyuen" } :: { Hoshin }
 
 local definitions: { [string]: Haichi } = {
 	-- 伊賀第1ステージの仮版（#179）。正式な地形・人選（#37・#14）の前に、平らな床の区画で出撃から勝利まで通すための構成。
-	-- 両軍に本陣1つと通常拠点3つ（計8）を置き、開始時に両軍の兵站線はすべてつながる。拠点の位置と道筋は配置図
+	-- 味方軍に本陣1つと通常拠点3つ、敵軍に本陣1つと通常拠点6つ（左・中央・右の筋に2つずつ。計11）を置き、開始時に両軍の兵站線は
+	-- すべてつながる（#117 の PM判断 2026-11-04 09:02。敵の後ろの3つと左の両将を足した）。拠点の位置と道筋は配置図
 	-- （docs/map/iga-1.md の「仮版」）に沿って、プレースの目印（tools/place/iga1_kari.luau で置く）に持つ。
-	-- 配役は試験用ステージの上忍と首領を流用する（人選の確定ではない）。敵軍は峠のふもとに攻略と防衛の上忍を置き、
-	-- 崖下と川上と本陣は上忍のいない守備で守る。味方軍は門前から攻め上がる1部隊と本陣の守備だけで、
+	-- 配役は試験用ステージの上忍と首領を流用する（人選の確定ではない）。敵軍は峠のふもとに攻略と防衛の上忍、崖下に防衛の上忍を置き、
+	-- ほかの拠点と本陣は上忍のいない守備で守る。味方軍は門前と竹林から攻め上がる2部隊と本陣の守備で、
 	-- 通常拠点の守備は補充（Kyoten 節の Shubi）で増える。敵軍の上忍と首領は秘計を持ち込まない（#135 の PM判断 10/20 朝。
 	-- 敵の秘計は、伊賀1・敗北確認（Iga1Haiboku）の持ち込みで確かめる）
 	Iga1 = {
@@ -127,6 +128,9 @@ local definitions: { [string]: Haichi } = {
 			{ id = "Fumoto", honjin = false, gun = "Tekigun", name = "峠のふもと" },
 			{ id = "Gakeshita", honjin = false, gun = "Tekigun", name = "崖下" },
 			{ id = "Kawakami", honjin = false, gun = "Tekigun", name = "川上" },
+			{ id = "Gakeue", honjin = false, gun = "Tekigun", name = "崖上" },
+			{ id = "Chufuku", honjin = false, gun = "Tekigun", name = "峠の中腹" },
+			{ id = "Suigen", honjin = false, gun = "Tekigun", name = "水源" },
 			{ id = "FumaHonjin", honjin = true, gun = "Tekigun", name = "風魔の本陣" },
 		},
 		tsunagari = {
@@ -137,13 +141,18 @@ local definitions: { [string]: Haichi } = {
 			{ kyotenA = "Kawabe", kyotenB = "Fumoto" },
 			{ kyotenA = "Chikurin", kyotenB = "Gakeshita" },
 			{ kyotenA = "Kawabe", kyotenB = "Kawakami" },
-			{ kyotenA = "Fumoto", kyotenB = "FumaHonjin" },
-			{ kyotenA = "Gakeshita", kyotenB = "FumaHonjin" },
-			{ kyotenA = "Kawakami", kyotenB = "FumaHonjin" },
+			{ kyotenA = "Gakeshita", kyotenB = "Gakeue" },
+			{ kyotenA = "Fumoto", kyotenB = "Chufuku" },
+			{ kyotenA = "Kawakami", kyotenB = "Suigen" },
+			{ kyotenA = "Gakeue", kyotenB = "FumaHonjin" },
+			{ kyotenA = "Chufuku", kyotenB = "FumaHonjin" },
+			{ kyotenA = "Suigen", kyotenB = "FumaHonjin" },
 		},
 		butai = {
 			{ id = "Mikata1", gun = "Mikatagun", jonin = "ShikenJonin3", hoshin = "Koryaku", kyoten = "Monzen" },
 			{ id = "Mikata2", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "IgaHonjin" },
+			-- 左に足した味方の将（仮配役。人選は #14）。道のりが一番近い崖下へ向かい、左で Teki6 とぶつかる
+			{ id = "Mikata3", gun = "Mikatagun", jonin = "ShikenJonin6", hoshin = "Koryaku", kyoten = "Chikurin" },
 			-- アウン（#108）。攻略で川辺へ向かう（台本の B06 の門前には届かない。docs/story/iga-1.md）
 			{ id = "Teki1", gun = "Tekigun", jonin = "Aun", hoshin = "Koryaku", kyoten = "Fumoto" },
 			-- カルマ（#108）。峠のふもとの守りなので、前線で必ず会う
@@ -151,6 +160,11 @@ local definitions: { [string]: Haichi } = {
 			{ id = "Teki3", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "FumaHonjin" },
 			{ id = "Teki4", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Gakeshita" },
 			{ id = "Teki5", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Kawakami" },
+			-- 左に足した敵の将（仮配役。人選は #14）。崖下を守る。崖下の所属の拠点兵は先に書いた Teki4 のまま
+			{ id = "Teki6", gun = "Tekigun", jonin = "ShikenJonin4", hoshin = "Boei", kyoten = "Gakeshita" },
+			{ id = "Teki7", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Gakeue" },
+			{ id = "Teki8", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Chufuku" },
+			{ id = "Teki9", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Suigen" },
 		},
 	},
 	-- 試験用ステージ。南に味方軍の本陣、北に敵軍の本陣を置き、中央・東・西に通常拠点を置く。
@@ -262,8 +276,10 @@ local definitions: { [string]: Haichi } = {
 	},
 }
 
--- 伊賀1・敗北確認（#134）。伊賀第1ステージの仮版と同じ区画の目印を使うので、拠点とつながりは仮版の表をそのまま引く。
--- 部隊の顔ぶれと兵数は仮版と同じで、上忍のいない守備だった崖下（Teki4）と川上（Teki5）に試験の上忍4・5を率いさせ、
+-- 伊賀1・敗北確認（#134）。伊賀第1ステージの仮版と同じ区画の目印を使うので、拠点とつながりは仮版の表をそのまま引く
+-- （#117 で足した崖上・峠の中腹・水源は部隊が始まらず、補充の守備で守る）。
+-- 部隊と兵数は仮版の前の顔ぶれ（#117 で足す前の7部隊。Config.luau の Butai 節の Heisu.Iga1Haiboku）で、上忍のいない守備だった
+-- 崖下（Teki4）と川上（Teki5）に試験の上忍4・5を率いさせ、
 -- 峠のふもとの防衛だった試験の上忍2（Teki2）も合わせて、敵軍の上忍4人がそろって攻略へ向かう。
 -- Teki4・Teki5 だけを攻略にすると、守備を補充し続ける門前と伊賀の本陣を削りきれず、伊賀の本陣の耐久を残して止まる見込み
 -- （プレイヤーのいない部隊の計算での見積もり。#134）。味方軍は仮版のまま。

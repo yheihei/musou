@@ -104,18 +104,24 @@ local function iga1(): ({ Hoshin.Kyoten }, { Hoshin.Tsunagari })
 		Fumoto = { x = 0, z = -200 },
 		Gakeshita = { x = -280, z = -330 },
 		Kawakami = { x = 280, z = -330 },
-		FumaHonjin = { x = 0, z = -540 },
+		Gakeue = { x = -280, z = -550 },
+		Chufuku = { x = 0, z = -430 },
+		Suigen = { x = 280, z = -550 },
+		FumaHonjin = { x = 0, z = -760 },
 	}, {
 		[Haichi.pairKey("IgaHonjin", "Monzen")] = 220,
 		[Haichi.pairKey("Monzen", "Chikurin")] = 382,
 		[Haichi.pairKey("Monzen", "Kawabe")] = 394,
-		[Haichi.pairKey("Chikurin", "Fumoto")] = 410,
+		[Haichi.pairKey("Chikurin", "Fumoto")] = 422,
 		[Haichi.pairKey("Kawabe", "Fumoto")] = 397,
 		[Haichi.pairKey("Chikurin", "Gakeshita")] = 418,
 		[Haichi.pairKey("Kawabe", "Kawakami")] = 399,
-		[Haichi.pairKey("Fumoto", "FumaHonjin")] = 373,
-		[Haichi.pairKey("Gakeshita", "FumaHonjin")] = 355,
-		[Haichi.pairKey("Kawakami", "FumaHonjin")] = 355,
+		[Haichi.pairKey("Gakeshita", "Gakeue")] = 220,
+		[Haichi.pairKey("Fumoto", "Chufuku")] = 244,
+		[Haichi.pairKey("Kawakami", "Suigen")] = 220,
+		[Haichi.pairKey("Gakeue", "FumaHonjin")] = 355,
+		[Haichi.pairKey("Chufuku", "FumaHonjin")] = 363,
+		[Haichi.pairKey("Suigen", "FumaHonjin")] = 355,
 	})
 end
 
@@ -453,7 +459,7 @@ test(
 		local honjin = butaiIn(kyotenList, "Boei", "Tekigun", "FumaHonjin", "Fumoto")
 		local fromHonjin = Hoshin.decide(honjin, kyotenList, tsunagariList, {}, PARAMS)
 		expect(fromHonjin.kyoten).toBe("Fumoto")
-		expect(fromHonjin.next).toBe("Fumoto")
+		expect(fromHonjin.next).toBe("Chufuku")
 		expect(fromHonjin.riyu).toBe("Dakkai")
 		-- 味方軍の防衛の部隊も同じ（川辺を敵軍に取られたら、門前から奪回に向かう）
 		setGun(kyotenList, "Kawabe", "Tekigun")
@@ -485,7 +491,7 @@ test(
 		local item = butaiIn(kyotenList, "Kyuen", "Tekigun", "FumaHonjin", "Fumoto")
 		local dakkai = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
 		expect(dakkai.kyoten).toBe("Fumoto")
-		expect(dakkai.next).toBe("Fumoto")
+		expect(dakkai.next).toBe("Chufuku")
 		expect(dakkai.riyu).toBe("Dakkai")
 		local kawakami = find(kyotenList, "Kawakami")
 		kawakami.taikyuRate = 0.5
@@ -500,15 +506,15 @@ test(
 	"取られた担当の拠点へたどれなければ、取られた拠点のそばの相手を迎え撃たずに、道のりが一番近い自分の軍の拠点へ下がる",
 	function()
 		local kyotenList, tsunagariList = iga1()
-		-- 峠のふもとと風魔の本陣の間の道を落石で塞ぐ。崖下・竹林・川辺は伊賀のまま、峠のふもとも伊賀に取られている
+		-- 峠の中腹と風魔の本陣の間の道を落石で塞ぐ。崖下・川上・竹林・川辺は伊賀のまま、峠のふもとも伊賀に取られている
 		setGun(kyotenList, "Fumoto", "Mikatagun")
 		setGun(kyotenList, "Gakeshita", "Mikatagun")
 		setGun(kyotenList, "Kawakami", "Mikatagun")
-		block(tsunagariList, "Fumoto", "FumaHonjin", "Tekigun")
+		block(tsunagariList, "Chufuku", "FumaHonjin", "Tekigun")
 		local teki = { { id = "FumotoShubi", gun = "Mikatagun" :: any, position = { x = 0, z = -200 } } }
 		local item = butai("Boei", "Tekigun", "FumaHonjin", "Fumoto")
 		item.atKyoten = false
-		item.position = { x = 0, z = -450 }
+		item.position = { x = 0, z = -680 }
 		local decision = Hoshin.decide(item, kyotenList, tsunagariList, teki, PARAMS)
 		expect(decision).toEqual({
 			kind = "Kyoten",
@@ -623,7 +629,7 @@ test(
 		local teki = { { id = "FumotoShubi", gun = "Mikatagun" :: any, position = { x = 0, z = -200 } } }
 		for _, case in
 			{
-				{ from = "FumaHonjin", next = "Fumoto" :: string? },
+				{ from = "FumaHonjin", next = "Chufuku" :: string? },
 				{ from = "Fumoto", next = nil :: string? },
 			}
 		do
@@ -1252,38 +1258,38 @@ test(
 		.. "引き返すとみなさない。道が塞がれていなければ hashi を使わない（#129 の PM判断 2026-10-22 09:45）",
 	function()
 		local kyotenList, tsunagariList = iga1()
-		block(tsunagariList, "Fumoto", "FumaHonjin", "Tekigun")
-		-- 峠のふもとから風魔の本陣へ歩く途中で、岩の向こう（風魔の本陣の側）にいる上忍
+		block(tsunagariList, "Chufuku", "FumaHonjin", "Tekigun")
+		-- 峠の中腹から風魔の本陣へ歩く途中で、岩の向こう（風魔の本陣の側）にいる上忍
 		local function tochu(): Hoshin.Jonin
 			return {
 				id = "ShikenJonin2",
 				gun = "Tekigun",
-				position = { x = 0, z = -470 },
-				kyoten = "Fumoto",
+				position = { x = 0, z = -700 },
+				kyoten = "Chufuku",
 				mokutekiKyoten = "FumaHonjin",
 				atKyoten = false,
 			}
 		end
 		local jonin = tochu()
-		-- 今までどおりなら峠のふもとへ引き返すとみなし、峠のふもとは本陣へつながらないので待つ
+		-- 今までどおりなら峠の中腹へ引き返すとみなし、峠の中腹は本陣へつながらないので待つ
 		expect(Hoshin.decideJonin(jonin, kyotenList, tsunagariList, {}, PARAMS)).toEqual({
 			kind = "Stay",
 			kyoten = nil,
 			next = nil,
 			riyu = "KeiroNashi",
 		})
-		-- 岩を越えずに向かえるのは風魔の本陣だけ。風魔の本陣を通って、本陣に一番近い通常拠点（崖下・川上は同じ道のりで、
-		-- 一覧の先の崖下）へ合流する
+		-- 岩を越えずに向かえるのは風魔の本陣だけ。風魔の本陣を通って、本陣に一番近い通常拠点（崖上・水源は同じ道のりで、
+		-- 一覧の先の崖上）へ合流する
 		jonin.hashi = { FumaHonjin = 70 }
 		expect(Hoshin.decideJonin(jonin, kyotenList, tsunagariList, {}, PARAMS)).toEqual({
 			kind = "Kyoten",
-			kyoten = "Gakeshita",
+			kyoten = "Gakeue",
 			next = "FumaHonjin",
 			riyu = "Gouryu",
 		})
 		-- 道が塞がれていなければ、hashi は使わず今までどおり測る
 		local open = tochu()
-		open.hashi = { Gakeshita = 1 }
+		open.hashi = { Gakeue = 1 }
 		local _, unblocked = iga1()
 		expect(Hoshin.decideJonin(open, kyotenList, unblocked, {}, PARAMS)).toEqual(
 			Hoshin.decideJonin(tochu(), kyotenList, unblocked, {}, PARAMS)
@@ -2305,36 +2311,36 @@ test(
 		.. "前の測り方では岩の手前で待ち続けた）",
 	function()
 		local kyotenList, tsunagariList = iga1()
-		block(tsunagariList, "Fumoto", "FumaHonjin", "Tekigun")
-		-- 峠のふもとから風魔の本陣へ歩く途中で、岩（(0, -400)）の向こう（風魔の本陣の側）にいる、部隊を失った上忍
-		local iwa = { iwaOf(kyotenList, "Rx", "Fumoto", "FumaHonjin", 0, -400) }
+		block(tsunagariList, "Chufuku", "FumaHonjin", "Tekigun")
+		-- 峠の中腹から風魔の本陣へ歩く途中で、岩（(0, -630)）の向こう（風魔の本陣の側）にいる、部隊を失った上忍
+		local iwa = { iwaOf(kyotenList, "Rx", "Chufuku", "FumaHonjin", 0, -630) }
 		local function tochu(item: { Rakuseki.Fusagi }?): Hoshin.Jonin
 			return {
 				id = "ShikenJonin2",
 				gun = "Tekigun",
-				position = { x = 0, z = -470 },
-				kyoten = "Fumoto",
+				position = { x = 0, z = -700 },
+				kyoten = "Chufuku",
 				mokutekiKyoten = "FumaHonjin",
 				atKyoten = false,
 				iwa = item,
 			}
 		end
-		expect(gawaKyori(iwa[1], { x = 0, z = -470 }) > 0).toBe(true)
-		-- 岩を渡さなければ（前の測り方）、岩の向こうの峠のふもとへ引き返すとみなして待つ
+		expect(gawaKyori(iwa[1], { x = 0, z = -700 }) > 0).toBe(true)
+		-- 岩を渡さなければ（前の測り方）、岩の向こうの峠の中腹へ引き返すとみなして待つ
 		expect(Hoshin.decideJonin(tochu(nil), kyotenList, tsunagariList, {}, PARAMS)).toEqual({
 			kind = "Stay",
 			kyoten = nil,
 			next = nil,
 			riyu = "KeiroNashi",
 		})
-		-- 岩を渡すと、岩を越えずに向かえる風魔の本陣から測り、障壁ありの hashi と同じ合流先（崖下）へ風魔の本陣を通って向かう
+		-- 岩を渡すと、岩を越えずに向かえる風魔の本陣から測り、障壁ありの hashi と同じ合流先（崖上）へ風魔の本陣を通って向かう
 		local withIwa = Hoshin.decideJonin(tochu(iwa), kyotenList, tsunagariList, {}, PARAMS)
-		expect(withIwa).toEqual({ kind = "Kyoten", kyoten = "Gakeshita", next = "FumaHonjin", riyu = "Gouryu" })
+		expect(withIwa).toEqual({ kind = "Kyoten", kyoten = "Gakeue", next = "FumaHonjin", riyu = "Gouryu" })
 		local withHashi = tochu(nil)
 		withHashi.hashi = { FumaHonjin = 70 }
 		expect(Hoshin.decideJonin(withHashi, kyotenList, tsunagariList, {}, PARAMS)).toEqual(withIwa)
-		-- 岩が上忍より風魔の本陣の側（上忍は峠のふもとの側）なら、峠のふもとからだけ測る（峠のふもとは本陣へつながらないので待つ）
-		local mae = { iwaOf(kyotenList, "Rx", "Fumoto", "FumaHonjin", 0, -500) }
+		-- 岩が上忍より風魔の本陣の側（上忍は峠の中腹の側）なら、峠の中腹からだけ測る（峠の中腹は本陣へつながらないので待つ）
+		local mae = { iwaOf(kyotenList, "Rx", "Chufuku", "FumaHonjin", 0, -730) }
 		expect(Hoshin.decideJonin(tochu(mae), kyotenList, tsunagariList, {}, PARAMS)).toEqual({
 			kind = "Stay",
 			kyoten = nil,
@@ -3442,23 +3448,26 @@ test(
 	"経路なしの診断: 部隊（再編中断で合流先と同じ選び方で向かう部隊）が道の途中で前を塞がれたら、最後にいた拠点から測る",
 	function()
 		local kyotenList, tsunagariList = iga1()
-		-- 敵軍の部隊が崖下から風魔の本陣へ向かう途中。風魔の本陣と崖下の間を塞ぐと、崖下へ戻れても崖下は孤立する
+		-- 敵軍の部隊が崖上から風魔の本陣へ向かう途中。風魔の本陣と崖上の間を塞ぐと、崖上へ戻れても崖上と崖下は孤立する
 		local walker: Hoshin.Jonin = {
 			id = "Teki2",
 			gun = "Tekigun",
-			position = { x = -140, z = -435 },
-			kyoten = "Gakeshita",
+			position = { x = -140, z = -655 },
+			kyoten = "Gakeue",
 			mokutekiKyoten = "FumaHonjin",
 			atKyoten = false,
 		}
-		block(tsunagariList, "Gakeshita", "FumaHonjin", "Tekigun")
+		block(tsunagariList, "Gakeue", "FumaHonjin", "Tekigun")
 		local shindan = Hoshin.keiroShindan(walker, kyotenList, tsunagariList, {}, PARAMS)
 		expect(shindan.decision.riyu).toBe("KeiroNashi")
 		expect(shindan.bamen).toBe("Tsukodome")
 		expect(shindan.kouho).toEqual({
+			Gakeue = "Koritsu",
 			Gakeshita = "Koritsu",
 			Fumoto = "Tsukodome",
+			Chufuku = "Tsukodome",
 			Kawakami = "Tsukodome",
+			Suigen = "Tsukodome",
 			FumaHonjin = "Tsukodome",
 		})
 		for _, tsunagari in tsunagariList do
@@ -4421,7 +4430,7 @@ test(
 
 test(
 	"伊賀1: 峠のふもとを守る敵将2が川上で増援と合流して作り直した部隊は、峠のふもとの近くの味方の部隊へまっすぐ向かわず、"
-		.. "上忍と同じく風魔の本陣を通る道に沿って向かう（#102 の PM判断 2026-10-28 09:45 の3）",
+		.. "上忍と同じく水源と風魔の本陣を通る道に沿って向かう（#102 の PM判断 2026-10-28 09:45 の3）",
 	function()
 		local kyotenList, tsunagariList = iga1()
 		local boei: Hoshin.TankiHoshin = { hoshin = "Boei", tanto = "Fumoto" }
@@ -4431,7 +4440,7 @@ test(
 		local mae = Hoshin.decideTanki(jonin, "Zoen", nil, kyotenList, tsunagariList, teki, PARAMS, boei)
 		expect(mae.kind).toBe("Kyoten")
 		expect(mae.kyoten).toBe("Fumoto")
-		expect(mae.next).toBe("FumaHonjin")
+		expect(mae.next).toBe("Suigen")
 		expect(mae.butai).toBe("Mikata1")
 		local ato = Hoshin.decide(gouryuButai(jonin, "Fumoto"), kyotenList, tsunagariList, teki, PARAMS)
 		expect(ato).toEqual(mae)
@@ -4514,7 +4523,7 @@ test(
 		)
 		expect(decision.kind).toBe("Kyoten")
 		expect(decision.kyoten).toBe("Kawakami")
-		expect(decision.next).toBe("FumaHonjin")
+		expect(decision.next).toBe("Chufuku")
 		expect(decision.riyu).toBe("Kyuen")
 	end
 )

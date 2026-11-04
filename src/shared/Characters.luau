@@ -202,6 +202,17 @@ local definitions: { [string]: Character } = {
 		initial = "五",
 		bango = "5",
 	},
+	-- 伊賀1の左に足す味方の上忍（#117 の PM判断 2026-11-04 09:02 の仮配役。固有名と台詞は本人のシナリオ待ち）
+	ShikenJonin6 = {
+		id = "ShikenJonin6",
+		displayName = "試験の上忍6",
+		clan = "Iga",
+		playable = false,
+		buki = "Ninjato",
+		shiken = true,
+		initial = "六",
+		bango = "6",
+	},
 }
 
 Characters.definitions = definitions

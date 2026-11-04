@@ -7,8 +7,8 @@
 --   置いた物はそのままクラウドの保存に乗る。版を残すときはファイル > Roblox に保存する
 -- - 保存せずに試すとき: TAMESHI を true にし、テストプレイのサーバー表示のコマンドバーで流す（止めれば消える）
 --
--- 置くもの（位置は区画の中心からのスタッド。X は東、Z は南が +。配置図は docs/map/iga-1.md の「仮版」）
--- - 目印（ADR 0006）: 拠点 8・つながり 10・退避地点 3・落石地点 5・大火計地域 3
+-- 置くもの（位置は配置図の座標のスタッド。X は東（区画の中心から）、Z は南が + でワールドの Z のまま。配置図は docs/map/iga-1.md の「仮版」）
+-- - 目印（ADR 0006）: 拠点 11・つながり 16・退避地点 3・落石地点 5・大火計地域 3
 -- - 装飾（KariSenjo の下）: 道・拠点の広場・低い柵・門・旗・木箱。基本の Part だけで、スクリプトは入れない
 -- - 装飾は当たり判定・接触・空間クエリを切る（通れなくなる・挟まる・地面の高さや足場を読み違えるのを避ける）
 -- - 旗の布はタグ KyotenIro と Attribute の Kyoten（拠点 ID）を付け、出撃している間はサーバーが今の所属の軍の色に塗る
@@ -26,9 +26,11 @@
 --   印の型・版が違う、一部だけある、決まった場所の外にこの道具の印の付いた物がある
 -- - MODE を "check" にすると、1 と 2 だけをして何も変えない（置く前の確かめ）
 -- - MODE を "remove" にすると、この道具が置いた物を ServerStorage.Iga1KariHokan へ移すだけにする（消さない）
+-- - MODE を "encho" にすると、床（Floor）と範囲（Bounds）を北へ延ばすだけにする（#117 の PM判断 2026-11-04 09:02）。今の形が
+--   延ばす前か延ばした後のどちらでもなければ何も変えずに止まる。置く前に 1 回流す（床を延ばすのはこの MODE だけ）
 
 -- 流す人が変える値
-local MODE: "place" | "check" | "remove" = "place"
+local MODE: "place" | "check" | "remove" | "encho" = "place"
 -- テストプレイのサーバーで保存せずに試すときだけ true にする（編集中に true のままだと止まる）
 local TAMESHI = false
 -- 検査用。置き換えの途中で失敗させる段（"build"・"backup"・"parent"・"verify"）。ふだんは nil
@@ -46,7 +48,7 @@ local Iga1Kari = {}
 
 -- 置いてよいプレース（クリプト忍者バトルロイヤル）と、この道具の版
 Iga1Kari.PLACE_ID = 115094692564083
-Iga1Kari.VERSION = "2026-10-27.1"
+Iga1Kari.VERSION = "2026-11-04.1"
 
 local KUKAKU = "Iga1"
 local KAZARI = "KariSenjo"
@@ -62,7 +64,7 @@ local HOKAN = "Iga1KariHokan"
 -- 置いたときの中身の印を持つ版。ほかの版の物は置き直さずに止まる（2026-10-18 の版は中身の印が無い）。
 -- 2026-10-18.2 は大火計地域 D2 を門前の北に置いた前の版で、今の版で置き直せる（中身の印は置いた物そのものから取るので、
 -- 道具の位置が変わっても手で直したかを確かめられる）
-local HASHED_VERSIONS = { ["2026-10-18.2"] = true, ["2026-10-27.1"] = true }
+local HASHED_VERSIONS = { ["2026-10-18.2"] = true, ["2026-10-27.1"] = true, ["2026-11-04.1"] = true }
 -- 中身の印に数えない、フォルダに付けた印
 local ROOT_ATTRIBUTES = { [MARK] = true, [HASH] = true, [KAZU] = true, [KAI] = true, [MOTO] = true }
 -- 目印のタグと、旗を塗るタグ（Shared の Mejirushi.luau と同じ名前）
@@ -72,6 +74,13 @@ local IRO_TAG = "KyotenIro"
 local YUKA_SAGETA = "YukaSageta"
 -- 目印のフォルダの下の、この道具が置くフォルダ
 local OWNED = { "Kyoten", "Tsunagari", "TaihiChiten", "RakusekiChiten", "DaikakeiChiiki" }
+
+-- 床と範囲の南北の形（Z の中心と長さ）。敵の後ろに拠点を足すので、南の縁（z 700）はそのままで北へ 220 延ばす（北の縁 z -700 → -920）。
+-- 東西の形・高さは変えない
+Iga1Kari.ENCHO = {
+	mae = { centerZ = 0, sizeZ = 1400 },
+	ato = { centerZ = -110, sizeZ = 1620 },
+}
 
 local GUN_COLOR = {
 	Mikatagun = Color3.fromRGB(60, 130, 230),
@@ -92,21 +101,28 @@ local KYOTEN: { Kyoten } = {
 	{ id = "Fumoto", gun = "Tekigun", honjin = false, x = 0, z = -200, size = 80 },
 	{ id = "Gakeshita", gun = "Tekigun", honjin = false, x = -280, z = -330, size = 80 },
 	{ id = "Kawakami", gun = "Tekigun", honjin = false, x = 280, z = -330, size = 80 },
-	{ id = "FumaHonjin", gun = "Tekigun", honjin = true, x = 0, z = -540, size = 110 },
+	{ id = "Gakeue", gun = "Tekigun", honjin = false, x = -280, z = -550, size = 80 },
+	{ id = "Chufuku", gun = "Tekigun", honjin = false, x = 0, z = -430, size = 80 },
+	{ id = "Suigen", gun = "Tekigun", honjin = false, x = 280, z = -550, size = 80 },
+	{ id = "FumaHonjin", gun = "Tekigun", honjin = true, x = 0, z = -760, size = 110 },
 }
 
--- つながり。経由点は a から b へたどる順
+-- つながり。経由点は a から b へたどる順。竹林–峠のふもとを崖下の道（418）より少し長い 422 にしてあるのは、竹林から攻める味方の
+-- 将が左の崖下へ向かうため（攻略は道のりが一番近い相手の拠点を目指す。Hoshin.luau）
 local TSUNAGARI: { Tsunagari } = {
 	{ a = "IgaHonjin", b = "Monzen", keiyuten = {} },
 	{ a = "Monzen", b = "Chikurin", keiyuten = { { x = -170, z = 230 } } },
 	{ a = "Monzen", b = "Kawabe", keiyuten = { { x = 170, z = 220 } } },
-	{ a = "Chikurin", b = "Fumoto", keiyuten = { { x = -150, z = -60 } } },
+	{ a = "Chikurin", b = "Fumoto", keiyuten = { { x = -120, z = -20 } } },
 	{ a = "Kawabe", b = "Fumoto", keiyuten = { { x = 150, z = -80 } } },
 	{ a = "Chikurin", b = "Gakeshita", keiyuten = { { x = -330, z = -120 } } },
 	{ a = "Kawabe", b = "Kawakami", keiyuten = { { x = 330, z = -130 } } },
-	{ a = "Fumoto", b = "FumaHonjin", keiyuten = { { x = 40, z = -300 }, { x = -30, z = -400 } } },
-	{ a = "Gakeshita", b = "FumaHonjin", keiyuten = { { x = -170, z = -450 } } },
-	{ a = "Kawakami", b = "FumaHonjin", keiyuten = { { x = 170, z = -450 } } },
+	{ a = "Gakeshita", b = "Gakeue", keiyuten = {} },
+	{ a = "Fumoto", b = "Chufuku", keiyuten = { { x = 40, z = -315 } } },
+	{ a = "Kawakami", b = "Suigen", keiyuten = {} },
+	{ a = "Gakeue", b = "FumaHonjin", keiyuten = { { x = -170, z = -670 } } },
+	{ a = "Chufuku", b = "FumaHonjin", keiyuten = { { x = 40, z = -530 }, { x = -30, z = -630 } } },
+	{ a = "Suigen", b = "FumaHonjin", keiyuten = { { x = 170, z = -670 } } },
 }
 
 -- 再出撃の退避地点。伊賀の本陣（南の縁は z 575）の南の外に、北を向けて置く。facing は北から時計回りの度
@@ -120,9 +136,9 @@ local TAIHI = {
 local RAKUSEKI = {
 	{ id = "R1", a = "Monzen", b = "Chikurin", x = -170, z = 230 },
 	{ id = "R2", a = "Monzen", b = "Kawabe", x = 170, z = 220 },
-	{ id = "R3", a = "Fumoto", b = "FumaHonjin", x = -30, z = -400 },
-	{ id = "R4", a = "Gakeshita", b = "FumaHonjin", x = -170, z = -450 },
-	{ id = "R5", a = "Kawakami", b = "FumaHonjin", x = 170, z = -450 },
+	{ id = "R3", a = "Chufuku", b = "FumaHonjin", x = -30, z = -630 },
+	{ id = "R4", a = "Gakeue", b = "FumaHonjin", x = -170, z = -670 },
+	{ id = "R5", a = "Suigen", b = "FumaHonjin", x = 170, z = -670 },
 }
 
 -- 大火計地域（中心と大きさと向き）。yaw は範囲の前の向き（北から時計回りの度）で、sizeZ の辺がこの向きに沿う。
@@ -191,7 +207,7 @@ export type Env = {
 }
 
 export type Options = {
-	mode: "place" | "check" | "remove",
+	mode: "place" | "check" | "remove" | "encho",
 	tameshi: boolean,
 	failAt: string?,
 	-- 検査用。置き換えの段の名前（"afterBackup"・"afterParent"）で呼ぶ
@@ -224,9 +240,11 @@ type Site = {
 	kukaku: Instance,
 	mejirushi: Instance,
 	chiten: Instance,
+	-- 配置図の原点（X と高さは範囲の中心、Z はワールドの 0）。範囲の東西の半分の幅と南北の縁
 	center: Vector3,
 	halfX: number,
-	halfZ: number,
+	minZ: number,
+	maxZ: number,
 }
 
 type Owned = { name: string, folder: Instance, parent: Instance }
@@ -428,14 +446,16 @@ local function findSite(env: Env, problems: Problems): Site?
 		return nil
 	end
 	local part = bounds :: BasePart
+	local position = part.CFrame.Position
 	return {
 		stages = stages,
 		kukaku = kukaku,
 		mejirushi = mejirushi,
 		chiten = chiten,
-		center = part.CFrame.Position,
+		center = Vector3.new(position.X, position.Y, 0),
 		halfX = part.Size.X / 2,
-		halfZ = part.Size.Z / 2,
+		minZ = position.Z - part.Size.Z / 2,
+		maxZ = position.Z + part.Size.Z / 2,
 	}
 end
 
@@ -498,7 +518,7 @@ end
 
 local function checkInside(site: Site, problems: Problems)
 	local function check(label: string, x: number, z: number, sizeX: number, sizeZ: number)
-		if math.abs(x) + sizeX / 2 > site.halfX or math.abs(z) + sizeZ / 2 > site.halfZ then
+		if math.abs(x) + sizeX / 2 > site.halfX or z - sizeZ / 2 < site.minZ or z + sizeZ / 2 > site.maxZ then
 			addProblem(problems, "hanni", `{label} ({x}, {z}) が区画の範囲からはみ出す`)
 		end
 	end
@@ -1217,7 +1237,8 @@ local function verifyBuilt(built: Built, Haichi: any, haichi: any, site: Site): 
 				local position = piece.CFrame.Position
 				if
 					math.abs(position.X - site.center.X) > site.halfX
-					or math.abs(position.Z - site.center.Z) > site.halfZ
+					or position.Z < site.minZ
+					or position.Z > site.maxZ
 				then
 					table.insert(problems, `{label} が区画の範囲からはみ出す`)
 				end
@@ -1412,6 +1433,69 @@ local function swap(
 	return false
 end
 
+-- 床と範囲を北へ延ばす（MODE の encho）。両方が延ばす前の形のときだけ変え、すでに延ばしてあれば何もしない
+local function runEncho(env: Env, result: Result, problems: Problems)
+	local kukaku = (env.workspace:FindFirstChild("Stages") :: Instance):FindFirstChild(KUKAKU) :: Instance
+	local floor = kukaku:FindFirstChild("Floor") :: BasePart
+	local bounds = (kukaku:FindFirstChild("Mejirushi") :: Instance):FindFirstChild("Bounds") :: BasePart
+	local function isShape(item: BasePart, shape: { centerZ: number, sizeZ: number }): boolean
+		return math.abs(item.CFrame.Position.Z - shape.centerZ) < 0.01 and math.abs(item.Size.Z - shape.sizeZ) < 0.01
+	end
+	local function setShape(item: BasePart, shape: { centerZ: number, sizeZ: number })
+		local position = item.CFrame.Position
+		item.Size = Vector3.new(item.Size.X, item.Size.Y, shape.sizeZ)
+		item.CFrame = item.CFrame + Vector3.new(0, 0, shape.centerZ - position.Z)
+	end
+	local mae, ato = Iga1Kari.ENCHO.mae, Iga1Kari.ENCHO.ato
+	if isShape(floor, ato) and isShape(bounds, ato) then
+		table.insert(result.notes, "床と範囲はもう延ばしてある（何も変えていない）")
+		result.ok = true
+		result.stage = "done"
+		return
+	end
+	if not (isShape(floor, mae) and isShape(bounds, mae)) then
+		addProblem(
+			problems,
+			"encho",
+			`床（Z の中心 {round(floor.CFrame.Position.Z)}、長さ {round(floor.Size.Z)}）か範囲（Z の中心 {round(
+				bounds.CFrame.Position.Z
+			)}、長さ {round(bounds.Size.Z)}）が、延ばす前の形でも延ばした後の形でもない。手で直した物を変えないよう止めた`
+		)
+		return
+	end
+	result.stage = "swap"
+	local recording = env.recording
+	local id = if recording then recording.begin() else nil
+	local done, err = pcall(function()
+		setShape(floor, ato)
+		setShape(bounds, ato)
+		if not (isShape(floor, ato) and isShape(bounds, ato)) then
+			error("延ばした後の形になっていない")
+		end
+	end)
+	if not done then
+		setShape(floor, mae)
+		setShape(bounds, mae)
+		result.rolledBack = true
+		if recording and id then
+			recording.finish(id, false)
+			result.recording = "cancel"
+		end
+		addProblem(problems, "encho", `床と範囲を延ばせなかった（元の形へ戻した）: {err}`)
+		return
+	end
+	if recording and id then
+		recording.finish(id, true)
+		result.recording = "commit"
+	end
+	table.insert(
+		result.notes,
+		`床と範囲を北へ延ばした（Z の中心 {mae.centerZ} → {ato.centerZ}、長さ {mae.sizeZ} → {ato.sizeZ}）`
+	)
+	result.ok = true
+	result.stage = "done"
+end
+
 function Iga1Kari.run(env: Env, options: Options): Result
 	local where = if not env.isRunning
 		then "編集中"
@@ -1435,6 +1519,12 @@ function Iga1Kari.run(env: Env, options: Options): Result
 	local ok, err = pcall(function()
 		checkEnv(env, options, problems)
 		local site = findSite(env, problems)
+		if options.mode == "encho" then
+			if site and #problems.list == 0 then
+				runEncho(env, result, problems)
+			end
+			return
+		end
 		local haichi = checkHaichi(env, problems)
 		if not site or not haichi or #problems.list > 0 then
 			return

@@ -51,7 +51,7 @@ local function block(name: string, size: any, cframe: any, parent: any, collide:
 	return created
 end
 
--- 2026-10-18 のプレースと同じ形（伊賀1は床 1100 × 1400、上の面 y = 0、範囲、出撃地点4つだけ）
+-- 2026-10-18 のプレースの床と範囲を北へ延ばした形（伊賀1は床 1100 × 1620、Z の中心 -110、上の面 y = 0、範囲、出撃地点4つだけ）
 local function makePlace(): Place
 	local game = Instance.new("DataModel")
 	local workspace = game:GetService("Workspace")
@@ -59,7 +59,7 @@ local function makePlace(): Place
 	local stages = folder("Stages", workspace)
 	local kukaku = folder("Iga1", stages)
 	local mejirushi = folder("Mejirushi", kukaku)
-	local bounds = block("Bounds", Vector3.new(1100, 200, 1400), CFrame.new(3000, 60, 0), mejirushi, false)
+	local bounds = block("Bounds", Vector3.new(1100, 200, 1620), CFrame.new(3000, 60, -110), mejirushi, false)
 	bounds:AddTag("Mejirushi")
 	local chiten = folder("ShutsugekiChiten", mejirushi)
 	for index, x in { -18, -6, 6, 18 } do
@@ -68,7 +68,7 @@ local function makePlace(): Place
 			block(tostring(index), Vector3.new(4, 1, 4), CFrame.lookAt(at, at + Vector3.new(0, 0, -1)), chiten, false)
 		spawn:AddTag("Mejirushi")
 	end
-	local floor = block("Floor", Vector3.new(1100, 4, 1400), CFrame.new(3000, -2, 0), kukaku, true)
+	local floor = block("Floor", Vector3.new(1100, 4, 1620), CFrame.new(3000, -2, -110), kukaku, true)
 	local testZone = folder("Test", stages)
 	local testMejirushi = folder("Mejirushi", testZone)
 	local testBounds = block("Bounds", Vector3.new(400, 200, 400), CFrame.new(-3000, 60, 0), testMejirushi, false)
@@ -255,19 +255,19 @@ end
 
 -- 初回
 
-test("初回: 目印 29 と装飾 204 を置き、前に置いた物の保管は作らない", function()
+test("初回: 目印 38 と装飾 276 を置き、前に置いた物の保管は作らない", function()
 	local place = makePlace()
 	local result = run(place)
 	expect(result.ok).toBe(true)
 	expect(result.stage).toBe("done")
 	expect(result.counts).toEqual({
-		Kyoten = 8,
-		Tsunagari = 10,
+		Kyoten = 11,
+		Tsunagari = 11,
 		TaihiChiten = 3,
 		RakusekiChiten = 5,
 		DaikakeiChiiki = 3,
 	})
-	expect(result.decor).toBe(204)
+	expect(result.decor).toBe(276)
 	expect(result.replaced).toBe(0)
 	expect(result.backup).toBe(nil)
 	expect(place.serverStorage:FindFirstChild("Iga1KariHokan")).toBe(nil)
@@ -280,9 +280,9 @@ test("初回: 目印 29 と装飾 204 を置き、前に置いた物の保管は
 		expect(found:GetAttribute("Iga1KariKazu")).toBe(count)
 		expect(found.Parent).toBe(if name == "KariSenjo" then place.kukaku else place.mejirushi)
 	end
-	expect(#place.mejirushi.Kyoten:GetChildren()).toBe(8)
-	expect(#place.mejirushi.Tsunagari:GetChildren()).toBe(10)
-	expect(partsIn(place.kukaku.KariSenjo)).toBe(204)
+	expect(#place.mejirushi.Kyoten:GetChildren()).toBe(11)
+	expect(#place.mejirushi.Tsunagari:GetChildren()).toBe(13)
+	expect(partsIn(place.kukaku.KariSenjo)).toBe(276)
 end)
 
 test(
@@ -340,7 +340,7 @@ test(
 				flags += 1
 			end
 		end
-		expect(flags).toBe(32)
+		expect(flags).toBe(44)
 	end
 )
 
@@ -900,8 +900,8 @@ test(
 		local before = dump(place)
 		local result = run(place, nil, { mode = "check" })
 		expect(result.ok).toBe(true)
-		expect(result.decor).toBe(204)
-		expect(result.counts.Kyoten).toBe(8)
+		expect(result.decor).toBe(276)
+		expect(result.counts.Kyoten).toBe(11)
 		expect(result.replaced).toBe(0)
 		expect(dump(place)).toBe(before)
 		expect(place.recordings).toEqual({})
@@ -917,7 +917,8 @@ test(
 		local env = makeEnv(place)
 		local text = Iga1Kari.report(Iga1Kari.run(env, options({ mode = "check" })), env)
 		expect(
-			string.find(text, "確かめた（何も変えていない）。置けば 目印: Kyoten 8", 1, true) ~= nil
+			string.find(text, "確かめた（何も変えていない）。置けば 目印: Kyoten 11", 1, true)
+				~= nil
 		).toBe(true)
 		expect(string.find(text, "前に置いた物 6 個は保管へ移る", 1, true) ~= nil).toBe(true)
 	end
@@ -954,7 +955,7 @@ test("結果の文: 置いた・止めた・戻したを1行目で分け、止�
 	expect(
 		string.find(
 			placed,
-			"置いた。目印: Kyoten 8、Tsunagari 10、TaihiChiten 3、RakusekiChiten 5、DaikakeiChiiki 3。装飾 204 個",
+			"置いた。目印: Kyoten 11、Tsunagari 11、TaihiChiten 3、RakusekiChiten 5、DaikakeiChiiki 3。装飾 276 個",
 			1,
 			true
 		) ~= nil
@@ -972,3 +973,90 @@ test("結果の文: 置いた・止めた・戻したを1行目で分け、止�
 			~= nil
 	).toBe(true)
 end)
+
+-- 床と範囲を北へ延ばす（MODE の encho。#117 の PM判断 2026-11-04 09:02）
+
+local function maeNoKatachi(place: Place)
+	place.floor.Size = Vector3.new(1100, 4, 1400)
+	place.floor.CFrame = CFrame.new(3000, -2, 0)
+	place.bounds.Size = Vector3.new(1100, 200, 1400)
+	place.bounds.CFrame = CFrame.new(3000, 60, 0)
+end
+
+test(
+	"encho: 延ばす前の形の床と範囲を、南の縁と東西と高さを変えずに北へ 220 延ばす。延ばす前には置けず、延ばせば置け、もう一度流しても何も変えない",
+	function()
+		local place = makePlace()
+		maeNoKatachi(place)
+		local before = dump(place)
+		local stopped = run(place)
+		expect(stopped.ok).toBe(false)
+		expect(string.find(table.concat(stopped.problems, "\n"), "区画の範囲からはみ出す", 1, true) ~= nil).toBe(
+			true
+		)
+		expect(dump(place)).toBe(before)
+
+		local result = run(place, nil, { mode = "encho" })
+		expect(result.ok).toBe(true)
+		expect(place.recordings).toEqual({ "begin", "commit" })
+		for _, part in { place.floor, place.bounds } do
+			local position = part.CFrame.Position
+			expect(part.Size.Z).toBe(1620)
+			expect(position.Z).toBe(-110)
+			expect(position.Z + part.Size.Z / 2).toBe(700)
+			expect(position.Z - part.Size.Z / 2).toBe(-920)
+			expect(part.Size.X).toBe(1100)
+			expect(position.X).toBe(3000)
+		end
+		expect(place.floor.Size.Y).toBe(4)
+		expect(place.floor.CFrame.Position.Y).toBe(-2)
+		expect(place.bounds.Size.Y).toBe(200)
+		expect(place.bounds.CFrame.Position.Y).toBe(60)
+
+		local extended = dump(place)
+		local again = run(place, nil, { mode = "encho" })
+		expect(again.ok).toBe(true)
+		expect(string.find(again.notes[1], "もう延ばしてある", 1, true) ~= nil).toBe(true)
+		expect(dump(place)).toBe(extended)
+		expect(place.recordings).toEqual({ "begin", "commit" })
+
+		expect(run(place).ok).toBe(true)
+	end
+)
+
+test(
+	"encho: 床か範囲が延ばす前と延ばした後のどちらの形でもなければ、どちらも変えずに止める",
+	function()
+		local place = makePlace()
+		maeNoKatachi(place)
+		place.floor.Size = Vector3.new(1100, 4, 1500)
+		local before = dump(place)
+		local result = run(place, nil, { mode = "encho" })
+		expect(result.ok).toBe(false)
+		expect(
+			string.find(
+				table.concat(result.problems, "\n"),
+				"手で直した物を変えないよう止めた",
+				1,
+				true
+			) ~= nil
+		).toBe(true)
+		expect(dump(place)).toBe(before)
+		expect(place.recordings).toEqual({})
+	end
+)
+
+test(
+	"encho: テストプレイの中では TAMESHI のときだけ流せ、プレース ID が違えば止める",
+	function()
+		local place = makePlace()
+		maeNoKatachi(place)
+		local before = dump(place)
+		local playing = { isRunning = true, isEdit = false, isServer = true }
+		expect(run(place, playing, { mode = "encho" }).ok).toBe(false)
+		expect(run(place, { placeId = 0 }, { mode = "encho" }).ok).toBe(false)
+		expect(dump(place)).toBe(before)
+		expect(run(place, playing, { mode = "encho", tameshi = true }).ok).toBe(true)
+		expect(place.floor.Size.Z).toBe(1620)
+	end
+)

@@ -50,6 +50,7 @@ Colors.Character = {
 	-- 伊賀1・敗北確認で足す敵軍の上忍。上忍1・2と見分けるよう、赤みと青みに寄せた紫
 	ShikenJonin4 = Color3.fromRGB(165, 70, 130),
 	ShikenJonin5 = Color3.fromRGB(105, 75, 160),
+	ShikenJonin6 = Color3.fromRGB(60, 130, 170),
 } :: { [string]: Color3 }
 
 return Colors

@@ -89,12 +89,12 @@ test(
 )
 
 test(
-	"伊賀第1ステージの仮版は、両軍に本陣1つと通常拠点3つ、敵軍に首領と上忍2人、味方軍に攻略の1部隊と本陣の守備がある",
+	"伊賀第1ステージの仮版は、両軍に本陣1つ、通常拠点は味方軍に3つ・敵軍に6つ、敵軍に首領と上忍3人、味方軍に攻略の2部隊と本陣の守備がある",
 	function()
 		local haichi = Haichi.get("Iga1") :: Haichi.Haichi
 		local stage = Stages.get("Iga1") :: Stages.Stage
 		expect(Haichi.isReady("Iga1")).toBe(true)
-		expect(#haichi.kyoten).toBe(8)
+		expect(#haichi.kyoten).toBe(11)
 		for _, gun in { "Mikatagun", "Tekigun" } do
 			local honjin, tsujo = 0, 0
 			for _, kyoten in haichi.kyoten do
@@ -109,7 +109,7 @@ test(
 				expect(kyoten.name ~= nil and #(kyoten.name :: string) > 0).toBe(true)
 			end
 			expect(honjin).toBe(1)
-			expect(tsujo).toBe(3)
+			expect(tsujo).toBe(if gun == "Tekigun" then 6 else 3)
 		end
 		expect(Haichi.honjinOf(haichi, "Mikatagun")).toBe("IgaHonjin")
 		expect(Haichi.honjinOf(haichi, "Tekigun")).toBe("FumaHonjin")
@@ -133,8 +133,8 @@ test(
 				mikataHonjinShubi += 1
 			end
 		end
-		expect(#tekigunJonin).toBe(2)
-		expect(#mikataKoryaku).toBe(1)
+		expect(#tekigunJonin).toBe(3)
+		expect(#mikataKoryaku).toBe(2)
 		expect(mikataHonjinShubi).toBe(1)
 		-- 通常の伊賀1は秘計を持ち込まない（#135 の PM判断 10/20 朝。敵の秘計は敗北確認用で確かめる）
 		expect(Haichi.mochikomiOf("Iga1")).toEqual({})
@@ -159,22 +159,28 @@ test(
 		expect(Haichi.compareMejirushi(haiboku, names, iga1.tsunagari)).toEqual({})
 		expect(haiboku.shikenMejirushi).toBe(nil)
 
-		-- 部隊の顔ぶれ・開始の拠点は仮版と同じで、味方軍は仮版のまま。兵数は仮版の表の値（Config.luau の Butai 節の Heisu.Iga1）と
-		-- 同じで、伊賀1の敵軍の倍率（HeisuBairitsu。#134 の PM判断 2026-10-24）は掛けない
+		-- 部隊は仮版の前の顔ぶれの 7 つで、同じ部隊は開始の拠点が仮版と同じ。味方軍の 2 つは仮版と同じ。兵数は Config.luau の Butai 節の
+		-- Heisu.Iga1Haiboku の値で、仮版の将の増量（#117 の PM判断 2026-11-04 09:02）と伊賀1の敵軍の倍率（HeisuBairitsu）は掛けない
 		local byId: { [string]: Haichi.Butai } = {}
 		for _, butai in haiboku.butai do
 			byId[butai.id] = butai
 		end
-		expect(#haiboku.butai).toBe(#iga1.butai)
+		expect(#haiboku.butai).toBe(7)
 		for _, butai in iga1.butai do
 			local same = byId[butai.id]
-			expect(same ~= nil).toBe(true)
-			expect(same.gun).toBe(butai.gun)
-			expect(same.kyoten).toBe(butai.kyoten)
-			expect(Haichi.heisuOf("Iga1Haiboku", butai.id)).toBe(Config.Butai.Heisu.Iga1[butai.id])
-			if butai.gun == "Mikatagun" then
-				expect(same).toEqual(butai)
+			if same then
+				expect(same.gun).toBe(butai.gun)
+				expect(same.kyoten).toBe(butai.kyoten)
+				if butai.gun == "Mikatagun" then
+					expect(same).toEqual(butai)
+				end
 			end
+		end
+		for _, id in { "Mikata1", "Teki1", "Teki2", "Teki4", "Teki5" } do
+			expect(Haichi.heisuOf("Iga1Haiboku", id)).toBe(30)
+		end
+		for _, id in { "Mikata2", "Teki3" } do
+			expect(Haichi.heisuOf("Iga1Haiboku", id)).toBe(40)
 		end
 		expect(byId.Teki4.jonin).toBe("ShikenJonin4")
 		expect(byId.Teki5.jonin).toBe("ShikenJonin5")
@@ -456,8 +462,8 @@ test("兵数が Config.Butai.Heisu に無い部隊を見つける", function()
 end)
 
 test(
-	"伊賀1の敵軍だけ、部隊の開始時の兵数に倍率 1.5 を掛ける（#134 の PM判断 2026-10-24）: Teki1・2・4・5 は 45、Teki3 は 60、"
-		.. "味方軍と伊賀1・敗北確認・伊賀1・軍団の帳簿・試験用ステージは表の値のまま",
+	"伊賀1の敵軍だけ、部隊の開始時の兵数に倍率 1.5 を掛ける（#134 の PM判断 2026-10-24）: 将の部隊は 68、本陣の首領の配下は 90、"
+		.. "将のいない守備は 45（#117 の PM判断 2026-11-04 09:02）、味方軍と伊賀1・敗北確認・伊賀1・軍団の帳簿・試験用ステージは表の値のまま",
 	function()
 		expect(Haichi.bairitsuOf("Iga1", "Tekigun")).toBe(1.5)
 		expect(Haichi.bairitsuOf("Iga1", "Mikatagun")).toBe(1)
@@ -470,13 +476,18 @@ test(
 			iga1[butai.id] = Haichi.heisuOf("Iga1", butai.id)
 		end
 		expect(iga1).toEqual({
-			Mikata1 = 30,
-			Mikata2 = 40,
-			Teki1 = 45,
-			Teki2 = 45,
-			Teki3 = 60,
+			Mikata1 = 36,
+			Mikata2 = 48,
+			Mikata3 = 36,
+			Teki1 = 68,
+			Teki2 = 68,
+			Teki3 = 90,
 			Teki4 = 45,
 			Teki5 = 45,
+			Teki6 = 68,
+			Teki7 = 45,
+			Teki8 = 45,
+			Teki9 = 45,
 		})
 		for _, stageId in { "Iga1Haiboku", "Iga1Gundan", "Test" } do
 			for _, butai in (Haichi.get(stageId) :: Haichi.Haichi).butai do

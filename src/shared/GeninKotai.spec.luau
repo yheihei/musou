@@ -2771,7 +2771,7 @@ test(
 )
 
 test(
-	"模擬: 既定の値で、伊賀1の開始時の両軍の部隊（敵軍は #134 の PM判断 2026-10-24 で 1.5 倍の 45・60 で、配置 240）がみな1人の"
+	"模擬: 既定の値で、伊賀1の開始時の両軍の部隊（#117 の PM判断 2026-11-04 09:02 の後で味方軍は配置 120、敵軍は配置 519）がみな1人の"
 		.. "近くにいても、出ている個体は両軍の合計で上限 80 を超えず、味方軍は共用枠を除く 16 体まで（敵軍の兵が増えても上限と"
 		.. "味方軍の枠は変わらない）",
 	function()
@@ -2791,7 +2791,7 @@ test(
 				present = 0,
 			})
 		end
-		expect(heisu).toEqual({ Mikatagun = 70, Tekigun = 240 })
+		expect(heisu).toEqual({ Mikatagun = 120, Tekigun = 519 })
 		local sim = kyoyoSim(butai, { waku = p.KyoyoWaku, wariai = p.KyoyoWariai })
 		sim.settei = { cap = p.MaxKotai, rate = p.MikataRate, step = p.MikataReclaimStep, maxPerTick = p.MaxPerTick }
 		local function mikataOf(): number
