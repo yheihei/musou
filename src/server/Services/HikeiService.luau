@@ -99,6 +99,8 @@ local hakkaZumi = HikeiHakka.newZumi()
 -- 実発火の記録（窓口の DumpHikei の hakka。古い順に HAKKA_KIROKU_MAX 件。出撃ごとに空にする）
 local HAKKA_KIROKU_MAX = 20
 local hakkaKiroku: { { [string]: any } } = {}
+-- 抜けた人の発動者の ID から引く表示名。抜けた後に切れた効果の知らせにも名前を出す（出撃とロビーへの帰還で空にする）
+local nuketaName: { [string]: string } = {}
 
 local activatedEvent = Instance.new("BindableEvent")
 -- 発動したときに、発動者の ID・発動者の名前・発動者の軍・秘計 ID で発火する
@@ -160,6 +162,10 @@ local function nameOf(user: string): string
 	local player = playerOf(user)
 	if player then
 		return player.DisplayName
+	end
+	local nuketa = nuketaName[user]
+	if nuketa then
+		return nuketa
 	end
 	local jonin = JoninService.get(user)
 	return if jonin then jonin.displayName else user
@@ -420,6 +426,7 @@ end
 local function onStarted(info: StageService.StartInfo)
 	finishAll()
 	table.clear(mochikomiOf)
+	table.clear(nuketaName)
 	local selections = {}
 	local learned = {}
 	for index, member in info.members do
@@ -450,11 +457,14 @@ local function onLobby()
 	table.clear(mochikomiOf)
 	table.clear(lastNotice)
 	table.clear(hakkaKiroku)
+	table.clear(nuketaName)
 	HikeiService.resetUsage()
 end
 
 local function onPlayerRemoving(player: Player)
-	mochikomiOf[userIdOf(player)] = nil
+	local user = userIdOf(player)
+	mochikomiOf[user] = nil
+	nuketaName[user] = player.DisplayName
 end
 
 -- 出撃メンバー全員に知らせを送る。merge なら、同じ種類・発動者・秘計の知らせを NOTICE_MERGE_TIME 秒に1回にする
