@@ -1,7 +1,7 @@
 --!strict
 -- 伊賀1の仮版の目印の位置（iga1_kari.luau が置く位置）で、道の障壁（#129 の PM判断 2026-10-21 20:08。
 -- src/shared/MichiShoheki.luau）の通れる範囲を作り、確認条件のうち位置だけで決まるものを確かめる。
--- 8拠点・10のつながりと出撃・退避の地点を行き来でき、拠点の戦う広さを削らず、落石の岩で道を塞げ、
+-- 11拠点・13のつながりと出撃・退避の地点を行き来でき、拠点の戦う広さを削らず、落石の岩で道を塞げ、
 -- 別の道の部隊が壁を挟んで交戦しないこと。Studio の歩きと戦いの確かめの代わりにはしない
 local Config = require("../../src/shared/Config")
 local Hoshin = require("../../src/shared/Hoshin")
@@ -107,7 +107,7 @@ test(
 	end
 )
 
-test("8拠点の中の戦う広さ（通常拠点 80 × 80・本陣 110 × 110）は、どこも通れる", function()
+test("11拠点の中の戦う広さ（通常拠点 80 × 80・本陣 110 × 110）は、どこも通れる", function()
 	for _, item in Iga1Kari.HAICHI.kyoten do
 		local half = item.size / 2
 		for dx = -half, half, 5 do

@@ -181,7 +181,7 @@ local definitions: { [string]: Character } = {
 		initial = "三",
 		bango = "3",
 	},
-	-- 伊賀1・敗北確認（Stages.luau の Iga1Haiboku。#134）で足す敵軍の上忍。崖下と川上の部隊を率いる
+	-- 伊賀1 の崖上の部隊（Haichi の Teki6。#117）と、伊賀1・敗北確認（Stages.luau の Iga1Haiboku。#134）の崖下と川上の部隊を率いる敵軍の上忍
 	ShikenJonin4 = {
 		id = "ShikenJonin4",
 		displayName = "試験の上忍4",
