@@ -1099,7 +1099,7 @@ function FukuheiService.start()
 	end)
 	-- 奇襲の戦いの間の伏兵部隊は、下忍の個体の目標と出す順を先にし、味方軍なら共用枠を使う（#181 の PM判断 2026-10-24 09:52 の見直し条件）
 	GeninKotaiService.setKishuProvider(FukuheiService.kishuChuOf)
-	-- 伏兵部隊が追う将のミニマップの行き先の名前（「迎撃 → 敵将1」）
+	-- 伏兵部隊が追う将のミニマップの行き先の名前（「迎撃 → 上忍1」）
 	ButaiService.setAiteNameProvider(function(id: string): string?
 		local jonin = JoninService.get(id)
 		return if jonin then jonin.displayName else nil

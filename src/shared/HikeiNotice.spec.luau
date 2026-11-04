@@ -124,7 +124,7 @@ test(
 			end
 		end
 		-- 秘計を持ち込む敵軍の上忍と首領（伊賀1・敗北確認と試験用ステージ）
-		expect(users).toEqual({ ["敵将1"] = true, ["敵将2"] = true, ["敵首領"] = true })
+		expect(users).toEqual({ ["上忍1"] = true, ["上忍2"] = true, ["敵首領"] = true })
 		expect(HikeiNotice.detailOf(notice("Hatsudo", "Kishinka"))).toBe("刃が発動")
 		-- どのキャラクターの名前も、表記つきの名前の部分は一番狭い行に入る
 		for id in Characters.definitions do

@@ -5,7 +5,7 @@
 -- 操作キャラクターにも、NPC の上忍・首領・役者にも同じ関数を使う。M2 で本番の見た目に差し替える。
 -- 敵軍の上忍と首領の個体は、胴と腕をキャラクターの色の代わりに軍の色（Colors.Body）で塗る（createModel の color。#142）。
 -- 名札の縁取りはキャラクターの色のまま。
--- 名札の文はキャラクターの表示名。戦場に出る上忍と首領の個体は、軍と役目の表記つきの名前（上忍のデータの displayName）に
+-- 名札の文はキャラクターの表示名。戦場に出る上忍と首領の個体は、戦場の名前（上忍のデータの displayName）に
 -- 替え（setNameTagText。#119）、名札の下に体力バーを足す（attachHealthBar）。
 -- 色は Colors.luau から、武器のモデルは ReplicatedStorage.Weapons（Buki.luau）から引く。
 -- 骨の体（Meshy 製の本番キャラクター。HumanoidRigDescription で関節を骨に対応づけ、R15 の部品を持たない体。#139）には、
@@ -190,7 +190,7 @@ local function nameTagLabelOf(model: Model): TextLabel?
 	return if tag then tag:FindFirstChildOfClass("TextLabel") else nil
 end
 
--- 名札の文を text にする。戦場の上忍と首領の個体に、軍と役目の表記つきの名前（「敵将1」）を出す。名札が無ければ何もしない
+-- 名札の文を text にする。戦場の上忍と首領の個体に、戦場の名前（「カルマ」「敵首領」）を出す。名札が無ければ何もしない
 function Appearance.setNameTagText(model: Model, text: string)
 	local label = nameTagLabelOf(model)
 	if label then

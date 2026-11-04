@@ -182,7 +182,7 @@ test(
 	function()
 		local names = senjoNamesOf("Test")
 		expect(Serifu.speakerNameOf("ShikenShuryo", names.ShikenShuryo)).toBe("敵首領")
-		expect(Serifu.speakerNameOf("ShikenJonin3", names.ShikenJonin3)).toBe("味方将3")
+		expect(Serifu.speakerNameOf("ShikenJonin3", names.ShikenJonin3)).toBe("上忍3")
 		expect(Serifu.speakerNameOf("Hayate", names.Hayate)).toBe("味方首領 ハヤテ")
 		-- プレイヤーが使うキャラクターは上忍と首領の顔ぶれに入らないので、表示名のまま
 		local jin = Characters.get("Jin") :: Characters.Character
@@ -209,11 +209,12 @@ test(
 				local name = Serifu.speakerNameOf(entry.speaker, names[entry.speaker])
 				local character = Characters.get(entry.speaker) :: Characters.Character
 				if names[entry.speaker] then
-					-- 名札・ミニマップの詳細と同じ名前で、表記は頭に1回だけ
+					-- 名札・ミニマップの詳細と同じ名前で、首領の表記は1回だけ、上忍に軍の語は無い
 					expect(name).toBe(names[entry.speaker])
 					local _, count = string.gsub(name, "首領", "")
 					local _, shoCount = string.gsub(name, "将", "")
-					expect(count + shoCount).toBe(1)
+					expect(count <= 1).toBe(true)
+					expect(shoCount).toBe(0)
 					expect(character.playable).toBe(false)
 				else
 					expect(name).toBe(character.displayName)

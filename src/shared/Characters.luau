@@ -6,8 +6,8 @@
 -- NPC の上忍と首領は、ステージの人選が決まったら足す。
 -- 本作の試験用の NPC（試験用ステージで使い、伊賀第1ステージの仮版も人選の確定まで流用する）は、
 -- ID を Shiken で始め、shiken を true にする。武器は下忍と同じ忍者刀（体は軍の下忍の型紙。JoninKarada.luau。#143）。
--- 戦場の上忍と首領の名前（senjoNameOf。#119）は、軍と役目の短い表記を頭に付け、色を見なくても名前だけで所属を言い分けさせる。
--- 表記は実際の軍（配置の部隊の軍とステージの首領の軍）から決め、クランや番号から推し量らない。
+-- 戦場の上忍と首領の名前（senjoNameOf。#119）は、上忍は名前だけで出し（「カルマ」。軍は赤と青の色で分かる。#119 の PM判断 2026-11-04 12:27）、
+-- 首領は軍と役目の短い表記を頭に付ける（「味方首領 ハヤテ」）。表記は実際の軍（ステージの首領の軍）から決め、クランや番号から推し量らない。
 -- プレイヤーの名前・操作キャラクターの名札・台詞の話者・出撃前の画面は、表示名（displayName）のまま出す。
 
 local Gun = require("./Gun")
@@ -35,7 +35,7 @@ export type Character = {
 	shiken: boolean?,
 	-- ミニマップで上忍と首領に添える頭文字。省くと表示名の1文字目
 	initial: string?,
-	-- 試験用の NPC の番号。戦場の名前で「試験の上忍」の代わりに、軍と役目の表記へすぐ続けて書く（「敵将1」）。
+	-- 試験用の NPC の番号。戦場の名前で「試験の上忍」を縮めた「上忍」へすぐ続けて書く（「上忍1」）。
 	-- 首領に使う試験用の NPC は持たない（表記だけの「敵首領」）
 	bango: string?,
 }
@@ -141,7 +141,7 @@ local definitions: { [string]: Character } = {
 		initial = "ト",
 	},
 	-- 試験用ステージの敵軍の首領と上忍、味方軍の上忍。表示名の1文字目がそろって「試」になるので、ミニマップの頭文字を分ける。
-	-- 戦場の名前は「試験の上忍」を番号に縮めて「敵将1」「味方将3」、首領は「敵首領」（仮の名前。人選の確定で替える）
+	-- 戦場の名前は「試験の上忍」を縮めて「上忍1」「上忍3」、首領は「敵首領」（仮の名前。人選の確定で替える）
 	ShikenShuryo = {
 		id = "ShikenShuryo",
 		displayName = "試験の首領",
@@ -246,31 +246,28 @@ function Characters.initialOf(id: string): string
 	return if second then string.sub(name, 1, second - 1) else name
 end
 
--- 戦場の上忍と首領の名前の頭に付ける、軍と役目の短い表記（#119 の PM判断 10/21 19:42）。
--- 首領は役目を残して「首領」、上忍は「将」と書く
-Characters.GUN_HYOKI = {
-	Mikatagun = { jonin = "味方将", shuryo = "味方首領" },
-	Tekigun = { jonin = "敵将", shuryo = "敵首領" },
-} :: { [Gun.Gun]: { jonin: string, shuryo: string } }
+-- 戦場の首領の名前の頭に付ける、軍と役目の短い表記（#119 の PM判断 10/21 19:42）。上忍には付けない（#119 の PM判断 2026-11-04 12:27）
+Characters.SHURYO_HYOKI = {
+	Mikatagun = "味方首領",
+	Tekigun = "敵首領",
+} :: { [Gun.Gun]: string }
 
--- 軍 gun の上忍（shuryo が false）か首領（true）の表記
-function Characters.gunHyokiOf(gun: Gun.Gun, shuryo: boolean): string
-	local hyoki = Characters.GUN_HYOKI[gun]
-	return if shuryo then hyoki.shuryo else hyoki.jonin
-end
+-- 試験用の上忍の戦場の名前の頭（「上忍1」）。空欄や裸の数字にしない仮の名前で、人選の確定で替える
+local SHIKEN_JONIN = "上忍"
 
 -- 戦場の上忍と首領の名前（#119）。名札・ミニマップの詳細・交戦の相手・秘計の知らせなど、NPC の名前を出す表示はこれにそろえる。
--- gun は実際の軍、shuryo は首領か。正式な名前は表記の後ろに半角の空白で区切って残す（「味方首領 ハヤテ」）。
--- 試験用の NPC は「試験の上忍」を番号（bango）に縮めて表記にすぐ続け（「敵将1」「味方将3」）、番号の無いものは表記だけ（「敵首領」）。
+-- gun は実際の軍（首領の表記で使う）、shuryo は首領か。上忍は名前だけ（「カルマ」）で、軍は色で見分ける。
+-- 首領は表記の後ろに半角の空白で区切って正式な名前を残す（「味方首領 ハヤテ」）。
+-- 試験用の NPC は「試験の上忍」を縮めて番号（bango）を続け（「上忍1」）、首領は表記に続ける（番号が無ければ表記だけの「敵首領」）。
 -- 定義に無い ID は ID を名前にする。表記を足すのはここで1回だけで、出来上がった名前に重ねて足さない
 function Characters.senjoNameOf(id: string, gun: Gun.Gun, shuryo: boolean): string
-	local hyoki = Characters.gunHyokiOf(gun, shuryo)
+	local hyoki = Characters.SHURYO_HYOKI[gun]
 	local character = definitions[id]
 	if character and character.shiken then
-		return hyoki .. (character.bango or "")
+		return (if shuryo then hyoki else SHIKEN_JONIN) .. (character.bango or "")
 	end
 	local name = if character then character.displayName else id
-	return `{hyoki} {name}`
+	return if shuryo then `{hyoki} {name}` else name
 end
 
 -- キャラクター id が右手に持つ武器のモデルの ID。持たなければ nil

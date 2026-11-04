@@ -96,9 +96,9 @@ test(
 		local ShosaiWaku = require("./ShosaiWaku")
 		expect(ShosaiWaku.YOKO).toBe(value)
 		local kumi = ShosaiWaku.kumiOf({
-			name = "◆ 味方将3",
+			name = "◆ 上忍3",
 			fuda = "苦戦",
-			jotai = "交戦 vs 敵将1",
+			jotai = "交戦 vs 上忍1",
 			heisu = "兵力 90",
 			shiki = "士気 50",
 		}, function(text: string, size: number): number

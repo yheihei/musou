@@ -24,7 +24,7 @@
 --   （Hanno.nekasu。そのままだと体が HipHeight だけ地面へ沈む）。被弾の反応のモーションは、下忍の骨の体と同じ公開済みの刃の骨の
 --   写し（Motions.geninContentOf の Bone）を、反応の状態が変わったときに下忍と同じ決まりで流す（onHoneHanno。何も流さないと
 --   飛んでいる間も倒れている間も待機の姿のまま）。R15 の個体の扱いは変えない。
---   名札の文は、上忍のデータの名前（軍と役目の表記つきの「敵将1」「味方首領 ハヤテ」。Appearance.setNameTagText。#119）にする。
+--   名札の文は、上忍のデータの名前（戦場の名前の「カルマ」「味方首領 ハヤテ」。Appearance.setNameTagText。#119）にする。
 --   出す位置の高さは地面の高さの共通関数（Ground.placeCharacter）で決める。出す位置がその個体の軍を止める秘計の落石の岩の並びの
 --   中なら、今いる側の岩の外へ寄せて出す（RakusekiService.sotoOf。#99。地面の高さの計算は岩を数えないので、そのままだと柱の中に
 --   出て地面の下へ落ちる）
@@ -911,7 +911,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 	humanoid.Health = jonin.health
 	humanoid.WalkSpeed = jonin.stats.WalkSpeed
 	humanoid.BreakJointsOnDeath = false
-	-- 名札は軍と役目の表記つきの名前にする（雛形はキャラクターごとに使い回すので、出すたびに書く）。
+	-- 名札は戦場の名前にする（雛形はキャラクターごとに使い回すので、出すたびに書く）。
 	-- 名札と体力バーは、個体が消える距離まで見せる
 	Appearance.setNameTagText(model, jonin.displayName)
 	Appearance.attachHealthBar(model, Colors.Gun[jonin.gun], Config.Jittaikaken.DisappearRadius)

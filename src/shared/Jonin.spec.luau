@@ -77,8 +77,8 @@ test("能力値は上忍と首領の役目で決まり、体力は最大から�
 	local jonin = Jonin.new(entry("ShikenJonin1", false), { x = 1, z = 2 })
 	expect(jonin.stats.MaxHealth).toBe(Config.Stats.Jonin.MaxHealth)
 	expect(jonin.health).toBe(Config.Stats.Jonin.MaxHealth)
-	-- 名前は顔ぶれの軍と役目の表記つき（#119）
-	expect(jonin.displayName).toBe("敵将1")
+	-- 試験の上忍の名前は番号つきの「上忍」で、軍の語を付けない（#119）
+	expect(jonin.displayName).toBe("上忍1")
 	expect(jonin.position).toEqual({ x = 1, z = 2 })
 
 	local shuryo = Jonin.new(entry("ShikenShuryo", true), { x = 0, z = 0 })
@@ -322,7 +322,7 @@ end)
 
 -- 戦場の上忍と首領の名前（#119 の PM判断 10/21 19:42）
 test(
-	"どのステージでも、上忍と首領の名前は軍と役目の表記つきで重ならず、首領と上忍を取り違えず、率いる部隊の名前と同じ上忍を指す",
+	"どのステージでも、上忍と首領の名前は重ならず、首領と上忍を取り違えず、率いる部隊の名前と同じ上忍を指す",
 	function()
 		local namesOf: { [string]: { string } } = {}
 		local stageIds = {}
@@ -348,7 +348,7 @@ test(
 				end
 				seen[name] = item.id
 				table.insert(names, name)
-				-- 首領の名前だけに「首領」があり、上忍の名前は「将」で書く
+				-- 首領の名前だけに「首領」がある（上忍の名前は「カルマ」「上忍3」）
 				local hasShuryo = string.find(name, "首領", 1, true) ~= nil
 				if hasShuryo ~= item.shuryo then
 					error(`{stageId}: {item.id} の「{name}」で首領と上忍を取り違える`)
@@ -368,23 +368,23 @@ test(
 			namesOf[stageId] = names
 		end
 		local iga1 = {
-			"味方将3",
-			"味方将6",
-			"敵将 アウン",
-			"敵将 カルマ",
-			"敵将4",
+			"上忍3",
+			"上忍6",
+			"アウン",
+			"カルマ",
+			"上忍4",
 			"味方首領 ハヤテ",
 			"敵首領 アトザ",
 		}
 		expect(namesOf.Iga1).toEqual(iga1)
 		expect(namesOf.Iga1Gundan).toEqual(iga1)
-		expect(namesOf.Test).toEqual({ "味方将3", "敵将1", "敵将2", "味方首領 ハヤテ", "敵首領" })
+		expect(namesOf.Test).toEqual({ "上忍3", "上忍1", "上忍2", "味方首領 ハヤテ", "敵首領" })
 		expect(namesOf.Iga1Haiboku).toEqual({
-			"味方将3",
-			"敵将1",
-			"敵将2",
-			"敵将4",
-			"敵将5",
+			"上忍3",
+			"上忍1",
+			"上忍2",
+			"上忍4",
+			"上忍5",
 			"味方首領 ハヤテ",
 			"敵首領",
 		})

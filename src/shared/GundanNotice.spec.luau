@@ -126,41 +126,37 @@ test(
 test(
 	"見出しは上忍の表示名をそのまま使い、陣営の語を足さない。添える文は再出撃待ち・出た拠点・理由",
 	function()
-		expect(GundanNotice.titleOf(notice("Taihi", "味方将3", 60))).toBe("味方将3が一時退避")
-		expect(GundanNotice.detailOf(notice("Taihi", "味方将3", 60))).toBe("再出撃待ち ・ 予備兵 60")
-		expect(GundanNotice.titleOf(notice("Saishutsugeki", "敵将1", 50, "峠のふもと"))).toBe(
-			"敵将1が再出撃"
+		expect(GundanNotice.titleOf(notice("Taihi", "上忍3", 60))).toBe("上忍3が一時退避")
+		expect(GundanNotice.detailOf(notice("Taihi", "上忍3", 60))).toBe("再出撃待ち ・ 予備兵 60")
+		expect(GundanNotice.titleOf(notice("Saishutsugeki", "上忍1", 50, "峠のふもと"))).toBe(
+			"上忍1が再出撃"
 		)
-		expect(GundanNotice.detailOf(notice("Saishutsugeki", "敵将1", 50, "峠のふもと"))).toBe(
+		expect(GundanNotice.detailOf(notice("Saishutsugeki", "上忍1", 50, "峠のふもと"))).toBe(
 			"峠のふもとから ・ 予備兵 50"
 		)
-		expect(GundanNotice.detailOf(notice("Saishutsugeki", "敵将1", 0))).toBe("予備兵 0")
+		expect(GundanNotice.detailOf(notice("Saishutsugeki", "上忍1", 0))).toBe("予備兵 0")
 		-- 予備兵なしは、伏兵の返却で戻れば再起できるので一時退避と書く（再出撃不可と断定しない。#138 の PM判断 2026-10-23 20:10）
-		expect(GundanNotice.titleOf(notice("Fuka", "敵将2", 0))).toBe("敵将2が一時退避")
-		expect(GundanNotice.detailOf(notice("Fuka", "敵将2", 0))).toBe("予備兵なし")
+		expect(GundanNotice.titleOf(notice("Fuka", "上忍2", 0))).toBe("上忍2が一時退避")
+		expect(GundanNotice.detailOf(notice("Fuka", "上忍2", 0))).toBe("予備兵なし")
 		-- 敵将の最終の離脱（退場）は、添える文の無い「{名前}を撃破！」
-		expect(GundanNotice.titleOf(notice("Uchitori", "敵将1", 0))).toBe("敵将1を撃破！")
-		expect(GundanNotice.detailOf(notice("Uchitori", "敵将1", 0))).toBe("")
-		expect(GundanNotice.titleOf(notice("Tettai", "味方将 ハヤテ", 0))).toBe("味方将 ハヤテが撤退")
-		expect(GundanNotice.detailOf(notice("Tettai", "味方将 ハヤテ", 0))).toBe(
-			"再出撃不可（兵が尽きた）"
-		)
+		expect(GundanNotice.titleOf(notice("Uchitori", "上忍1", 0))).toBe("上忍1を撃破！")
+		expect(GundanNotice.detailOf(notice("Uchitori", "上忍1", 0))).toBe("")
+		expect(GundanNotice.titleOf(notice("Tettai", "ハヤテ", 0))).toBe("ハヤテが撤退")
+		expect(GundanNotice.detailOf(notice("Tettai", "ハヤテ", 0))).toBe("再出撃不可（兵が尽きた）")
 		-- 名前に陣営が無くても足さない（陣営は表示名が持つ。#119）
 		expect(GundanNotice.titleOf(notice("Taihi", "試験の上忍1", 60))).toBe("試験の上忍1が一時退避")
 		-- 予備兵の端数は切り捨て、0 未満は 0
-		expect(GundanNotice.detailOf(notice("Taihi", "敵将1", 12.7))).toBe("再出撃待ち ・ 予備兵 12")
-		expect(GundanNotice.detailOf(notice("Taihi", "敵将1", -3))).toBe("再出撃待ち ・ 予備兵 0")
+		expect(GundanNotice.detailOf(notice("Taihi", "上忍1", 12.7))).toBe("再出撃待ち ・ 予備兵 12")
+		expect(GundanNotice.detailOf(notice("Taihi", "上忍1", -3))).toBe("再出撃待ち ・ 予備兵 0")
 		-- 補充の帰還は、一時退避・撃破と違う文で、帰る再編先を添える（予備兵の数は書かない。#181 の PM判断 2026-10-22 18:46）
-		expect(GundanNotice.titleOf(notice("Kikan", "味方将3", 60, "門前"))).toBe("味方将3が補充に戻る")
-		expect(GundanNotice.detailOf(notice("Kikan", "味方将3", 60, "門前"))).toBe(
-			"門前で部隊を立て直す"
-		)
-		expect(GundanNotice.detailOf(notice("Kikan", "敵将1", 60))).toBe("部隊を立て直す")
+		expect(GundanNotice.titleOf(notice("Kikan", "上忍3", 60, "門前"))).toBe("上忍3が補充に戻る")
+		expect(GundanNotice.detailOf(notice("Kikan", "上忍3", 60, "門前"))).toBe("門前で部隊を立て直す")
+		expect(GundanNotice.detailOf(notice("Kikan", "上忍1", 60))).toBe("部隊を立て直す")
 		for _, kind in { "Taihi", "Saishutsugeki", "Fuka", "Tettai" } :: { GundanNotice.Kind } do
-			expect(GundanNotice.titleOf(notice(kind, "味方将3", 60, "門前")) ~= "味方将3が補充に戻る").toBe(
+			expect(GundanNotice.titleOf(notice(kind, "上忍3", 60, "門前")) ~= "上忍3が補充に戻る").toBe(
 				true
 			)
-			expect(GundanNotice.detailOf(notice(kind, "味方将3", 60, "門前")) ~= "門前で部隊を立て直す").toBe(
+			expect(GundanNotice.detailOf(notice(kind, "上忍3", 60, "門前")) ~= "門前で部隊を立て直す").toBe(
 				true
 			)
 		end
@@ -256,7 +252,7 @@ local MIDASHI = 24
 local CHIISAI = 14
 
 test(
-	"見出しは今のステージの上忍の名前（#119 の「敵将1」「味方将3」）なら縮めずに入り、正式な名前に陣営を付けた名前でも縮める下限で入る。添える文はいつも入る",
+	"見出しは今のステージの上忍の名前（#119 の「上忍1」「上忍3」）なら縮めずに入り、正式な名前でも縮める下限で入る。添える文はいつも入る",
 	function()
 		local mijikai: { string } = {}
 		local subete: { string } = {}
@@ -270,8 +266,8 @@ test(
 				end
 			end
 		end
-		expect(table.find(mijikai, "敵将1") ~= nil).toBe(true)
-		expect(table.find(subete, "味方将 ハヤテ") ~= nil).toBe(true)
+		expect(table.find(mijikai, "上忍1") ~= nil).toBe(true)
+		expect(table.find(subete, "ハヤテ") ~= nil).toBe(true)
 		local function check(name: string, size: number)
 			for _, kind in GundanNotice.kinds do
 				local item = notice(kind, name, 9999, "伊賀の本陣")
@@ -386,7 +382,7 @@ test(
 		-- 名前の無い拠点の ID を出していたときの文（試験用ステージ）は、見積もりでは一番狭い行に入らない（見積もりは実際より広い。
 		-- 2026-10-22 の Studio で一番狭い知らせをまねると、画面の欄 179 に TextBounds 148 で入った。直したのは ID が出ることのほう）
 		expect(BattleStatus.textWidth("MikataHonjinから ・ 予備兵 90", CHIISAI) > rowWidth).toBe(true)
-		expect(GundanNotice.detailOf(notice("Saishutsugeki", "味方将3", 50, "味方本陣"))).toBe(
+		expect(GundanNotice.detailOf(notice("Saishutsugeki", "上忍3", 50, "味方本陣"))).toBe(
 			"味方本陣から ・ 予備兵 50"
 		)
 	end
@@ -403,7 +399,7 @@ test(
 				names[name] = true
 			end
 		end
-		expect(names["味方将3"]).toBe(true)
+		expect(names["上忍3"]).toBe(true)
 		for id in Characters.definitions do
 			-- GundanService は上忍のデータが引けなければキャラクター ID を名前にする
 			names[id] = true
@@ -426,24 +422,24 @@ test(
 )
 
 test("正しい形の知らせだけを受け付ける", function()
-	expect(GundanNotice.isNotice(notice("Taihi", "敵将1", 60))).toBe(true)
-	expect(GundanNotice.isNotice(notice("Saishutsugeki", "敵将1", 50, "門前"))).toBe(true)
+	expect(GundanNotice.isNotice(notice("Taihi", "上忍1", 60))).toBe(true)
+	expect(GundanNotice.isNotice(notice("Saishutsugeki", "上忍1", 50, "門前"))).toBe(true)
 	expect(GundanNotice.isNotice(nil)).toBe(false)
 	expect(GundanNotice.isNotice("Taihi")).toBe(false)
-	local wrongKind = notice("Taihi", "敵将1", 60) :: any
+	local wrongKind = notice("Taihi", "上忍1", 60) :: any
 	wrongKind.kind = "Fukkatsu"
 	expect(GundanNotice.isNotice(wrongKind)).toBe(false)
-	local wrongGun = notice("Taihi", "敵将1", 60) :: any
+	local wrongGun = notice("Taihi", "上忍1", 60) :: any
 	wrongGun.gun = "Igagun"
 	expect(GundanNotice.isNotice(wrongGun)).toBe(false)
 	local noName = notice("Taihi", "", 60) :: any
 	expect(GundanNotice.isNotice(noName)).toBe(false)
-	local noYobihei = notice("Taihi", "敵将1", 60) :: any
+	local noYobihei = notice("Taihi", "上忍1", 60) :: any
 	noYobihei.yobihei = nil
 	expect(GundanNotice.isNotice(noYobihei)).toBe(false)
-	expect(GundanNotice.isNotice(notice("Kikan", "敵将1", 60, "峠のふもと"))).toBe(true)
-	expect(GundanNotice.isNotice(notice("Uchitori", "敵将1", 0))).toBe(true)
-	local wrongSaki = notice("Saishutsugeki", "敵将1", 60) :: any
+	expect(GundanNotice.isNotice(notice("Kikan", "上忍1", 60, "峠のふもと"))).toBe(true)
+	expect(GundanNotice.isNotice(notice("Uchitori", "上忍1", 0))).toBe(true)
+	local wrongSaki = notice("Saishutsugeki", "上忍1", 60) :: any
 	wrongSaki.saki = 3
 	expect(GundanNotice.isNotice(wrongSaki)).toBe(false)
 end)

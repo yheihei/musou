@@ -1,7 +1,7 @@
 --!strict
 -- 名前を持つ上忍と首領のデータ。上忍は部隊を率いて部隊とともに動き、首領は本陣にとどまる。
 -- 開始時の顔ぶれは、配置の構成（Haichi.luau の部隊の上忍）とステージの定義（Stages.luau の両軍の首領）から決める。
--- 画面に出す名前は、顔ぶれの軍と役目の短い表記つきの戦場の名前（Characters.senjoNameOf。「敵将1」「味方首領 ハヤテ」。#119）。
+-- 画面に出す名前は、戦場の名前（Characters.senjoNameOf。「カルマ」「上忍1」「味方首領 ハヤテ」。#119）。
 -- 能力値は Config.luau の Stats 節（上忍は Jonin、首領は Shuryo。キャラクターごとの倍率 NpcBairitsu を掛ける）に、補正を Stats.compute で足して求める。
 -- 味方軍の上忍と首領は、体力・攻撃・防御に Stats 節の MikatagunScale を掛けて敵軍よりやや弱くする。
 -- 自分の軍の支配エリアの中では、攻撃と防御が上がる（ShihaiArea.modifiersOf）。
@@ -38,7 +38,7 @@ export type Entry = {
 export type Jonin = {
 	-- キャラクター ID
 	id: string,
-	-- 画面に出す名前。軍と役目の短い表記つきの戦場の名前（Characters.senjoNameOf。「敵将1」「味方首領 ハヤテ」。#119）。
+	-- 画面に出す名前。戦場の名前（Characters.senjoNameOf。「カルマ」「上忍1」「味方首領 ハヤテ」。#119）。
 	-- 名札・ミニマップの詳細・秘計の知らせなど、上忍と首領の名前を出す表示は、この値をそのまま出す（表記を重ねて足さない）
 	displayName: string,
 	gun: Gun.Gun,

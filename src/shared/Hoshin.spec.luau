@@ -651,7 +651,7 @@ test(
 				local jotai = ButaiJotai.joninJotaiCodeOf(decision.riyu)
 				expect(jotai).toBe("Dakkai")
 				local text = ButaiJotai.joninShosaiOf({
-					name = "敵将2",
+					name = "上忍2",
 					jotai = jotai,
 					riyu = decision.riyu,
 					ikisaki = "峠のふもと",
@@ -699,7 +699,7 @@ test(
 		local mukau = Hoshin.decide(nishi, kyotenList, tsunagariList, {}, PARAMS)
 		expect(mukau.kyoten).toBe("Chuo")
 		expect(mukau.next).toBe("Chuo")
-		expect(butaiJotai(mukau, "味方将3の部隊")).toBe("攻略 → 中央")
+		expect(butaiJotai(mukau, "上忍3の部隊")).toBe("攻略 → 中央")
 		local chuo = butaiIn(kyotenList, "Koryaku", "Mikatagun", "Chuo", "Nishi")
 		chuo.prevKyoten = "Nishi"
 		chuo.heisu = 30
@@ -709,7 +709,7 @@ test(
 		expect(seme.kyoten).toBe("Chuo")
 		expect(seme.next).toBe(nil)
 		expect(seme.riyu).toBe("Koryaku")
-		expect(butaiJotai(seme, "味方将3の部隊")).toBe("攻略 → 中央")
+		expect(butaiJotai(seme, "上忍3の部隊")).toBe("攻略 → 中央")
 		-- 敵軍の Teki1（攻略）が西の中で攻める間も同じ
 		local teki = butaiIn(kyotenList, "Koryaku", "Tekigun", "Nishi", "Chuo")
 		teki.prevKyoten = "Chuo"
@@ -718,7 +718,7 @@ test(
 		expect(tekiSeme.kyoten).toBe("Nishi")
 		expect(tekiSeme.next).toBe(nil)
 		expect(tekiSeme.riyu).toBe("Koryaku")
-		expect(butaiJotai(tekiSeme, "敵将1の部隊")).toBe("攻略 → 西")
+		expect(butaiJotai(tekiSeme, "上忍1の部隊")).toBe("攻略 → 西")
 		-- 部隊を失って単騎で突撃する敵将1も、西の中で攻める間は「攻略 → 西」（前から同じ。HoshinService.applyTanki が中にいても
 		-- 拠点の名前を渡す）
 		local jonin = joninIn(kyotenList, "Tekigun", "Nishi")
@@ -729,7 +729,7 @@ test(
 		expect(tanki.next).toBe(nil)
 		expect(tanki.riyu).toBe("Koryaku")
 		local joninText = ButaiJotai.joninShosaiOf({
-			name = "敵将1",
+			name = "上忍1",
 			jotai = ButaiJotai.joninJotaiCodeOf(tanki.riyu),
 			riyu = tanki.riyu,
 			ikisaki = names[tanki.kyoten :: string],
@@ -752,7 +752,7 @@ test(
 		expect(keiroNashi.kind).toBe("Stay")
 		expect(keiroNashi.riyu).toBe("KeiroNashi")
 		expect(keiroNashi.semesaki).toBe("Nishi")
-		expect(butaiJotai(keiroNashi, "敵将1の部隊")).toBe("待機（帰り道なし）")
+		expect(butaiJotai(keiroNashi, "上忍1の部隊")).toBe("待機（帰り道なし）")
 
 		-- 西の Mikata1 が本陣との間を塞がれて孤立し、つなぎ直す中央の守備より兵が少ない。西で戦力不足で待つので「待機（戦力不足）」のまま
 		local senryokuList, senryokuTsunagari = shiken()
@@ -764,7 +764,7 @@ test(
 		expect(senryoku.kyoten).toBe("Nishi")
 		expect(senryoku.next).toBe(nil)
 		expect(senryoku.riyu).toBe("Senryoku")
-		expect(butaiJotai(senryoku, "味方将3の部隊")).toBe("待機（戦力不足）")
+		expect(butaiJotai(senryoku, "上忍3の部隊")).toBe("待機（戦力不足）")
 	end
 )
 
@@ -806,7 +806,7 @@ test(
 		expect(mukau.kyoten).toBe("Chuo")
 		expect(mukau.next).toBe("Chuo")
 		expect(mukau.riyu).toBe("Kyuen")
-		expect(butaiJotai(mukau, "敵将2の部隊")).toBe("救援 → 中央")
+		expect(butaiJotai(mukau, "上忍2の部隊")).toBe("救援 → 中央")
 		-- 中央に着いて、中にとどまって救援を続ける間（前は「待機」）
 		local naka = butaiIn(kyotenList, "Kyuen", "Tekigun", "Chuo", "Higashi")
 		naka.prevKyoten = "Higashi"
@@ -816,7 +816,7 @@ test(
 		expect(kyuen.kyoten).toBe("Chuo")
 		expect(kyuen.next).toBe(nil)
 		expect(kyuen.riyu).toBe("Kyuen")
-		expect(butaiJotai(kyuen, "敵将2の部隊")).toBe("救援 → 中央")
+		expect(butaiJotai(kyuen, "上忍2の部隊")).toBe("救援 → 中央")
 
 		-- 中央の耐久が戻って救援が要らなくなった（SetKyotenTaikyu Chuo 60）。判断は救援を返さず、担当の東へ帰還する
 		chuo.taikyuRate = 1
@@ -825,7 +825,7 @@ test(
 		expect(owari.kyoten).toBe("Higashi")
 		expect(owari.next).toBe("Higashi")
 		expect(owari.riyu).toBe("Kikan")
-		expect(butaiJotai(owari, "敵将2の部隊")).toBe("帰還 → 東")
+		expect(butaiJotai(owari, "上忍2の部隊")).toBe("帰還 → 東")
 		-- 担当の拠点が中央なら、救援が終わった後も中央にとどまる守備（救援と書かない）
 		local tanto = butaiIn(kyotenList, "Kyuen", "Tekigun", "Chuo")
 		tanto.previous = kyuen
@@ -833,7 +833,7 @@ test(
 		expect(shubi.kyoten).toBe("Chuo")
 		expect(shubi.next).toBe(nil)
 		expect(shubi.riyu).toBe("Shubi")
-		expect(butaiJotai(shubi, "敵将2の部隊")).toBe("守備（中央）")
+		expect(butaiJotai(shubi, "上忍2の部隊")).toBe("守備（中央）")
 		-- 攻める軍が中央からいなくなっても（プレイヤーが離れた）同じ
 		chuo.taikyuRate = 0.5
 		chuo.kogeki = false
@@ -842,7 +842,7 @@ test(
 		chuo.kogeki = true
 		local mata = Hoshin.decide(tanto, kyotenList, tsunagariList, {}, PARAMS)
 		expect(mata.riyu).toBe("Kyuen")
-		expect(butaiJotai(mata, "敵将2の部隊")).toBe("救援 → 中央")
+		expect(butaiJotai(mata, "上忍2の部隊")).toBe("救援 → 中央")
 
 		-- 味方軍の救援の部隊（担当の拠点は味方本陣）が、攻められている西の中で救援を続ける間も同じ
 		local mikataList, mikataTsunagari = shiken()
@@ -854,12 +854,12 @@ test(
 		expect(mikataKyuen.kyoten).toBe("Nishi")
 		expect(mikataKyuen.next).toBe(nil)
 		expect(mikataKyuen.riyu).toBe("Kyuen")
-		expect(butaiJotai(mikataKyuen, "味方将3の部隊")).toBe("救援 → 西")
+		expect(butaiJotai(mikataKyuen, "上忍3の部隊")).toBe("救援 → 西")
 		-- 西の攻める軍がいなくなれば、担当の味方本陣へ帰還する
 		nishi.kogeki = false
 		local mikataOwari = Hoshin.decide(mikata, mikataList, mikataTsunagari, {}, PARAMS)
 		expect(mikataOwari.riyu).toBe("Kikan")
-		expect(butaiJotai(mikataOwari, "味方将3の部隊")).toBe("帰還 → 味方本陣")
+		expect(butaiJotai(mikataOwari, "上忍3の部隊")).toBe("帰還 → 味方本陣")
 	end
 )
 
@@ -4538,7 +4538,7 @@ test(
 		-- 行き先にして、詳細の行を作る
 		local function shosaiOf(decision: Hoshin.Decision, ikisaki: string): ButaiJotai.Shosai
 			return ButaiJotai.joninShosaiOf({
-				name = "敵将2",
+				name = "上忍2",
 				jotai = ButaiJotai.joninJotaiCodeOf(decision.riyu),
 				riyu = decision.riyu,
 				ikisaki = ikisaki,
@@ -4552,8 +4552,8 @@ test(
 		for _, jonin in { joninIn(kyotenList, "Tekigun", "Fumoto"), toi } do
 			local geigeki = Hoshin.decideTanki(jonin, "Zoen", nil, kyotenList, tsunagariList, teki, PARAMS, boei)
 			expect(ButaiJotai.joninJotaiCodeOf(geigeki.riyu)).toBe("Geigeki")
-			local text = shosaiOf(geigeki, "味方将3の部隊")
-			expect(text.jotai).toBe("迎撃 → 味方将3の部隊")
+			local text = shosaiOf(geigeki, "上忍3の部隊")
+			expect(text.jotai).toBe("迎撃 → 上忍3の部隊")
 			expect(text.taiki).toBe(false)
 			expect(text.fuda).toBe(nil)
 			expect(text.shiki).toBe("部隊なし")

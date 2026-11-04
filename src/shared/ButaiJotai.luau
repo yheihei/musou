@@ -13,7 +13,7 @@
 --   苦戦の札は交戦終了の札より先に出す
 -- - 表示名は、率いる上忍がいれば上忍の名前（「の部隊」を付けない。#119 の PM判断 2026-10-29 本人の表示文言の感想）、伏兵部隊は「伏兵部隊」、拠点の守備の部隊は「{拠点の名前}の守備」、
 --   将のもとへ走る増援の部隊は「{上忍の名前}の増援」（zoenNameOf。#181 の PM判断 2026-10-23 00:38）、どれでもなければ部隊 ID。部隊を足したときに決め、率いる上忍が倒れても変えない。上忍の名前は、上忍のデータと同じ
---   軍と役目の表記つきの戦場の名前（Characters.senjoNameOf。「敵将1」「味方将3」。#119 の PM判断 10/21 19:42）で、
+--   戦場の名前（Characters.senjoNameOf。「カルマ」「上忍3」。#119 の PM判断 2026-11-04 12:27）で、
 --   交戦の相手と迎え撃つ相手の名前（2行目）もこの表示名で書く
 -- - 詳細の1段は見ている対象1つの2〜3行（並べ方と字の大きさは ShosaiWaku.luau）。1行目は見ている対象の印「◆」（ミニマップの輪の上と
 --   ワールドの対象の上と同じ印。CHUMOKU_MARK）と部隊名と札、2行目は状態（進軍は行き先、迎え撃ちは相手、交戦は相手、待機は理由）、
@@ -164,7 +164,7 @@ export type ShuryoShosaiInput = {
 
 -- 詳細の行（並べ方は ShosaiWaku.kumiOf）
 export type Shosai = {
-	-- 1行目。見ている対象の印と部隊名（「◆ 味方将3」。部隊を失った上忍も上忍の名前の「◆ 味方将3」）と、札（苦戦・交戦終了・
+	-- 1行目。見ている対象の印と部隊名（「◆ 上忍3」。部隊を失った上忍も上忍の名前の「◆ 上忍3」）と、札（苦戦・交戦終了・
 	-- 軍団の状態。無ければ nil）と札の種類
 	name: string,
 	fuda: string?,
@@ -390,7 +390,7 @@ function ButaiJotai.isOwari(jotai: Jotai, owariAt: number?, now: number, params:
 	return now - owariAt <= p.KosenOwariTime
 end
 
--- 部隊の表示名。joninName は率いる上忍の名前（軍と役目の表記つきの戦場の名前。Characters.senjoNameOf）、fukuhei は伏兵部隊か、
+-- 部隊の表示名。joninName は率いる上忍の名前（戦場の名前。Characters.senjoNameOf）、fukuhei は伏兵部隊か、
 -- shubiKyoten は拠点の守備の部隊ならその拠点の名前
 function ButaiJotai.nameOf(id: string, joninName: string?, fukuhei: boolean, shubiKyoten: string?): string
 	if joninName then
@@ -403,7 +403,7 @@ function ButaiJotai.nameOf(id: string, joninName: string?, fukuhei: boolean, shu
 	return id
 end
 
--- 将のもとへ走る増援の部隊（#181 の PM判断 2026-10-23 00:38）の表示名（「敵将1の増援」）。joninName は合流する上忍の名前
+-- 将のもとへ走る増援の部隊（#181 の PM判断 2026-10-23 00:38）の表示名（「上忍1の増援」）。joninName は合流する上忍の名前
 function ButaiJotai.zoenNameOf(joninName: string): string
 	return `{joninName}{ButaiJotai.ZOEN_NAME}`
 end

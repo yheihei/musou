@@ -255,9 +255,9 @@ test(
 		-- 交戦・交戦の順番待ちは今までどおり先
 		expect(
 			ButaiJotai.shosaiOf(
-				input({ jotai = "Kosen", aite = "味方将3", riyu = "Dakkai", mokuhyo = "峠のふもと" })
+				input({ jotai = "Kosen", aite = "上忍3", riyu = "Dakkai", mokuhyo = "峠のふもと" })
 			).jotai
-		).toBe("交戦 vs 味方将3")
+		).toBe("交戦 vs 上忍3")
 		expect(ButaiJotai.shosaiOf(input({ junban = true, riyu = "Dakkai", mokuhyo = "峠のふもと" })).jotai).toBe(
 			"交戦の順番待ち"
 		)
@@ -271,7 +271,7 @@ test(
 		-- #102 の PM判断 2026-10-28 11:45「敵拠点内で実際に攻略を続ける場合は詳細を『攻略 → {拠点}』に揃える」。前は「待機」だった
 		local kenzai: ButaiJotai.GundanInput = { yobihei = 15, zanheiryoku = 45, jotai = "Kenzai", butai = "Mikata1" }
 		local function naka(over: { [string]: any }): string?
-			local base: { [string]: any } = { name = "味方将3", joninHealth = 540, gundan = kenzai }
+			local base: { [string]: any } = { name = "上忍3", joninHealth = 540, gundan = kenzai }
 			for key, value in over do
 				base[key] = value
 			end
@@ -290,7 +290,7 @@ test(
 		-- 敵軍の部隊も同じ書き方
 		expect(naka({
 			id = "Teki1",
-			name = "敵将1",
+			name = "上忍1",
 			gundan = { yobihei = 15, zanheiryoku = 45, jotai = "Kenzai", butai = "Teki1" },
 			riyu = "Koryaku",
 			mokuhyo = "西",
@@ -323,7 +323,7 @@ test(
 		-- 揃えます。停止・経路なし・戦力不足・交戦等の既存の優先理由を覆わず、救援終了後の本当の待機も救援表示にしません」。前は「待機」
 		local kenzai: ButaiJotai.GundanInput = { yobihei = 15, zanheiryoku = 45, jotai = "Kenzai", butai = "Teki2" }
 		local function naka(over: { [string]: any }): string?
-			local base: { [string]: any } = { id = "Teki2", name = "敵将2", joninHealth = 600, gundan = kenzai }
+			local base: { [string]: any } = { id = "Teki2", name = "上忍2", joninHealth = 600, gundan = kenzai }
 			for key, value in over do
 				base[key] = value
 			end
@@ -339,7 +339,7 @@ test(
 		-- 味方軍の部隊も同じ書き方
 		expect(naka({
 			id = "Mikata1",
-			name = "味方将3",
+			name = "上忍3",
 			gundan = { yobihei = 15, zanheiryoku = 45, jotai = "Kenzai", butai = "Mikata1" },
 			riyu = "Kyuen",
 			mokuhyo = "西",
@@ -354,8 +354,8 @@ test(
 		expect(naka({ riyu = "Kiken" })).toBe("待機（行き先が危険）")
 		expect(naka({ riyu = "Teishi" })).toBe("停止中")
 		-- 交戦・交戦の順番待ち・潜伏は今までどおり先
-		expect(naka({ jotai = "Kosen", aite = "味方将3", riyu = "Kyuen", mokuhyo = "中央" })).toBe(
-			"交戦 vs 味方将3"
+		expect(naka({ jotai = "Kosen", aite = "上忍3", riyu = "Kyuen", mokuhyo = "中央" })).toBe(
+			"交戦 vs 上忍3"
 		)
 		expect(naka({ junban = true, riyu = "Kyuen", mokuhyo = "中央" })).toBe("交戦の順番待ち")
 		expect(naka({ fukuhei = true, riyu = "Kyuen", mokuhyo = "中央" })).toBe("潜伏中")
@@ -368,7 +368,7 @@ test(
 		})).jotai).toBe("再出撃待ち")
 		-- 増援を待つ救援の上忍（部隊を率いない上忍）の2行目は前から同じ「救援 → {拠点}」
 		local jonin = ButaiJotai.joninShosaiOf({
-			name = "敵将2",
+			name = "上忍2",
 			jotai = ButaiJotai.joninJotaiCodeOf("Kyuen"),
 			riyu = "Kyuen",
 			ikisaki = "中央",
@@ -656,10 +656,10 @@ test(
 		-- 交戦・交戦の順番待ち・潜伏・判断の停止中は今までどおり先に出す
 		local kosen = ButaiJotai.shosaiOf(input({
 			jotai = "Kosen",
-			aite = "敵将1",
+			aite = "上忍1",
 			gundan = { yobihei = 40, jotai = "Saikimachi" },
 		}))
-		expect(kosen.jotai).toBe("交戦 vs 敵将1")
+		expect(kosen.jotai).toBe("交戦 vs 上忍1")
 		expect(ButaiJotai.shosaiOf(input({ junban = true, gundan = { yobihei = 40, jotai = "Saikimachi" } })).jotai).toBe(
 			"交戦の順番待ち"
 		)
@@ -856,7 +856,7 @@ test(
 		expect(lone.jotai).toBe("防備（門前）")
 		-- 率いる兵も予備兵も無く突撃する上忍（#181 の PM判断 2026-10-22 18:42）は、札が突撃で、2行目は動きの理由と目指す拠点
 		local totsugeki = ButaiJotai.joninShosaiOf({
-			name = "敵将1",
+			name = "上忍1",
 			jotai = "Koryaku",
 			riyu = "Koryaku",
 			ikisaki = "川辺",
@@ -870,7 +870,7 @@ test(
 		-- 率いる部隊を失ったが予備兵か合流中の増援がある上忍（増援。#181 の PM判断 2026-10-23 00:38）は、補充へ帰らずに今の方針で
 		-- 戦い続け、数秒で増援が合流するので札を出さない。2行目は動きの理由と目指す拠点、3行目は兵力と「部隊なし」
 		local zoen = ButaiJotai.joninShosaiOf({
-			name = "敵将2",
+			name = "上忍2",
 			jotai = "Koryaku",
 			riyu = "Koryaku",
 			ikisaki = "川辺",
@@ -884,19 +884,19 @@ test(
 		-- 増援を待つ防衛の上忍の迎え撃ち（#181）は、部隊の迎え撃ちと同じく「迎撃 → {相手}」、救援の上忍は「救援 → {拠点}」
 		-- （前は動きのコードが Taiki になり「待機」と出た）
 		local geigeki = ButaiJotai.joninShosaiOf({
-			name = "敵将2",
+			name = "上忍2",
 			jotai = "Geigeki",
 			riyu = "Geigeki",
-			ikisaki = "味方将3",
+			ikisaki = "上忍3",
 			health = 300,
 			gundan = { yobihei = 25, zanheiryoku = 30, jotai = "Zoen" },
 		})
 		expect(geigeki.fuda).toBe(nil)
-		expect(geigeki.jotai).toBe(`{ButaiJotai.GEIGEKI} → 味方将3`)
-		expect(geigeki.jotai).toBe("迎撃 → 味方将3")
+		expect(geigeki.jotai).toBe(`{ButaiJotai.GEIGEKI} → 上忍3`)
+		expect(geigeki.jotai).toBe("迎撃 → 上忍3")
 		expect(geigeki.taiki).toBe(false)
 		local kyuen = ButaiJotai.joninShosaiOf({
-			name = "敵将2",
+			name = "上忍2",
 			jotai = "Kyuen",
 			riyu = "Kyuen",
 			ikisaki = "川上",
@@ -907,7 +907,7 @@ test(
 		expect(kyuen.taiki).toBe(false)
 		-- 予備兵はあるが帰る道が無く、帰り道を開く拠点を攻める上忍は、札が帰還不能で、2行目は突破
 		local toppa = ButaiJotai.joninShosaiOf({
-			name = "味方将3",
+			name = "上忍3",
 			jotai = "Toppa",
 			riyu = "Toppa",
 			ikisaki = "門前",
@@ -920,7 +920,7 @@ test(
 		-- 今の単騎の動きを先に書き、再編中断は名前の行の札で示す（10/22 の Studio で「再編中断 / 拠点喪失・帰り道なし」が
 		-- 出て、向かう先が読めなかった）
 		local chudan = ButaiJotai.joninShosaiOf({
-			name = "味方将3",
+			name = "上忍3",
 			jotai = "Toppa",
 			riyu = "Toppa",
 			ikisaki = "門前",
@@ -932,7 +932,7 @@ test(
 		expect(chudan.taiki).toBe(false)
 		-- 単騎の判断が待つ（通れる道が無い）間は、今までどおり軍団の中断の理由と待つ理由を書く
 		local machi = ButaiJotai.joninShosaiOf({
-			name = "味方将3",
+			name = "上忍3",
 			jotai = "Taiki",
 			riyu = "KeiroNashi",
 			health = 300,
@@ -1032,7 +1032,7 @@ test(
 )
 
 test(
-	"交戦の相手と迎え撃つ相手を書く2行目は、どのキャラクターが率いる敵軍の部隊の名前（軍と役目の表記つき）でも、左右の余白を広げた詳細の幅に入る",
+	"交戦の相手と迎え撃つ相手を書く2行目は、どのキャラクターが率いる敵軍の部隊の名前でも、左右の余白を広げた詳細の幅に入る",
 	function()
 		local Characters = require("./Characters")
 		for _, character in Characters.definitions do
@@ -1055,7 +1055,7 @@ test(
 )
 
 test(
-	"詳細の1行目（◆ と部隊名か部隊を失った上忍の名前）は、どのステージの味方軍の上忍でも、札を並べた幅に軍と役目の表記ごと入る",
+	"詳細の1行目（◆ と部隊名か部隊を失った上忍の名前）は、どのステージの味方軍の上忍でも、札を並べた幅に入る",
 	function()
 		local Characters = require("./Characters")
 		local Haichi = require("./Haichi")
@@ -1078,7 +1078,7 @@ test(
 					local kusen = ButaiJotai.shosaiOf(input({
 						name = ButaiJotai.nameOf(butai.id, joninName, false, nil),
 						jotai = "Kosen",
-						aite = "敵将1",
+						aite = "上忍1",
 						heisu = 10,
 						kusen = true,
 					}))
@@ -1096,7 +1096,7 @@ test(
 		end
 		expect(count > 0).toBe(true)
 		-- 正式な名前の上忍（人選の確定で足す）も、札の無い1行目には入る。札を並べて名前の終わりが切れても、
-		-- 頭の印と軍と役目の表記は切れない（1行目は終わりから省く）
+		-- 頭の印と首領の表記は切れない（1行目は終わりから省く）
 		for id in Characters.definitions do
 			local joninName = Characters.senjoNameOf(id, "Mikatagun", false)
 			check(
@@ -1105,7 +1105,7 @@ test(
 			)
 			check(ButaiJotai.joninShosaiOf({ name = joninName, health = 1 }).name, SHOSAI_ROW_WIDTH)
 		end
-		check(`{ButaiJotai.CHUMOKU_MARK} {Characters.gunHyokiOf("Mikatagun", false)}`, nameRowWidth)
+		check(`{ButaiJotai.CHUMOKU_MARK} {Characters.SHURYO_HYOKI.Mikatagun}`, nameRowWidth)
 	end
 )
 
@@ -1976,7 +1976,7 @@ test(
 		-- 動きのコードがそのまま動きの文になる（単騎の動きのどれも「待機」にならない）
 		for _, riyu in { "Koryaku", "Geigeki", "Kyuen", "Saisetsuzoku", "Toppa", "Tettai", "Kikan", "Dakkai" } do
 			local text = ButaiJotai.joninShosaiOf({
-				name = "敵将2",
+				name = "上忍2",
 				jotai = ButaiJotai.joninJotaiCodeOf(riyu),
 				riyu = riyu,
 				ikisaki = "峠のふもと",
@@ -2553,11 +2553,11 @@ test(
 	"将のもとへ走る増援の部隊の表示名は「{上忍の名前}の増援」で、詳細の1行目と、合流の動きの2行目「合流 → {上忍の名前}」が"
 		.. "詳細の幅に入る（#181 の PM判断 2026-10-23 00:38）",
 	function()
-		expect(ButaiJotai.zoenNameOf("敵将1")).toBe("敵将1の増援")
-		expect(ButaiJotai.zoenNameOf("味方将3")).toBe("味方将3の増援")
+		expect(ButaiJotai.zoenNameOf("上忍1")).toBe("上忍1の増援")
+		expect(ButaiJotai.zoenNameOf("上忍3")).toBe("上忍3の増援")
 		local shosai = ButaiJotai.shosaiOf({
 			id = "Teki1Zoen1",
-			name = ButaiJotai.zoenNameOf("敵将1"),
+			name = ButaiJotai.zoenNameOf("上忍1"),
 			jotai = "Shingun",
 			junban = false,
 			fukuhei = false,
@@ -2570,11 +2570,11 @@ test(
 			shiki = 50,
 			joninHealth = nil,
 			riyu = "Gouryu",
-			mokuhyo = "敵将1",
+			mokuhyo = "上忍1",
 			gundan = nil,
 		})
-		expect(shosai.name).toBe("◆ 敵将1の増援")
-		expect(shosai.jotai).toBe("合流 → 敵将1")
+		expect(shosai.name).toBe("◆ 上忍1の増援")
+		expect(shosai.jotai).toBe("合流 → 上忍1")
 		for _, line in { shosai.name, shosai.jotai or "" } do
 			expect(BattleStatus.textWidth(line, SHOSAI_TEXT_SIZE) <= SHOSAI_ROW_WIDTH).toBe(true)
 		end
@@ -2635,21 +2635,21 @@ test(
 		-- 敵将1。部隊の兵数 + 予備兵（12 + 40）でなく、同じ軍団のすべての部隊と予備兵の合計（GundanZanheiryoku）
 		local teki = ButaiJotai.shosaiOf(input({
 			id = "Teki1",
-			name = "敵将1",
+			name = "上忍1",
 			jotai = "Kosen",
-			aite = "味方将3",
+			aite = "上忍3",
 			heisu = 12,
 			shiki = 60,
 			joninHealth = 540,
 			gundan = { yobihei = 40, zanheiryoku = 77, jotai = "Kenzai", butai = "Teki1" },
 		}))
-		expect(teki.name).toBe("◆ 敵将1")
-		expect(teki.jotai).toBe("交戦 vs 味方将3")
+		expect(teki.name).toBe("◆ 上忍1")
+		expect(teki.jotai).toBe("交戦 vs 上忍3")
 		expect(teki.heisu).toBe("兵力 77")
 		expect(teki.shiki).toBe("士気 60")
 		-- 再出撃した直後で兵も予備兵も無い敵将（単騎で突撃）。上忍の体力は出さない
 		local saiki = ButaiJotai.joninShosaiOf({
-			name = "敵将1",
+			name = "上忍1",
 			jotai = "Koryaku",
 			ikisaki = "門前",
 			health = 540,

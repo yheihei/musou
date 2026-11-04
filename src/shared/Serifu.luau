@@ -83,7 +83,7 @@ function Serifu.textOf(id: string): string?
 end
 
 -- 戦闘中の台詞の枠に出す話者の名前。senjoName は、話者が今の戦場の上忍か首領のときの上忍のデータの名前（Jonin の
--- displayName。軍と役目の表記はもう付いているので、ここで重ねて足さない）。戦場にいない NPC と、プレイヤーが使う
+-- displayName。首領の表記はもう付いているので、ここで重ねて足さない）。戦場にいない NPC と、プレイヤーが使う
 -- キャラクター（上忍と首領の顔ぶれには入らない）はキャラクターの表示名、定義に無い ID は ID のまま
 function Serifu.speakerNameOf(characterId: string, senjoName: string?): string
 	if senjoName and senjoName ~= "" then

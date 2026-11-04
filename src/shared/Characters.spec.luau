@@ -155,7 +155,7 @@ test("ミニマップの頭文字は、定義の頭文字か表示名の1文字�
 	expect(Characters.initialOf("Nobody")).toBe("N")
 end)
 
--- 戦場の上忍と首領の名前（#119 の PM判断 10/21 19:42）。軍と役目の短い表記を頭に付け、色を見なくても名前だけで所属を言い分けさせる
+-- 戦場の上忍と首領の名前（#119）。上忍は名前だけ（PM判断 2026-11-04 12:27。軍は色で分かる）、首領は軍と役目の短い表記を頭に付ける
 local HYOKI_LIST = { "味方将", "味方首領", "敵将", "敵首領" }
 
 -- text の中に word がいくつあるか
@@ -172,50 +172,56 @@ local function countOf(text: string, word: string): number
 end
 
 test(
-	"戦場の名前は、試験の上忍を番号に縮めて「敵将1」「味方将3」、首領は役目を残して「敵首領」「味方首領 ハヤテ」",
+	"戦場の名前は、上忍は「カルマ」、試験の上忍は「上忍1」「上忍3」、首領は役目を残して「敵首領」「味方首領 ハヤテ」",
 	function()
-		expect(Characters.senjoNameOf("ShikenJonin1", "Tekigun", false)).toBe("敵将1")
-		expect(Characters.senjoNameOf("ShikenJonin2", "Tekigun", false)).toBe("敵将2")
-		expect(Characters.senjoNameOf("ShikenJonin3", "Mikatagun", false)).toBe("味方将3")
-		expect(Characters.senjoNameOf("ShikenJonin4", "Tekigun", false)).toBe("敵将4")
-		expect(Characters.senjoNameOf("ShikenJonin5", "Tekigun", false)).toBe("敵将5")
+		expect(Characters.senjoNameOf("Karma", "Tekigun", false)).toBe("カルマ")
+		expect(Characters.senjoNameOf("Aun", "Tekigun", false)).toBe("アウン")
+		expect(Characters.senjoNameOf("ShikenJonin1", "Tekigun", false)).toBe("上忍1")
+		expect(Characters.senjoNameOf("ShikenJonin2", "Tekigun", false)).toBe("上忍2")
+		expect(Characters.senjoNameOf("ShikenJonin3", "Mikatagun", false)).toBe("上忍3")
+		expect(Characters.senjoNameOf("ShikenJonin4", "Tekigun", false)).toBe("上忍4")
+		expect(Characters.senjoNameOf("ShikenJonin5", "Tekigun", false)).toBe("上忍5")
+		expect(Characters.senjoNameOf("ShikenJonin6", "Mikatagun", false)).toBe("上忍6")
 		expect(Characters.senjoNameOf("ShikenShuryo", "Tekigun", true)).toBe("敵首領")
 		expect(Characters.senjoNameOf("Hayate", "Mikatagun", true)).toBe("味方首領 ハヤテ")
-		-- 正式な名前の上忍は、表記の後ろに半角の空白で区切って名前を残す。定義に無い ID は ID を名前にする
-		expect(Characters.senjoNameOf("Hayate", "Mikatagun", false)).toBe("味方将 ハヤテ")
-		expect(Characters.senjoNameOf("Hayate", "Tekigun", false)).toBe("敵将 ハヤテ")
-		expect(Characters.senjoNameOf("Nobody", "Tekigun", false)).toBe("敵将 Nobody")
+		-- 正式な名前の上忍は軍で変わらない。定義に無い ID は ID を名前にする
+		expect(Characters.senjoNameOf("Hayate", "Mikatagun", false)).toBe("ハヤテ")
+		expect(Characters.senjoNameOf("Hayate", "Tekigun", false)).toBe("ハヤテ")
+		expect(Characters.senjoNameOf("Nobody", "Tekigun", false)).toBe("Nobody")
+		expect(Characters.senjoNameOf("Nobody", "Tekigun", true)).toBe("敵首領 Nobody")
 		-- 表示名（台詞の話者・出撃前の画面・プレイヤーの名札）は変えない
 		expect((Characters.get("ShikenJonin1") :: Characters.Character).displayName).toBe("試験の上忍1")
 		expect((Characters.get("Hayate") :: Characters.Character).displayName).toBe("ハヤテ")
 	end
 )
 
-test("軍の表記は実際の軍と役目で決め、クランや番号から推し量らない", function()
-	-- 伊賀の上忍3を敵軍に、風魔の上忍1と首領を味方軍に置いても、置いた軍の表記になる
-	expect(Characters.senjoNameOf("ShikenJonin3", "Tekigun", false)).toBe("敵将3")
-	expect(Characters.senjoNameOf("ShikenJonin1", "Mikatagun", false)).toBe("味方将1")
+test("首領の表記は実際の軍で決め、クランや番号から推し量らない", function()
+	-- 伊賀の上忍3を敵軍に、風魔の上忍1と首領を味方軍に置いても、上忍の名前は同じで、首領は置いた軍の表記になる
+	expect(Characters.senjoNameOf("ShikenJonin3", "Tekigun", false)).toBe("上忍3")
+	expect(Characters.senjoNameOf("ShikenJonin1", "Mikatagun", false)).toBe("上忍1")
 	expect(Characters.senjoNameOf("ShikenShuryo", "Mikatagun", true)).toBe("味方首領")
 	expect(Characters.senjoNameOf("Hayate", "Tekigun", true)).toBe("敵首領 ハヤテ")
-	expect(Characters.gunHyokiOf("Mikatagun", false)).toBe("味方将")
-	expect(Characters.gunHyokiOf("Mikatagun", true)).toBe("味方首領")
-	expect(Characters.gunHyokiOf("Tekigun", false)).toBe("敵将")
-	expect(Characters.gunHyokiOf("Tekigun", true)).toBe("敵首領")
+	expect(Characters.SHURYO_HYOKI.Mikatagun).toBe("味方首領")
+	expect(Characters.SHURYO_HYOKI.Tekigun).toBe("敵首領")
 end)
 
 test(
-	"全キャラクター×両軍×上忍と首領で、名前は1行で、表記を頭に1回だけ付け、正式な名前を残し、試験の上忍の名前を出さない",
+	"全キャラクター×両軍×上忍と首領で、名前は1行で欠けず、上忍は軍の語なし、首領は表記を頭に1回だけ付け、試験の上忍の表示名を出さない",
 	function()
 		for id, character in Characters.definitions do
 			for _, gun in Gun.list do
 				for _, shuryo in { false, true } do
 					local name = Characters.senjoNameOf(id, gun, shuryo)
-					local hyoki = Characters.gunHyokiOf(gun, shuryo)
+					local hyoki: string? = if shuryo then Characters.SHURYO_HYOKI[gun] else nil
 					local label = `{id}（{gun}、{if shuryo then "首領" else "上忍"}）の「{name}」`
-					if string.sub(name, 1, #hyoki) ~= hyoki then
+					-- 空欄や裸の数字にしない
+					if name == "" or tonumber(name) then
+						error(`{label}が名前になっていない`)
+					end
+					if hyoki and string.sub(name, 1, #hyoki) ~= hyoki then
 						error(`{label}が表記「{hyoki}」で始まらない`)
 					end
-					-- 表記は頭の1つだけ（「味方将 味方将」「敵将 味方将」のように重ねない）
+					-- 表記は首領の頭の1つだけ（「敵将」「味方将」を付けない。「味方首領 味方首領」のように重ねない）
 					for _, other in HYOKI_LIST do
 						local count = countOf(name, other)
 						if count ~= (if other == hyoki then 1 else 0) then
@@ -226,12 +232,14 @@ test(
 						error(`{label}が1行でない`)
 					end
 					if character.shiken then
-						expect(name).toBe(hyoki .. (character.bango or ""))
+						expect(name).toBe((hyoki or "上忍") .. (character.bango or ""))
 						if string.find(name, "試験", 1, true) then
 							error(`{label}に「試験」が残る`)
 						end
-					else
+					elseif hyoki then
 						expect(name).toBe(`{hyoki} {character.displayName}`)
+					else
+						expect(name).toBe(character.displayName)
 					end
 				end
 			end

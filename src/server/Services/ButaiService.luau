@@ -49,7 +49,7 @@
 --   workspace:GetServerTimeNow()）。苦戦の基準は兵数を書くたびに決め直し、相手が替わったら取り直す
 -- - 表示名は足したときに決める（ButaiJotai.nameOf）。拠点の守備の部隊（AddSpec の shubi。配置で方針が防衛の
 --   上忍のいない部隊と、KyotenService の補充の部隊）は、拠点の名前（Haichi.luau の name。無ければ拠点 ID）を使う。
---   上忍が率いる部隊は、上忍のデータと同じ戦場の名前（Characters.senjoNameOf。部隊の軍で決める）の「敵将1」にする（#119）
+--   上忍が率いる部隊は、上忍のデータと同じ戦場の名前（Characters.senjoNameOf）の「カルマ」「上忍1」にする（#119）
 -- - 待つか動く理由（#102・#119。コードは Hoshin.luau の Riyu）を Attribute の Riyu で複製する。潜んでいる伏兵部隊は Senpuku
 --   （複製はしないが、窓口の記録には出す）、
 --   ほかは方針の判断（HoshinService が setRiyu で渡す）。交戦中の敵の手前で待つこと（Junban・Attribute の Junban）は、#89 の
@@ -504,7 +504,7 @@ function ButaiService.add(spec: AddSpec): Butai.Butai?
 	if provider then
 		butai.shiki = provider(butai)
 	end
-	-- 率いる上忍の名前は、上忍のデータと同じ戦場の名前（軍と役目の表記つき。首領は部隊を率いない）
+	-- 率いる上忍の名前は、上忍のデータと同じ戦場の名前（首領は部隊を率いない）
 	local joninName = if spec.jonin then Characters.senjoNameOf(spec.jonin, spec.gun, false) else nil
 	local shubiKyoten = if spec.shubi and spec.kyoten then kyotenNames[spec.kyoten] or spec.kyoten else nil
 	displayNames[butaiId] = ButaiJotai.nameOf(butaiId, joninName, spec.fukuhei == true, shubiKyoten)

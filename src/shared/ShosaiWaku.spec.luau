@@ -189,7 +189,7 @@ local function bamenOf(): { { name: string, shosai: ButaiJotai.Shosai } }
 	local function input(over: { [string]: any }): ButaiJotai.ShosaiInput
 		local base: { [string]: any } = {
 			id = "Mikata1",
-			name = "味方将3の部隊",
+			name = "上忍3の部隊",
 			jotai = "Taiki",
 			junban = false,
 			fukuhei = false,
@@ -214,7 +214,7 @@ local function bamenOf(): { { name: string, shosai: ButaiJotai.Shosai } }
 		},
 		{
 			name = "通常の部隊の苦戦の札",
-			shosai = ButaiJotai.shosaiOf(input({ jotai = "Kosen", aite = "敵将1の部隊", kusen = true })),
+			shosai = ButaiJotai.shosaiOf(input({ jotai = "Kosen", aite = "上忍1の部隊", kusen = true })),
 		},
 		{
 			name = "拠点の守備の部隊（2行目なし）",
@@ -230,7 +230,7 @@ local function bamenOf(): { { name: string, shosai: ButaiJotai.Shosai } }
 		{
 			name = "部隊を失った上忍（帰還）",
 			shosai = ButaiJotai.joninShosaiOf({
-				name = "味方将3",
+				name = "上忍3",
 				jotai = "Gouryu",
 				ikisaki = "伊賀の本陣",
 				health = 30,
@@ -249,16 +249,16 @@ local function bamenOf(): { { name: string, shosai: ButaiJotai.Shosai } }
 			name = "敵軍の部隊の交戦",
 			shosai = ButaiJotai.shosaiOf(input({
 				id = "Teki1",
-				name = "敵将1の部隊",
+				name = "上忍1の部隊",
 				jotai = "Kosen",
-				aite = "味方将3の部隊",
+				aite = "上忍3の部隊",
 				gundan = { yobihei = 60, zanheiryoku = 88, jotai = "Kenzai", butai = "Teki1" },
 			})),
 		},
 		{
 			name = "再出撃した直後の兵 0 の敵将（部隊なし）",
 			shosai = ButaiJotai.joninShosaiOf({
-				name = "敵将1",
+				name = "上忍1",
 				jotai = "Toppa",
 				ikisaki = "九十九折りの道",
 				health = 540,
