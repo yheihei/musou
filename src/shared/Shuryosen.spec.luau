@@ -36,6 +36,21 @@ test("首領に当たったプレイヤーの攻撃だけを数え、最初に�
 	expect(kiroku.firstHitAt).toBeNear(3.2, 1e-9)
 end)
 
+test(
+	"減らなかった当たり（無敵の間の 0）は数えず、最初に当たった秒にもしない",
+	function()
+		local kiroku = Shuryosen.new(100)
+		Shuryosen.hit(kiroku, 101, 0, true)
+		expect(kiroku.hits).toBe(0)
+		expect(kiroku.firstHitAt).toBe(nil)
+		Shuryosen.hit(kiroku, 102, 10, true)
+		Shuryosen.hit(kiroku, 103, 0, true)
+		expect(kiroku.hits).toBe(1)
+		expect(kiroku.damage).toBe(10)
+		expect(kiroku.firstHitAt).toBeNear(2, 1e-9)
+	end
+)
+
 test("体力の推移は区切りごとに最後の値だけを残し、同じ値は重ねない", function()
 	local kiroku = Shuryosen.new(0)
 	Shuryosen.kenko(kiroku, 0, 1200, 1200, PARAMS)

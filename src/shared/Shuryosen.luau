@@ -221,13 +221,13 @@ function Shuryosen.kenko(kiroku: Kiroku, now: number, health: number, max: numbe
 	pushSuii(kiroku.kenko, elapsedOf(kiroku, now), health, paramsOf(params).SuiiInterval)
 end
 
--- 首領に攻撃が当たった。byPlayer はプレイヤーの攻撃か（プレイヤーの攻撃だけ数える）
+-- 首領に攻撃が当たった。byPlayer はプレイヤーの攻撃か（プレイヤーの攻撃だけ数える）。減らなかった当たり（無敵の間の 0）は数えない
 function Shuryosen.hit(kiroku: Kiroku, now: number, amount: number, byPlayer: boolean)
-	if kiroku.kessan or not byPlayer then
+	if kiroku.kessan or not byPlayer or amount <= 0 then
 		return
 	end
 	kiroku.hits += 1
-	kiroku.damage += math.max(amount, 0)
+	kiroku.damage += amount
 	if kiroku.firstHitAt == nil then
 		kiroku.firstHitAt = elapsedOf(kiroku, now)
 	end
