@@ -24,6 +24,7 @@
 - 作業の最初に `lsof -nP -iTCP:34872` で ESTABLISHED を確かめる（接続済みなら、保存した時点で Edit に同期される）
 - Connect は人間が Studio で押す（プラグインは自動では接続しない）
 - 確認は、Rojo で同期したプレースのテストプレイ（`start_stop_play`）で行う。Rojo が接続していなければ確認を残し、手順を issue に書く
+- 複数クライアントの確認は、Edit の `execute_luau` から `task.spawn(function() game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(3, {}) end)` で起こす（2026-11-04 確認。画面操作なし）。`list_roblox_studios` に name が null の id がサーバー 1 つとクライアント N 個増え、サーバーの id へ Server、クライアントの id へ Client で送る。プレイヤー名は Player1、Player2…。終わりはサーバーで `StudioTestService:EndTest("x")`
 - 確認用コマンドは、`execute_luau`（Server）から `ServerStorage.DebugCommand:Invoke` で呼ぶ（README「テスト用のサーバーコマンド」）
 - `Invoke` が拒否されたときは、Attribute `Request` に命令を書いて呼び、次の呼び出しで `Response` を読む
 - 窓口の `Invoke` は 2026-10-02 に Capabilities で拒否されたが、10-10・10-12・10-14 は通った
