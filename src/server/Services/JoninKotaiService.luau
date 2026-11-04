@@ -146,7 +146,7 @@
 -- - はめの見張り（Config.luau の Kata 節の Hamari を持つキャラクター。#108 の PM判断 2026-11-03 07:30。決まりは
 --   ReplicatedStorage.Shared.Hamari）。考える間隔ごとに、プレイヤーの攻撃で始まった反応で動けない秒を数え（hamariWoSusumeru）、合計が
 --   Genkai に達して型の待ちが明けていたら用意する。構えで防いだ当たり（下の敵のガード）が窓の中に Kaisu 回に達したときも同じ（#108 の PM判断 2026-11-04 20:48。Config.luau の TekiGuard 節の
---   Hamari。実際に防いだ当たりだけで、同じ命中の重複は数えない。被弾の反応の秒とは別なので二重に数えない。構えを解いて用意に進む）。用意の間は飛ばされ直さず（onDamaged で反応をのけぞりに替えて踏ん張らせる）、
+--   Hamari。実際に防いだ当たりだけで、同じ瞬間の当たりは1回ずつ数える。被弾の反応の秒とは別なので二重に数えない。構えを解いて用意に進む）。用意の間は飛ばされ直さず（onDamaged で反応をのけぞりに替えて踏ん張らせる）、
 --   のけぞり・倒れ・起き上がりの途中なら待たずに今すぐ立ち（hamariDeOkiru。本人 2026-11-03）、飛んでいれば今の軌道のまま落ちて着地で
 --   立つ。立ったら、相手が Todoku の中なら型を出す（予兆の範囲と体の光は普段の型と同じ）。相手が離れていたら出さず、
 --   Todoku の中に気絶しているプレイヤーがいる間は待つ（fight）。用意は Kigen 秒で切れ、撤退・隙の後ずさり・AI を止めたらやめる。
@@ -505,8 +505,9 @@ type TekiGuardKazu = {
 	dekinai: { [string]: number },
 }
 local tekiGuardKazu: { [string]: TekiGuardKazu } = {}
--- 窓口 SetTekiGuard で上書きした開始率（キャラクター ID ごとと、全員の all。テストプレイを止めれば消える）
+-- 窓口 SetTekiGuard で上書きした開始率（キャラクター ID ごとと、全員の all）と、SetTekiGuardByo で上書きした構えの秒と間隔（テストプレイを止めれば消える）
 local tekiGuardRitsu: { [string]: number } = {}
+local tekiGuardByo: { keizoku: number?, kankaku: number? } = {}
 -- 型の選択と、次の型を選べる時刻に使う乱数
 local random = Random.new()
 -- 骨の体の個体の反応の状態が変わったときに、被弾の反応のモーションを流す関数（下で決める。#143）
@@ -1267,7 +1268,7 @@ local function kamaeWoYameru(kotai: Kotai, now: number)
 		return
 	end
 	kotai.kamaeBan += 1
-	kotai.tekiGuard = TekiGuard.yameru(jotai, now, Config.TekiGuard.Kankaku)
+	kotai.tekiGuard = TekiGuard.yameru(jotai, now, tekiGuardByo.kankaku or Config.TekiGuard.Kankaku)
 	local track = kotai.kamaeTrack
 	if track then
 		kotai.kamaeTrack = nil
@@ -2412,6 +2413,12 @@ local function tekiGuardWoUkeru(id: string, hit: JoninService.Hit, attacker: Pla
 	end
 	local oshiJotai, kekka = GuardOshi.kimeru(Config.Guard.Oshi, kotai.guardOshi, now, hit.origin, hit.reaction)
 	kotai.guardOshi = oshiJotai
+	-- 防いだ当たりを、はめの見張りに数える（Hamari を持つキャラクターだけ）。同じ瞬間の当たり（5 段目の 3 枚の手裏剣など）も、それぞれ体力を減らす当たりを
+	-- 防いだので 1 回ずつ数える（2026-11-04 の Studio の手裏剣の連打で、1 回にまとめると 6 秒 6 回で届かなかった）。用意に進むのは次の hamariWoSusumeru
+	local hamari = kotai.hamari
+	if hamari and attacker then
+		kotai.hamari = Hamari.guardUketa(Config.TekiGuard.Hamari, hamari, now)
+	end
 	if kekka.choufuku then
 		kazu.choufuku += 1
 		return true
@@ -2424,11 +2431,6 @@ local function tekiGuardWoUkeru(id: string, hit: JoninService.Hit, attacker: Pla
 	SoundPlayer.playAt("Guard", root)
 	Vfx.tekiGuard(position, Oshimodoshi.direction(position, hit.origin, root.CFrame.LookVector), kotai.radius)
 	Hanno.guardOshi(kotai.body, hit.origin, now, kekka.kyori, kekka.byo)
-	-- 実際に防いだプレイヤーの当たりを、はめの見張りに数える（Hamari を持つキャラクターだけ）。用意に進むのは次の hamariWoSusumeru
-	local hamari = kotai.hamari
-	if hamari and attacker then
-		kotai.hamari = Hamari.guardUketa(Config.TekiGuard.Hamari, hamari, now)
-	end
 	return true
 end
 
@@ -2509,7 +2511,7 @@ local function onKogekiKikai(player: Player, action: string)
 				tekiGuardKazuOf(id).kieta += 1
 				kamaeWoYameru(kotai, at)
 			else
-				kamaeWoHajimeru(kotai, at, params.Keizoku)
+				kamaeWoHajimeru(kotai, at, tekiGuardByo.keizoku or params.Keizoku)
 			end
 		end)
 	end
@@ -2947,6 +2949,20 @@ local function registerDebugCommands()
 			end
 			tekiGuardRitsu[id] = ritsu
 			return `{id} の敵のガードの開始率を {ritsu} にした`
+		end
+	)
+	DebugCommand.register(
+		"SetTekiGuardByo",
+		"<継続の秒|default> [解いてから次に引けるまでの秒]",
+		"敵のガード（#108）の構えの継続の上限と解除の間隔を上書きする。default で Config.luau の TekiGuard 節に戻す（テストプレイを止めれば消える）",
+		function(value, kankaku)
+			if value == "default" then
+				table.clear(tekiGuardByo)
+			else
+				tekiGuardByo.keizoku = DebugCommand.toNumber(value, "継続の秒")
+				tekiGuardByo.kankaku = if kankaku ~= nil then DebugCommand.toNumber(kankaku, "間隔の秒") else nil
+			end
+			return `敵のガードの継続 {tekiGuardByo.keizoku or Config.TekiGuard.Keizoku} 秒、間隔 {tekiGuardByo.kankaku or Config.TekiGuard.Kankaku} 秒`
 		end
 	)
 	DebugCommand.register(

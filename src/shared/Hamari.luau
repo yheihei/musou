@@ -82,7 +82,7 @@ function Hamari.guardKazu(guard: GuardParams, jotai: Jotai, now: number): number
 	return kazu
 end
 
--- 時刻 now に構えで当たりを防いだ状態（同じ命中の重複は呼ぶ側が除く）。窓の外の時刻は捨てる
+-- 時刻 now に構えで当たりを防いだ状態。窓の外の時刻は捨てる
 function Hamari.guardUketa(guard: GuardParams, jotai: Jotai, now: number): Jotai
 	local tsugi = table.clone(jotai)
 	tsugi.guard = {}

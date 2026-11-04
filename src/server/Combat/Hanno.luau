@@ -128,6 +128,9 @@ type Oshi = {
 	moved: number,
 	-- 押し戻す秒。省くと Config.luau の EnemyReaction 節の FlinchPushTime（ガードで防いだ当たりは GuardOshi が決める。#108）
 	byo: number?,
+	-- 動かすたびに歩く先を今の位置へ移すか（構えの体。#108。止めたときの MoveTo の先が残っていて、押した分を歩いて戻った。2026-11-04 の Studio で
+	-- 0.6 が 0.37、1.2 が 0 になった）
+	tomeru: boolean?,
 }
 
 -- 最後にのけぞりの攻撃を地上で受けたときの、押し戻しか踏ん張りの記録（窓口の確認用）
@@ -388,6 +391,9 @@ local function updatePush(body: Body, now: number)
 	if step > 0 then
 		body.root.CFrame += oshi.direction * step
 		oshi.moved = moved
+		if oshi.tomeru then
+			body.humanoid:MoveTo(body.root.Position)
+		end
 	end
 	if elapsed >= duration then
 		stopPush(body)
@@ -882,7 +888,14 @@ function Hanno.guardOshi(body: Body, origin: Vector3, now: number, kyori: number
 		stopPush(body)
 		return
 	end
-	body.oshi = { direction = direction, distance = ugoki, startedAt = now, moved = 0, byo = byo * ugoki / kyori }
+	body.oshi = {
+		direction = direction,
+		distance = ugoki,
+		startedAt = now,
+		moved = 0,
+		byo = byo * ugoki / kyori,
+		tomeru = true,
+	}
 	pushing[body] = true
 	ensureHeartbeat()
 end
