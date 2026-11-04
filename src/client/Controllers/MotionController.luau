@@ -26,6 +26,8 @@
 -- - 倒れたら、その体のダウン（Down）のモーションを区間のとおり等速で流し、終わりの仰向けの姿で残す。倒れた後の行動の変化では
 --   流し直さない。ダウンの ID が 0 の体（今の R15 の体。倒れると関節が外れる）は何も流さない。骨の体の高さはサーバーの
 --   KaradaService が倒れたときに持ち上げる（#139 の PM判断 2026-10-29 17:45 の「既存のダウン素材を通す段階で限定対処」）
+-- - ほかのプレイヤーのモーションはその人のクライアントが流して複製されるが、このクライアントが読み込むまで動かない。その人が
+--   使うキャラクターが決まったら（Player の Attribute の CharacterId）、そのキャラクターの行動のモーションを先に読み込む
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
@@ -48,6 +50,9 @@ local PRIORITIES: { [Motions.Priority]: Enum.AnimationPriority } = {
 	Action = Enum.AnimationPriority.Action,
 	Action2 = Enum.AnimationPriority.Action2,
 }
+
+-- ほかのプレイヤーの分で読み込みを頼んだモーションの ID（同じ ID を重ねて頼まない）
+local hokaYomikomi: { [number]: boolean } = {}
 
 type Rig = {
 	character: Model,
@@ -273,8 +278,45 @@ local function preloadKata()
 	ContentProvider:PreloadAsync(animations)
 end
 
+-- ほかのプレイヤー hoka が使うキャラクターの行動のモーションを先に読み込む。読み込む前は、その人が初めて出す技の始めに技が見えない
+-- （上忍と首領の型の preloadKata と同じ。型で約 0.3 秒）
+local function preloadHoka(hoka: Player)
+	local characterId = hoka:GetAttribute("CharacterId")
+	if type(characterId) ~= "string" then
+		return
+	end
+	local animations = {}
+	for _, body in { "Bone", "R15" } :: { Motions.Body } do
+		for _, motionId in Motions.idsOf(characterId, body) do
+			if not hokaYomikomi[motionId] then
+				hokaYomikomi[motionId] = true
+				local animation = Instance.new("Animation")
+				animation.AnimationId = `rbxassetid://{motionId}`
+				table.insert(animations, animation)
+			end
+		end
+	end
+	if #animations > 0 then
+		ContentProvider:PreloadAsync(animations)
+	end
+end
+
+local function watchHoka(hoka: Player)
+	if hoka == Players.LocalPlayer then
+		return
+	end
+	hoka:GetAttributeChangedSignal("CharacterId"):Connect(function()
+		preloadHoka(hoka)
+	end)
+	task.spawn(preloadHoka, hoka)
+end
+
 function MotionController.start()
 	task.spawn(preloadKata)
+	Players.PlayerAdded:Connect(watchHoka)
+	for _, hoka in Players:GetPlayers() do
+		watchHoka(hoka)
+	end
 	local player = Players.LocalPlayer
 	player.CharacterAdded:Connect(watch)
 	if player.Character then
