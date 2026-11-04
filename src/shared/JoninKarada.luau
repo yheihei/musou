@@ -41,6 +41,16 @@ function JoninKarada.scaleOf(characterId: string): number
 	return if character and character.shiken then Config.Appearance.ShikenKaradaScale else 1
 end
 
+-- 型紙 karada の体の寝姿（Config.luau の EnemyReaction 節の Seni.Ne）。地面から HumanoidRootPart の中心までの高さと、仰向けの
+-- 90 度に足す度を返す。決めていない型紙と R15 の体（nil）は nil で、Combat/Hanno の既定の寝姿のまま（#143）
+function JoninKarada.neOf(karada: string?): (number?, number?)
+	local ne = if karada then Config.EnemyReaction.Seni.Ne[karada] else nil
+	if not ne then
+		return nil, nil
+	end
+	return ne.Takasa, ne.Katamuki
+end
+
 -- 骨の体の個体に流す待機と移動のモーション（Motions.LocomotionAnimations の項目。"Idle" か "Run"）。current は今流している項目、
 -- kind は攻撃を受けた反応の種類（Combat/Hanno の Kind。反応の外なら nil）、alive は倒れていないか、speed は体の水平の速さ、
 -- stillFor は止まってからの秒数。反応の外の生きた体は、下忍の個体と同じく速さで選ぶ（Motions.geninLocomotionOf）。

@@ -27,6 +27,24 @@ test(
 	end
 )
 
+test(
+	"寝姿はカルマ・アウン・アトザの型紙だけ決め、ほかの型紙と R15 の体は既定のまま",
+	function()
+		for _, karada in { "Karma", "Aun", "Atoza" } do
+			local takasa, katamuki = JoninKarada.neOf(karada)
+			-- 今までの高さ 1 より低く、地面に沈めない。頭の側が下がる小さな傾き
+			expect((takasa :: number) > 0.3 and (takasa :: number) < 1).toBe(true)
+			expect((katamuki :: number) > 0 and (katamuki :: number) < 15).toBe(true)
+		end
+		local takasa, katamuki = JoninKarada.neOf("Hayate")
+		expect(takasa).toBe(nil)
+		expect(katamuki).toBe(nil)
+		takasa, katamuki = JoninKarada.neOf(nil)
+		expect(takasa).toBe(nil)
+		expect(katamuki).toBe(nil)
+	end
+)
+
 test("骨の体の個体は、反応の外の生きた体だけ速さで待機と走りを選ぶ", function()
 	-- 閾値 0.75、止まってから 0.3 秒で待機
 	expect(JoninKarada.idoOf(nil, nil, true, 12, 0, 0.75, 0.3)).toBe("Run")

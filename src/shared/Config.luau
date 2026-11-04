@@ -725,7 +725,13 @@ export type EnemyReactionSection = {
 	TaoreByo: { [string]: number },
 	TaoreAge: number,
 	TaoreAgeByo: number,
-	Seni: { SoraKakudo: number, SoraSokudo: number, NeruByo: number, OkiruByo: number },
+	Seni: {
+		SoraKakudo: number,
+		SoraSokudo: number,
+		NeruByo: number,
+		OkiruByo: number,
+		Ne: { [string]: { Takasa: number, Katamuki: number } },
+	},
 	JoninScale: number,
 	FlinchPush: number,
 	JoninFlinchPush: number,
@@ -4662,7 +4668,21 @@ local Config: Config = {
 		-- 骨の体の上忍と首領が生きたまま倒れて起きるときの姿勢の遷移（#143 の PM判断 2026-11-04 07:34。Combat/Hanno。見た目の仮の値で、判定には関係しない）。
 		-- 飛んでいる間は SoraKakudo 度まで SoraSokudo 度/秒で後ろへ傾ける。着地から寝姿まで NeruByo 秒、寝姿から立つ姿まで OkiruByo 秒。
 		-- 倒れている間（Down）と起き上がり（GetUp）の秒の中で動かす
-		Seni = { SoraKakudo = 45, SoraSokudo = 240, NeruByo = 0.28, OkiruByo = 0.25 },
+		-- Ne は型紙ごとの寝姿（#143 の PM判断 2026-11-04 10:37、本人「ダウン時若干地面から浮いてる」）。Takasa は地面から HumanoidRootPart の中心までの
+		-- 高さ、Katamuki は仰向けの 90 度に足す度（頭の側が下がる）。同じダウンのモーションでも体の比率で地面との隙間が違う。今までの高さ 1・傾き 0 の値は
+		-- 一番低い所が地面から カルマ 0.19・アウン 0.46・アトザ 0.18、胴が 0.53・0.63・0.51（FBX の頂点を Studio の骨で動かした計算）。
+		-- 頭と胴と右脚が地面に着く値にした。ここに無い型紙は高さ 1・傾き 0 のまま
+		Seni = {
+			SoraKakudo = 45,
+			SoraSokudo = 240,
+			NeruByo = 0.28,
+			OkiruByo = 0.25,
+			Ne = {
+				Karma = { Takasa = 0.45, Katamuki = 7 },
+				Aun = { Takasa = 0.4, Katamuki = 4 },
+				Atoza = { Takasa = 0.46, Katamuki = 9 },
+			},
+		},
 		JoninScale = 0.5, -- 上忍の吹き飛び・打ち上げ・浮かせ直しの初速に掛ける倍率（飛ぶ距離は下忍の 0.25 倍）
 		-- 地上でのけぞりの攻撃（通常の当たり）を受けたときの押し戻し（#99 の PM判断 2026-10-23。PM の未検証の仮の値）。
 		-- 攻撃元から離れる向きへ FlinchPushTime 秒で動かす（Oshimodoshi.luau）。動かすだけで、攻撃の中断は下忍は Flinch、

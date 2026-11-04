@@ -936,6 +936,8 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 	local hankei = r15Hankei :: number
 	local reaction = Config.EnemyReaction
 	local id = jonin.id
+	-- 型紙ごとの寝姿（体の比率で地面との隙間が違う。#143）
+	local neTakasa, neKatamuki = JoninKarada.neOf(hone)
 	local kotai: Kotai = {
 		id = id,
 		gun = jonin.gun,
@@ -947,6 +949,8 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 			scale = reaction.JoninScale,
 			taore = hone ~= nil,
 			seni = hone ~= nil,
+			lieHeight = neTakasa,
+			liePitch = neKatamuki,
 			-- 地上の通常の当たりでは、のけぞりの窓でのけぞるか踏ん張るかを決める（#99 の PM判断 2026-10-30）
 			hirumi = if jonin.shuryo then Config.Hirumi.Shuryo else Config.Hirumi.Jonin,
 			-- のけぞったら小さく押し戻す（#99 の PM判断 2026-10-23）

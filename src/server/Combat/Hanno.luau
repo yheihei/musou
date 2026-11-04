@@ -136,6 +136,8 @@ export type Body = {
 	standHeight: number,
 	-- 倒れているときの、地面から HumanoidRootPart の中心までの高さ
 	lieHeight: number,
+	-- 仰向けの 90 度に足す度（頭の側が下がる）
+	liePitch: number,
 	-- 倒された体を、一度に寝かせず倒れるモーションで倒すか（骨の体）
 	taore: boolean,
 	-- 生きたまま倒れて起きるときに、体の傾きを一度に変えないか（骨の体の上忍と首領）
@@ -199,6 +201,8 @@ export type Hit = {
 export type Options = {
 	-- 倒れているときの、地面から HumanoidRootPart の中心までの高さ。省くと LIE_HEIGHT
 	lieHeight: number?,
+	-- 仰向けの 90 度に足す度（頭の側が下がる。体の比率に合わせて頭と胴と脚を地面に着ける。#143）。省くと 0
+	liePitch: number?,
 	-- 倒された体を、一度に寝かせず倒れるモーションで倒すか（骨の体）。省くと倒さない
 	taore: boolean?,
 	-- 生きたまま倒れて起きるときに、体の傾きを一度に変えないか（骨の体の上忍と首領）。省くと今までどおり一度に変える
@@ -274,6 +278,7 @@ function Hanno.newBody(model: Model, humanoid: Humanoid, root: BasePart, options
 		root = root,
 		standHeight = humanoid.HipHeight + root.Size.Y / 2,
 		lieHeight = o.lieHeight or LIE_HEIGHT,
+		liePitch = o.liePitch or 0,
 		taore = o.taore == true,
 		seni = o.seni == true,
 		scale = o.scale or 1,
@@ -377,7 +382,7 @@ end
 
 -- 地面の高さ groundY の (x, z) に仰向けに寝かせたときの CFrame
 local function lieCFrameOf(body: Body, x: number, groundY: number, z: number): CFrame
-	return CFrame.new(x, groundY + body.lieHeight, z) * body.facing * CFrame.Angles(math.rad(90), 0, 0)
+	return CFrame.new(x, groundY + body.lieHeight, z) * body.facing * CFrame.Angles(math.rad(90 + body.liePitch), 0, 0)
 end
 
 -- 地面の高さ groundY の (x, z) に仰向けに寝かせる
@@ -760,7 +765,7 @@ local function startFlight(
 		if previous.kind == "Air" then
 			katamuki = previous.katamuki or 0
 		elseif previous.kind == "Down" and not previous.seni then
-			katamuki = 90
+			katamuki = 90 + body.liePitch
 		end
 	end
 	body.facing = facingToward(body, attackOrigin)
