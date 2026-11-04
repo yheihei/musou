@@ -216,6 +216,28 @@ test(
 )
 
 test(
+	"反撃へ渡す間は期限までで、防いでも延びず、1 回の構えは最大 3.3 秒（#108 の PM判断 2026-11-05 07:30）",
+	function()
+		expect(TekiGuard.saidaiByo(PARAMS)).toBeNear(3.3, 1e-9)
+		local tsunagi = PARAMS.Tsunagi
+		-- 上限まで構えて解く判断
+		local kamae = TekiGuard.kamaeru(TekiGuard.new(), 0, PARAMS.Keizoku, PARAMS.Joshi)
+		local joshi = TekiGuard.tsunagu(TekiGuard.uketa(kamae, 2.9, PARAMS.Iji), 3, tsunagi)
+		expect(TekiGuard.kamaeChu(joshi, 3 + tsunagi - 0.01)).toBe(true)
+		expect(TekiGuard.kamaeChu(joshi, 3 + tsunagi)).toBe(false)
+		local uketa = TekiGuard.uketa(joshi, 3.1, PARAMS.Iji)
+		expect(uketa.kamaeMade).toBe(3 + tsunagi)
+		expect(uketa.fuseida).toBe(2)
+		-- 上限より早く解く判断でも、反撃へ渡す間に防いで残りが延びない（今までは Iji 秒ぶん延びた数が残っていた）
+		local hayai = TekiGuard.tsunagu(TekiGuard.uketa(kamae, 0.3, PARAMS.Iji), 1.2, tsunagi)
+		local mata = TekiGuard.uketa(hayai, 1.3, PARAMS.Iji)
+		expect(mata.kamaeMade).toBe(1.2 + tsunagi)
+		-- 引数の状態を書き換えない
+		expect(kamae.kamaeMade).toBe(PARAMS.Keizoku)
+	end
+)
+
+test(
 	"チャージの型の表は実在する型だけで、無双を含まず、固有の型を持つ 3 人にも一般にもある（#108）",
 	function()
 		for id in PARAMS.Charge do

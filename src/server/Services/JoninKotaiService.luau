@@ -75,7 +75,7 @@
 --   繰り返す判定は一番先まで伸ばす（移動を含む最終到達範囲）。踏み込みも追従も無い型は、今までどおり始めから固定してその場で出す
 -- - 判定は攻撃判定の形（HitShape）で出し、プレイヤーへのダメージは被ダメージの窓口（DamageService.damage）を通す。
 --   威力は 型の倍率 × 攻撃（支配エリアと秘計の補正込み）で、防御の軽減・無敵・ガードは窓口が決める。後隙の間も動かない
--- - 岩と道の障壁の壁に遮られる型（型の Saegirareru。遠くへ届く手裏剣打ちと衝撃波だけ。#91 の PM判断 2026-10-29 朝）は、
+-- - 岩と道の障壁の壁に遮られる型（型の Saegirareru。遠くへ届く手裏剣打ちと衝撃波、カルマの分銅と瞳術、アトザの逢魔刻。#91 の PM判断 2026-10-29 朝、#108）は、
 --   判定を出す位置（踏み込みを済ませた位置）から、狙う相手を選ぶときと同じ見通し（下の道の障壁の項の壁と、自分の軍を止める
 --   落石の岩。mitooshiOf）で見通せない相手に当てない（Kata.ateruKohoOf。両軍同じ）。手裏剣の遅れて届く当たりも投げた時に決め、
 --   届く時には確かめ直さない。ほかの型（袈裟斬り・連斬・旋風・大地割り）は今までどおり形に入った相手すべてに当たる。
@@ -143,7 +143,8 @@
 --   分銅の型は個体の Attribute（Kusari.KATA・AT・BAI）に出している型を書き、描くのはクライアントの KusariController
 -- - 順に広がる輪（アトザの逢魔刻。#108）は、判定を出した輪の足元の範囲から消す（YochoKieru）。連続の型（Hosoku。#108 の PM判断 2026-11-04 22:45）は、当たって動けなく
 --   なった相手を捕まえ（Kata.hosokuSuruka）、次の判定の時刻まで動けないようにし（Kosoku）、次の判定は形の外でも足元まで届く衝撃の見た目を添えて当てる。範囲の外・壁の向こう・
---   もう動ける相手（奥義で抜けた・倒れた・再出撃した）には当てず放し（Kata.hosokuTodoku）、型をやめたらのけぞりも放す。避けた・無敵・防いだ相手は捕まえず、形で当たるだけ
+--   もう動ける相手（奥義で抜けた・倒れた・再出撃した）には当てず放し（Kata.hosokuTodoku）、型をやめたらのけぞりも放す。避けた・無敵・防いだ相手は捕まえず、形で当たるだけ。
+--   輪の形の当たりも壁と岩に遮られる（Saegirareru。#108 の PM判断 2026-11-05 07:30。下の見通しの項）。遮られた相手は当たる候補から外れるので、被害も拘束もなく放される
 --   夕闇の色はクライアントの OmagatokiController が、分銅の型と同じ Attribute を見て描く
 -- - はめの見張り（Config.luau の Kata 節の Hamari を持つキャラクター。#108 の PM判断 2026-11-03 07:30。決まりは
 --   ReplicatedStorage.Shared.Hamari）。考える間隔ごとに、プレイヤーの攻撃で始まった反応で動けない秒を数え（hamariWoSusumeru）、合計が
@@ -163,7 +164,8 @@
 --   隙の後ずさり・撤退・飛んでいる間は引かず、構えもしない（kamaerarenaiRiyu。型や反応をキャンセルしない）。AI を止めている間も引かない。
 --   当たったら反応の猶予の後に構える。一度構えたら後の段では引き直さず、防ぐたびに残りを延ばし、上限で打ち切る（#108 の PM判断 2026-11-04 22:45）。解いた時に 1 回でも防いでいたら
 --   反撃する（hangeki。次の判断で 1 回だけ。fight）。はめの見張りの条件を満たしていれば固有の無双（hamariWoDasu）、そうでなければチャージの型（Config の Charge。待ちは縮めず、予兆はふだんの型と同じで、
---   判定の終わりまで通常の当たりでのけぞらない）、届く型が無ければふだんの型を今すぐ選ぶ。はめの見張りは構えの間は防いだ数で用意を始めない（解いてから決める）。
+--   判定の終わりまで通常の当たりでのけぞらない）、届く型が無ければ次の型を選べる時刻を早めずふだんの決まりへ戻す（#108 の PM判断 2026-11-05 07:30）。はめの見張りは構えの間は防いだ数で用意を始めない（解いてから決める）。
+--   反撃を決めてから次の判断まで Tsunagi 秒は構えたままで、1 回の構えは最大 Joshi + Tsunagi 秒（3.3 秒。TekiGuard.saidaiByo）。反撃が出なくても期限で解く。
 --   構えの間は型を選ばず歩かない（updateKotai）。骨の体はプレイヤーのガードのクリップを流し（Motions.kamaeOf）、
 --   ID が 0 の体は体を光らせる。構えの間に受けた防げる種類の正面の当たりは JoninService.damage の入口で止め（tekiGuardWoUkeru）、ダメージ 0・反応なしで、ガードの音と輪
 --   （Vfx.tekiGuard）を出して押し戻す（GuardOshi・Hanno.guardOshi。同じ命中の重複は1回）。正面以外は今までどおり被弾し、のけぞれば構えは解ける。
@@ -516,11 +518,16 @@ type TekiGuardKazu = {
 	choufuku: number,
 	soku: number,
 	dekinai: { [string]: number },
-	-- 反撃に出したチャージの型の ID ごとの数と、届く型が無くふだんの型へ回した数。最後の構えの秒と防いだ数
+	-- 反撃に出したチャージの型の ID ごとの数と、届く型が無くふだんの決まりへ戻した数
 	hangeki: { [string]: number },
 	hangekiNashi: number,
+	-- 最後の構えの、実際に防いでいた秒（反撃へ渡す Tsunagi の間を含む。最大 TekiGuard.saidaiByo）と、始めてから解く判断までの秒、防いだ数。
+	-- 最後の反撃の判断の結果（出したチャージの型の ID か Nashi）と、その時の次の型を選べる時刻までの秒（負ならもう選べる）
 	saigoByo: number?,
+	saigoKetteiByo: number?,
 	saigoFuseida: number?,
+	saigoHangeki: string?,
+	saigoTsugiKata: number?,
 }
 local tekiGuardKazu: { [string]: TekiGuardKazu } = {}
 -- 窓口 SetTekiGuard で上書きした開始率（キャラクター ID ごとと、全員の all）と、SetTekiGuardByo で上書きした構えの秒と間隔（テストプレイを止めれば消える）
@@ -1373,6 +1380,13 @@ local function kamaeWoYameru(kotai: Kotai, now: number)
 		return
 	end
 	kotai.kamaeBan += 1
+	-- 構えを解くのはここだけなので、実際に防いでいた秒（反撃へ渡す Tsunagi の間も含む）をここで残す
+	local kamaeAt = jotai.kamaeAt
+	if kamaeAt then
+		local kazu = tekiGuardKazuOf(kotai.id)
+		kazu.saigoByo = math.round((now - kamaeAt) * 100) / 100
+		kazu.saigoFuseida = jotai.fuseida
+	end
 	kotai.tekiGuard = TekiGuard.yameru(jotai, now, tekiGuardByo.kankaku or Config.TekiGuard.Kankaku)
 	local track = kotai.kamaeTrack
 	if track then
@@ -1424,16 +1438,13 @@ local function kamaeWoHajimeru(kotai: Kotai, now: number, byo: number)
 			task.delay((ima.kamaeMade :: number) - at, mitodoke)
 			return
 		end
-		kazu.saigoByo = math.round((at - now) * 100) / 100
-		kazu.saigoFuseida = ima.fuseida
+		kazu.saigoKetteiByo = math.round((at - now) * 100) / 100
 		if TekiGuard.hangekiSuru(ima) and aiEnabled then
 			-- 反撃は次の判断で出す。その間（Tsunagi 秒まで）も構えたまま正面を防ぐ（解いた直後の 1 発でのけぞって反撃が消えないように。
 			-- 2026-11-04 の Studio の連打で、アトザの反撃が 22 秒で 0 回だった）
 			kotai.hangeki = true
 			local tsunagi = Config.TekiGuard.Tsunagi
-			local nobashi: TekiGuard.Jotai = table.clone(ima)
-			nobashi.kamaeMade = at + tsunagi
-			kotai.tekiGuard = nobashi
+			kotai.tekiGuard = TekiGuard.tsunagu(ima, at, tsunagi)
 			task.delay(tsunagi, function()
 				if kotaiOf[kotai.id] == kotai and kotai.kamaeBan == ban then
 					kamaeWoYameru(kotai, os.clock())
@@ -1582,7 +1593,7 @@ local function applyHit(
 end
 
 -- 型の判定を1つ出し、形に入った相手に当てる。型をやめていたら出さない。
--- 岩と道の障壁の壁に遮られる型（手裏剣打ちと衝撃波。#91 の PM判断 2026-10-29 朝）は、判定を出す位置（踏み込みを済ませた位置）
+-- 岩と道の障壁の壁に遮られる型（手裏剣打ち・衝撃波・カルマの分銅と瞳術・アトザの逢魔刻。#91 の PM判断 2026-10-29 朝、#108）は、判定を出す位置（踏み込みを済ませた位置）
 -- から、狙う相手を選ぶときと同じ見通し（mitooshiOf）で見通せない相手に当てない（Kata.ateruKohoOf）。ほかの型は形に入った相手すべて。
 -- 直線（飛び道具）は、届くまでの秒数だけ遅らせて当てる（投げた後に型をやめても届く。見通しは判定を出す時に決め、届く時には
 -- 確かめ直さない）。届くまでに下忍の個体の体が使い回されたら当てない
@@ -2410,10 +2421,11 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	end
 	-- 敵のガードの反撃（#108 の PM判断 2026-11-04 22:45）。構えを解いた次の判断で 1 回だけ、届くチャージの型を出す（はめの見張りの無双は上の hamariWoDasu が先に出す）。
 	-- 待ちは縮めず、予兆はふだんの型と同じで、判定の終わりまで通常の当たりでのけぞらない（連打を受けながら出す。吹き飛びと打ち上げでは止まる）。
-	-- 届く型が無ければ、棒立ちにせずふだんの型を今すぐ選ぶ
+	-- 届く型が無ければ、次の型を選べる時刻を早めず、ふだんの決まりのまま下の判断へ戻す（#108 の PM判断 2026-11-05 07:30）
 	if kotai.hangeki then
 		kotai.hangeki = nil
 		local kazu = tekiGuardKazuOf(kotai.id)
+		kazu.saigoTsugiKata = math.round((kotai.nextKataAt - now) * 100) / 100
 		local chargeId = Kata.choose(
 			TekiGuard.chargeOf(Config.TekiGuard, Kata.listOf(jonin.shuryo, nil, kotai.id)),
 			Kata.distance(here, center),
@@ -2429,10 +2441,11 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 				run.taeruMade = run.startedAt + run.timeline.Startup + run.timeline.Active
 			end
 			kazu.hangeki[charge.id] = (kazu.hangeki[charge.id] or 0) + 1
+			kazu.saigoHangeki = charge.id
 			return true
 		end
 		kazu.hangekiNashi += 1
-		kotai.nextKataAt = math.min(kotai.nextKataAt, now)
+		kazu.saigoHangeki = "Nashi"
 	end
 	if now >= kotai.nextKataAt then
 		local list = Kata.listOf(jonin.shuryo, nil, kotai.id)
@@ -3153,7 +3166,8 @@ local function registerDebugCommands()
 		"[reset]",
 		"敵のガード（#108）の状態と数を JSON で返す。kotai は出ている敵軍の個体ごとの階級 kaikyu・開始率 ritsu・反応の猶予の間か yotei・構えの残り kamae（秒）・次に引けるまで tsugi（秒）。"
 			.. "kazu はキャラクターごとの数（引いた回数 kikai と ataru・hazure、構えた回数 kamae、構える前に消えた kieta、防いだ当たり fuseida、同じ命中の重複 choufuku、構えの間に正面の外から受けた soku、"
-			.. "構えられなかった理由ごとの dekinai、反撃に出した型ごとの hangeki、届く型が無くふだんの型へ回した hangekiNashi、最後の構えの秒 saigoByo と防いだ数 saigoFuseida）。reset で数を消す",
+			.. "構えられなかった理由ごとの dekinai、反撃に出した型ごとの hangeki、届く型が無くふだんの決まりへ戻した hangekiNashi、最後の構えの実際の秒 saigoByo（反撃へ渡す Tsunagi を含む。最大 saidai）と解く判断までの秒 saigoKetteiByo と防いだ数 saigoFuseida、"
+			.. "最後の反撃の判断の結果 saigoHangeki（型の ID か Nashi）とその時の次の型までの秒 saigoTsugiKata）。kotai の nextKata は次の型を選べる時刻までの秒。reset で数を消す",
 		function(value)
 			if value == "reset" or value == true then
 				table.clear(tekiGuardKazu)
@@ -3173,13 +3187,18 @@ local function registerDebugCommands()
 							then math.round(((jotai.kamaeMade :: number) - now) * 100) / 100
 							else 0,
 						tsugi = math.max(0, math.round((jotai.tsugiAt - now) * 100) / 100),
+						nextKata = math.round((kotai.nextKataAt - now) * 100) / 100,
 					})
 				end
 			end
 			table.sort(list, function(a, b)
 				return a.id < b.id
 			end)
-			return HttpService:JSONEncode({ kotai = list, kazu = tekiGuardKazu })
+			return HttpService:JSONEncode({
+				kotai = list,
+				kazu = tekiGuardKazu,
+				saidai = TekiGuard.saidaiByo(Config.TekiGuard),
+			})
 		end
 	)
 	DebugCommand.register(

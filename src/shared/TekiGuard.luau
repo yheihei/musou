@@ -10,6 +10,7 @@
 -- - 当たったら、反応の猶予（Hanno 秒）の後に構え、当たりが来なければ Keizoku 秒で解く。一度構えたら後の段では引かない。防いだら残りを
 --   Iji 秒まで延ばし、始めてから Joshi 秒で打ち切る（#108 の PM判断 2026-11-04 22:45。連打で無限に延ばさない）。解いてから Kankaku 秒は引かない。
 --   1 回でも防いでいたら、解いた後に反撃する（hangekiSuru。棒立ちにしない。チャージの型は Charge の表で、chargeOf が選ぶ。固有の無双を出すかははめの見張り）。
+--   反撃を決めてから次の判断まで Tsunagi 秒は構えたままで（tsunagu）、1 回の構えは最大 Joshi + Tsunagi 秒（saidaiByo。#108 の PM判断 2026-11-05 07:30）。
 --   構えられないとき（型の最中・後隙・のけぞり・ダウン・はめの用意など）に構えないのは呼ぶ側が見る
 -- - 構えの間に正面（Kakudo 度。Guard.isFront）から来た、防げる種類の当たり（Fusegu。奥義と秘計は防がない案）を防ぐ。
 --   移動しても次の当たりは今の位置と向きで測り直す。正面以外は今までどおり被弾する
@@ -141,6 +142,19 @@ end
 -- 今の構えを解くときに反撃するか（1 回でも防いでいたら）
 function TekiGuard.hangekiSuru(jotai: Jotai): boolean
 	return jotai.fuseida > 0
+end
+
+-- 時刻 at に解いて反撃すると決めた後、次の判断まで tsunagi 秒だけ構えたままにする状態（解いた直後の 1 発で反撃が消えないように）。防いでもこの期限は延びない
+function TekiGuard.tsunagu(jotai: Jotai, at: number, tsunagi: number): Jotai
+	local tsugi = table.clone(jotai)
+	tsugi.kamaeMade = at + tsunagi
+	tsugi.kamaeJoshi = at + tsunagi
+	return tsugi
+end
+
+-- 1 回の構えが正面を防ぐ一番長い秒。防いで延ばせる上限 Joshi に、反撃へ渡す Tsunagi を足す（#108 の PM判断 2026-11-05 07:30）
+function TekiGuard.saidaiByo(params: Params): number
+	return params.Joshi + params.Tsunagi
 end
 
 -- 型の一覧 entries のうち、反撃に使うチャージの型（Config の Charge の表）

@@ -731,6 +731,32 @@ test(
 	end
 )
 
+test(
+	"逢魔刻の輪は、どの段も見通せない相手を当てる候補から除き、見通せる相手はそのまま（#108 の PM判断 2026-11-05 07:30）",
+	function()
+		local def = ATOZA.AtozaOmagatoki
+		expect(Kata.saegirareru(def)).toBe(true)
+		-- 内・中・外の輪それぞれの中に 1 人ずつ。x 2 の線で切れた向こう側と、同じ側に立つ
+		local function mitooshi(ax: number, _az: number, bx: number, _bz: number): boolean
+			return (ax > 2) == (bx > 2)
+		end
+		for _, hit in def.Hits do
+			local shape = hit.Shape
+			local dist = ((shape.Inner or 0) + (shape.Radius :: number)) / 2
+			local origin = { position = vector.create(0, 0, 0), look = vector.create(0, 0, -1) }
+			local katachi = HitShape.fromDef(shape, Config.Hitbox.Height)
+			local mukou = { ref = "Mukou", position = vector.create(dist, 0, 0), radius = 1.5 }
+			local onaji = { ref = "Onaji", position = vector.create(-dist, 0, 0), radius = 1.5 }
+			local koho = Kata.ateruKohoOf(def, 0, 0, { mukou, onaji }, mitooshi)
+			local atari = HitShape.query(katachi, origin, koho)
+			expect(#atari).toBe(1)
+			expect(atari[1].ref).toBe("Onaji")
+			-- 壁が無ければ両方に当たる
+			expect(#HitShape.query(katachi, origin, Kata.ateruKohoOf(def, 0, 0, { mukou, onaji }, nil))).toBe(2)
+		end
+	end
+)
+
 test("逢魔刻の輪はすき間なく外へ広がり、判定の終わりまでに全部出る（#108）", function()
 	local def = ATOZA.AtozaOmagatoki
 	expect(#def.Hits).toBe(3)
