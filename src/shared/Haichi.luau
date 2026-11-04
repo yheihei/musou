@@ -114,7 +114,7 @@ local definitions: { [string]: Haichi } = {
 	-- 味方軍に本陣1つと通常拠点3つ、敵軍に本陣1つと通常拠点6つ（左・中央・右の筋に2つずつ。計11）を置き、開始時に両軍の兵站線は
 	-- すべてつながる（#117 の PM判断 2026-11-04 09:02。敵の後ろの3つと左の両将を足した）。拠点の位置と道筋は配置図
 	-- （docs/map/iga-1.md の「仮版」）に沿って、プレースの目印（tools/place/iga1_kari.luau で置く）に持つ。
-	-- 配役は試験用ステージの上忍と首領を流用する（人選の確定ではない）。敵軍は峠のふもとに攻略と防衛の上忍、崖下に防衛の上忍を置き、
+	-- 配役は試験用ステージの上忍と首領を流用する（人選の確定ではない）。敵軍は峠のふもとに攻略と防衛の上忍、崖上に防衛の上忍を置き、
 	-- ほかの拠点と本陣は上忍のいない守備で守る。味方軍は門前と竹林から攻め上がる2部隊と本陣の守備で、
 	-- 通常拠点の守備は補充（Kyoten 節の Shubi）で増える。敵軍の上忍と首領は秘計を持ち込まない（#135 の PM判断 10/20 朝。
 	-- 敵の秘計は、伊賀1・敗北確認（Iga1Haiboku）の持ち込みで確かめる）
@@ -151,7 +151,7 @@ local definitions: { [string]: Haichi } = {
 		butai = {
 			{ id = "Mikata1", gun = "Mikatagun", jonin = "ShikenJonin3", hoshin = "Koryaku", kyoten = "Monzen" },
 			{ id = "Mikata2", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "IgaHonjin" },
-			-- 左に足した味方の将（仮配役。人選は #14）。道のりが一番近い崖下へ向かい、左で Teki6 とぶつかる
+			-- 左に足した味方の将（仮配役。人選は #14）。道のりが一番近い崖下へ向かう。落とした先の崖上に Teki6 がいる
 			{ id = "Mikata3", gun = "Mikatagun", jonin = "ShikenJonin6", hoshin = "Koryaku", kyoten = "Chikurin" },
 			-- アウン（#108）。攻略で川辺へ向かう（台本の B06 の門前には届かない。docs/story/iga-1.md）
 			{ id = "Teki1", gun = "Tekigun", jonin = "Aun", hoshin = "Koryaku", kyoten = "Fumoto" },
@@ -160,9 +160,10 @@ local definitions: { [string]: Haichi } = {
 			{ id = "Teki3", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "FumaHonjin" },
 			{ id = "Teki4", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Gakeshita" },
 			{ id = "Teki5", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Kawakami" },
-			-- 左に足した敵の将（仮配役。人選は #14）。崖下を守る。崖下の所属の拠点兵は先に書いた Teki4 のまま
-			{ id = "Teki6", gun = "Tekigun", jonin = "ShikenJonin4", hoshin = "Boei", kyoten = "Gakeshita" },
 			{ id = "Teki7", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Gakeue" },
+			-- 左に足した敵の将（仮配役。人選は #14）。崖上を守る。崖下に置くと味方の将 36 が崖下の 113 に当たって 3 分半で消えた
+			-- （2026-11-04 のプレイヤーなしの測定）。崖上の所属の拠点兵は先に書いた Teki7 のまま
+			{ id = "Teki6", gun = "Tekigun", jonin = "ShikenJonin4", hoshin = "Boei", kyoten = "Gakeue" },
 			{ id = "Teki8", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Chufuku" },
 			{ id = "Teki9", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Suigen" },
 		},
