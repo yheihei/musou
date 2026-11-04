@@ -65,7 +65,10 @@ function Hamari.susumu(params: Params, jotai: Jotai, now: number, yosu: Yosu): J
 		-- 用意の間（気絶が明けるのを待つ間）は数え直さない。用意は Kigen で切れる
 		if tsugi.jiyu >= params.Kaiho and tsugi.junbi == nil then
 			tsugi.tsumi = 0
-			tsugi.miokuri = false
+			-- 防いだ当たりが窓に残っている間は、見送りの記録を数え直さない（構えの間は動ける秒が続き、見張りのたびに記録が増えた）
+			if #tsugi.guard == 0 then
+				tsugi.miokuri = false
+			end
 		end
 	end
 	return tsugi

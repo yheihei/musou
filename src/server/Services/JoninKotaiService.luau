@@ -507,7 +507,7 @@ type TekiGuardKazu = {
 local tekiGuardKazu: { [string]: TekiGuardKazu } = {}
 -- 窓口 SetTekiGuard で上書きした開始率（キャラクター ID ごとと、全員の all）と、SetTekiGuardByo で上書きした構えの秒と間隔（テストプレイを止めれば消える）
 local tekiGuardRitsu: { [string]: number } = {}
-local tekiGuardByo: { keizoku: number?, kankaku: number? } = {}
+local tekiGuardByo: { keizoku: number?, kankaku: number?, hanno: number?, hamari: Hamari.GuardParams? } = {}
 -- 型の選択と、次の型を選べる時刻に使う乱数
 local random = Random.new()
 -- 骨の体の個体の反応の状態が変わったときに、被弾の反応のモーションを流す関数（下で決める。#143）
@@ -1994,7 +1994,7 @@ local function hamariWoKiroku(kotai: Kotai, kind: string, jotai: Hamari.Jotai, n
 		kind = kind,
 		tsumi = math.round((tsumi or jotai.tsumi) * 100) / 100,
 		jiyu = math.round(jotai.jiyu * 100) / 100,
-		guard = Hamari.guardKazu(Config.TekiGuard.Hamari, jotai, now),
+		guard = Hamari.guardKazu(tekiGuardByo.hamari or Config.TekiGuard.Hamari, jotai, now),
 		machi = if machiAt then math.max(0, math.round((machiAt - now) * 100) / 100) else 0,
 	})
 	if #hamariKiroku > HAMARI_KIROKU_KAZU then
@@ -2041,8 +2041,14 @@ local function hamariWoSusumeru(kotai: Kotai, now: number)
 		end
 		return
 	end
-	local hajimeru, miokuru =
-		Hamari.hajimeru(params, jotai, now, kotai.hamariMachi, kotai.run ~= nil, Config.TekiGuard.Hamari)
+	local hajimeru, miokuru = Hamari.hajimeru(
+		params,
+		jotai,
+		now,
+		kotai.hamariMachi,
+		kotai.run ~= nil,
+		tekiGuardByo.hamari or Config.TekiGuard.Hamari
+	)
 	if hajimeru then
 		hamariWoKiroku(kotai, "Junbi", jotai, now)
 		kotai.hamari = Hamari.junbi(jotai, now)
@@ -2417,7 +2423,7 @@ local function tekiGuardWoUkeru(id: string, hit: JoninService.Hit, attacker: Pla
 	-- 防いだので 1 回ずつ数える（2026-11-04 の Studio の手裏剣の連打で、1 回にまとめると 6 秒 6 回で届かなかった）。用意に進むのは次の hamariWoSusumeru
 	local hamari = kotai.hamari
 	if hamari and attacker then
-		kotai.hamari = Hamari.guardUketa(Config.TekiGuard.Hamari, hamari, now)
+		kotai.hamari = Hamari.guardUketa(tekiGuardByo.hamari or Config.TekiGuard.Hamari, hamari, now)
 	end
 	if kekka.choufuku then
 		kazu.choufuku += 1
@@ -2465,6 +2471,7 @@ local function onKogekiKikai(player: Player, action: string)
 	if not root or not timeline then
 		return
 	end
+	local hanno = tekiGuardByo.hanno or params.Hanno
 	local aite = root.Position
 	local muki = ActionService.kogekiDirectionOf(player) or root.CFrame.LookVector
 	local now = os.clock()
@@ -2489,7 +2496,7 @@ local function onKogekiKikai(player: Player, action: string)
 			continue
 		end
 		local tsugi, kuji =
-			TekiGuard.hiku(jotai, now, tekiGuardRitsuOf(id, jonin.shuryo == true), random:NextNumber(), params.Hanno)
+			TekiGuard.hiku(jotai, now, tekiGuardRitsuOf(id, jonin.shuryo == true), random:NextNumber(), hanno)
 		if kuji == "Mada" then
 			continue
 		end
@@ -2502,7 +2509,7 @@ local function onKogekiKikai(player: Player, action: string)
 		kotai.tekiGuard = tsugi
 		kotai.kamaeBan += 1
 		local ban = kotai.kamaeBan
-		task.delay(params.Hanno, function()
+		task.delay(hanno, function()
 			if kotaiOf[id] ~= kotai or kotai.kamaeBan ~= ban then
 				return
 			end
@@ -2861,8 +2868,8 @@ local function registerDebugCommands()
 					table.insert(list, {
 						id = id,
 						tsumi = round(jotai.tsumi),
-						guard = Hamari.guardKazu(Config.TekiGuard.Hamari, jotai, now),
-						guardKaisu = Config.TekiGuard.Hamari.Kaisu,
+						guard = Hamari.guardKazu(tekiGuardByo.hamari or Config.TekiGuard.Hamari, jotai, now),
+						guardKaisu = (tekiGuardByo.hamari or Config.TekiGuard.Hamari).Kaisu,
 						jiyu = round(jotai.jiyu),
 						junbi = jotai.junbi ~= nil,
 						muteki = JoninService.isMuteki(id),
@@ -2953,16 +2960,24 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"SetTekiGuardByo",
-		"<継続の秒|default> [解いてから次に引けるまでの秒]",
-		"敵のガード（#108）の構えの継続の上限と解除の間隔を上書きする。default で Config.luau の TekiGuard 節に戻す（テストプレイを止めれば消える）",
-		function(value, kankaku)
-			if value == "default" then
-				table.clear(tekiGuardByo)
-			else
+		"<継続の秒|default> [解いてから次に引けるまでの秒] [反応の猶予の秒] [はめへ進む回数] [数える窓の秒]",
+		"敵のガード（#108）の構えの継続の上限・解除の間隔・反応の猶予と、防いだ当たりではめの用意へ進む回数と窓を上書きする。default で Config.luau の TekiGuard 節に戻す（テストプレイを止めれば消える）",
+		function(value, kankaku, hanno, kaisu, mado)
+			table.clear(tekiGuardByo)
+			if value ~= "default" then
 				tekiGuardByo.keizoku = DebugCommand.toNumber(value, "継続の秒")
 				tekiGuardByo.kankaku = if kankaku ~= nil then DebugCommand.toNumber(kankaku, "間隔の秒") else nil
+				tekiGuardByo.hanno = if hanno ~= nil then DebugCommand.toNumber(hanno, "猶予の秒") else nil
+				if kaisu ~= nil and mado ~= nil then
+					tekiGuardByo.hamari = {
+						Kaisu = DebugCommand.toNumber(kaisu, "回数"),
+						Mado = DebugCommand.toNumber(mado, "窓の秒"),
+					}
+				end
 			end
-			return `敵のガードの継続 {tekiGuardByo.keizoku or Config.TekiGuard.Keizoku} 秒、間隔 {tekiGuardByo.kankaku or Config.TekiGuard.Kankaku} 秒`
+			local params = Config.TekiGuard
+			local hamari = tekiGuardByo.hamari or params.Hamari
+			return `敵のガードの継続 {tekiGuardByo.keizoku or params.Keizoku} 秒、間隔 {tekiGuardByo.kankaku or params.Kankaku} 秒、猶予 {tekiGuardByo.hanno or params.Hanno} 秒、はめ {hamari.Mado} 秒 {hamari.Kaisu} 回`
 		end
 	)
 	DebugCommand.register(

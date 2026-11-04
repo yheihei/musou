@@ -102,6 +102,17 @@ test(
 	end
 )
 
+test("防いだ当たりが残っている間は、見送りの印を動ける秒で消さない（#108）", function()
+	local guard: Hamari.GuardParams = { Kaisu = 3, Mado = 6 }
+	local jotai = Hamari.miokutta(Hamari.guardUketa(guard, Hamari.new(), 10))
+	jotai = Hamari.susumu(PARAMS, Hamari.susumu(PARAMS, jotai, 10, "Jiyu"), 11, "Jiyu")
+	expect(jotai.miokuri).toBe(true)
+	-- 防いだ当たりが無ければ今までどおり消す
+	local nashi = Hamari.miokutta(Hamari.new())
+	nashi = Hamari.susumu(PARAMS, Hamari.susumu(PARAMS, nashi, 10, "Jiyu"), 11, "Jiyu")
+	expect(nashi.miokuri).toBe(false)
+end)
+
 test("防いだ回数の仮閾値は 8 回、窓は 6 秒（#108 の PM判断 2026-11-04 20:48）", function()
 	expect(Config.TekiGuard.Hamari.Kaisu).toBe(8)
 	expect(Config.TekiGuard.Hamari.Mado).toBe(6)

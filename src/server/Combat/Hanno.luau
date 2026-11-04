@@ -881,7 +881,11 @@ function Hanno.guardOshi(body: Body, origin: Vector3, now: number, kyori: number
 	local direction = Oshimodoshi.direction(origin, root.Position, -root.CFrame.LookVector)
 	local ugoki = 0
 	if direction.Magnitude > 0.5 then
-		ugoki = FumikomiDosa.reach(root, direction, kyori, body.radius, body.standHeight, root.CollisionGroup)
+		-- プレイヤーと同じく足元の床の端に Hashi を残す（2026-11-04 の Studio で、体の中心が縁のちょうど上で止まった）
+		local hashi = Config.Guard.Oshi.Hashi
+		local todoku =
+			FumikomiDosa.reach(root, direction, kyori + hashi, body.radius, body.standHeight, root.CollisionGroup)
+		ugoki = math.clamp(todoku - hashi, 0, kyori)
 	end
 	body.oshiKiroku = { kyori = kyori, ugoki = ugoki, funbari = false, at = now }
 	if ugoki <= 0 then
