@@ -4787,16 +4787,16 @@ local Config: Config = {
 	},
 
 	-- 無双の最終段の吹き飛び（#108 の PM判断 2026-11-04 21:04、本人「無双乱舞食らった時、その場でダウンというよりはぶっ飛んで欲しい。
-	-- 下忍がプレイヤーのC4食らった時ぐらいぶっ飛んで」。Studio で測る前の仮の値）。基準はプレイヤーの C4（Knockback 55）を受けた下忍で、
+	-- 下忍がプレイヤーのC4食らった時ぐらいぶっ飛んで」。値は 2026-11-04 の Studio で測った）。基準はプレイヤーの C4（Knockback 55）を受けた下忍で、
 	-- 水平 約 20 スタッド・最高点 約 2・滞空 約 0.37 秒（MusouFuttobi.spec.luau）。C4 や通常攻撃、全部の攻撃の JoninScale は変えない。
 	-- 無双の判定の Futtobi の当たりだけ、技の Knockback にここの倍率を掛ける（Genin・Jonin・Shuryo は Combat/Hanno の JoninScale の代わり、
 	-- Player は体を飛ばす初速。Knockback の差は残すので共通の固定距離にはしない）。窓口の SetMusouFuttobi でテストプレイの間だけ替えられる。
 	-- プレイヤーの体はクライアントが物理の持ち主なので、拘束の速さを毎フレーム軌道どおりに書いて飛ばす（Combat/Push.tobi と PushController）。
-	-- Jotai は飛んでいる間の Humanoid の扱い（Mama は何もしない、PlatformStand、Physics。横の速さが消えるなら替えて比べる）。
+	-- Jotai は飛んでいる間の Humanoid の扱い（Mama は何もしない、PlatformStand、Physics）。2026-11-04 の Studio で 3 つとも水平の速さ 55 を保ち、飛び方は同じだったので、状態を触らない Mama にした。
 	-- Chikara は拘束の力の上限（Combat/Push の前進の拘束と同じ。重力と Humanoid の力に勝てる大きさで、体を浮かせられなければ上げて比べる）。
 	-- Saidai は拘束で飛ばす秒の上限で、過ぎたら Roblox の物理に任せて落とす（段差や奈落）。
 	-- Okure はサーバーが一度も空中を見なくても着地とみなす、平地の滞空の後の秒（クライアントの飛びが届くまでの遅れより長く）。
-	-- ChakuchiDown は着地から起き上がりまで残すダウンの秒の下限で、サーバーが着地を見るまでの遅れを足しても平地は今までのダウンの長さに収める（滞空 0.37 + 0.3）。
+	-- ChakuchiDown は着地から起き上がりまで残すダウンの秒の下限で、サーバーが着地を見るまでの遅れ（2026-11-04 の Studio の 2 人のテストで約 0.2 秒）を足しても平地は今までのダウンの長さに収める（滞空 0.37 + 遅れ 0.2 + 0.2）。
 	-- HoldMax は着地を待ってダウンを延ばす上限（ダウンの始めから。復帰できなくならないように）
 	MusouFuttobi = {
 		Genin = 1,
@@ -4807,7 +4807,7 @@ local Config: Config = {
 		Chikara = 20000,
 		Saidai = 1.2,
 		Okure = 0.4,
-		ChakuchiDown = 0.3,
+		ChakuchiDown = 0.2,
 		HoldMax = 5,
 	},
 

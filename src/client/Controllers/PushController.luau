@@ -49,13 +49,16 @@ local YUKA_NORMAL_Y = 0.7
 -- 無双の吹き飛びで、足の下を探す長さに足す余裕と、前の壁を探す長さに足す余裕（スタッド）。足の下は早く見つけると手前で水平が止まって
 -- 飛びが短くなる（2026-11-04 の Studio で 0.3 に今のフレームの落ちる分を足したら 20.2 の見積もりに 17.3）
 local TOBI_YUKA_YOYU = 0.05
-local TOBI_KABE_YOYU = 0.5
+local TOBI_KABE_YOYU = 0.1
 -- 無双の吹き飛びで、1 フレームにこれより速く落ちる分だけ足の下を先まで探す（スタッド。高い所から落ちるとき）
 local TOBI_HAYAI_RAKKA = 1
 -- 無双の吹き飛びで、書いた速さよりこれ以上遅く落ちている（スタッド/秒）のが TOBI_TOMARU_BYO 秒続いたら、下へ進めないとみなす
 -- （床とみなさない急な面の上など。押し付け続けない）
 local TOBI_TOMARU_SA = 15
 local TOBI_TOMARU_BYO = 0.1
+-- 無双の吹き飛びで、飛び終えてからもしばらく Humanoid を物理で倒れ込ませない秒。段差の角に当たると FallingDown に入り、行動が明けた後も
+-- 約 3 秒動けない（2026-11-04 の Studio）。下忍や将と同じく倒れる姿はモーションで見せる
+local TOBI_TAORENAI_BYO = 1.5
 -- 体の上の向きの上向きの成分がこれより小さければ、傾いているとみなす
 local TOBI_MASSUGU = 0.999
 
@@ -294,6 +297,23 @@ local function tobiJotai(humanoid: Humanoid, jotai: unknown): () -> ()
 	return function() end
 end
 
+-- 物理で倒れ込む状態を止める。戻す関数を返す。戻す時刻までに次の飛びが始まっていたら、そちらの飛びが戻す
+local taorenaiKaisu = 0
+local function taorenai(humanoid: Humanoid): () -> ()
+	taorenaiKaisu += 1
+	local kaisu = taorenaiKaisu
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+	return function()
+		task.delay(TOBI_TAORENAI_BYO, function()
+			if kaisu == taorenaiKaisu and humanoid.Parent then
+				humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+				humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+			end
+		end)
+	end
+end
+
 -- 飛びの結果を記録に書く。1件は「入室からの秒 水平 最高 滞空 壁に当たった回数 終わり方」
 local function addTobiLog(line: string)
 	table.insert(tobiLog, 1, `{string.format("%.1f", time())} {line}`)
@@ -331,6 +351,7 @@ local function tobi(character: Model, root: BasePart, attachment: Instance)
 	end
 	local rotation = root.CFrame.Rotation
 	local modosu = tobiJotai(humanoid, attachment:GetAttribute("Jotai"))
+	local taoreModosu = taorenai(humanoid)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
@@ -347,6 +368,7 @@ local function tobi(character: Model, root: BasePart, attachment: Instance)
 			steering = nil
 		end
 		modosu()
+		taoreModosu()
 		if root.Parent then
 			-- 倒れ込む状態（Jotai）にして傾いた体の向きを戻す
 			if root.CFrame.UpVector.Y < TOBI_MASSUGU then
@@ -378,7 +400,9 @@ local function tobi(character: Model, root: BasePart, attachment: Instance)
 			owaru("Saidai", false)
 			return
 		end
-		local now = MusouFuttobi.sokudoAt(velocity, gravity, t)
+		-- これから進めるフレームの真ん中の速さを書く（フレームの終わりの速さでは 1 フレーム分低く短くなる。2026-11-04 の Studio で最高 1.79・水平 19.14）
+		local naka = t - dt / 2
+		local now = MusouFuttobi.sokudoAt(velocity, gravity, naka)
 		if now.Y <= 0 then
 			-- 落ちている途中で足の下に床が見えたら着いた。Humanoid の FloorMaterial と状態は見ない（2026-11-04 の Studio で、最高点の 1.79 スタッド上でも
 			-- Running のまま床の素材を返し、頂点で外れて 9 スタッドしか飛ばなかった）
@@ -402,7 +426,7 @@ local function tobi(character: Model, root: BasePart, attachment: Instance)
 			local front = workspace:Raycast(position, suihei.Unit * reach, params)
 			if front and front.Normal.Y < YUKA_NORMAL_Y then
 				velocity = MusouFuttobi.kabeSokudo(velocity, front.Normal)
-				now = MusouFuttobi.sokudoAt(velocity, gravity, t)
+				now = MusouFuttobi.sokudoAt(velocity, gravity, naka)
 				kabeKaisu += 1
 			end
 		end
