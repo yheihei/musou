@@ -1938,6 +1938,7 @@ local SNAPSHOT = {
 		Keizoku = 1.2,
 		Kankaku = 0.6,
 		Iji = 0.9,
+		Tsunagi = 0.3,
 		Joshi = 3,
 		Charge = {
 			Senpu = true,

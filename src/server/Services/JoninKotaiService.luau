@@ -1426,9 +1426,22 @@ local function kamaeWoHajimeru(kotai: Kotai, now: number, byo: number)
 		end
 		kazu.saigoByo = math.round((at - now) * 100) / 100
 		kazu.saigoFuseida = ima.fuseida
-		local hangeki = TekiGuard.hangekiSuru(ima)
+		if TekiGuard.hangekiSuru(ima) and aiEnabled then
+			-- 反撃は次の判断で出す。その間（Tsunagi 秒まで）も構えたまま正面を防ぐ（解いた直後の 1 発でのけぞって反撃が消えないように。
+			-- 2026-11-04 の Studio の連打で、アトザの反撃が 22 秒で 0 回だった）
+			kotai.hangeki = true
+			local tsunagi = Config.TekiGuard.Tsunagi
+			local nobashi: TekiGuard.Jotai = table.clone(ima)
+			nobashi.kamaeMade = at + tsunagi
+			kotai.tekiGuard = nobashi
+			task.delay(tsunagi, function()
+				if kotaiOf[kotai.id] == kotai and kotai.kamaeBan == ban then
+					kamaeWoYameru(kotai, os.clock())
+				end
+			end)
+			return
+		end
 		kamaeWoYameru(kotai, at)
-		kotai.hangeki = hangeki and aiEnabled
 	end
 	task.delay(byo, mitodoke)
 end
@@ -2524,7 +2537,7 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	local tekiGuard = kotai.tekiGuard
 	if tekiGuard and TekiGuard.ugokanai(tekiGuard) then
 		local hamari = kotai.hamari
-		if not (hamari and hamari.junbi) then
+		if not (hamari and hamari.junbi) and not kotai.hangeki then
 			return
 		end
 		kamaeWoYameru(kotai, now)

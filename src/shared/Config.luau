@@ -802,6 +802,7 @@ export type TekiGuardSection = {
 	Kankaku: number,
 	-- 防いだら残りをこの秒まで延ばす秒と、構えを始めてからの上限の秒
 	Iji: number,
+	Tsunagi: number,
 	Joshi: number,
 	-- 構えを解いて反撃に出すチャージの型の ID
 	Charge: { [string]: boolean },
@@ -4879,6 +4880,7 @@ local Config: Config = {
 		Keizoku = 1.2,
 		Kankaku = 0.6,
 		Iji = 0.9,
+		Tsunagi = 0.3, -- 構えを解くときに反撃するなら、次の判断（Jittaikaken 節の Interval 0.25 秒）まで構えたまま正面を防ぐ上限の秒
 		Joshi = 3,
 		-- 通常の 3 連撃・袈裟斬り・連斬・手裏剣打ちと無双は入れない
 		Charge = {
