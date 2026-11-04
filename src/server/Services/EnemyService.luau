@@ -2515,6 +2515,7 @@ local function spawnEnemy(
 		lieHeight = LIE_HEIGHT * def.Scale,
 		taore = rig.part ~= nil,
 		scale = if kind == "Jonin" then reaction.JoninScale else 1,
+		futtobi = if kind == "Jonin" then "Jonin" else "Genin",
 		-- 上忍は、上忍と首領の個体と同じのけぞりの窓（通常の上忍）でのけぞるか踏ん張るかを決める（#99 の PM判断 2026-10-30）
 		hirumi = if kind == "Jonin" then Config.Hirumi.Jonin else nil,
 		pushDistance = if kind == "Jonin" then reaction.JoninFlinchPush else reaction.FlinchPush,

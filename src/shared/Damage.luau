@@ -18,6 +18,8 @@
 --   （#99 の PM判断 2026-10-23）。のけぞらない間・鬼神化・ガード・無敵・ダウン・空中・反応の無い攻撃では押し戻さないので、
 --   囲まれて続けて当たっても、押し戻しはのけぞり1回に1回で、動けない時間（のけぞり）を延ばさない
 -- - 吹き飛びと打ち上げはダウンにする。ダウンと起き上がりの間と、その後の GetUpInvulnerable 秒は無敵
+-- - 無双の最終段（futtobi）でダウンしたら、攻撃元から離れる水平の向き（futtobi）を返し、窓口が体ごと飛ばす（#108 の PM判断 2026-11-04 21:04。
+--   初速は MusouFuttobi.luau）。ガード・無敵・のけぞりの当たりでは飛ばさない
 -- - 気絶の攻撃（カルマの瞳術。#108 の PM判断 2026-11-02 23:00）は Kizetsu を始める。明けてから（起こされてからも）KizetsuImmunity 秒の間は
 --   気絶せず、のけぞりの扱いにする。鬼神化は踏ん張る。気絶の間に攻撃を受けたら起きる（吹き飛びと打ち上げはダウン、ほかはのけぞり。
 --   のけぞらない間でものけぞる）ので、気絶のまま続けて当てられない
@@ -43,6 +45,8 @@ export type Attack = {
 	guardable: boolean?,
 	-- のけぞらない間（FlinchImmunity）を貫くか。省くと false
 	tsuranuku: boolean?,
+	-- 無双の最終段なら、技の吹き飛ばす強さ（Knockback）。省くとその場で倒れる
+	futtobi: number?,
 }
 
 -- 受ける側の状態
@@ -88,6 +92,8 @@ export type Outcome = {
 	-- 押し戻す水平の向き（長さ 1）。押し戻さないなら nil。距離と秒数は Config.luau の Damage 節の
 	-- OshimodoshiDistance・OshimodoshiDuration
 	oshimodoshi: vector?,
+	-- 体ごと飛ばす水平の向き（長さ 1。無双の最終段でダウンしたときだけ）。初速は MusouFuttobi.luau
+	futtobi: vector?,
 	-- のけぞらない状態（鬼神化）で、のけぞりの攻撃を受けて踏ん張ったか（「当たったが耐えた」の見た目を出す）
 	funbari: boolean,
 }
@@ -213,6 +219,9 @@ function Damage.resolve(defender: Defender, attack: Attack, now: number): Outcom
 			+ ActionState.duration(Config.Action.Down)
 			+ ActionState.duration(Config.Action.GetUp)
 			+ Config.Damage.GetUpInvulnerable
+		if attack.futtobi then
+			outcome.futtobi = Damage.oshimodoshiMuki(defender.position, defender.facing, attack.origin)
+		end
 	end
 	return outcome
 end

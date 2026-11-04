@@ -2993,6 +2993,9 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Ougi.Timelines.Katon = Config.Ougi.Timelines.Katon
 	SNAPSHOT.Ougi.Timelines.PoisonShuriken = Config.Ougi.Timelines.PoisonShuriken
 	SNAPSHOT.Ougi.Timelines.MutoDori = Config.Ougi.Timelines.MutoDori
+	-- 無双の最終段の吹き飛び（#108 の PM判断 2026-11-04 21:04）
+	SNAPSHOT.Ougi.Timelines.Kinton = Config.Ougi.Timelines.Kinton
+	SNAPSHOT.MusouFuttobi = Config.MusouFuttobi
 	-- 棍棒の接地音と敵将の型の音（#138 の PM判断 2026-11-04 07:34）
 	SNAPSHOT.TatakiOto = Config.TatakiOto
 	SNAPSHOT.KataOto = Config.KataOto

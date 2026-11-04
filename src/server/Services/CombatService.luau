@@ -345,6 +345,7 @@ local function hitOne(
 		force = hit.Knockback,
 		oshi = if oshiYuko then hit.Oshi else nil,
 		tsuranuku = hit.Tsuranuku,
+		futtobi = hit.Futtobi,
 	}
 	local landed
 	local killed = false
@@ -1021,6 +1022,52 @@ function CombatService.start()
 			local seconds = if lifetime ~= nil then DebugCommand.toNumber(lifetime, "残す秒数") else nil
 			Hitbox.setShowShapes(on, seconds)
 			return `攻撃判定の形の表示を{if on then "オン" else "オフ"}にした`
+		end
+	)
+
+	-- 無双の最終段と C4 の飛び方を、同じ平地で技を出さずに比べる（#108 の PM判断 2026-11-04 21:04。結果は DumpMusouFuttobi）
+	DebugCommand.register(
+		"ApplyFuttobi",
+		"<プレイヤー名> <強さ> [true|false] [半径] [Tekigun|Mikatagun]",
+		"プレイヤーから半径（既定 30）の中の軍（既定 Tekigun）の個体（下忍・上忍・首領）へ、攻撃元をプレイヤーの位置にして、"
+			.. "強さ（技の Knockback）の吹き飛びを威力 1 で 1 回当てる。true なら無双の最終段（Futtobi）、省くか false なら C4 と同じ普通の吹き飛び",
+		function(name, force, futtobi, radius, gun)
+			local player = DebugCommand.findPlayer(name)
+			local root = getRoot(player)
+			if not root then
+				return `{player.Name} のキャラクターがいない`
+			end
+			local hankei = if radius ~= nil then DebugCommand.toNumber(radius, "半径") else 30
+			local kind: Gun.Gun = if gun == "Mikatagun" then "Mikatagun" else "Tekigun"
+			local hit = {
+				reaction = "Knockback" :: Config.Reaction,
+				origin = root.Position,
+				force = DebugCommand.toNumber(force, "強さ"),
+				futtobi = futtobi == true or futtobi == "true",
+			}
+			local targets = EnemyService.getTargets(kind)
+			for _, target in JoninKotaiService.getTargets(kind) do
+				table.insert(targets, target)
+			end
+			local names = {}
+			for _, target in targets do
+				local at: Vector3 = target.position
+				if Vector3.new(at.X - root.Position.X, 0, at.Z - root.Position.Z).Magnitude > hankei then
+					continue
+				end
+				local joninId = JoninKotaiService.idOf(target.ref)
+				local landed
+				if joninId then
+					local amount = JoninService.damage(joninId, 1, player, hit)
+					landed = amount > 0
+				else
+					landed = EnemyService.damage(target.ref, 1, player, hit)
+				end
+				if landed then
+					table.insert(names, target.ref.Name)
+				end
+			end
+			return `{#names} 体に当てた（{table.concat(names, "、")}）`
 		end
 	)
 

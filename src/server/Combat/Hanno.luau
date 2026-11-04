@@ -48,6 +48,10 @@
 --   「カルマやアトザ、アウン。ダウン時にいきなり倒れる」）。飛んでいる間は後ろへ傾け、着地から寝姿へ・寝姿から立つ姿へは Seni 節の秒で寄せる。
 --   はめの無双の起き上がり（okosu）は今までどおりすぐ立つ。寝姿の高さと傾きは型紙ごと（Options の lieHeight・liePitch。Seni 節の Ne。#143 の PM判断 2026-11-04 10:37、
 --   本人「ダウン時若干地面から浮いてる」）で、高さは向きと別の曲がり方で寄せる（JoninKarada.seniTakasaOf）
+-- - 無双の最終段（Hit の futtobi）は、初速の倍率を個体の scale（上忍と首領は JoninScale）の代わりに Config.luau の MusouFuttobi 節の
+--   受ける側の倍率（Options の futtobi）にする（#108 の PM判断 2026-11-04 21:04、本人「下忍がプレイヤーのC4食らった時ぐらいぶっ飛んで」）。
+--   軌道・壁と岩の扱い・着地・ダウンの秒・seni の姿勢は今までどおりで、全部の攻撃の JoninScale は変えない。
+--   飛びの結果は Combat/Futtobi に残す（窓口の DumpMusouFuttobi。C4 の基準も測れるよう、吹き飛びと打ち上げは全部）
 -- - 奈落に落ちたら、個体の onFell を呼ぶ（無ければ体力を 0 にしてモデルを消す）
 -- - 反応の最中は、近づくことも攻撃することもしない（busy で確かめる）
 -- - 飛んでいる間の状態には、飛ばした攻撃の反応（吹き飛びか打ち上げ）を持たせる。空中でののけぞりで浮かせ直したときは、
@@ -66,8 +70,10 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Hirumi = require(ReplicatedStorage.Shared.Hirumi)
 local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
+local MusouFuttobi = require(ReplicatedStorage.Shared.MusouFuttobi)
 local Oshimodoshi = require(ReplicatedStorage.Shared.Oshimodoshi)
 local Trajectory = require(ReplicatedStorage.Shared.Trajectory)
+local Futtobi = require(script.Parent.Futtobi)
 local Vfx = require(script.Parent.Vfx)
 
 -- 反応の種類。Flinch はのけぞり、Air は吹き飛びか打ち上げで飛んでいる間、Down は着地して倒れている間、GetUp は起き上がり
@@ -95,6 +101,8 @@ export type State = {
 	-- 飛んでいる間の後ろへの傾き（度）と、最後に傾きを寄せた時刻（Body の seni の体だけ）
 	katamuki: number?,
 	katamukiAt: number?,
+	-- 飛びの記録（Combat/Futtobi）
+	kiroku: Futtobi.Kiroku?,
 }
 
 -- 倒れる・起きるときの姿勢の遷移の中身
@@ -146,6 +154,8 @@ export type Body = {
 	seni: boolean,
 	-- 吹き飛び・打ち上げ・浮かせ直しの初速に掛ける倍率
 	scale: number,
+	-- 無双の最終段の倍率を引く、受ける側の種類（Config.luau の MusouFuttobi 節）
+	futtobi: MusouFuttobi.Taisho,
 	-- 上忍と首領ののけぞりの窓（Config.luau の Hirumi 節の Jonin か Shuryo）。nil なら下忍（EnemyReaction 節の Flinch 秒のけぞる）
 	hirumi: Config.HirumiDef?,
 	-- のけぞりの窓の状態と、最後に地上でのけぞりの攻撃を受けたときの決め方と時刻、決め方ごとの回数（窓口の確認用）
@@ -197,6 +207,8 @@ export type Hit = {
 	oshi: number?,
 	-- 踏ん張る間を貫いてのけぞらせるか（Config.luau の HitDef の Tsuranuku。#108）
 	tsuranuku: boolean?,
+	-- 無双の最終段か（Config.luau の HitDef の Futtobi。#108）
+	futtobi: boolean?,
 }
 
 -- 個体を作るときの中身
@@ -210,6 +222,8 @@ export type Options = {
 	-- 生きたまま倒れて起きるときに、体の傾きを一度に変えないか（骨の体の上忍と首領）。省くと今までどおり一度に変える
 	seni: boolean?,
 	scale: number?,
+	-- 無双の最終段の倍率を引く、受ける側の種類。省くと Genin
+	futtobi: MusouFuttobi.Taisho?,
 	hirumi: Config.HirumiDef?,
 	-- 押し戻す距離。省くと EnemyReaction 節の FlinchPush（下忍）
 	pushDistance: number?,
@@ -284,6 +298,7 @@ function Hanno.newBody(model: Model, humanoid: Humanoid, root: BasePart, options
 		taore = o.taore == true,
 		seni = o.seni == true,
 		scale = o.scale or 1,
+		futtobi = o.futtobi or "Genin",
 		hirumi = o.hirumi,
 		hirumiJotai = Hirumi.new(),
 		hirumiSaigo = nil,
@@ -467,6 +482,10 @@ end
 
 -- 着地して仰向けに倒れる
 local function land(body: Body, x: number, groundY: number, z: number, now: number)
+	local kiroku = body.state and body.state.kiroku
+	if kiroku then
+		Futtobi.owaru(kiroku, now, Vector3.new(x, groundY + body.standHeight, z), "Chakuchi")
+	end
 	if body.humanoid.Health <= 0 then
 		taosu(body, x, groundY, z, now, "TaoreChakuchi")
 		return
@@ -570,6 +589,10 @@ end
 -- 奈落に落ちた個体を片付ける
 local function fell(body: Body)
 	reacting[body] = nil
+	local kiroku = body.state and body.state.kiroku
+	if kiroku then
+		Futtobi.owaru(kiroku, os.clock(), body.root.Position, "Naraku")
+	end
 	local onFell = body.onFell
 	if onFell then
 		onFell()
@@ -593,6 +616,10 @@ local function updateFlight(body: Body, state: State, now: number, excluded: { I
 	local position = Trajectory.positionAt(trajectory, elapsed)
 	local velocity = Trajectory.velocityAt(trajectory, elapsed)
 	local step = position - from
+	local kiroku = state.kiroku
+	if kiroku then
+		Futtobi.susumu(kiroku, from)
+	end
 	if step.Magnitude > 1e-3 then
 		local hit, rock = castFlight(body, from, step, excluded)
 		if hit then
@@ -600,6 +627,9 @@ local function updateFlight(body: Body, state: State, now: number, excluded: { I
 			if contact == "Land" then
 				land(body, hit.Position.X, hit.Position.Y, hit.Position.Z, now)
 				return
+			end
+			if kiroku then
+				kiroku.kabe = true
 			end
 			slide(body, state, hit, contact, step.Unit, velocity, now, excluded)
 			-- 滑らせた先の足の下に地面があれば、そこで着地する（斜めの天井と床の間で床を抜けない。岩の上は地面に数えない）
@@ -856,8 +886,10 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 	local airborne = state ~= nil and state.kind == "Air"
 	local params = Config.EnemyReaction
 	local position = body.root.Position
+	-- 無双の最終段だけ、倍率を MusouFuttobi 節の値にする（#108 の PM判断 2026-11-04 21:04。全部の攻撃の JoninScale は変えない）
+	local scale = if hit.futtobi then Futtobi.bairitsuOf(body.futtobi) else body.scale
 	local velocity =
-		Trajectory.hitVelocity(hit.reaction, position - hit.origin, hit.force, airborne, noFlinch == true, body.scale)
+		Trajectory.hitVelocity(hit.reaction, position - hit.origin, hit.force, airborne, noFlinch == true, scale)
 	if velocity then
 		-- 倒れているところから飛ばすときは、立っているときの高さから飛ばす
 		local lying = state ~= nil and (state.kind == "Down" or state.kind == "GetUp")
@@ -872,7 +904,28 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 				reaction = state.reaction
 			end
 		end
+		local maeKiroku = state and state.kiroku
 		startFlight(body, velocity, from, hit.origin, now, reaction)
+		-- 飛びの記録。空中でののけぞりの浮かせ直しは同じ飛びとして測り、飛ばされ直したら新しい飛びにする
+		local tobi = body.state :: State
+		if hit.reaction == "Flinch" then
+			tobi.kiroku = maeKiroku
+		else
+			if maeKiroku then
+				Futtobi.owaru(maeKiroku, now, from, "Yarinaoshi")
+			end
+			tobi.kiroku = Futtobi.hajime(
+				body.model.Name,
+				body.futtobi,
+				hit.reaction,
+				hit.futtobi == true,
+				hit.force,
+				scale,
+				velocity,
+				from,
+				now
+			)
+		end
 		-- 上忍と首領は、倒れている間は踏ん張る間を減らさない（起き上がりが明けてから残りを踏ん張る。Hirumi.aketa）
 		if body.hirumi then
 			body.hirumiJotai = Hirumi.taoreta(body.hirumiJotai, now)

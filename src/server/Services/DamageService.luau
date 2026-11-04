@@ -14,6 +14,11 @@
 -- 地上でのけぞりを始めた当たりでは、攻撃元から離れる向きへ Config.luau の Damage 節の OshimodoshiDistance を
 -- OshimodoshiDuration 秒で押し戻す（攻撃の前進と同じ拘束。Combat/Push）。のけぞりは前進を止める（CombatService が
 -- ActionService.started で Push.stop する）ので、押し戻しはその後に置く。窓口の SetOshimodoshi で距離と秒数を上書きできる
+-- 無双の最終段（Attack の futtobi）でダウンしたら、その場に倒れず体ごと飛ばす（#108 の PM判断 2026-11-04 21:04、本人「その場でダウンというよりは
+-- ぶっ飛んで欲しい」）。拘束は Combat/Push.tobi で置き、クライアントの PushController が軌道どおりに動かして床で外す。押し戻しと同じく
+-- 前進を止める処理より後に置く。ダウンの無敵のまま飛び、サーバーは Humanoid の状態（ActionService.isAirborne）で着地を見て、着地の前に
+-- ダウンが明けないよう ActionService.nobasuDown で延ばし、無敵も同じだけ延ばす（平地は今までどおりの時刻に起き上がる。MusouFuttobi.downOwariOf）。
+-- 体力が尽きたら飛ばさない。奈落へ落ちたら今までどおり倒れて出現し直す（体が消えたら見張りをやめる）。値は Config.luau の MusouFuttobi 節と窓口の SetMusouFuttobi
 -- 再出撃の保護（protect）は、キャラクターに ForceField（見える泡）を付けて無敵にする（Damage.luau の forceField）。
 -- 決めた秒数で切れ、攻撃・奥義・秘計を始めると決まったら、中身より先に外す（ActionService.onOffense）。
 -- 出せなかった入力では外さない。秘計の発動に失敗したら、外した保護を残りの秒数で戻す。
@@ -22,14 +27,18 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
+local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Damage = require(ReplicatedStorage.Shared.Damage)
+local MusouFuttobi = require(ReplicatedStorage.Shared.MusouFuttobi)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ActionService = require(script.Parent.ActionService)
 local PlayerService = require(script.Parent.PlayerService)
+local Futtobi = require(script.Parent.Parent.Combat.Futtobi)
 local Push = require(script.Parent.Parent.Combat.Push)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 
@@ -147,6 +156,89 @@ local function oshimodosu(player: Player, root: BasePart, direction: Vector3)
 	end)
 end
 
+-- ダウンの終わりを時刻 made まで延ばし、無敵も同じだけ延ばす（起き上がりと、その後の GetUpInvulnerable 秒）
+local function downWoNobasu(player: Player, hajime: number, made: number)
+	local owari = ActionService.nobasuDown(player, hajime, made)
+	local record = records[player]
+	if owari and record then
+		record.invulnerableUntil = math.max(
+			record.invulnerableUntil,
+			owari + ActionState.duration(Config.Action.GetUp) + Config.Damage.GetUpInvulnerable
+		)
+	end
+end
+
+-- 飛んでいるプレイヤーを見張る。時刻 hajime に始めたダウンの間、着地の前は明けないよう延ばし、着地したら着地から ChakuchiDown 秒まで延ばす。
+-- ダウンが終わるか体が消えたらやめる
+local function futtobiWoMiru(
+	player: Player,
+	character: Model,
+	root: BasePart,
+	hajime: number,
+	taiku: number,
+	kiroku: Futtobi.Kiroku
+)
+	local nagasa = ActionState.duration(Config.Action.Down)
+	local sora = false
+	local connection: RBXScriptConnection
+	connection = RunService.Heartbeat:Connect(function()
+		local action, startedAt = ActionService.current(player)
+		local alive = player.Character == character and root.Parent ~= nil and ActionService.isAlive(player)
+		local t = ActionService.now()
+		if not alive or action ~= "Down" or startedAt ~= hajime then
+			connection:Disconnect()
+			Futtobi.owaru(kiroku, t, root.Position, if alive then "Akeru" else "Kieta")
+			return
+		end
+		local params = Futtobi.params()
+		local airborne = ActionService.isAirborne(player)
+		sora = sora or airborne
+		if MusouFuttobi.chakuchiShitaka(airborne, sora, t - hajime, taiku, params) then
+			connection:Disconnect()
+			Futtobi.owaru(kiroku, t, root.Position, "Chakuchi")
+			downWoNobasu(player, hajime, MusouFuttobi.downOwariOf(hajime, nagasa, t, t, params))
+			return
+		end
+		Futtobi.susumu(kiroku, root.Position)
+		downWoNobasu(player, hajime, MusouFuttobi.downOwariOf(hajime, nagasa, t, nil, params))
+	end)
+end
+
+-- 無双の最終段でダウンを始めたプレイヤーを、水平の向き muki へ飛ばす。force は技の Knockback。のけぞりで前進を止める処理
+-- （CombatService の ActionService.started の Push.stop）より後にするため、押し戻しと同じく今の再開の終わりに回す
+local function futtobasu(player: Player, character: Model, root: BasePart, muki: vector, force: number)
+	local params = Futtobi.params()
+	local velocity = MusouFuttobi.shosokuOf(muki, force, "Player", params)
+	if not velocity then
+		return
+	end
+	local _, hajime = ActionService.current(player)
+	task.defer(function()
+		local action, startedAt = ActionService.current(player)
+		if action ~= "Down" or startedAt ~= hajime or not root.Parent then
+			return
+		end
+		Push.tobi(root, Vector3.new(velocity.x, velocity.y, velocity.z), {
+			gravity = Config.EnemyReaction.Gravity,
+			saidai = params.Saidai,
+			jotai = params.Jotai,
+			chikara = params.Chikara,
+		})
+		local kiroku = Futtobi.hajime(
+			player.Name,
+			"Player",
+			"Knockback",
+			true,
+			force,
+			MusouFuttobi.bairitsuOf("Player", params),
+			velocity,
+			root.Position,
+			ActionService.now()
+		)
+		futtobiWoMiru(player, character, root, hajime, MusouFuttobi.mitsumoriOf(velocity).taiku, kiroku)
+	end)
+end
+
 local function isNoFlinch(player: Player): boolean
 	for _, provider in noFlinchProviders do
 		if provider(player) then
@@ -213,6 +305,10 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 		if muki and outcome.action == "Flinch" then
 			oshimodosu(player, root, Vector3.new(muki.x, 0, muki.z))
 		end
+		local tobiMuki = outcome.futtobi
+		if tobiMuki and attack.futtobi and outcome.action == "Down" then
+			futtobasu(player, character, root, tobiMuki, attack.futtobi)
+		end
 		if outcome.result == "Guard" then
 			-- 先行のガードカウンターの試行が待っていれば、ガードで受けた硬直を捨てて反撃を始める
 			ActionService.guardSeiko(player)
@@ -235,11 +331,13 @@ local function track(player: Player)
 end
 
 local function registerDebugCommands()
+	Futtobi.registerDebugCommands()
 	DebugCommand.register(
 		"Damage",
-		`<プレイヤー名> <威力> [{table.concat(Damage.reactions, "|")}] [Front|Back|Left|Right]`,
-		`被ダメージの窓口で攻撃を当てる。反応の既定は Flinch、攻撃元はプレイヤーの向きから見た方向へ {DEBUG_ORIGIN_DISTANCE} スタッド（既定は Front）`,
-		function(name, power, reaction, side)
+		`<プレイヤー名> <威力> [{table.concat(Damage.reactions, "|")}] [Front|Back|Left|Right] [無双の最終段の強さ]`,
+		`被ダメージの窓口で攻撃を当てる。反応の既定は Flinch、攻撃元はプレイヤーの向きから見た方向へ {DEBUG_ORIGIN_DISTANCE} スタッド（既定は Front）。`
+			.. "無双の最終段の強さ（技の Knockback）を渡すと、Knockback か Launch のダウンで体ごと飛ぶ（#108。DumpMusouFuttobi で読む）",
+		function(name, power, reaction, side, futtobi)
 			local player = DebugCommand.findPlayer(name)
 			local amount = DebugCommand.toNumber(power, "威力")
 			local kind = reaction or "Flinch"
@@ -269,6 +367,7 @@ local function registerDebugCommands()
 				origin = root.Position + direction * DEBUG_ORIGIN_DISTANCE,
 				power = amount,
 				reaction = kind :: Damage.Reaction,
+				futtobi = if futtobi ~= nil then DebugCommand.toNumber(futtobi, "無双の最終段の強さ") else nil,
 			})
 			if not outcome then
 				return `{player.Name} は倒れている`

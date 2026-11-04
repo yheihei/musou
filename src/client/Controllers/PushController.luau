@@ -17,12 +17,19 @@
 -- - 段の途中の方向の入力は Humanoid.MoveDirection。Player の Attribute の KogekiHoseiInput（窓口の SetKogekiHoseiInput）が
 --   あればそれを使う（段の始めの向きに使うかはサーバーが決めて Base に書く）
 -- - 段ごとの結果を新しい順に LocalPlayer の Attribute の KogekiHoseiLog に書く（確認用。README「設計メモ」）
+--
+-- 無双の最終段の吹き飛びの拘束（Push.tobi。Attribute の TobiV がある。#108 の PM判断 2026-11-04 21:04）は、攻撃元の方を向かせ、物理を進める前に
+-- 毎フレーム、拘束の速さを軌道どおりに書く（水平はそのまま、上下は重力で減る。計算は ReplicatedStorage.Shared.MusouFuttobi、値は Config.luau の
+-- MusouFuttobi 節）。動かすのは拘束（物理）なので壁・柵・落石の岩は当たりで止まり、位置は書かない（押し付け続けないよう、前の面へ向かう水平の速さは消す）。
+-- 落ちている途中で足の下に床が見えたか、下へ進めなくなったら、拘束を外して水平の速さを止める。Duration 秒たっても着かなければ（段差の下や奈落）
+-- 拘束を外し、Roblox の物理で落とす。結果は新しい順に LocalPlayer の Attribute の MusouFuttobiLog に書く（確認用）
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
+local MusouFuttobi = require(ReplicatedStorage.Shared.MusouFuttobi)
 
 local PushController = {}
 
@@ -39,9 +46,20 @@ local ENEMY_GROUP = "Enemy"
 local YUKA_MAE = 0.5
 local YUKA_FUKASA = 2
 local YUKA_NORMAL_Y = 0.7
+-- 無双の吹き飛びで、足の下を探す長さに足す余裕と、前の壁を探す長さに足す余裕（スタッド）
+local TOBI_YUKA_YOYU = 0.3
+local TOBI_KABE_YOYU = 0.5
+-- 無双の吹き飛びで、書いた速さよりこれ以上遅く落ちている（スタッド/秒）のが TOBI_TOMARU_BYO 秒続いたら、下へ進めないとみなす
+-- （床とみなさない急な面の上など。押し付け続けない）
+local TOBI_TOMARU_SA = 15
+local TOBI_TOMARU_BYO = 0.1
+-- 体の上の向きの上向きの成分がこれより小さければ、傾いているとみなす
+local TOBI_MASSUGU = 0.999
 
 -- 補正の記録（新しい順）
 local logEntries: { string } = {}
+-- 無双の吹き飛びの記録（新しい順）
+local tobiLog: { string } = {}
 -- 今、向きを補正している拘束。新しい拘束が届いたら前の補正をやめる
 local steering: Instance? = nil
 
@@ -257,6 +275,134 @@ local function steer(character: Model, root: BasePart, attachment: Instance)
 	end)
 end
 
+-- 飛んでいる間の Humanoid の扱いを jotai にする（Config.luau の MusouFuttobi 節の Jotai）。戻す関数を返す
+local function tobiJotai(humanoid: Humanoid, jotai: unknown): () -> ()
+	if jotai == "PlatformStand" then
+		humanoid.PlatformStand = true
+		return function()
+			humanoid.PlatformStand = false
+		end
+	elseif jotai == "Physics" then
+		humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+		return function()
+			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+	end
+	return function() end
+end
+
+-- 飛びの結果を記録に書く。1件は「入室からの秒 水平 最高 滞空 壁に当たった回数 終わり方」
+local function addTobiLog(line: string)
+	table.insert(tobiLog, 1, `{string.format("%.1f", time())} {line}`)
+	while #tobiLog > LOG_MAX do
+		table.remove(tobiLog)
+	end
+	Players.LocalPlayer:SetAttribute(MusouFuttobi.LOG_ATTRIBUTE, table.concat(tobiLog, "\n"))
+end
+
+-- 無双の最終段の吹き飛びの拘束の間、速さを軌道どおりに書き、床に着いたら外す
+local function tobi(character: Model, root: BasePart, attachment: Instance)
+	local found = attachment:FindFirstChildWhichIsA("LinearVelocity")
+		or attachment:WaitForChild("LinearVelocity", CONSTRAINT_WAIT)
+	local shosoku = attachment:GetAttribute("TobiV")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if
+		not found
+		or not found:IsA("LinearVelocity")
+		or attachment.Parent ~= root
+		or typeof(shosoku) ~= "Vector3"
+		or not humanoid
+	then
+		removeLater(attachment)
+		return
+	end
+	local constraint = found :: LinearVelocity
+	local gravity = numberAttribute(attachment, "Gravity")
+	local saidai = numberAttribute(attachment, "Duration")
+	steering = attachment
+	local origin = root.Position
+	-- 攻撃元の方を向いて、背中の方へ飛ぶ（下忍と同じ）
+	local flat = Vector3.new(shosoku.X, 0, shosoku.Z)
+	if flat.Magnitude > 1e-3 then
+		root.CFrame = CFrame.lookAt(origin, origin - flat.Unit)
+	end
+	local rotation = root.CFrame.Rotation
+	local modosu = tobiJotai(humanoid, attachment:GetAttribute("Jotai"))
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	params.RespectCanCollide = true
+	params.CollisionGroup = root.CollisionGroup
+	local radius = math.max(root.Size.X, root.Size.Z) / 2
+	local velocity = shosoku
+	local t, saiko, kabeKaisu, tomaru = 0, origin.Y, 0, 0
+	local connection: RBXScriptConnection
+	local function owaru(naze: string, tomeru: boolean)
+		connection:Disconnect()
+		if steering == attachment then
+			steering = nil
+		end
+		modosu()
+		if root.Parent then
+			-- 倒れ込む状態（Jotai）にして傾いた体の向きを戻す
+			if root.CFrame.UpVector.Y < TOBI_MASSUGU then
+				root.CFrame = CFrame.new(root.Position) * rotation
+			end
+			if tomeru then
+				root.AssemblyLinearVelocity = Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
+			end
+		end
+		if attachment.Parent == root then
+			attachment:Destroy()
+		end
+		local moved = root.Position - origin
+		addTobiLog(
+			`水平 {string.format("%.2f", Vector3.new(moved.X, 0, moved.Z).Magnitude)}`
+				.. ` 最高 {string.format("%.2f", saiko - origin.Y)} 滞空 {string.format("%.2f", t)} 壁 {kabeKaisu} {naze}`
+		)
+	end
+	connection = RunService.PreSimulation:Connect(function(dt: number)
+		if steering ~= attachment or attachment.Parent ~= root or root.Parent == nil or humanoid.Health <= 0 then
+			owaru("Yame", false)
+			return
+		end
+		t += dt
+		local position = root.Position
+		saiko = math.max(saiko, position.Y)
+		if t >= saidai then
+			owaru("Saidai", false)
+			return
+		end
+		local now = MusouFuttobi.sokudoAt(velocity, gravity, t)
+		if now.Y <= 0 then
+			-- 落ちている途中で足の下に床が見えたら着いた
+			local depth = humanoid.HipHeight + root.Size.Y / 2 + TOBI_YUKA_YOYU - now.Y * dt
+			local below = workspace:Raycast(position, Vector3.new(0, -depth, 0), params)
+			if humanoid.FloorMaterial ~= Enum.Material.Air or (below and below.Normal.Y >= YUKA_NORMAL_Y) then
+				owaru("Chakuchi", true)
+				return
+			end
+			tomaru = if root.AssemblyLinearVelocity.Y > now.Y + TOBI_TOMARU_SA then tomaru + dt else 0
+			if tomaru >= TOBI_TOMARU_BYO then
+				owaru("Tomaru", true)
+				return
+			end
+		end
+		-- 前の壁へ向かう水平の速さを消す（壁の手前で止まるのは物理の当たり）
+		local hayasa = Vector3.new(now.X, 0, now.Z)
+		if hayasa.Magnitude > 1e-3 then
+			local reach = radius + hayasa.Magnitude * dt + TOBI_KABE_YOYU
+			local front = workspace:Raycast(position, hayasa.Unit * reach, params)
+			if front and front.Normal.Y < YUKA_NORMAL_Y then
+				velocity = MusouFuttobi.kabeSokudo(velocity, front.Normal)
+				now = MusouFuttobi.sokudoAt(velocity, gravity, t)
+				kabeKaisu += 1
+			end
+		end
+		constraint.VectorVelocity = now
+	end)
+end
+
 local function watch(character: Model)
 	local root = character:WaitForChild("HumanoidRootPart", 10)
 	if not root or not root:IsA("BasePart") then
@@ -270,6 +416,8 @@ local function watch(character: Model)
 		steering = nil
 		if type(child:GetAttribute("Startup")) == "number" then
 			task.spawn(steer, character, root, child)
+		elseif child:GetAttribute("TobiV") ~= nil then
+			task.spawn(tobi, character, root, child)
 		else
 			removeLater(child)
 		end

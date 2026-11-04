@@ -11,10 +11,23 @@
 -- 発生の秒数と向きの補正・横の調整の値を書き、クライアントの PushController が、届いてから Duration 秒の間、入力の方向へ
 -- 向きを補正し、拘束の速さの向きを今の向きに合わせ、横の速さを足す（計算は ReplicatedStorage.Shared.KogekiHosei）。
 -- 前進は拘束の1回だけで、補正で量は増えない。壁や岩は物理の当たりで止まる（位置を直接書かない）
+--
+-- 無双の最終段の吹き飛びは tobi で置く（#108 の PM判断 2026-11-04 21:04）。水平だけの拘束では体が浮かないので、上下も縛る Vector の
+-- 拘束を置き、Attachment の Attribute の TobiV に初速、Gravity に重力、Jotai に Humanoid の扱いを書く。クライアントの PushController が
+-- 毎フレーム速さを軌道どおりに書き、床に着くか Duration 秒たったら外す。壁と岩は物理の当たりで止まる
 
 local Debris = game:GetService("Debris")
 
 local Push = {}
+
+-- 無双の最終段の吹き飛びの値。gravity は下向きの加速度、saidai は拘束で飛ばす秒の上限、jotai は Humanoid の扱い、chikara は
+-- 拘束の力の上限（Config.luau の MusouFuttobi 節）
+export type Tobi = {
+	gravity: number,
+	saidai: number,
+	jotai: string,
+	chikara: number,
+}
 
 -- 地上の攻撃の段の向きの補正と横の調整（steer）。turnBefore・turnAfter・turnSpeed・side は Config.luau の SteerDef と同じ。
 -- startup は発生（秒）、label は記録に書く技の名前（Attack 3・ChargeKogeki 4 など）。base は段の始めの向き（yaw、度）で、
@@ -59,8 +72,14 @@ function Push.stopSteer(root: BasePart)
 end
 
 -- 拘束を Attachment の子に置いて root に付ける。Attachment ごと消す。attributes は Attachment に書き足す Attribute
--- （クライアントが届いたときに読めるよう、root に付ける前に書く）
-local function attach(root: BasePart, constraint: LinearVelocity, seconds: number, attributes: { [string]: any }?)
+-- （クライアントが届いたときに読めるよう、root に付ける前に書く）。chikara は力の上限で、省くと MAX_FORCE
+local function attach(
+	root: BasePart,
+	constraint: LinearVelocity,
+	seconds: number,
+	attributes: { [string]: any }?,
+	chikara: number?
+)
 	local attachment = Instance.new("Attachment")
 	attachment.Name = NAME
 	attachment:SetAttribute("Duration", seconds)
@@ -69,7 +88,7 @@ local function attach(root: BasePart, constraint: LinearVelocity, seconds: numbe
 	end
 	constraint.Attachment0 = attachment
 	constraint.RelativeTo = Enum.ActuatorRelativeTo.World
-	constraint.MaxForce = MAX_FORCE
+	constraint.MaxForce = chikara or MAX_FORCE
 	constraint.Parent = attachment
 	attachment.Parent = root
 	Debris:AddItem(attachment, seconds + SERVER_MARGIN)
@@ -90,6 +109,19 @@ function Push.move(root: BasePart, direction: Vector3, distance: number, duratio
 	constraint.SecondaryTangentAxis = Vector3.zAxis
 	constraint.PlaneVelocity = Vector2.new(velocity.X, velocity.Z)
 	attach(root, constraint, seconds)
+end
+
+-- 無双の最終段の吹き飛び。root を初速 velocity で飛ばす拘束を置く。速さを軌道どおりに更新して外すのはクライアント（PushController）。前の動きは止める
+function Push.tobi(root: BasePart, velocity: Vector3, tobi: Tobi)
+	Push.stop(root)
+	local constraint = Instance.new("LinearVelocity")
+	constraint.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+	constraint.VectorVelocity = velocity
+	attach(root, constraint, math.max(tobi.saidai, MIN_DURATION), {
+		TobiV = velocity,
+		Gravity = tobi.gravity,
+		Jotai = tobi.jotai,
+	}, tobi.chikara)
 end
 
 -- 地上の攻撃の段。root を水平の向き direction へ、duration 秒（発生から持続の終わりまで）で distance スタッド動かす拘束を、

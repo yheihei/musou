@@ -1237,16 +1237,19 @@ test(
 			Reaction = "Flinch",
 			Tsuranuku = true,
 			Knockback = 5,
-			Saigo = { Reaction = "Knockback", Knockback = 45 },
+			Saigo = { Reaction = "Knockback", Knockback = 45, Futtobi = true },
 		}
 		local timeline: Config.ActionTimeline =
 			{ Startup = 1, Active = 1, Recovery = 1, CancelFrom = 3, Advance = 0, Hits = { hit } }
 		local hits = ActionState.hits(timeline)
 		expect(#hits).toBe(3)
 		expect(hits[1].hit.Reaction).toBe("Flinch")
+		expect(hits[1].hit.Futtobi).toBe(nil)
 		expect(hits[2].hit.Tsuranuku).toBe(true)
+		expect(hits[2].hit.Futtobi).toBe(nil)
 		expect(hits[3].hit.Reaction).toBe("Knockback")
 		expect(hits[3].hit.Knockback).toBe(45)
+		expect(hits[3].hit.Futtobi).toBe(true)
 		expect(hits[3].hit.Tsuranuku).toBe(nil)
 		expect(hits[3].at).toBeNear(2)
 		-- もとの判定は書き換えない

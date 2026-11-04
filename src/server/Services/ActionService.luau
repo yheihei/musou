@@ -41,6 +41,7 @@
 --   タイトル画面や出撃前の画面の操作のボタンで、後ろの奥義や攻撃が出て奥義ゲージが減らないように（#148。窓口の Action も同じ）。
 --   戦闘の最中に受けておいた先行入力も、戦闘のフェーズを離れたら（決着の止めの一撃の最中に入れた次の攻撃や奥義も）捨て、
 --   リザルトの裏で始めない（#109 の PM判断 2026-10-29 09:45。始まっていた行動は最後まで進める）
+-- - 無双の最終段で飛んでいる間は、nobasuDown でダウンの終わりを延ばす（#108 の PM判断 2026-11-04 21:04。着地の前に起き上がらない）
 -- - 秘計の枚の番号は、onHikei で登録した関数（HikeiService）に渡す。行動の状態遷移には入れない
 -- - 攻撃（通常攻撃・チャージ攻撃・奥義）を始めると決まったら、中身（当たり判定・奥義ゲージの消費）より先に
 --   onOffense で登録した関数を呼ぶ（再出撃の保護を先に外し、守られたまま攻撃できないようにする。DamageService）。
@@ -545,6 +546,29 @@ function ActionService.interrupt(player: Player, action: string)
 		machines[player] = ActionState.interrupt(action, t, timeline)
 	end
 	onStarted(player, action, t, timeline)
+end
+
+-- 時刻 hajime に始めたダウンの最中なら、ダウンの終わりを時刻 made まで延ばす（短くはしない）。無双の最終段で飛んでいる間に明けないように
+-- （#108 の PM判断 2026-11-04 21:04。DamageService が着地を見て呼ぶ）。行動を始め直さないのでモーションは流し直さず、終わりの姿のまま待つ。
+-- 延ばしたら（延ばすまでもなければ）今のダウンの終わりの時刻を、今のダウンでなければ nil を返す
+function ActionService.nobasuDown(player: Player, hajime: number, made: number): number?
+	local machine = machines[player]
+	local timeline = machine and machine.timeline
+	if not machine or not timeline or machine.action ~= "Down" or machine.startedAt ~= hajime then
+		return nil
+	end
+	local owari = hajime + ActionState.duration(timeline)
+	if made <= owari then
+		return owari
+	end
+	local nagasa = made - hajime
+	local nobashita = table.clone(timeline)
+	nobashita.Recovery = nagasa - timeline.Startup - timeline.Active
+	nobashita.CancelFrom = nagasa
+	local next = table.clone(machine)
+	next.timeline = nobashita
+	machines[player] = next
+	return made
 end
 
 -- 受け取った行動をコンソールに出すか。窓口の LogAction で切り替える

@@ -581,3 +581,48 @@ test(
 		expect(ato + hitomi.Maai / 2 / karma.WalkSpeed >= ActionState.duration(Config.Action.Kizetsu)).toBe(true)
 	end
 )
+
+test("無双の最終段でダウンしたら、攻撃元から離れる向きを返す（#108）", function()
+	local attacked: Damage.Attack = { origin = ORIGIN, power = 10, reaction = "Knockback", futtobi = 55 }
+	local outcome = Damage.resolve(defender(), attacked, 10)
+	expect(outcome.result).toBe("Hit")
+	expect(outcome.action).toBe("Down")
+	expect(outcome.futtobi).toBe(vector.create(0, 0, 1))
+	-- 無敵の秒は今までのダウンと同じ（DamageService が着地に合わせて延ばす）
+	local ima = Damage.resolve(defender(), attack(10, "Knockback"), 10)
+	expect(ima.futtobi).toBe(nil)
+	expect(outcome.invulnerableUntil).toBe(ima.invulnerableUntil)
+end)
+
+test(
+	"無双の最終段でも、ガード・無敵・のけぞりの当たりでは飛ばさない（#108）",
+	function()
+		local attacked: Damage.Attack = { origin = ORIGIN, power = 10, reaction = "Knockback", futtobi = 55 }
+		-- 正面のガードは防ぐ
+		local guard = Damage.resolve(defender({ action = "Guard", guardHeld = true }), attacked, 10)
+		expect(guard.result).toBe("Guard")
+		expect(guard.futtobi).toBe(nil)
+		-- 無敵
+		local muteki = Damage.resolve(defender({ invulnerableUntil = 20 }), attacked, 10)
+		expect(muteki.result).toBe("Invulnerable")
+		expect(muteki.futtobi).toBe(nil)
+		local ougi = Damage.resolve(defender({ action = "Ougi" }), attacked, 10)
+		expect(ougi.futtobi).toBe(nil)
+		local field = Damage.resolve(defender({ forceField = true }), attacked, 10)
+		expect(field.futtobi).toBe(nil)
+		-- のけぞりの当たりは飛ばさない（各 tick）
+		local tick: Damage.Attack = { origin = ORIGIN, power = 10, reaction = "Flinch", futtobi = 55 }
+		expect(Damage.resolve(defender(), tick, 10).futtobi).toBe(nil)
+		-- 背面はガードできないので飛ぶ
+		local ushiro: Damage.Attack = { origin = BEHIND, power = 10, reaction = "Knockback", futtobi = 55 }
+		local back = Damage.resolve(defender({ action = "Guard", guardHeld = true }), ushiro, 10)
+		expect(back.action).toBe("Down")
+		expect(back.futtobi).toBe(vector.create(0, 0, -1))
+	end
+)
+
+test("無双の最終段は鬼神化と気絶の間でもダウンして飛ぶ（#108）", function()
+	local attacked: Damage.Attack = { origin = ORIGIN, power = 10, reaction = "Knockback", futtobi = 55 }
+	expect(Damage.resolve(defender({ noFlinch = true }), attacked, 10).futtobi ~= nil).toBe(true)
+	expect(Damage.resolve(defender({ action = "Kizetsu", startedAt = 9 }), attacked, 10).futtobi ~= nil).toBe(true)
+end)

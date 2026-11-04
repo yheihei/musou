@@ -258,6 +258,7 @@ local function saigoOf(hit: Config.HitDef): Config.HitDef
 	local copy = table.clone(hit)
 	copy.Reaction = saigo.Reaction
 	copy.Knockback = saigo.Knockback
+	copy.Futtobi = saigo.Futtobi
 	copy.Tsuranuku = nil
 	copy.Saigo = nil
 	return copy

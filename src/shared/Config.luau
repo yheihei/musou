@@ -128,7 +128,10 @@ export type HitDef = {
 	-- （#108 の PM判断 2026-11-04 07:34。連撃の 2 段目と無双）。無敵・ガード・鬼神化・耐える型は貫かない
 	Tsuranuku: boolean?,
 	-- Repeat の最後の 1 回だけ反応を替える（無双の最終段の吹き飛び。#108）。Tsuranuku も外す（ActionState.hits）
-	Saigo: { Reaction: Reaction, Knockback: number }?,
+	Saigo: { Reaction: Reaction, Knockback: number, Futtobi: boolean? }?,
+	-- 無双の最終段（#108 の PM判断 2026-11-04 21:04）。上忍と首領は JoninScale の代わりに MusouFuttobi 節の倍率で飛び、プレイヤーは
+	-- その場に倒れず体ごと飛ぶ（MusouFuttobi.luau）。各 tick には付けない。Ikkai の型は 1 回の型で 1 度しか当たらないので全部の判定に付ける
+	Futtobi: boolean?,
 }
 
 -- プレイヤーの地上の攻撃（通常攻撃の段とチャージ攻撃）の、入力の方向への向きの補正と横の調整（#99 の PM判断 2026-10-23。
@@ -738,6 +741,20 @@ export type EnemyReactionSection = {
 	JoninFlinchPush: number,
 	FlinchPushTime: number,
 	RockSlideOff: number,
+}
+
+-- 無双の最終段の吹き飛び（#108 の PM判断 2026-11-04 21:04。MusouFuttobi.luau）
+export type MusouFuttobiSection = {
+	Genin: number,
+	Jonin: number,
+	Shuryo: number,
+	Player: number,
+	Jotai: string,
+	Chikara: number,
+	Saidai: number,
+	Okure: number,
+	ChakuchiDown: number,
+	HoldMax: number,
 }
 
 -- 上忍と首領の個体ののけぞりの窓（#99 の PM判断 2026-10-30）。のけぞる秒、のけぞりの合計の上限、上限の後に踏ん張る秒、
@@ -1870,6 +1887,7 @@ export type Config = {
 	Genin: EnemySection,
 	Jonin: EnemySection,
 	EnemyReaction: EnemyReactionSection,
+	MusouFuttobi: MusouFuttobiSection,
 	Hirumi: HirumiSection,
 	EnemyAI: EnemyAISection,
 	KogekiToken: KogekiTokenSection,
@@ -3091,12 +3109,13 @@ local Config: Config = {
 						Power = 5,
 						Reaction = "Knockback",
 						Knockback = 60,
+						Futtobi = true,
 					},
 				},
 			},
 			-- 酉花の毒手裏剣。周りの12方向へ毒手裏剣を3回撒き、当たった敵を毒にする（毒は Poison 節）。
 			-- 近くでは直線が重なるので、1回の撒き（同じ時刻の12本）は1体に1回だけ当てる。
-			-- 3回目の撒きは吹き飛ばす（Saigo。無双の最終段。#108 の PM判断 2026-11-04 07:34）
+			-- 3回目の撒きは吹き飛ばす（Saigo。無双の最終段。#108 の PM判断 2026-11-04 07:34。強さは 21:04 に C4 と同じ 55 へ）
 			PoisonShuriken = {
 				Startup = 0.2,
 				Active = 0.8,
@@ -3115,7 +3134,7 @@ local Config: Config = {
 						Reaction = "Flinch",
 						Tsuranuku = true,
 						Knockback = 6,
-						Saigo = { Reaction = "Knockback", Knockback = 45 },
+						Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3127,7 +3146,7 @@ local Config: Config = {
 						Reaction = "Flinch",
 						Tsuranuku = true,
 						Knockback = 6,
-						Saigo = { Reaction = "Knockback", Knockback = 45 },
+						Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3139,7 +3158,7 @@ local Config: Config = {
 						Reaction = "Flinch",
 						Tsuranuku = true,
 						Knockback = 6,
-						Saigo = { Reaction = "Knockback", Knockback = 45 },
+						Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3151,7 +3170,7 @@ local Config: Config = {
 						Reaction = "Flinch",
 						Tsuranuku = true,
 						Knockback = 6,
-						Saigo = { Reaction = "Knockback", Knockback = 45 },
+						Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3163,7 +3182,7 @@ local Config: Config = {
 						Reaction = "Flinch",
 						Tsuranuku = true,
 						Knockback = 6,
-						Saigo = { Reaction = "Knockback", Knockback = 45 },
+						Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3175,7 +3194,7 @@ local Config: Config = {
 						Reaction = "Flinch",
 						Tsuranuku = true,
 						Knockback = 6,
-						Saigo = { Reaction = "Knockback", Knockback = 45 },
+						Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3187,7 +3206,7 @@ local Config: Config = {
 						Reaction = "Flinch",
 						Tsuranuku = true,
 						Knockback = 6,
-						Saigo = { Reaction = "Knockback", Knockback = 45 },
+						Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3199,7 +3218,7 @@ local Config: Config = {
 						Reaction = "Flinch",
 						Tsuranuku = true,
 						Knockback = 6,
-						Saigo = { Reaction = "Knockback", Knockback = 45 },
+						Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3211,7 +3230,7 @@ local Config: Config = {
 						Reaction = "Flinch",
 						Tsuranuku = true,
 						Knockback = 6,
-						Saigo = { Reaction = "Knockback", Knockback = 45 },
+						Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3223,7 +3242,7 @@ local Config: Config = {
 						Reaction = "Flinch",
 						Tsuranuku = true,
 						Knockback = 6,
-						Saigo = { Reaction = "Knockback", Knockback = 45 },
+						Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3235,7 +3254,7 @@ local Config: Config = {
 						Reaction = "Flinch",
 						Tsuranuku = true,
 						Knockback = 6,
-						Saigo = { Reaction = "Knockback", Knockback = 45 },
+						Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						Mitame = "Shuriken",
 					},
 					{
@@ -3247,7 +3266,7 @@ local Config: Config = {
 						Reaction = "Flinch",
 						Tsuranuku = true,
 						Knockback = 6,
-						Saigo = { Reaction = "Knockback", Knockback = 45 },
+						Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						Mitame = "Shuriken",
 					},
 				},
@@ -3296,6 +3315,7 @@ local Config: Config = {
 						Power = 3.2,
 						Reaction = "Knockback",
 						Knockback = 60,
+						Futtobi = true,
 						Mitame = "Hankyu",
 					},
 				},
@@ -3344,6 +3364,7 @@ local Config: Config = {
 						Power = 4,
 						Reaction = "Knockback",
 						Knockback = 70,
+						Futtobi = true,
 					},
 				},
 			},
@@ -4708,6 +4729,31 @@ local Config: Config = {
 		RockSlideOff = 10,
 	},
 
+	-- 無双の最終段の吹き飛び（#108 の PM判断 2026-11-04 21:04、本人「無双乱舞食らった時、その場でダウンというよりはぶっ飛んで欲しい。
+	-- 下忍がプレイヤーのC4食らった時ぐらいぶっ飛んで」。Studio で測る前の仮の値）。基準はプレイヤーの C4（Knockback 55）を受けた下忍で、
+	-- 水平 約 20 スタッド・最高点 約 2・滞空 約 0.37 秒（MusouFuttobi.spec.luau）。C4 や通常攻撃、全部の攻撃の JoninScale は変えない。
+	-- 無双の判定の Futtobi の当たりだけ、技の Knockback にここの倍率を掛ける（Genin・Jonin・Shuryo は Combat/Hanno の JoninScale の代わり、
+	-- Player は体を飛ばす初速。Knockback の差は残すので共通の固定距離にはしない）。窓口の SetMusouFuttobi でテストプレイの間だけ替えられる。
+	-- プレイヤーの体はクライアントが物理の持ち主なので、拘束の速さを毎フレーム軌道どおりに書いて飛ばす（Combat/Push.tobi と PushController）。
+	-- Jotai は飛んでいる間の Humanoid の扱い（Mama は何もしない、PlatformStand、Physics。横の速さが消えるなら替えて比べる）。
+	-- Chikara は拘束の力の上限（Combat/Push の前進の拘束と同じ。重力と Humanoid の力に勝てる大きさで、体を浮かせられなければ上げて比べる）。
+	-- Saidai は拘束で飛ばす秒の上限で、過ぎたら Roblox の物理に任せて落とす（段差や奈落）。
+	-- Okure はサーバーが一度も空中を見なくても着地とみなす、平地の滞空の後の秒（クライアントの飛びが届くまでの遅れより長く）。
+	-- ChakuchiDown は着地から起き上がりまで残すダウンの秒の下限で、平地は今までのダウンの長さのまま（滞空 0.37 + 0.43）。
+	-- HoldMax は着地を待ってダウンを延ばす上限（ダウンの始めから。復帰できなくならないように）
+	MusouFuttobi = {
+		Genin = 1,
+		Jonin = 1,
+		Shuryo = 1,
+		Player = 1,
+		Jotai = "Mama",
+		Chikara = 20000,
+		Saidai = 1.2,
+		Okure = 0.4,
+		ChakuchiDown = 0.4,
+		HoldMax = 5,
+	},
+
 	-- 上忍と首領の個体（と窓口で出した上忍）ののけぞりの窓（#99 の PM判断 2026-10-30 本人プレイフィードバック「敵がひるまない。
 	-- ひるむようにしてほしい、戦いにくい」。開発の仮の値）。決め方は Hirumi.luau、体を動かすのは Combat/Hanno。
 	-- 地上でのけぞりの攻撃を受けたら Byo 秒のけぞり（動かず、出している型をやめる。最中に受けたら受けた時刻から Byo 秒へ延ばす）、
@@ -5197,7 +5243,7 @@ local Config: Config = {
 				-- （下の Hamari 節）。出撃から 30 秒は選ばず、出したら 45 秒は選ばない。Weight・Machi・HajimeMachi はアウンとアトザの大技と同じ。
 				-- 予備動作 2.88 秒（割って 2.4 秒）は、攻撃の残りと反応の後に円の中心の近くからでも最初の当たりの前に円の外（半径 28）へ歩いて出られる
 				-- 長さ（#108 の PM判断 2026-11-03 09:06 の仮説。1.6 秒では金鬼の 2.28 秒に足りなかった）。当たるたびにのけぞり（Tsuranuku）、最後の 1 回は
-				-- 吹き飛ばしてダウンさせる（Saigo。#108 の PM判断 2026-11-04 07:34）。回る速さは割った後の判定の間隔（0.275 秒）で 1 周。
+				-- 吹き飛ばしてダウンさせる（Saigo。#108 の PM判断 2026-11-04 07:34。強さは 21:04 に C4 と同じ 55 へ）。回る速さは割った後の判定の間隔（0.275 秒）で 1 周。
 				-- 後隙（割って約 1.83 秒）が大きな反撃の機会
 				KarmaMusou = {
 					Oto = {
@@ -5225,7 +5271,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Tsuranuku = true,
 							Knockback = 5,
-							Saigo = { Reaction = "Knockback", Knockback = 45 },
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						},
 					},
 				},
@@ -5317,7 +5363,8 @@ local Config: Config = {
 				-- 巨人の一撃。体が倍の大きさになって棍棒を担ぎ上げ、渾身の力で地面を叩く。地面に広がる衝撃が足元の円の中へ当たって打ち上げる。
 				-- 予備動作 2 秒は、攻撃の残り 0.5 秒と反応 0.3 秒の後に、中心の近くからでも円の外（半径 20）へ歩いて出られる長さ（Kata.spec.luau）。
 				-- 大きいまま膝をつく後隙 2.2 秒が大きな反撃の機会で、終わりの 0.5 秒で元の大きさへ戻る。カルマの無双と同じく、普段は抽選でたまに出し（本人 2026-11-03）、
-				-- はめられたら抜け出すためにも出す（下の Hamari 節）。出撃から 30 秒は選ばず、出したら 45 秒は選ばない
+				-- はめられたら抜け出すためにも出す（下の Hamari 節）。出撃から 30 秒は選ばず、出したら 45 秒は選ばない。
+				-- 無双の最終段なので、当たったら打ち上げず吹き飛ばす（Futtobi。#108 の PM判断 2026-11-04 21:04。前は Launch 55）
 				AunKyojin = {
 					Settchi = true,
 					Maai = 14,
@@ -5334,8 +5381,9 @@ local Config: Config = {
 						{
 							Shape = { Kind = "Sphere", Radius = 20 },
 							Power = 3,
-							Reaction = "Launch",
+							Reaction = "Knockback",
 							Knockback = 55,
+							Futtobi = true,
 							Mitame = "Shogeki",
 						},
 					},
@@ -5458,7 +5506,8 @@ local Config: Config = {
 				-- 噴き上がった輪から消える（YochoKieru）。前の波が通った内側へ歩いて入るか、外へ出れば当たらず、内側へ入れば棍棒の届く所で殴れる。
 				-- 予備動作 1.8 秒と輪の間隔は、攻撃の残りと反応の後に動いて間に合う長さ（Kata.spec.luau）。同じ相手には1回の型で1度だけ当てる（Ikkai）ので、
 				-- 飛ばされた先の輪で当たり続けない。後隙 2 秒が大きな反撃の機会。カルマの無双と同じく、普段は抽選でたまに出し（本人 2026-11-03）、
-				-- はめられたら抜け出すためにも出す（下の Hamari 節）。出撃から 30 秒は選ばず、出したら 45 秒は選ばない
+				-- はめられたら抜け出すためにも出す（下の Hamari 節）。出撃から 30 秒は選ばず、出したら 45 秒は選ばない。
+				-- どの輪も当たるのは 1 度だけなので、当たった輪で吹き飛ばす（Futtobi。#108 の PM判断 2026-11-04 21:04。前は Launch 40）
 				AtozaOmagatoki = {
 					Settchi = true,
 					Maai = 20,
@@ -5478,24 +5527,27 @@ local Config: Config = {
 						{
 							Shape = { Kind = "Ring", Inner = 0, Radius = 12, Height = 10 },
 							Power = 1.2,
-							Reaction = "Launch",
-							Knockback = 40,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
 							Mitame = "Funshutsu",
 						},
 						{
 							Shape = { Kind = "Ring", Inner = 12, Radius = 24, Height = 10 },
 							Delay = 1.296,
 							Power = 1.2,
-							Reaction = "Launch",
-							Knockback = 40,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
 							Mitame = "Funshutsu",
 						},
 						{
 							Shape = { Kind = "Ring", Inner = 24, Radius = 36, Height = 10 },
 							Delay = 2.592,
 							Power = 1.2,
-							Reaction = "Launch",
-							Knockback = 40,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
 							Mitame = "Funshutsu",
 						},
 					},

@@ -559,10 +559,14 @@ local MEMBER_AITE: Aite = {
 			return nil
 		end
 		local player = ref :: Player
-		local outcome = DamageService.damage(
-			player,
-			{ origin = origin, power = power, reaction = hit.Reaction, tsuranuku = hit.Tsuranuku }
-		)
+		local outcome = DamageService.damage(player, {
+			origin = origin,
+			power = power,
+			reaction = hit.Reaction,
+			tsuranuku = hit.Tsuranuku,
+			-- 無双の最終段は体ごと飛ばす（#108 の PM判断 2026-11-04 21:04）
+			futtobi = if hit.Futtobi then hit.Knockback else nil,
+		})
 		if not outcome then
 			return nil
 		end
@@ -595,7 +599,7 @@ local function hitKarada(ref: Instance, origin: Vector3, power: number, hit: Con
 	end
 	local model = ref :: Model
 	local amount = Stats.damage(1, power, 0)
-	local reaction = { reaction = hit.Reaction, origin = origin, force = hit.Knockback }
+	local reaction = { reaction = hit.Reaction, origin = origin, force = hit.Knockback, futtobi = hit.Futtobi }
 	if not EnemyService.damage(model, amount, nil, reaction) then
 		return nil
 	end
@@ -954,6 +958,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 		radius = hankei,
 		body = Hanno.newBody(model, humanoid, root, {
 			scale = reaction.JoninScale,
+			futtobi = if jonin.shuryo then "Shuryo" else "Jonin",
 			taore = hone ~= nil,
 			seni = hone ~= nil,
 			lieHeight = neTakasa,
