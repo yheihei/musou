@@ -803,6 +803,8 @@ export type TekiGuardSection = {
 	TodokuJoshi: number,
 	-- 防げる当たりの種類（Attack・ChargeKogeki・GuardCounter・Ougi・Hikei）
 	Fusegu: { [string]: boolean },
+	-- 実際に防いだ当たりの数で、はめの見張りの用意を始める回数と、数える窓（秒）。Hamari.luau
+	Hamari: { Kaisu: number, Mado: number },
 }
 
 -- 下忍の体（実体化圏の両軍の下忍の個体と、窓口で出した敵）の動き
@@ -4853,6 +4855,9 @@ local Config: Config = {
 		TodokuYoyu = 2,
 		TodokuJoshi = 20,
 		Fusegu = { Attack = true, ChargeKogeki = true, GuardCounter = false, Ougi = false, Hikei = false },
+		-- 実際に防いだ当たりが Mado 秒の中に Kaisu 回に達したら、はめの見張りの用意を始める（#108 の PM判断 2026-11-04 20:48「連続ガード時も不意に無双乱舞」。
+		-- Kaisu は PM の仮閾値、Mado は Kata 節の Hamari の Kigen と同じ 6 秒を起点にした別の値）。Kata 節の Hamari を持つキャラクターだけ。予兆・回避猶予・隙・待ちは今のまま
+		Hamari = { Kaisu = 8, Mado = 6 },
 	},
 
 	-- 下忍の体（実体化圏の両軍の下忍の個体と、窓口で出した敵）の動き。敵軍の体は近くのプレイヤーへ近づいて攻撃する。

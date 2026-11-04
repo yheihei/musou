@@ -8,7 +8,9 @@
 --   ダメージ・毒・当たった回数は数えない。自分の型・後隙・待ちは動ける秒（Jiyu）で、プレイヤー以外で始まった反応（Hoka）は
 --   どちらにも数えない
 -- - 動ける秒が続けて Kaiho に達したら、合計を 0 に戻す（本当に解放された）。それより短い切れ目では合計を消さない
--- - 合計が Genkai に達しても、前にはめで出した後の待ち（無双の 45 秒）が明けるまでは用意しない。普段の抽選で出した分は数えない
+-- - 実際に構えで防いだ当たりも、窓（Mado 秒）の中に Kaisu 回に達したら同じ用意を始める（#108 の PM判断 2026-11-04 20:48「連続ガード時も不意に無双乱舞」。値は Config.luau の
+--   TekiGuard 節の Hamari）。防いだ当たりは反応を起こさないので動けない秒に入らず、同じ命中を二重に数えない。空振りは数えない。出したかやめたら数え直す
+-- - 合計が Genkai に達しても（防いだ回数が Kaisu に達しても）、前にはめで出した後の待ち（無双の 45 秒）が明けるまでは用意しない。普段の抽選で出した分は数えない
 -- - 用意（junbi）の間は飛ばされ直さない。のけぞり・倒れ・起き上がりの途中なら待たずに今すぐ立ち、飛んでいれば今の軌道のまま落ちて
 --   着地で立つ（本人 2026-11-03。瞬間移動・即死級の当たり・プレイヤーの入力の取り消しはしない）。立ったら、相手が Todoku の中なら
 --   型を出す。相手が離れていたら出さず、気絶している相手がいる間は待つ。
@@ -18,6 +20,8 @@
 local Config = require("./Config")
 
 export type Params = Config.HamariDef
+-- 防いだ当たりの数の決まり（Config.luau の TekiGuard 節の Hamari）
+export type GuardParams = { Kaisu: number, Mado: number }
 
 -- 今の個体の様子。Kosoku はプレイヤーの攻撃の反応で動けない、Jiyu は動ける、Hoka はそれ以外の反応で動けない
 export type Yosu = "Kosoku" | "Jiyu" | "Hoka"
@@ -34,6 +38,8 @@ export type Jotai = {
 	junbi: number?,
 	-- 合計が Genkai に達して待ちで見送ったことを記録したか（連なりごとに1回）
 	miokuri: boolean,
+	-- 窓の中で構えで防いだ当たりの時刻（古い順）
+	guard: { number },
 }
 
 -- 型を出す時の判断。Dasu は出す、Matsu は相手の気絶が明けるのを待つ、Todokanai は相手が離れたので用意をやめる
@@ -43,7 +49,7 @@ local Hamari = {}
 
 -- まだ何も数えていない状態
 function Hamari.new(): Jotai
-	return { tsumi = 0, jiyu = 0, at = nil, junbi = nil, miokuri = false }
+	return { tsumi = 0, jiyu = 0, at = nil, junbi = nil, miokuri = false, guard = {} }
 end
 
 -- 時刻 now まで、様子 yosu のまま進めた状態
@@ -65,16 +71,42 @@ function Hamari.susumu(params: Params, jotai: Jotai, now: number, yosu: Yosu): J
 	return tsugi
 end
 
--- 時刻 now に用意を始めるか。出している型が無く（kataChu が false）、合計が Genkai に達し、はめの待ちが明けて（machiAt より後）いれば true。
--- 第2の返り値は、合計が Genkai に達したのに待ちで見送っているか
+-- 時刻 now に窓の中で構えで防いだ当たりの数
+function Hamari.guardKazu(guard: GuardParams, jotai: Jotai, now: number): number
+	local kazu = 0
+	for _, at in jotai.guard do
+		if now - at < guard.Mado then
+			kazu += 1
+		end
+	end
+	return kazu
+end
+
+-- 時刻 now に構えで当たりを防いだ状態（同じ命中の重複は呼ぶ側が除く）。窓の外の時刻は捨てる
+function Hamari.guardUketa(guard: GuardParams, jotai: Jotai, now: number): Jotai
+	local tsugi = table.clone(jotai)
+	tsugi.guard = {}
+	for _, at in jotai.guard do
+		if now - at < guard.Mado then
+			table.insert(tsugi.guard, at)
+		end
+	end
+	table.insert(tsugi.guard, now)
+	return tsugi
+end
+
+-- 時刻 now に用意を始めるか。出している型が無く（kataChu が false）、合計が Genkai に達するか防いだ当たりが Kaisu 回に達し（guard を渡したときだけ）、
+-- はめの待ちが明けて（machiAt より後）いれば true。第2の返り値は、達したのに待ちで見送っているか
 function Hamari.hajimeru(
 	params: Params,
 	jotai: Jotai,
 	now: number,
 	machiAt: number?,
-	kataChu: boolean
+	kataChu: boolean,
+	guard: GuardParams?
 ): (boolean, boolean)
-	if jotai.junbi ~= nil or kataChu or jotai.tsumi < params.Genkai then
+	local tatta = jotai.tsumi >= params.Genkai or (guard ~= nil and Hamari.guardKazu(guard, jotai, now) >= guard.Kaisu)
+	if jotai.junbi ~= nil or kataChu or not tatta then
 		return false, false
 	end
 	if machiAt ~= nil and now < machiAt then
@@ -112,10 +144,11 @@ function Hamari.handan(params: Params, chikai: number?, kizetsu: boolean): Handa
 	return if kizetsu then "Matsu" else "Dasu"
 end
 
--- 型を出したか、用意をやめた後の状態。合計を 0 から数え直す
+-- 型を出したか、用意をやめた後の状態。合計と防いだ当たりを 0 から数え直す
 function Hamari.owari(jotai: Jotai): Jotai
 	local tsugi = table.clone(jotai)
 	tsugi.tsumi = 0
+	tsugi.guard = {}
 	tsugi.jiyu = 0
 	tsugi.junbi = nil
 	tsugi.miokuri = false

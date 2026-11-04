@@ -67,6 +67,46 @@ test(
 	end
 )
 
+test(
+	"構えで防いだ当たりが窓の中に Kaisu 回に達したら用意を始め、待ちと型の最中は今のまま（#108 の PM判断 2026-11-04 20:48）",
+	function()
+		local guard: Hamari.GuardParams = { Kaisu = 3, Mado = 6 }
+		local jotai = Hamari.new()
+		jotai = Hamari.guardUketa(guard, jotai, 10)
+		jotai = Hamari.guardUketa(guard, jotai, 11)
+		expect(Hamari.guardKazu(guard, jotai, 11)).toBe(2)
+		expect({ Hamari.hajimeru(PARAMS, jotai, 11, nil, false, guard) }).toEqual({ false, false })
+		jotai = Hamari.guardUketa(guard, jotai, 12)
+		expect(Hamari.guardKazu(guard, jotai, 12)).toBe(3)
+		expect({ Hamari.hajimeru(PARAMS, jotai, 12, nil, false, guard) }).toEqual({ true, false })
+		-- 動けなかった秒は増えない（被弾とガードで二重に数えない）
+		expect(jotai.tsumi).toBe(0)
+		-- guard を渡さなければ見ない
+		expect({ Hamari.hajimeru(PARAMS, jotai, 12, nil, false) }).toEqual({ false, false })
+		-- 型の最中は始めず、はめの待ちの間は見送る
+		expect({ Hamari.hajimeru(PARAMS, jotai, 12, nil, true, guard) }).toEqual({ false, false })
+		expect({ Hamari.hajimeru(PARAMS, jotai, 12, 20, false, guard) }).toEqual({ false, true })
+		expect({ Hamari.hajimeru(PARAMS, Hamari.junbi(jotai, 12), 12, nil, false, guard) }).toEqual({ false, false })
+		-- 窓を過ぎた分は数えない
+		expect(Hamari.guardKazu(guard, jotai, 16)).toBe(2)
+		expect({ Hamari.hajimeru(PARAMS, jotai, 16, nil, false, guard) }).toEqual({ false, false })
+		local later = Hamari.guardUketa(guard, jotai, 16.5)
+		expect(#later.guard).toBe(3)
+		-- 動ける秒が続いても、防いだ数は消さない（構えている間は動ける秒）
+		local jiyu = Hamari.susumu(PARAMS, Hamari.susumu(PARAMS, jotai, 12, "Jiyu"), 13, "Jiyu")
+		expect(Hamari.guardKazu(guard, jiyu, 13)).toBe(3)
+		-- 出すかやめたら数え直す
+		expect(Hamari.guardKazu(guard, Hamari.owari(jotai), 12)).toBe(0)
+		-- 引数の状態を書き換えない
+		expect(#jotai.guard).toBe(3)
+	end
+)
+
+test("防いだ回数の仮閾値は 8 回、窓は 6 秒（#108 の PM判断 2026-11-04 20:48）", function()
+	expect(Config.TekiGuard.Hamari.Kaisu).toBe(8)
+	expect(Config.TekiGuard.Hamari.Mado).toBe(6)
+end)
+
 test("用意は Kigen 秒で切れ、出すか判断は相手の距離と気絶で決まる（#108）", function()
 	local jotai = Hamari.junbi(Hamari.new(), 10)
 	expect(Hamari.kireta(PARAMS, jotai, 15.9)).toBe(false)

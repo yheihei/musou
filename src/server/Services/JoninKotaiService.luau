@@ -145,7 +145,8 @@
 --   夕闇の色はクライアントの OmagatokiController が、分銅の型と同じ Attribute を見て描く
 -- - はめの見張り（Config.luau の Kata 節の Hamari を持つキャラクター。#108 の PM判断 2026-11-03 07:30。決まりは
 --   ReplicatedStorage.Shared.Hamari）。考える間隔ごとに、プレイヤーの攻撃で始まった反応で動けない秒を数え（hamariWoSusumeru）、合計が
---   Genkai に達して型の待ちが明けていたら用意する。用意の間は飛ばされ直さず（onDamaged で反応をのけぞりに替えて踏ん張らせる）、
+--   Genkai に達して型の待ちが明けていたら用意する。構えで防いだ当たり（下の敵のガード）が窓の中に Kaisu 回に達したときも同じ（#108 の PM判断 2026-11-04 20:48。Config.luau の TekiGuard 節の
+--   Hamari。実際に防いだ当たりだけで、同じ命中の重複は数えない。被弾の反応の秒とは別なので二重に数えない。構えを解いて用意に進む）。用意の間は飛ばされ直さず（onDamaged で反応をのけぞりに替えて踏ん張らせる）、
 --   のけぞり・倒れ・起き上がりの途中なら待たずに今すぐ立ち（hamariDeOkiru。本人 2026-11-03）、飛んでいれば今の軌道のまま落ちて着地で
 --   立つ。立ったら、相手が Todoku の中なら型を出す（予兆の範囲と体の光は普段の型と同じ）。相手が離れていたら出さず、
 --   Todoku の中に気絶しているプレイヤーがいる間は待つ（fight）。用意は Kigen 秒で切れ、撤退・隙の後ずさり・AI を止めたらやめる。
@@ -1992,6 +1993,7 @@ local function hamariWoKiroku(kotai: Kotai, kind: string, jotai: Hamari.Jotai, n
 		kind = kind,
 		tsumi = math.round((tsumi or jotai.tsumi) * 100) / 100,
 		jiyu = math.round(jotai.jiyu * 100) / 100,
+		guard = Hamari.guardKazu(Config.TekiGuard.Hamari, jotai, now),
 		machi = if machiAt then math.max(0, math.round((machiAt - now) * 100) / 100) else 0,
 	})
 	if #hamariKiroku > HAMARI_KIROKU_KAZU then
@@ -2038,7 +2040,8 @@ local function hamariWoSusumeru(kotai: Kotai, now: number)
 		end
 		return
 	end
-	local hajimeru, miokuru = Hamari.hajimeru(params, jotai, now, kotai.hamariMachi, kotai.run ~= nil)
+	local hajimeru, miokuru =
+		Hamari.hajimeru(params, jotai, now, kotai.hamariMachi, kotai.run ~= nil, Config.TekiGuard.Hamari)
 	if hajimeru then
 		hamariWoKiroku(kotai, "Junbi", jotai, now)
 		kotai.hamari = Hamari.junbi(jotai, now)
@@ -2421,6 +2424,11 @@ local function tekiGuardWoUkeru(id: string, hit: JoninService.Hit, attacker: Pla
 	SoundPlayer.playAt("Guard", root)
 	Vfx.tekiGuard(position, Oshimodoshi.direction(position, hit.origin, root.CFrame.LookVector), kotai.radius)
 	Hanno.guardOshi(kotai.body, hit.origin, now, kekka.kyori, kekka.byo)
+	-- 実際に防いだプレイヤーの当たりを、はめの見張りに数える（Hamari を持つキャラクターだけ）。用意に進むのは次の hamariWoSusumeru
+	local hamari = kotai.hamari
+	if hamari and attacker then
+		kotai.hamari = Hamari.guardUketa(Config.TekiGuard.Hamari, hamari, now)
+	end
 	return true
 end
 
@@ -2836,7 +2844,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpHamari",
 		"",
-		"はめの見張り（#108）の今の状態（動けなかった秒 tsumi・続けて動ける秒 jiyu・用意の間か junbi・無敵の間か muteki・はめの待ちの残り machi・抽選の待ちの残り chusen・反応が"
+		"はめの見張り（#108）の今の状態（動けなかった秒 tsumi・窓の中で構えで防いだ当たりの数 guard（guardKaisu 回で用意する）・続けて動ける秒 jiyu・用意の間か junbi・無敵の間か muteki・はめの待ちの残り machi・抽選の待ちの残り chusen・反応が"
 			.. "プレイヤーの攻撃で始まったか hannoPlayer）と、出来事の記録（Junbi 用意した / Okita〜 反応の種類の途中で立った / Dashita 出した / Machi 待ちで見送った / Kaiho "
 			.. "解放された / Todokanai 相手が離れた / Kigen 切れた / Yameta 撤退か AI 停止）を返す（確認用）",
 		function()
@@ -2851,6 +2859,8 @@ local function registerDebugCommands()
 					table.insert(list, {
 						id = id,
 						tsumi = round(jotai.tsumi),
+						guard = Hamari.guardKazu(Config.TekiGuard.Hamari, jotai, now),
+						guardKaisu = Config.TekiGuard.Hamari.Kaisu,
 						jiyu = round(jotai.jiyu),
 						junbi = jotai.junbi ~= nil,
 						muteki = JoninService.isMuteki(id),
@@ -2867,9 +2877,10 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"ResetHamari",
-		"<キャラクター ID> [動けなかった秒]",
-		"はめの見張り（#108）の状態とはめの待ちと記録を消す（抽選の待ちは残す）。秒を渡すと、動けなかった秒の合計をその値から数える（確認用）",
-		function(id, tsumi)
+		"<キャラクター ID> [動けなかった秒] [防いだ回数]",
+		"はめの見張り（#108）の状態とはめの待ちと記録を消す（抽選の待ちは残す）。秒を渡すと、動けなかった秒の合計をその値から数える。回数を渡すと、"
+			.. "今防いだものとして窓の中の防いだ当たりをその数から数える（確認用）",
+		function(id, tsumi, guardKaisu)
 			local kotai = if type(id) == "string" then kotaiOf[id] else nil
 			local params = if kotai then hamariOf(kotai.id) else nil
 			if not kotai or not params then
@@ -2877,6 +2888,7 @@ local function registerDebugCommands()
 			end
 			local jotai = Hamari.new()
 			jotai.tsumi = tonumber(tsumi) or 0
+			jotai.guard = table.create(tonumber(guardKaisu) or 0, os.clock())
 			kotai.hamari = jotai
 			kotai.hamariMachi = nil
 			table.clear(hamariKiroku)
