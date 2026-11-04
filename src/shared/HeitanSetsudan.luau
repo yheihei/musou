@@ -50,7 +50,7 @@ local HeitanSetsudan = {}
 -- 下忍は部隊ごとに1体だけに付ける（兵の群れ全員に粒を付けない）
 HeitanSetsudan.TAG = "HeitanSetsudan"
 
--- 足元に出す短い文
+-- 切断の間に出す短い文（自分は画面の下の真ん中、ほかの体は足元。HeitanSetsudanController）
 HeitanSetsudan.HYOJI_TEXT = "兵站切断・能力低下"
 
 -- 軍 gun の者が地点 (x, z) にいるとき、切断の区域を作っている拠点（上の決まり）。切断でなければ nil
