@@ -730,6 +730,7 @@ export type EnemyReactionSection = {
 		SoraSokudo: number,
 		NeruByo: number,
 		OkiruByo: number,
+		TakasaKyoku: number,
 		Ne: { [string]: { Takasa: number, Katamuki: number } },
 	},
 	JoninScale: number,
@@ -4677,6 +4678,8 @@ local Config: Config = {
 			SoraSokudo = 240,
 			NeruByo = 0.28,
 			OkiruByo = 0.25,
+			-- 寝姿へ寄せる間の高さの曲がり方（JoninKarada.seniTakasaOf）。1 で向きと同じ進み方。寝姿を低くした分、向きと同じに下げると倒れる途中で脚が地面の 0.3 下へ入る
+			TakasaKyoku = 1.5,
 			Ne = {
 				Karma = { Takasa = 0.45, Katamuki = 7 },
 				Aun = { Takasa = 0.4, Katamuki = 4 },

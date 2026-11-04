@@ -51,6 +51,14 @@ function JoninKarada.neOf(karada: string?): (number?, number?)
 	return ne.Takasa, ne.Katamuki
 end
 
+-- 姿勢の遷移（Combat/Hanno の Seni）の高さの進み方（0〜1）。s は向きの進み方（0〜1）、kudari は下がる（倒れる）か上がる（起きる）か。
+-- 倒れるときは向きより遅く下げ、起きるときは向きより早く上げて、倒れる途中と起きる途中で体が地面へ入りにくくする（#143）
+function JoninKarada.seniTakasaOf(s: number, kudari: boolean): number
+	local kyoku = Config.EnemyReaction.Seni.TakasaKyoku
+	local t = math.clamp(s, 0, 1)
+	return if kudari then t ^ kyoku else 1 - (1 - t) ^ kyoku
+end
+
 -- 骨の体の個体に流す待機と移動のモーション（Motions.LocomotionAnimations の項目。"Idle" か "Run"）。current は今流している項目、
 -- kind は攻撃を受けた反応の種類（Combat/Hanno の Kind。反応の外なら nil）、alive は倒れていないか、speed は体の水平の速さ、
 -- stillFor は止まってからの秒数。反応の外の生きた体は、下忍の個体と同じく速さで選ぶ（Motions.geninLocomotionOf）。

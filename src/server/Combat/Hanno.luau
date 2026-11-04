@@ -46,7 +46,8 @@
 --   体を上げる（TaoreAgeByo 秒かけて）
 -- - 骨の体の上忍と首領（Options の seni）は、生きたまま倒れて起きるとき、体の傾きを一度に変えない（#143 の PM判断 2026-11-04 07:34、本人
 --   「カルマやアトザ、アウン。ダウン時にいきなり倒れる」）。飛んでいる間は後ろへ傾け、着地から寝姿へ・寝姿から立つ姿へは Seni 節の秒で寄せる。
---   はめの無双の起き上がり（okosu）は今までどおりすぐ立つ
+--   はめの無双の起き上がり（okosu）は今までどおりすぐ立つ。寝姿の高さと傾きは型紙ごと（Options の lieHeight・liePitch。Seni 節の Ne。#143 の PM判断 2026-11-04 10:37、
+--   本人「ダウン時若干地面から浮いてる」）で、高さは向きと別の曲がり方で寄せる（JoninKarada.seniTakasaOf）
 -- - 奈落に落ちたら、個体の onFell を呼ぶ（無ければ体力を 0 にしてモデルを消す）
 -- - 反応の最中は、近づくことも攻撃することもしない（busy で確かめる）
 -- - 飛んでいる間の状態には、飛ばした攻撃の反応（吹き飛びか打ち上げ）を持たせる。空中でののけぞりで浮かせ直したときは、
@@ -64,6 +65,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Hirumi = require(ReplicatedStorage.Shared.Hirumi)
+local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
 local Oshimodoshi = require(ReplicatedStorage.Shared.Oshimodoshi)
 local Trajectory = require(ReplicatedStorage.Shared.Trajectory)
 local Vfx = require(script.Parent.Vfx)
@@ -398,7 +400,11 @@ local function updateSeni(body: Body, state: State, now: number)
 		return
 	end
 	local t = if seni.byo > 0 then math.clamp((now - seni.startedAt) / seni.byo, 0, 1) else 1
-	body.root.CFrame = seni.kara:Lerp(seni.made, t * t * (3 - 2 * t))
+	local s = t * t * (3 - 2 * t)
+	local kara, made = seni.kara, seni.made
+	local y = kara.Y + (made.Y - kara.Y) * JoninKarada.seniTakasaOf(s, made.Y < kara.Y)
+	local muki = kara:Lerp(made, s)
+	body.root.CFrame = CFrame.new(muki.X, y, muki.Z) * muki.Rotation
 	if t >= 1 then
 		state.seni = nil
 	end

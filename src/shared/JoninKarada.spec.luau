@@ -45,6 +45,20 @@ test(
 	end
 )
 
+test(
+	"姿勢の遷移の高さは両端で向きに合い、倒れるときは遅く、起きるときは早く進む",
+	function()
+		for _, kudari in { true, false } do
+			expect(JoninKarada.seniTakasaOf(0, kudari)).toBe(0)
+			expect(JoninKarada.seniTakasaOf(1, kudari)).toBe(1)
+			expect(JoninKarada.seniTakasaOf(-1, kudari)).toBe(0)
+			expect(JoninKarada.seniTakasaOf(2, kudari)).toBe(1)
+		end
+		expect(JoninKarada.seniTakasaOf(0.5, true) < 0.5).toBe(true)
+		expect(JoninKarada.seniTakasaOf(0.5, false) > 0.5).toBe(true)
+	end
+)
+
 test("骨の体の個体は、反応の外の生きた体だけ速さで待機と走りを選ぶ", function()
 	-- 閾値 0.75、止まってから 0.3 秒で待機
 	expect(JoninKarada.idoOf(nil, nil, true, 12, 0, 0.75, 0.3)).toBe("Run")
