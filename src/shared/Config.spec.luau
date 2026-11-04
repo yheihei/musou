@@ -1220,6 +1220,8 @@ local SNAPSHOT = {
 			Mado = 0.5,
 			Joshi = 1.8,
 			Doji = 0.03,
+			Suberi = 0.15,
+			Hashi = 0.25,
 		},
 	},
 	GuardCounter = {

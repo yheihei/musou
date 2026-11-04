@@ -73,6 +73,12 @@ function Push.stopSteer(root: BasePart)
 	end
 end
 
+-- ガードの押し戻しの拘束（guardOshi で置いたもの）か
+function Push.isGuardOshi(root: BasePart): boolean
+	local attachment = root:FindFirstChild(NAME)
+	return attachment ~= nil and attachment:GetAttribute(GUARD_OSHI) == true
+end
+
 -- ガードの押し戻しの拘束（guardOshi で置いたもの）だけを外す。ほかの拘束（緊急回避など）は残す
 function Push.stopGuardOshi(root: BasePart)
 	local attachment = root:FindFirstChild(NAME)

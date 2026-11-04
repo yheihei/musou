@@ -306,8 +306,23 @@ local function guardOshimodosu(
 	local direction = Vector3.new(muki.x, 0, muki.z)
 	local radius = math.max(root.Size.X, root.Size.Z) / 2
 	local standHeight = humanoid.HipHeight + root.Size.Y / 2
-	local ugoki, riyu =
-		FumikomiDosa.reach(root, direction, kekka.kyori, radius, standHeight, root.CollisionGroup, nil, { character })
+	-- 足元の床の端に Hashi を残す。拘束を外した後の滑り（Suberi）の分だけ短く動かし、動く距離を決めた距離にそろえる
+	-- （2026-11-04 の Studio で 0.6 が 0.75、1.2 が 1.36 動いた。60fps）
+	local params = Config.Guard.Oshi
+	local todoku, riyu = 0, nil
+	if kekka.kyori > 0 then
+		todoku, riyu = FumikomiDosa.reach(
+			root,
+			direction,
+			kekka.kyori + params.Hashi,
+			radius,
+			standHeight,
+			root.CollisionGroup,
+			nil,
+			{ character }
+		)
+	end
+	local ugoki = math.clamp(todoku - params.Hashi, 0, kekka.kyori)
 	local byo = if kekka.kyori > 0 then kekka.byo * ugoki / kekka.kyori else 0
 	guardOshiKiroku[player] = {
 		kyori = kekka.kyori,
@@ -326,7 +341,7 @@ local function guardOshimodosu(
 		if ActionService.current(player) ~= "GuardHit" or not root.Parent then
 			return
 		end
-		Push.guardOshi(root, direction, ugoki, byo)
+		Push.guardOshi(root, direction, math.max(ugoki - params.Suberi, 0), byo)
 	end)
 end
 

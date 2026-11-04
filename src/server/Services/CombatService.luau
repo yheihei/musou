@@ -1089,7 +1089,9 @@ function CombatService.start()
 		if ActionService.isReaction(action) then
 			combos[player] = Combo.new()
 			local root = getRoot(player)
-			if root then
+			-- ガードで受け直した硬直では、動いているガードの押し戻しを止めない（同じ瞬間の重複で硬直を始め直しても押し戻しを落とさない。
+			-- 2026-11-04 の Studio で移動 0 だった。次の押し戻しは自分で置き換わる。#56）
+			if root and not (action == "GuardHit" and Push.isGuardOshi(root)) then
 				Push.stop(root)
 			end
 		end

@@ -211,6 +211,9 @@ export type GuardOshiDef = {
 	Joshi: number,
 	-- 同じ攻撃元からこの秒の中に届いた当たりは、同じ命中として1回に数える
 	Doji: number,
+	-- プレイヤーだけ。拘束を外した後に滑る距離（動かす距離から引く）と、足元の床の端に残す距離（スタッド）
+	Suberi: number,
+	Hashi: number,
 }
 
 export type GuardSection = {
@@ -3463,6 +3466,9 @@ local Config: Config = {
 			Mado = 0.5,
 			Joshi = 1.8,
 			Doji = 0.03,
+			-- 2026-11-04 の Studio（60fps）で、拘束を外した後に 0.15 スタッド前後滑った
+			Suberi = 0.15,
+			Hashi = 0.25,
 		},
 	},
 

@@ -94,5 +94,7 @@ test(
 		expect(PARAMS.Kyoda.Byo < koochoku).toBe(true)
 		expect(PARAMS.Joshi >= PARAMS.Kyoda.Kyori).toBe(true)
 		expect(PARAMS.Doji < PARAMS.Mado).toBe(true)
+		-- 滑りの分を引いても動く
+		expect(PARAMS.Suberi < PARAMS.Tsujo.Kyori).toBe(true)
 	end
 )
