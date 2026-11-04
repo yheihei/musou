@@ -1,5 +1,6 @@
 --!strict
 local Config = require("./Config")
+local Kata = require("./Kata")
 local TekiGuard = require("./TekiGuard")
 local testkit = require("@testkit")
 
@@ -15,7 +16,7 @@ local BACK = vector.create(0, 0, 5)
 local SIDE = vector.create(5, 0, 0)
 
 test(
-	"階級は役目と明示の表で決まり、開始率は 一般 < 名前あり < 首領（#108 の PM判断 2026-11-04 20:48）",
+	"階級は役目と明示の表で決まり、開始率は 一般 < 名前あり = 首領（#108 の PM判断 2026-11-04 22:45）",
 	function()
 		expect(TekiGuard.kaikyuOf(PARAMS, "ShikenJonin1", false)).toBe("Ippan")
 		expect(TekiGuard.kaikyuOf(PARAMS, "Karma", false)).toBe("Namae")
@@ -25,9 +26,9 @@ test(
 		expect(TekiGuard.kaikyuOf(PARAMS, "Karma", true)).toBe("Shuryo")
 		expect(TekiGuard.kaikyuOf(PARAMS, "ShikenShuryo", true)).toBe("Shuryo")
 		expect(PARAMS.Ritsu.Ippan).toBe(0.15)
-		expect(PARAMS.Ritsu.Namae).toBe(0.45)
+		-- 名前ありはアトザと同じ（#108 の PM判断 2026-11-04 22:45）
+		expect(PARAMS.Ritsu.Namae).toBe(0.65)
 		expect(PARAMS.Ritsu.Shuryo).toBe(0.65)
-		expect(PARAMS.Ritsu.Ippan < PARAMS.Ritsu.Namae and PARAMS.Ritsu.Namae < PARAMS.Ritsu.Shuryo).toBe(true)
 	end
 )
 
@@ -89,18 +90,18 @@ test(
 		local same, hazure = TekiGuard.hiku(jotai, 10, 0.45, 0.45, PARAMS.Hanno)
 		expect(hazure).toBe("Hazure")
 		expect(same).toBe(jotai)
-		expect(TekiGuard.ugokanai(same, 10)).toBe(false)
+		expect(TekiGuard.ugokanai(same)).toBe(false)
 
 		local yotei, ataru = TekiGuard.hiku(jotai, 10, 0.45, 0.44, PARAMS.Hanno)
 		expect(ataru).toBe("Ataru")
 		expect(yotei.yoteiAt).toBe(10 + PARAMS.Hanno)
 		expect(TekiGuard.kamaeChu(yotei, 10)).toBe(false)
-		expect(TekiGuard.ugokanai(yotei, 10)).toBe(true)
+		expect(TekiGuard.ugokanai(yotei)).toBe(true)
 		-- 猶予の間と構えの間は引き直さない
 		local _, mada = TekiGuard.hiku(yotei, 10.01, 1, 0, PARAMS.Hanno)
 		expect(mada).toBe("Mada")
 
-		local kamae = TekiGuard.kamaeru(yotei, 10.1, PARAMS.Keizoku)
+		local kamae = TekiGuard.kamaeru(yotei, 10.1, PARAMS.Keizoku, PARAMS.Joshi)
 		expect(kamae.yoteiAt).toBe(nil)
 		expect(TekiGuard.kamaeChu(kamae, 10.1)).toBe(true)
 		expect(TekiGuard.kamaeChu(kamae, 10.1 + PARAMS.Keizoku)).toBe(false)
@@ -108,7 +109,7 @@ test(
 		expect(mada2).toBe("Mada")
 
 		local yameta = TekiGuard.yameru(kamae, 11, PARAMS.Kankaku)
-		expect(TekiGuard.ugokanai(yameta, 11)).toBe(false)
+		expect(TekiGuard.ugokanai(yameta)).toBe(false)
 		expect(yameta.tsugiAt).toBe(11 + PARAMS.Kankaku)
 		local _, kankaku = TekiGuard.hiku(yameta, 11 + PARAMS.Kankaku / 2, 1, 0, PARAMS.Hanno)
 		expect(kankaku).toBe("Mada")
@@ -126,7 +127,7 @@ test("反応の猶予の間に解いたら間隔を空けない（#108）", func
 end)
 
 test("構えの間だけ、正面の当たりを防ぐ。側面と背面は防がない（#108）", function()
-	local kamae = TekiGuard.kamaeru(TekiGuard.new(), 10, 1)
+	local kamae = TekiGuard.kamaeru(TekiGuard.new(), 10, 1, 3)
 	expect(TekiGuard.fusegu(PARAMS, kamae, 10.5, HERE, NORTH, FRONT)).toBe(true)
 	expect(TekiGuard.fusegu(PARAMS, kamae, 10.5, HERE, NORTH, BACK)).toBe(false)
 	expect(TekiGuard.fusegu(PARAMS, kamae, 10.5, HERE, NORTH, SIDE)).toBe(false)
@@ -141,10 +142,95 @@ end)
 test("引数の状態を書き換えない（#108）", function()
 	local jotai = TekiGuard.new()
 	TekiGuard.hiku(jotai, 10, 1, 0, PARAMS.Hanno)
-	TekiGuard.kamaeru(jotai, 10, 1)
+	TekiGuard.kamaeru(jotai, 10, 1, 3)
 	expect(jotai.yoteiAt).toBe(nil)
 	expect(jotai.kamaeMade).toBe(nil)
-	local kamae = TekiGuard.kamaeru(jotai, 10, 1)
+	local kamae = TekiGuard.kamaeru(jotai, 10, 1, 3)
+	TekiGuard.uketa(kamae, 10.5, 0.9)
+	expect(kamae.fuseida).toBe(0)
 	TekiGuard.yameru(kamae, 10.5, PARAMS.Kankaku)
 	expect(kamae.kamaeMade).toBe(11)
 end)
+
+test(
+	"一度構えたら後の段で引き直さず、防ぐたびに残りを 0.9 秒まで延ばし、始めから 3 秒で打ち切る（#108 の PM判断 2026-11-04 22:45）",
+	function()
+		expect(PARAMS.Iji).toBe(0.9)
+		expect(PARAMS.Joshi).toBe(3)
+		local kamae = TekiGuard.kamaeru(TekiGuard.new(), 10, PARAMS.Keizoku, PARAMS.Joshi)
+		-- 構えの間は引かない
+		local _, kuji = TekiGuard.hiku(kamae, 10.5, 1, 0, PARAMS.Hanno)
+		expect(kuji).toBe("Mada")
+		expect(TekiGuard.hangekiSuru(kamae)).toBe(false)
+		-- 残りが 0.9 秒より長ければ短くしない
+		local mada = TekiGuard.uketa(kamae, 10.1, PARAMS.Iji)
+		expect(mada.kamaeMade).toBe(10 + PARAMS.Keizoku)
+		expect(mada.fuseida).toBe(1)
+		expect(TekiGuard.hangekiSuru(mada)).toBe(true)
+		-- 0.3 秒ごとに防ぎ続けると延びるが、3 秒で止まる
+		local jotai = kamae
+		local at = 10
+		while at < 16 do
+			at += 0.3
+			if not TekiGuard.kamaeChu(jotai, at) then
+				break
+			end
+			jotai = TekiGuard.uketa(jotai, at, PARAMS.Iji)
+			expect((jotai.kamaeMade :: number) <= 13 + 1e-9).toBe(true)
+		end
+		expect(at >= 12.99 and at <= 13.31).toBe(true)
+		expect(jotai.kamaeMade).toBe(13)
+		-- 解くと間隔が残り、防いだ数は消える
+		local yameta = TekiGuard.yameru(jotai, 13, PARAMS.Kankaku)
+		expect(yameta.tsugiAt).toBe(13 + PARAMS.Kankaku)
+		expect(yameta.fuseida).toBe(0)
+		expect(yameta.kamaeJoshi).toBe(nil)
+		expect(TekiGuard.ugokanai(yameta)).toBe(false)
+		-- 構えていなければ何もしない
+		local nashi = TekiGuard.new()
+		expect(TekiGuard.uketa(nashi, 10, PARAMS.Iji)).toBe(nashi)
+		-- 解く時刻を過ぎても、解くまでは動かない（反撃を決めてから動く）
+		expect(TekiGuard.kamaeChu(kamae, 12)).toBe(false)
+		expect(TekiGuard.ugokanai(kamae)).toBe(true)
+		-- 窓口で長く構えさせたら、その秒を上限にする
+		local nagai = TekiGuard.kamaeru(TekiGuard.new(), 10, 8, PARAMS.Joshi)
+		expect(nagai.kamaeJoshi).toBe(18)
+	end
+)
+
+test(
+	"チャージの型の表は実在する型だけで、無双を含まず、固有の型を持つ 3 人にも一般にもある（#108）",
+	function()
+		for id in PARAMS.Charge do
+			local entry = Kata.get(id)
+			if not entry then
+				error(`{id} は型に無い`)
+			end
+			expect(entry.def.MusouHatsudo == nil).toBe(true)
+			expect(entry.def.Weight > 0).toBe(true)
+		end
+		for _, id in { "Karma", "Aun", "Atoza" } do
+			expect(#TekiGuard.chargeOf(PARAMS, Kata.listOf(false, nil, id)) >= 1).toBe(true)
+		end
+		expect(#TekiGuard.chargeOf(PARAMS, Kata.listOf(false, nil, "ShikenJonin1")) >= 1).toBe(true)
+		expect(#TekiGuard.chargeOf(PARAMS, Kata.listOf(true, nil, "ShikenShuryo")) >= 3).toBe(true)
+		-- 通常の 3 連撃は入れない
+		for _, id in
+			{
+				"KarmaKama",
+				"KarmaKeri",
+				"KarmaNage",
+				"AunHarai",
+				"AunKaeshi",
+				"AunTataki",
+				"AtozaHarai",
+				"AtozaKachiage",
+				"AtozaTataki",
+				"Kesagiri",
+				"Renzan",
+			}
+		do
+			expect(PARAMS.Charge[id]).toBe(nil)
+		end
+	end
+)

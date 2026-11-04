@@ -794,10 +794,15 @@ export type TekiGuardSection = {
 	Ritsu: { Ippan: number, Namae: number, Shuryo: number },
 	-- 名前あり武将のキャラクター ID（首領は役目で決めるので入れない）
 	Namae: { [string]: boolean },
-	-- 当たってから構えるまでの反応の猶予（秒）、構えの継続の上限（秒）、解いてから次に引けるまでの間隔（秒）
+	-- 当たってから構えるまでの反応の猶予（秒）、当たりが来ないまま解くまでの秒、解いてから次に引けるまでの間隔（秒）
 	Hanno: number,
 	Keizoku: number,
 	Kankaku: number,
+	-- 防いだら残りをこの秒まで延ばす秒と、構えを始めてからの上限の秒
+	Iji: number,
+	Joshi: number,
+	-- 構えを解いて反撃に出すチャージの型の ID
+	Charge: { [string]: boolean },
 	-- 正面の角度（度）と、攻撃がこちらへ向いているとみなす角度（度）
 	Kakudo: number,
 	MukiKakudo: number,
@@ -4846,16 +4851,33 @@ local Config: Config = {
 
 	-- 敵軍の上忍と首領の個体のガード（#108 の PM判断 2026-11-04 20:48。率は PM の仮案で、秒は開発の仮の値）。プレイヤーの攻撃の段の開始ごとに
 	-- 1回引き、当たったら Hanno 秒の後に構えて、正面の当たりを被ダメージ 0・反応なしで防ぎ、Guard 節の Oshi で押し戻される。
-	-- 構えの間は型を選ばず歩かないので、回り込みと、型の後隙で崩せる。Keizoku 秒で解き、Kankaku 秒は引かない（無限ガードにしない）。
+	-- 構えの間は型を選ばず歩かないので、回り込みと、型の後隙で崩せる。当たりが来なければ Keizoku 秒で解き、解いてから Kankaku 秒は引かない。
+	-- 一度構えたら後の段で引き直さず、防ぐたびに残りを Iji 秒まで延ばし、始めてから Joshi 秒で打ち切る（#108 の PM判断 2026-11-04 22:45。可逆の初期案）。
+	-- 1 回でも防いでいたら、解いた後に反撃する。はめの見張りの条件を満たせば固有の無双、そうでなければ Charge のチャージの型（予兆つき。待ちは縮めない）、どちらも
+	-- 出せなければふだんの型を選ぶ。反撃の型は判定の終わりまで通常の当たりでのけぞらない。Charge は反撃の中で読む表で、飛ばす範囲（#108 の P2 の対応表）とは別に持つ。
+	-- カルマとアウンの開始率はアトザと同じ（同じ PM判断。旧 0.45。本人「アトザのガード比率が良い」）。
 	-- Hanno より発生の早い段（手裏剣の1段目は 0.05 秒）の最初の当たりは防げない（完全反応にしない）。名前は階級の判定に使わず、
 	-- Namae の表と役目（首領か）で決める。Fusegu は防げる当たりの種類で、奥義と秘計は防がない（爽快感の軸の案。可逆なのでここで切り替える）。
 	-- 反撃（GuardCounter）も防がない（防いだときの反応の間隔 CombatService の joninHanno を数え直していない）
 	TekiGuard = {
-		Ritsu = { Ippan = 0.15, Namae = 0.45, Shuryo = 0.65 },
+		Ritsu = { Ippan = 0.15, Namae = 0.65, Shuryo = 0.65 },
 		Namae = { Karma = true, Aun = true },
 		Hanno = 0.1,
 		Keizoku = 1.2,
 		Kankaku = 0.6,
+		Iji = 0.9,
+		Joshi = 3,
+		-- 通常の 3 連撃・袈裟斬り・連斬・手裏剣打ちと無双は入れない
+		Charge = {
+			Senpu = true,
+			Daichiwari = true,
+			Shogekiha = true,
+			KarmaMawashi = true,
+			KarmaHitomi = true,
+			AunSenpu = true,
+			AtozaJiwari = true,
+			AtozaShogeki = true,
+		},
 		Kakudo = 140,
 		MukiKakudo = 180,
 		TodokuYoyu = 2,

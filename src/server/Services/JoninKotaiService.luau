@@ -146,7 +146,7 @@
 -- - はめの見張り（Config.luau の Kata 節の Hamari を持つキャラクター。#108 の PM判断 2026-11-03 07:30。決まりは
 --   ReplicatedStorage.Shared.Hamari）。考える間隔ごとに、プレイヤーの攻撃で始まった反応で動けない秒を数え（hamariWoSusumeru）、合計が
 --   Genkai に達して型の待ちが明けていたら用意する。構えで防いだ当たり（下の敵のガード）が窓の中に Kaisu 回に達したときも同じ（#108 の PM判断 2026-11-04 20:48。Config.luau の TekiGuard 節の
---   Hamari。実際に防いだ当たりだけで、同じ瞬間の当たりは1回ずつ数える。被弾の反応の秒とは別なので二重に数えない。構えを解いて用意に進む）。用意の間は飛ばされ直さず（onDamaged で反応をのけぞりに替えて踏ん張らせる）、
+--   Hamari。実際に防いだ当たりだけで、同じ瞬間の当たりは1回ずつ数える。被弾の反応の秒とは別なので二重に数えない。構えの間は用意を始めず、解いた後の判断で用意に進む）。用意の間は飛ばされ直さず（onDamaged で反応をのけぞりに替えて踏ん張らせる）、
 --   のけぞり・倒れ・起き上がりの途中なら待たずに今すぐ立ち（hamariDeOkiru。本人 2026-11-03）、飛んでいれば今の軌道のまま落ちて着地で
 --   立つ。立ったら、相手が Todoku の中なら型を出す（予兆の範囲と体の光は普段の型と同じ）。相手が離れていたら出さず、
 --   Todoku の中に気絶しているプレイヤーがいる間は待つ（fight）。用意は Kigen 秒で切れ、撤退・隙の後ずさり・AI を止めたらやめる。
@@ -159,7 +159,10 @@
 --   Config.luau の TekiGuard 節）。敵軍の上忍と首領の個体だけ。プレイヤーの攻撃の段の開始（ActionService.started）ごとに、届く距離の中で相手が正面にいて
 --   攻撃がこちらへ向いていて間に壁と岩が無ければ1回引く（毎フレームや1命中ごとに引き直さない）。型の最中・後隙・のけぞり・ダウン・はめの用意・無敵・
 --   隙の後ずさり・撤退・飛んでいる間は引かず、構えもしない（kamaerarenaiRiyu。型や反応をキャンセルしない）。AI を止めている間も引かない。
---   当たったら反応の猶予の後に構え、上限の秒で解く。構えの間は型を選ばず歩かない（updateKotai）。骨の体はプレイヤーのガードのクリップを流し（Motions.kamaeOf）、
+--   当たったら反応の猶予の後に構える。一度構えたら後の段では引き直さず、防ぐたびに残りを延ばし、上限で打ち切る（#108 の PM判断 2026-11-04 22:45）。解いた時に 1 回でも防いでいたら
+--   反撃する（hangeki。次の判断で 1 回だけ。fight）。はめの見張りの条件を満たしていれば固有の無双（hamariWoDasu）、そうでなければチャージの型（Config の Charge。待ちは縮めず、予兆はふだんの型と同じで、
+--   判定の終わりまで通常の当たりでのけぞらない）、届く型が無ければふだんの型を今すぐ選ぶ。はめの見張りは構えの間は防いだ数で用意を始めない（解いてから決める）。
+--   構えの間は型を選ばず歩かない（updateKotai）。骨の体はプレイヤーのガードのクリップを流し（Motions.kamaeOf）、
 --   ID が 0 の体は体を光らせる。構えの間に受けた防げる種類の正面の当たりは JoninService.damage の入口で止め（tekiGuardWoUkeru）、ダメージ 0・反応なしで、ガードの音と輪
 --   （Vfx.tekiGuard）を出して押し戻す（GuardOshi・Hanno.guardOshi。同じ命中の重複は1回）。正面以外は今までどおり被弾し、のけぞれば構えは解ける。
 --   窓口は DumpTekiGuard（状態と数）・SetTekiGuard（率の上書き）・TekiGuardKamae（構えの強制。AI を止めていても動く）
@@ -392,6 +395,8 @@ type Kotai = {
 	kamaeTrack: AnimationTrack?,
 	kamaeHikari: Highlight?,
 	kamaeBan: number,
+	-- 構えを解いたので、次の判断で反撃するか（#108。1 回だけで、重ねない）
+	hangeki: boolean?,
 	guardOshi: GuardOshi.Jotai,
 	-- 骨の体の個体なら、組んだ体の型紙の ID（代役なら借りた型紙。#143）と、流している待機か移動のモーション（Idle・Run）・
 	-- そのトラック・止まった時刻（os.clock）。R15 の個体は nil
@@ -503,11 +508,24 @@ type TekiGuardKazu = {
 	choufuku: number,
 	soku: number,
 	dekinai: { [string]: number },
+	-- 反撃に出したチャージの型の ID ごとの数と、届く型が無くふだんの型へ回した数。最後の構えの秒と防いだ数
+	hangeki: { [string]: number },
+	hangekiNashi: number,
+	saigoByo: number?,
+	saigoFuseida: number?,
 }
 local tekiGuardKazu: { [string]: TekiGuardKazu } = {}
 -- 窓口 SetTekiGuard で上書きした開始率（キャラクター ID ごとと、全員の all）と、SetTekiGuardByo で上書きした構えの秒と間隔（テストプレイを止めれば消える）
 local tekiGuardRitsu: { [string]: number } = {}
-local tekiGuardByo: { keizoku: number?, kankaku: number?, hanno: number?, hamari: Hamari.GuardParams? } = {}
+local tekiGuardByo: {
+	keizoku: number?,
+	kankaku: number?,
+	hanno: number?,
+	hamari: Hamari.GuardParams?,
+	iji: number?,
+	joshi: number?,
+} =
+	{}
 -- 型の選択と、次の型を選べる時刻に使う乱数
 local random = Random.new()
 -- 骨の体の個体の反応の状態が変わったときに、被弾の反応のモーションを流す関数（下で決める。#143）
@@ -1231,6 +1249,8 @@ local function tekiGuardKazuOf(id: string): TekiGuardKazu
 			choufuku = 0,
 			soku = 0,
 			dekinai = {},
+			hangeki = {},
+			hangekiNashi = 0,
 		}
 		tekiGuardKazu[id] = kazu
 	end
@@ -1289,8 +1309,11 @@ local function kamaeWoHajimeru(kotai: Kotai, now: number, byo: number)
 	end
 	kotai.kamaeBan += 1
 	local ban = kotai.kamaeBan
-	kotai.tekiGuard = TekiGuard.kamaeru(jotai, now, byo)
-	tekiGuardKazuOf(kotai.id).kamae += 1
+	local joshi = tekiGuardByo.joshi or Config.TekiGuard.Joshi
+	kotai.tekiGuard = TekiGuard.kamaeru(jotai, now, byo, joshi)
+	kotai.hangeki = nil
+	local kazu = tekiGuardKazuOf(kotai.id)
+	kazu.kamae += 1
 	Hanno.stopWalking(kotai.body)
 	yameKyotenKogeki(kotai)
 	local content, source = Motions.kamaeOf(kotai.id, Appearance.motionBodyOf(kotai.model))
@@ -1300,13 +1323,29 @@ local function kamaeWoHajimeru(kotai: Kotai, now: number, byo: number)
 		MotionPlayer.play(track, { source = source, fade = MOTION_FADE_TIME, looped = true, hold = false })
 		kotai.kamaeTrack = track
 	else
-		kotai.kamaeHikari = Vfx.glow(kotai.model, KAMAE_COLOR, byo)
+		kotai.kamaeHikari = Vfx.glow(kotai.model, KAMAE_COLOR, math.max(byo, joshi))
 	end
-	task.delay(byo, function()
-		if kotaiOf[kotai.id] == kotai and kotai.kamaeBan == ban then
-			kamaeWoYameru(kotai, os.clock())
+	-- 解く時刻は防いだ当たりで延びるので、着いたら見直す。解いた時に 1 回でも防いでいたら、次の判断で反撃する
+	local function mitodoke()
+		if kotaiOf[kotai.id] ~= kotai or kotai.kamaeBan ~= ban then
+			return
 		end
-	end)
+		local at = os.clock()
+		local ima = kotai.tekiGuard
+		if not ima then
+			return
+		end
+		if TekiGuard.kamaeChu(ima, at) then
+			task.delay((ima.kamaeMade :: number) - at, mitodoke)
+			return
+		end
+		kazu.saigoByo = math.round((at - now) * 100) / 100
+		kazu.saigoFuseida = ima.fuseida
+		local hangeki = TekiGuard.hangekiSuru(ima)
+		kamaeWoYameru(kotai, at)
+		kotai.hangeki = hangeki and aiEnabled
+	end
+	task.delay(byo, mitodoke)
 end
 
 -- 骨の体の個体に、待機か移動のモーション item（Idle・Run）をくり返し流す（#143。Ninja パックの中のアニメーション
@@ -1649,6 +1688,7 @@ local function startRun(
 )
 	cancelRun(kotai, now)
 	kamaeWoYameru(kotai, now)
+	kotai.hangeki = nil
 	Hanno.stopWalking(kotai.body)
 	faceToward(kotai, targetPosition)
 	local timeline = Kata.timelineOf(entry.def, jonin.stats.AttackSpeed)
@@ -2047,7 +2087,10 @@ local function hamariWoSusumeru(kotai: Kotai, now: number)
 		now,
 		kotai.hamariMachi,
 		kotai.run ~= nil,
-		tekiGuardByo.hamari or Config.TekiGuard.Hamari
+		-- 敵のガードの構えの間は、防いだ数で用意を始めない。解いた後の判断で、反撃の代わりに無双へ進む（#108 の PM判断 2026-11-04 22:45）
+		if kotai.tekiGuard and TekiGuard.ugokanai(kotai.tekiGuard)
+			then nil
+			else tekiGuardByo.hamari or Config.TekiGuard.Hamari
 	)
 	if hajimeru then
 		hamariWoKiroku(kotai, "Junbi", jotai, now)
@@ -2198,6 +2241,32 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 		Hanno.stopWalking(kotai.body)
 		faceToward(kotai, targetPosition, TURN_THRESHOLD)
 	end
+	-- 敵のガードの反撃（#108 の PM判断 2026-11-04 22:45）。構えを解いた次の判断で 1 回だけ、届くチャージの型を出す（はめの見張りの無双は上の hamariWoDasu が先に出す）。
+	-- 待ちは縮めず、予兆はふだんの型と同じで、判定の終わりまで通常の当たりでのけぞらない（連打を受けながら出す。吹き飛びと打ち上げでは止まる）。
+	-- 届く型が無ければ、棒立ちにせずふだんの型を今すぐ選ぶ
+	if kotai.hangeki then
+		kotai.hangeki = nil
+		local kazu = tekiGuardKazuOf(kotai.id)
+		local chargeId = Kata.choose(
+			TekiGuard.chargeOf(Config.TekiGuard, Kata.listOf(jonin.shuryo, nil, kotai.id)),
+			Kata.distance(here, center),
+			random:NextNumber(),
+			kotai.machi,
+			now
+		)
+		local charge = if chargeId then Kata.get(chargeId) else nil
+		if charge and chosen then
+			startRun(kotai, jonin, charge, targetPosition, aite, now, chosen)
+			local run = kotai.run
+			if run then
+				run.taeruMade = run.startedAt + run.timeline.Startup + run.timeline.Active
+			end
+			kazu.hangeki[charge.id] = (kazu.hangeki[charge.id] or 0) + 1
+			return true
+		end
+		kazu.hangekiNashi += 1
+		kotai.nextKataAt = math.min(kotai.nextKataAt, now)
+	end
 	if now >= kotai.nextKataAt then
 		local list = Kata.listOf(jonin.shuryo, nil, kotai.id)
 		local kataId = Kata.choose(
@@ -2261,6 +2330,7 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		-- 飛んでいる・倒れている・起き上がる間は、型をやめて動かない（拠点の攻撃もやめ、時間の減りに戻す。#134）
 		cancelRun(kotai, now)
 		kamaeWoYameru(kotai, now)
+		kotai.hangeki = nil
 		yameKyotenKogeki(kotai)
 		-- 隙の後ずさりは、この間に飛ばされた分を数えず、明けてから歩いた分だけ数える（#113）
 		kotai.atozusariAt = nil
@@ -2288,6 +2358,7 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	local jotai = JoninService.atozusariOf(kotai.id)
 	if jotai then
 		kamaeWoYameru(kotai, now)
+		kotai.hangeki = nil
 		atozusaru(kotai, jotai, now)
 		return
 	end
@@ -2298,7 +2369,7 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	end
 	-- 敵のガードの反応の猶予と構えの間は、型を選ばず歩かない。はめの用意に入ったら、構えを解いて型へ進む（#108）
 	local tekiGuard = kotai.tekiGuard
-	if tekiGuard and TekiGuard.ugokanai(tekiGuard, now) then
+	if tekiGuard and TekiGuard.ugokanai(tekiGuard) then
 		local hamari = kotai.hamari
 		if not (hamari and hamari.junbi) then
 			return
@@ -2315,6 +2386,8 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		yameKyotenKogeki(kotai)
 		return
 	end
+	-- 相手がいなければ反撃を持ち越さない（後で別の相手へ出さない）
+	kotai.hangeki = nil
 	setTarget(kotai, nil)
 	-- 単騎でデータの上で戦っている間は、戻る位置へ歩かずに相手へ近づいて見た目だけの型を出す（#102・#181）
 	local tankiAite = JoninService.tankiAiteIchiOf(kotai.id)
@@ -2430,6 +2503,8 @@ local function tekiGuardWoUkeru(id: string, hit: JoninService.Hit, attacker: Pla
 		return true
 	end
 	kazu.fuseida += 1
+	-- 後の段で引き直さず、防ぐたびに残りを延ばす（上限まで）
+	kotai.tekiGuard = TekiGuard.uketa(jotai, now, tekiGuardByo.iji or params.Iji)
 	if attacker then
 		kotai.lastAttacker = attacker
 		kotai.lastAttackedAt = now
@@ -2569,8 +2644,9 @@ local function onDamaged(id: string, _amount: number, hit: JoninService.Hit?, at
 		})
 		if Hanno.busy(kotai.body, now) then
 			cancelRun(kotai, now)
-			-- のけぞれば敵のガードの構えは解ける（#108）
+			-- のけぞれば敵のガードの構えは解け、反撃もしない（#108）
 			kamaeWoYameru(kotai, now)
+			kotai.hangeki = nil
 			-- はめの見張りが数えるのは、プレイヤーの攻撃で始まった反応だけ
 			if attacker then
 				kotai.hannoPlayer = true
@@ -2595,6 +2671,7 @@ local function onDefeated(id: string)
 	kotai.dying = true
 	cancelRun(kotai, os.clock())
 	kamaeWoYameru(kotai, os.clock())
+	kotai.hangeki = nil
 	yameKyotenKogeki(kotai)
 	setTarget(kotai, nil)
 	removePoisonLook(kotai)
@@ -2909,7 +2986,7 @@ local function registerDebugCommands()
 		"[reset]",
 		"敵のガード（#108）の状態と数を JSON で返す。kotai は出ている敵軍の個体ごとの階級 kaikyu・開始率 ritsu・反応の猶予の間か yotei・構えの残り kamae（秒）・次に引けるまで tsugi（秒）。"
 			.. "kazu はキャラクターごとの数（引いた回数 kikai と ataru・hazure、構えた回数 kamae、構える前に消えた kieta、防いだ当たり fuseida、同じ命中の重複 choufuku、構えの間に正面の外から受けた soku、"
-			.. "構えられなかった理由ごとの dekinai）。reset で数を消す",
+			.. "構えられなかった理由ごとの dekinai、反撃に出した型ごとの hangeki、届く型が無くふだんの型へ回した hangekiNashi、最後の構えの秒 saigoByo と防いだ数 saigoFuseida）。reset で数を消す",
 		function(value)
 			if value == "reset" or value == true then
 				table.clear(tekiGuardKazu)
@@ -2960,14 +3037,16 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"SetTekiGuardByo",
-		"<継続の秒|default> [解いてから次に引けるまでの秒] [反応の猶予の秒] [はめへ進む回数] [数える窓の秒]",
+		"<継続の秒|default> [解いてから次に引けるまでの秒] [反応の猶予の秒] [はめへ進む回数] [数える窓の秒] [防いだら残す秒] [始めてからの上限の秒]",
 		"敵のガード（#108）の構えの継続の上限・解除の間隔・反応の猶予と、防いだ当たりではめの用意へ進む回数と窓を上書きする。default で Config.luau の TekiGuard 節に戻す（テストプレイを止めれば消える）",
-		function(value, kankaku, hanno, kaisu, mado)
+		function(value, kankaku, hanno, kaisu, mado, iji, joshi)
 			table.clear(tekiGuardByo)
 			if value ~= "default" then
 				tekiGuardByo.keizoku = DebugCommand.toNumber(value, "継続の秒")
 				tekiGuardByo.kankaku = if kankaku ~= nil then DebugCommand.toNumber(kankaku, "間隔の秒") else nil
 				tekiGuardByo.hanno = if hanno ~= nil then DebugCommand.toNumber(hanno, "猶予の秒") else nil
+				tekiGuardByo.iji = if iji ~= nil then DebugCommand.toNumber(iji, "残す秒") else nil
+				tekiGuardByo.joshi = if joshi ~= nil then DebugCommand.toNumber(joshi, "上限の秒") else nil
 				if kaisu ~= nil and mado ~= nil then
 					tekiGuardByo.hamari = {
 						Kaisu = DebugCommand.toNumber(kaisu, "回数"),

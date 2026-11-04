@@ -3,10 +3,13 @@
 -- 構えを出し入れするのは JoninKotaiService で、ここは階級・機会・抽選・構えの時刻・防ぐかの判断だけを決める。
 -- 数値は Config.luau の TekiGuard 節。時刻は引数で受け取り、Roblox の API は使わない。味方軍の NPC と下忍はガードしない。
 --
--- - 階級は名前の文字列で決めない。役目（首領か）と Config の明示の表（Namae）で、一般 < 名前あり < 首領
+-- - 階級は名前の文字列で決めない。役目（首領か）と Config の明示の表（Namae）で決める。開始率は一般 < 名前あり = 首領
+--   （#108 の PM判断 2026-11-04 22:45、本人「アトザのガード比率が良く、カルマとアウンも同程度に」）
 -- - 抽選は、目視できる攻撃の機会（プレイヤーの攻撃の段の開始）ごとに1回。毎フレームや1命中ごとに引き直さない。届く距離の中で、
 --   相手が自分の正面にいて、相手の攻撃がこちらへ向いているときだけ機会になる。外れたらその機会では構えない
--- - 当たったら、反応の猶予（Hanno 秒）の後に構え、Keizoku 秒で解く。解いてから Kankaku 秒は引かない（無限ガードにしない）。
+-- - 当たったら、反応の猶予（Hanno 秒）の後に構え、当たりが来なければ Keizoku 秒で解く。一度構えたら後の段では引かない。防いだら残りを
+--   Iji 秒まで延ばし、始めてから Joshi 秒で打ち切る（#108 の PM判断 2026-11-04 22:45。連打で無限に延ばさない）。解いてから Kankaku 秒は引かない。
+--   1 回でも防いでいたら、解いた後に反撃する（hangekiSuru。棒立ちにしない。チャージの型は Charge の表で、chargeOf が選ぶ。固有の無双を出すかははめの見張り）。
 --   構えられないとき（型の最中・後隙・のけぞり・ダウン・はめの用意など）に構えないのは呼ぶ側が見る
 -- - 構えの間に正面（Kakudo 度。Guard.isFront）から来た、防げる種類の当たり（Fusegu。奥義と秘計は防がない案）を防ぐ。
 --   移動しても次の当たりは今の位置と向きで測り直す。正面以外は今までどおり被弾する
@@ -26,9 +29,12 @@ export type Kuji = "Ataru" | "Hazure" | "Mada"
 export type Jotai = {
 	-- 反応の猶予の間なら、構える時刻
 	yoteiAt: number?,
-	-- 構えの間なら、始めた時刻と解く時刻
+	-- 構えの間なら、始めた時刻と解く時刻と、防いでも延ばせない上限の時刻
 	kamaeAt: number?,
 	kamaeMade: number?,
+	kamaeJoshi: number?,
+	-- 今の構えで防いだ当たりの数（反撃するかを決める）
+	fuseida: number,
 	-- 次に引ける時刻
 	tsugiAt: number,
 }
@@ -36,7 +42,7 @@ export type Jotai = {
 local TekiGuard = {}
 
 function TekiGuard.new(): Jotai
-	return { yoteiAt = nil, kamaeAt = nil, kamaeMade = nil, tsugiAt = -math.huge }
+	return { yoteiAt = nil, kamaeAt = nil, kamaeMade = nil, kamaeJoshi = nil, fuseida = 0, tsugiAt = -math.huge }
 end
 
 -- キャラクター id の階級。shuryo は役目（首領か）
@@ -85,14 +91,14 @@ function TekiGuard.kamaeChu(jotai: Jotai, now: number): boolean
 	return made ~= nil and now < made
 end
 
--- 反応の猶予の間か、構えの間か（型を選ばず、歩かない）
-function TekiGuard.ugokanai(jotai: Jotai, now: number): boolean
-	return jotai.yoteiAt ~= nil or TekiGuard.kamaeChu(jotai, now)
+-- 反応の猶予の間か、解くまでの構えの間か（型を選ばず、歩かない。解く時刻を過ぎても、解いて反撃を決めるまでは動かない）
+function TekiGuard.ugokanai(jotai: Jotai): boolean
+	return jotai.yoteiAt ~= nil or jotai.kamaeMade ~= nil
 end
 
 -- 時刻 now の機会に、開始率 ritsu で引く。roll は 0 以上 1 未満の乱数
 function TekiGuard.hiku(jotai: Jotai, now: number, ritsu: number, roll: number, hanno: number): (Jotai, Kuji)
-	if TekiGuard.ugokanai(jotai, now) or now < jotai.tsugiAt then
+	if TekiGuard.ugokanai(jotai) or now < jotai.tsugiAt then
 		return jotai, "Mada"
 	end
 	if roll >= ritsu then
@@ -103,13 +109,43 @@ function TekiGuard.hiku(jotai: Jotai, now: number, ritsu: number, roll: number, 
 	return tsugi, "Ataru"
 end
 
--- 時刻 now に byo 秒の構えを始めた状態
-function TekiGuard.kamaeru(jotai: Jotai, now: number, byo: number): Jotai
+-- 時刻 now に byo 秒の構えを始めた状態。防いでも始めてから joshi 秒（byo が長ければ byo 秒）より先へは延ばさない
+function TekiGuard.kamaeru(jotai: Jotai, now: number, byo: number, joshi: number): Jotai
 	local tsugi = table.clone(jotai)
 	tsugi.yoteiAt = nil
 	tsugi.kamaeAt = now
 	tsugi.kamaeMade = now + byo
+	tsugi.kamaeJoshi = now + math.max(byo, joshi)
+	tsugi.fuseida = 0
 	return tsugi
+end
+
+-- 時刻 now に構えの正面で当たりを防いだ状態。防いだ数を足し、残りを iji 秒まで延ばす（上限まで。短くはしない）
+function TekiGuard.uketa(jotai: Jotai, now: number, iji: number): Jotai
+	local made, joshi = jotai.kamaeMade, jotai.kamaeJoshi
+	if not made or not joshi then
+		return jotai
+	end
+	local tsugi = table.clone(jotai)
+	tsugi.fuseida += 1
+	tsugi.kamaeMade = math.max(made, math.min(now + iji, joshi))
+	return tsugi
+end
+
+-- 今の構えを解くときに反撃するか（1 回でも防いでいたら）
+function TekiGuard.hangekiSuru(jotai: Jotai): boolean
+	return jotai.fuseida > 0
+end
+
+-- 型の一覧 entries のうち、反撃に使うチャージの型（Config の Charge の表）
+function TekiGuard.chargeOf<T>(params: Params, entries: { T & { id: string } }): { T & { id: string } }
+	local list = {}
+	for _, entry in entries do
+		if params.Charge[entry.id] then
+			table.insert(list, entry)
+		end
+	end
+	return list
 end
 
 -- 時刻 now に構えを解いた状態。構えていたら kankaku 秒は引かない（反応の猶予の間に解いたら間隔を空けない）
@@ -121,6 +157,8 @@ function TekiGuard.yameru(jotai: Jotai, now: number, kankaku: number): Jotai
 	tsugi.yoteiAt = nil
 	tsugi.kamaeAt = nil
 	tsugi.kamaeMade = nil
+	tsugi.kamaeJoshi = nil
+	tsugi.fuseida = 0
 	return tsugi
 end
 
