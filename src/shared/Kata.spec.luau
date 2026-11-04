@@ -755,26 +755,59 @@ test(
 	"逢魔刻は、見てから避けられる。攻撃の残りと反応の後に最初の輪を出られ、輪の間隔で次の輪の外へ歩ける（#108）",
 	function()
 		local def = ATOZA.AtozaOmagatoki
+		-- 型の秒は攻撃の速さで割って出る（首領は 1.44。#108 の PM判断 2026-11-04 20:48）
+		local hayasa = Config.Stats.Shuryo.AttackSpeed
 		-- 一番遅い金鬼の歩く速さ 22、攻撃の残り 0.5 秒、反応 0.3 秒、体の半径は余裕を見て 2
 		local aruki, nokori, hanno, karada = 22, 0.5, 0.3, 2
 		local hits = def.Hits
 		-- 間合いの一番近い 5 スタッドから、最初の輪の外へ
 		local radius1 = hits[1].Shape.Radius :: number
-		expect(nokori + hanno + (radius1 - 5 + karada) / aruki < def.YobiDosa).toBe(true)
+		expect(nokori + hanno + (radius1 - 5 + karada) / aruki < def.YobiDosa / hayasa).toBe(true)
 		-- 次の輪の真ん中に立っていても、波が通ってからの反応の後に、その輪の内か外へ出られる
 		for index = 2, #hits do
 			local shape = hits[index].Shape
-			local kankaku = (hits[index].Delay or 0) - (hits[index - 1].Delay or 0)
+			local kankaku = ((hits[index].Delay or 0) - (hits[index - 1].Delay or 0)) / hayasa
 			local haba = (shape.Radius :: number) - (shape.Inner :: number)
 			expect(hanno + (haba / 2 + karada) / aruki < kankaku).toBe(true)
 		end
 	end
 )
 
-test("地割りも、反応の後に円の外へ歩いて出られる（#108）", function()
-	local radius = ATOZA.AtozaJiwari.Hits[1].Shape.Radius :: number
-	expect(0.3 + (radius - 5 + 2) / 22 < ATOZA.AtozaJiwari.YobiDosa).toBe(true)
-end)
+test(
+	"地割りも、攻撃の速さで割った後の予兆で、反応の後に円の外へ歩いて出られる（#108）",
+	function()
+		local radius = ATOZA.AtozaJiwari.Hits[1].Shape.Radius :: number
+		expect(0.3 + (radius - 5 + 2) / 22 < ATOZA.AtozaJiwari.YobiDosa / Config.Stats.Shuryo.AttackSpeed).toBe(true)
+	end
+)
+
+test(
+	"首領の攻撃の速さ 1.44 で割っても、見てから避ける型の予兆と逢魔刻の秒は能力の変更の前の長さのまま（#108）",
+	function()
+		local hayasa = Config.Stats.Shuryo.AttackSpeed
+		expect(hayasa).toBe(1.44)
+		local shuryo = Config.Kata.Shuryo
+		for _, case in
+			{
+				{ def = ATOZA.AtozaTataki, yobi = 1 },
+				{ def = ATOZA.AtozaJiwari, yobi = 1.2 },
+				{ def = ATOZA.AtozaShogeki, yobi = 1 },
+				{ def = ATOZA.AtozaOmagatoki, yobi = 1.8 },
+				{ def = shuryo.Daichiwari, yobi = 1.2 },
+				{ def = shuryo.Shogekiha, yobi = 0.9 },
+			}
+		do
+			expect(Kata.timelineOf(case.def, hayasa).Startup).toBeNear(case.yobi, 1e-9)
+		end
+		-- 逢魔刻は発動の後の隙と輪の間隔も今までの長さ
+		local omagatoki = Kata.timelineOf(ATOZA.AtozaOmagatoki, hayasa)
+		expect(omagatoki.Active).toBeNear(1.9, 1e-9)
+		expect(omagatoki.Recovery).toBeNear(2, 1e-9)
+		expect((ATOZA.AtozaOmagatoki.Hits[2].Delay :: number) / hayasa).toBeNear(0.9, 1e-9)
+		-- 普段の払いは速くなる
+		expect(Kata.timelineOf(ATOZA.AtozaHarai, hayasa).Startup < ATOZA.AtozaHarai.YobiDosa).toBe(true)
+	end
+)
 
 test("Ikkai の型は同じ相手へ2度当てない。ほかの型は何度でも当てる（#108）", function()
 	local atatta: { [string]: boolean } = {}

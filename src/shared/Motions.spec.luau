@@ -1982,7 +1982,7 @@ test(
 			expect(source.to <= clip.length).toBe(true)
 			expect(ids[entry.id]).toBe(true)
 			expect(entry.id > 0).toBe(true)
-			local timeline = Kata.timelineOf(defs[kataId], 1)
+			local timeline = Kata.timelineOf(defs[kataId], Config.Stats.Shuryo.AttackSpeed)
 			local duration = ActionState.duration(timeline)
 			local times = KogekiYotei.timesOf(timeline)
 			-- 逢魔刻だけ判定は 3 回で、打つコマは最初の輪の 1 回

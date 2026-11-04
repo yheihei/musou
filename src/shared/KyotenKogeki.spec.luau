@@ -144,13 +144,16 @@ test(
 		-- 毎秒約 2.9（C の 1 割の内）
 		expect(math.abs(rate - c) <= c * 0.1).toBe(true)
 		expect(rate).toBeNear(2.88, 0.01)
-		-- 味方軍の通常拠点 60 を約 21 秒、敵軍の通常拠点 80 を約 28 秒、本陣 120 を約 42 秒（遠くの C は 20・約 27・40 秒）
+		-- 味方軍の通常拠点 60 を約 21 秒、敵軍の通常拠点 80 を約 28 秒、味方軍の本陣 120 を約 42 秒、敵軍の本陣 300 を約 104 秒
+		-- （遠くの C は 20・約 27・40・100 秒）
 		local mikata = Config.Kyoten.Taikyu.Mikatagun.Kyoten
 		local teki = Config.Kyoten.Taikyu.Tekigun.Kyoten
-		local honjin = Config.Kyoten.Taikyu.Tekigun.Honjin
+		local honjin = Config.Kyoten.Taikyu.Mikatagun.Honjin
+		local tekiHonjin = Config.Kyoten.Taikyu.Tekigun.Honjin
 		expect(mikata / rate).toBeNear(20.8, 0.1)
 		expect(teki / rate).toBeNear(27.7, 0.1)
 		expect(honjin / rate).toBeNear(41.6, 0.1)
+		expect(tekiHonjin / rate).toBeNear(104, 0.1)
 		-- 攻撃の速さが上がると速く減る（秘計・支配エリアの補正は今の型の速さのまま）
 		expect(KyotenKogeki.heikinGensho(1.25, Config.Jittaikaken.Interval) > rate).toBe(true)
 	end

@@ -48,7 +48,7 @@ local SNAPSHOT = {
 			KanaOni = { MaxHealth = 360, Attack = 16, Defense = 14, WalkSpeed = 22, AttackSpeed = 0.8 },
 		},
 		Jonin = { MaxHealth = 600, Attack = 14, Defense = 12, WalkSpeed = 14, AttackSpeed = 1 },
-		Shuryo = { MaxHealth = 1200, Attack = 16, Defense = 16, WalkSpeed = 14, AttackSpeed = 1 },
+		Shuryo = { MaxHealth = 1500, Attack = 20.16, Defense = 17.28, WalkSpeed = 20.16, AttackSpeed = 1.44 },
 		NpcBairitsu = { Karma = 1.2 },
 		MikatagunScale = 0.9,
 		DefenseHalf = 100,
@@ -2099,7 +2099,7 @@ local SNAPSHOT = {
 			Daichiwari = {
 				Maai = 8,
 				Weight = 3,
-				YobiDosa = 1.2,
+				YobiDosa = 1.728,
 				Active = 0.1,
 				Recovery = 1,
 				Taeru = true,
@@ -2115,7 +2115,7 @@ local SNAPSHOT = {
 			Shogekiha = {
 				Maai = 18,
 				Weight = 2,
-				YobiDosa = 0.9,
+				YobiDosa = 1.296,
 				Active = 0.2,
 				Recovery = 0.9,
 				Saegirareru = true,
@@ -2244,7 +2244,7 @@ local SNAPSHOT = {
 			},
 			Tekigun = {
 				Kyoten = 80,
-				Honjin = 120,
+				Honjin = 300,
 			},
 		},
 		StageTaikyu = {},

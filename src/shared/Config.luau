@@ -1981,7 +1981,11 @@ local Config: Config = {
 		},
 		-- 上忍と首領（NPC）の基本の能力値。役目で決める
 		Jonin = { MaxHealth = 600, Attack = 14, Defense = 12, WalkSpeed = 14, AttackSpeed = 1 },
-		Shuryo = { MaxHealth = 1200, Attack = 16, Defense = 16, WalkSpeed = 14, AttackSpeed = 1 },
+		-- 首領は、名前ありの将の基準（カルマ。上忍の 1.2 倍）のさらに 1.2 倍（本人の「首領は名前あり武将のさらに1.2倍」。#108 の PM判断
+		-- 2026-11-04 20:48）。攻撃 14×1.44、防御 12×1.44、移動 14×1.44、攻撃の速さ 1×1.44。体力だけは本人の「HP 1500」（21:04）で、掛け算の 864 に
+		-- しない。前は 1200/16/16/14/1。軍・人数・支配エリア・秘計の補正はこの値の後に掛かる。
+		-- 型の秒は攻撃の速さで割るので、見てから避ける型の予兆は Kata 節で割った後の長さを保つ（Kata.spec.luau が確かめる）
+		Shuryo = { MaxHealth = 1500, Attack = 20.16, Defense = 17.28, WalkSpeed = 20.16, AttackSpeed = 1.44 },
 		-- キャラクターごとの基本の能力値の倍率。役目の値の 5 項目すべてに掛ける（軍の補正・人数・支配エリア・秘計の前）。
 		-- カルマは本人の「全てのステータスを上忍の1.2倍」（#108 の PM判断 2026-11-03 15:03）
 		NpcBairitsu = { Karma = 1.2 },
@@ -5006,12 +5010,14 @@ local Config: Config = {
 		},
 		-- 首領だけが出す型
 		Shuryo = {
+			-- 首領の型の秒は攻撃の速さ 1.44 で割る前の値（Stats 節の Shuryo）。見てから避ける大地割り 1.2 秒と衝撃波 0.9 秒の予兆は、割った後の長さを
+			-- 今までどおり保つ（#108 の PM判断 2026-11-04 20:48「公平な最短予兆は保つ」）。後隙は攻撃の速さのぶん短くなる
 			-- 大地割り。長く構えてから地面を割り、周りをまとめて打ち上げる。構えから判定の終わりまで踏ん張る（#99 の PM判断 2026-10-30
 			-- 「首領の強攻撃」。避けて後隙を突けばのけぞる）
 			Daichiwari = {
 				Maai = 8,
 				Weight = 3,
-				YobiDosa = 1.2,
+				YobiDosa = 1.728,
 				Active = 0.1,
 				Recovery = 1,
 				Taeru = true,
@@ -5029,7 +5035,7 @@ local Config: Config = {
 			Shogekiha = {
 				Maai = 18,
 				Weight = 2,
-				YobiDosa = 0.9,
+				YobiDosa = 1.296,
 				Active = 0.2,
 				Recovery = 0.9,
 				Saegirareru = true,
@@ -5335,6 +5341,8 @@ local Config: Config = {
 					},
 				},
 			},
+			-- アトザの型の秒は攻撃の速さ 1.44 で割る前の値（Stats 節の Shuryo）。下の説明の秒は割った後で、見てから避ける型の予兆と逢魔刻の全部の秒は
+			-- 11/04 の能力の変更の前と同じ長さになるよう 1.44 を掛けて書く。払いと振り上げと後隙は攻撃の速さのぶん速くなる（#108 の PM判断 2026-11-04 20:48）
 			-- アトザ（#108。アウンの次の1体）。風魔の首領で、棍棒で戦う。振りはアウンより重くて遅く、当たりは広い。通常は 払い→斬り上げ→跳んで叩き下ろす3段で、
 			-- のけぞらせれば続きが止まる（首領は Hirumi 節の Shuryo で踏ん張りやすい）。周りを打ち上げる地割り（C1）と、前へ遠く届く衝撃を混ぜる。
 			-- 忍術 逢魔刻（NINJAMCP の Time for Disasters）はたまに出し、はめられたら抜け出すためにも出す（下の Hamari 節）。大きい型は当たる前に足元へ予兆を出し、後隙を長く取って反撃の機会を残す
@@ -5385,7 +5393,7 @@ local Config: Config = {
 					Maai = 13,
 					MaaiUchi = 6,
 					Weight = 2,
-					YobiDosa = 1,
+					YobiDosa = 1.44,
 					Active = 0.1,
 					Recovery = 1.1,
 					Fumikomi = 2,
@@ -5408,7 +5416,7 @@ local Config: Config = {
 					Weight = 3,
 					Machi = 9,
 					HajimeMachi = 3,
-					YobiDosa = 1.2,
+					YobiDosa = 1.728,
 					Active = 0.1,
 					Recovery = 1.2,
 					Taeru = true,
@@ -5431,7 +5439,7 @@ local Config: Config = {
 					Weight = 2.5,
 					Machi = 8,
 					HajimeMachi = 2,
-					YobiDosa = 1,
+					YobiDosa = 1.44,
 					Active = 0.1,
 					Recovery = 1.1,
 					Saegirareru = true,
@@ -5457,9 +5465,9 @@ local Config: Config = {
 					Weight = 1.5,
 					Machi = 45,
 					HajimeMachi = 30,
-					YobiDosa = 1.8,
-					Active = 1.9,
-					Recovery = 2,
+					YobiDosa = 2.592,
+					Active = 2.736,
+					Recovery = 2.88,
 					Taeru = true,
 					YochoNokoru = true,
 					YochoKieru = true,
@@ -5476,7 +5484,7 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Ring", Inner = 12, Radius = 24, Height = 10 },
-							Delay = 0.9,
+							Delay = 1.296,
 							Power = 1.2,
 							Reaction = "Launch",
 							Knockback = 40,
@@ -5484,7 +5492,7 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Ring", Inner = 24, Radius = 36, Height = 10 },
-							Delay = 1.8,
+							Delay = 2.592,
 							Power = 1.2,
 							Reaction = "Launch",
 							Knockback = 40,
@@ -5720,8 +5728,8 @@ local Config: Config = {
 		-- 10/21 19:45 の PM判断（本人の通常プレイの後の「耐久力80ぐらい。本陣はもっと多く。敵がサクサク倒せるようになった」）で
 		-- 伊賀1系の敵軍の拠点だけにしていた 80・120 を、味方軍の拠点とほかのステージにも広げた（前は 30・50）。
 		-- 味方軍の通常拠点だけは、10/22 18:41 ごろの PM判断（本人の満耐久化の後のプレイの「味方拠点、ちょっと80は強すぎた。
-		-- 60ぐらいにしよか」）で 60 にした。敵軍の通常拠点 80 と両軍の本陣 120 は変えない。
-		-- 本陣は敵軍の通常拠点の 1.5 倍から試す仮の値
+		-- 60ぐらいにしよか」）で 60 にした。敵軍の通常拠点 80 と味方軍の本陣 120 は変えない。
+		-- 味方軍の本陣は敵軍の通常拠点の 1.5 倍から試す仮の値
 		Taikyu = {
 			Mikatagun = {
 				-- 味方軍の通常拠点の耐久の上限。放っておいても安泰になりすぎないよう、敵軍の拠点より低い
@@ -5732,7 +5740,8 @@ local Config: Config = {
 				-- 敵軍の通常拠点の耐久の上限。守備（上限 30）を倒しきっても耐久が残り、補充の群れも倒すか、補充できない拠点を
 				-- 空にすると制圧できる
 				Kyoten = 80,
-				Honjin = 120, -- 敵軍の本陣の耐久の上限
+				-- 敵軍の本陣の耐久の上限。本人の「敵本陣の耐久力を300に」（#86 の PM判断 2026-11-04 20:47）。最後の攻防として強める。前は 120
+				Honjin = 300,
 			},
 		},
 		-- 試験のためにステージと今の所属の軍で替える耐久の上限。ステージ ID と軍の名前で引き、無いステージと軍は Taikyu。
@@ -5785,7 +5794,7 @@ local Config: Config = {
 			-- 攻撃の拍子から決めた。上忍の型（Kata 節の Jonin。重みは袈裟斬り 4・連斬 3・旋風 2・手裏剣打ち 2）を重みで選ぶと、
 			-- 1回の型の判定は平均約 1.55 回（連斬は 3 回）、型の長さは平均約 1.49 秒（攻撃の速さ 1）で、次の型を選ぶまでの秒
 			-- （Interval 1.2 と IntervalRandom の平均 0.4）と考える間隔の半分（0.125）を足した1回あたりは約 3.2 秒。判定は毎秒
-			-- 約 0.48 回なので、6 で毎秒約 2.9（味方軍の通常拠点 60 を約 21 秒、敵軍の通常拠点 80 を約 28 秒、本陣 120 を約 42 秒。
+			-- 約 0.48 回なので、6 で毎秒約 2.9（味方軍の通常拠点 60 を約 21 秒、敵軍の通常拠点 80 を約 28 秒、味方軍の本陣 120 を約 42 秒、敵軍の本陣 300 を約 104 秒。
 			-- KyotenKogeki.heikinGensho）
 			Gensho = 6,
 			Maai = 5, -- 拠点の中心からこの距離（スタッド）まで寄って構える（Kata 節の Maai と同じ）
@@ -5828,7 +5837,7 @@ local Config: Config = {
 		Mushubi = {
 			Enabled = true, -- 既定で使うか。false は A（MushubiGensho）
 			-- 加速の間に1秒あたり減る耐久。Kyoten 節の Taikyu の敵軍の通常拠点の耐久 80 を約 27 秒、味方軍の通常拠点の 60 を
-			-- 20 秒、本陣の 120 を 40 秒で減らしきる（前の通常拠点の耐久 30 を 10 秒で減らしきる速さとして決めた値。#134 の
+			-- 20 秒、味方軍の本陣の 120 を 40 秒、敵軍の本陣の 300 を 100 秒で減らしきる（前の通常拠点の耐久 30 を 10 秒で減らしきる速さとして決めた値。#134 の
 			-- 10/22 15:36 の耐久の統一と、その後の味方軍の通常拠点の 60 と、2026-10-24 JST に既定にしたときも変えていない）
 			Gensho = 3,
 			Taisho = "Zenbu", -- C を効かせる拠点（Kogeki の Taisho と同じ。窓口で SetMushubiKasoku on 3 Kyoten）

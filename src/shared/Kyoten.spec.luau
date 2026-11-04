@@ -179,14 +179,17 @@ test(
 )
 
 test(
-	"耐久の上限は全部のステージ（試験用ステージ Test も）で、通常拠点が敵軍 80・味方軍 60、本陣が両軍 120（#134 の PM判断 10/22 15:36・18:41 ごろ）",
+	"耐久の上限は全部のステージ（試験用ステージ Test も）で、通常拠点が敵軍 80・味方軍 60、本陣が敵軍 300・味方軍 120（#134 の PM判断 10/22 15:36・18:41 ごろ、#86 の PM判断 11/04 20:47）",
 	function()
 		local count = 0
 		for stageId, haichi in Haichi.definitions do
 			for _, entry in haichi.kyoten do
 				for _, gun in Gun.list do
 					local kyoten = Kyoten.new(entry.id, entry.honjin, gun, nil, stageId)
-					local jogen = if entry.honjin then 120 elseif gun == "Mikatagun" then 60 else 80
+					local jogen = if entry.honjin
+						then (if gun == "Tekigun" then 300 else 120)
+						elseif gun == "Mikatagun" then 60
+						else 80
 					expect(kyoten.taikyu).toBe(jogen)
 					expect(Kyoten.maxTaikyu(kyoten)).toBe(jogen)
 					count += 1
@@ -199,13 +202,13 @@ test(
 		expect(Kyoten.new("Chuo", false, "Tekigun").taikyu).toBe(80)
 		expect(Kyoten.new("Chuo", false, "Mikatagun").taikyu).toBe(60)
 		for _, gun in Gun.list do
-			expect(Kyoten.new("TekiHonjin", true, gun).taikyu).toBe(120)
+			expect(Kyoten.new("TekiHonjin", true, gun).taikyu).toBe(if gun == "Tekigun" then 300 else 120)
 		end
 	end
 )
 
 test(
-	"制圧と取り返しの直後は新しい所属の上限いっぱい（通常拠点は敵→味方 60/60・味方→敵 80/80、本陣 120/120。#134 の PM判断 10/22 15:36・18:41 ごろ）",
+	"制圧と取り返しの直後は新しい所属の上限いっぱい（通常拠点は敵→味方 60/60・味方→敵 80/80、本陣は敵→味方 120/120・味方→敵 300/300。#134 の PM判断 10/22 15:36・18:41 ごろ、#86 の PM判断 11/04 20:47）",
 	function()
 		local function jotai(kyoten: Kyoten.Kyoten): { any }
 			return { kyoten.gun, kyoten.taikyu, Kyoten.maxTaikyu(kyoten) }
@@ -229,15 +232,16 @@ test(
 			expect(jotai(monzen)).toEqual({ "Tekigun", 80, 80 })
 			Kyoten.seiatsu(monzen, "Mikatagun")
 			expect(jotai(monzen)).toEqual({ "Mikatagun", 60, 60 })
-			-- 本陣はどちらの軍が取っても 120/120
+			-- 本陣は今の所属の上限いっぱい（敵軍 300、味方軍 120）
 			local fuma = Kyoten.new("FumaHonjin", true, "Tekigun", nil, stageId)
-			expect(Kyoten.damage(fuma, 119)).toBe(false)
-			expect(jotai(fuma)).toEqual({ "Tekigun", 1, 120 })
+			expect(jotai(fuma)).toEqual({ "Tekigun", 300, 300 })
+			expect(Kyoten.damage(fuma, 299)).toBe(false)
+			expect(jotai(fuma)).toEqual({ "Tekigun", 1, 300 })
 			expect(Kyoten.damage(fuma, 1)).toBe(true)
 			expect(jotai(fuma)).toEqual({ "Mikatagun", 120, 120 })
 			local iga = Kyoten.new("IgaHonjin", true, "Mikatagun", nil, stageId)
 			expect(Kyoten.damage(iga, 120)).toBe(true)
-			expect(jotai(iga)).toEqual({ "Tekigun", 120, 120 })
+			expect(jotai(iga)).toEqual({ "Tekigun", 300, 300 })
 			-- 窓口の書き換え（SetKyotenTaikyu）の上限も今の所属の上限で、0 にした制圧も満耐久
 			expect(Kyoten.setTaikyu(gakeshita, 999)).toBe(false)
 			expect(gakeshita.taikyu).toBe(80)
@@ -255,17 +259,17 @@ test(
 		expect(Kyoten.damage(nishi, 60)).toBe(true)
 		expect(jotai(nishi)).toEqual({ "Tekigun", 80, 80 })
 		local tekiHonjin = Kyoten.new("TekiHonjin", true, "Tekigun", nil, "Test")
-		expect(Kyoten.damage(tekiHonjin, 120)).toBe(true)
+		expect(Kyoten.damage(tekiHonjin, 300)).toBe(true)
 		expect(jotai(tekiHonjin)).toEqual({ "Mikatagun", 120, 120 })
 	end
 )
 
 test(
-	"Kyoten 節は敵軍 80・120、味方軍 60・120 の上限と満耐久の制圧（SeiatsuRate 1）で、ステージと軍の上書き（StageTaikyu）は無い",
+	"Kyoten 節は敵軍 80・300、味方軍 60・120 の上限と満耐久の制圧（SeiatsuRate 1）で、ステージと軍の上書き（StageTaikyu）は無い",
 	function()
 		expect(Config.Kyoten.Taikyu).toEqual({
 			Mikatagun = { Kyoten = 60, Honjin = 120 },
-			Tekigun = { Kyoten = 80, Honjin = 120 },
+			Tekigun = { Kyoten = 80, Honjin = 300 },
 		})
 		expect(Config.Kyoten.SeiatsuRate).toBe(1)
 		expect(next(Config.Kyoten.StageTaikyu)).toBe(nil)
@@ -472,11 +476,11 @@ test(
 	"満耐久の拠点は、守る者も補充も無くても、攻める将が入った1回の更新では反転しない（通常拠点・本陣、両軍）",
 	function()
 		local step = Config.Kyoten.TickInterval * Config.HojuTempo.Mushubi.Gensho
-		-- 兵站の切れた敵軍の通常拠点（80）・予備兵の尽きた敵軍の本陣（120）・兵站の切れた味方軍の通常拠点（60）
+		-- 兵站の切れた敵軍の通常拠点（80）・予備兵の尽きた敵軍の本陣（300）・兵站の切れた味方軍の通常拠点（60）
 		for _, case in
 			{
 				{ id = "Gakeshita", honjin = false, gun = "Tekigun", koritsu = true, yobihei = 60, max = 80 },
-				{ id = "FumaHonjin", honjin = true, gun = "Tekigun", koritsu = false, yobihei = 0, max = 120 },
+				{ id = "FumaHonjin", honjin = true, gun = "Tekigun", koritsu = false, yobihei = 0, max = 300 },
 				{
 					id = "Kawabe",
 					honjin = false,
@@ -514,7 +518,7 @@ test(
 )
 
 test(
-	"守る者も補充も無い拠点は C の毎秒の減りで落ち、通常の将1人なら味方軍の通常拠点 60 は 20 秒、敵軍の通常拠点 80 は約 27 秒、本陣 120 は 40 秒",
+	"守る者も補充も無い拠点は C の毎秒の減りで落ち、通常の将1人なら味方軍の通常拠点 60 は 20 秒、敵軍の通常拠点 80 は約 27 秒、味方軍の本陣 120 は 40 秒、敵軍の本陣 300 は 100 秒",
 	function()
 		local gensho = Config.HojuTempo.Mushubi.Gensho
 		expect(Config.HojuTempo.Mushubi.Enabled).toBe(true)
@@ -524,7 +528,7 @@ test(
 			{
 				{ id = "Kawabe", honjin = false, gun = "Mikatagun", byo = 20 },
 				{ id = "Gakeshita", honjin = false, gun = "Tekigun", byo = 80 / 3 },
-				{ id = "FumaHonjin", honjin = true, gun = "Tekigun", byo = 40 },
+				{ id = "FumaHonjin", honjin = true, gun = "Tekigun", byo = 100 },
 				{ id = "IgaHonjin", honjin = true, gun = "Mikatagun", byo = 40 },
 			}
 		do
@@ -541,11 +545,11 @@ test(
 test(
 	"守る上忍・首領が範囲の中にいる間は A の毎秒 1 で減り、C で切り替えて比べると前の A に戻る",
 	function()
-		-- 首領が残る敵軍の本陣は A（毎秒 1）で 120 秒
+		-- 首領が残る敵軍の本陣は A（毎秒 1）で 300 秒
 		local honjin = simOf(Kyoten.new("FumaHonjin", true, "Tekigun", nil, "Iga1"), true, 0)
 		honjin.joninNaka = 1
-		local steps = stepsUntilSeiatsu(honjin, 2000) :: number
-		expect(math.abs(steps * Config.Kyoten.TickInterval - 120) <= Config.Kyoten.TickInterval + 1e-6).toBe(true)
+		local steps = stepsUntilSeiatsu(honjin, 5000) :: number
+		expect(math.abs(steps * Config.Kyoten.TickInterval - 300) <= Config.Kyoten.TickInterval + 1e-6).toBe(true)
 		-- C を切った比べる設定（窓口の SetMushubiKasoku off）は A の毎秒 1
 		local kiri = simOf(Kyoten.new("Gakeshita", false, "Tekigun", nil, "Iga1"), true, 0)
 		kiri.settei.kasoku = false

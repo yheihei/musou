@@ -110,3 +110,23 @@ end)
 test("攻撃が高いほど与ダメージは大きい", function()
 	expect(Stats.damage(1, 16, 10, PARAMS) > Stats.damage(1, 12, 10, PARAMS)).toBe(true)
 end)
+
+test(
+	"首領の基礎は体力 1500、ほかは名前ありの将（上忍の 1.2 倍）のさらに 1.2 倍で、求め直しても重ならない（#108）",
+	function()
+		local shuryo = Config.Stats.Shuryo
+		local jonin = Config.Stats.Jonin
+		expect(shuryo.MaxHealth).toBe(1500)
+		for _, name in { "Attack", "Defense", "WalkSpeed", "AttackSpeed" } do
+			expect((shuryo :: any)[name]).toBeNear((jonin :: any)[name] * 1.2 * 1.2, 1e-9)
+		end
+		-- 倍率（NpcBairitsu）を持たない首領は役目の値のまま。カルマは上忍の 1.2 倍のまま
+		expect(Stats.npcBaseOf(true, "Atoza")).toEqual(shuryo)
+		expect(Stats.npcBaseOf(true, "Atoza")).toEqual(Stats.npcBaseOf(true, "Atoza"))
+		expect(Stats.npcBaseOf(false, "Karma").Attack).toBeNear(jonin.Attack * 1.2, 1e-9)
+		-- 補正を足しても基礎は変わらない
+		local mae = table.clone(shuryo :: any)
+		Stats.compute(shuryo, { { stat = "Attack", multiply = 1.2 } })
+		expect(shuryo :: any).toEqual(mae)
+	end
+)
