@@ -2377,6 +2377,13 @@ local SNAPSHOT = {
 		Attack = 1.2,
 		Defense = 1.2,
 	},
+	HeitanSetsudan = {
+		Attack = 0.8,
+		Defense = 0.8,
+		WalkSpeed = 0.8,
+		AttackSpeed = 0.8,
+		Interval = 0.25,
+	},
 	MichiShoheki = {
 		MichiHaba = 40,
 		KyotenYoyu = 2,

@@ -65,6 +65,7 @@
 
 local Config = require("./Config")
 local Gun = require("./Gun")
+local HeitanSetsudan = require("./HeitanSetsudan")
 local Kosen = require("./Kosen")
 
 export type Params = Config.ZensenSection
@@ -203,12 +204,14 @@ end
 -- 相手を選び直した個体（個体戦の相手か、単騎の上忍の個体へ斬りかかる個体。EnemyService）が、相手に攻撃が届く距離へ入った
 -- 時刻 now の、最初の攻撃の時刻。間隔の中のばらけた時刻（now から AttackInterval + AttackRandom 秒までの、u の割合の時刻。u は
 -- 0〜1 の乱数）にする。前に斬りを始めた時刻 mae（プレイヤーへの攻撃・個体戦・単騎の上忍への斬りかかりで1つ。まだ斬っていなければ
--- nil）があれば、そこから AttackInterval 秒より早めない（相手を替えるたびに・プレイヤーから戻るたびに攻撃の間隔を縮めない）
-function Kotaisen.saishoOf(now: number, mae: number?, u: number, params: Params?): number
+-- nil）があれば、そこから AttackInterval 秒より早めない（相手を替えるたびに・プレイヤーから戻るたびに攻撃の間隔を縮めない）。
+-- hayasa は間隔を割る攻撃の速さ（兵站切断の個体。#101 の HeitanSetsudan.hayasaOf。省くと 1）
+function Kotaisen.saishoOf(now: number, mae: number?, u: number, params: Params?, hayasa: number?): number
 	local p = params or Config.Zensen
-	local at = now + math.clamp(u, 0, 1) * (p.AttackInterval + p.AttackRandom)
+	local h = hayasa or 1
+	local at = now + math.clamp(u, 0, 1) * (p.AttackInterval + p.AttackRandom) / h
 	if mae then
-		at = math.max(at, mae + p.AttackInterval)
+		at = math.max(at, mae + p.AttackInterval / h)
 	end
 	return at
 end
@@ -245,12 +248,13 @@ function Kotaisen.kaisuOf(damage: number, maxHealth: number): number
 end
 
 -- side の個体が opponent の個体に与える1回の攻撃のダメージ。Damage に、side の軍の強さ（strengthOf で決めた strength）と、
--- 交戦の押す力と同じ支配エリア・士気の差の倍率を掛ける（兵数は使わない）
+-- 交戦の押す力と同じ支配エリア・士気の差の倍率と、兵站切断の攻撃の倍率（#101。HeitanSetsudan.kogekiOf）を掛ける（兵数は使わない）
 function Kotaisen.damage(side: Kosen.Side, opponent: Kosen.Side, params: Params?, kosenParams: Kosen.Params?): number
 	local p = params or Config.Zensen
 	return p.Damage
 		* (side.strength or 1)
 		* (side.shihaiArea or 1)
+		* HeitanSetsudan.kogekiOf(side.setsudan == true)
 		* Kosen.shikiHosei(side.shiki, opponent.shiki, kosenParams)
 end
 

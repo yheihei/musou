@@ -10,6 +10,10 @@
 -- - 支配エリアを持つ拠点ごとに ReplicatedStorage.ShihaiArea の下へ拠点 ID の名前で Configuration を置き、Attribute で
 --   軍（Gun）・中心（Position。Vector2 の X と Y にワールドの X と Z）・半径（Radius）をクライアントへ複製する
 -- - 窓口の ShowShihaiArea で、支配エリアを軍の色の薄い円で地面に出す（確認用）
+-- - 同じ時に、兵站切断（#101 の PM判断 2026-11-04 20:49。判定は ReplicatedStorage.Shared.HeitanSetsudan）に使う、どちらかの軍の拠点と孤立の
+--   一覧も求め直す。部隊と上忍と首領へは setHeitanSetsudanProvider で渡し、プレイヤーと下忍の個体へは HeitanSetsudanService が反映する。
+--   クライアントへは一覧を複製しない（表示は切断の体に付けたタグを読む。孤立の表示は拠点の Attribute の Koritsu）
+-- - 切断の区域の中は、遠い方の拠点の支配エリアに入っていても支配エリアの倍率を足さない（重なりは最寄りの拠点で決め、1.2 と 0.8 を重ねない）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +23,7 @@ local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local ShihaiArea = require(ReplicatedStorage.Shared.ShihaiArea)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -40,6 +45,8 @@ local DISC_STEP = 0.1
 
 -- 支配エリアを持つ拠点（配置の順）
 local sources: { ShihaiArea.Kyoten } = {}
+-- どちらかの軍の拠点と孤立（配置の順。兵站切断の判定に使う。#101）
+local setsudanKyoten: { HeitanSetsudan.Kyoten } = {}
 local folder: Folder
 local discFolder: Folder? = nil
 local showDiscs = false
@@ -52,6 +59,23 @@ end
 -- 支配エリアを持つ拠点の一覧（配置の順。表は写し）
 function ShihaiAreaService.sources(): { ShihaiArea.Kyoten }
 	return table.clone(sources)
+end
+
+-- 軍 gun の者が地点にいるとき、切断の区域を作っている拠点の ID（#101）。切断でなければ nil
+function ShihaiAreaService.setsudanKyotenAt(gun: Gun.Gun, position: Butai.Point): string?
+	local kyoten = HeitanSetsudan.kyotenAt(setsudanKyoten, gun, position.x, position.z)
+	return if kyoten then kyoten.id else nil
+end
+
+-- 孤立した拠点の一覧（配置の順。#101）
+function ShihaiAreaService.koritsuList(): { HeitanSetsudan.Kyoten }
+	local list = {}
+	for _, kyoten in setsudanKyoten do
+		if kyoten.koritsu then
+			table.insert(list, kyoten)
+		end
+	end
+	return list
 end
 
 -- 確認用の円を描き直す
@@ -114,6 +138,7 @@ end
 -- 支配エリアを持つ拠点を、拠点の所属と兵站線から求め直す
 local function recompute()
 	local list: { ShihaiArea.Kyoten } = {}
+	local setsudanList: { HeitanSetsudan.Kyoten } = {}
 	for _, kyoten in KyotenService.list() do
 		local center = KyotenService.centerOf(kyoten.id)
 		if center then
@@ -124,14 +149,23 @@ local function recompute()
 				z = center.z,
 				connected = HeitansenService.isConnected(kyoten.gun, kyoten.id),
 			})
+			table.insert(setsudanList, {
+				id = kyoten.id,
+				gun = kyoten.gun,
+				x = center.x,
+				z = center.z,
+				koritsu = HeitansenService.isKoritsu(kyoten.id),
+			})
 		end
 	end
 	sources = ShihaiArea.sourcesOf(list)
+	setsudanKyoten = setsudanList
 	publish()
 end
 
 local function clear()
 	table.clear(sources)
+	table.clear(setsudanKyoten)
 	folder:ClearAllChildren()
 	local container = discFolder
 	if container then
@@ -214,10 +248,21 @@ function ShihaiAreaService.start()
 	folder = created
 
 	ButaiService.setShihaiAreaProvider(function(butai: Butai.Butai): number
+		-- 切断の区域の中は、遠い方の拠点の支配エリアの倍率を足さない（#101）
+		if ShihaiAreaService.setsudanKyotenAt(butai.gun, butai.position) then
+			return 1
+		end
 		return ShihaiArea.pushOf(ShihaiAreaService.gunAt(butai.position), butai.gun)
 	end)
 	JoninService.setShihaiAreaProvider(function(gun: Gun.Gun, position: Butai.Point): boolean
-		return ShihaiAreaService.gunAt(position) == gun
+		-- 切断の区域の中は、遠い方の拠点の支配エリアの補正を足さない（#101）
+		return ShihaiAreaService.gunAt(position) == gun and ShihaiAreaService.setsudanKyotenAt(gun, position) == nil
+	end)
+	ButaiService.setHeitanSetsudanProvider(function(butai: Butai.Butai): boolean
+		return ShihaiAreaService.setsudanKyotenAt(butai.gun, butai.position) ~= nil
+	end)
+	JoninService.setHeitanSetsudanProvider(function(gun: Gun.Gun, position: Butai.Point): boolean
+		return ShihaiAreaService.setsudanKyotenAt(gun, position) ~= nil
 	end)
 	HeitansenService.changed:Connect(recompute)
 	StageService.finished:Connect(clear)

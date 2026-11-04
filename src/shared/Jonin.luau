@@ -5,6 +5,7 @@
 -- 能力値は Config.luau の Stats 節（上忍は Jonin、首領は Shuryo。キャラクターごとの倍率 NpcBairitsu を掛ける）に、補正を Stats.compute で足して求める。
 -- 味方軍の上忍と首領は、体力・攻撃・防御に Stats 節の MikatagunScale を掛けて敵軍よりやや弱くする。
 -- 自分の軍の支配エリアの中では、攻撃と防御が上がる（ShihaiArea.modifiersOf）。
+-- 自軍の兵站切断の区域の中では、体力以外の4つが下がる（HeitanSetsudan.modifiersOf。#101 の PM判断 2026-11-04 20:49。1つの状態で足し外しする）。
 -- 秘計の効果（鬼神化など）の補正は、秘計 ID ごとに setHikeiHosei で足し外しする。
 -- 敵軍の上忍と首領の体力は、出撃したときのパーティーの人数で上げる（PartySize.modifiersOf）。
 -- 攻撃で減る体力（与えたダメージ）は、威力を防御で軽減し、今の体力で切った値（damageOf）。
@@ -16,6 +17,7 @@ local Characters = require("./Characters")
 local Config = require("./Config")
 local Gun = require("./Gun")
 local Haichi = require("./Haichi")
+local HeitanSetsudan = require("./HeitanSetsudan")
 local PartySize = require("./PartySize")
 local ShihaiArea = require("./ShihaiArea")
 local Stages = require("./Stages")
@@ -48,6 +50,8 @@ export type Jonin = {
 	modifiers: { Stats.Modifier },
 	-- 自分の軍の支配エリアの中か
 	shihaiArea: boolean,
+	-- 自軍の兵站切断の区域の中か（#101）
+	heitanSetsudan: boolean,
 	-- 秘計の効果の補正。秘計 ID から引く（鬼神化など）
 	hikeiHosei: { [string]: { Stats.Modifier } },
 	-- 今の体力。0 なら倒れている
@@ -99,16 +103,20 @@ function Jonin.modifiersOf(gun: Gun.Gun): { Stats.Modifier }
 end
 
 -- 能力値。characterId はキャラクター ID、modifiers は支配エリアの補正を除いた補正、shihaiArea は自分の軍の支配エリアの中か、
--- hikeiHosei は秘計の効果の補正（秘計 ID の順に足す）
+-- setsudan は自軍の兵站切断の区域の中か、hikeiHosei は秘計の効果の補正（秘計 ID の順に足す）
 local function statsOf(
 	characterId: string,
 	shuryo: boolean,
 	modifiers: { Stats.Modifier },
 	shihaiArea: boolean,
+	setsudan: boolean,
 	hikeiHosei: { [string]: { Stats.Modifier } }
 ): Stats.Values
 	local list = table.clone(modifiers)
 	for _, modifier in ShihaiArea.modifiersOf(shihaiArea) do
+		table.insert(list, modifier)
+	end
+	for _, modifier in HeitanSetsudan.modifiersOf(setsudan) do
 		table.insert(list, modifier)
 	end
 	local ids = {}
@@ -132,7 +140,7 @@ function Jonin.new(entry: Entry, position: Point, partySize: number?): Jonin
 	for _, modifier in PartySize.modifiersOf(entry.gun, partySize or 1) do
 		table.insert(modifiers, modifier)
 	end
-	local stats = statsOf(entry.id, entry.shuryo, modifiers, false, {})
+	local stats = statsOf(entry.id, entry.shuryo, modifiers, false, false, {})
 	return {
 		id = entry.id,
 		displayName = Characters.senjoNameOf(entry.id, entry.gun, entry.shuryo),
@@ -140,6 +148,7 @@ function Jonin.new(entry: Entry, position: Point, partySize: number?): Jonin
 		stats = stats,
 		modifiers = modifiers,
 		shihaiArea = false,
+		heitanSetsudan = false,
 		hikeiHosei = {},
 		health = stats.MaxHealth,
 		butai = entry.butai,
@@ -176,7 +185,18 @@ function Jonin.setShihaiArea(jonin: Jonin, inside: boolean): boolean
 		return false
 	end
 	jonin.shihaiArea = inside
-	jonin.stats = statsOf(jonin.id, jonin.shuryo, jonin.modifiers, inside, jonin.hikeiHosei)
+	jonin.stats = statsOf(jonin.id, jonin.shuryo, jonin.modifiers, inside, jonin.heitanSetsudan, jonin.hikeiHosei)
+	return true
+end
+
+-- 自軍の兵站切断の区域の中かを書き換え、能力値を求め直す（#101）。変わったら true。
+-- 補正は基本値から求め直すので累積せず、体力の最大を変えないので今の体力はそのまま
+function Jonin.setHeitanSetsudan(jonin: Jonin, setsudan: boolean): boolean
+	if jonin.heitanSetsudan == setsudan then
+		return false
+	end
+	jonin.heitanSetsudan = setsudan
+	jonin.stats = statsOf(jonin.id, jonin.shuryo, jonin.modifiers, jonin.shihaiArea, setsudan, jonin.hikeiHosei)
 	return true
 end
 
@@ -184,7 +204,8 @@ end
 -- 体力の最大を変える補正は渡さない（今の体力はそのまま）
 function Jonin.setHikeiHosei(jonin: Jonin, hikeiId: string, modifiers: { Stats.Modifier }?)
 	jonin.hikeiHosei[hikeiId] = if modifiers then table.clone(modifiers) else nil
-	jonin.stats = statsOf(jonin.id, jonin.shuryo, jonin.modifiers, jonin.shihaiArea, jonin.hikeiHosei)
+	jonin.stats =
+		statsOf(jonin.id, jonin.shuryo, jonin.modifiers, jonin.shihaiArea, jonin.heitanSetsudan, jonin.hikeiHosei)
 end
 
 -- position から target へまっすぐ distance だけ歩いた位置と、target から stopDistance 以内に着いたかを返す。

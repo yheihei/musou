@@ -1811,6 +1811,7 @@ local function kosenSideOf(butai: Butai.Butai)
 		shiki = butai.shiki,
 		strength = Kotaisen.strengthOf(butai.gun),
 		shihaiArea = ButaiService.shihaiAreaOf(butai),
+		setsudan = ButaiService.heitanSetsudanOf(butai),
 	}
 end
 

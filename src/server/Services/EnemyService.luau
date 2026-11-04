@@ -222,7 +222,13 @@
 -- 負荷の記録（#76 の上限の比較。記録は KotaiFukaService）
 -- - 記録の間だけ登録される関数（setFukaListener）に、考える処理1回にかかった時間と、プールが空で新しく作った体
 --   （先読みでない生成）の軍と作るのにかかった時間を知らせる。fukaSnapshot で体の数と敵軍の下忍の位置を返す。動きは変えない
+--
+-- 兵站切断（#101 の PM判断 2026-11-04 20:49。決まりは HeitanSetsudan.luau）
+-- - 部隊の位置が自軍の切断の区域の個体は、プレイヤーへの1撃を下げ、攻撃の間隔（AttackCooldown・AttackInterval・AttackRandom）を攻撃の速さで割り、
+--   歩く速さを下げる（syncHeitanSetsudan が状態を写す）。斬る瞬間までの KiruMa と、攻撃トークンの休み・兵数・体力は変えない。個体どうしの1撃は
+--   Kotaisen.damage（Kosen.Side の setsudan）で下がる。下忍の個体は防御を持たないので防御には掛けない
 
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -236,6 +242,7 @@ local EnemySpacing = require(ReplicatedStorage.Shared.EnemySpacing)
 local Fumikomi = require(ReplicatedStorage.Shared.Fumikomi)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local HonjinBunri = require(ReplicatedStorage.Shared.HonjinBunri)
 local Karada = require(ReplicatedStorage.Shared.Karada)
@@ -323,6 +330,12 @@ type Enemy = {
 	kotaisenHit: boolean?,
 	-- 追跡を絞る部隊の個体の、追跡の様子（追っている・戻っている。とどまっていれば nil）
 	tsuiseki: HonjinBunri.TsuisekiJotai?,
+	-- 部隊のいる地点が自軍の兵站切断の区域か（#101。syncHeitanSetsudan）。切断でなければ nil
+	heitanSetsudan: boolean?,
+	-- 部隊の切断の表示を出す1体か（タグ HeitanSetsudan.TAG を付けている）。nil なら出さない
+	heitanHyoji: boolean?,
+	-- setKotaiSpeed で決めた歩く速さ（増援の速さ）。nil なら種類の速さ（Genin 節の WalkSpeed）
+	kotaiSpeed: number?,
 	-- 斬りの最中なら、その中身（#99。攻撃を始めてから斬る瞬間まで）
 	kiri: Kiri?,
 	-- 単騎の上忍の個体へ斬りかかっているなら、その中身（#102）
@@ -1365,9 +1378,14 @@ local function startKiri(
 	task.delay(def.KiruMa, kiru, enemy, started, kotaisen, onKiru)
 end
 
--- 次に攻撃する時刻。Zensen 節の間隔に、乱数の秒数を足す（個体がそろって振らないように）
-local function nextSwingTime(now: number): number
-	return now + Config.Zensen.AttackInterval + math.random() * Config.Zensen.AttackRandom
+-- 兵站切断の個体（#101）の攻撃の間隔を割る倍率。切断でなければ 1
+local function hayasaOf(enemy: Enemy): number
+	return HeitanSetsudan.hayasaOf(enemy.heitanSetsudan == true)
+end
+
+-- 次に攻撃する時刻。Zensen 節の間隔に、乱数の秒数を足す（個体がそろって振らないように）。兵站切断の個体は攻撃の速さで割る（#101）
+local function nextSwingTime(enemy: Enemy, now: number): number
+	return now + (Config.Zensen.AttackInterval + math.random() * Config.Zensen.AttackRandom) / hayasaOf(enemy)
 end
 
 -- 個体戦で、個体 target に相手の個体の攻撃を当て、体力を amount 減らす（origin は攻撃した個体の位置）。倒した人はいないので、
@@ -1425,13 +1443,13 @@ local function kirikomu(enemy: Enemy, kirikomi: Kirikomi, now: number)
 	if not nextAt then
 		-- 届いたら、間隔の中のばらけた時刻に最初の攻撃をする。相手を替えても、プレイヤーを狙うのをやめて戻っても、前に斬りを
 		-- 始めてから AttackInterval 秒は空ける
-		enemy.nextKirikomi = Kotaisen.saishoOf(now, enemy.lastKiri, math.random())
+		enemy.nextKirikomi = Kotaisen.saishoOf(now, enemy.lastKiri, math.random(), nil, hayasaOf(enemy))
 		return
 	end
 	if now < nextAt then
 		return
 	end
-	enemy.nextKirikomi = nextSwingTime(now)
+	enemy.nextKirikomi = nextSwingTime(enemy, now)
 	enemy.lastKiri = now
 	-- 斬る瞬間に、届く距離で間に壁が無く、正面の扇に相手がいれば当てる（#99。ダメージは攻撃を始めたときの値）
 	local damage = kirikomi.damage
@@ -1497,13 +1515,13 @@ local function semeru(enemy: Enemy, seme: Seme, mato: TankiMato, now: number)
 	if not nextAt then
 		-- 届いたら、間隔の中のばらけた時刻に最初の攻撃をする。個体戦の相手やプレイヤーから回ってきても、前に斬りを始めてから
 		-- AttackInterval 秒は空ける
-		enemy.nextKirikomi = Kotaisen.saishoOf(now, enemy.lastKiri, math.random())
+		enemy.nextKirikomi = Kotaisen.saishoOf(now, enemy.lastKiri, math.random(), nil, hayasaOf(enemy))
 		return
 	end
 	if now < nextAt then
 		return
 	end
-	enemy.nextKirikomi = nextSwingTime(now)
+	enemy.nextKirikomi = nextSwingTime(enemy, now)
 	enemy.lastKiri = now
 	local def = enemy.def
 	local butaiId = enemy.butai :: string
@@ -1620,7 +1638,7 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 	end
 	-- 前に斬りを始めてから AttackCooldown 秒は空ける。個体戦の相手を斬った直後に近づいたプレイヤーへも同じ（#89 の PM判断
 	-- 2026-10-28 17:45。攻撃トークンを持ち、届く距離にいるときだけ確かめるので、トークンの決まりは変えない）
-	if not Kotaisen.kireru(now, enemy.lastKiri, enemy.def.AttackCooldown) then
+	if not Kotaisen.kireru(now, enemy.lastKiri, enemy.def.AttackCooldown / hayasaOf(enemy)) then
 		return
 	end
 	enemy.lastKiri = now
@@ -1643,7 +1661,8 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 		end
 		DamageService.damage(targetPlayer, {
 			origin = origin,
-			power = def.Damage,
+			-- 兵站切断の個体の1撃は下げる（#101）。プレイヤーの防御の軽減は受け口のまま
+			power = def.Damage * HeitanSetsudan.kogekiOf(enemy.heitanSetsudan == true),
 			reaction = def.Reaction,
 		})
 		return true
@@ -2289,10 +2308,11 @@ local function putBack(model: Model)
 	end
 end
 
--- 出していた体を使い終える。反応（Hanno）を止め、毒の煙を消してから、プールへ返す
+-- 出していた体を使い終える。反応（Hanno）を止め、毒の煙と兵站切断の表示を消してから、プールへ返す
 local function recycle(enemy: Enemy)
 	Hanno.forget(enemy.body)
 	removePoisonLook(enemy)
+	CollectionService:RemoveTag(enemy.model, HeitanSetsudan.TAG)
 	putBack(enemy.model)
 end
 
@@ -2548,6 +2568,8 @@ local function spawnEnemy(
 	if reused then
 		-- 前に出ていたときの歩く先を消す
 		Hanno.stopWalking(body)
+		-- 前に出ていたときの歩く速さ（増援の速さ・兵站切断の倍率）を持ち越さない
+		humanoid.WalkSpeed = def.WalkSpeed
 	end
 	if butai then
 		-- 部隊の位置の周り（GeninKotai 節の Spread の円の中）に、戦う相手がいないときに戻る自分の位置を決める
@@ -2847,6 +2869,18 @@ function EnemyService.setButaiOf(model: Model, butaiId: string): boolean
 	return true
 end
 
+-- 個体の歩く速さを当て直す。増援の速さ（kotaiSpeed）か種類の速さに、兵站切断の倍率を1度だけ掛ける（#101）。流している走りの
+-- モーションの再生の速さも合わせ直す
+local function applyKotaiSpeed(enemy: Enemy)
+	local value = (enemy.kotaiSpeed or enemy.def.WalkSpeed) * HeitanSetsudan.idoOf(enemy.heitanSetsudan == true)
+	enemy.humanoid.WalkSpeed = value
+	local rig = rigs[enemy.model]
+	local track = if rig then rig.motion.locomotionTrack else nil
+	if rig and track and rig.motion.locomotion == "Run" then
+		track:AdjustSpeed(Motions.geninRunPlaybackOf(value, Config.GeninMotion.RunSpeed))
+	end
+end
+
 -- 出ている部隊の下忍の個体の歩く速さを speed（スタッド/秒）にする。nil なら種類の速さ（Genin 節の WalkSpeed）に戻す。
 -- #181 の PM判断 2026-10-23 朝: 将へ走る増援の部隊の個体だけ、走る間を増援の部隊の速さ（Zoen 節の Speed）にそろえ、合流したら戻す
 -- （GeninKotaiService が呼ぶ。全下忍は速くしない）。流している走りのモーションの再生の速さも、歩く速さに合わせ直す。
@@ -2856,14 +2890,74 @@ function EnemyService.setKotaiSpeed(model: Model, speed: number?): boolean
 	if not enemy then
 		return false
 	end
-	local value = speed or enemy.def.WalkSpeed
-	enemy.humanoid.WalkSpeed = value
-	local rig = rigs[model]
-	local track = if rig then rig.motion.locomotionTrack else nil
-	if rig and track and rig.motion.locomotion == "Run" then
-		track:AdjustSpeed(Motions.geninRunPlaybackOf(value, Config.GeninMotion.RunSpeed))
-	end
+	enemy.kotaiSpeed = speed
+	applyKotaiSpeed(enemy)
 	return true
+end
+
+-- 部隊の下忍の個体へ兵站切断の状態を写す（#101 の PM判断 2026-11-04 20:49。HeitanSetsudan.luau。HeitanSetsudanService が間隔ごとに呼ぶ。
+-- setsudanOf は部隊 ID を受けて、部隊の位置が自軍の切断の区域かを返す）。同じ部隊の個体は同じ状態で、遠近の切り替えで出し直した個体も
+-- 次の間隔でそろう。倍率は状態から毎回求めるので重ならない。変わった個体だけ歩く速さを当て直す。
+-- 粒と文の表示（タグ HeitanSetsudan.TAG）は部隊ごとに1体だけに付ける（兵の群れ全員に粒を付けない。負荷と、画面が粒で埋まらないため）。
+-- 今の1体が残っていれば替えず（表示が飛ばない）、倒れたか戻って表から消えたら次の間隔で別の1体に付ける
+function EnemyService.syncHeitanSetsudan(setsudanOf: (butaiId: string) -> boolean)
+	local jotai: { [string]: boolean } = {}
+	local hyojiAri: { [string]: boolean } = {}
+	for model, enemy in enemies do
+		local butaiId = enemy.butai
+		local setsudan = false
+		if butaiId then
+			local known = jotai[butaiId]
+			if known == nil then
+				known = setsudanOf(butaiId)
+				jotai[butaiId] = known
+			end
+			setsudan = known :: boolean
+		end
+		if (enemy.heitanSetsudan == true) ~= setsudan then
+			enemy.heitanSetsudan = if setsudan then true else nil
+			applyKotaiSpeed(enemy)
+		end
+		if enemy.heitanHyoji then
+			-- 増援の合流で2体になったら1体に戻す
+			if setsudan and butaiId and not hyojiAri[butaiId] then
+				hyojiAri[butaiId] = true
+			else
+				enemy.heitanHyoji = nil
+				CollectionService:RemoveTag(model, HeitanSetsudan.TAG)
+			end
+		end
+	end
+	for model, enemy in enemies do
+		local butaiId = enemy.butai
+		if butaiId and enemy.heitanSetsudan and not hyojiAri[butaiId] then
+			hyojiAri[butaiId] = true
+			enemy.heitanHyoji = true
+			CollectionService:AddTag(model, HeitanSetsudan.TAG)
+		end
+	end
+end
+
+-- 兵站切断の個体の様子（窓口の DumpHeitanSetsudan。#101）。部隊 ID から引く、出ている個体の数・そのうち切断の数・表示を付けた数・
+-- 切断の個体の歩く速さ
+function EnemyService.heitanSetsudanKotai(): { [string]: { [string]: any } }
+	local list: { [string]: { [string]: any } } = {}
+	for _, enemy in enemies do
+		local butaiId = enemy.butai
+		if butaiId then
+			local item = list[butaiId] or { kotai = 0, setsudan = 0, hyoji = 0 }
+			list[butaiId] = item
+			item.kotai += 1
+			if enemy.heitanSetsudan then
+				item.setsudan += 1
+				item.walkSpeed = math.round(enemy.humanoid.WalkSpeed * 100) / 100
+			end
+			if enemy.heitanHyoji then
+				item.hyoji += 1
+			end
+		end
+	end
+	return list
 end
 
 -- 交戦中の部隊の敵軍の個体が、近くのプレイヤーを狙うかを切り替える（確認用。止めると、個体戦の攻撃が

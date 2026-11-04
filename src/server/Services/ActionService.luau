@@ -344,6 +344,20 @@ local function applyLock(player: Player, action: string?)
 	humanoid.AutoRotate = not (lock and lock.turn)
 end
 
+-- 歩く速さだけを今の能力値に当て直す（行動の途中で能力値の補正が変わったとき。#101 の兵站切断）。歩きを止める行動の間は 0 のままで、
+-- 行動が終わるときに applyLock が今の値を当てる
+function ActionService.refreshWalkSpeed(player: Player)
+	local humanoid = getHumanoid(player)
+	if not humanoid then
+		return
+	end
+	local action = ActionService.current(player)
+	local lock = if action then LOCKS[action] else nil
+	if not (lock and lock.walk) then
+		humanoid.WalkSpeed = PlayerService.getStats(player).WalkSpeed
+	end
+end
+
 local function chainOf(player: Player): KinkyuKaihi.Chain
 	return kaihiChains[player] or KinkyuKaihi.newChain()
 end

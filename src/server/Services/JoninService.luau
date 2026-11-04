@@ -34,6 +34,8 @@
 --   自分が選んだ1人へだけ向く。最後の間隔に攻撃した相手と攻撃してきた上忍は窓口の DumpJonin の joninAite・joninKogekisha
 -- - 部隊を進める間隔ごとに、上忍と首領が自分の軍の支配エリアの中かを確かめ、中なら攻撃と防御を上げる（Jonin.setShihaiArea）。
 --   中かどうかは ShihaiAreaService が setShihaiAreaProvider で渡す関数で引き、関数が無ければ外とみなす
+-- - 同じ間隔に、自軍の兵站切断の区域の中かも確かめ、体力以外の4つを下げる（Jonin.setHeitanSetsudan。#101 の PM判断 2026-11-04 20:49。
+--   ShihaiAreaService が setHeitanSetsudanProvider で渡す関数で引く。倒れた上忍は外にいるものとする）
 -- - 秘計の効果（鬼神化など）の補正は、各秘計の処理が setHikeiHosei で足し外しする
 -- - 上忍と首領ごとに ReplicatedStorage.Jonin の下へキャラクター ID の名前で Configuration を置き、Attribute で
 --   位置（Position。Vector2 の X と Y にワールドの X と Z）・体力（Health・MaxHealth）・軍（Gun）・
@@ -292,6 +294,8 @@ local tankiRidatsuOf: { [string]: Hoshin.TankiRidatsu } = {}
 
 -- 軍と位置を受け、その軍の支配エリアの中かを返す関数（ShihaiAreaService が渡す）
 local shihaiAreaProvider: ((gun: Gun.Gun, position: Jonin.Point) -> boolean)? = nil
+-- 軍と位置を受け、その軍の兵站切断の区域かを返す関数（ShihaiAreaService が渡す。#101）
+local heitanSetsudanProvider: ((gun: Gun.Gun, position: Jonin.Point) -> boolean)? = nil
 
 local defeatedEvent = Instance.new("BindableEvent")
 -- 上忍か首領が倒れたときに、そのキャラクター ID と、倒したプレイヤー（いなければ nil）で発火する。両軍、首領も含む
@@ -502,6 +506,11 @@ end
 -- 軍と位置を受け、その軍の支配エリアの中かを返す関数を登録する
 function JoninService.setShihaiAreaProvider(provider: (gun: Gun.Gun, position: Jonin.Point) -> boolean)
 	shihaiAreaProvider = provider
+end
+
+-- 軍と位置を受け、その軍の兵站切断の区域かを返す関数を登録する（#101）
+function JoninService.setHeitanSetsudanProvider(provider: (gun: Gun.Gun, position: Jonin.Point) -> boolean)
+	heitanSetsudanProvider = provider
 end
 
 -- made（os.clock の時刻）まで無敵にする。nil で解く（#108。はめの無双の判定の終わりまで）
@@ -1440,12 +1449,16 @@ local function follow(dt: number)
 	end
 end
 
--- 上忍と首領が自分の軍の支配エリアの中かを確かめ、変わったら能力値を求め直す。倒れた上忍は外にいるものとする
+-- 上忍と首領が自分の軍の支配エリアの中か、自軍の兵站切断の区域か（#101）を確かめ、変わったら能力値を求め直す。倒れた上忍は外にいるものとする
 local function refreshShihaiArea()
 	local provider = shihaiAreaProvider
+	local setsudanProvider = heitanSetsudanProvider
 	for _, jonin in joninList do
-		local inside = not Jonin.isDefeated(jonin) and provider ~= nil and provider(jonin.gun, jonin.position)
+		local ikiteiru = not Jonin.isDefeated(jonin)
+		local inside = ikiteiru and provider ~= nil and provider(jonin.gun, jonin.position)
 		Jonin.setShihaiArea(jonin, inside)
+		local setsudan = ikiteiru and setsudanProvider ~= nil and setsudanProvider(jonin.gun, jonin.position)
+		Jonin.setHeitanSetsudan(jonin, setsudan)
 	end
 end
 
@@ -1551,6 +1564,7 @@ function JoninService.semeDamageOf(id: string, butaiId: string): number?
 		shiki = butai.shiki,
 		strength = Kotaisen.strengthOf(butai.gun),
 		shihaiArea = ButaiService.shihaiAreaOf(butai),
+		setsudan = ButaiService.heitanSetsudanOf(butai),
 	}, tankiSide(jonin))
 end
 
@@ -1660,6 +1674,7 @@ local function fightTanki(dt: number)
 					shiki = butai.shiki,
 					strength = Config.Kosen.GunStrength[butai.gun],
 					shihaiArea = ButaiService.shihaiAreaOf(butai),
+					setsudan = ButaiService.heitanSetsudanOf(butai),
 					-- ほかの相手と個体どうしで斬り合う兵は、将を削る力に入れない（#102 の PM判断 2026-10-28 13:45）
 					kirikomi = ButaiService.kirikomiOf(butai.id),
 				},
@@ -1735,6 +1750,7 @@ local function fightTsuigeki(dt: number)
 			shiki = butai.shiki,
 			strength = Config.Kosen.GunStrength[butai.gun],
 			shihaiArea = ButaiService.shihaiAreaOf(butai),
+			setsudan = ButaiService.heitanSetsudanOf(butai),
 			kirikomi = ButaiService.kirikomiOf(butaiId),
 		}
 		local damage = Tanki.kaseiDamage(tankiSide(jonin), side, dt, wariai)
@@ -1842,6 +1858,7 @@ local function registerDebugCommands()
 					attackSpeed = round(jonin.stats.AttackSpeed),
 					kihon = Stats.npcBaseOf(jonin.shuryo, jonin.id),
 					shihaiArea = jonin.shihaiArea,
+					heitanSetsudan = if jonin.heitanSetsudan then true else nil,
 					hikeiHosei = if #hikeiHosei > 0 then hikeiHosei else nil,
 					kotai = if kotaiOf[jonin.id] then true else nil,
 					poison = if poison

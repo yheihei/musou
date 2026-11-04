@@ -1308,6 +1308,15 @@ export type ShihaiAreaSection = {
 	Defense: number,
 }
 
+-- 兵站切断（#101）。自軍の孤立した拠点の区域の中の者の、体力以外の能力値の倍率と、プレイヤーと下忍の個体を見回る間隔
+export type HeitanSetsudanSection = {
+	Attack: number,
+	Defense: number,
+	WalkSpeed: number,
+	AttackSpeed: number,
+	Interval: number,
+}
+
 -- 道の障壁（#129 の可逆の試験）。通れる範囲の幅と、壁の大きさ、範囲の外へ出た人と個体を戻す決まり
 export type MichiShohekiSection = {
 	MichiHaba: number,
@@ -1915,6 +1924,7 @@ export type Config = {
 	LabelSentaku: LabelSentakuSection,
 	Appearance: AppearanceSection,
 	ShihaiArea: ShihaiAreaSection,
+	HeitanSetsudan: HeitanSetsudanSection,
 	MichiShoheki: MichiShohekiSection,
 	Shiki: ShikiSection,
 	Hikei: HikeiSection,
@@ -6362,6 +6372,18 @@ local Config: Config = {
 		Push = 1.2, -- 支配エリアの中の部隊の、交戦の押す力の倍率（Kosen.luau の押す力に掛ける）
 		Attack = 1.2, -- 支配エリアの中の上忍と首領の攻撃の倍率
 		Defense = 1.2, -- 支配エリアの中の上忍と首領の防御の倍率
+	},
+
+	-- 兵站切断（#101 の PM判断 2026-11-04 20:49。本人の「兵站が切れた場所で戦っているとHP以外の能力値が0.8倍」「敵も同じ」）。
+	-- 自軍の孤立した拠点の区域（半径は上の ShihaiArea 節の Radius）の中にいるプレイヤー・上忍・首領・部隊の下忍の能力値に1度だけ掛ける。
+	-- 判定と適用の決まりは HeitanSetsudan.luau。体力の最大と今の体力は変えない。下の倍率は Stats の補正の multiply で、
+	-- AttackSpeed は攻撃の速さの倍率（秒数は既存の割る経路でだけ伸びる）。Defense は防御の値の低下で、被ダメージの倍率ではない
+	HeitanSetsudan = {
+		Attack = 0.8,
+		Defense = 0.8,
+		WalkSpeed = 0.8,
+		AttackSpeed = 0.8,
+		Interval = 0.25, -- プレイヤーと部隊の下忍の個体を見回る間隔（秒）。上忍と首領は部隊を進める間隔（Butai 節の MoveInterval）
 	},
 
 	-- 道の障壁（#129 の PM判断 2026-10-21 20:08 の可逆の試験。本人の「そろそろ道以外は通れないようにしてみるか。プレイヤー含め」）。

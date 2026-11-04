@@ -42,6 +42,8 @@
 -- - 大喝で動揺している部隊は、動揺の間だけ士気を下げる（setDoyo。Butai.doyo）。動揺の間は Attribute の Doyo を true にする
 -- - 交戦の押す力には、部隊のいる地点の支配エリアの倍率を掛ける。倍率は ShihaiAreaService が
 --   setShihaiAreaProvider で渡す関数で引き、関数が無ければ 1
+-- - 部隊のいる地点が自軍の兵站切断の区域なら、交戦の押す力と個体の1撃と進む速さを下げる（#101 の PM判断 2026-11-04 20:49。
+--   HeitanSetsudan.luau。ShihaiAreaService が setHeitanSetsudanProvider で渡す関数で引く。兵数と士気は変えない）
 -- - ミニマップに出す部隊の状態（#119。判断は ReplicatedStorage.Shared.ButaiJotai）も Attribute で複製する。
 --   表示名（DisplayName）・状態（Jotai。Shingun・Kosen・Taiki）・
 --   進軍の向き（Muki。北から時計回りの度）・行き先の名前（Ikisaki）と、それが迎え撃つ相手の部隊か（Geigeki）・
@@ -103,6 +105,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
 local KosenKumi = require(ReplicatedStorage.Shared.KosenKumi)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
@@ -182,6 +185,8 @@ local kumiState: KosenKumi.State = KosenKumi.new()
 local shikiProvider: ((Butai.Butai) -> number)? = nil
 -- 部隊の交戦の押す力に掛ける支配エリアの倍率を返す関数（ShihaiAreaService が渡す）
 local shihaiAreaProvider: ((Butai.Butai) -> number)? = nil
+-- 部隊のいる地点が自軍の兵站切断の区域かを返す関数（ShihaiAreaService が渡す。#101）
+local heitanSetsudanProvider: ((Butai.Butai) -> boolean)? = nil
 -- 交戦の計算の損害を出ている個体が受けるときに呼ぶ関数（GeninKotaiService が登録する）
 local kosenLostListeners: { KosenLostListener } = {}
 -- 部隊 ID から、出ている下忍の個体の数と、そのうち個体戦の相手を持つ数を引く関数（GeninKotaiService が登録する）。無ければ 0
@@ -535,6 +540,24 @@ end
 function ButaiService.shihaiAreaOf(butai: Butai.Butai): number
 	local provider = shihaiAreaProvider
 	return if provider then provider(butai) else 1
+end
+
+-- 部隊のいる地点が自軍の兵站切断の区域かを返す関数を登録する（#101）
+function ButaiService.setHeitanSetsudanProvider(provider: (Butai.Butai) -> boolean)
+	heitanSetsudanProvider = provider
+end
+
+-- 部隊のいる地点が自軍の兵站切断の区域か（#101 の PM判断 2026-11-04 20:49）。部隊の位置で決め、交戦の計算の押す力・個体の1撃（Kosen.Side の
+-- setsudan）・進む速さ（idoSpeedOf）・個体の攻撃の間隔と歩く速さ（EnemyService.syncHeitanSetsudan）に1度ずつ使う。関数が無ければ切断でない
+function ButaiService.heitanSetsudanOf(butai: Butai.Butai): boolean
+	local provider = heitanSetsudanProvider
+	return if provider then provider(butai) else false
+end
+
+-- 部隊が目的地へ進む速さ。部隊ごとの速さ（AddSpec の speed。無ければ Butai 節の Speed）に兵站切断の倍率を掛ける（#101）
+function ButaiService.idoSpeedOf(butai: Butai.Butai): number
+	local speed = speedOf[butai.id] or Config.Butai.Speed
+	return speed * HeitanSetsudan.idoOf(ButaiService.heitanSetsudanOf(butai))
 end
 
 -- 部隊 ID の交戦をやめさせる（その部隊の組をすべて外す）。相手の部隊は、ほかの組が残れば交戦を続け、残らなければ交戦して
@@ -1084,6 +1107,7 @@ local function sideOf(butai: Butai.Butai, fraction: number): Kosen.Side
 		shiki = butai.shiki,
 		strength = Config.Kosen.GunStrength[butai.gun],
 		shihaiArea = ButaiService.shihaiAreaOf(butai),
+		setsudan = ButaiService.heitanSetsudanOf(butai),
 		tankiSu = tankiSuOf(butai.id),
 	}
 end
@@ -1382,7 +1406,7 @@ local function tick(dt: number)
 	removeDefeated()
 	matchAll()
 	for _, butai in butaiList do
-		local speed = speedOf[butai.id] or Config.Butai.Speed
+		local speed = ButaiService.idoSpeedOf(butai)
 		if KosenKumi.isKosen(kumiState, butai.id) then
 			continue
 		end
@@ -1459,6 +1483,8 @@ local function describe(butai: Butai.Butai): { [string]: any }
 		kosenAite = if #aiteList > 1 then aiteList else nil,
 		-- 交戦の押す力に掛ける支配エリアの倍率。1 のときは出さない
 		shihaiArea = if shihaiArea ~= 1 then round(shihaiArea) else nil,
+		-- 自軍の兵站切断の区域か（#101）。切断でなければ出さない
+		heitanSetsudan = if ButaiService.heitanSetsudanOf(butai) then true else nil,
 		fukuhei = butai.fukuhei,
 		doyo = butai.doyo,
 		-- 増援の部隊なら合流する上忍（#181）と、部隊ごとの速さ

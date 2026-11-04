@@ -3,7 +3,8 @@
 -- ランチェスター一次則に士気を掛ける形で求める。Roblox の API は使わない。
 --
 -- 1. 前線で刃を交える兵数は前線幅で頭打ちにし、前線の後ろに控える兵も重みを掛けて押す力に数える
---    押す力 = (前線の兵数 + 控えの兵数 × 控えの重み) × 軍の強さ × 支配エリアの倍率 × 士気の補正
+--    押す力 = (前線の兵数 + 控えの兵数 × 控えの重み) × 軍の強さ × 支配エリアの倍率 × 兵站切断の倍率 × 士気の補正
+--    兵站切断の倍率（#101 の PM判断 2026-11-04 20:49）は切断の区域の部隊の 1撃 × 攻撃の頻度（HeitanSetsudan.pushOf）
 -- 2. 士気の補正は相手との士気の差に比例させ、下限と上限で抑える
 --    士気の補正 = 1 + (自分の士気 - 相手の士気) × 士気の効き方
 -- 3. 1秒あたりの損害は、相手の押す力 × 損害の割合。一次則なので自分の兵数には比例しない
@@ -38,6 +39,7 @@
 
 local Config = require("./Config")
 local Gun = require("./Gun")
+local HeitanSetsudan = require("./HeitanSetsudan")
 local Stats = require("./Stats")
 
 export type Params = Config.KosenSection
@@ -53,6 +55,8 @@ export type Side = {
 	strength: number?,
 	-- 支配エリアの倍率。無ければ 1
 	shihaiArea: number?,
+	-- 部隊のいる地点が自軍の兵站切断の区域か（#101）。押す力（HeitanSetsudan.pushOf）と個体の1撃（kogekiOf）に掛かる。無ければ切断でない
+	setsudan: boolean?,
 	-- 同じ間隔にこの部隊が削る単騎の上忍の数（#102 の PM判断 2026-10-28 11:45。上の wariaiOf）。senjoPush だけが見る。無ければ 0
 	tankiSu: number?,
 	-- 兵数のうち、個体戦の担当の兵の数（出ている下忍の個体のうち、個体戦の相手を持つか単騎の上忍の個体へ斬りかかるもの。
@@ -151,6 +155,7 @@ function Kosen.push(side: Side, opponent: Side, params: Params?): number
 	return (zensen + reserve * p.ReserveWeight)
 		* (side.strength or 1)
 		* (side.shihaiArea or 1)
+		* HeitanSetsudan.pushOf(side.setsudan == true)
 		* Kosen.shikiHosei(side.shiki, opponent.shiki, p)
 end
 

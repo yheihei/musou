@@ -163,7 +163,10 @@
 --   2026-10-22 09:45。迂回路が無ければ JoninService が戻る位置を、今いる側から行ける拠点かとどまる位置に替える）。
 --   飛んでも倒れてもいない個体が範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻し、データの位置も合わせる。
 --   戻す点がその個体の軍を止める落石の岩の並びの中なら、戻す前にいた側の岩の外へ寄せる
+-- - 兵站切断（#101 の PM判断 2026-11-04 20:49。決まりは HeitanSetsudan.luau）は Jonin.setHeitanSetsudan が能力値に足す。個体は判断ごとに
+--   歩く速さと表示のタグを合わせ（syncHeitanSetsudan）、出している型は始めた時の攻撃の速さのまま次の型から変わる
 
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -177,6 +180,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hamari = require(ReplicatedStorage.Shared.Hamari)
+local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local Hirumi = require(ReplicatedStorage.Shared.Hirumi)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
@@ -329,6 +333,8 @@ type Kotai = {
 	body: Hanno.Body,
 	-- 倒れて消えるのを待っているか
 	dying: boolean,
+	-- 兵站切断の表示のタグ（HeitanSetsudan.TAG）を付けているか（#101）
+	heitanSetsudan: boolean?,
 	-- プレイヤーへの当たりの音を最後に鳴らした時刻（os.clock。KataOto.luau）
 	atariOtoAt: number,
 	-- 体力バーに出している残りの割合
@@ -2055,8 +2061,35 @@ end
 
 -- 出ている個体の位置をデータへ写し、相手と戦う。戦う相手がいなければ、戻る位置から離れていたら歩いて戻る。
 -- 体力と毒の見た目もデータに合わせる
+-- 上忍と首領の能力値の兵站切断（#101 の PM判断 2026-11-04 20:49。Jonin.setHeitanSetsudan）を個体に写す。表示のタグを付け外しし、
+-- 歩く速さを今の能力値に合わせる（出した時と隙の後ずさりの終わりにしか当てていないので。後ずさりの間は Fukuhei 節の速さのまま、
+-- 終わりに yameAtozusari が今の能力値を当てる）。走りのモーションの再生の速さも合わせ直す。攻撃と防御と攻撃の速さは個体が
+-- 使うときに jonin.stats から読み、出している型のタイムラインは始めた時の速さのまま（次の型から変わる）
+local function syncHeitanSetsudan(kotai: Kotai, jonin: Jonin.Jonin)
+	if (kotai.heitanSetsudan == true) ~= jonin.heitanSetsudan then
+		kotai.heitanSetsudan = jonin.heitanSetsudan
+		if jonin.heitanSetsudan then
+			CollectionService:AddTag(kotai.model, HeitanSetsudan.TAG)
+		else
+			CollectionService:RemoveTag(kotai.model, HeitanSetsudan.TAG)
+		end
+	end
+	local humanoid = kotai.humanoid
+	-- WalkSpeed は float で持つので差で比べる
+	if not kotai.atozusari and math.abs(humanoid.WalkSpeed - jonin.stats.WalkSpeed) > 0.01 then
+		humanoid.WalkSpeed = jonin.stats.WalkSpeed
+		local ido = kotai.ido
+		local track = if ido and ido.item == "Run" then ido.track else nil
+		if track then
+			local runSpeed = Config.Appearance.BoneKotaiIdo.RunSpeed
+			track:AdjustSpeed(Motions.geninRunPlaybackOf(jonin.stats.WalkSpeed, runSpeed))
+		end
+	end
+end
+
 local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	syncHealth(kotai, jonin)
+	syncHeitanSetsudan(kotai, jonin)
 	hamariWoSusumeru(kotai, now)
 	hamariDeOkiru(kotai, now)
 	if JoninService.isPoisoned(kotai.id) then

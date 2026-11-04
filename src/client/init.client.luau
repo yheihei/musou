@@ -57,6 +57,7 @@ local HibanaController = require(Controllers:WaitForChild("HibanaController"))
 local KameraYureController = require(Controllers:WaitForChild("KameraYureController"))
 local KintonController = require(Controllers:WaitForChild("KintonController"))
 local TemaeTomeiController = require(Controllers:WaitForChild("TemaeTomeiController"))
+local HeitanSetsudanController = require(Controllers:WaitForChild("HeitanSetsudanController"))
 
 -- 入室直後の PartyState と特技と秘計の熟練度の記録を受け取るため、画面より先に始める
 PartyClient.start()
@@ -135,6 +136,8 @@ HibanaController.start()
 KameraYureController.start()
 -- カメラのすぐ手前の下忍を自分の画面でだけ薄くする（TemaeTomei.luau）
 TemaeTomeiController.start()
+-- 兵站切断の体の足元の沈んだ色と下へ落ちる粒と短い文を自分の画面で出す（#101。判定はサーバーだけが決める）
+HeitanSetsudanController.start()
 -- 効果音を先に読み込み、最初に鳴らすときの遅れを無くす
 task.spawn(SoundPlayer.preload)
 -- 倒れるモーションを先に読み込む。読み込む前は、最初に倒したときに約 0.3 秒だけ基本の姿（両腕を広げて立つ姿）が見える（#142）
