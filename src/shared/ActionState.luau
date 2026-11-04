@@ -170,6 +170,17 @@ function ActionState.interrupt(action: string, now: number, timeline: Timeline):
 	return start(action, timeline, now)
 end
 
+-- 今の行動が action の最中で、時刻 now に timeline で始め直すより遅く終わるなら、その終わりの時刻。そうでなければ nil。
+-- 連続の型（#108）で次の判定まで延ばしたのけぞりを、別の当たりののけぞり直しで縮めないために見る
+function ActionState.nobashitaOwari(state: State, action: string, now: number, timeline: Timeline): number?
+	local ima = state.timeline
+	if state.action ~= action or not ima then
+		return nil
+	end
+	local owari = state.startedAt + ActionState.duration(ima)
+	return if owari > now + ActionState.duration(timeline) then owari else nil
+end
+
 -- 被弾などで今の行動を捨てて action を始めた状態を返す。先行入力が keep なら捨てずに持ち越し、期限（bufferedAt）は変えない。
 -- 持ち越した先行入力は、入力したときの行動の受付が始まっていた時刻（持ち越し済みならその時刻のまま）を過ぎたら、
 -- action の受付の前でも始める（step）。先行入力がほかの行動なら interrupt と同じに捨てる。引数の状態は書き換えない

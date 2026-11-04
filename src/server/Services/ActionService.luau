@@ -546,23 +546,6 @@ function ActionService.isGuardHeld(player: Player): boolean
 	return guardHeld[player] == true
 end
 
--- 被弾の反応の行動を、今の行動と先行入力を捨てて始める。ガードを押したまま正面で受け直した（ガードかガードで受けた硬直の
--- 最中からガードで受けた硬直を始める）ときだけ、先行入力の緊急回避は捨てずに持ち越す（#56 の PM判断 2026-10-27 15:48）
-function ActionService.interrupt(player: Player, action: string)
-	local timeline = REACTIONS[action]
-	local machine = machines[player]
-	if not machine or not timeline or not getHumanoid(player) then
-		return
-	end
-	local t = ActionService.now()
-	if KinkyuKaihi.isUkenaoshi(machine.action, action, guardHeld[player] == true) then
-		machines[player] = ActionState.interruptKeeping(machine, action, t, timeline, Actions.KinkyuKaihi)
-	else
-		machines[player] = ActionState.interrupt(action, t, timeline)
-	end
-	onStarted(player, action, t, timeline)
-end
-
 -- 時刻 hajime に始めた被弾の反応 action の最中なら、終わりを時刻 made にする。行動を始め直さないのでモーションは流し直さず、終わりの姿のまま待つ。
 -- 今の反応の終わりの時刻を返す。今の反応でなければ nil
 local function hannoOwari(player: Player, action: string, hajime: number, made: number): number?
@@ -579,6 +562,28 @@ local function hannoOwari(player: Player, action: string, hajime: number, made: 
 	next.timeline = kaeta
 	machines[player] = next
 	return made
+end
+
+-- 被弾の反応の行動を、今の行動と先行入力を捨てて始める。ガードを押したまま正面で受け直した（ガードかガードで受けた硬直の
+-- 最中からガードで受けた硬直を始める）ときだけ、先行入力の緊急回避は捨てずに持ち越す（#56 の PM判断 2026-10-27 15:48）
+function ActionService.interrupt(player: Player, action: string)
+	local timeline = REACTIONS[action]
+	local machine = machines[player]
+	if not machine or not timeline or not getHumanoid(player) then
+		return
+	end
+	local t = ActionService.now()
+	-- 連続の型で次の判定まで延ばしたのけぞりは、別の当たりでのけぞり直しても縮めない（捕まえが切れて歩いて抜ける。#108）
+	local nobashita = if action == "Flinch" then ActionState.nobashitaOwari(machine, action, t, timeline) else nil
+	if KinkyuKaihi.isUkenaoshi(machine.action, action, guardHeld[player] == true) then
+		machines[player] = ActionState.interruptKeeping(machine, action, t, timeline, Actions.KinkyuKaihi)
+	else
+		machines[player] = ActionState.interrupt(action, t, timeline)
+	end
+	if nobashita then
+		hannoOwari(player, action, t, nobashita)
+	end
+	onStarted(player, action, t, timeline)
 end
 
 -- 時刻 hajime に始めた被弾の反応 action の最中なら、終わりを時刻 made まで延ばす（短くはしない）。吹き飛ばす当たりで飛んでいる間に明けないように

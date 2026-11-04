@@ -1289,3 +1289,25 @@ test(
 		end
 	end
 )
+
+test(
+	"延ばしたのけぞりの終わりは、始め直しより遅いときだけ返す（#108 の連続の型）",
+	function()
+		local flinch = ActionState.interrupt("Flinch", 10, HIRUMI)
+		-- 延ばしていないのけぞりは、始め直した方が遅く終わる
+		expect(ActionState.nobashitaOwari(flinch, "Flinch", 10.1, HIRUMI)).toBe(nil)
+		expect(ActionState.nobashitaOwari(flinch, "Flinch", 10, HIRUMI)).toBe(nil)
+		-- 次の判定まで 1.05 秒に延ばした。途中で別の当たりを受けても、始めから 1.05 秒より縮めない
+		local nobashita = table.clone(flinch)
+		local timeline = table.clone(HIRUMI)
+		timeline.Recovery = 1.05
+		timeline.CancelFrom = 1.05
+		nobashita.timeline = timeline
+		expect(ActionState.nobashitaOwari(nobashita, "Flinch", 10.2, HIRUMI)).toBe(11.05)
+		-- 始め直した方が遅ければ見ない
+		expect(ActionState.nobashitaOwari(nobashita, "Flinch", 10.9, HIRUMI)).toBe(nil)
+		-- ほかの行動と待機は見ない
+		expect(ActionState.nobashitaOwari(nobashita, "Down", 10.2, HIRUMI)).toBe(nil)
+		expect(ActionState.nobashitaOwari(ActionState.new(), "Flinch", 10.2, HIRUMI)).toBe(nil)
+	end
+)
