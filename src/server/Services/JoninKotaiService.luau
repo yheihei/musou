@@ -758,6 +758,11 @@ local function cancelRun(kotai: Kotai, now: number)
 	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
 	kotai.model:SetAttribute(Kusari.AT, nil)
 	kotai.model:SetAttribute(KATA_OWARI_ATTRIBUTE, nil)
+	-- 打つ前にやめたら判定の時刻も消す（打たない時刻に顔が前を向かない）。打った後は顔の戻りのために残す
+	local hantei = kotai.model:GetAttribute(KATA_HANTEI_ATTRIBUTE)
+	if type(hantei) == "number" and workspace:GetServerTimeNow() < hantei then
+		kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, nil)
+	end
 	if run.musou then
 		JoninService.setMuteki(kotai.id, nil)
 	end
@@ -1698,8 +1703,13 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 	kataNageWo(kotai, run)
 	kusariWo(kotai, entry, jonin.stats.AttackSpeed, true)
 	run.track = playMotion(kotai, entry.id, duration, timeline)
-	for _, at in KogekiYotei.timesOf(timeline) do
+	local times = KogekiYotei.timesOf(timeline)
+	for _, at in times do
 		task.delay(at, swing, kotai, run)
+	end
+	-- 見た目だけの型でも棍棒は地面へ届くので接地音を鳴らす（#138）
+	if entry.def.Settchi then
+		task.delay(times[1], tatakiOto, kotai, run)
 	end
 end
 
@@ -2155,8 +2165,11 @@ local function semeAtaru(kotai: Kotai, butaiId: string, origin: Vector3, model: 
 		kotai.lastAttacker = model
 		kotai.lastAttackedAt = now
 	end
-	Vfx.hit(kotai.model)
-	playHitSound(kotai.root.Position)
+	-- 無敵の間（無双の予兆から判定の終わりまで）は減らないので、光と音も出さない。プレイヤーの攻撃と同じ
+	if not JoninService.isMuteki(kotai.id) then
+		Vfx.hit(kotai.model)
+		playHitSound(kotai.root.Position)
+	end
 	JoninService.damage(kotai.id, power, nil, { reaction = "Flinch", origin = origin, force = 0, dakeIfBusy = true })
 	return true
 end
