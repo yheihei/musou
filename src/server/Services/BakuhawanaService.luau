@@ -149,7 +149,13 @@ local function explode(kyotenId: string, trap: Trap)
 		then
 			-- 個体として出ていれば、拠点の中心から吹き飛ぶ。倒した上忍と首領は、受け口が発動者の撃破数に数える
 			local hit = if center
-				then { reaction = "Knockback" :: Config.Reaction, origin = center, force = Config.Bakuhawana.Knockback }
+				then {
+					reaction = "Knockback" :: Config.Reaction,
+					origin = center,
+					force = Config.Bakuhawana.Knockback,
+					-- 秘計の当たり（敵のガードで防がない案。Config.luau の TekiGuard 節の Fusegu。#108）
+					kogeki = "Hikei",
+				}
 				else nil
 			JoninService.damage(jonin.id, power, attacker, hit)
 		end

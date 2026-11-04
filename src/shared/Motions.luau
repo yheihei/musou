@@ -1078,6 +1078,13 @@ function Motions.ownKataOf(characterId: string, kataId: string, body: Body?): Ow
 	return if list then list[kataId] else nil
 end
 
+-- 敵のガードの構え（#108 の PM判断 2026-11-04 20:48）で、上忍か首領 characterId の体 body（省くと R15）に流すモーションと区間。
+-- プレイヤーのガードの項目を、キャラクターの武器種（無ければ KATA_BUKISHU）から引いて流用する。ID が 0 の体は nil（流さない）
+function Motions.kamaeOf(characterId: string, body: Body?): (string?, MeshySource?)
+	local bukishu = kataBukishuOf(characterId)
+	return Motions.contentOf(Motions.actionOf(bukishu, "Guard", nil, body)), Motions.sourceOf(bukishu, "Guard")
+end
+
 -- 上忍か首領の体 body（省くと R15）の型で再生するモーションの ID。キャラクターごとの型（ownKataOf）があればその ID、
 -- 無ければキャラクターの武器種（無ければ KATA_BUKISHU）の行動の項目から、型の行動と段で引く。項目の無い型は 0
 function Motions.forKata(characterId: string, kataId: string, body: Body?): number

@@ -18,7 +18,9 @@
 -- - 攻撃を当てる相手は、敵軍の下忍の個体と窓口で出した敵（EnemyService）と、敵軍の上忍・首領の個体（JoninKotaiService）。
 --   味方軍の下忍・上忍・首領の個体とほかのプレイヤーには当てない（どちらも getTargets に敵軍を渡して引く）
 -- - 与ダメージは Stats.damage（技の倍率 × 攻撃）。下忍の個体はまだ防御を持たない。
---   上忍と首領は被ダメージの受け口（JoninService.damage）が防御で軽減し、倒したら撃破数に数える
+--   上忍と首領は被ダメージの受け口（JoninService.damage）が防御で軽減し、倒したら撃破数に数える。敵軍の個体が構えの正面で防いだら
+--   （#108 の PM判断 2026-11-04 20:48）0 が返るので、当たらなかったものとして扱う（奥義ゲージ・当たりの音・火花・カメラの揺れ・毒を出さない）。
+--   防げるかは当たりの種類（Style の kogeki。Config.luau の TekiGuard 節の Fusegu）で決まる
 -- - 奥義はキャラクター定義の ougi から、registerOugi で登録した中身と Config.luau の Ougi 節の技を引く。
 --   ストックを1本使い、発動中は無敵（Damage.luau が行動から判定する）。奥義の命中では奥義ゲージは溜まらない
 -- - 奥義は、地上ののけぞりとガードで受けた硬直の最中にも割り込んで出せる。ダウンと起き上がりの最中と、倒れた体
@@ -127,6 +129,8 @@ type Style = {
 	onHit: OnHit?,
 	saigoShime: boolean?,
 	joninHanno: ((player: Player, id: string, reaction: Config.Reaction) -> Config.Reaction)?,
+	-- 当たりの種類（敵のガードで防げるかを決める。#108）
+	kogeki: string,
 }
 
 -- 判定1つの結果を知らせる関数（負荷の記録の間だけ KotaiFukaService が登録する。#76）。waza は技（Attack・ChargeKogeki・
@@ -186,8 +190,14 @@ end
 local POISON_COLOR = Color3.fromRGB(150, 230, 90)
 local MUTODORI_COLOR = Color3.fromRGB(220, 235, 255)
 
-local SLASH: Style = { draw = colored(Color3.fromRGB(255, 230, 150)), gauge = true, sound = "Swing" }
-local CHARGE_KOGEKI: Style = { draw = colored(Color3.fromRGB(120, 200, 255)), gauge = true, sound = "ChargeKogeki" }
+local SLASH: Style =
+	{ draw = colored(Color3.fromRGB(255, 230, 150)), gauge = true, sound = "Swing", kogeki = Actions.Attack }
+local CHARGE_KOGEKI: Style = {
+	draw = colored(Color3.fromRGB(120, 200, 255)),
+	gauge = true,
+	sound = "ChargeKogeki",
+	kogeki = Actions.ChargeKogeki,
+}
 
 -- ガードカウンター（#56）の仮エフェクトの色
 local GUARD_COUNTER_COLOR = Color3.fromRGB(255, 250, 225)
@@ -213,6 +223,7 @@ local GUARD_COUNTER: Style = {
 	end,
 	gauge = true,
 	sound = "Swing",
+	kogeki = GuardCounter.ACTION,
 	onHit = function(player: Player, _model: Model)
 		local kekka = counterKekka[player]
 		if kekka then
@@ -346,6 +357,7 @@ local function hitOne(
 		oshi = if oshiYuko then hit.Oshi else nil,
 		tsuranuku = hit.Tsuranuku,
 		futtobi = hit.Futtobi,
+		kogeki = style.kogeki,
 	}
 	local landed
 	local killed = false
@@ -766,6 +778,7 @@ local function registerActions()
 					sound = if hatsudo then nil else "Ougi",
 					onHit = entry.onHit,
 					saigoShime = entry.saigoShime,
+					kogeki = Actions.Ougi,
 				}, Actions.Ougi)
 				if entry.perform then
 					entry.perform(player, t, timeline)

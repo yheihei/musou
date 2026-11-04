@@ -1,0 +1,139 @@
+--!strict
+-- 敵軍の上忍と首領の個体のガード（#108 の PM判断 2026-11-04 20:48、本人「敵もガード」「上忍 < 名前あり武将 < 首領」「下忍はガードしない」）。
+-- 構えを出し入れするのは JoninKotaiService で、ここは階級・機会・抽選・構えの時刻・防ぐかの判断だけを決める。
+-- 数値は Config.luau の TekiGuard 節。時刻は引数で受け取り、Roblox の API は使わない。味方軍の NPC と下忍はガードしない。
+--
+-- - 階級は名前の文字列で決めない。役目（首領か）と Config の明示の表（Namae）で、一般 < 名前あり < 首領
+-- - 抽選は、目視できる攻撃の機会（プレイヤーの攻撃の段の開始）ごとに1回。毎フレームや1命中ごとに引き直さない。届く距離の中で、
+--   相手が自分の正面にいて、相手の攻撃がこちらへ向いているときだけ機会になる。外れたらその機会では構えない
+-- - 当たったら、反応の猶予（Hanno 秒）の後に構え、Keizoku 秒で解く。解いてから Kankaku 秒は引かない（無限ガードにしない）。
+--   構えられないとき（型の最中・後隙・のけぞり・ダウン・はめの用意など）に構えないのは呼ぶ側が見る
+-- - 構えの間に正面（Kakudo 度。Guard.isFront）から来た、防げる種類の当たり（Fusegu。奥義と秘計は防がない案）を防ぐ。
+--   移動しても次の当たりは今の位置と向きで測り直す。正面以外は今までどおり被弾する
+-- - 関数は状態を書き換えず、新しい状態を返す
+
+local Config = require("./Config")
+local Guard = require("./Guard")
+
+export type Params = Config.TekiGuardSection
+
+-- 階級。Ippan は一般の上忍、Namae は名前あり武将、Shuryo は首領
+export type Kaikyu = "Ippan" | "Namae" | "Shuryo"
+
+-- 抽選の結果。Ataru は構える予定にした、Hazure はこの機会では構えない、Mada は構えの途中か間隔の中で引かなかった
+export type Kuji = "Ataru" | "Hazure" | "Mada"
+
+export type Jotai = {
+	-- 反応の猶予の間なら、構える時刻
+	yoteiAt: number?,
+	-- 構えの間なら、始めた時刻と解く時刻
+	kamaeAt: number?,
+	kamaeMade: number?,
+	-- 次に引ける時刻
+	tsugiAt: number,
+}
+
+local TekiGuard = {}
+
+function TekiGuard.new(): Jotai
+	return { yoteiAt = nil, kamaeAt = nil, kamaeMade = nil, tsugiAt = -math.huge }
+end
+
+-- キャラクター id の階級。shuryo は役目（首領か）
+function TekiGuard.kaikyuOf(params: Params, id: string, shuryo: boolean): Kaikyu
+	if shuryo then
+		return "Shuryo"
+	end
+	return if params.Namae[id] then "Namae" else "Ippan"
+end
+
+-- 種類 kogeki（Attack・ChargeKogeki・GuardCounter・Ougi・Hikei）の当たりを防げるか。種類の無い当たり（毒・データの戦い・下忍の斬り）は防がない
+function TekiGuard.fusegeru(params: Params, kogeki: string?): boolean
+	return kogeki ~= nil and params.Fusegu[kogeki] == true
+end
+
+-- 攻撃の段 timeline の届く距離（判定の形の一番遠い所に前進量を足す）。判定が無ければ 0
+function TekiGuard.todokuOf(timeline: Config.ActionTimeline): number
+	local far = 0
+	for _, hit in timeline.Hits or {} do
+		local shape = hit.Shape
+		far = math.max(far, shape.Range or 0, shape.Radius or 0, shape.Length or 0)
+	end
+	return if far > 0 then far + timeline.Advance else 0
+end
+
+-- 目視できる攻撃の機会か。position と facing は受ける側の位置と向き、aite と aiteMuki は攻撃する相手の位置と攻撃の向き、todoku は届く距離
+function TekiGuard.kikai(
+	params: Params,
+	position: vector,
+	facing: vector,
+	aite: vector,
+	aiteMuki: vector,
+	todoku: number
+): boolean
+	local dx, dz = aite.x - position.x, aite.z - position.z
+	if dx * dx + dz * dz > todoku * todoku then
+		return false
+	end
+	return Guard.isFront(position, facing, aite, params.Kakudo)
+		and Guard.isFront(aite, aiteMuki, position, params.MukiKakudo)
+end
+
+-- 構えの間か
+function TekiGuard.kamaeChu(jotai: Jotai, now: number): boolean
+	local made = jotai.kamaeMade
+	return made ~= nil and now < made
+end
+
+-- 反応の猶予の間か、構えの間か（型を選ばず、歩かない）
+function TekiGuard.ugokanai(jotai: Jotai, now: number): boolean
+	return jotai.yoteiAt ~= nil or TekiGuard.kamaeChu(jotai, now)
+end
+
+-- 時刻 now の機会に、開始率 ritsu で引く。roll は 0 以上 1 未満の乱数
+function TekiGuard.hiku(jotai: Jotai, now: number, ritsu: number, roll: number, hanno: number): (Jotai, Kuji)
+	if TekiGuard.ugokanai(jotai, now) or now < jotai.tsugiAt then
+		return jotai, "Mada"
+	end
+	if roll >= ritsu then
+		return jotai, "Hazure"
+	end
+	local tsugi = table.clone(jotai)
+	tsugi.yoteiAt = now + hanno
+	return tsugi, "Ataru"
+end
+
+-- 時刻 now に byo 秒の構えを始めた状態
+function TekiGuard.kamaeru(jotai: Jotai, now: number, byo: number): Jotai
+	local tsugi = table.clone(jotai)
+	tsugi.yoteiAt = nil
+	tsugi.kamaeAt = now
+	tsugi.kamaeMade = now + byo
+	return tsugi
+end
+
+-- 時刻 now に構えを解いた状態。構えていたら kankaku 秒は引かない（反応の猶予の間に解いたら間隔を空けない）
+function TekiGuard.yameru(jotai: Jotai, now: number, kankaku: number): Jotai
+	local tsugi = table.clone(jotai)
+	if tsugi.kamaeMade ~= nil then
+		tsugi.tsugiAt = now + kankaku
+	end
+	tsugi.yoteiAt = nil
+	tsugi.kamaeAt = nil
+	tsugi.kamaeMade = nil
+	return tsugi
+end
+
+-- 時刻 now の構えで、攻撃元 origin からの当たりを正面で防ぐか
+function TekiGuard.fusegu(
+	params: Params,
+	jotai: Jotai,
+	now: number,
+	position: vector,
+	facing: vector,
+	origin: vector
+): boolean
+	return TekiGuard.kamaeChu(jotai, now) and Guard.isFront(position, facing, origin, params.Kakudo)
+end
+
+return TekiGuard

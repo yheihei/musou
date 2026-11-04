@@ -1929,6 +1929,18 @@ local SNAPSHOT = {
 		Jonin = { Byo = 0.3, Gendo = 1.5, Taisei = 2, Tsunagi = 1, Kaeshi = 0.3 },
 		Shuryo = { Byo = 0.25, Gendo = 0.8, Taisei = 3, Tsunagi = 1.5, Kaeshi = 0.1 },
 	},
+	TekiGuard = {
+		Ritsu = { Ippan = 0.15, Namae = 0.45, Shuryo = 0.65 },
+		Namae = { Karma = true, Aun = true },
+		Hanno = 0.1,
+		Keizoku = 1.2,
+		Kankaku = 0.6,
+		Kakudo = 140,
+		MukiKakudo = 180,
+		TodokuYoyu = 2,
+		TodokuJoshi = 20,
+		Fusegu = { Attack = true, ChargeKogeki = true, GuardCounter = false, Ougi = false, Hikei = false },
+	},
 	EnemyAI = {
 		AggroRange = 80,
 		AITickInterval = 0.25,

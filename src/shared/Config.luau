@@ -785,6 +785,26 @@ export type HirumiSection = {
 	Shuryo: HirumiDef,
 }
 
+-- 敵軍の上忍と首領の個体のガード（#108 の PM判断 2026-11-04 20:48）。決め方は TekiGuard.luau
+export type TekiGuardSection = {
+	-- 目視できる攻撃の機会ごとの開始率（階級ごと）
+	Ritsu: { Ippan: number, Namae: number, Shuryo: number },
+	-- 名前あり武将のキャラクター ID（首領は役目で決めるので入れない）
+	Namae: { [string]: boolean },
+	-- 当たってから構えるまでの反応の猶予（秒）、構えの継続の上限（秒）、解いてから次に引けるまでの間隔（秒）
+	Hanno: number,
+	Keizoku: number,
+	Kankaku: number,
+	-- 正面の角度（度）と、攻撃がこちらへ向いているとみなす角度（度）
+	Kakudo: number,
+	MukiKakudo: number,
+	-- 届く距離に足す余裕と、機会にする距離の上限（スタッド）
+	TodokuYoyu: number,
+	TodokuJoshi: number,
+	-- 防げる当たりの種類（Attack・ChargeKogeki・GuardCounter・Ougi・Hikei）
+	Fusegu: { [string]: boolean },
+}
+
 -- 下忍の体（実体化圏の両軍の下忍の個体と、窓口で出した敵）の動き
 export type EnemyAISection = {
 	AggroRange: number,
@@ -1911,6 +1931,7 @@ export type Config = {
 	EnemyReaction: EnemyReactionSection,
 	MusouFuttobi: MusouFuttobiSection,
 	Hirumi: HirumiSection,
+	TekiGuard: TekiGuardSection,
 	EnemyAI: EnemyAISection,
 	KogekiToken: KogekiTokenSection,
 	CameraView: CameraViewSection,
@@ -4813,6 +4834,25 @@ local Config: Config = {
 			Tsunagi = 1.5,
 			Kaeshi = 0.1,
 		},
+	},
+
+	-- 敵軍の上忍と首領の個体のガード（#108 の PM判断 2026-11-04 20:48。率は PM の仮案で、秒は開発の仮の値）。プレイヤーの攻撃の段の開始ごとに
+	-- 1回引き、当たったら Hanno 秒の後に構えて、正面の当たりを被ダメージ 0・反応なしで防ぎ、Guard 節の Oshi で押し戻される。
+	-- 構えの間は型を選ばず歩かないので、回り込みと、型の後隙で崩せる。Keizoku 秒で解き、Kankaku 秒は引かない（無限ガードにしない）。
+	-- Hanno より発生の早い段（手裏剣の1段目は 0.05 秒）の最初の当たりは防げない（完全反応にしない）。名前は階級の判定に使わず、
+	-- Namae の表と役目（首領か）で決める。Fusegu は防げる当たりの種類で、奥義と秘計は防がない（爽快感の軸の案。可逆なのでここで切り替える）。
+	-- 反撃（GuardCounter）も防がない（防いだときの反応の間隔 CombatService の joninHanno を数え直していない）
+	TekiGuard = {
+		Ritsu = { Ippan = 0.15, Namae = 0.45, Shuryo = 0.65 },
+		Namae = { Karma = true, Aun = true },
+		Hanno = 0.1,
+		Keizoku = 1.2,
+		Kankaku = 0.6,
+		Kakudo = 140,
+		MukiKakudo = 180,
+		TodokuYoyu = 2,
+		TodokuJoshi = 20,
+		Fusegu = { Attack = true, ChargeKogeki = true, GuardCounter = false, Ougi = false, Hikei = false },
 	},
 
 	-- 下忍の体（実体化圏の両軍の下忍の個体と、窓口で出した敵）の動き。敵軍の体は近くのプレイヤーへ近づいて攻撃する。

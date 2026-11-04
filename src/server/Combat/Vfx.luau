@@ -103,6 +103,13 @@ local FUNBARI_SHIN = 1.2
 local FUNBARI_SHIN_NOKORI = 0.06
 local FUNBARI_NAME = "Funbari"
 local FUNBARI_LIFETIME = 0.2
+-- 敵のガードで防いだ見た目（#108）。攻撃元を向いた輪の色と厚み、始めと広がった後の直径、体の縁から外へ出す距離、秒
+local TEKI_GUARD_COLOR = Color3.fromRGB(185, 225, 255)
+local TEKI_GUARD_THICKNESS = 0.15
+local TEKI_GUARD_HAJIME = 2
+local TEKI_GUARD_HIROGARI = 5
+local TEKI_GUARD_OUT = 0.3
+local TEKI_GUARD_LIFETIME = 0.18
 -- 投げた手裏剣（#49）。クライアントが写す武器のモデルの ID
 local SHURIKEN_BUKI = "Shuriken"
 -- 炎の塊の数と色
@@ -903,6 +910,28 @@ function Vfx.funbari(feet: Vector3, chest: Vector3, toward: Vector3, radius: num
 	local iro = { FUNBARI_COLOR.R * 255, FUNBARI_COLOR.G * 255, FUNBARI_COLOR.B * 255 }
 	hikari(container, Enum.PartType.Ball, Vector3.one * FUNBARI_SHIN, CFrame.new(position), iro, 0, FUNBARI_SHIN_NOKORI)
 	container.Parent = workspace
+end
+
+-- 敵のガードで防いだ見た目（#108 の PM判断 2026-11-04 20:48）。胸 chest から攻撃元の側 toward（水平の単位ベクトル）の体の縁に、攻撃元を向いた青白い輪を
+-- 広げながら消す（踏ん張りの足元の琥珀の輪と見分ける。当たった白い光と命中の火花は出さない）。見た目だけで、当たり判定は持たない
+function Vfx.tekiGuard(chest: Vector3, toward: Vector3, radius: number)
+	local flat = Vector3.new(toward.X, 0, toward.Z)
+	if flat.Magnitude < 1e-6 then
+		return
+	end
+	local position = chest + flat.Unit * (radius + TEKI_GUARD_OUT)
+	local ring = Instance.new("Part")
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(TEKI_GUARD_THICKNESS, TEKI_GUARD_HAJIME, TEKI_GUARD_HAJIME)
+	-- 円柱の軸（X）を攻撃元の方へ向ける
+	ring.CFrame = CFrame.lookAt(position, position + flat.Unit) * CFrame.Angles(0, math.rad(90), 0)
+	ring.Color = TEKI_GUARD_COLOR
+	ring.CastShadow = false
+	flash(ring, TEKI_GUARD_LIFETIME)
+	TweenService:Create(ring, TweenInfo.new(TEKI_GUARD_LIFETIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(TEKI_GUARD_THICKNESS, TEKI_GUARD_HIROGARI, TEKI_GUARD_HIROGARI),
+		Transparency = 1,
+	}):Play()
 end
 
 -- 派手な版の煙玉の炸裂（C4）。今までより濃い灰色の外の玉を判定の半径の手前まで広げ、内に暗い玉を足して煙に厚みを付け、

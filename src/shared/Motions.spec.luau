@@ -2139,6 +2139,24 @@ test("無刀取りの区間の列は、斬るコマが判定の時刻に来る",
 	expect(positionLast).toBeNear(0.95)
 end)
 
+test(
+	"敵のガードの構えは、骨の体なら武器種のガードのクリップを流し、ID が 0 の R15 の体は流さない（#108）",
+	function()
+		for _, id in { "Karma", "Aun", "Atoza", "ShikenJonin1" } do
+			local content, source = Motions.kamaeOf(id, "Bone")
+			expect(content ~= nil).toBe(true)
+			expect(source ~= nil).toBe(true)
+		end
+		-- 武器種の決まっていない NPC は刀のガード
+		expect((Motions.kamaeOf("Karma", "Bone"))).toBe(
+			Motions.contentOf(Motions.actionOf("Katana", "Guard", nil, "Bone"))
+		)
+		expect((Motions.kamaeOf("Karma", "R15"))).toBe(
+			Motions.contentOf(Motions.actionOf("Katana", "Guard", nil, "R15"))
+		)
+	end
+)
+
 test("区間の列は行動の長さに合わせて伸び縮みさせる", function()
 	local list = Motions.BoneOugiRenzoku.MutoDori
 	local base = list[#list].owari

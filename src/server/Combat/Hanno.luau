@@ -16,6 +16,8 @@
 --   押し戻す向きの壁（受ける側の衝突のグループで止まる面。地面や建物・道の障壁・受ける側の軍を止める落石の岩）までの距離を
 --   始めに1回だけ光線で測り、体の半径を残して打ち切る（壁を抜けない。打ち切るのは距離だけで、ダメージは足さない）。
 --   押し戻しの間に次の当たりを受けたら、そこから押し直す。飛ぶ・倒れる・消えるときは押し戻しをやめる
+-- - 敵のガードの構えで防いだ当たり（#108 の PM判断 2026-11-04 20:48）は guardOshi で押し戻す。反応の状態は変えず（のけぞらない）、移動だけ。距離と秒はプレイヤーの
+--   ガードと共通（ReplicatedStorage.Shared.GuardOshi）で、壁と足元の床の端の手前で距離だけを打ち切る（FumikomiDosa.reach）
 -- - のけぞらない状態（noFlinch。秘計の鬼神化の上忍と首領）は、地上でのけぞりの攻撃を受けても押し戻さずに踏ん張り、
 --   足元の輪と攻撃元の側の琥珀の光と受け止めの波紋（Vfx.funbari）で、当たったが耐えたことを見せる
 -- - 吹き飛びと打ち上げは、物理演算に任せず、初速と重力から決めた軌道で動かす。初速には個体ごとの倍率（scale）を掛ける。
@@ -74,6 +76,7 @@ local MusouFuttobi = require(ReplicatedStorage.Shared.MusouFuttobi)
 local Oshimodoshi = require(ReplicatedStorage.Shared.Oshimodoshi)
 local Trajectory = require(ReplicatedStorage.Shared.Trajectory)
 local Futtobi = require(script.Parent.Futtobi)
+local FumikomiDosa = require(script.Parent.FumikomiDosa)
 local Vfx = require(script.Parent.Vfx)
 
 -- 反応の種類。Flinch はのけぞり、Air は吹き飛びか打ち上げで飛んでいる間、Down は着地して倒れている間、GetUp は起き上がり
@@ -123,6 +126,8 @@ type Oshi = {
 	startedAt: number,
 	-- ここまでに動かした距離（スタッド）
 	moved: number,
+	-- 押し戻す秒。省くと Config.luau の EnemyReaction 節の FlinchPushTime（ガードで防いだ当たりは GuardOshi が決める。#108）
+	byo: number?,
 }
 
 -- 最後にのけぞりの攻撃を地上で受けたときの、押し戻しか踏ん張りの記録（窓口の確認用）
@@ -376,7 +381,7 @@ local function updatePush(body: Body, now: number)
 		stopPush(body)
 		return
 	end
-	local duration = Config.EnemyReaction.FlinchPushTime
+	local duration = oshi.byo or Config.EnemyReaction.FlinchPushTime
 	local elapsed = now - oshi.startedAt
 	local moved = Oshimodoshi.progress(oshi.distance, duration, elapsed)
 	local step = moved - oshi.moved
@@ -856,6 +861,28 @@ local function startPush(body: Body, origin: Vector3, now: number, oshi: number?
 		return
 	end
 	body.oshi = { direction = direction, distance = ugoki, startedAt = now, moved = 0 }
+	pushing[body] = true
+	ensureHeartbeat()
+end
+
+-- 構えで防いだ当たりの押し戻し（#108。プレイヤーのガードと同じ距離 kyori と秒 byo。GuardOshi）。攻撃元 origin から離れる向きへ、反応の状態を変えずに動かす。
+-- 押し戻しの最中なら、今の位置から押し直す。壁と足元の床の端の手前で距離だけを打ち切る。固定している体（飛んでいる・倒れている）は動かさない
+function Hanno.guardOshi(body: Body, origin: Vector3, now: number, kyori: number, byo: number)
+	local root = body.root
+	if kyori <= 0 or root.Anchored then
+		return
+	end
+	local direction = Oshimodoshi.direction(origin, root.Position, -root.CFrame.LookVector)
+	local ugoki = 0
+	if direction.Magnitude > 0.5 then
+		ugoki = FumikomiDosa.reach(root, direction, kyori, body.radius, body.standHeight, root.CollisionGroup)
+	end
+	body.oshiKiroku = { kyori = kyori, ugoki = ugoki, funbari = false, at = now }
+	if ugoki <= 0 then
+		stopPush(body)
+		return
+	end
+	body.oshi = { direction = direction, distance = ugoki, startedAt = now, moved = 0, byo = byo * ugoki / kyori }
 	pushing[body] = true
 	ensureHeartbeat()
 end

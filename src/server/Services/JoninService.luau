@@ -162,6 +162,9 @@ export type Hit = {
 	-- 届いたときに個体が飛んでいる・倒れている・起き上がる間なら、反応を足さずダメージだけにするか（下忍の体の斬り。#99 の
 	-- PM判断 2026-10-28。damaged は遅れて届くので、当てた時でなく届いた時の個体の状態で決める）
 	dakeIfBusy: boolean?,
+	-- 当たりの種類（Attack・ChargeKogeki・GuardCounter・Ougi・Hikei）。敵のガードで防げるかを決める（Config.luau の TekiGuard 節の Fusegu。#108）。
+	-- 省くと防がない
+	kogeki: string?,
 }
 
 -- 毒の中身
@@ -291,6 +294,9 @@ local atozusariOwariOf: { [string]: AtozusariOwari } = {}
 -- 撤退か突破で行き先へ歩く単騎の上忍のキャラクター ID から引く、戦いから離れた相手と期限（HoshinService が setTankiRidatsu で渡す。
 -- #102 の PM判断 2026-10-28 09:45 の2。Hoshin.hanareteiru で見る）
 local tankiRidatsuOf: { [string]: Hoshin.TankiRidatsu } = {}
+
+-- 当たりを受けた個体が構えで防ぐかを返す関数（JoninKotaiService が渡す。防いだときの音と押し戻しもそちらが出す。#108）
+local guardProvider: ((id: string, hit: Hit, attacker: Player?) -> boolean)? = nil
 
 -- 軍と位置を受け、その軍の支配エリアの中かを返す関数（ShihaiAreaService が渡す）
 local shihaiAreaProvider: ((gun: Gun.Gun, position: Jonin.Point) -> boolean)? = nil
@@ -513,6 +519,11 @@ function JoninService.setHeitanSetsudanProvider(provider: (gun: Gun.Gun, positio
 	heitanSetsudanProvider = provider
 end
 
+-- 当たりを受けた個体が構えで防ぐかを返す関数を登録する（#108）
+function JoninService.setGuardProvider(provider: (id: string, hit: Hit, attacker: Player?) -> boolean)
+	guardProvider = provider
+end
+
 -- made（os.clock の時刻）まで無敵にする。nil で解く（#108。はめの無双の判定の終わりまで）
 function JoninService.setMuteki(id: string, made: number?)
 	mutekiMade[id] = made
@@ -575,8 +586,10 @@ end
 -- 今の体力で切る（Jonin.damageOf。止めの一撃の、体力を超えた分は数えない）。
 -- attacker は攻撃したプレイヤー（倒したら撃破数に数える。NPC の秘計などは nil）、hit を渡すと個体が反応する。
 -- 与えたダメージ（実際に減った体力。damaged で知らせる量も同じ）と、これで倒れたかを返す。いないか倒れていれば 0 と false。
+-- 個体が構えの正面で防いだら（#108 の PM判断 2026-11-04 20:48）、減らさず、反応も起こさず（damaged も知らせない）、0 と false と3つ目の true を返す。
+-- 呼ぶ側は 0 を当たらなかったものとして扱う（CombatService の奥義ゲージ・当たりの音・火花・毒は出ない。撃破にも数えない）。
 -- 前は体力で切る前の値を返して知らせ、止めの一撃では首領戦の記録（HonjinBunriService）の damage に超過分が入った
-function JoninService.damage(id: string, power: number, attacker: Player?, hit: Hit?): (number, boolean)
+function JoninService.damage(id: string, power: number, attacker: Player?, hit: Hit?): (number, boolean, boolean?)
 	local jonin = find(id)
 	if not jonin or Jonin.isDefeated(jonin) or power <= 0 then
 		return 0, false
@@ -585,6 +598,10 @@ function JoninService.damage(id: string, power: number, attacker: Player?, hit: 
 	if JoninService.isMuteki(id) then
 		damagedEvent:Fire(id, 0, hit, attacker)
 		return 0, false
+	end
+	local fusegu = guardProvider
+	if hit and fusegu and fusegu(id, hit, attacker) then
+		return 0, false, true
 	end
 	local amount = Jonin.damageOf(jonin, power)
 	JoninService.setHealth(id, jonin.health - amount, attacker)
@@ -2076,10 +2093,10 @@ local function registerDebugCommands()
 		`<キャラクター ID> <威力> [プレイヤー名] [{table.concat(
 			{ "None", "Flinch", "Knockback", "Launch" },
 			"|"
-		)}]`,
+		)}] [当たりの種類（Attack など。敵のガードで防げるか。#108）]`,
 		"被ダメージの受け口（damage）で上忍か首領に攻撃を当てる。威力は防御で軽減する前の値。プレイヤー名を渡すと、その人の攻撃として"
 			.. "撃破数に数え、反応（既定は None）の攻撃元をその人の位置にする（確認用）",
-		function(id, value, playerName, reaction)
+		function(id, value, playerName, reaction, kogeki)
 			local power = DebugCommand.toNumber(value, "威力")
 			local jonin = if type(id) == "string" then find(id) else nil
 			if not jonin then
@@ -2096,11 +2113,16 @@ local function registerDebugCommands()
 				and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if kind ~= "None" then
 				local origin = if root then root.Position else Vector3.new(jonin.position.x, 0, jonin.position.z + 5)
-				hit = { reaction = kind :: Config.Reaction, origin = origin, force = DEBUG_KNOCKBACK }
+				hit = {
+					reaction = kind :: Config.Reaction,
+					origin = origin,
+					force = DEBUG_KNOCKBACK,
+					kogeki = if type(kogeki) == "string" then kogeki else nil,
+				}
 			end
 			local before = jonin.health
-			local amount, defeated = JoninService.damage(jonin.id, power, player, hit)
-			local state = if defeated then "（倒れた）" else ""
+			local amount, defeated, fuseida = JoninService.damage(jonin.id, power, player, hit)
+			local state = if defeated then "（倒れた）" elseif fuseida then "（構えで防いだ）" else ""
 			return `{jonin.displayName} に {round(amount)} のダメージ（体力 {round(before)} → {round(
 				jonin.health
 			)}）{state}`
