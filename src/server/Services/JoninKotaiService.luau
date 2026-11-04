@@ -444,6 +444,8 @@ local spawnFailedAt: { [string]: number } = {}
 local kotaiOf: { [string]: Kotai } = {}
 -- サーバーで読み込みを始めた型のモーション（content。preloadKata。#108）
 local kataYomikomi: { [string]: boolean } = {}
+-- 先に読み込む骨の体の被弾の反応のモーションの項目（Motions.geninReactionOf の返す項目。#143）
+local HANNO_ITEMS = { "Flinch", "Knockback", "Launch", "Down", "GetUp", "Taore", "TaoreChakuchi" }
 -- 個体のモデルから引くキャラクター ID
 local idOfModel: { [Model]: string } = {}
 -- 上忍か首領がのけぞらない状態かを返す関数（秘計の鬼神化が登録する）
@@ -1129,6 +1131,17 @@ local function preloadKata(kotai: Kotai, jonin: Jonin.Jonin)
 		if content and not kataYomikomi[content] then
 			kataYomikomi[content] = true
 			trackOf(kotai, content)
+		end
+	end
+	-- 骨の体の被弾の反応のモーションも同じ。読み込む前の最初の起き上がりは区間の前の寝た姿を立った高さで約 0.35 秒流し、
+	-- 体が地面へ約 1 入った（戦闘で最初に起き上がる将。#143 の 2026-11-04 の Studio）
+	if kotai.ido then
+		for _, item in HANNO_ITEMS do
+			local content = Motions.geninContentOf(item, "Bone")
+			if content and not kataYomikomi[content] then
+				kataYomikomi[content] = true
+				trackOf(kotai, content)
+			end
 		end
 	end
 end
