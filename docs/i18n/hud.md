@@ -336,6 +336,7 @@ PC の窓（scale 1）で、`BattleStatus.textWidth`（全角は文字の大き�
 - 英語の名前の札は、`2a0f0a5` の並べ方を名前の組だけ英語に替えた写し（Lune で流した）で、PC の窓のソロの帳簿の戦い（中央の列 96px）では、長いほうの総兵力が4桁（9999）までは Allied Forces・Enemy Forces、5桁（12000 など）と k の形からは Allied・Enemy になる見込みである。2人以上の出撃では、中央の列が Respawns Left 25 で約167px に広がるので、3桁（480 など）から Allied・Enemy になる（日本語は、どちらも 100万まで味方軍・敵軍のまま）。`2dcbce7` までの並べ方では、4桁以上か k の形で Allied・Enemy になる見込みだった
 - 2人以上の出撃で ~1000k（試験の窓口でだけ出る 100万以上）を出すと、英語は Allied と並べるために数を 14px まで小さくする見込みである（日本語の 100万は 28px のまま）
 - どれも並べ方（`BattleStatus.haichiOf`）が使う推定で、README の「はみ出しの推定と対処案」の見積もり（字ごとの幅と、太字の 1.075 倍）とは数え方が違う。英語の実際の幅の合格は、英語を実際に描いてから決める
+- #117 の `066ce85` から、伊賀1の開始時の総兵力は味方軍 630・敵軍 1692（前は 480・855）で、敵軍は4桁で始まる。上の表の桁の中なので、並べ方の見込みと印は変わらない
 
 ## ミニマップ
 
@@ -436,6 +437,7 @@ TextBounds と TextFits で確かめるまでは、描画の不具合と確定�
 2桁の兵力（Troops 90・Morale 96）なら、英語の兵力も 18px で出る見込みである。
 兵力の数は、帳簿の開始時の兵数 40・予備兵 80 の和の 120（3桁）で数えた（今のステージの軍団の残兵力は3桁まで）。
 #134 の `295583a`（PM判断 2026-10-24）から、伊賀1の敵軍の開始時の兵力（配置兵と予備兵）は 1.5 倍になり、敵軍の帳簿の合計は 570 から 855 になったが、どの軍団の残兵力も3桁のままなので、見積もりは変わらない。
+#117 の `066ce85`（PM判断 2026-11-04 09:02）から、伊賀1の敵軍の帳簿の合計は 855 から 1692、味方軍は 480 から 630 になったが、一番大きい軍団の残兵力は敵本陣の軍団の 270（配置 90・予備 180）で3桁のままなので、見積もりは変わらない。
 4桁（Troops 1200・Morale 100）では、英語の兵力は 14px で約92px で、欄（約93px）にぎりぎり入る見込みである（推定）。
 
 #119 #182 の `5e0f6d3` から、軍団の帳簿（#181）が有効な戦闘（`ed7399d` から全ステージ）では、見ている部隊と部隊を失った上忍の軍団の予備兵を3行目の兵数に添える（`Minimap.Shosai.Heisu.*Yobi`）。
@@ -775,6 +777,7 @@ PM判断（2026-10-22 13:45）で、狭まる幅で超える英語は、短い�
 英語は拠点の守備の補充と分けるため、再編の Regroup 系（{name} returns to regroup・Regrouping at {saki}）にした（開発の訳案。画面の語の再出撃を Respawn にした再起とは扱いを変えた。README の「決めること」）。
 returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Kikan` の Returning）と同じ語である。
 `{name}` は今のステージの戦場の名前（英語は Enemy Jonin 1、日本語は味方将3）、`{saki}` は Foot of the Pass で数えた。
+`066ce85`（#117）から、伊賀1の敵将の軍団の開始時の予備兵は 136（兵数 68 の2倍）で、`{yobihei}` は3桁になる（`GundanNotice.Taihi.Detail`・`GundanNotice.Saishutsugeki.Detail` の備考）。
 #181 の `a02297d`（PM判断 2026-10-23 00:38「補充へ帰らず、増援が将へ駆けつける」）から、部隊を失った上忍は帰還しない（帳簿が帰還に入らない）ので、補充の帰還の知らせは出なくなった。
 `d2035c6` で足した3行は表から消した（README の「消した文言」。文と知らせるかの関数 `GundanNotice.kikanKaishiOf` は `GundanNotice.luau` に残る）。
 増援の部隊を出すときと合流したときも知らせない（上忍は戦場にいるまま）。
@@ -803,8 +806,8 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `GundanNotice.Fuka.Title` | 上忍の軍団の知らせの見出し（予備兵が無くて今は再起できない） | {name}が一時退避 | {name} withdrew | `{name}` 上忍の戦場の名前 | `src/shared/GundanNotice.luau:126`（`fb600bc` の時点。出すのは `src/client/Controllers/HikeiNoticeController.luau:327`） | 訳案 | 用語 一時退避、`fb600bc`（#138 の PM判断 2026-10-23 20:10）で「{name}は再出撃不可」（{name} can't respawn）から直した（伏兵の返却で予備兵が戻れば再起できるので、再出撃不可と断定しない。README の「直した文言」）、日本語と英訳案は `GundanNotice.Taihi.Title` と同じで、知らせの種類と下の文（`GundanNotice.Fuka.Detail` の予備兵なし）で分かれる（コードの文も別の行）、ぎりぎり（560×320 の約210px だけ。`04ffe23` から伊賀1と伊賀1・軍団の帳簿の敵将2はカルマで、英語は Enemy Jonin Karma withdrew で 24px で約348px で、約294px は約20px、約263px は約18px、約210px は約14px に縮め、14px で約203px と9割を超える）、`04ffe23` の前の Enemy Jonin 1 withdrew は 24px で約292px で、約294px は縮めずに、約263px は約22px、約210px は約17px に縮めて収まる見込み（推定。14px なら約170px。前の Enemy Jonin 1 can't respawn は 14px でも約211px で、560×320 の約210px をわずかに超える推定超過だった）、日本語は敵将 カルマが一時退避で 24px で約247px（14px で約144px。前の味方将3は約206px） |
 | `GundanNotice.Tettai.Title` | 上忍の軍団の知らせの見出し（撤退） | {name}が撤退 | {name} retreated | `{name}` 上忍の戦場の名前 | `src/shared/GundanNotice.luau:85`（出すのは `src/client/Controllers/HikeiNoticeController.luau:173`） | 訳案 | 軍団が退場した（残兵力が尽きた）ときに出す、英語は Enemy Jonin 1 retreated で 24px で約299px で、約294px は少し、約263px は約21px、約210px は約17px に縮めて収まる見込み（推定。14px なら約175px）、`fb600bc` から自分の軍の上忍（味方将）の退場だけに出す（相手の軍の上忍は `GundanNotice.Uchitori.Title`）ので、Allied Jonin 3 retreated で約292px（14px なら約170px） |
 | `GundanNotice.Uchitori.Title` | 上忍の軍団の知らせの見出し（敵将の撃破。添える文は無い） | {name}を撃破！ | Defeated {name}! | `{name}` 敵将の戦場の名前（names.md の `Senjo.*`） | `src/shared/GundanNotice.luau:130`（`fb600bc` の時点。添える文は148行の空の文。出すのは `src/client/Controllers/HikeiNoticeController.luau:327`、見出しを枠の真ん中に置くのは `src/client/Controllers/HikeiNoticeController.luau:334-337`） | 訳案 | 用語 撃破（glossary.md。数の KOs でなく、勝敗の理由の討ち取るの defeat）、`fb600bc`（#138 の PM判断 2026-10-23 20:10）で足した、相手の軍の上忍の軍団が退場した（再起できない最終の離脱が確定した）ときに出す（自分の軍の上忍は `GundanNotice.Tettai.*`）、{name} defeated! は名前が撃破した側にも読めるので採らなかった（開発の訳案。README の「決めること」）、推定超過（560×320 の約210px だけ。`04ffe23` から伊賀1と伊賀1・軍団の帳簿の敵将2はカルマで、英語は Defeated Enemy Jonin Karma! で 24px で約366px で、約294px は約19px、約263px は約17px に縮めて収まるが、約210px は 14px でも約214px で超える）、`04ffe23` の前の Defeated Enemy Jonin 1! は 24px で約310px で、約294px は約23px、約263px は約20px、約210px は約16px に縮めて収まる見込み（推定。14px なら約181px で約210px の86%）、日本語は敵将 カルマを撃破！で 24px で約223px（14px で約130px。前の敵将1は約160px・14px で約93px） |
-| `GundanNotice.Taihi.Detail` | 上忍の軍団の知らせの下の文（一時退避） | 再出撃待ち ・ 予備兵 {yobihei} | Awaiting respawn / Reserves {yobihei} | `{yobihei}` 知らせを送ったときの軍団の予備兵（端数は切り捨て） | `src/shared/GundanNotice.luau:91` | 訳案 | 用語 再出撃・予備兵（短いラベルなので Reserves、ラベルを前に置き数で形を変えない）、再出撃待ちはミニマップの詳細の `Minimap.Shosai.Jotai.SaishutsugekiMachi`（`31b71bc` から出ないので表から消した）と同じ訳、推定超過（560×320 の約210px だけ。英語は約213px でわずかに超える）、日本語は約155px |
-| `GundanNotice.Saishutsugeki.Detail` | 上忍の軍団の知らせの下の文（再出撃。出た拠点が分かる） | {saki}から ・ 予備兵 {yobihei} | From {saki} / Reserves {yobihei} | `{saki}` 再出撃した拠点の名前（names.md の `Kyoten.*.Name`。名前の無い拠点は拠点 ID の識別子）、`{yobihei}` 軍団の予備兵 | `src/shared/GundanNotice.luau:94`（「予備兵 {yobihei}」は `src/shared/GundanNotice.luau:93`） | 訳案 | 用語 予備兵、推定超過（560×320 の約210px だけ。英語は From Foot of the Pass / Reserves 80 で約245px で、667×375 の約263px では9割を超える）、日本語は約183px |
+| `GundanNotice.Taihi.Detail` | 上忍の軍団の知らせの下の文（一時退避） | 再出撃待ち ・ 予備兵 {yobihei} | Awaiting respawn / Reserves {yobihei} | `{yobihei}` 知らせを送ったときの軍団の予備兵（端数は切り捨て） | `src/shared/GundanNotice.luau:91` | 訳案 | 用語 再出撃・予備兵（短いラベルなので Reserves、ラベルを前に置き数で形を変えない）、再出撃待ちはミニマップの詳細の `Minimap.Shosai.Jotai.SaishutsugekiMachi`（`31b71bc` から出ないので表から消した）と同じ訳、推定超過（560×320 の約210px だけ。英語は約213px でわずかに超える）、日本語は約155px、`066ce85` からの3桁の Awaiting respawn / Reserves 136 は約221px（日本語は約164px）で、約263px に収まる見込み（推定） |
+| `GundanNotice.Saishutsugeki.Detail` | 上忍の軍団の知らせの下の文（再出撃。出た拠点が分かる） | {saki}から ・ 予備兵 {yobihei} | From {saki} / Reserves {yobihei} | `{saki}` 再出撃した拠点の名前（names.md の `Kyoten.*.Name`。名前の無い拠点は拠点 ID の識別子）、`{yobihei}` 軍団の予備兵 | `src/shared/GundanNotice.luau:94`（「予備兵 {yobihei}」は `src/shared/GundanNotice.luau:93`） | 訳案 | 用語 予備兵、推定超過（560×320 の約210px だけ。英語は From Foot of the Pass / Reserves 80 で約245px で、667×375 の約263px では9割を超える）、日本語は約183px、`066ce85` からの3桁の From Foot of the Pass / Reserves 136 は約253px（日本語は約192px）で、約263px に収まる見込み（推定） |
 | `GundanNotice.Saishutsugeki.DetailNoSaki` | 上忍の軍団の知らせの下の文（再出撃。出た拠点が分からない） | 予備兵 {yobihei} | Reserves {yobihei} | `{yobihei}` 軍団の予備兵 | `src/shared/GundanNotice.luau:93` | 訳案 | 用語 予備兵、`GundanNotice.Saishutsugeki.Detail` の「{saki}から ・ 」の無い形、英語は約85px |
 | `GundanNotice.Fuka.Detail` | 上忍の軍団の知らせの下の文（再出撃不可） | 予備兵なし | No reserves | なし | `src/shared/GundanNotice.luau:96` | 訳案 | 用語 予備兵、ミニマップの詳細の `Minimap.Shosai.Heisu.*YobiNashi` の No reserves と同じ訳、英語は約81px |
 | `GundanNotice.Tettai.Detail` | 上忍の軍団の知らせの下の文（撤退） | 再出撃不可（兵が尽きた） | Can't respawn (out of troops) | なし | `src/shared/GundanNotice.luau:98` | 訳案 | 用語 再出撃・兵数（Troops）、ぎりぎり（560×320 の約210px だけ。英語は約190px で9割を超える）、日本語は約168px、`fb600bc` から味方将の撤退だけに出す |
@@ -1120,11 +1123,15 @@ README の見積もりの決まり（日本語は文字の大きさの1倍）で
 英語の見積もりは、`KoteiFuda.kumiOf` に README の見積もりの決まり（太字の英字は 1.075 倍）の幅にクライアントの余裕 2px を足して渡し、伊賀1の8つの拠点の名前・両軍・耐久の上限（30・50・80・120）・札の有無で Lune で流した（推定。実測は無い）。
 `dafcd92`（#134）から両軍とも上限は 80・120 なので、両軍の 80・120 と試験用ステージの5つの名前でも流し直した（味方軍の本陣の 120/120 が増えた。`KoteiFuda.luau` は変わっていない）。
 `2da527c`（#134）からの味方軍の通常拠点の 60 は、80 と同じ2桁の数なので、見積もりは変わらない（`d53c771` まで `KoteiFuda.luau` は変わっていない）。
+`066ce85`（#117）で足した崖上・峠の中腹・水源の英訳案（Above the Cliff・Mid Pass・Headwaters。開発の仮）でも、1行目を流した（`953a11b` まで `KoteiFuda.luau` は変わっていない）。
 1行目は、札が無ければ英語の名前はどれも収まる（通常の形は 18px、省スペース版は Foot of the Pass と Fuma Main Camp だけ 14px）。
+`066ce85` の Above the Cliff は、省スペース版で 15px である（Foot of the Pass と Fuma Main Camp のほかは 14px に下がらない）。
 `dddeaa4`（#181 #180）で名前を持った試験用ステージの Enemy Main Camp は、省スペース版では札が無くても 14px で約128px（余裕を含む）で末尾が切れる見込みである（推定。names.md の `Kyoten.Test.TekiHonjin.Name`）。
 英語の札は Isolated が約61px、Granary が約58px（日本語の孤立は約30px、兵糧庫は約44px）で、名前の欄は通常の形で約105〜108px、省スペース版で約53〜56px に狭まる。
 通常の形では Foot of the Pass（14px で約122px）と Fuma Main Camp（約119px）の末尾が切れ、Iga Main Camp・Bamboo Grove・Below the Cliff（約104px）は 14px でぎりぎり入る見込みである。
+`066ce85` の Above the Cliff（約109px）も通常の形で末尾が切れ、Headwaters は 17px、Mid Pass は 18px で入る見込みである（Isolated・Granary のどちらでも）。
 省スペース版では、Upriver（約53px）のほかの名前の末尾が切れる見込みである（`KoteiFuda.Jotai.*` の推定超過）。
+`066ce85` の Mid Pass（約68px）・Headwaters（約85px）・Above the Cliff も、省スペース版で末尾が切れる見込みである。
 日本語は、省スペース版の兵糧庫の札のときに峠のふもと（14px で約70px。余裕を足して約72px）が名前の欄（約70px）とほぼ同じになる（作者の Lune の `BattleStatus.textWidth` の見積もりでは 14px で並ぶ）。
 2行目は、英語の Allied Durability（14px で約118px）と Enemy Durability（約122px）が日本語の味方軍 耐久（約77px）・敵軍 耐久（約63px）より長く、数の欄と合わせるとゲージの間が 40px に足りないので、英語の通常の形ではどの拠点でもゲージが出ない見込みである（日本語は約44〜62px でゲージが出る）。
 日本語も、`dafcd92` からの味方軍の本陣の 120/120 だけは、味方軍 耐久と数の欄の間が約28px で、見積もりではゲージが出ない（`dafcd92` の commit の推定では、Studio の字の幅なら間は約60px 残る。`KoteiFuda.spec` のゲージの検査は、味方軍の本陣を外して数を確かめている）。
@@ -1136,7 +1143,7 @@ PM判断（2026-10-22 13:45）で、固定札は拠点の名前・軍・状態�
 名前の末尾の省略は許し、孤立・兵糧庫の札と耐久の数は消さない。
 仮案は、英語の2行目の見出しを `{gun}` だけにする形（Durability を省く）で、Key と日本語の文は変えない。
 通常の形は耐久のゲージが約58〜80px で出て、両軍の 120/120 も 14px のまま、省スペース版は Enemy 120/120 が 14px で約112px、`dafcd92` からの Allied 120/120 が約107px（どちらも余裕 2px を含む）で欄に入る見込みである（推定）。
-状態の札が出ると、名前は通常の形で Foot of the Pass・Fuma Main Camp、省スペース版でほとんどの名前の末尾が切れる（伊賀1の8つの名前の頭も、試験用ステージの5つの名前の頭も、同じステージの中でどれも違う）。
+状態の札が出ると、名前は通常の形で Foot of the Pass・Fuma Main Camp・`066ce85` の Above the Cliff、省スペース版でほとんどの名前の末尾が切れる（伊賀1の11の名前（`066ce85` の前は8つ）の頭も、試験用ステージの5つの名前の頭も、同じステージの中でどれも違う）。
 英語でゲージが消える見込みは未解決として残す（仮案で出るのは推定だけで、見出しを省いて耐久と読めるかも確かめていない）。
 下の表の英訳案の列は変えていない。
 
@@ -1146,5 +1153,5 @@ PM判断（2026-10-22 13:45）で、固定札は拠点の名前・軍・状態�
 | `KoteiFuda.CompactDetail` | 省スペース版の固定札の2行目 | {gun} 耐久 {taikyu}/{taikyuMax} | {gun} Durability {taikyu}/{taikyuMax} | `{gun}` 軍の名前（`KoteiFuda.Gun.*`）、`{taikyu}` 耐久（端数は切り上げ）、`{taikyuMax}` 今の所属の耐久の上限 | `src/shared/KoteiFuda.luau:165`（見出しと数は157・158行。出すのは `src/client/Controllers/LabelSentakuController.luau:457,459`） | 訳案 | 用語 耐久・軍、`ead10a9` で足した、孤立は足さない（1行目の札。ワールドの名札の `Label.Kyoten.Detail.*` は孤立を足す）、表示側が `{gun}` の値と `{taikyu}`（白）・`{taikyuMax}`（金属の色）に色を付ける、推定超過（124px・高さ 16px の欄で 14px から 12px まで縮め、入らなければ欄からはみ出す。英語は 12px で Allied Durability 120/120 が約154px（`dafcd92` の前の 50/50 は約138px）、Enemy Durability 120/120 が約157px。日本語は `dafcd92` から、味方軍の 120/120 が 12px、敵軍の 120/120 が 13px に縮めて収まる（前の味方軍の 50/50 は 14px で約120px））、PM判断（2026-10-22 13:45）の仮案は英語を `{gun} {taikyu}/{taikyuMax}` にする形（14px で入る見込み。README の「固定札の英語の優先順」） |
 | `KoteiFuda.Gun.Mikatagun` | 固定札の2行目の `{gun}`（味方軍の拠点） | 味方軍 | Allied | なし | `src/shared/LabelSentaku.luau:162`（固定札に渡すのは `src/shared/KoteiFuda.luau:157`） | 訳案 | 用語 軍、`ead10a9` で足した、名札の2行目（`Label.Kyoten.Detail.Mikatagun`）と同じく Forces を省いた（PM判断 2026-10-19 09:45）、`BattleStatus.MeiShort.Mikatagun`（味方）と同じ Allied |
 | `KoteiFuda.Gun.Tekigun` | 固定札の2行目の `{gun}`（敵軍の拠点） | 敵軍 | Enemy | なし | `src/shared/LabelSentaku.luau:163`（固定札に渡すのは `src/shared/KoteiFuda.luau:157`） | 訳案 | 用語 軍、`ead10a9` で足した、名札の2行目（`Label.Kyoten.Detail.Tekigun`）と同じく Forces を省いた |
-| `KoteiFuda.Jotai.Koritsu` | 固定札の1行目の右端の状態の札（孤立した拠点） | 孤立 | Isolated | なし | `src/shared/LabelSentaku.luau:550`（札にするのは `src/shared/KoteiFuda.luau:143`、出すのは `src/client/Controllers/LabelSentakuController.luau:371`） | 訳案 | 用語 孤立、`ead10a9` で足した、名札の文の末尾の「 孤立」と同じ定数を引くが、状態の名前として訳せるように Key を分けた、孤立を色だけで示さない（PM判断 2026-10-19 09:45）、推定超過（札は 14px の太字で英語は約61px、日本語は約30px。名前の欄が通常の形で約105px、省スペース版で約53px に狭まり、名前は 14px まで縮めて末尾を切るので、通常の形は Foot of the Pass・Fuma Main Camp、省スペース版は Upriver のほかの名前の末尾が切れる見込み）、PM判断（2026-10-22 13:45）で名前の末尾の省略は許し、札は消さない |
+| `KoteiFuda.Jotai.Koritsu` | 固定札の1行目の右端の状態の札（孤立した拠点） | 孤立 | Isolated | なし | `src/shared/LabelSentaku.luau:550`（札にするのは `src/shared/KoteiFuda.luau:143`、出すのは `src/client/Controllers/LabelSentakuController.luau:371`） | 訳案 | 用語 孤立、`ead10a9` で足した、名札の文の末尾の「 孤立」と同じ定数を引くが、状態の名前として訳せるように Key を分けた、孤立を色だけで示さない（PM判断 2026-10-19 09:45）、推定超過（札は 14px の太字で英語は約61px、日本語は約30px。名前の欄が通常の形で約105px、省スペース版で約53px に狭まり、名前は 14px まで縮めて末尾を切るので、通常の形は Foot of the Pass・Fuma Main Camp・`066ce85` の Above the Cliff、省スペース版は Upriver のほかの名前の末尾が切れる見込み）、PM判断（2026-10-22 13:45）で名前の末尾の省略は許し、札は消さない |
 | `KoteiFuda.Jotai.Hyoroko` | 固定札の1行目の右端の状態の札（兵糧庫にした拠点） | 兵糧庫 | Granary | なし | `src/shared/Hikei.luau:113`（札にするのは `src/shared/KoteiFuda.luau:146`、出すのは `src/client/Controllers/LabelSentakuController.luau:371`） | 訳案 | `ead10a9` で足した、秘計の兵糧庫の名前（hikei-tokugi.md の `Hikei.Hyoroko.Name`）を引くが、拠点の状態の名前として訳せるように Key を分けた（戦場の札の `Senjo.Hyoroko` も別の Key）、推定超過（札は 14px の太字で英語は約58px、日本語は約44px。名前の欄が通常の形で約108px、省スペース版で約56px に狭まり、切れる名前は `KoteiFuda.Jotai.Koritsu` と同じ） |
