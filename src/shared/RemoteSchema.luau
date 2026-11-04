@@ -122,6 +122,8 @@ export type MemberState = {
 	character: CharacterId?,
 	-- 選んだ順の秘計
 	hikei: { HikeiId },
+	-- 今のまま出撃すると秘計が 0 枚になるときの理由（Hikei.fusokuOf。#97）。0 枚にならなければ nil
+	hikeiFusoku: ("Nokori" | "Oboe")?,
 }
 
 -- パーティー全体の写し

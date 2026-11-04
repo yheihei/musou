@@ -11,6 +11,8 @@
 -- - ボタン表記は入力の種類（キーボードかゲームパッド）で切り替える。タッチで遊んでいる間（Ui.isTouchInput。戦闘では
 --   タッチの操作ボタンの枚を押し、キーの札を出さない）は、案内と枚にボタン表記を添えない（タイトル画面とスキップと同じ）
 -- - 本人が選んだ秘計は金色の枠と背景にする（SectionKit.paintChoice。ゲームパッドで選んでいる水色の枠と見分ける）
+-- - 今のまま出撃すると本人の秘計が 0 枚になるときは、その理由を短く出す（サーバーの hikeiFusoku。#97 の PM判断 2026-11-04 17:43）。
+--   出撃は止めず、選択も動かさない
 -- - ゲームパッドでこの欄へ移ったら、最初に選んだ秘計、無ければ最初の秘計を選ぶ。持ち込みの上限まで選んだら出撃ボタンへ進める
 
 local Players = game:GetService("Players")
@@ -213,6 +215,20 @@ function HikeiSection.build(context: SectionKit.Context): SectionKit.Section
 		Parent = content,
 	})
 
+	-- 今のまま出撃すると本人の秘計が 0 枚になる理由
+	local fusoku = Ui.text({
+		Name = "Fusoku",
+		LayoutOrder = 0,
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextSize = Ui.TextSize.Small,
+		TextColor3 = Ui.Color.Accent,
+		TextWrapped = true,
+		Text = "",
+		Visible = false,
+		Parent = content,
+	})
+
 	-- 本人が選んだ順の秘計。押したときに選ぶか外すかを決めるのに使う
 	local mine: { string } = {}
 	local blocks: { KeitoBlock } = {}
@@ -248,6 +264,9 @@ function HikeiSection.build(context: SectionKit.Context): SectionKit.Section
 		status.Visible = received == nil or not received.loaded
 		local me = if lastState then SectionKit.me(lastState) else nil
 		mine = if me then me.hikei else {}
+		local riyu = if me then me.hikeiFusoku else nil
+		fusoku.Text = if riyu then Hikei.fusokuTextOf(riyu) else ""
+		fusoku.Visible = riyu ~= nil
 		-- 他のメンバーが選んだ秘計と、選んだ人の名前
 		local ownerOf: { [string]: string } = {}
 		if lastState then

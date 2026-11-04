@@ -8,6 +8,9 @@ local Gun = require("./Gun")
 local RemoteSchema = require("./RemoteSchema")
 
 -- 対象の取り方
+-- 持ち込みが 0 枚になる理由（Hikei.fusokuOf）
+export type Fusoku = "Nokori" | "Oboe"
+
 export type TargetKind =
 	"Self" -- 発動者自身
 	| "Nearby" -- 発動者の周囲
@@ -300,6 +303,27 @@ function Hikei.assignMochikomi(selections: { { string } }, learned: { { string }
 		end
 	end
 	return result
+end
+
+-- 今のまま出撃すると秘計が 0 枚になる人の理由（#97 の PM判断 2026-11-04 17:43。出撃は止めず、本人の選択も動かさない）。
+-- Nokori は覚えた秘計がほかのメンバーの選択と配りで尽きた、Oboe は覚えた秘計が無い。
+-- selections と learned は assignMochikomi と同じ。0 枚になる人の番号だけを返す
+function Hikei.fusokuOf(selections: { { string } }, learned: { { string } }): { [number]: Fusoku }
+	local result: { [number]: Fusoku } = {}
+	for index, mochikomi in Hikei.assignMochikomi(selections, learned) do
+		if #mochikomi == 0 then
+			result[index] = if #(learned[index] or {}) == 0 then "Oboe" else "Nokori"
+		end
+	end
+	return result
+end
+
+-- 0 枚になる理由の、出撃前の秘計の欄に出す文
+function Hikei.fusokuTextOf(fusoku: Fusoku): string
+	if fusoku == "Oboe" then
+		return "覚えた秘計がないので、秘計なしで出撃します"
+	end
+	return "持ち込める秘計がありません。ほかのメンバーの選択を調整できます"
 end
 
 -- 空の使用記録。ステージの開始ごとに作り直す

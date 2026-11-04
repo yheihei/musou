@@ -5,6 +5,7 @@
 --
 -- - 出撃ボタンを押せるのはリーダーだけ。リーダー以外には暗いボタンと「リーダーの出撃を待つ」を出す
 -- - メンバーは入った順に、リーダーの印と選んだキャラクター（未選択なら「未選択」）を並べる。待機中の人は「待機中」
+-- - 今のまま出撃すると秘計が 0 枚になる人の行には「秘計なし」を添える（ほかのメンバーが選択を調整できるように。#97 の PM判断 2026-11-04 17:43）
 -- - このまま出撃したらソロの初回死亡敗北が効くとき（出撃するメンバーが1人で、次の出撃の切り替えが入っている。
 --   Shohai.soloShiboSetsumeiOf）だけ、メンバーの行の下に「1人の出撃は、倒れたら敗北」を出す（#109・#182 の PM判断 10/21。
 --   戦闘中の上部には常設しない）。切り替えは workspace の Attribute の SoloShiboHaiboku（窓口の SetSoloShibo も映す）、
@@ -159,7 +160,7 @@ function ShutsugekiBar.build(context: SectionKit.Context): SectionKit.Section
 				Size = UDim2.new(1, 0, 0, MEMBER_ROW),
 				TextSize = Ui.TextSize.Small,
 				TextColor3 = if ready then Ui.Color.Text else Ui.Color.HealthLow,
-				Text = `{member.name}{leaderMark}　{status}`,
+				Text = `{member.name}{leaderMark}　{status}{if member.hikeiFusoku then "　秘計なし" else ""}`,
 				Parent = members,
 			})
 			table.insert(memberLabels, label)

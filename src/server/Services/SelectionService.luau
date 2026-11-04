@@ -25,6 +25,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local Party = require(ReplicatedStorage.Shared.Party)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
@@ -164,10 +165,34 @@ function SelectionService.selectHikei(player: Player, hikeiId: string, selected:
 	return nil
 end
 
--- 覚えていない秘計の選択を外す（窓口で熟練度の記録を消したときなど）。外したら全員に送り直す
+-- 出撃するメンバーのうち、今のまま出撃すると秘計が 0 枚になる人（UserId）と理由。配り方は出撃のとき（HikeiService）と同じ Hikei の
+-- 関数で、メンバーの順も同じ（#97 の PM判断 2026-11-04 17:43）
+local function hikeiFusokuNow(): { [number]: Hikei.Fusoku }
+	local members = PartyService.getActivePlayers()
+	local selections: { { string } } = {}
+	local learned: { { string } } = {}
+	for index, member in members do
+		selections[index] = hikei[member.UserId] or {}
+		learned[index] = JukurendoService.getLearned(member)
+	end
+	local result: { [number]: Hikei.Fusoku } = {}
+	for index, fusoku in Hikei.fusokuOf(selections, learned) do
+		result[members[index].UserId] = fusoku
+	end
+	return result
+end
+
+-- 覚えていない秘計の選択を外す（窓口で熟練度の記録を消したときなど）。覚えた秘計が変わると 0 枚の知らせ（hikeiFusoku）も変わるので、
+-- 読み終えた人の記録が変わるたびに全員へ送り直す
 local function releaseUnlearnedHikei(player: Player)
 	local mine = hikei[player.UserId]
-	if not mine or not JukurendoService.isReady(player) then
+	if not mine then
+		if JukurendoService.isReady(player) then
+			PartyService.refresh()
+		end
+		return
+	end
+	if not JukurendoService.isReady(player) then
 		return
 	end
 	local learned = JukurendoService.getLearned(player)
@@ -179,8 +204,8 @@ local function releaseUnlearnedHikei(player: Player)
 	end
 	if #kept ~= #mine then
 		hikei[player.UserId] = if #kept > 0 then kept else nil
-		PartyService.refresh()
 	end
+	PartyService.refresh()
 end
 
 -- ステージ・キャラクター・秘計の選択を外し、全員に送り直す（リザルトからロビーへ戻ったとき）。
@@ -379,6 +404,7 @@ function SelectionService.start()
 	selectHikei.OnServerEvent:Connect(onSelectHikei)
 
 	PartyService.setExtraProvider(function(): Party.Extra
+		local fusoku = hikeiFusokuNow()
 		return {
 			story = selectedStory,
 			stage = selectedStage,
@@ -388,6 +414,9 @@ function SelectionService.start()
 			end,
 			hikeiOf = function(userId: number): { string }
 				return table.clone(hikei[userId] or {})
+			end,
+			hikeiFusokuOf = function(userId: number): Hikei.Fusoku?
+				return fusoku[userId]
 			end,
 		}
 	end)

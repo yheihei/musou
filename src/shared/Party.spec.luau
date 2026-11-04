@@ -275,3 +275,18 @@ test("プライベートサーバーでも上限人数を超えては入れな�
 	expect(#party.members).toBe(Config.Party.MaxMembers)
 	expect(leaderName(party)).toBe("P1")
 end)
+
+test(
+	"0 枚の理由は渡した関数の値をメンバーに載せ、渡さなければ載らない（#97）",
+	function()
+		local party = Party.new()
+		Party.join(party, 10, "A")
+		expect(Party.toState(party).members[1].hikeiFusoku).toBe(nil)
+		local state = Party.toState(party, {
+			hikeiFusokuOf = function(_userId: number)
+				return "Nokori"
+			end,
+		})
+		expect(state.members[1].hikeiFusoku).toBe("Nokori")
+	end
+)

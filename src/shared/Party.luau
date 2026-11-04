@@ -127,6 +127,7 @@ export type Extra = {
 	unlockedStages: { string }?,
 	characterOf: ((userId: number) -> string?)?,
 	hikeiOf: ((userId: number) -> { string })?,
+	hikeiFusokuOf: ((userId: number) -> ("Nokori" | "Oboe")?)?,
 }
 
 function Party.toState(party: Party, extra: Extra?): RemoteSchema.PartyState
@@ -141,6 +142,7 @@ function Party.toState(party: Party, extra: Extra?): RemoteSchema.PartyState
 			waiting = member.waiting,
 			character = if given.characterOf then given.characterOf(member.userId) else nil,
 			hikei = if given.hikeiOf then given.hikeiOf(member.userId) else {},
+			hikeiFusoku = if given.hikeiFusokuOf then given.hikeiFusokuOf(member.userId) else nil,
 		})
 	end
 	return {

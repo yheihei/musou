@@ -524,3 +524,30 @@ test(
 		expect(Hikei.checkBakuhawana(target("Tekigun", 30, false), "Tekigun")).toBe(nil)
 	end
 )
+
+test(
+	"今のまま 0 枚になる人だけ理由を返す。配りは出撃のときと同じで、重複も覚えていない秘計も混ざらない（#97）",
+	function()
+		local shoki = { "Fukuhei", "Rakuseki", "Kishinka" }
+		-- 新規の 4 人は 4 人目だけ尽きる
+		local empty: { { string } } = { {}, {}, {}, {} }
+		local learned = { shoki, shoki, shoki, shoki }
+		expect(Hikei.fusokuOf(empty, learned)).toEqual({ [4] = "Nokori" })
+		-- 1 人が手で選んでも、残りの 3 種の尽き方は同じで、手で選んだ人は理由を持たない
+		expect(Hikei.fusokuOf({ { "Fukuhei" }, {}, {}, {} }, learned)).toEqual({ [4] = "Nokori" })
+		-- 手で 2 枚選んだ人がいれば、尽きる人が増える
+		expect(Hikei.fusokuOf({ { "Fukuhei", "Rakuseki" }, {}, {}, {} }, learned)).toEqual({
+			[3] = "Nokori",
+			[4] = "Nokori",
+		})
+		-- 各人の覚えた秘計の差。4 人目だけが覚えた秘計があれば 0 枚にならない
+		local tasu = { "Fukuhei", "Rakuseki", "Kishinka", "Daikatsu" }
+		expect(next(Hikei.fusokuOf(empty, { shoki, shoki, shoki, tasu }))).toBe(nil)
+		-- 覚えた秘計が無い人は理由が違う
+		expect(Hikei.fusokuOf({ {} }, { {} })).toEqual({ [1] = "Oboe" })
+		-- 1 人なら尽きない
+		expect(next(Hikei.fusokuOf({ {} }, { shoki }))).toBe(nil)
+		-- 文は理由ごとに違う
+		expect(Hikei.fusokuTextOf("Nokori") ~= Hikei.fusokuTextOf("Oboe")).toBe(true)
+	end
+)
