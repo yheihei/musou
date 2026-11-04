@@ -19,6 +19,9 @@ test(
 	"素材は本人の添付音で、登録したアセットを鳴らす。代わりの音も登録表にある（#138）",
 	function()
 		expect(TatakiOto.SOZAI.file).toBe("Cannon01-1.mp3")
+		expect(TatakiOto.SOZAI.source).toBe("OtoLogic")
+		expect(TatakiOto.SOZAI.page).toBe("https://otologic.jp/free/se/guns01.html")
+		expect(TatakiOto.SOZAI.license).toBe("CC BY 4.0")
 		expect(Config.TatakiOto.Id).toBe(80194997072859)
 		expect(Sounds.get(Config.TatakiOto.Daiyaku) ~= nil).toBe(true)
 	end

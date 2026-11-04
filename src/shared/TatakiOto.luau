@@ -10,11 +10,17 @@ local Kanki = require("./Kanki")
 
 local TatakiOto = {}
 
--- 素材。原本は Git の外（~/musou-work/sounds）に置く。本人の添付の zip の中のファイルで、配布元の公式ページは未確認（#138）
+-- 素材。出典と規約は README の「クレジット」にも書く。原本は Git の外（~/musou-work/sounds）に置く
 TatakiOto.SOZAI = {
+	-- OtoLogic の公式ページの曲名
+	name = "大砲01-1",
 	file = "Cannon01-1.mp3",
 	-- 素材の長さ（秒）。鳴らし終えた Sound を消す時刻に使う
 	nagasa = 3.881,
+	source = "OtoLogic",
+	page = "https://otologic.jp/free/se/guns01.html",
+	license = "CC BY 4.0",
+	licensePage = "https://otologic.jp/free/license.html",
 }
 
 -- 確認用に、登録の前に試す音のアセット ID を書く、このモジュールの Attribute

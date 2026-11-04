@@ -6634,7 +6634,7 @@ local Config: Config = {
 		Volume = 0.8,
 	},
 
-	-- 棍棒の接地音（#138 の PM判断 2026-11-04 07:34。TatakiOto.luau）。Id は本人の添付音 Cannon01-1.mp3 を Roblox に登録したアセット ID で、
+	-- 棍棒の接地音（#138 の PM判断 2026-11-04 07:34。TatakiOto.luau）。Id は本人の添付音（OtoLogic の「大砲01-1」Cannon01-1.mp3）を Roblox に登録したアセット ID で、
 	-- nil にすると Daiyaku の登録済みの音で代える。Hajime は素材の頭の無音を飛ばす秒（2026-11-04 に ffmpeg の RMS で測った。0.05 秒から音が立つ）。
 	-- 音量は無双の発動音と同じ仮の値で、本物の音はまだ誰も聞いていない
 	TatakiOto = {
