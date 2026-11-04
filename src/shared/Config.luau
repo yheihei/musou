@@ -4862,8 +4862,9 @@ local Config: Config = {
 		TodokuJoshi = 20,
 		Fusegu = { Attack = true, ChargeKogeki = true, GuardCounter = false, Ougi = false, Hikei = false },
 		-- 実際に防いだ当たりが Mado 秒の中に Kaisu 回に達したら、はめの見張りの用意を始める（#108 の PM判断 2026-11-04 20:48「連続ガード時も不意に無双乱舞」。
-		-- Kaisu は PM の仮閾値、Mado は Kata 節の Hamari の Kigen と同じ 6 秒を起点にした別の値）。Kata 節の Hamari を持つキャラクターだけ。予兆・回避猶予・隙・待ちは今のまま
-		Hamari = { Kaisu = 8, Mado = 6 },
+		-- PM の仮閾値は 8 回。2026-11-04 の Studio の連打（構えは 1 回 1.2 秒で、のけぞりと型の間は構えない）では 6 秒の最大が手裏剣 4〜6 回（一度だけ 15 回）・刀 2〜4 回で 8 回に届かず、
+		-- 不意の無双が来なかったので 4 回にした。Mado は Kata 節の Hamari の Kigen と同じ 6 秒を起点にした別の値）。Kata 節の Hamari を持つキャラクターだけ。予兆・回避猶予・隙・待ちは今のまま
+		Hamari = { Kaisu = 4, Mado = 6 },
 	},
 
 	-- 下忍の体（実体化圏の両軍の下忍の個体と、窓口で出した敵）の動き。敵軍の体は近くのプレイヤーへ近づいて攻撃する。

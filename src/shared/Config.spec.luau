@@ -1942,7 +1942,7 @@ local SNAPSHOT = {
 		TodokuYoyu = 2,
 		TodokuJoshi = 20,
 		Fusegu = { Attack = true, ChargeKogeki = true, GuardCounter = false, Ougi = false, Hikei = false },
-		Hamari = { Kaisu = 8, Mado = 6 },
+		Hamari = { Kaisu = 4, Mado = 6 },
 	},
 	EnemyAI = {
 		AggroRange = 80,

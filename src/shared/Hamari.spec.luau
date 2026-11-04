@@ -113,10 +113,13 @@ test("防いだ当たりが残っている間は、見送りの印を動ける�
 	expect(nashi.miokuri).toBe(false)
 end)
 
-test("防いだ回数の仮閾値は 8 回、窓は 6 秒（#108 の PM判断 2026-11-04 20:48）", function()
-	expect(Config.TekiGuard.Hamari.Kaisu).toBe(8)
-	expect(Config.TekiGuard.Hamari.Mado).toBe(6)
-end)
+test(
+	"防いだ回数は 4 回、窓は 6 秒（#108。仮閾値 8 回は 2026-11-04 の Studio の連打で届かなかった）",
+	function()
+		expect(Config.TekiGuard.Hamari.Kaisu).toBe(4)
+		expect(Config.TekiGuard.Hamari.Mado).toBe(6)
+	end
+)
 
 test("用意は Kigen 秒で切れ、出すか判断は相手の距離と気絶で決まる（#108）", function()
 	local jotai = Hamari.junbi(Hamari.new(), 10)
