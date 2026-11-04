@@ -139,6 +139,23 @@ test("構えの間だけ、正面の当たりを防ぐ。側面と背面は防�
 	expect(TekiGuard.fusegu(PARAMS, kamae, 10.5, moved, NORTH, FRONT)).toBe(false)
 end)
 
+test(
+	"防いだ数ではめの用意を始めるのは、構えの間は待ち、解いて反撃へ進むと決めた判断では待たない（#108。fb67320 の後にチャージが先に出た）",
+	function()
+		local yotei = TekiGuard.hiku(TekiGuard.new(), 10, 1, 0, PARAMS.Hanno)
+		expect(TekiGuard.hamariWoMatsu(yotei)).toBe(true)
+		local kamae = TekiGuard.kamaeru(yotei, 10.1, PARAMS.Keizoku, PARAMS.Joshi)
+		expect(TekiGuard.hamariWoMatsu(kamae)).toBe(true)
+		expect(TekiGuard.hamariWoMatsu(kamae, false)).toBe(true)
+		-- 解く時刻を過ぎて反撃を決めた。次の判断までは構えたまま（ugokanai）でも、はめの見張りは防いだ数を見る
+		expect(TekiGuard.ugokanai(kamae)).toBe(true)
+		expect(TekiGuard.hamariWoMatsu(kamae, true)).toBe(false)
+		-- 構えていなければ待たない
+		expect(TekiGuard.hamariWoMatsu(TekiGuard.new())).toBe(false)
+		expect(TekiGuard.hamariWoMatsu(TekiGuard.yameru(kamae, 11, PARAMS.Kankaku))).toBe(false)
+	end
+)
+
 test("引数の状態を書き換えない（#108）", function()
 	local jotai = TekiGuard.new()
 	TekiGuard.hiku(jotai, 10, 1, 0, PARAMS.Hanno)

@@ -2253,8 +2253,9 @@ local function hamariWoSusumeru(kotai: Kotai, now: number)
 		now,
 		kotai.hamariMachi,
 		kotai.run ~= nil,
-		-- 敵のガードの構えの間は、防いだ数で用意を始めない。解いた後の判断で、反撃の代わりに無双へ進む（#108 の PM判断 2026-11-04 22:45）
-		if kotai.tekiGuard and TekiGuard.ugokanai(kotai.tekiGuard)
+		-- 敵のガードの構えの間は、防いだ数で用意を始めない。解く判断（kotai.hangeki）の後は、反撃の代わりに無双へ進む（#108 の PM判断 2026-11-04 22:45）。
+		-- 反撃は次の判断まで構えたまま待つので、その判断の中で先に見ないと、下の fight がチャージの型を先に出す
+		if kotai.tekiGuard and TekiGuard.hamariWoMatsu(kotai.tekiGuard, kotai.hangeki)
 			then nil
 			else tekiGuardByo.hamari or Config.TekiGuard.Hamari
 	)

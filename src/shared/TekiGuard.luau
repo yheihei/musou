@@ -96,6 +96,12 @@ function TekiGuard.ugokanai(jotai: Jotai): boolean
 	return jotai.yoteiAt ~= nil or jotai.kamaeMade ~= nil
 end
 
+-- はめの見張りが、防いだ数で用意を始めるのを待つか。反応の猶予の間と構えの間は待つ。解いて反撃へ進むと決めた後（hangeki。次の判断までは構えたまま）は待たない
+-- （待つと、条件を満たしていても固有の無双より先にチャージの型が出る。#108）
+function TekiGuard.hamariWoMatsu(jotai: Jotai, hangeki: boolean?): boolean
+	return TekiGuard.ugokanai(jotai) and not hangeki
+end
+
 -- 時刻 now の機会に、開始率 ritsu で引く。roll は 0 以上 1 未満の乱数
 function TekiGuard.hiku(jotai: Jotai, now: number, ritsu: number, roll: number, hanno: number): (Jotai, Kuji)
 	if TekiGuard.ugokanai(jotai) or now < jotai.tsugiAt then
