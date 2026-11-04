@@ -11,6 +11,7 @@ PM判断（2026-10-18）で、下書きの統一のために18の用語の訳を
 `35e5a2b`（#119）からミニマップの詳細の2行目に「守備（{拠点}）」が出るので、守備の行に、守っている様子の形の Garrisoning を足した（訳案。PM判断で決めた訳ではない）。
 どれも `CONTEXT.md` の _Avoid_ に当たる英語（Corps・Respawn など）を避けた。
 `54b5fc5`（#119）で戦場の上忍と首領の名前の頭に付くようになった軍と役目の表記（味方将・敵将・味方首領・敵首領）は、上忍の Jonin・首領の Commander に軍の Allied・Enemy を前に付けた訳案として足した（names.md の「戦場の上忍と首領の名前」）。
+`14bf37c`（#119）で上忍の表記（味方将・敵将）は画面から消え、表記は首領の味方首領・敵首領だけになった。試験の上忍の仮の名前の「上忍」は、上忍の Jonin のままにした（上忍1 は Jonin 1。開発の仮）。
 `ed7399d`（#181）で画面に出るようになった一時退避（上忍の軍団の知らせと、ミニマップの詳細の札の退避中）は、Withdraw の形で訳案として足した。
 同じ commit から、上忍の再起は画面では本人の言葉の「再出撃」と書く（`CONTEXT.md` の再起）ので、画面の英語も再出撃の Respawn 系にした（下の再起の行。開発の訳案で、PM判断で決めた訳ではない）。
 PM判断（2026-10-21）で、兵力差を Troop Gap、予備兵を Reserve Troops（短い欄では Reserves）、兵力（再出撃の残り回数）を Respawns（総兵力を出す間の残りの表示は Respawns Left）にして、比べる起点にした。
@@ -153,7 +154,7 @@ Troops にしたのは、総兵力の Total Troops（軍のすべての軍団の
 | 首領 | `Shuryo` | Commander | commander | 仮採用（PM判断 2026-10-18） | Warlord | Leader はリーダーと重なる、`31b71bc` からミニマップの詳細の首領の段の1行目（names.md の `Senjo.*` の Enemy Commander・Allied Commander Hayate）にも出る |
 | 上忍 | `Jonin` | Jonin | Jonin | 仮採用（PM判断 2026-10-18） | Officer | Officer は `CONTEXT.md` の Avoid にある、複数でも Jonin |
 | 下忍 | `Genin` | Genin | Genin | 仮採用（PM判断 2026-10-18） | Grunt | 今の画面には出ない、Soldier は Avoid にある |
-| 軍と役目の表記 | `Characters.GUN_HYOKI` | Allied Jonin・Enemy Jonin・Allied Commander・Enemy Commander | Allied Jonin・Enemy Commander など | 訳案 |  | 戦場の上忍と首領の名前の頭の味方将・敵将・味方首領・敵首領（names.md の `Senjo.Hyoki.*`。`54b5fc5`）、将は上忍の短い表記なので Jonin にした（General は首領の Commander と紛れる）、軍は名札の2行目と同じく Forces を省いた、英語は表記と番号の間に空白を入れる（Enemy Jonin 1）、Enemy Commander と Allied Commander Hayate は頭上の名札（160px）を超える見込み（names.md） |
+| 軍と役目の表記 | `Characters.SHURYO_HYOKI` | Allied Commander・Enemy Commander | Allied Commander など | 訳案 |  | 戦場の首領の名前の頭の味方首領・敵首領（names.md の `Senjo.Hyoki.*`。`54b5fc5` の `Characters.GUN_HYOKI` から、`14bf37c` で上忍の味方将・敵将の Allied Jonin・Enemy Jonin を外した）、軍は名札の2行目と同じく Forces を省いた、Enemy Commander と Allied Commander Hayate は頭上の名札（160px）を超える見込み（names.md）、試験の上忍の仮の名前は表記でなく上忍の Jonin に番号を続ける（Jonin 1。英語は Jonin と番号の間に空白を入れる。names.md の `Senjo.NameBango`） |
 | 部隊 | `Butai` | Unit | unit | 訳案 |  | Squad は Avoid にある |
 | 兵数 | `Heisu` | Troops | troops | 仮採用（PM判断 2026-10-18） |  | `86f8b64` の前は画面に数だけが出た（伏兵の札。`86f8b64` で札を消したので、今は画面に出ない）、`0713a02` の前はミニマップの詳細の「兵 {heisu}」にも出た、`0713a02` から同じ Troops を残兵力（詳細の「兵力 {N}」）に使う |
 | 士気 | `Shiki` | Morale | morale | 訳案 |  |  |
