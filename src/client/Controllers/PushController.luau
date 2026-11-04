@@ -46,9 +46,12 @@ local ENEMY_GROUP = "Enemy"
 local YUKA_MAE = 0.5
 local YUKA_FUKASA = 2
 local YUKA_NORMAL_Y = 0.7
--- 無双の吹き飛びで、足の下を探す長さに足す余裕と、前の壁を探す長さに足す余裕（スタッド）
-local TOBI_YUKA_YOYU = 0.3
+-- 無双の吹き飛びで、足の下を探す長さに足す余裕と、前の壁を探す長さに足す余裕（スタッド）。足の下は早く見つけると手前で水平が止まって
+-- 飛びが短くなる（2026-11-04 の Studio で 0.3 に今のフレームの落ちる分を足したら 20.2 の見積もりに 17.3）
+local TOBI_YUKA_YOYU = 0.05
 local TOBI_KABE_YOYU = 0.5
+-- 無双の吹き飛びで、1 フレームにこれより速く落ちる分だけ足の下を先まで探す（スタッド。高い所から落ちるとき）
+local TOBI_HAYAI_RAKKA = 1
 -- 無双の吹き飛びで、書いた速さよりこれ以上遅く落ちている（スタッド/秒）のが TOBI_TOMARU_BYO 秒続いたら、下へ進めないとみなす
 -- （床とみなさない急な面の上など。押し付け続けない）
 local TOBI_TOMARU_SA = 15
@@ -337,6 +340,7 @@ local function tobi(character: Model, root: BasePart, attachment: Instance)
 	local velocity = shosoku
 	local t, saiko, kabeKaisu, tomaru = 0, origin.Y, 0, 0
 	local connection: RBXScriptConnection
+	-- tomeru なら水平の速さを止める。着地（Chakuchi）は上下も止め、Humanoid の足の高さへ戻るのに任せる
 	local function owaru(naze: string, tomeru: boolean)
 		connection:Disconnect()
 		if steering == attachment then
@@ -349,7 +353,8 @@ local function tobi(character: Model, root: BasePart, attachment: Instance)
 				root.CFrame = CFrame.new(root.Position) * rotation
 			end
 			if tomeru then
-				root.AssemblyLinearVelocity = Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
+				local y = if naze == "Chakuchi" then 0 else root.AssemblyLinearVelocity.Y
+				root.AssemblyLinearVelocity = Vector3.new(0, y, 0)
 			end
 		end
 		if attachment.Parent == root then
@@ -375,10 +380,12 @@ local function tobi(character: Model, root: BasePart, attachment: Instance)
 		end
 		local now = MusouFuttobi.sokudoAt(velocity, gravity, t)
 		if now.Y <= 0 then
-			-- 落ちている途中で足の下に床が見えたら着いた
-			local depth = humanoid.HipHeight + root.Size.Y / 2 + TOBI_YUKA_YOYU - now.Y * dt
+			-- 落ちている途中で足の下に床が見えたら着いた。Humanoid の FloorMaterial と状態は見ない（2026-11-04 の Studio で、最高点の 1.79 スタッド上でも
+			-- Running のまま床の素材を返し、頂点で外れて 9 スタッドしか飛ばなかった）
+			local hayasa = math.max(-now.Y * dt - TOBI_HAYAI_RAKKA, 0)
+			local depth = humanoid.HipHeight + root.Size.Y / 2 + TOBI_YUKA_YOYU + hayasa
 			local below = workspace:Raycast(position, Vector3.new(0, -depth, 0), params)
-			if humanoid.FloorMaterial ~= Enum.Material.Air or (below and below.Normal.Y >= YUKA_NORMAL_Y) then
+			if below and below.Normal.Y >= YUKA_NORMAL_Y then
 				owaru("Chakuchi", true)
 				return
 			end
@@ -389,10 +396,10 @@ local function tobi(character: Model, root: BasePart, attachment: Instance)
 			end
 		end
 		-- 前の壁へ向かう水平の速さを消す（壁の手前で止まるのは物理の当たり）
-		local hayasa = Vector3.new(now.X, 0, now.Z)
-		if hayasa.Magnitude > 1e-3 then
-			local reach = radius + hayasa.Magnitude * dt + TOBI_KABE_YOYU
-			local front = workspace:Raycast(position, hayasa.Unit * reach, params)
+		local suihei = Vector3.new(now.X, 0, now.Z)
+		if suihei.Magnitude > 1e-3 then
+			local reach = radius + suihei.Magnitude * dt + TOBI_KABE_YOYU
+			local front = workspace:Raycast(position, suihei.Unit * reach, params)
 			if front and front.Normal.Y < YUKA_NORMAL_Y then
 				velocity = MusouFuttobi.kabeSokudo(velocity, front.Normal)
 				now = MusouFuttobi.sokudoAt(velocity, gravity, t)

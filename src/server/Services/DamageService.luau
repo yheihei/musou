@@ -16,7 +16,7 @@
 -- ActionService.started で Push.stop する）ので、押し戻しはその後に置く。窓口の SetOshimodoshi で距離と秒数を上書きできる
 -- 無双の最終段（Attack の futtobi）でダウンしたら、その場に倒れず体ごと飛ばす（#108 の PM判断 2026-11-04 21:04、本人「その場でダウンというよりは
 -- ぶっ飛んで欲しい」）。拘束は Combat/Push.tobi で置き、クライアントの PushController が軌道どおりに動かして床で外す。押し戻しと同じく
--- 前進を止める処理より後に置く。ダウンの無敵のまま飛び、サーバーは Humanoid の状態（ActionService.isAirborne）で着地を見て、着地の前に
+-- 前進を止める処理より後に置く。ダウンの無敵のまま飛び、サーバーは足の下に床があるかで着地を見て（低く飛ぶ間は Humanoid が Running のままなので状態は見ない）、着地の前に
 -- ダウンが明けないよう ActionService.nobasuDown で延ばし、無敵も同じだけ延ばす（平地は今までどおりの時刻に起き上がる。MusouFuttobi.downOwariOf）。
 -- 体力が尽きたら飛ばさない。奈落へ落ちたら今までどおり倒れて出現し直す（体が消えたら見張りをやめる）。値は Config.luau の MusouFuttobi 節と窓口の SetMusouFuttobi
 -- ガードで受けた（Damage.resolve が result Guard と向きを返した）ときも、地上なら攻撃元から離れる向きへ押し戻す（#56 の PM判断
@@ -80,6 +80,12 @@ type GuardOshiKiroku = {
 }
 local guardOshiJotai: { [Player]: GuardOshi.Jotai } = {}
 local guardOshiKiroku: { [Player]: GuardOshiKiroku } = {}
+
+-- 飛んでいるプレイヤーの足の下を探す長さに足す余裕（スタッド）と、その光線の設定（使い回す）
+local UKI_YOYU = 0.3
+local ukiParams = RaycastParams.new()
+ukiParams.FilterType = Enum.RaycastFilterType.Exclude
+ukiParams.RespectCanCollide = true
 
 -- 窓口の Damage で攻撃元を置く、プレイヤーからの距離（スタッド）
 local DEBUG_ORIGIN_DISTANCE = 5
@@ -190,6 +196,15 @@ local function downWoNobasu(player: Player, hajime: number, made: number)
 	end
 end
 
+-- 足の下に床が無いか。Humanoid の状態と FloorMaterial は低く飛ぶ間（2026-11-04 の Studio で足の高さの 1.79 上）も地上のままなので、光線で見る。
+-- 落石の岩の上にも立てるので、Ground.raycast（岩を地面に数えない）でなく体の衝突のグループで当てる
+local function ukiteiru(character: Model, root: BasePart, humanoid: Humanoid): boolean
+	ukiParams.FilterDescendantsInstances = { character }
+	ukiParams.CollisionGroup = root.CollisionGroup
+	local depth = humanoid.HipHeight + root.Size.Y / 2 + UKI_YOYU
+	return workspace:Raycast(root.Position, Vector3.new(0, -depth, 0), ukiParams) == nil
+end
+
 -- 飛んでいるプレイヤーを見張る。時刻 hajime に始めたダウンの間、着地の前は明けないよう延ばし、着地したら着地から ChakuchiDown 秒まで延ばす。
 -- ダウンが終わるか体が消えたらやめる
 local function futtobiWoMiru(
@@ -213,12 +228,15 @@ local function futtobiWoMiru(
 			return
 		end
 		local params = Futtobi.params()
-		local airborne = ActionService.isAirborne(player)
+		local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
+		local airborne = ukiteiru(character, root, humanoid)
 		sora = sora or airborne
 		if MusouFuttobi.chakuchiShitaka(airborne, sora, t - hajime, taiku, params) then
 			connection:Disconnect()
 			Futtobi.owaru(kiroku, t, root.Position, "Chakuchi")
-			downWoNobasu(player, hajime, MusouFuttobi.downOwariOf(hajime, nagasa, t, t, params))
+			-- 空中を見ないままなら（低い天井など）、平地の滞空の時刻に着いたとみなす
+			local chakuchiAt = if sora then t else hajime + taiku
+			downWoNobasu(player, hajime, MusouFuttobi.downOwariOf(hajime, nagasa, t, chakuchiAt, params))
 			return
 		end
 		Futtobi.susumu(kiroku, root.Position)
