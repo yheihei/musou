@@ -340,6 +340,8 @@ local function release(body: Body)
 	body.root.AssemblyLinearVelocity = Vector3.zero
 	body.root.AssemblyAngularVelocity = Vector3.zero
 	body.root.Anchored = false
+	-- 歩く先は固定したときの位置のまま。消さないと、飛ばされて起き上がった体がその位置へ歩いて戻る（#143）
+	Hanno.stopWalking(body)
 	pcall(function()
 		body.root:SetNetworkOwner(nil)
 	end)
@@ -770,8 +772,9 @@ local function startFlight(
 	if body.seni and previous then
 		if previous.kind == "Air" then
 			katamuki = previous.katamuki or 0
-		elseif previous.kind == "Down" and not previous.seni then
-			katamuki = 90 + body.liePitch
+		elseif previous.kind == "Down" or previous.kind == "GetUp" then
+			-- 今の体の傾き。立ったまま倒すモーションの体（taore）は 0、寝姿へ寄せている途中と起きている途中は途中の傾き
+			katamuki = math.deg(math.acos(math.clamp(body.root.CFrame.UpVector.Y, -1, 1)))
 		end
 	end
 	body.facing = facingToward(body, attackOrigin)
