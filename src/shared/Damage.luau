@@ -5,7 +5,8 @@
 -- - 奥義の最中、緊急回避を始めてから Invulnerable 秒、ガードカウンターを始めてから Hogo 秒（立ち上がりだけ。#56 の PM判断
 --   2026-10-24 13:34）、出現直後の ForceField を持つ間は無敵で、何も起きない
 -- - ガードを押している間の、ガードの最中（ガードで受けた硬直を含む）に正面から受けた攻撃は、被ダメージ 0 で短い硬直だけ起こす。
---   ガードできない攻撃（秘計の火や爆発）は、ガードの最中でも受ける
+--   ガードできない攻撃（秘計の火や爆発）は、ガードの最中でも受ける。地上なら攻撃元から離れる水平の向き（oshimodoshi）も返す
+--   （#56 の PM判断 2026-11-04 20:47。距離と秒は GuardOshi.luau、動かすのは窓口。防いだ同じ1撃を移動の後に測り直さない）
 -- - ガードを離した後に残ったガードで受けた硬直の最中は、ガードの最中とみなさない。正面からの攻撃もガードしていないときと同じに
 --   受け（被ダメージ・奥義ゲージと、のけぞり・ダウンの決まり）、硬直をやり直さない（#56 の PM判断 2026-10-27 13:51 の2。
 --   離したのに硬直をやり直し続けて動けず、無傷のままにしない）。硬直そのものは縮めず、明けたら待機に戻る
@@ -14,8 +15,8 @@
 --   無双。#108 の PM判断 2026-11-04 07:34）は、その間でものけぞらせる。無敵・ガード・鬼神化は貫かない
 -- - のけぞらない状態（秘計の鬼神化）では、のけぞりを起こさない（ダメージは受け、吹き飛びと打ち上げはダウンになる）。
 --   のけぞりの攻撃を受けたら踏ん張ったこと（funbari）を返し、窓口が「当たったが耐えた」の見た目を出す
--- - 地上でのけぞりを始めた当たりだけ、攻撃元から離れる水平の向き（oshimodoshi）を返し、窓口が小さく押し戻す
---   （#99 の PM判断 2026-10-23）。のけぞらない間・鬼神化・ガード・無敵・ダウン・空中・反応の無い攻撃では押し戻さないので、
+-- - 被弾では、地上でのけぞりを始めた当たりだけ、攻撃元から離れる水平の向き（oshimodoshi）を返し、窓口が小さく押し戻す
+--   （#99 の PM判断 2026-10-23）。のけぞらない間・鬼神化・無敵・ダウン・空中・反応の無い攻撃では押し戻さないので、
 --   囲まれて続けて当たっても、押し戻しはのけぞり1回に1回で、動けない時間（のけぞり）を延ばさない
 -- - 吹き飛びと打ち上げはダウンにする。ダウンと起き上がりの間と、その後の GetUpInvulnerable 秒は無敵
 -- - 無双の最終段（futtobi）でダウンしたら、攻撃元から離れる水平の向き（futtobi）を返し、窓口が体ごと飛ばす（#108 の PM判断 2026-11-04 21:04。
@@ -89,8 +90,8 @@ export type Outcome = {
 	invulnerableUntil: number,
 	flinchImmuneUntil: number,
 	kizetsuImmuneUntil: number,
-	-- 押し戻す水平の向き（長さ 1）。押し戻さないなら nil。距離と秒数は Config.luau の Damage 節の
-	-- OshimodoshiDistance・OshimodoshiDuration
+	-- 押し戻す水平の向き（長さ 1）。押し戻さないなら nil。距離と秒数は、のけぞりは Config.luau の Damage 節の
+	-- OshimodoshiDistance・OshimodoshiDuration、ガード（result が Guard）は Guard 節の Oshi（GuardOshi.luau）
 	oshimodoshi: vector?,
 	-- 体ごと飛ばす水平の向き（長さ 1。無双の最終段でダウンしたときだけ）。初速は MusouFuttobi.luau
 	futtobi: vector?,
@@ -173,6 +174,9 @@ function Damage.resolve(defender: Defender, attack: Attack, now: number): Outcom
 	if Damage.isGuarded(defender, attack) then
 		outcome.result = "Guard"
 		outcome.action = "GuardHit"
+		if not defender.airborne then
+			outcome.oshimodoshi = Damage.oshimodoshiMuki(defender.position, defender.facing, attack.origin)
+		end
 		return outcome
 	end
 

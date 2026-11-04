@@ -414,13 +414,11 @@ test("攻撃元と重なっているときは、向いている向きの後ろ�
 end)
 
 test(
-	"のけぞらない間・鬼神化・ガード・無敵・ダウン・空中・反応の無い攻撃では押し戻さない",
+	"のけぞらない間・鬼神化・無敵・ダウン・空中・反応の無い攻撃では押し戻さない",
 	function()
 		local cases: { { name: string, state: { [string]: any }, reaction: Damage.Reaction } } = {
 			{ name = "のけぞらない間", state = { flinchImmuneUntil = 20 }, reaction = "Flinch" },
 			{ name = "鬼神化", state = { noFlinch = true }, reaction = "Flinch" },
-			{ name = "ガード", state = { action = "Guard" }, reaction = "Flinch" },
-			{ name = "ガードで受けた硬直", state = { action = "GuardHit" }, reaction = "Flinch" },
 			{ name = "奥義", state = { action = "Ougi" }, reaction = "Flinch" },
 			{ name = "緊急回避", state = { action = "KinkyuKaihi", startedAt = 10 }, reaction = "Flinch" },
 			{ name = "無敵", state = { invulnerableUntil = 20 }, reaction = "Flinch" },
@@ -438,6 +436,47 @@ test(
 		end
 		-- 空中でものけぞりは今までどおり起こす（押し戻さないだけ）
 		expect(Damage.resolve(defender({ airborne = true }), attack(10, "Flinch"), 10).action).toBe("Flinch")
+	end
+)
+
+test("正面で防いだ当たりは地上なら攻撃元から離れる向きを返す（#56）", function()
+	for _, action in { "Guard", "GuardHit" } do
+		local outcome = Damage.resolve(defender({ action = action }), attack(10, "Flinch"), 10)
+		expect(outcome.result).toBe("Guard")
+		expect(outcome.amount).toBe(0)
+		expect(near(outcome.oshimodoshi :: vector, vector.create(0, 0, 1))).toBe(true)
+	end
+	-- 強打でも向きは同じ（距離は GuardOshi が決める）
+	local kyoda = Damage.resolve(defender({ action = "Guard" }), attack(10, "Knockback"), 10)
+	expect(near(kyoda.oshimodoshi :: vector, vector.create(0, 0, 1))).toBe(true)
+	-- 斜めの正面からは、向きを変えずに攻撃元から離れる
+	local naname = Damage.resolve(
+		defender({ action = "Guard" }),
+		{ origin = vector.create(3, 0, -3), power = 10, reaction = "Flinch" },
+		10
+	)
+	expect(naname.result).toBe("Guard")
+	local diagonal = naname.oshimodoshi :: vector
+	expect(math.abs(diagonal.x + math.sqrt(0.5)) < 1e-6).toBe(true)
+	expect(math.abs(diagonal.z - math.sqrt(0.5)) < 1e-6).toBe(true)
+end)
+
+test(
+	"ガードでも無敵・空中・側面と背面の被弾では、防いだ押し戻しをしない（#56）",
+	function()
+		-- 無敵の間は当たらない
+		local muteki = Damage.resolve(defender({ action = "Guard", invulnerableUntil = 20 }), attack(10, "Flinch"), 10)
+		expect(muteki.result).toBe("Invulnerable")
+		expect(muteki.oshimodoshi).toBe(nil)
+		-- 空中で防いでも動かさない
+		local kuchu = Damage.resolve(defender({ action = "GuardHit", airborne = true }), attack(10, "Flinch"), 10)
+		expect(kuchu.result).toBe("Guard")
+		expect(kuchu.oshimodoshi).toBe(nil)
+		-- 背面は被弾（反応はのけぞりの決まりのまま）
+		local haimen =
+			Damage.resolve(defender({ action = "Guard" }), { origin = BEHIND, power = 10, reaction = "None" }, 10)
+		expect(haimen.result).toBe("Hit")
+		expect(haimen.oshimodoshi).toBe(nil)
 	end
 )
 

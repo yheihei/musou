@@ -1214,6 +1214,13 @@ local SNAPSHOT = {
 	},
 	Guard = {
 		Angle = 140,
+		Oshi = {
+			Tsujo = { Kyori = 0.6, Byo = 0.12 },
+			Kyoda = { Kyori = 1.2, Byo = 0.16 },
+			Mado = 0.5,
+			Joshi = 1.8,
+			Doji = 0.03,
+		},
 	},
 	GuardCounter = {
 		Senko = 0.15,

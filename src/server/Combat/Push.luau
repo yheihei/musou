@@ -54,6 +54,8 @@ local MIN_DURATION = 0.05
 local SERVER_MARGIN = 0.5
 -- 拘束の力の上限。上限が無いと、地面や壁へ押し付けたときに跳ね返って吹き飛ぶ
 local MAX_FORCE = 20000
+-- ガードの押し戻しの拘束に付ける Attribute の名前（反撃や奥義を始めたら、それだけを外すため。#56）
+local GUARD_OSHI = "GuardOshi"
 
 -- 動かしている拘束を外す
 function Push.stop(root: BasePart)
@@ -67,6 +69,14 @@ end
 function Push.stopSteer(root: BasePart)
 	local attachment = root:FindFirstChild(NAME)
 	if attachment and attachment:GetAttribute("Startup") ~= nil then
+		attachment:Destroy()
+	end
+end
+
+-- ガードの押し戻しの拘束（guardOshi で置いたもの）だけを外す。ほかの拘束（緊急回避など）は残す
+function Push.stopGuardOshi(root: BasePart)
+	local attachment = root:FindFirstChild(NAME)
+	if attachment and attachment:GetAttribute(GUARD_OSHI) == true then
 		attachment:Destroy()
 	end
 end
@@ -94,8 +104,14 @@ local function attach(
 	Debris:AddItem(attachment, seconds + SERVER_MARGIN)
 end
 
--- root を水平の向き direction へ、duration 秒で distance スタッド動かす。前の動きは止める
-function Push.move(root: BasePart, direction: Vector3, distance: number, duration: number)
+-- root を水平の向き direction へ、duration 秒で distance スタッド動かす。前の動きは止める。attributes は拘束に書き足す Attribute
+function Push.move(
+	root: BasePart,
+	direction: Vector3,
+	distance: number,
+	duration: number,
+	attributes: { [string]: any }?
+)
 	Push.stop(root)
 	local flat = Vector3.new(direction.X, 0, direction.Z)
 	if distance <= 0 or flat.Magnitude < 1e-6 then
@@ -108,7 +124,12 @@ function Push.move(root: BasePart, direction: Vector3, distance: number, duratio
 	constraint.PrimaryTangentAxis = Vector3.xAxis
 	constraint.SecondaryTangentAxis = Vector3.zAxis
 	constraint.PlaneVelocity = Vector2.new(velocity.X, velocity.Z)
-	attach(root, constraint, seconds)
+	attach(root, constraint, seconds, attributes)
+end
+
+-- ガードで防いだ当たりの押し戻し（#56）。move と同じ動きで、stopGuardOshi で外せる印を付ける
+function Push.guardOshi(root: BasePart, direction: Vector3, distance: number, duration: number)
+	Push.move(root, direction, distance, duration, { [GUARD_OSHI] = true })
 end
 
 -- 無双の最終段の吹き飛び。root を初速 velocity で飛ばす拘束を置く。速さを軌道どおりに更新して外すのはクライアント（PushController）。前の動きは止める

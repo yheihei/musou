@@ -201,8 +201,21 @@ export type ActionSection = {
 	GuardHit: ActionTimeline,
 }
 
+-- ガードで防いだ当たりの押し戻し（#56 の PM判断 2026-11-04 20:47。#108 の敵のガードと共通）。計算は GuardOshi.luau
+export type GuardOshiDef = {
+	-- 通常の当たりと、強打（反応が吹き飛びか打ち上げ）の距離（スタッド）と秒
+	Tsujo: { Kyori: number, Byo: number },
+	Kyoda: { Kyori: number, Byo: number },
+	-- 重なった当たりの距離を合計する窓（秒）と、窓の中で押し戻す距離の上限（スタッド）
+	Mado: number,
+	Joshi: number,
+	-- 同じ攻撃元からこの秒の中に届いた当たりは、同じ命中として1回に数える
+	Doji: number,
+}
+
 export type GuardSection = {
 	Angle: number,
+	Oshi: GuardOshiDef,
 }
 
 -- ガードカウンター（#56 の PM判断 2026-10-24 13:34）。受付の判断は GuardCounter.luau
@@ -3417,6 +3430,17 @@ local Config: Config = {
 	-- ガード（Shift / L1）。押している間は動けず、向きも変わらない。正面の判定は Guard.luau が計算する
 	Guard = {
 		Angle = 140, -- 正面とみなす角度（度）。この内からの攻撃は被ダメージ 0 になる
+		-- 防いだ当たりの押し戻し（#56 の PM判断 2026-11-04 20:47。値は PM の仮案）。攻撃元から離れる水平の向きへ動かすだけで、
+		-- 向きは変えない。移動した先で次の当たりの正面を測り直すので、斜めや複数の方向から受けると側面や背面に回られる。
+		-- 窓の上限は、重なった多段で瞬間ワープしないためで、距離だけを打ち切る。秒はガードで受けた硬直（Action 節の GuardHit）より
+		-- 短くする（押し戻しの間に解除や回避の入力を止めない。GuardOshi.spec.luau）。敵のガード（TekiGuard 節）も同じ値を使う
+		Oshi = {
+			Tsujo = { Kyori = 0.6, Byo = 0.12 },
+			Kyoda = { Kyori = 1.2, Byo = 0.16 },
+			Mado = 0.5,
+			Joshi = 1.8,
+			Doji = 0.03,
+		},
 	},
 
 	-- ガードカウンター（#56 の PM判断 2026-10-24 13:34。値は PM の仮案で、原作の実測値ではない）。ガードを押している間に、

@@ -19,12 +19,18 @@
 -- 前進を止める処理より後に置く。ダウンの無敵のまま飛び、サーバーは Humanoid の状態（ActionService.isAirborne）で着地を見て、着地の前に
 -- ダウンが明けないよう ActionService.nobasuDown で延ばし、無敵も同じだけ延ばす（平地は今までどおりの時刻に起き上がる。MusouFuttobi.downOwariOf）。
 -- 体力が尽きたら飛ばさない。奈落へ落ちたら今までどおり倒れて出現し直す（体が消えたら見張りをやめる）。値は Config.luau の MusouFuttobi 節と窓口の SetMusouFuttobi
+-- ガードで受けた（Damage.resolve が result Guard と向きを返した）ときも、地上なら攻撃元から離れる向きへ押し戻す（#56 の PM判断
+-- 2026-11-04 20:47）。距離・秒・重なりの上限・同じ命中の重複は GuardOshi（値は Config.luau の Guard 節の Oshi）が決め、壁と足元の床の端の
+-- 手前で距離だけを打ち切る（FumikomiDosa.reach。落とさない）。順序は ActionService.interrupt(GuardHit) → 押し戻し → guardSeiko で、
+-- 反撃や奥義に変わったら押し戻しをやめる（ActionService.started で Push.stopGuardOshi）。緊急回避は Push.move が置き換える。
+-- 押し戻しの秒は硬直（GuardHit）より短いので、解除の後へは残らない。窓口 DumpGuardOshi で最後の押し戻しを読む
 -- 再出撃の保護（protect）は、キャラクターに ForceField（見える泡）を付けて無敵にする（Damage.luau の forceField）。
 -- 決めた秒数で切れ、攻撃・奥義・秘計を始めると決まったら、中身より先に外す（ActionService.onOffense）。
 -- 出せなかった入力では外さない。秘計の発動に失敗したら、外した保護を残りの秒数で戻す。
 -- 切れる時刻はキャラクターの Attribute の HogoUntil（Saishutsugeki.HOGO_ATTRIBUTE。ActionService.now の時計）に書く。
 -- クライアントの HUD はこの Attribute で「再出撃保護中」と残りの秒数を出す
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -33,12 +39,14 @@ local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Damage = require(ReplicatedStorage.Shared.Damage)
 local MusouFuttobi = require(ReplicatedStorage.Shared.MusouFuttobi)
+local GuardOshi = require(ReplicatedStorage.Shared.GuardOshi)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ActionService = require(script.Parent.ActionService)
 local PlayerService = require(script.Parent.PlayerService)
 local Futtobi = require(script.Parent.Parent.Combat.Futtobi)
+local FumikomiDosa = require(script.Parent.Parent.Combat.FumikomiDosa)
 local Push = require(script.Parent.Parent.Combat.Push)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 
@@ -58,6 +66,20 @@ local noFlinchProviders: { (Player) -> boolean } = {}
 local funbariHandlers: { (Player) -> () } = {}
 -- 窓口の SetOshimodoshi で上書きした押し戻しの距離（スタッド）と秒数。nil なら Config.luau の Damage 節
 local oshimodoshiUwagaki: { distance: number, duration: number }? = nil
+
+-- ガードの押し戻しの重なりの覚え（GuardOshi.luau）と、最後の押し戻しの記録（窓口の DumpGuardOshi）。kyori は GuardOshi が決めた距離、
+-- ugoki は壁と足元の床の端で打ち切った後の距離、riyu は打ち切った理由（Kabe・Ashiba）、at は受けた時刻（ActionService.now）
+type GuardOshiKiroku = {
+	kyori: number,
+	ugoki: number,
+	byo: number,
+	riyu: string?,
+	kyoda: boolean,
+	uchikiri: boolean,
+	at: number,
+}
+local guardOshiJotai: { [Player]: GuardOshi.Jotai } = {}
+local guardOshiKiroku: { [Player]: GuardOshiKiroku } = {}
 
 -- 窓口の Damage で攻撃元を置く、プレイヤーからの距離（スタッド）
 local DEBUG_ORIGIN_DISTANCE = 5
@@ -239,6 +261,57 @@ local function futtobasu(player: Player, character: Model, root: BasePart, muki:
 	end)
 end
 
+-- ガードで防いだ当たりを受けたプレイヤーを、水平の向き muki へ押し戻す（#56）。ガードで受けた硬直を始めた後に呼ぶ。
+-- 壁と足元の床の端の手前で距離だけを打ち切る。硬直で前進を止める処理（CombatService の ActionService.started の Push.stop）より
+-- 後にするため、今の再開の終わりに回し（oshimodosu と同じ）、それまでに反撃か別の行動に変わっていたら押さない
+local function guardOshimodosu(
+	player: Player,
+	character: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	muki: vector,
+	attack: Damage.Attack,
+	t: number
+)
+	local jotai, kekka = GuardOshi.kimeru(
+		Config.Guard.Oshi,
+		guardOshiJotai[player] or GuardOshi.new(),
+		t,
+		attack.origin,
+		attack.reaction
+	)
+	guardOshiJotai[player] = jotai
+	-- 同じ命中の重複は押し戻さず、前の押し戻しの記録も残す
+	if kekka.choufuku then
+		return
+	end
+	local direction = Vector3.new(muki.x, 0, muki.z)
+	local radius = math.max(root.Size.X, root.Size.Z) / 2
+	local standHeight = humanoid.HipHeight + root.Size.Y / 2
+	local ugoki, riyu =
+		FumikomiDosa.reach(root, direction, kekka.kyori, radius, standHeight, root.CollisionGroup, nil, { character })
+	local byo = if kekka.kyori > 0 then kekka.byo * ugoki / kekka.kyori else 0
+	guardOshiKiroku[player] = {
+		kyori = kekka.kyori,
+		ugoki = ugoki,
+		byo = byo,
+		riyu = riyu,
+		kyoda = kekka.kyoda,
+		uchikiri = kekka.uchikiri,
+		at = t,
+	}
+	if ugoki <= 0 then
+		return
+	end
+	task.defer(function()
+		-- 硬直の始めの時刻は見ない（同じ瞬間の重複で硬直を始め直しても、押し戻しを落とさない）
+		if ActionService.current(player) ~= "GuardHit" or not root.Parent then
+			return
+		end
+		Push.guardOshi(root, direction, ugoki, byo)
+	end)
+end
+
 local function isNoFlinch(player: Player): boolean
 	for _, provider in noFlinchProviders do
 		if provider(player) then
@@ -310,6 +383,10 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 			futtobasu(player, character, root, tobiMuki, attack.futtobi)
 		end
 		if outcome.result == "Guard" then
+			-- 防いだ当たりは、向きを変えずに攻撃元から離れる（#56）。次の当たりの正面は移動した先で測り直す
+			if muki then
+				guardOshimodosu(player, character, humanoid, root, muki, attack, t)
+			end
 			-- 先行のガードカウンターの試行が待っていれば、ガードで受けた硬直を捨てて反撃を始める
 			ActionService.guardSeiko(player)
 		end
@@ -327,6 +404,7 @@ local function track(player: Player)
 	-- 出現し直したら、無敵とのけぞらない間を消す
 	player.CharacterAdded:Connect(function()
 		records[player] = { invulnerableUntil = 0, flinchImmuneUntil = 0, kizetsuImmuneUntil = 0 }
+		guardOshiJotai[player] = nil
 	end)
 end
 
@@ -334,8 +412,8 @@ local function registerDebugCommands()
 	Futtobi.registerDebugCommands()
 	DebugCommand.register(
 		"Damage",
-		`<プレイヤー名> <威力> [{table.concat(Damage.reactions, "|")}] [Front|Back|Left|Right] [無双の最終段の強さ]`,
-		`被ダメージの窓口で攻撃を当てる。反応の既定は Flinch、攻撃元はプレイヤーの向きから見た方向へ {DEBUG_ORIGIN_DISTANCE} スタッド（既定は Front）。`
+		`<プレイヤー名> <威力> [{table.concat(Damage.reactions, "|")}] [Front|Back|Left|Right|攻撃元の位置の Vector3] [無双の最終段の強さ]`,
+		`被ダメージの窓口で攻撃を当てる。反応の既定は Flinch、攻撃元はプレイヤーの向きから見た方向へ {DEBUG_ORIGIN_DISTANCE} スタッド（既定は Front）か、渡した位置（斜めや動かない攻撃元の確認用。#56）。`
 			.. "無双の最終段の強さ（技の Knockback）を渡すと、Knockback か Launch のダウンで体ごと飛ぶ（#108。DumpMusouFuttobi で読む）",
 		function(name, power, reaction, side, futtobi)
 			local player = DebugCommand.findPlayer(name)
@@ -357,14 +435,18 @@ local function registerDebugCommands()
 				Right = frame.RightVector,
 				Left = -frame.RightVector,
 			}
-			local direction = directions[side or "Front"]
-			if not direction then
-				error(`向きは Front、Back、Left、Right のどれか（{tostring(side)}）`, 0)
+			local origin: Vector3 = if typeof(side) == "Vector3" then side else Vector3.zero
+			if typeof(side) ~= "Vector3" then
+				local direction = directions[side or "Front"]
+				if not direction then
+					error(`向きは Front、Back、Left、Right のどれか（{tostring(side)}）`, 0)
+				end
+				origin = root.Position + direction * DEBUG_ORIGIN_DISTANCE
 			end
 
 			local before = humanoid.Health
 			local outcome = DamageService.damage(player, {
-				origin = root.Position + direction * DEBUG_ORIGIN_DISTANCE,
+				origin = origin,
 				power = amount,
 				reaction = kind :: Damage.Reaction,
 				futtobi = if futtobi ~= nil then DebugCommand.toNumber(futtobi, "無双の最終段の強さ") else nil,
@@ -378,6 +460,13 @@ local function registerDebugCommands()
 					and distance > 0
 				then string.format("%.2f スタッド %.2f 秒", distance, duration)
 				else "なし"
+			-- ガードで受けたら、ガードの押し戻し（#56）
+			local kiroku = guardOshiKiroku[player]
+			if outcome.result == "Guard" then
+				oshimodoshi = if kiroku and kiroku.ugoki > 0
+					then string.format("%.2f スタッド %.2f 秒", kiroku.ugoki, kiroku.byo)
+					else "なし"
+			end
 			return string.format(
 				"%s: %s（ダメージ %.2f、反応 %s、押し戻し %s%s、体力 %.1f → %.1f、行動 %s）",
 				player.Name,
@@ -390,6 +479,31 @@ local function registerDebugCommands()
 				humanoid.Health,
 				tostring(ActionService.current(player))
 			)
+		end
+	)
+	DebugCommand.register(
+		"DumpGuardOshi",
+		"<プレイヤー名>",
+		"最後にガードで防いだ当たりの押し戻し（#56）を JSON で返す。kyori は決めた距離、ugoki は壁と足元の床の端で打ち切った後の距離、"
+			.. "byo は秒、riyu は打ち切った理由（Kabe・Ashiba）、kyoda は強打か、uchikiri は窓の上限で"
+			.. "打ち切ったか、mae は受けてからの秒、kaso は窓の中の距離の合計",
+		function(name)
+			local player = DebugCommand.findPlayer(name)
+			local kiroku = guardOshiKiroku[player]
+			if not kiroku then
+				return `{player.Name} はまだガードで防いでいない`
+			end
+			local now = ActionService.now()
+			return HttpService:JSONEncode({
+				kyori = kiroku.kyori,
+				ugoki = math.round(kiroku.ugoki * 100) / 100,
+				byo = math.round(kiroku.byo * 100) / 100,
+				riyu = kiroku.riyu,
+				kyoda = kiroku.kyoda,
+				uchikiri = kiroku.uchikiri,
+				mae = math.round((now - kiroku.at) * 100) / 100,
+				kaso = GuardOshi.gokei(Config.Guard.Oshi, guardOshiJotai[player] or GuardOshi.new(), now),
+			})
 		end
 	)
 	DebugCommand.register(
@@ -455,6 +569,20 @@ function DamageService.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		records[player] = nil
+		guardOshiJotai[player] = nil
+		guardOshiKiroku[player] = nil
+	end)
+	-- ガードで防いだ押し戻しの途中で反撃や奥義に変わったら、押し戻しをやめる（#56。のけぞりは CombatService が全部止める。緊急回避は
+	-- 自分の拘束に置き換わっているので、ここでは外れない）
+	ActionService.started:Connect(function(player: Player, action: string)
+		if action == "Guard" or action == "GuardHit" then
+			return
+		end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			Push.stopGuardOshi(root)
+		end
 	end)
 	registerDebugCommands()
 end

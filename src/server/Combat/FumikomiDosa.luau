@@ -83,10 +83,12 @@ local FLOOR_NORMAL_Y = 0.7
 local SAMPLE_STEP = 0.5
 local STEP_DOWN = 2
 
--- 踏み込む道を確かめる光線の設定（使い回す。体の衝突のグループは確かめるたびに書く）
+-- 踏み込む道を確かめる光線の設定（使い回す。体の衝突のグループと除く部品は確かめるたびに書く）
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 params.RespectCanCollide = true
+-- 除く部品を渡さないときの一覧（NPC の個体は自分の衝突のグループどうしでぶつからないので除かない）
+local NO_EXCLUDE: { Instance } = {}
 
 -- 動かしている踏み込み
 local active: { [Dosa]: boolean } = {}
@@ -111,7 +113,8 @@ local function face(root: BasePart, look: Vector3)
 	root.CFrame = CFrame.lookAt(position, position + look)
 end
 
--- root から向き look へ distance スタッド踏み込めるか、光線で確かめて、踏み込める距離と打ち切った理由を返す
+-- root から向き look へ distance スタッド踏み込めるか、光線で確かめて、踏み込める距離と打ち切った理由を返す。
+-- exclude は光線を当てない部品（プレイヤーの体。自分の衝突のグループどうしでぶつかるので除く。ガードの押し戻し。#56）
 function FumikomiDosa.reach(
 	root: BasePart,
 	look: Vector3,
@@ -119,13 +122,15 @@ function FumikomiDosa.reach(
 	radius: number,
 	standHeight: number,
 	group: string,
-	passable: ((x: number, z: number) -> boolean)?
+	passable: ((x: number, z: number) -> boolean)?,
+	exclude: { Instance }?
 ): (number, string?)
 	if distance <= 0 then
 		return 0, nil
 	end
 	-- 体がぶつからない物（プレイヤー・ほかの個体・その軍をすり抜けさせる落石の岩）には当てない
 	params.CollisionGroup = group
+	params.FilterDescendantsInstances = exclude or NO_EXCLUDE
 	local position = root.Position
 	local allowed = distance
 	local riyu: string? = nil
