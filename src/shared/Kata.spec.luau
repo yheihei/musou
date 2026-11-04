@@ -746,7 +746,7 @@ test("逢魔刻の輪はすき間なく外へ広がり、判定の終わりま�
 		okure = delay
 	end
 	expect(okure < def.Active).toBe(true)
-	expect(def.YochoNokoru == true and def.YochoKieru == true and def.Ikkai == true and def.Omagatoki == true).toBe(
+	expect(def.YochoNokoru == true and def.YochoKieru == true and def.Hosoku ~= nil and def.Omagatoki == true).toBe(
 		true
 	)
 end)
@@ -809,22 +809,83 @@ test(
 	end
 )
 
-test("Ikkai の型は同じ相手へ2度当てない。ほかの型は何度でも当てる（#108）", function()
-	local atatta: { [string]: boolean } = {}
-	local def = ATOZA.AtozaOmagatoki
-	expect(Kata.ikkaiDake(def, atatta, "A")).toBe(true)
-	Kata.ikkaiOboeru(atatta, "A", "Hit")
-	expect(Kata.ikkaiDake(def, atatta, "A")).toBe(false)
-	expect(Kata.ikkaiDake(def, atatta, "B")).toBe(true)
-	-- 緊急回避の無敵で受けた相手と、当てられなかった相手は覚えない。ガードで受けた相手は覚える
-	Kata.ikkaiOboeru(atatta, "B", "Invulnerable")
-	expect(Kata.ikkaiDake(def, atatta, "B")).toBe(true)
-	Kata.ikkaiOboeru(atatta, "B", nil)
-	expect(Kata.ikkaiDake(def, atatta, "B")).toBe(true)
-	Kata.ikkaiOboeru(atatta, "B", "Guard")
-	expect(Kata.ikkaiDake(def, atatta, "B")).toBe(false)
-	local futsu = ATOZA.AtozaHarai
-	expect(Kata.ikkaiDake(futsu, {}, "A")).toBe(true)
-	local nanimo: { [string]: boolean } = { A = true }
-	expect(Kata.ikkaiDake(futsu, nanimo, "A")).toBe(true)
+test(
+	"逢魔刻は 3 段で、3 段目だけ吹き飛ばし、威力の合計は今までの 1 回分のまま（#108 の PM判断 2026-11-04 22:45）",
+	function()
+		local def = ATOZA.AtozaOmagatoki
+		local goukei = 0
+		for index, hit in def.Hits do
+			goukei += hit.Power
+			expect(hit.Power).toBeNear(0.4, 1e-9)
+			if index < #def.Hits then
+				expect(hit.Reaction).toBe("Flinch")
+				expect(hit.Tsuranuku).toBe(true)
+				expect(hit.Futtobi).toBe(nil)
+			else
+				expect(hit.Reaction).toBe("Knockback")
+				expect(hit.Futtobi).toBe(true)
+			end
+		end
+		expect(goukei).toBeNear(1.2, 1e-9)
+	end
+)
+
+test("連続の型は、当たって動けなくなった相手だけ捕まえる（#108）", function()
+	expect(Kata.hosokuSuruka("Hit", "Flinch")).toBe(true)
+	-- 避けた・無敵・防いだ・鬼神化で踏ん張った・吹き飛ばした相手は捕まえない
+	expect(Kata.hosokuSuruka(nil, nil)).toBe(false)
+	expect(Kata.hosokuSuruka("Invulnerable", nil)).toBe(false)
+	expect(Kata.hosokuSuruka("Guard", "GuardHit")).toBe(false)
+	expect(Kata.hosokuSuruka("Hit", nil)).toBe(false)
+	expect(Kata.hosokuSuruka("Hit", "Down")).toBe(false)
+end)
+
+test(
+	"連続の型で動けない秒は、次の判定まで届き、攻撃の速さが変わっても合う。最後の判定とほかの型は無い（#108）",
+	function()
+		local def = ATOZA.AtozaOmagatoki
+		local hosoku = def.Hosoku :: Config.HosokuDef
+		-- 首領の 1.44 と、兵站切断の 0.8 倍
+		for _, hayasa in { Config.Stats.Shuryo.AttackSpeed, Config.Stats.Shuryo.AttackSpeed * 0.8 } do
+			local hits = ActionState.hits(Kata.timelineOf(def, hayasa))
+			expect(#hits).toBe(3)
+			for index = 1, 2 do
+				local kosoku = Kata.kosokuOf(def, hits, index) :: number
+				expect(hits[index].at + kosoku >= hits[index + 1].at).toBe(true)
+				expect(hits[index].at + kosoku).toBeNear(hits[index + 1].at + hosoku.Yoyu, 1e-9)
+			end
+			expect(Kata.kosokuOf(def, hits, 3)).toBe(nil)
+		end
+		-- 輪の間隔 0.9 秒でのけぞりの 0.35 秒より長く止める
+		local hits = ActionState.hits(Kata.timelineOf(def, Config.Stats.Shuryo.AttackSpeed))
+		expect((Kata.kosokuOf(def, hits, 1) :: number) > ActionState.duration(Config.Action.Flinch)).toBe(true)
+		local futsu = ActionState.hits(Kata.timelineOf(KARMA.KarmaMusou))
+		expect(Kata.kosokuOf(KARMA.KarmaMusou, futsu, 1)).toBe(nil)
+	end
+)
+
+test("捕まえた相手へは、範囲の中で見通せるときだけ当て続ける（#108）", function()
+	local hosoku = ATOZA.AtozaOmagatoki.Hosoku :: Config.HosokuDef
+	-- 範囲は一番外の輪と同じ
+	local hits = ATOZA.AtozaOmagatoki.Hits
+	expect(hits[#hits].Shape.Radius).toBe(hosoku.Radius)
+	expect(hits[#hits].Shape.Height).toBe(hosoku.Height)
+	local origin = vector.create(0, 3, 0)
+	local function target(x: number, y: number?): HitShape.Target<string>
+		return { ref = "A", position = vector.create(x, y or 3, 0), radius = 1 }
+	end
+	expect(Kata.hosokuTodoku(hosoku, origin, target(5))).toBe(true)
+	expect(Kata.hosokuTodoku(hosoku, origin, target(36))).toBe(true)
+	expect(Kata.hosokuTodoku(hosoku, origin, target(38))).toBe(false)
+	-- 高さの外
+	expect(Kata.hosokuTodoku(hosoku, origin, target(5, 40))).toBe(false)
+	-- 壁の向こう
+	local function mienai(): boolean
+		return false
+	end
+	local function mieru(): boolean
+		return true
+	end
+	expect(Kata.hosokuTodoku(hosoku, origin, target(5), mienai)).toBe(false)
+	expect(Kata.hosokuTodoku(hosoku, origin, target(5), mieru)).toBe(true)
 end)

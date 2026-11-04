@@ -665,3 +665,29 @@ test("無双の最終段は鬼神化と気絶の間でもダウンして飛ぶ�
 	expect(Damage.resolve(defender({ noFlinch = true }), attacked, 10).futtobi ~= nil).toBe(true)
 	expect(Damage.resolve(defender({ action = "Kizetsu", startedAt = 9 }), attacked, 10).futtobi ~= nil).toBe(true)
 end)
+
+test(
+	"吹き飛ばす気絶の攻撃（瞳術）は気絶のまま飛び、気絶しない間と気絶の間はダウンして飛ぶ（#108）",
+	function()
+		local attacked: Damage.Attack = { origin = ORIGIN, power = 10, reaction = "Kizetsu", futtobi = 55 }
+		local kizetsu = Damage.resolve(defender(), attacked, 10)
+		expect(kizetsu.action).toBe("Kizetsu")
+		expect(kizetsu.futtobi).toBe(vector.create(0, 0, 1))
+		local immune = Damage.resolve(defender({ kizetsuImmuneUntil = 20 }), attacked, 10)
+		expect(immune.action).toBe("Down")
+		expect(immune.futtobi).toBe(vector.create(0, 0, 1))
+		local sleeping = Damage.resolve(defender({ action = "Kizetsu", startedAt = 9 }), attacked, 10)
+		expect(sleeping.action).toBe("Down")
+		-- 踏ん張る・防ぐ・無敵では飛ばない
+		local noFlinch = Damage.resolve(defender({ noFlinch = true }), attacked, 10)
+		expect(noFlinch.funbari).toBe(true)
+		expect(noFlinch.futtobi).toBe(nil)
+		local guard = Damage.resolve(defender({ action = "Guard", startedAt = 9 }), attacked, 10)
+		expect(guard.result).toBe("Guard")
+		expect(guard.futtobi).toBe(nil)
+		expect(Damage.resolve(defender({ invulnerableUntil = 20 }), attacked, 10).futtobi).toBe(nil)
+		-- 飛ばない気絶の攻撃は今までどおりのけぞり
+		local nomal = Damage.resolve(defender({ kizetsuImmuneUntil = 20 }), attack(10, "Kizetsu"), 10)
+		expect(nomal.action).toBe("Flinch")
+	end
+)

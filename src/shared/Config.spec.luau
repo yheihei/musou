@@ -3037,6 +3037,9 @@ test("整理の前後で全ての値が一致する", function()
 	-- 無双の最終段の吹き飛び（#108 の PM判断 2026-11-04 21:04）
 	SNAPSHOT.Ougi.Timelines.Kinton = Config.Ougi.Timelines.Kinton
 	SNAPSHOT.MusouFuttobi = Config.MusouFuttobi
+	-- 敵キャラの 3 段目とチャージの吹き飛び（#108 の PM判断 2026-11-04 22:45）
+	SNAPSHOT.Kata.Jonin = Config.Kata.Jonin
+	SNAPSHOT.Kata.Shuryo = Config.Kata.Shuryo
 	-- 棍棒の接地音と敵将の型の音（#138 の PM判断 2026-11-04 07:34）
 	SNAPSHOT.TatakiOto = Config.TatakiOto
 	SNAPSHOT.KataOto = Config.KataOto

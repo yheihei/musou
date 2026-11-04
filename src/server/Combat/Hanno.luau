@@ -50,7 +50,7 @@
 --   「カルマやアトザ、アウン。ダウン時にいきなり倒れる」）。飛んでいる間は後ろへ傾け、着地から寝姿へ・寝姿から立つ姿へは Seni 節の秒で寄せる。
 --   はめの無双の起き上がり（okosu）は今までどおりすぐ立つ。寝姿の高さと傾きは型紙ごと（Options の lieHeight・liePitch。Seni 節の Ne。#143 の PM判断 2026-11-04 10:37、
 --   本人「ダウン時若干地面から浮いてる」）で、高さは向きと別の曲がり方で寄せる（JoninKarada.seniTakasaOf）
--- - 無双の最終段（Hit の futtobi）は、初速の倍率を個体の scale（上忍と首領は JoninScale）の代わりに Config.luau の MusouFuttobi 節の
+-- - 吹き飛ばす当たり（Hit の futtobi。無双の最終段と、敵キャラの 3 段目とチャージの締め）は、初速の倍率を個体の scale（上忍と首領は JoninScale）の代わりに Config.luau の MusouFuttobi 節の
 --   受ける側の倍率（Options の futtobi）にする（#108 の PM判断 2026-11-04 21:04、本人「下忍がプレイヤーのC4食らった時ぐらいぶっ飛んで」）。
 --   軌道・壁と岩の扱い・着地・ダウンの秒・seni の姿勢は今までどおりで、全部の攻撃の JoninScale は変えない。
 --   飛びの結果は Combat/Futtobi に残す（窓口の DumpMusouFuttobi。C4 の基準も測れるよう、吹き飛びと打ち上げは全部）
@@ -215,8 +215,10 @@ export type Hit = {
 	oshi: number?,
 	-- 踏ん張る間を貫いてのけぞらせるか（Config.luau の HitDef の Tsuranuku。#108）
 	tsuranuku: boolean?,
-	-- 無双の最終段か（Config.luau の HitDef の Futtobi。#108）
+	-- 吹き飛ばす当たりか（Config.luau の HitDef の Futtobi。#108）
 	futtobi: boolean?,
+	-- のけぞったら動けない秒（連続の型。Config.luau の HitDef の Kosoku。#108）。省くと個体ののけぞりの秒
+	kosoku: number?,
 }
 
 -- 個体を作るときの中身
@@ -990,8 +992,8 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 	local untilTime: number? = nil
 	local kekka: Hirumi.Kekka? = nil
 	if not hirumi then
-		-- 下忍は Flinch 秒のけぞる
-		untilTime = now + params.Flinch
+		-- 下忍は Flinch 秒のけぞる（連続の型は次の判定まで）
+		untilTime = now + math.max(params.Flinch, hit.kosoku or 0)
 	elseif not o.oshiDake then
 		-- 上忍と首領は、のけぞりの窓で決める。踏ん張るなら押し戻さない
 		local decided = Hirumi.kimeru(hirumi, body.hirumiJotai, now, o.taeru == true, o.tsuranuku == true)
@@ -1003,7 +1005,7 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 			funbari(body, hit.origin, now)
 			return decided
 		end
-		untilTime = decided.akeru
+		untilTime = math.max(decided.akeru, now + (hit.kosoku or 0))
 	end
 	if untilTime then
 		Hanno.stopWalking(body)
@@ -1044,6 +1046,14 @@ function Hanno.okosu(body: Body, now: number): Kind?
 	end
 	finishGetUp(body, now)
 	return state.kind
+end
+
+-- 連続の型で次の判定まで止めていたのけぞりを放す（型をやめたとき。#108）。のけぞりの秒は残す
+function Hanno.kosokuHanasu(body: Body, now: number)
+	local state = body.state
+	if state and state.kind == "Flinch" then
+		state.untilTime = math.min(state.untilTime, math.max(now, state.startedAt + Config.EnemyReaction.Flinch))
+	end
 end
 
 -- 反応の種類。反応の最中でなければ nil

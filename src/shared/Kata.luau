@@ -282,17 +282,38 @@ function Kata.timelineOf(def: Def, attackSpeed: number?): ActionState.Timeline
 	return ActionState.scale(timeline, attackSpeed or 1)
 end
 
--- 型 def の判定を相手 ref に当ててよいか。Ikkai の型は、atatta に覚えた相手へ2度当てない（#108）。当ててよければ覚える
-function Kata.ikkaiDake<T>(def: Def, atatta: { [T]: boolean }, ref: T): boolean
-	return not def.Ikkai or not atatta[ref]
+-- 連続の型（Hosoku。#108 の PM判断 2026-11-04 22:45）で、判定の結果から相手を捕まえるか。当たって（result が Hit）動けなくなった（action が Flinch）相手だけ。
+-- 避けた（当たらない）・無敵・防いだ相手と、鬼神化で踏ん張った相手（動ける）は捕まえない。吹き飛ばした相手（締め）も捕まえない
+function Kata.hosokuSuruka(result: string?, action: string?): boolean
+	return result == "Hit" and action == "Flinch"
 end
 
--- 判定の結果 result（Damage の Result。当てなければ nil）から、相手 ref を atatta に覚える。無敵で受けた相手は覚えないので、
--- 緊急回避の無敵で最初の輪をかわしても次の輪は当たる。ガードで受けた相手は覚える
-function Kata.ikkaiOboeru<T>(atatta: { [T]: boolean }, ref: T, result: string?)
-	if result and result ~= "Invulnerable" then
-		atatta[ref] = true
+-- 判定の予定 hits（ActionState.hits）の index 番目で当たった相手が動けない秒。次の判定の時刻の Yoyu 秒後まで。連続の型でないか最後の判定なら nil
+function Kata.kosokuOf(def: Def, hits: { ActionState.ScheduledHit }, index: number): number?
+	local hosoku = def.Hosoku
+	local tsugi = hits[index + 1]
+	if not hosoku or not tsugi then
+		return nil
 	end
+	return tsugi.at - hits[index].at + hosoku.Yoyu
+end
+
+-- 捕まえた相手 target に origin の個体から当て続けてよいか。hosoku の範囲の中で、mitooshi を渡せば見通せるときだけ（壁の向こうと範囲の外へ追って当てない）
+function Kata.hosokuTodoku(
+	hosoku: Config.HosokuDef,
+	origin: vector,
+	target: HitShape.Target<any>,
+	mitooshi: Mitooshi?
+): boolean
+	local shape =
+		HitShape.fromDef({ Kind = "Ring", Inner = 0, Radius = hosoku.Radius, Height = hosoku.Height }, hosoku.Height)
+	local inside =
+		HitShape.test(shape, { position = origin, look = vector.create(0, 0, -1) }, target.position, target.radius)
+	if not inside then
+		return false
+	end
+	local position: vector = target.position
+	return not mitooshi or mitooshi(origin.x, origin.z, position.x, position.z)
 end
 
 -- 型のタイムライン timeline の判定ごと（Hits の順）の、判定が出る時刻（型を出し始めてからの秒）の並び。繰り返す判定は回数だけ並べる

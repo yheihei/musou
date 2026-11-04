@@ -19,8 +19,9 @@
 --   （#99 の PM判断 2026-10-23）。のけぞらない間・鬼神化・無敵・ダウン・空中・反応の無い攻撃では押し戻さないので、
 --   囲まれて続けて当たっても、押し戻しはのけぞり1回に1回で、動けない時間（のけぞり）を延ばさない
 -- - 吹き飛びと打ち上げはダウンにする。ダウンと起き上がりの間と、その後の GetUpInvulnerable 秒は無敵
--- - 無双の最終段（futtobi）でダウンしたら、攻撃元から離れる水平の向き（futtobi）を返し、窓口が体ごと飛ばす（#108 の PM判断 2026-11-04 21:04。
---   初速は MusouFuttobi.luau）。ガード・無敵・のけぞりの当たりでは飛ばさない
+-- - 吹き飛ばす当たり（futtobi。無双の最終段と、敵キャラの 3 段目とチャージ）でダウンしたら、攻撃元から離れる水平の向き（futtobi）を返し、窓口が体ごと飛ばす
+--   （#108 の PM判断 2026-11-04 21:04・22:45。初速は MusouFuttobi.luau）。ガード・無敵・のけぞりの当たりでは飛ばさない。気絶の攻撃（瞳術）は気絶のまま飛ぶ。
+--   気絶しない間と気絶の間に受けたら、のけぞりでなくダウンして飛ぶ
 -- - 気絶の攻撃（カルマの瞳術。#108 の PM判断 2026-11-02 23:00）は Kizetsu を始める。明けてから（起こされてからも）KizetsuImmunity 秒の間は
 --   気絶せず、のけぞりの扱いにする。鬼神化は踏ん張る。気絶の間に攻撃を受けたら起きる（吹き飛びと打ち上げはダウン、ほかはのけぞり。
 --   のけぞらない間でものけぞる）ので、気絶のまま続けて当てられない
@@ -46,8 +47,10 @@ export type Attack = {
 	guardable: boolean?,
 	-- のけぞらない間（FlinchImmunity）を貫くか。省くと false
 	tsuranuku: boolean?,
-	-- 無双の最終段なら、技の吹き飛ばす強さ（Knockback）。省くとその場で倒れる
+	-- 吹き飛ばす当たりなら、技の吹き飛ばす強さ（Knockback）。省くとその場で倒れる
 	futtobi: number?,
+	-- のけぞったら動けない秒（連続の型。Config.luau の HitDef の Kosoku）。窓口がのけぞりを延ばす。省くと Flinch の秒
+	kosoku: number?,
 }
 
 -- 受ける側の状態
@@ -93,7 +96,7 @@ export type Outcome = {
 	-- 押し戻す水平の向き（長さ 1）。押し戻さないなら nil。距離と秒数は、のけぞりは Config.luau の Damage 節の
 	-- OshimodoshiDistance・OshimodoshiDuration、ガード（result が Guard）は Guard 節の Oshi（GuardOshi.luau）
 	oshimodoshi: vector?,
-	-- 体ごと飛ばす水平の向き（長さ 1。無双の最終段でダウンしたときだけ）。初速は MusouFuttobi.luau
+	-- 体ごと飛ばす水平の向き（長さ 1。吹き飛ばす当たりでダウンか気絶したときだけ）。初速は MusouFuttobi.luau
 	futtobi: vector?,
 	-- のけぞらない状態（鬼神化）で、のけぞりの攻撃を受けて踏ん張ったか（「当たったが耐えた」の見た目を出す）
 	funbari: boolean,
@@ -196,9 +199,12 @@ function Damage.resolve(defender: Defender, attack: Attack, now: number): Outcom
 			outcome.kizetsuImmuneUntil = now
 				+ ActionState.duration(Config.Action.Kizetsu)
 				+ Config.Damage.KizetsuImmunity
+			if attack.futtobi then
+				outcome.futtobi = Damage.oshimodoshiMuki(defender.position, defender.facing, attack.origin)
+			end
 			return outcome
 		end
-		reaction = "Flinch"
+		reaction = if attack.futtobi then "Knockback" else "Flinch"
 	end
 	-- 気絶の間に受けた攻撃は起こす。反応の無い攻撃（None）も、のけぞらない間でも
 	if kizetsuChu and reaction ~= "Knockback" and reaction ~= "Launch" then

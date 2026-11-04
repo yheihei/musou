@@ -74,30 +74,128 @@ test(
 	end
 )
 
+-- 敵キャラの型の対応表（#108 の PM判断 2026-11-04 22:45）。Tsujo は通常（吹き飛ばさない）、Dan3 は 3 段目、Charge はチャージ、Musou は無双
+local TAIOU: { [string]: { [string]: string } } = {
+	Jonin = { Kesagiri = "Tsujo", Renzan = "Dan3", Senpu = "Charge", Shurikenuchi = "Tsujo" },
+	Shuryo = { Daichiwari = "Charge", Shogekiha = "Charge" },
+	Karma = {
+		KarmaKama = "Tsujo",
+		KarmaKeri = "Tsujo",
+		KarmaNage = "Dan3",
+		KarmaMawashi = "Charge",
+		KarmaHitomi = "Charge",
+		KarmaMusou = "Musou",
+	},
+	Aun = {
+		AunHarai = "Tsujo",
+		AunKaeshi = "Tsujo",
+		AunTataki = "Dan3",
+		AunSenpu = "Charge",
+		AunKyojin = "Musou",
+	},
+	Atoza = {
+		AtozaHarai = "Tsujo",
+		AtozaKachiage = "Tsujo",
+		AtozaTataki = "Dan3",
+		AtozaJiwari = "Charge",
+		AtozaShogeki = "Charge",
+		AtozaOmagatoki = "Musou",
+	},
+}
+
+-- 型の入れ物の名前と型を順に呼ぶ
+local function subeteNoKata(fn: (ireMono: string, id: string, def: any) -> ())
+	for id, def in Config.Kata.Jonin :: any do
+		fn("Jonin", id, def)
+	end
+	for id, def in Config.Kata.Shuryo :: any do
+		fn("Shuryo", id, def)
+	end
+	for name, kojin in Config.Kata.Kojin :: any do
+		for id, def in kojin do
+			fn(name, id, def)
+		end
+	end
+end
+
+test("プレイヤーの通常攻撃とチャージ攻撃は吹き飛ばさない（#108）", function()
+	for _, bukishu in Config.Bukishu :: any do
+		for _, group in { bukishu.Attack, bukishu.ChargeKogeki } do
+			for _, timeline in group do
+				for _, hit in timeline.Hits or {} do
+					expect(hit.Futtobi).toBe(nil)
+				end
+			end
+		end
+	end
+end)
+
 test(
-	"無双の Futtobi はプレイヤーの奥義と無双の型だけに付き、通常攻撃・チャージ攻撃・ほかの型には付かない",
+	"敵キャラの型は全部、対応表に載っている（漏らさない。#108 の PM判断 2026-11-04 22:45）",
 	function()
-		for _, bukishu in Config.Bukishu :: any do
-			for _, group in { bukishu.Attack, bukishu.ChargeKogeki } do
-				for _, timeline in group do
-					for _, hit in timeline.Hits or {} do
-						expect(hit.Futtobi).toBe(nil)
-					end
-				end
+		local kazu = 0
+		subeteNoKata(function(ireMono: string, id: string, def: any)
+			local kind = TAIOU[ireMono] and TAIOU[ireMono][id]
+			if not kind then
+				error(`対応表に無い型 {ireMono}.{id}`)
+			end
+			kazu += 1
+			-- チャージ扱いの欄は表と同じ。無双の発動音は無双だけ
+			expect(def.Charge == true).toBe(kind == "Charge")
+			expect(def.MusouHatsudo == true).toBe(kind == "Musou")
+			-- 敵のガードの反撃が選ぶチャージの型の表（TekiGuard）とそろえる
+			expect((Config.TekiGuard.Charge :: any)[id] == true).toBe(kind == "Charge")
+		end)
+		local hyo = 0
+		for _, list in TAIOU do
+			for _ in list do
+				hyo += 1
 			end
 		end
-		local musou = musouKata()
-		expect(musou.KarmaMusou ~= nil and musou.AunKyojin ~= nil and musou.AtozaOmagatoki ~= nil).toBe(true)
-		for _, kojin in Config.Kata.Kojin do
-			for id, def in kojin do
-				if not musou[id] then
-					for _, hit in def.Hits do
-						expect(hit.Futtobi).toBe(nil)
-						expect(hit.Saigo).toBe(nil)
-					end
+		expect(kazu).toBe(hyo)
+	end
+)
+
+test(
+	"敵キャラの通常は吹き飛ばさず、3 段目とチャージと無双は締めの判定だけ無双と同じ強さで吹き飛ばす（#108 の PM判断 2026-11-04 22:45）",
+	function()
+		subeteNoKata(function(ireMono: string, id: string, def: any)
+			local kind = TAIOU[ireMono][id]
+			local saigo, mae = saigoTo(ActionState.hits(Kata.timelineOf(def)))
+			for _, hit in mae do
+				expect(hit.Futtobi == true).toBe(false)
+			end
+			for _, hit in saigo do
+				expect(hit.Futtobi == true).toBe(kind ~= "Tsujo")
+				if kind ~= "Tsujo" then
+					-- 瞳術は気絶のまま飛ぶ。ほかは吹き飛び
+					expect(hit.Reaction).toBe(if id == "KarmaHitomi" then "Kizetsu" else "Knockback")
+					expect(hit.Knockback).toBe(55)
 				end
 			end
+			-- 多段は途中で飛ばさない（締めまで射程に残す）
+			if kind ~= "Tsujo" then
+				for _, hit in mae do
+					expect(hit.Reaction).toBe("Flinch")
+				end
+			end
+		end)
+	end
+)
+
+test(
+	"カルマの回しは締めで飛ばし、プレイヤーの被害の合計は今までの 1 回分のまま（#108）",
+	function()
+		local def = (Config.Kata.Kojin.Karma :: any).KarmaMawashi
+		local hits = ActionState.hits(Kata.timelineOf(def))
+		expect(#hits).toBe(4)
+		local goukei = 0
+		for _, scheduled in hits do
+			goukei += scheduled.hit.Power
 		end
+		expect(goukei).toBeNear(0.6, 1e-9)
+		expect(hits[1].hit.Tsuranuku).toBe(true)
+		expect(hits[4].hit.Tsuranuku).toBe(nil)
 	end
 )
 
@@ -143,15 +241,15 @@ test("カルマの無双は最後の 1 回だけ吹き飛ばし、前の tick �
 end)
 
 test(
-	"アウンの一撃は 1 回で、アトザの輪は Ikkai なので、どちらも当たった 1 回が吹き飛ぶ",
+	"アウンの一撃は 1 回で吹き飛び、アトザの逢魔刻は 3 段目だけ吹き飛ぶ（#108 の PM判断 2026-11-04 22:45）",
 	function()
 		local musou = musouKata()
 		expect(#musou.AunKyojin.Hits).toBe(1)
 		expect(musou.AunKyojin.Hits[1].Repeat).toBe(nil)
 		expect(musou.AunKyojin.Hits[1].Futtobi).toBe(true)
-		expect(musou.AtozaOmagatoki.Ikkai).toBe(true)
-		for _, hit in musou.AtozaOmagatoki.Hits do
-			expect(hit.Futtobi).toBe(true)
+		expect(musou.AtozaOmagatoki.Hosoku ~= nil).toBe(true)
+		for index, hit in musou.AtozaOmagatoki.Hits do
+			expect(hit.Futtobi == true).toBe(index == 3)
 			expect(hit.Repeat).toBe(nil)
 		end
 	end

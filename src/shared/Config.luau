@@ -129,9 +129,11 @@ export type HitDef = {
 	Tsuranuku: boolean?,
 	-- Repeat の最後の 1 回だけ反応を替える（無双の最終段の吹き飛び。#108）。Tsuranuku も外す（ActionState.hits）
 	Saigo: { Reaction: Reaction, Knockback: number, Futtobi: boolean? }?,
-	-- 無双の最終段（#108 の PM判断 2026-11-04 21:04）。上忍と首領は JoninScale の代わりに MusouFuttobi 節の倍率で飛び、プレイヤーは
-	-- その場に倒れず体ごと飛ぶ（MusouFuttobi.luau）。各 tick には付けない。Ikkai の型は 1 回の型で 1 度しか当たらないので全部の判定に付ける
+	-- 吹き飛ばす当たり（#108 の PM判断 2026-11-04 21:04 の無双の最終段と、22:45 の敵キャラの 3 段目とチャージ）。上忍と首領は JoninScale の代わりに
+	-- MusouFuttobi 節の倍率で飛び、プレイヤーはその場に倒れず体ごと飛ぶ（MusouFuttobi.luau）。多段の型は締めにだけ付ける（途中で飛ばすと続きが空振りになる）
 	Futtobi: boolean?,
+	-- 当たった相手が動けない秒（連続の型 Hosoku の次の判定まで。JoninKotaiService が判定を出すときに足すので Config には書かない）
+	Kosoku: number?,
 }
 
 -- プレイヤーの地上の攻撃（通常攻撃の段とチャージ攻撃）の、入力の方向への向きの補正と横の調整（#99 の PM判断 2026-10-23。
@@ -977,10 +979,21 @@ export type KataDef = {
 	Oto: KataOtoDef?,
 	-- true なら、型の間、近くのプレイヤーの画面を夕闇の色にする（アトザの逢魔刻。#108。描くのは OmagatokiController。計算は Omagatoki.luau）
 	Omagatoki: boolean?,
-	-- true なら、1回の型で同じ相手には1度だけ当てる（順に広がる輪で当たり続けないように。#108。Kata.ikkaiDake）
-	Ikkai: boolean?,
+	-- チャージ扱いの型（#108 の PM判断 2026-11-04 22:45。瞳術も）。成立した命中で吹き飛ばす（締めの判定に Futtobi）。敵のガードの反撃が選ぶのにも使う
+	Charge: boolean?,
+	-- 連続の型（#108 の PM判断 2026-11-04 22:45。アトザの逢魔刻）。判定を受けて動けなくなった相手を捕まえ、次の判定は形の外でも当てる。Kata.hosokuSuruka
+	Hosoku: HosokuDef?,
 	-- true なら、判定を出したらその判定の足元の範囲を消す（順に広がる輪で、まだ来ていない輪だけを見せる。#108）
 	YochoKieru: boolean?,
+}
+
+-- 連続の型の捕まえ方。Radius と Height は捕まえた相手へ当て続けられる範囲（型の個体から。一番外の判定と同じ）で、出たら放す。Haba は捕まえた相手へ
+-- 届く衝撃の見た目の幅（Mitame の箱）。Yoyu は次の判定の後に足す、動けない秒の余裕（判定が遅れても途中で動けないように）
+export type HosokuDef = {
+	Radius: number,
+	Height: number,
+	Haba: number,
+	Yoyu: number,
 }
 
 -- 逢魔刻の夕闇の色（#108）。見た目だけ。Iro は画面に掛ける色（RGB）、Akarusa・Kontorasuto・Azayaka は ColorCorrectionEffect の Brightness・Contrast・
@@ -4800,7 +4813,7 @@ local Config: Config = {
 	-- 無双の最終段の吹き飛び（#108 の PM判断 2026-11-04 21:04、本人「無双乱舞食らった時、その場でダウンというよりはぶっ飛んで欲しい。
 	-- 下忍がプレイヤーのC4食らった時ぐらいぶっ飛んで」。値は 2026-11-04 の Studio で測った）。基準はプレイヤーの C4（Knockback 55）を受けた下忍で、
 	-- 水平 約 20 スタッド・最高点 約 2・滞空 約 0.37 秒（MusouFuttobi.spec.luau）。C4 や通常攻撃、全部の攻撃の JoninScale は変えない。
-	-- 無双の判定の Futtobi の当たりだけ、技の Knockback にここの倍率を掛ける（Genin・Jonin・Shuryo は Combat/Hanno の JoninScale の代わり、
+	-- 判定の Futtobi の当たり（無双の最終段と、22:45 の PM判断の敵キャラの 3 段目とチャージの締め）だけ、技の Knockback にここの倍率を掛ける（Genin・Jonin・Shuryo は Combat/Hanno の JoninScale の代わり、
 	-- Player は体を飛ばす初速。Knockback の差は残すので共通の固定距離にはしない）。窓口の SetMusouFuttobi でテストプレイの間だけ替えられる。
 	-- プレイヤーの体はクライアントが物理の持ち主なので、拘束の速さを毎フレーム軌道どおりに書いて飛ばす（Combat/Push.tobi と PushController）。
 	-- Jotai は飛んでいる間の Humanoid の扱い（Mama は何もしない、PlatformStand、Physics）。2026-11-04 の Studio で 3 つとも水平の速さ 55 を保ち、飛び方は同じだったので、状態を触らない Mama にした。
@@ -5099,7 +5112,7 @@ local Config: Config = {
 					},
 				},
 			},
-			-- 連斬。前を2回斬り、3回目で吹き飛ばす。1回ごとに 1 スタッド踏み込む
+			-- 連斬。前を2回斬り、3回目で吹き飛ばす。1回ごとに 1 スタッド踏み込む。3回目は敵の通常の3段目と同じ強さ（Futtobi。#108 の PM判断 2026-11-04 22:45）
 			Renzan = {
 				Maai = 7,
 				Weight = 3,
@@ -5122,12 +5135,14 @@ local Config: Config = {
 						Delay = 0.45,
 						Power = 1.5,
 						Reaction = "Knockback",
-						Knockback = 40,
+						Knockback = 55,
+						Futtobi = true,
 					},
 				},
 			},
 			-- 旋風。長く構えてから周りを斬って吹き飛ばす
 			Senpu = {
+				Charge = true,
 				Maai = 6,
 				Weight = 2,
 				YobiDosa = 0.9,
@@ -5138,7 +5153,8 @@ local Config: Config = {
 						Shape = { Kind = "Sector", Radius = 9, Angle = 360 },
 						Power = 1.8,
 						Reaction = "Knockback",
-						Knockback = 45,
+						Knockback = 55,
+						Futtobi = true,
 					},
 				},
 			},
@@ -5169,6 +5185,7 @@ local Config: Config = {
 			-- 大地割り。長く構えてから地面を割り、周りをまとめて打ち上げる。構えから判定の終わりまで踏ん張る（#99 の PM判断 2026-10-30
 			-- 「首領の強攻撃」。避けて後隙を突けばのけぞる）
 			Daichiwari = {
+				Charge = true,
 				Maai = 8,
 				Weight = 3,
 				YobiDosa = 1.728,
@@ -5179,14 +5196,17 @@ local Config: Config = {
 					{
 						Shape = { Kind = "Sector", Radius = 14, Angle = 360, Height = 10 },
 						Power = 2.2,
-						Reaction = "Launch",
-						Knockback = 50,
+						-- 打ち上げず吹き飛ばす（#108 の PM判断 2026-11-04 22:45。前は Launch 50）
+						Reaction = "Knockback",
+						Knockback = 55,
+						Futtobi = true,
 					},
 				},
 			},
 			-- 衝撃波。前へ遠くまで届く衝撃波で吹き飛ばす。岩と道の障壁の壁の向こうの相手には当たらない（#91 の PM判断 2026-10-29 朝）。
 			-- 構えから判定の終わりまで踏ん張る（#99 の PM判断 2026-10-30「首領の強攻撃」）
 			Shogekiha = {
+				Charge = true,
 				Maai = 18,
 				Weight = 2,
 				YobiDosa = 1.296,
@@ -5200,6 +5220,7 @@ local Config: Config = {
 						Power = 2,
 						Reaction = "Knockback",
 						Knockback = 55,
+						Futtobi = true,
 					},
 				},
 			},
@@ -5289,15 +5310,19 @@ local Config: Config = {
 							Shape = { Kind = "Sector", Radius = 16, Angle = 140 },
 							Power = 1.6,
 							Reaction = "Knockback",
-							Knockback = 35,
+							Knockback = 55,
+							Futtobi = true,
 						},
 					},
 				},
 				-- C1。頭の上で分銅を回し、周りへ近づかせない。予兆の円は判定の終わりまで残る。回す間はのけぞらないが、割って 1.25 秒で止まり、
 				-- 後隙（割って約 1.08 秒）が反撃の機会（「短い緩急、長時間棒立ちで待たせない」）。予備動作 1.2 秒（割って 1 秒）は、間合い 5 スタッドの
 				-- 相手が見てから円の外（半径 12）へ歩いて出られる長さ（2026-11-03 のテストプレイで 0.8 秒では 7 スタッド先から出られなかった）。
-				-- 10 秒に1回まで。Kaiten は割った後の判定の間隔で 1 周
+				-- 10 秒に1回まで。Kaiten は割った後の判定の間隔で 1 周。
+				-- 途中で飛ばすと続きが空振りになるので、前の回はのけぞりにして締めで吹き飛ばす（Saigo。#108 の PM判断 2026-11-04 22:45）。今までは 1 回目で
+				-- ダウンして残りが無敵に消え、プレイヤーの被害は 1 回分の 0.6 だったので、合計を 0.6 のまま 4 回へ配る
 				KarmaMawashi = {
+					Charge = true,
 					Oto = { Furi = { Sound = "KinkyuKaihi", Volume = 0.25 } },
 					Maai = 11,
 					Weight = 3,
@@ -5315,17 +5340,22 @@ local Config: Config = {
 							Delay = 0.1,
 							Repeat = 4,
 							Interval = 0.4,
-							Power = 0.6,
-							Reaction = "Knockback",
-							Knockback = 30,
+							Power = 0.15,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 5,
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 						},
 					},
 				},
 				-- C2。瞳術。両腕を下ろして頭を伏せ、顔を上げて前の細い扇を見据え、目が閃くと当たって気絶（Action 節の Kizetsu）。手は使わない
 				-- （#108 の PM判断 2026-11-03 10:00。姿と光は Kusari.hitomiOf と KusariController）。予備動作 1.2 秒（割って 1 秒）は横へ出るには十分な長さ。
 				-- 当てても威力は小さく、後隙 1.1 秒（割って約 0.92 秒）の後に歩いて近づくので、気絶の間に次の攻撃がすぐには来ない（MaaiUchi より近い
-				-- 相手へは出さない）。気絶は起こされるか明けた後 KizetsuImmunity 秒は重ならず、攻撃を受ければ起きる。13 秒に1回まで
+				-- 相手へは出さない）。気絶は起こされるか明けた後 KizetsuImmunity 秒は重ならず、攻撃を受ければ起きる。13 秒に1回まで。
+				-- チャージ扱いなので当たった相手を吹き飛ばし、着地した先で気絶のまま（ダウンに替えない。瞳術は気絶の技なので。#108 の PM判断 2026-11-04 22:45。
+				-- 気絶しない間に当たったら Damage.luau がダウンにする）。NPC に気絶は無いので吹き飛ぶだけ
 				KarmaHitomi = {
+					Charge = true,
 					Oto = { Furi = { Sound = "DokuSwing", Volume = 0.4 } },
 					Maai = 20,
 					MaaiUchi = 8,
@@ -5343,7 +5373,8 @@ local Config: Config = {
 							Shape = { Kind = "Sector", Radius = 20, Angle = 55 },
 							Power = 0.4,
 							Reaction = "Kizetsu",
-							Knockback = 0,
+							Knockback = 55,
+							Futtobi = true,
 						},
 					},
 				},
@@ -5444,13 +5475,15 @@ local Config: Config = {
 							Shape = { Kind = "Box", Range = 12, Width = 7 },
 							Power = 1.7,
 							Reaction = "Knockback",
-							Knockback = 35,
+							Knockback = 55,
+							Futtobi = true,
 						},
 					},
 				},
 				-- C1。大きく捻って一周し、周りを吹き飛ばす。予備動作 0.95 秒は、間合い 5 スタッドの相手が見てから円の外（半径 11）へ歩いて出られる長さ。
 				-- 後隙 1.2 秒が反撃の機会。10 秒に1回まで
 				AunSenpu = {
+					Charge = true,
 					Maai = 8,
 					Weight = 3,
 					Machi = 10,
@@ -5464,7 +5497,8 @@ local Config: Config = {
 							Shape = { Kind = "Sector", Radius = 11, Angle = 360, Height = 8 },
 							Power = 1.4,
 							Reaction = "Knockback",
-							Knockback = 40,
+							Knockback = 55,
+							Futtobi = true,
 						},
 					},
 				},
@@ -5559,7 +5593,8 @@ local Config: Config = {
 							Shape = { Kind = "Box", Range = 13, Width = 9 },
 							Power = 2,
 							Reaction = "Knockback",
-							Knockback = 40,
+							Knockback = 55,
+							Futtobi = true,
 							Mitame = "Funshutsu",
 						},
 					},
@@ -5567,6 +5602,7 @@ local Config: Config = {
 				-- C1。地割り。頭の上へ担いで地面を叩き、周りをまとめて打ち上げる。予備動作 1.2 秒は、間合い 5 スタッドの相手が見てから円の外（半径 14）へ
 				-- 歩いて出られる長さ。後隙 1.2 秒が反撃の機会。9 秒に1回まで
 				AtozaJiwari = {
+					Charge = true,
 					Settchi = true,
 					Maai = 9,
 					Weight = 3,
@@ -5580,8 +5616,10 @@ local Config: Config = {
 						{
 							Shape = { Kind = "Ring", Inner = 0, Radius = 14, Height = 10 },
 							Power = 2,
-							Reaction = "Launch",
-							Knockback = 50,
+							-- 打ち上げず吹き飛ばす（#108 の PM判断 2026-11-04 22:45。前は Launch 50）
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
 							Mitame = "Funshutsu",
 						},
 					},
@@ -5589,6 +5627,7 @@ local Config: Config = {
 				-- 離れた相手へ、前へ遠く届く衝撃で吹き飛ばす。岩と道の障壁の壁の向こうの相手には当たらない（#91 の PM判断 2026-10-29 朝）。
 				-- 幅 6 なので、横へ歩いて避ける。予備動作 1 秒、後隙 1.1 秒
 				AtozaShogeki = {
+					Charge = true,
 					Settchi = true,
 					Maai = 20,
 					MaaiUchi = 8,
@@ -5605,17 +5644,19 @@ local Config: Config = {
 							Shape = { Kind = "Box", Range = 24, Width = 6 },
 							Power = 1.8,
 							Reaction = "Knockback",
-							Knockback = 50,
+							Knockback = 55,
+							Futtobi = true,
 							Mitame = "Funshutsu",
 						},
 					},
 				},
 				-- 逢魔刻。空が夕闇に変わり（OmagatokiMitame）、棍棒を地面へ叩きつけると、足元から外へ3重の輪が 0.9 秒ごとに順に噴き上がる。予兆は3つとも足元に出て、
 				-- 噴き上がった輪から消える（YochoKieru）。前の波が通った内側へ歩いて入るか、外へ出れば当たらず、内側へ入れば棍棒の届く所で殴れる。
-				-- 予備動作 1.8 秒と輪の間隔は、攻撃の残りと反応の後に動いて間に合う長さ（Kata.spec.luau）。同じ相手には1回の型で1度だけ当てる（Ikkai）ので、
-				-- 飛ばされた先の輪で当たり続けない。後隙 2 秒が大きな反撃の機会。カルマの無双と同じく、普段は抽選でたまに出し（本人 2026-11-03）、
-				-- はめられたら抜け出すためにも出す（下の Hamari 節）。出撃から 30 秒は選ばず、出したら 45 秒は選ばない。
-				-- どの輪も当たるのは 1 度だけなので、当たった輪で吹き飛ばす（Futtobi。#108 の PM判断 2026-11-04 21:04。前は Launch 40）
+				-- 予備動作 1.8 秒と輪の間隔は、攻撃の残りと反応の後に動いて間に合う長さ（Kata.spec.luau）。後隙 2 秒が大きな反撃の機会。カルマの無双と同じく、
+				-- 普段は抽選でたまに出し（本人 2026-11-03）、はめられたら抜け出すためにも出す（下の Hamari 節）。出撃から 30 秒は選ばず、出したら 45 秒は選ばない。
+				-- 3 段の連続の技（#108 の PM判断 2026-11-04 22:45、本人「1段目命中→3段目まで連続命中→大きく吹き飛ぶ」）。輪に当たって動けなくなった相手を捕まえ（Hosoku）、
+				-- 次の輪の時刻に足元まで届く衝撃で当て、次の輪まで動けない。3 段目だけ吹き飛ぶ。避けた・無敵・防いだ相手は捕まえず、次の輪は今までどおり形で当たる。
+				-- 2 段目から当たった相手は残りの段だけ受ける。壁の向こうと Hosoku の範囲の外へは当てず放す。威力は今までの 1 回分の 1.2 を 3 段へ 0.4 ずつ配る（総被害を 3 倍にしない）
 				AtozaOmagatoki = {
 					Settchi = true,
 					Maai = 20,
@@ -5628,31 +5669,31 @@ local Config: Config = {
 					Taeru = true,
 					YochoNokoru = true,
 					YochoKieru = true,
-					Ikkai = true,
+					Hosoku = { Radius = 36, Height = 10, Haba = 4, Yoyu = 0.15 },
 					MusouHatsudo = true,
 					Omagatoki = true,
 					Hits = {
 						{
 							Shape = { Kind = "Ring", Inner = 0, Radius = 12, Height = 10 },
-							Power = 1.2,
-							Reaction = "Knockback",
-							Knockback = 55,
-							Futtobi = true,
+							Power = 0.4,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 8,
 							Mitame = "Funshutsu",
 						},
 						{
 							Shape = { Kind = "Ring", Inner = 12, Radius = 24, Height = 10 },
 							Delay = 1.296,
-							Power = 1.2,
-							Reaction = "Knockback",
-							Knockback = 55,
-							Futtobi = true,
+							Power = 0.4,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 8,
 							Mitame = "Funshutsu",
 						},
 						{
 							Shape = { Kind = "Ring", Inner = 24, Radius = 36, Height = 10 },
 							Delay = 2.592,
-							Power = 1.2,
+							Power = 0.4,
 							Reaction = "Knockback",
 							Knockback = 55,
 							Futtobi = true,
