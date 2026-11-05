@@ -1,17 +1,17 @@
 --!strict
--- 兵站切断（#101 の PM判断 2026-11-04 20:49。本人の「兵站が切れた場所で戦っているとHP以外の能力値が0.8倍」「敵も同じ」）を、プレイヤーと部隊の
--- 下忍の個体へ反映する。判定と倍率は ReplicatedStorage.Shared.HeitanSetsudan、区域の一覧は ShihaiAreaService、値は Config.luau の
--- HeitanSetsudan 節にある。上忍と首領は JoninService（部隊を進める間隔）が Jonin.setHeitanSetsudan で、部隊の交戦の押す力と進む速さは
--- ButaiService が、同じ区域の判定から決める。
+-- 兵站切断（#101）を、プレイヤーと部隊の下忍の個体へ反映する。分類と倍率は ReplicatedStorage.Shared.HeitanSetsudan、分類の図は
+-- ShihaiAreaService、値は Config.luau の HeitanSetsudan 節にある。上忍と首領は JoninService（部隊を進める間隔）が Jonin.setHeitanSetsudan で、
+-- 部隊の交戦の押す力と進む速さは ButaiService が、同じ図から決める。
 --
 -- - Config.luau の Interval ごとに見回る。プレイヤーは体の位置で決め、能力値の補正（PlayerService.addModifierProvider）に攻撃・防御・歩く速さ・
 --   攻撃の速さの 0.8 を1度だけ足す。補正は getStats が基本値から毎回求めるので累積しない。体力の最大と今の体力は変えない
 -- - 攻撃と防御と攻撃の速さは使うときに getStats から読むので、次の判定・次の被弾・次の行動から効く（出している行動のタイムラインは始めた時の
 --   速さのまま）。歩く速さは出現と行動の変わり目でしか当てないので、切断の状態が変わったら ActionService.refreshWalkSpeed で当て直す
--- - 切断の間、体にタグ（HeitanSetsudan.TAG）を付ける。クライアントの HeitanSetsudanController が足元の沈んだ色と下へ落ちる粒と短い文を出す。
---   出現し直した体にも次の見回りで付ける。戦闘の外では区域の一覧が空なので外れる
--- - 下忍の個体は部隊の位置で決める（EnemyService.syncHeitanSetsudan。部隊ごとに1体だけに表示のタグを付ける）
--- - 窓口の DumpHeitanSetsudan で、孤立した拠点と、誰が切断の区域かと今の値を読む。確認で拠点のつなぎを切るのは BlockTsunagari
+-- - 切断の間、体にタグ（HeitanSetsudan.TAG）を付ける。クライアントの HeitanSetsudanController が表示を出す。
+--   出現し直した体にも次の見回りで付ける。戦闘の外では図が無いので外れる
+-- - 下忍の個体は部隊の位置で決める（EnemyService.syncHeitanSetsudan）
+-- - 窓口の DumpHeitanSetsudan で、拠点の区分と、誰がどの区分で切断かとその理由と今の値を読む。道の上へ移すのは WarpToMichi、
+--   占領を変えるのは SetKyotenGun、拠点のつなぎを切るのは BlockTsunagari
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -19,6 +19,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
@@ -37,21 +38,26 @@ local HeitanSetsudanService = {}
 -- プレイヤーの軍
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
 
--- プレイヤーから引く、切断の区域を作っている拠点の ID。切断でなければ無い
-local kyotenOf: { [Player]: string } = {}
+-- プレイヤーから引く、最後の見回りの判定。戦闘の外と体の無い間は無い
+local hanteiOf: { [Player]: HeitanSetsudan.Hantei } = {}
+
+local function isSetsudan(player: Player): boolean
+	local hantei = hanteiOf[player]
+	return hantei ~= nil and hantei.setsudan
+end
 
 local function refreshPlayer(player: Player)
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	local kyotenId: string? = nil
+	local hantei: HeitanSetsudan.Hantei? = nil
 	if root and root:IsA("BasePart") then
 		local position = root.Position
-		kyotenId = ShihaiAreaService.setsudanKyotenAt(PLAYER_GUN, { x = position.X, z = position.Z })
+		hantei = ShihaiAreaService.setsudanHanteiAt(PLAYER_GUN, { x = position.X, z = position.Z })
 	end
-	local before = kyotenOf[player]
-	kyotenOf[player] = kyotenId
+	local before = isSetsudan(player)
+	hanteiOf[player] = hantei
+	local setsudan = isSetsudan(player)
 	if character then
-		local setsudan = kyotenId ~= nil
 		if CollectionService:HasTag(character, HeitanSetsudan.TAG) ~= setsudan then
 			if setsudan then
 				CollectionService:AddTag(character, HeitanSetsudan.TAG)
@@ -60,7 +66,7 @@ local function refreshPlayer(player: Player)
 			end
 		end
 	end
-	if (before ~= nil) ~= (kyotenId ~= nil) then
+	if before ~= setsudan then
 		ActionService.refreshWalkSpeed(player)
 	end
 end
@@ -93,14 +99,30 @@ local function valuesOf(stats: Stats.Values): { [string]: number }
 	return values
 end
 
+-- 判定を窓口の表へ写す（区分・理由・いる拠点と道）。判定が無ければ（戦闘の外）setsudan だけ
+local function withHantei(item: { [string]: any }, hantei: HeitanSetsudan.Hantei?): { [string]: any }
+	item.setsudan = if item.setsudan ~= nil then item.setsudan elseif hantei then hantei.setsudan else false
+	if hantei then
+		item.kubun = hantei.kubun
+		item.riyu = hantei.riyu
+		item.kyoten = hantei.kyoten
+		item.michi = hantei.michi
+	end
+	return item
+end
+
+local function ichiOf(x: number, z: number): { number }
+	return { round(x), round(z) }
+end
+
 local function describePlayer(player: Player): { [string]: any }
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	local base = Stats.baseOf(PlayerService.getCharacterId(player))
-	return {
+	return withHantei({
 		name = player.Name,
-		kyoten = kyotenOf[player],
-		setsudan = kyotenOf[player] ~= nil,
+		ichi = if root and root:IsA("BasePart") then ichiOf(root.Position.X, root.Position.Z) else nil,
 		stats = valuesOf(PlayerService.getStats(player)),
 		kihon = if base then valuesOf(base) else nil,
 		health = if humanoid then round(humanoid.Health) else nil,
@@ -108,17 +130,17 @@ local function describePlayer(player: Player): { [string]: any }
 		-- 体に当たっている歩く速さ（歩きを止める行動の間は 0）
 		walkSpeed = if humanoid then round(humanoid.WalkSpeed) else nil,
 		hyoji = if character then CollectionService:HasTag(character, HeitanSetsudan.TAG) else false,
-	}
+	}, hanteiOf[player])
 end
 
 local function describeJonin(jonin: Jonin.Jonin): { [string]: any }
 	local model = JoninKotaiService.modelOf(jonin.id)
 	local humanoid = if model then model:FindFirstChildOfClass("Humanoid") else nil
-	return {
+	return withHantei({
 		id = jonin.id,
 		gun = jonin.gun,
 		shuryo = jonin.shuryo,
-		kyoten = ShihaiAreaService.setsudanKyotenAt(jonin.gun, jonin.position),
+		ichi = ichiOf(jonin.position.x, jonin.position.z),
 		setsudan = jonin.heitanSetsudan,
 		shihaiArea = jonin.shihaiArea,
 		stats = valuesOf(jonin.stats),
@@ -128,14 +150,27 @@ local function describeJonin(jonin: Jonin.Jonin): { [string]: any }
 		-- 個体が出ていれば、体に当たっている歩く速さと表示のタグ
 		walkSpeed = if humanoid then round(humanoid.WalkSpeed) else nil,
 		hyoji = if model then CollectionService:HasTag(model, HeitanSetsudan.TAG) else nil,
-	}
+	}, ShihaiAreaService.setsudanHanteiAt(jonin.gun, jonin.position))
+end
+
+-- 拠点の区分の一覧（軍ごと）と孤立した拠点。戦闘の外は空
+local function describeZu(): ({ [string]: any }, { { [string]: any } })
+	local current = ShihaiAreaService.setsudanZu()
+	local kubun = {}
+	local koritsu = {}
+	if current then
+		for _, gun in Gun.list do
+			kubun[gun] = HeitanSetsudan.kubunListOf(current, gun)
+		end
+		for _, kyoten in HeitanSetsudan.koritsuOf(current) do
+			table.insert(koritsu, { id = kyoten.id, gun = kyoten.gun, center = { round(kyoten.x), round(kyoten.z) } })
+		end
+	end
+	return kubun, koritsu
 end
 
 local function describe(x: number?, z: number?): { [string]: any }
-	local koritsu = {}
-	for _, kyoten in ShihaiAreaService.koritsuList() do
-		table.insert(koritsu, { id = kyoten.id, gun = kyoten.gun, center = { round(kyoten.x), round(kyoten.z) } })
-	end
+	local kubun, koritsu = describeZu()
 	local players = {}
 	for _, player in Players:GetPlayers() do
 		table.insert(players, describePlayer(player))
@@ -144,33 +179,36 @@ local function describe(x: number?, z: number?): { [string]: any }
 	for _, item in JoninService.list() do
 		table.insert(jonin, describeJonin(item))
 	end
-	-- 部隊は切断の部隊だけ出す（兵数は変えないので確かめる値は速さと個体）
+	-- 部隊は全部出す（切断でない部隊も、なぜ切断でないかを読む。兵数は変えないので確かめる値は速さと個体）
 	local kotai = EnemyService.heitanSetsudanKotai()
 	local butai = {}
 	for _, item in ButaiService.list() do
-		if ButaiService.heitanSetsudanOf(item) then
-			table.insert(butai, {
+		table.insert(
+			butai,
+			withHantei({
 				id = item.id,
 				gun = item.gun,
-				kyoten = ShihaiAreaService.setsudanKyotenAt(item.gun, item.position),
+				ichi = ichiOf(item.position.x, item.position.z),
 				heisu = item.heisu,
 				speed = round(ButaiService.idoSpeedOf(item)),
 				shihaiArea = ButaiService.shihaiAreaOf(item),
 				kotai = kotai[item.id],
-			})
-		end
+			}, ShihaiAreaService.setsudanHanteiAt(item.gun, item.position))
+		)
 	end
 	local at = nil
 	if x and z then
 		at = {}
 		for _, gun in Gun.list do
-			at[gun] = ShihaiAreaService.setsudanKyotenAt(gun, { x = x, z = z })
+			local hantei = ShihaiAreaService.setsudanHanteiAt(gun, { x = x, z = z })
+			at[gun] = if hantei then withHantei({}, hantei) else nil
 		end
 	end
 	return {
 		bairitsu = Config.HeitanSetsudan,
 		oshi = round(HeitanSetsudan.pushOf(true)),
-		radius = Config.ShihaiArea.Radius,
+		placeVersion = game.PlaceVersion,
+		kubun = kubun,
 		koritsu = koritsu,
 		at = at,
 		players = players,
@@ -181,10 +219,10 @@ end
 
 function HeitanSetsudanService.start()
 	PlayerService.addModifierProvider(function(player: Player): { Stats.Modifier }
-		return HeitanSetsudan.modifiersOf(kyotenOf[player] ~= nil)
+		return HeitanSetsudan.modifiersOf(isSetsudan(player))
 	end)
 	Players.PlayerRemoving:Connect(function(player)
-		kyotenOf[player] = nil
+		hanteiOf[player] = nil
 	end)
 	task.spawn(function()
 		while true do
@@ -199,14 +237,42 @@ function HeitanSetsudanService.start()
 	DebugCommand.register(
 		"DumpHeitanSetsudan",
 		"[x z]",
-		"兵站切断（#101）の状態を JSON で返す。孤立した拠点（koritsu）、プレイヤーと上忍と首領の切断（setsudan）と作っている拠点（kyoten）、"
-			.. "今の能力値（stats）と基準（kihon）、体力、体に当たっている歩く速さ（walkSpeed）、切断の部隊の進む速さ（speed）と個体の数"
-			.. "（kotai の kotai・setsudan・hyoji・walkSpeed）、倍率（bairitsu）と押す力の倍率（oshi）。x と z を渡すと、その地点の軍ごとの"
-			.. "切断の拠点（at）も返す。つなぎを切るのは BlockTsunagari",
+		"兵站切断（#101）の状態を JSON で返す。軍ごとの拠点の区分（kubun の Hokyu・Zensen・Oku・Koritsu・Hyoroko）、孤立した拠点（koritsu）、"
+			.. "プレイヤーと上忍と首領と部隊の位置（ichi）・切断か（setsudan）・区分（kubun）・理由（riyu）・いる拠点（kyoten）か道（michi）、"
+			.. "今の能力値（stats）と基準（kihon）、体力、体に当たっている歩く速さ（walkSpeed）、部隊の進む速さ（speed）と個体の数"
+			.. "（kotai の kotai・setsudan・hyoji・walkSpeed）、倍率（bairitsu）と押す力の倍率（oshi）、プレースの版（placeVersion）。"
+			.. "x と z を渡すと、その地点の軍ごとの判定（at）も返す。占領を変えるのは SetKyotenGun、つなぎを切るのは BlockTsunagari",
 		function(x, z)
 			local px = if x ~= nil then DebugCommand.toNumber(x, "x") else nil
 			local pz = if z ~= nil then DebugCommand.toNumber(z, "z") else nil
 			return HttpService:JSONEncode(describe(px, pz))
+		end
+	)
+	DebugCommand.register(
+		"WarpToMichi",
+		"<プレイヤー名> <拠点 ID> <拠点 ID> <割合>",
+		"プレイヤーを、つながりの道の上へ移す。1つ目の拠点から2つ目の拠点へ道のりの割合（0〜1）だけ進んだ位置（兵站切断の境目の確認用）",
+		function(name, kyotenA, kyotenB, wariai)
+			local player = DebugCommand.findPlayer(name)
+			local current = ShihaiAreaService.setsudanZu()
+			if not current then
+				return "出撃してから使う"
+			end
+			local point = HeitanSetsudan.michiTen(
+				current,
+				tostring(kyotenA),
+				tostring(kyotenB),
+				DebugCommand.toNumber(wariai, "割合")
+			)
+			if not point then
+				return `{tostring(kyotenA)} と {tostring(kyotenB)} のつながりが無い`
+			end
+			local character = player.Character
+			if not character or not character:FindFirstChild("HumanoidRootPart") then
+				return `{player.Name} のキャラクターがいない`
+			end
+			character:PivotTo(CFrame.new(point.x, (Ground.heightAt(point.x, point.z) or 0) + 5, point.z))
+			return `{player.Name} を ({round(point.x)}, {round(point.z)}) へ移した`
 		end
 	)
 end

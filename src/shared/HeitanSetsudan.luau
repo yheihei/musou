@@ -1,22 +1,33 @@
 --!strict
--- 兵站切断（#101 の PM判断 2026-11-04 20:49。本人の「兵站が切れた場所で戦っているとHP以外の能力値が0.8倍」
--- 「下がってる感があるエフェクト」「敵も同じ」）。地点がその軍の兵站の切れた場所かの判定と、能力値の補正を決める。
--- 倍率は Config.luau の HeitanSetsudan 節、半径は支配エリアと同じ ShihaiArea 節の Radius にある。Roblox の API は使わない。
--- 孤立した拠点の一覧は ShihaiAreaService が持ち、プレイヤーと下忍の個体へは HeitanSetsudanService、上忍と首領へは JoninService が反映する。
+-- 兵站切断（#101）。地点がその軍にとってどの区分かの判定と、能力値の補正を決める。Roblox の API は使わない。
+-- 本人の言葉は「兵站が切れた場所で戦っているとHP以外の能力値が0.8倍」「敵も同じ」（PM判断 2026-11-04 20:49）と、
+-- 「敵陣と味方陣の交差地点にある拠点までは弱体化しない。しかしそれ以降の道に進むと軒並み下がるイメージ」（PM判断 2026-11-05 18:30）。
+-- 倍率は Config.luau の HeitanSetsudan 節にある。分類の図は ShihaiAreaService が持ち、プレイヤーと下忍の個体へは HeitanSetsudanService、
+-- 上忍と首領へは JoninService が反映する。
 --
--- 切断の区域（可逆の初回案。本人の意図と違えば区域だけ改める。docs/design.md の「拠点・兵站線・支配エリア」）
--- - 地点から半径以内の、どちらかの軍の拠点のうち、中心が一番近い拠点（同じ距離なら一覧の先）を見る。重なりはこの最寄りの拠点で決める。
---   その拠点が自軍の拠点で孤立していれば、地点は自軍の切断の区域。一番近い拠点が兵站線につながった拠点か相手の拠点なら切断でない
--- - どの拠点の半径にも入らない地点（無所属の道）は切断でない。支配エリアの外というだけでは切断でない
---   （ShihaiArea.sourcesOf は孤立した拠点を除くので、ShihaiArea.kyotenAt の nil を切断と読まない）
--- - 兵糧庫は孤立しないので免除、本陣は起点（どちらも koritsu が false）
--- - 敵味方それぞれ自軍の拠点で決める。相手の軍の断線で自軍は弱らない
+-- 分類（可逆の案。docs/design.md の「拠点・兵站線・支配エリア」。固定の距離は持たない）
+-- 拠点の区分。つながりと今の占領（Heitansen.compute の結果）から軍ごとに決める。敵味方それぞれ自軍から見るので両軍対称
+-- - Hokyu（補給）: 本陣からたどり着ける自軍の拠点
+-- - Zensen（交差拠点）: 補給の拠点と、その軍が通れるつながりで隣り合う、自軍でない拠点。枝ごとに決まるので、いくつあってもよい
+-- - Oku（前線の先）: それ以外の自軍でない拠点
+-- - Koritsu（孤立）: 自軍の孤立した拠点
+-- - Hyoroko（切れた兵糧庫）: 本陣から切れた自軍の兵糧庫。孤立しないが、先へ補給を延ばさない（隣の相手の拠点は交差拠点にならない）
+-- 道の区分。両端の拠点の区分で決まり、同じ道の途中で変わらない
+-- - 補給と補給の道は Hokyu、補給と交差拠点の道は Zensen で、ここまで切断でない
+-- - ほかは切断。孤立した拠点に着く道は Koritsu、それ以外（交差拠点から先の道、交差拠点どうしの道、切れた兵糧庫から出る道）は Oku
+-- - その軍が通れない道（落石）は補給を通さない。両端が補給なら Hokyu。片端だけ補給なら道のりの中点で分け、補給の側の半分は Hokyu、
+--   先の半分は Oku。ほかは上と同じ
+-- 地点の区分
+-- - 拠点の範囲の中なら、その拠点の区分。境目は拠点の範囲の縁
+-- - 範囲の外なら、一番近い道の区分。旧案の「半径 120 の中で最寄りの拠点」と違い、道から決まるので道の途中に穴ができない
+-- - 道が1本も無いステージの範囲の外は Nashi（切断でない）
+-- 切断は Koritsu と Oku。1つの地点の状態は1つなので、孤立と前線の先が重なっても 0.8 は1度だけ掛かる
 --
 -- 効果
 -- - プレイヤー・上忍・首領は、攻撃・防御・歩く速さ・攻撃の速さに各 0.8 を1度だけ掛ける（Stats の補正 modifiersOf）。補正は基本値から
 --   毎回求め直すので、再入場・復旧・再出現・拠点の重なりで累積しない。体力の最大と今の体力は変えない。孤立で支配エリアの 1.2 が
---   消えるのは今までどおりで、その後の基準に 0.8 を掛ける。切断の区域の中では、遠い方の拠点の支配エリアに入っていても 1.2 を足さない
---   （ShihaiAreaService。最寄りの拠点で決める）
+--   消えるのは今までどおりで、その後の基準に 0.8 を掛ける。切断の間は、近くの拠点の支配エリアに入っていても 1.2 を足さない
+--   （ShihaiAreaService）
 -- - 防御 0.8 は防御の値の低下で、被ダメージ 0.8 ではない。攻撃の速さ 0.8 は速さの倍率で、秒数は攻撃の速さで割る既存の経路でだけ伸びる。
 --   クールダウン・予兆の待ち・無敵の時間・ガードの受付・吹き飛びの距離・ジャンプ・秘計の回数・兵数・士気には掛けない
 -- - 部隊の下忍は部隊の位置で決め（同じ部隊の個体は同じ状態）、下の4つへ1度ずつ反映する。下忍の個体は防御を持たないので防御には掛けない
@@ -29,49 +40,332 @@
 
 local Config = require("./Config")
 local Gun = require("./Gun")
+local Heitansen = require("./Heitansen")
+local Mejirushi = require("./Mejirushi")
 local Stats = require("./Stats")
 
 export type Params = Config.HeitanSetsudanSection
 
+export type Point = { x: number, z: number }
+
 export type Kyoten = {
 	id: string,
-	-- 所属の軍。どちらにも属さない拠点は nil（どの地点の最寄りにもならない）
+	-- 所属の軍。どちらにも属さない拠点は nil（どちらの軍から見ても自軍でない）
 	gun: Gun.Gun?,
 	-- 中心の水平の位置
 	x: number,
 	z: number,
-	-- 自分の軍の兵站線から孤立しているか（兵糧庫と本陣は false）
-	koritsu: boolean,
+	-- 範囲の水平の大きさと向き（北から時計回りの度。省くと 0）
+	sizeX: number,
+	sizeZ: number,
+	yaw: number?,
+}
+
+export type Michi = {
+	kyotenA: string,
+	kyotenB: string,
+	-- kyotenA から kyotenB へたどる順の経由点
+	keiyuten: { Point },
+	-- 通れない軍（Heitansen.Tsunagari の blocked と同じ）
+	blocked: { [Gun.Gun]: boolean }?,
+}
+
+export type Kubun = "Hokyu" | "Zensen" | "Oku" | "Koritsu" | "Hyoroko" | "Nashi"
+
+-- 地点の判定。読むだけの表で、同じ場所は同じ表を返す
+export type Hantei = {
+	setsudan: boolean,
+	kubun: Kubun,
+	-- 範囲の中にいる拠点。道の上なら nil
+	kyoten: string?,
+	-- いる道（kyotenA-kyotenB）。拠点の範囲の中なら nil
+	michi: string?,
+	-- 確認用の理由（窓口の DumpHeitanSetsudan）
+	riyu: string,
+}
+
+type ZuKyoten = {
+	id: string,
+	gun: Gun.Gun?,
+	x: number,
+	z: number,
+	sizeX: number,
+	sizeZ: number,
+	cos: number,
+	sin: number,
+}
+
+type ZuMichi = {
+	kyotenA: string,
+	kyotenB: string,
+	-- 道筋の点（kyotenA の中心、経由点、kyotenB の中心）と、点から次の点までの長さ、道のり
+	ten: { Point },
+	kukan: { number },
+	zencho: number,
+}
+
+type ZuGun = {
+	kubunOf: { [string]: Kubun },
+	kyoten: { [string]: Hantei },
+	-- zu.michi と同じ順。道のりの中点より kyotenA の側が a、kyotenB の側が b（分けない道は同じ表）
+	michi: { { a: Hantei, b: Hantei } },
+}
+
+-- 分類の図。占領かつながりが変わったら作り直す
+export type Zu = {
+	kyoten: { ZuKyoten },
+	michi: { ZuMichi },
+	gun: { [Gun.Gun]: ZuGun },
 }
 
 local HeitanSetsudan = {}
 
--- 切断の状態を表示する体に付けるタグ（CollectionService）。読み込みから外れて戻っても付いたままなので、StreamingEnabled でも読める。
--- 下忍は部隊ごとに1体だけに付ける（兵の群れ全員に粒を付けない）
+-- 切断の状態の体に付けるタグ（CollectionService）。読み込みから外れて戻っても付いたままなので、StreamingEnabled でも読める
 HeitanSetsudan.TAG = "HeitanSetsudan"
 
 -- 切断の間に出す短い文（自分は画面の下の真ん中、ほかの体は足元。HeitanSetsudanController）
 HeitanSetsudan.HYOJI_TEXT = "兵站切断・能力低下"
 
--- 軍 gun の者が地点 (x, z) にいるとき、切断の区域を作っている拠点（上の決まり）。切断でなければ nil
-function HeitanSetsudan.kyotenAt(kyotenList: { Kyoten }, gun: Gun.Gun, x: number, z: number, radius: number?): Kyoten?
-	local limit = radius or Config.ShihaiArea.Radius
-	local nearest: Kyoten? = nil
-	local nearestDistance = math.huge
+-- 切断になる区分
+local KIRE: { [Kubun]: boolean } = { Koritsu = true, Oku = true }
+
+local KYOTEN_RIYU: { [Kubun]: string } = {
+	Hokyu = "本陣につながる拠点",
+	Zensen = "交差拠点（ここまで通常）",
+	Oku = "前線の先の拠点",
+	Koritsu = "自軍の孤立した拠点",
+	Hyoroko = "本陣から切れた兵糧庫",
+}
+
+local NASHI: Hantei = { setsudan = false, kubun = "Nashi", riyu = "拠点の範囲の外で、道が無い" }
+
+local function hanteiOf(kubun: Kubun, kyoten: string?, michi: string?, riyu: string): Hantei
+	return { setsudan = KIRE[kubun] == true, kubun = kubun, kyoten = kyoten, michi = michi, riyu = riyu }
+end
+
+-- 拠点の区分を軍ごとに決める（上の決まり）
+local function kubunOfGun(
+	kyotenList: { Kyoten },
+	michiList: { Michi },
+	result: Heitansen.GunResult,
+	gun: Gun.Gun
+): { [string]: Kubun }
+	local kubunOf: { [string]: Kubun } = {}
 	for _, kyoten in kyotenList do
-		if kyoten.gun ~= nil then
-			local dx, dz = kyoten.x - x, kyoten.z - z
-			local distance = math.sqrt(dx * dx + dz * dz)
-			if distance <= limit and distance < nearestDistance then
-				nearest = kyoten
-				nearestDistance = distance
+		local id = kyoten.id
+		if result.honjinConnected[id] then
+			kubunOf[id] = "Hokyu"
+		elseif result.connected[id] then
+			kubunOf[id] = "Hyoroko"
+		elseif result.isolated[id] then
+			kubunOf[id] = "Koritsu"
+		else
+			kubunOf[id] = "Oku"
+		end
+	end
+	for _, michi in michiList do
+		local blocked = michi.blocked
+		if not (blocked and blocked[gun]) then
+			local a, b = michi.kyotenA, michi.kyotenB
+			if kubunOf[a] == "Hokyu" and kubunOf[b] == "Oku" then
+				kubunOf[b] = "Zensen"
+			elseif kubunOf[b] == "Hokyu" and kubunOf[a] == "Oku" then
+				kubunOf[a] = "Zensen"
 			end
 		end
 	end
-	return if nearest and nearest.gun == gun and nearest.koritsu then nearest else nil
+	return kubunOf
 end
 
--- プレイヤー・上忍・首領の能力値の補正。切断の区域の中なら体力以外の4つを下げる補正、外なら空
+-- 道の区分を軍ごとに決める（上の決まり）
+local function michiHanteiOf(kubunOf: { [string]: Kubun }, michi: Michi, gun: Gun.Gun): { a: Hantei, b: Hantei }
+	local ka, kb = kubunOf[michi.kyotenA], kubunOf[michi.kyotenB]
+	local name = `{michi.kyotenA}-{michi.kyotenB}`
+	local function onaji(kubun: Kubun, riyu: string): { a: Hantei, b: Hantei }
+		local hantei = hanteiOf(kubun, nil, name, riyu)
+		return { a = hantei, b = hantei }
+	end
+	if ka == "Hokyu" and kb == "Hokyu" then
+		return onaji("Hokyu", "本陣につながる道")
+	end
+	local blocked = michi.blocked
+	if blocked and blocked[gun] and (ka == "Hokyu" or kb == "Hokyu") then
+		local gawa = hanteiOf("Hokyu", nil, name, "塞がれた道の補給の側")
+		local saki = hanteiOf("Oku", nil, name, "塞がれた道の先")
+		return if ka == "Hokyu" then { a = gawa, b = saki } else { a = saki, b = gawa }
+	end
+	if (ka == "Hokyu" and kb == "Zensen") or (ka == "Zensen" and kb == "Hokyu") then
+		return onaji("Zensen", "交差拠点へ向かう道（ここまで通常）")
+	end
+	if ka == "Koritsu" or kb == "Koritsu" then
+		return onaji("Koritsu", "孤立した拠点に着く道")
+	end
+	return onaji("Oku", "前線の先の道")
+end
+
+-- 分類の図を作る。kyotenList は拠点の位置と今の軍、michiList はつながりの道筋と通れない軍、heitansen はそれらから求めた兵站線。
+-- 表に無い拠点を指す道は無視する（Heitansen.compute と同じ）
+function HeitanSetsudan.zuOf(kyotenList: { Kyoten }, michiList: { Michi }, heitansen: Heitansen.Result): Zu
+	local byId: { [string]: Kyoten } = {}
+	local zuKyoten: { ZuKyoten } = {}
+	for _, kyoten in kyotenList do
+		byId[kyoten.id] = kyoten
+		local yaw = math.rad(kyoten.yaw or 0)
+		table.insert(zuKyoten, {
+			id = kyoten.id,
+			gun = kyoten.gun,
+			x = kyoten.x,
+			z = kyoten.z,
+			sizeX = kyoten.sizeX,
+			sizeZ = kyoten.sizeZ,
+			cos = math.cos(yaw),
+			sin = math.sin(yaw),
+		})
+	end
+	local kept: { Michi } = {}
+	local zuMichi: { ZuMichi } = {}
+	for _, michi in michiList do
+		local from, to = byId[michi.kyotenA], byId[michi.kyotenB]
+		if from and to then
+			table.insert(kept, michi)
+			local ten: { Point } = { { x = from.x, z = from.z } }
+			for _, point in michi.keiyuten do
+				table.insert(ten, { x = point.x, z = point.z })
+			end
+			table.insert(ten, { x = to.x, z = to.z })
+			local kukan: { number } = {}
+			local zencho = 0
+			for index = 1, #ten - 1 do
+				local dx, dz = ten[index + 1].x - ten[index].x, ten[index + 1].z - ten[index].z
+				local length = math.sqrt(dx * dx + dz * dz)
+				table.insert(kukan, length)
+				zencho += length
+			end
+			table.insert(
+				zuMichi,
+				{ kyotenA = michi.kyotenA, kyotenB = michi.kyotenB, ten = ten, kukan = kukan, zencho = zencho }
+			)
+		end
+	end
+	local zuGun = {} :: { [Gun.Gun]: ZuGun }
+	for _, gun in Gun.list do
+		local kubunOf = kubunOfGun(kyotenList, kept, heitansen[gun], gun)
+		local hantei: { [string]: Hantei } = {}
+		for _, kyoten in kyotenList do
+			local kubun = kubunOf[kyoten.id]
+			hantei[kyoten.id] = hanteiOf(kubun, kyoten.id, nil, KYOTEN_RIYU[kubun])
+		end
+		local michiHantei = {}
+		for _, michi in kept do
+			table.insert(michiHantei, michiHanteiOf(kubunOf, michi, gun))
+		end
+		zuGun[gun] = { kubunOf = kubunOf, kyoten = hantei, michi = michiHantei }
+	end
+	return { kyoten = zuKyoten, michi = zuMichi, gun = zuGun }
+end
+
+-- 軍 gun の者が地点 (x, z) にいるときの判定（上の決まり）
+function HeitanSetsudan.hanteiAt(zu: Zu, gun: Gun.Gun, x: number, z: number): Hantei
+	local zuGun = zu.gun[gun]
+	-- 拠点の範囲の中（KyotenService.contains と同じ縁の扱い）。重なっていれば中心が近い拠点
+	local inside: string? = nil
+	local insideDistance = math.huge
+	for _, kyoten in zu.kyoten do
+		local dx, dz = x - kyoten.x, z - kyoten.z
+		local localX = dx * kyoten.cos + dz * kyoten.sin
+		local localZ = dz * kyoten.cos - dx * kyoten.sin
+		if Mejirushi.insideBounds(localX, localZ, kyoten.sizeX, kyoten.sizeZ) then
+			local distance = dx * dx + dz * dz
+			if distance < insideDistance then
+				inside = kyoten.id
+				insideDistance = distance
+			end
+		end
+	end
+	if inside then
+		return zuGun.kyoten[inside]
+	end
+	-- 一番近い道（同じ距離なら一覧の先）
+	local best = 0
+	local bestDistance = math.huge
+	local bestAlong = 0
+	for index, michi in zu.michi do
+		local ten = michi.ten
+		local along = 0
+		for segment = 1, #ten - 1 do
+			local from, to = ten[segment], ten[segment + 1]
+			local ex, ez = to.x - from.x, to.z - from.z
+			local length = michi.kukan[segment]
+			local t = if length > 0
+				then math.clamp(((x - from.x) * ex + (z - from.z) * ez) / (length * length), 0, 1)
+				else 0
+			local dx, dz = x - (from.x + ex * t), z - (from.z + ez * t)
+			local distance = dx * dx + dz * dz
+			if distance < bestDistance then
+				best = index
+				bestDistance = distance
+				bestAlong = along + length * t
+			end
+			along += length
+		end
+	end
+	if best == 0 then
+		return NASHI
+	end
+	local item = zuGun.michi[best]
+	return if bestAlong <= zu.michi[best].zencho / 2 then item.a else item.b
+end
+
+-- 拠点の区分。図に無い拠点は nil
+function HeitanSetsudan.kubunOf(zu: Zu, gun: Gun.Gun, kyotenId: string): Kubun?
+	return zu.gun[gun].kubunOf[kyotenId]
+end
+
+-- 軍から見た拠点の区分ごとの一覧（配置の順。窓口の DumpHeitanSetsudan）
+function HeitanSetsudan.kubunListOf(zu: Zu, gun: Gun.Gun): { [Kubun]: { string } }
+	local list: { [Kubun]: { string } } = {}
+	for _, kyoten in zu.kyoten do
+		local kubun = zu.gun[gun].kubunOf[kyoten.id]
+		local ids = list[kubun] or {}
+		list[kubun] = ids
+		table.insert(ids, kyoten.id)
+	end
+	return list
+end
+
+-- 孤立した拠点の一覧（配置の順。窓口の DumpHeitanSetsudan）
+function HeitanSetsudan.koritsuOf(zu: Zu): { { id: string, gun: Gun.Gun, x: number, z: number } }
+	local list = {}
+	for _, kyoten in zu.kyoten do
+		local gun = kyoten.gun
+		if gun and zu.gun[gun].kubunOf[kyoten.id] == "Koritsu" then
+			table.insert(list, { id = kyoten.id, gun = gun, x = kyoten.x, z = kyoten.z })
+		end
+	end
+	return list
+end
+
+-- 道の上の点。kyotenA から kyotenB へ道のりの割合 wariai（0〜1）だけ進んだ位置で、つながりの向きはどちらでもよい。道が無ければ nil
+function HeitanSetsudan.michiTen(zu: Zu, kyotenA: string, kyotenB: string, wariai: number): Point?
+	for _, michi in zu.michi do
+		local junjo = michi.kyotenA == kyotenA and michi.kyotenB == kyotenB
+		if junjo or (michi.kyotenA == kyotenB and michi.kyotenB == kyotenA) then
+			local w = math.clamp(wariai, 0, 1)
+			local nokori = (if junjo then w else 1 - w) * michi.zencho
+			for segment, length in michi.kukan do
+				if nokori <= length or segment == #michi.kukan then
+					local from, to = michi.ten[segment], michi.ten[segment + 1]
+					local t = if length > 0 then nokori / length else 0
+					return { x = from.x + (to.x - from.x) * t, z = from.z + (to.z - from.z) * t }
+				end
+				nokori -= length
+			end
+		end
+	end
+	return nil
+end
+
+-- プレイヤー・上忍・首領の能力値の補正。切断なら体力以外の4つを下げる補正、切断でなければ空
 function HeitanSetsudan.modifiersOf(setsudan: boolean, params: Params?): { Stats.Modifier }
 	if not setsudan then
 		return {}

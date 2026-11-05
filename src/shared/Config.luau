@@ -1366,7 +1366,7 @@ export type ShihaiAreaSection = {
 	Defense: number,
 }
 
--- 兵站切断（#101）。自軍の孤立した拠点の区域の中の者の、体力以外の能力値の倍率と、プレイヤーと下忍の個体を見回る間隔
+-- 兵站切断（#101）。切断の区分（前線の先と孤立）にいる者の、体力以外の能力値の倍率と、プレイヤーと下忍の個体を見回る間隔
 export type HeitanSetsudanSection = {
 	Attack: number,
 	Defense: number,
@@ -6511,8 +6511,8 @@ local Config: Config = {
 	},
 
 	-- 兵站切断（#101 の PM判断 2026-11-04 20:49。本人の「兵站が切れた場所で戦っているとHP以外の能力値が0.8倍」「敵も同じ」）。
-	-- 自軍の孤立した拠点の区域（半径は上の ShihaiArea 節の Radius）の中にいるプレイヤー・上忍・首領・部隊の下忍の能力値に1度だけ掛ける。
-	-- 判定と適用の決まりは HeitanSetsudan.luau。体力の最大と今の体力は変えない。下の倍率は Stats の補正の multiply で、
+	-- 交差拠点を越えた前線の先と、自軍の孤立した拠点にいるプレイヤー・上忍・首領・部隊の下忍の能力値に1度だけ掛ける（PM判断 2026-11-05 18:30）。
+	-- 分類と適用の決まりは HeitanSetsudan.luau（固定の距離は持たない）。体力の最大と今の体力は変えない。下の倍率は Stats の補正の multiply で、
 	-- AttackSpeed は攻撃の速さの倍率（秒数は既存の割る経路でだけ伸びる）。Defense は防御の値の低下で、被ダメージの倍率ではない
 	HeitanSetsudan = {
 		Attack = 0.8,

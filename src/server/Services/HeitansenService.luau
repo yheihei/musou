@@ -85,6 +85,36 @@ function HeitansenService.isKoritsu(kyotenId: string): boolean
 	return current ~= nil and kyoten ~= nil and current[kyoten.gun].isolated[kyotenId] == true
 end
 
+-- 最後に求めた兵站線。出撃していなければ nil（兵站切断の分類の図。ShihaiAreaService）
+function HeitansenService.kekka(): Heitansen.Result?
+	return result
+end
+
+-- 出撃したステージのつながりの道筋と通れない軍（配置の順。兵站切断の分類の図。ShihaiAreaService）
+function HeitansenService.michiList(): {
+	{
+		kyotenA: string,
+		kyotenB: string,
+		keiyuten: { { x: number, z: number } },
+		blocked: { [Gun.Gun]: boolean }?,
+	}
+}
+	local list = {}
+	for _, tsunagari in tsunagariList do
+		local keiyuten = {}
+		for _, point in keiyutenOf[Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)] or {} do
+			table.insert(keiyuten, { x = point.X, z = point.Z })
+		end
+		table.insert(list, {
+			kyotenA = tsunagari.kyotenA,
+			kyotenB = tsunagari.kyotenB,
+			keiyuten = keiyuten,
+			blocked = tsunagari.blocked,
+		})
+	end
+	return list
+end
+
 -- 拠点が自分の軍の兵站線の末端か（Heitansen.isMattan）。拠点が無いときと、出撃していないときは false
 function HeitansenService.isMattan(kyotenId: string): boolean
 	local current = result

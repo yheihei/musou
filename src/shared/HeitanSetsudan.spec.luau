@@ -6,120 +6,351 @@ local HeitanSetsudan = require("./HeitanSetsudan")
 local Jonin = require("./Jonin")
 local Kosen = require("./Kosen")
 local Kotaisen = require("./Kotaisen")
-local ShihaiArea = require("./ShihaiArea")
 local Stats = require("./Stats")
 local Tanki = require("./Tanki")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
--- 半径を固定する（Config.luau の値を調整してもテストが揺れない）
-local RADIUS = 100
-
-local function kyoten(id: string, gun: any, x: number, z: number, koritsu: boolean?): HeitanSetsudan.Kyoten
-	return { id = id, gun = gun, x = x, z = z, koritsu = koritsu == true }
-end
-
 local function near(a: number, b: number): boolean
 	return math.abs(a - b) < 1e-9
 end
 
-test("自軍の孤立した拠点の半径の中は切断で、半径の外は切断でない", function()
-	local list = { kyoten("Nishi", "Mikatagun", 0, 0, true) }
-	local found = HeitanSetsudan.kyotenAt(list, "Mikatagun", 100, 0, RADIUS)
-	expect(found ~= nil and found.id).toBe("Nishi")
-	expect(HeitanSetsudan.kyotenAt(list, "Mikatagun", 100.1, 0, RADIUS)).toBe(nil)
-end)
+-- 拠点は 40 × 40 の範囲で、x に並べる。道はまっすぐ
+local SIZE = 40
+
+type Teigi = { id: string, gun: any, honjin: boolean?, x: number, z: number?, neverIsolated: boolean? }
+
+local function zuOf(teigi: { Teigi }, tsunagari: { any }): HeitanSetsudan.Zu
+	local kyoten = {}
+	local jotai = {}
+	for _, item in teigi do
+		table.insert(kyoten, { id = item.id, gun = item.gun, x = item.x, z = item.z or 0, sizeX = SIZE, sizeZ = SIZE })
+		table.insert(
+			jotai,
+			{ id = item.id, gun = item.gun, honjin = item.honjin == true, neverIsolated = item.neverIsolated }
+		)
+	end
+	local michi = {}
+	local tsuna = {}
+	for _, item in tsunagari do
+		-- { "A", "B" } か、通れない軍や経由点のある { a = "A", b = "B", blocked = ..., keiyuten = ... }
+		local a, b = item.a or item[1], item.b or item[2]
+		table.insert(michi, { kyotenA = a, kyotenB = b, keiyuten = item.keiyuten or {}, blocked = item.blocked })
+		table.insert(tsuna, { kyotenA = a, kyotenB = b, blocked = item.blocked })
+	end
+	return HeitanSetsudan.zuOf(kyoten, michi, Heitansen.compute(jotai, tsuna))
+end
+
+-- 味方の本陣 H(0) - 味方 M(200) - 敵 E1(400) - 敵 E2(600) - 敵の本陣 T(800)
+local function retsu(): { Teigi }
+	return {
+		{ id = "H", gun = "Mikatagun", honjin = true, x = 0 },
+		{ id = "M", gun = "Mikatagun", x = 200 },
+		{ id = "E1", gun = "Tekigun", x = 400 },
+		{ id = "E2", gun = "Tekigun", x = 600 },
+		{ id = "T", gun = "Tekigun", honjin = true, x = 800 },
+	}
+end
+local RETSU_MICHI = { { "H", "M" }, { "M", "E1" }, { "E1", "E2" }, { "E2", "T" } }
+
+local function hantei(zu: HeitanSetsudan.Zu, gun: any, x: number, z: number?): HeitanSetsudan.Hantei
+	return HeitanSetsudan.hanteiAt(zu, gun, x, z or 0)
+end
 
 test(
-	"支配エリアの外というだけでは切断でない（無所属の道・孤立の無い戦場）",
+	"補給→交差拠点までは切断でなく、越えた先の道と奥の拠点は切断（固定の距離によらない）",
 	function()
-		local list = {
-			kyoten("Honjin", "Mikatagun", 0, 0),
-			kyoten("Nishi", "Mikatagun", 500, 0),
-		}
-		-- 拠点の半径の外の道
-		expect(HeitanSetsudan.kyotenAt(list, "Mikatagun", 250, 0, RADIUS)).toBe(nil)
-		-- 孤立した拠点を除く支配エリアの判定で nil でも、拠点の無い道は切断でない
-		local koritsuList = {
-			kyoten("Honjin", "Mikatagun", 0, 0),
-			kyoten("Nishi", "Mikatagun", 500, 0, true),
-		}
-		expect(
-			ShihaiArea.kyotenAt(
-				{ { id = "Nishi", gun = "Mikatagun", x = 500, z = 0, connected = false } },
-				250,
-				0,
-				Config.ShihaiArea
-			)
-		).toBe(nil)
-		expect(HeitanSetsudan.kyotenAt(koritsuList, "Mikatagun", 250, 0, RADIUS)).toBe(nil)
+		local zu = zuOf(retsu(), RETSU_MICHI)
+		local m = "Mikatagun"
+		-- 補給の拠点と道
+		expect(hantei(zu, m, 0).kubun).toBe("Hokyu")
+		expect(hantei(zu, m, 100).kubun).toBe("Hokyu")
+		expect(hantei(zu, m, 200).kubun).toBe("Hokyu")
+		-- 交差拠点へ向かう道のどこでも通常（旧案の半径の外の道も）
+		for x = 221, 379, 7 do
+			local item = hantei(zu, m, x)
+			expect(item.kubun).toBe("Zensen")
+			expect(item.setsudan).toBe(false)
+			expect(item.michi).toBe("M-E1")
+		end
+		-- 交差拠点の範囲の中は通常。縁までが範囲
+		expect(hantei(zu, m, 400).kubun).toBe("Zensen")
+		expect(hantei(zu, m, 400).kyoten).toBe("E1")
+		expect(hantei(zu, m, 420).setsudan).toBe(false)
+		-- 越えた直後から切断。道の途中で途切れない
+		for x = 421, 579, 7 do
+			local item = hantei(zu, m, x)
+			expect(item.kubun).toBe("Oku")
+			expect(item.setsudan).toBe(true)
+		end
+		-- 奥の拠点と、その先
+		expect(hantei(zu, m, 600).kubun).toBe("Oku")
+		expect(hantei(zu, m, 700).setsudan).toBe(true)
+		expect(hantei(zu, m, 800).setsudan).toBe(true)
 	end
 )
 
-test("つながった自軍の拠点・本陣・兵糧庫の区域は切断でない", function()
-	local list = {
-		kyoten("Honjin", "Mikatagun", 0, 0),
-		kyoten("Hyoroko", "Mikatagun", 500, 0),
+test("敵も陣営を反転して対称に決まる", function()
+	local zu = zuOf(retsu(), RETSU_MICHI)
+	local t = "Tekigun"
+	-- 敵の本陣から E1 までは補給
+	expect(hantei(zu, t, 800).kubun).toBe("Hokyu")
+	expect(hantei(zu, t, 500).kubun).toBe("Hokyu")
+	expect(hantei(zu, t, 400).kubun).toBe("Hokyu")
+	-- M が交差拠点で、そこまでの道も通常
+	expect(hantei(zu, t, 300).kubun).toBe("Zensen")
+	expect(hantei(zu, t, 200).kubun).toBe("Zensen")
+	expect(hantei(zu, t, 200).setsudan).toBe(false)
+	-- M を越えると切断
+	expect(hantei(zu, t, 179).setsudan).toBe(true)
+	expect(hantei(zu, t, 0).kubun).toBe("Oku")
+	-- 2つの軍の間の道は、どちらから見ても通常
+	expect(hantei(zu, "Mikatagun", 300).setsudan).toBe(false)
+	expect(hantei(zu, t, 300).setsudan).toBe(false)
+end)
+
+test("占領で前線が動き、奪還で戻る", function()
+	local kyoten = retsu()
+	kyoten[3].gun = "Mikatagun"
+	local zu = zuOf(kyoten, RETSU_MICHI)
+	expect(HeitanSetsudan.kubunOf(zu, "Mikatagun", "E1")).toBe("Hokyu")
+	expect(HeitanSetsudan.kubunOf(zu, "Mikatagun", "E2")).toBe("Zensen")
+	expect(hantei(zu, "Mikatagun", 500).setsudan).toBe(false)
+	expect(hantei(zu, "Mikatagun", 600).setsudan).toBe(false)
+	expect(hantei(zu, "Mikatagun", 700).setsudan).toBe(true)
+	-- 敵の側も動く。E1 が交差拠点で、M の道は切断
+	expect(HeitanSetsudan.kubunOf(zu, "Tekigun", "E1")).toBe("Zensen")
+	expect(hantei(zu, "Tekigun", 300).setsudan).toBe(true)
+	-- 奪還
+	kyoten[3].gun = "Tekigun"
+	local back = zuOf(kyoten, RETSU_MICHI)
+	expect(HeitanSetsudan.kubunOf(back, "Mikatagun", "E1")).toBe("Zensen")
+	expect(hantei(back, "Mikatagun", 500).setsudan).toBe(true)
+end)
+
+test("交差拠点の範囲は実際の大きさと向きで決まる", function()
+	local kyoten = {
+		{ id = "H", gun = "Mikatagun" :: any, x = 0, z = 0, sizeX = 40, sizeZ = 40 },
+		{ id = "E", gun = "Tekigun" :: any, x = 200, z = 0, sizeX = 100, sizeZ = 20, yaw = 90 },
+		{ id = "T", gun = "Tekigun" :: any, x = 400, z = 0, sizeX = 40, sizeZ = 40 },
 	}
-	expect(HeitanSetsudan.kyotenAt(list, "Mikatagun", 10, 0, RADIUS)).toBe(nil)
-	expect(HeitanSetsudan.kyotenAt(list, "Mikatagun", 510, 0, RADIUS)).toBe(nil)
-end)
-
-test("相手の軍の孤立した拠点で自軍は弱らない（両軍対称）", function()
-	local list = { kyoten("Higashi", "Tekigun", 0, 0, true) }
-	expect(HeitanSetsudan.kyotenAt(list, "Mikatagun", 10, 0, RADIUS)).toBe(nil)
-	local found = HeitanSetsudan.kyotenAt(list, "Tekigun", 10, 0, RADIUS)
-	expect(found ~= nil and found.id).toBe("Higashi")
-end)
-
-test("重なりは最寄りの拠点で決める", function()
-	local list = {
-		kyoten("Koritsu", "Mikatagun", 0, 0, true),
-		kyoten("Tsunagaru", "Mikatagun", 120, 0),
-		kyoten("Teki", "Tekigun", -120, 0),
-	}
-	-- 孤立した拠点が近い
-	local found = HeitanSetsudan.kyotenAt(list, "Mikatagun", 50, 0, RADIUS)
-	expect(found ~= nil and found.id).toBe("Koritsu")
-	-- つながった拠点が近い
-	expect(HeitanSetsudan.kyotenAt(list, "Mikatagun", 70, 0, RADIUS)).toBe(nil)
-	-- 相手の拠点が近い（敵地へ進出しただけでは弱らない）
-	expect(HeitanSetsudan.kyotenAt(list, "Mikatagun", -70, 0, RADIUS)).toBe(nil)
-end)
-
-test("孤立した拠点が2つ重なっても、状態は1つ", function()
-	local list = {
-		kyoten("A", "Mikatagun", 0, 0, true),
-		kyoten("B", "Mikatagun", 100, 0, true),
-	}
-	local a = HeitanSetsudan.kyotenAt(list, "Mikatagun", 40, 0, RADIUS)
-	local b = HeitanSetsudan.kyotenAt(list, "Mikatagun", 60, 0, RADIUS)
-	expect(a ~= nil and a.id).toBe("A")
-	expect(b ~= nil and b.id).toBe("B")
-	expect(#HeitanSetsudan.modifiersOf(a ~= nil)).toBe(4)
-end)
-
-test("Heitansen の孤立に合わせて、断線で切断になり、兵糧庫は免除される", function()
-	local kyotenList = {
+	local jotai = {
 		{ id = "H", gun = "Mikatagun", honjin = true },
-		{ id = "N", gun = "Mikatagun", honjin = false },
-		{ id = "S", gun = "Mikatagun", honjin = false, neverIsolated = true },
+		{ id = "E", gun = "Tekigun", honjin = false },
+		{ id = "T", gun = "Tekigun", honjin = true },
 	}
-	local tsunagari = {
-		{ kyotenA = "H", kyotenB = "N", blocked = { Mikatagun = true } },
-		{ kyotenA = "H", kyotenB = "S", blocked = { Mikatagun = true } },
+	local tsuna = { { kyotenA = "H", kyotenB = "E" }, { kyotenA = "E", kyotenB = "T" } }
+	local michi = {
+		{ kyotenA = "H", kyotenB = "E", keiyuten = {} },
+		{ kyotenA = "E", kyotenB = "T", keiyuten = {} },
 	}
-	local result = Heitansen.compute(kyotenList :: any, tsunagari :: any)
-	local list = {
-		kyoten("H", "Mikatagun", 0, 0, result.Mikatagun.isolated.H == true),
-		kyoten("N", "Mikatagun", 500, 0, result.Mikatagun.isolated.N == true),
-		kyoten("S", "Mikatagun", 1000, 0, result.Mikatagun.isolated.S == true),
+	local zu = HeitanSetsudan.zuOf(kyoten, michi, Heitansen.compute(jotai :: any, tsuna))
+	-- 向き 90 度で、幅 100 は南北へ、奥行き 20 は東西へ
+	expect(HeitanSetsudan.hanteiAt(zu, "Mikatagun", 200, 49).kyoten).toBe("E")
+	expect(HeitanSetsudan.hanteiAt(zu, "Mikatagun", 209, 0).kyoten).toBe("E")
+	expect(HeitanSetsudan.hanteiAt(zu, "Mikatagun", 209, 0).setsudan).toBe(false)
+	expect(HeitanSetsudan.hanteiAt(zu, "Mikatagun", 211, 0).kyoten).toBe(nil)
+	expect(HeitanSetsudan.hanteiAt(zu, "Mikatagun", 211, 0).setsudan).toBe(true)
+end)
+
+test("分岐では交差拠点を1つに絞らず、枝ごとに通常と切断が決まる", function()
+	-- M から E1（北）と E2（南）へ分かれ、それぞれの奥に D1・D2
+	local kyoten: { Teigi } = {
+		{ id = "H", gun = "Mikatagun", honjin = true, x = 0 },
+		{ id = "M", gun = "Mikatagun", x = 200 },
+		{ id = "E1", gun = "Tekigun", x = 400, z = -200 },
+		{ id = "E2", gun = "Tekigun", x = 400, z = 200 },
+		{ id = "D1", gun = "Tekigun", x = 600, z = -200 },
+		{ id = "D2", gun = "Tekigun", x = 600, z = 200 },
+		{ id = "T", gun = "Tekigun", honjin = true, x = 800 },
 	}
-	expect(HeitanSetsudan.kyotenAt(list, "Mikatagun", 0, 0, RADIUS)).toBe(nil)
-	local found = HeitanSetsudan.kyotenAt(list, "Mikatagun", 500, 0, RADIUS)
-	expect(found ~= nil and found.id).toBe("N")
-	expect(HeitanSetsudan.kyotenAt(list, "Mikatagun", 1000, 0, RADIUS)).toBe(nil)
+	local zu = zuOf(kyoten, {
+		{ "H", "M" },
+		{ "M", "E1" },
+		{ "M", "E2" },
+		{ "E1", "D1" },
+		{ "E2", "D2" },
+		{ "D1", "T" },
+		{ "D2", "T" },
+	})
+	local list = HeitanSetsudan.kubunListOf(zu, "Mikatagun")
+	expect(list.Zensen).toEqual({ "E1", "E2" })
+	expect(list.Oku).toEqual({ "D1", "D2", "T" })
+	expect(hantei(zu, "Mikatagun", 300, -100).setsudan).toBe(false)
+	expect(hantei(zu, "Mikatagun", 300, 100).setsudan).toBe(false)
+	expect(hantei(zu, "Mikatagun", 500, -200).setsudan).toBe(true)
+	expect(hantei(zu, "Mikatagun", 500, 200).setsudan).toBe(true)
+end)
+
+test(
+	"交差拠点どうしの道は切断で、その両端の拠点は通常（未定義の配置の最小案）",
+	function()
+		-- M から E1 と E2 の両方へつながり、E1 と E2 もつながる
+		local kyoten: { Teigi } = {
+			{ id = "H", gun = "Mikatagun", honjin = true, x = 0 },
+			{ id = "M", gun = "Mikatagun", x = 200 },
+			{ id = "E1", gun = "Tekigun", x = 400, z = -200 },
+			{ id = "E2", gun = "Tekigun", x = 400, z = 200 },
+			{ id = "T", gun = "Tekigun", honjin = true, x = 800 },
+		}
+		local zu = zuOf(kyoten, { { "H", "M" }, { "M", "E1" }, { "M", "E2" }, { "E1", "E2" }, { "E2", "T" } })
+		expect(hantei(zu, "Mikatagun", 400, -200).setsudan).toBe(false)
+		expect(hantei(zu, "Mikatagun", 400, 200).setsudan).toBe(false)
+		local naka = hantei(zu, "Mikatagun", 400, 0)
+		expect(naka.michi).toBe("E1-E2")
+		expect(naka.setsudan).toBe(true)
+	end
+)
+
+test("自軍の孤立した拠点とそこへ着く道は切断で、0.8 は1度だけ", function()
+	-- 敵の E1 を越えて M2 を取った形。M2 は孤立
+	local kyoten: { Teigi } = {
+		{ id = "H", gun = "Mikatagun", honjin = true, x = 0 },
+		{ id = "M", gun = "Mikatagun", x = 200 },
+		{ id = "E1", gun = "Tekigun", x = 400 },
+		{ id = "M2", gun = "Mikatagun", x = 600 },
+		{ id = "T", gun = "Tekigun", honjin = true, x = 800 },
+	}
+	local zu = zuOf(kyoten, {
+		{ "H", "M" },
+		{ "M", "E1" },
+		{ "E1", "M2" },
+		{ "M2", "T" },
+	})
+	local koritsu = hantei(zu, "Mikatagun", 600)
+	expect(koritsu.kubun).toBe("Koritsu")
+	expect(koritsu.setsudan).toBe(true)
+	expect(hantei(zu, "Mikatagun", 500).kubun).toBe("Koritsu")
+	expect(hantei(zu, "Mikatagun", 500).setsudan).toBe(true)
+	expect(hantei(zu, "Mikatagun", 700).kubun).toBe("Koritsu")
+	-- E1 は交差拠点のまま通常
+	expect(hantei(zu, "Mikatagun", 400).setsudan).toBe(false)
+	-- 状態は1つなので補正は4つで、それぞれ1度だけ
+	expect(#HeitanSetsudan.modifiersOf(koritsu.setsudan)).toBe(4)
+	-- 孤立した E1 の敵も、同じ道で切断。敵の M2 は T と隣り合う交差拠点
+	expect(hantei(zu, "Tekigun", 400).kubun).toBe("Koritsu")
+	expect(hantei(zu, "Tekigun", 500).setsudan).toBe(true)
+	expect(hantei(zu, "Tekigun", 600).kubun).toBe("Zensen")
+	-- 孤立した拠点の一覧は両軍の分
+	local ids = {}
+	for _, item in HeitanSetsudan.koritsuOf(zu) do
+		table.insert(ids, item.id)
+	end
+	expect(ids).toEqual({ "E1", "M2" })
+end)
+
+test("本陣から切れた兵糧庫は範囲の中だけ通常で、先へ補給を延ばさない", function()
+	local kyoten: { Teigi } = {
+		{ id = "H", gun = "Mikatagun", honjin = true, x = 0 },
+		{ id = "M", gun = "Mikatagun", x = 200 },
+		{ id = "E1", gun = "Tekigun", x = 400 },
+		{ id = "S", gun = "Mikatagun", x = 600, neverIsolated = true },
+		{ id = "E2", gun = "Tekigun", x = 800 },
+		{ id = "T", gun = "Tekigun", honjin = true, x = 1000 },
+	}
+	local zu = zuOf(kyoten, { { "H", "M" }, { "M", "E1" }, { "E1", "S" }, { "S", "E2" }, { "E2", "T" } })
+	local item = hantei(zu, "Mikatagun", 600)
+	expect(item.kubun).toBe("Hyoroko")
+	expect(item.setsudan).toBe(false)
+	expect(hantei(zu, "Mikatagun", 500).setsudan).toBe(true)
+	expect(hantei(zu, "Mikatagun", 700).setsudan).toBe(true)
+	-- 兵糧庫の隣の E2 は交差拠点にならない
+	expect(HeitanSetsudan.kubunOf(zu, "Mikatagun", "E2")).toBe("Oku")
+	expect(hantei(zu, "Mikatagun", 800).setsudan).toBe(true)
+	-- 孤立していないので孤立の一覧に入らない（一覧の E1 は、兵糧庫で本陣から切れた敵の拠点）
+	local ids = {}
+	for _, koritsu in HeitanSetsudan.koritsuOf(zu) do
+		table.insert(ids, koritsu.id)
+	end
+	expect(ids).toEqual({ "E1" })
+end)
+
+test("通れない道は補給を通さず、道のりの中点で補給の側と先に分かれる", function()
+	local kyoten = retsu()
+	local zu = zuOf(kyoten, {
+		{ a = "H", b = "M", blocked = { Mikatagun = true } },
+		{ "M", "E1" },
+		{ "E1", "E2" },
+		{ "E2", "T" },
+	})
+	-- 落石で M が孤立
+	expect(hantei(zu, "Mikatagun", 200).kubun).toBe("Koritsu")
+	local gawa = hantei(zu, "Mikatagun", 90)
+	expect(gawa.setsudan).toBe(false)
+	expect(gawa.michi).toBe("H-M")
+	local saki = hantei(zu, "Mikatagun", 110)
+	expect(saki.setsudan).toBe(true)
+	expect(saki.michi).toBe("H-M")
+	-- 塞いだ軍には効かない。敵の側からは M が交差拠点で、そこへ着く道は通常のまま
+	expect(hantei(zu, "Tekigun", 300).setsudan).toBe(false)
+end)
+
+test("環のつながりは、片方を塞いでも迂回で補給のまま", function()
+	-- H-A-B-H の環
+	local kyoten: { Teigi } = {
+		{ id = "H", gun = "Mikatagun", honjin = true, x = 0 },
+		{ id = "A", gun = "Mikatagun", x = 200, z = -100 },
+		{ id = "B", gun = "Mikatagun", x = 200, z = 100 },
+		{ id = "T", gun = "Tekigun", honjin = true, x = 600 },
+	}
+	local zu = zuOf(kyoten, {
+		{ a = "H", b = "A", blocked = { Mikatagun = true } },
+		{ "H", "B" },
+		{ "A", "B" },
+		{ "B", "T" },
+	})
+	expect(HeitanSetsudan.kubunOf(zu, "Mikatagun", "A")).toBe("Hokyu")
+	-- 塞がれていても両端が補給なので、道の全部が通常
+	expect(hantei(zu, "Mikatagun", 150, -75).setsudan).toBe(false)
+	expect(hantei(zu, "Mikatagun", 50, -25).setsudan).toBe(false)
+end)
+
+test(
+	"どちらにも属さない拠点は、どちらの軍から見ても自軍でない拠点として分類する",
+	function()
+		local kyoten = retsu()
+		kyoten[3].gun = nil
+		local zu = zuOf(kyoten, RETSU_MICHI)
+		expect(HeitanSetsudan.kubunOf(zu, "Mikatagun", "E1")).toBe("Zensen")
+		expect(HeitanSetsudan.kubunOf(zu, "Tekigun", "E1")).toBe("Zensen")
+		expect(hantei(zu, "Mikatagun", 400).setsudan).toBe(false)
+		expect(hantei(zu, "Mikatagun", 500).setsudan).toBe(true)
+		expect(hantei(zu, "Tekigun", 300).setsudan).toBe(true)
+	end
+)
+
+test(
+	"拠点の範囲の外で道が無ければ切断でない。表に無い拠点を指す道は使わない",
+	function()
+		local kyoten: { Teigi } = {
+			{ id = "H", gun = "Mikatagun", honjin = true, x = 0 },
+			{ id = "T", gun = "Tekigun", honjin = true, x = 800 },
+		}
+		local zu = zuOf(kyoten, { { "H", "Nai" } })
+		local item = hantei(zu, "Mikatagun", 400)
+		expect(item.kubun).toBe("Nashi")
+		expect(item.setsudan).toBe(false)
+		-- 相手の本陣の範囲は相手の拠点（つながりが無いので前線の先）
+		expect(hantei(zu, "Mikatagun", 800).setsudan).toBe(true)
+	end
+)
+
+test("経由点のある道は、道筋に沿って点を返し、向きはどちらでもよい", function()
+	local kyoten: { Teigi } = {
+		{ id = "A", gun = "Mikatagun", honjin = true, x = 0 },
+		{ id = "B", gun = "Tekigun", honjin = true, x = 200, z = 200 },
+	}
+	local zu = zuOf(kyoten, { { a = "A", b = "B", keiyuten = { { x = 200, z = 0 } } } })
+	local naka = HeitanSetsudan.michiTen(zu, "A", "B", 0.5) :: HeitanSetsudan.Point
+	expect(near(naka.x, 200)).toBe(true)
+	expect(near(naka.z, 0)).toBe(true)
+	local ura = HeitanSetsudan.michiTen(zu, "B", "A", 0.25) :: HeitanSetsudan.Point
+	expect(near(ura.x, 200)).toBe(true)
+	expect(near(ura.z, 100)).toBe(true)
+	expect(HeitanSetsudan.michiTen(zu, "A", "C", 0.5)).toBe(nil)
+	-- 経由点の角の近くでも、最寄りの拠点でなく道で決まる
+	expect(hantei(zu, "Mikatagun", 195, 5).michi).toBe("A-B")
 end)
 
 test("体力以外の4項目だけを 0.8 倍にする（累積しない）", function()
@@ -241,15 +472,12 @@ test("部隊が単騎の上忍を削る力にも押す力を通して1度だけ�
 	expect(near(Tanki.semeDamage(cut, jonin), Tanki.semeDamage(side, jonin) * 0.8)).toBe(true)
 end)
 
-test(
-	"伊賀1と試験用ステージの配置に孤立は無く、出撃の直後はどの拠点の周りも切断でない",
-	function()
-		for _, stageId in { "Iga1", "Test" } do
-			local haichi = Haichi.get(stageId) :: Haichi.Haichi
-			local result = Heitansen.compute(haichi.kyoten :: any, haichi.tsunagari :: any)
-			for _, item in haichi.kyoten do
-				expect(result[item.gun].isolated[item.id]).toBe(nil)
-			end
+test("伊賀1と試験用ステージの配置は、出撃の直後に孤立した拠点が無い", function()
+	for _, stageId in { "Iga1", "Test" } do
+		local haichi = Haichi.get(stageId) :: Haichi.Haichi
+		local result = Heitansen.compute(haichi.kyoten :: any, haichi.tsunagari :: any)
+		for _, item in haichi.kyoten do
+			expect(result[item.gun].isolated[item.id]).toBe(nil)
 		end
 	end
-)
+end)
