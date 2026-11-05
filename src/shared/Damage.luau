@@ -23,7 +23,8 @@
 --   （#108 の PM判断 2026-11-04 21:04・22:45。初速は MusouFuttobi.luau）。ガード・無敵・のけぞりの当たりでは飛ばさない。気絶の攻撃（瞳術）は気絶のまま飛ぶ。
 --   気絶しない間と気絶の間に受けたら、のけぞりでなくダウンして飛ぶ
 -- - 気絶の攻撃（カルマの瞳術。#108 の PM判断 2026-11-02 23:00）は Kizetsu を始める。明けてから（起こされてからも）KizetsuImmunity 秒の間は
---   気絶せず、のけぞりの扱いにする。鬼神化は踏ん張る。気絶の間に攻撃を受けたら起きる（吹き飛びと打ち上げはダウン、ほかはのけぞり。
+--   気絶せず、のけぞりの扱いにする。鬼神化は気絶しない（飛ばない気絶の攻撃は踏ん張り、吹き飛ばす気絶の攻撃はダウンして飛ぶ。
+--   #108 の PM判断 2026-11-05 13:45）。気絶の間に攻撃を受けたら起きる（吹き飛びと打ち上げはダウン、ほかはのけぞり。
 --   のけぞらない間でものけぞる）ので、気絶のまま続けて当てられない
 -- - 奥義ゲージは、受けたダメージ × GainPerDamageTaken だけ溜まる
 -- 数値は Config.luau の Damage 節・Guard 節・GuardCounter 節・KinkyuKaihi 節・Action 節にある。
@@ -190,11 +191,12 @@ function Damage.resolve(defender: Defender, attack: Attack, now: number): Outcom
 	local reaction = attack.reaction
 	local kizetsuChu = defender.action == "Kizetsu"
 	if reaction == "Kizetsu" then
-		if defender.noFlinch then
+		if defender.noFlinch and not attack.futtobi then
 			outcome.funbari = true
 			return outcome
 		end
-		if now >= outcome.kizetsuImmuneUntil and not kizetsuChu then
+		-- 鬼神化は気絶しない。吹き飛ばす気絶の攻撃（瞳術）は下の吹き飛びへ落とし、ダウンして飛ぶ（#108 の PM判断 2026-11-05 13:45）
+		if not defender.noFlinch and now >= outcome.kizetsuImmuneUntil and not kizetsuChu then
 			outcome.action = "Kizetsu"
 			outcome.kizetsuImmuneUntil = now
 				+ ActionState.duration(Config.Action.Kizetsu)

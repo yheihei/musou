@@ -610,6 +610,81 @@ test(
 )
 
 test(
+	"鬼神化は瞳術で気絶せずダウンして飛ぶ。のけぞりの耐性とダメージ、無敵と正面のガードは変えない（#108 の PM判断 2026-11-05 13:45）",
+	function()
+		local hitomi: Damage.Attack = { origin = ORIGIN, power = 10, reaction = "Kizetsu", futtobi = 55 }
+		local kishin = Damage.resolve(defender({ noFlinch = true }), hitomi, 10)
+		expect(kishin.result).toBe("Hit")
+		expect(kishin.amount > 0).toBe(true)
+		expect(kishin.action).toBe("Down")
+		expect(kishin.futtobi).toBe(vector.create(0, 0, 1))
+		expect(kishin.funbari).toBe(false)
+		-- 気絶を付けないので、次の気絶しない間を増やさない
+		expect(kishin.kizetsuImmuneUntil).toBe(0)
+		-- 気絶しない間と気絶の間（気絶の後に鬼神化した）でも同じ
+		local immune = Damage.resolve(defender({ noFlinch = true, kizetsuImmuneUntil = 20 }), hitomi, 10)
+		expect(immune.action).toBe("Down")
+		expect(immune.futtobi).toBe(vector.create(0, 0, 1))
+		local sleeping = Damage.resolve(defender({ noFlinch = true, action = "Kizetsu", startedAt = 9 }), hitomi, 10)
+		expect(sleeping.action).toBe("Down")
+		expect(sleeping.futtobi).toBe(vector.create(0, 0, 1))
+		-- 無敵と正面のガードでは飛ばない
+		local muteki = Damage.resolve(defender({ noFlinch = true, invulnerableUntil = 20 }), hitomi, 10)
+		expect(muteki.result).toBe("Invulnerable")
+		expect(muteki.futtobi).toBe(nil)
+		local guard = Damage.resolve(defender({ noFlinch = true, action = "Guard", startedAt = 9 }), hitomi, 10)
+		expect(guard.result).toBe("Guard")
+		expect(guard.futtobi).toBe(nil)
+		-- 飛ばない気絶の攻撃は今までどおり踏ん張る
+		local funbari = Damage.resolve(defender({ noFlinch = true }), attack(10, "Kizetsu"), 10)
+		expect(funbari.action).toBe(nil)
+		expect(funbari.funbari).toBe(true)
+		expect(funbari.futtobi).toBe(nil)
+	end
+)
+
+test(
+	"鬼神化の有無と気絶の間で、瞳術・通常・逢魔刻の反応を比べる（#108 の PM判断 2026-11-05 13:45）",
+	function()
+		local hitomi: Damage.Attack = { origin = ORIGIN, power = 10, reaction = "Kizetsu", futtobi = 55 }
+		local tsujo: Damage.Attack = { origin = ORIGIN, power = 10, reaction = "Flinch" }
+		-- 逢魔刻の 1・2 段は捕まえるのけぞり、3 段は吹き飛び（Config の Atoza）
+		local omaTochu: Damage.Attack =
+			{ origin = ORIGIN, power = 10, reaction = "Flinch", tsuranuku = true, kosoku = 1 }
+		local omaShime: Damage.Attack = { origin = ORIGIN, power = 10, reaction = "Knockback", futtobi = 55 }
+		local kizetsu = { action = "Kizetsu", startedAt = 9 }
+		local kishin = { noFlinch = true }
+		local kishinKizetsu = { noFlinch = true, action = "Kizetsu", startedAt = 9 }
+		local kumi: { { state: any, attack: Damage.Attack, action: string?, funbari: boolean, tobu: boolean } } = {
+			{ state = {}, attack = hitomi, action = "Kizetsu", funbari = false, tobu = true },
+			{ state = {}, attack = tsujo, action = "Flinch", funbari = false, tobu = false },
+			{ state = {}, attack = omaTochu, action = "Flinch", funbari = false, tobu = false },
+			{ state = {}, attack = omaShime, action = "Down", funbari = false, tobu = true },
+			{ state = kizetsu, attack = hitomi, action = "Down", funbari = false, tobu = true },
+			{ state = kizetsu, attack = tsujo, action = "Flinch", funbari = false, tobu = false },
+			{ state = kizetsu, attack = omaTochu, action = "Flinch", funbari = false, tobu = false },
+			{ state = kizetsu, attack = omaShime, action = "Down", funbari = false, tobu = true },
+			{ state = kishin, attack = hitomi, action = "Down", funbari = false, tobu = true },
+			{ state = kishin, attack = tsujo, action = nil, funbari = true, tobu = false },
+			{ state = kishin, attack = omaTochu, action = nil, funbari = true, tobu = false },
+			{ state = kishin, attack = omaShime, action = "Down", funbari = false, tobu = true },
+			{ state = kishinKizetsu, attack = hitomi, action = "Down", funbari = false, tobu = true },
+			-- 気絶の後に鬼神化しても、当たれば起きる（自動では解かない）
+			{ state = kishinKizetsu, attack = tsujo, action = "Flinch", funbari = false, tobu = false },
+			{ state = kishinKizetsu, attack = omaTochu, action = "Flinch", funbari = false, tobu = false },
+			{ state = kishinKizetsu, attack = omaShime, action = "Down", funbari = false, tobu = true },
+		}
+		for _, k in kumi do
+			local outcome = Damage.resolve(defender(k.state), k.attack, 10)
+			expect(outcome.action).toBe(k.action)
+			expect(outcome.funbari).toBe(k.funbari)
+			expect(outcome.futtobi ~= nil).toBe(k.tobu)
+			expect(outcome.amount > 0).toBe(true)
+		end
+	end
+)
+
+test(
 	"カルマの瞳術で続けて気絶しない: 瞳術の待ち時間と気絶の秒数の和が、1回の気絶の後の気絶しない間より長くても、次の瞳術の前に動ける（#108）",
 	function()
 		local hitomi = (Config.Kata.Kojin :: any).Karma.KarmaHitomi
@@ -678,10 +753,7 @@ test(
 		expect(immune.futtobi).toBe(vector.create(0, 0, 1))
 		local sleeping = Damage.resolve(defender({ action = "Kizetsu", startedAt = 9 }), attacked, 10)
 		expect(sleeping.action).toBe("Down")
-		-- 踏ん張る・防ぐ・無敵では飛ばない
-		local noFlinch = Damage.resolve(defender({ noFlinch = true }), attacked, 10)
-		expect(noFlinch.funbari).toBe(true)
-		expect(noFlinch.futtobi).toBe(nil)
+		-- 防ぐ・無敵では飛ばない
 		local guard = Damage.resolve(defender({ action = "Guard", startedAt = 9 }), attacked, 10)
 		expect(guard.result).toBe("Guard")
 		expect(guard.futtobi).toBe(nil)
