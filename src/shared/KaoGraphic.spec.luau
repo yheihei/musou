@@ -2,6 +2,8 @@
 local Characters = require("./Characters")
 local KaoGraphic = require("./KaoGraphic")
 local RemoteSchema = require("./RemoteSchema")
+local SenkyoSerifu = require("./SenkyoSerifu")
+local TaihiSerifu = require("./TaihiSerifu")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -90,6 +92,30 @@ test("アウンとアトザは切り抜きがあり、登録の前は顔の枠�
 		expect(colorType).toBe(2)
 	end
 end)
+
+test(
+	"アウンとアトザの戦闘の台詞は話者の ID で顔の登録表につながり、登録すればどの台詞にも同じ1枚が出る（#25）",
+	function()
+		local speakers: { [string]: number } = { Aun = 0, Atoza = 0 }
+		for _, entry in SenkyoSerifu.entriesOf("Iga1") do
+			if speakers[entry.speaker] then
+				speakers[entry.speaker] += 1
+			end
+		end
+		expect(speakers.Aun > 0 and speakers.Atoza > 0).toBe(true)
+		-- アウンの一時退避と最終離脱も、話者はアウン（TaihiSerifu の組を上忍の ID で引く）
+		expect(TaihiSerifu.kumiOfJonin.Aun).toBe("Aun")
+		for _, characterId in { "Aun", "Atoza" } do
+			local genga = KaoGraphic.genga[characterId]
+			local assetId = genga.assetId
+			genga.assetId = 123456
+			for _, hyojo in { "Tsujo", "Ikari", "Odoroki", "Yorokobi", "Kumon" } do
+				expect(KaoGraphic.imageOf(characterId, hyojo :: any)).toBe("rbxassetid://123456")
+			end
+			genga.assetId = assetId
+		end
+	end
+)
 
 test("M1 の5人の5表情を引ける", function()
 	for _, characterId in M1 do
