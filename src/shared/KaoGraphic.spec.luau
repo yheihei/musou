@@ -77,14 +77,14 @@ test("カルマは公式原画の出典があり、どの表情でも同じ 1 �
 	expect(KaoGraphic.imageOf("Karma", "Kumon")).toBe("rbxassetid://80644920848839")
 end)
 
-test("アウンとアトザは切り抜きがあり、登録の前は顔の枠を出さない（#25）", function()
+test("アウンとアトザは登録した公式原画 1 枚を、どの表情でも返す（#25）", function()
 	expect(KaoGraphic.genga.Aun.ninja).toBe("#029")
 	expect(KaoGraphic.genga.Atoza.ninja).toBe("#013")
+	expect(KaoGraphic.imageOf("Aun", "Tsujo")).toBe("rbxassetid://102114165498312")
+	expect(KaoGraphic.imageOf("Aun", "Kumon")).toBe("rbxassetid://102114165498312")
+	expect(KaoGraphic.imageOf("Atoza", "Ikari")).toBe("rbxassetid://87622696829494")
+	expect(KaoGraphic.imageOf("Atoza", "Yorokobi")).toBe("rbxassetid://87622696829494")
 	for _, characterId in { "Aun", "Atoza" } do
-		-- 登録の前は nil。話者の顔の枠が出ない今の動きのまま
-		if KaoGraphic.genga[characterId].assetId == 0 then
-			expect(KaoGraphic.imageOf(characterId, "Tsujo")).toBe(nil)
-		end
 		local data = testkit.readFile(KaoGraphic.gengaPathOf(characterId))
 		local width, height, colorType = pngHeader(data)
 		expect(width).toBe(KaoGraphic.SIZE)
