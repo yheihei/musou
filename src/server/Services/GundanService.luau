@@ -74,6 +74,7 @@
 --   様子と比べ、移ったら Remotes.NotifyGundan で出撃メンバー全員に1回だけ送る（撃破の知らせが重なっても、状態が変わらなければ送らない）。
 --   名前は上忍の表示名（Jonin の displayName）、再出撃は戻った拠点の名前を添える（再起した上忍は再編先を持たないので、戻った
 --   拠点の記録から添える）。首領・守備の軍団は知らせない。送った知らせは窓口の DumpGundan の shirase に残す
+-- - 上忍の軍団の様子が移るたびに SenkyoSerifuService.yosuChanged を呼び、倒れた本人の一時退避と最終離脱の台詞を出す（#125）
 -- - 再起できない敵将の最終撃破（#138 の PM判断 2026-10-23 20:10）。敵将の軍団が退場（Taijo）へ移ったら、撤退の代わりに
 --   「{名前}を撃破！」（種類 Uchitori。GundanNotice.kindFor）を送る。上忍の撃破のたびに撃破の帰属（JoninService.defeated の
 --   2つ目の値。体力を 0 にした攻撃のプレイヤー）を UchitoriService に渡し（帳簿が実際の撃破に数えたときだけ覚え直す）、撃破の
@@ -109,6 +110,7 @@ local HikeiService = require(script.Parent.HikeiService)
 local HoshinService = require(script.Parent.HoshinService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
+local SenkyoSerifuService = require(script.Parent.SenkyoSerifuService)
 local StageService = require(script.Parent.StageService)
 local UchitoriService = require(script.Parent.UchitoriService)
 local ZoenService = require(script.Parent.ZoenService)
@@ -285,6 +287,11 @@ local function notifyChanges(current: Gundan.State)
 			continue
 		end
 		noticeYosu[gundan.id] = ima
+		-- 倒れた上忍本人の一時退避と最終離脱の台詞（#125 の PM判断 2026-11-05 21:22。移りごとに1回）
+		local joninId = gundan.jonin
+		if joninId then
+			SenkyoSerifuService.yosuChanged(joninId, mae, ima)
+		end
 		-- 敵将の退場（再起できない最終の離脱）は撃破の知らせ（#138 の PM判断 2026-10-23 20:10）
 		local kind = GundanNotice.kindFor(mae, ima, gundan.gun, PLAYER_GUN)
 		if not kind then

@@ -1574,6 +1574,10 @@ export type SenkyoSerifuSection = {
 	OshiMargin: number,
 }
 
+export type TaihiSerifuSection = {
+	MachiMax: number,
+}
+
 export type SoundSection = {
 	Volume: { [string]: number },
 	Hajime: { [string]: number },
@@ -2008,6 +2012,7 @@ export type Config = {
 	Jukurendo: JukurendoSection,
 	Serifu: SerifuSection,
 	SenkyoSerifu: SenkyoSerifuSection,
+	TaihiSerifu: TaihiSerifuSection,
 	Sound: SoundSection,
 	Uchitori: UchitoriSection,
 	Kanki: KankiSection,
@@ -6804,6 +6809,12 @@ local Config: Config = {
 		SekkinRange = 80, -- 相手の部隊が拠点に近づいたとみなす、拠点の中心からの水平の距離（スタッド）
 		HanbunRate = 0.5, -- 拠点の耐久と上忍・首領の体力が「半分を切った」とみなす、上限に対する割合
 		OshiMargin = 5, -- 交戦で押されているとみなす、交戦を始めてからの交戦の損害の相手との差（兵数）
+	},
+
+	-- 倒れた上忍本人の台詞（TaihiSerifu.luau。#125 の PM判断 2026-11-05 21:22）
+	TaihiSerifu = {
+		-- 一時退避の台詞が順番待ちで待てる秒数。過ぎたら出さない（1本の BattleTime 4 秒より長く 2 本分より短い仮の値。遊んで決めた値でない）
+		MachiMax = 6,
 	},
 
 	-- 効果音。素材は Sounds.luau の登録表にあり、SoundPlayer.luau が鳴らす

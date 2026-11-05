@@ -1,0 +1,290 @@
+--!strict
+-- 倒れた上忍本人の台詞（#125 の PM判断 2026-11-05 21:22）。一時退避と最終離脱で候補を分け、軍団の帳簿の様子の移り
+-- （GundanNotice.Yosu）から出す1本を選ぶ。Roblox の API は使わない。文は Serifu.luau、数値は Config.luau の TaihiSerifu 節にある。
+-- サーバーの SenkyoSerifuService が選んで SerifuService.play で出し、クライアントの SerifuController が順番待ちを整理する。
+--
+-- - 一時退避は、戦場（Ikiteru）から再起待ち（Taihi か Fuka）へ移ったとき。戦場へ戻る（再起）までを1つの退避として1本だけ出す。
+--   Taihi と Fuka の行き来（予備兵が尽きた・伏兵の返却で戻った）と、HP0 の重なった知らせは同じ退避なので出さない
+-- - 最終離脱は、退場（Tettai。帳簿の Taijo）へ移ったとき。上忍ごとに1回だけ。HP0・予備兵なし・安全な再起先が無い待ちでは出さない
+-- - SenkyoSerifu の「1回のステージで1回だけ」は使わない。再起の後の次の退避でも1本出し、話者の直前の文を避けて別の候補を出す。
+--   同じ組を使う上忍が続いても同じ文が続かないよう、組で最後に出た文もできれば避ける
+-- - 予備兵なしの一時退避（Fuka）は戻れるとは限らないので、戻ると約束する文（modoru）を選ばない（GundanNotice の Fuka と同じ扱い）
+-- - 最終離脱は物語の上の死と断定しない。上忍を増やしたら KUMI_OF に足す（check が配置の上忍の漏れを見つける）。首領は再起しないので
+--   置かない（決着の台詞は #126）
+--
+-- 順番待ちの整理（クライアントの順番待ちは先に届いた順のまま出す）
+-- - 待っている一時退避は、同じ話者の一時退避か最終離脱が届いたら外す（古い退避を最終離脱の後ろへも手前へも残さない）
+-- - 待っている一時退避は MachiMax 秒を過ぎたら出さない（kigenGire）。同時に何人も倒れても短い順番待ちで終わる
+-- - 順番待ちがいっぱいのときは、最終離脱と討ち取りの台詞を押し出さず、ほかの一番古い台詞を外す
+
+local Config = require("./Config")
+local GundanNotice = require("./GundanNotice")
+local RemoteSchema = require("./RemoteSchema")
+local Serifu = require("./Serifu")
+
+-- 台詞の1本
+export type Line = {
+	-- 台詞 ID（Serifu.luau の表の ID）
+	id: string,
+	hyojo: RemoteSchema.Hyojo,
+	-- 戻ると約束する文か。予備兵なしの一時退避では選ばない
+	modoru: boolean?,
+}
+
+-- 上忍が使う一時退避と最終離脱の候補
+export type Kumi = {
+	taihi: { Line },
+	saigo: { Line },
+}
+
+export type Kikkake = "Taihi" | "Saigo"
+
+-- 1回の出撃の間に覚えること
+export type State = {
+	-- 話者ごとの、直前の一時退避の文
+	hanashiMae: { [string]: string },
+	-- 組ごとの、最後に出た文（一時退避と最終離脱で別に覚える）
+	kumiMae: { [string]: string },
+	-- 最終離脱を出した話者
+	saigo: { [string]: boolean },
+}
+
+local TaihiSerifu = {}
+
+-- 討ち取りの台詞（UchitoriService）。順番待ちから押し出さない
+local UCHITORI_ID = "Uchitori"
+
+local KUMI: { [string]: Kumi } = {
+	-- アトザの弟。豪快で兄に忠実（docs/story/iga-1.md の S03・B25、NINJAMCP #029）
+	Aun = {
+		taihi = {
+			{ id = "TaihiAun1", hyojo = "Ikari" },
+			{ id = "TaihiAun2", hyojo = "Ikari" },
+			{ id = "TaihiAun3", hyojo = "Kumon", modoru = true },
+		},
+		saigo = { { id = "Iga1B12", hyojo = "Kumon" } },
+	},
+	-- 赤い瞳の瞳術。冷静で不敵（docs/story/iga-1.md の S05・B26、NINJAMCP #024）
+	Karma = {
+		taihi = {
+			{ id = "TaihiKarma1", hyojo = "Tsujo" },
+			{ id = "TaihiKarma2", hyojo = "Tsujo" },
+			{ id = "TaihiKarma3", hyojo = "Ikari", modoru = true },
+		},
+		saigo = { { id = "Iga1B13", hyojo = "Kumon" } },
+	},
+	-- 名の無い伊賀の上忍（部隊を率いる将）
+	Iga = {
+		taihi = {
+			{ id = "TaihiIga1", hyojo = "Kumon" },
+			{ id = "TaihiIga2", hyojo = "Kumon" },
+			{ id = "TaihiIga3", hyojo = "Tsujo", modoru = true },
+		},
+		saigo = {
+			{ id = "SaigoIga1", hyojo = "Kumon" },
+			{ id = "SaigoIga2", hyojo = "Kumon" },
+		},
+	},
+	-- 名の無い風魔の上忍（部隊を率いる将）
+	Fuma = {
+		taihi = {
+			{ id = "TaihiFuma1", hyojo = "Ikari" },
+			{ id = "TaihiFuma2", hyojo = "Kumon" },
+			{ id = "TaihiFuma3", hyojo = "Ikari", modoru = true },
+		},
+		saigo = {
+			{ id = "SaigoFuma1", hyojo = "Kumon" },
+			{ id = "SaigoFuma2", hyojo = "Kumon" },
+		},
+	},
+}
+
+-- 上忍のキャラクター ID から引く組
+local KUMI_OF: { [string]: string } = {
+	Aun = "Aun",
+	Karma = "Karma",
+	ShikenJonin1 = "Fuma",
+	ShikenJonin2 = "Fuma",
+	ShikenJonin3 = "Iga",
+	ShikenJonin4 = "Fuma",
+	ShikenJonin5 = "Fuma",
+	ShikenJonin6 = "Iga",
+}
+
+TaihiSerifu.kumi = KUMI
+TaihiSerifu.kumiOfJonin = KUMI_OF
+
+local TAIHI_IDS: { [string]: boolean } = {}
+local SAIGO_IDS: { [string]: boolean } = {}
+for _, kumi in KUMI do
+	for _, line in kumi.taihi do
+		TAIHI_IDS[line.id] = true
+	end
+	for _, line in kumi.saigo do
+		SAIGO_IDS[line.id] = true
+	end
+end
+
+function TaihiSerifu.new(): State
+	return { hanashiMae = {}, kumiMae = {}, saigo = {} }
+end
+
+-- 台詞 ID が一時退避の文か
+function TaihiSerifu.isTaihi(id: string): boolean
+	return TAIHI_IDS[id] == true
+end
+
+-- 台詞 ID が最終離脱の文か
+function TaihiSerifu.isSaigo(id: string): boolean
+	return SAIGO_IDS[id] == true
+end
+
+-- 上忍の軍団の様子が mae から ima へ移ったときに出す台詞の種類。出さなければ nil
+function TaihiSerifu.kikkakeOf(mae: GundanNotice.Yosu, ima: GundanNotice.Yosu): Kikkake?
+	if mae == ima or mae == "Tettai" then
+		return nil
+	end
+	if ima == "Tettai" then
+		return "Saigo"
+	end
+	if mae == "Ikiteru" and (ima == "Taihi" or ima == "Fuka") then
+		return "Taihi"
+	end
+	return nil
+end
+
+-- 候補から1本を選ぶ。話者の直前の文は候補が残る限り避け、組で最後に出た文もできれば避ける。rand(n) は 1 から n の整数を返す
+local function pick(lines: { Line }, hanashiMae: string?, kumiMae: string?, rand: (number) -> number): Line
+	local kouho = {}
+	for _, line in lines do
+		if line.id ~= hanashiMae and line.id ~= kumiMae then
+			table.insert(kouho, line)
+		end
+	end
+	if #kouho == 0 then
+		for _, line in lines do
+			if line.id ~= hanashiMae then
+				table.insert(kouho, line)
+			end
+		end
+	end
+	if #kouho == 0 then
+		kouho = lines
+	end
+	return kouho[rand(#kouho)]
+end
+
+-- 上忍 characterId の様子が mae から ima へ移ったときに出す1本を選び、state に覚える。出さなければ nil。
+-- rand(n) は 1 から n の整数を返す。組の無い上忍は nil
+function TaihiSerifu.erabu(
+	state: State,
+	characterId: string,
+	mae: GundanNotice.Yosu,
+	ima: GundanNotice.Yosu,
+	rand: (number) -> number
+): Line?
+	local kikkake = TaihiSerifu.kikkakeOf(mae, ima)
+	local kumiName = KUMI_OF[characterId]
+	if not kikkake or not kumiName or state.saigo[characterId] then
+		return nil
+	end
+	local kumi = KUMI[kumiName]
+	if kikkake == "Saigo" then
+		local key = `{kumiName}/Saigo`
+		local line = pick(kumi.saigo, nil, state.kumiMae[key], rand)
+		state.saigo[characterId] = true
+		state.kumiMae[key] = line.id
+		return line
+	end
+	local lines = kumi.taihi
+	if ima == "Fuka" then
+		lines = {}
+		for _, line in kumi.taihi do
+			if not line.modoru then
+				table.insert(lines, line)
+			end
+		end
+	end
+	local line = pick(lines, state.hanashiMae[characterId], state.kumiMae[kumiName], rand)
+	state.hanashiMae[characterId] = line.id
+	state.kumiMae[kumiName] = line.id
+	return line
+end
+
+-- 順番待ちから押し出さない台詞か
+local function mamoru(id: string): boolean
+	return SAIGO_IDS[id] == true or id == UCHITORI_ID
+end
+
+-- 順番待ち items（台詞は speaker と id を持つ）に新しい台詞 item を足す前に整理する。items を書き換え、外した数を返す。
+-- item は足さない（Serifu.push が足す）。queueMax は順番待ちの上限（省くと Config.luau の Serifu 節の BattleQueueMax）
+function TaihiSerifu.seiri<T>(items: { T }, item: T, queueMax: number?): number
+	local atarashii = item :: any
+	local removed = 0
+	if TAIHI_IDS[atarashii.id] or SAIGO_IDS[atarashii.id] then
+		for index = #items, 1, -1 do
+			local waiting = items[index] :: any
+			if waiting.speaker == atarashii.speaker and TAIHI_IDS[waiting.id] then
+				table.remove(items, index)
+				removed += 1
+			end
+		end
+	end
+	if #items >= (queueMax or Config.Serifu.BattleQueueMax) then
+		for index, waiting in items do
+			if not mamoru((waiting :: any).id) then
+				table.remove(items, index)
+				removed += 1
+				break
+			end
+		end
+	end
+	return removed
+end
+
+-- 時刻 at に届いて順番待ちにいた台詞 id を、時刻 now にはもう出さないか。一時退避の文だけ期限がある。
+-- machiMax は省くと Config.luau の TaihiSerifu 節の MachiMax
+function TaihiSerifu.kigenGire(id: string, at: number, now: number, machiMax: number?): boolean
+	return TAIHI_IDS[id] == true and now - at > (machiMax or Config.TaihiSerifu.MachiMax)
+end
+
+-- 組の誤りを並べる（文が無い・表情が無い・一時退避が3本より少ない・予備兵なしで選べる文が2本より少ない・最終離脱が無い・
+-- 組の無い上忍を指す）。配置の上忍の漏れは spec が見る
+function TaihiSerifu.check(): { string }
+	local problems = {}
+	for name, kumi in KUMI do
+		if #kumi.taihi < 3 then
+			table.insert(problems, `組 {name} の一時退避が3本より少ない`)
+		end
+		if #kumi.saigo < 1 then
+			table.insert(problems, `組 {name} の最終離脱が無い`)
+		end
+		local fukaKazu = 0
+		for _, line in kumi.taihi do
+			if not line.modoru then
+				fukaKazu += 1
+			end
+		end
+		if fukaKazu < 2 then
+			table.insert(problems, `組 {name} の予備兵なしで選べる文が2本より少ない`)
+		end
+		for _, list in { kumi.taihi, kumi.saigo } do
+			for _, line in list do
+				if not Serifu.textOf(line.id) then
+					table.insert(problems, `組 {name} の {line.id} の文が Serifu.luau に無い`)
+				end
+				if not table.find(RemoteSchema.hyojo, line.hyojo) then
+					table.insert(problems, `組 {name} の {line.id} の表情 {tostring(line.hyojo)} は無い`)
+				end
+			end
+		end
+	end
+	for characterId, name in KUMI_OF do
+		if not KUMI[name] then
+			table.insert(problems, `上忍 {characterId} の組 {name} は無い`)
+		end
+	end
+	return problems
+end
+
+return TaihiSerifu

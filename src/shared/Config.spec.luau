@@ -2743,6 +2743,9 @@ local SNAPSHOT = {
 		HanbunRate = 0.5,
 		OshiMargin = 5,
 	},
+	TaihiSerifu = {
+		MachiMax = 6,
+	},
 	Sound = {
 		Volume = {
 			Swing = 0.5,

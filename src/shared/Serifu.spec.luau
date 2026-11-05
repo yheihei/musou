@@ -132,7 +132,7 @@ test(
 				"Serifu.discard(queue)",
 				"local line = Serifu.nextOf(queue, generation)",
 				"if Serifu.isCurrent(queue, generation) then",
-				"local generation = Serifu.push(queue, {",
+				"local generation = Serifu.push(queue, line)",
 			}
 		do
 			if not string.find(serifu, part, 1, true) then

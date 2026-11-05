@@ -34,9 +34,6 @@ local definitions: { [string]: string } = {
 	ShikenSekkinNishi = "西の拠点はもらった！",
 	ShikenTaikyuNishi = "西の拠点の耐久が半分を切った…。",
 	ShikenOshi = "上忍3の部隊が交戦で押されている。助けに行け。",
-	ShikenGekihaJonin3 = "不覚…。上忍3、下がります。",
-	ShikenGekihaJonin1 = "上忍1、ここまでか…。",
-	ShikenGekihaJonin2 = "上忍2、退く…。",
 	ShikenGekihaTeki = "風魔の上忍を初めて退けたか。見事だ。",
 	ShikenShutsugen = "来たか。試験の首領が相手をしてやる！",
 	ShikenShuryoHanbun = "首領の体力が半分を切ったか…。",
@@ -73,6 +70,25 @@ local definitions: { [string]: string } = {
 	Iga1BT1 = "毒は静かに効くものですよ",
 	Iga1BS1 = "得物を奪うまでもなかったか",
 	Iga1BK1 = "なまくらな得物だな。打ち直してから出直せ",
+
+	-- 上忍の一時退避と最終離脱（TaihiSerifu.luau。#125 の PM判断 2026-11-05 21:22 の仮案。本人の確定前）。
+	-- アウンとカルマの最終離脱は上の Iga1B12・Iga1B13。名の無い上忍は所属ごとの短い汎用文で、最終離脱は死を断定しない
+	TaihiAun1 = "ちっ、一度引くぞ！",
+	TaihiAun2 = "兄者、まだ終わっちゃいねえ！",
+	TaihiAun3 = "立て直して戻ってくる！",
+	TaihiKarma1 = "今は退こう。目は逸らすな",
+	TaihiKarma2 = "少し距離を置こうか",
+	TaihiKarma3 = "次に目が合えば、逃がさない",
+	TaihiIga1 = "不覚を取った。一度下がる",
+	TaihiIga2 = "ここは退く。持ちこたえてくれ",
+	TaihiIga3 = "隊を立て直して戻る",
+	SaigoIga1 = "兵が尽きた…。後は頼む",
+	SaigoIga2 = "もう隊を保てぬ…。戦場を離れる",
+	TaihiFuma1 = "くそっ、一度引く！",
+	TaihiFuma2 = "ここは退く。風魔はまだ折れん",
+	TaihiFuma3 = "隊をまとめて出直す",
+	SaigoFuma1 = "兵が尽きたか…。ここまでだ",
+	SaigoFuma2 = "これ以上は戦えん…。戦場を離れる",
 }
 
 Serifu.definitions = definitions

@@ -20,21 +20,28 @@
 --   - Nokori は残り時間（workspace の BattleDeadline）、Heiryoku は兵力（SaishutsugekiService）の、前に見たときからの変化
 -- - 差し込みの判断に使う出撃したキャラクターは、台詞を選ぶときの出撃メンバーのキャラクター（PlayerService.getCharacterId）
 -- - 戦闘のフェーズを抜けたら、出した台詞の記録と見回りの前の値を空にする
+-- - 倒れた上忍本人の台詞は発火の表を使わず、軍団の帳簿の様子の移りで GundanService が yosuChanged を呼ぶ（#125 の PM判断
+--   2026-11-05 21:22。一時退避と最終離脱の文の選び方は ReplicatedStorage.Shared.TaihiSerifu）。HP0 の知らせを直接見ないので、
+--   重なった知らせ・再起・個体のモデルの消失では出ない。撃破数・士気・報酬には触らない。送るのは戦闘のフェーズの間だけで待たない
 --
 -- 窓口
 -- - SetSenkyoSerifu で止める・再開する（確認用。止めている間に起きた変化の台詞は出さない）
 -- - LogSenkyoSerifu で、拾った変化と出した台詞を出力に出す（見回りで拾う変化と、耐久と体力の半分は台詞を出したときだけ）
 -- - DumpSenkyoSerifu で、出撃したステージの発火の表と出したか、見回りの前の値を JSON で返す
--- - ResetSenkyoSerifu で、出した台詞の記録を空にする（同じ台詞をもう一度確かめる用）
+-- - ResetSenkyoSerifu で、出した台詞の記録を空にする（同じ台詞をもう一度確かめる用。倒れた本人の台詞の記憶も空にする）
+-- - DumpTaihiSerifu で、倒れた本人の台詞の記憶と最近出した台詞を JSON で返す
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
+local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
 local SenkyoSerifu = require(ReplicatedStorage.Shared.SenkyoSerifu)
+local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local TaihiSerifu = require(ReplicatedStorage.Shared.TaihiSerifu)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local FukuheiService = require(script.Parent.FukuheiService)
@@ -67,6 +74,11 @@ local koritsu: { [string]: boolean } = {}
 -- 見回りで前に見た残り時間（秒）と兵力
 local lastRemaining: number? = nil
 local lastHeiryoku: number? = nil
+-- 倒れた上忍本人の台詞の記憶（1回の出撃の間）と、最近出した台詞（窓口用。新しいものを残す）
+local taihi: TaihiSerifu.State = TaihiSerifu.new()
+local taihiKiroku: { { at: number, jonin: string, mae: string, ima: string, id: string } } = {}
+local TAIHI_KIROKU_MAX = 20
+local taihiRandom = Random.new()
 
 local function log(message: string)
 	if logEnabled then
@@ -185,6 +197,8 @@ local function begin()
 	end
 	lastRemaining = remainingTime()
 	lastHeiryoku = SaishutsugekiService.getHeiryoku()
+	taihi = TaihiSerifu.new()
+	table.clear(taihiKiroku)
 	active = true
 	handle({ kikkake = "Kaishi" })
 end
@@ -198,6 +212,7 @@ local function stop()
 	table.clear(koritsu)
 	lastRemaining = nil
 	lastHeiryoku = nil
+	taihi = TaihiSerifu.new()
 end
 
 local function onPhaseChanged(phase: StagePhase.Phase)
@@ -250,7 +265,30 @@ local function onDefeated(id: string, player: Player?)
 		return
 	end
 	local by = if player and player.Parent then PlayerService.getCharacterId(player) else nil
-	handle({ kikkake = "Gekiha", jonin = id, gun = jonin.gun, shuryo = jonin.shuryo, by = by })
+	-- 倒れた本人の台詞（GundanService が同じ知らせの後に yosuChanged で出す）の後ろに並ぶよう、次の順番へ送る。
+	-- このサービスのほうが GundanService より先に知らせを受ける
+	task.defer(handle, { kikkake = "Gekiha", jonin = id, gun = jonin.gun, shuryo = jonin.shuryo, by = by })
+end
+
+-- 上忍 joninId の軍団の様子が mae から ima へ移った（GundanService の notifyChanges。移りごとに1回）。
+-- 一時退避か最終離脱の台詞を本人に言わせる
+function SenkyoSerifuService.yosuChanged(joninId: string, mae: GundanNotice.Yosu, ima: GundanNotice.Yosu)
+	if not active or not enabled or StageService.getPhase() ~= "Battle" then
+		return
+	end
+	local line = TaihiSerifu.erabu(taihi, joninId, mae, ima, function(n: number): number
+		return taihiRandom:NextInteger(1, n)
+	end)
+	if not line then
+		return
+	end
+	if SerifuService.play(joninId, line.hyojo, line.id, StageService.getMembers()) then
+		log(`上忍 {joninId} の {mae} から {ima} への移りで、台詞 {line.id} を出した`)
+		table.insert(taihiKiroku, { at = os.clock(), jonin = joninId, mae = mae, ima = ima, id = line.id })
+		while #taihiKiroku > TAIHI_KIROKU_MAX do
+			table.remove(taihiKiroku, 1)
+		end
+	end
 end
 
 -- 相手の軍の部隊が拠点に近づいたかを見回る
@@ -373,7 +411,41 @@ local function registerDebugCommands()
 				count += 1
 			end
 			table.clear(played)
+			taihi = TaihiSerifu.new()
 			return `出した台詞の記録 {count} 本を空にした`
+		end
+	)
+	DebugCommand.register(
+		"DumpTaihiSerifu",
+		"",
+		"倒れた上忍本人の台詞（#125）の様子を JSON で返す。止めていないか enabled、戦闘のフェーズの間か active、話者ごとの直前の"
+			.. "一時退避の文 hanashiMae、最終離脱を出した話者 saigo、最近出した台詞 kiroku（今から何秒前 byo・上忍 jonin・様子の移り"
+			.. " mae と ima・台詞 ID id・文 text。出撃ごとに空にする）",
+		function()
+			local saigo = {}
+			for id in taihi.saigo do
+				table.insert(saigo, id)
+			end
+			table.sort(saigo)
+			local now = os.clock()
+			local list = {}
+			for _, record in taihiKiroku do
+				table.insert(list, {
+					byo = math.round((now - record.at) * 10) / 10,
+					jonin = record.jonin,
+					mae = record.mae,
+					ima = record.ima,
+					id = record.id,
+					text = Serifu.textOf(record.id),
+				})
+			end
+			return HttpService:JSONEncode({
+				enabled = enabled,
+				active = active,
+				hanashiMae = taihi.hanashiMae,
+				saigo = saigo,
+				kiroku = list,
+			})
 		end
 	)
 end

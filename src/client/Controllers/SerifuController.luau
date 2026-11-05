@@ -12,6 +12,9 @@
 --   ロビーの画面には触らない。ロビー・イベントシーン・リザルトの間に届いた台詞（窓口の PlaySerifu）は、ふだんどおり出す
 -- - 確かめる用に、捨てて何かを隠したら ScreenGui（PlayerGui.BattleSerifu）の Attribute に、最後に捨てた台詞の数
 --   （SaigoSuteKazu。出していた1本を含む）と捨てた回数（SuteKaisu。最後に書く）を書く
+-- - 倒れた上忍本人の台詞（#125 の PM判断 2026-11-05 21:22）。届いたら ReplicatedStorage.Shared.TaihiSerifu の seiri で順番待ちを
+--   整理し（同じ話者の待っている一時退避を外す・最終離脱を押し出さない）、期限の過ぎた一時退避は出さない（kigenGire）。
+--   外した数の合計を Attribute の SeiriKazu に書く
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、秘計の知らせと再出撃の保護の
 --   表示と同じ系統にそろえる（HUD 監査の 17）。話者の名前は会話窓と同じ色のまま
@@ -35,6 +38,7 @@ local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
+local TaihiSerifu = require(ReplicatedStorage.Shared.TaihiSerifu)
 local TairyokuWaku = require(ReplicatedStorage.Shared.TairyokuWaku)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
@@ -74,7 +78,11 @@ type Line = {
 	-- サーバーが送った話者の名前
 	name: string?,
 	hyojo: RemoteSchema.Hyojo,
+	-- 台詞 ID と文
+	id: string,
 	text: string,
+	-- 届いた時刻（os.clock）
+	at: number,
 }
 
 type Gui = {
@@ -204,12 +212,23 @@ function SerifuController.start()
 	local initial = PartyClient.get()
 	local phase: RemoteSchema.Phase? = if initial then initial.phase else nil
 
+	-- 倒れた本人の台詞の整理で外した数を足す
+	local function addSeiri(count: number)
+		if count > 0 then
+			gui.screen:SetAttribute("SeiriKazu", (gui.screen:GetAttribute("SeiriKazu") :: number? or 0) + count)
+		end
+	end
+
 	-- 順番待ちの台詞を順に出す。generation は始めたときの順番待ちの番号
 	local function showAll(generation: number)
 		while true do
 			local line = Serifu.nextOf(queue, generation)
 			if not line then
 				break
+			end
+			if TaihiSerifu.kigenGire(line.id, line.at, os.clock()) then
+				addSeiri(1)
+				continue
 			end
 			current = line
 			display(gui, line)
@@ -269,12 +288,16 @@ function SerifuController.start()
 			warn(`SerifuController: 台詞 {serifuId} は Serifu.luau の表に無い`)
 			return
 		end
-		local generation = Serifu.push(queue, {
+		local line: Line = {
 			speaker = speaker,
 			name = if type(speakerName) == "string" and speakerName ~= "" then speakerName else nil,
 			hyojo = hyojo :: RemoteSchema.Hyojo,
+			id = serifuId,
 			text = text,
-		})
+			at = os.clock(),
+		}
+		addSeiri(TaihiSerifu.seiri(queue.items, line))
+		local generation = Serifu.push(queue, line)
 		if generation then
 			task.spawn(showAll, generation)
 		end

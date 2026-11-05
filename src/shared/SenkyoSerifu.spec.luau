@@ -159,21 +159,29 @@ test(
 		for _, e in SenkyoSerifu.entriesOf("Iga1Haiboku") do
 			byId[e.id] = e
 		end
-		for _, id in { "Iga1B12", "Iga1B13", "Iga1B16", "Iga1B17", "Iga1B25", "Iga1B26" } do
+		for _, id in { "Iga1B16", "Iga1B17", "Iga1B25", "Iga1B26" } do
 			local e = byId[id]
 			expect(e ~= nil and e.shoGaDeruToki == true and e.jonin == e.speaker).toBe(true)
 		end
-		-- 倒された本人の言葉が、ハヤテの言葉より先に並ぶ
-		local picked = SenkyoSerifu.pick(
-			SenkyoSerifu.entriesOf("Iga1"),
-			{ kikkake = "Gekiha", jonin = "Aun", gun = "Tekigun", shuryo = false },
-			{},
-			{}
-		)
-		expect(picked[1].id).toBe("Iga1B12")
-		expect(picked[2].id).toBe("Iga1B15")
 	end
 )
+
+test("HP0 の Gekiha に、倒れた本人の台詞は合わない。ハヤテの言葉だけ（#125）", function()
+	local picked = SenkyoSerifu.pick(
+		SenkyoSerifu.entriesOf("Iga1"),
+		{ kikkake = "Gekiha", jonin = "Aun", gun = "Tekigun", shuryo = false },
+		{},
+		{}
+	)
+	expect(#picked).toBe(1)
+	expect(picked[1].id).toBe("Iga1B15")
+	for _, stageId in { "Iga1", "Test" } do
+		for _, e in SenkyoSerifu.entriesOf(stageId) do
+			expect(e.id ~= "Iga1B12" and e.id ~= "Iga1B13").toBe(true)
+			expect(not (e.kikkake == "Gekiha" and e.jonin ~= nil and e.jonin == e.speaker)).toBe(true)
+		end
+	end
+end)
 
 test("戦闘のフェーズの開始には Kaishi だけが合う", function()
 	expect(matches(entry({ kikkake = "Kaishi" }), { kikkake = "Kaishi" })).toBe(true)

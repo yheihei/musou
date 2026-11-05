@@ -1,0 +1,262 @@
+--!strict
+local Characters = require("./Characters")
+local Config = require("./Config")
+local Haichi = require("./Haichi")
+local Serifu = require("./Serifu")
+local Stages = require("./Stages")
+local TaihiSerifu = require("./TaihiSerifu")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+-- いつも候補の先頭を選ぶ
+local function first(_n: number): number
+	return 1
+end
+
+-- いつも候補の末尾を選ぶ
+local function last(n: number): number
+	return n
+end
+
+local function idOf(line: TaihiSerifu.Line?): string?
+	return if line then line.id else nil
+end
+
+local function textsOf(lines: { TaihiSerifu.Line }): { [string]: boolean }
+	local result = {}
+	for _, line in lines do
+		result[line.id] = true
+	end
+	return result
+end
+
+test("組に誤りが無い（文・表情・本数）", function()
+	expect(TaihiSerifu.check()).toEqual({})
+end)
+
+test("配置される敵味方の上忍は全員、自分のクランの組を持つ", function()
+	local count = 0
+	for stageId, haichi in Haichi.definitions do
+		local stage = Stages.get(stageId)
+		for _, butai in haichi.butai do
+			local jonin = butai.jonin
+			if jonin and stage and jonin ~= stage.shuryo.mikatagun and jonin ~= stage.shuryo.tekigun then
+				local name = TaihiSerifu.kumiOfJonin[jonin]
+				expect(name ~= nil).toBe(true)
+				local character = Characters.get(jonin)
+				expect(character ~= nil).toBe(true)
+				if name == "Iga" or name == "Fuma" then
+					expect((character :: Characters.Character).clan).toBe(name)
+				end
+				count += 1
+			end
+		end
+	end
+	expect(count > 0).toBe(true)
+end)
+
+test("B12・B13 の文はそのまま最終離脱にあり、一時退避に混ざらない", function()
+	expect(Serifu.textOf("Iga1B12")).toBe("兄者、すまねえ…！")
+	expect(Serifu.textOf("Iga1B13")).toBe("この目から逃れるとは…。その罪、預けておこう")
+	expect(TaihiSerifu.kumi.Aun.saigo[1].id).toBe("Iga1B12")
+	expect(TaihiSerifu.kumi.Karma.saigo[1].id).toBe("Iga1B13")
+	expect(TaihiSerifu.isSaigo("Iga1B12")).toBe(true)
+	expect(TaihiSerifu.isTaihi("Iga1B12")).toBe(false)
+	for _, kumi in TaihiSerifu.kumi do
+		local taihi = textsOf(kumi.taihi)
+		for _, line in kumi.saigo do
+			expect(taihi[line.id]).toBe(nil)
+		end
+	end
+end)
+
+test("一時退避と最終離脱の文は枠に短く収まる", function()
+	for _, kumi in TaihiSerifu.kumi do
+		for _, list in { kumi.taihi, kumi.saigo } do
+			for _, line in list do
+				expect(Serifu.length(Serifu.textOf(line.id) :: string) <= 24).toBe(true)
+			end
+		end
+	end
+end)
+
+test("様子の移りから台詞の種類を決める", function()
+	local cases: { { any } } = {
+		{ "Ikiteru", "Taihi", "Taihi" },
+		{ "Ikiteru", "Fuka", "Taihi" },
+		{ "Ikiteru", "Tettai", "Saigo" },
+		{ "Taihi", "Tettai", "Saigo" },
+		{ "Fuka", "Tettai", "Saigo" },
+		-- 同じ退避の中の移り・再起・重なった知らせ・退場の後は出さない
+		{ "Taihi", "Fuka", nil },
+		{ "Fuka", "Taihi", nil },
+		{ "Taihi", "Ikiteru", nil },
+		{ "Fuka", "Ikiteru", nil },
+		{ "Taihi", "Taihi", nil },
+		{ "Ikiteru", "Ikiteru", nil },
+		{ "Tettai", "Tettai", nil },
+		{ "Tettai", "Ikiteru", nil },
+		{ "Tettai", "Taihi", nil },
+	}
+	for _, case in cases do
+		expect(TaihiSerifu.kikkakeOf(case[1], case[2])).toBe(case[3])
+	end
+end)
+
+test("HP0 の重なった知らせ・Fuka の行き来では、次の1本を出さない", function()
+	local state = TaihiSerifu.new()
+	expect(TaihiSerifu.erabu(state, "Aun", "Ikiteru", "Taihi", first) ~= nil).toBe(true)
+	expect(TaihiSerifu.erabu(state, "Aun", "Taihi", "Taihi", first)).toBe(nil)
+	expect(TaihiSerifu.erabu(state, "Aun", "Taihi", "Fuka", first)).toBe(nil)
+	expect(TaihiSerifu.erabu(state, "Aun", "Fuka", "Taihi", first)).toBe(nil)
+	expect(TaihiSerifu.erabu(state, "Aun", "Taihi", "Ikiteru", first)).toBe(nil)
+end)
+
+test("再起の後の次の退避では、直前と別の候補を出す", function()
+	local state = TaihiSerifu.new()
+	-- 決まった順に数を返す（Lune には Random が無い）
+	local seed = 125
+	local function rand(n: number): number
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		return (seed // 65536) % n + 1
+	end
+	local before = idOf(TaihiSerifu.erabu(state, "Karma", "Ikiteru", "Taihi", rand))
+	expect(TaihiSerifu.isTaihi(before :: string)).toBe(true)
+	local seen = { [before :: string] = true }
+	for _ = 1, 60 do
+		TaihiSerifu.erabu(state, "Karma", "Taihi", "Ikiteru", rand)
+		local after = idOf(TaihiSerifu.erabu(state, "Karma", "Ikiteru", "Taihi", rand))
+		expect(after ~= nil and after ~= before).toBe(true)
+		seen[after :: string] = true
+		before = after
+	end
+	-- 3本とも出る
+	local count = 0
+	for _ in seen do
+		count += 1
+	end
+	expect(count).toBe(3)
+end)
+
+test("同じ組の上忍が続いても同じ文が続かない", function()
+	local state = TaihiSerifu.new()
+	local a = idOf(TaihiSerifu.erabu(state, "ShikenJonin1", "Ikiteru", "Taihi", first))
+	local b = idOf(TaihiSerifu.erabu(state, "ShikenJonin2", "Ikiteru", "Taihi", first))
+	local c = idOf(TaihiSerifu.erabu(state, "ShikenJonin4", "Ikiteru", "Taihi", first))
+	expect(a ~= b and b ~= c).toBe(true)
+	local e = idOf(TaihiSerifu.erabu(state, "ShikenJonin1", "Taihi", "Tettai", first))
+	local f = idOf(TaihiSerifu.erabu(state, "ShikenJonin2", "Taihi", "Tettai", first))
+	expect(e ~= nil and f ~= nil and e ~= f).toBe(true)
+end)
+
+test("予備兵なしの一時退避では、戻ると約束する文を選ばない", function()
+	for name, kumi in TaihiSerifu.kumi do
+		local modoru = {}
+		for _, line in kumi.taihi do
+			if line.modoru then
+				modoru[line.id] = true
+			end
+		end
+		local jonin = nil
+		for characterId, kumiName in TaihiSerifu.kumiOfJonin do
+			if kumiName == name then
+				jonin = characterId
+				break
+			end
+		end
+		for _, rand in { first, last } do
+			for mae = 0, 1 do
+				local state = TaihiSerifu.new()
+				if mae == 1 then
+					TaihiSerifu.erabu(state, jonin :: string, "Ikiteru", "Fuka", rand)
+					TaihiSerifu.erabu(state, jonin :: string, "Fuka", "Ikiteru", rand)
+				end
+				local id = idOf(TaihiSerifu.erabu(state, jonin :: string, "Ikiteru", "Fuka", rand))
+				expect(id ~= nil and not modoru[id :: string]).toBe(true)
+			end
+		end
+	end
+end)
+
+test("最終離脱は直接の退場も遅れた退場も1回だけで、その後は何も出さない", function()
+	local direct = TaihiSerifu.new()
+	expect(idOf(TaihiSerifu.erabu(direct, "Aun", "Ikiteru", "Tettai", first))).toBe("Iga1B12")
+	expect(TaihiSerifu.erabu(direct, "Aun", "Ikiteru", "Tettai", first)).toBe(nil)
+	expect(TaihiSerifu.erabu(direct, "Aun", "Tettai", "Tettai", first)).toBe(nil)
+	expect(TaihiSerifu.erabu(direct, "Aun", "Ikiteru", "Taihi", first)).toBe(nil)
+	local delayed = TaihiSerifu.new()
+	expect(TaihiSerifu.isTaihi(idOf(TaihiSerifu.erabu(delayed, "Karma", "Ikiteru", "Taihi", first)) :: string)).toBe(
+		true
+	)
+	expect(idOf(TaihiSerifu.erabu(delayed, "Karma", "Taihi", "Tettai", first))).toBe("Iga1B13")
+	expect(TaihiSerifu.erabu(delayed, "Karma", "Taihi", "Tettai", first)).toBe(nil)
+end)
+
+test("組の無いキャラクターは台詞を出さない（首領は決着の台詞で別に扱う）", function()
+	local state = TaihiSerifu.new()
+	expect(TaihiSerifu.erabu(state, "Atoza", "Ikiteru", "Taihi", first)).toBe(nil)
+	expect(TaihiSerifu.erabu(state, "Hayate", "Ikiteru", "Tettai", first)).toBe(nil)
+end)
+
+local function gyo(speaker: string, id: string): { speaker: string, id: string }
+	return { speaker = speaker, id = id }
+end
+
+local function idsOf(items: { { speaker: string, id: string } }): { string }
+	local result = {}
+	for _, item in items do
+		table.insert(result, item.id)
+	end
+	return result
+end
+
+test(
+	"最終離脱が届くと、待っている同じ話者の一時退避を外し、ほかは先に届いた順のまま",
+	function()
+		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string }>
+		Serifu.push(queue, gyo("Karma", "TaihiKarma1"))
+		Serifu.push(queue, gyo("Aun", "TaihiAun1"))
+		Serifu.push(queue, gyo("Hayate", "Iga1B15"))
+		local item = gyo("Aun", "Iga1B12")
+		expect(TaihiSerifu.seiri(queue.items, item)).toBe(1)
+		Serifu.push(queue, item)
+		expect(idsOf(queue.items)).toEqual({ "TaihiKarma1", "Iga1B15", "Iga1B12" })
+	end
+)
+
+test("次の退避が届くと、待っている同じ話者の前の退避を外す", function()
+	local items = { gyo("Aun", "TaihiAun1"), gyo("Karma", "TaihiKarma1") }
+	expect(TaihiSerifu.seiri(items, gyo("Aun", "TaihiAun2"))).toBe(1)
+	expect(idsOf(items)).toEqual({ "TaihiKarma1" })
+end)
+
+test("順番待ちがいっぱいでも、最終離脱と討ち取りの台詞を押し出さない", function()
+	local items = { gyo("Aun", "Iga1B12"), gyo("Jin", "Uchitori"), gyo("Hayate", "Iga1B15") }
+	expect(TaihiSerifu.seiri(items, gyo("Hayate", "Iga1B20"), 3)).toBe(1)
+	expect(idsOf(items)).toEqual({ "Iga1B12", "Uchitori" })
+	-- 全部守る台詞なら、整理では外さない（Serifu.enqueue が古いものから捨てる）
+	local full = { gyo("Aun", "Iga1B12"), gyo("Karma", "Iga1B13"), gyo("Jin", "Uchitori") }
+	expect(TaihiSerifu.seiri(full, gyo("Hayate", "Iga1B20"), 3)).toBe(0)
+	expect(#full).toBe(3)
+end)
+
+test("上限に届かなければ、ほかの話者の台詞を外さない", function()
+	local items = { gyo("Hayate", "Iga1B15") }
+	expect(TaihiSerifu.seiri(items, gyo("Aun", "TaihiAun1"), 3)).toBe(0)
+	expect(#items).toBe(1)
+end)
+
+test(
+	"一時退避だけ待ちの期限があり、同時に何人も倒れても短い順番待ちで終わる",
+	function()
+		local machi = Config.TaihiSerifu.MachiMax
+		expect(TaihiSerifu.kigenGire("TaihiAun1", 10, 10 + machi)).toBe(false)
+		expect(TaihiSerifu.kigenGire("TaihiAun1", 10, 10 + machi + 0.1)).toBe(true)
+		expect(TaihiSerifu.kigenGire("Iga1B12", 10, 10 + machi + 100)).toBe(false)
+		expect(TaihiSerifu.kigenGire("Iga1B15", 10, 10 + machi + 100)).toBe(false)
+		-- 同時の3本の一時退避は、1本を BattleTime 秒ずつ出す間に、3本目が期限を過ぎる（短い順番待ちの決まり）
+		expect(TaihiSerifu.kigenGire("TaihiIga1", 0, Config.Serifu.BattleTime)).toBe(false)
+		expect(TaihiSerifu.kigenGire("TaihiFuma1", 0, Config.Serifu.BattleTime * 2)).toBe(true)
+	end
+)

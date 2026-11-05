@@ -7,6 +7,7 @@
 -- - どの台詞も1回のステージで1回だけ出す（played）
 -- - 話者が操作キャラクターの台詞（差し込み）は、そのキャラクターで出撃している人がいるときだけ出す
 -- - 1つの変化に複数の台詞が合えば、表の順にすべて出す（画面は順番待ちで1本ずつ出す）
+-- - 倒れた上忍本人の台詞はここに置かない。一時退避と最終離脱で分けて TaihiSerifu.luau が選ぶ（#125 の PM判断 2026-11-05 21:22）
 -- - ステージの定義に senkyoSerifu（Stages.luau）があるステージは、そのステージの表を引く
 --   （伊賀1・敗北確認と伊賀1・軍団の帳簿（試作）は伊賀第1ステージの台詞を出す）。表の台詞がそのステージにも出せるかは
 --   check で確かめる
@@ -164,16 +165,7 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "Atoza",
 			hyojo = "Odoroki",
 		},
-		-- 倒された本人の言葉の後に、ハヤテの言葉が続く
-		{ id = "Iga1B12", shoGaDeruToki = true, kikkake = "Gekiha", jonin = "Aun", speaker = "Aun", hyojo = "Kumon" },
-		{
-			id = "Iga1B13",
-			shoGaDeruToki = true,
-			kikkake = "Gekiha",
-			jonin = "Karma",
-			speaker = "Karma",
-			hyojo = "Kumon",
-		},
+		-- 倒された本人の言葉（一時退避か最終離脱。TaihiSerifu.luau）の後に、ハヤテの言葉が続く
 		{ id = "Iga1B15", kikkake = "Gekiha", gun = "Tekigun", speaker = "Hayate", hyojo = "Yorokobi" },
 		{
 			id = "Iga1B20",
@@ -253,27 +245,6 @@ local definitions: { [string]: { Entry } } = {
 			hyojo = "Kumon",
 		},
 		{ id = "ShikenOshi", kikkake = "Oshi", jonin = "ShikenJonin3", speaker = "Hayate", hyojo = "Odoroki" },
-		{
-			id = "ShikenGekihaJonin3",
-			kikkake = "Gekiha",
-			jonin = "ShikenJonin3",
-			speaker = "ShikenJonin3",
-			hyojo = "Kumon",
-		},
-		{
-			id = "ShikenGekihaJonin1",
-			kikkake = "Gekiha",
-			jonin = "ShikenJonin1",
-			speaker = "ShikenJonin1",
-			hyojo = "Kumon",
-		},
-		{
-			id = "ShikenGekihaJonin2",
-			kikkake = "Gekiha",
-			jonin = "ShikenJonin2",
-			speaker = "ShikenJonin2",
-			hyojo = "Kumon",
-		},
 		{ id = "ShikenGekihaTeki", kikkake = "Gekiha", gun = "Tekigun", speaker = "Hayate", hyojo = "Yorokobi" },
 		{
 			id = "ShikenShutsugen",
