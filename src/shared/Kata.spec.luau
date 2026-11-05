@@ -1,6 +1,7 @@
 --!strict
 local ActionState = require("./ActionState")
 local Config = require("./Config")
+local Damage = require("./Damage")
 local Haichi = require("./Haichi")
 local HitShape = require("./HitShape")
 local Kata = require("./Kata")
@@ -887,6 +888,92 @@ test(
 		expect((Kata.kosokuOf(def, hits, 1) :: number) > ActionState.duration(Config.Action.Flinch)).toBe(true)
 		local futsu = ActionState.hits(Kata.timelineOf(KARMA.KarmaMusou))
 		expect(Kata.kosokuOf(KARMA.KarmaMusou, futsu, 1)).toBe(nil)
+	end
+)
+
+-- 逢魔刻の 3 段を、受ける側の条件で流す（JoninKotaiService の当て方の決まり。形に入るか、捕まっていれば当たる）。
+-- kumi の wa は段ごとに形の中にいるか、kishin は段ごとに鬼神化しているか。段ごとの反応を返す
+local function omagatokiWoNagasu(wa: { boolean }, kishin: { boolean }): { { index: number, outcome: Damage.Outcome } }
+	local def = ATOZA.AtozaOmagatoki
+	local hits = ActionState.hits(Kata.timelineOf(def, Config.Stats.Shuryo.AttackSpeed))
+	local kekka = {}
+	local tsukamaeta = false
+	local ORIGIN = vector.create(0, 0, 0)
+	for index, hit in def.Hits do
+		if not (wa[index] or tsukamaeta) then
+			tsukamaeta = false
+			continue
+		end
+		local attack: Damage.Attack = {
+			origin = ORIGIN,
+			power = hit.Power,
+			reaction = hit.Reaction,
+			tsuranuku = hit.Tsuranuku,
+			kosoku = Kata.kosokuOf(def, hits, index),
+			futtobi = if hit.Futtobi then hit.Knockback else nil,
+		}
+		local defender: Damage.Defender = {
+			startedAt = 0,
+			defense = 10,
+			forceField = false,
+			invulnerableUntil = 0,
+			flinchImmuneUntil = 0,
+			noFlinch = kishin[index],
+			position = vector.create(0, 0, 6),
+			facing = vector.create(0, 0, -1),
+		}
+		local outcome = Damage.resolve(defender, attack, 10)
+		table.insert(kekka, { index = index, outcome = outcome })
+		tsukamaeta = attack.kosoku ~= nil and Kata.hosokuSuruka(outcome.result, outcome.action)
+	end
+	return kekka
+end
+
+test(
+	"逢魔刻は普通の相手を内の輪から 3 段続けて吹き飛ばす。鬼神化は内の輪で捕まらず、3 段目の輪に入れば飛ぶ（#108 の PM判断 2026-11-05 15:45）",
+	function()
+		local F, T = false, true
+		-- 普通の相手は 1 段目で捕まり、形の外でも 3 段受けて飛ぶ
+		local tsujo = omagatokiWoNagasu({ T, F, F }, { F, F, F })
+		expect(#tsujo).toBe(3)
+		expect(tsujo[1].outcome.action).toBe("Flinch")
+		expect(tsujo[2].outcome.action).toBe("Flinch")
+		expect(tsujo[3].outcome.action).toBe("Down")
+		expect(tsujo[3].outcome.futtobi ~= nil).toBe(true)
+		-- 鬼神化は内の輪の 1 段目を踏ん張る。被害は入り、捕まらないので後の段は当たらない
+		local uchi = omagatokiWoNagasu({ T, F, F }, { T, T, T })
+		expect(#uchi).toBe(1)
+		expect(uchi[1].outcome.funbari).toBe(true)
+		expect(uchi[1].outcome.action).toBe(nil)
+		expect(uchi[1].outcome.amount > 0).toBe(true)
+		-- 鬼神化でも後の輪に入れば、その段だけ受ける
+		local naka = omagatokiWoNagasu({ T, T, F }, { T, T, T })
+		expect(#naka).toBe(2)
+		expect(naka[2].index).toBe(2)
+		expect(naka[2].outcome.funbari).toBe(true)
+		-- 鬼神化でも 3 段目が当たれば吹き飛ぶ（無双を完全に消さない）
+		local soto = omagatokiWoNagasu({ F, F, T }, { T, T, T })
+		expect(#soto).toBe(1)
+		expect(soto[1].index).toBe(3)
+		expect(soto[1].outcome.action).toBe("Down")
+		expect(soto[1].outcome.futtobi ~= nil).toBe(true)
+	end
+)
+
+test(
+	"逢魔刻の途中で鬼神化が切れても前の段を当て直さず、切れた後の輪からは普通の相手と同じ（#108 の PM判断 2026-11-05 15:45）",
+	function()
+		local F, T = false, true
+		-- 1 段目を踏ん張ってから切れ、内の輪に立ったまま。後の段の形に入らないので何も増えない
+		local nokoru = omagatokiWoNagasu({ T, F, F }, { T, F, F })
+		expect(#nokoru).toBe(1)
+		expect(nokoru[1].index).toBe(1)
+		-- 切れた後に 2 段目の輪へ入ると、そこで捕まって 3 段目まで受ける。1 段目は 1 度きり
+		local hairu = omagatokiWoNagasu({ T, T, F }, { T, F, F })
+		expect(#hairu).toBe(3)
+		expect(hairu[1].outcome.funbari).toBe(true)
+		expect(hairu[2].outcome.action).toBe("Flinch")
+		expect(hairu[3].outcome.action).toBe("Down")
 	end
 )
 

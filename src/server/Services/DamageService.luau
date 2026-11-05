@@ -84,6 +84,9 @@ local guardOshiKiroku: { [Player]: GuardOshiKiroku } = {}
 
 -- 飛んでいるプレイヤーの足の下を探す長さに足す余裕（スタッド）と、その光線の設定（使い回す）
 local UKI_YOYU = 0.3
+-- 飛びの記録の kabe を見る距離の余裕（体の半径の先）と、面を壁とみなす法線の上向きの上限（PushController の YUKA_NORMAL_Y と同じ）
+local KABE_MIRU_YOYU = 1
+local KABE_NORMAL_Y = 0.7
 local ukiParams = RaycastParams.new()
 ukiParams.FilterType = Enum.RaycastFilterType.Exclude
 ukiParams.RespectCanCollide = true
@@ -215,10 +218,12 @@ local function futtobiWoMiru(
 	hanno: string,
 	hajime: number,
 	taiku: number,
-	kiroku: Futtobi.Kiroku
+	kiroku: Futtobi.Kiroku,
+	muki: vector
 )
 	local nagasa = ActionState.duration((Config.Action :: any)[hanno])
 	local sora = false
+	local mukiVector = Vector3.new(muki.x, 0, muki.z)
 	local connection: RBXScriptConnection
 	connection = RunService.Heartbeat:Connect(function()
 		local action, startedAt = ActionService.current(player)
@@ -242,6 +247,14 @@ local function futtobiWoMiru(
 			return
 		end
 		Futtobi.susumu(kiroku, root.Position)
+		if not kiroku.kabe then
+			-- 記録だけ。飛ぶ向きの先に面があれば、壁で止まった飛びとして基準に足りない飛びと分ける
+			ukiParams.FilterDescendantsInstances = { character }
+			ukiParams.CollisionGroup = root.CollisionGroup
+			local reach = math.max(root.Size.X, root.Size.Z) / 2 + KABE_MIRU_YOYU
+			local mae = workspace:Raycast(root.Position, mukiVector * reach, ukiParams)
+			kiroku.kabe = mae ~= nil and mae.Normal.Y < KABE_NORMAL_Y
+		end
 		hannoWoNobasu(player, hanno, hajime, MusouFuttobi.downOwariOf(hajime, nagasa, t, nil, params))
 	end)
 end
@@ -277,7 +290,7 @@ local function futtobasu(player: Player, character: Model, root: BasePart, hanno
 			root.Position,
 			ActionService.now()
 		)
-		futtobiWoMiru(player, character, root, hanno, hajime, MusouFuttobi.mitsumoriOf(velocity).taiku, kiroku)
+		futtobiWoMiru(player, character, root, hanno, hajime, MusouFuttobi.mitsumoriOf(velocity).taiku, kiroku, muki)
 	end)
 end
 

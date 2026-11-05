@@ -4,6 +4,7 @@
 -- 飛びの記録は、NPC の吹き飛びと打ち上げ（Combat/Hanno。C4 を受けた下忍の基準も測れるよう Futtobi でない当たりも）とプレイヤーの飛び
 -- （DamageService）を新しい順に KIROKU_MAX 件残し、窓口の DumpMusouFuttobi で返す。距離・高さは飛び始めから測った実際の値で、見積もり
 -- mitsumori は平らな地面の計算値。壁や岩で止まった飛びは kabe が true（基準に足りないのと混同しないため。PM判断の review）。
+-- プレイヤーの kabe はサーバーが見た飛ぶ向きの先の壁（DamageService。止めるのはクライアントの物理で、PushController と同じ見方）。
 -- プレイヤーはサーバーに複製された位置で測るので、正確な値はクライアントの LocalPlayer の Attribute（MusouFuttobi.LOG_ATTRIBUTE）を見る
 
 local HttpService = game:GetService("HttpService")
