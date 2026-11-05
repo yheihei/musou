@@ -25,6 +25,7 @@
 | `Selection.Stage.Title` | 欄の見出し | ストーリーとステージ | Story & Stage | なし | `src/client/Selection/StageSection.luau:164` | 訳案 |  |
 | `Selection.Stage.HintLeader` | 欄の案内（リーダー） | あなたがリーダー。ストーリーとステージを選ぶ | You're the leader. Choose a story and stage | なし | `src/client/Selection/StageSection.luau:299` | 訳案 |  |
 | `Selection.Stage.HintMember` | 欄の案内（リーダー以外） | リーダーの {leader} がストーリーとステージを選ぶ | Leader {leader} chooses the story and stage | `{leader}` リーダーの名前（`Player.Name`、分からなければ `Selection.Stage.LeaderFallback`） | `src/client/Selection/StageSection.luau:300` | 訳案 | ぎりぎり（推定。432px・14px で折り返さない、20字の名前で英語は約419px、日本語でも約431px） |
+| `Selection.Stage.HintUnsaved` | 欄の案内（進行を保存できていないとき。リーダーにも、リーダー以外にも） | クリアの記録を保存できていない | Your stage clears aren't saved yet | なし | `src/shared/Progress.luau:45`（出すのは `src/client/Selection/StageSection.luau:304`） | 訳案 | `5e6a686` で足した（#150）、保存が全部失敗している間だけ `Selection.Stage.HintLeader`・`Selection.Stage.HintMember` の代わりに出し、書けたら戻る、欄 432px・14px で英語は約232px（推定） |
 | `Selection.Stage.LeaderFallback` | 欄の案内の `{leader}` | リーダー | Leader | なし | `src/client/Selection/StageSection.luau:291` | 訳案 | リーダーの名前が分からないときに入る（日本語でも「リーダーの リーダー」になる） |
 | `Selection.Stage.StoryName` | 出しているストーリーの名前 | {clan}のストーリー | {clan} Story | `{clan}` クランの名前（names.md の `Clan.*.Name`） | `src/client/Selection/StageSection.luau:312` | 訳案 |  |
 | `Selection.Stage.Closed.StoryNotReady` | ストーリーのボタンの添え書き | 準備中 | Coming soon | なし | `src/client/Selection/StageSection.luau:39` | 訳案 | ステージがまだ無いストーリー |

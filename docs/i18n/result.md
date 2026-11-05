@@ -39,9 +39,9 @@
 | `Result.Section.Gekihasu` | 欄の見出し | 撃破数 | KOs | なし | `src/client/Controllers/ResultController.luau:198` | 訳案 | 用語 撃破 |
 | `Result.Section.Makimono` | 欄の見出し | 得た巻物 | Scrolls Earned | なし | `src/client/Controllers/ResultController.luau:199` | 訳案 |  |
 | `Result.Section.Jukurendo` | 欄の見出し | 秘計の熟練度 | Stratagem Mastery | なし | `src/client/Controllers/ResultController.luau:200` | 訳案 | 用語 秘計・熟練度 |
-| `Result.Section.Unsaved` | 得た巻物・秘計の熟練度の見出しの後ろ（保存できていないとき） | {title}（未保存） | {title} (Unsaved) | `{title}` 欄の見出し | `src/shared/ResultMessage.luau:62` | 訳案 |  |
+| `Result.Section.Unsaved` | 得た巻物・秘計の熟練度・新しく開放したステージの見出しの後ろ（保存できていないとき） | {title}（未保存） | {title} (Unsaved) | `{title}` 欄の見出し | `src/shared/ResultMessage.luau:62` | 訳案 | `9fde378`（#150）から、新しく開放したステージの見出しにも進行の未保存で添える |
 | `Result.Section.NewlyLearned` | 欄の見出し | 新しく覚えた秘計 | Newly Learned Stratagems | なし | `src/client/Controllers/ResultController.luau:201` | 訳案 | 用語 秘計 |
-| `Result.Section.NewlyUnlocked` | 欄の見出し | 新しく開放したステージ | Newly Unlocked Stages | なし | `src/client/Controllers/ResultController.luau:202` | 訳案 |  |
+| `Result.Section.NewlyUnlocked` | 欄の見出し | 新しく開放したステージ | Newly Unlocked Stages | なし | `src/client/Controllers/ResultController.luau:48`（`9fde378` の時点。定数 `UNLOCKED_TITLE`） | 訳案 |  |
 | `Result.Retry` | リーダーのボタン（`599dc17` から勝利のリザルトだけ） | もう一度挑む | Try Again | なし | `src/client/Controllers/ResultController.luau:217` | 訳案 | 200×52px・24px |
 | `Result.ReturnToLobby` | リーダーのボタン（`599dc17` から、敗北のリザルトでは帯の中央に1つだけ） | ロビーへ戻る | Back to Lobby | なし | `src/client/Controllers/ResultController.luau:225` | 訳案 | 200×52px・24px、英語は約173px |
 | `Result.WaitingFor` | リーダー以外への待ちの文 | リーダーの {leader} が次の行動を選んでいます | Leader {leader} is choosing what to do next | `{leader}` リーダーの名前（`Player.Name`） | `src/shared/ResultMessage.luau:76` | 訳案 |  |

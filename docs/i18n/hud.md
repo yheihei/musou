@@ -1,6 +1,6 @@
 # 戦闘中の画面の文言
 
-戦闘中の HUD（撃破の演出と墨帯のカットインを含む）・ボタン表記・画面上部の戦況・ミニマップ（`e8ffeeb` からの両軍の2段の詳細と、`31b71bc` からの首領の段を含む）・秘計の知らせ（上忍の一時退避と再出撃の知らせ・`fb600bc` からの敵将の撃破の知らせと、拠点制圧の知らせを含む）・タッチの操作ボタン・イベントシーンのスキップ・戦場の札・拠点と秘計の地点の名札・中にいる拠点の固定札の文。
+戦闘中の HUD（撃破の演出と墨帯のカットインを含む）・ボタン表記・画面上部の戦況・ミニマップ（`e8ffeeb` からの両軍の2段の詳細と、`31b71bc` からの首領の段を含む）・秘計の知らせ（上忍の一時退避と再出撃の知らせ・`fb600bc` からの敵将の撃破の知らせと、拠点制圧の知らせを含む）・タッチの操作ボタン・決着の表示（`1a5223c` から）・イベントシーンのスキップ・戦場の札・拠点と秘計の地点の名札・中にいる拠点の固定札の文。
 秘計の名前は [hikei-tokugi.md](hikei-tokugi.md)、キャラクターの名前と頭文字は [names.md](names.md) にある。
 出典の行は `210076b` の時点のもの。
 列と状態の意味は [README](README.md) にある。
@@ -885,6 +885,25 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `TouchControls.ChargeKogeki` | チャージ攻撃のボタン | チャージ | Charge | なし | `src/client/Controllers/TouchControlsController.luau:276`（`c6d4984` の時点） | 訳案 | 直径 110px・24px |
 | `TouchControls.Guard` | ガードのボタン | ガード | Guard | なし | `src/client/Controllers/TouchControlsController.luau:277`（`c6d4984` の時点） | 訳案 | 直径 94px・24px |
 | `TouchControls.Ougi` | 奥義のボタン | 奥義 | Ougi | なし | `src/client/Controllers/TouchControlsController.luau:282`（`c6d4984` の時点） | 訳案 | 用語 奥義、直径 94px・24px、見直すときの候補の Secret Art は約138px で収まらない |
+
+## 決着の表示
+
+#126 の `1a5223c`（PM判断 2026-11-05 21:24・21:27）から、勝敗が決まると全員の戦闘を止め、敵軍の首領の締め台詞の後に、画面の中央の帯へ勝敗を出してジングルを鳴らし、短い余韻の後で終了のイベントシーンとリザルトへ進む（`Ketchaku.luau`・`KetchakuController.luau`）。
+締め台詞は一覧の外で（README の「範囲」）、話者の名前は names.md の `Senjo.*` にある。
+大きい文は実際の原因を出し、添え書きは敗北のときだけ出す。
+帯の文は `TextScaled` で、欄は画面の幅の 94%、文字の大きさは大きい文が 120〜24px、添え書きが 40〜14px である。
+英語の大きい文は 120px のままだと 1280×720 の約1203px を超えるものがある（Main Camp Has Fallen! は約1406px）が、文字が縮むので切れない見込みで、印を付けていない（推定で、実測は無い）。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Ketchaku.Title.Victory` | 帯の大きい文（勝利） | {clan}軍勝利！ | {clan} Victory! | `{clan}` 自軍のクランの名前（names.md の `Clan.*.Name`） | `src/shared/Ketchaku.luau:99`（軍の形は `src/shared/Ketchaku.luau:59`。出すのは `src/client/Controllers/KetchakuController.luau:52`） | 訳案 | 勝利は `Result.Headline.Victory`、軍の Forces は帯の文なので省いた（用語 軍。`Label.Kyoten.Detail.*` と同じく省く形） |
+| `Ketchaku.Title.Senshi` | 帯の大きい文（ソロで倒れた本人か、討たれた味方の首領の敗北） | {name}戦死！ | {name} Has Fallen! | `{name}` キャラクターの表示名（names.md の `Character.*.Name`） | `src/shared/Ketchaku.luau:64` | 訳案 | 戦死は用語の表に無い語で、討たれたの defeated（`Result.Reason.MikatagunShuryoGekiha`）と分けた |
+| `Ketchaku.Title.SoloFallback` | 帯の大きい文（ソロの敗北で本人のキャラクターが分からないとき） | 力尽きた！ | You Went Down! | なし | `src/shared/Ketchaku.luau:70` | 訳案 | `Result.Reason.SoloShibo` にそろえた、分かるときは `Ketchaku.Title.Senshi` |
+| `Ketchaku.Title.ShuryoFallback` | 帯の大きい文（味方の首領が討たれ、首領のキャラクターが分からないとき） | 首領戦死！ | Commander Has Fallen! | なし | `src/shared/Ketchaku.luau:72` | 訳案 | 用語 首領、今の4つのステージは味方の首領がハヤテなので `Ketchaku.Title.Senshi` が出る |
+| `Ketchaku.Title.HonjinKanraku` | 帯の大きい文（味方軍の本陣の陥落） | 本陣陥落！ | Main Camp Has Fallen! | なし | `src/shared/Ketchaku.luau:74` | 訳案 | 用語 本陣・陥落、`Result.Reason.MikatagunHonjinKanraku` にそろえた |
+| `Ketchaku.Title.HeiryokuZero` | 帯の大きい文（兵力が0で倒れた） | 兵力尽きる！ | Out of Respawns! | なし | `src/shared/Ketchaku.luau:76` | 訳案 | 用語 兵力、`Result.Reason.HeiryokuZero` にそろえた |
+| `Ketchaku.Title.TimeUp` | 帯の大きい文（時間切れ） | 時間切れ！ | Time's Up! | なし | `src/shared/Ketchaku.luau:78` | 訳案 | `Result.Reason.TimeUp` にそろえた |
+| `Ketchaku.Sub.Defeat` | 帯の添え書き（敗北のときだけ） | {clan}軍勝利 | {clan} Victory | `{clan}` 敵軍のクランの名前（names.md の `Clan.*.Name`） | `src/shared/Ketchaku.luau:100`（出すのは `src/client/Controllers/KetchakuController.luau:53`） | 訳案 | `Ketchaku.Title.Victory` と同じ訳で、！を付けない |
 
 ## イベントシーンのスキップ
 
