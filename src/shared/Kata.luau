@@ -28,6 +28,9 @@ local Config = require("./Config")
 local Fumikomi = require("./Fumikomi")
 local HitShape = require("./HitShape")
 
+-- 連続の型が当てた相手の扱い（Kata.hosokuKimeru）
+export type HosokuKimari = "Tsukamu" | "Hanasu" | "Wasureru"
+
 export type Params = Config.KataSection
 export type Def = Config.KataDef
 
@@ -286,6 +289,19 @@ end
 -- 避けた（当たらない）・無敵・防いだ相手と、鬼神化で踏ん張った相手（動ける）は捕まえない。吹き飛ばした相手（締め）も捕まえない
 function Kata.hosokuSuruka(result: string?, action: string?): boolean
 	return result == "Hit" and action == "Flinch"
+end
+
+-- 連続の型が当てた結果から相手をどうするか。kosoku は次の判定まで止められるか、tsukamaeteIta は当てる前に捕まえていたか。
+-- Tsukamu は次の判定まで捕まえる、Hanasu はのけぞりごと放す（無敵で受けた・踏ん張った）、Wasureru は覚えから消すだけ（締めの
+-- 当たりで飛んだ）、nil は何もしない。踏ん張った鬼神化の相手は捕まえない（#108 の PM判断 2026-11-05 15:45）
+function Kata.hosokuKimeru(kosoku: boolean, tsukamaeteIta: boolean, result: string?, action: string?): HosokuKimari?
+	if kosoku and Kata.hosokuSuruka(result, action) then
+		return "Tsukamu"
+	end
+	if not tsukamaeteIta then
+		return nil
+	end
+	return if action == "Flinch" or not action then "Hanasu" else "Wasureru"
 end
 
 -- 判定の予定 hits（ActionState.hits）の index 番目で当たった相手が動けない秒。次の判定の時刻の Yoyu 秒後まで。連続の型でないか最後の判定なら nil

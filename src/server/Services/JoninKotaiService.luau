@@ -1657,18 +1657,20 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite, k
 		if not hosoku then
 			return
 		end
-		local action = if result then result.action else nil
-		if kosoku and aite.ugokenai and Kata.hosokuSuruka(if result then result.result else nil, action) then
+		local kimari = Kata.hosokuKimeru(
+			kosoku ~= nil and aite.ugokenai ~= nil,
+			run.tsukamaeta ~= nil and run.tsukamaeta[ref] == true,
+			if result then result.result else nil,
+			if result then result.action else nil
+		)
+		if kimari == "Tsukamu" then
 			local tsukamaeta = run.tsukamaeta or {}
 			tsukamaeta[ref] = true
 			run.tsukamaeta = tsukamaeta
-		elseif run.tsukamaeta and run.tsukamaeta[ref] then
-			-- 無敵で受けたなど。締めの当たりで飛んだ相手は覚えから消すだけ
-			if action == "Flinch" or not action then
-				hosokuHanasu(run, ref)
-			else
-				run.tsukamaeta[ref] = nil
-			end
+		elseif kimari == "Hanasu" then
+			hosokuHanasu(run, ref)
+		elseif kimari == "Wasureru" then
+			(run.tsukamaeta :: { [Instance]: boolean })[ref] = nil
 		end
 	end
 	-- この判定で形に入った相手（捕まえている相手へ 2 度当てない）

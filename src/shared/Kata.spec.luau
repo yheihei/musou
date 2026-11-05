@@ -891,7 +891,8 @@ test(
 	end
 )
 
--- 逢魔刻の 3 段を、受ける側の条件で流す（JoninKotaiService の当て方の決まり。形に入るか、捕まっていれば当たる）。
+-- 逢魔刻の 3 段を、受ける側の条件で流す。反応は Damage.resolve、捕まえるかは Kata.hosokuKimeru（JoninKotaiService と同じ関数）。
+-- 形に入るか捕まっていれば当たる、という回し方はここで書いたもの。実際の当たりの順は Issue の Studio の表で確かめる。
 -- kumi の wa は段ごとに形の中にいるか、kishin は段ごとに鬼神化しているか。段ごとの反応を返す
 local function omagatokiWoNagasu(wa: { boolean }, kishin: { boolean }): { { index: number, outcome: Damage.Outcome } }
 	local def = ATOZA.AtozaOmagatoki
@@ -924,7 +925,7 @@ local function omagatokiWoNagasu(wa: { boolean }, kishin: { boolean }): { { inde
 		}
 		local outcome = Damage.resolve(defender, attack, 10)
 		table.insert(kekka, { index = index, outcome = outcome })
-		tsukamaeta = attack.kosoku ~= nil and Kata.hosokuSuruka(outcome.result, outcome.action)
+		tsukamaeta = Kata.hosokuKimeru(attack.kosoku ~= nil, tsukamaeta, outcome.result, outcome.action) == "Tsukamu"
 	end
 	return kekka
 end
@@ -961,7 +962,7 @@ test(
 )
 
 test(
-	"逢魔刻の途中で鬼神化が切れても前の段を当て直さず、切れた後の輪からは普通の相手と同じ（#108 の PM判断 2026-11-05 15:45）",
+	"逢魔刻の途中で鬼神化が切れたら、切れた後の段からは普通の相手と同じ決まりで捕まえる（#108 の PM判断 2026-11-05 15:45）",
 	function()
 		local F, T = false, true
 		-- 1 段目を踏ん張ってから切れ、内の輪に立ったまま。後の段の形に入らないので何も増えない
@@ -974,6 +975,26 @@ test(
 		expect(hairu[1].outcome.funbari).toBe(true)
 		expect(hairu[2].outcome.action).toBe("Flinch")
 		expect(hairu[3].outcome.action).toBe("Down")
+	end
+)
+
+test(
+	"連続の型は、のけぞった相手だけ捕まえ、踏ん張りと無敵は捕まえず、捕まっていれば放す（#108）",
+	function()
+		-- のけぞった相手は、次の判定があるときだけ捕まえる
+		expect(Kata.hosokuKimeru(true, false, "Hit", "Flinch")).toBe("Tsukamu")
+		expect(Kata.hosokuKimeru(true, true, "Hit", "Flinch")).toBe("Tsukamu")
+		expect(Kata.hosokuKimeru(false, false, "Hit", "Flinch")).toBe(nil)
+		-- 鬼神化の踏ん張り（反応なし）と無敵は捕まえない
+		expect(Kata.hosokuKimeru(true, false, "Hit", nil)).toBe(nil)
+		expect(Kata.hosokuKimeru(true, false, "Invulnerable", nil)).toBe(nil)
+		expect(Kata.hosokuKimeru(true, false, "Guard", "GuardHit")).toBe(nil)
+		-- 捕まえていた相手が踏ん張るか無敵で受けたら放す。最後の段ののけぞりも放す
+		expect(Kata.hosokuKimeru(true, true, "Hit", nil)).toBe("Hanasu")
+		expect(Kata.hosokuKimeru(true, true, "Invulnerable", nil)).toBe("Hanasu")
+		expect(Kata.hosokuKimeru(false, true, "Hit", "Flinch")).toBe("Hanasu")
+		-- 締めの当たりで飛んだ相手は覚えから消すだけ
+		expect(Kata.hosokuKimeru(false, true, "Hit", "Down")).toBe("Wasureru")
 	end
 )
 
