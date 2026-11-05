@@ -16,6 +16,7 @@
 --   （#182・#178 の PM判断 10/21 09:50。判断は ReplicatedStorage.Shared.OugiHyoji、色は HudIsho.jotaiIroOf）。
 --   ためている途中のゲージは橙
 -- - 再出撃の保護の間は、体力の枠の上に「再出撃保護中」と残りの秒数、外れる条件（攻撃・奥義・秘計を使うと解除）を出す（#117）。
+--   狭い画面では外れる条件を隠して残りの秒数を読める大きさにする（TairyokuWaku.hogoHyojiOf。#178）。
 --   残りはキャラクターの Attribute の HogoUntil（ReplicatedStorage.Shared.Saishutsugeki.HOGO_ATTRIBUTE）とサーバーの時刻で数え、
 --   時間切れ・攻撃・奥義・秘計（サーバーが Attribute を消す）・倒れたとき・戦闘のフェーズの外で消す。出す間は HUD の上の
 --   戦闘中の台詞を同じ高さだけ上へ寄せる（Ui.setHudLift）
@@ -114,8 +115,8 @@ local HARAI_POP = 1.12
 -- 再出撃の保護の表示の大きさと、体力の枠との間（ピクセル）。大きさを変えたら ReplicatedStorage.Shared.TouchLayout と
 -- GekihaEnshutsu の HOGO_WIDTH・HOGO_HEIGHT も直す（中にいる拠点の固定札と撃破の飾りは、保護の表示と、上へ寄せた台詞を
 -- 避ける）。枠との間は HUD の間隔の決まり（HudKankaku.TsumiHogo。TouchLayout と GekihaEnshutsu も読む）
-local HOGO_WIDTH = 300
-local HOGO_HEIGHT = 46
+local HOGO_WIDTH = TairyokuWaku.HOGO_WIDTH
+local HOGO_HEIGHT = TairyokuWaku.HOGO_HEIGHT
 local HOGO_GAP = HudKankaku.TsumiHogo
 
 local TWEEN = TweenInfo.new(0.15)
@@ -220,6 +221,7 @@ type Gui = {
 	-- 再出撃の保護の表示と、残りの秒数
 	hogo: Frame,
 	hogoTime: TextLabel,
+	hogoKaijo: TextLabel,
 }
 
 -- 持ち込んだ秘計の枚を並べる。枚は秘計のボタンの数だけ作り、持ち込みの無い枚は隠す
@@ -380,11 +382,19 @@ local function buildGui(): Gui
 	-- 金属の縁。HudIsho.Shirase）で、文の左端を体力の枠の見出しの左端にそろえる（左右の余白は HudKankaku.WakuYoko）
 	local hogoTime = label({
 		Name = "Time",
-		Position = UDim2.fromOffset(PANEL_PADDING, 3),
-		Size = UDim2.new(1, -PANEL_PADDING * 2, 0, 22),
+		Position = UDim2.fromOffset(PANEL_PADDING, TairyokuWaku.HOGO_JIKAN_Y),
+		Size = UDim2.new(1, -PANEL_PADDING * 2, 0, TairyokuWaku.HOGO_JIKAN_HEIGHT),
 		Font = Ui.Font.Heavy,
+		TextSize = TairyokuWaku.HOGO_JIKAN_SIZE,
 		TextColor3 = Ui.Color.Accent,
 		Text = "",
+	})
+	local hogoKaijo = label({
+		Name = "Kaijo",
+		Position = UDim2.fromOffset(PANEL_PADDING, 24),
+		Size = UDim2.new(1, -PANEL_PADDING * 2, 0, 18),
+		TextSize = TairyokuWaku.HOGO_KAIJO_SIZE,
+		Text = Saishutsugeki.HOGO_KAIJO_TEXT,
 	})
 	local hogo = Ui.create("Frame", {
 		Name = "Hogo",
@@ -399,13 +409,7 @@ local function buildGui(): Gui
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, HudIsho.Shirase.Corner) }),
 		HudIsho.fuchi(HudIsho.Shirase.Fuchi),
 		hogoTime,
-		label({
-			Name = "Kaijo",
-			Position = UDim2.fromOffset(PANEL_PADDING, 24),
-			Size = UDim2.new(1, -PANEL_PADDING * 2, 0, 18),
-			TextSize = Ui.TextSize.Small,
-			Text = Saishutsugeki.HOGO_KAIJO_TEXT,
-		}),
+		hogoKaijo,
 	})
 
 	local healthLabel = label({
@@ -478,6 +482,7 @@ local function buildGui(): Gui
 		hikeiSlots = hikeiSlots,
 		hogo = hogo :: Frame,
 		hogoTime = hogoTime,
+		hogoKaijo = hogoKaijo,
 	}
 end
 
@@ -643,9 +648,11 @@ function HUDController.start()
 
 	-- タッチの配置で枠を縮めたら、読める下限に合わせて中の出し方を替える（TairyokuWaku.hyojiOf。#178）
 	local hojo = true
+	local hogoTanbun = false
 	local refreshHealthText: (() -> ())? = nil
 	local function refreshHyoji()
-		local hyoji = TairyokuWaku.hyojiOf(Ui.touchLayout().scale)
+		local scale = Ui.touchLayout().scale
+		local hyoji = TairyokuWaku.hyojiOf(scale)
 		hojo = hyoji.hojo
 		gui.healthLabel.Visible = hojo
 		gui.ougiLabel.Visible = hojo
@@ -655,6 +662,12 @@ function HUDController.start()
 		end
 		gui.healthText.TextSize = hyoji.suuSize
 		gui.healthText.Size = UDim2.fromOffset(HEALTH_TEXT_WIDTH, hyoji.suuHeight)
+		local hogoHyoji = TairyokuWaku.hogoHyojiOf(scale)
+		hogoTanbun = hogoHyoji.tanbun
+		gui.hogoKaijo.Visible = hogoHyoji.kaijo
+		gui.hogoTime.TextSize = hogoHyoji.jikanSize
+		gui.hogoTime.Position = UDim2.fromOffset(PANEL_PADDING, hogoHyoji.jikanY)
+		gui.hogoTime.Size = UDim2.new(1, -PANEL_PADDING * 2, 0, hogoHyoji.jikanHeight)
 		if refreshHealthText then
 			refreshHealthText()
 		end
@@ -704,7 +717,7 @@ function HUDController.start()
 		local state = PartyClient.get()
 		local text: string? = nil
 		if type(untilAt) == "number" and humanoid and humanoid.Health > 0 and state and state.phase == "Battle" then
-			text = Saishutsugeki.hogoTextOf(untilAt - workspace:GetServerTimeNow())
+			text = Saishutsugeki.hogoTextOf(untilAt - workspace:GetServerTimeNow(), hogoTanbun)
 		end
 		local visible = text ~= nil
 		if text then

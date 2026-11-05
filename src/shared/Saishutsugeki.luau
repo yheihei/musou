@@ -858,13 +858,14 @@ Saishutsugeki.HOGO_ATTRIBUTE = "HogoUntil"
 -- 保護の表示に添える、外れる条件（サーバーが攻撃・奥義・秘計を受け付けた時点で外す）
 Saishutsugeki.HOGO_KAIJO_TEXT = "攻撃・奥義・秘計を使うと解除"
 
--- 保護の残りの秒数の表示（0.1 秒単位で切り上げる）。left が 0 以下か数でなければ nil（表示を消す）
-function Saishutsugeki.hogoTextOf(left: number): string?
+-- 保護の残りの秒数の表示（0.1 秒単位で切り上げる）。left が 0 以下か数でなければ nil（表示を消す）。
+-- tanbun は、文が表示の幅に入らない狭い画面の短い文（TairyokuWaku.hogoHyojiOf。#178）
+function Saishutsugeki.hogoTextOf(left: number, tanbun: boolean?): string?
 	if left ~= left or left <= 0 or left == math.huge then
 		return nil
 	end
 	local tenths = math.ceil(left * 10 - 1e-6)
-	return string.format("再出撃保護中 %.1f秒", tenths / 10)
+	return string.format(if tanbun then "保護中 %.1f秒" else "再出撃保護中 %.1f秒", tenths / 10)
 end
 
 return Saishutsugeki

@@ -12,6 +12,7 @@
 --   置く。見出し（体力・奥義）は左の余白から、ゲージは見出しの右に Kumi あけ、体力の数の欄とストックの丸は右の余白（migi）に
 --   右端をそろえ、ゲージは数の欄の左に Retsu あけて止める（#178）
 -- - タッチの配置で縮めると、読める下限を下回る見出しと「/ 上限」を出さず、体力の数を下限まで大きくする（hyojiOf。#178）
+-- - 枠の上の再出撃の保護の表示も同じ下限を守る。説明の 2 行目を隠し、残りの秒数の文を読める大きさにする（hogoHyojiOf。#178）
 -- - 地は数とストックの丸の後ろでも薄れきらない濃さを残す（obiKoisaOf。明るい地面の上でも読めるように）
 
 local Config = require("./Config")
@@ -49,6 +50,18 @@ export type Hyoji = {
 	gaugeWidth: number,
 }
 
+-- 再出撃の保護の表示を倍率で縮めたときの中の出し方（hogoHyojiOf）
+export type HogoHyoji = {
+	-- 1行目（残りの秒数の文）の文字の大きさと、行の縦の位置と高さ（表示の中のピクセル。倍率を掛ける前）
+	jikanSize: number,
+	jikanY: number,
+	jikanHeight: number,
+	-- 2行目（外れる条件の説明）を出すか
+	kaijo: boolean,
+	-- 1行目を短い文（Saishutsugeki.hogoTextOf の tanbun）にするか
+	tanbun: boolean,
+}
+
 local TairyokuWaku = {}
 
 -- 枠の大きさ（HUDController の PANEL_WIDTH・PANEL_HEIGHT。TouchLayout の STATUS_WIDTH・STATUS_HEIGHT もここを読む）
@@ -74,6 +87,18 @@ TairyokuWaku.OBI_TRANSPARENCY = 0.3
 TairyokuWaku.OBI_USURE = { { 0, 0 }, { 0.7, 0.1 }, { 1, 0.7 } }
 -- 数とストックの丸の後ろに残す地の濃さの下限（不透明度。obiKoisaOf）
 TairyokuWaku.KOISA_MIN = 0.25
+
+-- 再出撃の保護の表示（HUDController の Hogo）。大きさは HUDController の HOGO_WIDTH・HOGO_HEIGHT と同じ値。
+-- 1行目の文字（Ui.TextSize.Body）と 2行目の文字（Ui.TextSize.Small）、1行目の行の位置と高さ
+TairyokuWaku.HOGO_WIDTH = 300
+TairyokuWaku.HOGO_HEIGHT = 46
+TairyokuWaku.HOGO_JIKAN_SIZE = 18
+TairyokuWaku.HOGO_JIKAN_Y = 3
+TairyokuWaku.HOGO_JIKAN_HEIGHT = 22
+TairyokuWaku.HOGO_KAIJO_SIZE = 14
+-- 1行目の文の幅の見積もり（字の大きさを 1 とする）。漢字 7 字と「 3.0」。「再出撃保護中 3.0秒」と「保護中 3.0秒」
+TairyokuWaku.HOGO_NAGABUN_EM = 8.8
+TairyokuWaku.HOGO_TANBUN_EM = 5.8
 
 -- 倍率がちょうど読める下限のときに、割り算の誤差で下回るとみなさないための余裕
 local YOMERU_GOSA = 1e-6
@@ -111,6 +136,32 @@ function TairyokuWaku.hyojiOf(scale: number, params: Config.SmallScreenSection?)
 		hojo = hojo,
 		gaugeX = narabi.gaugeX - nobi,
 		gaugeWidth = narabi.gaugeWidth + nobi,
+	}
+end
+
+-- 再出撃の保護の表示を倍率 scale で縮めたときの中の出し方（#178 の PM判断 2026-11-05 15:45。表示の大きさと位置は変えない）。
+-- 残りの秒数の文は縮めた後も読める下限（Config.luau の SmallScreen 節の MinTextSize）を下回らない大きさにする。外れる条件の説明は
+-- 下限を下回るなら出さず、文を表示の高さの中央へ寄せる。文が表示の幅に入らなければ短い文にする
+function TairyokuWaku.hogoHyojiOf(scale: number, params: Config.SmallScreenSection?): HogoHyoji
+	local minText = (params or Config.SmallScreen).MinTextSize
+	local kaijo = TairyokuWaku.HOGO_KAIJO_SIZE * scale >= minText - YOMERU_GOSA
+	if kaijo then
+		return {
+			jikanSize = TairyokuWaku.HOGO_JIKAN_SIZE,
+			jikanY = TairyokuWaku.HOGO_JIKAN_Y,
+			jikanHeight = TairyokuWaku.HOGO_JIKAN_HEIGHT,
+			kaijo = true,
+			tanbun = false,
+		}
+	end
+	local jikanSize = math.clamp(math.ceil(minText / scale), TairyokuWaku.HOGO_JIKAN_SIZE, TairyokuWaku.HOGO_HEIGHT)
+	local haba = TairyokuWaku.HOGO_WIDTH - 2 * HudKankaku.WakuYoko
+	return {
+		jikanSize = jikanSize,
+		jikanY = 0,
+		jikanHeight = TairyokuWaku.HOGO_HEIGHT,
+		kaijo = false,
+		tanbun = TairyokuWaku.HOGO_NAGABUN_EM * jikanSize > haba,
 	}
 end
 

@@ -263,3 +263,36 @@ test(
 		end
 	end
 )
+
+test("再出撃の保護の表示は PC の大きさで 2 行のまま変えない（#178）", function()
+	for _, scale in { 1, 0.914, 12 / 14 } do
+		local hogo = TairyokuWaku.hogoHyojiOf(scale)
+		expect(hogo.kaijo).toBe(true)
+		expect(hogo.tanbun).toBe(false)
+		expect(hogo.jikanSize).toBe(TairyokuWaku.HOGO_JIKAN_SIZE)
+		expect(hogo.jikanY).toBe(TairyokuWaku.HOGO_JIKAN_Y)
+		expect(hogo.jikanHeight).toBe(TairyokuWaku.HOGO_JIKAN_HEIGHT)
+	end
+end)
+
+test(
+	"狭い画面の保護の表示は説明を隠し、残りの秒数の文が下限以上で表示の枠に入る（#178）",
+	function()
+		local minText = Config.SmallScreen.MinTextSize
+		local haba = TairyokuWaku.HOGO_WIDTH - 2 * HudKankaku.WakuYoko
+		-- 844×390・667×375・667×317・560×285・560×240 の倍率
+		for _, scale in { 390 / 640, 667 / 1120, 317 / 640, 285 / 640, 240 / 640 } do
+			local hogo = TairyokuWaku.hogoHyojiOf(scale)
+			expect(hogo.kaijo).toBe(false)
+			expect(hogo.jikanSize * scale >= minText).toBe(true)
+			expect(hogo.jikanY).toBe(0)
+			expect(hogo.jikanHeight).toBe(TairyokuWaku.HOGO_HEIGHT)
+			expect(hogo.jikanSize <= hogo.jikanHeight).toBe(true)
+			local em = if hogo.tanbun then TairyokuWaku.HOGO_TANBUN_EM else TairyokuWaku.HOGO_NAGABUN_EM
+			expect(em * hogo.jikanSize <= haba).toBe(true)
+		end
+		-- 文は入る限り長いまま。入らない狭さで短くする
+		expect(TairyokuWaku.hogoHyojiOf(317 / 640).tanbun).toBe(false)
+		expect(TairyokuWaku.hogoHyojiOf(240 / 640).tanbun).toBe(true)
+	end
+)

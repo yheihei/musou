@@ -41,7 +41,7 @@ test(
 				"local PANEL_PADDING = HudKankaku.WakuYoko",
 				"local NARABI = TairyokuWaku.narabi()",
 				"local haichi = HikeiMai.haichiOf(keyText, definition.displayName)",
-				"Position = UDim2.fromOffset(PANEL_PADDING, 3)",
+				"Position = UDim2.fromOffset(PANEL_PADDING, TairyokuWaku.HOGO_JIKAN_Y)",
 			}
 		do
 			if not string.find(hud, line, 1, true) then

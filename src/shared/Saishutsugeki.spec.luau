@@ -935,6 +935,9 @@ test(
 
 test("保護の残りは 0.1 秒単位で切り上げて出し、切れたら消す", function()
 	expect(Saishutsugeki.hogoTextOf(3)).toBe("再出撃保護中 3.0秒")
+	expect(Saishutsugeki.hogoTextOf(3, false)).toBe("再出撃保護中 3.0秒")
+	expect(Saishutsugeki.hogoTextOf(2.71, true)).toBe("保護中 2.8秒")
+	expect(Saishutsugeki.hogoTextOf(0, true)).toBe(nil)
 	expect(Saishutsugeki.hogoTextOf(2.71)).toBe("再出撃保護中 2.8秒")
 	expect(Saishutsugeki.hogoTextOf(0.01)).toBe("再出撃保護中 0.1秒")
 	expect(Saishutsugeki.hogoTextOf(0)).toBe(nil)
