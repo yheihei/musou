@@ -1378,6 +1378,19 @@ export type HeitanSetsudanSection = {
 	HikariMaxSumaho: number,
 	HikariIji: number,
 	ObiKyori: number,
+	AuraTakasaMax: number,
+	KaoWariai: number,
+	ObiHabaUe: number,
+	ObiHabaShita: number,
+	ObiTomeiShuyaku: { { number } },
+	ObiTomeiGenin: { { number } },
+	TsubuSize: number,
+	TsubuSpeedMin: number,
+	TsubuSpeedMax: number,
+	TsubuLifeMin: number,
+	TsubuLifeMax: number,
+	TsubuSpread: number,
+	TsubuGravity: number,
 }
 
 -- 道の障壁（#129 の可逆の試験）。通れる範囲の幅と、壁の大きさ、範囲の外へ出た人と個体を戻す決まり
@@ -6548,6 +6561,22 @@ local Config: Config = {
 		HikariMaxSumaho = 8, -- スマホの小さい画面
 		HikariIji = 12, -- 今持っている下忍をこの距離（スタッド）だけ近いとみなす（距離の小さな差で持ち主を替えない）
 		ObiKyori = 160, -- 下忍に流れ落ちる帯を出す、カメラからの距離（スタッド）の上限
+		-- 全身のオーラの形（PM判断 2026-11-05 21:22「頭上の煙だけ除去、全身オーラは維持」。計算は HeitanSetsudan.auraKeiOf・tsubuSaijoOf）。
+		-- 帯は足の裏から頭頂まで、粒は顔より下から出して、頭より上に煙を立てない
+		AuraTakasaMax = 9, -- 体の高さ（足の裏から頭頂）の上限（スタッド）
+		KaoWariai = 0.33, -- 頭頂から体の高さのこの割合までを顔とみなす（全高 5 で 1.65。目の高さ 3.54〜4.07 のあごの下）。帯を薄くし、粒はこの下から出す
+		ObiHabaUe = 0.7, -- 帯の上端の幅（体の高さに掛ける割合）
+		ObiHabaShita = 0.8, -- 帯の下端の幅（体の高さに掛ける割合）
+		-- 帯の透明度の折れ線（{ 頭頂からの割合, 透明度 }）。頭頂で消え、顔の間は薄い
+		ObiTomeiShuyaku = { { 0, 1 }, { 0.33, 0.88 }, { 0.45, 0.6 }, { 0.85, 0.6 }, { 1, 0.95 } },
+		ObiTomeiGenin = { { 0, 1 }, { 0.33, 0.85 }, { 0.42, 0.55 }, { 0.8, 0.6 }, { 1, 0.95 } },
+		TsubuSize = 0.6, -- 粒の出始めの大きさ（スタッド）
+		TsubuSpeedMin = 2, -- 粒の出る速さ（スタッド毎秒。下向き）
+		TsubuSpeedMax = 3,
+		TsubuLifeMin = 0.6, -- 粒の寿命（秒）。あごの下から足元へ届く長さ
+		TsubuLifeMax = 0.9,
+		TsubuSpread = 35, -- 粒の広がり（度。下向きからの傾き。X と Y の両方）
+		TsubuGravity = 3, -- 粒の下向きの加速（スタッド毎秒毎秒）
 	},
 
 	-- 道の障壁（#129 の PM判断 2026-10-21 20:08 の可逆の試験。本人の「そろそろ道以外は通れないようにしてみるか。プレイヤー含め」）。

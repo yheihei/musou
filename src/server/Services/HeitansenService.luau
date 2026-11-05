@@ -50,6 +50,8 @@ local LINE_COLOR = Color3.fromRGB(160, 160, 160)
 local tsunagariList: { Heitansen.Tsunagari } = {}
 -- つながりのキー（Haichi.pairKey）から引く、kyotenA から kyotenB へたどる道筋の経由点
 local keiyutenOf: { [string]: { Vector3 } } = {}
+-- つながりのキーと軍から引く、通れなくしている障害の位置（落石の岩の中心。障害の id から引く）。窓口の BlockTsunagari は位置を持たない
+local shogaiOf: { [string]: { [Gun.Gun]: { [string]: { x: number, z: number } } } } = {}
 -- 孤立しない拠点
 local neverIsolated: { [string]: boolean } = {}
 -- 最後に求めた兵站線。出撃していなければ nil
@@ -97,6 +99,7 @@ function HeitansenService.michiList(): {
 		kyotenB: string,
 		keiyuten: { { x: number, z: number } },
 		blocked: { [Gun.Gun]: boolean }?,
+		shogai: { [Gun.Gun]: { { x: number, z: number } } }?,
 	}
 }
 	local list = {}
@@ -105,11 +108,20 @@ function HeitansenService.michiList(): {
 		for _, point in keiyutenOf[Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)] or {} do
 			table.insert(keiyuten, { x = point.X, z = point.Z })
 		end
+		local shogai = {} :: { [Gun.Gun]: { { x: number, z: number } } }
+		for gun, ichi in shogaiOf[Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)] or {} do
+			local points = {}
+			for _, point in ichi do
+				table.insert(points, point)
+			end
+			shogai[gun] = points
+		end
 		table.insert(list, {
 			kyotenA = tsunagari.kyotenA,
 			kyotenB = tsunagari.kyotenB,
 			keiyuten = keiyuten,
 			blocked = tsunagari.blocked,
+			shogai = shogai,
 		})
 	end
 	return list
@@ -261,8 +273,14 @@ local function recompute()
 	changedEvent:Fire()
 end
 
--- つながりを gun の軍にとって通れなくする（落石）。出撃したステージにそのつながりが無ければ false
-function HeitansenService.block(kyotenA: string, kyotenB: string, gun: Gun.Gun): boolean
+-- つながりを gun の軍にとって通れなくする（落石）。shogai は塞いでいる障害の id と位置（兵站切断の境目。#101）。
+-- 出撃したステージにそのつながりが無ければ false
+function HeitansenService.block(
+	kyotenA: string,
+	kyotenB: string,
+	gun: Gun.Gun,
+	shogai: { id: string, x: number, z: number }?
+): boolean
 	local tsunagari = findTsunagari(kyotenA, kyotenB)
 	if not tsunagari then
 		return false
@@ -270,8 +288,26 @@ function HeitansenService.block(kyotenA: string, kyotenB: string, gun: Gun.Gun):
 	local blocked = tsunagari.blocked or {}
 	blocked[gun] = true
 	tsunagari.blocked = blocked
+	if shogai then
+		local key = Haichi.pairKey(kyotenA, kyotenB)
+		local byGun = shogaiOf[key] or {}
+		shogaiOf[key] = byGun
+		local ichi = byGun[gun] or {}
+		byGun[gun] = ichi
+		ichi[shogai.id] = { x = shogai.x, z = shogai.z }
+	end
 	recompute()
 	return true
+end
+
+-- つながりを通れないままにして、障害を1つ外す（同じつながりに gun の軍を止める障害が残るとき。残った障害で境目を決め直す）
+function HeitansenService.removeShogai(kyotenA: string, kyotenB: string, gun: Gun.Gun, id: string)
+	local byGun = shogaiOf[Haichi.pairKey(kyotenA, kyotenB)]
+	local ichi = byGun and byGun[gun]
+	if ichi then
+		ichi[id] = nil
+		recompute()
+	end
 end
 
 -- 通れなくしたつながりを戻す。gun を省くと両軍とも通れるようにする。出撃したステージにそのつながりが無ければ false
@@ -281,10 +317,15 @@ function HeitansenService.unblock(kyotenA: string, kyotenB: string, gun: Gun.Gun
 		return false
 	end
 	local blocked = tsunagari.blocked
+	local key = Haichi.pairKey(kyotenA, kyotenB)
 	if blocked and gun then
 		blocked[gun] = nil
+		if shogaiOf[key] then
+			shogaiOf[key][gun] = nil
+		end
 	else
 		tsunagari.blocked = nil
+		shogaiOf[key] = nil
 	end
 	recompute()
 	return true
@@ -304,6 +345,7 @@ end
 local function clear()
 	table.clear(tsunagariList)
 	table.clear(keiyutenOf)
+	table.clear(shogaiOf)
 	table.clear(neverIsolated)
 	result = nil
 	folder:ClearAllChildren()

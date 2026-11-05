@@ -11,15 +11,21 @@
 -- - Zensen（交差拠点）: 補給の拠点と、その軍が通れるつながりで隣り合う、自軍でない拠点。枝ごとに決まるので、いくつあってもよい
 -- - Oku（前線の先）: それ以外の自軍でない拠点
 -- - Koritsu（孤立）: 自軍の孤立した拠点
--- - Hyoroko（切れた兵糧庫）: 本陣から切れた自軍の兵糧庫。孤立しないが、先へ補給を延ばさない（隣の相手の拠点は交差拠点にならない）
+-- - Hyoroko（切れた兵糧庫）: 本陣から切れた自軍の兵糧庫。孤立しないが、先へ補給を延ばさない（隣の相手の拠点は交差拠点にならない）。
+--   地点の判定では、支配エリアの中も切断でない（下の地点の区分）
 -- 道の区分。両端の拠点の区分で決まり、同じ道の途中で変わらない
 -- - 補給と補給の道は Hokyu、補給と交差拠点の道は Zensen で、ここまで切断でない
 -- - ほかは切断。孤立した拠点に着く道は Koritsu、それ以外（交差拠点から先の道、交差拠点どうしの道、切れた兵糧庫から出る道）は Oku
--- - その軍が通れない道（落石）は補給を通さない。両端が補給なら Hokyu。片端だけ補給なら道のりの中点で分け、補給の側の半分は Hokyu、
---   先の半分は Oku。ほかは上と同じ
+-- - その軍が通れない道（落石）は補給を通さない。両端が補給なら Hokyu。片端だけ補給なら、補給の側から見て最初の障害（落石の岩の位置）までが
+--   Hokyu、その先が Oku（PM判断 2026-11-05 20:08）。障害の位置が無ければ（窓口の BlockTsunagari）未確定で、道のりの中点に仮に置き、riyu に
+--   そう書く。ほかは上と同じ
 -- 地点の区分
+-- - 自軍の切れた兵糧庫が支配エリアの持ち主の地点（ShihaiArea.kyotenAt。ミニマップの円と 1.2 の決まりと同じ）は、道でも切断でない
+--   （PM判断 2026-11-05 20:08「判定と表示を一致」。半径は支配エリアのまま。範囲の外の道は切断）
 -- - 拠点の範囲の中なら、その拠点の区分。境目は拠点の範囲の縁
--- - 範囲の外なら、一番近い道の区分。旧案の「半径 120 の中で最寄りの拠点」と違い、道から決まるので道の途中に穴ができない
+-- - 範囲の外なら、一番近い道の区分。旧案の「半径 120 の中で最寄りの拠点」と違い、道から決まるので道の途中に穴ができない。切断でないほかの道が
+--   その場所を通っていれば（道の通れる幅 MichiShoheki.MichiHaba の中か、一番近い道と同じ距離）、そちらを優先する。同じ距離は道の名前の順で
+--   決め、道の一覧の順によらない
 -- - 道が1本も無いステージの範囲の外は Nashi（切断でない）
 -- 切断は Koritsu と Oku。1つの地点の状態は1つなので、孤立と前線の先が重なっても 0.8 は1度だけ掛かる
 --
@@ -42,6 +48,7 @@ local Config = require("./Config")
 local Gun = require("./Gun")
 local Heitansen = require("./Heitansen")
 local Mejirushi = require("./Mejirushi")
+local ShihaiArea = require("./ShihaiArea")
 local Stats = require("./Stats")
 
 export type Params = Config.HeitanSetsudanSection
@@ -68,6 +75,8 @@ export type Michi = {
 	keiyuten: { Point },
 	-- 通れない軍（Heitansen.Tsunagari の blocked と同じ）
 	blocked: { [Gun.Gun]: boolean }?,
+	-- 塞いでいる障害の位置（落石の岩の中心）。塞がれた軍から引く。窓口の BlockTsunagari は位置を持たない
+	shogai: { [Gun.Gun]: { Point } }?,
 }
 
 export type Kubun = "Hokyu" | "Zensen" | "Oku" | "Koritsu" | "Hyoroko" | "Nashi"
@@ -104,11 +113,20 @@ type ZuMichi = {
 	zencho: number,
 }
 
+type ZuMichiHantei = {
+	-- 道のり kyokai までが a、その先が b（分けない道は同じ表）
+	a: Hantei,
+	b: Hantei,
+	kyokai: number,
+}
+
 type ZuGun = {
 	kubunOf: { [string]: Kubun },
 	kyoten: { [string]: Hantei },
-	-- zu.michi と同じ順。道のりの中点より kyotenA の側が a、kyotenB の側が b（分けない道は同じ表）
-	michi: { { a: Hantei, b: Hantei } },
+	-- zu.michi と同じ順
+	michi: { ZuMichiHantei },
+	-- 自軍の切れた兵糧庫の支配エリアの判定（拠点 ID から引く）
+	hogo: { [string]: Hantei },
 }
 
 -- 分類の図。占領かつながりが変わったら作り直す
@@ -116,6 +134,22 @@ export type Zu = {
 	kyoten: { ZuKyoten },
 	michi: { ZuMichi },
 	gun: { [Gun.Gun]: ZuGun },
+	-- 支配エリアを持つ拠点（ShihaiAreaService の sources と同じ決まりと順）
+	shihai: { ShihaiArea.Kyoten },
+}
+
+-- 全身のオーラの形（auraKeiOf）。高さは HumanoidRootPart の中心から（スタッド）
+export type AuraKei = {
+	-- 足の裏から頭頂までの高さ
+	takasa: number,
+	-- 帯の上端（頭頂）と下端（足の裏）
+	ueY: number,
+	shitaY: number,
+	-- 粒の出る点（顔より下）
+	tsubuY: number,
+	-- 帯の上端と下端の幅
+	habaUe: number,
+	habaShita: number,
 }
 
 -- 全身の縁取りの枠の候補
@@ -150,6 +184,9 @@ local KYOTEN_RIYU: { [Kubun]: string } = {
 }
 
 local NASHI: Hantei = { setsudan = false, kubun = "Nashi", riyu = "拠点の範囲の外で、道が無い" }
+
+-- 同じ距離とみなす差（スタッド）
+local ONAJI_KYORI = 1e-6
 
 local function hanteiOf(kubun: Kubun, kyoten: string?, michi: string?, riyu: string): Hantei
 	return { setsudan = KIRE[kubun] == true, kubun = kubun, kyoten = kyoten, michi = michi, riyu = riyu }
@@ -189,22 +226,62 @@ local function kubunOfGun(
 	return kubunOf
 end
 
+-- 道の上で地点 (x, z) に一番近い点までの距離と、kyotenA からそこまでの道のり
+local function chikaiTenOf(michi: ZuMichi, x: number, z: number): (number, number)
+	local ten = michi.ten
+	local bestDistance = math.huge
+	local bestAlong = 0
+	local along = 0
+	for segment = 1, #ten - 1 do
+		local from, to = ten[segment], ten[segment + 1]
+		local ex, ez = to.x - from.x, to.z - from.z
+		local length = michi.kukan[segment]
+		local t = if length > 0
+			then math.clamp(((x - from.x) * ex + (z - from.z) * ez) / (length * length), 0, 1)
+			else 0
+		local dx, dz = x - (from.x + ex * t), z - (from.z + ez * t)
+		local distance = math.sqrt(dx * dx + dz * dz)
+		if distance < bestDistance then
+			bestDistance = distance
+			bestAlong = along + length * t
+		end
+		along += length
+	end
+	return bestDistance, bestAlong
+end
+
+-- 塞がれた道の境目の道のり。補給の側（hokyuA なら kyotenA）から見て最初の障害。障害の位置が無ければ nil
+local function kyokaiOf(zuMichi: ZuMichi, points: { Point }?, hokyuA: boolean): number?
+	local kyokai: number? = nil
+	for _, point in points or {} do
+		local _, along = chikaiTenOf(zuMichi, point.x, point.z)
+		if kyokai == nil or (if hokyuA then along < kyokai else along > kyokai) then
+			kyokai = along
+		end
+	end
+	return kyokai
+end
+
 -- 道の区分を軍ごとに決める（上の決まり）
-local function michiHanteiOf(kubunOf: { [string]: Kubun }, michi: Michi, gun: Gun.Gun): { a: Hantei, b: Hantei }
+local function michiHanteiOf(kubunOf: { [string]: Kubun }, michi: Michi, zuMichi: ZuMichi, gun: Gun.Gun): ZuMichiHantei
 	local ka, kb = kubunOf[michi.kyotenA], kubunOf[michi.kyotenB]
 	local name = `{michi.kyotenA}-{michi.kyotenB}`
-	local function onaji(kubun: Kubun, riyu: string): { a: Hantei, b: Hantei }
+	local function onaji(kubun: Kubun, riyu: string): ZuMichiHantei
 		local hantei = hanteiOf(kubun, nil, name, riyu)
-		return { a = hantei, b = hantei }
+		return { a = hantei, b = hantei, kyokai = 0 }
 	end
 	if ka == "Hokyu" and kb == "Hokyu" then
 		return onaji("Hokyu", "本陣につながる道")
 	end
 	local blocked = michi.blocked
 	if blocked and blocked[gun] and (ka == "Hokyu" or kb == "Hokyu") then
-		local gawa = hanteiOf("Hokyu", nil, name, "塞がれた道の補給の側")
-		local saki = hanteiOf("Oku", nil, name, "塞がれた道の先")
-		return if ka == "Hokyu" then { a = gawa, b = saki } else { a = saki, b = gawa }
+		local shogai = michi.shogai
+		local kyokai = kyokaiOf(zuMichi, shogai and shogai[gun], ka == "Hokyu")
+		local tsuki = if kyokai then "" else "（障害の位置が無く未確定。道のりの中点に仮置き）"
+		local gawa = hanteiOf("Hokyu", nil, name, `塞がれた道の補給の側{tsuki}`)
+		local saki = hanteiOf("Oku", nil, name, `塞がれた道の先{tsuki}`)
+		local at = kyokai or zuMichi.zencho / 2
+		return if ka == "Hokyu" then { a = gawa, b = saki, kyokai = at } else { a = saki, b = gawa, kyokai = at }
 	end
 	if (ka == "Hokyu" and kb == "Zensen") or (ka == "Zensen" and kb == "Hokyu") then
 		return onaji("Zensen", "交差拠点へ向かう道（ここまで通常）")
@@ -259,26 +336,55 @@ function HeitanSetsudan.zuOf(kyotenList: { Kyoten }, michiList: { Michi }, heita
 			)
 		end
 	end
+	local shihaiKoho: { ShihaiArea.Kyoten } = {}
+	for _, kyoten in kyotenList do
+		local gun = kyoten.gun
+		table.insert(shihaiKoho, {
+			id = kyoten.id,
+			gun = gun,
+			x = kyoten.x,
+			z = kyoten.z,
+			connected = gun ~= nil and Heitansen.isConnected(heitansen, gun, kyoten.id),
+		})
+	end
 	local zuGun = {} :: { [Gun.Gun]: ZuGun }
 	for _, gun in Gun.list do
 		local kubunOf = kubunOfGun(kyotenList, kept, heitansen[gun], gun)
 		local hantei: { [string]: Hantei } = {}
+		local hogo: { [string]: Hantei } = {}
 		for _, kyoten in kyotenList do
 			local kubun = kubunOf[kyoten.id]
 			hantei[kyoten.id] = hanteiOf(kubun, kyoten.id, nil, KYOTEN_RIYU[kubun])
+			if kubun == "Hyoroko" then
+				hogo[kyoten.id] = hanteiOf(kubun, nil, nil, `切れた兵糧庫 {kyoten.id} の支配エリアの中`)
+			end
 		end
 		local michiHantei = {}
-		for _, michi in kept do
-			table.insert(michiHantei, michiHanteiOf(kubunOf, michi, gun))
+		for index, michi in kept do
+			table.insert(michiHantei, michiHanteiOf(kubunOf, michi, zuMichi[index], gun))
 		end
-		zuGun[gun] = { kubunOf = kubunOf, kyoten = hantei, michi = michiHantei }
+		zuGun[gun] = { kubunOf = kubunOf, kyoten = hantei, michi = michiHantei, hogo = hogo }
 	end
-	return { kyoten = zuKyoten, michi = zuMichi, gun = zuGun }
+	return { kyoten = zuKyoten, michi = zuMichi, gun = zuGun, shihai = ShihaiArea.sourcesOf(shihaiKoho) }
+end
+
+-- どちらを選ぶか。距離が近いほう、同じ距離なら道の名前の順（道の一覧の順によらない）
+local function erabu(distance: number, hantei: Hantei, bestDistance: number, best: Hantei?): boolean
+	if best == nil or distance < bestDistance - ONAJI_KYORI then
+		return true
+	end
+	return distance <= bestDistance + ONAJI_KYORI and (hantei.michi :: string) < (best.michi :: string)
 end
 
 -- 軍 gun の者が地点 (x, z) にいるときの判定（上の決まり）
 function HeitanSetsudan.hanteiAt(zu: Zu, gun: Gun.Gun, x: number, z: number): Hantei
 	local zuGun = zu.gun[gun]
+	-- 自軍の切れた兵糧庫の支配エリア（図と同じ持ち主の決まり）
+	local hogo: Hantei? = nil
+	if next(zuGun.hogo) ~= nil then
+		local mochinushi = ShihaiArea.kyotenAt(zu.shihai, x, z)
+		hogo = if mochinushi then zuGun.hogo[mochinushi.id] else nil
+	end
 	-- 拠点の範囲の中（KyotenService.contains と同じ縁の扱い）。重なっていれば中心が近い拠点
 	local inside: string? = nil
 	local insideDistance = math.huge
@@ -295,37 +401,50 @@ function HeitanSetsudan.hanteiAt(zu: Zu, gun: Gun.Gun, x: number, z: number): Ha
 		end
 	end
 	if inside then
-		return zuGun.kyoten[inside]
+		local hantei = zuGun.kyoten[inside]
+		return if hantei.setsudan and hogo then hogo else hantei
 	end
-	-- 一番近い道（同じ距離なら一覧の先）
-	local best = 0
-	local bestDistance = math.huge
-	local bestAlong = 0
+	if hogo then
+		return hogo
+	end
+	-- 切断の道と切断でない道の、それぞれ一番近いもの。tooru は通れる幅の中を通っている（一番近い点が道の端でない）切断でない道
+	local kire: Hantei? = nil
+	local kireDistance = math.huge
+	local tsujo: Hantei? = nil
+	local tsujoDistance = math.huge
+	local tooru: Hantei? = nil
+	local tooruDistance = math.huge
+	local haba = Config.MichiShoheki.MichiHaba / 2
 	for index, michi in zu.michi do
-		local ten = michi.ten
-		local along = 0
-		for segment = 1, #ten - 1 do
-			local from, to = ten[segment], ten[segment + 1]
-			local ex, ez = to.x - from.x, to.z - from.z
-			local length = michi.kukan[segment]
-			local t = if length > 0
-				then math.clamp(((x - from.x) * ex + (z - from.z) * ez) / (length * length), 0, 1)
-				else 0
-			local dx, dz = x - (from.x + ex * t), z - (from.z + ez * t)
-			local distance = dx * dx + dz * dz
-			if distance < bestDistance then
-				best = index
-				bestDistance = distance
-				bestAlong = along + length * t
+		local distance, along = chikaiTenOf(michi, x, z)
+		local item = zuGun.michi[index]
+		local hantei = if along <= item.kyokai then item.a else item.b
+		if hantei.setsudan then
+			if erabu(distance, hantei, kireDistance, kire) then
+				kire, kireDistance = hantei, distance
 			end
-			along += length
+		else
+			if erabu(distance, hantei, tsujoDistance, tsujo) then
+				tsujo, tsujoDistance = hantei, distance
+			end
+			if
+				distance <= haba
+				and along > 0
+				and along < michi.zencho
+				and erabu(distance, hantei, tooruDistance, tooru)
+			then
+				tooru, tooruDistance = hantei, distance
+			end
 		end
 	end
-	if best == 0 then
-		return NASHI
+	-- 切断でない道がその場所を通っていれば、そちらを優先する
+	if tooru then
+		return tooru
 	end
-	local item = zuGun.michi[best]
-	return if bestAlong <= zu.michi[best].zencho / 2 then item.a else item.b
+	if tsujo and tsujoDistance <= kireDistance + ONAJI_KYORI then
+		return tsujo
+	end
+	return kire or NASHI
 end
 
 -- 拠点の区分。図に無い拠点は nil
@@ -375,6 +494,29 @@ function HeitanSetsudan.michiTen(zu: Zu, kyotenA: string, kyotenB: string, waria
 		end
 	end
 	return nil
+end
+
+-- 全身のオーラの形。atama は足の裏から頭頂までの高さ（武器を含めない）、ashi は HumanoidRootPart の中心から足の裏までの深さ。
+-- 帯は足の裏から頭頂まで（上へ余白を足さない）、粒は顔の下から出す
+function HeitanSetsudan.auraKeiOf(atama: number, ashi: number, params: Params?): AuraKei
+	local p = params or Config.HeitanSetsudan
+	local takasa = math.clamp(atama, 1, p.AuraTakasaMax)
+	local ueY = takasa - ashi
+	return {
+		takasa = takasa,
+		ueY = ueY,
+		shitaY = -ashi,
+		tsubuY = ueY - takasa * p.KaoWariai,
+		habaUe = takasa * p.ObiHabaUe,
+		habaShita = takasa * p.ObiHabaShita,
+	}
+end
+
+-- 粒の上の端が届く一番高い所（HumanoidRootPart の中心から）。粒は下へ出して下へ加速するので、傾きが 90 度に届くまでは出た点より上がらない
+function HeitanSetsudan.tsubuSaijoOf(kei: AuraKei, params: Params?): number
+	local p = params or Config.HeitanSetsudan
+	local agari = if p.TsubuSpread < 90 then 0 else p.TsubuSpeedMax * p.TsubuSpeedMax / (2 * p.TsubuGravity)
+	return kei.tsubuY + p.TsubuSize / 2 + agari
 end
 
 -- 全身の縁取りの枠を渡す候補（key の集合）を選ぶ。順の小さい候補から、同じ順ならカメラに近い候補から max まで。今持っている候補は HikariIji だけ

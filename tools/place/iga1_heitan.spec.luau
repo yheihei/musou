@@ -2,6 +2,7 @@
 -- 伊賀1の仮版の実際の配置（iga1_kari.luau の位置と Haichi.luau の構成）で、兵站切断の分類（#101 の PM判断 2026-11-05 18:30。
 -- src/shared/HeitanSetsudan.luau）を確かめる。左・中央・右それぞれの「通常の道・交差拠点・越えた直後・奥の拠点」と、占領による前線の移動・
 -- 奪還・迂回・切断・分岐、本人の画面（18:25:58）の配置。Studio の能力値と表示の確かめの代わりにはしない
+local Config = require("../../src/shared/Config")
 local Haichi = require("../../src/shared/Haichi")
 local Heitansen = require("../../src/shared/Heitansen")
 local HeitanSetsudan = require("../../src/shared/HeitanSetsudan")
@@ -17,7 +18,13 @@ local MIKATA: any = "Mikatagun"
 local TEKI: any = "Tekigun"
 
 -- 開始の占領に senryo を重ねた図。blocked はつながりのキー（"A-B"）から引く通れない軍、hyoroko は兵糧庫にした拠点
-local function zuOf(senryo: Senryo?, blocked: { [string]: any }?, hyoroko: { [string]: boolean }?): HeitanSetsudan.Zu
+local function zuOf(
+	senryo: Senryo?,
+	blocked: { [string]: any }?,
+	hyoroko: { [string]: boolean }?,
+	shogai: { [string]: any }?,
+	gyaku: boolean?
+): HeitanSetsudan.Zu
 	local haichi = Iga1Kari.HAICHI
 	local kyoten = {}
 	local jotai = {}
@@ -33,9 +40,15 @@ local function zuOf(senryo: Senryo?, blocked: { [string]: any }?, hyoroko: { [st
 	end
 	local michi = {}
 	local tsuna = {}
-	for _, item in haichi.tsunagari do
-		local b = blocked and blocked[`{item.a}-{item.b}`]
-		table.insert(michi, { kyotenA = item.a, kyotenB = item.b, keiyuten = item.keiyuten, blocked = b })
+	for index = 1, #haichi.tsunagari do
+		local item = haichi.tsunagari[if gyaku then #haichi.tsunagari + 1 - index else index]
+		local key = `{item.a}-{item.b}`
+		local b = blocked and blocked[key]
+		local ichi = shogai and shogai[key]
+		table.insert(
+			michi,
+			{ kyotenA = item.a, kyotenB = item.b, keiyuten = item.keiyuten, blocked = b, shogai = ichi }
+		)
 		table.insert(tsuna, { kyotenA = item.a, kyotenB = item.b, blocked = b })
 	end
 	return HeitanSetsudan.zuOf(kyoten, michi, Heitansen.compute(jotai, tsuna))
@@ -104,12 +117,49 @@ test("道具の位置と Haichi の構成が同じ拠点とつながりを指す
 	end
 end)
 
+-- 拠点 a の範囲を道に沿って出る手前の、まだ範囲の中の点（縁から 1 スタッド内）
+local function deguchiMae(zu: HeitanSetsudan.Zu, a: string, b: string): Point
+	local center = centerOf(a)
+	local half = sizeOf(a) / 2
+	local last = center
+	for step = 1, 1000 do
+		local point = HeitanSetsudan.michiTen(zu, a, b, step / 1000) :: Point
+		if math.abs(point.x - center.x) > half - 1 or math.abs(point.z - center.z) > half - 1 then
+			return last
+		end
+		last = point
+	end
+	error(`{a} から {b} の道で範囲の縁へ着かない`)
+end
+
 -- 筋ごとの「補給の拠点 → 交差拠点 → 奥の拠点」
 local SUJI = {
-	{ name = "左", hokyu = "Chikurin", zensen = "Gakeshita", oku = "Gakeue" },
-	{ name = "中央（竹林から）", hokyu = "Chikurin", zensen = "Fumoto", oku = "Chufuku" },
-	{ name = "中央（川辺から）", hokyu = "Kawabe", zensen = "Fumoto", oku = "Chufuku" },
-	{ name = "右", hokyu = "Kawabe", zensen = "Kawakami", oku = "Suigen" },
+	{ name = "左", gun = MIKATA, hokyu = "Chikurin", zensen = "Gakeshita", oku = "Gakeue" },
+	{ name = "中央（竹林から）", gun = MIKATA, hokyu = "Chikurin", zensen = "Fumoto", oku = "Chufuku" },
+	{ name = "中央（川辺から）", gun = MIKATA, hokyu = "Kawabe", zensen = "Fumoto", oku = "Chufuku" },
+	{ name = "右", gun = MIKATA, hokyu = "Kawabe", zensen = "Kawakami", oku = "Suigen" },
+	{
+		name = "敵の左（崖下から竹林）",
+		gun = TEKI,
+		hokyu = "Gakeshita",
+		zensen = "Chikurin",
+		oku = "Monzen",
+	},
+	{
+		name = "敵の中央（ふもとから竹林）",
+		gun = TEKI,
+		hokyu = "Fumoto",
+		zensen = "Chikurin",
+		oku = "Monzen",
+	},
+	{
+		name = "敵の中央（ふもとから川辺）",
+		gun = TEKI,
+		hokyu = "Fumoto",
+		zensen = "Kawabe",
+		oku = "Monzen",
+	},
+	{ name = "敵の右（川上から川辺）", gun = TEKI, hokyu = "Kawakami", zensen = "Kawabe", oku = "Monzen" },
 }
 
 for _, suji in SUJI do
@@ -117,16 +167,24 @@ for _, suji in SUJI do
 		`開始の占領。{suji.name}の筋は 通常の道・交差拠点まで通常、越えた直後と奥の拠点は切断`,
 		function()
 			local zu = zuOf()
-			local michi = michiNaka(zu, MIKATA, suji.hokyu, suji.zensen)
+			local michi = michiNaka(zu, suji.gun, suji.hokyu, suji.zensen)
 			expect(michi.kubun).toBe("Zensen")
 			expect(michi.setsudan).toBe(false)
-			local kyoten = kyotenAt(zu, MIKATA, suji.zensen)
+			-- 交差拠点へ入る直前も通常
+			local maeNo = at(zu, suji.gun, koetaChokugo(zu, suji.zensen, suji.hokyu))
+			expect(maeNo.kubun).toBe("Zensen")
+			expect(maeNo.setsudan).toBe(false)
+			local kyoten = kyotenAt(zu, suji.gun, suji.zensen)
 			expect(kyoten.kubun).toBe("Zensen")
 			expect(kyoten.setsudan).toBe(false)
-			local chokugo = at(zu, MIKATA, koetaChokugo(zu, suji.zensen, suji.oku))
+			-- 出口の手前（拠点の中）は通常、出た直後から切断
+			local naka = at(zu, suji.gun, deguchiMae(zu, suji.zensen, suji.oku))
+			expect(naka.kyoten).toBe(suji.zensen)
+			expect(naka.setsudan).toBe(false)
+			local chokugo = at(zu, suji.gun, koetaChokugo(zu, suji.zensen, suji.oku))
 			expect(chokugo.kubun).toBe("Oku")
 			expect(chokugo.setsudan).toBe(true)
-			local oku = kyotenAt(zu, MIKATA, suji.oku)
+			local oku = kyotenAt(zu, suji.gun, suji.oku)
 			expect(oku.kubun).toBe("Oku")
 			expect(oku.setsudan).toBe(true)
 		end
@@ -266,13 +324,114 @@ test(
 	end
 )
 
-test("本陣から切れた兵糧庫は範囲の中だけ通常", function()
-	local zu = zuOf({ Kawakami = MIKATA, Kawabe = TEKI }, nil, { Kawakami = true })
-	expect(kyotenAt(zu, MIKATA, "Kawakami").kubun).toBe("Hyoroko")
-	expect(kyotenAt(zu, MIKATA, "Kawakami").setsudan).toBe(false)
-	expect(michiNaka(zu, MIKATA, "Kawakami", "Suigen").setsudan).toBe(true)
-	expect(kyotenAt(zu, MIKATA, "Suigen").setsudan).toBe(true)
+test(
+	"本陣から切れた兵糧庫は支配エリアの円の中だけ通常（両軍。範囲の外の奥の道は切断）",
+	function()
+		local radius = Config.ShihaiArea.Radius
+		local zu = zuOf({ Kawakami = MIKATA, Kawabe = TEKI }, nil, { Kawakami = true })
+		expect(kyotenAt(zu, MIKATA, "Kawakami").kubun).toBe("Hyoroko")
+		expect(kyotenAt(zu, MIKATA, "Kawakami").setsudan).toBe(false)
+		-- 川上（280, -330）から水源（280, -550）へのまっすぐの道。水源の円と重なる所は中心が近い水源（敵）の支配エリアなので、ちょうど半分まで
+		expect(at(zu, MIKATA, { x = 280, z = -439 }).kubun).toBe("Hyoroko")
+		expect(at(zu, MIKATA, { x = 280, z = -439 }).setsudan).toBe(false)
+		expect(at(zu, MIKATA, { x = 280, z = -441 }).setsudan).toBe(true)
+		expect(kyotenAt(zu, MIKATA, "Suigen").setsudan).toBe(true)
+		-- 川上から川辺へ戻る道（経由点 (330, -130) の向き）は重ならないので、円の縁まで
+		local function kawabeGawa(kyori: number): Point
+			local length = math.sqrt(50 * 50 + 200 * 200)
+			return { x = 280 + 50 / length * kyori, z = -330 + 200 / length * kyori }
+		end
+		expect(at(zu, MIKATA, kawabeGawa(radius - 1)).setsudan).toBe(false)
+		expect(at(zu, MIKATA, kawabeGawa(radius + 1)).setsudan).toBe(true)
+		-- 敵の側（川辺を取って切れた兵糧庫。川上とふもとを味方が持つ）
+		local teki = zuOf({ Kawabe = TEKI, Kawakami = MIKATA, Fumoto = MIKATA }, nil, { Kawabe = true })
+		expect(kyotenAt(teki, TEKI, "Kawabe").kubun).toBe("Hyoroko")
+		-- 川辺（300, 60）から川上へ。経由点（330, -130）までの道の、円の縁の前後
+		local naka = HeitanSetsudan.michiTen(teki, "Kawabe", "Kawakami", 0.2) :: Point
+		expect(math.sqrt((naka.x - 300) ^ 2 + (naka.z - 60) ^ 2) <= radius).toBe(true)
+		expect(at(teki, TEKI, naka).setsudan).toBe(false)
+		local soto = HeitanSetsudan.michiTen(teki, "Kawabe", "Kawakami", 0.35) :: Point
+		expect(math.sqrt((soto.x - 300) ^ 2 + (soto.z - 60) ^ 2) > radius).toBe(true)
+		expect(at(teki, TEKI, soto).setsudan).toBe(true)
+	end
+)
+
+-- 落石地点の岩の位置（iga1_kari.luau の RAKUSEKI）
+test("落石の岩の位置が塞がれた道の境目になり、解除で戻る（両軍）", function()
+	local R1 = { ["Monzen-Chikurin"] = { [MIKATA] = { { x = -170, z = 230 } }, [TEKI] = { { x = -170, z = 230 } } } }
+	-- 敵の落石が味方の兵站線を切る。竹林は孤立し、門前から岩までが補給の側、その先が遮断の側
+	local mikata = zuOf(nil, { ["Monzen-Chikurin"] = { Mikatagun = true } }, nil, R1)
+	expect(kyotenAt(mikata, MIKATA, "Chikurin").kubun).toBe("Koritsu")
+	-- 岩は門前から道のりの 48 % の経由点。中点の仮置きなら補給の側になる 49 % も、岩の先
+	expect(at(mikata, MIKATA, HeitanSetsudan.michiTen(mikata, "Monzen", "Chikurin", 0.47) :: Point).setsudan).toBe(
+		false
+	)
+	expect(at(mikata, MIKATA, HeitanSetsudan.michiTen(mikata, "Monzen", "Chikurin", 0.49) :: Point).setsudan).toBe(true)
+	-- 味方の落石が敵の兵站線を切る。門前と竹林を敵が持ち、竹林の側が補給
+	local senryo = { Monzen = TEKI, Chikurin = TEKI }
+	local teki = zuOf(senryo, { ["Monzen-Chikurin"] = { Tekigun = true } }, nil, R1)
+	expect(kyotenAt(teki, TEKI, "Monzen").kubun).toBe("Koritsu")
+	expect(kyotenAt(teki, TEKI, "Chikurin").kubun).toBe("Hokyu")
+	expect(at(teki, TEKI, HeitanSetsudan.michiTen(teki, "Monzen", "Chikurin", 0.49) :: Point).setsudan).toBe(false)
+	expect(at(teki, TEKI, HeitanSetsudan.michiTen(teki, "Monzen", "Chikurin", 0.47) :: Point).setsudan).toBe(true)
+	-- 岩が消えると戻る
+	local kieta = zuOf(senryo)
+	expect(kyotenAt(kieta, TEKI, "Monzen").kubun).toBe("Hokyu")
+	expect(michiNaka(kieta, TEKI, "Monzen", "Chikurin").kubun).toBe("Hokyu")
+	expect(kyotenAt(zuOf(), MIKATA, "Chikurin").kubun).toBe("Hokyu")
 end)
+
+test("敵も占領で前線が動き、奪還で戻る", function()
+	-- 敵が竹林を取ると、門前までが通常で、越えると切断
+	local ato = zuOf({ Chikurin = TEKI })
+	expect(kyotenAt(ato, TEKI, "Chikurin").kubun).toBe("Hokyu")
+	expect(michiNaka(ato, TEKI, "Chikurin", "Monzen").kubun).toBe("Zensen")
+	expect(kyotenAt(ato, TEKI, "Monzen").kubun).toBe("Zensen")
+	expect(at(ato, TEKI, koetaChokugo(ato, "Monzen", "IgaHonjin")).setsudan).toBe(true)
+	-- 味方はふもとを取ると、敵の交差拠点どうしの道（ふもとと竹林の間に別の補給の道は無い）が切断
+	local fumoto = zuOf({ Fumoto = MIKATA })
+	expect(kyotenAt(fumoto, TEKI, "Fumoto").kubun).toBe("Zensen")
+	expect(kyotenAt(fumoto, TEKI, "Chikurin").kubun).toBe("Zensen")
+	expect(michiNaka(fumoto, TEKI, "Fumoto", "Chikurin").kubun).toBe("Oku")
+	-- 奪還で開始の分類に戻る
+	local modori = zuOf({ Chikurin = MIKATA, Fumoto = TEKI })
+	local kaishi = zuOf()
+	for _, item in Iga1Kari.HAICHI.tsunagari do
+		for _, gun in { MIKATA, TEKI } do
+			expect(michiNaka(modori, gun, item.a, item.b).kubun).toBe(michiNaka(kaishi, gun, item.a, item.b).kubun)
+		end
+	end
+end)
+
+test(
+	"道の一覧の順で判定が変わらない（占領と塞ぎと兵糧庫、両軍、地図の格子）",
+	function()
+		local R1 = { ["Monzen-Chikurin"] = { [MIKATA] = { { x = -170, z = 230 } } } }
+		for _, jotai: any in
+			{
+				{},
+				{ senryo = { Fumoto = MIKATA } },
+				{ senryo = { Monzen = TEKI } },
+				{ senryo = { Chufuku = MIKATA, Fumoto = MIKATA, Gakeshita = MIKATA } },
+				{ blocked = { ["Monzen-Chikurin"] = { Mikatagun = true } }, shogai = R1 },
+				{ senryo = { Kawakami = MIKATA, Kawabe = TEKI }, hyoroko = { Kawakami = true } },
+			}
+		do
+			local mae = zuOf(jotai.senryo, jotai.blocked, jotai.hyoroko, jotai.shogai)
+			local ato = zuOf(jotai.senryo, jotai.blocked, jotai.hyoroko, jotai.shogai, true)
+			for x = -420, 420, 21 do
+				for z = -820, 580, 21 do
+					for _, gun in { MIKATA, TEKI } do
+						local a, b = HeitanSetsudan.hanteiAt(mae, gun, x, z), HeitanSetsudan.hanteiAt(ato, gun, x, z)
+						expect(a.setsudan).toBe(b.setsudan)
+						expect(a.kubun).toBe(b.kubun)
+						expect(a.michi).toBe(b.michi)
+					end
+				end
+			end
+		end
+	end
+)
 
 test(
 	"本人の画面（18:25:58）。峠の中腹と崖上が敵軍のままなら、刃はその奥で切断、周りの敵は切断でない",

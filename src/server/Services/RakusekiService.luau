@@ -642,7 +642,12 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		nokosu = kekka.nokosu,
 		riyu = kekka.riyu,
 	}
-	HeitansenService.block(chiten.kyotenA, chiten.kyotenB, kouka.heitansen)
+	HeitansenService.block(
+		chiten.kyotenA,
+		chiten.kyotenB,
+		kouka.heitansen,
+		{ id = chiten.id, x = chiten.position.X, z = chiten.position.Z }
+	)
 	buildRocks(chiten, kouka, context.position)
 	-- 間に岩が来た交戦の組を、次の間隔を待たずに解く（#114 の PM判断 2026-10-24 15:45。岩越しに損害を与え合い続けない）。
 	-- 記録には岩が隔てて解いた組の数（1つ目の値）だけを書く
@@ -684,6 +689,7 @@ local function finish(effect: Hikei.Effect, reason: HikeiService.FinishReason)
 		local same = (other.kyotenA == entry.kyotenA and other.kyotenB == entry.kyotenB)
 			or (other.kyotenA == entry.kyotenB and other.kyotenB == entry.kyotenA)
 		if same and other.heitansenGun == entry.heitansenGun then
+			HeitansenService.removeShogai(entry.kyotenA, entry.kyotenB, entry.heitansenGun, chitenId)
 			return
 		end
 	end

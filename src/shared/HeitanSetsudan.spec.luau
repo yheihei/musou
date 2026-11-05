@@ -6,6 +6,7 @@ local HeitanSetsudan = require("./HeitanSetsudan")
 local Jonin = require("./Jonin")
 local Kosen = require("./Kosen")
 local Kotaisen = require("./Kotaisen")
+local ShihaiArea = require("./ShihaiArea")
 local Stats = require("./Stats")
 local Tanki = require("./Tanki")
 local testkit = require("@testkit")
@@ -34,9 +35,12 @@ local function zuOf(teigi: { Teigi }, tsunagari: { any }): HeitanSetsudan.Zu
 	local michi = {}
 	local tsuna = {}
 	for _, item in tsunagari do
-		-- { "A", "B" } か、通れない軍や経由点のある { a = "A", b = "B", blocked = ..., keiyuten = ... }
+		-- { "A", "B" } か、通れない軍や経由点や障害のある { a = "A", b = "B", blocked = ..., keiyuten = ..., shogai = ... }
 		local a, b = item.a or item[1], item.b or item[2]
-		table.insert(michi, { kyotenA = a, kyotenB = b, keiyuten = item.keiyuten or {}, blocked = item.blocked })
+		table.insert(
+			michi,
+			{ kyotenA = a, kyotenB = b, keiyuten = item.keiyuten or {}, blocked = item.blocked, shogai = item.shogai }
+		)
 		table.insert(tsuna, { kyotenA = a, kyotenB = b, blocked = item.blocked })
 	end
 	return HeitanSetsudan.zuOf(kyoten, michi, Heitansen.compute(jotai, tsuna))
@@ -240,51 +244,60 @@ test("自軍の孤立した拠点とそこへ着く道は切断で、0.8 は1度
 	expect(ids).toEqual({ "E1", "M2" })
 end)
 
-test("本陣から切れた兵糧庫は範囲の中だけ通常で、先へ補給を延ばさない", function()
-	local kyoten: { Teigi } = {
-		{ id = "H", gun = "Mikatagun", honjin = true, x = 0 },
-		{ id = "M", gun = "Mikatagun", x = 200 },
-		{ id = "E1", gun = "Tekigun", x = 400 },
-		{ id = "S", gun = "Mikatagun", x = 600, neverIsolated = true },
-		{ id = "E2", gun = "Tekigun", x = 800 },
-		{ id = "T", gun = "Tekigun", honjin = true, x = 1000 },
-	}
-	local zu = zuOf(kyoten, { { "H", "M" }, { "M", "E1" }, { "E1", "S" }, { "S", "E2" }, { "E2", "T" } })
-	local item = hantei(zu, "Mikatagun", 600)
-	expect(item.kubun).toBe("Hyoroko")
-	expect(item.setsudan).toBe(false)
-	expect(hantei(zu, "Mikatagun", 500).setsudan).toBe(true)
-	expect(hantei(zu, "Mikatagun", 700).setsudan).toBe(true)
-	-- 兵糧庫の隣の E2 は交差拠点にならない
-	expect(HeitanSetsudan.kubunOf(zu, "Mikatagun", "E2")).toBe("Oku")
-	expect(hantei(zu, "Mikatagun", 800).setsudan).toBe(true)
-	-- 孤立していないので孤立の一覧に入らない（一覧の E1 は、兵糧庫で本陣から切れた敵の拠点）
-	local ids = {}
-	for _, koritsu in HeitanSetsudan.koritsuOf(zu) do
-		table.insert(ids, koritsu.id)
+test(
+	"本陣から切れた兵糧庫は支配エリアの中だけ通常で、先へ補給を延ばさない",
+	function()
+		local kyoten: { Teigi } = {
+			{ id = "H", gun = "Mikatagun", honjin = true, x = 0 },
+			{ id = "M", gun = "Mikatagun", x = 200 },
+			{ id = "E1", gun = "Tekigun", x = 400 },
+			{ id = "S", gun = "Mikatagun", x = 600, neverIsolated = true },
+			{ id = "E2", gun = "Tekigun", x = 800 },
+			{ id = "T", gun = "Tekigun", honjin = true, x = 1000 },
+		}
+		local zu = zuOf(kyoten, { { "H", "M" }, { "M", "E1" }, { "E1", "S" }, { "S", "E2" }, { "E2", "T" } })
+		local item = hantei(zu, "Mikatagun", 600)
+		expect(item.kubun).toBe("Hyoroko")
+		expect(item.setsudan).toBe(false)
+		expect(hantei(zu, "Mikatagun", 500).setsudan).toBe(false)
+		expect(hantei(zu, "Mikatagun", 470).setsudan).toBe(true)
+		expect(hantei(zu, "Mikatagun", 710).setsudan).toBe(true)
+		-- 兵糧庫の隣の E2 は交差拠点にならない
+		expect(HeitanSetsudan.kubunOf(zu, "Mikatagun", "E2")).toBe("Oku")
+		expect(hantei(zu, "Mikatagun", 800).setsudan).toBe(true)
+		-- 孤立していないので孤立の一覧に入らない（一覧の E1 は、兵糧庫で本陣から切れた敵の拠点）
+		local ids = {}
+		for _, koritsu in HeitanSetsudan.koritsuOf(zu) do
+			table.insert(ids, koritsu.id)
+		end
+		expect(ids).toEqual({ "E1" })
 	end
-	expect(ids).toEqual({ "E1" })
-end)
+)
 
-test("通れない道は補給を通さず、道のりの中点で補給の側と先に分かれる", function()
-	local kyoten = retsu()
-	local zu = zuOf(kyoten, {
-		{ a = "H", b = "M", blocked = { Mikatagun = true } },
-		{ "M", "E1" },
-		{ "E1", "E2" },
-		{ "E2", "T" },
-	})
-	-- 落石で M が孤立
-	expect(hantei(zu, "Mikatagun", 200).kubun).toBe("Koritsu")
-	local gawa = hantei(zu, "Mikatagun", 90)
-	expect(gawa.setsudan).toBe(false)
-	expect(gawa.michi).toBe("H-M")
-	local saki = hantei(zu, "Mikatagun", 110)
-	expect(saki.setsudan).toBe(true)
-	expect(saki.michi).toBe("H-M")
-	-- 塞いだ軍には効かない。敵の側からは M が交差拠点で、そこへ着く道は通常のまま
-	expect(hantei(zu, "Tekigun", 300).setsudan).toBe(false)
-end)
+test(
+	"通れない道は補給を通さず、障害の位置が無ければ中点に仮置きして未確定と書く",
+	function()
+		local kyoten = retsu()
+		local zu = zuOf(kyoten, {
+			{ a = "H", b = "M", blocked = { Mikatagun = true } },
+			{ "M", "E1" },
+			{ "E1", "E2" },
+			{ "E2", "T" },
+		})
+		-- 落石で M が孤立
+		expect(hantei(zu, "Mikatagun", 200).kubun).toBe("Koritsu")
+		local gawa = hantei(zu, "Mikatagun", 90)
+		expect(gawa.setsudan).toBe(false)
+		expect(gawa.michi).toBe("H-M")
+		expect(string.find(gawa.riyu, "未確定", 1, true) ~= nil).toBe(true)
+		local saki = hantei(zu, "Mikatagun", 110)
+		expect(saki.setsudan).toBe(true)
+		expect(saki.michi).toBe("H-M")
+		expect(string.find(saki.riyu, "未確定", 1, true) ~= nil).toBe(true)
+		-- 塞いだ軍には効かない。敵の側からは M が交差拠点で、そこへ着く道は通常のまま
+		expect(hantei(zu, "Tekigun", 300).setsudan).toBe(false)
+	end
+)
 
 test("環のつながりは、片方を塞いでも迂回で補給のまま", function()
 	-- H-A-B-H の環
@@ -335,6 +348,325 @@ test(
 		expect(hantei(zu, "Mikatagun", 800).setsudan).toBe(true)
 	end
 )
+
+-- 両軍で同じ形を確かめる（PM判断 2026-11-05 20:08）。jigun は本陣が x = 0 の軍、aite はもう一方
+local function kaesu(list: { any }): { any }
+	local result = {}
+	for index = #list, 1, -1 do
+		table.insert(result, list[index])
+	end
+	return result
+end
+
+-- 道の一覧の順で判定が変わらないこと（格子の点すべて、両軍）
+local function junniYoranai(teigi: { Teigi }, tsunagari: { any })
+	local mae = zuOf(teigi, tsunagari)
+	local ato = zuOf(teigi, kaesu(tsunagari))
+	for _, gun: any in { "Mikatagun", "Tekigun" } do
+		for x = -40, 1040, 13 do
+			for z = -260, 260, 13 do
+				local a, b = hantei(mae, gun, x, z), hantei(ato, gun, x, z)
+				expect(a.setsudan).toBe(b.setsudan)
+				expect(a.kubun).toBe(b.kubun)
+				expect(a.michi).toBe(b.michi)
+				expect(a.kyoten).toBe(b.kyoten)
+			end
+		end
+	end
+end
+
+for _, pair in { { "Mikatagun", "Tekigun" }, { "Tekigun", "Mikatagun" } } do
+	local jigun: any, aite: any = pair[1], pair[2]
+	local function eda(): { Teigi }
+		return {
+			{ id = "H", gun = jigun, honjin = true, x = 0 },
+			{ id = "M", gun = jigun, x = 200 },
+			{ id = "E1", gun = aite, x = 400, z = -200 },
+			{ id = "E2", gun = aite, x = 400, z = 200 },
+			{ id = "D1", gun = aite, x = 600, z = -200 },
+			{ id = "D2", gun = aite, x = 600, z = 200 },
+			{ id = "T", gun = aite, honjin = true, x = 800 },
+		}
+	end
+	local EDA_MICHI =
+		{ { "H", "M" }, { "M", "E1" }, { "M", "E2" }, { "E1", "D1" }, { "E2", "D2" }, { "D1", "T" }, { "D2", "T" } }
+
+	test(`{jigun}。各枝の前線の前・拠点の中・縁・出口の直後`, function()
+		local zu = zuOf(eda(), EDA_MICHI)
+		for _, z in { -200, 200 } do
+			local mae = hantei(zu, jigun, 300, z / 2)
+			expect(mae.kubun).toBe("Zensen")
+			expect(mae.setsudan).toBe(false)
+			local naka = hantei(zu, jigun, 400, z)
+			expect(naka.kubun).toBe("Zensen")
+			expect(naka.setsudan).toBe(false)
+			-- 縁までが範囲
+			expect(hantei(zu, jigun, 420, z).kyoten ~= nil).toBe(true)
+			expect(hantei(zu, jigun, 420, z).setsudan).toBe(false)
+			-- 出た直後から切断
+			local deguchi = hantei(zu, jigun, 421, z)
+			expect(deguchi.kubun).toBe("Oku")
+			expect(deguchi.setsudan).toBe(true)
+			expect(hantei(zu, jigun, 600, z).kubun).toBe("Oku")
+		end
+		-- 相手から見ると M が交差拠点。H の側へ越えると切断
+		expect(hantei(zu, aite, 300, 100).setsudan).toBe(false)
+		expect(hantei(zu, aite, 200).kubun).toBe("Zensen")
+		expect(hantei(zu, aite, 179).setsudan).toBe(true)
+		expect(hantei(zu, aite, 0).kubun).toBe("Oku")
+	end)
+
+	test(`{jigun}。占領で枝の前線が動き、奪還で全部戻る`, function()
+		local kyoten = eda()
+		local mae = zuOf(kyoten, EDA_MICHI)
+		kyoten[3].gun = jigun
+		local ato = zuOf(kyoten, EDA_MICHI)
+		expect(HeitanSetsudan.kubunOf(ato, jigun, "E1")).toBe("Hokyu")
+		expect(HeitanSetsudan.kubunOf(ato, jigun, "D1")).toBe("Zensen")
+		expect(hantei(ato, jigun, 500, -200).setsudan).toBe(false)
+		expect(hantei(ato, jigun, 621, -200).setsudan).toBe(true)
+		-- ほかの枝はそのまま
+		expect(hantei(ato, jigun, 500, 200).setsudan).toBe(true)
+		-- 相手は取られた拠点を越えると切断
+		expect(HeitanSetsudan.kubunOf(ato, aite, "E1")).toBe("Zensen")
+		expect(hantei(ato, aite, 300, -100).setsudan).toBe(true)
+		kyoten[3].gun = aite
+		local modori = zuOf(kyoten, EDA_MICHI)
+		for x = -40, 840, 17 do
+			for _, z in { -200, 0, 200 } do
+				expect(hantei(modori, jigun, x, z).setsudan).toBe(hantei(mae, jigun, x, z).setsudan)
+				expect(hantei(modori, aite, x, z).kubun).toBe(hantei(mae, aite, x, z).kubun)
+			end
+		end
+	end)
+
+	test(
+		`{jigun}。交差拠点どうしの道は切断で、別の補給済みの道が通る場所は通常`,
+		function()
+			local kyoten: { Teigi } = {
+				{ id = "H", gun = jigun, honjin = true, x = 0 },
+				{ id = "M", gun = jigun, x = 200 },
+				{ id = "E1", gun = aite, x = 400, z = -200 },
+				{ id = "E2", gun = aite, x = 400, z = 200 },
+				{ id = "E3", gun = aite, x = 600 },
+				{ id = "T", gun = aite, honjin = true, x = 1000 },
+			}
+			local tsunagari = {
+				{ "H", "M" },
+				{ "M", "E1" },
+				{ "M", "E2" },
+				{ "M", "E3" },
+				{ "E1", "E2" },
+				{ "E1", "T" },
+				{ "E2", "T" },
+				{ "E3", "T" },
+			}
+			local zu = zuOf(kyoten, tsunagari)
+			-- 交差拠点どうしの道
+			local hanare = hantei(zu, jigun, 400, 100)
+			expect(hanare.michi).toBe("E1-E2")
+			expect(hanare.setsudan).toBe(true)
+			expect(hanare.kubun).toBe("Oku")
+			-- M-E3 の道（補給の拠点から交差拠点へ）と重なる点と、通れる幅の中は通常。幅の外は切断
+			local haba = Config.MichiShoheki.MichiHaba / 2
+			for _, item in { { x = 400, z = 0 }, { x = 400, z = haba }, { x = 400, z = -haba } } do
+				local kasanari = hantei(zu, jigun, item.x, item.z)
+				expect(kasanari.michi).toBe("M-E3")
+				expect(kasanari.setsudan).toBe(false)
+			end
+			expect(hantei(zu, jigun, 400, haba + 1).setsudan).toBe(true)
+			-- 拠点の出口の直後は、手前の道の端（拠点の中心）に近くても切断のまま
+			expect(hantei(zu, jigun, 621).setsudan).toBe(true)
+			junniYoranai(kyoten, tsunagari)
+		end
+	)
+
+	test(`{jigun}。無所属は非自軍で、補給を通さず、同じ前線の決まりになる`, function()
+		local kyoten: { Teigi } = {
+			{ id = "H", gun = jigun, honjin = true, x = 0 },
+			{ id = "N", gun = nil, x = 200 },
+			{ id = "M2", gun = jigun, x = 400 },
+			{ id = "E", gun = aite, x = 600 },
+			{ id = "T", gun = aite, honjin = true, x = 800 },
+		}
+		local tsunagari = { { "H", "N" }, { "N", "M2" }, { "M2", "E" }, { "E", "T" } }
+		local zu = zuOf(kyoten, tsunagari)
+		expect(HeitanSetsudan.kubunOf(zu, jigun, "N")).toBe("Zensen")
+		expect(hantei(zu, jigun, 100).setsudan).toBe(false)
+		expect(hantei(zu, jigun, 200).setsudan).toBe(false)
+		-- 無所属を越えると、自軍の拠点でも補給でない
+		expect(HeitanSetsudan.kubunOf(zu, jigun, "M2")).toBe("Koritsu")
+		expect(hantei(zu, jigun, 300).setsudan).toBe(true)
+		-- 相手からは M2 が交差拠点で、無所属はその先
+		expect(HeitanSetsudan.kubunOf(zu, aite, "M2")).toBe("Zensen")
+		expect(HeitanSetsudan.kubunOf(zu, aite, "N")).toBe("Oku")
+		expect(hantei(zu, aite, 200).setsudan).toBe(true)
+		junniYoranai(kyoten, tsunagari)
+	end)
+
+	test(
+		`{jigun}。切れた兵糧庫の保護は支配エリアの円と同じで、半径を変えず、外は切断`,
+		function()
+			local function teigi(): { Teigi }
+				return {
+					{ id = "H", gun = jigun, honjin = true, x = 0 },
+					{ id = "M", gun = jigun, x = 200 },
+					{ id = "E1", gun = aite, x = 400 },
+					{ id = "S", gun = jigun, x = 600, neverIsolated = true },
+					{ id = "E2", gun = aite, x = 800 },
+					{ id = "T", gun = aite, honjin = true, x = 1000 },
+				}
+			end
+			local tsunagari = { { "H", "M" }, { "M", "E1" }, { "E1", "S" }, { "S", "E2" }, { "E2", "T" } }
+			local zu = zuOf(teigi(), tsunagari)
+			local radius = Config.ShihaiArea.Radius
+			-- 範囲の中は拠点の表、円の中の道は保護、円の縁まで
+			expect(hantei(zu, jigun, 600).kyoten).toBe("S")
+			expect(hantei(zu, jigun, 600 - radius).setsudan).toBe(false)
+			expect(hantei(zu, jigun, 600 - radius).kubun).toBe("Hyoroko")
+			-- 円の外の奥の道は切断
+			expect(hantei(zu, jigun, 600 - radius - 1).setsudan).toBe(true)
+			expect(hantei(zu, jigun, 600 - radius - 1).kubun).toBe("Oku")
+			-- E2 の円が近い側は相手の支配エリアで、保護しない
+			expect(hantei(zu, jigun, 690).setsudan).toBe(false)
+			expect(hantei(zu, jigun, 710).setsudan).toBe(true)
+			-- 判定と表示（ミニマップの円と 1.2 の持ち主）が一致する
+			local sources = ShihaiArea.sourcesOf({
+				{ id = "H", gun = jigun, x = 0, z = 0, connected = true },
+				{ id = "M", gun = jigun, x = 200, z = 0, connected = true },
+				{ id = "S", gun = jigun, x = 600, z = 0, connected = true },
+				{ id = "E2", gun = aite, x = 800, z = 0, connected = true },
+				{ id = "T", gun = aite, x = 1000, z = 0, connected = true },
+			})
+			for x = 421, 779, 3 do
+				local ichi = hantei(zu, jigun, x)
+				expect(ichi.setsudan).toBe(ShihaiArea.gunAt(sources, x, 0) ~= jigun)
+			end
+			-- 円の中の相手の視点は変わらない（相手の孤立した E1 に着く道）
+			expect(hantei(zu, aite, 500).setsudan).toBe(true)
+			-- 0.8 は1度だけ
+			for _, modifier in HeitanSetsudan.modifiersOf(hantei(zu, jigun, 470).setsudan) do
+				expect(modifier.multiply).toBe(0.8)
+			end
+			expect(#HeitanSetsudan.modifiersOf(hantei(zu, jigun, 500).setsudan)).toBe(0)
+			-- 兵糧庫を取られると保護も消える
+			local kyoten = teigi()
+			kyoten[4].gun = aite
+			kyoten[4].neverIsolated = nil
+			local torareta = zuOf(kyoten, tsunagari)
+			expect(hantei(torareta, jigun, 500).setsudan).toBe(true)
+			-- 本陣へつながると保護でなく補給
+			local kyoten2 = teigi()
+			kyoten2[3].gun = jigun
+			local tsunagatta = zuOf(kyoten2, tsunagari)
+			expect(HeitanSetsudan.kubunOf(tsunagatta, jigun, "S")).toBe("Hokyu")
+			junniYoranai(teigi(), tsunagari)
+		end
+	)
+
+	test(`{jigun}。塞がれた道の境目は障害の位置で、追加と解除で動く`, function()
+		local function teigi(): { Teigi }
+			return {
+				{ id = "H", gun = jigun, honjin = true, x = 0 },
+				{ id = "M", gun = jigun, x = 200 },
+				{ id = "E", gun = aite, x = 400 },
+				{ id = "T", gun = aite, honjin = true, x = 600 },
+			}
+		end
+		local function zuWith(points: { any }?, blocked: boolean): HeitanSetsudan.Zu
+			return zuOf(teigi(), {
+				{
+					a = "H",
+					b = "M",
+					blocked = if blocked then { [jigun] = true } else nil,
+					shogai = if points then { [jigun] = points } else nil,
+				},
+				{ "M", "E" },
+				{ "E", "T" },
+			})
+		end
+		local ato = zuWith({ { x = 60, z = 0 } }, true)
+		expect(hantei(ato, jigun, 59).kubun).toBe("Hokyu")
+		expect(hantei(ato, jigun, 61).kubun).toBe("Oku")
+		expect(hantei(ato, jigun, 100).setsudan).toBe(true)
+		expect(string.find(hantei(ato, jigun, 59).riyu, "未確定", 1, true)).toBe(nil)
+		expect(HeitanSetsudan.kubunOf(ato, jigun, "M")).toBe("Koritsu")
+		-- 障害を2つ置くと補給の側から見て最初の障害まで。手前を外すと奥まで補給の側
+		local futatsu = zuWith({ { x = 140, z = 0 }, { x = 60, z = 0 } }, true)
+		expect(hantei(futatsu, jigun, 61).setsudan).toBe(true)
+		local oku = zuWith({ { x = 140, z = 0 } }, true)
+		expect(hantei(oku, jigun, 61).setsudan).toBe(false)
+		expect(hantei(oku, jigun, 139).setsudan).toBe(false)
+		expect(hantei(oku, jigun, 141).setsudan).toBe(true)
+		-- 解除で全部戻る
+		local kaijo = zuWith(nil, false)
+		expect(HeitanSetsudan.kubunOf(kaijo, jigun, "M")).toBe("Hokyu")
+		expect(hantei(kaijo, jigun, 100).kubun).toBe("Hokyu")
+		-- 道の向きが逆（補給が kyotenB）でも、補給の側から見て最初の障害
+		local gyaku = zuOf(teigi(), {
+			{
+				a = "M",
+				b = "H",
+				blocked = { [jigun] = true },
+				shogai = { [jigun] = { { x = 60, z = 0 }, { x = 140, z = 0 } } },
+			},
+			{ "M", "E" },
+			{ "E", "T" },
+		})
+		expect(hantei(gyaku, jigun, 59).setsudan).toBe(false)
+		expect(hantei(gyaku, jigun, 61).setsudan).toBe(true)
+		-- 塞いだ軍（相手）の見方は障害で変わらない
+		expect(hantei(ato, aite, 300).setsudan).toBe(hantei(kaijo, aite, 300).setsudan)
+		expect(hantei(ato, aite, 100).kubun).toBe(hantei(kaijo, aite, 100).kubun)
+	end)
+end
+
+test("オーラの帯は頭頂まで、粒は顔より下から出て、頭より上へ上がらない", function()
+	local p = Config.HeitanSetsudan
+	for _, ashi in { 2.5, 3 } do
+		for _, atama in { 3.85, 4, 5, 5.5, 7, 9, 12 } do
+			local kei = HeitanSetsudan.auraKeiOf(atama, ashi)
+			-- 帯の上端は頭頂を越えない。下端は足の裏
+			expect(kei.ueY <= atama - ashi).toBe(true)
+			expect(kei.shitaY).toBe(-ashi)
+			-- 粒の上の端は頭頂より下で、足の裏より上から出る
+			local saijo = HeitanSetsudan.tsubuSaijoOf(kei)
+			expect(saijo < kei.ueY).toBe(true)
+			expect(kei.tsubuY > kei.shitaY).toBe(true)
+			expect(near(saijo, kei.tsubuY + p.TsubuSize / 2)).toBe(true)
+		end
+	end
+	-- 下向きからの傾きが 90 度に届くと上がるので、値はその手前
+	expect(p.TsubuSpread < 90).toBe(true)
+	local kei = HeitanSetsudan.auraKeiOf(5, 3)
+	local yokomuki = table.clone(p)
+	yokomuki.TsubuSpread = 120
+	expect(HeitanSetsudan.tsubuSaijoOf(kei, yokomuki) > HeitanSetsudan.tsubuSaijoOf(kei)).toBe(true)
+	-- 全高 5 の体で、顔（目の高さ 3.54〜4.07）は頭頂から KaoWariai の範囲に入り、粒はその下から出る
+	expect(5 * (1 - p.KaoWariai) <= 3.54).toBe(true)
+	expect(kei.tsubuY + 3 <= 3.54).toBe(true)
+end)
+
+test("オーラの帯の透明度は頭頂で消え、顔の間は薄い", function()
+	local p = Config.HeitanSetsudan
+	for _, oresen in { p.ObiTomeiShuyaku, p.ObiTomeiGenin } do
+		expect(oresen[1][1]).toBe(0)
+		expect(oresen[1][2]).toBe(1)
+		expect(oresen[#oresen][1]).toBe(1)
+		local kao = 0
+		for index, ten in oresen do
+			if index > 1 then
+				expect(ten[1] > oresen[index - 1][1]).toBe(true)
+			end
+			if ten[1] <= p.KaoWariai then
+				expect(ten[2] >= 0.85).toBe(true)
+				kao = ten[1]
+			end
+		end
+		-- 顔の下の端に折れ目があり、そこまで濃くならない
+		expect(kao).toBe(p.KaoWariai)
+	end
+end)
 
 test("経由点のある道は、道筋に沿って点を返し、向きはどちらでもよい", function()
 	local kyoten: { Teigi } = {

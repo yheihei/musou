@@ -4,11 +4,17 @@
 -- 下忍の全員）を読み、自分の画面にだけ全身のくすんだ青灰のオーラを出す。判定と能力値はサーバーだけが決め、ここは見た目だけ。文字は出さない。
 --
 -- 軽いものを全員に、重いものを主役に重ねる（密集で全員を重い粒で覆わない）
--- - 流れ落ちる帯（Beam）は全員。カメラへ向く1枚を頭の上から足元へ張り、柔らかい模様を下へ流して「力が抜ける」動きにする。動きはエンジンが流し、
+-- - 流れ落ちる帯（Beam）は全員。カメラへ向く1枚を頭頂から足元へ張り、柔らかい模様を下へ流して「力が抜ける」動きにする。動きはエンジンが流し、
 --   Lua は毎フレーム触らない。帯はカメラへ寄せて体の手前にも薄く重ねる（中心の面のままだと体に隠れて頭の上の煙にしか見えなかった。2026-11-05 の画面）
 -- - 全身の縁取りと薄い色（Highlight）は枠の数まで（Config.luau の HeitanSetsudan 節の HikariMax。Roblox の同時数の上限 31 のうち、将の予兆・
 --   鬼神化・構え・当たりの光の分を残す）。自分、ほかのプレイヤー、将、カメラに近い下忍の順に渡す（HeitanSetsudan.hikariSentaku）
 -- - 下へ落ちる粒は主役（プレイヤーと将）だけ
+--
+-- 頭より上に煙を立てない（PM判断 2026-11-05 21:22「頭上の煙だけ除去、全身オーラは維持」）。形は HeitanSetsudan.auraKeiOf、値は Config.luau
+-- - 帯の上端は頭頂で、上へ余白を足さない。高さは武器を含めない体で測る（骨の体は char1 の大きさ、R15 の体は頭の部品の上の面。Model の
+--   大きさは持ち上げた武器まで入る）。帯は頭頂で消え、顔の間は薄い
+-- - 粒はあごの下の1点から出す。出た瞬間は見えない（同じ点に集まる粒が溜まりに見えない）。体に付いて動く（置いていくと、走って
+--   カメラへ向かう間と落ちる間に、残った粒が頭の上に見える）
 --
 -- 読ませるものを隠さない
 -- - 体に別の光（将の予兆・構え・鬼神化・当たり。どれも体の Model の直下の Highlight）が付いている間は、縁取りを止めてそちらを見せる。帯と粒は残す
@@ -18,6 +24,7 @@
 -- - タグが外れたら（区域の外・復旧・戦闘の外・倒れた個体）すぐ消す
 -- - タグは読み込みから外れて戻っても付いたまま。体が読み込まれていなければ待ち、読み込みから外れた部品の分は作り直す
 -- - 帯と粒の部品は体の HumanoidRootPart の下に、光は自分のフォルダに置く（サーバーへは複製しない）
+-- - 体の部品（char1 か頭）が読み込まれるまでは作らない
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -27,6 +34,7 @@ local RunService = game:GetService("RunService")
 local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Config = require(ReplicatedStorage.Shared.Config)
 local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
+local Karada = require(ReplicatedStorage.Shared.Karada)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -38,54 +46,44 @@ local player = Players.LocalPlayer
 -- 体の見回りの間隔（秒）。タグの付け外しの次のフレームにも見回る
 local MIMAWARI_BYO = 0.2
 
--- 体の高さの範囲（スタッド）。武器の持ち上げや読み込みの途中で極端な値にならないように
-local TAKASA_MIN = 4
-local TAKASA_MAX = 9
-
 -- 全身の縁取りと薄い色
 local HIKARI_IRO = Color3.fromRGB(84, 100, 150)
 local HIKARI_FUCHI_IRO = Color3.fromRGB(178, 192, 235)
 local HIKARI_TOMEI = 0.45
 local HIKARI_FUCHI_TOMEI = 0
 
--- 流れ落ちる帯。幅は体の高さに掛ける割合。頭の上へ少し伸ばす
+-- 流れ落ちる帯。形と透明度は Config.luau
 local OBI_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
 local OBI_IRO = ColorSequence.new(Color3.fromRGB(150, 165, 215))
-local OBI_HABA_UE = 1
-local OBI_HABA_SHITA = 0.8
-local OBI_UE_YOYU = 0.6
 -- 模様を1つ置く長さ（スタッド）と、流す速さ（正で Attachment0 の頭から Attachment1 の足元へ）
 local OBI_MOYO = 2.2
 local OBI_HAYASA = 0.9
 local OBI_HIKARI = 0.25
--- 頭と足元へ向けて薄くする
-local OBI_TOMEI_SHUYAKU = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 1),
-	NumberSequenceKeypoint.new(0.2, 0.6),
-	NumberSequenceKeypoint.new(0.85, 0.6),
-	NumberSequenceKeypoint.new(1, 0.95),
-})
-local OBI_TOMEI_GENIN = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.9),
-	NumberSequenceKeypoint.new(0.2, 0.55),
-	NumberSequenceKeypoint.new(0.8, 0.6),
-	NumberSequenceKeypoint.new(1, 0.95),
-})
+local function tomeiOf(oresen: { { number } }): NumberSequence
+	local keypoints = {}
+	for _, ten in oresen do
+		table.insert(keypoints, NumberSequenceKeypoint.new(ten[1], ten[2]))
+	end
+	return NumberSequence.new(keypoints)
+end
+local OBI_TOMEI_SHUYAKU = tomeiOf(Config.HeitanSetsudan.ObiTomeiShuyaku)
+local OBI_TOMEI_GENIN = tomeiOf(Config.HeitanSetsudan.ObiTomeiGenin)
 -- 帯と粒をカメラへ寄せる量（スタッド）
 local OBI_MAE_SHUYAKU = 3
 local OBI_MAE_GENIN = 1
 
--- 下へ落ちる粒（主役だけ）。頭の上から出し、体の周りを足元まで落とす
+-- 下へ落ちる粒（主役だけ）。あごの下から出し、体の周りを足元まで落とす。出た瞬間は見えない
 local TSUBU_TEXTURE = OBI_TEXTURE
-local TSUBU_RATE = 24
-local TSUBU_LIFETIME = NumberRange.new(0.8, 1.2)
-local TSUBU_SPEED = NumberRange.new(2.5, 4.5)
-local TSUBU_SPREAD = Vector2.new(35, 35)
-local TSUBU_GRAVITY = Vector3.new(0, -3, 0)
-local TSUBU_SIZE = NumberSequence.new(0.6, 0.2)
+local TSUBU_RATE = 18
+local TSUBU_LIFETIME = NumberRange.new(Config.HeitanSetsudan.TsubuLifeMin, Config.HeitanSetsudan.TsubuLifeMax)
+local TSUBU_SPEED = NumberRange.new(Config.HeitanSetsudan.TsubuSpeedMin, Config.HeitanSetsudan.TsubuSpeedMax)
+local TSUBU_SPREAD = Vector2.new(Config.HeitanSetsudan.TsubuSpread, Config.HeitanSetsudan.TsubuSpread)
+local TSUBU_GRAVITY = Vector3.new(0, -Config.HeitanSetsudan.TsubuGravity, 0)
+local TSUBU_SIZE = NumberSequence.new(Config.HeitanSetsudan.TsubuSize, 0.2)
 local TSUBU_TRANSPARENCY = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.1),
-	NumberSequenceKeypoint.new(0.7, 0.2),
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.2, 0.35),
+	NumberSequenceKeypoint.new(0.7, 0.45),
 	NumberSequenceKeypoint.new(1, 1),
 })
 local TSUBU_IRO = ColorSequence.new(Color3.fromRGB(165, 180, 230))
@@ -97,10 +95,12 @@ type Hyoji = {
 	humanoid: Humanoid,
 	-- 光の枠の順（HeitanSetsudan.JUNI）
 	juni: number,
-	-- 頭の上と足元の Attachment。帯と粒は頭の上の Attachment の下に置く
+	-- 頭頂と足元の Attachment。帯は頭頂の Attachment の下に置く
 	ue: Attachment,
 	shita: Attachment,
 	obi: Beam,
+	-- 粒の出る点の Attachment と粒（主役だけ）
+	kuchi: Attachment?,
 	tsubu: ParticleEmitter?,
 	-- 渡している光。枠から外れていれば無い
 	hikari: Highlight?,
@@ -152,6 +152,10 @@ local function kesu(item: Hyoji)
 	hikariWoKaesu(item)
 	item.ue:Destroy()
 	item.shita:Destroy()
+	local kuchi = item.kuchi
+	if kuchi then
+		kuchi:Destroy()
+	end
 end
 
 local function juniOf(model: Model): number
@@ -168,20 +172,31 @@ local function juniOf(model: Model): number
 	return HeitanSetsudan.JUNI.Sho
 end
 
-local function tsukuru(model: Model, root: BasePart, humanoid: Humanoid): Hyoji
-	-- 足の裏の HumanoidRootPart の中心からの深さ
-	local ashi = root.Size.Y / 2 + humanoid.HipHeight
-	local takasa = math.clamp(model:GetExtentsSize().Y, TAKASA_MIN, TAKASA_MAX)
+-- 足の裏から頭頂までの高さ（武器を含めない）。ashi は足の裏の HumanoidRootPart の中心からの深さ。体の部品がまだ無ければ nil
+local function atamaOf(model: Model, root: BasePart, ashi: number): number?
+	local hone = model:FindFirstChild(Karada.PART)
+	if hone and hone:IsA("BasePart") then
+		return hone.Size.Y
+	end
+	local head = model:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		return ashi + root.CFrame:PointToObjectSpace(head.Position).Y + head.Size.Y / 2
+	end
+	return nil
+end
+
+local function tsukuru(model: Model, root: BasePart, humanoid: Humanoid, ashi: number, atama: number): Hyoji
+	local kei = HeitanSetsudan.auraKeiOf(atama, ashi)
 	local juni = juniOf(model)
 	local isGenin = juni == HeitanSetsudan.JUNI.Genin
 
 	local ue = Instance.new("Attachment")
 	ue.Name = "HeitanSetsudanUe"
-	ue.Position = Vector3.new(0, takasa - ashi + OBI_UE_YOYU, 0)
+	ue.Position = Vector3.new(0, kei.ueY, 0)
 	ue.Parent = root
 	local shita = Instance.new("Attachment")
 	shita.Name = "HeitanSetsudanShita"
-	shita.Position = Vector3.new(0, -ashi, 0)
+	shita.Position = Vector3.new(0, kei.shitaY, 0)
 	shita.Parent = root
 
 	local obi = Instance.new("Beam")
@@ -190,8 +205,8 @@ local function tsukuru(model: Model, root: BasePart, humanoid: Humanoid): Hyoji
 	obi.Attachment1 = shita
 	obi.FaceCamera = true
 	obi.Segments = 1
-	obi.Width0 = takasa * OBI_HABA_UE
-	obi.Width1 = takasa * OBI_HABA_SHITA
+	obi.Width0 = kei.habaUe
+	obi.Width1 = kei.habaShita
 	obi.Texture = OBI_TEXTURE
 	obi.TextureMode = Enum.TextureMode.Wrap
 	obi.TextureLength = OBI_MOYO
@@ -204,8 +219,14 @@ local function tsukuru(model: Model, root: BasePart, humanoid: Humanoid): Hyoji
 	obi.Enabled = false
 	obi.Parent = ue
 
+	local kuchi: Attachment? = nil
 	local tsubu: ParticleEmitter? = nil
 	if not isGenin then
+		local deguchi = Instance.new("Attachment")
+		deguchi.Name = "HeitanSetsudanKuchi"
+		deguchi.Position = Vector3.new(0, kei.tsubuY, 0)
+		deguchi.Parent = root
+		kuchi = deguchi
 		local emitter = Instance.new("ParticleEmitter")
 		emitter.Name = "HeitanSetsudanTsubu"
 		emitter.Texture = TSUBU_TEXTURE
@@ -221,8 +242,9 @@ local function tsukuru(model: Model, root: BasePart, humanoid: Humanoid): Hyoji
 		emitter.LightEmission = OBI_HIKARI
 		emitter.ZOffset = OBI_MAE_SHUYAKU
 		emitter.LightInfluence = 0
+		emitter.LockedToPart = true
 		emitter.Enabled = false
-		emitter.Parent = ue
+		emitter.Parent = deguchi
 		tsubu = emitter
 	end
 
@@ -234,6 +256,7 @@ local function tsukuru(model: Model, root: BasePart, humanoid: Humanoid): Hyoji
 		ue = ue,
 		shita = shita,
 		obi = obi,
+		kuchi = kuchi,
 		tsubu = tsubu,
 		hikari = nil,
 	}
@@ -250,7 +273,12 @@ local function dekireba(instance: Instance): Hyoji | false
 	if not root or not root:IsA("BasePart") or not humanoid then
 		return false
 	end
-	return tsukuru(model, root, humanoid)
+	local ashi = root.Size.Y / 2 + humanoid.HipHeight
+	local atama = atamaOf(model, root, ashi)
+	if not atama then
+		return false
+	end
+	return tsukuru(model, root, humanoid, ashi, atama)
 end
 
 local function hazusu(instance: Instance)
