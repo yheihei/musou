@@ -451,5 +451,12 @@ test(
 		if string.find(string.sub(appearance, applyStart :: number), "setNameTagText", 1, true) then
 			error("Appearance.applyToCharacter が名札の文を替えている")
 		end
+		-- ロビーの体だけプレイヤーの名前にする（戦場へ出した体はキャラクターの表示名のまま。#77）
+		local playerService = sourceOf("src/server/Services/PlayerService.luau")
+		local lobbyName =
+			string.find(playerService, "Appearance.setNameTagText(character, player.DisplayName)", 1, true)
+		expect(lobbyName ~= nil).toBe(true)
+		expect(string.find(playerService, "if not onField[player] then", 1, true) ~= nil).toBe(true)
+		expect(string.find(playerService, "onField[player] = true", 1, true) ~= nil).toBe(true)
 	end
 )

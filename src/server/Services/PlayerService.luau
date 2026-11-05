@@ -68,6 +68,8 @@ local SPAWN_FACING_ATTRIBUTE = "SpawnFacing"
 local appliedCharacterIds: { [Player]: string } = {}
 -- spawnAt か spawnInLobby で出現し直している最中の人
 local spawning: { [Player]: boolean } = {}
+-- 最後の出現が戦場だった人。それ以外の体はロビーにいるので、名札に誰かを出す（#77）
+local onField: { [Player]: boolean } = {}
 -- 出現し直すたびに増やす番号。読み込み・骨の体の組み上がり・ほかの人の LoadCharacter を待つ間に後から出現し直しが
 -- 始まったら、古い方は途中でやめる
 local spawnTokens: { [Player]: number } = {}
@@ -305,6 +307,7 @@ local function spawnAtNow(
 		appliedCharacterIds[player] = characterId
 		player:SetAttribute("CharacterId", characterId)
 	end
+	onField[player] = true
 	local loaded, loadError = pcall(function()
 		loadCharacter(player, token)
 	end)
@@ -375,6 +378,7 @@ function PlayerService.spawnInLobby(player: Player)
 		return
 	end
 	local token = beginSpawn(player)
+	onField[player] = nil
 	local ok, err = pcall(function()
 		loadCharacter(player, token)
 	end)
@@ -433,7 +437,13 @@ local function onCharacterAdded(player: Player, character: Model)
 	humanoid.Health = stats.MaxHealth
 	local characterId = PlayerService.getCharacterId(player)
 	appliedCharacterIds[player] = characterId
-	task.spawn(Appearance.applyToCharacter, character, characterId)
+	task.spawn(function()
+		Appearance.applyToCharacter(character, characterId)
+		-- ロビーでは全員が同じ体のことがあるので、キャラクターの名前では誰か読めない（#77）
+		if not onField[player] then
+			Appearance.setNameTagText(character, player.DisplayName)
+		end
+	end)
 end
 
 local function onPlayerAdded(player: Player)
@@ -626,6 +636,7 @@ function PlayerService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		appliedCharacterIds[player] = nil
 		spawning[player] = nil
+		onField[player] = nil
 		spawnTokens[player] = nil
 		downSince[player] = nil
 	end)
