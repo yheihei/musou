@@ -549,7 +549,9 @@ end
 -- 画面の大きさから配置を決めてボタンを置き、配置を返す。sumaho（スマホの小さい画面）なら、配置に詳細の2段を置かない。
 -- tablet（タブレット）なら、配置に詳細の2段を置かず、秘計の枚を小さい枚にする
 local function applyLayout(sumaho: boolean, tablet: boolean): TouchLayout.Layout
-	local size = screen.AbsoluteSize
+	-- 窓口の SetScreenSize の仮の大きさがあれば、その大きさの倍率と配置にする（Studio で狭い画面を確かめる用。#178）
+	local giji = player:GetAttribute(SmallScreen.SIZE_ATTRIBUTE)
+	local size = if typeof(giji) == "Vector2" then giji else screen.AbsoluteSize
 	local layout = TouchLayout.compute(size.X, size.Y, nil, sumaho, tablet)
 	ougiMode = if layout.tabletBotan then "Tap" else "Oshi"
 	local p = Config.TouchControls
@@ -800,6 +802,7 @@ function TouchControlsController.start()
 		end
 	end
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
+	player:GetAttributeChangedSignal(SmallScreen.SIZE_ATTRIBUTE):Connect(refresh)
 
 	-- 指を離した通知を、ボタンの見張りとは別にも受け、押したままにならないようにする
 	UserInputService.TouchEnded:Connect(function(input)

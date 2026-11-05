@@ -11,8 +11,10 @@
 -- - 1行目に体力の長いゲージと数、2行目に奥義の細いゲージとストックの丸。行の箱（ROW_HEIGHT）は上下の余白（WakuTate）の内に
 --   置く。見出し（体力・奥義）は左の余白から、ゲージは見出しの右に Kumi あけ、体力の数の欄とストックの丸は右の余白（migi）に
 --   右端をそろえ、ゲージは数の欄の左に Retsu あけて止める（#178）
+-- - タッチの配置で縮めると、読める下限を下回る見出しと「/ 上限」を出さず、体力の数を下限まで大きくする（hyojiOf。#178）
 -- - 地は数とストックの丸の後ろでも薄れきらない濃さを残す（obiKoisaOf。明るい地面の上でも読めるように）
 
+local Config = require("./Config")
 local HudKankaku = require("./HudKankaku")
 
 export type Rect = {
@@ -35,6 +37,18 @@ export type Narabi = {
 	migi: number,
 }
 
+-- 枠を倍率で縮めたときの中の出し方（hyojiOf）
+export type Hyoji = {
+	-- 体力の数の文字の大きさと、数の欄の高さ（枠の中のピクセル。倍率を掛ける前）
+	suuSize: number,
+	suuHeight: number,
+	-- 見出し（体力・奥義）と「/ 上限」を出すか
+	hojo: boolean,
+	-- 体力と奥義のゲージの左端と長さ
+	gaugeX: number,
+	gaugeWidth: number,
+}
+
 local TairyokuWaku = {}
 
 -- 枠の大きさ（HUDController の PANEL_WIDTH・PANEL_HEIGHT。TouchLayout の STATUS_WIDTH・STATUS_HEIGHT もここを読む）
@@ -49,6 +63,8 @@ TairyokuWaku.MIDASHI_SIZE = 14
 TairyokuWaku.MIDASHI_WIDTH = TairyokuWaku.MIDASHI_SIZE * 2
 -- 体力の数の欄の幅（「360 / 360」が右の余白の内に入る幅。HUDController の HEALTH_TEXT_WIDTH）
 TairyokuWaku.SUU_WIDTH = 96
+-- 体力の数の文字の大きさ（HUDController の HEALTH_TEXT_SIZE）
+TairyokuWaku.SUU_SIZE = 20
 -- ストックの丸の大きさと間（HUDController の PIP_SIZE・PIP_GAP）
 TairyokuWaku.MARU = 18
 TairyokuWaku.MARU_KAN = 6
@@ -59,6 +75,8 @@ TairyokuWaku.OBI_USURE = { { 0, 0 }, { 0.7, 0.1 }, { 1, 0.7 } }
 -- 数とストックの丸の後ろに残す地の濃さの下限（不透明度。obiKoisaOf）
 TairyokuWaku.KOISA_MIN = 0.25
 
+-- 倍率がちょうど読める下限のときに、割り算の誤差で下回るとみなさないための余裕
+local YOMERU_GOSA = 1e-6
 -- 枠の中の、体力の数とストックの丸の右端（右の余白の内）
 local MIGI = TairyokuWaku.WIDTH - HudKankaku.WakuYoko
 
@@ -74,6 +92,25 @@ function TairyokuWaku.narabi(): Narabi
 		gaugeX = gaugeX,
 		gaugeWidth = MIGI - TairyokuWaku.SUU_WIDTH - HudKankaku.Retsu - gaugeX,
 		migi = MIGI,
+	}
+end
+
+-- 枠を倍率 scale で縮めたときの中の出し方（#178 の PM判断 2026-10-20 の文字の下限。枠の大きさと位置は変えない）。
+-- 体力の数は縮めた後も読める下限（Config.luau の SmallScreen 節の MinTextSize）を下回らない大きさにする。ただし枠の上と 2 行目に
+-- 掛からない大きさまで。見出しと「/ 上限」は下限を下回るなら出さず（ゲージの色と長さで読める）、見出しの分だけゲージを左へ伸ばす
+function TairyokuWaku.hyojiOf(scale: number, params: Config.SmallScreenSection?): Hyoji
+	local minText = (params or Config.SmallScreen).MinTextSize
+	local narabi = TairyokuWaku.narabi()
+	local hojo = TairyokuWaku.MIDASHI_SIZE * scale >= minText - YOMERU_GOSA
+	local suuMax = 2 * math.min(narabi.row1Y, narabi.row2Y - TairyokuWaku.MARU / 2 - narabi.row1Y)
+	local suuSize = math.clamp(math.ceil(minText / scale), TairyokuWaku.SUU_SIZE, suuMax)
+	local nobi = if hojo then 0 else narabi.gaugeX - narabi.midashiX
+	return {
+		suuSize = suuSize,
+		suuHeight = math.max(TairyokuWaku.ROW_HEIGHT, suuSize),
+		hojo = hojo,
+		gaugeX = narabi.gaugeX - nobi,
+		gaugeWidth = narabi.gaugeWidth + nobi,
 	}
 end
 

@@ -88,7 +88,7 @@ local HEADING_WIDTH = TairyokuWaku.MIDASHI_WIDTH
 -- 体力の数の欄の幅（「360 / 360」が右の余白の内に入る幅。TairyokuWaku.SUU_WIDTH）と文字の大きさ（主の段の数として 20px 以上。
 -- #182 の PM判断 10/21 20:52）
 local HEALTH_TEXT_WIDTH = TairyokuWaku.SUU_WIDTH
-local HEALTH_TEXT_SIZE = 20
+local HEALTH_TEXT_SIZE = TairyokuWaku.SUU_SIZE
 -- 1行目（体力）と2行目（奥義）の縦の中心と行の箱の高さ、体力の長いゲージと奥義の細いゲージの太さ
 local ROW1_Y = NARABI.row1Y
 local ROW2_Y = NARABI.row2Y
@@ -137,7 +137,10 @@ end
 
 -- 体力の数（RichText）。#182 の PM判断 2026-10-22 朝で見比べた A「墨斬り」にそろえ、今の体力を大きく白で、上限を項目の名前と
 -- 同じ大きさ（HEADING_SIZE）の金属の色で弱く書く
-local function healthTextOf(health: number, maxHealth: number): string
+local function healthTextOf(health: number, maxHealth: number, hojo: boolean): string
+	if not hojo then
+		return tostring(math.ceil(health))
+	end
 	return `{math.ceil(health)}<font size="{HEADING_SIZE}" color="#{HudIsho.Color.Kinzoku:ToHex()}"> / {math.ceil(
 		maxHealth
 	)}</font>`
@@ -204,8 +207,12 @@ type Pip = {
 }
 
 type Gui = {
+	healthBar: Frame,
 	healthFill: Frame,
 	healthText: TextLabel,
+	healthLabel: TextLabel,
+	ougiLabel: TextLabel,
+	gaugeBar: Frame,
 	gaugeFill: Frame,
 	pips: { Pip },
 	hikeiRow: Frame,
@@ -459,8 +466,12 @@ local function buildGui(): Gui
 	Ui.fitTouchLayout(gekihasu, UDim2.fromOffset(touchGekihasu.x, touchGekihasu.y), Vector2.zero)
 
 	return {
+		healthBar = healthBar,
 		healthFill = healthFill,
 		healthText = healthText,
+		healthLabel = healthLabel,
+		ougiLabel = ougiLabel,
+		gaugeBar = gaugeBar,
 		gaugeFill = gaugeFill,
 		pips = pips,
 		hikeiRow = hikeiRow,
@@ -630,6 +641,27 @@ function HUDController.start()
 		end
 	end
 
+	-- タッチの配置で枠を縮めたら、読める下限に合わせて中の出し方を替える（TairyokuWaku.hyojiOf。#178）
+	local hojo = true
+	local refreshHealthText: (() -> ())? = nil
+	local function refreshHyoji()
+		local hyoji = TairyokuWaku.hyojiOf(Ui.touchLayout().scale)
+		hojo = hyoji.hojo
+		gui.healthLabel.Visible = hojo
+		gui.ougiLabel.Visible = hojo
+		for _, frame in { gui.healthBar, gui.gaugeBar } do
+			frame.Position = UDim2.fromOffset(hyoji.gaugeX, frame.Position.Y.Offset)
+			frame.Size = UDim2.fromOffset(hyoji.gaugeWidth, frame.Size.Y.Offset)
+		end
+		gui.healthText.TextSize = hyoji.suuSize
+		gui.healthText.Size = UDim2.fromOffset(HEALTH_TEXT_WIDTH, hyoji.suuHeight)
+		if refreshHealthText then
+			refreshHealthText()
+		end
+	end
+	Ui.onTouchLayoutChanged(refreshHyoji)
+	refreshHyoji()
+
 	local healthConnections: { RBXScriptConnection } = {}
 	local function watchHealth(character: Model)
 		for _, connection in healthConnections do
@@ -648,8 +680,9 @@ function HUDController.start()
 			local kiken = DaiEnshutsu.kikenTairyokuOf(humanoid.Health, humanoid.MaxHealth)
 			gui.healthFill.BackgroundColor3 = if kiken then Ui.Color.HealthLow else Ui.Color.Health
 			gui.healthText.TextColor3 = if kiken then HudIsho.Color.KikenMoji else Ui.Color.Text
-			gui.healthText.Text = healthTextOf(humanoid.Health, humanoid.MaxHealth)
+			gui.healthText.Text = healthTextOf(humanoid.Health, humanoid.MaxHealth, hojo)
 		end
+		refreshHealthText = refresh
 		table.insert(healthConnections, humanoid.HealthChanged:Connect(refresh))
 		table.insert(healthConnections, humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(refresh))
 		refresh()

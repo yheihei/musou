@@ -219,3 +219,47 @@ test(
 		).toBe(true)
 	end
 )
+
+test("枠を縮めなければ、中の出し方は今の並びのまま（#178）", function()
+	local narabi = TairyokuWaku.narabi()
+	for _, scale in { 1, 0.914, 12 / 14 } do
+		local hyoji = TairyokuWaku.hyojiOf(scale)
+		expect(hyoji.hojo).toBe(true)
+		expect(hyoji.suuSize).toBe(TairyokuWaku.SUU_SIZE)
+		expect(hyoji.suuHeight).toBe(TairyokuWaku.ROW_HEIGHT)
+		expect(hyoji.gaugeX).toBe(narabi.gaugeX)
+		expect(hyoji.gaugeWidth).toBe(narabi.gaugeWidth)
+	end
+end)
+
+test(
+	"縮めた枠では体力の数が読める下限以上で、下限を下回る見出しと「/ 上限」は出さず、ゲージの右端は変えない（#178）",
+	function()
+		local narabi = TairyokuWaku.narabi()
+		local migi = narabi.gaugeX + narabi.gaugeWidth
+		local minText = Config.SmallScreen.MinTextSize
+		-- 667×375・667×317・560×285・560×240 の倍率
+		for _, scale in { 667 / 1120, 317 / 640, 285 / 640, 240 / 640 } do
+			local hyoji = TairyokuWaku.hyojiOf(scale)
+			expect(hyoji.suuSize * scale >= minText).toBe(true)
+			expect(TairyokuWaku.MIDASHI_SIZE * scale < minText).toBe(true)
+			expect(hyoji.hojo).toBe(false)
+			expect(hyoji.gaugeX).toBe(narabi.midashiX)
+			expect(hyoji.gaugeX + hyoji.gaugeWidth).toBe(migi)
+		end
+	end
+)
+
+test(
+	"体力の数を大きくしても枠の上と 2 行目のストックの丸に掛からない（#178）",
+	function()
+		local narabi = TairyokuWaku.narabi()
+		for _, scale in { 0.6, 0.495, 0.375, 0.2, 0.05 } do
+			local hyoji = TairyokuWaku.hyojiOf(scale)
+			expect(narabi.row1Y - hyoji.suuHeight / 2 >= 0).toBe(true)
+			expect(narabi.row1Y + hyoji.suuHeight / 2 <= narabi.row2Y - TairyokuWaku.MARU / 2).toBe(true)
+			-- 3 桁の数が欄の幅に入る（Heavy の数字は 1 字 0.65 em 以下）
+			expect(3 * 0.65 * hyoji.suuSize <= TairyokuWaku.SUU_WIDTH).toBe(true)
+		end
+	end
+)
