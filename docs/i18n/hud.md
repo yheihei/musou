@@ -75,7 +75,6 @@
 | `Hud.Hogo.Time` | 体力の枠の上（再出撃の保護の間） | 再出撃保護中 {seconds}秒 | Respawn Protection {seconds}s | `{seconds}` 保護の残りの秒数 | `src/shared/Saishutsugeki.luau:777`（出すのは `src/client/Controllers/HUDController.luau:491`） | 訳案 | 用語 再出撃・再出撃の保護、状態の名前なので Respawn Protection は大文字、欄 268px・18px の太字（`b566d68` で 276px から狭めた）、英語は約230px で収まる（推定。9割の約241px より短い） |
 | `Hud.Hogo.TimeTan` | 体力の枠の上（再出撃の保護の間。長い文が入らない狭い画面） | 保護中 {seconds}秒 | Protected {seconds}s | `{seconds}` 保護の残りの秒数 | `src/shared/Saishutsugeki.luau:868`（選ぶのは `TairyokuWaku.hogoHyojiOf`） | 訳案 | 用語 再出撃の保護 |
 | `Hud.Hogo.Kaijo` | 体力の枠の上（再出撃の保護の間） | 攻撃・奥義・秘計を使うと解除 | Ends when you attack, use Ougi, or use a stratagem | なし | `src/shared/Saishutsugeki.luau:769`（出すのは `src/client/Controllers/HUDController.luau:274`） | 訳案 | 用語 奥義・秘計、推定超過（欄 268px・14px で折り返さない（`b566d68` で 276px から狭めた）、英語は約356px、日本語は約196px） |
-| `Hud.HeitanSetsudan` | 画面の下の真ん中（本人。`18297e3` から）と足元の札（ほかのプレイヤー・将・部隊ごとの下忍 1 体） | 兵站切断・能力低下 | Supply cut: stats down | なし | `src/shared/HeitanSetsudan.luau:54`（出すのは `src/client/Controllers/HeitanSetsudanController.luau`） | 訳案 | 用語 兵站線、`a4babf2` で足した（#101 の PM判断 2026-11-04 20:49） |
 
 ### 撃破の表示
 
