@@ -230,7 +230,10 @@ local function registerDebugCommands()
 			else
 				error(`Loading・Failed・off のどれかで指定する（{tostring(value)}）`, 0)
 			end
-			sendState(player)
+			-- 読んでいる間は記録がまだ届かない（本当の読み込みと同じ）
+			if value ~= "Loading" then
+				sendState(player)
+			end
 			return HttpService:JSONEncode(describe(player))
 		end
 	)
