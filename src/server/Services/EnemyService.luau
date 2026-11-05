@@ -1292,7 +1292,13 @@ local function kiru(enemy: Enemy, kiri: Kiri, kotaisen: boolean, onKiru: (origin
 	if enemy.kiri ~= kiri then
 		return
 	end
-	if enemies[enemy.model] ~= enemy or enemy.humanoid.Health <= 0 or Hanno.busy(enemy.body, os.clock()) then
+	if
+		enemies[enemy.model] ~= enemy
+		or enemy.humanoid.Health <= 0
+		or Hanno.busy(enemy.body, os.clock())
+		-- 振り始めていた斬りも、決着の演出の間は当てない（下忍どうしの斬りは damage を通らない。#126）
+		or StageService.getPhase() == "Ketchaku"
+	then
 		enemy.kiri = nil
 		FumikomiDosa.stop(kiri.dosa)
 		noteKiri(enemy, kiri, kotaisen, "Chudan")

@@ -879,7 +879,7 @@ function HojuTempoService.start()
 			stopKiroku()
 		end
 	end)
-	StageService.finished:Connect(stopKiroku)
+	StageService.ketchaku:Connect(stopKiroku)
 	EnemyService.kotaiDefeated:Connect(
 		function(_model: Model, _butaiId: string, gun: Gun.Gun, position: Vector3, attacker: Player?)
 			if gun == TEKI_GUN then

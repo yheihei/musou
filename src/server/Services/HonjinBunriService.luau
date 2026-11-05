@@ -750,7 +750,8 @@ function HonjinBunriService.start()
 		end
 		kirokuSettei = setteiOf()
 	end)
-	StageService.finished:Connect(function(result: RemoteSchema.StageResult)
+	-- 決着の瞬間で閉じる（決着の演出の秒を記録に入れない。#126）
+	StageService.ketchaku:Connect(function(_plan: any, result: RemoteSchema.StageResult)
 		local record = kiroku
 		if record then
 			Shuryosen.kessanOf(record, os.clock(), result.victory, result.reason)

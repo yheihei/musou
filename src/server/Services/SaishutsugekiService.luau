@@ -710,6 +710,10 @@ end
 -- 戦闘のフェーズが終わったら、兵力0で倒れて負けが決まるのを待っていた人を出現し直させる
 -- （イベントシーンとリザルトなら出撃地点、ロビーならロビー）。ロビーのフェーズに戻ったら兵力を消す
 local function onPhaseChanged(next: StagePhase.Phase)
+	-- 決着の演出の間は倒れたまま待つ。次のフェーズで出現し直させる（#126）
+	if next == "Ketchaku" then
+		return
+	end
 	if next ~= "Battle" then
 		for player in table.clone(haibokuWaiting) do
 			haibokuWaiting[player] = nil

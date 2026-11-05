@@ -1600,8 +1600,8 @@ end
 
 function GundanService.start()
 	StageService.started:Connect(onStarted)
-	StageService.finished:Connect(function()
-		-- 決着で、終わっていない経路なしの待ちを打ち切る（再開の成功に数えない）
+	-- 決着の瞬間に、終わっていない経路なしの待ちを打ち切る（再開の成功に数えない。決着の演出の秒を記録に入れない。#126）
+	StageService.ketchaku:Connect(function()
 		local current = state
 		if current then
 			Gundan.keiroUchikiri(current, os.clock())
@@ -1609,6 +1609,8 @@ function GundanService.start()
 			-- #114 の PM判断 2026-10-27 13:51 の3「通常戦闘で発生する条件・兵数・継続時間を記録」）
 			print(`[Gundan] 増援の待ち（決着。{stageId or "-"}）: {ZoenService.ketchaku(os.clock())}`)
 		end
+	end)
+	StageService.finished:Connect(function()
 		uninstall()
 		unpublish()
 	end)
