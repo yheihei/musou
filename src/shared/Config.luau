@@ -50,6 +50,7 @@ export type TokugiSection = {
 		GekihasuMax: number,
 		Shori: number,
 	},
+	YomikomiMachi: number,
 }
 
 -- 毒。酉花の奥義「毒手裏剣」で敵に付ける
@@ -2173,6 +2174,8 @@ local Config: Config = {
 			GekihasuMax = 5, -- 撃破数で渡す数の上限
 			Shori = 3, -- 勝ったときに上乗せする数
 		},
+		-- 記録を読んでいる間はキャラクターを選べない（Tokugi.checkYomikomi）。読み込みが返らなくても、入室からこの秒を過ぎたら選べる
+		YomikomiMachi = 10,
 	},
 
 	-- 通常攻撃のコンボ。1段ずつ順に出て、前の段のキャンセル受付が始まってから

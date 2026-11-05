@@ -19,6 +19,7 @@ local TREE: Tokugi.Tree = {
 local PARAMS: Config.TokugiSection = {
 	Trees = { Jin = TREE },
 	Makimono = { Gekihasu = 100, GekihasuMax = 5, Shori = 3 },
+	YomikomiMachi = 10,
 }
 
 local LOBBY: SelectionRules.Requester = { phase = "Lobby", isLeader = false, waiting = false }

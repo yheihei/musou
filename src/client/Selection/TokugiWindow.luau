@@ -228,6 +228,7 @@ function TokugiWindow.build(context: SectionKit.Context): Window
 			`使える巻物 {available} 本（得た巻物の合計 {record.makimono} 本）　覚えた特技 {learnedCount}/{#tree}`
 		window.hint.Text = if loaded
 			then `{summary}\n押すと巻物を使って覚える。覚えた特技は次の出撃から能力値に足す`
+			elseif state then `{summary}\n{Tokugi.YOMIKOMI_SHIPPAI_TEXT}`
 			else `{summary}\n特技の記録を読み込んでいる。読み込むまで覚えられない`
 		for _, card in cards do
 			-- 札はツリーから作るので、ツリーに無い特技（nil）にはならない

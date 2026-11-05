@@ -48,6 +48,8 @@ local hikei: { [number]: { string } } = {}
 -- 最後に確かめたときのリーダー
 local lastLeader: Player? = nil
 local rejectedRemote: RemoteEvent
+-- キャラクターを選ぶ本人の準備を確かめる関数（TokugiService が渡す。TokugiService がここを require するので引数で受ける）
+local characterGuard: ((player: Player) -> SelectionRules.Reject?)? = nil
 
 local function requesterOf(player: Player): SelectionRules.Requester
 	return {
@@ -118,6 +120,11 @@ function SelectionService.selectStage(player: Player, stageId: string): Selectio
 	return nil
 end
 
+-- キャラクターを選ぶ本人の準備を確かめる関数を渡す。受け付けないなら拒否の理由を返す関数
+function SelectionService.setCharacterGuard(guard: (player: Player) -> SelectionRules.Reject?)
+	characterGuard = guard
+end
+
 -- キャラクターを選ぶ。受け付けたら nil、受け付けなければ拒否の理由を返す。前に選んでいたキャラクターは外れる
 function SelectionService.selectCharacter(player: Player, characterId: string): SelectionRules.Reject?
 	local takenByOthers = {}
@@ -128,6 +135,9 @@ function SelectionService.selectCharacter(player: Player, characterId: string): 
 	end
 	local stage = if selectedStage then Stages.get(selectedStage) else nil
 	local reject = SelectionRules.checkCharacter(requesterOf(player), characterId, stage, takenByOthers)
+	if not reject and characterGuard then
+		reject = characterGuard(player)
+	end
 	if reject then
 		return reject
 	end

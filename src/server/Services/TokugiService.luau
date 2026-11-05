@@ -8,6 +8,10 @@
 -- - 覚えられるのは、ロビーのフェーズで、記録を読めた後、ツリーにあり、まだ覚えておらず、前提をすべて覚えていて、
 --   巻物が足りる特技だけ（Tokugi.checkLearn）。受け付けなければ SelectionRejected で本人に理由を返す。覚えたらすぐ保存する
 -- - 記録が変わるたびに（読み込み・巻物・習得・保存）、本人に TokugiState を送る
+-- - 記録を読んでいる間は、本人のキャラクターの選択を TokugiNotLoaded で断る（Tokugi.checkYomikomi。全員が選ぶまで出撃できないので、
+--   読み終える前に出撃して、その戦いの補正が無言で空になることがない。#150 の PM判断 2026-11-05 15:45）。読み終えた人は待たず、ほかの
+--   メンバーの選択も止めない。読み込みに失敗しても、Config.Tokugi.YomikomiMachi 秒たっても返らなくても選べて、loaded が false の間は
+--   本人の出撃前の画面の行に「特技なし」を出す（ShutsugekiBar）。固定した補正を戦闘の途中で足すことはしない
 -- - 出撃するときに（StageService.shutsugeki が出現し直させる前に lock を呼ぶ）、使うキャラクターの覚えた特技の補正を
 --   作って固定し、PlayerService.addModifierProvider で能力値に足す。体力の最大は出現したときに当てるので、出現し直す前に固定する。
 --   固定したキャラクターと今のキャラクターが違うとき（窓口の SetCharacter で変えたとき）は足さない
@@ -54,8 +58,21 @@ local store: PlayerStore.Store<Tokugi.Data, Tokugi.Change> = PlayerStore.new({
 
 -- プレイヤーから引く、出撃したときに固定した特技の補正
 local locks: { [Player]: Lock } = {}
+-- プレイヤーから引く、入室した時刻（os.clock。読み込みを待つ上限を数える）
+local nyushitsuAt: { [Player]: number } = {}
+-- 窓口 SetTokugiYomikomi が作る読み込みの様子。保存と読み込みそのものには触らない
+local kariYomikomi: { [Player]: "Loading" | "Failed" } = {}
 local stateRemote: RemoteEvent
 local rejectedRemote: RemoteEvent
+
+-- 読み込みを終えたか（失敗も含む）と、保存済みの記録を読めたか
+local function yomikomiOf(player: Player): (boolean, boolean)
+	local kari = kariYomikomi[player]
+	if kari then
+		return kari == "Failed", false
+	end
+	return store.isReady(player), store.isLoaded(player)
+end
 
 -- 今の記録。記録を読む前は、読む前に受けた変更だけの記録
 function TokugiService.getData(player: Player): Tokugi.Data
@@ -82,8 +99,8 @@ end
 
 -- 特技を覚える。受け付けたら nil、受け付けなければ拒否の理由を返す。覚えたらすぐ保存する
 function TokugiService.learn(player: Player, characterId: string, tokugiId: string): RemoteSchema.RejectReason?
-	local reject =
-		Tokugi.checkLearn(requesterOf(player), store.isLoaded(player), store.get(player), characterId, tokugiId)
+	local _, loaded = yomikomiOf(player)
+	local reject = Tokugi.checkLearn(requesterOf(player), loaded, store.get(player), characterId, tokugiId)
 	if reject then
 		return reject
 	end
@@ -115,7 +132,12 @@ end
 -- 出撃するときに、characterId の覚えた特技の補正を作って固定する。ロビーに戻るまで（unlockAll）変えない。
 -- 体力の最大は出現したときに当てるので、StageService.shutsugeki が出現し直させる前に呼ぶ
 function TokugiService.lock(player: Player, characterId: string)
-	local record = Tokugi.recordOf(store.get(player), characterId)
+	-- 読めていなければ補正は無い（ロビーの画面で本人に「特技なし」を出している）
+	local _, loaded = yomikomiOf(player)
+	if not loaded then
+		warn(`TokugiService: {player.Name} の特技の記録を読めていないので、この戦いは補正なし`)
+	end
+	local record = Tokugi.recordOf(if loaded then store.get(player) else Tokugi.new(), characterId)
 	locks[player] = {
 		characterId = characterId,
 		modifiers = Tokugi.modifiersOf(record, Tokugi.treeOf(characterId)),
@@ -132,8 +154,19 @@ local function sendState(player: Player)
 	if not player.Parent then
 		return
 	end
-	local state: Tokugi.State = { loaded = store.isLoaded(player), data = store.get(player) }
+	local _, loaded = yomikomiOf(player)
+	local state: Tokugi.State = { loaded = loaded, data = store.get(player) }
 	stateRemote:FireClient(player, state)
+end
+
+-- キャラクターを選ぶ本人の準備。読み込みを待つ上限を過ぎて選ばせるときは、読めていないことを本人に伝える
+local function characterGuard(player: Player): RemoteSchema.RejectReason?
+	local ready, loaded = yomikomiOf(player)
+	local reject = Tokugi.checkYomikomi(ready, os.clock() - (nyushitsuAt[player] or 0))
+	if not reject and not ready and not loaded then
+		sendState(player)
+	end
+	return reject
 end
 
 local function onLearnTokugi(player: Player, characterId: unknown, tokugiId: unknown)
@@ -174,6 +207,7 @@ local function describe(player: Player): { [string]: any }
 		}
 	end
 	local info = store.describe(player)
+	info.kari = kariYomikomi[player]
 	info.shownCharacter = TokugiService.shownCharacterOf(player)
 	info.characters = characters
 	info.lock = locks[player]
@@ -181,6 +215,25 @@ local function describe(player: Player): { [string]: any }
 end
 
 local function registerDebugCommands()
+	DebugCommand.register(
+		"SetTokugiYomikomi",
+		"<プレイヤー名> <Loading|Failed|off>",
+		"特技の記録の読み込みの様子を作る（テストプレイの間だけ）。Loading は読んでいる間、Failed は読めなかった状態、off で本当の様子へ戻す。保存と読み込みそのものには触らない",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			if value == "Loading" or value == "Failed" then
+				kariYomikomi[player] = value
+				-- Loading は上限の秒を待たずに断る場面を作るので、入室の時刻を今にする
+				nyushitsuAt[player] = os.clock()
+			elseif value == "off" then
+				kariYomikomi[player] = nil
+			else
+				error(`Loading・Failed・off のどれかで指定する（{tostring(value)}）`, 0)
+			end
+			sendState(player)
+			return HttpService:JSONEncode(describe(player))
+		end
+	)
 	DebugCommand.register(
 		"AddMakimono",
 		"<プレイヤー名> <数> [キャラクター ID]",
@@ -258,7 +311,17 @@ function TokugiService.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		locks[player] = nil
+		nyushitsuAt[player] = nil
+		kariYomikomi[player] = nil
 	end)
+	local function onPlayerAdded(player: Player)
+		nyushitsuAt[player] = nyushitsuAt[player] or os.clock()
+	end
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		onPlayerAdded(player)
+	end
+	SelectionService.setCharacterGuard(characterGuard)
 	registerDebugCommands()
 	store.start()
 end

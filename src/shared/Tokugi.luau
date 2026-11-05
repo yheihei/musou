@@ -395,6 +395,25 @@ function Tokugi.checkLearn(
 	return STATUS_REJECTS[status]
 end
 
+-- 読み込めていない本人に、この戦いは特技が効かないと伝える文（#150 の PM判断 2026-11-05 15:45）
+Tokugi.NASHI_TEXT = "特技なし"
+Tokugi.YOMIKOMI_SHIPPAI_TEXT =
+	"特技の記録を読み込めなかった。読み込めるまで覚えられず、次の戦いは特技なしになる"
+
+-- キャラクターを選べるか。本人の記録を読んでいる間は選べず、理由を本人に返す（読み終える前に出撃して、その戦いの補正が無言で
+-- 空にならないように。#150 の PM判断 2026-11-05 15:45）。ready は読み込みを終えたか（失敗も含む）、elapsed は入室からの秒。
+-- 読み終えた人は待たない。読み込みが返らなくても YomikomiMachi 秒を過ぎたら選べる（いつまでも待たせない）
+function Tokugi.checkYomikomi(
+	ready: boolean,
+	elapsed: number,
+	params: Config.TokugiSection?
+): RemoteSchema.RejectReason?
+	if ready or elapsed >= (params or Config.Tokugi).YomikomiMachi then
+		return nil
+	end
+	return "TokugiNotLoaded"
+end
+
 -- 覚えた特技（ツリーにあるもの）の補正を、能力値ごとにまとめて Stats.names の順に返す。
 -- 足す値は合計、掛ける値は積にする
 function Tokugi.modifiersOf(record: CharacterRecord, tree: Tree): { Stats.Modifier }

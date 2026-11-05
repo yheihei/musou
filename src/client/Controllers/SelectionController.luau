@@ -31,6 +31,7 @@ local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local InputLog = require(script.Parent.Parent.InputLog)
 local MenuHint = require(script.Parent.Parent.MenuHint)
 local PartyClient = require(script.Parent.Parent.PartyClient)
+local TokugiClient = require(script.Parent.Parent.TokugiClient)
 local Ui = require(script.Parent.Parent.Ui)
 local TitleController = require(script.Parent.TitleController)
 local SelectionFolder = script.Parent.Parent:WaitForChild("Selection")
@@ -466,6 +467,7 @@ function SelectionController.start()
 
 	PartyClient.changed:Connect(refresh)
 	TitleController.changed:Connect(refresh)
+	TokugiClient.changed:Connect(refresh)
 	local rejected = remotes:WaitForChild("SelectionRejected") :: RemoteEvent
 	rejected.OnClientEvent:Connect(function(reason: RemoteSchema.RejectReason)
 		-- 画面を閉じた後に届いた拒否（出撃を続けて押した2回目の NotLobby など。出撃を受け付けた PartyState の後に届く）は、

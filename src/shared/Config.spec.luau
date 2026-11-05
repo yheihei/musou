@@ -129,6 +129,7 @@ local SNAPSHOT = {
 				},
 			},
 		},
+		YomikomiMachi = 10,
 		Makimono = {
 			Gekihasu = 100,
 			GekihasuMax = 5,
