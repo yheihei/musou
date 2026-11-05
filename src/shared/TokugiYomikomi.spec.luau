@@ -1,7 +1,8 @@
 --!strict
 -- 特技の記録の読み込みが遅い・失敗するときの、補正の固定と巻物の保存（#150 の PM判断 2026-11-05 15:45）。
 -- 本物の src/server/PlayerStore.luau を、作り物の DataStore と時計で動かす（本物の DataStore には触らない）。
--- 固定は TokugiService.lock と同じ計算（読めていれば今の記録から、読めていなければ補正なし）。
+-- 固定は TokugiService.lock と同じ関数（Tokugi.koteiOf）。選択の断りの配線だけは、下の「つながっている」で文字を確かめ、
+-- 実際に断ることは Issue の Studio の表で確かめる。
 
 local luau = require("@lune/luau")
 
@@ -30,6 +31,9 @@ local function newClock()
 		-- 秒を省いた task.wait は次のフレーム（0 にすると、同じ時刻で待ち続ける処理から先へ進まない）
 		table.insert(sleeping, { at = now + (seconds or 1 / 60), co = coroutine.running() })
 		return coroutine.yield()
+	end
+	function clock.now(): number
+		return now
 	end
 	function clock.advance(seconds: number)
 		local target = now + seconds
@@ -71,8 +75,9 @@ local function newSignal(clock: any)
 	}
 end
 
--- 作り物の DataStore。readDelay 秒後に読めて、failReads 回まで読み、failWrites 回まで書きに失敗する。hang なら読みが返らない
-local function newWorld(saved: Data?)
+-- 作り物の DataStore。readDelay 秒後に読めて、failReads 回まで読み、failWrites 回まで書きに失敗する。hang なら読みが返らない。
+-- probeFail なら始めの確認の読みが失敗する。studio なら Studio の中
+local function newWorld(saved: Data?, options: { probeFail: boolean?, studio: boolean? }?)
 	local clock = newClock()
 	local added, removing = newSignal(clock), newSignal(clock)
 	local world = {
@@ -91,6 +96,9 @@ local function newWorld(saved: Data?)
 	local dataStore = {}
 	function dataStore.GetAsync(_, key: string): any
 		if key == "Probe" then
+			if options and options.probeFail then
+				error("probe failed", 0)
+			end
 			return nil
 		end
 		world.reads += 1
@@ -129,7 +137,7 @@ local function newWorld(saved: Data?)
 		},
 		RunService = {
 			IsStudio = function()
-				return false
+				return options ~= nil and options.studio == true
 			end,
 		},
 	}
@@ -175,8 +183,7 @@ end
 
 -- TokugiService.lock と同じ固定
 local function kotei(store: any): { any }
-	local data = if store.isLoaded(PLAYER) then store.get(PLAYER) else Tokugi.new()
-	return Tokugi.modifiersOf(Tokugi.recordOf(data, "Jin"), Tokugi.treeOf("Jin"))
+	return Tokugi.koteiOf(store.isLoaded(PLAYER), store.get(PLAYER), "Jin")
 end
 
 local function jin(data: Data): Tokugi.CharacterRecord
@@ -190,12 +197,12 @@ test("読み込み済みなら待たず、覚えた特技の補正を固定で�
 	expect(store.isReady(PLAYER)).toBe(true)
 	expect(store.isLoaded(PLAYER)).toBe(true)
 	-- 入室の直後でも、読み終えていれば待たせない
-	expect(Tokugi.checkYomikomi(store.isReady(PLAYER), 0.2)).toBe(nil)
+	expect(Tokugi.checkYomikomi(store.isReady(PLAYER), world.clock.now())).toBe(nil)
 	expect(#kotei(store)).toBe(1)
 end)
 
 test(
-	"読み終える前に固定すると補正が空になり、読み終えても後から足されない。だから読んでいる間はキャラクターを選べない（#150）",
+	"読み終える前に固定すると補正が空になる。読んでいる間はキャラクターを選べず、読み終えた後の固定から効く（#150）",
 	function()
 		local world, store = newWorld(oboeta(5))
 		world.readDelay = 2
@@ -203,16 +210,13 @@ test(
 		world.clock.advance(1)
 		expect(store.isReady(PLAYER)).toBe(false)
 		-- 再現: この時点で出撃すると、覚えた特技があるのに補正が空
-		local ima = kotei(store)
-		expect(#ima).toBe(0)
+		expect(#kotei(store)).toBe(0)
 		-- 準備の確かめは本人へ理由を返す
-		expect(Tokugi.checkYomikomi(store.isReady(PLAYER), 1)).toBe("TokugiNotLoaded")
+		expect(Tokugi.checkYomikomi(store.isReady(PLAYER), world.clock.now())).toBe("TokugiNotLoaded")
 		world.clock.advance(1)
 		expect(store.isReady(PLAYER)).toBe(true)
-		-- 固定した補正は戦闘の途中で増えない（前に固定した表のまま）。次の固定から効く
-		expect(#ima).toBe(0)
 		expect(#kotei(store)).toBe(1)
-		expect(Tokugi.checkYomikomi(store.isReady(PLAYER), 2)).toBe(nil)
+		expect(Tokugi.checkYomikomi(store.isReady(PLAYER), world.clock.now())).toBe(nil)
 	end
 )
 
@@ -228,7 +232,7 @@ test(
 		expect(store.isReady(PLAYER)).toBe(true)
 		expect(store.isLoaded(PLAYER)).toBe(false)
 		-- 待たせずに選べて、この戦いは補正なし（画面の「特技なし」は loaded が false の間）
-		expect(Tokugi.checkYomikomi(store.isReady(PLAYER), 3.6)).toBe(nil)
+		expect(Tokugi.checkYomikomi(store.isReady(PLAYER), world.clock.now())).toBe(nil)
 		expect(#kotei(store)).toBe(0)
 		-- 読めないままでは何も書かない
 		expect(world.writes).toBe(0)
@@ -253,9 +257,9 @@ test(
 		world.added.fire(PLAYER)
 		world.clock.advance(Config.Tokugi.YomikomiMachi - 1)
 		expect(store.isReady(PLAYER)).toBe(false)
-		expect(Tokugi.checkYomikomi(store.isReady(PLAYER), Config.Tokugi.YomikomiMachi - 1)).toBe("TokugiNotLoaded")
+		expect(Tokugi.checkYomikomi(store.isReady(PLAYER), world.clock.now())).toBe("TokugiNotLoaded")
 		world.clock.advance(1)
-		expect(Tokugi.checkYomikomi(store.isReady(PLAYER), Config.Tokugi.YomikomiMachi)).toBe(nil)
+		expect(Tokugi.checkYomikomi(store.isReady(PLAYER), world.clock.now())).toBe(nil)
 		expect(#kotei(store)).toBe(0)
 		store.change(PLAYER, { character = "Jin", makimono = 2 })
 		world.clock.advance(0.1)
@@ -312,4 +316,58 @@ test("巻物の保存が全部失敗しても溜めておき、退室のとき�
 	world.clock.advance(1)
 	expect(jin(world.saved :: Data).makimono).toBe(9)
 	expect(world.writes).toBe(1)
+end)
+
+test(
+	"本番で確認の読みが失敗しても、メモリへ落とさず本物の記録を読んで書く（#150）",
+	function()
+		local world, store = newWorld(oboeta(5), { probeFail = true })
+		world.added.fire(PLAYER)
+		world.clock.advance(0.2)
+		expect(store.describe(PLAYER).store).toBe("DataStore")
+		expect(store.isLoaded(PLAYER)).toBe(true)
+		expect(#kotei(store)).toBe(1)
+		store.change(PLAYER, { character = "Jin", makimono = 2 })
+		world.clock.advance(0.1)
+		expect(jin(world.saved :: Data).makimono).toBe(7)
+	end
+)
+
+test(
+	"本番で確認も読み込みも失敗したら、読めた扱いにせず、巻物は本物の記録へ足す（#150）",
+	function()
+		local world, store = newWorld(oboeta(5), { probeFail = true })
+		world.failReads = 3
+		world.added.fire(PLAYER)
+		world.clock.advance(3.6)
+		expect(store.isReady(PLAYER)).toBe(true)
+		expect(store.isLoaded(PLAYER)).toBe(false)
+		expect(#kotei(store)).toBe(0)
+		store.change(PLAYER, { character = "Jin", makimono = 2 })
+		world.clock.advance(0.1)
+		expect(jin(world.saved :: Data).makimono).toBe(7)
+	end
+)
+
+test(
+	"Studio で API を許していなければ今までどおりメモリに保存し、本物の記録に触らない（#150）",
+	function()
+		local world, store = newWorld(oboeta(5), { probeFail = true, studio = true })
+		world.added.fire(PLAYER)
+		world.clock.advance(0.2)
+		expect(store.describe(PLAYER).store).toBe("Memory")
+		expect(store.isLoaded(PLAYER)).toBe(true)
+		store.change(PLAYER, { character = "Jin", makimono = 2 })
+		world.clock.advance(0.1)
+		expect(world.writes).toBe(0)
+		expect(jin(world.saved :: Data).makimono).toBe(5)
+	end
+)
+
+test("選択の断りと補正の固定が TokugiService につながっている（#150）", function()
+	local tokugi = testkit.readFile("src/server/Services/TokugiService.luau") :: string
+	local selection = testkit.readFile("src/server/Services/SelectionService.luau") :: string
+	expect(string.find(tokugi, "SelectionService.setCharacterGuard(characterGuard)", 1, true) ~= nil).toBe(true)
+	expect(string.find(tokugi, "Tokugi.koteiOf(loaded, store.get(player), characterId)", 1, true) ~= nil).toBe(true)
+	expect(string.find(selection, "reject = characterGuard(player)", 1, true) ~= nil).toBe(true)
 end)

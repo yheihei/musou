@@ -75,6 +75,7 @@ export type RejectReason =
 	| "MembersNotReady" -- キャラクターを選んでいないメンバーがいる
 	| "KukakuMissing" -- ステージの区画か出撃地点がプレースに無い
 	| "TokugiNotLoaded" -- 特技の記録をまだ読み込めていない
+	| "TokugiYomenai" -- 特技の記録を読み込めなかった
 	| "UnknownTokugi" -- そのキャラクターの特技ツリーに無い特技
 	| "TokugiLearned" -- もう覚えている特技
 	| "TokugiZentei" -- 前提の特技をまだ覚えていない
@@ -105,6 +106,7 @@ RemoteSchema.rejectReasons = {
 	"MembersNotReady",
 	"KukakuMissing",
 	"TokugiNotLoaded",
+	"TokugiYomenai",
 	"UnknownTokugi",
 	"TokugiLearned",
 	"TokugiZentei",

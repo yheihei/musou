@@ -14,7 +14,7 @@
 --   起きるのはまれなので、そのままにしている
 -- - Studio では本番と別の DataStore（名前の後ろに Studio を付ける）に保存する
 -- - DataStore が使えない環境（公開前のプレースや、Studio から API サービスへのアクセスを許していないとき）は、
---   警告を出してサーバーのメモリにだけ保存する。サーバーを閉じると消える
+--   警告を出してサーバーのメモリにだけ保存する。サーバーを閉じると消える。本番で確認の読みが失敗したときはメモリへ落とさない
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
@@ -127,15 +127,30 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 			dataStore:GetAsync("Probe")
 			return dataStore
 		end)
-		if not ok then
-			warn(
-				`PlayerStore: DataStore {storeName} を使えない（{result}）。記録はこのサーバーのメモリにだけ保存する`
-			)
-			kind = "Memory"
+		if ok then
+			opened = result
+			kind = "DataStore"
 			return
 		end
-		opened = result
-		kind = "DataStore"
+		-- 本番は一時的な失敗なので、メモリへ落とさない（読めた扱いのまま、書いた記録がサーバーを閉じると消える）。
+		-- プレイヤーごとの読み込みの失敗として扱う（isLoaded が false。#150 の PM判断 2026-11-05 15:45）
+		if not RunService:IsStudio() then
+			local got, dataStore = pcall(function()
+				return DataStoreService:GetDataStore(storeName)
+			end)
+			if got then
+				warn(
+					`PlayerStore: DataStore {storeName} の確認に失敗した（{result}）。読み込みと保存はやり直す`
+				)
+				opened = dataStore
+				kind = "DataStore"
+				return
+			end
+		end
+		warn(
+			`PlayerStore: DataStore {storeName} を使えない（{result}）。記録はこのサーバーのメモリにだけ保存する`
+		)
+		kind = "Memory"
 	end
 
 	-- 保存済みの記録を読む。読めたら記録（無ければ nil）と true、読めなければ nil と false を返す

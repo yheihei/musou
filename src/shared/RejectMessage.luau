@@ -36,6 +36,7 @@ local messages: { [RemoteSchema.RejectReason]: string } = {
 	MembersNotReady = "キャラクターを選んでいないメンバーがいます",
 	KukakuMissing = "このステージの場所がまだプレースにありません",
 	TokugiNotLoaded = "特技の記録を読み込んでいます。少し待ってください",
+	TokugiYomenai = "特技の記録を読み込めませんでした",
 	UnknownTokugi = "その特技はありません",
 	TokugiLearned = "その特技はもう覚えています",
 	TokugiZentei = "先に前提の特技を覚えてください",

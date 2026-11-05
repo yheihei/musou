@@ -99,8 +99,12 @@ end
 
 -- 特技を覚える。受け付けたら nil、受け付けなければ拒否の理由を返す。覚えたらすぐ保存する
 function TokugiService.learn(player: Player, characterId: string, tokugiId: string): RemoteSchema.RejectReason?
-	local _, loaded = yomikomiOf(player)
+	local ready, loaded = yomikomiOf(player)
 	local reject = Tokugi.checkLearn(requesterOf(player), loaded, store.get(player), characterId, tokugiId)
+	if reject == "TokugiNotLoaded" and ready then
+		-- 読み込みを終えて読めなかった人は、待っても読めない
+		return "TokugiYomenai"
+	end
 	if reject then
 		return reject
 	end
@@ -137,10 +141,9 @@ function TokugiService.lock(player: Player, characterId: string)
 	if not loaded then
 		warn(`TokugiService: {player.Name} の特技の記録を読めていないので、この戦いは補正なし`)
 	end
-	local record = Tokugi.recordOf(if loaded then store.get(player) else Tokugi.new(), characterId)
 	locks[player] = {
 		characterId = characterId,
-		modifiers = Tokugi.modifiersOf(record, Tokugi.treeOf(characterId)),
+		modifiers = Tokugi.koteiOf(loaded, store.get(player), characterId),
 	}
 end
 
