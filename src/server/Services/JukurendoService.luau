@@ -15,7 +15,8 @@
 -- - M1 から遊ぶ人の扱い。熟練度の記録を読めて、まだ M1 から遊ぶ人かを確かめておらず、進行も読めたら、
 --   進行にクリア済みのステージがあれば M1 の8種を覚えた秘計に加える（Jukurendo.m1ChangeOf）。
 --   確かめたことは記録に残すので、二度は確かめない。どちらかを読めていなければ、読めたときか次に入ったときに確かめる
--- - 記録が変わるたびに（読み込み・熟練度・M1 の扱い・保存）、本人に JukurendoState を送り、changed で知らせる
+-- - 記録が変わるたびに（読み込み・熟練度・M1 の扱い・保存）、本人に JukurendoState を送り、changed で知らせる。
+--   保存が全部失敗している間は unsaved で伝える（リザルトの見出しの「（未保存）」）
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -111,6 +112,10 @@ local function addJukurendo(player: Player, gains: { [string]: number }): (boole
 	local before = Jukurendo.learned(store.get(player))
 	if not store.change(player, { jukurendo = gains }) then
 		return false, {}
+	end
+	-- 読めていない間は、前に覚えた秘計が分からないので「新しく」と言わない（熟練度は今ある記録へ足す。#150）
+	if not store.isLoaded(player) then
+		return true, {}
 	end
 	local newly = {}
 	for _, id in Jukurendo.learned(store.get(player)) do
@@ -219,7 +224,11 @@ local function sendState(player: Player)
 	if not player.Parent then
 		return
 	end
-	local state: Jukurendo.State = { loaded = store.isLoaded(player), data = store.get(player) }
+	local state: Jukurendo.State = {
+		loaded = store.isLoaded(player),
+		unsaved = store.isUnsaved(player),
+		data = store.get(player),
+	}
 	stateRemote:FireClient(player, state)
 end
 

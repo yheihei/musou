@@ -119,6 +119,11 @@ test(
 	end
 )
 
+test("保存できていない記録の欄の見出しに、未保存を添える（#150）", function()
+	expect(ResultMessage.titleOf("得た巻物", false)).toBe("得た巻物")
+	expect(ResultMessage.titleOf("得た巻物", true)).toBe("得た巻物（未保存）")
+end)
+
 test(
 	"上がった熟練度は系統の名前と数、上げた戦い方の数で書き、表に無い系統は ID のまま数を省く",
 	function()

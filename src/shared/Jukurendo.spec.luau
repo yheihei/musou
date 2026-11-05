@@ -350,9 +350,11 @@ test("届いた JukurendoState を読み、形が違えば nil", function()
 	local state =
 		Jukurendo.normalizeState({ loaded = true, data = dataOf({ Buyu = 3 }, { "Kishinka" }) }) :: Jukurendo.State
 	expect(state.loaded).toBe(true)
+	expect(state.unsaved).toBe(false)
 	expect(state.data.jukurendo).toEqual({ Buyu = 3 })
-	local notLoaded = Jukurendo.normalizeState({ loaded = "yes", data = {} }) :: Jukurendo.State
+	local notLoaded = Jukurendo.normalizeState({ loaded = "yes", unsaved = true, data = {} }) :: Jukurendo.State
 	expect(notLoaded.loaded).toBe(false)
+	expect(notLoaded.unsaved).toBe(true)
 	expect(Jukurendo.normalizeState(nil)).toBe(nil)
 	expect(Jukurendo.normalizeState({ loaded = true })).toBe(nil)
 end)

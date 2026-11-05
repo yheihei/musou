@@ -57,6 +57,11 @@ function ResultMessage.makimonoOf(characterId: string, count: number): string
 	return `{name}の巻物　+{count} 本`
 end
 
+-- 得た巻物と熟練度の欄の見出し。保存できていない記録なら「（未保存）」を添える（成功を装わない。#150 の PM判断 2026-11-05 17:45）
+function ResultMessage.titleOf(title: string, unsaved: boolean): string
+	return if unsaved then `{title}（未保存）` else title
+end
+
 -- 上がった熟練度の文（「武勇の熟練度　+12（撃破数 120）」）。表に無い系統は ID のまま書き、数を省く
 function ResultMessage.jukurendoOf(keito: string, gain: number, count: number): string
 	local name = Jukurendo.names[keito] or keito

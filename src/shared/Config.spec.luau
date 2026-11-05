@@ -3017,6 +3017,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Furinuki.Waza.Zanbato = Config.Furinuki.Waza.Zanbato
 	SNAPSHOT.Furinuki.Hade.BukishuIro = Config.Furinuki.Hade.BukishuIro
 	SNAPSHOT.KameraYure = Config.KameraYure
+	-- 記録の保存のやり直しと、閉じるときの上限（#150）
+	SNAPSHOT.PlayerStore = Config.PlayerStore
 	SNAPSHOT.MutoDoriMitame = Config.MutoDoriMitame
 	SNAPSHOT.KintonMitame = Config.KintonMitame
 	SNAPSHOT.Kamae = Config.Kamae
@@ -3105,6 +3107,14 @@ test(
 			local character = Characters.get(id)
 			expect(character ~= nil and character.playable).toBe(true)
 		end
+	end
+)
+
+test(
+	"記録の保存で閉じるときに待つ上限は、Roblox が BindToClose を打ち切る 30 秒より短い（#150）",
+	function()
+		expect(Config.PlayerStore.TojiruMachi < 30).toBe(true)
+		expect(Config.PlayerStore.KakinaoshiMachi > 0).toBe(true)
 	end
 )
 

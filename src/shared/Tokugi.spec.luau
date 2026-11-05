@@ -342,9 +342,11 @@ test(
 test("届いた TokugiState を読み、形が違えば nil", function()
 	local state = Tokugi.normalizeState({ loaded = true, data = dataOf(3, { "Goriki1" }) }) :: Tokugi.State
 	expect(state.loaded).toBe(true)
+	expect(state.unsaved).toBe(false)
 	expect(state.data.characters.Jin).toEqual({ makimono = 3, tokugi = { "Goriki1" } })
-	local notLoaded = Tokugi.normalizeState({ loaded = "yes", data = {} }) :: Tokugi.State
+	local notLoaded = Tokugi.normalizeState({ loaded = "yes", unsaved = true, data = {} }) :: Tokugi.State
 	expect(notLoaded.loaded).toBe(false)
+	expect(notLoaded.unsaved).toBe(true)
 	expect(Tokugi.normalizeState(nil)).toBe(nil)
 	expect(Tokugi.normalizeState({ loaded = true })).toBe(nil)
 end)

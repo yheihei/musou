@@ -8,6 +8,7 @@
 -- - PartyState（PartyClient）のフェーズがリザルトでなくなったら閉じ、受けた結果を捨てる
 -- - 後ろの画面は幕で暗くする。本人が開放したステージが無ければ、開放したステージの欄は出さない
 -- - 得た巻物は、決着したときに使っていたキャラクターと数を出す。0 本でも出す
+-- - 保存が全部失敗している記録（TokugiState・JukurendoState の unsaved）は、欄の見出しに「（未保存）」を添える。書けたら消える
 -- - 熟練度は系統ごと（Jukurendo.keitoList の順）に、上がった分と上げた戦い方の数を出す。上がらなかった系統も +0 で出す
 -- - 新しく覚えた秘計が無ければ、その欄は出さない
 -- - リーダーには、勝利なら「もう一度挑む」と「ロビーへ戻る」、敗北なら「ロビーへ戻る」だけのボタン（ResultMessage.buttonsOf。
@@ -33,10 +34,16 @@ local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local ResultMessage = require(ReplicatedStorage.Shared.ResultMessage)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local JukurendoClient = require(script.Parent.Parent.JukurendoClient)
 local PartyClient = require(script.Parent.Parent.PartyClient)
+local TokugiClient = require(script.Parent.Parent.TokugiClient)
 local Ui = require(script.Parent.Parent.Ui)
 
 local ResultController = {}
+
+-- 得た巻物と熟練度の欄の見出し
+local MAKIMONO_TITLE = "得た巻物"
+local JUKURENDO_TITLE = "秘計の熟練度"
 
 -- パネルの幅と内側の余白、行の高さ（熟練度は小さい文字の詰めた行）、ボタンの大きさと間隔（ピクセル）
 local PANEL_WIDTH = 520
@@ -76,9 +83,11 @@ type Gui = {
 	elapsed: TextLabel,
 	-- 撃破数の行を入れる Frame
 	members: Frame,
-	-- 得た巻物の行を入れる Frame
+	-- 得た巻物の欄の見出しと、行を入れる Frame
+	makimonoTitle: TextLabel,
 	makimonoList: Frame,
-	-- 上がった熟練度の行を入れる Frame
+	-- 上がった熟練度の欄の見出しと、行を入れる Frame
+	jukurendoTitle: TextLabel,
 	jukurendoList: Frame,
 	-- 新しく覚えた秘計の欄と、その行を入れる Frame
 	learned: Frame,
@@ -199,8 +208,8 @@ local function buildGui(): Gui
 		Text = "",
 	})
 	local membersFrame, members = section("Members", "撃破数", 4)
-	local makimono, makimonoList = section("Makimono", "得た巻物", 5)
-	local jukurendo, jukurendoList = section("Jukurendo", "秘計の熟練度", 6)
+	local makimono, makimonoList = section("Makimono", MAKIMONO_TITLE, 5)
+	local jukurendo, jukurendoList = section("Jukurendo", JUKURENDO_TITLE, 6)
 	local learned, learnedList = section("NewlyLearned", "新しく覚えた秘計", 7)
 	local unlocked, unlockedList = section("NewlyUnlocked", "新しく開放したステージ", 8)
 	-- 撃破数の行の名前と頭をそろえる
@@ -310,7 +319,9 @@ local function buildGui(): Gui
 		reason = reason,
 		elapsed = elapsed,
 		members = members,
+		makimonoTitle = makimono:FindFirstChild("Title") :: TextLabel,
 		makimonoList = makimonoList,
+		jukurendoTitle = jukurendo:FindFirstChild("Title") :: TextLabel,
 		jukurendoList = jukurendoList,
 		learned = learned,
 		learnedList = learnedList,
@@ -474,12 +485,27 @@ local function fill(gui: Gui, received: RemoteSchema.StageResult)
 	gui.unlocked.Visible = #unlocked > 0
 end
 
+-- 得た巻物と熟練度の欄の見出しに、保存できていないことを映す
+local function paintMihozon(gui: Gui)
+	local tokugi = TokugiClient.get()
+	local jukurendo = JukurendoClient.get()
+	gui.makimonoTitle.Text = ResultMessage.titleOf(MAKIMONO_TITLE, tokugi ~= nil and tokugi.unsaved)
+	gui.jukurendoTitle.Text = ResultMessage.titleOf(JUKURENDO_TITLE, jukurendo ~= nil and jukurendo.unsaved)
+end
+
 function ResultController.start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local resultRemote = remotes:WaitForChild("StageResult") :: RemoteEvent
 	local retryRemote = remotes:WaitForChild("Retry") :: RemoteEvent
 	local returnRemote = remotes:WaitForChild("ReturnToLobby") :: RemoteEvent
 	local gui = buildGui()
+	paintMihozon(gui)
+	TokugiClient.changed:Connect(function()
+		paintMihozon(gui)
+	end)
+	JukurendoClient.changed:Connect(function()
+		paintMihozon(gui)
+	end)
 	local buttons = { gui.retry, gui.returnToLobby }
 	local buttonOf: { [ResultMessage.Button]: TextButton } = {
 		Retry = gui.retry,

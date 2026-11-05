@@ -53,6 +53,12 @@ export type TokugiSection = {
 	YomikomiMachi: number,
 }
 
+-- プレイヤーの記録の保存（PlayerStore）
+export type PlayerStoreSection = {
+	KakinaoshiMachi: number,
+	TojiruMachi: number,
+}
+
 -- 毒。酉花の奥義「毒手裏剣」で敵に付ける
 export type PoisonSection = {
 	Interval: number,
@@ -1936,6 +1942,7 @@ export type Config = {
 	Stage: StageSection,
 	Stats: StatsSection,
 	Tokugi: TokugiSection,
+	PlayerStore: PlayerStoreSection,
 	Combo: ComboSection,
 	Bukishu: BukishuSection,
 	Ougi: OugiSection,
@@ -2181,6 +2188,12 @@ local Config: Config = {
 		},
 		-- 記録を読んでいる間はキャラクターを選べない（Tokugi.checkYomikomi）。読み込みが返らなくても、入室からこの秒を過ぎたら選べる
 		YomikomiMachi = 10,
+	},
+
+	-- プレイヤーの記録の保存（src/server/PlayerStore.luau）
+	PlayerStore = {
+		KakinaoshiMachi = 30, -- 退室した人の変更を書けなかったときに、書き直すまでの秒。サーバーがある間くり返す
+		TojiruMachi = 25, -- サーバーを閉じるときに保存を待つ上限の秒（Roblox は BindToClose を 30 秒で打ち切る）
 	},
 
 	-- 通常攻撃のコンボ。1段ずつ順に出て、前の段のキャンセル受付が始まってから

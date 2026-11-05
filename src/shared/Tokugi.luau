@@ -50,6 +50,8 @@ export type Change = {
 export type State = {
 	-- 保存済みの記録を読めたか。読めるまで特技は覚えられない
 	loaded: boolean,
+	-- 保存が全部失敗して、書けていない変更が残っているか
+	unsaved: boolean,
 	data: Data,
 }
 
@@ -398,6 +400,8 @@ end
 -- 読み込めていない本人に、この戦いは特技が効かないと伝える文（#150 の PM判断 2026-11-05 15:45）
 Tokugi.NASHI_TEXT = "特技なし"
 Tokugi.YOMIKOMI_SHIPPAI_TEXT = "特技の記録を読み込めなかった。次の戦いは特技なしになる"
+-- 保存が全部失敗している本人に伝える文（#150 の PM判断 2026-11-05 17:45）
+Tokugi.HOZON_SHIPPAI_TEXT = "巻物と特技の記録を保存できていない"
 
 -- キャラクターを選べるか。本人の記録を読んでいる間は選べず、理由を本人に返す（読み終える前に出撃して、その戦いの補正が無言で
 -- 空にならないように。#150 の PM判断 2026-11-05 15:45）。ready は読み込みを終えたか（失敗も含む）、elapsed は入室からの秒。
@@ -485,7 +489,7 @@ function Tokugi.normalizeState(value: unknown): State?
 	if not data then
 		return nil
 	end
-	return { loaded = source.loaded == true, data = data }
+	return { loaded = source.loaded == true, unsaved = source.unsaved == true, data = data }
 end
 
 return Tokugi

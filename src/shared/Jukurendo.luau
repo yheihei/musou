@@ -48,6 +48,8 @@ export type Change = {
 export type State = {
 	-- 保存済みの記録を読めたか
 	loaded: boolean,
+	-- 保存が全部失敗して、書けていない変更が残っているか
+	unsaved: boolean,
 	data: Data,
 }
 
@@ -394,7 +396,7 @@ function Jukurendo.normalizeState(value: unknown): State?
 	if not data then
 		return nil
 	end
-	return { loaded = source.loaded == true, data = data }
+	return { loaded = source.loaded == true, unsaved = source.unsaved == true, data = data }
 end
 
 -- 秘計の欄の系統の見出し（「武勇（撃破で上がる）」）。表に無い系統は ID のまま書く

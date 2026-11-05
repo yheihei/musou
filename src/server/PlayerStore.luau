@@ -3,6 +3,7 @@
 -- 記録の形と変更の当て方は、使う側が Spec で渡す（計算は ReplicatedStorage.Shared の純粋関数に置き、Lune でテストする）。
 -- 進行（ProgressService）は保存データの形を M1 から変えないため、これを使わずに自前で保存する。
 --
+-- - 記録は入室したらすぐ作る（DataStore を確かめ終える前や読み込みの前に受けた変更も落とさない）
 -- - 入室時に読み込み、失敗したら間を空けて読み直す。読み込めないままでも新規の記録で続ける（isLoaded が false）
 -- - 記録を変えるときは変更（Change）を渡す。変更は書くまで溜め、今の記録は、保存済みの記録に溜めた変更を当てたものにする。
 --   読み込む前に受けた変更も、読み込んだ記録に当て直す
@@ -10,15 +11,24 @@
 --   ほかのサーバーが先に書いていても、記録は消えない。書けた変更は溜めた変更から外し、書いた記録を保存済みの記録にする
 -- - 保存は変更を受けたらすぐと、退室時とサーバーの終了時（BindToClose）に行う。
 --   同じプレイヤーの保存は1つずつ行う（重ねると同じ変更を2回当てるため）
+-- - 保存が全部失敗したら、変更を溜めたまま未保存（isUnsaved）にして本人の画面へ知らせ、次の変更か退室で書く。退室のときも書けなければ、
+--   サーバーがある間 Config.PlayerStore.KakinaoshiMachi 秒ごとに書き直す。閉じるときは TojiruMachi 秒まで待ち、書けなかった分は
+--   警告を残して失われる。DataStore が戻らないままサーバーが閉じたときの変更は守れない（#150 の PM判断 2026-11-05 17:45）
 -- - UpdateAsync が書き終えた後にエラーを返すと、やり直しで同じ変更をもう一度当てることがある（巻物や熟練度なら多く入る）。
 --   起きるのはまれなので、そのままにしている
 -- - Studio では本番と別の DataStore（名前の後ろに Studio を付ける）に保存する
--- - DataStore が使えない環境（公開前のプレースや、Studio から API サービスへのアクセスを許していないとき）は、
---   警告を出してサーバーのメモリにだけ保存する。サーバーを閉じると消える。本番で確認の読みが失敗したときはメモリへ落とさない
+-- - Studio で DataStore が使えないとき（公開前のプレースや、API サービスへのアクセスを許していないとき）は、
+--   警告を出してサーバーのメモリにだけ保存する。サーバーを閉じると消える。確かめるための読み（Probe）はこのために Studio でだけ行い、
+--   確かめ終えるまで読みと保存は待つ
+-- - 本番はメモリへ落とさない（読めた扱いのまま、書いた記録がサーバーを閉じると消える）。確かめる読みも行わない（結果を使わず、
+--   返らないと全員の読みと保存を止める）。GetDataStore が失敗しても読み込みと保存の失敗として扱い、読み書きのたびに開き直す
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
 
 local PlayerStore = {}
 
@@ -46,6 +56,8 @@ export type Store<Data, Change> = {
 	isReady: (player: Player) -> boolean,
 	-- 保存済みの記録を読めたか。一度でも保存できたら true。DataStore が使えない環境ではメモリから読むので true
 	isLoaded: (player: Player) -> boolean,
+	-- 保存が全部失敗して、書けていない変更が残っているか。書けたら false に戻る
+	isUnsaved: (player: Player) -> boolean,
 	-- 今の記録。入室していなければ新規の記録
 	get: (player: Player) -> Data,
 	-- 記録に変更を当て、すぐ保存する。入室していなければ何もせず false
@@ -68,6 +80,8 @@ type Record<Data, Change> = {
 	loaded: boolean,
 	-- 保存している最中か
 	saving: boolean,
+	-- 保存が全部失敗して、書けていない変更が残っているか
+	unsaved: boolean,
 }
 
 local function keyOf(userId: number): string
@@ -76,12 +90,15 @@ end
 
 function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Change>
 	local records: { [Player]: Record<Data, Change> } = {}
-	-- 記録を保存する DataStore。使えない環境では nil
+	-- 記録を保存する DataStore。開くまでと、メモリに保存するときは nil
 	local opened: DataStore? = nil
-	-- 保存先の種類（窓口の確認用）。DataStore を確かめ終えるまでは Opening
+	-- 保存先の種類（窓口の確認用）。Opening は確かめている最中（Studio）、DataStore、Memory（Studio で使えないとき）、
+	-- Unavailable は本番で GetDataStore が失敗して開き直している間
 	local kind = "Opening"
-	-- DataStore が使えない環境の保存先（UserId から引く）
+	-- Studio で DataStore が使えないときの保存先（UserId から引く）
 	local memory: { [number]: Data } = {}
+	-- サーバーを閉じ始めたか
+	local closing = false
 	local changedEvent = Instance.new("BindableEvent")
 	local storeName = if RunService:IsStudio() then `{spec.name}Studio` else spec.name
 
@@ -112,8 +129,23 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 		return result
 	end
 
-	-- DataStore を使えるか確かめる。使えなければ警告を出してメモリに保存する
+	-- 保存先を決める。本番はメモリへ落とさない。Studio は確かめて、使えなければ警告を出してメモリに保存する
 	local function openStore()
+		if not RunService:IsStudio() then
+			local ok, result = pcall(function()
+				return DataStoreService:GetDataStore(storeName)
+			end)
+			if ok then
+				opened = result
+				kind = "DataStore"
+			else
+				warn(
+					`PlayerStore: DataStore {storeName} を開けない（{result}）。読み込みと保存はやり直す`
+				)
+				kind = "Unavailable"
+			end
+			return
+		end
 		if game.GameId == 0 then
 			warn(
 				`PlayerStore: プレースが公開されていないので DataStore {storeName} を使えない。記録はこのサーバーのメモリにだけ保存する`
@@ -123,7 +155,7 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 		end
 		local ok, result = pcall(function()
 			local dataStore = DataStoreService:GetDataStore(storeName)
-			-- Studio で API サービスへのアクセスを許していないと、ここで失敗する
+			-- API サービスへのアクセスを許していないと、ここで失敗する
 			dataStore:GetAsync("Probe")
 			return dataStore
 		end)
@@ -132,35 +164,34 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 			kind = "DataStore"
 			return
 		end
-		-- 本番は一時的な失敗なので、メモリへ落とさない（読めた扱いのまま、書いた記録がサーバーを閉じると消える）。
-		-- プレイヤーごとの読み込みの失敗として扱う（isLoaded が false。#150 の PM判断 2026-11-05 15:45）
-		if not RunService:IsStudio() then
-			local got, dataStore = pcall(function()
-				return DataStoreService:GetDataStore(storeName)
-			end)
-			if got then
-				warn(
-					`PlayerStore: DataStore {storeName} の確認に失敗した（{result}）。読み込みと保存はやり直す`
-				)
-				opened = dataStore
-				kind = "DataStore"
-				return
-			end
-		end
 		warn(
 			`PlayerStore: DataStore {storeName} を使えない（{result}）。記録はこのサーバーのメモリにだけ保存する`
 		)
 		kind = "Memory"
 	end
 
+	-- 読み書きする DataStore。本番で開けていなければ開き直す。失敗はエラーのまま retry へ渡す
+	local function dataStoreNow(): DataStore
+		local dataStore = opened
+		if dataStore then
+			return dataStore
+		end
+		local reopened = DataStoreService:GetDataStore(storeName)
+		opened = reopened
+		kind = "DataStore"
+		return reopened
+	end
+
 	-- 保存済みの記録を読む。読めたら記録（無ければ nil）と true、読めなければ nil と false を返す
 	local function read(player: Player): (Data?, boolean)
-		local dataStore = opened
-		if not dataStore then
+		while kind == "Opening" do
+			task.wait()
+		end
+		if kind == "Memory" then
 			return memory[player.UserId], true
 		end
 		local ok, raw = retry(`{player.Name} の読み込み`, function()
-			return dataStore:GetAsync(keyOf(player.UserId))
+			return dataStoreNow():GetAsync(keyOf(player.UserId))
 		end)
 		if not ok then
 			return nil, false
@@ -170,6 +201,10 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 
 	-- 溜めた変更を書く。同じプレイヤーの保存は1つずつ行い、前の保存が終わるのを待つ
 	local function save(player: Player, record: Record<Data, Change>)
+		-- 確かめ終えるまで書く先が決まらない。書くものが無ければ待たない
+		while kind == "Opening" and #record.pending > 0 do
+			task.wait()
+		end
 		while record.saving do
 			task.wait()
 		end
@@ -179,24 +214,33 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 		end
 		record.saving = true
 		local changes = table.move(record.pending, 1, count, 1, {})
-		local dataStore = opened
 		local ok = true
 		local written: any = nil
-		if dataStore then
-			ok, written = retry(`{player.Name} の保存`, function()
-				return dataStore:UpdateAsync(keyOf(player.UserId), function(old: unknown)
-					return applyAll(spec.normalize(old) or spec.new(), changes)
-				end)
-			end)
-		else
+		if kind == "Memory" then
 			local merged = applyAll(memory[player.UserId] or spec.new(), changes)
 			memory[player.UserId] = merged
 			written = merged
+		else
+			ok, written = retry(`{player.Name} の保存`, function()
+				return dataStoreNow():UpdateAsync(keyOf(player.UserId), function(old: unknown)
+					return applyAll(spec.normalize(old) or spec.new(), changes)
+				end)
+			end)
 		end
 		record.saving = false
 		if not ok then
+			warn(
+				`PlayerStore（{storeName}）: {player.Name} の変更 {#record.pending} 件が未保存。後でまた書く`
+			)
+			if not record.unsaved then
+				record.unsaved = true
+				if records[player] == record then
+					changedEvent:Fire(player)
+				end
+			end
 			return
 		end
+		record.unsaved = false
 		-- 書けた変更を外し、書いた記録に、保存している間に受けた変更を当て直す
 		record.pending = table.move(record.pending, count + 1, #record.pending, 1, {})
 		record.base = spec.normalize(written) or applyAll(record.base, changes)
@@ -219,6 +263,7 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 			ready = false,
 			loaded = false,
 			saving = false,
+			unsaved = false,
 		}
 		records[player] = record
 		local stored, loaded = read(player)
@@ -244,6 +289,11 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 			return
 		end
 		save(player, record)
+		-- 書けなかった変更は、サーバーがある間やり直す。閉じるときは BindToClose が受け持つ
+		while #record.pending > 0 and not closing do
+			task.wait(Config.PlayerStore.KakinaoshiMachi)
+			save(player, record)
+		end
 		if records[player] == record then
 			records[player] = nil
 		end
@@ -252,27 +302,40 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 	local store: Store<Data, Change> = {
 		changed = changedEvent.Event,
 		start = function()
+			Players.PlayerAdded:Connect(onPlayerAdded)
 			Players.PlayerRemoving:Connect(onPlayerRemoving)
 			-- DataStore を確かめる間、ほかのサービスの起動を待たせない
-			task.spawn(function()
-				openStore()
-				Players.PlayerAdded:Connect(onPlayerAdded)
-				for _, player in Players:GetPlayers() do
-					task.spawn(onPlayerAdded, player)
-				end
-			end)
-			-- サーバーを閉じるときに、残っている全員の変更を書き終えるまで待つ
+			task.spawn(openStore)
+			for _, player in Players:GetPlayers() do
+				task.spawn(onPlayerAdded, player)
+			end
+			-- サーバーを閉じるときに、残っている全員の変更を書き終えるまで、上限の秒まで待つ。
+			-- 書けなかった分は失われるので、警告を残す
 			game:BindToClose(function()
+				closing = true
+				local deadline = os.clock() + Config.PlayerStore.TojiruMachi
+				local closingRecords = table.clone(records)
 				local remaining = 0
-				for player, record in table.clone(records) do
+				for player, record in closingRecords do
 					remaining += 1
 					task.spawn(function()
 						save(player, record)
+						while #record.pending > 0 and os.clock() < deadline do
+							task.wait(RETRY_WAIT)
+							save(player, record)
+						end
 						remaining -= 1
 					end)
 				end
-				while remaining > 0 do
+				while remaining > 0 and os.clock() < deadline do
 					task.wait()
+				end
+				for player, record in closingRecords do
+					if #record.pending > 0 then
+						warn(
+							`PlayerStore（{storeName}）: {player.Name} の変更 {#record.pending} 件は閉じるまでに保存できなかった（未保存のまま失われる）`
+						)
+					end
 				end
 			end)
 		end,
@@ -283,6 +346,10 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 		isLoaded = function(player: Player): boolean
 			local record = records[player]
 			return record ~= nil and record.loaded
+		end,
+		isUnsaved = function(player: Player): boolean
+			local record = records[player]
+			return record ~= nil and record.unsaved
 		end,
 		get = function(player: Player): Data
 			local record = records[player]
@@ -301,7 +368,7 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 		end,
 		reset = function(player: Player): boolean
 			local record = records[player]
-			if not record then
+			if not record or kind == "Opening" then
 				return false
 			end
 			while record.saving do
@@ -309,13 +376,12 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 			end
 			record.saving = true
 			local ok = true
-			local dataStore = opened
-			if dataStore then
-				ok = retry(`{player.Name} の記録の削除`, function()
-					return dataStore:RemoveAsync(keyOf(player.UserId))
-				end)
-			else
+			if kind == "Memory" then
 				memory[player.UserId] = nil
+			else
+				ok = retry(`{player.Name} の記録の削除`, function()
+					return dataStoreNow():RemoveAsync(keyOf(player.UserId))
+				end)
 			end
 			record.saving = false
 			if not ok then
@@ -327,6 +393,7 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 			record.data = fresh
 			record.ready = true
 			record.loaded = true
+			record.unsaved = false
 			if records[player] == record then
 				changedEvent:Fire(player)
 			end
@@ -341,6 +408,7 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 				loaded = record ~= nil and record.loaded,
 				pending = if record then #record.pending else 0,
 				saving = record ~= nil and record.saving,
+				unsaved = record ~= nil and record.unsaved,
 			}
 		end,
 	}

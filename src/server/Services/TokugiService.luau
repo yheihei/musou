@@ -12,6 +12,8 @@
 --   読み終える前に出撃して、その戦いの補正が無言で空になることがない。#150 の PM判断 2026-11-05 15:45）。読み終えた人は待たず、ほかの
 --   メンバーの選択も止めない。読み込みに失敗しても、Config.Tokugi.YomikomiMachi 秒たっても返らなくても選べて、loaded が false の間は
 --   本人の出撃前の画面の行に「特技なし」を出す（ShutsugekiBar）。固定した補正を戦闘の途中で足すことはしない
+-- - 保存が全部失敗している間は、TokugiState の unsaved で本人に伝える（リザルトの見出しの「（未保存）」と特技ツリーの窓の文。
+--   書けたら消える。限界は PlayerStore の説明と設計メモ）
 -- - 出撃するときに（StageService.shutsugeki が出現し直させる前に lock を呼ぶ）、使うキャラクターの覚えた特技の補正を
 --   作って固定し、PlayerService.addModifierProvider で能力値に足す。体力の最大は出現したときに当てるので、出現し直す前に固定する。
 --   固定したキャラクターと今のキャラクターが違うとき（窓口の SetCharacter で変えたとき）は足さない
@@ -62,6 +64,8 @@ local locks: { [Player]: Lock } = {}
 local nyushitsuAt: { [Player]: number } = {}
 -- 窓口 SetTokugiYomikomi が作る読み込みの様子。保存と読み込みそのものには触らない
 local kariYomikomi: { [Player]: "Loading" | "Failed" } = {}
+-- 窓口 SetTokugiMihozon が作る未保存の様子。保存そのものには触らない
+local kariMihozon: { [Player]: boolean } = {}
 local stateRemote: RemoteEvent
 local rejectedRemote: RemoteEvent
 
@@ -158,7 +162,11 @@ local function sendState(player: Player)
 		return
 	end
 	local _, loaded = yomikomiOf(player)
-	local state: Tokugi.State = { loaded = loaded, data = store.get(player) }
+	local state: Tokugi.State = {
+		loaded = loaded,
+		unsaved = kariMihozon[player] == true or store.isUnsaved(player),
+		data = store.get(player),
+	}
 	stateRemote:FireClient(player, state)
 end
 
@@ -211,6 +219,7 @@ local function describe(player: Player): { [string]: any }
 	end
 	local info = store.describe(player)
 	info.kari = kariYomikomi[player]
+	info.kariMihozon = kariMihozon[player]
 	info.shownCharacter = TokugiService.shownCharacterOf(player)
 	info.characters = characters
 	info.lock = locks[player]
@@ -237,6 +246,20 @@ local function registerDebugCommands()
 			if value ~= "Loading" then
 				sendState(player)
 			end
+			return HttpService:JSONEncode(describe(player))
+		end
+	)
+	DebugCommand.register(
+		"SetTokugiMihozon",
+		"<プレイヤー名> <on|off>",
+		"特技の記録が未保存の様子を本人の画面に作る（テストプレイの間だけ）。保存そのものには触らない",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			if value ~= "on" and value ~= "off" then
+				error(`on か off で指定する（{tostring(value)}）`, 0)
+			end
+			kariMihozon[player] = if value == "on" then true else nil
+			sendState(player)
 			return HttpService:JSONEncode(describe(player))
 		end
 	)
@@ -319,6 +342,7 @@ function TokugiService.start()
 		locks[player] = nil
 		nyushitsuAt[player] = nil
 		kariYomikomi[player] = nil
+		kariMihozon[player] = nil
 	end)
 	local function onPlayerAdded(player: Player)
 		nyushitsuAt[player] = nyushitsuAt[player] or os.clock()
