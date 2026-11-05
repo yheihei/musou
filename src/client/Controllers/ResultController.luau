@@ -30,6 +30,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Jukurendo = require(ReplicatedStorage.Shared.Jukurendo)
+local Progress = require(ReplicatedStorage.Shared.Progress)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local ResultMessage = require(ReplicatedStorage.Shared.ResultMessage)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
@@ -44,6 +45,7 @@ local ResultController = {}
 -- 得た巻物と熟練度の欄の見出し
 local MAKIMONO_TITLE = "得た巻物"
 local JUKURENDO_TITLE = "秘計の熟練度"
+local UNLOCKED_TITLE = "新しく開放したステージ"
 
 -- パネルの幅と内側の余白、行の高さ（熟練度は小さい文字の詰めた行）、ボタンの大きさと間隔（ピクセル）
 local PANEL_WIDTH = 520
@@ -84,6 +86,8 @@ type Gui = {
 	-- 撃破数の行を入れる Frame
 	members: Frame,
 	-- 得た巻物の欄の見出しと、行を入れる Frame
+	-- 新しく開放したステージの欄の見出し（進行を保存できていなければ「（未保存）」を添える。#150）
+	unlockedTitle: TextLabel,
 	makimonoTitle: TextLabel,
 	makimonoList: Frame,
 	-- 上がった熟練度の欄の見出しと、行を入れる Frame
@@ -211,7 +215,7 @@ local function buildGui(): Gui
 	local makimono, makimonoList = section("Makimono", MAKIMONO_TITLE, 5)
 	local jukurendo, jukurendoList = section("Jukurendo", JUKURENDO_TITLE, 6)
 	local learned, learnedList = section("NewlyLearned", "新しく覚えた秘計", 7)
-	local unlocked, unlockedList = section("NewlyUnlocked", "新しく開放したステージ", 8)
+	local unlocked, unlockedList = section("NewlyUnlocked", UNLOCKED_TITLE, 8)
 	-- 撃破数の行の名前と頭をそろえる
 	for _, list in { makimonoList, jukurendoList, learnedList, unlockedList } do
 		Ui.create("UIPadding", { PaddingLeft = UDim.new(0, 10), Parent = list })
@@ -319,6 +323,7 @@ local function buildGui(): Gui
 		reason = reason,
 		elapsed = elapsed,
 		members = members,
+		unlockedTitle = unlocked:FindFirstChild("Title") :: TextLabel,
 		makimonoTitle = makimono:FindFirstChild("Title") :: TextLabel,
 		makimonoList = makimonoList,
 		jukurendoTitle = jukurendo:FindFirstChild("Title") :: TextLabel,
@@ -491,6 +496,8 @@ local function paintMihozon(gui: Gui)
 	local jukurendo = JukurendoClient.get()
 	gui.makimonoTitle.Text = ResultMessage.titleOf(MAKIMONO_TITLE, tokugi ~= nil and tokugi.unsaved)
 	gui.jukurendoTitle.Text = ResultMessage.titleOf(JUKURENDO_TITLE, jukurendo ~= nil and jukurendo.unsaved)
+	gui.unlockedTitle.Text =
+		ResultMessage.titleOf(UNLOCKED_TITLE, Players.LocalPlayer:GetAttribute(Progress.MIHOZON_ATTRIBUTE) == true)
 end
 
 function ResultController.start()
@@ -504,6 +511,9 @@ function ResultController.start()
 		paintMihozon(gui)
 	end)
 	JukurendoClient.changed:Connect(function()
+		paintMihozon(gui)
+	end)
+	Players.LocalPlayer:GetAttributeChangedSignal(Progress.MIHOZON_ATTRIBUTE):Connect(function()
 		paintMihozon(gui)
 	end)
 	local buttons = { gui.retry, gui.returnToLobby }
