@@ -17,7 +17,8 @@
 -- | 詳細の2段の候補 | ReplicatedStorage.Jonin の上忍と首領・率いる部隊と、ReplicatedStorage.Kyoten の拠点の範囲 | Gun・Position・Health・Butai と、部隊の Position・Kosen と、拠点の Gun・Position・Size・Yaw |
 -- | 上忍と首領 | ReplicatedStorage.Jonin のキャラクターごと | Gun・Position・Shuryo・Health・MaxHealth・Butai |
 --
--- 計算は ReplicatedStorage.Shared.Minimap、詳細の2段の対象の選び方は ReplicatedStorage.Shared.ChumokuNidan、部隊と上忍と首領の
+-- 計算は ReplicatedStorage.Shared.Minimap、字の出し方は ReplicatedStorage.Shared.MinimapMoji、詳細の2段の対象の選び方は
+-- ReplicatedStorage.Shared.ChumokuNidan、部隊と上忍と首領の
 -- 詳細の文は ReplicatedStorage.Shared.ButaiJotai、詳細の並べ方と字の大きさは ReplicatedStorage.Shared.ShosaiWaku、大きさは Ui.Minimap、
 -- 描き直す間隔と苦戦・見ている味方部隊の値は Config.luau の Minimap 節にある。
 --
@@ -26,6 +27,13 @@
 -- - 画面上部の戦況の下に置く（Ui.Minimap）。出している間は、右上に重なる Roblox 標準のプレイヤー一覧を消し、
 --   隠したら戻す。隠すときに描いた中身を片付け、次のステージで前の見た目を使い回さない
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間）では、画面の大きさに合わせて枠ごと縮める（Ui.fitTouchLayout）
+-- - タッチの配置で地図の字が読める下限を下回る倍率の画面では、地図の字を絞る（MinimapMoji.shiboruOf。#178・#183 の PM判断
+--   2026-11-05 17:45）。拠点の字・頭文字・「◆」・「!」・「北」を隠し、注目の武将（段に出す武将。注目が先）と注目の拠点（中にいる
+--   拠点と、カメラの向きの先の拠点。LabelSentakuController.chumokuKyotenOf。スマホの小さい画面は中にいる拠点だけ）の字だけを、
+--   軍の色に白い縁の札で下限以上に出す（drawMojiFuda。層の Moji）。札は枠の中に収め、札どうしと自分と仲間の印を隠さない
+--   （MinimapMoji.haichiOf）。ほかの印は形と軍の色と縁で保つ。本陣は白い縁、兵糧庫は金の縁（字を隠す画面だけ）、孤立は薄い塗り。
+--   注目の拠点は白い四角の輪で囲む。自分と仲間の印とつながりの線は、下限より小さくしない。枠の大きさと位置は変えない。
+--   絞らないタッチの配置の大きい画面は、どの字も今の位置のまま下限まで上げる。PC は今のまま
 -- - 背景は単色で、区画の範囲を少し明るい色で塗る。北の印を上端に出す
 -- - 支配エリアは軍の色の薄い円で塗る。兵站線が切れて孤立した拠点の円は消える（支配エリアが縮む）
 -- - つながりは経由点をたどる線で、入っている兵站線の軍の色、どちらにも入っていなければ灰色で引く。
@@ -107,9 +115,11 @@
 --   本人がタブレットで、スマホと同じく右上の情報を出さないよう求めた）でも、置ける画面でも詳細の2段を枠ごと出さない。
 --   ゲームパッドをつないで PC の配置になっても出さない。ミニマップ（状態の印と輪も）と固定札は出したまま
 -- - 出している間は Config.luau の Minimap 節の UpdateInterval ごとに描き直す
--- - テストプレイでの確認用に、PlayerGui.Minimap.Panel.Map の下の層（ShihaiArea・Tsunagari・Kyoten・Butai・Jonin・Shikake・Members）の
+-- - テストプレイでの確認用に、PlayerGui.Minimap.Panel.Map の下の層（ShihaiArea・Tsunagari・Kyoten・Butai・Jonin・Shikake・Moji・Members）の
 --   Frame（名前は拠点 ID・つながりのキー・仕掛けの名前（Shikake.nameOf。「Fukuhei_Fukuhei1」「Bakuhawana_Nishi」）・部隊 ID・
---   キャラクター ID・プレイヤー名）の Position・BackgroundColor3 で読める。仕掛けの×は、強調を始めたら Frame の Attribute の
+--   キャラクター ID・プレイヤー名）の Position・BackgroundColor3 で読める。文字を絞る画面かは Panel の Attribute の MojiShibori、
+--   札は Map.Moji の Frame（名前は武将の候補 ID か拠点 ID）と、その下の Moji の Text・TextSize で読める。
+--   仕掛けの×は、強調を始めたら Frame の Attribute の
 --   Kyocho が true になり、強調を終えたら Visible が false になる。
 --   部隊と上忍の Frame の下の Arrow（進軍の三角）・Cross（交戦の×）・Alert（苦戦の「!」）・Ring（段に出している武将の輪）の
 --   Visible と、PlayerGui.Minimap.Shosai の段（Mikatagun が上段、Tekigun が下段。出さない段は Visible が false）の下の
@@ -135,6 +145,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
+local MinimapMoji = require(ReplicatedStorage.Shared.MinimapMoji)
 local Shikake = require(ReplicatedStorage.Shared.Shikake)
 local ShosaiWaku = require(ReplicatedStorage.Shared.ShosaiWaku)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
@@ -142,6 +153,7 @@ local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
+local LabelSentakuController = require(script.Parent.LabelSentakuController)
 
 local MinimapController = {}
 
@@ -170,6 +182,9 @@ local BUTAI_DOT = 6
 local JONIN_DOT = 14
 local SHURYO_DOT = 17
 local LINE_WIDTH = 2
+-- 上忍の丸の頭文字と、苦戦の「!」の字の大きさ（ピクセル）。首領の頭文字は MinimapMoji.KYOTEN_MOJI
+local INITIAL_MOJI = 11
+local ALERT_MOJI = 10
 -- 部隊の状態の印（ピクセル）。進軍の三角の段（上から順の横幅。どの段も高さ ARROW_ROW）と、三角の中心を点の中心から
 -- 前へ離す距離、交戦の×の長さと太さ、苦戦の「!」の丸の一辺と点の中心からのずれ、見ている味方部隊の輪の大きさ。
 -- 倒れていない上忍に率いられた部隊（LARGE）は上忍の丸（JONIN_DOT）が上に重なるので、丸の外まで出す
@@ -191,6 +206,8 @@ local BATSU_LENGTH = 14
 local BATSU_WIDTH = 3
 -- 部隊を率いない上忍と首領の丸を囲む、見ている対象の輪の、丸の大きさに足す幅（ピクセル）
 local RING_PAD_JONIN = 8
+-- 文字を絞る画面で注目の拠点を囲む四角の輪の、拠点の大きさに足す幅（ピクセル）
+local RING_PAD_KYOTEN = 8
 -- 見ている対象の印（#119。ButaiJotai.CHUMOKU_MARK）。ミニマップの輪の上・詳細の1行目の頭・ワールドの対象の上に同じ字を出し、
 -- 色だけに頼らずに対応させる。輪の上の印の大きさ、ワールドの印の大きさ（ピクセル）
 local CHUMOKU_MARK = ButaiJotai.CHUMOKU_MARK
@@ -209,6 +226,8 @@ local HEIRYOKU_RINKAKU = 1
 -- 文の幅を測る範囲と、測った幅を覚えておく件数（超えたら忘れる。描き直すたびに同じ文を測り直さない）
 local MEASURE_BOUNDS = Vector2.new(4096, 4096)
 local MEASURE_CACHE_MAX = 512
+-- 札の角の丸み（ピクセル）
+local FUDA_CORNER = 4
 
 local BACKGROUND_COLOR = Color3.fromRGB(18, 22, 20)
 local FIELD_COLOR = Color3.fromRGB(56, 66, 52)
@@ -247,11 +266,17 @@ local FUCHI_THICKNESS = 1
 local FUCHI_TRANSPARENCY = 0.25
 -- プレイヤーの軍。苦戦の印は、この軍の部隊にだけ出す
 local PLAYER_GUN: Gun.Gun = "Mikatagun"
+-- 拠点の縁（MinimapMoji.kyotenFuchiOf）
+local KYOTEN_FUCHI: { [MinimapMoji.KyotenFuchi]: { color: Color3, thickness: number, transparency: number } } = {
+	Honjin = { color = Color3.new(1, 1, 1), thickness = 2, transparency = 0 },
+	Hyoroko = { color = HudIsho.Color.Kin, thickness = 2, transparency = 0 },
+	Futsu = { color = OUTLINE_COLOR, thickness = 1, transparency = 0.3 },
+}
 
 -- 地図の層。後に並べたものほど上に重ねる
-local LAYERS = { "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Butai", "Jonin", "Shikake", "Members", "North" }
+local LAYERS = { "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Butai", "Jonin", "Shikake", "Moji", "Members", "North" }
 -- 描き直すたびに中身を作り直す層（北の印は作ったまま残す）
-local DRAWN_LAYERS = { "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Butai", "Jonin", "Shikake", "Members" }
+local DRAWN_LAYERS = { "Field", "ShihaiArea", "Tsunagari", "Kyoten", "Butai", "Jonin", "Shikake", "Moji", "Members" }
 
 -- 描くときの範囲。中心と縮尺
 type View = {
@@ -298,6 +323,9 @@ type Shosai = {
 
 type Gui = {
 	screen: ScreenGui,
+	panel: Frame,
+	-- 北の印
+	north: TextLabel,
 	-- 層の名前から引く、層の Frame
 	layers: { [string]: Frame },
 	shosai: Shosai,
@@ -320,6 +348,10 @@ local nidanKoho: { [string]: ChumokuNidan.Koho } = {}
 -- 今の配置で詳細を出せるか（TouchLayout が置けないとした画面では出さない）と、省スペースの2段にするか
 local shosaiPlaceable = true
 local shosaiCompact = false
+-- 今の配置の字の出し方（MinimapMoji）。タッチの配置か、戦闘の画面の倍率、字を絞るか
+local mojiHaichi = { touch = false, scale = 1, shibori = false }
+-- 札を前に置いた向き（MinimapMoji.haichiOf）
+local mojiMae: { [string]: number } = {}
 -- 測った文の幅（太さ・大きさ・文から引く）と、その件数
 local measured: { [string]: number } = {}
 local measuredCount = 0
@@ -343,6 +375,12 @@ local function removeUnseen(layer: Frame, seen: { [string]: boolean })
 			child:Destroy()
 		end
 	end
+end
+
+-- 地図の中の字を、今の配置の出し方にする。字を絞る画面では隠し、絞らないタッチの配置では読める下限まで上げる。PC は size のまま
+local function setMoji(label: TextLabel, size: number)
+	label.Visible = not mojiHaichi.shibori
+	label.TextSize = MinimapMoji.mojiSizeOf(size, mojiHaichi.touch, mojiHaichi.scale)
 end
 
 -- 出撃したステージの区画の範囲。まだ届いていなければ nil
@@ -432,7 +470,8 @@ local function drawSegment(container: Frame, name: string, ax: number, ay: numbe
 	end)
 	local dx, dy = bx - ax, by - ay
 	segment.Position = UDim2.fromOffset((ax + bx) / 2, (ay + by) / 2)
-	segment.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), LINE_WIDTH)
+	local haba = MinimapMoji.senHabaOf(LINE_WIDTH, mojiHaichi.shibori, mojiHaichi.scale)
+	segment.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), haba)
 	segment.Rotation = math.deg(math.atan2(dy, dx))
 	return segment
 end
@@ -515,33 +554,57 @@ local function newChumokuRing(size: number): Frame
 	})
 end
 
-local function newKyoten(honjin: boolean): Frame
+-- 輪の上の「◆」を、今の配置の出し方にする（setMoji）
+local function setRingMark(ring: Frame)
+	local mark = ring:FindFirstChild("Mark") :: TextLabel?
+	if mark then
+		setMoji(mark, CHUMOKU_MARK_SIZE - 1)
+		mark.Size = UDim2.fromOffset(mark.TextSize + 1, mark.TextSize + 1)
+	end
+end
+
+local function newKyoten(): Frame
 	return Ui.create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BorderSizePixel = 0,
 	}, {
 		Ui.create("UICorner", { CornerRadius = UDim.new(0, 2) }),
-		Ui.create("UIStroke", {
-			Color = if honjin then Color3.new(1, 1, 1) else OUTLINE_COLOR,
-			Thickness = if honjin then 2 else 1,
-			Transparency = if honjin then 0 else 0.3,
-		}),
+		Ui.create("UIStroke", { Name = "Stroke" }),
 		Ui.text({
 			Name = "Label",
 			Size = UDim2.fromScale(1, 1),
 			Font = Ui.Font.Heavy,
-			TextSize = Ui.TextSize.Small,
+			TextSize = MinimapMoji.KYOTEN_MOJI,
 			TextStrokeTransparency = 0.4,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Text = "",
 		}),
+		-- 文字を絞る画面の、注目の拠点の四角の輪
+		Ui.create("Frame", {
+			Name = "Ring",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, RING_PAD_KYOTEN, 1, RING_PAD_KYOTEN),
+			BackgroundTransparency = 1,
+			Visible = false,
+		}, {
+			Ui.create("UICorner", { CornerRadius = UDim.new(0, 2) }),
+			Ui.create("UIStroke", { Color = CHUMOKU_COLOR, Thickness = 1.5 }),
+		}),
 	})
 end
 
--- 拠点と本陣を軍の色で描く。本陣は「本」、兵糧庫は「糧」、孤立した拠点は薄く塗って「孤」を出す
+-- 拠点と本陣を軍の色で描く。本陣は白い縁と「本」、兵糧庫は「糧」、孤立した拠点は薄く塗って「孤」を出す。字を絞る画面では、
+-- 字を隠して（注目の拠点の字は札で出す）、兵糧庫を金の縁にし、注目の拠点を白い四角の輪で囲む
 local function drawKyoten(view: View)
 	local layer = gui.layers.Kyoten
 	local seen: { [string]: boolean } = {}
+	local chumoku: { [string]: boolean } = {}
+	if mojiHaichi.shibori then
+		for _, id in LabelSentakuController.chumokuKyotenOf() do
+			chumoku[id] = true
+		end
+	end
 	for _, config in configsOf(KYOTEN_FOLDER) do
 		local gun = config:GetAttribute("Gun")
 		local position = config:GetAttribute("Position")
@@ -553,9 +616,7 @@ local function drawKyoten(view: View)
 		local koritsu = config:GetAttribute("Koritsu") == true
 		local hyoroko = config:GetAttribute("NeverIsolated") == true
 		seen[config.Name] = true
-		local frame = childOf(layer, config.Name, function()
-			return newKyoten(honjin)
-		end)
+		local frame = childOf(layer, config.Name, newKyoten)
 		local px, py = mapPoint(view, position)
 		local yaw = config:GetAttribute("Yaw")
 		frame.Position = UDim2.fromOffset(px, py)
@@ -566,7 +627,19 @@ local function drawKyoten(view: View)
 		frame.BackgroundTransparency = if koritsu then 0.55 else 0.1
 		local label = frame:FindFirstChild("Label") :: TextLabel?
 		if label then
-			label.Text = if honjin then "本" elseif hyoroko then "糧" elseif koritsu then "孤" else ""
+			label.Text = MinimapMoji.kyotenMojiOf(honjin, hyoroko, koritsu)
+			setMoji(label, MinimapMoji.KYOTEN_MOJI)
+		end
+		local stroke = frame:FindFirstChild("Stroke") :: UIStroke?
+		if stroke then
+			local fuchi = KYOTEN_FUCHI[MinimapMoji.kyotenFuchiOf(honjin, hyoroko, mojiHaichi.shibori)]
+			stroke.Color = fuchi.color
+			stroke.Thickness = fuchi.thickness
+			stroke.Transparency = fuchi.transparency
+		end
+		local ring = frame:FindFirstChild("Ring") :: Frame?
+		if ring then
+			ring.Visible = chumoku[config.Name] == true
 		end
 	end
 	removeUnseen(layer, seen)
@@ -660,7 +733,7 @@ local function newButai(): Frame
 			Name = "Mark",
 			Size = UDim2.fromScale(1, 1),
 			Font = Ui.Font.Heavy,
-			TextSize = 10,
+			TextSize = ALERT_MOJI,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Text = "!",
 		}),
@@ -717,6 +790,10 @@ local function drawButaiJotai(dot: Frame, config: Instance, gun: Gun.Gun, jokyo:
 		alert.Visible = alerted
 		local offset = if large then ALERT_OFFSET_LARGE else ALERT_OFFSET
 		alert.Position = UDim2.new(0.5, offset, 0.5, -offset)
+		local mark = alert:FindFirstChild("Mark") :: TextLabel?
+		if mark then
+			setMoji(mark, ALERT_MOJI)
+		end
 	end
 	-- 段に出している部隊は白い輪で囲む
 	local ring = dot:FindFirstChild("Ring") :: Frame?
@@ -724,6 +801,7 @@ local function drawButaiJotai(dot: Frame, config: Instance, gun: Gun.Gun, jokyo:
 		ring.Visible = jokyo.chumoku[config.Name] == true
 		local size = if large then RING_SIZE_LARGE else RING_SIZE
 		ring.Size = UDim2.fromOffset(size, size)
+		setRingMark(ring)
 	end
 end
 
@@ -831,7 +909,7 @@ local function drawShikake(view: View)
 end
 
 -- 上忍と首領を軍の色の丸に頭文字を添えて描く。首領は大きく、率いる部隊が交戦中なら黄色い縁、
--- 率いる味方部隊が苦戦していれば赤と黄色に切り替わる縁。倒れた上忍は出さない
+-- 率いる味方部隊が苦戦していれば赤と黄色に切り替わる縁。倒れた上忍は出さない。字を絞る画面では頭文字を隠す（段に出す武将の字は札で出す）
 local function drawJonin(view: View, jokyo: Jokyo)
 	local layer = gui.layers.Jonin
 	local seen: { [string]: boolean } = {}
@@ -853,7 +931,7 @@ local function drawJonin(view: View, jokyo: Jokyo)
 					Name = "Initial",
 					Size = UDim2.fromScale(1, 1),
 					Font = Ui.Font.Heavy,
-					TextSize = if shuryo then Ui.TextSize.Small else 11,
+					TextSize = if shuryo then MinimapMoji.KYOTEN_MOJI else INITIAL_MOJI,
 					TextStrokeTransparency = 0.4,
 					TextXAlignment = Enum.TextXAlignment.Center,
 					Text = Characters.initialOf(config.Name),
@@ -878,6 +956,11 @@ local function drawJonin(view: View, jokyo: Jokyo)
 		local ring = dot:FindFirstChild("Ring") :: Frame?
 		if ring then
 			ring.Visible = jokyo.chumoku[Minimap.joninChumokuIdOf(config.Name)] == true
+			setRingMark(ring)
+		end
+		local initial = dot:FindFirstChild("Initial") :: TextLabel?
+		if initial then
+			setMoji(initial, if shuryo then MinimapMoji.KYOTEN_MOJI else INITIAL_MOJI)
 		end
 	end
 	removeUnseen(layer, seen)
@@ -893,6 +976,8 @@ local function newMember(isSelf: boolean): Frame
 		BorderSizePixel = 0,
 		ZIndex = if isSelf then 2 else 1,
 	}, {
+		-- 字を絞る画面で、印を下限より小さくしない倍率（MinimapMoji.memberScaleOf）
+		Ui.create("UIScale", { Name = "Scale" }),
 		Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
 		Ui.create("UIStroke", { Color = OUTLINE_COLOR, Thickness = 1 }),
 		-- 向きの針。丸の中心から向きの方へ伸ばす（回転は針の中心で行うので、中心を針の長さの半分だけずらす）
@@ -926,10 +1011,20 @@ local function memberPose(target: Player): (Vector2?, number)
 	return position, if type(facing) == "number" then facing else 0
 end
 
+-- 自分か仲間の印の地図の上の位置と、大きさ（倍率を掛けた丸の直径）。縁に寄せた丸が地図の外で切れないよう、丸の半径だけ内側に収める
+local function memberPoint(view: View, position: Vector2, isSelf: boolean): (number, number, number)
+	local px, py = mapPoint(view, position)
+	local dot = (if isSelf then SELF_DOT else MEMBER_DOT)
+		* MinimapMoji.memberScaleOf(mojiHaichi.shibori, mojiHaichi.scale)
+	px, py = Minimap.clampToMap(px, py, MAP_SIZE, dot / 2 + 1)
+	return px, py, dot
+end
+
 -- 自分と仲間の位置と向きを描く
 local function drawMembers(view: View)
 	local layer = gui.layers.Members
 	local seen: { [string]: boolean } = {}
+	local bairitsu = MinimapMoji.memberScaleOf(mojiHaichi.shibori, mojiHaichi.scale)
 	for _, target in Players:GetPlayers() do
 		local position, facing = memberPose(target)
 		if not position then
@@ -940,10 +1035,12 @@ local function drawMembers(view: View)
 		local frame = childOf(layer, target.Name, function()
 			return newMember(isSelf)
 		end)
-		local px, py = Minimap.toMap(position.X, position.Y, view.centerX, view.centerZ, view.scale, MAP_SIZE)
-		-- 縁に寄せた丸が地図の外で切れないよう、丸の半径だけ内側に収める
-		px, py = Minimap.clampToMap(px, py, MAP_SIZE, (if isSelf then SELF_DOT else MEMBER_DOT) / 2 + 1)
+		local px, py = memberPoint(view, position, isSelf)
 		frame.Position = UDim2.fromOffset(px, py)
+		local scaler = frame:FindFirstChild("Scale") :: UIScale?
+		if scaler then
+			scaler.Scale = bairitsu
+		end
 		local needle = frame:FindFirstChild("Needle") :: Frame?
 		if needle then
 			local angle = math.rad(facing)
@@ -1194,6 +1291,97 @@ local function drawWorldMarks(dan: ChumokuNidan.Dan)
 	end
 end
 
+-- 字を絞る画面の札。軍の色の四角に、見ている対象の輪と同じ白い縁で字を出す
+local function newMojiFuda(): Frame
+	return Ui.create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BorderSizePixel = 0,
+	}, {
+		Ui.create("UICorner", { CornerRadius = UDim.new(0, FUDA_CORNER) }),
+		Ui.create("UIStroke", { Color = CHUMOKU_COLOR, Thickness = 1 }),
+		Ui.text({
+			Name = "Moji",
+			Size = UDim2.fromScale(1, 1),
+			Font = Ui.Font.Heavy,
+			TextStrokeTransparency = 0.4,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Text = "",
+		}),
+	})
+end
+
+-- 字を絞る画面で、注目の武将（段に出す武将。注目が先）と注目の拠点の字だけを札で出す（MinimapMoji.haichiOf）。絞らない画面では札を消す
+local function drawMojiFuda(view: View, dan: ChumokuNidan.Dan)
+	local layer = gui.layers.Moji
+	local seen: { [string]: boolean } = {}
+	local mae = mojiMae
+	mojiMae = {}
+	local kohoList: { MinimapMoji.Koho } = {}
+	local yokeList: { MinimapMoji.Yoke } = {}
+	local iro: { [string]: Color3 } = {}
+	if mojiHaichi.shibori then
+		for _, id in MinimapMoji.junOf(nidanState.chumoku.current, dan) do
+			local koho = nidanKoho[id]
+			if koho then
+				local px, py = mapPoint(view, Vector2.new(koho.x, koho.z))
+				table.insert(kohoList, {
+					id = id,
+					moji = Characters.initialOf(koho.joninId),
+					x = px,
+					y = py,
+					hankei = RING_SIZE_LARGE / 2,
+				})
+				table.insert(yokeList, { x = px, y = py, size = JONIN_DOT })
+				iro[id] = Colors.Gun[koho.gun]
+			end
+		end
+		for _, id in LabelSentakuController.chumokuKyotenOf() do
+			local config = configOf(KYOTEN_FOLDER, id)
+			if config then
+				local gun = config:GetAttribute("Gun")
+				local position = config:GetAttribute("Position")
+				if Gun.isGun(gun) and typeof(position) == "Vector2" then
+					local px, py = mapPoint(view, position)
+					table.insert(kohoList, {
+						id = id,
+						moji = MinimapMoji.kyotenMojiOf(
+							config:GetAttribute("Honjin") == true,
+							config:GetAttribute("NeverIsolated") == true,
+							config:GetAttribute("Koritsu") == true
+						),
+						x = px,
+						y = py,
+						hankei = 0,
+					})
+					iro[id] = Colors.Gun[gun :: Gun.Gun]
+				end
+			end
+		end
+		for _, target in Players:GetPlayers() do
+			local position = memberPose(target)
+			if position then
+				local px, py, dot = memberPoint(view, position, target == player)
+				table.insert(yokeList, { x = px, y = py, size = dot })
+			end
+		end
+		local mojiSize, hako = MinimapMoji.fudaOf(mojiHaichi.scale)
+		for _, fuda in MinimapMoji.haichiOf(kohoList, yokeList, MAP_SIZE, mojiHaichi.scale, mae) do
+			seen[fuda.id] = true
+			mojiMae[fuda.id] = fuda.muki
+			local frame = childOf(layer, fuda.id, newMojiFuda)
+			frame.Position = UDim2.fromOffset(fuda.x, fuda.y)
+			frame.Size = UDim2.fromOffset(hako, hako)
+			frame.BackgroundColor3 = iro[fuda.id]
+			local label = frame:FindFirstChild("Moji") :: TextLabel?
+			if label then
+				label.TextSize = mojiSize
+				label.Text = fuda.moji
+			end
+		end
+	end
+	removeUnseen(layer, seen)
+end
+
 -- 描いた中身を片付ける
 local function clearDrawn()
 	for _, name in DRAWN_LAYERS do
@@ -1205,6 +1393,7 @@ local function clearDrawn()
 	end
 	nidanState = ChumokuNidan.newState()
 	table.clear(nidanKoho)
+	table.clear(mojiMae)
 	player:SetAttribute(NIDAN_ATTRIBUTE, nil)
 end
 
@@ -1247,6 +1436,7 @@ local function redraw()
 	drawButai(view, jokyo)
 	drawJonin(view, jokyo)
 	drawMembers(view)
+	drawMojiFuda(view, dan)
 	drawShosai(dan)
 	drawWorldMarks(dan)
 end
@@ -1420,7 +1610,7 @@ local function buildGui(): Gui
 		ClipsDescendants = true,
 	}, layerFrames)
 	-- 北の印。地図の上端の真ん中に出す
-	Ui.text({
+	local north: TextLabel = Ui.text({
 		Name = "Label",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0),
@@ -1449,7 +1639,20 @@ local function buildGui(): Gui
 	local screen = Ui.screenGui("Minimap", Ui.Layer.Minimap, { panel, shosai.panel })
 	screen.Enabled = false
 	Ui.fitTouchLayout(panel)
-	return { screen = screen, layers = layers, shosai = shosai }
+	return { screen = screen, panel = panel, north = north, layers = layers, shosai = shosai }
+end
+
+-- 今の配置の字の出し方を決める（MinimapMoji.shiboruOf）。地図の中身は次に描き直すときに当てる。確かめる用に、枠の Attribute の
+-- MojiShibori に書く
+local function placeMoji()
+	local layout = Ui.touchLayout()
+	mojiHaichi = {
+		touch = layout.active,
+		scale = layout.scale,
+		shibori = MinimapMoji.shiboruOf(layout.active, layout.scale),
+	}
+	gui.panel:SetAttribute("MojiShibori", mojiHaichi.shibori)
+	setMoji(gui.north, MinimapMoji.KYOTEN_MOJI)
 end
 
 -- 段に出している対象のワールドの印（段ごとに1つ）。workspace.ChumokuMejirushi の下に軍の名前で置く。作ったときは出さない
@@ -1510,8 +1713,10 @@ function MinimapController.start()
 		worldMarks[gun] = buildWorldMark(gun, markFolder)
 	end
 	placeShosai()
+	placeMoji()
 	Ui.onTouchLayoutChanged(function()
 		placeShosai()
+		placeMoji()
 	end)
 	-- PC の配置で置けるかは、窓の大きさと秘計の枚の数で変わる
 	Ui.onSafeAreaChanged(placeShosai)

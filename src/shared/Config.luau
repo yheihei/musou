@@ -1802,6 +1802,11 @@ export type MinimapSection = {
 	-- 仕掛けた秘計の×の強調（Shikake.luau）
 	ShikakeKyochoTime: number,
 	ShikakeKyochoScale: number,
+	-- 文字を絞る画面の札と印（MinimapMoji.luau）
+	MojiFudaMax: number,
+	MojiFudaYohaku: number,
+	MemberMinScale: number,
+	SenMinHaba: number,
 }
 
 export type TouchControlsSection = {
@@ -7155,6 +7160,14 @@ local Config: Config = {
 		-- 元の×をこの秒数だけ強調してから消す（仮の値）。強調の間は×をこの倍率まで大きくしてから薄れさせる（仮の値）
 		ShikakeKyochoTime = 1.2,
 		ShikakeKyochoScale = 2,
+		-- タッチの配置で地図の文字を絞る画面（MinimapMoji.luau。#178・#183 の PM判断 2026-11-05 17:45。どれも仮の値）。
+		-- 文字の札を一度に出す数（注目の武将・反対側の段の武将・注目の拠点）と、札の内側の余白（縮める前の大きさのピクセル）
+		MojiFudaMax = 3,
+		MojiFudaYohaku = 2,
+		-- 自分と仲間の印をこの倍率より小さく縮めない。つながりの線を、縮めた後でこの太さ（ピクセル）より細くしない。
+		-- 混雑しても自分と仲間とつながりを見失わないように
+		MemberMinScale = 0.8,
+		SenMinHaba = 1,
 	},
 
 	-- スマホ横画面の戦闘の操作ボタン（タッチの操作）。配置の計算は TouchLayout.luau、出すかの判断は TouchControls.luau にある。

@@ -1041,6 +1041,20 @@ test("選んだ名札は「名前:理由」をカンマでつないで確認用�
 	expect(LabelSentaku.describe({ selected = {}, focus = nil })).toBe("")
 end)
 
+test(
+	"注目の拠点は、中にいる拠点、カメラの向きの先の拠点の順（スマホの小さい画面は中にいる拠点だけ）",
+	function()
+		local focus = LabelSentaku.keyOf("Kyoten", "Fumoto")
+		expect(LabelSentaku.chumokuKyotenOf("Monzen", focus)).toEqual({ "Monzen", "Fumoto" })
+		expect(LabelSentaku.chumokuKyotenOf("Monzen", nil)).toEqual({ "Monzen" })
+		expect(LabelSentaku.chumokuKyotenOf(nil, focus)).toEqual({ "Fumoto" })
+		expect(LabelSentaku.chumokuKyotenOf("Fumoto", focus)).toEqual({ "Fumoto" })
+		expect(LabelSentaku.chumokuKyotenOf(nil, nil)).toEqual({})
+		expect(LabelSentaku.chumokuKyotenOf(nil, "")).toEqual({})
+		expect(LabelSentaku.chumokuKyotenOf(nil, LabelSentaku.keyOf("Rakuseki", "R1"))).toEqual({})
+	end
+)
+
 -- 名札と固定札の枠の意匠（#182 の HUD 監査の 17、PM判断 10/21 11:50）。枠を作るクライアントの部品の書き方を読んで確かめる
 local CONTROLLER = "src/client/Controllers/LabelSentakuController.luau"
 

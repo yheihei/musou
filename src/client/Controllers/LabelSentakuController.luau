@@ -180,6 +180,8 @@ local state = LabelSentaku.newState()
 -- 中にいる拠点の固定札と、このクライアントの固定札の選び方の状態
 local kotei: Kotei
 local koteiState = LabelSentaku.newKoteiState()
+-- 注目の拠点の ID（LabelSentaku.chumokuKyotenOf。ミニマップの文字を絞る画面で読む）
+local chumokuKyoten: { string } = {}
 -- 今の画面での固定札の置き場所の候補の名前。置ける場所が無い画面では nil（固定札を出さない）
 local koteiBasho: TouchLayout.KoteiFudaBasho? = nil
 
@@ -720,6 +722,7 @@ local function update()
 		showKotei(nil)
 		state = LabelSentaku.newState()
 		koteiState = LabelSentaku.newKoteiState()
+		chumokuKyoten = {}
 		writeResult("", "")
 		writeKotei("", koteiEnabled)
 		return
@@ -901,8 +904,15 @@ local function update()
 	for _, label in chitenLabels do
 		setEnabled(label, selected[label.key] == true)
 	end
+	chumokuKyoten = LabelSentaku.chumokuKyotenOf(koteiId, result.focus)
 	writeResult(LabelSentaku.describe(result), result.focus or "")
 	writeKotei(shownKotei or "", koteiEnabled)
+end
+
+-- 注目の拠点の ID（中にいる拠点、カメラの向きの先の拠点の順。スマホの小さい画面は中にいる拠点だけ）。ミニマップの文字を
+-- 絞る画面の札と輪に使う（MinimapController）
+function LabelSentakuController.chumokuKyotenOf(): { string }
+	return chumokuKyoten
 end
 
 function LabelSentakuController.start()

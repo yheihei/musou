@@ -47,7 +47,7 @@
 -- - 中にいる拠点は固定札1枚で分かるので、固定札を出している間はその拠点（と、ほかに中にいる拠点）のワールドの名札を重ねない。
 --   固定札を出せないとき（置き場所の無い画面と、固定札を止めている間）だけ、今までどおり中にいる拠点の名札を出す
 -- - 秘計の兵糧庫の札（HyorokoService が拠点の米俵の上に置く「兵糧庫」）も出さない（中にいる拠点なら固定札の状態の札、
---   外の拠点ならミニマップの「糧」で分かる。米俵は残す）
+--   外の拠点ならミニマップの金の縁で分かる（MinimapMoji.luau）。米俵は残す）
 -- - スマホの小さい画面でないとき（タブレットと PC）は、今までと同じ
 --
 -- 名札の文（kyotenText・chitenText）
@@ -208,6 +208,23 @@ end
 -- 名札を見分ける名前（「種類/ID」）
 function LabelSentaku.keyOf(kind: Kind, id: string): string
 	return `{kind}/{id}`
+end
+
+-- 注目の拠点の ID を、中にいる拠点（kotei。chooseKotei の結果）、カメラの向きの先の拠点（focus。choose の結果の名札の key）の順に
+-- 並べる。ミニマップの文字を絞る画面の札と輪に使う（MinimapMoji.luau）。スマホの小さい画面は focus を選ばないので kotei だけ
+function LabelSentaku.chumokuKyotenOf(kotei: string?, focus: string?): { string }
+	local list: { string } = {}
+	if kotei then
+		table.insert(list, kotei)
+	end
+	local prefix = LabelSentaku.keyOf("Kyoten", "")
+	if focus and string.sub(focus, 1, #prefix) == prefix and #focus > #prefix then
+		local id = string.sub(focus, #prefix + 1)
+		if id ~= kotei then
+			table.insert(list, id)
+		end
+	end
+	return list
 end
 
 -- カメラの水平の向き (lookX, lookZ) と、カメラの位置 (fromX, fromZ) から (toX, toZ) への水平の向きの間の角度

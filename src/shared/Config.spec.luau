@@ -2934,6 +2934,10 @@ local SNAPSHOT = {
 		ChumokuMarkMaxDistance = 600,
 		ShikakeKyochoTime = 1.2,
 		ShikakeKyochoScale = 2,
+		MojiFudaMax = 3,
+		MojiFudaYohaku = 2,
+		MemberMinScale = 0.8,
+		SenMinHaba = 1,
 	},
 	TouchControls = {
 		DesignWidth = 1120,
