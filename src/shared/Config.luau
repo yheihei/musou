@@ -1567,6 +1567,16 @@ export type SerifuSection = {
 	BattleQueueMax: number,
 }
 
+export type KetchakuSection = {
+	SerifuSeconds: number,
+	SerifuDelay: number,
+	NoSerifuSeconds: number,
+	YoinSeconds: number,
+	JingleVolume: number,
+	JingleFade: number,
+	TitleIn: number,
+}
+
 export type SenkyoSerifuSection = {
 	CheckInterval: number,
 	SekkinRange: number,
@@ -2011,6 +2021,7 @@ export type Config = {
 	HikeiHandan: HikeiHandanSection,
 	Jukurendo: JukurendoSection,
 	Serifu: SerifuSection,
+	Ketchaku: KetchakuSection,
 	SenkyoSerifu: SenkyoSerifuSection,
 	TaihiSerifu: TaihiSerifuSection,
 	Sound: SoundSection,
@@ -6801,6 +6812,17 @@ local Config: Config = {
 		HoldPerChar = 0.03, -- 長い台詞ほど長く見せるため、1文字ごとに送るまでの秒数へ足す秒数
 		BattleTime = 4, -- 戦闘中の台詞を1本出しておく秒数
 		BattleQueueMax = 3, -- 戦闘中の台詞の順番待ちの上限。超えたら古い台詞から捨てる
+	},
+
+	-- 決着の演出（#126 の PM判断 2026-11-05 21:24。秒は PM の仮値の範囲。通常の速さで見て詰める）
+	Ketchaku = {
+		SerifuSeconds = 3.5, -- 決着から勝敗の表示まで（敵軍の首領の締め台詞を読む間）
+		SerifuDelay = 0.25, -- 決着から締め台詞を送るまで（クライアントが戦闘中の台詞を捨てた後に届くように）
+		NoSerifuSeconds = 0.6, -- 締め台詞の無い首領のときの、決着から勝敗の表示までの間
+		YoinSeconds = 5, -- 勝敗の表示とジングルからリザルトまでの余韻
+		JingleVolume = 0.5, -- ジングルの音量（Sound.Volume）。聞いて合わせる前の仮の値
+		JingleFade = 0.5, -- リザルトへ進むときにジングルを下げきる秒数
+		TitleIn = 0.25, -- 勝敗の表示が大きな文字から収まる秒数
 	},
 
 	-- 戦況の台詞。戦況の変化をきっかけに戦闘中の台詞を出す（発火の表は SenkyoSerifu.luau、文は Serifu.luau）

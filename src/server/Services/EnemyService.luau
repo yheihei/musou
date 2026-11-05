@@ -2247,6 +2247,10 @@ end
 -- 考える間隔ごとに呼ぶ。1回の失敗で体の動きが止まらないよう、失敗は警告にして次の間隔で続ける。
 -- 負荷の記録の間は、かかった時間を知らせる
 local function think(now: number)
+	-- 決着の演出の間は考えない（体は残っているが、狙いも歩く先も決めない。#126）
+	if StageService.getPhase() == "Ketchaku" then
+		return
+	end
 	local started = os.clock()
 	local ok, err = pcall(thinkOnce, now)
 	if not ok then
@@ -3069,7 +3073,7 @@ end
 -- silent なら、とどめになったときの部隊の兵数の減少を拠点の耐久に数えない（秘計の爆破罠。ButaiService.changeHeisu の silent）
 function EnemyService.damage(model: Model, amount: number, attacker: Player?, hit: Hit?, silent: boolean?): boolean
 	local enemy = enemies[model]
-	if not enemy or enemy.humanoid.Health <= 0 then
+	if not enemy or enemy.humanoid.Health <= 0 or StageService.getPhase() == "Ketchaku" then
 		return false
 	end
 
@@ -3085,6 +3089,13 @@ function EnemyService.damage(model: Model, amount: number, attacker: Player?, hi
 		Hanno.react(enemy.body, hit, os.clock())
 	end
 	return true
+end
+
+-- 決着の演出の始めに、全部の体の歩く先を消してその場で止める（#126）。飛んでいる体と倒れていく体はそのまま落ちる
+function EnemyService.tomeruAll()
+	for _, enemy in enemies do
+		stopWalking(enemy)
+	end
 end
 
 -- 毒にする。毒の間は Config.luau の Poison 節の間隔ごとにダメージを与え、とどめは attacker の撃破に数える。
@@ -3271,7 +3282,8 @@ function EnemyService.start()
 
 	-- 戦闘のフェーズが終わったら片付ける（体はプールへ返す）
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
-		if next ~= "Battle" then
+		-- 決着の演出の間は体を残す（tomeruAll で止める。#126）
+		if next ~= "Battle" and next ~= "Ketchaku" then
 			removeAll()
 		end
 	end)

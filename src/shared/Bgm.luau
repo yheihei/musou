@@ -13,6 +13,8 @@ local RemoteSchema = require("./RemoteSchema")
 
 -- BGM を流す場面
 export type Scene = "Lobby" | "EventScene" | "Battle" | "Victory" | "Defeat"
+-- 決着の演出の間は BGM を止める（Ketchaku。登録表の曲は無く、ジングルは KetchakuController が鳴らす。#126）
+export type SceneOrSilence = Scene | "Ketchaku"
 
 export type Definition = {
 	id: number,
@@ -66,6 +68,18 @@ local definitions: { [string]: Definition } = {
 
 Bgm.definitions = definitions
 
+-- 決着の演出のジングル（#126）。曲と同じく APM Music の素材。題名とタグから選んだ。まだ誰も聞いていない
+local jingles: { [string]: Definition } = {
+	Victory = apmMusic(9047072748, "Japanese Tradition Sting 1", "APM Music", "", 8),
+	Defeat = apmMusic(9040233517, "Sad Orchestral Transition 05", "APM Music", "", 7),
+}
+
+Bgm.jingles = jingles
+
+function Bgm.jingleOf(victory: boolean): Definition
+	return if victory then jingles.Victory else jingles.Defeat
+end
+
 function Bgm.get(scene: string): Definition?
 	return definitions[scene]
 end
@@ -76,13 +90,15 @@ end
 -- victory は最後に届いた StageResult の勝敗（届いていなければ nil）。
 -- サーバーはリザルトのフェーズの PartyState を StageResult より先に送るので、
 -- 勝敗が届くまでは前の曲（終了のイベントシーンか戦闘の曲）を続ける
-function Bgm.sceneFor(phase: RemoteSchema.Phase?, waiting: boolean, victory: boolean?): Scene?
+function Bgm.sceneFor(phase: RemoteSchema.Phase?, waiting: boolean, victory: boolean?): SceneOrSilence?
 	if waiting or phase == nil or phase == "Lobby" then
 		return "Lobby"
 	elseif phase == "EventScene" then
 		return "EventScene"
 	elseif phase == "Battle" then
 		return "Battle"
+	elseif phase == "Ketchaku" then
+		return "Ketchaku"
 	elseif victory == nil then
 		return nil
 	end

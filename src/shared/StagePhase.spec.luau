@@ -8,16 +8,18 @@ local test, expect = testkit.test, testkit.expect
 test("出撃から順に進むと、リザルトを経てロビーに戻る", function()
 	local phase: StagePhase.Phase = "Lobby"
 	local visited = {}
-	for _, event in { "Shutsugeki", "SceneEnd", "Finish", "SceneEnd", "ReturnToLobby" } :: { StagePhase.Event } do
+	for _, event in
+		{ "Shutsugeki", "SceneEnd", "Finish", "KetchakuEnd", "SceneEnd", "ReturnToLobby" } :: { StagePhase.Event }
+	do
 		phase = StagePhase.next(phase, event) :: StagePhase.Phase
 		table.insert(visited, phase)
 	end
-	expect(visited).toEqual({ "StartScene", "Battle", "EndScene", "Result", "Lobby" })
+	expect(visited).toEqual({ "StartScene", "Battle", "Ketchaku", "EndScene", "Result", "Lobby" })
 end)
 
 test("出撃はロビーでだけ受け付ける", function()
 	expect(StagePhase.next("Lobby", "Shutsugeki")).toBe("StartScene")
-	for _, phase in { "StartScene", "Battle", "EndScene", "Result" } :: { StagePhase.Phase } do
+	for _, phase in { "StartScene", "Battle", "Ketchaku", "EndScene", "Result" } :: { StagePhase.Phase } do
 		expect(StagePhase.next(phase, "Shutsugeki")).toBe(nil)
 	end
 end)
@@ -27,6 +29,15 @@ test("決着は戦闘でだけ、ロビーへ戻るのはリザルトでだけ�
 		expect(StagePhase.next(phase, "Finish") ~= nil).toBe(phase == "Battle")
 		expect(StagePhase.next(phase, "ReturnToLobby") ~= nil).toBe(phase == "Result")
 	end
+end)
+
+test("決着の演出は戦闘の後に入り、終わると終了のイベントシーンへ進む", function()
+	expect(StagePhase.next("Battle", "Finish")).toBe("Ketchaku")
+	expect(StagePhase.next("Ketchaku", "KetchakuEnd")).toBe("EndScene")
+	for _, phase in StagePhase.phases do
+		expect(StagePhase.next(phase, "KetchakuEnd") ~= nil).toBe(phase == "Ketchaku")
+	end
+	expect(StagePhase.next("Ketchaku", "SceneEnd")).toBe(nil)
 end)
 
 test("イベントシーンの終わりは、開始なら戦闘へ、終了ならリザルトへ進む", function()
@@ -39,7 +50,7 @@ end)
 
 test("全員が抜けたら、ロビー以外のどのフェーズからもロビーへ戻る", function()
 	expect(StagePhase.next("Lobby", "Abort")).toBe(nil)
-	for _, phase in { "StartScene", "Battle", "EndScene", "Result" } :: { StagePhase.Phase } do
+	for _, phase in { "StartScene", "Battle", "Ketchaku", "EndScene", "Result" } :: { StagePhase.Phase } do
 		expect(StagePhase.next(phase, "Abort")).toBe("Lobby")
 	end
 end)
@@ -48,6 +59,7 @@ test("PartyState には開始と終了のイベントシーンを EventScene と
 	expect(StagePhase.toPartyPhase("Lobby")).toBe("Lobby")
 	expect(StagePhase.toPartyPhase("StartScene")).toBe("EventScene")
 	expect(StagePhase.toPartyPhase("Battle")).toBe("Battle")
+	expect(StagePhase.toPartyPhase("Ketchaku")).toBe("Ketchaku")
 	expect(StagePhase.toPartyPhase("EndScene")).toBe("EventScene")
 	expect(StagePhase.toPartyPhase("Result")).toBe("Result")
 	for _, phase in StagePhase.phases do

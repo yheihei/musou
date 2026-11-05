@@ -25,6 +25,14 @@ local definitions: { [string]: string } = {
 	-- 本人指定の文。出すのはサーバーの UchitoriService。文字の表示だけで、音声はまだ無い）
 	Uchitori = "敵将、討ち取った！！",
 
+	-- 決着の締め台詞（#126 の PM判断 2026-11-05 21:24。表は Ketchaku.luau。文は開発の仮で、本人の確定ではない）
+	KetchakuAtozaGekiha = "ぐっ…ここまでか。皆、引け！ 死ぬなよ！",
+	KetchakuAtozaHaiso = "本陣を落とされたか…。全軍退け！ 一人も死なせるな！",
+	KetchakuAtozaKanraku = "伊賀の本陣、確かに落としたぞ！ 風魔の勝ちだ！",
+	KetchakuAtozaUchitori = "伊賀の首領、討ち取った！ 勝ち鬨を上げろ！",
+	KetchakuAtozaShori = "ここまでだな、伊賀の忍。風魔の勝ちだ！",
+	KetchakuAtozaJikan = "時は尽きた。この戦、風魔の勝ちだ！",
+
 	-- 試験用ステージの戦況の台詞（SenkyoSerifu.luau の Test）。どのきっかけで出たかが分かる文にする
 	ShikenKaishi = "試験の戦を始める。戦況の台詞を確かめるぞ。",
 	ShikenSeiatsuTeki = "拠点を風魔に奪われた。取り返せ。",

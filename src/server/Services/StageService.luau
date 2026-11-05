@@ -55,6 +55,7 @@ local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
 local Shohai = require(ReplicatedStorage.Shared.Shohai)
 local SkipVote = require(ReplicatedStorage.Shared.SkipVote)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
+local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -129,8 +130,12 @@ local startedEvent = Instance.new("BindableEvent")
 -- 出撃したメンバーを出撃地点へ移した後に、StartInfo で発火する
 StageService.started = startedEvent.Event
 local finishedEvent = Instance.new("BindableEvent")
--- 勝敗が決まったときに、StageResult で発火する
+-- 決着の演出を抜けて片付けるときに、StageResult で発火する
 StageService.finished = finishedEvent.Event
+
+local ketchakuEvent = Instance.new("BindableEvent")
+-- 勝敗が決まった瞬間に、決着の演出の計画（Ketchaku.Plan）と StageResult で発火する。フェーズは Ketchaku で、戦闘の判定と AI は止まっている
+StageService.ketchaku = ketchakuEvent.Event
 
 function StageService.getPhase(): StagePhase.Phase
 	return phase
@@ -506,9 +511,29 @@ local function recordClear(
 	return ProgressService.recordClear(players, current.stageId)
 end
 
--- 勝敗を決めて終了のイベントシーンへ進める。勝ったら出撃して残っている全員にクリアを記録し、
+-- 決着の演出を終え、片付け（finished）と終了のイベントシーンへ進める。途中で全員が抜けて session が変わったら何もしない
+local function endKetchaku(current: Session)
+	local result = current.result
+	if session ~= current or phase ~= "Ketchaku" or not result then
+		return
+	end
+	transition("KetchakuEnd")
+	finishedEvent:Fire(result)
+	local stage = Stages.get(current.stageId) :: Stages.Stage
+	beginScene(current, StagePhase.sceneIdFor(stage.eventScenes, "EndScene", result.victory))
+end
+
+-- ソロで倒れた本人のキャラクター ID（決着の表示の「<名前>戦死！」）。ソロ以外と、分からなければ nil
+local function soloCharacterOf(members: { Player }): string?
+	if #members ~= 1 then
+		return nil
+	end
+	return PlayerService.getCharacterId(members[1])
+end
+
+-- 勝敗を決めて決着の演出へ進める（#126。戦闘の判定と AI はここで止まり、結果と報酬もここで固定する）。勝ったら出撃して残っている全員にクリアを記録し、
 -- 勝ち負けによらず巻物を渡して熟練度を足す。
--- StageResult は決着の時点で作り、終了のイベントシーンの後に出撃して残っているメンバーへ送る。戦闘のフェーズでなければ false
+-- StageResult は決着の時点で作り、決着の演出と終了のイベントシーンの後に出撃して残っているメンバーへ送る。戦闘のフェーズでなければ false
 function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason): boolean
 	local current = session
 	if phase ~= "Battle" or not current then
@@ -548,9 +573,10 @@ function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason
 	end
 	current.result = result
 	transition("Finish")
-	finishedEvent:Fire(result)
 	local stage = Stages.get(current.stageId) :: Stages.Stage
-	beginScene(current, StagePhase.sceneIdFor(stage.eventScenes, "EndScene", victory))
+	local plan = Ketchaku.planOf(stage, victory, reason, soloCharacterOf(members))
+	ketchakuEvent:Fire(plan, result)
+	task.delay(Ketchaku.totalOf(plan), endKetchaku, current)
 	return true
 end
 

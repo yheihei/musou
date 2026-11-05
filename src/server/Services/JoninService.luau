@@ -591,7 +591,8 @@ end
 -- 前は体力で切る前の値を返して知らせ、止めの一撃では首領戦の記録（HonjinBunriService）の damage に超過分が入った
 function JoninService.damage(id: string, power: number, attacker: Player?, hit: Hit?): (number, boolean, boolean?)
 	local jonin = find(id)
-	if not jonin or Jonin.isDefeated(jonin) or power <= 0 then
+	-- 決着の演出の間は、飛んでいた攻撃が当たっても減らさない（#126）
+	if not jonin or Jonin.isDefeated(jonin) or power <= 0 or StageService.getPhase() == "Ketchaku" then
 		return 0, false
 	end
 	-- 無敵の間は減らさず、当たったことだけ知らせる（個体は踏ん張りの波紋を見せる）

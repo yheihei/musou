@@ -339,9 +339,16 @@ local function applyLock(player: Player, action: string?)
 		return
 	end
 	local lock = if action then LOCKS[action] else nil
-	humanoid.WalkSpeed = if lock and lock.walk then 0 else PlayerService.getStats(player).WalkSpeed
-	humanoid.JumpHeight = if lock and lock.jump then 0 else Config.Jump.Height
+	-- 決着の演出の間は歩きも跳びもしない（#126。演出を抜けたら ActionService.atenaoshi で戻す）
+	local ketchaku = PartyService.getPhase() == "Ketchaku"
+	humanoid.WalkSpeed = if ketchaku or (lock and lock.walk) then 0 else PlayerService.getStats(player).WalkSpeed
+	humanoid.JumpHeight = if ketchaku or (lock and lock.jump) then 0 else Config.Jump.Height
 	humanoid.AutoRotate = not (lock and lock.turn)
+end
+
+-- 今の行動とフェーズで、歩き・ジャンプ・向きの変更を当て直す（決着の演出の出入り。#126）
+function ActionService.atenaoshi(player: Player)
+	applyLock(player, ActionService.current(player))
 end
 
 -- 歩く速さだけを今の能力値に当て直す（行動の途中で能力値の補正が変わったとき。#101 の兵站切断）。歩きを止める行動の間は 0 のままで、
@@ -353,7 +360,7 @@ function ActionService.refreshWalkSpeed(player: Player)
 	end
 	local action = ActionService.current(player)
 	local lock = if action then LOCKS[action] else nil
-	if not (lock and lock.walk) then
+	if not (lock and lock.walk) and PartyService.getPhase() ~= "Ketchaku" then
 		humanoid.WalkSpeed = PlayerService.getStats(player).WalkSpeed
 	end
 end

@@ -1,5 +1,6 @@
 --!strict
--- ステージの進行のフェーズの遷移。ロビー → 開始のイベントシーン → 戦闘 → 終了のイベントシーン → リザルト → ロビーの順に進む。
+-- ステージの進行のフェーズの遷移。ロビー → 開始のイベントシーン → 戦闘 → 決着の演出 → 終了のイベントシーン → リザルト → ロビーの順に進む。
+-- 決着の演出（Ketchaku。#126）の間は戦闘の判定と AI を止め、体はそのまま残す。片付けは決着の演出を抜けたとき（StageService.finished）に行う。
 -- PartyState には、開始と終了のイベントシーンをまとめて EventScene として載せる。進行の状態は StageService が持つ。
 -- イベントシーンのフェーズで流すシーンは、ステージの定義（Stages.luau の eventScenes）から sceneIdFor で引く。
 -- Roblox の API は使わない。
@@ -7,12 +8,13 @@
 local RemoteSchema = require("./RemoteSchema")
 local Stages = require("./Stages")
 
-export type Phase = "Lobby" | "StartScene" | "Battle" | "EndScene" | "Result"
+export type Phase = "Lobby" | "StartScene" | "Battle" | "Ketchaku" | "EndScene" | "Result"
 
 export type Event =
 	"Shutsugeki" -- 出撃（ロビー → 開始のイベントシーン）
 	| "SceneEnd" -- イベントシーンの終わり（開始のイベントシーン → 戦闘、終了のイベントシーン → リザルト）
-	| "Finish" -- 勝敗の決着（戦闘 → 終了のイベントシーン）
+	| "Finish" -- 勝敗の決着（戦闘 → 決着の演出）
+	| "KetchakuEnd" -- 決着の演出の終わり（決着の演出 → 終了のイベントシーン）
 	| "ReturnToLobby" -- リザルトからロビーへ戻る（選択を外す）
 	| "Retry" -- リザルトから、同じステージへ挑み直すためにロビーへ戻る（選択を残す）
 	| "Abort" -- 出撃したメンバーが全員抜けた（ロビー以外 → ロビー）
@@ -22,13 +24,15 @@ local StagePhase = {}
 -- 戦闘のフェーズの終了予定の時刻（workspace:GetServerTimeNow の時刻）を置く workspace の Attribute。戦闘の外では無い
 StagePhase.DEADLINE_ATTRIBUTE = "BattleDeadline"
 
-StagePhase.phases = { "Lobby", "StartScene", "Battle", "EndScene", "Result" } :: { Phase }
-StagePhase.events = { "Shutsugeki", "SceneEnd", "Finish", "ReturnToLobby", "Retry", "Abort" } :: { Event }
+StagePhase.phases = { "Lobby", "StartScene", "Battle", "Ketchaku", "EndScene", "Result" } :: { Phase }
+StagePhase.events =
+	{ "Shutsugeki", "SceneEnd", "Finish", "KetchakuEnd", "ReturnToLobby", "Retry", "Abort" } :: { Event }
 
 local TRANSITIONS: { [Phase]: { [Event]: Phase } } = {
 	Lobby = { Shutsugeki = "StartScene" },
 	StartScene = { SceneEnd = "Battle", Abort = "Lobby" },
-	Battle = { Finish = "EndScene", Abort = "Lobby" },
+	Battle = { Finish = "Ketchaku", Abort = "Lobby" },
+	Ketchaku = { KetchakuEnd = "EndScene", Abort = "Lobby" },
 	EndScene = { SceneEnd = "Result", Abort = "Lobby" },
 	Result = { ReturnToLobby = "Lobby", Retry = "Lobby", Abort = "Lobby" },
 }
@@ -37,6 +41,7 @@ local PARTY_PHASES: { [Phase]: RemoteSchema.Phase } = {
 	Lobby = "Lobby",
 	StartScene = "EventScene",
 	Battle = "Battle",
+	Ketchaku = "Ketchaku",
 	EndScene = "EventScene",
 	Result = "Result",
 }

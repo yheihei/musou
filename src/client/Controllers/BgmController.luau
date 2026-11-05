@@ -37,7 +37,7 @@ type Track = {
 local folder: Folder
 local tracks: { [Bgm.Scene]: Track } = {}
 -- 流している場面。まだ決めていなければ nil
-local current: Bgm.Scene? = nil
+local current: Bgm.SceneOrSilence? = nil
 -- 最後に届いた StageResult の勝敗。届いていないか忘れた後は nil
 local victory: boolean? = nil
 
@@ -69,8 +69,8 @@ local function fade(track: Track, volume: number)
 	tween:Play()
 end
 
--- scene の曲に切り替える。止まっていれば頭から流し、ほかの曲は下げて止める
-local function switchTo(scene: Bgm.Scene)
+-- scene の曲に切り替える。止まっていれば頭から流し、ほかの曲は下げて止める。曲の無い場面（決着の演出）は全部を下げて止める
+local function switchTo(scene: Bgm.SceneOrSilence)
 	if scene == current then
 		return
 	end

@@ -2856,7 +2856,12 @@ end
 
 -- 戦闘のフェーズの間、上忍と首領の個体を出し入れし、出ている個体を進め、敵軍の秘計の判断を呼ぶ
 local function tick()
-	if StageService.getPhase() ~= "Battle" then
+	local phase = StageService.getPhase()
+	-- 決着の演出の間は、出ている個体をそのまま立たせておく（#126）
+	if phase == "Ketchaku" then
+		return
+	end
+	if phase ~= "Battle" then
 		despawnStanding()
 		return
 	end
@@ -3274,6 +3279,15 @@ local function registerDebugCommands()
 	)
 end
 
+-- 決着の演出の始めに、出ている個体の歩く先を消してその場で止める（#126）
+function JoninKotaiService.tomeruAll()
+	for _, kotai in kotaiOf do
+		if not kotai.dying then
+			Hanno.stopWalking(kotai.body)
+		end
+	end
+end
+
 function JoninKotaiService.start()
 	local created = Instance.new("Folder")
 	created.Name = JoninKotaiService.FOLDER
@@ -3301,7 +3315,7 @@ function JoninKotaiService.start()
 		end)
 	end)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
-		if next ~= "Battle" then
+		if next ~= "Battle" and next ~= "Ketchaku" then
 			despawnStanding()
 			table.clear(spawnFailedAt)
 		end

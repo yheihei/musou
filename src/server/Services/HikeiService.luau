@@ -722,6 +722,8 @@ function HikeiService.start()
 		HikeiService.useByPlayer(player, slot)
 	end)
 	StageService.started:Connect(onStarted)
+	-- 決着の瞬間に秘計の効果を終える（決着の演出の間に当たらない。#126）。finished でも呼ぶが、終えた効果は残っていない
+	StageService.ketchaku:Connect(finishAll)
 	StageService.finished:Connect(finishAll)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then

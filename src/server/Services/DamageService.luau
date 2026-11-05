@@ -44,6 +44,7 @@ local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ActionService = require(script.Parent.ActionService)
+local PartyService = require(script.Parent.PartyService)
 local PlayerService = require(script.Parent.PlayerService)
 local Futtobi = require(script.Parent.Parent.Combat.Futtobi)
 local FumikomiDosa = require(script.Parent.Parent.Combat.FumikomiDosa)
@@ -374,6 +375,10 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local record = records[player]
 	if not character or not humanoid or humanoid.Health <= 0 or not record then
+		return nil
+	end
+	-- 決着の演出の間は、飛んでいた攻撃が当たっても受けない（#126 の「決着後被弾なし」）
+	if PartyService.getPhase() == "Ketchaku" then
 		return nil
 	end
 

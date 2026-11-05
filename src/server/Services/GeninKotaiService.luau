@@ -2760,7 +2760,7 @@ function GeninKotaiService.start()
 
 	-- 戦闘のフェーズが終わったら、個体の表を空にする（体は EnemyService が片付ける）
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
-		if next ~= "Battle" then
+		if next ~= "Battle" and next ~= "Ketchaku" then
 			table.clear(kotai)
 			table.clear(kotaiGun)
 			table.clear(kosenRecords)

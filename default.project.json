@@ -60,6 +60,9 @@
         "StageResult": {
           "$className": "RemoteEvent"
         },
+        "KetchakuEnshutsu": {
+          "$className": "RemoteEvent"
+        },
         "NotifyHikei": {
           "$className": "RemoteEvent"
         },

@@ -100,13 +100,23 @@ test("リザルト以外のフェーズでは、StageResult の勝敗を見な�
 	end
 end)
 
-test("決めた場面には、どれも登録表の曲がある", function()
-	for _, phase in RemoteSchema.phases do
-		for _, waiting in { true, false } do
-			for _, victory in { true, false } do
-				local scene = Bgm.sceneFor(phase, waiting, victory) :: Bgm.Scene
-				expect(Bgm.get(scene) ~= nil).toBe(true)
+test(
+	"決めた場面には、どれも登録表の曲がある（決着の演出の間は曲を止める）",
+	function()
+		for _, phase in RemoteSchema.phases do
+			for _, waiting in { true, false } do
+				for _, victory in { true, false } do
+					local scene = Bgm.sceneFor(phase, waiting, victory) :: string
+					expect(Bgm.get(scene) ~= nil).toBe(scene ~= "Ketchaku")
+				end
 			end
 		end
 	end
+)
+
+test("決着の演出の間は曲を止め、勝敗でジングルを選ぶ", function()
+	expect(Bgm.sceneFor("Ketchaku", false, nil)).toBe("Ketchaku")
+	expect(Bgm.sceneFor("Ketchaku", true, nil)).toBe("Lobby")
+	expect(Bgm.jingleOf(true).id).toBe(Bgm.jingles.Victory.id)
+	expect(Bgm.jingleOf(false).id).toBe(Bgm.jingles.Defeat.id)
 end)

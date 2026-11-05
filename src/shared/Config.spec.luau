@@ -3017,6 +3017,7 @@ test("整理の前後で全ての値が一致する", function()
 	for _, hit in SNAPSHOT.Ougi.Timelines.PoisonShuriken.Hits do
 		hit.Mitame = "Shuriken"
 	end
+	SNAPSHOT.Ketchaku = Config.Ketchaku
 	SNAPSHOT.HibanaHade.Doku = Config.HibanaHade.Doku
 	SNAPSHOT.HibanaHade.ShimeWaza.Doku = Config.HibanaHade.ShimeWaza.Doku
 	SNAPSHOT.Furinuki.Waza.Doku = Config.Furinuki.Waza.Doku

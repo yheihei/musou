@@ -595,7 +595,8 @@ end
 
 -- 倒れた人を出現し直させる（PlayerService.setRespawner で登録する）
 function respawn(player: Player)
-	if busy[player] then
+	-- 決着の演出の間は倒れたまま待つ（「戦死」の表示の裏で立ち上がらない。#126）。演出を抜けた後の見回りで判定し直す
+	if busy[player] or StageService.getPhase() == "Ketchaku" then
 		return
 	end
 	-- 予約を待っていた人も、この呼び出しで判定し直す

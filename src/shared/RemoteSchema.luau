@@ -18,6 +18,7 @@
 -- | SkipCount | S→C | スキップした人数、全体の人数 |
 -- | PlaySerifu | S→C | CharacterId、Hyojo、SerifuId、話者の名前（Serifu.speakerNameOf） |
 -- | StageResult | S→C | StageResult |
+-- | KetchakuEnshutsu | S→C | KetchakuEnshutsu（決着の演出。勝敗・表示の文・秒数。出撃メンバーに） |
 -- | NotifyHikei | S→C | HikeiNotice.Notice（秘計の発動・打ち消し・期限切れ・失敗） |
 -- | NotifyHikeiHakka | S→C | HikeiHakka.Hakka（伏兵の奇襲・爆破罠の爆発。仕掛けた本人にだけ） |
 -- | NotifyBakuhatsu | S→C | BakuhatsuEnshutsu.Bakuhatsu（爆破罠の爆発の現地の演出。爆発の中心と輪の半径。出撃メンバー全員に） |
@@ -42,8 +43,8 @@ export type TokugiId = string
 export type EventSceneId = string
 export type SerifuId = string
 
-export type Phase = "Lobby" | "EventScene" | "Battle" | "Result"
-RemoteSchema.phases = { "Lobby", "EventScene", "Battle", "Result" } :: { Phase }
+export type Phase = "Lobby" | "EventScene" | "Battle" | "Ketchaku" | "Result"
+RemoteSchema.phases = { "Lobby", "EventScene", "Battle", "Ketchaku", "Result" } :: { Phase }
 
 export type Hyojo = "Tsujo" | "Ikari" | "Odoroki" | "Yorokobi" | "Kumon"
 RemoteSchema.hyojo = { "Tsujo", "Ikari", "Odoroki", "Yorokobi", "Kumon" } :: { Hyojo }
@@ -188,6 +189,15 @@ export type StageResult = {
 	members: { MemberResult },
 }
 
+-- 決着の演出（#126）。勝敗の表示の文と、決着から表示までの秒数、表示からリザルトまでの秒数
+export type KetchakuEnshutsu = {
+	victory: boolean,
+	title: string,
+	sub: string?,
+	serifuSeconds: number,
+	yoinSeconds: number,
+}
+
 -- ReplicatedStorage.Remotes に宣言する RemoteEvent の名前（Action は Actions.luau が扱う）
 RemoteSchema.clientToServer = {
 	"SelectStory",
@@ -207,6 +217,7 @@ RemoteSchema.serverToClient = {
 	"SkipCount",
 	"PlaySerifu",
 	"StageResult",
+	"KetchakuEnshutsu",
 	"NotifyHikei",
 	"NotifyHikeiHakka",
 	"NotifyBakuhatsu",
