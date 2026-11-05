@@ -2,7 +2,7 @@
 -- 棍棒が地面に届いた音（#138 の PM判断 2026-11-04 07:34。本人の添付音）。Roblox の API は使わない。鳴らすのは SoundPlayer.playTataki、
 -- 値は Config.luau の TatakiOto 節にある。
 --
--- - 敵将の型のうち Settchi の付いた型（JoninKotaiService）の、最初の判定の時刻に 1 回だけ鳴らす。逢魔刻の輪のように判定が続いても 1 打撃 1 回
+-- - 敵将の型のうち Settchi の付いた型（JoninKotaiService）の、最初の判定の時刻に 1 回だけ鳴らす。判定が続いても 1 打撃 1 回
 -- - Id を nil にすると、登録済みの低い打撃音（Config.luau の TatakiOto 節の Daiyaku）で代える
 -- - 登録済みの別の音で鳴る時と回数を試せる（窓口の SetTatakiOtoShiken が、このモジュールの Attribute の ShikenId に書く）
 

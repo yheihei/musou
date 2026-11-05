@@ -1985,8 +1985,7 @@ test(
 			local timeline = Kata.timelineOf(defs[kataId], Config.Stats.Shuryo.AttackSpeed)
 			local duration = ActionState.duration(timeline)
 			local times = KogekiYotei.timesOf(timeline)
-			-- 逢魔刻だけ判定は 3 回で、打つコマは最初の輪の 1 回
-			expect(#utsu).toBe(if kataId == "AtozaOmagatoki" then 1 else #times)
+			expect(#utsu).toBe(#times)
 			local segment = Motions.segmentOf(source, clip.length, duration, times)
 			local knots = segment.knots :: { Motions.Knot }
 			expect(Motions.segmentPosition(segment, times[1])).toBeNear(utsu[1], 0.02)

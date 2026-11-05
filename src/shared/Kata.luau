@@ -28,9 +28,6 @@ local Config = require("./Config")
 local Fumikomi = require("./Fumikomi")
 local HitShape = require("./HitShape")
 
--- 連続の型が当てた相手の扱い（Kata.hosokuKimeru）
-export type HosokuKimari = "Tsukamu" | "Hanasu" | "Wasureru"
-
 export type Params = Config.KataSection
 export type Def = Config.KataDef
 
@@ -283,53 +280,6 @@ function Kata.timelineOf(def: Def, attackSpeed: number?): ActionState.Timeline
 		Hits = def.Hits,
 	}
 	return ActionState.scale(timeline, attackSpeed or 1)
-end
-
--- 連続の型（Hosoku。#108 の PM判断 2026-11-04 22:45）で、判定の結果から相手を捕まえるか。当たって（result が Hit）動けなくなった（action が Flinch）相手だけ。
--- 避けた（当たらない）・無敵・防いだ相手と、鬼神化で踏ん張った相手（動ける）は捕まえない。吹き飛ばした相手（締め）も捕まえない
-function Kata.hosokuSuruka(result: string?, action: string?): boolean
-	return result == "Hit" and action == "Flinch"
-end
-
--- 連続の型が当てた結果から相手をどうするか。kosoku は次の判定まで止められるか、tsukamaeteIta は当てる前に捕まえていたか。
--- Tsukamu は次の判定まで捕まえる、Hanasu はのけぞりごと放す（無敵で受けた・踏ん張った）、Wasureru は覚えから消すだけ（締めの
--- 当たりで飛んだ）、nil は何もしない。踏ん張った鬼神化の相手は捕まえない（#108 の PM判断 2026-11-05 15:45）
-function Kata.hosokuKimeru(kosoku: boolean, tsukamaeteIta: boolean, result: string?, action: string?): HosokuKimari?
-	if kosoku and Kata.hosokuSuruka(result, action) then
-		return "Tsukamu"
-	end
-	if not tsukamaeteIta then
-		return nil
-	end
-	return if action == "Flinch" or not action then "Hanasu" else "Wasureru"
-end
-
--- 判定の予定 hits（ActionState.hits）の index 番目で当たった相手が動けない秒。次の判定の時刻の Yoyu 秒後まで。連続の型でないか最後の判定なら nil
-function Kata.kosokuOf(def: Def, hits: { ActionState.ScheduledHit }, index: number): number?
-	local hosoku = def.Hosoku
-	local tsugi = hits[index + 1]
-	if not hosoku or not tsugi then
-		return nil
-	end
-	return tsugi.at - hits[index].at + hosoku.Yoyu
-end
-
--- 捕まえた相手 target に origin の個体から当て続けてよいか。hosoku の範囲の中で、mitooshi を渡せば見通せるときだけ（壁の向こうと範囲の外へ追って当てない）
-function Kata.hosokuTodoku(
-	hosoku: Config.HosokuDef,
-	origin: vector,
-	target: HitShape.Target<any>,
-	mitooshi: Mitooshi?
-): boolean
-	local shape =
-		HitShape.fromDef({ Kind = "Ring", Inner = 0, Radius = hosoku.Radius, Height = hosoku.Height }, hosoku.Height)
-	local inside =
-		HitShape.test(shape, { position = origin, look = vector.create(0, 0, -1) }, target.position, target.radius)
-	if not inside then
-		return false
-	end
-	local position: vector = target.position
-	return not mitooshi or mitooshi(origin.x, origin.z, position.x, position.z)
 end
 
 -- 型のタイムライン timeline の判定ごと（Hits の順）の、判定が出る時刻（型を出し始めてからの秒）の並び。繰り返す判定は回数だけ並べる

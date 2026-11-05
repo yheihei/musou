@@ -217,8 +217,6 @@ export type Hit = {
 	tsuranuku: boolean?,
 	-- 吹き飛ばす当たりか（Config.luau の HitDef の Futtobi。#108）
 	futtobi: boolean?,
-	-- のけぞったら動けない秒（連続の型。Config.luau の HitDef の Kosoku。#108）。省くと個体ののけぞりの秒
-	kosoku: number?,
 }
 
 -- 個体を作るときの中身
@@ -992,8 +990,8 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 	local untilTime: number? = nil
 	local kekka: Hirumi.Kekka? = nil
 	if not hirumi then
-		-- 下忍は Flinch 秒のけぞる（連続の型は次の判定まで）
-		untilTime = now + math.max(params.Flinch, hit.kosoku or 0)
+		-- 下忍は Flinch 秒のけぞる
+		untilTime = now + params.Flinch
 	elseif not o.oshiDake then
 		-- 上忍と首領は、のけぞりの窓で決める。踏ん張るなら押し戻さない
 		local decided = Hirumi.kimeru(hirumi, body.hirumiJotai, now, o.taeru == true, o.tsuranuku == true)
@@ -1005,7 +1003,7 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 			funbari(body, hit.origin, now)
 			return decided
 		end
-		untilTime = math.max(decided.akeru, now + (hit.kosoku or 0))
+		untilTime = decided.akeru
 	end
 	if untilTime then
 		Hanno.stopWalking(body)
@@ -1046,14 +1044,6 @@ function Hanno.okosu(body: Body, now: number): Kind?
 	end
 	finishGetUp(body, now)
 	return state.kind
-end
-
--- 連続の型で次の判定まで止めていたのけぞりを放す（型をやめたとき。#108）。のけぞりの秒は残す
-function Hanno.kosokuHanasu(body: Body, now: number)
-	local state = body.state
-	if state and state.kind == "Flinch" then
-		state.untilTime = math.min(state.untilTime, math.max(now, state.startedAt + Config.EnemyReaction.Flinch))
-	end
 end
 
 -- 反応の種類。反応の最中でなければ nil

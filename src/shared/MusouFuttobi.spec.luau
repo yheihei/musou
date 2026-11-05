@@ -157,7 +157,7 @@ test(
 )
 
 test(
-	"敵キャラの通常は吹き飛ばさず、3 段目とチャージと無双は締めの判定だけ無双と同じ強さで吹き飛ばす（#108 の PM判断 2026-11-04 22:45）",
+	"敵キャラの通常は吹き飛ばさず、3 段目とチャージと無双は締めの判定だけ無双と同じ強さで吹き飛ばす。瞳術だけは飛ばさない（#108 の PM判断 2026-11-04 22:45・2026-11-05 18:38）",
 	function()
 		subeteNoKata(function(ireMono: string, id: string, def: any)
 			local kind = TAIOU[ireMono][id]
@@ -166,11 +166,17 @@ test(
 				expect(hit.Futtobi == true).toBe(false)
 			end
 			for _, hit in saigo do
-				expect(hit.Futtobi == true).toBe(kind ~= "Tsujo")
-				if kind ~= "Tsujo" then
-					-- 瞳術は気絶のまま飛ぶ。ほかは吹き飛び
-					expect(hit.Reaction).toBe(if id == "KarmaHitomi" then "Kizetsu" else "Knockback")
-					expect(hit.Knockback).toBe(55)
+				if id == "KarmaHitomi" then
+					-- チャージ扱いのまま（敵のガードの反撃が選ぶ）で、その場で気絶させる
+					expect(hit.Futtobi).toBe(nil)
+					expect(hit.Reaction).toBe("Kizetsu")
+					expect(hit.Knockback).toBe(0)
+				else
+					expect(hit.Futtobi == true).toBe(kind ~= "Tsujo")
+					if kind ~= "Tsujo" then
+						expect(hit.Reaction).toBe("Knockback")
+						expect(hit.Knockback).toBe(55)
+					end
 				end
 			end
 			-- 多段は途中で飛ばさない（締めまで射程に残す）
@@ -241,16 +247,13 @@ test("カルマの無双は最後の 1 回だけ吹き飛ばし、前の tick �
 end)
 
 test(
-	"アウンの一撃は 1 回で吹き飛び、アトザの逢魔刻は 3 段目だけ吹き飛ぶ（#108 の PM判断 2026-11-04 22:45）",
+	"アウンの一撃とアトザの逢魔刻は、どちらも 1 回で吹き飛ぶ（#108 の PM判断 2026-11-04 22:45・2026-11-05 18:40）",
 	function()
 		local musou = musouKata()
-		expect(#musou.AunKyojin.Hits).toBe(1)
-		expect(musou.AunKyojin.Hits[1].Repeat).toBe(nil)
-		expect(musou.AunKyojin.Hits[1].Futtobi).toBe(true)
-		expect(musou.AtozaOmagatoki.Hosoku ~= nil).toBe(true)
-		for index, hit in musou.AtozaOmagatoki.Hits do
-			expect(hit.Futtobi == true).toBe(index == 3)
-			expect(hit.Repeat).toBe(nil)
+		for _, id in { "AunKyojin", "AtozaOmagatoki" } do
+			expect(#musou[id].Hits).toBe(1)
+			expect(musou[id].Hits[1].Repeat).toBe(nil)
+			expect(musou[id].Hits[1].Futtobi).toBe(true)
 		end
 	end
 )

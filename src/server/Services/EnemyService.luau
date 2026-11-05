@@ -3102,23 +3102,6 @@ function EnemyService.damage(model: Model, amount: number, attacker: Player?, hi
 	return true
 end
 
--- 体が生きていて、のけぞりで動けないか（連続の型が捕まえている相手を確かめる。#108）
-function EnemyService.ugokenai(model: Model): boolean
-	local enemy = enemies[model]
-	if not enemy or enemy.humanoid.Health <= 0 then
-		return false
-	end
-	return Hanno.busy(enemy.body, os.clock()) and Hanno.kindOf(enemy.body) == "Flinch"
-end
-
--- 連続の型で止めていた体を放す（#108）
-function EnemyService.kosokuHanasu(model: Model)
-	local enemy = enemies[model]
-	if enemy then
-		Hanno.kosokuHanasu(enemy.body, os.clock())
-	end
-end
-
 -- 毒にする。毒の間は Config.luau の Poison 節の間隔ごとにダメージを与え、とどめは attacker の撃破に数える。
 -- 毒の間にもう一度付けたら、残りの時間を Duration に戻す。倒れた敵は毒にしない（false）
 function EnemyService.poison(model: Model, attacker: Player?): boolean

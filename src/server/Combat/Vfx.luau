@@ -60,9 +60,8 @@ local AREA_USUKU_ZENMEN_TRANSPARENCY = 0.96
 -- 予備動作で扇の範囲を描く棒の間隔（度）と太さ（スタッド）
 local AREA_STEP = 10
 local AREA_BAR_WIDTH = 0.5
--- 順に広がる輪の予兆（#108）。後の輪ほど薄くする透明度の差と、外周の線の細かさ（1 スタッドの画素）・太さ（画素）・明るさ・色へ混ぜる白の割合。
+-- 輪の予兆（#108）。外周の線の細かさ（1 スタッドの画素）・太さ（画素）・明るさ・色へ混ぜる白の割合。
 -- 線は夕闇の中でも輪の境目が読めるよう、光の影響を受けない SurfaceGui で描く（見た目の値）
-local AREA_WA_JUN_USUKU = 0.05
 local AREA_WA_FUCHI_PPS = 8
 local AREA_WA_FUCHI_FUTOSA = 6
 local AREA_WA_FUCHI_AKARUSA = 2
@@ -308,8 +307,7 @@ local function waNoIta(
 	outer: number,
 	color: Color3,
 	lifetime: number,
-	temaeNimo: boolean,
-	junban: number
+	temaeNimo: boolean
 ): BasePart
 	local size = Vector3.new(outer * 2, AREA_THICKNESS, outer * 2)
 	local dai = plate(size, CFrame.new(center), color, lifetime)
@@ -327,10 +325,9 @@ local function waNoIta(
 		cylinder.Transparency = toumei
 		cylinder.Parent = dai
 	end
-	local usuku = AREA_WA_JUN_USUKU * junban
-	men(AREA_TRANSPARENCY + usuku, false, 0)
+	men(AREA_TRANSPARENCY, false, 0)
 	if temaeNimo then
-		men(AREA_ZENMEN_TRANSPARENCY + usuku, true, 1)
+		men(AREA_ZENMEN_TRANSPARENCY, true, 1)
 	end
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Top
@@ -378,15 +375,13 @@ end
 
 -- 判定の範囲を地面に描く（上忍と首領の型の予備動作）。高さ groundY の地面に薄い板で描き、lifetime 秒で消す。
 -- 箱と直線は前へ延びる板、球と周り全体の扇は円板、扇は原点から放射状の棒、穴のある輪は輪の面で描く。描いた板を返す。
--- junban（0 から）は順に広がる輪の何番目か。外周の線を付け、後の輪ほど薄くして、順番と境目を読ませる（#108）
 function Vfx.area(
 	shape: HitShape.Shape,
 	origin: HitShape.Origin,
 	groundY: number,
 	color: Color3,
 	lifetime: number,
-	temaeNimo: boolean?,
-	junban: number?
+	temaeNimo: boolean?
 ): { BasePart }
 	local position: Vector3 = origin.position
 	local center = Vector3.new(position.X, groundY + AREA_LIFT, position.Z)
@@ -400,7 +395,7 @@ function Vfx.area(
 	end
 	-- 円板。面を薄くした分、外周の線で範囲を読ませる（#108 の PM判断 2026-11-04 07:34）
 	local function disc(radius: number)
-		table.insert(parts, waNoIta(center, 0, radius, color, lifetime, temaeNimo == true, 0))
+		table.insert(parts, waNoIta(center, 0, radius, color, lifetime, temaeNimo == true))
 	end
 	-- 原点の周りの from 度から to 度まで、inner から outer までの棒を並べる
 	local function spokes(from: number, to: number, inner: number, outer: number)
@@ -420,8 +415,8 @@ function Vfx.area(
 		strip(center, forward, shape.length, shape.width)
 		fuchiWoTsukeru(parts[#parts], color)
 	elseif shape.kind == "Ring" then
-		if shape.inner > 0 or junban then
-			return { waNoIta(center, shape.inner, shape.outer, color, lifetime, temaeNimo == true, junban or 0) }
+		if shape.inner > 0 then
+			return { waNoIta(center, shape.inner, shape.outer, color, lifetime, temaeNimo == true) }
 		end
 		disc(shape.outer)
 	elseif shape.kind == "Sector" and shape.angle < 360 then
@@ -1136,7 +1131,8 @@ end
 type Ita = { ichi: Vector3, muki: Vector3, yoko: number, oku: number, okure: number }
 
 -- 地面から噴き上がる衝撃（アトザの型。Config.luau の判定の Mitame の Funshutsu と Kata 節の Funshutsu。#108）。輪は判定の輪の幅の中に、箱は判定の箱の中に
--- 板を立て、上へ伸ばしながら消す。判定の面の外には出さず、体からは何も出さない。箱は根元から先へ少しずつ遅らせる。輪か箱でなければ描かず false を返す
+-- 板を立て、上へ伸ばしながら消す。判定の面の外には出さず、体からは何も出さない。箱は根元から先へ少しずつ遅らせる。輪か箱でなければ描かず false を返す。
+-- 輪の板は、内側の半径で測った列ごとに半分ずらす（同心円の衝撃波の輪を幅ごとに描いても、板の切れ目が放射状に並ばない）
 function Vfx.funshutsu(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 	local def = Config.Kata.Funshutsu
 	local position: Vector3 = origin.position
@@ -1144,12 +1140,13 @@ function Vfx.funshutsu(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 	if shape.kind == "Ring" then
 		local retsu = if shape.outer - shape.inner > def.RetsuHaba then 2 else 1
 		local haba = (shape.outer - shape.inner) / retsu
+		local zure = math.floor(shape.inner / haba)
 		for r = 1, retsu do
 			local radius = shape.inner + haba * (r - 0.5)
 			local shuu = 2 * math.pi * radius
 			local count = math.clamp(math.ceil(shuu / def.Kankaku), 4, def.Kazu)
 			for i = 1, count do
-				local angle = (i + (r % 2) / 2) / count * math.pi * 2
+				local angle = (i + ((r + zure) % 2) / 2) / count * math.pi * 2
 				local muki = Vector3.new(math.cos(angle), 0, math.sin(angle))
 				table.insert(ita, {
 					ichi = position + muki * radius,

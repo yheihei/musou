@@ -139,8 +139,14 @@ export type HitDef = {
 	-- 吹き飛ばす当たり（#108 の PM判断 2026-11-04 21:04 の無双の最終段と、22:45 の敵キャラの 3 段目とチャージ）。上忍と首領は JoninScale の代わりに
 	-- MusouFuttobi 節の倍率で飛び、プレイヤーはその場に倒れず体ごと飛ぶ（MusouFuttobi.luau）。多段の型は締めにだけ付ける（途中で飛ばすと続きが空振りになる）
 	Futtobi: boolean?,
-	-- 当たった相手が動けない秒（連続の型 Hosoku の次の判定まで。JoninKotaiService が判定を出すときに足すので Config には書かない）
-	Kosoku: number?,
+	-- 同心円の衝撃波（#108 の PM判断 2026-11-05 18:40。アトザの逢魔刻）。形は足元の輪（Inner 0）で、判定の時刻から型の Active 秒で外周まで広がり、
+	-- 届いた瞬間に 1 人 1 回だけ当たる（Nami.luau）
+	Nami: NamiDef?,
+}
+
+-- 同心円の衝撃波の見た目。Haba は Mitame の輪を描く幅（波の先がその幅の真ん中に来た時に描く）。判定には関係しない
+export type NamiDef = {
+	Haba: number,
 }
 
 -- プレイヤーの地上の攻撃（通常攻撃の段とチャージ攻撃）の、入力の方向への向きの補正と横の調整（#99 の PM判断 2026-10-23。
@@ -987,21 +993,9 @@ export type KataDef = {
 	Oto: KataOtoDef?,
 	-- true なら、型の間、近くのプレイヤーの画面を夕闇の色にする（アトザの逢魔刻。#108。描くのは OmagatokiController。計算は Omagatoki.luau）
 	Omagatoki: boolean?,
-	-- チャージ扱いの型（#108 の PM判断 2026-11-04 22:45。瞳術も）。成立した命中で吹き飛ばす（締めの判定に Futtobi）。敵のガードの反撃が選ぶのにも使う
+	-- チャージ扱いの型（#108 の PM判断 2026-11-04 22:45）。成立した命中で吹き飛ばす（締めの判定に Futtobi。瞳術だけ飛ばさない。#108 の PM判断 2026-11-05 18:38）。
+	-- 敵のガードの反撃が選ぶのにも使う
 	Charge: boolean?,
-	-- 連続の型（#108 の PM判断 2026-11-04 22:45。アトザの逢魔刻）。判定を受けて動けなくなった相手を捕まえ、次の判定は形の外でも当てる。Kata.hosokuSuruka
-	Hosoku: HosokuDef?,
-	-- true なら、判定を出したらその判定の足元の範囲を消す（順に広がる輪で、まだ来ていない輪だけを見せる。#108）
-	YochoKieru: boolean?,
-}
-
--- 連続の型の捕まえ方。Radius と Height は捕まえた相手へ当て続けられる範囲（型の個体から。一番外の判定と同じ）で、出たら放す。Haba は捕まえた相手へ
--- 届く衝撃の見た目の幅（Mitame の箱）。Yoyu は次の判定の後に足す、動けない秒の余裕（判定が遅れても途中で動けないように）
-export type HosokuDef = {
-	Radius: number,
-	Height: number,
-	Haba: number,
-	Yoyu: number,
 }
 
 -- 逢魔刻の夕闇の色（#108）。見た目だけ。Iro は画面に掛ける色（RGB）、Akarusa・Kontorasuto・Azayaka は ColorCorrectionEffect の Brightness・Contrast・
@@ -3478,8 +3472,8 @@ local Config: Config = {
 		-- 被弾の反応。吹き飛びと打ち上げはダウンにし、ダウンの後は起き上がりを続ける
 		Flinch = { Startup = 0, Active = 0, Recovery = 0.35, CancelFrom = 0.35, Advance = 0 },
 		-- 気絶（カルマの瞳術。#108 の PM判断 2026-11-02 23:00。仮の値）。動けないが、攻撃を受けたら起きる（Damage.luau）。
-		-- 1.5 秒は、カルマが後隙 0.9 秒の後に歩いて（14 スタッド/秒）着く前に、瞳術の間合いの半分（10 スタッド）の相手が起きる長さ
-		Kizetsu = { Startup = 0, Active = 0, Recovery = 1.5, CancelFrom = 1.5, Advance = 0 },
+		-- 3 秒は放置したときの上限（#108 の PM判断 2026-11-05 18:38。前は 1.5 秒）。カルマが後隙の後に歩いて着けば、その次の攻撃で起こされる
+		Kizetsu = { Startup = 0, Active = 0, Recovery = 3, CancelFrom = 3, Advance = 0 },
 		Down = { Startup = 0, Active = 0, Recovery = 0.8, CancelFrom = 0.8, Advance = 0, Next = "GetUp" },
 		GetUp = { Startup = 0, Active = 0, Recovery = 0.5, CancelFrom = 0.5, Advance = 0 },
 		-- ガードで受けたときの短い硬直。ガードは続いていて、押したままならガードに戻る
@@ -5373,10 +5367,10 @@ local Config: Config = {
 				},
 				-- C2。瞳術。両腕を下ろして頭を伏せ、顔を上げて前の細い扇を見据え、目が閃くと当たって気絶（Action 節の Kizetsu）。手は使わない
 				-- （#108 の PM判断 2026-11-03 10:00。姿と光は Kusari.hitomiOf と KusariController）。予備動作 1.2 秒（割って 1 秒）は横へ出るには十分な長さ。
-				-- 当てても威力は小さく、後隙 1.1 秒（割って約 0.92 秒）の後に歩いて近づくので、気絶の間に次の攻撃がすぐには来ない（MaaiUchi より近い
-				-- 相手へは出さない）。気絶は起こされるか明けた後 KizetsuImmunity 秒は重ならず、攻撃を受ければ起きる。13 秒に1回まで。
-				-- チャージ扱いなので当たった相手を吹き飛ばし、着地した先で気絶のまま（ダウンに替えない。瞳術は気絶の技なので。#108 の PM判断 2026-11-04 22:45。
-				-- 気絶しない間と鬼神化の相手に当たったら Damage.luau がダウンにする）。NPC に気絶は無いので吹き飛ぶだけ
+				-- 当てても威力は小さく、後隙 1.1 秒（割って約 0.92 秒）の後に歩いて近づく（MaaiUchi より近い相手へは出さない）。気絶は起こされるか明けた後
+				-- KizetsuImmunity 秒は重ならず、攻撃を受ければ起きる。13 秒に1回まで。
+				-- 飛ばさず、その場で気絶させる（#108 の PM判断 2026-11-05 18:38、本人「その場でピヨった方が焦る」。チャージ扱いは敵のガードの反撃が選ぶためだけに残す）。
+				-- 鬼神化の相手は被害だけで踏ん張る（Damage.luau）。NPC に気絶は無いので被害だけ
 				KarmaHitomi = {
 					Charge = true,
 					Oto = { Furi = { Sound = "DokuSwing", Volume = 0.4 } },
@@ -5396,8 +5390,7 @@ local Config: Config = {
 							Shape = { Kind = "Sector", Radius = 20, Angle = 55 },
 							Power = 0.4,
 							Reaction = "Kizetsu",
-							Knockback = 55,
-							Futtobi = true,
+							Knockback = 0,
 						},
 					},
 				},
@@ -5554,7 +5547,7 @@ local Config: Config = {
 					},
 				},
 			},
-			-- アトザの型の秒は攻撃の速さ 1.44 で割る前の値（Stats 節の Shuryo）。下の説明の秒は割った後で、見てから避ける型の予兆と逢魔刻の全部の秒は
+			-- アトザの型の秒は攻撃の速さ 1.44 で割る前の値（Stats 節の Shuryo）。下の説明の秒は割った後で、見てから避ける型の予兆と逢魔刻の予兆と後隙は
 			-- 11/04 の能力の変更の前と同じ長さになるよう 1.44 を掛けて書く。払いと振り上げと後隙は攻撃の速さのぶん速くなる（#108 の PM判断 2026-11-04 20:48）
 			-- アトザ（#108。アウンの次の1体）。風魔の首領で、棍棒で戦う。振りはアウンより重くて遅く、当たりは広い。通常は 払い→斬り上げ→跳んで叩き下ろす3段で、
 			-- のけぞらせれば続きが止まる（首領は Hirumi 節の Shuryo で踏ん張りやすい）。周りを打ち上げる地割り（C1）と、前へ遠く届く衝撃を混ぜる。
@@ -5673,14 +5666,12 @@ local Config: Config = {
 						},
 					},
 				},
-				-- 逢魔刻。空が夕闇に変わり（OmagatokiMitame）、棍棒を地面へ叩きつけると、足元から外へ3重の輪が 0.9 秒ごとに順に噴き上がる。予兆は3つとも足元に出て、
-				-- 噴き上がった輪から消える（YochoKieru）。前の波が通った内側へ歩いて入るか、外へ出れば当たらず、内側へ入れば棍棒の届く所で殴れる。
-				-- 予備動作 1.8 秒と輪の間隔は、攻撃の残りと反応の後に動いて間に合う長さ（Kata.spec.luau）。後隙 2 秒が大きな反撃の機会。カルマの無双と同じく、
+				-- 逢魔刻。空が夕闇に変わり（OmagatokiMitame）、棍棒を地面へ叩きつけると、足元から外周へ同心円の衝撃波が素早く 1 回広がる（#108 の PM判断 2026-11-05 18:40、
+				-- 本人「1段目で衝撃波が発生し、円の外周まで同心円状に素早く広がってぶっ飛ばされる」）。波が届いた瞬間に、1 人 1 回だけ被害を受けて吹き飛ぶ（Nami.luau）。
+				-- Active が波の速さの値で、波が外周へ着く秒（割って 0.6 秒。半径 36 を 60 スタッド/秒）。波が通った内側へは戻らない。
+				-- 予備動作 1.8 秒（割った秒）と波の秒は、攻撃の残りと反応の後に近くからでも歩いて外周の外へ出られる長さ（Nami.spec.luau）。後隙 2 秒が大きな反撃の機会。カルマの無双と同じく、
 				-- 普段は抽選でたまに出し（本人 2026-11-03）、はめられたら抜け出すためにも出す（下の Hamari 節）。出撃から 30 秒は選ばず、出したら 45 秒は選ばない。
-				-- 3 段の連続の技（#108 の PM判断 2026-11-04 22:45、本人「1段目命中→3段目まで連続命中→大きく吹き飛ぶ」）。輪に当たって動けなくなった相手を捕まえ（Hosoku）、
-				-- 次の輪の時刻に足元まで届く衝撃で当て、次の輪まで動けない。3 段目だけ吹き飛ぶ。避けた・無敵・防いだ相手は捕まえず、次の輪は今までどおり形で当たる。
-				-- 2 段目から当たった相手は残りの段だけ受ける。壁の向こうと Hosoku の範囲の外へは当てず放す。威力は今までの 1 回分の 1.2 を 3 段へ 0.4 ずつ配る（総被害を 3 倍にしない）。
-				-- 輪の形で初めて当たるときも岩と道の障壁の壁に遮られる（Saegirareru。#108 の PM判断 2026-11-05 07:30。遮られた相手はその段で被害も拘束も吹き飛びもなく、捕まえていれば放す）
+				-- 威力 2.4 は前の 3 段の合計 1.2 の 2 倍。波が届いた時に見通せない相手（岩と道の障壁の壁の向こう）は当たらず、後からも当たらない（Saegirareru）
 				AtozaOmagatoki = {
 					Settchi = true,
 					Saegirareru = true,
@@ -5689,40 +5680,21 @@ local Config: Config = {
 					Machi = 45,
 					HajimeMachi = 30,
 					YobiDosa = 2.592,
-					Active = 2.736,
+					Active = 0.864,
 					Recovery = 2.88,
 					Taeru = true,
 					YochoNokoru = true,
-					YochoKieru = true,
-					Hosoku = { Radius = 36, Height = 10, Haba = 4, Yoyu = 0.15 },
 					MusouHatsudo = true,
 					Omagatoki = true,
 					Hits = {
 						{
-							Shape = { Kind = "Ring", Inner = 0, Radius = 12, Height = 10 },
-							Power = 0.4,
-							Reaction = "Flinch",
-							Tsuranuku = true,
-							Knockback = 8,
-							Mitame = "Funshutsu",
-						},
-						{
-							Shape = { Kind = "Ring", Inner = 12, Radius = 24, Height = 10 },
-							Delay = 1.296,
-							Power = 0.4,
-							Reaction = "Flinch",
-							Tsuranuku = true,
-							Knockback = 8,
-							Mitame = "Funshutsu",
-						},
-						{
-							Shape = { Kind = "Ring", Inner = 24, Radius = 36, Height = 10 },
-							Delay = 2.592,
-							Power = 0.4,
+							Shape = { Kind = "Ring", Inner = 0, Radius = 36, Height = 10 },
+							Power = 2.4,
 							Reaction = "Knockback",
 							Knockback = 55,
 							Futtobi = true,
 							Mitame = "Funshutsu",
+							Nami = { Haba = 6 },
 						},
 					},
 				},

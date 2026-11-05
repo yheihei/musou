@@ -141,10 +141,8 @@
 --   Machi 秒は選ばない（Kata.choose。出した時刻を machi に書く）。続きのある型（Tsugi）は、後隙が明けたら次の判断を待たずに続きを
 --   出す（tsugiWoDasu。のけぞった型は cancelRun で run が消えるので続かない）。足元の範囲は YochoNokoru の型だけ判定の終わりまで残す。
 --   分銅の型は個体の Attribute（Kusari.KATA・AT・BAI）に出している型を書き、描くのはクライアントの KusariController
--- - 順に広がる輪（アトザの逢魔刻。#108）は、判定を出した輪の足元の範囲から消す（YochoKieru）。連続の型（Hosoku。#108 の PM判断 2026-11-04 22:45）は、当たって動けなく
---   なった相手を捕まえ（Kata.hosokuSuruka）、次の判定の時刻まで動けないようにし（Kosoku）、次の判定は形の外でも足元まで届く衝撃の見た目を添えて当てる。範囲の外・壁の向こう・
---   もう動ける相手（奥義で抜けた・倒れた・再出撃した）には当てず放し（Kata.hosokuTodoku）、型をやめたらのけぞりも放す。避けた・無敵・防いだ相手は捕まえず、形で当たるだけ。
---   輪の形の当たりも壁と岩に遮られる（Saegirareru。#108 の PM判断 2026-11-05 07:30。下の見通しの項）。遮られた相手は当たる候補から外れるので、被害も拘束もなく放される
+-- - 同心円の衝撃波（判定の Nami。アトザの逢魔刻。#108 の PM判断 2026-11-05 18:40）は、判定の時刻の位置を中心に型の Active 秒で外周まで広がり、届いた相手に 1 回だけ当たる
+--   （namiWoHashiraseru。決まりは ReplicatedStorage.Shared.Nami）。見通しは届いた時に確かめる（Kata.ateruKohoOf）。輪は波の先に合わせて描き、型をやめたら波も止まる。窓口 DumpNami で読む。
 --   夕闇の色はクライアントの OmagatokiController が、分銅の型と同じ Attribute を見て描く
 -- - はめの見張り（Config.luau の Kata 節の Hamari を持つキャラクター。#108 の PM判断 2026-11-03 07:30。決まりは
 --   ReplicatedStorage.Shared.Hamari）。考える間隔ごとに、プレイヤーの攻撃で始まった反応で動けない秒を数え（hamariWoSusumeru）、合計が
@@ -215,6 +213,7 @@ local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local KyotenKogeki = require(ReplicatedStorage.Shared.KyotenKogeki)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
+local Nami = require(ReplicatedStorage.Shared.Nami)
 local Oshimodoshi = require(ReplicatedStorage.Shared.Oshimodoshi)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
@@ -249,8 +248,6 @@ export type HitResult = {
 	result: string,
 	amount: number,
 	health: number?,
-	-- 当てて始まった反応の行動（Flinch など）。倒れたか、反応が始まらなければ nil
-	action: string?,
 }
 
 -- 個体が戦う相手。軍ごとに、狙う相手の候補の一覧と、攻撃の当て方を渡す
@@ -261,10 +258,6 @@ export type Aite = {
 	hit: (ref: Instance, origin: Vector3, power: number, hit: Config.HitDef) -> HitResult?,
 	-- 相手 ref が気絶して動けないか（はめの無双を、明けて逃げる時間を残すまで待つ。#108）。無ければ見ない
 	kizetsu: ((ref: Instance) -> boolean)?,
-	-- 相手 ref が生きていて、のけぞりで動けないか（連続の型が捕まえ続けてよいか。#108）。無ければ捕まえない
-	ugokenai: ((ref: Instance) -> boolean)?,
-	-- 連続の型で次の判定まで止めていた相手 ref を放す（#108）
-	hanasu: ((ref: Instance) -> ())?,
 }
 
 -- 秘計を使う判断に渡す、考える間隔ごとの敵軍の上忍か首領の様子
@@ -309,9 +302,6 @@ type Run = {
 	musou: boolean?,
 	-- 近方の将の拠点の攻撃の型なら、攻撃している拠点 ID（判定の時刻ごとに拠点の耐久を減らす。#134）
 	kyoten: string?,
-	-- 判定ごとの足元の範囲（YochoKieru の型だけ）と、捕まえている相手（Hosoku の型だけ）。#108
-	hitAreas: { [Config.HitDef]: { BasePart } }?,
-	tsukamaeta: { [Instance]: boolean }?,
 	-- 明示的に耐える型か、踏ん張る間に出し始めた型なら、のけぞらずに踏ん張る間が切れる時刻（判定の終わり。os.clock。#99）
 	taeruMade: number?,
 	-- 手裏剣を投げる型の、投げるサーバーの時刻（kataNageWo。#108）
@@ -647,33 +637,20 @@ local MEMBER_AITE: Aite = {
 			tsuranuku = hit.Tsuranuku,
 			-- 吹き飛ばす当たりは体ごと飛ばす（#108 の PM判断 2026-11-04 21:04）
 			futtobi = if hit.Futtobi then hit.Knockback else nil,
-			kosoku = hit.Kosoku,
 		})
 		if not outcome then
 			return nil
 		end
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local health = if humanoid then humanoid.Health else nil
 		return {
 			result = outcome.result,
 			amount = outcome.amount,
-			health = health,
-			action = if health and health > 0 then outcome.action else nil,
+			health = if humanoid then humanoid.Health else nil,
 		}
 	end,
 	kizetsu = function(ref: Instance): boolean
 		return ref:IsA("Player") and ActionService.current(ref :: Player) == "Kizetsu"
-	end,
-	ugokenai = function(ref: Instance): boolean
-		return ref:IsA("Player")
-			and ActionService.isAlive(ref :: Player)
-			and ActionService.current(ref :: Player) == "Flinch"
-	end,
-	hanasu = function(ref: Instance)
-		if ref:IsA("Player") then
-			ActionService.flinchWoHanasu(ref :: Player)
-		end
 	end,
 }
 
@@ -697,10 +674,7 @@ local function hitKarada(ref: Instance, origin: Vector3, power: number, hit: Con
 	end
 	local model = ref :: Model
 	local amount = Stats.damage(1, power, 0)
-	-- NPC に気絶は無いので、吹き飛ばす気絶の攻撃（瞳術。#108）は吹き飛ぶだけ
-	local hanno: Config.Reaction = if hit.Futtobi and hit.Reaction == "Kizetsu" then "Knockback" else hit.Reaction
-	local reaction =
-		{ reaction = hanno, origin = origin, force = hit.Knockback, futtobi = hit.Futtobi, kosoku = hit.Kosoku }
+	local reaction = { reaction = hit.Reaction, origin = origin, force = hit.Knockback, futtobi = hit.Futtobi }
 	if not EnemyService.damage(model, amount, nil, reaction) then
 		return nil
 	end
@@ -711,20 +685,7 @@ local function hitKarada(ref: Instance, origin: Vector3, power: number, hit: Con
 		result = "Hit",
 		amount = amount,
 		health = if humanoid then humanoid.Health else nil,
-		action = if EnemyService.ugokenai(model) then "Flinch" else nil,
 	}
-end
-
--- 下忍の体 ref がのけぞりで動けないか（連続の型が捕まえ続けてよいか。#108）
-local function karadaUgokenai(ref: Instance): boolean
-	return ref:IsA("Model") and EnemyService.ugokenai(ref :: Model)
-end
-
--- 連続の型で止めていた下忍の体 ref を放す（#108）
-local function karadaHanasu(ref: Instance)
-	if ref:IsA("Model") then
-		EnemyService.kosokuHanasu(ref :: Model)
-	end
 end
 
 -- 軍 gun の相手の軍の下忍の体（と、敵軍なら窓口で出した敵）。ref は体のモデル
@@ -743,8 +704,6 @@ local ENEMY_AITE: Aite = {
 		return karadaOf("Mikatagun")
 	end,
 	hit = hitKarada,
-	ugokenai = karadaUgokenai,
-	hanasu = karadaHanasu,
 }
 
 -- 軍から引く、個体が戦う相手
@@ -815,23 +774,6 @@ local function aiteOf(kotai: Kotai): Aite?
 			return hitKarada(ref, origin, power, hit)
 		end,
 		kizetsu = base.kizetsu,
-		ugokenai = function(ref: Instance): boolean
-			if ref:IsA("Player") then
-				local ugokenai = base.ugokenai
-				return ugokenai ~= nil and ugokenai(ref)
-			end
-			return karadaUgokenai(ref)
-		end,
-		hanasu = function(ref: Instance)
-			if ref:IsA("Player") then
-				local hanasu = base.hanasu
-				if hanasu then
-					hanasu(ref)
-				end
-				return
-			end
-			karadaHanasu(ref)
-		end,
 	}
 end
 
@@ -886,33 +828,12 @@ local function nageYameru(kotai: Kotai, run: Run)
 end
 
 -- 出している型をやめる。予備動作の見た目とモーションを消し、次の型を選べる時刻を決め直す
--- 連続の型が捕まえている相手 ref を放す（次の判定まで止めていたのけぞりも。#108）
-local function hosokuHanasu(run: Run, ref: Instance)
-	local tsukamaeta = run.tsukamaeta
-	if tsukamaeta then
-		tsukamaeta[ref] = nil
-	end
-	local aite = run.aite
-	local hanasu = aite and aite.hanasu
-	if hanasu then
-		hanasu(ref)
-	end
-end
-
--- 連続の型が捕まえている相手を全部放す（型をやめたとき。#108）
-local function hosokuZenbuHanasu(run: Run)
-	for ref in table.clone(run.tsukamaeta or {}) do
-		hosokuHanasu(run, ref)
-	end
-end
-
 local function cancelRun(kotai: Kotai, now: number)
 	local run = kotai.run
 	if not run then
 		return
 	end
 	kotai.run = nil
-	hosokuZenbuHanasu(run)
 	-- 投げる時刻より前にやめたら投げていない。後なら投げた手裏剣はそのまま飛ぶ
 	if run.nageAt and workspace:GetServerTimeNow() < run.nageAt then
 		nageYameru(kotai, run)
@@ -1592,27 +1513,108 @@ local function applyHit(
 	return result
 end
 
+-- 最後に走らせた同心円の衝撃波の記録（窓口 DumpNami）
+local namiKiroku: { [string]: any }? = nil
+
+-- 記録の数を 0.01 で丸める
+local function namiMaru(value: number): number
+	return math.round(value * 100) / 100
+end
+
+-- 同心円の衝撃波（判定の Nami。#108 の PM判断 2026-11-05 18:40）を、判定を出す位置 origin を中心に走らせる。判定の時刻に呼び、外周に着くか型をやめたら戻る。
+-- 毎フレーム波の先を進め、新しく届いた相手を見通して 1 回だけ当てる（決まりは Nami.luau）。輪は Mitame で波の先に合わせて描く。外周まで広がる秒は型の Active
+local function namiWoHashiraseru(
+	kotai: Kotai,
+	run: Run,
+	hit: Config.HitDef,
+	nami: Config.NamiDef,
+	aite: Aite,
+	origin: HitShape.Origin,
+	power: number
+)
+	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
+	if shape.kind ~= "Ring" then
+		return
+	end
+	-- 判定の形のデバッグ表示は、外周までの形を 1 回描く（当たりは Nami.todoku が決める）
+	Hitbox.query(shape, origin, {})
+	local position: Vector3 = origin.position
+	local mitame = hit.Mitame
+	local jotai = Nami.new()
+	local hajime = os.clock()
+	local atari: { { [string]: any } } = {}
+	local kiroku: { [string]: any } = {
+		kata = run.id,
+		gaishu = shape.outer,
+		yotei = namiMaru(run.timeline.Active),
+		atari = atari,
+	}
+	namiKiroku = kiroku
+	while true do
+		local ima = os.clock()
+		if
+			kotai.run ~= run
+			or kotai.dying
+			or kotaiOf[kotai.id] ~= kotai
+			or Hanno.busy(kotai.body, ima)
+			or JoninService.isAtozusari(kotai.id)
+			or StageService.getPhase() ~= "Battle"
+		then
+			kiroku.yameta = namiMaru(ima - hajime)
+			return
+		end
+		local hankei = Nami.hankeiOf(shape.outer, run.timeline.Active, ima - hajime)
+		if mitame then
+			for _, wa in Nami.waOf(jotai, nami.Haba, shape.outer, hankei) do
+				Vfx.mitame(mitame, { kind = "Ring", inner = wa.inner, outer = wa.outer, height = shape.height }, origin)
+			end
+		end
+		local todoita = Nami.todoku(jotai, origin, shape.height, hankei, aite.list())
+		local mieru: { [Instance]: boolean } = {}
+		for _, target in Kata.ateruKohoOf(run.entry.def, position.X, position.Z, todoita, mitooshiOf(kotai.gun)) do
+			mieru[target.ref] = true
+		end
+		for _, target in todoita do
+			local at: Vector3 = target.position
+			local result = if mieru[target.ref]
+				then applyHit(kotai, run.id, target.ref, position, power, hit, aite)
+				else nil
+			table.insert(atari, {
+				aite = target.ref.Name,
+				byo = namiMaru(ima - hajime),
+				hankei = namiMaru(hankei),
+				kyori = namiMaru(Vector3.new(at.X - position.X, 0, at.Z - position.Z).Magnitude),
+				saegirareta = if mieru[target.ref] then nil else true,
+				result = if result then result.result else nil,
+				amount = if result then namiMaru(result.amount) else nil,
+			})
+		end
+		if hankei >= shape.outer then
+			kiroku.owari = namiMaru(ima - hajime)
+			return
+		end
+		RunService.Heartbeat:Wait()
+	end
+end
+
 -- 型の判定を1つ出し、形に入った相手に当てる。型をやめていたら出さない。
 -- 岩と道の障壁の壁に遮られる型（手裏剣打ち・衝撃波・カルマの分銅と瞳術・アトザの逢魔刻。#91 の PM判断 2026-10-29 朝、#108）は、判定を出す位置（踏み込みを済ませた位置）
 -- から、狙う相手を選ぶときと同じ見通し（mitooshiOf）で見通せない相手に当てない（Kata.ateruKohoOf）。ほかの型は形に入った相手すべて。
 -- 直線（飛び道具）は、届くまでの秒数だけ遅らせて当てる（投げた後に型をやめても届く。見通しは判定を出す時に決め、届く時には
--- 確かめ直さない）。届くまでに下忍の個体の体が使い回されたら当てない
-local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite, kosoku: number?)
+-- 確かめ直さない）。届くまでに下忍の個体の体が使い回されたら当てない。同心円の衝撃波（Nami）は namiWoHashiraseru が届いた順に当てる
+local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	if kotai.run ~= run or kotai.dying or kotaiOf[kotai.id] ~= kotai or Hanno.busy(kotai.body, os.clock()) then
 		nageYameru(kotai, run)
-		hosokuZenbuHanasu(run)
 		return
 	end
 	-- 伏兵の奇襲のきっかけの隙の間は、次の判断で型をやめる前でも判定を出さない（拠点の耐久も減らさない。#113）
 	if JoninService.isAtozusari(kotai.id) then
 		nageYameru(kotai, run)
-		hosokuZenbuHanasu(run)
 		return
 	end
 	local jonin = JoninService.get(kotai.id)
 	if not jonin or Jonin.isDefeated(jonin) then
 		nageYameru(kotai, run)
-		hosokuZenbuHanasu(run)
 		return
 	end
 	-- 判定は、この判定までの踏み込みを済ませた位置から出す（#99）
@@ -1624,18 +1626,15 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite, k
 	local origin = HitShape.rotate({ position = kotai.root.Position, look = run.look }, hit.Yaw or 0)
 	-- 手裏剣はクライアントが手元から描く（kataNageWo。#108）。分銅の型もクライアントが分銅を描く（KusariController）。ほかの型は仮エフェクト
 	local mitame = hit.Mitame
-	-- 瞳術はクライアントが目の閃きと視線を描くので、体から出る光の棒を出さない（#108 の PM判断 2026-11-03 10:00）
-	if not run.entry.def.Kusari and not run.entry.def.Hitomi and not (mitame and Vfx.mitame(mitame, shape, origin)) then
+	local nami = hit.Nami
+	-- 瞳術はクライアントが目の閃きと視線を描くので、体から出る光の棒を出さない（#108 の PM判断 2026-11-03 10:00）。衝撃波は波の先に合わせて輪を描く
+	if
+		not nami
+		and not run.entry.def.Kusari
+		and not run.entry.def.Hitomi
+		and not (mitame and Vfx.mitame(mitame, shape, origin))
+	then
 		Vfx.shape(shape, origin, KATA_COLOR, KATA_TOUMEI)
-	end
-	-- 順に広がる輪は、噴き上がった輪の予兆から消す（#108）
-	local hitAreas = run.hitAreas
-	local kieru = if hitAreas then hitAreas[hit] else nil
-	if hitAreas and kieru then
-		for _, area in kieru do
-			area:Destroy()
-		end
-		hitAreas[hit] = nil
 	end
 	local position: Vector3 = origin.position
 	local power = hit.Power * jonin.stats.Attack
@@ -1644,39 +1643,12 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite, k
 	if kyotenId then
 		KyotenService.joninKogekiAtaru(kyotenId, kotai.id)
 	end
+	if nami then
+		namiWoHashiraseru(kotai, run, hit, nami, aite, origin, power)
+		return
+	end
 	local koho = Kata.ateruKohoOf(run.entry.def, position.X, position.Z, aite.list(), mitooshiOf(kotai.gun))
-	-- 連続の型は、当たった相手を次の判定まで動けないようにする（#108）
-	local ateru = hit
-	if kosoku then
-		ateru = table.clone(hit)
-		ateru.Kosoku = kosoku
-	end
-	local hosoku = run.entry.def.Hosoku
-	-- 当たった結果から、次の判定まで捕まえるか放すかを決める
-	local function hosokuNoKekka(ref: Instance, result: HitResult?)
-		if not hosoku then
-			return
-		end
-		local kimari = Kata.hosokuKimeru(
-			kosoku ~= nil and aite.ugokenai ~= nil,
-			run.tsukamaeta ~= nil and run.tsukamaeta[ref] == true,
-			if result then result.result else nil,
-			if result then result.action else nil
-		)
-		if kimari == "Tsukamu" then
-			local tsukamaeta = run.tsukamaeta or {}
-			tsukamaeta[ref] = true
-			run.tsukamaeta = tsukamaeta
-		elseif kimari == "Hanasu" then
-			hosokuHanasu(run, ref)
-		elseif kimari == "Wasureru" then
-			(run.tsukamaeta :: { [Instance]: boolean })[ref] = nil
-		end
-	end
-	-- この判定で形に入った相手（捕まえている相手へ 2 度当てない）
-	local ateta: { [Instance]: boolean } = {}
 	for _, target in Hitbox.query(shape, origin, koho) do
-		ateta[target.ref] = true
 		if target.delay > 0 then
 			-- 届くまでに体が使い回されたら（下忍の個体を部隊へ戻し、同じ体を別の場所に出し直していたら）当てない
 			local use = EnemyService.useOf(target.ref)
@@ -1686,47 +1658,8 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite, k
 				end
 			end)
 		else
-			hosokuNoKekka(target.ref, applyHit(kotai, run.id, target.ref, position, power, ateru, aite))
+			applyHit(kotai, run.id, target.ref, position, power, hit, aite)
 		end
-	end
-	-- 捕まえている相手のうち、形の外の相手へ。範囲の中で見通せて、まだ動けない相手だけ。足元まで届く衝撃を描いて当てる（輪の見た目と当たりを食い違わせない）
-	local tsukamaeta = run.tsukamaeta
-	if hosoku and tsukamaeta then
-		local ichi: { [Instance]: HitShape.Target<Instance> } = {}
-		for _, target in koho do
-			ichi[target.ref] = target
-		end
-		local ugokenai = aite.ugokenai
-		local mitooshi = mitooshiOf(kotai.gun)
-		for ref in table.clone(tsukamaeta) do
-			if ateta[ref] then
-				continue
-			end
-			local target = ichi[ref]
-			if
-				not target
-				or not ugokenai
-				or not ugokenai(ref)
-				or not Kata.hosokuTodoku(hosoku, position, target, mitooshi)
-			then
-				hosokuHanasu(run, ref)
-				continue
-			end
-			local at: Vector3 = target.position
-			local toward = Vector3.new(at.X - position.X, 0, at.Z - position.Z)
-			if mitame and toward.Magnitude > 1e-3 then
-				local michi = HitShape.fromDef(
-					{ Kind = "Box", Range = toward.Magnitude, Width = hosoku.Haba },
-					Config.Hitbox.Height
-				)
-				Vfx.mitame(mitame, michi, { position = position, look = toward.Unit })
-			end
-			hosokuNoKekka(ref, applyHit(kotai, run.id, ref, position, power, ateru, aite))
-		end
-	end
-	-- 最後の判定の後に捕まえている相手は残らない
-	if hosoku and not kosoku then
-		run.tsukamaeta = nil
 	end
 end
 
@@ -1774,16 +1707,8 @@ local function drawAreas(kotai: Kotai, run: Run, look: Vector3, allowed: number)
 		end
 		local origin = HitShape.rotate({ position = position + look * hani.offset, look = look }, hit.Yaw or 0)
 		-- 敵軍の型はプレイヤーが見て避けるので、群れの陰でも読めるように体の手前にも描く（#108）
-		local junban = if run.entry.def.YochoKieru then index - 1 else nil
-		local parts = Vfx.area(shape, origin, run.groundY, color, lifetime, kotai.gun == "Tekigun", junban)
-		for _, part in parts do
+		for _, part in Vfx.area(shape, origin, run.groundY, color, lifetime, kotai.gun == "Tekigun") do
 			table.insert(run.areas, part)
-		end
-		-- 判定の時刻に消せるよう、判定を出すときの表（タイムラインの Hits）で引けるように覚える
-		if run.entry.def.YochoKieru and run.timeline.Hits then
-			local hitAreas = run.hitAreas or {}
-			hitAreas[run.timeline.Hits[index]] = parts
-			run.hitAreas = hitAreas
 		end
 	end
 end
@@ -1978,16 +1903,8 @@ local function startRun(
 	if entry.def.Settchi and scheduledHits[1] then
 		task.delay(scheduledHits[1].at, tatakiOto, kotai, run)
 	end
-	for index, scheduled in scheduledHits do
-		task.delay(
-			scheduled.at,
-			fireHit,
-			kotai,
-			run,
-			scheduled.hit,
-			aite,
-			Kata.kosokuOf(entry.def, scheduledHits, index)
-		)
+	for _, scheduled in scheduledHits do
+		task.delay(scheduled.at, fireHit, kotai, run, scheduled.hit, aite)
 	end
 	kataStartedEvent:Fire(kotai.id, entry.id)
 end
@@ -3287,6 +3204,16 @@ local function registerDebugCommands()
 				end
 			end
 			return `上忍と首領の AI を{if aiEnabled then "再開した" else "止めた"}`
+		end
+	)
+	DebugCommand.register(
+		"DumpNami",
+		"",
+		"最後に走らせた同心円の衝撃波（逢魔刻。#108）の記録を JSON で返す。型 kata・外周の半径 gaishu・外周へ着く予定の秒 yotei・実際に着いた秒 owari"
+			.. "（型をやめたら yameta）・波が届いた相手 atari（名前 aite・波が出てからの秒 byo・その時の波の先の半径 hankei・中心からの距離 kyori・"
+			.. "結果 result・被害 amount・壁の向こうで当てなかったら saegirareta。1 人 1 行）。波がまだ無ければ null",
+		function()
+			return HttpService:JSONEncode(namiKiroku)
 		end
 	)
 	DebugCommand.register(

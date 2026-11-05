@@ -14,11 +14,10 @@
 -- 地上でのけぞりを始めた当たりでは、攻撃元から離れる向きへ Config.luau の Damage 節の OshimodoshiDistance を
 -- OshimodoshiDuration 秒で押し戻す（攻撃の前進と同じ拘束。Combat/Push）。のけぞりは前進を止める（CombatService が
 -- ActionService.started で Push.stop する）ので、押し戻しはその後に置く。窓口の SetOshimodoshi で距離と秒数を上書きできる
--- 連続の型の当たり（Attack の kosoku。#108 の PM判断 2026-11-04 22:45）でのけぞったら、次の判定まで動けないようのけぞりを延ばす（ActionService.nobasuHanno）。
--- 吹き飛ばす当たり（Attack の futtobi）でダウンか気絶したら、その場に倒れず体ごと飛ばす（#108 の PM判断 2026-11-04 21:04、本人「その場でダウンというよりは
+-- 吹き飛ばす当たり（Attack の futtobi）でダウンしたら、その場に倒れず体ごと飛ばす（#108 の PM判断 2026-11-04 21:04、本人「その場でダウンというよりは
 -- ぶっ飛んで欲しい」）。拘束は Combat/Push.tobi で置き、クライアントの PushController が軌道どおりに動かして床で外す。押し戻しと同じく
 -- 前進を止める処理より後に置く。ダウンの無敵のまま飛び、サーバーは足の下に床があるかで着地を見て（低く飛ぶ間は Humanoid が Running のままなので状態は見ない）、着地の前に
--- ダウンが明けないよう ActionService.nobasuHanno で延ばし、無敵も同じだけ延ばす（平地は今までどおりの時刻に起き上がる。MusouFuttobi.downOwariOf。気絶も同じに明けない）。
+-- ダウンが明けないよう ActionService.nobasuHanno で延ばし、無敵も同じだけ延ばす（平地は今までどおりの時刻に起き上がる。MusouFuttobi.downOwariOf）。
 -- 体力が尽きたら飛ばさない。奈落へ落ちたら今までどおり倒れて出現し直す（体が消えたら見張りをやめる）。値は Config.luau の MusouFuttobi 節と窓口の SetMusouFuttobi
 -- ガードで受けた（Damage.resolve が result Guard と向きを返した）ときも、地上なら攻撃元から離れる向きへ押し戻す（#56 の PM判断
 -- 2026-11-04 20:47）。距離・秒・重なりの上限・同じ命中の重複は GuardOshi（値は Config.luau の Guard 節の Oshi）が決め、壁と足元の床の端の
@@ -209,7 +208,7 @@ local function ukiteiru(character: Model, root: BasePart, humanoid: Humanoid): b
 	return workspace:Raycast(root.Position, Vector3.new(0, -depth, 0), ukiParams) == nil
 end
 
--- 飛んでいるプレイヤーを見張る。時刻 hajime に始めた反応 hanno（ダウンか気絶）の間、着地の前は明けないよう延ばし、着地したら着地から ChakuchiDown 秒まで延ばす。
+-- 飛んでいるプレイヤーを見張る。時刻 hajime に始めた反応 hanno（ダウン）の間、着地の前は明けないよう延ばし、着地したら着地から ChakuchiDown 秒まで延ばす。
 -- 反応が終わるか体が消えたらやめる
 local function futtobiWoMiru(
 	player: Player,
@@ -259,7 +258,7 @@ local function futtobiWoMiru(
 	end)
 end
 
--- 吹き飛ばす当たりで反応 hanno（ダウンか気絶）を始めたプレイヤーを、水平の向き muki へ飛ばす。force は技の Knockback。のけぞりで前進を止める処理
+-- 吹き飛ばす当たりで反応 hanno（ダウン）を始めたプレイヤーを、水平の向き muki へ飛ばす。force は技の Knockback。のけぞりで前進を止める処理
 -- （CombatService の ActionService.started の Push.stop）より後にするため、押し戻しと同じく今の再開の終わりに回す
 local function futtobasu(player: Player, character: Model, root: BasePart, hanno: string, muki: vector, force: number)
 	local params = Futtobi.params()
@@ -427,13 +426,8 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 			oshimodosu(player, root, Vector3.new(muki.x, 0, muki.z))
 		end
 		local tobiMuki = outcome.futtobi
-		if tobiMuki and attack.futtobi and (outcome.action == "Down" or outcome.action == "Kizetsu") then
+		if tobiMuki and attack.futtobi and outcome.action == "Down" then
 			futtobasu(player, character, root, outcome.action, tobiMuki, attack.futtobi)
-		end
-		-- 連続の型は次の判定まで動けない（#108）
-		if attack.kosoku and outcome.action == "Flinch" then
-			local _, flinchedAt = ActionService.current(player)
-			ActionService.nobasuHanno(player, "Flinch", flinchedAt, t + attack.kosoku)
 		end
 		if outcome.result == "Guard" then
 			-- 防いだ当たりは、向きを変えずに攻撃元から離れる（#56）。次の当たりの正面は移動した先で測り直す
