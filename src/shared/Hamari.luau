@@ -52,8 +52,8 @@ function Hamari.new(): Jotai
 	return { tsumi = 0, jiyu = 0, at = nil, junbi = nil, miokuri = false, guard = {} }
 end
 
--- 時刻 now まで、様子 yosu のまま進めた状態
-function Hamari.susumu(params: Params, jotai: Jotai, now: number, yosu: Yosu): Jotai
+-- 時刻 now まで、様子 yosu のまま進めた状態。guard は防いだ当たりの窓（見送りの印を消してよいかの判断に使う）
+function Hamari.susumu(params: Params, jotai: Jotai, now: number, yosu: Yosu, guard: GuardParams?): Jotai
 	local tsugi = table.clone(jotai)
 	local dt = if jotai.at then math.max(0, now - jotai.at) else 0
 	tsugi.at = now
@@ -66,7 +66,8 @@ function Hamari.susumu(params: Params, jotai: Jotai, now: number, yosu: Yosu): J
 		if tsugi.jiyu >= params.Kaiho and tsugi.junbi == nil then
 			tsugi.tsumi = 0
 			-- 防いだ当たりが窓に残っている間は、見送りの記録を数え直さない（構えの間は動ける秒が続き、見張りのたびに記録が増えた）
-			if #tsugi.guard == 0 then
+			local nokori = if guard then Hamari.guardKazu(guard, tsugi, now) else #tsugi.guard
+			if nokori == 0 then
 				tsugi.miokuri = false
 			end
 		end

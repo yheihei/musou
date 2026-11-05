@@ -2242,7 +2242,7 @@ local function hamariWoSusumeru(kotai: Kotai, now: number)
 	end
 	local yosu: Hamari.Yosu = if not busy then "Jiyu" elseif kotai.hannoPlayer then "Kosoku" else "Hoka"
 	local mae = jotai.tsumi
-	jotai = Hamari.susumu(params, jotai, now, yosu)
+	jotai = Hamari.susumu(params, jotai, now, yosu, tekiGuardByo.hamari or Config.TekiGuard.Hamari)
 	if mae >= HAMARI_KIROKU_TSUMI and jotai.tsumi == 0 then
 		hamariWoKiroku(kotai, "Kaiho", jotai, now, mae)
 	end

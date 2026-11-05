@@ -113,6 +113,18 @@ test("防いだ当たりが残っている間は、見送りの印を動ける�
 	expect(nashi.miokuri).toBe(false)
 end)
 
+test("防いだ当たりが窓の外へ出たら、動ける秒で見送りの印を消す（#108）", function()
+	local guard: Hamari.GuardParams = { Kaisu = 3, Mado = 6 }
+	local jotai = Hamari.miokutta(Hamari.guardUketa(guard, Hamari.new(), 10))
+	-- 窓の中は残す
+	jotai = Hamari.susumu(PARAMS, Hamari.susumu(PARAMS, jotai, 10, "Jiyu", guard), 15.9, "Jiyu", guard)
+	expect(jotai.miokuri).toBe(true)
+	-- 窓の外へ出たら消す（時刻の表は次に防ぐまで残っていても数えない）
+	jotai = Hamari.susumu(PARAMS, jotai, 16, "Jiyu", guard)
+	expect(jotai.miokuri).toBe(false)
+	expect(#jotai.guard).toBe(1)
+end)
+
 test(
 	"防いだ回数は 4 回、窓は 6 秒（#108。仮閾値 8 回は 2026-11-04 の Studio の連打で届かなかった）",
 	function()
