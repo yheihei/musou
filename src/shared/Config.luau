@@ -57,6 +57,7 @@ export type TokugiSection = {
 export type PlayerStoreSection = {
 	KakinaoshiMachi: number,
 	TojiruMachi: number,
+	RirekiKensu: number,
 }
 
 -- 毒。酉花の奥義「毒手裏剣」で敵に付ける
@@ -2206,8 +2207,9 @@ local Config: Config = {
 
 	-- プレイヤーの記録の保存（src/server/PlayerStore.luau）
 	PlayerStore = {
-		KakinaoshiMachi = 30, -- 退室した人の変更を書けなかったときに、書き直すまでの秒。サーバーがある間くり返す
+		KakinaoshiMachi = 30, -- 変更を書けなかったときに、書き直すまでの秒。在室中も退室後も、サーバーがある間くり返す
 		TojiruMachi = 25, -- サーバーを閉じるときに保存を待つ上限の秒（Roblox は BindToClose を 30 秒で打ち切る）
+		RirekiKensu = 8, -- 同じ変更を一度だけ当てるために保存データに残す、最近書いた入室の数（HozonRireki）
 	},
 
 	-- 通常攻撃のコンボ。1段ずつ順に出て、前の段のキャンセル受付が始まってから

@@ -16,9 +16,11 @@
 -- - ゲームパッドで画面を開いたとき、リーダーには画面に出しているストーリーを選ぶ。リーダー以外にはこの欄を飛ばす。
 --   ストーリーを決めたら、選ぶボタンをステージ（出撃できる最初のステージ）へ、ステージを決めたらキャラクターの欄へ進める（#131）
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Characters = require(ReplicatedStorage.Shared.Characters)
+local Progress = require(ReplicatedStorage.Shared.Progress)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
@@ -287,7 +289,10 @@ function StageSection.build(context: SectionKit.Context): SectionKit.Section
 		table.insert(rowButtons, row.button)
 	end
 
+	local lastState: RemoteSchema.PartyState? = nil
+
 	local function update(state: RemoteSchema.PartyState)
+		lastState = state
 		local leaderName = "リーダー"
 		for _, member in state.members do
 			if member.userId == state.leader then
@@ -295,8 +300,9 @@ function StageSection.build(context: SectionKit.Context): SectionKit.Section
 			end
 		end
 		isLeader = SectionKit.isLeader(state)
-		hint.Text = if isLeader
-			then "あなたがリーダー。ストーリーとステージを選ぶ"
+		hint.Text = if Players.LocalPlayer:GetAttribute(Progress.MIHOZON_ATTRIBUTE) == true
+			then Progress.HOZON_SHIPPAI_TEXT
+			elseif isLeader then "あなたがリーダー。ストーリーとステージを選ぶ"
 			else `リーダーの {leaderName} がストーリーとステージを選ぶ`
 		local me = SectionKit.me(state)
 		local requester: SelectionRules.Requester = {
@@ -330,6 +336,13 @@ function StageSection.build(context: SectionKit.Context): SectionKit.Section
 		end
 		shikenTitle.Visible = shikenShown
 	end
+
+	-- 進行の保存が全部失敗している間と、書けたとき
+	Players.LocalPlayer:GetAttributeChangedSignal(Progress.MIHOZON_ATTRIBUTE):Connect(function()
+		if lastState then
+			update(lastState)
+		end
+	end)
 
 	-- ストーリーのステップで選ぶボタン。選んでいるストーリー、無ければ画面に出しているストーリー
 	local function storyFocus(): GuiObject?

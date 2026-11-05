@@ -40,6 +40,10 @@ local Progress = {}
 -- 今の保存データの版
 Progress.VERSION = 1
 
+-- 進行の保存が全部失敗している間、本人の Player に付く Attribute（true）と、出撃前の画面に出す文。書けたら消える
+Progress.MIHOZON_ATTRIBUTE = "ShinkoMihozon"
+Progress.HOZON_SHIPPAI_TEXT = "クリアの記録を保存できていない"
+
 local function catalogOf(catalog: Catalog?): Catalog
 	return catalog or Stages.definitions
 end

@@ -1,0 +1,447 @@
+--!strict
+-- 進行の保存が遅い・失敗するとき（#150 の PM判断 2026-11-05 20:08）。
+-- 本物の src/server/Services/ProgressService.luau と PlayerStore.luau を、作り物の DataStore と時計で動かす（本物の DataStore には触らない）。
+-- 再現: 本番で Probe が失敗すると store が nil のままメモリへ落ちて読めた扱いになり、読み終える前のクリアは記録が無く落ちていた
+
+local Config = require("./Config")
+local DataStoreWorld = require("../../.lune/lib/datastoreworld")
+local Progress = require("./Progress")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+-- 保存を全部失敗させ、やり直しの間（1 秒と 2 秒）を過ぎるまでの秒
+local ZENSHIPPAI = 4
+local KAKINAOSHI = Config.PlayerStore.KakinaoshiMachi
+
+-- テスト用の定義表（本物の定義表のステージが増えても変わらないように）。Iga1 の次が Iga2、Koga1 は別のストーリー、Shiken は試験用
+local IGA1, IGA2, KOGA1 = "Iga1", "Iga2", "Koga1"
+local CATALOG: any = {
+	Iga1 = { id = "Iga1", order = 1, next = "Iga2" },
+	Iga2 = { id = "Iga2", order = 2 },
+	Koga1 = { id = "Koga1", order = 1 },
+	Shiken = { id = "Shiken", order = 0, shiken = true },
+}
+-- ProgressService が使う Progress。本物の関数にテスト用の定義表を渡す
+local PROGRESS = setmetatable({
+	new = function(): Progress.Data
+		return Progress.new(CATALOG)
+	end,
+	normalize = function(raw: unknown): Progress.Data?
+		return Progress.normalize(raw, CATALOG)
+	end,
+	recordClear = function(data: Progress.Data, stageId: string): (Progress.Data, { string })
+		return Progress.recordClear(data, stageId, CATALOG)
+	end,
+}, { __index = Progress })
+
+local function newPlayer()
+	local player: any = { UserId = 1, Name = "A", Parent = true, attributes = {} }
+	function player.SetAttribute(self: any, name: string, value: any)
+		self.attributes[name] = value
+	end
+	return player
+end
+
+local function newWorld(saved: any, options: DataStoreWorld.Options?)
+	local merged = table.clone(options or {} :: DataStoreWorld.Options)
+	merged.progress = PROGRESS
+	local world = DataStoreWorld.newWorld(saved, merged)
+	local service = world.loadProgressService()
+	service.start()
+	return world, service
+end
+
+-- 保存済みの進行（クリア済みは cleared、開放は普通の計算）
+local function savedOf(cleared: { string }): Progress.Data
+	local data = PROGRESS.new()
+	for _, id in cleared do
+		data = PROGRESS.recordClear(data, id)
+	end
+	return data
+end
+
+local function mihozon(player: any): any
+	return player.attributes[Progress.MIHOZON_ATTRIBUTE]
+end
+
+local function has(list: { string }, id: string): boolean
+	return table.find(list, id) ~= nil
+end
+
+test("通常: Probe を待たず読み、クリアを記録して保存する（#150）", function()
+	local world, service = newWorld(savedOf({ KOGA1 }))
+	local player = newPlayer()
+	world.added.fire(player)
+	world.clock.advance(0.2)
+	expect(world.probes).toBe(0)
+	expect(service.isReady(player)).toBe(true)
+	expect(service.isLoaded(player)).toBe(true)
+	expect(has(service.getCleared(player), KOGA1)).toBe(true)
+	local newly = service.recordClear({ player }, IGA1)[player]
+	expect(newly).toEqual({ IGA2 })
+	world.clock.advance(0.1)
+	expect(has(world.saved.cleared, IGA1)).toBe(true)
+	expect(has(world.saved.cleared, KOGA1)).toBe(true)
+	expect(has(world.saved.unlocked, IGA2)).toBe(true)
+	expect(mihozon(player)).toBe(nil)
+end)
+
+test(
+	"保存の形は M1 のまま（version・unlocked・cleared だけ。履歴を足さない）（#150）",
+	function()
+		local world, service = newWorld(savedOf({}))
+		local player = newPlayer()
+		world.added.fire(player)
+		world.clock.advance(0.2)
+		service.recordClear({ player }, IGA1)
+		world.clock.advance(0.1)
+		local keys = {}
+		for key in world.saved do
+			table.insert(keys, key)
+		end
+		table.sort(keys)
+		expect(keys).toEqual({ "cleared", "unlocked", "version" })
+		expect(world.saved.version).toBe(Progress.VERSION)
+	end
+)
+
+test(
+	"本番で Probe が失敗する設定でも読まないので、メモリへ落ちず本物の進行を読む（#150）",
+	function()
+		local world, service = newWorld(savedOf({ KOGA1 }), { probeFail = true })
+		local player = newPlayer()
+		world.added.fire(player)
+		world.clock.advance(0.2)
+		expect(service.isLoaded(player)).toBe(true)
+		-- 再現: 前はメモリから空の進行を読めた扱いにし、クリアはメモリにだけ入った
+		expect(has(service.getCleared(player), KOGA1)).toBe(true)
+		service.recordClear({ player }, IGA1)
+		world.clock.advance(0.1)
+		expect(has(world.saved.cleared, IGA1)).toBe(true)
+		expect(has(world.saved.cleared, KOGA1)).toBe(true)
+		expect(world.probes).toBe(0)
+	end
+)
+
+test("本番で Probe が返らなくても待たず、読み込みを止めない（#150）", function()
+	local world, service = newWorld(savedOf({ KOGA1 }), { probeHang = true })
+	local player = newPlayer()
+	world.added.fire(player)
+	world.clock.advance(0.2)
+	expect(service.isReady(player)).toBe(true)
+	expect(has(service.getCleared(player), KOGA1)).toBe(true)
+end)
+
+test(
+	"本番で GetDataStore が失敗したら、読めた扱いにせず未保存を出し、戻ったら既存の進行と合わせて書く（#150）",
+	function()
+		local world, service = newWorld(savedOf({ KOGA1 }), { openFail = true })
+		local player = newPlayer()
+		world.added.fire(player)
+		world.clock.advance(ZENSHIPPAI)
+		expect(service.isReady(player)).toBe(true)
+		-- 再現: 前はメモリから読めた扱い（true）で、クリアが揮発の記録にだけ入った
+		expect(service.isLoaded(player)).toBe(false)
+		expect(service.getCleared(player)).toEqual({})
+		expect(service.recordClear({ player }, IGA1)[player]).toEqual({ IGA2 })
+		world.clock.advance(ZENSHIPPAI)
+		expect(service.isLoaded(player)).toBe(false)
+		expect(mihozon(player)).toBe(true)
+		expect(world.writes).toBe(0)
+		expect(has(world.saved.cleared, KOGA1)).toBe(true)
+		expect(has(world.saved.cleared, IGA1)).toBe(false)
+		-- 次の変更が来なくても、書き直しで戻る
+		world.openFail = false
+		world.clock.advance(KAKINAOSHI)
+		expect(mihozon(player)).toBe(nil)
+		expect(service.isLoaded(player)).toBe(true)
+		expect(has(world.saved.cleared, KOGA1)).toBe(true)
+		expect(has(world.saved.cleared, IGA1)).toBe(true)
+		expect(has(service.getCleared(player), KOGA1)).toBe(true)
+		expect(has(service.getCleared(player), IGA1)).toBe(true)
+	end
+)
+
+test(
+	"読み終える前のクリアを落とさず、遅れて読んだ進行と合わせて 1 回だけ書く（#150）",
+	function()
+		local world, service = newWorld(savedOf({ KOGA1 }))
+		local player = newPlayer()
+		world.hang = true
+		world.added.fire(player)
+		world.clock.advance(1)
+		expect(service.isReady(player)).toBe(false)
+		-- 再現: 前は読み終えるまで記録が無く、ここで nil になってクリアが落ちた
+		expect(service.recordClear({ player }, IGA1)[player]).toEqual({ IGA2 })
+		expect(has(service.getCleared(player), IGA1)).toBe(true)
+		world.clock.advance(0.1)
+		expect(world.writes).toBe(1)
+		expect(has(world.saved.cleared, IGA1)).toBe(true)
+		expect(has(world.saved.cleared, KOGA1)).toBe(true)
+		world.hang = false
+		world.clock.advance(1)
+		expect(service.isReady(player)).toBe(true)
+		expect(has(service.getCleared(player), IGA1)).toBe(true)
+		expect(has(service.getCleared(player), KOGA1)).toBe(true)
+		expect(world.writes).toBe(1)
+	end
+)
+
+test("読み終える前のクリアは、読みが先に返っても合わせて持つ（#150）", function()
+	local world, service = newWorld(savedOf({ KOGA1 }))
+	local player = newPlayer()
+	world.readDelay = 0.2
+	world.writeDelay = 1
+	world.added.fire(player)
+	service.recordClear({ player }, IGA1)
+	world.clock.advance(0.5)
+	expect(service.isReady(player)).toBe(true)
+	expect(has(service.getCleared(player), IGA1)).toBe(true)
+	expect(has(service.getCleared(player), KOGA1)).toBe(true)
+	world.clock.advance(1)
+	expect(world.writes).toBe(1)
+	expect(has(world.saved.cleared, IGA1)).toBe(true)
+	expect(has(world.saved.cleared, KOGA1)).toBe(true)
+end)
+
+test(
+	"読み終える前は changed で知らせず、読み終えたら知らせる（選択を新規の進行で外さない）（#150）",
+	function()
+		local world, service = newWorld(savedOf({ KOGA1 }))
+		local player = newPlayer()
+		local fired = 0
+		service.changed:Connect(function()
+			fired += 1
+		end)
+		world.hang = true
+		world.added.fire(player)
+		world.clock.advance(1)
+		service.recordClear({ player }, IGA1)
+		world.clock.advance(0.1)
+		expect(fired).toBe(0)
+		world.hang = false
+		world.clock.advance(1)
+		expect(fired).toBe(1)
+		service.recordClear({ player }, IGA2)
+		expect(fired).toBe(2)
+	end
+)
+
+test(
+	"読み込みが全部失敗しても既存のクリアを消さず、書けば読めた扱いになる（#150）",
+	function()
+		local world, service = newWorld(savedOf({ KOGA1 }))
+		local player = newPlayer()
+		world.failReads = 3
+		world.added.fire(player)
+		world.clock.advance(ZENSHIPPAI)
+		expect(service.isReady(player)).toBe(true)
+		expect(service.isLoaded(player)).toBe(false)
+		expect(world.writes).toBe(0)
+		service.recordClear({ player }, IGA1)
+		world.clock.advance(0.1)
+		expect(has(world.saved.cleared, KOGA1)).toBe(true)
+		expect(has(world.saved.cleared, IGA1)).toBe(true)
+		expect(service.isLoaded(player)).toBe(true)
+		expect(has(service.getCleared(player), KOGA1)).toBe(true)
+	end
+)
+
+test("保存の全失敗で未保存を出し、在室中の書き直しで書けたら消す（#150）", function()
+	local world, service = newWorld(savedOf({}))
+	local player = newPlayer()
+	world.added.fire(player)
+	world.clock.advance(0.2)
+	world.failWrites = 3 + 3
+	service.recordClear({ player }, IGA1)
+	-- 書いている間は未保存と言わない
+	expect(mihozon(player)).toBe(nil)
+	world.clock.advance(ZENSHIPPAI)
+	expect(mihozon(player)).toBe(true)
+	-- 今の進行は失わない
+	expect(has(service.getUnlocked(player), IGA2)).toBe(true)
+	expect(has(world.saved.cleared, IGA1)).toBe(false)
+	-- 1 回目の書き直しも失敗するので、消さない
+	world.clock.advance(KAKINAOSHI)
+	expect(mihozon(player)).toBe(true)
+	world.clock.advance(KAKINAOSHI + ZENSHIPPAI)
+	expect(mihozon(player)).toBe(nil)
+	expect(has(world.saved.cleared, IGA1)).toBe(true)
+end)
+
+test(
+	"書き終えた後の応答エラーでも和集合なので重ならず、未保存は書けるまで消さない（#150）",
+	function()
+		local world, service = newWorld(savedOf({ KOGA1 }))
+		local player = newPlayer()
+		world.added.fire(player)
+		world.clock.advance(0.2)
+		world.loseReplies = 3
+		service.recordClear({ player }, IGA1)
+		world.clock.advance(ZENSHIPPAI)
+		expect(mihozon(player)).toBe(true)
+		expect(world.saved.cleared).toEqual({ IGA1, KOGA1 })
+		world.clock.advance(KAKINAOSHI)
+		expect(mihozon(player)).toBe(nil)
+		expect(world.saved.cleared).toEqual({ IGA1, KOGA1 })
+		expect(world.saved.rireki).toBe(nil)
+	end
+)
+
+test(
+	"再接続: 前の入室の書き直しが、新しい入室のクリアと合わせて残る（#150）",
+	function()
+		local world, service = newWorld(savedOf({ KOGA1 }))
+		local player = newPlayer()
+		world.added.fire(player)
+		world.clock.advance(0.2)
+		world.failWrites = 3
+		service.recordClear({ player }, IGA1)
+		world.clock.advance(ZENSHIPPAI)
+		world.failWrites = 3
+		world.removing.fire(player)
+		world.clock.advance(ZENSHIPPAI)
+		local again = newPlayer()
+		world.added.fire(again)
+		world.clock.advance(0.2)
+		expect(has(service.getCleared(again), KOGA1)).toBe(true)
+		expect(has(service.getCleared(again), IGA1)).toBe(false)
+		service.recordClear({ again }, IGA2)
+		world.clock.advance(KAKINAOSHI)
+		expect(world.saved.cleared).toEqual({ IGA1, IGA2, KOGA1 })
+		-- 新しい入室が次に書くと、前の入室の分も取り込む
+		service.recordClear({ again }, KOGA1)
+		world.clock.advance(0.1)
+		expect(has(service.getCleared(again), IGA1)).toBe(true)
+	end
+)
+
+test("退室: 溜めたクリアを書き、書けなければ書けるまで書き直す（#150）", function()
+	local world, service = newWorld(savedOf({ KOGA1 }))
+	local player = newPlayer()
+	world.added.fire(player)
+	world.clock.advance(0.2)
+	-- クリアのときの保存と退室のときの保存が続けて全部失敗する
+	world.failWrites = 3 + 3
+	service.recordClear({ player }, IGA1)
+	world.removing.fire(player)
+	world.clock.advance(ZENSHIPPAI * 2)
+	expect(has(world.saved.cleared, IGA1)).toBe(false)
+	expect(service.isReady(player)).toBe(true)
+	world.clock.advance(KAKINAOSHI)
+	expect(world.saved.cleared).toEqual({ IGA1, KOGA1 })
+	expect(service.isReady(player)).toBe(false)
+end)
+
+test(
+	"閉じる: 溜めたクリアを書き、上限まで書けなければ未保存を知らせて終わる（#150）",
+	function()
+		do
+			local world, service = newWorld(savedOf({ KOGA1 }))
+			local player = newPlayer()
+			world.added.fire(player)
+			world.clock.advance(0.2)
+			world.failWrites = 3
+			service.recordClear({ player }, IGA1)
+			world.closeServer()
+			world.clock.advance(ZENSHIPPAI + 1)
+			expect(world.closed).toBe(true)
+			expect(world.saved.cleared).toEqual({ IGA1, KOGA1 })
+		end
+		do
+			local world, service = newWorld(savedOf({ KOGA1 }))
+			local player = newPlayer()
+			world.added.fire(player)
+			world.clock.advance(0.2)
+			world.failWrites = math.huge
+			service.recordClear({ player }, IGA1)
+			world.closeServer()
+			world.clock.advance(Config.PlayerStore.TojiruMachi + 1)
+			expect(world.closed).toBe(true)
+			expect(world.saved.cleared).toEqual({ KOGA1 })
+			expect(DataStoreWorld.warned(world, "閉じるまでに保存できなかった")).toBe(1)
+		end
+	end
+)
+
+test("定義表に無いステージと試験用ステージは記録も保存もしない（#150）", function()
+	local world, service = newWorld(savedOf({}))
+	local player = newPlayer()
+	world.added.fire(player)
+	world.clock.advance(0.2)
+	expect(service.recordClear({ player }, "Nai")[player]).toEqual({})
+	expect(service.recordClear({ player }, "Shiken")[player]).toEqual({})
+	world.clock.advance(1)
+	expect(world.writes).toBe(0)
+end)
+
+test("Studio で Probe が失敗したら今までどおりメモリに保存する（#150）", function()
+	local world, service = newWorld(savedOf({ KOGA1 }), { studio = true, probeFail = true })
+	local player = newPlayer()
+	world.added.fire(player)
+	world.clock.advance(0.2)
+	expect(world.probes).toBe(1)
+	expect(service.isLoaded(player)).toBe(true)
+	expect(service.getCleared(player)).toEqual({})
+	service.recordClear({ player }, IGA1)
+	world.clock.advance(0.1)
+	expect(world.writes).toBe(0)
+	expect(mihozon(player)).toBe(nil)
+	expect(world.saved.cleared).toEqual({ KOGA1 })
+	-- サーバーがある間は入り直しても読める
+	world.removing.fire(player)
+	world.clock.advance(0.1)
+	local again = newPlayer()
+	world.added.fire(again)
+	world.clock.advance(0.1)
+	expect(service.getCleared(again)).toEqual({ IGA1 })
+end)
+
+test("公開前のプレースは今までどおりメモリに保存する（#150）", function()
+	local world, service = newWorld(savedOf({ KOGA1 }), { studio = true, unpublished = true })
+	local player = newPlayer()
+	world.added.fire(player)
+	world.clock.advance(0.2)
+	expect(world.probes).toBe(0)
+	expect(service.isLoaded(player)).toBe(true)
+	service.recordClear({ player }, IGA1)
+	world.clock.advance(0.1)
+	expect(world.writes).toBe(0)
+	expect(has(service.getCleared(player), IGA1)).toBe(true)
+end)
+
+test(
+	"窓口: DumpProgress は保存の様子を出し、SetHozonKoshou は Studio でだけ効く（#150）",
+	function()
+		do
+			local world, service = newWorld(savedOf({}), { studio = true })
+			local player = newPlayer()
+			world.added.fire(player)
+			world.clock.advance(0.2)
+			expect(world.commands.SetHozonKoshou("Mae")).toBe(
+				"保存の障害 Mae（すべての記録。Studio のテストプレイの間だけ）"
+			)
+			service.recordClear({ player }, IGA1)
+			world.clock.advance(ZENSHIPPAI)
+			local dumped = world.commands.DumpProgress(player)
+			expect(string.find(dumped, '"unsaved":true', 1, true) ~= nil).toBe(true)
+			expect(string.find(dumped, '"dirty":true', 1, true) ~= nil).toBe(true)
+			expect(string.find(dumped, '"store":"DataStore"', 1, true) ~= nil).toBe(true)
+			expect(world.commands.SetHozonKoshou("off")).toBe("保存の障害を止めた")
+			world.clock.advance(KAKINAOSHI)
+			expect(mihozon(player)).toBe(nil)
+			expect(string.find(world.commands.DumpProgress(player), '"unsaved":false', 1, true) ~= nil).toBe(true)
+		end
+		do
+			local world = newWorld(savedOf({}))
+			expect(world.commands.SetHozonKoshou("Mae")).toBe("本番では保存の障害を作らない")
+		end
+	end
+)
+
+test("未保存の様子が出撃前の画面につながっている（#150）", function()
+	local section = testkit.readFile("src/client/Selection/StageSection.luau") :: string
+	expect(string.find(section, "Progress.MIHOZON_ATTRIBUTE", 1, true) ~= nil).toBe(true)
+	expect(string.find(section, "Progress.HOZON_SHIPPAI_TEXT", 1, true) ~= nil).toBe(true)
+end)
