@@ -6,6 +6,7 @@
 -- 決め方は ReplicatedStorage.Shared.NafudaZurashi、値は Config.luau の NafudaZurashi 節にある。
 --
 -- - 変えるのは、名札の中の名前の TextLabel の位置と文字の透明度だけ（このクライアントの中だけで、サーバーへは複製しない）。
+--   動揺の札の文字は、名前のすぐ上の行を保つように名前と同じだけ動かす（#123）。
 --   名札の BillboardGui の位置、軍の色の体力バー、個体、AI や物理の位置は変えない。名前の複製や説明の札は出さず、
 --   文字の大きさも変えない
 -- - 見ている対象（ミニマップの詳細の上段と下段に出している味方軍と敵軍の武将。MinimapController.chumokuListOf。#119 の PM判断
@@ -37,6 +38,7 @@ local player = Players.LocalPlayer
 
 -- 名札の名前（Appearance.luau）、上忍と首領の個体を置くフォルダ（JoninKotaiService.FOLDER）、確認用の Attribute の名前
 local NAME_TAG = "NameTag"
+local DOYO_TAG = "Doyo"
 local KOTAI_FOLDER = "JoninKotai"
 local ATTRIBUTE = "NafudaZurashi"
 
@@ -164,6 +166,18 @@ local function collect(camera: Camera): { Kouho }
 	return list
 end
 
+-- 動揺の札（DaikatsuService）の文字を名前と同じだけ動かして、名前のすぐ上の行を保つ（#123）。
+-- 札の無い名札では何もしない
+local function doyoFollow(label: TextLabel, position: UDim2)
+	local tag = label.Parent
+	local head = tag and tag.Parent
+	local doyo = head and head:FindFirstChild(DOYO_TAG)
+	local text = doyo and doyo:FindFirstChild("Text")
+	if text and text:IsA("TextLabel") and text.Position ~= position then
+		text.Position = position
+	end
+end
+
 -- 名前を元の位置と透明度に戻す
 local function restore(label: TextLabel)
 	local moto = motoOf[label]
@@ -173,6 +187,7 @@ local function restore(label: TextLabel)
 	if label.Position ~= moto.position then
 		label.Position = moto.position
 	end
+	doyoFollow(label, moto.position)
 	if label.TextTransparency ~= moto.text then
 		label.TextTransparency = moto.text
 	end
@@ -196,6 +211,7 @@ local function apply(label: TextLabel, dan: number?)
 	if label.Position ~= position then
 		label.Position = position
 	end
+	doyoFollow(label, position)
 	if label.TextTransparency ~= moto.text then
 		label.TextTransparency = moto.text
 	end

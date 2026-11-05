@@ -140,6 +140,8 @@ local function addLabel(player: Player)
 	billboard.StudsOffset = LABEL_OFFSET + Appearance.headLiftOf(head)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 150
+	-- 名前と一緒に上へずれた文字を枠の外にも出す（NafudaZurashiController）
+	billboard.ClipsDescendants = false
 	local text = Instance.new("TextLabel")
 	text.Name = "Text"
 	text.Size = UDim2.new(1, 0, 0, LABEL_LINE)
