@@ -330,10 +330,8 @@ type Enemy = {
 	kotaisenHit: boolean?,
 	-- 追跡を絞る部隊の個体の、追跡の様子（追っている・戻っている。とどまっていれば nil）
 	tsuiseki: HonjinBunri.TsuisekiJotai?,
-	-- 部隊のいる地点が自軍の兵站切断の区域か（#101。syncHeitanSetsudan）。切断でなければ nil
+	-- 部隊のいる地点が自軍の兵站切断の区域か（#101。syncHeitanSetsudan）。切断の間はタグ HeitanSetsudan.TAG も付ける。切断でなければ nil
 	heitanSetsudan: boolean?,
-	-- 部隊の切断の表示を出す1体か（タグ HeitanSetsudan.TAG を付けている）。nil なら出さない
-	heitanHyoji: boolean?,
 	-- setKotaiSpeed で決めた歩く速さ（増援の速さ）。nil なら種類の速さ（Genin 節の WalkSpeed）
 	kotaiSpeed: number?,
 	-- 斬りの最中なら、その中身（#99。攻撃を始めてから斬る瞬間まで）
@@ -2333,9 +2331,10 @@ local function onEnemyDied(enemy: Enemy)
 			`{if holder then holder.Name else owner}: {enemy.model.Name} が倒れて返した（持っている {count} 体）`
 		)
 	end
-	-- 毒の間に倒れたら、毒の煙を消す
+	-- 毒の間に倒れたら、毒の煙を消す。兵站切断の表示も残さない
 	enemy.poison = nil
 	removePoisonLook(enemy)
+	CollectionService:RemoveTag(enemy.model, HeitanSetsudan.TAG)
 
 	local attacker = enemy.lastHitBy
 	local living = if attacker and attacker.Parent then attacker else nil
@@ -2895,14 +2894,12 @@ function EnemyService.setKotaiSpeed(model: Model, speed: number?): boolean
 	return true
 end
 
--- 部隊の下忍の個体へ兵站切断の状態を写す（#101 の PM判断 2026-11-04 20:49。HeitanSetsudan.luau。HeitanSetsudanService が間隔ごとに呼ぶ。
--- setsudanOf は部隊 ID を受けて、部隊の位置が自軍の切断の区域かを返す）。同じ部隊の個体は同じ状態で、遠近の切り替えで出し直した個体も
--- 次の間隔でそろう。倍率は状態から毎回求めるので重ならない。変わった個体だけ歩く速さを当て直す。
--- 粒と文の表示（タグ HeitanSetsudan.TAG）は部隊ごとに1体だけに付ける（兵の群れ全員に粒を付けない。負荷と、画面が粒で埋まらないため）。
--- 今の1体が残っていれば替えず（表示が飛ばない）、倒れたか戻って表から消えたら次の間隔で別の1体に付ける
+-- 部隊の下忍の個体へ兵站切断の状態を写す（#101。HeitanSetsudan.luau。HeitanSetsudanService が間隔ごとに呼ぶ。setsudanOf は部隊 ID を受けて、
+-- 部隊の位置が自軍の切断の区域かを返す）。同じ部隊の個体は同じ状態で、遠近の切り替えで出し直した個体も次の間隔でそろう。倍率は状態から毎回
+-- 求めるので重ならない。変わった個体だけ歩く速さを当て直し、表示のタグ（HeitanSetsudan.TAG）を付け外しする（PM判断 2026-11-05 18:29 で全員に
+-- 付ける。負荷はクライアントの HeitanSetsudanController が軽い帯と数を絞った縁取りで抑える）
 function EnemyService.syncHeitanSetsudan(setsudanOf: (butaiId: string) -> boolean)
 	local jotai: { [string]: boolean } = {}
-	local hyojiAri: { [string]: boolean } = {}
 	for model, enemy in enemies do
 		local butaiId = enemy.butai
 		local setsudan = false
@@ -2917,28 +2914,16 @@ function EnemyService.syncHeitanSetsudan(setsudanOf: (butaiId: string) -> boolea
 		if (enemy.heitanSetsudan == true) ~= setsudan then
 			enemy.heitanSetsudan = if setsudan then true else nil
 			applyKotaiSpeed(enemy)
-		end
-		if enemy.heitanHyoji then
-			-- 増援の合流で2体になったら1体に戻す
-			if setsudan and butaiId and not hyojiAri[butaiId] then
-				hyojiAri[butaiId] = true
+			if setsudan then
+				CollectionService:AddTag(model, HeitanSetsudan.TAG)
 			else
-				enemy.heitanHyoji = nil
 				CollectionService:RemoveTag(model, HeitanSetsudan.TAG)
 			end
 		end
 	end
-	for model, enemy in enemies do
-		local butaiId = enemy.butai
-		if butaiId and enemy.heitanSetsudan and not hyojiAri[butaiId] then
-			hyojiAri[butaiId] = true
-			enemy.heitanHyoji = true
-			CollectionService:AddTag(model, HeitanSetsudan.TAG)
-		end
-	end
 end
 
--- 兵站切断の個体の様子（窓口の DumpHeitanSetsudan。#101）。部隊 ID から引く、出ている個体の数・そのうち切断の数・表示を付けた数・
+-- 兵站切断の個体の様子（窓口の DumpHeitanSetsudan。#101）。部隊 ID から引く、出ている個体の数・そのうち切断の数・表示のタグを付けた数・
 -- 切断の個体の歩く速さ
 function EnemyService.heitanSetsudanKotai(): { [string]: { [string]: any } }
 	local list: { [string]: { [string]: any } } = {}
@@ -2952,7 +2937,7 @@ function EnemyService.heitanSetsudanKotai(): { [string]: { [string]: any } }
 				item.setsudan += 1
 				item.walkSpeed = math.round(enemy.humanoid.WalkSpeed * 100) / 100
 			end
-			if enemy.heitanHyoji then
+			if CollectionService:HasTag(enemy.model, HeitanSetsudan.TAG) then
 				item.hyoji += 1
 			end
 		end

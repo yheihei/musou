@@ -118,13 +118,25 @@ export type Zu = {
 	gun: { [Gun.Gun]: ZuGun },
 }
 
+-- 全身の縁取りの枠の候補
+export type HikariKoho = {
+	-- 呼ぶ側が見分ける値
+	key: any,
+	-- 渡す順（HeitanSetsudan.JUNI）
+	juni: number,
+	-- カメラからの距離
+	kyori: number,
+	-- 今、枠を持っているか
+	ima: boolean,
+}
+
 local HeitanSetsudan = {}
 
 -- 切断の状態の体に付けるタグ（CollectionService）。読み込みから外れて戻っても付いたままなので、StreamingEnabled でも読める
 HeitanSetsudan.TAG = "HeitanSetsudan"
 
--- 切断の間に出す短い文（自分は画面の下の真ん中、ほかの体は足元。HeitanSetsudanController）
-HeitanSetsudan.HYOJI_TEXT = "兵站切断・能力低下"
+-- 全身の縁取り（Highlight）の枠を渡す順（HeitanSetsudanController）
+HeitanSetsudan.JUNI = { Jibun = 1, Nakama = 2, Sho = 3, Genin = 4 }
 
 -- 切断になる区分
 local KIRE: { [Kubun]: boolean } = { Koritsu = true, Oku = true }
@@ -363,6 +375,27 @@ function HeitanSetsudan.michiTen(zu: Zu, kyotenA: string, kyotenB: string, waria
 		end
 	end
 	return nil
+end
+
+-- 全身の縁取りの枠を渡す候補（key の集合）を選ぶ。順の小さい候補から、同じ順ならカメラに近い候補から max まで。今持っている候補は HikariIji だけ
+-- 近いとみなし、距離の小さな差で持ち主を替えない（点滅させない）
+function HeitanSetsudan.hikariSentaku(kohoList: { HikariKoho }, max: number, params: Params?): { [any]: boolean }
+	local p = params or Config.HeitanSetsudan
+	local function kyoriOf(koho: HikariKoho): number
+		return if koho.ima then koho.kyori - p.HikariIji else koho.kyori
+	end
+	local list = table.clone(kohoList)
+	table.sort(list, function(a: HikariKoho, b: HikariKoho): boolean
+		if a.juni ~= b.juni then
+			return a.juni < b.juni
+		end
+		return kyoriOf(a) < kyoriOf(b)
+	end)
+	local chosen: { [any]: boolean } = {}
+	for index = 1, math.min(max, #list) do
+		chosen[list[index].key] = true
+	end
+	return chosen
 end
 
 -- プレイヤー・上忍・首領の能力値の補正。切断なら体力以外の4つを下げる補正、切断でなければ空

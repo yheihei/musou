@@ -1373,6 +1373,10 @@ export type HeitanSetsudanSection = {
 	WalkSpeed: number,
 	AttackSpeed: number,
 	Interval: number,
+	HikariMax: number,
+	HikariMaxSumaho: number,
+	HikariIji: number,
+	ObiKyori: number,
 }
 
 -- 道の障壁（#129 の可逆の試験）。通れる範囲の幅と、壁の大きさ、範囲の外へ出た人と個体を戻す決まり
@@ -6520,6 +6524,12 @@ local Config: Config = {
 		WalkSpeed = 0.8,
 		AttackSpeed = 0.8,
 		Interval = 0.25, -- プレイヤーと部隊の下忍の個体を見回る間隔（秒）。上忍と首領は部隊を進める間隔（Butai 節の MoveInterval）
+		-- 全身のオーラの負荷（PM判断 2026-11-05 18:29。出し方は HeitanSetsudanController）。全身の縁取り（Highlight）を一度に出す数。Roblox の同時数の
+		-- 上限 31 のうち、将の予兆・鬼神化・構え・当たりの光の分を残す。自分、ほかのプレイヤー、将、カメラに近い下忍の順に渡す
+		HikariMax = 14,
+		HikariMaxSumaho = 8, -- スマホの小さい画面
+		HikariIji = 12, -- 今持っている下忍をこの距離（スタッド）だけ近いとみなす（距離の小さな差で持ち主を替えない）
+		ObiKyori = 160, -- 下忍に流れ落ちる帯を出す、カメラからの距離（スタッド）の上限
 	},
 
 	-- 道の障壁（#129 の PM判断 2026-10-21 20:08 の可逆の試験。本人の「そろそろ道以外は通れないようにしてみるか。プレイヤー含め」）。

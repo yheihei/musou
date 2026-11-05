@@ -353,6 +353,56 @@ test("経由点のある道は、道筋に沿って点を返し、向きはど�
 	expect(hantei(zu, "Mikatagun", 195, 5).michi).toBe("A-B")
 end)
 
+test(
+	"全身の縁取りの枠は、自分・ほかのプレイヤー・将を先に、下忍はカメラに近い順に渡す",
+	function()
+		local JUNI = HeitanSetsudan.JUNI
+		local koho: { HeitanSetsudan.HikariKoho } = {
+			{ key = "genin1", juni = JUNI.Genin, kyori = 15, ima = false },
+			{ key = "genin2", juni = JUNI.Genin, kyori = 30, ima = false },
+			{ key = "sho", juni = JUNI.Sho, kyori = 100, ima = false },
+			{ key = "nakama", juni = JUNI.Nakama, kyori = 80, ima = false },
+			{ key = "jibun", juni = JUNI.Jibun, kyori = 12, ima = false },
+		}
+		local chosen = HeitanSetsudan.hikariSentaku(koho, 4)
+		expect(chosen.jibun).toBe(true)
+		expect(chosen.nakama).toBe(true)
+		expect(chosen.sho).toBe(true)
+		expect(chosen.genin1).toBe(true)
+		expect(chosen.genin2).toBe(nil)
+		-- 候補の表の順は変えない
+		expect(koho[1].key).toBe("genin1")
+		-- 枠が候補より多くても候補の分だけ
+		local kazu = 0
+		for _ in HeitanSetsudan.hikariSentaku(koho, 31) do
+			kazu += 1
+		end
+		expect(kazu).toBe(5)
+	end
+)
+
+test(
+	"枠は Roblox の同時数の上限 31 より十分少なく、持っている下忍は距離の小さな差で替えない",
+	function()
+		local p = Config.HeitanSetsudan
+		expect(p.HikariMax <= 16).toBe(true)
+		expect(p.HikariMaxSumaho <= p.HikariMax).toBe(true)
+		local JUNI = HeitanSetsudan.JUNI
+		local chosen = HeitanSetsudan.hikariSentaku({
+			{ key = "ima", juni = JUNI.Genin, kyori = 30, ima = true },
+			{ key = "kita", juni = JUNI.Genin, kyori = 25, ima = false },
+		}, 1)
+		expect(chosen.ima).toBe(true)
+		expect(chosen.kita).toBe(nil)
+		-- 差が HikariIji を超えたら替わる
+		local kawaru = HeitanSetsudan.hikariSentaku({
+			{ key = "ima", juni = JUNI.Genin, kyori = 30 + p.HikariIji, ima = true },
+			{ key = "kita", juni = JUNI.Genin, kyori = 25, ima = false },
+		}, 1)
+		expect(kawaru.kita).toBe(true)
+	end
+)
+
 test("体力以外の4項目だけを 0.8 倍にする（累積しない）", function()
 	local base = Stats.baseOf("Jin") :: Stats.Values
 	local modifiers = HeitanSetsudan.modifiersOf(true)

@@ -1,16 +1,24 @@
 --!strict
--- 兵站切断の表示（#101 の PM判断 2026-11-04 20:49。本人の「下がってる感があるエフェクト」「敵も同じ」）。サーバーが切断の体に付けたタグ
--- （ReplicatedStorage.Shared.HeitanSetsudan の TAG。プレイヤー・上忍・首領の体と、下忍は部隊ごとに1体）を読み、自分の画面にだけ
--- 足元の沈んだ色の円・下へ落ちる粒・短い文を出す。判定と能力値はサーバーだけが決め、ここは見た目だけ。
+-- 兵站切断の表示（#101 の PM判断 2026-11-05 18:29。本人の「文字の説明はやめて、からだ全体を覆うダウン系のオーラで落ちてるなってのが視覚的に
+-- わかるようにしたい」）。サーバーが切断の体に付けたタグ（ReplicatedStorage.Shared.HeitanSetsudan の TAG。プレイヤー・上忍・首領と、切断の部隊の
+-- 下忍の全員）を読み、自分の画面にだけ全身のくすんだ青紫のオーラを出す。判定と能力値はサーバーだけが決め、ここは見た目だけ。文字は出さない。
 --
--- - 色だけに頼らず、粒の落ちる動きと文でも読ませる。頭上の名札と体力バー・敵味方の色・ガードの姿勢・無双の予兆は覆わない
---   （円は足元の暗い色で、文は頭上でなく足元に、体の手前へずらして出す）
--- - 全画面の効果と連続の通知は出さない。タグが外れたら（復旧・区域の外・戦闘の外）すぐ消す
--- - 自分の文は画面の下の真ん中（足元の円のすぐ下の高さ）に出す。群れの中でも敵の体に隠れない（2026-11-04 の Studio で、足元に置いた文は
---   手前の敵の腕に隠れた）。ほかの体の文は足元に MAX_DISTANCE までで、スマホの小さい画面（Ui.isSumaho）では出さない（円と粒は出す）
--- - 倒れた体（体力 0）と、戦闘の画面の外（BattleStatus.isVisible。イベントシーンの再生中も）では隠す
--- - タグは読み込みから外れて戻っても付いたまま。体が読み込まれていなければ毎フレーム待ち、読み込みから外れた部品の分は作り直す
--- - 部品は体の HumanoidRootPart の下に置き（サーバーへは複製しない）、円は体の傾きによらず水平に保つ
+-- 軽いものを全員に、重いものを主役に重ねる（密集で全員を重い粒で覆わない）
+-- - 流れ落ちる帯（Beam）は全員。カメラへ向く1枚を頭の上から足元へ張り、柔らかい模様を下へ流して「力が抜ける」動きにする。動きはエンジンが流し、
+--   Lua は毎フレーム触らない。主役の帯は体の中心の面にあるので、体の手前の面（顔と武器）より奥になり、輪郭の周りに見える。下忍は縁取りが
+--   付かない個体でも体ごと読めるよう、少し手前へ寄せて薄く重ねる
+-- - 全身の縁取りと薄い色（Highlight）は枠の数まで（Config.luau の HeitanSetsudan 節の HikariMax。Roblox の同時数の上限 31 のうち、将の予兆・
+--   鬼神化・構え・当たりの光の分を残す）。自分、ほかのプレイヤー、将、カメラに近い下忍の順に渡す（HeitanSetsudan.hikariSentaku）
+-- - 下へ落ちる粒は主役（プレイヤーと将）だけ
+--
+-- 読ませるものを隠さない
+-- - 体に別の光（将の予兆・構え・鬼神化・当たり。どれも体の Model の直下の Highlight）が付いている間は、縁取りを止めてそちらを見せる。帯と粒は残す
+-- - 色は鬼神化の赤・毒の緑・保護の泡・敵味方の赤と青を避けた、彩度の低い青紫。全画面の効果は出さない
+-- - 倒れた体（体力 0）と、戦闘の画面の外（BattleStatus.isVisible。イベントシーンの再生中も）では隠す。カメラのすぐ手前の下忍（TemaeTomei で
+--   薄くする距離）と遠い下忍にも出さない
+-- - タグが外れたら（区域の外・復旧・戦闘の外・倒れた個体）すぐ消す
+-- - タグは読み込みから外れて戻っても付いたまま。体が読み込まれていなければ待ち、読み込みから外れた部品の分は作り直す
+-- - 帯と粒の部品は体の HumanoidRootPart の下に、光は自分のフォルダに置く（サーバーへは複製しない）
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -18,8 +26,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
+local Config = require(ReplicatedStorage.Shared.Config)
 local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
-local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -28,141 +36,209 @@ local HeitanSetsudanController = {}
 
 local player = Players.LocalPlayer
 
--- 足元の円の半径と厚み（スタッド）、色と透明度、足の裏から浮かせる高さ
-local RING_RADIUS = 2.4
-local RING_HEIGHT = 0.1
-local RING_COLOR = Color3.fromRGB(44, 38, 66)
-local RING_TRANSPARENCY = 0.4
-local RING_LIFT = 0.15
--- 横にした円柱の軸（Z）を縦へ
-local RING_KATAMUKI = CFrame.Angles(math.rad(90), 0, 0)
+-- 体の見回りの間隔（秒）。タグの付け外しの次のフレームにも見回る
+local MIMAWARI_BYO = 0.2
 
--- 下へ落ちる粒。腰の上から出し、体の周りへ広げて足元へ落とす。体が暗いので、地面と体の外で読める淡い紫の柔らかい粒にする
--- （2026-11-04 の Studio で、暗い色の小さい粒は見えなかった）
-local TSUBU_HEIGHT = 0.6
-local TSUBU_RATE = 14
-local TSUBU_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
-local TSUBU_LIFETIME = NumberRange.new(0.7, 1.1)
-local TSUBU_SPEED = NumberRange.new(2, 5)
-local TSUBU_SPREAD = Vector2.new(75, 75)
-local TSUBU_GRAVITY = Vector3.new(0, -6, 0)
-local TSUBU_SIZE = NumberSequence.new(0.7, 0.25)
+-- 体の高さの範囲（スタッド）。武器の持ち上げや読み込みの途中で極端な値にならないように
+local TAKASA_MIN = 4
+local TAKASA_MAX = 9
+
+-- 全身の縁取りと薄い色
+local HIKARI_IRO = Color3.fromRGB(88, 80, 158)
+local HIKARI_FUCHI_IRO = Color3.fromRGB(158, 146, 232)
+local HIKARI_TOMEI = 0.74
+local HIKARI_FUCHI_TOMEI = 0.2
+
+-- 流れ落ちる帯。幅は体の高さに掛ける割合。頭の上へ少し伸ばす
+local OBI_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
+local OBI_IRO = ColorSequence.new(Color3.fromRGB(132, 120, 212))
+local OBI_HABA_UE = 1
+local OBI_HABA_SHITA = 0.8
+local OBI_UE_YOYU = 0.6
+-- 模様を1つ置く長さ（スタッド）と、流す速さ（正で Attachment0 の頭から Attachment1 の足元へ）
+local OBI_MOYO = 3.2
+local OBI_HAYASA = 0.9
+local OBI_HIKARI = 0.25
+-- 頭と足元へ向けて薄くする
+local OBI_TOMEI_SHUYAKU = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.85),
+	NumberSequenceKeypoint.new(0.2, 0.4),
+	NumberSequenceKeypoint.new(0.8, 0.45),
+	NumberSequenceKeypoint.new(1, 0.95),
+})
+local OBI_TOMEI_GENIN = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.9),
+	NumberSequenceKeypoint.new(0.2, 0.55),
+	NumberSequenceKeypoint.new(0.8, 0.6),
+	NumberSequenceKeypoint.new(1, 0.95),
+})
+-- 下忍の帯をカメラへ寄せる量（スタッド）
+local OBI_MAE_GENIN = 1
+
+-- 下へ落ちる粒（主役だけ）。頭の上から出し、体の周りを足元まで落とす
+local TSUBU_TEXTURE = OBI_TEXTURE
+local TSUBU_RATE = 16
+local TSUBU_LIFETIME = NumberRange.new(0.8, 1.2)
+local TSUBU_SPEED = NumberRange.new(2.5, 4.5)
+local TSUBU_SPREAD = Vector2.new(35, 35)
+local TSUBU_GRAVITY = Vector3.new(0, -3, 0)
+local TSUBU_SIZE = NumberSequence.new(0.6, 0.2)
 local TSUBU_TRANSPARENCY = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0),
-	NumberSequenceKeypoint.new(0.7, 0.1),
+	NumberSequenceKeypoint.new(0, 0.1),
+	NumberSequenceKeypoint.new(0.7, 0.2),
 	NumberSequenceKeypoint.new(1, 1),
 })
-local TSUBU_COLOR = ColorSequence.new(Color3.fromRGB(125, 105, 195))
+local TSUBU_IRO = ColorSequence.new(Color3.fromRGB(150, 136, 225))
 
--- ほかの体の足元の文。出す距離（スタッド）、足の裏からの高さ、体の手前へずらす量（カメラの向きのスタッド）、大きさ
-local MAX_DISTANCE = 70
-local MOJI_LIFT = 0.8
-local MOJI_MAE = 2
-local MOJI_SIZE = UDim2.fromOffset(190, 22)
-local MOJI_PX = 14
-local MOJI_COLOR = Color3.fromRGB(202, 192, 232)
-local MOJI_FUCHI = Color3.fromRGB(16, 13, 24)
--- 自分の文の位置（画面の割合）と大きさ。左下の体力の枠・右下の秘計の枚と撃破数の間（タッチの配置のサムスティックと操作ボタンの間）
-local JIBUN_ICHI = UDim2.fromScale(0.5, 0.84)
-local JIBUN_SIZE = UDim2.fromOffset(200, 26)
-local JIBUN_PX = 18
-
--- 作った部品1体分
+-- 体1つ分の部品
 type Hyoji = {
+	model: Model,
 	root: BasePart,
 	humanoid: Humanoid,
-	-- 足の裏の HumanoidRootPart の中心からの深さ
-	ashi: number,
-	ring: CylinderHandleAdornment,
-	attachment: Attachment,
-	emitter: ParticleEmitter,
-	-- ほかの体の足元の文。自分の体は無し
-	moji: BillboardGui?,
+	-- 光の枠の順（HeitanSetsudan.JUNI）
+	juni: number,
+	-- 頭の上と足元の Attachment。帯と粒は頭の上の Attachment の下に置く
+	ue: Attachment,
+	shita: Attachment,
+	obi: Beam,
+	tsubu: ParticleEmitter?,
+	-- 渡している光。枠から外れていれば無い
+	hikari: Highlight?,
 }
 
 -- タグの付いた体から引く、作った部品（読み込みを待っている体は false）
 local hyoji: { [Instance]: Hyoji | false } = {}
--- 自分の文
-local jibunMoji: TextLabel
+-- 光を持っている体
+local hikariMochi: { [Hyoji]: boolean } = {}
+-- 使っていない光
+local hikariAki: { Highlight } = {}
+local hikariFolder: Folder
+local machi = 0
+-- 次のフレームに見回るか
+local isogi = false
 
-local function kesu(item: Hyoji)
-	item.ring:Destroy()
-	item.attachment:Destroy()
-	local moji = item.moji
-	if moji then
-		moji:Destroy()
+local function hikariWoWatasu(item: Hyoji)
+	local hikari = table.remove(hikariAki)
+	if not hikari then
+		local created = Instance.new("Highlight")
+		created.Name = "HeitanSetsudan"
+		created.FillColor = HIKARI_IRO
+		created.FillTransparency = HIKARI_TOMEI
+		created.OutlineColor = HIKARI_FUCHI_IRO
+		created.OutlineTransparency = HIKARI_FUCHI_TOMEI
+		created.DepthMode = Enum.HighlightDepthMode.Occluded
+		created.Enabled = false
+		created.Parent = hikariFolder
+		hikari = created
 	end
+	local given = hikari :: Highlight
+	given.Adornee = item.model
+	item.hikari = given
+	hikariMochi[item] = true
 end
 
--- ほかの体の足元の文
-local function ashimotoMoji(root: BasePart, ashi: number): BillboardGui
-	local moji = Instance.new("BillboardGui")
-	moji.Name = "HeitanSetsudanMoji"
-	moji.Adornee = root
-	moji.Size = MOJI_SIZE
-	moji.StudsOffset = Vector3.new(0, MOJI_LIFT - ashi, MOJI_MAE)
-	moji.LightInfluence = 0
-	moji.AlwaysOnTop = false
-	moji.MaxDistance = MAX_DISTANCE
-	local label = Ui.text({
-		Name = "Moji",
-		Size = UDim2.fromScale(1, 1),
-		Text = HeitanSetsudan.HYOJI_TEXT,
-		Font = Ui.Font.Bold,
-		TextSize = MOJI_PX,
-		TextColor3 = MOJI_COLOR,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextStrokeColor3 = MOJI_FUCHI,
-		TextStrokeTransparency = 0.2,
-	})
-	label.Parent = moji
-	moji.Parent = root
-	return moji
+local function hikariWoKaesu(item: Hyoji)
+	local hikari = item.hikari
+	if hikari then
+		hikari.Enabled = false
+		hikari.Adornee = nil
+		table.insert(hikariAki, hikari)
+	end
+	item.hikari = nil
+	hikariMochi[item] = nil
+end
+
+local function kesu(item: Hyoji)
+	hikariWoKaesu(item)
+	item.ue:Destroy()
+	item.shita:Destroy()
+end
+
+local function juniOf(model: Model): number
+	if model == player.Character then
+		return HeitanSetsudan.JUNI.Jibun
+	end
+	if Players:GetPlayerFromCharacter(model) then
+		return HeitanSetsudan.JUNI.Nakama
+	end
+	local parent = model.Parent
+	if parent and parent.Name == "Enemies" then
+		return HeitanSetsudan.JUNI.Genin
+	end
+	return HeitanSetsudan.JUNI.Sho
 end
 
 local function tsukuru(model: Model, root: BasePart, humanoid: Humanoid): Hyoji
-	local ring = Instance.new("CylinderHandleAdornment")
-	ring.Name = "HeitanSetsudanRing"
-	ring.Adornee = root
-	ring.Radius = RING_RADIUS
-	ring.Height = RING_HEIGHT
-	ring.Color3 = RING_COLOR
-	ring.Transparency = RING_TRANSPARENCY
-	ring.AlwaysOnTop = false
-	ring.Parent = root
-
-	local attachment = Instance.new("Attachment")
-	attachment.Name = "HeitanSetsudanTsubu"
-	attachment.Position = Vector3.new(0, TSUBU_HEIGHT, 0)
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Texture = TSUBU_TEXTURE
-	emitter.Rate = TSUBU_RATE
-	emitter.Lifetime = TSUBU_LIFETIME
-	emitter.Speed = TSUBU_SPEED
-	emitter.SpreadAngle = TSUBU_SPREAD
-	emitter.EmissionDirection = Enum.NormalId.Bottom
-	emitter.Acceleration = TSUBU_GRAVITY
-	emitter.Size = TSUBU_SIZE
-	emitter.Transparency = TSUBU_TRANSPARENCY
-	emitter.Color = TSUBU_COLOR
-	emitter.LightEmission = 0
-	emitter.LightInfluence = 0
-	emitter.Parent = attachment
-	attachment.Parent = root
-
+	-- 足の裏の HumanoidRootPart の中心からの深さ
 	local ashi = root.Size.Y / 2 + humanoid.HipHeight
+	local takasa = math.clamp(model:GetExtentsSize().Y, TAKASA_MIN, TAKASA_MAX)
+	local juni = juniOf(model)
+	local isGenin = juni == HeitanSetsudan.JUNI.Genin
+
+	local ue = Instance.new("Attachment")
+	ue.Name = "HeitanSetsudanUe"
+	ue.Position = Vector3.new(0, takasa - ashi + OBI_UE_YOYU, 0)
+	ue.Parent = root
+	local shita = Instance.new("Attachment")
+	shita.Name = "HeitanSetsudanShita"
+	shita.Position = Vector3.new(0, -ashi, 0)
+	shita.Parent = root
+
+	local obi = Instance.new("Beam")
+	obi.Name = "HeitanSetsudanObi"
+	obi.Attachment0 = ue
+	obi.Attachment1 = shita
+	obi.FaceCamera = true
+	obi.Segments = 1
+	obi.Width0 = takasa * OBI_HABA_UE
+	obi.Width1 = takasa * OBI_HABA_SHITA
+	obi.Texture = OBI_TEXTURE
+	obi.TextureMode = Enum.TextureMode.Wrap
+	obi.TextureLength = OBI_MOYO
+	obi.TextureSpeed = OBI_HAYASA
+	obi.Color = OBI_IRO
+	obi.Transparency = if isGenin then OBI_TOMEI_GENIN else OBI_TOMEI_SHUYAKU
+	obi.ZOffset = if isGenin then OBI_MAE_GENIN else 0
+	obi.LightEmission = OBI_HIKARI
+	obi.LightInfluence = 0
+	obi.Enabled = false
+	obi.Parent = ue
+
+	local tsubu: ParticleEmitter? = nil
+	if not isGenin then
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Name = "HeitanSetsudanTsubu"
+		emitter.Texture = TSUBU_TEXTURE
+		emitter.Rate = TSUBU_RATE
+		emitter.Lifetime = TSUBU_LIFETIME
+		emitter.Speed = TSUBU_SPEED
+		emitter.SpreadAngle = TSUBU_SPREAD
+		emitter.EmissionDirection = Enum.NormalId.Bottom
+		emitter.Acceleration = TSUBU_GRAVITY
+		emitter.Size = TSUBU_SIZE
+		emitter.Transparency = TSUBU_TRANSPARENCY
+		emitter.Color = TSUBU_IRO
+		emitter.LightEmission = OBI_HIKARI
+		emitter.LightInfluence = 0
+		emitter.Enabled = false
+		emitter.Parent = ue
+		tsubu = emitter
+	end
+
 	return {
+		model = model,
 		root = root,
 		humanoid = humanoid,
-		ashi = ashi,
-		ring = ring,
-		attachment = attachment,
-		emitter = emitter,
-		moji = if model == player.Character then nil else ashimotoMoji(root, ashi),
+		juni = juni,
+		ue = ue,
+		shita = shita,
+		obi = obi,
+		tsubu = tsubu,
+		hikari = nil,
 	}
 end
 
--- 体の部品がそろっていれば部品を作る（無ければ false のまま次のフレームで確かめる）
+-- 体の部品がそろっていれば部品を作る（無ければ false のまま次の見回りで確かめる）
 local function dekireba(instance: Instance): Hyoji | false
 	if not instance:IsA("Model") then
 		return false
@@ -195,14 +271,26 @@ local function isVisible(): boolean
 	)
 end
 
-local function step()
-	if next(hyoji) == nil then
-		jibunMoji.Visible = false
+-- 帯と粒の出し入れ（イベントシーンが粒を止めて戻すので、変わったかは部品の値で見る）
+local function kirikae(item: Hyoji, dasu: boolean)
+	if item.obi.Enabled ~= dasu then
+		item.obi.Enabled = dasu
+	end
+	local tsubu = item.tsubu
+	if tsubu and tsubu.Enabled ~= dasu then
+		tsubu.Enabled = dasu
+	end
+end
+
+local function mimawari()
+	local camera = workspace.CurrentCamera
+	if not camera then
 		return
 	end
+	local kamera = camera.CFrame.Position
 	local visible = isVisible()
-	local sumaho = Ui.isSumaho()
-	local jibun = false
+	local params = Config.HeitanSetsudan
+	local koho: { HeitanSetsudan.HikariKoho } = {}
 	for instance, item in hyoji do
 		local current = item
 		-- 読み込みから外れた部品は作り直す（タグは付いたまま）
@@ -216,49 +304,66 @@ local function step()
 			hyoji[instance] = current
 		end
 		if current then
-			local alive = visible and current.humanoid.Health > 0
-			current.emitter.Enabled = alive
-			current.ring.Visible = alive
-			local moji = current.moji
-			if moji then
-				moji.Enabled = alive and not sumaho
-			elseif alive then
-				jibun = true
+			local kyori = (current.root.Position - kamera).Magnitude
+			local dasu = visible and current.humanoid.Health > 0
+			if current.juni == HeitanSetsudan.JUNI.Genin then
+				dasu = dasu and kyori >= Config.TemaeTomei.En and kyori <= params.ObiKyori
 			end
-			if alive then
-				-- 体が倒れて傾いても円は水平に保つ
-				local root = current.root
-				local ashimoto = root.Position - Vector3.new(0, current.ashi - RING_LIFT, 0)
-				current.ring.CFrame = root.CFrame:ToObjectSpace(CFrame.new(ashimoto) * RING_KATAMUKI)
+			kirikae(current, dasu)
+			if dasu then
+				table.insert(koho, { key = current, juni = current.juni, kyori = kyori, ima = current.hikari ~= nil })
 			end
 		end
 	end
-	jibunMoji.Visible = jibun
+	local chosen =
+		HeitanSetsudan.hikariSentaku(koho, if Ui.isSumaho() then params.HikariMaxSumaho else params.HikariMax)
+	for _, item in hyoji do
+		if item then
+			if chosen[item] then
+				if not item.hikari then
+					hikariWoWatasu(item)
+				end
+			elseif item.hikari then
+				hikariWoKaesu(item)
+			end
+		end
+	end
+end
+
+local function step(dt: number)
+	machi += dt
+	if isogi or machi >= MIMAWARI_BYO then
+		isogi = false
+		machi = 0
+		mimawari()
+	end
+	-- 体に別の光が付いている間はそちらを見せる（毎フレーム見るのは光を持っている体だけ）
+	for item in hikariMochi do
+		local hikari = item.hikari
+		if hikari then
+			local enabled = item.model:FindFirstChildOfClass("Highlight") == nil
+			if hikari.Enabled ~= enabled then
+				hikari.Enabled = enabled
+			end
+		end
+	end
 end
 
 function HeitanSetsudanController.start()
-	jibunMoji = Ui.text({
-		Name = "Moji",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = JIBUN_ICHI,
-		Size = JIBUN_SIZE,
-		Text = HeitanSetsudan.HYOJI_TEXT,
-		Font = Ui.Font.Bold,
-		TextSize = JIBUN_PX,
-		TextColor3 = MOJI_COLOR,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Visible = false,
-	})
-	HudIsho.rinkaku(jibunMoji, 1.5)
-	Ui.screenGui("HeitanSetsudan", Ui.Layer.Hud, { jibunMoji })
+	local folder = Instance.new("Folder")
+	folder.Name = "HeitanSetsudanHikari"
+	folder.Parent = workspace
+	hikariFolder = folder
 	CollectionService:GetInstanceAddedSignal(HeitanSetsudan.TAG):Connect(function(instance: Instance)
 		if hyoji[instance] == nil then
 			hyoji[instance] = false
 		end
+		isogi = true
 	end)
 	CollectionService:GetInstanceRemovedSignal(HeitanSetsudan.TAG):Connect(hazusu)
 	for _, instance in CollectionService:GetTagged(HeitanSetsudan.TAG) do
 		hyoji[instance] = false
+		isogi = true
 	end
 	RunService.Heartbeat:Connect(step)
 end

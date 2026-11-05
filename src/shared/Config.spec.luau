@@ -2419,6 +2419,10 @@ local SNAPSHOT = {
 		WalkSpeed = 0.8,
 		AttackSpeed = 0.8,
 		Interval = 0.25,
+		HikariMax = 14,
+		HikariMaxSumaho = 8,
+		HikariIji = 12,
+		ObiKyori = 160,
 	},
 	MichiShoheki = {
 		MichiHaba = 40,
