@@ -1,19 +1,18 @@
 --!strict
 -- 兵站切断の表示（#101 の PM判断 2026-11-05 18:29。本人の「文字の説明はやめて、からだ全体を覆うダウン系のオーラで落ちてるなってのが視覚的に
 -- わかるようにしたい」）。サーバーが切断の体に付けたタグ（ReplicatedStorage.Shared.HeitanSetsudan の TAG。プレイヤー・上忍・首領と、切断の部隊の
--- 下忍の全員）を読み、自分の画面にだけ全身のくすんだ青紫のオーラを出す。判定と能力値はサーバーだけが決め、ここは見た目だけ。文字は出さない。
+-- 下忍の全員）を読み、自分の画面にだけ全身のくすんだ青灰のオーラを出す。判定と能力値はサーバーだけが決め、ここは見た目だけ。文字は出さない。
 --
 -- 軽いものを全員に、重いものを主役に重ねる（密集で全員を重い粒で覆わない）
 -- - 流れ落ちる帯（Beam）は全員。カメラへ向く1枚を頭の上から足元へ張り、柔らかい模様を下へ流して「力が抜ける」動きにする。動きはエンジンが流し、
---   Lua は毎フレーム触らない。主役の帯は体の中心の面にあるので、体の手前の面（顔と武器）より奥になり、輪郭の周りに見える。下忍は縁取りが
---   付かない個体でも体ごと読めるよう、少し手前へ寄せて薄く重ねる
+--   Lua は毎フレーム触らない。帯はカメラへ寄せて体の手前にも薄く重ねる（中心の面のままだと体に隠れて頭の上の煙にしか見えなかった。2026-11-05 の画面）
 -- - 全身の縁取りと薄い色（Highlight）は枠の数まで（Config.luau の HeitanSetsudan 節の HikariMax。Roblox の同時数の上限 31 のうち、将の予兆・
 --   鬼神化・構え・当たりの光の分を残す）。自分、ほかのプレイヤー、将、カメラに近い下忍の順に渡す（HeitanSetsudan.hikariSentaku）
 -- - 下へ落ちる粒は主役（プレイヤーと将）だけ
 --
 -- 読ませるものを隠さない
 -- - 体に別の光（将の予兆・構え・鬼神化・当たり。どれも体の Model の直下の Highlight）が付いている間は、縁取りを止めてそちらを見せる。帯と粒は残す
--- - 色は鬼神化の赤・毒の緑・保護の泡・敵味方の赤と青を避けた、彩度の低い青紫。全画面の効果は出さない
+-- - 色は鬼神化の赤・毒の緑・保護の泡・敵味方の赤と青、風魔の下忍の紫を避けた、彩度の低い青灰。全画面の効果は出さない
 -- - 倒れた体（体力 0）と、戦闘の画面の外（BattleStatus.isVisible。イベントシーンの再生中も）では隠す。カメラのすぐ手前の下忍（TemaeTomei で
 --   薄くする距離）と遠い下忍にも出さない
 -- - タグが外れたら（区域の外・復旧・戦闘の外・倒れた個体）すぐ消す
@@ -44,26 +43,26 @@ local TAKASA_MIN = 4
 local TAKASA_MAX = 9
 
 -- 全身の縁取りと薄い色
-local HIKARI_IRO = Color3.fromRGB(88, 80, 158)
-local HIKARI_FUCHI_IRO = Color3.fromRGB(158, 146, 232)
-local HIKARI_TOMEI = 0.74
-local HIKARI_FUCHI_TOMEI = 0.2
+local HIKARI_IRO = Color3.fromRGB(84, 100, 150)
+local HIKARI_FUCHI_IRO = Color3.fromRGB(178, 192, 235)
+local HIKARI_TOMEI = 0.45
+local HIKARI_FUCHI_TOMEI = 0
 
 -- 流れ落ちる帯。幅は体の高さに掛ける割合。頭の上へ少し伸ばす
 local OBI_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
-local OBI_IRO = ColorSequence.new(Color3.fromRGB(132, 120, 212))
+local OBI_IRO = ColorSequence.new(Color3.fromRGB(150, 165, 215))
 local OBI_HABA_UE = 1
 local OBI_HABA_SHITA = 0.8
 local OBI_UE_YOYU = 0.6
 -- 模様を1つ置く長さ（スタッド）と、流す速さ（正で Attachment0 の頭から Attachment1 の足元へ）
-local OBI_MOYO = 3.2
+local OBI_MOYO = 2.2
 local OBI_HAYASA = 0.9
 local OBI_HIKARI = 0.25
 -- 頭と足元へ向けて薄くする
 local OBI_TOMEI_SHUYAKU = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.85),
-	NumberSequenceKeypoint.new(0.2, 0.4),
-	NumberSequenceKeypoint.new(0.8, 0.45),
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.2, 0.6),
+	NumberSequenceKeypoint.new(0.85, 0.6),
 	NumberSequenceKeypoint.new(1, 0.95),
 })
 local OBI_TOMEI_GENIN = NumberSequence.new({
@@ -72,12 +71,13 @@ local OBI_TOMEI_GENIN = NumberSequence.new({
 	NumberSequenceKeypoint.new(0.8, 0.6),
 	NumberSequenceKeypoint.new(1, 0.95),
 })
--- 下忍の帯をカメラへ寄せる量（スタッド）
+-- 帯と粒をカメラへ寄せる量（スタッド）
+local OBI_MAE_SHUYAKU = 3
 local OBI_MAE_GENIN = 1
 
 -- 下へ落ちる粒（主役だけ）。頭の上から出し、体の周りを足元まで落とす
 local TSUBU_TEXTURE = OBI_TEXTURE
-local TSUBU_RATE = 16
+local TSUBU_RATE = 24
 local TSUBU_LIFETIME = NumberRange.new(0.8, 1.2)
 local TSUBU_SPEED = NumberRange.new(2.5, 4.5)
 local TSUBU_SPREAD = Vector2.new(35, 35)
@@ -88,7 +88,7 @@ local TSUBU_TRANSPARENCY = NumberSequence.new({
 	NumberSequenceKeypoint.new(0.7, 0.2),
 	NumberSequenceKeypoint.new(1, 1),
 })
-local TSUBU_IRO = ColorSequence.new(Color3.fromRGB(150, 136, 225))
+local TSUBU_IRO = ColorSequence.new(Color3.fromRGB(165, 180, 230))
 
 -- 体1つ分の部品
 type Hyoji = {
@@ -198,7 +198,7 @@ local function tsukuru(model: Model, root: BasePart, humanoid: Humanoid): Hyoji
 	obi.TextureSpeed = OBI_HAYASA
 	obi.Color = OBI_IRO
 	obi.Transparency = if isGenin then OBI_TOMEI_GENIN else OBI_TOMEI_SHUYAKU
-	obi.ZOffset = if isGenin then OBI_MAE_GENIN else 0
+	obi.ZOffset = if isGenin then OBI_MAE_GENIN else OBI_MAE_SHUYAKU
 	obi.LightEmission = OBI_HIKARI
 	obi.LightInfluence = 0
 	obi.Enabled = false
@@ -219,6 +219,7 @@ local function tsukuru(model: Model, root: BasePart, humanoid: Humanoid): Hyoji
 		emitter.Transparency = TSUBU_TRANSPARENCY
 		emitter.Color = TSUBU_IRO
 		emitter.LightEmission = OBI_HIKARI
+		emitter.ZOffset = OBI_MAE_SHUYAKU
 		emitter.LightInfluence = 0
 		emitter.Enabled = false
 		emitter.Parent = ue
