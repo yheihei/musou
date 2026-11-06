@@ -61,8 +61,9 @@ function UchitoriService.gekiha(gundanId: string, by: Player?, counted: boolean)
 end
 
 -- 敵将の軍団 gundanId の最終撃破が確定し、撃破の知らせ（上忍の表示名 name）を送った（GundanService の notifyChanges）。
--- 帰属のプレイヤーがいれば、専用の音の後にそのキャラクターの台詞を出す
-function UchitoriService.kakutei(gundanId: string, name: string)
+-- 帰属のプレイヤーがいれば、専用の音の後にそのキャラクターの台詞を出す。台詞の判断を返す（同じ撃破の戦況の台詞を省くかに使う。
+-- Uchitori.habuku）
+function UchitoriService.kakutei(gundanId: string, name: string): Uchitori.Kekka
 	local by = Uchitori.kakutei(state, gundanId)
 	local iru = by ~= nil and isMember(by)
 	local kekka = Uchitori.serifuOf(state, os.clock(), by ~= nil, iru)
@@ -74,7 +75,7 @@ function UchitoriService.kakutei(gundanId: string, name: string)
 		table.remove(kiroku, 1)
 	end
 	if kekka ~= "Dasu" or not by then
-		return
+		return kekka
 	end
 	local speaker: Player = by
 	local token = shutsugeki
@@ -84,6 +85,7 @@ function UchitoriService.kakutei(gundanId: string, name: string)
 		end
 		SerifuService.play(PlayerService.getCharacterId(speaker), HYOJO, SERIFU_ID, StageService.getMembers())
 	end)
+	return kekka
 end
 
 local function registerDebugCommands()

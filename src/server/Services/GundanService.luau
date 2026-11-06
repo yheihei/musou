@@ -74,7 +74,9 @@
 --   様子と比べ、移ったら Remotes.NotifyGundan で出撃メンバー全員に1回だけ送る（撃破の知らせが重なっても、状態が変わらなければ送らない）。
 --   名前は上忍の表示名（Jonin の displayName）、再出撃は戻った拠点の名前を添える（再起した上忍は再編先を持たないので、戻った
 --   拠点の記録から添える）。首領・守備の軍団は知らせない。送った知らせは窓口の DumpGundan の shirase に残す
--- - 上忍の軍団の様子が移るたびに SenkyoSerifuService.yosuChanged を呼び、倒れた本人の一時退避と最終離脱の台詞を出す（#125）
+-- - 上忍の軍団の様子が移るたびに SenkyoSerifuService.yosuChanged を呼び、倒れた本人の一時退避と最終離脱の台詞を出す（#125）。
+--   最終撃破の確定では UchitoriService.kakutei の判断を SenkyoSerifuService.uchitoriKakutei に渡す（直接の最終撃破で討ち取りの
+--   台詞が出るなら、同じ撃破の Gekiha の台詞を省く）
 -- - 再起できない敵将の最終撃破（#138 の PM判断 2026-10-23 20:10）。敵将の軍団が退場（Taijo）へ移ったら、撤退の代わりに
 --   「{名前}を撃破！」（種類 Uchitori。GundanNotice.kindFor）を送る。上忍の撃破のたびに撃破の帰属（JoninService.defeated の
 --   2つ目の値。体力を 0 にした攻撃のプレイヤー）を UchitoriService に渡し（帳簿が実際の撃破に数えたときだけ覚え直す）、撃破の
@@ -301,8 +303,12 @@ local function notifyChanges(current: Gundan.State)
 		local saki = if kind == "Saishutsugeki" then gundan.saihensaki or saikisakiOf(current, gundan.id) else nil
 		local notice = sendNotice(gundan, kind, saki)
 		if kind == "Uchitori" then
-			-- 撃破したプレイヤーのキャラクターの台詞（帰属は退場の前の最後の撃破）
-			UchitoriService.kakutei(gundan.id, notice.name)
+			-- 撃破したプレイヤーのキャラクターの台詞（帰属は退場の前の最後の撃破）。直接の最終撃破なら、同じ撃破の戦況の台詞
+			-- （ハヤテの B15 と差し込み）を省く印を付ける（#125 の PM判断 2026-11-05 22:59）
+			local kekka = UchitoriService.kakutei(gundan.id, notice.name)
+			if joninId then
+				SenkyoSerifuService.uchitoriKakutei(joninId, mae, ima, kekka)
+			end
 		end
 	end
 end

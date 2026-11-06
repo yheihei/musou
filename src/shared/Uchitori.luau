@@ -14,8 +14,13 @@
 -- - 帰属のプレイヤーが今も出撃メンバーでなければ出さない。出すのは SerifuMatome 秒に1本まで（同時の最終撃破で同じ台詞を
 --   重ねず1本にまとめ、戦闘中の台詞の順番待ちに積まない）
 -- - 撃破数・士気・勝敗は数えない（JoninService とほかのサービスが撃破ごとに1回数える）
+-- - 直接の最終撃破（戦場から退場へ。予備兵も残った兵も無い敵将の撃破）で討ち取りの台詞が出る（まとめを含む）ときは、同じ撃破の
+--   知らせ（JoninService.defeated の1回）の戦況の台詞 Gekiha（ハヤテの B15 と操作キャラクターの差し込み）を出さずに出したことに
+--   する（habuku。#125 の PM判断 2026-11-05 22:59）。倒れた本人の最終離脱 → 討ち取りの2本にし、省いた台詞は後で出さない。
+--   一時退避の後の遅れた退場と、討ち取りの台詞が出ない撃破（AI の撃破・帰属の人がいない）では省かない
 
 local Config = require("./Config")
+local GundanNotice = require("./GundanNotice")
 
 -- 台詞を出すかの結果。出す・帰属が無い（AI の撃破）・帰属のプレイヤーがもう出撃メンバーでない・前の台詞とまとめる
 export type Kekka = "Dasu" | "Kizokunashi" | "Inai" | "Matome"
@@ -67,6 +72,12 @@ function Uchitori.serifuOf<P>(state: State<P>, now: number, aru: boolean, iru: b
 	end
 	state.serifuAt = now
 	return "Dasu"
+end
+
+-- 上忍の軍団の様子が mae から ima へ移った最終撃破の確定で、台詞の判断が kekka のとき、同じ撃破の知らせの戦況の台詞 Gekiha を
+-- 省くか。直接の最終撃破（戦場から退場へ）で、討ち取りの台詞を出すか前の台詞とまとめたときだけ
+function Uchitori.habuku(mae: GundanNotice.Yosu, ima: GundanNotice.Yosu, kekka: Kekka): boolean
+	return mae == "Ikiteru" and ima == "Tettai" and (kekka == "Dasu" or kekka == "Matome")
 end
 
 return Uchitori

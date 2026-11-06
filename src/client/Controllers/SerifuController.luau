@@ -2,7 +2,7 @@
 -- 戦闘中の台詞。Remotes.PlaySerifu（話者のキャラクター ID・表情・台詞 ID・話者の名前）を受けて、画面の左側（HUD の上）に
 -- 顔グラフィックと名前と台詞を出す。名前はサーバーが送った名前（今の戦場の上忍と首領は名札と同じ「敵首領」。#119）を
 -- そのまま出し、届かなければキャラクターの表示名にする。入力を受け取らない表示だけなので、出している間も操作・カメラ・HUD はそのまま。
--- 続けて届いた台詞は順番に出し、順番待ちの上限を超えたら古い台詞から捨てる。
+-- 続けて届いた台詞は順番に出し、順番待ちの上限を超えたら古い台詞から捨てる（最終離脱と討ち取りの台詞は押し出さない）。
 -- 1本を出しておく秒数と順番待ちの上限は Config.luau の Serifu 節、文は ReplicatedStorage.Shared.Serifu にある。
 --
 -- - PartyState のフェーズが戦闘から変わったら（決着で終了のイベントシーンかリザルトへ、全員が抜けてロビーへ）、出している
@@ -12,9 +12,11 @@
 --   ロビーの画面には触らない。ロビー・イベントシーン・リザルトの間に届いた台詞（窓口の PlaySerifu）は、ふだんどおり出す
 -- - 確かめる用に、捨てて何かを隠したら ScreenGui（PlayerGui.BattleSerifu）の Attribute に、最後に捨てた台詞の数
 --   （SaigoSuteKazu。出していた1本を含む）と捨てた回数（SuteKaisu。最後に書く）を書く
--- - 倒れた上忍本人の台詞（#125 の PM判断 2026-11-05 21:22）。届いたら ReplicatedStorage.Shared.TaihiSerifu の seiri で順番待ちを
---   整理し（同じ話者の待っている一時退避を外す・最終離脱を押し出さない）、期限の過ぎた一時退避は出さない（kigenGire）。
---   外した数の合計を Attribute の SeiriKazu に書く
+-- - 倒れた上忍本人の台詞（#125 の PM判断 2026-11-05 21:22）。届いた台詞は ReplicatedStorage.Shared.TaihiSerifu の ireru で
+--   順番待ちを整理して入れ（同じ話者の待っている一時退避を外す・最終離脱を押し出さない）、tsugi で次の1本を取り出す（期限の
+--   過ぎた一時退避は出さない）。外した数の合計を Attribute の SeiriKazu に書く
+-- - 最終離脱と討ち取りの台詞は、待っている一般の台詞より前へ入れる（#125 の PM判断 2026-11-05 22:59。TaihiSerifu.ichi）。
+--   出している1本は切らずに BattleTime 秒出す
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、秘計の知らせと再出撃の保護の
 --   表示と同じ系統にそろえる（HUD 監査の 17）。話者の名前は会話窓と同じ色のまま
@@ -222,13 +224,10 @@ function SerifuController.start()
 	-- 順番待ちの台詞を順に出す。generation は始めたときの順番待ちの番号
 	local function showAll(generation: number)
 		while true do
-			local line = Serifu.nextOf(queue, generation)
+			local line, kireta = TaihiSerifu.tsugi(queue, generation, os.clock())
+			addSeiri(kireta)
 			if not line then
 				break
-			end
-			if TaihiSerifu.kigenGire(line.id, line.at, os.clock()) then
-				addSeiri(1)
-				continue
 			end
 			current = line
 			display(gui, line)
@@ -296,8 +295,8 @@ function SerifuController.start()
 			text = text,
 			at = os.clock(),
 		}
-		addSeiri(TaihiSerifu.seiri(queue.items, line))
-		local generation = Serifu.push(queue, line)
+		local generation, removed = TaihiSerifu.ireru(queue, line)
+		addSeiri(removed)
 		if generation then
 			task.spawn(showAll, generation)
 		end

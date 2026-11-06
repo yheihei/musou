@@ -212,18 +212,57 @@ local function idsOf(items: { { speaker: string, id: string } }): { string }
 end
 
 test(
-	"最終離脱が届くと、待っている同じ話者の一時退避を外し、ほかは先に届いた順のまま",
+	"最終離脱が届くと、待っている同じ話者の一時退避を外し、一般の台詞より前に入る（ほかは届いた順のまま）",
 	function()
 		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string }>
 		Serifu.push(queue, gyo("Karma", "TaihiKarma1"))
 		Serifu.push(queue, gyo("Aun", "TaihiAun1"))
 		Serifu.push(queue, gyo("Hayate", "Iga1B15"))
-		local item = gyo("Aun", "Iga1B12")
-		expect(TaihiSerifu.seiri(queue.items, item)).toBe(1)
-		Serifu.push(queue, item)
-		expect(idsOf(queue.items)).toEqual({ "TaihiKarma1", "Iga1B15", "Iga1B12" })
+		local _, removed = TaihiSerifu.ireru(queue, gyo("Aun", "Iga1B12"))
+		expect(removed).toBe(1)
+		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "TaihiKarma1", "Iga1B15" })
 	end
 )
+
+test(
+	"最終離脱と討ち取りは、先に待っている最終離脱と討ち取りの後ろ・一般の台詞の前に並ぶ（#125 の PM判断 11/05 22:59）",
+	function()
+		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string }>
+		expect((TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B20")))).toBe(0)
+		expect((TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B22")))).toBe(nil)
+		TaihiSerifu.ireru(queue, gyo("Aun", "Iga1B12"))
+		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Iga1B20", "Iga1B22" })
+		-- いっぱいなら一番古い一般の台詞を外してから、最終離脱の後ろへ入れる
+		local _, removed = TaihiSerifu.ireru(queue, gyo("Jin", "Uchitori"))
+		expect(removed).toBe(1)
+		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Uchitori", "Iga1B22" })
+		-- 一般の台詞と一時退避は末尾へ
+		TaihiSerifu.ireru(queue, gyo("Karma", "TaihiKarma1"))
+		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Uchitori", "TaihiKarma1" })
+		expect(TaihiSerifu.ichi(queue.items, gyo("Hayate", "Iga1B15"))).toBe(nil)
+		expect(TaihiSerifu.ichi(queue.items, gyo("Karma", "Iga1B13"))).toBe(3)
+		expect(TaihiSerifu.ichi({ gyo("Aun", "Iga1B12") }, gyo("Karma", "Iga1B13"))).toBe(nil)
+	end
+)
+
+test("次の台詞は期限の過ぎた一時退避を飛ばして取り出し、外した数を返す", function()
+	local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string, at: number }>
+	local generation = Serifu.push(queue, { speaker = "Aun", id = "TaihiAun1", at = 0 }) :: number
+	Serifu.push(queue, { speaker = "Karma", id = "TaihiKarma1", at = 0 })
+	Serifu.push(queue, { speaker = "Hayate", id = "Iga1B15", at = 0 })
+	local machi = Config.TaihiSerifu.MachiMax
+	local line, kireta = TaihiSerifu.tsugi(queue, generation, machi + 1)
+	expect(line and line.id).toBe("Iga1B15")
+	expect(kireta).toBe(2)
+	local done, nokori = TaihiSerifu.tsugi(queue, generation, machi + 1)
+	expect(done).toBe(nil)
+	expect(nokori).toBe(0)
+	expect(queue.running).toBe(false)
+	-- 捨てた後の古い処理には渡さない
+	Serifu.push(queue, { speaker = "Aun", id = "Iga1B12", at = 20 })
+	Serifu.discard(queue)
+	expect((TaihiSerifu.tsugi(queue, generation, 20))).toBe(nil)
+end)
 
 test("次の退避が届くと、待っている同じ話者の前の退避を外す", function()
 	local items = { gyo("Aun", "TaihiAun1"), gyo("Karma", "TaihiKarma1") }

@@ -183,6 +183,32 @@ test("HP0 の Gekiha に、倒れた本人の台詞は合わない。ハヤテ�
 	end
 end)
 
+test(
+	"省く撃破の Gekiha は、合った台詞を出したことにして何も送らない（#125 の PM判断 11/05 22:59）",
+	function()
+		local entries = SenkyoSerifu.entriesOf("Iga1")
+		local henka: SenkyoSerifu.Henka =
+			{ kikkake = "Gekiha", jonin = "Aun", gun = "Tekigun", shuryo = false, by = "Jin" }
+		local played = {}
+		local picked = SenkyoSerifu.pick(entries, henka, played, { Jin = true })
+		local ids = {}
+		for _, picked1 in picked do
+			table.insert(ids, picked1.id)
+		end
+		expect(ids).toEqual({ "Iga1B15", "Iga1BJ1" })
+		expect(SenkyoSerifu.dasu(picked, played, true)).toEqual({})
+		expect(played).toEqual({ Iga1B15 = true, Iga1BJ1 = true })
+		-- 後の撃破でも出さない
+		henka.jonin = "Karma"
+		expect(SenkyoSerifu.pick(entries, henka, played, { Jin = true })).toEqual({})
+		-- 省かなければ、合った台詞をそのまま送る
+		local played2 = {}
+		local picked2 = SenkyoSerifu.pick(entries, henka, played2, { Jin = true })
+		expect(#SenkyoSerifu.dasu(picked2, played2, false)).toBe(2)
+		expect(played2).toEqual({ Iga1B15 = true, Iga1BJ1 = true })
+	end
+)
+
 test("戦闘のフェーズの開始には Kaishi だけが合う", function()
 	expect(matches(entry({ kikkake = "Kaishi" }), { kikkake = "Kaishi" })).toBe(true)
 	expect(matches(entry({ kikkake = "Kaishi" }), { kikkake = "Seiatsu", gun = "Tekigun" })).toBe(false)

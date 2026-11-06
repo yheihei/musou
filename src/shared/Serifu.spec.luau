@@ -130,9 +130,10 @@ test(
 				"PartyClient.changed:Connect(",
 				"if Serifu.leftBattle(before, phase) then",
 				"Serifu.discard(queue)",
-				"local line = Serifu.nextOf(queue, generation)",
+				-- 次の1本と入れ方は TaihiSerifu の tsugi（Serifu.nextOf）と ireru（Serifu.push。#125 の PM判断 11/05 22:59）
+				"local line, kireta = TaihiSerifu.tsugi(queue, generation, os.clock())",
 				"if Serifu.isCurrent(queue, generation) then",
-				"local generation = Serifu.push(queue, line)",
+				"local generation, removed = TaihiSerifu.ireru(queue, line)",
 			}
 		do
 			if not string.find(serifu, part, 1, true) then

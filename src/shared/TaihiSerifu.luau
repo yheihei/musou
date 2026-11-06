@@ -12,10 +12,13 @@
 -- - 最終離脱は物語の上の死と断定しない。上忍を増やしたら KUMI_OF に足す（check が配置の上忍の漏れを見つける）。首領は再起しないので
 --   置かない（決着の台詞は #126）
 --
--- 順番待ちの整理（クライアントの順番待ちは先に届いた順のまま出す）
+-- 順番待ちの整理（クライアントの SerifuController は ireru で入れ、tsugi で次の1本を取り出す）
 -- - 待っている一時退避は、同じ話者の一時退避か最終離脱が届いたら外す（古い退避を最終離脱の後ろへも手前へも残さない）
 -- - 待っている一時退避は MachiMax 秒を過ぎたら出さない（kigenGire）。同時に何人も倒れても短い順番待ちで終わる
 -- - 順番待ちがいっぱいのときは、最終離脱と討ち取りの台詞を押し出さず、ほかの一番古い台詞を外す
+-- - 最終離脱と討ち取りの台詞は、待っている一般の台詞（戦況の台詞・一時退避・差し込み）より前へ入れ、先に待っている
+--   最終離脱と討ち取りの台詞の後ろに並ぶ（#125 の PM判断 2026-11-05 22:59。古い一般の台詞の後ろに長く残さない）。
+--   出している1本は切らず、全文を BattleTime 秒出す。ほかの台詞は届いた順のまま末尾へ
 
 local Config = require("./Config")
 local GundanNotice = require("./GundanNotice")
@@ -242,10 +245,54 @@ function TaihiSerifu.seiri<T>(items: { T }, item: T, queueMax: number?): number
 	return removed
 end
 
+-- 順番待ち items に台詞 item を入れる位置（Serifu.push の index）。最終離脱と討ち取りの台詞は、待っている一番前の一般の
+-- 台詞の位置（先に待っている最終離脱と討ち取りの台詞の後ろ）。ほかの台詞と、一般の台詞が待っていなければ nil（末尾）
+function TaihiSerifu.ichi<T>(items: { T }, item: T): number?
+	if not mamoru((item :: any).id) then
+		return nil
+	end
+	for index, waiting in items do
+		if not mamoru((waiting :: any).id) then
+			return index
+		end
+	end
+	return nil
+end
+
+-- 順番待ち queue に、届いた台詞 item を入れる。先に seiri で整理し、ichi の位置へ入れる（Serifu.push）。台詞を順に出す処理を
+-- 新しく始めるならその番号（もう動いていれば nil）と、整理で外した数を返す。queueMax は seiri の上限
+function TaihiSerifu.ireru<T>(queue: Serifu.BattleQueue<T>, item: T, queueMax: number?): (number?, number)
+	local removed = TaihiSerifu.seiri(queue.items, item, queueMax)
+	return Serifu.push(queue, item, TaihiSerifu.ichi(queue.items, item)), removed
+end
+
 -- 時刻 at に届いて順番待ちにいた台詞 id を、時刻 now にはもう出さないか。一時退避の文だけ期限がある。
 -- machiMax は省くと Config.luau の TaihiSerifu 節の MachiMax
 function TaihiSerifu.kigenGire(id: string, at: number, now: number, machiMax: number?): boolean
 	return TAIHI_IDS[id] == true and now - at > (machiMax or Config.TaihiSerifu.MachiMax)
+end
+
+-- 始めたときの番号が generation の処理が、時刻 now に出す次の台詞を順番待ち queue から取り出す（Serifu.nextOf。台詞は
+-- id と届いた時刻 at を持つ）。期限の過ぎた一時退避（kigenGire）は出さずに外して次を見る。次の台詞（無ければ nil で、
+-- 処理が終わる）と、期限切れで外した数を返す。machiMax は kigenGire の秒数
+function TaihiSerifu.tsugi<T>(
+	queue: Serifu.BattleQueue<T>,
+	generation: number,
+	now: number,
+	machiMax: number?
+): (T?, number)
+	local kireta = 0
+	while true do
+		local item = Serifu.nextOf(queue, generation)
+		if item == nil then
+			return nil, kireta
+		end
+		local line = item :: any
+		if not TaihiSerifu.kigenGire(line.id, line.at, now, machiMax) then
+			return item, kireta
+		end
+		kireta += 1
+	end
 end
 
 -- 組の誤りを並べる（文が無い・表情が無い・一時退避が3本より少ない・予備兵なしで選べる文が2本より少ない・最終離脱が無い・

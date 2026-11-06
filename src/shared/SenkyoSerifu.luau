@@ -8,6 +8,8 @@
 -- - 話者が操作キャラクターの台詞（差し込み）は、そのキャラクターで出撃している人がいるときだけ出す
 -- - 1つの変化に複数の台詞が合えば、表の順にすべて出す（画面は順番待ちで1本ずつ出す）
 -- - 倒れた上忍本人の台詞はここに置かない。一時退避と最終離脱で分けて TaihiSerifu.luau が選ぶ（#125 の PM判断 2026-11-05 21:22）
+-- - 直接の最終撃破で討ち取りの台詞が出る撃破では、その撃破の Gekiha の台詞を出さずに出したことにする（dasu。判断は
+--   Uchitori.habuku。#125 の PM判断 2026-11-05 22:59）
 -- - ステージの定義に senkyoSerifu（Stages.luau）があるステージは、そのステージの表を引く
 --   （伊賀1・敗北確認と伊賀1・軍団の帳簿（試作）は伊賀第1ステージの台詞を出す）。表の台詞がそのステージにも出せるかは
 --   check で確かめる
@@ -432,6 +434,15 @@ function SenkyoSerifu.pick(
 		end
 	end
 	return result
+end
+
+-- pick で選んだ台詞 picked を出したことにして（played を書き換える）、送る台詞を返す。habuku なら（直接の最終撃破で討ち取りの
+-- 台詞が出る撃破の Gekiha。Uchitori.habuku）どれも送らない。出したことにするので、省いた台詞は後の撃破でも出ない
+function SenkyoSerifu.dasu(picked: { Entry }, played: { [string]: boolean }, habuku: boolean?): { Entry }
+	for _, entry in picked do
+		played[entry.id] = true
+	end
+	return if habuku then {} else picked
 end
 
 -- 表の kikkake の台詞のうち、まだ出していないものがあるか（見回りで確かめるきっかけを省くのに使う）

@@ -323,3 +323,18 @@ test(
 		expect(Config.Uchitori.SerifuMatome >= Config.Serifu.BattleTime).toBe(true)
 	end
 )
+
+test(
+	"同じ撃破の Gekiha を省くのは、直接の最終撃破で討ち取りの台詞を出すかまとめたときだけ（#125 の PM判断 11/05 22:59）",
+	function()
+		expect(Uchitori.habuku("Ikiteru", "Tettai", "Dasu")).toBe(true)
+		expect(Uchitori.habuku("Ikiteru", "Tettai", "Matome")).toBe(true)
+		-- AI の撃破・帰属の人がいないときは討ち取りの台詞が出ないので省かない
+		expect(Uchitori.habuku("Ikiteru", "Tettai", "Kizokunashi")).toBe(false)
+		expect(Uchitori.habuku("Ikiteru", "Tettai", "Inai")).toBe(false)
+		-- 一時退避の後の遅れた退場は、撃破の知らせと同じ時ではない
+		expect(Uchitori.habuku("Taihi", "Tettai", "Dasu")).toBe(false)
+		expect(Uchitori.habuku("Fuka", "Tettai", "Dasu")).toBe(false)
+		expect(Uchitori.habuku("Ikiteru", "Taihi", "Dasu")).toBe(false)
+	end
+)
