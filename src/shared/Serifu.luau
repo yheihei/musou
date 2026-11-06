@@ -133,11 +133,11 @@ function Serifu.lineTime(text: string): number
 end
 
 -- 戦闘中の台詞の順番待ちに台詞を足す。index を渡すとその位置へ入れ、省くと末尾へ足す（入れる位置は TaihiSerifu.ichi）。
--- 上限を超えたら古いものから捨て、捨てた数を返す。queue を書き換える
-function Serifu.enqueue<T>(queue: { T }, item: T, index: number?): number
+-- 上限 max（省くと Config.luau の Serifu 節の BattleQueueMax）を超えたら古いものから捨て、捨てた数を返す。queue を書き換える
+function Serifu.enqueue<T>(queue: { T }, item: T, index: number?, max: number?): number
 	table.insert(queue, index or #queue + 1, item)
 	local dropped = 0
-	while #queue > Config.Serifu.BattleQueueMax do
+	while #queue > (max or Config.Serifu.BattleQueueMax) do
 		table.remove(queue, 1)
 		dropped += 1
 	end
@@ -163,8 +163,8 @@ end
 
 -- 順番待ちに台詞を足す（index の位置か末尾へ。上限を超えたら古いものから捨てる。enqueue）。台詞を順に出す処理を新しく
 -- 始めるときはその処理の番号を、もう動いていれば nil を返す
-function Serifu.push<T>(queue: BattleQueue<T>, item: T, index: number?): number?
-	Serifu.enqueue(queue.items, item, index)
+function Serifu.push<T>(queue: BattleQueue<T>, item: T, index: number?, max: number?): number?
+	Serifu.enqueue(queue.items, item, index, max)
 	if queue.running then
 		return nil
 	end

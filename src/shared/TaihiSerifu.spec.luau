@@ -245,6 +245,36 @@ test(
 	end
 )
 
+test(
+	"待ちが全部 最終離脱と討ち取りでいっぱいなら、一般の台詞は入れず、最終離脱と討ち取りは上限を超えて末尾へ入れる",
+	function()
+		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string }>
+		TaihiSerifu.ireru(queue, gyo("Aun", "Iga1B12"))
+		TaihiSerifu.ireru(queue, gyo("Karma", "Iga1B13"))
+		TaihiSerifu.ireru(queue, gyo("Jin", "Uchitori"))
+		expect(#queue.items).toBe(Config.Serifu.BattleQueueMax)
+		-- 一般の台詞と一時退避は入れず、外した数に数える。待っている最終離脱を押し出さない
+		local started, removed = TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B15"))
+		expect(started).toBe(nil)
+		expect(removed).toBe(1)
+		local _, taihi = TaihiSerifu.ireru(queue, gyo("Aun", "TaihiAun1"))
+		expect(taihi).toBe(1)
+		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Iga1B13", "Uchitori" })
+		-- 最終離脱と討ち取りは捨てずに末尾へ
+		local _, saigo = TaihiSerifu.ireru(queue, gyo("ShikenJonin4", "SaigoFuma1"))
+		expect(saigo).toBe(0)
+		TaihiSerifu.ireru(queue, gyo("Jin", "Uchitori"))
+		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Iga1B13", "Uchitori", "SaigoFuma1", "Uchitori" })
+		-- 上限より減れば、一般の台詞はまたふだんどおり入る
+		local generation = 0
+		for _ = 1, 3 do
+			Serifu.nextOf(queue, generation)
+		end
+		TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B15"))
+		expect(idsOf(queue.items)).toEqual({ "SaigoFuma1", "Uchitori", "Iga1B15" })
+	end
+)
+
 test("次の台詞は期限の過ぎた一時退避を飛ばして取り出し、外した数を返す", function()
 	local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string, at: number }>
 	local generation = Serifu.push(queue, { speaker = "Aun", id = "TaihiAun1", at = 0 }) :: number

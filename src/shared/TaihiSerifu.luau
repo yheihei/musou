@@ -260,9 +260,18 @@ function TaihiSerifu.ichi<T>(items: { T }, item: T): number?
 end
 
 -- 順番待ち queue に、届いた台詞 item を入れる。先に seiri で整理し、ichi の位置へ入れる（Serifu.push）。台詞を順に出す処理を
--- 新しく始めるならその番号（もう動いていれば nil）と、整理で外した数を返す。queueMax は seiri の上限
+-- 新しく始めるならその番号（もう動いていれば nil）と、整理で外した数を返す。queueMax は seiri の上限。
+-- 待ちが全部 最終離脱と討ち取りで上限に達していたら（seiri が外せる台詞が無い）、最終離脱と討ち取りを押し出さない。届いたのが
+-- 一般の台詞なら入れずに外した数へ足し、最終離脱か討ち取りなら上限を超えて末尾へ入れる（#125 の PM判断 2026-11-05 22:59 の
+-- keep「最終離脱と討ち取りを捨てない」。数は撃破した将の数まで）
 function TaihiSerifu.ireru<T>(queue: Serifu.BattleQueue<T>, item: T, queueMax: number?): (number?, number)
 	local removed = TaihiSerifu.seiri(queue.items, item, queueMax)
+	if #queue.items >= (queueMax or Config.Serifu.BattleQueueMax) then
+		if not mamoru((item :: any).id) then
+			return nil, removed + 1
+		end
+		return Serifu.push(queue, item, nil, math.huge), removed
+	end
 	return Serifu.push(queue, item, TaihiSerifu.ichi(queue.items, item)), removed
 end
 
