@@ -4,7 +4,7 @@
 -- 戦闘の判定と AI の停止は、各サービスがフェーズ Ketchaku を見て行う。結果と報酬は StageService.finish が決着の時点で固定している。
 --
 -- 窓口
--- - DumpKetchaku で、最後の計画と今のフェーズを JSON で返す
+-- - DumpKetchaku で、最後の計画と今のフェーズと、残している首領の体（JoninKotaiService.nokoshiOf。#126）を JSON で返す
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -70,12 +70,13 @@ function KetchakuService.start()
 	DebugCommand.register(
 		"DumpKetchaku",
 		"",
-		"決着の演出の最後の計画と今のフェーズを JSON で返す（#126）",
+		"決着の演出の最後の計画と今のフェーズと、倒れてからの寿命の後も残している首領の体 nokoshi を JSON で返す（#126）",
 		function()
 			return HttpService:JSONEncode({
 				phase = StageService.getPhase(),
 				plan = lastPlan,
 				members = lastMembers,
+				nokoshi = JoninKotaiService.nokoshiOf(),
 			})
 		end
 	)

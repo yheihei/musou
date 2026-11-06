@@ -6,7 +6,8 @@
 --
 -- - 戦闘のフェーズの間、Interval ごとに、出撃して残っているメンバーとの水平の距離で出し入れを決める。
 --   AppearRadius 以内に入ったら出し、全員から DisappearRadius より離れたら消す。戦闘のフェーズが終わったら全部消す
---   （倒れて消えるのを待つ個体は、決着の後も CorpseLifetime 秒だけ残す）
+--   （倒れて消えるのを待つ個体は、決着の後も CorpseLifetime 秒だけ残す。首領の撃破の決着では、倒れた首領の体だけを
+--   決着の演出の終わりまで残す。Ketchaku.shitaiWoNokosu。#126 の PM判断 2026-11-05 22:59）
 -- - 見た目は仮の見た目の共通関数（Appearance.createModel）の名札と武器に、軍の色の体力バーを足す。
 --   敵軍の個体は、胴と腕をキャラクターの色の代わりに軍の色（Colors.Body。#142 の PM判断 2026-10-23「本番モデル導入までの
 --   敵味方識別を先行」）で塗る。味方軍の個体はキャラクターの色のまま。雛形はキャラクターと軍ごとに作る。
@@ -43,7 +44,8 @@
 --   型は続ける（今までどおり）。のけぞらない状態（秘計の鬼神化）かは addNoFlinchProvider で登録した関数に聞き、その間は
 --   押し戻されずに踏ん張る（当たったが耐えた仮エフェクトを出す）。
 --   空中でのけぞりの攻撃を受けても浮かせ直さず、今の軌道のまま落ちる（#99 の PM判断 2026-10-28）
--- - 倒れたら（JoninService.defeated）、その場に倒れ、CorpseLifetime 秒後に消える。倒れた上忍と首領は出さない
+-- - 倒れたら（JoninService.defeated）、その場に倒れ、CorpseLifetime 秒後に消える。倒れた上忍と首領は出さない。
+--   首領の撃破で決着したら、倒れた首領の体は寿命を過ぎても決着の演出を抜けるまで残し（nokoshi）、抜けたら消す（#126）
 -- - 奈落に落ちた個体は消し、データの位置を最後に足が床に着いて立っていた位置（無ければ戻る位置）へ戻す（近くにプレイヤーが
 --   いれば、そこに出直す）。飛んで落ちた個体は Combat/Hanno が onFell で知らせる。歩いて区画の端や崖から落ちた個体（押し戻しで
 --   縁から落ちた個体も）は Hanno を通らないので、考える間隔ごとに、体が消える高さ（FallenPartsDestroyHeight）より下にいるか、
@@ -207,6 +209,7 @@ local Fumikomi = require(ReplicatedStorage.Shared.Fumikomi)
 local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
 local Kata = require(ReplicatedStorage.Shared.Kata)
 local KataOto = require(ReplicatedStorage.Shared.KataOto)
+local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local Kusari = require(ReplicatedStorage.Shared.Kusari)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
@@ -350,6 +353,12 @@ type Kotai = {
 	body: Hanno.Body,
 	-- 倒れて消えるのを待っているか
 	dying: boolean,
+	-- 首領か（倒れた体を決着の演出の間だけ残すかに使う。#126）
+	shuryo: boolean,
+	-- 倒れた時刻（os.clock）
+	taoretaAt: number?,
+	-- 倒れてからの寿命（CorpseLifetime）を過ぎた後も、首領の撃破の決着の演出の間だけ残しているか（#126）
+	nokoshi: boolean?,
 	-- 兵站切断の表示のタグ（HeitanSetsudan.TAG）を付けているか（#101）
 	heitanSetsudan: boolean?,
 	-- プレイヤーへの当たりの音を最後に鳴らした時刻（os.clock。KataOto.luau）
@@ -477,6 +486,14 @@ local r15Hankei: number? = nil
 local spawnFailedAt: { [string]: number } = {}
 -- キャラクター ID から引く、出ている個体（倒れて消えるのを待つ個体を含む）
 local kotaiOf: { [string]: Kotai } = {}
+-- 今の決着の演出の計画（StageService.ketchaku。勝敗の理由で倒れた首領の体を残すかを決める。#126）
+local ketchakuPlan: Ketchaku.Plan? = nil
+
+-- 倒れた首領の体を残すかを決める、今の決着の演出の勝敗の理由。決着の演出の間でなければ nil
+local function nokoshiRiyu()
+	local plan = ketchakuPlan
+	return if plan and StageService.getPhase() == "Ketchaku" then plan.reason else nil
+end
 -- サーバーで読み込みを始めた型のモーション（content。preloadKata。#108）
 local kataYomikomi: { [string]: boolean } = {}
 -- 先に読み込む骨の体の被弾の反応のモーションの項目（Motions.geninReactionOf の返す項目。#143）
@@ -1061,6 +1078,7 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 				else nil,
 		}),
 		dying = false,
+		shuryo = jonin.shuryo == true,
 		atariOtoAt = -math.huge,
 		barRate = nil,
 		target = nil,
@@ -2780,18 +2798,26 @@ local function onDefeated(id: string)
 	if kotai.hone then
 		Hanno.nekasu(kotai.body, os.clock())
 	end
+	kotai.taoretaAt = os.clock()
 	task.delay(Config.Jittaikaken.CorpseLifetime, function()
-		if kotaiOf[id] == kotai then
+		if kotaiOf[id] ~= kotai then
+			return
+		end
+		-- 首領の撃破の決着の演出の間は、倒れた首領の体を帯の終わりまで残す（#126 の PM判断 2026-11-05 22:59）
+		if Ketchaku.shitaiWoNokosu(nokoshiRiyu(), kotai.shuryo) then
+			kotai.nokoshi = true
+		else
 			despawn(id)
 		end
 	end)
 end
 
--- 戦闘のフェーズが終わったら、倒れていない個体を消す。倒れて消えるのを待つ個体は、止めの一撃の演出を見せるため
--- CorpseLifetime の後に消す（onDefeated の予約）
+-- 戦闘のフェーズが終わったら、倒れていない個体と、決着の演出の間だけ残した首領の体（#126）を消す。倒れて消えるのを待つ
+-- 個体は、止めの一撃の演出を見せるため CorpseLifetime の後に消す（onDefeated の予約）
 local function despawnStanding()
+	local riyu = nokoshiRiyu()
 	for id, kotai in table.clone(kotaiOf) do
-		if not kotai.dying then
+		if not kotai.dying or (kotai.nokoshi and not Ketchaku.shitaiWoNokosu(riyu, kotai.shuryo)) then
 			despawn(id)
 		end
 	end
@@ -2954,7 +2980,8 @@ local function registerDebugCommands()
 			.. " tsuzuku・決め方ごとの回数 kazu。#99 の PM判断 2026-10-30）・出している型が明示的に耐える残りの秒数 taeru・"
 			.. "空中でのけぞりの攻撃を受けて浮かせ直した回数 ukase・下忍の体の斬りを受けた回数 semeUke（反応を足した hanno と、"
 			.. "飛んでいる・倒れている・起き上がる間でダメージだけにした dake。#99）・"
-			.. "倒れて消えるのを待つか・位置・一番近いメンバーまでの距離・"
+			.. "倒れて消えるのを待つか dying・倒れてからの秒数 taoreta・寿命の後も首領の撃破の決着の演出の間だけ残しているか"
+			.. " nokoshi（#126）・位置・一番近いメンバーまでの距離・"
 			.. "狙っている相手・出している型（単騎でデータの上で戦う間の見た目だけの型は furi も、拠点を攻撃する型は kataKyoten に拠点 ID も）・"
 			.. "近方で攻撃している拠点 kyotenKogeki（拠点 ID kyoten と構えているか kamae。寄っている間は false。#134）・"
 			.. "斬りかかっている下忍の体の数 seme（単騎の上忍。#102）・"
@@ -2998,6 +3025,8 @@ local function registerDebugCommands()
 					ukase = kotai.body.ukaseNaoshi,
 					semeUke = kotai.semeUke,
 					dying = if kotai.dying then true else nil,
+					taoreta = if kotai.taoretaAt then round(now - kotai.taoretaAt) else nil,
+					nokoshi = kotai.nokoshi,
 					position = { round(position.X), round(position.Y), round(position.Z) },
 					distance = if distance then round(distance) else nil,
 					target = if kotai.target then kotai.target.Name else nil,
@@ -3279,6 +3308,18 @@ local function registerDebugCommands()
 	)
 end
 
+-- 倒れてからの寿命の後も残している首領の体のキャラクター ID（窓口 DumpKetchaku。#126）
+function JoninKotaiService.nokoshiOf(): { string }
+	local list = {}
+	for id, kotai in kotaiOf do
+		if kotai.nokoshi then
+			table.insert(list, id)
+		end
+	end
+	table.sort(list)
+	return list
+end
+
 -- 決着の演出の始めに、出ている個体の歩く先を消してその場で止める（#126）
 function JoninKotaiService.tomeruAll()
 	for _, kotai in kotaiOf do
@@ -3314,8 +3355,13 @@ function JoninKotaiService.start()
 			end
 		end)
 	end)
+	-- 決着の演出の勝敗の理由を覚える（首領の撃破なら、倒れた首領の体を帯の終わりまで残す。#126）
+	StageService.ketchaku:Connect(function(plan: Ketchaku.Plan)
+		ketchakuPlan = plan
+	end)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next ~= "Battle" and next ~= "Ketchaku" then
+			ketchakuPlan = nil
 			despawnStanding()
 			table.clear(spawnFailedAt)
 		end

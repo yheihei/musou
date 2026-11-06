@@ -1,5 +1,6 @@
 --!strict
 local Config = require("./Config")
+local KaoGraphic = require("./KaoGraphic")
 local Ketchaku = require("./Ketchaku")
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
@@ -69,4 +70,38 @@ test("秒数は PM の仮値の範囲（締め台詞 2〜4 秒、表示と余韻
 	expect(Config.Ketchaku.YoinSeconds >= 4 and Config.Ketchaku.YoinSeconds <= 6).toBe(true)
 	local plan = Ketchaku.planOf(iga1, true, "TekigunHonjinSeiatsu")
 	expect(Ketchaku.totalOf(plan)).toBe(Config.Ketchaku.SerifuSeconds + Config.Ketchaku.YoinSeconds)
+end)
+
+test("首領の撃破の決着の間は、倒れた首領の体を寿命の後も残す（#126）", function()
+	expect(Ketchaku.shitaiWoNokosu("TekigunShuryoGekiha", true)).toBe(true)
+	expect(Ketchaku.shitaiWoNokosu("MikatagunShuryoGekiha", true)).toBe(true)
+	-- 寿命のままだと、決着からリザルトまでの途中で消える
+	local plan = Ketchaku.planOf(iga1, true, "TekigunShuryoGekiha")
+	expect(Config.Jittaikaken.CorpseLifetime < Ketchaku.totalOf(plan)).toBe(true)
+end)
+
+test("上忍の体と、首領の撃破でない決着の体は、寿命どおりに消す（#126）", function()
+	expect(Ketchaku.shitaiWoNokosu("TekigunShuryoGekiha", false)).toBe(false)
+	expect(Ketchaku.shitaiWoNokosu("MikatagunShuryoGekiha", false)).toBe(false)
+	for _, reason in RemoteSchema.resultReasons do
+		if not Ketchaku.shuryoGekiha[reason] then
+			expect(Ketchaku.shitaiWoNokosu(reason, true)).toBe(false)
+		end
+	end
+end)
+
+test("決着の演出を抜けたら（理由なし）、残した首領の体も消す（#126）", function()
+	expect(Ketchaku.shitaiWoNokosu(nil, true)).toBe(false)
+	expect(Ketchaku.shitaiWoNokosu(nil, false)).toBe(false)
+end)
+
+test("アトザの締め台詞は、どの理由でも登録した顔の 1 枚につながる（#25）", function()
+	for _, reason in RemoteSchema.resultReasons do
+		local victory = reason == "TekigunShuryoGekiha" or reason == "TekigunHonjinSeiatsu"
+		local plan = Ketchaku.planOf(iga1, victory, reason)
+		expect(plan.speaker).toBe("Atoza")
+		expect(KaoGraphic.imageOf(plan.speaker :: string, plan.hyojo :: RemoteSchema.Hyojo)).toBe(
+			"rbxassetid://87622696829494"
+		)
+	end
 end)

@@ -9,6 +9,7 @@
 --   多人の一時退避は Shohai が敗北にしないので、ここへは来ない
 -- - 締め台詞の無い首領（試験用の仮の首領）は台詞を飛ばし、短い間だけ置く。音が鳴らなくても時間はサーバーが進める
 -- - 秒数は Config.luau の Ketchaku 節
+-- - 首領の撃破の決着では、倒れた首領の体を帯の終わりまで残す（shitaiWoNokosu。消すのは JoninKotaiService）
 
 local Characters = require("./Characters")
 local Config = require("./Config")
@@ -106,6 +107,23 @@ end
 -- 決着からリザルトまでの秒数
 function Ketchaku.totalOf(plan: Plan): number
 	return plan.serifuSeconds + plan.yoinSeconds
+end
+
+-- 首領の撃破の決着（どちらの軍の首領でも）
+Ketchaku.shuryoGekiha = {
+	TekigunShuryoGekiha = true,
+	MikatagunShuryoGekiha = true,
+} :: { [RemoteSchema.ResultReason]: boolean }
+
+-- 倒れた上忍か首領の体を、倒れてからの寿命（Config.luau の Jittaikaken 節の CorpseLifetime）を過ぎても残すか
+-- （#126 の PM判断 2026-11-05 22:59）。寿命は決着からリザルトまで（totalOf）より短く、そのままだと帯の途中で消える。
+-- reason は今の決着の演出の勝敗の理由で、決着の演出の間でなければ nil。shuryo は倒れたのが首領か。
+-- - 首領の撃破の決着の演出の間だけ、倒れた首領の体を残す。演出を抜けたら（終了のイベントシーン・リザルト・全員が抜けてロビー）消す
+-- - 上忍の体と、首領の撃破でない決着（本陣の制圧・陥落、ソロで倒れた、兵力0、時間切れ）は寿命どおりに消す。
+--   生きている首領は倒れていないので、ここへは来ない（本陣の制圧で首領を死体にしない）
+-- - 残すのは見た目だけ。当たり・ダメージ・AI・報酬は決着の演出が止めたまま
+function Ketchaku.shitaiWoNokosu(reason: RemoteSchema.ResultReason?, shuryo: boolean): boolean
+	return shuryo and reason ~= nil and Ketchaku.shuryoGekiha[reason] == true
 end
 
 return Ketchaku
