@@ -13,6 +13,26 @@
 -- - 系列が消えたか変わった → jun を知らない版（旧版・今の main）か記録の削除が間に書いた（Fumei kyuhan）
 -- - 最後に見た値に系列が無い（今までの記録か新規）→ 今の値に系列が無く中身も同じなら書けていない。ほかは Fumei
 -- Fumei の変更は当てず、別の鍵（保留の DataStore）へ先に書いてから、本体の履歴の件数だけ進める。人が決めるまで残す
+--
+-- 保留の登録と件数更新（PM判断 2026-11-06 13:45）
+-- - 保留の 1 件は hid（入室の ID と kara）で 1 度だけ登録する。同じ範囲はいつも同じ hid・同じ中身（件数更新まで upto は動かない）
+-- - 登録の変換の関数が呼ばれた後の失敗は書きかけ（shikou）。やり直しも同じ hid で、鍵にあれば重ねない。保留は鍵から消さないので、
+--   関数の中で見えたら鍵にあると確か（zumi）。書きかけの範囲は、後で書けていないと判じても本体に当てない（当てると解決で二重になる）
+-- - 本体の件数更新（(from, upto] を当てずに件数だけ進める）は、保留が鍵にあると確かになってから。失敗しても保留は重ねない
+-- - サーバーが閉じたとき: 登録の前か、書きかけで書けていなければ、不確かな分の記録は残らない（今と同じ限界）。
+--   登録の後なら件数更新の前後どちらでも保留が残り、次の入室に要確認が出る。本体は保留の分を足さない
+-- - 上限（案の値。採るときは Config.PlayerStore に置く）: 1 人の鍵で、解決していない保留 16 件、その変更 2000 件、
+--   解決済みも含めた全体 100 件。超えると登録せず確認中のまま本体を進めない（当ても捨てもしない。閉じれば失われる）
+-- - 長期未解決: 寿命で消さず、自動で当ても捨てもしない。ichiran が登録から長い（例 21 日）ものを数える
+--
+-- 解決（運営が記録を照合して決める。プレイヤーには選ばせない）。保留は消さず、決定と結果を足していく。どの段も何度流してもよい
+-- 1. kettei: 当てる/当てないと照合の根拠を書く。根拠が空なら書かない。決まっていれば変えない（食い違いは mujun）。当てないなら解決済み
+-- 2. chakushu: 付与の直前に読んだ本体の系列 mita を 1 度だけ書く。本体に系列が無ければ先に shirushi で付ける
+-- 3. fuyo: 本体の UpdateAsync で、kid（k:<hid>）の入室として kaku で書く。毎回 mita から判じるので 1 回だけ入る。
+--    判じられない（付与が書けた後に履歴から落ちたか、旧版が消した）ときは書かずに止め、人が照合する
+-- 4. kanryo: 付与の後に見た本体の履歴に kid があるときだけ解決済みにする（結果と、付与が入った系列を残す）
+-- 外してから付与しないので「外した後で付与に失敗」の欠落は起きない。付与の印は付与と同じ書き込みで本体に入るので、
+-- 「付与の後で解決の記録が失敗」しても、やり直しは印を見て重ねない
 
 local HozonKakunin = {}
 
@@ -41,9 +61,12 @@ export type Kakunin = {
 	mita: Jun?,
 	-- mita が nil のとき、そのとき見た記録（normalize したもの）
 	mitaBase: any,
-	-- (from, upto] を保留の鍵へ書き終えたか
-	horyuZumi: boolean,
+	-- (from, upto] の保留の鍵への登録
+	horyu: HoryuJoutai,
 }
+
+-- nashi 登録していない / shikou 登録の関数が呼ばれたが書けたか分からない / zumi 鍵にあると確か
+export type HoryuJoutai = "nashi" | "shikou" | "zumi"
 
 export type Riyu = "rireki" | "kakujitsu" | "ochinashi" | "kawaranai" | "ochi" | "kyuhan"
 
@@ -58,8 +81,39 @@ export type Hantei = {
 	baseNow: any,
 }
 
--- 保留の鍵の 1 件。(kara, made] の変更を当てずに残した
-export type Horyu = { id: string, kara: number, made: number, riyu: Riyu, henko: { any } }
+-- 運営の決定。ateru は本体に当てる（書けていなかったと照合した）、atenai は当てない（書けていたと照合した）
+export type Kettei = {
+	kind: "ateru" | "atenai",
+	-- 照合の根拠（DataStore の版の履歴など）
+	konkyo: string,
+	dare: string,
+	toki: number,
+	-- 付与の書き込みの ID。本体の履歴に入室と同じ形で残る
+	kid: string,
+	-- 付与に着手する直前に見た本体の系列（chakushu が 1 度だけ書く）
+	mita: Jun?,
+}
+
+-- 解決の結果。ateta は付与が本体に入ったのを見た（jun はそのとき見た系列）、atenai は当てないと決めた
+export type Kekka = { kind: "ateta" | "atenai", dare: string, toki: number, jun: Jun? }
+
+-- 保留の鍵の 1 件。(kara, made] の変更を当てずに残した。解決しても消さない
+export type Horyu = {
+	hid: string,
+	id: string,
+	kara: number,
+	made: number,
+	riyu: Riyu,
+	henko: { any },
+	-- 登録した時刻（秒）
+	toki: number,
+	joutai: "mikaiketsu" | "kettei" | "kaiketsu",
+	kettei: Kettei?,
+	kekka: Kekka?,
+}
+
+-- 1 人の保留の鍵の上限。kensu・henko は解決していない保留の件数と変更の数、zentai は解決済みも含めた件数
+export type Jougen = { kensu: number, henko: number, zentai: number }
 
 local function deepEqual(a: any, b: any): boolean
 	if type(a) ~= "table" or type(b) ~= "table" then
@@ -143,7 +197,7 @@ end
 
 -- UpdateAsync の変換の関数の中身。changes はこの入室の from + 1 件目からの溜めた変更。
 -- 返り値は、書く値（nil なら書かずに取り消す）、判じた結果、changes の前から何件を片付けたか。
--- Fumei でまだ保留を書いていなければ nil を返す（先に保留の鍵へ書かせる）。書いた後なら (from, upto] を当てずに件数だけ進め、
+-- Fumei で保留が鍵にあると確かでなければ（nashi・shikou）nil を返す（先に保留の鍵へ書かせる）。確かなら (from, upto] を当てずに件数だけ進め、
 -- その後の変更はこの書き込みに混ぜない（次の書き込みで、新しく見た番号を元に書く）
 function HozonKakunin.kaku<Data, Change>(
 	spec: Spec<Data, Change>,
@@ -156,9 +210,9 @@ function HozonKakunin.kaku<Data, Change>(
 	local data = spec.normalize(raw) or spec.new()
 	local n: number
 	local katazuke: number
-	-- 保留を書いた後は、(from, upto] を当てない（自分の入室の履歴は自分しか書かないので、Fumei の後に upto より少なく戻ることはない）
-	if hantei.kind == "Fumei" or (k.horyuZumi and hantei.atete < k.upto) then
-		if not k.horyuZumi then
+	-- 保留を書きかけた後と書いた後は、(from, upto] を当てない（自分の入室の履歴は自分しか書かないので、Fumei の後に upto より少なく戻ることはない）
+	if hantei.kind == "Fumei" or (k.horyu ~= "nashi" and hantei.atete < k.upto) then
+		if k.horyu ~= "zumi" then
 			return nil, hantei, 0
 		end
 		n = k.upto
@@ -194,37 +248,274 @@ function HozonKakunin.kaku<Data, Change>(
 	return written, hantei, katazuke
 end
 
--- 保留の鍵の値へ 1 件足す（同じ入室の同じ kara は 1 件だけ。やり直しで重ねない）。引数は書き換えない
-function HozonKakunin.horyuNi(raw: unknown, item: Horyu): { Horyu }
+function HozonKakunin.hidOf(id: string, kara: number): string
+	return `{id}:{kara}`
+end
+
+-- 保留の 1 件を作る。henko は (kara, made] の変更
+function HozonKakunin.horyuWoTsukuru(
+	id: string,
+	kara: number,
+	made: number,
+	riyu: Riyu,
+	henko: { any },
+	toki: number
+): Horyu
+	return {
+		hid = HozonKakunin.hidOf(id, kara),
+		id = id,
+		kara = kara,
+		made = made,
+		riyu = riyu,
+		henko = henko,
+		toki = toki,
+		joutai = "mikaiketsu",
+	}
+end
+
+-- 保留の鍵の値の並び（写し）。形の分からない項目も書き戻すときに残す
+local function narabi(raw: unknown): { any }
+	if type(raw) ~= "table" then
+		return {}
+	end
+	return table.clone(raw :: { any })
+end
+
+-- 1 項目を保留として読む（写し）。hid・joutai の無い前の形（c990db4）は、hid を補い未解決として読む
+local function seiki(item: any): Horyu?
+	if type(item) ~= "table" or type(item.id) ~= "string" or type(item.kara) ~= "number" then
+		return nil
+	end
+	if type(item.made) ~= "number" then
+		return nil
+	end
+	local horyu = table.clone(item)
+	if type(horyu.hid) ~= "string" then
+		horyu.hid = HozonKakunin.hidOf(item.id, item.kara)
+	end
+	if horyu.joutai ~= "kettei" and horyu.joutai ~= "kaiketsu" then
+		horyu.joutai = "mikaiketsu"
+	end
+	if type(horyu.henko) ~= "table" then
+		horyu.henko = {}
+	end
+	if type(horyu.toki) ~= "number" then
+		horyu.toki = 0
+	end
+	return horyu :: Horyu
+end
+
+-- 保留の鍵の値の、形の分かる保留（登録順）
+function HozonKakunin.readHoryu(raw: unknown): { Horyu }
 	local list: { Horyu } = {}
-	if type(raw) == "table" then
-		for _, old in raw :: { any } do
-			if type(old) == "table" and type(old.id) == "string" then
-				if old.id == item.id and old.kara == item.kara then
-					return table.clone(raw :: { Horyu })
-				end
-				table.insert(list, old)
-			end
+	for _, item in narabi(raw) do
+		local horyu = seiki(item)
+		if horyu then
+			table.insert(list, horyu)
 		end
 	end
-	table.insert(list, item)
 	return list
 end
 
--- 人が決めた保留を 1 件外す。外した値と、外した 1 件（当てるなら新しい変更として書き直す）を返す
-function HozonKakunin.kaiketsu(raw: unknown, id: string, kara: number): ({ Horyu }, Horyu?)
-	local list: { Horyu } = {}
-	local found: Horyu? = nil
-	if type(raw) == "table" then
-		for _, old in raw :: { any } do
-			if type(old) == "table" and old.id == id and old.kara == kara and not found then
-				found = old
+-- hid の 1 件を kaeru で書き換えた並びを返す（UpdateAsync の変換の関数の中身）。kaeru は写しを受け、
+-- 書き換えた 1 件（nil なら書かない）と結果を返す。hid が無ければ nil と nai
+local function hitotsu(raw: unknown, hid: string, kaeru: (Horyu) -> (Horyu?, string)): ({ any }?, string)
+	local list = narabi(raw)
+	for index, item in list do
+		local horyu = seiki(item)
+		if horyu and horyu.hid == hid then
+			local kaeta, kekka = kaeru(horyu)
+			if kaeta == nil then
+				return nil, kekka
+			end
+			list[index] = kaeta
+			return list, kekka
+		end
+	end
+	return nil, "nai"
+end
+
+-- 保留の鍵へ 1 件足す（UpdateAsync の変換の関数の中身。引数は書き換えない）。返り値は書く値（nil なら書かない）と結果。
+-- tsuika 足した / zumi 同じ hid がもうある（書きかけのやり直し。重ねない） / ippai 上限を超えるので足さない
+function HozonKakunin.horyuNi(raw: unknown, item: Horyu, jougen: Jougen): ({ any }?, string)
+	local kensu, henko = 0, 0
+	for _, old in HozonKakunin.readHoryu(raw) do
+		if old.hid == item.hid then
+			return nil, "zumi"
+		end
+		if old.joutai ~= "kaiketsu" then
+			kensu += 1
+			henko += #old.henko
+		end
+	end
+	local list = narabi(raw)
+	if kensu + 1 > jougen.kensu or henko + #item.henko > jougen.henko or #list + 1 > jougen.zentai then
+		return nil, "ippai"
+	end
+	table.insert(list, item)
+	return list, "tsuika"
+end
+
+export type Ichiran = {
+	-- 決まっていない・付与を待つ・解決済み（当てた・当てない）の件数
+	mikaiketsu: number,
+	kettei: number,
+	ateta: number,
+	atenai: number,
+	-- 解決していない保留の変更の数。本体に入ったか分からない量で、本体の量には足さない
+	horyuHenko: number,
+	-- 解決していない保留のうち、登録から nagabiki 秒以上たったもの（自動では何もしない）
+	nagabiki: number,
+}
+
+-- 保留の鍵の一覧（運営が照合する順を決めるため）。ima は今の時刻（秒）
+function HozonKakunin.ichiran(raw: unknown, ima: number, nagabiki: number): Ichiran
+	local result = { mikaiketsu = 0, kettei = 0, ateta = 0, atenai = 0, horyuHenko = 0, nagabiki = 0 }
+	for _, item in HozonKakunin.readHoryu(raw) do
+		if item.joutai == "kaiketsu" then
+			local kekka = item.kekka
+			if kekka and kekka.kind == "ateta" then
+				result.ateta += 1
 			else
-				table.insert(list, old)
+				result.atenai += 1
+			end
+		else
+			if item.joutai == "kettei" then
+				result.kettei += 1
+			else
+				result.mikaiketsu += 1
+			end
+			result.horyuHenko += #item.henko
+			if ima - item.toki >= nagabiki then
+				result.nagabiki += 1
 			end
 		end
 	end
-	return list, found
+	return result
+end
+
+-- 保留の変更を新しい記録に当てた量（本体とは別に見せ、照合に使う）。horyu は解決していない保留、ateta は解決で当てた保留
+function HozonKakunin.ryou<Data, Change>(spec: Spec<Data, Change>, raw: unknown, kind: "horyu" | "ateta"): Data
+	local data = spec.new()
+	for _, item in HozonKakunin.readHoryu(raw) do
+		local kekka = item.kekka
+		local ateta = item.joutai == "kaiketsu" and kekka ~= nil and kekka.kind == "ateta"
+		if (kind == "horyu" and item.joutai ~= "kaiketsu") or (kind == "ateta" and ateta) then
+			for _, change in item.henko do
+				data = spec.apply(data, change)
+			end
+		end
+	end
+	return data
+end
+
+-- 1. 決定を書く（保留の鍵の UpdateAsync）。kiroku 書いた / zumi 同じ決定がもうある / mujun 違う決定がもうある（変えない） /
+-- konkyoNashi 根拠が空 / nai hid が無い
+function HozonKakunin.kettei(
+	raw: unknown,
+	hid: string,
+	k: { kind: "ateru" | "atenai", konkyo: string, dare: string, toki: number }
+): ({ any }?, string)
+	if string.match(k.konkyo, "%S") == nil then
+		return nil, "konkyoNashi"
+	end
+	return hitotsu(raw, hid, function(horyu)
+		local old = horyu.kettei
+		if old then
+			return nil, if old.kind == k.kind then "zumi" else "mujun"
+		end
+		horyu.kettei = { kind = k.kind, konkyo = k.konkyo, dare = k.dare, toki = k.toki, kid = `k:{hid}` }
+		if k.kind == "atenai" then
+			horyu.joutai = "kaiketsu"
+			horyu.kekka = { kind = "atenai", dare = k.dare, toki = k.toki }
+		else
+			horyu.joutai = "kettei"
+		end
+		return horyu, "kiroku"
+	end)
+end
+
+-- 本体に系列が無い（旧版か今の main が最後に書いた）とき、変更なしで 1 度書いて系列を付ける（UpdateAsync の変換の関数の中身）。
+-- id は印の書き込みの ID。量は変えないので、書けたか分からなくてもやり直してよい
+function HozonKakunin.shirushi<Data, Change>(spec: Spec<Data, Change>, raw: unknown, id: string, limit: number): any
+	local k: Kakunin = { id = id, from = 0, upto = 0, mita = nil, mitaBase = nil, horyu = "nashi" }
+	local written = HozonKakunin.kaku(spec, raw, k, {}, limit)
+	return written
+end
+
+-- 2. 付与に着手する（保留の鍵の UpdateAsync）。mita は直前に読んだ本体の系列。もう書いてあれば変えない（付与を試したかもしれない後で
+-- 新しくすると、前の付与を見落とす）。kiroku 書いた / zumi もう着手した / junNashi 本体に系列が無い（先に shirushi） /
+-- mikettei 当てる決定が無い / kaiketsu 解決済み / nai hid が無い
+function HozonKakunin.chakushu(raw: unknown, hid: string, mita: Jun?): ({ any }?, string)
+	if mita == nil then
+		return nil, "junNashi"
+	end
+	return hitotsu(raw, hid, function(horyu)
+		local kettei = horyu.kettei
+		if horyu.joutai == "kaiketsu" then
+			return nil, "kaiketsu"
+		end
+		if horyu.joutai ~= "kettei" or kettei == nil or kettei.kind ~= "ateru" then
+			return nil, "mikettei"
+		end
+		if kettei.mita then
+			return nil, "zumi"
+		end
+		local kaeta = table.clone(kettei)
+		kaeta.mita = mita
+		horyu.kettei = kaeta
+		return horyu, "kiroku"
+	end)
+end
+
+-- 3. 当てると決めた保留を本体に書く（本体の UpdateAsync の変換の関数の中身）。付与を試したかどうかは覚えていなくてよい
+-- （毎回、着手で書いた mita から判じる）。返り値は書く値（nil なら書かない）と結果。ateta 書く / zumi もう入っている /
+-- fumei 判じられない（止めて人が照合する。当て直さない） / mikettei 決定か着手が無い / kaiketsu 解決済み
+function HozonKakunin.fuyo<Data, Change>(spec: Spec<Data, Change>, raw: unknown, item: Horyu, limit: number): (any, string)
+	local kettei = item.kettei
+	if item.joutai == "kaiketsu" then
+		return nil, "kaiketsu"
+	end
+	if item.joutai ~= "kettei" or kettei == nil or kettei.kind ~= "ateru" or kettei.mita == nil then
+		return nil, "mikettei"
+	end
+	local k: Kakunin =
+		{ id = kettei.kid, from = 0, upto = #item.henko, mita = kettei.mita, mitaBase = nil, horyu = "nashi" }
+	local hantei = HozonKakunin.hantei(spec, raw, k)
+	if hantei.kind == "Fumei" then
+		return nil, "fumei"
+	end
+	if hantei.atete >= #item.henko then
+		return nil, "zumi"
+	end
+	local written = HozonKakunin.kaku(spec, raw, k, item.henko, limit)
+	return written, "ateta"
+end
+
+-- 4. 付与が入ったのを見てから解決済みにする（保留の鍵の UpdateAsync）。hontai は付与の後に見た本体の値（書けた値か、読んだ値）。
+-- その履歴に kid が無ければ書かない。kiroku 書いた / zumi 解決済み / mikakunin 付与が見えない / mikettei 決定が無い / nai hid が無い
+function HozonKakunin.kanryo(raw: unknown, hid: string, hontai: unknown, dare: string, toki: number): ({ any }?, string)
+	return hitotsu(raw, hid, function(horyu)
+		if horyu.joutai == "kaiketsu" then
+			return nil, "zumi"
+		end
+		local kettei = horyu.kettei
+		if horyu.joutai ~= "kettei" or kettei == nil then
+			return nil, "mikettei"
+		end
+		local mieta = false
+		for _, entry in HozonKakunin.readRireki(hontai) do
+			if entry.id == kettei.kid and entry.n >= #horyu.henko then
+				mieta = true
+			end
+		end
+		if not mieta then
+			return nil, "mikakunin"
+		end
+		horyu.joutai = "kaiketsu"
+		horyu.kekka = { kind = "ateta", dare = dare, toki = toki, jun = HozonKakunin.readJun(hontai) }
+		return horyu, "kiroku"
+	end)
 end
 
 return HozonKakunin

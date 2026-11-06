@@ -1,8 +1,9 @@
 --!strict
--- 案 HozonKakunin（未採用）の隔離モック（#150 の PM判断 2026-11-06 11:45）。本物の DataStore にも PlayerStore にも触らない。
+-- 案 HozonKakunin（未採用）の隔離モック（#150 の PM判断 2026-11-06 11:45、13:45）。本物の DataStore にも PlayerStore にも触らない。
 -- PlayerStoreGenkai.spec.luau と同じ履歴（応答失敗→別の入室 7・8・9 件→やり直し、旧版の書き込み、閉じる）を、
 -- 今の HozonRireki と並べて流す。入室の側（PlayerStore の代わり）は下の kaku の数行だけで、1 回の書き込みを
--- ok（書けた）・mae（変換の関数が呼ばれずに失敗）・chuu（関数は呼ばれたが書けずに失敗）・ato（書けた後に応答が失敗）で起こす
+-- ok（書けた）・mae（変換の関数が呼ばれずに失敗）・chuu（関数は呼ばれたが書けずに失敗）・ato（書けた後に応答が失敗）で起こす。
+-- 本体の鍵・保留の鍵・解決の道具の各段を同じ 4 つで止め、サーバーが閉じるのは入室の覚え（se）を捨てて表す
 
 local Config = require("../../src/shared/Config")
 local HozonKakunin = require("./HozonKakunin")
@@ -16,12 +17,31 @@ local SPEC = { new = Tokugi.new, normalize = Tokugi.normalize, apply = Tokugi.ap
 local KENSU = Config.PlayerStore.RirekiKensu
 local YONHON = { character = "Jin", makimono = 4 }
 local IPPON = { character = "Jin", makimono = 1 }
+-- 保留の鍵の上限（案の値）、保留を登録した時刻（秒）、1 日の秒数
+local JOUGEN: HozonKakunin.Jougen = { kensu = 16, henko = 2000, zentai = 100 }
+local TOKI = 1000
+local NICHI = 24 * 60 * 60
 
 type Mode = "ok" | "mae" | "chuu" | "ato"
+
+local FUSEI: { Mode } = { "mae", "chuu", "ato" }
 
 -- 1 人の鍵の本体（saved）と保留の鍵（horyu）
 local function newWorld(saved: any)
 	return { saved = saved, horyu = nil :: any }
+end
+
+-- 鍵 key への UpdateAsync を 1 回。mode で失敗を起こす。返り値は変換の関数の 2 つ目の返り値（結果）と、関数が見た値（mae なら nil）
+local function koshin(world: any, key: string, mode: Mode, transform: (unknown) -> (any, any)): (any, any)
+	if mode == "mae" then
+		return nil, nil
+	end
+	local raw = world[key]
+	local value, kekka = transform(raw)
+	if value ~= nil and mode ~= "chuu" then
+		world[key] = value
+	end
+	return kekka, raw
 end
 
 local function oboeta(makimono: number): any
@@ -30,6 +50,12 @@ end
 
 local function maki(data: any): number
 	return Tokugi.recordOf(Tokugi.normalize(data) :: Tokugi.Data, "Jin").makimono
+end
+
+-- 保留の鍵に、解決していない保留があるか
+local function youkakunin(world: any): boolean
+	local ichiran = HozonKakunin.ichiran(world.horyu, TOKI, math.huge)
+	return ichiran.mikaiketsu + ichiran.kettei > 0
 end
 
 -- 入室。読み込みで見た系列と記録を覚える。joutai は本人に見せる様子
@@ -42,47 +68,62 @@ local function nyushitsu(world: any, id: string): any
 		pending = {},
 		mita = HozonKakunin.readJun(world.saved),
 		mitaBase = SPEC.normalize(world.saved),
-		horyuZumi = false,
+		horyuJoutai = "nashi",
+		horyuKekka = nil,
 		horyu = {},
-		joutai = if type(world.horyu) == "table" and #world.horyu > 0 then "youkakunin" else "hozonzumi",
+		jougen = JOUGEN,
+		joutai = if youkakunin(world) then "youkakunin" else "hozonzumi",
 	}
 end
 
--- 溜めた変更を 1 回書く（PlayerStore の save の代わり）。horyuMode は保留の鍵の書き込みの結果
-local function kaku(world: any, se: any, mode: Mode?, horyuMode: Mode?): HozonKakunin.Hantei?
+-- 溜めた変更を 1 回書く（PlayerStore の save の代わり）。mode は本体の書き込み、horyuMode は保留の鍵への登録、
+-- kousinMode は登録の後の本体の件数更新（省くと mode）の結果
+local function kaku(world: any, se: any, mode: Mode?, horyuMode: Mode?, kousinMode: Mode?): HozonKakunin.Hantei?
 	local m = mode or "ok"
 	if #se.pending == 0 then
 		return nil
 	end
 	if m == "mae" then
 		-- 書いていないと確か。不確かな分は増やさない
-		se.joutai = if se.upto > se.from then "kakuninchuu" else "mihozon"
+		se.joutai = if se.upto > se.from or se.horyuJoutai ~= "nashi" then "kakuninchuu" else "mihozon"
 		return nil
 	end
-	local k = {
+	local k: HozonKakunin.Kakunin = {
 		id = se.id,
 		from = se.from,
 		upto = se.upto,
 		mita = se.mita,
 		mitaBase = se.mitaBase,
-		horyuZumi = se.horyuZumi,
+		horyu = se.horyuJoutai,
 	}
 	local written, hantei, katazuke = HozonKakunin.kaku(SPEC, world.saved, k, se.pending, KENSU)
 	if written == nil then
 		-- 判じられない。当てずに、先に保留の鍵へ書く（旧版はこの鍵を知らないので消さない）
-		if horyuMode == "mae" then
-			se.joutai = "kakuninchuu"
-			return hantei
+		local item = HozonKakunin.horyuWoTsukuru(
+			se.id,
+			se.from,
+			se.upto,
+			hantei.riyu,
+			table.move(se.pending, 1, se.upto - se.from, 1, {}),
+			TOKI
+		)
+		local hm = horyuMode or "ok"
+		local kekka = koshin(world, "horyu", hm, function(raw)
+			return HozonKakunin.horyuNi(raw, item, se.jougen)
+		end)
+		se.joutai = "kakuninchuu"
+		se.horyuKekka = kekka
+		if kekka == "zumi" or (kekka == "tsuika" and hm == "ok") then
+			-- 鍵にあると確か（保留は消さないので、関数の中で見えたら残っている）
+			se.horyuJoutai = "zumi"
+			return kaku(world, se, kousinMode or m)
 		end
-		world.horyu = HozonKakunin.horyuNi(world.horyu, {
-			id = se.id,
-			kara = se.from,
-			made = se.upto,
-			riyu = hantei.riyu,
-			henko = table.move(se.pending, 1, se.upto - se.from, 1, {}),
-		})
-		se.horyuZumi = true
-		return kaku(world, se, m)
+		if kekka == "tsuika" then
+			-- 関数は呼ばれたが書けたか分からない。同じ hid でやり直す
+			se.horyuJoutai = "shikou"
+		end
+		-- mae（呼ばれない）と ippai（上限で書かない）は、書いていないと確か
+		return hantei
 	end
 	if m ~= "chuu" then
 		world.saved = written
@@ -96,7 +137,7 @@ local function kaku(world: any, se: any, mode: Mode?, horyuMode: Mode?): HozonKa
 		se.joutai = "kakuninchuu"
 		return hantei
 	end
-	local held = if se.horyuZumi then se.upto - se.from else 0
+	local held = if se.horyuJoutai == "zumi" then se.upto - se.from else 0
 	for index = 1, held do
 		table.insert(se.horyu, se.pending[index])
 	end
@@ -104,7 +145,7 @@ local function kaku(world: any, se: any, mode: Mode?, horyuMode: Mode?): HozonKa
 	se.upto = se.from
 	se.pending = table.move(se.pending, katazuke + 1, #se.pending, 1, {})
 	se.mita, se.mitaBase = HozonKakunin.readJun(written), SPEC.normalize(written)
-	se.horyuZumi = false
+	se.horyuJoutai = "nashi"
 	se.joutai = if #se.pending > 0 then "mihozon" elseif #se.horyu > 0 then "youkakunin" else "hozonzumi"
 	return hantei
 end
@@ -114,9 +155,9 @@ local function ukeru(se: any, change: any)
 end
 
 -- 同じ鍵へ別の入室（ほかのサーバー）が count 件、巻物を 1 本ずつ足して書いて抜ける（案の版）
-local function hokaNoNyushitsu(world: any, count: number)
+local function hokaNoNyushitsu(world: any, count: number, prefix: string?)
 	for index = 1, count do
-		local other = nyushitsu(world, `B{index}`)
+		local other = nyushitsu(world, `{prefix or "B"}{index}`)
 		ukeru(other, IPPON)
 		kaku(world, other)
 	end
@@ -142,6 +183,85 @@ local function fuseiKaraHajimeru(mode: Mode)
 	ukeru(a, YONHON)
 	kaku(world, a, mode)
 	return world, a
+end
+
+-- その後に別の入室が 9 件書き、A の 4 本が判じられなくなった世界。chuu なら本当は書けていない（本体 14）、ato なら書けている（18）
+local function fumeiNoSekai(mode: Mode)
+	local world, a = fuseiKaraHajimeru(mode)
+	hokaNoNyushitsu(world, 9)
+	return world, a
+end
+
+local HID = HozonKakunin.hidOf("A", 0)
+local KONKYO = "版の履歴に A の書き込みが無い"
+
+local function sagasu(world: any, hid: string): any
+	for _, item in HozonKakunin.readHoryu(world.horyu) do
+		if item.hid == hid then
+			return item
+		end
+	end
+	error(`保留 {hid} が無い`)
+end
+
+-- 運営の解決の道具（案。管理の権限は作っていない）。各段は 1 回の UpdateAsync で、mode で失敗を起こす
+local function kimeru(world: any, hid: string, kind: "ateru" | "atenai", konkyo: string, mode: Mode?): any
+	return (
+		koshin(world, "horyu", mode or "ok", function(raw)
+			return HozonKakunin.kettei(raw, hid, { kind = kind, konkyo = konkyo, dare = "unei", toki = TOKI + NICHI })
+		end)
+	)
+end
+
+-- 着手。直前に本体を読み、系列が無ければ先に印を書く
+local function chakushu(world: any, hid: string, mode: Mode?): any
+	if HozonKakunin.readJun(world.saved) == nil then
+		koshin(world, "saved", "ok", function(raw)
+			return HozonKakunin.shirushi(SPEC, raw, `m:{hid}`, KENSU), nil
+		end)
+	end
+	local mita = HozonKakunin.readJun(world.saved)
+	return (koshin(world, "horyu", mode or "ok", function(raw)
+		return HozonKakunin.chakushu(raw, hid, mita)
+	end))
+end
+
+-- 付与。返り値は結果と、付与が入ったと分かる本体の値（完了の根拠。分からなければ nil）
+local function ataeru(world: any, hid: string, mode: Mode?): (any, any)
+	local m = mode or "ok"
+	local item = sagasu(world, hid)
+	local written: any = nil
+	local kekka, mitaAtai = koshin(world, "saved", m, function(raw)
+		local value, result = HozonKakunin.fuyo(SPEC, raw, item, KENSU)
+		written = value
+		return value, result
+	end)
+	if kekka == "zumi" then
+		-- 関数の中で、もう入っているのが見えた
+		return kekka, mitaAtai
+	end
+	return kekka, if kekka == "ateta" and m == "ok" then written else nil
+end
+
+local function oeru(world: any, hid: string, hontai: any, mode: Mode?): any
+	return (
+		koshin(world, "horyu", mode or "ok", function(raw)
+			return HozonKakunin.kanryo(raw, hid, hontai, "unei", TOKI + NICHI)
+		end)
+	)
+end
+
+-- 決定の後の段を、始めから終わりまで 1 回流す（どこで止まっても、前の実行の覚えを使わずにもう一度流せばよい）
+local function tooshi(world: any, hid: string): any
+	if sagasu(world, hid).joutai == "kaiketsu" then
+		return "kaiketsu"
+	end
+	chakushu(world, hid)
+	local kekka, hontai = ataeru(world, hid)
+	if kekka == "ateta" or kekka == "zumi" then
+		oeru(world, hid, hontai)
+	end
+	return kekka
 end
 
 test(
@@ -232,8 +352,7 @@ end
 test(
 	"呼ばれたが書けていない→別の入室 9 件: 書けていないかもしれないが判じられず、要確認で残す（落とさない）",
 	function()
-		local world, a = fuseiKaraHajimeru("chuu")
-		hokaNoNyushitsu(world, 9)
+		local world, a = fumeiNoSekai("chuu")
 		local hantei = kaku(world, a) :: HozonKakunin.Hantei
 		expect(hantei.riyu).toBe("ochi")
 		-- 本体には入っていない。保留の鍵に 4 本が残る
@@ -312,8 +431,7 @@ test(
 test(
 	"要確認はやり直しを止め、旧版が本体を書いても保留の鍵に残り、次の入室でも本人に見える",
 	function()
-		local world, a = fuseiKaraHajimeru("ato")
-		hokaNoNyushitsu(world, 9)
+		local world, a = fumeiNoSekai("ato")
 		kaku(world, a)
 		-- やり直しても重ねない（溜めた変更が無いので書かない）
 		expect(kaku(world, a)).toBe(nil)
@@ -327,26 +445,9 @@ test(
 )
 
 test(
-	"保留の鍵の書き込みが失敗したら確認中のまま当てず、書けるまで本体の件数を進めない",
-	function()
-		local world, a = fuseiKaraHajimeru("ato")
-		hokaNoNyushitsu(world, 9)
-		local before = maki(world.saved)
-		kaku(world, a, "ok", "mae")
-		expect(a.joutai).toBe("kakuninchuu")
-		expect(world.horyu).toBe(nil)
-		expect(maki(world.saved)).toBe(before)
-		kaku(world, a)
-		expect(#world.horyu).toBe(1)
-		expect(a.joutai).toBe("youkakunin")
-	end
-)
-
-test(
 	"保留の後の本体の書き込みが応答失敗でも、保留を重ねず、後の変更は別に 1 回だけ入る",
 	function()
-		local world, a = fuseiKaraHajimeru("ato")
-		hokaNoNyushitsu(world, 9)
+		local world, a = fumeiNoSekai("ato")
 		ukeru(a, IPPON)
 		kaku(world, a, "ato")
 		expect(#world.horyu).toBe(1)
@@ -359,20 +460,382 @@ test(
 )
 
 test(
-	"人が決める: 当てると決めた保留は新しい変更として 1 回だけ入り、保留の鍵から消える",
+	"保留の登録で mae・chuu・ato: 当てずに確認中で止め、やり直しても保留は同じ hid の 1 件だけ、本体は保留の分を足さない",
+	function()
+		for _, hm in FUSEI do
+			local world, a = fumeiNoSekai("chuu")
+			ukeru(a, IPPON)
+			kaku(world, a, "ok", hm)
+			expect(a.joutai).toBe("kakuninchuu")
+			expect(a.horyuJoutai).toBe(if hm == "mae" then "nashi" else "shikou")
+			expect(#HozonKakunin.readHoryu(world.horyu)).toBe(if hm == "ato" then 1 else 0)
+			expect(maki(world.saved)).toBe(14)
+			kaku(world, a)
+			-- 書けていた（ato）なら、やり直しの関数の中で同じ hid が見えて重ねない
+			expect(a.horyuKekka).toBe(if hm == "ato" then "zumi" else "tsuika")
+			kaku(world, a)
+			expect(#HozonKakunin.readHoryu(world.horyu)).toBe(1)
+			expect(maki(world.saved)).toBe(14 + 1)
+			expect(a.joutai).toBe("youkakunin")
+		end
+	end
+)
+
+test(
+	"保留の登録の前後でサーバーが閉じる: 書けていなければ不確かな分の記録は残らず（限界）、書けていれば次の入室に要確認",
+	function()
+		for _, hm in { "mae", "chuu", "ato", "ok" } :: { Mode } do
+			local world, a = fumeiNoSekai("chuu")
+			ukeru(a, IPPON)
+			kaku(world, a, "ok", hm, "mae")
+			-- ここでサーバーが閉じる（a の覚えは消える）
+			local nokoru = hm == "ato" or hm == "ok"
+			expect(#HozonKakunin.readHoryu(world.horyu)).toBe(if nokoru then 1 else 0)
+			local tsugi = nyushitsu(world, "A2")
+			expect(tsugi.joutai).toBe(if nokoru then "youkakunin" else "hozonzumi")
+			-- 本体は保留の分も閉じる前の 1 本も含まない。次の入室の変更は普通に入り、保留は変わらない
+			expect(maki(world.saved)).toBe(14)
+			ukeru(tsugi, IPPON)
+			kaku(world, tsugi)
+			expect(maki(world.saved)).toBe(15)
+			expect(#HozonKakunin.readHoryu(world.horyu)).toBe(if nokoru then 1 else 0)
+		end
+	end
+)
+
+test(
+	"本体の件数更新で mae・chuu・ato: 保留は重ねず、閉じても保留は残り、やり直しで件数が進んで後の 1 本は 1 回だけ",
+	function()
+		for _, km in FUSEI do
+			local world, a = fumeiNoSekai("chuu")
+			ukeru(a, IPPON)
+			kaku(world, a, "ok", "ok", km)
+			expect(a.joutai).toBe("kakuninchuu")
+			expect(maki(world.saved)).toBe(14)
+			expect(#HozonKakunin.readHoryu(world.horyu)).toBe(1)
+			-- ここでサーバーが閉じても、保留は残って次の入室に要確認が出る
+			expect(nyushitsu(world, "A2").joutai).toBe("youkakunin")
+			kaku(world, a)
+			kaku(world, a)
+			expect(#HozonKakunin.readHoryu(world.horyu)).toBe(1)
+			expect(maki(world.saved)).toBe(15)
+			expect(a.joutai).toBe("youkakunin")
+		end
+	end
+)
+
+test(
+	"保留を書きかけた範囲は、書けていないと判じても本体に当てない（登録されていれば解決で二重になる）",
 	function()
 		local world, a = fuseiKaraHajimeru("chuu")
-		hokaNoNyushitsu(world, 9)
-		kaku(world, a)
-		local list, item = HozonKakunin.kaiketsu(world.horyu, "A", 0)
-		world.horyu = list
-		expect(#world.horyu).toBe(0)
-		local sapoto = nyushitsu(world, "S")
-		for _, change in (item :: HozonKakunin.Horyu).henko do
-			ukeru(sapoto, change)
+		local function kakunin(horyu: HozonKakunin.HoryuJoutai): HozonKakunin.Kakunin
+			return { id = "A", from = 0, upto = 1, mita = a.mita, mitaBase = a.mitaBase, horyu = horyu }
 		end
-		kaku(world, sapoto)
-		expect(maki(world.saved)).toBe(5 + 9 + 4)
+		local written, hantei = HozonKakunin.kaku(SPEC, world.saved, kakunin("nashi"), a.pending, KENSU)
+		expect(hantei.riyu).toBe("ochinashi")
+		expect(maki(written)).toBe(9)
+		expect((HozonKakunin.kaku(SPEC, world.saved, kakunin("shikou"), a.pending, KENSU))).toBe(nil)
+		written = HozonKakunin.kaku(SPEC, world.saved, kakunin("zumi"), a.pending, KENSU)
+		expect(maki(written)).toBe(5)
+		expect(HozonRireki.appliedOf(written, "A")).toBe(1)
+	end
+)
+
+test(
+	"同じ人の 2 つのサーバー（抜けた後も書き直す A と次の入室 A2）が本体と保留の鍵に交互に書いても、保留は各 1 件で、解くと 1 回ずつ",
+	function()
+		local world = newWorld(nil)
+		local z = nyushitsu(world, "Z")
+		ukeru(z, { character = "Jin", makimono = 5 })
+		kaku(world, z)
+		local a = nyushitsu(world, "A")
+		ukeru(a, YONHON)
+		kaku(world, a, "chuu")
+		local a2 = nyushitsu(world, "A2")
+		ukeru(a2, IPPON)
+		kaku(world, a2, "ato")
+		hokaNoNyushitsu(world, 9)
+		expect(maki(world.saved)).toBe(5 + 1 + 9)
+		-- A の登録は書きかけ、間に A2 が登録して件数を進め、A がやり直す
+		kaku(world, a, "ok", "chuu")
+		kaku(world, a2)
+		kaku(world, a)
+		kaku(world, a2)
+		kaku(world, a)
+		local list = HozonKakunin.readHoryu(world.horyu)
+		expect(#list).toBe(2)
+		expect(list[1].hid).toBe("A2:0")
+		expect(list[2].hid).toBe(HID)
+		expect(maki(world.saved)).toBe(15)
+		-- 照合で A の 4 本は書けていない、A2 の 1 本は書けていたと分かった
+		kimeru(world, HID, "ateru", KONKYO)
+		kimeru(world, "A2:0", "atenai", "版の履歴に A2 の書き込みがある")
+		expect(tooshi(world, HID)).toBe("ateta")
+		expect(maki(world.saved)).toBe(5 + 4 + 1 + 9)
+		expect(nyushitsu(world, "A3").joutai).toBe("hozonzumi")
+	end
+)
+
+test(
+	"2 つの解決の道具が同じ保留を同時に解いても、決定は最初の 1 つ、付与は 1 回だけ（間に本人が遊んでも）",
+	function()
+		local world, a = fumeiNoSekai("chuu")
+		kaku(world, a)
+		expect(kimeru(world, HID, "ateru", KONKYO)).toBe("kiroku")
+		expect(kimeru(world, HID, "ateru", "別の担当の照合")).toBe("zumi")
+		expect(kimeru(world, HID, "atenai", "別の担当の照合")).toBe("mujun")
+		expect(chakushu(world, HID)).toBe("kiroku")
+		expect(chakushu(world, HID)).toBe("zumi")
+		-- 本人が別のサーバーで遊んでいる
+		local a2 = nyushitsu(world, "A2")
+		ukeru(a2, IPPON)
+		kaku(world, a2)
+		-- 2 つの付与が本体の鍵で順に通る（UpdateAsync は鍵ごとに 1 つずつ）
+		local k1, h1 = ataeru(world, HID)
+		ukeru(a2, IPPON)
+		kaku(world, a2)
+		local k2, h2 = ataeru(world, HID)
+		expect(k1).toBe("ateta")
+		expect(k2).toBe("zumi")
+		expect(oeru(world, HID, h2)).toBe("kiroku")
+		expect(oeru(world, HID, h1)).toBe("zumi")
+		expect(maki(world.saved)).toBe(14 + 1 + 4 + 1)
+		expect(sagasu(world, HID).kettei.konkyo).toBe(KONKYO)
+	end
+)
+
+test(
+	"保留の登録と件数更新の間に旧版・今の main が本体を書いても、保留の鍵は残り、件数更新で当て直さない",
+	function()
+		for _, ban in { "mae", "ima" } do
+			local world, a = fumeiNoSekai("ato")
+			ukeru(a, IPPON)
+			kaku(world, a, "ok", "ok", "mae")
+			if ban == "mae" then
+				maeNoHanGaKaku(world, IPPON)
+			else
+				imaNoHanGaKaku(world, "M", IPPON)
+			end
+			expect(#HozonKakunin.readHoryu(world.horyu)).toBe(1)
+			kaku(world, a)
+			kaku(world, a)
+			expect(maki(world.saved)).toBe(5 + 4 + 9 + 1 + 1)
+			expect(#HozonKakunin.readHoryu(world.horyu)).toBe(1)
+			expect(a.joutai).toBe("youkakunin")
+		end
+	end
+)
+
+test(
+	"付与の応答失敗→旧版が本体を書く→流し直し: 付与の印が消えて判じられず、当て直さずに止めて要確認のまま",
+	function()
+		local world, a = fumeiNoSekai("chuu")
+		kaku(world, a)
+		kimeru(world, HID, "ateru", KONKYO)
+		chakushu(world, HID)
+		expect((ataeru(world, HID, "ato"))).toBe("ateta")
+		expect(maki(world.saved)).toBe(18)
+		maeNoHanGaKaku(world, IPPON)
+		expect(tooshi(world, HID)).toBe("fumei")
+		expect(maki(world.saved)).toBe(19)
+		expect(sagasu(world, HID).joutai).toBe("kettei")
+		expect(nyushitsu(world, "A2").joutai).toBe("youkakunin")
+	end
+)
+
+test(
+	"今までの記録（rireki も jun も無い本体と、c990db4 の形の保留）を量を変えずに読み、系列の印を付けてから 1 回だけ解ける",
+	function()
+		local world = newWorld(oboeta(5))
+		world.horyu = { { id = "A", kara = 0, made = 1, riyu = "kyuhan", henko = { YONHON } } }
+		local list = HozonKakunin.readHoryu(world.horyu)
+		expect(list[1].hid).toBe(HID)
+		expect(list[1].joutai).toBe("mikaiketsu")
+		expect(nyushitsu(world, "A2").joutai).toBe("youkakunin")
+		expect(kimeru(world, HID, "ateru", KONKYO)).toBe("kiroku")
+		local _, junNashi = HozonKakunin.chakushu(world.horyu, HID, HozonKakunin.readJun(world.saved))
+		expect(junNashi).toBe("junNashi")
+		expect(maki(world.saved)).toBe(5)
+		expect(tooshi(world, HID)).toBe("ateta")
+		expect(maki(world.saved)).toBe(9)
+		expect(tooshi(world, HID)).toBe("kaiketsu")
+		expect(maki(world.saved)).toBe(9)
+		expect(world.saved.version).toBe(Tokugi.VERSION)
+		expect(world.saved.characters.Jin.tokugi).toEqual({ "Goriki1" })
+	end
+)
+
+test(
+	"解決: 決定→着手→付与→完了で本体に 1 回だけ入り、保留は消さずに根拠と結果が残り、本人の要確認が消える",
+	function()
+		local world, a = fumeiNoSekai("chuu")
+		kaku(world, a)
+		expect(kimeru(world, HID, "ateru", KONKYO)).toBe("kiroku")
+		expect(sagasu(world, HID).joutai).toBe("kettei")
+		expect(nyushitsu(world, "A2").joutai).toBe("youkakunin")
+		expect(tooshi(world, HID)).toBe("ateta")
+		expect(maki(world.saved)).toBe(14 + 4)
+		local item = sagasu(world, HID)
+		expect(item.joutai).toBe("kaiketsu")
+		expect(item.kettei.konkyo).toBe(KONKYO)
+		expect(item.kekka.kind).toBe("ateta")
+		expect(item.henko).toEqual({ YONHON })
+		expect(tooshi(world, HID)).toBe("kaiketsu")
+		expect(maki(world.saved)).toBe(14 + 4)
+		expect(nyushitsu(world, "A3").joutai).toBe("hozonzumi")
+	end
+)
+
+test(
+	"当てないと決めた保留: 本体を変えず根拠つきで解決済みにし、付与の段は何もしない",
+	function()
+		local world, a = fumeiNoSekai("ato")
+		kaku(world, a)
+		expect(kimeru(world, HID, "atenai", "版の履歴に A の書き込みがある")).toBe("kiroku")
+		local item = sagasu(world, HID)
+		expect(item.joutai).toBe("kaiketsu")
+		expect(item.kekka.kind).toBe("atenai")
+		expect((ataeru(world, HID))).toBe("kaiketsu")
+		expect(tooshi(world, HID)).toBe("kaiketsu")
+		expect(maki(world.saved)).toBe(18)
+		expect(nyushitsu(world, "A2").joutai).toBe("hozonzumi")
+	end
+)
+
+test(
+	"付与で mae・chuu・ato: 保留は外れず付与を待つまま、別の実行で流し直すと 1 回だけ入る（外した後で付与に失敗する欠落が起きない）",
+	function()
+		for _, fm in FUSEI do
+			local world, a = fumeiNoSekai("chuu")
+			kaku(world, a)
+			kimeru(world, HID, "ateru", KONKYO)
+			chakushu(world, HID)
+			ataeru(world, HID, fm)
+			expect(sagasu(world, HID).joutai).toBe("kettei")
+			expect(maki(world.saved)).toBe(if fm == "ato" then 18 else 14)
+			expect(nyushitsu(world, "A2").joutai).toBe("youkakunin")
+			expect(tooshi(world, HID)).toBe(if fm == "ato" then "zumi" else "ateta")
+			expect(maki(world.saved)).toBe(18)
+			expect(sagasu(world, HID).joutai).toBe("kaiketsu")
+		end
+	end
+)
+
+test(
+	"付与の後の完了の記録で mae・chuu・ato: 流し直しても付与を重ねない（付与の後で解決の記録が失敗しても二重にしない）",
+	function()
+		for _, om in FUSEI do
+			local world, a = fumeiNoSekai("chuu")
+			kaku(world, a)
+			kimeru(world, HID, "ateru", KONKYO)
+			chakushu(world, HID)
+			local _, hontai = ataeru(world, HID)
+			oeru(world, HID, hontai, om)
+			expect(sagasu(world, HID).joutai).toBe(if om == "ato" then "kaiketsu" else "kettei")
+			expect(tooshi(world, HID)).toBe(if om == "ato" then "kaiketsu" else "zumi")
+			expect(maki(world.saved)).toBe(18)
+			expect(sagasu(world, HID).joutai).toBe("kaiketsu")
+		end
+	end
+)
+
+test(
+	"根拠の無い決定、食い違う決定、決定や着手の無い付与、付与の見えない完了は書かない（自動で当ても捨てもしない）",
+	function()
+		local world, a = fumeiNoSekai("chuu")
+		kaku(world, a)
+		local _, kekka =
+			HozonKakunin.kettei(world.horyu, HID, { kind = "ateru", konkyo = " ", dare = "unei", toki = TOKI })
+		expect(kekka).toBe("konkyoNashi")
+		_, kekka =
+			HozonKakunin.kettei(world.horyu, "X:0", { kind = "ateru", konkyo = KONKYO, dare = "unei", toki = TOKI })
+		expect(kekka).toBe("nai")
+		expect((ataeru(world, HID))).toBe("mikettei")
+		kimeru(world, HID, "ateru", KONKYO)
+		expect((ataeru(world, HID))).toBe("mikettei")
+		expect(oeru(world, HID, world.saved)).toBe("mikakunin")
+		expect(kimeru(world, HID, "atenai", "別の照合")).toBe("mujun")
+		expect(sagasu(world, HID).joutai).toBe("kettei")
+		expect(maki(world.saved)).toBe(14)
+	end
+)
+
+test(
+	"着手の後、付与の前に RirekiKensu を超えて入室があると判じられず止める。着手の前なら、そのとき読んだ系列で付与できる",
+	function()
+		-- 着手の前に遊ぶ
+		local world, a = fumeiNoSekai("chuu")
+		kaku(world, a)
+		kimeru(world, HID, "ateru", KONKYO)
+		hokaNoNyushitsu(world, KENSU + 1, "C")
+		expect(tooshi(world, HID)).toBe("ateta")
+		expect(maki(world.saved)).toBe(14 + KENSU + 1 + 4)
+		-- 着手の後に遊ぶ（付与を試したかどうかを本体から確かめられない）
+		world, a = fumeiNoSekai("chuu")
+		kaku(world, a)
+		kimeru(world, HID, "ateru", KONKYO)
+		chakushu(world, HID)
+		hokaNoNyushitsu(world, KENSU + 1, "C")
+		expect(tooshi(world, HID)).toBe("fumei")
+		expect(maki(world.saved)).toBe(14 + KENSU + 1)
+		expect(sagasu(world, HID).joutai).toBe("kettei")
+	end
+)
+
+test(
+	"上限を超える保留は登録せず確認中で止め、本体を進めない。解決済みは件数の上限に数えず、全体の上限には数える",
+	function()
+		local world, a = fumeiNoSekai("chuu")
+		a.jougen = { kensu = 1, henko = 2000, zentai = 100 }
+		world.horyu = { HozonKakunin.horyuWoTsukuru("X", 0, 1, "ochi", { IPPON }, 0) }
+		ukeru(a, IPPON)
+		kaku(world, a)
+		kaku(world, a)
+		expect(a.horyuKekka).toBe("ippai")
+		expect(a.joutai).toBe("kakuninchuu")
+		expect(#HozonKakunin.readHoryu(world.horyu)).toBe(1)
+		expect(maki(world.saved)).toBe(14)
+		-- 運営が X を解く（当てない）と空きができ、登録して進む
+		kimeru(world, "X:0", "atenai", "版の履歴に X の書き込みがある")
+		kaku(world, a)
+		kaku(world, a)
+		expect(#HozonKakunin.readHoryu(world.horyu)).toBe(2)
+		expect(maki(world.saved)).toBe(15)
+		expect(a.joutai).toBe("youkakunin")
+		local y = HozonKakunin.horyuWoTsukuru("Y", 0, 1, "ochi", { IPPON }, 0)
+		expect(select(2, HozonKakunin.horyuNi(world.horyu, y, { kensu = 16, henko = 2000, zentai = 2 }))).toBe("ippai")
+		expect(select(2, HozonKakunin.horyuNi(world.horyu, y, { kensu = 16, henko = 1, zentai = 100 }))).toBe("ippai")
+		expect(select(2, HozonKakunin.horyuNi(world.horyu, y, JOUGEN))).toBe("tsuika")
+	end
+)
+
+test(
+	"長く解かれない保留: 時間が経っても当ても捨てもせず長引きとして数え、保留中の量と本体に入った量を分けて数える",
+	function()
+		local world, a = fumeiNoSekai("chuu")
+		kaku(world, a)
+		local a2 = nyushitsu(world, "A2")
+		ukeru(a2, IPPON)
+		kaku(world, a2)
+		local ima = TOKI + 60 * NICHI
+		local ichiran = HozonKakunin.ichiran(world.horyu, ima, 21 * NICHI)
+		expect(ichiran.mikaiketsu).toBe(1)
+		expect(ichiran.nagabiki).toBe(1)
+		expect(ichiran.horyuHenko).toBe(1)
+		expect(HozonKakunin.ichiran(world.horyu, TOKI + NICHI, 21 * NICHI).nagabiki).toBe(0)
+		-- 保留中の 4 本は本体の量に足さない
+		expect(maki(HozonKakunin.ryou(SPEC, world.horyu, "horyu"))).toBe(4)
+		expect(maki(world.saved)).toBe(15)
+		expect(sagasu(world, HID).joutai).toBe("mikaiketsu")
+		kimeru(world, HID, "ateru", KONKYO)
+		tooshi(world, HID)
+		ichiran = HozonKakunin.ichiran(world.horyu, ima, 21 * NICHI)
+		expect(ichiran.ateta).toBe(1)
+		expect(ichiran.horyuHenko).toBe(0)
+		expect(ichiran.nagabiki).toBe(0)
+		expect(maki(HozonKakunin.ryou(SPEC, world.horyu, "horyu"))).toBe(0)
+		expect(maki(HozonKakunin.ryou(SPEC, world.horyu, "ateta"))).toBe(4)
+		expect(maki(world.saved)).toBe(19)
 	end
 )
 
