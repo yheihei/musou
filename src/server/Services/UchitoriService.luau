@@ -9,8 +9,8 @@
 -- - GundanService が、敵将の軍団の退場（再起できない最終の離脱）で撃破の知らせを送ったときに kakutei を呼ぶ。退場の前の最後の
 --   撃破の帰属のプレイヤーが今も出撃メンバーなら、SerifuDelay 秒後（知らせに添える専用の音の後）に、そのプレイヤーが使っている
 --   キャラクターの台詞（Serifu.luau の Uchitori）を出撃メンバー全員の画面の端に出す（SerifuService.play）。帰属が無い（AI の撃破）・
---   プレイヤーがもういない・SerifuMatome 秒の内にもう出した（同時の最終撃破）なら出さない。待つ間に戦闘のフェーズを出たか、
---   プレイヤーが出撃メンバーでなくなったら出さない
+--   プレイヤーがもういない・SerifuMatome 秒の内にもう出した（同時の最終撃破）なら出さない。待つ間に戦闘のフェーズを出たら
+--   出さない。待つ間に帰属の人が抜けても、確定の時に引いたキャラクターで出す（同じ撃破の B15 と差し込みを省いたので）
 -- - 台詞は文字の表示だけ。指定の台詞の音声は Sounds.luau に登録が無く、まだ鳴らさない
 -- - 撃破数・士気・勝敗は数えない（JoninService とほかのサービスが撃破ごとに1回数える）。首領は知らせないので決着を遅らせない
 -- - 出撃するたびと戦闘のフェーズを出たときに、覚えた帰属と台詞の時刻を捨てる
@@ -62,7 +62,8 @@ end
 
 -- 敵将の軍団 gundanId の最終撃破が確定し、撃破の知らせ（上忍の表示名 name）を送った（GundanService の notifyChanges）。
 -- 帰属のプレイヤーがいれば、専用の音の後にそのキャラクターの台詞を出す。台詞の判断を返す（同じ撃破の戦況の台詞を省くかに使う。
--- Uchitori.habuku）
+-- Uchitori.habuku）。出すかは確定の時点で決め、話すキャラクターもそのとき引く。SerifuDelay 秒の間に帰属の人が抜けても出す
+-- （省いた B15 と差し込みの代わりを無くさない）。待つ間に決着・ロビーへ移ったら出さない（戦闘の台詞はそこで捨てる）
 function UchitoriService.kakutei(gundanId: string, name: string): Uchitori.Kekka
 	local by = Uchitori.kakutei(state, gundanId)
 	local iru = by ~= nil and isMember(by)
@@ -77,13 +78,13 @@ function UchitoriService.kakutei(gundanId: string, name: string): Uchitori.Kekka
 	if kekka ~= "Dasu" or not by then
 		return kekka
 	end
-	local speaker: Player = by
+	local characterId = PlayerService.getCharacterId(by)
 	local token = shutsugeki
 	task.delay(Config.Uchitori.SerifuDelay, function()
-		if token ~= shutsugeki or StageService.getPhase() ~= "Battle" or not isMember(speaker) then
+		if token ~= shutsugeki or StageService.getPhase() ~= "Battle" then
 			return
 		end
-		SerifuService.play(PlayerService.getCharacterId(speaker), HYOJO, SERIFU_ID, StageService.getMembers())
+		SerifuService.play(characterId, HYOJO, SERIFU_ID, StageService.getMembers())
 	end)
 	return kekka
 end
