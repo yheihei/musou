@@ -458,3 +458,141 @@ test(
 		expect(kyotenAt(ato, MIKATA, "Gakeue").setsudan).toBe(false)
 	end
 )
+
+-- 道 item の道筋（中心 → 経由点 → 中心）から地点までの距離
+local function michiKyori(item: any, x: number, z: number): number
+	local ten: { Point } = { centerOf(item.a) }
+	for _, point in item.keiyuten do
+		table.insert(ten, point)
+	end
+	table.insert(ten, centerOf(item.b))
+	local best = math.huge
+	for index = 1, #ten - 1 do
+		local from, to = ten[index], ten[index + 1]
+		local ex, ez = to.x - from.x, to.z - from.z
+		local t = math.clamp(((x - from.x) * ex + (z - from.z) * ez) / (ex * ex + ez * ez), 0, 1)
+		best = math.min(best, math.sqrt((x - from.x - ex * t) ^ 2 + (z - from.z - ez * t) ^ 2))
+	end
+	return best
+end
+
+-- 拠点 id の縁の外（soto スタッド）を、道 item が縁を横切る点から縁に沿って -30 〜 30 ずらした点
+local function enNoSoto(item: any, id: string, soto: number): { Point }
+	local center = centerOf(id)
+	local half = sizeOf(id) / 2
+	local ten: { Point } = { centerOf(item.a) }
+	for _, point in item.keiyuten do
+		table.insert(ten, point)
+	end
+	table.insert(ten, centerOf(item.b))
+	local tonari = if item.a == id then ten[2] else ten[#ten - 1]
+	local ux, uz = tonari.x - center.x, tonari.z - center.z
+	local length = math.sqrt(ux * ux + uz * uz)
+	ux, uz = ux / length, uz / length
+	local s =
+		math.min(if ux ~= 0 then half / math.abs(ux) else math.huge, if uz ~= 0 then half / math.abs(uz) else math.huge)
+	local cx, cz = center.x + ux * s, center.z + uz * s
+	-- 縁の外向き（nx, nz）と、縁に沿う向き（-nz, nx）
+	local nx, nz = 0, 0
+	if math.abs(math.abs(cx - center.x) - half) < 1e-6 then
+		nx = if cx > center.x then 1 else -1
+	else
+		nz = if cz > center.z then 1 else -1
+	end
+	local list = {}
+	for zure = -30, 30 do
+		table.insert(list, { x = cx + nx * soto - nz * zure, z = cz + nz * soto + nx * zure })
+	end
+	return list
+end
+
+-- 交差拠点 id の縁の外 1・2 スタッドで、つながる道の通れる幅（MichiShoheki.MichiHaba）の中は、到達側の道（toutatsu）なら通常、
+-- 越えた側の道なら切断で、その道の判定になる。オーラ（setsudan）と 4 能力の補正は同じ値から決まり、道の一覧の順によらない。
+-- 通れる幅の外の縁は未定義（PM判断 2026-11-06 07:33）なので値は決めず、順によらないことだけを見る
+local function kosaEnKensa(senryo: Senryo, gun: any, id: string, toutatsu: { [string]: boolean })
+	local zu = zuOf(senryo)
+	local gyaku = zuOf(senryo, nil, nil, nil, true)
+	expect(HeitanSetsudan.kubunOf(zu, gun, id)).toBe("Zensen")
+	local haba = Config.MichiShoheki.MichiHaba / 2
+	local center = centerOf(id)
+	local half = sizeOf(id) / 2
+	local habaNoNaka = 0
+	for _, item in Iga1Kari.HAICHI.tsunagari do
+		if item.a == id or item.b == id then
+			local name = `{item.a}-{item.b}`
+			for _, soto in { 1, 2 } do
+				for _, point in enNoSoto(item, id, soto) do
+					local hantei = at(zu, gun, point)
+					local hantei2 = at(gyaku, gun, point)
+					expect(hantei2.setsudan).toBe(hantei.setsudan)
+					expect(hantei2.kubun).toBe(hantei.kubun)
+					expect(hantei2.michi).toBe(hantei.michi)
+					expect(#HeitanSetsudan.modifiersOf(hantei.setsudan)).toBe(if hantei.setsudan then 4 else 0)
+					local shikakuNoSoto = math.abs(point.x - center.x) > half or math.abs(point.z - center.z) > half
+					if shikakuNoSoto and michiKyori(item, point.x, point.z) <= haba then
+						habaNoNaka += 1
+						expect(hantei.michi).toBe(name)
+						expect(hantei.setsudan).toBe(not toutatsu[name])
+						expect(hantei.kubun).toBe(if toutatsu[name] then "Zensen" else "Oku")
+					end
+				end
+			end
+		end
+	end
+	expect(habaNoNaka > 0).toBe(true)
+end
+
+test(
+	"本陣が交差拠点。到達側の道の通れる幅は縁の外でも通常、越えた側は縁の外から切断（中央・左・右）",
+	function()
+		kosaEnKensa({ Fumoto = MIKATA, Chufuku = MIKATA }, MIKATA, "FumaHonjin", { ["Chufuku-FumaHonjin"] = true })
+		kosaEnKensa({ Gakeshita = MIKATA, Gakeue = MIKATA }, MIKATA, "FumaHonjin", { ["Gakeue-FumaHonjin"] = true })
+		kosaEnKensa({ Kawakami = MIKATA, Suigen = MIKATA }, MIKATA, "FumaHonjin", { ["Suigen-FumaHonjin"] = true })
+		-- 2 本の筋から着けば、どちらも到達側
+		kosaEnKensa(
+			{ Fumoto = MIKATA, Chufuku = MIKATA, Kawakami = MIKATA, Suigen = MIKATA },
+			MIKATA,
+			"FumaHonjin",
+			{ ["Chufuku-FumaHonjin"] = true, ["Suigen-FumaHonjin"] = true }
+		)
+	end
+)
+
+test(
+	"#179 の自動通しの点（区画の座標。本物のプレースは x+3000）。中央では x=56 は水源へ越えた側、右では到達側",
+	function()
+		local chuo = zuOf({ Fumoto = MIKATA, Chufuku = MIKATA })
+		local migi = zuOf({ Kawakami = MIKATA, Suigen = MIKATA })
+		for _, zu in { chuo, migi } do
+			local naka = HeitanSetsudan.hanteiAt(zu, MIKATA, 50, -729)
+			expect(naka.kyoten).toBe("FumaHonjin")
+			expect(naka.setsudan).toBe(false)
+		end
+		-- 縁の外 1（水源の道の中心から 19.1）と、水源の道の中心の上（縁の外 5）
+		for _, point in { { x = 56, z = -752 }, { x = 60, z = -729 } } do
+			local kire = at(chuo, MIKATA, point)
+			expect(kire.michi).toBe("Suigen-FumaHonjin")
+			expect(kire.kubun).toBe("Oku")
+			expect(kire.setsudan).toBe(true)
+			local tsujo = at(migi, MIKATA, point)
+			expect(tsujo.michi).toBe("Suigen-FumaHonjin")
+			expect(tsujo.kubun).toBe("Zensen")
+			expect(tsujo.setsudan).toBe(false)
+		end
+		-- 中腹を取る前は本陣の中も切断で、取ると通常に変わる
+		local mae = zuOf({ Fumoto = MIKATA })
+		expect(HeitanSetsudan.hanteiAt(mae, MIKATA, 50, -729).kubun).toBe("Oku")
+		expect(HeitanSetsudan.hanteiAt(mae, MIKATA, 50, -729).setsudan).toBe(true)
+	end
+)
+
+test(
+	"占領の前後で交差拠点が中腹から本陣へ移り、敵も陣営を反転して同じ（門前・伊賀の本陣）",
+	function()
+		kosaEnKensa({ Fumoto = MIKATA }, MIKATA, "Chufuku", { ["Fumoto-Chufuku"] = true })
+		kosaEnKensa({ Chikurin = TEKI }, TEKI, "Monzen", { ["Monzen-Chikurin"] = true })
+		kosaEnKensa({ Kawabe = TEKI }, TEKI, "Monzen", { ["Monzen-Kawabe"] = true })
+		-- 伊賀の本陣は道が 1 本だけなので、越えた側の道が無い
+		kosaEnKensa({ Chikurin = TEKI, Monzen = TEKI }, TEKI, "IgaHonjin", { ["IgaHonjin-Monzen"] = true })
+	end
+)
