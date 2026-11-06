@@ -1561,6 +1561,8 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?)
 		return
 	end
 	if not aiEnabled then
+		-- 明けたのけぞりは Hanno.busy で消える。止めている間も消して、のけぞりの姿のまま残さない（#88）
+		Hanno.busy(enemy.body, now)
 		if not enemy.body.state then
 			tomaru(enemy)
 		end
@@ -3602,7 +3604,7 @@ function EnemyService.start()
 		"SetEnemyAI",
 		"<true|false>",
 		"体（両軍の下忍の個体と窓口で出した敵）が動くか（敵軍の体はプレイヤーに近づいて攻撃するか、部隊の下忍の個体は"
-			.. "部隊について歩くか）を切り替える。止めてもその場で攻撃の反応（吹き飛び・ダウン）と毒は進む（確認用）",
+			.. "部隊について歩くか）を切り替える。止めてもその場で攻撃の反応（のけぞり・吹き飛び・ダウン）と毒は進む（確認用）",
 		function(value)
 			aiEnabled = value == true or value == "true"
 			if not aiEnabled then
