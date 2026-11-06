@@ -1059,6 +1059,9 @@ export type KusariDef = {
 	-- 回る速さ（回/秒）と、Mawashi は判定の前の、Harai は薙ぎ始める前のこの秒数だけ頭の上で回して見せる
 	Kaiten: number?,
 	Tame: number?,
+	-- true なら、分銅を出している間、分銅と鎖に炎をまとわせる（カルマの無双だけ。#108 の追加要件 2026-11-06。見た目だけで判定は変えない。
+	-- 描くのは KusariController）
+	Honoo: boolean?,
 }
 
 -- 上忍と首領の個体の戦い方。狙う相手を選んで間合いまで近づき、型を出す
@@ -5450,7 +5453,7 @@ local Config: Config = {
 					Taeru = true,
 					YochoNokoru = true,
 					MusouHatsudo = true,
-					Kusari = { Kind = "Mawashi", Hankei = 28, Kaiten = 3.64, Tame = 1.6, Modori = 0.4 },
+					Kusari = { Kind = "Mawashi", Hankei = 28, Kaiten = 3.64, Tame = 1.6, Modori = 0.4, Honoo = true },
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 28, Angle = 360, Height = 8 },

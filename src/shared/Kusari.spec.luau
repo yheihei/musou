@@ -159,3 +159,18 @@ test(
 		end
 	end
 )
+
+test(
+	"炎をまとうのはカルマの無双だけ（通常攻撃・C1・瞳術には出さない。#108 の追加要件 2026-11-06）",
+	function()
+		local found = {}
+		for _, kojin in Config.Kata.Kojin :: { [string]: { [string]: Config.KataDef } } do
+			for id, def in kojin do
+				if def.Kusari and def.Kusari.Honoo then
+					found[id] = true
+				end
+			end
+		end
+		expect(found).toEqual({ KarmaMusou = true })
+	end
+)
