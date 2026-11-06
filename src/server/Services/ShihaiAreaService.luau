@@ -31,6 +31,7 @@ local ButaiService = require(script.Parent.ButaiService)
 local HeitansenService = require(script.Parent.HeitansenService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
+local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local StageService = require(script.Parent.StageService)
 
 local ShihaiAreaService = {}
@@ -66,10 +67,15 @@ function ShihaiAreaService.setsudanZu(): HeitanSetsudan.Zu?
 	return zu
 end
 
--- 軍 gun の者が地点にいるときの判定（#101）。出撃していなければ nil
+-- 軍 gun の者が地点にいるときの判定（#101）。出撃していなければ nil。道の障壁を置いている間は、柵の内の帯も拠点の区分
+-- （PM判断 2026-11-06 13:45）
 function ShihaiAreaService.setsudanHanteiAt(gun: Gun.Gun, position: Butai.Point): HeitanSetsudan.Hantei?
 	local current = zu
-	return if current then HeitanSetsudan.hanteiAt(current, gun, position.x, position.z) else nil
+	if not current then
+		return nil
+	end
+	local saku = if MichiShohekiService.isActive() then Config.MichiShoheki.KyotenYoyu else nil
+	return HeitanSetsudan.hanteiAt(current, gun, position.x, position.z, saku)
 end
 
 -- 軍 gun の者が地点にいるとき、切断か（#101）

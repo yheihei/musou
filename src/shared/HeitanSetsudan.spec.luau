@@ -863,3 +863,103 @@ test("伊賀1と試験用ステージの配置は、出撃の直後に孤立し�
 		end
 	end
 end)
+
+-- 柵の内の帯（PM判断 2026-11-06 13:45）。拠点の範囲の外で柵（縁から KyotenYoyu 外）の内側、どの道の通れる幅にも入らない所は、その拠点の区分
+test(
+	"柵の内の帯は道の通れる幅の外だけ拠点の区分で、道の口・柵の外・障壁なしは今までどおり（両軍）",
+	function()
+		local saku = Config.MichiShoheki.KyotenYoyu
+		local haba = Config.MichiShoheki.MichiHaba / 2
+		expect(saku > 0).toBe(true)
+		-- 帯の点が道の通れる幅の外になるよう、道の半分の幅は拠点の半分の大きさ（20）以下
+		expect(haba <= SIZE / 2).toBe(true)
+		local zu = zuOf(retsu(), RETSU_MICHI)
+		local m, t = "Mikatagun", "Tekigun"
+		local soto = SIZE / 2 + saku / 2
+		local kado = haba + saku / 2
+		-- 交差拠点 E1（x = 400）の越えた側の縁の帯で、道の通れる幅の外。柵があれば交差拠点のまま通常、障壁なしは今までどおり越えた道
+		for _, z in { kado, -kado } do
+			local obi = HeitanSetsudan.hanteiAt(zu, m, 400 + soto, z, saku)
+			expect(obi.kyoten).toBe("E1")
+			expect(obi.kubun).toBe("Zensen")
+			expect(obi.setsudan).toBe(false)
+			expect(obi.michi).toBe(nil)
+			local nashi = hantei(zu, m, 400 + soto, z)
+			expect(nashi.michi).toBe("E1-E2")
+			expect(nashi.setsudan).toBe(true)
+			-- 上と下の縁の帯（道の通れる幅の外）と角も同じ
+			expect(HeitanSetsudan.hanteiAt(zu, m, 400, z / kado * soto, saku).kyoten).toBe("E1")
+			expect(HeitanSetsudan.hanteiAt(zu, m, 400 + soto, z / kado * soto, saku).kyoten).toBe("E1")
+		end
+		-- 道の口（越えた道の通れる幅の中）は今までどおり越えた道で切断、到達側の道の口は通常
+		local kuchi = HeitanSetsudan.hanteiAt(zu, m, 400 + soto, 0, saku)
+		expect(kuchi.michi).toBe("E1-E2")
+		expect(kuchi.setsudan).toBe(true)
+		local toutatsu = HeitanSetsudan.hanteiAt(zu, m, 400 - soto, 0, saku)
+		expect(toutatsu.michi).toBe("M-E1")
+		expect(toutatsu.setsudan).toBe(false)
+		-- 通れる幅のちょうど縁は道のまま、その外から帯
+		expect(HeitanSetsudan.hanteiAt(zu, m, 400 + soto, haba, saku).michi).toBe("E1-E2")
+		expect(HeitanSetsudan.hanteiAt(zu, m, 400 + soto, haba + 0.01, saku).kyoten).toBe("E1")
+		-- 柵の外は今までどおり
+		local sakuSoto = HeitanSetsudan.hanteiAt(zu, m, 400 + SIZE / 2 + saku + 0.01, kado, saku)
+		expect(sakuSoto.michi).toBe("E1-E2")
+		expect(sakuSoto.setsudan).toBe(true)
+		-- 未到達の拠点（前線の先の E2）の帯は、その区分のまま切断
+		local oku = HeitanSetsudan.hanteiAt(zu, m, 600 - soto, kado, saku)
+		expect(oku.kyoten).toBe("E2")
+		expect(oku.kubun).toBe("Oku")
+		expect(oku.setsudan).toBe(true)
+		-- 敵から見ると E1 は補給、M は交差拠点で、帯も同じ。前線の先の H の帯は切断
+		expect(HeitanSetsudan.hanteiAt(zu, t, 400 + soto, kado, saku).kubun).toBe("Hokyu")
+		local tekiOku = HeitanSetsudan.hanteiAt(zu, t, 200 - soto, kado, saku)
+		expect(tekiOku.kyoten).toBe("M")
+		expect(tekiOku.setsudan).toBe(false)
+		expect(tekiOku.kubun).toBe("Zensen")
+		local tekiH = HeitanSetsudan.hanteiAt(zu, t, soto, kado, saku)
+		expect(tekiH.kyoten).toBe("H")
+		expect(tekiH.setsudan).toBe(true)
+		-- 拠点の範囲の中は今までどおり
+		expect(HeitanSetsudan.hanteiAt(zu, m, 400, 0, saku).riyu).toBe(hantei(zu, m, 400).riyu)
+	end
+)
+
+test(
+	"柵の内の帯は道の一覧の順・拠点の一覧の順によらず、重なれば中心が近い拠点、同じ距離は ID の順",
+	function()
+		local saku = Config.MichiShoheki.KyotenYoyu
+		local function kurabe(maeTeigi: { Teigi }, maeMichi: { any }, atoTeigi: { Teigi }, atoMichi: { any })
+			local mae, ato = zuOf(maeTeigi, maeMichi), zuOf(atoTeigi, atoMichi)
+			for _, gun: any in { "Mikatagun", "Tekigun" } do
+				for x = -30, 830, 0.5 do
+					for _, z in { -21.5, -20.5, 0, 20.5, 21.5 } do
+						local a = HeitanSetsudan.hanteiAt(mae, gun, x, z, saku)
+						local b = HeitanSetsudan.hanteiAt(ato, gun, x, z, saku)
+						expect(a.setsudan).toBe(b.setsudan)
+						expect(a.kubun).toBe(b.kubun)
+						expect(a.michi).toBe(b.michi)
+						expect(a.kyoten).toBe(b.kyoten)
+					end
+				end
+			end
+		end
+		kurabe(retsu(), RETSU_MICHI, kaesu(retsu()), kaesu(RETSU_MICHI))
+		-- 帯の重なる 2 つの拠点（中心の間 43、帯は x 21〜22 で重なる）
+		local function futatsu(): { Teigi }
+			return {
+				{ id = "A", gun = "Mikatagun", honjin = true, x = 0 },
+				{ id = "B", gun = "Tekigun", honjin = true, x = SIZE + saku + 1 },
+			}
+		end
+		local michi = { { "A", "B" } }
+		local zu = zuOf(futatsu(), michi)
+		local gyaku = zuOf(kaesu(futatsu()), michi)
+		local z = Config.MichiShoheki.MichiHaba / 2 + 1
+		local naka = (SIZE + saku + 1) / 2
+		for _, item in { { x = naka, id = "A" }, { x = naka - 0.3, id = "A" }, { x = naka + 0.3, id = "B" } } do
+			expect(HeitanSetsudan.hanteiAt(zu, "Mikatagun", item.x, z, saku).kyoten).toBe(item.id)
+			expect(HeitanSetsudan.hanteiAt(gyaku, "Mikatagun", item.x, z, saku).kyoten).toBe(item.id)
+		end
+		kurabe(futatsu(), michi, kaesu(futatsu()), michi)
+	end
+)

@@ -596,3 +596,112 @@ test(
 		kosaEnKensa({ Chikurin = TEKI, Monzen = TEKI }, TEKI, "IgaHonjin", { ["IgaHonjin-Monzen"] = true })
 	end
 )
+
+-- 柵の内の帯（PM判断 2026-11-06 13:45）。道の障壁の柵は拠点の範囲の縁から KyotenYoyu 外（MichiShoheki の拠点の四角）
+local SAKU = Config.MichiShoheki.KyotenYoyu
+
+local function atSaku(zu: HeitanSetsudan.Zu, gun: any, x: number, z: number): HeitanSetsudan.Hantei
+	return HeitanSetsudan.hanteiAt(zu, gun, x, z, SAKU)
+end
+
+-- 地点がどれかの道の通れる幅の中か
+local function michiHabaNai(x: number, z: number): boolean
+	for _, item in Iga1Kari.HAICHI.tsunagari do
+		if michiKyori(item, x, z) <= Config.MichiShoheki.MichiHaba / 2 then
+			return true
+		end
+	end
+	return false
+end
+
+test(
+	"風魔の本陣の柵の内の帯。中腹から着いたら、南の x=40・北の x=45 の柵に触れて戻っても通常で、越えた道の口は切断",
+	function()
+		local zu = zuOf({ Fumoto = MIKATA, Chufuku = MIKATA })
+		local center = centerOf("FumaHonjin")
+		local half = sizeOf("FumaHonjin") / 2
+		-- DEV 2026-11-06 12:40 の再現（本物は x+3000）。南の柵 z -703 に触れて本陣の中 -712 へ戻る、北の柵 -817 に触れて -808 へ戻る
+		for _, item in { { x = 40, z1 = -703.2, z2 = -712 }, { x = 45, z1 = -816.8, z2 = -808 } } do
+			local step = if item.z2 < item.z1 then -0.1 else 0.1
+			for z = item.z1, item.z2, step do
+				local hantei = atSaku(zu, MIKATA, item.x, z)
+				expect(hantei.setsudan).toBe(false)
+				expect(hantei.kyoten).toBe("FumaHonjin")
+				expect(#HeitanSetsudan.modifiersOf(hantei.setsudan)).toBe(0)
+			end
+			-- 障壁なしの判定（今までの帯）は、越えた側の道の切断だった
+			expect(at(zu, MIKATA, { x = item.x, z = item.z1 }).setsudan).toBe(true)
+		end
+		-- 南北の柵沿い（帯の真ん中）を端から端まで。道の通れる幅の外は本陣の区分、中は今までどおり道（越えた水源・崖上は切断）
+		local obiKazu, kuchiKazu = 0, 0
+		for _, z in { center.z + half + SAKU / 2, center.z - half - SAKU / 2 } do
+			for x = center.x - half - SAKU, center.x + half + SAKU, 0.5 do
+				local hantei = atSaku(zu, MIKATA, x, z)
+				if michiHabaNai(x, z) then
+					kuchiKazu += 1
+					local mae = at(zu, MIKATA, { x = x, z = z })
+					expect(hantei.michi).toBe(mae.michi)
+					expect(hantei.setsudan).toBe(mae.setsudan)
+					expect(hantei.setsudan).toBe(hantei.michi ~= "Chufuku-FumaHonjin")
+				else
+					obiKazu += 1
+					expect(hantei.kyoten).toBe("FumaHonjin")
+					expect(hantei.kubun).toBe("Zensen")
+					expect(hantei.setsudan).toBe(false)
+				end
+			end
+		end
+		expect(obiKazu > 0).toBe(true)
+		expect(kuchiKazu > 0).toBe(true)
+		-- 柵の外は今までどおり（越えた道）
+		expect(atSaku(zu, MIKATA, 40, center.z + half + SAKU + 0.5).setsudan).toBe(true)
+	end
+)
+
+test(
+	"柵の内の帯は未到達なら切断のまま、占領の前後・両軍・道の一覧の順の反転で整合する",
+	function()
+		local center = centerOf("FumaHonjin")
+		local half = sizeOf("FumaHonjin") / 2
+		local minami = center.z + half + SAKU / 2
+		-- 中腹を取る前は本陣が前線の先で、帯も切断。取ると通常に変わる
+		local mae = zuOf({ Fumoto = MIKATA })
+		local ato = zuOf({ Fumoto = MIKATA, Chufuku = MIKATA })
+		expect(atSaku(mae, MIKATA, 40, minami).kubun).toBe("Oku")
+		expect(atSaku(mae, MIKATA, 40, minami).setsudan).toBe(true)
+		expect(atSaku(ato, MIKATA, 40, minami).setsudan).toBe(false)
+		-- 敵から見ると本陣は補給で、帯も補給
+		expect(atSaku(ato, TEKI, 40, minami).kubun).toBe("Hokyu")
+		-- 水源から着いても、到達した本陣の帯は通常
+		local migi = zuOf({ Kawakami = MIKATA, Suigen = MIKATA })
+		expect(atSaku(migi, MIKATA, 40, minami).setsudan).toBe(false)
+		-- 道の一覧の順の反転で同じ（どの拠点の帯も、格子の点すべて、両軍）
+		for _, senryo in
+			{ { Fumoto = MIKATA }, { Fumoto = MIKATA, Chufuku = MIKATA }, { Kawakami = MIKATA, Suigen = MIKATA } }
+		do
+			local zu = zuOf(senryo)
+			local gyaku = zuOf(senryo, nil, nil, nil, true)
+			for _, kyoten in Iga1Kari.HAICHI.kyoten do
+				local h = kyoten.size / 2 + SAKU / 2
+				for _, gun: any in { MIKATA, TEKI } do
+					for d = -h, h, 3 do
+						for _, point in
+							{
+								{ x = kyoten.x + d, z = kyoten.z + h },
+								{ x = kyoten.x + d, z = kyoten.z - h },
+								{ x = kyoten.x + h, z = kyoten.z + d },
+								{ x = kyoten.x - h, z = kyoten.z + d },
+							}
+						do
+							local a, b = atSaku(zu, gun, point.x, point.z), atSaku(gyaku, gun, point.x, point.z)
+							expect(a.setsudan).toBe(b.setsudan)
+							expect(a.kubun).toBe(b.kubun)
+							expect(a.michi).toBe(b.michi)
+							expect(a.kyoten).toBe(b.kyoten)
+						end
+					end
+				end
+			end
+		end
+	end
+)

@@ -23,6 +23,10 @@
 -- - 自軍の切れた兵糧庫が支配エリアの持ち主の地点（ShihaiArea.kyotenAt。ミニマップの円と 1.2 の決まりと同じ）は、道でも切断でない
 --   （PM判断 2026-11-05 20:08「判定と表示を一致」。半径は支配エリアのまま。範囲の外の道は切断）
 -- - 拠点の範囲の中なら、その拠点の区分。境目は拠点の範囲の縁
+-- - 柵の内の帯（PM判断 2026-11-06 13:45）。道の障壁を置いている間（hanteiAt に saku を渡す）、拠点の範囲の外で、柵（範囲の縁から
+--   saku 外。MichiShoheki の拠点の四角と同じ）の内側、かつどの道の通れる幅（MichiShoheki.MichiHaba）にも入らない所は、その拠点の
+--   区分（未到達の拠点なら切断のまま）。道の口・道の通れる幅の中・柵の外は下の道の決まりのまま。帯が重なれば中心が近い拠点、同じ距離は
+--   拠点の ID の順で決め、拠点の一覧の順によらない。障壁を置いていなければ帯は無い（今までどおり範囲の縁が境目）
 -- - 範囲の外なら、一番近い道の区分。旧案の「半径 120 の中で最寄りの拠点」と違い、道から決まるので道の途中に穴ができない。切断でないほかの道が
 --   その場所を通っていれば（道の通れる幅 MichiShoheki.MichiHaba の中か、一番近い道と同じ距離）、そちらを優先する。同じ距離は道の名前の順で
 --   決め、道の一覧の順によらない
@@ -127,6 +131,8 @@ type ZuGun = {
 	michi: { ZuMichiHantei },
 	-- 自軍の切れた兵糧庫の支配エリアの判定（拠点 ID から引く）
 	hogo: { [string]: Hantei },
+	-- 柵の内の帯の判定（拠点 ID から引く。区分は拠点の範囲の中と同じ）
+	obi: { [string]: Hantei },
 }
 
 -- 分類の図。占領かつながりが変わったら作り直す
@@ -352,9 +358,11 @@ function HeitanSetsudan.zuOf(kyotenList: { Kyoten }, michiList: { Michi }, heita
 		local kubunOf = kubunOfGun(kyotenList, kept, heitansen[gun], gun)
 		local hantei: { [string]: Hantei } = {}
 		local hogo: { [string]: Hantei } = {}
+		local obi: { [string]: Hantei } = {}
 		for _, kyoten in kyotenList do
 			local kubun = kubunOf[kyoten.id]
 			hantei[kyoten.id] = hanteiOf(kubun, kyoten.id, nil, KYOTEN_RIYU[kubun])
+			obi[kyoten.id] = hanteiOf(kubun, kyoten.id, nil, `{KYOTEN_RIYU[kubun]}（柵の内の帯）`)
 			if kubun == "Hyoroko" then
 				hogo[kyoten.id] = hanteiOf(kubun, nil, nil, `切れた兵糧庫 {kyoten.id} の支配エリアの中`)
 			end
@@ -363,7 +371,7 @@ function HeitanSetsudan.zuOf(kyotenList: { Kyoten }, michiList: { Michi }, heita
 		for index, michi in kept do
 			table.insert(michiHantei, michiHanteiOf(kubunOf, michi, zuMichi[index], gun))
 		end
-		zuGun[gun] = { kubunOf = kubunOf, kyoten = hantei, michi = michiHantei, hogo = hogo }
+		zuGun[gun] = { kubunOf = kubunOf, kyoten = hantei, michi = michiHantei, hogo = hogo, obi = obi }
 	end
 	return { kyoten = zuKyoten, michi = zuMichi, gun = zuGun, shihai = ShihaiArea.sourcesOf(shihaiKoho) }
 end
@@ -376,8 +384,48 @@ local function erabu(distance: number, hantei: Hantei, bestDistance: number, bes
 	return distance <= bestDistance + ONAJI_KYORI and (hantei.michi :: string) < (best.michi :: string)
 end
 
--- 軍 gun の者が地点 (x, z) にいるときの判定（上の決まり）
-function HeitanSetsudan.hanteiAt(zu: Zu, gun: Gun.Gun, x: number, z: number): Hantei
+-- 地点 (x, z) がどれかの道の通れる幅の中か（切断かどうかによらない）
+local function michiHabaNai(zu: Zu, x: number, z: number): boolean
+	local haba = Config.MichiShoheki.MichiHaba / 2
+	for _, michi in zu.michi do
+		if chikaiTenOf(michi, x, z) <= haba then
+			return true
+		end
+	end
+	return false
+end
+
+-- 地点 (x, z) がいる柵の内の帯の拠点（上の決まり）。帯に無いか、道の通れる幅の中なら nil
+local function obiKyotenOf(zu: Zu, x: number, z: number, saku: number): string?
+	local found: string? = nil
+	local foundDistance = math.huge
+	for _, kyoten in zu.kyoten do
+		if kyoten.sizeX <= 0 or kyoten.sizeZ <= 0 then
+			continue
+		end
+		local dx, dz = x - kyoten.x, z - kyoten.z
+		local localX = dx * kyoten.cos + dz * kyoten.sin
+		local localZ = dz * kyoten.cos - dx * kyoten.sin
+		if Mejirushi.insideBounds(localX, localZ, kyoten.sizeX + saku * 2, kyoten.sizeZ + saku * 2) then
+			local distance = dx * dx + dz * dz
+			if
+				found == nil
+				or distance < foundDistance - ONAJI_KYORI
+				or (distance <= foundDistance + ONAJI_KYORI and kyoten.id < (found :: string))
+			then
+				found, foundDistance = kyoten.id, distance
+			end
+		end
+	end
+	if found == nil or michiHabaNai(zu, x, z) then
+		return nil
+	end
+	return found
+end
+
+-- 軍 gun の者が地点 (x, z) にいるときの判定（上の決まり）。saku は道の障壁の柵の、拠点の範囲の縁からの距離
+-- （Config.MichiShoheki.KyotenYoyu）。障壁を置いていなければ省く（柵の内の帯を作らない）
+function HeitanSetsudan.hanteiAt(zu: Zu, gun: Gun.Gun, x: number, z: number, saku: number?): Hantei
 	local zuGun = zu.gun[gun]
 	-- 自軍の切れた兵糧庫の支配エリア（図と同じ持ち主の決まり）
 	local hogo: Hantei? = nil
@@ -402,6 +450,12 @@ function HeitanSetsudan.hanteiAt(zu: Zu, gun: Gun.Gun, x: number, z: number): Ha
 	end
 	if inside then
 		local hantei = zuGun.kyoten[inside]
+		return if hantei.setsudan and hogo then hogo else hantei
+	end
+	-- 柵の内の帯（道の口と道の通れる幅の中は除く）は、その拠点の区分
+	local obi = if saku and saku > 0 then obiKyotenOf(zu, x, z, saku) else nil
+	if obi then
+		local hantei = zuGun.obi[obi]
 		return if hantei.setsudan and hogo then hogo else hantei
 	end
 	if hogo then
