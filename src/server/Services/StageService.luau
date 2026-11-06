@@ -498,15 +498,16 @@ local function playersOf(current: Session, targets: { number }): { Player }
 	return players
 end
 
--- 勝ったときに、出撃して残っている全員にクリアを記録する。プレイヤーごとに新しく開放したステージを返す
+-- 勝ったときに、出撃して残っている全員にクリアを記録する。プレイヤーごとに新しく開放したステージと、
+-- 進行を読めていなくて新しく開放したかが未確認の人を返す（ProgressService.recordClear）
 local function recordClear(
 	current: Session,
 	participants: { Progress.Participant },
 	victory: boolean
-): { [Player]: { string } }
+): ({ [Player]: { string } }, { [Player]: boolean })
 	local players = playersOf(current, Progress.clearTargets(participants, victory))
 	if #players == 0 then
-		return {}
+		return {}, {}
 	end
 	return ProgressService.recordClear(players, current.stageId)
 end
@@ -542,7 +543,7 @@ function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason
 	local elapsed = if current.battleStartedAt then os.clock() - current.battleStartedAt else 0
 	current.elapsed = elapsed
 	local participants = participantsOf(current)
-	local newlyUnlocked = recordClear(current, participants, victory)
+	local newlyUnlocked, unlockedMikakunin = recordClear(current, participants, victory)
 	-- 巻物と熟練度は勝ち負けによらず、出撃して残っている全員に渡す
 	local remaining = playersOf(current, Progress.remaining(participants))
 	local awards = TokugiService.awardMakimono(remaining, victory)
@@ -565,6 +566,7 @@ function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason
 			seiatsusu = member:GetAttribute("Seiatsusu") :: number? or 0,
 			kyuensu = member:GetAttribute("Kyuensu") :: number? or 0,
 			newlyUnlocked = newlyUnlocked[member] or {},
+			unlockedMikakunin = unlockedMikakunin[member],
 			character = if award then award.characterId else PlayerService.getCharacterId(member),
 			makimono = if award then award.makimono else 0,
 			jukurendo = if jukurendo then jukurendo.jukurendo else {},

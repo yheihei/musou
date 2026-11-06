@@ -7,6 +7,7 @@
 --   読み込みに失敗したまま保存しても記録は消えない。保存データの形は M1 のまま（PlayerStore の履歴を持たない）
 -- - クリアを記録したらすぐ保存し、退室時とサーバーの終了時（BindToClose）にも保存する
 -- - 保存が全部失敗している間は、本人の Player の Attribute（Progress.MIHOZON_ATTRIBUTE）で本人の画面に伝える。全部書けたら消える
+-- - 保存済みの進行を読めていない間のクリアは、新しく開放したかが分からないので未確認として返す（リザルトで「新しく」と言わない）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,6 +34,9 @@ local store: PlayerStore.Store<Progress.Data, string> = PlayerStore.new({
 	end,
 	idempotent = true,
 })
+
+-- 窓口 SetShinkoMikakunin が作る、保存済みの進行を読めていない様子（クリアの記録の返す未確認だけ）。読み込みと保存そのものには触らない
+local kariMikakunin: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local changed = Instance.new("BindableEvent")
 -- プレイヤーの進行を読み終えたときと、読み終えた後に進行や保存の様子が変わったときに、プレイヤーで発火する
@@ -63,18 +67,29 @@ function ProgressService.isUnlocked(player: Player, stageId: string): boolean
 end
 
 -- 参加者全員に stageId のクリアを記録してすぐ保存する。読み終える前でも溜めて、読んだ進行と合わせて書く。
--- プレイヤーごとに新しく開放したステージ ID を返す（読み終える前と読めていない間は、新規の進行と比べた分）。入室していない人は入らない
-function ProgressService.recordClear(players: { Player }, stageId: string): { [Player]: { string } }
+-- プレイヤーごとに新しく開放したステージ ID を返す。入室していない人は入らない。
+-- 2つ目は、保存済みの進行を読めていない（読み終える前か、読み込みに失敗してまだ書けていない）ので、1つ目が新規の進行と比べた分で、
+-- 前から開放していたかが分からない人（リザルトで「新しく」と言わない。#150 の PM判断 2026-11-06 07:33）
+function ProgressService.recordClear(
+	players: { Player },
+	stageId: string
+): ({ [Player]: { string } }, { [Player]: boolean })
 	local result: { [Player]: { string } } = {}
+	local mikakunin: { [Player]: boolean } = {}
 	for _, player in players do
 		local before = store.get(player)
+		-- 書く前に確かめる（メモリの保存先は change の中で書き終える）
+		local unknown = not store.isLoaded(player) or kariMikakunin[player] == true
 		local data, newly = Progress.recordClear(before, stageId)
 		-- 定義表に無いステージと試験用ステージは記録も保存もしない
 		if data == before or store.change(player, stageId) then
 			result[player] = newly
+			if unknown and data ~= before then
+				mikakunin[player] = true
+			end
 		end
 	end
-	return result
+	return result, mikakunin
 end
 
 local function registerDebugCommands()
@@ -92,12 +107,31 @@ local function registerDebugCommands()
 			if stage.shiken then
 				return `{stageId} は試験用ステージなので、{player.Name} のクリアを記録しなかった（勝利の処理と同じく進行に数えない）`
 			end
-			local newly = ProgressService.recordClear({ player }, stageId)[player]
+			local result, mikakunin = ProgressService.recordClear({ player }, stageId)
+			local newly = result[player]
 			if not newly then
 				return `{player.Name} の進行の記録が無い（入室していない）`
 			end
 			local opened = if #newly > 0 then table.concat(newly, "、") else "なし"
+			if mikakunin[player] then
+				return `{player.Name} の {stageId} のクリアを記録した（開放: {opened}。保存済みの進行を読めていないので、新しく開放したかは未確認）`
+			end
 			return `{player.Name} の {stageId} のクリアを記録した（新しく開放: {opened}）`
+		end
+	)
+	DebugCommand.register(
+		"SetShinkoMikakunin",
+		"<プレイヤー名> <on|off>",
+		"保存済みの進行を読めていない様子を、クリアの記録（RecordClear と勝利のリザルトの開放したステージ）にだけ作る（テストプレイの間だけ）。読み込みと保存そのものには触らない",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			if value ~= "on" and value ~= "off" then
+				error(`on か off で指定する（{tostring(value)}）`, 0)
+			end
+			kariMikakunin[player] = if value == "on" then true else nil
+			return if value == "on"
+				then `{player.Name} のクリアを、進行を読めていない間のクリアとして返す（保存はそのまま）`
+				else `{player.Name} のクリアの未確認の様子を止めた`
 		end
 	)
 	DebugCommand.register(

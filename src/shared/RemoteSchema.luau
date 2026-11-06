@@ -171,6 +171,8 @@ export type MemberResult = {
 	kyuensu: number,
 	-- このクリアで新しく開放したステージ
 	newlyUnlocked: { StageId },
+	-- true なら、保存済みの進行を読めていない間のクリアで、newlyUnlocked は新規の進行と比べた分（前から開放していたかは未確認。#150）
+	unlockedMikakunin: boolean?,
 	-- 決着したときに使っていたキャラクター（巻物を渡したキャラクター）
 	character: CharacterId,
 	-- このステージで得た巻物の数

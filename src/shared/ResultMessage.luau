@@ -62,6 +62,15 @@ function ResultMessage.titleOf(title: string, unsaved: boolean): string
 	return if unsaved then `{title}（未保存）` else title
 end
 
+-- 開放したステージの欄の見出し。保存済みの進行を読めていない間のクリア（mikakunin）は、前から開放していたかが分からないので
+-- 「新しく」と言わず「（未確認）」を添える。保存できていなければ「（未保存）」を添える（#150 の PM判断 2026-11-06 07:33）
+function ResultMessage.unlockedTitleOf(mikakunin: boolean, unsaved: boolean): string
+	if mikakunin then
+		return if unsaved then "開放したステージ（未保存）" else "開放したステージ（未確認）"
+	end
+	return ResultMessage.titleOf("新しく開放したステージ", unsaved)
+end
+
 -- 上がった熟練度の文（「武勇の熟練度　+12（撃破数 120）」）。表に無い系統は ID のまま書き、数を省く
 function ResultMessage.jukurendoOf(keito: string, gain: number, count: number): string
 	local name = Jukurendo.names[keito] or keito
@@ -130,6 +139,7 @@ local function isMemberResult(value: unknown): boolean
 		and type(member.seiatsusu) == "number"
 		and type(member.kyuensu) == "number"
 		and isStringList(member.newlyUnlocked)
+		and (member.unlockedMikakunin == nil or type(member.unlockedMikakunin) == "boolean")
 		and type(member.character) == "string"
 		and type(member.makimono) == "number"
 		and isNumberMap(member.jukurendo)

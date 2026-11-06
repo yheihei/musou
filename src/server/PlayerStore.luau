@@ -14,8 +14,10 @@
 --   サーバーがある間 Config.PlayerStore.KakinaoshiMachi 秒ごとに書き直す。未保存は溜めた変更を全部書けたときだけ消す。
 --   閉じるときは TojiruMachi 秒まで待ち、書けなかった分は警告を残して失われる。DataStore が戻らないままサーバーが閉じたときの変更は守れない
 --   （#150 の PM判断 2026-11-05 17:45、20:08）
--- - UpdateAsync が書き終えた後にエラーを返しても、書けたかどうかに関わらず同じ変更は一度だけ入る（書いた入室と件数の短い履歴を
---   保存データに持つ。ReplicatedStorage.Shared.HozonRireki）。2回当てても変わらない記録（Spec の idempotent）は履歴を持たず、保存の形を変えない
+-- - UpdateAsync が書き終えた後にエラーを返しても、やり直しで同じ変更は一度だけ入る（書いた入室と件数の短い履歴を
+--   保存データに持つ。ReplicatedStorage.Shared.HozonRireki）。ただし、やり直すまでに同じ鍵へ別の入室が Config.PlayerStore.RirekiKensu 件以上
+--   書くか、履歴を知らない前の版のサーバーが書くと、もう一度入る（防げない。PlayerStoreGenkai.spec.luau）。
+--   2回当てても変わらない記録（Spec の idempotent）は履歴を持たず、保存の形を変えない
 -- - Studio では本番と別の DataStore（名前の後ろに Studio を付ける）に保存する
 -- - Studio で DataStore が使えないとき（公開前のプレースや、API サービスへのアクセスを許していないとき）は、
 --   警告を出してサーバーのメモリにだけ保存する。サーバーを閉じると消える。確かめるための読み（Probe）はこのために Studio でだけ行い、

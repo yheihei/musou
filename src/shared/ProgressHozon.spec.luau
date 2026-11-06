@@ -445,3 +445,83 @@ test("未保存の様子が出撃前の画面につながっている（#150）"
 	expect(string.find(section, "Progress.MIHOZON_ATTRIBUTE", 1, true) ~= nil).toBe(true)
 	expect(string.find(section, "Progress.HOZON_SHIPPAI_TEXT", 1, true) ~= nil).toBe(true)
 end)
+
+test(
+	"読み込みに失敗したままのクリアは、前から開放していたステージも新しく開放と出すので、未確認として返す（#150）",
+	function()
+		local world, service = newWorld(savedOf({ IGA1 }))
+		local player = newPlayer()
+		world.failReads = 3
+		world.added.fire(player)
+		world.clock.advance(ZENSHIPPAI)
+		expect(service.isLoaded(player)).toBe(false)
+		local newly, mikakunin = service.recordClear({ player }, IGA1)
+		-- 再現: 保存済みの進行では Iga2 は開放済みだが、新規の進行と比べるので新しく開放に入る
+		expect(newly[player]).toEqual({ IGA2 })
+		expect(has(world.saved.unlocked, IGA2)).toBe(true)
+		expect(mikakunin[player]).toBe(true)
+		-- 書けたら読めた扱いになり、その後のクリアは未確認にしない
+		world.clock.advance(0.1)
+		expect(service.isLoaded(player)).toBe(true)
+		local _, after = service.recordClear({ player }, KOGA1)
+		expect(after[player]).toBe(nil)
+	end
+)
+
+test(
+	"読み終える前のクリアも未確認として返し、読めた後のクリアは未確認にしない（#150）",
+	function()
+		do
+			local world, service = newWorld(savedOf({ IGA1 }))
+			local player = newPlayer()
+			world.hang = true
+			world.added.fire(player)
+			world.clock.advance(1)
+			expect(service.isReady(player)).toBe(false)
+			local newly, mikakunin = service.recordClear({ player }, IGA1)
+			expect(newly[player]).toEqual({ IGA2 })
+			expect(mikakunin[player]).toBe(true)
+		end
+		do
+			local world, service = newWorld(savedOf({ KOGA1 }))
+			local player = newPlayer()
+			world.added.fire(player)
+			world.clock.advance(0.2)
+			local newly, mikakunin = service.recordClear({ player }, IGA1)
+			expect(newly[player]).toEqual({ IGA2 })
+			expect(mikakunin[player]).toBe(nil)
+			-- 試験用ステージは記録しないので未確認も付けない
+			local _, shiken = service.recordClear({ player }, "Shiken")
+			expect(shiken[player]).toBe(nil)
+		end
+	end
+)
+
+test("窓口: SetShinkoMikakunin は未確認の様子だけを作り、保存は変えない（#150）", function()
+	local world, service = newWorld(savedOf({}))
+	local player = newPlayer()
+	world.added.fire(player)
+	world.clock.advance(0.2)
+	expect(world.commands.SetShinkoMikakunin(player, "on")).toBe(
+		"A のクリアを、進行を読めていない間のクリアとして返す（保存はそのまま）"
+	)
+	expect(world.commands.RecordClear(player, IGA1)).toBe(
+		"A の Iga1 のクリアを記録した（開放: Iga2。保存済みの進行を読めていないので、新しく開放したかは未確認）"
+	)
+	world.clock.advance(0.1)
+	expect(service.isLoaded(player)).toBe(true)
+	expect(has(world.saved.cleared, IGA1)).toBe(true)
+	expect(world.commands.SetShinkoMikakunin(player, "off")).toBe("A のクリアの未確認の様子を止めた")
+	expect(world.commands.RecordClear(player, IGA1)).toBe(
+		"A の Iga1 のクリアを記録した（新しく開放: なし）"
+	)
+	expect(select(2, service.recordClear({ player }, KOGA1))[player]).toBe(nil)
+end)
+
+test("未確認の様子がリザルトの見出しにつながっている（#150）", function()
+	local stage = testkit.readFile("src/server/Services/StageService.luau") :: string
+	expect(string.find(stage, "unlockedMikakunin = unlockedMikakunin[member]", 1, true) ~= nil).toBe(true)
+	local result = testkit.readFile("src/client/Controllers/ResultController.luau") :: string
+	expect(string.find(result, "member.unlockedMikakunin == true", 1, true) ~= nil).toBe(true)
+	expect(string.find(result, "ResultMessage.unlockedTitleOf(", 1, true) ~= nil).toBe(true)
+end)

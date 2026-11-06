@@ -9,6 +9,7 @@
 -- - 後ろの画面は幕で暗くする。本人が開放したステージが無ければ、開放したステージの欄は出さない
 -- - 得た巻物は、決着したときに使っていたキャラクターと数を出す。0 本でも出す
 -- - 保存が全部失敗している記録（TokugiState・JukurendoState の unsaved）は、欄の見出しに「（未保存）」を添える。書けたら消える
+-- - 進行を読めていない間のクリア（MemberResult の unlockedMikakunin）は、開放したステージの見出しで「新しく」と言わず「（未確認）」を添える（#150）
 -- - 熟練度は系統ごと（Jukurendo.keitoList の順）に、上がった分と上げた戦い方の数を出す。上がらなかった系統も +0 で出す
 -- - 新しく覚えた秘計が無ければ、その欄は出さない
 -- - リーダーには、勝利なら「もう一度挑む」と「ロビーへ戻る」、敗北なら「ロビーへ戻る」だけのボタン（ResultMessage.buttonsOf。
@@ -45,7 +46,6 @@ local ResultController = {}
 -- 得た巻物と熟練度の欄の見出し
 local MAKIMONO_TITLE = "得た巻物"
 local JUKURENDO_TITLE = "秘計の熟練度"
-local UNLOCKED_TITLE = "新しく開放したステージ"
 
 -- パネルの幅と内側の余白、行の高さ（熟練度は小さい文字の詰めた行）、ボタンの大きさと間隔（ピクセル）
 local PANEL_WIDTH = 520
@@ -86,7 +86,7 @@ type Gui = {
 	-- 撃破数の行を入れる Frame
 	members: Frame,
 	-- 得た巻物の欄の見出しと、行を入れる Frame
-	-- 新しく開放したステージの欄の見出し（進行を保存できていなければ「（未保存）」を添える。#150）
+	-- 開放したステージの欄の見出し（ResultMessage.unlockedTitleOf。未確認と未保存を添える。#150）
 	unlockedTitle: TextLabel,
 	makimonoTitle: TextLabel,
 	makimonoList: Frame,
@@ -215,7 +215,7 @@ local function buildGui(): Gui
 	local makimono, makimonoList = section("Makimono", MAKIMONO_TITLE, 5)
 	local jukurendo, jukurendoList = section("Jukurendo", JUKURENDO_TITLE, 6)
 	local learned, learnedList = section("NewlyLearned", "新しく覚えた秘計", 7)
-	local unlocked, unlockedList = section("NewlyUnlocked", UNLOCKED_TITLE, 8)
+	local unlocked, unlockedList = section("NewlyUnlocked", ResultMessage.unlockedTitleOf(false, false), 8)
 	-- 撃破数の行の名前と頭をそろえる
 	for _, list in { makimonoList, jukurendoList, learnedList, unlockedList } do
 		Ui.create("UIPadding", { PaddingLeft = UDim.new(0, 10), Parent = list })
@@ -454,6 +454,9 @@ local function learnedRow(index: number, hikeiId: string): TextLabel
 	})
 end
 
+-- 受けた結果の、本人の開放したステージが進行を読めていない間のクリアか（見出しの「（未確認）」）
+local unlockedMikakunin = false
+
 -- 結果を画面に書く。得た巻物・熟練度・覚えた秘計・開放したステージは本人の分だけ出す
 local function fill(gui: Gui, received: RemoteSchema.StageResult)
 	gui.headline.Text = ResultMessage.headline(received.victory)
@@ -468,11 +471,13 @@ local function fill(gui: Gui, received: RemoteSchema.StageResult)
 	local myId = Players.LocalPlayer.UserId
 	local unlocked: { string } = {}
 	local learned: { string } = {}
+	unlockedMikakunin = false
 	for index, member in received.members do
 		local isMe = member.userId == myId
 		memberRow(index, member, isMe).Parent = gui.members
 		if isMe then
 			unlocked = member.newlyUnlocked
+			unlockedMikakunin = member.unlockedMikakunin == true
 			learned = member.newlyLearned
 			makimonoRow(member).Parent = gui.makimonoList
 			for _, row in jukurendoRows(member) do
@@ -496,8 +501,10 @@ local function paintMihozon(gui: Gui)
 	local jukurendo = JukurendoClient.get()
 	gui.makimonoTitle.Text = ResultMessage.titleOf(MAKIMONO_TITLE, tokugi ~= nil and tokugi.unsaved)
 	gui.jukurendoTitle.Text = ResultMessage.titleOf(JUKURENDO_TITLE, jukurendo ~= nil and jukurendo.unsaved)
-	gui.unlockedTitle.Text =
-		ResultMessage.titleOf(UNLOCKED_TITLE, Players.LocalPlayer:GetAttribute(Progress.MIHOZON_ATTRIBUTE) == true)
+	gui.unlockedTitle.Text = ResultMessage.unlockedTitleOf(
+		unlockedMikakunin,
+		Players.LocalPlayer:GetAttribute(Progress.MIHOZON_ATTRIBUTE) == true
+	)
 end
 
 function ResultController.start()
@@ -657,6 +664,7 @@ function ResultController.start()
 		local received = value :: RemoteSchema.StageResult
 		result = received
 		fill(gui, received)
+		paintMihozon(gui)
 		shown = {}
 		for _, id in ResultMessage.buttonsOf(received.victory) do
 			table.insert(shown, buttonOf[id])

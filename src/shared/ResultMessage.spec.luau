@@ -125,6 +125,26 @@ test("保存できていない記録の欄の見出しに、未保存を添え�
 end)
 
 test(
+	"進行を読めていない間のクリアは「新しく」と言わず未確認にし、未保存ならそちらを出す（#150）",
+	function()
+		expect(ResultMessage.unlockedTitleOf(false, false)).toBe("新しく開放したステージ")
+		expect(ResultMessage.unlockedTitleOf(false, true)).toBe("新しく開放したステージ（未保存）")
+		expect(ResultMessage.unlockedTitleOf(true, false)).toBe("開放したステージ（未確認）")
+		expect(ResultMessage.unlockedTitleOf(true, true)).toBe("開放したステージ（未保存）")
+	end
+)
+
+test("開放したステージの未確認の印は、無いか真偽だけを受け付ける（#150）", function()
+	local mikakunin = result()
+	mikakunin.members[1].unlockedMikakunin = true
+	expect(ResultMessage.isResult(mikakunin)).toBe(true)
+	mikakunin.members[1].unlockedMikakunin = false
+	expect(ResultMessage.isResult(mikakunin)).toBe(true)
+	mikakunin.members[1].unlockedMikakunin = "yes"
+	expect(ResultMessage.isResult(mikakunin)).toBe(false)
+end)
+
+test(
 	"上がった熟練度は系統の名前と数、上げた戦い方の数で書き、表に無い系統は ID のまま数を省く",
 	function()
 		expect(ResultMessage.jukurendoOf("Buyu", 12, 120)).toBe("武勇の熟練度　+12（撃破数 120）")
