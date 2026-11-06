@@ -23,7 +23,9 @@
 --   登録の後なら件数更新の前後どちらでも保留が残り、次の入室に要確認が出る。本体は保留の分を足さない
 -- - 上限（案の値。採るときは Config.PlayerStore に置く）: 1 人の鍵で、解決していない保留 16 件、その変更 2000 件、
 --   解決済みも含めた全体 100 件。超えると登録せず確認中のまま本体を進めない（当ても捨てもしない。閉じれば失われる）
--- - 長期未解決: 寿命で消さず、自動で当ても捨てもしない。ichiran が登録から長い（例 21 日）ものを数える
+-- - 解決済みは消さないので全体 100 件はいつか埋まり、その後はこの人の判じられない入室がずっと止まる。変更の多い保留は
+--   100 件の前に 1 鍵の 4,194,304 文字（https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits）に当たる
+-- - 長期未解決: 寿命で消さず、自動で当ても捨てもしない。ichiran が登録から長い（例 21 日）ものと、版が消えたかもしれないものを数える
 --
 -- 解決（運営が記録を照合して決める。プレイヤーには選ばせない）。保留は消さず、決定と結果を足していく。どの段も何度流してもよい
 -- 1. kettei: 当てる/当てないと照合の根拠を書く。根拠が空なら書かない。決まっていれば変えない（食い違いは mujun）。当てないなら解決済み
@@ -33,8 +35,23 @@
 -- 4. kanryo: 付与の後に見た本体の履歴に kid があるときだけ解決済みにする（結果と、付与が入った系列を残す）
 -- 外してから付与しないので「外した後で付与に失敗」の欠落は起きない。付与の印は付与と同じ書き込みで本体に入るので、
 -- 「付与の後で解決の記録が失敗」しても、やり直しは印を見て重ねない
+--
+-- 照合（本体の鍵の版の履歴。PM判断 2026-11-06 15:45。公式資料 2026-11-06 確認）
+-- - 版は SetAsync・UpdateAsync・IncrementAsync で作られるが、鍵ごとに各 UTC 時の最初の書込が前の値を版に残し、同じ時の後の書込は
+--   今の値を上書きする（https://create.roblox.com/docs/cloud-services/data-stores/versioning-listing-and-caching）。
+--   残るのは各時の最後の値だけ。版は上書きされてから 30 日で消え、最新は消えない（同じ頁）
+-- - 証拠は中身で読む（版の時刻は使わない）。不確かな試みが書けていれば、その番号は saigo.s + 1 以下で、落ちるまで履歴に残る
+--   - kaita: 同じ系列の版に、この入室の項が made 以上で、番号が saigo.s + 1 以下（大きいのは判じた後の件数更新で、当てていない）
+--   - kaitenai: 同じ系列の版で、番号が saigo.s より大きく、落ちた番号が mita.s 以下なのに、この入室の項が kara より先に無い
+--   - どちらも無い（同じ時に RirekiKensu 件以上が続いた、30 日を過ぎた、jun の無い記録、試みの間に系列が変わった）は nashi。
+--     証拠が無いことを書けていない証拠にしない（当ても捨てもせず要確認のまま）。食い違えば mujun で止める
+-- - 付与（kid）は、入った証拠だけ版で読める（kid の項がある版を kanryo に渡す）。入っていない証拠は読まず、再付与の道は作らない
 
 local HozonKakunin = {}
+
+-- 版が上書きされてから消えるまでの秒（公式: versioned backups expire 30 days after a new write overwrites them）。
+-- 最も早い上書きは試みの次の UTC 時なので、試みから HOJI 秒の間は、残った証拠の版は消えていない
+HozonKakunin.HOJI = 30 * 24 * 60 * 60
 
 -- 本体の記録に足す項目。rireki の各入室に番号 s を足し、記録ごとの系列と番号と、落ちた番号の最大を jun に持つ
 HozonKakunin.RIREKI = "rireki"
@@ -97,6 +114,10 @@ export type Kettei = {
 -- 解決の結果。ateta は付与が本体に入ったのを見た（jun はそのとき見た系列）、atenai は当てないと決めた
 export type Kekka = { kind: "ateta" | "atenai", dare: string, toki: number, jun: Jun? }
 
+-- 照合の手がかり（保留と一緒に書く）。mita は最初の不確かな書込の変換の関数で見た系列、saigo は最後のそれ、
+-- hajime は最初の不確かな書込の時刻（秒）。c990db4・51e82e0 の形の保留には無い
+export type Tegakari = { mita: Jun?, saigo: Jun?, hajime: number? }
+
 -- 保留の鍵の 1 件。(kara, made] の変更を当てずに残した。解決しても消さない
 export type Horyu = {
 	hid: string,
@@ -108,9 +129,17 @@ export type Horyu = {
 	-- 登録した時刻（秒）
 	toki: number,
 	joutai: "mikaiketsu" | "kettei" | "kaiketsu",
+	tegakari: Tegakari?,
 	kettei: Kettei?,
 	kekka: Kekka?,
 }
+
+-- 本体の鍵の 1 版（ListVersionsAsync の版の番号と、GetVersionAsync で読んだ値）
+export type Han = { version: string, value: any }
+
+-- 版の履歴の照合の結果。kaita 書けていた / kaitenai 書けていない / bubun 一部だけ書けていた / mujun 版どうしが食い違う /
+-- nashi 証拠が無い。version は根拠の版
+export type Shogo = { kind: "kaita" | "kaitenai" | "bubun" | "mujun" | "nashi", version: string? }
 
 -- 1 人の保留の鍵の上限。kensu・henko は解決していない保留の件数と変更の数、zentai は解決済みも含めた件数
 export type Jougen = { kensu: number, henko: number, zentai: number }
@@ -259,7 +288,8 @@ function HozonKakunin.horyuWoTsukuru(
 	made: number,
 	riyu: Riyu,
 	henko: { any },
-	toki: number
+	toki: number,
+	tegakari: Tegakari?
 ): Horyu
 	return {
 		hid = HozonKakunin.hidOf(id, kara),
@@ -270,6 +300,7 @@ function HozonKakunin.horyuWoTsukuru(
 		henko = henko,
 		toki = toki,
 		joutai = "mikaiketsu",
+		tegakari = tegakari,
 	}
 end
 
@@ -366,11 +397,16 @@ export type Ichiran = {
 	horyuHenko: number,
 	-- 解決していない保留のうち、登録から nagabiki 秒以上たったもの（自動では何もしない）
 	nagabiki: number,
+	-- 解決していない保留のうち、版で照合できないかもしれないもの（手がかりが無いか、最初の試みから HOJI 秒以上）
+	kigire: number,
+	-- 全体の件数（解決済みも含む。上限の zentai と比べる）
+	zentai: number,
 }
 
 -- 保留の鍵の一覧（運営が照合する順を決めるため）。ima は今の時刻（秒）
 function HozonKakunin.ichiran(raw: unknown, ima: number, nagabiki: number): Ichiran
-	local result = { mikaiketsu = 0, kettei = 0, ateta = 0, atenai = 0, horyuHenko = 0, nagabiki = 0 }
+	local result =
+		{ mikaiketsu = 0, kettei = 0, ateta = 0, atenai = 0, horyuHenko = 0, nagabiki = 0, kigire = 0, zentai = 0 }
 	for _, item in HozonKakunin.readHoryu(raw) do
 		if item.joutai == "kaiketsu" then
 			local kekka = item.kekka
@@ -389,9 +425,74 @@ function HozonKakunin.ichiran(raw: unknown, ima: number, nagabiki: number): Ichi
 			if ima - item.toki >= nagabiki then
 				result.nagabiki += 1
 			end
+			local tegakari = item.tegakari
+			local hajime = if type(tegakari) == "table" then tegakari.hajime else nil
+			if type(hajime) ~= "number" or ima - hajime >= HozonKakunin.HOJI then
+				result.kigire += 1
+			end
 		end
+		result.zentai += 1
 	end
 	return result
+end
+
+-- 版の履歴から、保留の (kara, made] を当てた書込が本体に入ったかを照合する。han は ListVersionsAsync で見えた版
+-- （消えた版は無い）。手がかりが無いか、最初と最後の試みの系列が違えば nashi
+function HozonKakunin.shogo(item: Horyu, han: { Han }): Shogo
+	local tegakari = item.tegakari
+	local mita = if type(tegakari) == "table" then tegakari.mita else nil
+	local saigo = if type(tegakari) == "table" then tegakari.saigo else nil
+	if mita == nil or saigo == nil or mita.e ~= saigo.e then
+		return { kind = "nashi" }
+	end
+	local kaita: string?, bubun: string?, kaitenai: string? = nil, nil, nil
+	for _, v in han do
+		local jun = HozonKakunin.readJun(v.value)
+		if jun and jun.e == mita.e then
+			local mine: Entry? = nil
+			for _, entry in HozonKakunin.readRireki(v.value) do
+				if entry.id == item.id then
+					mine = entry
+				end
+			end
+			if mine and mine.n > item.kara then
+				if mine.s <= saigo.s + 1 then
+					if mine.n >= item.made then
+						kaita = kaita or v.version
+					else
+						bubun = bubun or v.version
+					end
+				end
+			elseif jun.s > saigo.s and jun.ochi <= mita.s then
+				kaitenai = kaitenai or v.version
+			end
+		end
+	end
+	local ari = kaita or bubun
+	if ari and kaitenai then
+		return { kind = "mujun", version = `{ari},{kaitenai}` }
+	end
+	if kaita then
+		return { kind = "kaita", version = kaita }
+	end
+	if bubun then
+		return { kind = "bubun", version = bubun }
+	end
+	if kaitenai then
+		return { kind = "kaitenai", version = kaitenai }
+	end
+	return { kind = "nashi" }
+end
+
+-- 照合の結果から決定の案（kettei に渡す種類と根拠）。書けていた・書けていないの証拠のときだけ。ほかは nil（人が決める）
+function HozonKakunin.kimeNoAn(shogo: Shogo): (("ateru" | "atenai")?, string?)
+	if shogo.kind == "kaita" then
+		return "atenai", `han:{shogo.version} kaita`
+	end
+	if shogo.kind == "kaitenai" then
+		return "ateru", `han:{shogo.version} kaitenai`
+	end
+	return nil, nil
 end
 
 -- 保留の変更を新しい記録に当てた量（本体とは別に見せ、照合に使う）。horyu は解決していない保留、ateta は解決で当てた保留
