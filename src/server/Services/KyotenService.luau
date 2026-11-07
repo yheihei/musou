@@ -672,6 +672,18 @@ function KyotenService.kyotenAt(position: Butai.Point): string?
 	return nil
 end
 
+-- 秘計の発動者がいる拠点の ID（兵糧庫・爆破罠の発動）。位置から kyotenAt で引き、引けなくても首領なら本陣にいるものとする
+-- （首領は本陣の範囲にとどまるので、縁へ寄せた位置が誤差で範囲の外に出ても本陣。秘計の判断の HikeiHandanService.kyotenAround
+-- と同じ見方。#133）。joninId は上忍か首領のキャラクター ID（プレイヤーは nil）
+function KyotenService.kyotenOfHatsudosha(position: Butai.Point, joninId: string?): string?
+	local id = KyotenService.kyotenAt(position)
+	if id or not joninId then
+		return id
+	end
+	local jonin = JoninService.get(joninId)
+	return if jonin and jonin.shuryo then jonin.kyoten else nil
+end
+
 -- 位置が拠点の範囲の中か。拠点が無ければ false
 function KyotenService.contains(id: string, position: Butai.Point): boolean
 	local entry = find(id)

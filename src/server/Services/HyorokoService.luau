@@ -111,7 +111,7 @@ function HyorokoService.isHyoroko(kyotenId: string): boolean
 end
 
 local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailure?)
-	local kyotenId = KyotenService.kyotenAt({ x = context.position.X, z = context.position.Z })
+	local kyotenId = KyotenService.kyotenOfHatsudosha({ x = context.position.X, z = context.position.Z }, context.jonin)
 	local kyoten = if kyotenId then KyotenService.get(kyotenId) else nil
 	local failure = Hikei.checkHyoroko(
 		if kyotenId and kyoten
