@@ -352,7 +352,8 @@ function ActionService.atenaoshi(player: Player)
 end
 
 -- 歩く速さだけを今の能力値に当て直す（行動の途中で能力値の補正が変わったとき。#101 の兵站切断）。歩きを止める行動の間は 0 のままで、
--- 行動が終わるときに applyLock が今の値を当てる
+-- 行動が終わるときに applyLock が今の値を当てる。決着の演出とイベントシーンの間も当てない。イベントシーンはクライアントが
+-- 歩く速さを 0 にして止めているので、サーバーが書くと凍結が解けて歩ける（#130。決着で兵站切断が解けたとき）
 function ActionService.refreshWalkSpeed(player: Player)
 	local humanoid = getHumanoid(player)
 	if not humanoid then
@@ -360,7 +361,8 @@ function ActionService.refreshWalkSpeed(player: Player)
 	end
 	local action = ActionService.current(player)
 	local lock = if action then LOCKS[action] else nil
-	if not (lock and lock.walk) and PartyService.getPhase() ~= "Ketchaku" then
+	local phase = PartyService.getPhase()
+	if not (lock and lock.walk) and phase ~= "Ketchaku" and phase ~= "EventScene" then
 		humanoid.WalkSpeed = PlayerService.getStats(player).WalkSpeed
 	end
 end
