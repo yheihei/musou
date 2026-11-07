@@ -94,12 +94,10 @@ local IWA_KUSA_COLORS = {
 local SEBAME_COLOR = Color3.fromRGB(118, 110, 100)
 -- 隣り合う部品のつなぎ目に隙間を見せないよう、長さに足す分（スタッド）
 local TSUGIME = 0.1
--- 岩壁と柵が突き当たる所（拠点の門の脇）では、片方の端の面が相手の面とほぼ同じ面に重なってちらつく（2026-11-07 の本人の報告。
--- 川上の門の脇）。端の位置だけを見た目のために動かす。岩壁の端は柵の面より TSUKIDASHI だけ拠点の側へ出し、柵の端は岩壁の中へ
--- HIKIKOMI だけ引く。引いた所は岩壁の部品の中なので、壁に隙間は空かない。端が別の種類の部品から SESSHOKU より近ければ突き当たり
+-- 壁の部品の端が別の部品の面に突き当たる所（拠点の門の脇・角、出撃地点の足場の角など）は、端の面が相手の面とほぼ同じ面に
+-- 重なってちらつく（2026-11-07 の本人の報告。川上の門の脇）。端の位置だけを見た目のために動かす（MichiShoheki.hashiChoseiOf）
 local TSUKIDASHI = 0.4
-local HIKIKOMI = 0.35
-local SESSHOKU = 0.3
+local HIKIKOMI = 0.6
 -- 壁を置く地面を探す光線の、床の上からの高さと長さ（スタッド）
 local RAY_UE = 500
 local RAY_NAGASA = 2000
@@ -235,36 +233,6 @@ local function nyuryokuOf(id: string): (MichiShoheki.Nyuryoku?, number)
 		yuka
 end
 
--- 点 (x, z) から壁の部品の体（長さ nagasa・厚み atsusa の四角）までの距離。中なら 0
-local function buhinKyori(q: MichiShoheki.KabeBuhin, x: number, z: number): number
-	local dx, dz = x - q.x, z - q.z
-	local u = math.abs(dx * q.ux + dz * q.uz) - q.nagasa / 2
-	local v = math.abs(-dx * q.uz + dz * q.ux) - q.atsusa / 2
-	return math.sqrt(math.max(u, 0) ^ 2 + math.max(v, 0) ^ 2)
-end
-
--- 部品の始めと終わりの端を、見た目のためにどれだけ延ばすか（負なら縮める）。別の種類の部品に突き当たる端だけ動かす
-local function hashiOf(item: MichiShoheki.KabeBuhin, list: { MichiShoheki.KabeBuhin }): (number, number)
-	local result = { 0, 0 }
-	for index, sign in { -1, 1 } do
-		local ex = item.x + sign * item.ux * item.nagasa / 2
-		local ez = item.z + sign * item.uz * item.nagasa / 2
-		for _, other in list do
-			if
-				other.kind == item.kind
-				or math.abs(other.x - ex) + math.abs(other.z - ez) > other.nagasa + other.atsusa
-			then
-				continue
-			end
-			if buhinKyori(other, ex, ez) < SESSHOKU then
-				result[index] = if item.kind == "Iwakabe" then TSUKIDASHI else -HIKIKOMI
-				break
-			end
-		end
-	end
-	return result[1], result[2]
-end
-
 local function newPart(name: string, size: Vector3, cframe: CFrame, parent: Instance, shape: Enum.PartType?): Part
 	local part = Instance.new("Part")
 	part.Name = name
@@ -303,10 +271,11 @@ local function placeKabe(hani: MichiShoheki.TsukoHani, folder: Folder, yuka: num
 		end
 	end
 	local list = MichiShoheki.kabeBuhinOf(hani)
-	for _, item in list do
+	local chosei = MichiShoheki.hashiChoseiOf(list, TSUKIDASHI, HIKIKOMI, TSUGIME)
+	for index, item in list do
 		local y = groundAt(item.x, item.z)
 		local along = Vector3.new(item.ux, 0, item.uz)
-		local hajime, owari = hashiOf(item, list)
+		local hajime, owari = chosei[index][1], chosei[index][2]
 		local length = item.nagasa + TSUGIME + hajime + owari
 		local shift = (owari - hajime) / 2
 		local x, z = item.x + item.ux * shift, item.z + item.uz * shift

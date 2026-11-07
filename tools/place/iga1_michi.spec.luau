@@ -1107,3 +1107,79 @@ test(
 		expect(ikisaki("Mikatagun", "Gakeshita").kyoten).toBe("Gakeue")
 	end
 )
+
+test(
+	"壁の部品の端を見た目のために動かすと、端の面がほかの部品の横の面と重ならず（ちらつかず）、壁に隙間が空かない",
+	function()
+		-- MichiShohekiService と同じ値（端を出す・引く長さと、つなぎ目に足す長さ）
+		local dashi, hiki, tsugime = 0.4, 0.6, 0.1
+		local buhin = MichiShoheki.kabeBuhinOf(hani)
+		local chosei = MichiShoheki.hashiChoseiOf(buhin, dashi, hiki, tsugime)
+		type Karada = { x: number, z: number, ux: number, uz: number, hu: number, hv: number }
+		local karada: { Karada } = {}
+		local ugoita = 0
+		for index, item in buhin do
+			local a, b = chosei[index][1], chosei[index][2]
+			if a ~= 0 or b ~= 0 then
+				ugoita += 1
+			end
+			local shift = (b - a) / 2
+			karada[index] = {
+				x = item.x + item.ux * shift,
+				z = item.z + item.uz * shift,
+				ux = item.ux,
+				uz = item.uz,
+				hu = (item.nagasa + tsugime + a + b) / 2,
+				hv = item.atsusa / 2,
+			}
+		end
+		expect(ugoita > 40).toBe(true)
+		local function inside(k: Karada, x: number, z: number, yoyu: number): boolean
+			local dx, dz = x - k.x, z - k.z
+			return math.abs(dx * k.ux + dz * k.uz) <= k.hu + yoyu and math.abs(-dx * k.uz + dz * k.ux) <= k.hv + yoyu
+		end
+		for index, k in karada do
+			for _, sign in { -1, 1 } do
+				local ex, ez = k.x + sign * k.ux * k.hu, k.z + sign * k.uz * k.hu
+				-- 端の面の真ん中が、ほぼ直角に交わる部品の横の面（端の面とほぼ平行な面）から 0.2 より近くない
+				for otherIndex, o in karada do
+					if otherIndex ~= index and math.abs(k.ux * o.ux + k.uz * o.uz) <= 0.3 then
+						local dx, dz = ex - o.x, ez - o.z
+						local u = math.abs(dx * o.ux + dz * o.uz) - o.hu
+						local v = math.abs(-dx * o.uz + dz * o.ux) - o.hv
+						if u <= 0 and math.abs(v) < 0.2 then
+							error(
+								`{buhin[index].kind}{buhin[index].bango} の端が {buhin[otherIndex].kind}{buhin[otherIndex].bango} の面と重なる`
+							)
+						end
+					end
+				end
+			end
+			-- 引いた端の、元の端までの間は、ほかの部品の体の中（隙間が空かない）
+			local item = buhin[index]
+			for e, sign in { -1, 1 } do
+				local d = chosei[index][e]
+				if d < 0 then
+					local motoX = item.x + sign * item.ux * (item.nagasa / 2)
+					local motoZ = item.z + sign * item.uz * (item.nagasa / 2)
+					for _, t in { 0.05, 0.5, 1 } do
+						for _, w in { -0.9, 0, 0.9 } do
+							local px = motoX - sign * item.ux * -d * t - item.uz * w * item.atsusa / 2
+							local pz = motoZ - sign * item.uz * -d * t + item.ux * w * item.atsusa / 2
+							local covered = false
+							for otherIndex, o in karada do
+								if otherIndex ~= index and inside(o, px, pz, 0.01) then
+									covered = true
+									break
+								end
+							end
+							if not covered then
+								error(`{item.kind}{item.bango} の引いた端に隙間 ({px}, {pz})`)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+)

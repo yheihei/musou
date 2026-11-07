@@ -2159,6 +2159,119 @@ function MichiShoheki.kabeBuhinOf(hani: TsukoHani, settei: BuhinSettei?): { Kabe
 	return result
 end
 
+-- 壁の部品の端の見た目の延ばし方（見た目だけ。当たり判定の形は kabeBuhinOf のまま扱う）。
+-- 部品の端が別の部品の横の面に突き当たる所（拠点の門の脇・角、足場の角）は、端の面が相手の面とほぼ同じ面に重なってちらつく。
+-- L 字に突き当たり合う 2 つは、片方の端を相手の面より dashi だけ前へ出し、もう片方の端を相手の中へ hiki だけ引く。引くのは、
+-- 引いた所が相手の部品の体にすっかり覆われるときだけ（覆われなければ、隙間を空けないよう前へ出す）。出すのは岩壁と柵なら岩壁、
+-- 同じ種類なら番号の小さいほう。T 字に突き当たるだけの端は相手の中へ dashi だけ出す。
+-- 動かした端がほかの部品の面の近くに残るなら、別の案（引く・倍だけ出す）を試す。tsugime は部品のつなぎ目に足す長さ。
+-- 返すのは部品ごとの { 始めの端, 終わりの端 } の延ばす長さ（負なら縮める）
+local HASHI_MEN = 0.15
+local HASHI_HEIKO = 0.9
+-- 動かした端の面と平行に近い面（向きの内積の絶対値がこれ以下）から、HASHI_HANARE より離す
+local HASHI_CHOKKAKU = 0.3
+local HASHI_HANARE = 0.25
+
+-- item の端（sign が -1 なら始め、1 なら終わり）から hiki だけ内の所が、other の体の中か
+local function hikeru(item: KabeBuhin, sign: number, other: KabeBuhin, hiki: number): boolean
+	local ex = item.x + sign * item.ux * item.nagasa / 2
+	local ez = item.z + sign * item.uz * item.nagasa / 2
+	for _, t in { 0, 0.5, 1 } do
+		for _, w in { -0.95, 0, 0.95 } do
+			local px = ex - sign * item.ux * hiki * t - item.uz * w * item.atsusa / 2
+			local pz = ez - sign * item.uz * hiki * t + item.ux * w * item.atsusa / 2
+			local dx, dz = px - other.x, pz - other.z
+			local u = math.abs(dx * other.ux + dz * other.uz) - other.nagasa / 2
+			local v = math.abs(-dx * other.uz + dz * other.ux) - other.atsusa / 2
+			if u > 0.01 or v > 0.01 then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+function MichiShoheki.hashiChoseiOf(list: { KabeBuhin }, dashi: number, hiki: number, tsugime: number): { { number } }
+	local tsukiatari: { { number? } } = {}
+	for index, item in list do
+		local ends: { number? } = {}
+		for e, sign in { -1, 1 } do
+			local ex = item.x + sign * item.ux * item.nagasa / 2
+			local ez = item.z + sign * item.uz * item.nagasa / 2
+			for otherIndex, other in list do
+				if
+					otherIndex == index
+					or math.abs(item.ux * other.ux + item.uz * other.uz) > HASHI_HEIKO
+					or math.abs(other.x - ex) + math.abs(other.z - ez) > other.nagasa + other.atsusa
+				then
+					continue
+				end
+				local dx, dz = ex - other.x, ez - other.z
+				local u = math.abs(dx * other.ux + dz * other.uz) - other.nagasa / 2
+				local v = math.abs(-dx * other.uz + dz * other.ux) - other.atsusa / 2
+				if u <= 0.1 and math.abs(v) < HASHI_MEN then
+					ends[e] = otherIndex
+					break
+				end
+			end
+		end
+		tsukiatari[index] = ends
+	end
+	-- 端を adj だけ延ばした（つなぎ目の tsugime の半分も足した）面が、ほぼ直角に交わる部品の横の面の近くに残るか
+	local function chikai(index: number, sign: number, adj: number): boolean
+		local item = list[index]
+		local ex = item.x + sign * item.ux * (item.nagasa / 2 + tsugime / 2 + adj)
+		local ez = item.z + sign * item.uz * (item.nagasa / 2 + tsugime / 2 + adj)
+		for otherIndex, other in list do
+			if
+				otherIndex == index
+				or math.abs(item.ux * other.ux + item.uz * other.uz) > HASHI_CHOKKAKU
+				or math.abs(other.x - ex) + math.abs(other.z - ez) > other.nagasa + other.atsusa + 1
+			then
+				continue
+			end
+			local dx, dz = ex - other.x, ez - other.z
+			local u = math.abs(dx * other.ux + dz * other.uz) - other.nagasa / 2
+			local v = math.abs(-dx * other.uz + dz * other.ux) - other.atsusa / 2
+			if u <= 0.5 and math.abs(v) < HASHI_HANARE then
+				return true
+			end
+		end
+		return false
+	end
+	local result: { { number } } = {}
+	for index, item in list do
+		local chosei = { 0, 0 }
+		for e = 1, 2 do
+			local otherIndex = tsukiatari[index][e]
+			if otherIndex then
+				local other = list[otherIndex]
+				local sign = if e == 1 then -1 else 1
+				local mutual = tsukiatari[otherIndex][1] == index or tsukiatari[otherIndex][2] == index
+				local dasu = true
+				if mutual then
+					dasu = if item.kind ~= other.kind then item.kind == "Iwakabe" else item.bango < other.bango
+				end
+				-- 決めた向きから試し、引くのは相手に覆われるときだけ。どの案もほかの面の近くに残るなら、決めた向きのまま
+				local an = if dasu then { dashi, -hiki, dashi * 2 } else { -hiki, dashi, dashi * 2 }
+				local kimeta = an[1]
+				if kimeta < 0 and not hikeru(item, sign, other, hiki) then
+					kimeta = dashi
+				end
+				for _, adj in an do
+					if (adj > 0 or hikeru(item, sign, other, -adj)) and not chikai(index, sign, adj) then
+						kimeta = adj
+						break
+					end
+				end
+				chosei[e] = kimeta
+			end
+		end
+		result[index] = chosei
+	end
+	return result
+end
+
 -- 落石地点の狭めの岩の、地面からの高さ（上は平ら。岩壁の一番高い部品の面より高い）。settei を省くと Config.luau の値
 function MichiShoheki.sebameTakasaOf(settei: BuhinSettei?): number
 	local s = settei or kiteiBuhinSettei()
