@@ -660,15 +660,15 @@ local function returnKotai(model: Model, riyu: ModoshiRiyu): boolean
 	local butaiId = EnemyService.butaiOf(model)
 	local hidan = EnemyService.hidanOf(model)
 	local butai = if butaiId then ButaiService.get(butaiId) else nil
-	local onajiGun = butai ~= nil and butai.gun == kotaiGun[butaiId :: string]
+	local tsukaiNaoshi = butai ~= nil and butai.gun ~= kotaiGun[butaiId :: string]
 	if not EnemyService.remove(model) then
 		return false
 	end
 	if butaiId and hidan > 0 then
-		if onajiGun then
-			ButaiService.addKosenFraction(butaiId, hidan)
-		else
+		if tsukaiNaoshi then
 			hikitsugiNashi += 1
+		else
+			ButaiService.addKosenFraction(butaiId, hidan)
 		end
 	end
 	modoshiBy[riyu] += 1
