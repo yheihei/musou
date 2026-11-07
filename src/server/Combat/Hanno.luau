@@ -787,6 +787,11 @@ local function onHeartbeat()
 			reacting[body] = nil
 			setState(body, nil)
 			release(body)
+			-- 上忍と首領は、起き上がりが明けたときと同じく倒れ始めた時刻を消す（残すと、次に倒れて起き上がるときに古い時刻から
+			-- 踏ん張る間を足す。#99）
+			if body.hirumi then
+				body.hirumiJotai = Hirumi.aketa(body.hirumiJotai, now)
+			end
 			warn(`Hanno: {body.model.Name} の反応を進められなかった: {err}`)
 		end
 	end
