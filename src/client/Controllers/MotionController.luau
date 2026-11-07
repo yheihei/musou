@@ -22,7 +22,8 @@
 --   （Motions.renzokuOf。区間は hold で残し、次の区間へ RENZOKU_FADE 秒で移る）。行動が変わるか倒れたら、残りの区間は流さない
 -- - 読み込んだトラックはモーションの ID ごとに使い回す。同じクリップ（同じ ID）の項目の行動が続くとき（刀の通常攻撃の
 --   1段目と2段目、刀セットのガードカウンターの後の1段目、ガードで受け直した硬直）は、同じ ID のもう1本のトラックで流し、
---   前の行動のトラックを重ねて止める（Motions.reusableTrackOf。1本のままだと前の行動の姿から重ねて移れず、次の区間の頭へ跳ぶ）
+--   前の行動のトラックを重ねて止める（Motions.reusableTrackOf。1本のままだと前の行動の姿から重ねて移れず、次の区間の頭へ跳ぶ）。
+--   間に別のクリップの行動を挟んでも、まだ重みを残して消えかけているトラックは使い回さない（C6 の直後のガードからの反撃。#56）
 -- - 倒れたら、その体のダウン（Down）のモーションを区間のとおり等速で流し、終わりの仰向けの姿で残す。倒れた後の行動の変化では
 --   流し直さない。ダウンの ID が 0 の体（今の R15 の体。倒れると関節が外れる）は何も流さない。骨の体の高さはサーバーの
 --   KaradaService が倒れたときに持ち上げる（#139 の PM判断 2026-10-29 17:45 の「既存のダウン素材を通す段階で限定対処」）
@@ -79,7 +80,12 @@ local function characterIdOf(character: Model): string
 	return Characters.DEFAULT_ID
 end
 
--- モーション content（Animation.AnimationId に入れる文字列）のトラック。前の行動のトラック previous でない、
+-- 止めたトラックが重みを残して消えかけている間か（止めたトラックも重みが 0 になるまで姿に混ざる）
+local function nokotteiru(track: AnimationTrack): boolean
+	return track.WeightCurrent > 1e-3
+end
+
+-- モーション content（Animation.AnimationId に入れる文字列）のトラック。前の行動のトラック previous でも消えかけでもない、
 -- 読み込んだトラックを使い回し（Motions.reusableTrackOf）、無ければもう1本読み込む
 local function trackOf(rig: Rig, content: string, previous: AnimationTrack?): AnimationTrack
 	local loaded = rig.tracks[content]
@@ -87,7 +93,7 @@ local function trackOf(rig: Rig, content: string, previous: AnimationTrack?): An
 		loaded = {}
 		rig.tracks[content] = loaded
 	end
-	local reusable = Motions.reusableTrackOf(loaded, previous)
+	local reusable = Motions.reusableTrackOf(loaded, previous, nokotteiru)
 	if reusable then
 		return reusable
 	end

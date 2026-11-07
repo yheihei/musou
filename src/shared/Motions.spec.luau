@@ -283,6 +283,29 @@ test(
 )
 
 test(
+	"消えかけのトラック（止めたが重みが残る）は使い回さず、手裏剣セットの C6 → ガード → 反撃は C6 と別のトラックで流す（#56）",
+	function()
+		local a, b, guard = {}, {}, {}
+		local kiekake: { [any]: boolean } = { [a] = true }
+		local function nokotteiru(track: any): boolean
+			return kiekake[track] == true
+		end
+		expect(Motions.reusableTrackOf({ a }, guard, nokotteiru)).toBe(nil)
+		expect(Motions.reusableTrackOf({ a, b }, guard, nokotteiru)).toBe(b)
+		expect(Motions.reusableTrackOf({ a, b }, b, nokotteiru)).toBe(nil)
+		-- 消えきったら使い回す
+		kiekake[a] = nil
+		expect(Motions.reusableTrackOf({ a, b }, guard, nokotteiru)).toBe(a)
+		-- C6 と反撃は同じクリップ（id200）で、間のガードは別のクリップ
+		local c6 = Motions.sourceForAction("Jin", "ChargeKogeki", 6) :: Motions.MeshySource
+		local counter = Motions.sourceForAction("Jin", "GuardCounter") :: Motions.MeshySource
+		local guardSource = Motions.sourceForAction("Jin", "Guard") :: Motions.MeshySource
+		expect(counter.clip).toBe(c6.clip)
+		expect(guardSource.clip ~= c6.clip).toBe(true)
+	end
+)
+
+test(
 	"同じクリップの項目の行動が続くとき（刀セットのガードカウンターの後の1段目、ガードで受け直した硬直）は、前の行動と別のトラックで流し、1つの ID に2本まで読み込む",
 	function()
 		-- 公開すると同じクリップの項目には同じ ID が入るので、クリップの番号を ID の代わりにして、MotionController の選び方をまねる
