@@ -373,6 +373,9 @@ end
 
 -- 部隊を外す前（ButaiService.setRemoveHook）。外す前の兵数で合わせてから、外し方に沿って帳簿から外す
 local function onRemoving(butai: Butai.Butai, mode: ButaiService.RemoveMode)
+	-- 待っていた増援なら、外し方（返却・敗走）と外す前の兵数で待ちを閉じる（#114 の PM判断 2026-10-27 13:51 の3）。帳簿が無いときも、
+	-- 後の処理が失敗したときも閉じるよう先に呼ぶ（閉じずに部隊が消えると、決着の打ち切りで残りの兵数 nokori が引けない。#181）
+	ZoenService.forget(butai.id, mode, butai.heisu)
 	local current = state
 	if not current then
 		return
@@ -380,8 +383,6 @@ local function onRemoving(butai: Butai.Butai, mode: ButaiService.RemoveMode)
 	-- 再編と再編中断で差し替えていた目的地と、方針の判断・着いた拠点を残さない（同じ部隊 ID で作り直す再編の部隊に、
 	-- 古い差し替えや前の部隊の判断を効かせない。陥落の敗走で先に帳簿から外した部隊も）
 	HoshinService.forgetButai(butai.id)
-	-- 待っていた増援なら、外し方（返却・敗走）と外す前の兵数で待ちを閉じる（#114 の PM判断 2026-10-27 13:51 の3）
-	ZoenService.forget(butai.id, mode, butai.heisu)
 	local gundan = Gundan.ofButai(current, butai.id)
 	if not gundan then
 		return
