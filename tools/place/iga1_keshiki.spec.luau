@@ -190,6 +190,28 @@ test("外に置く物は通れる範囲から離れ、中に置く物は壁ぎ�
 	end
 end)
 
+test("陣幕は道の岩壁の端の面の後ろへ回らない（門の脇でちらつかない）", function()
+	for _, m in list do
+		if m.kind ~= "Jinmaku" then
+			continue
+		end
+		-- 陣幕の両端（布の長さは len から両端 0.3 を引いた分）が、岩壁の部品の体の外
+		local ux, uz = -math.sin(m.yaw), math.cos(m.yaw)
+		for _, sign in { -1, 1 } do
+			local half = ((m.len :: number) - 0.6) / 2
+			local ex, ez = m.x + sign * ux * half, m.z + sign * uz * half
+			for _, q in ctx.kabe do
+				if q.kind == "Iwakabe" then
+					local dx, dz = ex - q.x, ez - q.z
+					local u = math.abs(dx * q.ux + dz * q.uz) - q.nagasa / 2
+					local v = math.abs(-dx * q.uz + dz * q.ux) - q.atsusa / 2
+					expect(u > 0 or v > -0.5).toBe(true)
+				end
+			end
+		end
+	end
+end)
+
 test("陣幕は拠点の柵の部品ごとに、柵の内の面に沿う", function()
 	local saku = 0
 	for _, piece in ctx.kabe do
@@ -207,9 +229,9 @@ test("陣幕は拠点の柵の部品ごとに、柵の内の面に沿う", funct
 			expect(m.kyoten ~= nil).toBe(true)
 		end
 	end
-	-- 門の脇の角ではみ出す短い部品には掛けない
+	-- 門の脇の角ではみ出す短い部品と、岩壁の端で切ると短くなりすぎる部品には掛けない
 	expect(jinmaku <= saku).toBe(true)
-	expect(jinmaku >= saku * 0.85).toBe(true)
+	expect(jinmaku >= saku * 0.8).toBe(true)
 	expect(jinmaku > 40).toBe(true)
 end)
 

@@ -94,6 +94,12 @@ local IWA_KUSA_COLORS = {
 local SEBAME_COLOR = Color3.fromRGB(118, 110, 100)
 -- 隣り合う部品のつなぎ目に隙間を見せないよう、長さに足す分（スタッド）
 local TSUGIME = 0.1
+-- 岩壁と柵が突き当たる所（拠点の門の脇）では、片方の端の面が相手の面とほぼ同じ面に重なってちらつく（2026-11-07 の本人の報告。
+-- 川上の門の脇）。端の位置だけを見た目のために動かす。岩壁の端は柵の面より TSUKIDASHI だけ拠点の側へ出し、柵の端は岩壁の中へ
+-- HIKIKOMI だけ引く。引いた所は岩壁の部品の中なので、壁に隙間は空かない。端が別の種類の部品から SESSHOKU より近ければ突き当たり
+local TSUKIDASHI = 0.4
+local HIKIKOMI = 0.35
+local SESSHOKU = 0.3
 -- 壁を置く地面を探す光線の、床の上からの高さと長さ（スタッド）
 local RAY_UE = 500
 local RAY_NAGASA = 2000
@@ -229,6 +235,36 @@ local function nyuryokuOf(id: string): (MichiShoheki.Nyuryoku?, number)
 		yuka
 end
 
+-- 点 (x, z) から壁の部品の体（長さ nagasa・厚み atsusa の四角）までの距離。中なら 0
+local function buhinKyori(q: MichiShoheki.KabeBuhin, x: number, z: number): number
+	local dx, dz = x - q.x, z - q.z
+	local u = math.abs(dx * q.ux + dz * q.uz) - q.nagasa / 2
+	local v = math.abs(-dx * q.uz + dz * q.ux) - q.atsusa / 2
+	return math.sqrt(math.max(u, 0) ^ 2 + math.max(v, 0) ^ 2)
+end
+
+-- 部品の始めと終わりの端を、見た目のためにどれだけ延ばすか（負なら縮める）。別の種類の部品に突き当たる端だけ動かす
+local function hashiOf(item: MichiShoheki.KabeBuhin, list: { MichiShoheki.KabeBuhin }): (number, number)
+	local result = { 0, 0 }
+	for index, sign in { -1, 1 } do
+		local ex = item.x + sign * item.ux * item.nagasa / 2
+		local ez = item.z + sign * item.uz * item.nagasa / 2
+		for _, other in list do
+			if
+				other.kind == item.kind
+				or math.abs(other.x - ex) + math.abs(other.z - ez) > other.nagasa + other.atsusa
+			then
+				continue
+			end
+			if buhinKyori(other, ex, ez) < SESSHOKU then
+				result[index] = if item.kind == "Iwakabe" then TSUKIDASHI else -HIKIKOMI
+				break
+			end
+		end
+	end
+	return result[1], result[2]
+end
+
 local function newPart(name: string, size: Vector3, cframe: CFrame, parent: Instance, shape: Enum.PartType?): Part
 	local part = Instance.new("Part")
 	part.Name = name
@@ -266,22 +302,27 @@ local function placeKabe(hani: MichiShoheki.TsukoHani, folder: Folder, yuka: num
 			nagasa[kabe.kind] += length
 		end
 	end
-	for _, item in MichiShoheki.kabeBuhinOf(hani) do
+	local list = MichiShoheki.kabeBuhinOf(hani)
+	for _, item in list do
 		local y = groundAt(item.x, item.z)
 		local along = Vector3.new(item.ux, 0, item.uz)
-		local center = Vector3.new(item.x, y - settei.Shizumi + (item.men + settei.Shizumi) / 2, item.z)
+		local hajime, owari = hashiOf(item, list)
+		local length = item.nagasa + TSUGIME + hajime + owari
+		local shift = (owari - hajime) / 2
+		local x, z = item.x + item.ux * shift, item.z + item.uz * shift
+		local center = Vector3.new(x, y - settei.Shizumi + (item.men + settei.Shizumi) / 2, z)
 		local name = `{item.kind}{item.bango}`
 		local part = newPart(
 			name,
-			Vector3.new(item.atsusa, item.men + settei.Shizumi, item.nagasa + TSUGIME),
+			Vector3.new(item.atsusa, item.men + settei.Shizumi, length),
 			CFrame.lookAt(center, center + along),
 			folder
 		)
 		-- 丸い頂。円柱の軸は部品の X の向きなので、X を壁の長さの向きに合わせ、軸を面の上の端の高さに置く
 		local cap = newPart(
 			`{name}Itadaki`,
-			Vector3.new(item.nagasa + TSUGIME, item.itadaki, item.itadaki),
-			CFrame.fromMatrix(Vector3.new(item.x, y + item.men, item.z), along, Vector3.yAxis),
+			Vector3.new(length, item.itadaki, item.itadaki),
+			CFrame.fromMatrix(Vector3.new(x, y + item.men, z), along, Vector3.yAxis),
 			folder,
 			Enum.PartType.Cylinder
 		)

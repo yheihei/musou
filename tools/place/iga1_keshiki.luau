@@ -28,10 +28,11 @@
 -- - MODE を "check" にすると 1 と 2 だけをして何も変えない
 -- - MODE を "remove" にすると、Keshiki を ServerStorage.Iga1KeshikiHokan へ移し、この道具が描いた範囲の地形を消す
 -- - MODE を "chikei" にすると、地形だけを描き直す（景色の物はそのまま）
+-- - MODE を "buhin" にすると、景色の物だけを置き直す（地形はそのまま）
 -- - 床（Floor）・目印（Mejirushi）・仮版の装飾（KariSenjo）・ほかの区画とロビーには触れない
 
 -- 流す人が変える値
-local MODE: "place" | "check" | "remove" | "chikei" = "place"
+local MODE: "place" | "check" | "remove" | "chikei" | "buhin" = "place"
 -- テストプレイのサーバーで保存せずに試すときだけ true にする（編集中に true のままだと止まる）
 local TAMESHI = false
 
@@ -445,6 +446,14 @@ local function katamukiOf(ctx: Ctx, x: number, z: number): number
 	return math.sqrt(ax * ax + az * az) / 8
 end
 
+-- 点 (x, z) から壁の部品の体（長さ nagasa・厚み atsusa の四角）までの距離（MichiShohekiService の突き当たりの見方と同じ）
+local function buhinKyori(q: any, x: number, z: number): number
+	local dx, dz = x - q.x, z - q.z
+	local u = math.abs(dx * q.ux + dz * q.uz) - q.nagasa / 2
+	local v = math.abs(-dx * q.uz + dz * q.ux) - q.atsusa / 2
+	return math.sqrt(math.max(u, 0) ^ 2 + math.max(v, 0) ^ 2)
+end
+
 local function nearKyoten(ctx: Ctx, x: number, z: number, margin: number): boolean
 	for _, r in ctx.kyotenRect do
 		if rectDist(r, x, z) < margin then
@@ -544,20 +553,45 @@ local function kyotenMono(ctx: Ctx, list: { Mono })
 			if not MichiShoheki.contains(ctx.hani, piece.x + px * offset, piece.z + pz * offset, -0.05) then
 				continue
 			end
-			local item = add(
-				list,
-				"Jinmaku",
-				piece.x + px * offset,
-				piece.z + pz * offset,
-				0,
-				math.atan2(pz, px),
-				1,
-				piece.bango
-			)
+			-- 道の岩壁に突き当たる端（門の脇）は、岩壁の厚みの分だけ手前で止める（岩壁の端の面の後ろへ回すと、面とほぼ重なってちらつく）
+			-- 斜めに寄る岩壁の中に布の端が入るときも、外へ出るまで縮める
+			local kiri = { 0, 0 }
+			for index, sign in { -1, 1 } do
+				local ex = piece.x + sign * piece.ux * piece.nagasa / 2
+				local ez = piece.z + sign * piece.uz * piece.nagasa / 2
+				for _, other in ctx.kabe do
+					if other.kind == "Iwakabe" and buhinKyori(other, ex, ez) < 0.3 then
+						kiri[index] = piece.atsusa + 0.3
+						break
+					end
+				end
+				local function iwaNoNaka(): boolean
+					local t = piece.nagasa / 2 - kiri[index] - 0.3
+					local cx = piece.x + px * offset + sign * piece.ux * t
+					local cz = piece.z + pz * offset + sign * piece.uz * t
+					for _, other in ctx.kabe do
+						if other.kind == "Iwakabe" and buhinKyori(other, cx, cz) < 0.6 then
+							return true
+						end
+					end
+					return false
+				end
+				while kiri[index] < 10 and iwaNoNaka() do
+					kiri[index] += 0.5
+				end
+			end
+			local length = piece.nagasa - kiri[1] - kiri[2]
+			local shift = (kiri[1] - kiri[2]) / 2
+			local jx = piece.x + px * offset + piece.ux * shift
+			local jz = piece.z + pz * offset + piece.uz * shift
+			if length < 5 or not MichiShoheki.contains(ctx.hani, jx, jz, -0.05) then
+				continue
+			end
+			local item = add(list, "Jinmaku", jx, jz, 0, math.atan2(pz, px), 1, piece.bango)
 			item.kyoten = kyoten.id
 			item.iga = kyoten.iga
 			item.honjin = kyoten.honjin
-			item.len = piece.nagasa
+			item.len = length
 		end
 		-- 出入り口の両脇の篝火
 		local half = kyoten.size / 2 + 2
@@ -1480,7 +1514,7 @@ BUILD.Kagaribi = function(kumi, model, m, base)
 		model,
 		"Sumi",
 		Vector3.new(0.3, 2.1 * s, 2.1 * s),
-		CFrame.new(basket + Vector3.new(0, 0.6 * s, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		CFrame.new(basket + Vector3.new(0, 0.8 * s, 0)) * CFrame.Angles(0, 0, math.pi / 2),
 		{ 255, 110, 40 },
 		Enum.Material.Neon,
 		Enum.PartType.Cylinder
@@ -1575,8 +1609,8 @@ BUILD.NoboriMon = function(kumi, model, m, base)
 	local clothCF = CFrame.fromMatrix(clothMid, dir, Vector3.yAxis)
 	newPart(model, "Nuno", Vector3.new(0.15, 12 * s, 3.6 * s), clothCF, color, Enum.Material.Fabric)
 	local monY = 3.2 * s
-	monOf(kumi, model, clothCF * CFrame.new(0.1, monY, 0), 3 * s, m.iga == true)
-	monOf(kumi, model, clothCF * CFrame.new(-0.1, monY, 0) * CFrame.Angles(0, math.pi, 0), 3 * s, m.iga == true)
+	monOf(kumi, model, clothCF * CFrame.new(0.2, monY, 0), 3 * s, m.iga == true)
+	monOf(kumi, model, clothCF * CFrame.new(-0.2, monY, 0) * CFrame.Angles(0, math.pi, 0), 3 * s, m.iga == true)
 end
 
 local function jinmakuOf(
@@ -1595,15 +1629,15 @@ local function jinmakuOf(
 		newPart(
 			model,
 			`Suji{index}`,
-			Vector3.new(0.26, 0.8, length),
-			cf * CFrame.new(0.03, y, 0),
+			Vector3.new(0.5, 0.8, length),
+			cf * CFrame.new(0.05, y, 0),
 			IRO.Shiro,
 			Enum.Material.Fabric
 		).CastShadow =
 			false
 	end
 	if mon then
-		monOf(kumi, model, cf * CFrame.new(0.16, 3.5, 0), 4, iga)
+		monOf(kumi, model, cf * CFrame.new(0.36, 3.5, 0), 4, iga)
 	end
 end
 
@@ -2566,6 +2600,10 @@ function Iga1Keshiki.run(mode: string, tameshi: boolean): string
 					folder:SetAttribute(JOTAI, `置く {index}/{#groups}`)
 					task.wait()
 				end
+			end
+			if mode == "buhin" then
+				folder:SetAttribute(JOTAI, "済")
+				return
 			end
 			if painted ~= nil then
 				clearChikei(terrain, center, function(i, total)
