@@ -145,6 +145,12 @@ function Appearance.describe(characterId: string, bodyColor: Color3?): HumanoidD
 	return description
 end
 
+-- 頭（headOf が返すもの）に付けた名札の StudsOffset（attachNameTag と同じ、頭の上 2.4 と骨の体の headLiftOf）。体を大きくする間は
+-- これに倍率を掛ける（アウンの巨人の一撃。KyojinController。#69）
+function Appearance.nameTagOffsetOf(head: Instance): Vector3
+	return Vector3.new(0, 2.4, 0) + Appearance.headLiftOf(head)
+end
+
 -- 頭上に名札を付け、Roblox の既定の頭上表示（名前と体力）を消す。付け直すときは古い名札を外す
 function Appearance.attachNameTag(model: Model, characterId: string)
 	local humanoid = model:FindFirstChildOfClass("Humanoid")

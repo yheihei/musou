@@ -6,6 +6,7 @@
 -- - 型の Kyojin の間だけ、自分の画面で骨の体の縮尺を毎コマ替える。サーバーの体は変えないので複製は増えない。足は地面に残る
 --   （Appearance.scaleBoneBody）。R15 の代わりの体は替えない
 -- - 型がやめられたら（のけぞり・吹き飛び・倒れ）、その大きさから YAME_MODORI 秒で戻す
+-- - 頭上の名札（Appearance の NameTag）の高さも同じ倍率で上げ、振り上げた棍棒と大きくした体で名前を隠さない（#69）
 -- - 叩きつけの時刻に、円の近くにいる本人のカメラを揺らす（KameraYureController.yureru）。判定とは関係ない
 -- - 読み込み直された体はサーバーの大きさに戻っているので、書いた高さと違えば元の大きさから書き直す（StreamingEnabled）
 -- - 画面が描かれていない間も値が進むよう Heartbeat で動かす
@@ -27,6 +28,7 @@ local KameraYureController = require(script.Parent.KameraYureController)
 local KyojinController = {}
 
 local FOLDER_NAME = "JoninKotai"
+local NAME_TAG = "NameTag"
 local YAME_MODORI = 0.3
 -- 叩きつけで揺れる、判定の半径に対する距離の割合と、揺れの強さ（金鬼の締めの 0.32 より大きい）
 local YURE_KYORI = 1.5
@@ -43,6 +45,15 @@ type Jotai = {
 }
 
 local jotaiOf: { [Model]: Jotai } = {}
+
+-- 名札の高さを体の倍率 bai に合わせる（1 より小さくしない）。名札が届いていなければ何もしない
+local function nafudaWoAgeru(model: Model, bai: number)
+	local head = Appearance.headOf(model)
+	local tag = head and head:FindFirstChild(NAME_TAG)
+	if head and tag and tag:IsA("BillboardGui") then
+		tag.StudsOffset = Appearance.nameTagOffsetOf(head) * math.max(bai, 1)
+	end
+end
 
 local function baiWoKaku(model: Model, jotai: Jotai, bai: number)
 	-- 届いていない部品があれば次のコマで書く（StreamingEnabled）
@@ -64,6 +75,7 @@ local function baiWoKaku(model: Model, jotai: Jotai, bai: number)
 		jotai.bai = bai
 	end
 	jotai.takasa = part.Size.Y
+	nafudaWoAgeru(model, jotai.bai)
 end
 
 local function yureru(model: Model, radius: number)
