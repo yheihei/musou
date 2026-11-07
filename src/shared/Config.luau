@@ -1605,6 +1605,54 @@ export type TaihiSerifuSection = {
 	MachiMax: number,
 }
 
+-- 区画の景色の1つの姿（Keshiki.luau）。色は RGB（0〜255）。Kiri は Atmosphere、Iro は ColorCorrectionEffect、
+-- Kumo は Terrain の Clouds の値
+export type KeshikiSugata = {
+	ClockTime: number,
+	GeographicLatitude: number,
+	Brightness: number,
+	ExposureCompensation: number,
+	Ambient: { number },
+	OutdoorAmbient: { number },
+	EnvironmentDiffuseScale: number,
+	EnvironmentSpecularScale: number,
+	Kiri: { Density: number, Offset: number, Color: { number }, Decay: { number }, Glare: number, Haze: number },
+	Iro: { Brightness: number, Contrast: number, Saturation: number, TintColor: { number } },
+	Bloom: { Intensity: number, Size: number, Threshold: number },
+	SunRays: { Intensity: number, Spread: number },
+	Kumo: { Cover: number, Density: number, Color: { number } },
+}
+
+-- カメラのまわりに漂わせる粒（火の粉・灰・霧）。Haba・Takasa は粒を出す箱の大きさ、Ue は箱の中心のカメラからの高さ、
+-- Okisa・Toumei は粒の始めと終わり、Jumyo・Hayasa は下限と上限、Kaze は粒に掛ける加速（スタッド/秒²）
+export type KeshikiTadayoi = {
+	Name: string,
+	Texture: string,
+	Rate: number,
+	Haba: number,
+	Takasa: number,
+	Ue: number,
+	Iro: { number },
+	Okisa: { number },
+	Toumei: { number },
+	Jumyo: { number },
+	Hayasa: { number },
+	Kaze: { number },
+	Hikari: number,
+	Kaiten: number,
+}
+
+export type KeshikiDef = {
+	Hajime: KeshikiSugata, -- 出撃したとき（夜明け前）
+	Owari: KeshikiSugata, -- 勝ったとき（朝日）
+	JikanSusumi: number, -- 制限時間をすべて使ったときに、Hajime から Owari へどこまで進むか（0〜1）
+	KattaByo: number, -- 勝ちが決まってから Owari になるまでの秒
+	Kirikae: number, -- 区画に入る・出るときに、元の景色と入れ替える秒
+	Tadayoi: { KeshikiTadayoi },
+}
+
+export type KeshikiSection = { [string]: KeshikiDef }
+
 export type SoundSection = {
 	Volume: { [string]: number },
 	Hajime: { [string]: number },
@@ -2041,6 +2089,7 @@ export type Config = {
 	Ketchaku: KetchakuSection,
 	SenkyoSerifu: SenkyoSerifuSection,
 	TaihiSerifu: TaihiSerifuSection,
+	Keshiki: KeshikiSection,
 	Sound: SoundSection,
 	Uchitori: UchitoriSection,
 	Kanki: KankiSection,
@@ -6871,6 +6920,99 @@ local Config: Config = {
 	TaihiSerifu = {
 		-- 一時退避の台詞が順番待ちで待てる秒数。過ぎたら出さない（1本の BattleTime 4 秒より長く 2 本分より短い仮の値。遊んで決めた値でない）
 		MachiMax = 6,
+	},
+
+	-- 区画の景色（Keshiki.luau。空・光・霧・色・漂う粒）。KeshikiController が出撃した区画の中にいる本人の画面にだけ当てる。
+	-- 値は見た目の仮で、判定には関係しない。伊賀1は台本の「夜明け前で、谷に霧が残っている」から始め、時間で少しずつ白み、
+	-- 勝つと朝日になる（docs/story/iga-1.md）。日の出の向きは GeographicLatitude で北東へ寄せ、北の峠（風魔の本陣）の側を明るくする
+	Keshiki = {
+		Iga1 = {
+			-- 夜明け前。北東（峠の向こう）の空だけが白み、谷は青く沈む。篝火と灯籠の火が映える明るさ
+			Hajime = {
+				ClockTime = 5.98,
+				GeographicLatitude = -25,
+				Brightness = 2.6,
+				ExposureCompensation = 0.4,
+				Ambient = { 74, 72, 92 },
+				OutdoorAmbient = { 132, 132, 156 },
+				EnvironmentDiffuseScale = 0.8,
+				EnvironmentSpecularScale = 0.5,
+				Kiri = {
+					Density = 0.3,
+					Offset = 0.08,
+					Color = { 176, 170, 196 },
+					Decay = { 160, 108, 118 },
+					Glare = 0.4,
+					Haze = 1.7,
+				},
+				Iro = { Brightness = 0, Contrast = 0.1, Saturation = 0.05, TintColor = { 242, 240, 255 } },
+				Bloom = { Intensity = 0.8, Size = 28, Threshold = 1.1 },
+				SunRays = { Intensity = 0.04, Spread = 0.5 },
+				Kumo = { Cover = 0.58, Density = 0.55, Color = { 128, 116, 146 } },
+			},
+			-- 朝日。峠の向こうから日が昇り、霧が金色に晴れる
+			Owari = {
+				ClockTime = 6.55,
+				GeographicLatitude = -25,
+				Brightness = 3,
+				ExposureCompensation = 0.25,
+				Ambient = { 96, 84, 84 },
+				OutdoorAmbient = { 168, 148, 140 },
+				EnvironmentDiffuseScale = 0.9,
+				EnvironmentSpecularScale = 0.6,
+				Kiri = {
+					Density = 0.26,
+					Offset = 0.15,
+					Color = { 230, 196, 170 },
+					Decay = { 220, 146, 100 },
+					Glare = 1,
+					Haze = 1.3,
+				},
+				Iro = { Brightness = 0.02, Contrast = 0.1, Saturation = 0.12, TintColor = { 255, 240, 226 } },
+				Bloom = { Intensity = 0.9, Size = 30, Threshold = 1 },
+				SunRays = { Intensity = 0.1, Spread = 0.6 },
+				Kumo = { Cover = 0.5, Density = 0.5, Color = { 255, 200, 170 } },
+			},
+			JikanSusumi = 0.45,
+			KattaByo = 10,
+			Kirikae = 1.2,
+			Tadayoi = {
+				-- 戦の火の粉。北（風魔の側）からの風で南へ流れる
+				{
+					Name = "Hinoko",
+					Texture = "rbxasset://textures/particles/sparkles_main.dds",
+					Rate = 6,
+					Haba = 90,
+					Takasa = 30,
+					Ue = 4,
+					Iro = { 255, 150, 70 },
+					Okisa = { 0.35, 0 },
+					Toumei = { 0.1, 1 },
+					Jumyo = { 4, 7 },
+					Hayasa = { 1, 3 },
+					Kaze = { 0, 1.2, 2.5 },
+					Hikari = 1,
+					Kaiten = 90,
+				},
+				-- 谷に残る朝の霧。足元を隠さない薄さで、地面の近くを流れる
+				{
+					Name = "Kiri",
+					Texture = "rbxasset://textures/particles/smoke_main.dds",
+					Rate = 1.5,
+					Haba = 140,
+					Takasa = 6,
+					Ue = -6,
+					Iro = { 190, 200, 225 },
+					Okisa = { 26, 40 },
+					Toumei = { 0.93, 1 },
+					Jumyo = { 14, 20 },
+					Hayasa = { 0.5, 1.5 },
+					Kaze = { 0, 0, 0.6 },
+					Hikari = 0,
+					Kaiten = 8,
+				},
+			},
+		},
 	},
 
 	-- 効果音。素材は Sounds.luau の登録表にあり、SoundPlayer.luau が鳴らす

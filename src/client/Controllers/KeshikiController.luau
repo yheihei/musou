@@ -1,0 +1,376 @@
+--!strict
+-- 出撃した区画の景色（Keshiki.luau。空・光・霧・色・漂う粒）を、区画の範囲の中にいる本人の画面にだけ当てる。
+-- サーバーの Lighting は変えない。
+--
+-- - 区画は workspace の Attribute（Keshiki.KUKAKU_ATTRIBUTE。MinimapService が範囲の Minimap.CENTER・SIZE と一緒に書く）。
+--   体が範囲の外（ロビーで待つメンバー・ロビーへ戻った後）なら当てない。体が無い間（倒れて出直す間）は今のまま
+-- - 当てる前の Lighting のプロパティと、Atmosphere・BloomEffect・SunRaysEffect・Terrain の Clouds の値を覚え、区画を出たら
+--   Kirikae 秒で戻してから元の値を書き戻す。無かった物と色の補正（Lighting.Keshiki）・漂う粒（カメラの子の見えない箱）は、
+--   この画面で作って消す
+-- - 夜明け前から朝日への進みは、戦闘の残り時間（StagePhase.DEADLINE_ATTRIBUTE）と勝ち（KetchakuEnshutsu の victory）から
+--   Keshiki.susumiOf で決める。残り時間が消えた後（決着の後）は最後の値のまま
+-- - 画面が描かれていない間も値が進むよう Heartbeat で動かす。確かめるときは Lighting.Keshiki の Enabled と Attribute の
+--   KeshikiOmomi（入れ替えの重み）・KeshikiSusumi（夜明けの進み）を読む
+-- - 見た目の値を Studio で試すときは、Lighting の Attribute の KeshikiTomeru を true にすると、ここは書くのを止める
+--   （その間に Lighting の値を手で変えて見比べ、決めた値を Config.luau の Keshiki 節へ写す）
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
+local Minimap = require(ReplicatedStorage.Shared.Minimap)
+local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+
+local KeshikiController = {}
+
+local NAME = "Keshiki"
+-- 夜明けの進みを目標へ寄せる秒（途中から入ったときなどに、急に変えない）
+local SUSUMI_BYO = 3
+-- これより小さい違いは書き直さない
+local EPS = 1e-3
+
+type Sugata = Keshiki.Sugata
+
+type Moto = {
+	sugata: Sugata,
+	atmosphere: Atmosphere,
+	bloom: BloomEffect,
+	sunRays: SunRaysEffect,
+	clouds: Clouds,
+	-- この画面で作った物（区画を出たら消す）
+	tsukutta: { Instance },
+}
+
+local def: Keshiki.Def? = nil
+local moto: Moto? = nil
+local omomi = 0
+local susumi = 0
+local kattaAt: number? = nil
+local deadline: number? = nil
+local nokoriSaigo: number? = nil
+local iroEffect: ColorCorrectionEffect? = nil
+local tadayoi: { [string]: { box: Part, emitter: ParticleEmitter } } = {}
+
+local function rgbOf(color: Color3): { number }
+	return { color.R * 255, color.G * 255, color.B * 255 }
+end
+
+local function colorOf(rgb: { number }): Color3
+	return Color3.fromRGB(math.clamp(rgb[1], 0, 255), math.clamp(rgb[2], 0, 255), math.clamp(rgb[3], 0, 255))
+end
+
+local function kakuNumber(instance: Instance, property: string, value: number)
+	local target = instance :: any
+	if math.abs(target[property] - value) > EPS then
+		target[property] = value
+	end
+end
+
+local function kakuColor(instance: Instance, property: string, rgb: { number })
+	local target = instance :: any
+	local value = colorOf(rgb)
+	local now: Color3 = target[property]
+	if
+		math.abs(now.R - value.R) > EPS / 4
+		or math.abs(now.G - value.G) > EPS / 4
+		or math.abs(now.B - value.B) > EPS / 4
+	then
+		target[property] = value
+	end
+end
+
+local function findOrCreate(parent: Instance, className: string, tsukutta: { Instance }): Instance
+	local found = parent:FindFirstChildOfClass(className)
+	if found then
+		return found
+	end
+	local created = Instance.new(className)
+	created.Name = NAME
+	created.Parent = parent
+	table.insert(tsukutta, created)
+	return created
+end
+
+-- 当てる前の景色を覚える。無い物は作り、作った物の元の値は「無いのと同じ」見え方にする（霧なし・雲なし・光の効果なし）
+local function oboeru(): Moto
+	local tsukutta: { Instance } = {}
+	local hadAtmosphere = Lighting:FindFirstChildOfClass("Atmosphere") ~= nil
+	local hadBloom = Lighting:FindFirstChildOfClass("BloomEffect") ~= nil
+	local hadSunRays = Lighting:FindFirstChildOfClass("SunRaysEffect") ~= nil
+	local hadClouds = workspace.Terrain:FindFirstChildOfClass("Clouds") ~= nil
+	local atmosphere = findOrCreate(Lighting, "Atmosphere", tsukutta) :: Atmosphere
+	local bloom = findOrCreate(Lighting, "BloomEffect", tsukutta) :: BloomEffect
+	local sunRays = findOrCreate(Lighting, "SunRaysEffect", tsukutta) :: SunRaysEffect
+	local clouds = findOrCreate(workspace.Terrain, "Clouds", tsukutta) :: Clouds
+	local sugata: Sugata = {
+		ClockTime = Lighting.ClockTime,
+		GeographicLatitude = Lighting.GeographicLatitude,
+		Brightness = Lighting.Brightness,
+		ExposureCompensation = Lighting.ExposureCompensation,
+		Ambient = rgbOf(Lighting.Ambient),
+		OutdoorAmbient = rgbOf(Lighting.OutdoorAmbient),
+		EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
+		EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
+		Kiri = {
+			Density = if hadAtmosphere then atmosphere.Density else 0,
+			Offset = atmosphere.Offset,
+			Color = rgbOf(atmosphere.Color),
+			Decay = rgbOf(atmosphere.Decay),
+			Glare = if hadAtmosphere then atmosphere.Glare else 0,
+			Haze = if hadAtmosphere then atmosphere.Haze else 0,
+		},
+		Iro = { Brightness = 0, Contrast = 0, Saturation = 0, TintColor = { 255, 255, 255 } },
+		Bloom = {
+			Intensity = if hadBloom then bloom.Intensity else 0,
+			Size = bloom.Size,
+			Threshold = bloom.Threshold,
+		},
+		SunRays = {
+			Intensity = if hadSunRays then sunRays.Intensity else 0,
+			Spread = sunRays.Spread,
+		},
+		Kumo = {
+			Cover = if hadClouds then clouds.Cover else 0,
+			Density = clouds.Density,
+			Color = rgbOf(clouds.Color),
+		},
+	}
+	return {
+		sugata = sugata,
+		atmosphere = atmosphere,
+		bloom = bloom,
+		sunRays = sunRays,
+		clouds = clouds,
+		tsukutta = tsukutta,
+	}
+end
+
+local function ateru(m: Moto, s: Sugata)
+	kakuNumber(Lighting, "ClockTime", s.ClockTime)
+	kakuNumber(Lighting, "GeographicLatitude", s.GeographicLatitude)
+	kakuNumber(Lighting, "Brightness", s.Brightness)
+	kakuNumber(Lighting, "ExposureCompensation", s.ExposureCompensation)
+	kakuColor(Lighting, "Ambient", s.Ambient)
+	kakuColor(Lighting, "OutdoorAmbient", s.OutdoorAmbient)
+	kakuNumber(Lighting, "EnvironmentDiffuseScale", s.EnvironmentDiffuseScale)
+	kakuNumber(Lighting, "EnvironmentSpecularScale", s.EnvironmentSpecularScale)
+	kakuNumber(m.atmosphere, "Density", s.Kiri.Density)
+	kakuNumber(m.atmosphere, "Offset", s.Kiri.Offset)
+	kakuColor(m.atmosphere, "Color", s.Kiri.Color)
+	kakuColor(m.atmosphere, "Decay", s.Kiri.Decay)
+	kakuNumber(m.atmosphere, "Glare", s.Kiri.Glare)
+	kakuNumber(m.atmosphere, "Haze", s.Kiri.Haze)
+	kakuNumber(m.bloom, "Intensity", s.Bloom.Intensity)
+	kakuNumber(m.bloom, "Size", s.Bloom.Size)
+	kakuNumber(m.bloom, "Threshold", s.Bloom.Threshold)
+	kakuNumber(m.sunRays, "Intensity", s.SunRays.Intensity)
+	kakuNumber(m.sunRays, "Spread", s.SunRays.Spread)
+	kakuNumber(m.clouds, "Cover", s.Kumo.Cover)
+	kakuNumber(m.clouds, "Density", s.Kumo.Density)
+	kakuColor(m.clouds, "Color", s.Kumo.Color)
+	local effect = iroEffect
+	if not effect then
+		local created = Instance.new("ColorCorrectionEffect")
+		created.Name = NAME
+		created.Parent = Lighting
+		iroEffect = created
+		effect = created
+	end
+	if effect then
+		effect.Enabled = true
+		kakuNumber(effect, "Brightness", s.Iro.Brightness)
+		kakuNumber(effect, "Contrast", s.Iro.Contrast)
+		kakuNumber(effect, "Saturation", s.Iro.Saturation)
+		kakuColor(effect, "TintColor", s.Iro.TintColor)
+	end
+end
+
+local function numberSequence(a: number, b: number): NumberSequence
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, a),
+		NumberSequenceKeypoint.new(1, b),
+	})
+end
+
+local function tadayoiOf(item: Config.KeshikiTadayoi): { box: Part, emitter: ParticleEmitter }
+	local found = tadayoi[item.Name]
+	if found and found.box.Parent then
+		return found
+	end
+	local box = Instance.new("Part")
+	box.Name = `{NAME}{item.Name}`
+	box.Anchored = true
+	box.CanCollide = false
+	box.CanTouch = false
+	box.CanQuery = false
+	box.CastShadow = false
+	box.Transparency = 1
+	box.Size = Vector3.new(item.Haba, item.Takasa, item.Haba)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = item.Texture
+	emitter.Rate = 0
+	emitter.Shape = Enum.ParticleEmitterShape.Box
+	emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	emitter.EmissionDirection = Enum.NormalId.Top
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Lifetime = NumberRange.new(item.Jumyo[1], item.Jumyo[2])
+	emitter.Speed = NumberRange.new(item.Hayasa[1], item.Hayasa[2])
+	emitter.Acceleration = Vector3.new(item.Kaze[1], item.Kaze[2], item.Kaze[3])
+	emitter.Size = numberSequence(item.Okisa[1], item.Okisa[2])
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.15, item.Toumei[1]),
+		NumberSequenceKeypoint.new(1, item.Toumei[2]),
+	})
+	emitter.Color = ColorSequence.new(colorOf(item.Iro))
+	emitter.LightEmission = item.Hikari
+	emitter.LightInfluence = 1 - item.Hikari
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.RotSpeed = NumberRange.new(-item.Kaiten, item.Kaiten)
+	emitter.LockedToPart = false
+	emitter.Parent = box
+	box.Parent = workspace.CurrentCamera
+	local entry = { box = box, emitter = emitter }
+	tadayoi[item.Name] = entry
+	return entry
+end
+
+local function yoseruTadayoi()
+	local current = def
+	local camera = workspace.CurrentCamera
+	if not current or not camera then
+		return
+	end
+	local position = camera.CFrame.Position
+	for _, item in current.Tadayoi do
+		local entry = tadayoi[item.Name]
+		if entry and entry.box.Parent then
+			entry.box.CFrame = CFrame.new(position + Vector3.new(0, item.Ue, 0))
+		end
+	end
+end
+
+local function kesuTadayoi()
+	for _, entry in tadayoi do
+		entry.box:Destroy()
+	end
+	table.clear(tadayoi)
+end
+
+-- 区画を出きったので、元の値を書き戻し、作った物を消す
+local function modosu(m: Moto)
+	ateru(m, m.sugata)
+	for _, instance in m.tsukutta do
+		instance:Destroy()
+	end
+	if iroEffect then
+		iroEffect:Destroy()
+		iroEffect = nil
+	end
+	kesuTadayoi()
+	Lighting:SetAttribute("KeshikiOmomi", nil)
+	Lighting:SetAttribute("KeshikiSusumi", nil)
+end
+
+-- 今いる区画の景色。範囲の外か、景色の無い区画なら nil。体が無い間は今のまま
+local function mokuhyoOf(): (Keshiki.Def?, boolean)
+	local found = Keshiki.of(workspace:GetAttribute(Keshiki.KUKAKU_ATTRIBUTE))
+	if not found then
+		return nil, false
+	end
+	local center = workspace:GetAttribute(Minimap.CENTER_ATTRIBUTE)
+	local size = workspace:GetAttribute(Minimap.SIZE_ATTRIBUTE)
+	if typeof(center) ~= "Vector2" or typeof(size) ~= "Vector2" then
+		return nil, false
+	end
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return def, true
+	end
+	local position = root.Position
+	if not Keshiki.hannaiOf(position.X, position.Z, center.X, center.Y, size.X, size.Y) then
+		return nil, false
+	end
+	return found, false
+end
+
+local function nokoriOf(): number?
+	local value = workspace:GetAttribute(StagePhase.DEADLINE_ATTRIBUTE)
+	if type(value) == "number" then
+		if value ~= deadline then
+			-- 新しい戦闘（出撃・やり直し）。勝ちの記録を消す
+			deadline = value
+			kattaAt = nil
+		end
+		nokoriSaigo = math.max(value - workspace:GetServerTimeNow(), 0)
+	end
+	return nokoriSaigo
+end
+
+local function step(dt: number)
+	if Lighting:GetAttribute("KeshikiTomeru") == true then
+		return
+	end
+	local mokuhyo, mama = mokuhyoOf()
+	if mokuhyo and mokuhyo ~= def then
+		def = mokuhyo
+		kesuTadayoi()
+	end
+	local current = def
+	if not current then
+		return
+	end
+	local mokuhyoOmomi = if mokuhyo or mama then 1 else 0
+	omomi = Keshiki.yoseru(omomi, mokuhyoOmomi, dt, current.Kirikae)
+	if omomi <= 0 and mokuhyoOmomi == 0 then
+		if moto then
+			modosu(moto)
+			moto = nil
+		end
+		def = nil
+		susumi = 0
+		kattaAt = nil
+		deadline = nil
+		nokoriSaigo = nil
+		return
+	end
+	local m = moto
+	if not m then
+		m = oboeru()
+		moto = m
+		susumi = Keshiki.susumiOf(current, nokoriOf(), Config.Stage.TimeLimit, nil)
+	end
+	if not m then
+		return
+	end
+	local kattaKara = if kattaAt then os.clock() - kattaAt else nil
+	local mokuhyoSusumi = Keshiki.susumiOf(current, nokoriOf(), Config.Stage.TimeLimit, kattaKara)
+	susumi = if kattaKara then mokuhyoSusumi else Keshiki.yoseru(susumi, mokuhyoSusumi, dt, SUSUMI_BYO)
+	local sugata = Keshiki.mazeru(current.Hajime, current.Owari, susumi)
+	ateru(m, Keshiki.mazeru(m.sugata, sugata, omomi))
+	for _, item in current.Tadayoi do
+		local entry = tadayoiOf(item)
+		entry.emitter.Rate = item.Rate * omomi
+	end
+	yoseruTadayoi()
+	Lighting:SetAttribute("KeshikiOmomi", math.round(omomi * 1000) / 1000)
+	Lighting:SetAttribute("KeshikiSusumi", math.round(susumi * 1000) / 1000)
+end
+
+function KeshikiController.start()
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local ketchaku = remotes:WaitForChild("KetchakuEnshutsu") :: RemoteEvent
+	ketchaku.OnClientEvent:Connect(function(payload: any)
+		if type(payload) == "table" and payload.victory == true and def then
+			kattaAt = os.clock()
+		end
+	end)
+	RunService.Heartbeat:Connect(step)
+	RunService.RenderStepped:Connect(yoseruTadayoi)
+end
+
+return KeshikiController

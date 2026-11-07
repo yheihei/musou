@@ -37,6 +37,7 @@ local Butai = require(ReplicatedStorage.Shared.Butai)
 local ButaiJotai = require(ReplicatedStorage.Shared.ButaiJotai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
+local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local Shikake = require(ReplicatedStorage.Shared.Shikake)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -68,15 +69,18 @@ local function clearPlayer(player: Player)
 	player:SetAttribute(Minimap.FACING_ATTRIBUTE, nil)
 end
 
--- 出撃したステージの区画の範囲を書く。区画か範囲の目印が無ければ消す（KukakuService が警告を出す）
+-- 出撃したステージの区画の範囲を書く。区画か範囲の目印が無ければ消す（KukakuService が警告を出す）。
+-- 区画の名前も書く（クライアントの KeshikiController が、範囲の中にいる本人の画面にその区画の景色を当てる）
 local function publishBounds(stageId: string)
 	local stage = Stages.get(stageId)
 	local bounds = if stage then KukakuService.bounds(stage.kukaku) else nil
 	if not bounds then
 		workspace:SetAttribute(Minimap.CENTER_ATTRIBUTE, nil)
 		workspace:SetAttribute(Minimap.SIZE_ATTRIBUTE, nil)
+		workspace:SetAttribute(Keshiki.KUKAKU_ATTRIBUTE, nil)
 		return
 	end
+	workspace:SetAttribute(Keshiki.KUKAKU_ATTRIBUTE, if stage then stage.kukaku else nil)
 	-- 範囲の目印が回っていても収まるよう、目印を囲むワールドの軸にそろえた四角の大きさを書く
 	local cframe, size = bounds.CFrame, bounds.Size
 	local extentX, extentZ = Minimap.boundsOf(
@@ -466,6 +470,7 @@ function MinimapService.start()
 		if next == "Lobby" then
 			workspace:SetAttribute(Minimap.CENTER_ATTRIBUTE, nil)
 			workspace:SetAttribute(Minimap.SIZE_ATTRIBUTE, nil)
+			workspace:SetAttribute(Keshiki.KUKAKU_ATTRIBUTE, nil)
 			clearShikake()
 		end
 	end)

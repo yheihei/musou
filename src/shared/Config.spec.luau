@@ -3078,6 +3078,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Taiki = Config.Taiki
 	SNAPSHOT.Settchi = Config.Settchi
 	SNAPSHOT.Appearance.BoneKaoUchi = Config.Appearance.BoneKaoUchi
+	-- 区画の景色（伊賀1の夜明け前から朝日。見た目だけ）
+	SNAPSHOT.Keshiki = Config.Keshiki
 	expect(Config).toEqual(SNAPSHOT)
 	-- 確かめるために消した毒を戻す
 	for _, index in { 4, 5, 6 } do

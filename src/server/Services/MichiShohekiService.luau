@@ -76,13 +76,22 @@ export type FukkiKind = "Player" | "Genin" | "Jonin"
 export type KotaiItem = { model: Model, butai: string?, alive: boolean }
 
 -- 壁の色。柵は濃い木、岩壁と狭めは落石の岩（RakusekiService）に近い灰色の何段か
-local SAKU_COLOR = Color3.fromRGB(96, 66, 40)
+-- 見た目（形と当たり判定は MichiShoheki.kabeBuhinOf と Config.luau の MichiShoheki 節で決まり、ここは色と材質だけ）。
+-- 柵は古びた板塀、岩壁は草の縁が載った石垣にする（伊賀1の景色。2026-11-07 の Studio で土・岩・粘板岩と見比べ、
+-- 夜明け前の光でも沈まず和の戦場に見えた石垣にした）
+local SAKU_COLOR = Color3.fromRGB(84, 60, 40)
+local SAKU_ITADAKI_COLOR = Color3.fromRGB(62, 45, 31)
 local IWA_COLORS = {
-	Color3.fromRGB(122, 114, 100),
-	Color3.fromRGB(108, 101, 90),
-	Color3.fromRGB(132, 123, 108),
+	Color3.fromRGB(132, 124, 112),
+	Color3.fromRGB(122, 116, 106),
+	Color3.fromRGB(140, 130, 116),
 }
-local SEBAME_COLOR = Color3.fromRGB(94, 88, 80)
+local IWA_KUSA_COLORS = {
+	Color3.fromRGB(78, 96, 54),
+	Color3.fromRGB(68, 86, 48),
+	Color3.fromRGB(86, 102, 60),
+}
+local SEBAME_COLOR = Color3.fromRGB(118, 110, 100)
 -- 隣り合う部品のつなぎ目に隙間を見せないよう、長さに足す分（スタッド）
 local TSUGIME = 0.1
 -- 壁を置く地面を探す光線の、床の上からの高さと長さ（スタッド）
@@ -280,13 +289,12 @@ local function placeKabe(hani: MichiShoheki.TsukoHani, folder: Folder, yuka: num
 			part.Material = Enum.Material.WoodPlanks
 			part.Color = SAKU_COLOR
 			cap.Material = Enum.Material.Wood
-			cap.Color = SAKU_COLOR
+			cap.Color = SAKU_ITADAKI_COLOR
 		else
-			local color = IWA_COLORS[item.bango % #IWA_COLORS + 1]
-			part.Material = Enum.Material.Slate
-			part.Color = color
-			cap.Material = Enum.Material.Slate
-			cap.Color = color
+			part.Material = Enum.Material.Cobblestone
+			part.Color = IWA_COLORS[item.bango % #IWA_COLORS + 1]
+			cap.Material = Enum.Material.LeafyGrass
+			cap.Color = IWA_KUSA_COLORS[(item.bango * 7) % #IWA_KUSA_COLORS + 1]
 		end
 		part:SetAttribute("Shikaku", item.shikaku)
 		cap:SetAttribute("Shikaku", item.shikaku)
@@ -303,7 +311,7 @@ local function placeKabe(hani: MichiShoheki.TsukoHani, folder: Folder, yuka: num
 			CFrame.lookAt(center, center + Vector3.new(sebame.ux, 0, sebame.uz)),
 			folder
 		)
-		part.Material = Enum.Material.Slate
+		part.Material = Enum.Material.Cobblestone
 		part.Color = SEBAME_COLOR
 		part:SetAttribute("Rakuseki", sebame.ref)
 		buhin.Sebame += 1
