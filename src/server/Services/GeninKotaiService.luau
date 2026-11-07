@@ -326,6 +326,9 @@ end
 -- この戦闘で部隊へ戻した個体の数を理由ごとに数える。zoenModoshiBy はそのうち将へ走る増援の部隊の個体（窓口の確認用。#181）
 local modoshiBy = newModoshi()
 local zoenModoshiBy = newModoshi()
+-- この戦闘で部隊へ戻した個体のうち、部隊 ID を別の軍の部隊が使い直していたので、受けていたダメージを新しい部隊の交戦の
+-- 端数へ足さなかった数（#82。窓口の確認用）
+local hikitsugiNashi = 0
 
 local function log(message: string)
 	if logEnabled then
@@ -651,15 +654,22 @@ local function nearestDistance(position: Vector3, points: { KotaiHaibun.Member }
 end
 
 -- 個体を部隊へ戻す（出ている兵を出ていない兵に移す）。交戦中の部隊なら、個体が受けていたダメージの割合を交戦の計算の端数に
--- 足して引き継ぐ（#89。戻すことで個体戦などのダメージを消さない）。戻した理由 riyu を数える（窓口の確認用）。戻したら true
+-- 足して引き継ぐ（#89。戻すことで個体戦などのダメージを消さない）。部隊 ID を別の軍の部隊が使い直していたら（守備の
+-- Shubi<拠点>）、前の軍の個体のダメージは新しい部隊へ足さない（#82）。戻した理由 riyu を数える（窓口の確認用）。戻したら true
 local function returnKotai(model: Model, riyu: ModoshiRiyu): boolean
 	local butaiId = EnemyService.butaiOf(model)
 	local hidan = EnemyService.hidanOf(model)
+	local butai = if butaiId then ButaiService.get(butaiId) else nil
+	local onajiGun = butai ~= nil and butai.gun == kotaiGun[butaiId :: string]
 	if not EnemyService.remove(model) then
 		return false
 	end
 	if butaiId and hidan > 0 then
-		ButaiService.addKosenFraction(butaiId, hidan)
+		if onajiGun then
+			ButaiService.addKosenFraction(butaiId, hidan)
+		else
+			hikitsugiNashi += 1
+		end
 	end
 	modoshiBy[riyu] += 1
 	if butaiId and ButaiService.zoenOf(butaiId) ~= nil then
@@ -2155,7 +2165,8 @@ local function registerDebugCommands()
 			.. "Kawari は代わりの全周（DumpHojuShutsugen））・この戦闘で部隊から見て"
 			.. "落石の岩の向こうにいたので部隊へ戻した個体の数（iwaMukou。#99）・この戦闘で部隊へ戻した個体の理由ごとの数（modoshi。"
 			.. "Mokuhyo 目標より多い・Reclaim 味方軍の枠を空ける・Heisu 兵数より多い・Kieta 部隊がいない・Mukou 岩の向こう）と、そのうち"
-			.. "将へ走る増援の部隊の個体（zoenModoshi）・空いた枠を増援へ先に回すか（zoenWaku。#181）を JSON で返す。部隊ごとの zoen は、"
+			.. "将へ走る増援の部隊の個体（zoenModoshi）・戻した個体のうち部隊 ID を別の軍が使い直していたのでダメージを新しい部隊へ"
+			.. "足さなかった数（hikitsugiNashi。#82）・空いた枠を増援へ先に回すか（zoenWaku。#181）を JSON で返す。部隊ごとの zoen は、"
 			.. "将へ走る増援の部隊の向かう上忍、kishu は最後の判断で奇襲の戦いの間の伏兵部隊として目標と出す順を先にし、味方軍なら"
 			.. "共用枠を使ったか（#181 の PM判断 2026-10-24 09:52 の見直し条件）",
 		function()
@@ -2217,6 +2228,7 @@ local function registerDebugCommands()
 				iwaMukou = iwaMukouModoshi,
 				modoshi = modoshiBy,
 				zoenModoshi = zoenModoshiBy,
+				hikitsugiNashi = hikitsugiNashi,
 				zoenWaku = zoenWakuEnabled,
 				butai = list,
 			})
@@ -2776,6 +2788,7 @@ function GeninKotaiService.start()
 			iwaMukouModoshi = 0
 			modoshiBy = newModoshi()
 			zoenModoshiBy = newModoshi()
+			hikitsugiNashi = 0
 			lastPlan = nil
 		end
 	end)
