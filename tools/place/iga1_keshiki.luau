@@ -700,18 +700,8 @@ local function kyotenMono(ctx: Ctx, list: { Mono })
 end
 
 -- 道（つながりの区間の帯）の壁ぎわの幟・灯籠・矢と、伊賀の本陣の前の鳥居
-local SENSEN = {
-	["Monzen-Chikurin"] = true,
-	["Monzen-Kawabe"] = true,
-	["Chikurin-Fumoto"] = true,
-	["Kawabe-Fumoto"] = true,
-	["Fumoto-Chufuku"] = true,
-	["Chikurin-Gakeshita"] = true,
-	["Kawabe-Kawakami"] = true,
-}
-
 local function michiMono(ctx: Ctx, list: { Mono })
-	for routeIndex, route in ctx.routes do
+	for _, route in ctx.routes do
 		local key = `{route.a}-{route.b}`
 		local sando = key == "IgaHonjin-Monzen"
 		local total = 0
@@ -722,7 +712,6 @@ local function michiMono(ctx: Ctx, list: { Mono })
 			total += lengths[index]
 		end
 		local walked = 0
-		local rand = randOf(routeIndex, 7, 41)
 		local count = 0
 		for index = 1, #route.points - 1 do
 			local a, b = route.points[index], route.points[index + 1]
@@ -762,33 +751,6 @@ local function michiMono(ctx: Ctx, list: { Mono })
 				end
 				count += 1
 				u += step
-			end
-			-- 前線の道の矢
-			if SENSEN[key] then
-				local groups = math.floor(length / 45)
-				for g = 1, groups do
-					local gu = rand() * length
-					local side = if rand() < 0.5 then -1 else 1
-					local gv = side * (12 + rand() * 5)
-					local x, z = a.x + ux * gu + px * gv, a.z + uz * gu + pz * gv
-					if
-						MichiShoheki.contains(ctx.hani, x, z, 2.5)
-						and not nearKyoten(ctx, x, z, 6)
-						and not nearAshiba(ctx, x, z, 6)
-						and not nearSebame(ctx, x, z, 12)
-					then
-						add(
-							list,
-							"Ya",
-							x,
-							z,
-							jimen(ctx, x, z),
-							rand() * math.pi * 2,
-							3 + math.floor(rand() * 4),
-							g * 13 + index
-						)
-					end
-				end
 			end
 			walked += length
 		end
@@ -1088,12 +1050,39 @@ local function moriMono(ctx: Ctx, list: { Mono }, reserved: { { x: number, z: nu
 	end
 end
 
+-- 戦場の矢。通れる範囲（道と拠点）の中に、1 本ずつ（たまに 2 本）まばらに刺す。前線（門前の北から峠の中腹まで）ほど多く、
+-- 伊賀の本陣の側と風魔の本陣の奥は少ない。矢は北（風魔の側）から飛んできた向きに傾ける
+local YA_KANKAKU = 11
+
+local function yaMono(ctx: Ctx, list: { Mono })
+	local count = 0
+	for gx = math.floor(-420 / YA_KANKAKU), math.floor(420 / YA_KANKAKU) do
+		for gz = math.floor(-860 / YA_KANKAKU), math.floor(660 / YA_KANKAKU) do
+			local rand = randOf(gx, gz, 61)
+			local x = (gx + rand()) * YA_KANKAKU
+			local z = (gz + rand()) * YA_KANKAKU
+			local p = 0.03 + 0.11 * nameraka(420, 220, z) * nameraka(-620, -380, z)
+			if
+				rand() < p
+				and MichiShoheki.contains(ctx.hani, x, z, 2.5)
+				and not nearAshiba(ctx, x, z, 8)
+				and not nearSebame(ctx, x, z, 12)
+			then
+				count += 1
+				local yaw = -math.pi / 2 + (rand() - 0.5) * 1.6
+				add(list, "Ya", x, z, jimen(ctx, x, z), yaw, if rand() < 0.15 then 2 else 1, count)
+			end
+		end
+	end
+end
+
 -- 置く物の一覧（同じ形からは毎回同じ一覧）
 function Iga1Keshiki.haichiOf(ctx: Ctx): { Mono }
 	local list: { Mono } = {}
 	local reserved: { { x: number, z: number, r: number } } = {}
 	kyotenMono(ctx, list)
 	michiMono(ctx, list)
+	yaMono(ctx, list)
 	sotoMono(ctx, list, reserved)
 	for _, item in list do
 		if item.kind == "Yagura" or item.kind == "YaguraYake" then
@@ -2053,19 +2042,18 @@ BUILD.Ya = function(_kumi, model, m, base)
 	local rand = randOf(m.seed, 13, 5)
 	for index = 1, m.s do
 		local angle = rand() * math.pi * 2
-		local r = rand() * 3
+		local r = if index == 1 then 0 else 0.8 + rand() * 1.2
 		local foot = base + Vector3.new(math.cos(angle) * r, -0.5, math.sin(angle) * r)
-		local tilt = Vector3.new(
-			math.cos(m.yaw) * 0.5 + (rand() - 0.5) * 0.3,
-			1,
-			math.sin(m.yaw) * 0.5 + (rand() - 0.5) * 0.3
-		).Unit
-		local top = foot + tilt * 3.6
+		-- 飛んできた向き（yaw）へ矢羽根を倒す。傾きは 15〜35 度くらい
+		local lean = 0.25 + rand() * 0.45
+		local azimuth = m.yaw + (rand() - 0.5) * 0.6
+		local tilt = Vector3.new(math.cos(azimuth) * lean, 1, math.sin(azimuth) * lean).Unit
+		local top = foot + tilt * 3.4
 		local mid = (foot + top) / 2
 		newPart(
 			model,
 			`Ya{index}`,
-			Vector3.new(3.6, 0.16, 0.16),
+			Vector3.new(3.4, 0.16, 0.16),
 			CFrame.lookAt(mid, top) * CFrame.Angles(0, math.pi / 2, 0),
 			{ 70, 56, 40 },
 			Enum.Material.Wood,
@@ -2077,7 +2065,7 @@ BUILD.Ya = function(_kumi, model, m, base)
 			`Hane{index}`,
 			Vector3.new(0.05, 0.8, 0.4),
 			CFrame.lookAt(top - tilt * 0.5, top + tilt),
-			if index % 2 == 0 then { 220, 214, 200 } else { 150, 40, 34 },
+			if (m.seed + index) % 2 == 0 then { 220, 214, 200 } else { 150, 40, 34 },
 			Enum.Material.Fabric
 		).CastShadow =
 			false
