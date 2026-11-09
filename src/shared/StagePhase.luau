@@ -59,11 +59,23 @@ end
 -- phase で流すイベントシーンの ID。開始のイベントシーンは scenes.start、終了は勝敗で scenes.victory か scenes.defeat。
 -- イベントシーンのフェーズでないときと、登録が無いときは nil。nil ならすぐ次のフェーズへ進める
 -- （敗北のシーンが無ければリザルトへ直行する）
-function StagePhase.sceneIdFor(scenes: Stages.EventScenes, phase: Phase, victory: boolean?): string?
+function StagePhase.sceneIdFor(
+	scenes: Stages.EventScenes,
+	phase: Phase,
+	victory: boolean?,
+	reason: RemoteSchema.ResultReason?
+): string?
 	if phase == "StartScene" then
 		return scenes.start
 	elseif phase == "EndScene" then
-		return if victory then scenes.victory else scenes.defeat
+		if victory then
+			return scenes.victory
+		end
+		local riyu = scenes.defeatRiyu
+		if riyu and not (reason and riyu[reason]) then
+			return nil
+		end
+		return scenes.defeat
 	end
 	return nil
 end

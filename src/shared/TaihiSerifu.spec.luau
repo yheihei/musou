@@ -58,7 +58,7 @@ end)
 
 test("B12・B13 の文はそのまま最終離脱にあり、一時退避に混ざらない", function()
 	expect(Serifu.textOf("Iga1B12")).toBe("兄者、すまねえ…！")
-	expect(Serifu.textOf("Iga1B13")).toBe("この目から逃れるとは…。その罪、預けておこう")
+	expect(Serifu.textOf("Iga1B13")).toBe("この目から逃れるとは…。アウン様、どうかご無事で")
 	expect(TaihiSerifu.kumi.Aun.saigo[1].id).toBe("Iga1B12")
 	expect(TaihiSerifu.kumi.Karma.saigo[1].id).toBe("Iga1B13")
 	expect(TaihiSerifu.isSaigo("Iga1B12")).toBe(true)
@@ -228,16 +228,16 @@ test(
 	"最終離脱と討ち取りは、先に待っている最終離脱と討ち取りの後ろ・一般の台詞の前に並ぶ（#125 の PM判断 11/05 22:59）",
 	function()
 		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string }>
-		expect((TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B20")))).toBe(0)
-		expect((TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B22")))).toBe(nil)
-		TaihiSerifu.ireru(queue, gyo("Aun", "Iga1B12"))
+		expect((TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B20"), 3))).toBe(0)
+		expect((TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B22"), 3))).toBe(nil)
+		TaihiSerifu.ireru(queue, gyo("Aun", "Iga1B12"), 3)
 		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Iga1B20", "Iga1B22" })
 		-- いっぱいなら一番古い一般の台詞を外してから、最終離脱の後ろへ入れる
-		local _, removed = TaihiSerifu.ireru(queue, gyo("Jin", "Uchitori"))
+		local _, removed = TaihiSerifu.ireru(queue, gyo("Jin", "Uchitori"), 3)
 		expect(removed).toBe(1)
 		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Uchitori", "Iga1B22" })
 		-- 一般の台詞と一時退避は末尾へ
-		TaihiSerifu.ireru(queue, gyo("Karma", "TaihiKarma1"))
+		TaihiSerifu.ireru(queue, gyo("Karma", "TaihiKarma1"), 3)
 		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Uchitori", "TaihiKarma1" })
 		expect(TaihiSerifu.ichi(queue.items, gyo("Hayate", "Iga1B15"))).toBe(nil)
 		expect(TaihiSerifu.ichi(queue.items, gyo("Karma", "Iga1B13"))).toBe(3)
@@ -249,15 +249,15 @@ test(
 	"待ちが全部 最終離脱と討ち取りでいっぱいなら、一般の台詞は入れず、最終離脱と討ち取りは上限を超えて末尾へ入れる",
 	function()
 		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string }>
-		TaihiSerifu.ireru(queue, gyo("Aun", "Iga1B12"))
-		TaihiSerifu.ireru(queue, gyo("Karma", "Iga1B13"))
-		TaihiSerifu.ireru(queue, gyo("Jin", "Uchitori"))
-		expect(#queue.items).toBe(Config.Serifu.BattleQueueMax)
+		TaihiSerifu.ireru(queue, gyo("Aun", "Iga1B12"), 3)
+		TaihiSerifu.ireru(queue, gyo("Karma", "Iga1B13"), 3)
+		TaihiSerifu.ireru(queue, gyo("Jin", "Uchitori"), 3)
+		expect(#queue.items).toBe(3)
 		-- 一般の台詞と一時退避は入れず、外した数に数える。待っている最終離脱を押し出さない
-		local started, removed = TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B15"))
+		local started, removed = TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B15"), 3)
 		expect(started).toBe(nil)
 		expect(removed).toBe(1)
-		local _, taihi = TaihiSerifu.ireru(queue, gyo("Aun", "TaihiAun1"))
+		local _, taihi = TaihiSerifu.ireru(queue, gyo("Aun", "TaihiAun1"), 3)
 		expect(taihi).toBe(1)
 		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Iga1B13", "Uchitori" })
 		-- 最終離脱と討ち取りは捨てずに末尾へ

@@ -19,6 +19,9 @@
 -- - 役者の名前は、NPC はキャラクター ID、出撃したプレイヤーは出撃した順に Player1〜Player4（ADR 0006 の目印の名前）
 -- - 位置とカメラの向きは、区画の目印（<区画>.Mejirushi.EventScene.<シーン ID> の Camera と Yakusha）から引く
 -- - 台本に出る役者のうち出撃した人数より後ろのプレイヤーは出さず、その台詞は会話窓に出さない
+-- - 手順に shutsugeki・zaisen・taijo を置くと、出撃しているキャラクターと最終離脱した上忍（Joken）で流すかが決まる（#184）。
+--   流さない手順は時刻にも数えない。サーバーが Joken を決めて PlayEventScene に添え、全クライアントが同じ順で進める
+-- - shotBasho・yakushaBasho は、目印がまだ無いショットと役者を、指定の拠点のそばに出す（目印があれば目印が先。#184）
 
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
@@ -40,6 +43,22 @@ export type Step = {
 	speaker: string?,
 	hyojo: RemoteSchema.Hyojo?,
 	text: string?,
+	-- 台本の ID（docs/story のシーンの表の行。EventScenes.spec が照合する）
+	id: string?,
+	-- このキャラクターで出撃している人がいるときだけ流す
+	shutsugeki: string?,
+	-- この上忍が最終離脱していないときだけ流す
+	zaisen: string?,
+	-- この上忍が最終離脱した後だけ流す
+	taijo: string?,
+}
+
+-- 手順を流すかを決める条件。サーバーが決めて PlayEventScene に添える
+export type Joken = {
+	-- 出撃しているキャラクター ID
+	sortied: { [string]: boolean },
+	-- 最終離脱した上忍のキャラクター ID
+	taijo: { [string]: boolean },
 }
 
 export type EventScene = {
@@ -50,6 +69,10 @@ export type EventScene = {
 	shiken: boolean?,
 	-- 台本。無ければ何も映さず、長さだけ流す
 	steps: { Step }?,
+	-- 目印の無いショットを映す拠点（ショットの名前から拠点 ID を引く）
+	shotBasho: { [string]: string }?,
+	-- 目印の無い役者を出す拠点（役者の名前から拠点 ID を引く）
+	yakushaBasho: { [string]: string }?,
 }
 
 -- 始める時刻（シーンの開始からの秒）を付けた手順
@@ -68,6 +91,210 @@ local DEFAULT_DURATION = 5
 EventScenes.stepKinds = { "Camera", "Appear", "Exit", "Move", "Serifu", "Wait" } :: { StepKind }
 
 local definitions: { [string]: EventScene } = {
+	-- 伊賀第1ステージの開始（#184。本人の台本 docs/story/iga-1.md の S 行）。目印と蔵が置かれるまでカメラと役者は拠点のそばに出す
+	Iga1Start = {
+		id = "Iga1Start",
+		shotBasho = { Honjin = "FumaHonjin", Fumoto = "Fumoto", IgaHonjin = "IgaHonjin" },
+		yakushaBasho = { Aun = "FumaHonjin", Karma = "FumaHonjin", Hayate = "IgaHonjin" },
+		steps = {
+			{ kind = "Camera", shot = "Honjin" },
+			{ kind = "Appear", yakusha = "Aun" },
+			{ kind = "Appear", yakusha = "Karma" },
+			{
+				kind = "Serifu",
+				id = "S01",
+				speaker = "Karma",
+				hyojo = "Tsujo",
+				text = "アウン様、アトザ様のお許しはまだです。絵巻の件も噂にすぎません",
+			},
+			{
+				kind = "Serifu",
+				id = "S02",
+				speaker = "Aun",
+				hyojo = "Ikari",
+				text = "兄者に言えば止められる。滅びの術の絵巻だぞ、伊賀が奪ったに決まってる！",
+			},
+			{
+				kind = "Serifu",
+				id = "S03",
+				speaker = "Karma",
+				hyojo = "Tsujo",
+				text = "…承知しました。この戦の罪は、私が数えておきましょう",
+			},
+			{
+				kind = "Serifu",
+				id = "S04",
+				speaker = "Aun",
+				hyojo = "Ikari",
+				text = "全軍、下りろ！ 蔵という蔵を開けて、絵巻を探せ！",
+			},
+			{ kind = "Camera", shot = "Fumoto", time = 1.2 },
+			{ kind = "Wait", time = 2 },
+			{ kind = "Camera", shot = "IgaHonjin" },
+			{ kind = "Appear", yakusha = "Hayate" },
+			{
+				kind = "Serifu",
+				id = "S05",
+				speaker = "Hayate",
+				hyojo = "Odoroki",
+				text = "風魔が蔵ばかり開けている…？",
+			},
+			{
+				kind = "Serifu",
+				id = "S06",
+				speaker = "Aun",
+				hyojo = "Ikari",
+				text = "聞け、伊賀の者ども！ 風魔の絵巻を返しやがれ！",
+			},
+			{
+				kind = "Serifu",
+				id = "S07",
+				shutsugeki = "Jin",
+				speaker = "Jin",
+				hyojo = "Tsujo",
+				text = "絵巻が動いたか。…嫌な風だ",
+			},
+			{
+				kind = "Serifu",
+				id = "S08",
+				shutsugeki = "Torika",
+				speaker = "Torika",
+				hyojo = "Tsujo",
+				text = "言いがかりで里の花を踏むなら、毒でお返しします",
+			},
+			{
+				kind = "Serifu",
+				id = "S09",
+				shutsugeki = "Sekishusai",
+				speaker = "Sekishusai",
+				hyojo = "Tsujo",
+				text = "覚えのない喧嘩か。得物を取り上げてから、話を聞こう",
+			},
+			{
+				kind = "Serifu",
+				id = "S10",
+				shutsugeki = "KanaOni",
+				speaker = "KanaOni",
+				hyojo = "Ikari",
+				text = "ぉぉぉ…！ こんな朝早くに起こすなんて、お肌に悪いじゃない",
+			},
+			{
+				kind = "Serifu",
+				id = "S11",
+				speaker = "Hayate",
+				hyojo = "Ikari",
+				text = "言いがかりだ。だが、口で止まる兵ではない。伊賀の忍よ、出撃せよ！",
+			},
+		},
+	},
+	-- 伊賀第1ステージの勝利（敵本陣の陥落かアトザの撃破。#184。台本の E 行）
+	Iga1Victory = {
+		id = "Iga1Victory",
+		shotBasho = { Honjin = "FumaHonjin" },
+		yakushaBasho = { Atoza = "FumaHonjin", Hayate = "FumaHonjin" },
+		steps = {
+			{ kind = "Camera", shot = "Honjin" },
+			{ kind = "Appear", yakusha = "Atoza" },
+			{ kind = "Appear", yakusha = "Hayate" },
+			{
+				kind = "Serifu",
+				id = "E01",
+				speaker = "Atoza",
+				hyojo = "Kumon",
+				text = "ここまでか…。全軍、峠の向こうまで引け！",
+			},
+			{
+				kind = "Serifu",
+				id = "E02",
+				speaker = "Hayate",
+				hyojo = "Tsujo",
+				text = "追うな。…風魔の首領、伊賀は絵巻を奪っていない",
+			},
+			{
+				kind = "Serifu",
+				id = "E03",
+				speaker = "Atoza",
+				hyojo = "Tsujo",
+				text = "だろうな。弟の不始末の借りは、いずれ返す",
+			},
+			{
+				kind = "Serifu",
+				id = "E04",
+				shutsugeki = "Jin",
+				speaker = "Jin",
+				hyojo = "Tsujo",
+				text = "奪われた一巻か。…分けるだけでは足りなかったか",
+			},
+			{
+				kind = "Serifu",
+				id = "E05",
+				shutsugeki = "Torika",
+				speaker = "Torika",
+				hyojo = "Tsujo",
+				text = "里の花は守れました。…絵巻の行方は、気がかりですね",
+			},
+			{
+				kind = "Serifu",
+				id = "E06",
+				shutsugeki = "Sekishusai",
+				speaker = "Sekishusai",
+				hyojo = "Tsujo",
+				text = "勝って兜の緒を締めよ、だ",
+			},
+			{
+				kind = "Serifu",
+				id = "E07",
+				shutsugeki = "KanaOni",
+				speaker = "KanaOni",
+				hyojo = "Yorokobi",
+				text = "あの棍棒、いい鉄ですね…♡ ちゃんと打ち直してあげたい",
+			},
+			{
+				kind = "Serifu",
+				id = "E08",
+				speaker = "Hayate",
+				hyojo = "Tsujo",
+				text = "奪った者は別にいる。ナルカミ、飛べ",
+			},
+			{ kind = "Wait", time = 1.5 },
+		},
+	},
+	-- 伊賀第1ステージの敗北（味方本陣の陥落かハヤテの撃破。#184。台本の L 行）。アウンの生死で次の言葉が分かれる
+	Iga1Defeat = {
+		id = "Iga1Defeat",
+		shotBasho = { IgaHonjin = "IgaHonjin" },
+		yakushaBasho = { Hayate = "IgaHonjin", Aun = "IgaHonjin", Atoza = "IgaHonjin" },
+		steps = {
+			{ kind = "Camera", shot = "IgaHonjin" },
+			{ kind = "Appear", yakusha = "Hayate" },
+			{
+				kind = "Serifu",
+				id = "L01",
+				speaker = "Hayate",
+				hyojo = "Kumon",
+				text = "無念…。皆、里まで退け…",
+			},
+			{ kind = "Appear", yakusha = "Aun", zaisen = "Aun" },
+			{
+				kind = "Serifu",
+				id = "L02",
+				zaisen = "Aun",
+				speaker = "Aun",
+				hyojo = "Ikari",
+				text = "どの蔵にもねえ…？ そんなはずがあるか！",
+			},
+			{ kind = "Appear", yakusha = "Atoza", taijo = "Aun" },
+			{
+				kind = "Serifu",
+				id = "L03",
+				taijo = "Aun",
+				speaker = "Atoza",
+				hyojo = "Tsujo",
+				text = "勝っても絵巻は戻らん。…帰るぞ",
+			},
+			{ kind = "Wait", time = 1.5 },
+		},
+	},
 	-- 試験用のシーン。試験用ステージ（Test）の区画で、カメラの切り替えと移動、役者の出し入れと移動、
 	-- NPC と出撃したプレイヤーの台詞を確かめる。目印の位置は Haichi.luau の試験用ステージにある
 	Shiken = {
@@ -148,11 +375,38 @@ local function holdOf(step: Step): number
 	return 0
 end
 
+-- 条件 joken で流す手順か（joken を省くと、出撃の条件と taijo の手順は流さず、zaisen の手順は流す）
+local function nagasu(step: Step, joken: Joken?): boolean
+	local sortied = if joken then joken.sortied else {}
+	local taijo = if joken then joken.taijo else {}
+	if step.shutsugeki and not sortied[step.shutsugeki] then
+		return false
+	end
+	if step.zaisen and taijo[step.zaisen] then
+		return false
+	end
+	if step.taijo and not taijo[step.taijo] then
+		return false
+	end
+	return true
+end
+
+-- 条件 joken で流す手順
+function EventScenes.stepsOf(scene: EventScene, joken: Joken?): { Step }
+	local result = {}
+	for _, step in scene.steps or {} do
+		if nagasu(step, joken) then
+			table.insert(result, step)
+		end
+	end
+	return result
+end
+
 -- 台本の手順を、始める時刻（シーンの開始からの秒）とともに順に並べる
-function EventScenes.schedule(scene: EventScene): { Scheduled }
+function EventScenes.schedule(scene: EventScene, joken: Joken?): { Scheduled }
 	local result: { Scheduled } = {}
 	local at = 0
-	for _, step in scene.steps or {} do
+	for _, step in EventScenes.stepsOf(scene, joken) do
 		table.insert(result, { step = step, at = at })
 		at += holdOf(step)
 	end
@@ -160,29 +414,29 @@ function EventScenes.schedule(scene: EventScene): { Scheduled }
 end
 
 -- 台本が終わるまでの秒数。どの手順の動きと台詞も終わる時刻
-function EventScenes.lengthOf(scene: EventScene): number
+function EventScenes.lengthOf(scene: EventScene, joken: Joken?): number
 	local length = 0
-	for _, item in EventScenes.schedule(scene) do
+	for _, item in EventScenes.schedule(scene, joken) do
 		length = math.max(length, item.at + spanOf(item.step))
 	end
 	return length
 end
 
 -- サーバーがシーンを流す長さ（秒）。duration があればそれ、無ければ台本の長さ（台本も無ければ既定の秒数）
-function EventScenes.durationOf(scene: EventScene): number
+function EventScenes.durationOf(scene: EventScene, joken: Joken?): number
 	if scene.duration then
 		return scene.duration
 	end
 	if scene.steps then
-		return EventScenes.lengthOf(scene)
+		return EventScenes.lengthOf(scene, joken)
 	end
 	return DEFAULT_DURATION
 end
 
 -- 台本で姿を出す役者の名前（初めて出る順）。台詞だけの話者は入れない
-function EventScenes.yakushaOf(scene: EventScene): { string }
+function EventScenes.yakushaOf(scene: EventScene, joken: Joken?): { string }
 	local result = {}
-	for _, step in scene.steps or {} do
+	for _, step in EventScenes.stepsOf(scene, joken) do
 		local name = step.yakusha
 		if name and not table.find(result, name) then
 			table.insert(result, name)

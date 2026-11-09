@@ -162,7 +162,8 @@ test(
 		-- 敵軍の首領だけ試験の首領のまま（伊賀第1ステージはアトザ。#108）
 		expect(haiboku.shuryo).toEqual({ mikatagun = (iga1.shuryo :: any).mikatagun, tekigun = "ShikenShuryo" })
 		expect(haiboku.kyotenBan).toBe(true)
-		expect(haiboku.eventScenes).toEqual(iga1.eventScenes)
+		-- 敗北確認は敵の顔ぶれが違うので、本人の台本のイベントシーンは流さない（#184）
+		expect(haiboku.eventScenes).toEqual({})
 		-- 戦況の台詞は伊賀第1ステージの表を引く
 		expect(haiboku.senkyoSerifu).toBe("Iga1")
 		expect(iga1.senkyoSerifu).toBe(nil)

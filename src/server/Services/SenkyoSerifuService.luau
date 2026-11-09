@@ -12,6 +12,8 @@
 -- - Hikei は HikeiService.activated（上忍と首領が使ったときだけ）、Kishu は FukuheiService.kishu（上忍と首領の伏兵だけ）
 -- - Gekiha は JoninService.defeated（by は倒したプレイヤーが使っているキャラクター）、
 --   Shutsugen は JoninService.kotaiChanged、TairyokuHanbun は JoninService.healthChanged
+-- - Saigo は GundanService の yosuChanged（最終離脱。倒れた本人の台詞の後に、それを受ける台詞を出す）、Tochaku は TochakuService.tochaku
+-- - どの変化にも最終離脱した上忍（TochakuService.taijoOf）を添える（zaisen と taijo の判断。#184）
 -- - Sekkin・Oshi・Nokori・Heiryoku は、CheckInterval 秒ごとに戦場を見回って拾う
 --   - Sekkin は、まだ出していない接近の台詞があるときだけ、拠点ごとに、相手の軍の部隊（潜んでいる伏兵部隊を除く）が
 --     中心から SekkinRange 以内にいれば拾う
@@ -58,6 +60,7 @@ local PlayerService = require(script.Parent.PlayerService)
 local SaishutsugekiService = require(script.Parent.SaishutsugekiService)
 local SerifuService = require(script.Parent.SerifuService)
 local StageService = require(script.Parent.StageService)
+local TochakuService = require(script.Parent.TochakuService)
 
 local SenkyoSerifuService = {}
 
@@ -106,6 +109,7 @@ local function describe(henka: SenkyoSerifu.Henka): string
 			"butaiJonin",
 			"hikei",
 			"by",
+			"kyoten",
 			"songai",
 			"aiteSongai",
 			"before",
@@ -146,6 +150,7 @@ local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 		return
 	end
 	local members = StageService.getMembers()
+	henka.taijo = TochakuService.taijoOf()
 	local picked = SenkyoSerifu.pick(entries, henka, played, sortiedCharacters(members))
 	-- 直接の最終撃破で討ち取りの台詞が出た撃破の Gekiha（印は同じ知らせの1回で取る）
 	local jonin = henka.jonin
@@ -211,7 +216,7 @@ end
 
 local function begin()
 	stageId = StageService.getStage()
-	entries = SenkyoSerifu.entriesOf(stageId)
+	entries = SenkyoSerifu.nagareruOf(stageId)
 	table.clear(played)
 	shubiOf = buildShubi()
 	-- 戦闘のフェーズの前から孤立している拠点は、新しく孤立したとみなさない
@@ -254,7 +259,13 @@ end
 
 -- 拠点の変化に、拠点の軍・本陣か・担当の上忍を添える
 local function kyotenHenka(kikkake: SenkyoSerifu.Kikkake, kyoten: Kyoten.Kyoten): SenkyoSerifu.Henka
-	return { kikkake = kikkake, gun = kyoten.gun, honjin = kyoten.honjin, shubi = shubiOf[kyoten.id] or {} }
+	return {
+		kikkake = kikkake,
+		gun = kyoten.gun,
+		honjin = kyoten.honjin,
+		shubi = shubiOf[kyoten.id] or {},
+		kyoten = kyoten.id,
+	}
 end
 
 local function onTaikyuChanging(id: string, before: number, after: number)
@@ -302,21 +313,26 @@ end
 -- 上忍 joninId の軍団の様子が mae から ima へ移った（GundanService の notifyChanges。移りごとに1回）。
 -- 一時退避か最終離脱の台詞を本人に言わせる
 function SenkyoSerifuService.yosuChanged(joninId: string, mae: GundanNotice.Yosu, ima: GundanNotice.Yosu)
+	local saigo = TaihiSerifu.kikkakeOf(mae, ima) == "Saigo"
+	if saigo then
+		-- 台詞を止めていても、最終離脱と途中で着く将の到着は進める
+		TochakuService.taijo(joninId)
+	end
 	if not active or not enabled or StageService.getPhase() ~= "Battle" then
 		return
 	end
 	local line = TaihiSerifu.erabu(taihi, joninId, mae, ima, function(n: number): number
 		return taihiRandom:NextInteger(1, n)
 	end)
-	if not line then
-		return
-	end
-	if SerifuService.play(joninId, line.hyojo, line.id, StageService.getMembers()) then
+	if line and SerifuService.play(joninId, line.hyojo, line.id, StageService.getMembers()) then
 		log(`上忍 {joninId} の {mae} から {ima} への移りで、台詞 {line.id} を出した`)
 		table.insert(taihiKiroku, { at = os.clock(), jonin = joninId, mae = mae, ima = ima, id = line.id })
 		while #taihiKiroku > TAIHI_KIROKU_MAX do
 			table.remove(taihiKiroku, 1)
 		end
+	end
+	if saigo then
+		handle({ kikkake = "Saigo", jonin = joninId })
 	end
 end
 

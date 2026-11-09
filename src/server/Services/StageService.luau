@@ -291,13 +291,6 @@ local function beginScene(current: Session, sceneId: string?)
 		end
 		return
 	end
-	local duration = EventScenes.durationOf(scene)
-	local run: SceneRun = {
-		id = scene.id,
-		vote = SkipVote.new(memberIds()),
-		endsAt = os.clock() + duration,
-	}
-	current.scene = run
 	local members = StageService.getMembers()
 	local setting: any = nil
 	local provider = sceneSettingProvider
@@ -311,6 +304,14 @@ local function beginScene(current: Session, sceneId: string?)
 			)
 		end
 	end
+	-- 長さは、差し込みとアウンの生死で分かれる手順を数えた長さ（EventSceneService が決めた Joken。#184）
+	local duration = EventScenes.durationOf(scene, if setting then setting.joken else nil)
+	local run: SceneRun = {
+		id = scene.id,
+		vote = SkipVote.new(memberIds()),
+		endsAt = os.clock() + duration,
+	}
+	current.scene = run
 	for _, member in members do
 		playEventSceneRemote:FireClient(member, scene.id, setting)
 	end
@@ -521,7 +522,7 @@ local function endKetchaku(current: Session)
 	transition("KetchakuEnd")
 	finishedEvent:Fire(result)
 	local stage = Stages.get(current.stageId) :: Stages.Stage
-	beginScene(current, StagePhase.sceneIdFor(stage.eventScenes, "EndScene", result.victory))
+	beginScene(current, StagePhase.sceneIdFor(stage.eventScenes, "EndScene", result.victory, result.reason))
 end
 
 -- ソロで倒れた本人のキャラクター ID（決着の表示の「<名前>戦死！」）。ソロ以外と、分からなければ nil

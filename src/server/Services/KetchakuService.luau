@@ -17,6 +17,7 @@ local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ActionService = require(script.Parent.ActionService)
 local EnemyService = require(script.Parent.EnemyService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
+local JoninService = require(script.Parent.JoninService)
 local SerifuService = require(script.Parent.SerifuService)
 local StageService = require(script.Parent.StageService)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -46,7 +47,8 @@ local function onKetchaku(plan: Ketchaku.Plan)
 		remote:FireClient(member, enshutsu)
 	end
 	local speaker, hyojo, serifu = plan.speaker, plan.hyojo, plan.serifu
-	if speaker and hyojo and serifu and #members > 0 then
+	-- まだ戦場に着いていない首領は締め台詞を言わない（#184）
+	if speaker and hyojo and serifu and #members > 0 and not JoninService.isTochakuMachi(speaker) then
 		-- クライアントがフェーズの変わり目に戦闘中の台詞を捨てた後に届くよう、少し遅らせる
 		task.delay(Config.Ketchaku.SerifuDelay, function()
 			if StageService.getPhase() == "Ketchaku" then

@@ -49,9 +49,10 @@ test("発火の表の誤りを見つける", function()
 	expect(string.find(joined, "NoText） の文が Serifu.luau に無い", 1, true) ~= nil).toBe(true)
 	expect(string.find(joined, "ShikenKaishi） の台詞 ID は Test と重なる", 1, true) ~= nil).toBe(true)
 	expect(string.find(joined, "ShikenOshi） に jonin が無い", 1, true) ~= nil).toBe(true)
-	expect(string.find(joined, "ShikenTanshuku） に拠点の条件（honjin か shubi）が無い", 1, true) ~= nil).toBe(
-		true
-	)
+	expect(
+		string.find(joined, "ShikenTanshuku） に拠点の条件（honjin か shubi か kyoten）が無い", 1, true)
+			~= nil
+	).toBe(true)
 	expect(string.find(joined, "ShikenNagai） の jonin Atoza はこのステージの NPC に無い", 1, true) ~= nil).toBe(
 		true
 	)
@@ -89,7 +90,19 @@ test(
 		stages.KogaHaiboku = koga
 		stages.NowhereHaiboku = nowhere
 		SenkyoSerifu.definitions.Iga1Haiboku = {}
+		-- 将の条件を置かない行は、表を引くステージでも流れるので、そのステージに話者や上忍が出ないと誤り
+		local iga1 = SenkyoSerifu.definitions.Iga1
+		table.insert(
+			iga1,
+			{ id = "Iga1Kari", kikkake = "Gekiha", gun = "Tekigun", by = "Jin", speaker = "Hayate", hyojo = "Tsujo" }
+		)
+		table.insert(
+			iga1,
+			{ id = "Iga1Kari2", kikkake = "TairyokuHanbun", jonin = "Hayate", speaker = "Hayate", hyojo = "Kumon" }
+		)
 		local problems = SenkyoSerifu.check()
+		table.remove(iga1)
+		table.remove(iga1)
 		stages.KogaHaiboku = nil
 		stages.NowhereHaiboku = nil
 		SenkyoSerifu.definitions.Iga1Haiboku = nil :: any
@@ -101,13 +114,10 @@ test(
 		expect(has("ステージ Iga1Haiboku の表は、senkyoSerifu で Iga1 の表を引くので使われない")).toBe(
 			true
 		)
-		expect(
-			has(
-				"KogaHaiboku（Iga1 の表） の 1 行目（Iga1B01） の話者 Hayate はこのステージに出ない"
-			)
-		).toBe(true)
-		expect(has("（Iga1B21） の jonin Hayate はこのステージの NPC に無い")).toBe(true)
-		expect(has("（Iga1BJ1） の by Jin はこのストーリーの操作キャラクターでない")).toBe(true)
+		expect(has("KogaHaiboku（Iga1 の表）")).toBe(true)
+		expect(has("（Iga1Kari） の話者 Hayate はこのステージに出ない")).toBe(true)
+		expect(has("（Iga1Kari2） の jonin Hayate はこのステージの NPC に無い")).toBe(true)
+		expect(has("（Iga1Kari） の by Jin はこのストーリーの操作キャラクターでない")).toBe(true)
 		expect(SenkyoSerifu.check()).toEqual({})
 	end
 )
@@ -159,53 +169,59 @@ test(
 		for _, e in SenkyoSerifu.entriesOf("Iga1Haiboku") do
 			byId[e.id] = e
 		end
-		for _, id in { "Iga1B16", "Iga1B17", "Iga1B25", "Iga1B26" } do
+		for _, id in { "Iga1B25", "Iga1B26" } do
 			local e = byId[id]
 			expect(e ~= nil and e.shoGaDeruToki == true and e.jonin == e.speaker).toBe(true)
+		end
+		-- 敗北確認にはアウン・カルマ・アトザが出ないので、本人の台本の行はどれも流れない（#184）
+		expect(SenkyoSerifu.nagareruOf("Iga1Haiboku")).toEqual({})
+		expect(#SenkyoSerifu.nagareruOf("Iga1")).toBe(#SenkyoSerifu.entriesOf("Iga1"))
+		expect(#SenkyoSerifu.nagareruOf("Iga1Gundan")).toBe(#SenkyoSerifu.entriesOf("Iga1"))
+	end
+)
+
+test(
+	"HP0 の Gekiha に、倒れた本人の台詞は合わない（#125）。伊賀1は一時退避で台本の行を流さない（#184）",
+	function()
+		local picked = SenkyoSerifu.pick(
+			SenkyoSerifu.entriesOf("Iga1"),
+			{ kikkake = "Gekiha", jonin = "Aun", gun = "Tekigun", shuryo = false },
+			{},
+			{}
+		)
+		expect(picked).toEqual({})
+		for _, stageId in { "Iga1", "Test" } do
+			for _, e in SenkyoSerifu.entriesOf(stageId) do
+				expect(e.id ~= "Iga1B12" and e.id ~= "Iga1B13").toBe(true)
+				expect(not (e.kikkake == "Gekiha" and e.jonin ~= nil and e.jonin == e.speaker)).toBe(true)
+			end
 		end
 	end
 )
 
-test("HP0 の Gekiha に、倒れた本人の台詞は合わない。ハヤテの言葉だけ（#125）", function()
-	local picked = SenkyoSerifu.pick(
-		SenkyoSerifu.entriesOf("Iga1"),
-		{ kikkake = "Gekiha", jonin = "Aun", gun = "Tekigun", shuryo = false },
-		{},
-		{}
-	)
-	expect(#picked).toBe(1)
-	expect(picked[1].id).toBe("Iga1B15")
-	for _, stageId in { "Iga1", "Test" } do
-		for _, e in SenkyoSerifu.entriesOf(stageId) do
-			expect(e.id ~= "Iga1B12" and e.id ~= "Iga1B13").toBe(true)
-			expect(not (e.kikkake == "Gekiha" and e.jonin ~= nil and e.jonin == e.speaker)).toBe(true)
-		end
-	end
-end)
-
 test(
 	"省く撃破の Gekiha は、合った台詞を出したことにして何も送らない（#125 の PM判断 11/05 22:59）",
 	function()
-		local entries = SenkyoSerifu.entriesOf("Iga1")
+		local entries = SenkyoSerifu.entriesOf("Test")
 		local henka: SenkyoSerifu.Henka =
-			{ kikkake = "Gekiha", jonin = "Aun", gun = "Tekigun", shuryo = false, by = "Jin" }
+			{ kikkake = "Gekiha", jonin = "ShikenJonin1", gun = "Tekigun", shuryo = false, by = "Jin" }
 		local played = {}
 		local picked = SenkyoSerifu.pick(entries, henka, played, { Jin = true })
 		local ids = {}
 		for _, picked1 in picked do
 			table.insert(ids, picked1.id)
 		end
-		expect(ids).toEqual({ "Iga1B15", "Iga1BJ1" })
+		expect(ids).toEqual({ "ShikenGekihaTeki", "ShikenGekihaJin" })
 		expect(SenkyoSerifu.dasu(picked, played, true)).toEqual({})
-		expect(played).toEqual({ Iga1B15 = true, Iga1BJ1 = true })
+		expect(played).toEqual({ ShikenGekihaTeki = true, ShikenGekihaJin = true })
 		-- 後の撃破でも出さない
-		henka.jonin = "Karma"
+		henka.jonin = "ShikenJonin2"
 		expect(SenkyoSerifu.pick(entries, henka, played, { Jin = true })).toEqual({})
 		-- 省かなければ、合った台詞をそのまま送る
 		local played2 = {}
 		local picked2 = SenkyoSerifu.pick(entries, henka, played2, { Jin = true })
 		expect(#SenkyoSerifu.dasu(picked2, played2, false)).toBe(2)
-		expect(played2).toEqual({ Iga1B15 = true, Iga1BJ1 = true })
+		expect(played2).toEqual({ ShikenGekihaTeki = true, ShikenGekihaJin = true })
 	end
 )
 
@@ -381,14 +397,57 @@ test("ステージの表を引き、表の無いステージは空", function()
 	expect(#SenkyoSerifu.entriesOf(nil)).toBe(0)
 end)
 
-test("試験用ステージの表は、どのきっかけも1本以上ある", function()
+test("試験用ステージの表は、途中到着を除くどのきっかけも1本以上ある", function()
 	local found: { [string]: boolean } = {}
 	for _, e in SenkyoSerifu.entriesOf("Test") do
 		found[e.kikkake] = true
 	end
 	for _, kikkake in SenkyoSerifu.kikkakeList do
-		expect(found[kikkake] == true).toBe(true)
+		-- 試験用ステージの首領は途中で着かない（Stages.luau の tochaku）
+		if kikkake ~= "Tochaku" then
+			expect(found[kikkake] == true).toBe(true)
+		end
 	end
+end)
+
+local function hanaseruIds(henka: SenkyoSerifu.Henka, sortied: { [string]: boolean }?): { string }
+	local ids = {}
+	for _, e in SenkyoSerifu.pick(SenkyoSerifu.nagareruOf("Iga1"), henka, {}, sortied or {}) do
+		table.insert(ids, e.id)
+	end
+	return ids
+end
+
+test("アトザの到着は、アウンの生死で分かれてハヤテが受ける（#184）", function()
+	local base = { kikkake = "Tochaku", jonin = "Atoza" }
+	expect(hanaseruIds(table.clone(base) :: any)).toEqual({ "Iga1B31", "Iga1B32", "Iga1B35" })
+	local taijo = table.clone(base) :: any
+	taijo.taijo = { Aun = true }
+	expect(hanaseruIds(taijo)).toEqual({ "Iga1B33", "Iga1B34", "Iga1B35" })
+	-- カルマの最終離脱は分岐を変えない
+	local karma = table.clone(base) :: any
+	karma.taijo = { Karma = true }
+	expect(hanaseruIds(karma)).toEqual({ "Iga1B31", "Iga1B32", "Iga1B35" })
+end)
+
+test("門前の台詞は、門前への接近でアウンが戦場にいるときだけ（#184）", function()
+	local base = { kikkake = "Sekkin", gun = "Mikatagun", honjin = false, shubi = {}, kyoten = "Monzen" }
+	expect(hanaseruIds(table.clone(base) :: any)).toEqual({ "Iga1B41", "Iga1B42" })
+	local taijo = table.clone(base) :: any
+	taijo.taijo = { Aun = true }
+	expect(hanaseruIds(taijo)).toEqual({})
+	local hoka = table.clone(base) :: any
+	hoka.kyoten = "Kawabe"
+	expect(hanaseruIds(hoka)).toEqual({})
+	expect(hanaseruIds({ kikkake = "Sekkin", gun = "Tekigun", honjin = false, shubi = {}, kyoten = "Monzen" })).toEqual({})
+end)
+
+test("アウンの最終離脱をハヤテが受け、交戦の台詞は将ごと（#184）", function()
+	expect(hanaseruIds({ kikkake = "Saigo", jonin = "Aun" })).toEqual({ "Iga1B28" })
+	expect(hanaseruIds({ kikkake = "Saigo", jonin = "Karma" })).toEqual({})
+	expect(hanaseruIds({ kikkake = "Shutsugen", jonin = "Aun" })).toEqual({ "Iga1B25" })
+	expect(hanaseruIds({ kikkake = "Shutsugen", jonin = "Karma" })).toEqual({ "Iga1B26", "Iga1B27" })
+	expect(hanaseruIds({ kikkake = "Shutsugen", jonin = "Atoza" })).toEqual({})
 end)
 
 test("戦況の台詞の数値の範囲", function()

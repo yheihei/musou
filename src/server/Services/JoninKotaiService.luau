@@ -3347,10 +3347,18 @@ function JoninKotaiService.start()
 	-- 出撃したら、上忍と首領の個体の雛形を先に作っておく（初めて出すときに出し入れを待たせない）
 	StageService.started:Connect(function()
 		task.spawn(function()
+			local list: { { id: string, gun: Gun.Gun } } = {}
 			for _, jonin in JoninService.list() do
-				local ok, err = pcall(templateOf, jonin.id, jonin.gun)
+				table.insert(list, { id = jonin.id, gun = jonin.gun })
+			end
+			-- 途中で着く将の雛形も先に作る（#184）
+			for _, entry in JoninService.tochakuMachiList() do
+				table.insert(list, { id = entry.id, gun = entry.gun })
+			end
+			for _, item in list do
+				local ok, err = pcall(templateOf, item.id, item.gun)
 				if not ok then
-					warn(`JoninKotaiService: {jonin.id} の個体の見た目を作れなかった: {err}`)
+					warn(`JoninKotaiService: {item.id} の個体の見た目を作れなかった: {err}`)
 				end
 			end
 		end)

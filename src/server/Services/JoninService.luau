@@ -187,6 +187,14 @@ local joninList: { Jonin.Jonin } = {}
 local folder: Folder
 -- 首領のキャラクター ID から引く、とどまる本陣の範囲（目印のパーツの中心・向き・大きさ）
 local honjinRangeOf: { [string]: { cframe: CFrame, size: Vector3 } } = {}
+-- 途中で着く将（Stages.luau の tochaku）で、まだ戦場に着いていないもの（#184）。着くまで joninList に入れない
+type TochakuMachi = {
+	entry: Jonin.Entry,
+	position: Jonin.Point,
+	partySize: number,
+	range: { cframe: CFrame, size: Vector3 },
+}
+local tochakuMachi: { [string]: TochakuMachi } = {}
 -- 首領のキャラクター ID から引く、戻る位置の差し替え（setShuryoIchi。無ければ本陣の中心）
 local shuryoIchiOf: { [string]: Jonin.Point } = {}
 -- 個体として出ている上忍と首領のキャラクター ID
@@ -1093,6 +1101,7 @@ end
 
 local function clear()
 	table.clear(joninList)
+	table.clear(tochakuMachi)
 	table.clear(honjinRangeOf)
 	table.clear(shuryoIchiOf)
 	table.clear(kotaiOf)
@@ -1150,10 +1159,17 @@ local function onStarted(info: StageService.StartInfo)
 		centers[kyoten.id] = { x = position.X, z = position.Z }
 		ranges[kyoten.id] = { cframe = kyoten.cframe, size = kyoten.size }
 	end
+	local tochaku = stage.tochaku
 	for _, entry in Jonin.entriesOf(haichi, stage) do
 		local position = centers[entry.kyoten]
 		if not position then
 			warn(`JoninService: {entry.id} のいる拠点 {entry.kyoten} の目印が無いので出さない`)
+			continue
+		end
+		-- 途中で着く将は、着くまで戦場に出さない（#184。TochakuService が着かせる）
+		if tochaku and tochaku.jonin == entry.id then
+			tochakuMachi[entry.id] =
+				{ entry = entry, position = position, partySize = info.partySize, range = ranges[entry.kyoten] }
 			continue
 		end
 		local jonin = Jonin.new(entry, position, info.partySize)
@@ -1163,6 +1179,36 @@ local function onStarted(info: StageService.StartInfo)
 		end
 		publish(jonin)
 	end
+end
+
+-- 途中で着く将 id が、まだ戦場に着いていないか（#184）
+function JoninService.isTochakuMachi(id: string): boolean
+	return tochakuMachi[id] ~= nil
+end
+
+-- まだ戦場に着いていない将の配置の項目（個体の雛形を先に作るのに使う）
+function JoninService.tochakuMachiList(): { Jonin.Entry }
+	local result = {}
+	for _, machi in tochakuMachi do
+		table.insert(result, machi.entry)
+	end
+	return result
+end
+
+-- 途中で着く将 id を、配置の拠点に出す（#184）。待っていなければ false
+function JoninService.tochaku(id: string): boolean
+	local machi = tochakuMachi[id]
+	if not machi then
+		return false
+	end
+	tochakuMachi[id] = nil
+	local jonin = Jonin.new(machi.entry, machi.position, machi.partySize)
+	table.insert(joninList, jonin)
+	if machi.entry.shuryo then
+		honjinRangeOf[machi.entry.id] = machi.range
+	end
+	publish(jonin)
+	return true
 end
 
 -- データの位置を、上忍の歩く速さで dt 秒ぶん target へ進める。target から HomeRadius 以内（間に壁の無い所）に着いたら true。

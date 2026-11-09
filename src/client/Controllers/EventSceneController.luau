@@ -68,6 +68,8 @@ type Setting = {
 	camera: { [string]: CFrame },
 	yakusha: { [string]: CFrame },
 	characters: { [string]: string },
+	-- 流す手順を決める条件（#184）
+	joken: EventScenes.Joken?,
 }
 
 type Actor = {
@@ -487,7 +489,8 @@ end
 local function run(playback: Playback)
 	local myToken = playback.token
 	local setting = playback.setting
-	for _, name in EventScenes.yakushaOf(playback.scene) do
+	local joken = if setting then setting.joken else nil
+	for _, name in EventScenes.yakushaOf(playback.scene, joken) do
 		local characterId = if setting then setting.characters[name] else nil
 		if characterId then
 			local actor = createActor(characterId)
@@ -503,7 +506,7 @@ local function run(playback: Playback)
 		end
 	end
 	local startedAt = if setting then setting.startedAt else workspace:GetServerTimeNow()
-	for _, item in EventScenes.schedule(playback.scene) do
+	for _, item in EventScenes.schedule(playback.scene, joken) do
 		local delay = startedAt + item.at - workspace:GetServerTimeNow()
 		if delay > 0 then
 			task.wait(delay)
@@ -517,7 +520,10 @@ local function run(playback: Playback)
 		end
 	end
 	-- 台本を終えたら、フェーズが変わるまで最後の画面のまま待つ
-	local remaining = startedAt + EventScenes.durationOf(playback.scene) + END_TIMEOUT - workspace:GetServerTimeNow()
+	local remaining = startedAt
+		+ EventScenes.durationOf(playback.scene, joken)
+		+ END_TIMEOUT
+		- workspace:GetServerTimeNow()
 	if remaining > 0 then
 		task.wait(remaining)
 	end

@@ -2,6 +2,7 @@
 local EventScenes = require("./EventScenes")
 local Haichi = require("./Haichi")
 local Serifu = require("./Serifu")
+local StagePhase = require("./StagePhase")
 local Stages = require("./Stages")
 local testkit = require("@testkit")
 
@@ -141,5 +142,109 @@ test(
 		for sceneId in scenes do
 			expect(EventScenes.get(sceneId) ~= nil).toBe(true)
 		end
+	end
+)
+
+-- 台本（docs/story/iga-1.md）の表の行（| ID | 話者 | 表情 | 台詞 | 条件 |）を ID で引く
+local function daihonRows(): { [string]: { string } }
+	local doc = testkit.readFile("docs/story/iga-1.md") :: string
+	local rows: { [string]: { string } } = {}
+	for line in string.gmatch(doc, "[^\n]+") do
+		local cells = {}
+		for cell in string.gmatch(line, "|([^|]*)") do
+			table.insert(cells, (string.gsub(cell, "^%s*(.-)%s*$", "%1")))
+		end
+		if #cells >= 5 and string.match(cells[1], "^[SEL]%d%d$") then
+			rows[cells[1]] = cells
+		end
+	end
+	return rows
+end
+
+local SPEAKER_NAMES = {
+	Hayate = "ハヤテ",
+	Atoza = "アトザ",
+	Aun = "アウン",
+	Karma = "カルマ",
+	Jin = "刃",
+	Torika = "酉花",
+	Sekishusai = "石舟斎",
+	KanaOni = "金鬼",
+}
+local HYOJO_NAMES = { Tsujo = "通常", Ikari = "怒り", Odoroki = "驚き", Yorokobi = "喜び", Kumon = "苦悶" }
+
+test("伊賀1のイベントシーンの台詞は、本人の台本の同じ ID の行と同じ（#184）", function()
+	local rows = daihonRows()
+	local count = 0
+	for _, sceneId in { "Iga1Start", "Iga1Victory", "Iga1Defeat" } do
+		local scene = EventScenes.get(sceneId) :: EventScenes.EventScene
+		for _, step in scene.steps or {} do
+			if step.kind == "Serifu" then
+				local row = rows[step.id :: string]
+				expect(row ~= nil).toBe(true)
+				expect(row[2]).toBe((SPEAKER_NAMES :: any)[step.speaker])
+				expect(row[3]).toBe((HYOJO_NAMES :: any)[step.hyojo])
+				expect(row[4]).toBe(step.text)
+				count += 1
+			end
+		end
+	end
+	expect(count).toBe(22)
+end)
+
+local function serifuIdsOf(scene: EventScenes.EventScene, joken: EventScenes.Joken?): { string }
+	local ids = {}
+	for _, step in EventScenes.stepsOf(scene, joken) do
+		if step.kind == "Serifu" then
+			table.insert(ids, step.id :: string)
+		end
+	end
+	return ids
+end
+
+test("差し込みは、そのキャラクターが出撃しているときだけ流す（#184）", function()
+	local start = EventScenes.get("Iga1Start") :: EventScenes.EventScene
+	local nashi = serifuIdsOf(start, { sortied = {}, taijo = {} })
+	expect(table.find(nashi, "S07")).toBe(nil)
+	expect(table.find(nashi, "S11") ~= nil).toBe(true)
+	local jin = serifuIdsOf(start, { sortied = { Jin = true }, taijo = {} })
+	expect(table.find(jin, "S07") ~= nil).toBe(true)
+	expect(table.find(jin, "S10")).toBe(nil)
+	local kanaoni = serifuIdsOf(start, { sortied = { KanaOni = true }, taijo = {} })
+	expect(table.find(kanaoni, "S10") ~= nil).toBe(true)
+end)
+
+test("敗北のシーンは、アウンの最終離脱で次の言葉が分かれる（#184）", function()
+	local defeat = EventScenes.get("Iga1Defeat") :: EventScenes.EventScene
+	expect(serifuIdsOf(defeat, { sortied = {}, taijo = {} })).toEqual({ "L01", "L02" })
+	expect(serifuIdsOf(defeat, { sortied = {}, taijo = { Aun = true } })).toEqual({ "L01", "L03" })
+	expect(serifuIdsOf(defeat, { sortied = {}, taijo = { Karma = true } })).toEqual({ "L01", "L02" })
+end)
+
+test("流さない手順は長さに数えず、役者も増やさない（#184）", function()
+	local defeat = EventScenes.get("Iga1Defeat") :: EventScenes.EventScene
+	local aun = { sortied = {}, taijo = {} }
+	local atoza = { sortied = {}, taijo = { Aun = true } }
+	local aunTime = EventScenes.durationOf(defeat, aun)
+	local atozaTime = EventScenes.durationOf(defeat, atoza)
+	expect(aunTime > atozaTime).toBe(true)
+	expect(EventScenes.yakushaOf(defeat, aun)).toEqual({ "Hayate", "Aun" })
+	expect(EventScenes.yakushaOf(defeat, atoza)).toEqual({ "Hayate", "Atoza" })
+	-- 条件を省くと差し込みと taijo の手順は流さない
+	expect(serifuIdsOf(defeat)).toEqual({ "L01", "L02" })
+end)
+
+test(
+	"伊賀1の敗北のシーンは台本にある決着だけ流し、ほかはリザルトへ直行する（#184）",
+	function()
+		local scenes = (Stages.get("Iga1") :: Stages.Stage).eventScenes
+		expect(StagePhase.sceneIdFor(scenes, "StartScene")).toBe("Iga1Start")
+		expect(StagePhase.sceneIdFor(scenes, "EndScene", true, "TekigunHonjinSeiatsu")).toBe("Iga1Victory")
+		expect(StagePhase.sceneIdFor(scenes, "EndScene", true, "TekigunShuryoGekiha")).toBe("Iga1Victory")
+		expect(StagePhase.sceneIdFor(scenes, "EndScene", false, "MikatagunHonjinKanraku")).toBe("Iga1Defeat")
+		expect(StagePhase.sceneIdFor(scenes, "EndScene", false, "MikatagunShuryoGekiha")).toBe("Iga1Defeat")
+		expect(StagePhase.sceneIdFor(scenes, "EndScene", false, "SoloShibo")).toBe(nil)
+		expect(StagePhase.sceneIdFor(scenes, "EndScene", false, "TimeUp")).toBe(nil)
+		expect(StagePhase.sceneIdFor(scenes, "EndScene", false, "HeiryokuZero")).toBe(nil)
 	end
 )

@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
+local Ground = require(ReplicatedStorage.Shared.Ground)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Stages = require(ReplicatedStorage.Shared.Stages)
@@ -32,6 +33,7 @@ local KaradaService = require(script.Parent.KaradaService)
 local KukakuService = require(script.Parent.KukakuService)
 local PlayerService = require(script.Parent.PlayerService)
 local StageService = require(script.Parent.StageService)
+local TochakuService = require(script.Parent.TochakuService)
 
 -- PlayEventScene に添える中身
 export type Setting = {
@@ -43,6 +45,8 @@ export type Setting = {
 	yakusha: { [string]: CFrame },
 	-- 役者と話者の名前から引く、演じるキャラクター ID。出撃した人数より後ろのプレイヤーの役者は入れない
 	characters: { [string]: string },
+	-- 流す手順を決める条件（出撃しているキャラクターと、最終離脱した上忍。#184）
+	joken: EventScenes.Joken,
 }
 
 local EventSceneService = {}
@@ -58,6 +62,13 @@ local FALLBACK_CAMERA_BACK = 16
 local FALLBACK_CAMERA_UP = 8
 local FALLBACK_LOOK_FRONT = 10
 local FALLBACK_LOOK_UP = 3
+-- 拠点のそばに出すときの、カメラの拠点の中心からの水平の距離の範囲と、地面からの高さ、見る先の高さ、役者の横の間隔（スタッド）
+local BASHO_CAMERA_MIN = 14
+local BASHO_CAMERA_MAX = 34
+local BASHO_CAMERA_RATE = 0.35
+local BASHO_CAMERA_UP = 9
+local BASHO_LOOK_UP = 4
+local BASHO_SPACING = 7
 
 local folder: Folder
 
@@ -141,6 +152,74 @@ local function readMarkers(container: Instance?): { [string]: CFrame }
 	return result
 end
 
+-- 目印の無いショットと役者を、シーンの shotBasho・yakushaBasho の拠点のそばに置く（#184）。カメラは拠点の内側（味方の出撃地点の側）から
+-- 拠点の中心を見て、役者は拠点の中心の横に並べてカメラの方を向かせる。camera と yakusha を書き換える（目印のあるものは触らない）
+local function bashoHaichi(
+	stage: Stages.Stage,
+	scene: EventScenes.EventScene,
+	camera: { [string]: CFrame },
+	yakusha: { [string]: CFrame },
+	base: CFrame,
+	names: { string }
+)
+	local loaded = HaichiService.load(stage.id)
+	if not loaded then
+		return
+	end
+	local kyotenOf: { [string]: { cframe: CFrame, size: Vector3 } } = {}
+	for _, kyoten in loaded.kyoten do
+		kyotenOf[kyoten.id] = { cframe = kyoten.cframe, size = kyoten.size }
+	end
+	-- 拠点 id の中心、地面の高さ、カメラの置き場所の向き（水平）
+	local function hanteiOf(id: string): (Vector3?, number, Vector3)
+		local kyoten = kyotenOf[id]
+		if not kyoten then
+			return nil, 0, Vector3.new(0, 0, 1)
+		end
+		local center = kyoten.cframe.Position
+		local y = Ground.heightAt(center.X, center.Z, center.Y + 60) or center.Y
+		local toward = Vector3.new(base.Position.X - center.X, 0, base.Position.Z - center.Z)
+		return center, y, if toward.Magnitude > 1 then toward.Unit else Vector3.new(0, 0, 1)
+	end
+	for shot, id in scene.shotBasho or {} do
+		if not camera[shot] then
+			local center, y, toward = hanteiOf(id)
+			local kyoten = kyotenOf[id]
+			if center and kyoten then
+				local kyori = math.clamp(
+					math.min(kyoten.size.X, kyoten.size.Z) * BASHO_CAMERA_RATE,
+					BASHO_CAMERA_MIN,
+					BASHO_CAMERA_MAX
+				)
+				local eyeX, eyeZ = center.X + toward.X * kyori, center.Z + toward.Z * kyori
+				local eyeY = (Ground.heightAt(eyeX, eyeZ, y + 60) or y) + BASHO_CAMERA_UP
+				camera[shot] =
+					CFrame.lookAt(Vector3.new(eyeX, eyeY, eyeZ), Vector3.new(center.X, y + BASHO_LOOK_UP, center.Z))
+			end
+		end
+	end
+	-- 同じ拠点に出す役者を横に並べる
+	local narabi: { [string]: { string } } = {}
+	for _, name in names do
+		local id = scene.yakushaBasho and scene.yakushaBasho[name]
+		if id and not yakusha[name] then
+			narabi[id] = narabi[id] or {}
+			table.insert(narabi[id], name)
+		end
+	end
+	for id, list in narabi do
+		local center, y, toward = hanteiOf(id)
+		if center then
+			local right = Vector3.new(toward.Z, 0, -toward.X)
+			for index, name in list do
+				local offset = (index - (#list + 1) / 2) * BASHO_SPACING
+				local position = Vector3.new(center.X + right.X * offset, y, center.Z + right.Z * offset)
+				yakusha[name] = CFrame.lookAt(position, position + toward)
+			end
+		end
+	end
+end
+
 -- シーンの目印のフォルダ。試験用ステージで無ければ作る
 local function sceneFolderOf(stage: Stages.Stage, sceneId: string): Instance?
 	local function find(): Instance?
@@ -177,10 +256,17 @@ local function settingFor(stageId: string, sceneId: string, members: { Player })
 	end
 	local base = chiten[1] or CFrame.new()
 	local where = `区画 {stage.kukaku} のイベントシーン {sceneId} に`
+	-- 流す手順を決める条件（差し込みとアウンの生死の分岐。#184）
+	local sortied: { [string]: boolean } = {}
+	for _, member in members do
+		sortied[PlayerService.getCharacterId(member)] = true
+	end
+	local joken: EventScenes.Joken = { sortied = sortied, taijo = TochakuService.taijoOf() }
 
 	local characters: { [string]: string } = {}
 	local npcIndex = 0
-	local names = EventScenes.yakushaOf(scene)
+	local names = EventScenes.yakushaOf(scene, joken)
+	bashoHaichi(stage, scene, camera, yakusha, base, names)
 	for _, name in names do
 		local playerIndex = EventScenes.playerIndexOf(name)
 		if playerIndex then
@@ -232,6 +318,7 @@ local function settingFor(stageId: string, sceneId: string, members: { Player })
 		camera = camera,
 		yakusha = yakusha,
 		characters = characters,
+		joken = joken,
 	}
 end
 

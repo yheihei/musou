@@ -17,6 +17,18 @@ export type EventScenes = {
 	victory: string?,
 	-- 敗北時のイベントシーン。無ければリザルトへ直行する
 	defeat: string?,
+	-- 敗北時のイベントシーンを流す勝敗の理由。省くとどの敗北でも流す（台本に書かれた敗北だけ流すステージ用。#184）
+	defeatRiyu: { [string]: boolean }?,
+}
+
+-- 戦の途中で戦場へ着く将（#184）。開始時は配置の位置に出さず（どの処理からも戦場にいない扱い）、条件のどれかが起きたら本陣に現れる
+export type Tochaku = {
+	-- 着く将のキャラクター ID
+	jonin: string,
+	-- 味方軍が敵軍の本陣の隣の拠点を制圧したら着くか
+	tonari: boolean?,
+	-- この将の最終離脱で着く（キャラクター ID）
+	taijo: string?,
 }
 
 export type Stage = {
@@ -58,9 +70,23 @@ export type Stage = {
 	-- 上忍は戻らない）。2026-10-21 20:14 の PM判断で全ステージの共通の仕様にしたので、今のステージはどれも true にする
 	-- （ステージの違いは配置・敵の数・目的だけにする。Stages.spec で確かめる）
 	gundan: boolean?,
+	-- 戦の途中で着く将（#184）。省くと全員が開始時に戦場にいる
+	tochaku: Tochaku?,
 }
 
 local Stages = {}
+
+-- 伊賀第1ステージのイベントシーン（#184。本人のシナリオ。台本は docs/story/iga-1.md）。敗北のシーンは台本にある味方本陣の陥落と
+-- ハヤテの撃破だけ流し、ソロで倒れた・兵力0・時間切れはリザルトへ直行する（決着の締め台詞は Ketchaku.luau）
+local IGA1_SCENES: EventScenes = {
+	start = "Iga1Start",
+	victory = "Iga1Victory",
+	defeat = "Iga1Defeat",
+	defeatRiyu = { MikatagunHonjinKanraku = true, MikatagunShuryoGekiha = true },
+}
+
+-- 首領アトザは戦の途中で駆けつける（#184）。敵軍の本陣の隣の拠点の陥落か、アウンの最終離脱で着く
+local IGA1_TOCHAKU: Tochaku = { jonin = "Atoza", tonari = true, taijo = "Aun" }
 
 local definitions: { [string]: Stage } = {
 	Iga1 = {
@@ -79,7 +105,8 @@ local definitions: { [string]: Stage } = {
 		-- カルマを遊べる1体にしてからアウンへ（#108 の PM判断 2026-11-02 23:00）。ほかの上忍は人選の確定（#14）まで試験の上忍のまま
 		npcs = { "Aun", "Karma", "ShikenJonin3", "ShikenJonin4", "ShikenJonin6" },
 		kukaku = "Iga1",
-		eventScenes = {},
+		eventScenes = IGA1_SCENES,
+		tochaku = IGA1_TOCHAKU,
 		-- 道の障壁は、本人の「とりあえず既定ONにしてみてよ。テストするから」（2026-10-21）で入にした（#129）。
 		-- 閉じ込めや進軍できない場所が出たら切に戻す（窓口の SetMichiShoheki off でも外せる）。同じ区画の
 		-- Iga1Haiboku・Iga1Gundan もそろえる
@@ -128,7 +155,8 @@ local definitions: { [string]: Stage } = {
 		},
 		npcs = { "Aun", "Karma", "ShikenJonin3", "ShikenJonin4", "ShikenJonin6" },
 		kukaku = "Iga1",
-		eventScenes = {},
+		eventScenes = IGA1_SCENES,
+		tochaku = IGA1_TOCHAKU,
 		shiken = true,
 		michiShoheki = true,
 		kyotenBan = true,

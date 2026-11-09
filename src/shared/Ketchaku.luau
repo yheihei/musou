@@ -3,7 +3,6 @@
 -- ジングルと勝敗の表示 → 短い余韻 → 今までどおりのリザルトへ進む。ここは勝敗の理由とステージから、話者・台詞・表示の文・秒数を決める。
 -- Roblox の API は使わない。流すのは StageService（時間）と KetchakuService（止める・送る）と KetchakuController（表示と音）。
 --
--- - 首領の撃破の勝利は首領の最期の台詞、本陣の制圧の勝利は敗走を認める台詞（生きている首領を死んだことにしない）
 -- - 勝利の表示は「<自軍>軍勝利！」。敗北は実際の原因を大きく出し、その下に「<敵軍>軍勝利」を添える
 -- - 「<名前>戦死！」は当人の死亡が敗北を成立させたとき（ソロで倒れた本人、討たれた味方の首領）だけ。
 --   多人の一時退避は Shohai が敗北にしないので、ここへは来ない
@@ -43,13 +42,10 @@ type Shime = { id: string, hyojo: RemoteSchema.Hyojo }
 
 local Ketchaku = {}
 
--- 敵軍の首領ごとの、勝敗の理由ごとの締め台詞。文は Serifu.luau
+-- 敵軍の首領ごとの、勝敗の理由ごとの締め台詞。文は Serifu.luau。伊賀第1ステージの敵本陣の陥落・首領の撃破・味方本陣の陥落・
+-- ハヤテの撃破は、本人の台本（#184）の終了のイベントシーンで語るので、ここには置かない
 Ketchaku.shime = {
 	Atoza = {
-		TekigunShuryoGekiha = { id = "KetchakuAtozaGekiha", hyojo = "Kumon" },
-		TekigunHonjinSeiatsu = { id = "KetchakuAtozaHaiso", hyojo = "Kumon" },
-		MikatagunHonjinKanraku = { id = "KetchakuAtozaKanraku", hyojo = "Yorokobi" },
-		MikatagunShuryoGekiha = { id = "KetchakuAtozaUchitori", hyojo = "Yorokobi" },
 		SoloShibo = { id = "KetchakuAtozaShori", hyojo = "Yorokobi" },
 		HeiryokuZero = { id = "KetchakuAtozaShori", hyojo = "Yorokobi" },
 		TimeUp = { id = "KetchakuAtozaJikan", hyojo = "Yorokobi" },

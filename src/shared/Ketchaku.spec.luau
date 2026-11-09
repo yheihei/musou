@@ -19,14 +19,17 @@ test("勝利は自軍の名前で、添え書きなし", function()
 end)
 
 test(
-	"首領の撃破と本陣の制圧で別の締め台詞にする（生きている首領を死んだことにしない）",
+	"台本の終了のイベントシーンで語る決着には締め台詞を出さず、短い間だけ置く（#184）",
 	function()
-		local gekiha = Ketchaku.planOf(iga1, true, "TekigunShuryoGekiha")
-		local seiatsu = Ketchaku.planOf(iga1, true, "TekigunHonjinSeiatsu")
-		expect(gekiha.speaker).toBe("Atoza")
-		expect(seiatsu.speaker).toBe("Atoza")
-		expect(gekiha.serifu).toBe("KetchakuAtozaGekiha")
-		expect(seiatsu.serifu).toBe("KetchakuAtozaHaiso")
+		for _, reason in
+			{ "TekigunShuryoGekiha", "TekigunHonjinSeiatsu", "MikatagunHonjinKanraku", "MikatagunShuryoGekiha" }
+		do
+			local victory = reason == "TekigunShuryoGekiha" or reason == "TekigunHonjinSeiatsu"
+			local plan = Ketchaku.planOf(iga1, victory, reason :: RemoteSchema.ResultReason)
+			expect(plan.serifu).toBe(nil)
+			expect(plan.speaker).toBe(nil)
+			expect(plan.serifuSeconds).toBe(Config.Ketchaku.NoSerifuSeconds)
+		end
 	end
 )
 
@@ -57,9 +60,12 @@ test("締め台詞の無い首領は台詞を飛ばし、短い間だけ置く",
 	expect(plan.serifuSeconds).toBe(Config.Ketchaku.NoSerifuSeconds)
 end)
 
-test("全部の理由に、アトザの締め台詞と文がある", function()
-	for _, reason in RemoteSchema.resultReasons do
-		local plan = Ketchaku.planOf(iga1, reason == "TekigunShuryoGekiha" or reason == "TekigunHonjinSeiatsu", reason)
+-- 台本のシーンで語らない決着（アトザの締め台詞が残るもの）
+local SHIME_NOKORI: { RemoteSchema.ResultReason } = { "SoloShibo", "HeiryokuZero", "TimeUp" }
+
+test("シーンで語らない決着に、アトザの締め台詞と文がある", function()
+	for _, reason in SHIME_NOKORI do
+		local plan = Ketchaku.planOf(iga1, false, reason)
 		expect(plan.serifu ~= nil).toBe(true)
 		expect(Serifu.textOf(plan.serifu :: string) ~= nil).toBe(true)
 	end
@@ -68,7 +74,7 @@ end)
 test("秒数は PM の仮値の範囲（締め台詞 2〜4 秒、表示と余韻 4〜6 秒）", function()
 	expect(Config.Ketchaku.SerifuSeconds >= 2 and Config.Ketchaku.SerifuSeconds <= 4).toBe(true)
 	expect(Config.Ketchaku.YoinSeconds >= 4 and Config.Ketchaku.YoinSeconds <= 6).toBe(true)
-	local plan = Ketchaku.planOf(iga1, true, "TekigunHonjinSeiatsu")
+	local plan = Ketchaku.planOf(iga1, false, "TimeUp")
 	expect(Ketchaku.totalOf(plan)).toBe(Config.Ketchaku.SerifuSeconds + Config.Ketchaku.YoinSeconds)
 end)
 
@@ -95,10 +101,9 @@ test("決着の演出を抜けたら（理由なし）、残した首領の体�
 	expect(Ketchaku.shitaiWoNokosu(nil, false)).toBe(false)
 end)
 
-test("アトザの締め台詞は、どの理由でも登録した顔の 1 枚につながる（#25）", function()
-	for _, reason in RemoteSchema.resultReasons do
-		local victory = reason == "TekigunShuryoGekiha" or reason == "TekigunHonjinSeiatsu"
-		local plan = Ketchaku.planOf(iga1, victory, reason)
+test("アトザの締め台詞は、登録した顔の 1 枚につながる（#25）", function()
+	for _, reason in SHIME_NOKORI do
+		local plan = Ketchaku.planOf(iga1, false, reason)
 		expect(plan.speaker).toBe("Atoza")
 		expect(KaoGraphic.imageOf(plan.speaker :: string, plan.hyojo :: RemoteSchema.Hyojo)).toBe(
 			"rbxassetid://87622696829494"

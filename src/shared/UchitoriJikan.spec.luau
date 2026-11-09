@@ -54,7 +54,13 @@ local function first(_n: number): number
 	return 1
 end
 
--- 伊賀1の発火の表で、敵軍の上忍の軍団 Teki1（アウン）・Teki2（カルマ）と味方軍の Mikata1（試験の上忍3）を置いた場
+-- 敵軍の上忍の初めての撃破で流れる行を持つ発火の表（#184 で伊賀1の表からは消えた。討ち取りと省く撃破の順番を確かめる見本）
+local GEKIHA_NO_HYO: { SenkyoSerifu.Entry } = {
+	{ id = "Iga1B15", kikkake = "Gekiha", gun = "Tekigun", speaker = "Hayate", hyojo = "Yorokobi" },
+	{ id = "Iga1BJ1", kikkake = "Gekiha", gun = "Tekigun", by = "Jin", speaker = "Jin", hyojo = "Tsujo" },
+}
+
+-- 伊賀1の将の見本で、敵軍の上忍の軍団 Teki1（アウン）・Teki2（カルマ）と味方軍の Mikata1（試験の上忍3）を置いた場
 -- （部隊 30・予備兵 60）。characterOf は出撃メンバーのキャラクター
 local function newBa(characterOf: { [string]: string }): Ba
 	local state = Gundan.new()
@@ -81,7 +87,7 @@ local function newBa(characterOf: { [string]: string }): Ba
 		yosu = {},
 		taihi = TaihiSerifu.new(),
 		uchitori = Uchitori.new(),
-		entries = SenkyoSerifu.entriesOf("Iga1"),
+		entries = GEKIHA_NO_HYO,
 		played = {},
 		habuku = {},
 		characterOf = characterOf,
@@ -436,12 +442,13 @@ test(
 		local ba = newBa({ yhei = "Jin" })
 		chokusetsu(ba, "Teki2")
 		gekiha(ba, 0, { "Teki1", "Teki2" }, "yhei")
-		-- 一時退避の B15 と差し込みは残る（Teki1 の知らせの Gekiha）。順番待ちの上限 3 で一番古い一般の台詞（B15）を外す
+		-- 一時退避の B15 と差し込みは残る（Teki1 の知らせの Gekiha）
 		expect(hyoOf(saisei(ba))).toEqual({
 			"TaihiAun1 0.00-4.00",
 			"Iga1B13 4.00-8.00",
 			"Uchitori 8.00-12.00",
-			"Iga1BJ1 12.00-16.00",
+			"Iga1B15 12.00-16.00",
+			"Iga1BJ1 16.00-20.00",
 		})
 		expect(shiraseOf(ba)).toEqual({ "Teki1:Taihi 0.00", "Teki2:Uchitori 0.00" })
 		expect(okuttaKazu(ba, "Iga1B15")).toBe(1)

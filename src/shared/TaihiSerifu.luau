@@ -58,7 +58,7 @@ local TaihiSerifu = {}
 local UCHITORI_ID = "Uchitori"
 
 local KUMI: { [string]: Kumi } = {
-	-- アトザの弟。豪快で兄に忠実（docs/story/iga-1.md の S03・B25、NINJAMCP #029）
+	-- アトザの弟。豪快で兄に忠実（docs/story/iga-1.md の B12・B25、NINJAMCP #029）
 	Aun = {
 		taihi = {
 			{ id = "TaihiAun1", hyojo = "Ikari" },
@@ -67,7 +67,7 @@ local KUMI: { [string]: Kumi } = {
 		},
 		saigo = { { id = "Iga1B12", hyojo = "Kumon" } },
 	},
-	-- 赤い瞳の瞳術。冷静で不敵（docs/story/iga-1.md の S05・B26、NINJAMCP #024）
+	-- 赤い瞳の瞳術。冷静で不敵（docs/story/iga-1.md の B13・B26、NINJAMCP #024）
 	Karma = {
 		taihi = {
 			{ id = "TaihiKarma1", hyojo = "Tsujo" },

@@ -19,19 +19,23 @@
 -- | Kaishi | 戦闘のフェーズが始まった | なし |
 -- | Seiatsu | 軍 gun が拠点を制圧した | gun |
 -- | Koritsu | 軍 gun の拠点が孤立した | gun |
--- | Sekkin | 相手の軍の部隊が、軍 gun の拠点に近づいた（中心から SekkinRange 以内） | gun、honjin か shubi、butaiJonin（省くとどの部隊でも） |
--- | TaikyuHanbun | 軍 gun の拠点の耐久が上限の HanbunRate を切った | gun、honjin か shubi |
+-- | Sekkin | 相手の軍の部隊が、軍 gun の拠点に近づいた（中心から SekkinRange 以内） | gun、honjin か shubi か kyoten、butaiJonin（省くとどの部隊でも） |
+-- | TaikyuHanbun | 軍 gun の拠点の耐久が上限の HanbunRate を切った | gun、honjin か shubi か kyoten |
 -- | Oshi | 上忍 jonin が率いる部隊が交戦で押されている（交戦の損害が相手より OshiMargin 以上多い） | jonin |
 -- | Hikei | 上忍か首領 jonin が秘計 hikei を使った | jonin、hikei |
 -- | Kishu | 上忍か首領 jonin の伏兵部隊が奇襲した | jonin |
 -- | Gekiha | 上忍か首領 jonin が倒れた。jonin の代わりに gun を置くと、軍 gun の上忍（首領を除く）が倒れたとき | jonin か gun、by（省くと倒した人によらない） |
 -- | Shutsugen | 上忍か首領 jonin が個体として姿を現した | jonin |
+-- | Saigo | 上忍 jonin の最終離脱が確定した（倒れた本人の台詞は TaihiSerifu.luau。ここはそれを受ける別の人の台詞） | jonin |
+-- | Tochaku | 途中で着く将 jonin が戦場に着いた（Stages.luau の tochaku） | jonin |
 -- | TairyokuHanbun | 上忍か首領 jonin の体力が上限の HanbunRate を切った（倒れたときは除く） | jonin |
 -- | Nokori | 戦闘の残り時間が seconds 秒を切った | seconds |
 -- | Heiryoku | 兵力が value まで減った | value |
 --
 -- - 拠点は、honjin を true にすると軍 gun の本陣、shubi に上忍のキャラクター ID を置くと、配置でその上忍の部隊が始まる拠点
---   （担当の拠点。令の守る拠点など）を指す
+--   （担当の拠点。令の守る拠点など）、kyoten に拠点 ID を置くとその拠点を指す
+-- - どのきっかけでも、zaisen に上忍のキャラクター ID を置くと、その上忍が最終離脱していないときだけ流れる（一時退避の間は
+--   戦場にいる扱い）。taijo に置くと、その上忍が最終離脱した後だけ流れる（アウンの生死で分かれる台詞。#184）
 -- - by は、倒した出撃メンバーが使っているキャラクターの ID。操作キャラクターの差し込み（刃が敵の上忍を倒したなど）に使う
 
 local Characters = require("./Characters")
@@ -53,6 +57,8 @@ export type Kikkake =
 	| "Kishu"
 	| "Gekiha"
 	| "Shutsugen"
+	| "Saigo"
+	| "Tochaku"
 	| "TairyokuHanbun"
 	| "Nokori"
 	| "Heiryoku"
@@ -69,13 +75,18 @@ export type Entry = {
 	gun: Gun.Gun?,
 	honjin: boolean?,
 	shubi: string?,
+	kyoten: string?,
 	butaiJonin: string?,
 	jonin: string?,
+	-- この上忍が最終離脱していないときだけ流れる（キャラクター ID）
+	zaisen: string?,
+	-- この上忍が最終離脱した後だけ流れる（キャラクター ID）
+	taijo: string?,
 	hikei: string?,
 	by: string?,
 	seconds: number?,
 	value: number?,
-	-- true なら、jonin の将が出るステージでだけ流れる行。表を引くステージにその将がいなくても誤りにしない（伊賀1の敵将の台詞。#108）
+	-- true なら、jonin と zaisen と taijo の将が出るステージでだけ流れる行。表を引くステージにその将がいなくても誤りにしない（伊賀1の敵将の台詞。#108）
 	shoGaDeruToki: boolean?,
 }
 
@@ -88,6 +99,8 @@ export type Henka = {
 	honjin: boolean?,
 	-- 拠点を担当する上忍（配置でその拠点から始まる部隊を率いる上忍）のキャラクター ID（Sekkin・TaikyuHanbun）
 	shubi: { string }?,
+	-- 拠点 ID（Sekkin・TaikyuHanbun）
+	kyoten: string?,
 	-- 近づいた部隊を率いる上忍（Sekkin）。率いる上忍のいない部隊は nil
 	butaiJonin: string?,
 	-- 上忍か首領のキャラクター ID（Oshi・Hikei・Kishu・Gekiha・Shutsugen・TairyokuHanbun）
@@ -98,6 +111,8 @@ export type Henka = {
 	hikei: string?,
 	-- 倒した出撃メンバーのキャラクター ID（Gekiha）。プレイヤーが倒していなければ nil
 	by: string?,
+	-- 最終離脱した上忍のキャラクター ID（どのきっかけでも。zaisen と taijo の判断に使う。#184）
+	taijo: { [string]: boolean }?,
 	-- 交戦を始めてからの、自分の部隊と相手の部隊の交戦の損害（Oshi）
 	songai: number?,
 	aiteSongai: number?,
@@ -122,26 +137,24 @@ SenkyoSerifu.kikkakeList = {
 	"Kishu",
 	"Gekiha",
 	"Shutsugen",
+	"Saigo",
+	"Tochaku",
 	"TairyokuHanbun",
 	"Nokori",
 	"Heiryoku",
 } :: { Kikkake }
 
 local definitions: { [string]: { Entry } } = {
-	-- 伊賀第1ステージ（docs/story/iga-1.md の戦闘中の台詞の下書き）。確定版（#14）で文と人選が変わったら直す。
-	-- 味方軍の上忍（令・餡音・紫苑）が話す台詞は、人選が決まって Characters.luau に足してから置く（#117）。敵将はアトザ・アウン・カルマ（#14）。
-	-- 敵の秘計を前提にする B04 B18 B19 は、敵軍が秘計を持ち込まない間は流れないので置かない（#135）
+	-- 伊賀第1ステージ（#184。本人の台本 docs/story/iga-1.md）。何度も遊ぶので台本にある行だけを置く。
+	-- アウン・カルマの最終離脱の本人の言葉は TaihiSerifu.luau（Iga1B12・Iga1B13）
 	Iga1 = {
-		{ id = "Iga1B01", kikkake = "Kaishi", speaker = "Hayate", hyojo = "Tsujo" },
-		{ id = "Iga1B02", kikkake = "Seiatsu", gun = "Tekigun", speaker = "Hayate", hyojo = "Ikari" },
-		{ id = "Iga1B05", kikkake = "Koritsu", gun = "Mikatagun", speaker = "Hayate", hyojo = "Odoroki" },
 		{
 			id = "Iga1B25",
 			shoGaDeruToki = true,
 			kikkake = "Shutsugen",
 			jonin = "Aun",
 			speaker = "Aun",
-			hyojo = "Yorokobi",
+			hyojo = "Ikari",
 		},
 		{
 			id = "Iga1B26",
@@ -152,59 +165,86 @@ local definitions: { [string]: { Entry } } = {
 			hyojo = "Tsujo",
 		},
 		{
-			id = "Iga1B16",
+			id = "Iga1B27",
 			shoGaDeruToki = true,
 			kikkake = "Shutsugen",
+			jonin = "Karma",
+			speaker = "Hayate",
+			hyojo = "Odoroki",
+		},
+		-- アウンの最終離脱の本人の言葉の後に、ハヤテが続ける
+		{
+			id = "Iga1B28",
+			shoGaDeruToki = true,
+			kikkake = "Saigo",
+			jonin = "Aun",
+			speaker = "Hayate",
+			hyojo = "Tsujo",
+		},
+		-- アトザの到着。アウンが戦場にいるときと最終離脱した後で分かれ、最後にハヤテが受ける
+		{
+			id = "Iga1B31",
+			shoGaDeruToki = true,
+			kikkake = "Tochaku",
 			jonin = "Atoza",
+			zaisen = "Aun",
+			speaker = "Atoza",
+			hyojo = "Kumon",
+		},
+		{
+			id = "Iga1B32",
+			shoGaDeruToki = true,
+			kikkake = "Tochaku",
+			jonin = "Atoza",
+			zaisen = "Aun",
 			speaker = "Atoza",
 			hyojo = "Ikari",
 		},
 		{
-			id = "Iga1B17",
+			id = "Iga1B33",
 			shoGaDeruToki = true,
-			kikkake = "TairyokuHanbun",
+			kikkake = "Tochaku",
 			jonin = "Atoza",
+			taijo = "Aun",
 			speaker = "Atoza",
-			hyojo = "Odoroki",
+			hyojo = "Kumon",
 		},
-		-- 倒された本人の言葉（一時退避か最終離脱。TaihiSerifu.luau）の後に、ハヤテの言葉が続く
-		{ id = "Iga1B15", kikkake = "Gekiha", gun = "Tekigun", speaker = "Hayate", hyojo = "Yorokobi" },
 		{
-			id = "Iga1B20",
-			kikkake = "Sekkin",
-			gun = "Mikatagun",
-			honjin = true,
+			id = "Iga1B34",
+			shoGaDeruToki = true,
+			kikkake = "Tochaku",
+			jonin = "Atoza",
+			taijo = "Aun",
+			speaker = "Atoza",
+			hyojo = "Ikari",
+		},
+		{
+			id = "Iga1B35",
+			shoGaDeruToki = true,
+			kikkake = "Tochaku",
+			jonin = "Atoza",
 			speaker = "Hayate",
 			hyojo = "Odoroki",
 		},
-		{ id = "Iga1B21", kikkake = "TairyokuHanbun", jonin = "Hayate", speaker = "Hayate", hyojo = "Kumon" },
-		{ id = "Iga1B22", kikkake = "Nokori", seconds = 600, speaker = "Hayate", hyojo = "Tsujo" },
-		{ id = "Iga1B23", kikkake = "Nokori", seconds = 300, speaker = "Hayate", hyojo = "Ikari" },
-		{ id = "Iga1B24", kikkake = "Heiryoku", value = 1, speaker = "Hayate", hyojo = "Kumon" },
-		-- 操作キャラクターの差し込み。そのキャラクターで出撃した人が、敵軍の上忍を初めて倒したとき
-		{ id = "Iga1BJ1", kikkake = "Gekiha", gun = "Tekigun", by = "Jin", speaker = "Jin", hyojo = "Tsujo" },
+		-- 門前まで攻め入られて、アウンが戦場にいるとき
 		{
-			id = "Iga1BT1",
-			kikkake = "Gekiha",
-			gun = "Tekigun",
-			by = "Torika",
-			speaker = "Torika",
-			hyojo = "Tsujo",
+			id = "Iga1B41",
+			shoGaDeruToki = true,
+			kikkake = "Sekkin",
+			gun = "Mikatagun",
+			kyoten = "Monzen",
+			zaisen = "Aun",
+			speaker = "Hayate",
+			hyojo = "Odoroki",
 		},
 		{
-			id = "Iga1BS1",
-			kikkake = "Gekiha",
-			gun = "Tekigun",
-			by = "Sekishusai",
-			speaker = "Sekishusai",
-			hyojo = "Yorokobi",
-		},
-		{
-			id = "Iga1BK1",
-			kikkake = "Gekiha",
-			gun = "Tekigun",
-			by = "KanaOni",
-			speaker = "KanaOni",
+			id = "Iga1B42",
+			shoGaDeruToki = true,
+			kikkake = "Sekkin",
+			gun = "Mikatagun",
+			kyoten = "Monzen",
+			zaisen = "Aun",
+			speaker = "Aun",
 			hyojo = "Yorokobi",
 		},
 	},
@@ -248,6 +288,7 @@ local definitions: { [string]: { Entry } } = {
 		},
 		{ id = "ShikenOshi", kikkake = "Oshi", jonin = "ShikenJonin3", speaker = "Hayate", hyojo = "Odoroki" },
 		{ id = "ShikenGekihaTeki", kikkake = "Gekiha", gun = "Tekigun", speaker = "Hayate", hyojo = "Yorokobi" },
+		{ id = "ShikenSaigo", kikkake = "Saigo", jonin = "ShikenJonin1", speaker = "Hayate", hyojo = "Tsujo" },
 		{
 			id = "ShikenShutsugen",
 			kikkake = "Shutsugen",
@@ -345,6 +386,9 @@ end
 
 -- 拠点の条件（本陣か、担当の上忍の拠点か）が変化の拠点に合うか
 local function kyotenMatches(entry: Entry, henka: Henka): boolean
+	if entry.kyoten then
+		return entry.kyoten == henka.kyoten
+	end
 	if entry.honjin then
 		return henka.honjin == true
 	end
@@ -357,6 +401,13 @@ function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): bool
 	local p = params or Config.SenkyoSerifu
 	local kikkake = entry.kikkake
 	if kikkake ~= henka.kikkake then
+		return false
+	end
+	local taijo = henka.taijo
+	if entry.zaisen and taijo and taijo[entry.zaisen] then
+		return false
+	end
+	if entry.taijo and not (taijo and taijo[entry.taijo]) then
 		return false
 	end
 	if kikkake == "Kaishi" then
@@ -381,7 +432,7 @@ function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): bool
 		return songai - aiteSongai >= p.OshiMargin
 	elseif kikkake == "Hikei" then
 		return entry.jonin == henka.jonin and entry.hikei == henka.hikei
-	elseif kikkake == "Kishu" or kikkake == "Shutsugen" then
+	elseif kikkake == "Kishu" or kikkake == "Shutsugen" or kikkake == "Saigo" or kikkake == "Tochaku" then
 		return entry.jonin == henka.jonin
 	elseif kikkake == "Gekiha" then
 		if entry.by ~= nil and entry.by ~= henka.by then
@@ -467,6 +518,8 @@ local REQUIRED: { [Kikkake]: { string } } = {
 	Kishu = { "jonin" },
 	Gekiha = {},
 	Shutsugen = { "jonin" },
+	Saigo = { "jonin" },
+	Tochaku = { "jonin" },
 	TairyokuHanbun = { "jonin" },
 	Nokori = { "seconds" },
 	Heiryoku = { "value" },
@@ -522,13 +575,18 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 		if entry.gun ~= nil and not table.find(Gun.list, entry.gun) then
 			table.insert(problems, `{where} の軍 {tostring(entry.gun)} は無い`)
 		end
-		if (entry.kikkake == "Sekkin" or entry.kikkake == "TaikyuHanbun") and not entry.honjin and not entry.shubi then
-			table.insert(problems, `{where} に拠点の条件（honjin か shubi）が無い`)
+		if
+			(entry.kikkake == "Sekkin" or entry.kikkake == "TaikyuHanbun")
+			and not entry.honjin
+			and not entry.shubi
+			and not entry.kyoten
+		then
+			table.insert(problems, `{where} に拠点の条件（honjin か shubi か kyoten）が無い`)
 		end
 		if entry.kikkake == "Gekiha" and entry.jonin == nil and entry.gun == nil then
 			table.insert(problems, `{where} に倒れる上忍の条件（jonin か gun）が無い`)
 		end
-		for _, field in { "jonin", "shubi", "butaiJonin" } do
+		for _, field in { "jonin", "shubi", "butaiJonin", "zaisen", "taijo" } do
 			local id = (entry :: any)[field]
 			if id ~= nil and not npcs[id] then
 				table.insert(problems, `{where} の {field} {id} はこのステージの NPC に無い`)
@@ -547,6 +605,36 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 			table.insert(problems, `{where} の秘計 {entry.hikei} は無い`)
 		end
 	end
+end
+
+-- 表の行が、ステージの NPC npcs の戦場で流れるか（shoGaDeruToki の行は、jonin と zaisen と taijo の将がステージにいるときだけ）
+local function nagareruGyo(entry: Entry, npcs: { [string]: boolean }): boolean
+	if not entry.shoGaDeruToki then
+		return true
+	end
+	for _, id in { entry.jonin or "", entry.zaisen or "", entry.taijo or "" } do
+		if id ~= "" and not npcs[id] then
+			return false
+		end
+	end
+	return true
+end
+
+-- ステージで実際に流れる行（entriesOf から、出ない将の行を除く）
+function SenkyoSerifu.nagareruOf(stageId: string?): { Entry }
+	local entries = SenkyoSerifu.entriesOf(stageId)
+	local stage = if stageId then Stages.get(stageId) else nil
+	if not stage then
+		return entries
+	end
+	local npcs = npcsOf(stage)
+	local result = {}
+	for _, entry in entries do
+		if nagareruGyo(entry, npcs) then
+			table.insert(result, entry)
+		end
+	end
+	return result
 end
 
 -- 発火の表の誤りを並べる。誤りが無ければ空。
@@ -590,7 +678,7 @@ function SenkyoSerifu.check(): { string }
 		local npcs = npcsOf(stage)
 		local nagareru = {}
 		for _, entry in entries do
-			if not (entry.shoGaDeruToki and entry.jonin and not npcs[entry.jonin]) then
+			if nagareruGyo(entry, npcs) then
 				table.insert(nagareru, entry)
 			end
 		end
