@@ -728,11 +728,13 @@ local function describeHikei(loaded: LoadedHikeiMejirushi, ima: boolean): { [str
 	local daikakei = {}
 	for _, chiiki in loaded.daikakei do
 		local position = chiiki.cframe.Position
+		local _, yaw = chiiki.cframe:ToOrientation()
 		local hairu = daikakeiHairuProvider
 		table.insert(daikakei, {
 			id = chiiki.id,
 			center = { round(position.X), round(position.Y), round(position.Z) },
 			size = { round(chiiki.size.X), round(chiiki.size.Z) },
+			muki = round(math.deg(yaw)),
 			hairu = if ima then (if hairu then hairu(chiiki) else true) else nil,
 		})
 	end
