@@ -541,6 +541,34 @@ test(
 	end
 )
 
+test(
+	"PC のトップバーの実際の値は、値を渡さない置き場所の判断にも効く（#182）",
+	function()
+		TouchLayout.setTopbar({ height = 58, left = 208, right = 1000 })
+		expect(TouchLayout.pcGekihasuOf(1179, 819).migiue).toBe(false)
+		expect(TouchLayout.pcScreensOf(1179, 819, 3).Gekihasu.y).toBe(819 - 24 - 72)
+		TouchLayout.setTopbar(nil)
+		expect(TouchLayout.pcGekihasuOf(1179, 819).migiue).toBe(true)
+	end
+)
+
+test(
+	"PC のトップバーが低い環境でも、連続撃破の帯はミニマップと重ならない（#182）",
+	function()
+		local width, height = 1400, 900
+		for _, barHeight in { 36, 44, 58, 72 } do
+			local bar = { height = barHeight, left = 208, right = width }
+			local screens = TouchLayout.pcScreensOf(width, height, 3, bar)
+			local place = TouchLayout.pcGekihasuOf(width, height, bar)
+			expect(place.migiue).toBe(true)
+			local renzoku, minimap = screens.Renzoku, screens.Minimap
+			expect(renzoku.y + renzoku.height <= minimap.y - 4 + 1e-6).toBe(true)
+			-- 撃破の表示はトップバーの空きの中で、画面の上端から 6
+			expect(place.rect.y + barHeight).toBe(6)
+		end
+	end
+)
+
 -- PC の窓の詳細の通常の2段を置けるか（画面の下の余白に収まり、PC の部品と 6 あけられるか）
 local function pcNormalShosaiFits(width: number, height: number, count: number): boolean
 	local normal = { x = width - 24 - 200, y = PC_SHOSAI_TOP, width = 200, height = 76 * 2 + 6 }

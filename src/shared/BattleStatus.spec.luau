@@ -728,7 +728,7 @@ test(
 		local pc = BattleStatus.haichiOf({ scale = 1, remaining = "9:59", sub = "兵力 10" })
 		expect(pc.mikatagunShiki.text).toBe("士気")
 		expect(pc.tekigunShiki.text).toBe("士気")
-		-- 一番小さいスマホの2人以上の出撃は、中央の兵力の分だけ両脇が狭く、「味方の士気」になる
+		-- 一番小さいスマホの2人以上の出撃は、中央の兵力の分だけ両脇が狭いが、名前は「士気」のまま
 		local small = BattleStatus.haichiOf({
 			scale = TouchLayout.scaleOf(560, 240),
 			remaining = "9:59",

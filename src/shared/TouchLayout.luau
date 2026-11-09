@@ -385,8 +385,16 @@ export type PcGekihasu = {
 	scale: number,
 }
 
+-- クライアントが知っているトップバーの実際の値（Ui が設定する）。無ければ（テストなど）仮の値を使う
+local actualTopbar: Topbar? = nil
+
+-- トップバーの実際の値を覚える（Ui が起動時と、トップバーの空きが変わったときに呼ぶ）。値を渡さない呼び出しの既定になる
+function TouchLayout.setTopbar(topbar: Topbar?)
+	actualTopbar = topbar
+end
+
 local function topbarOr(topbar: Topbar?, width: number): Topbar
-	return topbar or { height = PC_TOPBAR_HEIGHT, left = PC_TOPBAR_LEFT, right = width }
+	return topbar or actualTopbar or { height = PC_TOPBAR_HEIGHT, left = PC_TOPBAR_LEFT, right = width }
 end
 
 -- 上部の戦況の枠の上端の y（安全な範囲の座標。#182 の本人の指定 2026-11-07 で上へ寄せる）。枠がトップバーの空きに入る窓は
@@ -416,7 +424,10 @@ function TouchLayout.pcGekihasuOf(width: number, height: number, topbar: Topbar?
 	local bar = topbarOr(topbar, width)
 	local right = width - SCREEN_MARGIN
 	local available = right - ((width + BATTLE_STATUS_WIDTH) / 2 + PC_GEKIHASU_STATUS_GAP)
-	local scale = math.min(available / PC_GEKIHASU_WIDTH, 1)
+	local y = PC_TOP_YOSE - bar.height
+	-- 枠の下に連続撃破の帯を置いても、ミニマップの上端との間をあけられる倍率まで（トップバーが低い環境で帯を掛けない）
+	local yukaScale = (MINIMAP_TOP - PC_RENZOKU_GAP * 2 - PC_RENZOKU_HEIGHT - y) / PC_GEKIHASU_HEIGHT
+	local scale = math.min(available / PC_GEKIHASU_WIDTH, yukaScale, 1)
 	local placedWidth = PC_GEKIHASU_WIDTH * scale
 	if scale < PC_GEKIHASU_SCALE_MIN or right > bar.right or right - placedWidth < bar.left then
 		return {
@@ -427,7 +438,7 @@ function TouchLayout.pcGekihasuOf(width: number, height: number, topbar: Topbar?
 	end
 	return {
 		migiue = true,
-		rect = rect(right - placedWidth, PC_TOP_YOSE - bar.height, placedWidth, PC_GEKIHASU_HEIGHT * scale),
+		rect = rect(right - placedWidth, y, placedWidth, PC_GEKIHASU_HEIGHT * scale),
 		scale = scale,
 	}
 end

@@ -636,4 +636,10 @@ function Ui.fitHeight(object: GuiObject, limit: () -> (number?, number)): () -> 
 	return refresh
 end
 
+-- TouchLayout の既定のトップバーを実際の値にする（値を渡さない置き場所の判断も同じトップバーで決める。#182）
+TouchLayout.setTopbar(Ui.topbar())
+Ui.onTopbarChanged(function()
+	TouchLayout.setTopbar(Ui.topbar())
+end)
+
 return Ui

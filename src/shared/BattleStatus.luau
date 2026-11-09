@@ -520,8 +520,8 @@ function BattleStatus.usesIchidanAn(ichidanAn: boolean?, soheiryoku: Soheiryoku?
 end
 
 -- 1段案の並べ方（usesIchidanAn のときだけ）。士気の名前と太いゲージと残り時間を1段に並べ、帯をその段の高さに上下の余白
--- （WakuTate）を足した高さまで低くして、枠の上端にそろえる（枠の大きさは変えない）。名前の札は「味方軍の士気」→
--- 「味方の士気」→「士気」のうち、ゲージ（GAUGE_MIN 以上）と並べて入る一番長い書き方にし、どれも入らなければ名前を省いて
+-- （WakuTate）を足した高さまで低くして、枠の上端にそろえる（枠の大きさは変えない）。名前の札は「士気」。
+-- ゲージ（GAUGE_MIN 以上）と並べて入らなければ名前を省いて
 -- ゲージだけ、ゲージも短すぎれば残り時間だけにする（③士気から省く。shikiRow）。段が枠に入らなければ nil（今の並べ方に任せる）
 local function ichidanAn(
 	result: Haichi,
