@@ -194,7 +194,7 @@ Troops にしたのは、総兵力の Total Troops（軍のすべての軍団の
 | チャージ攻撃 | `ChargeKogeki` | Charge Attack | charge attack | 訳案 |  | タッチのボタンは Charge |
 | ガード | `Guard` | Guard | guard | 訳案 |  |  |
 | 奥義 | `Ougi` | Ougi | Ougi | 仮採用（PM判断 2026-10-18） | Secret Art | Musou は Avoid にある、Secret Art は HUD の 40px（`b58efe7` の前は 48px）とタッチの 94px に収まらない、Ougi も HUD の 40px では約43px で超える見込み（hud.md の `Hud.OugiLabel`） |
-| 撃破・撃破数 | `Gekiha`・`Gekihasu` | KOs | KOs | 仮採用（PM判断 2026-10-18） | Defeats | 系統の見出しの「撃破で上がる」も KOs、KO数は Avoid（日本語の用語として）、ADR 0005 で識別子の `KOs` を `Gekihasu` に改めた（表示名の KOs とは別）、勝敗の理由の「討ち取る・討たれる」は defeat、HUD の撃破の表示の見出し「撃破」（hud.md の `Hud.Gekihasu`。`b58efe7` で「撃破数」から直した）と節目の大見出しの「{value}撃破」も KOs、`8386c6d` からの PC の縦書きの「撃\n破」（`Hud.GekihasuTate`）も KOs（英語は縦に積まない）、`fb600bc`（#138）からの敵将の撃破の知らせの見出し「{name}を撃破！」（hud.md の `GundanNotice.Uchitori.Title`）は数でなく相手を討ち取ったことなので、勝敗の理由と同じ defeat で Defeated {name}! にした（開発の訳案） |
+| 撃破・撃破数 | `Gekiha`・`Gekihasu` | KOs | KOs | 仮採用（PM判断 2026-10-18） | Defeats | 系統の見出しの「撃破で上がる」も KOs、KO数は Avoid（日本語の用語として）、ADR 0005 で識別子の `KOs` を `Gekihasu` に改めた（表示名の KOs とは別）、勝敗の理由の「討ち取る」は defeat（「討たれる」の文は `f294d83` で「敗走した」の routed に替わった）、HUD の撃破の表示の見出し「撃破」（hud.md の `Hud.Gekihasu`。`b58efe7` で「撃破数」から直した）と節目の大見出しの「{value}撃破」も KOs、`8386c6d` からの PC の縦書きの「撃\n破」（`Hud.GekihasuTate`）も KOs（英語は縦に積まない）、`fb600bc`（#138）からの敵将の撃破の知らせの見出し「{name}を撃破！」（hud.md の `GundanNotice.Uchitori.Title`）は数でなく相手を討ち取ったことなので、勝敗の理由と同じ defeat で Defeated {name}! にした（開発の訳案） |
 | 連続撃破 | `Renzoku` | KO Streak | KO streak | 訳案 |  | 連続撃破の札（hud.md の `Hud.Gekiha.Renzoku`。`b58efe7`。`ecabfe5` から札の見出しで、数は右に別に出す）、撃破の KOs にそろえた、画面に勢いとして出すだけでダメージ・報酬には使わない、コンボ・ヒット数・CHAIN・キルストリークは Avoid（日本語の用語として） |
 | 制圧数 | `Seiatsusu` | Captures | captures | 訳案 |  |  |
 
