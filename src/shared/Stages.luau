@@ -249,4 +249,14 @@ function Stages.nextOf(id: string): Stage?
 	return definitions[stage.next]
 end
 
+-- シーン ID がどれかのステージの開始のイベントシーンか
+function Stages.isStartScene(sceneId: string): boolean
+	for _, stage in definitions do
+		if stage.eventScenes.start == sceneId then
+			return true
+		end
+	end
+	return false
+end
+
 return Stages

@@ -5,6 +5,16 @@ local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
+test(
+	"開始のイベントシーンだけを開始のシーンと判定する（シーンの後にカメラを体の後ろへ戻す。#117）",
+	function()
+		expect(Stages.isStartScene("Iga1Start")).toBe(true)
+		for _, sceneId in { "Iga1Victory", "Iga1Defeat", "NaiScene" } do
+			expect(Stages.isStartScene(sceneId)).toBe(false)
+		end
+	end
+)
+
 test("ステージの ID は表のキーと一致する", function()
 	for key, stage in Stages.definitions do
 		expect(stage.id).toBe(key)

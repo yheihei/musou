@@ -2,6 +2,7 @@
 -- 出撃地点と再出撃の拠点に出現し直したら、カメラを体の後ろへ戻し、体の向き（出撃地点は敵の側）を見せる（#117）。
 -- サーバーは出現し直した体を立たせた後に、体の Attribute の SpawnFacing へ立たせた向きを書く（PlayerService.spawnAt）。
 -- ロビーへの出現し直し（SpawnFacing を書かない）とイベントシーンの再生中は、カメラを動かさない。
+-- 開始のイベントシーンが終わったら、最後のショットの向きのまま戦闘を始めず、同じ向きを書き直す（#117 の PM判断 2026-11-01）。
 --
 -- - Roblox 標準のカメラは、出現し直した体に付いたときの向き（ロビーの出現地点の向き）のまま、体を移しても向きを変えない。
 --   そのままだと、敵の側に背を向けて戦場に出ることがある（2026-10-17 の Studio。試験用ステージで西を向いていた）
@@ -16,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CameraView = require(ReplicatedStorage.Shared.CameraView)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EventSceneController = require(script.Parent.EventSceneController)
+local Stages = require(ReplicatedStorage.Shared.Stages)
 
 local SpawnCameraController = {}
 
@@ -87,6 +89,17 @@ function SpawnCameraController.start()
 	if player.Character then
 		task.spawn(watch, player.Character)
 	end
+	local sceneId: string? = nil
+	EventSceneController.started:Connect(function(id: string)
+		sceneId = id
+	end)
+	EventSceneController.stopped:Connect(function()
+		local character = player.Character
+		local facing = character and character:GetAttribute(ATTRIBUTE)
+		if character and sceneId and Stages.isStartScene(sceneId) and typeof(facing) == "Vector3" then
+			task.spawn(face, character, facing)
+		end
+	end)
 end
 
 return SpawnCameraController
