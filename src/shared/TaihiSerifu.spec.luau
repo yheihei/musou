@@ -225,7 +225,7 @@ test(
 )
 
 test(
-	"門前→アウン最終離脱→討ち取り→アトザ到着の 7 本は 1 本も落ちず、最終離脱と討ち取りを先に出す（#184）",
+	"門前→アウン最終離脱→討ち取り→アトザ到着の 8 本は 1 本も落ちず、最終離脱と討ち取りを先に出す（#184）",
 	function()
 		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string }>
 		local generation = (TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B41"))) :: number
@@ -236,6 +236,7 @@ test(
 			{ "Aun", "Iga1B42" },
 			{ "Aun", "Iga1B12" },
 			{ "Jin", "Uchitori" },
+			{ "Hayate", "Iga1B28" },
 			{ "Atoza", "Iga1B33" },
 			{ "Atoza", "Iga1B34" },
 			{ "Hayate", "Iga1B35" },
@@ -245,8 +246,16 @@ test(
 			local _, removed = TaihiSerifu.ireru(queue, gyo(line[1], line[2]))
 			expect(removed).toBe(0)
 		end
-		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Uchitori", "Iga1B42", "Iga1B33", "Iga1B34", "Iga1B35" })
-		expect(Serifu.discard(queue)).toBe(6)
+		expect(idsOf(queue.items)).toEqual({
+			"Iga1B12",
+			"Uchitori",
+			"Iga1B42",
+			"Iga1B28",
+			"Iga1B33",
+			"Iga1B34",
+			"Iga1B35",
+		})
+		expect(Serifu.discard(queue)).toBe(7)
 		expect(#queue.items).toBe(0)
 	end
 )
