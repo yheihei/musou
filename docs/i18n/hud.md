@@ -235,38 +235,38 @@ PC は札の帯をいつも空けているので、どの窓でも撃破の表�
 
 #182 #119 の `08d6b03` から、軍団の帳簿（#181）が有効な戦闘では、1段目に両軍の総兵力を出す。
 帳簿は、#181 の `ed7399d`（PM判断 2026-10-21 20:14）から全ステージの共通の仕様になった（前は試験用ステージの伊賀1・軍団の帳簿だけ）。
-今のステージはどれも帳簿の戦いなので、この節の帳簿の無い戦いの文（`BattleStatus.Shiki.*`・`BattleStatus.ShikiMid.*`・`BattleStatus.Heiryoku`・`BattleStatus.HeiryokuNone`）と1段案は、今のステージでは出ない（帳簿を使わないステージの作りと窓口は残るので、行と印は残す。README の「出る場面が変わった文言」）。
+今のステージはどれも帳簿の戦いなので、この節の帳簿の無い戦いの文（`BattleStatus.Heiryoku`・`BattleStatus.HeiryokuNone`）と1段案は、今のステージでは出ない（帳簿を使わないステージの作りと窓口は残るので、行と印は残す。README の「出る場面が変わった文言」）。
 #182 の `2a0f0a5` から、どちらの戦いも2段に組む（`7bbfe62` から `2dcbce7` までの帳簿の戦いは3段で、3段目に兵力差を出していた）。
-帳簿の戦いは、1段目に残り時間の左右の「味方軍 {総兵力}」と「{総兵力} 敵軍」、2段目に両脇の「士気」と細いゲージと、2人以上の出撃では中央の再出撃の残り回数（`BattleStatus.Saishutsugeki`）である。
-帳簿の無い戦いは、1段目に士気の太いゲージと残り時間、2段目に士気のゲージの名前（`BattleStatus.Shiki.*`）と、2人以上の出撃では中央の兵力（`BattleStatus.Heiryoku`）である。
+帳簿の戦いは、1段目に残り時間の左右の両軍の総兵力の数（`c96cc6e` から数だけで、どちらの軍かは左右の位置と軍の色で見分ける）、2段目に両脇の「士気」（`BattleStatus.ShikiShort`）とゲージと、2人以上の出撃では中央の再出撃の残り回数（`BattleStatus.Saishutsugeki`）である。
+帳簿の無い戦いは、1段目に士気の太いゲージと残り時間、2段目に士気のゲージの名前（`BattleStatus.ShikiShort`）と、2人以上の出撃では中央の兵力（`BattleStatus.Heiryoku`）である。
 兵力差（`BattleStatus.Sa`）は `2a0f0a5` で画面に出さなくなった（README の「消した文言」）。
 差の数は確認用の Attribute（`PlayerGui.BattleStatus.Panel` の Sa）に、「兵力差 {sa}」の文は窓口 `SetSoheiryoku` の返す文にだけ残る。
 入らない画面では上下の余白と段の間から詰め、それでも2段が入らなければ残り時間と中央の文だけを1段に並べる（`BattleStatus.luau` の ichidan）。
 `2a0f0a5` で、総兵力の数を 26px から 28px、残り時間を 28px から 24px、帳簿の戦いの「士気」を 12px から 14px、帳簿の無い戦いの中央の兵力を 18px から 16px にした（総兵力の名前の札と、帳簿の無い戦いの士気のゲージの名前は 14px のまま）。
+`c96cc6e` で、総兵力の数を 28px から 38px（2段が枠に入らない狭い画面は 28px）、残り時間を 24px から 26px、士気の名前を 14px から 16px、2段目の中央の文を 16px から 17px にした。下の表と「総兵力と兵力差の数の書き方」の英語の幅の推定のうち、`BattleStatus.ShikiShort` のほかは前の大きさのままである。
 中央の列の幅は、残り時間と2段目の中央の文の見積もりの広いほうに 8px を足した幅で、CENTER_MIN（`2a0f0a5` で 136px から 96px）より狭くしない。両脇の欄の中央の側の端は、2段でこの幅にそろえる。
-枠の内側の余白と項目の間は、`2a0f0a5` から HUD の間隔の決まり（`HudKankaku.luau`。左右 16px・段の間 4px・名前の札と数の間 8px・中央の列と両脇の間 12px）である。
+枠の内側の余白と項目の間は、`2a0f0a5` から HUD の間隔の決まり（`HudKankaku.luau`。左右 16px・段の間 4px・「士気」の名前とゲージの間 8px（`c96cc6e` の前は総兵力の名前の札と数の間も）・中央の列と両脇の間 12px）である。
 `7bbfe62` から、窓口の `SetSoheiryoku` の試験値を出している間は、枠の右の外に「試験値」の札を添える（開発確認用なので表に入れない。README の「範囲」）。
-`74fc5de` で、名前の札を数のすぐ外側に置き、「味方軍 1200」「950 敵軍」とひとまとまりに読ませる。
-名前の札と士気のゲージの名前は、左右の両方が入る一番前の形を使う（味方軍 → 味方、味方軍の士気 → 味方の士気 → 士気）。
+`c96cc6e`（#182。本人の指定 2026-11-07）で、総兵力の名前の札（味方軍・敵軍など）と、士気のゲージの長い名前（味方軍の士気・味方の士気など）を画面から削除した（README の「消した文言」）。
+士気のゲージの名前は常に「士気」（`BattleStatus.ShikiShort`）で、入らない幅では名前を省き、帳簿の戦いではゲージも省く（総兵力と取り違えさせない）。
 並べ方は `BattleStatus.luau` の `haichiOf` が、文の幅の見積もり（全角は文字の大きさ、半角は 0.66 倍、空白は 0.32 倍）で決める。
-英語も同じ見積もりで短い形に替わるので、名前の札と士気のゲージの名前には印を付けていない（推定）。
+英語も同じ見積もりで入らなければ省くので、2段の形の士気のゲージの名前には印を付けていない（推定）。
 #182 の `13abb33` から、窓口の `SetJokyoIchidan on` を入れている間（比べる設定の1段案。既定は `Config.luau` の BattleStatus 節の Ichidan で切）は、帳簿の無い戦いのソロだけ、士気の名前と太いゲージと残り時間を1段に並べ、帯を低くする（PC で 68 から 42。枠の大きさと置き場所は変えない）。
-1段案の間の士気のゲージの名前は1段目の外側の端に出し、欄は選んだ書き方の長いほうの名前の幅ちょうど（`BattleStatus.textWidth` の見積もり）で、2段目の欄（PC で 204px）より狭い。
-今の欄に英語を出すと超える見込みなので、`BattleStatus.Shiki.*`・`BattleStatus.ShikiMid.*` の4行に「推定超過（1段案の間だけ）」の印を付けた（README の「はみ出しの推定と対処案」）。
+1段案の間の士気のゲージの名前は1段目の外側の端に出し、欄は「士気」の幅ちょうど（`BattleStatus.textWidth` の見積もり。PC の 16px で 32px）で、2段目の欄より狭い。
+今の欄に英語の Morale を出すと超える見込みなので、`BattleStatus.ShikiShort` の行に「推定超過（1段案の間だけ）」の印を付けた（README の「はみ出しの推定と対処案」。`c96cc6e` の前は消した4行に付けていた）。
 既定（切）の2段の形と、帳簿の有る戦い・2人以上の出撃は今までどおりで、印は当てはまらない。
 1段案の間の欄の幅は次のとおりで、欄の幅と文字の大きさは設計の大きさ、画面の幅は画面のピクセルである。
 英語は README の見積もりの決まりで数えた推定で、実測は英語の表示の仕組みが入った後に測る。
 
 | 画面 | 名前 | 文字 | 欄の幅（設計） | 画面の幅 | 英語の推定（設計。画面） |
 |---|---|---|---|---|---|
-| PC | 味方軍の士気 | 14 | 84 | 84px | Allied Morale 約93・Enemy Morale 約98（93px・98px） |
-| 倍率 0.714 | 味方軍の士気 | 17 | 102 | 約73px | 約113・約119（約81px・約85px） |
-| 倍率 0.5 | 味方軍の士気 | 24 | 144 | 約72px | 約160・約168（約80px・約84px） |
-| 667x317 | 味方軍の士気 | 25 | 150 | 約74px | 約167・約175（約82px・約86px） |
-| 560x285 | 味方軍の士気 | 27 | 162 | 約72px | 約180・約189（約80px・約84px） |
-| 560x240 | 味方の士気 | 32 | 160 | 約60px | 約213・約224（約80px・約84px） |
+| PC | 士気 | 16 | 32 | 32px | Morale 約54（54px） |
+| 倍率 0.714 | 士気 | 17 | 34 | 約24px | 約57（約41px） |
+| 倍率 0.5 | 士気 | 24 | 48 | 24px | 約81（約40px） |
+| 667x317 | 士気 | 25 | 50 | 約25px | 約84（約41px） |
+| 560x285 | 士気 | 27 | 54 | 約24px | 約91（約40px） |
+| 560x240 | 士気 | 32 | 64 | 24px | 約107（約40px） |
 
-「味方の士気」を選ぶのは倍率 0.38〜0.42、「士気」は 0.37 以下だけで、上の画面では「士気」にならない（`13abb33` の `BattleStatus.haichiOf` を倍率 0.20〜1.00 で Lune で流した）。
 日本語は、欄が見積もりの幅ちょうどなので、TextBounds で測るまで収まるかは確定しない。
 総兵力の数は、10万（`Config.luau` の BattleStatus 節の ManMin）以上で「{N}万」に丸める（窓口の返す文の兵力差も同じ丸め）。
 英語は万でなく、10万以上を千の位で丸めて「~{N}k」と書く（12万は ~120k。PM判断 2026-10-21 で採った下書き。下の「総兵力と兵力差の数の書き方」）。数の丸め方を言語で替える仕組みが要る。
@@ -274,20 +274,11 @@ PC は札の帯をいつも空けているので、どの窓でも撃破の表�
 日本語の「兵力差」は、PM判断（2026-10-21）で採り、`CONTEXT.md` に総兵力の差を短く書く語として定義した（再出撃の残り回数の差には使わない。前は総兵力の _Avoid_ にあった。`2a0f0a5` で定義から「画面で」を外した）。英訳案は Troop Gap（同じ PM判断の仮採用）。
 総兵力を出す間、再出撃の残り回数は「兵力」と書かず「再出撃 残り {N}」と書く（`BattleStatus.Saishutsugeki`）。英訳案は Respawns Left にした。
 帳簿の無い戦いの「兵力 {N}」も、同じ PM判断で再出撃の Respawns 系の Respawns {N} に直した（PM判断 2026-10-18 の Reserves は予備兵の語にした。glossary.md の「兵の数と再出撃の数の読み分け」）。
-`BattleStatus.Shiki.*` の2つの文は、`08d6b03` で `BattleStatusController.luau` から `BattleStatus.luau` の形の表（`SHIKI_TITLE`）に移ったので、出典を `0ec31c3` の行に直した（README の「直した文言」）。
 `08d6b03` で足した行の出典は、`0ec31c3` の時点の行である。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `BattleStatus.Shiki.Mikatagun` | 左の士気のゲージの名前（帳簿の無い戦い） | 味方軍の士気 | Allied Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`。`5172960` までは `src/client/Controllers/BattleStatusController.luau:71`） | 訳案 | 入らなければ `BattleStatus.ShikiMid.Mikatagun`、さらに `BattleStatus.ShikiShort` に替わる、1段案の間だけ推定超過（欄は長いほうの日本語の名前の幅ちょうどで、PC は 84px・14px の太字、英語は約93px。上の「1段案」の表） |
-| `BattleStatus.Shiki.Tekigun` | 右の士気のゲージの名前（帳簿の無い戦い） | 敵軍の士気 | Enemy Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`。`5172960` までは `src/client/Controllers/BattleStatusController.luau:72`） | 訳案 | 入らなければ `BattleStatus.ShikiMid.Tekigun`、さらに `BattleStatus.ShikiShort` に替わる、1段案の間だけ推定超過（PC は 84px の欄に英語は約98px） |
-| `BattleStatus.ShikiMid.Mikatagun` | 左の士気のゲージの名前（帳簿の無い戦いで、`BattleStatus.Shiki.Mikatagun` が入らない狭い画面） | 味方の士気 | Allied Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 英語は1つ目の形と同じ文にした（Allied より短い自然な形が無い）、入らなければ `BattleStatus.ShikiShort` に替わる、英語は約93px（14px の太字）、1段案の間だけ推定超過（560x240 は 32px で欄 160 に英語は約213。設計の大きさ） |
-| `BattleStatus.ShikiMid.Tekigun` | 右の士気のゲージの名前（帳簿の無い戦いで、`BattleStatus.Shiki.Tekigun` が入らない狭い画面） | 敵の士気 | Enemy Morale | なし | `src/shared/BattleStatus.luau:228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 英語は1つ目の形と同じ文にした、入らなければ `BattleStatus.ShikiShort` に替わる、英語は約98px（14px の太字）、1段案の間だけ推定超過（560x240 は 32px で欄 160 に英語は約224） |
-| `BattleStatus.ShikiShort` | 両脇の細い士気のゲージの名前（帳簿の戦い）と、士気のゲージの名前の一番短い形（帳簿の無い戦いの狭い画面） | 士気 | Morale | なし | `src/shared/BattleStatus.luau:226,228`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 左右に同じ文を出し、どちらの軍かはゲージの位置と色で分ける、英語は約47px（14px の太字。`2a0f0a5` の前の帳簿の戦いの 12px では約40px） |
-| `BattleStatus.Mei.Mikatagun` | 1段目の左の総兵力の名前の札（帳簿の戦い。数の左） | 味方軍 | Allied Forces | なし | `src/shared/BattleStatus.luau:225`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 用語 軍（glossary.md の Allied Forces）、総兵力の語は出さず、軍の名前と数を並べる、入らなければ `BattleStatus.MeiShort.Mikatagun` に替わる、英語は約98px（14px の太字） |
-| `BattleStatus.Mei.Tekigun` | 1段目の右の総兵力の名前の札（帳簿の戦い。数の右） | 敵軍 | Enemy Forces | なし | `src/shared/BattleStatus.luau:225`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 用語 軍、入らなければ `BattleStatus.MeiShort.Tekigun` に替わる、英語は約102px（14px の太字） |
-| `BattleStatus.MeiShort.Mikatagun` | 1段目の左の総兵力の名前の札（`BattleStatus.Mei.Mikatagun` が入らないとき） | 味方 | Allied | なし | `src/shared/BattleStatus.luau:225`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 名札の2行目（`Label.Kyoten.Detail.*`）で Forces を省いた Allied にそろえた、英語は約42px |
-| `BattleStatus.MeiShort.Tekigun` | 1段目の右の総兵力の名前の札（`BattleStatus.Mei.Tekigun` が入らないとき） | 敵 | Enemy | なし | `src/shared/BattleStatus.luau:225`（出すのは `src/client/Controllers/BattleStatusController.luau:297`） | 訳案 | 名札の2行目の Enemy にそろえた、英語は約47px |
+| `BattleStatus.ShikiShort` | 士気のゲージの名前（帳簿の戦いの両脇と、帳簿の無い戦い） | 士気 | Morale | なし | `src/shared/BattleStatus.luau:271`（`c96cc6e` の `SHIKI_NAME`。出すのは `src/client/Controllers/BattleStatusController.luau:371`） | 訳案 | 左右に同じ文を出し、どちらの軍かはゲージの位置と軍の色で分ける、`c96cc6e` から常にこの形（長い書き方は README の「消した文言」）、英語は約54px（16px の太字。`c96cc6e` の前は 14px で約47px、`2a0f0a5` の前の帳簿の戦いの 12px では約40px）、1段案の間だけ推定超過（欄は「士気」の幅ちょうどで、PC は 32px・16px の太字、英語は約54px。上の「1段案」の表） |
 | `BattleStatus.Man` | 1段目の総兵力の数（10万以上。`2a0f0a5` の前は兵力差の数にも） | {man}万 | ~{thousands}k | `{man}` 総兵力を万の位で切り捨てた数、`{thousands}` 千の位で切り捨てた数（英語の案） | `src/shared/BattleStatus.luau:264`（出すのは `src/client/Controllers/BattleStatusController.luau:386,387,390`） | 訳案 | 10万（ManMin）より小さい数は丸めず、訳さない（README の「範囲」の数と時間）、英語は万でなく千の位で丸め、近い数と分かるよう頭に ~ を付ける（PM判断 2026-10-21。12万は ~120k。下の「総兵力と兵力差の数の書き方」）、数の作り方を言語で替える仕組みが要る、兵力差は `2a0f0a5` から画面に出さない（PM判断の下書きでは ~ を符号の後ろに置く +~249k）、英語は ~120k で約90px（28px の太字。`2a0f0a5` の前の 26px では約84px。~ の無い 120k は約72px）、日本語は 12万で約64px |
 | `BattleStatus.Saishutsugeki` | 2段目の中央（帳簿の戦いで、2人以上の出撃。`7bbfe62` の前は3段目） | 再出撃 残り {heiryoku} | Respawns Left {heiryoku} | `{heiryoku}` 兵力（端数は切り捨て） | `src/shared/BattleStatus.luau:286`（出すのは `src/client/Controllers/BattleStatusController.luau:370`） | 訳案 | 用語 再出撃・兵力、Respawns Left は PM判断（2026-10-21）の仮採用、総兵力と取り違えさせないため、帳簿の戦いでは `BattleStatus.Heiryoku` の代わりに出す、`2a0f0a5` からソロの出撃では出さない（前は同じ場所にソロの文を出した）、ラベルを前に置き数で形を変えない（glossary.md の複数形）、`7bbfe62` から 16px の太字で、英語は兵力 25 で約148px、中央の列は文の見積もりで約167px に広がって収まる（12px のときは約111px。日本語の列は約120px） |
 | `BattleStatus.SaishutsugekiNone` | 2段目の中央（帳簿の戦いで、出撃していない。`7bbfe62` の前は3段目） | 再出撃 残り - | Respawns Left - | なし | `src/shared/BattleStatus.luau:284`（出すのは `src/client/Controllers/BattleStatusController.luau:370`） | 訳案 | 用語 再出撃・兵力、`BattleStatus.HeiryokuNone` の代わり、`2a0f0a5` からソロの出撃では出さない、英語は約132px（16px の太字。12px のときは約99px） |
@@ -335,8 +326,7 @@ PC の窓（scale 1）で、`BattleStatus.textWidth`（全角は文字の大き�
 | 100000〜999999 | 10万・99万（65px） | ~100k・~999k（93px） |
 | 1000000 | 100万（84px） | ~1000k（111px） |
 
-- 英語の名前の札は、`2a0f0a5` の並べ方を名前の組だけ英語に替えた写し（Lune で流した）で、PC の窓のソロの帳簿の戦い（中央の列 96px）では、長いほうの総兵力が4桁（9999）までは Allied Forces・Enemy Forces、5桁（12000 など）と k の形からは Allied・Enemy になる見込みである。2人以上の出撃では、中央の列が Respawns Left 25 で約167px に広がるので、3桁（480 など）から Allied・Enemy になる（日本語は、どちらも 100万まで味方軍・敵軍のまま）。`2dcbce7` までの並べ方では、4桁以上か k の形で Allied・Enemy になる見込みだった
-- 2人以上の出撃で ~1000k（試験の窓口でだけ出る 100万以上）を出すと、英語は Allied と並べるために数を 14px まで小さくする見込みである（日本語の 100万は 28px のまま）
+- `c96cc6e` から総兵力の名前の札を出さないので、英語の名前の札の見込み（Allied Forces から Allied への切り替えと、Allied と並べるために数を縮めること）は無くなった
 - どれも並べ方（`BattleStatus.haichiOf`）が使う推定で、README の「はみ出しの推定と対処案」の見積もり（字ごとの幅と、太字の 1.075 倍）とは数え方が違う。英語の実際の幅の合格は、英語を実際に描いてから決める
 - #117 の `066ce85` から、伊賀1の開始時の総兵力は味方軍 630・敵軍 1692（前は 480・855）で、敵軍は4桁で始まる。上の表の桁の中なので、並べ方の見込みと印は変わらない
 
