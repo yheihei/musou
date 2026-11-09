@@ -167,7 +167,7 @@ local YOMU_FILES: { { path: string, has: { string }, old: { string } } } = {
 			"local HIKEI_GAP = HudKankaku.Narabi",
 			"local HIKEI_ABOVE = HudKankaku.TonariRenzoku * 2 + GekihaEnshutsu.RENZOKU_HEIGHT",
 			"local HOGO_GAP = HudKankaku.TsumiHogo",
-			"-(MARGIN + GEKIHASU_HEIGHT + HIKEI_ABOVE)",
+			"-(MARGIN + above)",
 		},
 		old = {
 			"local MARGIN = 24",
@@ -306,10 +306,12 @@ test(
 		expectRect("左下の体力の枠", screens.Status, { 24, 665, 460, 72 })
 		expect(screens.Hint).toBe(nil)
 		expectRect("台詞", screens.Serifu, { 24, 557, 440, 96 })
-		expectRect("撃破の表示", screens.Gekihasu, { 915, 665, 240, 72 })
-		-- 秘計の枚の並びは、撃破数の直上の連続撃破の帯（4 + 28 + 4）の上に積む（#182 の PM判断 10/21 20:52 で 26 上がった）
-		expectRect("連続撃破の帯", screens.Renzoku, { 915, 633, 240, 28 })
-		expectRect("秘計の枚の並び", screens.Hikei, { 807, 571, 348, 58 })
+		-- 撃破の表示は右上（トップバーの空きの中。上部の戦況の右へ 10 あけて、幅に合わせて少し縮める）。連続撃破の帯は撃破の直下、
+		-- 秘計の枚は画面の下の余白にそろえる（#182 の本人の指定 2026-11-07）
+		local gekihasuScale = 275.5 / 280
+		expectRect("撃破の表示", screens.Gekihasu, { 879.5, -52, 275.5, 96 * gekihasuScale })
+		expectRect("連続撃破の帯", screens.Renzoku, { 879.5, -52 + 96 * gekihasuScale + 4, 275.5, 28 })
+		expectRect("秘計の枚の並び", screens.Hikei, { 807, 679, 348, 58 })
 		expectRect("ミニマップ", screens.Minimap, { 955, 84, 200, 200 })
 		expectRect("秘計の知らせの並び", screens.HikeiNotice, { 623, 84, 320, 248 })
 		-- 詳細は上段と下段の2段（#119 の PM判断 2026-10-23 20:01。段 76 と間 6）
@@ -327,8 +329,8 @@ test(
 			end
 		end
 		local pcBasho = GekihaEnshutsu.pcBashoOf(width, height, 3, 0)
-		expectRect("節目の大見出し", pcBasho.fushime, { 835, 483, 320, 80 })
-		expectRect("連続撃破の札", pcBasho.renzoku, { 987, 633, 168, 28 })
+		expectRect("節目の大見出し", pcBasho.fushime, { 835, 591, 320, 80 })
+		expectRect("連続撃破の札", pcBasho.renzoku, { 987, -52 + 96 * gekihasuScale + 4, 168, 28 })
 	end
 )
 

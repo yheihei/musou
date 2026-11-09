@@ -25,27 +25,26 @@
 --   「{N}万」に丸める
 -- - 総兵力を出している間は、再出撃の兵力（パーティーが共有する再出撃の残り回数）を「兵力」と書かず「再出撃 残り N」と書き、
 --   総兵力と取り違えさせない
--- - 枠の中の並べ方（haichiOf）。2段に組み、空いた段を残さない。総兵力がある形は、1段目に「味方軍 {総兵力}」・残り時間・
---   「{総兵力} 敵軍」を対置し（名前の札は数のすぐ外側）、2段目の両脇に「士気」と細い士気のゲージ、2人以上の出撃では2段目の
---   中央に再出撃の兵力を出す。総兵力が無い形は、1段目に士気の太いゲージと残り時間、2段目に「味方軍の士気」などの名前と、
---   2人以上の出撃では中央に兵力を出す。左右の実数の比べを主にするため、総兵力の数を残り時間より大きく出し、残り時間は
---   小さくまとめる（#182 の PM判断 10/21）。
---   枠の内側は HudKankaku の決まりであける（左右に WakuYoko、上下に WakuTate 以上、段の間に Dan、名前の札と数・ゲージの間に Kumi、
+-- - 枠の中の並べ方（haichiOf）。2段に組み、空いた段を残さない。総兵力がある形は、1段目に総兵力・残り時間・総兵力を対置し、
+--   2段目の両脇に「士気」と士気のゲージ、2人以上の出撃では2段目の中央に再出撃の兵力を出す。総兵力が無い形は、1段目に士気の
+--   太いゲージと残り時間、2段目に「士気」の名前と、2人以上の出撃では中央に兵力を出す。「味方軍」「敵軍」の文字は出さず
+--   （本人の指定 2026-11-07。#182）、左右の位置と軍の色で見分ける。左右の実数の比べを主にするため、総兵力の数を残り時間より
+--   大きく出し、残り時間は小さくまとめる（#182 の PM判断 10/21）。
+--   枠の内側は HudKankaku の決まりであける（左右に WakuYoko、上下に WakuTate 以上、段の間に Dan、「士気」とゲージの間に Kumi、
 --   中央の列と両脇の間に Retsu）。中央の列の幅は残り時間と中央の文の広いほうで決め、両脇の欄の中央の側の端を2段でそろえる
---   （狭い画面で総兵力の名前が入らなければ、1段目だけ残り時間の幅で並べ直す）。
+--   （狭い画面で総兵力が入らなければ、1段目だけ残り時間の幅で並べ直す）。
 --   タッチの配置で枠ごと縮めても文字が読める下限（Config.luau の SmallScreen 節の MinTextSize）を下回らないよう、
 --   縮める倍率で割った大きさまで文字を大きくし、入らなければ上下の余白と段の間から詰める。それでも2段が入らない画面では、
 --   1段に残り時間と中央の文だけを並べる（ichidan）。狭い画面で残す順は、①残り時間と中央の文（2人以上の出撃の再出撃の兵力）、
 --   ②両軍の総兵力、③士気（BattleStatusController が描く飾りの帯と切り込みは段の場所を取らないので残す）。
---   総兵力がある形の士気のゲージは「士気」の名前と一緒にだけ出し、総兵力と取り違えさせない。名前の札は幅に入る一番長い
---   書き方を選ぶ（「味方軍」→「味方」など）。枠の大きさ（PANEL_WIDTH・PANEL_HEIGHT）は変えない
+--   総兵力がある形の士気のゲージは「士気」の名前と一緒にだけ出し、総兵力と取り違えさせない。
+--   枠の大きさ（PANEL_WIDTH・PANEL_HEIGHT）は変えない
 -- - 1段案（#182 の監査の 5。PM判断 10/21 11:50 の比べる設定）。帳簿の無い戦いのソロ（総兵力も2段目の中央の文も無い出撃）
 --   だけ、士気の名前と太いゲージと残り時間を1段に並べ、帯（Haichi の obi）をその段と上下の余白（WakuTate）の高さまで低くして
 --   枠の上端にそろえる（ichidanAn）。比べる設定は workspace の Attribute（ICHIDAN_ATTRIBUTE。窓口の SetJokyoIchidan、
 --   既定は Config.luau の BattleStatus 節の Ichidan で切）で入り、帳簿の有る戦いと2人以上の出撃には効かない（情報を削らない。
 --   usesIchidanAn）。枠の大きさと置き場所（PANEL_WIDTH・PANEL_HEIGHT を使う TouchLayout の配置と固定札の置き場所）は
---   変えず、見た目の帯だけを低くする。文字は今の形と同じく読める下限より小さくせず、名前の札は「味方軍の士気」→
---   「味方の士気」→「士気」のうちゲージと並べて入る一番長い書き方にする。入らなければ③士気の名前、ゲージの順に省く
+--   変えず、見た目の帯だけを低くする。文字は今の形と同じく読める下限より小さくしない。入らなければ③士気の名前、ゲージの順に省く
 
 local Config = require("./Config")
 local HudKankaku = require("./HudKankaku")
@@ -205,6 +204,8 @@ export type HaichiInput = {
 	soheiryoku: Soheiryoku?,
 	-- soheiryoku が窓口の試験値か（「試験値」の札を添える）
 	shikenchi: boolean?,
+	-- 「試験値」の札を枠の下に置くか（PC。枠の右は撃破数の表示が使う）
+	shikenchiShita: boolean?,
 	-- 比べる設定の1段案（窓口の SetJokyoIchidan）を入れているか。帳簿の無い戦いのソロ（総兵力も中央の文も無い）でだけ効く
 	ichidanAn: boolean?,
 }
@@ -220,14 +221,12 @@ export type Haichi = {
 	remaining: Koumoku,
 	-- 2段目の中央の文（2人以上の出撃の再出撃の兵力）。1段だけの画面は残り時間の右
 	sub: Koumoku,
-	-- 「試験値」の札。試験値の総兵力を出している間だけ、枠の右の外側（x が PANEL_WIDTH より右）に出す
+	-- 「試験値」の札。試験値の総兵力を出している間だけ、枠の外側（PC は右下、ほかは右）に出す
 	shikenchi: Koumoku,
-	-- 総兵力の名前の札（「味方軍」「敵」など）と数
-	mikatagunMei: Koumoku,
-	tekigunMei: Koumoku,
+	-- 総兵力の数
 	mikatagunKazu: Koumoku,
 	tekigunKazu: Koumoku,
-	-- 士気のゲージと、士気の名前（「士気」「味方軍の士気」など）
+	-- 士気のゲージと、士気の名前（「士気」）
 	mikatagunGauge: Koumoku,
 	tekigunGauge: Koumoku,
 	mikatagunShiki: Koumoku,
@@ -237,7 +236,7 @@ export type Haichi = {
 -- 枠の中の余白と間（設計の大きさのピクセル）。HudKankaku の決まり
 local SIDE_PADDING = HudKankaku.WakuYoko -- 枠の左右の端と、名前の札・ゲージの間
 local CENTER_GAP = HudKankaku.Retsu -- 中央の列（残り時間・2段目の中央の文）と両脇の間
-local INNER_GAP = HudKankaku.Kumi -- 名前の札と、数・ゲージの間
+local INNER_GAP = HudKankaku.Kumi -- 「士気」の名前とゲージの間
 local ROW_GAP = HudKankaku.Dan -- 段と段の間（入らなければ 0 に詰める）
 local KAZU_MARGIN = 4 -- 総兵力の数の見積もりの幅に足す余裕
 -- 中央の列の一番狭い幅。残り時間の文（"99:59"）の両脇に、切り込みと数を数字から離して置ける幅
@@ -245,7 +244,7 @@ local CENTER_MIN = 96
 local TEXT_MARGIN = 8 -- 中央の列の文の見積もりの幅に足す余裕
 local ROW_PADDING = 2 -- 段の高さの、文字の大きさへの足し
 local GAUGE_THICK = 14 -- 総兵力が無い形の、士気の太いゲージの高さ
-local GAUGE_THIN = 6 -- 総兵力がある形の、士気の細いゲージの高さ
+local GAUGE_THIN = 10 -- 総兵力がある形の、士気のゲージの高さ
 local GAUGE_MIN = 24 -- ゲージを出す一番短い長さ
 local SHIKENCHI_GAP = 6 -- 枠の右端と「試験値」の札の間
 local SHIKENCHI_PADDING = 4 -- 「試験値」の札の文字の左右の余白
@@ -255,23 +254,21 @@ local REMAINING_WIDEST = "99:59"
 -- 文字の大きさ（設計の大きさ）。読める下限を倍率で割った大きさより小さければ、そちらにする
 local TEXT_SIZE = {
 	-- 総兵力の数を残り時間より大きく出す（左右の実数の比べを主にし、残り時間は小さくまとめる。#182 の PM判断 10/21）
-	Kazu = 28,
-	Remaining = 24,
+	Kazu = 38,
+	-- 2段が枠に入らない狭い画面の総兵力の数（読める下限より小さくしない）
+	KazuSemai = 28,
+	Remaining = 26,
 	-- 2段目の中央の文（2人以上の出撃の再出撃の兵力）。勝敗に直結するので、士気の名前より大きく出す
-	Sub = 16,
-	-- 総兵力の名前の札（「味方軍」）と、士気の名前（「士気」「味方軍の士気」）
-	Mei = 14,
-	Shiki = 14,
+	Sub = 17,
+	-- 士気の名前（「士気」）
+	Shiki = 16,
 	-- 「試験値」の札
 	Shikenchi = 12,
 }
 
--- 名前の札の書き方の組（味方軍の欄と敵軍の欄）。左右の両方が幅に入る一番前の組を使い、左右の書き方をそろえる
+-- 士気の名前の書き方の組（味方軍の欄と敵軍の欄）。左右の両方が幅に入る一番前の組を使い、左右の書き方をそろえる
 type Kumi = { string }
-local MEI: { Kumi } = { { "味方軍", "敵軍" }, { "味方", "敵" } }
-local SHIKI_SHORT: { Kumi } = { { "士気", "士気" } }
-local SHIKI_TITLE: { Kumi } =
-	{ { "味方軍の士気", "敵軍の士気" }, { "味方の士気", "敵の士気" }, { "士気", "士気" } }
+local SHIKI_NAME: { Kumi } = { { "士気", "士気" } }
 
 -- 画面に出す数。端数は切り捨て、負の値と数でない値（NaN）は 0
 local function shownCount(value: number): number
@@ -435,10 +432,10 @@ local function kumiWidth(kumi: Kumi, size: number): number
 	return math.max(BattleStatus.textWidth(kumi[1], size), BattleStatus.textWidth(kumi[2], size))
 end
 
--- 左の欄（味方軍）の、名前の札とゲージ。欄の右端は sideRight。名前の札は左端から、ゲージはその右から sideRight まで。
--- ゲージが GAUGE_MIN より短くなるなら名前の札を省き、それでも短ければゲージも出さない。
--- meiRequired なら、名前の札が入らないときはゲージも出さない（総兵力がある形で、名前の無いゲージを総兵力と取り違えさせない）。
--- 名前の札の組（入らなければ nil）も返す
+-- 左の欄（味方軍）の、士気の名前とゲージ。欄の右端は sideRight。名前は左端から、ゲージはその右から sideRight まで。
+-- ゲージが GAUGE_MIN より短くなるなら名前を省き、それでも短ければゲージも出さない。
+-- meiRequired なら、名前が入らないときはゲージも出さない（総兵力がある形で、名前の無いゲージを総兵力と取り違えさせない）。
+-- 名前の組（入らなければ nil）も返す
 local function shikiRow(
 	candidates: { Kumi },
 	size: number,
@@ -466,35 +463,23 @@ local function shikiRow(
 	return mei, koumoku(gaugeLeft, y + (height - gaugeHeight) / 2, gaugeWidth, gaugeHeight, 0), kumi
 end
 
--- 総兵力がある形の1段目の左の欄（味方軍）。数を中央の側（sideRight）へ右寄せで置き、名前の札をそのすぐ左に置く
--- （「味方軍 1200」とひとまとまりに読ませる）。名前の札は数と並べて入る一番長い書き方にし、どれも入らなければ数を
--- 読める下限の大きさまで小さくして試す
-local function soheiryokuSide(
+-- 総兵力がある形の1段目の左の欄（味方軍）の数。中央の側（sideRight）へ右寄せで置き、入らなければ読める下限の大きさまで
+-- 小さくして試す（数も入らない幅なら出さない）
+local function soheiryokuKazu(
 	kazu: string,
 	kazuSize: number,
 	floorSize: number,
-	meiSize: number,
 	y: number,
 	height: number,
 	sideRight: number
-): (Koumoku, Koumoku, Kumi?)
-	for _, size in { kazuSize, math.max(floorSize, TEXT_SIZE.Mei) } do
+): Koumoku
+	for _, size in { kazuSize, math.max(floorSize, TEXT_SIZE.Remaining) } do
 		local kazuWidth = BattleStatus.textWidth(kazu, size) + KAZU_MARGIN
-		local kumi = fittingKumi(MEI, meiSize, sideRight - SIDE_PADDING - INNER_GAP - kazuWidth)
-		if kumi then
-			local meiWidth = kumiWidth(kumi, meiSize)
-			local kazuLeft = sideRight - kazuWidth
-			return koumoku(kazuLeft - INNER_GAP - meiWidth, y, meiWidth, height, meiSize, kumi[1]),
-				koumoku(kazuLeft, y, kazuWidth, height, size),
-				kumi
+		if kazuWidth <= sideRight - SIDE_PADDING then
+			return koumoku(sideRight - kazuWidth, y, kazuWidth, height, size)
 		end
 	end
-	-- 名前の札が入らなければ数だけ（数も入らない幅なら出さない）
-	local kazuWidth = BattleStatus.textWidth(kazu, kazuSize)
-	if kazuWidth > sideRight - SIDE_PADDING then
-		return hidden(), hidden(), nil
-	end
-	return hidden(), koumoku(SIDE_PADDING, y, sideRight - SIDE_PADDING, height, kazuSize), nil
+	return hidden()
 end
 
 -- 2段が入らない画面の並べ方。勝敗に直結する残り時間と中央の文（2人以上の出撃の再出撃の兵力。ソロは無い）だけを1段に並べ、
@@ -554,7 +539,7 @@ local function ichidanAn(
 	local y = math.floor((obiHeight - height) / 2)
 	local width = centerWidthOf(remainingText, remainingSize, nil, subSize)
 	result.remaining = centerItem(width, y, height, remainingSize)
-	local mei, gauge, kumi = shikiRow(SHIKI_TITLE, shikiSize, y, height, GAUGE_THICK, sideRightOf(width), false)
+	local mei, gauge, kumi = shikiRow(SHIKI_NAME, shikiSize, y, height, GAUGE_THICK, sideRightOf(width), false)
 	result.mikatagunShiki = mei
 	result.tekigunShiki = mirror(mei, if kumi then kumi[2] else nil)
 	result.mikatagunGauge = gauge
@@ -564,12 +549,14 @@ local function ichidanAn(
 	return result
 end
 
--- 「試験値」の札。枠の右の外側に、枠の上端にそろえて置く（枠の中の並べ方は変えない）。size は文字の大きさ
-local function shikenchiFuda(size: number): Koumoku
+-- 「試験値」の札（枠の中の並べ方は変えない）。size は文字の大きさ。shita なら枠の右下の外側に右端を枠にそろえて置き（PC は
+-- 枠の右を撃破数の表示が使う）、そうでなければ枠の右の外側に、枠の上端にそろえて置く
+local function shikenchiFuda(size: number, shita: boolean?): Koumoku
+	local width = BattleStatus.textWidth(BattleStatus.SHIKENCHI_TEXT, size) + SHIKENCHI_PADDING * 2
 	return koumoku(
-		BattleStatus.PANEL_WIDTH + SHIKENCHI_GAP,
-		0,
-		BattleStatus.textWidth(BattleStatus.SHIKENCHI_TEXT, size) + SHIKENCHI_PADDING * 2,
+		if shita then BattleStatus.PANEL_WIDTH - width else BattleStatus.PANEL_WIDTH + SHIKENCHI_GAP,
+		if shita then BattleStatus.PANEL_HEIGHT + SHIKENCHI_GAP else 0,
+		width,
 		size + ROW_PADDING * 2,
 		size,
 		BattleStatus.SHIKENCHI_TEXT
@@ -593,8 +580,6 @@ function BattleStatus.haichiOf(input: HaichiInput, params: Config.SmallScreenSec
 		remaining = hidden(),
 		sub = hidden(),
 		shikenchi = hidden(),
-		mikatagunMei = hidden(),
-		tekigunMei = hidden(),
 		mikatagunKazu = hidden(),
 		tekigunKazu = hidden(),
 		mikatagunGauge = hidden(),
@@ -621,15 +606,22 @@ function BattleStatus.haichiOf(input: HaichiInput, params: Config.SmallScreenSec
 	local width = centerWidthOf(remainingText, remainingSize, sub, subSize)
 	local soheiryoku = input.soheiryoku
 	if soheiryoku then
-		local kazuSize = sizeOf(TEXT_SIZE.Kazu)
-		local meiSize = sizeOf(TEXT_SIZE.Mei)
 		-- 1段目は総兵力と残り時間、2段目は士気（2人以上の出撃は中央に再出撃の兵力）。2段目の高さは中央の文が無い
-		-- ソロでも同じにし、段の位置を人数で変えない
-		local heights = {
-			math.max(remainingSize, kazuSize) + ROW_PADDING,
-			math.max(subSize, shikiSize, GAUGE_THIN) + ROW_PADDING,
-		}
-		local ys = stack(heights)
+		-- ソロでも同じにし、段の位置を人数で変えない。総兵力の数は大きく出し、2段が枠に入らない狭い画面だけ小さくする
+		local kazuSize = sizeOf(TEXT_SIZE.Kazu)
+		local heights: { number } = {}
+		local ys: { number }? = nil
+		for _, size in { kazuSize, math.min(kazuSize, sizeOf(TEXT_SIZE.KazuSemai)) } do
+			heights = {
+				math.max(remainingSize, size) + ROW_PADDING,
+				math.max(subSize, shikiSize, GAUGE_THIN) + ROW_PADDING,
+			}
+			ys = stack(heights)
+			if ys then
+				kazuSize = size
+				break
+			end
+		end
 		if ys == nil then
 			return ichidan(result, remainingText, remainingSize, sub, subSize)
 		end
@@ -640,37 +632,32 @@ function BattleStatus.haichiOf(input: HaichiInput, params: Config.SmallScreenSec
 		local wider = if BattleStatus.textWidth(teki, kazuSize) > BattleStatus.textWidth(mikata, kazuSize)
 			then teki
 			else mikata
-		local function firstRow(centerWidth: number): (Koumoku, Koumoku, Koumoku, Kumi?)
-			local remaining = centerItem(centerWidth, rows[1], heights[1], remainingSize)
-			local mei, kazu, kumi =
-				soheiryokuSide(wider, kazuSize, floorSize, meiSize, rows[1], heights[1], sideRightOf(centerWidth))
-			return remaining, mei, kazu, kumi
+		local function firstRow(centerWidth: number): (Koumoku, Koumoku)
+			return centerItem(centerWidth, rows[1], heights[1], remainingSize),
+				soheiryokuKazu(wider, kazuSize, floorSize, rows[1], heights[1], sideRightOf(centerWidth))
 		end
-		local remaining, mei, kazu, meiKumi = firstRow(width)
-		-- 中央の文で広げた列では総兵力の名前の札が入らない画面（狭い画面の2人以上の出撃）では、1段目だけ残り時間の幅で
-		-- 並べ直す（名前の札を省いて色だけで味方と敵を見分けさせない）
+		local remaining, kazu = firstRow(width)
+		-- 中央の文で広げた列では総兵力が入らない画面（狭い画面の2人以上の出撃）では、1段目だけ残り時間の幅で並べ直す
 		local own = centerWidthOf(remainingText, remainingSize, nil, subSize)
-		if (meiKumi == nil or not remaining.visible) and own < width then
-			remaining, mei, kazu, meiKumi = firstRow(own)
+		if (not kazu.visible or not remaining.visible) and own < width then
+			remaining, kazu = firstRow(own)
 		end
 		result.remaining = remaining
-		result.mikatagunMei = mei
 		result.mikatagunKazu = kazu
-		result.tekigunMei = mirror(mei, if meiKumi then meiKumi[2] else nil)
 		result.tekigunKazu = mirror(kazu)
 		-- 2段目の中央に再出撃の兵力（2人以上の出撃だけ）、両脇に「士気」と細いゲージ（名前の札と一緒にだけ出す）
 		if sub then
 			result.sub = centerItem(width, rows[2], heights[2], subSize)
 		end
 		local shiki, gauge, shikiKumi =
-			shikiRow(SHIKI_SHORT, shikiSize, rows[2], heights[2], GAUGE_THIN, sideRightOf(width), true)
+			shikiRow(SHIKI_NAME, shikiSize, rows[2], heights[2], GAUGE_THIN, sideRightOf(width), true)
 		result.mikatagunShiki = shiki
 		result.tekigunShiki = mirror(shiki, if shikiKumi then shikiKumi[2] else nil)
 		result.mikatagunGauge = gauge
 		result.tekigunGauge = mirror(gauge)
 		-- 試験値の総兵力を出している間だけ、札を添える（総兵力を出せない画面では、試験値も札も出さない）
 		if input.shikenchi and result.mikatagunKazu.visible then
-			result.shikenchi = shikenchiFuda(sizeOf(TEXT_SIZE.Shikenchi))
+			result.shikenchi = shikenchiFuda(sizeOf(TEXT_SIZE.Shikenchi), input.shikenchiShita)
 		end
 		return result
 	end
@@ -694,7 +681,7 @@ function BattleStatus.haichiOf(input: HaichiInput, params: Config.SmallScreenSec
 		result.sub = centerItem(width, rows[2], heights[2], subSize)
 	end
 	-- 士気の名前は、ゲージの外側の端（枠の左右の余白）にそろえて置く
-	local kumi = fittingKumi(SHIKI_TITLE, shikiSize, sideRight - SIDE_PADDING)
+	local kumi = fittingKumi(SHIKI_NAME, shikiSize, sideRight - SIDE_PADDING)
 	if kumi then
 		local title = koumoku(SIDE_PADDING, rows[2], sideRight - SIDE_PADDING, heights[2], shikiSize, kumi[1])
 		result.mikatagunShiki = title

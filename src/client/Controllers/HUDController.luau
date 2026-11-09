@@ -102,10 +102,9 @@ local HOGO_TRANSPARENCY = HudIsho.Shirase.Transparency
 local PIP_SIZE = TairyokuWaku.MARU
 local PIP_GAP = TairyokuWaku.MARU_KAN
 local PIP_STROKE = 1
--- 撃破数の枠の高さ（GekihaHyoji の枠。TouchLayout の GEKIHASU_HEIGHT と同じ値）と、秘計の枚の大きさ（HikeiMai）と間隔。
+-- 秘計の枚の大きさ（HikeiMai）と間隔。
 -- 枚どうしの間は HUD の間隔の決まり（HudKankaku.Narabi）。撃破数の枠と枚の並びの間には連続撃破の帯（GekihaEnshutsu の
 -- RENZOKU_HEIGHT）を挟み、帯の上と下を HudKankaku.TonariRenzoku あける（TouchLayout も読む）
-local GEKIHASU_HEIGHT = 72
 local HIKEI_WIDTH = HikeiMai.WIDTH
 local HIKEI_HEIGHT = HikeiMai.HEIGHT
 local HIKEI_GAP = HudKankaku.Narabi
@@ -317,7 +316,7 @@ local function buildHikeiRow(): (Frame, { HikeiSlot })
 	local row = Ui.create("Frame", {
 		Name = "Hikei",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -MARGIN, 1, -(MARGIN + GEKIHASU_HEIGHT + HIKEI_ABOVE)),
+		Position = UDim2.new(1, -MARGIN, 1, -MARGIN),
 		Size = UDim2.fromOffset((HIKEI_WIDTH + HIKEI_GAP) * #InputMap.Hikei, HIKEI_HEIGHT),
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -467,7 +466,28 @@ local function buildGui(): Gui
 	-- タッチの配置では、体力と奥義ゲージの枠を縮め、撃破数を左上へ移す
 	Ui.fitTouchLayout(panel)
 	local touchGekihasu = TouchLayout.gekihasuOf()
-	Ui.fitTouchLayout(gekihasu, UDim2.fromOffset(touchGekihasu.x, touchGekihasu.y), Vector2.zero)
+	local refreshGekihasu = Ui.fitTouchLayout(
+		gekihasu,
+		UDim2.fromOffset(touchGekihasu.x, touchGekihasu.y),
+		Vector2.zero,
+		nil,
+		function()
+			local size = Ui.realSafeAreaSize()
+			local place = TouchLayout.pcGekihasuOf(size.X, size.Y, Ui.topbar())
+			return UDim2.fromOffset(place.rect.x + place.rect.width, place.rect.y), Vector2.new(1, 0), place.scale
+		end
+	)
+	-- 撃破数を右上へ移した窓は秘計の枚を画面の下の余白にそろえ、右下に置く窓は撃破の表示と連続撃破の帯の上に積む
+	local function placeHikeiRow()
+		refreshGekihasu()
+		local size = Ui.realSafeAreaSize()
+		local place = TouchLayout.pcGekihasuOf(size.X, size.Y, Ui.topbar())
+		local above = if place.migiue then 0 else place.rect.height + HIKEI_ABOVE
+		hikeiRow.Position = UDim2.new(1, -MARGIN, 1, -(MARGIN + above))
+	end
+	placeHikeiRow()
+	Ui.onSafeAreaChanged(placeHikeiRow)
+	Ui.onTopbarChanged(placeHikeiRow)
 
 	return {
 		healthBar = healthBar,

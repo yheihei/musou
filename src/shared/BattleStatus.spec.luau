@@ -214,12 +214,13 @@ end)
 
 local HudKankaku = require("./HudKankaku")
 
+-- 帯の上下の余白の下限（総兵力がある形の2段の数字を大きくした分だけ、WakuTate より小さい）
+local TATE_MIN = 2
+
 -- 枠の中の並べ方の検査で使う、ほかの項目の名前
 local KOUMOKU = {
 	"remaining",
 	"sub",
-	"mikatagunMei",
-	"tekigunMei",
 	"mikatagunKazu",
 	"tekigunKazu",
 	"mikatagunGauge",
@@ -336,8 +337,6 @@ test(
 							"remaining",
 							"mikatagunKazu",
 							"tekigunKazu",
-							"mikatagunMei",
-							"tekigunMei",
 							"mikatagunGauge",
 							"tekigunGauge",
 							"mikatagunShiki",
@@ -413,12 +412,9 @@ test(
 				sub = subOf(value),
 				soheiryoku = { mikatagun = 1200, tekigun = 950 },
 			})
-			expect(haichi.mikatagunMei.text).toBe("味方軍")
-			expect(haichi.tekigunMei.text).toBe("敵軍")
 			expect(haichi.mikatagunShiki.text).toBe("士気")
 			-- 1段目に総兵力と残り時間、2段目に士気のゲージと名前（と中央の文）
 			expect(haichi.mikatagunKazu.y).toBe(haichi.remaining.y)
-			expect(haichi.mikatagunMei.y).toBe(haichi.remaining.y)
 			local row2 = haichi.remaining.y + haichi.remaining.height
 			expect(haichi.mikatagunShiki.y >= row2).toBe(true)
 			expect(haichi.mikatagunGauge.y >= row2).toBe(true)
@@ -449,8 +445,8 @@ test(
 				haichi.mikatagunGauge.y + haichi.mikatagunGauge.height <= haichi.remaining.y + haichi.remaining.height
 			).toBe(true)
 			expect(haichi.mikatagunShiki.y >= haichi.remaining.y + haichi.remaining.height).toBe(true)
-			expect(haichi.mikatagunShiki.text).toBe("味方軍の士気")
-			expect(haichi.tekigunShiki.text).toBe("敵軍の士気")
+			expect(haichi.mikatagunShiki.text).toBe("士気")
+			expect(haichi.tekigunShiki.text).toBe("士気")
 			expect(haichi.sub.visible).toBe(value ~= false)
 			if value then
 				expect(haichi.sub.y).toBe(haichi.mikatagunShiki.y)
@@ -502,20 +498,18 @@ test(
 						bottom = math.max(bottom, item.y + item.height)
 					end
 				end
-				if top < HudKankaku.WakuTate or bottom > height - HudKankaku.WakuTate then
+				-- 帯の高さを増やさずに数字を大きくした分だけ上下の余白は小さい（本人の指定 2026-11-07。帯を下へ広げない）
+				if top < TATE_MIN or bottom > height - TATE_MIN then
 					error(`{label}: 上下の余白が {top} と {height - bottom}`)
 				end
 				-- 上下の余白は同じ（帯の真ん中に積む。端数の 1 ピクセルまで）
 				expect(math.abs(top - (height - bottom)) <= 1).toBe(true)
 				-- 段と段の間は Dan
 				expect(haichi.mikatagunShiki.y - (haichi.remaining.y + haichi.remaining.height)).toBe(HudKankaku.Dan)
-				-- 中央の列と両脇の間は Retsu、名前の札と数の間は Kumi
+				-- 中央の列と両脇の間は Retsu
 				if s then
 					expect(haichi.remaining.x - (haichi.mikatagunKazu.x + haichi.mikatagunKazu.width)).toBeNear(
 						HudKankaku.Retsu
-					)
-					expect(haichi.mikatagunKazu.x - (haichi.mikatagunMei.x + haichi.mikatagunMei.width)).toBeNear(
-						HudKankaku.Kumi
 					)
 					expect(haichi.mikatagunGauge.x - (haichi.mikatagunShiki.x + haichi.mikatagunShiki.width)).toBeNear(
 						HudKankaku.Kumi
@@ -615,17 +609,23 @@ test(
 	end
 )
 
-test("総兵力の名前の札は、色だけに頼らず味方と敵を文字で書く", function()
+test("上部に「味方軍」「敵軍」の文字を出さない（本人の指定 2026-11-07。#182）", function()
 	for _, screen in SCREENS do
-		for _, value in SUB_CASES do
-			local haichi = BattleStatus.haichiOf({
-				scale = screen.scale,
-				remaining = "9:59",
-				sub = subOf(value),
-				soheiryoku = { mikatagun = 99999, tekigun = 99999 },
-			})
-			expect(string.find(haichi.mikatagunMei.text or "", "味方", 1, true) ~= nil).toBe(true)
-			expect(string.find(haichi.tekigunMei.text or "", "敵", 1, true) ~= nil).toBe(true)
+		for _, input in { { soheiryoku = { mikatagun = 1200, tekigun = 950 } }, {} } :: { any } do
+			for _, value in SUB_CASES do
+				local haichi = BattleStatus.haichiOf({
+					scale = screen.scale,
+					remaining = "9:59",
+					sub = subOf(value),
+					soheiryoku = input.soheiryoku,
+				})
+				for _, name in KOUMOKU do
+					local text = (itemOf(haichi, name) :: any).text
+					if text and (string.find(text, "味方", 1, true) or string.find(text, "敵", 1, true)) then
+						error(`{name} に「{text}」が出ている`)
+					end
+				end
+			end
 		end
 	end
 end)
@@ -654,14 +654,6 @@ test(
 				end
 			end
 		end
-		local small = BattleStatus.haichiOf({
-			scale = TouchLayout.scaleOf(560, 240),
-			remaining = "12:34",
-			sub = "再出撃 残り 25",
-			soheiryoku = { mikatagun = 99999, tekigun = 950 },
-		})
-		expect(small.mikatagunMei.text).toBe("味方")
-		expect(small.tekigunMei.text).toBe("敵")
 	end
 )
 
@@ -720,7 +712,7 @@ test(
 					end
 				end
 				expect(haichi.sub.visible).toBe(value ~= false)
-				for _, name in { "mikatagunKazu", "tekigunKazu", "mikatagunMei", "tekigunMei" } do
+				for _, name in { "mikatagunKazu", "tekigunKazu" } do
 					if visibleOf(haichi, name) then
 						error(`{label}: 帳簿が無いのに {name} を出している`)
 					end
@@ -731,26 +723,25 @@ test(
 )
 
 test(
-	"総兵力が無い形の士気の名前は、PC では「味方軍の士気」、狭い画面では入る一番長い書き方にする",
+	"総兵力が無い形の士気の名前は「士気」（狭い画面でも軍の名前を足さない）",
 	function()
 		local pc = BattleStatus.haichiOf({ scale = 1, remaining = "9:59", sub = "兵力 10" })
-		expect(pc.mikatagunShiki.text).toBe("味方軍の士気")
-		expect(pc.tekigunShiki.text).toBe("敵軍の士気")
+		expect(pc.mikatagunShiki.text).toBe("士気")
+		expect(pc.tekigunShiki.text).toBe("士気")
 		-- 一番小さいスマホの2人以上の出撃は、中央の兵力の分だけ両脇が狭く、「味方の士気」になる
 		local small = BattleStatus.haichiOf({
 			scale = TouchLayout.scaleOf(560, 240),
 			remaining = "9:59",
 			sub = "兵力 25",
 		})
-		expect(small.mikatagunShiki.text).toBe("味方の士気")
-		expect(small.tekigunShiki.text).toBe("敵の士気")
-		-- どの画面でも、名前は「士気」を含み、味方と敵の側を文字で書ける画面では書く
+		expect(small.mikatagunShiki.text).toBe("士気")
+		expect(small.tekigunShiki.text).toBe("士気")
+		-- どの画面でも、名前は「士気」（軍の名前を足さない）
 		for _, screen in SCREENS do
 			for _, value in { false, "兵力 25" } :: { string | false } do
 				local haichi = BattleStatus.haichiOf({ scale = screen.scale, remaining = "9:59", sub = subOf(value) })
-				expect(string.find(haichi.mikatagunShiki.text or "", "士気", 1, true) ~= nil).toBe(true)
-				expect(string.find(haichi.mikatagunShiki.text or "", "味方", 1, true) ~= nil).toBe(true)
-				expect(string.find(haichi.tekigunShiki.text or "", "敵", 1, true) ~= nil).toBe(true)
+				expect(haichi.mikatagunShiki.text).toBe("士気")
+				expect(haichi.tekigunShiki.text).toBe("士気")
 			end
 		end
 	end
@@ -776,7 +767,7 @@ test("戦況の枠の大きさは TouchLayout の配置の計算と同じ", func
 end)
 
 test(
-	"総兵力の名前の札は数のすぐ外側に置き、「味方軍 1200」「950 敵軍」とひとまとまりに読ませる",
+	"総兵力の数は残り時間の列の近くに置く（「味方軍」「敵軍」の文字を挟まない）",
 	function()
 		for _, screen in SCREENS do
 			for _, value in SUB_CASES do
@@ -786,9 +777,6 @@ test(
 					sub = if value then "再出撃 残り 3" else nil,
 					soheiryoku = { mikatagun = 1200, tekigun = 950 },
 				})
-				-- 味方軍は名前の札の右に数、敵軍は数の右に名前の札。間は HudKankaku.Kumi
-				expect(h.mikatagunMei.x + h.mikatagunMei.width + HudKankaku.Kumi).toBeNear(h.mikatagunKazu.x)
-				expect(h.tekigunKazu.x + h.tekigunKazu.width + HudKankaku.Kumi).toBeNear(h.tekigunMei.x)
 				-- 数は残り時間の列の近く（間は HudKankaku.Retsu）にある
 				expect(h.remaining.x - (h.mikatagunKazu.x + h.mikatagunKazu.width)).toBeNear(HudKankaku.Retsu)
 			end
@@ -901,20 +889,21 @@ end
 test(
 	"試験値の札は、PC とタッチの配置のほかの戦闘の画面の部品（固定札・詳細・ボタン・サムスティック）と重ならない",
 	function()
-		local input = function(scale: number): BattleStatus.HaichiInput
+		local input = function(scale: number, shita: boolean?): BattleStatus.HaichiInput
 			return {
 				scale = scale,
 				remaining = "9:59",
 				sub = "再出撃 残り 25",
 				soheiryoku = { mikatagun = 99999, tekigun = 99999 },
 				shikenchi = true,
+				shikenchiShita = shita,
 			}
 		end
 		-- PC（縮めない）。間は固定札と同じ KoteiGap
 		for _, size in { { 1280, 720 }, { 1920, 1080 }, { 996, 672 }, { 1280, 542 } } do
 			local width, height = size[1], size[2]
 			local screens = TouchLayout.pcScreensOf(width, height, 3)
-			local fuda = onScreen(screens.BattleStatus, BattleStatus.haichiOf(input(1)).shikenchi)
+			local fuda = onScreen(screens.BattleStatus, BattleStatus.haichiOf(input(1, true)).shikenchi)
 			local others: { [string]: TouchLayout.Rect } = {}
 			for name, r in screens do
 				if name ~= "BattleStatus" then
@@ -976,9 +965,8 @@ for _, screen in SCREENS do
 	table.insert(ICHIDAN_SCALES, screen.scale)
 end
 
--- 1段案の士気の名前の書き方の組（前ほど長い。BattleStatus.luau の SHIKI_TITLE）と、ゲージを出す一番短い長さ（GAUGE_MIN）
-local ICHIDAN_SHIKI =
-	{ { "味方軍の士気", "敵軍の士気" }, { "味方の士気", "敵の士気" }, { "士気", "士気" } }
+-- 1段案の士気の名前の書き方の組（BattleStatus.luau の SHIKI_NAME）と、ゲージを出す一番短い長さ（GAUGE_MIN）
+local ICHIDAN_SHIKI = { { "士気", "士気" } }
 local ICHIDAN_GAUGE_MIN = 24
 
 -- 2つの並べ方が、項目・札・帯・形の印のどれも同じか。違えば違う項目の名前
@@ -1024,7 +1012,7 @@ test(
 					error(`{label}: {name} を出していない`)
 				end
 			end
-			for _, name in { "sub", "mikatagunKazu", "tekigunKazu", "mikatagunMei", "tekigunMei" } do
+			for _, name in { "sub", "mikatagunKazu", "tekigunKazu" } do
 				if visibleOf(haichi, name) then
 					error(`{label}: 帳簿の無いソロの1段案で {name} を出した`)
 				end
@@ -1079,8 +1067,8 @@ test(
 	"1段案の士気の名前は、ゲージと並べて入る一番長い書き方（「味方軍の士気」→「味方の士気」→「士気」）にする",
 	function()
 		local pc = BattleStatus.haichiOf({ scale = 1, remaining = "9:59", ichidanAn = true })
-		expect(pc.mikatagunShiki.text).toBe("味方軍の士気")
-		expect(pc.tekigunShiki.text).toBe("敵軍の士気")
+		expect(pc.mikatagunShiki.text).toBe("士気")
+		expect(pc.tekigunShiki.text).toBe("士気")
 		local seen: { [string]: boolean } = {}
 		for _, scale in ICHIDAN_SCALES do
 			local haichi = BattleStatus.haichiOf({ scale = scale, remaining = "9:59", ichidanAn = true })
@@ -1195,7 +1183,7 @@ test(
 		-- 帳簿の無いソロの今の形は2段（1段目に太いゲージと残り時間、2段目に士気の名前）のまま
 		local solo = BattleStatus.haichiOf({ scale = 1, remaining = "39:56", ichidanAn = false })
 		expect(solo.mikatagunShiki.y >= solo.remaining.y + solo.remaining.height).toBe(true)
-		expect(solo.mikatagunShiki.text).toBe("味方軍の士気")
+		expect(solo.mikatagunShiki.text).toBe("士気")
 	end
 )
 

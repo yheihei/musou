@@ -106,9 +106,9 @@ test(
 		expect(pc.width).toBe(ShosaiWaku.WIDTH)
 		expect(pc.height).toBe(ShosaiWaku.nidanHeightOf(false))
 		expect(pcCompact).toBe(false)
-		local low, lowCompact = TouchLayout.pcButaiShosaiOf(1280, 620, 3)
+		local low, lowCompact = TouchLayout.pcButaiShosaiOf(1280, 520, 3)
 		if not low then
-			error("1280x620 の窓に詳細を置けない")
+			error("1280x520 の窓に詳細を置けない")
 		end
 		expect(lowCompact).toBe(true)
 		expect(low.height).toBe(ShosaiWaku.nidanHeightOf(true))

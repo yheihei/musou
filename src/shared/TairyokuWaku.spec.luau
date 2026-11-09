@@ -63,8 +63,10 @@ test(
 		expect(touch.width).toBe(TairyokuWaku.WIDTH)
 		expect(touch.height).toBe(TairyokuWaku.HEIGHT)
 		expect(TairyokuWaku.HEIGHT).toBe(GekihaEnshutsu.WAKU_HEIGHT)
-		expect(pc.Status.y).toBe(pc.Gekihasu.y)
-		expect(bottomOf(pc.Status)).toBe(bottomOf(pc.Gekihasu))
+		-- 撃破の表示を右下に置く狭い窓では、左下の枠と上端と下端がそろう（広い窓は撃破の表示が右上。#182）
+		local narrow = TouchLayout.pcScreensOf(900, 640, 0)
+		expect(narrow.Status.y).toBe(narrow.Gekihasu.y)
+		expect(bottomOf(narrow.Status)).toBe(bottomOf(narrow.Gekihasu))
 		expect({ TairyokuWaku.WIDTH, TairyokuWaku.HEIGHT }).toEqual({ 460, 72 })
 	end
 )

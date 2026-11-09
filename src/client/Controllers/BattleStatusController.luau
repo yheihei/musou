@@ -13,15 +13,15 @@
 -- - 出すのは戦闘のフェーズの出撃メンバーだけ。ロビー・イベントシーン・リザルトのフェーズと、待機中の人には出さない
 -- - イベントシーンの再生中も隠す。EventSceneController の started・stopped を受け、フェーズと合わせて決める
 --   （HUD のように再生の終わりで出し直すと、終了のイベントシーンの後のリザルトで出てしまう）
--- - 2段に組む（BattleStatus.haichiOf）。総兵力がある形（帳簿が有効な戦闘）: 1段目に「味方軍 {総兵力}」・残り時間・
---   「{総兵力} 敵軍」を対置し、2段目の両脇に「士気」と細い士気のゲージ、2人以上の出撃では2段目の中央に再出撃の兵力
---   （「再出撃 残り N」。総兵力と取り違えないよう「兵力」と書かない）を出す。味方軍は明るい青、敵軍は赤の文字だが、
---   名前の札でも書き分ける
--- - 総兵力が無い形（帳簿の無い戦い。通常の伊賀1など）: 総兵力は出さない（架空の値を入れない）。1段目に士気の太いゲージと
---   残り時間、2段目に「味方軍の士気」「敵軍の士気」と、2人以上の出撃では中央に兵力（「兵力 N」）
+-- - 2段に組む（BattleStatus.haichiOf）。総兵力がある形（帳簿が有効な戦闘）: 1段目に総兵力・残り時間・総兵力を対置し、
+--   2段目の両脇に「士気」と士気のゲージ、2人以上の出撃では2段目の中央に再出撃の兵力（「再出撃 残り N」。総兵力と取り違えない
+--   よう「兵力」と書かない）を出す。味方軍は明るい青、敵軍は赤の文字で、左右の位置と色で見分ける（「味方軍」「敵軍」の文字は
+--   本人の指定 2026-11-07 で出さない。#182）
+-- - 総兵力が無い形（帳簿の無い戦い）: 総兵力は出さない（架空の値を入れない）。1段目に士気の太いゲージと残り時間、2段目に
+--   「士気」と、2人以上の出撃では中央に兵力（「兵力 N」）
 -- - 枠の内側の余白と項目の間は HUD の間隔の決まり（ReplicatedStorage.Shared.HudKankaku）。総兵力の数を残り時間より大きく出す
 -- - 窓口の SetSoheiryoku の総兵力の試験値（workspace の Attribute の SoheiryokuShikenchiMikatagun・
---   SoheiryokuShikenchiTekigun）は、帳簿が有効でない戦闘でだけ総兵力がある形で出し、枠の右の外側に「試験値」の札を添える
+--   SoheiryokuShikenchiTekigun）は、帳簿が有効でない戦闘でだけ総兵力がある形で出し、枠の右下の外側に「試験値」の札を添える
 --   （帳簿の値と検証の結果を混ぜない。BattleStatus.hyojiSoheiryokuOf）。札は試験値を出している間だけ出す
 -- - 士気のゲージは中央の側を根元にして外へ伸ばし、値が変わったら長さを Tween で変える
 -- - 残り時間は、出している間は毎フレーム数え直す
@@ -40,7 +40,7 @@
 --   出撃）だけ、士気の名前と太いゲージと残り時間を1段に並べ、帯の地と上下の縁の線を並べ方の範囲（BattleStatus の Haichi の
 --   obi）まで低くして枠の上端にそろえる。帳簿の有る戦いと2人以上の出撃は今の2段のまま。枠（Panel）の大きさと位置は変えない
 -- - テストプレイでの確認用に、文は PlayerGui.BattleStatus.Panel の Remaining・Heiryoku（ソロの初回死亡敗北の間は Visible が
---   false）、総兵力は Mikatagun と Tekigun の Mei・Kazu、ゲージは Mikatagun と Tekigun の Gauge.Fill（Size の X の Scale が
+--   false）、総兵力は Mikatagun と Tekigun の Kazu、ゲージは Mikatagun と Tekigun の Gauge.Fill（Size の X の Scale が
 --   長さの割合）、士気の名前は Mikatagun と Tekigun の Title、試験値の札は Shikenchi、帯は ObiLeft・ObiRight・SenUe・SenShita
 --   で読める。Panel の Attribute の Soheiryoku（総兵力がある形か）・Sa（兵力差の数。画面には出さない）・Shikenchi（総兵力に
 --   試験値を出しているか）・Ichidan（1段案で並べているか）でも読める
@@ -54,6 +54,7 @@ local Colors = require(ReplicatedStorage.Shared.Colors)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local HokokuOtoKanri = require(script.Parent.Parent.HokokuOtoKanri)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
@@ -66,7 +67,8 @@ local BattleStatusController = {}
 local SHIKI_STATE = "Shiki"
 -- 拠点ごとの Configuration を置くフォルダの名前（KyotenService.FOLDER）
 local KYOTEN_FOLDER = "Kyoten"
--- 画面の上端（Roblox のトップバーの下）からの余白（ピクセル）。変えたら TouchLayout の BATTLE_STATUS_TOP も直す。
+-- タッチの配置での画面の上端（Roblox のトップバーの下）からの余白（ピクセル）。PC は TouchLayout.pcJokyoYOf でトップバーの
+-- 空きの中へ寄せる（#182 の本人の指定 2026-11-07）。変えたら TouchLayout の BATTLE_STATUS_TOP も直す。
 -- 枠の大きさは BattleStatus.PANEL_WIDTH・PANEL_HEIGHT
 local TOP = 8
 -- 帯の地の透明度と、縁の線の透明度
@@ -102,8 +104,7 @@ local LEFT: { [Gun.Gun]: boolean } = {
 -- 軍1つぶんの欄の部品
 type Side = {
 	frame: Frame,
-	-- 総兵力の名前の札と数
-	mei: TextLabel,
+	-- 総兵力の数
 	kazu: TextLabel,
 	-- 士気のゲージの枠と中身、士気の名前
 	gauge: Frame,
@@ -174,14 +175,11 @@ local function side(gun: Gun.Gun): Side
 		HudIsho.fuchi(1, 0.45),
 		fill,
 	})
-	-- 総兵力の数は中央の側に寄せ、名前の札（「味方軍」「敵軍」）は数のすぐ外側に置く（どちらも中央の側へ寄せる）
-	local mei = sideText("Mei", not left)
-	mei.TextColor3 = LIGHT[gun]
-	HudIsho.rinkaku(mei, 1.5)
+	-- 総兵力の数は中央の側に寄せる
 	local kazu = sideText("Kazu", not left)
 	kazu.Font = Ui.Font.Heavy
 	HudIsho.kinMoji(kazu, 2, LIGHT[gun])
-	-- 士気の名前（「士気」「味方軍の士気」）
+	-- 士気の名前（「士気」）
 	local title = sideText("Title", left)
 	title.TextColor3 = LIGHT[gun]
 	HudIsho.rinkaku(title, 1.5)
@@ -189,8 +187,8 @@ local function side(gun: Gun.Gun): Side
 		Name = gun,
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-	}, { gauge, mei, kazu, title })
-	return { frame = frame, mei = mei, kazu = kazu, gauge = gauge, fill = fill, title = title }
+	}, { gauge, kazu, title })
+	return { frame = frame, kazu = kazu, gauge = gauge, fill = fill, title = title }
 end
 
 -- 中央の列の文字1つ
@@ -295,7 +293,12 @@ local function buildGui(): Gui
 	}, children)
 	local screen = Ui.screenGui("BattleStatus", Ui.Layer.BattleStatus, { panel })
 	screen.Enabled = false
-	Ui.fitTouchLayout(panel)
+	-- PC はトップバーの空きの中へ寄せる（入らない窓はトップバーの下）
+	local refreshPanel = Ui.fitTouchLayout(panel, nil, nil, nil, function()
+		return UDim2.new(0.5, 0, 0, TouchLayout.pcJokyoYOf(Ui.realSafeAreaSize().X, Ui.topbar()))
+	end)
+	Ui.onSafeAreaChanged(refreshPanel)
+	Ui.onTopbarChanged(refreshPanel)
 	return {
 		screen = screen,
 		panel = panel,
@@ -347,6 +350,7 @@ function BattleStatusController.start()
 			sub = subText,
 			soheiryoku = soheiryoku,
 			shikenchi = shikenchi,
+			shikenchiShita = not layout.active,
 			ichidanAn = workspace:GetAttribute(BattleStatus.ICHIDAN_ATTRIBUTE) == true,
 		})
 		-- 帯の地と上下の縁の線は、並べ方の帯の範囲に描く（1段案だけ低い。枠の大きさと位置は変えない）
@@ -362,7 +366,6 @@ function BattleStatusController.start()
 		place(gui.shikenchi, haichi.shikenchi)
 		for gun, view in gui.sides do
 			local left = gun == "Mikatagun"
-			place(view.mei, if left then haichi.mikatagunMei else haichi.tekigunMei)
 			place(view.kazu, if left then haichi.mikatagunKazu else haichi.tekigunKazu)
 			place(view.gauge, if left then haichi.mikatagunGauge else haichi.tekigunGauge)
 			place(view.title, if left then haichi.mikatagunShiki else haichi.tekigunShiki)

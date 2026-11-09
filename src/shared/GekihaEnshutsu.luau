@@ -112,6 +112,12 @@ export type RenzokuMie = {
 
 -- 撃破の表示の枠の中の並び（枠の左上からのピクセル。設計の大きさ）
 export type Waku = {
+	-- 枠の大きさ（設計の大きさのピクセル）と、数字の平常の大きさ・縦の中心・箱の高さ
+	width: number,
+	height: number,
+	countSize: number,
+	countY: number,
+	countHeight: number,
 	-- 「撃破」を縦書きにするか（PC）。タッチの配置は横書き
 	tate: boolean,
 	-- 「撃破」の文字の大きさと箱
@@ -308,14 +314,28 @@ GekihaEnshutsu.WAKU_HEIGHT = 72
 GekihaEnshutsu.COUNT_SIZE = 64
 GekihaEnshutsu.COUNT_MIN_SIZE = 32
 GekihaEnshutsu.COUNT_Y = 36
+-- PC の撃破の表示の枠と数字（#182 の本人の指定 2026-11-07。右上で大きく目立たせる。TouchLayout の PC_GEKIHASU_WIDTH・
+-- PC_GEKIHASU_HEIGHT と同じ値）。「撃破」は数字の右の朱の印に縦書きで置く
+GekihaEnshutsu.PC_WAKU_WIDTH = 280
+GekihaEnshutsu.PC_WAKU_HEIGHT = 96
+GekihaEnshutsu.PC_COUNT_SIZE = 96
+GekihaEnshutsu.PC_COUNT_HEIGHT = 96
+GekihaEnshutsu.PC_COUNT_Y = 48
+GekihaEnshutsu.PC_LABEL_SIZE = 30
 -- 「撃破」の文字の大きさ。PC は数字の右の縦書き（資料の A の 22px）、タッチの配置は数字の左の横書き（実際の画面で読める下限を
 -- 下回らない大きさまで上げる。小さい画面は今までの読める横書きを残す）
 GekihaEnshutsu.LABEL_TATE_SIZE = 22
 GekihaEnshutsu.LABEL_YOKO_SIZE = 20
 -- 琥珀の短い斜線の長さ（PC・タッチの配置）と、中心の高さ
-local KIRIKOMI_LENGTH = 104
+-- タッチの配置の数字の箱の高さ（GekihaHyoji の今までの値）
+local TOUCH_COUNT_HEIGHT = 64
 local KIRIKOMI_TOUCH_LENGTH = 160
 local KIRIKOMI_Y = 66
+-- PC の琥珀の斜線の長さと中心の高さ、「撃破」の印の幅と高さ
+local PC_KIRIKOMI_LENGTH = 168
+local PC_KIRIKOMI_Y = 88
+local PC_LABEL_WIDTH = 38
+local PC_LABEL_HEIGHT = 72
 -- 横書きの「撃破」の下端の、枠の下端からの余白
 local LABEL_BOTTOM = 6
 
@@ -641,6 +661,11 @@ function GekihaEnshutsu.wakuOf(touch: boolean, touchScale: number?): Waku
 		local labelWidth = size * 2 + 4
 		return {
 			tate = false,
+			width = width,
+			height = height,
+			countSize = GekihaEnshutsu.COUNT_SIZE,
+			countY = GekihaEnshutsu.COUNT_Y,
+			countHeight = TOUCH_COUNT_HEIGHT,
 			labelSize = size,
 			label = rect(0, height - LABEL_BOTTOM - (size + 4), labelWidth, size + 4),
 			countLeft = labelWidth + HudKankaku.Kumi,
@@ -650,20 +675,23 @@ function GekihaEnshutsu.wakuOf(touch: boolean, touchScale: number?): Waku
 			kirikomiLength = KIRIKOMI_TOUCH_LENGTH,
 		}
 	end
-	local size = GekihaEnshutsu.LABEL_TATE_SIZE
-	local labelWidth = size + 2
-	local labelHeight = size * 2 + 4
-	local labelX = width - labelWidth
+	local pcWidth = GekihaEnshutsu.PC_WAKU_WIDTH
+	local labelX = pcWidth - PC_LABEL_WIDTH
 	local countRight = labelX - HudKankaku.Kumi
 	return {
 		tate = true,
-		labelSize = size,
-		label = rect(labelX, GekihaEnshutsu.COUNT_Y - labelHeight / 2, labelWidth, labelHeight),
+		width = pcWidth,
+		height = GekihaEnshutsu.PC_WAKU_HEIGHT,
+		countSize = GekihaEnshutsu.PC_COUNT_SIZE,
+		countY = GekihaEnshutsu.PC_COUNT_Y,
+		countHeight = GekihaEnshutsu.PC_COUNT_HEIGHT,
+		labelSize = GekihaEnshutsu.PC_LABEL_SIZE,
+		label = rect(labelX, GekihaEnshutsu.PC_COUNT_Y - PC_LABEL_HEIGHT / 2, PC_LABEL_WIDTH, PC_LABEL_HEIGHT),
 		countLeft = 0,
 		countRight = countRight,
-		kirikomiX = countRight - KIRIKOMI_LENGTH / 2,
-		kirikomiY = KIRIKOMI_Y,
-		kirikomiLength = KIRIKOMI_LENGTH,
+		kirikomiX = countRight - PC_KIRIKOMI_LENGTH / 2,
+		kirikomiY = PC_KIRIKOMI_Y,
+		kirikomiLength = PC_KIRIKOMI_LENGTH,
 	}
 end
 
@@ -672,7 +700,7 @@ end
 -- 左端を、桁によらず枠の同じ位置にする（桁が増えても枠と基準の位置を跳ねさせない）
 function GekihaEnshutsu.suujiOf(text: string, waku: Waku, measure: (string, number) -> number): Suuji
 	local box = waku.countRight - waku.countLeft
-	local size = GekihaEnshutsu.COUNT_SIZE
+	local size = waku.countSize
 	local full = measure(text, size)
 	if full > box and full > 0 then
 		size = math.max(GekihaEnshutsu.COUNT_MIN_SIZE, math.floor(size * box / full))
@@ -965,9 +993,10 @@ function GekihaEnshutsu.pcObstaclesOf(
 	height: number,
 	hikeiCount: number,
 	lift: number?,
-	sumaho: boolean?
+	sumaho: boolean?,
+	topbar: TouchLayout.Topbar?
 ): { Rect }
-	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
+	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount, topbar)
 	local obstacles: { Rect } = {}
 	for _, screen in screens do
 		table.insert(obstacles, screen)
@@ -999,12 +1028,15 @@ function GekihaEnshutsu.pcBashoOf(
 	height: number,
 	hikeiCount: number,
 	lift: number?,
-	sumaho: boolean?
+	sumaho: boolean?,
+	topbar: TouchLayout.Topbar?
 ): Basho
-	local obstacles = GekihaEnshutsu.pcObstaclesOf(width, height, hikeiCount, lift, sumaho)
-	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
-	local gekihasu = screens.Gekihasu
+	local obstacles = GekihaEnshutsu.pcObstaclesOf(width, height, hikeiCount, lift, sumaho, topbar)
+	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount, topbar)
 	local obi = screens.Renzoku
+	-- 撃破の表示を右上へ移した窓は、右下の空いた場所を大見出しの定位置の基準にする（右上の連続撃破の帯からは決めない）
+	local migiue = TouchLayout.pcGekihasuOf(width, height, topbar).migiue
+	local gekihasu = if migiue then TouchLayout.pcMigishitaOf(width, height) else screens.Gekihasu
 	local edge = Config.SmallScreen.Margin
 	local result: Basho = {
 		fushime = nil,
@@ -1022,7 +1054,7 @@ function GekihaEnshutsu.pcBashoOf(
 	-- 下端に置けなければ、掛かる部品（左下の体力の枠など）の上へずらす。真ん中のプレイヤーと近くの敵を隠さないよう、
 	-- 右の帯は画面の上から PC_MIGI_TOP、撃破の左は PC_HIDARI_TOP の割合より上へはずらさない
 	local hikei = screens.Hikei
-	local stackTop = if hikei then hikei.y else obi.y
+	local stackTop = if hikei then hikei.y elseif migiue then gekihasu.y else obi.y
 	local leftBottom = gekihasu.y + gekihasu.height
 	for _, migi in { true, false } do
 		for _, k in FUSHIME_SCALES do

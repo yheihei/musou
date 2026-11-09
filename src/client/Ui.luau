@@ -404,17 +404,26 @@ end
 -- 位置の Offset も同じ倍率で縮める（縮める前の大きさの画面に置いた位置になる）。大きさは Offset で決めた部品にだけ使う。
 -- touchPosition と touchAnchor を渡すと、タッチの配置の間はその位置（縮める前の値）と AnchorPoint に移す。
 -- scaleOf を渡すと、タッチの配置の間の部品の倍率を、戦闘の画面の倍率から scaleOf で決める（読ませる部品を読める下限で止めるとき）。
--- 元の位置と AnchorPoint は、呼んだときの値を覚えておき、タッチの配置をやめたら戻す
+-- 元の位置と AnchorPoint は、呼んだときの値を覚えておき、タッチの配置をやめたら戻す。pcPlace を渡すと、タッチの配置でない間の
+-- 位置と AnchorPoint と倍率を pcPlace で決める（窓の大きさとトップバーで変わる部品。返り値の関数を呼ぶと置き直す）
 function Ui.fitTouchLayout(
 	object: GuiObject,
 	touchPosition: UDim2?,
 	touchAnchor: Vector2?,
-	scaleOf: ((scale: number) -> number)?
-)
+	scaleOf: ((scale: number) -> number)?,
+	pcPlace: (() -> (UDim2, Vector2?, number?))?
+): () -> ()
 	local basePosition = object.Position
 	local baseAnchor = object.AnchorPoint
 	local scaler = Ui.create("UIScale", { Name = "TouchScale", Parent = object }) :: UIScale
 	local function apply(layout: TouchLayout)
+		if pcPlace and not layout.active then
+			local position, anchor, scale = pcPlace()
+			scaler.Scale = scale or 1
+			object.AnchorPoint = anchor or baseAnchor
+			object.Position = position
+			return
+		end
 		local position = if layout.active and touchPosition then touchPosition else basePosition
 		local scale = if layout.active then layout.scale else 1
 		scaler.Scale = if layout.active and scaleOf then scaleOf(scale) else scale
@@ -424,6 +433,22 @@ function Ui.fitTouchLayout(
 	end
 	Ui.onTouchLayoutChanged(apply)
 	apply(touchLayout)
+	return function()
+		apply(touchLayout)
+	end
+end
+
+-- Roblox のトップバーの実際の値（TouchLayout.pcGekihasuOf などに渡す）。height は安全な範囲より上の高さ、left と right は
+-- 開発者が使ってよい横の範囲（GuiService.TopbarInset）
+function Ui.topbar(): TouchLayout.Topbar
+	local inset = GuiService:GetGuiInset()
+	local band = GuiService.TopbarInset
+	return { height = inset.Y, left = band.Min.X, right = band.Max.X }
+end
+
+-- トップバーの空きが変わったときに呼ぶ
+function Ui.onTopbarChanged(callback: () -> ()): RBXScriptConnection
+	return GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(callback)
 end
 
 -- タッチで遊んでいるか（フェーズを問わない）。TouchControlsController が ReplicatedStorage.Shared.TouchControls の

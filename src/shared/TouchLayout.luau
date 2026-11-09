@@ -212,6 +212,17 @@ local PC_RENZOKU_HEIGHT = 28
 local PC_RENZOKU_GAP = HudKankaku.TonariRenzoku
 -- 撃破数の枠と秘計の枚の並びの間（HUDController の HIKEI_ABOVE と同じ値。間に連続撃破の帯を挟む）
 local PC_HIKEI_ABOVE = PC_RENZOKU_GAP * 2 + PC_RENZOKU_HEIGHT
+-- PC の撃破数の枠（GekihaEnshutsu の PC_WAKU_WIDTH・PC_WAKU_HEIGHT と同じ値）
+local PC_GEKIHASU_WIDTH = 280
+local PC_GEKIHASU_HEIGHT = 96
+-- PC でトップバーの空きへ寄せるときの、画面の上端からの余白（#182 の本人の指定 2026-11-07）。
+-- 上部の戦況と撃破数の枠の間の幅と、撃破数の枠を縮める下限（これより小さくなる窓では右上に置かず、右下のままにする）
+local PC_TOP_YOSE = 6
+local PC_GEKIHASU_STATUS_GAP = 10
+local PC_GEKIHASU_SCALE_MIN = 0.65
+-- GuiService の値を渡さないとき（テストと、窓の大きさだけの判断）に使うトップバーの高さと、左の Roblox のボタンの右端
+local PC_TOPBAR_HEIGHT = 58
+local PC_TOPBAR_LEFT = 208
 local PC_SERIFU_WIDTH = 440 -- SerifuController の WIDTH（PC の台詞の枠）
 local PC_SERIFU_HEIGHT = 96 -- SerifuController の HEIGHT
 local PC_NOTICE_MAX = 4 -- HikeiNoticeController の MAX_NOTICES（PC で積む秘計の知らせの数）
@@ -358,26 +369,94 @@ function TouchLayout.hikeiNoticeOf(
 	return rect(left, MINIMAP_TOP, right - left, NOTICE_ITEM_HEIGHT * p.HikeiNoticeMax * ratio)
 end
 
--- タッチの配置でない画面（PC）の、戦闘の画面の部品の範囲（安全な範囲のピクセル。縮めない）。hikeiCount は右下に出している
--- 秘計の枚の数（持ち込みの数。0 なら並びを出さないので Hikei を入れない）。秘計の知らせは出ていないときも、出たときの範囲
--- （積める件数のすべて）を返す。撃破数の直上の連続撃破の帯（Renzoku）も、札を出していないときも空けた範囲を返す。
--- 再出撃の保護の間（最大3秒）に左下の HUD の上の台詞を上へ寄せる高さ（Ui.hudLift）は見ない
-function TouchLayout.pcScreensOf(width: number, height: number, hikeiCount: number): { [string]: Rect }
-	local status = rect(SCREEN_MARGIN, height - SCREEN_MARGIN - STATUS_HEIGHT, STATUS_WIDTH, STATUS_HEIGHT)
-	local gekihasu = rect(
+-- Roblox のトップバーの実際の値（Ui.topbar）。height は安全な範囲より上の高さ、left と right は開発者が使ってよい横の範囲
+-- （GuiService.TopbarInset の Min.X と Max.X）
+export type Topbar = {
+	height: number,
+	left: number,
+	right: number,
+}
+
+-- PC の撃破数の置き場所。migiue は右上に置けたか（置けなければ右下）、rect は安全な範囲の座標（右上は y が負で、トップバーの
+-- 空きの中。枠はこの範囲の右上にそろえて置く）、scale は枠（GekihaEnshutsu.PC_WAKU_WIDTH の大きさ）を縮める倍率
+export type PcGekihasu = {
+	migiue: boolean,
+	rect: Rect,
+	scale: number,
+}
+
+local function topbarOr(topbar: Topbar?, width: number): Topbar
+	return topbar or { height = PC_TOPBAR_HEIGHT, left = PC_TOPBAR_LEFT, right = width }
+end
+
+-- 上部の戦況の枠の上端の y（安全な範囲の座標。#182 の本人の指定 2026-11-07 で上へ寄せる）。枠がトップバーの空きに入る窓は
+-- トップバーの空きの中（y が負）、入らなければ今までどおりトップバーの下（BATTLE_STATUS_TOP）
+function TouchLayout.pcJokyoYOf(width: number, topbar: Topbar?): number
+	local bar = topbarOr(topbar, width)
+	local left = (width - BATTLE_STATUS_WIDTH) / 2
+	if left - PC_GEKIHASU_STATUS_GAP >= bar.left and left + BATTLE_STATUS_WIDTH <= bar.right then
+		return PC_TOP_YOSE - bar.height
+	end
+	return BATTLE_STATUS_TOP
+end
+
+-- PC の撃破数を右上に置けないときの右下の枠の範囲（今までの大きさ。連続撃破の帯と秘計の枚はこの上に積む）
+local function pcGekihasuMigishita(width: number, height: number): Rect
+	return rect(
 		width - SCREEN_MARGIN - GEKIHASU_WIDTH,
 		height - SCREEN_MARGIN - GEKIHASU_HEIGHT,
 		GEKIHASU_WIDTH,
 		GEKIHASU_HEIGHT
 	)
+end
+
+-- PC の撃破数の置き場所（#182 の本人の指定 2026-11-07 で右上へ）。トップバーの空きの中に、上部の戦況の右へ間をあけて置く。
+-- 幅が足りなければ PC_GEKIHASU_SCALE_MIN まで縮め、それでも足りない窓か、トップバーの空きに入らない窓は右下のまま
+function TouchLayout.pcGekihasuOf(width: number, height: number, topbar: Topbar?): PcGekihasu
+	local bar = topbarOr(topbar, width)
+	local right = width - SCREEN_MARGIN
+	local available = right - ((width + BATTLE_STATUS_WIDTH) / 2 + PC_GEKIHASU_STATUS_GAP)
+	local scale = math.min(available / PC_GEKIHASU_WIDTH, 1)
+	local placedWidth = PC_GEKIHASU_WIDTH * scale
+	if scale < PC_GEKIHASU_SCALE_MIN or right > bar.right or right - placedWidth < bar.left then
+		return {
+			migiue = false,
+			rect = pcGekihasuMigishita(width, height),
+			scale = GEKIHASU_HEIGHT / PC_GEKIHASU_HEIGHT,
+		}
+	end
+	return {
+		migiue = true,
+		rect = rect(right - placedWidth, PC_TOP_YOSE - bar.height, placedWidth, PC_GEKIHASU_HEIGHT * scale),
+		scale = scale,
+	}
+end
+
+-- PC で撃破数を右上へ移した後の、右下の空いた場所（節目の大見出しの置き場所の基準。pcScreensOf の Gekihasu と同じ形）
+function TouchLayout.pcMigishitaOf(width: number, height: number): Rect
+	return pcGekihasuMigishita(width, height)
+end
+
+-- タッチの配置でない画面（PC）の、戦闘の画面の部品の範囲（安全な範囲のピクセル。縮めない）。hikeiCount は右下に出している
+-- 秘計の枚の数（持ち込みの数。0 なら並びを出さないので Hikei を入れない）。秘計の知らせは出ていないときも、出たときの範囲
+-- （積める件数のすべて）を返す。撃破数の直下（右下に置く窓は直上）の連続撃破の帯（Renzoku）も、札を出していないときも空けた
+-- 範囲を返す。再出撃の保護の間（最大3秒）に左下の HUD の上の台詞を上へ寄せる高さ（Ui.hudLift）は見ない。
+-- topbar は Roblox のトップバーの実際の値（省くと PC_TOPBAR_HEIGHT の仮の値）
+function TouchLayout.pcScreensOf(width: number, height: number, hikeiCount: number, topbar: Topbar?): { [string]: Rect }
+	local status = rect(SCREEN_MARGIN, height - SCREEN_MARGIN - STATUS_HEIGHT, STATUS_WIDTH, STATUS_HEIGHT)
+	local pcGekihasu = TouchLayout.pcGekihasuOf(width, height, topbar)
+	local gekihasu = pcGekihasu.rect
+	local renzokuY = if pcGekihasu.migiue
+		then bottomOf(gekihasu) + PC_RENZOKU_GAP
+		else gekihasu.y - PC_RENZOKU_GAP - PC_RENZOKU_HEIGHT
 	local screens: { [string]: Rect } = {
 		Status = status,
 		Serifu = rect(SCREEN_MARGIN, height - PC_SERIFU_BOTTOM - PC_SERIFU_HEIGHT, PC_SERIFU_WIDTH, PC_SERIFU_HEIGHT),
 		Gekihasu = gekihasu,
-		Renzoku = rect(gekihasu.x, gekihasu.y - PC_RENZOKU_GAP - PC_RENZOKU_HEIGHT, GEKIHASU_WIDTH, PC_RENZOKU_HEIGHT),
+		Renzoku = rect(gekihasu.x, renzokuY, gekihasu.width, PC_RENZOKU_HEIGHT),
 		BattleStatus = rect(
 			(width - BATTLE_STATUS_WIDTH) / 2,
-			BATTLE_STATUS_TOP,
+			TouchLayout.pcJokyoYOf(width, topbar),
 			BATTLE_STATUS_WIDTH,
 			BATTLE_STATUS_HEIGHT
 		),
@@ -392,9 +471,12 @@ function TouchLayout.pcScreensOf(width: number, height: number, hikeiCount: numb
 	local count = math.clamp(math.floor(hikeiCount), 0, Hikei.MOCHIKOMI_MAX)
 	if count > 0 then
 		local rowWidth = count * PC_HIKEI_WIDTH + (count - 1) * PC_HIKEI_GAP
+		-- 撃破数を右上へ移した窓は画面の下の余白にそろえ、右下に置く窓は撃破の表示と連続撃破の帯の上に積む
 		screens.Hikei = rect(
 			width - SCREEN_MARGIN - rowWidth,
-			gekihasu.y - PC_HIKEI_ABOVE - PC_HIKEI_HEIGHT,
+			if pcGekihasu.migiue
+				then height - SCREEN_MARGIN - PC_HIKEI_HEIGHT
+				else gekihasu.y - PC_HIKEI_ABOVE - PC_HIKEI_HEIGHT,
 			rowWidth,
 			PC_HIKEI_HEIGHT
 		)

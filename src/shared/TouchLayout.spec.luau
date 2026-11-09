@@ -484,32 +484,60 @@ test(
 		expect(shosai.width).toBe(200)
 		expect(shosai.height).toBe(76 * 2 + 6)
 		expect(compact).toBe(false)
-		-- 右下の秘計の枚の上端は、窓の下から 24（余白）+ 72（撃破数）+ 4 + 28（連続撃破の帯）+ 4 + 58（枚）= 190。
+		-- 右下の秘計の枚の上端は、窓の下から 24（余白）+ 58（枚）= 82（撃破数は右上へ移した）。
 		-- 通常の2段は、下端から 6 あけて枚の上端に届かない窓だけ（画面に使わない節目の大見出しの定位置は空けない。#182 の
 		-- PM判断 2026-10-28 09:45）
 		for count = 1, 3 do
-			local _, full = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 190, count)
+			local _, full = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 82, count)
 			expect(full).toBe(false)
-			local low, lowCompact = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 190 - 1, count)
+			local low, lowCompact = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 82 - 1, count)
 			expect(low and low.height).toBe(56 * 2 + 6)
 			expect(lowCompact).toBe(true)
 			-- 省スペースの2段も、下端から 6 あけられれば置く
-			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 6 + 190, count) ~= nil).toBe(true)
-			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 6 + 190 - 1, count)).toBe(nil)
+			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 6 + 82, count) ~= nil).toBe(true)
+			expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 6 + 82 - 1, count)).toBe(nil)
 		end
-		expect(PC_SHOSAI_BOTTOM + 6 + 190).toBe(644)
-		expect(PC_SHOSAI_COMPACT_BOTTOM + 6 + 190).toBe(604)
+		expect(PC_SHOSAI_BOTTOM + 6 + 82).toBe(536)
+		expect(PC_SHOSAI_COMPACT_BOTTOM + 6 + 82).toBe(496)
 		-- 1280x720 は通常の2段（前は大見出しの定位置を空けて省スペースの2段にした）
 		local _, at720 = TouchLayout.pcButaiShosaiOf(1280, 720, 3)
 		expect(at720).toBe(false)
-		-- 秘計を持ち込んでいなければ枚を出さないので、連続撃破の帯（上端は窓の下から 128）を基準にする
-		local _, noHikei = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 128, 0)
+		-- 秘計を持ち込んでいなければ枚も撃破の帯も右下に出さないので、下端は画面の余白 24 まで使える（窓の下から 24 を基準にする
+		local _, noHikei = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 24, 0)
 		expect(noHikei).toBe(false)
-		local _, noHikeiLow = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 6 + 128 - 1, 0)
+		local _, noHikeiLow = TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_BOTTOM + 24 - 1, 0)
 		expect(noHikeiLow).toBe(true)
-		expect(PC_SHOSAI_BOTTOM + 6 + 128).toBe(582)
-		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 6 + 128, 0) ~= nil).toBe(true)
-		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 6 + 128 - 1, 0)).toBe(nil)
+		expect(PC_SHOSAI_BOTTOM + 24).toBe(472)
+		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 24, 0) ~= nil).toBe(true)
+		expect(TouchLayout.pcButaiShosaiOf(1280, PC_SHOSAI_COMPACT_BOTTOM + 24 - 1, 0)).toBe(nil)
+	end
+)
+
+test(
+	"PC の上部の戦況と撃破数は、トップバーの空きの中へ上げる（#182 の本人の指定 2026-11-07）",
+	function()
+		local topbar = { height = 58, left = 208, right = 1179 }
+		expect(TouchLayout.pcJokyoYOf(1179, topbar)).toBe(6 - 58)
+		local place = TouchLayout.pcGekihasuOf(1179, 819, topbar)
+		expect(place.migiue).toBe(true)
+		expect(place.rect.y).toBe(6 - 58)
+		expect(place.rect.x + place.rect.width).toBe(1179 - 24)
+		-- 上部の戦況とは横に重ならず、10 あける
+		local statusRight = (1179 + 560) / 2
+		expect(place.rect.x - statusRight >= 10 - 1e-6).toBe(true)
+		-- 幅が狭くなるほど枠を縮めるが、下限を下回る窓は右下のまま
+		local narrow = TouchLayout.pcGekihasuOf(1000, 700, { height = 58, left = 208, right = 1000 })
+		expect(narrow.migiue).toBe(true)
+		expect(narrow.scale < 1).toBe(true)
+		expect(narrow.scale >= 0.65).toBe(true)
+		local tooNarrow = TouchLayout.pcGekihasuOf(960, 640, { height = 58, left = 208, right = 960 })
+		expect(tooNarrow.migiue).toBe(false)
+		expect(tooNarrow.rect.y).toBe(640 - 24 - 72)
+		-- Roblox のボタンが右の端まである窓（空きが足りない）では、どちらも上げない
+		expect(TouchLayout.pcGekihasuOf(1179, 819, { height = 58, left = 208, right = 1000 }).migiue).toBe(false)
+		expect(TouchLayout.pcJokyoYOf(1179, { height = 58, left = 208, right = 800 })).toBe(8)
+		-- 戦況は左の Roblox のボタンにかかる窓でも上げない
+		expect(TouchLayout.pcJokyoYOf(960, { height = 58, left = 208, right = 960 })).toBe(8)
 	end
 )
 
@@ -834,7 +862,7 @@ test(
 		expect(one.x + one.width).toBe(1280 - 24)
 		expect(one.width).toBe(112)
 		expect(three.width).toBe(112 * 3 + 6 * 2)
-		expect(three.y).toBe(720 - 190)
+		expect(three.y).toBe(720 - 82)
 		-- 持ち込みの上限（3）より多い数を渡しても、3枚ぶんにする
 		local many = TouchLayout.pcScreensOf(1280, 720, 5).Hikei
 		expect(many and many.width).toBe(three.width)
@@ -914,11 +942,12 @@ test(
 		-- 戦況の右に置く
 		expect(select(2, TouchLayout.pcKoteiFudaOf(1280, 380, 0, 0))).toBe("BelowStatusLeft")
 		local rect, basho = TouchLayout.pcKoteiFudaOf(1280, 380, 0)
-		expect(basho).toBe("TopRight")
-		expect(rect and { rect.x, rect.y }).toEqual({ 1280 - 24 - KOTEI_WIDTH, 8 })
+		-- 右上（戦況の右）は撃破数の枠が使うので、空いた場所へ置く（#182）
+		expect(basho).toBe("FreeSpace")
+		expect(rect ~= nil).toBe(true)
 		-- 境目は、寄せた台詞の上端（窓の下から 256）と固定札の下端（82 + 50）の間が 6 になる高さ
 		expect(select(2, TouchLayout.pcKoteiFudaOf(1280, 82 + 50 + 6 + 256, 0))).toBe("BelowStatusLeft")
-		expect(select(2, TouchLayout.pcKoteiFudaOf(1280, 82 + 50 + 6 + 256 - 1, 0))).toBe("TopRight")
+		expect(select(2, TouchLayout.pcKoteiFudaOf(1280, 82 + 50 + 6 + 256 - 1, 0))).toBe("FreeSpace")
 	end
 )
 

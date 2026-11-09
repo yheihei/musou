@@ -473,10 +473,10 @@ test(
 	function()
 		local waku = GekihaEnshutsu.wakuOf(false)
 		expect(waku.tate).toBe(true)
-		expect(waku.labelSize).toBe(22)
+		expect(waku.labelSize).toBe(GekihaEnshutsu.PC_LABEL_SIZE)
 		-- 見出しは枠の右端に置き、数字の縦の中心にそろえる
-		expect(waku.label.x + waku.label.width).toBe(GekihaEnshutsu.WAKU_WIDTH)
-		expect(waku.label.y + waku.label.height / 2).toBe(GekihaEnshutsu.COUNT_Y)
+		expect(waku.label.x + waku.label.width).toBe(GekihaEnshutsu.PC_WAKU_WIDTH)
+		expect(waku.label.y + waku.label.height / 2).toBe(GekihaEnshutsu.PC_COUNT_Y)
 		-- 縦書きの2字が箱に入る
 		expect(waku.label.height >= waku.labelSize * 2).toBe(true)
 		expect(waku.label.width >= waku.labelSize).toBe(true)
@@ -492,11 +492,11 @@ test(
 				error(`{text} で数字の右端が {suuji.right}（ほかは {right}）`)
 			end
 			expect(suuji.left >= waku.countLeft).toBe(true)
-			expect(suuji.size >= GekihaEnshutsu.COUNT_MIN_SIZE and suuji.size <= GekihaEnshutsu.COUNT_SIZE).toBe(true)
+			expect(suuji.size >= GekihaEnshutsu.COUNT_MIN_SIZE and suuji.size <= waku.countSize).toBe(true)
 			expect(measureDigits(text, suuji.size) <= waku.countRight - waku.countLeft + 1e-9).toBe(true)
 		end
 		-- 4 桁までは平常の 64px のまま（縮めない）
-		expect(GekihaEnshutsu.suujiOf("1001", waku, measureDigits).size).toBe(GekihaEnshutsu.COUNT_SIZE)
+		expect(GekihaEnshutsu.suujiOf("1001", waku, measureDigits).size).toBe(GekihaEnshutsu.PC_COUNT_SIZE)
 	end
 )
 
@@ -822,9 +822,11 @@ test(
 			if not hikei then
 				error(`{width}x{height}: 秘計の枚の並びが無い`)
 			end
-			-- 連続撃破の帯（高さ 28）は撃破の直上 4、秘計の枚はその上 4。右端はどれも窓の右の余白 24 にそろえる
-			expect(gekihasu.y - (obi.y + obi.height)).toBe(HudKankaku.TonariRenzoku)
-			expect(obi.y - (hikei.y + hikei.height)).toBe(HudKankaku.TonariRenzoku)
+			-- 撃破は右上（トップバーの空きの中）、連続撃破の帯（高さ 28）はその直下 4、秘計の枚は画面の下の余白にそろえる。
+			-- 右端はどれも窓の右の余白 24 にそろえる
+			expect(gekihasu.y < 0).toBe(true)
+			expect(obi.y - (gekihasu.y + gekihasu.height)).toBe(HudKankaku.TonariRenzoku)
+			expect(hikei.y + hikei.height).toBe(height - 24)
 			expect(obi.height).toBe(GekihaEnshutsu.RENZOKU_HEIGHT)
 			for _, r in { gekihasu, obi, hikei } do
 				expect(r.x + r.width).toBe(width - 24)
@@ -834,25 +836,25 @@ test(
 			if not fushime or not renzoku then
 				error(`{width}x{height}: 置けない`)
 			end
-			-- 右下の秘計の枚の上端は、窓の下から 24（余白）+ 72（撃破）+ 4 + 28（帯）+ 4 + 58（枚）= 190。その上に 8 あける。
+			-- 右下の秘計の枚の上端は、窓の下から 24（余白）+ 58（枚）= 82。その上に 8 あける。
 			-- 1280x720 は、ミニマップの下の詳細の通常の2段（下端 290 + 158。#182 の PM判断 2026-10-28 09:45 から、画面に使わない
 			-- 大見出しの定位置を空けて省スペースの2段にしない）と 8 あけられないので、画面に使わない大見出しは縮める（札は変わらない）
-			if height >= 290 + 158 + 8 + 80 + 8 + 190 then
+			if height >= 290 + 158 + 8 + 80 + 8 + 82 then
 				expect(basho.fushimeScale).toBe(1)
 				expect({ fushime.x, fushime.y, fushime.width, fushime.height }).toEqual({
 					width - 24 - 320,
-					height - 190 - 8 - 80,
+					height - 82 - 8 - 80,
 					320,
 					80,
 				})
 			else
 				expect(basho.fushimeScale < 1).toBe(true)
 			end
-			-- 札は帯の中に、右端を撃破の右端にそろえて置く（撃破の直上）
+			-- 札は帯の中に、右端を撃破の右端にそろえて置く（撃破の直下）
 			expect(basho.renzokuScale).toBe(1)
 			expect({ renzoku.x, renzoku.y, renzoku.width, renzoku.height }).toEqual({
 				width - 24 - 168,
-				height - 24 - 72 - 4 - 28,
+				gekihasu.y + gekihasu.height + 4,
 				168,
 				28,
 			})
@@ -1170,7 +1172,7 @@ test(
 		if not fushime then
 			error("置けない")
 		end
-		expect({ fushime.x, fushime.y }).toEqual({ 996 - 24 - 320, 672 - 128 - 8 - 80 })
+		expect({ fushime.x, fushime.y }).toEqual({ 996 - 24 - 320, 672 - 96 - 8 - 80 })
 		for count = 0, 3 do
 			for width = 640, 2600, 40 do
 				for height = 360, 1200, 20 do
@@ -1869,13 +1871,13 @@ test(
 		-- 基準では、この大きさの端末はスマホにしない）で秘計を持ち込んでいると、詳細の通常の2段を避けて 0.7 倍に縮めていた
 		-- 大見出し（画面に使わない前の置き場所）を、縮めずに右下の一群の上に置ける。連続撃破の札はどちらも撃破の直上の帯
 		for _, count in { 1, 3 } do
-			local beforeBasho = GekihaEnshutsu.pcBashoOf(1280, 720, count, 0)
+			local beforeBasho = GekihaEnshutsu.pcBashoOf(1280, 620, count, 0)
 			local before = beforeBasho.fushime
-			local after = GekihaEnshutsu.pcBashoOf(1280, 720, count, 0, true)
+			local after = GekihaEnshutsu.pcBashoOf(1280, 620, count, 0, true)
 			if not before or not after.fushime then
 				error(`枚{count}: 置けない`)
 			end
-			expect(before.width).toBe(GekihaEnshutsu.FUSHIME_WIDTH * 0.7)
+			expect(before.width < GekihaEnshutsu.FUSHIME_WIDTH).toBe(true)
 			expect(after.fushimeScale).toBe(1)
 			expect(after.fushime.x + after.fushime.width).toBe(1280 - 24)
 			local r1, r2 = beforeBasho.renzoku, after.renzoku
