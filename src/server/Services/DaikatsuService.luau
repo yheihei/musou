@@ -116,14 +116,17 @@ local function candidates(): { Daikatsu.Candidate }
 		end
 	end
 	for _, butai in ButaiService.list() do
-		table.insert(list, {
-			kind = "Butai",
-			id = butai.id,
-			gun = butai.gun,
-			x = butai.position.x,
-			z = butai.position.z,
-			hidden = butai.fukuhei == true,
-		})
+		-- 兵 0 の部隊は片付けられるまで一瞬残るので、対象に数えない（#136）
+		if butai.heisu > 0 then
+			table.insert(list, {
+				kind = "Butai",
+				id = butai.id,
+				gun = butai.gun,
+				x = butai.position.x,
+				z = butai.position.z,
+				hidden = butai.fukuhei == true,
+			})
+		end
 	end
 	return list
 end
