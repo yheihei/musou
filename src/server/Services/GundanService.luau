@@ -304,7 +304,7 @@ local function notifyChanges(current: Gundan.State)
 		local notice = sendNotice(gundan, kind, saki)
 		if kind == "Uchitori" then
 			-- 撃破したプレイヤーのキャラクターの台詞（帰属は退場の前の最後の撃破）。直接の最終撃破なら、同じ撃破の戦況の台詞
-			-- （ハヤテの B15 と差し込み）を省く印を付ける（#125 の PM判断 2026-11-05 22:59）
+			-- （戦況の台詞 Gekiha と差し込み）を省く印を付ける（#125 の PM判断 2026-11-05 22:59）
 			local kekka = UchitoriService.kakutei(gundan.id, notice.name)
 			if joninId then
 				SenkyoSerifuService.uchitoriKakutei(joninId, mae, ima, kekka)
