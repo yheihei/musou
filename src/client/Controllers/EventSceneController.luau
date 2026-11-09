@@ -119,6 +119,9 @@ EventSceneController.started = startedEvent.Event
 local stoppedEvent = Instance.new("BindableEvent")
 -- 再生を終えて元に戻したときに発火する
 EventSceneController.stopped = stoppedEvent.Event
+local narukamiEvent = Instance.new("BindableEvent")
+-- 鷹の手順で、役者の Model と動作（Tomaru・Tobitatsu）を渡して発火する。止めるときは nil（#184）
+EventSceneController.narukami = narukamiEvent.Event
 
 -- 再生しているか
 function EventSceneController.isPlaying(): boolean
@@ -449,6 +452,11 @@ local function execute(playback: Playback, step: EventScenes.Step)
 		move(playback, step)
 	elseif step.kind == "Serifu" then
 		say(playback, step)
+	elseif step.kind == "Narukami" then
+		local actor = playback.actors[step.yakusha or ""]
+		if actor then
+			narukamiEvent:Fire(actor.model, step.dousa or "Tomaru")
+		end
 	end
 end
 
@@ -459,6 +467,7 @@ local function stop()
 	end
 	current = nil
 	token += 1
+	narukamiEvent:Fire(nil)
 	Dialogue.close()
 	if playback.cameraTween then
 		playback.cameraTween:Cancel()

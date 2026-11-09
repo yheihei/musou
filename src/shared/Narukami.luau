@@ -224,6 +224,31 @@ function Narukami.ichiOf(jotai: Jotai, now: number, mawari: Point, ude: Point?, 
 	return bezier(kara, control, mawari, yuru)
 end
 
+-- 飛び立つ向き。太陽の方角を水平に保ち、上向きを Noboru 以上にした単位の向き（#184）
+function Narukami.tobitatsuHoukouOf(sun: Point, params: Params?): Point
+	local s = (params or Config.Narukami).Scene
+	local flat = math.sqrt(sun.x * sun.x + sun.z * sun.z)
+	local x, z = 0, -1
+	if flat > 1e-3 then
+		x, z = sun.x / flat, sun.z / flat
+	end
+	local y = math.max(if flat > 1e-3 then sun.y / flat else 0, s.Noboru)
+	local length = math.sqrt(1 + y * y)
+	return { x = x / length, y = y / length, z = z / length }
+end
+
+-- 飛び立って t 秒の位置。はじめの Tame 秒は Joshou で跳ね上がりながら Sokudo へ加速する（#184）
+function Narukami.tobitatsuOf(start: Point, houkou: Point, t: number, params: Params?): Point
+	local s = (params or Config.Narukami).Scene
+	local kyori = if t > 0 then s.Sokudo * t * t / (t + s.Tame) else 0
+	local ue = s.Joshou * math.clamp(t, 0, s.Tame)
+	return {
+		x = start.x + houkou.x * kyori,
+		y = start.y + houkou.y * kyori + ue,
+		z = start.z + houkou.z * kyori,
+	}
+end
+
 -- 状態 kind の時刻 t の翼の角度
 function Narukami.haneOf(kind: Kind, t: number, params: Params?): Hane
 	local p = params or Config.Narukami

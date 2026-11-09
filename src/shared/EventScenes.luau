@@ -15,6 +15,7 @@
 -- | Move | 役者を、立ち位置から見て右へ x・前へ z スタッドの位置へ time 秒で歩かせる | 0 |
 -- | Serifu | 会話窓に話者（speaker）・表情（hyojo）・文（text）を出す | 文を送るまで（Serifu.lineTime） |
 -- | Wait | 待つ | time |
+-- | Narukami | 鷹ナルカミを役者（yakusha）の腕に止める（dousa = Tomaru）か、太陽の方へ飛び立たせる（Tobitatsu）。#184 | 0 |
 --
 -- - 役者の名前は、NPC はキャラクター ID、出撃したプレイヤーは出撃した順に Player1〜Player4（ADR 0006 の目印の名前）
 -- - 位置とカメラの向きは、区画の目印（<区画>.Mejirushi.EventScene.<シーン ID> の Camera と Yakusha）から引く
@@ -26,7 +27,7 @@
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
 
-export type StepKind = "Camera" | "Appear" | "Exit" | "Move" | "Serifu" | "Wait"
+export type StepKind = "Camera" | "Appear" | "Exit" | "Move" | "Serifu" | "Wait" | "Narukami"
 
 export type Step = {
 	kind: StepKind,
@@ -43,6 +44,8 @@ export type Step = {
 	speaker: string?,
 	hyojo: RemoteSchema.Hyojo?,
 	text: string?,
+	-- Narukami の動作
+	dousa: ("Tomaru" | "Tobitatsu")?,
 	-- 台本の ID（docs/story のシーンの表の行。EventScenes.spec が照合する）
 	id: string?,
 	-- このキャラクターで出撃している人がいるときだけ流す
@@ -88,7 +91,7 @@ local PLAYER_PREFIX = "Player"
 -- 台本の無いシーンの長さ（秒）
 local DEFAULT_DURATION = 5
 
-EventScenes.stepKinds = { "Camera", "Appear", "Exit", "Move", "Serifu", "Wait" } :: { StepKind }
+EventScenes.stepKinds = { "Camera", "Appear", "Exit", "Move", "Serifu", "Wait", "Narukami" } :: { StepKind }
 
 local definitions: { [string]: EventScene } = {
 	-- 伊賀第1ステージの開始（#184。本人の台本 docs/story/iga-1.md の S 行）。目印と蔵が置かれるまでカメラと役者は拠点のそばに出す
@@ -132,6 +135,7 @@ local definitions: { [string]: EventScene } = {
 			{ kind = "Wait", time = 2 },
 			{ kind = "Camera", shot = "IgaHonjin" },
 			{ kind = "Appear", yakusha = "Hayate" },
+			{ kind = "Narukami", yakusha = "Hayate", dousa = "Tomaru" },
 			{
 				kind = "Serifu",
 				id = "S05",
@@ -196,6 +200,7 @@ local definitions: { [string]: EventScene } = {
 			{ kind = "Camera", shot = "Honjin" },
 			{ kind = "Appear", yakusha = "Atoza" },
 			{ kind = "Appear", yakusha = "Hayate" },
+			{ kind = "Narukami", yakusha = "Hayate", dousa = "Tomaru" },
 			{
 				kind = "Serifu",
 				id = "E01",
@@ -256,7 +261,8 @@ local definitions: { [string]: EventScene } = {
 				hyojo = "Tsujo",
 				text = "奪った者は別にいる。ナルカミ、飛べ",
 			},
-			{ kind = "Wait", time = 1.5 },
+			{ kind = "Narukami", yakusha = "Hayate", dousa = "Tobitatsu" },
+			{ kind = "Wait", time = 2.5 },
 		},
 	},
 	-- 伊賀第1ステージの敗北（味方本陣の陥落かハヤテの撃破。#184。台本の L 行）。アウンの生死で次の言葉が分かれる

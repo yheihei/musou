@@ -2018,6 +2018,16 @@ export type NarukamiSection = {
 	HaneYose: number,
 	MukiYose: number,
 	MinIdo: number,
+	Scene: {
+		Ue: number,
+		Yoko: number,
+		Pitch: number,
+		Sokudo: number,
+		Tame: number,
+		Joshou: number,
+		Noboru: number,
+		Byo: number,
+	},
 	MaxPitch: number,
 	Bank: number,
 	MaxBank: number,
@@ -6594,6 +6604,9 @@ local Config: Config = {
 		HaneYose = 14, -- 翼の角度を目標へ寄せる速さ（毎秒の指数）。状態が変わっても跳ねないように
 		MukiYose = 8, -- 体の向きと傾きを目標へ寄せる速さ（毎秒の指数）
 		MinIdo = 0.002, -- 1フレームにこれより動かなければ、前の向きのまま（スタッド）
+		-- イベントシーンの鷹（#184）。腕の上では体の外へ Yoko・上へ Ue だけ離す（戦闘中の止まり方は翼が顔と胴に重なったので Yuko false。ecfcf23）。
+		-- 飛び立つときは太陽の方（上向きは Noboru 以上）へ Sokudo まで加速し、はじめの Tame 秒は Joshou で跳ね上がる。Byo 秒で消す
+		Scene = { Ue = 0.9, Yoko = 1.05, Pitch = 14, Sokudo = 52, Tame = 0.35, Joshou = 3, Noboru = 0.3, Byo = 2.4 },
 		MaxPitch = 65, -- 飛ぶ向きの上下の傾きの上限（度）
 		Bank = 0.35, -- 曲がる速さ（度/秒）に掛けて体を傾ける倍率
 		MaxBank = 35, -- 体の傾きの上限（度）

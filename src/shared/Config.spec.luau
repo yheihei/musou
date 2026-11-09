@@ -2735,6 +2735,7 @@ local SNAPSHOT = {
 		HaneYose = 14,
 		MukiYose = 8,
 		MinIdo = 0.002,
+		Scene = { Ue = 0.9, Yoko = 1.05, Pitch = 14, Sokudo = 52, Tame = 0.35, Joshou = 3, Noboru = 0.3, Byo = 2.4 },
 		MaxPitch = 65,
 		Bank = 0.35,
 		MaxBank = 35,

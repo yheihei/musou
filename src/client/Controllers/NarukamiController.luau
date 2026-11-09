@@ -15,6 +15,7 @@
 --   （Kyuko）、作った回数（Tsukuri）、消した回数と最後の理由（Keshi・KeshiRiyu。Kieta・Taore・Toi・Gamen・Buhin）、Heartbeat をつないでいるか
 --   （Heartbeat）を書く。サーバーへは複製しないので、Studio の execute_luau の Client で読む
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -466,6 +467,95 @@ step = function(dt: number)
 	advance(current :: Taka, model, root, now, dt)
 end
 
+-- イベントシーンの鷹（#184）。戦闘の鷹とは別に、シーンの役者の腕の上に出して飛び立たせる
+local sceneTaka: Taka? = nil
+local sceneConnection: RBXScriptConnection? = nil
+
+local function clearSceneTaka()
+	if sceneConnection then
+		sceneConnection:Disconnect()
+		sceneConnection = nil
+	end
+	if sceneTaka then
+		sceneTaka.model:Destroy()
+		sceneTaka = nil
+	end
+	folderOf():SetAttribute("SceneJotai", nil)
+end
+
+-- 役者の左の前腕の肘と手首（骨か部品）
+local function sceneUdeOf(model: Model): (Instance?, Instance?)
+	local from: Instance?, to: Instance? = nil, nil
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("Bone") then
+			if descendant.Name == "LeftForeArm" then
+				from = descendant
+			elseif descendant.Name == "LeftHand" then
+				to = descendant
+			end
+		end
+	end
+	if not from or not to then
+		return model:FindFirstChild("LeftLowerArm"), model:FindFirstChild("LeftHand")
+	end
+	return from, to
+end
+
+-- シーンの鷹の腕の上の位置。腕が無ければ肩の高さの横
+local function sceneTomariOf(root: BasePart, from: Instance?, to: Instance?): Narukami.Point
+	local params = Config.Narukami
+	local s = params.Scene
+	local a, b = positionOf(from), positionOf(to)
+	local base = if a and b then a:Lerp(b, params.Tomaru.Ude) else root.Position + Vector3.yAxis * 1.5
+	local at = base + Vector3.yAxis * s.Ue * params.Scale - root.CFrame.RightVector * s.Yoko
+	return { x = at.X, y = at.Y, z = at.Z }
+end
+
+local function onSceneNarukami(model: Model?, dousa: string?)
+	clearSceneTaka()
+	if not model then
+		return
+	end
+	local rootInstance = model:FindFirstChild("HumanoidRootPart")
+	if not rootInstance or not rootInstance:IsA("BasePart") then
+		return
+	end
+	local root: BasePart = rootInstance
+	local params = Config.Narukami
+	local from, to = sceneUdeOf(model)
+	local start = sceneTomariOf(root, from, to)
+	local look = flatLookOf(root)
+	local current = build(Workspace:GetServerTimeNow(), start, look, nil)
+	sceneTaka = current
+	folderOf():SetAttribute("SceneJotai", dousa)
+	local startedAt = os.clock()
+	if dousa == "Tobitatsu" then
+		local sun = Lighting:GetSunDirection()
+		local houkou = Narukami.tobitatsuHoukouOf({ x = sun.X, y = sun.Y, z = sun.Z }, params)
+		local muki = CFrame.lookAt(Vector3.zero, Vector3.new(houkou.x, houkou.y, houkou.z))
+		sceneConnection = RunService.Heartbeat:Connect(function()
+			local t = os.clock() - startedAt
+			if t >= params.Scene.Byo then
+				clearSceneTaka()
+				return
+			end
+			current.ichi = Narukami.tobitatsuOf(start, houkou, t, params)
+			current.muki = muki
+			current.hane = Narukami.haneOf("Mawaru", t, params)
+			place(current)
+		end)
+	else
+		local muki = CFrame.lookAt(Vector3.zero, look) * CFrame.Angles(math.rad(params.Scene.Pitch), 0, 0)
+		sceneConnection = RunService.Heartbeat:Connect(function()
+			current.ichi = sceneTomariOf(root, from, to)
+			current.muki = muki
+			current.hane = Narukami.haneOf("Tomaru", os.clock() - startedAt, params)
+			place(current)
+		end)
+	end
+	place(current)
+end
+
 -- 個体のフォルダを見張る
 local function watchFolder(kotaiFolder: Instance)
 	kotaiFolder.ChildAdded:Connect(function(child)
@@ -485,6 +575,7 @@ local function watchFolder(kotaiFolder: Instance)
 end
 
 function NarukamiController.start()
+	EventSceneController.narukami:Connect(onSceneNarukami)
 	local kotaiFolder = Workspace:FindFirstChild(KOTAI_FOLDER)
 	if kotaiFolder then
 		watchFolder(kotaiFolder)

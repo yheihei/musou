@@ -240,6 +240,36 @@ test("翼の角度は羽ばたく状態で振れ、急降下と止まる間は�
 	expect(h.hiji < p.Habataki.Mawaru.Hiji + p.Habataki.Mawaru.HijiHaba).toBe(true)
 end)
 
+test(
+	"飛び立つ向きは太陽の方角を保ち、地平の太陽でも上を向く単位の向き（#184）",
+	function()
+		local h = Narukami.tobitatsuHoukouOf(point(0.8, 0.05, -0.6), PARAMS)
+		expect(h.x * h.x + h.y * h.y + h.z * h.z).toBeNear(1, 1e-9)
+		expect(h.x / h.z).toBeNear(0.8 / -0.6, 1e-9)
+		expect(h.y / math.sqrt(h.x * h.x + h.z * h.z)).toBeNear(PARAMS.Scene.Noboru, 1e-9)
+		-- 真上の太陽は水平の向きが無いので北へ
+		local ue = Narukami.tobitatsuHoukouOf(point(0, 1, 0), PARAMS)
+		expect(ue.z < 0 and ue.y > 0).toBe(true)
+		expect(ue.x).toBe(0)
+	end
+)
+
+test("飛び立つ位置は腕から始まり、向きの方へ離れて上へ跳ねる（#184）", function()
+	local start = point(10, 5, -20)
+	local h = Narukami.tobitatsuHoukouOf(point(1, 0, 0), PARAMS)
+	expectNear(Narukami.tobitatsuOf(start, h, 0, PARAMS), start)
+	local mae = -math.huge
+	for _, t in { 0.1, 0.5, 1, 2 } do
+		local at = Narukami.tobitatsuOf(start, h, t, PARAMS)
+		expect(at.x > mae).toBe(true)
+		mae = at.x
+		expect(at.y > start.y).toBe(true)
+	end
+	-- 消えるまでに画面の奥まで飛ぶ
+	local owari = Narukami.tobitatsuOf(start, h, PARAMS.Scene.Byo, PARAMS)
+	expect(owari.x - start.x > 60).toBe(true)
+end)
+
 test("寄せる計算は目標へ近づき、フレームの長さによらない", function()
 	expect(Narukami.yoseOf(0, 10, 0, 5)).toBe(0)
 	expect(Narukami.yoseOf(10, 10, 1, 5)).toBe(10)
