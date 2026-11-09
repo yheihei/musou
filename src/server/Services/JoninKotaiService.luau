@@ -3014,7 +3014,8 @@ local function registerDebugCommands()
 					nafuda = Appearance.nameTagTextOf(kotai.model),
 					health = round(kotai.humanoid.Health),
 					maxHealth = round(kotai.humanoid.MaxHealth),
-					hanno = Hanno.kindOf(kotai.body),
+					-- 倒れている間は反応を出さない（#99）
+					hanno = if kotai.dying then nil else Hanno.kindOf(kotai.body),
 					oshi = Hanno.oshiKirokuOf(kotai.body, now),
 					hirumi = Hanno.hirumiKirokuOf(kotai.body, now),
 					taeru = if kotai.run
@@ -3086,7 +3087,8 @@ local function registerDebugCommands()
 						machi = if machiAt then math.max(0, round(machiAt - now)) else 0,
 						chusen = if chusenAt then math.max(0, round(chusenAt - now)) else 0,
 						hannoPlayer = kotai.hannoPlayer,
-						hanno = Hanno.kindOf(kotai.body),
+						-- 倒れている間は反応を出さない（#99）
+						hanno = if kotai.dying then nil else Hanno.kindOf(kotai.body),
 						kata = if kotai.run then kotai.run.id else nil,
 					})
 				end
