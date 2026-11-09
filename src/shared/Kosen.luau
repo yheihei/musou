@@ -50,6 +50,8 @@ export type Side = {
 	heisu: number,
 	-- 前の計算から持ち越した損害の端数（0 以上 1 未満）。無ければ 0
 	fraction: number?,
+	-- 計算の担当の外に個体戦の相手を持つ兵がいるか（Kotaisen）。いれば担当を使い切っても端数を残す（#89）
+	kirikomi: boolean?,
 	shiki: number,
 	-- 軍ごとの強さの倍率。無ければ 1
 	strength: number?,
@@ -169,6 +171,15 @@ local function sideResult(side: Side, heisu: number, fraction: number, push: num
 end
 
 -- a と b が dt 秒押し合った後の状態を返す。引数の表は書き換えない。
+-- 損害の合計 value から兵数を whole 減らした後の side に残す端数。兵数が 0 なら、個体戦の相手を持つ兵が残る部隊だけ
+-- 1 未満の端数を残す（消えると次に計算へ戻る兵の分の端数が無くなる。#89）
+local function nokoriFraction(side: Side, value: number, whole: number): number
+	if side.heisu > 0 then
+		return value - whole
+	end
+	return if side.kirikomi then value % 1 else 0
+end
+
 -- dt が長いときは MaxStep 秒ずつ刻み、減った兵数を次の刻みの押す力に反映する
 function Kosen.step(a: Side, b: Side, dt: number, params: Params?): Result
 	local p = params or Config.Kosen
@@ -194,8 +205,8 @@ function Kosen.step(a: Side, b: Side, dt: number, params: Params?): Result
 		local wholeB = math.min(math.floor(lossB), sideB.heisu)
 		sideA.heisu -= wholeA
 		sideB.heisu -= wholeB
-		fractionA = if sideA.heisu == 0 then 0 else lossA - wholeA
-		fractionB = if sideB.heisu == 0 then 0 else lossB - wholeB
+		fractionA = nokoriFraction(sideA, lossA, wholeA)
+		fractionB = nokoriFraction(sideB, lossB, wholeB)
 	end
 
 	local winner: Winner? = nil
@@ -320,7 +331,7 @@ function Kosen.senjoStep(
 			local side = work[id]
 			local whole = math.min(math.floor(value), side.heisu)
 			side.heisu -= whole
-			fraction[id] = if side.heisu == 0 then 0 else value - whole
+			fraction[id] = nokoriFraction(side, value, whole)
 		end
 	end
 

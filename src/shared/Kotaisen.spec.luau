@@ -834,6 +834,23 @@ test(
 	end
 )
 
+test(
+	"計算の担当を使い切っても、個体戦の相手を持つ兵が残る部隊は損害の端数を 1 未満で残す（#89）",
+	function()
+		local a = { heisu = 4, fraction = 0.9, shiki = 50 }
+		local b = { heisu = 60, shiki = 50 }
+		local result = Kotaisen.step(a, b, kotai(3, 3), nil, 5, KOSEN)
+		expect(result.a.tanto).toBe(1)
+		expect(result.a.loss).toBe(1)
+		expect(result.a.fraction > 0 and result.a.fraction < 1).toBe(true)
+		local many = Kotaisen.senjoStep({ A = a, B = b }, { A = kotai(3, 3) }, { { a = "A", b = "B" } }, 5, KOSEN)
+		expect(many.A.loss).toBe(1)
+		expect(many.A.fraction > 0 and many.A.fraction < 1).toBe(true)
+		-- 部隊の全員が倒れるなら端数は残さない（相手を持つ兵がいない）
+		expect(Kotaisen.step(side(1), b, nil, nil, 5, KOSEN).a.fraction).toBe(0)
+	end
+)
+
 test("計算の担当が 0 の側があれば交戦の計算は止め、決着は兵数全部で決める", function()
 	-- A の兵が全員、個体戦の相手を持つ。計算の損害は出ず、端数も残り、決着もしない
 	local result = Kotaisen.step(

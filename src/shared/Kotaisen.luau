@@ -334,6 +334,7 @@ function Kotaisen.senjoStep(
 		local deteiru, kirikomi = clampKotai(heisu, kotai[id])
 		local copy = table.clone(side)
 		copy.heisu = heisu - kirikomi
+		copy.kirikomi = kirikomi > 0
 		tantoSides[id] = copy
 		mae[id] = { heisu = heisu, deteiru = deteiru, tanto = heisu - kirikomi }
 	end
@@ -376,6 +377,8 @@ function Kotaisen.step(
 		local sideB = table.clone(b)
 		sideA.heisu = tantoA
 		sideB.heisu = tantoB
+		sideA.kirikomi = kirikomiA > 0
+		sideB.kirikomi = kirikomiB > 0
 		local result = Kosen.step(sideA, sideB, dt, params)
 		lossA, lossB = result.a.loss, result.b.loss
 		fractionA, fractionB = result.a.fraction, result.b.fraction
