@@ -3269,13 +3269,13 @@ local function registerDebugCommands()
 			if entry.shuryo and not jonin.shuryo then
 				return `{entry.id} は首領だけの型なので、{jonin.displayName} は出せない`
 			end
-			local aite = aiteByGun[jonin.gun]
-			if not aite then
-				return `{jonin.displayName} の軍の個体には戦う相手がいない`
-			end
 			local kotai = kotaiOf[jonin.id]
 			if not kotai or kotai.dying then
 				return `{jonin.displayName} の個体が出ていない`
+			end
+			local aite = aiteOf(kotai)
+			if not aite then
+				return `{jonin.displayName} の軍の個体には戦う相手がいない`
 			end
 			local now = os.clock()
 			if Hanno.busy(kotai.body, now) then
