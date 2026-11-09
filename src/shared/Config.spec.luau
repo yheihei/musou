@@ -2757,7 +2757,7 @@ local SNAPSHOT = {
 		HoldTime = 1.5,
 		HoldPerChar = 0.03,
 		BattleTime = 4,
-		BattleQueueMax = 6,
+		BattleQueueMax = 8,
 	},
 	SenkyoSerifu = {
 		CheckInterval = 1,
