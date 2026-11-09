@@ -237,15 +237,25 @@ export type GuardSection = {
 	Oshi: GuardOshiDef,
 }
 
--- ガードカウンター（#56 の PM判断 2026-10-24 13:34）。受付の判断は GuardCounter.luau
+-- ガードカウンター（#56 の PM判断 2026-10-24 13:34・2026-11-09）。受付の判断は GuardCounter.luau、時刻の計算は GuardCounterJikan.luau
+export type GuardCounterTanshukuDef = {
+	Furidashi: number,
+	Startup: number,
+	Active: number,
+	Recovery: number,
+	CancelFrom: number,
+}
+
 export type GuardCounterSection = {
 	Senko: number,
 	Ato: number,
 	Renda: number,
-	Kankaku: number,
-	Hogo: number,
+	Saihatsudo: number,
+	HogoAto: number,
 	JoninKankaku: number,
+	Furidashi: number,
 	Timeline: ActionTimeline,
+	Tanshuku: GuardCounterTanshukuDef,
 }
 
 export type KinkyuKaihiSection = {
@@ -3593,30 +3603,39 @@ local Config: Config = {
 		},
 	},
 
-	-- ガードカウンター（#56 の PM判断 2026-10-24 13:34。値は PM の仮案で、原作の実測値ではない）。ガードを押している間に、
-	-- 正面からの攻撃をガードで受ける瞬間にチャージ攻撃を押すと、前方の敵を吹き飛ばす短い反撃を出す。
+	-- ガードカウンター（#56 の PM判断 2026-10-24 13:34・2026-11-09。値は PM の仮案で、原作の実測値ではない）。ガードを押している間に、
+	-- 正面からの攻撃をガードで受ける瞬間にチャージ攻撃を押すと、成功を確定して受け・溜めの後に前方の敵を吹き飛ばす反撃を出す。
 	-- ガードを押している間のチャージ攻撃は反撃の試行だけで、外したらガードのまま。受付の判断は GuardCounter.luau
 	GuardCounter = {
 		Senko = 0.15, -- ガードの成功より前に押した入力を待つ秒数（先行）
 		Ato = 0.25, -- ガードの成功の後に押した入力を受け付ける秒数（ガードで受けた硬直の間も受け付ける）
 		Renda = 0.35, -- 前の押下からこの秒数の中の押し直しは試行にしない（窓を延ばさない）
-		Kankaku = 1, -- 反撃を出してから、次の反撃を出せるまでの秒数（続けて受けても反撃を重ねない）
-		Hogo = 0.2, -- 反撃を始めてから無敵の秒数（立ち上がりだけ。外れた試行では無敵にしない）
+		-- 反撃の技が終わってから、次の反撃を出せるまでの秒数（#56 の PM判断 2026-11-09）。始めた時刻から数えるので
+		-- （GuardCounterJikan.saihatsudoOf）、奥義などで早く終えても待ちは縮まない
+		Saihatsudo = 0.5,
+		-- 判定の時刻（命中）から無敵が切れるまでの秒数。成功を確定した時刻（行動の開始）から命中の HogoAto 秒後まで無敵で、
+		-- 最後の復帰は無敵の外（外れた試行では無敵にしない）
+		HogoAto = 0.2,
 		-- 上忍と首領を反撃で吹き飛ばしてから、次の反撃で反応を起こすまでの秒数（開発の仮の値）。その間と、上忍と首領が飛んでいる・
 		-- 倒れている・起き上がる間の反撃はダメージだけを通し、反応を延ばさない（複数のプレイヤーの交互の反撃で拘束し続けない）。
 		-- 反撃の吹き飛びから起き上がるまで（約 1.7 秒）より長くし、起き上がった後に型を出せる間を残す
 		JoninKankaku = 2.5,
+		-- 振り出しを始める時刻（行動の開始からの秒）。受けて溜める間と、最後の鋭い振りを分ける（モーションの区切り。Motions.BoneCounterRenzoku）
+		Furidashi = 0.75,
 		-- 反撃の技。武器種で共通。前方 140 度・半径 8 スタッドの扇を、通常攻撃1発（手裏剣の1段目と同じ倍率 1）で
 		-- 吹き飛ばす（初速 45 を比べる起点）。その場で出し、攻撃の速さで伸び縮みさせない。終わったときにガードを押したままなら
-		-- ガードへ戻る。モーションは Motions.luau（専用の項目の無い武器種は通常攻撃の1段目の流用）。
+		-- ガードへ戻る。モーションは Motions.luau の BoneCounterRenzoku（武器種ごと）。
 		-- 判定の見た目は斬る技と同じ Kiseki で、手足を動かすモーションを流す体（骨の体）にはクライアントが受けの集中光・返しの弧・
 		-- 手足の軌跡を出し（Furinuki 節の Hade の Uke・Yaku の Kaeshi と Waza の GuardCounter。#56 の PM判断 2026-10-31 09:24）、
-		-- サーバーは扇の仮の板を出さない。流さない体（R15 の体）は今までどおり仮の板と短い斬撃
+		-- サーバーは扇の仮の板を出さない。流さない体（R15 の体）は今までどおり仮の板と短い斬撃。
+		-- 時間は #56 の PM判断 2026-11-09 の「約1秒かけて発動」の案（本人の望む手触りの仮値で、原作の実測値ではない）。
+		-- 成功の確定を 0 に、受けと溜め 0〜0.75・振り出し 0.75〜1.0・判定 1.0〜1.08・復帰 1.08〜1.35。
+		-- キャンセルの受付は今までと同じ、行動の終わりの 0.05 秒前
 		Timeline = {
-			Startup = 0.05,
+			Startup = 1,
 			Active = 0.08,
-			Recovery = 0.22,
-			CancelFrom = 0.3,
+			Recovery = 0.27,
+			CancelFrom = 1.3,
 			Advance = 0,
 			Next = "Guard",
 			Hits = {
@@ -3628,6 +3647,14 @@ local Config: Config = {
 					Mitame = "Kiseki",
 				},
 			},
+		},
+		-- 短縮案（#56 の PM判断 2026-11-09 の比較用。動作全体で約 1 秒）。Timeline の時間だけを替える。窓口の SetGuardCounterAn で選ぶ
+		Tanshuku = {
+			Furidashi = 0.45,
+			Startup = 0.65,
+			Active = 0.1,
+			Recovery = 0.25,
+			CancelFrom = 0.95,
 		},
 	},
 
@@ -4433,7 +4460,7 @@ local Config: Config = {
 						},
 					},
 				},
-				-- ガードカウンター（段は GuardCounter.STEP）。受けた構えから右の拳を顎の高さで前へ突き出す（Motions の id200 の4発目）
+				-- ガードカウンター（段は GuardCounter.STEP）。溜めた構えから右の拳を顎の高さで前へ突き出す（Motions の id200 の4発目）
 				-- のに合わせ、前の扇（140 度の中に縮める）を内から外へ一気に広げる衝撃
 				GuardCounter = {
 					[1] = {
@@ -4503,7 +4530,7 @@ local Config: Config = {
 						},
 					},
 				},
-				-- ガードカウンター。手裏剣セットと同じ右の突き
+				-- ガードカウンター。返しの衝撃は手裏剣セットと同じ（モーションは腕を横に開いて前へ払う id133）
 				GuardCounter = {
 					[1] = {
 						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },
@@ -4624,7 +4651,7 @@ local Config: Config = {
 						},
 					},
 				},
-				-- ガードカウンター（段は GuardCounter.STEP）。受けた構えから1段目の斬りに合わせ、前の扇を内から外へ広げる
+				-- ガードカウンター（段は GuardCounter.STEP）。受け流した構えからの一閃（C1 と同じ 1111）に合わせ、前の扇を内から外へ広げる
 				GuardCounter = {
 					[1] = {
 						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },
@@ -4807,7 +4834,7 @@ local Config: Config = {
 						},
 					},
 				},
-				-- ガードカウンター（段は GuardCounter.STEP）。判定は武器種で共通の前の扇で、受けた構えから左の上を払い下ろすのに合わせる
+				-- ガードカウンター（段は GuardCounter.STEP）。判定は武器種で共通の前の扇で、担ぎ上げた刃の叩き落とし（1224）に合わせる
 				GuardCounter = {
 					[1] = {
 						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },
@@ -7027,6 +7054,7 @@ local Config: Config = {
 			Confirm = 0.5,
 			Cancel = 0.5,
 			Guard = 0.6,
+			GuardCounterSeiko = 0.8, -- 仮。ガードの金属音（Guard 0.6）より前に出す。まだ誰も聞いていない
 			KinkyuKaihi = 0.5,
 			Down = 0.7, -- 被弾（Hurt）と同じ大きさ
 			Seiatsu = 0.6,

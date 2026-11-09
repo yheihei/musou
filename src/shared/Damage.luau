@@ -2,7 +2,7 @@
 -- プレイヤーの被ダメージの判定。受ける側の状態と攻撃から、無敵・防御の軽減・反応・奥義ゲージの増加を決める。
 -- サーバーの被ダメージの窓口（DamageService）が使う。時刻は引数で受け取り、Roblox の API は使わない。
 --
--- - 奥義の最中、緊急回避を始めてから Invulnerable 秒、ガードカウンターを始めてから Hogo 秒（立ち上がりだけ。#56 の PM判断
+-- - 奥義の最中、緊急回避を始めてから Invulnerable 秒、ガードカウンターの成功から命中の HogoAto 秒後まで（行動の開始から数える。GuardCounterJikan。#56 の PM判断
 --   2026-10-24 13:34）、出現直後の ForceField を持つ間は無敵で、何も起きない
 -- - ガードを押している間の、ガードの最中（ガードで受けた硬直を含む）に正面から受けた攻撃は、被ダメージ 0 で短い硬直だけ起こす。
 --   ガードできない攻撃（秘計の火や爆発）は、ガードの最中でも受ける。地上なら攻撃元から離れる水平の向き（oshimodoshi）も返す
@@ -31,6 +31,7 @@ local ActionState = require("./ActionState")
 local Config = require("./Config")
 local Guard = require("./Guard")
 local GuardCounter = require("./GuardCounter")
+local GuardCounterJikan = require("./GuardCounterJikan")
 local Stats = require("./Stats")
 
 export type Reaction = Config.Reaction
@@ -55,6 +56,8 @@ export type Defender = {
 	-- 今の行動と、それを始めた時刻。action が nil なら待機
 	action: string?,
 	startedAt: number,
+	-- 今の行動のタイムライン。ガードカウンターの無敵の長さを案ごとに決める。省くと既定の案
+	timeline: Config.ActionTimeline?,
 	defense: number,
 	-- 出現直後の ForceField を持っているか
 	forceField: boolean,
@@ -136,7 +139,7 @@ function Damage.isInvulnerable(defender: Defender, now: number): boolean
 	if defender.action == "KinkyuKaihi" then
 		return now - defender.startedAt < Config.KinkyuKaihi.Invulnerable
 	elseif defender.action == GuardCounter.ACTION then
-		return now - defender.startedAt < Config.GuardCounter.Hogo
+		return GuardCounterJikan.isMuteki(defender.timeline or GuardCounterJikan.timelineOf(), now - defender.startedAt)
 	end
 	return defender.action ~= nil and INVULNERABLE_ACTIONS[defender.action] == true
 end

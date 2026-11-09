@@ -227,7 +227,7 @@ function Kiseki.of(characterId: string, action: string, step: number?, duration:
 		return nil
 	end
 	local teashi = Kiseki.teashiOf(character.bukishu, action, step)
-	local base = KogekiYotei.timelineOf(characterId, action, step)
+	local base = KogekiYotei.timelineOf(characterId, action, step, duration)
 	if not teashi or not base then
 		return nil
 	end

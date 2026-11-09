@@ -118,9 +118,10 @@ test("ガードカウンターはどの武器種も表で引く（段は無く�
 	local jin = Kiseki.of("Jin", GuardCounter.ACTION, nil, nil)
 	expect(jin ~= nil).toBe(true)
 	if jin then
-		-- 返しの判定（0.05 秒）の MAE 秒前（行動の開始より前にしない）から、持続の終わりと判定の ATO 秒後の遅い方まで
-		expect(jin.mado.from).toBeNear(0)
-		expect(jin.mado.to).toBeNear(math.max(0.05 + 0.08, 0.05 + Kiseki.ATO))
+		-- 返しの判定（Startup 秒）の MAE 秒前から、持続の終わりと判定の ATO 秒後の遅い方まで
+		local timeline = Config.GuardCounter.Timeline
+		expect(jin.mado.from).toBeNear(timeline.Startup - Kiseki.MAE)
+		expect(jin.mado.to).toBeNear(math.max(timeline.Startup + timeline.Active, timeline.Startup + Kiseki.ATO))
 	end
 	expect((Kiseki.of("Sekishusai", GuardCounter.ACTION, nil, nil) :: Kiseki.Yotei).teashi).toEqual({ "RightHand" })
 end)
@@ -279,12 +280,14 @@ test(
 				expect(Kiseki.ugokuOf(nil, katana, action, step, "R15")).toBe(false)
 			end
 		end
-		-- 刀セットのガードカウンターは1段目のモーションを借り、軌跡は表で引く
+		-- 刀セットのガードカウンターは専用の項目で、軌跡は表で引く
 		expect(Motions.chooseAction(nil, katana, "GuardCounter", nil, "Bone") ~= nil).toBe(true)
 		expect(Kiseki.ugokuOf(nil, katana, "GuardCounter", nil, "Bone")).toBe(true)
 		-- 骨の体の ID が 0 の項目は仮の板
 		withMotion(Motions.BoneBukishu.Katana.Attack, 1, 0, function()
 			expect(Kiseki.ugokuOf(nil, katana, "Attack", 1, "Bone")).toBe(false)
+		end)
+		withMotion(Motions.BoneBukishu.Katana, "GuardCounter", 0, function()
 			expect(Kiseki.ugokuOf(nil, katana, "GuardCounter", nil, "Bone")).toBe(false)
 		end)
 	end

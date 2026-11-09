@@ -719,8 +719,9 @@ test(
 		local ko = yotei.ko[1]
 		expect(ko.kaeshi).toBe(true)
 		expect(ko.shime).toBe(false)
-		expect(ko.at).toBeNear(0.05)
-		expect(ko.hajime).toBeNear(0.05 - kaeshi.Saki)
+		local hantei = Config.GuardCounter.Timeline.Startup
+		expect(ko.at).toBeNear(hantei)
+		expect(ko.hajime).toBeNear(hantei - kaeshi.Saki)
 		expect(ko.hirogari).toBeNear(kaeshi.Hirogari)
 		expect(ko.nokori).toBeNear(kaeshi.Nokori)
 		local katachi = ko.katachi
@@ -751,22 +752,22 @@ test(
 		local uke = yotei.uke :: Furinuki.UkeMado
 		expect(uke ~= nil).toBe(true)
 		expect(uke.from).toBeNear(0)
-		expect(uke.at).toBeNear(0.05)
-		expect(uke.to).toBeNear(0.05 + HADE.Uke.Nokori)
+		expect(uke.at).toBeNear(hantei)
+		expect(uke.to).toBeNear(hantei + HADE.Uke.Nokori)
 		local kasa0, kasaKoi0, shin0, shinKoi0 = Furinuki.ukeOf(uke, 0)
-		local kasa1, kasaKoi1, shin1, shinKoi1 = Furinuki.ukeOf(uke, 0.049)
+		local kasa1, kasaKoi1, shin1, shinKoi1 = Furinuki.ukeOf(uke, hantei - 0.001)
 		expect(kasa0).toBeNear(HADE.Uke.Kasa)
 		expect(shin0).toBeNear(HADE.Uke.ShinHajime)
 		expect(kasa1 < kasa0 and shin1 > shin0).toBe(true)
 		expect(kasaKoi1 > kasaKoi0 and shinKoi1 > shinKoi0).toBe(true)
-		local kasa2, kasaKoi2, shin2, shinKoi2 = Furinuki.ukeOf(uke, 0.05 + HADE.Uke.Nokori / 2)
+		local kasa2, kasaKoi2, shin2, shinKoi2 = Furinuki.ukeOf(uke, hantei + HADE.Uke.Nokori / 2)
 		expect(kasa2).toBe(0)
 		expect(kasaKoi2).toBe(0)
 		expect(shin2 > HADE.Uke.ShinMitsu and shinKoi2 < 1).toBe(true)
 		local _, _, _, shinKoi3 = Furinuki.ukeOf(uke, uke.to)
 		expect(shinKoi3).toBe(0)
 		-- 手元の光の膨らみは返しの役目
-		local _, _, auraShime, auraKaeshi = Furinuki.hadeAuraOf(yotei, 0.05)
+		local _, _, auraShime, auraKaeshi = Furinuki.hadeAuraOf(yotei, hantei)
 		expect(auraShime).toBe(false)
 		expect(auraKaeshi).toBe(true)
 		-- 今までの見た目は1層の弧だけで、受けの集中光も役目も無い

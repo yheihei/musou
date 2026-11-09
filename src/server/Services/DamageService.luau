@@ -392,6 +392,7 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 	local outcome = Damage.resolve({
 		action = action,
 		startedAt = startedAt,
+		timeline = ActionService.timelineOf(player),
 		defense = PlayerService.getStats(player).Defense,
 		forceField = character:FindFirstChildOfClass("ForceField") ~= nil,
 		invulnerableUntil = record.invulnerableUntil,

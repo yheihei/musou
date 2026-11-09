@@ -4,11 +4,13 @@ local ActionState = require("./ActionState")
 local Config = require("./Config")
 local Damage = require("./Damage")
 local GuardCounter = require("./GuardCounter")
+local GuardCounterJikan = require("./GuardCounterJikan")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
-local P = Config.GuardCounter
+local P = GuardCounterJikan.paramsOf("Ichibyo")
+local SECTION = Config.GuardCounter
 local EPS = 1e-6
 
 -- 受ける側は原点に立って -Z を向く。攻撃は正面か背後の 5 スタッド先から来る
@@ -111,7 +113,7 @@ local function nagasu(list: { Dekigoto }): (ActionState.State, { Kekka })
 		end
 		if uketsuke == "Hatsudo" then
 			-- 今の行動（ガードかガードで受けた硬直）と先行入力を捨てて反撃を始める
-			machine = ActionState.interrupt(GuardCounter.ACTION, now, P.Timeline)
+			machine = ActionState.interrupt(GuardCounter.ACTION, now, SECTION.Timeline)
 		end
 		table.insert(kekka, { uketsuke = uketsuke, outcome = outcome })
 	end
@@ -246,20 +248,25 @@ test(
 		local result
 		state, result = GuardCounter.guard(state, 10.05, P)
 		expect(result).toBe("Hatsudo")
-		-- 同じ攻撃の続きの当たりや、ほかの敵の当たりを続けて受けても、反撃にしない
+		-- 同じ攻撃の続きの当たりや、ほかの敵の当たりを続けて受けても、反撃にしない（次の反撃の材料にもしない）
 		state, result = GuardCounter.guard(state, 10.1, P)
-		expect(result).toBe("Kiroku")
+		expect(result).toBe("Kankaku")
+		expect(state.guardAt).toBe(nil)
 		state, result = GuardCounter.guard(state, 10.2, P)
-		expect(result).toBe("Kiroku")
+		expect(result).toBe("Kankaku")
 		-- 連打の間隔を空けて押しても、反撃の後の間隔の中は試行にしない（待つ試行も作らない）
 		state, result = GuardCounter.press(state, 10.4, true, P)
 		expect(result).toBe("Kankaku")
 		expect(state.machiAt).toBe(nil)
 		local _, again = GuardCounter.guard(state, 10.45, P)
-		expect(again).toBe("Kiroku")
-		-- 反撃から Kankaku 秒たてば、また出せる
-		state = GuardCounter.guard(state, 10.05 + P.Kankaku - 0.1, P)
-		local _, reuse = GuardCounter.press(state, 10.05 + P.Kankaku, true, P)
+		expect(again).toBe("Kankaku")
+		-- 間隔の中のガードの成功は覚えないので、間隔が明けた直後の押下は先行の試行で待つだけ
+		local mada = GuardCounter.guard(state, 10.05 + P.Kankaku - 0.1, P)
+		local _, machi = GuardCounter.press(mada, 10.05 + P.Kankaku, true, P)
+		expect(machi).toBe("Machi")
+		-- 間隔が明けてからの新しいガードの成功と新しい押下で、また出せる
+		local aketa = GuardCounter.guard(state, 10.05 + P.Kankaku, P)
+		local _, reuse = GuardCounter.press(aketa, 10.05 + P.Kankaku + 0.05, true, P)
 		expect(reuse).toBe("Hatsudo")
 	end
 )
@@ -315,7 +322,7 @@ test("連打だけでは安定して成り立たず、狙った1回の押下は�
 		return hatsudo
 	end
 	local guards = {}
-	for index = 0, 9 do
+	for index = 0, 19 do
 		table.insert(guards, 10.55 + index * 0.3)
 	end
 	local mash = {}
@@ -325,7 +332,7 @@ test("連打だけでは安定して成り立たず、狙った1回の押下は�
 	-- 3 秒の連打で 10 回受けても、反撃は連打の始めの 1 回まで
 	expect(count(mash, guards) <= 1).toBe(true)
 	-- 受ける瞬間に合わせて、反撃の後の間隔を空けて1回ずつ押せば、そのたびに成り立つ
-	local aimed = { guards[1] - 0.05, guards[5] - 0.05, guards[9] - 0.05 }
+	local aimed = { guards[1] - 0.05, guards[8] - 0.05, guards[15] - 0.05 }
 	expect(count(aimed, guards)).toBe(3)
 end)
 
@@ -365,7 +372,7 @@ end)
 test(
 	"上忍と首領は、反撃で吹き飛ばしてから JoninKankaku 秒の中と、飛んでいる・倒れている・起き上がる間は反応を起こさない",
 	function()
-		local kankaku = P.JoninKankaku
+		local kankaku = SECTION.JoninKankaku
 		-- まだ吹き飛ばしていなければ、最初の反撃は反応を起こす（ボスを最初から無効にはしない）
 		expect(GuardCounter.joninHanno(nil, 10, kankaku, nil)).toBe(true)
 		expect(GuardCounter.joninHanno(10, 10 + kankaku - 0.01, kankaku, nil)).toBe(false)
@@ -381,35 +388,36 @@ test(
 	"上忍と首領を交互の反撃で拘束し続けない（反撃で吹き飛ばしてから起き上がるまでより長く、反応を延ばさない）",
 	function()
 		local reaction = Config.EnemyReaction
-		local hit = P.Timeline.Hits :: { Config.HitDef }
+		local hit = SECTION.Timeline.Hits :: { Config.HitDef }
 		-- 平らな地面で吹き飛んでから着地するまで（上忍と首領は JoninScale を掛けて短く飛ぶ）
 		local lift = hit[1].Knockback * reaction.KnockbackLift * reaction.JoninScale
 		local flight = 2 * lift / reaction.Gravity
 		local tsuzuku = flight + reaction.Down + reaction.GetUp
-		expect(P.JoninKankaku > tsuzuku).toBe(true)
+		expect(SECTION.JoninKankaku > tsuzuku).toBe(true)
 		-- 2人が 0.1 秒ごとに交互に反撃を当てても、吹き飛ばすのは JoninKankaku 秒に1回まで
 		local lastAt: number? = nil
 		local count = 0
 		for index = 0, 59 do
 			local now = 10 + index * 0.1
-			if GuardCounter.joninHanno(lastAt, now, P.JoninKankaku, nil) then
+			if GuardCounter.joninHanno(lastAt, now, SECTION.JoninKankaku, nil) then
 				lastAt = now
 				count += 1
 			end
 		end
-		expect(count <= math.floor(6 / P.JoninKankaku + EPS) + 1).toBe(true)
+		expect(count <= math.floor(6 / SECTION.JoninKankaku + EPS) + 1).toBe(true)
 		-- 最初から無効にはしない（JoninKankaku 秒ごとには吹き飛ばす）
 		expect(count >= 2).toBe(true)
 	end
 )
 
 test(
-	"反撃の立ち上がりだけ Hogo 秒の無敵で、過ぎたら通常どおり受ける（ガードでもない）",
+	"反撃は成功から命中の HogoAto 秒後まで無敵で、過ぎたら通常どおり受ける（ガードでもない）",
 	function()
-		local during = Damage.resolve(defender("GuardCounter", 10), attack(FRONT), 10 + P.Hogo - 0.01)
+		local hogo = SECTION.Timeline.Startup + SECTION.HogoAto
+		local during = Damage.resolve(defender("GuardCounter", 10), attack(FRONT), 10 + hogo - 0.01)
 		expect(during.result).toBe("Invulnerable")
 		expect(during.amount).toBe(0)
-		local after = Damage.resolve(defender("GuardCounter", 10), attack(FRONT), 10 + P.Hogo + 0.001)
+		local after = Damage.resolve(defender("GuardCounter", 10), attack(FRONT), 10 + hogo + 0.001)
 		expect(after.result).toBe("Hit")
 		expect(after.action).toBe("Flinch")
 		-- 外れた試行ではガードのまま（無敵は無い。背面からは通常どおり受ける）
@@ -421,7 +429,7 @@ test(
 test(
 	"反撃は終わったときにガードを押したままならガードへ戻り、離していたら待機に戻る",
 	function()
-		local timeline = P.Timeline
+		local timeline = SECTION.Timeline
 		local guard: ActionState.Timeline =
 			{ Startup = 0, Active = math.huge, Recovery = 0, CancelFrom = 0, Advance = 0 }
 		local state = ActionState.interrupt(GuardCounter.ACTION, 10, timeline)
@@ -464,16 +472,16 @@ test(
 				},
 				uketsuke = { "Machi", "Kiroku", "Renda" },
 			},
-			-- 反撃から Kankaku 秒の中に、受けてから押した2回目
+			-- 反撃が終わってガードへ戻った後の、Kankaku 秒の中に受けてから押した2回目
 			{
 				name = "間隔の中",
 				dekigoto = {
 					{ at = 10, kind = "Front" },
 					{ at = 10.05, kind = "Press" },
-					{ at = 10.8, kind = "Front" },
-					{ at = 10.85, kind = "Press" },
+					{ at = 11.5, kind = "Front" },
+					{ at = 11.55, kind = "Press" },
 				},
-				uketsuke = { "Kiroku", "Hatsudo", "Kiroku", "Kankaku" },
+				uketsuke = { "Kiroku", "Hatsudo", "Kankaku", "Kankaku" },
 			},
 		}
 		local koChoku = ActionState.duration(Config.Action.GuardHit)
@@ -512,7 +520,7 @@ test(
 test(
 	"反撃の後は、何も押さなければガードへ戻り（離していれば待機）、通常攻撃は反撃のキャンセル受付から続く",
 	function()
-		local timeline = P.Timeline
+		local timeline = SECTION.Timeline
 		-- 正面から受けた 0.05 秒後の押下で反撃を始める
 		local hajime = 10.05
 		local seiko: { Dekigoto } = { { at = 10, kind = "Front" }, { at = hajime, kind = "Press" } }
@@ -530,7 +538,7 @@ test(
 		for _, hanasu in { false, true } do
 			local mae: { Dekigoto } = if hanasu then { { at = hajime + 0.1, kind = "Release" } } else {}
 			-- キャンセル受付の前に押した通常攻撃は、先行入力にして受付で始める（ガードへ戻るのを待たない）
-			local oshita = tsuzukete(mae, { { at = hajime + 0.15, kind = "Attack" } })
+			local oshita = tsuzukete(mae, { { at = cancel - 0.1, kind = "Attack" } })
 			local machi = sonoAto(oshita)
 			expect(machi.action).toBe(GuardCounter.ACTION)
 			expect(machi.buffered).toBe("Attack")
@@ -550,14 +558,14 @@ test(
 )
 
 test(
-	"Config の受付の窓と反撃の技は、PM の仮案（先行 0.15・後 0.25・連打 0.35・再使用 1・保護 0.2、前方 140 度・半径 8・通常攻撃1発・初速 45）",
+	"Config の受付の窓と反撃の技は、PM の仮案（先行 0.15・後 0.25・連打 0.35、技の終わりから再発動 0.5・命中から無敵 0.2、前方 140 度・半径 8・通常攻撃1発・初速 45）",
 	function()
 		expect(P.Senko).toBe(0.15)
 		expect(P.Ato).toBe(0.25)
 		expect(P.Renda).toBe(0.35)
-		expect(P.Kankaku).toBe(1)
-		expect(P.Hogo).toBe(0.2)
-		local timeline = P.Timeline
+		expect(SECTION.Saihatsudo).toBe(0.5)
+		expect(SECTION.HogoAto).toBe(0.2)
+		local timeline = SECTION.Timeline
 		local hits = timeline.Hits :: { Config.HitDef }
 		expect(#hits).toBe(1)
 		expect(hits[1].Shape).toEqual({ Kind = "Sector", Radius = 8, Angle = 140 })
@@ -570,10 +578,11 @@ test(
 		expect(hits[1].Shape.Angle).toBe(Config.Guard.Angle)
 		expect(timeline.Advance).toBe(0)
 		expect(timeline.Next).toBe("Guard")
-		-- 保護は判定が出た後まで続き、反撃の全体より短い。再使用の間隔は反撃の全体より長い
+		-- 無敵は判定が出た後まで続き、反撃の全体より短い。再発動の間隔は反撃の全体より長い
 		local duration = ActionState.duration(timeline)
-		expect(P.Hogo >= timeline.Startup + timeline.Active).toBe(true)
-		expect(P.Hogo < duration).toBe(true)
+		local hogo = GuardCounterJikan.mutekiOf(timeline)
+		expect(hogo >= timeline.Startup + timeline.Active).toBe(true)
+		expect(hogo < duration).toBe(true)
 		expect(P.Kankaku > duration).toBe(true)
 		expect(timeline.CancelFrom <= duration).toBe(true)
 	end

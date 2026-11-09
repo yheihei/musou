@@ -675,7 +675,7 @@ function Furinuki.of(characterId: string, action: string, step: number?, duratio
 		return nil
 	end
 	local defs = Furinuki.defsOf(character.bukishu, action, step)
-	local base = KogekiYotei.timelineOf(characterId, action, step)
+	local base = KogekiYotei.timelineOf(characterId, action, step, duration)
 	if not defs or not base then
 		return nil
 	end

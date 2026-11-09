@@ -78,6 +78,7 @@ local Characters = require(ReplicatedStorage.Shared.Characters)
 local Combo = require(ReplicatedStorage.Shared.Combo)
 local Config = require(ReplicatedStorage.Shared.Config)
 local GuardCounter = require(ReplicatedStorage.Shared.GuardCounter)
+local GuardCounterJikan = require(ReplicatedStorage.Shared.GuardCounterJikan)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hibana = require(ReplicatedStorage.Shared.Hibana)
 local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
@@ -126,6 +127,8 @@ type Style = {
 	draw: Draw,
 	gauge: boolean,
 	sound: string?,
+	-- 判定を出すときに呼ぶ（t は行動を始めた時刻）
+	onHantei: ((player: Player, t: number) -> ())?,
 	onHit: OnHit?,
 	saigoShime: boolean?,
 	joninHanno: ((player: Player, id: string, reaction: Config.Reaction) -> Config.Reaction)?,
@@ -205,11 +208,16 @@ local GUARD_COUNTER_COLOR = Color3.fromRGB(255, 250, 225)
 -- 上忍と首領を最後にガードカウンターで吹き飛ばした時刻（os.clock。キャラクター ID ごとで、プレイヤーを問わない）
 local counterFukitobashi: { [string]: number } = {}
 
--- ガードカウンターの最後の1回の結果（窓口の DumpGuardCounter）。at は始めた時刻（os.clock）、ateta は当てた数、
--- jonin は当てた上忍と首領ごとの反応（Knockback か、反応を延ばさずダメージだけにした None）
+-- ガードカウンターの最後の1回の結果（窓口の DumpGuardCounter）。at は始めた時刻（os.clock）、hajime は行動を始めた時刻
+-- （ActionService.now）、an は案、ateta は当てた数、hantei は判定を出した時刻の行動の開始からの秒（出していなければ nil）、
+-- oto は成功の音を鳴らした回数、jonin は当てた上忍と首領ごとの反応（Knockback か、反応を延ばさずダメージだけにした None）
 type CounterKekka = {
 	at: number,
+	hajime: number,
+	an: string,
 	ateta: number,
+	hantei: number?,
+	oto: number,
 	jonin: { [string]: Config.Reaction },
 }
 local counterKekka: { [Player]: CounterKekka } = {}
@@ -222,8 +230,13 @@ local GUARD_COUNTER: Style = {
 		Vfx.slash(origin.position, origin.look)
 	end,
 	gauge = true,
-	sound = "Swing",
 	kogeki = GuardCounter.ACTION,
+	onHantei = function(player: Player, t: number)
+		local kekka = counterKekka[player]
+		if kekka and kekka.hajime == t then
+			kekka.hantei = ActionService.now() - t
+		end
+	end,
 	onHit = function(player: Player, _model: Model)
 		local kekka = counterKekka[player]
 		if kekka then
@@ -612,6 +625,10 @@ local function perform(
 			local _, startedAt = ActionService.current(player)
 			local current = getRoot(player)
 			if startedAt == t and current then
+				local onHantei = style.onHantei
+				if onHantei then
+					onHantei(player, t)
+				end
 				local look = if steer then hitLookOf(current, steer) else nil
 				local shime = HibanaHade.isShime(scheduled.at, shimeAt)
 				doHit(player, current, scheduled.hit, style, once, waza, t, look, kisekiKari, shime, label)
@@ -713,14 +730,28 @@ local function registerActions()
 	})
 
 	-- ガードカウンター（#56 の PM判断 2026-10-24 13:34）。ActionService がガードかガードで受けた硬直から始める（どちらも地上）。
-	-- 手裏剣・刀で共通の技を、攻撃の速さで伸び縮みさせずにその場で出す。出した後はコンボが途切れる
+	-- 手裏剣・刀で共通の技を、攻撃の速さで伸び縮みさせずにその場で出す。出した後はコンボが途切れる。
+	-- 時間は今選んでいる案（#56 の PM判断 2026-11-09）。成功の音は成功を確定した瞬間（行動の開始）に1回だけ鳴らし、振りの音は鳴らさない
 	ActionService.register(ActionService.GuardCounter, {
 		timeline = function()
-			return Config.GuardCounter.Timeline
+			return GuardCounterJikan.timelineOf(ActionService.counterAn())
 		end,
 		begin = function(player, t, timeline)
 			combos[player] = Combo.new()
-			counterKekka[player] = { at = os.clock(), ateta = 0, jonin = {} }
+			counterKekka[player] = {
+				at = os.clock(),
+				hajime = t,
+				an = GuardCounterJikan.anOfDuration(ActionState.duration(timeline)),
+				ateta = 0,
+				hantei = nil,
+				oto = 0,
+				jonin = {},
+			}
+			local root = getRoot(player)
+			if root then
+				SoundPlayer.playAt("GuardCounterSeiko", root)
+				counterKekka[player].oto += 1
+			end
 			perform(player, t, timeline, GUARD_COUNTER, ActionService.GuardCounter)
 			return nil
 		end,
@@ -923,19 +954,27 @@ function CombatService.start()
 		"<プレイヤー名>",
 		"ガードカウンター（#56）の受付を JSON で返す。guardHeld はガードを押しているか、action は今の行動、machi は先行の試行が"
 			.. "ガードの成功を待っているか、guard は後の入力で使えるガードの成功があるか、kankaku は次の反撃を出せるまでの秒、"
-			.. "oshita は最後にチャージ攻撃を押してからの秒。log は試行（Press）とガードの成功（Guard）の結果（新しい順に 20 件。"
+			.. "oshita は最後にチャージ攻撃を押してからの秒。an は今選んでいる案、jikan はその案の時間割（行動の開始からの秒。furidashi は"
+			.. "振り出し、hantei は判定の出る時刻、hanteiOwari は判定の終わり、muteki は無敵の終わり、owari は行動の終わり、saihatsudo は"
+			.. "次の反撃を出せる時刻）。ima は反撃の最中の値（keika は開始からの秒、dan は段階、muteki は今無敵か、mutekiNokori は無敵の"
+			.. "残りの秒）。log は試行（Press）とガードの成功（Guard）の結果（新しい順に 20 件。"
 			.. "result は Hatsudo（反撃を出した）・Machi（先行の試行として待つ）・Renda（前の押下に近すぎて試行にしない）・"
 			.. "Kankaku（反撃の後の間隔の中）・Kiroku（後の入力のために覚えた）、ago は秒、action はそのときの行動）。"
-			.. "last は最後の反撃の結果（ago 秒前、当てた数 ateta、上忍と首領ごとの反応 jonin。None は反応を延ばさずダメージだけ）、"
+			.. "last は最後の反撃の結果（ago 秒前、an は案、当てた数 ateta、hantei は判定を出した時刻の開始からの秒（出ていなければ省く）、"
+			.. "oto は成功の音を鳴らした回数、上忍と首領ごとの反応 jonin。None は反応を延ばさずダメージだけ）、"
 			.. "fukitobashi は上忍と首領を最後に反撃で吹き飛ばしてからの秒（確認用）",
 		function(name)
 			local player = DebugCommand.findPlayer(name)
 			local state, logs = ActionService.guardCounterOf(player)
-			local params = Config.GuardCounter
+			local an = ActionService.counterAn()
+			local params = GuardCounterJikan.paramsOf(an)
 			local now = ActionService.now()
 			local clock = os.clock()
 			local function round(value: number): number
 				return math.round(value * 100) / 100
+			end
+			local function round3(value: number): number
+				return math.round(value * 1000) / 1000
 			end
 			local list = {}
 			for index = #logs, 1, -1 do
@@ -954,19 +993,72 @@ function CombatService.start()
 			for id, at in counterFukitobashi do
 				fukitobashi[id] = round(clock - at)
 			end
+			local timeline = GuardCounterJikan.timelineOf(an)
+			local kugiri = GuardCounterJikan.kugiriOf(an)
+			local ima: { [string]: any }? = nil
+			local action, startedAt = ActionService.current(player)
+			local genzai = ActionService.timelineOf(player)
+			if action == ActionService.GuardCounter and genzai then
+				local keika = now - startedAt
+				local hajimeAn = GuardCounterJikan.anOfDuration(ActionState.duration(genzai))
+				local muteki = GuardCounterJikan.mutekiOf(genzai)
+				ima = {
+					keika = round3(keika),
+					dan = GuardCounterJikan.danOf(GuardCounterJikan.kugiriOf(hajimeAn), keika),
+					muteki = GuardCounterJikan.isMuteki(genzai, keika),
+					mutekiNokori = round3(math.max(muteki - keika, 0)),
+				}
+			end
 			return HttpService:JSONEncode({
 				guardHeld = ActionService.isGuardHeld(player),
-				action = ActionService.current(player) or "Idle",
+				action = action or "Idle",
 				machi = GuardCounter.isMachi(state, now, params),
 				guard = GuardCounter.hasGuard(state, now, params),
 				kankaku = if hatsudoAt then round(math.max(params.Kankaku - (now - hatsudoAt), 0)) else 0,
 				oshita = if oshitaAt then round(now - oshitaAt) else nil,
+				an = an,
+				jikan = {
+					furidashi = round3(kugiri.Furi),
+					hantei = round3(kugiri.Hantei),
+					hanteiOwari = round3(kugiri.Fukki),
+					muteki = round3(GuardCounterJikan.mutekiOf(timeline)),
+					owari = round3(kugiri.Owari),
+					saihatsudo = round3(GuardCounterJikan.saihatsudoOf(timeline)),
+				},
+				ima = ima,
 				log = list,
 				last = if kekka
-					then { ago = round(clock - kekka.at), ateta = kekka.ateta, jonin = kekka.jonin }
+					then {
+						ago = round(clock - kekka.at),
+						an = kekka.an,
+						ateta = kekka.ateta,
+						hantei = if kekka.hantei then round3(kekka.hantei) else nil,
+						oto = kekka.oto,
+						jonin = kekka.jonin,
+					}
 					else nil,
 				fukitobashi = fukitobashi,
 			})
+		end
+	)
+	DebugCommand.register(
+		"SetGuardCounterAn",
+		`<{table.concat(GuardCounterJikan.ANS, "|")}>`,
+		"ガードカウンターの時間の案を替える（#56 の PM判断 2026-11-09 の比較用）。Ichibyo は成功から約1秒で判定（既定）、Tanshuku は"
+			.. "動作全体で約1秒。次に始める反撃から効き、workspace の Attribute の GuardCounterAn に書く（テストプレイを止めれば消える）",
+		function(value)
+			if not GuardCounterJikan.isAn(value) then
+				error(`案は {table.concat(GuardCounterJikan.ANS, "、")} のどれか（{tostring(value)}）`, 0)
+			end
+			workspace:SetAttribute(GuardCounterJikan.AN_ATTRIBUTE, value)
+			local timeline = GuardCounterJikan.timelineOf(value)
+			return string.format(
+				"ガードカウンターの案を %s にした（判定 %.2f 秒、無敵の終わり %.2f 秒、行動の終わり %.2f 秒）",
+				value,
+				timeline.Startup,
+				GuardCounterJikan.mutekiOf(timeline),
+				ActionState.duration(timeline)
+			)
 		end
 	)
 	DebugCommand.register(

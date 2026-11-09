@@ -5,7 +5,7 @@
 -- 出すのに使う。判定と命中はサーバーだけが決め、ここは見た目のための読み取りだけ。Roblox の API は使わない
 --
 -- - 通常攻撃（Attack）の段とチャージ攻撃（ChargeKogeki）の C は、キャラクターの武器種の Config.Bukishu 節から引く。
---   ガードカウンター（GuardCounter）は Config.GuardCounter.Timeline、奥義（Ougi）は
+--   ガードカウンター（GuardCounter）は行動の長さから決めた案のタイムライン（GuardCounterJikan.anOfDuration）、奥義（Ougi）は
 --   キャラクターの奥義の Config.Ougi.Timelines から引く。ほかの行動（ガード・被弾など）は判定が無いので nil
 -- - サーバーはタイムラインを攻撃の速さの倍率で一律に伸び縮みさせて行動の長さ（ActionDuration）に書くので、
 --   倍率は 元の長さ ÷ ActionDuration で戻せる（クライアントは能力値を読まなくてよい）
@@ -14,16 +14,23 @@ local ActionState = require("./ActionState")
 local Characters = require("./Characters")
 local Config = require("./Config")
 local GuardCounter = require("./GuardCounter")
+local GuardCounterJikan = require("./GuardCounterJikan")
 
 local KogekiYotei = {}
 
 -- 判定の時刻を同じとみなす差（秒）
 local SAME_TIME = 1e-6
 
--- キャラクター characterId の行動 action（段 step）の、伸び縮みさせる前のタイムライン。判定のある行動でなければ nil
-function KogekiYotei.timelineOf(characterId: string, action: string, step: number?): ActionState.Timeline?
+-- キャラクター characterId の行動 action（段 step）の、伸び縮みさせる前のタイムライン。判定のある行動でなければ nil。
+-- duration は行動の長さ（ActionDuration。ガードカウンターの案を決める。省くと既定の案）
+function KogekiYotei.timelineOf(
+	characterId: string,
+	action: string,
+	step: number?,
+	duration: number?
+): ActionState.Timeline?
 	if action == GuardCounter.ACTION then
-		return Config.GuardCounter.Timeline
+		return GuardCounterJikan.timelineOf(GuardCounterJikan.anOfDuration(duration))
 	end
 	local character = Characters.get(characterId)
 	if not character then
@@ -55,7 +62,7 @@ end
 
 -- キャラクターの今の行動の、伸び縮みさせたタイムライン。判定のある行動でなければ nil
 function KogekiYotei.of(characterId: string, action: string, step: number?, duration: number?): ActionState.Timeline?
-	local timeline = KogekiYotei.timelineOf(characterId, action, step)
+	local timeline = KogekiYotei.timelineOf(characterId, action, step, duration)
 	if not timeline then
 		return nil
 	end

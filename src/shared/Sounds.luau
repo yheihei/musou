@@ -61,6 +61,8 @@ local definitions: { [string]: Definition } = {
 	Cancel = proSoundEffects(9119976843, "Temple Blocks Impact Single Soft Strikes 11 (SFX)", 0.74),
 	-- プレイヤーがガードで攻撃を受けたとき（盾を剣で打つ金属音）
 	Guard = proSoundEffects(9119072660, "Shield Clang As Hit Metal Sword Hubcap 1 (SFX)", 0.74),
+	-- ガードカウンターの成功を確定したとき（#56 の PM判断 2026-11-09「シュピーン」。短く澄んだ刃物の金属音。名前と説明から選んだ。まだ誰も聞いていない）
+	GuardCounterSeiko = proSoundEffects(9116197039, "Knife Shing 4 (SFX)", 0.6),
 	-- プレイヤーが緊急回避を出したとき（短い風切り）
 	KinkyuKaihi = proSoundEffects(9120704940, "Whooshes Fast Wipes Quick Airy Slices 1 (SFX)", 0.35),
 	-- プレイヤーがダウンしたとき（土の上に倒れる音）

@@ -74,10 +74,12 @@ test(
 		expect(HibanaHade.shimeWazaOf("Shuriken", "Attack", nil)).toBe(false)
 		expect(HibanaHade.shimeWazaOf("Katana", "Attack", 6)).toBe(true)
 		expect(HibanaHade.shimeOf("Shuriken", "Attack", 5, timelineOf("Attack", 5))).toBe(nil)
-		-- ガードカウンターは段を持たず、返しの判定（0.05 秒）が締めの火花（#56 の PM判断 2026-10-31 09:24）
+		-- ガードカウンターは段を持たず、返しの判定（Startup 秒）が締めの火花（#56 の PM判断 2026-10-31 09:24）
 		expect(HibanaHade.shimeWazaOf("Shuriken", GuardCounter.ACTION, nil)).toBe(true)
 		expect(HibanaHade.shimeWazaOf("Katana", GuardCounter.ACTION, nil)).toBe(true)
-		expect(HibanaHade.shimeOf("Shuriken", GuardCounter.ACTION, nil, Config.GuardCounter.Timeline)).toBeNear(0.05)
+		expect(HibanaHade.shimeOf("Shuriken", GuardCounter.ACTION, nil, Config.GuardCounter.Timeline)).toBeNear(
+			Config.GuardCounter.Timeline.Startup
+		)
 	end
 )
 

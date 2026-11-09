@@ -9,8 +9,8 @@
 -- - 上忍と首領の型（Config.luau の Kata 節）は、武器種の行動のモーションを型ごとに行動と段で引いて流用する（forKata）。
 --   武器種の決まっていない NPC は KATA_BUKISHU の武器種から引く。骨の体でキャラクターごとの型（BoneKata。#143 のハヤテの素手）が
 --   あれば、その項目と区間を先に使う（ownKataOf）。サーバーの JoninKotaiService が個体に再生する
--- - ガードカウンター（行動 GuardCounter。#56）は、取得元に専用の項目（GuardCounter）のある武器種（今は手裏剣セット）はその項目を、
---   無い武器種（刀セット）は通常攻撃の1段目を流用する（GUARD_COUNTER。itemOf）。斬馬刀セットは専用の項目を流す
+-- - ガードカウンター（行動 GuardCounter。#56）は、武器種ごとの専用の項目（GuardCounter）を持つ。骨の体は受け・溜め・返し・復帰を
+--   公開済みのクリップの区間の列で流す（BoneCounterRenzoku。区切りは GuardCounterJikan の案の時間割。#56 の PM判断 2026-11-09）
 -- - 下忍のモーションは、サーバーの EnemyService が下忍の個体に再生する（#88）。待機と移動は体の速さで選び（geninLocomotionOf）、
 --   被弾の反応は反応（Hanno）の状態から引く（geninReactionOf）
 -- - 攻撃判定のタイミングと移動量は Config.luau に置く。モーションを差し替えても判定は変わらない
@@ -24,6 +24,7 @@
 --   JoninKotaiService が使う）
 
 local Characters = require("./Characters")
+local GuardCounterJikan = require("./GuardCounterJikan")
 
 -- 待機と移動。HumanoidDescription の *Animation に入れるカタログのアセット ID
 export type Locomotion = {
@@ -44,8 +45,8 @@ export type BukishuMotions = {
 	ChargeKogeki: { number },
 	Guard: number,
 	GuardHit: number,
-	-- ガードカウンターの専用のモーション。項目の無い武器種は通常攻撃の1段目を流用する（GUARD_COUNTER）
-	GuardCounter: number?,
+	-- ガードカウンターの専用のモーション（窓口の差し替えの基準と読み込みの先回り。骨の体は BoneCounterRenzoku の列で流す）
+	GuardCounter: number,
 	KinkyuKaihi: number,
 	Flinch: number,
 	Down: number,
@@ -119,6 +120,8 @@ export type RenzokuKoma = {
 	hajime: number,
 	owari: number,
 	utsuAt: { number }?,
+	-- この区間へ重ねて移る秒数。省くと MotionController の RENZOKU_FADE
+	fade: number?,
 }
 
 -- 武器種1つぶんの取得元（BukishuMotions と同じ項目）
@@ -127,7 +130,7 @@ export type BukishuSources = {
 	ChargeKogeki: { MeshySource },
 	Guard: MeshySource,
 	GuardHit: MeshySource,
-	GuardCounter: MeshySource?,
+	GuardCounter: MeshySource,
 	KinkyuKaihi: MeshySource,
 	Flinch: MeshySource,
 	Down: MeshySource,
@@ -214,15 +217,14 @@ Motions.LocomotionAnimations = {
 	Swim = { 10921161002, 10922757002 },
 } :: { [string]: { number } }
 
--- 項目がどれも 0 の武器種のモーション。guardCounter なら、ガードカウンターの専用の項目も 0 で置く（取得元に専用の項目の
--- ある武器種。無い武器種は GuardCounter を置かず、通常攻撃の1段目を流用する）
-local function emptyBukishu(guardCounter: boolean?): BukishuMotions
+-- 項目がどれも 0 の武器種のモーション
+local function emptyBukishu(): BukishuMotions
 	return {
 		Attack = { 0, 0, 0, 0, 0, 0 },
 		ChargeKogeki = { 0, 0, 0, 0, 0, 0 },
 		Guard = 0,
 		GuardHit = 0,
-		GuardCounter = if guardCounter then 0 else nil,
+		GuardCounter = 0,
 		KinkyuKaihi = 0,
 		Flinch = 0,
 		Down = 0,
@@ -233,10 +235,10 @@ end
 -- 武器種ごとの行動のモーション。モーションセット（手裏剣セット・刀セット・斬馬刀セット）にあたる。
 -- R15 の体で流す ID（Meshy のクリップなら、取り込み縮尺を掛けた写しを公開した ID）を入れる
 Motions.Bukishu = {
-	Shuriken = emptyBukishu(true),
+	Shuriken = emptyBukishu(),
 	Katana = emptyBukishu(),
-	Doku = emptyBukishu(true),
-	Zanbato = emptyBukishu(true),
+	Doku = emptyBukishu(),
+	Zanbato = emptyBukishu(),
 } :: { [string]: BukishuMotions }
 
 -- 奥義のモーション。キャラクター定義の ougi（忍術の英名）ごとに置く。R15 の体で流す ID を入れる
@@ -305,7 +307,7 @@ do
 		},
 		Guard = s.Guard,
 		GuardHit = s.GuardHit,
-		GuardCounter = s.GuardCounter,
+		GuardCounter = s.Attack[5], -- id133（返しの横の払い。#56 の PM判断 2026-11-09）
 		KinkyuKaihi = s.KinkyuKaihi,
 		Flinch = s.Flinch,
 		Down = s.Down,
@@ -423,24 +425,14 @@ Motions.Kata = {
 -- 武器種の決まっていない NPC（試験用の上忍と首領など）が、型のモーションを引く武器種
 Motions.KATA_BUKISHU = "Katana"
 
--- ガードカウンター（#56 の PM判断 2026-10-24 13:34。行動 GuardCounter）で、取得元に専用の項目（MeshySources の GuardCounter）の
--- 無い武器種が流用する、武器種の行動の項目。刀セットは前を払う通常攻撃の1段目を仮に流す（行動の長さに合わせて速める）。
--- 手裏剣セットは専用の項目（ガードの構えからの右の突き。2026-10-31 09:24 の PM判断）を流す
-Motions.GUARD_COUNTER = { action = "Attack", step = 1 } :: KataMotion
-
--- 武器種 bukishu の行動 action と段 step のモーションを引く、武器種の行動の項目。ガードカウンターは、取得元に専用の項目の
--- ある武器種はその項目（段は無い）、無い武器種は GUARD_COUNTER。ほかはそのまま
-local function itemOf(bukishu: string, action: string, step: number?): (string, number?)
+-- 行動 action と段 step のモーションを引く、武器種の行動の項目。ガードカウンターは専用の項目（段は無い）。ほかはそのまま
+local function itemOf(action: string, step: number?): (string, number?)
 	-- 気絶はのけぞりのモーションを、行動の長さまで伸ばしてゆっくり流す（#108）
 	if action == "Kizetsu" then
 		return "Flinch", nil
 	end
 	if action == "GuardCounter" then
-		local sources = Motions.MeshySources.Bukishu[bukishu]
-		if sources and sources.GuardCounter then
-			return "GuardCounter", nil
-		end
-		return Motions.GUARD_COUNTER.action, Motions.GUARD_COUNTER.step
+		return "GuardCounter", nil
 	end
 	return action, step
 end
@@ -652,13 +644,10 @@ Motions.MeshySources = {
 			},
 			Guard = meshy(138, 0, 3.5), -- 両腕を上げた構え（くり返す）
 			GuardHit = meshy(140, 0.4, 1.1), -- 構えたまま受けてのけぞる
-			-- ガードカウンター（#56 の PM判断 2026-10-31 09:24）。C6 と同じ Punch_Combo_1 の4発目の右の突きだけを流す。
-			-- 3発目の左の突きを引きながら右手を顎の右に構えた所（1.23）から、右手を正面のやや右へ顎の高さで突き出して
-			-- 伸び切り（1.37）、引いて構えに戻り手が止まるまで（1.9）。頭と終わりは、公開済みのクリップの中でガードの構え
-			-- （id138 の頭）に一番近い（GLB の手の差は頭で右 0.25・左 0.55、終わりで右 0.22・左 0.20 スタッド。ほかの候補は、
-			-- 頭か終わりで片手が 1 以上離れる）。腰の移動は C6 と同じ水平を抜いた写しで、両足は頭で構えより約 0.35 後ろにあり、
-			-- 戻りの間に構えの位置へ前へずれる
-			GuardCounter = meshy(200, 1.23, 1.9, nil, { 1.37 }),
+			-- ガードカウンター（#56 の PM判断 2026-10-31 09:24・2026-11-09）の返し。C6 と同じ Punch_Combo_1 の4発目の右の突きだけを流す。
+			-- 3発目の左の突きを引きながら右手を顎の右に構えた所（1.2）から、右手を正面のやや右へ顎の高さで突き出して
+			-- 伸び切り（1.37）、引いて構えに戻り手が止まるまで（1.9）。受けと溜めは BoneCounterRenzoku の列で前に流す
+			GuardCounter = meshy(200, 1.2, 1.9, nil, { 1.37 }),
 			KinkyuKaihi = meshy(384, 0, 1.2), -- 素早く踏み出して回る（向きを変えずに方向へ動くので転がらない）
 			Flinch = meshy(179, 0, 0.8),
 			Down = meshy(190, 0.5, 2.4), -- 蹴られて仰向けに倒れる
@@ -687,7 +676,9 @@ Motions.MeshySources = {
 			},
 			Guard = meshy(138, 0, 3.5),
 			GuardHit = meshy(140, 0.4, 1.1),
-			GuardCounter = meshy(200, 1.23, 1.9, nil, { 1.37 }),
+			-- ガードカウンターの溜めと返し（#56 の PM判断 2026-11-09）。腕を横に開いて後ろへ引き（0〜0.4）、右から前へ払って（0.64）、
+			-- 左へ振り抜いて止まるまで（1.07。2段目と同じ id133）
+			GuardCounter = { clip = 133, from = 0, to = 1.07, strip = "xz", utsu = { 0.64 }, kamae = 0.4 },
 			KinkyuKaihi = meshy(384, 0, 1.2),
 			Flinch = meshy(179, 0, 0.8),
 			Down = meshy(190, 0.5, 2.4),
@@ -714,6 +705,9 @@ Motions.MeshySources = {
 			},
 			Guard = ugoki(1122, 1.2), -- 刀を顔の前で横にして受ける
 			GuardHit = ugoki(1123, 0.6), -- 受けて押し下がる
+			-- ガードカウンターの溜めと返し（#56 の PM判断 2026-11-09）。C1 の脇構えに沈んで溜め（0.3）、踏み留まって一文字に斬り（0.38）、
+			-- 振り抜いて止まるまで（0.93）
+			GuardCounter = { clip = 1111, from = 0, to = 0.93, strip = "xz", utsu = { 0.38 }, kamae = 0.3 },
 			KinkyuKaihi = meshy(157, 0, 1.3), -- 横へ踏み出してかわす
 			Flinch = meshy(178, 0, 0.9),
 			Down = meshy(189, 0.3, 2.2), -- 後ろへ倒れて仰向けになる
@@ -740,7 +734,9 @@ Motions.MeshySources = {
 			},
 			Guard = ugoki(1222, 1.2), -- 幅の広い刃を立てて盾にする
 			GuardHit = ugoki(1223, 0.75), -- 受けて押し下がる
-			GuardCounter = ugoki(1224, 0.4375, { 0.0625 }), -- 立てた刃をそのまま叩き落とす
+			-- ガードカウンターの返し（#56 の PM判断 2026-11-09）。立てた刃を叩き落とす。打つコマは刃が床へ届く所（0.12）。
+			-- 振りかぶりは BoneCounterRenzoku の列で前に流す
+			GuardCounter = ugoki(1224, 0.4375, { 0.12 }),
 			KinkyuKaihi = meshy(157, 0, 1.3), -- 横へ踏み出してかわす
 			Flinch = meshy(178, 0, 0.9),
 			Down = meshy(189, 0.3, 2.2), -- 後ろへ倒れて仰向けになる
@@ -836,7 +832,7 @@ local function boneMotionsOf(sources: BukishuSources): BukishuMotions
 		ChargeKogeki = listOf(sources.ChargeKogeki),
 		Guard = idOf(sources.Guard),
 		GuardHit = idOf(sources.GuardHit),
-		GuardCounter = if sources.GuardCounter then idOf(sources.GuardCounter) else nil,
+		GuardCounter = idOf(sources.GuardCounter),
 		KinkyuKaihi = idOf(sources.KinkyuKaihi),
 		Flinch = idOf(sources.Flinch),
 		Down = idOf(sources.Down),
@@ -1002,6 +998,70 @@ Motions.BoneOugiRenzoku = {
 	},
 } :: { [string]: { RenzokuKoma } }
 
+-- ガードカウンターの区間の列の1区間（BoneCounterRenzoku）。始めと終わりは段階と割合（GuardCounterJikan.tokiOf）で書き、案ごとの
+-- 時間割に合わせる。source に打つコマがある区間は、打つコマが判定の時刻に来る（kamae から打つコマまでは等速で振る）
+type CounterKoma = {
+	source: MeshySource,
+	karaDan: GuardCounterJikan.Dan,
+	kara: number,
+	madeDan: GuardCounterJikan.Dan,
+	made: number,
+	fade: number,
+}
+
+-- 骨の体のガードカウンターの区間の列（武器種ごと。#56 の PM判断 2026-11-09「各々モーション」）。受け→溜め→返し→復帰が読めるよう、
+-- 公開済みのクリップから区間を選んで並べる（新しい公開はない）。どの列も姿と軌道が違い、判定の時刻と無敵は共通。
+-- クリップの中で区切りの姿を選んだ値（手と腰の位置は GLB から読んだ）で、Studio で見て詰める。受けの姿と溜めの姿は専用のクリップが
+-- 無いものは既存の区間の代用（fallback）なので、完成扱いにせず、足りない動作を issue に書く
+do
+	local function koma(
+		source: MeshySource,
+		karaDan: GuardCounterJikan.Dan,
+		kara: number,
+		madeDan: GuardCounterJikan.Dan,
+		made: number,
+		fade: number
+	): CounterKoma
+		return { source = source, karaDan = karaDan, kara = kara, madeDan = madeDan, made = made, fade = fade }
+	end
+	local sources = Motions.MeshySources.Bukishu
+	Motions.BoneCounterRenzoku = {
+		-- 刃。低く受けて、右の鋭い突き返し
+		Shuriken = {
+			-- 受け（id140。構えたまま受け、右手を引き始める）
+			koma(meshy(140, 0.4, 0.6), "Tame", 0, "Tame", 0.35, 0.1),
+			-- 溜め（fallback）。腰を落として左手を前に、右の拳を脇へ引いた低い姿（id127 の頭。C4 の溜めの前）をゆっくり流す。
+			-- 低く受ける専用のクリップは無い
+			koma(meshy(127, 0, 0.15), "Tame", 0.35, "Furi", 0.32, 0.1),
+			-- 返しと復帰。脇の拳を顎の右へ運び、右の突きで伸び切る
+			koma(sources.Shuriken.GuardCounter, "Furi", 0.32, "Owari", 0, 0.08),
+		},
+		-- 酉花。腕を横に開いて前へ払い返す軽やかな動き
+		Doku = {
+			-- 受け（fallback。手裏剣セットと同じ id140。袖で受ける専用のクリップは無い）
+			koma(meshy(140, 0.4, 0.62), "Tame", 0, "Tame", 0.4, 0.1),
+			-- 溜め・返し・復帰。腕を横に開いて後ろへ引き、右から前へ払って振り抜く（id133）
+			koma(sources.Doku.GuardCounter, "Tame", 0.4, "Owari", 0, 0.1),
+		},
+		-- 石舟斎。両手の刀で受け流して一閃
+		Katana = {
+			-- 受け（fallback。受けて押し下がる GuardHit の前半。受け流す専用のクリップは無い）
+			koma(ugoki(1123, 0.3), "Tame", 0, "Tame", 0.4, 0.1),
+			-- 溜め・返し・復帰。脇構えに沈んで溜め、踏み留まって一文字に斬る（C1 と同じ 1111）
+			koma(sources.Katana.GuardCounter, "Tame", 0.4, "Owari", 0, 0.1),
+		},
+		-- 金鬼。大きな刃で受けて担ぎ上げ、重く叩き落とす
+		Zanbato = {
+			-- 受け（幅の広い刃を立てて受けて押し下がる GuardHit の前半）
+			koma(ugoki(1223, 0.3), "Tame", 0, "Tame", 0.4, 0.1),
+			-- 溜めと振りかぶり（fallback）。右の低い所から頭の上へ担ぎ上げ切るまで（3段目の 1203。受けた姿から担ぐ専用のクリップは無い）
+			koma(meshy(1203, 0.18, 0.46), "Tame", 0.4, "Furi", 0.6, 0.1),
+			-- 叩き落としと復帰（専用の 1224）
+			koma(sources.Zanbato.GuardCounter, "Furi", 0.6, "Owari", 0, 0.05),
+		},
+	} :: { [string]: { CounterKoma } }
+end
+
 -- 取得元を並べる順。武器種の項目、奥義、下忍の項目（待機と移動を除く）
 local MESHY_BUKISHU = { "Shuriken", "Katana", "Doku", "Zanbato" }
 local BUKISHU_ITEMS = {
@@ -1053,7 +1113,7 @@ function Motions.forAction(characterId: string, action: string, step: number?, b
 	if not character.bukishu then
 		return 0
 	end
-	local item, itemStep = itemOf(character.bukishu, action, step)
+	local item, itemStep = itemOf(action, step)
 	return Motions.actionOf(character.bukishu, item, itemStep, body)
 end
 
@@ -1123,7 +1183,7 @@ function Motions.sourceForAction(characterId: string, action: string, step: numb
 	if not character.bukishu then
 		return nil
 	end
-	return Motions.sourceOf(character.bukishu, itemOf(character.bukishu, action, step))
+	return Motions.sourceOf(character.bukishu, itemOf(action, step))
 end
 
 -- 骨の体の上忍と首領の型で流すモーションの ID を、重なりなく小さい順に返す（クライアントの読み込みの先回りに使う。#108）
@@ -1189,7 +1249,7 @@ function Motions.actionLabelOf(characterId: string, action: string, step: number
 	if not character.bukishu then
 		return nil
 	end
-	return Motions.labelOf(character.bukishu, itemOf(character.bukishu, action, step))
+	return Motions.labelOf(character.bukishu, itemOf(action, step))
 end
 
 -- 上忍か首領の型が流用する、武器種の行動の項目の名前（窓口の SetMotion の差し替えの鍵。キャラクターごとの型も、差し替えるときは
@@ -1289,19 +1349,46 @@ function Motions.chooseKata(
 	return Motions.contentOf(id, temp), source
 end
 
--- キャラクター characterId の体 body の行動 action を区間の列で流すときの列（BoneOugiRenzoku）。列の無い行動と、窓口の SetMotion で
+-- 武器種 bukishu のガードカウンターの区間の列を、行動の長さ duration の案の時間割で秒に直す（無ければ nil）
+local function counterRenzokuOf(bukishu: string, duration: number?): { RenzokuKoma }?
+	local list = Motions.BoneCounterRenzoku[bukishu]
+	if not list then
+		return nil
+	end
+	local kugiri = GuardCounterJikan.kugiriOf(GuardCounterJikan.anOfDuration(duration))
+	local renzoku: { RenzokuKoma } = {}
+	for index, koma in list do
+		renzoku[index] = {
+			source = koma.source,
+			hajime = GuardCounterJikan.tokiOf(kugiri, koma.karaDan, koma.kara),
+			owari = GuardCounterJikan.tokiOf(kugiri, koma.madeDan, koma.made),
+			utsuAt = if koma.source.utsu then { kugiri.Hantei } else nil,
+			fade = koma.fade,
+		}
+	end
+	return renzoku
+end
+
+-- キャラクター characterId の体 body の行動 action を区間の列で流すときの列（奥義は BoneOugiRenzoku、ガードカウンターは
+-- BoneCounterRenzoku を行動の長さ duration の案に合わせたもの）。列の無い行動と、窓口の SetMotion で
 -- 差し替えた項目は nil（1本の区間で流す。MotionController が使う）
 function Motions.renzokuOf(
 	tests: { [string]: MotionTest }?,
 	characterId: string,
 	action: string,
-	body: Body
+	body: Body,
+	duration: number?
 ): { RenzokuKoma }?
-	if action ~= "Ougi" or body ~= "Bone" then
+	if body ~= "Bone" then
 		return nil
 	end
 	local character = Characters.get(characterId)
-	local list = if character and character.ougi then Motions.BoneOugiRenzoku[character.ougi] else nil
+	local list: { RenzokuKoma }? = nil
+	if action == "Ougi" then
+		list = if character and character.ougi then Motions.BoneOugiRenzoku[character.ougi] else nil
+	elseif action == "GuardCounter" then
+		list = if character and character.bukishu then counterRenzokuOf(character.bukishu, duration) else nil
+	end
 	if not list then
 		return nil
 	end
@@ -1319,6 +1406,23 @@ function Motions.renzokuScaleOf(list: { RenzokuKoma }, duration: number?): numbe
 		return 1
 	end
 	return duration / base
+end
+
+-- 区間の列 list（秒に倍率 scale を掛ける）を、行動を始めてから elapsed 秒たって流し始めるときの予定。終わった区間は入れず（経過の分を
+-- 飛ばす）、流している途中の区間は machi が 0 以下（その分だけ進めた位置から流す）、これからの区間は machi 秒待ってから流す
+export type RenzokuYotei = {
+	item: RenzokuKoma,
+	machi: number,
+}
+
+function Motions.renzokuYoteiOf(list: { RenzokuKoma }, scale: number, elapsed: number): { RenzokuYotei }
+	local yotei: { RenzokuYotei } = {}
+	for _, item in list do
+		if item.owari * scale > elapsed then
+			table.insert(yotei, { item = item, machi = item.hajime * scale - elapsed })
+		end
+	end
+	return yotei
 end
 
 -- キャラクターが体 body（省くと R15）の行動で使うモーションの ID を、重なりなく小さい順に返す（読み込みの先回りに使う）
@@ -1355,7 +1459,7 @@ end
 -- 行動のモーションを流すトラックを、そのモーションの ID で読み込んだトラック loaded から選ぶ。前の行動のトラック previous
 -- （重ねて移りながら止める）でも、まだ止めきっていないトラック（nokotteiru が true。前の前の行動のトラックが重みを残して
 -- 消えかけている間）でもない1本目を返し、無ければ nil（呼び出し側がもう1本読み込む）。同じクリップを使う項目の行動が
--- 続くとき（刀の通常攻撃の1段目と2段目、刀セットのガードカウンターと通常攻撃の1段目、ガードで受け直した硬直）に
+-- 続くとき（刀の通常攻撃の1段目と2段目、ガードで受け直した硬直）に
 -- 1本のトラックのままだと、前の行動の姿から重ねて移れず、次の区間の頭へ跳ぶので、同じ ID の2本を代わる代わる使う。
 -- 間に別のクリップの行動を挟んでも、消えかけのトラックは選ばない（手裏剣セットの C6 の直後にガードから反撃すると、C6 と
 -- 反撃は同じクリップなので、C6 の消えかけの姿が反撃の区間の頭へ跳ぶ。#56）

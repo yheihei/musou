@@ -18,10 +18,11 @@
 --   その体の ID が 0 の行動は流さない。窓口の差し替えも体ごと（骨の体の差し替えは R15 の体では使わない）
 -- - 公開していないクリップの一時 ID（RegisterKeyframeSequence が返す文字列）は、登録したクライアントでしか読めないので、
 --   試すときはクライアントで登録してから、その一時 ID を窓口の SetMotion に渡す（#139。Studio のテストプレイだけ）
--- - 石舟斎の無刀取り（骨の体。#141 #106）は、1本の区間でなく公開済みのクリップの区間の列を、サーバーの時間軸に合わせて順に流す
---   （Motions.renzokuOf。区間は hold で残し、次の区間へ RENZOKU_FADE 秒で移る）。行動が変わるか倒れたら、残りの区間は流さない
+-- - 石舟斎の無刀取り（骨の体。#141 #106）とガードカウンター（骨の体。#56）は、1本の区間でなく公開済みのクリップの区間の列を、
+--   サーバーの時間軸に合わせて順に流す（Motions.renzokuOf。区間は hold で残し、次の区間へ区間の fade か RENZOKU_FADE 秒で移る）。
+--   行動が変わるか倒れたら、残りの区間は流さない。遅れて知ったら、過ぎた区間は流さず、流している区間の途中の位置から流す（Motions.renzokuYoteiOf）
 -- - 読み込んだトラックはモーションの ID ごとに使い回す。同じクリップ（同じ ID）の項目の行動が続くとき（刀の通常攻撃の
---   1段目と2段目、刀セットのガードカウンターの後の1段目、ガードで受け直した硬直）は、同じ ID のもう1本のトラックで流し、
+--   1段目と2段目、ガードで受け直した硬直）は、同じ ID のもう1本のトラックで流し、
 --   前の行動のトラックを重ねて止める（Motions.reusableTrackOf。1本のままだと前の行動の姿から重ねて移れず、次の区間の頭へ跳ぶ）。
 --   間に別のクリップの行動を挟んでも、まだ重みを残して消えかけているトラックは使い回さない（C6 の直後のガードからの反撃。#56）
 -- - 倒れたら、その体のダウン（Down）のモーションを区間のとおり等速で流し、終わりの仰向けの姿で残す。倒れた後の行動の変化では
@@ -115,9 +116,9 @@ local function hitTimesOf(characterId: string, action: string, step: number?, du
 	return if timeline then KogekiYotei.timesOf(timeline) else nil
 end
 
--- 奥義の区間の列 list を順に流す。duration は行動の長さ、elapsed は行動を始めてからの秒（サーバーの時間軸）。過ぎた区間は流さず、
+-- 行動 action の区間の列 list を順に流す。duration は行動の長さ、elapsed は行動を始めてからの秒（サーバーの時間軸）。過ぎた区間は流さず、
 -- 流している区間の途中で知ったら、その分だけ進めた位置から流す
-local function playRenzoku(rig: Rig, list: { Motions.RenzokuKoma }, duration: number?, elapsed: number?)
+local function playRenzoku(rig: Rig, action: string, list: { Motions.RenzokuKoma }, duration: number?, elapsed: number?)
 	local token = rig.renzoku
 	local scale = Motions.renzokuScaleOf(list, duration)
 	local kiten = os.clock() - (elapsed or 0)
@@ -129,9 +130,10 @@ local function playRenzoku(rig: Rig, list: { Motions.RenzokuKoma }, duration: nu
 		if not content then
 			return
 		end
+		local fade = item.fade or RENZOKU_FADE
 		local previous = rig.current
 		if previous then
-			previous:Stop(RENZOKU_FADE)
+			previous:Stop(fade)
 		end
 		local hajime = item.hajime * scale
 		local times: { number }? = nil
@@ -143,25 +145,22 @@ local function playRenzoku(rig: Rig, list: { Motions.RenzokuKoma }, duration: nu
 			times = kokomade
 		end
 		local track = trackOf(rig, content, previous)
-		track.Priority = PRIORITIES[Motions.priorityOf("Ougi")]
+		track.Priority = PRIORITIES[Motions.priorityOf(action)]
 		MotionPlayer.play(track, {
 			source = item.source,
 			duration = (item.owari - item.hajime) * scale,
-			fade = RENZOKU_FADE,
+			fade = fade,
 			hold = true,
 			elapsed = math.max(os.clock() - kiten - hajime, 0),
 			times = times,
 		})
 		rig.current = track
 	end
-	for _, item in list do
-		local machi = item.hajime * scale - (os.clock() - kiten)
-		if item.owari * scale > os.clock() - kiten then
-			if machi <= 0 then
-				koma(item)
-			else
-				task.delay(machi, koma, item)
-			end
+	for _, yotei in Motions.renzokuYoteiOf(list, scale, os.clock() - kiten) do
+		if yotei.machi <= 0 then
+			koma(yotei.item)
+		else
+			task.delay(yotei.machi, koma, yotei.item)
 		end
 	end
 end
@@ -186,10 +185,10 @@ local function play(rig: Rig)
 	if type(action) == "string" then
 		local characterId = characterIdOf(character)
 		local body = Appearance.motionBodyOf(character)
-		local renzoku = Motions.renzokuOf(MotionPlayer.tests(), characterId, action, body)
+		local renzoku = Motions.renzokuOf(MotionPlayer.tests(), characterId, action, body, duration)
 		if renzoku then
 			rig.current = previous
-			playRenzoku(rig, renzoku, duration, elapsed)
+			playRenzoku(rig, action, renzoku, duration, elapsed)
 			return
 		end
 		content, source = Motions.chooseAction(MotionPlayer.tests(), characterId, action, step, body)

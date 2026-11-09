@@ -22,7 +22,10 @@
 --   正面のガードの成功（DamageService が guardSeiko で知らせる）の先行 Senko 秒・後 Ato 秒に押したら、今の行動とガードで受けた
 --   硬直を捨てて反撃（GuardCounter。中身は CombatService が register で登録する）を始める。外れたらガードのまま。
 --   反撃が終わったときにガードを押したままならガードに戻る。ガードを離した後のチャージ攻撃は今までどおり C1〜C6。
---   試行とガードの成功の結果は、プレイヤーごとに新しいものから COUNTER_LOG_MAX 件を覚える（guardCounterOf。窓口の DumpGuardCounter）
+--   試行とガードの成功の結果は、プレイヤーごとに新しいものから COUNTER_LOG_MAX 件を覚える（guardCounterOf。窓口の DumpGuardCounter）。
+--   反撃の案（約1秒か短縮か）は workspace の Attribute の GuardCounterAn で選ぶ（窓口の SetGuardCounterAn。#56 の PM判断 2026-11-09）。
+--   戦闘の行動を受け付けない間（イベントシーン・決着・リザルト・ロビーと待機中の人）に入ったら、反撃は最後まで進めずに打ち切る
+--   （無敵と未発生の判定を残さない。#56 の PM判断 2026-11-09）
 -- - 緊急回避はガードの最中だけ出せ、入れた方向へサーバーの拘束で動かす。続けて出すほど後隙が伸びる
 --   （計算は ReplicatedStorage.Shared.KinkyuKaihi）。出したときにプレイヤーの位置で効果音（KinkyuKaihi）を鳴らす。
 --   ガードを押したまま、ガードで受けた硬直の間に届いた緊急回避は先行入力にし、硬直が明けてガードへ戻った後に1回だけ出す
@@ -86,6 +89,7 @@ local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local GuardCounter = require(ReplicatedStorage.Shared.GuardCounter)
+local GuardCounterJikan = require(ReplicatedStorage.Shared.GuardCounterJikan)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local KinkyuKaihi = require(ReplicatedStorage.Shared.KinkyuKaihi)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
@@ -262,6 +266,17 @@ function ActionService.current(player: Player): (string?, number)
 		return nil, 0
 	end
 	return machine.action, machine.startedAt
+end
+
+-- 今の行動のタイムライン。待機なら nil
+function ActionService.timelineOf(player: Player): ActionState.Timeline?
+	local machine = machines[player]
+	return if machine and machine.action ~= nil then machine.timeline else nil
+end
+
+-- 今選んでいるガードカウンターの案（workspace の Attribute の GuardCounterAn。無ければ既定）
+function ActionService.counterAn(): GuardCounterJikan.An
+	return GuardCounterJikan.anOf(workspace:GetAttribute(GuardCounterJikan.AN_ATTRIBUTE))
 end
 
 -- 最後に受け取った攻撃・チャージ攻撃の入力に添えた水平の方向（長さ1）。方向を入れずに押したら nil（#99）
@@ -502,7 +517,8 @@ local function pressCounter(player: Player)
 	local t = ActionService.now()
 	local machine = machines[player]
 	local action = if machine then machine.action else nil
-	local state, result = GuardCounter.press(counterOf(player), t, GuardCounter.isKamae(action), Config.GuardCounter)
+	local params = GuardCounterJikan.paramsOf(ActionService.counterAn())
+	local state, result = GuardCounter.press(counterOf(player), t, GuardCounter.isKamae(action), params)
 	counters[player] = state
 	logCounter(player, { kind = "Press", result = result, at = t, action = action })
 	if result == "Hatsudo" then
@@ -518,7 +534,8 @@ function ActionService.guardSeiko(player: Player): boolean
 	end
 	local t = ActionService.now()
 	local action = ActionService.current(player)
-	local state, result = GuardCounter.guard(counterOf(player), t, Config.GuardCounter)
+	local state, result =
+		GuardCounter.guard(counterOf(player), t, GuardCounterJikan.paramsOf(ActionService.counterAn()))
 	counters[player] = state
 	logCounter(player, { kind = "Guard", result = result, at = t, action = action })
 	if result == "Hatsudo" then
@@ -570,6 +587,15 @@ local function hannoOwari(player: Player, action: string, hajime: number, made: 
 	next.timeline = kaeta
 	machines[player] = next
 	return made
+end
+
+-- 戦闘の行動を受け付けない間に入ったガードカウンターを打ち切って、待機に戻す。無敵と未発生の判定は行動と一緒に無くなる
+local function counterWoUchikiru(player: Player): ActionState.State
+	local machine = ActionState.new()
+	machines[player] = machine
+	publish(player, nil, nil, ActionService.now())
+	applyLock(player, nil)
+	return machine
 end
 
 -- 被弾の反応の行動を、今の行動と先行入力を捨てて始める。ガードを押したまま正面で受け直した（ガードかガードで受けた硬直の
@@ -1215,6 +1241,9 @@ function ActionService.start()
 	RunService.Heartbeat:Connect(function()
 		local inScene = PartyService.getPhase() == "EventScene"
 		for player, machine in machines do
+			if GuardCounterJikan.uchikiru(machine.action, acceptsBattleInput(player)) then
+				machine = counterWoUchikiru(player)
+			end
 			local buffered = machine.buffered
 			if buffered ~= nil and not acceptsBattleInput(player) then
 				local dropped = ActionState.discard(machine, buffered)

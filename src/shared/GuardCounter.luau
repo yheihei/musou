@@ -11,8 +11,9 @@
 --   ガードできない攻撃・無敵で受けなかった攻撃は成功にしない（呼び出し側が guard を呼ばない）
 -- - 押下1回が試行1回。前の押下から Renda 秒の中の押し直しは試行にせず、待っている試行の窓も延ばさない。
 --   試行にしなかった押下からも数え直すので、連打を続ける間は次の試行にならない
--- - 成功したガードと先行の試行は、反撃を出したら使い切る。反撃を出してから Kankaku 秒は次の反撃を出さない
---   （続けて受けても反撃を重ねない）。外れた試行は何も起こさず、無敵も与えない（ガードは続く）
+-- - 成功したガードと先行の試行は、反撃を出したら使い切る。反撃を出してから Kankaku 秒（技の全体の秒 + Saihatsudo 秒。
+--   GuardCounterJikan.paramsOf。#56 の PM判断 2026-11-09）は次の反撃を出さない。その間の押下とガードの成功は覚えないので、
+--   次の反撃には間の明けた後の新しい押下と新しいガードの成功が要る。外れた試行は何も起こさず、無敵も与えない（ガードは続く）
 -- - ガードを離したら、待っている試行とガードの成功を捨てる（release）
 -- - 上忍と首領を反撃で吹き飛ばしてから JoninKankaku 秒の中と、上忍と首領が飛んでいる・倒れている・起き上がる間の反撃は、
 --   ダメージだけにして反応を延ばさない（複数のプレイヤーの交互の反撃で拘束し続けない。joninHanno）。下忍はいつも吹き飛ばす
@@ -51,8 +52,9 @@ export type State = {
 -- Renda は前の押下から近すぎて試行にしない、Kankaku は反撃を出してから間が無いので試行にしない
 export type PressResult = "Hatsudo" | "Machi" | "Renda" | "Kankaku"
 
--- ガードの成功の結果。Hatsudo は待っていた先行の試行で反撃を出す、Kiroku は後の入力のために覚える
-export type GuardResult = "Hatsudo" | "Kiroku"
+-- ガードの成功の結果。Hatsudo は待っていた先行の試行で反撃を出す、Kiroku は後の入力のために覚える、
+-- Kankaku は反撃を出してから間が無いので覚えない
+export type GuardResult = "Hatsudo" | "Kiroku" | "Kankaku"
 
 -- 後の入力ですぐに反撃を出せる行動（ガードと、ガードで受けた硬直）
 local KAMAE: { [string]: boolean } = {
@@ -116,8 +118,14 @@ end
 -- 次の状態と結果を返す。引数の状態は書き換えない
 function GuardCounter.guard(state: State, now: number, params: Params): (State, GuardResult)
 	local next = table.clone(state)
+	if inKankaku(state, now, params) then
+		-- 反撃の間隔の中のガードは、次の反撃の材料にしない
+		next.machiAt = nil
+		next.guardAt = nil
+		return next, "Kankaku"
+	end
 	local machiAt = state.machiAt
-	if machiAt ~= nil and now - machiAt <= params.Senko + EPSILON and not inKankaku(state, now, params) then
+	if machiAt ~= nil and now - machiAt <= params.Senko + EPSILON then
 		next.machiAt = nil
 		next.guardAt = nil
 		next.hatsudoAt = now
