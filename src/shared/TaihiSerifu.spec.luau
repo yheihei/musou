@@ -225,6 +225,33 @@ test(
 )
 
 test(
+	"門前→アウン最終離脱→討ち取り→アトザ到着の 7 本は 1 本も落ちず、最終離脱と討ち取りを先に出す（#184）",
+	function()
+		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string }>
+		local generation = (TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B41"))) :: number
+		-- 1 本目は届いてすぐ出し始めるので、順番待ちには残らない
+		local deteiru = Serifu.nextOf(queue, generation) :: { speaker: string, id: string }
+		expect(deteiru.id).toBe("Iga1B41")
+		local todoku = {
+			{ "Aun", "Iga1B42" },
+			{ "Aun", "Iga1B12" },
+			{ "Jin", "Uchitori" },
+			{ "Atoza", "Iga1B33" },
+			{ "Atoza", "Iga1B34" },
+			{ "Hayate", "Iga1B35" },
+		}
+		for _, line in todoku do
+			expect(Serifu.textOf(line[2]) ~= nil).toBe(true)
+			local _, removed = TaihiSerifu.ireru(queue, gyo(line[1], line[2]))
+			expect(removed).toBe(0)
+		end
+		expect(idsOf(queue.items)).toEqual({ "Iga1B12", "Uchitori", "Iga1B42", "Iga1B33", "Iga1B34", "Iga1B35" })
+		expect(Serifu.discard(queue)).toBe(6)
+		expect(#queue.items).toBe(0)
+	end
+)
+
+test(
 	"最終離脱と討ち取りは、先に待っている最終離脱と討ち取りの後ろ・一般の台詞の前に並ぶ（#125 の PM判断 11/05 22:59）",
 	function()
 		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string }>
