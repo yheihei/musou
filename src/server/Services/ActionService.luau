@@ -355,9 +355,13 @@ local function applyLock(player: Player, action: string?)
 	end
 	local lock = if action then LOCKS[action] else nil
 	-- 決着の演出の間は歩きも跳びもしない（#126。演出を抜けたら ActionService.atenaoshi で戻す）
-	local ketchaku = PartyService.getPhase() == "Ketchaku"
-	humanoid.WalkSpeed = if ketchaku or (lock and lock.walk) then 0 else PlayerService.getStats(player).WalkSpeed
-	humanoid.JumpHeight = if ketchaku or (lock and lock.jump) then 0 else Config.Jump.Height
+	local phase = PartyService.getPhase()
+	local ketchaku = phase == "Ketchaku"
+	-- イベントシーンの間は歩きと跳びの値を書かない。クライアントが 0 にして止めているので、書くと凍結が解けて歩ける（#56 #130）
+	if phase ~= "EventScene" then
+		humanoid.WalkSpeed = if ketchaku or (lock and lock.walk) then 0 else PlayerService.getStats(player).WalkSpeed
+		humanoid.JumpHeight = if ketchaku or (lock and lock.jump) then 0 else Config.Jump.Height
+	end
 	humanoid.AutoRotate = not (lock and lock.turn)
 end
 

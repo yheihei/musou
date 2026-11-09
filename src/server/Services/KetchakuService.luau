@@ -61,9 +61,9 @@ end
 function KetchakuService.start()
 	remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("KetchakuEnshutsu") :: RemoteEvent
 	StageService.ketchaku:Connect(onKetchaku)
-	-- 演出を抜けたら、止めていた歩きと跳びを戻す
+	-- 演出を抜けたら、止めていた歩きと跳びを戻す（EndScene の間はクライアントの凍結を上書きしない。#130）
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
-		if next == "EndScene" or next == "Lobby" then
+		if next == "Result" or next == "Lobby" then
 			for _, member in Players:GetPlayers() do
 				ActionService.atenaoshi(member)
 			end
