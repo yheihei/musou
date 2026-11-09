@@ -4,7 +4,7 @@
 -- Roblox の API は使わない。流すのは StageService（時間）と KetchakuService（止める・送る）と KetchakuController（表示と音）。
 --
 -- - 勝利の表示は「<自軍>軍勝利！」。敗北は実際の原因を大きく出し、その下に「<敵軍>軍勝利」を添える
--- - 「<名前>戦死！」は当人の死亡が敗北を成立させたとき（ソロで倒れた本人、討たれた味方の首領）だけ。
+-- - 「<名前>戦死！」はソロで倒れた本人だけ。味方の首領の撃破は戦闘離脱で死亡ではないので「<名前>敗走！」（#184 の PM判断 2026-11-10）。
 --   多人の一時退避は Shohai が敗北にしないので、ここへは来ない
 -- - 締め台詞の無い首領（試験用の仮の首領）は台詞を飛ばし、短い間だけ置く。音が鳴らなくても時間はサーバーが進める
 -- - 秒数は Config.luau の Ketchaku 節
@@ -56,17 +56,17 @@ local function gunName(clan: Characters.ClanId): string
 	return `{Characters.clanNames[clan]}軍`
 end
 
-local function senshi(characterId: string?, fallback: string): string
+local function namaeTsuki(characterId: string?, gobi: string, fallback: string): string
 	local character = if characterId then Characters.get(characterId) else nil
-	return if character then `{character.displayName}戦死！` else fallback
+	return if character then `{character.displayName}{gobi}` else fallback
 end
 
 -- 敗北の原因の表示。soloCharacterId はソロで倒れた本人のキャラクター ID
 local function haibokuTitle(stage: Stage, reason: RemoteSchema.ResultReason, soloCharacterId: string?): string
 	if reason == "SoloShibo" then
-		return senshi(soloCharacterId, "力尽きた！")
+		return namaeTsuki(soloCharacterId, "戦死！", "力尽きた！")
 	elseif reason == "MikatagunShuryoGekiha" then
-		return senshi(stage.shuryo.mikatagun, "首領戦死！")
+		return namaeTsuki(stage.shuryo.mikatagun, "敗走！", "首領敗走！")
 	elseif reason == "MikatagunHonjinKanraku" then
 		return "本陣陥落！"
 	elseif reason == "HeiryokuZero" then

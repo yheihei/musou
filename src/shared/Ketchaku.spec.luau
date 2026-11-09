@@ -36,7 +36,7 @@ test(
 test("敗北は原因ごとの表示で、敵軍の勝利を添える", function()
 	local expected = {
 		MikatagunHonjinKanraku = "本陣陥落！",
-		MikatagunShuryoGekiha = "ハヤテ戦死！",
+		MikatagunShuryoGekiha = "ハヤテ敗走！",
 		HeiryokuZero = "兵力尽きる！",
 		TimeUp = "時間切れ！",
 	} :: { [RemoteSchema.ResultReason]: string }
@@ -50,7 +50,13 @@ end)
 test("戦死はソロで倒れた本人の名前。分からなければ死亡と断定しない文", function()
 	expect(Ketchaku.planOf(iga1, false, "SoloShibo", "Jin").title).toBe("刃戦死！")
 	expect(Ketchaku.planOf(iga1, false, "SoloShibo").title).toBe("力尽きた！")
-	expect(Ketchaku.planOf(kari, false, "MikatagunShuryoGekiha").title).toBe("首領戦死！")
+end)
+
+test("味方の首領の撃破は死亡と断定せず、本陣の陥落と分ける", function()
+	local gekiha = Ketchaku.planOf(iga1, false, "MikatagunShuryoGekiha").title
+	expect(gekiha:find("戦死", 1, true)).toBe(nil)
+	expect(gekiha == Ketchaku.planOf(iga1, false, "MikatagunHonjinKanraku").title).toBe(false)
+	expect(Ketchaku.planOf(kari, false, "MikatagunShuryoGekiha").title).toBe("首領敗走！")
 end)
 
 test("締め台詞の無い首領は台詞を飛ばし、短い間だけ置く", function()
