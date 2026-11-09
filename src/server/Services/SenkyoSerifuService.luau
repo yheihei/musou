@@ -538,6 +538,9 @@ function SenkyoSerifuService.start()
 		end
 	end)
 	JoninService.defeated:Connect(onDefeated)
+	TochakuService.tochaku:Connect(function(id: string)
+		handle({ kikkake = "Tochaku", jonin = id })
+	end)
 	JoninService.kotaiChanged:Connect(function(id: string, present: boolean)
 		if present then
 			handle({ kikkake = "Shutsugen", jonin = id })
