@@ -246,6 +246,19 @@ export type GuardCounterTanshukuDef = {
 	CancelFrom: number,
 }
 
+-- C4 参考案の演出（#56 の PM判断 2026-11-10。決め方は GuardCounterEnshutsu.luau）。Wariai は効果を収める円の半径の割合、OtoMae は
+-- 返しの音を判定の時刻の何秒前に鳴らすか、MeichuOnryo は命中の締めの音の音量。武器種ごとに、Koka はサーバーが判定の時刻に前へ出す
+-- 効果（判定の見た目と同じ名前。無ければ出さない）、MeichuOto は最初に当てた1体で鳴らす音（Sounds の名前。無ければ鳴らさない）、
+-- Ko は返しの弧の決め方
+export type GuardCounterC4Def = {
+	Wariai: number,
+	OtoMae: number,
+	MeichuOnryo: number,
+	Koka: { [string]: Mitame },
+	MeichuOto: { [string]: string },
+	Ko: { [string]: { FurinukiKoDef } },
+}
+
 export type GuardCounterSection = {
 	Senko: number,
 	Ato: number,
@@ -256,6 +269,7 @@ export type GuardCounterSection = {
 	Furidashi: number,
 	Timeline: ActionTimeline,
 	Tanshuku: GuardCounterTanshukuDef,
+	C4: GuardCounterC4Def,
 }
 
 export type KinkyuKaihiSection = {
@@ -3677,6 +3691,67 @@ local Config: Config = {
 			Active = 0.1,
 			Recovery = 0.25,
 			CancelFrom = 0.95,
+		},
+		-- C4 参考案の演出（#56 の PM判断 2026-11-10。本人「C4の動きと効果を出したら丁度いい」「効果音もちょっと欲しい」）。現行（Genko）と
+		-- 窓口の SetGuardCounterEnshutsu で比べる（時間の案とは別の軸。既定は C4）。判定・威力・無敵・時間は変えず、動き（Motions の
+		-- BoneCounterRenzokuC4）・弧・効果・音だけを替える。C4 は全周の判定だが、反撃は前の扇だけなので、効果は扇に内接する円
+		-- （GuardCounterEnshutsu.naisetsuOf）の Wariai 倍の中に出し、後ろと横へ広げない（自分の体も煙で隠さない）。
+		-- 値は見た目と音の仮の値で、画面と音で確かめていない
+		C4 = {
+			Wariai = 0.9,
+			-- 返しの音（武器種のチャージ攻撃の音）を判定の時刻の何秒前に鳴らすか（Sound 節の FuriMae のある武器種はそちら）
+			OtoMae = 0.1,
+			MeichuOnryo = 0.7,
+			-- 刃は煙玉の炸裂、酉花は毒の煙、金鬼は地面の衝撃の輪。石舟斎は斬撃の弧だけ
+			Koka = { Shuriken = "Kemuri", Doku = "Kemuri", Zanbato = "Shogeki" },
+			-- 最初に当てた1体で鳴らす低い打撃（空振りでは鳴らさない）。金鬼は命中の音が同じ素材なので重ねない
+			MeichuOto = { Shuriken = "ZanbatoHit", Doku = "ZanbatoHit", Katana = "ZanbatoHit" },
+			Ko = {
+				-- 刃。頭の上から前の地面へ煙玉を叩きつける縦の弧（id127）
+				Shuriken = {
+					{
+						Hit = 1,
+						Men = "Tate",
+						Ugoki = "Harai",
+						Kara = 65,
+						Made = -15,
+						Takasa = -0.5,
+						Kaeshi = true,
+						Hade = { Mawashi = -20 },
+					},
+				},
+				-- 酉花。頭の上から前の足もとへ投げつける縦の弧（id393）。刃と逆へ面を回す
+				Doku = {
+					{
+						Hit = 1,
+						Men = "Tate",
+						Ugoki = "Harai",
+						Kara = 65,
+						Made = -15,
+						Takasa = -0.5,
+						Kaeshi = true,
+						Hade = { Mawashi = 25 },
+					},
+				},
+				-- 石舟斎。低い回転斬りが前を右から左へ通る所だけの水平の払い（1114）
+				Katana = {
+					{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Takasa = 0, Kaeshi = true },
+				},
+				-- 金鬼。重い一周斬りが前を右から左へ通る所だけの太い払い（1214）
+				Zanbato = {
+					{
+						Hit = 1,
+						Men = "Yoko",
+						Ugoki = "Harai",
+						Kara = 90,
+						Made = -90,
+						Katamuki = -8,
+						Takasa = 0.2,
+						Kaeshi = true,
+						Futosa = 1.5,
+					},
+				},
+			},
 		},
 	},
 

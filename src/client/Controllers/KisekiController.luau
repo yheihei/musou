@@ -57,6 +57,7 @@ local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Furinuki = require(ReplicatedStorage.Shared.Furinuki)
+local GuardCounterEnshutsu = require(ReplicatedStorage.Shared.GuardCounterEnshutsu)
 local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 
@@ -831,7 +832,9 @@ local function yominaosu(rig: Rig)
 	rig.startedAt = startedAt
 	rig.dashita = false
 	rig.hade = hade
-	rig.furinuki = Furinuki.of(characterId, action, step, numberAttribute(character, "ActionDuration"), hade)
+	-- ガードカウンターの演出の案（#56。窓口の SetGuardCounterEnshutsu）も行動の始めに読む
+	local enshutsu = GuardCounterEnshutsu.of(workspace:GetAttribute(GuardCounterEnshutsu.ATTRIBUTE))
+	rig.furinuki = Furinuki.of(characterId, action, step, numberAttribute(character, "ActionDuration"), hade, enshutsu)
 	rig.koZumi = {}
 	rig.auraTeashi = yotei.teashi
 	rig.waza = waza

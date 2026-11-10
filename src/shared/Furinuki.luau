@@ -32,6 +32,7 @@ local ActionState = require("./ActionState")
 local Characters = require("./Characters")
 local Config = require("./Config")
 local GuardCounter = require("./GuardCounter")
+local GuardCounterEnshutsu = require("./GuardCounterEnshutsu")
 local HitShape = require("./HitShape")
 local KogekiYotei = require("./KogekiYotei")
 
@@ -566,8 +567,19 @@ function Furinuki.ukeOf(mado: UkeMado, keika: number): (number, number, number, 
 end
 
 -- 武器種 bukishu の行動 action（段 step）の弧の決め方。決めていない技なら nil
--- （ガードカウンターは段 GuardCounter.STEP で引く）
-function Furinuki.defsOf(bukishu: string?, action: string, step: number?): { Config.FurinukiKoDef }?
+-- （ガードカウンターは段 GuardCounter.STEP で引く。演出の案 enshutsu が C4 参考案なら、その案の返しの弧。省くと現行）
+function Furinuki.defsOf(
+	bukishu: string?,
+	action: string,
+	step: number?,
+	enshutsu: GuardCounterEnshutsu.Enshutsu?
+): { Config.FurinukiKoDef }?
+	if action == GuardCounter.ACTION then
+		local kae = GuardCounterEnshutsu.koDefsOf(bukishu or "Shuriken", enshutsu)
+		if kae then
+			return kae
+		end
+	end
 	local set = Config.Furinuki.Waza[bukishu or "Shuriken"]
 	local list = set and set[action]
 	local dan = GuardCounter.stepOf(action, step)
@@ -668,13 +680,20 @@ function Furinuki.yoteiOf(
 end
 
 -- キャラクター characterId の今の行動（Attribute の Action・ActionStep・ActionDuration）の弧と手元の光。出さない技なら nil。
--- hade が真なら派手な見た目の予定
-function Furinuki.of(characterId: string, action: string, step: number?, duration: number?, hade: boolean?): Yotei?
+-- hade が真なら派手な見た目の予定。enshutsu はガードカウンターの演出の案（省くと現行）
+function Furinuki.of(
+	characterId: string,
+	action: string,
+	step: number?,
+	duration: number?,
+	hade: boolean?,
+	enshutsu: GuardCounterEnshutsu.Enshutsu?
+): Yotei?
 	local character = Characters.get(characterId)
 	if not character then
 		return nil
 	end
-	local defs = Furinuki.defsOf(character.bukishu, action, step)
+	local defs = Furinuki.defsOf(character.bukishu, action, step, enshutsu)
 	local base = KogekiYotei.timelineOf(characterId, action, step, duration)
 	if not defs or not base then
 		return nil

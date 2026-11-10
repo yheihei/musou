@@ -1257,6 +1257,55 @@ local SNAPSHOT = {
 			Recovery = 0.25,
 			CancelFrom = 0.95,
 		},
+		C4 = {
+			Wariai = 0.9,
+			OtoMae = 0.1,
+			MeichuOnryo = 0.7,
+			Koka = { Shuriken = "Kemuri", Doku = "Kemuri", Zanbato = "Shogeki" },
+			MeichuOto = { Shuriken = "ZanbatoHit", Doku = "ZanbatoHit", Katana = "ZanbatoHit" },
+			Ko = {
+				Shuriken = {
+					{
+						Hit = 1,
+						Men = "Tate",
+						Ugoki = "Harai",
+						Kara = 65,
+						Made = -15,
+						Takasa = -0.5,
+						Kaeshi = true,
+						Hade = { Mawashi = -20 },
+					},
+				},
+				Doku = {
+					{
+						Hit = 1,
+						Men = "Tate",
+						Ugoki = "Harai",
+						Kara = 65,
+						Made = -15,
+						Takasa = -0.5,
+						Kaeshi = true,
+						Hade = { Mawashi = 25 },
+					},
+				},
+				Katana = {
+					{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Takasa = 0, Kaeshi = true },
+				},
+				Zanbato = {
+					{
+						Hit = 1,
+						Men = "Yoko",
+						Ugoki = "Harai",
+						Kara = 90,
+						Made = -90,
+						Katamuki = -8,
+						Takasa = 0.2,
+						Kaeshi = true,
+						Futosa = 1.5,
+					},
+				},
+			},
+		},
 	},
 	KinkyuKaihi = {
 		Distance = 14,

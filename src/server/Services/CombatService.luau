@@ -78,6 +78,7 @@ local Characters = require(ReplicatedStorage.Shared.Characters)
 local Combo = require(ReplicatedStorage.Shared.Combo)
 local Config = require(ReplicatedStorage.Shared.Config)
 local GuardCounter = require(ReplicatedStorage.Shared.GuardCounter)
+local GuardCounterEnshutsu = require(ReplicatedStorage.Shared.GuardCounterEnshutsu)
 local GuardCounterJikan = require(ReplicatedStorage.Shared.GuardCounterJikan)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hibana = require(ReplicatedStorage.Shared.Hibana)
@@ -127,8 +128,8 @@ type Style = {
 	draw: Draw,
 	gauge: boolean,
 	sound: string?,
-	-- 判定を出すときに呼ぶ（t は行動を始めた時刻）
-	onHantei: ((player: Player, t: number) -> ())?,
+	-- 判定を出すときに呼ぶ（t は行動を始めた時刻、root は判定を出す体）
+	onHantei: ((player: Player, t: number, root: BasePart) -> ())?,
 	onHit: OnHit?,
 	saigoShime: boolean?,
 	joninHanno: ((player: Player, id: string, reaction: Config.Reaction) -> Config.Reaction)?,
@@ -210,17 +211,55 @@ local counterFukitobashi: { [string]: number } = {}
 
 -- ガードカウンターの最後の1回の結果（窓口の DumpGuardCounter）。at は始めた時刻（os.clock）、hajime は行動を始めた時刻
 -- （ActionService.now）、an は案、ateta は当てた数、hantei は判定を出した時刻の行動の開始からの秒（出していなければ nil）、
--- oto は成功の音を鳴らした回数、jonin は当てた上忍と首領ごとの反応（Knockback か、反応を延ばさずダメージだけにした None）
+-- oto は成功の音を鳴らした回数、jonin は当てた上忍と首領ごとの反応（Knockback か、反応を延ばさずダメージだけにした None）。
+-- enshutsu は演出の案（#56 の PM判断 2026-11-10。GuardCounterEnshutsu）で、furiOto は返しの音、meichuOto は命中の締めの音を
+-- 鳴らした回数、koka は判定の時刻に前へ出した効果（出していなければ nil）
 type CounterKekka = {
 	at: number,
 	hajime: number,
 	an: string,
+	enshutsu: GuardCounterEnshutsu.Enshutsu,
 	ateta: number,
 	hantei: number?,
 	oto: number,
+	furiOto: number,
+	meichuOto: number,
+	koka: string?,
 	jonin: { [string]: Config.Reaction },
 }
 local counterKekka: { [Player]: CounterKekka } = {}
+
+-- 使うキャラクターの武器種の名前（下の bukishuNameOf と同じ。ガードカウンターの見せ方が先に使う）
+local function counterBukishuOf(player: Player): string
+	local character = Characters.get(PlayerService.getCharacterId(player))
+	return character and character.bukishu or "Shuriken"
+end
+
+-- C4 参考案の効果（#56 の PM判断 2026-11-10）を、判定を出す体 root の前に出す。武器種ごとの煙玉の炸裂か地面の衝撃の輪を、判定の扇に
+-- 内接する円の中に出し（GuardCounterEnshutsu.kokaEnOf）、後ろと横へ広げない。現行の案と、効果の無い武器種は何も出さない
+local function counterKoka(player: Player, root: BasePart, kekka: CounterKekka)
+	local bukishu = counterBukishuOf(player)
+	local koka = GuardCounterEnshutsu.kokaOf(bukishu, kekka.enshutsu)
+	local def = Config.GuardCounter.Timeline.Hits[1].Shape
+	if not koka or def.Kind ~= "Sector" then
+		return
+	end
+	local oku, hankei = GuardCounterEnshutsu.kokaEnOf(def.Radius or 0, def.Angle or 0)
+	if hankei <= 0 then
+		return
+	end
+	local look = root.CFrame.LookVector
+	local mae = Vector3.new(look.X, 0, look.Z)
+	if mae.Magnitude < 1e-3 then
+		return
+	end
+	mae = mae.Unit
+	local shape = HitShape.fromDef({ Kind = "Sphere", Radius = hankei }, Config.Hitbox.Height)
+	local origin: HitShape.Origin = { position = root.Position + mae * oku, look = mae }
+	if Vfx.mitame(koka, shape, origin, bukishu == "Doku") then
+		kekka.koka = koka
+	end
+end
 
 -- ガードカウンターの技の見せ方。手足を動かすモーションの無い体には扇の仮エフェクトに短い斬撃を重ね（ある体は判定の見た目
 -- Kiseki でクライアントが描く）、上忍と首領には反応を延ばさない決まりを当てる
@@ -231,16 +270,23 @@ local GUARD_COUNTER: Style = {
 	end,
 	gauge = true,
 	kogeki = GuardCounter.ACTION,
-	onHantei = function(player: Player, t: number)
+	onHantei = function(player: Player, t: number, root: BasePart)
 		local kekka = counterKekka[player]
 		if kekka and kekka.hajime == t then
 			kekka.hantei = ActionService.now() - t
+			counterKoka(player, root, kekka)
 		end
 	end,
-	onHit = function(player: Player, _model: Model)
+	onHit = function(player: Player, model: Model)
 		local kekka = counterKekka[player]
 		if kekka then
 			kekka.ateta += 1
+			-- 命中の締めの音は、実際に当てた最初の1体でだけ鳴らす（空振りでは鳴らさない）
+			local name = GuardCounterEnshutsu.meichuOtoOf(counterBukishuOf(player), kekka.enshutsu, kekka.ateta)
+			if name then
+				SoundPlayer.playAt(name, model:GetPivot().Position, Config.GuardCounter.C4.MeichuOnryo)
+				kekka.meichuOto += 1
+			end
 		end
 	end,
 	joninHanno = function(player: Player, id: string, reaction: Config.Reaction): Config.Reaction
@@ -627,7 +673,7 @@ local function perform(
 			if startedAt == t and current then
 				local onHantei = style.onHantei
 				if onHantei then
-					onHantei(player, t)
+					onHantei(player, t, current)
 				end
 				local look = if steer then hitLookOf(current, steer) else nil
 				local shime = HibanaHade.isShime(scheduled.at, shimeAt)
@@ -738,19 +784,39 @@ local function registerActions()
 		end,
 		begin = function(player, t, timeline)
 			combos[player] = Combo.new()
+			local enshutsu = GuardCounterEnshutsu.of(workspace:GetAttribute(GuardCounterEnshutsu.ATTRIBUTE))
 			counterKekka[player] = {
 				at = os.clock(),
 				hajime = t,
 				an = GuardCounterJikan.anOfDuration(ActionState.duration(timeline)),
+				enshutsu = enshutsu,
 				ateta = 0,
 				hantei = nil,
 				oto = 0,
+				furiOto = 0,
+				meichuOto = 0,
+				koka = nil,
 				jonin = {},
 			}
 			local root = getRoot(player)
 			if root then
 				SoundPlayer.playAt("GuardCounterSeiko", root)
 				counterKekka[player].oto += 1
+			end
+			-- C4 参考案の返しの音（武器種のチャージ攻撃の音）を、判定の時刻の少し前に鳴らす。行動が変わっていたら鳴らさない
+			-- （奥義の割り込み・死亡・イベントで音を残さない）
+			local bukishu = bukishuNameOf(player)
+			local machi = GuardCounterEnshutsu.furiOtoMachiOf(enshutsu, timeline.Startup, Config.Sound.FuriMae[bukishu])
+			if machi then
+				task.delay(machi, function()
+					local _, startedAt = ActionService.current(player)
+					local current = getRoot(player)
+					local kekka = counterKekka[player]
+					if startedAt == t and current and kekka and kekka.hajime == t then
+						SoundPlayer.playAt(Sounds.bukishuOtoOf(bukishu, "ChargeKogeki"), current)
+						kekka.furiOto += 1
+					end
+				end)
 			end
 			perform(player, t, timeline, GUARD_COUNTER, ActionService.GuardCounter)
 			return nil
@@ -961,7 +1027,8 @@ function CombatService.start()
 			.. "result は Hatsudo（反撃を出した）・Machi（先行の試行として待つ）・Renda（前の押下に近すぎて試行にしない）・"
 			.. "Kankaku（反撃の後の間隔の中）・Kiroku（後の入力のために覚えた）、ago は秒、action はそのときの行動）。"
 			.. "last は最後の反撃の結果（ago 秒前、an は案、当てた数 ateta、hantei は判定を出した時刻の開始からの秒（出ていなければ省く）、"
-			.. "oto は成功の音を鳴らした回数、上忍と首領ごとの反応 jonin。None は反応を延ばさずダメージだけ）、"
+			.. "oto は成功の音を鳴らした回数、上忍と首領ごとの反応 jonin。None は反応を延ばさずダメージだけ。enshutsu は演出の案、"
+			.. "furiOto は返しの音、meichuOto は命中の締めの音を鳴らした回数、koka は前へ出した効果）、enshutsu は今選んでいる演出の案、"
 			.. "fukitobashi は上忍と首領を最後に反撃で吹き飛ばしてからの秒（確認用）",
 		function(name)
 			local player = DebugCommand.findPlayer(name)
@@ -1017,6 +1084,7 @@ function CombatService.start()
 				kankaku = if hatsudoAt then round(math.max(params.Kankaku - (now - hatsudoAt), 0)) else 0,
 				oshita = if oshitaAt then round(now - oshitaAt) else nil,
 				an = an,
+				enshutsu = GuardCounterEnshutsu.of(workspace:GetAttribute(GuardCounterEnshutsu.ATTRIBUTE)),
 				jikan = {
 					furidashi = round3(kugiri.Furi),
 					hantei = round3(kugiri.Hantei),
@@ -1031,9 +1099,13 @@ function CombatService.start()
 					then {
 						ago = round(clock - kekka.at),
 						an = kekka.an,
+						enshutsu = kekka.enshutsu,
 						ateta = kekka.ateta,
 						hantei = if kekka.hantei then round3(kekka.hantei) else nil,
 						oto = kekka.oto,
+						furiOto = kekka.furiOto,
+						meichuOto = kekka.meichuOto,
+						koka = kekka.koka,
 						jonin = kekka.jonin,
 					}
 					else nil,
@@ -1059,6 +1131,23 @@ function CombatService.start()
 				GuardCounterJikan.mutekiOf(timeline),
 				ActionState.duration(timeline)
 			)
+		end
+	)
+	DebugCommand.register(
+		"SetGuardCounterEnshutsu",
+		`<{table.concat(GuardCounterEnshutsu.ENSHUTSUS, "|")}>`,
+		"ガードカウンターの演出の案を替える（#56 の PM判断 2026-11-10 の比較用。時間の案 SetGuardCounterAn とは別の軸）。C4 は各キャラクターの"
+			.. "C4 の動き・弧・前の扇に収めた効果・返しと命中の音（既定）、Genko は今までの受け→溜め→突きの弧。判定・威力・無敵・時間は"
+			.. "どちらも同じ。次に始める反撃から効き、workspace の Attribute の GuardCounterEnshutsu に書く（テストプレイを止めれば消える）",
+		function(value)
+			if not GuardCounterEnshutsu.isEnshutsu(value) then
+				error(
+					`案は {table.concat(GuardCounterEnshutsu.ENSHUTSUS, "、")} のどれか（{tostring(value)}）`,
+					0
+				)
+			end
+			workspace:SetAttribute(GuardCounterEnshutsu.ATTRIBUTE, value)
+			return `ガードカウンターの演出の案を {value} にした`
 		end
 	)
 	DebugCommand.register(

@@ -2199,6 +2199,83 @@ test(
 )
 
 test(
+	"ガードカウンターの C4 参考案の区間の列は、各キャラクターの C4 のクリップの打つコマが判定の時刻に来て、時間割をつなぎ目なく埋める（#56）",
+	function()
+		local c4Clip = { Jin = 127, Torika = 393, Sekishusai = 1114, KanaOni = 1214 }
+		local seen: { [string]: boolean } = {}
+		for characterId, bukishu in { Jin = "Shuriken", Torika = "Doku", Sekishusai = "Katana", KanaOni = "Zanbato" } do
+			-- C4 のクリップと打つコマは、その武器種の C4 の項目と同じ
+			local c4 = Motions.MeshySources.Bukishu[bukishu].ChargeKogeki[4]
+			expect(c4.clip).toBe(c4Clip[characterId])
+			for _, an in GuardCounterJikan.ANS do
+				local timeline = GuardCounterJikan.timelineOf(an)
+				local duration = ActionState.duration(timeline)
+				local list =
+					Motions.renzokuOf(nil, characterId, "GuardCounter", "Bone", duration, "C4") :: { Motions.RenzokuKoma }
+				expect(list[1].hajime).toBeNear(0)
+				expect(list[#list].owari).toBeNear(duration)
+				local ids = Motions.idsOf(characterId, "Bone")
+				local utsuSu = 0
+				for index, koma in list do
+					if index > 1 then
+						expect(koma.hajime).toBeNear(list[index - 1].owari)
+					end
+					expect(koma.owari > koma.hajime).toBe(true)
+					local clip = Motions.MeshyClips[koma.source.clip] :: Motions.MeshyClip
+					expect(koma.source.from >= 0 and koma.source.to <= clip.length).toBe(true)
+					local id = Motions.BoneClips[koma.source.clip]
+					expect(id ~= nil and id > 0).toBe(true)
+					expect(table.find(ids, id) ~= nil).toBe(true)
+					local utsuAt = koma.utsuAt
+					local jikan = koma.owari - koma.hajime
+					if utsuAt then
+						utsuSu += 1
+						-- 返しの区間は C4 のクリップで、C4 の打つコマが反撃の判定の時刻に来る
+						expect(koma.source.clip).toBe(c4.clip)
+						expect((koma.source.utsu :: { number })[1]).toBe((c4.utsu :: { number })[1])
+						expect(utsuAt[1]).toBeNear(timeline.Startup)
+						local keika = utsuAt[1] - koma.hajime
+						local segment = Motions.segmentOf(koma.source, clip.length, jikan, { keika })
+						expect(Motions.segmentPosition(segment, keika)).toBeNear((c4.utsu :: { number })[1], 1e-9)
+						local furi = Motions.segmentPiece(segment, keika - 1e-3)
+						expect(furi > 0 and furi <= 5).toBe(true)
+						local modori = Motions.segmentPiece(segment, keika + 1e-3)
+						expect(modori >= 0.6 and modori <= 3).toBe(true)
+					else
+						local speed = (koma.source.to - koma.source.from) / jikan
+						expect(speed > 0 and speed <= 5).toBe(true)
+					end
+				end
+				expect(utsuSu).toBe(1)
+				-- 現行（省いても同じ）の列は変わらない
+				local genko = Motions.renzokuOf(nil, characterId, "GuardCounter", "Bone", duration, "Genko")
+				expect(genko).toEqual(Motions.renzokuOf(nil, characterId, "GuardCounter", "Bone", duration))
+				expect(genko ~= nil and (genko :: { Motions.RenzokuKoma })[#genko :: any].source.clip ~= c4.clip).toBe(
+					true
+				)
+			end
+			local clips = {}
+			for _, koma in
+				Motions.renzokuOf(nil, characterId, "GuardCounter", "Bone", nil, "C4") :: { Motions.RenzokuKoma }
+			do
+				table.insert(clips, tostring(koma.source.clip))
+			end
+			local kagi = table.concat(clips, ",")
+			expect(seen[kagi]).toBe(nil)
+			seen[kagi] = true
+			-- R15 の体と、窓口で差し替えた項目は列で流さない
+			expect(Motions.renzokuOf(nil, characterId, "GuardCounter", "R15", 1.35, "C4")).toBe(nil)
+			local tests: any = { [`{bukishu} GuardCounter@Bone`] = { id = 5 } }
+			expect(Motions.renzokuOf(tests, characterId, "GuardCounter", "Bone", 1.35, "C4")).toBe(nil)
+		end
+		expect(seen["140,127,127"]).toBe(true)
+		expect(seen["140,393,393"]).toBe(true)
+		expect(seen["1123,1114"]).toBe(true)
+		expect(seen["1223,1214"]).toBe(true)
+	end
+)
+
+test(
 	"区間の列の予定は、遅れて知った分の過ぎた区間を飛ばし、途中の区間は待たずに流す（#56）",
 	function()
 		local list = Motions.renzokuOf(nil, "Jin", "GuardCounter", "Bone") :: { Motions.RenzokuKoma }

@@ -785,6 +785,61 @@ test(
 )
 
 test(
+	"ガードカウンターの C4 参考案の返しの弧は、キャラクターごとの払いで、2層とも判定の扇の中に収まる（#56）",
+	function()
+		local shape = HitShape.fromDef(Config.GuardCounter.Timeline.Hits[1].Shape, Config.Hitbox.Height)
+		local hantei = Config.GuardCounter.Timeline.Startup
+		local men: { [string]: Furinuki.Men } = { Jin = "Tate", Torika = "Tate", Sekishusai = "Yoko", KanaOni = "Yoko" }
+		for characterId, omote in men do
+			local yotei = Furinuki.of(characterId, GuardCounter.ACTION, nil, nil, true, "C4") :: Furinuki.Yotei
+			expect(#yotei.ko).toBe(1)
+			local ko = yotei.ko[1]
+			expect(ko.kaeshi).toBe(true)
+			expect(ko.at).toBeNear(hantei)
+			local katachi = ko.katachi
+			expect(katachi.men).toBe(omote)
+			expect(katachi.ugoki).toBe("Harai")
+			-- 潰れずに弧として読める開き
+			expect(math.abs(katachi.kara - katachi.made) >= 40).toBe(true)
+			for _, sou in { "Kasa", "Shin" } :: { Furinuki.Sou } do
+				local soto = hadeObiNoSoto(shape, katachi, sou, 1)
+				if soto then
+					error(`{characterId} の C4 参考案の返しの弧の {soto} が判定の外に出る`, 0)
+				end
+			end
+			-- 水平の払いは前の扇（±70 度）の中だけで、後ろへ回らない
+			if omote == "Yoko" then
+				expect(math.abs(katachi.kara) <= 70 and math.abs(katachi.made) <= 70).toBe(true)
+				-- 右から左へ払う（回転斬りが前を通る向き）
+				expect(katachi.kara > katachi.made).toBe(true)
+			end
+			-- 受けの集中光は現行と同じ
+			expect((yotei.uke :: Furinuki.UkeMado).at).toBeNear(hantei)
+			-- 今までの見た目でも弧を1つ出す
+			local mae = Furinuki.of(characterId, GuardCounter.ACTION, nil, nil, false, "C4") :: Furinuki.Yotei
+			expect(#mae.ko).toBe(1)
+			-- 現行（省いても同じ）は突きの弧のまま
+			for _, genko in
+				{
+					Furinuki.of(characterId, GuardCounter.ACTION, nil, nil, true, "Genko"),
+					Furinuki.of(characterId, GuardCounter.ACTION, nil, nil, true),
+				}
+			do
+				expect((genko :: Furinuki.Yotei).ko[1].katachi.ugoki).toBe("Tsuki")
+			end
+		end
+		-- 金鬼は太い帯
+		local kanaoni = (Furinuki.of("KanaOni", GuardCounter.ACTION, nil, nil, true, "C4") :: Furinuki.Yotei).ko[1]
+		local sekishusai = (Furinuki.of("Sekishusai", GuardCounter.ACTION, nil, nil, true, "C4") :: Furinuki.Yotei).ko[1]
+		expect(kanaoni.katachi.haba > sekishusai.katachi.haba).toBe(true)
+		-- ほかの技の弧は演出の案で変わらない
+		local a = Furinuki.of("Jin", "Attack", 1, nil, true, "C4") :: Furinuki.Yotei
+		local b = Furinuki.of("Jin", "Attack", 1, nil, true) :: Furinuki.Yotei
+		expect(a.ko[1].katachi).toEqual(b.ko[1].katachi)
+	end
+)
+
+test(
 	"刀セットと斬馬刀セットの弧は12の技のどれにも出て、派手な見た目でも2層とも判定の中に収まり、判定の届く距離の近くまで届く（#141）",
 	function()
 		for bukishu, characterId in { Katana = "Sekishusai", Zanbato = "KanaOni" } do

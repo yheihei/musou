@@ -37,6 +37,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Characters = require(ReplicatedStorage.Shared.Characters)
+local GuardCounterEnshutsu = require(ReplicatedStorage.Shared.GuardCounterEnshutsu)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
@@ -185,7 +186,9 @@ local function play(rig: Rig)
 	if type(action) == "string" then
 		local characterId = characterIdOf(character)
 		local body = Appearance.motionBodyOf(character)
-		local renzoku = Motions.renzokuOf(MotionPlayer.tests(), characterId, action, body, duration)
+		-- ガードカウンターの演出の案（#56。窓口の SetGuardCounterEnshutsu）は、動きを組むときに読む
+		local enshutsu = GuardCounterEnshutsu.of(workspace:GetAttribute(GuardCounterEnshutsu.ATTRIBUTE))
+		local renzoku = Motions.renzokuOf(MotionPlayer.tests(), characterId, action, body, duration, enshutsu)
 		if renzoku then
 			rig.current = previous
 			playRenzoku(rig, action, renzoku, duration, elapsed)

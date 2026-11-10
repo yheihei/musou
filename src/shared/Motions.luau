@@ -24,6 +24,7 @@
 --   JoninKotaiService が使う）
 
 local Characters = require("./Characters")
+local GuardCounterEnshutsu = require("./GuardCounterEnshutsu")
 local GuardCounterJikan = require("./GuardCounterJikan")
 
 -- 待機と移動。HumanoidDescription の *Animation に入れるカタログのアセット ID
@@ -1060,6 +1061,52 @@ do
 			koma(sources.Zanbato.GuardCounter, "Furi", 0.6, "Owari", 0, 0.05),
 		},
 	} :: { [string]: { CounterKoma } }
+	-- C4 参考案の区間の列（#56 の PM判断 2026-11-10。本人「C4の動きと効果を出したら丁度いい」）。受けの後に、各キャラクターの C4 の
+	-- クリップを、溜め（振りかぶり）を引き伸ばし、打つコマが反撃の判定の時刻に来るように流す（新しい公開はない）。C4 の技そのものの
+	-- 時間（溜め 0.2 秒）より溜めが長いので、溜めの姿はクリップの溜めの所をゆっくり流す代用（fallback）。回転斬りの2人は、判定の後も
+	-- 体が一周して戻る（弧と効果は前の扇の中だけ。GuardCounterEnshutsu）。Studio で見て詰める
+	Motions.BoneCounterRenzokuC4 = {
+		-- 刃。受けて、煙玉を頭の上に構え、膝をついて前の地面へ叩きつける（id127）
+		Shuriken = {
+			koma(meshy(140, 0.4, 0.6), "Tame", 0, "Tame", 0.3, 0.1),
+			-- 溜め（fallback）。右手を頭の上に上げた姿をゆっくり流す
+			koma(meshy(127, 1.2, 1.4), "Tame", 0.3, "Furi", 0, 0.1),
+			-- 叩きつけ（1.8）と立ち上がり。C4 の区間（3.033 まで）は復帰の秒に収まらないので、立ち上がる途中（2.75）まで
+			koma(meshy(127, 1.4, 2.75, nil, { 1.8 }), "Furi", 0, "Owari", 0, 0.08),
+		},
+		-- 酉花。受けて、毒の煙玉を頭の上に振りかぶり、前の足もとへ投げつける（id393）
+		Doku = {
+			koma(meshy(140, 0.4, 0.62), "Tame", 0, "Tame", 0.35, 0.1),
+			-- 溜め（fallback）。振りかぶり切る手前をゆっくり流す
+			koma(meshy(393, 1.2, 1.39), "Tame", 0.35, "Furi", 0, 0.1),
+			-- 投げつけ（1.62）と振り抜き（C4 と同じ区間）
+			koma(sources.Doku.ChargeKogeki[4], "Furi", 0, "Owari", 0, 0.08),
+		},
+		-- 石舟斎。受けて、深く沈んで捻り（0.23）、低い回転斬りが前を通る所（0.32）で斬る（1114）
+		Katana = {
+			koma(ugoki(1123, 0.3), "Tame", 0, "Tame", 0.4, 0.1),
+			koma(
+				{ clip = 1114, from = 0, to = 0.94, strip = "xz", utsu = { 0.32 }, kamae = 0.23 },
+				"Tame",
+				0.4,
+				"Owari",
+				0,
+				0.1
+			),
+		},
+		-- 金鬼。受けて、大きく捻って溜め（0.4）、重い一周斬りが前を通る所（0.575）で斬る（1214）。一周し終えて向き直る所（1.1）まで
+		Zanbato = {
+			koma(ugoki(1223, 0.3), "Tame", 0, "Tame", 0.4, 0.1),
+			koma(
+				{ clip = 1214, from = 0, to = 1.1, strip = "xz", utsu = { 0.575 }, kamae = 0.4 },
+				"Tame",
+				0.4,
+				"Owari",
+				0,
+				0.1
+			),
+		},
+	} :: { [string]: { CounterKoma } }
 end
 
 -- 取得元を並べる順。武器種の項目、奥義、下忍の項目（待機と移動を除く）
@@ -1349,9 +1396,15 @@ function Motions.chooseKata(
 	return Motions.contentOf(id, temp), source
 end
 
--- 武器種 bukishu のガードカウンターの区間の列を、行動の長さ duration の案の時間割で秒に直す（無ければ nil）
-local function counterRenzokuOf(bukishu: string, duration: number?): { RenzokuKoma }?
-	local list = Motions.BoneCounterRenzoku[bukishu]
+-- 武器種 bukishu のガードカウンターの区間の列を、行動の長さ duration の案の時間割で秒に直す（無ければ nil）。
+-- 演出の案 enshutsu が C4 参考案なら BoneCounterRenzokuC4（その武器種に無ければ現行の列）、省くと現行の列
+local function counterRenzokuOf(
+	bukishu: string,
+	duration: number?,
+	enshutsu: GuardCounterEnshutsu.Enshutsu?
+): { RenzokuKoma }?
+	local list = (if enshutsu == "C4" then Motions.BoneCounterRenzokuC4[bukishu] else nil)
+		or Motions.BoneCounterRenzoku[bukishu]
 	if not list then
 		return nil
 	end
@@ -1370,14 +1423,15 @@ local function counterRenzokuOf(bukishu: string, duration: number?): { RenzokuKo
 end
 
 -- キャラクター characterId の体 body の行動 action を区間の列で流すときの列（奥義は BoneOugiRenzoku、ガードカウンターは
--- BoneCounterRenzoku を行動の長さ duration の案に合わせたもの）。列の無い行動と、窓口の SetMotion で
--- 差し替えた項目は nil（1本の区間で流す。MotionController が使う）
+-- BoneCounterRenzoku を行動の長さ duration の案に合わせたもの。演出の案 enshutsu が C4 参考案なら BoneCounterRenzokuC4、省くと現行）。
+-- 列の無い行動と、窓口の SetMotion で差し替えた項目は nil（1本の区間で流す。MotionController が使う）
 function Motions.renzokuOf(
 	tests: { [string]: MotionTest }?,
 	characterId: string,
 	action: string,
 	body: Body,
-	duration: number?
+	duration: number?,
+	enshutsu: GuardCounterEnshutsu.Enshutsu?
 ): { RenzokuKoma }?
 	if body ~= "Bone" then
 		return nil
@@ -1387,7 +1441,7 @@ function Motions.renzokuOf(
 	if action == "Ougi" then
 		list = if character and character.ougi then Motions.BoneOugiRenzoku[character.ougi] else nil
 	elseif action == "GuardCounter" then
-		list = if character and character.bukishu then counterRenzokuOf(character.bukishu, duration) else nil
+		list = if character and character.bukishu then counterRenzokuOf(character.bukishu, duration, enshutsu) else nil
 	end
 	if not list then
 		return nil
