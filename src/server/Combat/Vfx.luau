@@ -15,6 +15,9 @@
 -- 棒の線（命中の筋・一閃、C4 の芯から散る筋、C6 の一閃）は出さない（#49 の PM判断 2026-11-01 09:40）。締めは同じ技の1回の
 -- 締めで最初の1体だけ強く光らせる。波紋は火花と煙玉の Model に種類（Hamon）と位置（Ichi）を書き、クライアントの HibanaController が
 -- 描く。出した数は workspace の Folder の KogekiMitame の Attribute に書く（kazoeru）
+-- ガードカウンターの閃きの案（#56 の PM判断 2026-11-10。GuardCounterEnshutsu）は、丸い効果を出さない。命中は当てた体を武器種の色で
+-- 一瞬光らせるだけ（判定の hikari。Vfx.hit が色を替え、Vfx.hibana は芯・暈・波紋を出さずに数える）で、判定の時刻に前へ出す効果は
+-- 刃の鋭い炸裂（Vfx.sakuretsu。先の尖った光の筋）と金鬼の地面の短い破片（Vfx.hahen。小さい石の欠片）
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,6 +26,7 @@ local TweenService = game:GetService("TweenService")
 local Buki = require(ReplicatedStorage.Shared.Buki)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local GuardCounterEnshutsu = require(ReplicatedStorage.Shared.GuardCounterEnshutsu)
 local Hibana = require(ReplicatedStorage.Shared.Hibana)
 local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
@@ -42,6 +46,8 @@ export type Hantei = {
 	kumi: string?,
 	-- 酉花の毒の武器種の技か（命中の光を毒の色にする。#141）
 	doku: boolean?,
+	-- 当てた体を光らせる色と秒の差し替え（ガードカウンターの閃きの案。#56）。あれば、命中の芯・暈・波紋を出さない
+	hikari: Config.GuardCounterMeichuDef?,
 }
 
 -- 扇を描く板の間隔（度）
@@ -568,13 +574,16 @@ function Vfx.smoke(position: Vector3)
 	end
 end
 
-function Vfx.hit(model: Model)
+-- 当てた体 model を一瞬光らせる。hikari を渡すと、白の代わりにその色・透明度・秒で光らせる（ガードカウンターの閃きの案の命中の光。#56）
+function Vfx.hit(model: Model, hikari: Config.GuardCounterMeichuDef?)
 	local highlight = Instance.new("Highlight")
-	highlight.FillColor = Color3.new(1, 1, 1)
-	highlight.FillTransparency = 0.3
+	highlight.FillColor = if hikari
+		then Color3.fromRGB(hikari.Iro[1], hikari.Iro[2], hikari.Iro[3])
+		else Color3.new(1, 1, 1)
+	highlight.FillTransparency = if hikari then hikari.Toumei else 0.3
 	highlight.OutlineTransparency = 1
 	highlight.Parent = model
-	Debris:AddItem(highlight, 0.08)
+	Debris:AddItem(highlight, if hikari then hikari.Nokori else 0.08)
 end
 
 -- 判定の見た目の煙玉と衝撃（#49 の PM判断 2026-10-30 15:45 の4。Config.luau の判定の Mitame の Kemuri と Shogeki）と、
@@ -769,7 +778,8 @@ end
 -- 締めの最初の1体の強い当たり）・Mae（今までの見た目の火花）・Osaeta（Hibana 節の上限で出さなかった当たり）・ShimeAtari（締めの判定で
 -- 当てた数。上限で火花を出さなかった分も含む）・Kemuri と KemuriShin と KemuriChosei（C4 の煙玉と、そのうち派手な版の炸裂の芯と、
 -- そのうち重なりを抑えた版）・Shogeki（C6 の締めの衝撃）と、最後の火花の版（Hade）・技（Waza）・種類（Shurui。Tsujo・Shime・
--- Mae）
+-- Mae・Hikari）。Hikari は芯・暈・波紋を出さずに体を光らせただけの当たり、Sakuretsu と Hahen は前への鋭い炸裂と地面の破片
+-- （どれもガードカウンターの閃きの案。#56）
 local kirokuFolder: Folder? = nil
 local kirokuKazu: { [string]: number } = {
 	Hibana = 0,
@@ -783,6 +793,9 @@ local kirokuKazu: { [string]: number } = {
 	KemuriShin = 0,
 	KemuriChosei = 0,
 	Shogeki = 0,
+	Hikari = 0,
+	Sakuretsu = 0,
+	Hahen = 0,
 }
 
 local function kirokuOf(): Folder
@@ -1204,12 +1217,131 @@ function Vfx.funshutsu(shape: HitShape.Shape, origin: HitShape.Origin): boolean
 	return true
 end
 
+-- 前への鋭い炸裂（ガードカウンターの閃きの案の刃。#56 の PM判断 2026-11-10）。判定の原点 origin の前の地面の少し上から、先の尖った細い
+-- 光の筋（根元が太く先が 0 の Beam。カメラへ向ける）を判定の扇の中へ伸ばして、細らせて消す。筋の向きと長さは
+-- GuardCounterEnshutsu.sakuretsuOf（扇の中に収まる）。玉・輪・煙は出さない。出したら true
+function Vfx.sakuretsu(origin: HitShape.Origin, toge: { GuardCounterEnshutsu.Toge }): boolean
+	if #toge == 0 then
+		return false
+	end
+	local def = Config.GuardCounter.Hirameki.Sakuretsu
+	local position: Vector3 = origin.position
+	local forward = forwardOf(origin)
+	local y = jimenOf(position) + def.Uki
+	local model = matome(GuardCounterEnshutsu.SAKURETSU, def.Nokori + 0.05)
+	model:SetAttribute("Kazu", #toge)
+	-- 点の Attachment を付ける台。世界の原点に置き、Attachment の位置をそのまま世界の位置にする
+	local dai = Instance.new("Part")
+	dai.Name = "Dai"
+	dai.Size = Vector3.one * 0.05
+	dai.CFrame = CFrame.identity
+	dai.Transparency = 1
+	mitameBuhin(dai)
+	dai.Parent = model
+	local color = ColorSequence.new(
+		Color3.fromRGB(def.ShinIro[1], def.ShinIro[2], def.ShinIro[3]),
+		Color3.fromRGB(def.Iro[1], def.Iro[2], def.Iro[3])
+	)
+	local nobi = TweenInfo.new(def.Nobi, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local hosoru = TweenInfo.new(def.Nokori, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	local agari = math.tan(math.rad(def.Agari))
+	local tweens: { Tween } = {}
+	local tooi = 0
+	for _, hon in toge do
+		local muki = CFrame.fromAxisAngle(Vector3.yAxis, -math.rad(hon.yaw)):VectorToWorldSpace(forward)
+		local moto = Vector3.new(position.X, y, position.Z) + forward * hon.moto
+		local ne = Instance.new("Attachment")
+		ne.Position = moto + muki * hon.kara
+		ne.Parent = dai
+		local saki = Instance.new("Attachment")
+		saki.Position = ne.Position + muki * 0.1
+		saki.Parent = dai
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = ne
+		beam.Attachment1 = saki
+		beam.Width0 = def.Haba
+		beam.Width1 = 0
+		beam.Color = color
+		beam.Transparency = NumberSequence.new(def.Toumei)
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.FaceCamera = true
+		beam.Segments = 1
+		beam.Parent = dai
+		local nagasa = hon.made - hon.kara
+		local owari = moto + muki * hon.made + Vector3.new(0, nagasa * agari, 0)
+		table.insert(tweens, TweenService:Create(saki, nobi, { Position = owari }))
+		table.insert(tweens, TweenService:Create(beam, hosoru, { Width0 = 0 }))
+		tooi = math.max(tooi, (Vector3.new(owari.X, position.Y, owari.Z) - position).Magnitude)
+	end
+	-- 一番遠い先の、判定の原点からの水平の距離（判定の半径の中かを Studio で確かめる）
+	model:SetAttribute("Tooi", tooi)
+	model.Parent = workspace
+	for _, played in tweens do
+		played:Play()
+	end
+	kazoeru("Sakuretsu")
+	return true
+end
+
+-- 地面の短い破片（ガードカウンターの閃きの案の金鬼。#56 の PM判断 2026-11-10）。判定の原点 origin の前の地面から、小さい石の欠片を
+-- 跳ね上げて少し外へ動かし、回しながら Nokori 秒で消す。欠片の位置と大きさは GuardCounterEnshutsu.hahenOf（判定の扇の中に収まる）。
+-- 光らせず（Neon にしない）、玉・輪は出さない。出したら true
+function Vfx.hahen(origin: HitShape.Origin, kakera: { GuardCounterEnshutsu.Kakera }): boolean
+	if #kakera == 0 then
+		return false
+	end
+	local def = Config.GuardCounter.Hirameki.Hahen
+	local position: Vector3 = origin.position
+	local forward = forwardOf(origin)
+	local groundY = jimenOf(position)
+	local model = matome(GuardCounterEnshutsu.HAHEN, def.Nokori + 0.05)
+	model:SetAttribute("Kazu", #kakera)
+	local info = TweenInfo.new(def.Nokori, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local tweens: { Tween } = {}
+	local tooi = 0
+	for index, ko in kakera do
+		local muki = CFrame.fromAxisAngle(Vector3.yAxis, -math.rad(ko.yaw)):VectorToWorldSpace(forward)
+		local flat = position + muki * ko.kyori
+		local hajime = Vector3.new(flat.X, groundY + ko.okisa / 2, flat.Z)
+		local owari = hajime + muki * def.Tobi + Vector3.new(0, def.Agari * (0.6 + 0.4 * (index % 2)), 0)
+		local part = Instance.new("Part")
+		part.Size = Vector3.new(ko.okisa, ko.okisa * 0.7, ko.okisa * 1.2)
+		part.CFrame = CFrame.lookAt(hajime, hajime + muki) * CFrame.Angles(0, math.rad(index * 47), 0)
+		part.Color = Color3.fromRGB(def.Iro[1], def.Iro[2], def.Iro[3])
+		part.Material = Enum.Material.Slate
+		mitameBuhin(part)
+		part.Parent = model
+		local kaiten = math.rad(def.Kaiten) * (if index % 2 == 0 then -1 else 1)
+		table.insert(
+			tweens,
+			TweenService:Create(part, info, {
+				CFrame = CFrame.lookAt(owari, owari + muki) * CFrame.Angles(kaiten, math.rad(index * 47), kaiten / 2),
+				Transparency = 1,
+			})
+		)
+		tooi = math.max(tooi, (Vector3.new(owari.X, position.Y, owari.Z) - position).Magnitude + ko.okisa / 2)
+	end
+	-- 一番遠い欠片の縁の、判定の原点からの水平の距離（判定の半径の中かを Studio で確かめる）
+	model:SetAttribute("Tooi", tooi)
+	model.Parent = workspace
+	for _, played in tweens do
+		played:Play()
+	end
+	kazoeru("Hahen")
+	return true
+end
+
 -- 命中の火花（Hibana.luau。CombatService が当てたと決めた体にだけ、Hibana 節の上限の中で呼ぶ）。当たった体 model に、攻撃元 moto
 -- の側の火花を、派手な版（判定 hantei の締めかどうかで強さを分ける）か今までの見た目で出して数える
 function Vfx.hibana(model: Model, moto: Vector3, hantei: Hantei)
 	local hade = Vfx.hade()
 	local shurui
-	if hade then
+	if hantei.hikari then
+		-- 当てた体を光らせるだけ（Vfx.hit）。芯・暈・波紋・筋は出さない
+		shurui = "Hikari"
+		kazoeru(shurui)
+	elseif hade then
 		local akusento = HibanaHade.akusentoOf(hantei.shime, hantei.mitame, akusentoZumiOf(hantei))
 		if akusento then
 			akusentoOboeru(hantei)

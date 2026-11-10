@@ -10,6 +10,8 @@
 --   TimePosition に入れ（Play は最後に書いた TimePosition から鳴らす）、playUi は使い回す Sound を毎回その位置に戻して Play で鳴らす
 -- - 無双乱舞の発動音（MusouOto.luau）は登録表に入れず、playMusouHatsudo で鳴らす。素材が無ければ鳴らさず false を返す（#138）
 -- - 棍棒の接地音（TatakiOto.luau）も登録表に入れず、playTataki で鳴らす。素材が無ければ登録済みの音で代える（#138）
+-- - ガードカウンターの成功音（GuardCounterEnshutsu.seikoOtoOf）は playSeiko で鳴らす。本人が選んだ音を登録してあればその音、
+--   無ければ登録表の音（#56）
 -- - setLogging(true) の間は、鳴らした効果音を [Sound] の行でコンソールに出す（テストプレイでは音を聞けないので、確認用）。
 --   切り替えはこのモジュールの Attribute の Log に書き、サーバーから書けばクライアントにも複製される
 
@@ -19,6 +21,7 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
 local Config = require("./Config")
+local GuardCounterEnshutsu = require("./GuardCounterEnshutsu")
 local MusouOto = require("./MusouOto")
 local Sounds = require("./Sounds")
 local TatakiOto = require("./TatakiOto")
@@ -151,6 +154,28 @@ function SoundPlayer.playTataki(where: BasePart | Vector3)
 		lifetime = definition.duration + CLEANUP_MARGIN
 	end
 	narasu(sound.Name, sound, lifetime, where)
+end
+
+-- ガードカウンターの成功音 oto（GuardCounterEnshutsu.seikoOtoOf。#56）を where で鳴らす。サーバーから呼ぶと全員に聞こえる。
+-- 登録したアセット ID があればその音を、無ければ登録表の名前の音を鳴らす。鳴らした音（「id:アセット ID」か登録表の名前）を返す。
+-- コンソールの行はどちらも登録表の名前で出す（鳴らした回数を数える）
+function SoundPlayer.playSeiko(oto: GuardCounterEnshutsu.SeikoOto, where: BasePart | Vector3): string
+	local id = oto.id
+	if not id then
+		SoundPlayer.playAt(oto.name, where)
+		return oto.name
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = oto.name
+	sound.SoundId = `rbxassetid://{id}`
+	sound.Volume = oto.volume or Config.Sound.Volume[oto.name] or 0.5
+	local hajime = oto.hajime or 0
+	if hajime > 0 then
+		sound.TimePosition = hajime
+	end
+	local definition = Sounds.get(oto.name)
+	narasu(oto.name, sound, (oto.nagasa or if definition then definition.duration else 0) + CLEANUP_MARGIN, where)
+	return `id:{id}`
 end
 
 local function localSound(name: string): Sound?

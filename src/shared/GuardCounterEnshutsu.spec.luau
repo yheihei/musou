@@ -10,22 +10,38 @@ local testkit = require("@testkit")
 local test, expect = testkit.test, testkit.expect
 
 local C4 = Config.GuardCounter.C4
+local HIRAMEKI = Config.GuardCounter.Hirameki
 local HANTEI = Config.GuardCounter.Timeline.Hits[1].Shape
 local BUKISHU = { "Shuriken", "Doku", "Katana", "Zanbato" }
 
-test("演出の案は Genko と C4 で、既定は C4。案の名前でない値は既定になる", function()
-	expect(GuardCounterEnshutsu.KIHON).toBe("C4")
-	expect(GuardCounterEnshutsu.ENSHUTSUS).toEqual({ "Genko", "C4" })
-	expect(GuardCounterEnshutsu.of(nil)).toBe("C4")
-	expect(GuardCounterEnshutsu.of("Genko")).toBe("Genko")
-	expect(GuardCounterEnshutsu.of("C4")).toBe("C4")
-	expect(GuardCounterEnshutsu.of("Ichibyo")).toBe("C4")
-	expect(GuardCounterEnshutsu.of(1)).toBe("C4")
-	expect(GuardCounterEnshutsu.isEnshutsu("Genko")).toBe(true)
-	expect(GuardCounterEnshutsu.isEnshutsu("genko")).toBe(false)
-	-- 時間の案とは別の Attribute
-	expect(GuardCounterEnshutsu.ATTRIBUTE ~= GuardCounterJikan.AN_ATTRIBUTE).toBe(true)
-end)
+test(
+	"演出の案は Genko と C4 と Hirameki で、既定は Hirameki。案の名前でない値は既定になる",
+	function()
+		expect(GuardCounterEnshutsu.KIHON).toBe("Hirameki")
+		expect(GuardCounterEnshutsu.ENSHUTSUS).toEqual({ "Genko", "C4", "Hirameki" })
+		expect(GuardCounterEnshutsu.of(nil)).toBe("Hirameki")
+		expect(GuardCounterEnshutsu.of("Genko")).toBe("Genko")
+		expect(GuardCounterEnshutsu.of("C4")).toBe("C4")
+		expect(GuardCounterEnshutsu.of("Hirameki")).toBe("Hirameki")
+		expect(GuardCounterEnshutsu.of("Ichibyo")).toBe("Hirameki")
+		expect(GuardCounterEnshutsu.of(1)).toBe("Hirameki")
+		expect(GuardCounterEnshutsu.isEnshutsu("Genko")).toBe(true)
+		expect(GuardCounterEnshutsu.isEnshutsu("Hirameki")).toBe(true)
+		expect(GuardCounterEnshutsu.isEnshutsu("genko")).toBe(false)
+		-- 閃きの案の動きと弧の形は C4 参考案と同じ。省くと現行
+		expect(GuardCounterEnshutsu.ugokiOf("Hirameki")).toBe("C4")
+		expect(GuardCounterEnshutsu.ugokiOf("C4")).toBe("C4")
+		expect(GuardCounterEnshutsu.ugokiOf("Genko")).toBe("Genko")
+		expect(GuardCounterEnshutsu.ugokiOf(nil)).toBe("Genko")
+		for _, bukishu in BUKISHU do
+			expect(GuardCounterEnshutsu.koDefsOf(bukishu, "Hirameki")).toBe(
+				GuardCounterEnshutsu.koDefsOf(bukishu, "C4")
+			)
+		end
+		-- 時間の案とは別の Attribute
+		expect(GuardCounterEnshutsu.ATTRIBUTE ~= GuardCounterJikan.AN_ATTRIBUTE).toBe(true)
+	end
+)
 
 test("扇に内接する円は、弧と両の辺に接し、原点の後ろへ出ない", function()
 	for _, kakudo in { 60, 90, 140, 180, 360 } do
@@ -131,5 +147,331 @@ test(
 		end
 		expect(GuardCounterEnshutsu.meichuOtoOf("Zanbato", "C4", 1)).toBe(nil)
 		expect(C4.MeichuOnryo > 0 and C4.MeichuOnryo <= 1).toBe(true)
+	end
+)
+
+-- 判定の扇と、その原点（前は -z）
+local function ogiOf(): (HitShape.Shape, HitShape.Origin, number, number)
+	local shape = HitShape.fromDef(HANTEI, Config.Hitbox.Height)
+	local origin: HitShape.Origin = { position = vector.create(0, 0, 0), look = vector.create(0, 0, -1) }
+	return shape, origin, HANTEI.Radius :: number, HANTEI.Angle :: number
+end
+
+-- 体の正面から yaw 度（右が正）の水平の向き（前は -z、右は +x）
+local function mukiOf(yaw: number): vector
+	return vector.create(math.sin(math.rad(yaw)), 0, -math.cos(math.rad(yaw)))
+end
+
+test(
+	"閃きの案は丸い効果を出さない（受けの集中光と手元の光を止め、煙玉と輪の代わりに鋭い炸裂と破片、命中は体を光らせるだけ）",
+	function()
+		for _, bukishu in BUKISHU do
+			local kae = GuardCounterEnshutsu.furinukiKaeOf(bukishu, "Hirameki") :: GuardCounterEnshutsu.FurinukiKae
+			expect(kae.ukeNashi).toBe(true)
+			expect(kae.auraNashi).toBe(true)
+			expect(kae.yaku).toBe(HIRAMEKI.Yaku[bukishu])
+			expect(kae.yaku ~= nil).toBe(true)
+			-- ほかの案は今までどおり（受けの集中光と手元の光を出す）
+			expect(GuardCounterEnshutsu.furinukiKaeOf(bukishu, "C4")).toBe(nil)
+			expect(GuardCounterEnshutsu.furinukiKaeOf(bukishu, "Genko")).toBe(nil)
+			expect(GuardCounterEnshutsu.furinukiKaeOf(bukishu, nil)).toBe(nil)
+			expect(GuardCounterEnshutsu.yakuOf(bukishu, "C4")).toBe(nil)
+			-- 前へ出す効果は、球で描く見た目（煙玉 Kemuri・輪 Shogeki）ではない
+			local koka = GuardCounterEnshutsu.kokaOf(bukishu, "Hirameki")
+			expect(koka ~= "Kemuri" and koka ~= "Shogeki").toBe(true)
+			-- 命中の光は武器種ごとの色で、敵の予兆の光を長く隠さない短さ
+			local meichu = GuardCounterEnshutsu.meichuOf(bukishu, "Hirameki") :: Config.GuardCounterMeichuDef
+			expect(#meichu.Iro).toBe(3)
+			expect(meichu.Nokori > 0 and meichu.Nokori <= 0.15).toBe(true)
+			expect(meichu.Toumei >= 0 and meichu.Toumei < 1).toBe(true)
+			expect(GuardCounterEnshutsu.meichuOf(bukishu, "C4")).toBe(nil)
+			expect(GuardCounterEnshutsu.meichuOf(bukishu, "Genko")).toBe(nil)
+		end
+		expect(GuardCounterEnshutsu.kokaOf("Shuriken", "Hirameki")).toBe(GuardCounterEnshutsu.SAKURETSU)
+		expect(GuardCounterEnshutsu.kokaOf("Zanbato", "Hirameki")).toBe(GuardCounterEnshutsu.HAHEN)
+		expect(GuardCounterEnshutsu.kokaOf("Doku", "Hirameki")).toBe(nil)
+		expect(GuardCounterEnshutsu.kokaOf("Katana", "Hirameki")).toBe(nil)
+		expect(GuardCounterEnshutsu.furinukiKaeOf("Nai", "Hirameki")).toEqual({ ukeNashi = true, auraNashi = true })
+		expect(GuardCounterEnshutsu.meichuOf("Nai", "Hirameki")).toBe(nil)
+	end
+)
+
+test(
+	"閃きの案の返しの弧と命中の光は 4 人とも違い、酉花は薄く長く、石舟斎は細く短く、金鬼は太い",
+	function()
+		local yaku = HIRAMEKI.Yaku
+		local iro: { [string]: boolean } = {}
+		local hikari: { [string]: boolean } = {}
+		for _, bukishu in BUKISHU do
+			local def = yaku[bukishu]
+			local kagi = table.concat(def.Iro, ",")
+			expect(iro[kagi]).toBe(nil)
+			iro[kagi] = true
+			local meichu = table.concat(HIRAMEKI.Meichu[bukishu].Iro, ",")
+			expect(hikari[meichu]).toBe(nil)
+			hikari[meichu] = true
+			-- 手元の光（玉）は膨らませない
+			expect(def.AuraFukurami).toBe(0)
+			-- 金の暈（現行の返しの太い光）より細い
+			expect(def.Haba < Config.Furinuki.Hade.Yaku.Kaeshi.Haba).toBe(true)
+		end
+		-- 酉花は一番薄く、一番長く残る（薄い毒の軌跡）
+		for _, bukishu in { "Shuriken", "Katana", "Zanbato" } do
+			expect(yaku.Doku.Toumei > yaku[bukishu].Toumei).toBe(true)
+			expect(yaku.Doku.Nokori > yaku[bukishu].Nokori).toBe(true)
+		end
+		-- 石舟斎は一番細く、一番早く消える（細く切れる斬撃）
+		for _, bukishu in { "Shuriken", "Doku", "Zanbato" } do
+			expect(yaku.Katana.Haba < yaku[bukishu].Haba).toBe(true)
+			expect(yaku.Katana.Nokori < yaku[bukishu].Nokori).toBe(true)
+		end
+		-- 金鬼は一番太い（重い刃の軌道。弧の決め方の Futosa も掛かる）
+		for _, bukishu in { "Shuriken", "Doku", "Katana" } do
+			expect(yaku.Zanbato.Haba > yaku[bukishu].Haba).toBe(true)
+		end
+	end
+)
+
+test(
+	"成功の合図の閃きは、成功の確定から短い斜めの線を伸ばして消し、少しの火花を前と上へ散らして落とす",
+	function()
+		local sen, chiri = HIRAMEKI.Sen, HIRAMEKI.Chiri
+		local mado = GuardCounterEnshutsu.hiramekiMadoOf("Hirameki") :: GuardCounterEnshutsu.Mado
+		expect(mado.from).toBe(0)
+		expect(mado.to).toBeNear(sen.Okure)
+		expect(GuardCounterEnshutsu.hiramekiMadoOf("C4")).toBe(nil)
+		expect(GuardCounterEnshutsu.hiramekiMadoOf("Genko")).toBe(nil)
+		expect(GuardCounterEnshutsu.hiramekiMadoOf(nil)).toBe(nil)
+		local nagasa = GuardCounterEnshutsu.hiramekiNagasaOf()
+		expect(nagasa).toBeNear(math.max(sen.Nokori, chiri.Nokori))
+		-- どの時間の案でも、遅れて出した閃きまで溜めの間に消える（振り出しと命中に重ねない。反復して光らせない）
+		for _, an in GuardCounterJikan.ANS do
+			expect(mado.to + nagasa < GuardCounterJikan.kugiriOf(an).Furi).toBe(true)
+		end
+		-- 線：出始めから見える長さで、Nobi 秒で伸び切り、Nokori 秒で消える
+		local l0, k0 = GuardCounterEnshutsu.senOf(0)
+		expect(l0).toBeNear(sen.Nagasa * sen.Hajime)
+		expect(k0).toBe(1)
+		local l1, k1 = GuardCounterEnshutsu.senOf(sen.Nobi)
+		expect(l1).toBeNear(sen.Nagasa)
+		expect(k1).toBe(1)
+		local mae = 1
+		for i = 1, 10 do
+			local t = sen.Nobi + (sen.Nokori - sen.Nobi) * i / 10
+			local l, k = GuardCounterEnshutsu.senOf(t - 1e-6)
+			expect(l).toBeNear(sen.Nagasa)
+			expect(k <= mae and k >= 0).toBe(true)
+			mae = k
+		end
+		expect(mae < 0.01).toBe(true)
+		expect({ GuardCounterEnshutsu.senOf(sen.Nokori) }).toEqual({ 0, 0 })
+		expect({ GuardCounterEnshutsu.senOf(-0.01) }).toEqual({ 0, 0 })
+		-- 斜め（水平でも垂直でもない）で、体の正面に直交する面の中
+		local muki = GuardCounterEnshutsu.senMukiOf()
+		expect(vector.magnitude(muki)).toBeNear(1)
+		expect(math.abs(muki.x) > 0.3 and math.abs(muki.y) > 0.3).toBe(true)
+		expect(muki.z).toBe(0)
+		-- 体と顔を覆わない細さ（現行の受けの集中光の玉の直径より十分細い）
+		expect(sen.Haba <= 0.6 and sen.Haba < Config.Furinuki.Hade.Uke.ShinMitsu / 3).toBe(true)
+		-- 火花は少量
+		expect(chiri.Kazu >= 3 and chiri.Kazu <= 6).toBe(true)
+		local seen: { [string]: boolean } = {}
+		for index = 1, chiri.Kazu do
+			local ichi, susumu, koi = GuardCounterEnshutsu.chiriOf(index, 0)
+			expect(vector.magnitude(ichi :: vector)).toBeNear(0)
+			expect(koi).toBe(1)
+			-- 出始めは上と前へ（後ろへ飛ばさない。前は -z）
+			expect((susumu :: vector).y > 0 and (susumu :: vector).z < 0).toBe(true)
+			local kagi = string.format("%.3f,%.3f", (susumu :: vector).x, (susumu :: vector).y)
+			expect(seen[kagi]).toBe(nil)
+			seen[kagi] = true
+			-- 途中は細い棒の向き（単位ベクトル）で進み、薄れていく。終わりには落ち始めている
+			local naka, nakaMuki, nakaKoi = GuardCounterEnshutsu.chiriOf(index, chiri.Nokori / 2)
+			expect(vector.magnitude(nakaMuki :: vector)).toBeNear(1)
+			expect(nakaKoi).toBeNear(0.5)
+			expect(vector.magnitude(naka :: vector) > 0.3).toBe(true)
+			local _, owariMuki = GuardCounterEnshutsu.chiriOf(index, chiri.Nokori - 1e-6)
+			expect((owariMuki :: vector).y < (susumu :: vector).y).toBe(true)
+			-- 体から離れすぎない（閃きの近くだけ）
+			local owari = GuardCounterEnshutsu.chiriOf(index, chiri.Nokori - 1e-6) :: vector
+			expect(vector.magnitude(owari) < 3).toBe(true)
+			expect({ GuardCounterEnshutsu.chiriOf(index, chiri.Nokori) }).toEqual({ nil, nil, 0 } :: { any })
+			expect({ GuardCounterEnshutsu.chiriOf(index, -0.01) }).toEqual({ nil, nil, 0 } :: { any })
+		end
+		expect({ GuardCounterEnshutsu.chiriOf(0, 0.01) }).toEqual({ nil, nil, 0 } :: { any })
+		expect({ GuardCounterEnshutsu.chiriOf(chiri.Kazu + 1, 0.01) }).toEqual({ nil, nil, 0 } :: { any })
+	end
+)
+
+test(
+	"溜めの間の細い残光は、閃きの後から振り出しの時刻までで、時間の案に合わせて縮む",
+	function()
+		local tame = HIRAMEKI.Tame
+		for _, an in GuardCounterJikan.ANS do
+			local timeline = GuardCounterJikan.timelineOf(an)
+			local nagasa = timeline.Startup + timeline.Active + timeline.Recovery
+			local mado = GuardCounterEnshutsu.tameOf("Hirameki", nagasa) :: GuardCounterEnshutsu.Mado
+			expect(mado.from).toBeNear(tame.Kara)
+			expect(mado.to).toBeNear(GuardCounterJikan.kugiriOf(an).Furi)
+			expect(mado.to > mado.from).toBe(true)
+			-- 振り出しは判定の前
+			expect(mado.to < timeline.Startup).toBe(true)
+			expect(GuardCounterEnshutsu.tameOf("C4", nagasa)).toBe(nil)
+			expect(GuardCounterEnshutsu.tameOf("Genko", nagasa)).toBe(nil)
+		end
+		-- 長さが分からなければ既定の時間の案
+		local kihon = GuardCounterEnshutsu.tameOf("Hirameki", nil) :: GuardCounterEnshutsu.Mado
+		expect(kihon.to).toBeNear(GuardCounterJikan.kugiriOf(GuardCounterJikan.KIHON).Furi)
+		-- 残光は細く薄く短い（全面を光らせない）
+		expect(tame.Haba < 1 and tame.Toumei >= 0.4 and tame.Nokori <= 0.15).toBe(true)
+	end
+)
+
+test(
+	"刃の前への鋭い炸裂は、根元から先まで判定の扇（前方 140 度・半径 8）の中で、後ろと横へ出ない",
+	function()
+		local shape, origin, hankei, kakudo = ogiOf()
+		local def = HIRAMEKI.Sakuretsu
+		local toge = GuardCounterEnshutsu.sakuretsuOf(hankei, kakudo)
+		expect(#toge).toBe(def.Kazu)
+		local saidai = 0
+		for index, hon in toge do
+			expect(math.abs(hon.yaw) <= kakudo / 2 * def.Hirogari + 1e-6).toBe(true)
+			expect(hon.made > hon.kara).toBe(true)
+			-- 左右対称に広げる
+			expect(hon.yaw).toBeNear(-toge[#toge + 1 - index].yaw)
+			local moto = mukiOf(0) * hon.moto
+			local muki = mukiOf(hon.yaw)
+			local yoko = vector.create(-muki.z, 0, muki.x)
+			-- 根元（太さの半分を両側へ）から先まで、どの点も扇の中
+			for k = 0, 10 do
+				local kyori = hon.kara + (hon.made - hon.kara) * k / 10
+				local haba = def.Haba / 2 * (1 - k / 10)
+				for _, zure in { -haba, 0, haba } do
+					local ten = moto + muki * kyori + yoko * zure
+					expect((HitShape.test(shape, origin, ten))).toBe(true)
+					-- 体の前だけ
+					expect(ten.z < 0).toBe(true)
+				end
+			end
+			local saki = moto + muki * hon.made
+			expect(vector.magnitude(saki) <= hankei * HIRAMEKI.Wariai + 1e-6).toBe(true)
+			saidai = math.max(saidai, vector.magnitude(saki))
+		end
+		-- 真ん中の筋が一番遠くまで届き、判定の届く広さを見せる
+		expect(saidai).toBeNear(hankei * HIRAMEKI.Wariai)
+		-- 短く消す
+		expect(def.Nokori <= 0.2 and def.Nobi < def.Nokori).toBe(true)
+		expect(#GuardCounterEnshutsu.sakuretsuOf(0, 140)).toBe(0)
+		expect(#GuardCounterEnshutsu.sakuretsuOf(8, 0)).toBe(0)
+		expect(#GuardCounterEnshutsu.sakuretsuOf(def.Moto, 140)).toBe(0)
+	end
+)
+
+test("金鬼の地面の破片は、跳ねた後まで判定の扇の中で、小さく少なく短い", function()
+	local shape, origin, hankei, kakudo = ogiOf()
+	local def = HIRAMEKI.Hahen
+	local kakera = GuardCounterEnshutsu.hahenOf(hankei, kakudo)
+	expect(#kakera).toBe(def.Kazu)
+	expect(def.Kazu <= 8).toBe(true)
+	local kyoris: { [number]: boolean } = {}
+	for _, ko in kakera do
+		expect(math.abs(ko.yaw) <= kakudo / 2 * def.Hirogari + 1e-6).toBe(true)
+		expect(ko.okisa >= def.OkisaSaisho - 1e-6 and ko.okisa <= def.Okisa + 1e-6).toBe(true)
+		local muki = mukiOf(ko.yaw)
+		local yoko = vector.create(-muki.z, 0, muki.x)
+		-- 出た所と、外へ動いた後の所で、欠片の縁まで扇の中
+		for _, kyori in { ko.kyori, ko.kyori + def.Tobi } do
+			for _, zure in { -ko.okisa / 2, 0, ko.okisa / 2 } do
+				local ten = muki * (kyori + ko.okisa / 2) + yoko * zure
+				expect((HitShape.test(shape, origin, ten))).toBe(true)
+				expect(vector.magnitude(ten) <= hankei * HIRAMEKI.Wariai + ko.okisa).toBe(true)
+			end
+		end
+		-- 自分の体（原点の近く）に重ねない
+		expect(ko.kyori - ko.okisa / 2 > 2).toBe(true)
+		kyoris[math.round(ko.kyori * 100)] = true
+	end
+	-- 距離を散らす（1 本の輪に並べない）
+	local shurui = 0
+	for _ in kyoris do
+		shurui += 1
+	end
+	expect(shurui >= 3).toBe(true)
+	-- 予兆を隠さない大きさと短さ
+	expect(def.Okisa <= 1 and def.Nokori <= 0.4).toBe(true)
+	expect(#GuardCounterEnshutsu.hahenOf(0, 140)).toBe(0)
+	expect(#GuardCounterEnshutsu.hahenOf(8, 0)).toBe(0)
+end)
+
+test(
+	"閃きの案の音は 成功の合図 → 振り → 命中 の順で、成功音は登録した ID があればそれ、無ければ登録済みの音",
+	function()
+		local seiko = HIRAMEKI.SeikoOto
+		expect(Sounds.get(seiko.Daiyaku) ~= nil).toBe(true)
+		for _, an in GuardCounterJikan.ANS do
+			-- 時間の案ごとに ID の欄がある（まだ登録していないので nil）
+			local def = seiko.An[an]
+			expect(def ~= nil).toBe(true)
+			expect(def.Id).toBe(nil)
+			expect(def.Volume > 0 and def.Volume <= 1 and def.Hajime >= 0 and def.Nagasa > 0).toBe(true)
+			-- ID が無い間は登録済みの音を、今までの音量で
+			expect(GuardCounterEnshutsu.seikoOtoOf("Hirameki", an)).toEqual({ name = seiko.Daiyaku })
+			-- ほかの案は今までの音
+			expect(GuardCounterEnshutsu.seikoOtoOf("C4", an)).toEqual({ name = "GuardCounterSeiko" })
+			expect(GuardCounterEnshutsu.seikoOtoOf("Genko", an)).toEqual({ name = "GuardCounterSeiko" })
+			-- 振りの音は、成功音の後（振り出しの後）で判定の前
+			local timeline = GuardCounterJikan.timelineOf(an)
+			local machi = GuardCounterEnshutsu.furiOtoMachiOf("Hirameki", timeline.Startup) :: number
+			expect(machi).toBeNear(timeline.Startup - HIRAMEKI.OtoMae)
+			expect(machi > GuardCounterJikan.kugiriOf(an).Furi and machi < timeline.Startup).toBe(true)
+			expect(GuardCounterJikan.isMuteki(timeline, machi)).toBe(true)
+		end
+		-- ID を入れれば、その時間の案だけ差し替わる（音量・頭を飛ばす秒・長さも一緒に）
+		local hyo = {
+			Ichibyo = { Id = 123456789, Volume = 0.6, Hajime = 0.1, Nagasa = 1.829 },
+			Tanshuku = { Id = nil, Volume = 0.8, Hajime = 0, Nagasa = 1.776 },
+		}
+		expect(GuardCounterEnshutsu.seikoOtoOf("Hirameki", "Ichibyo", hyo)).toEqual({
+			name = seiko.Daiyaku,
+			id = 123456789,
+			volume = 0.6,
+			hajime = 0.1,
+			nagasa = 1.829,
+		})
+		expect(GuardCounterEnshutsu.seikoOtoOf("Hirameki", "Tanshuku", hyo)).toEqual({ name = seiko.Daiyaku })
+		expect(GuardCounterEnshutsu.seikoOtoOf("C4", "Ichibyo", hyo)).toEqual({ name = "GuardCounterSeiko" })
+		-- ID として使えない値と、表に無い時間の案は登録済みの音
+		for _, id in { 0, -5, 1.5 } do
+			local warui = { Ichibyo = { Id = id, Volume = 0.6, Hajime = 0, Nagasa = 1 } }
+			expect(GuardCounterEnshutsu.seikoOtoOf("Hirameki", "Ichibyo", warui)).toEqual({ name = seiko.Daiyaku })
+		end
+		expect(GuardCounterEnshutsu.seikoOtoOf("Hirameki", "Nai")).toEqual({ name = seiko.Daiyaku })
+		-- 振りの音は武器種ごとの登録済みの音。現行は鳴らさない
+		expect(GuardCounterEnshutsu.furiOtoOf("Genko")).toBe(nil)
+		expect(GuardCounterEnshutsu.furiOtoOf("C4")).toBe("ChargeKogeki")
+		local furi = GuardCounterEnshutsu.furiOtoOf("Hirameki") :: string
+		local furiSeen: { [string]: boolean } = {}
+		local meichuSeen: { [string]: boolean } = {}
+		for _, bukishu in BUKISHU do
+			local furiName = Sounds.bukishuOtoOf(bukishu, furi)
+			expect(Sounds.get(furiName) ~= nil).toBe(true)
+			expect(furiSeen[furiName]).toBe(nil)
+			furiSeen[furiName] = true
+			-- 命中の音は当てた最初の1体でだけ重ね（空振りと2体目からは鳴らさない）、4 人とも違う組み合わせ
+			expect(GuardCounterEnshutsu.meichuOtoOf(bukishu, "Hirameki", 0)).toBe(nil)
+			expect(GuardCounterEnshutsu.meichuOtoOf(bukishu, "Hirameki", 2)).toBe(nil)
+			local hit = Sounds.bukishuOtoOf(bukishu, "Hit")
+			local kasane = GuardCounterEnshutsu.meichuOtoOf(bukishu, "Hirameki", 1)
+			if kasane then
+				expect(Sounds.get(kasane) ~= nil).toBe(true)
+				expect(kasane ~= hit).toBe(true)
+			end
+			local kagi = `{hit}+{kasane or ""}`
+			expect(meichuSeen[kagi]).toBe(nil)
+			meichuSeen[kagi] = true
+		end
+		expect(GuardCounterEnshutsu.meichuOnryoOf("Hirameki")).toBe(HIRAMEKI.MeichuOnryo)
+		expect(GuardCounterEnshutsu.meichuOnryoOf("C4")).toBe(C4.MeichuOnryo)
 	end
 )

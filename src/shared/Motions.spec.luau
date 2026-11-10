@@ -2263,6 +2263,10 @@ test(
 			local kagi = table.concat(clips, ",")
 			expect(seen[kagi]).toBe(nil)
 			seen[kagi] = true
+			-- 閃きの案（#56。既定）の動きは C4 参考案と同じ列
+			expect(Motions.renzokuOf(nil, characterId, "GuardCounter", "Bone", nil, "Hirameki")).toEqual(
+				Motions.renzokuOf(nil, characterId, "GuardCounter", "Bone", nil, "C4")
+			)
 			-- R15 の体と、窓口で差し替えた項目は列で流さない
 			expect(Motions.renzokuOf(nil, characterId, "GuardCounter", "R15", 1.35, "C4")).toBe(nil)
 			local tests: any = { [`{bukishu} GuardCounter@Bone`] = { id = 5 } }

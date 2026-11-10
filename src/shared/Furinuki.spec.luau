@@ -916,3 +916,71 @@ test(
 		expect(jin.katachi.haba).toBeNear(HADE.Yaku.Ren.Haba)
 	end
 )
+
+test(
+	"ガードカウンターの閃きの案は、武器種ごとの太さの弧を判定の扇の中に出し、受けの集中光と手元の光を出さない（#56）",
+	function()
+		local shape = HitShape.fromDef(Config.GuardCounter.Timeline.Hits[1].Shape, Config.Hitbox.Height)
+		local hantei = Config.GuardCounter.Timeline.Startup
+		local yakus = Config.GuardCounter.Hirameki.Yaku
+		local bukishus = { Jin = "Shuriken", Torika = "Doku", Sekishusai = "Katana", KanaOni = "Zanbato" }
+		for characterId, bukishu in bukishus do
+			local yotei = Furinuki.of(characterId, GuardCounter.ACTION, nil, nil, true, "Hirameki") :: Furinuki.Yotei
+			local c4 = Furinuki.of(characterId, GuardCounter.ACTION, nil, nil, true, "C4") :: Furinuki.Yotei
+			expect(#yotei.ko).toBe(1)
+			local ko = yotei.ko[1]
+			local yaku = yakus[bukishu]
+			expect(ko.kaeshi).toBe(true)
+			expect(ko.at).toBeNear(hantei)
+			-- 役目の値は武器種ごとの値（色・太さ・秒）
+			expect(ko.yaku).toBe(yaku)
+			expect(Furinuki.koYakuOf(ko)).toBe(yaku)
+			expect(ko.hajime).toBeNear(hantei - yaku.Saki)
+			expect(ko.hirogari).toBeNear(yaku.Hirogari)
+			expect(ko.nokori).toBeNear(yaku.Nokori)
+			expect(Furinuki.akarusaOf(ko, ko.at)).toBeNear(yaku.Akarusa)
+			-- 弧の形（面と払う向き）は C4 参考案と同じで、太さだけ違う
+			local katachi, moto = ko.katachi, c4.ko[1].katachi
+			expect(katachi.men).toBe(moto.men)
+			expect(katachi.ugoki).toBe("Harai")
+			expect(katachi.haba < moto.haba).toBe(true)
+			expect(math.abs(katachi.kara - katachi.made) >= 40).toBe(true)
+			for _, sou in { "Kasa", "Shin" } :: { Furinuki.Sou } do
+				local soto = hadeObiNoSoto(shape, katachi, sou, 1)
+				if soto then
+					error(`{characterId} の閃きの案の返しの弧の {soto} が判定の外に出る`, 0)
+				end
+			end
+			if katachi.men == "Yoko" then
+				expect(math.abs(katachi.kara) <= 70 and math.abs(katachi.made) <= 70).toBe(true)
+			end
+			-- 受けの集中光（玉2つ）と手元の光（玉）は出さない。C4 参考案と現行は今までどおり出す
+			expect(yotei.uke).toBe(nil)
+			expect(yotei.auraNashi).toBe(true)
+			expect(c4.uke ~= nil).toBe(true)
+			expect(c4.auraNashi).toBe(nil)
+			expect(c4.ko[1].yaku).toBe(nil)
+			expect(Furinuki.koYakuOf(c4.ko[1])).toBe(Config.Furinuki.Hade.Yaku.Kaeshi)
+			local genko = Furinuki.of(characterId, GuardCounter.ACTION, nil, nil, true, "Genko") :: Furinuki.Yotei
+			expect(genko.uke ~= nil).toBe(true)
+			expect(genko.auraNashi).toBe(nil)
+			-- 今までの見た目（KisekiHade が false）でも、弧を1つ出して手元の光は出さない
+			local mae = Furinuki.of(characterId, GuardCounter.ACTION, nil, nil, false, "Hirameki") :: Furinuki.Yotei
+			expect(#mae.ko).toBe(1)
+			expect(mae.ko[1].yaku).toBe(nil)
+			expect(mae.uke).toBe(nil)
+			expect(mae.auraNashi).toBe(true)
+		end
+		-- 金鬼は一番太く、石舟斎は一番細い
+		local function habaOf(characterId: string): number
+			local yotei = Furinuki.of(characterId, GuardCounter.ACTION, nil, nil, true, "Hirameki") :: Furinuki.Yotei
+			return yotei.ko[1].katachi.haba
+		end
+		expect(habaOf("KanaOni") > habaOf("Jin") and habaOf("Jin") > habaOf("Sekishusai")).toBe(true)
+		-- ほかの技（通常攻撃）は、演出の案で何も変わらない（手元の光も出す）
+		local a = Furinuki.of("Jin", "Attack", 1, nil, true, "Hirameki") :: Furinuki.Yotei
+		local b = Furinuki.of("Jin", "Attack", 1, nil, true) :: Furinuki.Yotei
+		expect(a).toEqual(b)
+		expect(a.auraNashi).toBe(nil)
+	end
+)

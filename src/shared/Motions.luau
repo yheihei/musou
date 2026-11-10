@@ -1397,13 +1397,14 @@ function Motions.chooseKata(
 end
 
 -- 武器種 bukishu のガードカウンターの区間の列を、行動の長さ duration の案の時間割で秒に直す（無ければ nil）。
--- 演出の案 enshutsu が C4 参考案なら BoneCounterRenzokuC4（その武器種に無ければ現行の列）、省くと現行の列
+-- 演出の案 enshutsu が C4 参考案か閃きの案（動きは C4 参考案と同じ。GuardCounterEnshutsu.ugokiOf）なら BoneCounterRenzokuC4
+-- （その武器種に無ければ現行の列）、省くと現行の列
 local function counterRenzokuOf(
 	bukishu: string,
 	duration: number?,
 	enshutsu: GuardCounterEnshutsu.Enshutsu?
 ): { RenzokuKoma }?
-	local list = (if enshutsu == "C4" then Motions.BoneCounterRenzokuC4[bukishu] else nil)
+	local list = (if GuardCounterEnshutsu.ugokiOf(enshutsu) == "C4" then Motions.BoneCounterRenzokuC4[bukishu] else nil)
 		or Motions.BoneCounterRenzoku[bukishu]
 	if not list then
 		return nil

@@ -12,19 +12,69 @@
 -- - C4 は全周の判定だが、反撃は前の扇だけなので、サーバーが出す効果（煙玉の炸裂・地面の衝撃の輪）は扇に内接する円（naisetsuOf）の
 --   中に出し、後ろと横にも当たるように見せない。円は体の前に離れるので、煙が自分の体を隠さない
 -- - 返しの音は判定の時刻の少し前（furiOtoMachiOf）、命中の締めの音は最初に当てた1体でだけ鳴らす（meichuOtoOf。空振りでは鳴らさない）
+-- - 閃きの案（Hirameki。#56 の PM判断 2026-11-10 の作り直し。本人「カウンター、変な丸い円の光が出るのだけどおかしい」「カウンター成功すると
+--   シュイーンって音が鳴ってから反撃発動って感じ」。既定）は、動きと弧の形は C4 参考案のまま、反撃の間の丸い効果（受けの集中光と手元の
+--   光の玉・煙玉と炸裂の芯・地面の輪・命中の芯と暈と波紋）を出さない（furinukiKaeOf・kokaOf・meichuOf）。
+--   成功の確定に手元の斜めの閃きと少しの火花（hiramekiMadoOf・senOf・chiriOf）と成功音（seikoOtoOf。本人が選んだ音を登録するまでは
+--   登録済みの音）、溜めは腕の細い残光（tameOf）、振り出しから命中は武器種ごとの弧（yakuOf）と、刃の前への鋭い炸裂（sakuretsuOf）・
+--   金鬼の地面の短い破片（hahenOf）。前へ出す効果は判定の扇の中に置き、命中の光と音は当てたときだけ。値は Config の GuardCounter 節の
+--   Hirameki
 
 local Config = require("./Config")
+local GuardCounterJikan = require("./GuardCounterJikan")
 
 local GuardCounterEnshutsu = {}
 
-export type Enshutsu = "Genko" | "C4"
+export type Enshutsu = "Genko" | "C4" | "Hirameki"
 
 -- 案を選ぶ workspace の Attribute の名前
 GuardCounterEnshutsu.ATTRIBUTE = "GuardCounterEnshutsu"
 -- 既定の案
-GuardCounterEnshutsu.KIHON = "C4" :: Enshutsu
+GuardCounterEnshutsu.KIHON = "Hirameki" :: Enshutsu
 -- 案の並び
-GuardCounterEnshutsu.ENSHUTSUS = { "Genko", "C4" } :: { Enshutsu }
+GuardCounterEnshutsu.ENSHUTSUS = { "Genko", "C4", "Hirameki" } :: { Enshutsu }
+-- 閃きの案がサーバーで前へ出す効果の名前（刃の鋭い炸裂と、金鬼の地面の破片）
+GuardCounterEnshutsu.SAKURETSU = "Sakuretsu"
+GuardCounterEnshutsu.HAHEN = "Hahen"
+
+-- 成功音。name は登録表（Sounds）の名前、id は本人が選んだ音を登録したアセット ID（あればこちらを volume・hajime・nagasa で鳴らす）
+export type SeikoOto = {
+	name: string,
+	id: number?,
+	volume: number?,
+	hajime: number?,
+	nagasa: number?,
+}
+
+-- 演出の案で替える、弧と手元の光と受けの集中光（Furinuki.yoteiOf が使う）。yaku は返しの弧の役目の値、ukeNashi と auraNashi は
+-- 受けの集中光と手元の光（どちらも光る玉）を出さないか
+export type FurinukiKae = {
+	yaku: Config.FurinukiHadeYakuSection?,
+	ukeNashi: boolean,
+	auraNashi: boolean,
+}
+
+-- 出す間（行動の開始からの秒）
+export type Mado = {
+	from: number,
+	to: number,
+}
+
+-- 前への鋭い炸裂の筋1本。yaw は体の正面からの向き（度。右が正）、moto は根元（叩きつけた所）の体からの前の距離、kara と made は
+-- 根元からの出始めと先の水平の距離
+export type Toge = {
+	yaw: number,
+	moto: number,
+	kara: number,
+	made: number,
+}
+
+-- 地面の破片1つ。yaw は体の正面からの向き（度。右が正）、kyori は体からの水平の距離、okisa は大きさ
+export type Kakera = {
+	yaw: number,
+	kyori: number,
+	okisa: number,
+}
 
 -- 案の名前か
 function GuardCounterEnshutsu.isEnshutsu(value: unknown): boolean
@@ -46,12 +96,20 @@ function GuardCounterEnshutsu.naisetsuOf(hankei: number, kakudo: number): (numbe
 	return hankei / (1 + s), hankei * s / (1 + s)
 end
 
--- 武器種 bukishu・案 enshutsu でサーバーが判定の時刻に出す効果（判定の見た目の名前）。出さなければ nil
-function GuardCounterEnshutsu.kokaOf(bukishu: string, enshutsu: Enshutsu): Config.Mitame?
-	if enshutsu ~= "C4" then
-		return nil
+-- 案 enshutsu の動き（Motions の区間の列）と弧の形。閃きの案は C4 参考案と同じ。省くと現行
+function GuardCounterEnshutsu.ugokiOf(enshutsu: Enshutsu?): "Genko" | "C4"
+	return if enshutsu == "C4" or enshutsu == "Hirameki" then "C4" else "Genko"
+end
+
+-- 武器種 bukishu・案 enshutsu でサーバーが判定の時刻に出す効果。C4 参考案は判定の見た目の名前（Kemuri・Shogeki）、閃きの案は
+-- SAKURETSU か HAHEN。出さなければ nil
+function GuardCounterEnshutsu.kokaOf(bukishu: string, enshutsu: Enshutsu): string?
+	if enshutsu == "C4" then
+		return Config.GuardCounter.C4.Koka[bukishu]
+	elseif enshutsu == "Hirameki" then
+		return Config.GuardCounter.Hirameki.Koka[bukishu]
 	end
-	return Config.GuardCounter.C4.Koka[bukishu]
+	return nil
 end
 
 -- 効果を出す円（判定の扇 hankei・kakudo に内接する円の Wariai 倍）の、原点から中心までの距離と半径
@@ -62,26 +120,228 @@ end
 
 -- 武器種 bukishu・案 enshutsu の返しの弧の決め方。現行と、決めていない武器種は nil（Furinuki 節の Waza の決め方を使う）
 function GuardCounterEnshutsu.koDefsOf(bukishu: string?, enshutsu: Enshutsu?): { Config.FurinukiKoDef }?
-	if enshutsu ~= "C4" or not bukishu then
+	if GuardCounterEnshutsu.ugokiOf(enshutsu) ~= "C4" or not bukishu then
 		return nil
 	end
 	return Config.GuardCounter.C4.Ko[bukishu]
 end
 
--- 返しの音を、行動の始めから何秒待って鳴らすか。判定の時刻 hanteiAt の mae 秒前（mae を省くと C4 節の OtoMae）。現行は nil（鳴らさない）
+-- 返しの音を、行動の始めから何秒待って鳴らすか。判定の時刻 hanteiAt の mae 秒前（mae を省くと案の節の OtoMae）。現行は nil（鳴らさない）
 function GuardCounterEnshutsu.furiOtoMachiOf(enshutsu: Enshutsu, hanteiAt: number, mae: number?): number?
-	if enshutsu ~= "C4" then
+	local otoMae: number
+	if enshutsu == "C4" then
+		otoMae = Config.GuardCounter.C4.OtoMae
+	elseif enshutsu == "Hirameki" then
+		otoMae = Config.GuardCounter.Hirameki.OtoMae
+	else
 		return nil
 	end
-	return math.max(hanteiAt - (mae or Config.GuardCounter.C4.OtoMae), 0)
+	return math.max(hanteiAt - (mae or otoMae), 0)
+end
+
+-- 案 enshutsu の返しの音（振りの音）の、武器種ごとに読み替える前の名前（Sounds.bukishuOtoOf に渡す）。現行は nil（鳴らさない）
+function GuardCounterEnshutsu.furiOtoOf(enshutsu: Enshutsu): string?
+	if enshutsu == "C4" then
+		return "ChargeKogeki"
+	elseif enshutsu == "Hirameki" then
+		return Config.GuardCounter.Hirameki.FuriOto
+	end
+	return nil
 end
 
 -- 武器種 bukishu・案 enshutsu で、この反撃の ateta 体目（1 から）に当てたときに鳴らす締めの音の名前。最初の1体だけで、ほかは nil
 function GuardCounterEnshutsu.meichuOtoOf(bukishu: string, enshutsu: Enshutsu, ateta: number): string?
-	if enshutsu ~= "C4" or ateta ~= 1 then
+	if ateta ~= 1 then
 		return nil
 	end
-	return Config.GuardCounter.C4.MeichuOto[bukishu]
+	if enshutsu == "C4" then
+		return Config.GuardCounter.C4.MeichuOto[bukishu]
+	elseif enshutsu == "Hirameki" then
+		return Config.GuardCounter.Hirameki.MeichuOto[bukishu]
+	end
+	return nil
+end
+
+-- 案 enshutsu の命中の締めの音の音量
+function GuardCounterEnshutsu.meichuOnryoOf(enshutsu: Enshutsu): number
+	return if enshutsu == "Hirameki"
+		then Config.GuardCounter.Hirameki.MeichuOnryo
+		else Config.GuardCounter.C4.MeichuOnryo
+end
+
+-- アセット ID として使える値か（正の整数）
+local function isAssetId(value: unknown): boolean
+	return type(value) == "number" and value > 0 and value % 1 == 0
+end
+
+-- 案 enshutsu・時間の案 an の成功音（成功を確定した瞬間に1回）。閃きの案は、時間の案ごとの Id（本人が選んだ音を登録したアセット ID）が
+-- あればその音、無ければ Daiyaku の登録済みの音。ほかの案は今までの音。hyo は確かめる用の差し替え（省くと Config の値）
+function GuardCounterEnshutsu.seikoOtoOf(
+	enshutsu: Enshutsu,
+	an: string,
+	hyo: { [string]: Config.GuardCounterSeikoOtoDef }?
+): SeikoOto
+	if enshutsu ~= "Hirameki" then
+		return { name = "GuardCounterSeiko" }
+	end
+	local section = Config.GuardCounter.Hirameki.SeikoOto
+	local def = (hyo or section.An)[an]
+	if def and isAssetId(def.Id) then
+		return {
+			name = section.Daiyaku,
+			id = def.Id,
+			volume = def.Volume,
+			hajime = math.max(def.Hajime, 0),
+			nagasa = def.Nagasa,
+		}
+	end
+	return { name = section.Daiyaku }
+end
+
+-- 武器種 bukishu・案 enshutsu の、弧と手元の光と受けの集中光の替え方。閃きの案だけで、ほかは nil（今までどおり）
+function GuardCounterEnshutsu.furinukiKaeOf(bukishu: string?, enshutsu: Enshutsu?): FurinukiKae?
+	if enshutsu ~= "Hirameki" then
+		return nil
+	end
+	return {
+		yaku = GuardCounterEnshutsu.yakuOf(bukishu, enshutsu),
+		ukeNashi = true,
+		auraNashi = true,
+	}
+end
+
+-- 武器種 bukishu・案 enshutsu の返しの弧と軌跡の役目の値。閃きの案の、決めてある武器種だけ（ほかは nil で、Furinuki 節の Kaeshi）
+function GuardCounterEnshutsu.yakuOf(bukishu: string?, enshutsu: Enshutsu?): Config.FurinukiHadeYakuSection?
+	if enshutsu ~= "Hirameki" or not bukishu then
+		return nil
+	end
+	return Config.GuardCounter.Hirameki.Yaku[bukishu]
+end
+
+-- 武器種 bukishu・案 enshutsu の命中の光（当てた体を光らせる色と秒）。閃きの案だけで、ほかは nil（今までの命中の火花）
+function GuardCounterEnshutsu.meichuOf(bukishu: string, enshutsu: Enshutsu): Config.GuardCounterMeichuDef?
+	if enshutsu ~= "Hirameki" then
+		return nil
+	end
+	return Config.GuardCounter.Hirameki.Meichu[bukishu]
+end
+
+-- 案 enshutsu の成功の合図の閃きと火花を出し始められる間（行動の開始からの秒。成功を確定した時刻から、知るのが遅れた画面のための
+-- Okure 秒後まで）。閃きの案だけで、ほかは nil。出した画面では、出した時から hiramekiNagasaOf 秒で消す（遅れて知った画面でも
+-- 合図を始めから見せる。成功の確定から Okure 秒より後には始めない）
+function GuardCounterEnshutsu.hiramekiMadoOf(enshutsu: Enshutsu?): Mado?
+	if enshutsu ~= "Hirameki" then
+		return nil
+	end
+	return { from = 0, to = Config.GuardCounter.Hirameki.Sen.Okure }
+end
+
+-- 成功の合図の閃きと火花を、出してから消すまでの秒（線と火花の長いほう）
+function GuardCounterEnshutsu.hiramekiNagasaOf(): number
+	local section = Config.GuardCounter.Hirameki
+	return math.max(section.Sen.Nokori, section.Chiri.Nokori)
+end
+
+-- 閃きの線の、出してから t 秒の長さ（スタッド）と濃さ（0〜1。0 は出さない）。出始めの Hajime の割合の長さから Nobi 秒で伸び切り、
+-- 伸び切ってから Nokori 秒までに（1 − 経過の割合）の2乗で消える
+function GuardCounterEnshutsu.senOf(t: number): (number, number)
+	local sen = Config.GuardCounter.Hirameki.Sen
+	if t < 0 or t >= sen.Nokori then
+		return 0, 0
+	end
+	local nobi = if sen.Nobi > 0 then math.min(t / sen.Nobi, 1) else 1
+	local nagasa = sen.Nagasa * (sen.Hajime + (1 - sen.Hajime) * nobi)
+	if t <= sen.Nobi or sen.Nokori <= sen.Nobi then
+		return nagasa, 1
+	end
+	local nokoru = 1 - (t - sen.Nobi) / (sen.Nokori - sen.Nobi)
+	return nagasa, nokoru * nokoru
+end
+
+-- 閃きの線の端の向き（閃きを出した所から見た体の向きの座標。x が右、y が上、z が後ろ）。水平から Katamuki 度だけ起こした向き
+function GuardCounterEnshutsu.senMukiOf(): vector
+	local kaku = math.rad(Config.GuardCounter.Hirameki.Sen.Katamuki)
+	return vector.create(math.cos(kaku), math.sin(kaku), 0)
+end
+
+-- index 番目（1 から Chiri.Kazu まで）の火花の、出してから t 秒の位置（閃きを出した所から見た体の向きの座標。x が右、y が上、
+-- z が後ろ）と進む向き（単位ベクトル）と濃さ（0〜1）。出していない間は nil。体の正面に直交する面の Kara〜Made 度へ均等に散らし、
+-- 少し前へ飛ばして、重さで落とす。偶数番目は遅い
+function GuardCounterEnshutsu.chiriOf(index: number, t: number): (vector?, vector?, number)
+	local chiri = Config.GuardCounter.Hirameki.Chiri
+	if index < 1 or index > chiri.Kazu or t < 0 or t >= chiri.Nokori then
+		return nil, nil, 0
+	end
+	local kaku = math.rad(chiri.Kara + (chiri.Made - chiri.Kara) * (index - 0.5) / chiri.Kazu)
+	local muki = vector.normalize(vector.create(math.cos(kaku), math.sin(kaku), -chiri.Mae))
+	local hayasa = chiri.Hayasa * (if index % 2 == 0 then 0.72 else 1)
+	local ochi = vector.create(0, -chiri.Juryoku, 0)
+	local ichi = muki * (hayasa * t) + ochi * (t * t / 2)
+	local sokudo = muki * hayasa + ochi * t
+	return ichi, vector.normalize(sokudo), 1 - t / chiri.Nokori
+end
+
+-- 案 enshutsu・行動の長さ duration（時間の案を決める）の、溜めの間の腕の細い残光を出す間（行動の開始からの秒）。Tame.Kara から
+-- 振り出しの時刻まで。閃きの案だけで、ほかは nil（軌跡は今までどおり判定の前後だけ）
+function GuardCounterEnshutsu.tameOf(enshutsu: Enshutsu?, duration: number?): Mado?
+	if enshutsu ~= "Hirameki" then
+		return nil
+	end
+	local furi = GuardCounterJikan.kugiriOf(GuardCounterJikan.anOfDuration(duration)).Furi
+	return { from = math.min(Config.GuardCounter.Hirameki.Tame.Kara, furi), to = furi }
+end
+
+-- 半径 hankei・開き kakudo 度の判定の扇の中に出す、前への鋭い炸裂の筋（刃）。体の前 Moto の所（叩きつけた所）を根元に、扇の半分の
+-- 開きの Hirogari 倍までへ均等に広げ、先は扇の半径の Wariai 倍の円まで届く長さの Made（真ん中）〜MadeHashi（端）倍。
+-- 根元が扇の中で、向きが扇の開きの中なので、筋は扇の外へ出ない。扇が無ければ空
+function GuardCounterEnshutsu.sakuretsuOf(hankei: number, kakudo: number): { Toge }
+	local section = Config.GuardCounter.Hirameki
+	local def = section.Sakuretsu
+	local soto = hankei * section.Wariai
+	local toge: { Toge } = {}
+	if hankei <= 0 or kakudo <= 0 or def.Kazu < 1 or soto <= def.Moto then
+		return toge
+	end
+	local hiraki = math.min(kakudo, 180) / 2 * def.Hirogari
+	for index = 1, def.Kazu do
+		local wari = if def.Kazu > 1 then (index - 1) / (def.Kazu - 1) * 2 - 1 else 0
+		local yaw = hiraki * wari
+		-- 根元から yaw の向きへ、半径 soto の円に届くまでの距離
+		local mae = def.Moto * math.cos(math.rad(yaw))
+		local todoku = -mae + math.sqrt(mae * mae - def.Moto * def.Moto + soto * soto)
+		local made = todoku * (def.Made + (def.MadeHashi - def.Made) * math.abs(wari))
+		if made > def.Kara then
+			table.insert(toge, { yaw = yaw, moto = def.Moto, kara = def.Kara, made = made })
+		end
+	end
+	return toge
+end
+
+-- 半径 hankei・開き kakudo 度の判定の扇の中に出す、地面の短い破片（金鬼）。扇の半分の開きの Hirogari 倍までへ均等に並べ、体からの
+-- 距離は半径の Kara〜Made 倍を番号で散らし、近いほど大きくする。外へ Tobi 動いても扇の半径の Wariai 倍を越えない。扇が無ければ空
+function GuardCounterEnshutsu.hahenOf(hankei: number, kakudo: number): { Kakera }
+	local section = Config.GuardCounter.Hirameki
+	local def = section.Hahen
+	local kakera: { Kakera } = {}
+	if hankei <= 0 or kakudo <= 0 or def.Kazu < 1 then
+		return kakera
+	end
+	local hiraki = math.min(kakudo, 180) / 2 * def.Hirogari
+	local soto = hankei * section.Wariai - def.Tobi - def.Okisa / 2
+	for index = 1, def.Kazu do
+		local wari = if def.Kazu > 1 then (index - 1) / (def.Kazu - 1) * 2 - 1 else 0
+		-- 番号で 1・0.5・0 を繰り返す（遠い・中ほど・近い）
+		local toosa = (index * 2 % 3) / 2
+		local kyori = math.min(hankei * (def.Kara + (def.Made - def.Kara) * toosa), soto)
+		if kyori > 0 then
+			table.insert(kakera, {
+				yaw = hiraki * wari,
+				kyori = kyori,
+				okisa = def.OkisaSaisho + (def.Okisa - def.OkisaSaisho) * (1 - toosa),
+			})
+		end
+	end
+	return kakera
 end
 
 return GuardCounterEnshutsu

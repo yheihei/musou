@@ -65,7 +65,10 @@
 --   集中光・返しの弧・手足の軌跡を出し、ここは仮エフェクトを出さない（#56 の PM判断 2026-10-31 09:24。二重に出さない）。
 --   当たりの火花は締めの火花（HibanaHade の ShimeWaza）。流さない体（R15 の体）は今までどおり
 --   扇の仮エフェクトと短い斬撃（Vfx.slash）を出す（kisekiKariOf）。音は技の Swing（ガードで受けた音は DamageService が鳴らす）。
---   最後の1回の結果は窓口の DumpGuardCounter で、受付の状態と一緒に返す
+--   最後の1回の結果は窓口の DumpGuardCounter で、受付の状態と一緒に返す。
+--   演出の案（GuardCounterEnshutsu。窓口の SetGuardCounterEnshutsu）が閃きの案（既定。#56 の PM判断 2026-11-10 の作り直し）なら、
+--   成功音（本人が選んだ音を登録するまでは登録済みの音）→ 振りの音 → 当てたときだけ命中の音と、当てた体を武器種の色で光らせる
+--   命中の光（芯・暈・波紋の丸い光は出さない）、判定の時刻に刃の前への鋭い炸裂と金鬼の地面の短い破片を出す
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -132,6 +135,8 @@ type Style = {
 	onHantei: ((player: Player, t: number, root: BasePart) -> ())?,
 	onHit: OnHit?,
 	saigoShime: boolean?,
+	-- 当てた体を光らせる色と秒の差し替え（hajime は行動を始めた時刻。あれば命中の芯・暈・波紋を出さない。#56）
+	meichuHikari: ((player: Player, hajime: number) -> Config.GuardCounterMeichuDef?)?,
 	joninHanno: ((player: Player, id: string, reaction: Config.Reaction) -> Config.Reaction)?,
 	-- 当たりの種類（敵のガードで防げるかを決める。#108）
 	kogeki: string,
@@ -213,7 +218,9 @@ local counterFukitobashi: { [string]: number } = {}
 -- （ActionService.now）、an は案、ateta は当てた数、hantei は判定を出した時刻の行動の開始からの秒（出していなければ nil）、
 -- oto は成功の音を鳴らした回数、jonin は当てた上忍と首領ごとの反応（Knockback か、反応を延ばさずダメージだけにした None）。
 -- enshutsu は演出の案（#56 の PM判断 2026-11-10。GuardCounterEnshutsu）で、furiOto は返しの音、meichuOto は命中の締めの音を
--- 鳴らした回数、koka は判定の時刻に前へ出した効果（出していなければ nil）
+-- 鳴らした回数、koka は判定の時刻に前へ出した効果（出していなければ nil）。seikoOto は鳴らした成功音（登録表の名前か、
+-- 本人が選んだ音の「id:アセット ID」）、meichuHikari は当てた体を武器種の色で光らせた回数（閃きの案）、kiroku は出した効果と音の
+-- 種類と時刻（行動の開始からの秒。出した順）
 type CounterKekka = {
 	at: number,
 	hajime: number,
@@ -225,9 +232,17 @@ type CounterKekka = {
 	furiOto: number,
 	meichuOto: number,
 	koka: string?,
+	seikoOto: string?,
+	meichuHikari: number,
+	kiroku: { { shurui: string, at: number } },
 	jonin: { [string]: Config.Reaction },
 }
 local counterKekka: { [Player]: CounterKekka } = {}
+
+-- 反撃の結果 kekka に、出した効果か音の種類 shurui と時刻（行動の開始からの秒）を書き足す
+local function counterKiroku(kekka: CounterKekka, shurui: string)
+	table.insert(kekka.kiroku, { shurui = shurui, at = math.round((ActionService.now() - kekka.hajime) * 1000) / 1000 })
+end
 
 -- 使うキャラクターの武器種の名前（下の bukishuNameOf と同じ。ガードカウンターの見せ方が先に使う）
 local function counterBukishuOf(player: Player): string
@@ -236,16 +251,13 @@ local function counterBukishuOf(player: Player): string
 end
 
 -- C4 参考案の効果（#56 の PM判断 2026-11-10）を、判定を出す体 root の前に出す。武器種ごとの煙玉の炸裂か地面の衝撃の輪を、判定の扇に
--- 内接する円の中に出し（GuardCounterEnshutsu.kokaEnOf）、後ろと横へ広げない。現行の案と、効果の無い武器種は何も出さない
+-- 内接する円の中に出し（GuardCounterEnshutsu.kokaEnOf）、後ろと横へ広げない。現行の案と、効果の無い武器種は何も出さない。
+-- 閃きの案は、丸い効果の代わりに、刃の前への鋭い炸裂（Vfx.sakuretsu）か金鬼の地面の短い破片（Vfx.hahen）を判定の扇の中に出す
 local function counterKoka(player: Player, root: BasePart, kekka: CounterKekka)
 	local bukishu = counterBukishuOf(player)
 	local koka = GuardCounterEnshutsu.kokaOf(bukishu, kekka.enshutsu)
 	local def = Config.GuardCounter.Timeline.Hits[1].Shape
 	if not koka or def.Kind ~= "Sector" then
-		return
-	end
-	local oku, hankei = GuardCounterEnshutsu.kokaEnOf(def.Radius or 0, def.Angle or 0)
-	if hankei <= 0 then
 		return
 	end
 	local look = root.CFrame.LookVector
@@ -254,10 +266,26 @@ local function counterKoka(player: Player, root: BasePart, kekka: CounterKekka)
 		return
 	end
 	mae = mae.Unit
-	local shape = HitShape.fromDef({ Kind = "Sphere", Radius = hankei }, Config.Hitbox.Height)
-	local origin: HitShape.Origin = { position = root.Position + mae * oku, look = mae }
-	if Vfx.mitame(koka, shape, origin, bukishu == "Doku") then
+	local dashita = false
+	if koka == GuardCounterEnshutsu.SAKURETSU or koka == GuardCounterEnshutsu.HAHEN then
+		local moto: HitShape.Origin = { position = root.Position, look = mae }
+		if koka == GuardCounterEnshutsu.SAKURETSU then
+			dashita = Vfx.sakuretsu(moto, GuardCounterEnshutsu.sakuretsuOf(def.Radius or 0, def.Angle or 0))
+		else
+			dashita = Vfx.hahen(moto, GuardCounterEnshutsu.hahenOf(def.Radius or 0, def.Angle or 0))
+		end
+	else
+		local oku, hankei = GuardCounterEnshutsu.kokaEnOf(def.Radius or 0, def.Angle or 0)
+		if hankei <= 0 then
+			return
+		end
+		local shape = HitShape.fromDef({ Kind = "Sphere", Radius = hankei }, Config.Hitbox.Height)
+		local origin: HitShape.Origin = { position = root.Position + mae * oku, look = mae }
+		dashita = Vfx.mitame(koka :: Config.Mitame, shape, origin, bukishu == "Doku")
+	end
+	if dashita then
 		kekka.koka = koka
+		counterKiroku(kekka, `Koka:{koka}`)
 	end
 end
 
@@ -274,6 +302,7 @@ local GUARD_COUNTER: Style = {
 		local kekka = counterKekka[player]
 		if kekka and kekka.hajime == t then
 			kekka.hantei = ActionService.now() - t
+			counterKiroku(kekka, "Hantei")
 			counterKoka(player, root, kekka)
 		end
 	end,
@@ -281,13 +310,29 @@ local GUARD_COUNTER: Style = {
 		local kekka = counterKekka[player]
 		if kekka then
 			kekka.ateta += 1
+			local bukishu = counterBukishuOf(player)
+			-- 命中の光（閃きの案。当てた体を武器種の色で光らせる）は、実際に当てた体でだけ
+			if GuardCounterEnshutsu.meichuOf(bukishu, kekka.enshutsu) then
+				kekka.meichuHikari += 1
+				if kekka.ateta == 1 then
+					counterKiroku(kekka, "MeichuHikari")
+				end
+			end
 			-- 命中の締めの音は、実際に当てた最初の1体でだけ鳴らす（空振りでは鳴らさない）
-			local name = GuardCounterEnshutsu.meichuOtoOf(counterBukishuOf(player), kekka.enshutsu, kekka.ateta)
+			local name = GuardCounterEnshutsu.meichuOtoOf(bukishu, kekka.enshutsu, kekka.ateta)
 			if name then
-				SoundPlayer.playAt(name, model:GetPivot().Position, Config.GuardCounter.C4.MeichuOnryo)
+				SoundPlayer.playAt(name, model:GetPivot().Position, GuardCounterEnshutsu.meichuOnryoOf(kekka.enshutsu))
 				kekka.meichuOto += 1
+				counterKiroku(kekka, `MeichuOto:{name}`)
 			end
 		end
+	end,
+	meichuHikari = function(player: Player, hajime: number): Config.GuardCounterMeichuDef?
+		local kekka = counterKekka[player]
+		if not kekka or kekka.hajime ~= hajime then
+			return nil
+		end
+		return GuardCounterEnshutsu.meichuOf(counterBukishuOf(player), kekka.enshutsu)
 	end,
 	joninHanno = function(player: Player, id: string, reaction: Config.Reaction): Config.Reaction
 		local now = os.clock()
@@ -429,7 +474,7 @@ local function hitOne(
 		killed = landed and not EnemyService.isAlive(model)
 	end
 	if landed then
-		Vfx.hit(model)
+		Vfx.hit(model, hantei.hikari)
 		showHibana(player, origin, model, hantei)
 		yurasu(player, hantei)
 		playHitSound(player, model)
@@ -475,6 +520,7 @@ local function doHit(
 	local origin = HitShape.rotate(base, hit.Yaw or 0)
 	-- 締めの判定は、同じ技の1回の締め（C5 の8方向など、同じ時刻の判定がいくつあっても）で強い当たりを1つにまとめる組（kumi）
 	local kumi = if shime then `{player.UserId}:{hajime}:{waza}` else nil
+	local meichuHikari = style.meichuHikari
 	local hantei: Vfx.Hantei = {
 		shape = shape,
 		origin = origin,
@@ -483,6 +529,7 @@ local function doHit(
 		mitame = hit.Mitame,
 		kumi = kumi,
 		doku = bukishuNameOf(player) == "Doku",
+		hikari = if meichuHikari then meichuHikari(player, hajime) else nil,
 	}
 	-- 判定に見た目（Mitame。#49）があれば技の仮エフェクトの代わりにそれを出し、出せなければ仮エフェクトを出す（二重に出さない）。
 	-- 斬る・蹴る判定は、クライアントが軌跡を引かない体なら仮エフェクトを出す
@@ -796,25 +843,35 @@ local function registerActions()
 				furiOto = 0,
 				meichuOto = 0,
 				koka = nil,
+				seikoOto = nil,
+				meichuHikari = 0,
+				kiroku = {},
 				jonin = {},
 			}
 			local root = getRoot(player)
 			if root then
-				SoundPlayer.playAt("GuardCounterSeiko", root)
+				-- 成功音。閃きの案は、本人が選んだ音を登録してあればその音、無ければ登録済みの音（GuardCounterEnshutsu.seikoOtoOf）
+				local seiko = GuardCounterEnshutsu.seikoOtoOf(enshutsu, counterKekka[player].an)
+				local narashita = SoundPlayer.playSeiko(seiko, root)
 				counterKekka[player].oto += 1
+				counterKekka[player].seikoOto = narashita
+				counterKiroku(counterKekka[player], `SeikoOto:{narashita}`)
 			end
-			-- C4 参考案の返しの音（武器種のチャージ攻撃の音）を、判定の時刻の少し前に鳴らす。行動が変わっていたら鳴らさない
+			-- C4 参考案と閃きの案の返しの音（武器種のチャージ攻撃の音）を、判定の時刻の少し前に鳴らす。行動が変わっていたら鳴らさない
 			-- （奥義の割り込み・死亡・イベントで音を残さない）
 			local bukishu = bukishuNameOf(player)
 			local machi = GuardCounterEnshutsu.furiOtoMachiOf(enshutsu, timeline.Startup, Config.Sound.FuriMae[bukishu])
-			if machi then
+			local furiOto = GuardCounterEnshutsu.furiOtoOf(enshutsu)
+			if machi and furiOto then
 				task.delay(machi, function()
 					local _, startedAt = ActionService.current(player)
 					local current = getRoot(player)
 					local kekka = counterKekka[player]
 					if startedAt == t and current and kekka and kekka.hajime == t then
-						SoundPlayer.playAt(Sounds.bukishuOtoOf(bukishu, "ChargeKogeki"), current)
+						local name = Sounds.bukishuOtoOf(bukishu, furiOto)
+						SoundPlayer.playAt(name, current)
 						kekka.furiOto += 1
+						counterKiroku(kekka, `FuriOto:{name}`)
 					end
 				end)
 			end
@@ -1028,7 +1085,8 @@ function CombatService.start()
 			.. "Kankaku（反撃の後の間隔の中）・Kiroku（後の入力のために覚えた）、ago は秒、action はそのときの行動）。"
 			.. "last は最後の反撃の結果（ago 秒前、an は案、当てた数 ateta、hantei は判定を出した時刻の開始からの秒（出ていなければ省く）、"
 			.. "oto は成功の音を鳴らした回数、上忍と首領ごとの反応 jonin。None は反応を延ばさずダメージだけ。enshutsu は演出の案、"
-			.. "furiOto は返しの音、meichuOto は命中の締めの音を鳴らした回数、koka は前へ出した効果）、enshutsu は今選んでいる演出の案、"
+			.. "furiOto は返しの音、meichuOto は命中の締めの音を鳴らした回数、koka は前へ出した効果、seikoOto は鳴らした成功音、"
+			.. "meichuHikari は当てた体を武器種の色で光らせた回数、kiroku は出した効果と音の種類と開始からの秒）、enshutsu は今選んでいる演出の案、"
 			.. "fukitobashi は上忍と首領を最後に反撃で吹き飛ばしてからの秒（確認用）",
 		function(name)
 			local player = DebugCommand.findPlayer(name)
@@ -1106,6 +1164,9 @@ function CombatService.start()
 						furiOto = kekka.furiOto,
 						meichuOto = kekka.meichuOto,
 						koka = kekka.koka,
+						seikoOto = kekka.seikoOto,
+						meichuHikari = kekka.meichuHikari,
+						kiroku = kekka.kiroku,
 						jonin = kekka.jonin,
 					}
 					else nil,
@@ -1136,9 +1197,11 @@ function CombatService.start()
 	DebugCommand.register(
 		"SetGuardCounterEnshutsu",
 		`<{table.concat(GuardCounterEnshutsu.ENSHUTSUS, "|")}>`,
-		"ガードカウンターの演出の案を替える（#56 の PM判断 2026-11-10 の比較用。時間の案 SetGuardCounterAn とは別の軸）。C4 は各キャラクターの"
-			.. "C4 の動き・弧・前の扇に収めた効果・返しと命中の音（既定）、Genko は今までの受け→溜め→突きの弧。判定・威力・無敵・時間は"
-			.. "どちらも同じ。次に始める反撃から効き、workspace の Attribute の GuardCounterEnshutsu に書く（テストプレイを止めれば消える）",
+		"ガードカウンターの演出の案を替える（#56 の PM判断 2026-11-10 の比較用。時間の案 SetGuardCounterAn とは別の軸）。Hirameki は"
+			.. "丸い光を出さず、手元の斜めの閃きと火花と成功音 → 腕の細い残光 → 武器種ごとの弧（刃は前への鋭い炸裂、金鬼は地面の破片）→ "
+			.. "当てたときだけ命中の光と音（既定）、C4 は各キャラクターの C4 の動き・弧・前の扇に収めた煙玉と輪・返しと命中の音、"
+			.. "Genko は今までの受け→溜め→突きの弧。判定・威力・無敵・時間はどれも同じ。次に始める反撃から効き、workspace の "
+			.. "Attribute の GuardCounterEnshutsu に書く（テストプレイを止めれば消える）",
 		function(value)
 			if not GuardCounterEnshutsu.isEnshutsu(value) then
 				error(

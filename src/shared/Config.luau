@@ -259,6 +259,126 @@ export type GuardCounterC4Def = {
 	Ko: { [string]: { FurinukiKoDef } },
 }
 
+-- 閃きの案の演出（#56 の PM判断 2026-11-10 の作り直し。決め方は GuardCounterEnshutsu.luau）。丸い光（受けの集中光・手元の光・煙玉・輪・
+-- 命中の芯と暈と波紋）を出さず、成功の合図を手元の斜めの閃きと少しの火花と成功音にする。
+-- SeikoOto は成功音。Id は本人が選んだ音を Roblox に登録したアセット ID（時間の案ごと。nil の間は Daiyaku の登録済みの音）、Volume は
+-- その音量、Hajime は素材の頭を飛ばす秒、Nagasa は素材の長さ（鳴らし終えた Sound を消す時刻に使う）
+export type GuardCounterSeikoOtoDef = {
+	Id: number?,
+	Volume: number,
+	Hajime: number,
+	Nagasa: number,
+}
+
+-- 成功の合図の閃き（斜めの細い線）。TeMae は手の先から前へずらす距離、Mae と Takasa は手が見つからない体で根元の部品から前と上へ
+-- ずらす距離、Katamuki は水平から起こす角度（度）、Nagasa は伸び切った長さ、Hajime は出始めの長さの割合、Haba は真ん中の太さ、
+-- Nobi は伸び切るまでの秒、Nokori は消えるまでの秒、Toumei は出始めの透明度、Akarusa は明るさ（Beam の Brightness）、
+-- Okure は成功の確定を知るのが遅れた画面でも出し始める限りの秒（過ぎてから知ったら出さない。出した画面では出した時から数える）
+export type GuardCounterSenDef = {
+	TeMae: number,
+	Mae: number,
+	Takasa: number,
+	Katamuki: number,
+	Nagasa: number,
+	Hajime: number,
+	Haba: number,
+	Nobi: number,
+	Nokori: number,
+	Toumei: number,
+	Iro: { number },
+	Akarusa: number,
+	Okure: number,
+}
+
+-- 閃きから散る金属の火花（細い棒）。Kazu は数、Kara と Made は散る向きの範囲（体の正面に直交する面の中の角度。0 が右、90 が上）、
+-- Mae は前への成分、Hayasa は速さ（スタッド/秒）、Juryoku は落ちる加速、Nagasa と Futosa は棒の長さと太さ、Nokori は消えるまでの秒
+export type GuardCounterChiriDef = {
+	Kazu: number,
+	Kara: number,
+	Made: number,
+	Mae: number,
+	Hayasa: number,
+	Juryoku: number,
+	Nagasa: number,
+	Futosa: number,
+	Nokori: number,
+	Iro: { number },
+}
+
+-- 溜めの間の腕の細い残光（手足の軌跡を細く薄く出す）。Kara は出し始める秒（行動の開始から）、Haba は帯の幅の倍率、Toumei は
+-- 出た所の透明度、Nokori は残る秒、Akarusa は明るさ
+export type GuardCounterTameDef = {
+	Kara: number,
+	Haba: number,
+	Toumei: number,
+	Nokori: number,
+	Akarusa: number,
+}
+
+-- 刃の前への鋭い炸裂（先の尖った細い光の筋）。Kazu は筋の数、Hirogari は判定の扇の半分の開きのうち筋を広げる割合、Moto は筋の
+-- 根元（叩きつけた所）の体からの距離、Kara は根元からの出始めの距離、Made と MadeHashi は真ん中と端の筋の長さ（届く限りの割合）、
+-- Uki は地面から浮かせる高さ、Agari は先を上げる角度（度）、Haba は根元の太さ、Nobi は伸び切るまでの秒、Nokori は消えるまでの秒
+export type GuardCounterSakuretsuDef = {
+	Kazu: number,
+	Hirogari: number,
+	Moto: number,
+	Kara: number,
+	Made: number,
+	MadeHashi: number,
+	Uki: number,
+	Agari: number,
+	Haba: number,
+	Nobi: number,
+	Nokori: number,
+	Toumei: number,
+	Iro: { number },
+	ShinIro: { number },
+}
+
+-- 金鬼の地面の短い破片（小さい石の欠片）。Kazu は数、Hirogari は判定の扇の半分の開きのうち散らす割合、Kara と Made は体からの
+-- 距離（判定の半径の割合）、Okisa と OkisaSaisho は欠片の大きさ、Agari は跳ね上がる高さ、Tobi は外へ動く距離、Kaiten は回る角度（度）、
+-- Nokori は消えるまでの秒
+export type GuardCounterHahenDef = {
+	Kazu: number,
+	Hirogari: number,
+	Kara: number,
+	Made: number,
+	Okisa: number,
+	OkisaSaisho: number,
+	Agari: number,
+	Tobi: number,
+	Kaiten: number,
+	Nokori: number,
+	Iro: { number },
+}
+
+-- 命中の光（当てた体を武器種の色で一瞬光らせる。球・輪・線は出さない）。Toumei は塗りの透明度、Nokori は消えるまでの秒
+export type GuardCounterMeichuDef = {
+	Iro: { number },
+	Toumei: number,
+	Nokori: number,
+}
+
+-- Wariai・OtoMae・MeichuOnryo・MeichuOto は C4 参考案と同じ意味。FuriOto は振りの音（武器種ごとに読み替える前の名前）、
+-- Yaku は武器種ごとの返しの弧と軌跡の見た目（弧の形は C4 参考案の Ko のまま）、Koka はサーバーが判定の時刻に前へ出す効果
+-- （Sakuretsu か Hahen。無ければ弧だけ）、Meichu は武器種ごとの命中の光
+export type GuardCounterHiramekiDef = {
+	Wariai: number,
+	OtoMae: number,
+	FuriOto: string,
+	MeichuOnryo: number,
+	SeikoOto: { Daiyaku: string, An: { [string]: GuardCounterSeikoOtoDef } },
+	Sen: GuardCounterSenDef,
+	Chiri: GuardCounterChiriDef,
+	Tame: GuardCounterTameDef,
+	Yaku: { [string]: FurinukiHadeYakuSection },
+	Koka: { [string]: string },
+	Sakuretsu: GuardCounterSakuretsuDef,
+	Hahen: GuardCounterHahenDef,
+	Meichu: { [string]: GuardCounterMeichuDef },
+	MeichuOto: { [string]: string },
+}
+
 export type GuardCounterSection = {
 	Senko: number,
 	Ato: number,
@@ -270,6 +390,7 @@ export type GuardCounterSection = {
 	Timeline: ActionTimeline,
 	Tanshuku: GuardCounterTanshukuDef,
 	C4: GuardCounterC4Def,
+	Hirameki: GuardCounterHiramekiDef,
 }
 
 export type KinkyuKaihiSection = {
@@ -3783,6 +3904,176 @@ local Config: Config = {
 					},
 				},
 			},
+		},
+		-- 閃きの案の演出（#56 の PM判断 2026-11-10 の作り直し。本人「カウンター、変な丸い円の光が出るのだけどおかしい」
+		-- 「カウンター成功するとシュイーンって音が鳴ってから反撃発動って感じ」）。窓口の SetGuardCounterEnshutsu の Hirameki（既定）。
+		-- 動きと弧の形は C4 参考案のまま、反撃の間に出る丸い効果（受けの集中光の玉・手元の光の玉・煙玉と炸裂の芯・地面の輪・命中の芯と
+		-- 暈と波紋）を出さない。成功の確定に手元の斜めの閃きと少しの火花と成功音、溜めは腕の細い残光だけ、振り出しから命中は武器種ごと
+		-- （刃は前への鋭い炸裂、酉花は薄い毒の軌跡、石舟斎は細く切れる斬撃、金鬼は重い刃の軌道と地面の短い破片）、命中の光と音は
+		-- 当てたときだけ。前へ出す効果は判定の扇（前方 140 度・半径 8）の中（GuardCounterEnshutsu.spec.luau で確かめる）。
+		-- 判定・威力・無敵・時間は変えない。値は見た目と音の仮の値で、画面と音で確かめていない
+		Hirameki = {
+			Wariai = 0.9,
+			-- 振りの音（武器種のチャージ攻撃の音）を判定の時刻の何秒前に鳴らすか（Sound 節の FuriMae のある武器種はそちら）
+			OtoMae = 0.1,
+			FuriOto = "ChargeKogeki",
+			MeichuOnryo = 0.7,
+			-- 成功音。本人が選んだ音は OtoLogic「俊敏13」（Motion-Agility13。https://otologic.jp/free/se/motion-agility01.html 、
+			-- CC BY 4.0。採用するときは README のクレジットに出典とライセンスを書く）で、まだ Roblox に登録していない（登録は別承認）。
+			-- 登録したら Id にアセット ID を入れる（1 秒案 Ichibyo の第一候補は Mid＝Motion-Agility13-1(Mid).mp3、短縮案 Tanshuku の
+			-- 第一候補は Short＝Motion-Agility13-2(Short).mp3。Long は命中と重なるかを比べる候補。#56 の PM判断 2026-11-10）。
+			-- Id が nil の間は Daiyaku の登録済みの音を今までの音量で鳴らす。Nagasa は PM が測った添付のファイルの長さ（Mid 約 1.829 秒、
+			-- Short 約 1.776 秒）で、Volume と Hajime は仮の値（まだ誰も聞いていない。頭に約 0.1 秒の無音がある）
+			SeikoOto = {
+				Daiyaku = "GuardCounterSeiko",
+				An = {
+					Ichibyo = { Id = nil, Volume = 0.8, Hajime = 0, Nagasa = 1.829 },
+					Tanshuku = { Id = nil, Volume = 0.8, Hajime = 0, Nagasa = 1.776 },
+				},
+			},
+			-- 成功の合図の閃き。受けた手の先の少し前に、斜めの細い線を一瞬伸ばして消す（体と顔を覆わない太さ）
+			Sen = {
+				TeMae = 0.3,
+				Mae = 0.9,
+				Takasa = 0.1,
+				Katamuki = 55,
+				Nagasa = 4.2,
+				Hajime = 0.35,
+				Haba = 0.5,
+				Nobi = 0.04,
+				Nokori = 0.16,
+				Toumei = 0.05,
+				Iro = { 255, 250, 235 },
+				Akarusa = 3,
+				Okure = 0.2,
+			},
+			-- 閃きから上と横へ散って落ちる少しの金属の火花
+			Chiri = {
+				Kazu = 5,
+				Kara = 20,
+				Made = 160,
+				Mae = 0.35,
+				Hayasa = 11,
+				Juryoku = 30,
+				Nagasa = 0.55,
+				Futosa = 0.07,
+				Nokori = 0.2,
+				Iro = { 255, 225, 170 },
+			},
+			-- 溜めの間は、閃きが消える頃から振り出しまで、腕の軌跡を細く薄く出すだけ
+			Tame = {
+				Kara = 0.16,
+				Haba = 0.4,
+				Toumei = 0.55,
+				Nokori = 0.1,
+				Akarusa = 1,
+			},
+			Yaku = {
+				-- 刃。水色の細く鋭い弧（頭の上から前の地面へ）
+				Shuriken = {
+					Saki = 0.03,
+					Hirogari = 0.04,
+					Nokori = 0.12,
+					Haba = 1.4,
+					Shin = 0.4,
+					Toumei = 0.4,
+					ShinToumei = 0,
+					Iro = { 70, 175, 255 },
+					ShinIro = { 235, 248, 255 },
+					Akarusa = 4,
+					Kiseki = { Nokori = 0.18, Akarusa = 2.2 },
+					AuraIro = { 170, 225, 255 },
+					AuraFukurami = 0,
+				},
+				-- 酉花。紫に毒の緑の芯の、薄く細い弧を長めに残す（毒の軌跡）
+				Doku = {
+					Saki = 0.03,
+					Hirogari = 0.06,
+					Nokori = 0.3,
+					Haba = 1.2,
+					Shin = 0.3,
+					Toumei = 0.6,
+					ShinToumei = 0.25,
+					Iro = { 140, 65, 225 },
+					ShinIro = { 200, 255, 160 },
+					Akarusa = 2.2,
+					Kiseki = { Nokori = 0.3, Akarusa = 1.6 },
+					AuraIro = { 175, 245, 130 },
+					AuraFukurami = 0,
+				},
+				-- 石舟斎。白く細い弧を速く広げてすぐ消す（細く切れる斬撃）
+				Katana = {
+					Saki = 0.02,
+					Hirogari = 0.03,
+					Nokori = 0.09,
+					Haba = 0.9,
+					Shin = 0.3,
+					Toumei = 0.35,
+					ShinToumei = 0,
+					Iro = { 200, 225, 255 },
+					ShinIro = { 255, 255, 255 },
+					Akarusa = 5,
+					Kiseki = { Nokori = 0.14, Akarusa = 2.6 },
+					AuraIro = { 235, 245, 255 },
+					AuraFukurami = 0,
+				},
+				-- 金鬼。焼けた鉄の色の太い弧を長めに残す（重い刃の軌道。C4 参考案の Ko の Futosa 1.5 倍が掛かる）
+				Zanbato = {
+					Saki = 0.04,
+					Hirogari = 0.06,
+					Nokori = 0.2,
+					Haba = 1.9,
+					Shin = 0.55,
+					Toumei = 0.3,
+					ShinToumei = 0.05,
+					Iro = { 255, 120, 50 },
+					ShinIro = { 255, 235, 200 },
+					Akarusa = 3.5,
+					Kiseki = { Nokori = 0.24, Akarusa = 2.2 },
+					AuraIro = { 255, 200, 150 },
+					AuraFukurami = 0,
+				},
+			},
+			-- 刃は前への鋭い炸裂、金鬼は地面の短い破片。酉花と石舟斎は弧だけ
+			Koka = { Shuriken = "Sakuretsu", Zanbato = "Hahen" },
+			Sakuretsu = {
+				Kazu = 5,
+				Hirogari = 0.7,
+				Moto = 2,
+				Kara = 0.6,
+				Made = 1,
+				MadeHashi = 0.7,
+				Uki = 0.4,
+				Agari = 12,
+				Haba = 0.7,
+				Nobi = 0.06,
+				Nokori = 0.16,
+				Toumei = 0.1,
+				Iro = { 70, 175, 255 },
+				ShinIro = { 240, 250, 255 },
+			},
+			Hahen = {
+				Kazu = 6,
+				Hirogari = 0.7,
+				Kara = 0.45,
+				Made = 0.8,
+				Okisa = 0.7,
+				OkisaSaisho = 0.35,
+				Agari = 1.6,
+				Tobi = 0.8,
+				Kaiten = 140,
+				Nokori = 0.32,
+				Iro = { 92, 84, 76 },
+			},
+			-- 命中の光。当てた体を武器種の色で一瞬光らせる（敵の予兆の光を長く隠さない秒）
+			Meichu = {
+				Shuriken = { Iro = { 150, 215, 255 }, Toumei = 0.25, Nokori = 0.1 },
+				Doku = { Iro = { 150, 255, 110 }, Toumei = 0.3, Nokori = 0.12 },
+				Katana = { Iro = { 255, 255, 255 }, Toumei = 0.2, Nokori = 0.08 },
+				Zanbato = { Iro = { 255, 170, 90 }, Toumei = 0.25, Nokori = 0.12 },
+			},
+			-- 最初に当てた1体で重ねる音。刃だけ低い炸裂を足す（ほかは武器種の命中の音だけ。4 人とも違う音になる）
+			MeichuOto = { Shuriken = "ZanbatoHit" },
 		},
 	},
 

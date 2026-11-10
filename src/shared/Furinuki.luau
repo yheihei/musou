@@ -27,6 +27,9 @@
 --   役目を返し（決め方の Kaeshi。金の太い光と白い芯で速く広げ、判定の時刻に一番明るく、締めより短く消す）にし、返しの判定の
 --   前に受けの集中光（Hade の Uke。体の前の受け止めた所で金の暈を縮めて白い芯を膨らませ、判定の時刻から速く消す）を出す
 --   （ukeOf）。今までの見た目では、ほかの技と同じ1層の弧だけを出す
+-- - ガードカウンターの演出の案が閃きの案（GuardCounterEnshutsu の Hirameki。#56 の PM判断 2026-11-10）なら、返しの弧の役目の値を
+--   武器種ごとの値に替え（Ko の yaku。koYakuOf）、受けの集中光と手元の光（どちらも光る玉）を出さない（Yotei の uke が nil、
+--   auraNashi が真）
 
 local ActionState = require("./ActionState")
 local Characters = require("./Characters")
@@ -81,7 +84,7 @@ export type Katachi = {
 -- 判定1回の弧の予定（行動の開始からの秒）。hit は技の Hits の何番目の判定か、yaw は判定の向き（度。右が正）、at は判定の時刻、
 -- hajime は出し始める時刻、hirogari は広げる秒、nokori は1つの節が満ちてから消えるまでの秒。
 -- 派手な見た目の弧だけ hade が真で、shime は締めの一閃か、kaeshi はガードカウンターの返しか、pika は芯の明るさが判定の時刻から
--- 戻るまでの秒（今までの見た目は nil）
+-- 戻るまでの秒（今までの見た目は nil）。yaku は役目の値の差し替え（ガードカウンターの閃きの案の武器種ごとの値。無ければ役目の値）
 export type Ko = {
 	katachi: Katachi,
 	hit: number,
@@ -94,6 +97,7 @@ export type Ko = {
 	shime: boolean?,
 	kaeshi: boolean?,
 	pika: number?,
+	yaku: Config.FurinukiHadeYakuSection?,
 }
 
 -- 手元の光を出す間（行動の開始からの秒）。from で出始め、mitsu で満ち、kieru から薄れて、to で消える
@@ -112,13 +116,14 @@ export type UkeMado = {
 }
 
 -- 今の行動の弧（判定の時刻の順）と手元の光。派手な見た目だけ hade が真で、yamaMa は手元の光を判定の時刻の前後に膨らませる秒、
--- uke は受けの集中光を出す間（返しの弧のある行動だけ）
+-- uke は受けの集中光を出す間（返しの弧のある行動だけ）。auraNashi が真なら手元の光を出さない（ガードカウンターの閃きの案）
 export type Yotei = {
 	ko: { Ko },
 	aura: AuraMado,
 	hade: boolean?,
 	yamaMa: number?,
 	uke: UkeMado?,
+	auraNashi: boolean?,
 }
 
 -- Attribute HADE_ATTRIBUTE の値 value から、派手な見た目で描くか（false だけが今までの見た目。nil は派手な見た目）
@@ -133,6 +138,11 @@ function Furinuki.yakuOf(shime: boolean?, kaeshi: boolean?): Config.FurinukiHade
 		return yaku.Kaeshi
 	end
 	return if shime then yaku.Shime else yaku.Ren
+end
+
+-- 派手な見た目の弧 ko の役目の値。差し替え（ko.yaku）があればそれ、無ければ締め・返し・連撃の値
+function Furinuki.koYakuOf(ko: Ko): Config.FurinukiHadeYakuSection
+	return ko.yaku or Furinuki.yakuOf(ko.shime, ko.kaeshi)
 end
 
 -- 判定の形の届く距離（箱は奥行き、扇と球と半球は半径、輪は外側の半径）。直線（飛び道具）は弧を出さないので nil
@@ -331,20 +341,21 @@ end
 -- 判定の中に収まる角度まで、Kara と Made の真ん中から両側へ広げる（突きは広げ始めの TsukiKara 倍の半径でも確かめる。その間の
 -- 半径の点は両方の点を結ぶ線の上にあるので、凸の形なら中に入る）。真ん中でも収まらないか、届く距離の無い形（直線）なら nil。
 -- hade が真なら派手な見た目の弧で、太さは役目（kaeshi が真なら返し、shime が真なら締め）の外の光の太さで確かめる
--- （芯は外の光の帯の中に入る）。決め方の Futosa は外の光と芯の太さに掛ける
+-- （芯は外の光の帯の中に入る）。決め方の Futosa は外の光と芯の太さに掛ける。kaeYaku は役目の値の差し替え（派手な見た目でだけ見る）
 function Furinuki.koOf(
 	shape: HitShape.Shape,
 	def: Config.FurinukiKoDef,
 	hade: boolean?,
 	shime: boolean?,
-	kaeshi: boolean?
+	kaeshi: boolean?,
+	kaeYaku: Config.FurinukiHadeYakuSection?
 ): Katachi?
 	local todoku = Furinuki.todokuOf(shape)
 	if not todoku then
 		return nil
 	end
 	local section = Config.Furinuki
-	local yaku = if hade then Furinuki.yakuOf(shime, kaeshi) else nil
+	local yaku = if hade then kaeYaku or Furinuki.yakuOf(shime, kaeshi) else nil
 	local futosa = def.Futosa or 1
 	local haba = (if yaku then yaku.Haba else section.Haba) * futosa
 	local hankei = todoku * section.HankeiWariai - haba / 2
@@ -500,7 +511,7 @@ end
 -- 派手な見た目の弧 ko の芯の明るさ（Beam の Brightness）。出し始めの 1 から判定の時刻に役目の Akarusa まで上がり、判定の時刻から
 -- pika 秒で 1 に戻る
 function Furinuki.akarusaOf(ko: Ko, keika: number): number
-	local akarusa = Furinuki.yakuOf(ko.shime, ko.kaeshi).Akarusa
+	local akarusa = Furinuki.koYakuOf(ko).Akarusa
 	local pika: number
 	if keika < ko.at then
 		local mae = ko.at - ko.hajime
@@ -592,12 +603,15 @@ end
 -- 伸び縮みさせたタイムライン timeline で、弧の決め方 defs の弧と手元の光を出す予定。base は伸び縮みさせる前のタイムライン
 -- （Saki などの秒を同じ倍率で伸び縮みさせる）。見た目 Kiseki の判定が無ければ nil。hade が真なら派手な見た目の予定で、
 -- 決め方の Shime が真の判定の最後の回を締めに、Kaeshi が真の判定を返しにし、秒は役目の値（Hade の Yaku）、手元の光の窓は
--- Hade の Aura で決める。返しの弧があれば、行動の開始から最初の返しの判定の時刻の Uke.Nokori 秒後まで受けの集中光を出す
+-- Hade の Aura で決める。返しの弧があれば、行動の開始から最初の返しの判定の時刻の Uke.Nokori 秒後まで受けの集中光を出す。
+-- kae はガードカウンターの演出の案で替える分（GuardCounterEnshutsu.furinukiKaeOf）で、返しの弧の役目の値を差し替え、受けの集中光と
+-- 手元の光を出さない
 function Furinuki.yoteiOf(
 	timeline: ActionState.Timeline,
 	base: ActionState.Timeline,
 	defs: { Config.FurinukiKoDef },
-	hade: boolean?
+	hade: boolean?,
+	kae: GuardCounterEnshutsu.FurinukiKae?
 ): Yotei?
 	local section = Config.Furinuki
 	local duration = ActionState.duration(timeline)
@@ -636,9 +650,11 @@ function Furinuki.yoteiOf(
 			end
 			local kaeshi = hade == true and def.Kaeshi == true
 			local shime = hade == true and def.Shime == true and saigo and not kaeshi
-			local katachi = Furinuki.koOf(HitShape.fromDef(hit.Shape, Config.Hitbox.Height), def, hade, shime, kaeshi)
+			local kaeYaku = if kaeshi and kae then kae.yaku else nil
+			local katachi =
+				Furinuki.koOf(HitShape.fromDef(hit.Shape, Config.Hitbox.Height), def, hade, shime, kaeshi, kaeYaku)
 			if katachi then
-				local yaku = if hade then Furinuki.yakuOf(shime, kaeshi) else nil
+				local yaku = if hade then kaeYaku or Furinuki.yakuOf(shime, kaeshi) else nil
 				if kaeshi then
 					kaeshiAt = kaeshiAt or scheduled.at
 				end
@@ -655,6 +671,7 @@ function Furinuki.yoteiOf(
 					shime = if yaku then shime else nil,
 					kaeshi = if yaku then kaeshi else nil,
 					pika = if yaku then section.Hade.PikaNokori * ratio else nil,
+					yaku = kaeYaku,
 				})
 			end
 		end
@@ -673,9 +690,10 @@ function Furinuki.yoteiOf(
 		},
 		hade = if hade then true else nil,
 		yamaMa = if hade then section.Hade.Aura.YamaMa * ratio else nil,
-		uke = if kaeshiAt
+		uke = if kaeshiAt and not (kae and kae.ukeNashi)
 			then { from = 0, at = kaeshiAt, to = math.min(kaeshiAt + section.Hade.Uke.Nokori * ratio, duration) }
 			else nil,
+		auraNashi = if kae and kae.auraNashi then true else nil,
 	}
 end
 
@@ -698,7 +716,10 @@ function Furinuki.of(
 	if not defs or not base then
 		return nil
 	end
-	return Furinuki.yoteiOf(KogekiYotei.scaledOf(base, duration), base, defs, hade)
+	local kae = if action == GuardCounter.ACTION
+		then GuardCounterEnshutsu.furinukiKaeOf(character.bukishu, enshutsu)
+		else nil
+	return Furinuki.yoteiOf(KogekiYotei.scaledOf(base, duration), base, defs, hade, kae)
 end
 
 return Furinuki
