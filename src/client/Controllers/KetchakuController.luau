@@ -4,7 +4,8 @@
 -- 進行はサーバーが時間で進めるので、音が鳴らなくても止まらない。締め台詞は戦闘中の台詞の枠（SerifuController）に出る。
 --
 -- - 勝利の会話のある演出（kaiwa。#184 の PM判断 2026-11-10 の 2）は、帯の前に、戦闘画面と通常のカメラのまま会話窓（Dialogue）へ台本の台詞を
---   順に出す。カメラ・役者・黒帯・HUD には触らない。会話の間は kaiwaStarted・kaiwaStopped でスキップのボタン（SkipController）を出す。
+--   順に出す。カメラ・役者・黒帯には触らない。会話の間は kaiwaStarted・kaiwaStopped でスキップのボタン（SkipController）を出し、
+--   同じ合図で HUDController が会話窓とスキップに重なる戦闘 HUD を隠し、BgmController が会話の間の曲を決める（#126 の PM判断 2026-11-10 10:58）。
 --   全員がスキップするとサーバーが tobashi 付きで送り直すので、会話を閉じて帯を出す
 -- - 確かめる用に、ScreenGui（PlayerGui.Ketchaku）の Attribute に Title・Shown（帯を出した回数）、ジングルの読み込みを Jingle に書く。
 --   Kiroku は今の演出で画面に出した順（会話の台本の ID と Obi を「ID@演出が届いてからの秒」で並べた文字列）
@@ -52,6 +53,11 @@ KetchakuController.kaiwaStarted = kaiwaStartedEvent.Event
 local kaiwaStoppedEvent = Instance.new("BindableEvent")
 -- 決着の演出の中の会話を終えた（流しきった・全員がスキップした・演出を抜けた）ときに発火する
 KetchakuController.kaiwaStopped = kaiwaStoppedEvent.Event
+
+-- 決着の演出の中の会話を流しているか
+function KetchakuController.isKaiwaChu(): boolean
+	return kaiwaChu
+end
 
 local function shirusu(id: string)
 	table.insert(kiroku, string.format("%s@%.1f", id, os.clock() - todoitaAt))

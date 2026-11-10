@@ -10,7 +10,10 @@
 -- - PartyState が届く前と、待機中の人（出撃中に入った人）はロビーの曲
 -- - サーバーはリザルトのフェーズの PartyState を StageResult より先に送る。勝敗が届くまでは前の曲を続ける
 -- - 覚えた勝敗は、PartyState が届いたときに最新のフェーズがリザルトでなければ忘れる
--- - 流している場面を Bgm フォルダの Attribute の Scene に書く（テストプレイでの確認用）
+-- - 決着の演出の間は曲を止める。その中の会話（勝利の会話。KetchakuController）の間だけは、案（ReplicatedStorage.Shared.Ketchaku の
+--   kaiwaBgmSceneOf。戦闘の曲を小さく続ける Sento・イベントシーンの曲 Scene・無音 Muon。窓口の SetKetchakuKaiwa Bgm で聞き比べる）の
+--   曲を流し、会話を終えたら下げて止める（#126 の PM判断 2026-11-10 10:58。ジングルは KetchakuController）
+-- - 流している場面を Bgm フォルダの Attribute の Scene に、向かっている音量を Volume に書く（テストプレイでの確認用）
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,7 +22,9 @@ local TweenService = game:GetService("TweenService")
 
 local Bgm = require(ReplicatedStorage.Shared.Bgm)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local PartyClient = require(script.Parent.Parent.PartyClient)
+local KetchakuController = require(script.Parent.KetchakuController)
 
 local BgmController = {}
 
@@ -38,6 +43,8 @@ local folder: Folder
 local tracks: { [Bgm.Scene]: Track } = {}
 -- 流している場面。まだ決めていなければ nil
 local current: Bgm.SceneOrSilence? = nil
+-- 流している場面の音量に掛けている割合
+local currentRate = 1
 -- 最後に届いた StageResult の勝敗。届いていないか忘れた後は nil
 local victory: boolean? = nil
 
@@ -69,20 +76,23 @@ local function fade(track: Track, volume: number)
 	tween:Play()
 end
 
--- scene の曲に切り替える。止まっていれば頭から流し、ほかの曲は下げて止める。曲の無い場面（決着の演出）は全部を下げて止める
-local function switchTo(scene: Bgm.SceneOrSilence)
-	if scene == current then
+-- scene の曲に切り替える。止まっていれば頭から流し、ほかの曲は下げて止める。曲の無い場面（決着の演出）は全部を下げて止める。
+-- rate は場面の音量に掛ける割合（決着の演出の中の会話の間に小さく続けるとき）。同じ場面でも割合が変われば音量だけ変える
+local function switchTo(scene: Bgm.SceneOrSilence, rate: number)
+	if scene == current and rate == currentRate then
 		return
 	end
 	current = scene
+	currentRate = rate
 	folder:SetAttribute(SCENE_ATTRIBUTE, scene)
+	folder:SetAttribute("Volume", if Config.Bgm.Volume[scene] then Config.Bgm.Volume[scene] * rate else 0)
 	for name, track in tracks do
 		if name == scene then
 			if not track.sound.Playing then
 				track.sound.Volume = 0
 				track.sound:Play()
 			end
-			fade(track, Config.Bgm.Volume[name])
+			fade(track, Config.Bgm.Volume[name] * rate)
 		else
 			fade(track, 0)
 		end
@@ -94,9 +104,15 @@ local function refresh()
 	local me = PartyClient.me()
 	-- PartyState が届く前とパーティーにいないときも、待機中の人と同じくロビーの曲にする
 	local waiting = me == nil or me.waiting
-	local scene = Bgm.sceneFor(if state then state.phase else nil, waiting, victory)
+	local phase = if state then state.phase else nil
+	-- 決着の演出の中の会話の間に流す場面（案が無音か、会話を流していなければ nil）
+	local kaiwa = Ketchaku.kaiwaBgmSceneOf(
+		workspace:GetAttribute(Ketchaku.KAIWA_BGM_ATTRIBUTE),
+		phase == "Ketchaku" and KetchakuController.isKaiwaChu()
+	)
+	local scene = Bgm.sceneFor(phase, waiting, victory, kaiwa)
 	if scene then
-		switchTo(scene)
+		switchTo(scene, if kaiwa and scene == kaiwa then Ketchaku.kaiwaBgmRateOf(kaiwa) else 1)
 	end
 end
 
@@ -153,6 +169,9 @@ function BgmController.start()
 		end
 		refresh()
 	end)
+	KetchakuController.kaiwaStarted:Connect(refresh)
+	KetchakuController.kaiwaStopped:Connect(refresh)
+	workspace:GetAttributeChangedSignal(Ketchaku.KAIWA_BGM_ATTRIBUTE):Connect(refresh)
 	refresh()
 end
 

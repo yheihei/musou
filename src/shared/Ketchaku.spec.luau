@@ -209,3 +209,40 @@ test("アトザの締め台詞は、登録した顔の 1 枚につながる（#2
 		)
 	end
 end)
+
+test(
+	"勝利の会話の間だけ戦闘 HUD を隠し、会話を終えたら戻す（#126 の PM判断 2026-11-10 10:58）",
+	function()
+		expect(Config.Ketchaku.KaiwaHud).toBe("Taihi")
+		expect(Ketchaku.hudTaihiOf(nil, true)).toBe(true)
+		expect(Ketchaku.hudTaihiOf(nil, false)).toBe(false)
+		expect(Ketchaku.hudTaihiOf("Taihi", true)).toBe(true)
+		-- 隠さない前の形へ替えて比べられる
+		expect(Ketchaku.hudTaihiOf("Mae", true)).toBe(false)
+		expect(Ketchaku.hudTaihiOf("Mae", false)).toBe(false)
+		-- 一覧に無い値は既定
+		expect(Ketchaku.kaiwaHudOf("Shiranai")).toBe(Config.Ketchaku.KaiwaHud)
+		expect(Ketchaku.kaiwaHudOf(1)).toBe(Config.Ketchaku.KaiwaHud)
+		expect(table.find(Ketchaku.kaiwaHudNames, Config.Ketchaku.KaiwaHud) ~= nil).toBe(true)
+	end
+)
+
+test(
+	"勝利の会話の間の BGM は、戦闘の曲を小さく・イベントシーンの曲・無音から選び、会話の外では流さない",
+	function()
+		expect(table.find(Ketchaku.kaiwaBgmNames, Config.Ketchaku.KaiwaBgm) ~= nil).toBe(true)
+		expect(Ketchaku.kaiwaBgmSceneOf("Sento", true)).toBe("Battle")
+		expect(Ketchaku.kaiwaBgmSceneOf("Scene", true)).toBe("EventScene")
+		expect(Ketchaku.kaiwaBgmSceneOf("Muon", true)).toBe(nil)
+		for _, name in Ketchaku.kaiwaBgmNames do
+			expect(Ketchaku.kaiwaBgmSceneOf(name, false)).toBe(nil)
+		end
+		-- 一覧に無い値は既定
+		expect(Ketchaku.kaiwaBgmOf(nil)).toBe(Config.Ketchaku.KaiwaBgm)
+		expect(Ketchaku.kaiwaBgmOf("Shiranai")).toBe(Config.Ketchaku.KaiwaBgm)
+		-- 戦闘の曲は会話窓を読めるよう小さくする。イベントシーンの曲はそのまま
+		expect(Ketchaku.kaiwaBgmRateOf("Battle")).toBe(Config.Ketchaku.KaiwaBgmRate)
+		expect(Config.Ketchaku.KaiwaBgmRate > 0 and Config.Ketchaku.KaiwaBgmRate < 1).toBe(true)
+		expect(Ketchaku.kaiwaBgmRateOf("EventScene")).toBe(1)
+	end
+)

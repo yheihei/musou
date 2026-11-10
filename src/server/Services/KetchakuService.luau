@@ -106,6 +106,32 @@ function KetchakuService.start()
 			end
 		end
 	end)
+	-- 勝利の会話の間の戦闘 HUD と BGM の案を替えて比べる（#126 の PM判断 2026-11-10 10:58。workspace の Attribute。クライアントは
+	-- HUDController と BgmController が読む。既定は Config.luau の Ketchaku 節の KaiwaHud・KaiwaBgm）
+	DebugCommand.register(
+		"SetKetchakuKaiwa",
+		`[Hud {table.concat(Ketchaku.kaiwaHudNames, "|")}] / [Bgm {table.concat(Ketchaku.kaiwaBgmNames, "|")}]`,
+		"勝利の会話の間の戦闘 HUD（Taihi は隠す、Mae は隠さない）か BGM（Sento は戦闘の曲を小さく、Scene はイベントシーンの曲、"
+			.. "Muon は無音）の案を替える。省くと今の案を返す",
+		function(shurui, name)
+			if shurui ~= nil then
+				if shurui ~= "Hud" and shurui ~= "Bgm" then
+					error(`Hud か Bgm で指定する（{tostring(shurui)}）`, 0)
+				end
+				local names = if shurui == "Hud" then Ketchaku.kaiwaHudNames else Ketchaku.kaiwaBgmNames
+				if not table.find(names, name) then
+					error(`{shurui} は {table.concat(names, " か ")} で指定する（{tostring(name)}）`, 0)
+				end
+				local attribute = if shurui == "Hud" then Ketchaku.KAIWA_HUD_ATTRIBUTE else Ketchaku.KAIWA_BGM_ATTRIBUTE
+				local kitei = if shurui == "Hud" then Config.Ketchaku.KaiwaHud else Config.Ketchaku.KaiwaBgm
+				workspace:SetAttribute(attribute, if name == kitei then nil else name)
+			end
+			local hud = Ketchaku.kaiwaHudOf(workspace:GetAttribute(Ketchaku.KAIWA_HUD_ATTRIBUTE))
+			local bgm = Ketchaku.kaiwaBgmOf(workspace:GetAttribute(Ketchaku.KAIWA_BGM_ATTRIBUTE))
+			return `勝利の会話の間は Hud {hud}（既定 {Config.Ketchaku.KaiwaHud}）、Bgm {bgm}（既定 {Config.Ketchaku.KaiwaBgm}、`
+				.. `Sento の音量は戦闘の {Config.Ketchaku.KaiwaBgmRate} 倍）。次の会話から（流している会話にもすぐ効く）`
+		end
+	)
 	DebugCommand.register(
 		"DumpKetchaku",
 		"",

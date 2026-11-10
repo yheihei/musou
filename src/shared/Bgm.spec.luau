@@ -120,3 +120,17 @@ test("決着の演出の間は曲を止め、勝敗でジングルを選ぶ", fu
 	expect(Bgm.jingleOf(true).id).toBe(Bgm.jingles.Victory.id)
 	expect(Bgm.jingleOf(false).id).toBe(Bgm.jingles.Defeat.id)
 end)
+
+test(
+	"決着の演出の中の会話の間だけ、渡した場面の曲を流す（#126 の PM判断 2026-11-10 10:58）",
+	function()
+		expect(Bgm.sceneFor("Ketchaku", false, nil, "Battle")).toBe("Battle")
+		expect(Bgm.sceneFor("Ketchaku", false, nil, "EventScene")).toBe("EventScene")
+		expect(Bgm.sceneFor("Ketchaku", false, nil, nil)).toBe("Ketchaku")
+		-- 待機中の人はロビーの曲のまま。ほかのフェーズは会話の場面を見ない
+		expect(Bgm.sceneFor("Ketchaku", true, nil, "Battle")).toBe("Lobby")
+		expect(Bgm.sceneFor("Battle", false, nil, "EventScene")).toBe("Battle")
+		expect(Bgm.sceneFor("Result", false, true, "Battle")).toBe("Victory")
+		expect(Bgm.sceneFor("Lobby", false, nil, "Battle")).toBe("Lobby")
+	end
+)

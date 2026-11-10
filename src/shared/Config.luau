@@ -7058,6 +7058,13 @@ local Config: Config = {
 		KaiwaMae = 0.6, -- 決着から会話の最初の台詞まで
 		KaiwaAto = 0.5, -- 会話の最後の台詞を閉じてから（全員がスキップしたときは押しきってから）勝敗の表示まで
 		KaiwaMax = 60, -- 会話を流す秒数の上限。過ぎたら打ち切って勝敗の表示へ進む
+		-- 会話の間の戦闘 HUD（#126 の PM判断 2026-11-10 10:58）。Taihi は会話の間だけ左下の体力枠と右上の撃破数を隠す（会話窓と
+		-- スキップに重なるため）。Mae は隠さない前の形。窓口の SetKetchakuKaiwa Hud で見比べる
+		KaiwaHud = "Taihi",
+		-- 会話の間の BGM（同じ PM判断。聞き比べる前の仮）。Sento は戦闘の曲を小さく続ける、Scene はイベントシーンの曲、Muon は無音（前の形）。
+		-- 窓口の SetKetchakuKaiwa Bgm で聞き比べる。会話が終わったらどれも下げて止め、ジングルを鳴らす
+		KaiwaBgm = "Sento",
+		KaiwaBgmRate = 0.5, -- Sento のときの、戦闘の曲の音量（Bgm 節の Volume.Battle）に掛ける割合
 		JingleVolume = 0.5, -- ジングルの音量（Sound.Volume）。聞いて合わせる前の仮の値
 		JingleFade = 0.5, -- リザルトへ進むときにジングルを下げきる秒数
 		TitleIn = 0.25, -- 勝敗の表示が大きな文字から収まる秒数

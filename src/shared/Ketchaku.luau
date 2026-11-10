@@ -206,6 +206,49 @@ function Ketchaku.junjoOf(plan: Plan): { Dekigoto }
 	return result
 end
 
+-- 勝利の会話の間の戦闘 HUD と BGM の案（#126 の PM判断 2026-11-10 10:58）。既定は Config.luau の Ketchaku 節の KaiwaHud・KaiwaBgm で、
+-- 窓口の SetKetchakuKaiwa が workspace の Attribute に書いた名前で替えて比べる（クライアントは HUDController と BgmController が読む）
+Ketchaku.KAIWA_HUD_ATTRIBUTE = "KetchakuKaiwaHud"
+Ketchaku.KAIWA_BGM_ATTRIBUTE = "KetchakuKaiwaBgm"
+-- Taihi は会話の間だけ戦闘 HUD（体力枠・奥義・秘計・撃破数）を隠す。Mae は隠さない
+Ketchaku.kaiwaHudNames = { "Taihi", "Mae" }
+-- Sento は戦闘の曲を小さく続ける。Scene はイベントシーンの曲。Muon は無音
+Ketchaku.kaiwaBgmNames = { "Sento", "Scene", "Muon" }
+
+-- Attribute の値 name から、会話の間の戦闘 HUD の案を返す。一覧に無い値（nil を含む）は既定
+function Ketchaku.kaiwaHudOf(name: unknown): string
+	return if table.find(Ketchaku.kaiwaHudNames, name :: any) then name :: string else Config.Ketchaku.KaiwaHud
+end
+
+-- Attribute の値 name から、会話の間の BGM の案を返す。一覧に無い値（nil を含む）は既定
+function Ketchaku.kaiwaBgmOf(name: unknown): string
+	return if table.find(Ketchaku.kaiwaBgmNames, name :: any) then name :: string else Config.Ketchaku.KaiwaBgm
+end
+
+-- 戦闘 HUD を隠すか。kaiwaChu は決着の演出の中の会話を流しているか。会話を終えたら（流しきった・スキップ・演出を抜けた）必ず戻す
+function Ketchaku.hudTaihiOf(name: unknown, kaiwaChu: boolean): boolean
+	return kaiwaChu and Ketchaku.kaiwaHudOf(name) == "Taihi"
+end
+
+-- 会話の間に流す BGM の場面（Bgm.luau の Scene）と、その場面の音量に掛ける割合。流さなければ nil（決着の演出の無音のまま）
+function Ketchaku.kaiwaBgmSceneOf(name: unknown, kaiwaChu: boolean): ("Battle" | "EventScene")?
+	if not kaiwaChu then
+		return nil
+	end
+	local an = Ketchaku.kaiwaBgmOf(name)
+	if an == "Sento" then
+		return "Battle"
+	elseif an == "Scene" then
+		return "EventScene"
+	end
+	return nil
+end
+
+-- 会話の間に流す場面 scene の音量に掛ける割合。戦闘の曲は会話窓を読めるよう小さくし、イベントシーンの曲はもともと会話用の音量なのでそのまま
+function Ketchaku.kaiwaBgmRateOf(scene: string): number
+	return if scene == "Battle" then Config.Ketchaku.KaiwaBgmRate else 1
+end
+
 -- 首領の撃破の決着（どちらの軍の首領でも）
 Ketchaku.shuryoGekiha = {
 	TekigunShuryoGekiha = true,

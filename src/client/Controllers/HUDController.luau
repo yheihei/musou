@@ -36,6 +36,9 @@
 --   「済」の判子と帯は TouchControlsController が出す）。確かめる用に、枚の並び（Hikei）の Attribute に、光と帯を出した回数
 --   （HaraiKaisu）と最後の出し方（SaigoHaraiKatachi。Midashi か Hashi）を書く
 -- - イベントシーンの再生中は setVisible で隠す
+-- - 決着の演出の中の会話（勝利の会話。KetchakuController）の間も隠す。左下の体力枠が会話窓に、右上の撃破数がスキップに重なるため
+--   （#126 の PM判断 2026-11-10 10:58。案は ReplicatedStorage.Shared.Ketchaku の hudTaihiOf、窓口の SetKetchakuKaiwa Hud Mae で隠さない前の形）。
+--   会話を終えたら（流しきった・全員がスキップ・演出を抜けた）戻す。確かめる用に、隠しているかを ScreenGui の Attribute KaiwaTaihi に書く
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、戦闘のフェーズの出撃メンバーにだけ出す。ロビー・リザルトと
 --   待機中の人には出さない（狭い画面を出撃前の画面と非公式の表記に使う。出す条件は画面上部の戦況と同じ BattleStatus.isVisible）
 -- - タッチの配置（スマホの戦闘の操作ボタンを出している間。Ui.touchLayout）では、右下を操作ボタンに空けるため、秘計の枚を隠し
@@ -56,6 +59,7 @@ local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HikeiMai = require(ReplicatedStorage.Shared.HikeiMai)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
+local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local OugiHyoji = require(ReplicatedStorage.Shared.OugiHyoji)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local TairyokuWaku = require(ReplicatedStorage.Shared.TairyokuWaku)
@@ -66,6 +70,7 @@ local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local SumiobiHyoji = require(script.Parent.Parent.SumiobiHyoji)
 local Ui = require(script.Parent.Parent.Ui)
+local KetchakuController = require(script.Parent.KetchakuController)
 
 local HUDController = {}
 
@@ -73,6 +78,8 @@ local player = Players.LocalPlayer
 local screen: ScreenGui? = nil
 -- イベントシーンの再生中でないか（setVisible）
 local eventVisible = true
+-- 決着の演出の中の会話の間で、隠す案（Taihi）か
+local kaiwaTaihi = false
 
 -- 画面の端からの余白（HUD の間隔の決まりの HudKankaku.Hashi）と、左下の枠の大きさ（ピクセル。ReplicatedStorage.Shared.TouchLayout の
 -- STATUS_WIDTH・STATUS_HEIGHT も TairyokuWaku を読む）
@@ -530,7 +537,18 @@ local function refreshVisible()
 	local state = PartyClient.get()
 	local me = PartyClient.me()
 	local fighting = BattleStatus.isVisible(if state then state.phase else nil, me == nil or me.waiting, false)
-	current.Enabled = eventVisible and (fighting or not Ui.isSmallScreen())
+	current.Enabled = eventVisible and not kaiwaTaihi and (fighting or not Ui.isSmallScreen())
+end
+
+-- 決着の演出の中の会話の間に隠すかを決め直す（会話の始めと終わり、窓口が案を替えたとき）
+local function refreshKaiwaTaihi()
+	kaiwaTaihi =
+		Ketchaku.hudTaihiOf(workspace:GetAttribute(Ketchaku.KAIWA_HUD_ATTRIBUTE), KetchakuController.isKaiwaChu())
+	local current = screen
+	if current then
+		current:SetAttribute("KaiwaTaihi", kaiwaTaihi)
+	end
+	refreshVisible()
 end
 
 -- HUD を出すか隠すかを切り替える（イベントシーンの再生中は隠す）
@@ -757,6 +775,9 @@ function HUDController.start()
 	Ui.onTouchLayoutChanged(refreshHikei)
 	PartyClient.changed:Connect(refreshVisible)
 	Ui.onSafeAreaChanged(refreshVisible)
+	KetchakuController.kaiwaStarted:Connect(refreshKaiwaTaihi)
+	KetchakuController.kaiwaStopped:Connect(refreshKaiwaTaihi)
+	workspace:GetAttributeChangedSignal(Ketchaku.KAIWA_HUD_ATTRIBUTE):Connect(refreshKaiwaTaihi)
 	-- 大演出の順番（危機の見張り）と、墨帯のカットインと、撃破数の表示と撃破の演出（HUD を出しているか、イベントシーンの
 	-- 再生中でないかを渡す）
 	DaiEnshutsuKanri.start()
@@ -766,7 +787,7 @@ function HUDController.start()
 	end)
 	refreshOugi()
 	refreshHikei()
-	refreshVisible()
+	refreshKaiwaTaihi()
 end
 
 return HUDController
