@@ -517,7 +517,8 @@ function Ui.setTablet(active: boolean)
 end
 
 -- 左下の HUD が上へ伸びている高さ（縮める前のピクセル）。再出撃の保護の表示を出している間だけ 0 より大きい（HUDController が決める）。
--- 左下の HUD の上に置く戦闘中の台詞（SerifuController）は、この高さだけ上へ寄せる（保護の表示に重ねない）
+-- 左下の HUD の上に置く部品（撃破の表示の札の置き場所の判断）は、この高さを避ける（保護の表示に重ねない。戦闘中の台詞は
+-- 2026-11-10 から画面の上部の会話の枠に出すので、この高さを読まない）
 local hudLift = 0
 local hudLiftChanged = Instance.new("BindableEvent")
 
@@ -536,6 +537,41 @@ end
 -- 左下の HUD が上へ伸びている高さが変わったときに呼ぶ
 function Ui.onHudLiftChanged(callback: (number) -> ()): RBXScriptConnection
 	return hudLiftChanged.Event:Connect(callback)
+end
+
+-- 画面の上部に出している会話の枠（戦闘中の台詞と勝利の会話。KaiwaMado）の範囲（安全な範囲の座標の実際のピクセル）。出して
+-- いなければ nil。同じ場所に出る秘計の知らせの並びと拠点の固定札は、枠を出している間だけこの下へ寄せる
+-- （ReplicatedStorage.Shared.KaiwaWaku の oshiOf。#125 の PM判断 2026-11-10 18:03）
+local kaiwaWaku: TouchLayout.Rect? = nil
+local kaiwaWakuChanged = Instance.new("BindableEvent")
+
+function Ui.kaiwaWaku(): TouchLayout.Rect?
+	return kaiwaWaku
+end
+
+-- KaiwaMado だけが呼ぶ
+function Ui.setKaiwaWaku(rect: TouchLayout.Rect?)
+	local mae = kaiwaWaku
+	if
+		mae == rect
+		or (
+			mae
+			and rect
+			and mae.x == rect.x
+			and mae.y == rect.y
+			and mae.width == rect.width
+			and mae.height == rect.height
+		)
+	then
+		return
+	end
+	kaiwaWaku = rect
+	kaiwaWakuChanged:Fire()
+end
+
+-- 会話の枠を出した・消した・大きさが変わったときに呼ぶ
+function Ui.onKaiwaWakuChanged(callback: () -> ()): RBXScriptConnection
+	return kaiwaWakuChanged.Event:Connect(callback)
 end
 
 -- 安全な範囲（Roblox のトップバーと、端末のノッチやホームバーを除いた範囲）。IgnoreGuiInset でない ScreenGui の中身が

@@ -16,7 +16,7 @@
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、戦闘中の台詞と同じ系統に
 --   そろえる（HUD 監査の 17）。消すときは地・帯・文字と一緒に縁も薄くする
--- - 戦闘中の台詞（左下、HUD の上）と重ならないよう、右端の上寄りに縦に積む。新しい知らせを上に出す
+-- - 右端の上寄り（ミニマップの左）に縦に積む。画面の上部の会話の枠（戦闘中の台詞。KaiwaMado）を出している間は、枠の下へ寄せる。新しい知らせを上に出す
 -- - 右上のミニマップ（Ui.Minimap）と重ならないよう、ミニマップの左に、ミニマップの上端から積む
 --   （ミニマップの下に積むと、低い画面で右下の HUD と重なるため）
 -- - 出しておけるのは MAX_NOTICES 件まで。超えたら古いものから消す
@@ -69,6 +69,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
+local KaiwaWaku = require(ReplicatedStorage.Shared.KaiwaWaku)
 local ShikiNotice = require(ReplicatedStorage.Shared.ShikiNotice)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -154,6 +155,8 @@ type Gekiha = {
 }
 
 local list: Frame
+-- 会話の枠を出している間に、並びの中身を下へ寄せる余白
+local oshiPad: UIPadding
 -- 出している知らせ（新しい順）と、その種類（危機の知らせか）
 local shown: { Frame } = {}
 local shuruiOf: { [Frame]: DaiEnshutsu.ShiraseShurui } = {}
@@ -208,6 +211,20 @@ local function remove(panel: Frame)
 end
 
 -- 並びの幅と、出している知らせの幅と件数を、今の配置に合わせる
+-- 画面の上部の会話の枠（Ui.kaiwaWaku）を出している間は、並びの中身を枠の下へ寄せる（#125 の PM判断 2026-11-10 18:03。会話と
+-- 知らせを重ねない）。並びの枠（List）は動かさず、中の UIPadding（KaiwaOshi）の上の余白で寄せる（余白は並びの UIScale が掛かる
+-- ので、倍率で割る）。寄せた高さ（実際のピクセル。枠に掛からなければ 0）を List の Attribute の KaiwaOshi に書く
+local function applyOshi()
+	local scaler = list:FindFirstChild("TouchScale")
+	local scale = if scaler and scaler:IsA("UIScale") then scaler.Scale else 1
+	local position, size = list.AbsolutePosition, list.AbsoluteSize
+	local oshi = KaiwaWaku.oshiOf(Ui.kaiwaWaku(), { x = position.X, y = position.Y, width = size.X, height = size.Y })
+	oshiPad.PaddingTop = UDim.new(0, oshi / math.max(scale, 0.01))
+	if list:GetAttribute("KaiwaOshi") ~= oshi then
+		list:SetAttribute("KaiwaOshi", oshi)
+	end
+end
+
 local function applyLayout()
 	local width = noticeWidth()
 	list.Size = UDim2.fromOffset(width, (HEIGHT + GAP) * MAX_NOTICES)
@@ -933,11 +950,16 @@ function HikeiNoticeController.start()
 			Padding = UDim.new(0, GAP),
 		}),
 	})
+	oshiPad = Ui.create("UIPadding", { Name = "KaiwaOshi", Parent = list })
 	Ui.screenGui("HikeiNotice", Ui.Layer.HikeiNotice, { list })
 	gekiha = buildGekiha()
 	Ui.fitTouchLayout(list, nil, nil, TouchLayout.hikeiNoticeScaleOf)
 	Ui.onTouchLayoutChanged(applyLayout)
 	applyLayout()
+	Ui.onKaiwaWakuChanged(applyOshi)
+	list:GetPropertyChangedSignal("AbsolutePosition"):Connect(applyOshi)
+	list:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyOshi)
+	applyOshi()
 	-- 撃破の表示の札を置けない画面で、札の代わりに並びの先頭の枠を使わせる
 	GekihaHyoji.setShiraseWaku({ dasu = gekihaDasu, kesu = gekihaKesu })
 	-- 戦闘の出撃メンバーの間から外れたら、拠点の制圧の知らせを枠ごと消す（リザルトの幕の下へ持ち越さない）

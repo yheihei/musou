@@ -1646,6 +1646,29 @@ export type TaihiSerifuSection = {
 	MachiMax: number,
 }
 
+-- 会話の枠（KaiwaWaku.luau）
+export type KaiwaWakuSection = {
+	Aida: number,
+	MigiWariai: number,
+	HabaMin: number,
+	HabaMax: number,
+	HabaSaishou: number,
+	MojiWariai: number,
+	MojiMin: number,
+	MojiMax: number,
+	MojiRetsu: number,
+	GyoTakasa: number,
+	GyoMin: number,
+	NamaeAida: number,
+	KaoBai: number,
+	KaoMin: number,
+	YohakuBai: number,
+	YohakuMin: number,
+	YohakuMax: number,
+	TakasaWariai: number,
+	JiTomei: number,
+}
+
 -- 区画の景色の1つの姿（Keshiki.luau）。色は RGB（0〜255）。Kiri は Atmosphere、Iro は ColorCorrectionEffect、
 -- Kumo は Terrain の Clouds の値
 export type KeshikiSugata = {
@@ -2142,6 +2165,7 @@ export type Config = {
 	SenkyoSerifu: SenkyoSerifuSection,
 	TaihiSerifu: TaihiSerifuSection,
 	Keshiki: KeshikiSection,
+	KaiwaWaku: KaiwaWakuSection,
 	Sound: SoundSection,
 	Uchitori: UchitoriSection,
 	Kanki: KankiSection,
@@ -7103,6 +7127,31 @@ local Config: Config = {
 		-- 一時退避の台詞が順番待ちで待てる秒数。過ぎたら出さない（一番長い1本の BattleTimeMax 8 秒より長く、BattleTime 5.5 秒の
 		-- 2 本分より短い仮の値。遊んで決めた値でない）
 		MachiMax = 8.5,
+	},
+
+	-- 会話の枠（戦闘中の台詞と、戦闘画面のまま流す勝利の会話。KaiwaWaku.luau）。#125・#126 の PM判断 2026-11-10 18:03（本人「白い枠の
+	-- ところに大きく出してほしい。左下の会話の枠は廃止」）。画面の上部の、上部の戦況の帯の下・ミニマップの左に出す。値は本人の画像
+	-- （986×681 で x 13〜693・y 46〜172、本文 24〜28）から起こした比較を始める仮の値で、実機（スマホ・タブレット）で読んで詰める
+	KaiwaWaku = {
+		Aida = 8, -- 上部の戦況の帯・ミニマップ・左上の部品・スキップとの間と、枠を出している間に下へ寄せる部品との間（ピクセル）
+		MigiWariai = 0.7, -- 枠の右端を置く、画面の幅に対する割合（本人の白枠の 693 / 986）
+		HabaMin = 360, -- 枠の幅がこれに足りなければ、ミニマップの左まで広げる
+		HabaMax = 1040, -- 広い画面で枠の幅を止める値
+		HabaSaishou = 280, -- タッチの配置で、左上の撃破数と秘計の枚の右にこの幅も取れなければ、その下へ回す
+		MojiWariai = 0.038, -- 本文の文字の大きさの、画面の高さに対する割合（986×681 で 26）
+		MojiMin = 20, -- 本文の文字の下限（狭い画面でも、長い文でもこれより小さくしない）
+		MojiMax = 36, -- 本文の文字の上限
+		MojiRetsu = 14, -- 本文の1行に入れたい文字の数。入らなければ顔を先に小さくする
+		GyoTakasa = 1.25, -- 1行の高さの、文字の大きさに対する割合
+		GyoMin = 2, -- 短い文でも枠に取っておく本文の行数（文ごとに枠の高さが変わりすぎないように）
+		NamaeAida = 4, -- 名前と本文の間
+		KaoBai = 3.6, -- 顔の一辺の、本文の文字の大きさに対する割合
+		KaoMin = 48, -- 顔の一辺の下限
+		YohakuBai = 0.4, -- 枠の内側の余白の、本文の文字の大きさに対する割合
+		YohakuMin = 6,
+		YohakuMax = 14,
+		TakasaWariai = 0.42, -- 文字を MojiMin まで小さくしてでも収めたい枠の高さの、画面の高さに対する割合
+		JiTomei = 0.2, -- 枠の地（墨）の透明度。戦場の上でも本文が読める濃さ
 	},
 
 	-- 区画の景色（Keshiki.luau。空・光・霧・色・漂う粒）。KeshikiController が出撃した区画の中にいる本人の画面にだけ当てる。

@@ -64,6 +64,7 @@ local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local KaiwaWaku = require(ReplicatedStorage.Shared.KaiwaWaku)
 local KoteiFuda = require(ReplicatedStorage.Shared.KoteiFuda)
 local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
 local MichiShoheki = require(ReplicatedStorage.Shared.MichiShoheki)
@@ -496,6 +497,16 @@ local function showKotei(text: KyotenText?)
 	end
 end
 
+-- 画面の上部の会話の枠（Ui.kaiwaWaku）を出している間に、範囲（実際のピクセル）の固定札を枠の下へ寄せる高さ。枠に掛からない
+-- 置き場所なら 0（#125 の PM判断 2026-11-10 18:03。会話と固定札を重ねない）。寄せた高さを Attribute の KoteiKaiwaOshi に書く
+local function kaiwaOshiOf(x: number, y: number, width: number, height: number): number
+	local oshi = KaiwaWaku.oshiOf(Ui.kaiwaWaku(), { x = x, y = y, width = width, height = height })
+	if player:GetAttribute("KoteiKaiwaOshi") ~= oshi then
+		player:SetAttribute("KoteiKaiwaOshi", oshi)
+	end
+	return oshi
+end
+
 -- 固定札の置き場所を決め直す。タッチの配置では TouchLayout が決めた位置（設計の大きさに戦闘の画面の倍率を掛ける）と倍率
 -- （読める下限で止めた倍率）にし、そうでなければ安全な範囲の実際の大きさと右下の秘計の枚の数で TouchLayout.pcKoteiFudaOf が
 -- 決めた位置に縮めずに置く。TouchLayout が省スペース版を選んだ画面と、窓口の SetKoteiFuda の compact の間は、
@@ -511,7 +522,9 @@ local function placeKotei()
 		koteiBasho = if rect then placement.koteiFudaBasho else nil
 		if rect then
 			setKoteiForm(placement.koteiFudaCompact or forced)
-			kotei.panel.Position = UDim2.fromOffset(rect.x * placement.scale, rect.y * placement.scale)
+			local x, y = rect.x * placement.scale, rect.y * placement.scale
+			local oshi = kaiwaOshiOf(x, y, rect.width * placement.scale, rect.height * placement.scale)
+			kotei.panel.Position = UDim2.fromOffset(x, y + oshi)
 			kotei.scaler.Scale = placement.koteiFudaScale
 		end
 		return
@@ -523,7 +536,7 @@ local function placeKotei()
 	koteiBasho = if rect then basho else nil
 	if rect then
 		setKoteiForm(compact or forced)
-		kotei.panel.Position = UDim2.fromOffset(rect.x, rect.y)
+		kotei.panel.Position = UDim2.fromOffset(rect.x, rect.y + kaiwaOshiOf(rect.x, rect.y, rect.width, rect.height))
 		kotei.scaler.Scale = 1
 	end
 end
@@ -928,6 +941,7 @@ function LabelSentakuController.start()
 		placeKotei()
 	end)
 	Ui.onSafeAreaChanged(placeKotei)
+	Ui.onKaiwaWakuChanged(placeKotei)
 	player:GetAttributeChangedSignal(Hikei.MOCHIKOMI_ATTRIBUTE):Connect(placeKotei)
 	-- 窓口の SetKoteiFuda の compact で、固定札の形が変わる
 	player:GetAttributeChangedSignal(LabelSentaku.KOTEI_ATTRIBUTE):Connect(placeKotei)

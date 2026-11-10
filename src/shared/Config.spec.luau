@@ -3154,6 +3154,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Taiki = Config.Taiki
 	SNAPSHOT.Settchi = Config.Settchi
 	SNAPSHOT.Appearance.BoneKaoUchi = Config.Appearance.BoneKaoUchi
+	-- 画面の上部の会話の枠（#125・#126 の PM判断 2026-11-10 18:03。見た目だけ）
+	SNAPSHOT.KaiwaWaku = Config.KaiwaWaku
 	-- 区画の景色（伊賀1の夜明け前から朝日。見た目だけ）
 	SNAPSHOT.Keshiki = Config.Keshiki
 	-- 開始の会話の流し方の比較案（#87）

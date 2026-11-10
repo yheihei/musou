@@ -3,7 +3,8 @@
 -- 画面の中央へ勝敗の帯を出してジングルを鳴らす。PartyState のフェーズが Ketchaku を抜けたら帯を消し、ジングルを下げる。歩きと跳びはサーバーが止める。
 -- 進行はサーバーが時間で進めるので、音が鳴らなくても止まらない。締め台詞は戦闘中の台詞の枠（SerifuController）に出る。
 --
--- - 勝利の会話のある演出（kaiwa。#184 の PM判断 2026-11-10 の 2）は、帯の前に、戦闘画面と通常のカメラのまま会話窓（Dialogue）へ台本の台詞を
+-- - 勝利の会話のある演出（kaiwa。#184 の PM判断 2026-11-10 の 2）は、帯の前に、戦闘画面と通常のカメラのまま会話窓（Dialogue の上部の形。戦闘中の台詞と同じ
+--   画面の上部の会話の枠。#126 の PM判断 2026-11-10 18:04）へ台本の台詞を
 --   順に出す。カメラ・役者・黒帯には触らない。会話の間は kaiwaStarted・kaiwaStopped でスキップのボタン（SkipController）を出し、
 --   同じ合図で HUDController が会話窓とスキップに重なる戦闘 HUD を隠し、BgmController が会話の間の曲を決める（#126 の PM判断 2026-11-10 10:58）。
 --   全員がスキップするとサーバーが tobashi 付きで送り直すので、会話を閉じて帯を出す
@@ -98,7 +99,7 @@ local function startKaiwa(enshutsu: RemoteSchema.KetchakuEnshutsu)
 			end
 			local step = item.step
 			shirusu(step.id or "Kaiwa")
-			task.spawn(Dialogue.say, step.speaker :: string, step.hyojo or "Tsujo", step.text :: string)
+			task.spawn(Dialogue.say, step.speaker :: string, step.hyojo or "Tsujo", step.text :: string, true)
 		end
 		local nokori = startedAt + (enshutsu.kaiwaMae or 0) + (enshutsu.kaiwaSeconds or 0) - os.clock()
 		if nokori > 0 then

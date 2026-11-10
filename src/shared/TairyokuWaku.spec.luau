@@ -208,17 +208,21 @@ test(
 )
 
 test(
-	"PC の台詞は左下の枠の上に TsumiSerifu あけて置く（枠の上の操作の案内を消した分だけ下げた）",
+	"戦闘中の台詞は左下の枠の上でなく画面の上部の会話の枠に出す（#125 の PM判断 2026-11-10 18:03。左下の会話の枠は廃止）",
 	function()
 		local width, height = 1179, 761
 		local screens = TouchLayout.pcScreensOf(width, height, 3)
 		expect(screens.Hint).toBe(nil)
+		-- TouchLayout は前の台詞の場所（左下の枠の上）を空けたまま、ほかの部品を並べる
 		expect(screens.Status.y - bottomOf(screens.Serifu)).toBe(HudKankaku.TsumiSerifu)
 		local serifu = testkit.readFile("src/client/Controllers/SerifuController.luau") :: string
 		expect(serifu ~= nil).toBe(true)
-		expect(
-			string.find(serifu, "local BOTTOM = MARGIN + TairyokuWaku.HEIGHT + HudKankaku.TsumiSerifu", 1, true) ~= nil
-		).toBe(true)
+		expect(string.find(serifu, "KaiwaMado.dasu(gui.mado,", 1, true) ~= nil).toBe(true)
+		for _, old in { "TairyokuWaku", "TsumiSerifu", "Ui.hudLift", "placement.serifu" } do
+			if string.find(serifu, old, 1, true) then
+				error(`SerifuController.luau に左下の枠の置き方の「{old}」が残る`)
+			end
+		end
 	end
 )
 

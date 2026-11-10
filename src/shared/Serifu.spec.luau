@@ -149,17 +149,22 @@ test(
 	end
 )
 
--- 戦闘中の台詞の枠の意匠（#182 の HUD 監査の 17）。枠を作るクライアントの部品の書き方を読んで確かめる
+-- 戦闘中の台詞の枠の意匠（#182 の HUD 監査の 17）。枠を作るクライアントの部品の書き方を読んで確かめる。枠は画面の上部の
+-- 会話の枠（KaiwaMado。#125 の PM判断 2026-11-10 18:03）で、戦闘中の台詞と勝利の会話が同じ枠を使う
 test(
-	"戦闘中の台詞の枠は HUD の一時の知らせの意匠（墨の地・薄い金属の縁）で作り、地は左下の体力の枠の一番濃い所と同じ透明度で、古い意匠（灰色の地・金の縁・角の丸み 8）を使わない",
+	"戦闘中の台詞の枠は HUD の一時の知らせの意匠（墨の地・薄い金属の縁）で作り、地は左下の体力の枠の一番濃い所より薄くせず、古い意匠（灰色の地・金の縁・角の丸み 8）を使わない",
 	function()
-		local serifu = testkit.readFile("src/client/Controllers/SerifuController.luau") :: string
+		local controller = testkit.readFile("src/client/Controllers/SerifuController.luau") :: string
+		local serifu = testkit.readFile("src/client/KaiwaMado.luau") :: string
 		local isho = testkit.readFile("src/client/HudIsho.luau") :: string
-		expect(serifu ~= nil and isho ~= nil).toBe(true)
+		expect(controller ~= nil and serifu ~= nil and isho ~= nil).toBe(true)
+		expect(string.find(controller, "KaiwaMado.dasu(gui.mado,", 1, true) ~= nil).toBe(true)
 		expect(string.find(serifu, "local panel = HudIsho.shirase({", 1, true) ~= nil).toBe(true)
+		expect(string.find(serifu, "BackgroundTransparency = Config.KaiwaWaku.JiTomei,", 1, true) ~= nil).toBe(true)
+		expect(Config.KaiwaWaku.JiTomei <= TairyokuWaku.OBI_TRANSPARENCY).toBe(true)
 		for _, old in { "Ui.Color.Panel", "UDim.new(0, 8)", '"UIStroke", { Color = Ui.Color.Accent' } do
-			if string.find(serifu, old, 1, true) then
-				error(`SerifuController.luau に古い意匠の「{old}」が残る`)
+			if string.find(serifu, old, 1, true) or string.find(controller, old, 1, true) then
+				error(`戦闘中の台詞の枠に古い意匠の「{old}」が残る`)
 			end
 		end
 		local shirase = string.match(isho, "HudIsho%.Shirase = {.-Transparency = ([%d%.]+)")

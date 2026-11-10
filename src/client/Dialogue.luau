@@ -7,6 +7,12 @@
 -- - 顔は顔グラフィックの登録表（KaoGraphic）から引く。登録の無い話者は顔の枠を出さず、台詞を左へ広げる
 -- - 長い台詞は折り返し、枠に収まらなければ文字を小さくする（TEXT_SIZE_MIN まで）
 -- - say を続けて呼ぶと、前の台詞を打ち切って新しい台詞を出す
+-- - ue を渡した say（決着の演出の中の勝利の会話。KetchakuController）は、戦闘画面と通常のカメラのまま流すので、画面の下の窓で
+--   なく、戦闘中の台詞と同じ画面の上部の会話の枠（KaiwaMado。上部の戦況の帯の下・ミニマップの左。右上のスキップのボタンに
+--   掛かる画面ではその下）に同じ大きさの文字で出す（#126 の PM判断 2026-11-10 18:04。本人「白い枠のところに大きく」）。
+--   1文字ずつの表示と表示時間は下の窓と同じ。下の窓は専用のカメラのイベントシーン（EventSceneController）だけが使う。
+--   上の枠と下の窓は同時に出さない。確かめる用に ScreenGui（PlayerGui.Dialogue）の Attribute の Ichi に、出している場所
+--   （Ue・Shita。閉じたら空文字）を書く
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、窓を安全な範囲の下に幅いっぱいで置き、高さと顔を詰める
 --   （Config.luau の SmallScreen 節の DialogueHeight と DialogueFaceSize。ReplicatedStorage.Shared.SmallScreen の dialogueOf）。
 --   文字は縮めずに使い、台詞は大きい画面と同じく TEXT_SIZE_MIN（読める下限の 12 より大きい）までしか小さくしない
@@ -21,6 +27,7 @@ local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
+local KaiwaMado = require(script.Parent.KaiwaMado)
 local Ui = require(script.Parent.Ui)
 
 local Dialogue = {}
@@ -43,9 +50,13 @@ type Gui = {
 	face: ImageLabel,
 	name: TextLabel,
 	text: TextLabel,
+	-- 画面の上部の会話の枠（ue の say で使う）
+	ue: KaiwaMado.Mado,
 }
 
 local gui: Gui? = nil
+-- 上部の枠に今出している台詞（画面の配置が変わったときに置き直す）
+local ueIma: { speaker: string, name: string, hyojo: RemoteSchema.Hyojo, line: string }? = nil
 -- 今出している台詞の番号。say を続けて呼んだら前の台詞を打ち切るのに使う
 local current = 0
 
@@ -91,8 +102,18 @@ local function build(): Gui
 		name,
 		text,
 	})
-	local screen = Ui.screenGui("Dialogue", Ui.Layer.Dialogue, { window })
+	local ue = KaiwaMado.new()
+	local screen = Ui.screenGui("Dialogue", Ui.Layer.Dialogue, { window, ue.panel })
 	screen.Enabled = false
+	-- 画面の大きさ・タッチの配置が変わったら、上部の枠に出している台詞を新しい置き場所に置き直す（文字の進み方はそのまま）
+	KaiwaMado.onHaichiChanged(function()
+		local ima = ueIma
+		if ima and KaiwaMado.isDashiteiru(ue) then
+			local mieru = ue.text.MaxVisibleGraphemes
+			KaiwaMado.dasu(ue, ima.speaker, ima.name, ima.hyojo, ima.line, true)
+			ue.text.MaxVisibleGraphemes = mieru
+		end
+	end)
 	return {
 		screen = screen,
 		window = window :: Frame,
@@ -100,6 +121,7 @@ local function build(): Gui
 		face = face :: ImageLabel,
 		name = name,
 		text = text,
+		ue = ue,
 	}
 end
 
@@ -160,42 +182,60 @@ local function fitTextSize(label: TextLabel, text: string): number
 end
 
 -- 会話窓に台詞を出し、1文字ずつ表示して、表示時間がたったら戻る（その間は待つ）。
--- 戻った後も窓は残る。閉じるのは close
-function Dialogue.say(speaker: string, hyojo: RemoteSchema.Hyojo, line: string)
+-- 戻った後も窓は残る。閉じるのは close。ue を渡すと、画面の下の窓でなく画面の上部の会話の枠に出す
+function Dialogue.say(speaker: string, hyojo: RemoteSchema.Hyojo, line: string, ue: boolean?)
 	current += 1
 	local token = current
 	local view = getGui()
 	local character = Characters.get(speaker)
 	local image = KaoGraphic.imageOf(speaker, hyojo)
-	view.name.Text = if character then character.displayName else speaker
-	view.face.Image = image or ""
-	local windowHeight, faceSize = place(view)
-	layout(view, image ~= nil, windowHeight, faceSize)
-	view.screen.Enabled = true
-	view.text.Text = line
-	-- 位置と大きさが決まってから文字の大きさを合わせる
-	RunService.Heartbeat:Wait()
-	if token ~= current then
-		return
+	local name = if character then character.displayName else speaker
+	-- 1文字ずつ出す本文の部品
+	local label: TextLabel
+	if ue then
+		view.window.Visible = false
+		ueIma = { speaker = speaker, name = name, hyojo = hyojo, line = line }
+		KaiwaMado.dasu(view.ue, speaker, name, hyojo, line, true)
+		label = view.ue.text
+		label.MaxVisibleGraphemes = 0
+		view.screen:SetAttribute("Ichi", "Ue")
+		view.screen.Enabled = true
+	else
+		ueIma = nil
+		KaiwaMado.kesu(view.ue)
+		view.window.Visible = true
+		view.name.Text = name
+		view.face.Image = image or ""
+		local windowHeight, faceSize = place(view)
+		layout(view, image ~= nil, windowHeight, faceSize)
+		view.screen:SetAttribute("Ichi", "Shita")
+		view.screen.Enabled = true
+		view.text.Text = line
+		-- 位置と大きさが決まってから文字の大きさを合わせる
+		RunService.Heartbeat:Wait()
+		if token ~= current then
+			return
+		end
+		view.text.TextSize = fitTextSize(view.text, line)
+		label = view.text
 	end
-	view.text.TextSize = fitTextSize(view.text, line)
 
 	local count = Serifu.length(line)
 	local typing = Serifu.typingTime(line)
 	local started = os.clock()
-	view.text.MaxVisibleGraphemes = 0
+	label.MaxVisibleGraphemes = 0
 	while token == current do
 		local elapsed = os.clock() - started
 		if elapsed >= typing then
 			break
 		end
-		view.text.MaxVisibleGraphemes = math.floor(elapsed / typing * count)
+		label.MaxVisibleGraphemes = math.floor(elapsed / typing * count)
 		RunService.Heartbeat:Wait()
 	end
 	if token ~= current then
 		return
 	end
-	view.text.MaxVisibleGraphemes = -1
+	label.MaxVisibleGraphemes = -1
 	local hold = Serifu.lineTime(line) - typing
 	local holdUntil = os.clock() + hold
 	while token == current and os.clock() < holdUntil do
@@ -206,8 +246,11 @@ end
 -- 会話窓を閉じる。出している途中の台詞は打ち切る
 function Dialogue.close()
 	current += 1
+	ueIma = nil
 	if gui then
+		KaiwaMado.kesu(gui.ue)
 		gui.screen.Enabled = false
+		gui.screen:SetAttribute("Ichi", "")
 	end
 end
 

@@ -216,13 +216,14 @@ local YOMU_FILES: { { path: string, has: { string }, old: { string } } } = {
 		old = { "local MARGIN = 24", "local HUD_LIFT = 52" },
 	},
 	{
-		path = "src/client/Controllers/SerifuController.luau",
+		-- 戦闘中の台詞と勝利の会話の、画面の上部の会話の枠（#125 の PM判断 2026-11-10 18:03 で左下の枠をやめた）
+		path = "src/client/KaiwaMado.luau",
 		has = {
 			"local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)",
-			"local MARGIN = HudKankaku.Hashi",
-			"local BOTTOM = MARGIN + TairyokuWaku.HEIGHT + HudKankaku.TsumiSerifu",
+			"hashi = HudKankaku.Hashi,",
+			"hashi = HudKankaku.Hashi * s,",
 		},
-		old = { "local MARGIN = 24", "local BOTTOM = 148" },
+		old = { "hashi = 24", "local MARGIN = 24" },
 	},
 	{
 		path = "src/client/Controllers/MinimapController.luau",
