@@ -2,7 +2,9 @@
 -- 台詞の文と、会話窓・戦闘中の台詞の時間の計算と、戦闘中の台詞の順番待ちの扱い。Roblox の API は使わない。
 --
 -- - 戦闘中の台詞は Remotes.PlaySerifu で台詞 ID を送り、クライアントがこの表から文を引く（開始の会話を戦闘の画面で流す
---   比較案 #87 の行だけは、KaishiKaiwa.luau の textOf がイベントシーンの台本から引く）
+--   出撃 #87 の行だけは、KaishiKaiwa.luau の textOf がイベントシーンの台本から引く）
+-- - 物語の行（isMonogatari。開始の会話のシーンの行と、下の monogatariIds の行）は、待ちが重なっても早送りしない
+--   （battleTime の3つ目の引数。#125 の PM判断 2026-11-10「開始・物語の必須行を混雑だけで早送りせず」）
 -- - 戦闘中の台詞は、戦闘のフェーズを離れたら出している1本も順番待ちも捨て、リザルト・ロビー・終了のイベントシーンへ
 --   持ち越さない（leftBattle・discard。#125 の PM判断 2026-10-29 朝）。会話窓の台詞はこの順番待ちを通らない
 -- - 話者（キャラクター ID）と表情は台詞とは別に送る。同じ文を別の表情で出せる
@@ -105,6 +107,37 @@ local definitions: { [string]: string } = {
 
 Serifu.definitions = definitions
 
+-- イベントシーンの台本の行を戦闘中の台詞で送るときの台詞 ID「シーン ID.台本の ID」の、間の文字（KaishiKaiwa.serifuIdOf が
+-- 使う。表の ID にもシーン ID にも台本の ID にも使わない文字）
+Serifu.SCENE_KUGIRI = "."
+
+-- 表の台詞のうち、物語の行（ステージの台本の、そのステージで1回だけ出す行）。待ちが重なっても早送りしない。
+-- 伊賀第1ステージは本人の台本（docs/story/iga-1.md）の S 行と B 行、それに台本へ入る前の仮の遭遇の行。
+-- 何度も出る汎用の行（一時退避 Taihi・名の無い上忍の最終離脱 Saigo・討ち取り Uchitori）、決着の締め台詞（戦闘を離れた後に
+-- 1本だけ出る）、試験用の行（Shiken）は入れない
+local monogatariIds: { [string]: true } = {
+	Iga1S07 = true,
+	Iga1S08 = true,
+	Iga1S09 = true,
+	Iga1S10 = true,
+	Iga1B12 = true,
+	Iga1B13 = true,
+	Iga1B25 = true,
+	Iga1B26 = true,
+	Iga1B27 = true,
+	Iga1B28 = true,
+	Iga1B31 = true,
+	Iga1B32 = true,
+	Iga1B33 = true,
+	Iga1B34 = true,
+	Iga1B35 = true,
+	Iga1B41 = true,
+	Iga1B42 = true,
+	Iga1KariSoguuAtoza = true,
+}
+
+Serifu.monogatariIds = monogatariIds
+
 -- 台詞 ID の文。表に無ければ nil
 function Serifu.textOf(id: string): string?
 	return definitions[id]
@@ -119,6 +152,12 @@ function Serifu.speakerNameOf(characterId: string, senjoName: string?): string
 	end
 	local character = Characters.get(characterId)
 	return if character then character.displayName else characterId
+end
+
+-- 台詞 ID が物語の行か。開始の会話を戦闘の画面で流すときのシーンの行（「シーン ID.台本の ID」の形。KaishiKaiwa.serifuIdOf）
+-- と、表の物語の行（monogatariIds）。ほかの行と、表に無い ID は false
+function Serifu.isMonogatari(id: string): boolean
+	return monogatariIds[id] == true or string.find(id, Serifu.SCENE_KUGIRI, 1, true) ~= nil
 end
 
 -- 文の長さ（文字の数）。日本語の1文字を1と数える
@@ -161,9 +200,10 @@ end
 
 -- 戦闘中の台詞を1本出しておく秒数。BattleKijunMoji 文字までは BattleTime、超えた1文字ごとに BattlePerChar を足して
 -- BattleTimeMax で止める。machi は出し始めるときに後ろで待っている台詞の数（省くと 0）で、BattleIsogiMachi 本以上なら
--- 文の長さによらず BattleIsogiTime（延ばした分で古い戦況を後ろへ残さない）
-function Serifu.battleTime(text: string, machi: number?): number
-	if (machi or 0) >= jikan.BattleIsogiMachi then
+-- 文の長さによらず BattleIsogiTime（延ばした分で古い戦況を後ろへ残さない）。monogatari が true の行（物語の行。isMonogatari）は
+-- 待ちの数で短くせず、文の長さの秒数のまま
+function Serifu.battleTime(text: string, machi: number?, monogatari: boolean?): number
+	if not monogatari and (machi or 0) >= jikan.BattleIsogiMachi then
 		return jikan.BattleIsogiTime
 	end
 	local nobi = math.max(Serifu.length(text) - jikan.BattleKijunMoji, 0) * jikan.BattlePerChar

@@ -4,6 +4,7 @@ local EventScenes = require("./EventScenes")
 local KaishiKaiwa = require("./KaishiKaiwa")
 local Serifu = require("./Serifu")
 local Stages = require("./Stages")
+local TaihiSerifu = require("./TaihiSerifu")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -212,5 +213,259 @@ test(
 		for _, id in SCENE_IDS do
 			expect(Serifu.textOf(id)).toBe(nil)
 		end
+	end
+)
+
+-- ここから下は、クライアントの順番待ちの点検（#87 の PM判断 2026-11-10「会話が戦況台詞で遅れ続ける問題を点検」「台本の欠落・
+-- 勝敗後への持越しを防ぐ」と、#125 の同日の PM判断「開始・物語の必須行を混雑だけで早送りせず」）。
+-- サーバーは計画の時刻（okuruOf）どおりに開始の行を1本ずつ送り、クライアントの進みを待たない。戦況の台詞が間に届くと、
+-- その台詞を出す秒数だけクライアントが遅れ、遅れの分だけ開始の行が順番待ちに並ぶ
+
+local YONIN = { "Jin", "Torika", "Sekishusai", "KanaOni" }
+
+-- クライアントへ届く台詞（at は戦闘のフェーズの開始からの秒）
+type Todoke = { at: number, id: string, speaker: string }
+-- クライアントが出した台詞。hajime は出し始めた秒、byo は出しておいた秒
+type Deta = { id: string, hajime: number, byo: number }
+type Machi = { id: string, speaker: string, at: number, text: string }
+
+-- SerifuController と同じ進み方で、届いた台詞 todoke を出す。TaihiSerifu.ireru で順番待ちへ入れ、TaihiSerifu.tsugi で次の1本を
+-- 取り出し、1本を Serifu.battleTime（出し始めるときの待ちの数と、物語の行かを渡す）秒出す。出した台詞（出した順）と、順番待ちの
+-- 一番長かった数を返す。todoke は at の順（同じ at は並びの順）に届く
+local function nagasu(todoke: { Todoke }): ({ Deta }, number)
+	local narabi = {}
+	for index, item in todoke do
+		table.insert(narabi, { jun = index, item = item })
+	end
+	table.sort(narabi, function(a, b)
+		if a.item.at ~= b.item.at then
+			return a.item.at < b.item.at
+		end
+		return a.jun < b.jun
+	end)
+	local queue: Serifu.BattleQueue<Machi> = Serifu.newBattleQueue()
+	local generation = 0
+	-- 出している1本を出し終える秒。何も出していなければ nil
+	local owari: number? = nil
+	local deta: { Deta } = {}
+	local saidai = 0
+	local function susumu(made: number)
+		while owari and owari <= made do
+			local line = TaihiSerifu.tsugi(queue, generation, owari)
+			if not line then
+				owari = nil
+				break
+			end
+			local byo = Serifu.battleTime(line.text, #queue.items, Serifu.isMonogatari(line.id))
+			table.insert(deta, { id = line.id, hajime = owari, byo = byo })
+			owari += byo
+		end
+	end
+	for _, entry in narabi do
+		local item = entry.item
+		susumu(item.at)
+		local line: Machi =
+			{ id = item.id, speaker = item.speaker, at = item.at, text = KaishiKaiwa.textOf(item.id) :: string }
+		local hajimeru = TaihiSerifu.ireru(queue, line)
+		saidai = math.max(saidai, #queue.items)
+		if hajimeru then
+			generation = hajimeru
+			owari = item.at
+			susumu(item.at)
+		end
+	end
+	susumu(math.huge)
+	return deta, saidai
+end
+
+-- 計画 plan の行を、サーバーが送る時刻に届く台詞にする
+local function todokeOf(plan: { KaishiKaiwa.Line }): { Todoke }
+	local result = {}
+	for _, line in plan do
+		table.insert(result, { at = KaishiKaiwa.okuruOf(line.at), id = line.id, speaker = line.speaker })
+	end
+	return result
+end
+
+local function detaOf(deta: { Deta }, id: string): Deta?
+	for _, item in deta do
+		if item.id == id then
+			return item
+		end
+	end
+	return nil
+end
+
+-- 計画 plan の行が、deta に全部・計画の順で・文の長さの秒数のまま（早送りなし）出ているか。出ていれば、計画の時刻からの一番大きい遅れ
+local function okureOf(plan: { KaishiKaiwa.Line }, deta: { Deta }): number?
+	local okure = 0
+	local mae = -1
+	for _, line in plan do
+		local item = detaOf(deta, line.id)
+		if not item or item.hajime <= mae or math.abs(item.byo - Serifu.battleTime(line.text)) > 1e-9 then
+			return nil
+		end
+		mae = item.hajime
+		okure = math.max(okure, item.hajime - line.at)
+	end
+	return okure
+end
+
+test(
+	"伊賀1の開始の行は、1人で 8 行・約 49〜50 秒、4人で 11 行・約 67 秒（最後の行は 43.6 秒と 60.9 秒に出る）",
+	function()
+		-- 出撃したキャラクターごとの、計画の終わり（最後の行を出しきる秒）。文の長さで変わる
+		local owari = { Jin = 49.1, Torika = 49.4, Sekishusai = 49.6, KanaOni = 50.0 }
+		for id, byo in owari do
+			local plan = KaishiKaiwa.planOf(SCENE, "Iga1", { id })
+			expect(#plan).toBe(8)
+			expect(plan[8].at).toBeNear(43.6, 1e-6)
+			expect(KaishiKaiwa.nagasaOf(plan)).toBeNear(byo, 1e-6)
+		end
+		local yonin = KaishiKaiwa.planOf(SCENE, "Iga1", YONIN)
+		expect(#yonin).toBe(11)
+		expect(yonin[11].at).toBeNear(60.9, 1e-6)
+		expect(KaishiKaiwa.nagasaOf(yonin)).toBeNear(67.3, 1e-6)
+		-- ハヤテの S11 は、何人でも 36.9 秒に出て 43.6 秒まで
+		expect(yonin[7].id).toBe("Iga1Start.S11")
+		expect(yonin[7].at).toBeNear(36.9, 1e-6)
+	end
+)
+
+test(
+	"戦況の台詞が挟まらなければ、開始の行は計画の時刻に出て、順番待ちに並ぶのは1本まで（早送りの条件に届かない）",
+	function()
+		for _, sortied in { { "Jin" }, { "KanaOni" }, YONIN } do
+			local plan = KaishiKaiwa.planOf(SCENE, "Iga1", sortied)
+			local deta, saidai = nagasu(todokeOf(plan))
+			expect(#deta).toBe(#plan)
+			expect(saidai).toBe(1)
+			expect(saidai < Config.Serifu.BattleIsogiMachi).toBe(true)
+			for index, line in plan do
+				expect(deta[index].id).toBe(line.id)
+				expect(deta[index].hajime).toBeNear(line.at, 1e-9)
+			end
+			expect(okureOf(plan, deta)).toBeNear(0, 1e-9)
+		end
+	end
+)
+
+test(
+	"アウンとカルマの出現の台詞が開始の間のいつ届いても、開始の行は落ちず、台本の順のまま早送りされない",
+	function()
+		-- 開始の間に前へ走ると、アウン（B25）とカルマ（B26・B27）の個体が出て台詞が届く。どれも台本の行（物語の行）
+		local hasamu = {
+			{ id = "Iga1B25", speaker = "Aun" },
+			{ id = "Iga1B26", speaker = "Karma" },
+			{ id = "Iga1B27", speaker = "Hayate" },
+		}
+		local nobi = 0
+		for _, item in hasamu do
+			expect(Serifu.isMonogatari(item.id)).toBe(true)
+			nobi += Serifu.battleTime(Serifu.textOf(item.id) :: string)
+		end
+		expect(nobi).toBeNear(17.3, 1e-6)
+		for _, sortied in { { "Jin" }, YONIN } do
+			local plan = KaishiKaiwa.planOf(SCENE, "Iga1", sortied)
+			local nagasa = KaishiKaiwa.nagasaOf(plan)
+			local saidaiMachi, saidaiOkure, saidaiOwari = 0, 0, 0
+			-- アウンの出現 aun 秒と、カルマの出現 karma 秒（B26 と B27 は同じ変化で続けて届く）を、開始の間の 1.5 秒きざみで全部試す
+			local aun = 0
+			while aun <= nagasa do
+				local karma = 0
+				while karma <= nagasa do
+					local todoke = todokeOf(plan)
+					table.insert(todoke, { at = aun, id = hasamu[1].id, speaker = hasamu[1].speaker })
+					table.insert(todoke, { at = karma, id = hasamu[2].id, speaker = hasamu[2].speaker })
+					table.insert(todoke, { at = karma, id = hasamu[3].id, speaker = hasamu[3].speaker })
+					local deta, saidai = nagasu(todoke)
+					local okure = okureOf(plan, deta)
+					if #deta ~= #todoke or okure == nil then
+						error(
+							`aun {aun} karma {karma} で開始の行が落ちたか、順が変わったか、早送りされた`
+						)
+					end
+					saidaiMachi = math.max(saidaiMachi, saidai)
+					saidaiOkure = math.max(saidaiOkure, okure :: number)
+					saidaiOwari = math.max(saidaiOwari, deta[#deta].hajime + deta[#deta].byo)
+					karma += 1.5
+				end
+				aun += 1.5
+			end
+			-- 待ちは一番多くて 4 本（上限 8 の半分）。遅れは挟まった 3 本を出す秒数（17.3 秒）までで、増え続けない
+			expect(saidaiMachi).toBe(4)
+			expect(saidaiMachi < Config.Serifu.BattleQueueMax).toBe(true)
+			expect(saidaiOkure <= nobi + 1e-6).toBe(true)
+			expect(saidaiOwari <= nagasa + nobi + 1e-6).toBe(true)
+		end
+		-- 4人で3本とも挟まると、最後の行を出しきるのは 67.3 + 17.3 = 84.6 秒
+		local yonin = KaishiKaiwa.planOf(SCENE, "Iga1", YONIN)
+		local todoke = todokeOf(yonin)
+		for _, item in hasamu do
+			table.insert(todoke, { at = 20, id = item.id, speaker = item.speaker })
+		end
+		local deta = nagasu(todoke)
+		expect(deta[#deta].id).toBe("Iga1S10")
+		expect(deta[#deta].hajime + deta[#deta].byo).toBeNear(84.6, 1e-6)
+	end
+)
+
+test(
+	"開始の間に出現の台詞と一時退避が重なっても、同じ瞬間に届くのが 7 本までなら開始の行は落ちない（順番待ちの上限 8）",
+	function()
+		local plan = KaishiKaiwa.planOf(SCENE, "Iga1", YONIN)
+		local nagasa = KaishiKaiwa.nagasaOf(plan)
+		-- 出現の 3 本と、アウン・カルマ・味方の上忍 2 人の一時退避（どれも同じ瞬間。開始の 85 秒には起きにくい重なり）
+		local kasanari = {
+			{ id = "Iga1B25", speaker = "Aun" },
+			{ id = "Iga1B26", speaker = "Karma" },
+			{ id = "Iga1B27", speaker = "Hayate" },
+			{ id = "TaihiAun1", speaker = "Aun" },
+			{ id = "TaihiKarma1", speaker = "Karma" },
+			{ id = "TaihiIga1", speaker = "ShikenJonin3" },
+			{ id = "TaihiIga2", speaker = "ShikenJonin6" },
+		}
+		expect(#kasanari).toBe(Config.Serifu.BattleQueueMax - 1)
+		local at = 0
+		while at <= nagasa do
+			local todoke = todokeOf(plan)
+			for _, item in kasanari do
+				table.insert(todoke, { at = at, id = item.id, speaker = item.speaker })
+			end
+			local deta, saidai = nagasu(todoke)
+			if okureOf(plan, deta) == nil then
+				error(
+					`{at} 秒に 7 本が重なって、開始の行が落ちたか、順が変わったか、早送りされた`
+				)
+			end
+			expect(saidai <= Config.Serifu.BattleQueueMax).toBe(true)
+			-- 出現の 3 本（台本の行）も落ちない
+			for index = 1, 3 do
+				expect(detaOf(deta, kasanari[index].id) ~= nil).toBe(true)
+			end
+			at += 0.1
+		end
+	end
+)
+
+test(
+	"開始の会話の途中で決着したら、出している行と待っている行を捨て、勝敗の後へ持ち越さない",
+	function()
+		local plan = KaishiKaiwa.planOf(SCENE, "Iga1", YONIN)
+		local queue: Serifu.BattleQueue<string> = Serifu.newBattleQueue()
+		-- S04 を出している間に、アウンの出現の台詞と次の S05 が待っている
+		local generation = Serifu.push(queue, plan[4].id) :: number
+		expect(Serifu.nextOf(queue, generation)).toBe(plan[4].id)
+		Serifu.push(queue, "Iga1B25")
+		Serifu.push(queue, plan[5].id)
+		-- 決着（PartyState のフェーズが Battle から Ketchaku へ）。SerifuController は leftBattle で discard し、枠を隠す
+		expect(Serifu.leftBattle("Battle", "Ketchaku")).toBe(true)
+		expect(Serifu.discard(queue)).toBe(2)
+		expect(Serifu.nextOf(queue, generation)).toBe(nil)
+		expect(Serifu.isCurrent(queue, generation)).toBe(false)
+		-- 決着の後に届く締め台詞は新しい処理で、開始の行を挟まずに出る
+		local tsugi = Serifu.push(queue, "KetchakuAtozaShori") :: number
+		expect(Serifu.nextOf(queue, tsugi)).toBe("KetchakuAtozaShori")
+		expect(Serifu.nextOf(queue, tsugi)).toBe(nil)
 	end
 )

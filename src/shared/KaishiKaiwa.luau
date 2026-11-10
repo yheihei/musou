@@ -51,8 +51,9 @@ KaishiKaiwa.kataNames = { "Scene", "Sento" }
 -- 窓口で、上書きをやめて既定へ戻す指定の名前（型の名前ではない）
 KaishiKaiwa.KITEI = "Kitei"
 
--- シーン ID と台本の ID の間に置く文字（textOf の照合と合わせる。どちらの ID にも使わない文字）
-local KUGIRI = "."
+-- シーン ID と台本の ID の間に置く文字（textOf の照合と合わせる。どちらの ID にも使わない文字。この形の ID は物語の行で、
+-- 待ちが重なっても早送りしない。Serifu.isMonogatari）
+local KUGIRI = Serifu.SCENE_KUGIRI
 
 -- ステージ stageId の既定の型。ステージごとの既定があればその型、無いステージ（nil を含む）は全体の既定
 function KaishiKaiwa.kiteiOf(stageId: string?): string

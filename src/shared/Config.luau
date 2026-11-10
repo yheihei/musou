@@ -7062,7 +7062,8 @@ local Config: Config = {
 		BattlePerChar = 0.1,
 		BattleTimeMax = 8,
 		-- 出し始めるときに後ろで待っている台詞が BattleIsogiMachi 本以上なら、文の長さによらず BattleIsogiTime 秒で送る
-		-- （台詞が重なったときに、延ばした分だけ古い戦況が後ろへ残らないよう、今までの 4 秒の進みに戻す）
+		-- （台詞が重なったときに、延ばした分だけ古い戦況が後ろへ残らないよう、今までの 4 秒の進みに戻す）。
+		-- 開始の会話と物語の行（Serifu.isMonogatari）は、待ちが重なっても短くしない（#125 の PM判断 2026-11-10）
 		BattleIsogiMachi = 3,
 		BattleIsogiTime = 4,
 		-- 延ばす前の値（2026-11-10 まで。会話窓 1.5 + 0.03/字、戦闘中は一律 4 秒）。窓口の SetSerifuJikan Mae で読み比べる
