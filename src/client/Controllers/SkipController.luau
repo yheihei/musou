@@ -2,7 +2,8 @@
 -- イベントシーンのスキップ。再生中に画面の右上へ「スキップ 1/2」と押すボタンを出し、押したら Remotes.SkipEventScene を送る。
 -- 人数はサーバーの Remotes.SkipCount（スキップした人数、全体の人数）で書き換える。割り当ては ReplicatedStorage.Shared.InputMap の Skip。
 --
--- - 再生の始めと終わりは EventSceneController の started・stopped で知る
+-- - 再生の始めと終わりは EventSceneController の started・stopped で知る。決着の演出の中の会話（#126）は
+--   KetchakuController の kaiwaStarted・kaiwaStopped で知り、同じボタンと同じ要求でスキップを送る
 -- - スキップは1回だけ送り、取り消せない。押した後は「スキップ済み」にする
 -- - 表示はボタンにもなっていて、クリックやタッチでもスキップを送れる
 -- - ボタン表記は入力の種類で切り替える
@@ -17,6 +18,7 @@ local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
+local KetchakuController = require(script.Parent.KetchakuController)
 
 local SkipController = {}
 
@@ -151,6 +153,8 @@ function SkipController.start()
 	end)
 	EventSceneController.started:Connect(onStarted)
 	EventSceneController.stopped:Connect(onStopped)
+	KetchakuController.kaiwaStarted:Connect(onStarted)
+	KetchakuController.kaiwaStopped:Connect(onStopped)
 	Ui.onInputKindChanged(function()
 		if playing then
 			refresh()

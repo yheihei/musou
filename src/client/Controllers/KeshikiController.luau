@@ -365,7 +365,7 @@ function KeshikiController.start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local ketchaku = remotes:WaitForChild("KetchakuEnshutsu") :: RemoteEvent
 	ketchaku.OnClientEvent:Connect(function(payload: any)
-		if type(payload) == "table" and payload.victory == true and def then
+		if type(payload) == "table" and payload.victory == true and payload.tobashi ~= true and def then
 			kattaAt = os.clock()
 		end
 	end)

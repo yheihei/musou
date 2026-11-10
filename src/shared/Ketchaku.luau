@@ -9,9 +9,15 @@
 -- - 締め台詞の無い首領（試験用の仮の首領）は台詞を飛ばし、短い間だけ置く。音が鳴らなくても時間はサーバーが進める
 -- - 秒数は Config.luau の Ketchaku 節
 -- - 首領の撃破の決着では、倒れた首領の体を帯の終わりまで残す（shitaiWoNokosu。消すのは JoninKotaiService）
+-- - 勝利の会話のあるステージ（Stages.luau の kachiKaiwa。伊賀1）の勝利は、勝敗の表示の前に、戦闘画面と通常のカメラのまま
+--   会話窓で終了の会話を流す（#184 の PM判断 2026-11-10 の 2）。順は「会話（冒頭が敵軍の首領のやられ・退却の一言）→ 勝敗の表示 → リザルト」。
+--   会話の間もフェーズは Ketchaku のままなので、戦闘の判定と AI は止まり、被弾も撃破も起きず、歩きと跳びも止まっている。
+--   別のシーンへ切り替えないので終了のイベントシーン（EndScene）は流さない。時間はサーバーが進め、会話は KaiwaMax 秒で打ち切る。
+--   見ている全員がスキップを押したら会話を飛ばし、すぐ勝敗の表示へ進む（tobashiOf）
 
 local Characters = require("./Characters")
 local Config = require("./Config")
+local EventScenes = require("./EventScenes")
 local RemoteSchema = require("./RemoteSchema")
 
 export type Plan = {
@@ -23,6 +29,12 @@ export type Plan = {
 	serifu: string?,
 	title: string,
 	sub: string?,
+	-- 勝敗の表示の前に戦闘画面のまま流す会話（EventScenes.luau のシーン ID）と、流す手順を決める条件。無ければ流さない
+	kaiwa: string?,
+	kaiwaJoken: EventScenes.Joken?,
+	-- 決着から会話の最初の手順までの秒数と、会話を流す秒数（kaiwa があるときだけ）
+	kaiwaMae: number?,
+	kaiwaSeconds: number?,
 	-- 決着から勝敗の表示までの秒数
 	serifuSeconds: number,
 	-- 勝敗の表示からリザルトまでの秒数
@@ -36,14 +48,26 @@ export type Stage = {
 		mikatagun: string?,
 		tekigun: string?,
 	},
+	eventScenes: { kachiKaiwa: string? }?,
+}
+
+-- 決着からの出来事の順（窓口の DumpKetchaku と spec で読む）。at は決着からの秒数
+export type Dekigoto = {
+	at: number,
+	-- Serifu は締め台詞、Kaiwa は会話の台詞、Obi は勝敗の表示、Result はリザルト
+	nani: "Serifu" | "Kaiwa" | "Obi" | "Result",
+	-- 台詞 ID（Serifu.luau）か台本の ID（EventScenes.luau の手順の id）か表示の文
+	id: string?,
+	speaker: string?,
 }
 
 type Shime = { id: string, hyojo: RemoteSchema.Hyojo }
 
 local Ketchaku = {}
 
--- 敵軍の首領ごとの、勝敗の理由ごとの締め台詞。文は Serifu.luau。伊賀第1ステージの敵本陣の陥落・首領の撃破・味方本陣の陥落・
--- ハヤテの撃破は、本人の台本（#184）の終了のイベントシーンで語るので、ここには置かない
+-- 敵軍の首領ごとの、勝敗の理由ごとの締め台詞。文は Serifu.luau。伊賀第1ステージの敵本陣の陥落・首領の撃破は本人の台本（#184）の
+-- 勝利の会話（kachiKaiwa）で、味方本陣の陥落・ハヤテの撃破は終了のイベントシーンで語るので、ここには置かない
+-- （置くと、アトザの退却の一言 E01 と重なる）
 Ketchaku.shime = {
 	Atoza = {
 		SoloShibo = { id = "KetchakuAtozaShori", hyojo = "Yorokobi" },
@@ -77,16 +101,47 @@ local function haibokuTitle(stage: Stage, reason: RemoteSchema.ResultReason, sol
 	return "敗北"
 end
 
+-- 勝利の決着で、勝敗の表示の前に流す会話のシーン。無いステージと敗北は nil
+local function kaiwaOf(stage: Stage, victory: boolean): EventScenes.EventScene?
+	local scenes = stage.eventScenes
+	if not victory or not scenes then
+		return nil
+	end
+	return EventScenes.get(scenes.kachiKaiwa)
+end
+
+-- 会話を流す秒数。台本の長さ（差し込みは joken で数える）で、KaiwaMax 秒で打ち切る
+function Ketchaku.kaiwaSecondsOf(scene: EventScenes.EventScene, joken: EventScenes.Joken?): number
+	return math.min(EventScenes.durationOf(scene, joken), Config.Ketchaku.KaiwaMax)
+end
+
+-- joken は会話の差し込みを決める条件（出撃しているキャラクター）。会話の無い決着では使わない
 function Ketchaku.planOf(
 	stage: Stage,
 	victory: boolean,
 	reason: RemoteSchema.ResultReason,
-	soloCharacterId: string?
+	soloCharacterId: string?,
+	joken: EventScenes.Joken?
 ): Plan
 	local params = Config.Ketchaku
 	local boss = stage.shuryo.tekigun
 	local table_ = if boss then Ketchaku.shime[boss] else nil
 	local shime = if table_ then table_[reason] else nil
+	local kaiwa = kaiwaOf(stage, victory)
+	if kaiwa then
+		local seconds = Ketchaku.kaiwaSecondsOf(kaiwa, joken)
+		return {
+			victory = victory,
+			reason = reason,
+			title = `{gunName(stage.clan)}勝利！`,
+			kaiwa = kaiwa.id,
+			kaiwaJoken = joken,
+			kaiwaMae = params.KaiwaMae,
+			kaiwaSeconds = seconds,
+			serifuSeconds = params.KaiwaMae + seconds + params.KaiwaAto,
+			yoinSeconds = params.YoinSeconds,
+		}
+	end
 	return {
 		victory = victory,
 		reason = reason,
@@ -103,6 +158,52 @@ end
 -- 決着からリザルトまでの秒数
 function Ketchaku.totalOf(plan: Plan): number
 	return plan.serifuSeconds + plan.yoinSeconds
+end
+
+-- 会話を見ている全員がスキップを押した後の計画。会話をやめて KaiwaAto 秒の後に勝敗の表示を出し、余韻は同じだけ置く。
+-- 秒数は押しきった時点から数える
+function Ketchaku.tobashiOf(plan: Plan): Plan
+	local next = table.clone(plan)
+	next.kaiwa = nil
+	next.kaiwaJoken = nil
+	next.kaiwaMae = nil
+	next.kaiwaSeconds = nil
+	next.serifuSeconds = Config.Ketchaku.KaiwaAto
+	return next
+end
+
+-- 会話の台詞を、出す時刻（決着からの秒）とともに順に並べる。打ち切りの秒数（kaiwaSeconds）より後に始まる台詞は入れない
+function Ketchaku.kaiwaSerifuOf(plan: Plan): { EventScenes.Scheduled }
+	local scene = EventScenes.get(plan.kaiwa)
+	local result: { EventScenes.Scheduled } = {}
+	if not scene then
+		return result
+	end
+	local mae = plan.kaiwaMae or 0
+	local seconds = plan.kaiwaSeconds or 0
+	for _, item in EventScenes.schedule(scene, plan.kaiwaJoken) do
+		if item.step.kind == "Serifu" and item.at < seconds then
+			table.insert(result, { step = item.step, at = mae + item.at })
+		end
+	end
+	return result
+end
+
+-- 決着からリザルトまでの出来事の順。締め台詞は KetchakuService が SerifuDelay 秒の後に出す
+function Ketchaku.junjoOf(plan: Plan): { Dekigoto }
+	local result: { Dekigoto } = {}
+	if plan.serifu then
+		table.insert(
+			result,
+			{ at = Config.Ketchaku.SerifuDelay, nani = "Serifu", id = plan.serifu, speaker = plan.speaker }
+		)
+	end
+	for _, item in Ketchaku.kaiwaSerifuOf(plan) do
+		table.insert(result, { at = item.at, nani = "Kaiwa", id = item.step.id, speaker = item.step.speaker })
+	end
+	table.insert(result, { at = plan.serifuSeconds, nani = "Obi", id = plan.title })
+	table.insert(result, { at = Ketchaku.totalOf(plan), nani = "Result" })
+	return result
 end
 
 -- 首領の撃破の決着（どちらの軍の首領でも）

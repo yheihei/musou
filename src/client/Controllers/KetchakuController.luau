@@ -3,7 +3,11 @@
 -- 画面の中央へ勝敗の帯を出してジングルを鳴らす。PartyState のフェーズが Ketchaku を抜けたら帯を消し、ジングルを下げる。歩きと跳びはサーバーが止める。
 -- 進行はサーバーが時間で進めるので、音が鳴らなくても止まらない。締め台詞は戦闘中の台詞の枠（SerifuController）に出る。
 --
--- - 確かめる用に、ScreenGui（PlayerGui.Ketchaku）の Attribute に Title・Shown（帯を出した回数）、ジングルの読み込みを Jingle に書く
+-- - 勝利の会話のある演出（kaiwa。#184 の PM判断 2026-11-10 の 2）は、帯の前に、戦闘画面と通常のカメラのまま会話窓（Dialogue）へ台本の台詞を
+--   順に出す。カメラ・役者・黒帯・HUD には触らない。会話の間は kaiwaStarted・kaiwaStopped でスキップのボタン（SkipController）を出す。
+--   全員がスキップするとサーバーが tobashi 付きで送り直すので、会話を閉じて帯を出す
+-- - 確かめる用に、ScreenGui（PlayerGui.Ketchaku）の Attribute に Title・Shown（帯を出した回数）、ジングルの読み込みを Jingle に書く。
+--   Kiroku は今の演出で画面に出した順（会話の台本の ID と Obi を「ID@演出が届いてからの秒」で並べた文字列）
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
@@ -13,7 +17,9 @@ local TweenService = game:GetService("TweenService")
 
 local Bgm = require(ReplicatedStorage.Shared.Bgm)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
+local Dialogue = require(script.Parent.Parent.Dialogue)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
@@ -33,6 +39,70 @@ local jingles: { [boolean]: Sound } = {}
 -- 今の演出の番号。抜けた後に遅れて覚めた待ちが帯を出さないように使う
 local generation = 0
 local playing = false
+-- 今の会話の番号と、会話を流しているか。会話をやめたら番号を進め、遅れて覚めた待ちが台詞を出さないようにする
+local kaiwaBan = 0
+local kaiwaChu = false
+-- 今の演出が届いた時刻（os.clock）と、画面に出した順の記録
+local todoitaAt = 0
+local kiroku: { string } = {}
+
+local kaiwaStartedEvent = Instance.new("BindableEvent")
+-- 決着の演出の中の会話を流し始めたときに発火する
+KetchakuController.kaiwaStarted = kaiwaStartedEvent.Event
+local kaiwaStoppedEvent = Instance.new("BindableEvent")
+-- 決着の演出の中の会話を終えた（流しきった・全員がスキップした・演出を抜けた）ときに発火する
+KetchakuController.kaiwaStopped = kaiwaStoppedEvent.Event
+
+local function shirusu(id: string)
+	table.insert(kiroku, string.format("%s@%.1f", id, os.clock() - todoitaAt))
+	gui:SetAttribute("Kiroku", table.concat(kiroku, ","))
+end
+
+-- 会話をやめて会話窓を閉じる。流していなければ何もしない
+local function stopKaiwa()
+	if not kaiwaChu then
+		return
+	end
+	kaiwaChu = false
+	kaiwaBan += 1
+	Dialogue.close()
+	kaiwaStoppedEvent:Fire()
+end
+
+-- 会話の台詞を、演出が届いてからの時刻どおりに会話窓へ出す。流しきったら会話窓を閉じる
+local function startKaiwa(enshutsu: RemoteSchema.KetchakuEnshutsu)
+	local plan: any = enshutsu
+	local serifu = Ketchaku.kaiwaSerifuOf(plan)
+	if #serifu == 0 then
+		return
+	end
+	kaiwaBan += 1
+	local ban = kaiwaBan
+	kaiwaChu = true
+	kaiwaStartedEvent:Fire()
+	local startedAt = todoitaAt
+	task.spawn(function()
+		for _, item in serifu do
+			local delay = startedAt + item.at - os.clock()
+			if delay > 0 then
+				task.wait(delay)
+			end
+			if ban ~= kaiwaBan then
+				return
+			end
+			local step = item.step
+			shirusu(step.id or "Kaiwa")
+			task.spawn(Dialogue.say, step.speaker :: string, step.hyojo or "Tsujo", step.text :: string)
+		end
+		local nokori = startedAt + (enshutsu.kaiwaMae or 0) + (enshutsu.kaiwaSeconds or 0) - os.clock()
+		if nokori > 0 then
+			task.wait(nokori)
+		end
+		if ban == kaiwaBan then
+			stopKaiwa()
+		end
+	end)
+end
 
 local function fadeOut(sound: Sound)
 	if not sound.Playing then
@@ -60,6 +130,7 @@ local function showTitle(enshutsu: RemoteSchema.KetchakuEnshutsu)
 		{ Scale = 1 }
 	):Play()
 	gui:SetAttribute("Title", enshutsu.title)
+	shirusu("Obi")
 	gui:SetAttribute("Shown", (gui:GetAttribute("Shown") :: number? or 0) + 1)
 	local jingle = jingles[enshutsu.victory]
 	jingle.Volume = Config.Ketchaku.JingleVolume
@@ -73,6 +144,7 @@ local function finish()
 	end
 	playing = false
 	generation += 1
+	stopKaiwa()
 	obi.Visible = false
 	for _, jingle in jingles do
 		fadeOut(jingle)
@@ -88,8 +160,20 @@ local function onEnshutsu(value: unknown)
 	generation += 1
 	local run = generation
 	playing = true
+	stopKaiwa()
+	todoitaAt = os.clock()
+	if enshutsu.tobashi then
+		table.insert(kiroku, "Tobashi")
+	else
+		kiroku = {}
+	end
+	gui:SetAttribute("Kiroku", table.concat(kiroku, ","))
+	if enshutsu.kaiwa then
+		startKaiwa(enshutsu)
+	end
 	task.delay(enshutsu.serifuSeconds, function()
 		if run == generation then
+			stopKaiwa()
 			showTitle(enshutsu)
 		end
 	end)

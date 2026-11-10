@@ -12,6 +12,9 @@
 --   スキップの集計は ReplicatedStorage.Shared.SkipVote が持ち、シーンを流し始めたとき、スキップを受けるたび、
 --   人が抜けるたびに SkipCount を送る。
 --   流すシーンが無いか定義に無ければ、すぐ次のフェーズへ進める（敗北のシーンが無ければリザルトへ直行する）
+-- - 勝利の会話のあるステージ（Stages.luau の kachiKaiwa）の勝利は、決着の演出の中で会話を流す（計画は Ketchaku.luau。#126）。
+--   フェーズは Ketchaku のままで、会話の間は同じスキップの集計（SkipCount・SkipEventScene）を使う。見ている全員が押したら
+--   kaiwaTobashi を発火し、会話を飛ばした計画（Ketchaku.tobashiOf）の秒数でリザルトへ進め直す。押さなくても計画の秒数で進む
 -- - 戦闘のフェーズには制限時間（Config.luau の Stage 節）があり、終了予定の時刻（workspace:GetServerTimeNow の時刻）を
 --   workspace の Attribute の BattleDeadline に置いてクライアントへ複製する。過ぎたら時間切れで負けにする
 -- - 出撃すると、出撃するメンバーの撃破数と奥義ゲージを出撃したときの値に戻す
@@ -90,6 +93,9 @@ type Session = {
 	scene: SceneRun?,
 	-- 決着したときに作った StageResult。終了のイベントシーンの後に送る
 	result: RemoteSchema.StageResult?,
+	-- 今の決着の演出の計画と、リザルトへ進める待ちの番号（会話を飛ばして待ちを掛け直したら、前の待ちは何もしない）
+	plan: Ketchaku.Plan?,
+	ketchakuBan: number,
 	-- 人数による調整に使う人数
 	partySize: number,
 }
@@ -122,6 +128,8 @@ local skipCountRemote: RemoteEvent
 
 -- PlayEventScene に添える役者とカメラの位置を作る関数（EventSceneService が登録する）
 local sceneSettingProvider: ((stageId: string, sceneId: string, members: { Player }) -> any)? = nil
+-- 会話の差し込みを決める条件を作る関数（EventSceneService が登録する）
+local jokenProvider: ((members: { Player }) -> EventScenes.Joken)? = nil
 
 local phaseChangedEvent = Instance.new("BindableEvent")
 -- フェーズが変わったときに、新しいフェーズ（StagePhase.Phase）で発火する
@@ -136,6 +144,9 @@ StageService.finished = finishedEvent.Event
 local ketchakuEvent = Instance.new("BindableEvent")
 -- 勝敗が決まった瞬間に、決着の演出の計画（Ketchaku.Plan）と StageResult で発火する。フェーズは Ketchaku で、戦闘の判定と AI は止まっている
 StageService.ketchaku = ketchakuEvent.Event
+local kaiwaTobashiEvent = Instance.new("BindableEvent")
+-- 決着の演出の中の会話を、見ている全員がスキップしたときに、会話を飛ばした計画（Ketchaku.tobashiOf）で発火する
+StageService.kaiwaTobashi = kaiwaTobashiEvent.Event
 
 function StageService.getPhase(): StagePhase.Phase
 	return phase
@@ -145,6 +156,11 @@ end
 -- 出撃して残っているメンバー（出撃した順）を受け取る
 function StageService.setSceneSettingProvider(provider: (stageId: string, sceneId: string, members: { Player }) -> any)
 	sceneSettingProvider = provider
+end
+
+-- 決着の演出の中の会話の差し込みを決める条件を作る関数を登録する。関数は出撃して残っているメンバーを受け取る
+function StageService.setJokenProvider(provider: (members: { Player }) -> EventScenes.Joken)
+	jokenProvider = provider
 end
 
 -- 出撃しているステージ。ロビーでは nil
@@ -268,12 +284,37 @@ local function afterScene(current: Session)
 	end
 end
 
--- イベントシーンのフェーズを終えて次のフェーズへ進める。シーンを流していなければ何もしない
+-- 決着の演出を終える処理（下で定義する）
+local endKetchaku: (current: Session) -> ()
+
+-- 決着の演出からリザルトへ進める待ちを掛ける。掛け直したら前の待ちは何もしない
+local function machiKetchaku(current: Session, seconds: number)
+	current.ketchakuBan += 1
+	local ban = current.ketchakuBan
+	task.delay(seconds, function()
+		if current.ketchakuBan == ban then
+			endKetchaku(current)
+		end
+	end)
+end
+
+-- イベントシーンのフェーズを終えて次のフェーズへ進める。シーンを流していなければ何もしない。
+-- 決着の演出の中の会話なら、会話を飛ばして勝敗の表示へ進める（フェーズは変えない）
 local function endScene(current: Session)
 	if session ~= current or not current.scene then
 		return
 	end
 	current.scene = nil
+	if phase == "Ketchaku" then
+		local plan = current.plan
+		if plan and plan.kaiwa then
+			local next = Ketchaku.tobashiOf(plan)
+			current.plan = next
+			kaiwaTobashiEvent:Fire(next)
+			machiKetchaku(current, Ketchaku.totalOf(next))
+		end
+		return
+	end
 	if transition("SceneEnd") then
 		afterScene(current)
 	end
@@ -452,6 +493,8 @@ function StageService.shutsugeki(player: Player, stageOverride: string?, startSc
 		deadline = nil,
 		scene = nil,
 		result = nil,
+		plan = nil,
+		ketchakuBan = 0,
 		partySize = partySizeOverride or #members,
 	}
 	session = current
@@ -514,11 +557,13 @@ local function recordClear(
 end
 
 -- 決着の演出を終え、片付け（finished）と終了のイベントシーンへ進める。途中で全員が抜けて session が変わったら何もしない
-local function endKetchaku(current: Session)
+function endKetchaku(current: Session)
 	local result = current.result
 	if session ~= current or phase ~= "Ketchaku" or not result then
 		return
 	end
+	-- 決着の演出の中の会話のスキップの集計は、ここで終える
+	current.scene = nil
 	transition("KetchakuEnd")
 	finishedEvent:Fire(result)
 	local stage = Stages.get(current.stageId) :: Stages.Stage
@@ -577,9 +622,27 @@ function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason
 	current.result = result
 	transition("Finish")
 	local stage = Stages.get(current.stageId) :: Stages.Stage
-	local plan = Ketchaku.planOf(stage, victory, reason, soloCharacterOf(members))
+	local provider = jokenProvider
+	local plan =
+		Ketchaku.planOf(stage, victory, reason, soloCharacterOf(members), if provider then provider(members) else nil)
+	current.plan = plan
 	ketchakuEvent:Fire(plan, result)
-	task.delay(Ketchaku.totalOf(plan), endKetchaku, current)
+	if plan.kaiwa then
+		-- 会話の間は、イベントシーンと同じスキップの集計を使う。勝敗の表示が出たら集計を終える
+		local run: SceneRun = {
+			id = plan.kaiwa,
+			vote = SkipVote.new(memberIds()),
+			endsAt = os.clock() + plan.serifuSeconds,
+		}
+		current.scene = run
+		sendSkipCount(run)
+		task.delay(plan.serifuSeconds, function()
+			if current.scene == run then
+				current.scene = nil
+			end
+		end)
+	end
+	machiKetchaku(current, Ketchaku.totalOf(plan))
 	return true
 end
 
@@ -777,6 +840,12 @@ local function registerDebugCommands()
 				end
 				table.sort(ids)
 				error(`シーン ID は {table.concat(ids, "、")} のどれか（{tostring(sceneId)}）`, 0)
+			end
+			if (EventScenes.get(sceneId) :: EventScenes.EventScene).senjo then
+				error(
+					`{sceneId} は決着の演出の中で戦闘画面のまま流す会話なので、戦闘のフェーズで Finish victory で流す`,
+					0
+				)
 			end
 			local id = if stageId ~= nil then stageId else "Test"
 			if not RemoteSchema.isId(id) then

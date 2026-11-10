@@ -15,6 +15,9 @@ export type EventScenes = {
 	start: string?,
 	-- 勝利時の終了のイベントシーン
 	victory: string?,
+	-- 勝利の決着の演出の中で、勝敗の表示の前に戦闘画面のまま流す会話（EventScenes.luau の senjo のシーン。#126）。
+	-- 流す秒数と順序は Ketchaku.luau が決める
+	kachiKaiwa: string?,
 	-- 敗北時のイベントシーン。無ければリザルトへ直行する
 	defeat: string?,
 	-- 敗北時のイベントシーンを流す勝敗の理由。省くとどの敗北でも流す（台本に書かれた敗北だけ流すステージ用。#184）
@@ -77,10 +80,12 @@ export type Stage = {
 local Stages = {}
 
 -- 伊賀第1ステージのイベントシーン（#184。本人のシナリオ。台本は docs/story/iga-1.md）。敗北のシーンは台本にある味方本陣の陥落と
--- ハヤテの撃破だけ流し、ソロで倒れた・兵力0・時間切れはリザルトへ直行する（決着の締め台詞は Ketchaku.luau）
+-- ハヤテの撃破だけ流し、ソロで倒れた・兵力0・時間切れはリザルトへ直行する（決着の締め台詞は Ketchaku.luau）。
+-- 勝利の会話（台本の E 行）は別のシーンへ切り替えず、決着の演出の中で「伊賀軍勝利！」の前に戦闘画面のまま流す
+-- （#184 の PM判断 2026-11-10 の 2）
 local IGA1_SCENES: EventScenes = {
 	start = "Iga1Start",
-	victory = "Iga1Victory",
+	kachiKaiwa = "Iga1Victory",
 	defeat = "Iga1Defeat",
 	defeatRiyu = { MikatagunHonjinKanraku = true, MikatagunShuryoGekiha = true },
 }

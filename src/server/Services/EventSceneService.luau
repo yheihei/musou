@@ -240,6 +240,15 @@ local function sceneFolderOf(stage: Stages.Stage, sceneId: string): Instance?
 	return nil
 end
 
+-- 流す手順を決める条件（差し込みとアウンの生死の分岐。#184）。members は出撃して残っているメンバー
+local function jokenOf(members: { Player }): EventScenes.Joken
+	local sortied: { [string]: boolean } = {}
+	for _, member in members do
+		sortied[PlayerService.getCharacterId(member)] = true
+	end
+	return { sortied = sortied, taijo = TochakuService.taijoOf() }
+end
+
 -- PlayEventScene に添える中身を作る。members は出撃して残っているメンバー（出撃した順）
 local function settingFor(stageId: string, sceneId: string, members: { Player }): Setting?
 	local stage = Stages.get(stageId)
@@ -256,12 +265,7 @@ local function settingFor(stageId: string, sceneId: string, members: { Player })
 	end
 	local base = chiten[1] or CFrame.new()
 	local where = `区画 {stage.kukaku} のイベントシーン {sceneId} に`
-	-- 流す手順を決める条件（差し込みとアウンの生死の分岐。#184）
-	local sortied: { [string]: boolean } = {}
-	for _, member in members do
-		sortied[PlayerService.getCharacterId(member)] = true
-	end
-	local joken: EventScenes.Joken = { sortied = sortied, taijo = TochakuService.taijoOf() }
+	local joken = jokenOf(members)
 
 	local characters: { [string]: string } = {}
 	local npcIndex = 0
@@ -359,6 +363,7 @@ function EventSceneService.start()
 
 	registerDebugCommands()
 	StageService.setSceneSettingProvider(settingFor)
+	StageService.setJokenProvider(jokenOf)
 	-- 骨の体を組み終えたら、その役者の雛形を骨の体に替える
 	KaradaService.assembled:Connect(useBoneBody)
 	-- 雛形は作るのに時間がかかるので、起動時に全キャラクターの分を作っておく

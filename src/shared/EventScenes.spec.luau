@@ -253,12 +253,36 @@ test(
 	function()
 		local scenes = (Stages.get("Iga1") :: Stages.Stage).eventScenes
 		expect(StagePhase.sceneIdFor(scenes, "StartScene")).toBe("Iga1Start")
-		expect(StagePhase.sceneIdFor(scenes, "EndScene", true, "TekigunHonjinSeiatsu")).toBe("Iga1Victory")
-		expect(StagePhase.sceneIdFor(scenes, "EndScene", true, "TekigunShuryoGekiha")).toBe("Iga1Victory")
+		-- 勝利の会話は決着の演出の中で流すので、終了のイベントシーンは流さない（#184 の PM判断 2026-11-10 の 2）
+		expect(StagePhase.sceneIdFor(scenes, "EndScene", true, "TekigunHonjinSeiatsu")).toBe(nil)
+		expect(StagePhase.sceneIdFor(scenes, "EndScene", true, "TekigunShuryoGekiha")).toBe(nil)
+		expect(scenes.kachiKaiwa).toBe("Iga1Victory")
 		expect(StagePhase.sceneIdFor(scenes, "EndScene", false, "MikatagunHonjinKanraku")).toBe("Iga1Defeat")
 		expect(StagePhase.sceneIdFor(scenes, "EndScene", false, "MikatagunShuryoGekiha")).toBe("Iga1Defeat")
 		expect(StagePhase.sceneIdFor(scenes, "EndScene", false, "SoloShibo")).toBe(nil)
 		expect(StagePhase.sceneIdFor(scenes, "EndScene", false, "TimeUp")).toBe(nil)
 		expect(StagePhase.sceneIdFor(scenes, "EndScene", false, "HeiryokuZero")).toBe(nil)
+	end
+)
+
+test(
+	"戦闘画面のまま流す会話は台詞と待ちだけで、話者はキャラクター ID（決着の演出の中で流す。#126）",
+	function()
+		local scene = EventScenes.get("Iga1Victory") :: EventScenes.EventScene
+		expect(scene.senjo).toBe(true)
+		expect(EventScenes.check(scene)).toEqual({})
+		expect(EventScenes.yakushaOf(scene, { sortied = { Jin = true }, taijo = {} })).toEqual({})
+		expect(EventScenes.shotsOf(scene)).toEqual({})
+		-- 冒頭はアトザのやられ・退却の一言で、1 回だけ
+		expect(serifuIdsOf(scene)).toEqual({ "E01", "E02", "E03", "E08" })
+		local warui: EventScenes.EventScene = {
+			id = "Warui",
+			senjo = true,
+			steps = {
+				{ kind = "Camera", shot = "Zenkei" },
+				{ kind = "Serifu", speaker = "Player1", hyojo = "Tsujo", text = "あ" },
+			},
+		}
+		expect(#EventScenes.check(warui)).toBe(2)
 	end
 )

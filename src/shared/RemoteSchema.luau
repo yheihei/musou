@@ -198,6 +198,14 @@ export type KetchakuEnshutsu = {
 	sub: string?,
 	serifuSeconds: number,
 	yoinSeconds: number,
+	-- 勝敗の表示の前に戦闘画面のまま流す会話（EventScenes.luau のシーン ID）と、流す手順を決める条件（EventScenes.Joken）、
+	-- 届いてから最初の手順までの秒数と、会話を流す秒数。無ければ流さない
+	kaiwa: string?,
+	kaiwaJoken: { sortied: { [string]: boolean }, taijo: { [string]: boolean } }?,
+	kaiwaMae: number?,
+	kaiwaSeconds: number?,
+	-- 会話を全員がスキップして送り直したものか（景色の朝日は最初の 1 回だけ進め始める）
+	tobashi: boolean?,
 }
 
 -- ReplicatedStorage.Remotes に宣言する RemoteEvent の名前（Action は Actions.luau が扱う）

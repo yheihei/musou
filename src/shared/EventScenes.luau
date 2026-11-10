@@ -70,6 +70,8 @@ export type EventScene = {
 	duration: number?,
 	-- 試験用のシーンか
 	shiken: boolean?,
+	-- 戦闘画面のまま会話窓だけで流す会話か（決着の演出の中で流す。カメラと役者の手順は持てない。#126）
+	senjo: boolean?,
 	-- 台本。無ければ何も映さず、長さだけ流す
 	steps: { Step }?,
 	-- 目印の無いショットを映す拠点（ショットの名前から拠点 ID を引く）
@@ -161,16 +163,13 @@ local definitions: { [string]: EventScene } = {
 			},
 		},
 	},
-	-- 伊賀第1ステージの勝利（敵本陣の陥落かアトザの撃破。#184。台本の E 行）
+	-- 伊賀第1ステージの勝利（敵本陣の陥落かアトザの撃破。#184。台本の E 行）。決着の演出の中で、勝敗の表示の前に戦闘画面と
+	-- 通常のカメラのまま会話窓で流す（#184 の PM判断 2026-11-10 の 2。Stages.luau の kachiKaiwa と Ketchaku.luau）。
+	-- E01 がアトザのやられ・退却の一言で、冒頭に 1 回だけ出る
 	Iga1Victory = {
 		id = "Iga1Victory",
-		shotBasho = { Honjin = "FumaHonjin" },
-		yakushaBasho = { Atoza = "FumaHonjin", Hayate = "FumaHonjin" },
+		senjo = true,
 		steps = {
-			{ kind = "Camera", shot = "Honjin" },
-			{ kind = "Appear", yakusha = "Atoza" },
-			{ kind = "Appear", yakusha = "Hayate" },
-			{ kind = "Narukami", yakusha = "Hayate", dousa = "Tomaru" },
 			{
 				kind = "Serifu",
 				id = "E01",
@@ -231,8 +230,6 @@ local definitions: { [string]: EventScene } = {
 				hyojo = "Tsujo",
 				text = "奪った者は別にいる。ナルカミ、飛べ",
 			},
-			{ kind = "Narukami", yakusha = "Hayate", dousa = "Tobitatsu" },
-			{ kind = "Wait", time = 2.5 },
 		},
 	},
 	-- 伊賀第1ステージの敗北（味方本陣の陥落かハヤテの撃破。#184。台本の L 行）。アウンの生死で次の言葉が分かれる
@@ -438,6 +435,15 @@ function EventScenes.check(scene: EventScene): { string }
 	local appeared: { [string]: boolean } = {}
 	for index, step in scene.steps or {} do
 		local where = `{scene.id} の {index} 番目の {step.kind}`
+		if scene.senjo and step.kind ~= "Serifu" and step.kind ~= "Wait" then
+			table.insert(problems, `{where} は戦闘画面のまま流す会話に置けない`)
+		end
+		if scene.senjo and step.speaker and EventScenes.playerIndexOf(step.speaker) then
+			table.insert(
+				problems,
+				`{where} の話者は、戦闘画面のまま流す会話ではキャラクター ID で書く`
+			)
+		end
 		if not table.find(EventScenes.stepKinds, step.kind) then
 			table.insert(problems, `{where} は手順の種類に無い`)
 		elseif step.kind == "Camera" then

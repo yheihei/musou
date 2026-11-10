@@ -1,9 +1,11 @@
 --!strict
 local Config = require("./Config")
+local EventScenes = require("./EventScenes")
 local KaoGraphic = require("./KaoGraphic")
 local Ketchaku = require("./Ketchaku")
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
+local Shohai = require("./Shohai")
 local Stages = require("./Stages")
 local testkit = require("@testkit")
 
@@ -19,19 +21,110 @@ test("勝利は自軍の名前で、添え書きなし", function()
 end)
 
 test(
-	"台本の終了のイベントシーンで語る決着には締め台詞を出さず、短い間だけ置く（#184）",
+	"台本の終了のイベントシーンで語る敗北には締め台詞を出さず、短い間だけ置く（#184）",
 	function()
-		for _, reason in
-			{ "TekigunShuryoGekiha", "TekigunHonjinSeiatsu", "MikatagunHonjinKanraku", "MikatagunShuryoGekiha" }
-		do
-			local victory = reason == "TekigunShuryoGekiha" or reason == "TekigunHonjinSeiatsu"
-			local plan = Ketchaku.planOf(iga1, victory, reason :: RemoteSchema.ResultReason)
+		for _, reason in { "MikatagunHonjinKanraku", "MikatagunShuryoGekiha" } do
+			local plan = Ketchaku.planOf(iga1, false, reason :: RemoteSchema.ResultReason)
 			expect(plan.serifu).toBe(nil)
 			expect(plan.speaker).toBe(nil)
+			expect(plan.kaiwa).toBe(nil)
 			expect(plan.serifuSeconds).toBe(Config.Ketchaku.NoSerifuSeconds)
 		end
 	end
 )
+
+local function idsOf(junjo: { Ketchaku.Dekigoto }): { string }
+	local ids = {}
+	for _, dekigoto in junjo do
+		table.insert(ids, if dekigoto.nani == "Kaiwa" then dekigoto.id :: string else dekigoto.nani)
+	end
+	return ids
+end
+
+test(
+	"伊賀1の勝利は、本陣の制圧も首領の撃破も、アトザの一言 → 会話 → 勝敗の表示 → リザルトの順（#184 の PM判断 2026-11-10 の 2）",
+	function()
+		for _, reason in { "TekigunHonjinSeiatsu", "TekigunShuryoGekiha" } do
+			local joken = { sortied = { Jin = true, KanaOni = true }, taijo = {} }
+			local plan = Ketchaku.planOf(iga1, true, reason :: RemoteSchema.ResultReason, nil, joken)
+			expect(plan.kaiwa).toBe("Iga1Victory")
+			-- 締め台詞は出さない（アトザの一言 E01 と重ねない）
+			expect(plan.serifu).toBe(nil)
+			expect(plan.title).toBe("伊賀軍勝利！")
+			local junjo = Ketchaku.junjoOf(plan)
+			expect(idsOf(junjo)).toEqual({ "E01", "E02", "E03", "E04", "E07", "E08", "Obi", "Result" })
+			expect(junjo[1].speaker).toBe("Atoza")
+			expect(junjo[1].at).toBe(Config.Ketchaku.KaiwaMae)
+			for index = 2, #junjo do
+				expect(junjo[index].at > junjo[index - 1].at).toBe(true)
+			end
+			-- 最後の台詞を読み終えてから勝敗の表示を出す
+			local scene = EventScenes.get("Iga1Victory") :: EventScenes.EventScene
+			local owari = Config.Ketchaku.KaiwaMae + EventScenes.lengthOf(scene, joken)
+			expect(plan.serifuSeconds).toBe(owari + Config.Ketchaku.KaiwaAto)
+			expect(Ketchaku.totalOf(plan)).toBe(plan.serifuSeconds + Config.Ketchaku.YoinSeconds)
+		end
+	end
+)
+
+test(
+	"勝利の会話の差し込みは、出撃しているキャラクターの分だけ流し、その分だけ長くなる",
+	function()
+		local solo =
+			Ketchaku.planOf(iga1, true, "TekigunShuryoGekiha", nil, { sortied = { Torika = true }, taijo = {} })
+		expect(idsOf(Ketchaku.junjoOf(solo))).toEqual({ "E01", "E02", "E03", "E05", "E08", "Obi", "Result" })
+		local nashi = Ketchaku.planOf(iga1, true, "TekigunShuryoGekiha")
+		expect(idsOf(Ketchaku.junjoOf(nashi))).toEqual({ "E01", "E02", "E03", "E08", "Obi", "Result" })
+		expect(solo.serifuSeconds > nashi.serifuSeconds).toBe(true)
+	end
+)
+
+test(
+	"勝利の会話は 4 人が別のキャラクターで出ても上限の秒数に収まり、上限で打ち切る",
+	function()
+		local zenin = { sortied = { Jin = true, Torika = true, Sekishusai = true, KanaOni = true }, taijo = {} }
+		local scene = EventScenes.get("Iga1Victory") :: EventScenes.EventScene
+		expect(EventScenes.durationOf(scene, zenin) <= Config.Ketchaku.KaiwaMax).toBe(true)
+		local nagai: EventScenes.EventScene = { id = "Nagai", senjo = true, duration = Config.Ketchaku.KaiwaMax + 30 }
+		expect(Ketchaku.kaiwaSecondsOf(nagai)).toBe(Config.Ketchaku.KaiwaMax)
+		local plan = Ketchaku.planOf(iga1, true, "TekigunShuryoGekiha", nil, zenin)
+		expect(
+			Ketchaku.totalOf(plan)
+				<= Config.Ketchaku.KaiwaMae
+					+ Config.Ketchaku.KaiwaMax
+					+ Config.Ketchaku.KaiwaAto
+					+ Config.Ketchaku.YoinSeconds
+		).toBe(true)
+	end
+)
+
+test(
+	"全員がスキップしたら会話をやめ、短い間の後に勝敗の表示を 1 回出して同じ余韻でリザルトへ進む",
+	function()
+		local plan = Ketchaku.planOf(iga1, true, "TekigunHonjinSeiatsu", nil, { sortied = { Jin = true }, taijo = {} })
+		local tobashi = Ketchaku.tobashiOf(plan)
+		expect(tobashi.kaiwa).toBe(nil)
+		expect(tobashi.title).toBe(plan.title)
+		expect(tobashi.serifuSeconds).toBe(Config.Ketchaku.KaiwaAto)
+		expect(tobashi.yoinSeconds).toBe(plan.yoinSeconds)
+		expect(idsOf(Ketchaku.junjoOf(tobashi))).toEqual({ "Obi", "Result" })
+		-- 元の計画は変えない
+		expect(plan.kaiwa).toBe("Iga1Victory")
+	end
+)
+
+test("勝利の会話の無いステージと敗北は、今までどおり会話を流さない", function()
+	local test_ = Stages.get("Test") :: any
+	local kachi = Ketchaku.planOf(test_, true, "TekigunShuryoGekiha", nil, { sortied = { Jin = true }, taijo = {} })
+	expect(kachi.kaiwa).toBe(nil)
+	expect(kachi.serifuSeconds).toBe(Config.Ketchaku.NoSerifuSeconds)
+	expect(Ketchaku.planOf(kari, true, "TekigunShuryoGekiha").kaiwa).toBe(nil)
+	for _, reason in Shohai.reasonsOf(false) do
+		expect(Ketchaku.planOf(iga1, false, reason).kaiwa).toBe(nil)
+	end
+	local make = Ketchaku.planOf(iga1, false, "TimeUp")
+	expect(idsOf(Ketchaku.junjoOf(make))).toEqual({ "Serifu", "Obi", "Result" })
+end)
 
 test("敗北は原因ごとの表示で、敵軍の勝利を添える", function()
 	local expected = {
