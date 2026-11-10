@@ -189,7 +189,8 @@ test("伊賀1のイベントシーンの台詞は、本人の台本の同じ ID 
 			end
 		end
 	end
-	expect(count).toBe(22)
+	-- 開始の S07〜S10 は戦闘の画面で出す（SenkyoSerifu.spec が同じ台本の行と照合する）
+	expect(count).toBe(18)
 end)
 
 local function serifuIdsOf(scene: EventScenes.EventScene, joken: EventScenes.Joken?): { string }
@@ -203,16 +204,29 @@ local function serifuIdsOf(scene: EventScenes.EventScene, joken: EventScenes.Jok
 end
 
 test("差し込みは、そのキャラクターが出撃しているときだけ流す（#184）", function()
-	local start = EventScenes.get("Iga1Start") :: EventScenes.EventScene
-	local nashi = serifuIdsOf(start, { sortied = {}, taijo = {} })
-	expect(table.find(nashi, "S07")).toBe(nil)
-	expect(table.find(nashi, "S11") ~= nil).toBe(true)
-	local jin = serifuIdsOf(start, { sortied = { Jin = true }, taijo = {} })
-	expect(table.find(jin, "S07") ~= nil).toBe(true)
-	expect(table.find(jin, "S10")).toBe(nil)
-	local kanaoni = serifuIdsOf(start, { sortied = { KanaOni = true }, taijo = {} })
-	expect(table.find(kanaoni, "S10") ~= nil).toBe(true)
+	local victory = EventScenes.get("Iga1Victory") :: EventScenes.EventScene
+	local nashi = serifuIdsOf(victory, { sortied = {}, taijo = {} })
+	expect(table.find(nashi, "E04")).toBe(nil)
+	expect(table.find(nashi, "E08") ~= nil).toBe(true)
+	local jin = serifuIdsOf(victory, { sortied = { Jin = true }, taijo = {} })
+	expect(table.find(jin, "E04") ~= nil).toBe(true)
+	expect(table.find(jin, "E07")).toBe(nil)
+	local kanaoni = serifuIdsOf(victory, { sortied = { KanaOni = true }, taijo = {} })
+	expect(table.find(kanaoni, "E07") ~= nil).toBe(true)
 end)
+
+test(
+	"開始のシーンはハヤテの S11 で終わり、出撃したキャラクターの S07〜S10 を中で流さない（#184 の PM判断（3））",
+	function()
+		local start = EventScenes.get("Iga1Start") :: EventScenes.EventScene
+		local zenin = { sortied = { Jin = true, Torika = true, Sekishusai = true, KanaOni = true }, taijo = {} }
+		local ids = serifuIdsOf(start, zenin)
+		expect(ids).toEqual({ "S01", "S02", "S03", "S04", "S05", "S06", "S11" })
+		-- 誰が出撃していても同じ台本で、長さも変わらない
+		expect(serifuIdsOf(start, { sortied = {}, taijo = {} })).toEqual(ids)
+		expect(EventScenes.durationOf(start, zenin)).toBe(EventScenes.durationOf(start))
+	end
+)
 
 test("敗北のシーンは、アウンの最終離脱で次の言葉が分かれる（#184）", function()
 	local defeat = EventScenes.get("Iga1Defeat") :: EventScenes.EventScene

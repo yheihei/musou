@@ -228,3 +228,125 @@ test(
 		end
 	end
 )
+
+test(
+	"戦闘中の台詞は 5.5 秒を起点に長い文ほど長く出し、上限で止める（#184 の PM判断（1））",
+	function()
+		local p = Config.Serifu
+		expect(Serifu.battleTime("参る！")).toBe(p.BattleTime)
+		expect(Serifu.battleTime(string.rep("あ", p.BattleKijunMoji))).toBe(p.BattleTime)
+		expect(Serifu.battleTime(string.rep("あ", p.BattleKijunMoji + 10))).toBeNear(
+			p.BattleTime + 10 * p.BattlePerChar
+		)
+		expect(Serifu.battleTime(Serifu.textOf("ShikenNagai") :: string)).toBe(p.BattleTimeMax)
+		expect(p.BattleTime).toBe(5.5)
+		expect(p.BattleTimeMax > p.BattleTime).toBe(true)
+		-- 伊賀1の台本の行は、どれも起点より短くならず上限を超えない
+		for id, text in Serifu.definitions do
+			local byo = Serifu.battleTime(text)
+			expect(byo >= p.BattleTime and byo <= p.BattleTimeMax).toBe(true)
+			expect(#id > 0).toBe(true)
+		end
+		-- 待っている台詞が BattleIsogiMachi 本以上なら、長い文でも BattleIsogiTime 秒で送る
+		local nagai = Serifu.textOf("ShikenNagai") :: string
+		expect(Serifu.battleTime(nagai, p.BattleIsogiMachi - 1)).toBe(p.BattleTimeMax)
+		expect(Serifu.battleTime(nagai, p.BattleIsogiMachi)).toBe(p.BattleIsogiTime)
+		expect(p.BattleIsogiTime <= p.BattleTime).toBe(true)
+		-- 一時退避の待ちは、一番長い1本より長く、起点の2本分より短い（TaihiSerifu の MachiMax の決まり）
+		expect(Config.TaihiSerifu.MachiMax > p.BattleTimeMax).toBe(true)
+		expect(Config.TaihiSerifu.MachiMax < p.BattleTime * 2).toBe(true)
+	end
+)
+
+test(
+	"見せておく時間は、延ばす前の値（Mae）に替えて比べられ、戻せる（窓口の SetSerifuJikan）",
+	function()
+		local text = Serifu.textOf("ShikenNagai") :: string
+		local ima = Serifu.lineTime(text)
+		expect(Serifu.kirikae("Mae")).toBe("Mae")
+		expect(Serifu.jikanOf()).toBe(Config.Serifu.Mae)
+		expect(Serifu.battleTime(text)).toBe(4)
+		expect(Serifu.battleTime("参る！")).toBe(4)
+		expect(Serifu.lineTime("参る！")).toBeNear(3 * Config.Serifu.CharInterval + 1.5 + 3 * 0.03)
+		expect(Serifu.lineTime(text) < ima).toBe(true)
+		-- Attribute が無い（nil）か、知らない名前なら今の値
+		expect(Serifu.kirikae(nil)).toBe("Ima")
+		expect(Serifu.jikanOf()).toBe(Config.Serifu :: any)
+		expect(Serifu.lineTime(text)).toBe(ima)
+		expect(Serifu.kirikae("Nowhere")).toBe("Ima")
+	end
+)
+
+-- SerifuController と同じ進み方（1本を battleTime 秒。出し始めるときの待ちの数を渡す）で、時刻 0 に届いた texts を順に出した
+-- ときの、各台詞の出し始めの秒と、全部を出し終える秒
+local function jikokuhyo(texts: { string }): ({ number }, number)
+	local queue: Serifu.BattleQueue<string> = Serifu.newBattleQueue()
+	local generation = Serifu.push(queue, texts[1]) :: number
+	local hajime = {}
+	local now = 0
+	local first = Serifu.nextOf(queue, generation) :: string
+	for index = 2, #texts do
+		Serifu.push(queue, texts[index])
+	end
+	local line: string? = first
+	while line do
+		table.insert(hajime, now)
+		now += Serifu.battleTime(line, #queue.items)
+		line = Serifu.nextOf(queue, generation)
+	end
+	return hajime, now
+end
+
+test(
+	"表示を延ばしても、重なった台詞の最後の1本が待つ秒は延ばす前の上限を大きく超えない（#184 の PM判断（1））",
+	function()
+		-- 伊賀1で一番重なる 8 本（門前→アウン最終離脱→討ち取り→アトザ到着。TaihiSerifu.spec の並び）
+		local ids = { "Iga1B41", "Iga1B12", "Uchitori", "Iga1B42", "Iga1B28", "Iga1B33", "Iga1B34", "Iga1B35" }
+		local texts = {}
+		for _, id in ids do
+			table.insert(texts, Serifu.textOf(id) :: string)
+		end
+		local hajime, owari = jikokuhyo(texts)
+		expect(#hajime).toBe(#ids)
+		Serifu.kirikae("Mae")
+		local maeHajime, maeOwari = jikokuhyo(texts)
+		Serifu.kirikae(nil)
+		-- 延ばす前は 1 本 4 秒で、最後の 1 本は 28 秒待って 32 秒で終わる
+		expect(maeHajime[#ids]).toBe(28)
+		expect(maeOwari).toBe(32)
+		-- 待ちが 3 本以上ある間（前の 5 本）は今までの 4 秒で送り、待ちが減った後ろの 3 本だけ延ばす
+		expect(hajime[6]).toBe(20)
+		expect(hajime[#ids] <= maeHajime[#ids] + 2 * (Config.Serifu.BattleTimeMax - 4)).toBe(true)
+		expect(owari <= maeOwari + 3 * (Config.Serifu.BattleTimeMax - 4)).toBe(true)
+		-- 1 本だけ・2 本だけなら、どれも起点の秒より短くしない
+		local _, hitori = jikokuhyo({ texts[1] })
+		expect(hitori >= Config.Serifu.BattleTime).toBe(true)
+		local _, futari = jikokuhyo({ texts[1], texts[2] })
+		expect(futari >= Config.Serifu.BattleTime * 2).toBe(true)
+	end
+)
+
+test(
+	"延ばした表示の途中で決着しても、出している1本と待っている台詞は決着の後へ残らない（#184 の PM判断（1））",
+	function()
+		local queue: Serifu.BattleQueue<string> = Serifu.newBattleQueue()
+		local nagai = Serifu.textOf("ShikenNagai") :: string
+		local generation = Serifu.push(queue, nagai) :: number
+		expect(Serifu.nextOf(queue, generation)).toBe(nagai)
+		-- 長い1本（上限の秒）を出している間に、到着の前の話と古い戦況が後ろに並ぶ
+		Serifu.push(queue, Serifu.textOf("Iga1B31") :: string)
+		Serifu.push(queue, Serifu.textOf("Iga1B41") :: string)
+		expect(Serifu.battleTime(nagai, #queue.items) > 4).toBe(true)
+		-- 表示の途中で決着（戦闘のフェーズを離れる）。SerifuController は leftBattle で discard し、枠を隠す
+		expect(Serifu.leftBattle("Battle", "EventScene")).toBe(true)
+		expect(Serifu.discard(queue)).toBe(2)
+		-- 延びた待ちから覚めた古い処理は、何も取り出せず、今の処理でもない（枠に触らない）
+		expect(Serifu.nextOf(queue, generation)).toBe(nil)
+		expect(Serifu.isCurrent(queue, generation)).toBe(false)
+		-- 決着の後に届いた台詞（締め台詞）は新しい処理で、古い台詞を挟まずに出る
+		local tsugi = Serifu.push(queue, "締め") :: number
+		expect(tsugi ~= generation).toBe(true)
+		expect(Serifu.nextOf(queue, tsugi)).toBe("締め")
+		expect(Serifu.nextOf(queue, tsugi)).toBe(nil)
+	end
+)

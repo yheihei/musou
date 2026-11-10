@@ -8,7 +8,9 @@
 -- - 話者の名前（speakerNameOf）は、話者が今の戦場の上忍か首領なら、上忍のデータの名前（名札・ミニマップの詳細と同じ
 --   「敵首領」「味方首領 ハヤテ」。#119 の PM判断 10/21 21:18）、それ以外はキャラクターの表示名。サーバーが決めて送る
 -- - 戦況に合わせて出す台詞（戦況の台詞）の、きっかけ・話者・表情は SenkyoSerifu.luau の表に台詞 ID で置く
--- - 送りの速さと表示時間は Config.luau の Serifu 節にある
+-- - 送りの速さと表示時間は Config.luau の Serifu 節にある。見せておく時間の値の組（Config.SerifuJikan）は、窓口の
+--   SetSerifuJikan が workspace の Attribute（JIKAN_ATTRIBUTE）に書いた名前で、延ばす前の値（Mae）に替えて読み比べられる
+--   （kirikae。サーバーは窓口が、クライアントは SerifuController が Attribute を読んで呼ぶ）
 
 local Characters = require("./Characters")
 local Config = require("./Config")
@@ -54,6 +56,13 @@ local definitions: { [string]: string } = {
 	ShikenGekihaTorika = "酉花が敵の上忍を初めて倒しました。",
 	ShikenGekihaSekishusai = "石舟斎が敵の上忍を初めて倒した。",
 	ShikenGekihaKanaOni = "金鬼が敵の上忍を初めて倒したぞ。",
+
+	-- 伊賀第1ステージの開始の、出撃したキャラクターの言葉（#184 の PM判断（3）。本人の台本の S07〜S10。開始のイベントシーンの
+	-- ハヤテの最後の行 S11 の後、戦闘の画面になってから出す。きっかけは SenkyoSerifu.luau の Iga1 の Kaishi）
+	Iga1S07 = "絵巻が動いたか。…嫌な風だ",
+	Iga1S08 = "言いがかりで里の花を踏むなら、毒でお返しします",
+	Iga1S09 = "覚えのない喧嘩か。得物を取り上げてから、話を聞こう",
+	Iga1S10 = "ぉぉぉ…！ こんな朝早くに起こすなんて、お肌に悪いじゃない",
 
 	-- 伊賀第1ステージの戦闘中の台詞（#184。本人の台本。docs/story/iga-1.md の同じ ID の行と SenkyoSerifu.spec で照合する）。
 	-- B12・B13 は倒れた本人の最終離脱（TaihiSerifu.luau）、ほかのきっかけは SenkyoSerifu.luau の Iga1
@@ -114,6 +123,29 @@ function Serifu.length(text: string): number
 	return utf8.len(text) or #text
 end
 
+-- 見せておく時間の値の組を替える名前を書く workspace の Attribute の名前（窓口の SetSerifuJikan が書く）
+Serifu.JIKAN_ATTRIBUTE = "SerifuJikan"
+-- 値の組の名前。Ima は Config.luau の Serifu 節の今の値、Mae は延ばす前の値（同じ節の Mae）
+Serifu.jikanNames = { "Ima", "Mae" }
+
+-- 今使っている値の組
+local jikan: Config.SerifuJikan = Config.Serifu
+
+-- 値の組を name（Attribute の値）のものに替え、替えた後の名前を返す。"Mae" のほか（nil を含む）は今の値
+function Serifu.kirikae(name: unknown): string
+	if name == "Mae" then
+		jikan = Config.Serifu.Mae
+		return "Mae"
+	end
+	jikan = Config.Serifu
+	return "Ima"
+end
+
+-- 今使っている値の組
+function Serifu.jikanOf(): Config.SerifuJikan
+	return jikan
+end
+
 -- 会話窓で、文を全部出し終えるまでの秒数
 function Serifu.typingTime(text: string): number
 	return Serifu.length(text) * Config.Serifu.CharInterval
@@ -121,7 +153,18 @@ end
 
 -- 会話窓で、文を出し始めてから次の台詞へ送るまでの秒数
 function Serifu.lineTime(text: string): number
-	return Serifu.typingTime(text) + Config.Serifu.HoldTime + Serifu.length(text) * Config.Serifu.HoldPerChar
+	return Serifu.typingTime(text) + jikan.HoldTime + Serifu.length(text) * jikan.HoldPerChar
+end
+
+-- 戦闘中の台詞を1本出しておく秒数。BattleKijunMoji 文字までは BattleTime、超えた1文字ごとに BattlePerChar を足して
+-- BattleTimeMax で止める。machi は出し始めるときに後ろで待っている台詞の数（省くと 0）で、BattleIsogiMachi 本以上なら
+-- 文の長さによらず BattleIsogiTime（延ばした分で古い戦況を後ろへ残さない）
+function Serifu.battleTime(text: string, machi: number?): number
+	if (machi or 0) >= jikan.BattleIsogiMachi then
+		return jikan.BattleIsogiTime
+	end
+	local nobi = math.max(Serifu.length(text) - jikan.BattleKijunMoji, 0) * jikan.BattlePerChar
+	return math.min(jikan.BattleTime + nobi, math.max(jikan.BattleTimeMax, jikan.BattleTime))
 end
 
 -- 戦闘中の台詞の順番待ちに台詞を足す。index を渡すとその位置へ入れ、省くと末尾へ足す（入れる位置は TaihiSerifu.ichi）。

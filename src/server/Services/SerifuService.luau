@@ -63,7 +63,28 @@ local function registerDebugCommands()
 			end
 			local jonin = JoninService.get(characterId)
 			local name = Serifu.speakerNameOf(characterId, if jonin then jonin.displayName else nil)
-			return `{characterId}（{name}）の台詞 {serifuId} を全員に出した`
+			local byo = Serifu.battleTime(Serifu.textOf(serifuId) :: string)
+			return `{characterId}（{name}）の台詞 {serifuId} を全員に出した（待ちが無ければ {byo} 秒）`
+		end
+	)
+	-- 会話窓と戦闘中の台詞を見せておく時間を、今の値と延ばす前の値で切り替えて読み比べる（#184 の PM判断（1）。workspace の
+	-- Attribute。クライアントは SerifuController が読む。値は Config.luau の Serifu 節と、その Mae）
+	DebugCommand.register(
+		"SetSerifuJikan",
+		`[{table.concat(Serifu.jikanNames, "|")}]`,
+		"会話窓と戦闘中の台詞を見せておく時間を、今の値（Ima）か延ばす前の値（Mae）にする。省くと今の値を返す",
+		function(name)
+			if name ~= nil then
+				if not table.find(Serifu.jikanNames, name) then
+					error(`Ima か Mae で指定する（{tostring(name)}）`, 0)
+				end
+				workspace:SetAttribute(Serifu.JIKAN_ATTRIBUTE, if name == "Mae" then "Mae" else nil)
+			end
+			local ima = Serifu.kirikae(workspace:GetAttribute(Serifu.JIKAN_ATTRIBUTE))
+			local j = Serifu.jikanOf()
+			return `{Serifu.JIKAN_ATTRIBUTE} は {ima}（会話窓は全文の後 {j.HoldTime} 秒 + 1字 {j.HoldPerChar} 秒。戦闘中は {j.BattleTime} 秒、`
+				.. `{j.BattleKijunMoji} 字を超えた1字 {j.BattlePerChar} 秒、上限 {j.BattleTimeMax} 秒、待ち {j.BattleIsogiMachi} 本以上は `
+				.. `{j.BattleIsogiTime} 秒。次の台詞と次のシーンから）`
 		end
 	)
 end

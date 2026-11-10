@@ -2,7 +2,7 @@
 -- 討ち取りの台詞の時刻表（#125 の PM判断 2026-11-05 22:59）。サーバーの JoninService.defeated → SenkyoSerifuService.onDefeated
 -- （Gekiha を次の順番へ送る）→ GundanService.onDefeated（帳簿・倒れた本人の台詞・撃破の知らせ・UchitoriService.kakutei・
 -- SenkyoSerifuService.uchitoriKakutei）→ 次の順番の Gekiha（SenkyoSerifu.pick・dasu）と同じ順で共有の判断を流し、クライアントの
--- SerifuController と同じ順番待ち（TaihiSerifu.ireru・tsugi。1本を BattleTime 秒）で、各台詞の開始と終了の秒を出す。
+-- SerifuController と同じ順番待ち（TaihiSerifu.ireru・tsugi。1本を IPPON 秒）で、各台詞の開始と終了の秒を出す。
 -- 秒はシミュレーション上の秒で、サーバーが送った時刻にそのまま届くとする（実機ではサーバーからクライアントへの片道の分だけ遅れる）
 
 local Config = require("./Config")
@@ -18,6 +18,10 @@ local testkit = require("@testkit")
 local test, expect = testkit.test, testkit.expect
 
 local MINE: Gun.Gun = "Mikatagun"
+-- この時刻表は順番と捨て方を確かめる。1本を出す秒と一時退避の待ちの秒は、場の値に固定する（文の長さと待ちの数で変わる
+-- 今の表示時間の式 Serifu.battleTime と、延ばした後に古い台詞が残らないことは Serifu.spec が確かめる。#184 の PM判断（1））
+local IPPON = 4
+local MACHI = 6
 -- 決着の締め台詞（ID は場の中だけの名前。決着の計画は #126）
 local SHIME = "KetchakuShime"
 
@@ -206,7 +210,7 @@ local function chokusetsu(ba: Ba, id: string)
 	expect((Gundan.get(ba.state, id) :: Gundan.Gundan).jotai).toBe("Totsugeki")
 end
 
--- クライアントの画面（SerifuController）。送った台詞が届いた順に ireru で入れ、1本を BattleTime 秒出しては tsugi で次を出す。
+-- クライアントの画面（SerifuController）。送った台詞が届いた順に ireru で入れ、1本を IPPON 秒出しては tsugi で次を出す。
 -- 決着の時刻に出している1本と順番待ちを捨てる。shime は決着の締め台詞（決着の後に届く）
 local function saisei(ba: Ba, shime: Okuri?): { Hyoji }
 	local todoku: { { okuri: Okuri, index: number } } = {}
@@ -233,9 +237,9 @@ local function saisei(ba: Ba, shime: Okuri?): { Hyoji }
 	local tsugiAt: number? = nil
 	local suteta = false
 	local function tsugi(now: number)
-		local line = TaihiSerifu.tsugi(queue, generation :: number, now)
+		local line = TaihiSerifu.tsugi(queue, generation :: number, now, MACHI)
 		if line then
-			local hyoji1 = { id = line.id, hajime = now, owari = now + Config.Serifu.BattleTime }
+			local hyoji1 = { id = line.id, hajime = now, owari = now + IPPON }
 			table.insert(hyoji, hyoji1)
 			current = hyoji1
 			tsugiAt = hyoji1.owari
@@ -310,10 +314,10 @@ test(
 	"場の前提: 1本 4 秒・討ち取りは知らせの 0.6 秒後・まとめは 4 秒・一時退避の待ちは 6 秒",
 	function()
 		-- 時刻表の期待の秒はこの値で書いている。値を変えたら期待も見直す
-		expect(Config.Serifu.BattleTime).toBe(4)
+		expect(IPPON).toBe(4)
 		expect(Config.Uchitori.SerifuDelay).toBe(0.6)
-		expect(Config.Uchitori.SerifuMatome).toBe(4)
-		expect(Config.TaihiSerifu.MachiMax).toBe(6)
+		expect(Config.Uchitori.SerifuMatome).toBe(5.5)
+		expect(MACHI).toBe(6)
 	end
 )
 
@@ -479,12 +483,12 @@ test(
 		-- 討ち取りの台詞が届いた後に決着した。締め台詞は決着から Ketchaku 節の SerifuDelay 秒後に届く
 		ba.ketchakuAt = 2
 		local shime = { at = 2 + Config.Ketchaku.SerifuDelay, speaker = "Atoza", id = SHIME, sento = false }
-		local shimeHyo = string.format("%s %.2f-%.2f", SHIME, shime.at, shime.at + Config.Serifu.BattleTime)
+		local shimeHyo = string.format("%s %.2f-%.2f", SHIME, shime.at, shime.at + IPPON)
 		expect(hyoOf(saisei(ba, shime))).toEqual({ "Iga1B12 0.00-2.00", shimeHyo })
 		-- 討ち取りの台詞を送る前に決着した（UchitoriService は戦闘のフェーズを出たら送らない）
 		ba.ketchakuAt = 0.3
 		shime.at = 0.3 + Config.Ketchaku.SerifuDelay
-		shimeHyo = string.format("%s %.2f-%.2f", SHIME, shime.at, shime.at + Config.Serifu.BattleTime)
+		shimeHyo = string.format("%s %.2f-%.2f", SHIME, shime.at, shime.at + IPPON)
 		expect(hyoOf(saisei(ba, shime))).toEqual({ "Iga1B12 0.00-0.30", shimeHyo })
 		expect(shiraseOf(ba)).toEqual({ "Teki1:Uchitori 0.00" })
 	end

@@ -150,38 +150,8 @@ local definitions: { [string]: EventScene } = {
 				hyojo = "Ikari",
 				text = "聞け、伊賀の者ども！ 風魔の絵巻を返しやがれ！",
 			},
-			{
-				kind = "Serifu",
-				id = "S07",
-				shutsugeki = "Jin",
-				speaker = "Jin",
-				hyojo = "Tsujo",
-				text = "絵巻が動いたか。…嫌な風だ",
-			},
-			{
-				kind = "Serifu",
-				id = "S08",
-				shutsugeki = "Torika",
-				speaker = "Torika",
-				hyojo = "Tsujo",
-				text = "言いがかりで里の花を踏むなら、毒でお返しします",
-			},
-			{
-				kind = "Serifu",
-				id = "S09",
-				shutsugeki = "Sekishusai",
-				speaker = "Sekishusai",
-				hyojo = "Tsujo",
-				text = "覚えのない喧嘩か。得物を取り上げてから、話を聞こう",
-			},
-			{
-				kind = "Serifu",
-				id = "S10",
-				shutsugeki = "KanaOni",
-				speaker = "KanaOni",
-				hyojo = "Ikari",
-				text = "ぉぉぉ…！ こんな朝早くに起こすなんて、お肌に悪いじゃない",
-			},
+			-- 出撃したキャラクターの言葉（台本の S07〜S10）は、ハヤテの最後の行 S11 の後、戦闘の画面になってから戦闘中の台詞で
+			-- 出す（#184 の PM判断（3）。SenkyoSerifu.luau の Iga1 の Kaishi。文は Serifu.luau の Iga1S07〜Iga1S10）
 			{
 				kind = "Serifu",
 				id = "S11",

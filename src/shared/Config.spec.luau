@@ -2754,9 +2754,24 @@ local SNAPSHOT = {
 	},
 	Serifu = {
 		CharInterval = 0.04,
-		HoldTime = 1.5,
-		HoldPerChar = 0.03,
-		BattleTime = 4,
+		HoldTime = 2.5,
+		HoldPerChar = 0.05,
+		BattleTime = 5.5,
+		BattleKijunMoji = 20,
+		BattlePerChar = 0.1,
+		BattleTimeMax = 8,
+		BattleIsogiMachi = 3,
+		BattleIsogiTime = 4,
+		Mae = {
+			HoldTime = 1.5,
+			HoldPerChar = 0.03,
+			BattleTime = 4,
+			BattleKijunMoji = 20,
+			BattlePerChar = 0,
+			BattleTimeMax = 4,
+			BattleIsogiMachi = 3,
+			BattleIsogiTime = 4,
+		},
 		BattleQueueMax = 8,
 	},
 	SenkyoSerifu = {
@@ -2766,7 +2781,7 @@ local SNAPSHOT = {
 		OshiMargin = 5,
 	},
 	TaihiSerifu = {
-		MachiMax = 6,
+		MachiMax = 8.5,
 	},
 	Sound = {
 		Volume = {
@@ -2805,7 +2820,7 @@ local SNAPSHOT = {
 	Uchitori = {
 		Oto = { Sound = "Guard", Speed = 1, Volume = 0.6 },
 		SerifuDelay = 0.6,
-		SerifuMatome = 4,
+		SerifuMatome = 5.5,
 	},
 	MusouOto = {
 		Id = 87007318225151,

@@ -3,11 +3,12 @@
 -- 顔グラフィックと名前と台詞を出す。名前はサーバーが送った名前（今の戦場の上忍と首領は名札と同じ「敵首領」。#119）を
 -- そのまま出し、届かなければキャラクターの表示名にする。入力を受け取らない表示だけなので、出している間も操作・カメラ・HUD はそのまま。
 -- 続けて届いた台詞は順番に出し、順番待ちの上限を超えたら古い台詞から捨てる（最終離脱と討ち取りの台詞は押し出さない）。
--- 1本を出しておく秒数と順番待ちの上限は Config.luau の Serifu 節、文は ReplicatedStorage.Shared.Serifu にある。
+-- 1本を出しておく秒数（Serifu.battleTime。長い文ほど長く、待ちが重なれば短く）と順番待ちの上限は Config.luau の Serifu 節、
+-- 文は ReplicatedStorage.Shared.Serifu にある。
 --
 -- - PartyState のフェーズが戦闘から変わったら（決着で終了のイベントシーンかリザルトへ、全員が抜けてロビーへ）、出している
 --   1本と順番待ちを捨てて枠を隠し、次の画面へ持ち越さない（#125 の PM判断 2026-10-29 朝。Serifu.leftBattle・discard）。
---   順番待ちの番号が進むので、捨てる前に始めた表示の処理が 4 秒の待ちから覚めても古い台詞を出し直さず、次の戦闘の台詞を
+--   順番待ちの番号が進むので、捨てる前に始めた表示の処理が表示の待ちから覚めても古い台詞を出し直さず、次の戦闘の台詞を
 --   出している枠も隠さない。タッチの配置が変わったときの出し直しも、捨てた台詞は出さない。会話窓（Dialogue）・リザルト・
 --   ロビーの画面には触らない。ロビー・イベントシーン・リザルトの間に届いた台詞（窓口の PlaySerifu）は、ふだんどおり出す
 -- - 確かめる用に、捨てて何かを隠したら ScreenGui（PlayerGui.BattleSerifu）の Attribute に、最後に捨てた台詞の数
@@ -16,7 +17,7 @@
 --   順番待ちを整理して入れ（同じ話者の待っている一時退避を外す・最終離脱を押し出さない）、tsugi で次の1本を取り出す（期限の
 --   過ぎた一時退避は出さない）。外した数の合計を Attribute の SeiriKazu に書く
 -- - 最終離脱と討ち取りの台詞は、待っている一般の台詞より前へ入れる（#125 の PM判断 2026-11-05 22:59。TaihiSerifu.ichi）。
---   出している1本は切らずに BattleTime 秒出す
+--   出している1本は切らずに最後まで出す
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、秘計の知らせと再出撃の保護の
 --   表示と同じ系統にそろえる（HUD 監査の 17）。話者の名前は会話窓と同じ色のまま
@@ -35,7 +36,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
 local Characters = require(ReplicatedStorage.Shared.Characters)
-local Config = require(ReplicatedStorage.Shared.Config)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -231,7 +231,7 @@ function SerifuController.start()
 			end
 			current = line
 			display(gui, line)
-			task.wait(Config.Serifu.BattleTime)
+			task.wait(Serifu.battleTime(line.text, #queue.items))
 		end
 		-- 待っている間に捨てられていたら、枠に触らない（捨てたときに隠した。次の台詞は新しい処理が出している）
 		if Serifu.isCurrent(queue, generation) then
@@ -273,6 +273,13 @@ function SerifuController.start()
 		place(gui)
 	end)
 	place(gui)
+
+	-- 見せておく時間の値の組（窓口の SetSerifuJikan が workspace の Attribute に書く。会話窓の時間も同じ Serifu が決める）
+	local function yomuJikan()
+		Serifu.kirikae(workspace:GetAttribute(Serifu.JIKAN_ATTRIBUTE))
+	end
+	workspace:GetAttributeChangedSignal(Serifu.JIKAN_ATTRIBUTE):Connect(yomuJikan)
+	yomuJikan()
 
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PlaySerifu") :: RemoteEvent
 	remote.OnClientEvent:Connect(function(speaker: unknown, hyojo: unknown, serifuId: unknown, speakerName: unknown)

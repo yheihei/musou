@@ -1586,12 +1586,22 @@ export type StageSection = {
 	SaishutsugekiAshibaExitMin: number,
 }
 
-export type SerifuSection = {
-	CharInterval: number,
+-- 会話窓と戦闘中の台詞を見せておく時間の値の組（Serifu.luau の lineTime・battleTime が使う）
+export type SerifuJikan = {
 	HoldTime: number,
 	HoldPerChar: number,
 	BattleTime: number,
+	BattleKijunMoji: number,
+	BattlePerChar: number,
+	BattleTimeMax: number,
+	BattleIsogiMachi: number,
+	BattleIsogiTime: number,
+}
+
+export type SerifuSection = SerifuJikan & {
+	CharInterval: number,
 	BattleQueueMax: number,
+	Mae: SerifuJikan,
 }
 
 export type KetchakuSection = {
@@ -6931,9 +6941,30 @@ local Config: Config = {
 	Serifu = {
 		-- 会話窓は全員が同じ進行で見るよう、ボタンでなく時間で送る
 		CharInterval = 0.04, -- 会話窓に1文字ずつ出す間隔（秒）
-		HoldTime = 1.5, -- 全部出し終えてから次の台詞へ送るまでの秒数
-		HoldPerChar = 0.03, -- 長い台詞ほど長く見せるため、1文字ごとに送るまでの秒数へ足す秒数
-		BattleTime = 4, -- 戦闘中の台詞を1本出しておく秒数
+		-- 見せておく時間は #184 の PM判断（1）の比較開始の仮の値（本人が短文と長文を通常の速さで読んで詰める）
+		HoldTime = 2.5, -- 全部出し終えてから次の台詞へ送るまでの秒数
+		HoldPerChar = 0.05, -- 長い台詞ほど長く見せるため、1文字ごとに送るまでの秒数へ足す秒数
+		-- 戦闘中の台詞を1本出しておく秒数（Serifu.battleTime）。BattleKijunMoji 文字までは BattleTime、超えた1文字ごとに
+		-- BattlePerChar を足し、BattleTimeMax で止める
+		BattleTime = 5.5,
+		BattleKijunMoji = 20,
+		BattlePerChar = 0.1,
+		BattleTimeMax = 8,
+		-- 出し始めるときに後ろで待っている台詞が BattleIsogiMachi 本以上なら、文の長さによらず BattleIsogiTime 秒で送る
+		-- （台詞が重なったときに、延ばした分だけ古い戦況が後ろへ残らないよう、今までの 4 秒の進みに戻す）
+		BattleIsogiMachi = 3,
+		BattleIsogiTime = 4,
+		-- 延ばす前の値（2026-11-10 まで。会話窓 1.5 + 0.03/字、戦闘中は一律 4 秒）。窓口の SetSerifuJikan Mae で読み比べる
+		Mae = {
+			HoldTime = 1.5,
+			HoldPerChar = 0.03,
+			BattleTime = 4,
+			BattleKijunMoji = 20,
+			BattlePerChar = 0,
+			BattleTimeMax = 4,
+			BattleIsogiMachi = 3,
+			BattleIsogiTime = 4,
+		},
 		BattleQueueMax = 8, -- 戦闘中の台詞の順番待ちの上限。超えたら古い台詞から捨てる（伊賀1で門前→アウン最終離脱→アトザ到着の台本の行が重なると 7 本続くので、一番古い行が落ちないよう 8。#184）
 	},
 
@@ -6958,8 +6989,9 @@ local Config: Config = {
 
 	-- 倒れた上忍本人の台詞（TaihiSerifu.luau。#125 の PM判断 2026-11-05 21:22）
 	TaihiSerifu = {
-		-- 一時退避の台詞が順番待ちで待てる秒数。過ぎたら出さない（1本の BattleTime 4 秒より長く 2 本分より短い仮の値。遊んで決めた値でない）
-		MachiMax = 6,
+		-- 一時退避の台詞が順番待ちで待てる秒数。過ぎたら出さない（一番長い1本の BattleTimeMax 8 秒より長く、BattleTime 5.5 秒の
+		-- 2 本分より短い仮の値。遊んで決めた値でない）
+		MachiMax = 8.5,
 	},
 
 	-- 区画の景色（Keshiki.luau。空・光・霧・色・漂う粒）。KeshikiController が出撃した区画の中にいる本人の画面にだけ当てる。
@@ -7129,7 +7161,7 @@ local Config: Config = {
 		SerifuDelay = 0.6, -- 撃破の知らせ（と専用の音）から、撃破したプレイヤーのキャラクターの台詞を出すまでの秒数（音の後に出す）
 		-- 討ち取りの台詞を出す最短の間隔（秒）。この間の最終撃破は台詞を1本にまとめる（同時の撃破で同じ台詞を重ねず、戦闘中の
 		-- 台詞の順番待ちに積まない）。戦闘中の台詞を出しておく秒数（Serifu 節の BattleTime）と同じ
-		SerifuMatome = 4,
+		SerifuMatome = 5.5,
 	},
 
 	-- 無双乱舞の発動音（#138 の PM判断 2026-11-03 15:41。MusouOto.luau）。Id は OtoLogic の「シャキーン04-2（短）」を Roblox に音として
