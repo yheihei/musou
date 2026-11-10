@@ -33,6 +33,7 @@ local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local NakamaTairyoku = require(ReplicatedStorage.Shared.NakamaTairyoku)
 local OugiGauge = require(ReplicatedStorage.Shared.OugiGauge)
+local Shizenkaifuku = require(ReplicatedStorage.Shared.Shizenkaifuku)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -425,6 +426,33 @@ local function checkDown()
 	end
 end
 
+-- 体力の自然回復（#136）。Roblox が操作キャラクターに自動で入れる既定の Health スクリプト（1 秒ごとに最大体力の 1%）を外し、
+-- 同じ式を Config.Stats.Shizenkaifuku の率と間隔で回す（計算は Shizenkaifuku.luau）。既定の分は体が出た後に入ることがあるので、
+-- 入ってきたときにも外す。体が消えたら止まる
+local KITEI_KAIFUKU = "Health"
+
+local function shizenkaifuku(character: Model, humanoid: Humanoid)
+	local function hazusu(child: Instance)
+		if child.Name == KITEI_KAIFUKU and child:IsA("Script") then
+			-- 入れている最中の親は変えられないので、次の間で消す
+			task.defer(child.Destroy, child)
+		end
+	end
+	for _, child in character:GetChildren() do
+		hazusu(child)
+	end
+	character.ChildAdded:Connect(hazusu)
+
+	local params = Config.Stats.Shizenkaifuku
+	while character.Parent do
+		while character.Parent and Shizenkaifuku.matsu(humanoid.Health, humanoid.MaxHealth, params) do
+			local dt = task.wait(params.Kankaku)
+			humanoid.Health = Shizenkaifuku.tsugi(humanoid.Health, humanoid.MaxHealth, dt, params)
+		end
+		humanoid.HealthChanged:Wait()
+	end
+end
+
 local function onCharacterAdded(player: Player, character: Model)
 	-- 敵の体とぶつからないグループにする（敵が上に乗って動けなくならないように）
 	CollisionGroups.apply(character, CollisionGroups.PLAYER)
@@ -437,6 +465,7 @@ local function onCharacterAdded(player: Player, character: Model)
 	humanoid.JumpHeight = if ketchaku then 0 else Config.Jump.Height
 	humanoid.MaxHealth = stats.MaxHealth
 	humanoid.Health = stats.MaxHealth
+	task.spawn(shizenkaifuku, character, humanoid)
 	local characterId = PlayerService.getCharacterId(player)
 	appliedCharacterIds[player] = characterId
 	task.spawn(function()

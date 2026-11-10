@@ -3298,6 +3298,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.EnemyReaction.Seni = Config.EnemyReaction.Seni
 	-- 待機の姿と打つ瞬間の顔（#143 #108 の PM判断 2026-11-04 07:34）
 	SNAPSHOT.Taiki = Config.Taiki
+	-- プレイヤーの自然回復（#136。Roblox の既定と同じ値。値は Shizenkaifuku.spec.luau が確かめる）
+	SNAPSHOT.Stats.Shizenkaifuku = Config.Stats.Shizenkaifuku
 	SNAPSHOT.Settchi = Config.Settchi
 	SNAPSHOT.Appearance.BoneKaoUchi = Config.Appearance.BoneKaoUchi
 	-- 画面の上部の会話の枠（#125・#126 の PM判断 2026-11-10 18:03。見た目だけ）

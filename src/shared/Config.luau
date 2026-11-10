@@ -28,6 +28,7 @@ export type StatsSection = {
 	MikatagunScale: number,
 	DefenseHalf: number,
 	MinDamage: number,
+	Shizenkaifuku: { Ritsu: number, Kankaku: number },
 }
 
 -- 特技1つ。覚えると、そのキャラクターで出撃したときに能力値（Stat。Stats.luau の StatName）へ補正を足す。
@@ -2369,6 +2370,10 @@ local Config: Config = {
 		MikatagunScale = 0.9, -- 味方軍の上忍と首領の体力・攻撃・防御に掛ける倍率。味方軍は敵軍よりやや弱くする
 		DefenseHalf = 100, -- 防御がこの値のとき、受けるダメージが半分になる
 		MinDamage = 1, -- 与ダメージの下限
+		-- プレイヤーの体力の自然回復（#136）。Roblox の既定の Health スクリプトと同じ値で、Kankaku 秒ごとに
+		-- 最大体力 × Ritsu × 秒だけ戻す（刃の最大 312 で約 3.1/秒）。Ritsu を 0 にすると回復しない。
+		-- 動かすのは PlayerService（既定の Health スクリプトは外す）、計算は Shizenkaifuku.luau
+		Shizenkaifuku = { Ritsu = 0.01, Kankaku = 1 },
 	},
 
 	-- 特技ツリーによる成長。キャラクターごとの特技ツリーの特技を、そのキャラクターの巻物を使って覚える。計算は Tokugi.luau にある。
