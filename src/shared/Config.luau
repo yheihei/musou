@@ -1782,6 +1782,7 @@ export type KaiwaWakuSection = {
 	MojiRetsu: number,
 	GyoTakasa: number,
 	GyoMin: number,
+	NamaeMin: number,
 	NamaeAida: number,
 	KaoBai: number,
 	KaoMin: number,
@@ -7444,6 +7445,9 @@ local Config: Config = {
 		MojiRetsu = 14, -- 本文の1行に入れたい文字の数。入らなければ顔を先に小さくする
 		GyoTakasa = 1.25, -- 1行の高さの、文字の大きさに対する割合
 		GyoMin = 2, -- 短い文でも枠に取っておく本文の行数（文ごとに枠の高さが変わりすぎないように）
+		-- 話者の名前の文字の下限。名前は本文と同じ大きさで1行に出し、本文の幅に入らない長い名前（英語の「Allied Commander Hayate」など。
+		-- #162）だけをここまで小さくする。それでも入らなければ、この大きさのまま2行に折り返す（本文の下限より極端に小さくしない）
+		NamaeMin = 16,
 		NamaeAida = 4, -- 名前と本文の間
 		KaoBai = 3.6, -- 顔の一辺の、本文の文字の大きさに対する割合
 		KaoMin = 48, -- 顔の一辺の下限

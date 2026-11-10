@@ -10,8 +10,10 @@
 --   ときだけ文字を MojiMin まで小さくする
 -- - 出している枠の範囲を Ui.setKaiwaWaku に知らせる（同じ場所に出る秘計の知らせと拠点の固定札が、その間だけ下へ寄る）。
 --   複数の枠を同時に出しているときは、後から出したほうの範囲
+-- - 話者の名前は本文と同じ大きさで1行に出し、本文の幅に入らない長い名前だけを小さくする（下限は Config の NamaeMin。それでも
+--   入らなければ2行に折り返す。KaiwaWaku.namaeAwaseOf。本文は小さくしない）
 -- - 確かめる用に、枠（Panel）の Attribute に Moji（本文の文字の大きさ）・Kao（顔の一辺。出していなければ 0）・Gyo（本文の高さ）・
---   Shita（左上の部品の下へ回したか）を書く
+--   Shita（左上の部品の下へ回したか）・Namae（名前の文字の大きさ）・NamaeOri（名前を2行に折り返したか）を書く
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,6 +34,9 @@ local KaiwaMado = {}
 
 -- 本文の書体。戦場の上でも読めるよう太い書体にする
 local HONBUN_FONT = Ui.Font.Bold
+-- 名前の書体と、測った幅に足す余裕（ピクセル。測り方の端数で名前の右端が切れないように）
+local NAMAE_FONT = Ui.Font.Heavy
+local NAMAE_YOYU = 2
 -- 文字を小さくして収めるときの刻み
 local MOJI_KIZAMI = 2
 -- 折り返しの測り方の端数で最後の行が切れないよう、本文の高さに足す余裕（ピクセル）
@@ -65,7 +70,7 @@ function KaiwaMado.new(): Mado
 	})
 	local name = Ui.text({
 		Name = "SpeakerName",
-		Font = Ui.Font.Heavy,
+		Font = NAMAE_FONT,
 		TextColor3 = Ui.Color.Accent,
 	})
 	local text = Ui.text({
@@ -138,6 +143,11 @@ local function inputOf(sukippu: boolean): KaiwaWaku.Input
 	}
 end
 
+-- 文字の大きさ size で1行に出した名前の幅
+local function namaeHabaOf(text: string, size: number): number
+	return TextService:GetTextSize(text, size, NAMAE_FONT, Vector2.new(8192, 8192)).X + NAMAE_YOYU
+end
+
 -- 枠に話者（キャラクター ID）・名前・表情・本文を出して置く。sukippu は右上のスキップのボタンを避けるか。
 -- 本文は全部見える状態で出す（1文字ずつ出すなら、呼んだ後に text の MaxVisibleGraphemes を進める）
 function KaiwaMado.dasu(
@@ -148,9 +158,9 @@ function KaiwaMado.dasu(
 	line: string,
 	sukippu: boolean?
 )
-	local waku = KaiwaWaku.kihonOf(inputOf(sukippu == true))
 	local image = KaoGraphic.imageOf(speaker, hyojo)
 	local kaoAri = image ~= nil
+	local waku = KaiwaWaku.namaeAwaseOf(KaiwaWaku.kihonOf(inputOf(sukippu == true)), name, kaoAri, namaeHabaOf)
 	local hidari = KaiwaWaku.honbunHidariOf(waku, kaoAri)
 	local haba = KaiwaWaku.honbunHabaOf(waku, kaoAri)
 	-- 高さの上限を超える長い文だけ、文字を下限まで小さくする
@@ -173,6 +183,7 @@ function KaiwaMado.dasu(
 	mado.face.Size = UDim2.fromOffset(waku.kao, waku.kao)
 	mado.name.Text = name
 	mado.name.TextSize = waku.namae
+	mado.name.TextWrapped = waku.namaeOri
 	mado.name.Position = UDim2.fromOffset(hidari, waku.yohaku)
 	mado.name.Size = UDim2.fromOffset(haba, namaeTakasa)
 	mado.text.TextSize = moji
@@ -187,6 +198,8 @@ function KaiwaMado.dasu(
 	mado.panel:SetAttribute("Kao", if kaoAri then waku.kao else 0)
 	mado.panel:SetAttribute("Gyo", honbun)
 	mado.panel:SetAttribute("Shita", waku.shita)
+	mado.panel:SetAttribute("Namae", waku.namae)
+	mado.panel:SetAttribute("NamaeOri", waku.namaeOri)
 	mado.panel.Visible = true
 	mado.rect = KaiwaWaku.rectOf(waku, takasa)
 	local index = table.find(dashiteiru, mado)

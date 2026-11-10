@@ -1,4 +1,6 @@
 --!strict
+local BattleStatus = require("./BattleStatus")
+local Characters = require("./Characters")
 local Config = require("./Config")
 local KaiwaWaku = require("./KaiwaWaku")
 local TouchLayout = require("./TouchLayout")
@@ -207,4 +209,143 @@ describe("KaiwaWaku.oshiOf", function()
 		equal(KaiwaWaku.oshiOf(kaiwa, { x = 100, y = 8, width = 200, height = 50 }), 0)
 		equal(KaiwaWaku.oshiOf(kaiwa, { x = 100, y = 400, width = 200, height = 50 }), 0)
 	end)
+end)
+
+-- 話者の名前（#125 の side「話者名は本文と同じ大きさ・1 行で、折り返しも縮小も無い」。#162）。幅は文字の大きさで数える見積もり
+-- （BattleStatus.textWidth。全角 1・半角 0.66・空白 0.32 倍。docs/i18n の太字の見積もり 0.6×1.075 より広め）で、実際の書体
+-- （GothamBlack）の幅は Studio で読む
+describe("KaiwaWaku.namaeAwaseOf", function()
+	-- 日本語の一番長い名前は、戦場の首領の名前（Characters.senjoNameOf。「味方首領 ハヤテ」の形）
+	local nihongo = ""
+	for id in Characters.definitions do
+		for _, gun in { "Mikatagun", "Tekigun" } :: { any } do
+			local name = Characters.senjoNameOf(id, gun, true)
+			if BattleStatus.textWidth(name, 100) > BattleStatus.textWidth(nihongo, 100) then
+				nihongo = name
+			end
+		end
+	end
+	-- 英語の名前は src に無い（英訳案は docs/i18n/names.md。Senjo.Name は「{hyoki} {name}」、Senjo.Hyoki.Mikatagun.Shuryo は
+	-- Allied Commander）。今の戦場に出る一番長い名前は Allied Commander Hayate、英訳案の全員では Allied Commander Sekishusai
+	local EIGO = "Allied Commander Hayate"
+	local EIGO_ZENIN = {}
+	for _, name in { "Jin", "Torika", "Sekishusai", "Kana-Oni", "Hayate", "Karma", "Aum", "Atoza" } do
+		table.insert(EIGO_ZENIN, `Allied Commander {name}`)
+	end
+	local measure = BattleStatus.textWidth
+	-- 模擬 724×354（スマホ）・模擬 986×681（タブレット）・PC 1179×761・PC 986×681
+	local GAMEN: { { name: string, input: KaiwaWaku.Input } } = {
+		{ name = "模擬 724×354", input = touchOf(724, 354, true, false) },
+		{ name = "模擬 986×681", input = touchOf(986, 681, false, true) },
+		{ name = "PC 1179×761", input = pcOf(1179, 761) },
+		{ name = "PC 986×681", input = pcOf(986, 681) },
+	}
+
+	test("日本語の一番長い名前は、どの画面でも本文と同じ大きさの1行のまま", function()
+		-- 今の戦場の「味方首領 ハヤテ」と同じ幅（名前が3字のキャラクターはどれも同じ）
+		equal(measure(nihongo, 100), measure("味方首領 ハヤテ", 100))
+		for _, gamen in GAMEN do
+			local waku = KaiwaWaku.kihonOf(gamen.input)
+			local awase = KaiwaWaku.namaeAwaseOf(waku, nihongo, true, measure)
+			equal(awase.namae, waku.moji)
+			falsy(awase.namaeOri)
+			equal(awase.namaeTakasa, waku.namaeTakasa)
+			truthy(measure(nihongo, awase.namae) <= KaiwaWaku.honbunHabaOf(waku, true))
+		end
+	end)
+
+	test(
+		"英語の一番長い名前（Allied Commander Hayate）は、狭い画面だけ名前を小さくして1行に収め、本文と枠の高さは変えない",
+		function()
+			-- { 本文の文字, 名前の文字 }
+			local kitai = { { 20, 17 }, { 26, 25 }, { 29, 29 }, { 26, 26 } }
+			for index, gamen in GAMEN do
+				local waku = KaiwaWaku.kihonOf(gamen.input)
+				local awase = KaiwaWaku.namaeAwaseOf(waku, EIGO, true, measure)
+				equal(awase.moji, kitai[index][1])
+				equal(awase.namae, kitai[index][2])
+				truthy(awase.namae >= P.NamaeMin)
+				falsy(awase.namaeOri)
+				truthy(measure(EIGO, awase.namae) <= KaiwaWaku.honbunHabaOf(awase, true))
+				-- 名前だけを替える。本文の幅と枠の高さはそのまま
+				equal(KaiwaWaku.honbunHabaOf(awase, true), KaiwaWaku.honbunHabaOf(waku, true))
+				local honbun = math.ceil(waku.moji * P.GyoTakasa) * 2
+				equal(
+					KaiwaWaku.takasaOf(awase, honbun, awase.moji, true),
+					KaiwaWaku.takasaOf(waku, honbun, waku.moji, true)
+				)
+				-- 元の枠は変えない
+				equal(waku.namae, waku.moji)
+			end
+		end
+	)
+
+	test("顔の無い話者は本文の幅が広いので、その幅で名前を決める", function()
+		local waku = KaiwaWaku.kihonOf(touchOf(724, 354, true, false))
+		local ari = KaiwaWaku.namaeAwaseOf(waku, EIGO, true, measure)
+		local nashi = KaiwaWaku.namaeAwaseOf(waku, EIGO, false, measure)
+		truthy(nashi.namae > ari.namae)
+		truthy(measure(EIGO, nashi.namae) <= KaiwaWaku.honbunHabaOf(waku, false))
+	end)
+
+	test(
+		"下限まで小さくしても入らない名前は、下限のまま2行に折り返して名前の行を2行ぶんにする（枠が下へ伸び、名前は下限より小さくしない）",
+		function()
+			-- 一番狭い枠（タッチの 560×240。枠の幅 284）
+			local waku = KaiwaWaku.kihonOf(touchOf(560, 240, true, false))
+			local awase = KaiwaWaku.namaeAwaseOf(waku, EIGO, true, measure)
+			equal(awase.namae, P.NamaeMin)
+			truthy(awase.namaeOri)
+			equal(awase.namaeTakasa, math.ceil(P.NamaeMin * P.GyoTakasa) * 2)
+			local honbun = math.ceil(waku.moji * P.GyoTakasa) * 2
+			equal(
+				KaiwaWaku.takasaOf(awase, honbun, awase.moji, true) - KaiwaWaku.takasaOf(waku, honbun, waku.moji, true),
+				awase.namaeTakasa - waku.namaeTakasa
+			)
+			-- 2行に分けた1行（Allied Commander）は本文の幅に入る
+			truthy(measure("Allied Commander", awase.namae) <= KaiwaWaku.honbunHabaOf(waku, true))
+		end
+	)
+
+	test(
+		"どの大きさの画面でも、英訳案の全員の名前は下限以上で、1行に入るか2行に折り返す（1行のまま枠からはみ出さない）",
+		function()
+			local failures = {}
+			local function check(label: string, input: KaiwaWaku.Input)
+				local waku = KaiwaWaku.kihonOf(input)
+				for _, kaoAri in { true, false } do
+					local haba = KaiwaWaku.honbunHabaOf(waku, kaoAri)
+					for _, name in EIGO_ZENIN do
+						local awase = KaiwaWaku.namaeAwaseOf(waku, name, kaoAri, measure)
+						if awase.namae < P.NamaeMin or awase.namae > waku.moji or awase.moji ~= waku.moji then
+							table.insert(failures, `{label} {name}: 文字 {awase.namae}`)
+						end
+						if not awase.namaeOri and measure(name, awase.namae) > haba then
+							table.insert(failures, `{label} {name}: 1行のままはみ出す`)
+						end
+						if awase.namaeOri and (awase.namae ~= P.NamaeMin or measure(name, awase.namae) <= haba) then
+							table.insert(failures, `{label} {name}: 入るのに折り返す`)
+						end
+					end
+					-- 日本語の一番長い名前はどの画面でも縮めない
+					local awase = KaiwaWaku.namaeAwaseOf(waku, nihongo, kaoAri, measure)
+					if awase.namae ~= waku.moji or awase.namaeOri then
+						table.insert(failures, `{label} {nihongo}: 縮む`)
+					end
+				end
+			end
+			for width = 560, 2600, 60 do
+				for height = 240, 1100, 30 do
+					if width >= height then
+						check(`タッチ {width}x{height}`, touchOf(width, height, height < 500, height >= 600))
+					end
+				end
+			end
+			for _, size in { { 800, 600 }, { 986, 681 }, { 1179, 761 }, { 1280, 662 }, { 1920, 1022 }, { 2560, 1382 } } do
+				check(`PC {size[1]}x{size[2]}`, pcOf(size[1], size[2]))
+			end
+			equal(#failures, 0)
+			expect(failures).toEqual({})
+		end
+	)
 end)

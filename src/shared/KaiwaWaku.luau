@@ -11,6 +11,9 @@
 -- - 勝利の会話の間の右上のスキップのボタン（migiue）に横が掛かる画面では、その下へ下げる
 -- - 本文の文字は画面の高さの MojiWariai 倍を MojiMin〜MojiMax に収めた大きさ（986×681 で 26）。狭い画面でも MojiMin より
 --   小さくしない。顔は文字の KaoBai 倍で、本文の1行に MojiRetsu 文字が入らなければ顔を先に小さくする（KaoMin まで）
+-- - 話者の名前は本文と同じ大きさで、本文と同じ幅に1行で出す。入らない長い名前（英語の「Allied Commander Hayate」など。#162）は
+--   名前だけを NamaeMin まで小さくし、それでも入らなければ NamaeMin のまま2行に折り返して名前の行を2行ぶんにする
+--   （namaeAwaseOf。枠の外へはみ出させない。本文の文字と幅は変えない）
 -- - 枠の高さは文の行数で決める（takasaOf。少なくとも GyoMin 行ぶん）。画面の高さの TakasaWariai 倍を超える長い文は、呼ぶ側が
 --   文字を MojiMin まで小さくして収め、それでも超えるなら枠を伸ばす（文字を読めない大きさまで縮めない）
 -- - 値は Config.luau の KaiwaWaku 節（比較を始める仮の値。実機で読んで詰める）
@@ -52,6 +55,9 @@ export type Waku = {
 	moji: number,
 	namae: number,
 	mojiMin: number,
+	-- 名前の行の高さと、名前を折り返すか（kihonOf は1行ぶんで折り返さない。長い名前は namaeAwaseOf が替える）
+	namaeTakasa: number,
+	namaeOri: boolean,
 	-- 顔の一辺と、枠の内側の余白
 	kao: number,
 	yohaku: number,
@@ -107,6 +113,8 @@ function KaiwaWaku.kihonOf(input: Input, params: Config.KaiwaWakuSection?): Waku
 		moji = moji,
 		namae = moji,
 		mojiMin = p.MojiMin,
+		namaeTakasa = math.round(moji * 1.2),
+		namaeOri = false,
 		kao = kao,
 		yohaku = yohaku,
 		takasaMax = input.height * p.TakasaWariai,
@@ -125,9 +133,41 @@ function KaiwaWaku.honbunHidariOf(waku: Waku, kaoAri: boolean): number
 	return if kaoAri then waku.yohaku * 2 + waku.kao else waku.yohaku
 end
 
--- 名前の行の高さと、名前と本文の間
+-- 名前の行の高さ
 function KaiwaWaku.namaeTakasaOf(waku: Waku): number
-	return math.round(waku.namae * 1.2)
+	return waku.namaeTakasa
+end
+
+-- 話者の名前 name に合わせた枠（waku は変えずに写しを返す）。名前は本文と同じ幅（honbunHabaOf）に、本文と同じ大きさで1行に出す。
+-- 入らなければ名前だけを NamaeMin まで小さくし（本文の文字と幅、名前の行の高さは変えない）、それでも入らなければ NamaeMin の
+-- まま2行に折り返して、名前の行の高さを2行ぶんにする（枠が下へ伸びる）。measure は文字の大きさ size で測った文の幅
+function KaiwaWaku.namaeAwaseOf(
+	waku: Waku,
+	name: string,
+	kaoAri: boolean,
+	measure: (string, number) -> number,
+	params: Config.KaiwaWakuSection?
+): Waku
+	local p = params or Config.KaiwaWaku
+	local awase = table.clone(waku)
+	local haba = KaiwaWaku.honbunHabaOf(waku, kaoAri)
+	local size = waku.namae
+	local width = measure(name, size)
+	if width <= haba or width <= 0 or haba <= 0 then
+		return awase
+	end
+	local min = math.min(p.NamaeMin, size)
+	size = math.max(math.floor(size * haba / width), min)
+	-- 文の幅は文字の大きさにきっちり比例しないので、入るまで 1 ずつ下げる
+	while size > min and measure(name, size) > haba do
+		size -= 1
+	end
+	awase.namae = size
+	if measure(name, size) > haba then
+		awase.namaeOri = true
+		awase.namaeTakasa = math.max(waku.namaeTakasa, math.ceil(size * p.GyoTakasa) * 2)
+	end
+	return awase
 end
 
 -- 本文の高さ honbun（文字の大きさ moji で折り返した高さ）の文を出す枠の高さ。少なくとも GyoMin 行ぶんと、顔の高さぶん
