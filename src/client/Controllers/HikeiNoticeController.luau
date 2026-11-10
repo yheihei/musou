@@ -10,6 +10,9 @@
 -- 再起できない敵将の最終撃破には専用の短い金属音を添える（#138 の PM判断 2026-10-22・2026-10-23 20:10。判断と間隔は
 -- HokokuOtoKanri。同じ撃破の続きと続けて届いた同じ系統の知らせは鳴らさず、戦闘の出撃メンバーでない間（GekihaHyoji.isActive）も
 -- 鳴らさない。撃破したプレイヤーの台詞はサーバーの UchitoriService が戦闘中の台詞で出す）
+-- 途中で着いた将の鼓舞の士気の知らせ（Remotes.NotifyShiki。「敵の士気が上昇！」。#184 の PM判断追記 2026-11-10）も、同じ並びに
+-- 同じ枠と秒数で、士気を上げた軍の色の帯を付けて見出しだけで出す（文は ReplicatedStorage.Shared.ShikiNotice。到着の台詞の
+-- 順番待ちとは別の場所）。確認用に、List の Attribute に出した回数（ShikiShiraseKaisu）と最後の文（SaigoShikiShirase）を書く
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、戦闘中の台詞と同じ系統に
 --   そろえる（HUD 監査の 17）。消すときは地・帯・文字と一緒に縁も薄くする
@@ -66,6 +69,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
+local ShikiNotice = require(ReplicatedStorage.Shared.ShikiNotice)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
@@ -164,6 +168,8 @@ local seiatsuOf: { [Frame]: Seiatsu } = {}
 -- 出した制圧の知らせの回数（まとめた制圧も数える）と、打ち切った飾りの回数（確認用の Attribute に書く）
 local seiatsuKaisu = 0
 local seiatsuUchikiriKaisu = 0
+-- 出した士気の知らせの回数（確認用の Attribute に書く）
+local shikiKaisu = 0
 
 -- 出しておける件数と、知らせ1件の幅。タッチの配置では読める大きさで出すので、件数を減らし、狭い画面では幅も狭める
 local function maxNotices(): number
@@ -341,6 +347,17 @@ local function showGundan(notice: GundanNotice.Notice)
 		title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 		detailLabel.Visible = false
 	end
+end
+
+-- 途中で着いた将の鼓舞の士気の知らせ。帯は士気を上げた軍の色。添える文は無いので、見出しを枠の高さの真ん中に置く
+local function showShiki(notice: ShikiNotice.Notice)
+	local text = ShikiNotice.titleOf(notice, PLAYER_GUN)
+	local _, title, detailLabel = showPanel(text, "", Colors.Gun[notice.gun], false, true, "Tsujo")
+	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
+	detailLabel.Visible = false
+	shikiKaisu += 1
+	list:SetAttribute("ShikiShiraseKaisu", shikiKaisu)
+	list:SetAttribute("SaigoShikiShirase", text)
 end
 
 local function seiatsuTween(entry: Seiatsu, object: Instance, time: number, goals: { [string]: any })
@@ -949,6 +966,14 @@ function HikeiNoticeController.start()
 		local received = notice :: GundanNotice.Notice
 		showGundan(received)
 		HokokuOtoKanri.gundan(received.kind, received.gun, received.name, GekihaHyoji.isActive())
+	end)
+	local shikiRemote = remotes:WaitForChild("NotifyShiki") :: RemoteEvent
+	shikiRemote.OnClientEvent:Connect(function(notice: unknown)
+		if not ShikiNotice.isNotice(notice) then
+			warn("HikeiNoticeController: 士気の知らせの形が正しくない")
+			return
+		end
+		showShiki(notice :: ShikiNotice.Notice)
 	end)
 
 	-- 危機か自分の秘計の帯が始まったら、出している制圧の知らせの飾りだけを打ち切る（知らせは残す）

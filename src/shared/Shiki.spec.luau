@@ -17,6 +17,7 @@ local PARAMS: Shiki.Params = {
 		KyotenKanraku = { Gun = 10, Butai = 30 },
 		Hikei = { Gun = 2, Butai = 10 },
 	},
+	TochakuBairitsu = 1.5,
 }
 
 local KOSEN_PARAMS: Kosen.Params = {
@@ -149,3 +150,127 @@ test("出来事で士気の差が付くと、交戦の損害が変わる", funct
 	expect(boosted.b.loss > even.b.loss).toBe(true)
 	expect(boosted.a.loss < boosted.b.loss).toBe(true)
 end)
+
+-- 途中で着いた将の鼓舞（#184 の PM判断追記 2026-11-10）。敵軍の軍全体の士気を value にして1回掛けた結果
+local function kobuOf(value: number): (Shiki.Kobu?, Shiki.GunShiki)
+	local gun = Shiki.newGun(PARAMS)
+	gun.Tekigun = value
+	return Shiki.tochakuKobu(Shiki.newKobu(), gun, "Tekigun", true, PARAMS), gun
+end
+
+test(
+	"途中で着いた将の鼓舞は、その軍の軍全体の士気を 1.5 倍にする（上限を超えた分は切り捨てる）",
+	function()
+		for _, case in { { 50, 75 }, { 60, 90 }, { 80, 100 }, { 55, 82.5 } } do
+			local kobu, gun = kobuOf(case[1])
+			expect(kobu).toEqual({ gun = "Tekigun", mae = case[1], ato = case[2], yosu = "Josho" })
+			expect(gun.Tekigun).toBe(case[2])
+			-- 相手の軍（味方軍）の士気は変えない
+			expect(gun.Mikatagun).toBe(50)
+		end
+	end
+)
+
+test(
+	"鼓舞で値が増えなければ上昇としない（上限のままは最高潮、0 のままは変わらず）",
+	function()
+		local saikocho, gun = kobuOf(100)
+		expect(saikocho).toEqual({ gun = "Tekigun", mae = 100, ato = 100, yosu = "Saikocho" })
+		expect(gun.Tekigun).toBe(100)
+		local kawarazu, zero = kobuOf(0)
+		expect(kawarazu).toEqual({ gun = "Tekigun", mae = 0, ato = 0, yosu = "Kawarazu" })
+		expect(zero.Tekigun).toBe(0)
+	end
+)
+
+test(
+	"鼓舞は軍全体の値にだけ掛け、部隊の士気は近隣の補正と動揺を足し引きする式のまま追従する",
+	function()
+		local gun = Shiki.newGun(PARAMS)
+		gun.Tekigun = 60
+		-- 率いる上忍を失い（-15）、大喝で動揺し（-10）、足元で味方軍に拠点を取られた（-30）敵軍の部隊
+		local teki: Shiki.ButaiInput = { gun = "Tekigun", position = { x = 0, z = 0 }, shikiHosei = -15, doyo = 10 }
+		local mikata = butai("Mikatagun", 0, 0)
+		local list = { dekigoto("KyotenKanraku", "Mikatagun", 0, 0, 0) }
+		expect(Shiki.ofButai(gun, teki, list, 0, PARAMS)).toBe(5)
+		expect(Shiki.ofButai(gun, mikata, list, 0, PARAMS)).toBe(80)
+		Shiki.tochakuKobu(Shiki.newKobu(), gun, "Tekigun", true, PARAMS)
+		expect(gun.Tekigun).toBe(90)
+		-- 部隊は軍全体の上がった分（+30）だけ上がる。部隊の値（5）に 1.5 を掛けた 7.5 にも、二重に掛けた値にもならない
+		expect(Shiki.ofButai(gun, teki, list, 0, PARAMS)).toBe(35)
+		-- 補正が消えた後も、軍全体の値からの式のまま
+		expect(Shiki.ofButai(gun, teki, list, 60, PARAMS)).toBe(65)
+		-- 味方軍の部隊は変わらない
+		expect(Shiki.ofButai(gun, mikata, list, 0, PARAMS)).toBe(80)
+	end
+)
+
+test(
+	"到着を起こした拠点の陥落・上忍の撃破の士気の上下を先に済ませてから、鼓舞を掛ける",
+	function()
+		-- 敵本陣の隣の拠点の陥落（味方軍が得をする。敵軍 50 → 40）の後に掛けて 60
+		local kanraku = Shiki.newGun(PARAMS)
+		Shiki.applyToGun(kanraku, "KyotenKanraku", "Mikatagun", PARAMS)
+		local a = Shiki.tochakuKobu(Shiki.newKobu(), kanraku, "Tekigun", true, PARAMS)
+		expect(a).toEqual({ gun = "Tekigun", mae = 40, ato = 60, yosu = "Josho" })
+		expect(kanraku).toEqual({ Mikatagun = 60, Tekigun = 60 })
+		-- アウンの撃破（敵軍 50 → 45）の後に掛けて 67.5
+		local gekiha = Shiki.newGun(PARAMS)
+		Shiki.applyToGun(gekiha, "JoninGekiha", "Mikatagun", PARAMS)
+		local b = Shiki.tochakuKobu(Shiki.newKobu(), gekiha, "Tekigun", true, PARAMS)
+		expect(b).toEqual({ gun = "Tekigun", mae = 45, ato = 67.5, yosu = "Josho" })
+		-- 逆の順（掛けてから下げる）は別の値になるので、順はサーバーが守る
+		local gyaku = Shiki.newGun(PARAMS)
+		Shiki.tochakuKobu(Shiki.newKobu(), gyaku, "Tekigun", true, PARAMS)
+		Shiki.applyToGun(gyaku, "KyotenKanraku", "Mikatagun", PARAMS)
+		expect(gyaku.Tekigun).toBe(65)
+	end
+)
+
+test(
+	"鼓舞は出撃ごとに1回だけ。到着の条件が同時に2つ起きても重ねず、その後は通常の上下に従う",
+	function()
+		local jotai = Shiki.newKobu()
+		local gun = Shiki.newGun(PARAMS)
+		expect(Shiki.tochakuKobu(jotai, gun, "Tekigun", true, PARAMS) ~= nil).toBe(true)
+		expect(jotai.zumi).toBe(true)
+		-- 同じ瞬間の2つ目の条件・再実体化・再接近・再送
+		expect(Shiki.tochakuKobu(jotai, gun, "Tekigun", true, PARAMS)).toBe(nil)
+		expect(Shiki.tochakuKobu(jotai, gun, "Tekigun", true, PARAMS)).toBe(nil)
+		expect(gun).toEqual({ Mikatagun = 50, Tekigun = 75 })
+		-- 掛け直さない。後の出来事は足し引きだけ
+		Shiki.applyToGun(gun, "JoninGekiha", "Mikatagun", PARAMS)
+		expect(gun).toEqual({ Mikatagun = 55, Tekigun = 70 })
+		Shiki.applyToGun(gun, "Hikei", "Tekigun", PARAMS)
+		expect(gun).toEqual({ Mikatagun = 53, Tekigun = 72 })
+	end
+)
+
+test(
+	"決着の後（戦闘のフェーズの外）は鼓舞を掛けず、済ませたことにもしない",
+	function()
+		local jotai = Shiki.newKobu()
+		local gun = Shiki.newGun(PARAMS)
+		expect(Shiki.tochakuKobu(jotai, gun, "Tekigun", false, PARAMS)).toBe(nil)
+		expect(gun).toEqual({ Mikatagun = 50, Tekigun = 50 })
+		expect(jotai.zumi).toBe(false)
+	end
+)
+
+test(
+	"新しい出撃では、士気も鼓舞を済ませた記憶も開始時に戻り、また1回だけ掛かる",
+	function()
+		local jotai = Shiki.newKobu()
+		local gun = Shiki.newGun(PARAMS)
+		Shiki.tochakuKobu(jotai, gun, "Tekigun", true, PARAMS)
+		expect(gun.Tekigun).toBe(75)
+		-- 再出撃（ShikiService の reset）
+		jotai = Shiki.newKobu()
+		gun = Shiki.newGun(PARAMS)
+		expect(gun).toEqual({ Mikatagun = 50, Tekigun = 50 })
+		expect(jotai.zumi).toBe(false)
+		local kobu = Shiki.tochakuKobu(jotai, gun, "Tekigun", true, PARAMS)
+		expect(kobu).toEqual({ gun = "Tekigun", mae = 50, ato = 75, yosu = "Josho" })
+		expect(Shiki.tochakuKobu(jotai, gun, "Tekigun", true, PARAMS)).toBe(nil)
+	end
+)

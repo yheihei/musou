@@ -2473,6 +2473,7 @@ local SNAPSHOT = {
 			KyotenKanraku = { Gun = 5, Butai = 15 },
 			Hikei = { Gun = 2, Butai = 10 },
 		},
+		TochakuBairitsu = 1.5,
 	},
 	Hikei = {
 		Duration = {

@@ -8,6 +8,11 @@
 -- - 出来事の補正は、得をする軍の部隊では上げ、相手の軍の部隊では下げる。
 --   出来事の位置で最大になり、距離に比例して減って Radius で 0 になり、時間に比例して減って Duration で消える
 -- - 軍全体の士気と部隊の士気は Min から Max までに収める
+-- - 途中で着く将（#184。伊賀1はアトザ）が戦場に着くと、その将の軍全体の士気に、その時点の値へ TochakuBairitsu を1回だけ掛ける
+--   （tochakuKobu。#184 の PM判断追記 2026-11-10）。掛けた後も Min から Max までに収め、Max を超えた分は切り捨てる。
+--   掛けるのは軍全体の値だけで、部隊の士気は上の式のまま追従する（部隊の値には掛けない）。相手の軍の士気は変えない。
+--   到着を起こした出来事（拠点の陥落・上忍の撃破）の applyToGun を先に済ませてから掛ける（順はサーバーが守る）。
+--   戦闘の間に、出撃ごとに1回だけ（KobuJotai）
 --
 -- 上下の量・距離・時間は Config.luau の Shiki 節にある。時刻は引数で受け取る。Roblox の API は使わない。
 
@@ -44,6 +49,15 @@ export type ButaiInput = {
 	doyo: number?,
 }
 
+-- 途中で着いた将の鼓舞で、軍全体の士気がどうなったか。上がった・上限のままで増えない・増えない（0 のままなど）
+export type KobuYosu = "Josho" | "Saikocho" | "Kawarazu"
+
+-- 途中で着いた将の鼓舞の結果。掛ける前と後の軍全体の士気
+export type Kobu = { gun: Gun.Gun, mae: number, ato: number, yosu: KobuYosu }
+
+-- 途中で着いた将の鼓舞を、この出撃で済ませたか
+export type KobuJotai = { zumi: boolean }
+
 local Shiki = {}
 
 Shiki.kinds = { "JoninGekiha", "KyotenKanraku", "Hikei" } :: { Kind }
@@ -69,6 +83,34 @@ function Shiki.applyToGun(gunShiki: GunShiki, kind: Kind, gun: Gun.Gun, params: 
 	local opponent = Gun.opponentOf(gun)
 	gunShiki[gun] = clamp(gunShiki[gun] + amount, p)
 	gunShiki[opponent] = clamp(gunShiki[opponent] - amount, p)
+end
+
+-- 出撃ごとの、途中で着いた将の鼓舞の記憶（まだ済ませていない）
+function Shiki.newKobu(): KobuJotai
+	return { zumi = false }
+end
+
+-- 途中で着いた将の鼓舞。軍 gun の軍全体の士気に TochakuBairitsu を掛け、下限と上限に収める（上限を超えた分は切り捨てる）。
+-- gunShiki と jotai を書き換え、結果を返す。sentochu（戦闘のフェーズの間か）でないときと、この出撃で済ませていたら何もせず nil
+-- （到着の条件が同時に2つ起きても、再実体化・再接近・再送でも重ねない。決着の後は掛けない）。
+-- 値が増えなければ上昇とはしない（上限のままなら Saikocho、ほかは Kawarazu）
+function Shiki.tochakuKobu(
+	jotai: KobuJotai,
+	gunShiki: GunShiki,
+	gun: Gun.Gun,
+	sentochu: boolean,
+	params: Params?
+): Kobu?
+	if jotai.zumi or not sentochu then
+		return nil
+	end
+	local p = params or Config.Shiki
+	jotai.zumi = true
+	local mae = gunShiki[gun]
+	local ato = clamp(mae * p.TochakuBairitsu, p)
+	gunShiki[gun] = ato
+	local yosu: KobuYosu = if ato > mae then "Josho" elseif ato >= p.Max then "Saikocho" else "Kawarazu"
+	return { gun = gun, mae = mae, ato = ato, yosu = yosu }
 end
 
 -- 1つの出来事が、gun の軍の位置 position にいる部隊の士気に足す補正

@@ -5,6 +5,9 @@
 -- - 敵軍の本陣の隣の拠点の制圧は KyotenService.seiatsu、最終離脱は SenkyoSerifuService.yosuChanged（GundanService の知らせ）から受ける
 -- - 最終離脱した上忍は、この出撃の間は覚えておく。戦況の台詞（zaisen・taijo）と終了のイベントシーンの分岐に使い、次の出撃で消す
 -- - 将が着いたら tochaku で知らせる（SenkyoSerifuService が到着の台詞を出す）。最終離脱で着くときは、離脱の台詞の後に着くよう次の順番へ送る
+-- - 将が着いたら、その将の軍全体の士気を鼓舞する（ShikiService.tochakuKobu。#184 の PM判断追記 2026-11-10）。着くのは出撃ごとに
+--   1回だけなので、鼓舞と知らせも1回。到着を起こした拠点の陥落（KyotenService が士気に知らせてから seiatsu を出す）と上忍の撃破
+--   （次の順番へ送るので、撃破の知らせを全員が受けた後）の士気の上下は、鼓舞より先に済んでいる
 --
 -- 窓口
 -- - TochakuJonin で、待っている将をすぐ着かせる
@@ -20,6 +23,7 @@ local Tochaku = require(ReplicatedStorage.Shared.Tochaku)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
+local ShikiService = require(script.Parent.ShikiService)
 local StageService = require(script.Parent.StageService)
 
 local TochakuService = {}
@@ -43,6 +47,10 @@ local function tsukaseru(riyu: string): boolean
 		return false
 	end
 	tsuitaRiyu = riyu
+	local jonin = JoninService.get(current.jonin)
+	if jonin then
+		ShikiService.tochakuKobu(jonin.gun)
+	end
 	tochakuEvent:Fire(current.jonin, riyu)
 	return true
 end

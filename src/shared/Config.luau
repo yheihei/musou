@@ -1436,6 +1436,7 @@ export type ShikiSection = {
 		KyotenKanraku: DekigotoShiki,
 		Hikei: DekigotoShiki,
 	},
+	TochakuBairitsu: number,
 }
 
 export type HikeiSection = {
@@ -6729,6 +6730,9 @@ local Config: Config = {
 			KyotenKanraku = { Gun = 5, Butai = 15 }, -- 拠点の陥落。得をするのは制圧した側の軍
 			Hikei = { Gun = 2, Butai = 10 }, -- 秘計の発動。得をするのは使った側の軍
 		},
+		-- 途中で着く将（#184。伊賀1はアトザ）が戦場に着いたとき、その将の軍全体の士気に1回だけ掛ける倍率（本人の指定 2026-11-10）。
+		-- 掛けた後も Min〜Max に収め、Max を超えた分は切り捨てる（50→75、60→90、80→100）
+		TochakuBairitsu = 1.5,
 	},
 
 	-- 秘計。持ち込みの上限枚数はボタンの数に合わせた仕様値なので Hikei.luau に置く

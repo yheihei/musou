@@ -1,0 +1,52 @@
+--!strict
+-- 士気の知らせ（Remotes.NotifyShiki。#184 の PM判断追記 2026-11-10・本人の「敵の士気が上昇ってメッセージも出してね」）の中身と、
+-- 画面に出す文。Roblox の API は使わない。
+-- 途中で着く将（伊賀1はアトザ）が戦場に着いて、その将の軍全体の士気に倍率を掛けたとき（Shiki.tochakuKobu）、サーバーの
+-- ShikiService が出撃メンバー全員に1回だけ送る。画面は秘計の知らせと同じ並び（HikeiNoticeController）に、その軍の色の帯を付けて
+-- 見出しだけで出す（到着の台詞の順番待ちとは別の場所）。
+--
+-- - 値が上がったら「敵の士気が上昇！」。上限のままで増えなければ「敵の士気は最高潮！」、0 のままなどで増えなければ
+--   「敵の士気は低いまま」（上がっていないのに上昇とは書かない）
+-- - 文は軍 playerGun のプレイヤーから見て書く（相手の軍は「敵」、自分の軍は「味方」）
+-- - 「最高潮！」と「低いまま」の文は開発の仮（本人の指定は「敵の士気が上昇」だけ）
+
+local Gun = require("./Gun")
+local Shiki = require("./Shiki")
+
+export type Notice = {
+	-- 士気がどうなったか
+	kind: Shiki.KobuYosu,
+	-- 士気を上げた軍（帯の色）
+	gun: Gun.Gun,
+}
+
+local ShikiNotice = {}
+
+ShikiNotice.kinds = { "Josho", "Saikocho", "Kawarazu" } :: { Shiki.KobuYosu }
+
+-- 途中で着いた将の鼓舞の結果から、知らせを作る
+function ShikiNotice.ofKobu(kobu: Shiki.Kobu): Notice
+	return { kind = kobu.yosu, gun = kobu.gun }
+end
+
+-- 見出し。軍 playerGun のプレイヤーに出す文
+function ShikiNotice.titleOf(notice: Notice, playerGun: Gun.Gun): string
+	local dare = if notice.gun == playerGun then "味方" else "敵"
+	if notice.kind == "Josho" then
+		return `{dare}の士気が上昇！`
+	elseif notice.kind == "Saikocho" then
+		return `{dare}の士気は最高潮！`
+	end
+	return `{dare}の士気は低いまま`
+end
+
+-- 届いた値を知らせとして受け付けるか
+function ShikiNotice.isNotice(value: unknown): boolean
+	if type(value) ~= "table" then
+		return false
+	end
+	local notice = value :: { [string]: unknown }
+	return table.find(ShikiNotice.kinds, notice.kind :: any) ~= nil and Gun.isGun(notice.gun)
+end
+
+return ShikiNotice

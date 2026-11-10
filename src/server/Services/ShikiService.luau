@@ -8,6 +8,11 @@
 --   上忍の撃破は JoninService.defeated を受けてここで知らせる。拠点の陥落（#86・#90）と秘計（#93）は各処理が notify を呼ぶ
 -- - 軍全体の士気は ReplicatedStorage.Shiki（Configuration）の Attribute の Mikatagun・Tekigun でクライアントへ複製する。
 --   部隊の士気は ButaiService が部隊の Attribute の Shiki で複製する
+-- - 途中で着く将（#184。伊賀1はアトザ）が戦場に着いたら、TochakuService が tochakuKobu を呼ぶ（#184 の PM判断追記 2026-11-10）。
+--   その将の軍全体の士気に Config.Shiki.TochakuBairitsu を、戦闘の間に出撃ごとに1回だけ掛け、知らせ（Remotes.NotifyShiki。
+--   文は ReplicatedStorage.Shared.ShikiNotice）を出撃メンバー全員に1回送る。到着を起こした拠点の陥落・上忍の撃破の士気の上下は
+--   先に済んでいる（陥落は KyotenService が notify の後に制圧を知らせ、最終離脱は TochakuService が撃破の知らせを全員が受けた
+--   後の順番へ送ってから着かせる）。イベントの接続の順に頼らないよう、TochakuService から直接呼ばれる
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +21,7 @@ local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Shiki = require(ReplicatedStorage.Shared.Shiki)
+local ShikiNotice = require(ReplicatedStorage.Shared.ShikiNotice)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
@@ -31,6 +37,13 @@ local gunShiki: Shiki.GunShiki = Shiki.newGun()
 -- 起きた順の出来事。補正の消えたものは求め直すときに外す
 local dekigotoList: { Shiki.Dekigoto } = {}
 local state: Configuration
+-- 途中で着いた将の鼓舞を済ませたか（出撃ごと）と、その結果と知らせを送った回数（窓口の DumpShiki 用）
+local kobuJotai: Shiki.KobuJotai = Shiki.newKobu()
+local kobuKiroku: Shiki.Kobu? = nil
+local kobuShiraseKaisu = 0
+local noticeRemote: RemoteEvent? = nil
+-- 知らせの文を書くときのプレイヤーの軍
+local PLAYER_GUN: Gun.Gun = "Mikatagun"
 
 local function publishGun()
 	for _, gun in Gun.list do
@@ -71,10 +84,33 @@ function ShikiService.notify(kind: Shiki.Kind, position: Shiki.Point, gun: Gun.G
 	return true
 end
 
--- 軍全体の士気を開始時の値に戻し、出来事を空にする
+-- 途中で着く将が戦場に着いた（TochakuService）。軍 gun の軍全体の士気に倍率を掛け、知らせを出撃メンバー全員に送る。
+-- 掛けたら結果を返す。戦闘のフェーズの外と、この出撃で済ませていたら何もせず nil
+function ShikiService.tochakuKobu(gun: Gun.Gun): Shiki.Kobu?
+	local kobu = Shiki.tochakuKobu(kobuJotai, gunShiki, gun, StageService.getPhase() == "Battle")
+	if not kobu then
+		return nil
+	end
+	kobuKiroku = kobu
+	publishGun()
+	local remote = noticeRemote
+	if remote then
+		local notice = ShikiNotice.ofKobu(kobu)
+		for _, member in StageService.getMembers() do
+			remote:FireClient(member, notice)
+		end
+		kobuShiraseKaisu += 1
+	end
+	return kobu
+end
+
+-- 軍全体の士気を開始時の値に戻し、出来事を空にする。途中で着いた将の鼓舞の記憶も戻す
 local function reset()
 	gunShiki = Shiki.newGun()
 	table.clear(dekigotoList)
+	kobuJotai = Shiki.newKobu()
+	kobuKiroku = nil
+	kobuShiraseKaisu = 0
 	publishGun()
 end
 
@@ -134,7 +170,9 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpShiki",
 		"",
-		"軍全体の士気、補正の残っている出来事（経過秒数つき）、部隊ごとの士気を JSON で返す",
+		"軍全体の士気、補正の残っている出来事（経過秒数つき）、部隊ごとの士気を JSON で返す。tochakuKobu は途中で着いた将の"
+			.. "鼓舞（#184。済ませるまで無い）で、軍 gun・掛ける前 mae・掛けた後 ato・様子 yosu・知らせの文 shirase・"
+			.. "知らせを送った回数 kaisu",
 		function()
 			local now = os.clock()
 			Shiki.prune(dekigotoList, now)
@@ -161,6 +199,16 @@ local function registerDebugCommands()
 				gun = { Mikatagun = round(gunShiki.Mikatagun), Tekigun = round(gunShiki.Tekigun) },
 				dekigoto = dekigoto,
 				butai = butai,
+				tochakuKobu = if kobuKiroku
+					then {
+						gun = kobuKiroku.gun,
+						mae = round(kobuKiroku.mae),
+						ato = round(kobuKiroku.ato),
+						yosu = kobuKiroku.yosu,
+						shirase = ShikiNotice.titleOf(ShikiNotice.ofKobu(kobuKiroku), PLAYER_GUN),
+						kaisu = kobuShiraseKaisu,
+					}
+					else nil,
 			})
 		end
 	)
@@ -172,6 +220,7 @@ function ShikiService.start()
 	created.Parent = ReplicatedStorage
 	state = created
 	publishGun()
+	noticeRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NotifyShiki") :: RemoteEvent
 
 	ButaiService.setShikiProvider(ShikiService.ofButai)
 	-- 率いる部隊の無い単騎の上忍（#181）は、軍全体の士気で戦う
