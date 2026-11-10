@@ -157,7 +157,7 @@ Troops にしたのは、総兵力の Total Troops（軍のすべての軍団の
 | 軍と役目の表記 | `Characters.SHURYO_HYOKI` | Allied Commander・Enemy Commander | Allied Commander など | 訳案 |  | 戦場の首領の名前の頭の味方首領・敵首領（names.md の `Senjo.Hyoki.*`。`54b5fc5` の `Characters.GUN_HYOKI` から、`14bf37c` で上忍の味方将・敵将の Allied Jonin・Enemy Jonin を外した）、軍は名札の2行目と同じく Forces を省いた、Enemy Commander と Allied Commander Hayate は頭上の名札（160px）を超える見込み（names.md）、試験の上忍の仮の名前は表記でなく上忍の Jonin に番号を続ける（Jonin 1。英語は Jonin と番号の間に空白を入れる。names.md の `Senjo.NameBango`） |
 | 部隊 | `Butai` | Unit | unit | 訳案 |  | Squad は Avoid にある |
 | 兵数 | `Heisu` | Troops | troops | 仮採用（PM判断 2026-10-18） |  | `86f8b64` の前は画面に数だけが出た（伏兵の札。`86f8b64` で札を消したので、今は画面に出ない）、`0713a02` の前はミニマップの詳細の「兵 {heisu}」にも出た、`0713a02` から同じ Troops を残兵力（詳細の「兵力 {N}」）に使う |
-| 士気 | `Shiki` | Morale | morale | 訳案 |  |  |
+| 士気 | `Shiki` | Morale | morale | 訳案 |  | `3dc7659`（#184）からの士気の知らせ（hud.md の `ShikiNotice.*`）は文なので morale、敵・味方は Forces を省いた Enemy・Allied |
 | 交戦 | `Kosen` | Engagement（交戦中は Engaged、交戦終了の札は Ended） | engagement・engaged | 訳案 |  | ミニマップの部隊の詳細（hud.md の `Minimap.Shosai.*`。`3b1f015`）、衝突・乱戦は Avoid（日本語の用語として）、交戦終了の札の Ended は PM判断（2026-10-19 09:45）で仮採用した短い案（前の案の Disengaged は札の 64px に収まらない見込み） |
 | 拠点 | `Kyoten` | Base | base | 訳案 |  |  |
 | 本陣 | `Honjin` | Main Camp | main camp | 訳案 |  | HQ は Avoid にある、ミニマップの字は M |

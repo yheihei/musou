@@ -1,6 +1,6 @@
 # 戦闘中の画面の文言
 
-戦闘中の HUD（撃破の演出と墨帯のカットインを含む）・ボタン表記・画面上部の戦況・ミニマップ（`e8ffeeb` からの両軍の2段の詳細と、`31b71bc` からの首領の段を含む）・秘計の知らせ（上忍の一時退避と再出撃の知らせ・`fb600bc` からの敵将の撃破の知らせと、拠点制圧の知らせを含む）・タッチの操作ボタン・決着の表示（`1a5223c` から）・イベントシーンのスキップ・戦場の札・拠点と秘計の地点の名札・中にいる拠点の固定札の文。
+戦闘中の HUD（撃破の演出と墨帯のカットインを含む）・ボタン表記・画面上部の戦況・ミニマップ（`e8ffeeb` からの両軍の2段の詳細と、`31b71bc` からの首領の段を含む）・秘計の知らせ（上忍の一時退避と再出撃の知らせ・`fb600bc` からの敵将の撃破の知らせと、拠点制圧の知らせと、`3dc7659` からの士気の知らせを含む）・タッチの操作ボタン・決着の表示（`1a5223c` から）・イベントシーンのスキップ・戦場の札・拠点と秘計の地点の名札・中にいる拠点の固定札の文。
 秘計の名前は [hikei-tokugi.md](hikei-tokugi.md)、キャラクターの名前と頭文字は [names.md](names.md) にある。
 出典の行は `210076b` の時点のもの。
 列と状態の意味は [README](README.md) にある。
@@ -842,6 +842,31 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `SeiatsuNotice.DetailNi` | 拠点制圧の知らせの下の文（まとめた2か所） | {kyoten1}・{kyoten2}を制圧した | Captured {kyoten1} and {kyoten2} | `{kyoten1}`・`{kyoten2}` 制圧した順の拠点の名前（日本語は「・」でつなぐ） | `src/shared/DaiEnshutsu.luau:146,150` | 訳案 | 用語 制圧、区切りの「・」は文の中なので and にした、推定超過（3つの幅とも。14px で末尾を切る、英語は Captured Foot of the Pass and Fuma Main Camp で約319px）、日本語の推定超過（560×320 の約210px だけ。日本語は約224px） |
 | `SeiatsuNotice.DetailHoka` | 拠点制圧の知らせの下の文（まとめた3か所から） | {kyoten1}・{kyoten2}ほか{count}か所を制圧した | Captured {kyoten1}, {kyoten2}, and {count} more | `{kyoten1}`・`{kyoten2}` 最初に制圧した2か所の名前、`{count}` 名前を並べなかった残りの数（1から） | `src/shared/DaiEnshutsu.luau:146,148,150` | 訳案 | 用語 制圧、「ほか{count}か所」は数で形を変えない {count} more にした、推定超過（3つの幅とも。14px で末尾を切る、英語は Captured Foot of the Pass, Fuma Main Camp, and 1 more で約374px）、日本語の推定超過（667×375 の約263px から。日本語は峠のふもと・風魔の本陣ほか1か所を制圧したで約288px で、約294px では9割を超えるだけ） |
 
+### 士気の知らせ
+
+#184 の `3dc7659`（PM判断追記 2026-11-10、本人の「敵の士気が上昇ってメッセージも出してね」）から、途中で着く将（伊賀1と伊賀1・軍団の帳簿（試作）のアトザ）が戦場に着いて、その将の軍全体の士気に倍率を掛けたら、出撃メンバー全員に1回だけ知らせる（`Remotes.NotifyShiki`）。
+文は共有のモジュール `ShikiNotice.luau` にあり、`HikeiNoticeController.luau` が秘計の知らせと同じ並び・枠・秒数で、士気を上げた軍の色の帯を付けて、見出しだけを枠の高さの真ん中に出す（添える文は無い。到着の台詞の順番待ちとは別の場所）。
+文は自分の軍から見て書き、相手の軍は「敵」、自分の軍は「味方」になる。
+値が上がれば上昇、上限のままで増えなければ最高潮、0 のままなどで増えなければ低いままを出す（上がっていないのに上昇とは書かない）。
+コードは「{dare}の士気が上昇！」など3つの形に「敵」「味方」を差し込むが、英語は語順と前に付く語が変わるので、文ごとに1つの Key にした（README の「英訳案の書き方」）。
+「最高潮！」と「低いまま」の文は開発の仮で、本人の指定は「敵の士気が上昇」だけである（`ShikiNotice.luau:11` の注釈）。日本語が決まるまで、この4行の英訳案も仮である。
+今の途中で着く将は敵軍のアトザだけなので、味方の3行は今のステージでは出ない。
+敵と味方は、名札の2行目と固定札（`Label.Kyoten.Detail.*`・`KoteiFuda.Gun.*`）と同じく Forces を省いた Enemy・Allied にし、士気は glossary.md の Morale にした。
+上昇は、上忍の軍団の知らせ（{name} withdrew・{name} retreated）と同じく、起きたことを過去形で書く rose にした。
+見出しは上忍の軍団の知らせと同じ 24px の太字で、欄に入らなければ 14px まで縮める（`showPanel` の `scaled`）。
+欄は秘計の知らせと同じく約294px・667×375 の約263px・560×320 の約210px で、6行とも 14px なら約210px の9割に届かないので、印を付けていない（推定。実測は無い。README の「秘計の知らせの並びの幅」）。
+出典は `3dc7659` の時点の行である（`52adfe6` と同じ）。
+コードを読んで書いた。画面では確かめていない（英語の表示も入れていない）。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `ShikiNotice.Josho.Title.Teki` | 士気の知らせの見出し（相手の軍の士気が上がった） | 敵の士気が上昇！ | Enemy morale rose! | なし | `src/shared/ShikiNotice.luau:34,36`（出すのは `src/client/Controllers/HikeiNoticeController.luau:354-355`） | 訳案 | 用語 士気、本人の指定の文（#184）、今のステージで出るのはアトザの到着、英語は 24px の太字で約235px で、約294px・約263px は縮めずに、約210px は約21px に縮めて収まる見込み（推定。14px なら約137px）、日本語は約192px |
+| `ShikiNotice.Josho.Title.Mikata` | 士気の知らせの見出し（自分の軍の士気が上がった） | 味方の士気が上昇！ | Allied morale rose! | なし | `src/shared/ShikiNotice.luau:34,36` | 訳案 | 用語 士気、今のステージでは出ない（途中で着く将は敵軍のアトザだけ）、英語は 24px の太字で約227px で、約210px は約22px に縮めて収まる見込み（推定。14px なら約132px）、日本語は約216px |
+| `ShikiNotice.Saikocho.Title.Teki` | 士気の知らせの見出し（相手の軍の士気が上限のままで増えない） | 敵の士気は最高潮！ | Enemy morale at its peak! | なし | `src/shared/ShikiNotice.luau:34,38` | 訳案 | 用語 士気、日本語は開発の仮の文で、英訳案も仮、見出しなので is を省いた（Enemy morale is at its peak! は 14px で約200px で、約210px の9割を超える）、英語は 24px の太字で約312px で、約294px は約22px、約263px は約20px、約210px は約16px に縮めて収まる見込み（推定。14px なら約182px で約210px の約87%）、日本語は約216px |
+| `ShikiNotice.Saikocho.Title.Mikata` | 士気の知らせの見出し（自分の軍の士気が上限のままで増えない） | 味方の士気は最高潮！ | Allied morale at its peak! | なし | `src/shared/ShikiNotice.luau:34,38` | 訳案 | 用語 士気、日本語は開発の仮の文で、英訳案も仮、今のステージでは出ない、英語は 24px の太字で約304px で、約210px は約16px に縮めて収まる見込み（推定。14px なら約178px）、日本語は約240px |
+| `ShikiNotice.Kawarazu.Title.Teki` | 士気の知らせの見出し（相手の軍の士気が 0 のままなどで増えない） | 敵の士気は低いまま | Enemy morale stays low | なし | `src/shared/ShikiNotice.luau:34,40` | 訳案 | 用語 士気、日本語は開発の仮の文で、英訳案も仮、英語は 24px の太字で約289px で、約263px は約21px、約210px は約17px に縮めて収まる見込み（推定。14px なら約169px）、日本語は約216px |
+| `ShikiNotice.Kawarazu.Title.Mikata` | 士気の知らせの見出し（自分の軍の士気が 0 のままなどで増えない） | 味方の士気は低いまま | Allied morale stays low | なし | `src/shared/ShikiNotice.luau:34,40` | 訳案 | 用語 士気、日本語は開発の仮の文で、英訳案も仮、今のステージでは出ない、英語は 24px の太字で約281px で、約210px は約17px に縮めて収まる見込み（推定。14px なら約164px）、日本語は約240px |
+
 ## タッチの操作ボタン
 
 スマホの戦闘の操作ボタン（`TouchControlsController.luau`）。
@@ -880,13 +905,15 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 
 #126 の `1a5223c`（PM判断 2026-11-05 21:24・21:27）から、勝敗が決まると全員の戦闘を止め、敵軍の首領の締め台詞の後に、画面の中央の帯へ勝敗を出してジングルを鳴らし、短い余韻の後で終了のイベントシーンとリザルトへ進む（`Ketchaku.luau`・`KetchakuController.luau`）。
 締め台詞は一覧の外で（README の「範囲」）、話者の名前は names.md の `Senjo.*` にある。
+#184 #126 の `bcdbddd`（PM判断 2026-11-10 の 2）から、勝利の会話のあるステージ（伊賀1と伊賀1・軍団の帳簿（試作））の勝利は、帯の前に、戦闘画面のまま会話窓で終了の会話（`Iga1Victory` の8本。冒頭がアトザの退却の一言）を流し、その後に帯を出してリザルトへ進む（終了のイベントシーンは流さない）。
+帯の文は同じで、会話の間はスキップのボタンを出す（下の「イベントシーンのスキップ」。会話の台詞は一覧の外）。
 大きい文は実際の原因を出し、添え書きは敗北のときだけ出す。
 帯の文は `TextScaled` で、欄は画面の幅の 94%、文字の大きさは大きい文が 120〜24px、添え書きが 40〜14px である。
 英語の大きい文は 120px のままだと 1280×720 の約1203px を超えるものがある（Main Camp Has Fallen! は約1406px）が、文字が縮むので切れない見込みで、印を付けていない（推定で、実測は無い）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Ketchaku.Title.Victory` | 帯の大きい文（勝利） | {clan}軍勝利！ | {clan} Victory! | `{clan}` 自軍のクランの名前（names.md の `Clan.*.Name`） | `src/shared/Ketchaku.luau:99`（軍の形は `src/shared/Ketchaku.luau:59`。出すのは `src/client/Controllers/KetchakuController.luau:52`） | 訳案 | 勝利は `Result.Headline.Victory`、軍の Forces は帯の文なので省いた（用語 軍。`Label.Kyoten.Detail.*` と同じく省く形） |
+| `Ketchaku.Title.Victory` | 帯の大きい文（勝利） | {clan}軍勝利！ | {clan} Victory! | `{clan}` 自軍のクランの名前（names.md の `Clan.*.Name`） | `src/shared/Ketchaku.luau:99`（`bcdbddd` から、勝利の会話のある計画は `bcdbddd` の136行にも同じ文。軍の形は `src/shared/Ketchaku.luau:59`。出すのは `src/client/Controllers/KetchakuController.luau:52`） | 訳案 | 勝利は `Result.Headline.Victory`、軍の Forces は帯の文なので省いた（用語 軍。`Label.Kyoten.Detail.*` と同じく省く形） |
 | `Ketchaku.Title.Senshi` | 帯の大きい文（ソロで倒れた本人の敗北） | {name}戦死！ | {name} Has Fallen! | `{name}` キャラクターの表示名（names.md の `Character.*.Name`） | `src/shared/Ketchaku.luau:67` | 訳案 | 戦死は用語の表に無い語 |
 | `Ketchaku.Title.Haiso` | 帯の大きい文（味方の首領が撃破された敗北） | {name}敗走！ | {name} Routed! | `{name}` キャラクターの表示名（names.md の `Character.*.Name`） | `src/shared/Ketchaku.luau:69` | 訳案 | 撃破は戦闘離脱で死亡ではない（#184 の PM判断 2026-11-10） |
 | `Ketchaku.Title.SoloFallback` | 帯の大きい文（ソロの敗北で本人のキャラクターが分からないとき） | 力尽きた！ | You Went Down! | なし | `src/shared/Ketchaku.luau:70` | 訳案 | `Result.Reason.SoloShibo` にそろえた、分かるときは `Ketchaku.Title.Senshi` |
@@ -899,6 +926,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 ## イベントシーンのスキップ
 
 再生中に右上へ出すボタン（`SkipController.luau`）。
+#184 #126 の `bcdbddd` から、決着の演出の中の勝利の会話の間にも同じボタンを出す（文は同じ。README の「出る場面が変わった文言」）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
