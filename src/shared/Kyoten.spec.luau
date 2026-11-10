@@ -938,8 +938,7 @@ test(
 	function()
 		expect(Haichi.shozokuButaiOf((Haichi.get("Iga1") :: Haichi.Haichi).butai)).toEqual({
 			IgaHonjin = "Mikata2",
-			-- 上忍が率いる防衛の部隊も所属の拠点兵（その上忍の軍団の予備兵から補充する。Gundan.luau の所属）
-			Fumoto = "Teki2",
+			-- 峠のふもとは、カルマの Teki2 が攻略になったので所属の拠点兵が無い（#117 の PM判断追記 2026-11-10。補充の守備で守る）
 			FumaHonjin = "Teki3",
 			Gakeshita = "Teki4",
 			Kawakami = "Teki5",
@@ -949,6 +948,7 @@ test(
 		})
 		expect(Haichi.shozokuButaiOf((Haichi.get("Test") :: Haichi.Haichi).butai)).toEqual({
 			MikataHonjin = "Mikata2",
+			-- 上忍が率いる防衛の部隊も所属の拠点兵（その上忍の軍団の予備兵から補充する。Gundan.luau の所属）
 			Higashi = "Teki2",
 			TekiHonjin = "Teki3",
 		})
@@ -1008,12 +1008,16 @@ test(
 			return { heisu = mokuhyo, gundan = gundan, mae = yobihei, ato = yobihei - mokuhyo }
 		end
 		-- 伊賀1: 門前（味方将3の部隊 Mikata1 が始まる）・竹林（味方将6の部隊 Mikata3 が始まる）・川辺の 3 か所で 10 ずつ、各拠点の守備の
-		-- 軍団の予備兵 90 → 80。前の決まりでは門前と竹林は部隊が去るまで作らなかった（去った後に同じ 10 を使う）
+		-- 軍団の予備兵 90 → 80。前の決まりでは門前と竹林は部隊が去るまで作らなかった（去った後に同じ 10 を使う）。
+		-- 敵軍の峠のふもとも、攻略のアウン（Teki1）とカルマ（Teki2。#117 の PM判断追記 2026-11-10 で防衛から攻略へ）の部隊だけが
+		-- 始まるので 10（守備の軍団の予備兵は敵軍の倍率を掛けた 135 → 125）
+		local tekiYobihei = yobihei * Haichi.bairitsuOf("Iga1", "Tekigun")
 		local ima, mae = kaishiHojuOf("Iga1")
 		expect(ima).toEqual({
 			Monzen = kyotenOf("ShubiMonzen"),
 			Chikurin = kyotenOf("ShubiChikurin"),
 			Kawabe = kyotenOf("ShubiKawabe"),
+			Fumoto = { heisu = mokuhyo, gundan = "ShubiFumoto", mae = tekiYobihei, ato = tekiYobihei - mokuhyo },
 		})
 		expect(mae).toEqual({ Kawabe = mokuhyo })
 		-- 試験用ステージ: 西（Mikata1 が始まる）・中央（敵将1の部隊 Teki1 が始まる）で 10 ずつ。前の決まりでは開始の直後は 0
@@ -1232,16 +1236,17 @@ test(
 
 test(
 	"奪回で取り返した拠点は、元の防衛の部隊を所属へ戻して別の 10 を重ねず、欠員はその部隊の軍団の予備兵からだけ足す。"
-		.. "予備兵 0 なら足さず、元の防衛の部隊がいなくなれば今までどおり首領の軍団から作る（伊賀1の峠のふもとの Teki2・崖下の Teki4）",
+		.. "予備兵 0 なら足さず、元の防衛の部隊がいなくなれば今までどおり首領の軍団から作る（試験用ステージの東の Teki2・伊賀1の崖下の Teki4）",
 	function()
 		local mokuhyo = Kyoten.shubiMokuhyo(false)
 		local motoOf = Haichi.shozokuButaiOf((Haichi.get("Iga1") :: Haichi.Haichi).butai)
-		expect(motoOf.Fumoto).toBe("Teki2")
+		-- 伊賀1の峠のふもとの Teki2 は攻略になったので（#117 の PM判断追記 2026-11-10）、上忍が率いる防衛の部隊は試験用ステージで見る
+		expect(Haichi.shozokuButaiOf((Haichi.get("Test") :: Haichi.Haichi).butai).Higashi).toBe("Teki2")
 		expect(motoOf.Gakeshita).toBe("Teki4")
 
 		-- 味方軍が拠点を取り、迎え撃ちに出ていた元の防衛の部隊は範囲の外で残る。敵軍が取り返した（取り返した時は範囲の中）
-		local function torikaesu(state: Gundan.State, kyotenId: string): Kyoten.Kyoten
-			local kyoten = Kyoten.new(kyotenId, false, "Tekigun", nil, "Iga1")
+		local function torikaesu(state: Gundan.State, kyotenId: string, stageId: string?): Kyoten.Kyoten
+			local kyoten = Kyoten.new(kyotenId, false, "Tekigun", nil, stageId or "Iga1")
 			expect(Kyoten.damage(kyoten, kyoten.taikyu)).toBe(true)
 			Gundan.kanraku(state, kyotenId, "Tekigun", {})
 			expect(Kyoten.damage(kyoten, kyoten.taikyu)).toBe(true)
@@ -1250,12 +1255,12 @@ test(
 			return kyoten
 		end
 
-		-- 上忍が率いる Teki2（峠のふもと）。攻略の Teki1 も範囲の中にいる（通過・共闘のほかの部隊のまま）
-		local state = (Gundan.forStage("Iga1")) :: Gundan.State
+		-- 上忍が率いる Teki2（試験用ステージの東）。攻略の Teki1 も範囲の中にいる（通過・共闘のほかの部隊のまま）
+		local state = (Gundan.forStage("Test")) :: Gundan.State
 		local shuryo = Gundan.get(state, "Teki3") :: Gundan.Gundan
 		local teki2 = Gundan.get(state, "Teki2") :: Gundan.Gundan
-		local kyoten = torikaesu(state, "Fumoto")
-		local heisu = Haichi.heisuOf("Iga1", "Teki2") :: number
+		local kyoten = torikaesu(state, "Higashi", "Test")
+		local heisu = Haichi.heisuOf("Test", "Teki2") :: number
 		local list = { butaiOf("Teki2", "Tekigun", heisu, true), butaiOf("Teki1", "Tekigun", 20, true) }
 		local sim: HojuSim = {
 			state = state,
@@ -1266,7 +1271,7 @@ test(
 		}
 		expect(sim.shozoku).toBe("Teki2")
 		local shuryoMae, teki2Mae = shuryo.yobihei, teki2.yobihei
-		-- 目標以上の間は何も作らず足さない（前の決まりでは 0.5 秒で首領の軍団から ShubiFumoto を 10 で作った）
+		-- 目標以上の間は何も作らず足さない（前の決まりでは 0.5 秒で首領の軍団から ShubiHigashi を 10 で作った）
 		expect(stepHojuSim(sim, 5)).toBe(0)
 		expect(#sim.list).toBe(2)
 		expect(shuryo.yobihei).toBe(shuryoMae)
@@ -1281,18 +1286,18 @@ test(
 		expect(#sim.list).toBe(2)
 
 		-- 前の決まり（制圧でいつも所属を外す）なら、首領の軍団から 10 を重ねて作った
-		local maeState = (Gundan.forStage("Iga1")) :: Gundan.State
+		local maeState = (Gundan.forStage("Test")) :: Gundan.State
 		local maeShuryo = Gundan.get(maeState, "Teki3") :: Gundan.Gundan
 		local maeYobihei = maeShuryo.yobihei
 		local mae: HojuSim = {
 			state = maeState,
-			kyoten = torikaesu(maeState, "Fumoto"),
+			kyoten = torikaesu(maeState, "Higashi", "Test"),
 			list = { butaiOf("Teki2", "Tekigun", heisu, true) },
 			shozoku = nil,
 			machi = 0,
 		}
 		expect(stepHojuSim(mae, 0.5)).toBe(mokuhyo)
-		expect(mae.shozoku).toBe("ShubiFumoto")
+		expect(mae.shozoku).toBe("ShubiHigashi")
 		expect(maeShuryo.yobihei).toBe(maeYobihei - mokuhyo)
 
 		-- 上忍のいない Teki4（崖下）。陥落で守備の軍団の予備兵は 0 なので、所属へ戻しても欠員を足さない（予備兵 0 を救わない）

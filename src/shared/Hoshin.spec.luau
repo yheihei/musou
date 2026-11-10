@@ -5352,3 +5352,244 @@ test(
 		expect(#Gundan.kensa(state)).toBe(0)
 	end
 )
+
+-- 優先の攻略目標（#117 の PM判断追記 2026-11-10。経路の判断は #102）。伊賀1のカルマの Teki2 は、道のりが近い川辺（397）でなく
+-- 左の竹林（422）を先に攻める
+
+-- 配置（Haichi.luau）の伊賀1の Teki2 を、峠のふもとの中にとどまっている部隊にする（方針・担当の拠点・優先の攻略目標は配置のまま）
+local function karmaButai(kyotenList: { Hoshin.Kyoten }): Hoshin.Butai
+	for _, item in (Haichi.get("Iga1") :: Haichi.Haichi).butai do
+		if item.id == "Teki2" then
+			local result = butaiIn(kyotenList, item.hoshin, item.gun, item.kyoten)
+			result.id = item.id
+			result.yusen = item.yusen
+			return result
+		end
+	end
+	error("伊賀1の配置に Teki2 が無い")
+end
+
+-- HoshinService と同じ覚え方で判断を重ねる（外した理由が付いた判断の後は、優先の攻略目標を渡さない。前の判断を次へ渡す）
+local function yusenStep(
+	item: Hoshin.Butai,
+	kioku: { yusen: string?, kaijo: Hoshin.YusenKaijo? },
+	kyotenList: { Hoshin.Kyoten },
+	tsunagariList: { Hoshin.Tsunagari }
+): Hoshin.Decision
+	item.yusen = if kioku.kaijo then nil else kioku.yusen
+	local decision = Hoshin.decide(item, kyotenList, tsunagariList, {}, PARAMS)
+	if decision.yusenKaijo and not kioku.kaijo then
+		kioku.kaijo = decision.yusenKaijo
+	end
+	item.previous = decision
+	return decision
+end
+
+test(
+	"優先の攻略目標が有効な間は、道のりが一番近い川辺でなく竹林を目指し、道の途中でも中で攻めている間も変えない（伊賀1のカルマの Teki2）",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		local karma = karmaButai(kyotenList)
+		expect(karma.hoshin).toBe("Koryaku")
+		expect(karma.tanto).toBe("Fumoto")
+		expect(karma.yusen).toBe("Chikurin")
+		-- 優先の攻略目標の無い攻略の部隊（同じ峠のふもとから始まるアウンの Teki1）は、今までどおり道のりが一番近い川辺
+		local aun = butaiIn(kyotenList, "Koryaku", "Tekigun", "Fumoto")
+		local aunDecision = Hoshin.decide(aun, kyotenList, tsunagariList, {}, PARAMS)
+		expect(aunDecision.kyoten).toBe("Kawabe")
+		expect(aunDecision.yusenKaijo).toBe(nil)
+		-- カルマは竹林。既存のつながり（峠のふもと→竹林）をそのままたどるので、次に向かう拠点も竹林
+		local decision = Hoshin.decide(karma, kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kind).toBe("Kyoten")
+		expect(decision.kyoten).toBe("Chikurin")
+		expect(decision.next).toBe("Chikurin")
+		expect(decision.riyu).toBe("Koryaku")
+		expect(decision.yusenKaijo).toBe(nil)
+		-- 道の途中（峠のふもとを出て竹林へ向かっている）
+		karma.position = { x = -150, z = -60 }
+		karma.atKyoten = false
+		karma.mokutekiKyoten = "Chikurin"
+		karma.previous = decision
+		decision = Hoshin.decide(karma, kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("Chikurin")
+		expect(decision.riyu).toBe("Koryaku")
+		expect(decision.yusenKaijo).toBe(nil)
+		-- 竹林の中で攻めている（まだ味方軍の拠点）。落とすまでとどまる
+		local chikurin = find(kyotenList, "Chikurin")
+		karma.position = { x = chikurin.x, z = chikurin.z }
+		karma.kyoten = "Chikurin"
+		karma.prevKyoten = "Fumoto"
+		karma.atKyoten = true
+		karma.mokutekiKyoten = nil
+		karma.previous = decision
+		decision = Hoshin.decide(karma, kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("Chikurin")
+		expect(decision.next).toBe(nil)
+		expect(decision.riyu).toBe("Koryaku")
+		expect(decision.yusenKaijo).toBe(nil)
+	end
+)
+
+test(
+	"優先の攻略目標は、相手の軍の拠点でなくなる・たどれない・一覧に無いのどれでも外れ、その判断から道のりが一番近い相手の拠点へ戻る",
+	function()
+		-- 竹林を落とした（敵軍の所属になった）。竹林の中から、道のりが一番近い相手の拠点の門前（382）へ
+		local kyotenList, tsunagariList = iga1()
+		local karma = karmaButai(kyotenList)
+		local chikurin = find(kyotenList, "Chikurin")
+		setGun(kyotenList, "Chikurin", "Tekigun")
+		karma.position = { x = chikurin.x, z = chikurin.z }
+		karma.kyoten = "Chikurin"
+		karma.prevKyoten = "Fumoto"
+		local decision = Hoshin.decide(karma, kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("Monzen")
+		expect(decision.riyu).toBe("Koryaku")
+		expect(decision.yusenKaijo).toBe("Shozoku")
+		-- ほかの敵軍の部隊が先に落とした（カルマはまだ峠のふもと）。空の竹林へ攻めに行かず、川辺へ
+		kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Chikurin", "Tekigun")
+		decision = Hoshin.decide(karmaButai(kyotenList), kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("Kawabe")
+		expect(decision.yusenKaijo).toBe("Shozoku")
+		-- どちらの軍にも属さない拠点になっても、攻める相手がいないので外す
+		kyotenList, tsunagariList = iga1()
+		setGun(kyotenList, "Chikurin", nil)
+		decision = Hoshin.decide(karmaButai(kyotenList), kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("Kawabe")
+		expect(decision.yusenKaijo).toBe("Shozoku")
+		-- 峠のふもと→竹林だけを落石で塞がれても、敵軍の拠点をたどる裏の道（峠の中腹→風魔の本陣→崖上→崖下→竹林）でたどれる間は
+		-- 外さず、目標は竹林のまま道筋だけが変わる
+		kyotenList, tsunagariList = iga1()
+		block(tsunagariList, "Chikurin", "Fumoto", "Tekigun")
+		decision = Hoshin.decide(karmaButai(kyotenList), kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("Chikurin")
+		expect(decision.next).toBe("Chufuku")
+		expect(decision.yusenKaijo).toBe(nil)
+		-- 崖下→竹林も塞がれた（到達不能）。川辺を落とさないと竹林へ回れないので、川辺へ
+		block(tsunagariList, "Chikurin", "Gakeshita", "Tekigun")
+		decision = Hoshin.decide(karmaButai(kyotenList), kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("Kawabe")
+		expect(decision.riyu).toBe("Koryaku")
+		expect(decision.yusenKaijo).toBe("KeiroNashi")
+		-- 一覧に無い拠点
+		kyotenList, tsunagariList = iga1()
+		karma = karmaButai(kyotenList)
+		karma.yusen = "Nai"
+		decision = Hoshin.decide(karma, kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("Kawabe")
+		expect(decision.yusenKaijo).toBe("Fumei")
+		-- 攻める先がどこにも無くても（相手の拠点が残っていない）、外した理由は担当の拠点へ戻る判断に付く
+		kyotenList, tsunagariList = iga1()
+		for _, item in kyotenList do
+			item.gun = "Tekigun"
+		end
+		decision = Hoshin.decide(karmaButai(kyotenList), kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("Fumoto")
+		expect(decision.riyu).toBe("Shubi")
+		expect(decision.yusenKaijo).toBe("Shozoku")
+		-- 防衛の部隊に書いても使わない（外した理由も付けない）
+		kyotenList, tsunagariList = iga1()
+		karma = karmaButai(kyotenList)
+		karma.hoshin = "Boei"
+		decision = Hoshin.decide(karma, kyotenList, tsunagariList, {}, PARAMS)
+		expect(decision.kyoten).toBe("Fumoto")
+		expect(decision.riyu).toBe("Shubi")
+		expect(decision.yusenKaijo).toBe(nil)
+		local mokuhyo, kaijo = Hoshin.yusenOf(karma, kyotenList, {})
+		expect(mokuhyo).toBe(nil)
+		expect(kaijo).toBe(nil)
+	end
+)
+
+test(
+	"優先の攻略目標は一度外したら戻さず、道が開いても竹林を取り返されても、同じ拠点の間を行き来しない",
+	function()
+		-- 落石で竹林への道（峠のふもと→竹林と、裏の崖下→竹林）を塞がれて川辺へ向かった後、岩が消えても川辺のまま
+		local kyotenList, tsunagariList = iga1()
+		local karma = karmaButai(kyotenList)
+		local kioku: { yusen: string?, kaijo: Hoshin.YusenKaijo? } = { yusen = karma.yusen, kaijo = nil }
+		expect(yusenStep(karma, kioku, kyotenList, tsunagariList).kyoten).toBe("Chikurin")
+		block(tsunagariList, "Chikurin", "Fumoto", "Tekigun")
+		block(tsunagariList, "Chikurin", "Gakeshita", "Tekigun")
+		expect(yusenStep(karma, kioku, kyotenList, tsunagariList).kyoten).toBe("Kawabe")
+		expect(kioku.kaijo).toBe("KeiroNashi")
+		unblock(tsunagariList, "Chikurin", "Fumoto")
+		unblock(tsunagariList, "Chikurin", "Gakeshita")
+		for _ = 1, 3 do
+			local decision = yusenStep(karma, kioku, kyotenList, tsunagariList)
+			expect(decision.kyoten).toBe("Kawabe")
+			expect(decision.yusenKaijo).toBe(nil)
+		end
+		-- 覚えずに渡し続けると竹林へ引き返す（外した後に渡さないのは呼ぶ側の役目）
+		karma.yusen = "Chikurin"
+		expect(Hoshin.decide(karma, kyotenList, tsunagariList, {}, PARAMS).kyoten).toBe("Chikurin")
+
+		-- 竹林を落として門前へ向かった後、味方軍が竹林を取り返しても（後方を失っていない位置で）竹林へ引き返さない
+		kyotenList, tsunagariList = iga1()
+		karma = karmaButai(kyotenList)
+		kioku = { yusen = karma.yusen, kaijo = nil }
+		setGun(kyotenList, "Chikurin", "Tekigun")
+		expect(yusenStep(karma, kioku, kyotenList, tsunagariList).kyoten).toBe("Kawabe")
+		expect(kioku.kaijo).toBe("Shozoku")
+		setGun(kyotenList, "Chikurin", "Mikatagun")
+		for _ = 1, 3 do
+			expect(yusenStep(karma, kioku, kyotenList, tsunagariList).kyoten).toBe("Kawabe")
+		end
+		expect(kioku.kaijo).toBe("Shozoku")
+	end
+)
+
+test(
+	"優先の攻略目標へ向かう間も、兵站の決まりが先。竹林の中で後方の峠のふもとを取られたら攻め続けずに撤退か突破を選び、優先は外さない",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		local karma = karmaButai(kyotenList)
+		local kioku: { yusen: string?, kaijo: Hoshin.YusenKaijo? } = { yusen = karma.yusen, kaijo = nil }
+		local chikurin = find(kyotenList, "Chikurin")
+		karma.position = { x = chikurin.x, z = chikurin.z }
+		karma.kyoten = "Chikurin"
+		karma.prevKyoten = "Fumoto"
+		expect(yusenStep(karma, kioku, kyotenList, tsunagariList).riyu).toBe("Koryaku")
+		-- 後方の峠のふもとを味方軍に取られた。竹林の隣の崖下は本陣へつながった敵軍の拠点なので、そこへ撤退する
+		setGun(kyotenList, "Fumoto", "Mikatagun")
+		local decision = yusenStep(karma, kioku, kyotenList, tsunagariList)
+		expect(decision.riyu).toBe("Tettai")
+		expect(decision.kyoten).toBe("Gakeshita")
+		expect(decision.tettai).toBe(true)
+		expect(decision.yusenKaijo).toBe(nil)
+		expect(kioku.kaijo).toBe(nil)
+		-- 崖下に着いたら、ふだんの判断へ戻る。竹林はまだ味方軍の拠点でたどれるので、もう一度竹林を攻める
+		local gakeshita = find(kyotenList, "Gakeshita")
+		karma.position = { x = gakeshita.x, z = gakeshita.z }
+		karma.kyoten = "Gakeshita"
+		karma.prevKyoten = "Chikurin"
+		decision = yusenStep(karma, kioku, kyotenList, tsunagariList)
+		expect(decision.riyu).toBe("Koryaku")
+		expect(decision.kyoten).toBe("Chikurin")
+	end
+)
+
+test(
+	"率いる部隊を失ったカルマ（増援・突撃の単騎）も、配置の部隊の優先の攻略目標のまま竹林を目指し、外した後は川辺へ向かう",
+	function()
+		local kyotenList, tsunagariList = iga1()
+		local jonin = joninIn(kyotenList, "Tekigun", "Fumoto")
+		jonin.id = "Karma"
+		local hoshin: Hoshin.TankiHoshin = { hoshin = "Koryaku", tanto = "Fumoto", yusen = "Chikurin" }
+		for _, mode in { "Zoen", "Totsugeki" } do
+			local decision = Hoshin.decideTanki(jonin, mode, nil, kyotenList, tsunagariList, {}, PARAMS, hoshin)
+			expect(decision.kyoten).toBe("Chikurin")
+			expect(decision.riyu).toBe("Koryaku")
+			expect(decision.yusenKaijo).toBe(nil)
+			-- 外した後（呼ぶ側が渡さない）は、道のりが一番近い川辺
+			local nashi: Hoshin.TankiHoshin = { hoshin = "Koryaku", tanto = "Fumoto" }
+			decision = Hoshin.decideTanki(jonin, mode, nil, kyotenList, tsunagariList, {}, PARAMS, nashi)
+			expect(decision.kyoten).toBe("Kawabe")
+		end
+		-- 竹林が敵軍の所属になっていれば、単騎の判断でも外した理由を返す
+		setGun(kyotenList, "Chikurin", "Tekigun")
+		local decision = Hoshin.decideTanki(jonin, "Zoen", nil, kyotenList, tsunagariList, {}, PARAMS, hoshin)
+		expect(decision.kyoten).toBe("Kawabe")
+		expect(decision.yusenKaijo).toBe("Shozoku")
+	end
+)

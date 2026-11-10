@@ -4,6 +4,7 @@
 -- 11拠点・13のつながりと出撃・退避の地点を行き来でき、拠点の戦う広さを削らず、落石の岩で道を塞げ、
 -- 別の道の部隊が壁を挟んで交戦しないこと。Studio の歩きと戦いの確かめの代わりにはしない
 local Config = require("../../src/shared/Config")
+local Haichi = require("../../src/shared/Haichi")
 local Hoshin = require("../../src/shared/Hoshin")
 local MichiShoheki = require("../../src/shared/MichiShoheki")
 local Zoen = require("../../src/shared/Zoen")
@@ -1078,10 +1079,11 @@ test(
 )
 
 test(
-	"開始時の攻略の行き先は道のりで決まり、竹林の味方の将は左の崖下へ、門前の味方の将は川辺を通って峠のふもとへ、峠のふもとのアウンは川辺へ向かう",
+	"開始時の攻略の行き先は道のりで決まり、竹林の味方の将は左の崖下へ、門前の味方の将は川辺を通って峠のふもとへ、峠のふもとのアウンは川辺へ向かう"
+		.. "（カルマだけは配置の優先の攻略目標で左の竹林へ）",
 	function()
 		local kyotenList, tsunagariList = hoshinOf()
-		local function ikisaki(gun: string, kyoten: string): Hoshin.Decision
+		local function ikisaki(gun: string, kyoten: string, yusen: string?): Hoshin.Decision
 			local at = centerOf(kyoten)
 			local item: Hoshin.Butai = {
 				id = "Koryaku",
@@ -1091,6 +1093,7 @@ test(
 				position = { x = at.x, z = at.z },
 				kyoten = kyoten,
 				atKyoten = true,
+				yusen = yusen,
 			} :: any
 			return Hoshin.decide(item, kyotenList, tsunagariList, {})
 		end
@@ -1102,6 +1105,17 @@ test(
 		expect(chuo.next).toBe("Kawabe")
 		local aun = ikisaki("Tekigun", "Fumoto")
 		expect(aun.kyoten).toBe("Kawabe")
+		-- カルマの Teki2 は、配置の優先の攻略目標で左の竹林へ（#117 の PM判断追記 2026-11-10。峠のふもと→竹林の道をそのまま進む）
+		local teki2: Haichi.Butai? = nil
+		for _, item in (Haichi.get("Iga1") :: Haichi.Haichi).butai do
+			if item.id == "Teki2" then
+				teki2 = item
+			end
+		end
+		local karma = ikisaki("Tekigun", (teki2 :: Haichi.Butai).kyoten, (teki2 :: Haichi.Butai).yusen)
+		expect(karma.kyoten).toBe("Chikurin")
+		expect(karma.next).toBe("Chikurin")
+		expect(karma.yusenKaijo).toBe(nil)
 		-- 崖下を落としたら、左の筋を進む
 		kyotenList = hoshinOf({ Gakeshita = "Mikatagun" })
 		expect(ikisaki("Mikatagun", "Gakeshita").kyoten).toBe("Gakeue")

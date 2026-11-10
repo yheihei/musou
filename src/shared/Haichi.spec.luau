@@ -431,6 +431,61 @@ test("相手の軍の拠点から始まる部隊を見つける", function()
 end)
 
 test(
+	"優先の攻略目標は伊賀1のカルマの Teki2 だけにあり（竹林。部隊の表を共有する伊賀1・軍団の帳簿も同じ）、敗北確認と試験用ステージには無い",
+	function()
+		local function yusenOf(stageId: string): { [string]: string }
+			local result = {}
+			for _, butai in (Haichi.get(stageId) :: Haichi.Haichi).butai do
+				result[butai.id] = butai.yusen
+			end
+			return result
+		end
+		expect(yusenOf("Iga1")).toEqual({ Teki2 = "Chikurin" })
+		expect(yusenOf("Iga1Gundan")).toEqual({ Teki2 = "Chikurin" })
+		expect(yusenOf("Iga1Haiboku")).toEqual({})
+		expect(yusenOf("Test")).toEqual({})
+		for _, butai in (Haichi.get("Iga1") :: Haichi.Haichi).butai do
+			if butai.id == "Teki2" then
+				-- 防衛から攻略へ（#117 の PM判断追記 2026-11-10）。率いる上忍・始まる拠点・兵数は変えない
+				expect(butai.jonin).toBe("Karma")
+				expect(butai.hoshin).toBe("Koryaku")
+				expect(butai.kyoten).toBe("Fumoto")
+			end
+		end
+		expect(Haichi.heisuOf("Iga1", "Teki2")).toBe(Haichi.heisuOf("Iga1", "Teki1"))
+	end
+)
+
+test(
+	"優先の攻略目標の誤り（攻略でない部隊、無い拠点、開始時に自分の軍の拠点）を見つける",
+	function()
+		-- 試験用ステージの Teki1 は攻略（中央から）、Teki2 は防衛（東）
+		local haichi = testHaichi(function(copy)
+			copy.butai[3].yusen = "Nishi"
+		end)
+		expect(#Haichi.validate(haichi, TEST_STAGE)).toBe(0)
+		haichi = testHaichi(function(copy)
+			copy.butai[3].yusen = "Nai"
+			copy.butai[4].yusen = "Nishi"
+		end)
+		local problems = Haichi.validate(haichi, TEST_STAGE)
+		expect(contains(problems, "部隊 Teki1 の優先の攻略目標 Nai が無い")).toBe(true)
+		expect(
+			contains(problems, "部隊 Teki2 の優先の攻略目標 Nishi は攻略の部隊にしか書けない")
+		).toBe(true)
+		haichi = testHaichi(function(copy)
+			copy.butai[3].yusen = "Higashi"
+		end)
+		expect(
+			contains(
+				Haichi.validate(haichi, TEST_STAGE),
+				"部隊 Teki1 の優先の攻略目標 Higashi は開始時に自分の軍の拠点"
+			)
+		).toBe(true)
+	end
+)
+
+test(
 	"上忍の誤り（NPC に無い、操作キャラクター、首領、2つの部隊を率いる、クラン違い）を見つける",
 	function()
 		local haichi = testHaichi(function(copy)

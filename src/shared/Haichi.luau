@@ -42,6 +42,10 @@ export type Butai = {
 	hoshin: Hoshin,
 	-- 開始時にいる拠点
 	kyoten: string,
+	-- 優先の攻略目標の拠点 ID（#117 の PM判断追記 2026-11-10、経路の判断は #102）。攻略の部隊だけに書ける。書くと、道のりが
+	-- 一番近い相手の拠点の代わりに、この拠点を最初に攻める（Hoshin.luau の「優先の攻略目標」。相手の軍の拠点でなくなるか、
+	-- たどれなくなったら外れて、ふだんの攻略の判断へ戻る）。省くと今までどおり
+	yusen: string?,
 }
 
 -- 試験用ステージの目印の位置。区画の中心からのスタッドで、X は東、Z は南が +
@@ -114,7 +118,8 @@ local definitions: { [string]: Haichi } = {
 	-- 味方軍に本陣1つと通常拠点3つ、敵軍に本陣1つと通常拠点6つ（左・中央・右の筋に2つずつ。計11）を置き、開始時に両軍の兵站線は
 	-- すべてつながる（#117 の PM判断 2026-11-04 09:02。敵の後ろの3つと左の両将を足した）。拠点の位置と道筋は配置図
 	-- （docs/map/iga-1.md の「仮版」）に沿って、プレースの目印（tools/place/iga1_kari.luau で置く）に持つ。
-	-- 配役は試験用ステージの上忍と首領を流用する（人選の確定ではない）。敵軍は峠のふもとに攻略と防衛の上忍、崖上に防衛の上忍を置き、
+	-- 配役は試験用ステージの上忍と首領を流用する（人選の確定ではない）。敵軍は峠のふもとに攻略の上忍2人（アウンは川辺へ、
+	-- カルマは優先の攻略目標の竹林へ。#117 の PM判断追記 2026-11-10）、崖上に防衛の上忍を置き、峠のふもとは補充の守備、
 	-- ほかの拠点と本陣は上忍のいない守備で守る。味方軍は門前と竹林から攻め上がる2部隊と本陣の守備で、
 	-- 通常拠点の守備は補充（Kyoten 節の Shubi）で増える。敵軍の上忍と首領は秘計を持ち込まない（#135 の PM判断 10/20 朝。
 	-- 敵の秘計は、伊賀1・敗北確認（Iga1Haiboku）の持ち込みで確かめる）
@@ -155,8 +160,18 @@ local definitions: { [string]: Haichi } = {
 			{ id = "Mikata3", gun = "Mikatagun", jonin = "ShikenJonin6", hoshin = "Koryaku", kyoten = "Chikurin" },
 			-- アウン（#108）。攻略で川辺へ向かう（台本の B06 の門前には届かない。docs/story/iga-1.md）
 			{ id = "Teki1", gun = "Tekigun", jonin = "Aun", hoshin = "Koryaku", kyoten = "Fumoto" },
-			-- カルマ（#108）。峠のふもとの守りなので、前線で必ず会う
-			{ id = "Teki2", gun = "Tekigun", jonin = "Karma", hoshin = "Boei", kyoten = "Fumoto" },
+			-- カルマ（#108）。左の竹林を先に攻める（#117 の PM判断追記 2026-11-10。本人の「カルマを左の拠点を攻める形にして」。
+			-- 前は峠のふもとの防衛で、攻め込まなかった）。道のりだけで決めると川辺（397）が竹林（422）より先になるので、
+			-- 優先の攻略目標に竹林を書く。竹林を落とすか、たどれなくなったら、ふだんの攻略の判断（道のりが一番近い相手の拠点）へ戻る。
+			-- 峠のふもとは所属の拠点兵が無くなり、味方軍の通常拠点と同じ補充の守備（Kyoten 節の ShubiMokuhyo）で守る
+			{
+				id = "Teki2",
+				gun = "Tekigun",
+				jonin = "Karma",
+				hoshin = "Koryaku",
+				kyoten = "Fumoto",
+				yusen = "Chikurin",
+			},
 			{ id = "Teki3", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "FumaHonjin" },
 			{ id = "Teki4", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Gakeshita" },
 			{ id = "Teki5", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Kawakami" },
@@ -311,7 +326,8 @@ definitions.Iga1Haiboku = {
 }
 
 -- 伊賀1・軍団の帳簿（#181 の試作で作った比較用の定義）。伊賀第1ステージの仮版と同じ区画の目印を使い、拠点・つながり・部隊の
--- 表もそのまま引く（2026-10-21 20:14 の PM判断で伊賀1も軍団の帳簿を使うようになったので、今は伊賀1と同じ）。秘計は持ち込まない
+-- 表もそのまま引く（2026-10-21 20:14 の PM判断で伊賀1も軍団の帳簿を使うようになったので、今は伊賀1と同じ。
+-- 部隊の表を伊賀1と共有するので、カルマの Teki2 の攻略と優先の攻略目標も伊賀1と一緒に変わる）。秘計は持ち込まない
 definitions.Iga1Gundan = {
 	stageId = "Iga1Gundan",
 	kyoten = definitions.Iga1.kyoten,
@@ -668,6 +684,24 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 		end
 		if not table.find(Haichi.hoshinList, butai.hoshin) then
 			table.insert(problems, `部隊 {butai.id} の方針 {butai.hoshin} は無い`)
+		end
+		local yusen = butai.yusen
+		if yusen then
+			local mokuhyo = byId[yusen]
+			if butai.hoshin ~= "Koryaku" then
+				table.insert(
+					problems,
+					`部隊 {butai.id} の優先の攻略目標 {yusen} は攻略の部隊にしか書けない`
+				)
+			end
+			if not mokuhyo then
+				table.insert(problems, `部隊 {butai.id} の優先の攻略目標 {yusen} が無い`)
+			elseif mokuhyo.gun == butai.gun then
+				table.insert(
+					problems,
+					`部隊 {butai.id} の優先の攻略目標 {yusen} は開始時に自分の軍の拠点`
+				)
+			end
 		end
 		local heisu = Haichi.heisuOf(haichi.stageId, butai.id)
 		if not heisu or heisu <= 0 then

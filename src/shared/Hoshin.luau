@@ -13,6 +13,14 @@
 -- - 救援は、耐久が上限の KyuenRate 以下に減り、攻める軍が範囲の中にいる自分の軍の拠点（救援が要る拠点。needsKyuen）のうち、
 --   道のりが一番近い拠点へ向かう。なければ担当の拠点へ戻ってとどまる
 -- - 攻略で目指せる相手の拠点が無いときも、担当の拠点へ戻ってとどまる
+-- - 優先の攻略目標（部隊の yusen。配置の Haichi.luau の yusen を HoshinService が渡す。#117 の PM判断追記 2026-11-10、経路は #102）。
+--   攻略の部隊は、yusen の拠点が相手の軍の拠点で、今の位置からたどれる間は、道のりが一番近い相手の拠点の代わりに yusen を目指す
+--   （道筋は今までどおりつながりと経由点。道のりの数は変えない）。孤立・撤退（下の決まり）は今までどおり先に見るので、
+--   兵站が切れれば再接続・撤退・突破を選ぶ。ふだんの攻略の判断に来たときに、yusen が相手の軍の拠点でない（落とした、
+--   どちらにも属さない。Shozoku）か、たどれない（落石で塞がれた、相手の拠点の先にある。KeiroNashi。自分の軍の拠点をたどる
+--   遠回りの道でたどれる間は外さず、目標はそのままで道筋だけが変わる）か、一覧に無ければ（Fumei）、
+--   その判断から道のりが一番近い相手の拠点へ戻り、外した理由を判断の yusenKaijo に添える。呼ぶ側は外した後 yusen を渡さない
+--   （一度外したら、取り返されても道が開いても戻さない。同じ拠点の間を行き来しない。yusenOf）
 -- - 防衛・救援の部隊の担当の拠点を相手の軍に取られたら、取り返しに向かう（奪回 Dakkai。#102 の PM判断 2026-10-28 09:45 の1。
 --   decideDakkai）。たどれる間は担当の拠点へ向かい、中にとどまって落とすまで攻める（取られた拠点へ「帰還」「守備」と書かない。
 --   防衛は取られた拠点のそばの相手を迎え撃たず、救援は救援が要る拠点があればそちらが先）。攻略の部隊と同じ兵站の決まり
@@ -199,6 +207,10 @@ export type Riyu =
 -- 決めるのは ButaiJotai.joninJotaiCodeOf
 export type JoninRiyu = "Gouryu" | "Bobi" | "KeiroNashi" | "Kiken" | "Chohatsu" | "Teishi"
 
+-- 優先の攻略目標を外した理由。Shozoku は相手の軍の拠点でなくなった（落とした）、KeiroNashi は今の位置からたどれない、
+-- Fumei は拠点の一覧に無い
+export type YusenKaijo = "Shozoku" | "KeiroNashi" | "Fumei"
+
 -- 判断の結果。Kyoten は拠点を目指す（next は次に向かう拠点。道筋の上で着いていれば nil）、
 -- Butai は相手の部隊を迎え撃つ、Stay はその場にとどまる。riyu は待つか動く理由。
 -- tettai は撤退の続き（撤退・突破と、撤退の途中の経路なし）の判断か。行き先に着くまで続ける。
@@ -216,6 +228,9 @@ export type Decision = {
 	riyu: Riyu?,
 	tettai: boolean?,
 	semesaki: string?,
+	-- 優先の攻略目標（部隊の yusen）を、この判断で外した理由。外していなければ nil（yusen を渡していない判断も nil）。
+	-- 呼ぶ側は、これが付いた判断の後は yusen を渡さない
+	yusenKaijo: YusenKaijo?,
 }
 
 -- 方針で動かす部隊
@@ -238,6 +253,8 @@ export type Butai = {
 	prevKyoten: string?,
 	-- 前の判断（選んだ行き先を、使えなくなるまで変えない）
 	previous: Decision?,
+	-- 優先の攻略目標の拠点 ID（攻略の部隊だけ。配置の yusen）。外した後と、書いていない部隊は nil
+	yusen: string?,
 	-- 今の位置から、自分の軍を止める落石の岩を越えずに向かえる拠点と道のり（上忍の hashi。道の障壁の計算 MichiShoheki.hashiOf で
 	-- 求める。部隊は渡さず、iwa から道に沿って求める）
 	hashi: { [string]: number }?,
@@ -344,8 +361,9 @@ export type ZoenMichi = { kyoten: string, points: { Point } }
 -- 位置（最初の点）からその拠点の中心（最後の点）までの点の並び、tochaku はもうその拠点の中にいるか（点は増援の位置だけ）
 export type ZoenKikan = { kyoten: string, points: { Point }, tochaku: boolean }
 
--- 増援で進軍を続ける上忍（decideTanki の mode Zoen）が使う、配置の部隊の方針と担当の拠点
-export type TankiHoshin = { hoshin: Haichi.Hoshin, tanto: string }
+-- 増援で進軍を続ける上忍（decideTanki の mode Zoen）が使う、配置の部隊の方針と担当の拠点。yusen は配置の部隊の優先の攻略目標
+-- （外していない間だけ渡す。増援と突撃の攻略の上忍が、率いていた部隊と同じ拠点を目指し続ける）
+export type TankiHoshin = { hoshin: Haichi.Hoshin, tanto: string, yusen: string? }
 
 -- 撤退か突破で動く部隊の、今の交戦の相手か手前で待たせている交戦中の相手（ridatsuAite）。inSemesaki は相手が元の攻め先の
 -- 範囲の中にいるか
@@ -1431,6 +1449,33 @@ local function decideDakkai(
 	return stay("KeiroNashi")
 end
 
+-- 攻略の部隊の優先の攻略目標（#117 の PM判断追記 2026-11-10）。reach は今の位置からの道のり（Hoshin.reach・reachFrom）。
+-- 目指す拠点（有効な間は yusen）と、外した理由を返す。yusen を渡していないか攻略でない部隊は nil, nil。
+-- yusen が一覧に無い・相手の軍の拠点でない・たどれないなら、目指す拠点は nil（呼ぶ側がふだんの攻略の判断で選ぶ）で、理由を返す
+function Hoshin.yusenOf(butai: Butai, kyotenList: { Kyoten }, reach: { [string]: Reach }): (string?, YusenKaijo?)
+	local yusen = butai.yusen
+	if not yusen or butai.hoshin ~= "Koryaku" then
+		return nil, nil
+	end
+	local mokuhyo: Kyoten? = nil
+	for _, kyoten in kyotenList do
+		if kyoten.id == yusen then
+			mokuhyo = kyoten
+			break
+		end
+	end
+	if not mokuhyo then
+		return nil, "Fumei"
+	end
+	if mokuhyo.gun ~= Gun.opponentOf(butai.gun) then
+		return nil, "Shozoku"
+	end
+	if not reach[yusen] then
+		return nil, "KeiroNashi"
+	end
+	return yusen, nil
+end
+
 -- 部隊の方針から、目指す拠点か迎え撃つ相手の部隊を決める
 function Hoshin.decide(
 	butai: Butai,
@@ -1461,12 +1506,19 @@ function Hoshin.decide(
 		end
 	end
 
+	-- 優先の攻略目標を外した理由（外した判断にだけ添える。下の担当の拠点へ戻る判断にも添える）
+	local yusenKaijo: YusenKaijo? = nil
 	if butai.hoshin == "Koryaku" then
-		local target = closest(kyotenList, reach, function(kyoten)
+		-- 優先の攻略目標が有効な間はそれを、外れたら道のりが一番近い相手の拠点を目指す（#117 の PM判断追記 2026-11-10）
+		local yusen, kaijo = Hoshin.yusenOf(butai, kyotenList, reach)
+		yusenKaijo = kaijo
+		local target = yusen or closest(kyotenList, reach, function(kyoten)
 			return kyoten.gun == opponent
 		end)
 		if target then
-			return toward(reach, target, "Koryaku")
+			local decision = toward(reach, target, "Koryaku")
+			decision.yusenKaijo = yusenKaijo
+			return decision
 		end
 	elseif butai.hoshin == "Boei" then
 		local tanto = byId[butai.tanto]
@@ -1513,9 +1565,12 @@ function Hoshin.decide(
 		if decision.next then
 			decision.riyu = "Kikan"
 		end
+		decision.yusenKaijo = yusenKaijo
 		return decision
 	end
-	return stay("KeiroNashi")
+	local decision = stay("KeiroNashi")
+	decision.yusenKaijo = yusenKaijo
+	return decision
 end
 
 -- 撤退か突破で動く部隊が、交戦の相手か順番待ちの相手 aite から離れてよいか。相手が元の攻め先の範囲の中にいる
@@ -1985,6 +2040,11 @@ function Hoshin.decideTanki(
 	if mode == "Zoen" and hoshin then
 		walker.hoshin = hoshin.hoshin
 		walker.tanto = hoshin.tanto
+	end
+	-- 増援と突撃の攻略の上忍は、率いていた部隊の優先の攻略目標を目指し続ける（部隊を失った前後で行き先が入れ替わらない。
+	-- #117 の PM判断追記 2026-11-10）。突破（旧仕様）は帰り道を開く判断なので使わない
+	if hoshin and (mode == "Zoen" or mode == "Totsugeki") and walker.hoshin == "Koryaku" then
+		walker.yusen = hoshin.yusen
 	end
 	if mode == "Zoen" then
 		local decision = Hoshin.decide(walker, kyotenList, tsunagariList, tekiList, p)
