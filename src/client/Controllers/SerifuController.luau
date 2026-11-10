@@ -5,7 +5,8 @@
 -- （今の戦場の上忍と首領は名札と同じ「敵首領」。#119）をそのまま出し、届かなければキャラクターの表示名にする。入力を受け取らない
 -- 表示だけなので、出している間も操作・カメラ・HUD はそのまま。
 -- 続けて届いた台詞は順番に出し、順番待ちの上限を超えたら古い台詞から捨てる（最終離脱と討ち取りの台詞は押し出さない）。
--- 1本を出しておく秒数（Serifu.battleTime。長い文ほど長く、待ちが重なれば短く）と順番待ちの上限は Config.luau の Serifu 節、文は ReplicatedStorage.Shared.Serifu にある。開始の会話を
+-- 1本を出しておく秒数（Serifu.battleTime。長い文ほど長く、待ちが重なれば短く。本人の台本の行＝Serifu.isMonogatari は待ちが
+-- 重なっても短くしない。#125 の PM判断 2026-11-10 18:03）と順番待ちの上限は Config.luau の Serifu 節、文は ReplicatedStorage.Shared.Serifu にある。開始の会話を
 -- 戦闘の画面で流す形（#87）では、開始のイベントシーンの台本の行が「シーン ID.台本の ID」の台詞 ID で届き、文は
 -- ReplicatedStorage.Shared.KaishiKaiwa の textOf がどちらからも引く。
 --
@@ -102,7 +103,7 @@ function SerifuController.start()
 			display(gui, line)
 			gui.screen:SetAttribute("SaigoId", line.id)
 			gui.screen:SetAttribute("Dashita", (gui.screen:GetAttribute("Dashita") :: number? or 0) + 1)
-			task.wait(Serifu.battleTime(line.text, #queue.items))
+			task.wait(Serifu.battleTime(line.text, #queue.items, Serifu.isMonogatari(line.id)))
 		end
 		-- 待っている間に捨てられていたら、枠に触らない（捨てたときに隠した。次の台詞は新しい処理が出している）
 		if Serifu.isCurrent(queue, generation) then
