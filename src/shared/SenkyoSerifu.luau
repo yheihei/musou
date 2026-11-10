@@ -28,6 +28,7 @@
 -- | Shutsugen | 上忍か首領 jonin が個体として姿を現した | jonin |
 -- | Saigo | 上忍 jonin の最終離脱が確定した（倒れた本人の台詞は TaihiSerifu.luau。ここはそれを受ける別の人の台詞） | jonin |
 -- | Tochaku | 途中で着く将 jonin が戦場に着いた（Stages.luau の tochaku） | jonin |
+-- | Soguu | 出撃メンバーの誰かが、個体として出ている上忍か首領 jonin に SoguuKyori 以内まで近づいた（遭遇。#184 の PM判断（4））。着いただけ・個体が出ただけ（Shutsugen）では合わない | jonin |
 -- | TairyokuHanbun | 上忍か首領 jonin の体力が上限の HanbunRate を切った（倒れたときは除く） | jonin |
 -- | Nokori | 戦闘の残り時間が seconds 秒を切った | seconds |
 -- | Heiryoku | 兵力が value まで減った | value |
@@ -59,6 +60,7 @@ export type Kikkake =
 	| "Shutsugen"
 	| "Saigo"
 	| "Tochaku"
+	| "Soguu"
 	| "TairyokuHanbun"
 	| "Nokori"
 	| "Heiryoku"
@@ -90,7 +92,12 @@ export type Entry = {
 	kaishiScene: string?,
 	-- true なら、jonin と zaisen と taijo の将が出るステージでだけ流れる行。表を引くステージにその将がいなくても誤りにしない（伊賀1の敵将の台詞。#108）
 	shoGaDeruToki: boolean?,
+	-- true なら、本人の台本（docs/story）にまだ無い仮の行（本人未承認の案。台本との照合から外す）
+	kari: boolean?,
 }
+
+-- 水平の位置。x は東、z は南が +（ワールドの座標）
+export type Point = { x: number, z: number }
 
 -- 戦況の変化。サーバーが拾って pick に渡す
 export type Henka = {
@@ -115,6 +122,8 @@ export type Henka = {
 	by: string?,
 	-- 最終離脱した上忍のキャラクター ID（どのきっかけでも。zaisen と taijo の判断に使う。#184）
 	taijo: { [string]: boolean }?,
+	-- 将の個体から、いちばん近い出撃メンバーまでの水平の距離（Soguu）
+	kyori: number?,
 	-- 交戦を始めてからの、自分の部隊と相手の部隊の交戦の損害（Oshi）
 	songai: number?,
 	aiteSongai: number?,
@@ -141,6 +150,7 @@ SenkyoSerifu.kikkakeList = {
 	"Shutsugen",
 	"Saigo",
 	"Tochaku",
+	"Soguu",
 	"TairyokuHanbun",
 	"Nokori",
 	"Heiryoku",
@@ -234,6 +244,17 @@ local definitions: { [string]: { Entry } } = {
 			jonin = "Atoza",
 			speaker = "Hayate",
 			hyojo = "Odoroki",
+		},
+		-- アトザとの初めての遭遇（#184 の PM判断（4）。仮・本人未承認の案。台本 docs/story/iga-1.md には無い）。
+		-- 到着（Tochaku）と個体の出現（Shutsugen）とは別で、出撃メンバーがアトザの個体に近づいたときに1回だけ
+		{
+			id = "Iga1KariSoguuAtoza",
+			shoGaDeruToki = true,
+			kari = true,
+			kikkake = "Soguu",
+			jonin = "Atoza",
+			speaker = "Atoza",
+			hyojo = "Tsujo",
 		},
 		-- 門前まで攻め入られて、アウンが戦場にいるとき
 		{
@@ -443,6 +464,9 @@ function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): bool
 		return entry.jonin == henka.jonin and entry.hikei == henka.hikei
 	elseif kikkake == "Kishu" or kikkake == "Shutsugen" or kikkake == "Saigo" or kikkake == "Tochaku" then
 		return entry.jonin == henka.jonin
+	elseif kikkake == "Soguu" then
+		local kyori = henka.kyori
+		return entry.jonin == henka.jonin and kyori ~= nil and kyori <= p.SoguuKyori
 	elseif kikkake == "Gekiha" then
 		if entry.by ~= nil and entry.by ~= henka.by then
 			return false
@@ -465,6 +489,19 @@ function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): bool
 		return value ~= nil and before ~= nil and before > value and henka.after == value
 	end
 	return false
+end
+
+-- 位置 jonin の将の個体から、位置 players の出撃メンバーのうちいちばん近い人までの水平の距離。誰もいなければ nil
+function SenkyoSerifu.saitanKyori(jonin: Point, players: { Point }): number?
+	local saitan: number? = nil
+	for _, player in players do
+		local dx, dz = player.x - jonin.x, player.z - jonin.z
+		local kyori = math.sqrt(dx * dx + dz * dz)
+		if saitan == nil or kyori < saitan then
+			saitan = kyori
+		end
+	end
+	return saitan
 end
 
 -- 台詞を出してよいか。このステージでまだ出しておらず、話者が操作キャラクターなら、そのキャラクターで出撃した人がいる
@@ -529,6 +566,7 @@ local REQUIRED: { [Kikkake]: { string } } = {
 	Shutsugen = { "jonin" },
 	Saigo = { "jonin" },
 	Tochaku = { "jonin" },
+	Soguu = { "jonin" },
 	TairyokuHanbun = { "jonin" },
 	Nokori = { "seconds" },
 	Heiryoku = { "value" },

@@ -2780,6 +2780,7 @@ local SNAPSHOT = {
 		SekkinRange = 80,
 		HanbunRate = 0.5,
 		OshiMargin = 5,
+		SoguuKyori = 40,
 	},
 	TaihiSerifu = {
 		MachiMax = 8.5,

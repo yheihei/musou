@@ -1620,6 +1620,7 @@ export type SenkyoSerifuSection = {
 	SekkinRange: number,
 	HanbunRate: number,
 	OshiMargin: number,
+	SoguuKyori: number,
 }
 
 export type TaihiSerifuSection = {
@@ -6993,6 +6994,9 @@ local Config: Config = {
 		SekkinRange = 80, -- 相手の部隊が拠点に近づいたとみなす、拠点の中心からの水平の距離（スタッド）
 		HanbunRate = 0.5, -- 拠点の耐久と上忍・首領の体力が「半分を切った」とみなす、上限に対する割合
 		OshiMargin = 5, -- 交戦で押されているとみなす、交戦を始めてからの交戦の損害の相手との差（兵数）
+		-- 出撃メンバーが将の個体に遭遇したとみなす水平の距離（スタッド。#184 の PM判断（4）。仮の値）。個体が出る距離
+		-- （Jittaikaken 節の AppearRadius）より短くして、個体が出ただけでは遭遇にしない。将が狙い始める距離（Kata 節の AggroRange）の少し内側
+		SoguuKyori = 40,
 	},
 
 	-- 倒れた上忍本人の台詞（TaihiSerifu.luau。#125 の PM判断 2026-11-05 21:22）

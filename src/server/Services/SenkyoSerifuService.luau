@@ -12,6 +12,9 @@
 -- - Hikei は HikeiService.activated（上忍と首領が使ったときだけ）、Kishu は FukuheiService.kishu（上忍と首領の伏兵だけ）
 -- - Gekiha は JoninService.defeated（by は倒したプレイヤーが使っているキャラクター）、
 --   Shutsugen は JoninService.kotaiChanged、TairyokuHanbun は JoninService.healthChanged
+-- - Soguu（遭遇。#184 の PM判断（4））は見回りで拾う。個体として出ている将から、いちばん近い出撃メンバーまでの水平の距離を
+--   渡す（SoguuKyori 以内で合う。着いただけ・個体が出ただけでは拾わない。出した台詞はこのステージで1回だけなので、再接近・
+--   個体の出直し・複数人の同時の接近で重ならない）
 -- - Saigo は GundanService の yosuChanged（最終離脱。倒れた本人の台詞の後に、それを受ける台詞を出す）、Tochaku は TochakuService.tochaku
 -- - どの変化にも最終離脱した上忍（TochakuService.taijoOf）を添える（zaisen と taijo の判断。#184）
 -- - Sekkin・Oshi・Nokori・Heiryoku は、CheckInterval 秒ごとに戦場を見回って拾う
@@ -110,6 +113,7 @@ local function describe(henka: SenkyoSerifu.Henka): string
 			"hikei",
 			"by",
 			"kyoten",
+			"kyori",
 			"songai",
 			"aiteSongai",
 			"before",
@@ -387,9 +391,39 @@ local function patrolOshi()
 	end
 end
 
+-- 出撃メンバーが、個体として出ている上忍か首領に近づいたか（遭遇）を見回る。まだ出していない遭遇の台詞のある将だけを見る
+local function patrolSoguu()
+	local ichi: { SenkyoSerifu.Point } = {}
+	for _, member in StageService.getMembers() do
+		local character = member.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if root and root:IsA("BasePart") then
+			table.insert(ichi, { x = root.Position.X, z = root.Position.Z })
+		end
+	end
+	local mita: { [string]: boolean } = {}
+	for _, entry in entries do
+		local id = entry.jonin
+		if entry.kikkake ~= "Soguu" or not id or played[entry.id] or mita[id] then
+			continue
+		end
+		mita[id] = true
+		local jonin = JoninService.get(id)
+		if jonin and JoninService.isKotai(id) then
+			local kyori = SenkyoSerifu.saitanKyori(jonin.position, ichi)
+			if kyori then
+				handle({ kikkake = "Soguu", jonin = id, kyori = kyori }, true)
+			end
+		end
+	end
+end
+
 local function patrol()
 	if not active then
 		return
+	end
+	if SenkyoSerifu.hasPending(entries, "Soguu", played) then
+		patrolSoguu()
 	end
 	if SenkyoSerifu.hasPending(entries, "Sekkin", played) then
 		patrolSekkin()
