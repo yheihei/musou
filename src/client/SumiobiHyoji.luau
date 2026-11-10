@@ -22,10 +22,16 @@
 --   すぐ隠す（GekihaHyoji.refreshActive が tomeru を呼ぶ。リザルトの幕の下へ持ち越さない）
 -- - 入力を受け取らない（Active は false）。ミニマップより上、台詞と秘計の知らせより下に描く（Ui.Layer.Sumiobi）。出している間だけ
 --   Heartbeat で見え方を進め（見本の時間指定をそのまま計算するため。出していない間は見回らない）、終わったら外す
+-- - 画面の上部の会話の枠（Ui.kaiwaWaku。戦闘中の台詞と勝利の会話）を出している間は、枠に重ねない（#125 の PM判断 2026-11-10
+--   18:03）。置き場所を決めるときに枠を避ける部品に足し（Sumiobi の pcOkibaOf・touchOkibaOf の kaiwa）、帯は枠の下へ寄る
+--   （入らなければ縮む。置けなければ出さない）。枠を出していない間の置き場所は変えない。出している帯に後から出た・伸びた枠が
+--   掛かったら（Sumiobi.kaiwaKakaruOf）、その場で枠を避けた置き場所へ置き直し（見え方の時刻は進めたまま）、置けなければ
+--   大演出を打ち切って薄く消す（DaiEnshutsuKanri.uchikiru。節目は札に縮む）。枠が消えても、出している帯は元の高さへ戻さない
 -- - 確認用に、PlayerGui.Sumiobi の Attribute に、出した回数（Kaisu。最後に書く）・最後の種類（SaigoShurui。Fushime か Hikei）・
 --   大きい文字（SaigoMoji）・系統の札（SaigoFuda）・説明（SaigoSetsumei）・顔を出したか（SaigoKao）・演出の軽減（SaigoKeigen）・
 --   消えきるまでの秒数（SaigoByo）・帯の範囲（SaigoObi。画面のピクセルの Rect）・大きい文字の画面での大きさ（SaigoMojiSize）・
---   倍率（SaigoScale）・実発火の種類（SaigoHakka。Kishu か Bakuhatsu。実発火でなければ空）・設置の帯からつないだか（SaigoTsunagi）と、
+--   倍率（SaigoScale）・会話の枠を避けて帯の上端が下へ寄った高さ（SaigoKaiwaOshi。画面のピクセル。枠を出していないか掛からなければ
+--   0。縮めて枠の横に置いたときは負のことがある）・出している帯を枠の下へ置き直した回数（OkinaoshiKaisu）・実発火の種類（SaigoHakka。Kishu か Bakuhatsu。実発火でなければ空）・設置の帯からつないだか（SaigoTsunagi）と、
 --   消えたときに書く、出していた秒数（SaigoMietaByo。つないだ帯は設置の帯を出し始めてから）・打ち切ったか（SaigoUchikiri）、
 --   打ち切った回数（UchikiriKaisu）、今出しているか（Mieru）を書く
 
@@ -151,6 +157,9 @@ type HikeiGui = {
 type Play = {
 	shurui: Sumiobi.Shurui,
 	okiba: Sumiobi.Okiba,
+	-- 節目の格（秘計は nil）と、秘計の帯に出している文（節目は nil）。会話の枠を避けて置き直すときに使う
+	kaku: number?,
+	moji: Sumiobi.HikeiMoji?,
 	-- 秘計の名前の段の切り抜きの幅（見本のピクセル。節目は 0）
 	meiHaba: number,
 	startedAt: number,
@@ -170,6 +179,7 @@ local plays: { [Sumiobi.Shurui]: Play } = {}
 local connection: RBXScriptConnection? = nil
 local kaisu = 0
 local uchikiriKaisu = 0
+local okinaoshiKaisu = 0
 
 -- 透明度を、濃さ koi（0〜1）に合わせる。元の透明度 base の部品を、koi が 0 なら見えなくする
 local function applyKoi(list: { Fade }, koi: number)
@@ -699,10 +709,35 @@ local function ensureStepping()
 	end)
 end
 
--- 出し始めたことを書く（回数は最後に書く。その変化を見張れば、ほかの値はもう書けている）
+-- 会話の枠の範囲が kaiwa のとき（出していなければ nil）の帯の置き場所（タッチの配置は配置の結果から、PC は安全な範囲の実際の
+-- 大きさと秘計の枚の数から）。置けなければ nil
+local function okibaAt(shurui: Sumiobi.Shurui, kaku: number?, kaiwa: Sumiobi.Rect?): Sumiobi.Okiba?
+	local layout = Ui.touchLayout()
+	local placement = layout.placement
+	if layout.active and placement then
+		return Sumiobi.touchOkibaOf(shurui, placement, kaku, kaiwa)
+	end
+	local size = Ui.realSafeAreaSize()
+	local hikeiCount = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
+	return Sumiobi.pcOkibaOf(shurui, size.X, size.Y, hikeiCount, kaku, kaiwa)
+end
+
+-- 帯の範囲・大きい文字の大きさ・倍率と、会話の枠を避けて下へ寄った高さを書く
+local function recordOkiba(shurui: Sumiobi.Shurui, okiba: Sumiobi.Okiba, kaku: number?)
+	local s = getScreen()
+	local obi = Sumiobi.obiOf(shurui, okiba)
+	local moto = if Ui.kaiwaWaku() then okibaAt(shurui, kaku, nil) else nil
+	s:SetAttribute("SaigoObi", Rect.new(obi.x, obi.y, obi.x + obi.width, obi.y + obi.height))
+	s:SetAttribute("SaigoMojiSize", math.round(Sumiobi.mojiSizeOf(shurui) * okiba.scale * 10) / 10)
+	s:SetAttribute("SaigoScale", math.round(okiba.scale * 1000) / 1000)
+	s:SetAttribute("SaigoKaiwaOshi", if moto then math.round(Sumiobi.kaiwaOshiOf(shurui, okiba, moto)) else 0)
+end
+
+-- 出し始めたことを書く（回数は最後に書く。その変化を見張れば、ほかの値はもう書けている）。kaku は節目の格（秘計は nil）
 local function record(
 	shurui: Sumiobi.Shurui,
 	okiba: Sumiobi.Okiba,
+	kaku: number?,
 	moji: string,
 	fuda: string?,
 	setsumei: string?,
@@ -713,7 +748,6 @@ local function record(
 	tsunagi: boolean?
 )
 	local s = getScreen()
-	local obi = Sumiobi.obiOf(shurui, okiba)
 	s:SetAttribute("SaigoHakka", hakka or "")
 	s:SetAttribute("SaigoTsunagi", tsunagi == true)
 	s:SetAttribute("SaigoShurui", shurui)
@@ -723,9 +757,7 @@ local function record(
 	s:SetAttribute("SaigoKao", kao)
 	s:SetAttribute("SaigoKeigen", keigen)
 	s:SetAttribute("SaigoByo", total)
-	s:SetAttribute("SaigoObi", Rect.new(obi.x, obi.y, obi.x + obi.width, obi.y + obi.height))
-	s:SetAttribute("SaigoMojiSize", math.round(Sumiobi.mojiSizeOf(shurui) * okiba.scale * 10) / 10)
-	s:SetAttribute("SaigoScale", math.round(okiba.scale * 1000) / 1000)
+	recordOkiba(shurui, okiba, kaku)
 	s:SetAttribute("SaigoMietaByo", nil)
 	s:SetAttribute("SaigoUchikiri", nil)
 	s:SetAttribute("Mieru", true)
@@ -733,16 +765,45 @@ local function record(
 	s:SetAttribute("Kaisu", kaisu)
 end
 
--- 今の画面での帯の置き場所（タッチの配置は配置の結果から、PC は安全な範囲の実際の大きさと秘計の枚の数から）。置けなければ nil
+-- 今の画面での帯の置き場所。画面の上部の会話の枠を出している間は、枠を避けた置き場所（枠の下へ寄る）。置けなければ nil
 function SumiobiHyoji.okibaOf(shurui: Sumiobi.Shurui, kaku: number?): Sumiobi.Okiba?
-	local layout = Ui.touchLayout()
-	local placement = layout.placement
-	if layout.active and placement then
-		return Sumiobi.touchOkibaOf(shurui, placement, kaku)
+	return okibaAt(shurui, kaku, Ui.kaiwaWaku())
+end
+
+-- 出している帯に、後から出た・伸びた会話の枠が掛かったら、枠を避けた置き場所へ置き直す（見え方の時刻は進めたまま。出した回数は
+-- 増やさない）。置けなければ大演出を打ち切る（薄く消す。節目は GekihaHyoji が札に縮める）。枠に掛からない帯は動かさない
+local function okinaosu()
+	local kaiwa = Ui.kaiwaWaku()
+	for shurui, play in plays do
+		if play.kirisuteAt or not Sumiobi.kaiwaKakaruOf(shurui, play.okiba, kaiwa) then
+			continue
+		end
+		local okiba = SumiobiHyoji.okibaOf(shurui, play.kaku)
+		if not okiba then
+			DaiEnshutsuKanri.uchikiru(shurui)
+			continue
+		end
+		play.okiba = okiba
+		if shurui == "Fushime" then
+			local g = fushimeGui :: FushimeGui
+			layoutFushime(g, okiba)
+			g.scale.Scale = okiba.scale
+		else
+			local g = hikeiGui :: HikeiGui
+			local moji = play.moji
+			if moji then
+				play.meiHaba = layoutHikei(g, okiba, moji)
+			end
+			g.root.Position = UDim2.fromOffset(okiba.x, okiba.y)
+			g.scale.Scale = okiba.scale
+		end
+		recordOkiba(shurui, okiba, play.kaku)
+		okinaoshiKaisu += 1
+		getScreen():SetAttribute("OkinaoshiKaisu", okinaoshiKaisu)
 	end
-	local size = Ui.realSafeAreaSize()
-	local hikeiCount = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
-	return Sumiobi.pcOkibaOf(shurui, size.X, size.Y, hikeiCount, kaku)
+	if anyPlaying() then
+		step(os.clock())
+	end
 end
 
 -- 節目の帯を出す（text は大見出しの文、kaku は格、keigen は演出の軽減の間か）。置けなければ出さずに false
@@ -766,13 +827,14 @@ function SumiobiHyoji.fushime(text: string, kaku: number, keigen: boolean): bool
 	plays.Fushime = {
 		shurui = "Fushime",
 		okiba = okiba,
+		kaku = kaku,
 		meiHaba = 0,
 		startedAt = os.clock(),
 		hold = hold,
 		total = total,
 		keigen = keigen,
 	}
-	record("Fushime", okiba, text, nil, nil, false, keigen, total)
+	record("Fushime", okiba, kaku, text, nil, nil, false, keigen, total)
 	step(os.clock())
 	ensureStepping()
 	return true
@@ -802,13 +864,14 @@ function SumiobiHyoji.hikei(id: string): number?
 	plays.Hikei = {
 		shurui = "Hikei",
 		okiba = okiba,
+		moji = moji,
 		meiHaba = rowWidth,
 		startedAt = os.clock(),
 		hold = hold,
 		total = total,
 		keigen = false,
 	}
-	record("Hikei", okiba, moji.mei, moji.fuda, moji.setsumei, image ~= nil, false, total)
+	record("Hikei", okiba, nil, moji.mei, moji.fuda, moji.setsumei, image ~= nil, false, total)
 	step(os.clock())
 	ensureStepping()
 	return total
@@ -830,10 +893,23 @@ function SumiobiHyoji.hakka(kind: string, moji: Sumiobi.HikeiMoji): (number?, nu
 	if play and not play.kirisuteAt and HikeiHakka.tsunaguOf(now - play.startedAt, play.hold) then
 		local elapsed = now - play.startedAt
 		play.meiHaba = layoutHikei(g, play.okiba, moji)
+		play.moji = moji
 		play.tsunagi = elapsed
 		play.hold = elapsed + hold
 		play.total = elapsed + total
-		record("Hikei", play.okiba, moji.mei, moji.fuda, moji.setsumei, g.kao.Visible, false, play.total, kind, true)
+		record(
+			"Hikei",
+			play.okiba,
+			nil,
+			moji.mei,
+			moji.fuda,
+			moji.setsumei,
+			g.kao.Visible,
+			false,
+			play.total,
+			kind,
+			true
+		)
 		step(now)
 		return total, elapsed
 	end
@@ -856,6 +932,7 @@ function SumiobiHyoji.hakka(kind: string, moji: Sumiobi.HikeiMoji): (number?, nu
 	plays.Hikei = {
 		shurui = "Hikei",
 		okiba = okiba,
+		moji = moji,
 		meiHaba = rowWidth,
 		startedAt = now,
 		hold = hold,
@@ -863,7 +940,7 @@ function SumiobiHyoji.hakka(kind: string, moji: Sumiobi.HikeiMoji): (number?, nu
 		keigen = false,
 		tsunagi = nil,
 	}
-	record("Hikei", okiba, moji.mei, moji.fuda, moji.setsumei, image ~= nil, false, total, kind, false)
+	record("Hikei", okiba, nil, moji.mei, moji.fuda, moji.setsumei, image ~= nil, false, total, kind, false)
 	step(os.clock())
 	ensureStepping()
 	return total, nil
@@ -910,6 +987,7 @@ function SumiobiHyoji.start()
 	local created = Ui.screenGui("Sumiobi", Ui.Layer.Sumiobi, { fushime.root, hikei.root })
 	created:SetAttribute("Kaisu", 0)
 	created:SetAttribute("UchikiriKaisu", 0)
+	created:SetAttribute("OkinaoshiKaisu", 0)
 	created:SetAttribute("Mieru", false)
 	screen = created
 	-- 操作キャラクターの顔の画像を先に読み込んでおく（初めて出す帯で顔が読み込み待ちで欠けないように）
@@ -933,6 +1011,7 @@ function SumiobiHyoji.start()
 	DaiEnshutsuKanri.onUchikiri("Hikei", function()
 		SumiobiHyoji.uchikiri("Hikei")
 	end)
+	Ui.onKaiwaWakuChanged(okinaosu)
 end
 
 return SumiobiHyoji

@@ -16,10 +16,14 @@
 -- - 置き場所は、ほかの部品（obstacles）と間をあけ、箱の下端を画面の高さの Soko の割合より下にしない（真ん中の主人公の体を
 --   覆わない）。見本の高さに置けなければ、ほかの部品の下へずらし、入らなければ帯を短くし（NagasaMin まで）、文字ごと縮める
 --   （大きい文字が TouchMojiMin を下回るまで）。それでも置けなければ nil（呼ぶ側は今までどおり端に縮める）
--- - PC は戦況・左下の体力の枠・右下の撃破と秘計の枚などを避け、ミニマップ・秘計の知らせ・台詞・固定札・部隊の詳細には
+-- - PC は戦況・左下の体力の枠・右下の撃破と秘計の枚などを避け、ミニマップ・秘計の知らせ・固定札・部隊の詳細には
 --   重ねてよい（見本の帯もミニマップと固定札の下の辺りに重なる。ミニマップより上、台詞と知らせより下に描く）。
 --   タッチの配置は、操作ボタン・ジャンプボタン・秘計の枚・撃破・戦況・体力の枠を避ける（秘計の枚が左上にあるので、帯は
 --   たいてい枚の下になる）
+-- - 画面の上部の会話の枠（戦闘中の台詞と勝利の会話。KaiwaWaku）を出している間は、枠にも重ねない（#125 の PM判断 2026-11-10
+--   18:03「会話は墨帯などと重ねない」）。枠を避ける部品の1つに足して置くので、帯は枠の下へ寄り、Soko より下へは出ず、入らなければ
+--   縮め、それでも置けなければ nil（pcOkibaOf・touchOkibaOf の kaiwa）。枠を出していない間の置き場所は変えない。出している帯に
+--   後から枠が掛かったか（kaiwaKakaruOf）と、枠を避けて下へ寄った高さ（kaiwaOshiOf）もここで決める
 -- - 演出の軽減の間（節目だけ）は、伸ばす・寄せる・広げる・飛沫・動かすを止め、KeigenIn 秒で薄く出して Kieru 秒で薄く消す
 -- - 上の大演出か危機で打ち切ったら、その時の見え方から Uchikiri 秒で薄くして消す
 
@@ -320,7 +324,8 @@ end
 
 -- PC の窓で避ける部品（安全な範囲のピクセル）。戦況・左下の体力の枠・右下の撃破と連続撃破の帯と秘計の枚（左下の枠の上の
 -- 操作の案内は #182 の PM判断 2026-10-22 18:46 で消した）。
--- ミニマップ・秘計の知らせ・台詞・固定札・部隊の詳細には重ねてよい（見本の帯もミニマップに重なる）
+-- ミニマップ・秘計の知らせ・固定札・部隊の詳細には重ねてよい（見本の帯もミニマップに重なる）。出している会話の枠は
+-- pcOkibaOf が足す
 function Sumiobi.pcObstaclesOf(width: number, height: number, hikeiCount: number): { Rect }
 	local screens = TouchLayout.pcScreensOf(width, height, hikeiCount)
 	local list: { Rect } = {}
@@ -334,17 +339,20 @@ function Sumiobi.pcObstaclesOf(width: number, height: number, hikeiCount: number
 end
 
 -- PC の窓（安全な範囲の実際の大きさ width x height）での帯の置き場所。hikeiCount は右下に出している秘計の枚の数、kaku は
--- 節目の格（秘計は省く）
-function Sumiobi.pcOkibaOf(shurui: Shurui, width: number, height: number, hikeiCount: number, kaku: number?): Okiba?
-	local okiba = okibaOf(
-		shurui,
-		width,
-		height,
-		Sumiobi.pcObstaclesOf(width, height, hikeiCount),
-		Config.SmallScreen.Gap,
-		Config.SmallScreen.Margin,
-		1
-	)
+-- 節目の格（秘計は省く）、kaiwa は出している会話の枠の範囲（安全な範囲のピクセル。出していなければ省く）で、避ける部品に足す
+function Sumiobi.pcOkibaOf(
+	shurui: Shurui,
+	width: number,
+	height: number,
+	hikeiCount: number,
+	kaku: number?,
+	kaiwa: Rect?
+): Okiba?
+	local obstacles = Sumiobi.pcObstaclesOf(width, height, hikeiCount)
+	if kaiwa then
+		table.insert(obstacles, kaiwa)
+	end
+	local okiba = okibaOf(shurui, width, height, obstacles, Config.SmallScreen.Gap, Config.SmallScreen.Margin, 1)
 	return if okiba then Sumiobi.kakuOkibaOf(shurui, okiba, Sumiobi.kakuScaleOf(shurui, kaku)) else nil
 end
 
@@ -368,12 +376,39 @@ function Sumiobi.touchObstaclesOf(layout: TouchLayout.Layout): { Rect }
 	return list
 end
 
--- タッチの配置（TouchLayout.compute の結果）での帯の置き場所（画面のピクセル）。置けなければ nil
-function Sumiobi.touchOkibaOf(shurui: Shurui, layout: TouchLayout.Layout, kaku: number?): Okiba?
+-- タッチの配置（TouchLayout.compute の結果）での帯の置き場所（画面のピクセル）。置けなければ nil。kaiwa は出している会話の枠の
+-- 範囲（画面のピクセル。出していなければ省く）で、設計の大きさに直して避ける部品に足す
+function Sumiobi.touchOkibaOf(shurui: Shurui, layout: TouchLayout.Layout, kaku: number?, kaiwa: Rect?): Okiba?
 	local p = Config.TouchControls
-	local okiba =
-		okibaOf(shurui, layout.width, layout.height, Sumiobi.touchObstaclesOf(layout), p.Gap, p.Margin, layout.scale)
+	local obstacles = Sumiobi.touchObstaclesOf(layout)
+	if kaiwa then
+		local s = layout.scale
+		table.insert(
+			obstacles,
+			{ x = kaiwa.x / s, y = kaiwa.y / s, width = kaiwa.width / s, height = kaiwa.height / s }
+		)
+	end
+	local okiba = okibaOf(shurui, layout.width, layout.height, obstacles, p.Gap, p.Margin, layout.scale)
 	return if okiba then Sumiobi.kakuOkibaOf(shurui, okiba, Sumiobi.kakuScaleOf(shurui, kaku)) else nil
+end
+
+-- 置き場所 okiba に出している帯が、会話の枠 kaiwa（画面のピクセル。出していなければ nil）に掛かるか。節目は箱、秘計は帯と顔
+-- （置くときに間をあける範囲と同じ）。出している帯に後から枠が出た・伸びたときに、置き直すかを決める
+function Sumiobi.kaiwaKakaruOf(shurui: Shurui, okiba: Okiba, kaiwa: Rect?): boolean
+	if not kaiwa then
+		return false
+	end
+	if shurui == "Fushime" then
+		return TouchLayout.overlaps(Sumiobi.hakoOf(shurui, okiba), kaiwa)
+	end
+	return TouchLayout.overlaps(Sumiobi.obiOf(shurui, okiba), kaiwa)
+		or TouchLayout.overlaps(kaoRectOf(okiba.x, okiba.y, okiba.scale), kaiwa)
+end
+
+-- 会話の枠を避けた置き場所 okiba の帯が、枠を出していないときの置き場所 moto から下へ寄った高さ（画面のピクセル。帯の上端で
+-- 測る。寄っていなければ 0）
+function Sumiobi.kaiwaOshiOf(shurui: Shurui, okiba: Okiba, moto: Okiba): number
+	return Sumiobi.obiOf(shurui, okiba).y - Sumiobi.obiOf(shurui, moto).y
 end
 
 -- 出しておく秒数（消し始めるまで）と、消えきるまでの秒数。節目は格 kaku の秒数

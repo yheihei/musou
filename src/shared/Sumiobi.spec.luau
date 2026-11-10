@@ -3,6 +3,7 @@ local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local Hikei = require("./Hikei")
 local HikeiHakka = require("./HikeiHakka")
+local KaiwaWaku = require("./KaiwaWaku")
 local KaoGraphic = require("./KaoGraphic")
 local Sumiobi = require("./Sumiobi")
 local TouchLayout = require("./TouchLayout")
@@ -785,9 +786,247 @@ test(
 				error(`SumiobiHyoji.luau に「{line}」が無い`)
 			end
 		end
-		-- 名前の段の切り抜きの幅は layoutHikei の戻り値だけから決める（自分の秘計の帯・実発火の帯・つなぎの3か所）
+		-- 名前の段の切り抜きの幅は layoutHikei の戻り値だけから決める（自分の秘計の帯・実発火の帯・つなぎ・会話の枠を避ける
+		-- 置き直しの4か所）
 		local _, count = string.gsub(source, "layoutHikei%(g, [%w%.]+, moji%)", "")
-		expect(count).toBe(3)
+		expect(count).toBe(4)
 		expect(string.find(source, "fudaWidth + 1", 1, true)).toBe(nil)
+	end
+)
+
+-- 画面の上部の会話の枠（KaiwaWaku。#125 の PM判断 2026-11-10 18:03「会話は墨帯などと重ねない」）を出している間の置き場所。
+-- 枠は顔のある話者の、本文 gyo 行の高さ（KaiwaMado と同じ材料から。左上の秘計の枚は 3 枚）
+local HASHI = 24
+local function pcKaiwaOf(width: number, height: number, gyo: number): Rect
+	local screens = TouchLayout.pcScreensOf(width, height, 3)
+	local waku = KaiwaWaku.kihonOf({
+		width = width,
+		height = height,
+		jokyo = screens.BattleStatus,
+		minimap = screens.Minimap,
+		hashi = HASHI,
+	})
+	local honbun = math.ceil(waku.moji * Config.KaiwaWaku.GyoTakasa) * gyo
+	return KaiwaWaku.rectOf(waku, KaiwaWaku.takasaOf(waku, honbun, waku.moji, true))
+end
+local function touchKaiwaOf(layout: TouchLayout.Layout, gyo: number): Rect
+	local k = layout.scale
+	local screens = TouchLayout.screensOf(layout.width, layout.height, nil, k)
+	local hidari = screens.Gekihasu
+	local migi, shita = hidari.x + hidari.width, hidari.y + hidari.height
+	for _, mai in layout.hikei do
+		migi = math.max(migi, mai.x + mai.width)
+		shita = math.max(shita, mai.y + mai.height)
+	end
+	local waku = KaiwaWaku.kihonOf({
+		width = layout.width * k,
+		height = layout.height * k,
+		jokyo = scaled(screens.BattleStatus, k),
+		minimap = scaled(screens.Minimap, k),
+		hidariue = scaled({ x = hidari.x, y = hidari.y, width = migi - hidari.x, height = shita - hidari.y }, k),
+		hashi = HASHI * k,
+	})
+	local honbun = math.ceil(waku.moji * Config.KaiwaWaku.GyoTakasa) * gyo
+	return KaiwaWaku.rectOf(waku, KaiwaWaku.takasaOf(waku, honbun, waku.moji, true))
+end
+
+-- 枠を避けた置き場所 okiba を確かめる。枠と間をあけ、箱は画面の中で Soko より下へ出ず、大きい文字は下限以上
+local function kaiwaShippai(
+	shurui: Sumiobi.Shurui,
+	okiba: Sumiobi.Okiba,
+	kaiwa: Rect,
+	width: number,
+	height: number,
+	gap: number
+): string?
+	local hako = Sumiobi.hakoOf(shurui, okiba)
+	if hako.y < 0 or hako.y + hako.height > height * Config.Sumiobi.Soko + 1e-6 then
+		return "高さの外"
+	end
+	if hako.x < 0 or hako.x + hako.width > width + 1e-6 then
+		return "横の外"
+	end
+	if Sumiobi.mojiSizeOf(shurui) * okiba.scale < Config.Sumiobi.TouchMojiMin - 1e-6 then
+		return "文字が小さい"
+	end
+	for _, part in partsOf(shurui, okiba) do
+		if TouchLayout.overlaps(part, kaiwa, gap - 1e-6) then
+			return "会話の枠に重なる"
+		end
+	end
+	if Sumiobi.kaiwaKakaruOf(shurui, okiba, kaiwa) then
+		return "kaiwaKakaruOf が掛かると答える"
+	end
+	return nil
+end
+
+test(
+	"会話の枠を出していないか、帯に掛からない所の枠なら、帯の置き場所は枠の無いときと同じ（常時は動かさない）",
+	function()
+		for _, shurui in { "Fushime", "Hikei" } :: { Sumiobi.Shurui } do
+			for _, size in { { 1179, 761 }, { 986, 681 }, { 1920, 1022 } } do
+				local width, height = size[1], size[2]
+				local moto = Sumiobi.pcOkibaOf(shurui, width, height, 3, 3) :: Sumiobi.Okiba
+				expect(Sumiobi.pcOkibaOf(shurui, width, height, 3, 3, nil)).toEqual(moto)
+				-- 画面の下のほうの枠は帯に掛からない
+				local shita = { x = 24, y = height * 0.7, width = width * 0.7, height = 100 }
+				expect(Sumiobi.pcOkibaOf(shurui, width, height, 3, 3, shita)).toEqual(moto)
+				expect(Sumiobi.kaiwaKakaruOf(shurui, moto, nil)).toBe(false)
+				expect(Sumiobi.kaiwaKakaruOf(shurui, moto, shita)).toBe(false)
+				expect(Sumiobi.kaiwaOshiOf(shurui, moto, moto)).toBe(0)
+			end
+			for _, c in { { 724, 354, true, false }, { 986, 681, false, true } } do
+				local layout = TouchLayout.compute(c[1], c[2], nil, c[3], c[4])
+				local moto = Sumiobi.touchOkibaOf(shurui, layout, 3) :: Sumiobi.Okiba
+				expect(Sumiobi.touchOkibaOf(shurui, layout, 3, nil)).toEqual(moto)
+				local shita = { x = 24, y = c[2] * 0.7, width = c[1] * 0.7, height = 60 }
+				expect(Sumiobi.touchOkibaOf(shurui, layout, 3, shita)).toEqual(moto)
+			end
+		end
+	end
+)
+
+test(
+	"PC の窓（1179×761・986×681）で会話の枠を出している間は、帯は枠の下へ寄り、画面の高さの 55% より下へ出ず、縮まない（本文 2〜3 行）",
+	function()
+		-- { 幅, 高さ, 行, 節目の帯の上端と下端と寄った高さ, 秘計の帯の上端と下端と寄った高さ }
+		for _, c in
+			{
+				{ 1179, 761, 2, 180, 300, 40, 228, 346, 76 },
+				{ 1179, 761, 3, 217, 337, 77, 265, 383, 113 },
+				{ 986, 681, 2, 222, 322, 94, 262, 361, 122 },
+			}
+		do
+			local width, height = c[1], c[2]
+			local kaiwa = pcKaiwaOf(width, height, c[3])
+			for index, shurui in { "Fushime", "Hikei" } :: { Sumiobi.Shurui } do
+				local moto = Sumiobi.pcOkibaOf(shurui, width, height, 3, 3) :: Sumiobi.Okiba
+				-- 枠の無いときの置き場所は枠に掛かる（寄せないと重なる）
+				expect(Sumiobi.kaiwaKakaruOf(shurui, moto, kaiwa)).toBe(true)
+				local okiba = Sumiobi.pcOkibaOf(shurui, width, height, 3, 3, kaiwa) :: Sumiobi.Okiba
+				expect(kaiwaShippai(shurui, okiba, kaiwa, width, height, Config.SmallScreen.Gap)).toBe(nil)
+				expect(okiba.scale).toBeNear(moto.scale, 1e-9)
+				local obi = Sumiobi.obiOf(shurui, okiba)
+				local at = 4 + (index - 1) * 3
+				expect(obi.y).toBeNear(c[at], 1)
+				expect(obi.y + obi.height).toBeNear(c[at + 1], 1)
+				expect(Sumiobi.kaiwaOshiOf(shurui, okiba, moto)).toBeNear(c[at + 2], 1)
+				-- 枠の下に Gap あけて箱を置く
+				expect(Sumiobi.hakoOf(shurui, okiba).y).toBeNear(kaiwa.y + kaiwa.height + Config.SmallScreen.Gap, 1e-6)
+			end
+		end
+	end
+)
+
+test(
+	"タッチの配置で会話の枠を出している間は、画面のピクセルの枠を設計の大きさに直して避ける（模擬 986×681 は枠の下、模擬 724×354 は縮めて枠の下か枚の下）",
+	function()
+		-- { 幅, 高さ, スマホ, タブレット, 行, 節目の倍率と大きい文字, 秘計の倍率と大きい文字 }
+		for _, c in
+			{
+				{ 986, 681, false, true, 2, 0.770, 73.9, 0.770, 58.5 },
+				{ 986, 681, false, true, 3, 0.770, 73.9, 0.770, 58.5 },
+				{ 724, 354, true, false, 2, 0.270, 26.0, 0.320, 24.3 },
+				{ 724, 354, true, false, 3, 0.246, 23.6, 0.270, 20.6 },
+			}
+		do
+			local width, height = c[1], c[2]
+			local layout = TouchLayout.compute(width, height, nil, c[3], c[4])
+			local kaiwa = touchKaiwaOf(layout, c[5])
+			local gap = Config.TouchControls.Gap * layout.scale
+			for index, shurui in { "Fushime", "Hikei" } :: { Sumiobi.Shurui } do
+				local okiba = Sumiobi.touchOkibaOf(shurui, layout, 3, kaiwa) :: Sumiobi.Okiba
+				expect(okiba ~= nil).toBe(true)
+				expect(kaiwaShippai(shurui, okiba, kaiwa, width, height, gap)).toBe(nil)
+				local at = 6 + (index - 1) * 2
+				expect(okiba.scale).toBeNear(c[at], 0.002)
+				expect(Sumiobi.mojiSizeOf(shurui) * okiba.scale).toBeNear(c[at + 1], 0.2)
+				-- ほかの部品とも今までどおり間をあける
+				for _, part in partsOf(shurui, okiba) do
+					for _, o in Sumiobi.touchObstaclesOf(layout) do
+						expect(TouchLayout.overlaps(part, scaled(o, layout.scale), gap - 1e-6)).toBe(false)
+					end
+				end
+			end
+		end
+		-- 模擬 986×681 の節目は、枠の下に Gap あけて箱を置く（2 行の枠で帯の上端が 87 下へ寄る）
+		local layout = TouchLayout.compute(986, 681, nil, false, true)
+		local kaiwa = touchKaiwaOf(layout, 2)
+		local moto = Sumiobi.touchOkibaOf("Fushime", layout, 3) :: Sumiobi.Okiba
+		local okiba = Sumiobi.touchOkibaOf("Fushime", layout, 3, kaiwa) :: Sumiobi.Okiba
+		expect(Sumiobi.hakoOf("Fushime", okiba).y).toBeNear(
+			kaiwa.y + kaiwa.height + Config.TouchControls.Gap * layout.scale,
+			1e-6
+		)
+		expect(Sumiobi.kaiwaOshiOf("Fushime", okiba, moto)).toBeNear(87, 1)
+	end
+)
+
+test(
+	"どの大きさの画面でも、本文 2〜6 行の会話の枠を出している間の帯は、置けないか、枠にもほかの部品にも掛からず 55% より下へ出ない",
+	function()
+		local failures = {}
+		for width = 800, 2600, 180 do
+			for height = 500, 1440, 94 do
+				if width < height then
+					continue
+				end
+				local obstacles = Sumiobi.pcObstaclesOf(width, height, 3)
+				for gyo = 2, 6 do
+					local kaiwa = pcKaiwaOf(width, height, gyo)
+					for _, shurui in { "Fushime", "Hikei" } :: { Sumiobi.Shurui } do
+						local okiba = Sumiobi.pcOkibaOf(shurui, width, height, 3, 3, kaiwa)
+						if not okiba then
+							continue
+						end
+						local shippai = kaiwaShippai(shurui, okiba, kaiwa, width, height, Config.SmallScreen.Gap)
+						if shippai then
+							table.insert(failures, `PC {width}x{height} {gyo}行 {shurui}: {shippai}`)
+						end
+						for _, part in partsOf(shurui, okiba) do
+							for _, o in obstacles do
+								if TouchLayout.overlaps(part, o, Config.SmallScreen.Gap - 1e-6) then
+									table.insert(failures, `PC {width}x{height} {gyo}行 {shurui}: 部品に重なる`)
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		for width = 560, 2600, 120 do
+			for height = 240, 1100, 58 do
+				if width < height then
+					continue
+				end
+				local layout = TouchLayout.compute(width, height)
+				local gap = Config.TouchControls.Gap * layout.scale
+				local obstacles = Sumiobi.touchObstaclesOf(layout)
+				for gyo = 2, 6 do
+					local kaiwa = touchKaiwaOf(layout, gyo)
+					for _, shurui in { "Fushime", "Hikei" } :: { Sumiobi.Shurui } do
+						local okiba = Sumiobi.touchOkibaOf(shurui, layout, 3, kaiwa)
+						if not okiba then
+							continue
+						end
+						local shippai = kaiwaShippai(shurui, okiba, kaiwa, width, height, gap)
+						if shippai then
+							table.insert(failures, `タッチ {width}x{height} {gyo}行 {shurui}: {shippai}`)
+						end
+						for _, part in partsOf(shurui, okiba) do
+							for _, o in obstacles do
+								if TouchLayout.overlaps(part, scaled(o, layout.scale), gap - 1e-6) then
+									table.insert(
+										failures,
+										`タッチ {width}x{height} {gyo}行 {shurui}: 部品に重なる`
+									)
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
 	end
 )

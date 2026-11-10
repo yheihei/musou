@@ -74,6 +74,13 @@ function DaiEnshutsuKanri.owaru(shurui: DaiEnshutsu.Shurui)
 	DaiEnshutsu.owaru(state, shurui)
 end
 
+-- 出している大演出 shurui を、上の大演出や危機によらずに打ち切る（出している墨帯を会話の枠の下へ置き直せないとき。SumiobiHyoji）。
+-- 出し終えたことにして、渡してある打ち切りの関数を呼ぶ
+function DaiEnshutsuKanri.uchikiru(shurui: DaiEnshutsu.Shurui)
+	DaiEnshutsu.owaru(state, shurui)
+	cut({ shurui })
+end
+
 -- 大演出 shurui を打ち切るときに呼ぶ関数を渡す（呼ばれたら薄く消す）。同じ種類に何度か渡すと、打ち切るときに全部を呼ぶ
 function DaiEnshutsuKanri.onUchikiri(shurui: DaiEnshutsu.Shurui, callback: () -> ())
 	local list = uchikiri[shurui]
