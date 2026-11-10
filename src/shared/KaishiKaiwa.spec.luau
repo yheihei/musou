@@ -39,32 +39,74 @@ local function expectAt(plan: { KaishiKaiwa.Line })
 end
 
 test(
-	"既定は開始のイベントシーンで流す今の形で、窓口の名前で戦闘画面の案に替えられる",
+	"全体の既定はイベントシーンで、伊賀第1ステージの通常出撃だけ戦闘画面を既定にする",
 	function()
 		expect(Config.Kaishi.KaiwaKata).toBe("Scene")
-		expect(KaishiKaiwa.kataOf(nil)).toBe("Scene")
-		expect(KaishiKaiwa.kataOf("Sento")).toBe("Sento")
-		expect(KaishiKaiwa.kataOf("Scene")).toBe("Scene")
-		-- 一覧に無い値は既定
-		expect(KaishiKaiwa.kataOf("Shiranai")).toBe(Config.Kaishi.KaiwaKata)
-		expect(KaishiKaiwa.kataOf(1)).toBe(Config.Kaishi.KaiwaKata)
+		expect(Config.Kaishi.StageKata).toEqual({ Iga1 = "Sento" })
+		expect(KaishiKaiwa.kiteiOf("Iga1")).toBe("Sento")
+		-- ほかのステージ（同じ台本を使う試験用のステージを含む）と、ステージの無いときは全体の既定
+		for id in Stages.definitions do
+			if id ~= "Iga1" then
+				expect(KaishiKaiwa.kiteiOf(id)).toBe("Scene")
+			end
+		end
+		expect(KaishiKaiwa.kiteiOf(nil)).toBe("Scene")
+		expect(KaishiKaiwa.kiteiOf("Shiranai")).toBe("Scene")
+		-- ステージごとの既定は、定義にあるステージの、一覧にある型だけ
+		for id, kata in Config.Kaishi.StageKata do
+			expect(Stages.get(id) ~= nil).toBe(true)
+			expect(table.find(KaishiKaiwa.kataNames, kata) ~= nil).toBe(true)
+		end
 		expect(table.find(KaishiKaiwa.kataNames, Config.Kaishi.KaiwaKata) ~= nil).toBe(true)
+		expect(KaishiKaiwa.kiteiNoSetsumei()).toBe("Iga1 は Sento、ほかは Scene")
 	end
 )
 
 test(
-	"戦闘画面で流すのは、Sento で、台詞のある開始のイベントシーンを持つステージだけ",
+	"窓口の上書きは、どのステージの既定よりも先に使い、既定へ戻す指定は型の名前と重ならない",
+	function()
+		expect(KaishiKaiwa.kataOf(nil, "Iga1")).toBe("Sento")
+		expect(KaishiKaiwa.kataOf("Scene", "Iga1")).toBe("Scene")
+		expect(KaishiKaiwa.kataOf("Sento", "Iga1")).toBe("Sento")
+		expect(KaishiKaiwa.kataOf(nil, "Test")).toBe("Scene")
+		expect(KaishiKaiwa.kataOf("Sento", "Test")).toBe("Sento")
+		expect(KaishiKaiwa.kataOf(nil)).toBe("Scene")
+		expect(KaishiKaiwa.kataOf("Sento")).toBe("Sento")
+		-- 一覧に無い値（既定へ戻す指定の名前を含む）は上書きにならず、ステージの既定
+		expect(table.find(KaishiKaiwa.kataNames, KaishiKaiwa.KITEI)).toBe(nil)
+		for _, name in { "Shiranai", KaishiKaiwa.KITEI, 1 } :: { any } do
+			expect(KaishiKaiwa.uwagakiOf(name)).toBe(nil)
+			expect(KaishiKaiwa.kataOf(name, "Iga1")).toBe("Sento")
+			expect(KaishiKaiwa.kataOf(name, "Test")).toBe("Scene")
+		end
+		expect(KaishiKaiwa.uwagakiOf(nil)).toBe(nil)
+		expect(KaishiKaiwa.uwagakiOf("Scene")).toBe("Scene")
+		expect(KaishiKaiwa.uwagakiOf("Sento")).toBe("Sento")
+	end
+)
+
+test(
+	"戦闘画面で流すのは、型が Sento で、台詞のある開始のイベントシーンを持つステージだけ",
 	function()
 		local iga1 = Stages.get("Iga1") :: Stages.Stage
+		local gundan = Stages.get("Iga1Gundan") :: Stages.Stage
 		local shiken = Stages.get("Test") :: Stages.Stage
 		expect(iga1.eventScenes.start).toBe(SCENE)
-		expect(KaishiKaiwa.sentoSceneOf("Sento", iga1.eventScenes.start)).toBe(SCENE)
-		expect(KaishiKaiwa.sentoSceneOf("Scene", iga1.eventScenes.start)).toBe(nil)
+		-- 伊賀第1ステージの通常出撃は、窓口の指定が無くても戦闘画面。窓口の Scene でイベントシーンへ戻せる
+		expect(KaishiKaiwa.sentoSceneOf(nil, iga1.eventScenes.start, iga1.id)).toBe(SCENE)
+		expect(KaishiKaiwa.sentoSceneOf("Sento", iga1.eventScenes.start, iga1.id)).toBe(SCENE)
+		expect(KaishiKaiwa.sentoSceneOf("Scene", iga1.eventScenes.start, iga1.id)).toBe(nil)
+		-- 同じ台本を使う試験用のステージは、窓口で Sento にしたときだけ
+		expect(gundan.eventScenes.start).toBe(SCENE)
+		expect(KaishiKaiwa.sentoSceneOf(nil, gundan.eventScenes.start, gundan.id)).toBe(nil)
+		expect(KaishiKaiwa.sentoSceneOf("Sento", gundan.eventScenes.start, gundan.id)).toBe(SCENE)
+		-- ステージを渡さなければ全体の既定
 		expect(KaishiKaiwa.sentoSceneOf(nil, iga1.eventScenes.start)).toBe(nil)
-		-- 開始のイベントシーンの無いステージと、定義に無いシーンは今までどおり
+		expect(KaishiKaiwa.sentoSceneOf("Sento", iga1.eventScenes.start)).toBe(SCENE)
+		-- 開始のイベントシーンの無いステージと、定義に無いシーンはすぐ戦闘へ進む今までどおり
 		expect(shiken.eventScenes.start).toBe(nil)
-		expect(KaishiKaiwa.sentoSceneOf("Sento", shiken.eventScenes.start)).toBe(nil)
-		expect(KaishiKaiwa.sentoSceneOf("Sento", "Shiranai")).toBe(nil)
+		expect(KaishiKaiwa.sentoSceneOf("Sento", shiken.eventScenes.start, shiken.id)).toBe(nil)
+		expect(KaishiKaiwa.sentoSceneOf("Sento", "Shiranai", iga1.id)).toBe(nil)
 	end
 )
 

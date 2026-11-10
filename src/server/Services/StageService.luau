@@ -12,9 +12,10 @@
 --   スキップの集計は ReplicatedStorage.Shared.SkipVote が持ち、シーンを流し始めたとき、スキップを受けるたび、
 --   人が抜けるたびに SkipCount を送る。
 --   流すシーンが無いか定義に無ければ、すぐ次のフェーズへ進める（敗北のシーンが無ければリザルトへ直行する）
--- - 開始の会話の流し方の比較案（#87。ReplicatedStorage.Shared.KaishiKaiwa）。窓口の SetKaishiKaiwa Sento の後の出撃は、開始の
---   イベントシーンを流さずにすぐ戦闘のフェーズへ進め、台本の行は SenkyoSerifuService が戦闘中の台詞で流す（getKaishiSento）。
---   既定（Config.luau の Kaishi 節の KaiwaKata）は今までどおりイベントシーンで流す。窓口の StartEventScene はいつもシーンを流す
+-- - 開始の会話の流し方（#87。ReplicatedStorage.Shared.KaishiKaiwa）。型が Sento の出撃（伊賀第1ステージの既定。Config.luau の
+--   Kaishi 節の StageKata）は、開始のイベントシーンを流さずにすぐ戦闘のフェーズへ進め、台本の行は SenkyoSerifuService が
+--   戦闘中の台詞で流す（getKaishiSento）。ほかのステージの既定（同じ節の KaiwaKata）はイベントシーンで流す。窓口の
+--   SetKaishiKaiwa はどのステージの型も上書きし（Kitei で既定へ戻す）、窓口の StartEventScene はいつもシーンを流す
 -- - 勝利の会話のあるステージ（Stages.luau の kachiKaiwa）の勝利は、決着の演出の中で会話を流す（計画は Ketchaku.luau。#126）。
 --   フェーズは Ketchaku のままで、会話の間は同じスキップの集計（SkipCount・SkipEventScene）を使う。見ている全員が押したら
 --   kaiwaTobashi を発火し、会話を飛ばした計画（Ketchaku.tobashiOf）の秒数でリザルトへ進め直す。押さなくても計画の秒数で進む
@@ -102,7 +103,7 @@ type Session = {
 	ketchakuBan: number,
 	-- 人数による調整に使う人数
 	partySize: number,
-	-- 開始のイベントシーンを流さずに、その台本の行を戦闘中の台詞で流す出撃なら、そのシーン ID（#87 の比較案。KaishiKaiwa.luau）
+	-- 開始のイベントシーンを流さずに、その台本の行を戦闘中の台詞で流す出撃なら、そのシーン ID（#87。KaishiKaiwa.luau）
 	kaishiSento: string?,
 }
 
@@ -169,7 +170,7 @@ function StageService.setJokenProvider(provider: (members: { Player }) -> EventS
 	jokenProvider = provider
 end
 
--- 今の出撃が、開始のイベントシーンの台本の行を戦闘中の台詞で流す出撃なら、そのシーン ID（#87 の比較案。流すのは
+-- 今の出撃が、開始のイベントシーンの台本の行を戦闘中の台詞で流す出撃なら、そのシーン ID（#87。流すのは
 -- SenkyoSerifuService）。今の形（イベントシーンで流した・シーンの無いステージ）と、出撃していないときは nil
 function StageService.getKaishiSento(): string?
 	return if session then session.kaishiSento else nil
@@ -494,10 +495,11 @@ function StageService.shutsugeki(player: Player, stageOverride: string?, startSc
 		)
 		return "StageNotReady"
 	end
-	-- 開始の会話の流し方（#87 の比較案）は出撃したときに決める。窓口で開始のイベントシーンを指定した出撃は、そのシーンを流す
+	-- 開始の会話の流し方（#87）は出撃したときに、窓口の上書きとステージの既定から決める。窓口で開始のイベントシーンを指定した
+	-- 出撃は、そのシーンを流す
 	local startId = startScene or StagePhase.sceneIdFor(stage.eventScenes, "StartScene")
 	local kaishiSento = if startScene == nil
-		then KaishiKaiwa.sentoSceneOf(workspace:GetAttribute(KaishiKaiwa.KATA_ATTRIBUTE), startId)
+		then KaishiKaiwa.sentoSceneOf(workspace:GetAttribute(KaishiKaiwa.KATA_ATTRIBUTE), startId, stage.id)
 		else nil
 	if #members == 0 or not transition("Shutsugeki") then
 		return "NotLobby"
@@ -986,26 +988,28 @@ local function registerDebugCommands()
 			return `人数による調整に使う人数を {count} にした（次の出撃から）`
 		end
 	)
-	-- 開始の会話の流し方を替えて比べる（#87。#184 の PM判断 3 の比較。workspace の Attribute。既定は Config.luau の Kaishi 節の
-	-- KaiwaKata。出撃したときに読む。戦闘の画面で流すのは SenkyoSerifuService で、流した行は窓口の DumpKaishiKaiwa で読む）
+	-- 開始の会話の流し方を、どのステージでも同じ型に上書きする（#87。試験用の入口。workspace の Attribute。既定は Config.luau の
+	-- Kaishi 節で、伊賀第1ステージは Sento、ほかは Scene。出撃したときに読む。戦闘の画面で流すのは SenkyoSerifuService で、
+	-- 流した行は窓口の DumpKaishiKaiwa で読む）
 	DebugCommand.register(
 		"SetKaishiKaiwa",
-		`[{table.concat(KaishiKaiwa.kataNames, "|")}]`,
-		"開始の会話の流し方（Scene は開始のイベントシーン、Sento はイベントシーンを流さずに戦闘画面の台詞で1本ずつ）を替える。"
-			.. "省くと今の型を返す",
+		`[{table.concat(KaishiKaiwa.kataNames, "|")}|{KaishiKaiwa.KITEI}]`,
+		"開始の会話の流し方（Scene は開始のイベントシーン、Sento はイベントシーンを流さずに戦闘画面の台詞で1本ずつ）を、"
+			.. `どのステージでも同じ型に上書きする。{KaishiKaiwa.KITEI} で上書きをやめてステージごとの既定へ戻す。省くと今の指定を返す`,
 		function(name)
-			if name ~= nil then
+			if name == KaishiKaiwa.KITEI then
+				workspace:SetAttribute(KaishiKaiwa.KATA_ATTRIBUTE, nil)
+			elseif name ~= nil then
 				if not table.find(KaishiKaiwa.kataNames, name) then
-					error(`{table.concat(KaishiKaiwa.kataNames, " か ")} で指定する（{tostring(name)}）`, 0)
+					local names = table.concat(KaishiKaiwa.kataNames, " か ")
+					error(`{names} か {KaishiKaiwa.KITEI} で指定する（{tostring(name)}）`, 0)
 				end
-				workspace:SetAttribute(
-					KaishiKaiwa.KATA_ATTRIBUTE,
-					if name == Config.Kaishi.KaiwaKata then nil else name
-				)
+				workspace:SetAttribute(KaishiKaiwa.KATA_ATTRIBUTE, name)
 			end
-			local kata = KaishiKaiwa.kataOf(workspace:GetAttribute(KaishiKaiwa.KATA_ATTRIBUTE))
-			return `開始の会話は {kata}（既定 {Config.Kaishi.KaiwaKata}。Scene は開始のイベントシーン、Sento は戦闘画面の台詞）。`
-				.. "次の出撃から"
+			local uwagaki = KaishiKaiwa.uwagakiOf(workspace:GetAttribute(KaishiKaiwa.KATA_ATTRIBUTE))
+			local ima = if uwagaki then `{uwagaki}（窓口の上書き。どのステージも）` else "既定"
+			return `開始の会話は {ima}。既定は {KaishiKaiwa.kiteiNoSetsumei()}`
+				.. "（Scene は開始のイベントシーン、Sento は戦闘画面の台詞）。次の出撃から"
 		end
 	)
 	DebugCommand.register("DumpStage", "", "ステージの進行の状態を JSON で返す", function()

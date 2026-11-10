@@ -6,7 +6,7 @@
 --
 -- 変化の拾い方
 -- - Kaishi は戦闘のフェーズに入ったとき（StageService.phaseChanged）
---   - 開始の会話を戦闘の画面で流す出撃（#87 の比較案。窓口の SetKaishiKaiwa Sento。StageService.getKaishiSento）では、Kaishi を
+--   - 開始の会話を戦闘の画面で流す出撃（#87。伊賀第1ステージの既定と、窓口の SetKaishiKaiwa Sento。StageService.getKaishiSento）では、Kaishi を
 --     すぐには拾わず、開始のイベントシーンの台本の行を計画（ReplicatedStorage.Shared.KaishiKaiwa の planOf）の時刻に合わせて
 --     1本ずつ送り、最後の行を出しきった後に Kaishi の行を続ける。戦闘のフェーズを抜けるか出撃し直したら、残りは送らない
 --     （出撃の番号 kaishiBan で見分ける）。窓口で止めている間の行は送らずに飛ばす
@@ -99,7 +99,7 @@ local taihiRandom = Random.new()
 -- 直接の最終撃破で討ち取りの台詞が出たので、同じ撃破の Gekiha の台詞を省く上忍（次の順番の Gekiha が取る）と、最近省いた台詞（窓口用）
 local habukuJonin: { [string]: boolean } = {}
 local habuitaKiroku: { { at: number, jonin: string, ids: { string } } } = {}
--- 開始の会話（#87 の比較案）。戦闘のフェーズに入るたび・抜けるたびに進む出撃の番号（古い出撃の予約を流さない）、今の出撃の型と
+-- 開始の会話（#87）。戦闘のフェーズに入るたび・抜けるたびに進む出撃の番号（古い出撃の予約を流さない）、今の出撃の型と
 -- 戦闘のフェーズで流すシーン、戦闘のフェーズを始めた時刻（os.clock）、計画と送った行の「台詞 ID@秒」（窓口用。次の戦闘の
 -- フェーズまで残す）
 local kaishiBan = 0
@@ -255,7 +255,7 @@ local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 	end
 end
 
--- 開始の会話を戦闘の画面で流す（#87 の比較案）。計画の行を、戦闘のフェーズを始めてからの送る時刻（KaishiKaiwa.okuruOf。
+-- 開始の会話を戦闘の画面で流す（#87）。計画の行を、戦闘のフェーズを始めてからの送る時刻（KaishiKaiwa.okuruOf。
 -- 2本目からは前の行を出しきる少し前）に1本ずつ送る。
 -- ban は始めたときの出撃の番号で、戦闘のフェーズを抜けるか出撃し直して番号が進んでいたら、残りは送らない
 local function kaishiWoNagasu(ban: number, plan: { KaishiKaiwa.Line })
@@ -619,7 +619,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpKaishiKaiwa",
 		"",
-		"開始の会話（#87 の比較案）の様子を JSON で返す。今の出撃の型 kata（Scene か Sento）、次の出撃の型 settei と既定 kitei、"
+		"開始の会話（#87）の様子を JSON で返す。今の出撃の型 kata（Scene か Sento）、窓口の上書き uwagaki（無ければ出ない）、"
+			.. "全体の既定 kitei とステージごとの既定 stageKitei、"
 			.. "戦闘画面で流すシーン scene、Sento の計画 keikaku（台詞 ID@画面に出る秒）と、戦闘のフェーズでサーバーが送った開始の行 "
 			.. "nagashita（台詞 ID@送った秒。Sento の2本目からは出る秒より Kaishi 節の SentoSakiokuri 秒早い）、戦闘の開始からの秒 keika、"
 			.. "出撃メンバーの体力が最初に減った秒 hidame（どれも戦闘の開始からの秒。次の戦闘のフェーズまで残す）",
@@ -628,8 +629,9 @@ local function registerDebugCommands()
 			local hidame = kaishiHidame
 			return HttpService:JSONEncode({
 				kata = kaishiKata,
-				settei = KaishiKaiwa.kataOf(workspace:GetAttribute(KaishiKaiwa.KATA_ATTRIBUTE)),
+				uwagaki = KaishiKaiwa.uwagakiOf(workspace:GetAttribute(KaishiKaiwa.KATA_ATTRIBUTE)),
 				kitei = Config.Kaishi.KaiwaKata,
+				stageKitei = Config.Kaishi.StageKata,
 				active = active,
 				scene = kaishiScene,
 				keikaku = kaishiKeikaku,

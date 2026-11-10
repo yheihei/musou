@@ -10,7 +10,7 @@
 -- フェーズを離れたら出している台詞と順番待ちを捨てる（#125 の PM判断 2026-10-29 朝）。窓口の PlaySerifu はフェーズを
 -- 問わず送り、戦闘中に出したものは戦闘を離れたときに一緒に捨てられ、戦闘の外で出したものはそのまま出る
 -- 台詞 ID は Serifu.luau の表の ID のほか、イベントシーンの台本の行（「シーン ID.台本の ID」。開始の会話を戦闘の画面で流す
--- 比較案。#87）も送れる。文は ReplicatedStorage.Shared.KaishiKaiwa の textOf がどちらからも引く（クライアントも同じ）
+-- 出撃。#87）も送れる。文は ReplicatedStorage.Shared.KaishiKaiwa の textOf がどちらからも引く（クライアントも同じ）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

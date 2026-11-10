@@ -1,13 +1,17 @@
 --!strict
--- 開始の会話の流し方の比較案（#87。#184 の PM判断 3 の比較で、本人の採用の前）。Roblox の API は使わない。
+-- 開始の会話の流し方（#87）。Roblox の API は使わない。伊賀第1ステージの通常出撃は Sento（#87 の PM判断 2026-11-10。本人
+-- 「伊賀ステージ開始時、カルマとアウンの会話は戦闘開始時にやってほしい。特別なシーンいらない。はやても戦場でやってほしい。」）
 --
 -- | 型 | 流し方 |
 -- |---|---|
--- | Scene | 開始のイベントシーン（専用のカメラ・操作不可・スキップ可）で流し、戦闘の画面になった瞬間に、出撃しているキャラクターが戦闘中の台詞で一言言う（今の形） |
+-- | Scene | 開始のイベントシーン（専用のカメラ・操作不可・スキップ可）で流し、戦闘の画面になった瞬間に、出撃しているキャラクターが戦闘中の台詞で一言言う |
 -- | Sento | イベントシーンを流さずにすぐ戦闘のフェーズへ入り、同じ行を戦闘中の台詞（画面の左下）で台本の順に1本ずつ流す。最後の行の後に、出撃しているキャラクターの一言を続ける |
 --
--- - 既定は Config.luau の Kaishi 節の KaiwaKata。窓口の SetKaishiKaiwa が workspace の Attribute（KATA_ATTRIBUTE）に書いた名前で
---   替えて比べる（読むのはサーバーの StageService だけ。出撃したときに決め、その出撃の間は変えない）
+-- - 既定は Config.luau の Kaishi 節。ステージごとの既定（StageKata。伊賀第1ステージ Iga1 は Sento）があればその型、無ければ
+--   全体の既定（KaiwaKata。Scene）。同じ台本を使う試験用のステージ（Iga1Gundan）は全体の既定のまま（kiteiOf）
+-- - 窓口の SetKaishiKaiwa が workspace の Attribute（KATA_ATTRIBUTE）に書いた名前は、どのステージの既定よりも先に使う
+--   （試験用の入口。KITEI を指定すると Attribute を消して既定へ戻す）。読むのはサーバーの StageService だけで、出撃したときに
+--   決め、その出撃の間は変えない
 -- - Sento で流す行の話者・表情・文は、開始のイベントシーンの台本（EventScenes.luau）の Serifu の手順をそのまま引く。文を写して
 --   二重に持たないよう、Remotes.PlaySerifu には「シーン ID.台本の ID」（serifuIdOf。例 Iga1Start.S01）を台詞 ID として送り、
 --   サーバーの SerifuService とクライアントの SerifuController が textOf で文を引く（Serifu.luau の表の ID はそのまま引ける）
@@ -44,13 +48,41 @@ local KaishiKaiwa = {}
 -- 型を替える名前を書く workspace の Attribute の名前（窓口の SetKaishiKaiwa が書く）
 KaishiKaiwa.KATA_ATTRIBUTE = "KaishiKaiwaKata"
 KaishiKaiwa.kataNames = { "Scene", "Sento" }
+-- 窓口で、上書きをやめて既定へ戻す指定の名前（型の名前ではない）
+KaishiKaiwa.KITEI = "Kitei"
 
 -- シーン ID と台本の ID の間に置く文字（textOf の照合と合わせる。どちらの ID にも使わない文字）
 local KUGIRI = "."
 
--- Attribute の値 name から型を返す。一覧に無い値（nil を含む）は既定
-function KaishiKaiwa.kataOf(name: unknown): string
-	return if table.find(KaishiKaiwa.kataNames, name :: any) then name :: string else Config.Kaishi.KaiwaKata
+-- ステージ stageId の既定の型。ステージごとの既定があればその型、無いステージ（nil を含む）は全体の既定
+function KaishiKaiwa.kiteiOf(stageId: string?): string
+	local kata = if stageId then Config.Kaishi.StageKata[stageId] else nil
+	return if kata and table.find(KaishiKaiwa.kataNames, kata) then kata else Config.Kaishi.KaiwaKata
+end
+
+-- Attribute の値 name が窓口の上書きなら、その型。一覧に無い値（nil を含む）は上書きなしで nil
+function KaishiKaiwa.uwagakiOf(name: unknown): string?
+	return if table.find(KaishiKaiwa.kataNames, name :: any) then name :: string else nil
+end
+
+-- Attribute の値 name とステージ stageId から型を返す。窓口の上書きがあればその型、無ければそのステージの既定
+function KaishiKaiwa.kataOf(name: unknown, stageId: string?): string
+	return KaishiKaiwa.uwagakiOf(name) or KaishiKaiwa.kiteiOf(stageId)
+end
+
+-- 既定の一覧を読む文（窓口が返す）。ステージごとの既定をステージ ID の順に並べ、最後に全体の既定。例「Iga1 は Sento、ほかは Scene」
+function KaishiKaiwa.kiteiNoSetsumei(): string
+	local ids = {}
+	for id in Config.Kaishi.StageKata do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	local parts = {}
+	for _, id in ids do
+		table.insert(parts, `{id} は {KaishiKaiwa.kiteiOf(id)}`)
+	end
+	table.insert(parts, `ほかは {Config.Kaishi.KaiwaKata}`)
+	return table.concat(parts, "、")
 end
 
 -- シーンの台本の行を戦闘中の台詞で送るときの台詞 ID
@@ -99,10 +131,10 @@ local function sceneStepsOf(sceneId: string, sortied: { [string]: boolean }): { 
 	return result
 end
 
--- 型が Sento で、シーン sceneId に戦闘中の台詞で流せる行があれば、そのシーン ID（イベントシーンの代わりに戦闘の画面で流す）。
--- Scene のときと、シーンが無いか流せる行の無いときは nil（今までどおりに進める）
-function KaishiKaiwa.sentoSceneOf(name: unknown, sceneId: string?): string?
-	if sceneId == nil or KaishiKaiwa.kataOf(name) ~= "Sento" then
+-- ステージ stageId の型（kataOf）が Sento で、シーン sceneId に戦闘中の台詞で流せる行があれば、そのシーン ID（イベントシーンの
+-- 代わりに戦闘の画面で流す）。Scene のときと、シーンが無いか流せる行の無いときは nil（イベントシーンのあるステージはシーンを流す）
+function KaishiKaiwa.sentoSceneOf(name: unknown, sceneId: string?, stageId: string?): string?
+	if sceneId == nil or KaishiKaiwa.kataOf(name, stageId) ~= "Sento" then
 		return nil
 	end
 	return if #sceneStepsOf(sceneId, {}) > 0 then sceneId else nil

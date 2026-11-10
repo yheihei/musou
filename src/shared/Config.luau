@@ -1631,6 +1631,7 @@ export type KetchakuSection = {
 
 export type KaishiSection = {
 	KaiwaKata: string,
+	StageKata: { [string]: string },
 	SentoSakiokuri: number,
 }
 
@@ -7100,12 +7101,14 @@ local Config: Config = {
 		TitleIn = 0.25, -- 勝敗の表示が大きな文字から収まる秒数
 	},
 
-	-- 出撃した直後の開始の会話（#87。#184 の PM判断 3 の比較。本人の採用の前）
+	-- 出撃した直後の開始の会話（#87 の PM判断 2026-11-10。伊賀1の通常出撃は戦闘画面で流す）
 	Kaishi = {
-		-- 開始の会話の流し方。Scene は開始のイベントシーン（専用のカメラ・操作不可・スキップ可）で流し、戦闘の画面になってから
-		-- 出撃しているキャラクターが一言言う今の形。Sento はイベントシーンを流さずにすぐ戦闘を始め、同じ行を戦闘中の台詞で
-		-- 1本ずつ流す（KaishiKaiwa.luau）。窓口の SetKaishiKaiwa で見比べる
+		-- 開始の会話の流し方の、全体の既定。Scene は開始のイベントシーン（専用のカメラ・操作不可・スキップ可）で流し、戦闘の画面に
+		-- なってから出撃しているキャラクターが一言言う。Sento はイベントシーンを流さずにすぐ戦闘を始め、同じ行を戦闘中の台詞で
+		-- 1本ずつ流す（KaishiKaiwa.luau）。窓口の SetKaishiKaiwa の上書きは、どの既定よりも先に使う
 		KaiwaKata = "Scene",
+		-- ステージごとの既定（ステージ ID → 型）。ここに無いステージは KaiwaKata。伊賀第1ステージは本人の指定で Sento
+		StageKata = { Iga1 = "Sento" },
 		-- Sento で、2本目からの行を、前の行を出しきる時刻よりどれだけ早く送るか（秒）。届くのが遅れても、前の行を出しきった
 		-- 枠が一瞬消えてから次の行が出ることがないよう、クライアントの順番待ちに先に並べる（出る時刻は変わらない）
 		SentoSakiokuri = 0.3,
