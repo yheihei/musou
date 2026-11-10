@@ -1629,6 +1629,11 @@ export type KetchakuSection = {
 	TitleIn: number,
 }
 
+export type KaishiSection = {
+	KaiwaKata: string,
+	SentoSakiokuri: number,
+}
+
 export type SenkyoSerifuSection = {
 	CheckInterval: number,
 	SekkinRange: number,
@@ -2133,6 +2138,7 @@ export type Config = {
 	Jukurendo: JukurendoSection,
 	Serifu: SerifuSection,
 	Ketchaku: KetchakuSection,
+	Kaishi: KaishiSection,
 	SenkyoSerifu: SenkyoSerifuSection,
 	TaihiSerifu: TaihiSerifuSection,
 	Keshiki: KeshikiSection,
@@ -7068,6 +7074,17 @@ local Config: Config = {
 		JingleVolume = 0.5, -- ジングルの音量（Sound.Volume）。聞いて合わせる前の仮の値
 		JingleFade = 0.5, -- リザルトへ進むときにジングルを下げきる秒数
 		TitleIn = 0.25, -- 勝敗の表示が大きな文字から収まる秒数
+	},
+
+	-- 出撃した直後の開始の会話（#87。#184 の PM判断 3 の比較。本人の採用の前）
+	Kaishi = {
+		-- 開始の会話の流し方。Scene は開始のイベントシーン（専用のカメラ・操作不可・スキップ可）で流し、戦闘の画面になってから
+		-- 出撃しているキャラクターが一言言う今の形。Sento はイベントシーンを流さずにすぐ戦闘を始め、同じ行を戦闘中の台詞で
+		-- 1本ずつ流す（KaishiKaiwa.luau）。窓口の SetKaishiKaiwa で見比べる
+		KaiwaKata = "Scene",
+		-- Sento で、2本目からの行を、前の行を出しきる時刻よりどれだけ早く送るか（秒）。届くのが遅れても、前の行を出しきった
+		-- 枠が一瞬消えてから次の行が出ることがないよう、クライアントの順番待ちに先に並べる（出る時刻は変わらない）
+		SentoSakiokuri = 0.3,
 	},
 
 	-- 戦況の台詞。戦況の変化をきっかけに戦闘中の台詞を出す（発火の表は SenkyoSerifu.luau、文は Serifu.luau）

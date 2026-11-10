@@ -6,6 +6,10 @@
 --
 -- 変化の拾い方
 -- - Kaishi は戦闘のフェーズに入ったとき（StageService.phaseChanged）
+--   - 開始の会話を戦闘の画面で流す出撃（#87 の比較案。窓口の SetKaishiKaiwa Sento。StageService.getKaishiSento）では、Kaishi を
+--     すぐには拾わず、開始のイベントシーンの台本の行を計画（ReplicatedStorage.Shared.KaishiKaiwa の planOf）の時刻に合わせて
+--     1本ずつ送り、最後の行を出しきった後に Kaishi の行を続ける。戦闘のフェーズを抜けるか出撃し直したら、残りは送らない
+--     （出撃の番号 kaishiBan で見分ける）。窓口で止めている間の行は送らずに飛ばす
 -- - Seiatsu は KyotenService.seiatsu、TaikyuHanbun は耐久を書き換える前（KyotenService.addTaikyuListener）。
 --   拠点の担当の上忍（shubi）は、出撃したステージの配置で、その拠点から始まる部隊を率いる上忍
 -- - Koritsu は兵站線を求め直したとき（HeitansenService.changed）に、新しく孤立した拠点ごとに拾う
@@ -39,6 +43,7 @@
 -- - DumpSenkyoSerifu で、出撃したステージの発火の表と出したか、見回りの前の値を JSON で返す
 -- - ResetSenkyoSerifu で、出した台詞の記録を空にする（同じ台詞をもう一度確かめる用。倒れた本人の台詞の記憶も空にする）
 -- - DumpTaihiSerifu で、倒れた本人の台詞の記憶と最近出した台詞、最近省いた Gekiha の台詞を JSON で返す
+-- - DumpKaishiKaiwa で、今の出撃の開始の会話の型と、戦闘のフェーズで送った開始の行の「台詞 ID@戦闘の開始からの秒」を JSON で返す
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -46,6 +51,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
+local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
 local SenkyoSerifu = require(ReplicatedStorage.Shared.SenkyoSerifu)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
@@ -93,6 +99,18 @@ local taihiRandom = Random.new()
 -- 直接の最終撃破で討ち取りの台詞が出たので、同じ撃破の Gekiha の台詞を省く上忍（次の順番の Gekiha が取る）と、最近省いた台詞（窓口用）
 local habukuJonin: { [string]: boolean } = {}
 local habuitaKiroku: { { at: number, jonin: string, ids: { string } } } = {}
+-- 開始の会話（#87 の比較案）。戦闘のフェーズに入るたび・抜けるたびに進む出撃の番号（古い出撃の予約を流さない）、今の出撃の型と
+-- 戦闘のフェーズで流すシーン、戦闘のフェーズを始めた時刻（os.clock）、計画と送った行の「台詞 ID@秒」（窓口用。次の戦闘の
+-- フェーズまで残す）
+local kaishiBan = 0
+local kaishiKata = "Scene"
+local kaishiScene: string? = nil
+local kaishiHajime: number? = nil
+local kaishiKeikaku: { string } = {}
+local kaishiNagashita: { string } = {}
+-- 戦闘のフェーズを始めてから、出撃メンバーの体力が最初に減った秒とその人（窓口用。敵の攻撃が届き始める目安）と、その見張り
+local kaishiHidame: { at: number, player: string }? = nil
+local hidameConnections: { RBXScriptConnection } = {}
 
 local function log(message: string)
 	if logEnabled then
@@ -148,6 +166,52 @@ local function sortiedCharacters(members: { Player }): { [string]: boolean }
 	return result
 end
 
+-- 秒を小数 1 桁に丸める
+local function maru(byo: number): number
+	return math.round(byo * 10) / 10
+end
+
+-- 開始の行を送ったことを、戦闘のフェーズの開始からの秒とともに残す
+local function kaishiKiroku(id: string)
+	local hajime = kaishiHajime
+	if hajime then
+		table.insert(kaishiNagashita, `{id}@{string.format("%.1f", os.clock() - hajime)}`)
+	end
+end
+
+local function hidameWoYameru()
+	for _, connection in hidameConnections do
+		connection:Disconnect()
+	end
+	table.clear(hidameConnections)
+end
+
+-- 出撃メンバーの体力が最初に減った時刻を見張る（今の体だけ。最初の1回を残したらやめる）。出現した直後に体力の上限を当てて
+-- 体力が上限まで下がる分は数えない（プレイヤーの被ダメージは DamageService.damage が Humanoid の Health を減らす）
+local function hidameWoMiharu(members: { Player })
+	hidameWoYameru()
+	kaishiHidame = nil
+	for _, member in members do
+		local character = member.Character
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		if not humanoid then
+			continue
+		end
+		local mae = humanoid.Health
+		table.insert(
+			hidameConnections,
+			humanoid.HealthChanged:Connect(function(health: number)
+				local hajime = kaishiHajime
+				if health < mae and health < humanoid.MaxHealth and hajime and not kaishiHidame then
+					kaishiHidame = { at = os.clock() - hajime, player = member.Name }
+					hidameWoYameru()
+				end
+				mae = health
+			end)
+		)
+	end
+end
+
 -- 変化に合う台詞を出す。patrol は見回りで拾った変化と、耐久と体力が変わるたびに拾う変化（台詞を出さなければ記録しない）
 local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 	if not active or not enabled or StageService.getPhase() ~= "Battle" then
@@ -184,6 +248,41 @@ local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 	for _, entry in dasu do
 		if SerifuService.play(entry.speaker, entry.hyojo, entry.id, members) then
 			log(`{describe(henka)} で、{entry.speaker} の台詞 {entry.id} を出した`)
+			if henka.kikkake == "Kaishi" then
+				kaishiKiroku(entry.id)
+			end
+		end
+	end
+end
+
+-- 開始の会話を戦闘の画面で流す（#87 の比較案）。計画の行を、戦闘のフェーズを始めてからの送る時刻（KaishiKaiwa.okuruOf。
+-- 2本目からは前の行を出しきる少し前）に1本ずつ送る。
+-- ban は始めたときの出撃の番号で、戦闘のフェーズを抜けるか出撃し直して番号が進んでいたら、残りは送らない
+local function kaishiWoNagasu(ban: number, plan: { KaishiKaiwa.Line })
+	local hajime = os.clock()
+	for _, line in plan do
+		local machi = KaishiKaiwa.okuruOf(line.at) - (os.clock() - hajime)
+		if machi > 0 then
+			task.wait(machi)
+		end
+		if ban ~= kaishiBan or not active or StageService.getPhase() ~= "Battle" then
+			return
+		end
+		if not enabled then
+			continue
+		end
+		local members = StageService.getMembers()
+		local entry = line.entry
+		if entry then
+			-- 出撃しているキャラクターの一言は、送るときにも確かめる（待っている間に抜けた人の行は出さない）
+			if not SenkyoSerifu.canPlay(entry, played, sortiedCharacters(members)) then
+				continue
+			end
+			played[entry.id] = true
+		end
+		if SerifuService.play(line.speaker, line.hyojo, line.id, members) then
+			log(`開始の会話で、{line.speaker} の台詞 {line.id} を出した`)
+			kaishiKiroku(line.id)
 		end
 	end
 end
@@ -237,11 +336,34 @@ local function begin()
 	table.clear(habukuJonin)
 	table.clear(habuitaKiroku)
 	active = true
-	handle({ kikkake = "Kaishi" })
+	kaishiBan += 1
+	kaishiHajime = os.clock()
+	kaishiScene = StageService.getKaishiSento()
+	kaishiKata = if kaishiScene then "Sento" else "Scene"
+	table.clear(kaishiKeikaku)
+	table.clear(kaishiNagashita)
+	local members = StageService.getMembers()
+	hidameWoMiharu(members)
+	local sceneId = kaishiScene
+	if not sceneId then
+		handle({ kikkake = "Kaishi" })
+		return
+	end
+	local shutsugeki: { string } = {}
+	for id in sortiedCharacters(members) do
+		table.insert(shutsugeki, id)
+	end
+	local plan = KaishiKaiwa.planOf(sceneId, stageId, shutsugeki)
+	for _, line in plan do
+		table.insert(kaishiKeikaku, `{line.id}@{string.format("%.1f", line.at)}`)
+	end
+	task.spawn(kaishiWoNagasu, kaishiBan, plan)
 end
 
 local function stop()
 	active = false
+	kaishiBan += 1
+	hidameWoYameru()
 	stageId = nil
 	entries = {}
 	table.clear(played)
@@ -491,6 +613,29 @@ local function registerDebugCommands()
 				koritsu = isolated,
 				remaining = if lastRemaining then math.round(lastRemaining) else nil,
 				heiryoku = lastHeiryoku,
+			})
+		end
+	)
+	DebugCommand.register(
+		"DumpKaishiKaiwa",
+		"",
+		"開始の会話（#87 の比較案）の様子を JSON で返す。今の出撃の型 kata（Scene か Sento）、次の出撃の型 settei と既定 kitei、"
+			.. "戦闘画面で流すシーン scene、Sento の計画 keikaku（台詞 ID@画面に出る秒）と、戦闘のフェーズでサーバーが送った開始の行 "
+			.. "nagashita（台詞 ID@送った秒。Sento の2本目からは出る秒より Kaishi 節の SentoSakiokuri 秒早い）、戦闘の開始からの秒 keika、"
+			.. "出撃メンバーの体力が最初に減った秒 hidame（どれも戦闘の開始からの秒。次の戦闘のフェーズまで残す）",
+		function()
+			local hajime = kaishiHajime
+			local hidame = kaishiHidame
+			return HttpService:JSONEncode({
+				kata = kaishiKata,
+				settei = KaishiKaiwa.kataOf(workspace:GetAttribute(KaishiKaiwa.KATA_ATTRIBUTE)),
+				kitei = Config.Kaishi.KaiwaKata,
+				active = active,
+				scene = kaishiScene,
+				keikaku = kaishiKeikaku,
+				nagashita = kaishiNagashita,
+				keika = if hajime and active then maru(os.clock() - hajime) else nil,
+				hidame = if hidame then { at = maru(hidame.at), player = hidame.player } else nil,
 			})
 		end
 	)

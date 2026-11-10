@@ -4,7 +4,8 @@
 -- そのまま出し、届かなければキャラクターの表示名にする。入力を受け取らない表示だけなので、出している間も操作・カメラ・HUD はそのまま。
 -- 続けて届いた台詞は順番に出し、順番待ちの上限を超えたら古い台詞から捨てる（最終離脱と討ち取りの台詞は押し出さない）。
 -- 1本を出しておく秒数（Serifu.battleTime。長い文ほど長く、待ちが重なれば短く）と順番待ちの上限は Config.luau の Serifu 節、
--- 文は ReplicatedStorage.Shared.Serifu にある。
+-- 文は ReplicatedStorage.Shared.Serifu にある。開始の会話を戦闘の画面で流す比較案（#87）では、開始のイベントシーンの台本の行が
+-- 「シーン ID.台本の ID」の台詞 ID で届き、文は ReplicatedStorage.Shared.KaishiKaiwa の textOf がどちらからも引く。
 --
 -- - PartyState のフェーズが戦闘から変わったら（決着で終了のイベントシーンかリザルトへ、全員が抜けてロビーへ）、出している
 --   1本と順番待ちを捨てて枠を隠し、次の画面へ持ち越さない（#125 の PM判断 2026-10-29 朝。Serifu.leftBattle・discard）。
@@ -37,6 +38,7 @@ local TextService = game:GetService("TextService")
 
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
+local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
@@ -289,9 +291,11 @@ function SerifuController.start()
 		if not table.find(RemoteSchema.hyojo, hyojo :: any) then
 			return
 		end
-		local text = Serifu.textOf(serifuId)
+		local text = KaishiKaiwa.textOf(serifuId)
 		if not text then
-			warn(`SerifuController: 台詞 {serifuId} は Serifu.luau の表に無い`)
+			warn(
+				`SerifuController: 台詞 {serifuId} は Serifu.luau の表にもイベントシーンの台本にも無い`
+			)
 			return
 		end
 		local line: Line = {

@@ -9,9 +9,12 @@
 -- 戦況の台詞と討ち取りの台詞（UchitoriService）は戦闘のフェーズの間だけ送る。クライアント（SerifuController）は、戦闘の
 -- フェーズを離れたら出している台詞と順番待ちを捨てる（#125 の PM判断 2026-10-29 朝）。窓口の PlaySerifu はフェーズを
 -- 問わず送り、戦闘中に出したものは戦闘を離れたときに一緒に捨てられ、戦闘の外で出したものはそのまま出る
+-- 台詞 ID は Serifu.luau の表の ID のほか、イベントシーンの台本の行（「シーン ID.台本の ID」。開始の会話を戦闘の画面で流す
+-- 比較案。#87）も送れる。文は ReplicatedStorage.Shared.KaishiKaiwa の textOf がどちらからも引く（クライアントも同じ）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -36,8 +39,10 @@ function SerifuService.play(
 		warn(`SerifuService: 表情 {tostring(hyojo)} は無い`)
 		return false
 	end
-	if not Serifu.textOf(serifuId) then
-		warn(`SerifuService: 台詞 {tostring(serifuId)} は Serifu.luau の表に無い`)
+	if not KaishiKaiwa.textOf(serifuId) then
+		warn(
+			`SerifuService: 台詞 {tostring(serifuId)} は Serifu.luau の表にもイベントシーンの台本にも無い`
+		)
 		return false
 	end
 	local jonin = JoninService.get(characterId)
@@ -63,7 +68,7 @@ local function registerDebugCommands()
 			end
 			local jonin = JoninService.get(characterId)
 			local name = Serifu.speakerNameOf(characterId, if jonin then jonin.displayName else nil)
-			local byo = Serifu.battleTime(Serifu.textOf(serifuId) :: string)
+			local byo = Serifu.battleTime(KaishiKaiwa.textOf(serifuId) :: string)
 			return `{characterId}（{name}）の台詞 {serifuId} を全員に出した（待ちが無ければ {byo} 秒）`
 		end
 	)

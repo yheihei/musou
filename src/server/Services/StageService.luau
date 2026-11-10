@@ -12,6 +12,9 @@
 --   スキップの集計は ReplicatedStorage.Shared.SkipVote が持ち、シーンを流し始めたとき、スキップを受けるたび、
 --   人が抜けるたびに SkipCount を送る。
 --   流すシーンが無いか定義に無ければ、すぐ次のフェーズへ進める（敗北のシーンが無ければリザルトへ直行する）
+-- - 開始の会話の流し方の比較案（#87。ReplicatedStorage.Shared.KaishiKaiwa）。窓口の SetKaishiKaiwa Sento の後の出撃は、開始の
+--   イベントシーンを流さずにすぐ戦闘のフェーズへ進め、台本の行は SenkyoSerifuService が戦闘中の台詞で流す（getKaishiSento）。
+--   既定（Config.luau の Kaishi 節の KaiwaKata）は今までどおりイベントシーンで流す。窓口の StartEventScene はいつもシーンを流す
 -- - 勝利の会話のあるステージ（Stages.luau の kachiKaiwa）の勝利は、決着の演出の中で会話を流す（計画は Ketchaku.luau。#126）。
 --   フェーズは Ketchaku のままで、会話の間は同じスキップの集計（SkipCount・SkipEventScene）を使う。見ている全員が押したら
 --   kaiwaTobashi を発火し、会話を飛ばした計画（Ketchaku.tobashiOf）の秒数でリザルトへ進め直す。押さなくても計画の秒数で進む
@@ -51,6 +54,7 @@ local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -98,6 +102,8 @@ type Session = {
 	ketchakuBan: number,
 	-- 人数による調整に使う人数
 	partySize: number,
+	-- 開始のイベントシーンを流さずに、その台本の行を戦闘中の台詞で流す出撃なら、そのシーン ID（#87 の比較案。KaishiKaiwa.luau）
+	kaishiSento: string?,
 }
 
 -- 開始の通知で渡す中身
@@ -161,6 +167,12 @@ end
 -- 決着の演出の中の会話の差し込みを決める条件を作る関数を登録する。関数は出撃して残っているメンバーを受け取る
 function StageService.setJokenProvider(provider: (members: { Player }) -> EventScenes.Joken)
 	jokenProvider = provider
+end
+
+-- 今の出撃が、開始のイベントシーンの台本の行を戦闘中の台詞で流す出撃なら、そのシーン ID（#87 の比較案。流すのは
+-- SenkyoSerifuService）。今の形（イベントシーンで流した・シーンの無いステージ）と、出撃していないときは nil
+function StageService.getKaishiSento(): string?
+	return if session then session.kaishiSento else nil
 end
 
 -- 出撃しているステージ。ロビーでは nil
@@ -482,6 +494,11 @@ function StageService.shutsugeki(player: Player, stageOverride: string?, startSc
 		)
 		return "StageNotReady"
 	end
+	-- 開始の会話の流し方（#87 の比較案）は出撃したときに決める。窓口で開始のイベントシーンを指定した出撃は、そのシーンを流す
+	local startId = startScene or StagePhase.sceneIdFor(stage.eventScenes, "StartScene")
+	local kaishiSento = if startScene == nil
+		then KaishiKaiwa.sentoSceneOf(workspace:GetAttribute(KaishiKaiwa.KATA_ATTRIBUTE), startId)
+		else nil
 	if #members == 0 or not transition("Shutsugeki") then
 		return "NotLobby"
 	end
@@ -496,6 +513,7 @@ function StageService.shutsugeki(player: Player, stageOverride: string?, startSc
 		plan = nil,
 		ketchakuBan = 0,
 		partySize = partySizeOverride or #members,
+		kaishiSento = kaishiSento,
 	}
 	session = current
 	for _, member in members do
@@ -512,7 +530,8 @@ function StageService.shutsugeki(player: Player, stageOverride: string?, startSc
 	startedEvent:Fire(
 		{ stageId = stage.id, members = members, count = #members, partySize = current.partySize } :: StartInfo
 	)
-	beginScene(current, startScene or StagePhase.sceneIdFor(stage.eventScenes, "StartScene"))
+	-- 戦闘の画面で流す出撃は、イベントシーンのフェーズをすぐ抜けて戦闘を始める（開始のイベントシーンの無いステージと同じ道）
+	beginScene(current, if kaishiSento then nil else startId)
 	return nil
 end
 
@@ -967,6 +986,28 @@ local function registerDebugCommands()
 			return `人数による調整に使う人数を {count} にした（次の出撃から）`
 		end
 	)
+	-- 開始の会話の流し方を替えて比べる（#87。#184 の PM判断 3 の比較。workspace の Attribute。既定は Config.luau の Kaishi 節の
+	-- KaiwaKata。出撃したときに読む。戦闘の画面で流すのは SenkyoSerifuService で、流した行は窓口の DumpKaishiKaiwa で読む）
+	DebugCommand.register(
+		"SetKaishiKaiwa",
+		`[{table.concat(KaishiKaiwa.kataNames, "|")}]`,
+		"開始の会話の流し方（Scene は開始のイベントシーン、Sento はイベントシーンを流さずに戦闘画面の台詞で1本ずつ）を替える。"
+			.. "省くと今の型を返す",
+		function(name)
+			if name ~= nil then
+				if not table.find(KaishiKaiwa.kataNames, name) then
+					error(`{table.concat(KaishiKaiwa.kataNames, " か ")} で指定する（{tostring(name)}）`, 0)
+				end
+				workspace:SetAttribute(
+					KaishiKaiwa.KATA_ATTRIBUTE,
+					if name == Config.Kaishi.KaiwaKata then nil else name
+				)
+			end
+			local kata = KaishiKaiwa.kataOf(workspace:GetAttribute(KaishiKaiwa.KATA_ATTRIBUTE))
+			return `開始の会話は {kata}（既定 {Config.Kaishi.KaiwaKata}。Scene は開始のイベントシーン、Sento は戦闘画面の台詞）。`
+				.. "次の出撃から"
+		end
+	)
 	DebugCommand.register("DumpStage", "", "ステージの進行の状態を JSON で返す", function()
 		local names = {}
 		for _, member in StageService.getMembers() do
@@ -995,6 +1036,7 @@ local function registerDebugCommands()
 			members = names,
 			partySize = if current then current.partySize else nil,
 			partySizeOverride = partySizeOverride,
+			kaishiSento = if current then current.kaishiSento else nil,
 			elapsed = elapsed,
 			remaining = if deadline then math.max(deadline - workspace:GetServerTimeNow(), 0) else nil,
 			scene = scene,
