@@ -115,8 +115,26 @@ local function keyOf(userId: number): string
 	return `Player_{userId}`
 end
 
+-- 作ったストアごとの、その人の記録を書いている最中かを返す関数
+local kakikomi: { (player: Player) -> boolean } = {}
+
+-- どれかの記録に、まだ書いていない変更があるか、保存している最中か。サーバーを移る前に待つのに使う（#192）。
+-- 保存が失敗して未保存のままの間も true（待つ側が上限の秒で打ち切る）
+function PlayerStore.kakikomiChu(player: Player): boolean
+	for _, check in kakikomi do
+		if check(player) then
+			return true
+		end
+	end
+	return false
+end
+
 function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Change>
 	local records: { [Player]: Record<Data, Change> } = {}
+	table.insert(kakikomi, function(player: Player): boolean
+		local record = records[player]
+		return record ~= nil and (#record.pending > 0 or record.saving)
+	end)
 	-- 記録を保存する DataStore。開くまでと、メモリに保存するときは nil
 	local opened: DataStore? = nil
 	-- 保存先の種類（窓口の確認用）。Opening は確かめている最中（Studio）、DataStore、Memory（Studio で使えないとき）、

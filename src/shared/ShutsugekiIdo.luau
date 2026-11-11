@@ -214,6 +214,12 @@ function ShutsugekiIdo.shutsugekiMachi(kippu: Kippu?, shutsugekiMita: boolean, j
 	return keika < Config.Ido.ErabiKigen
 end
 
+-- 送る前に、記録の書き込みが済むのを待つか。kakikomiChu は送る人の誰かの記録を書いている最中か、keika は待ち始めてからの秒。
+-- 上限（Config.Ido.HozonMachi）が来たら、書けていなくても送る（保存は退室の後もサーバーが続ける）
+function ShutsugekiIdo.hozonMatsu(kakikomiChu: boolean, keika: number): boolean
+	return kakikomiChu and keika < Config.Ido.HozonMachi
+end
+
 -- 移動の初期化に失敗した（TeleportInitFailed）とき、もう一度送るか。kaisu はこれまでにやり直した回数
 function ShutsugekiIdo.yarinaosu(kaisu: number): boolean
 	return kaisu < Config.Ido.Yarinaoshi

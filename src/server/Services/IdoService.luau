@@ -8,6 +8,7 @@
 -- - 戦闘のサーバーでの「ロビーへ戻る」は、帰還の切符を持たせて公開サーバーへ送る。リトライは今までどおり同じサーバーの中
 -- - 移動が失敗したら、出撃も帰還も同じサーバーの中の今までの動きへ落とす（呼び出しの例外、TeleportInitFailed のやり直しを
 --   使い切ったとき、送ってから IdoKigen 秒たっても残っているとき）
+-- - 送る前に、送る人の記録（PlayerStore）の書き込みが済むのを Config.Ido.HozonMachi 秒まで待つ（#192）
 -- - 戦闘のサーバーかどうかと、入った人の切符は SentoHantei が決めて読む（本番は予約サーバーの印、Studio は最初に入った人の
 --   出撃の切符。本番の公開サーバーは切符を読まない）
 -- - 戦闘のサーバーかどうかは workspace の Attribute（ShutsugekiIdo.SENTO_ATTRIBUTE）にも置く。切符からの出撃の進みも
@@ -25,6 +26,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local PlayerStore = require(script.Parent.Parent.PlayerStore)
 local SentoHantei = require(script.Parent.Parent.SentoHantei)
 local PartyService = require(script.Parent.PartyService)
 local SelectionService = require(script.Parent.SelectionService)
@@ -60,6 +62,12 @@ type Tochaku = {
 local yukouOverride: boolean? = nil
 -- 窓口で上書きした出撃の送り先の PlaceId（失敗の確認用）。nil なら今の Place
 local sakiOverride: number? = nil
+-- 窓口で上書きした帰還の送り先の PlaceId（失敗の確認用）。nil なら今の Place
+local kikanSakiOverride: number? = nil
+-- 窓口で決めた確認用の切符。Member は来ない人を足し、Stage は存在しないステージにする。nil なら選択のまま
+local nise: ("Member" | "Stage")? = nil
+-- 最後に送ったときに、記録の書き込みを待った秒
+local hozonMatta: number? = nil
 -- 送っている最中の人（UserId から）
 local idoChu: { [number]: Okuri } = {}
 -- 同じサーバーの中の動きへ落とした回数と、最後の理由
@@ -121,7 +129,30 @@ local function okuru(members: { Player }, placeId: number, options: TeleportOpti
 	end
 	okutta += 1
 	task.spawn(function()
-		teleport(okuri, members)
+		-- 送る人の記録の書き込みが済むのを待つ（着いた先が古い記録を読むのを減らす。#192）
+		local hajime = os.clock()
+		local function kakikomiChu(): boolean
+			for _, member in members do
+				if member.Parent and PlayerStore.kakikomiChu(member) then
+					return true
+				end
+			end
+			return false
+		end
+		while ShutsugekiIdo.hozonMatsu(kakikomiChu(), os.clock() - hajime) do
+			task.wait(0.1)
+		end
+		hozonMatta = os.clock() - hajime
+		local iru: { Player } = {}
+		for _, member in members do
+			if member.Parent then
+				table.insert(iru, member)
+			end
+		end
+		if okuri.owari or #iru == 0 then
+			return
+		end
+		teleport(okuri, iru)
 		-- 呼び出しが成功しても、知らせなしに残ることがある。期限が来ても残っていたら落とす
 		task.wait(Config.Ido.IdoKigen)
 		otosu(okuri, "IdoKigen")
@@ -137,14 +168,8 @@ local function isIdoChu(members: { Player }): boolean
 	return false
 end
 
--- 出撃を予約サーバーへ送る。送ったら（送っている最中も）true、同じサーバーで始めるなら false
-local function okuruShutsugeki(_player: Player, members: { Player }, stageId: string, koko: () -> ()): boolean
-	if isIdoChu(members) then
-		return true
-	end
-	if not ShutsugekiIdo.okuruBeki(yukou(), SentoHantei.isSento(), #members) then
-		return false
-	end
+-- 出撃の切符を作る。窓口で確認用の切符を決めていたら、来ない人を足すか、存在しないステージにする
+local function kippuOf(stageId: string, members: { Player }, leader: number?): ShutsugekiIdo.Kippu
 	local list: { ShutsugekiIdo.Member } = {}
 	for _, member in members do
 		table.insert(list, {
@@ -153,10 +178,24 @@ local function okuruShutsugeki(_player: Player, members: { Player }, stageId: st
 			hikei = SelectionService.getHikei(member),
 		})
 	end
+	if nise == "Member" and #list < Config.Party.MaxMembers then
+		table.insert(list, { id = 1, chara = nil, hikei = {} })
+	end
+	return ShutsugekiIdo.shutsugekiKippu(if nise == "Stage" then "NaiStage" else stageId, list, leader)
+end
+
+-- 出撃を予約サーバーへ送る。送ったら（送っている最中も）true、同じサーバーで始めるなら false
+local function okuruShutsugeki(_player: Player, members: { Player }, stageId: string, koko: () -> ()): boolean
+	if isIdoChu(members) then
+		return true
+	end
+	if not ShutsugekiIdo.okuruBeki(yukou(), SentoHantei.isSento(), #members) then
+		return false
+	end
 	local options = Instance.new("TeleportOptions")
 	-- 予約サーバーの ID はサーバーで作る。新しい ID の最初の移動でサーバーができる
 	options.ReservedServerId = HttpService:GenerateGUID(false)
-	options:SetTeleportData(ShutsugekiIdo.shutsugekiKippu(stageId, list) :: any)
+	options:SetTeleportData(kippuOf(stageId, members, nil) :: any)
 	okuru(members, sakiOverride or game.PlaceId, options, koko)
 	return true
 end
@@ -167,17 +206,9 @@ local function okuruKumi(player: Player, members: { Player }, stageId: string, s
 	if isIdoChu(members) then
 		return
 	end
-	local list: { ShutsugekiIdo.Member } = {}
-	for _, member in members do
-		table.insert(list, {
-			id = member.UserId,
-			chara = SelectionService.getCharacter(member),
-			hikei = SelectionService.getHikei(member),
-		})
-	end
 	local options = Instance.new("TeleportOptions")
 	options.ReservedServerId = HttpService:GenerateGUID(false)
-	options:SetTeleportData(ShutsugekiIdo.shutsugekiKippu(stageId, list, player.UserId) :: any)
+	options:SetTeleportData(kippuOf(stageId, members, player.UserId) :: any)
 	okuru(members, sakiOverride or game.PlaceId, options, shippai)
 end
 
@@ -191,7 +222,7 @@ local function okuruKikan(_player: Player, members: { Player }, koko: () -> ()):
 	end
 	local options = Instance.new("TeleportOptions")
 	options:SetTeleportData(ShutsugekiIdo.kikanKippu() :: any)
-	okuru(members, game.PlaceId, options, koko)
+	okuru(members, kikanSakiOverride or game.PlaceId, options, koko)
 	return true
 end
 
@@ -362,9 +393,37 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"SetKikanSaki",
+		"<PlaceId|kitei>",
+		"戦闘のサーバーからの帰還の送り先の PlaceId を上書きする（存在しない PlaceId で、帰還の失敗から同じサーバーのロビーへ落ちるのを確かめる。kitei で今の Place に戻す）",
+		function(value)
+			if value == "kitei" then
+				kikanSakiOverride = nil
+				return "帰還の送り先は今の Place"
+			end
+			kikanSakiOverride = DebugCommand.toNumber(value, "PlaceId")
+			return `帰還の送り先は PlaceId {kikanSakiOverride}`
+		end
+	)
+	DebugCommand.register(
+		"SetIdoNise",
+		"<Member|Stage|off>",
+		"次に送る出撃の切符を確認用にする。Member は来ない人（UserId 1）を足す（着いたサーバーが TochakuKigen 秒待ってから、着いた人だけで出撃するのを確かめる）。Stage は存在しないステージにする（着いたサーバーが ErabiKigen 秒であきらめ、覆いが外れて出撃前の画面が出るのを確かめる）。off で選択のままに戻す",
+		function(value)
+			if value == "Member" or value == "Stage" then
+				nise = value
+			elseif value == "off" then
+				nise = nil
+			else
+				error(`Member・Stage・off のどれかで指定する（{tostring(value)}）`, 0)
+			end
+			return `確認用の切符は {nise or "なし"}`
+		end
+	)
+	DebugCommand.register(
 		"DumpIdo",
 		"",
-		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み",
+		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み、hozon は最後に送る前に記録の書き込みを待った秒",
 		function()
 			local chu = 0
 			for _ in idoChu do
@@ -376,7 +435,7 @@ local function registerDebugCommands()
 			end
 			local current = tochaku
 			return string.format(
-				"sento=%s yukou=%s keika=%.1f okutta=%d otoshita=%d riyu=%s idoChu=%d kippu=%s tochaku=%s phase=%s",
+				"sento=%s yukou=%s keika=%.1f okutta=%d otoshita=%d riyu=%s idoChu=%d kippu=%s tochaku=%s phase=%s hozon=%s",
 				tostring(SentoHantei.isSento()),
 				tostring(yukou()),
 				workspace.DistributedGameTime,
@@ -388,7 +447,8 @@ local function registerDebugCommands()
 				if current
 					then `{current.jotai}({current.kippu.stage},{string.format("%.1f", os.clock() - current.hajime)}s,kyohi={current.kyohi or "-"})`
 					else "-",
-				PartyService.getPhase()
+				PartyService.getPhase(),
+				if hozonMatta then string.format("%.1f", hozonMatta) else "-"
 			)
 		end
 	)

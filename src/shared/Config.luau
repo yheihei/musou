@@ -70,6 +70,7 @@ export type IdoSection = {
 	TochakuKigen: number,
 	ErabiKigen: number,
 	ErabiMachi: number,
+	HozonMachi: number,
 }
 
 -- ロビーの募集（複数の組と募集エリア。Boshu、PartyService、BoshuService）
@@ -2520,6 +2521,7 @@ local Config: Config = {
 		TochakuKigen = 20, -- 着いたサーバーが、切符のメンバーの到着を待つ上限の秒。過ぎたら着いた人だけで出撃する
 		ErabiKigen = 40, -- 着いたサーバーが、選び直しと出撃をくり返す上限の秒（記録の読み込み待ち）。過ぎたらロビーの画面に任せる
 		ErabiMachi = 0.5, -- 選び直しをくり返す間隔の秒
+		HozonMachi = 5, -- 送る前に、送る人の記録の書き込みが済むのを待つ上限の秒（着いた先が古い記録を読むのを減らす。#192）
 	},
 
 	-- ロビーの募集（#185 の分割案 1・2、#188）。ロビーのサーバーが複数の組（パーティー）を持ち、募集エリア（四角）に入った人を
