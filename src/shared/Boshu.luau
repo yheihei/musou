@@ -1,6 +1,6 @@
 --!strict
 -- ロビーの募集（#185 の分割案 1・2、#188）。旗と、募集エリア（四角）の計算。
--- 旗（Config.Boshu.Yukou）が有効なロビーのサーバーでは、入室しても自動でパーティーに入らず、組（PartyDaicho）に入った人だけが
+-- 旗（既定は本番が Config.Boshu.Yukou、Studio が YukouStudio）が有効なロビーのサーバーでは、入室しても自動でパーティーに入らず、組（PartyDaicho）に入った人だけが
 -- その組で出撃前の選択をする。戦闘のサーバー（#187）は旗が有効でも今までの1サーバー1パーティーのまま。
 -- 募集エリアに入った人は、そのエリアの組（PartyDaicho）に入る。エリアの外へ出たら組を抜ける。
 -- 境界の上で入ったり出たりをくり返さないよう、出るときは余白（Config.Boshu.DeruYohaku）の外まで出てから。
@@ -19,6 +19,11 @@ export type Area = {
 }
 
 local Boshu = {}
+
+-- 募集の旗の既定。本番のサーバーと Studio のテストで別に持つ（Config.Boshu の Yukou と YukouStudio）
+function Boshu.hata(isStudio: boolean): boolean
+	return if isStudio then Config.Boshu.YukouStudio else Config.Boshu.Yukou
+end
 
 -- このサーバーで募集（複数の組）を使うか。hata は旗、sento は戦闘のサーバーか
 function Boshu.yukou(hata: boolean, sento: boolean): boolean

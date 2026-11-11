@@ -179,6 +179,11 @@ function ShutsugekiIdo.isSentoServer(
 	return privateServerId ~= "" and privateServerOwnerId == 0
 end
 
+-- 経路の旗の既定。本番のサーバーと Studio のテストで別に持つ（Config.Ido の Yukou と YukouStudio）
+function ShutsugekiIdo.hata(isStudio: boolean): boolean
+	return if isStudio then Config.Ido.YukouStudio else Config.Ido.Yukou
+end
+
 -- 主のパーティーの出撃を予約サーバーへ送るか。yukou は経路の旗。戦闘のサーバーからは送らない（リトライからの出撃は同じサーバーで
 -- 始める）。送るのは1人の出撃だけ。募集の組の出撃はこれを通さず、人数を問わずいつも送る（ロビーのサーバーでは戦わない。#190）
 function ShutsugekiIdo.okuruBeki(yukou: boolean, sento: boolean, ninzu: number): boolean

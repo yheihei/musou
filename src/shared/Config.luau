@@ -64,6 +64,7 @@ export type PlayerStoreSection = {
 -- 出撃と帰還でサーバーを移る経路（ShutsugekiIdo、IdoService）
 export type IdoSection = {
 	Yukou: boolean,
+	YukouStudio: boolean,
 	Yarinaoshi: number,
 	YarinaoshiMachi: number,
 	IdoKigen: number,
@@ -76,6 +77,7 @@ export type IdoSection = {
 -- ロビーの募集（複数の組と募集エリア。Boshu、PartyService、BoshuService）
 export type BoshuSection = {
 	Yukou: boolean,
+	YukouStudio: boolean,
 	KiteiJogen: number,
 	Kankaku: number,
 	DeruYohaku: number,
@@ -2514,7 +2516,8 @@ local Config: Config = {
 	-- 出撃と帰還でサーバーを移る経路（#185 の案2、#187）。出撃する組を同じ Place の予約サーバーへ送り、結果の後に公開サーバーへ帰す。
 	-- 計算は ShutsugekiIdo.luau、送る・読むのは IdoService
 	Ido = {
-		Yukou = false, -- 経路を使うか。false なら今までどおり同じサーバーの中で戦う（窓口の SetYoyakuIdo で試せる）
+		Yukou = true, -- 本番のサーバーで経路を使うか。false なら同じサーバーの中で戦う（本人 2026-11-12。2 人以上の移動は本番で未確認のまま有効にした）
+		YukouStudio = false, -- Studio のテストで経路を使うか。移った先は同期した直後のコードを持たないので無効（窓口の SetYoyakuIdo で試せる）
 		Yarinaoshi = 2, -- 移動の初期化に失敗したとき（TeleportInitFailed）にやり直す回数。使い切ったら同じサーバーの中の動きへ落とす
 		YarinaoshiMachi = 1, -- やり直すまでの秒
 		IdoKigen = 30, -- 送ってからこの秒が過ぎてもサーバーに残っていたら、同じサーバーの中の動きへ落とす
@@ -2527,7 +2530,8 @@ local Config: Config = {
 	-- ロビーの募集（#185 の分割案 1・2、#188）。ロビーのサーバーが複数の組（パーティー）を持ち、募集エリア（四角）に入った人を
 	-- そのエリアの組に入れる。組の出撃は予約サーバーへ送る（Ido 節）。計算は Boshu.luau と PartyDaicho.luau
 	Boshu = {
-		Yukou = false, -- 募集を使うか。false なら今までどおり、入室した人が1つのパーティーに入る（窓口の SetBoshu で試せる）
+		Yukou = true, -- 本番のサーバーで募集を使うか。false なら入室した人が1つのパーティーに入る（本人 2026-11-12。2 人以上の移動は本番で未確認のまま有効にした）
+		YukouStudio = false, -- Studio のテストで募集を使うか。複数クライアントのテストは移動を断られて戦えなくなるので無効（窓口の SetBoshu で試せる）
 		KiteiJogen = 4, -- 募集エリアに入って作る組の人数の上限（1〜Party 節の MaxMembers）
 		Kankaku = 0.25, -- 募集エリアへの出入りを見る間隔（秒）
 		DeruYohaku = 2, -- 募集エリアを出たとみなす、エリアの外側の余白（スタッド）。境界の上での出入りのくり返しを防ぐ

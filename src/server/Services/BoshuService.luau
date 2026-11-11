@@ -123,6 +123,7 @@ local function okuKari(): { Oki }
 	end
 	params.FilterDescendantsInstances = exclude
 	local result: { Oki } = {}
+	local nashi: { string } = {}
 	for _, area in Boshu.kariAreas(spawn.Position.X, spawn.Position.Z, muki.X, muki.Z) do
 		local ue = Vector3.new(area.x, spawn.Position.Y + JIMEN_UE, area.z)
 		local hit = workspace:Raycast(ue, Vector3.new(0, -(JIMEN_UE + JIMEN_SHITA), 0), params)
@@ -142,8 +143,18 @@ local function okuKari(): { Oki }
 			part.Parent = folder
 			table.insert(result, { area = area, fuda = fudaOf(part) })
 		else
-			warn(`BoshuService: 仮の募集エリア {area.id} の真下に地面が無いので置かない`)
+			table.insert(nashi, area.id)
 		end
+	end
+	if #result == 0 then
+		-- 1 つも置けなかった（起動した直後で地面がまだ無いなど）。片付けて、次の回にやり直す
+		folder:Destroy()
+		return result
+	end
+	if #nashi > 0 then
+		warn(
+			`BoshuService: 仮の募集エリア {table.concat(nashi, "・")} の真下に地面が無いので置かない`
+		)
 	end
 	folder.Parent = workspace
 	return result
@@ -171,7 +182,8 @@ local function oku()
 	dedokoro = "Mejirushi"
 	if #oki == 0 then
 		oki = okuKari()
-		dedokoro = "Kari"
+		-- 仮のエリアが 1 つも置けなかったら、出どころを決めずに次の回にやり直す（旗が既定で有効だと、起動した直後に来る）
+		dedokoro = if #oki > 0 then "Kari" else nil
 	end
 end
 

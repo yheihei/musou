@@ -1,7 +1,7 @@
 --!strict
 -- 出撃と帰還でサーバーを移る（#185 の案2、#187）。計算は ReplicatedStorage.Shared.ShutsugekiIdo、数値は Config の Ido 節。
 --
--- - ロビーのサーバーは、経路の旗（Config.Ido.Yukou。窓口の SetYoyakuIdo で上書き）が有効なら、1人の出撃を同じ Place の
+-- - ロビーのサーバーは、経路の旗（既定は本番が Config.Ido.Yukou、Studio が YukouStudio。窓口の SetYoyakuIdo で上書き）が有効なら、1人の出撃を同じ Place の
 --   予約サーバーへ送る。選択（ステージ・キャラクター・秘計）は出撃の切符にして TeleportData に載せる
 -- - 着いたサーバー（戦闘のサーバー）は切符を読み、記録の読み込みを待ちながら、今の選択の決まり（SelectionService）を通して
 --   選び直し、同じサーバーの中で出撃する。期限までに通らなければ切符を捨て、今のロビーの画面に任せる
@@ -21,6 +21,7 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -87,7 +88,7 @@ function IdoService.isSento(): boolean
 end
 
 local function yukou(): boolean
-	return if yukouOverride ~= nil then yukouOverride else Config.Ido.Yukou
+	return if yukouOverride ~= nil then yukouOverride else ShutsugekiIdo.hata(RunService:IsStudio())
 end
 
 -- 送るのをやめて、同じサーバーの中の今までの動きへ落とす
@@ -379,7 +380,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetYoyakuIdo",
 		"<on|off|kitei>",
-		"出撃を予約サーバーへ送る経路の旗を上書きする（kitei で Config.Ido.Yukou に戻す）。上書きはこのサーバーの間だけ。Studio では移動のたびにサーバーが替わるので、帰還した後は打ち直す",
+		"出撃を予約サーバーへ送る経路の旗を上書きする（kitei で既定に戻す。既定は本番が Config.Ido.Yukou、Studio が YukouStudio）。上書きはこのサーバーの間だけ。Studio では移動のたびにサーバーが替わるので、帰還した後は打ち直す",
 		function(value)
 			if value == "on" then
 				yukouOverride = true

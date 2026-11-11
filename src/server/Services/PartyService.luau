@@ -16,6 +16,7 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Boshu = require(ReplicatedStorage.Shared.Boshu)
@@ -49,7 +50,10 @@ PartyService.MAIN = 0
 
 -- このサーバーで募集（複数の組）を使っているか
 function PartyService.isBoshu(): boolean
-	return Boshu.yukou(if boshuOverride ~= nil then boshuOverride else Config.Boshu.Yukou, SentoHantei.isSento())
+	return Boshu.yukou(
+		if boshuOverride ~= nil then boshuOverride else Boshu.hata(RunService:IsStudio()),
+		SentoHantei.isSento()
+	)
 end
 
 -- 範囲のパーティー。無い範囲なら nil
@@ -379,7 +383,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetBoshu",
 		"<on|off|kitei>",
-		"募集（複数の組。#188）の旗を上書きする（kitei で Config.Boshu.Yukou に戻す）。有効にすると全員が主のパーティーから外れ、組に入るまでどこにもいない。無効にすると組を解いて全員が主のパーティーに入る。ロビーのフェーズだけ。戦闘のサーバーでは有効にならない",
+		"募集（複数の組。#188）の旗を上書きする（kitei で既定に戻す。既定は本番が Config.Boshu.Yukou、Studio が YukouStudio）。有効にすると全員が主のパーティーから外れ、組に入るまでどこにもいない。無効にすると組を解いて全員が主のパーティーに入る。ロビーのフェーズだけ。戦闘のサーバーでは有効にならない",
 		function(value)
 			local hata: boolean? = nil
 			if value == "on" then

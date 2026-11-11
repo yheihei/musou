@@ -13,9 +13,16 @@ local function kippuOf(): ShutsugekiIdo.Kippu
 	})
 end
 
-test("経路の旗は既定で無効（今の遊び方を変えない。#187）", function()
-	expect(Config.Ido.Yukou).toBe(false)
-end)
+test(
+	"経路の旗の既定は、本番のサーバーで有効、Studio のテストで無効（#187、本人 2026-11-12）",
+	function()
+		expect(ShutsugekiIdo.hata(false)).toBe(Config.Ido.Yukou)
+		expect(ShutsugekiIdo.hata(true)).toBe(Config.Ido.YukouStudio)
+		expect(Config.Ido.Yukou).toBe(true)
+		-- Studio で移った先は同期した直後のコードを持たないので、既定で使わない
+		expect(Config.Ido.YukouStudio).toBe(false)
+	end
+)
 
 test("選び直しの期限は到着を待つ期限より長い", function()
 	expect(Config.Ido.ErabiKigen > Config.Ido.TochakuKigen).toBe(true)

@@ -10,10 +10,17 @@ local AREAS: { Boshu.Area } = {
 	{ id = "B", x = 20, z = 0, hx = 5, hz = 5 },
 }
 
-test("募集の旗は既定で無効（今の遊び方を変えない。#188）", function()
-	expect(Config.Boshu.Yukou).toBe(false)
-	expect(Config.Boshu.KiteiJogen >= 1 and Config.Boshu.KiteiJogen <= Config.Party.MaxMembers).toBe(true)
-end)
+test(
+	"募集の旗の既定は、本番のサーバーで有効、Studio のテストで無効（#188、本人 2026-11-12）",
+	function()
+		expect(Boshu.hata(false)).toBe(Config.Boshu.Yukou)
+		expect(Boshu.hata(true)).toBe(Config.Boshu.YukouStudio)
+		expect(Config.Boshu.Yukou).toBe(true)
+		-- Studio の複数クライアントのテストは移動を断られるので、既定で使わない
+		expect(Config.Boshu.YukouStudio).toBe(false)
+		expect(Config.Boshu.KiteiJogen >= 1 and Config.Boshu.KiteiJogen <= Config.Party.MaxMembers).toBe(true)
+	end
+)
 
 test("募集を使うのは、旗が有効な、戦闘のサーバーでないサーバーだけ", function()
 	expect(Boshu.yukou(true, false)).toBe(true)
