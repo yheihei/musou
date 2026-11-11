@@ -462,8 +462,11 @@ end
 type ShutsugekiOkuri = (player: Player, members: { Player }, stageId: string, koko: () -> ()) -> boolean
 -- リザルトからの帰還を別のサーバーへ送る受け持ち。送ったら true を返し、このサーバーのロビーへは戻さない
 type KikanOkuri = (player: Player, members: { Player }, koko: () -> ()) -> boolean
+-- 募集の組の出撃を戦闘のサーバーへ送る受け持ち（#190）。shippai は、送れなかったときに呼ぶ関数
+type KumiOkuri = (player: Player, members: { Player }, stageId: string, shippai: () -> ()) -> ()
 local shutsugekiOkuri: ShutsugekiOkuri? = nil
 local kikanOkuri: KikanOkuri? = nil
+local kumiOkuri: KumiOkuri? = nil
 
 function StageService.setShutsugekiOkuri(okuri: ShutsugekiOkuri)
 	shutsugekiOkuri = okuri
@@ -471,6 +474,59 @@ end
 
 function StageService.setKikanOkuri(okuri: KikanOkuri)
 	kikanOkuri = okuri
+end
+
+function StageService.setKumiOkuri(okuri: KumiOkuri)
+	kumiOkuri = okuri
+end
+
+-- ステージの場所と配置が出撃できる状態か。出撃できなければ理由を返す
+local function basho(stage: Stages.Stage): SelectionRules.Reject?
+	if #KukakuService.shutsugekiChiten(stage.kukaku) == 0 then
+		return "KukakuMissing"
+	end
+	-- 配置の構成があっても、プレースに拠点の目印が1つも無ければ、敵も拠点も無い戦場になる。準備中として断る
+	-- （試験用ステージの目印はサーバーが作るので見ない。#179）
+	local haichi = Haichi.get(stage.id)
+	if haichi and not haichi.shikenMejirushi and KukakuService.kyotenMejirushiCount(stage.kukaku) == 0 then
+		warn(
+			`StageService: 区画 {stage.kukaku} に拠点の目印が無いので、{stage.id} への出撃を断った（伊賀第1ステージの仮版は tools/place/iga1_kari.luau で置く）`
+		)
+		return "StageNotReady"
+	end
+	return nil
+end
+
+-- 募集の組（#188）の出撃。ロビーのサーバーでは戦わず、組のメンバーを戦闘のサーバーへ送る。条件は主のパーティーの出撃と同じで、
+-- 組のリーダーと、組の選択で確かめる。どの組にもいない人は断る。送れなかったら、リーダーに理由（IdoShippai）を返す
+local function shutsugekiKumi(player: Player, scope: number?): SelectionRules.Reject?
+	if not scope then
+		return "Waiting"
+	end
+	local members = PartyService.activePlayersOf(scope)
+	local leader = PartyService.leaderOf(scope)
+	local stageId = SelectionService.stageOf(player)
+	local reject = SelectionRules.checkShutsugeki({
+		phase = PartyService.phaseOf(scope),
+		isLeader = leader == player,
+		waiting = PartyService.isWaiting(player),
+	}, stageId, if leader then ProgressService.getUnlocked(leader) else {}, membersReady(members))
+	if reject then
+		return reject
+	end
+	local stage = Stages.get(stageId :: string) :: Stages.Stage
+	reject = basho(stage)
+	if reject then
+		return reject
+	end
+	local okuru = kumiOkuri
+	if not okuru or #members == 0 then
+		return "IdoShippai"
+	end
+	okuru(player, members, stage.id, function()
+		rejectedRemote:FireClient(player, "IdoShippai")
+	end)
+	return nil
 end
 
 -- 出撃する。受け付けたら nil、受け付けなければ拒否の理由を返す。
@@ -484,6 +540,10 @@ function StageService.shutsugeki(
 	startScene: string?,
 	koko: boolean?
 ): SelectionRules.Reject?
+	local scope = PartyService.scopeOf(player)
+	if not stageOverride and scope ~= PartyService.MAIN then
+		return shutsugekiKumi(player, scope)
+	end
 	local members = PartyService.getActivePlayers()
 	local stageId = stageOverride or SelectionService.getStage()
 	if stageOverride then
@@ -505,19 +565,11 @@ function StageService.shutsugeki(
 		end
 	end
 	local stage = Stages.get(stageId :: string) :: Stages.Stage
+	local bashoReject = basho(stage)
+	if bashoReject then
+		return bashoReject
+	end
 	local chiten = KukakuService.shutsugekiChiten(stage.kukaku)
-	if #chiten == 0 then
-		return "KukakuMissing"
-	end
-	-- 配置の構成があっても、プレースに拠点の目印が1つも無ければ、敵も拠点も無い戦場になる。準備中として断る
-	-- （試験用ステージの目印はサーバーが作るので見ない。#179）
-	local haichi = Haichi.get(stage.id)
-	if haichi and not haichi.shikenMejirushi and KukakuService.kyotenMejirushiCount(stage.kukaku) == 0 then
-		warn(
-			`StageService: 区画 {stage.kukaku} に拠点の目印が無いので、{stage.id} への出撃を断った（伊賀第1ステージの仮版は tools/place/iga1_kari.luau で置く）`
-		)
-		return "StageNotReady"
-	end
 	if not stageOverride and not koko and shutsugekiOkuri then
 		local okuru = shutsugekiOkuri
 		local okutta = okuru(player, members, stage.id, function()
@@ -803,6 +855,14 @@ local function registerDebugCommands()
 			local reason = StageService.shutsugeki(player, stageId)
 			if reason then
 				return `{player.Name} の出撃を拒否した（{reason}）`
+			end
+			if
+				stageId == nil
+				and session == nil
+				and phase == "Lobby"
+				and PartyService.scopeOf(player) ~= PartyService.MAIN
+			then
+				return `{player.Name} の組の出撃を受け付け、戦闘のサーバーへ送っている（DumpIdo で読む。#190）`
 			end
 			if stageId == nil and session == nil and phase == "Lobby" then
 				return `{player.Name} の出撃を受け付け、別のサーバーへ送っている（DumpIdo で読む。#187）`

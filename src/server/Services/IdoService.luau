@@ -159,6 +159,26 @@ local function okuruShutsugeki(_player: Player, members: { Player }, stageId: st
 	return true
 end
 
+-- 募集の組（#188）の出撃を戦闘のサーバーへ送る。人数を問わず送り、送れなかったら shippai を呼ぶ（ロビーのサーバーでは戦わない）。
+-- 組のリーダーを切符に載せ、着いたサーバーでもリーダーにする
+local function okuruKumi(player: Player, members: { Player }, stageId: string, shippai: () -> ())
+	if isIdoChu(members) then
+		return
+	end
+	local list: { ShutsugekiIdo.Member } = {}
+	for _, member in members do
+		table.insert(list, {
+			id = member.UserId,
+			chara = SelectionService.getCharacter(member),
+			hikei = SelectionService.getHikei(member),
+		})
+	end
+	local options = Instance.new("TeleportOptions")
+	options.ReservedServerId = HttpService:GenerateGUID(false)
+	options:SetTeleportData(ShutsugekiIdo.shutsugekiKippu(stageId, list, player.UserId) :: any)
+	okuru(members, sakiOverride or game.PlaceId, options, shippai)
+end
+
 -- 戦闘のサーバーから公開サーバーへ帰す。送ったら（送っている最中も）true、同じサーバーのロビーへ戻すなら false
 local function okuruKikan(_player: Player, members: { Player }, koko: () -> ()): boolean
 	if isIdoChu(members) then
@@ -283,6 +303,10 @@ local function onPlayerAdded(player: Player)
 	if SentoHantei.isSento() and not tochaku and kippu and kippu.shurui == "Shutsugeki" then
 		local current: Tochaku = { kippu = kippu, hajime = os.clock(), jotai = "Machi", kyohi = nil }
 		tochaku = current
+		if kippu.leader then
+			-- 送った組のリーダーを、着いた順に依らずリーダーにする（着いていなければ、着いた人の中で決まる）
+			PartyService.setLeaderOverride(kippu.leader)
+		end
 		setJotai(current, "Machi")
 		task.spawn(runTochaku, current)
 	end
@@ -372,6 +396,7 @@ function IdoService.start()
 	registerDebugCommands()
 	StageService.setShutsugekiOkuri(okuruShutsugeki)
 	StageService.setKikanOkuri(okuruKikan)
+	StageService.setKumiOkuri(okuruKumi)
 	TeleportService.TeleportInitFailed:Connect(onTeleportInitFailed)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)

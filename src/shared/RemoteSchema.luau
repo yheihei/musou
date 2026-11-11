@@ -82,6 +82,7 @@ export type RejectReason =
 	| "TokugiLearned" -- もう覚えている特技
 	| "TokugiZentei" -- 前提の特技をまだ覚えていない
 	| "MakimonoShort" -- 巻物が足りない
+	| "IdoShippai" -- 出撃する組を戦闘のサーバーへ送れなかった（#190）
 RemoteSchema.rejectReasons = {
 	"NotLobby",
 	"NotLeader",
@@ -113,6 +114,7 @@ RemoteSchema.rejectReasons = {
 	"TokugiLearned",
 	"TokugiZentei",
 	"MakimonoShort",
+	"IdoShippai",
 } :: { RejectReason }
 
 -- パーティーのメンバーごとの写し

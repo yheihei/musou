@@ -225,6 +225,14 @@ local function onPlayerRemoving(player: Player)
 	end
 end
 
+-- 主のパーティーのリーダーにする人を決める（出撃の切符のリーダー。#190）。プライベートサーバーの持ち主の上書きと同じ決まりで、
+-- その人がパーティーにいて待機中でなければリーダーになる。nil で上書きを外す
+function PartyService.setLeaderOverride(userId: number?)
+	ownerOverride = userId
+	Party.setPrivateServerOwner(party, privateServerOwnerId())
+	broadcast()
+end
+
 -- 組の一覧（作った順）。募集を使っていなければ空
 function PartyService.kumiList(): { PartyDaicho.Kumi }
 	return table.clone(daicho.kumi)

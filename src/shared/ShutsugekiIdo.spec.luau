@@ -36,6 +36,18 @@ test("切符を作るとき、渡した秘計の表を共有しない", function
 	expect((kippu.members :: { ShutsugekiIdo.Member })[1].hikei).toEqual({ "hyoroko" })
 end)
 
+test("切符のリーダーはメンバーの中の人だけ", function()
+	local members = { { id = 11, chara = "karma", hikei = {} }, { id = 12, chara = nil, hikei = {} } }
+	local kippu = ShutsugekiIdo.shutsugekiKippu("iga_1", members, 12)
+	expect((ShutsugekiIdo.yomu(kippu) :: ShutsugekiIdo.Kippu).leader).toBe(12)
+	-- リーダーの無い切符（#187 の1人の経路）も読める
+	expect((ShutsugekiIdo.yomu(kippuOf()) :: ShutsugekiIdo.Kippu).leader).toBe(nil)
+	expect(ShutsugekiIdo.yomu(ShutsugekiIdo.shutsugekiKippu("iga_1", members, 99))).toBe(nil)
+	local broken = ShutsugekiIdo.shutsugekiKippu("iga_1", members, 12) :: any
+	broken.leader = "12"
+	expect(ShutsugekiIdo.yomu(broken)).toBe(nil)
+end)
+
 test("帰還の切符は種類だけを持つ", function()
 	local kippu = ShutsugekiIdo.kikanKippu()
 	expect(ShutsugekiIdo.yomu(kippu)).toEqual(kippu)

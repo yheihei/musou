@@ -33,6 +33,8 @@ export type Kippu = {
 	-- ここから下は出撃の切符だけ
 	stage: string?,
 	members: { Member }?,
+	-- 送った組のリーダーの UserId（着いたサーバーでもリーダーにする）。メンバーの中の人。無ければ着いた順で決まる
+	leader: number?,
 }
 
 -- 着いたサーバーで、切符のメンバーを待つか
@@ -49,13 +51,13 @@ ShutsugekiIdo.SENTO_ATTRIBUTE = "SentoServer"
 -- 着いたサーバーの、切符からの出撃の進みを置く workspace の Attribute（Machi・Hajimeta・Akirameta・Yameta。IdoService が置く）
 ShutsugekiIdo.TOCHAKU_ATTRIBUTE = "ShutsugekiTochaku"
 
--- 出撃の切符を作る。members は出撃する順
-function ShutsugekiIdo.shutsugekiKippu(stageId: string, members: { Member }): Kippu
+-- 出撃の切符を作る。members は出撃する順。leader は組のリーダーの UserId
+function ShutsugekiIdo.shutsugekiKippu(stageId: string, members: { Member }, leader: number?): Kippu
 	local list: { Member } = {}
 	for _, member in members do
 		table.insert(list, { id = member.id, chara = member.chara, hikei = table.clone(member.hikei) })
 	end
-	return { v = VERSION, shurui = "Shutsugeki", stage = stageId, members = list }
+	return { v = VERSION, shurui = "Shutsugeki", stage = stageId, members = list, leader = leader }
 end
 
 -- 帰還の切符を作る
@@ -134,7 +136,17 @@ function ShutsugekiIdo.yomu(data: unknown): Kippu?
 		seen[member.id] = true
 		table.insert(members, member)
 	end
-	return { v = VERSION, shurui = "Shutsugeki", stage = raw.stage :: string, members = members }
+	-- リーダーはメンバーの中の人だけ。そうでなければ切符ごと読まない
+	if raw.leader ~= nil and (not isUserId(raw.leader) or not seen[raw.leader :: number]) then
+		return nil
+	end
+	return {
+		v = VERSION,
+		shurui = "Shutsugeki",
+		stage = raw.stage :: string,
+		members = members,
+		leader = raw.leader :: number?,
+	}
 end
 
 -- 切符の中の、その人の分。無ければ nil
@@ -160,8 +172,8 @@ function ShutsugekiIdo.isSentoServer(
 	return privateServerId ~= "" and privateServerOwnerId == 0
 end
 
--- 出撃を予約サーバーへ送るか。yukou は経路の旗。戦闘のサーバーからは送らない（リトライからの出撃は同じサーバーで始める）。
--- 送るのは1人の出撃だけ（複数人の移動は #185 の分割案 6）
+-- 主のパーティーの出撃を予約サーバーへ送るか。yukou は経路の旗。戦闘のサーバーからは送らない（リトライからの出撃は同じサーバーで
+-- 始める）。送るのは1人の出撃だけ。募集の組の出撃はこれを通さず、人数を問わずいつも送る（ロビーのサーバーでは戦わない。#190）
 function ShutsugekiIdo.okuruBeki(yukou: boolean, sento: boolean, ninzu: number): boolean
 	return yukou and not sento and ninzu == 1
 end
