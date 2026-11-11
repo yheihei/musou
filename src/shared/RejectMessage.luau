@@ -42,6 +42,7 @@ local messages: { [RemoteSchema.RejectReason]: string } = {
 	TokugiZentei = "先に前提の特技を覚えてください",
 	MakimonoShort = "巻物が足りません",
 	IdoShippai = "戦場へ移動できませんでした。もう一度出撃してください",
+	NinzuChoka = "今の人数より少なくはできません",
 }
 
 -- 拒否の理由の文。表に無い理由はそのまま返す

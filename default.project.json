@@ -30,6 +30,9 @@
         "LearnTokugi": {
           "$className": "RemoteEvent"
         },
+        "SetKumiJogen": {
+          "$className": "RemoteEvent"
+        },
         "Shutsugeki": {
           "$className": "RemoteEvent"
         },

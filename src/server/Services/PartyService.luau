@@ -34,6 +34,7 @@ local daicho = PartyDaicho.new()
 -- 窓口で上書きした募集の旗。nil なら Config のまま
 local boshuOverride: boolean? = nil
 local partyStateRemote: RemoteEvent
+local rejectedRemote: RemoteEvent
 local changed = Instance.new("BindableEvent")
 -- PartyState に載せる、ほかのサービスが持つ状態を、範囲ごとに返す関数
 local extraProvider: ((scope: number) -> Party.Extra)? = nil
@@ -115,10 +116,15 @@ function PartyService.setExtraProvider(provider: (scope: number) -> Party.Extra)
 	extraProvider = provider
 end
 
--- 範囲の PartyState
+-- 範囲の PartyState。募集の組なら、人数の上限（jogen）を載せる
 local function stateOf(scope: number): RemoteSchema.PartyState
 	local found = partyOf(scope) or Party.new()
-	return Party.toState(found, if extraProvider then extraProvider(scope) else nil)
+	local state = Party.toState(found, if extraProvider then extraProvider(scope) else nil)
+	local kumi = if scope ~= PartyService.MAIN then PartyDaicho.get(daicho, scope) else nil
+	if kumi then
+		state.jogen = kumi.jogen
+	end
+	return state
 end
 
 -- 主のパーティーの PartyState
@@ -280,13 +286,25 @@ function PartyService.nukeruKumi(player: Player): boolean
 end
 
 -- リーダーが自分の組の人数の上限を変える。変えられなければ理由を返す
-function PartyService.setKumiJogen(player: Player, jogen: number): string?
+function PartyService.setKumiJogen(player: Player, jogen: number): PartyDaicho.Riyu?
 	local kumi, riyu = PartyDaicho.setJogen(daicho, player.UserId, jogen)
 	if not kumi then
 		return riyu
 	end
 	broadcast()
 	return nil
+end
+
+-- Remotes.SetKumiJogen（出撃前の画面の人数の欄。#191）。断ったら、画面に出す理由だけを本人に返す
+local function onSetKumiJogen(player: Player, jogen: unknown)
+	if not RemoteSchema.validate.SetKumiJogen(jogen) then
+		return
+	end
+	local riyu = PartyService.setKumiJogen(player, jogen :: number)
+	local reject = if riyu then PartyDaicho.rejectOf(riyu) else nil
+	if reject then
+		rejectedRemote:FireClient(player, reject)
+	end
 end
 
 -- 募集の旗を上書きする（窓口。nil で Config に戻す）。切り替わったら、いる人を移す。
@@ -493,7 +511,18 @@ local function registerDebugCommands()
 end
 
 function PartyService.start()
-	partyStateRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PartyState") :: RemoteEvent
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	partyStateRemote = remotes:WaitForChild("PartyState") :: RemoteEvent
+	rejectedRemote = remotes:WaitForChild("SelectionRejected") :: RemoteEvent
+	-- SetKumiJogen は default.project.json に宣言してある。動いている rojo serve は宣言の追加を拾わないので（開き直すまで
+	-- プレースに無い）、無ければここで作る。宣言が届いた後は何もしない
+	local setKumiJogen = remotes:FindFirstChild("SetKumiJogen")
+	if not setKumiJogen then
+		setKumiJogen = Instance.new("RemoteEvent")
+		setKumiJogen.Name = "SetKumiJogen"
+		setKumiJogen.Parent = remotes
+	end
+	(setKumiJogen :: RemoteEvent).OnServerEvent:Connect(onSetKumiJogen)
 	Party.setPrivateServerOwner(party, privateServerOwnerId())
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)

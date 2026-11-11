@@ -9,7 +9,7 @@ test("表の全 Remote が ReplicatedStorage.Remotes に RemoteEvent として�
 	local remotes = project.tree.ReplicatedStorage.Remotes
 	local names = table.clone(RemoteSchema.clientToServer)
 	table.move(RemoteSchema.serverToClient, 1, #RemoteSchema.serverToClient, #names + 1, names)
-	expect(#names).toBe(23)
+	expect(#names).toBe(24)
 	local missing = {}
 	for _, name in names do
 		local node = remotes[name]
@@ -50,6 +50,18 @@ test("SelectStory・SelectStage・SelectCharacter は ID を1つ受け取る", f
 	expect(RemoteSchema.validate.SelectStage()).toBe(false)
 	expect(RemoteSchema.validate.SelectCharacter("Jin")).toBe(true)
 	expect(RemoteSchema.validate.SelectCharacter(42)).toBe(false)
+end)
+
+test("SetKumiJogen は 1 からの整数だけを受け取る", function()
+	expect(RemoteSchema.validate.SetKumiJogen(1)).toBe(true)
+	expect(RemoteSchema.validate.SetKumiJogen(4)).toBe(true)
+	expect(RemoteSchema.validate.SetKumiJogen(RemoteSchema.MAX_JOGEN)).toBe(true)
+	expect(RemoteSchema.validate.SetKumiJogen(RemoteSchema.MAX_JOGEN + 1)).toBe(false)
+	expect(RemoteSchema.validate.SetKumiJogen(0)).toBe(false)
+	expect(RemoteSchema.validate.SetKumiJogen(1.5)).toBe(false)
+	expect(RemoteSchema.validate.SetKumiJogen("2")).toBe(false)
+	expect(RemoteSchema.validate.SetKumiJogen(nil)).toBe(false)
+	expect(RemoteSchema.validate.SetKumiJogen(0 / 0)).toBe(false)
 end)
 
 test("SelectHikei は秘計 ID と真偽値を受け取り、欠けたら拒否する", function()

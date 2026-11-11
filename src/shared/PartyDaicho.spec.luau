@@ -27,6 +27,15 @@ local function ids(daicho: PartyDaicho.Daicho): { number }
 	return result
 end
 
+test("断る理由のうち、本人の画面に出すものは拒否の理由になる", function()
+	expect(PartyDaicho.rejectOf("LeaderDenai")).toBe("NotLeader")
+	expect(PartyDaicho.rejectOf("NinzuChoka")).toBe("NinzuChoka")
+	expect(PartyDaicho.rejectOf("ShozokuNashi")).toBe("Waiting")
+	expect(PartyDaicho.rejectOf("Shutsugekichu")).toBe("NotLobby")
+	expect(PartyDaicho.rejectOf("JogenFusei")).toBe(nil)
+	expect(PartyDaicho.rejectOf("Manin")).toBe(nil)
+end)
+
 test("最初は組が無い", function()
 	local daicho = PartyDaicho.new()
 	expect(#daicho.kumi).toBe(0)

@@ -8,6 +8,7 @@
 
 local Config = require("./Config")
 local Party = require("./Party")
+local RemoteSchema = require("./RemoteSchema")
 
 export type Kumi = {
 	-- 台帳の中で重ならない番号（1から）。消えた組の番号は使い回さない
@@ -38,6 +39,20 @@ export type Riyu =
 	| "NinzuChoka" -- 今の人数より上限を小さくしようとした
 
 local PartyDaicho = {}
+
+-- 断る理由を、本人の画面に出す拒否の理由（RejectMessage）にする。画面に出さない理由（形の崩れた値など）は nil
+function PartyDaicho.rejectOf(riyu: Riyu): RemoteSchema.RejectReason?
+	if riyu == "LeaderDenai" then
+		return "NotLeader"
+	elseif riyu == "NinzuChoka" then
+		return "NinzuChoka"
+	elseif riyu == "ShozokuNashi" then
+		return "Waiting"
+	elseif riyu == "Shutsugekichu" then
+		return "NotLobby"
+	end
+	return nil
+end
 
 function PartyDaicho.new(): Daicho
 	return { kumi = {}, nextId = 1, shozoku = {} }

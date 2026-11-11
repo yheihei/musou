@@ -37,6 +37,7 @@ local Ui = require(script.Parent.Parent.Ui)
 local TitleController = require(script.Parent.TitleController)
 local SelectionFolder = script.Parent.Parent:WaitForChild("Selection")
 local SectionKit = require(SelectionFolder:WaitForChild("SectionKit"))
+local NinzuSection = require(SelectionFolder:WaitForChild("NinzuSection"))
 local StageSection = require(SelectionFolder:WaitForChild("StageSection"))
 local CharacterSection = require(SelectionFolder:WaitForChild("CharacterSection"))
 local TokugiSection = require(SelectionFolder:WaitForChild("TokugiSection"))
@@ -255,6 +256,7 @@ function SelectionController.start()
 	local bar = ShutsugekiBar.build(context)
 	bar.frame.Parent = gui.footer
 	local sections: { SectionKit.Section } = {
+		NinzuSection.build(context),
 		StageSection.build(context),
 		CharacterSection.build(context),
 		TokugiSection.build(context),

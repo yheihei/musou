@@ -10,6 +10,7 @@
 -- | SelectCharacter | C→S | CharacterId |
 -- | SelectHikei | C→S | HikeiId、選ぶなら true・外すなら false |
 -- | LearnTokugi | C→S | CharacterId、TokugiId（そのキャラクターの特技ツリーの特技） |
+-- | SetKumiJogen | C→S | 募集の組の人数の上限（1〜MAX_JOGEN の整数。組のリーダーだけ有効。#191） |
 -- | Shutsugeki・Retry・ReturnToLobby | C→S | なし（リーダーだけ有効） |
 -- | SkipEventScene | C→S | なし |
 -- | PartyState | S→C | PartyState |
@@ -34,6 +35,8 @@ local RemoteSchema = {}
 
 -- クライアントから届く ID の長さの上限
 RemoteSchema.MAX_ID_LENGTH = 64
+-- 募集の組の人数の上限として受け取る最大の値。パーティーの最大人数（Config の Party 節）より大きい値は PartyDaicho が断る
+RemoteSchema.MAX_JOGEN = 8
 
 -- ストーリーはクランごとに1本なので、クラン ID で表す
 export type ClanId = Characters.ClanId
@@ -83,6 +86,7 @@ export type RejectReason =
 	| "TokugiZentei" -- 前提の特技をまだ覚えていない
 	| "MakimonoShort" -- 巻物が足りない
 	| "IdoShippai" -- 出撃する組を戦闘のサーバーへ送れなかった（#190）
+	| "NinzuChoka" -- 募集の組の人数の上限を、今の人数より少なくしようとした（#191）
 RemoteSchema.rejectReasons = {
 	"NotLobby",
 	"NotLeader",
@@ -115,6 +119,7 @@ RemoteSchema.rejectReasons = {
 	"TokugiZentei",
 	"MakimonoShort",
 	"IdoShippai",
+	"NinzuChoka",
 } :: { RejectReason }
 
 -- パーティーのメンバーごとの写し
@@ -144,6 +149,8 @@ export type PartyState = {
 	-- リーダーが開放済みのステージ
 	unlockedStages: { StageId },
 	members: { MemberState },
+	-- 募集の組の人数の上限（#191）。主のパーティー（1サーバー1パーティー）には無い
+	jogen: number?,
 }
 
 -- 勝敗の理由
@@ -218,6 +225,7 @@ RemoteSchema.clientToServer = {
 	"SelectCharacter",
 	"SelectHikei",
 	"LearnTokugi",
+	"SetKumiJogen",
 	"Shutsugeki",
 	"Retry",
 	"ReturnToLobby",
@@ -268,6 +276,9 @@ RemoteSchema.validate = {
 	end,
 	LearnTokugi = function(characterId: unknown, tokugiId: unknown): boolean
 		return RemoteSchema.isId(characterId) and RemoteSchema.isId(tokugiId)
+	end,
+	SetKumiJogen = function(jogen: unknown): boolean
+		return type(jogen) == "number" and jogen % 1 == 0 and jogen >= 1 and jogen <= RemoteSchema.MAX_JOGEN
 	end,
 	Shutsugeki = noArguments,
 	Retry = noArguments,
