@@ -1,7 +1,8 @@
 --!strict
 -- 出撃前の選択（ストーリー・ステージ・キャラクター・秘計）の状態を持ち、Remote の選択を受け付ける。
 -- 受け付けるかは ReplicatedStorage.Shared.SelectionRules が決め、拒否したら SelectionRejected で本人に理由を返す。
--- 選択の状態は PartyService.setExtraProvider で PartyState に載せ、変わるたびに全員へ送り直す。
+-- 選択の状態（計算は ReplicatedStorage.Shared.Sentaku）は範囲（PartyService の主のパーティーか、募集の組）ごとに持ち、
+-- PartyService.setExtraProvider で PartyState に載せ、変わるたびにその範囲の全員へ送り直す。
 --
 -- - ストーリーはリーダーだけが、ロビーのフェーズで、リーダーが開放したステージのあるストーリーから選べる
 -- - ステージはリーダーだけが、ロビーのフェーズで、リーダーの開放済みのステージから選べる
@@ -29,6 +30,7 @@ local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local Party = require(ReplicatedStorage.Shared.Party)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
+local Sentaku = require(ReplicatedStorage.Shared.Sentaku)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local JukurendoService = require(script.Parent.JukurendoService)
@@ -37,85 +39,88 @@ local ProgressService = require(script.Parent.ProgressService)
 
 local SelectionService = {}
 
--- リーダーが選んでいるストーリー
-local selectedStory: Stages.ClanId? = nil
--- リーダーが選んでいるステージ。選んでいるときは、ストーリーもこのステージのクランにしている
-local selectedStage: string? = nil
--- メンバーの UserId から引く、選んだキャラクター
-local characters: { [number]: string } = {}
--- メンバーの UserId から引く、選んだ順の秘計
-local hikei: { [number]: { string } } = {}
--- 最後に確かめたときのリーダー
-local lastLeader: Player? = nil
+-- 選択は範囲（PartyService の主のパーティーか、募集の組）ごとに持つ（#188）。主のパーティーの分は最初から持つ
+local sentaku: { [number]: Sentaku.Sentaku } = { [PartyService.MAIN] = Sentaku.new() }
+-- 範囲ごとの、最後に確かめたときのリーダー
+local lastLeader: { [number]: Player } = {}
 local rejectedRemote: RemoteEvent
--- キャラクターを選ぶ本人の準備を確かめる関数（TokugiService が渡す。TokugiService がここを require するので引数で受ける）
+-- キャラクターを選ぶ本人の準備を確かめる関数（PlayerService が渡す）
 local characterGuard: ((player: Player) -> SelectionRules.Reject?)? = nil
 
+local function sentakuOf(scope: number): Sentaku.Sentaku
+	local found = sentaku[scope]
+	if not found then
+		found = Sentaku.new()
+		sentaku[scope] = found
+	end
+	return found
+end
+
+-- その人のいる範囲の選択。どの範囲にもいなければ nil
+local function sentakuOfPlayer(player: Player): Sentaku.Sentaku?
+	local scope = PartyService.scopeOf(player)
+	return if scope then sentakuOf(scope) else nil
+end
+
+-- 選択を送った人の立場。どの範囲にもいない人は、待機中の人と同じく選べない
 local function requesterOf(player: Player): SelectionRules.Requester
+	local scope = PartyService.scopeOf(player)
+	if not scope then
+		return { phase = "Lobby", isLeader = false, waiting = true }
+	end
 	return {
-		phase = PartyService.getPhase(),
-		isLeader = PartyService.getLeader() == player,
+		phase = PartyService.phaseOf(scope),
+		isLeader = PartyService.leaderOf(scope) == player,
 		waiting = PartyService.isWaiting(player),
 	}
 end
 
--- リーダーの開放済みのステージ。誰もいなければ空
-local function leaderUnlocked(): { string }
-	local leader = PartyService.getLeader()
+-- 範囲のリーダーの開放済みのステージ。誰もいなければ空
+local function leaderUnlocked(scope: number): { string }
+	local leader = PartyService.leaderOf(scope)
 	return if leader then ProgressService.getUnlocked(leader) else {}
 end
 
--- 選んでいるステージ。選んでいなければ nil
+-- 主のパーティーが選んでいるステージ。選んでいなければ nil
 function SelectionService.getStage(): string?
-	return selectedStage
+	return sentakuOf(PartyService.MAIN).stage
+end
+
+-- その人のいる範囲が選んでいるステージ。選んでいないか、どの範囲にもいなければ nil
+function SelectionService.stageOf(player: Player): string?
+	local mine = sentakuOfPlayer(player)
+	return if mine then mine.stage else nil
 end
 
 -- 選んだキャラクター。選んでいなければ nil
 function SelectionService.getCharacter(player: Player): string?
-	return characters[player.UserId]
-end
-
--- 選んでいるステージ（選んでいなければストーリー）で選べなくなったキャラクターの選択を外す
-local function releaseInvalidCharacters()
-	local stage = if selectedStage then Stages.get(selectedStage) else nil
-	for userId, characterId in characters do
-		if not SelectionRules.keepsCharacter(characterId, stage, selectedStory) then
-			characters[userId] = nil
-		end
-	end
+	local mine = sentakuOfPlayer(player)
+	return if mine then mine.characters[player.UserId] else nil
 end
 
 -- ストーリーを選ぶ。受け付けたら nil、受け付けなければ拒否の理由を返す。
 -- 別のストーリーを選んだら、ステージの選択と、そのストーリーで選べないキャラクターの選択を外す
 function SelectionService.selectStory(player: Player, clanId: string): SelectionRules.Reject?
-	local reject = SelectionRules.checkStory(requesterOf(player), clanId, leaderUnlocked())
+	local scope = PartyService.scopeOf(player)
+	local reject = SelectionRules.checkStory(requesterOf(player), clanId, if scope then leaderUnlocked(scope) else {})
 	if reject then
 		return reject
 	end
-	if selectedStory ~= clanId then
-		selectedStory = clanId :: Stages.ClanId
-		local stage = if selectedStage then Stages.get(selectedStage) else nil
-		if stage and stage.clan ~= clanId then
-			selectedStage = nil
-		end
-		releaseInvalidCharacters()
-		PartyService.refresh()
+	if scope and Sentaku.setStory(sentakuOf(scope), clanId :: Stages.ClanId) then
+		PartyService.refresh(scope)
 	end
 	return nil
 end
 
 -- ステージを選ぶ。受け付けたら nil、受け付けなければ拒否の理由を返す。ストーリーもステージのクランにする
 function SelectionService.selectStage(player: Player, stageId: string): SelectionRules.Reject?
-	local reject = SelectionRules.checkStage(requesterOf(player), stageId, leaderUnlocked())
+	local scope = PartyService.scopeOf(player)
+	local reject = SelectionRules.checkStage(requesterOf(player), stageId, if scope then leaderUnlocked(scope) else {})
 	if reject then
 		return reject
 	end
-	local stage = Stages.get(stageId) :: Stages.Stage
-	if selectedStage ~= stageId or selectedStory ~= stage.clan then
-		selectedStage = stageId
-		selectedStory = stage.clan
-		releaseInvalidCharacters()
-		PartyService.refresh()
+	if scope and Sentaku.setStage(sentakuOf(scope), stageId) then
+		PartyService.refresh(scope)
 	end
 	return nil
 end
@@ -127,62 +132,56 @@ end
 
 -- キャラクターを選ぶ。受け付けたら nil、受け付けなければ拒否の理由を返す。前に選んでいたキャラクターは外れる
 function SelectionService.selectCharacter(player: Player, characterId: string): SelectionRules.Reject?
-	local takenByOthers = {}
-	for userId, id in characters do
-		if userId ~= player.UserId then
-			table.insert(takenByOthers, id)
-		end
-	end
-	local stage = if selectedStage then Stages.get(selectedStage) else nil
-	local reject = SelectionRules.checkCharacter(requesterOf(player), characterId, stage, takenByOthers)
+	local scope = PartyService.scopeOf(player)
+	local mine = if scope then sentakuOf(scope) else nil
+	local stage = if mine and mine.stage then Stages.get(mine.stage) else nil
+	local taken = if mine then Sentaku.takenCharacters(mine, player.UserId) else {}
+	local reject = SelectionRules.checkCharacter(requesterOf(player), characterId, stage, taken)
 	if not reject and characterGuard then
 		reject = characterGuard(player)
 	end
 	if reject then
 		return reject
 	end
-	if characters[player.UserId] ~= characterId then
-		characters[player.UserId] = characterId
-		PartyService.refresh()
+	if scope and mine and Sentaku.setCharacter(mine, player.UserId, characterId) then
+		PartyService.refresh(scope)
 	end
 	return nil
 end
 
 -- 選んだ順の秘計
 function SelectionService.getHikei(player: Player): { string }
-	return table.clone(hikei[player.UserId] or {})
+	local mine = sentakuOfPlayer(player)
+	return if mine then Sentaku.hikeiOf(mine, player.UserId) else {}
 end
 
 -- 秘計を1枚選ぶ（selected が true）か外す（false）。受け付けたら nil、受け付けなければ拒否の理由を返す。
 -- 選べるのは覚えた秘計だけで、熟練度の記録を読み終える前は選べない
 function SelectionService.selectHikei(player: Player, hikeiId: string, selected: boolean): SelectionRules.Reject?
-	local takenByOthers = {}
-	for userId, ids in hikei do
-		if userId ~= player.UserId then
-			table.move(ids, 1, #ids, #takenByOthers + 1, takenByOthers)
-		end
-	end
-	local mine = hikei[player.UserId] or {}
+	local scope = PartyService.scopeOf(player)
+	local mine = if scope then sentakuOf(scope) else nil
+	local now = if mine then Sentaku.hikeiOf(mine, player.UserId) else {}
+	local taken = if mine then Sentaku.takenHikei(mine, player.UserId) else {}
 	local learned = if JukurendoService.isReady(player) then JukurendoService.getLearned(player) else nil
-	local reject, next = SelectionRules.applyHikei(requesterOf(player), hikeiId, selected, mine, takenByOthers, learned)
+	local reject, next = SelectionRules.applyHikei(requesterOf(player), hikeiId, selected, now, taken, learned)
 	if reject then
 		return reject
 	end
-	if table.concat(next, ",") ~= table.concat(mine, ",") then
-		hikei[player.UserId] = if #next > 0 then next else nil
-		PartyService.refresh()
+	if scope and mine and Sentaku.setHikei(mine, player.UserId, next) then
+		PartyService.refresh(scope)
 	end
 	return nil
 end
 
--- 出撃するメンバーのうち、今のまま出撃すると秘計が 0 枚になる人（UserId）と理由。配り方は出撃のとき（HikeiService）と同じ Hikei の
--- 関数で、メンバーの順も同じ（#97 の PM判断 2026-11-04 17:43）
-local function hikeiFusokuNow(): { [number]: Hikei.Fusoku }
-	local members = PartyService.getActivePlayers()
+-- 範囲の出撃するメンバーのうち、今のまま出撃すると秘計が 0 枚になる人（UserId）と理由。配り方は出撃のとき（HikeiService）と
+-- 同じ Hikei の関数で、メンバーの順も同じ（#97 の PM判断 2026-11-04 17:43）
+local function hikeiFusokuNow(scope: number): { [number]: Hikei.Fusoku }
+	local mine = sentakuOf(scope)
+	local members = PartyService.activePlayersOf(scope)
 	local selections: { { string } } = {}
 	local learned: { { string } } = {}
 	for index, member in members do
-		selections[index] = hikei[member.UserId] or {}
+		selections[index] = mine.hikei[member.UserId] or {}
 		learned[index] = JukurendoService.getLearned(member)
 	end
 	local result: { [number]: Hikei.Fusoku } = {}
@@ -193,95 +192,75 @@ local function hikeiFusokuNow(): { [number]: Hikei.Fusoku }
 end
 
 -- 覚えていない秘計の選択を外す（窓口で熟練度の記録を消したときなど）。覚えた秘計が変わると 0 枚の知らせ（hikeiFusoku）も変わるので、
--- 読み終えた人の記録が変わるたびに全員へ送り直す
+-- 読み終えた人の記録が変わるたびに、その人の範囲へ送り直す
 local function releaseUnlearnedHikei(player: Player)
-	local mine = hikei[player.UserId]
-	if not mine then
-		if JukurendoService.isReady(player) then
-			PartyService.refresh()
-		end
+	local scope = PartyService.scopeOf(player)
+	if not scope or not JukurendoService.isReady(player) then
 		return
 	end
-	if not JukurendoService.isReady(player) then
-		return
-	end
-	local learned = JukurendoService.getLearned(player)
-	local kept = {}
-	for _, id in mine do
-		if table.find(learned, id) then
-			table.insert(kept, id)
-		end
-	end
-	if #kept ~= #mine then
-		hikei[player.UserId] = if #kept > 0 then kept else nil
-	end
-	PartyService.refresh()
+	Sentaku.keepLearned(sentakuOf(scope), player.UserId, JukurendoService.getLearned(player))
+	PartyService.refresh(scope)
 end
 
--- ステージ・キャラクター・秘計の選択を外し、全員に送り直す（リザルトからロビーへ戻ったとき）。
+-- 主のパーティーのステージ・キャラクター・秘計の選択を外し、全員に送り直す（リザルトからロビーへ戻ったとき）。
 -- 続けて同じストーリーを遊べるよう、ストーリーは残す
 function SelectionService.clear()
-	selectedStage = nil
-	table.clear(characters)
-	table.clear(hikei)
-	PartyService.refresh()
+	Sentaku.clear(sentakuOf(PartyService.MAIN))
+	PartyService.refresh(PartyService.MAIN)
 end
 
--- 今のリーダーが開放していないステージの選択と、開放したステージの無いストーリーの選択を外す
-local function releaseLockedSelection()
-	local unlocked = leaderUnlocked()
-	if not SelectionRules.keepsStage(selectedStage, unlocked) then
-		selectedStage = nil
-	end
-	if not SelectionRules.keepsStory(selectedStory, unlocked) then
-		selectedStory = nil
-	end
+-- 範囲の今のリーダーでストーリーとステージの選択を確かめ直し、送り直す
+local function recheckSelection(scope: number)
+	Sentaku.releaseLocked(sentakuOf(scope), leaderUnlocked(scope))
+	PartyService.refresh(scope)
 end
 
--- 今のリーダーでストーリーとステージの選択を確かめ直し、全員に送り直す
-local function recheckSelection()
-	releaseLockedSelection()
-	PartyService.refresh()
+local function releaseLeftMembers(scope: number)
+	Sentaku.releaseLeft(sentakuOf(scope), function(userId: number): boolean
+		return PartyService.isMemberOf(scope, userId)
+	end)
 end
 
--- 抜けた人の選択を外す
-local function releaseLeftMembers()
-	for _, selections in { characters, hikei } :: { { [number]: any } } do
-		for userId in selections do
-			if not PartyService.isMember(userId) then
-				selections[userId] = nil
-			end
-		end
-	end
-end
-
--- リトライでロビーへ戻ったときに、残した選択を確かめ直して全員に送り直す。
+-- リトライでロビーへ戻ったときに、主のパーティーの残した選択を確かめ直して全員に送り直す。
 -- 抜けた人の選択を外し、今のリーダーが開放していないステージとストーリーの選択と、選べなくなったキャラクターの選択を外す。
 -- 今のリーダーが進行を読み終える前（待機中だった持ち主がリーダーになったときなど）は、ステージとストーリーの選択は残し、
 -- 読み終えたとき（ProgressService.changed）に確かめ直す（onPartyChanged と同じ）
 function SelectionService.revalidate()
-	releaseLeftMembers()
-	local leader = PartyService.getLeader()
-	lastLeader = leader
+	local scope = PartyService.MAIN
+	local mine = sentakuOf(scope)
+	releaseLeftMembers(scope)
+	local leader = PartyService.leaderOf(scope)
+	lastLeader[scope] = leader :: Player
 	if not leader or ProgressService.isReady(leader) then
-		releaseLockedSelection()
+		Sentaku.releaseLocked(mine, leaderUnlocked(scope))
 	end
-	releaseInvalidCharacters()
-	PartyService.refresh()
+	Sentaku.releaseInvalidCharacters(mine)
+	PartyService.refresh(scope)
 end
 
 -- 入退室とフェーズの変化のたびに呼ぶ。抜けた人の選択は PartyState に載らないので、送り直すのはリーダーが代わったときだけ。
 -- 進行を読み終える前の人がリーダーになったとき（プライベートサーバーの持ち主が入ったときなど）は、送り直すだけにし、
--- 読み終えたとき（ProgressService.changed）に確かめ直す。読み終える前は新規の進行とみなされ、開放済みのステージの選択まで外れるため
+-- 読み終えたとき（ProgressService.changed）に確かめ直す。読み終える前は新規の進行とみなされ、開放済みのステージの選択まで外れるため。
+-- 無くなった範囲（全員が抜けた組）の選択は捨てる
 local function onPartyChanged()
-	releaseLeftMembers()
-	local leader = PartyService.getLeader()
-	if leader ~= lastLeader then
-		lastLeader = leader
-		if leader and not ProgressService.isReady(leader) then
-			PartyService.refresh()
-		else
-			recheckSelection()
+	local alive: { [number]: boolean } = {}
+	for _, scope in PartyService.scopes() do
+		alive[scope] = true
+		releaseLeftMembers(scope)
+		local leader = PartyService.leaderOf(scope)
+		if leader ~= lastLeader[scope] then
+			lastLeader[scope] = leader :: Player
+			if leader and not ProgressService.isReady(leader) then
+				PartyService.refresh(scope)
+			else
+				recheckSelection(scope)
+			end
+		end
+	end
+	for scope in sentaku do
+		if not alive[scope] then
+			sentaku[scope] = nil
+			lastLeader[scope] = nil
 		end
 	end
 end
@@ -344,7 +323,9 @@ local function registerDebugCommands()
 			if reason then
 				return `{player.Name} の {clanId} のストーリーの選択を拒否した（{reason}）`
 			end
-			return `{player.Name} が {clanId} のストーリーを選んだ（ステージ {selectedStage or "未選択"}）`
+			return `{player.Name} が {clanId} のストーリーを選んだ（ステージ {SelectionService.stageOf(
+				player
+			) or "未選択"}）`
 		end
 	)
 	DebugCommand.register(
@@ -360,7 +341,9 @@ local function registerDebugCommands()
 			if reason then
 				return `{player.Name} の {stageId} の選択を拒否した（{reason}）`
 			end
-			return `{player.Name} が {stageId} を選んだ（ストーリー {tostring(selectedStory)}）`
+			return `{player.Name} が {stageId} を選んだ（ストーリー {tostring(
+				(sentakuOfPlayer(player) :: Sentaku.Sentaku).story
+			)}）`
 		end
 	)
 	DebugCommand.register(
@@ -413,17 +396,18 @@ function SelectionService.start()
 	local selectHikei = remotes:WaitForChild("SelectHikei") :: RemoteEvent
 	selectHikei.OnServerEvent:Connect(onSelectHikei)
 
-	PartyService.setExtraProvider(function(): Party.Extra
-		local fusoku = hikeiFusokuNow()
+	PartyService.setExtraProvider(function(scope: number): Party.Extra
+		local mine = sentakuOf(scope)
+		local fusoku = hikeiFusokuNow(scope)
 		return {
-			story = selectedStory,
-			stage = selectedStage,
-			unlockedStages = leaderUnlocked(),
+			story = mine.story,
+			stage = mine.stage,
+			unlockedStages = leaderUnlocked(scope),
 			characterOf = function(userId: number): string?
-				return characters[userId]
+				return mine.characters[userId]
 			end,
 			hikeiOf = function(userId: number): { string }
-				return table.clone(hikei[userId] or {})
+				return Sentaku.hikeiOf(mine, userId)
 			end,
 			hikeiFusokuOf = function(userId: number): Hikei.Fusoku?
 				return fusoku[userId]
@@ -434,8 +418,9 @@ function SelectionService.start()
 	JukurendoService.changed:Connect(releaseUnlearnedHikei)
 	-- リーダーの進行を読み終えたときや、クリアで開放済みが増えたとき
 	ProgressService.changed:Connect(function(player: Player)
-		if player == PartyService.getLeader() then
-			recheckSelection()
+		local scope = PartyService.scopeOf(player)
+		if scope and player == PartyService.leaderOf(scope) then
+			recheckSelection(scope)
 		end
 	end)
 	registerDebugCommands()

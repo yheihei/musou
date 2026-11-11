@@ -22,42 +22,56 @@ local PartyService = {}
 local party = Party.new()
 local partyStateRemote: RemoteEvent
 local changed = Instance.new("BindableEvent")
--- PartyState に載せる、ほかのサービスが持つ状態を返す関数
-local extraProvider: (() -> Party.Extra)? = nil
+-- PartyState に載せる、ほかのサービスが持つ状態を、範囲ごとに返す関数
+local extraProvider: ((scope: number) -> Party.Extra)? = nil
 -- プライベートサーバーの持ち主の上書き（窓口の SetPrivateServerOwner。確認用）。nil なら game.PrivateServerOwnerId を使う
 local ownerOverride: number? = nil
 
 -- パーティーが変わったとき（入退室とフェーズの変化）に発火する
 PartyService.changed = changed.Event
 
--- PartyState に載せる状態（ストーリー・ステージ・開放済みのステージ・キャラクター・秘計）を返す関数を登録する
-function PartyService.setExtraProvider(provider: () -> Party.Extra)
-	extraProvider = provider
+-- 範囲（#188）。パーティーと選択の状態を引く単位。主のパーティー（1サーバー1パーティーの今までのパーティー）は MAIN
+PartyService.MAIN = 0
+
+-- 範囲のパーティー。無い範囲なら nil
+local function partyOf(scope: number): Party.Party?
+	return if scope == PartyService.MAIN then party else nil
 end
 
-function PartyService.getState(): RemoteSchema.PartyState
-	return Party.toState(party, if extraProvider then extraProvider() else nil)
+-- その人のいる範囲。どの範囲にもいなければ nil
+function PartyService.scopeOf(player: Player): number?
+	return if Party.get(party, player.UserId) then PartyService.MAIN else nil
 end
 
-function PartyService.getPhase(): Party.Phase
-	return party.phase
+-- 今ある範囲の一覧。主のパーティーはいつもある
+function PartyService.scopes(): { number }
+	return { PartyService.MAIN }
 end
 
--- リーダーの Player。誰もいなければ nil
-function PartyService.getLeader(): Player?
-	local leader = Party.leader(party)
+-- 範囲のフェーズ。無い範囲はロビー
+function PartyService.phaseOf(scope: number): Party.Phase
+	local found = partyOf(scope)
+	return if found then found.phase else "Lobby"
+end
+
+-- 範囲のリーダーの Player。誰もいなければ nil
+function PartyService.leaderOf(scope: number): Player?
+	local found = partyOf(scope)
+	local leader = if found then Party.leader(found) else nil
 	return if leader then Players:GetPlayerByUserId(leader.userId) else nil
 end
 
--- パーティーのメンバーか。抜けた後は false
-function PartyService.isMember(userId: number): boolean
-	return Party.get(party, userId) ~= nil
+-- 範囲のメンバーか。抜けた後は false
+function PartyService.isMemberOf(scope: number, userId: number): boolean
+	local found = partyOf(scope)
+	return found ~= nil and Party.get(found, userId) ~= nil
 end
 
--- 出撃するメンバー（待機中でない人）の Player を入った順に返す
-function PartyService.getActivePlayers(): { Player }
+-- 範囲の出撃するメンバー（待機中でない人）の Player を入った順に返す
+function PartyService.activePlayersOf(scope: number): { Player }
 	local result = {}
-	for _, member in Party.activeMembers(party) do
+	local found = partyOf(scope)
+	for _, member in if found then Party.activeMembers(found) else {} do
 		local player = Players:GetPlayerByUserId(member.userId)
 		if player then
 			table.insert(result, player)
@@ -66,15 +80,53 @@ function PartyService.getActivePlayers(): { Player }
 	return result
 end
 
+-- PartyState に載せる状態（ストーリー・ステージ・開放済みのステージ・キャラクター・秘計）を、範囲ごとに返す関数を登録する
+function PartyService.setExtraProvider(provider: (scope: number) -> Party.Extra)
+	extraProvider = provider
+end
+
+-- 範囲の PartyState
+local function stateOf(scope: number): RemoteSchema.PartyState
+	local found = partyOf(scope) or Party.new()
+	return Party.toState(found, if extraProvider then extraProvider(scope) else nil)
+end
+
+-- 主のパーティーの PartyState
+function PartyService.getState(): RemoteSchema.PartyState
+	return stateOf(PartyService.MAIN)
+end
+
+function PartyService.getPhase(): Party.Phase
+	return party.phase
+end
+
+-- 主のパーティーのリーダーの Player。誰もいなければ nil
+function PartyService.getLeader(): Player?
+	return PartyService.leaderOf(PartyService.MAIN)
+end
+
+-- 主のパーティーのメンバーか。抜けた後は false
+function PartyService.isMember(userId: number): boolean
+	return Party.get(party, userId) ~= nil
+end
+
+-- 主のパーティーの出撃するメンバー（待機中でない人）の Player を入った順に返す
+function PartyService.getActivePlayers(): { Player }
+	return PartyService.activePlayersOf(PartyService.MAIN)
+end
+
 -- 出撃中に入ってロビーで待っているか
 function PartyService.isWaiting(player: Player): boolean
 	local member = Party.get(party, player.UserId)
 	return member ~= nil and member.waiting
 end
 
--- 全員に今の PartyState を送り直す。ほかのサービスが PartyState に載せる状態を変えたときに呼ぶ
-function PartyService.refresh()
-	partyStateRemote:FireAllClients(PartyService.getState())
+-- 今の PartyState を送り直す。ほかのサービスが PartyState に載せる状態を変えたときに呼ぶ。
+-- scope を渡すとその範囲の人へ、省くと全員へ送る。PartyState を送る口はここだけ
+function PartyService.refresh(scope: number?)
+	if scope == nil or scope == PartyService.MAIN then
+		partyStateRemote:FireAllClients(stateOf(PartyService.MAIN))
+	end
 end
 
 local function broadcast()
