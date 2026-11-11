@@ -63,6 +63,12 @@ local definitions: { [string]: Definition } = {
 	Guard = proSoundEffects(9119072660, "Shield Clang As Hit Metal Sword Hubcap 1 (SFX)", 0.74),
 	-- ガードカウンターの成功を確定したとき（#56 の PM判断 2026-11-09「シュピーン」。短く澄んだ刃物の金属音。名前と説明から選んだ。まだ誰も聞いていない）
 	GuardCounterSeiko = proSoundEffects(9116197039, "Knife Shing 4 (SFX)", 0.6),
+	-- 閃きの案の成功音の代役（#56 の PM判断 2026-11-10 22:42。本人「音が聞こえないのでもっと大きくて長い音にしたい」）。上の
+	-- Knife Shing 4 は Studio で測ると実際の長さ 0.36 秒・聞こえるのは 0.05 秒ほどで、同じ時に鳴るガードの金属音の 1/4 ほどの大きさ
+	-- だった。長く響く刃物の音に替える（測った長さ 1.77 秒、鳴り始め 0.15 秒・山 0.22 秒・0.5 秒ほどまで聞こえる。同じ音量での
+	-- 山は Knife Shing 4 の約 2.5 倍）。名前と測った値から選んだ。まだ誰も聞いていない。本人が選んだ OtoLogic「俊敏13」を
+	-- 登録するまでの代役
+	GuardCounterSeikoNagai = proSoundEffects(9119076600, "Shing Ringy 2 (SFX)", 1.77),
 	-- プレイヤーが緊急回避を出したとき（短い風切り）
 	KinkyuKaihi = proSoundEffects(9120704940, "Whooshes Fast Wipes Quick Airy Slices 1 (SFX)", 0.35),
 	-- プレイヤーがダウンしたとき（土の上に倒れる音）

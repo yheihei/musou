@@ -3930,10 +3930,10 @@ local Config: Config = {
 			-- CC BY 4.0。採用するときは README のクレジットに出典とライセンスを書く）で、まだ Roblox に登録していない（登録は別承認）。
 			-- 登録したら Id にアセット ID を入れる（1 秒案 Ichibyo の第一候補は Mid＝Motion-Agility13-1(Mid).mp3、短縮案 Tanshuku の
 			-- 第一候補は Short＝Motion-Agility13-2(Short).mp3。Long は命中と重なるかを比べる候補。#56 の PM判断 2026-11-10）。
-			-- Id が nil の間は Daiyaku の登録済みの音を今までの音量で鳴らす。Nagasa は PM が測った添付のファイルの長さ（Mid 約 1.829 秒、
+			-- Id が nil の間は Daiyaku の登録済みの音（長く響く代役 GuardCounterSeikoNagai。Sounds.luau）を Sound 節の音量で鳴らす。Nagasa は PM が測った添付のファイルの長さ（Mid 約 1.829 秒、
 			-- Short 約 1.776 秒）で、Volume と Hajime は仮の値（まだ誰も聞いていない。頭に約 0.1 秒の無音がある）
 			SeikoOto = {
-				Daiyaku = "GuardCounterSeiko",
+				Daiyaku = "GuardCounterSeikoNagai",
 				An = {
 					Ichibyo = { Id = nil, Volume = 0.8, Hajime = 0, Nagasa = 1.829 },
 					Tanshuku = { Id = nil, Volume = 0.8, Hajime = 0, Nagasa = 1.776 },
@@ -7572,6 +7572,8 @@ local Config: Config = {
 			Cancel = 0.5,
 			Guard = 0.6,
 			GuardCounterSeiko = 0.8, -- 仮。ガードの金属音（Guard 0.6）より前に出す。まだ誰も聞いていない
+			-- 閃きの案の成功音の代役（長く響く刃物の音）。Studio で測った山が、ガードの金属音（0.6）の山を少し上回る音量。まだ誰も聞いていない
+			GuardCounterSeikoNagai = 1,
 			KinkyuKaihi = 0.5,
 			Down = 0.7, -- 被弾（Hurt）と同じ大きさ
 			Seiatsu = 0.6,

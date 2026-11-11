@@ -36,6 +36,7 @@ test("登録表には、決めた場面の効果音だけがある", function()
 		"Down",
 		"Guard",
 		"GuardCounterSeiko",
+		"GuardCounterSeikoNagai",
 		"HikeiHatsudo",
 		"Hit",
 		"Hurt",

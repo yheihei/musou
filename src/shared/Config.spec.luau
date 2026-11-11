@@ -1312,7 +1312,7 @@ local SNAPSHOT = {
 			FuriOto = "ChargeKogeki",
 			MeichuOnryo = 0.7,
 			SeikoOto = {
-				Daiyaku = "GuardCounterSeiko",
+				Daiyaku = "GuardCounterSeikoNagai",
 				An = {
 					Ichibyo = { Id = nil, Volume = 0.8, Hajime = 0, Nagasa = 1.829 },
 					Tanshuku = { Id = nil, Volume = 0.8, Hajime = 0, Nagasa = 1.776 },
@@ -2991,6 +2991,7 @@ local SNAPSHOT = {
 			Cancel = 0.5,
 			Guard = 0.6,
 			GuardCounterSeiko = 0.8,
+			GuardCounterSeikoNagai = 1,
 			KinkyuKaihi = 0.5,
 			Down = 0.7,
 			Seiatsu = 0.6,
