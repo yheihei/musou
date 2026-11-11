@@ -96,6 +96,7 @@
 `4b7494a`（#131）から、サーバーの拒否が出撃前の画面を出さない間（ロビーのフェーズでないか、待機中の人か、タイトル画面を出している間。最新の PartyState で決める）に届いたら、下の文に出さず、拒否の音（Cancel）も鳴らさない。
 リーダーが出撃ボタンを続けて押したときの2回目の `Reject.NotLobby` が、出撃の直後（開始のイベントシーンの間）に拒否の音を鳴らし、閉じた画面の下の文に4秒残っていたためである（README の「出る場面が変わった文言」）。
 ロビーの間の拒否の文と音、窓と出撃の帯の文は変わらない。
+`c6705c2`（#187）から、出撃の切符でサーバーを移ってきた人が出撃を待つ間（黒い覆いを出す間）も、出撃前の画面を出さない間に入る（サーバーを移る経路の旗は `Config.luau` の Ido 節の `Yukou` で、既定は無効）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -130,3 +131,4 @@
 | `Reject.TokugiLearned` | 下の文・窓 | その特技はもう覚えています | You've already learned this skill | なし | `src/shared/RejectMessage.luau:40` | 訳案 | 用語 特技 |
 | `Reject.TokugiZentei` | 下の文・窓 | 先に前提の特技を覚えてください | Learn the prerequisite skills first | なし | `src/shared/RejectMessage.luau:41` | 訳案 | 用語 特技 |
 | `Reject.MakimonoShort` | 下の文・窓 | 巻物が足りません | Not enough scrolls | なし | `src/shared/RejectMessage.luau:42` | 訳案 |  |
+| `Reject.IdoShippai` | 下の文 | 戦場へ移動できませんでした。もう一度出撃してください | Couldn't move to the battlefield. Please deploy again | なし | `src/shared/RejectMessage.luau:44` | 訳案 | 用語 出撃、募集（`Config.luau` の Boshu 節の `Yukou`。既定は無効）の組のリーダーが出撃を押し、組を戦闘のサーバーへ送れなかったときだけ（`1abf18e`）、出撃の帯には出ない |
