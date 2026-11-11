@@ -32,9 +32,11 @@ local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local Kanki = require(ReplicatedStorage.Shared.Kanki)
 local MusouOto = require(ReplicatedStorage.Shared.MusouOto)
 local Notice = require(ReplicatedStorage.Shared.Notice)
+local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Title = require(ReplicatedStorage.Shared.Title)
+local IdoClient = require(script.Parent.Parent.IdoClient)
 local InputLog = require(script.Parent.Parent.InputLog)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
@@ -400,8 +402,11 @@ function TitleController.start()
 			refreshLabel(current)
 		end
 	end)
-	-- 入室したら、PartyState が届く前でも出す（出撃中に入った待機中の人も）
-	openTitle()
+	-- 入室したら、PartyState が届く前でも出す（出撃中に入った待機中の人も）。
+	-- 出撃か帰還でサーバーを移ってきた人には出さない（#187）
+	if ShutsugekiIdo.titleDasu(IdoClient.kippu()) then
+		openTitle()
+	end
 end
 
 return TitleController

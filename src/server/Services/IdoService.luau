@@ -10,7 +10,8 @@
 --   使い切ったとき、送ってから IdoKigen 秒たっても残っているとき）
 -- - 戦闘のサーバーかどうかは、本番は予約サーバーの印で起動のときに決める。Studio のテストは PrivateServerId がいつも空なので、
 --   最初に入った人が出撃の切符を持っているかで決める。本番の公開サーバーは切符を読まない（切符はクライアントが作り変えられる）
--- - 戦闘のサーバーかどうかは workspace の Attribute（ShutsugekiIdo.SENTO_ATTRIBUTE）にも置く
+-- - 戦闘のサーバーかどうかは workspace の Attribute（ShutsugekiIdo.SENTO_ATTRIBUTE）にも置く。切符からの出撃の進みも
+--   Attribute（TOCHAKU_ATTRIBUTE）に置き、クライアント（IdoClient）が覆いを外すのに使う
 -- - 複数人の移動、保存と読み込みの重なり、複数の組は扱わない（#185 の分割案）
 
 local HttpService = game:GetService("HttpService")
@@ -243,29 +244,34 @@ local function erabu(kippu: ShutsugekiIdo.Kippu, tsuita: { Player }): SelectionR
 	return StageService.shutsugeki(leader, nil, nil, true)
 end
 
+local function setJotai(current: Tochaku, jotai: "Machi" | "Hajimeta" | "Akirameta" | "Yameta")
+	current.jotai = jotai
+	workspace:SetAttribute(ShutsugekiIdo.TOCHAKU_ATTRIBUTE, jotai)
+end
+
 -- 着いたサーバーで、切符のメンバーを待ち、選び直して出撃する
 local function runTochaku(current: Tochaku)
 	while true do
 		if PartyService.getPhase() ~= "Lobby" then
-			current.jotai = "Yameta"
+			setJotai(current, "Yameta")
 			return
 		end
 		local keika = os.clock() - current.hajime
 		local tsuita = tsuitaMembers(current.kippu)
 		local handan = ShutsugekiIdo.tochaku(#(current.kippu.members or {}), #tsuita, keika)
 		if handan == "Akirameru" then
-			current.jotai = "Akirameta"
+			setJotai(current, "Akirameta")
 			return
 		end
 		if handan == "Hajimeru" then
 			local reject = erabu(current.kippu, tsuita)
 			if not reject then
-				current.jotai = "Hajimeta"
+				setJotai(current, "Hajimeta")
 				return
 			end
 			current.kyohi = reject
 			if not ShutsugekiIdo.erabinaosu(keika) then
-				current.jotai = "Akirameta"
+				setJotai(current, "Akirameta")
 				warn(
 					`IdoService: 切符のとおりに出撃できなかった（{reject}）。ロビーの画面に任せる`
 				)
@@ -300,6 +306,7 @@ local function onPlayerAdded(player: Player)
 	if sento and not tochaku and kippu and kippu.shurui == "Shutsugeki" then
 		local current: Tochaku = { kippu = kippu, hajime = os.clock(), jotai = "Machi", kyohi = nil }
 		tochaku = current
+		setJotai(current, "Machi")
 		task.spawn(runTochaku, current)
 	end
 end

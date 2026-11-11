@@ -30,6 +30,7 @@ local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local InputLog = require(script.Parent.Parent.InputLog)
 local MenuHint = require(script.Parent.Parent.MenuHint)
+local IdoClient = require(script.Parent.Parent.IdoClient)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local TokugiClient = require(script.Parent.Parent.TokugiClient)
 local Ui = require(script.Parent.Parent.Ui)
@@ -427,11 +428,17 @@ function SelectionController.start()
 		end)
 	end
 
-	-- 画面を出すか（ロビーのフェーズの待機中でない人で、タイトル画面を出していない）。最新の PartyState の写しで決める
+	-- 画面を出すか（ロビーのフェーズの待機中でない人で、タイトル画面を出しておらず、切符からの出撃を待つ間でもない）。
+	-- 最新の PartyState の写しで決める
 	local function shouldShow(): boolean
 		local state = PartyClient.get()
 		local me = PartyClient.me()
-		return state ~= nil and state.phase == "Lobby" and me ~= nil and not me.waiting and not TitleController.isOpen()
+		return state ~= nil
+			and state.phase == "Lobby"
+			and me ~= nil
+			and not me.waiting
+			and not TitleController.isOpen()
+			and not IdoClient.machi()
 	end
 
 	local wasVisible = false
@@ -467,6 +474,8 @@ function SelectionController.start()
 
 	PartyClient.changed:Connect(refresh)
 	TitleController.changed:Connect(refresh)
+	-- 切符からの出撃を待つ間が出撃せずに終わったら、出撃前の画面を出す（#187）
+	IdoClient.changed:Connect(refresh)
 	TokugiClient.changed:Connect(refresh)
 	local rejected = remotes:WaitForChild("SelectionRejected") :: RemoteEvent
 	rejected.OnClientEvent:Connect(function(reason: RemoteSchema.RejectReason)

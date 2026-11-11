@@ -9,6 +9,7 @@ local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 
 local Controllers = script:WaitForChild("Controllers")
 
+local IdoClient = require(script:WaitForChild("IdoClient"))
 local InputLog = require(script:WaitForChild("InputLog"))
 local PartyClient = require(script:WaitForChild("PartyClient"))
 local TokugiClient = require(script:WaitForChild("TokugiClient"))
@@ -63,6 +64,8 @@ local HeitanSetsudanController = require(Controllers:WaitForChild("HeitanSetsuda
 
 -- 入室直後の PartyState と特技と秘計の熟練度の記録を受け取るため、画面より先に始める
 PartyClient.start()
+-- 入室したときの切符を読む（タイトル画面と出撃前の画面より先に。#187）
+IdoClient.start()
 TokugiClient.start()
 JukurendoClient.start()
 -- 入室したらタイトル画面を出す。出撃前の画面と非公式の表記は、タイトル画面を閉じるまで出さないので、それらより先に始める

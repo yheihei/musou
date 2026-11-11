@@ -184,6 +184,30 @@ test("選び直しは期限までくり返す", function()
 	expect(ShutsugekiIdo.erabinaosu(Config.Ido.ErabiKigen)).toBe(false)
 end)
 
+test("切符を持って着いた人にはタイトル画面を出さない", function()
+	expect(ShutsugekiIdo.titleDasu(nil)).toBe(true)
+	expect(ShutsugekiIdo.titleDasu(kippuOf())).toBe(false)
+	expect(ShutsugekiIdo.titleDasu(ShutsugekiIdo.kikanKippu())).toBe(false)
+end)
+
+test("出撃の切符で着いた人は、出撃が始まるまで待つ", function()
+	local kippu = kippuOf()
+	expect(ShutsugekiIdo.shutsugekiMachi(kippu, false, nil, 0)).toBe(true)
+	expect(ShutsugekiIdo.shutsugekiMachi(kippu, false, "Machi", 1)).toBe(true)
+	-- サーバーが出撃しても、フェーズが届くまでは待つ
+	expect(ShutsugekiIdo.shutsugekiMachi(kippu, false, "Hajimeta", 1)).toBe(true)
+	-- 出撃を見たら終わり（リトライでロビーのフェーズへ戻っても、もう待たない）
+	expect(ShutsugekiIdo.shutsugekiMachi(kippu, true, "Hajimeta", 1)).toBe(false)
+	-- サーバーがあきらめたら、出撃前の画面に任せる
+	expect(ShutsugekiIdo.shutsugekiMachi(kippu, false, "Akirameta", 1)).toBe(false)
+	expect(ShutsugekiIdo.shutsugekiMachi(kippu, false, "Yameta", 1)).toBe(false)
+	-- 知らせが届かなくても、期限で終わる
+	expect(ShutsugekiIdo.shutsugekiMachi(kippu, false, nil, Config.Ido.ErabiKigen)).toBe(false)
+	-- 帰還した人と、切符の無い人は待たない
+	expect(ShutsugekiIdo.shutsugekiMachi(ShutsugekiIdo.kikanKippu(), false, nil, 0)).toBe(false)
+	expect(ShutsugekiIdo.shutsugekiMachi(nil, false, nil, 0)).toBe(false)
+end)
+
 test("移動の初期化の失敗は、決めた回数までやり直す", function()
 	expect(ShutsugekiIdo.yarinaosu(0)).toBe(true)
 	expect(ShutsugekiIdo.yarinaosu(Config.Ido.Yarinaoshi - 1)).toBe(true)

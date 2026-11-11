@@ -46,6 +46,8 @@ local ShutsugekiIdo = {}
 ShutsugekiIdo.VERSION = VERSION
 -- 戦闘のサーバーかを置く workspace の Attribute（boolean。IdoService が置く）
 ShutsugekiIdo.SENTO_ATTRIBUTE = "SentoServer"
+-- 着いたサーバーの、切符からの出撃の進みを置く workspace の Attribute（Machi・Hajimeta・Akirameta・Yameta。IdoService が置く）
+ShutsugekiIdo.TOCHAKU_ATTRIBUTE = "ShutsugekiTochaku"
 
 -- 出撃の切符を作る。members は出撃する順
 function ShutsugekiIdo.shutsugekiKippu(stageId: string, members: { Member }): Kippu
@@ -179,6 +181,24 @@ end
 -- 着いたサーバーで選び直しと出撃を断られたとき、もう一度試すか。keika は最初の人が着いてからの秒。
 -- 記録の読み込みが済むまでは断られるので、期限（Config.Ido.ErabiKigen）までくり返す
 function ShutsugekiIdo.erabinaosu(keika: number): boolean
+	return keika < Config.Ido.ErabiKigen
+end
+
+-- クライアントが、入室したときにタイトル画面を出すか。切符を持って着いた人（出撃も帰還も）には出さない
+function ShutsugekiIdo.titleDasu(kippu: Kippu?): boolean
+	return kippu == nil
+end
+
+-- クライアントが、切符からの出撃を待つ間か（覆いを出し、出撃前の画面を出さない）。
+-- shutsugekiMita は出撃メンバーとしてロビー以外のフェーズを見たか、jotai は TOCHAKU_ATTRIBUTE の値、keika は入室からの秒。
+-- サーバーがあきらめたか、期限（Config.Ido.ErabiKigen）が来たら待たない（出撃前の画面に任せる）
+function ShutsugekiIdo.shutsugekiMachi(kippu: Kippu?, shutsugekiMita: boolean, jotai: unknown, keika: number): boolean
+	if not kippu or kippu.shurui ~= "Shutsugeki" or shutsugekiMita then
+		return false
+	end
+	if jotai == "Akirameta" or jotai == "Yameta" then
+		return false
+	end
 	return keika < Config.Ido.ErabiKigen
 end
 
