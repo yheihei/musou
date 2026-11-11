@@ -170,10 +170,43 @@ describe("KaiwaWaku.takasaOf", function()
 
 	test("短い文でも GyoMin 行ぶんと顔の高さを取る", function()
 		local takasa = KaiwaWaku.takasaOf(waku, waku.moji, waku.moji, true)
-		truthy(takasa >= waku.kao + waku.yohaku * 2)
-		truthy(takasa >= math.ceil(waku.moji * P.GyoTakasa) * P.GyoMin + waku.yohaku * 2)
-		-- 本人の白枠の高さ（126）の近く
-		truthy(takasa >= 100 and takasa <= 140)
+		truthy(takasa >= waku.kao + waku.yohaku + waku.yohakuShita)
+		truthy(takasa >= math.ceil(waku.moji * P.GyoTakasa) * P.GyoMin + waku.yohaku + waku.yohakuShita)
+		-- 本人の白枠の高さ（126）を約 85% に詰めた高さ（107）の近く
+		truthy(takasa >= 95 and takasa <= 115)
+	end)
+
+	-- #125・#126 の PM判断 2026-11-10 22:42（本人「15%ぐらい高さを低く。位置は top を維持」）。詰める前の値と比べる
+	test("短い文の枠は、上端と文字を変えずに、詰める前の約 85% の高さ", function()
+		local mae = table.clone(P)
+		mae.GyoTakasa = 1.25
+		mae.NamaeTakasa = 1.2
+		mae.NamaeAida = 4
+		mae.KaoBai = 3.6
+		mae.YohakuShitaBai = 1
+		for _, gamen in { { 1366, 763 }, { 986, 681 }, { 1512, 986 }, { 1920, 1080 }, { 800, 500 } } do
+			local input = pcOf(gamen[1], gamen[2])
+			local ima = KaiwaWaku.kihonOf(input)
+			local moto = KaiwaWaku.kihonOf(input, mae)
+			equal(ima.x, moto.x)
+			equal(ima.y, moto.y)
+			equal(ima.width, moto.width)
+			equal(ima.moji, moto.moji)
+			for _, kaoAri in { true, false } do
+				local wari = KaiwaWaku.takasaOf(ima, ima.moji, ima.moji, kaoAri)
+					/ KaiwaWaku.takasaOf(moto, moto.moji, moto.moji, kaoAri, mae)
+				truthy(wari >= 0.82 and wari <= 0.88)
+			end
+			-- 実際の1行は文字の大きさの 1.0 倍。2行と名前が、取っておいた高さに入る
+			truthy(math.ceil(ima.moji * P.GyoTakasa) * P.GyoMin >= ima.moji * 2 + 2)
+			truthy(ima.namaeTakasa >= ima.moji)
+		end
+	end)
+
+	test("PC 1366×763 相当（本文 29）の短い文は 137 から 116 へ", function()
+		local ima = KaiwaWaku.kihonOf(pcOf(1366, 763))
+		equal(ima.moji, 29)
+		equal(KaiwaWaku.takasaOf(ima, ima.moji, ima.moji, true), 116)
 	end)
 
 	test("行が増えると枠が伸びる", function()

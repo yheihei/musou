@@ -892,9 +892,9 @@ test(
 		-- { 幅, 高さ, 行, 節目の帯の上端と下端と寄った高さ, 秘計の帯の上端と下端と寄った高さ }
 		for _, c in
 			{
-				{ 1179, 761, 2, 180, 300, 40, 228, 346, 76 },
-				{ 1179, 761, 3, 217, 337, 77, 265, 383, 113 },
-				{ 986, 681, 2, 222, 322, 94, 262, 361, 122 },
+				{ 1179, 761, 2, 159, 279, 19, 207, 325, 55 },
+				{ 1179, 761, 3, 190, 310, 50, 238, 356, 86 },
+				{ 986, 681, 2, 205, 305, 77, 245, 344, 105 },
 			}
 		do
 			local width, height = c[1], c[2]
@@ -926,8 +926,8 @@ test(
 			{
 				{ 986, 681, false, true, 2, 0.770, 73.9, 0.770, 58.5 },
 				{ 986, 681, false, true, 3, 0.770, 73.9, 0.770, 58.5 },
-				{ 724, 354, true, false, 2, 0.270, 26.0, 0.320, 24.3 },
-				{ 724, 354, true, false, 3, 0.246, 23.6, 0.270, 20.6 },
+				{ 724, 354, true, false, 2, 0.393, 37.8, 0.418, 31.8 },
+				{ 724, 354, true, false, 3, 0.246, 23.6, 0.295, 22.4 },
 			}
 		do
 			local width, height = c[1], c[2]
@@ -949,7 +949,7 @@ test(
 				end
 			end
 		end
-		-- 模擬 986×681 の節目は、枠の下に Gap あけて箱を置く（2 行の枠で帯の上端が 87 下へ寄る）
+		-- 模擬 986×681 の節目は、枠の下に Gap あけて箱を置く（2 行の枠で帯の上端が 70 下へ寄る）
 		local layout = TouchLayout.compute(986, 681, nil, false, true)
 		local kaiwa = touchKaiwaOf(layout, 2)
 		local moto = Sumiobi.touchOkibaOf("Fushime", layout, 3) :: Sumiobi.Okiba
@@ -958,7 +958,7 @@ test(
 			kaiwa.y + kaiwa.height + Config.TouchControls.Gap * layout.scale,
 			1e-6
 		)
-		expect(Sumiobi.kaiwaOshiOf("Fushime", okiba, moto)).toBeNear(87, 1)
+		expect(Sumiobi.kaiwaOshiOf("Fushime", okiba, moto)).toBeNear(70, 1)
 	end
 )
 

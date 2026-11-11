@@ -190,7 +190,8 @@ function KaiwaMado.dasu(
 	mado.text.MaxVisibleGraphemes = -1
 	mado.text.Text = line
 	mado.text.Position = UDim2.fromOffset(hidari, waku.yohaku + namaeTakasa + Config.KaiwaWaku.NamaeAida)
-	mado.text.Size = UDim2.fromOffset(haba, takasa - waku.yohaku * 2 - namaeTakasa - Config.KaiwaWaku.NamaeAida)
+	mado.text.Size =
+		UDim2.fromOffset(haba, takasa - waku.yohaku - waku.yohakuShita - namaeTakasa - Config.KaiwaWaku.NamaeAida)
 	mado.panel.AnchorPoint = Vector2.zero
 	mado.panel.Position = UDim2.fromOffset(waku.x, waku.y)
 	mado.panel.Size = UDim2.fromOffset(waku.width, takasa)

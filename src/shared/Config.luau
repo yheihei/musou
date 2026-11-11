@@ -1782,6 +1782,7 @@ export type KaiwaWakuSection = {
 	MojiRetsu: number,
 	GyoTakasa: number,
 	GyoMin: number,
+	NamaeTakasa: number,
 	NamaeMin: number,
 	NamaeAida: number,
 	KaoBai: number,
@@ -1789,6 +1790,7 @@ export type KaiwaWakuSection = {
 	YohakuBai: number,
 	YohakuMin: number,
 	YohakuMax: number,
+	YohakuShitaBai: number,
 	TakasaWariai: number,
 	JiTomei: number,
 }
@@ -7443,17 +7445,23 @@ local Config: Config = {
 		MojiMin = 20, -- 本文の文字の下限（狭い画面でも、長い文でもこれより小さくしない）
 		MojiMax = 36, -- 本文の文字の上限
 		MojiRetsu = 14, -- 本文の1行に入れたい文字の数。入らなければ顔を先に小さくする
-		GyoTakasa = 1.25, -- 1行の高さの、文字の大きさに対する割合
+		-- 枠の高さは、#125・#126 の PM判断 2026-11-10 22:42（本人「ややでかい。もう少し下を削ってほしい。15%ぐらい高さを低く。位置は top を
+		-- 維持」）で、上端と本文の文字を変えずに約 85% へ詰めた（PC 1366×763 相当の本文 29 で 137 → 116）。詰めたのは短い文に取っておく
+		-- 行の高さ（GyoTakasa 1.25 → 1.05。実際の1行は文字の大きさの 1.0 倍）、名前の行（1.2 → NamaeTakasa 1.1）、名前と本文の間
+		-- （4 → 2）、枠の下の余白（YohakuShitaBai）、顔（KaoBai 3.6 → 3.3）。3行以上の文は行の取り置きが効かず、減るのは余白の分だけ
+		GyoTakasa = 1.05, -- 短い文に取っておく1行の高さの、文字の大きさに対する割合
 		GyoMin = 2, -- 短い文でも枠に取っておく本文の行数（文ごとに枠の高さが変わりすぎないように）
+		NamaeTakasa = 1.1, -- 名前の行の高さの、本文の文字の大きさに対する割合
 		-- 話者の名前の文字の下限。名前は本文と同じ大きさで1行に出し、本文の幅に入らない長い名前（英語の「Allied Commander Hayate」など。
 		-- #162）だけをここまで小さくする。それでも入らなければ、この大きさのまま2行に折り返す（本文の下限より極端に小さくしない）
 		NamaeMin = 16,
-		NamaeAida = 4, -- 名前と本文の間
-		KaoBai = 3.6, -- 顔の一辺の、本文の文字の大きさに対する割合
+		NamaeAida = 2, -- 名前と本文の間
+		KaoBai = 3.3, -- 顔の一辺の、本文の文字の大きさに対する割合
 		KaoMin = 48, -- 顔の一辺の下限
 		YohakuBai = 0.4, -- 枠の内側の余白の、本文の文字の大きさに対する割合
 		YohakuMin = 6,
 		YohakuMax = 14,
+		YohakuShitaBai = 0.67, -- 枠の下の余白の、内側の余白（上と左右）に対する割合
 		TakasaWariai = 0.42, -- 文字を MojiMin まで小さくしてでも収めたい枠の高さの、画面の高さに対する割合
 		JiTomei = 0.2, -- 枠の地（墨）の透明度。戦場の上でも本文が読める濃さ
 	},

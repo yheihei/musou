@@ -14,6 +14,8 @@
 -- - 話者の名前は本文と同じ大きさで、本文と同じ幅に1行で出す。入らない長い名前（英語の「Allied Commander Hayate」など。#162）は
 --   名前だけを NamaeMin まで小さくし、それでも入らなければ NamaeMin のまま2行に折り返して名前の行を2行ぶんにする
 --   （namaeAwaseOf。枠の外へはみ出させない。本文の文字と幅は変えない）
+-- - 枠の上端は動かさず、下の余白（yohakuShita）だけを上と左右より詰める（PM判断 2026-11-10 22:42。本人「15%ぐらい高さを低く。位置は
+--   top を維持」）。本文の文字は小さくしない
 -- - 枠の高さは文の行数で決める（takasaOf。少なくとも GyoMin 行ぶん）。画面の高さの TakasaWariai 倍を超える長い文は、呼ぶ側が
 --   文字を MojiMin まで小さくして収め、それでも超えるなら枠を伸ばす（文字を読めない大きさまで縮めない）
 -- - 値は Config.luau の KaiwaWaku 節（比較を始める仮の値。実機で読んで詰める）
@@ -61,6 +63,8 @@ export type Waku = {
 	-- 顔の一辺と、枠の内側の余白
 	kao: number,
 	yohaku: number,
+	-- 枠の下の余白（上と左右より詰める）
+	yohakuShita: number,
 	-- 文字を小さくしてでも収めたい枠の高さの上限
 	takasaMax: number,
 	-- 左上の部品の下へ回したか
@@ -113,10 +117,11 @@ function KaiwaWaku.kihonOf(input: Input, params: Config.KaiwaWakuSection?): Waku
 		moji = moji,
 		namae = moji,
 		mojiMin = p.MojiMin,
-		namaeTakasa = math.round(moji * 1.2),
+		namaeTakasa = math.round(moji * p.NamaeTakasa),
 		namaeOri = false,
 		kao = kao,
 		yohaku = yohaku,
+		yohakuShita = math.round(yohaku * p.YohakuShitaBai),
 		takasaMax = input.height * p.TakasaWariai,
 		shita = shita,
 	}
@@ -184,7 +189,7 @@ function KaiwaWaku.takasaOf(
 	if kaoAri then
 		naka = math.max(naka, waku.kao)
 	end
-	return math.ceil(naka + waku.yohaku * 2)
+	return math.ceil(naka + waku.yohaku + waku.yohakuShita)
 end
 
 -- 枠 waku を高さ takasa で出したときの範囲
