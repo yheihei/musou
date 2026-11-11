@@ -3,7 +3,8 @@
 -- 組ごとの決まり（入った順、リーダーの交代）は Party.luau をそのまま使う。
 -- 1人は同時に1つの組にだけ入れる。全員が抜けた組は消す。
 -- 出撃した組（ロビー以外のフェーズ）には途中から入れない。Roblox の API は使わない。
--- まだどこにもつないでいない。今の遊び方（1サーバー1パーティー）は Party.luau と PartyService のまま。
+-- 持つのは PartyService（#188）。募集の旗（Config の Boshu 節）が有効なロビーのサーバーだけで使い、
+-- 旗が無効のサーバーと戦闘のサーバーは、今までの1サーバー1パーティー（Party.luau）のまま。
 
 local Config = require("./Config")
 local Party = require("./Party")

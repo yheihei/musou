@@ -12,7 +12,9 @@
 --   出撃の切符。本番の公開サーバーは切符を読まない）
 -- - 戦闘のサーバーかどうかは workspace の Attribute（ShutsugekiIdo.SENTO_ATTRIBUTE）にも置く。切符からの出撃の進みも
 --   Attribute（TOCHAKU_ATTRIBUTE）に置き、クライアント（IdoClient）が覆いを外すのに使う
--- - 複数人の移動、保存と読み込みの重なり、複数の組は扱わない（#185 の分割案）
+-- - 募集の組（#188）の出撃は、人数を問わず同じ経路で送る（#190）。送れなかったら同じサーバーの中へは落とさず、
+--   リーダーに理由を返す（ロビーのサーバーでは戦わない）。切符に組のリーダーを載せ、着いたサーバーでもリーダーにする
+-- - 2人以上が着くときの確認（全員がそろうこと、一部だけ着いたときの開始）と、保存と読み込みの重なりは未確認（#185 の分割案 6・7）
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
