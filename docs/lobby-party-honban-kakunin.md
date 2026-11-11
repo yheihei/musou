@@ -70,6 +70,7 @@ print(game.ServerStorage.DebugCommand:Invoke("DumpProgress", "<名前>"), game.S
 | 2026-11-12 08:17〜08:24 | 0 | 公開したコード 724842f。ロビーで A が通った（`false 0 ab20c20d… 1 sento=false … kippu=yhei_hei:- phase=Lobby`） |
 | 同上 | 1 | 通った。B → 四角に入る → 選んで出撃 → タイトルなしで戦闘。着いた先のログは 08:20:53 から始まり `Iga1 に 1 人で出撃した`。着いた先の A は本人の読み上げで `true 0`・別の `JobId`・`sento=true`（画面の写しは無い） |
 | 同上 | 2 | 通った。「ロビーへ戻る」→ ロビー。帰還先の A は `false 0 6bc7b2f5… 1 sento=false keika=24.4 … kippu=yhei_hei:- phase=Lobby`（最初のロビーとは別の公開サーバー） |
+| 2026-11-12 08:29〜08:32 | 7 | 巻物 1 種類だけ通った。戦闘のサーバーの D（08:30:08）は Jin の巻物 9、`Finish victory`（08:30:39）のリザルトは「刃の巻物 +3 本」、帰還先の D（08:32:05）は Jin 12・`pending=0`・`unsaved=false`（欠けも二重もない）。Sekishusai 12 と Torika 31 は前後で同じ。決着の後の D は打っていない（リザルトの表示で代えた）。進行はクリア済みの Iga1 で変わらず、熟練度は +0 だったので、開放と熟練度は照らせていない。決着から帰還まで約 1 分あり、書き込みの直後の帰還ではない |
 
 ## うまくいかなかったときに見るもの
 
