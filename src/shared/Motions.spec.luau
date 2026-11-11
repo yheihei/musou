@@ -2275,7 +2275,41 @@ test(
 		expect(seen["140,127,127"]).toBe(true)
 		expect(seen["140,393,393"]).toBe(true)
 		expect(seen["1123,1114"]).toBe(true)
-		expect(seen["1223,1214"]).toBe(true)
+		expect(seen["1223,1214,1214,1214"]).toBe(true)
+	end
+)
+
+-- #56 の PM判断 2026-11-10 22:42（本人「振りかぶりモーションはあれでいい。反撃の攻撃が出るときは C4 で」）
+test(
+	"ガードカウンターの攻撃の所（打つ直前と、打ってから 0.2 秒）は、通常の C4 と同じ速さで流す（#56）",
+	function()
+		for characterId, bukishu in { Jin = "Shuriken", Torika = "Doku", Sekishusai = "Katana", KanaOni = "Zanbato" } do
+			-- 通常の C4 の、打つ直前と直後の速さ（クリップの秒 / 行動の秒）
+			local timeline = KogekiYotei.of(characterId, "ChargeKogeki", 4, nil) :: ActionState.Timeline
+			local c4 = Motions.sourceOf(bukishu, "ChargeKogeki", 4) :: Motions.MeshySource
+			local times = KogekiYotei.timesOf(timeline)
+			local tsujo = Motions.segmentOf(c4, 100, ActionState.duration(timeline), times)
+			local mae = Motions.segmentPiece(tsujo, times[1] - 1e-3)
+			local ato = Motions.segmentPiece(tsujo, times[1] + 1e-3)
+			local list =
+				Motions.renzokuOf(nil, characterId, "GuardCounter", "Bone", 1.35, "Hirameki") :: { Motions.RenzokuKoma }
+			local mita = false
+			for _, koma in list do
+				local utsuAt = koma.utsuAt
+				if utsuAt then
+					mita = true
+					expect(utsuAt[1]).toBeNear(Config.GuardCounter.Timeline.Startup)
+					local keika = utsuAt[1] - koma.hajime
+					local segment = Motions.segmentOf(koma.source, 100, koma.owari - koma.hajime, { keika })
+					expect(Motions.segmentPiece(segment, keika - 1e-3)).toBeNear(mae, 0.03)
+					expect(Motions.segmentPiece(segment, keika + 1e-3)).toBeNear(ato, 0.03)
+					expect(Motions.segmentPiece(segment, keika + 0.19)).toBeNear(ato, 0.03)
+				end
+			end
+			expect(mita).toBe(true)
+			-- 行動の長さは変えない
+			expect(list[#list].owari).toBeNear(1.35)
+		end
 	end
 )
 
