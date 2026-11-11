@@ -8,7 +8,8 @@
 -- - 戦闘のサーバーでの「ロビーへ戻る」は、帰還の切符を持たせて公開サーバーへ送る。リトライは今までどおり同じサーバーの中
 -- - 移動が失敗したら、出撃も帰還も同じサーバーの中の今までの動きへ落とす（呼び出しの例外、TeleportInitFailed のやり直しを
 --   使い切ったとき、送ってから IdoKigen 秒たっても残っているとき）
--- - 送る前に、送る人の記録（PlayerStore）の書き込みが済むのを Config.Ido.HozonMachi 秒まで待つ（#192）
+-- - 送る前に、送る人の記録（PlayerStore）の書き込みが済むのを Config.Ido.HozonMachi 秒まで待つ。過ぎても書けていなければ
+--   送らずに、移動の失敗と同じ動きへ落とす（組は残して IdoShippai を返す。#192 の PM判断 2026-11-12 01:54）
 -- - 戦闘のサーバーかどうかと、入った人の切符は SentoHantei が決めて読む（本番は予約サーバーの印、Studio は最初に入った人の
 --   出撃の切符。本番の公開サーバーは切符を読まない）
 -- - 戦闘のサーバーかどうかは workspace の Attribute（ShutsugekiIdo.SENTO_ATTRIBUTE）にも置く。切符からの出撃の進みも
@@ -66,8 +67,9 @@ local sakiOverride: number? = nil
 local kikanSakiOverride: number? = nil
 -- 窓口で決めた確認用の切符。Member は来ない人を足し、Stage は存在しないステージにする。nil なら選択のまま
 local nise: ("Member" | "Stage")? = nil
--- 最後に送ったときに、記録の書き込みを待った秒
+-- 最後に送ったときに、記録の書き込みを待った秒と、その結果（Kaketa は書けて送った、Shippai・Jikangire は送らなかった）
 local hozonMatta: number? = nil
+local hozonKekka: ShutsugekiIdo.Hozon? = nil
 -- 送っている最中の人（UserId から）
 local idoChu: { [number]: Okuri } = {}
 -- 同じサーバーの中の動きへ落とした回数と、最後の理由
@@ -129,20 +131,32 @@ local function okuru(members: { Player }, placeId: number, options: TeleportOpti
 	end
 	okutta += 1
 	task.spawn(function()
-		-- 送る人の記録の書き込みが済むのを待つ（着いた先が古い記録を読むのを減らす。#192）
+		-- 送る人の記録の書き込みが済むのを待つ。上限が来ても書けていなければ送らない（着いた先が古い記録で始めるのを避ける。#192）
 		local hajime = os.clock()
-		local function kakikomiChu(): boolean
+		local function hozon(): ShutsugekiIdo.Hozon
+			local chu, shippai = false, false
 			for _, member in members do
-				if member.Parent and PlayerStore.kakikomiChu(member) then
-					return true
+				if member.Parent then
+					chu = chu or PlayerStore.kakikomiChu(member)
+					shippai = shippai or PlayerStore.mihozon(member)
 				end
 			end
-			return false
+			return ShutsugekiIdo.hozon(chu, shippai, os.clock() - hajime)
 		end
-		while ShutsugekiIdo.hozonMatsu(kakikomiChu(), os.clock() - hajime) do
+		local kekka = hozon()
+		while kekka == "Matsu" and not okuri.owari do
 			task.wait(0.1)
+			kekka = hozon()
 		end
 		hozonMatta = os.clock() - hajime
+		hozonKekka = kekka
+		if okuri.owari then
+			return
+		end
+		if kekka ~= "Kaketa" then
+			otosu(okuri, `Hozon{kekka}`)
+			return
+		end
 		local iru: { Player } = {}
 		for _, member in members do
 			if member.Parent then
@@ -423,7 +437,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpIdo",
 		"",
-		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み、hozon は最後に送る前に記録の書き込みを待った秒",
+		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み、hozon は最後に送る前に記録の書き込みを待った秒と結果（Kaketa は書けて送った、Shippai は保存に失敗した変更が残って送らなかった、Jikangire は書き終わらずに送らなかった）",
 		function()
 			local chu = 0
 			for _ in idoChu do
@@ -448,7 +462,7 @@ local function registerDebugCommands()
 					then `{current.jotai}({current.kippu.stage},{string.format("%.1f", os.clock() - current.hajime)}s,kyohi={current.kyohi or "-"})`
 					else "-",
 				PartyService.getPhase(),
-				if hozonMatta then string.format("%.1f", hozonMatta) else "-"
+				if hozonMatta then string.format("%.1f/%s", hozonMatta, hozonKekka or "-") else "-"
 			)
 		end
 	)

@@ -37,6 +37,13 @@ export type Kippu = {
 	leader: number?,
 }
 
+-- 送る前の、記録の書き込みの待ちの結果
+export type Hozon =
+	"Matsu" -- まだ書いている。待つ
+	| "Kaketa" -- 書けた。送る
+	| "Shippai" -- 上限が来ても、保存に失敗した変更が残っている。送らない
+	| "Jikangire" -- 上限が来ても、書き終わっていない。送らない
+
 -- 着いたサーバーで、切符のメンバーを待つか
 export type Tochaku =
 	"Matsu" -- まだ着いていない人がいる
@@ -214,10 +221,17 @@ function ShutsugekiIdo.shutsugekiMachi(kippu: Kippu?, shutsugekiMita: boolean, j
 	return keika < Config.Ido.ErabiKigen
 end
 
--- 送る前に、記録の書き込みが済むのを待つか。kakikomiChu は送る人の誰かの記録を書いている最中か、keika は待ち始めてからの秒。
--- 上限（Config.Ido.HozonMachi）が来たら、書けていなくても送る（保存は退室の後もサーバーが続ける）
-function ShutsugekiIdo.hozonMatsu(kakikomiChu: boolean, keika: number): boolean
-	return kakikomiChu and keika < Config.Ido.HozonMachi
+-- 送る前の、記録の書き込みの待ち（#192 の PM判断 2026-11-12 01:54）。kakikomiChu は送る人の誰かの記録に書いていない変更が
+-- 残っているか（書いている最中も）、shippai はその中に保存に失敗した変更があるか、keika は待ち始めてからの秒。
+-- 書けたら送る。上限（Config.Ido.HozonMachi）が来ても書けていなければ、送らない（着いた先が古い記録で始めるのを避ける）
+function ShutsugekiIdo.hozon(kakikomiChu: boolean, shippai: boolean, keika: number): Hozon
+	if not kakikomiChu then
+		return "Kaketa"
+	end
+	if keika < Config.Ido.HozonMachi then
+		return "Matsu"
+	end
+	return if shippai then "Shippai" else "Jikangire"
 end
 
 -- 移動の初期化に失敗した（TeleportInitFailed）とき、もう一度送るか。kaisu はこれまでにやり直した回数

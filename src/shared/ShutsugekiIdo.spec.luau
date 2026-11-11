@@ -220,16 +220,23 @@ test("出撃の切符で着いた人は、出撃が始まるまで待つ", funct
 	expect(ShutsugekiIdo.shutsugekiMachi(nil, false, nil, 0)).toBe(false)
 end)
 
-test("送る前に、記録の書き込みが済むのを上限の秒まで待つ", function()
-	expect(ShutsugekiIdo.hozonMatsu(true, 0)).toBe(true)
-	expect(ShutsugekiIdo.hozonMatsu(true, Config.Ido.HozonMachi - 0.1)).toBe(true)
-	-- 上限が来たら、書けていなくても送る
-	expect(ShutsugekiIdo.hozonMatsu(true, Config.Ido.HozonMachi)).toBe(false)
-	-- 書き込みが済んでいれば待たない
-	expect(ShutsugekiIdo.hozonMatsu(false, 0)).toBe(false)
-	-- 移動の時間切れより先に送る
-	expect(Config.Ido.HozonMachi < Config.Ido.IdoKigen).toBe(true)
-end)
+test(
+	"送る前に、記録の書き込みが済むのを上限の秒まで待ち、書けなければ送らない",
+	function()
+		expect(ShutsugekiIdo.hozon(true, false, 0)).toBe("Matsu")
+		expect(ShutsugekiIdo.hozon(true, false, Config.Ido.HozonMachi - 0.1)).toBe("Matsu")
+		-- 失敗が出ていても、上限までは書き直しを待つ
+		expect(ShutsugekiIdo.hozon(true, true, Config.Ido.HozonMachi - 0.1)).toBe("Matsu")
+		-- 上限が来ても書けていなければ、送らない。失敗が出ていたかで分ける
+		expect(ShutsugekiIdo.hozon(true, false, Config.Ido.HozonMachi)).toBe("Jikangire")
+		expect(ShutsugekiIdo.hozon(true, true, Config.Ido.HozonMachi)).toBe("Shippai")
+		-- 書き込みが済んでいれば待たずに送る。待った後に書けたときも送る
+		expect(ShutsugekiIdo.hozon(false, false, 0)).toBe("Kaketa")
+		expect(ShutsugekiIdo.hozon(false, false, Config.Ido.HozonMachi + 1)).toBe("Kaketa")
+		-- 移動の時間切れより先に送る
+		expect(Config.Ido.HozonMachi < Config.Ido.IdoKigen).toBe(true)
+	end
+)
 
 test("移動の初期化の失敗は、決めた回数までやり直す", function()
 	expect(ShutsugekiIdo.yarinaosu(0)).toBe(true)

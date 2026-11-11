@@ -12,37 +12,60 @@ Studio では確かめられない項目を、本番のサーバーで確かめ�
 ## 始める前に本人が決めること
 
 - 今のコードを本番のサーバーで動かす方法（プレースの公開の操作。体験の公開範囲は変えない）。公開は開発の委任の外なので、本人が行う
-- 2 つ目のアカウントが非公開の体験に入れるようにする方法
-- 本番の保存先（`Studio` の付かない DataStore）に、確認の決着の記録が入ってよいか
+- 2 つ目のアカウントが非公開の体験に入れるようにする方法（Studio の Collaborate から Play の権限。権限の変更なので本人が行う）
+- 本番の保存先（`Studio` の付かない DataStore）に、確認の決着の記録が入ってよいか。所有者と 2 つ目のアカウントの本物の記録に、決着・巻物・開放が入る
 
-## 旗の入れ方
+## 公開の前に確かめること
 
-旗は既定で無効（`Config.Ido.Yukou`・`Config.Boshu.Yukou`）。確認の間だけ、体験の所有者が開発者コンソール（F9 → Server）で打つ。
-上書きはそのサーバーの間だけなので、新しいロビーのサーバーに入るたびに打ち直す。
+公開されるのは main ではなく、編集中のプレース（Edit）の中身。前の公開からの変更（マップを含む）が全部出る。
+
+| 番号 | 誰 | すること |
+|---|---|---|
+| 0-1 | 本人 | Studio でプレースを開き、Rojo の Connect を押す |
+| 0-2 | Claude | Edit の `IdoService`・`BoshuService`・`SentoHantei`・`NinzuSection`・`PlayerStore` の Source の大きさが main と同じことと、Remote `SetKumiJogen` があることを読む（書き込まない） |
+| 0-3 | Claude | 1 人のテストプレイで、保存を失敗させたまま出撃すると送らずに断ることを確かめる（#192 の PM判断の後の動き） |
+| 0-4 | 本人 | プレースを公開する |
+
+## 道具は所有者のサーバーのコンソールだけ
+
+- サーバーのコマンドを打てるのは体験の所有者だけ（F9 → Server）。2 つ目のアカウントの側の値は読めない
+- コマンドは 1 行で完結させる（前の行の変数が次の行に残るかは確かめていない）
+- 旗は既定で無効（`Config.Ido.Yukou`・`Config.Boshu.Yukou`）。上書きはそのサーバーの間だけなので、新しいロビーのサーバーに入るたびに打ち直す
+- 帰還は旗を見ない（戦闘のサーバーなら公開サーバーへ帰す）ので、戦闘のサーバーでは打たなくてよい
+- 窓口の Attribute の入口は Studio だけなので、本番で `Invoke` が断られたら旗を入れられない。最初に A を打って確かめ、断られたらそこで止める
 
 ```lua
-C = game.ServerStorage.DebugCommand
-print(C:Invoke("SetBoshu", "on"))   -- 募集（複数の組）。組の出撃はいつも予約サーバーへ送る
-print(C:Invoke("DumpIdo"))          -- サーバーを移る経路の状態
-print(game.PrivateServerId ~= "", game.PrivateServerOwnerId, game.JobId)
+-- A. 今いるサーバーの様子（どのサーバーでも最初に打つ）
+print(game.PrivateServerId ~= "", game.PrivateServerOwnerId, game.JobId, #game.Players:GetPlayers(), game.ServerStorage.DebugCommand:Invoke("DumpIdo"))
+-- B. 募集を使う（ロビーのサーバーで。組の出撃はいつも予約サーバーへ送る）
+print(game.ServerStorage.DebugCommand:Invoke("SetBoshu", "on"))
+-- C. いる人の名前と、パーティ
+local n = {} for _, p in game.Players:GetPlayers() do table.insert(n, p.Name) end print(table.concat(n, ","), game.ServerStorage.DebugCommand:Invoke("DumpParty"))
+-- D. 記録（<名前> は所有者のプレイヤー名）
+print(game.ServerStorage.DebugCommand:Invoke("DumpProgress", "<名前>"), game.ServerStorage.DebugCommand:Invoke("DumpTokugi", "<名前>"))
 ```
 
 ## 確かめる項目
 
+所有者を P1、2 つ目のアカウントを P2 と書く。「記録する値」は P1 のコンソールの出力。
+
 | 番号 | 手順 | 期待 | 記録する値 |
 |---|---|---|---|
-| 1 | 1 人で、募集エリアに入り、選んで出撃 | 読み込みの後、タイトルなしで戦闘が始まる | 着いた先の `DumpIdo`（`sento=true`、`otoshita=0`）、`PrivateServerId ~= ""` が true、`PrivateServerOwnerId` が 0 |
-| 2 | 1 の決着の後、「ロビーへ戻る」 | 読み込みの後、タイトルなしでロビー | 帰還先の `PrivateServerId ~= ""` が false、`DumpIdo` の `sento=false`。本番の公開サーバーは切符を読まないので `kippu` は `-` |
-| 3 | 2 人が同じ募集エリアに入り、リーダーが出撃 | 2 人とも同じ戦闘のサーバーに着く。リーダーは組のリーダー。選んだキャラクターと秘計のまま | 2 人の `game.JobId` が同じ。`DumpParty` の `leader` と `members` |
-| 4 | 2 人が別々の募集エリアで、それぞれ出撃 | 別々の戦闘のサーバーに着き、相手の出撃で自分の画面が変わらない | 2 人の `game.JobId` が違う |
-| 5 | 3 の決着の後、リーダーが「ロビーへ戻る」 | 2 人ともロビーへ戻る | 2 人の帰還先の `game.JobId`（公開サーバーが複数あると別々になり得る。なった場合は記録する） |
-| 6 | 3 で、1 人が読み込みの途中でアプリを閉じる | 残った人のサーバーは `Config.Ido.TochakuKigen`（20 秒）待ってから、着いた人だけで始める | 始まるまでの秒、`DumpIdo` の `tochaku` |
-| 7 | 決着で巻物か開放を得てから帰還 | 帰還先の出撃前の画面に、得たものが出ている | `DumpProgress`・`DumpTokugi` の `data`、出るまでの秒 |
+| 1 | P1 が 1 人で、B を打ち、募集エリアに入り、選んで出撃 | 読み込みの後、タイトルなしで戦闘が始まる | 着いた先の A（`true 0 <JobId> 1 sento=true … otoshita=0`）。ロビーで打った A の `JobId` と違うこと |
+| 2 | 1 の決着の後、「ロビーへ戻る」 | 読み込みの後、タイトルなしでロビー | 帰還先の A（先頭が `false`、`sento=false`、`kippu=-`。本番の公開サーバーは切符を読まない） |
+| 3 | B を打ち直し、P1 と P2 が同じ募集エリアに入り、2 人とも選んでから P1 が出撃 | 2 人とも同じ戦闘のサーバーに着く。P1 がリーダー。選んだキャラクターと秘計のまま | 着いた先の A（人数が 2）と C（2 人の名前、`leader` が P1） |
+| 4 | 3 の決着の後、P1 が「ロビーへ戻る」 | 2 人ともロビーへ戻る | 帰還先の A と C（公開サーバーが複数あると別々になり得る。P2 がいなければそう記録する） |
+| 5 | B を打ち直し、P1 と P2 が別々の募集エリアで、それぞれ出撃 | 別々の戦闘のサーバーに着き、相手の出撃で自分の画面が変わらない | P1 の着いた先の A（人数が 1）と、そのとき P2 の画面が戦闘中であること。P2 の側の `JobId` は読めない |
+| 6 | 3 と同じ出撃で、P2 が読み込みの途中でアプリを閉じる（残るのは P1） | P1 のサーバーは `Config.Ido.TochakuKigen`（20 秒）待ってから、P1 だけで始める | 始まるまでの秒、A の `tochaku` |
+| 7 | 決着の前に D を打ち、巻物か開放を得てから帰還し、帰還先でも D を打つ | 帰還先の出撃前の画面に、得たものが出ている。D の `data` が、決着で得た分だけ増えている（欠けも二重もない） | 前後の D、帰還の前の A の `hozon`（`秒/Kaketa`）、出るまでの秒 |
 | 8 | スマホで 1 と 2 | PC と同じ | 読み込みの長さの手触り |
+
+確かめないもの（この手順では起こせない）: 保存の遅れ・失敗の最中の移動、送ったまま残ったときの時間切れ（`IdoKigen`）、遅れて着いた人の合流、リーダーが着かないとき。
+#190・#192 の PM判断の条件なので、通った項目だけを通ったと書き、旗の既定は変えない。
 
 ## うまくいかなかったときに見るもの
 
-- 出撃を押しても移らない: リーダーの画面の下の文（`戦場へ移動できませんでした`）と、ロビーのサーバーの `DumpIdo` の `otoshita` と `riyu`
+- 出撃を押しても移らない: リーダーの画面の下の文（`戦場へ移動できませんでした`）と、ロビーのサーバーの `DumpIdo` の `otoshita` と `riyu`（`HozonShippai`・`HozonJikangire` は、記録が書けていないので送らなかった。もう一度出撃する）
 - 着いた先で黒い画面が続く: 40 秒（`Config.Ido.ErabiKigen`）で外れて出撃前の画面が出る。着いた先の `DumpIdo` の `tochaku` の `kyohi` が、選び直しを断った理由
 - 着いた先がロビーの扱いになる（タイトルは出ないが、戦闘が始まらず `sento=false`）: 予約サーバーの印での見分けが外れている。`PrivateServerId` と `PrivateServerOwnerId` の値を記録する
 

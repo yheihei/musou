@@ -117,6 +117,8 @@ end
 
 -- 作ったストアごとの、その人の記録を書いている最中かを返す関数
 local kakikomi: { (player: Player) -> boolean } = {}
+-- 作ったストアごとの、その人の記録に保存に失敗した変更が残っているかを返す関数
+local mihozon: { (player: Player) -> boolean } = {}
 
 -- どれかの記録に、まだ書いていない変更があるか、保存している最中か。サーバーを移る前に待つのに使う（#192）。
 -- 保存が失敗して未保存のままの間も true（待つ側が上限の秒で打ち切る）
@@ -129,11 +131,25 @@ function PlayerStore.kakikomiChu(player: Player): boolean
 	return false
 end
 
+-- どれかの記録に、保存に失敗して書けていない変更が残っているか（書き直しを待っている間も true）
+function PlayerStore.mihozon(player: Player): boolean
+	for _, check in mihozon do
+		if check(player) then
+			return true
+		end
+	end
+	return false
+end
+
 function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Change>
 	local records: { [Player]: Record<Data, Change> } = {}
 	table.insert(kakikomi, function(player: Player): boolean
 		local record = records[player]
 		return record ~= nil and (#record.pending > 0 or record.saving)
+	end)
+	table.insert(mihozon, function(player: Player): boolean
+		local record = records[player]
+		return record ~= nil and record.unsaved
 	end)
 	-- 記録を保存する DataStore。開くまでと、メモリに保存するときは nil
 	local opened: DataStore? = nil
