@@ -1,0 +1,329 @@
+--!strict
+-- ロビーの募集エリア（#185 の分割案 2、#189）。募集（PartyService.isBoshu）が有効な間、エリアの四角に入った人をそのエリアの組に入れ、
+-- 外へ出た人を組から抜けさせる。計算は ReplicatedStorage.Shared.Boshu、数値は Config の Boshu 節。
+--
+-- - エリアは Workspace.Lobby.Boshu の部品（位置と X・Z の大きさ）から読む。目印の形式は仮で、ロビーの区画（#51）で決め直す
+-- - 目印が無い間は、ロビーの出現位置の前に仮のエリアを並べる（workspace.BoshuKari。実行中だけ作り、プレースには保存しない。
+--   当たり判定は無く、真下に地面がある所にだけ置く）
+-- - 組のいないエリアに入った人は、組を作ってリーダーになる（上限は KiteiJogen）。組のいるエリアに入った人は、その組に入る。
+--   満員などで入れなければ、入らないまま（エリアの中にいる間、間隔ごとに試す）
+-- - エリアの上の札に、組の人数と上限を出す（組がいなければ出さない）
+-- - 募集が無効になったら、仮のエリアを片付ける。組は PartyService が解く
+-- - ここで組から抜けさせるのは、ここで組に入れた人だけ（窓口で入れた人は動かさない）
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Boshu = require(ReplicatedStorage.Shared.Boshu)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
+local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local KukakuService = require(script.Parent.KukakuService)
+local PartyService = require(script.Parent.PartyService)
+
+local BoshuService = {}
+
+-- プレースの募集エリアの目印のフォルダ（Workspace.Lobby の下）
+local MEJIRUSHI = "Boshu"
+-- 仮のエリアを置くフォルダ（workspace の下）
+local KARI = "BoshuKari"
+-- 地面を探す光線の、出現位置からの上と下の長さ
+local JIMEN_UE = 40
+local JIMEN_SHITA = 120
+
+type Oki = {
+	area: Boshu.Area,
+	-- 札の文字。目印から読んだエリアにも付ける
+	fuda: TextLabel,
+}
+
+-- 置いてあるエリア（並びの順）。募集が無効な間は空
+local oki: { Oki } = {}
+-- エリアの出どころ（Mejirushi か Kari）。置いていなければ nil
+local dedokoro: string? = nil
+-- エリアにいる組の番号（エリアの ID から）
+local areaKumi: { [string]: number } = {}
+-- ここで組に入れた人の、今いるエリア（UserId から）
+local ima: { [number]: string } = {}
+local nokori = 0
+
+local function areasOf(): { Boshu.Area }
+	local areas = {}
+	for _, entry in oki do
+		table.insert(areas, entry.area)
+	end
+	return areas
+end
+
+-- エリアの上の札。親の部品の上に浮かせる
+local function fudaOf(parent: BasePart): TextLabel
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "Fuda"
+	billboard.Size = UDim2.fromScale(8, 3)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 7, 0)
+	billboard.MaxDistance = 160
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.3
+	label.Text = ""
+	label.Parent = billboard
+	billboard.Parent = parent
+	return label
+end
+
+-- プレースの目印からエリアを読む。無ければ空
+local function yomuMejirushi(): { Oki }
+	local lobby = workspace:FindFirstChild(Mejirushi.LOBBY)
+	local folder = lobby and lobby:FindFirstChild(MEJIRUSHI)
+	local result: { Oki } = {}
+	for _, part in if folder then folder:GetChildren() else {} do
+		if part:IsA("BasePart") then
+			table.insert(result, {
+				area = {
+					id = part.Name,
+					x = part.Position.X,
+					z = part.Position.Z,
+					hx = part.Size.X / 2,
+					hz = part.Size.Z / 2,
+				},
+				fuda = fudaOf(part),
+			})
+		end
+	end
+	table.sort(result, function(a, b)
+		return a.area.id < b.area.id
+	end)
+	return result
+end
+
+-- 仮のエリアを、ロビーの出現位置の前の、真下に地面がある所に置く
+local function okuKari(): { Oki }
+	local spawn = KukakuService.lobbySpawn()
+	if not spawn then
+		return {}
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = KARI
+	local look = spawn.CFrame.LookVector
+	local muki = Vector3.new(look.X, 0, look.Z)
+	muki = if muki.Magnitude > 0.01 then muki.Unit else Vector3.new(0, 0, -1)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local exclude: { Instance } = { folder }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(exclude, player.Character)
+		end
+	end
+	params.FilterDescendantsInstances = exclude
+	local result: { Oki } = {}
+	for _, area in Boshu.kariAreas(spawn.Position.X, spawn.Position.Z, muki.X, muki.Z) do
+		local ue = Vector3.new(area.x, spawn.Position.Y + JIMEN_UE, area.z)
+		local hit = workspace:Raycast(ue, Vector3.new(0, -(JIMEN_UE + JIMEN_SHITA), 0), params)
+		if hit then
+			local part = Instance.new("Part")
+			part.Name = area.id
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.CastShadow = false
+			part.Material = Enum.Material.Neon
+			part.Color = Color3.fromRGB(255, 200, 80)
+			part.Transparency = 0.6
+			part.Size = Vector3.new(area.hx * 2, 0.2, area.hz * 2)
+			part.Position = Vector3.new(area.x, hit.Position.Y + 0.15, area.z)
+			part.Parent = folder
+			table.insert(result, { area = area, fuda = fudaOf(part) })
+		else
+			warn(`BoshuService: 仮の募集エリア {area.id} の真下に地面が無いので置かない`)
+		end
+	end
+	folder.Parent = workspace
+	return result
+end
+
+local function katazukeru()
+	local folder = workspace:FindFirstChild(KARI)
+	if folder then
+		folder:Destroy()
+	end
+	for _, entry in oki do
+		local billboard = entry.fuda.Parent
+		if billboard and billboard.Parent then
+			billboard:Destroy()
+		end
+	end
+	oki = {}
+	dedokoro = nil
+	table.clear(areaKumi)
+	table.clear(ima)
+end
+
+local function oku()
+	oki = yomuMejirushi()
+	dedokoro = "Mejirushi"
+	if #oki == 0 then
+		oki = okuKari()
+		dedokoro = "Kari"
+	end
+end
+
+-- エリアにいる組。組が無くなっていたら覚えを消して nil
+local function kumiOfArea(areaId: string, kumiById: { [number]: boolean }): number?
+	local kumiId = areaKumi[areaId]
+	if kumiId and not kumiById[kumiId] then
+		areaKumi[areaId] = nil
+		return nil
+	end
+	return kumiId
+end
+
+local function hairu(player: Player, areaId: string, kumiById: { [number]: boolean }): boolean
+	local kumiId = kumiOfArea(areaId, kumiById)
+	if kumiId then
+		return PartyService.sankaKumi(player, kumiId) == nil
+	end
+	local made = PartyService.tsukuruKumi(player, Config.Boshu.KiteiJogen)
+	if not made then
+		return false
+	end
+	areaKumi[areaId] = made
+	kumiById[made] = true
+	return true
+end
+
+local function step()
+	if not PartyService.isBoshu() then
+		if dedokoro then
+			katazukeru()
+		end
+		return
+	end
+	if not dedokoro then
+		oku()
+	end
+	local kumiById: { [number]: boolean } = {}
+	for _, kumi in PartyService.kumiList() do
+		kumiById[kumi.id] = true
+	end
+	local areas = areasOf()
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local mae = ima[player.UserId]
+			-- ここで入れた組を、窓口などで抜けていたら、外にいる人として決め直す
+			if mae and not PartyService.kumiOf(player) then
+				mae = nil
+				ima[player.UserId] = nil
+			end
+			local tsugi = Boshu.tsugi(areas, mae, root.Position.X, root.Position.Z)
+			if tsugi ~= mae then
+				if mae then
+					PartyService.nukeruKumi(player)
+					ima[player.UserId] = nil
+				end
+				if tsugi and hairu(player, tsugi, kumiById) then
+					ima[player.UserId] = tsugi
+				end
+			end
+		end
+	end
+	-- 札
+	local jogenById: { [number]: { ninzu: number, jogen: number } } = {}
+	for _, kumi in PartyService.kumiList() do
+		jogenById[kumi.id] = { ninzu = #kumi.party.members, jogen = kumi.jogen }
+	end
+	for _, entry in oki do
+		local kumiId = areaKumi[entry.area.id]
+		local found = if kumiId then jogenById[kumiId] else nil
+		if kumiId and not found then
+			areaKumi[entry.area.id] = nil
+		end
+		entry.fuda.Text = if found then Boshu.fuda(found.ninzu, found.jogen) else ""
+	end
+end
+
+local function registerDebugCommands()
+	DebugCommand.register(
+		"DumpBoshu",
+		"",
+		"募集エリアの様子を JSON で返す。boshu は募集を使っているか、dedokoro はエリアの出どころ（Mejirushi はプレースの目印、Kari は仮）、area はエリアごとの ID・中心 x z・辺の半分 hx hz・いる組 kumi・札の文 fuda、ima はここで組に入れた人の今いるエリア",
+		function()
+			local areaDump = {}
+			for _, entry in oki do
+				table.insert(areaDump, {
+					id = entry.area.id,
+					x = entry.area.x,
+					z = entry.area.z,
+					hx = entry.area.hx,
+					hz = entry.area.hz,
+					kumi = areaKumi[entry.area.id],
+					fuda = entry.fuda.Text,
+				})
+			end
+			local imaDump = {}
+			for _, player in Players:GetPlayers() do
+				imaDump[player.Name] = ima[player.UserId]
+			end
+			return HttpService:JSONEncode({
+				boshu = PartyService.isBoshu(),
+				dedokoro = dedokoro,
+				area = areaDump,
+				ima = imaDump,
+			})
+		end
+	)
+	DebugCommand.register(
+		"WarpToBoshu",
+		"<プレイヤー名> <エリア ID|soto>",
+		"プレイヤーを募集エリアの中心へ移す（soto はロビーの出現位置へ）。歩かずに出入りを確かめる用（確認用）",
+		function(name, areaId)
+			local player = DebugCommand.findPlayer(name)
+			local character = player.Character
+			if not character then
+				error(`{player.Name} のキャラクターがいない`, 0)
+			end
+			local root = character:FindFirstChild("HumanoidRootPart")
+			local takasa = if root and root:IsA("BasePart") then root.Position.Y else 5
+			if areaId == "soto" then
+				local spawn = KukakuService.lobbySpawn()
+				if not spawn then
+					error("ロビーの出現位置が無い", 0)
+				end
+				character:PivotTo(CFrame.new(spawn.Position.X, takasa, spawn.Position.Z))
+				return `{player.Name} をロビーの出現位置へ移した`
+			end
+			local area = if type(areaId) == "string" then Boshu.get(areasOf(), areaId) else nil
+			if not area then
+				error(`募集エリア {tostring(areaId)} が無い（DumpBoshu の id）`, 0)
+			end
+			character:PivotTo(CFrame.new(area.x, takasa, area.z))
+			return `{player.Name} を募集エリア {area.id} へ移した`
+		end
+	)
+end
+
+function BoshuService.start()
+	registerDebugCommands()
+	Players.PlayerRemoving:Connect(function(player: Player)
+		ima[player.UserId] = nil
+	end)
+	RunService.Heartbeat:Connect(function(dt: number)
+		nokori -= dt
+		if nokori > 0 then
+			return
+		end
+		nokori = Config.Boshu.Kankaku
+		step()
+	end)
+end
+
+return BoshuService

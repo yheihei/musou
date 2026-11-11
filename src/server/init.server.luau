@@ -55,6 +55,7 @@ local GundanService = require(Services:WaitForChild("GundanService"))
 local HonjinBunriService = require(Services:WaitForChild("HonjinBunriService"))
 local HojuTempoService = require(Services:WaitForChild("HojuTempoService"))
 local IdoService = require(Services:WaitForChild("IdoService"))
+local BoshuService = require(Services:WaitForChild("BoshuService"))
 
 CollisionGroups.setup()
 DebugCommand.start()
@@ -110,3 +111,4 @@ HonjinBunriService.start()
 HojuTempoService.start()
 -- 着いたサーバーの出撃はほかのサービスを使うので、最後に始める
 IdoService.start()
+BoshuService.start()
