@@ -1,0 +1,85 @@
+--!strict
+local Boshu = require("./Boshu")
+local Config = require("./Config")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+local AREAS: { Boshu.Area } = {
+	{ id = "A", x = 0, z = 0, hx = 5, hz = 5 },
+	{ id = "B", x = 20, z = 0, hx = 5, hz = 5 },
+}
+
+test("募集の旗は既定で無効（今の遊び方を変えない。#188）", function()
+	expect(Config.Boshu.Yukou).toBe(false)
+	expect(Config.Boshu.KiteiJogen >= 1 and Config.Boshu.KiteiJogen <= Config.Party.MaxMembers).toBe(true)
+end)
+
+test("募集を使うのは、旗が有効な、戦闘のサーバーでないサーバーだけ", function()
+	expect(Boshu.yukou(true, false)).toBe(true)
+	expect(Boshu.yukou(false, false)).toBe(false)
+	-- 戦闘のサーバーは旗が有効でも1サーバー1パーティーのまま（着いた人が自動でパーティーに入る。#187）
+	expect(Boshu.yukou(true, true)).toBe(false)
+	expect(Boshu.yukou(false, true)).toBe(false)
+end)
+
+test("エリアの中に入ったら、そのエリアにいる", function()
+	expect(Boshu.tsugi(AREAS, nil, 0, 0)).toBe("A")
+	expect(Boshu.tsugi(AREAS, nil, 5, -5)).toBe("A")
+	expect(Boshu.tsugi(AREAS, nil, 20, 3)).toBe("B")
+	expect(Boshu.tsugi(AREAS, nil, 10, 0)).toBe(nil)
+	expect(Boshu.tsugi(AREAS, nil, 0, 5.1)).toBe(nil)
+end)
+
+test("出るのは余白の外まで出てから（境界の上で出入りをくり返さない）", function()
+	local yohaku = Config.Boshu.DeruYohaku
+	expect(Boshu.tsugi(AREAS, "A", 5 + yohaku, 0)).toBe("A")
+	expect(Boshu.tsugi(AREAS, "A", 5 + yohaku + 0.1, 0)).toBe(nil)
+	-- 外から来た人は、余白の中ではまだ入らない
+	expect(Boshu.tsugi(AREAS, nil, 5 + yohaku, 0)).toBe(nil)
+end)
+
+test("今のエリアを出て隣のエリアに入っていたら、隣へ移る", function()
+	expect(Boshu.tsugi(AREAS, "A", 18, 0)).toBe("B")
+end)
+
+test("無くなったエリアにいた人は、今の位置で決め直す", function()
+	expect(Boshu.tsugi(AREAS, "C", 0, 0)).toBe("A")
+	expect(Boshu.tsugi(AREAS, "C", 10, 0)).toBe(nil)
+	expect(Boshu.tsugi({}, "A", 0, 0)).toBe(nil)
+end)
+
+test(
+	"仮のエリアは、出現位置の前に横一列に並び、出現位置を含まず、互いに重ならない",
+	function()
+		local kari = Config.Boshu.Kari
+		local areas = Boshu.kariAreas(100, 50, 0, -1)
+		expect(#areas).toBe(kari.Kazu)
+		for index, area in areas do
+			expect(area.id).toBe(`Kari{index}`)
+			expect(area.z).toBeNear(50 - kari.Kyori, 1e-9)
+			expect(Boshu.naka(area, 100, 50, Config.Boshu.DeruYohaku)).toBe(false)
+			expect(area.hx).toBe(kari.Hen / 2)
+		end
+		-- 真ん中のエリアは出現位置の正面
+		expect(areas[(kari.Kazu + 1) / 2].x).toBeNear(100, 1e-9)
+		for index = 2, #areas do
+			local aida = math.abs(areas[index].x - areas[index - 1].x)
+			expect(aida).toBeNear(kari.Aida, 1e-9)
+			-- 余白を足しても隣と重ならない
+			expect(aida > kari.Hen + Config.Boshu.DeruYohaku * 2).toBe(true)
+		end
+	end
+)
+
+test("仮のエリアは出現位置の向きに合わせて回る", function()
+	local kari = Config.Boshu.Kari
+	local areas = Boshu.kariAreas(0, 0, 1, 0)
+	for _, area in areas do
+		expect(area.x).toBeNear(kari.Kyori, 1e-9)
+	end
+end)
+
+test("札は人数と上限", function()
+	expect(Boshu.fuda(2, 4)).toBe("2/4")
+end)

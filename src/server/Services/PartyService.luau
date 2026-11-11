@@ -6,20 +6,33 @@
 -- プライベートサーバーでは、持ち主（game.PrivateServerOwnerId）がパーティーにいて待機中でなければ持ち主をリーダーにする。
 -- PrivateServerOwnerId が 0 のサーバー（公開サーバーと予約サーバー）には持ち主がいない。
 -- Studio ではプライベートサーバーを立てられないので、窓口の SetPrivateServerOwner で持ち主を上書きして確かめる
+--
+-- 募集（#188。Config の Boshu 節の旗、窓口の SetBoshu で上書き）が有効なロビーのサーバーでは、入室した人を主のパーティーに
+-- 入れない。人は組（ReplicatedStorage.Shared.PartyDaicho の台帳）に入り、組の人にはその組の PartyState を、どの組にもいない人には
+-- 空の PartyState（メンバーなし、ロビーのフェーズ）を、人ごとに送る。主のパーティーは空のままで、戦闘は始まらない。
+-- 戦闘のサーバー（SentoHantei）と、旗が無効のサーバーは、今までどおり主のパーティーだけを使う。
+-- パーティーと選択の状態を引く単位を範囲と呼ぶ（主のパーティーは MAIN、組は組の番号）
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local Party = require(ReplicatedStorage.Shared.Party)
+local PartyDaicho = require(ReplicatedStorage.Shared.PartyDaicho)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Title = require(ReplicatedStorage.Shared.Title)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoHantei = require(script.Parent.Parent.SentoHantei)
 
 local PartyService = {}
 
 local party = Party.new()
+-- 募集の組の台帳。募集が有効な間だけ組が入る
+local daicho = PartyDaicho.new()
+-- 窓口で上書きした募集の旗。nil なら Config のまま
+local boshuOverride: boolean? = nil
 local partyStateRemote: RemoteEvent
 local changed = Instance.new("BindableEvent")
 -- PartyState に載せる、ほかのサービスが持つ状態を、範囲ごとに返す関数
@@ -33,19 +46,36 @@ PartyService.changed = changed.Event
 -- 範囲（#188）。パーティーと選択の状態を引く単位。主のパーティー（1サーバー1パーティーの今までのパーティー）は MAIN
 PartyService.MAIN = 0
 
+-- このサーバーで募集（複数の組）を使っているか
+function PartyService.isBoshu(): boolean
+	return Boshu.yukou(if boshuOverride ~= nil then boshuOverride else Config.Boshu.Yukou, SentoHantei.isSento())
+end
+
 -- 範囲のパーティー。無い範囲なら nil
 local function partyOf(scope: number): Party.Party?
-	return if scope == PartyService.MAIN then party else nil
+	if scope == PartyService.MAIN then
+		return party
+	end
+	local kumi = PartyDaicho.get(daicho, scope)
+	return if kumi then kumi.party else nil
 end
 
 -- その人のいる範囲。どの範囲にもいなければ nil
 function PartyService.scopeOf(player: Player): number?
-	return if Party.get(party, player.UserId) then PartyService.MAIN else nil
+	if Party.get(party, player.UserId) then
+		return PartyService.MAIN
+	end
+	local kumi = PartyDaicho.kumiOf(daicho, player.UserId)
+	return if kumi then kumi.id else nil
 end
 
 -- 今ある範囲の一覧。主のパーティーはいつもある
 function PartyService.scopes(): { number }
-	return { PartyService.MAIN }
+	local result = { PartyService.MAIN }
+	for _, kumi in daicho.kumi do
+		table.insert(result, kumi.id)
+	end
+	return result
 end
 
 -- 範囲のフェーズ。無い範囲はロビー
@@ -117,16 +147,43 @@ end
 
 -- 出撃中に入ってロビーで待っているか
 function PartyService.isWaiting(player: Player): boolean
-	local member = Party.get(party, player.UserId)
+	local scope = PartyService.scopeOf(player)
+	local found = if scope then partyOf(scope) else nil
+	local member = if found then Party.get(found, player.UserId) else nil
 	return member ~= nil and member.waiting
 end
 
 -- 今の PartyState を送り直す。ほかのサービスが PartyState に載せる状態を変えたときに呼ぶ。
 -- scope を渡すとその範囲の人へ、省くと全員へ送る。PartyState を送る口はここだけ
 function PartyService.refresh(scope: number?)
-	if scope == nil or scope == PartyService.MAIN then
-		partyStateRemote:FireAllClients(stateOf(PartyService.MAIN))
+	if not PartyService.isBoshu() and #daicho.kumi == 0 then
+		-- 今までどおり、主のパーティーを全員へ
+		if scope == nil or scope == PartyService.MAIN then
+			partyStateRemote:FireAllClients(stateOf(PartyService.MAIN))
+		end
+		return
 	end
+	-- 人ごとに、その人のいる範囲の PartyState を送る。どの範囲にもいない人には空の PartyState を送る
+	-- （クライアントは最後に届いた値を持ち続けるので、組を抜けた人にも送る）
+	local states: { [number]: RemoteSchema.PartyState } = {}
+	for _, player in Players:GetPlayers() do
+		local mine = PartyService.scopeOf(player)
+		if scope == nil or mine == scope then
+			if mine == nil then
+				partyStateRemote:FireClient(player, Party.toState(Party.new(), nil))
+			else
+				local state = states[mine] or stateOf(mine)
+				states[mine] = state
+				partyStateRemote:FireClient(player, state)
+			end
+		end
+	end
+end
+
+-- 本人だけに、その人の今の PartyState を送る（募集のサーバーに入室した人）
+local function sendTo(player: Player)
+	local mine = PartyService.scopeOf(player)
+	partyStateRemote:FireClient(player, if mine ~= nil then stateOf(mine) else Party.toState(Party.new(), nil))
 end
 
 local function broadcast()
@@ -147,6 +204,13 @@ local function privateServerOwnerId(): number?
 end
 
 local function onPlayerAdded(player: Player)
+	-- Studio では最初に入った人の切符で戦闘のサーバーかが決まる。募集を使うかはその後に読む
+	SentoHantei.miru(player)
+	if PartyService.isBoshu() then
+		-- 募集のサーバーでは、組に入るまでどのパーティーにも入れない
+		sendTo(player)
+		return
+	end
 	if not Party.join(party, player.UserId, player.Name) then
 		player:Kick(`このサーバーは満員です（{Config.Party.MaxMembers}人まで）`)
 		return
@@ -155,9 +219,91 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
-	if Party.leave(party, player.UserId) then
+	local kumi = PartyDaicho.nukeru(daicho, player.UserId)
+	if Party.leave(party, player.UserId) or kumi then
 		broadcast()
 	end
+end
+
+-- 組の一覧（作った順）。募集を使っていなければ空
+function PartyService.kumiList(): { PartyDaicho.Kumi }
+	return table.clone(daicho.kumi)
+end
+
+-- その人のいる組。どの組にもいなければ nil
+function PartyService.kumiOf(player: Player): PartyDaicho.Kumi?
+	return PartyDaicho.kumiOf(daicho, player.UserId)
+end
+
+-- 組を作って、作った人をリーダーとして入れる。作れたら組の番号、作れなければ理由を返す
+function PartyService.tsukuruKumi(player: Player, jogen: number): (number?, string?)
+	if not PartyService.isBoshu() then
+		return nil, "BoshuMuko"
+	end
+	local kumi, riyu = PartyDaicho.tsukuru(daicho, player.UserId, player.Name, jogen)
+	if not kumi then
+		return nil, riyu
+	end
+	broadcast()
+	return kumi.id, nil
+end
+
+-- 今ある組に入る。入れなければ理由を返す
+function PartyService.sankaKumi(player: Player, kumiId: number): string?
+	if not PartyService.isBoshu() then
+		return "BoshuMuko"
+	end
+	local kumi, riyu = PartyDaicho.sanka(daicho, kumiId, player.UserId, player.Name)
+	if not kumi then
+		return riyu
+	end
+	broadcast()
+	return nil
+end
+
+-- 組を抜ける。抜けたら true。本人には空の PartyState を、残った人には組の PartyState を送る
+function PartyService.nukeruKumi(player: Player): boolean
+	local kumi = PartyDaicho.nukeru(daicho, player.UserId)
+	if not kumi then
+		return false
+	end
+	broadcast()
+	return true
+end
+
+-- リーダーが自分の組の人数の上限を変える。変えられなければ理由を返す
+function PartyService.setKumiJogen(player: Player, jogen: number): string?
+	local kumi, riyu = PartyDaicho.setJogen(daicho, player.UserId, jogen)
+	if not kumi then
+		return riyu
+	end
+	broadcast()
+	return nil
+end
+
+-- 募集の旗を上書きする（窓口。nil で Config に戻す）。切り替わったら、いる人を移す。
+-- 有効にしたら全員を主のパーティーから外し（組に入るまでどこにもいない）、無効にしたら組を解いて全員を主のパーティーへ入れる。
+-- 主のパーティーがロビーのフェーズのときだけ切り替えられる。切り替えられなければ false
+function PartyService.setBoshu(value: boolean?): boolean
+	local mae = PartyService.isBoshu()
+	if party.phase ~= "Lobby" then
+		return false
+	end
+	boshuOverride = value
+	local ato = PartyService.isBoshu()
+	if mae == ato then
+		return true
+	end
+	for _, player in Players:GetPlayers() do
+		if ato then
+			Party.leave(party, player.UserId)
+		else
+			PartyDaicho.nukeru(daicho, player.UserId)
+			Party.join(party, player.UserId, player.Name)
+		end
+	end
+	broadcast()
+	return true
 end
 
 -- 窓口の引数を持ち主の UserId にする。いるプレイヤーの名前を先に探し、いなければ整数を UserId として読む
@@ -202,6 +348,103 @@ local function registerDebugCommands()
 				privateServerOwnerId = game.PrivateServerOwnerId,
 			}
 			return HttpService:JSONEncode(dump)
+		end
+	)
+	DebugCommand.register(
+		"SetBoshu",
+		"<on|off|kitei>",
+		"募集（複数の組。#188）の旗を上書きする（kitei で Config.Boshu.Yukou に戻す）。有効にすると全員が主のパーティーから外れ、組に入るまでどこにもいない。無効にすると組を解いて全員が主のパーティーに入る。ロビーのフェーズだけ。戦闘のサーバーでは有効にならない",
+		function(value)
+			local hata: boolean? = nil
+			if value == "on" then
+				hata = true
+			elseif value == "off" then
+				hata = false
+			elseif value ~= "kitei" then
+				error(`on・off・kitei のどれかで指定する（{tostring(value)}）`, 0)
+			end
+			if not PartyService.setBoshu(hata) then
+				error("ロビーのフェーズでないので切り替えない", 0)
+			end
+			return `募集は {if PartyService.isBoshu() then "有効" else "無効"}`
+		end
+	)
+	DebugCommand.register(
+		"TsukuruKumi",
+		"<プレイヤー名> [人数の上限]",
+		"プレイヤーをリーダーにして組を作る（上限の既定は Config.Boshu.KiteiJogen）。募集が有効なサーバーだけ",
+		function(name, jogen)
+			local player = DebugCommand.findPlayer(name)
+			local limit = if jogen ~= nil
+				then DebugCommand.toNumber(jogen, "人数の上限")
+				else Config.Boshu.KiteiJogen
+			local kumiId, riyu = PartyService.tsukuruKumi(player, limit)
+			if not kumiId then
+				return `{player.Name} の組を作れなかった（{tostring(riyu)}）`
+			end
+			return `{player.Name} が組 {kumiId} を作った（上限 {limit}）`
+		end
+	)
+	DebugCommand.register(
+		"SankaKumi",
+		"<プレイヤー名> <組の番号>",
+		"プレイヤーを今ある組に入れる（番号は DumpKumi の id）",
+		function(name, kumiId)
+			local player = DebugCommand.findPlayer(name)
+			local riyu = PartyService.sankaKumi(player, DebugCommand.toNumber(kumiId, "組の番号"))
+			if riyu then
+				return `{player.Name} は組に入れなかった（{riyu}）`
+			end
+			return `{player.Name} が組 {tostring(kumiId)} に入った`
+		end
+	)
+	DebugCommand.register(
+		"NukeruKumi",
+		"<プレイヤー名>",
+		"プレイヤーを組から抜けさせる",
+		function(name)
+			local player = DebugCommand.findPlayer(name)
+			if not PartyService.nukeruKumi(player) then
+				return `{player.Name} はどの組にもいない`
+			end
+			return `{player.Name} が組を抜けた`
+		end
+	)
+	DebugCommand.register(
+		"SetKumiJogen",
+		"<プレイヤー名> <人数の上限>",
+		"リーダーの組の人数の上限を変える（1〜Config.Party.MaxMembers、今の人数より小さくはできない）",
+		function(name, jogen)
+			local player = DebugCommand.findPlayer(name)
+			local riyu = PartyService.setKumiJogen(player, DebugCommand.toNumber(jogen, "人数の上限"))
+			if riyu then
+				return `{player.Name} の組の上限を変えられなかった（{riyu}）`
+			end
+			return `{player.Name} の組の上限を {tostring(jogen)} にした`
+		end
+	)
+	DebugCommand.register(
+		"DumpKumi",
+		"",
+		"募集の様子を JSON で返す。boshu は募集を使っているか、sento は戦闘のサーバーか、kumi は組ごとの番号 id・上限 jogen・その組の PartyState（state）、nashi はどの範囲にもいない人、main は主のパーティーの人数",
+		function()
+			local kumiDump = {}
+			for _, kumi in daicho.kumi do
+				table.insert(kumiDump, { id = kumi.id, jogen = kumi.jogen, state = stateOf(kumi.id) })
+			end
+			local nashi = {}
+			for _, player in Players:GetPlayers() do
+				if PartyService.scopeOf(player) == nil then
+					table.insert(nashi, player.Name)
+				end
+			end
+			return HttpService:JSONEncode({
+				boshu = PartyService.isBoshu(),
+				sento = SentoHantei.isSento(),
+				kumi = kumiDump,
+				nashi = nashi,
+				main = #party.members,
+			})
 		end
 	)
 	DebugCommand.register(

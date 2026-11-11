@@ -3265,6 +3265,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.PlayerStore = Config.PlayerStore
 	-- 出撃と帰還でサーバーを移る経路（#187）
 	SNAPSHOT.Ido = Config.Ido
+	-- ロビーの募集（#188）
+	SNAPSHOT.Boshu = Config.Boshu
 	SNAPSHOT.MutoDoriMitame = Config.MutoDoriMitame
 	SNAPSHOT.KintonMitame = Config.KintonMitame
 	SNAPSHOT.Kamae = Config.Kamae

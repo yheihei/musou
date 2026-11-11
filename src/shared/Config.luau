@@ -72,6 +72,20 @@ export type IdoSection = {
 	ErabiMachi: number,
 }
 
+-- ロビーの募集（複数の組と募集エリア。Boshu、PartyService、BoshuService）
+export type BoshuSection = {
+	Yukou: boolean,
+	KiteiJogen: number,
+	Kankaku: number,
+	DeruYohaku: number,
+	Kari: {
+		Kazu: number,
+		Hen: number,
+		Kyori: number,
+		Aida: number,
+	},
+}
+
 -- 毒。酉花の奥義「毒手裏剣」で敵に付ける
 export type PoisonSection = {
 	Interval: number,
@@ -2232,6 +2246,7 @@ export type Config = {
 	Tokugi: TokugiSection,
 	PlayerStore: PlayerStoreSection,
 	Ido: IdoSection,
+	Boshu: BoshuSection,
 	Combo: ComboSection,
 	Bukishu: BukishuSection,
 	Ougi: OugiSection,
@@ -2505,6 +2520,22 @@ local Config: Config = {
 		TochakuKigen = 20, -- 着いたサーバーが、切符のメンバーの到着を待つ上限の秒。過ぎたら着いた人だけで出撃する
 		ErabiKigen = 40, -- 着いたサーバーが、選び直しと出撃をくり返す上限の秒（記録の読み込み待ち）。過ぎたらロビーの画面に任せる
 		ErabiMachi = 0.5, -- 選び直しをくり返す間隔の秒
+	},
+
+	-- ロビーの募集（#185 の分割案 1・2、#188）。ロビーのサーバーが複数の組（パーティー）を持ち、募集エリア（四角）に入った人を
+	-- そのエリアの組に入れる。組の出撃は予約サーバーへ送る（Ido 節）。計算は Boshu.luau と PartyDaicho.luau
+	Boshu = {
+		Yukou = false, -- 募集を使うか。false なら今までどおり、入室した人が1つのパーティーに入る（窓口の SetBoshu で試せる）
+		KiteiJogen = 4, -- 募集エリアに入って作る組の人数の上限（1〜Party 節の MaxMembers）
+		Kankaku = 0.25, -- 募集エリアへの出入りを見る間隔（秒）
+		DeruYohaku = 2, -- 募集エリアを出たとみなす、エリアの外側の余白（スタッド）。境界の上での出入りのくり返しを防ぐ
+		-- プレースに募集エリアの目印（Workspace.Lobby.Boshu）が無い間の、仮のエリア。ロビーの出現位置の前に横一列に並べる
+		Kari = {
+			Kazu = 3, -- 仮のエリアの数
+			Hen = 14, -- 一辺（スタッド）
+			Kyori = 26, -- ロビーの出現位置からエリアの列までの距離（スタッド）
+			Aida = 20, -- 隣のエリアとの中心の間隔（スタッド）
+		},
 	},
 
 	-- 通常攻撃のコンボ。1段ずつ順に出て、前の段のキャンセル受付が始まってから

@@ -8,8 +8,8 @@
 -- - 戦闘のサーバーでの「ロビーへ戻る」は、帰還の切符を持たせて公開サーバーへ送る。リトライは今までどおり同じサーバーの中
 -- - 移動が失敗したら、出撃も帰還も同じサーバーの中の今までの動きへ落とす（呼び出しの例外、TeleportInitFailed のやり直しを
 --   使い切ったとき、送ってから IdoKigen 秒たっても残っているとき）
--- - 戦闘のサーバーかどうかは、本番は予約サーバーの印で起動のときに決める。Studio のテストは PrivateServerId がいつも空なので、
---   最初に入った人が出撃の切符を持っているかで決める。本番の公開サーバーは切符を読まない（切符はクライアントが作り変えられる）
+-- - 戦闘のサーバーかどうかと、入った人の切符は SentoHantei が決めて読む（本番は予約サーバーの印、Studio は最初に入った人の
+--   出撃の切符。本番の公開サーバーは切符を読まない）
 -- - 戦闘のサーバーかどうかは workspace の Attribute（ShutsugekiIdo.SENTO_ATTRIBUTE）にも置く。切符からの出撃の進みも
 --   Attribute（TOCHAKU_ATTRIBUTE）に置き、クライアント（IdoClient）が覆いを外すのに使う
 -- - 複数人の移動、保存と読み込みの重なり、複数の組は扱わない（#185 の分割案）
@@ -17,13 +17,13 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoHantei = require(script.Parent.Parent.SentoHantei)
 local PartyService = require(script.Parent.PartyService)
 local SelectionService = require(script.Parent.SelectionService)
 local StageService = require(script.Parent.StageService)
@@ -54,10 +54,6 @@ type Tochaku = {
 	kyohi: string?,
 }
 
--- 戦闘のサーバーか
-local sento = false
--- Studio で、最初に入った人から戦闘のサーバーかを決めたか
-local kimatta = false
 -- 窓口で上書きした経路の旗。nil なら Config のまま
 local yukouOverride: boolean? = nil
 -- 窓口で上書きした出撃の送り先の PlaceId（失敗の確認用）。nil なら今の Place
@@ -73,14 +69,9 @@ local tochaku: Tochaku? = nil
 -- 入ったときに読んだ切符の種類（UserId から。確認用）
 local kippuShurui: { [number]: string } = {}
 
-local function setSento(value: boolean)
-	sento = value
-	workspace:SetAttribute(ShutsugekiIdo.SENTO_ATTRIBUTE, value)
-end
-
--- 戦闘のサーバーか
+-- 戦闘のサーバーか（決めるのは SentoHantei）
 function IdoService.isSento(): boolean
-	return sento
+	return SentoHantei.isSento()
 end
 
 local function yukou(): boolean
@@ -149,7 +140,7 @@ local function okuruShutsugeki(_player: Player, members: { Player }, stageId: st
 	if isIdoChu(members) then
 		return true
 	end
-	if not ShutsugekiIdo.okuruBeki(yukou(), sento, #members) then
+	if not ShutsugekiIdo.okuruBeki(yukou(), SentoHantei.isSento(), #members) then
 		return false
 	end
 	local list: { ShutsugekiIdo.Member } = {}
@@ -173,7 +164,7 @@ local function okuruKikan(_player: Player, members: { Player }, koko: () -> ()):
 	if isIdoChu(members) then
 		return true
 	end
-	if not sento or #members == 0 then
+	if not SentoHantei.isSento() or #members == 0 then
 		return false
 	end
 	local options = Instance.new("TeleportOptions")
@@ -282,28 +273,14 @@ local function runTochaku(current: Tochaku)
 	end
 end
 
--- 入った人の切符。同じ体験から来たときだけ読む
-local function kippuOf(player: Player): ShutsugekiIdo.Kippu?
-	local data = player:GetJoinData()
-	if data.SourceGameId ~= game.GameId then
-		return nil
-	end
-	return ShutsugekiIdo.yomu(data.TeleportData)
-end
-
 local function onPlayerAdded(player: Player)
-	local isStudio = RunService:IsStudio()
-	if not isStudio and not sento then
+	if not SentoHantei.yomuServer() then
 		-- 本番の公開サーバーは切符を読まない
 		return
 	end
-	local kippu = kippuOf(player)
+	local kippu = SentoHantei.miru(player)
 	kippuShurui[player.UserId] = if kippu then kippu.shurui else "Nashi"
-	if isStudio and not kimatta then
-		kimatta = true
-		setSento(ShutsugekiIdo.isSentoServer("", 0, true, kippu))
-	end
-	if sento and not tochaku and kippu and kippu.shurui == "Shutsugeki" then
+	if SentoHantei.isSento() and not tochaku and kippu and kippu.shurui == "Shutsugeki" then
 		local current: Tochaku = { kippu = kippu, hajime = os.clock(), jotai = "Machi", kyohi = nil }
 		tochaku = current
 		setJotai(current, "Machi")
@@ -374,7 +351,7 @@ local function registerDebugCommands()
 			local current = tochaku
 			return string.format(
 				"sento=%s yukou=%s keika=%.1f okutta=%d otoshita=%d riyu=%s idoChu=%d kippu=%s tochaku=%s phase=%s",
-				tostring(sento),
+				tostring(SentoHantei.isSento()),
 				tostring(yukou()),
 				workspace.DistributedGameTime,
 				okutta,
@@ -393,11 +370,6 @@ end
 
 function IdoService.start()
 	registerDebugCommands()
-	if not RunService:IsStudio() then
-		setSento(ShutsugekiIdo.isSentoServer(game.PrivateServerId, game.PrivateServerOwnerId, false, nil))
-	else
-		setSento(false)
-	end
 	StageService.setShutsugekiOkuri(okuruShutsugeki)
 	StageService.setKikanOkuri(okuruKikan)
 	TeleportService.TeleportInitFailed:Connect(onTeleportInitFailed)
