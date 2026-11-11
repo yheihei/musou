@@ -3263,6 +3263,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.KameraYure = Config.KameraYure
 	-- 記録の保存のやり直しと、閉じるときの上限（#150）
 	SNAPSHOT.PlayerStore = Config.PlayerStore
+	-- 出撃と帰還でサーバーを移る経路（#187）
+	SNAPSHOT.Ido = Config.Ido
 	SNAPSHOT.MutoDoriMitame = Config.MutoDoriMitame
 	SNAPSHOT.KintonMitame = Config.KintonMitame
 	SNAPSHOT.Kamae = Config.Kamae

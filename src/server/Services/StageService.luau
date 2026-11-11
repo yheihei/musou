@@ -457,10 +457,33 @@ local function checkDeadline()
 	end
 end
 
+-- 出撃を別のサーバーへ送る受け持ち（IdoService が渡す。#187）。送ったら true を返し、このサーバーでは出撃しない。
+-- koko は、送れなかったときにこのサーバーの中で出撃し直す関数
+type ShutsugekiOkuri = (player: Player, members: { Player }, stageId: string, koko: () -> ()) -> boolean
+-- リザルトからの帰還を別のサーバーへ送る受け持ち。送ったら true を返し、このサーバーのロビーへは戻さない
+type KikanOkuri = (player: Player, members: { Player }, koko: () -> ()) -> boolean
+local shutsugekiOkuri: ShutsugekiOkuri? = nil
+local kikanOkuri: KikanOkuri? = nil
+
+function StageService.setShutsugekiOkuri(okuri: ShutsugekiOkuri)
+	shutsugekiOkuri = okuri
+end
+
+function StageService.setKikanOkuri(okuri: KikanOkuri)
+	kikanOkuri = okuri
+end
+
 -- 出撃する。受け付けたら nil、受け付けなければ拒否の理由を返す。
 -- stageOverride を渡すと、選択を問わずそのステージへ出撃する（窓口の確認用）。ロビーのフェーズだけは確かめる。
--- startScene を渡すと、ステージの定義の代わりにそのシーンを開始のイベントシーンとして流す（窓口の確認用）
-function StageService.shutsugeki(player: Player, stageOverride: string?, startScene: string?): SelectionRules.Reject?
+-- startScene を渡すと、ステージの定義の代わりにそのシーンを開始のイベントシーンとして流す（窓口の確認用）。
+-- 選択からの出撃は、別のサーバーへ送る受け持ちがあれば先に任せる（受け付けたものとして nil を返す）。koko が true なら
+-- 任せずにこのサーバーの中で出撃する（着いたサーバーの出撃と、送れなかったときのやり直し）
+function StageService.shutsugeki(
+	player: Player,
+	stageOverride: string?,
+	startScene: string?,
+	koko: boolean?
+): SelectionRules.Reject?
 	local members = PartyService.getActivePlayers()
 	local stageId = stageOverride or SelectionService.getStage()
 	if stageOverride then
@@ -494,6 +517,18 @@ function StageService.shutsugeki(player: Player, stageOverride: string?, startSc
 			`StageService: 区画 {stage.kukaku} に拠点の目印が無いので、{stage.id} への出撃を断った（伊賀第1ステージの仮版は tools/place/iga1_kari.luau で置く）`
 		)
 		return "StageNotReady"
+	end
+	if not stageOverride and not koko and shutsugekiOkuri then
+		local okuru = shutsugekiOkuri
+		local okutta = okuru(player, members, stage.id, function()
+			local reason = StageService.shutsugeki(player, nil, nil, true)
+			if reason then
+				rejectedRemote:FireClient(player, reason)
+			end
+		end)
+		if okutta then
+			return nil
+		end
 	end
 	-- 開始の会話の流し方（#87）は出撃したときに、窓口の上書きとステージの既定から決める。窓口で開始のイベントシーンを指定した
 	-- 出撃は、そのシーンを流す
@@ -668,10 +703,21 @@ function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason
 end
 
 -- リザルトからロビーへ戻る。リーダーがリザルトのフェーズで送ったときだけ受け付け、ストーリー以外の選択を外して全員をロビーへ戻す。
--- 奥義ゲージは入室したときと同じに戻す（大きい画面はロビーでも左下の枠を出すので、前の戦闘の本数が残って見えた。#144）
-function StageService.returnToLobby(player: Player): boolean
+-- 奥義ゲージは入室したときと同じに戻す（大きい画面はロビーでも左下の枠を出すので、前の戦闘の本数が残って見えた。#144）。
+-- 帰還を別のサーバーへ送る受け持ちがあれば先に任せる（戦闘のサーバーからの帰還。#187）。koko が true なら任せずに
+-- このサーバーのロビーへ戻す（送れなかったときのやり直し）
+function StageService.returnToLobby(player: Player, koko: boolean?): boolean
 	if phase ~= "Result" or PartyService.getLeader() ~= player then
 		return false
+	end
+	if not koko and kikanOkuri then
+		local okuru = kikanOkuri
+		local okutta = okuru(player, StageService.getMembers(), function()
+			StageService.returnToLobby(player, true)
+		end)
+		if okutta then
+			return true
+		end
 	end
 	local members = StageService.getMembers()
 	session = nil
@@ -757,6 +803,9 @@ local function registerDebugCommands()
 			local reason = StageService.shutsugeki(player, stageId)
 			if reason then
 				return `{player.Name} の出撃を拒否した（{reason}）`
+			end
+			if stageId == nil and session == nil and phase == "Lobby" then
+				return `{player.Name} の出撃を受け付け、別のサーバーへ送っている（DumpIdo で読む。#187）`
 			end
 			local names = {}
 			for _, member in StageService.getMembers() do

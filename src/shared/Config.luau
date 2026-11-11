@@ -61,6 +61,17 @@ export type PlayerStoreSection = {
 	RirekiKensu: number,
 }
 
+-- 出撃と帰還でサーバーを移る経路（ShutsugekiIdo、IdoService）
+export type IdoSection = {
+	Yukou: boolean,
+	Yarinaoshi: number,
+	YarinaoshiMachi: number,
+	IdoKigen: number,
+	TochakuKigen: number,
+	ErabiKigen: number,
+	ErabiMachi: number,
+}
+
 -- 毒。酉花の奥義「毒手裏剣」で敵に付ける
 export type PoisonSection = {
 	Interval: number,
@@ -2220,6 +2231,7 @@ export type Config = {
 	Stats: StatsSection,
 	Tokugi: TokugiSection,
 	PlayerStore: PlayerStoreSection,
+	Ido: IdoSection,
 	Combo: ComboSection,
 	Bukishu: BukishuSection,
 	Ougi: OugiSection,
@@ -2481,6 +2493,18 @@ local Config: Config = {
 		KakinaoshiMachi = 30, -- 変更を書けなかったときに、書き直すまでの秒。在室中も退室後も、サーバーがある間くり返す
 		TojiruMachi = 25, -- サーバーを閉じるときに保存を待つ上限の秒（Roblox は BindToClose を 30 秒で打ち切る）
 		RirekiKensu = 8, -- 同じ変更を一度だけ当てるために保存データに残す、最近書いた入室の数（HozonRireki）
+	},
+
+	-- 出撃と帰還でサーバーを移る経路（#185 の案2、#187）。出撃する組を同じ Place の予約サーバーへ送り、結果の後に公開サーバーへ帰す。
+	-- 計算は ShutsugekiIdo.luau、送る・読むのは IdoService
+	Ido = {
+		Yukou = false, -- 経路を使うか。false なら今までどおり同じサーバーの中で戦う（窓口の SetYoyakuIdo で試せる）
+		Yarinaoshi = 2, -- 移動の初期化に失敗したとき（TeleportInitFailed）にやり直す回数。使い切ったら同じサーバーの中の動きへ落とす
+		YarinaoshiMachi = 1, -- やり直すまでの秒
+		IdoKigen = 30, -- 送ってからこの秒が過ぎてもサーバーに残っていたら、同じサーバーの中の動きへ落とす
+		TochakuKigen = 20, -- 着いたサーバーが、切符のメンバーの到着を待つ上限の秒。過ぎたら着いた人だけで出撃する
+		ErabiKigen = 40, -- 着いたサーバーが、選び直しと出撃をくり返す上限の秒（記録の読み込み待ち）。過ぎたらロビーの画面に任せる
+		ErabiMachi = 0.5, -- 選び直しをくり返す間隔の秒
 	},
 
 	-- 通常攻撃のコンボ。1段ずつ順に出て、前の段のキャンセル受付が始まってから

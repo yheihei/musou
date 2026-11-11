@@ -1,0 +1,190 @@
+--!strict
+-- 出撃と帰還でサーバーを移るときの計算（#185 の案2、#187）。
+-- ロビーのサーバーは、出撃する組を同じ Place の予約サーバーへ送る。送るときに「切符」を TeleportData に載せ、
+-- 着いたサーバーが切符を読んで戦闘を始める。結果の後は、帰還の切符を持たせて公開サーバーへ帰す。
+--
+-- - 切符はクライアントから見え、作り変えられる。ここでは形だけを確かめる。中身（開放済みのステージ、選べるキャラクターと秘計）は
+--   着いたサーバーが今の選択の決まり（SelectionRules）を通して確かめ直す
+-- - 戦闘のサーバーかどうかは、本番は予約サーバーの印（PrivateServerId があり、持ち主がいない）で決める。
+--   Studio のテストでは PrivateServerId がいつも空なので、出撃の切符を持って着いたかで決める（帰還の切符では決めない）
+-- - Roblox の API は使わない。送る・読むのは src/server/Services/IdoService
+
+local Config = require("./Config")
+local Hikei = require("./Hikei")
+local RemoteSchema = require("./RemoteSchema")
+
+-- 切符の形の版。形を変えたら上げる（古い版の切符は読まない）
+local VERSION = 1
+
+export type Shurui = "Shutsugeki" | "Kikan"
+
+export type Member = {
+	-- UserId
+	id: number,
+	-- 選んだキャラクター。選んでいなければ nil
+	chara: string?,
+	-- 選んだ順の秘計
+	hikei: { string },
+}
+
+export type Kippu = {
+	v: number,
+	shurui: Shurui,
+	-- ここから下は出撃の切符だけ
+	stage: string?,
+	members: { Member }?,
+}
+
+-- 着いたサーバーで、切符のメンバーを待つか
+export type Tochaku =
+	"Matsu" -- まだ着いていない人がいる
+	| "Hajimeru" -- 着いた人で出撃する
+	| "Akirameru" -- 期限までに誰も着かなかった
+
+local ShutsugekiIdo = {}
+
+ShutsugekiIdo.VERSION = VERSION
+-- 戦闘のサーバーかを置く workspace の Attribute（boolean。IdoService が置く）
+ShutsugekiIdo.SENTO_ATTRIBUTE = "SentoServer"
+
+-- 出撃の切符を作る。members は出撃する順
+function ShutsugekiIdo.shutsugekiKippu(stageId: string, members: { Member }): Kippu
+	local list: { Member } = {}
+	for _, member in members do
+		table.insert(list, { id = member.id, chara = member.chara, hikei = table.clone(member.hikei) })
+	end
+	return { v = VERSION, shurui = "Shutsugeki", stage = stageId, members = list }
+end
+
+-- 帰還の切符を作る
+function ShutsugekiIdo.kikanKippu(): Kippu
+	return { v = VERSION, shurui = "Kikan" }
+end
+
+local function isUserId(value: unknown): boolean
+	return type(value) == "number" and value == value and value % 1 == 0 and math.abs(value) < 2 ^ 53 and value ~= 0
+end
+
+-- 1 から count までの整数だけを添字に持つ配列か（穴や文字列の添字が無い）
+local function isArray(value: unknown, max: number): boolean
+	if type(value) ~= "table" then
+		return false
+	end
+	local count = 0
+	for key in value :: { [unknown]: unknown } do
+		if type(key) ~= "number" or key % 1 ~= 0 or key < 1 then
+			return false
+		end
+		count += 1
+	end
+	return count <= max and count == #(value :: { unknown })
+end
+
+local function readMember(value: unknown): Member?
+	if type(value) ~= "table" then
+		return nil
+	end
+	local raw = value :: { [string]: unknown }
+	if not isUserId(raw.id) then
+		return nil
+	end
+	if raw.chara ~= nil and not RemoteSchema.isId(raw.chara) then
+		return nil
+	end
+	if not isArray(raw.hikei, Hikei.MOCHIKOMI_MAX) then
+		return nil
+	end
+	local hikei: { string } = {}
+	for _, id in raw.hikei :: { unknown } do
+		if not RemoteSchema.isId(id) or table.find(hikei, id :: string) then
+			return nil
+		end
+		table.insert(hikei, id :: string)
+	end
+	return { id = raw.id :: number, chara = raw.chara :: string?, hikei = hikei }
+end
+
+-- TeleportData から切符を読む。形が正しくなければ nil（切符なしとして扱う）。読んだ値は写しで返す
+function ShutsugekiIdo.yomu(data: unknown): Kippu?
+	if type(data) ~= "table" then
+		return nil
+	end
+	local raw = data :: { [string]: unknown }
+	if raw.v ~= VERSION then
+		return nil
+	end
+	if raw.shurui == "Kikan" then
+		return ShutsugekiIdo.kikanKippu()
+	end
+	if raw.shurui ~= "Shutsugeki" or not RemoteSchema.isId(raw.stage) then
+		return nil
+	end
+	if not isArray(raw.members, Config.Party.MaxMembers) or #(raw.members :: { unknown }) == 0 then
+		return nil
+	end
+	local members: { Member } = {}
+	local seen: { [number]: boolean } = {}
+	for _, value in raw.members :: { unknown } do
+		local member = readMember(value)
+		if not member or seen[member.id] then
+			return nil
+		end
+		seen[member.id] = true
+		table.insert(members, member)
+	end
+	return { v = VERSION, shurui = "Shutsugeki", stage = raw.stage :: string, members = members }
+end
+
+-- 切符の中の、その人の分。無ければ nil
+function ShutsugekiIdo.memberOf(kippu: Kippu, userId: number): Member?
+	for _, member in kippu.members or {} do
+		if member.id == userId then
+			return member
+		end
+	end
+	return nil
+end
+
+-- 戦闘のサーバーか。本番は予約サーバーの印で決め、切符は見ない。Studio は出撃の切符を持って着いたかで決める
+function ShutsugekiIdo.isSentoServer(
+	privateServerId: string,
+	privateServerOwnerId: number,
+	isStudio: boolean,
+	kippu: Kippu?
+): boolean
+	if isStudio then
+		return kippu ~= nil and kippu.shurui == "Shutsugeki"
+	end
+	return privateServerId ~= "" and privateServerOwnerId == 0
+end
+
+-- 出撃を予約サーバーへ送るか。yukou は経路の旗。戦闘のサーバーからは送らない（リトライからの出撃は同じサーバーで始める）。
+-- 送るのは1人の出撃だけ（複数人の移動は #185 の分割案 6）
+function ShutsugekiIdo.okuruBeki(yukou: boolean, sento: boolean, ninzu: number): boolean
+	return yukou and not sento and ninzu == 1
+end
+
+-- 着いたサーバーで、切符のメンバーのうち着いた人数と、最初の人が着いてからの秒から、待つか始めるかを決める。
+-- 全員が着いたら始める。期限（Config.Ido.TochakuKigen）が来たら、着いた人だけで始める
+function ShutsugekiIdo.tochaku(yotei: number, tsuita: number, keika: number): Tochaku
+	if tsuita >= yotei and tsuita > 0 then
+		return "Hajimeru"
+	end
+	if keika < Config.Ido.TochakuKigen then
+		return "Matsu"
+	end
+	return if tsuita > 0 then "Hajimeru" else "Akirameru"
+end
+
+-- 着いたサーバーで選び直しと出撃を断られたとき、もう一度試すか。keika は最初の人が着いてからの秒。
+-- 記録の読み込みが済むまでは断られるので、期限（Config.Ido.ErabiKigen）までくり返す
+function ShutsugekiIdo.erabinaosu(keika: number): boolean
+	return keika < Config.Ido.ErabiKigen
+end
+
+-- 移動の初期化に失敗した（TeleportInitFailed）とき、もう一度送るか。kaisu はこれまでにやり直した回数
+function ShutsugekiIdo.yarinaosu(kaisu: number): boolean
+	return kaisu < Config.Ido.Yarinaoshi
+end
+
+return ShutsugekiIdo
