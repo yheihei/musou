@@ -30,6 +30,9 @@
 --   （TaihiSerifu.ireru）。順番が来たら会話の枠には出さず、MokuhyoKanri.teiji に渡して（文字は知らせの並び、音、ミニマップの
 --   丸い強調）、待たずに次の台詞へ進む。戦闘のフェーズを離れたら、待っている目標もほかの台詞と一緒に捨てる。
 --   確認用に、最後に出した目標の ID を ScreenGui の Attribute の SaigoMokuhyoId に書く
+-- - 今の状態と矛盾する、まだ出していない台詞（前提にする将が最終離脱した・拠点の危機が解けた。#184 の PM判断 2026-11-13。
+--   判断は ReplicatedStorage.Shared.SerifuMujun、状態は workspace の Attribute）は、戦闘のフェーズの間、届いたときと順番が
+--   来たときに出さずに外す（物語の行でも。出している1本は切らない）。外した数は SeiriKazu に足す
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）。話者の名前は会話窓と同じ色
 -- - 顔は会話窓と同じ顔グラフィックの登録表から引く。登録の無い話者は顔を出さず、本文を左へ広げる
@@ -44,6 +47,7 @@ local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
+local SerifuMujun = require(ReplicatedStorage.Shared.SerifuMujun)
 local TaihiSerifu = require(ReplicatedStorage.Shared.TaihiSerifu)
 local KaiwaMado = require(script.Parent.Parent.KaiwaMado)
 local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
@@ -98,9 +102,23 @@ function SerifuController.start()
 		end
 	end
 
+	-- 今の状態と矛盾する台詞か（戦闘のフェーズの間だけ見る。ほかのフェーズで届いた窓口の台詞はふだんどおり出す）
+	local function mujun(line: Line): boolean
+		if phase ~= "Battle" then
+			return false
+		end
+		local jotai = SerifuMujun.jotaiOf(
+			workspace:GetAttribute(Mokuhyo.OWARI_ATTRIBUTE),
+			workspace:GetAttribute(SerifuMujun.TOKETA_ATTRIBUTE)
+		)
+		return SerifuMujun.riyuOf(line.id, line.speaker, jotai) ~= nil
+	end
+
 	-- 順番待ちの台詞を順に出す。generation は始めたときの順番待ちの番号
 	local function showAll(generation: number)
 		while true do
+			-- 待っている間に今の状態と矛盾した台詞を、出さずに外す
+			addSeiri(TaihiSerifu.harau(queue, mujun))
 			local line, kireta = TaihiSerifu.tsugi(queue, generation, os.clock())
 			addSeiri(kireta)
 			if not line then
@@ -187,6 +205,12 @@ function SerifuController.start()
 			text = text,
 			at = os.clock(),
 		}
+		-- 今の状態と矛盾する台詞は入れず、待っている矛盾した台詞も外す
+		if mujun(line) then
+			addSeiri(1)
+			return
+		end
+		addSeiri(TaihiSerifu.harau(queue, mujun))
 		local generation, removed = TaihiSerifu.ireru(queue, line)
 		addSeiri(removed)
 		if generation then

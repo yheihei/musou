@@ -1833,6 +1833,7 @@ export type MokuhyoSection = {
 export type SenkyoSerifuSection = {
 	CheckInterval: number,
 	SekkinRange: number,
+	SekkinTokeTime: number,
 	HanbunRate: number,
 	OshiMargin: number,
 	SoguuKyori: number,
@@ -2097,6 +2098,7 @@ export type SumiobiHikei = {
 	SetsumeiY: number,
 	SetsumeiSize: number,
 	SetsumeiHaba: number,
+	SetsumeiShita: number,
 	ObiIn: number,
 	KaoAt: number,
 	KaoFade: number,
@@ -7615,6 +7617,9 @@ local Config: Config = {
 	SenkyoSerifu = {
 		CheckInterval = 1, -- 部隊の接近・交戦の押され方・残り時間・兵力を見回る間隔（秒）
 		SekkinRange = 80, -- 相手の部隊が拠点に近づいたとみなす、拠点の中心からの水平の距離（スタッド）
+		-- 出した接近の台詞の危機が解けたとみなす、接近が続けて成り立たない秒数（待っている古い危機の行を捨てる。SerifuMujun.luau。
+		-- #184 の PM判断 2026-11-13。仮の値。境目の行き来で捨てないよう、見回りの間隔 CheckInterval より長く）
+		SekkinTokeTime = 3,
 		HanbunRate = 0.5, -- 拠点の耐久と上忍・首領の体力が「半分を切った」とみなす、上限に対する割合
 		OshiMargin = 5, -- 交戦で押されているとみなす、交戦を始めてからの交戦の損害の相手との差（兵数）
 		-- 出撃メンバーが将の個体に遭遇したとみなす水平の距離（スタッド。#184 の PM判断（4）。仮の値）。個体が出る距離
@@ -8038,6 +8043,10 @@ local Config: Config = {
 			SetsumeiY = 154, -- 説明の上端と文字
 			SetsumeiSize = 17,
 			SetsumeiHaba = 0.93, -- 説明を入れる右端（帯の長さに対する割合）
+			-- 説明が読める下限の大きさでも1行に入らない狭い画面（タッチの配置で、帯の右に操作ボタンが来て帯が短くなる画面。#144 の
+			-- PM判断 2026-11-12）は、説明を折り返し、帯を下へ伸ばす。折り返した説明の下端から帯の下端までにあける高さ（下の金の線に
+			-- 文字を掛けない）。1行に入る画面の帯は変えない
+			SetsumeiShita = 10,
 			ObiIn = 0.12, -- 帯が左から伸びきるまで
 			KaoAt = 0.08, -- 顔が現れ始める時刻と、濃くなるまでの秒数、左から寄せる秒数と距離
 			KaoFade = 0.1,

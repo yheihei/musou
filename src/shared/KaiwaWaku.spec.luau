@@ -580,6 +580,61 @@ describe("KaiwaWaku.kihonOf（スマホの右上）", function()
 	)
 
 	test(
+		"トップバーの空きの高さ（0〜100）と横の範囲がどの値でも、右上の枠は空きの中からミニマップの上までに収まり、収まらなければ戦況の帯の下へ逃がす（58 の決め打ちにしない。#125 の PM判断 2026-11-12）",
+		function()
+			local failures = {}
+			local kazu = { Ue = 0, Yoko = 0, Moto = 0 }
+			for _, size in SUMAHO do
+				for bar = 0, 100, 2 do
+					-- 使ってよい横の範囲（左は Roblox のボタンの右、右は画面の右端か、それより狭い端末）
+					for _, yoko in { { 0, size[1] }, { 120, size[1] }, { 0, size[1] - 60 }, { 0, size[1] - 200 } } do
+						local sumaho = sumahoOf(size[1], size[2], bar, false)
+						local input = sumaho.input
+						input.topbar = { height = bar, left = yoko[1], right = yoko[2] }
+						local waku = KaiwaWaku.kihonOf(input)
+						local basho = waku.basho or "Moto"
+						kazu[basho] += 1
+						local label = `{size[1]}x{size[2]} 帯{bar} 横{yoko[1]}〜{yoko[2]} {basho}`
+						if basho == "Moto" then
+							continue
+						end
+						local rect = sumahoRectOf(waku)
+						if basho == "Ue" then
+							-- 画面の上端（空きの上端）より上へ出ず、使ってよい横の範囲の中で、下端はミニマップの上
+							if rect.y < -bar or rect.x < yoko[1] or rect.x + rect.width > yoko[2] + 1e-6 then
+								table.insert(failures, `{label}: トップバーの空きの外`)
+							end
+							if rect.y + rect.height > input.minimap.y - P.Aida + 1e-6 then
+								table.insert(failures, `{label}: ミニマップに届く`)
+							end
+						elseif rect.y < P.Aida then
+							-- 戦況の帯の下の枠は、安全な範囲の中（トップバーの空きを使わない）
+							table.insert(failures, `{label}: 安全な範囲の外`)
+						end
+						for _, name in { "Jokyo", "Minimap" } do
+							if TouchLayout.overlaps(rect, sumaho.buhin[name]) then
+								table.insert(failures, `{label}: {name} に掛かる`)
+							end
+						end
+						if rect.width < P.SumahoHabaMin or rect.x < 0 or rect.x + rect.width > size[1] + 1e-6 then
+							table.insert(failures, `{label}: 幅`)
+						end
+					end
+				end
+			end
+			expect(failures).toEqual({})
+			-- 空きが足りる値では右上、足りない値では戦況の帯の下になっている（両方を調べている）
+			truthy(kazu.Ue > 0 and kazu.Yoko > 0)
+			-- 右上に置ける空きの高さの下限は、667×317 で 49、740×302 で 51、844×332 で 47、932×372 で 42。それより低いと
+			-- 下端がミニマップに届くので戦況の帯の下
+			for _, c in { { 667, 317, 49 }, { 740, 302, 51 }, { 844, 332, 47 }, { 932, 372, 42 } } do
+				equal(KaiwaWaku.kihonOf(sumahoOf(c[1], c[2], c[3], false).input).basho, "Ue")
+				equal(KaiwaWaku.kihonOf(sumahoOf(c[1], c[2], c[3] - 1, false).input).basho, "Yoko")
+			end
+		end
+	)
+
+	test(
 		"スマホのどの大きさでも、小さい枠は戦況の帯・ミニマップ・スキップに掛からず、画面の中に収まる",
 		function()
 			local failures = {}

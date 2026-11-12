@@ -23,7 +23,8 @@
 --   部分の先頭の文字がある部分から続ける（最初へ戻さない）。dasu と kesu で世代（sedai）が進み、前の文の送りは枠に触らない
 -- - 確かめる用に、枠（Panel）の Attribute に Moji（本文の文字の大きさ）・Kao（顔の一辺。出していなければ 0）・Gyo（本文の高さ）・
 --   Shita（左上の部品の下へ回したか）・Namae（名前の文字の大きさ）・NamaeOri（名前を2行に折り返したか）・Basho（置き場所。Moto・
---   Ue・Yoko）・Bubun（分けた数）・Ban（出している部分の番号）を書く
+--   Ue・Yoko）・Bubun（分けた数）・Ban（出している部分の番号）・Topbar（Roblox のトップバーの実際の高さ・使ってよい横の左端と右端。
+--   Vector3）を書く
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -175,7 +176,13 @@ local function inputOf(sukippu: boolean): KaiwaWaku.Input
 			yokeru = if fuda then { scaled(fuda, s) } else nil,
 		}
 	end
-	local size = Ui.realSafeAreaSize()
+	-- 勝利の会話の間（決着のフェーズ）はタッチの配置を出していないので、スマホでタッチで遊んでいる人（右上にスキップのボタン）
+	-- には、ここでスマホの小さい枠にする。スマホかはフェーズで変わらない（Ui.isSumaho）。このときの画面の大きさは、スキップの
+	-- ボタン（SkipController と上の migiue）と同じ Ui.safeAreaSize にそろえる（#125。前はここだけ実際の窓の大きさで、窓口の
+	-- SetScreenSize の間はスキップのボタンと違う大きさで枠を決めた。Studio の 1179×761 の窓で、844×332 の 287×76 でなく
+	-- 400×106 になった原因。仮の大きさが無ければ同じ値）
+	local sumahoSukippu = migiue ~= nil and Ui.isSumaho()
+	local size = if sumahoSukippu then Ui.safeAreaSize() else Ui.realSafeAreaSize()
 	local screens = TouchLayout.pcScreensOf(size.X, size.Y, hikeiCount, Ui.topbar())
 	return {
 		width = size.X,
@@ -185,10 +192,9 @@ local function inputOf(sukippu: boolean): KaiwaWaku.Input
 		hidariue = nil,
 		migiue = migiue,
 		hashi = HudKankaku.Hashi,
-		-- 勝利の会話の間（決着のフェーズ）はタッチの配置を出していないので、スマホでタッチで遊んでいる人（右上にスキップのボタン）
-		-- には、ここでスマホの小さい枠にする（戦況の帯の下・スキップの左。右上はスキップのボタンがあるので使わない）。
+		-- スマホの小さい枠は、戦況の帯の下・スキップの左（右上はスキップのボタンがあるので使わない）。
 		-- スマホにゲームパッドをつないだ間はスキップのボタンを出さないので、今までの置き方
-		sumaho = migiue ~= nil and Ui.isSumaho(),
+		sumaho = sumahoSukippu,
 	}
 end
 
@@ -268,6 +274,9 @@ local function oku(mado: Mado, ima: Ima, moji0: number)
 	mado.panel:SetAttribute("Namae", waku.namae)
 	mado.panel:SetAttribute("NamaeOri", waku.namaeOri)
 	mado.panel:SetAttribute("Basho", waku.basho or "Moto")
+	-- 右上（Ue）に置くかを決めた、Roblox のトップバーの実際の値（高さ・使ってよい横の範囲）。実機で枠が切れないかを確かめる用
+	local bar = Ui.topbar()
+	mado.panel:SetAttribute("Topbar", Vector3.new(bar.height, bar.left, bar.right))
 	mado.panel.Visible = true
 	mado.rect = KaiwaWaku.rectOf(waku, takasa)
 	local index = table.find(dashiteiru, mado)

@@ -34,7 +34,9 @@
 --   一時退避の台詞は今までどおりその場で送る
 -- - Sekkin・Oshi・Nokori・Heiryoku は、CheckInterval 秒ごとに戦場を見回って拾う
 --   - Sekkin は、まだ出していない接近の台詞があるときだけ、拠点ごとに、相手の軍の部隊（潜んでいる伏兵部隊を除く）が
---     中心から SekkinRange 以内にいれば拾う
+--     中心から SekkinRange 以内にいれば拾う。出した接近の台詞は、同じ条件が SekkinTokeTime 秒続けて成り立たなくなったら
+--     危機が解けたとして workspace の Attribute（SerifuMujun.TOKETA_ATTRIBUTE）に書く（クライアントが、待っている古い危機の
+--     行を出さずに捨てる。#184 の PM判断 2026-11-13。出撃の始まりで消す）
 --   - Oshi は、まだ出していない台詞があるときだけ、上忍が率いる交戦中の部隊ごとに、交戦を始めてからの交戦の損害を
 --     相手の部隊と比べて拾う
 --   - Nokori は残り時間（workspace の BattleDeadline）、Heiryoku は兵力（SaishutsugekiService）の、前に見たときからの変化
@@ -67,6 +69,7 @@ local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local SenkyoSerifu = require(ReplicatedStorage.Shared.SenkyoSerifu)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
+local SerifuMujun = require(ReplicatedStorage.Shared.SerifuMujun)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local TaihiSerifu = require(ReplicatedStorage.Shared.TaihiSerifu)
 local Uchitori = require(ReplicatedStorage.Shared.Uchitori)
@@ -106,6 +109,9 @@ local lastRemaining: number? = nil
 local lastHeiryoku: number? = nil
 -- 倒れた上忍本人の台詞の記憶（1回の出撃の間）と、最近出した台詞（窓口用。新しいものを残す）
 local taihi: TaihiSerifu.State = TaihiSerifu.new()
+-- 出した危機の行（接近）の見回りの記録。解けた行は workspace の Attribute（SerifuMujun.TOKETA_ATTRIBUTE）に書き、クライアントが
+-- 待っている古い危機の行を捨てる（#184 の PM判断 2026-11-13）
+local kiki: SerifuMujun.KikiState = SerifuMujun.newKiki()
 local taihiKiroku: { { at: number, jonin: string, mae: string, ima: string, id: string } } = {}
 local TAIHI_KIROKU_MAX = 20
 local taihiRandom = Random.new()
@@ -379,6 +385,8 @@ local function begin()
 	lastRemaining = remainingTime()
 	lastHeiryoku = SaishutsugekiService.getHeiryoku()
 	taihi = TaihiSerifu.new()
+	kiki = SerifuMujun.newKiki()
+	workspace:SetAttribute(SerifuMujun.TOKETA_ATTRIBUTE, nil)
 	table.clear(taihiKiroku)
 	table.clear(habukuJonin)
 	table.clear(habuitaKiroku)
@@ -546,10 +554,17 @@ function SenkyoSerifuService.uchitoriKakutei(
 	end
 end
 
--- 相手の軍の部隊が拠点に近づいたかを見回る
+-- 相手の軍の部隊が拠点に近づいたかを見回る。まだ出していない接近の台詞があれば出し、出した接近の台詞は危機が解けたかを
+-- 見張る（同じ接近の条件が SekkinTokeTime 秒続けて成り立たなければ解けたとして Attribute に書く。SerifuMujun.luau）
 local function patrolSekkin()
+	local pending = SenkyoSerifu.hasPending(entries, "Sekkin", played)
+	if not pending and #SerifuMujun.miharuGyo(entries, played, kiki) == 0 then
+		return
+	end
 	local range = Config.SenkyoSerifu.SekkinRange
 	local butaiList = ButaiService.list()
+	local taijo = TochakuService.taijoOf()
+	local henkaList: { SenkyoSerifu.Henka } = {}
 	for _, kyoten in KyotenService.list() do
 		local center = KyotenService.centerOf(kyoten.id)
 		if center then
@@ -561,10 +576,27 @@ local function patrolSekkin()
 				then
 					local henka = kyotenHenka("Sekkin", kyoten)
 					henka.butaiJonin = butai.jonin
-					handle(henka, true)
+					henka.taijo = taijo
+					table.insert(henkaList, henka)
 				end
 			end
 		end
+	end
+	if pending then
+		for _, henka in henkaList do
+			handle(henka, true)
+		end
+	end
+	local toketa = false
+	local now = os.clock()
+	for _, entry in SerifuMujun.miharuGyo(entries, played, kiki) do
+		if SerifuMujun.miru(kiki, entry.id, SerifuMujun.tsuzuku(entry, henkaList), now) then
+			toketa = true
+			log(`接近の台詞 {entry.id} の危機が解けた（待っていれば出さない）`)
+		end
+	end
+	if toketa then
+		workspace:SetAttribute(SerifuMujun.TOKETA_ATTRIBUTE, SerifuMujun.toketaText(kiki.toketa))
 	end
 end
 
@@ -617,9 +649,7 @@ local function patrol()
 	if SenkyoSerifu.hasPending(entries, "Soguu", played) then
 		patrolSoguu()
 	end
-	if SenkyoSerifu.hasPending(entries, "Sekkin", played) then
-		patrolSekkin()
-	end
+	patrolSekkin()
 	if SenkyoSerifu.hasPending(entries, "Oshi", played) then
 		patrolOshi()
 	end
@@ -659,7 +689,7 @@ local function registerDebugCommands()
 		"DumpSenkyoSerifu",
 		"",
 		"戦況の台詞の様子（止めていないか enabled、戦闘のフェーズの間か active、ステージ、発火の表の台詞ごとのきっかけ・話者・"
-			.. "出したか played、孤立している拠点、見回りで前に見た残り時間 remaining と兵力 heiryoku）を JSON で返す",
+			.. "出したか played、孤立している拠点、見回りで前に見た残り時間 remaining と兵力 heiryoku、危機が解けた接近の台詞 toketa）を JSON で返す",
 		function()
 			local list = {}
 			for _, entry in entries do
@@ -675,12 +705,18 @@ local function registerDebugCommands()
 				table.insert(isolated, id)
 			end
 			table.sort(isolated)
+			local toketa = {}
+			for id in kiki.toketa do
+				table.insert(toketa, id)
+			end
+			table.sort(toketa)
 			return HttpService:JSONEncode({
 				enabled = enabled,
 				active = active,
 				stage = stageId,
 				entries = list,
 				koritsu = isolated,
+				toketa = toketa,
 				remaining = if lastRemaining then math.round(lastRemaining) else nil,
 				heiryoku = lastHeiryoku,
 			})
@@ -722,6 +758,8 @@ local function registerDebugCommands()
 			end
 			table.clear(played)
 			taihi = TaihiSerifu.new()
+			kiki = SerifuMujun.newKiki()
+			workspace:SetAttribute(SerifuMujun.TOKETA_ATTRIBUTE, nil)
 			table.clear(habukuJonin)
 			return `出した台詞の記録 {count} 本を空にした`
 		end

@@ -430,10 +430,25 @@ function Ui.fitTouchLayout(
 		local scale = if layout.active then layout.scale else 1
 		scaler.Scale = if layout.active and scaleOf then scaleOf(scale) else scale
 		object.AnchorPoint = if layout.active and touchAnchor then touchAnchor else baseAnchor
+		-- 窓口の SetScreenSize の仮の大きさがある間のタッチの配置は、画面の割合（Scale）で決めた位置を、実際の窓でなく仮の
+		-- 大きさの割合に直す（上部の戦況・ミニマップ・秘計の知らせ・左下の枠が、仮の大きさの中に並ぶ。#125。前は実際の窓の
+		-- 右端・真ん中・下端に並び、仮の大きさで決めた操作ボタンや会話の枠と画で重なって見えた）。仮の大きさが無ければ今までどおり
+		local giji = Players.LocalPlayer:GetAttribute(SmallScreen.SIZE_ATTRIBUTE)
+		if layout.active and typeof(giji) == "Vector2" then
+			object.Position = UDim2.fromOffset(
+				position.X.Scale * giji.X + position.X.Offset * scale,
+				position.Y.Scale * giji.Y + position.Y.Offset * scale
+			)
+			return
+		end
 		object.Position =
 			UDim2.new(position.X.Scale, position.X.Offset * scale, position.Y.Scale, position.Y.Offset * scale)
 	end
 	Ui.onTouchLayoutChanged(apply)
+	-- 仮の大きさを決めた・外したときも置き直す（配置が同じで onTouchLayoutChanged が来ないときのため。窓口を使わなければ来ない）
+	Players.LocalPlayer:GetAttributeChangedSignal(SmallScreen.SIZE_ATTRIBUTE):Connect(function()
+		apply(touchLayout)
+	end)
 	apply(touchLayout)
 	return function()
 		apply(touchLayout)

@@ -28,6 +28,8 @@
 --   出る逆転を避ける」。先に届いた到着の台詞や目標の後ろに並び、その後ろの一般の台詞よりは前へ入る）。討ち取りの台詞だけは、
 --   最終離脱を受ける行（発火の表の Saigo の行。ハヤテの B28）を今までどおり追い越す（倒れた本人の最終離脱 → 討ち取り →
 --   受ける行。#125 の PM判断 2026-11-05 22:59 の順を変えない）
+-- - 今の状態と矛盾する台詞（前提にする将が最終離脱した・拠点の危機が解けた。SerifuMujun.luau）は、物語の行でも待ちから
+--   外す（#184 の PM判断 2026-11-13「古い危機や離脱済み人物の行を無条件に残さない」。harau）。順は変えない
 
 local Config = require("./Config")
 local GundanNotice = require("./GundanNotice")
@@ -304,6 +306,20 @@ function TaihiSerifu.ireru<T>(queue: Serifu.BattleQueue<T>, item: T, queueMax: n
 		return Serifu.push(queue, item, nil, math.huge), removed
 	end
 	return Serifu.push(queue, item, TaihiSerifu.ichi(queue.items, item)), removed
+end
+
+-- 順番待ち queue から、今の状態と矛盾する台詞（suteru が true を返す台詞。判断は SerifuMujun.riyuOf。#184 の PM判断
+-- 2026-11-13）を外し、外した数を返す。物語の行も目標の後ろの行も、矛盾していれば残さない。残った台詞の順は変えない。
+-- クライアントは、台詞が届いたとき（ireru の前。届いた台詞が矛盾していれば入れない）と、次の1本を取り出す前（tsugi の前）に呼ぶ
+function TaihiSerifu.harau<T>(queue: Serifu.BattleQueue<T>, suteru: (item: T) -> boolean): number
+	local removed = 0
+	for index = #queue.items, 1, -1 do
+		if suteru(queue.items[index]) then
+			table.remove(queue.items, index)
+			removed += 1
+		end
+	end
+	return removed
 end
 
 -- 時刻 at に届いて順番待ちにいた台詞 id を、時刻 now にはもう出さないか。一時退避の文だけ期限がある。

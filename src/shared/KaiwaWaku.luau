@@ -156,7 +156,9 @@ local function sumahoOf(input: Input, p: Config.KaiwaWakuSection): Waku?
 		local waku = sumahoWakuOf(input, p, left, y, right - left, "Ue")
 		local takasa = KaiwaWaku.takasaOf(waku, 0, waku.moji, false, p)
 		local rect = { x = left, y = y, width = right - left, height = takasa }
-		local ok = right - left >= p.SumahoHabaMin and y + takasa <= input.minimap.y - p.Aida
+		-- 上端はトップバーの空きの中（空きの上端より上へ出さない）、下端はミニマップの上。空きの高さが足りない端末は、下端が
+		-- ミニマップに届くので置かない（下の戦況の帯の下へ）
+		local ok = right - left >= p.SumahoHabaMin and y >= -bar.height and y + takasa <= input.minimap.y - p.Aida
 		if ok and input.yokeru then
 			for _, buhin in input.yokeru do
 				if kasanaru(rect, buhin, 0) then
