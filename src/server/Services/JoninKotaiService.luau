@@ -302,10 +302,9 @@ type Run = {
 	drawn: boolean,
 	-- 単騎でデータの上で戦う間の、見た目だけの型か（判定・範囲・光・踏み込みを出さない。#102・#181）
 	furi: boolean?,
-	-- 部隊の交戦で上忍どうしが戦う間の見た目だけの型か（furi でもある）と、出す前の次に型を選べる時刻（終わりとやめた時に
-	-- 戻し、実戦の待ちを変えない。#102 の PM判断 2026-11-12 22:54）
+	-- 部隊の交戦で上忍どうしが戦う間の見た目だけの型か（furi でもある。次に型を選べる時刻と型の待ちを書かず、実戦の判断は
+	-- 型の最中と数えない。KosenFuri.jissenNoKata。#102 の PM判断 2026-11-12 22:54・2026-11-13）
 	kosen: boolean?,
-	modosuKataAt: number?,
 	-- はめの見張りの用意から出した型か（判定の終わりまで飛ばされ直さない。#108）
 	musou: boolean?,
 	-- 近方の将の拠点の攻撃の型なら、攻撃している拠点 ID（判定の時刻ごとに拠点の耐久を減らす。#134）
@@ -559,6 +558,8 @@ local tekiGuardByo: {
 	{}
 -- 型の選択と、次の型を選べる時刻に使う乱数
 local random = Random.new()
+-- 上忍どうしの見た目だけの型の、型の選択と間に使う乱数。実戦の乱数（random）の列を、出すか出さないかで変えない（#102）
+local kosenRandom = Random.new()
 -- 骨の体の個体の反応の状態が変わったときに、被弾の反応のモーションを流す関数（下で決める。#143）
 local onHoneHanno: (kotai: Kotai, state: Hanno.State?, previous: Hanno.State?) -> ()
 
@@ -890,9 +891,8 @@ local function cancelRun(kotai: Kotai, now: number)
 		track:Stop(MOTION_FADE_TIME)
 	end
 	if run.kosen then
-		-- 上忍どうしの見た目だけの型は、実戦の待ちを出す前のまま戻す（#102）
-		kotai.nextKataAt = run.modosuKataAt or kotai.nextKataAt
-		kotai.kosenFuriAt = KosenFuri.tsugiOf(now, random:NextNumber())
+		-- 上忍どうしの見た目だけの型は、次に型を選べる時刻を書かない（最中にのけぞりの窓が早めた時刻も残す。#102）
+		kotai.kosenFuriAt = KosenFuri.tsugiOf(now, kosenRandom:NextNumber())
 		return
 	end
 	kotai.nextKataAt = Kata.nextTime(now, random:NextNumber())
@@ -1303,11 +1303,18 @@ local function tekiGuardKazuOf(id: string): TekiGuardKazu
 	return kazu
 end
 
+-- 実戦の判断（敵のガードの開始・はめの見張りの用意）から見て、個体が型の最中か。上忍どうしの見た目だけの型は数えない（#102）
+local function jissenNoKata(kotai: Kotai): boolean
+	local run = kotai.run
+	return KosenFuri.jissenNoKata(run ~= nil, if run then run.kosen else nil)
+end
+
 -- 個体が今、敵のガードで構えられない理由。構えられるなら nil（型・反応・はめの用意・無双の予兆・無敵・隙の後ずさり・撤退・飛んでいる間をキャンセルしない）
 local function kamaerarenaiRiyu(kotai: Kotai, now: number): string?
 	if kotai.dying or kotai.humanoid.Health <= 0 then
 		return "Taore"
-	elseif kotai.run then
+	elseif jissenNoKata(kotai) then
+		-- 上忍どうしの見た目だけの型は構えを妨げない（構えを引いた時と始める時にやめる。#102）
 		return "Kata"
 	elseif Hanno.busy(kotai.body, now) then
 		return "Hanno"
@@ -1360,6 +1367,8 @@ local function kamaeWoHajimeru(kotai: Kotai, now: number, byo: number)
 	if not jotai then
 		return
 	end
+	-- ここで型の最中なのは、上忍どうしの見た目だけの型だけ（kamaerarenaiRiyu）。やめて構える（#102）
+	cancelRun(kotai, now)
 	kotai.kamaeBan += 1
 	local ban = kotai.kamaeBan
 	local joshi = tekiGuardByo.joshi or Config.TekiGuard.Joshi
@@ -1708,9 +1717,8 @@ local function finishRun(kotai: Kotai, run: Run)
 	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
 	kotai.model:SetAttribute(Kusari.AT, nil)
 	if run.kosen then
-		-- 上忍どうしの見た目だけの型は、実戦の待ちを出す前のまま戻し、見た目の間だけを置く（#102）
-		kotai.nextKataAt = run.modosuKataAt or kotai.nextKataAt
-		kotai.kosenFuriAt = KosenFuri.tsugiOf(os.clock(), random:NextNumber())
+		-- 上忍どうしの見た目だけの型は、次に型を選べる時刻を書かず、見た目の間だけを置く（#102）
+		kotai.kosenFuriAt = KosenFuri.tsugiOf(os.clock(), kosenRandom:NextNumber())
 		return
 	end
 	if not tsugiWoDasu(kotai, run) then
@@ -2003,7 +2011,7 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 	local kataId = Kata.choose(
 		if kosenKyori then KosenFuri.kohoOf(list) else list,
 		kosenKyori or 0,
-		random:NextNumber(),
+		if kosenKyori then kosenRandom:NextNumber() else random:NextNumber(),
 		kotai.machi,
 		os.clock()
 	)
@@ -2035,7 +2043,6 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 		drawn = true,
 		furi = true,
 		kosen = if kosen then true else nil,
-		modosuKataAt = if kosen then kotai.nextKataAt else nil,
 	}
 	kotai.run = run
 	task.delay(duration, finishRun, kotai, run)
@@ -2060,12 +2067,9 @@ end
 -- 部隊の交戦で上忍同士の戦いの相手になっている上忍の個体（#102 の PM判断 2026-11-12 22:54）。切り替えが無効か、相手がいないか、
 -- 相手の個体が出ていないか倒れていれば nil
 local function kosenFuriAiteOf(kotai: Kotai): Kotai?
-	if not kosenFuriEnabled then
-		return nil
-	end
 	local aiteId = JoninService.joninAiteOf(kotai.id)
 	local aite = if aiteId then kotaiOf[aiteId] else nil
-	if not aite or aite.dying then
+	if not aite or not KosenFuri.aiteAri(kosenFuriEnabled, aiteId, not aite.dying) then
 		return nil
 	end
 	return aite
@@ -2090,7 +2094,7 @@ local function kosenFuriWoSusumeru(kotai: Kotai, jonin: Jonin.Jonin, now: number
 	local position, aitePosition = kotai.root.Position, aite.root.Position
 	local at = kotai.kosenFuriAt
 	if not at then
-		at = KosenFuri.hajimeOf(now, random:NextNumber())
+		at = KosenFuri.hajimeOf(now, kosenRandom:NextNumber())
 		kotai.kosenFuriAt = at
 	end
 	if now >= at then
@@ -2276,7 +2280,8 @@ local function hamariWoSusumeru(kotai: Kotai, now: number)
 		jotai,
 		now,
 		kotai.hamariMachi,
-		kotai.run ~= nil,
+		-- 上忍どうしの見た目だけの型は、型の最中と数えない（用意を始める時にやめる。#102）
+		jissenNoKata(kotai),
 		-- 敵のガードの構えの間は、防いだ数で用意を始めない。解く判断（kotai.hangeki）の後は、反撃の代わりに無双へ進む（#108 の PM判断 2026-11-04 22:45）。
 		-- 反撃は次の判断まで構えたまま待つので、その判断の中で先に見ないと、下の fight がチャージの型を先に出す
 		if kotai.tekiGuard and TekiGuard.hamariWoMatsu(kotai.tekiGuard, kotai.hangeki)
@@ -2284,6 +2289,8 @@ local function hamariWoSusumeru(kotai: Kotai, now: number)
 			else tekiGuardByo.hamari or Config.TekiGuard.Hamari
 	)
 	if hajimeru then
+		-- ここで型の最中なのは、上忍どうしの見た目だけの型だけ（#102）
+		cancelRun(kotai, now)
 		hamariWoKiroku(kotai, "Junbi", jotai, now)
 		kotai.hamari = Hamari.junbi(jotai, now)
 		Vfx.glow(kotai.model, GLOW_COLORS[kotai.gun], HAMARI_HIKARI_BYO)
@@ -2405,8 +2412,12 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 		zoneOfRef[target.ref] = clamp
 		table.insert(candidates, Kata.candidateOf(target.ref, here, { x = at.X, z = at.Z }, clamp))
 	end
-	-- 上忍どうしの見た目だけの型の最中は、はめの無双を重ねない（狙う相手が決まれば下でやめ、次の判断から出す。#102）
-	if not kotai.run and hamariWoDasu(kotai, jonin, candidates, positionOf, aite, now) then
+	-- はめの用意の間は、上忍どうしの見た目だけの型をやめてから、今までどおりこの判断で無双を出す（1 刻みも遅らせない。#102）
+	local hamari = kotai.hamari
+	if kotai.run and hamari and hamari.junbi then
+		cancelRun(kotai, now)
+	end
+	if hamariWoDasu(kotai, jonin, candidates, positionOf, aite, now) then
 		return true
 	end
 	local attacker = kotai.lastAttacker
@@ -2787,6 +2798,8 @@ local function onKogekiKikai(player: Player, action: string)
 			continue
 		end
 		kazu.ataru += 1
+		-- ここで型の最中なのは、上忍どうしの見た目だけの型だけ。反応の猶予の間も振り続けないよう、引いた時にやめる（#102）
+		cancelRun(kotai, now)
 		kotai.tekiGuard = tsugi
 		kotai.kamaeBan += 1
 		local ban = kotai.kamaeBan

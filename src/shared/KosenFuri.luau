@@ -4,6 +4,8 @@
 -- - 出す型は、近くで振る型だけ（kohoOf）。遠くへ届く型・投げる型・分銅や空の色などの見た目を持つ型・ためる型は出さない
 -- - 届くかは今までの型の間合い（型の Maai・MaaiUchi。Kata.choose）で決め、新しい距離は持たない
 -- - 1 動作ずつ出し、終わってから Ma〜Ma + MaRandom 秒の間を置く（tsugiOf）。最初の 1 回は 0〜Ma + MaRandom 秒ずらす（hajimeOf）
+-- - 実戦の判断（敵のガードの開始・はめの見張りの用意）は、見た目だけの型を型の最中と数えない（jissenNoKata）。出すか
+--   出さないかで実戦の判断を変えない（#102 の PM判断 2026-11-13）
 local Config = require("./Config")
 local Kata = require("./Kata")
 
@@ -55,6 +57,18 @@ end
 function KosenFuri.hajimeOf(now: number, roll: number, params: Params?): number
 	local p = params or Config.KosenFuri
 	return now + roll * (p.Ma + p.MaRandom)
+end
+
+-- 実戦の判断（敵のガードを構えられるか・はめの見張りの用意を始めるか）が、型の最中として扱うか。kataChu は型を出している
+-- 最中か、kosen はその型が上忍どうしの見た目だけの型か。見た目だけの型は数えない（呼ぶ側が、構えや用意を始める時にやめる）
+function KosenFuri.jissenNoKata(kataChu: boolean, kosen: boolean?): boolean
+	return kataChu and kosen ~= true
+end
+
+-- 見た目だけの型の相手がいるか。enabled は切り替え、aiteId は上忍同士の戦いの相手のキャラクター ID（最終離脱・一時退避・
+-- 単騎化・部隊の解散で相手が組から外れれば nil）、tatteiru は相手の個体が出ていて倒れていないか
+function KosenFuri.aiteAri(enabled: boolean, aiteId: string?, tatteiru: boolean): boolean
+	return enabled and aiteId ~= nil and tatteiru
 end
 
 return KosenFuri
