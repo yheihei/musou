@@ -984,6 +984,12 @@ function JoninService.tankiAiteIchiOf(id: string): Jonin.Point?
 	return if other then { x = other.position.x, z = other.position.z } else nil
 end
 
+-- 部隊の交戦で、最後の間隔に上忍同士の戦いで上忍 id が攻撃した相手の上忍のキャラクター ID。いなければ nil
+-- （JoninKotaiService が個体の見た目だけの型の相手に使う。#102 の PM判断 2026-11-12 22:54）
+function JoninService.joninAiteOf(id: string): string?
+	return joninAiteOf[id]
+end
+
 -- 軍全体の士気を引く関数を登録する（単騎の上忍の士気に使う。ShikiService が渡す）
 function JoninService.setShikiProvider(provider: (gun: Gun.Gun) -> number)
 	shikiProvider = provider

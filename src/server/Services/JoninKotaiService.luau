@@ -209,6 +209,7 @@ local Fumikomi = require(ReplicatedStorage.Shared.Fumikomi)
 local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
 local Kata = require(ReplicatedStorage.Shared.Kata)
 local KataOto = require(ReplicatedStorage.Shared.KataOto)
+local KosenFuri = require(ReplicatedStorage.Shared.KosenFuri)
 local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local Kusari = require(ReplicatedStorage.Shared.Kusari)
@@ -301,6 +302,10 @@ type Run = {
 	drawn: boolean,
 	-- 単騎でデータの上で戦う間の、見た目だけの型か（判定・範囲・光・踏み込みを出さない。#102・#181）
 	furi: boolean?,
+	-- 部隊の交戦で上忍どうしが戦う間の見た目だけの型か（furi でもある）と、出す前の次に型を選べる時刻（終わりとやめた時に
+	-- 戻し、実戦の待ちを変えない。#102 の PM判断 2026-11-12 22:54）
+	kosen: boolean?,
+	modosuKataAt: number?,
 	-- はめの見張りの用意から出した型か（判定の終わりまで飛ばされ直さない。#108）
 	musou: boolean?,
 	-- 近方の将の拠点の攻撃の型なら、攻撃している拠点 ID（判定の時刻ごとに拠点の耐久を減らす。#134）
@@ -372,6 +377,8 @@ type Kotai = {
 	lastAttackedAt: number,
 	-- 次に型を選べる時刻（os.clock）
 	nextKataAt: number,
+	-- 部隊の交戦で上忍どうしが戦う間の見た目だけの型を、次に出せる時刻（os.clock。相手がいない間は nil。#102）
+	kosenFuriAt: number?,
 	-- 型 ID から引く、その型を選べるようになる時刻（os.clock。Machi と HajimeMachi のある型だけ。#108）
 	machi: { [string]: number },
 	-- はめで無双を出せる時刻（出した後の待ち。抽選の待ちは machi）。出していなければ nil
@@ -504,6 +511,8 @@ local idOfModel: { [Model]: string } = {}
 local noFlinchProviders: { (id: string) -> boolean } = {}
 -- 個体が相手と戦い、敵軍の上忍と首領が秘計を判断するか（窓口の SetJoninAI で切り替える。止めても攻撃の反応と毒は進む）
 local aiEnabled = true
+-- 部隊の交戦で上忍どうしが戦う間の見た目だけの型を出すか（窓口の SetKosenFuri で切り替える。#102）
+local kosenFuriEnabled = Config.KosenFuri.Enabled
 -- 敵軍の上忍と首領が考えるたびに呼ぶ、秘計を使う判断（#128 が登録する）
 local hikeiDecider: ((situation: Situation) -> ())? = nil
 -- 上忍か首領が迎え撃ちの間かを返す関数（#134 の比べる設定。HonjinBunriService が登録する）
@@ -879,6 +888,12 @@ local function cancelRun(kotai: Kotai, now: number)
 	local track = run.track
 	if track then
 		track:Stop(MOTION_FADE_TIME)
+	end
+	if run.kosen then
+		-- 上忍どうしの見た目だけの型は、実戦の待ちを出す前のまま戻す（#102）
+		kotai.nextKataAt = run.modosuKataAt or kotai.nextKataAt
+		kotai.kosenFuriAt = KosenFuri.tsugiOf(now, random:NextNumber())
+		return
 	end
 	kotai.nextKataAt = Kata.nextTime(now, random:NextNumber())
 end
@@ -1692,6 +1707,12 @@ local function finishRun(kotai: Kotai, run: Run)
 	kotai.run = nil
 	kotai.model:SetAttribute(ShurikenMitame.KATA_NAGE_AT, nil)
 	kotai.model:SetAttribute(Kusari.AT, nil)
+	if run.kosen then
+		-- 上忍どうしの見た目だけの型は、実戦の待ちを出す前のまま戻し、見た目の間だけを置く（#102）
+		kotai.nextKataAt = run.modosuKataAt or kotai.nextKataAt
+		kotai.kosenFuriAt = KosenFuri.tsugiOf(os.clock(), random:NextNumber())
+		return
+	end
 	if not tsugiWoDasu(kotai, run) then
 		kotai.nextKataAt = Kata.nextTime(os.clock(), random:NextNumber())
 	end
@@ -1972,21 +1993,26 @@ end
 
 -- 単騎でデータの上で戦う間の、見た目だけの型を出す（#102・#181）。相手の位置 aitePosition の方を向いて、型のモーションと
 -- 振る音だけを出す（投げる型は手裏剣の見た目も飛ばす。判定・予備動作の範囲・体の光・踏み込みは出さない。損害はデータの計算が数える）。型の最中と同じく、
--- 終わるまで動かず、攻撃を受けて飛んだらやめる（cancelRun）。出せる型が無ければ出さない
-local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3)
-	-- 間合いを問わず、重みで1つ選ぶ
+-- 終わるまで動かず、攻撃を受けて飛んだらやめる（cancelRun）。出せる型が無ければ出さない。
+-- kosenKyori を渡すと、部隊の交戦で上忍どうしが戦う間の型にする（#102 の PM判断 2026-11-12 22:54）。相手までの水平の距離
+-- kosenKyori が間合いに入っている近くで振る型（KosenFuri.kohoOf）だけを選び、型の待ち・判定と終わりの時刻の Attribute
+-- （顔・接地の見た目）・投げる手裏剣・分銅・接地音を出さず、モーションと振る音だけにする。出したら true
+local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3, kosenKyori: number?): boolean
+	local list = Kata.musouNashi(Kata.listOf(jonin.shuryo, nil, kotai.id))
+	-- 単騎は間合いを問わず、重みで1つ選ぶ
 	local kataId = Kata.choose(
-		Kata.musouNashi(Kata.listOf(jonin.shuryo, nil, kotai.id)),
-		0,
+		if kosenKyori then KosenFuri.kohoOf(list) else list,
+		kosenKyori or 0,
 		random:NextNumber(),
 		kotai.machi,
 		os.clock()
 	)
 	local entry = if kataId then Kata.get(kataId) else nil
 	if not entry then
-		return
+		return false
 	end
-	if entry.def.Machi then
+	local kosen = kosenKyori ~= nil
+	if entry.def.Machi and not kosen then
 		kotai.machi[entry.id] = os.clock() + entry.def.Machi
 	end
 	Hanno.stopWalking(kotai.body)
@@ -2008,22 +2034,72 @@ local function startFuri(kotai: Kotai, jonin: Jonin.Jonin, aitePosition: Vector3
 		dosa = nil,
 		drawn = true,
 		furi = true,
+		kosen = if kosen then true else nil,
+		modosuKataAt = if kosen then kotai.nextKataAt else nil,
 	}
 	kotai.run = run
 	task.delay(duration, finishRun, kotai, run)
-	kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
-	kotai.model:SetAttribute(KATA_OWARI_ATTRIBUTE, workspace:GetServerTimeNow() + duration)
-	kataNageWo(kotai, run)
-	kusariWo(kotai, entry, jonin.stats.AttackSpeed, true)
+	if not kosen then
+		kotai.model:SetAttribute(KATA_HANTEI_ATTRIBUTE, workspace:GetServerTimeNow() + timeline.Startup)
+		kotai.model:SetAttribute(KATA_OWARI_ATTRIBUTE, workspace:GetServerTimeNow() + duration)
+		kataNageWo(kotai, run)
+		kusariWo(kotai, entry, jonin.stats.AttackSpeed, true)
+	end
 	run.track = playMotion(kotai, entry.id, duration, timeline)
 	local times = KogekiYotei.timesOf(timeline)
 	for _, at in times do
 		task.delay(at, swing, kotai, run)
 	end
 	-- 見た目だけの型でも棍棒は地面へ届くので接地音を鳴らす（#138）
-	if entry.def.Settchi then
+	if entry.def.Settchi and not kosen then
 		task.delay(times[1], tatakiOto, kotai, run)
 	end
+	return true
+end
+
+-- 部隊の交戦で上忍同士の戦いの相手になっている上忍の個体（#102 の PM判断 2026-11-12 22:54）。切り替えが無効か、相手がいないか、
+-- 相手の個体が出ていないか倒れていれば nil
+local function kosenFuriAiteOf(kotai: Kotai): Kotai?
+	if not kosenFuriEnabled then
+		return nil
+	end
+	local aiteId = JoninService.joninAiteOf(kotai.id)
+	local aite = if aiteId then kotaiOf[aiteId] else nil
+	if not aite or aite.dying then
+		return nil
+	end
+	return aite
+end
+
+-- 部隊の交戦で上忍どうしが戦う間の個体の見た目（#102 の PM判断 2026-11-12 22:54。決まりは KosenFuri.luau）。狙う相手も単騎の
+-- 相手も拠点の攻撃も無く、戻る位置で立ち止まっている個体だけが呼ぶ（歩かせない・位置を変えない）。相手の上忍の個体の方を向き、
+-- 見た目の間が明けていて今までの型の間合いに入っていれば、近くで振る型を 1 つ見た目だけ出す。間合いの外なら向くだけ。
+-- AI を止めている間は出さない
+local function kosenFuriWoSusumeru(kotai: Kotai, jonin: Jonin.Jonin, now: number)
+	local aite = if aiEnabled then kosenFuriAiteOf(kotai) else nil
+	if not aite then
+		-- 相手が消えたら、出している見た目だけの型をやめる
+		cancelRun(kotai, now)
+		kotai.kosenFuriAt = nil
+		return
+	end
+	if kotai.run then
+		-- 型の最中は動かない
+		return
+	end
+	local position, aitePosition = kotai.root.Position, aite.root.Position
+	local at = kotai.kosenFuriAt
+	if not at then
+		at = KosenFuri.hajimeOf(now, random:NextNumber())
+		kotai.kosenFuriAt = at
+	end
+	if now >= at then
+		local kyori = Vector3.new(aitePosition.X - position.X, 0, aitePosition.Z - position.Z).Magnitude
+		if startFuri(kotai, jonin, aitePosition, kyori) then
+			return
+		end
+	end
+	faceToward(kotai, aitePosition, TURN_THRESHOLD)
 end
 
 -- 単騎でデータの上で戦う間（#102・#181。型で狙う相手がいない間）の個体。データの相手の位置 aite から GeninKotai 節の Spread の
@@ -2329,7 +2405,8 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 		zoneOfRef[target.ref] = clamp
 		table.insert(candidates, Kata.candidateOf(target.ref, here, { x = at.X, z = at.Z }, clamp))
 	end
-	if hamariWoDasu(kotai, jonin, candidates, positionOf, aite, now) then
+	-- 上忍どうしの見た目だけの型の最中は、はめの無双を重ねない（狙う相手が決まれば下でやめ、次の判断から出す。#102）
+	if not kotai.run and hamariWoDasu(kotai, jonin, candidates, positionOf, aite, now) then
 		return true
 	end
 	local attacker = kotai.lastAttacker
@@ -2343,6 +2420,12 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	if not targetPosition then
 		return false
 	end
+	-- 狙う相手ができたら、上忍どうしの見た目だけの型をすぐやめて実戦へ譲る（#102 の PM判断 2026-11-12 22:54）
+	if kotai.run then
+		cancelRun(kotai, now)
+	end
+	-- 実戦の間は見た目の間を持ち越さない（戻ったときに、最初の 1 回をずらし直す）
+	kotai.kosenFuriAt = nil
 	local center: Kata.Point = { x = targetPosition.X, z = targetPosition.Z }
 	local goal = Kata.approachPoint(here, center, if chosen then zoneOfRef[chosen] or zone else zone)
 	if MichiShohekiService.isActive() then
@@ -2480,8 +2563,8 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		return
 	end
 	yameAtozusari(kotai, jonin)
-	if kotai.run then
-		-- 型の最中は動かない
+	if kotai.run and not kotai.run.kosen then
+		-- 型の最中は動かない（上忍どうしの見た目だけの型は、下で実戦と相手の消えたのを確かめてから止まる。#102）
 		return
 	end
 	-- 敵のガードの反応の猶予と構えの間は、型を選ばず歩かない。はめの用意に入ったら、構えを解いて型へ進む（#108）
@@ -2508,7 +2591,10 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	setTarget(kotai, nil)
 	-- 単騎でデータの上で戦っている間は、戻る位置へ歩かずに相手へ近づいて見た目だけの型を出す（#102・#181）
 	local tankiAite = JoninService.tankiAiteIchiOf(kotai.id)
+	-- ここから下で型の最中なのは、上忍どうしの見た目だけの型だけ。単騎の戦い・拠点の攻撃・戻る位置への歩きに替わるときは
+	-- すぐやめて今までの動きへ進み、戻る位置で立ち止まっている間だけ続ける（#102 の PM判断 2026-11-12 22:54）
 	if tankiAite then
+		cancelRun(kotai, now)
 		yameKyotenKogeki(kotai)
 		tankiSen(kotai, jonin, tankiAite, now)
 		return
@@ -2518,6 +2604,7 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	if aite then
 		local kyotenId, center = KyotenService.joninKogekiSakiOf(kotai.id)
 		if kyotenId and center then
+			cancelRun(kotai, now)
 			kyotenSen(kotai, jonin, aite, kyotenId, center, now)
 			return
 		end
@@ -2530,10 +2617,12 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		-- とどまり、JoninService が部隊へ戻る道を切られた上忍にして戻る位置を替える。#129 の PM判断 2026-10-22 09:45）
 		local gun = if jonin.shuryo then nil else kotai.gun
 		local x, z = MichiShohekiService.nextPoint(position.X, position.Z, hx, hz, gun)
+		cancelRun(kotai, now)
 		kotai.humanoid:MoveTo(Vector3.new(x, position.Y, z))
 	else
 		-- 追いかけていた位置へ歩き続けないよう、歩く先も外す
 		Hanno.stopWalking(kotai.body)
+		kosenFuriWoSusumeru(kotai, jonin, now)
 	end
 end
 
@@ -3033,6 +3122,9 @@ local function registerDebugCommands()
 					target = if kotai.target then kotai.target.Name else nil,
 					kata = if kotai.run then kotai.run.id else nil,
 					furi = if kotai.run and kotai.run.furi then true else nil,
+					kosenFuri = if kotai.run and kotai.run.kosen then true else nil,
+					kosenAite = JoninService.joninAiteOf(id),
+					kosenFuriMachi = if kotai.kosenFuriAt then round(kotai.kosenFuriAt - now) else nil,
 					kataKyoten = if kotai.run then kotai.run.kyoten else nil,
 					kyotenKogeki = if kotai.kyotenKogeki
 						then { kyoten = kotai.kyotenKogeki.kyoten, kamae = kotai.kyotenKogeki.kamae }
@@ -3221,6 +3313,26 @@ local function registerDebugCommands()
 			kamaeWoYameru(kotai, now)
 			kamaeWoHajimeru(kotai, now, byo)
 			return `{kotai.id} が {byo} 秒構えた`
+		end
+	)
+	DebugCommand.register(
+		"SetKosenFuri",
+		"<on|off>",
+		"部隊の交戦で上忍どうしが戦う間の、個体の見た目だけの型（#102。Config.luau の KosenFuri 節）を出すかを切り替える。"
+			.. "off で出している見た目だけの型をやめる。損害・待ち・位置は on でも off でも同じ。DumpJoninKotai の kosenAite・"
+			.. "kosenFuri・kosenFuriMachi で確かめる（確認用）",
+		function(value)
+			kosenFuriEnabled = value == true or value == "true" or value == "on"
+			if not kosenFuriEnabled then
+				local now = os.clock()
+				for _, kotai in kotaiOf do
+					if kotai.run and kotai.run.kosen then
+						cancelRun(kotai, now)
+					end
+					kotai.kosenFuriAt = nil
+				end
+			end
+			return `上忍どうしの見た目だけの型を{if kosenFuriEnabled then "出す" else "出さない"}`
 		end
 	)
 	DebugCommand.register(

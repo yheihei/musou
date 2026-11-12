@@ -1282,6 +1282,13 @@ export type KataSection = {
 	Funshutsu: FunshutsuDef,
 }
 
+-- 部隊の交戦で上忍どうしが戦う間の、個体の見た目だけの型（KosenFuri.luau。#102）
+export type KosenFuriSection = {
+	Enabled: boolean,
+	Ma: number,
+	MaRandom: number,
+}
+
 export type KosenSection = {
 	StartDistance: number,
 	Zensenhaba: number,
@@ -2336,6 +2343,7 @@ export type Config = {
 	Jittaikaken: JittaikakenSection,
 	Kata: KataSection,
 	Kosen: KosenSection,
+	KosenFuri: KosenFuriSection,
 	Zensen: ZensenSection,
 	GeninMotion: GeninMotionSection,
 	Butai: ButaiSection,
@@ -6466,6 +6474,15 @@ local Config: Config = {
 		-- 両軍の上忍がいる部隊どうしの交戦では、上忍同士も戦う
 		JoninPower = 0.6, -- 上忍同士の戦いで、1秒あたりに与えるダメージの技の倍率（攻撃を相手の防御で軽減し、士気の差の倍率を掛ける）
 		JoninShikiThreshold = 20, -- 味方軍の上忍が敵の上忍を削れる、部隊の士気の差の下限。敵軍の上忍に条件は無い
+	},
+
+	-- 部隊の交戦で上忍どうしが戦う間の、個体の見た目だけの型（#102 の PM判断 2026-11-12 22:54。決まりは KosenFuri.luau）。
+	-- プレイヤーを相手にしていない個体が、上忍同士の戦いの相手の個体へ、今までの型の間合いに入っていれば近くで振る型を
+	-- 1 動作ずつ見た目だけ出す。間合いの外なら相手の方を向くだけ。損害・待ち・位置は変えない（PM の未検証の仮の値）
+	KosenFuri = {
+		Enabled = false, -- 出すか（窓口の SetKosenFuri on で切り替えて見比べる。描画での見比べが済むまで既定は無効）
+		Ma = 1, -- 1 動作を出し終えてから、次を出すまでの秒数
+		MaRandom = 1, -- 次を出すまでの秒数に、0 からこの秒数までを乱数で足す（全員が同時に振らない）
 	},
 
 	-- 交戦中の部隊の下忍の個体どうしの戦い（個体戦。#89 の PM判断 2026-10-21）。出ている個体は、交戦の相手の部隊の近くの

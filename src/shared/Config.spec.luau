@@ -3271,6 +3271,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Furinuki.Waza.Zanbato = Config.Furinuki.Waza.Zanbato
 	SNAPSHOT.Furinuki.Hade.BukishuIro = Config.Furinuki.Hade.BukishuIro
 	SNAPSHOT.KameraYure = Config.KameraYure
+	-- 部隊の交戦で上忍どうしが戦う間の見た目だけの型（#102）
+	SNAPSHOT.KosenFuri = Config.KosenFuri
 	-- 記録の保存のやり直しと、閉じるときの上限（#150）
 	SNAPSHOT.PlayerStore = Config.PlayerStore
 	-- 出撃と帰還でサーバーを移る経路（#187）
