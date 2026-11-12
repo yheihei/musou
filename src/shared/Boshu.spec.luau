@@ -90,3 +90,92 @@ end)
 test("札は人数と上限", function()
 	expect(Boshu.fuda(2, 4)).toBe("2/4")
 end)
+
+test(
+	"設定人数がそろうまで出撃できない検査は既定で無効（#185。今までの「入った人数で出撃」を変えない）",
+	function()
+		expect(Config.Boshu.SoroiYukou).toBe(false)
+		expect(Boshu.soroiHata()).toBe(Config.Boshu.SoroiYukou)
+		expect(Boshu.kiteiJogen(false)).toBe(Config.Boshu.KiteiJogen)
+		expect(Boshu.kiteiJogen(true)).toBe(Config.Boshu.SoroiKiteiJogen)
+		expect(Config.Boshu.SoroiKiteiJogen >= 1 and Config.Boshu.SoroiKiteiJogen <= Config.Party.MaxMembers).toBe(true)
+	end
+)
+
+test("検査が無効なら、人数が設定人数より少なくても出撃できる", function()
+	for jogen = 1, Config.Party.MaxMembers do
+		for ninzu = 1, jogen do
+			expect(Boshu.ninzuSorou(false, ninzu, jogen)).toBe(true)
+		end
+	end
+end)
+
+test("検査が有効なら、在籍の人数が設定人数と同じときだけ出撃できる", function()
+	-- 設定人数 1 は 1 人で出撃できる
+	expect(Boshu.ninzuSorou(true, 1, 1)).toBe(true)
+	expect(Boshu.ninzuSorou(true, 1, 2)).toBe(false)
+	expect(Boshu.ninzuSorou(true, 2, 2)).toBe(true)
+	expect(Boshu.ninzuSorou(true, 1, 4)).toBe(false)
+	expect(Boshu.ninzuSorou(true, 3, 4)).toBe(false)
+	expect(Boshu.ninzuSorou(true, 4, 4)).toBe(true)
+end)
+
+test("退出した直後は、立っているエリアにも別のエリアにも入らない", function()
+	local machi = Boshu.newMachi()
+	expect(Boshu.taishutsu(machi, AREAS, 1, "A", 0, 0)).toBe("A")
+	expect(Boshu.machiChu(machi, AREAS, 1, 0, 0)).toBe(true)
+	-- 四角の外でも、余白の中ならまだ待つ
+	expect(Boshu.machiChu(machi, AREAS, 1, 5 + Config.Boshu.DeruYohaku, 0)).toBe(true)
+	expect(machi[1]).toBe("A")
+end)
+
+test("余白の外へ一度出たら待ちが解け、入り直せる", function()
+	local machi = Boshu.newMachi()
+	Boshu.taishutsu(machi, AREAS, 1, "A", 0, 0)
+	expect(Boshu.machiChu(machi, AREAS, 1, 5 + Config.Boshu.DeruYohaku + 0.1, 0)).toBe(false)
+	expect(machi[1]).toBe(nil)
+	-- 戻ってきたら、今までどおりエリアにいる人として決まる
+	expect(Boshu.machiChu(machi, AREAS, 1, 0, 0)).toBe(false)
+	expect(Boshu.tsugi(AREAS, nil, 0, 0)).toBe("A")
+end)
+
+test("余白の外へ出た先が別のエリアなら、そのエリアに入れる", function()
+	local machi = Boshu.newMachi()
+	Boshu.taishutsu(machi, AREAS, 1, "A", 0, 0)
+	expect(Boshu.machiChu(machi, AREAS, 1, 20, 0)).toBe(false)
+	expect(Boshu.tsugi(AREAS, nil, 20, 0)).toBe("B")
+end)
+
+test(
+	"窓口で組に入れた人の退出は、立っているエリアで待つ。どこにも立っていなければ待たない",
+	function()
+		local machi = Boshu.newMachi()
+		expect(Boshu.taishutsu(machi, AREAS, 1, nil, 20, 0)).toBe("B")
+		expect(Boshu.machiChu(machi, AREAS, 1, 20, 0)).toBe(true)
+		expect(Boshu.taishutsu(machi, AREAS, 2, nil, 10, 0)).toBe(nil)
+		expect(Boshu.machiChu(machi, AREAS, 2, 10, 0)).toBe(false)
+	end
+)
+
+test("退出したときのエリアは、境界の外の余白にいても入れた時のエリア", function()
+	local machi = Boshu.newMachi()
+	expect(Boshu.taishutsu(machi, AREAS, 1, "A", 6, 0)).toBe("A")
+	expect(Boshu.machiChu(machi, AREAS, 1, 6, 0)).toBe(true)
+end)
+
+test("入り直し待ちは人ごとで、ほかの人の出入りを変えない", function()
+	local machi = Boshu.newMachi()
+	Boshu.taishutsu(machi, AREAS, 1, "A", 0, 0)
+	expect(Boshu.machiChu(machi, AREAS, 2, 0, 0)).toBe(false)
+	expect(Boshu.machiChu(machi, AREAS, 1, 0, 0)).toBe(true)
+end)
+
+test("退室した人と、無くなったエリアの入り直し待ちは消える", function()
+	local machi = Boshu.newMachi()
+	Boshu.taishutsu(machi, AREAS, 1, "A", 0, 0)
+	Boshu.machiKesu(machi, 1)
+	expect(machi[1]).toBe(nil)
+	Boshu.taishutsu(machi, AREAS, 2, "B", 20, 0)
+	expect(Boshu.machiChu(machi, { AREAS[1] }, 2, 20, 0)).toBe(false)
+	expect(machi[2]).toBe(nil)
+end)

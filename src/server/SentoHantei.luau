@@ -38,6 +38,16 @@ function SentoHantei.isSento(): boolean
 	return sento
 end
 
+-- 確認用に、戦闘のサーバーかを上書きする（Studio のテストだけ。窓口の SetSento）。本番では何もせず false を返す
+function SentoHantei.setKakunin(value: boolean): boolean
+	if not isStudio then
+		return false
+	end
+	kimatta = true
+	setSento(value)
+	return true
+end
+
 -- 切符を読むサーバーか（Studio と、本番の戦闘のサーバー）
 function SentoHantei.yomuServer(): boolean
 	return isStudio or sento

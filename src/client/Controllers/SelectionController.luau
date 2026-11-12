@@ -42,6 +42,7 @@ local StageSection = require(SelectionFolder:WaitForChild("StageSection"))
 local CharacterSection = require(SelectionFolder:WaitForChild("CharacterSection"))
 local TokugiSection = require(SelectionFolder:WaitForChild("TokugiSection"))
 local HikeiSection = require(SelectionFolder:WaitForChild("HikeiSection"))
+local KikanSection = require(SelectionFolder:WaitForChild("KikanSection"))
 local ShutsugekiBar = require(SelectionFolder:WaitForChild("ShutsugekiBar"))
 
 local SelectionController = {}
@@ -237,7 +238,11 @@ function SelectionController.start()
 		send = function(remoteName: string, ...: any)
 			-- サーバーを移る間の読み込み表示を出している間は、何も送らない（二重の出撃を抑える）。
 			-- 出撃は、移動になるなら押した直後から読み込み表示を出す（#187）
-			if IdoClient.busy() or (remoteName == "Shutsugeki" and not IdoClient.osu("Shutsugeki")) then
+			if
+				IdoClient.busy()
+				or (remoteName == "Shutsugeki" and not IdoClient.osu("Shutsugeki"))
+				or (remoteName == "ReturnToLobby" and not IdoClient.osu("Kikan"))
+			then
 				return
 			end
 			local remote = remotes:FindFirstChild(remoteName)
@@ -267,6 +272,8 @@ function SelectionController.start()
 		TokugiSection.build(context),
 		HikeiSection.build(context),
 		bar,
+		-- 戦闘のサーバーのロビーに残った人の「公開ロビーへ戻る」（#187。ステップを持たないので、欄の進みには入らない）
+		KikanSection.build(context),
 	}
 	for _, section in sections do
 		if section ~= bar then

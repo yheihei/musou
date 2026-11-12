@@ -875,13 +875,15 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 文は `Serifu.luau` の表（ID は `Mokuhyo.luau` の目標の表の ID）にあり、台詞と同じ順番待ちの末尾で順番を待ってから、`HikeiNoticeController.luau` が秘計の知らせと同じ並び・枠・秒数で、金の帯と見出しだけを枠の高さの真ん中に出す（会話の枠には出さない。効果音とミニマップの丸い強調を添える）。
 日本語は本人の原稿のままで、将の名前を文に含むので、対象ごとに1つの Key にした。
 英訳案は仮である（名前は names.md の Aun・Atoza。命令形の短い文にした）。
-見出しは上忍の軍団の知らせと同じ 24px の太字で、欄に入らなければ 14px まで縮める（`showPanel` の `scaled`）。どちらも士気の知らせの英訳案より短いので、印を付けていない（推定。実測は無い）。
+見出しは上忍の軍団の知らせと同じ 24px の太字で、欄に入らなければ 14px まで縮める（`showPanel` の `scaled`）。英語は Defeat Aun! が約144px、Defeat Atoza! が約168px で、今の配置の約263px でも一番狭い約210px でも9割に届かないので、印を付けていない（推定。実測は無い）。日本語はどちらも9字で約216px で、約263px には収まり、約210px では約23px に縮めて収まる見込みである（推定）。
+出している間は、ほかの知らせの件数に数えず押し出さないので、並びが1件長くなる（欄の幅は同じ）。対象の将が最終離脱していれば出さず、戦闘の出撃メンバーの間から外れたら（決着・リザルト）すぐ消す。
+出典は `0a7fd5e` の時点の行である。
 コードを読んで書いた。画面では確かめていない（英語の表示も入れていない）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Mokuhyo.Aun` | 目標の指示の見出し（開始の会話の後） | アウンを撃破せよ！ | Defeat Aun! | なし | `src/shared/Serifu.luau` の `MokuhyoAun`（出すのは `src/client/Controllers/HikeiNoticeController.luau` の `showMokuhyo`） | 訳案 | 英訳案は仮。日本語は本人の確定原稿 |
-| `Mokuhyo.Atoza` | 目標の指示の見出し（アトザ到着の台詞の後） | アトザを撃破せよ！ | Defeat Atoza! | なし | `src/shared/Serifu.luau` の `MokuhyoAtoza` | 訳案 | 英訳案は仮。日本語は本人の確定原稿 |
+| `Mokuhyo.Aun` | 目標の指示の見出し（開始の会話の後） | アウンを撃破せよ！ | Defeat Aun! | なし | `src/shared/Serifu.luau:87`（出すのは `src/client/Controllers/HikeiNoticeController.luau:413` の `showMokuhyo`。対象の将ときっかけの表は `src/shared/Mokuhyo.luau:83`） | 訳案 | 英訳案は仮。日本語は本人の確定原稿。撃破は、数の KOs でなく、敵将の撃破の知らせ（`GundanNotice.Uchitori.Title` の Defeated {name}!）と同じ defeat。目標の指示は glossary.md の用語の表に無い語 |
+| `Mokuhyo.Atoza` | 目標の指示の見出し（アトザ到着の台詞の後） | アトザを撃破せよ！ | Defeat Atoza! | なし | `src/shared/Serifu.luau:88`（出すのは上と同じ。対象の将ときっかけの表は `src/shared/Mokuhyo.luau:84`） | 訳案 | 英訳案は仮。日本語は本人の確定原稿。撃破の訳は上と同じ |
 
 ## タッチの操作ボタン
 

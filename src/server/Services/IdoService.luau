@@ -59,6 +59,8 @@ type Okuri = {
 	basho: IdoHyoji.Basho,
 	-- 記録の書き込みを待った秒（待ちが終わってから）
 	hozon: number?,
+	-- 保存の待ちが済んで、移動を呼び出す段階に入ったか（入る前の初期化の失敗の知らせは、前の試行のものなので読まない）
+	yonda: boolean,
 }
 
 -- 着いたサーバーの、切符からの出撃の進み
@@ -184,6 +186,7 @@ local function okuru(
 		shurui = shurui,
 		basho = basho,
 		hozon = nil,
+		yonda = false,
 	}
 	for _, member in members do
 		idoChu[member.UserId] = okuri
@@ -229,6 +232,7 @@ local function okuru(
 		if okuri.owari or #iru == 0 then
 			return
 		end
+		okuri.yonda = true
 		shiraseru(okuri, "Setsuzoku")
 		teleport(okuri, iru)
 		-- 呼び出しが成功しても、知らせなしに残ることがある。期限が来ても残っていたら落とす
@@ -290,13 +294,24 @@ local function okuruKumi(player: Player, members: { Player }, stageId: string, s
 	okuru(members, sakiOverride or game.PlaceId, options, shippai, "Shutsugeki", "Lobby")
 end
 
--- 戦闘のサーバーから公開サーバーへ帰す。送ったら（送っている最中も）true、同じサーバーのロビーへ戻すなら false
-local function okuruKikan(_player: Player, members: { Player }, koko: () -> ()): boolean
+-- 戦闘のサーバーから公開サーバーへ帰す。送ったら（送っている最中も）true、同じサーバーのロビーへ戻すなら false。
+-- ロビーのフェーズからの帰還（帰還に失敗してこのサーバーのロビーに残った人の「公開ロビーへ戻る」。#187 の PM判断 2026-11-12）は、
+-- リーダーが押したときだけ、切符からの出撃を待っている間でなければ受け付ける（IdoHyoji.modoreru）。
+-- 押し直しは新しい試行（新しい番号）になり、保存の待ちからやり直す。送っている最中の重なりは今の試行にまとめる
+local function okuruKikan(player: Player, members: { Player }, koko: () -> ()): boolean
 	if isIdoChu(members) then
 		return true
 	end
 	if not SentoHantei.isSento() or #members == 0 then
 		return false
+	end
+	local phase = PartyService.getPhase()
+	if phase == "Lobby" then
+		local current = tochaku
+		local machi = current ~= nil and current.jotai == "Machi"
+		if not IdoHyoji.modoreru(true, phase, PartyService.getLeader() == player, machi) then
+			return false
+		end
 	end
 	local options = Instance.new("TeleportOptions")
 	options:SetTeleportData(ShutsugekiIdo.kikanKippu() :: any)
@@ -306,7 +321,9 @@ end
 
 local function onTeleportInitFailed(player: Player, result: Enum.TeleportResult, message: string)
 	local okuri = idoChu[player.UserId]
-	if not okuri or okuri.owari then
+	-- 保存を待っている試行には当てない（終わった前の試行の遅れた知らせで、保存の待ちを飛ばして送らないように。
+	-- 同じサーバーから帰還を押し直せるので起こりうる）
+	if not okuri or okuri.owari or not okuri.yonda then
 		return
 	end
 	if not ShutsugekiIdo.yarinaosu(okuri.kaisu) then
@@ -495,6 +512,20 @@ local function registerDebugCommands()
 			end
 			kikanSakiOverride = DebugCommand.toNumber(value, "PlaceId")
 			return `帰還の送り先は PlaceId {kikanSakiOverride}`
+		end
+	)
+	DebugCommand.register(
+		"SetSento",
+		"<on|off>",
+		"Studio のテストプレイの間、このサーバーを戦闘のサーバーとして扱うかを上書きする（移らずに、戦闘のサーバーのロビーに残った状態を作り、出撃前の画面の「公開ロビーへ戻る」を確かめる）。本番では何もしない",
+		function(value)
+			if value ~= "on" and value ~= "off" then
+				error(`on か off で指定する（{tostring(value)}）`, 0)
+			end
+			if not SentoHantei.setKakunin(value == "on") then
+				return "本番では戦闘のサーバーかを上書きしない"
+			end
+			return `戦闘のサーバーか {tostring(SentoHantei.isSento())}（Studio のテストプレイの間だけ）`
 		end
 	)
 	DebugCommand.register(

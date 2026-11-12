@@ -21,8 +21,9 @@
 --   個体の出直し・複数人の同時の接近で重ならない）
 -- - Saigo は GundanService の yosuChanged（最終離脱。倒れた本人の台詞の後に、それを受ける台詞を出す）、Tochaku は TochakuService.tochaku
 -- - どの変化にも最終離脱した上忍（TochakuService.taijoOf）を添える（zaisen と taijo の判断。#184）
--- - 目標の指示（#184 の PM判断 2026-11-11。MokuhyoService）は、開始の行を送り終えた後と、到着の台詞を送った後に送らせる。
---   窓口で台詞を止めている間も送る
+-- - 目標の指示（#184 の PM判断 2026-11-11。MokuhyoService）には、開始の行を送り終えた後と、到着の台詞を送った後に、その段階が
+--   済んだことを知らせる（sunda。窓口で台詞を止めている間も知らせる）。目標ごとの先に済ませる段階がそろうまで待たせるのは
+--   MokuhyoService（PM判断 2026-11-12）。戦闘のフェーズを抜けたら、まだ送っていない目標を破棄させる（kecchaku）
 -- - Sekkin・Oshi・Nokori・Heiryoku は、CheckInterval 秒ごとに戦場を見回って拾う
 --   - Sekkin は、まだ出していない接近の台詞があるときだけ、拠点ごとに、相手の軍の部隊（潜んでいる伏兵部隊を除く）が
 --     中心から SekkinRange 以内にいれば拾う
@@ -288,9 +289,10 @@ local function kaishiWoNagasu(ban: number, plan: { KaishiKaiwa.Line })
 			kaishiKiroku(line.id)
 		end
 	end
-	-- 開始の会話と出撃しているキャラクターの行の後に、目標の指示（#184。台詞を止めていても、行を出せなくても送る）
+	-- 開始の会話と出撃しているキャラクターの行の段階が済んだ（#184。台詞を止めていても、行を出せなくても済んだことにする）。
+	-- 開始の会話の途中で着いた将への目標も、ここで送る
 	if ban == kaishiBan and active then
-		MokuhyoService.dasu("Kaishi")
+		MokuhyoService.sunda("Kaishi")
 	end
 end
 
@@ -354,8 +356,8 @@ local function begin()
 	local sceneId = kaishiScene
 	if not sceneId then
 		handle({ kikkake = "Kaishi" })
-		-- 開始のイベントシーンを見終えたかスキップした後。出撃しているキャラクターの行の後に、目標の指示（#184）
-		MokuhyoService.dasu("Kaishi")
+		-- 開始のイベントシーンを見終えたかスキップした後。出撃しているキャラクターの行で、開始の段階が済んだ（#184）
+		MokuhyoService.sunda("Kaishi")
 		return
 	end
 	local shutsugeki: { string } = {}
@@ -372,6 +374,8 @@ end
 local function stop()
 	active = false
 	kaishiBan += 1
+	-- 待っている目標の指示を、決着の後に送らせない（#184）
+	MokuhyoService.kecchaku()
 	hidameWoYameru()
 	stageId = nil
 	entries = {}
@@ -733,8 +737,8 @@ function SenkyoSerifuService.start()
 	JoninService.defeated:Connect(onDefeated)
 	TochakuService.tochaku:Connect(function(id: string)
 		handle({ kikkake = "Tochaku", jonin = id })
-		-- 到着の分岐の行とハヤテの共通の行の後に、着いた将への目標の指示（#184）
-		MokuhyoService.dasu("Tochaku", id)
+		-- 到着の分岐の行とハヤテの共通の行の段階が済んだ（#184。開始の段階がまだなら、着いた将への目標は待たせる）
+		MokuhyoService.sunda("Tochaku", id)
 	end)
 	JoninService.kotaiChanged:Connect(function(id: string, present: boolean)
 		if present then

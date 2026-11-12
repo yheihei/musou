@@ -4,8 +4,14 @@
 -- ReplicatedStorage.Shared.Mokuhyo。文字の表示・効果音・ミニマップの丸い強調はクライアント（SerifuController が順番待ちから
 -- 取り出して MokuhyoKanri へ渡す）。
 --
--- - 送るのは SenkyoSerifuService。開始の会話と出撃しているキャラクターの行を送り終えた後（Kaishi）と、途中で着く将の到着の
---   台詞を送った後（Tochaku）に dasu を呼ぶ。台詞と同じ Remotes.PlaySerifu で目標の ID を送るので、クライアントでは先に
+-- - 段階が済んだことを知らせるのは SenkyoSerifuService。開始の会話と出撃しているキャラクターの行を送り終えた後（Kaishi）と、
+--   途中で着く将の到着の台詞を送った後（Tochaku）に sunda を呼ぶ。目標ごとの先に済ませる段階（Mokuhyo の表の saki。アウンは
+--   Kaishi、アトザは Kaishi と Tochaku）がそろった目標だけを送り、そろっていない目標は待たせて、次に段階が済んだときに
+--   評価し直す（#184 の PM判断 2026-11-12。開始の会話の途中でアトザが着いても、開始の行を送り終えるまで目標を送らない）。
+--   印は台詞を出せたかによらず付ける（台詞を止めている・合う行が無い・開始のイベントシーンをスキップした）
+-- - 待っている間に対象が最終離脱したら破棄し（taijo）、決着で戦闘のフェーズを離れたら残りを破棄する（kecchaku。
+--   SenkyoSerifuService の stop が呼ぶ）。破棄した目標は、後で段階がそろっても送らない
+-- - 台詞と同じ Remotes.PlaySerifu で目標の ID を送るので、クライアントでは先に
 --   送った台詞の後ろに並び、台詞を読み終えてから出る（新しい Remote は足さない）
 -- - 戦況の台詞を窓口で止めている間も送る（目標の指示を台詞の行に結び付けない）
 -- - 最終離脱した将は、workspace の Attribute（Mokuhyo.OWARI_ATTRIBUTE）に書く（taijo。SenkyoSerifuService が最終離脱の
@@ -13,7 +19,8 @@
 -- - 出撃のたびに（StageService.started）、送った記録と Attribute を空にする
 --
 -- 窓口
--- - DumpMokuhyo で、出撃したステージの目標の表と送ったか、最終離脱の Attribute、送る・送らないを決めた記録を JSON で返す
+-- - DumpMokuhyo で、出撃したステージの目標の表と送ったか・待っているか・破棄した理由、済んだ段階、最終離脱の Attribute、
+--   送る・待たせる・破棄するを決めた記録を JSON で返す
 -- - PlayMokuhyo で、1回だけの記録によらずに目標を出撃メンバーへ送り直す（表示・音・丸い強調の確認用）
 
 local HttpService = game:GetService("HttpService")
@@ -32,12 +39,23 @@ local MokuhyoService = {}
 -- この出撃の記録
 local state = Mokuhyo.new()
 -- 送る・送らないを決めた記録（窓口用。出撃ごとに空にする。新しいものを残す）
-local kiroku: { { at: number, id: string, kikkake: string, kekka: string } } = {}
+local kiroku: { { at: number, id: string, kikkake: string, kekka: string, riyu: string?, machi: { string }?, mae: string? } } =
+	{}
 local KIROKU_MAX = 20
 local started = false
+-- この出撃のステージ（全員が抜けてロビーへ戻るときは StageService.getStage が先に空になるので、出撃のときに覚える）
+local shutsugekiStage: string? = nil
 
-local function nokosu(id: string, kikkake: string, kekka: string)
-	table.insert(kiroku, { at = os.clock(), id = id, kikkake = kikkake, kekka = kekka })
+-- この出撃のステージの目標の表
+local function hyo(): { Mokuhyo.Entry }
+	return Mokuhyo.entriesOf(StageService.getStage() or shutsugekiStage)
+end
+
+local function nokosu(id: string, kikkake: string, kekka: string, riyu: string?, machi: { string }?, mae: string?)
+	table.insert(
+		kiroku,
+		{ at = os.clock(), id = id, kikkake = kikkake, kekka = kekka, riyu = riyu, machi = machi, mae = mae }
+	)
 	while #kiroku > KIROKU_MAX do
 		table.remove(kiroku, 1)
 	end
@@ -48,33 +66,52 @@ local function okuru(entry: Mokuhyo.Entry): boolean
 	return SerifuService.play(entry.jonin, Mokuhyo.HYOJO :: any, entry.id, StageService.getMembers())
 end
 
--- きっかけ kikkake の目標を送る（Tochaku は着いた将 jonin を対象にした目標だけ）。送った数を返す。
--- この出撃でもう送った目標・対象がこの戦場にいない目標・対象が最終離脱した目標は送らず、戦闘のフェーズの外でも送らない
-function MokuhyoService.dasu(kikkake: Mokuhyo.Kikkake, jonin: string?): number
+-- 段階 kikkake が済んだ（Tochaku は着いた将 jonin）。印を付けて目標の表を評価し直し、先に済ませる段階がそろった目標を
+-- 送る。送った数を返す。そろっていない目標は待たせ、待っている間に対象が最終離脱していた目標は破棄する。
+-- この出撃でもう送った目標・破棄した目標は送らず、対象がこの戦場にいない目標と戦闘のフェーズの外では見送る
+function MokuhyoService.sunda(kikkake: Mokuhyo.Kikkake, jonin: string?): number
+	Mokuhyo.sumasu(state, kikkake, jonin)
+	local dankai = Mokuhyo.dankaiOf(kikkake, jonin)
+	local battle = StageService.getPhase() == "Battle"
+	local taijo = TochakuService.taijoOf()
+	local kekka = Mokuhyo.hyoka(state, hyo(), function(entry: Mokuhyo.Entry)
+		return { battle = battle, iru = JoninService.get(entry.jonin) ~= nil, taijo = taijo }
+	end)
 	local okutta = 0
-	for _, entry in Mokuhyo.pick(Mokuhyo.entriesOf(StageService.getStage()), kikkake, jonin) do
-		local ok, riyu = Mokuhyo.okuru(state, entry, {
-			battle = StageService.getPhase() == "Battle",
-			iru = JoninService.get(entry.jonin) ~= nil,
-			taijo = TochakuService.taijoOf(),
-		})
-		if ok and okuru(entry) then
+	for _, line in kekka do
+		local entry = line.entry
+		if line.kekka ~= "Okuru" then
+			nokosu(entry.id, dankai, line.kekka, line.riyu, line.machi)
+		elseif okuru(entry) then
 			okutta += 1
-			nokosu(entry.id, kikkake, "Okutta")
+			nokosu(entry.id, dankai, "Okutta")
 		else
-			nokosu(entry.id, kikkake, riyu or "OkurenaiKeikoku")
+			nokosu(entry.id, dankai, "OkurenaiKeikoku")
 		end
 	end
 	return okutta
 end
 
--- 将の最終離脱が確定した（TochakuService.taijo の後に呼ぶ）。最終離脱した将を Attribute に書く
+-- 将の最終離脱が確定した（TochakuService.taijo の後に呼ぶ）。最終離脱した将を Attribute に書き、その将を対象にした
+-- まだ送っていない目標を破棄する（待っていた目標を、後で段階がそろっても送らない）
 function MokuhyoService.taijo()
-	workspace:SetAttribute(Mokuhyo.OWARI_ATTRIBUTE, Mokuhyo.owariText(TochakuService.taijoOf()))
+	local taijo = TochakuService.taijoOf()
+	workspace:SetAttribute(Mokuhyo.OWARI_ATTRIBUTE, Mokuhyo.owariText(taijo))
+	for _, suteta in Mokuhyo.suteru(state, hyo(), "Taijo", taijo) do
+		nokosu(suteta.entry.id, "Taijo", "Haki", "Taijo", nil, suteta.mae)
+	end
 end
 
-local function onStarted()
+-- 決着などで戦闘のフェーズを離れた（SenkyoSerifuService の stop が呼ぶ）。まだ送っていない目標を破棄する
+function MokuhyoService.kecchaku()
+	for _, suteta in Mokuhyo.suteru(state, hyo(), "Kecchaku") do
+		nokosu(suteta.entry.id, "Kecchaku", "Haki", "Kecchaku", nil, suteta.mae)
+	end
+end
+
+local function onStarted(info: StageService.StartInfo)
 	state = Mokuhyo.new()
+	shutsugekiStage = info.stageId
 	table.clear(kiroku)
 	workspace:SetAttribute(Mokuhyo.OWARI_ATTRIBUTE, nil)
 end
@@ -84,9 +121,12 @@ local function registerDebugCommands()
 		"DumpMokuhyo",
 		"",
 		"目標の指示（#184。「アウンを撃破せよ！」など）の様子を JSON で返す。stage は出撃したステージ、entries は目標の表"
-			.. "（id・対象 jonin・きっかけ kikkake・文 text・この出撃で送ったか okutta）、owari は最終離脱した将の Attribute、"
-			.. "kiroku は送る・送らないを決めた記録（今から何秒前 byo・id・kikkake・結果 kekka。Okutta は送った、Sumi は送信済み、"
-			.. "SentoGai は戦闘の外、Inai は対象がいない、Taijo は対象が最終離脱済み。出撃ごとに空にする）",
+			.. "（id・対象 jonin・きっかけ kikkake・先に済ませる段階 saki・文 text・この出撃で送ったか okutta・様子 jotai（Mada は"
+			.. "きっかけがまだ、Machi は段階を待っている、Sorotta は段階がそろった、Okutta は送った、Haki は破棄した）・"
+			.. "足りない段階 machi・破棄した理由 haki（Taijo は対象の最終離脱、Kecchaku は決着））、sunda は済んだ段階、"
+			.. "owari は最終離脱した将の Attribute、kiroku は決めた記録（今から何秒前 byo・id・その時に済んだ段階か出来事 kikkake・"
+			.. "結果 kekka・理由 riyu・足りない段階 machi・破棄する前の様子 mae。Okutta は送った、Machi は待たせた、Haki は破棄した、"
+			.. "Miokuri は見送った（riyu の SentoGai は戦闘の外、Inai は対象がいない）。出撃ごとに空にする）",
 		function()
 			local stageId = StageService.getStage()
 			local entries = {}
@@ -96,7 +136,11 @@ local function registerDebugCommands()
 					jonin = entry.jonin,
 					kikkake = entry.kikkake,
 					text = Serifu.textOf(entry.id),
+					saki = entry.saki,
 					okutta = state.okutta[entry.id] == true,
+					jotai = Mokuhyo.jotaiOf(state, entry),
+					machi = Mokuhyo.tarinai(state, entry),
+					haki = state.haki[entry.id],
 				})
 			end
 			local now = os.clock()
@@ -107,12 +151,21 @@ local function registerDebugCommands()
 					id = record.id,
 					kikkake = record.kikkake,
 					kekka = record.kekka,
+					riyu = record.riyu,
+					machi = record.machi,
+					mae = record.mae,
 				})
 			end
+			local sunda = {}
+			for dankai in state.sunda do
+				table.insert(sunda, dankai)
+			end
+			table.sort(sunda)
 			return HttpService:JSONEncode({
 				stage = stageId,
 				phase = StageService.getPhase(),
 				entries = entries,
+				sunda = sunda,
 				owari = workspace:GetAttribute(Mokuhyo.OWARI_ATTRIBUTE),
 				kiroku = list,
 			})

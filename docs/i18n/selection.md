@@ -21,14 +21,14 @@
 ## 人数の欄
 
 `161f074`（#191）から、募集の組にいるとき（PartyState に `jogen` があるとき）だけ、ストーリーとステージの欄の前に出す。
-募集の旗（`Config.luau` の Boshu 節の `Yukou`）は既定が無効なので、既定の画面には出ない。
+募集の旗（`Config.luau` の Boshu 節の `Yukou`）は、`ecc428a`（#185 #188）から本番のサーバーでは既定で有効なので、本番のロビーで組に入った人の画面に出る（その前は既定が無効で、窓口 `SetBoshu` で有効にした間だけだった）。Studio のテストは `YukouStudio` で無効のままなので、Studio の既定の画面には出ない。
 組のリーダーが、組の人数の上限を選ぶ。ボタンは「1」〜「4」（`tostring(ninzu)`。パーティーの最大人数まで）で、数だけなので訳さない（README の「範囲」の「数と時間」）。
 断る文は、下の「拒否の理由」の `Reject.NotLeader` と `Reject.NinzuChoka` である。
 出典は `161f074` の時点の行である。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Selection.Ninzu.Title` | 欄の見出し | 人数 | Party Size | なし | `src/client/Selection/NinzuSection.luau:28` | 訳案 | `161f074` で足した（#191）、募集（`Config.luau` の Boshu 節の `Yukou`。既定は無効）の組にいるときだけ出る欄、選ぶのは組の人数の上限、人数は glossary.md の用語の表に無い語 |
+| `Selection.Ninzu.Title` | 欄の見出し | 人数 | Party Size | なし | `src/client/Selection/NinzuSection.luau:28` | 訳案 | `161f074` で足した（#191）、募集（`Config.luau` の Boshu 節の `Yukou`。`ecc428a` から本番のサーバーは既定で有効、Studio のテストは `YukouStudio` で無効のまま）の組にいるときだけ出る欄、選ぶのは組の人数の上限、人数は glossary.md の用語の表に無い語 |
 
 ## ストーリーとステージの欄
 
@@ -108,7 +108,7 @@
 `4b7494a`（#131）から、サーバーの拒否が出撃前の画面を出さない間（ロビーのフェーズでないか、待機中の人か、タイトル画面を出している間。最新の PartyState で決める）に届いたら、下の文に出さず、拒否の音（Cancel）も鳴らさない。
 リーダーが出撃ボタンを続けて押したときの2回目の `Reject.NotLobby` が、出撃の直後（開始のイベントシーンの間）に拒否の音を鳴らし、閉じた画面の下の文に4秒残っていたためである（README の「出る場面が変わった文言」）。
 ロビーの間の拒否の文と音、窓と出撃の帯の文は変わらない。
-`c6705c2`（#187）から、出撃の切符でサーバーを移ってきた人が出撃を待つ間（黒い覆いを出す間）も、出撃前の画面を出さない間に入る（サーバーを移る経路の旗は `Config.luau` の Ido 節の `Yukou` で、既定は無効）。
+`c6705c2`（#187）から、出撃の切符でサーバーを移ってきた人が出撃を待つ間（黒い覆いを出す間）も、出撃前の画面を出さない間に入る（サーバーを移る経路の旗は `Config.luau` の Ido 節の `Yukou` で、`ecc428a` から本番のサーバーは既定で有効、Studio のテストは `YukouStudio` で無効のまま。`0a7fd5e` から、待つ間の覆いには見出しと状態の文を出す。title-lobby.md の `Ido.*`）。
 `161f074`（#191）から、人数の欄のボタンを押したときも下の文に出る。クライアントが送る前に出し（リーダーでなければ `Reject.NotLeader`、今の人数より少なければ `Reject.NinzuChoka`）、サーバーが断ったときも同じ下の文に出る。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
@@ -144,5 +144,5 @@
 | `Reject.TokugiLearned` | 下の文・窓 | その特技はもう覚えています | You've already learned this skill | なし | `src/shared/RejectMessage.luau:40` | 訳案 | 用語 特技 |
 | `Reject.TokugiZentei` | 下の文・窓 | 先に前提の特技を覚えてください | Learn the prerequisite skills first | なし | `src/shared/RejectMessage.luau:41` | 訳案 | 用語 特技 |
 | `Reject.MakimonoShort` | 下の文・窓 | 巻物が足りません | Not enough scrolls | なし | `src/shared/RejectMessage.luau:42` | 訳案 |  |
-| `Reject.IdoShippai` | 下の文 | 戦場へ移動できませんでした。もう一度出撃してください | Couldn't move to the battlefield. Please deploy again | なし | `src/shared/RejectMessage.luau:44` | 訳案 | 用語 出撃、募集（`Config.luau` の Boshu 節の `Yukou`。既定は無効）の組のリーダーが出撃を押し、組を戦闘のサーバーへ送れなかったときだけ（`1abf18e`）、出撃の帯には出ない |
-| `Reject.NinzuChoka` | 下の文 | 今の人数より少なくはできません | Party size can't be lower than the current number of members | なし | `src/shared/RejectMessage.luau:45` | 訳案 | `161f074` で足した（#191）、募集（`Config.luau` の Boshu 節の `Yukou`。既定は無効）の組のリーダーが、人数の欄で組の人数の上限を今の人数より少なくしようとしたときだけ、クライアントが送る前にも出す（`src/client/Selection/NinzuSection.luau:53`）、出撃の帯には出ない |
+| `Reject.IdoShippai` | 下の文 | 戦場へ移動できませんでした。もう一度出撃してください | Couldn't move to the battlefield. Please deploy again | なし | `src/shared/RejectMessage.luau:44` | 訳案 | 用語 出撃、募集（`Config.luau` の Boshu 節の `Yukou`。`ecc428a` から本番のサーバーは既定で有効、Studio のテストは `YukouStudio` で無効のまま）の組のリーダーが出撃を押し、組を戦闘のサーバーへ送れなかったときだけ（`1abf18e`）、出撃の帯には出ない |
+| `Reject.NinzuChoka` | 下の文 | 今の人数より少なくはできません | Party size can't be lower than the current number of members | なし | `src/shared/RejectMessage.luau:45` | 訳案 | `161f074` で足した（#191）、募集（`Config.luau` の Boshu 節の `Yukou`。`ecc428a` から本番のサーバーは既定で有効、Studio のテストは `YukouStudio` で無効のまま）の組のリーダーが、人数の欄で組の人数の上限を今の人数より少なくしようとしたときだけ、クライアントが送る前にも出す（`src/client/Selection/NinzuSection.luau:53`）、出撃の帯には出ない |

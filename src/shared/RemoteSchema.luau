@@ -87,6 +87,7 @@ export type RejectReason =
 	| "MakimonoShort" -- 巻物が足りない
 	| "IdoShippai" -- 出撃する組を戦闘のサーバーへ送れなかった（#190）
 	| "NinzuChoka" -- 募集の組の人数の上限を、今の人数より少なくしようとした（#191）
+	| "NinzuFusoku" -- 募集の組の在籍の人数が、設定人数にそろっていない（#185。Config の Boshu 節の SoroiYukou が有効な間だけ）
 RemoteSchema.rejectReasons = {
 	"NotLobby",
 	"NotLeader",
@@ -120,6 +121,7 @@ RemoteSchema.rejectReasons = {
 	"MakimonoShort",
 	"IdoShippai",
 	"NinzuChoka",
+	"NinzuFusoku",
 } :: { RejectReason }
 
 -- パーティーのメンバーごとの写し
@@ -151,6 +153,8 @@ export type PartyState = {
 	members: { MemberState },
 	-- 募集の組の人数の上限（#191）。主のパーティー（1サーバー1パーティー）には無い
 	jogen: number?,
+	-- 募集の組の出撃に、在籍の人数が jogen とそろうことが要るか（#185。要るときだけ true）。主のパーティーには無い
+	soroi: boolean?,
 }
 
 -- 勝敗の理由

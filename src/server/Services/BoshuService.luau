@@ -10,6 +10,10 @@
 -- - エリアの上の札に、組の人数と上限を出す（組がいなければ出さない）
 -- - 募集が無効になったら、仮のエリアを片付ける。組は PartyService が解く
 -- - ここで組から抜けさせるのは、ここで組に入れた人だけ（窓口で入れた人は動かさない）
+-- - 退出（BoshuService.taishutsu。出撃前の画面を閉じる操作の受け口。#185 の PM判断 2026-11-12）は、組から抜けさせて
+--   （リーダーなら次に早く入った人が引き継ぐ。PartyDaicho.nukeru）、入り直し待ちにする。退出したときのエリアの余白の外へ
+--   一度出るまで、どのエリアの組にも入れない。出てから入り直せば、また組に入る。
+--   クライアントから呼ぶ Remote はまだ無い（宣言の追加は rojo のつなぎ直しが要る）。今は窓口の TaishutsuKumi だけ
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -47,6 +51,8 @@ local dedokoro: string? = nil
 local areaKumi: { [string]: number } = {}
 -- ここで組に入れた人の、今いるエリア（UserId から）
 local ima: { [number]: string } = {}
+-- 退出した人の入り直し待ち（UserId から、退出したときのエリア）
+local machi = Boshu.newMachi()
 local nokori = 0
 
 local function areasOf(): { Boshu.Area }
@@ -175,6 +181,7 @@ local function katazukeru()
 	dedokoro = nil
 	table.clear(areaKumi)
 	table.clear(ima)
+	table.clear(machi)
 end
 
 local function oku()
@@ -202,7 +209,7 @@ local function hairu(player: Player, areaId: string, kumiById: { [number]: boole
 	if kumiId then
 		return PartyService.sankaKumi(player, kumiId) == nil
 	end
-	local made = PartyService.tsukuruKumi(player, Config.Boshu.KiteiJogen)
+	local made = PartyService.tsukuruKumi(player, Boshu.kiteiJogen(PartyService.isSoroi()))
 	if not made then
 		return false
 	end
@@ -229,7 +236,12 @@ local function step()
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if root and root:IsA("BasePart") then
+		-- 退出した人は、退出したときのエリアの余白の外へ出るまで、どのエリアにも入れない
+		if
+			root
+			and root:IsA("BasePart")
+			and not Boshu.machiChu(machi, areas, player.UserId, root.Position.X, root.Position.Z)
+		then
 			local mae = ima[player.UserId]
 			-- ここで入れた組を、窓口などで抜けていたら、外にいる人として決め直す
 			if mae and not PartyService.kumiOf(player) then
@@ -263,11 +275,26 @@ local function step()
 	end
 end
 
+-- 組から退出する（出撃前の画面を閉じる操作と同じ処理）。組にいなければ false。
+-- 抜けた本人には空の PartyState が届いて出撃前の画面が閉じ、残った人には組の PartyState が届く
+function BoshuService.taishutsu(player: Player): boolean
+	if not PartyService.kumiOf(player) then
+		return false
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		Boshu.taishutsu(machi, areasOf(), player.UserId, ima[player.UserId], root.Position.X, root.Position.Z)
+	end
+	ima[player.UserId] = nil
+	return PartyService.nukeruKumi(player)
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpBoshu",
 		"",
-		"募集エリアの様子を JSON で返す。boshu は募集を使っているか、dedokoro はエリアの出どころ（Mejirushi はプレースの目印、Kari は仮）、area はエリアごとの ID・中心 x z・辺の半分 hx hz・いる組 kumi・札の文 fuda、ima はここで組に入れた人の今いるエリア",
+		"募集エリアの様子を JSON で返す。boshu は募集を使っているか、dedokoro はエリアの出どころ（Mejirushi はプレースの目印、Kari は仮）、area はエリアごとの ID・中心 x z・辺の半分 hx hz・いる組 kumi・札の文 fuda、ima はここで組に入れた人の今いるエリア、machi は退出して入り直し待ちの人の、外へ出るまで待つエリア",
 		function()
 			local areaDump = {}
 			for _, entry in oki do
@@ -285,12 +312,32 @@ local function registerDebugCommands()
 			for _, player in Players:GetPlayers() do
 				imaDump[player.Name] = ima[player.UserId]
 			end
+			local machiDump = {}
+			for _, player in Players:GetPlayers() do
+				machiDump[player.Name] = machi[player.UserId]
+			end
 			return HttpService:JSONEncode({
 				boshu = PartyService.isBoshu(),
 				dedokoro = dedokoro,
 				area = areaDump,
 				ima = imaDump,
+				machi = machiDump,
 			})
+		end
+	)
+	DebugCommand.register(
+		"TaishutsuKumi",
+		"<プレイヤー名>",
+		"プレイヤーを組から退出させる（出撃前の画面を閉じる操作と同じ処理。#185）。NukeruKumi と違い、立っている募集エリアの余白の外へ一度出るまで、どのエリアの組にも入り直さない（DumpBoshu の machi）",
+		function(name)
+			local player = DebugCommand.findPlayer(name)
+			if not BoshuService.taishutsu(player) then
+				return `{player.Name} はどの組にもいない`
+			end
+			local area = machi[player.UserId]
+			return `{player.Name} が組から退出した（{if area
+				then `募集エリア {area} の外へ出るまで入り直さない`
+				else "募集エリアの外"}）`
 		end
 	)
 	DebugCommand.register(
@@ -327,6 +374,7 @@ function BoshuService.start()
 	registerDebugCommands()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		ima[player.UserId] = nil
+		Boshu.machiKesu(machi, player.UserId)
 	end)
 	RunService.Heartbeat:Connect(function(dt: number)
 		nokori -= dt

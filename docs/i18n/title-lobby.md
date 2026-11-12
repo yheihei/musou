@@ -56,7 +56,12 @@
 #187 の PM判断（2026-11-12 08:50）で足した、出撃と帰還でサーバーを移る間の覆いの文（`IdoHyoji.luau`、画面は `IdoClient.luau`）。
 覆いは、見出し（24px の太字）と状態の 1 行（18px）を画面の中央に、幅の 86% で折り返して出す。
 移れなかったときは覆いを外し、理由の文と今いる場所の文を「。」でつないで、画面の上の札（幅の 86%、最大 560px、18px、折り返す）に出す。
-英訳案は仮訳で、英語の表示は入れていない。出典の行は、この節を足した commit の時点のもの。
+理由と今いる場所をつなぐ形（`Ido.Shippai`）は、引用符の中の日本語が「。」だけで、README の文字列の一覧のコマンドには当たらないので、`shippaiBun` を読んで行にした。
+経路の旗（`Config.luau` の Ido 節の `Yukou`）は、`ecc428a`（#185 #188 #187）から本番のサーバーでは既定で有効なので、本番の出撃と帰還で出る。Studio のテストは `YukouStudio` で無効のままで、窓口 `SetYoyakuIdo` で有効にした間だけ出る。
+覆いの見出しと状態は、折り返す幅が画面の幅の 86% で、一番狭いタッチの配置の 560×320 でも約482px ある。英語の見出しは Heading to the battlefield が約312px、Returning to the lobby が約273px（日本語は約144px・約168px）、状態は英語の一番長い Connecting to the server が約212px（日本語の一番長い「サーバーへ接続しています」は約216px）で、どれも1行に入る見込みなので、印を付けていない（推定。実測は無い）。
+上の札は、左右の余白 14px を引いた文の幅が最大 532px（560×320 では約454px）で、折り返して高さが文に合わせて伸びる。組み合わせの上で一番長いのは `Ido.Riyu.Hozon` と `Ido.Basho.Lobby` をつないだ文で、英語は約896px（532px で2行、約454px では2〜3行）、日本語は約738px（2行）である。この組が実際に出るかは確かめていない。はみ出さずに行が増えるだけなので、印を付けていない（推定）。
+英訳案は仮訳で、英語の表示は入れていない。受付・記録・公開ロビー・移動は glossary.md の用語の表に無い語である（受付は待つ相手の server、記録は `Selection.Stage.HintUnsaved` などの saved に合わせた progress、移動は `Reject.IdoShippai` と同じ move にした）。
+出典の行は `0a7fd5e` の時点のもの。コードを読んで書いた。画面では確かめていない。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -77,4 +82,5 @@
 | `Ido.Basho.Lobby` | 上の札（今いる場所） | ロビーにいます。もう一度出撃できます | You're in the lobby. You can deploy again | なし | `src/shared/IdoHyoji.luau:389` | 訳案 | 仮訳、用語 出撃 |
 | `Ido.Basho.Koko` | 上の札（今いる場所） | このサーバーで出撃します | Deploying on this server | なし | `src/shared/IdoHyoji.luau:390` | 訳案 | 仮訳、用語 出撃 |
 | `Ido.Basho.ImaLobby` | 上の札（今いる場所） | 今のサーバーのロビーにいます | You're in this server's lobby | なし | `src/shared/IdoHyoji.luau:391` | 訳案 | 仮訳、公開ロビーへ帰還できなかったときと、着いた先が出撃をあきらめたとき |
-| `Ido.Basho.Ima` | 上の札（今いる場所） | 今の場所のままです | You're still where you were | なし | `src/shared/IdoHyoji.luau:392` | 訳案 | 仮訳 |
+| `Ido.Basho.Ima` | 上の札（今いる場所） | 今の場所のままです | You're still where you were | なし | `src/shared/IdoHyoji.luau:392` | 訳案 | 仮訳、今いる場所が表に無いときもこの文 |
+| `Ido.Shippai` | 上の札（理由と今いる場所をつなぐ形） | {riyu}。{basho} | {riyu}. {basho} | `{riyu}` `Ido.Riyu.*` の文、`{basho}` `Ido.Basho.*` の文（連結で組む文） | `src/shared/IdoHyoji.luau:416`（出すのは `src/client/IdoClient.luau:372`） | 訳案 | 仮訳、英語は半角のピリオドと空白でつなぎ、文の終わりのピリオドは省く。`Ido.Basho.Lobby` は文の中にも「。」がある。LocalizationTable では、理由と場所の組ごとに1つの Key にする方がよい（README の「英訳案の書き方」） |

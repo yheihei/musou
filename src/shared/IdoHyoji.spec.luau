@@ -336,6 +336,69 @@ test("押した直後から覆いを出すのは、移動になるときだけ",
 	expect(IdoHyoji.tsugi(false)).toBe("Shutsugeki")
 end)
 
+test("公開ロビーへ戻るボタンは、戦闘のサーバーのロビーでだけ出す", function()
+	expect(IdoHyoji.modoruDasu(true, "Lobby")).toBe(true)
+	-- 公開ロビーでは出さない
+	expect(IdoHyoji.modoruDasu(false, "Lobby")).toBe(false)
+	for _, phase in { "EventScene", "Battle", "Ketchaku", "Result" } do
+		expect(IdoHyoji.modoruDasu(true, phase)).toBe(false)
+		expect(IdoHyoji.modoruDasu(false, phase)).toBe(false)
+	end
+	expect(IdoHyoji.MODORU_TEXT).toBe("公開ロビーへ戻る")
+end)
+
+test(
+	"ロビーからの帰還は、戦闘のサーバーのロビーで、リーダーが、切符からの出撃を待っていないときだけ受け付ける",
+	function()
+		expect(IdoHyoji.modoreru(true, "Lobby", true, false)).toBe(true)
+		expect(IdoHyoji.modoreru(false, "Lobby", true, false)).toBe(false)
+		expect(IdoHyoji.modoreru(true, "Result", true, false)).toBe(false)
+		expect(IdoHyoji.modoreru(true, "Battle", true, false)).toBe(false)
+		expect(IdoHyoji.modoreru(true, "Lobby", false, false)).toBe(false)
+		expect(IdoHyoji.modoreru(true, "Lobby", true, true)).toBe(false)
+	end
+)
+
+test("押した直後のフェーズの変化は、押したときのフェーズと比べる", function()
+	-- リザルトから押した帰還が、同じサーバーのロビーへ戻った
+	expect(IdoHyoji.kirikaeta("Kikan", "Result", "Lobby")).toBe(true)
+	expect(IdoHyoji.kirikaeta("Kikan", "Result", "Result")).toBe(false)
+	-- ロビーから押した帰還は、ロビーのままなら覆いを外さない（PartyState が届いただけ）
+	expect(IdoHyoji.kirikaeta("Kikan", "Lobby", "Lobby")).toBe(false)
+	expect(IdoHyoji.kirikaeta("Shutsugeki", "Lobby", "Lobby")).toBe(false)
+	expect(IdoHyoji.kirikaeta("Shutsugeki", "Lobby", "EventScene")).toBe(true)
+	-- 押したときのフェーズが分からなければ、出撃はロビー、帰還はリザルトから
+	expect(IdoHyoji.kirikaeta("Shutsugeki", nil, "Lobby")).toBe(false)
+	expect(IdoHyoji.kirikaeta("Kikan", nil, "Result")).toBe(false)
+	expect(IdoHyoji.kirikaeta("Kikan", nil, "Lobby")).toBe(true)
+end)
+
+test(
+	"ロビーから押した帰還も、連打は 1 つにまとまり、失敗の知らせで覆いが外れて押し直せる。古い知らせは新しい試行を消さない",
+	function()
+		local state = oshita("Kikan", 10)
+		local again, uketa = IdoHyoji.osu(state, "Kikan", 10.1)
+		expect(uketa).toBe(false)
+		expect(again).toBe(state)
+		state = IdoHyoji.tsuchi(state, tsuchi(4, "Hozon", "Kikan"), 10.2)
+		expect(IdoHyoji.busy(state)).toBe(true)
+		local shippai = tsuchi(4, "Shippai", "Kikan", "HozonShippai", "ImaLobby")
+		state = IdoHyoji.tsuchi(state, shippai, 12)
+		expect(IdoHyoji.busy(state)).toBe(false)
+		local kekka = state.kekka :: IdoHyoji.Kekka
+		expect(kekka.basho).toBe("ImaLobby")
+		expect(IdoHyoji.shippaiBun(kekka) ~= nil).toBe(true)
+		-- 押し直した新しい試行（番号 5）を、前の試行（番号 4）の遅れた知らせは消さない
+		local nextState, uketa2 = IdoHyoji.osu(state, "Kikan", 20)
+		expect(uketa2).toBe(true)
+		expect(IdoHyoji.tsuchi(nextState, shippai, 20.1)).toBe(nextState)
+		nextState = IdoHyoji.tsuchi(nextState, tsuchi(5, "Setsuzoku", "Kikan"), 20.2)
+		expect(nextState.dan).toBe("Setsuzoku")
+		expect(IdoHyoji.tsuchi(nextState, shippai, 20.3)).toBe(nextState)
+		expect(IdoHyoji.busy(nextState)).toBe(true)
+	end
+)
+
 test("覆いの文は、見出しと状態の 1 行。文は重ならない", function()
 	expect(IdoHyoji.midashi("Shutsugeki")).toBe("戦場へ移動中")
 	expect(IdoHyoji.midashi("Kikan")).toBe("ロビーへ帰還中")
@@ -343,7 +406,7 @@ test("覆いの文は、見出しと状態の 1 行。文は重ならない", fu
 	expect(IdoHyoji.jotai("Hozon", "Kikan", 0)).toBe("記録を保存しています")
 	expect(IdoHyoji.jotai("Setsuzoku", "Kikan", 0)).toBe("サーバーへ接続しています")
 	local list = IdoHyoji.bunIchiran()
-	expect(#list).toBe(18)
+	expect(#list).toBe(19)
 	local seen: { [string]: boolean } = {}
 	for _, text in list do
 		expect(seen[text]).toBe(nil)

@@ -85,6 +85,8 @@ export type BoshuSection = {
 	Yukou: boolean,
 	YukouStudio: boolean,
 	KiteiJogen: number,
+	SoroiYukou: boolean,
+	SoroiKiteiJogen: number,
 	Kankaku: number,
 	DeruYohaku: number,
 	Kari: {
@@ -2604,6 +2606,8 @@ local Config: Config = {
 		Yukou = true, -- 本番のサーバーで募集を使うか。false なら入室した人が1つのパーティーに入る（本人 2026-11-12。2 人以上の移動は本番で未確認のまま有効にした）
 		YukouStudio = false, -- Studio のテストで募集を使うか。複数クライアントのテストは移動を断られて戦えなくなるので無効（窓口の SetBoshu で試せる）
 		KiteiJogen = 4, -- 募集エリアに入って作る組の人数の上限（1〜Party 節の MaxMembers）
+		SoroiYukou = false, -- 募集の組の出撃を、在籍の人数が設定人数（上限）とそろうまで断るか（#185 の PM判断 2026-11-12。窓口の SetNinzuSoroi で試せる）
+		SoroiKiteiJogen = 1, -- SoroiYukou が有効な間に、募集エリアに入って作る組の設定人数（初案。1 なら 1 人ですぐ出撃でき、2 人目はリーダーが増やすまで入れない）
 		Kankaku = 0.25, -- 募集エリアへの出入りを見る間隔（秒）
 		DeruYohaku = 2, -- 募集エリアを出たとみなす、エリアの外側の余白（スタッド）。境界の上での出入りのくり返しを防ぐ
 		-- プレースに募集エリアの目印（Workspace.Lobby.Boshu）が無い間の、仮のエリア。ロビーの出現位置の前に横一列に並べる

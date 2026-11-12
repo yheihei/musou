@@ -38,6 +38,8 @@
 -- - 決着したら、同じ人に、撃破数・制圧数・救援数から系統ごとの熟練度を足し（JukurendoService.award。ステージ・勝敗・経過時間を渡して
 --   1戦の記録も残す）、制圧数・救援数・足した熟練度・新しく覚えた秘計を StageResult のメンバーごとに書く
 -- - リザルトのフェーズでリーダーが Remotes.ReturnToLobby を送ると、ストーリー以外の選択を外して全員をロビーへ戻す
+-- - 戦闘のサーバーのロビーのフェーズ（帰還に失敗して残ったとき）でリーダーが Remotes.ReturnToLobby を送ると、
+--   再戦なしで公開ロビーへの帰還をやり直す（modoruKokai。#187）
 -- - リザルトのフェーズでリーダーが Remotes.Retry を送ると、ステージと選択を残して全員をロビーへ戻す。
 --   残した選択は SelectionService.revalidate で確かめ直す（リーダーが代わっていたらストーリーとステージを判定し直す）
 -- - 出撃したメンバーが全員抜けたら、ロビーのフェーズに戻す
@@ -52,6 +54,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
+local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
@@ -498,7 +501,9 @@ local function basho(stage: Stages.Stage): SelectionRules.Reject?
 end
 
 -- 募集の組（#188）の出撃。ロビーのサーバーでは戦わず、組のメンバーを戦闘のサーバーへ送る。条件は主のパーティーの出撃と同じで、
--- 組のリーダーと、組の選択で確かめる。どの組にもいない人は断る。送れなかったら、リーダーに理由（IdoShippai）を返す
+-- 組のリーダーと、組の選択で確かめる。どの組にもいない人は断る。送れなかったら、リーダーに理由（IdoShippai）を返す。
+-- 設定人数がそろうまで出撃できない検査（PartyService.isSoroi。#185）が有効な間は、在籍の人数が組の設定人数と同じでなければ
+-- NinzuFusoku で断る（組と選択は残る。ここだけで見るので、主のパーティーの出撃と戦闘のサーバーには効かない）
 local function shutsugekiKumi(player: Player, scope: number?): SelectionRules.Reject?
 	if not scope then
 		return "Waiting"
@@ -513,6 +518,10 @@ local function shutsugekiKumi(player: Player, scope: number?): SelectionRules.Re
 	}, stageId, if leader then ProgressService.getUnlocked(leader) else {}, membersReady(members))
 	if reject then
 		return reject
+	end
+	local kumi = PartyService.kumiOf(player)
+	if kumi and not Boshu.ninzuSorou(PartyService.isSoroi(), #kumi.party.members, kumi.jogen) then
+		return "NinzuFusoku"
 	end
 	local stage = Stages.get(stageId :: string) :: Stages.Stage
 	reject = basho(stage)
@@ -754,11 +763,26 @@ function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason
 	return true
 end
 
+-- 戦闘のサーバーのロビーに残った組（帰還に失敗した後など）を、再戦なしで公開ロビーへ帰す（#187 の PM判断 2026-11-12）。
+-- リザルトの帰還と同じ決まりで、リーダーが送ったときだけ受け付け、出撃するメンバー（待機中でない人）の全員を一緒に送る。
+-- 送るか（戦闘のサーバーか、切符からの出撃を待つ間でないか）は帰還の受け持ち（IdoService）が決め、保存の待ちも毎回通す。
+-- 送れなかったときは何も変えない（選択とフェーズはそのまま。押し直せる）。報酬と記録は足さない
+function StageService.modoruKokai(player: Player): boolean
+	local okuru = kikanOkuri
+	if phase ~= "Lobby" or not okuru or PartyService.getLeader() ~= player then
+		return false
+	end
+	return okuru(player, PartyService.getActivePlayers(), function() end)
+end
+
 -- リザルトからロビーへ戻る。リーダーがリザルトのフェーズで送ったときだけ受け付け、ストーリー以外の選択を外して全員をロビーへ戻す。
 -- 奥義ゲージは入室したときと同じに戻す（大きい画面はロビーでも左下の枠を出すので、前の戦闘の本数が残って見えた。#144）。
 -- 帰還を別のサーバーへ送る受け持ちがあれば先に任せる（戦闘のサーバーからの帰還。#187）。koko が true なら任せずに
 -- このサーバーのロビーへ戻す（送れなかったときのやり直し）
 function StageService.returnToLobby(player: Player, koko: boolean?): boolean
+	if phase == "Lobby" and not koko then
+		return StageService.modoruKokai(player)
+	end
 	if phase ~= "Result" or PartyService.getLeader() ~= player then
 		return false
 	end
@@ -937,11 +961,15 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"ReturnToLobby",
 		"<プレイヤー名>",
-		"Remotes.ReturnToLobby と同じ処理で、リザルトからロビーへ戻る",
+		"Remotes.ReturnToLobby と同じ処理で、リザルトからロビーへ戻る。戦闘のサーバーのロビーのフェーズでは、再戦なしで公開ロビーへの帰還をやり直す（出撃前の画面の「公開ロビーへ戻る」と同じ）",
 		function(name)
 			local player = DebugCommand.findPlayer(name)
+			local mae = phase
 			if not StageService.returnToLobby(player) then
-				return `{player.Name} の ReturnToLobby を受け付けなかった（リーダーがリザルトのフェーズで送ったときだけ受け付ける。フェーズ {phase}）`
+				return `{player.Name} の ReturnToLobby を受け付けなかった（リーダーが、リザルトのフェーズか、戦闘のサーバーのロビーのフェーズで送ったときだけ受け付ける。フェーズ {phase}）`
+			end
+			if mae == "Lobby" then
+				return "公開ロビーへの帰還を受け付けた（送っている最中なら、今の試行にまとめた）"
 			end
 			return "ロビーへ戻した"
 		end

@@ -12,10 +12,13 @@
 --   Shohai.soloShiboSetsumeiOf）だけ、メンバーの行の下に「1人の出撃は、倒れたら敗北」を出す（#109・#182 の PM判断 10/21。
 --   戦闘中の上部には常設しない）。切り替えは workspace の Attribute の SoloShiboHaiboku（窓口の SetSoloShibo も映す）、
 --   届く前は Config.luau の Stage 節の SoloShiboHaiboku で決める。確認用に Members.SoloShibo の Visible と Text で読める
+-- - 募集の組で、設定人数がそろうまで出撃できない検査が有効な間（PartyState の soroi。#185）は、在籍の人数が設定人数と
+--   同じになるまで、出撃ボタンを暗くして理由（NinzuFusoku）を出す。人数は人数の欄の見出しに出る（NinzuSection）
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
@@ -195,6 +198,9 @@ function ShutsugekiBar.build(context: SectionKit.Context): SectionKit.Section
 			isLeader = isLeader,
 			waiting = me ~= nil and me.waiting,
 		}, state.stage, state.unlockedStages, allReady(state))
+		if not reject and state.soroi and state.jogen and not Boshu.ninzuSorou(true, #state.members, state.jogen) then
+			reject = "NinzuFusoku"
+		end
 		local canGo = reject == nil
 		button.BackgroundColor3 = if canGo then Ui.Color.GaugeFull else Ui.Color.Disabled
 		button.TextColor3 = if isLeader then Ui.Color.Text else Ui.Color.Disabled:Lerp(Ui.Color.Text, 0.5)

@@ -12,6 +12,7 @@
 名前は、出撃前の画面の札と出撃の帯・特技の欄と窓・リザルト・頭上の名札・会話窓と戦闘中の台詞の話者に出す。
 札の名前は約94px・18px、頭上の名札は 160px・18px。
 試験の首領と試験の上忍1〜3は、`66675f3` から伊賀第1ステージの仮版（#179）にも出る。
+加勢の上忍1〜3は、`0a7fd5e`（#134 の PM判断 2026-11-11）から、2人以上で出撃したときに敵軍の拠点へ足す汎用の上忍で、試験の上忍と同じ扱いである（表示名は今の戦場の画面に出ず、戦場の名前は下の `Senjo.NameBango` の上忍7〜9）。
 `761741f`（#181）の伊賀1・軍団の帳簿（試作）も、仮版と同じ顔ぶれ（味方軍の首領はハヤテ）で出る。
 人選の確定（#14）まで、試験用ステージの配役を流用する。
 `04ffe23`（#108 #143）から、伊賀第1ステージの仮版と伊賀1・軍団の帳簿（試作）は、敵軍の上忍2の席（Teki2。峠のふもとの防衛）に試験の上忍2の代わりにカルマ（NINJAMCP #024）を置く。
@@ -69,9 +70,9 @@
 | `Character.ShikenJonin4.Name` | キャラクターの名前 | 試験の上忍4 | Test Jonin 4 | なし | `src/shared/Characters.luau:130` | 訳案 | 用語 上忍、本作の試験用の NPC、`14f76de` から伊賀1・敗北確認（`Stage.Iga1Haiboku`）の敵軍の上忍（Teki4）、`066ce85` から伊賀第1ステージの仮版と伊賀1・軍団の帳簿（試作）の敵軍の上忍（Teki6）にも出る |
 | `Character.ShikenJonin5.Name` | キャラクターの名前 | 試験の上忍5 | Test Jonin 5 | なし | `src/shared/Characters.luau:138` | 訳案 | 用語 上忍、本作の試験用の NPC、伊賀1・敗北確認（`Stage.Iga1Haiboku`）だけに出る |
 | `Character.ShikenJonin6.Name` | キャラクターの名前 | 試験の上忍6 | Test Jonin 6 | なし | `src/shared/Characters.luau:208` | 訳案 | 用語 上忍、本作の試験用の NPC、`066ce85` で足した、伊賀第1ステージの仮版と伊賀1・軍団の帳簿（試作）の味方軍の上忍（Mikata3）、戦場の頭上の名札とミニマップの詳細には戦場の名前（下の `Senjo.NameBango` の上忍6）を出すので、この表示名は今の戦場の画面には出ない |
-| `Character.KaseiJonin1.Name` | キャラクターの名前 | 加勢の上忍1 | Reinforcing Jonin 1 | なし | `src/shared/Characters.luau` | 訳案 | 用語 上忍、#134 で足した、出撃した人数に応じて敵軍の拠点へ足す汎用の上忍（固有名と台詞は無い）。試験の上忍と同じ扱いで、戦場の頭上の名札とミニマップの詳細には戦場の名前（下の `Senjo.NameBango` の上忍7）を出すので、この表示名は今の戦場の画面には出ない |
-| `Character.KaseiJonin2.Name` | キャラクターの名前 | 加勢の上忍2 | Reinforcing Jonin 2 | なし | `src/shared/Characters.luau` | 訳案 | 用語 上忍、#134 で足した、出撃した人数に応じて敵軍の拠点へ足す汎用の上忍（固有名と台詞は無い）。試験の上忍と同じ扱いで、戦場の頭上の名札とミニマップの詳細には戦場の名前（下の `Senjo.NameBango` の上忍8）を出すので、この表示名は今の戦場の画面には出ない |
-| `Character.KaseiJonin3.Name` | キャラクターの名前 | 加勢の上忍3 | Reinforcing Jonin 3 | なし | `src/shared/Characters.luau` | 訳案 | 用語 上忍、#134 で足した、出撃した人数に応じて敵軍の拠点へ足す汎用の上忍（固有名と台詞は無い）。試験の上忍と同じ扱いで、戦場の頭上の名札とミニマップの詳細には戦場の名前（下の `Senjo.NameBango` の上忍9）を出すので、この表示名は今の戦場の画面には出ない |
+| `Character.KaseiJonin1.Name` | キャラクターの名前 | 加勢の上忍1 | Reinforcing Jonin 1 | なし | `src/shared/Characters.luau:221`（`0a7fd5e` の時点） | 訳案 | 用語 上忍、#134 の `0a7fd5e` で足した、出撃した人数 N に N−1 人（3人まで）を敵軍の拠点へ足す汎用の上忍（固有名と台詞は無い）。加勢は glossary.md の用語の表に無い語で、Reinforcing は開発の仮の訳（増援の Reinforcements と語が近いので、表示名を画面に出すことになったら見直す）。試験の上忍と同じ扱いで、戦場の頭上の名札とミニマップの詳細には戦場の名前（下の `Senjo.NameBango` の上忍7）を出すので、この表示名は今の戦場の画面には出ない |
+| `Character.KaseiJonin2.Name` | キャラクターの名前 | 加勢の上忍2 | Reinforcing Jonin 2 | なし | `src/shared/Characters.luau:231`（`0a7fd5e` の時点） | 訳案 | 用語 上忍、#134 の `0a7fd5e` で足した、出撃した人数 N に N−1 人（3人まで）を敵軍の拠点へ足す汎用の上忍（固有名と台詞は無い）。加勢は glossary.md の用語の表に無い語で、Reinforcing は開発の仮の訳（増援の Reinforcements と語が近いので、表示名を画面に出すことになったら見直す）。試験の上忍と同じ扱いで、戦場の頭上の名札とミニマップの詳細には戦場の名前（下の `Senjo.NameBango` の上忍8）を出すので、この表示名は今の戦場の画面には出ない |
+| `Character.KaseiJonin3.Name` | キャラクターの名前 | 加勢の上忍3 | Reinforcing Jonin 3 | なし | `src/shared/Characters.luau:241`（`0a7fd5e` の時点） | 訳案 | 用語 上忍、#134 の `0a7fd5e` で足した、出撃した人数 N に N−1 人（3人まで）を敵軍の拠点へ足す汎用の上忍（固有名と台詞は無い）。加勢は glossary.md の用語の表に無い語で、Reinforcing は開発の仮の訳（増援の Reinforcements と語が近いので、表示名を画面に出すことになったら見直す）。試験の上忍と同じ扱いで、戦場の頭上の名札とミニマップの詳細には戦場の名前（下の `Senjo.NameBango` の上忍9）を出すので、この表示名は今の戦場の画面には出ない |
 
 ## ミニマップの頭文字
 
@@ -91,9 +92,9 @@
 | `Character.ShikenJonin4.Initial` | ミニマップの頭文字 | 四 | 4 | なし | `src/shared/Characters.luau:134` | 訳案 |  |
 | `Character.ShikenJonin5.Initial` | ミニマップの頭文字 | 五 | 5 | なし | `src/shared/Characters.luau:142` | 訳案 |  |
 | `Character.ShikenJonin6.Initial` | ミニマップの頭文字 | 六 | 6 | なし | `src/shared/Characters.luau:213` | 訳案 | `066ce85` で足した |
-| `Character.KaseiJonin1.Initial` | ミニマップの頭文字 | 七 | 7 | なし | `src/shared/Characters.luau` | 訳案 | #134 で足した |
-| `Character.KaseiJonin2.Initial` | ミニマップの頭文字 | 八 | 8 | なし | `src/shared/Characters.luau` | 訳案 | #134 で足した |
-| `Character.KaseiJonin3.Initial` | ミニマップの頭文字 | 九 | 9 | なし | `src/shared/Characters.luau` | 訳案 | #134 で足した |
+| `Character.KaseiJonin1.Initial` | ミニマップの頭文字 | 七 | 7 | なし | `src/shared/Characters.luau:226`（`0a7fd5e` の時点） | 訳案 | #134 の `0a7fd5e` で足した、出撃した人数が2人以上のときだけ出る |
+| `Character.KaseiJonin2.Initial` | ミニマップの頭文字 | 八 | 8 | なし | `src/shared/Characters.luau:236`（`0a7fd5e` の時点） | 訳案 | #134 の `0a7fd5e` で足した、出撃した人数が3人以上のときだけ出る |
+| `Character.KaseiJonin3.Initial` | ミニマップの頭文字 | 九 | 9 | なし | `src/shared/Characters.luau:246`（`0a7fd5e` の時点） | 訳案 | #134 の `0a7fd5e` で足した、出撃した人数が4人以上のときだけ出る |
 
 ## 戦場の上忍と首領の名前
 
@@ -148,7 +149,7 @@ README の見積もりの決まりの幅（20px で約258px）で同じ計算を
 | `Senjo.Hyoki.Mikatagun.Shuryo` | 戦場の名前の頭の表記（味方軍の首領） | 味方首領 | Allied Commander | なし | `src/shared/Characters.luau:251`（`14bf37c` の時点） | 訳案 | 用語 首領・軍、今はハヤテ（`Senjo.Name` の味方首領 ハヤテ）だけに付く |
 | `Senjo.Hyoki.Tekigun.Shuryo` | 戦場の名前の頭の表記（敵軍の首領）。番号の無い試験の首領は、この表記だけを名前にする | 敵首領 | Enemy Commander | なし | `src/shared/Characters.luau:252`（`14bf37c` の時点） | 訳案 | 用語 首領・軍、試験の首領の頭上の名札と秘計の知らせの `{user}` はこの文だけになる、推定超過（頭上の名札 160px・18px の太字で縮めない、英語は約166px、日本語は約54px）、`31b71bc` から首領の段の1行目（約184px・18px から 14px の太字で、札は無い）にも出し、◆ Enemy Commander は 14px で約148px で、16px で入る見込み（日本語の ◆ 敵首領は約61px）、`5155280` から伊賀1と伊賀1・軍団の帳簿（試作）の敵首領はアトザ（`Senjo.Name` の敵首領 アトザ）で、この文だけの名前は試験の首領の出る試験用ステージと伊賀1・敗北確認に残る |
 | `Senjo.Name` | 戦場の首領の名前（試験用でない NPC） | {hyoki} {name} | {hyoki} {name} | `{hyoki}` 首領の表記（`Senjo.Hyoki.*`）、`{name}` キャラクターの名前（上の `Character.*.Name`。定義に無い ID はその ID） | `src/shared/Characters.luau:270`（`14bf37c` の時点） | 訳案 | 正式な名前を半角の空白で区切って後ろに残す、今は伊賀第1ステージの仮版などの味方首領 ハヤテと、同じステージの `5155280` からの敵首領 アトザだけ（`14bf37c` の前は上忍の敵将 カルマ・敵将 アウンもこの形で、上忍は今は `Character.*.Name` をそのまま出す）、推定超過（頭上の名札 160px・18px の太字で縮めない、Allied Commander Hayate で英語は約232px、日本語は味方首領 ハヤテで約131px。`5155280` からの敵首領 アトザは Enemy Commander Atoza で英語は約226px、日本語は約113px で、Allied Commander Hayate より短い）、`31b71bc` から首領の段の1行目（約184px・18px から 14px の太字で、札は無い）にも出し、◆ Allied Commander Hayate は 14px でも約199px で末尾を切る見込み（日本語の ◆ 味方首領 ハヤテは約121px で 18px で入る）、`5155280` からの ◆ Enemy Commander Atoza も 14px で約195px で末尾を切る見込み（日本語の ◆ 敵首領 アトザは約106px で 18px で入る） |
-| `Senjo.NameBango` | 戦場の上忍の名前（試験用の NPC） | 上忍{bango} | Jonin {bango} | `{bango}` 試験用の NPC の番号（`Characters.luau` の bango。試験の上忍1〜6は 1〜6） | `src/shared/Characters.luau:267`（`14bf37c` の時点。頭の「上忍」は `src/shared/Characters.luau:256`、番号は `src/shared/Characters.luau:162,172,182,193,203,214`） | 訳案 | 用語 上忍、`14bf37c`（#119 の PM判断 2026-11-04 12:27）で {hyoki}{bango}・{hyoki} {bango}（敵将1・味方将3、Enemy Jonin 1・Allied Jonin 3）から直した、仮の名前で人選の確定で替わる（英訳案も開発の仮）、「試験の」を落として番号だけを残すので、glossary.md の語順の Test {Term} は使わない、英語は Jonin と番号の間に半角の空白を入れる、番号の無い試験の首領はこの形でなく `Senjo.Hyoki.Tekigun.Shuryo` だけを出す、頭上の名札は英語の Jonin 1 で約72px、日本語は上忍1で約47px で収まる見込み（推定）、部隊を失った上忍（と `62fd618` からの上忍が率いる部隊。hud.md の `Minimap.Shosai.ButaiName.Jonin`）のミニマップの詳細の1行目は、◆ Jonin 3 で英語は 18px で約97px（14px で約75px）で、札を出す間の約116px にも 18px で入る見込みになったので、推定超過の印を外した（推定。前は札を出す間に 14px で末尾を切り、◆ Allied Jonin 3 で約122px、◆ Enemy Jonin 1 で約126px）、日本語は ◆ 上忍3 で 18px で約70px |
+| `Senjo.NameBango` | 戦場の上忍の名前（試験用の NPC） | 上忍{bango} | Jonin {bango} | `{bango}` 試験用の NPC の番号（`Characters.luau` の bango。試験の上忍1〜6は 1〜6、`0a7fd5e` からの加勢の上忍1〜3は 7〜9） | `src/shared/Characters.luau:267`（`14bf37c` の時点。頭の「上忍」は `src/shared/Characters.luau:256`、番号は `src/shared/Characters.luau:162,172,182,193,203,214`。加勢の上忍の番号は `0a7fd5e` の `src/shared/Characters.luau:227,237,247` で、同じ時点の文の行は 300、頭の「上忍」は 289） | 訳案 | 用語 上忍、`14bf37c`（#119 の PM判断 2026-11-04 12:27）で {hyoki}{bango}・{hyoki} {bango}（敵将1・味方将3、Enemy Jonin 1・Allied Jonin 3）から直した、仮の名前で人選の確定で替わる（英訳案も開発の仮）、「試験の」を落として番号だけを残すので、glossary.md の語順の Test {Term} は使わない、英語は Jonin と番号の間に半角の空白を入れる、番号の無い試験の首領はこの形でなく `Senjo.Hyoki.Tekigun.Shuryo` だけを出す、頭上の名札は英語の Jonin 1 で約72px、日本語は上忍1で約47px で収まる見込み（推定）、部隊を失った上忍（と `62fd618` からの上忍が率いる部隊。hud.md の `Minimap.Shosai.ButaiName.Jonin`）のミニマップの詳細の1行目は、◆ Jonin 3 で英語は 18px で約97px（14px で約75px）で、札を出す間の約116px にも 18px で入る見込みになったので、推定超過の印を外した（推定。前は札を出す間に 14px で末尾を切り、◆ Allied Jonin 3 で約122px、◆ Enemy Jonin 1 で約126px）、日本語は ◆ 上忍3 で 18px で約70px |
 
 ## クラン
 

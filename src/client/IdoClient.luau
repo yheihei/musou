@@ -70,6 +70,8 @@ local tgui = false
 local hayai: number? = nil
 -- 押した時刻（os.clock）と、押してから最初に描くフレームまでの秒
 local oshitaAt: number? = nil
+-- 押したときのフェーズ（押した直後に、移動せずにフェーズが変わったかを見る）
+local oshitaPhase: string? = nil
 local hyoji: number? = nil
 -- 送った側から持ち越した値
 local mochikoshi: { ban: number?, hyoji: number?, hozon: number?, ido: number?, moto: string? } = {}
@@ -404,6 +406,7 @@ function IdoClient.osu(shurui: IdoHyoji.Shurui): boolean
 	if suru then
 		local now = os.clock()
 		oshitaAt = now
+		oshitaPhase = if party then party.phase else nil
 		hyoji = nil
 		watasu()
 		apply((IdoHyoji.osu(state, shurui, now)))
@@ -435,9 +438,9 @@ local function refresh()
 		shutsugekiMita = true
 	end
 	if state.dan == "Oshita" and party then
-		-- 押した直後に、同じサーバーの中で出撃したか、ロビーへ戻った（移動しなかった）
-		local moto = if state.shurui == "Shutsugeki" then "Lobby" else "Result"
-		if party.phase ~= moto then
+		-- 押した直後に、同じサーバーの中で出撃したか、ロビーへ戻った（移動しなかった）。押したときのフェーズと比べる
+		-- （戦闘のサーバーのロビーから押した帰還は、ロビーのままなので外さない）
+		if IdoHyoji.kirikaeta(state.shurui :: IdoHyoji.Shurui, oshitaPhase, party.phase) then
 			apply(IdoHyoji.kirikae(state))
 		end
 	elseif state.dan == "Junbi" then

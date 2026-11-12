@@ -2,9 +2,12 @@
 -- 出撃前の画面の人数の欄（#191）。募集の組（PartyState の jogen がある）にいるときだけ出し、組の人数の上限を
 -- 1〜パーティーの最大人数から選ぶ。選べるのはリーダーだけで、今の人数より少なくはできない。
 -- 上限 1 の組には、ほかの人が入れない（1人で出撃する）。
+-- 設定人数がそろうまで出撃できない検査が有効な間（PartyState の soroi。#185）は、見出しに「今の人数/設定人数」を添える
+-- （募集エリアの札と同じ形。Boshu.fuda）。
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local Config = require(ReplicatedStorage.Shared.Config)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -17,6 +20,7 @@ local NinzuSection = {}
 -- ボタンの高さと間隔（ピクセル）
 local HEIGHT = 44
 local GAP = 6
+local MIDASHI = "人数"
 
 type Choice = {
 	ninzu: number,
@@ -25,8 +29,9 @@ type Choice = {
 }
 
 function NinzuSection.build(context: SectionKit.Context): SectionKit.Section
-	local frame, content = SectionKit.section("Ninzu", "人数", 0)
+	local frame, content = SectionKit.section("Ninzu", MIDASHI, 0)
 	frame.Visible = false
+	local midashi = frame:FindFirstChild("Title") :: TextLabel
 	local max = Config.Party.MaxMembers
 	local row: Frame = Ui.create("Frame", {
 		Name = "Choices",
@@ -97,6 +102,7 @@ function NinzuSection.build(context: SectionKit.Context): SectionKit.Section
 			isLeader = SectionKit.isLeader(state)
 			ima = #state.members
 			frame.Visible = jogen ~= nil
+			midashi.Text = if state.soroi and jogen then `{MIDASHI}　{Boshu.fuda(ima, jogen)}` else MIDASHI
 			for _, choice in choices do
 				local dimmed = not isLeader or choice.ninzu < ima
 				SectionKit.paintChoice(choice.button, choice.stroke, choice.ninzu == jogen, dimmed)

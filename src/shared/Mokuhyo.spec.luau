@@ -193,6 +193,221 @@ test("順番が来たときに対象が最終離脱していたら、古い指�
 	expect(Mokuhyo.dasuKa("Atoza", { Aun = true })).toBe(true)
 end)
 
+-- 評価し直した結果を「ID:結果:理由か足りない段階」の並びにする
+local function kekkaOf(list: { Mokuhyo.Kekka }): { string }
+	local result = {}
+	for _, line in list do
+		local ato = line.riyu or (if line.machi then table.concat(line.machi, "+") else "")
+		table.insert(result, `{line.entry.id}:{line.kekka}:{ato}`)
+	end
+	return result
+end
+
+local function sutetaOf(list: { Mokuhyo.Suteta }): { string }
+	local result = {}
+	for _, line in list do
+		table.insert(result, `{line.entry.id}:{line.mae}`)
+	end
+	return result
+end
+
+-- 目標によらず同じ条件で評価し直す
+local function hyoka(state: Mokuhyo.State, fields: { [string]: any }?): { string }
+	return kekkaOf(Mokuhyo.hyoka(state, Mokuhyo.entriesOf("Iga1"), function(_entry: Mokuhyo.Entry)
+		return jokenOf(fields)
+	end))
+end
+
+test(
+	"先に済ませる段階は、アウンが開始、アトザが開始とアトザの到着（#184 の PM判断 2026-11-12）",
+	function()
+		expect(entryOf("Iga1", "MokuhyoAun").saki).toEqual({ "Kaishi" } :: { any })
+		expect(entryOf("Iga1", "MokuhyoAtoza").saki).toEqual({ "Kaishi", "Tochaku" } :: { any })
+		expect(Mokuhyo.dankaiOf("Kaishi")).toBe("Kaishi")
+		expect(Mokuhyo.dankaiOf("Kaishi", "Aun")).toBe("Kaishi")
+		expect(Mokuhyo.dankaiOf("Tochaku", "Atoza")).toBe("Tochaku:Atoza")
+		local state = Mokuhyo.new()
+		expect(Mokuhyo.tarinai(state, entryOf("Iga1", "MokuhyoAun"))).toEqual({ "Kaishi" })
+		expect(Mokuhyo.tarinai(state, entryOf("Iga1", "MokuhyoAtoza"))).toEqual({ "Kaishi", "Tochaku:Atoza" })
+		-- 表の誤り（自分のきっかけが無い・無い段階・重なり）
+		local original = Mokuhyo.definitions.Iga1
+		Mokuhyo.definitions.Iga1 = {
+			{ id = "MokuhyoAun", jonin = "Aun", kikkake = "Kaishi", saki = { "Nai" :: any } },
+			{ id = "MokuhyoAtoza", jonin = "Atoza", kikkake = "Tochaku", saki = { "Kaishi", "Tochaku", "Kaishi" } },
+		}
+		local joined = table.concat(Mokuhyo.check(), "\n")
+		Mokuhyo.definitions.Iga1 = original
+		expect(
+			string.find(
+				joined,
+				"目標 MokuhyoAun の先に済ませる段階に、自分のきっかけが無い",
+				1,
+				true
+			) ~= nil
+		).toBe(true)
+		expect(string.find(joined, "目標 MokuhyoAun の先に済ませる段階 Nai は無い", 1, true) ~= nil).toBe(
+			true
+		)
+		expect(
+			string.find(joined, "目標 MokuhyoAtoza の先に済ませる段階 Kaishi が重なっている", 1, true)
+				~= nil
+		).toBe(true)
+		expect(Mokuhyo.check()).toEqual({})
+	end
+)
+
+test(
+	"通常の順（開始 → アトザの到着）では、開始の段階でアウン、到着の段階でアトザの目標を送る",
+	function()
+		local aun = entryOf("Iga1", "MokuhyoAun")
+		local atoza = entryOf("Iga1", "MokuhyoAtoza")
+		local state = Mokuhyo.new()
+		expect(Mokuhyo.jotaiOf(state, aun)).toBe("Mada")
+		expect(Mokuhyo.jotaiOf(state, atoza)).toBe("Mada")
+		-- 段階が済む前に評価しても、何も送らない
+		expect(hyoka(state)).toEqual({})
+		Mokuhyo.sumasu(state, "Kaishi")
+		-- アトザはまだ着いていない（きっかけがまだ）ので、いないとも待ちとも決めない
+		expect(hyoka(state, { iru = true })).toEqual({ "MokuhyoAun:Okuru:" })
+		expect(Mokuhyo.jotaiOf(state, aun)).toBe("Okutta")
+		expect(Mokuhyo.jotaiOf(state, atoza)).toBe("Mada")
+		expect(Mokuhyo.tarinai(state, atoza)).toEqual({ "Tochaku:Atoza" })
+		Mokuhyo.sumasu(state, "Tochaku", "Atoza")
+		expect(Mokuhyo.jotaiOf(state, atoza)).toBe("Sorotta")
+		expect(hyoka(state, { taijo = { Aun = true } })).toEqual({ "MokuhyoAtoza:Okuru:" })
+		expect(state.okutta).toEqual({ MokuhyoAun = true, MokuhyoAtoza = true })
+		-- 同じ段階の知らせが重なっても、同じ出撃では送り直さない
+		Mokuhyo.sumasu(state, "Kaishi")
+		Mokuhyo.sumasu(state, "Tochaku", "Atoza")
+		expect(hyoka(state)).toEqual({})
+		-- 再出撃（新しい記録）では、段階も空に戻る
+		local tsugi = Mokuhyo.new()
+		expect(tsugi).toEqual({ okutta = {}, sunda = {}, haki = {} })
+		expect(hyoka(tsugi)).toEqual({})
+	end
+)
+
+test(
+	"開始の会話の途中でアウンが最終離脱してアトザが着いたら、アトザの目標は開始の段階が済むまで待たせる",
+	function()
+		local aun = entryOf("Iga1", "MokuhyoAun")
+		local atoza = entryOf("Iga1", "MokuhyoAtoza")
+		local state = Mokuhyo.new()
+		-- アウンの最終離脱（開始の段階より前）。アウンの目標は破棄する
+		expect(sutetaOf(Mokuhyo.suteru(state, Mokuhyo.entriesOf("Iga1"), "Taijo", { Aun = true }))).toEqual({
+			"MokuhyoAun:Mada",
+		})
+		expect(state.haki).toEqual({ MokuhyoAun = "Taijo" } :: { [string]: any })
+		-- アトザの到着の段階が先に済む。開始の段階が足りないので送らない
+		Mokuhyo.sumasu(state, "Tochaku", "Atoza")
+		expect(hyoka(state, { taijo = { Aun = true } })).toEqual({ "MokuhyoAtoza:Machi:Kaishi" })
+		expect(Mokuhyo.jotaiOf(state, atoza)).toBe("Machi")
+		expect(state.okutta).toEqual({})
+		-- 開始の行を送り終えたら、待っていたアトザの目標だけを送る
+		Mokuhyo.sumasu(state, "Kaishi")
+		expect(hyoka(state, { taijo = { Aun = true } })).toEqual({ "MokuhyoAtoza:Okuru:" })
+		expect(Mokuhyo.jotaiOf(state, aun)).toBe("Haki")
+		expect(state.okutta).toEqual({ MokuhyoAtoza = true })
+		expect(hyoka(state, { taijo = { Aun = true } })).toEqual({})
+	end
+)
+
+test(
+	"最終離脱の知らせが破棄より先に評価へ届いても、開始の段階でアウンを破棄してからアトザを表の順に送る",
+	function()
+		local state = Mokuhyo.new()
+		Mokuhyo.sumasu(state, "Tochaku", "Atoza")
+		Mokuhyo.sumasu(state, "Kaishi")
+		expect(hyoka(state, { taijo = { Aun = true } })).toEqual({ "MokuhyoAun:Haki:Taijo", "MokuhyoAtoza:Okuru:" })
+		expect(state.haki).toEqual({ MokuhyoAun = "Taijo" } :: { [string]: any })
+		-- 破棄した目標は、最終離脱の集合が空で届いても送らない
+		expect(hyoka(state)).toEqual({})
+		expect({ Mokuhyo.okuru(state, entryOf("Iga1", "MokuhyoAun"), jokenOf()) }).toEqual({ false, "Haki" } :: { any })
+	end
+)
+
+test("待っている間に決着したら破棄し、後で段階がそろっても送らない", function()
+	local atoza = entryOf("Iga1", "MokuhyoAtoza")
+	local state = Mokuhyo.new()
+	Mokuhyo.sumasu(state, "Tochaku", "Atoza")
+	expect(hyoka(state)).toEqual({ "MokuhyoAtoza:Machi:Kaishi" })
+	-- 決着。待っていたアトザの目標と、きっかけがまだのアウンの目標を破棄する（破棄する前の様子を返す）
+	expect(sutetaOf(Mokuhyo.suteru(state, Mokuhyo.entriesOf("Iga1"), "Kecchaku"))).toEqual({
+		"MokuhyoAun:Mada",
+		"MokuhyoAtoza:Machi",
+	})
+	expect(state.haki).toEqual({ MokuhyoAun = "Kecchaku", MokuhyoAtoza = "Kecchaku" } :: { [string]: any })
+	expect(Mokuhyo.jotaiOf(state, atoza)).toBe("Haki")
+	Mokuhyo.sumasu(state, "Kaishi")
+	expect(hyoka(state)).toEqual({})
+	expect(state.okutta).toEqual({})
+	-- 破棄は1回だけ数える。送った目標は決着でも破棄にしない
+	expect(Mokuhyo.suteru(state, Mokuhyo.entriesOf("Iga1"), "Kecchaku")).toEqual({})
+	local okutta = Mokuhyo.new()
+	Mokuhyo.sumasu(okutta, "Kaishi")
+	expect(hyoka(okutta)).toEqual({ "MokuhyoAun:Okuru:" })
+	expect(sutetaOf(Mokuhyo.suteru(okutta, Mokuhyo.entriesOf("Iga1"), "Kecchaku"))).toEqual({ "MokuhyoAtoza:Mada" })
+	expect(Mokuhyo.jotaiOf(okutta, entryOf("Iga1", "MokuhyoAun"))).toBe("Okutta")
+end)
+
+test(
+	"待っている間に対象が最終離脱したら破棄し、別の将の最終離脱では破棄しない",
+	function()
+		local state = Mokuhyo.new()
+		Mokuhyo.sumasu(state, "Tochaku", "Atoza")
+		expect(hyoka(state)).toEqual({ "MokuhyoAtoza:Machi:Kaishi" })
+		-- カルマの最終離脱では何も破棄しない
+		expect(Mokuhyo.suteru(state, Mokuhyo.entriesOf("Iga1"), "Taijo", { Karma = true })).toEqual({})
+		expect(Mokuhyo.suteru(state, Mokuhyo.entriesOf("Iga1"), "Taijo")).toEqual({})
+		-- アトザの最終離脱で、待っていたアトザの目標を破棄する
+		expect(sutetaOf(Mokuhyo.suteru(state, Mokuhyo.entriesOf("Iga1"), "Taijo", { Atoza = true, Karma = true }))).toEqual({
+			"MokuhyoAtoza:Machi",
+		})
+		Mokuhyo.sumasu(state, "Kaishi")
+		expect(hyoka(state, { taijo = { Atoza = true, Karma = true } })).toEqual({ "MokuhyoAun:Okuru:" })
+		expect(state.okutta).toEqual({ MokuhyoAun = true })
+		-- 破棄の知らせが無くても、待っている目標は評価のときの最終離脱で破棄する
+		local betsu = Mokuhyo.new()
+		Mokuhyo.sumasu(betsu, "Tochaku", "Atoza")
+		expect(hyoka(betsu, { taijo = { Atoza = true } })).toEqual({ "MokuhyoAtoza:Haki:Taijo" })
+		Mokuhyo.sumasu(betsu, "Kaishi")
+		expect(hyoka(betsu)).toEqual({ "MokuhyoAun:Okuru:" })
+	end
+)
+
+test(
+	"開始のイベントシーンをスキップしても台詞を出せなくても、段階は済んだことになり目標は詰まらない",
+	function()
+		-- 印は台詞を出せたかを問わない。開始の段階の印だけでアウンの目標を送る
+		local state = Mokuhyo.new()
+		Mokuhyo.sumasu(state, "Kaishi")
+		expect(hyoka(state)).toEqual({ "MokuhyoAun:Okuru:" })
+		Mokuhyo.sumasu(state, "Tochaku", "Atoza")
+		expect(hyoka(state)).toEqual({ "MokuhyoAtoza:Okuru:" })
+		-- 別の将の到着では、アトザの到着の段階は済まない
+		local betsu = Mokuhyo.new()
+		Mokuhyo.sumasu(betsu, "Kaishi")
+		Mokuhyo.sumasu(betsu, "Tochaku", "Aun")
+		Mokuhyo.sumasu(betsu, "Tochaku")
+		expect(hyoka(betsu)).toEqual({ "MokuhyoAun:Okuru:" })
+		expect(Mokuhyo.jotaiOf(betsu, entryOf("Iga1", "MokuhyoAtoza"))).toBe("Mada")
+	end
+)
+
+test(
+	"段階がそろっても、戦闘の外と対象のいない戦場では見送り、破棄にも送ったことにもしない",
+	function()
+		local state = Mokuhyo.new()
+		Mokuhyo.sumasu(state, "Kaishi")
+		expect(hyoka(state, { battle = false })).toEqual({ "MokuhyoAun:Miokuri:SentoGai" })
+		expect(hyoka(state, { iru = false })).toEqual({ "MokuhyoAun:Miokuri:Inai" })
+		expect(state.okutta).toEqual({})
+		expect(state.haki).toEqual({})
+		expect(Mokuhyo.jotaiOf(state, entryOf("Iga1", "MokuhyoAun"))).toBe("Sorotta")
+		expect(hyoka(state)).toEqual({ "MokuhyoAun:Okuru:" })
+	end
+)
+
 type Item = { id: string, speaker: string, at: number }
 
 local function itemOf(id: string, speaker: string?): Item

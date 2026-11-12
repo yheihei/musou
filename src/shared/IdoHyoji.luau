@@ -105,6 +105,8 @@ IdoHyoji.HAN = HAN
 IdoHyoji.ATTRIBUTE = "IdoJotai"
 -- サーバーが、経路の旗（窓口の上書きを含む）を置く workspace の Attribute（boolean）
 IdoHyoji.YUKOU_ATTRIBUTE = "YoyakuIdo"
+-- 戦闘のサーバーのロビーに残った人の、出撃前の画面のボタンの文
+IdoHyoji.MODORU_TEXT = "公開ロビーへ戻る"
 -- クライアントが、サーバーをまたいで計測を持ち越す TeleportService の設定の名前
 IdoHyoji.KEISOKU_SETTING = "IdoKeisoku"
 
@@ -231,6 +233,27 @@ function IdoHyoji.idoSuru(shurui: Shurui, sento: boolean, yukou: boolean, kumi: 
 		return sento
 	end
 	return not sento and (kumi or (yukou and ninzu == 1))
+end
+
+-- 戦闘のサーバーのロビーに残った人（帰還の失敗、着いた後のあきらめ、もう一度挑むで戻った人）に、出撃前の画面で
+-- 「公開ロビーへ戻る」を出すか（#187 の PM判断 2026-11-12）。sento はサーバーが置いた値（workspace の Attribute）、
+-- phase は PartyState のフェーズ。公開ロビーでは出さない
+function IdoHyoji.modoruDasu(sento: boolean, phase: string): boolean
+	return sento and phase == "Lobby"
+end
+
+-- 戦闘のサーバーのロビーから、再戦なしで公開ロビーへの帰還を受け付けるか（サーバーの検査と、ボタンを明るくするか）。
+-- leader は押した人がリーダーか（リザルトの帰還と同じ決まり）、machi は切符からの出撃を待っている間か。
+-- 送っている最中の重なりは、送る側が 1 つの試行にまとめる
+function IdoHyoji.modoreru(sento: boolean, phase: string, leader: boolean, machi: boolean): boolean
+	return IdoHyoji.modoruDasu(sento, phase) and leader and not machi
+end
+
+-- 押した直後（Oshita）に、移動せずにフェーズが変わったか。oshita は押したときのフェーズ（分からなければ、出撃はロビー、
+-- 帰還はリザルトから押したとみなす）。ロビーから押した帰還は、ロビーのままなら変わっていない
+function IdoHyoji.kirikaeta(shurui: Shurui, oshita: string?, ima: string): boolean
+	local moto = oshita or (if shurui == "Shutsugeki" then "Lobby" else "Result")
+	return ima ~= moto
 end
 
 -- このサーバーから次に移るときの種類（Roblox の移動画面に引き継ぐ表示を、移動の前に決めておく）
@@ -418,7 +441,7 @@ end
 
 -- 画面に出す文のすべて（対訳の照合と、はみ出しの確認用）
 function IdoHyoji.bunIchiran(): { string }
-	local list: { string } = { IdoHyoji.midashi("Shutsugeki"), IdoHyoji.midashi("Kikan") }
+	local list: { string } = { IdoHyoji.midashi("Shutsugeki"), IdoHyoji.midashi("Kikan"), IdoHyoji.MODORU_TEXT }
 	for _, text in JOTAI do
 		table.insert(list, text)
 	end

@@ -34,6 +34,8 @@ local party = Party.new()
 local daicho = PartyDaicho.new()
 -- 窓口で上書きした募集の旗。nil なら Config のまま
 local boshuOverride: boolean? = nil
+-- 窓口で上書きした、設定人数がそろうまで出撃できない検査の旗（#185）。nil なら Config のまま
+local soroiOverride: boolean? = nil
 local partyStateRemote: RemoteEvent
 local rejectedRemote: RemoteEvent
 local changed = Instance.new("BindableEvent")
@@ -54,6 +56,11 @@ function PartyService.isBoshu(): boolean
 		if boshuOverride ~= nil then boshuOverride else Boshu.hata(RunService:IsStudio()),
 		SentoHantei.isSento()
 	)
+end
+
+-- 募集の組の出撃に、在籍の人数が設定人数（上限）とそろうことが要るか（#185。既定は Config.Boshu.SoroiYukou、窓口の SetNinzuSoroi で上書き）
+function PartyService.isSoroi(): boolean
+	return if soroiOverride ~= nil then soroiOverride else Boshu.soroiHata()
 end
 
 -- 範囲のパーティー。無い範囲なら nil
@@ -127,6 +134,9 @@ local function stateOf(scope: number): RemoteSchema.PartyState
 	local kumi = if scope ~= PartyService.MAIN then PartyDaicho.get(daicho, scope) else nil
 	if kumi then
 		state.jogen = kumi.jogen
+		if PartyService.isSoroi() then
+			state.soroi = true
+		end
 	end
 	return state
 end
@@ -299,6 +309,12 @@ function PartyService.setKumiJogen(player: Player, jogen: number): PartyDaicho.R
 	return nil
 end
 
+-- 設定人数がそろうまで出撃できない検査の旗を上書きする（窓口。nil で Config に戻す）。今ある組の設定人数は変えない
+function PartyService.setSoroi(value: boolean?)
+	soroiOverride = value
+	PartyService.refresh()
+end
+
 -- Remotes.SetKumiJogen（出撃前の画面の人数の欄。#191）。断ったら、画面に出す理由だけを本人に返す
 local function onSetKumiJogen(player: Player, jogen: unknown)
 	if not RemoteSchema.validate.SetKumiJogen(jogen) then
@@ -400,14 +416,33 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"SetNinzuSoroi",
+		"<on|off|kitei>",
+		"募集の組の出撃を、在籍の人数が設定人数（上限）とそろうまで断る検査（#185）の旗を上書きする（kitei で既定の Config.Boshu.SoroiYukou に戻す）。有効な間は、足りなければ NinzuFusoku で断り、募集エリアで作る組の設定人数の既定が Config.Boshu.SoroiKiteiJogen になる。今ある組の設定人数は変えない",
+		function(value)
+			local hata: boolean? = nil
+			if value == "on" then
+				hata = true
+			elseif value == "off" then
+				hata = false
+			elseif value ~= "kitei" then
+				error(`on・off・kitei のどれかで指定する（{tostring(value)}）`, 0)
+			end
+			PartyService.setSoroi(hata)
+			return `設定人数がそろうまで出撃できない検査は {if PartyService.isSoroi()
+				then "有効"
+				else "無効"}`
+		end
+	)
+	DebugCommand.register(
 		"TsukuruKumi",
 		"<プレイヤー名> [人数の上限]",
-		"プレイヤーをリーダーにして組を作る（上限の既定は Config.Boshu.KiteiJogen）。募集が有効なサーバーだけ",
+		"プレイヤーをリーダーにして組を作る（上限の既定は Config.Boshu.KiteiJogen。SetNinzuSoroi が有効な間は SoroiKiteiJogen）。募集が有効なサーバーだけ",
 		function(name, jogen)
 			local player = DebugCommand.findPlayer(name)
 			local limit = if jogen ~= nil
 				then DebugCommand.toNumber(jogen, "人数の上限")
-				else Config.Boshu.KiteiJogen
+				else Boshu.kiteiJogen(PartyService.isSoroi())
 			local kumiId, riyu = PartyService.tsukuruKumi(player, limit)
 			if not kumiId then
 				return `{player.Name} の組を作れなかった（{tostring(riyu)}）`
@@ -456,7 +491,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpKumi",
 		"",
-		"募集の様子を JSON で返す。boshu は募集を使っているか、sento は戦闘のサーバーか、kumi は組ごとの番号 id・上限 jogen・その組の PartyState（state）、nashi はどの範囲にもいない人、main は主のパーティーの人数",
+		"募集の様子を JSON で返す。boshu は募集を使っているか、soroi は設定人数がそろうまで出撃できない検査が有効か、sento は戦闘のサーバーか、kumi は組ごとの番号 id・上限 jogen・その組の PartyState（state）、nashi はどの範囲にもいない人、main は主のパーティーの人数",
 		function()
 			local kumiDump = {}
 			for _, kumi in daicho.kumi do
@@ -470,6 +505,7 @@ local function registerDebugCommands()
 			end
 			return HttpService:JSONEncode({
 				boshu = PartyService.isBoshu(),
+				soroi = PartyService.isSoroi(),
 				sento = SentoHantei.isSento(),
 				kumi = kumiDump,
 				nashi = nashi,
