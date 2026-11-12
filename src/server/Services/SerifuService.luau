@@ -12,6 +12,9 @@
 -- 台詞 ID は Serifu.luau の表の ID のほか、イベントシーンの台本の行（「シーン ID.台本の ID」。開始の会話を戦闘の画面で流す
 -- 出撃。#87）も送れる。文は ReplicatedStorage.Shared.KaishiKaiwa の textOf がどちらからも引く（クライアントも同じ）
 
+-- 目標の指示（#184 の PM判断 2026-11-11。ReplicatedStorage.Shared.Mokuhyo の表の ID。文は Serifu.luau）も同じ Remote で送る
+-- （MokuhyoService）。クライアントは台詞の順番待ちの末尾に並べ、会話の枠には出さずに知らせの並び・音・ミニマップで出す
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)

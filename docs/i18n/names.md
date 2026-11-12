@@ -69,6 +69,9 @@
 | `Character.ShikenJonin4.Name` | キャラクターの名前 | 試験の上忍4 | Test Jonin 4 | なし | `src/shared/Characters.luau:130` | 訳案 | 用語 上忍、本作の試験用の NPC、`14f76de` から伊賀1・敗北確認（`Stage.Iga1Haiboku`）の敵軍の上忍（Teki4）、`066ce85` から伊賀第1ステージの仮版と伊賀1・軍団の帳簿（試作）の敵軍の上忍（Teki6）にも出る |
 | `Character.ShikenJonin5.Name` | キャラクターの名前 | 試験の上忍5 | Test Jonin 5 | なし | `src/shared/Characters.luau:138` | 訳案 | 用語 上忍、本作の試験用の NPC、伊賀1・敗北確認（`Stage.Iga1Haiboku`）だけに出る |
 | `Character.ShikenJonin6.Name` | キャラクターの名前 | 試験の上忍6 | Test Jonin 6 | なし | `src/shared/Characters.luau:208` | 訳案 | 用語 上忍、本作の試験用の NPC、`066ce85` で足した、伊賀第1ステージの仮版と伊賀1・軍団の帳簿（試作）の味方軍の上忍（Mikata3）、戦場の頭上の名札とミニマップの詳細には戦場の名前（下の `Senjo.NameBango` の上忍6）を出すので、この表示名は今の戦場の画面には出ない |
+| `Character.KaseiJonin1.Name` | キャラクターの名前 | 加勢の上忍1 | Reinforcing Jonin 1 | なし | `src/shared/Characters.luau` | 訳案 | 用語 上忍、#134 で足した、出撃した人数に応じて敵軍の拠点へ足す汎用の上忍（固有名と台詞は無い）。試験の上忍と同じ扱いで、戦場の頭上の名札とミニマップの詳細には戦場の名前（下の `Senjo.NameBango` の上忍7）を出すので、この表示名は今の戦場の画面には出ない |
+| `Character.KaseiJonin2.Name` | キャラクターの名前 | 加勢の上忍2 | Reinforcing Jonin 2 | なし | `src/shared/Characters.luau` | 訳案 | 用語 上忍、#134 で足した、出撃した人数に応じて敵軍の拠点へ足す汎用の上忍（固有名と台詞は無い）。試験の上忍と同じ扱いで、戦場の頭上の名札とミニマップの詳細には戦場の名前（下の `Senjo.NameBango` の上忍8）を出すので、この表示名は今の戦場の画面には出ない |
+| `Character.KaseiJonin3.Name` | キャラクターの名前 | 加勢の上忍3 | Reinforcing Jonin 3 | なし | `src/shared/Characters.luau` | 訳案 | 用語 上忍、#134 で足した、出撃した人数に応じて敵軍の拠点へ足す汎用の上忍（固有名と台詞は無い）。試験の上忍と同じ扱いで、戦場の頭上の名札とミニマップの詳細には戦場の名前（下の `Senjo.NameBango` の上忍9）を出すので、この表示名は今の戦場の画面には出ない |
 
 ## ミニマップの頭文字
 
@@ -88,6 +91,9 @@
 | `Character.ShikenJonin4.Initial` | ミニマップの頭文字 | 四 | 4 | なし | `src/shared/Characters.luau:134` | 訳案 |  |
 | `Character.ShikenJonin5.Initial` | ミニマップの頭文字 | 五 | 5 | なし | `src/shared/Characters.luau:142` | 訳案 |  |
 | `Character.ShikenJonin6.Initial` | ミニマップの頭文字 | 六 | 6 | なし | `src/shared/Characters.luau:213` | 訳案 | `066ce85` で足した |
+| `Character.KaseiJonin1.Initial` | ミニマップの頭文字 | 七 | 7 | なし | `src/shared/Characters.luau` | 訳案 | #134 で足した |
+| `Character.KaseiJonin2.Initial` | ミニマップの頭文字 | 八 | 8 | なし | `src/shared/Characters.luau` | 訳案 | #134 で足した |
+| `Character.KaseiJonin3.Initial` | ミニマップの頭文字 | 九 | 9 | なし | `src/shared/Characters.luau` | 訳案 | #134 で足した |
 
 ## 戦場の上忍と首領の名前
 

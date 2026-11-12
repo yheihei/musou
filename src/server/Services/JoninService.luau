@@ -5,6 +5,8 @@
 --
 -- - 出撃（StageService.started）で作り、決着とロビーのフェーズへの戻りで片付ける。配置の構成が無いステージでは作らない
 -- - 敵軍の上忍と首領の体力は、出撃したときの人数（StartInfo.partySize）で上げる。途中で抜けても変えない
+-- - 出撃したときの人数に応じて、加勢の上忍（#134。KaseiJonin.luau。汎用の敵軍の上忍）を配置の顔ぶれの後ろへ足す。
+--   配置の上忍と同じ道で作り、途中で抜けても消さず、次の出撃で作り直す
 -- - 上忍の位置は、部隊を進める間隔（Config.luau の Butai 節）ごとに率いる部隊の位置へ合わせる。
 --   戦闘のフェーズで部隊が消えていたら、率いる部隊を外してその場に残す
 -- - 首領は本陣の範囲にとどまる。setPosition で範囲の外の位置を渡されたら、範囲の縁へ寄せる（Hoshin.clampToRange）
@@ -133,6 +135,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
 local Kotaisen = require(ReplicatedStorage.Shared.Kotaisen)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
@@ -1160,11 +1163,18 @@ local function onStarted(info: StageService.StartInfo)
 		ranges[kyoten.id] = { cframe = kyoten.cframe, size = kyoten.size }
 	end
 	local tochaku = stage.tochaku
-	for _, entry in Jonin.entriesOf(haichi, stage) do
+	-- 顔ぶれに、出撃したときの人数ぶんの加勢の上忍を足す（#134。KaseiJonin.luau。配置の表は書き換えない）
+	for _, entry in Jonin.entriesOf(KaseiJonin.haichiOf(haichi, info.partySize, nil, stage), stage) do
 		local position = centers[entry.kyoten]
 		if not position then
 			warn(`JoninService: {entry.id} のいる拠点 {entry.kyoten} の目印が無いので出さない`)
 			continue
+		end
+		-- 加勢の上忍は、率いる部隊を置いた位置（先に将のいる拠点では中心からずらしてある）から始める。部隊がまだ無ければ
+		-- 拠点の中心から始め、部隊の位置へ合わせる今までの決まりで寄る
+		local kaseiButai = if KaseiJonin.isJonin(entry.id) and entry.butai then ButaiService.get(entry.butai) else nil
+		if kaseiButai then
+			position = { x = kaseiButai.position.x, z = kaseiButai.position.z }
 		end
 		-- 途中で着く将は、着くまで戦場に出さない（#184。TochakuService が着かせる）
 		if tochaku and tochaku.jonin == entry.id then

@@ -51,6 +51,10 @@ Colors.Character = {
 	ShikenJonin4 = Color3.fromRGB(165, 70, 130),
 	ShikenJonin5 = Color3.fromRGB(105, 75, 160),
 	ShikenJonin6 = Color3.fromRGB(60, 130, 170),
+	-- 加勢の上忍（#134）。敵軍に足す汎用の上忍。試験の上忍と見分けるよう、灰に寄せた紫
+	KaseiJonin1 = Color3.fromRGB(120, 95, 135),
+	KaseiJonin2 = Color3.fromRGB(135, 100, 120),
+	KaseiJonin3 = Color3.fromRGB(105, 100, 145),
 } :: { [string]: Color3 }
 
 return Colors

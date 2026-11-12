@@ -15,6 +15,8 @@ local SCENE_IDS = {
 	"Iga1Start.S01",
 	"Iga1Start.S02",
 	"Iga1Start.S03",
+	"Iga1Start.S12",
+	"Iga1Start.S13",
 	"Iga1Start.S04",
 	"Iga1Start.S05",
 	"Iga1Start.S06",
@@ -112,15 +114,15 @@ test(
 )
 
 test(
-	"1人（刃）の計画は、台本の7行を台本の順に流し、ハヤテの S11 の後に刃の一言だけを続ける",
+	"1人（刃）の計画は、台本の9行を台本の順に流し、ハヤテの S11 の後に刃の一言だけを続ける",
 	function()
 		local plan = KaishiKaiwa.planOf(SCENE, "Iga1", { "Jin" })
 		local ids = table.clone(SCENE_IDS)
 		table.insert(ids, "Iga1S07")
 		expect(idsOf(plan)).toEqual(ids)
-		expect(plan[7].speaker).toBe("Hayate")
-		expect(plan[8].speaker).toBe("Jin")
-		expect(plan[8].at > plan[7].at).toBe(true)
+		expect(plan[9].speaker).toBe("Hayate")
+		expect(plan[10].speaker).toBe("Jin")
+		expect(plan[10].at > plan[9].at).toBe(true)
 		expectAt(plan)
 	end
 )
@@ -136,7 +138,7 @@ test(
 		end
 		expect(idsOf(plan)).toEqual(ids)
 		local speakers = {}
-		for index = 8, 11 do
+		for index = 10, 13 do
 			table.insert(speakers, plan[index].speaker)
 		end
 		expect(speakers).toEqual({ "Jin", "Torika", "Sekishusai", "KanaOni" })
@@ -166,10 +168,10 @@ test(
 
 test("出撃していないキャラクターの一言は計画に入れない", function()
 	local plan = KaishiKaiwa.planOf(SCENE, "Iga1", { "Torika", "KanaOni" })
-	expect(#plan).toBe(9)
-	expect(plan[8].id).toBe("Iga1S08")
-	expect(plan[9].id).toBe("Iga1S10")
-	expect(#KaishiKaiwa.planOf(SCENE, "Iga1", {})).toBe(7)
+	expect(#plan).toBe(11)
+	expect(plan[10].id).toBe("Iga1S08")
+	expect(plan[11].id).toBe("Iga1S10")
+	expect(#KaishiKaiwa.planOf(SCENE, "Iga1", {})).toBe(9)
 	expect(KaishiKaiwa.nagasaOf({})).toBe(0)
 end)
 
@@ -184,7 +186,7 @@ test(
 			end
 		end
 		local plan = KaishiKaiwa.planOf(SCENE, "Iga1", { "Jin" })
-		expect(#serifu).toBe(7)
+		expect(#serifu).toBe(9)
 		for index, step in serifu do
 			local line = plan[index]
 			expect(line.id).toBe(KaishiKaiwa.serifuIdOf(SCENE, step.id :: string))
@@ -195,8 +197,8 @@ test(
 			-- 送った台詞 ID から、サーバーとクライアントが同じ文を引ける
 			expect(KaishiKaiwa.textOf(line.id)).toBe(step.text)
 		end
-		expect((plan[8].entry :: any).id).toBe("Iga1S07")
-		expect(plan[8].text).toBe(Serifu.textOf("Iga1S07"))
+		expect((plan[10].entry :: any).id).toBe("Iga1S07")
+		expect(plan[10].text).toBe(Serifu.textOf("Iga1S07"))
 	end
 )
 
@@ -204,7 +206,9 @@ test(
 	"台詞 ID の文は、Serifu.luau の表とシーンの台本のどちらからも引け、どちらにも無ければ nil",
 	function()
 		expect(KaishiKaiwa.textOf("Iga1S07")).toBe(Serifu.textOf("Iga1S07"))
-		expect(KaishiKaiwa.textOf("Iga1Start.S05")).toBe("風魔が蔵ばかり開けている…？")
+		expect(KaishiKaiwa.textOf("Iga1Start.S05")).toBe(
+			"風魔が攻めてきている...？ バカな...！ 何の利がある"
+		)
 		expect(KaishiKaiwa.textOf("Iga1Start.S07")).toBe(nil)
 		expect(KaishiKaiwa.textOf("Shiranai.S01")).toBe(nil)
 		expect(KaishiKaiwa.textOf("Iga1Start")).toBe(nil)
@@ -312,23 +316,23 @@ local function okureOf(plan: { KaishiKaiwa.Line }, deta: { Deta }): number?
 end
 
 test(
-	"伊賀1の開始の行は、1人で 8 行・約 49〜50 秒、4人で 11 行・約 67 秒（最後の行は 43.6 秒と 60.9 秒に出る）",
+	"伊賀1の開始の行は、1人で 10 行・約 62〜63 秒、4人で 13 行・約 80 秒（最後の行は 56.3 秒と 73.6 秒に出る）",
 	function()
 		-- 出撃したキャラクターごとの、計画の終わり（最後の行を出しきる秒）。文の長さで変わる
-		local owari = { Jin = 49.1, Torika = 49.4, Sekishusai = 49.6, KanaOni = 50.0 }
+		local owari = { Jin = 61.8, Torika = 62.1, Sekishusai = 62.3, KanaOni = 62.8 }
 		for id, byo in owari do
 			local plan = KaishiKaiwa.planOf(SCENE, "Iga1", { id })
-			expect(#plan).toBe(8)
-			expect(plan[8].at).toBeNear(43.6, 1e-6)
+			expect(#plan).toBe(10)
+			expect(plan[10].at).toBeNear(56.3, 1e-6)
 			expect(KaishiKaiwa.nagasaOf(plan)).toBeNear(byo, 1e-6)
 		end
 		local yonin = KaishiKaiwa.planOf(SCENE, "Iga1", YONIN)
-		expect(#yonin).toBe(11)
-		expect(yonin[11].at).toBeNear(60.9, 1e-6)
-		expect(KaishiKaiwa.nagasaOf(yonin)).toBeNear(67.3, 1e-6)
-		-- ハヤテの S11 は、何人でも 36.9 秒に出て 43.6 秒まで
-		expect(yonin[7].id).toBe("Iga1Start.S11")
-		expect(yonin[7].at).toBeNear(36.9, 1e-6)
+		expect(#yonin).toBe(13)
+		expect(yonin[13].at).toBeNear(73.6, 1e-6)
+		expect(KaishiKaiwa.nagasaOf(yonin)).toBeNear(80.1, 1e-6)
+		-- ハヤテの S11 は、何人でも 49.6 秒に出て 56.3 秒まで
+		expect(yonin[9].id).toBe("Iga1Start.S11")
+		expect(yonin[9].at).toBeNear(49.6, 1e-6)
 	end
 )
 
@@ -364,7 +368,7 @@ test(
 			expect(Serifu.isMonogatari(item.id)).toBe(true)
 			nobi += Serifu.battleTime(Serifu.textOf(item.id) :: string)
 		end
-		expect(nobi).toBeNear(17.3, 1e-6)
+		expect(nobi).toBeNear(17.6, 1e-6)
 		for _, sortied in { { "Jin" }, YONIN } do
 			local plan = KaishiKaiwa.planOf(SCENE, "Iga1", sortied)
 			local nagasa = KaishiKaiwa.nagasaOf(plan)
@@ -392,13 +396,13 @@ test(
 				end
 				aun += 1.5
 			end
-			-- 待ちは一番多くて 4 本（上限 8 の半分）。遅れは挟まった 3 本を出す秒数（17.3 秒）までで、増え続けない
+			-- 待ちは一番多くて 4 本（上限 8 の半分）。遅れは挟まった 3 本を出す秒数（17.6 秒）までで、増え続けない
 			expect(saidaiMachi).toBe(4)
 			expect(saidaiMachi < Config.Serifu.BattleQueueMax).toBe(true)
 			expect(saidaiOkure <= nobi + 1e-6).toBe(true)
 			expect(saidaiOwari <= nagasa + nobi + 1e-6).toBe(true)
 		end
-		-- 4人で3本とも挟まると、最後の行を出しきるのは 67.3 + 17.3 = 84.6 秒
+		-- 4人で3本とも挟まると、最後の行を出しきるのは 80.1 + 17.6 = 97.7 秒
 		local yonin = KaishiKaiwa.planOf(SCENE, "Iga1", YONIN)
 		local todoke = todokeOf(yonin)
 		for _, item in hasamu do
@@ -406,7 +410,7 @@ test(
 		end
 		local deta = nagasu(todoke)
 		expect(deta[#deta].id).toBe("Iga1S10")
-		expect(deta[#deta].hajime + deta[#deta].byo).toBeNear(84.6, 1e-6)
+		expect(deta[#deta].hajime + deta[#deta].byo).toBeNear(97.7, 1e-6)
 	end
 )
 
@@ -415,7 +419,7 @@ test(
 	function()
 		local plan = KaishiKaiwa.planOf(SCENE, "Iga1", YONIN)
 		local nagasa = KaishiKaiwa.nagasaOf(plan)
-		-- 出現の 3 本と、アウン・カルマ・味方の上忍 2 人の一時退避（どれも同じ瞬間。開始の 85 秒には起きにくい重なり）
+		-- 出現の 3 本と、アウン・カルマ・味方の上忍 2 人の一時退避（どれも同じ瞬間。開始の 98 秒には起きにくい重なり）
 		local kasanari = {
 			{ id = "Iga1B25", speaker = "Aun" },
 			{ id = "Iga1B26", speaker = "Karma" },

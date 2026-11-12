@@ -1077,7 +1077,8 @@ local function onStarted(info: StageService.StartInfo)
 	if not stage or not stage.gundan then
 		return
 	end
-	local created, problems = Gundan.forStage(info.stageId)
+	-- 出撃したときの人数ぶんの加勢の上忍（#134）も、配置の上忍と同じく上忍の軍団として帳簿に入れる
+	local created, problems = Gundan.forStage(info.stageId, nil, info.partySize)
 	if not created then
 		for _, problem in problems do
 			addMondai(problem)

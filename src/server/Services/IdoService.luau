@@ -16,6 +16,10 @@
 --   Attribute（TOCHAKU_ATTRIBUTE）に置き、クライアント（IdoClient）が覆いを外すのに使う
 -- - 募集の組（#188）の出撃は、人数を問わず同じ経路で送る（#190）。送れなかったら同じサーバーの中へは落とさず、
 --   リーダーに理由を返す（ロビーのサーバーでは戦わない）。切符に組のリーダーを載せ、着いたサーバーでもリーダーにする
+-- - 送っている間の進み（試行の番号・保存の待ち・接続・やり直し・失敗の理由と失敗の後にいる場所）を、送る人それぞれの
+--   Player の Attribute（IdoHyoji.ATTRIBUTE）に置く。クライアント（IdoClient）が読み込み表示に使う。送る組のメンバーにだけ
+--   置くので、別の組の画面には出ない。失敗の知らせは、同じサーバーの中の動きへ落とす前に置く（#187 の PM判断 2026-11-12 08:50）
+-- - 経路の旗（窓口の上書きを含む）は workspace の Attribute（IdoHyoji.YUKOU_ATTRIBUTE）にも置く
 -- - 2人以上が着くときの確認（全員がそろうこと、一部だけ着いたときの開始）と、保存と読み込みの重なりは未確認（#185 の分割案 6・7）
 
 local HttpService = game:GetService("HttpService")
@@ -25,6 +29,7 @@ local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local IdoHyoji = require(ReplicatedStorage.Shared.IdoHyoji)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -47,6 +52,13 @@ type Okuri = {
 	kaisu: number,
 	-- 終わったか（全員が出たか、落としたか）
 	owari: boolean,
+	-- 試行の番号（このサーバーで 1 から増える）。クライアントが知らせを対応付ける
+	ban: number,
+	shurui: IdoHyoji.Shurui,
+	-- 落としたときにメンバーがいる場所
+	basho: IdoHyoji.Basho,
+	-- 記録の書き込みを待った秒（待ちが終わってから）
+	hozon: number?,
 }
 
 -- 着いたサーバーの、切符からの出撃の進み
@@ -71,6 +83,8 @@ local nise: ("Member" | "Stage")? = nil
 -- 最後に送ったときに、記録の書き込みを待った秒と、その結果（Kaketa は書けて送った、Shippai・Jikangire は送らなかった）
 local hozonMatta: number? = nil
 local hozonKekka: ShutsugekiIdo.Hozon? = nil
+-- 窓口で、移動の呼び出しを止めているか（送ったまま残ったときの時間切れ IdoKigen と、接続の表示の確認用）
+local tome = false
 -- 送っている最中の人（UserId から）
 local idoChu: { [number]: Okuri } = {}
 -- 同じサーバーの中の動きへ落とした回数と、最後の理由
@@ -78,6 +92,8 @@ local otoshita = 0
 local otoshitaRiyu: string? = nil
 -- 送った回数（出撃と帰還）
 local okutta = 0
+-- 最後に置いた知らせ（確認用）
+local saigoTsuchi: string? = nil
 local tochaku: Tochaku? = nil
 -- 入ったときに読んだ切符の種類（UserId から。確認用）
 local kippuShurui: { [number]: string } = {}
@@ -91,12 +107,38 @@ local function yukou(): boolean
 	return if yukouOverride ~= nil then yukouOverride else ShutsugekiIdo.hata(RunService:IsStudio())
 end
 
--- 送るのをやめて、同じサーバーの中の今までの動きへ落とす
-local function otosu(okuri: Okuri, riyu: string)
+-- 経路の旗を workspace の Attribute に置く（クライアントが、押した直後から読み込み表示を出すかを決める）
+local function yukouOku()
+	workspace:SetAttribute(IdoHyoji.YUKOU_ATTRIBUTE, yukou())
+end
+
+-- 送っている組のメンバーに、進みを知らせる（Player の Attribute。残っている人にだけ）
+local function shiraseru(okuri: Okuri, dan: IdoHyoji.TsuchiDan, riyu: IdoHyoji.Riyu?)
+	local text = IdoHyoji.kaku({
+		ban = okuri.ban,
+		shurui = okuri.shurui,
+		dan = dan,
+		riyu = riyu,
+		basho = if dan == "Shippai" then okuri.basho else nil,
+		kaisu = okuri.kaisu,
+		hozon = okuri.hozon,
+	})
+	saigoTsuchi = text
+	for _, member in okuri.members do
+		if member.Parent then
+			member:SetAttribute(IdoHyoji.ATTRIBUTE, text)
+		end
+	end
+end
+
+-- 送るのをやめて、同じサーバーの中の今までの動きへ落とす。hyoji は画面に出す理由
+local function otosu(okuri: Okuri, riyu: string, hyoji: IdoHyoji.Riyu)
 	if okuri.owari then
 		return
 	end
 	okuri.owari = true
+	-- 落とした先のフェーズの変化より先に、理由と今いる場所を知らせる
+	shiraseru(okuri, "Shippai", hyoji)
 	for _, member in okuri.members do
 		if idoChu[member.UserId] == okuri then
 			idoChu[member.UserId] = nil
@@ -109,16 +151,28 @@ local function otosu(okuri: Okuri, riyu: string)
 end
 
 local function teleport(okuri: Okuri, players: { Player })
+	if tome then
+		-- 窓口で止めている。呼ばずに、送ったまま残ったときと同じにする
+		return
+	end
 	local ok, message = pcall(function()
 		TeleportService:TeleportAsync(okuri.placeId, players, okuri.options)
 	end)
 	if not ok then
-		otosu(okuri, `TeleportAsync: {tostring(message)}`)
+		otosu(okuri, `TeleportAsync: {tostring(message)}`, "Teleport")
 	end
 end
 
--- members を options の先へ送る。失敗したら otosuFn を呼ぶ
-local function okuru(members: { Player }, placeId: number, options: TeleportOptions, otosuFn: () -> ())
+-- members を options の先へ送る。失敗したら otosuFn を呼ぶ。basho は、失敗したときにメンバーがいる場所
+local function okuru(
+	members: { Player },
+	placeId: number,
+	options: TeleportOptions,
+	otosuFn: () -> (),
+	shurui: IdoHyoji.Shurui,
+	basho: IdoHyoji.Basho
+)
+	okutta += 1
 	local okuri: Okuri = {
 		members = members,
 		options = options,
@@ -126,11 +180,14 @@ local function okuru(members: { Player }, placeId: number, options: TeleportOpti
 		otosu = otosuFn,
 		kaisu = 0,
 		owari = false,
+		ban = okutta,
+		shurui = shurui,
+		basho = basho,
+		hozon = nil,
 	}
 	for _, member in members do
 		idoChu[member.UserId] = okuri
 	end
-	okutta += 1
 	task.spawn(function()
 		-- 送る人の記録の書き込みが済むのを待つ。上限が来ても書けていなければ送らない（着いた先が古い記録で始めるのを避ける。#192）
 		local hajime = os.clock()
@@ -145,17 +202,22 @@ local function okuru(members: { Player }, placeId: number, options: TeleportOpti
 			return ShutsugekiIdo.hozon(chu, shippai, os.clock() - hajime)
 		end
 		local kekka = hozon()
+		if kekka == "Matsu" then
+			-- 待つときだけ、保存の待ちを知らせる（書けていれば、すぐ接続へ進む）
+			shiraseru(okuri, "Hozon")
+		end
 		while kekka == "Matsu" and not okuri.owari do
 			task.wait(0.1)
 			kekka = hozon()
 		end
 		hozonMatta = os.clock() - hajime
 		hozonKekka = kekka
+		okuri.hozon = hozonMatta
 		if okuri.owari then
 			return
 		end
 		if kekka ~= "Kaketa" then
-			otosu(okuri, `Hozon{kekka}`)
+			otosu(okuri, `Hozon{kekka}`, if kekka == "Shippai" then "HozonShippai" else "HozonJikangire")
 			return
 		end
 		local iru: { Player } = {}
@@ -167,10 +229,11 @@ local function okuru(members: { Player }, placeId: number, options: TeleportOpti
 		if okuri.owari or #iru == 0 then
 			return
 		end
+		shiraseru(okuri, "Setsuzoku")
 		teleport(okuri, iru)
 		-- 呼び出しが成功しても、知らせなしに残ることがある。期限が来ても残っていたら落とす
 		task.wait(Config.Ido.IdoKigen)
-		otosu(okuri, "IdoKigen")
+		otosu(okuri, "IdoKigen", "IdoKigen")
 	end)
 end
 
@@ -211,7 +274,7 @@ local function okuruShutsugeki(_player: Player, members: { Player }, stageId: st
 	-- 予約サーバーの ID はサーバーで作る。新しい ID の最初の移動でサーバーができる
 	options.ReservedServerId = HttpService:GenerateGUID(false)
 	options:SetTeleportData(kippuOf(stageId, members, nil) :: any)
-	okuru(members, sakiOverride or game.PlaceId, options, koko)
+	okuru(members, sakiOverride or game.PlaceId, options, koko, "Shutsugeki", "Koko")
 	return true
 end
 
@@ -224,7 +287,7 @@ local function okuruKumi(player: Player, members: { Player }, stageId: string, s
 	local options = Instance.new("TeleportOptions")
 	options.ReservedServerId = HttpService:GenerateGUID(false)
 	options:SetTeleportData(kippuOf(stageId, members, player.UserId) :: any)
-	okuru(members, sakiOverride or game.PlaceId, options, shippai)
+	okuru(members, sakiOverride or game.PlaceId, options, shippai, "Shutsugeki", "Lobby")
 end
 
 -- 戦闘のサーバーから公開サーバーへ帰す。送ったら（送っている最中も）true、同じサーバーのロビーへ戻すなら false
@@ -237,7 +300,7 @@ local function okuruKikan(_player: Player, members: { Player }, koko: () -> ()):
 	end
 	local options = Instance.new("TeleportOptions")
 	options:SetTeleportData(ShutsugekiIdo.kikanKippu() :: any)
-	okuru(members, kikanSakiOverride or game.PlaceId, options, koko)
+	okuru(members, kikanSakiOverride or game.PlaceId, options, koko, "Kikan", "ImaLobby")
 	return true
 end
 
@@ -247,10 +310,11 @@ local function onTeleportInitFailed(player: Player, result: Enum.TeleportResult,
 		return
 	end
 	if not ShutsugekiIdo.yarinaosu(okuri.kaisu) then
-		otosu(okuri, `TeleportInitFailed: {result.Name} {message}`)
+		otosu(okuri, `TeleportInitFailed: {result.Name} {message}`, "InitFailed")
 		return
 	end
 	okuri.kaisu += 1
+	shiraseru(okuri, "Setsuzoku")
 	task.wait(Config.Ido.YarinaoshiMachi)
 	if okuri.owari or player.Parent == nil then
 		return
@@ -391,7 +455,20 @@ local function registerDebugCommands()
 			else
 				error(`on・off・kitei のどれかで指定する（{tostring(value)}）`, 0)
 			end
+			yukouOku()
 			return `予約サーバーへ送る経路は {if yukou() then "有効" else "無効"}`
+		end
+	)
+	DebugCommand.register(
+		"SetIdoTome",
+		"<on|off>",
+		"移動の呼び出し（TeleportAsync）を止める。on の間の出撃と帰還は、接続の表示のまま残り、IdoKigen 秒で同じサーバーの中の動きへ落ちる（送ったまま残ったときの時間切れと、読み込み表示の確認用）。このサーバーの間だけ",
+		function(value)
+			if value ~= "on" and value ~= "off" then
+				error(`on か off で指定する（{tostring(value)}）`, 0)
+			end
+			tome = value == "on"
+			return `移動の呼び出しは {if tome then "止めている" else "止めていない"}`
 		end
 	)
 	DebugCommand.register(
@@ -438,7 +515,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpIdo",
 		"",
-		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み、hozon は最後に送る前に記録の書き込みを待った秒と結果（Kaketa は書けて送った、Shippai は保存に失敗した変更が残って送らなかった、Jikangire は書き終わらずに送らなかった）",
+		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み、hozon は最後に送る前に記録の書き込みを待った秒と結果（Kaketa は書けて送った、Shippai は保存に失敗した変更が残って送らなかった、Jikangire は書き終わらずに送らなかった）、tsuchi は最後にメンバーの Attribute（IdoJotai）に置いた知らせ（番号|種類|段階|理由|失敗の後にいる場所|やり直した回数|保存を待った秒）、tome は移動の呼び出しを止めているか、han は読み込み表示の版とプレースの版",
 		function()
 			local chu = 0
 			for _ in idoChu do
@@ -450,7 +527,7 @@ local function registerDebugCommands()
 			end
 			local current = tochaku
 			return string.format(
-				"sento=%s yukou=%s keika=%.1f okutta=%d otoshita=%d riyu=%s idoChu=%d kippu=%s tochaku=%s phase=%s hozon=%s",
+				"sento=%s yukou=%s keika=%.1f okutta=%d otoshita=%d riyu=%s idoChu=%d kippu=%s tochaku=%s phase=%s hozon=%s tsuchi=%s tome=%s han=%d/%d",
 				tostring(SentoHantei.isSento()),
 				tostring(yukou()),
 				workspace.DistributedGameTime,
@@ -463,7 +540,11 @@ local function registerDebugCommands()
 					then `{current.jotai}({current.kippu.stage},{string.format("%.1f", os.clock() - current.hajime)}s,kyohi={current.kyohi or "-"})`
 					else "-",
 				PartyService.getPhase(),
-				if hozonMatta then string.format("%.1f/%s", hozonMatta, hozonKekka or "-") else "-"
+				if hozonMatta then string.format("%.1f/%s", hozonMatta, hozonKekka or "-") else "-",
+				saigoTsuchi or "-",
+				tostring(tome),
+				IdoHyoji.HAN,
+				game.PlaceVersion
 			)
 		end
 	)
@@ -471,6 +552,7 @@ end
 
 function IdoService.start()
 	registerDebugCommands()
+	yukouOku()
 	StageService.setShutsugekiOkuri(okuruShutsugeki)
 	StageService.setKikanOkuri(okuruKikan)
 	StageService.setKumiOkuri(okuruKumi)

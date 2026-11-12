@@ -384,9 +384,25 @@ function Haichi.shokiHeiryokuOf(stageId: string, gun: Gun.Gun, value: number): n
 	return math.round(value * bairitsu)
 end
 
+-- 加勢の上忍（#134。KaseiJonin.luau）が率いる部隊の ID の頭。後ろに 1 からの番号を付ける（「TekiKasei1」）。配置の表には書かず、
+-- 出撃したときの人数から KaseiJonin.haichiOf が足す。敵軍だけ
+Haichi.KASEI_BUTAI_PREFIX = "TekiKasei"
+
+-- 部隊 ID が加勢の上忍の率いる部隊か
+function Haichi.isKaseiButai(butaiId: string): boolean
+	local prefix = Haichi.KASEI_BUTAI_PREFIX
+	return string.sub(butaiId, 1, #prefix) == prefix and string.match(butaiId, "^%d+$", #prefix + 1) ~= nil
+end
+
 -- 部隊の開始時の兵数。Config.luau の Butai 節の Heisu に、配置のその部隊の軍の倍率（shokiHeiryokuOf。伊賀1の敵軍は 1.5）を
 -- 掛けた数で、配置・帳簿・増援の定員はこの数を使う。Heisu に無ければ nil。配置に無い部隊には倍率を掛けない
+-- 加勢の上忍の部隊（isKaseiButai。#134）は配置の表に無いので、Config.luau の KaseiJonin 節の兵数（ステージごとの HeisuStage、
+-- 無ければ Heisu）に敵軍の倍率を掛けた数
 function Haichi.heisuOf(stageId: string, butaiId: string): number?
+	if Haichi.isKaseiButai(butaiId) then
+		local kasei = Config.KaseiJonin
+		return Haichi.shokiHeiryokuOf(stageId, "Tekigun", kasei.HeisuStage[stageId] or kasei.Heisu)
+	end
 	local stage = Config.Butai.Heisu[stageId]
 	local value = if stage then stage[butaiId] else nil
 	if value == nil then

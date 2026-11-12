@@ -12,6 +12,7 @@
 -- - 棍棒の接地音（TatakiOto.luau）も登録表に入れず、playTataki で鳴らす。素材が無ければ登録済みの音で代える（#138）
 -- - ガードカウンターの成功音（GuardCounterEnshutsu.seikoOtoOf）は playSeiko で鳴らす。本人が選んだ音を登録してあればその音、
 --   無ければ登録表の音（#56）
+-- - 画面の効果音は stopUi で止められる（目標の指示の音を、戦闘のフェーズを離れた後へ残さない。#184）
 -- - setLogging(true) の間は、鳴らした効果音を [Sound] の行でコンソールに出す（テストプレイでは音を聞けないので、確認用）。
 --   切り替えはこのモジュールの Attribute の Log に書き、サーバーから書けばクライアントにも複製される
 
@@ -193,12 +194,13 @@ local function localSound(name: string): Sound?
 	return created
 end
 
--- 画面の効果音 name を本人にだけ鳴らす。クライアントから呼ぶ
-function SoundPlayer.playUi(name: string)
+-- 画面の効果音 name を本人にだけ鳴らす。クライアントから呼ぶ。tomerareru が true なら、後から stopUi で止められるように
+-- Play で鳴らす（目標の指示の音。#184）
+function SoundPlayer.playUi(name: string, tomerareru: boolean?)
 	local sound = localSound(name)
 	if sound then
 		local hajime = Sounds.hajimeOf(name)
-		if hajime > 0 then
+		if hajime > 0 or tomerareru then
 			-- PlayLocalSound が TimePosition を守るかは確かめていないので、途中から鳴らす効果音は Play で鳴らす（クライアントで
 			-- 作った Sound なので、聞こえるのは本人だけ）
 			sound.TimePosition = hajime
@@ -207,6 +209,16 @@ function SoundPlayer.playUi(name: string)
 			SoundService:PlayLocalSound(sound)
 		end
 		log(name, "画面")
+	end
+end
+
+-- playUi で tomerareru を付けて鳴らしている画面の効果音 name を止める（長い音を、場面が変わった後へ残さない。目標の指示の音。
+-- #184）。鳴っていなければ何もしない。同じ名前を tomerareru なしで鳴らした音（SoundService:PlayLocalSound）は止めない
+function SoundPlayer.stopUi(name: string)
+	local sound = localSounds[name]
+	if sound and sound.IsPlaying then
+		sound:Stop()
+		log(`{name}（止めた）`, "画面")
 	end
 end
 

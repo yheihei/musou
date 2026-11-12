@@ -25,6 +25,11 @@
 --   過ぎた一時退避は出さない）。外した数の合計を Attribute の SeiriKazu に書く
 -- - 最終離脱と討ち取りの台詞は、待っている一般の台詞より前へ入れる（#125 の PM判断 2026-11-05 22:59。TaihiSerifu.ichi）。
 --   出している1本は切らずに最後まで出す
+-- - 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」など。ReplicatedStorage.Shared.Mokuhyo の表の ID）も同じ
+--   Remote で届き、同じ順番待ちの末尾に並ぶ（先に届いた台詞を読み終えてから出る）。順番待ちがあふれても押し出さない
+--   （TaihiSerifu.ireru）。順番が来たら会話の枠には出さず、MokuhyoKanri.teiji に渡して（文字は知らせの並び、音、ミニマップの
+--   丸い強調）、待たずに次の台詞へ進む。戦闘のフェーズを離れたら、待っている目標もほかの台詞と一緒に捨てる。
+--   確認用に、最後に出した目標の ID を ScreenGui の Attribute の SaigoMokuhyoId に書く
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）。話者の名前は会話窓と同じ色
 -- - 顔は会話窓と同じ顔グラフィックの登録表から引く。登録の無い話者は顔を出さず、本文を左へ広げる
@@ -36,10 +41,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
+local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local TaihiSerifu = require(ReplicatedStorage.Shared.TaihiSerifu)
 local KaiwaMado = require(script.Parent.Parent.KaiwaMado)
+local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 local KetchakuController = require(script.Parent.KetchakuController)
@@ -98,6 +105,13 @@ function SerifuController.start()
 			addSeiri(kireta)
 			if not line then
 				break
+			end
+			if Mokuhyo.isMokuhyo(line.id) then
+				-- 目標の指示は会話の枠に出さず、文字・音・ミニマップの丸い強調を始めさせて、待たずに次へ進む
+				if MokuhyoKanri.teiji(line.id) then
+					gui.screen:SetAttribute("SaigoMokuhyoId", line.id)
+				end
+				continue
 			end
 			current = line
 			display(gui, line)

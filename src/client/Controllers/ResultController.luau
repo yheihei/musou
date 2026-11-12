@@ -16,7 +16,9 @@
 --   #127 の PM判断 2026-10-21）、ほかの人には待ちの文を出す。ボタンが1つなら帯の中央に置く。
 --   出すボタンは結果を受けるたびに勝敗で決め直す（敗北の後の勝利に、前の並びを持ち越さない）。
 --   リーダーかは PartyState が届くたびに確かめ直す（リザルトの途中でリーダーが抜けたら、次のリーダーにボタンを出す）
--- - 押したらボタンを止めて二重に送らない。PENDING_TIME 秒たってもリザルトのままなら（受け付けられなかったら）戻す
+-- - 押したらボタンを止めて二重に送らない。PENDING_TIME 秒たってもリザルトのままなら（受け付けられなかったら）戻す。
+--   戦闘のサーバーからの帰還は、押した直後からサーバーを移る間の読み込み表示（IdoClient）が出る。その間は戻さず、
+--   読み込み表示が移らずに終わったら戻す（#187）
 -- - ゲームパッドのときは、画面が開いたら最初のボタン（敗北なら「ロビーへ戻る」）を選ぶ（勝利はスティックで左右に移動、
 --   A で決定。出していないボタンへは移らない）。
 --   押したら選択を外し、ロビーに戻ったときに出撃前の画面が最初のボタンを選べるようにする
@@ -36,6 +38,7 @@ local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local ResultMessage = require(ReplicatedStorage.Shared.ResultMessage)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local IdoClient = require(script.Parent.Parent.IdoClient)
 local JukurendoClient = require(script.Parent.Parent.JukurendoClient)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local TokugiClient = require(script.Parent.Parent.TokugiClient)
@@ -605,6 +608,11 @@ function ResultController.start()
 		if pending or not gui.screen.Enabled or not isLeader or not table.find(shown, button) then
 			return
 		end
+		-- サーバーを移る間の読み込み表示を出している間は送らない。戦闘のサーバーからの帰還は、押した直後から
+		-- 読み込み表示を出す（#187）
+		if IdoClient.busy() or (remote == returnRemote and not IdoClient.osu("Kikan")) then
+			return
+		end
 		pending = true
 		pendingToken += 1
 		local token = pendingToken
@@ -615,7 +623,8 @@ function ResultController.start()
 		paintButtons()
 		remote:FireServer()
 		task.delay(PENDING_TIME, function()
-			if token ~= pendingToken then
+			if token ~= pendingToken or IdoClient.busy() then
+				-- サーバーを移っている間は、読み込み表示が終わるまで押せないままにする（終わったら下の IdoClient.changed で戻す）
 				return
 			end
 			-- フェーズが変わらなかった（受け付けられなかった）ので、押し直せるようにする
@@ -680,6 +689,15 @@ function ResultController.start()
 			result = nil
 		end
 		refresh()
+	end)
+	-- サーバーを移れずに読み込み表示が終わったら、押した後の待ちをやめて押し直せるようにする（#187）
+	IdoClient.changed:Connect(function()
+		if pending and not IdoClient.busy() then
+			cancelPending()
+			if gui.screen.Enabled and isLeader and Ui.inputKind() == "Gamepad" and not GuiService.SelectedObject then
+				selectFirstButton()
+			end
+		end
 	end)
 	gui.retry.Activated:Connect(function()
 		press(gui.retry, retryRemote)

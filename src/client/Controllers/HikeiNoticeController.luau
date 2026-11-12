@@ -13,6 +13,10 @@
 -- 途中で着いた将の鼓舞の士気の知らせ（Remotes.NotifyShiki。「敵の士気が上昇！」。#184 の PM判断追記 2026-11-10）も、同じ並びに
 -- 同じ枠と秒数で、士気を上げた軍の色の帯を付けて見出しだけで出す（文は ReplicatedStorage.Shared.ShikiNotice。到着の台詞の
 -- 順番待ちとは別の場所）。確認用に、List の Attribute に出した回数（ShikiShiraseKaisu）と最後の文（SaigoShikiShirase）を書く
+-- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」「アトザを撃破せよ！」。MokuhyoKanri の teijiSareta）も、同じ並びに
+-- 同じ枠と秒数で、金の帯と見出しだけで出し、効果音（Mokuhyo.OTO）を添える。ほかの知らせが続いても押し出さず（件数に数えない）、
+-- 戦闘の出撃メンバーの間から外れたら（決着・リザルト）、枠をすぐ消して音を止め、ミニマップの丸い強調もやめさせる。
+-- 確認用に、List の Attribute に出した回数（MokuhyoKaisu）と最後の文（SaigoMokuhyo）を、枠の Attribute の Mokuhyo に対象の将を書く
 --
 -- - 枠は #182 の HUD の一時の知らせの意匠（墨の地・角の丸み 4・薄い金属の縁。HudIsho.shirase）で、戦闘中の台詞と同じ系統に
 --   そろえる（HUD 監査の 17）。消すときは地・帯・文字と一緒に縁も薄くする
@@ -70,6 +74,7 @@ local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local KaiwaWaku = require(ReplicatedStorage.Shared.KaiwaWaku)
+local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local ShikiNotice = require(ReplicatedStorage.Shared.ShikiNotice)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -78,6 +83,7 @@ local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local HokokuOtoKanri = require(script.Parent.Parent.HokokuOtoKanri)
+local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
 local Ui = require(script.Parent.Parent.Ui)
 
 local HikeiNoticeController = {}
@@ -173,6 +179,11 @@ local seiatsuKaisu = 0
 local seiatsuUchikiriKaisu = 0
 -- 出した士気の知らせの回数（確認用の Attribute に書く）
 local shikiKaisu = 0
+-- 並びにある目標の指示の枠（#184。ほかの知らせで押し出さない。戦闘の外に出たらまとめて消す）と、出した回数（確認用の Attribute に書く）
+local mokuhyoOf: { [Frame]: boolean } = {}
+local mokuhyoKaisu = 0
+-- 目標の指示の見出しの色（明るい金。ミニマップの丸い強調と同じ系統）
+local MOKUHYO_COLOR = Color3.fromRGB(255, 226, 120)
 
 -- 出しておける件数と、知らせ1件の幅。タッチの配置では読める大きさで出すので、件数を減らし、狭い画面では幅も狭める
 local function maxNotices(): number
@@ -206,8 +217,28 @@ local function remove(panel: Frame)
 	end
 	shuruiOf[panel] = nil
 	seiatsuOf[panel] = nil
+	mokuhyoOf[panel] = nil
 	panel:Destroy()
 	refreshGekiha()
+end
+
+-- 出している知らせが上限を超えていたら、古いものから消す。目標の指示（#184）は件数に数えず、押し出さない
+-- （出しておく秒数だけ並びが1件長くなる）
+local function afureWoKesu()
+	while true do
+		local furui: Frame? = nil
+		local kazu = 0
+		for index = #shown, 1, -1 do
+			if not mokuhyoOf[shown[index]] then
+				kazu += 1
+				furui = furui or shown[index]
+			end
+		end
+		if kazu <= maxNotices() or not furui then
+			break
+		end
+		remove(furui)
+	end
 end
 
 -- 並びの幅と、出している知らせの幅と件数を、今の配置に合わせる
@@ -232,9 +263,7 @@ local function applyLayout()
 		panel.Size = UDim2.fromOffset(width, HEIGHT)
 	end
 	gekiha.panel.Size = UDim2.fromOffset(width, HEIGHT)
-	while #shown > maxNotices() do
-		remove(shown[#shown])
-	end
+	afureWoKesu()
 	refreshGekiha()
 end
 
@@ -278,14 +307,15 @@ end
 
 -- 知らせ1件を並びの一番上に出す。color は左端の帯の色（見出しは shippai でなければ白へ寄せた同じ色）、shippai は失敗の知らせか、
 -- scaled は見出しを枠の幅に入らなければ縮めるか（上忍の軍団の知らせ。名前を切らない）、shurui は危機の知らせか（撃破の札の枠を
--- 出すかを決める）。枠と見出しと添える文を返す
+-- 出すかを決める）、mokuhyo は目標の指示か（件数に数えず、押し出さない）。枠と見出しと添える文を返す
 local function showPanel(
 	title: string,
 	detail: string,
 	color: Color3,
 	shippai: boolean,
 	scaled: boolean,
-	shurui: DaiEnshutsu.ShiraseShurui
+	shurui: DaiEnshutsu.ShiraseShurui,
+	mokuhyo: boolean?
 ): (Frame, TextLabel, TextLabel)
 	order -= 1
 	local titleLabel = Ui.text({
@@ -334,9 +364,10 @@ local function showPanel(
 	panel.Parent = list
 	table.insert(shown, 1, panel)
 	shuruiOf[panel] = shurui
-	while #shown > maxNotices() do
-		remove(shown[#shown])
+	if mokuhyo then
+		mokuhyoOf[panel] = true
 	end
+	afureWoKesu()
 	refreshGekiha()
 	scheduleFade(panel)
 	return panel, titleLabel, detailLabel
@@ -375,6 +406,33 @@ local function showShiki(notice: ShikiNotice.Notice)
 	shikiKaisu += 1
 	list:SetAttribute("ShikiShiraseKaisu", shikiKaisu)
 	list:SetAttribute("SaigoShikiShirase", text)
+end
+
+-- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」など）。金の帯と見出しだけで出し、効果音を添える。ほかの知らせで
+-- 押し出さない（showPanel）。音は少しの間、良報・悪報の音を重ねない（秘計の発動の音と同じ扱い）
+local function showMokuhyo(taisho: string, text: string)
+	local panel, title, detailLabel = showPanel(text, "", MOKUHYO_COLOR, false, true, "Tsujo", true)
+	panel:SetAttribute("Mokuhyo", taisho)
+	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
+	detailLabel.Visible = false
+	SoundPlayer.playUi(Mokuhyo.OTO, true)
+	HokokuOtoKanri.hikeiHatsudo()
+	mokuhyoKaisu += 1
+	list:SetAttribute("MokuhyoKaisu", mokuhyoKaisu)
+	list:SetAttribute("SaigoMokuhyo", text)
+end
+
+-- 戦闘の出撃メンバーの間から外れた（決着・イベントシーン・リザルトへ）。目標の指示の文・音・ミニマップの丸い強調を残さない
+local function mokuhyoKesu()
+	local panels: { Frame } = {}
+	for panel in mokuhyoOf do
+		table.insert(panels, panel)
+	end
+	for _, panel in panels do
+		remove(panel)
+	end
+	SoundPlayer.stopUi(Mokuhyo.OTO)
+	MokuhyoKanri.kesu()
 end
 
 local function seiatsuTween(entry: Seiatsu, object: Instance, time: number, goals: { [string]: any })
@@ -964,6 +1022,9 @@ function HikeiNoticeController.start()
 	GekihaHyoji.setShiraseWaku({ dasu = gekihaDasu, kesu = gekihaKesu })
 	-- 戦闘の出撃メンバーの間から外れたら、拠点の制圧の知らせを枠ごと消す（リザルトの幕の下へ持ち越さない）
 	GekihaHyoji.onHazureru(seiatsuKesu)
+	-- 目標の指示（#184）。順番の来た目標を並びに出し、戦闘の出撃メンバーの間から外れたら文・音・丸い強調を片付ける
+	MokuhyoKanri.teijiSareta:Connect(showMokuhyo)
+	GekihaHyoji.onHazureru(mokuhyoKesu)
 
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local remote = remotes:WaitForChild("NotifyHikei") :: RemoteEvent

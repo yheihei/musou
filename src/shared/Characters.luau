@@ -213,6 +213,39 @@ local definitions: { [string]: Character } = {
 		initial = "六",
 		bango = "6",
 	},
+	-- 加勢の上忍（#134 の PM判断 2026-11-11。KaseiJonin.luau）。出撃した人数に応じて敵軍の拠点へ足す、物語を持たない汎用の上忍。
+	-- 固有名と台詞は持たず、試験の上忍と同じ扱い（shiken。体は軍の下忍の型紙、戦場の名前は「上忍7」）で、番号を続ける。
+	-- ステージの NPC の表（Stages.luau の npcs）と配置の表（Haichi.luau）には書かない
+	KaseiJonin1 = {
+		id = "KaseiJonin1",
+		displayName = "加勢の上忍1",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		shiken = true,
+		initial = "七",
+		bango = "7",
+	},
+	KaseiJonin2 = {
+		id = "KaseiJonin2",
+		displayName = "加勢の上忍2",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		shiken = true,
+		initial = "八",
+		bango = "8",
+	},
+	KaseiJonin3 = {
+		id = "KaseiJonin3",
+		displayName = "加勢の上忍3",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		shiken = true,
+		initial = "九",
+		bango = "9",
+	},
 }
 
 Characters.definitions = definitions

@@ -235,6 +235,11 @@ function SelectionController.start()
 	local advancePending: (state: RemoteSchema.PartyState) -> () = function() end
 	local context: SectionKit.Context = {
 		send = function(remoteName: string, ...: any)
+			-- サーバーを移る間の読み込み表示を出している間は、何も送らない（二重の出撃を抑える）。
+			-- 出撃は、移動になるなら押した直後から読み込み表示を出す（#187）
+			if IdoClient.busy() or (remoteName == "Shutsugeki" and not IdoClient.osu("Shutsugeki")) then
+				return
+			end
 			local remote = remotes:FindFirstChild(remoteName)
 			if remote and remote:IsA("RemoteEvent") then
 				remote:FireServer(...)
@@ -476,7 +481,7 @@ function SelectionController.start()
 
 	PartyClient.changed:Connect(refresh)
 	TitleController.changed:Connect(refresh)
-	-- 切符からの出撃を待つ間が出撃せずに終わったら、出撃前の画面を出す（#187）
+	-- サーバーを移る間の読み込み表示が、移らずに終わったら（着いた先のあきらめと、移動の失敗）、出撃前の画面を出す（#187）
 	IdoClient.changed:Connect(refresh)
 	TokugiClient.changed:Connect(refresh)
 	local rejected = remotes:WaitForChild("SelectionRejected") :: RemoteEvent

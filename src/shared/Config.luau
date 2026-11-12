@@ -72,6 +72,12 @@ export type IdoSection = {
 	ErabiKigen: number,
 	ErabiMachi: number,
 	HozonMachi: number,
+	OutoMachi: number,
+	HyojiYoyu: number,
+	KikanJunbiKigen: number,
+	ShippaiHyoji: number,
+	TenShuki: number,
+	UketsukeTomei: number,
 }
 
 -- ロビーの募集（複数の組と募集エリア。Boshu、PartyService、BoshuService）
@@ -616,6 +622,16 @@ export type TemaeTomeiSection = {
 	Tomeido: number,
 	Hayasa: number,
 	Kankaku: number,
+}
+
+export type KuraSukashiSection = {
+	Yuko: boolean,
+	Tomeido: number,
+	Hayasa: number,
+	ModoshiMachi: number,
+	Kankaku: number,
+	SotoYoyu: number,
+	Ten: { { Yoko: number, Takasa: number } },
 }
 
 -- 無刀取りの見た目の弧の種類ごとの値。Haba は芯の太さ、KasaHaba は外の光の太さ（どちらもスタッド）、Nokori は走り出してから消えるまでの秒
@@ -1732,6 +1748,18 @@ export type PartySizeSection = {
 	Heiryoku: { number },
 }
 
+-- 加勢の上忍（#134）。出撃したときのパーティーの人数に応じて、敵軍の拠点へ足す汎用の上忍
+export type KaseiJoninSection = {
+	Ninzu: { number },
+	Heisu: number,
+	HeisuStage: { [string]: number },
+	YobiheiRate: number,
+	Hoshin: "Koryaku" | "Boei" | "Kyuen",
+	Zure: number,
+	ZureKazu: number,
+	ZureWariai: number,
+}
+
 export type StageSection = {
 	TimeLimit: number,
 	SoloShiboHaiboku: boolean,
@@ -1783,6 +1811,13 @@ export type KaishiSection = {
 	KaiwaKata: string,
 	StageKata: { [string]: string },
 	SentoSakiokuri: number,
+}
+
+export type MokuhyoSection = {
+	MaruTime: number,
+	MaruShuki: number,
+	MaruBairitsu: { number },
+	MaruFutosa: number,
 }
 
 export type SenkyoSerifuSection = {
@@ -2244,6 +2279,7 @@ export type NarukamiSection = {
 export type Config = {
 	Party: PartySection,
 	PartySize: PartySizeSection,
+	KaseiJonin: KaseiJoninSection,
 	Stage: StageSection,
 	Stats: StatsSection,
 	Tokugi: TokugiSection,
@@ -2267,6 +2303,7 @@ export type Config = {
 	MutoDoriMitame: MutoDoriMitameSection,
 	KintonMitame: KintonMitameSection,
 	TemaeTomei: TemaeTomeiSection,
+	KuraSukashi: KuraSukashiSection,
 	Kamae: KamaeSection,
 	KuchuUde: KuchuUdeSection,
 	Furinuki: FurinukiSection,
@@ -2318,6 +2355,7 @@ export type Config = {
 	Serifu: SerifuSection,
 	Ketchaku: KetchakuSection,
 	Kaishi: KaishiSection,
+	Mokuhyo: MokuhyoSection,
 	SenkyoSerifu: SenkyoSerifuSection,
 	TaihiSerifu: TaihiSerifuSection,
 	Keshiki: KeshikiSection,
@@ -2352,6 +2390,32 @@ local Config: Config = {
 	PartySize = {
 		JoninHealth = { 1, 1.5, 2, 2.5 }, -- 敵軍の上忍と首領の体力の倍率
 		Heiryoku = { 1, 1.5, 2, 2.5 }, -- 兵力の倍率。Stage 節の Heiryoku に掛け、端数は四捨五入する
+	},
+
+	-- 加勢の上忍（#134 の PM判断 2026-11-11）。出撃したときのパーティーの人数（PartySize 節と同じ人数。窓口の SetPartySize の
+	-- 上書きも同じ）に応じて、物語を持たない汎用の敵軍の上忍（Characters.luau の KaseiJonin1〜3）と、その率いる部隊
+	-- （TekiKasei1〜3）を、開始時の敵軍の拠点へ足す。計算は KaseiJonin.luau にある。配置の表（Haichi.luau）は書き換えず、
+	-- 出撃のたびに元の配置から作り直す（再出撃で積み重ならない）。途中で抜けても消さない。味方軍の編成は変えない。
+	-- 置く拠点は、敵軍の通常拠点のうち将の少ない拠点から別々に選び、足りなければ敵軍の本陣、それでも足りなければ同じ順でもう一度使う
+	KaseiJonin = {
+		-- 足す人数。1人から上限人数まで人数の順に並べる（出撃人数 N に N−1 人）。人数は 1 から表の長さまでに収め、
+		-- 用意した上忍の数（KaseiJonin.luau の joninIds の 3）を超えない
+		Ninzu = { 0, 1, 2, 3 },
+		-- 率いる部隊の開始時の兵数。既存の通常の上忍の部隊と同じ値（伊賀1の Teki1・2・6 は 45）で、Butai 節の HeisuBairitsu を
+		-- 同じく掛ける（伊賀1の敵軍は 1.5 で 68。Haichi.heisuOf）
+		Heisu = 45,
+		-- ステージ ID ごとの兵数（上の Heisu の代わり）。試験用ステージと伊賀1・敗北確認は、そのステージの上忍の部隊と同じ 30
+		HeisuStage = { Iga1Haiboku = 30, Test = 30 },
+		-- 開始時の予備兵の、上の兵数（倍率を掛けた後）に対する割合。通常の上忍の軍団（Gundan 節の YobiheiRate）と同じ 2 で、
+		-- 伊賀1は 136。加勢の上忍の軍団だけに使う（Gundan.fromHaichi）
+		YobiheiRate = 2,
+		Hoshin = "Boei", -- 方針。置いた拠点を担当して守る（Hoshin.luau の防衛）
+		-- 同じ拠点に先に将（配置の上忍・首領・先に置いた加勢の上忍）がいるときに、体が重ならないよう拠点の中心からずらす
+		-- 距離（スタッド）。1周に ZureKazu 人ずつ並べ、拠点の範囲の短い辺 × ZureWariai を超えない。
+		-- 先に将のいない拠点では中心に置く
+		Zure = 12,
+		ZureKazu = 6,
+		ZureWariai = 0.35,
 	},
 
 	-- ステージの進行。戦闘のフェーズの制限時間と、倒れたプレイヤーの再出撃
@@ -2525,6 +2589,13 @@ local Config: Config = {
 		ErabiKigen = 40, -- 着いたサーバーが、選び直しと出撃をくり返す上限の秒（記録の読み込み待ち）。過ぎたらロビーの画面に任せる
 		ErabiMachi = 0.5, -- 選び直しをくり返す間隔の秒
 		HozonMachi = 5, -- 送る前に、送る人の記録の書き込みが済むのを待つ上限の秒。過ぎても書けていなければ送らない（着いた先が古い記録で始めるのを避ける。#192）
+		-- ここから下は、移る間の読み込み表示（#187 の PM判断 2026-11-12 08:50。決まりは IdoHyoji.luau）。どれも待たせる秒ではなく、表示と操作の止めを外す上限
+		OutoMachi = 5, -- 出撃か帰還を押してから、サーバーの返事（知らせ・拒否・フェーズの変化）を待つ上限の秒。過ぎたら覆いを外して押し直せるようにする
+		HyojiYoyu = 15, -- サーバーの失敗の知らせが届かないときに覆いを外すまでの、HozonMachi + IdoKigen に足す秒（移動の呼び出しそのものに掛かる時間の分）
+		KikanJunbiKigen = 15, -- 帰還して着いた公開ロビーで、準備（PartyState と自分のキャラクター）を待つ上限の秒。過ぎたら覆いを外す
+		ShippaiHyoji = 8, -- 移れなかった理由と今いる場所の文を出しておく秒
+		TenShuki = 1.2, -- 覆いの 3 つの点が 1 巡りする秒
+		UketsukeTomei = 0.35, -- 押した直後（サーバーの返事の前）の覆いの透明度。返事が来たら 0（すぐ断られたときに画面が真っ黒に点滅しないように）
 	},
 
 	-- ロビーの募集（#185 の分割案 1・2、#188）。ロビーのサーバーが複数の組（パーティー）を持ち、募集エリア（四角）に入った人を
@@ -4534,6 +4605,27 @@ local Config: Config = {
 		Tomeido = 0.8,
 		Hayasa = 4,
 		Kankaku = 0.1,
+	},
+
+	-- カメラから自分の体を遮る蔵の部品を、本人の画面でだけ透かす（#184 の PM判断 2026-11-11 の案 B。切れば元に戻る比較。
+	-- KuraSukashi.luau）。Tomeido は透かしたときの薄さ、Hayasa は 1 秒に変わる薄さ、ModoshiMachi は遮らなくなってから戻し始める
+	-- までの秒、Kankaku は判定し直す秒、SotoYoyu は 1 棟をまとめた箱を外へ広げるスタッド（先に絞るためだけの値）。
+	-- Ten は体の点（Yoko はカメラから見た右、Takasa は体の中心からの高さ。カメラからこの点への線分を部品が遮るかを見る）。
+	-- 体は全高 5 で、頭・胴・足元と両肩を見る。画を見る前に置いた値で、遊んで確かめた値ではない
+	KuraSukashi = {
+		Yuko = true,
+		Tomeido = 0.75,
+		Hayasa = 4,
+		ModoshiMachi = 0.3,
+		Kankaku = 0.1,
+		SotoYoyu = 1,
+		Ten = {
+			{ Yoko = 0, Takasa = 2 },
+			{ Yoko = 0, Takasa = 0 },
+			{ Yoko = 0, Takasa = -2 },
+			{ Yoko = 1, Takasa = 0.5 },
+			{ Yoko = -1, Takasa = 0.5 },
+		},
 	},
 
 	-- 石舟斎の奥義の見た目（#141 #106 の PM判断 2026-11-02 17:53。形と予定は MutoDoriMitame.luau、描くのはクライアントの MutoDoriController）。
@@ -7473,6 +7565,15 @@ local Config: Config = {
 		-- Sento で、2本目からの行を、前の行を出しきる時刻よりどれだけ早く送るか（秒）。届くのが遅れても、前の行を出しきった
 		-- 枠が一瞬消えてから次の行が出ることがないよう、クライアントの順番待ちに先に並べる（出る時刻は変わらない）
 		SentoSakiokuri = 0.3,
+	},
+
+	-- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」「アトザを撃破せよ！」。表と判断は Mokuhyo.luau）。
+	-- ミニマップの対象の将の丸に重ねる丸い強調の値。仮の値で、通常の速さで見て詰める
+	Mokuhyo = {
+		MaruTime = 6, -- 丸い強調を出しておく秒数（過ぎたら消す）
+		MaruShuki = 1.2, -- 輪が1回広がって消えるまでの秒数（MaruTime の間くり返す）
+		MaruBairitsu = { 1, 3.4 }, -- 輪の大きさ（将の丸に対する倍率。広がり始めと終わり）
+		MaruFutosa = 2, -- 輪の線の太さ（ピクセル）
 	},
 
 	-- 戦況の台詞。戦況の変化をきっかけに戦闘中の台詞を出す（発火の表は SenkyoSerifu.luau、文は Serifu.luau）

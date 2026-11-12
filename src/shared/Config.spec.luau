@@ -22,6 +22,16 @@ local SNAPSHOT = {
 		JoninHealth = { 1, 1.5, 2, 2.5 },
 		Heiryoku = { 1, 1.5, 2, 2.5 },
 	},
+	KaseiJonin = {
+		Ninzu = { 0, 1, 2, 3 },
+		Heisu = 45,
+		HeisuStage = { Iga1Haiboku = 30, Test = 30 },
+		YobiheiRate = 2,
+		Hoshin = "Boei",
+		Zure = 12,
+		ZureKazu = 6,
+		ZureWariai = 0.35,
+	},
 	Stage = {
 		TimeLimit = 2400,
 		SoloShiboHaiboku = true,
@@ -3275,6 +3285,7 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Sound.FuriMae = Config.Sound.FuriMae
 	SNAPSHOT.Sound.Hajime = Config.Sound.Hajime
 	SNAPSHOT.TemaeTomei = Config.TemaeTomei
+	SNAPSHOT.KuraSukashi = Config.KuraSukashi
 	-- カルマの型と気絶（#108）
 	SNAPSHOT.Kata.Kojin = Config.Kata.Kojin
 	SNAPSHOT.Kata.Hamari = Config.Kata.Hamari
@@ -3313,6 +3324,8 @@ test("整理の前後で全ての値が一致する", function()
 	SNAPSHOT.Keshiki = Config.Keshiki
 	-- 開始の会話の流し方の比較案（#87）
 	SNAPSHOT.Kaishi = Config.Kaishi
+	-- 目標の指示の丸い強調（#184。見た目だけ。値は Mokuhyo.spec.luau が確かめる）
+	SNAPSHOT.Mokuhyo = Config.Mokuhyo
 	expect(Config).toEqual(SNAPSHOT)
 	-- 確かめるために消した毒を戻す
 	for _, index in { 4, 5, 6 } do

@@ -124,14 +124,28 @@ local definitions: { [string]: EventScene } = {
 				id = "S03",
 				speaker = "Karma",
 				hyojo = "Tsujo",
-				text = "…承知しました。この戦の罪は、私が数えておきましょう",
+				text = "…承知しました。もう止めはしません",
+			},
+			{
+				kind = "Serifu",
+				id = "S12",
+				speaker = "Karma",
+				hyojo = "Tsujo",
+				text = "このカルマ、地獄だろうとなんだろうとあなたを守りきってみせましょう",
+			},
+			{
+				kind = "Serifu",
+				id = "S13",
+				speaker = "Aun",
+				hyojo = "Ikari",
+				text = "ふん！ 子供扱いするか。見ていろ",
 			},
 			{
 				kind = "Serifu",
 				id = "S04",
 				speaker = "Aun",
 				hyojo = "Ikari",
-				text = "全軍、下りろ！ 蔵という蔵を開けて、絵巻を探せ！",
+				text = "全軍、峠を下りろ！ 伊賀の拠点を落とし絵巻を探せ！",
 			},
 			{ kind = "Camera", shot = "Fumoto", time = 1.2 },
 			{ kind = "Wait", time = 2 },
@@ -143,7 +157,7 @@ local definitions: { [string]: EventScene } = {
 				id = "S05",
 				speaker = "Hayate",
 				hyojo = "Odoroki",
-				text = "風魔が蔵ばかり開けている…？",
+				text = "風魔が攻めてきている...？ バカな...！ 何の利がある",
 			},
 			{
 				kind = "Serifu",
@@ -165,7 +179,8 @@ local definitions: { [string]: EventScene } = {
 	},
 	-- 伊賀第1ステージの勝利（敵本陣の陥落かアトザの撃破。#184。台本の E 行）。決着の演出の中で、勝敗の表示の前に戦闘画面と
 	-- 通常のカメラのまま会話窓で流す（#184 の PM判断 2026-11-10 の 2。Stages.luau の kachiKaiwa と Ketchaku.luau）。
-	-- E01 がアトザのやられ・退却の一言で、冒頭に 1 回だけ出る
+	-- E01 がアトザのやられ・退却の一言で、冒頭に 1 回だけ出る。出撃したキャラクターの差し込み（旧 E04〜E07）は、本人の確定原稿
+	-- （#184 の PM判断 2026-11-11）に無いので外した
 	Iga1Victory = {
 		id = "Iga1Victory",
 		senjo = true,
@@ -182,7 +197,7 @@ local definitions: { [string]: EventScene } = {
 				id = "E02",
 				speaker = "Hayate",
 				hyojo = "Tsujo",
-				text = "追うな。…風魔の首領、伊賀は絵巻を奪っていない",
+				text = "みな、追うな。これ以上の戦は無用！ ...風魔の首領、伊賀は絵巻を奪っていない",
 			},
 			{
 				kind = "Serifu",
@@ -190,38 +205,6 @@ local definitions: { [string]: EventScene } = {
 				speaker = "Atoza",
 				hyojo = "Tsujo",
 				text = "だろうな。弟の不始末の借りは、いずれ返す",
-			},
-			{
-				kind = "Serifu",
-				id = "E04",
-				shutsugeki = "Jin",
-				speaker = "Jin",
-				hyojo = "Tsujo",
-				text = "奪われた一巻か。…分けるだけでは足りなかったか",
-			},
-			{
-				kind = "Serifu",
-				id = "E05",
-				shutsugeki = "Torika",
-				speaker = "Torika",
-				hyojo = "Tsujo",
-				text = "里の花は守れました。…絵巻の行方は、気がかりですね",
-			},
-			{
-				kind = "Serifu",
-				id = "E06",
-				shutsugeki = "Sekishusai",
-				speaker = "Sekishusai",
-				hyojo = "Tsujo",
-				text = "勝って兜の緒を締めよ、だ",
-			},
-			{
-				kind = "Serifu",
-				id = "E07",
-				shutsugeki = "KanaOni",
-				speaker = "KanaOni",
-				hyojo = "Yorokobi",
-				text = "あの棍棒、いい鉄ですね…♡ ちゃんと打ち直してあげたい",
 			},
 			{
 				kind = "Serifu",
@@ -254,7 +237,7 @@ local definitions: { [string]: EventScene } = {
 				zaisen = "Aun",
 				speaker = "Aun",
 				hyojo = "Ikari",
-				text = "どの蔵にもねえ…？ そんなはずがあるか！",
+				text = "絵巻がねえ…？ そんなはずがあるか！",
 			},
 			{ kind = "Appear", yakusha = "Atoza", taijo = "Aun" },
 			{

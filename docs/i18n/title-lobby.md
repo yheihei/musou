@@ -1,6 +1,6 @@
 # タイトル画面とロビーの文言
 
-タイトル画面（効果音のクレジットを含む）・ロビーの非公式の表記・待機中の表示と、サーバーが満員のときの切断の文。
+タイトル画面（効果音のクレジットを含む）・ロビーの非公式の表記・待機中の表示と、サーバーが満員のときの切断の文と、サーバーを移る間の読み込み表示の文（#187）。
 出典の行は `210076b` の時点のもの（`26e757b` で足した `Title.Credit` は `26e757b` の時点のもの。ずれた行は README の「差分の追跡」）。
 列と状態の意味は [README](README.md) にある。
 
@@ -50,3 +50,31 @@
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `Party.ServerFull` | Roblox の切断の画面（`Player:Kick` の文） | このサーバーは満員です（{max}人まで） | This server is full (up to {max} players) | `{max}` パーティーの上限人数（`Config.luau` の Party 節の `MaxMembers`、4） | `src/server/Services/PartyService.luau:99` | 訳案 |  |
+
+## サーバーを移る間の読み込み表示
+
+#187 の PM判断（2026-11-12 08:50）で足した、出撃と帰還でサーバーを移る間の覆いの文（`IdoHyoji.luau`、画面は `IdoClient.luau`）。
+覆いは、見出し（24px の太字）と状態の 1 行（18px）を画面の中央に、幅の 86% で折り返して出す。
+移れなかったときは覆いを外し、理由の文と今いる場所の文を「。」でつないで、画面の上の札（幅の 86%、最大 560px、18px、折り返す）に出す。
+英訳案は仮訳で、英語の表示は入れていない。出典の行は、この節を足した commit の時点のもの。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Ido.Midashi.Shutsugeki` | 覆いの見出し | 戦場へ移動中 | Heading to the battlefield | なし | `src/shared/IdoHyoji.luau:357` | 訳案 | 仮訳 |
+| `Ido.Midashi.Kikan` | 覆いの見出し | ロビーへ帰還中 | Returning to the lobby | なし | `src/shared/IdoHyoji.luau:357` | 訳案 | 仮訳 |
+| `Ido.Jotai.Oshita` | 覆いの状態 | 受付を待っています | Waiting for the server | なし | `src/shared/IdoHyoji.luau:361` | 訳案 | 仮訳、押した直後（サーバーの返事の前） |
+| `Ido.Jotai.Hozon` | 覆いの状態 | 記録を保存しています | Saving your progress | なし | `src/shared/IdoHyoji.luau:362` | 訳案 | 仮訳 |
+| `Ido.Jotai.Setsuzoku` | 覆いの状態 | サーバーへ接続しています | Connecting to the server | なし | `src/shared/IdoHyoji.luau:363` | 訳案 | 仮訳、Roblox の移動画面に引き継ぐ絵にも出す |
+| `Ido.Jotai.Yarinaoshi` | 覆いの状態 | 接続をやり直しています | Retrying the connection | なし | `src/shared/IdoHyoji.luau:364` | 訳案 | 仮訳 |
+| `Ido.Jotai.JunbiShutsugeki` | 覆いの状態 | 戦場を準備しています | Preparing the battlefield | なし | `src/shared/IdoHyoji.luau:365` | 訳案 | 仮訳、着いた後 |
+| `Ido.Jotai.JunbiKikan` | 覆いの状態 | ロビーを準備しています | Preparing the lobby | なし | `src/shared/IdoHyoji.luau:366` | 訳案 | 仮訳、着いた後 |
+| `Ido.Riyu.Hozon` | 上の札（理由） | 記録を保存できなかったため、移動をやめました | Your progress couldn't be saved, so the move was canceled | なし | `src/shared/IdoHyoji.luau:380` | 訳案 | 仮訳 |
+| `Ido.Riyu.Shutsugeki` | 上の札（理由） | 戦場へ移動できませんでした | Couldn't move to the battlefield | なし | `src/shared/IdoHyoji.luau:381` | 訳案 | 仮訳、`Reject.IdoShippai` の前半と同じ訳 |
+| `Ido.Riyu.Kikan` | 上の札（理由） | 公開ロビーへ帰還できませんでした | Couldn't return to the public lobby | なし | `src/shared/IdoHyoji.luau:382` | 訳案 | 仮訳 |
+| `Ido.Riyu.OutoNashi` | 上の札（理由） | サーバーから応答がありませんでした | No response from the server | なし | `src/shared/IdoHyoji.luau:383` | 訳案 | 仮訳 |
+| `Ido.Riyu.HyojiKigen` | 上の札（理由） | 移動が終わりませんでした | The move didn't finish | なし | `src/shared/IdoHyoji.luau:384` | 訳案 | 仮訳 |
+| `Ido.Riyu.Junbi` | 上の札（理由） | 出撃の準備ができませんでした | Couldn't get the deployment ready | なし | `src/shared/IdoHyoji.luau:385` | 訳案 | 仮訳、用語 出撃 |
+| `Ido.Basho.Lobby` | 上の札（今いる場所） | ロビーにいます。もう一度出撃できます | You're in the lobby. You can deploy again | なし | `src/shared/IdoHyoji.luau:389` | 訳案 | 仮訳、用語 出撃 |
+| `Ido.Basho.Koko` | 上の札（今いる場所） | このサーバーで出撃します | Deploying on this server | なし | `src/shared/IdoHyoji.luau:390` | 訳案 | 仮訳、用語 出撃 |
+| `Ido.Basho.ImaLobby` | 上の札（今いる場所） | 今のサーバーのロビーにいます | You're in this server's lobby | なし | `src/shared/IdoHyoji.luau:391` | 訳案 | 仮訳、公開ロビーへ帰還できなかったときと、着いた先が出撃をあきらめたとき |
+| `Ido.Basho.Ima` | 上の札（今いる場所） | 今の場所のままです | You're still where you were | なし | `src/shared/IdoHyoji.luau:392` | 訳案 | 仮訳 |

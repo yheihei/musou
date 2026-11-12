@@ -56,6 +56,8 @@
 -- - 上忍と首領は軍の色の丸に頭文字（Characters.initialOf）を添える。首領は大きく、率いる部隊が交戦中なら黄色い縁、
 --   率いる味方部隊が苦戦していれば部隊と同じく赤と黄色に切り替わる縁にする。倒れた上忍は出さない。小さい丸には頭文字だけを出し、
 --   戦場の名前（「上忍3」。#119）は詳細の行に出す（詳細の部隊名・上忍の名前・交戦の相手はサーバーが複製した表示名）
+-- - 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」など）が出たら、対象の将の丸に、広がりながら薄れる金の輪を
+--   Config.luau の Mokuhyo 節の MaruTime 秒の間くり返して重ねる（playMokuhyoMaru。将の今の位置を追い、別の将や拠点は示さない）
 -- - 自分は黄色の大きい丸、仲間は白い丸で、どちらも向きを示す針を付ける。範囲の外にいる仲間は地図の縁に出す
 -- - 見ている対象の詳細を、ミニマップの下に上段（味方軍）と下段（敵軍）の2段で出す（#119 の PM判断 2026-10-23 20:01・21:14。
 --   本人の UI の要望）。どちらの段も武将（倒れていない上忍と首領）とその軍団を1件ずつで、今ポイントしている場所の両軍の武将の
@@ -146,10 +148,12 @@ local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local MinimapMoji = require(ReplicatedStorage.Shared.MinimapMoji)
+local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local Shikake = require(ReplicatedStorage.Shared.Shikake)
 local ShosaiWaku = require(ReplicatedStorage.Shared.ShosaiWaku)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local HudIsho = require(script.Parent.Parent.HudIsho)
+local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -240,6 +244,8 @@ local KOSEN_COLOR = Ui.Color.Selected
 local BATSU_COLOR = Color3.new(1, 1, 1)
 local BATSU_KYOCHO_COLOR = Ui.Color.Gauge
 local BATSU_STROKE_TRANSPARENCY = 0.1
+-- 目標の指示（#184）で、対象の将の丸に重ねる丸い強調の輪の色（軍の色・交戦の黄色い縁と見分ける明るい金）
+local MOKUHYO_MARU_COLOR = Color3.fromRGB(255, 226, 120)
 -- どちらの兵站線にも入っていないつながりの線の色
 local NEUTRAL_LINE_COLOR = Color3.fromRGB(150, 150, 150)
 -- 苦戦の印の色と、見ている味方部隊の輪の色
@@ -908,6 +914,48 @@ local function drawShikake(view: View)
 	removeUnseen(layer, seen)
 end
 
+-- 目標の指示（#184 の PM判断 2026-11-11）の丸い強調を、対象の将 joninId の丸 dot（大きさ size）に重ねて出す。輪は丸の子なので、
+-- 描き直しで丸が動けば将の今の位置を追う。見え方は Mokuhyo.maruJotaiOf（輪が広がりながら薄れるのをくり返す）で、
+-- MokuhyoKanri.maruOf が nil を返したら（MaruTime 秒が過ぎた・対象が最終離脱した・戦闘の外へ出た）消す。丸が消えれば
+-- （対象が倒れた・ミニマップを隠した）一緒に消える。確認用に、層（Jonin）の Attribute の MokuhyoMaru に対象の ID を書く
+local function playMokuhyoMaru(dot: Frame, joninId: string, size: number)
+	local layer = gui.layers.Jonin
+	local stroke = Ui.create("UIStroke", {
+		Color = MOKUHYO_MARU_COLOR,
+		Thickness = Config.Mokuhyo.MaruFutosa,
+	}) :: UIStroke
+	local maru = Ui.create("Frame", {
+		Name = "MokuhyoMaru",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(size, size),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Parent = dot,
+	}, {
+		Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
+		stroke,
+	}) :: Frame
+	layer:SetAttribute("MokuhyoMaru", joninId)
+	task.spawn(function()
+		while maru.Parent do
+			local keika = MokuhyoKanri.maruOf(joninId, true)
+			local jotai = if keika then Mokuhyo.maruJotaiOf(keika) else nil
+			if not jotai then
+				break
+			end
+			local okisa = size * jotai.bairitsu
+			maru.Size = UDim2.fromOffset(okisa, okisa)
+			stroke.Transparency = 1 - jotai.koi
+			RunService.RenderStepped:Wait()
+		end
+		maru:Destroy()
+		if layer:GetAttribute("MokuhyoMaru") == joninId then
+			layer:SetAttribute("MokuhyoMaru", nil)
+		end
+	end)
+end
+
 -- 上忍と首領を軍の色の丸に頭文字を添えて描く。首領は大きく、率いる部隊が交戦中なら黄色い縁、
 -- 率いる味方部隊が苦戦していれば赤と黄色に切り替わる縁。倒れた上忍は出さない。字を絞る画面では頭文字を隠す（段に出す武将の字は札で出す）
 local function drawJonin(view: View, jokyo: Jokyo)
@@ -961,6 +1009,10 @@ local function drawJonin(view: View, jokyo: Jokyo)
 		local initial = dot:FindFirstChild("Initial") :: TextLabel?
 		if initial then
 			setMoji(initial, if shuryo then MinimapMoji.KYOTEN_MOJI else INITIAL_MOJI)
+		end
+		-- 目標の指示の対象なら、丸い強調を重ねる（出している間は1つだけ）
+		if MokuhyoKanri.maruOf(config.Name, true) and not dot:FindFirstChild("MokuhyoMaru") then
+			playMokuhyoMaru(dot, config.Name, if shuryo then SHURYO_DOT else JONIN_DOT)
 		end
 	end
 	removeUnseen(layer, seen)

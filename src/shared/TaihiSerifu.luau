@@ -19,9 +19,12 @@
 -- - 最終離脱と討ち取りの台詞は、待っている一般の台詞（戦況の台詞・一時退避・差し込み）より前へ入れ、先に待っている
 --   最終離脱と討ち取りの台詞の後ろに並ぶ（#125 の PM判断 2026-11-05 22:59。古い一般の台詞の後ろに長く残さない）。
 --   出している1本は切らず、全文を最後まで（Serifu.battleTime）出す。ほかの台詞は届いた順のまま末尾へ
+-- - 目標の指示（Mokuhyo.luau。#184 の PM判断 2026-11-11）も押し出さない（nokosu）。ただし前へは割り込ませず、届いた順の
+--   まま末尾へ入れる（先に届いた台詞を読み終えてから出す）
 
 local Config = require("./Config")
 local GundanNotice = require("./GundanNotice")
+local Mokuhyo = require("./Mokuhyo")
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
 
@@ -219,6 +222,11 @@ local function mamoru(id: string): boolean
 	return SAIGO_IDS[id] == true or id == UCHITORI_ID
 end
 
+-- 順番待ちから押し出さないもの。最終離脱と討ち取りの台詞（前へも入れる。mamoru）と、目標の指示（末尾のまま）
+local function nokosu(id: string): boolean
+	return mamoru(id) or Mokuhyo.isMokuhyo(id)
+end
+
 -- 順番待ち items（台詞は speaker と id を持つ）に新しい台詞 item を足す前に整理する。items を書き換え、外した数を返す。
 -- item は足さない（Serifu.push が足す）。queueMax は順番待ちの上限（省くと Config.luau の Serifu 節の BattleQueueMax）
 function TaihiSerifu.seiri<T>(items: { T }, item: T, queueMax: number?): number
@@ -235,7 +243,7 @@ function TaihiSerifu.seiri<T>(items: { T }, item: T, queueMax: number?): number
 	end
 	if #items >= (queueMax or Config.Serifu.BattleQueueMax) then
 		for index, waiting in items do
-			if not mamoru((waiting :: any).id) then
+			if not nokosu((waiting :: any).id) then
 				table.remove(items, index)
 				removed += 1
 				break
@@ -261,13 +269,13 @@ end
 
 -- 順番待ち queue に、届いた台詞 item を入れる。先に seiri で整理し、ichi の位置へ入れる（Serifu.push）。台詞を順に出す処理を
 -- 新しく始めるならその番号（もう動いていれば nil）と、整理で外した数を返す。queueMax は seiri の上限。
--- 待ちが全部 最終離脱と討ち取りで上限に達していたら（seiri が外せる台詞が無い）、最終離脱と討ち取りを押し出さない。届いたのが
--- 一般の台詞なら入れずに外した数へ足し、最終離脱か討ち取りなら上限を超えて末尾へ入れる（#125 の PM判断 2026-11-05 22:59 の
+-- 待ちが全部 最終離脱と討ち取りと目標の指示で上限に達していたら（seiri が外せる台詞が無い）、それらを押し出さない。届いたのが
+-- 一般の台詞なら入れずに外した数へ足し、最終離脱か討ち取りか目標の指示なら上限を超えて末尾へ入れる（#125 の PM判断 2026-11-05 22:59 の
 -- keep「最終離脱と討ち取りを捨てない」。数は撃破した将の数まで）
 function TaihiSerifu.ireru<T>(queue: Serifu.BattleQueue<T>, item: T, queueMax: number?): (number?, number)
 	local removed = TaihiSerifu.seiri(queue.items, item, queueMax)
 	if #queue.items >= (queueMax or Config.Serifu.BattleQueueMax) then
-		if not mamoru((item :: any).id) then
+		if not nokosu((item :: any).id) then
 			return nil, removed + 1
 		end
 		return Serifu.push(queue, item, nil, math.huge), removed

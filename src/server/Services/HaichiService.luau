@@ -34,6 +34,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -590,8 +591,10 @@ local function readTsunagari(folder: Instance?, where: string): { LoadedTsunagar
 	return result
 end
 
--- ステージの配置を読み込む。構成か区画が無ければ警告を出して nil
-function HaichiService.load(stageId: string): Loaded?
+-- ステージの配置を読み込む。構成か区画が無ければ警告を出して nil。
+-- partySize（出撃したときの人数。StartInfo の partySize）を渡すと、部隊の並びに加勢の上忍の部隊（#134。KaseiJonin.haichiOf）を
+-- 足す。省くと配置の表の部隊だけ（拠点とつながりだけを読む呼び出しと、拠点の所属の拠点兵を決める KyotenService は省く）
+function HaichiService.load(stageId: string, partySize: number?): Loaded?
 	local stage = Stages.get(stageId)
 	local haichi = Haichi.get(stageId)
 	if not stage or not haichi then
@@ -625,7 +628,9 @@ function HaichiService.load(stageId: string): Loaded?
 		stageId = stageId,
 		kyoten = {},
 		tsunagari = {},
-		butai = table.clone(haichi.butai),
+		butai = table.clone(
+			if partySize then KaseiJonin.haichiOf(haichi, partySize, nil, stage).butai else haichi.butai
+		),
 		shuryo = {},
 		warnings = warnings,
 	}
@@ -857,13 +862,15 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"DumpHaichi",
-		"<ステージ ID>",
-		"ステージの配置を構成と目印から読み込み、拠点・つながり・部隊・首領を JSON で返す",
-		function(stageId)
+		"<ステージ ID> [人数]",
+		"ステージの配置を構成と目印から読み込み、拠点・つながり・部隊・首領を JSON で返す。人数を付けると、その人数で出撃したときに"
+			.. "足す加勢の上忍の部隊（#134。TekiKasei1〜）も butai に入れる（出撃せずに編成を読める）",
+		function(stageId, ninzu)
 			if type(stageId) ~= "string" then
 				error("ステージ ID を指定する", 0)
 			end
-			local loaded = HaichiService.load(stageId)
+			local partySize = if ninzu ~= nil then math.floor(DebugCommand.toNumber(ninzu, "人数")) else nil
+			local loaded = HaichiService.load(stageId, partySize)
 			if not loaded then
 				return `{stageId} の配置を読み込めなかった（警告を見る）`
 			end

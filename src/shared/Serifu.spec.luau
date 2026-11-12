@@ -301,16 +301,16 @@ test(
 	function()
 		-- 開始の会話を戦闘の画面で流すときの行（シーンの行と、出撃しているキャラクターの一言）は、どれも物語の行
 		local plan = KaishiKaiwa.planOf("Iga1Start", "Iga1", { "Jin", "Torika", "Sekishusai", "KanaOni" })
-		expect(#plan).toBe(11)
+		expect(#plan).toBe(13)
 		for _, line in plan do
 			expect(Serifu.isMonogatari(line.id)).toBe(true)
 		end
 		expect(Serifu.isMonogatari(KaishiKaiwa.serifuIdOf("Iga1Start", "S01"))).toBe(true)
 		expect(Serifu.isMonogatari("Iga1Start.S11")).toBe(true)
-		-- 表の行は、本人の台本の ID（Iga1 の S 行と B 行）と、台本へ入る前の仮の遭遇の行だけ
+		-- 表の行は、本人の台本の ID（Iga1 の S 行と B 行）だけ。目標の指示（Mokuhyo）は会話の枠に出さないので当たらない
 		local kazu = 0
 		for id in Serifu.definitions do
-			local daihon = string.match(id, "^Iga1[SB]%d+$") ~= nil or id == "Iga1KariSoguuAtoza"
+			local daihon = string.match(id, "^Iga1[SB]%d+$") ~= nil
 			expect(Serifu.isMonogatari(id)).toBe(daihon)
 			if daihon then
 				kazu += 1
@@ -318,7 +318,8 @@ test(
 			-- 表の ID はシーンの行の形（間の文字）を含まない
 			expect(string.find(id, Serifu.SCENE_KUGIRI, 1, true)).toBe(nil)
 		end
-		expect(kazu).toBe(18)
+		expect(kazu).toBe(17)
+		expect(Serifu.isMonogatari("MokuhyoAun")).toBe(false)
 		for id in Serifu.monogatariIds do
 			expect(Serifu.textOf(id) ~= nil).toBe(true)
 		end
@@ -409,7 +410,7 @@ test(
 		-- 延ばす前は 1 本 4 秒で、最後の 1 本は 28 秒待って 32 秒で終わる
 		expect(maeHajime[#ids]).toBe(28)
 		expect(maeOwari).toBe(32)
-		-- 台本の 7 本は待ちが何本でも文の長さの秒数、討ち取り（待ち 5 本）だけ 4 秒。最後の 1 本は 38.1 秒待って 44 秒で終わる
+		-- 台本の 7 本は待ちが何本でも文の長さの秒数、討ち取り（待ち 5 本）だけ 4 秒。最後の 1 本は 38.1 秒待って 44.3 秒で終わる
 		-- （物語の行も 4 秒で送っていた前は 31.2 秒待って 37.1 秒。読む時間を取る分だけ後ろへ延びる）
 		local at = 0
 		for index, id in ids do
@@ -418,7 +419,7 @@ test(
 		end
 		expect(owari).toBeNear(at, 1e-9)
 		expect(hajime[#ids]).toBeNear(38.1, 1e-6)
-		expect(owari).toBeNear(44, 1e-6)
+		expect(owari).toBeNear(44.3, 1e-6)
 		-- 待つ台詞は順番待ちの上限に収まり、1 本も落ちない
 		expect(#ids - 1 <= p.BattleQueueMax).toBe(true)
 		-- 汎用の行だけが重なったときは、今までどおり待ちが 3 本以上の間は 4 秒で送る

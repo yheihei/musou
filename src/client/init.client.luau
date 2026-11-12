@@ -10,6 +10,8 @@ local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Controllers = script:WaitForChild("Controllers")
 
 local IdoClient = require(script:WaitForChild("IdoClient"))
+-- 切符を持って着いた人の読み込み表示を、ほかの読み込みより先に出す（#187）
+IdoClient.hayai()
 local InputLog = require(script:WaitForChild("InputLog"))
 local PartyClient = require(script:WaitForChild("PartyClient"))
 local TokugiClient = require(script:WaitForChild("TokugiClient"))
@@ -60,11 +62,12 @@ local HibanaController = require(Controllers:WaitForChild("HibanaController"))
 local KameraYureController = require(Controllers:WaitForChild("KameraYureController"))
 local KintonController = require(Controllers:WaitForChild("KintonController"))
 local TemaeTomeiController = require(Controllers:WaitForChild("TemaeTomeiController"))
+local KuraSukashiController = require(Controllers:WaitForChild("KuraSukashiController"))
 local HeitanSetsudanController = require(Controllers:WaitForChild("HeitanSetsudanController"))
 
 -- 入室直後の PartyState と特技と秘計の熟練度の記録を受け取るため、画面より先に始める
 PartyClient.start()
--- 入室したときの切符を読む（タイトル画面と出撃前の画面より先に。#187）
+-- サーバーを移る間の読み込み表示を始める（切符は読み込みの最初に読んである。タイトル画面と出撃前の画面より先に。#187）
 IdoClient.start()
 TokugiClient.start()
 JukurendoClient.start()
@@ -144,6 +147,8 @@ HibanaController.start()
 KameraYureController.start()
 -- カメラのすぐ手前の下忍を自分の画面でだけ薄くする（TemaeTomei.luau）
 TemaeTomeiController.start()
+-- カメラから自分の体を遮る蔵の部品を自分の画面でだけ透かす（KuraSukashi.luau。#184）
+KuraSukashiController.start()
 -- 兵站切断の体の足元の沈んだ色と下へ落ちる粒と短い文を自分の画面で出す（#101。判定はサーバーだけが決める）
 HeitanSetsudanController.start()
 -- 効果音を先に読み込み、最初に鳴らすときの遅れを無くす

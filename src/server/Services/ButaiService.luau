@@ -105,6 +105,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local Kosen = require(ReplicatedStorage.Shared.Kosen)
 local KosenKumi = require(ReplicatedStorage.Shared.KosenKumi)
@@ -179,6 +180,8 @@ local markerFolder: Folder? = nil
 local showMarkers = false
 -- 窓口で足す部隊に振る番号
 local nextTsuika = 1
+-- 加勢の上忍の部隊（#134）をずらして置く位置に、壁や建物が無いかを確かめる箱の大きさ（上忍の体が入る大きさ。地面の 1 上から）
+local KASEI_HAKO = Vector3.new(5, 6, 5)
 -- 交戦中の組と、交戦中の部隊ごとの様子（交戦の相手・端数・損害・交戦を始めたときの兵数。時刻は os.clock）
 local kumiState: KosenKumi.State = KosenKumi.new()
 -- 部隊の今の士気を返す関数（ShikiService が渡す）
@@ -1044,6 +1047,49 @@ local function clear()
 	nextTsuika = 1
 end
 
+-- 加勢の上忍の部隊（#134）を置く位置。拠点に先に将がいなければ拠点の中心 center。いれば、体が重ならないよう中心からずらした
+-- 位置のうち、真下に地面があり、体の入る箱に当たり判定のある部品（壁・建物）が無く、先に置いた加勢の部隊 oita から離れた
+-- 最初の位置（KaseiJonin.ichiOf）。どこも駄目なら中心。体を出すときは、今までどおり JoninKotaiService が通れる範囲と地面へ寄せる
+local function kaseiIchiOf(
+	loaded: HaichiService.Loaded,
+	kasei: KaseiJonin.Hensei,
+	center: Butai.Point,
+	oita: { Butai.Point }
+): Butai.Point
+	local sizeX, sizeZ = 0, 0
+	for _, kyoten in loaded.kyoten do
+		if kyoten.id == kasei.butai.kyoten then
+			sizeX, sizeZ = kyoten.size.X, kyoten.size.Z
+			break
+		end
+	end
+	local hanare = Config.KaseiJonin.Zure / 2
+	local position, erabi = KaseiJonin.ichiOf(
+		center,
+		sizeX,
+		sizeZ,
+		kasei.narabi,
+		function(point: KaseiJonin.Point): boolean
+			for _, other in oita do
+				if Butai.distance(other, point) < hanare then
+					return false
+				end
+			end
+			local height = if Ground.hasGroundAt(point.x, point.z) then Ground.heightAt(point.x, point.z) else nil
+			if not height then
+				return false
+			end
+			return Ground.isClear(CFrame.new(point.x, height + KASEI_HAKO.Y / 2 + 1, point.z), KASEI_HAKO)
+		end
+	)
+	if kasei.narabi > 0 and erabi == 0 then
+		warn(
+			`ButaiService: 加勢の部隊 {kasei.butai.id} を拠点 {kasei.butai.kyoten} の中心からずらして置ける所が無いので、中心に置く`
+		)
+	end
+	return position
+end
+
 -- 出撃したステージの配置から部隊を作る。配置の構成が無いステージでは作らない
 local function onStarted(info: StageService.StartInfo)
 	clear()
@@ -1051,7 +1097,8 @@ local function onStarted(info: StageService.StartInfo)
 	if not definition then
 		return
 	end
-	local loaded = HaichiService.load(info.stageId)
+	-- 部隊の並びに、出撃したときの人数ぶんの加勢の上忍の部隊を足す（#134。KaseiJonin.luau）
+	local loaded = HaichiService.load(info.stageId, info.partySize)
 	if not loaded then
 		return
 	end
@@ -1059,6 +1106,11 @@ local function onStarted(info: StageService.StartInfo)
 	for _, kyoten in definition.kyoten do
 		kyotenNames[kyoten.id] = kyoten.name or kyoten.id
 	end
+	local kaseiOf: { [string]: KaseiJonin.Hensei } = {}
+	for _, hensei in KaseiJonin.henseiOfStage(info.stageId, info.partySize) do
+		kaseiOf[hensei.butai.id] = hensei
+	end
+	local kaseiIchi: { Butai.Point } = {}
 	for _, entry in loaded.butai do
 		local position = ButaiService.kyotenPosition(entry.kyoten)
 		if not position then
@@ -1066,6 +1118,11 @@ local function onStarted(info: StageService.StartInfo)
 				`ButaiService: 部隊 {entry.id} の開始時の拠点 {entry.kyoten} の目印が無いので出さない`
 			)
 			continue
+		end
+		local kasei = kaseiOf[entry.id]
+		if kasei then
+			position = kaseiIchiOf(loaded, kasei, position, kaseiIchi)
+			table.insert(kaseiIchi, position)
 		end
 		local heisu = Haichi.heisuOf(info.stageId, entry.id)
 		if not heisu or heisu <= 0 then

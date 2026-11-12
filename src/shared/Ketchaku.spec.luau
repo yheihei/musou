@@ -52,7 +52,8 @@ test(
 			expect(plan.serifu).toBe(nil)
 			expect(plan.title).toBe("伊賀軍勝利！")
 			local junjo = Ketchaku.junjoOf(plan)
-			expect(idsOf(junjo)).toEqual({ "E01", "E02", "E03", "E04", "E07", "E08", "Obi", "Result" })
+			-- 出撃したキャラクターの差し込み（旧 E04〜E07）は確定原稿（#184 の PM判断 2026-11-11）で外した
+			expect(idsOf(junjo)).toEqual({ "E01", "E02", "E03", "E08", "Obi", "Result" })
 			expect(junjo[1].speaker).toBe("Atoza")
 			expect(junjo[1].at).toBe(Config.Ketchaku.KaiwaMae)
 			for index = 2, #junjo do
@@ -68,14 +69,14 @@ test(
 )
 
 test(
-	"勝利の会話の差し込みは、出撃しているキャラクターの分だけ流し、その分だけ長くなる",
+	"伊賀1の勝利の会話は、誰が出撃していても同じ4行で同じ長さ（確定原稿に操作キャラクターの差し込みは無い。#184）",
 	function()
 		local solo =
 			Ketchaku.planOf(iga1, true, "TekigunShuryoGekiha", nil, { sortied = { Torika = true }, taijo = {} })
-		expect(idsOf(Ketchaku.junjoOf(solo))).toEqual({ "E01", "E02", "E03", "E05", "E08", "Obi", "Result" })
+		expect(idsOf(Ketchaku.junjoOf(solo))).toEqual({ "E01", "E02", "E03", "E08", "Obi", "Result" })
 		local nashi = Ketchaku.planOf(iga1, true, "TekigunShuryoGekiha")
 		expect(idsOf(Ketchaku.junjoOf(nashi))).toEqual({ "E01", "E02", "E03", "E08", "Obi", "Result" })
-		expect(solo.serifuSeconds > nashi.serifuSeconds).toBe(true)
+		expect(solo.serifuSeconds).toBe(nashi.serifuSeconds)
 	end
 )
 

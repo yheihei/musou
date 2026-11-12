@@ -245,17 +245,8 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "Hayate",
 			hyojo = "Odoroki",
 		},
-		-- アトザとの初めての遭遇（#184 の PM判断（4）。仮・本人未承認の案。台本 docs/story/iga-1.md には無い）。
-		-- 到着（Tochaku）と個体の出現（Shutsugen）とは別で、出撃メンバーがアトザの個体に近づいたときに1回だけ
-		{
-			id = "Iga1KariSoguuAtoza",
-			shoGaDeruToki = true,
-			kari = true,
-			kikkake = "Soguu",
-			jonin = "Atoza",
-			speaker = "Atoza",
-			hyojo = "Tsujo",
-		},
+		-- アトザとの初めての遭遇の仮の行（Soguu）は、本人の確定原稿（#184 の PM判断 2026-11-11）に無いので外した。
+		-- 到着の3行の後は、目標の指示「アトザを撃破せよ！」を出す（Mokuhyo.luau）
 		-- 門前まで攻め入られて、アウンが戦場にいるとき
 		{
 			id = "Iga1B41",

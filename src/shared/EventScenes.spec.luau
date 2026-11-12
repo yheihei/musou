@@ -189,8 +189,9 @@ test("伊賀1のイベントシーンの台詞は、本人の台本の同じ ID 
 			end
 		end
 	end
-	-- 開始の S07〜S10 は戦闘の画面で出す（SenkyoSerifu.spec が同じ台本の行と照合する）
-	expect(count).toBe(18)
+	-- 開始の S07〜S10 は戦闘の画面で出す（SenkyoSerifu.spec が同じ台本の行と照合する）。開始 9・勝利 4・敗北 3
+	-- （本人の確定原稿への差し替え。#184 の PM判断 2026-11-11。開始に S12・S13 を足し、勝利の差し込み E04〜E07 を外した）
+	expect(count).toBe(16)
 end)
 
 local function serifuIdsOf(scene: EventScenes.EventScene, joken: EventScenes.Joken?): { string }
@@ -204,15 +205,25 @@ local function serifuIdsOf(scene: EventScenes.EventScene, joken: EventScenes.Jok
 end
 
 test("差し込みは、そのキャラクターが出撃しているときだけ流す（#184）", function()
+	-- 伊賀1の勝利の差し込み（旧 E04〜E07）は確定原稿で外したので、仕組みは合成のシーンで確かめる
+	local scene: EventScenes.EventScene = {
+		id = "Sashikomi",
+		senjo = true,
+		steps = {
+			{ kind = "Serifu", id = "A01", speaker = "Hayate", hyojo = "Tsujo", text = "あ" },
+			{ kind = "Serifu", id = "A02", shutsugeki = "Jin", speaker = "Jin", hyojo = "Tsujo", text = "い" },
+			{ kind = "Serifu", id = "A03", shutsugeki = "KanaOni", speaker = "KanaOni", hyojo = "Tsujo", text = "う" },
+			{ kind = "Serifu", id = "A04", speaker = "Hayate", hyojo = "Tsujo", text = "え" },
+		},
+	}
+	expect(serifuIdsOf(scene, { sortied = {}, taijo = {} })).toEqual({ "A01", "A04" })
+	expect(serifuIdsOf(scene, { sortied = { Jin = true }, taijo = {} })).toEqual({ "A01", "A02", "A04" })
+	expect(serifuIdsOf(scene, { sortied = { KanaOni = true }, taijo = {} })).toEqual({ "A01", "A03", "A04" })
+	-- 伊賀1の勝利の会話は、誰が出撃していても同じ4行（操作キャラクターの差し込みは無い）
 	local victory = EventScenes.get("Iga1Victory") :: EventScenes.EventScene
-	local nashi = serifuIdsOf(victory, { sortied = {}, taijo = {} })
-	expect(table.find(nashi, "E04")).toBe(nil)
-	expect(table.find(nashi, "E08") ~= nil).toBe(true)
-	local jin = serifuIdsOf(victory, { sortied = { Jin = true }, taijo = {} })
-	expect(table.find(jin, "E04") ~= nil).toBe(true)
-	expect(table.find(jin, "E07")).toBe(nil)
-	local kanaoni = serifuIdsOf(victory, { sortied = { KanaOni = true }, taijo = {} })
-	expect(table.find(kanaoni, "E07") ~= nil).toBe(true)
+	local zenin = { sortied = { Jin = true, Torika = true, Sekishusai = true, KanaOni = true }, taijo = {} }
+	expect(serifuIdsOf(victory, zenin)).toEqual({ "E01", "E02", "E03", "E08" })
+	expect(serifuIdsOf(victory, { sortied = {}, taijo = {} })).toEqual({ "E01", "E02", "E03", "E08" })
 end)
 
 test(
@@ -221,7 +232,7 @@ test(
 		local start = EventScenes.get("Iga1Start") :: EventScenes.EventScene
 		local zenin = { sortied = { Jin = true, Torika = true, Sekishusai = true, KanaOni = true }, taijo = {} }
 		local ids = serifuIdsOf(start, zenin)
-		expect(ids).toEqual({ "S01", "S02", "S03", "S04", "S05", "S06", "S11" })
+		expect(ids).toEqual({ "S01", "S02", "S03", "S12", "S13", "S04", "S05", "S06", "S11" })
 		-- 誰が出撃していても同じ台本で、長さも変わらない
 		expect(serifuIdsOf(start, { sortied = {}, taijo = {} })).toEqual(ids)
 		expect(EventScenes.durationOf(start, zenin)).toBe(EventScenes.durationOf(start))

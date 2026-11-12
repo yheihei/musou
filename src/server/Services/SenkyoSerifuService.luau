@@ -21,6 +21,8 @@
 --   個体の出直し・複数人の同時の接近で重ならない）
 -- - Saigo は GundanService の yosuChanged（最終離脱。倒れた本人の台詞の後に、それを受ける台詞を出す）、Tochaku は TochakuService.tochaku
 -- - どの変化にも最終離脱した上忍（TochakuService.taijoOf）を添える（zaisen と taijo の判断。#184）
+-- - 目標の指示（#184 の PM判断 2026-11-11。MokuhyoService）は、開始の行を送り終えた後と、到着の台詞を送った後に送らせる。
+--   窓口で台詞を止めている間も送る
 -- - Sekkin・Oshi・Nokori・Heiryoku は、CheckInterval 秒ごとに戦場を見回って拾う
 --   - Sekkin は、まだ出していない接近の台詞があるときだけ、拠点ごとに、相手の軍の部隊（潜んでいる伏兵部隊を除く）が
 --     中心から SekkinRange 以内にいれば拾う
@@ -65,6 +67,7 @@ local HeitansenService = require(script.Parent.HeitansenService)
 local HikeiService = require(script.Parent.HikeiService)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
+local MokuhyoService = require(script.Parent.MokuhyoService)
 local PlayerService = require(script.Parent.PlayerService)
 local SaishutsugekiService = require(script.Parent.SaishutsugekiService)
 local SerifuService = require(script.Parent.SerifuService)
@@ -285,6 +288,10 @@ local function kaishiWoNagasu(ban: number, plan: { KaishiKaiwa.Line })
 			kaishiKiroku(line.id)
 		end
 	end
+	-- 開始の会話と出撃しているキャラクターの行の後に、目標の指示（#184。台詞を止めていても、行を出せなくても送る）
+	if ban == kaishiBan and active then
+		MokuhyoService.dasu("Kaishi")
+	end
 end
 
 -- 配置から、拠点ごとの担当の上忍を引く表を作る
@@ -347,6 +354,8 @@ local function begin()
 	local sceneId = kaishiScene
 	if not sceneId then
 		handle({ kikkake = "Kaishi" })
+		-- 開始のイベントシーンを見終えたかスキップした後。出撃しているキャラクターの行の後に、目標の指示（#184）
+		MokuhyoService.dasu("Kaishi")
 		return
 	end
 	local shutsugeki: { string } = {}
@@ -443,6 +452,8 @@ function SenkyoSerifuService.yosuChanged(joninId: string, mae: GundanNotice.Yosu
 	if saigo then
 		-- 台詞を止めていても、最終離脱と途中で着く将の到着は進める
 		TochakuService.taijo(joninId)
+		-- 最終離脱した将への目標の指示を、遅れて出させない（#184）
+		MokuhyoService.taijo()
 	end
 	if not active or not enabled or StageService.getPhase() ~= "Battle" then
 		return
@@ -702,6 +713,7 @@ local function registerDebugCommands()
 end
 
 function SenkyoSerifuService.start()
+	MokuhyoService.start()
 	StageService.phaseChanged:Connect(onPhaseChanged)
 	KyotenService.seiatsu:Connect(function(_id: string, gun, _previous)
 		handle({ kikkake = "Seiatsu", gun = gun })
@@ -721,6 +733,8 @@ function SenkyoSerifuService.start()
 	JoninService.defeated:Connect(onDefeated)
 	TochakuService.tochaku:Connect(function(id: string)
 		handle({ kikkake = "Tochaku", jonin = id })
+		-- 到着の分岐の行とハヤテの共通の行の後に、着いた将への目標の指示（#184）
+		MokuhyoService.dasu("Tochaku", id)
 	end)
 	JoninService.kotaiChanged:Connect(function(id: string, present: boolean)
 		if present then

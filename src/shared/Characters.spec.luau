@@ -267,6 +267,10 @@ test("試験用の NPC の上忍は番号を持ち、番号と頭文字は重な
 		["4"] = "ShikenJonin4",
 		["5"] = "ShikenJonin5",
 		["6"] = "ShikenJonin6",
+		-- 加勢の上忍（#134）は試験の上忍の番号を続ける
+		["7"] = "KaseiJonin1",
+		["8"] = "KaseiJonin2",
+		["9"] = "KaseiJonin3",
 	})
 end)
 

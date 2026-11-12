@@ -118,6 +118,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -1426,7 +1427,8 @@ end
 -- 出撃したステージの配置から、方針で動かす部隊と担当の拠点を読む
 local function onStarted(info: StageService.StartInfo)
 	clear()
-	local haichi = Haichi.get(info.stageId)
+	-- 出撃したときの人数ぶんの加勢の上忍の部隊（#134）も、配置の部隊と同じく方針で動かす
+	local haichi = KaseiJonin.haichiOfStage(info.stageId, info.partySize)
 	if not haichi then
 		return
 	end

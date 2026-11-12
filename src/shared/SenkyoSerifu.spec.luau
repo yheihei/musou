@@ -195,9 +195,9 @@ test(
 		expect(idsOf(minna)).toEqual({ "Iga1S07", "Iga1S08", "Iga1S10" })
 		expect({ minna[1].speaker, minna[2].speaker, minna[3].speaker }).toEqual({ "Jin", "Torika", "KanaOni" })
 		-- 文は台本の S07〜S10 のまま
-		expect(Serifu.textOf("Iga1S07")).toBe("絵巻が動いたか。…嫌な風だ")
+		expect(Serifu.textOf("Iga1S07")).toBe("絵巻でまた戦...か。嫌な風だ")
 		expect(Serifu.textOf("Iga1S10")).toBe(
-			"ぉぉぉ…！ こんな朝早くに起こすなんて、お肌に悪いじゃない"
+			"もぉおお…！ こんな朝早くに起こすなんて、お肌に悪いじゃない"
 		)
 		-- 開始のシーンを流す伊賀1・軍団の帳簿でも出し、流さない伊賀1・敗北確認では出さない
 		expect(#SenkyoSerifu.pick(SenkyoSerifu.nagareruOf("Iga1Gundan"), kaishi, {}, { Jin = true })).toBe(1)
@@ -446,7 +446,7 @@ test("試験用ステージの表は、途中到着と遭遇を除くどのき�
 		found[e.kikkake] = true
 	end
 	for _, kikkake in SenkyoSerifu.kikkakeList do
-		-- 試験用ステージの首領は途中で着かない（Stages.luau の tochaku）。遭遇は伊賀1の仮の行だけ（#184）
+		-- 試験用ステージの首領は途中で着かない（Stages.luau の tochaku）。遭遇の行は、伊賀1の仮の行を確定原稿で外したので今は無い（#184）
 		if kikkake ~= "Tochaku" and kikkake ~= "Soguu" then
 			expect(found[kikkake] == true).toBe(true)
 		end
@@ -514,9 +514,11 @@ test("将の個体からいちばん近い出撃メンバーまでの水平の�
 end)
 
 test(
-	"アトザとの遭遇の仮の台詞は、着いただけ・個体が出ただけでは出ず、近づいた1回だけ出て、次の出撃でまた出せる（#184）",
+	"遭遇の台詞は、着いただけ・個体が出ただけでは出ず、近づいた1回だけ出て、次の出撃でまた出せる（#184）",
 	function()
-		local entries = SenkyoSerifu.nagareruOf("Iga1")
+		-- 伊賀1のアトザとの遭遇の仮の行は確定原稿（#184 の PM判断 2026-11-11）で外したので、仕組みは合成の表で確かめる
+		local entries = table.clone(SenkyoSerifu.nagareruOf("Iga1"))
+		table.insert(entries, entry({ id = "ShikenSoguu", kikkake = "Soguu", jonin = "Atoza", speaker = "Atoza" }))
 		local played: { [string]: boolean } = {}
 		local function dasu(henka: { [string]: any }): { string }
 			local ids = {}
@@ -529,11 +531,11 @@ test(
 		expect(dasu({ kikkake = "Tochaku", jonin = "Atoza" })).toEqual({ "Iga1B31", "Iga1B32", "Iga1B35" })
 		expect(dasu({ kikkake = "Shutsugen", jonin = "Atoza" })).toEqual({})
 		expect(dasu({ kikkake = "Soguu", jonin = "Atoza", kyori = 120 })).toEqual({})
-		expect(played.Iga1KariSoguuAtoza).toBe(nil)
+		expect(played.ShikenSoguu).toBe(nil)
 		expect(SenkyoSerifu.hasPending(entries, "Soguu", played)).toBe(true)
 		-- 初めて近づいた（複数人が同時に近づいても、見回りの1回はいちばん近い人の距離の1件）
 		local kyori = SenkyoSerifu.saitanKyori({ x = 0, z = 0 }, { { x = 0, z = 35 }, { x = 20, z = 0 } })
-		expect(dasu({ kikkake = "Soguu", jonin = "Atoza", kyori = kyori })).toEqual({ "Iga1KariSoguuAtoza" })
+		expect(dasu({ kikkake = "Soguu", jonin = "Atoza", kyori = kyori })).toEqual({ "ShikenSoguu" })
 		-- 再接近・個体の出直しの後の接近では出ない（見回りももう見ない）
 		expect(dasu({ kikkake = "Soguu", jonin = "Atoza", kyori = 5 })).toEqual({})
 		expect(dasu({ kikkake = "Shutsugen", jonin = "Atoza" })).toEqual({})
@@ -542,13 +544,15 @@ test(
 		-- アウンの生死によらない
 		played = {}
 		expect(dasu({ kikkake = "Soguu", jonin = "Atoza", kyori = 5, taijo = { Aun = true } })).toEqual({
-			"Iga1KariSoguuAtoza",
+			"ShikenSoguu",
 		})
 		-- 新しい出撃（出した記録を空にする）ではまた1回出せる
 		played = {}
-		expect(dasu({ kikkake = "Soguu", jonin = "Atoza", kyori = 39 })).toEqual({ "Iga1KariSoguuAtoza" })
-		-- アトザの出ない伊賀1・敗北確認では流れない
+		expect(dasu({ kikkake = "Soguu", jonin = "Atoza", kyori = 39 })).toEqual({ "ShikenSoguu" })
+		-- 伊賀1の表に遭遇の行は無い（仮の行を通常の表示から外した）。見回りは遭遇を見ない
+		expect(SenkyoSerifu.hasPending(SenkyoSerifu.nagareruOf("Iga1"), "Soguu", {})).toBe(false)
 		expect(SenkyoSerifu.hasPending(SenkyoSerifu.nagareruOf("Iga1Haiboku"), "Soguu", {})).toBe(false)
+		expect(Serifu.textOf("Iga1KariSoguuAtoza")).toBe(nil)
 	end
 )
 

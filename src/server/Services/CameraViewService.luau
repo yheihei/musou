@@ -106,6 +106,26 @@ local function registerDebugCommands()
 	)
 
 	DebugCommand.register(
+		"SetKuraSukashi",
+		"<on|off|default>",
+		"カメラから自分の体を遮る蔵の部品を透かす処理（#184。クライアントの KuraSukashiController）を切り替える。"
+			.. "default で Config の KuraSukashi 節の Yuko に戻す。テストプレイを止めれば消える",
+		function(value)
+			local text = string.lower(tostring(value))
+			if text == "default" then
+				workspace:SetAttribute("KuraSukashi", nil)
+			elseif text == "on" or text == "true" then
+				workspace:SetAttribute("KuraSukashi", true)
+			elseif text == "off" or text == "false" then
+				workspace:SetAttribute("KuraSukashi", false)
+			else
+				error("on か off か default を指定する", 0)
+			end
+			return `KuraSukashi を {text} にした`
+		end
+	)
+
+	DebugCommand.register(
 		"DumpCameraView",
 		"<プレイヤー名>",
 		"サーバーが使うプレイヤーの視界（出どころ・最後に届いてからの秒数・カメラの位置と向き・縦の画角・横と縦の比・捨てた回数）を JSON で返す",
