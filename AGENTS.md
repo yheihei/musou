@@ -53,6 +53,7 @@
 
 - プロジェクトの Skill は `.agents/skills/`。`.claude/skills` はそこへのシンボリックリンクなので、編集は実体側で行う
 - キャラクターの 3D モデルを作るときは `meshy-character`（三面図 → fal の Meshy → リグとモーション）
+- パネルやダイアログを作る・レイアウトを直すときは `panel-padding`（上下の余白を見た目でそろえ、実画面で測る）
 
 ## Git
 

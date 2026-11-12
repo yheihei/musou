@@ -23,6 +23,8 @@
 --   A で決定。出していないボタンへは移らない）。
 --   押したら選択を外し、ロビーに戻ったときに出撃前の画面が最初のボタンを選べるようにする
 -- - 押した音は Confirm。ゲームパッドやキーの操作で選んでいるボタンが移ったら Cursor を鳴らす
+-- - パネルの上下の余白は、見出しの字の上とボタン（小さい画面は最後の行の字）の下の見た目でそろえる
+--   （ReplicatedStorage.Shared.PanelYohaku。#127）
 -- - 中身が画面の高さに収まらなければ、パネルの中をスクロールする（applyLayout）。
 --   小さい画面（スマホ横画面。Ui.isSmallScreen）では、文字とボタンを縮めずに、パネルを安全な範囲（トップバーとノッチの内側）
 --   に置き、勝敗の見出しと余白を詰め、ボタンの帯をパネルの下に出す（スクロールしてもいつも押せる。
@@ -33,6 +35,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Jukurendo = require(ReplicatedStorage.Shared.Jukurendo)
+local PanelYohaku = require(ReplicatedStorage.Shared.PanelYohaku)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local ResultMessage = require(ReplicatedStorage.Shared.ResultMessage)
@@ -58,8 +61,9 @@ local SMALL_ROW_HEIGHT = 22
 local BUTTON_WIDTH = 200
 local BUTTON_HEIGHT = 52
 local BUTTON_GAP = 16
--- 勝敗の見出しの文字の大きさ
+-- 勝敗の見出しの文字の大きさと、見出しの行の高さに足す分
 local HEADLINE_SIZE = 64
+local HEADLINE_YOHAKU = 8
 -- 小さい画面での、勝敗の見出しの文字の大きさと、パネルの内側の余白
 local SMALL_HEADLINE_SIZE = 44
 local SMALL_PADDING = 12
@@ -190,7 +194,7 @@ local function buildGui(): Gui
 	local headline = Ui.text({
 		Name = "Headline",
 		LayoutOrder = 1,
-		Size = UDim2.new(1, 0, 0, HEADLINE_SIZE + 8),
+		Size = UDim2.new(1, 0, 0, HEADLINE_SIZE + HEADLINE_YOHAKU),
 		Font = Ui.Font.Heavy,
 		TextSize = HEADLINE_SIZE,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -347,16 +351,23 @@ local function applyLayout(gui: Gui)
 	local small = Ui.isSmallScreen()
 	Ui.useSafeArea(gui.screen, gui.backdrop, small)
 	local padding = if small then SMALL_PADDING else PADDING
-	gui.padding.PaddingTop = UDim.new(0, padding)
-	gui.padding.PaddingBottom = UDim.new(0, padding)
+	local headline = if small then SMALL_HEADLINE_SIZE else HEADLINE_SIZE
+	-- 上下の余白は見た目でそろえる（#127）。先頭は見出しの字（行の枠より内側に描かれる）、末尾は大きい画面ではボタン
+	-- （枠いっぱい）、小さい画面では一覧の最後の行の字（ボタンの帯はパネルの下へ出る）
+	local paddingTop, paddingBottom = PanelYohaku.jogeOf(
+		padding,
+		PanelYohaku.jiUeOf(headline + HEADLINE_YOHAKU, headline),
+		if small then PanelYohaku.jiShitaOf(SMALL_ROW_HEIGHT, Ui.TextSize.Small) else 0
+	)
+	gui.padding.PaddingTop = UDim.new(0, paddingTop)
+	gui.padding.PaddingBottom = UDim.new(0, paddingBottom)
 	gui.padding.PaddingLeft = UDim.new(0, padding)
 	gui.padding.PaddingRight = UDim.new(0, padding)
-	local headline = if small then SMALL_HEADLINE_SIZE else HEADLINE_SIZE
 	gui.headline.TextSize = headline
-	gui.headline.Size = UDim2.new(1, 0, 0, headline + 8)
+	gui.headline.Size = UDim2.new(1, 0, 0, headline + HEADLINE_YOHAKU)
 	gui.footer.Parent = if small then gui.dock else gui.panel
 	gui.dock.Visible = small
-	local content = gui.list.AbsoluteContentSize.Y + padding * 2
+	local content = gui.list.AbsoluteContentSize.Y + paddingTop + paddingBottom
 	if small then
 		local size = Ui.safeAreaSize()
 		local layout = SmallScreen.resultOf(size.X, size.Y, PANEL_WIDTH, content, BUTTON_HEIGHT)
