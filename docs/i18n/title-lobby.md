@@ -1,6 +1,6 @@
 # タイトル画面とロビーの文言
 
-タイトル画面（効果音のクレジットを含む）・ロビーの非公式の表記・待機中の表示と、サーバーが満員のときの切断の文と、サーバーを移る間の読み込み表示の文（#187）。
+タイトル画面（効果音のクレジットを含む）・ロビーの非公式の表記・待機中の表示と、サーバーが満員のときの切断の文と、募集エリアの札の満員の印と、サーバーを移る間の読み込み表示の文（#187）。
 出典の行は `210076b` の時点のもの（`26e757b` で足した `Title.Credit` は `26e757b` の時点のもの。ずれた行は README の「差分の追跡」）。
 列と状態の意味は [README](README.md) にある。
 
@@ -51,6 +51,17 @@
 |---|---|---|---|---|---|---|---|
 | `Party.ServerFull` | Roblox の切断の画面（`Player:Kick` の文） | このサーバーは満員です（{max}人まで） | This server is full (up to {max} players) | `{max}` パーティーの上限人数（`Config.luau` の Party 節の `MaxMembers`、4） | `src/server/Services/PartyService.luau:99` | 訳案 |  |
 
+## 募集エリアの札
+
+ロビーの募集エリアの頭上の札（`BoshuService.luau` の BillboardGui。`TextScaled` で枠に合わせて縮む）は、組がいる間「人数/上限」の数（`Boshu.fuda`）を出す。数だけなので訳さない。
+`12783b1`（#191 の PM判断 2026-11-12）から、設定人数がそろうまで出撃できない検査（旗 `Config.luau` の Boshu 節の `SoroiYukou`（既定は無効。窓口 `SetNinzuSoroi`））が有効な間だけ、満員の組（在籍の人数が設定人数と同じ。`NinzuHyoji.maninOf`）の札は、数を赤くして下へ寄せ、数の上に満員の印を出す。検査が無効な間は今までの札のままである。
+募集の旗（`Config.luau` の Boshu 節の `Yukou`）が有効なサーバーだけで、Studio のテストは `YukouStudio` で無効のまま。
+出典は `12783b1` の時点の行である。英訳案は仮訳で、コードを読んで書いた。画面では確かめていない。幅は見積もっていない（`TextScaled`）。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Boshu.Fuda.Manin` | 募集エリアの頭上の札（満員の組。数の上） | 満員 | Full | なし | `src/shared/NinzuHyoji.luau:22`（出すのは `src/server/Services/BoshuService.luau:101`） | 訳案 | 仮訳、`12783b1` で足した、検査が有効な間だけ、`Party.ServerFull` の full と同じ語、赤い太字、幅は見積もっていない |
+
 ## サーバーを移る間の読み込み表示
 
 #187 の PM判断（2026-11-12 08:50）で足した、出撃と帰還でサーバーを移る間の覆いの文（`IdoHyoji.luau`、画面は `IdoClient.luau`）。
@@ -62,6 +73,9 @@
 上の札は、左右の余白 14px を引いた文の幅が最大 532px（560×320 では約454px）で、折り返して高さが文に合わせて伸びる。組み合わせの上で一番長いのは `Ido.Riyu.Hozon` と `Ido.Basho.Lobby` をつないだ文で、英語は約896px（532px で2行、約454px では2〜3行）、日本語は約738px（2行）である。この組が実際に出るかは確かめていない。はみ出さずに行が増えるだけなので、印を付けていない（推定）。
 英訳案は仮訳で、英語の表示は入れていない。受付・記録・公開ロビー・移動は glossary.md の用語の表に無い語である（受付は待つ相手の server、記録は `Selection.Stage.HintUnsaved` などの saved に合わせた progress、移動は `Reject.IdoShippai` と同じ move にした）。
 出典の行は `0a7fd5e` の時点のもの。コードを読んで書いた。画面では確かめていない。
+`9fffcea`（#187）から、戦闘のサーバーのロビーに残った人は、出撃前の画面の「公開ロビーへ戻る」（selection.md の `Selection.Kikan.*`）からも帰還の覆いと失敗の文を出す。
+`12783b1`（#187）から、出撃前の画面を出している間は、移れなかったときの文を画面の上の札でなく出撃前の画面のパネルの中に出す（大きい画面は下の拒否の理由の欄 436px・18px の2行、小さい画面は欄のいちばん上の行で、太字・折り返して高さが伸びる）。2行の欄に対する見積もりは `Ido.Shippai` の備考と README の「はみ出しの推定と対処案」にある。
+出典の行は、`9fffcea` で23行、`12783b1` でさらに26行後ろへずれた（README の「出典の行のずれ」）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -83,4 +97,4 @@
 | `Ido.Basho.Koko` | 上の札（今いる場所） | このサーバーで出撃します | Deploying on this server | なし | `src/shared/IdoHyoji.luau:390` | 訳案 | 仮訳、用語 出撃 |
 | `Ido.Basho.ImaLobby` | 上の札（今いる場所） | 今のサーバーのロビーにいます | You're in this server's lobby | なし | `src/shared/IdoHyoji.luau:391` | 訳案 | 仮訳、公開ロビーへ帰還できなかったときと、着いた先が出撃をあきらめたとき |
 | `Ido.Basho.Ima` | 上の札（今いる場所） | 今の場所のままです | You're still where you were | なし | `src/shared/IdoHyoji.luau:392` | 訳案 | 仮訳、今いる場所が表に無いときもこの文 |
-| `Ido.Shippai` | 上の札（理由と今いる場所をつなぐ形） | {riyu}。{basho} | {riyu}. {basho} | `{riyu}` `Ido.Riyu.*` の文、`{basho}` `Ido.Basho.*` の文（連結で組む文） | `src/shared/IdoHyoji.luau:416`（出すのは `src/client/IdoClient.luau:372`） | 訳案 | 仮訳、英語は半角のピリオドと空白でつなぎ、文の終わりのピリオドは省く。`Ido.Basho.Lobby` は文の中にも「。」がある。LocalizationTable では、理由と場所の組ごとに1つの Key にする方がよい（README の「英訳案の書き方」） |
+| `Ido.Shippai` | 上の札（理由と今いる場所をつなぐ形） | {riyu}。{basho} | {riyu}. {basho} | `{riyu}` `Ido.Riyu.*` の文、`{basho}` `Ido.Basho.*` の文（連結で組む文） | `src/shared/IdoHyoji.luau:416`（出すのは `src/client/IdoClient.luau:372`） | 訳案 | 仮訳、英語は半角のピリオドと空白でつなぎ、文の終わりのピリオドは省く。`Ido.Basho.Lobby` は文の中にも「。」がある。LocalizationTable では、理由と場所の組ごとに1つの Key にする方がよい（README の「英訳案の書き方」）、推定超過（`12783b1` から、出撃前の画面を出している間は大きい画面で出撃前の画面の下の文 436px・18px の2行に出る。一番長い `Ido.Riyu.Hozon` と `Ido.Basho.Lobby` の組で英語は約896px の3行、日本語は約738px の2行。コードの上では、出撃で送る前の記録の保存に失敗したときにこの組になる。`IdoService.luau:230,301`。画面では確かめていない） |

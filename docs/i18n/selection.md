@@ -18,17 +18,37 @@
 | `Selection.Hint.Modoru` | 見出しの右の操作の案内 | 戻る | Back | なし | `src/client/Controllers/SelectionController.luau:136` | 訳案 |  |
 | `Selection.Hint.ShutsugekiHe` | 見出しの右の操作の案内 | 出撃へ | Go to Deploy | なし | `src/client/Controllers/SelectionController.luau:137` | 訳案 | 用語 出撃、推定超過（案内の枠 260px・14px に3つ並べる、ゲームパッドの英語は約281px、日本語は約200px） |
 
+## 公開ロビーへ戻るボタン
+
+`9fffcea`（#187 の PM判断 2026-11-12）から、戦闘のサーバーのロビーに残った人（帰還の失敗、着いた後のあきらめ、もう一度挑むで戻った人）の出撃前の画面にだけ、欄のいちばん上に出す（`IdoHyoji.modoruDasu`。公開ロビーでは出さない。画面は `KikanSection.luau`）。
+押せるのはリーダーだけで、リーダー以外には暗いボタンを出し、押すと下の文に `Reject.NotLeader` を出す。リーダーが押すと、再戦なしで公開ロビーへの帰還をやり直す（覆いと失敗の文は title-lobby.md の `Ido.*`）。
+`12783b1` から、ボタンのすぐ下に 1 行（14px、折り返す）を出す。リーダー以外には押せない理由、待機中でない人が2人以上の組のリーダーには一緒に移る人で、1人のリーダーには出さない（`IdoHyoji.modoruSetsumei`）。
+文は共有のモジュール `IdoHyoji.luau` にある。経路の旗（`Config.luau` の Ido 節の `Yukou`）が有効なサーバーだけで、Studio のテストは `YukouStudio` で無効のまま。
+出典は `12783b1` の時点の行である（`Selection.Kikan.Modoru` は `9fffcea` でも `IdoHyoji.luau:109`、出すのは `KikanSection.luau:31`）。英訳案は仮訳で、コードを読んで書いた。画面では確かめていない。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Selection.Kikan.Modoru` | 欄のいちばん上のボタン（戦闘のサーバーのロビーだけ） | 公開ロビーへ戻る | Return to Public Lobby | なし | `src/shared/IdoHyoji.luau:109`（出すのは `src/client/Selection/KikanSection.luau:38`） | 訳案 | 仮訳、`9fffcea` で足された、`12783b1` までの照合で行にした、公開ロビーは `Ido.Riyu.Kikan` と同じ public lobby、戻るは帰還と同じ return、18px の太字で英語は約215px・日本語は約144px（欄の幅は大きい画面で約436px。推定） |
+| `Selection.Kikan.LeaderDake` | ボタンのすぐ下の 1 行（リーダー以外） | リーダーだけが戻せます | Only the leader can return | なし | `src/shared/IdoHyoji.luau:111`（出すのは `src/client/Selection/KikanSection.luau:116`） | 訳案 | 仮訳、`12783b1` で足した、用語 リーダー、`Reject.NotLeader` の Only the leader can do this と形をそろえた、14px で折り返す、英語は約174px（推定） |
+| `Selection.Kikan.Zenin` | ボタンのすぐ下の 1 行（2人以上で移るリーダー） | 出撃メンバー全員で戻ります | All deployed members return together | なし | `src/shared/IdoHyoji.luau:112`（出すのは `src/client/Selection/KikanSection.luau:116`） | 訳案 | 仮訳、`12783b1` で足した、用語 出撃（出撃メンバーは待機中でない人で deployed members にした）、14px で折り返す、英語は約245px（推定） |
+
 ## 人数の欄
 
 `161f074`（#191）から、募集の組にいるとき（PartyState に `jogen` があるとき）だけ、ストーリーとステージの欄の前に出す。
 募集の旗（`Config.luau` の Boshu 節の `Yukou`）は、`ecc428a`（#185 #188）から本番のサーバーでは既定で有効なので、本番のロビーで組に入った人の画面に出る（その前は既定が無効で、窓口 `SetBoshu` で有効にした間だけだった）。Studio のテストは `YukouStudio` で無効のままなので、Studio の既定の画面には出ない。
 組のリーダーが、組の人数の上限を選ぶ。ボタンは「1」〜「4」（`tostring(ninzu)`。パーティーの最大人数まで）で、数だけなので訳さない（README の「範囲」の「数と時間」）。
 断る文は、下の「拒否の理由」の `Reject.NotLeader` と `Reject.NinzuChoka` である。
-出典は `161f074` の時点の行である。
+`12783b1`（#191 の PM判断 2026-11-12）から、設定人数がそろうまで出撃できない検査（旗 `Config.luau` の Boshu 節の `SoroiYukou`（既定は無効。窓口 `SetNinzuSoroi`）。PartyState の `soroi`）が有効な間だけ、選ぶボタンの下に、枠の行（`Waku1`〜。在籍の人の名前・空き・閉じた枠）と数の行（設定・現在・準備）を足す（`NinzuHyoji.luau`）。検査が無効な間は今までの欄のままである。
+`9fffcea` で見出しに添えた「今の人数/設定人数」（「人数　1/2」）は、`12783b1` でやめた。見出しは検査が有効でも「人数」だけである（README の「消した文言」）。
+`Selection.Ninzu.Title` の出典は `161f074` の時点の行である（`9fffcea` から、文は同じファイルの定数 `MIDASHI` にある。`12783b1` では 27 行目）。ほかの4行の出典は `12783b1` の時点の行である。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
 | `Selection.Ninzu.Title` | 欄の見出し | 人数 | Party Size | なし | `src/client/Selection/NinzuSection.luau:28` | 訳案 | `161f074` で足した（#191）、募集（`Config.luau` の Boshu 節の `Yukou`。`ecc428a` から本番のサーバーは既定で有効、Studio のテストは `YukouStudio` で無効のまま）の組にいるときだけ出る欄、選ぶのは組の人数の上限、人数は glossary.md の用語の表に無い語 |
+| `Selection.Ninzu.Settei` | 数の行（設定人数） | 設定 | Size | 後ろに半角の空白と数を付けて出す（`NinzuHyoji.kazuText` の `{namae} {kazu}`。英語もラベルを前に置く。glossary.md の「数と並べるラベル」） | `src/shared/NinzuHyoji.luau:16`（出すのは `src/client/Selection/NinzuSection.luau:202`） | 訳案 | 仮訳、`12783b1` で足した（#191 の PM判断 2026-11-12）、検査が有効な間だけ、設定は glossary.md の用語の表に無い語で、見出しの Party Size に合わせた（Size 2）、14px |
+| `Selection.Ninzu.Genzai` | 数の行（現在の人数。在籍） | 現在 | Current | 後ろに半角の空白と数を付けて出す（`NinzuHyoji.kazuText` の `{namae} {kazu}`。英語もラベルを前に置く。glossary.md の「数と並べるラベル」） | `src/shared/NinzuHyoji.luau:17`（出すのは `src/client/Selection/NinzuSection.luau:203`） | 訳案 | 仮訳、`12783b1` で足した、検査が有効な間だけ、設定人数より少ない間は赤、現在は glossary.md の用語の表に無い語 |
+| `Selection.Ninzu.Junbi` | 数の行（準備できた人数。キャラクターを選んだ人と待機中の人） | 準備 | Ready | 後ろに半角の空白と数を付けて出す（`NinzuHyoji.kazuText` の `{namae} {kazu}`。英語もラベルを前に置く。glossary.md の「数と並べるラベル」） | `src/shared/NinzuHyoji.luau:18`（出すのは `src/client/Selection/NinzuSection.luau:205`） | 訳案 | 仮訳、`12783b1` で足した、検査が有効な間だけ、現在の人数より少ない間は赤、`Selection.Shutsugeki.AllReady` の ready と同じ語 |
+| `Selection.Ninzu.Aki` | 枠の行（人が入れる空いた枠） | 空き | Open | なし | `src/shared/NinzuHyoji.luau:20`（出すのは `src/client/Selection/NinzuSection.luau:42`） | 訳案 | 仮訳、`12783b1` で足した、検査が有効な間だけ、空きは glossary.md の用語の表に無い語、枠は選ぶボタンと同じ幅（欄の4分の1から 6px 引いた幅。約102px）・14px で、英語は約35px（推定）。在籍の人の枠にはプレイヤーの名前を出し（入らなければ末尾を切る）、閉じた枠は文字なし |
 
 ## ストーリーとステージの欄
 
@@ -73,6 +93,8 @@
 #109 #182 の `2a0f0a5` から、このまま出撃したらソロの初回死亡敗北が効くとき（出撃するメンバーが1人で、次の出撃の切り替えが入っている）だけ、メンバーの行の下に `Selection.Shutsugeki.SoloShibo` を出す。
 2人以上で出撃するときと、窓口の `SetSoloShibo false` で次の出撃に効かないときは出さない。
 戦闘中の画面上部に出していた「倒れたら敗北」（hud.md から消した `BattleStatus.SoloShibo`）に替わる知らせである。
+`12783b1`（#191）から、旗 `Config.luau` の Boshu 節の `SoroiYukou`（既定は無効。窓口 `SetNinzuSoroi`）が有効な募集の組で、在籍の人数が設定人数に足りない間は、`Selection.Shutsugeki.SoloShibo` を出さず、同じ場所に `Selection.Shutsugeki.SoroiMachi` を出す（`NinzuHyoji.annaiOf`。両方は出さない）。その間、リーダーの出撃ボタンは暗く、下の文は `Reject.NinzuFusoku` になる。
+`Selection.Shutsugeki.SoroiMachi` の出典は `12783b1` の時点の行である。
 文は共有のモジュール `Shohai.luau` にあり、`ShutsugekiBar.luau` が出す。
 出典は `b566d68` の時点の行である（`2a0f0a5` と同じ行）。
 
@@ -83,6 +105,7 @@
 | `Selection.Shutsugeki.LeaderMark` | メンバーの行（リーダーの印） | （リーダー） | (Leader) | 名前のすぐ後ろに続ける（英語は名前との間に半角の空白） | `src/client/Selection/ShutsugekiBar.luau:98,107` | 訳案 | 推定超過（メンバーの行 約292px・14px で折り返さない、20字の名前で英語は約303px、日本語でも約296px） |
 | `Selection.Shutsugeki.Waiting` | メンバーの行（待機中の人） | 待機中 | Waiting | なし | `src/client/Selection/ShutsugekiBar.luau:99` | 訳案 |  |
 | `Selection.Shutsugeki.SoloShibo` | メンバーの行の下（1人で出撃するとき） | 1人の出撃は、倒れたら敗北 | Solo deployment: defeat if downed | なし | `src/shared/Shohai.luau:84`（出すのは `src/client/Selection/ShutsugekiBar.luau:135`） | 訳案 | 用語 出撃（文の中の名詞なので deployment）、`2a0f0a5` で足した、倒れたら敗北は消した戦況の `BattleStatus.SoloShibo` の Defeat if downed と同じ訳、1人の出撃は `CONTEXT.md` のソロ（1人で出撃した戦い）なので Solo にした（ソロは画面に語として出ないので glossary.md に無い）、区切りの「、」は「:」にした、金色の 14px の太字で折り返し、高さが伸びる（`AutomaticSize`）ので印を付けていない、英語は約245px で、メンバーの欄 約292px には1行で入り、出撃前の画面の幅が 360px の狭い画面の欄 約192px では2行になる見込み（推定。短い案の Solo: defeat if downed は約160px で1行に入る）、日本語は約177px で、狭い画面でも1行 |
+| `Selection.Shutsugeki.SoroiMachi` | メンバーの行の下（設定人数に足りない間。ソロの説明と同じ場所） | あと{n}人を待っています | Waiting for {n} more | `{n}` 設定人数まであと何人か（`NinzuHyoji.fusokuOf`。1〜3） | `src/shared/NinzuHyoji.luau:90`（出すのは `src/client/Selection/ShutsugekiBar.luau:172` の `Members.SoroiMachi`） | 訳案 | 仮訳、`12783b1` で足した（#191 の PM判断 2026-11-12）、旗 `Config.luau` の Boshu 節の `SoroiYukou`（既定は無効。窓口 `SetNinzuSoroi`）が有効な募集の組だけ、数で形の変わる player(s) を避けた訳、14px の太字で折り返す、英語は約132px・日本語は約148px（推定） |
 | `Selection.Shutsugeki.TokugiNashi` | メンバーの行の右端（幅 60 の別の札。特技の記録を読めていない本人の画面だけ） | 特技なし | No skills | なし | `src/shared/Tokugi.luau:399`（出すのは `src/client/Selection/ShutsugekiBar.luau:170`） | 訳案 | 用語 特技 |
 | `Selection.Shutsugeki.HikeiNashi` | メンバーの行の末尾（今のまま出撃すると秘計が 0 枚の人） | 秘計なし | No stratagem | なし | `src/client/Selection/ShutsugekiBar.luau:163` | 訳案 | 用語 秘計、`97a6c55` で足した（#97 の PM判断 2026-11-04 17:43） |
 | `Selection.Shutsugeki.WaitLeader` | 出撃ボタンの下の文（リーダー以外） | リーダーの出撃を待つ | Waiting for the leader to deploy | なし | `src/client/Selection/ShutsugekiBar.luau:123` | 訳案 | 用語 出撃 |
@@ -110,6 +133,9 @@
 ロビーの間の拒否の文と音、窓と出撃の帯の文は変わらない。
 `c6705c2`（#187）から、出撃の切符でサーバーを移ってきた人が出撃を待つ間（黒い覆いを出す間）も、出撃前の画面を出さない間に入る（サーバーを移る経路の旗は `Config.luau` の Ido 節の `Yukou` で、`ecc428a` から本番のサーバーは既定で有効、Studio のテストは `YukouStudio` で無効のまま。`0a7fd5e` から、待つ間の覆いには見出しと状態の文を出す。title-lobby.md の `Ido.*`）。
 `161f074`（#191）から、人数の欄のボタンを押したときも下の文に出る。クライアントが送る前に出し（リーダーでなければ `Reject.NotLeader`、今の人数より少なければ `Reject.NinzuChoka`）、サーバーが断ったときも同じ下の文に出る。
+`9fffcea`（#187）から、戦闘のサーバーのロビーで「公開ロビーへ戻る」（上の `Selection.Kikan.Modoru`）をリーダー以外が押したときも、下の文に `Reject.NotLeader` が出る。
+`9fffcea`（#185）から、旗 `Config.luau` の Boshu 節の `SoroiYukou`（既定は無効。窓口 `SetNinzuSoroi`）が有効な間は、在籍の人数が設定人数にそろっていない募集の組の出撃を `Reject.NinzuFusoku` で断る。
+`12783b1`（#187）から、サーバーを移れなかった理由と今いる場所の文（title-lobby.md の `Ido.Shippai`）も、出撃前の画面を出している間は、大きい画面ではこの下の文に出る（小さい画面は欄のいちばん上の行。`SelectionController.luau` の `showShippai`）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -146,3 +172,4 @@
 | `Reject.MakimonoShort` | 下の文・窓 | 巻物が足りません | Not enough scrolls | なし | `src/shared/RejectMessage.luau:42` | 訳案 |  |
 | `Reject.IdoShippai` | 下の文 | 戦場へ移動できませんでした。もう一度出撃してください | Couldn't move to the battlefield. Please deploy again | なし | `src/shared/RejectMessage.luau:44` | 訳案 | 用語 出撃、募集（`Config.luau` の Boshu 節の `Yukou`。`ecc428a` から本番のサーバーは既定で有効、Studio のテストは `YukouStudio` で無効のまま）の組のリーダーが出撃を押し、組を戦闘のサーバーへ送れなかったときだけ（`1abf18e`）、出撃の帯には出ない |
 | `Reject.NinzuChoka` | 下の文 | 今の人数より少なくはできません | Party size can't be lower than the current number of members | なし | `src/shared/RejectMessage.luau:45` | 訳案 | `161f074` で足した（#191）、募集（`Config.luau` の Boshu 節の `Yukou`。`ecc428a` から本番のサーバーは既定で有効、Studio のテストは `YukouStudio` で無効のまま）の組のリーダーが、人数の欄で組の人数の上限を今の人数より少なくしようとしたときだけ、クライアントが送る前にも出す（`src/client/Selection/NinzuSection.luau:53`）、出撃の帯には出ない |
+| `Reject.NinzuFusoku` | 下の文・出撃の帯 | 設定した人数がそろっていません | The party hasn't reached its set size | なし | `src/shared/RejectMessage.luau:46` | 訳案 | 仮訳、`9fffcea` で足された（#185 の PM判断 2026-11-12）、`12783b1` までの照合で行にした、旗 `Config.luau` の Boshu 節の `SoroiYukou`（既定は無効。窓口 `SetNinzuSoroi`）が有効な募集の組で、在籍の人数が設定人数（人数の欄で選ぶ組の上限）と同じになるまでリーダーの出撃を断るとき。出撃の帯はクライアントが先に出す（`src/client/Selection/ShutsugekiBar.luau:229`）、サーバーは `StageService.luau` の検査で断る、設定した人数は `Selection.Ninzu.Title` の Party Size に合わせて set size（glossary.md の用語の表に無い語）、出撃の帯（192px・14px の2行）で英語は約249px の2行、日本語は約210px の2行（README の「はみ出しの推定と対処案」の `12783b1` の段落） |
