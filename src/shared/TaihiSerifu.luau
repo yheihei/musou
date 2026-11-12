@@ -21,11 +21,19 @@
 --   出している1本は切らず、全文を最後まで（Serifu.battleTime）出す。ほかの台詞は届いた順のまま末尾へ
 -- - 目標の指示（Mokuhyo.luau。#184 の PM判断 2026-11-11）も押し出さない（nokosu）。ただし前へは割り込ませず、届いた順の
 --   まま末尾へ入れる（先に届いた台詞を読み終えてから出す）
+-- - 物語の行（Serifu.isMonogatari。開始の会話のシーンの行と、ステージの台本の1回だけの行）も押し出さず、届いた順のまま
+--   末尾へ入れる（#184 の PM判断 2026-11-12 17:48「8本の待ち上限を超えるときも物語行と目標を黙って落とさず」。数は台本の
+--   行数まで）
+-- - 最終離脱と討ち取りの台詞は、待っている物語の行と目標の指示を追い越さない（同じ PM判断「離脱を告げた後に在戦の到着台詞が
+--   出る逆転を避ける」。先に届いた到着の台詞や目標の後ろに並び、その後ろの一般の台詞よりは前へ入る）。討ち取りの台詞だけは、
+--   最終離脱を受ける行（発火の表の Saigo の行。ハヤテの B28）を今までどおり追い越す（倒れた本人の最終離脱 → 討ち取り →
+--   受ける行。#125 の PM判断 2026-11-05 22:59 の順を変えない）
 
 local Config = require("./Config")
 local GundanNotice = require("./GundanNotice")
 local Mokuhyo = require("./Mokuhyo")
 local RemoteSchema = require("./RemoteSchema")
+local SenkyoSerifu = require("./SenkyoSerifu")
 local Serifu = require("./Serifu")
 
 -- 台詞の1本
@@ -131,6 +139,16 @@ for _, kumi in KUMI do
 	end
 end
 
+-- 最終離脱を受ける行（発火の表のきっかけ Saigo の行。倒れた本人の最終離脱の後に別の人が言う。伊賀第1ステージはハヤテの B28）
+local UKERU_IDS: { [string]: boolean } = {}
+for _, entries in SenkyoSerifu.definitions do
+	for _, entry in entries do
+		if entry.kikkake == "Saigo" then
+			UKERU_IDS[entry.id] = true
+		end
+	end
+end
+
 function TaihiSerifu.new(): State
 	return { hanashiMae = {}, kumiMae = {}, saigo = {} }
 end
@@ -222,9 +240,9 @@ local function mamoru(id: string): boolean
 	return SAIGO_IDS[id] == true or id == UCHITORI_ID
 end
 
--- 順番待ちから押し出さないもの。最終離脱と討ち取りの台詞（前へも入れる。mamoru）と、目標の指示（末尾のまま）
+-- 順番待ちから押し出さないもの。最終離脱と討ち取りの台詞（前へも入れる。mamoru）と、目標の指示と物語の行（末尾のまま）
 local function nokosu(id: string): boolean
-	return mamoru(id) or Mokuhyo.isMokuhyo(id)
+	return mamoru(id) or Mokuhyo.isMokuhyo(id) or Serifu.isMonogatari(id)
 end
 
 -- 順番待ち items（台詞は speaker と id を持つ）に新しい台詞 item を足す前に整理する。items を書き換え、外した数を返す。
@@ -253,24 +271,29 @@ function TaihiSerifu.seiri<T>(items: { T }, item: T, queueMax: number?): number
 	return removed
 end
 
--- 順番待ち items に台詞 item を入れる位置（Serifu.push の index）。最終離脱と討ち取りの台詞は、待っている一番前の一般の
--- 台詞の位置（先に待っている最終離脱と討ち取りの台詞の後ろ）。ほかの台詞と、一般の台詞が待っていなければ nil（末尾）
+-- 順番待ち items に台詞 item を入れる位置（Serifu.push の index）。最終離脱と討ち取りの台詞は、待っている押し出さない台詞
+-- （先に待っている最終離脱と討ち取りの台詞・物語の行・目標の指示。nokosu）のうち一番後ろのものの次（その後ろで待っている
+-- 一般の台詞より前。押し出さない台詞が待っていなければ先頭）。討ち取りの台詞は、最終離脱を受ける行（UKERU_IDS）を
+-- 追い越す（数えない）。ほかの台詞と、後ろに追い越す台詞が待っていなければ nil（末尾）
 function TaihiSerifu.ichi<T>(items: { T }, item: T): number?
-	if not mamoru((item :: any).id) then
+	local atarashii = (item :: any).id
+	if not mamoru(atarashii) then
 		return nil
 	end
+	local saigo = 0
 	for index, waiting in items do
-		if not mamoru((waiting :: any).id) then
-			return index
+		local id = (waiting :: any).id
+		if nokosu(id) and not (atarashii == UCHITORI_ID and UKERU_IDS[id]) then
+			saigo = index
 		end
 	end
-	return nil
+	return if saigo < #items then saigo + 1 else nil
 end
 
 -- 順番待ち queue に、届いた台詞 item を入れる。先に seiri で整理し、ichi の位置へ入れる（Serifu.push）。台詞を順に出す処理を
 -- 新しく始めるならその番号（もう動いていれば nil）と、整理で外した数を返す。queueMax は seiri の上限。
--- 待ちが全部 最終離脱と討ち取りと目標の指示で上限に達していたら（seiri が外せる台詞が無い）、それらを押し出さない。届いたのが
--- 一般の台詞なら入れずに外した数へ足し、最終離脱か討ち取りか目標の指示なら上限を超えて末尾へ入れる（#125 の PM判断 2026-11-05 22:59 の
+-- 待ちが全部 最終離脱と討ち取りと目標の指示と物語の行で上限に達していたら（seiri が外せる台詞が無い）、それらを押し出さない。届いたのが
+-- 一般の台詞なら入れずに外した数へ足し、最終離脱か討ち取りか目標の指示か物語の行なら上限を超えて末尾へ入れる（#125 の PM判断 2026-11-05 22:59 の
 -- keep「最終離脱と討ち取りを捨てない」。数は撃破した将の数まで）
 function TaihiSerifu.ireru<T>(queue: Serifu.BattleQueue<T>, item: T, queueMax: number?): (number?, number)
 	local removed = TaihiSerifu.seiri(queue.items, item, queueMax)

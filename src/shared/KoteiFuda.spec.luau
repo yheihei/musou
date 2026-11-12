@@ -395,10 +395,11 @@ test(
 			end
 			table.insert(screens, { where = `PC {size[1]}x{size[2]}`, compact = compact, scale = 1 })
 		end
-		-- 667x317 は、秘計の知らせの下の空きを詳細の2段（#119 の PM判断 2026-10-23 20:01）が使うので省スペース版。
-		-- 通常の固定札は 667x375 で確かめる
+		-- 667x317 と 560x240 はスマホの小さい画面（省スペース版だけを置く。#119 の PM判断 2026-10-24 15:45）。通常の固定札は、
+		-- スマホの判断を渡さない 667x375 で確かめる（判断を渡さない 667x317 は、通常攻撃の上のガードが詳細の2段の場所を使って
+		-- 詳細を置かないので、通常の固定札になる。#144 の PM判断 2026-11-12）
 		for _, size in { { 667, 317, true }, { 667, 375, false }, { 560, 240, true } } do
-			local layout = TouchLayout.compute(size[1], size[2])
+			local layout = TouchLayout.compute(size[1], size[2], nil, size[3])
 			if not layout.koteiFuda then
 				error(`{size[1]}x{size[2]}: 固定札を置けない`)
 			end

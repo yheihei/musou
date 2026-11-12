@@ -117,7 +117,8 @@ function SerifuController.start()
 			display(gui, line)
 			gui.screen:SetAttribute("SaigoId", line.id)
 			gui.screen:SetAttribute("Dashita", (gui.screen:GetAttribute("Dashita") :: number? or 0) + 1)
-			task.wait(Serifu.battleTime(line.text, #queue.items, Serifu.isMonogatari(line.id)))
+			-- 枠に収まらず分けた文（スマホの小さい枠）は、この秒数を部分で分けて順に出す
+			KaiwaMado.matsu(gui.mado, Serifu.battleTime(line.text, #queue.items, Serifu.isMonogatari(line.id)))
 		end
 		-- 待っている間に捨てられていたら、枠に触らない（捨てたときに隠した。次の台詞は新しい処理が出している）
 		if Serifu.isCurrent(queue, generation) then
@@ -151,9 +152,8 @@ function SerifuController.start()
 
 	-- 画面の大きさ・タッチの配置が変わったら、出している台詞を新しい置き場所で出し直す
 	KaiwaMado.onHaichiChanged(function()
-		local line = current
-		if line then
-			display(gui, line)
+		if current then
+			KaiwaMado.okinaosu(gui.mado)
 		end
 	end)
 

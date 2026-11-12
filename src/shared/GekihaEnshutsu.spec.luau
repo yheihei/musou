@@ -1883,14 +1883,15 @@ test(
 			local r1, r2 = beforeBasho.renzoku, after.renzoku
 			expect(r2 and { r2.x, r2.y, r2.width, r2.height }).toEqual(r1 and { r1.x, r1.y, r1.width, r1.height })
 		end
-		-- タッチの配置。iPhone 15 Pro Max（814x351）は、詳細の2段を出す画面では札の避ける部品に詳細が入り、出さない画面では
+		-- タッチの配置。760x420 は、詳細の2段を出す画面では札の避ける部品に詳細が入り、出さない画面では
 		-- 入らない（札はどちらも戦況の帯に掛かるので知らせの並びの枠。前の大見出しの置き場所は #182 の PM判断 2026-10-28 朝から
-		-- 求めない）
-		local normalLayout = TouchLayout.compute(814, 351)
-		local sumahoLayout = TouchLayout.compute(814, 351, nil, true)
+		-- 求めない）。前は iPhone 15 Pro Max（814x351）で確かめた。通常攻撃の上のガードが詳細の場所を使うので、スマホの判断を
+		-- 渡さなくても 814x351 は詳細を置かない（#144 の PM判断 2026-11-12）
+		local normalLayout = TouchLayout.compute(760, 420)
+		local sumahoLayout = TouchLayout.compute(760, 420, nil, true)
 		local touchShosai = normalLayout.butaiShosai
 		if not touchShosai then
-			error("814x351 で詳細を置けない")
+			error("760x420 で詳細を置けない")
 		end
 		expect(sumahoLayout.butaiShosai).toBe(nil)
 		local function hasTouchShosai(list: { GekihaEnshutsu.Rect }): boolean

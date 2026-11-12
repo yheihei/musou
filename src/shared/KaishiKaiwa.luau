@@ -5,7 +5,7 @@
 -- | 型 | 流し方 |
 -- |---|---|
 -- | Scene | 開始のイベントシーン（専用のカメラ・操作不可・スキップ可）で流し、戦闘の画面になった瞬間に、出撃しているキャラクターが戦闘中の台詞で一言言う |
--- | Sento | イベントシーンを流さずにすぐ戦闘のフェーズへ入り、同じ行を戦闘中の台詞（画面の上部の会話の枠）で台本の順に1本ずつ流す。最後の行の後に、出撃しているキャラクターの一言を続ける |
+-- | Sento | イベントシーンを流さずにすぐ戦闘のフェーズへ入り、同じ行を戦闘中の台詞（画面の上部の会話の枠）で台本の順に1本ずつ流す。最後の行の後に、出撃しているキャラクターの一言（発火の表に Kaishi の行があるステージだけ。伊賀第1ステージには無い）を続ける |
 --
 -- - 既定は Config.luau の Kaishi 節。ステージごとの既定（StageKata。伊賀第1ステージ Iga1 は Sento）があればその型、無ければ
 --   全体の既定（KaiwaKata。Scene）。同じ台本を使う試験用のステージ（Iga1Gundan）は全体の既定のまま（kiteiOf）
@@ -21,7 +21,12 @@
 --   （planOf）の時刻に合わせて1本ずつ送る（okuruOf。前の行を出しきる少し前に送り、クライアントの順番待ちに1本だけ並べる）ので、
 --   開始の行を一度に積まず、順番待ちの上限（Config.luau の Serifu 節の BattleQueueMax）で落ちない。戦況のほかの台詞が間に
 --   届くと、その台詞の分だけ後ろへずれる（順番は変わらない。最終離脱と討ち取りの台詞は前へ入る）
--- - 台本のカメラ・役者・鷹・待ちの手順と、出撃したプレイヤーが役者として話す行（話者が Player1〜）は、Sento では流さない
+-- - 台本のカメラ・役者・鷹の手順と、出撃したプレイヤーが役者として話す行（話者が Player1〜）は、Sento では流さない
+-- - 台本の待ち（Wait）は、sento の印のあるものだけ Sento でも空ける（伊賀第1ステージの S04 の後の 2 秒。#184 の PM判断
+--   2026-11-12 17:51。秒数は Config.luau の Kaishi 節）。前の行を出しきってから待ちの秒数だけ枠を空け、次の行はその時刻に送る
+--   （先送りしない。先に並べると待ちが消える）。最初の行の前と最後の行の後の待ちは数えない。待ちは次の行を送る前の
+--   サーバーの待ちなので、戦闘のフェーズを抜けるか出撃し直すと残らない（SenkyoSerifuService が出撃の番号で見分ける）。
+--   開始のイベントシーン（Scene）をスキップしたときも、シーンごと終わるので残らない
 
 local Config = require("./Config")
 local EventScenes = require("./EventScenes")
@@ -39,6 +44,8 @@ export type Line = {
 	text: string,
 	-- 画面に出る時刻（戦闘のフェーズの開始からの秒。ほかの台詞が間に入らないとき）
 	at: number,
+	-- 前の行を出しきってから、この行を出すまで空ける秒数（台本の sento の印のある Wait。無ければ 0）
+	machi: number,
 	-- 出撃しているキャラクターの一言なら、発火の表の行（送るときに、まだ出していないか・出撃しているかを確かめ直す）
 	entry: SenkyoSerifu.Entry?,
 }
@@ -107,17 +114,24 @@ function KaishiKaiwa.textOf(id: string): string?
 	return nil
 end
 
+-- 戦闘中の台詞で流すシーンの台本の1行と、前の行を出しきってからこの行までに空ける秒数
+type SceneGyo = { step: EventScenes.Step, machi: number }
+
 -- シーンの台本から、戦闘中の台詞で流せる行（台本の ID・キャラクター ID の話者・表情・文のある Serifu の手順）を台本の順に返す。
--- 出撃の条件のある手順は、sortied のキャラクターで出撃しているときだけ。戦闘の前なので、最終離脱した上忍はいないものとする
-local function sceneStepsOf(sceneId: string, sortied: { [string]: boolean }): { EventScenes.Step }
+-- 出撃の条件のある手順は、sortied のキャラクターで出撃しているときだけ。戦闘の前なので、最終離脱した上忍はいないものとする。
+-- 行の間の sento の印のある Wait は、次の行の machi に足す（最初の行の前と最後の行の後は数えない）
+local function sceneStepsOf(sceneId: string, sortied: { [string]: boolean }): { SceneGyo }
 	local scene = EventScenes.get(sceneId)
 	if not scene then
 		return {}
 	end
-	local result = {}
+	local result: { SceneGyo } = {}
+	local machi = 0
 	for _, step in EventScenes.stepsOf(scene, { sortied = sortied, taijo = {} }) do
 		local speaker = step.speaker
-		if
+		if step.kind == "Wait" and step.sento and #result > 0 then
+			machi += math.max(step.time or 0, 0)
+		elseif
 			step.kind == "Serifu"
 			and step.id
 			and step.hyojo
@@ -126,7 +140,8 @@ local function sceneStepsOf(sceneId: string, sortied: { [string]: boolean }): { 
 			and speaker
 			and not EventScenes.playerIndexOf(speaker)
 		then
-			table.insert(result, step)
+			table.insert(result, { step = step, machi = machi })
+			machi = 0
 		end
 	end
 	return result
@@ -143,7 +158,7 @@ end
 
 -- Sento の計画。シーン sceneId の台本の行を台本の順に並べ、その後に、ステージ stageId の発火の表の Kaishi の行のうち
 -- sortied（出撃しているキャラクター ID）で出せる行を表の順に並べる。at は戦闘のフェーズの開始からの秒で、前の行までの
--- Serifu.battleTime（待ち 0 本）の和
+-- Serifu.battleTime（待ち 0 本）と、その行までの台本の待ち（machi）の和
 function KaishiKaiwa.planOf(sceneId: string, stageId: string?, sortied: { string }): { Line }
 	local shutsugeki: { [string]: boolean } = {}
 	for _, id in sortied do
@@ -156,32 +171,43 @@ function KaishiKaiwa.planOf(sceneId: string, stageId: string?, sortied: { string
 		speaker: string,
 		hyojo: RemoteSchema.Hyojo,
 		text: string,
+		machi: number,
 		entry: SenkyoSerifu.Entry?
 	)
-		table.insert(result, { id = id, speaker = speaker, hyojo = hyojo, text = text, at = at, entry = entry })
+		at += machi
+		table.insert(
+			result,
+			{ id = id, speaker = speaker, hyojo = hyojo, text = text, at = at, machi = machi, entry = entry }
+		)
 		at += Serifu.battleTime(text)
 	end
-	for _, step in sceneStepsOf(sceneId, shutsugeki) do
+	for _, gyo in sceneStepsOf(sceneId, shutsugeki) do
+		local step = gyo.step
 		tasu(
 			KaishiKaiwa.serifuIdOf(sceneId, step.id :: string),
 			step.speaker :: string,
 			step.hyojo :: RemoteSchema.Hyojo,
-			step.text :: string
+			step.text :: string,
+			gyo.machi
 		)
 	end
 	local kaishi: SenkyoSerifu.Henka = { kikkake = "Kaishi" }
 	for _, entry in SenkyoSerifu.pick(SenkyoSerifu.nagareruOf(stageId), kaishi, {}, shutsugeki) do
 		local text = Serifu.textOf(entry.id)
 		if text then
-			tasu(entry.id, entry.speaker, entry.hyojo, text, entry)
+			tasu(entry.id, entry.speaker, entry.hyojo, text, 0, entry)
 		end
 	end
 	return result
 end
 
 -- 計画の時刻 at の行を、サーバーが送る時刻（戦闘のフェーズの開始からの秒）。前の行を出しきる時刻より
--- Config.luau の Kaishi 節の SentoSakiokuri だけ早い。最初の行は戦闘のフェーズを始めたとき
-function KaishiKaiwa.okuruOf(at: number): number
+-- Config.luau の Kaishi 節の SentoSakiokuri だけ早い。最初の行は戦闘のフェーズを始めたとき。machi（その行の前の台本の
+-- 待ち。Line の machi）があれば先送りせず、出る時刻に送る（先に並べると、前の行を出しきってすぐ出て待ちが消える）
+function KaishiKaiwa.okuruOf(at: number, machi: number?): number
+	if (machi or 0) > 0 then
+		return at
+	end
 	return math.max(at - Config.Kaishi.SentoSakiokuri, 0)
 end
 

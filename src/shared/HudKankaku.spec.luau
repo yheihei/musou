@@ -342,8 +342,9 @@ test(
 		expect(layout.scale).toBe(1)
 		expectRect("通常攻撃", layout.attack, { 857, 551, 140, 140 })
 		expectRect("チャージ攻撃", layout.chargeKogeki, { 735, 566, 110, 110 })
-		expectRect("ガード", layout.guard, { 1061, 445, 94, 94 })
-		expectRect("奥義", layout.ougi, { 955, 445, 94, 94 })
+		-- ガードは通常攻撃のすぐ上（横の中心が同じ）、奥義は前のガードの場所（#144 の PM判断 2026-11-12。前はガード 1061・奥義 955）
+		expectRect("ガード", layout.guard, { 880, 445, 94, 94 })
+		expectRect("奥義", layout.ougi, { 1061, 445, 94, 94 })
 		expectRect("秘計の枚 1", layout.hikei[1], { 24, 92, 140, 96 })
 		expectRect("秘計の枚 2", layout.hikei[2], { 176, 92, 140, 96 })
 		expectRect("秘計の枚 3", layout.hikei[3], { 328, 92, 140, 96 })
@@ -358,8 +359,8 @@ test(
 		expect(se.scale).toBeNear(0.495312, 1e-5)
 		expectRect("iPhone SE の通常攻撃", se.attack, { 1002.826498, 458.29653, 140, 140 })
 		expectRect("iPhone SE のチャージ攻撃", se.chargeKogeki, { 880.826498, 473.29653, 110, 110 })
-		expectRect("iPhone SE のガード", se.guard, { 1228.624606, 352.29653, 94, 94 })
-		expectRect("iPhone SE の奥義", se.ougi, { 1122.624606, 352.29653, 94, 94 })
+		expectRect("iPhone SE のガード", se.guard, { 1025.826498, 352.29653, 94, 94 })
+		expectRect("iPhone SE の奥義", se.ougi, { 1228.624606, 352.29653, 94, 94 })
 		expectRect("iPhone SE の秘計の枚 1", se.hikei[1], { 24, 92, 140, 96 })
 		expectRect("iPhone SE の台詞", se.serifu, { 24, 290.728464, 670.90512, 201.271536 })
 		expectRect(
@@ -367,20 +368,17 @@ test(
 			se.hikeiNotice,
 			{ 556.861649, 84, 553.762956, 107.291573 }
 		)
-		-- iPhone SE の詳細は省スペースの2段（段 56 と間 6。2行目を出さない）。前（1段の詳細）の下の空き領域を2段が使うので、
-		-- 固定札は省スペース版を下の段の真ん中に置く
-		expectRect(
-			"iPhone SE の見ている部隊の詳細",
-			se.butaiShosai,
-			{ 764.522758, 203.291573, 346.101848, 204.20009 }
-		)
-		expect(se.butaiShosaiCompact).toBe(true)
+		-- スマホの判断を渡さない iPhone SE の大きさは、通常攻撃の上のガードが詳細の2段の場所を使うので詳細を置かず、
+		-- 秘計の知らせの下の空きに通常の固定札を置く（#144 の PM判断 2026-11-12。前は省スペースの2段の詳細
+		-- (764.522758, 203.291573) と、下の段の真ん中の省スペース版の固定札。実際のスマホはもともと詳細を出さない）
+		expect(se.butaiShosai).toBe(nil)
+		expect(se.butaiShosaiCompact).toBe(false)
 		expectRect(
 			"iPhone SE の中にいる拠点の固定札",
 			se.koteiFuda,
-			{ 559.098693, 550.240649, 228.427219, 65.759351 }
+			{ 706.90512, 203.291573, 346.101848, 86.525462 }
 		)
-		expect(se.koteiFudaBasho).toBe("BottomCenter")
-		expect(se.koteiFudaCompact).toBe(true)
+		expect(se.koteiFudaBasho).toBe("FreeSpace")
+		expect(se.koteiFudaCompact).toBe(false)
 	end
 )

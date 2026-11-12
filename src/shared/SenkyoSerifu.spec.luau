@@ -138,7 +138,7 @@ test(
 			if #cells >= 5 and string.match(cells[1], "^B[%w]+$") then
 				rows[cells[1]] = cells
 			elseif #cells >= 5 and string.match(cells[1], "^S%d%d$") then
-				-- 開始のシーンの表の行（| ID | 話者 | 表情 | 台詞 | 条件 |）。戦闘の画面で出す S07〜S10 を、上の列の並びに直す
+				-- 開始のシーンの表の行（| ID | 話者 | 表情 | 台詞 | 条件 |）を、上の列の並びに直す（発火の表に S 行を置いたとき用）
 				rows[cells[1]] = { cells[1], cells[5], cells[2], cells[3], cells[4] }
 			end
 		end
@@ -173,35 +173,27 @@ test(
 )
 
 test(
-	"伊賀1の開始は、ハヤテの S11 の後の戦闘の始まりに、出撃しているキャラクターだけが1回ずつ言う（#184 の PM判断（3））",
+	"伊賀1の戦闘の始まり（開始のシーンを見終えた後もスキップした後も）に、出撃しているキャラクターの言葉は出ない（#184 の PM判断 2026-11-12 17:51）",
 	function()
-		local entries = SenkyoSerifu.nagareruOf("Iga1")
-		local function idsOf(list: { SenkyoSerifu.Entry }): { string }
-			local ids = {}
-			for _, e in list do
-				table.insert(ids, e.id)
-			end
-			return ids
-		end
 		local kaishi: SenkyoSerifu.Henka = { kikkake = "Kaishi" }
-		-- 1人（刃）。出撃していないキャラクターは話さない
-		local played: { [string]: boolean } = {}
-		local jin = SenkyoSerifu.dasu(SenkyoSerifu.pick(entries, kaishi, played, { Jin = true }), played)
-		expect(idsOf(jin)).toEqual({ "Iga1S07" })
-		-- 同じ戦闘でもう一度きっかけが来ても出さない（シーンを見終えてもスキップしても、戦闘のフェーズに入るのは1回）
-		expect(idsOf(SenkyoSerifu.pick(entries, kaishi, played, { Jin = true }))).toEqual({})
-		-- 複数人は、出撃している各キャラクターの分を台本の順に
-		local minna = SenkyoSerifu.pick(entries, kaishi, {}, { KanaOni = true, Torika = true, Jin = true })
-		expect(idsOf(minna)).toEqual({ "Iga1S07", "Iga1S08", "Iga1S10" })
-		expect({ minna[1].speaker, minna[2].speaker, minna[3].speaker }).toEqual({ "Jin", "Torika", "KanaOni" })
-		-- 文は台本の S07〜S10 のまま
-		expect(Serifu.textOf("Iga1S07")).toBe("絵巻でまた戦...か。嫌な風だ")
-		expect(Serifu.textOf("Iga1S10")).toBe(
-			"もぉおお…！ こんな朝早くに起こすなんて、お肌に悪いじゃない"
-		)
-		-- 開始のシーンを流す伊賀1・軍団の帳簿でも出し、流さない伊賀1・敗北確認では出さない
-		expect(#SenkyoSerifu.pick(SenkyoSerifu.nagareruOf("Iga1Gundan"), kaishi, {}, { Jin = true })).toBe(1)
-		expect(#SenkyoSerifu.pick(SenkyoSerifu.nagareruOf("Iga1Haiboku"), kaishi, {}, { Jin = true })).toBe(0)
+		local zenin = { Jin = true, Torika = true, Sekishusai = true, KanaOni = true }
+		for _, stageId in { "Iga1", "Iga1Gundan", "Iga1Haiboku" } do
+			local entries = SenkyoSerifu.nagareruOf(stageId)
+			for _, gyo in SenkyoSerifu.entriesOf(stageId) do
+				expect(gyo.kikkake ~= "Kaishi").toBe(true)
+				-- 話者は NPC だけ（操作キャラクターの差し込みは無い）
+				expect(zenin[gyo.speaker]).toBe(nil)
+			end
+			expect(SenkyoSerifu.pick(entries, kaishi, {}, zenin)).toEqual({})
+			for id in zenin do
+				expect(SenkyoSerifu.pick(entries, kaishi, {}, { [id] = true })).toEqual({})
+			end
+			expect(SenkyoSerifu.pick(entries, kaishi, {}, {})).toEqual({})
+		end
+		-- 前の版の S07〜S10 の文は表から消した
+		for _, id in { "Iga1S07", "Iga1S08", "Iga1S09", "Iga1S10" } do
+			expect(Serifu.textOf(id)).toBe(nil)
+		end
 	end
 )
 

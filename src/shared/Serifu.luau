@@ -60,13 +60,6 @@ local definitions: { [string]: string } = {
 	ShikenGekihaSekishusai = "石舟斎が敵の上忍を初めて倒した。",
 	ShikenGekihaKanaOni = "金鬼が敵の上忍を初めて倒したぞ。",
 
-	-- 伊賀第1ステージの開始の、出撃したキャラクターの言葉（#184 の PM判断（3）。本人の台本の S07〜S10。開始のイベントシーンの
-	-- ハヤテの最後の行 S11 の後、戦闘の画面になってから出す。きっかけは SenkyoSerifu.luau の Iga1 の Kaishi）
-	Iga1S07 = "絵巻でまた戦...か。嫌な風だ",
-	Iga1S08 = "言いがかりで里の花を踏むなら、毒でお返しします",
-	Iga1S09 = "覚えのない喧嘩か。得物を取り上げてから、話を聞こう",
-	Iga1S10 = "もぉおお…！ こんな朝早くに起こすなんて、お肌に悪いじゃない",
-
 	-- 伊賀第1ステージの戦闘中の台詞（#184。本人の台本。docs/story/iga-1.md の同じ ID の行と SenkyoSerifu.spec で照合する）。
 	-- B12・B13 は倒れた本人の最終離脱（TaihiSerifu.luau）、ほかのきっかけは SenkyoSerifu.luau の Iga1
 	Iga1B12 = "兄者、すまねえ…！",
@@ -79,7 +72,7 @@ local definitions: { [string]: string } = {
 	Iga1B32 = "引け、アウン！ 絵巻より、お前と兵の命だ！",
 	Iga1B33 = "アウンは深手か…。生きているなら、それでいい",
 	Iga1B34 = "伊賀の忍よ、弟の傷の分は返してもらうぞ",
-	Iga1B35 = "風魔の首領アトザ…。この戦、アトザの命ではなかったのか",
+	Iga1B35 = "風魔の首領アトザが今さら…。この戦、アトザの命ではなかったのか",
 	Iga1B41 = "門前まで来られたか！ ここを抜かれたら里だぞ！",
 	Iga1B42 = "見えたぞ、伊賀の門だ！ まとめて叩き割ってやる！",
 	-- 伊賀第1ステージの目標の指示（#184 の PM判断 2026-11-11。本人の確定原稿の「〜を撃破せよ！」）。台詞の枠には出さず、
@@ -114,14 +107,10 @@ Serifu.definitions = definitions
 Serifu.SCENE_KUGIRI = "."
 
 -- 表の台詞のうち、物語の行（ステージの台本の、そのステージで1回だけ出す行）。待ちが重なっても早送りしない。
--- 伊賀第1ステージは本人の台本（docs/story/iga-1.md）の S 行と B 行。目標の指示（Mokuhyo）は台詞の枠に出さないので入れない。
+-- 伊賀第1ステージは本人の台本（docs/story/iga-1.md）の B 行（開始の S 行はシーンの行の形の ID で届く）。目標の指示（Mokuhyo）は台詞の枠に出さないので入れない。
 -- 何度も出る汎用の行（一時退避 Taihi・名の無い上忍の最終離脱 Saigo・討ち取り Uchitori）、決着の締め台詞（戦闘を離れた後に
 -- 1本だけ出る）、試験用の行（Shiken）は入れない
 local monogatariIds: { [string]: true } = {
-	Iga1S07 = true,
-	Iga1S08 = true,
-	Iga1S09 = true,
-	Iga1S10 = true,
 	Iga1B12 = true,
 	Iga1B13 = true,
 	Iga1B25 = true,

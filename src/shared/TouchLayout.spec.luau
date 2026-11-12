@@ -149,27 +149,34 @@ test("通常攻撃はジャンプボタンの左、チャージ攻撃は通常�
 end)
 
 test(
-	"スマホでは、ガードと奥義をジャンプボタンの上に、通常攻撃の上端をジャンプボタンの上端にそろえて置く",
+	"スマホでは、通常攻撃の上端をジャンプボタンの上端にそろえ、ガードを通常攻撃のすぐ上に、奥義を右の余白に付けてジャンプボタンの上に置く（#144 の PM判断 2026-11-12）",
 	function()
 		local p = Config.TouchControls
-		for _, size in { { 667, 317 }, { 640, 302 }, { 750, 311 }, { 814, 351 } } do
-			local layout = TouchLayout.compute(size[1], size[2])
-			expect(layout.attack.y).toBeNear(layout.jump.y)
-			expect(layout.guard.x + layout.guard.width).toBeNear(layout.width - p.Margin)
-			expect(layout.guard.y + layout.guard.height + p.Gap).toBeNear(layout.jump.y)
-			expect(layout.ougi.x + layout.ougi.width + p.Gap).toBeNear(layout.guard.x)
+		for _, sumaho in { false, true } do
+			for _, size in { { 667, 317 }, { 640, 302 }, { 750, 311 }, { 814, 351 } } do
+				local layout = TouchLayout.compute(size[1], size[2], nil, sumaho)
+				expect(layout.attack.y).toBeNear(layout.jump.y)
+				expect(layout.guard.x + layout.guard.width / 2).toBeNear(layout.attack.x + layout.attack.width / 2)
+				expect(layout.guard.y + layout.guard.height + p.Gap).toBeNear(layout.attack.y)
+				expect(layout.ougi.x + layout.ougi.width).toBeNear(layout.width - p.Margin)
+				expect(layout.ougi.y + layout.ougi.height + p.Gap).toBeNear(layout.jump.y)
+				expect(layout.ougi.x >= layout.guard.x + layout.guard.width + p.Gap).toBe(true)
+			end
 		end
 	end
 )
 
 test(
-	"ジャンプボタンの上に入らない画面では、ガードと奥義を通常攻撃の上に置く",
+	"奥義がジャンプボタンの上に入らない画面では、前と同じく、ガードを通常攻撃のすぐ上に右端をそろえて置き、奥義をガードの左に置く",
 	function()
 		local p = Config.TouchControls
 		local layout = TouchLayout.compute(1100, 550)
 		expect(layout.fits).toBe(true)
+		expect(layout.guard.x + layout.guard.width).toBeNear(layout.attack.x + layout.attack.width)
 		expect(layout.guard.x + layout.guard.width + p.Gap).toBeNear(layout.jump.x)
 		expect(layout.guard.y + layout.guard.height + p.Gap).toBeNear(layout.attack.y)
+		expect(layout.ougi.x + layout.ougi.width + p.Gap).toBeNear(layout.guard.x)
+		expect(layout.ougi.y).toBeNear(layout.guard.y)
 		-- 秘計の知らせの下に入れる
 		local notice = layout.hikeiNotice
 		expect(layout.ougi.y >= notice.y + notice.height + p.Gap).toBe(true)
@@ -382,34 +389,34 @@ local function shosaiProblemsOf(layout: TouchLayout.Layout): { string }
 end
 
 test(
-	"スマホでは、見ている味方部隊の詳細をミニマップの左の秘計の知らせの下に、読める大きさで置く",
+	"スマホの大きさの画面では、スマホの判断を渡さなくても、通常攻撃の上のガードが詳細の場所を使うので詳細を置かず、置ける小さい画面では、ミニマップの左の秘計の知らせの下に、読める大きさで置く（#144 の PM判断 2026-11-12）",
 	function()
 		local p = Config.TouchControls
 		local minText = Config.SmallScreen.MinTextSize
+		-- 前はスマホの大きさでも詳細を置けた（iPhone SE（第1世代）を除く）。実際のスマホはスマホの小さい画面（isSumaho）で、
+		-- もともと詳細を出さない
 		for _, phone in PHONES do
-			local layout = TouchLayout.compute(phone.width, phone.height)
+			expect(TouchLayout.compute(phone.width, phone.height).butaiShosai).toBe(nil)
+		end
+		-- 画面の大きさと、省スペースの2段（2行目を出さない。段 56 と間 6）か
+		for _, case in { { 667, 430, true }, { 760, 420, true }, { 900, 660, false } } do
+			local label = `{case[1]}x{case[2]}`
+			local layout = TouchLayout.compute(case[1], case[2])
 			local shosai = layout.butaiShosai
-			-- 一番小さいスマホ（iPhone SE（第1世代））では、読める大きさの詳細が台詞と重なるので出さない
-			if phone.name == "iPhone SE（第1世代）" then
-				expect(shosai).toBe(nil)
-				continue
-			end
 			if not shosai then
-				error(`{phone.name}: 部隊の詳細を置けない`)
+				error(`{label}: 部隊の詳細を置けない`)
 			end
 			local screens = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale)
 			expect(shosai.x + shosai.width + p.Gap).toBeNear(screens.Minimap.x)
 			expect(shosai.y).toBeNear(layout.hikeiNotice.y + layout.hikeiNotice.height + p.Gap)
-			-- 詳細は2段（#119 の PM判断 2026-10-23 20:01）。iPhone 15 Pro Max だけは3行の段の2段が入り、ほかのスマホは
-			-- 2行目を出さない省スペースの2段（段 56 と間 6）にする
-			local compact = not string.find(phone.name, "15 Pro Max", 1, true)
-			expect(layout.butaiShosaiCompact).toBe(compact)
-			local danHeight = if compact then 56 else 76
+			-- 詳細は2段（#119 の PM判断 2026-10-23 20:01）
+			expect(layout.butaiShosaiCompact).toBe(case[3])
+			local danHeight = if case[3] then 56 else 76
 			expect(shosai.height).toBeNear((danHeight * 2 + 6) * layout.butaiShosaiScale / layout.scale)
 			-- 詳細の字の大きさの下限は 14（ShosaiWaku.TEXT_MIN）
 			local text = 14 * layout.butaiShosaiScale
 			if text < minText - 1e-9 then
-				error(`{phone.name}: 部隊の詳細の文字は {text} ピクセル`)
+				error(`{label}: 部隊の詳細の文字は {text} ピクセル`)
 			end
 			expect(layout.scale < layout.butaiShosaiScale).toBe(true)
 		end
@@ -437,9 +444,10 @@ test(
 test(
 	"タッチの配置では、通常の2段の詳細で中にいる拠点の固定札が省スペース版に落ちる画面なら、省スペースの2段にして固定札を通常の形で置く",
 	function()
-		-- 667x375 は通常の2段も置けるが、そうすると固定札の通常の形の空きが無くなり、省スペース版を戦況の右に置くことになる。
-		-- 省スペースの2段にすれば、その下に通常の固定札を置ける
-		local layout = TouchLayout.compute(667, 375)
+		-- 667x430 は通常の2段も置けるが、そうすると固定札の通常の形の空きが無くなる。省スペースの2段にすれば、その下に
+		-- 通常の固定札を置ける（前は 667x375 で確かめた。通常攻撃の上のガードが詳細の場所を使うので、667x375 は詳細を置かない。
+		-- #144 の PM判断 2026-11-12）
+		local layout = TouchLayout.compute(667, 430)
 		expect(layout.butaiShosai ~= nil).toBe(true)
 		expect(layout.butaiShosaiCompact).toBe(true)
 		expect(layout.koteiFuda ~= nil).toBe(true)
@@ -447,9 +455,11 @@ test(
 		local shosai = layout.butaiShosai :: TouchLayout.Rect
 		local kotei = layout.koteiFuda :: TouchLayout.Rect
 		expect(TouchLayout.overlaps(shosai, kotei, Config.TouchControls.Gap - 1e-6)).toBe(false)
-		-- 固定札の形が変わらない画面（大きい画面と、どちらの2段でも固定札が通常の形の iPhone 15 Pro Max）は、通常の2段のまま
-		for _, size in { { 1179, 761 }, { 814, 351 }, { 1024, 710 } } do
+		expect(kotei.y >= shosai.y + shosai.height + Config.TouchControls.Gap - 1e-6).toBe(true)
+		-- 固定札の形が変わらない大きい画面は、通常の2段のまま
+		for _, size in { { 1179, 761 }, { 1024, 710 } } do
 			local big = TouchLayout.compute(size[1], size[2])
+			expect(big.butaiShosai ~= nil).toBe(true)
 			expect(big.butaiShosaiCompact).toBe(false)
 			expect(big.koteiFudaCompact).toBe(false)
 		end
@@ -1104,14 +1114,14 @@ test(
 		local gap = Config.TouchControls.Gap - 1e-6
 		local minText = Config.SmallScreen.MinTextSize
 		-- 置き場所・省スペース版か・左上の位置（実際の画面のピクセル）。下の段の真ん中（BottomCenter）の通常の固定札は、
-		-- どのスマホでもサムスティックの範囲に重なるので使わない。秘計の知らせの下の空きは詳細の2段（#119 の PM判断
-		-- 2026-10-23 20:01）が使うので、iPhone SE では通常の固定札の空き領域が無く、省スペース版を下の段の真ん中に置く。
-		-- iPhone 14・15 Pro Max は、前（詳細が1段の 10/20）より下の空き領域に通常の固定札を置く
+		-- どのスマホでもサムスティックの範囲に重なるので使わない。スマホの判断を渡さない配置では、通常攻撃の上のガードが
+		-- 詳細の2段の場所を使って詳細を置かないので（#144 の PM判断 2026-11-12）、秘計の知らせの下の空きに通常の固定札を置く
+		-- （前は詳細の2段がその空きを使い、iPhone SE は省スペース版を下の段の真ん中に置いた。実際のスマホは省スペース版だけ）
 		local expected = {
-			["iPhone SE"] = { "BottomCenter", true, 276.9, 272.5 },
-			["小さい Android"] = { "BottomCenter", true, 263.4, 258.1 },
-			["iPhone 14（ノッチとホームバーを除く）"] = { "FreeSpace", false, 305.8, 244.9 },
-			["iPhone 15 Pro Max（ノッチとホームバーを除く）"] = { "FreeSpace", false, 352.1, 247.8 },
+			["iPhone SE"] = { "FreeSpace", false, 350.1, 100.7 },
+			["小さい Android"] = { "FreeSpace", false, 349.3, 98.4 },
+			["iPhone 14（ノッチとホームバーを除く）"] = { "FreeSpace", false, 349.8, 99.8 },
+			["iPhone 15 Pro Max（ノッチとホームバーを除く）"] = { "FreeSpace", false, 352.1, 105.8 },
 			["横長の Android"] = { "FreeSpace", false, 226.5, 41.5 },
 			["iPhone SE（第1世代）"] = { "FreeSpace", true, 232.1, 206.3 },
 		}
@@ -1147,7 +1157,7 @@ test(
 )
 
 test(
-	"667x317 では、下の段の真ん中の通常の固定札がサムスティックの範囲に重なり、範囲の外の空き領域は詳細の2段が使うので、省スペース版を置く",
+	"667x317 では、下の段の真ん中の通常の固定札がサムスティックの範囲に重なるので、範囲の外の空き領域に置き、スマホの小さい画面では省スペース版を下の段の真ん中の範囲の外に置く",
 	function()
 		local layout = TouchLayout.compute(667, 317)
 		local s = layout.scale
@@ -1175,18 +1185,29 @@ test(
 		expect(bottomCenter.x * s).toBeNear(247.8, 0.05)
 		expect((thumbstick.x + thumbstick.width) * s).toBeNear(266.8, 0.05)
 		expect(TouchLayout.overlaps(bottomCenter, thumbstick)).toBe(true)
-		-- 前（詳細が1段の 10/20）は範囲の外の空き領域に通常の固定札を置いた。詳細の2段（#119 の PM判断 2026-10-23 20:01。
-		-- 省スペースの2段）がその空きを使うので、通常の固定札は置けず、省スペース版を下の段の真ん中の範囲の外に置く
+		-- スマホの判断を渡さない配置では、詳細の2段を置かないので（通常攻撃の上のガードがその場所を使う。#144 の PM判断
+		-- 2026-11-12）、範囲の外の空き領域に通常の固定札を置く
 		local rect = layout.koteiFuda
 		if not rect then
 			error("固定札を置けない")
 		end
-		expect(layout.butaiShosai ~= nil).toBe(true)
-		expect(layout.butaiShosaiCompact).toBe(true)
-		expect(layout.koteiFudaBasho).toBe("BottomCenter")
-		expect(layout.koteiFudaCompact).toBe(true)
-		expect(rect.width * s).toBeNear(KOTEI_COMPACT_WIDTH * layout.koteiFudaScale)
+		expect(layout.butaiShosai).toBe(nil)
+		expect(layout.koteiFudaBasho).toBe("FreeSpace")
+		expect(layout.koteiFudaCompact).toBe(false)
+		expect(rect.width * s).toBeNear(KOTEI_WIDTH * layout.koteiFudaScale)
 		expect(TouchLayout.overlaps(rect, thumbstick, Config.TouchControls.Gap - 1e-6)).toBe(false)
+		-- スマホの小さい画面（実際のスマホ）は通常の固定札を試さず、省スペース版を下の段の真ん中の範囲の外に置く（前と同じ場所）
+		local sumaho = TouchLayout.compute(667, 317, nil, true)
+		local compact = sumaho.koteiFuda
+		if not compact then
+			error("スマホの小さい画面の固定札を置けない")
+		end
+		expect(sumaho.koteiFudaBasho).toBe("BottomCenter")
+		expect(sumaho.koteiFudaCompact).toBe(true)
+		expect(compact.x * s).toBeNear(276.9, 0.05)
+		expect(compact.y * s).toBeNear(272.5, 0.05)
+		expect(compact.width * s).toBeNear(KOTEI_COMPACT_WIDTH * sumaho.koteiFudaScale)
+		expect(TouchLayout.overlaps(compact, thumbstick, Config.TouchControls.Gap - 1e-6)).toBe(false)
 	end
 )
 
@@ -1194,9 +1215,10 @@ test(
 	"サムスティックの範囲と離れていた固定札の置き場所は変えない（667x375・560x240・567x261・タブレット）",
 	function()
 		-- 画面の大きさ、置き場所、省スペース版か、左上の位置（実際の画面のピクセル）。#180 の 10/19・10/20 朝の値
-		-- （667x375 は、詳細の2段（#119 の PM判断 2026-10-23 20:01）の下に通常の固定札を置くので、前の 181.6 より下）
+		-- （667x375 は、通常攻撃の上のガードが詳細の2段の場所を使って詳細を置かないので、秘計の知らせの下の空きに通常の
+		-- 固定札を置く。前は詳細の2段の下の 217.6。#144 の PM判断 2026-11-12）
 		local cases = {
-			{ 667, 375, "FreeSpace", false, 353.4, 217.6 },
+			{ 667, 375, "FreeSpace", false, 353.4, 109.4 },
 			{ 560, 240, "FreeSpace", true, 228.5, 193.3 },
 			{ 567, 261, "FreeSpace", true, 231.7, 205.5 },
 			{ 1179, 761, "TopRight", false, 955, 8 },
@@ -1446,7 +1468,7 @@ test(
 		expect(failures).toEqual({})
 		-- 渡さないとき（タブレットと PC。スマホの小さい画面でない）は今までどおり置く
 		expect(TouchLayout.compute(1024, 710).butaiShosai ~= nil).toBe(true)
-		expect(TouchLayout.compute(750, 311, nil, false).butaiShosai ~= nil).toBe(true)
+		expect(TouchLayout.compute(1100, 550, nil, false).butaiShosai ~= nil).toBe(true)
 	end
 )
 
@@ -1928,16 +1950,16 @@ local function longestTravelOf(layout: TouchLayout.Layout): number
 end
 
 test(
-	"タブレットでは右下の操作ボタンをジャンプごと詰める（1024x768・1180x820・1366x1024 の前後。#144 の PM判断 2026-11-01 17:00）",
+	"タブレットでは右下の操作ボタンをジャンプごと詰める（1024x768・1180x820・1366x1024 の前後。#144 の PM判断 2026-11-01 17:00）。ガードは通常攻撃のすぐ上、奥義はジャンプの上（#144 の PM判断 2026-11-12。前はガード (1088, 630)・奥義 (1010, 630)）",
 	function()
-		-- 前（タブレットの判断を渡さない配置と同じ）
+		-- 詰める前（タブレットの判断を渡さない配置と同じ）
 		local before = TouchLayout.compute(1180, 820)
 		expect(before.tabletBotan).toBe(false)
 		expectBotan(before, before.jump, 1010, 610, 120)
 		expectBotan(before, before.attack, 858, 610, 140)
 		expectBotan(before, before.chargeKogeki, 736, 625, 110)
-		expectBotan(before, before.guard, 1062, 504, 94)
-		expectBotan(before, before.ougi, 956, 504, 94)
+		expectBotan(before, before.guard, 881, 504, 94)
+		expectBotan(before, before.ougi, 1062, 504, 94)
 		expect(longestTravelOf(before)).toBeNear(343, 0.5)
 
 		local air = TouchLayout.compute(1180, 820, nil, false, true)
@@ -1945,27 +1967,28 @@ test(
 		expectBotan(air, air.jump, 1088, 718, 68)
 		expectBotan(air, air.attack, 990, 708, 88)
 		expectBotan(air, air.chargeKogeki, 912, 718, 68)
-		expectBotan(air, air.guard, 1088, 630, 68)
-		expectBotan(air, air.ougi, 1010, 630, 68)
+		expectBotan(air, air.guard, 1000, 630, 68)
+		expectBotan(air, air.ougi, 1088, 630, 68)
 		expect(longestTravelOf(air)).toBeNear(197, 0.5)
 
 		local pro = TouchLayout.compute(1366, 1024, nil, false, true)
 		expectBotan(pro, pro.jump, 1274, 922, 68)
 		expectBotan(pro, pro.attack, 1176, 912, 88)
 		expectBotan(pro, pro.chargeKogeki, 1098, 922, 68)
-		expectBotan(pro, pro.guard, 1274, 834, 68)
-		expectBotan(pro, pro.ougi, 1196, 834, 68)
+		expectBotan(pro, pro.guard, 1186, 834, 68)
+		expectBotan(pro, pro.ougi, 1274, 834, 68)
 
 		-- 倍率 0.914 の画面でも、ボタンの実際の大きさと間は同じ（前は 128 と 85.9）
 		local ipadBefore = TouchLayout.compute(1024, 768)
 		expectBotan(ipadBefore, ipadBefore.attack, 715, 558, 128)
-		expectBotan(ipadBefore, ipadBefore.ougi, 819.2, 461.1, 85.9)
+		expectBotan(ipadBefore, ipadBefore.guard, 736.1, 461.1, 85.9)
+		expectBotan(ipadBefore, ipadBefore.ougi, 916.1, 461.1, 85.9)
 		local ipad = TouchLayout.compute(1024, 768, nil, false, true)
 		expectBotan(ipad, ipad.jump, 934.1, 668.1, 68)
 		expectBotan(ipad, ipad.attack, 836.1, 658.1, 88)
 		expectBotan(ipad, ipad.chargeKogeki, 758.1, 668.1, 68)
-		expectBotan(ipad, ipad.guard, 934.1, 580.1, 68)
-		expectBotan(ipad, ipad.ougi, 856.1, 580.1, 68)
+		expectBotan(ipad, ipad.guard, 846.1, 580.1, 68)
+		expectBotan(ipad, ipad.ougi, 934.1, 580.1, 68)
 		expect(longestTravelOf(ipad)).toBeNear(197, 0.5)
 	end
 )
@@ -1985,13 +2008,15 @@ test(
 			local center = layout.attack.y + layout.attack.height / 2
 			expect(layout.jump.y + layout.jump.height / 2).toBeNear(center)
 			expect(layout.chargeKogeki.y + layout.chargeKogeki.height / 2).toBeNear(center)
-			-- 上の段は通常攻撃の上に、左から奥義・ガード
-			expect(layout.ougi.x + layout.ougi.width + gap).toBeNear(layout.guard.x)
+			-- 上の段は、ガードが通常攻撃のすぐ上（横の中心が同じ）、奥義がジャンプのすぐ上（#144 の PM判断 2026-11-12）
+			expect(layout.guard.x + layout.guard.width / 2).toBeNear(layout.attack.x + layout.attack.width / 2)
 			expect(layout.guard.y + layout.guard.height + gap).toBeNear(layout.attack.y)
 			expect(layout.ougi.y).toBeNear(layout.guard.y)
+			expect(layout.ougi.x >= layout.guard.x + layout.guard.width + gap - 1e-6).toBe(true)
+			expect(layout.ougi.x).toBeNear(layout.jump.x)
 			-- 右の余白と下の余白に付く
 			expect(layout.jump.x + layout.jump.width).toBeNear(layout.width - p.Margin)
-			expect(layout.guard.x + layout.guard.width).toBeNear(layout.width - p.Margin)
+			expect(layout.ougi.x + layout.ougi.width).toBeNear(layout.width - p.Margin)
 			expect(layout.attack.y + layout.attack.height).toBeNear(layout.height - p.Margin)
 			-- 実際の画面の大きさは画面によらない
 			expect(layout.attack.width * layout.scale).toBeNear(p.TabletAttackSize)
@@ -2057,7 +2082,7 @@ test(
 )
 
 test(
-	"スマホの横画面の右下の操作ボタンとジャンプボタンは今と同じ（812x375・724x318・844x390。#144 の PM判断 2026-11-01 17:00）",
+	"スマホの横画面の通常攻撃・チャージ攻撃・ジャンプボタンは前と同じで、ガードは通常攻撃のすぐ上、奥義は前のガードの場所（812x375・724x318・844x390。#144 の PM判断 2026-11-01 17:00・2026-11-12。前はガード 742.9・665.4・772.1、奥義 680.8・612.7・707.5）",
 	function()
 		for _, tablet in { false, true } do
 			local mini = TouchLayout.compute(812, 375, nil, true, tablet)
@@ -2065,27 +2090,151 @@ test(
 			expectBotan(mini, mini.jump, 717, 285, 70)
 			expectBotan(mini, mini.attack, 627.9, 278.9, 82)
 			expectBotan(mini, mini.chargeKogeki, 556.5, 287.7, 64.5)
-			expectBotan(mini, mini.guard, 742.9, 216.8, 55.1)
-			expectBotan(mini, mini.ougi, 680.8, 216.8, 55.1)
+			expectBotan(mini, mini.guard, 641.4, 216.8, 55.1)
+			expectBotan(mini, mini.ougi, 742.9, 216.8, 55.1)
 
 			local safe = TouchLayout.compute(724, 318, nil, true, tablet)
 			expect(safe.tabletBotan).toBe(false)
 			expectBotan(safe, safe.jump, 629, 228, 70)
 			expectBotan(safe, safe.attack, 553.5, 228, 69.6)
 			expectBotan(safe, safe.chargeKogeki, 492.9, 235.5, 54.7)
-			expectBotan(safe, safe.guard, 665.4, 175.3, 46.7)
-			expectBotan(safe, safe.ougi, 612.7, 175.3, 46.7)
+			expectBotan(safe, safe.guard, 564.9, 175.3, 46.7)
+			expectBotan(safe, safe.ougi, 665.4, 175.3, 46.7)
 
 			local phone = TouchLayout.compute(844, 390, nil, true, tablet)
 			expect(phone.tabletBotan).toBe(false)
 			expectBotan(phone, phone.jump, 749, 300, 70)
 			expectBotan(phone, phone.attack, 656.4, 290.1, 85.3)
 			expectBotan(phone, phone.chargeKogeki, 582, 299.2, 67)
-			expectBotan(phone, phone.guard, 772.1, 225.5, 57.3)
-			expectBotan(phone, phone.ougi, 707.5, 225.5, 57.3)
+			expectBotan(phone, phone.guard, 670.4, 225.5, 57.3)
+			expectBotan(phone, phone.ougi, 772.1, 225.5, 57.3)
 		end
 		-- 標準のジャンプボタンの計算も今のまま
 		expect(TouchLayout.jumpOf(812, 375)).toEqual({ x = 717, y = 285, width = 70, height = 70 })
+	end
+)
+
+-- 2つの範囲の中心の間の距離（実際の画面のピクセル）
+local function centerDistanceOf(layout: TouchLayout.Layout, a: TouchLayout.Rect, b: TouchLayout.Rect): number
+	local dx = (a.x + a.width / 2) - (b.x + b.width / 2)
+	local dy = (a.y + a.height / 2) - (b.y + b.height / 2)
+	return math.sqrt(dx * dx + dy * dy) * layout.scale
+end
+
+test(
+	"代表の小さいスマホ（667x317）・スマホ（812x375）・10 インチのタブレット（1180x820）で、ガードは通常攻撃のすぐ上に移り、奥義は前のガードの場所へ移り、ほかのボタンは動かない（#144 の PM判断 2026-11-12）",
+	function()
+		-- 実際の画面のピクセル。前はガード (608.6, 174.5)・奥義 (556.0, 174.5)
+		local se = TouchLayout.compute(667, 317, nil, true, false)
+		expectBotan(se, se.jump, 572, 227, 70)
+		expectBotan(se, se.attack, 496.7, 227, 69.3)
+		expectBotan(se, se.chargeKogeki, 436.3, 234.4, 54.5)
+		expectBotan(se, se.guard, 508.1, 174.5, 46.6)
+		expectBotan(se, se.ougi, 608.6, 174.5, 46.6)
+		-- ガードからチャージ攻撃への指の移動（中心の間）は 180 から 93 へ
+		expect(centerDistanceOf(se, se.guard, se.chargeKogeki)).toBeNear(93.2, 0.06)
+
+		-- 前はガード (742.9, 216.8)・奥義 (680.8, 216.8)。指の移動は 197 から 110 へ
+		local mini = TouchLayout.compute(812, 375, nil, true, false)
+		expectBotan(mini, mini.guard, 641.4, 216.8, 55.1)
+		expectBotan(mini, mini.ougi, 742.9, 216.8, 55.1)
+		expect(centerDistanceOf(mini, mini.guard, mini.chargeKogeki)).toBeNear(110.3, 0.06)
+
+		-- 前はガード (1088, 630)・奥義 (1010, 630)。指の移動は 197 から 124 へ。右下のまとまりの外形（244x166）は前と同じ
+		local air = TouchLayout.compute(1180, 820, nil, false, true)
+		expectBotan(air, air.guard, 1000, 630, 68)
+		expectBotan(air, air.ougi, 1088, 630, 68)
+		expect(centerDistanceOf(air, air.guard, air.chargeKogeki)).toBeNear(124.5, 0.06)
+		expect(air.jump.x + air.jump.width - air.chargeKogeki.x).toBeNear(244)
+		expect(air.attack.y + air.attack.height - air.guard.y).toBeNear(166)
+	end
+)
+
+test(
+	"スマホ・タブレット・判断を渡さない配置のどの大きさでも、ガードは通常攻撃のすぐ上で、奥義がジャンプボタンの上なら横の中心がそろい、入らずにガードの左なら右端がそろい、ボタン・ほかの部品・ジャンプボタン・サムスティックの範囲と重ならず、44 ピクセルを下回らない（#144 の PM判断 2026-11-12）",
+	function()
+		local p = Config.TouchControls
+		local failures: { string } = {}
+		-- 画面の大きさの範囲（幅の始め・終わり・刻み、高さの始め・終わり・刻み）と、スマホの小さい画面か、タブレットか。
+		-- スマホは短い辺が SumahoShortSide 未満（一番低い横画面の 560x240 と 567x260 を含む）
+		local ranges = {
+			{ 560, 1400, 7, 240, 479, 1, true, false },
+			{ 480, 2600, 40, 480, 1400, 20, false, true },
+			{ 560, 2600, 40, 240, 1100, 20, false, false },
+		}
+		for _, range in ranges do
+			for width = range[1], range[2], range[3] do
+				for height = range[4], range[5], range[6] do
+					if width < height then
+						continue
+					end
+					local sumaho, tablet = range[7] :: boolean, range[8] :: boolean
+					local layout = TouchLayout.compute(width, height, nil, sumaho, tablet)
+					local label =
+						`{width}x{height}{if sumaho then " スマホ" elseif tablet then " タブレット" else ""}`
+					local gap = if layout.tabletBotan then p.TabletBotanGap / layout.scale else p.Gap
+					local attack, guard, ougi = layout.attack, layout.guard, layout.ougi
+					if not layout.fits then
+						table.insert(failures, `{label}: fits が false`)
+					end
+					if math.abs(guard.y + guard.height + gap - attack.y) > 1e-6 then
+						table.insert(failures, `{label}: ガードが通常攻撃のすぐ上でない`)
+					end
+					-- 奥義はガードと下端がそろい、右（ジャンプボタンの上）か左に、間をあけて並ぶ
+					local migi = ougi.x >= guard.x + guard.width + gap - 1e-6
+					local hidari = ougi.x + ougi.width <= guard.x - gap + 1e-6
+					if math.abs(ougi.y + ougi.height - guard.y - guard.height) > 1e-6 or not (migi or hidari) then
+						table.insert(failures, `{label}: 奥義がガードの横に並ばない`)
+					end
+					-- ガードの横の範囲は通常攻撃の中。奥義が右なら横の中心が、左（前と同じ並び）なら右端が通常攻撃とそろう
+					local zure = if migi
+						then (guard.x + guard.width / 2) - (attack.x + attack.width / 2)
+						else (guard.x + guard.width) - (attack.x + attack.width)
+					if math.abs(zure) > 1e-6 or guard.x < attack.x - 1e-6 then
+						table.insert(failures, `{label}: ガードと通常攻撃の横の位置がずれる`)
+					end
+					-- タブレットの奥義は、いつもジャンプの上
+					if layout.tabletBotan and not migi then
+						table.insert(failures, `{label}: タブレットの奥義がガードの左`)
+					end
+					local problems = problemsOf(layout)
+					if #problems > 0 then
+						table.insert(failures, `{label}: {table.concat(problems, "、")}`)
+					end
+					for _, button in buttonsOf(layout) do
+						local size = math.min(button.rect.width, button.rect.height) * layout.scale
+						if size < Config.SmallScreen.MinTouchSize - 1e-6 then
+							table.insert(failures, `{label}: {button.name} が {size}px`)
+						end
+					end
+					-- ガードからチャージ攻撃への指の移動は、ガードを右の余白に付けていた前より長くならない
+					local mae: TouchLayout.Rect = {
+						x = layout.width - p.Margin - guard.width,
+						y = guard.y,
+						width = guard.width,
+						height = guard.height,
+					}
+					if
+						centerDistanceOf(layout, guard, layout.chargeKogeki)
+						> centerDistanceOf(layout, mae, layout.chargeKogeki) + 1e-6
+					then
+						table.insert(failures, `{label}: ガードからチャージ攻撃が前より遠い`)
+					end
+				end
+			end
+		end
+		expect(failures).toEqual({})
+		-- 一番低い横画面の 560x240（奥義がジャンプボタンの上に入らない）は前と同じ配置で、ガード (416.2, 101.2)・奥義
+		-- (367.5, 101.2)。567x260 は奥義がジャンプボタンの上に入り、ガードは通常攻撃の中心の上（前はガード (513.0, 120.8)・
+		-- 奥義 (463.8, 120.8)）
+		local low = TouchLayout.compute(560, 240, nil, true, false)
+		expectBotan(low, low.attack, 408, 150, 52.5)
+		expectBotan(low, low.guard, 416.2, 101.2, 44.2)
+		expectBotan(low, low.ougi, 367.5, 101.2, 44.2)
+		local hikui = TouchLayout.compute(567, 260, nil, true, false)
+		expectBotan(hikui, hikui.attack, 410.2, 170, 56.9)
+		expectBotan(hikui, hikui.guard, 416.5, 120.8, 44.3)
+		expectBotan(hikui, hikui.ougi, 513, 120.8, 44.3)
 	end
 )
 

@@ -1813,6 +1813,7 @@ export type KaishiSection = {
 	KaiwaKata: string,
 	StageKata: { [string]: string },
 	SentoSakiokuri: number,
+	Iga1ShingunMachi: number,
 }
 
 export type MokuhyoSection = {
@@ -1858,6 +1859,15 @@ export type KaiwaWakuSection = {
 	YohakuShitaBai: number,
 	TakasaWariai: number,
 	JiTomei: number,
+	SumahoUe: number,
+	SumahoHabaWariai: number,
+	SumahoHabaMin: number,
+	SumahoGyo: number,
+	SumahoYohaku: number,
+	SumahoMojiRetsu: number,
+	SumahoKaoMin: number,
+	BubunJikan: number,
+	BubunPerChar: number,
 }
 
 -- 区画の景色の1つの姿（Keshiki.luau）。色は RGB（0〜255）。Kiri は Atmosphere、Iro は ColorCorrectionEffect、
@@ -7570,6 +7580,9 @@ local Config: Config = {
 		-- Sento で、2本目からの行を、前の行を出しきる時刻よりどれだけ早く送るか（秒）。届くのが遅れても、前の行を出しきった
 		-- 枠が一瞬消えてから次の行が出ることがないよう、クライアントの順番待ちに先に並べる（出る時刻は変わらない）
 		SentoSakiokuri = 0.3,
+		-- 伊賀第1ステージの開始で、アウンの進軍の号令（S04）を出しきってから、ハヤテの S05 を出すまで空ける秒数（本人の原稿の
+		-- 「(2s ウェイト)」。#184 の PM判断 2026-11-12 17:51）。開始のイベントシーンの Wait と、戦闘の画面で流す Sento の計画の両方が読む
+		Iga1ShingunMachi = 2,
 	},
 
 	-- 目標の指示（#184 の PM判断 2026-11-11。「アウンを撃破せよ！」「アトザを撃破せよ！」。表と判断は Mokuhyo.luau）。
@@ -7631,6 +7644,20 @@ local Config: Config = {
 		YohakuShitaBai = 0.67, -- 枠の下の余白の、内側の余白（上と左右）に対する割合
 		TakasaWariai = 0.42, -- 文字を MojiMin まで小さくしてでも収めたい枠の高さの、画面の高さに対する割合
 		JiTomei = 0.2, -- 枠の地（墨）の透明度。戦場の上でも本文が読める濃さ
+		-- スマホの小さい画面のタッチの配置の枠（#125・#126 の PM判断 2026-11-12 17:21。本人「右上のセリフや状況領域が大きすぎて視認性が
+		-- 悪い」）。上部の戦況の帯の右・ミニマップの上（上端は Roblox のトップバーの空きの中）へ小さく置く。画像の位置関係（2048×945 で
+		-- x 1356〜2022・y 8〜214）から起こした比較を始める仮の値で、実機で読んで詰める。本文の文字は MojiMin のまま
+		SumahoUe = 6, -- 画面の上端（トップバーの空きの上端）から枠の上端まで
+		SumahoHabaWariai = 0.34, -- 枠の幅の上限の、画面の幅に対する割合（画像の白枠は幅の約 1/3）
+		SumahoHabaMin = 170, -- 枠の幅の下限（本文の1行に 8 文字前後）。足りなければ戦況の帯の下、それも足りなければ今までの置き方
+		SumahoGyo = 2, -- 本文の行数（枠の高さは名前の行とこの行数で固定。収まらない文は分けて順に出す）
+		SumahoYohaku = 6, -- 枠の内側の余白
+		SumahoMojiRetsu = 12, -- 顔を出すときに本文の1行に残す文字の数。残せなければ顔を出さない
+		SumahoKaoMin = 36, -- 顔の一辺の下限。これより小さくなるなら顔を出さない
+		-- 枠に収まらず分けた文（KaiwaBunkatsu.luau）の、部分1つを読む秒数の目安（BubunJikan + 文字の数 × BubunPerChar）。文を出して
+		-- おく秒数をこの比で部分へ分け、戦闘中の台詞は目安に足りなければ目安まで延ばす（勝利の会話は台本の秒数のまま）
+		BubunJikan = 1.6,
+		BubunPerChar = 0.08,
 	},
 
 	-- 区画の景色（Keshiki.luau。空・光・霧・色・漂う粒）。KeshikiController が出撃した区画の中にいる本人の画面にだけ当てる。
@@ -8092,15 +8119,15 @@ local Config: Config = {
 	-- 大きさと余白は、戦闘の画面を縮める前の大きさ（設計の大きさ）のピクセル。実際の画面では倍率を掛けた大きさになる
 	TouchControls = {
 		-- 戦闘の画面を縮めて、縮める前の大きさの画面がこの幅と高さ以上になるようにする（大きい画面では縮めない）。
-		-- 高さは、スマホでジャンプボタンの上にガードと奥義が入るように決める
+		-- 高さは、スマホでジャンプボタンの上に奥義が、通常攻撃の上にガードが入るように決める
 		DesignWidth = 1120,
 		DesignHeight = 640,
 		Margin = 24, -- 画面の端からの余白（HUD と同じ）
 		Gap = 12, -- ボタンどうしと、ほかの画面の部品との間隔
 		AttackSize = 140, -- 通常攻撃のボタンの直径。ジャンプボタンの左に置く
 		ChargeKogekiSize = 110, -- チャージ攻撃のボタンの直径。通常攻撃の左に置く
-		-- ガードと奥義のボタンの直径。ジャンプボタンの上（ミニマップの下）に、ミニマップの幅に収まるように並べる。
-		-- スマホでも指で押せる大きさ（44 ピクセル）を下回らないようにする
+		-- ガードと奥義のボタンの直径。ガードは通常攻撃のすぐ上、奥義はジャンプボタンの上（ミニマップの下）に置く
+		-- （#144 の PM判断 2026-11-12）。スマホでも指で押せる大きさ（44 ピクセル）を下回らないようにする
 		GuardSize = 94,
 		OugiSize = 94,
 		-- 秘計の枚のボタンの幅と高さ。左上の撃破数の下に横に並べる
@@ -8116,7 +8143,7 @@ local Config: Config = {
 		TabletHikeiHeight = 56,
 		-- タブレット（SmallScreen.isTablet）の右下の操作ボタンのまとまり（#144 の PM判断 2026-11-01 17:00。本人が 10 インチで
 		-- 指の移動距離が大きいと報告した）。上の枚と同じく実際の画面のピクセルで、倍率を掛けない。並びはスマホと同じで、下の段が
-		-- 左からチャージ・攻撃・ジャンプ、上の段が奥義・ガード。10 インチ（1 インチ約 132 ピクセル）で攻撃は約 17 ミリ、ほかは
+		-- 左からチャージ・攻撃・ジャンプ、上の段がガード（攻撃の上）・奥義（ジャンプの上）。10 インチ（1 インチ約 132 ピクセル）で攻撃は約 17 ミリ、ほかは
 		-- 約 13 ミリで、スマホ（iPhone 12 mini の攻撃は約 11 ミリ、奥義は約 7.5 ミリ）より大きい。下限は SmallScreen 節の
 		-- MinTouchSize。ジャンプは Roblox 標準のボタンをこの大きさに替える（HyojunJump）。仮の値
 		TabletBotanGap = 10,

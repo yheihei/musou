@@ -160,13 +160,8 @@ local definitions: { [string]: { Entry } } = {
 	-- 伊賀第1ステージ（#184。本人の台本 docs/story/iga-1.md）。何度も遊ぶので台本にある行だけを置く。
 	-- アウン・カルマの最終離脱の本人の言葉は TaihiSerifu.luau（Iga1B12・Iga1B13）
 	Iga1 = {
-		-- 開始のイベントシーン（Iga1Start）のハヤテの最後の行 S11 の後、戦闘の画面になってから、出撃しているキャラクターが言う
-		-- （#184 の PM判断（3）。台本の S07〜S10。シーンを最後まで見てもスキップしても、戦闘のフェーズに入ったときに1回）。
-		-- 開始のシーンを流さないステージ（伊賀1・敗北確認）では流さない
-		{ id = "Iga1S07", kaishiScene = "Iga1Start", kikkake = "Kaishi", speaker = "Jin", hyojo = "Tsujo" },
-		{ id = "Iga1S08", kaishiScene = "Iga1Start", kikkake = "Kaishi", speaker = "Torika", hyojo = "Tsujo" },
-		{ id = "Iga1S09", kaishiScene = "Iga1Start", kikkake = "Kaishi", speaker = "Sekishusai", hyojo = "Tsujo" },
-		{ id = "Iga1S10", kaishiScene = "Iga1Start", kikkake = "Kaishi", speaker = "KanaOni", hyojo = "Ikari" },
+		-- 開始の、出撃しているキャラクターの言葉（前の版の Iga1S07〜Iga1S10。きっかけ Kaishi）は、本人の最新の原稿（#184 の
+		-- PM判断 2026-11-12 17:51）に無いので外した。Kaishi の行と kaishiScene の仕組みは残す（試験用ステージの ShikenKaishi）
 		{
 			id = "Iga1B25",
 			shoGaDeruToki = true,

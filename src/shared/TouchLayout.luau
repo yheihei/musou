@@ -9,11 +9,13 @@
 --   その左上から画面の右下の角までにはボタンを置かない
 -- - 下の段は、ジャンプボタンの左に通常攻撃、その左にチャージ攻撃。通常攻撃の上端はジャンプボタンの上端にそろえる
 --   （下の余白に収まらなければ上げる）
--- - 上の段は、右からガードと奥義。ジャンプボタンの上（ミニマップの下）に置き、入らなければ通常攻撃の上に置く
+-- - 上の段は、ガードを通常攻撃のすぐ上に、横の中心をそろえて置く（#144 の PM判断 2026-11-12。本人がガードを押したまま
+--   チャージ攻撃でカウンターしやすい場所を望んだ）。奥義は右の余白に付けてジャンプボタンの上（ミニマップの下）に置き、
+--   入らない画面（一番低い横画面など）では前と同じく、通常攻撃の上に右端をそろえて、右からガードと奥義を置く
 -- - タブレット（SmallScreen.isTablet）では、ジャンプを含む右下の操作ボタンを、並びはスマホのまま詰める（tabletBotan。#144 の
 --   PM判断 2026-11-01 17:00。本人が 10 インチで指の移動距離が大きいと報告した）。大きさと間は Config.luau の TouchControls 節の
 --   TabletAttackSize など（実際の画面のピクセルで、倍率を掛けない）。下の段は右の余白から順にジャンプ・通常攻撃・チャージ攻撃で、
---   真ん中の高さをそろえ、通常攻撃の下端を下の余白に付ける。上の段は通常攻撃の上に、右端を右の余白に付けて右からガードと奥義。
+--   真ん中の高さをそろえ、通常攻撃の下端を下の余白に付ける。上の段は、ガードが通常攻撃のすぐ上、奥義がジャンプのすぐ上。
 --   標準のジャンプボタンは実際にこの範囲（jump）へ動かす（HyojunJump）。戦闘の画面のほかの部品の倍率は変えない
 -- - 秘計の枚は、左上へ移した撃破数（HUD）の下に、枚の順に横に並べる。タブレット（SmallScreen.isTablet）では、名前と「済」を
 --   残して余白と幅を詰めた小さい枚（Config.luau の TouchControls 節の TabletHikeiWidth x TabletHikeiHeight。実際の画面の
@@ -885,10 +887,14 @@ function TouchLayout.compute(
 		)
 		return attack, charge
 	end
-	-- 上の段。右端を rowRight、下端を rowBottom にして、右にガード、その左に奥義を置く
-	local function upperRow(rowRight: number, rowBottom: number): (Rect, Rect)
-		local guard = rect(rowRight - p.GuardSize, rowBottom - p.GuardSize, p.GuardSize, p.GuardSize)
-		local ougi = rect(guard.x - botanGap - p.OugiSize, rowBottom - p.OugiSize, p.OugiSize, p.OugiSize)
+	-- 上の段。ガードは通常攻撃のすぐ上に置く（ガードを押したまま、別の指でチャージ攻撃へ届く。#144 の PM判断 2026-11-12）。
+	-- migi なら、ガードの横の中心を通常攻撃にそろえ、奥義を右の余白に付けて置く（ジャンプボタンの上。ガードからチャージ攻撃への
+	-- 指の道から離す）。そうでなければ、ガードの右端を通常攻撃の右端にそろえ、奥義をその左に置く
+	local function upperRow(attack: Rect, migi: boolean): (Rect, Rect)
+		local guardX = if migi then attack.x + (p.AttackSize - p.GuardSize) / 2 else rightOf(attack) - p.GuardSize
+		local guard = rect(guardX, attack.y - botanGap - p.GuardSize, p.GuardSize, p.GuardSize)
+		local ougiX = if migi then width - p.Margin - p.OugiSize else guard.x - botanGap - p.OugiSize
+		local ougi = rect(ougiX, bottomOf(guard) - p.OugiSize, p.OugiSize, p.OugiSize)
 		return guard, ougi
 	end
 
@@ -896,9 +902,10 @@ function TouchLayout.compute(
 	local lowest = height - p.Margin - p.AttackSize
 	-- タブレットは通常攻撃の下端を下の余白に付ける（詰めたジャンプボタンの上端にはそろえない）
 	local attack, charge = lowerRow(if tabletOnly then lowest else math.min(jump.y, lowest))
-	local guard, ougi = upperRow(width - p.Margin, attack.y - botanGap)
+	local guard, ougi = upperRow(attack, true)
 	if not tabletOnly and not (fits(guard) and fits(ougi)) then
-		-- ジャンプボタンの上に入らないときは、通常攻撃の上に置く。上の段の横の範囲で一番下にある部品の下に入るまで、下の段を下げる
+		-- 奥義がジャンプボタンの上に入らないときは、上の段を通常攻撃の上に右端をそろえて置く（ガードが右、奥義が左。前と同じ）。
+		-- 上の段の横の範囲で一番下にある部品の下に入るまで、下の段を下げる
 		local rowRight = jump.x - gap
 		local rowLeft = rowRight - p.GuardSize - gap - p.OugiSize
 		local above = 0
@@ -909,7 +916,7 @@ function TouchLayout.compute(
 		end
 		local rowHeight = math.max(p.GuardSize, p.OugiSize)
 		attack, charge = lowerRow(math.min(math.max(attack.y, above + gap + rowHeight + gap), lowest))
-		guard, ougi = upperRow(rowRight, attack.y - gap)
+		guard, ougi = upperRow(attack, false)
 	end
 
 	local hikei = hikeiOf(p)

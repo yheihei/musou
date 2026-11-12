@@ -19,7 +19,7 @@
 -- - Soguu（遭遇。#184 の PM判断（4））は見回りで拾う。個体として出ている将から、いちばん近い出撃メンバーまでの水平の距離を
 --   渡す（SoguuKyori 以内で合う。着いただけ・個体が出ただけでは拾わない。出した台詞はこのステージで1回だけなので、再接近・
 --   個体の出直し・複数人の同時の接近で重ならない）
--- - Saigo は GundanService の yosuChanged（最終離脱。倒れた本人の台詞の後に、それを受ける台詞を出す）、Tochaku は TochakuService.tochaku
+-- - Saigo は GundanService の yosuChanged（最終離脱。倒れた本人の台詞の後に、それを受ける台詞を並べる）、Tochaku は TochakuService.tochaku
 -- - どの変化にも最終離脱した上忍（TochakuService.taijoOf）を添える（zaisen と taijo の判断。#184）
 -- - 目標の指示（#184 の PM判断 2026-11-11。MokuhyoService）には、開始の行を送り終えた後に、その段階が済んだことを知らせる
 --   （sunda。窓口で台詞を止めている間も知らせる）。目標ごとの先に済ませる段階がそろうまで待たせるのは
@@ -28,6 +28,10 @@
 --   その時に確定する）、送るのは MokuhyoService に任せる（tochaku。開始の会話の途中なら、開始の行を送り終えるまで待たせて
 --   1度だけ送り、その後に着いた将への目標を送る。PM判断 2026-11-12 の続き）。窓口で台詞を止めている間に着いたら、行は
 --   選ばずに到着だけ知らせる
+-- - 最終離脱の台詞（倒れた本人の言葉と、それを受ける Saigo の行。アウンは B12 とハヤテの B28）も、確定した時に選んで
+--   出したことにし、送るのは MokuhyoService に任せる（ridatsu。開始の会話の途中なら、開始の行を送り終えるまで待たせて、
+--   到着の台詞と起きた順のまま送る。PM判断 2026-11-12 17:48）。退場・途中で着く将の到着・目標の破棄は待たせない。
+--   一時退避の台詞は今までどおりその場で送る
 -- - Sekkin・Oshi・Nokori・Heiryoku は、CheckInterval 秒ごとに戦場を見回って拾う
 --   - Sekkin は、まだ出していない接近の台詞があるときだけ、拠点ごとに、相手の軍の部隊（潜んでいる伏兵部隊を除く）が
 --     中心から SekkinRange 以内にいれば拾う
@@ -264,15 +268,15 @@ local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 	end
 end
 
--- 将 id が着いた時の到着の台詞（Tochaku の行）を選び、出したことにして返す（played を書き換える。送るのは
--- MokuhyoService.tochaku）。分岐（zaisen・taijo）は今の最終離脱で決め、後で選び直さない。戦闘のフェーズの外・窓口で
--- 止めている間・合う行が無いときは空
-local function tochakuNoGyo(id: string): { Mokuhyo.TochakuGyo }
+-- 変化 henka（将の到着 Tochaku か、上忍の最終離脱 Saigo）に合う行を選び、出したことにして返す（played を書き換える。
+-- 送るのは MokuhyoService の tochaku・ridatsu）。分岐（zaisen・taijo）は今の最終離脱で決め、後で選び直さない。戦闘の
+-- フェーズの外・窓口で止めている間・合う行が無いときは空
+local function erabuGyo(henka: SenkyoSerifu.Henka): { Mokuhyo.TochakuGyo }
 	local gyo: { Mokuhyo.TochakuGyo } = {}
 	if not active or not enabled or StageService.getPhase() ~= "Battle" then
 		return gyo
 	end
-	local henka: SenkyoSerifu.Henka = { kikkake = "Tochaku", jonin = id, taijo = TochakuService.taijoOf() }
+	henka.taijo = TochakuService.taijoOf()
 	local picked = SenkyoSerifu.pick(entries, henka, played, sortiedCharacters(StageService.getMembers()))
 	if #picked == 0 then
 		log(`{describe(henka)} に合う台詞は無かった`)
@@ -299,7 +303,7 @@ end
 local function kaishiWoNagasu(ban: number, plan: { KaishiKaiwa.Line })
 	local hajime = os.clock()
 	for _, line in plan do
-		local machi = KaishiKaiwa.okuruOf(line.at) - (os.clock() - hajime)
+		local machi = KaishiKaiwa.okuruOf(line.at, line.machi) - (os.clock() - hajime)
 		if machi > 0 then
 			task.wait(machi)
 		end
@@ -324,7 +328,7 @@ local function kaishiWoNagasu(ban: number, plan: { KaishiKaiwa.Line })
 		end
 	end
 	-- 開始の会話と出撃しているキャラクターの行の段階が済んだ（#184。台詞を止めていても、行を出せなくても済んだことにする）。
-	-- 開始の会話の途中で着いた将の到着の台詞と目標も、ここで送る
+	-- 開始の会話の途中で着いた将の到着の台詞と目標、途中で最終離脱した上忍の台詞も、ここで起きた順に送る
 	if ban == kaishiBan and active then
 		MokuhyoService.sunda("Kaishi")
 	end
@@ -499,16 +503,33 @@ function SenkyoSerifuService.yosuChanged(joninId: string, mae: GundanNotice.Yosu
 	local line = TaihiSerifu.erabu(taihi, joninId, mae, ima, function(n: number): number
 		return taihiRandom:NextInteger(1, n)
 	end)
-	if line and SerifuService.play(joninId, line.hyojo, line.id, StageService.getMembers()) then
-		log(`上忍 {joninId} の {mae} から {ima} への移りで、台詞 {line.id} を出した`)
-		table.insert(taihiKiroku, { at = os.clock(), jonin = joninId, mae = mae, ima = ima, id = line.id })
+	local function kiroku(id: string)
+		table.insert(taihiKiroku, { at = os.clock(), jonin = joninId, mae = mae, ima = ima, id = id })
 		while #taihiKiroku > TAIHI_KIROKU_MAX do
 			table.remove(taihiKiroku, 1)
 		end
 	end
-	if saigo then
-		handle({ kikkake = "Saigo", jonin = joninId })
+	if not saigo then
+		if line and SerifuService.play(joninId, line.hyojo, line.id, StageService.getMembers()) then
+			log(`上忍 {joninId} の {mae} から {ima} への移りで、台詞 {line.id} を出した`)
+			kiroku(line.id)
+		end
+		return
 	end
+	-- 最終離脱。本人の言葉とそれを受ける行を今選び、送るのは MokuhyoService に任せる（開始の会話の途中なら、開始の行を
+	-- 送り終えるまで待たせる。#184 の PM判断 2026-11-12 17:48）
+	local gyo: { Mokuhyo.TochakuGyo } = {}
+	if line then
+		table.insert(gyo, { id = line.id, speaker = joninId, hyojo = line.hyojo })
+		log(
+			`上忍 {joninId} の {mae} から {ima} への移りで、台詞 {line.id} を選んだ（送るのは MokuhyoService）`
+		)
+		kiroku(line.id)
+	end
+	for _, ukeru in erabuGyo({ kikkake = "Saigo", jonin = joninId }) do
+		table.insert(gyo, ukeru)
+	end
+	MokuhyoService.ridatsu(joninId, gyo)
 end
 
 -- 上忍 joninId の敵将の軍団の最終撃破が確定した（GundanService の notifyChanges。様子は mae から ima へ。kekka は
@@ -671,7 +692,7 @@ local function registerDebugCommands()
 		"開始の会話（#87）の様子を JSON で返す。今の出撃の型 kata（Scene か Sento）、窓口の上書き uwagaki（無ければ出ない）、"
 			.. "全体の既定 kitei とステージごとの既定 stageKitei、"
 			.. "戦闘画面で流すシーン scene、Sento の計画 keikaku（台詞 ID@画面に出る秒）と、戦闘のフェーズでサーバーが送った開始の行 "
-			.. "nagashita（台詞 ID@送った秒。Sento の2本目からは出る秒より Kaishi 節の SentoSakiokuri 秒早い）、戦闘の開始からの秒 keika、"
+			.. "nagashita（台詞 ID@送った秒。Sento の2本目からは出る秒より Kaishi 節の SentoSakiokuri 秒早い。台本の待ちの後の行は出る秒）、戦闘の開始からの秒 keika、"
 			.. "出撃メンバーの体力が最初に減った秒 hidame（どれも戦闘の開始からの秒。次の戦闘のフェーズまで残す）",
 		function()
 			local hajime = kaishiHajime
@@ -772,7 +793,7 @@ function SenkyoSerifuService.start()
 	TochakuService.tochaku:Connect(function(id: string)
 		-- 到着の分岐の行とハヤテの共通の行は、今の分岐で選んで渡す（#184。開始の段階がまだなら、行も着いた将への目標も
 		-- 開始の行を送り終えるまで待たせる）
-		MokuhyoService.tochaku(id, tochakuNoGyo(id))
+		MokuhyoService.tochaku(id, erabuGyo({ kikkake = "Tochaku", jonin = id }))
 	end)
 	JoninService.kotaiChanged:Connect(function(id: string, present: boolean)
 		if present then

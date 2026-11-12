@@ -225,7 +225,7 @@ test(
 )
 
 test(
-	"門前→アウン最終離脱→討ち取り→アトザ到着の 8 本は 1 本も落ちず、最終離脱と討ち取りを先に出す（#184）",
+	"門前→アウン最終離脱→討ち取り→アトザ到着の 8 本は 1 本も落ちず、最終離脱と討ち取りは先に待っている台本の行を追い越さない（#184）",
 	function()
 		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<{ speaker: string, id: string }>
 		local generation = (TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1B41"))) :: number
@@ -246,10 +246,12 @@ test(
 			local _, removed = TaihiSerifu.ireru(queue, gyo(line[1], line[2]))
 			expect(removed).toBe(0)
 		end
+		-- 届いた順のまま。アウンの門前の言葉（B42）の後に、アウンの最終離脱（B12）が出る（前は B12 と討ち取りが B42 を
+		-- 追い越し、離脱を告げた後にアウンが話していた。#184 の PM判断 2026-11-12 17:48）
 		expect(idsOf(queue.items)).toEqual({
+			"Iga1B42",
 			"Iga1B12",
 			"Uchitori",
-			"Iga1B42",
 			"Iga1B28",
 			"Iga1B33",
 			"Iga1B34",
@@ -363,5 +365,78 @@ test(
 		-- 同時の3本の一時退避は、1本を BattleTime 秒ずつ出す間に、3本目が期限を過ぎる（短い順番待ちの決まり）
 		expect(TaihiSerifu.kigenGire("TaihiIga1", 0, Config.Serifu.BattleTime)).toBe(false)
 		expect(TaihiSerifu.kigenGire("TaihiFuma1", 0, Config.Serifu.BattleTime * 2)).toBe(true)
+	end
+)
+
+test(
+	"最終離脱と討ち取りは、待っている物語の行と目標の指示を追い越さず、その後ろの一般の台詞より前へ入る（#184 の PM判断 2026-11-12 17:48）",
+	function()
+		type Gyo = { speaker: string, id: string }
+		-- アトザの到着の行と目標が待っている所へ、アウンの最終離脱が届く
+		local items: { Gyo } = {
+			gyo("Atoza", "Iga1B31"),
+			gyo("Atoza", "Iga1B32"),
+			gyo("Hayate", "Iga1B35"),
+			gyo("Atoza", "MokuhyoAtoza"),
+		}
+		expect(TaihiSerifu.ichi(items, gyo("Aun", "Iga1B12"))).toBe(nil)
+		expect(TaihiSerifu.ichi(items, gyo("Jin", "Uchitori"))).toBe(nil)
+		-- 後ろに一般の台詞（一時退避・試験用の行）が待っていれば、その前へ入る
+		table.insert(items, gyo("Karma", "TaihiKarma1"))
+		table.insert(items, gyo("Hayate", "ShikenTsujo"))
+		expect(TaihiSerifu.ichi(items, gyo("Aun", "Iga1B12"))).toBe(5)
+		expect(TaihiSerifu.ichi(items, gyo("Jin", "Uchitori"))).toBe(5)
+		-- 開始の会話のシーンの行も追い越さない
+		local kaishi: { Gyo } = { gyo("Hayate", "Iga1Start.S11"), gyo("Aun", "MokuhyoAun") }
+		expect(TaihiSerifu.ichi(kaishi, gyo("Karma", "Iga1B13"))).toBe(nil)
+		-- 一般の台詞だけが待っているときは、今までどおり先頭へ
+		local ippan: { Gyo } = { gyo("Hayate", "ShikenTsujo"), gyo("Karma", "TaihiKarma1") }
+		expect(TaihiSerifu.ichi(ippan, gyo("Aun", "Iga1B12"))).toBe(1)
+		-- 一般の台詞の後ろに物語の行が待っていれば、その物語の行の後ろ
+		table.insert(ippan, gyo("Hayate", "Iga1B41"))
+		expect(TaihiSerifu.ichi(ippan, gyo("Aun", "Iga1B12"))).toBe(nil)
+		-- 最終離脱と討ち取りでない台詞は末尾のまま
+		expect(TaihiSerifu.ichi(items, gyo("Hayate", "Iga1B28"))).toBe(nil)
+		-- 討ち取りだけは、最終離脱を受ける行（ハヤテの B28）を今までどおり追い越す。B12 を出している間に B28 が待っていれば
+		-- 先頭へ入り、B12 → 討ち取り → B28（#125 の PM判断 11/05 22:59 の順のまま）
+		expect(TaihiSerifu.ichi({ gyo("Hayate", "Iga1B28") }, gyo("Jin", "Uchitori"))).toBe(1)
+		-- B12 も待っていれば、その後ろ・B28 の前
+		local ukeru: { Gyo } = {
+			gyo("Atoza", "Iga1B31"),
+			gyo("Atoza", "MokuhyoAtoza"),
+			gyo("Aun", "Iga1B12"),
+			gyo("Hayate", "Iga1B28"),
+		}
+		expect(TaihiSerifu.ichi(ukeru, gyo("Jin", "Uchitori"))).toBe(4)
+		-- 別の上忍の最終離脱は、受ける行も追い越さない（まとめて届いても起きた順のまま）
+		expect(TaihiSerifu.ichi(ukeru, gyo("Karma", "Iga1B13"))).toBe(nil)
+	end
+)
+
+test(
+	"順番待ちがいっぱいでも物語の行を押し出さず、いっぱいのときに届いた物語の行も入れる（#184 の PM判断 2026-11-12 17:48）",
+	function()
+		type Gyo = { speaker: string, id: string }
+		local queue = Serifu.newBattleQueue() :: Serifu.BattleQueue<Gyo>
+		-- 一般の台詞 1 本と物語の行 2 本で上限 3
+		TaihiSerifu.ireru(queue, gyo("Hayate", "ShikenTsujo"), 3)
+		TaihiSerifu.ireru(queue, gyo("Hayate", "Iga1Start.S11"), 3)
+		TaihiSerifu.ireru(queue, gyo("Aun", "Iga1B25"), 3)
+		-- 物語の行が届くと、一般の台詞を外して入れる
+		local _, removed = TaihiSerifu.ireru(queue, gyo("Atoza", "Iga1B31"), 3)
+		expect(removed).toBe(1)
+		expect(idsOf(queue.items)).toEqual({ "Iga1Start.S11", "Iga1B25", "Iga1B31" })
+		-- 全部が物語の行なら、物語の行と目標は上限を超えて末尾へ入れ、一般の台詞は入れない
+		local _, koeta = TaihiSerifu.ireru(queue, gyo("Atoza", "Iga1B32"), 3)
+		expect(koeta).toBe(0)
+		TaihiSerifu.ireru(queue, gyo("Atoza", "MokuhyoAtoza"), 3)
+		local started, ippan = TaihiSerifu.ireru(queue, gyo("Hayate", "ShikenTsujo"), 3)
+		expect(started).toBe(nil)
+		expect(ippan).toBe(1)
+		expect(idsOf(queue.items)).toEqual({ "Iga1Start.S11", "Iga1B25", "Iga1B31", "Iga1B32", "MokuhyoAtoza" })
+		-- 整理（seiri）だけを呼んでも、物語の行は外さない
+		local full: { Gyo } = { gyo("Hayate", "Iga1B41"), gyo("Aun", "Iga1B42"), gyo("Hayate", "Iga1B28") }
+		expect(TaihiSerifu.seiri(full, gyo("Hayate", "ShikenTsujo"), 3)).toBe(0)
+		expect(#full).toBe(3)
 	end
 )

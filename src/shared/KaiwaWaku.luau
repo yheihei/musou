@@ -18,6 +18,14 @@
 --   top を維持」）。本文の文字は小さくしない
 -- - 枠の高さは文の行数で決める（takasaOf。少なくとも GyoMin 行ぶん）。画面の高さの TakasaWariai 倍を超える長い文は、呼ぶ側が
 --   文字を MojiMin まで小さくして収め、それでも超えるなら枠を伸ばす（文字を読めない大きさまで縮めない）
+-- - スマホの小さい画面のタッチの配置（Input の sumaho）は、右上へ小さく置く（sumahoOf。#125・#126 の PM判断 2026-11-12 17:21。本人
+--   「右上のセリフや状況領域が大きすぎて視認性が悪い」。画像の位置関係は 2048×945 で x 1356〜2022・y 8〜214）。
+--   置き場所は、上部の戦況の帯の右・ミニマップの上で、上端は Roblox のトップバーの空きの中（basho が Ue）。幅は帯の右から
+--   ミニマップの右端まで。高さは名前の行と本文 SumahoGyo 行で固定し、下へ伸ばさない（gyoMax。収まらない文は呼ぶ側が
+--   KaiwaBunkatsu で分けて順に出す）。本文の文字は MojiMin のまま、余白を SumahoYohaku に詰め、顔は本文の1行に SumahoMojiRetsu
+--   文字を残して SumahoKaoMin 以上で置けるときだけ出す（kaoNashi）。右上のスキップのボタンを出している間（勝利の会話）と、
+--   トップバーの空きが足りない・固定札が右上にある画面は、同じ小さい枠を戦況の帯の下・ミニマップとスキップの左へ右寄せで置く
+--   （basho が Yoko）。それも SumahoHabaMin に足りなければ今までの置き方。PC・タブレット・スマホにゲームパッドの配置は変えない
 -- - 値は Config.luau の KaiwaWaku 節（比較を始める仮の値。実機で読んで詰める）
 
 local Config = require("./Config")
@@ -46,7 +54,17 @@ export type Input = {
 	migiue: Rect?,
 	-- 画面の端の余白
 	hashi: number,
+	-- スマホの小さい画面のタッチの配置か（右上へ小さく置く。省くと今までの置き方）
+	sumaho: boolean?,
+	-- Roblox のトップバーの空き（安全な範囲の座標。height は安全な範囲より上の高さ、left と right は使ってよい横の範囲）
+	topbar: { height: number, left: number, right: number }?,
+	-- 右上に置くときに掛けられない、ほかの部品（中にいる拠点の固定札）
+	yokeru: { Rect }?,
 }
+
+-- 枠の置き場所の名前。Moto は今までの置き方（戦況の帯の下・ミニマップの左）、Ue はスマホの右上（ミニマップの上）、
+-- Yoko はスマホの小さい枠を戦況の帯の下へ右寄せで置いた形
+export type Basho = "Moto" | "Ue" | "Yoko"
 
 export type Waku = {
 	-- 枠の左上と幅
@@ -69,6 +87,12 @@ export type Waku = {
 	takasaMax: number,
 	-- 左上の部品の下へ回したか
 	shita: boolean,
+	-- 置き場所の名前（省くと Moto）
+	basho: Basho?,
+	-- 本文の行数の上限（スマホの小さい枠。枠を下へ伸ばさず、収まらない文は分けて出す）。nil なら文に合わせて枠を伸ばす
+	gyoMax: number?,
+	-- 顔を出さないか（スマホの小さい枠で、顔を置く幅が無い）
+	kaoNashi: boolean?,
 }
 
 local function bottomOf(r: Rect): number
@@ -79,9 +103,100 @@ local function rightOf(r: Rect): number
 	return r.x + r.width
 end
 
+local function kasanaru(a: Rect, b: Rect, aida: number): boolean
+	return a.x < rightOf(b) + aida and b.x < rightOf(a) + aida and a.y < bottomOf(b) + aida and b.y < bottomOf(a) + aida
+end
+
+-- スマホの小さい枠（置き場所 x・y・幅 width）の文字・余白・顔
+local function sumahoWakuOf(
+	input: Input,
+	p: Config.KaiwaWakuSection,
+	x: number,
+	y: number,
+	width: number,
+	basho: Basho
+): Waku
+	local moji = math.clamp(math.round(input.height * p.MojiWariai), p.MojiMin, p.MojiMax)
+	local yohaku = p.SumahoYohaku
+	local yohakuShita = math.round(yohaku * p.YohakuShitaBai)
+	local namaeTakasa = math.round(moji * p.NamaeTakasa)
+	-- 顔は、本文の1行に SumahoMojiRetsu 文字を残して置けるときだけ（枠の中の高さと、今までの顔の大きさまで）
+	local naka = namaeTakasa + p.NamaeAida + math.ceil(moji * p.GyoTakasa) * p.SumahoGyo
+	local kao = math.min(math.floor(width - yohaku * 3 - moji * p.SumahoMojiRetsu), naka, math.round(moji * p.KaoBai))
+	local kaoNashi = kao < p.SumahoKaoMin
+	return {
+		x = x,
+		y = y,
+		width = width,
+		moji = moji,
+		namae = moji,
+		mojiMin = p.MojiMin,
+		namaeTakasa = namaeTakasa,
+		namaeOri = false,
+		kao = if kaoNashi then 0 else kao,
+		yohaku = yohaku,
+		yohakuShita = yohakuShita,
+		takasaMax = input.height * p.TakasaWariai,
+		shita = false,
+		basho = basho,
+		gyoMax = p.SumahoGyo,
+		kaoNashi = kaoNashi,
+	}
+end
+
+-- スマホの小さい画面のタッチの配置の枠。右上（Ue）に置けなければ戦況の帯の下へ右寄せ（Yoko）、それも置けなければ nil
+local function sumahoOf(input: Input, p: Config.KaiwaWakuSection): Waku?
+	local habaMax = math.max(input.width * p.SumahoHabaWariai, p.SumahoHabaMin)
+	local bar = input.topbar
+	-- 右上。スキップのボタンを出している間は、同じ場所なので置かない
+	if bar and not input.migiue then
+		local y = p.SumahoUe - bar.height
+		local right = math.min(rightOf(input.minimap), input.width - input.hashi, bar.right)
+		local left = math.max(rightOf(input.jokyo) + p.Aida, bar.left, right - habaMax)
+		local waku = sumahoWakuOf(input, p, left, y, right - left, "Ue")
+		local takasa = KaiwaWaku.takasaOf(waku, 0, waku.moji, false, p)
+		local rect = { x = left, y = y, width = right - left, height = takasa }
+		local ok = right - left >= p.SumahoHabaMin and y + takasa <= input.minimap.y - p.Aida
+		if ok and input.yokeru then
+			for _, buhin in input.yokeru do
+				if kasanaru(rect, buhin, 0) then
+					ok = false
+					break
+				end
+			end
+		end
+		if ok then
+			return waku
+		end
+	end
+	-- 戦況の帯の下。ミニマップとスキップのボタンの左へ右寄せで、左上の撃破数と秘計の枚に掛けない
+	local y = math.max(bottomOf(input.jokyo) + p.Aida, p.Aida)
+	local right = input.minimap.x - p.Aida
+	local migiue = input.migiue
+	if migiue then
+		right = math.min(right, migiue.x - p.Aida)
+	end
+	local left = input.hashi
+	local hidariue = input.hidariue
+	if hidariue and bottomOf(hidariue) + p.Aida > y then
+		left = math.max(left, rightOf(hidariue) + p.Aida)
+	end
+	left = math.max(left, right - habaMax)
+	if right - left < p.SumahoHabaMin then
+		return nil
+	end
+	return sumahoWakuOf(input, p, left, y, right - left, "Yoko")
+end
+
 -- 枠の置き場所と文字と顔の大きさ
 function KaiwaWaku.kihonOf(input: Input, params: Config.KaiwaWakuSection?): Waku
 	local p = params or Config.KaiwaWaku
+	if input.sumaho then
+		local waku = sumahoOf(input, p)
+		if waku then
+			return waku
+		end
+	end
 	local y = math.max(bottomOf(input.jokyo) + p.Aida, p.Aida)
 	local x = input.hashi
 	local migi = input.minimap.x - p.Aida
@@ -129,13 +244,13 @@ end
 
 -- 本文の幅。顔のある話者は顔の右、無い話者は枠の左から
 function KaiwaWaku.honbunHabaOf(waku: Waku, kaoAri: boolean): number
-	local hidari = if kaoAri then waku.yohaku * 2 + waku.kao else waku.yohaku
+	local hidari = KaiwaWaku.honbunHidariOf(waku, kaoAri)
 	return math.max(waku.width - hidari - waku.yohaku, 0)
 end
 
 -- 本文の左端（枠の中の x）
 function KaiwaWaku.honbunHidariOf(waku: Waku, kaoAri: boolean): number
-	return if kaoAri then waku.yohaku * 2 + waku.kao else waku.yohaku
+	return if kaoAri and not waku.kaoNashi then waku.yohaku * 2 + waku.kao else waku.yohaku
 end
 
 -- 名前の行の高さ
@@ -184,12 +299,21 @@ function KaiwaWaku.takasaOf(
 	params: Config.KaiwaWakuSection?
 ): number
 	local p = params or Config.KaiwaWaku
-	local gyo = math.max(honbun, math.ceil(moji * p.GyoTakasa) * p.GyoMin)
+	local gyoTakasa = math.ceil(moji * p.GyoTakasa)
+	-- 行数の上限のある枠（スマホの小さい枠）は、文によらず上限の行数ぶんの高さ
+	local gyo = if waku.gyoMax then gyoTakasa * waku.gyoMax else math.max(honbun, gyoTakasa * p.GyoMin)
 	local naka = KaiwaWaku.namaeTakasaOf(waku) + p.NamaeAida + gyo
-	if kaoAri then
+	if kaoAri and not waku.kaoNashi then
 		naka = math.max(naka, waku.kao)
 	end
 	return math.ceil(naka + waku.yohaku + waku.yohakuShita)
+end
+
+-- 行数の上限のある枠（スマホの小さい枠）の本文の欄の高さ（文字の大きさ moji）。上限が無ければ nil
+function KaiwaWaku.honbunTakasaOf(waku: Waku, moji: number, params: Config.KaiwaWakuSection?): number?
+	local p = params or Config.KaiwaWaku
+	local gyoMax = waku.gyoMax
+	return if gyoMax then math.ceil(moji * p.GyoTakasa) * gyoMax else nil
 end
 
 -- 枠 waku を高さ takasa で出したときの範囲

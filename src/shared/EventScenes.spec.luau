@@ -1,4 +1,5 @@
 --!strict
+local Config = require("./Config")
 local EventScenes = require("./EventScenes")
 local Haichi = require("./Haichi")
 local Serifu = require("./Serifu")
@@ -189,9 +190,13 @@ test("伊賀1のイベントシーンの台詞は、本人の台本の同じ ID 
 			end
 		end
 	end
-	-- 開始の S07〜S10 は戦闘の画面で出す（SenkyoSerifu.spec が同じ台本の行と照合する）。開始 9・勝利 4・敗北 3
-	-- （本人の確定原稿への差し替え。#184 の PM判断 2026-11-11。開始に S12・S13 を足し、勝利の差し込み E04〜E07 を外した）
-	expect(count).toBe(16)
+	-- 開始 6・勝利 5・敗北 3（本人の原稿の短縮版への差し替え。#184 の PM判断 2026-11-12 17:51。開始の S03・S12・S13 と
+	-- 出撃したキャラクターの S07〜S10 を外し、勝利の E02 を E02 と E09 に分けた）
+	expect(count).toBe(14)
+	-- 台本の表にも、外した行は残っていない
+	for _, id in { "S03", "S12", "S13", "S07", "S08", "S09", "S10" } do
+		expect(rows[id]).toBe(nil)
+	end
 end)
 
 local function serifuIdsOf(scene: EventScenes.EventScene, joken: EventScenes.Joken?): { string }
@@ -219,20 +224,38 @@ test("差し込みは、そのキャラクターが出撃しているときだ�
 	expect(serifuIdsOf(scene, { sortied = {}, taijo = {} })).toEqual({ "A01", "A04" })
 	expect(serifuIdsOf(scene, { sortied = { Jin = true }, taijo = {} })).toEqual({ "A01", "A02", "A04" })
 	expect(serifuIdsOf(scene, { sortied = { KanaOni = true }, taijo = {} })).toEqual({ "A01", "A03", "A04" })
-	-- 伊賀1の勝利の会話は、誰が出撃していても同じ4行（操作キャラクターの差し込みは無い）
+	-- 伊賀1の勝利の会話は、誰が出撃していても同じ5行（操作キャラクターの差し込みは無い）
 	local victory = EventScenes.get("Iga1Victory") :: EventScenes.EventScene
 	local zenin = { sortied = { Jin = true, Torika = true, Sekishusai = true, KanaOni = true }, taijo = {} }
-	expect(serifuIdsOf(victory, zenin)).toEqual({ "E01", "E02", "E03", "E08" })
-	expect(serifuIdsOf(victory, { sortied = {}, taijo = {} })).toEqual({ "E01", "E02", "E03", "E08" })
+	expect(serifuIdsOf(victory, zenin)).toEqual({ "E01", "E02", "E09", "E03", "E08" })
+	expect(serifuIdsOf(victory, { sortied = {}, taijo = {} })).toEqual({ "E01", "E02", "E09", "E03", "E08" })
 end)
 
 test(
-	"開始のシーンはハヤテの S11 で終わり、出撃したキャラクターの S07〜S10 を中で流さない（#184 の PM判断（3））",
+	"開始のシーンは誰が出撃していても同じ6行で、ハヤテの S11 で終わる（#184 の PM判断 2026-11-12 17:51）",
 	function()
 		local start = EventScenes.get("Iga1Start") :: EventScenes.EventScene
 		local zenin = { sortied = { Jin = true, Torika = true, Sekishusai = true, KanaOni = true }, taijo = {} }
 		local ids = serifuIdsOf(start, zenin)
-		expect(ids).toEqual({ "S01", "S02", "S03", "S12", "S13", "S04", "S05", "S06", "S11" })
+		expect(ids).toEqual({ "S01", "S02", "S04", "S05", "S06", "S11" })
+		for _, id in { "Jin", "Torika", "Sekishusai", "KanaOni" } do
+			expect(serifuIdsOf(start, { sortied = { [id] = true }, taijo = {} })).toEqual(ids)
+		end
+		-- 条件を省いても（スキップの集計や長さの計算）、最終離脱が何であっても同じ
+		expect(serifuIdsOf(start)).toEqual(ids)
+		expect(serifuIdsOf(start, { sortied = {}, taijo = { Aun = true, Karma = true } })).toEqual(ids)
+		-- S04 の直後（S05 の前）に、Config の秒数の待ちが1つだけあり、Sento でも空ける印が付いている
+		local machi = {}
+		local mae: string? = nil
+		for _, step in EventScenes.stepsOf(start, zenin) do
+			if step.kind == "Serifu" then
+				mae = step.id
+			elseif step.kind == "Wait" then
+				table.insert(machi, { mae = mae, time = step.time, sento = step.sento })
+			end
+		end
+		expect(machi).toEqual({ { mae = "S04", time = Config.Kaishi.Iga1ShingunMachi, sento = true } })
+		expect(Config.Kaishi.Iga1ShingunMachi).toBe(2)
 		-- 誰が出撃していても同じ台本で、長さも変わらない
 		expect(serifuIdsOf(start, { sortied = {}, taijo = {} })).toEqual(ids)
 		expect(EventScenes.durationOf(start, zenin)).toBe(EventScenes.durationOf(start))
@@ -252,7 +275,8 @@ test("流さない手順は長さに数えず、役者も増やさない（#184�
 	local atoza = { sortied = {}, taijo = { Aun = true } }
 	local aunTime = EventScenes.durationOf(defeat, aun)
 	local atozaTime = EventScenes.durationOf(defeat, atoza)
-	expect(aunTime > atozaTime).toBe(true)
+	-- 流す行の文の長さの分だけ違う（L03 は短縮版の原稿で長くなり、L02 より長い）
+	expect(atozaTime > aunTime).toBe(true)
 	expect(EventScenes.yakushaOf(defeat, aun)).toEqual({ "Hayate", "Aun" })
 	expect(EventScenes.yakushaOf(defeat, atoza)).toEqual({ "Hayate", "Atoza" })
 	-- 条件を省くと差し込みと taijo の手順は流さない
@@ -285,7 +309,7 @@ test(
 		expect(EventScenes.yakushaOf(scene, { sortied = { Jin = true }, taijo = {} })).toEqual({})
 		expect(EventScenes.shotsOf(scene)).toEqual({})
 		-- 冒頭はアトザのやられ・退却の一言で、1 回だけ
-		expect(serifuIdsOf(scene)).toEqual({ "E01", "E02", "E03", "E08" })
+		expect(serifuIdsOf(scene)).toEqual({ "E01", "E02", "E09", "E03", "E08" })
 		local warui: EventScenes.EventScene = {
 			id = "Warui",
 			senjo = true,

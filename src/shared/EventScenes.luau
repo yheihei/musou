@@ -14,7 +14,7 @@
 -- | Exit | 役者を下げる | 0 |
 -- | Move | 役者を、立ち位置から見て右へ x・前へ z スタッドの位置へ time 秒で歩かせる | 0 |
 -- | Serifu | 会話窓に話者（speaker）・表情（hyojo）・文（text）を出す | 文を送るまで（Serifu.lineTime） |
--- | Wait | 待つ | time |
+-- | Wait | 待つ。sento を true にすると、戦闘の画面で流す開始の会話（KaishiKaiwa.luau の Sento）でも同じ秒数を空ける | time |
 -- | Narukami | 鷹ナルカミを役者（yakusha）の腕に止める（dousa = Tomaru）か、太陽の方へ飛び立たせる（Tobitatsu）。#184 | 0 |
 --
 -- - 役者の名前は、NPC はキャラクター ID、出撃したプレイヤーは出撃した順に Player1〜Player4（ADR 0006 の目印の名前）
@@ -24,6 +24,7 @@
 --   流さない手順は時刻にも数えない。サーバーが Joken を決めて PlayEventScene に添え、全クライアントが同じ順で進める
 -- - shotBasho・yakushaBasho は、目印がまだ無いショットと役者を、指定の拠点のそばに出す（目印があれば目印が先。#184）
 
+local Config = require("./Config")
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
 
@@ -54,6 +55,9 @@ export type Step = {
 	zaisen: string?,
 	-- この上忍が最終離脱した後だけ流す
 	taijo: string?,
+	-- Wait で true なら、台本の間（ま）として、開始の会話を戦闘の画面で流すとき（Sento。KaishiKaiwa.planOf）にも空ける。
+	-- 省いた Wait はカメラや役者の動きを待つだけなので、Sento では数えない
+	sento: boolean?,
 }
 
 -- 手順を流すかを決める条件。サーバーが決めて PlayEventScene に添える
@@ -121,34 +125,15 @@ local definitions: { [string]: EventScene } = {
 			},
 			{
 				kind = "Serifu",
-				id = "S03",
-				speaker = "Karma",
-				hyojo = "Tsujo",
-				text = "…承知しました。もう止めはしません",
-			},
-			{
-				kind = "Serifu",
-				id = "S12",
-				speaker = "Karma",
-				hyojo = "Tsujo",
-				text = "このカルマ、地獄だろうとなんだろうとあなたを守りきってみせましょう",
-			},
-			{
-				kind = "Serifu",
-				id = "S13",
-				speaker = "Aun",
-				hyojo = "Ikari",
-				text = "ふん！ 子供扱いするか。見ていろ",
-			},
-			{
-				kind = "Serifu",
 				id = "S04",
 				speaker = "Aun",
 				hyojo = "Ikari",
 				text = "全軍、峠を下りろ！ 伊賀の拠点を落とし絵巻を探せ！",
 			},
 			{ kind = "Camera", shot = "Fumoto", time = 1.2 },
-			{ kind = "Wait", time = 2 },
+			-- 原稿の「(2s ウェイト)」。Sento（戦闘の画面で流す通常出撃）でも S04 を出しきってから同じ秒数を空ける
+			-- （sento。KaishiKaiwa.planOf。#184 の PM判断 2026-11-12 17:51）
+			{ kind = "Wait", time = Config.Kaishi.Iga1ShingunMachi, sento = true },
 			{ kind = "Camera", shot = "IgaHonjin" },
 			{ kind = "Appear", yakusha = "Hayate" },
 			{ kind = "Narukami", yakusha = "Hayate", dousa = "Tomaru" },
@@ -166,21 +151,21 @@ local definitions: { [string]: EventScene } = {
 				hyojo = "Ikari",
 				text = "聞け、伊賀の者ども！ 風魔の絵巻を返しやがれ！",
 			},
-			-- 出撃したキャラクターの言葉（台本の S07〜S10）は、ハヤテの最後の行 S11 の後、戦闘の画面になってから戦闘中の台詞で
-			-- 出す（#184 の PM判断（3）。SenkyoSerifu.luau の Iga1 の Kaishi。文は Serifu.luau の Iga1S07〜Iga1S10）
+			-- 前の版の S03・S12・S13 と、出撃したキャラクターの言葉（S07〜S10）は、本人の最新の原稿（#184 の PM判断
+			-- 2026-11-12 17:51）に無いので外した（ID は詰めていない）
 			{
 				kind = "Serifu",
 				id = "S11",
 				speaker = "Hayate",
 				hyojo = "Ikari",
-				text = "言いがかりだ。だが、口で止まる兵ではない。伊賀の忍よ、出撃せよ！",
+				text = "なにを血迷ったことを...言いがかりだ！ そんなものは知らん！",
 			},
 		},
 	},
 	-- 伊賀第1ステージの勝利（敵本陣の陥落かアトザの撃破。#184。台本の E 行）。決着の演出の中で、勝敗の表示の前に戦闘画面と
 	-- 通常のカメラのまま会話窓で流す（#184 の PM判断 2026-11-10 の 2。Stages.luau の kachiKaiwa と Ketchaku.luau）。
 	-- E01 がアトザのやられ・退却の一言で、冒頭に 1 回だけ出る。出撃したキャラクターの差し込み（旧 E04〜E07）は、本人の確定原稿
-	-- （#184 の PM判断 2026-11-11）に無いので外した
+	-- （#184 の PM判断 2026-11-11）に無いので外した。E02 は最新の原稿（PM判断 2026-11-12 17:51）で E02 と E09 の 2 行に分かれ、計 5 行
 	Iga1Victory = {
 		id = "Iga1Victory",
 		senjo = true,
@@ -197,7 +182,15 @@ local definitions: { [string]: EventScene } = {
 				id = "E02",
 				speaker = "Hayate",
 				hyojo = "Tsujo",
-				text = "みな、追うな。これ以上の戦は無用！ ...風魔の首領、伊賀は絵巻を奪っていない",
+				text = "みな、追うな。これ以上の戦は無用！",
+			},
+			-- 前の版の E02 の後ろ半分。最新の原稿で別の行になった（ID は足した順で、流す順は並びの順）
+			{
+				kind = "Serifu",
+				id = "E09",
+				speaker = "Hayate",
+				hyojo = "Tsujo",
+				text = "...風魔の首領、伊賀は絵巻を奪っていない",
 			},
 			{
 				kind = "Serifu",
@@ -246,7 +239,7 @@ local definitions: { [string]: EventScene } = {
 				taijo = "Aun",
 				speaker = "Atoza",
 				hyojo = "Tsujo",
-				text = "勝っても絵巻は戻らん。…帰るぞ",
+				text = "伊賀は無実だ。勝っても絵巻は戻らん。…帰るぞ",
 			},
 			{ kind = "Wait", time = 1.5 },
 		},

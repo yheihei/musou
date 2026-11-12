@@ -14,6 +14,10 @@
 --   1度だけ送って（選び直さない）、送った後に Tochaku の段階の印を付けて着いた将への目標を送る。開始の段階が済んだ後に
 --   着いたら、その場で送る。将の出現と士気（TochakuService）は遅らせない。待っている間に着いた将が最終離脱したか決着したら、
 --   保存した行を破棄する。同じ将の2回目の知らせは受け付けない
+-- - 上忍の最終離脱の台詞（倒れた本人の言葉と、それを受ける行。ridatsu で受ける）も、到着の台詞と同じ並びで開始の段階が
+--   済むまで待たせ、起きた順のまま送る（#184 の PM判断 2026-11-12 17:48。開始の会話の途中でアウンが最終離脱しても、B12 と
+--   ハヤテの B28 は開始の行の後。拠点の条件で先にアトザが着いていれば到着の行と目標の後、最終離脱で着いたなら到着の行の前）。
+--   最終離脱の判定・退場・到着は遅らせない。決着したら待っている行を破棄する
 -- - 待っている間に対象が最終離脱したら破棄し（taijo）、決着で戦闘のフェーズを離れたら残りを破棄する（kecchaku。
 --   SenkyoSerifuService の stop が呼ぶ）。破棄した目標は、後で段階がそろっても送らない
 -- - 台詞と同じ Remotes.PlaySerifu で目標の ID を送るので、クライアントでは先に
@@ -102,8 +106,9 @@ local function tochakuNoNa(jonin: string): string
 	return Mokuhyo.dankaiOf("Tochaku", jonin)
 end
 
--- 先に済ませる段階がそろった到着の台詞を、着いた順に出撃メンバーへ送る（到着の時に保存した行をそのまま。選び直さない）。
--- 送った後に Tochaku の段階の印を付けて、着いた将への目標を送る。戦闘のフェーズの外では行を送らずに印だけ付ける
+-- 先に済ませる段階がそろった到着の台詞と最終離脱の台詞を、起きた順に出撃メンバーへ送る（その時に保存した行をそのまま。
+-- 選び直さない）。到着の記録は、送った後に Tochaku の段階の印を付けて、着いた将への目標を送る。戦闘のフェーズの外では
+-- 行を送らずに印だけ付ける
 local function tochakuWoNagasu(kikkake: string)
 	for _, record in Mokuhyo.nagasu(state) do
 		local okutta = 0
@@ -115,8 +120,10 @@ local function tochakuWoNagasu(kikkake: string)
 				end
 			end
 		end
-		nokosu(tochakuNoNa(record.jonin), kikkake, "Okutta", `{okutta}/{#record.gyo}`)
-		hyokaSuru("Tochaku", record.jonin)
+		nokosu(Mokuhyo.teijiNoNa(record), kikkake, "Okutta", `{okutta}/{#record.gyo}`)
+		if record.shurui == "Tochaku" then
+			hyokaSuru("Tochaku", record.jonin)
+		end
 	end
 end
 
@@ -144,6 +151,21 @@ function MokuhyoService.tochaku(jonin: string, gyo: { Mokuhyo.TochakuGyo })
 	tochakuWoNagasu("Tochaku")
 end
 
+-- 上忍 jonin の最終離脱の台詞 gyo（倒れた本人の言葉と、それを受ける行。その時に選んだ送る順。SenkyoSerifuService が
+-- 最終離脱の確定で呼ぶ）。保存して、開始の段階が済んでいればその場で送り、まだなら待たせる（開始の会話の途中へ割り込ませず、
+-- 先に待っている到着の台詞の後ろに並べる）。行が無ければ何もしない
+function MokuhyoService.ridatsu(jonin: string, gyo: { Mokuhyo.TochakuGyo })
+	local record = Mokuhyo.hanareta(state, jonin, gyo)
+	if not record then
+		return
+	end
+	local machi = Mokuhyo.tochakuTarinai(state)
+	if #machi > 0 then
+		nokosu(Mokuhyo.teijiNoNa(record), "Ridatsu", "Machi", nil, machi)
+	end
+	tochakuWoNagasu("Ridatsu")
+end
+
 -- 将の最終離脱が確定した（TochakuService.taijo の後に呼ぶ）。最終離脱した将を Attribute に書き、その将を対象にした
 -- まだ送っていない目標を破棄する（待っていた目標を、後で段階がそろっても送らない）
 function MokuhyoService.taijo()
@@ -158,13 +180,14 @@ function MokuhyoService.taijo()
 	end
 end
 
--- 決着などで戦闘のフェーズを離れた（SenkyoSerifuService の stop が呼ぶ）。まだ送っていない目標と、待っている到着の台詞を破棄する
+-- 決着などで戦闘のフェーズを離れた（SenkyoSerifuService の stop が呼ぶ）。まだ送っていない目標と、待っている到着の台詞・
+-- 最終離脱の台詞を破棄する
 function MokuhyoService.kecchaku()
 	for _, suteta in Mokuhyo.suteru(state, hyo(), "Kecchaku") do
 		nokosu(suteta.entry.id, "Kecchaku", "Haki", "Kecchaku", nil, suteta.mae)
 	end
 	for _, record in Mokuhyo.tochakuSuteru(state, "Kecchaku") do
-		nokosu(tochakuNoNa(record.jonin), "Kecchaku", "Haki", "Kecchaku", nil, "Machi")
+		nokosu(Mokuhyo.teijiNoNa(record), "Kecchaku", "Haki", "Kecchaku", nil, "Machi")
 	end
 end
 
@@ -186,9 +209,12 @@ local function registerDebugCommands()
 			.. "tochaku は着いた将ごとの到着の台詞（将 jonin・様子 jotai（Machi は開始の段階を待っている、Okutta は送った、Haki は"
 			.. "破棄した）・足りない段階 machi・破棄した理由 riyu・到着の時に確定した分岐 bunki（上忍ごとに Zaisen か Taijo）・"
 			.. "到着の時に最終離脱していた将 taijo・保存した行の台詞 ID gyo。着いた順）、"
+			.. "teiji は開始の段階を待たせる台詞（到着 Tochaku と最終離脱 Ridatsu）を起きた順に並べたもの（種類 shurui・将 jonin・"
+			.. "様子 jotai・破棄した理由 riyu・保存した行の台詞 ID gyo。送るのはこの順）、"
 			.. "owari は最終離脱した将の Attribute、kiroku は決めた記録（今から何秒前 byo・id・その時に済んだ段階か出来事 kikkake・"
 			.. "結果 kekka・理由 riyu・足りない段階 machi・破棄する前の様子 mae。Okutta は送った、Machi は待たせた、Haki は破棄した、"
-			.. "Miokuri は見送った（riyu の SentoGai は戦闘の外、Inai は対象がいない）。id が「Tochaku:将」の行は到着の台詞で、"
+			.. "Miokuri は見送った（riyu の SentoGai は戦闘の外、Inai は対象がいない）。id が「Tochaku:将」の行は到着の台詞、"
+			.. "「Ridatsu:上忍」の行は最終離脱の台詞で、"
 			.. "Machi は待たせた、Okutta は送った（riyu は「送れた本数/保存した本数」）、Haki は破棄した、Sumi は同じ将の2回目の"
 			.. "知らせを受け付けなかった。出撃ごとに空にする）",
 		function()
@@ -242,12 +268,27 @@ local function registerDebugCommands()
 					gyo = gyo,
 				})
 			end
+			local teiji = {}
+			for _, record in state.teiji do
+				local gyo = {}
+				for _, line in record.gyo do
+					table.insert(gyo, line.id)
+				end
+				table.insert(teiji, {
+					shurui = record.shurui,
+					jonin = record.jonin,
+					jotai = record.jotai,
+					riyu = record.riyu,
+					gyo = gyo,
+				})
+			end
 			return HttpService:JSONEncode({
 				stage = stageId,
 				phase = StageService.getPhase(),
 				entries = entries,
 				sunda = sunda,
 				tochaku = tochaku,
+				teiji = teiji,
 				owari = workspace:GetAttribute(Mokuhyo.OWARI_ATTRIBUTE),
 				kiroku = list,
 			})

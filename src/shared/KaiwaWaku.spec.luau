@@ -3,6 +3,7 @@ local BattleStatus = require("./BattleStatus")
 local Characters = require("./Characters")
 local Config = require("./Config")
 local KaiwaWaku = require("./KaiwaWaku")
+local SmallScreen = require("./SmallScreen")
 local TouchLayout = require("./TouchLayout")
 local testkit = require("@testkit")
 
@@ -379,6 +380,320 @@ describe("KaiwaWaku.namaeAwaseOf", function()
 			end
 			equal(#failures, 0)
 			expect(failures).toEqual({})
+		end
+	)
+end)
+
+-- スマホの小さい画面のタッチの配置（#125・#126 の PM判断 2026-11-12 17:21。右上へ小さく置く）
+local Sumiobi = require("./Sumiobi")
+
+-- Roblox のトップバーの高さ（安全な範囲より上。今の Roblox は 58）
+local TOPBAR = 58
+-- PC 1920×1080 とタブレット 1180×820 の、今までの置き方の値（スマホの配置を足しても変わらないことを見る）
+local PC_1920 = { x = 24, y = 24, width = 1040, moji = 36, kao = 119, takasa = 142 }
+local TABLET_1180 = { x = 320, y = 84, width = 628, moji = 31, kao = 102, takasa = 122 }
+
+type Sumaho = {
+	input: KaiwaWaku.Input,
+	layout: TouchLayout.Layout,
+	-- ほかの部品の範囲（実際のピクセル）
+	buhin: { [string]: KaiwaWaku.Rect },
+}
+
+-- スマホの材料。realWidth x realHeight は安全な範囲の大きさ、bar はトップバーの高さ、sukippu は右上のスキップのボタンを出すか
+local function sumahoOf(realWidth: number, realHeight: number, bar: number, sukippu: boolean): Sumaho
+	local layout = TouchLayout.compute(realWidth, realHeight, nil, true, false)
+	local s = layout.scale
+	local screens = TouchLayout.screensOf(layout.width, layout.height, nil, s)
+	local function real(r: TouchLayout.Rect): KaiwaWaku.Rect
+		return { x = r.x * s, y = r.y * s, width = r.width * s, height = r.height * s }
+	end
+	local input = touchOf(realWidth, realHeight, true, false)
+	input.sumaho = true
+	input.topbar = { height = bar, left = 0, right = realWidth }
+	local buhin: { [string]: KaiwaWaku.Rect } = {
+		Jokyo = input.jokyo,
+		Minimap = input.minimap,
+		Gekihasu = real(screens.Gekihasu),
+		HikeiNotice = real(screens.HikeiNotice),
+		Status = real(screens.Status),
+		Attack = real(layout.attack),
+		ChargeKogeki = real(layout.chargeKogeki),
+		Guard = real(layout.guard),
+		Ougi = real(layout.ougi),
+		Jump = real(layout.jump),
+		Thumbstick = real(TouchLayout.thumbstickOf(layout.width, layout.height)),
+	}
+	for slot, mai in layout.hikei do
+		buhin[`Hikei{slot}`] = real(mai)
+	end
+	local fuda = layout.koteiFuda
+	if fuda then
+		buhin.KoteiFuda = real(fuda)
+		input.yokeru = { real(fuda) }
+	end
+	if sukippu then
+		local skip = SmallScreen.skipOf(realWidth, realHeight)
+		input.migiue = skip
+		buhin.Skip = skip
+	end
+	return { input = input, layout = layout, buhin = buhin }
+end
+
+-- スマホの小さい枠の範囲（高さは文によらない）
+local function sumahoRectOf(waku: KaiwaWaku.Waku): KaiwaWaku.Rect
+	return KaiwaWaku.rectOf(waku, KaiwaWaku.takasaOf(waku, 0, waku.moji, false))
+end
+
+-- 安全な範囲の大きさ（端末の大きさからトップバーの 58 を引いた高さ）。667×375・740×360・844×390・932×430 と、
+-- ノッチで左右が狭い 844×390（左右 47・下 21）
+local SUMAHO = { { 667, 317 }, { 740, 302 }, { 844, 332 }, { 932, 372 }, { 750, 311 } }
+
+describe("KaiwaWaku.kihonOf（スマホの右上）", function()
+	test(
+		"スマホの代表の画面で、上部の戦況の帯の右・ミニマップの上に置き、どの部品にも掛からない",
+		function()
+			local failures = {}
+			for _, size in SUMAHO do
+				local label = `{size[1]}x{size[2]}`
+				local sumaho = sumahoOf(size[1], size[2], TOPBAR, false)
+				local input = sumaho.input
+				local waku = KaiwaWaku.kihonOf(input)
+				local rect = sumahoRectOf(waku)
+				equal(waku.basho, "Ue")
+				-- 上端はトップバーの空きの中、右端はミニマップの右端、下端はミニマップの上
+				equal(rect.y, P.SumahoUe - TOPBAR)
+				near(rect.x + rect.width, input.minimap.x + input.minimap.width, 1e-6)
+				truthy(rect.x + rect.width <= size[1])
+				truthy(rect.y + rect.height <= input.minimap.y - P.Aida)
+				truthy(rect.x >= input.jokyo.x + input.jokyo.width + P.Aida - 1e-6)
+				-- 画面の右 4 割の中に収まる小さい枠
+				truthy(rect.x >= size[1] * 0.6)
+				truthy(rect.width >= P.SumahoHabaMin)
+				truthy(rect.width <= math.max(size[1] * P.SumahoHabaWariai, P.SumahoHabaMin) + 1e-6)
+				for name, buhin in sumaho.buhin do
+					if TouchLayout.overlaps(rect, buhin) then
+						table.insert(failures, `{label}: {name} に掛かる`)
+					end
+				end
+				-- 秘計の知らせと固定札を下へ寄せない（中央へ積み上げない）
+				equal(KaiwaWaku.oshiOf(rect, sumaho.buhin.HikeiNotice), 0)
+				if sumaho.buhin.KoteiFuda then
+					equal(KaiwaWaku.oshiOf(rect, sumaho.buhin.KoteiFuda), 0)
+				end
+				-- 墨帯の置き場所も、枠を出していないときと同じ
+				for _, shurui in { "Fushime", "Hikei" } :: { Sumiobi.Shurui } do
+					expect(Sumiobi.touchOkibaOf(shurui, sumaho.layout, nil, rect)).toEqual(
+						Sumiobi.touchOkibaOf(shurui, sumaho.layout, nil, nil)
+					)
+				end
+			end
+			expect(failures).toEqual({})
+		end
+	)
+
+	test(
+		"本文は下限の 20 のまま、枠の高さは名前の行と本文 2 行で固定し、顔は幅が無ければ出さない",
+		function()
+			for _, size in SUMAHO do
+				local waku = KaiwaWaku.kihonOf(sumahoOf(size[1], size[2], TOPBAR, false).input)
+				equal(waku.moji, P.MojiMin)
+				equal(waku.namae, P.MojiMin)
+				equal(waku.gyoMax, P.SumahoGyo)
+				equal(KaiwaWaku.honbunTakasaOf(waku, waku.moji), math.ceil(P.MojiMin * P.GyoTakasa) * P.SumahoGyo)
+				-- 長い文でも枠は伸びない
+				equal(KaiwaWaku.takasaOf(waku, 0, waku.moji, true), KaiwaWaku.takasaOf(waku, 999, waku.moji, true))
+				-- 本文の1行に 8 文字以上
+				truthy(KaiwaWaku.honbunHabaOf(waku, true) >= waku.moji * 8)
+				if waku.kaoNashi then
+					equal(waku.kao, 0)
+					equal(KaiwaWaku.honbunHidariOf(waku, true), waku.yohaku)
+					equal(KaiwaWaku.honbunHabaOf(waku, true), KaiwaWaku.honbunHabaOf(waku, false))
+				else
+					truthy(waku.kao >= P.SumahoKaoMin)
+					truthy(KaiwaWaku.honbunHabaOf(waku, true) >= waku.moji * P.SumahoMojiRetsu)
+				end
+			end
+			-- 代表の画面の右上は、顔を出す幅が無い
+			truthy(KaiwaWaku.kihonOf(sumahoOf(667, 317, TOPBAR, false).input).kaoNashi)
+			truthy(KaiwaWaku.kihonOf(sumahoOf(932, 372, TOPBAR, false).input).kaoNashi)
+			-- 幅のある置き場所（戦況の帯の下）では、顔を小さくして出す
+			local yoko = KaiwaWaku.kihonOf(sumahoOf(932, 372, TOPBAR, true).input)
+			falsy(yoko.kaoNashi)
+			truthy(yoko.kao >= P.SumahoKaoMin and yoko.kao <= math.round(yoko.moji * P.KaoBai))
+			equal(KaiwaWaku.takasaOf(yoko, 0, yoko.moji, true), KaiwaWaku.takasaOf(yoko, 0, yoko.moji, false))
+		end
+	)
+
+	test(
+		"右上のスキップのボタンを出している間（勝利の会話）は、同じ小さい枠を戦況の帯の下・スキップとミニマップの左に置く",
+		function()
+			local failures = {}
+			for _, size in SUMAHO do
+				local label = `{size[1]}x{size[2]}`
+				local sumaho = sumahoOf(size[1], size[2], TOPBAR, true)
+				local input = sumaho.input
+				local waku = KaiwaWaku.kihonOf(input)
+				local rect = sumahoRectOf(waku)
+				equal(waku.basho, "Yoko")
+				equal(waku.moji, P.MojiMin)
+				equal(waku.gyoMax, P.SumahoGyo)
+				truthy(rect.width >= P.SumahoHabaMin)
+				truthy(rect.x >= 0 and rect.y >= P.Aida)
+				for _, name in
+					{ "Skip", "Minimap", "Jokyo", "Gekihasu", "Hikei1", "Hikei2", "Hikei3", "Attack", "Guard" }
+				do
+					local buhin = sumaho.buhin[name]
+					if buhin and TouchLayout.overlaps(rect, buhin, P.Aida - 1e-6) then
+						table.insert(failures, `{label}: {name} に掛かる`)
+					end
+				end
+			end
+			expect(failures).toEqual({})
+		end
+	)
+
+	test(
+		"トップバーの空きが足りない画面と、右上に固定札のある画面は、戦況の帯の下へ置く（ミニマップに掛けない）",
+		function()
+			for _, bar in { 0, 36 } do
+				local sumaho = sumahoOf(844, 332, bar, false)
+				local waku = KaiwaWaku.kihonOf(sumaho.input)
+				equal(waku.basho, "Yoko")
+				falsy(TouchLayout.overlaps(sumahoRectOf(waku), sumaho.buhin.Minimap, P.Aida - 1e-6))
+				falsy(TouchLayout.overlaps(sumahoRectOf(waku), sumaho.buhin.Jokyo, P.Aida - 1e-6))
+			end
+			-- 右上に固定札を置く画面（高さのある小さい画面）
+			local fuda = sumahoOf(724, 354, TOPBAR, false)
+			equal(fuda.layout.koteiFudaBasho, "TopRight")
+			equal(KaiwaWaku.kihonOf(fuda.input).basho, "Yoko")
+			-- 固定札が無ければ右上
+			fuda.input.yokeru = nil
+			equal(KaiwaWaku.kihonOf(fuda.input).basho, "Ue")
+			-- トップバーの空きの右端が狭ければ、その中に収める
+			local semai = sumahoOf(844, 332, TOPBAR, false)
+			semai.input.topbar = { height = TOPBAR, left = 0, right = 800 }
+			local waku = KaiwaWaku.kihonOf(semai.input)
+			equal(waku.basho, "Ue")
+			truthy(waku.x + waku.width <= 800)
+		end
+	)
+
+	test(
+		"スマホのどの大きさでも、小さい枠は戦況の帯・ミニマップ・スキップに掛からず、画面の中に収まる",
+		function()
+			local failures = {}
+			for width = 560, 1000, 20 do
+				-- 安全な範囲の高さ 260 から（端末の高さ 318 から。それより低い画面は、今までの置き方でも操作ボタンに掛かる）
+				for height = 260, 470, 10 do
+					for _, sukippu in { false, true } do
+						local sumaho = sumahoOf(width, height, TOPBAR, sukippu)
+						local waku = KaiwaWaku.kihonOf(sumaho.input)
+						if waku.basho == "Ue" or waku.basho == "Yoko" then
+							local rect = sumahoRectOf(waku)
+							local label = `{width}x{height} {waku.basho}`
+							for _, name in { "Jokyo", "Minimap", "Skip", "Attack", "Guard", "ChargeKogeki", "Ougi" } do
+								local buhin = sumaho.buhin[name]
+								if buhin and TouchLayout.overlaps(rect, buhin) then
+									table.insert(failures, `{label}: {name} に掛かる`)
+								end
+							end
+							if rect.x < 0 or rect.x + rect.width > width or rect.y < P.SumahoUe - TOPBAR then
+								table.insert(failures, `{label}: 画面の外`)
+							end
+							if waku.moji < P.MojiMin or rect.width < P.SumahoHabaMin then
+								table.insert(failures, `{label}: 小さすぎる`)
+							end
+						else
+							-- 置けない画面は今までの置き方のまま
+							local moto = table.clone(sumaho.input)
+							moto.sumaho = nil
+							expect(waku).toEqual(KaiwaWaku.kihonOf(moto))
+						end
+					end
+				end
+			end
+			expect(failures).toEqual({})
+		end
+	)
+
+	test(
+		"勝利の会話の間（タッチの配置を出していない PC の配置の材料）も、スマホでスキップのボタンを出していれば小さい枠にする",
+		function()
+			-- 端末の大きさ 667×375・740×360・844×390・932×430 からトップバーを引いた安全な範囲
+			for _, size in { { 667, 317 }, { 740, 302 }, { 844, 332 }, { 932, 372 } } do
+				local input = pcOf(size[1], size[2])
+				local skip = SmallScreen.skipOf(size[1], size[2])
+				input.migiue = skip
+				local moto = KaiwaWaku.kihonOf(input)
+				input.sumaho = true
+				local waku = KaiwaWaku.kihonOf(input)
+				local rect = sumahoRectOf(waku)
+				equal(waku.basho, "Yoko")
+				equal(waku.moji, P.MojiMin)
+				equal(waku.gyoMax, P.SumahoGyo)
+				truthy(rect.width >= P.SumahoHabaMin)
+				truthy(rect.width <= math.max(size[1] * P.SumahoHabaWariai, P.SumahoHabaMin) + 1e-6)
+				-- 今までの枠より狭く、スキップ・ミニマップ・戦況の帯に掛からず、画面の中
+				truthy(rect.width < moto.width)
+				falsy(TouchLayout.overlaps(rect, skip, P.Aida - 1e-6))
+				falsy(TouchLayout.overlaps(rect, input.minimap, P.Aida - 1e-6))
+				falsy(TouchLayout.overlaps(rect, input.jokyo, P.Aida - 1e-6))
+				truthy(rect.x >= 0 and rect.x + rect.width <= size[1] and rect.y >= P.Aida)
+			end
+		end
+	)
+
+	test("右上の枠は、長い名前を2行に折り返しても、ミニマップに掛からない", function()
+		for _, size in SUMAHO do
+			local sumaho = sumahoOf(size[1], size[2], TOPBAR, false)
+			local waku = KaiwaWaku.kihonOf(sumaho.input)
+			-- どの大きさでも入らない名前
+			local awase = KaiwaWaku.namaeAwaseOf(waku, "Allied Commander Hayate", false, function(): number
+				return 9999
+			end)
+			truthy(awase.namaeOri)
+			equal(awase.namae, P.NamaeMin)
+			local rect = KaiwaWaku.rectOf(awase, KaiwaWaku.takasaOf(awase, 0, awase.moji, false))
+			falsy(TouchLayout.overlaps(rect, sumaho.buhin.Minimap))
+			falsy(TouchLayout.overlaps(rect, sumaho.buhin.Jokyo))
+		end
+	end)
+
+	test(
+		"PC・タブレット・スマホにゲームパッドの配置（sumaho を渡さない）は、トップバーの値を渡しても今までの置き方のまま",
+		function()
+			local bar = { height = TOPBAR, left = 0, right = 4000 }
+			local function onaji(input: KaiwaWaku.Input)
+				local moto = KaiwaWaku.kihonOf(input)
+				local watashi = table.clone(input)
+				watashi.topbar = bar
+				watashi.sumaho = false
+				expect(KaiwaWaku.kihonOf(watashi)).toEqual(moto)
+				equal(moto.basho, nil)
+				equal(moto.gyoMax, nil)
+				equal(moto.kaoNashi, nil)
+			end
+			onaji(pcOf(1920, 1080))
+			onaji(pcOf(1179, 761))
+			onaji(touchOf(1180, 820, false, true))
+			-- スマホにゲームパッド（タッチの配置を出していないので、PC の配置の材料）
+			onaji(pcOf(844, 332))
+			-- PC 1920×1080 とタブレット 1180×820 の今までの値
+			local pc = KaiwaWaku.kihonOf(pcOf(1920, 1080))
+			equal(pc.x, PC_1920.x)
+			equal(pc.y, PC_1920.y)
+			equal(pc.width, PC_1920.width)
+			equal(pc.moji, PC_1920.moji)
+			equal(pc.kao, PC_1920.kao)
+			equal(KaiwaWaku.takasaOf(pc, 0, pc.moji, true), PC_1920.takasa)
+			local tablet = KaiwaWaku.kihonOf(touchOf(1180, 820, false, true))
+			near(tablet.x, TABLET_1180.x, 0.5)
+			near(tablet.y, TABLET_1180.y, 0.5)
+			near(tablet.width, TABLET_1180.width, 0.5)
+			equal(tablet.moji, TABLET_1180.moji)
+			equal(tablet.kao, TABLET_1180.kao)
+			equal(KaiwaWaku.takasaOf(tablet, 0, tablet.moji, true), TABLET_1180.takasa)
 		end
 	)
 end)

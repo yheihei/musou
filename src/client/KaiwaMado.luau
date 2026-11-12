@@ -12,8 +12,18 @@
 --   複数の枠を同時に出しているときは、後から出したほうの範囲
 -- - 話者の名前は本文と同じ大きさで1行に出し、本文の幅に入らない長い名前だけを小さくする（下限は Config の NamaeMin。それでも
 --   入らなければ2行に折り返す。KaiwaWaku.namaeAwaseOf。本文は小さくしない）
+-- - スマホの小さい画面のタッチの配置（Ui.isSumaho で、タッチの配置を出している間）は、右上（上部の戦況の帯の右・ミニマップの上。
+--   上端はトップバーの空きの中）へ小さく置く（#125・#126 の PM判断 2026-11-12 17:21。KaiwaWaku の sumahoOf）。枠の高さは名前の行と
+--   本文 SumahoGyo 行で固定し、収まらない文は自然な区切りで分けて（ReplicatedStorage.Shared.KaiwaBunkatsu）順に出す。文字は
+--   MojiMin のまま縮めず、文は削らない。勝利の会話の間はタッチの配置を出していない（決着のフェーズ）ので、スマホでタッチで遊んで
+--   いる人（右上にスキップのボタン）には同じ小さい枠を戦況の帯の下・スキップの左へ置く。スマホにゲームパッドをつないだ間・PC・
+--   タブレットは今までの置き方
+-- - 分けた文の送りは、戦闘中の台詞は matsu（出しておく秒数を部分の文字の数で分け、読める下限まで延ばす）、勝利の会話は
+--   Dialogue が jikanOf と susumeru で進める（台本の秒数は変えない）。画面の配置が変わったら okinaosu で分け直し、出していた
+--   部分の先頭の文字がある部分から続ける（最初へ戻さない）。dasu と kesu で世代（sedai）が進み、前の文の送りは枠に触らない
 -- - 確かめる用に、枠（Panel）の Attribute に Moji（本文の文字の大きさ）・Kao（顔の一辺。出していなければ 0）・Gyo（本文の高さ）・
---   Shita（左上の部品の下へ回したか）・Namae（名前の文字の大きさ）・NamaeOri（名前を2行に折り返したか）を書く
+--   Shita（左上の部品の下へ回したか）・Namae（名前の文字の大きさ）・NamaeOri（名前を2行に折り返したか）・Basho（置き場所。Moto・
+--   Ue・Yoko）・Bubun（分けた数）・Ban（出している部分の番号）を書く
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +32,7 @@ local TextService = game:GetService("TextService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
+local KaiwaBunkatsu = require(ReplicatedStorage.Shared.KaiwaBunkatsu)
 local KaiwaWaku = require(ReplicatedStorage.Shared.KaiwaWaku)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -41,6 +52,17 @@ local NAMAE_YOYU = 2
 local MOJI_KIZAMI = 2
 -- 折り返しの測り方の端数で最後の行が切れないよう、本文の高さに足す余裕（ピクセル）
 local TAKASA_YOYU = 2
+-- 行数を数えるときの、1行の高さの端数の許し（ピクセル）
+local GYO_YURUSHI = 0.5
+
+-- 今出している文（置き直しと、分けた文の送りに使う）
+type Ima = {
+	speaker: string,
+	name: string,
+	hyojo: RemoteSchema.Hyojo,
+	line: string,
+	sukippu: boolean,
+}
 
 export type Mado = {
 	panel: Frame,
@@ -49,6 +71,12 @@ export type Mado = {
 	text: TextLabel,
 	-- 今出している範囲（出していなければ nil）
 	rect: KaiwaWaku.Rect?,
+	-- 今出している文（出していなければ nil）と、枠に収まるよう分けた部分と、出している部分の番号
+	ima: Ima?,
+	bubun: { string },
+	ban: number,
+	-- dasu と kesu のたびに進む番号（前の文の送りが、次の文の枠に触らないように）
+	sedai: number,
 }
 
 -- 出している枠（後から出したものが後ろ）
@@ -90,11 +118,22 @@ function KaiwaMado.new(): Mado
 		name = name,
 		text = text,
 		rect = nil,
+		ima = nil,
+		bubun = {},
+		ban = 1,
+		sedai = 0,
 	}
 end
 
 local function scaled(r: TouchLayout.Rect, s: number): KaiwaWaku.Rect
 	return { x = r.x * s, y = r.y * s, width = r.width * s, height = r.height * s }
+end
+
+-- Roblox のトップバーの空き（安全な範囲の座標として読む。右端は配置に使う画面の幅 width まで）。
+-- ノッチのある端末で GuiService.TopbarInset の横の値が安全な範囲の左端からの値かは、実機で測っていない
+local function topbarOf(width: number): { height: number, left: number, right: number }
+	local bar = Ui.topbar()
+	return { height = bar.height, left = bar.left, right = math.min(bar.right, width) }
 end
 
 -- 今の画面の、置き場所を決める材料。sukippu は右上のスキップのボタンを出している間か（勝利の会話）
@@ -111,6 +150,8 @@ local function inputOf(sukippu: boolean): KaiwaWaku.Input
 	if layout.active and placement then
 		local s = placement.scale
 		local screens = TouchLayout.screensOf(placement.width, placement.height, nil, s)
+		-- 中にいる拠点の固定札（スマホの右上の枠は、右上に置いた固定札に重ねない）
+		local fuda = placement.koteiFuda
 		-- 左上の撃破数と、その下の秘計の枚（持ち込んだ数だけ）
 		local hidari = screens.Gekihasu
 		local migi = hidari.x + hidari.width
@@ -128,6 +169,10 @@ local function inputOf(sukippu: boolean): KaiwaWaku.Input
 			hidariue = scaled({ x = hidari.x, y = hidari.y, width = migi - hidari.x, height = shita - hidari.y }, s),
 			migiue = migiue,
 			hashi = HudKankaku.Hashi * s,
+			-- スマホの小さい画面は右上へ小さく置く。トップバーの空きは、配置に使う画面の幅（窓口の SetScreenSize の仮の大きさ）まで
+			sumaho = Ui.isSumaho(),
+			topbar = topbarOf(placement.width * s),
+			yokeru = if fuda then { scaled(fuda, s) } else nil,
 		}
 	end
 	local size = Ui.realSafeAreaSize()
@@ -140,6 +185,10 @@ local function inputOf(sukippu: boolean): KaiwaWaku.Input
 		hidariue = nil,
 		migiue = migiue,
 		hashi = HudKankaku.Hashi,
+		-- 勝利の会話の間（決着のフェーズ）はタッチの配置を出していないので、スマホでタッチで遊んでいる人（右上にスキップのボタン）
+		-- には、ここでスマホの小さい枠にする（戦況の帯の下・スキップの左。右上はスキップのボタンがあるので使わない）。
+		-- スマホにゲームパッドをつないだ間はスキップのボタンを出さないので、今までの置き方
+		sumaho = migiue ~= nil and Ui.isSumaho(),
 	}
 end
 
@@ -148,47 +197,64 @@ local function namaeHabaOf(text: string, size: number): number
 	return TextService:GetTextSize(text, size, NAMAE_FONT, Vector2.new(8192, 8192)).X + NAMAE_YOYU
 end
 
--- 枠に話者（キャラクター ID）・名前・表情・本文を出して置く。sukippu は右上のスキップのボタンを避けるか。
--- 本文は全部見える状態で出す（1文字ずつ出すなら、呼んだ後に text の MaxVisibleGraphemes を進める）
-function KaiwaMado.dasu(
-	mado: Mado,
-	speaker: string,
-	name: string,
-	hyojo: RemoteSchema.Hyojo,
-	line: string,
-	sukippu: boolean?
-)
-	local image = KaoGraphic.imageOf(speaker, hyojo)
-	local kaoAri = image ~= nil
-	local waku = KaiwaWaku.namaeAwaseOf(KaiwaWaku.kihonOf(inputOf(sukippu == true)), name, kaoAri, namaeHabaOf)
+-- 部分 ban の文を本文に出す（全部見える状態）
+local function bubunDasu(mado: Mado, ban: number)
+	mado.ban = math.clamp(ban, 1, math.max(#mado.bubun, 1))
+	mado.text.MaxVisibleGraphemes = -1
+	mado.text.Text = mado.bubun[mado.ban] or ""
+	mado.panel:SetAttribute("Bubun", #mado.bubun)
+	mado.panel:SetAttribute("Ban", mado.ban)
+end
+
+-- 今の文（mado.ima）を、今の画面の置き場所に置く。行数の上限のある枠（スマホの小さい枠）は文を分け、moji 文字目（文の先頭から。
+-- 空白は数えない）のある部分を出す
+local function oku(mado: Mado, ima: Ima, moji0: number)
+	local image = KaoGraphic.imageOf(ima.speaker, ima.hyojo)
+	local kihon = KaiwaWaku.kihonOf(inputOf(ima.sukippu))
+	local kaoAri = image ~= nil and not kihon.kaoNashi
+	local waku = KaiwaWaku.namaeAwaseOf(kihon, ima.name, kaoAri, namaeHabaOf)
 	local hidari = KaiwaWaku.honbunHidariOf(waku, kaoAri)
 	local haba = KaiwaWaku.honbunHabaOf(waku, kaoAri)
-	-- 高さの上限を超える長い文だけ、文字を下限まで小さくする
 	local moji = waku.moji
 	local honbun: number
 	local takasa: number
-	while true do
-		local bounds = TextService:GetTextSize(line, moji, HONBUN_FONT, Vector2.new(haba, math.huge))
-		honbun = bounds.Y + TAKASA_YOYU
+	local bubun: { string }
+	local gyoMax = waku.gyoMax
+	if gyoMax then
+		-- 枠の高さは変えず、収まらない文は分ける（文字は小さくしない）
+		local ichigyo = TextService:GetTextSize("あ", moji, HONBUN_FONT, Vector2.new(8192, 8192)).Y
+		honbun = math.max(KaiwaWaku.honbunTakasaOf(waku, moji) or 0, ichigyo * gyoMax)
 		takasa = KaiwaWaku.takasaOf(waku, honbun, moji, kaoAri)
-		if takasa <= waku.takasaMax or moji <= waku.mojiMin then
-			break
+		bubun = KaiwaBunkatsu.wakeru(ima.line, function(bun: string): boolean
+			local bounds = TextService:GetTextSize(bun, moji, HONBUN_FONT, Vector2.new(haba, math.huge))
+			return bounds.Y <= ichigyo * gyoMax + GYO_YURUSHI
+		end)
+	else
+		-- 高さの上限を超える長い文だけ、文字を下限まで小さくする
+		while true do
+			local bounds = TextService:GetTextSize(ima.line, moji, HONBUN_FONT, Vector2.new(haba, math.huge))
+			honbun = bounds.Y + TAKASA_YOYU
+			takasa = KaiwaWaku.takasaOf(waku, honbun, moji, kaoAri)
+			if takasa <= waku.takasaMax or moji <= waku.mojiMin then
+				break
+			end
+			moji = math.max(moji - MOJI_KIZAMI, waku.mojiMin)
 		end
-		moji = math.max(moji - MOJI_KIZAMI, waku.mojiMin)
+		bubun = { ima.line }
 	end
 	local namaeTakasa = KaiwaWaku.namaeTakasaOf(waku)
 	mado.face.Visible = kaoAri
-	mado.face.Image = image or ""
+	mado.face.Image = if kaoAri then image or "" else ""
 	mado.face.Position = UDim2.fromOffset(waku.yohaku, waku.yohaku)
 	mado.face.Size = UDim2.fromOffset(waku.kao, waku.kao)
-	mado.name.Text = name
+	mado.name.Text = ima.name
 	mado.name.TextSize = waku.namae
 	mado.name.TextWrapped = waku.namaeOri
 	mado.name.Position = UDim2.fromOffset(hidari, waku.yohaku)
 	mado.name.Size = UDim2.fromOffset(haba, namaeTakasa)
 	mado.text.TextSize = moji
-	mado.text.MaxVisibleGraphemes = -1
-	mado.text.Text = line
+	mado.bubun = bubun
+	bubunDasu(mado, KaiwaBunkatsu.banOf(bubun, moji0))
 	mado.text.Position = UDim2.fromOffset(hidari, waku.yohaku + namaeTakasa + Config.KaiwaWaku.NamaeAida)
 	mado.text.Size =
 		UDim2.fromOffset(haba, takasa - waku.yohaku - waku.yohakuShita - namaeTakasa - Config.KaiwaWaku.NamaeAida)
@@ -201,6 +267,7 @@ function KaiwaMado.dasu(
 	mado.panel:SetAttribute("Shita", waku.shita)
 	mado.panel:SetAttribute("Namae", waku.namae)
 	mado.panel:SetAttribute("NamaeOri", waku.namaeOri)
+	mado.panel:SetAttribute("Basho", waku.basho or "Moto")
 	mado.panel.Visible = true
 	mado.rect = KaiwaWaku.rectOf(waku, takasa)
 	local index = table.find(dashiteiru, mado)
@@ -211,10 +278,82 @@ function KaiwaMado.dasu(
 	shiraseru()
 end
 
+-- 枠に話者（キャラクター ID）・名前・表情・本文を出して置く。sukippu は右上のスキップのボタンを避けるか。
+-- 本文は全部見える状態で出す（1文字ずつ出すなら、呼んだ後に text の MaxVisibleGraphemes を進める）。
+-- 枠に収まらない文（スマホの小さい枠）は分けた最初の部分を出す。続きは matsu か susumeru で出す
+function KaiwaMado.dasu(
+	mado: Mado,
+	speaker: string,
+	name: string,
+	hyojo: RemoteSchema.Hyojo,
+	line: string,
+	sukippu: boolean?
+)
+	local ima: Ima = { speaker = speaker, name = name, hyojo = hyojo, line = line, sukippu = sukippu == true }
+	mado.sedai += 1
+	mado.ima = ima
+	oku(mado, ima, 0)
+end
+
+-- 出している文を、今の画面の置き場所に置き直す（画面の大きさ・タッチの配置が変わったとき）。分けた文は分け直し、出していた
+-- 部分の先頭の文字がある部分から続ける。出していなければ何もしない
+function KaiwaMado.okinaosu(mado: Mado)
+	local ima = mado.ima
+	if ima and mado.rect then
+		oku(mado, ima, KaiwaBunkatsu.sentoOf(mado.bubun, mado.ban))
+	end
+end
+
+-- 分けた部分の数（分けていなければ 1）と、出している部分の番号
+function KaiwaMado.bubunOf(mado: Mado): (number, number)
+	return math.max(#mado.bubun, 1), mado.ban
+end
+
+-- 出している部分の文
+function KaiwaMado.bunOf(mado: Mado): string
+	return mado.bubun[mado.ban] or ""
+end
+
+-- 次の部分を出す（全部見える状態）。最後の部分を出していたら何もせず false
+function KaiwaMado.susumeru(mado: Mado): boolean
+	if mado.rect == nil or mado.ban >= #mado.bubun then
+		return false
+	end
+	bubunDasu(mado, mado.ban + 1)
+	return true
+end
+
+-- 文を出しておく秒数 zentai のうち、出している部分を出しておく秒数（文字の数で分ける）。yuka が true なら読める下限まで延ばす
+function KaiwaMado.jikanOf(mado: Mado, zentai: number, yuka: boolean?): number
+	local jikan = KaiwaBunkatsu.jikanOf(zentai, mado.bubun, yuka)
+	return jikan[math.clamp(mado.ban, 1, #jikan)]
+end
+
+-- dasu で出した文を zentai 秒出しておく（その間は待つ）。分けた文は、部分ごとの秒数（読める下限まで延ばす）で順に出すので、
+-- 合計は zentai より延びることがある。待っている間に次の文を出したか枠を隠したら、枠には触らず、zentai 秒たつまで待って戻る
+function KaiwaMado.matsu(mado: Mado, zentai: number)
+	local sedai = mado.sedai
+	local owari = os.clock() + zentai
+	while mado.sedai == sedai do
+		task.wait(KaiwaMado.jikanOf(mado, zentai, true))
+		if mado.sedai == sedai and not KaiwaMado.susumeru(mado) then
+			return
+		end
+	end
+	local nokori = owari - os.clock()
+	if nokori > 0 then
+		task.wait(nokori)
+	end
+end
+
 -- 枠を隠す
 function KaiwaMado.kesu(mado: Mado)
 	mado.panel.Visible = false
 	mado.rect = nil
+	mado.sedai += 1
+	mado.ima = nil
+	mado.bubun = {}
+	mado.ban = 1
 	local index = table.find(dashiteiru, mado)
 	if index then
 		table.remove(dashiteiru, index)
