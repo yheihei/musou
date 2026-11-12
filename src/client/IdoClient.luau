@@ -14,6 +14,8 @@
 --   着いた側は GetArrivingTeleportGui で受け取り、動く覆いを出してから捨てる（中のスクリプトは動かないので、点は止まる）
 -- - 覆いは画面の入力を止めるが、Roblox のメニューは塞がない。覆いの間は、出撃・帰還・選択を送らない（busy）
 -- - 期限は覆いと操作の止めを外すだけで、送り直さない
+-- - 移れなかった理由と今いる場所の文は、画面の上に浮かせて出す（IdoShirase.Bun）。出撃前の画面を出している間は、その画面が
+--   パネルの中に出すので浮いた文は隠す（shippai・shiraseAzukaru。パネルの見出しに重ねない。#187 の PM判断 2026-11-12）
 -- - 切符はクライアントの値なので、ここで決めるのは本人の画面だけ
 -- - 計測は、終わるたびに LocalPlayer の Attribute の IdoGamen と出力（[IdoKeisoku]）に 1 行で書く。
 --   kippu は読んだ切符の種類、ooi は着いたときに覆いを出したか、tgui は引き継いだ移動画面を受け取ったか、
@@ -63,6 +65,13 @@ local idoGui: ScreenGui? = nil
 local idoGuiShurui: IdoHyoji.Shurui? = nil
 local shirase: TextLabel? = nil
 local shiraseToken = 0
+-- 出している失敗の文と、消す時刻（os.clock）。出していなければ nil
+local shiraseBun: string? = nil
+local shiraseMade = 0
+-- 失敗の文を、出撃前の画面が自分のパネルの中に出しているか（その間、浮いた文は出さない。見出しに重ねない）
+local azukari = false
+-- 最後に帰還の試行が終わった時刻（os.clock。「公開ロビーへ戻る」の連打の抑止に使う）
+local kikanOwattaAt: number? = nil
 local changed = Instance.new("BindableEvent")
 
 -- 計測
@@ -80,7 +89,7 @@ local function han(): string
 	return `{IdoHyoji.HAN}/{game.PlaceVersion}`
 end
 
--- 覆いの間が始まったか終わったとき（出撃前の画面とリザルトが、出し直しと押し直しに使う）に発火する
+-- 覆いの間が始まったか終わったとき、試行が終わったとき（出撃前の画面とリザルトが、出し直しと押し直しに使う）に発火する
 IdoClient.changed = changed.Event
 
 -- 入室したときの切符。切符を持たずに入ったら nil
@@ -96,6 +105,30 @@ end
 -- 覆いを出している間か（出撃・帰還・選択を送らない）
 function IdoClient.busy(): boolean
 	return IdoHyoji.busy(state)
+end
+
+-- 今出している失敗の文（理由と今いる場所）と、その番号（終わった回数。同じ文が続いても見分ける）、消すまでの残りの秒。
+-- 出していなければ nil
+function IdoClient.shippai(): (string?, number, number)
+	local nokori = shiraseMade - os.clock()
+	if shiraseBun == nil or nokori <= 0 then
+		return nil, state.owari, 0
+	end
+	return shiraseBun, state.owari, nokori
+end
+
+-- 失敗の文を、出撃前の画面がパネルの中に出すか。出している間は、画面の上の浮いた文を隠す（パネルの見出しに重ねない）
+function IdoClient.shiraseAzukaru(value: boolean)
+	azukari = value
+	local label = shirase
+	if label then
+		label.Visible = shiraseBun ~= nil and not value
+	end
+end
+
+-- 最後に帰還の試行が終わった時刻（os.clock）。まだ無ければ nil
+function IdoClient.kikanOwatta(): number?
+	return kikanOwattaAt
 end
 
 -- 覆いの部品を作る。parent が nil なら、どこにも置かない（Roblox の移動画面に引き継ぐ絵）
@@ -270,6 +303,7 @@ local function shiraseDasu(text: string)
 	local label = shirase
 	if not label then
 		local created: TextLabel = Ui.create("TextLabel", {
+			Name = "Bun",
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 0, 12),
 			Size = UDim2.fromScale(0.86, 0),
@@ -299,9 +333,12 @@ local function shiraseDasu(text: string)
 	shiraseToken += 1
 	local token = shiraseToken
 	label.Text = text
-	label.Visible = true
+	label.Visible = not azukari
+	shiraseBun = text
+	shiraseMade = os.clock() + Config.Ido.ShippaiHyoji
 	task.delay(Config.Ido.ShippaiHyoji, function()
 		if token == shiraseToken then
+			shiraseBun = nil
 			label.Visible = false
 		end
 	end)
@@ -309,6 +346,7 @@ end
 
 local function shiraseKesu()
 	shiraseToken += 1
+	shiraseBun = nil
 	if shirase then
 		shirase.Visible = false
 	end
@@ -371,6 +409,9 @@ function apply(next: IdoHyoji.State)
 	if next.owari ~= mae.owari then
 		local kekka = next.kekka :: IdoHyoji.Kekka
 		kiroku(kekka)
+		if kekka.shurui == "Kikan" then
+			kikanOwattaAt = os.clock()
+		end
 		local bun = IdoHyoji.shippaiBun(kekka)
 		if bun then
 			shiraseDasu(bun)
@@ -378,7 +419,12 @@ function apply(next: IdoHyoji.State)
 		oshitaAt = nil
 		hyoji = nil
 	end
-	if IdoHyoji.busy(next) ~= IdoHyoji.busy(mae) or IdoHyoji.kakusu(next) ~= IdoHyoji.kakusu(mae) then
+	-- 終わっただけ（押していない同行者に失敗の知らせだけが届いたとき）でも知らせる。失敗の文を出撃前の画面が出し直す
+	if
+		IdoHyoji.busy(next) ~= IdoHyoji.busy(mae)
+		or IdoHyoji.kakusu(next) ~= IdoHyoji.kakusu(mae)
+		or next.owari ~= mae.owari
+	then
 		changed:Fire()
 	end
 end

@@ -282,7 +282,7 @@ test(
 		expect(hyoka(state)).toEqual({})
 		-- 再出撃（新しい記録）では、段階も空に戻る
 		local tsugi = Mokuhyo.new()
-		expect(tsugi).toEqual({ okutta = {}, sunda = {}, haki = {} })
+		expect(tsugi).toEqual({ okutta = {}, sunda = {}, haki = {}, tochaku = {}, tochakuJun = {} })
 		expect(hyoka(tsugi)).toEqual({})
 	end
 )
@@ -552,4 +552,232 @@ test("目標の指示の値と効果音", function()
 	expect(Sounds.get(Mokuhyo.OTO) ~= nil).toBe(true)
 	expect(Config.Sound.Volume[Mokuhyo.OTO] ~= nil).toBe(true)
 	expect(Mokuhyo.HYOJO).toBe("Tsujo")
+end)
+
+-- 到着の台詞の順番待ち（#184 の PM判断 2026-11-12 の続き）
+
+-- サーバーと同じ選び方で、将 jonin の到着の時の行を選ぶ（taijo は到着の時に最終離脱している将）
+local function tochakuGyo(
+	jonin: string,
+	taijo: { [string]: boolean },
+	played: { [string]: boolean }?
+): { Mokuhyo.TochakuGyo }
+	local dashita = played or {}
+	local henka: SenkyoSerifu.Henka = { kikkake = "Tochaku", jonin = jonin, taijo = taijo }
+	local picked = SenkyoSerifu.pick(SenkyoSerifu.nagareruOf("Iga1"), henka, dashita, {})
+	local gyo: { Mokuhyo.TochakuGyo } = {}
+	for _, entry in SenkyoSerifu.dasu(picked, dashita) do
+		table.insert(gyo, {
+			id = entry.id,
+			speaker = entry.speaker,
+			hyojo = entry.hyojo,
+			zaisen = entry.zaisen,
+			taijo = entry.taijo,
+		})
+	end
+	return gyo
+end
+
+local function gyoIds(kiroku: { Mokuhyo.TochakuKiroku }): { string }
+	local ids = {}
+	for _, record in kiroku do
+		for _, line in record.gyo do
+			table.insert(ids, line.id)
+		end
+	end
+	return ids
+end
+
+-- サーバー（MokuhyoService）と同じ順で進め、送ったもの（目標と到着の行の ID）を順に返す。taijo は今の最終離脱
+local function susumeru(state: Mokuhyo.State, taijo: { [string]: boolean }): { string }
+	local okutta = {}
+	local function hyokaSuru()
+		local kekka = Mokuhyo.hyoka(state, Mokuhyo.entriesOf("Iga1"), function()
+			return { battle = true, iru = true, taijo = taijo }
+		end)
+		for _, line in kekka do
+			if line.kekka == "Okuru" then
+				table.insert(okutta, line.entry.id)
+			end
+		end
+	end
+	hyokaSuru()
+	for _, record in Mokuhyo.nagasu(state) do
+		for _, line in record.gyo do
+			table.insert(okutta, line.id)
+		end
+		Mokuhyo.sumasu(state, "Tochaku", record.jonin)
+		hyokaSuru()
+	end
+	return okutta
+end
+
+test("新しい記録には、到着の台詞の記録が無い", function()
+	local state = Mokuhyo.new()
+	expect(state.tochaku).toEqual({})
+	expect(state.tochakuJun).toEqual({})
+	expect(Mokuhyo.tochakuTarinai(state)).toEqual({ "Kaishi" })
+	expect(Mokuhyo.nagasu(state)).toEqual({})
+	expect(Mokuhyo.tochakuSuteru(state, "Kecchaku")).toEqual({})
+	expect(Mokuhyo.TOCHAKU_SAKI).toEqual({ "Kaishi" } :: { any })
+end)
+
+test(
+	"開始の段階が済んだ後に着いたら、到着の行をすぐ送り、その後でアトザの目標を送る",
+	function()
+		local state = Mokuhyo.new()
+		Mokuhyo.sumasu(state, "Kaishi")
+		expect(susumeru(state, {})).toEqual({ "MokuhyoAun" })
+		expect(Mokuhyo.tsuita(state, "Atoza", tochakuGyo("Atoza", {}), {})).toBe(true)
+		expect(state.tochaku.Atoza.jotai).toBe("Machi")
+		expect(state.tochaku.Atoza.bunki).toEqual({ Aun = "Zaisen" } :: { [string]: any })
+		expect(state.tochaku.Atoza.taijo).toEqual({})
+		-- 行を送るまでは、Tochaku の段階は済んでいない
+		expect(state.sunda["Tochaku:Atoza"]).toBe(nil)
+		expect(susumeru(state, {})).toEqual({ "Iga1B31", "Iga1B32", "Iga1B35", "MokuhyoAtoza" })
+		expect(state.tochaku.Atoza.jotai).toBe("Okutta")
+		expect(state.sunda["Tochaku:Atoza"]).toBe(true)
+		-- 送った記録は2度返さない
+		expect(Mokuhyo.nagasu(state)).toEqual({})
+		expect(susumeru(state, {})).toEqual({})
+	end
+)
+
+test(
+	"開始の会話の途中で着いたら、到着の行と目標を開始の段階の後へまとめ、アウンの目標 → 到着の行 → アトザの目標の順に送る",
+	function()
+		local state = Mokuhyo.new()
+		expect(Mokuhyo.tsuita(state, "Atoza", tochakuGyo("Atoza", {}), {})).toBe(true)
+		-- 開始の段階がまだなので、行も目標も送らず、Tochaku の段階の印も付けない
+		expect(susumeru(state, {})).toEqual({})
+		expect(state.tochaku.Atoza.jotai).toBe("Machi")
+		expect(state.sunda).toEqual({})
+		expect(Mokuhyo.jotaiOf(state, entryOf("Iga1", "MokuhyoAtoza"))).toBe("Mada")
+		Mokuhyo.sumasu(state, "Kaishi")
+		expect(Mokuhyo.tochakuTarinai(state)).toEqual({})
+		expect(susumeru(state, {})).toEqual({ "MokuhyoAun", "Iga1B31", "Iga1B32", "Iga1B35", "MokuhyoAtoza" })
+		expect(susumeru(state, {})).toEqual({})
+	end
+)
+
+test(
+	"開始の会話の途中でアウンが最終離脱して着いたら、最終離脱の分岐を保存し、後で送るときに選び直さない",
+	function()
+		local state = Mokuhyo.new()
+		local taijo = { Aun = true }
+		-- アウンの最終離脱で、アウンの目標は破棄されている
+		Mokuhyo.suteru(state, Mokuhyo.entriesOf("Iga1"), "Taijo", taijo)
+		Mokuhyo.tochakuSuteru(state, "Taijo", taijo)
+		expect(Mokuhyo.tsuita(state, "Atoza", tochakuGyo("Atoza", taijo), taijo)).toBe(true)
+		expect(state.tochaku.Atoza.bunki).toEqual({ Aun = "Taijo" } :: { [string]: any })
+		expect(state.tochaku.Atoza.taijo).toEqual({ "Aun" })
+		expect(susumeru(state, taijo)).toEqual({})
+		Mokuhyo.sumasu(state, "Kaishi")
+		expect(susumeru(state, taijo)).toEqual({ "Iga1B33", "Iga1B34", "Iga1B35", "MokuhyoAtoza" })
+		expect(state.haki).toEqual({ MokuhyoAun = "Taijo" } :: { [string]: any })
+	end
+)
+
+test(
+	"在戦の分岐で着いた後、待っている間にアウンが最終離脱しても、到着の時の行のまま送る",
+	function()
+		local state = Mokuhyo.new()
+		local taijo: { [string]: boolean } = {}
+		expect(Mokuhyo.tsuita(state, "Atoza", tochakuGyo("Atoza", taijo), taijo)).toBe(true)
+		-- 待っている間のアウンの最終離脱。着いた将（アトザ）ではないので、到着の行は破棄しない
+		taijo.Aun = true
+		Mokuhyo.suteru(state, Mokuhyo.entriesOf("Iga1"), "Taijo", taijo)
+		expect(Mokuhyo.tochakuSuteru(state, "Taijo", taijo)).toEqual({})
+		-- 保存した最終離脱の集合は、後からの変化に引きずられない
+		expect(state.tochaku.Atoza.taijo).toEqual({})
+		expect(state.tochaku.Atoza.bunki).toEqual({ Aun = "Zaisen" } :: { [string]: any })
+		Mokuhyo.sumasu(state, "Kaishi")
+		expect(susumeru(state, taijo)).toEqual({ "Iga1B31", "Iga1B32", "Iga1B35", "MokuhyoAtoza" })
+	end
+)
+
+test(
+	"同じ将の到着の知らせが重なっても（拠点の条件と最終離脱の同時成立）、最初の分岐のまま1度だけ送る",
+	function()
+		local state = Mokuhyo.new()
+		local played: { [string]: boolean } = {}
+		expect(Mokuhyo.tsuita(state, "Atoza", tochakuGyo("Atoza", {}, played), {})).toBe(true)
+		-- 2回目は、最終離脱の分岐で届いても受け付けない
+		expect(Mokuhyo.tsuita(state, "Atoza", tochakuGyo("Atoza", { Aun = true }, played), { Aun = true })).toBe(false)
+		expect(state.tochakuJun).toEqual({ "Atoza" })
+		expect(state.tochaku.Atoza.bunki).toEqual({ Aun = "Zaisen" } :: { [string]: any })
+		Mokuhyo.sumasu(state, "Kaishi")
+		expect(susumeru(state, {})).toEqual({ "MokuhyoAun", "Iga1B31", "Iga1B32", "Iga1B35", "MokuhyoAtoza" })
+		-- 送った後の重なりも受け付けない
+		expect(Mokuhyo.tsuita(state, "Atoza", tochakuGyo("Atoza", {}), {})).toBe(false)
+		expect(susumeru(state, {})).toEqual({})
+	end
+)
+
+test(
+	"待っている間に決着したら到着の行と目標を破棄し、後で開始の段階が済んでも送らない",
+	function()
+		local state = Mokuhyo.new()
+		Mokuhyo.tsuita(state, "Atoza", tochakuGyo("Atoza", {}), {})
+		Mokuhyo.suteru(state, Mokuhyo.entriesOf("Iga1"), "Kecchaku")
+		expect(gyoIds(Mokuhyo.tochakuSuteru(state, "Kecchaku"))).toEqual({ "Iga1B31", "Iga1B32", "Iga1B35" })
+		expect(state.tochaku.Atoza.jotai).toBe("Haki")
+		expect(state.tochaku.Atoza.riyu).toBe("Kecchaku")
+		Mokuhyo.sumasu(state, "Kaishi")
+		expect(susumeru(state, {})).toEqual({})
+		expect(state.sunda["Tochaku:Atoza"]).toBe(nil)
+		-- 破棄は1度だけ数える
+		expect(Mokuhyo.tochakuSuteru(state, "Kecchaku")).toEqual({})
+		-- 送った後の決着では、送った記録を破棄にしない
+		local okutta = Mokuhyo.new()
+		Mokuhyo.sumasu(okutta, "Kaishi")
+		Mokuhyo.tsuita(okutta, "Atoza", tochakuGyo("Atoza", {}), {})
+		susumeru(okutta, {})
+		expect(Mokuhyo.tochakuSuteru(okutta, "Kecchaku")).toEqual({})
+		expect(okutta.tochaku.Atoza.jotai).toBe("Okutta")
+		-- 再出撃（新しい記録）には、古い行も破棄も残らない
+		expect(Mokuhyo.new().tochaku).toEqual({})
+	end
+)
+
+test(
+	"待っている間に着いた将が最終離脱したら、到着の行と討伐の指示を破棄する",
+	function()
+		local state = Mokuhyo.new()
+		Mokuhyo.tsuita(state, "Atoza", tochakuGyo("Atoza", {}), {})
+		local taijo = { Atoza = true }
+		Mokuhyo.suteru(state, Mokuhyo.entriesOf("Iga1"), "Taijo", taijo)
+		expect(gyoIds(Mokuhyo.tochakuSuteru(state, "Taijo", taijo))).toEqual({ "Iga1B31", "Iga1B32", "Iga1B35" })
+		expect(state.tochaku.Atoza.riyu).toBe("Taijo")
+		Mokuhyo.sumasu(state, "Kaishi")
+		-- アウンの目標だけが出る
+		expect(susumeru(state, taijo)).toEqual({ "MokuhyoAun" })
+		expect(state.haki).toEqual({ MokuhyoAtoza = "Taijo" } :: { [string]: any })
+		expect(state.sunda["Tochaku:Atoza"]).toBe(nil)
+	end
+)
+
+test(
+	"到着の行が1本も無くても（台詞を止めていた）、開始の段階の後に Tochaku の段階を通ってアトザの目標を送る",
+	function()
+		local state = Mokuhyo.new()
+		expect(Mokuhyo.tsuita(state, "Atoza", {}, {})).toBe(true)
+		expect(state.tochaku.Atoza.bunki).toEqual({})
+		expect(susumeru(state, {})).toEqual({})
+		Mokuhyo.sumasu(state, "Kaishi")
+		expect(susumeru(state, {})).toEqual({ "MokuhyoAun", "MokuhyoAtoza" })
+		expect(state.tochaku.Atoza.jotai).toBe("Okutta")
+	end
+)
+
+test("到着の行の文は、本人の確定原稿のまま", function()
+	expect(Serifu.textOf("Iga1B31")).toBe("噂ひとつで兵を動かしおって…。無事でいろよ、アウン")
+	expect(Serifu.textOf("Iga1B32")).toBe("引け、アウン！ 絵巻より、お前と兵の命だ！")
+	expect(Serifu.textOf("Iga1B33")).toBe("アウンは深手か…。生きているなら、それでいい")
+	expect(Serifu.textOf("Iga1B34")).toBe("伊賀の忍よ、弟の傷の分は返してもらうぞ")
+	expect(Serifu.textOf("Iga1B35")).toBe(
+		"風魔の首領アトザ…。この戦、アトザの命ではなかったのか"
+	)
+	expect(Mokuhyo.bunkiOf(tochakuGyo("Atoza", {}))).toEqual({ Aun = "Zaisen" } :: { [string]: any })
+	expect(Mokuhyo.bunkiOf(tochakuGyo("Atoza", { Aun = true }))).toEqual({ Aun = "Taijo" } :: { [string]: any })
 end)

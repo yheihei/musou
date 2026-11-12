@@ -6,7 +6,7 @@
 -- | kikkake | 出すとき |
 -- |---|---|
 -- | Kaishi | 戦闘のフェーズの始まりの会話（開始の会話と出撃しているキャラクターの行）を送り終えた後 |
--- | Tochaku | 途中で着く将 jonin が戦場に着いて、到着の台詞（分岐の行とハヤテの共通の行）を送った後 |
+-- | Tochaku | 途中で着く将 jonin が戦場に着いて、到着の台詞（分岐の行とハヤテの共通の行）を送った後（開始の段階が済むまで行ごと待たせる。下の「到着の台詞の順番待ち」） |
 --
 -- 流れ
 -- - サーバー（MokuhyoService）は、先に済ませる段階（下）がそろった目標を、okuru で「この出撃でまだ送っていない・破棄して
@@ -36,6 +36,18 @@
 --   ときも付ける（待ったまま出なくならない）
 -- - 待っている間に対象が最終離脱したら破棄し（hyoka と suteru の Taijo）、決着したら残りを破棄する（suteru の Kecchaku）。
 --   破棄した目標は、後で段階がそろっても送らない。同じ出撃で1回だけ（okutta）はそのまま
+--
+-- 到着の台詞の順番待ち（#184 の PM判断 2026-11-12 の続き。到着の分岐の行とハヤテの共通の行を、開始の会話へ割り込ませない）
+-- - 将が着いたら、サーバーはその時に選んだ行（アウンが在戦か最終離脱かの分岐を含む）を記録に保存する（tsuita）。到着そのもの
+--   （将の出現・士気）は遅らせず、行を送るのだけを待たせる。同じ将の2回目の知らせ（拠点の条件と最終離脱が同時に立つ）は
+--   受け付けず、最初に保存した行のまま
+-- - 保存した行は、先に済ませる段階（TOCHAKU_SAKI。開始の会話と出撃しているキャラクターの行）が済んだら、着いた順に1度だけ
+--   送る（nagasu）。送るときに分岐を選び直さない（待っている間にアウンが最終離脱しても、到着の時の行のまま）。開始の段階が
+--   済んだ後に着いた将の行は、すぐ送る
+-- - サーバーは行を送った後に Tochaku の段階の印を付ける（sumasu）ので、着いた将への目標は到着の行の後ろに並ぶ。行が1本も
+--   無いとき（台詞を止めていた・合う行が無かった）も、同じ道を通って印を付ける
+-- - 待っている間に着いた将が最終離脱したか（Taijo）、決着したら（Kecchaku）、保存した行を破棄する（tochakuSuteru）。破棄した
+--   行は後で送らず、Tochaku の段階の印も付けない（その将への目標は suteru が同じ理由で破棄している）
 
 local Config = require("./Config")
 local Serifu = require("./Serifu")
@@ -62,6 +74,40 @@ export type State = {
 	sunda: { [string]: boolean },
 	-- 破棄した目標の ID と理由
 	haki: { [string]: HakiRiyu },
+	-- 着いた将ごとの、到着の台詞の記録
+	tochaku: { [string]: TochakuKiroku },
+	-- 将が着いた順（キャラクター ID）
+	tochakuJun: { string },
+}
+
+-- 到着の時に選んだ台詞の1行（Remotes.PlaySerifu で送る話者・表情・台詞 ID）。zaisen と taijo は、その行の分岐の条件
+-- （SenkyoSerifu.luau の表の zaisen・taijo。上忍のキャラクター ID）
+export type TochakuGyo = {
+	id: string,
+	speaker: string,
+	hyojo: string,
+	zaisen: string?,
+	taijo: string?,
+}
+
+-- 到着の時に確定した分岐（Zaisen はその上忍が戦場にいた、Taijo は最終離脱していた）
+export type Bunki = "Zaisen" | "Taijo"
+
+-- 到着の台詞の様子（Machi は先に済ませる段階を待っている、Okutta は送る番を通った、Haki は破棄した）
+export type TochakuJotai = "Machi" | "Okutta" | "Haki"
+
+-- 着いた将1人の、到着の台詞の記録
+export type TochakuKiroku = {
+	jonin: string,
+	-- 到着の時に選んだ行（送る順）
+	gyo: { TochakuGyo },
+	-- 選んだ行から読んだ分岐（上忍のキャラクター ID ごと）
+	bunki: { [string]: Bunki },
+	-- 到着の時に最終離脱していた将（ID の順）
+	taijo: { string },
+	jotai: TochakuJotai,
+	-- 破棄した理由
+	riyu: HakiRiyu?,
 }
 
 -- サーバーが目標を送るときの条件
@@ -173,7 +219,7 @@ end
 
 -- 出撃ごとの記録を新しく作る（再出撃で作り直す）
 function Mokuhyo.new(): State
-	return { okutta = {}, sunda = {}, haki = {} }
+	return { okutta = {}, sunda = {}, haki = {}, tochaku = {}, tochakuJun = {} }
 end
 
 -- 段階の名前。Kaishi はそのまま、Tochaku は着いた将ごと（「Tochaku:Atoza」）
@@ -273,6 +319,95 @@ function Mokuhyo.suteru(state: State, entries: { Entry }, riyu: HakiRiyu, taijo:
 		if riyu == "Kecchaku" or (taijo ~= nil and taijo[entry.jonin] == true) then
 			state.haki[entry.id] = riyu
 			table.insert(result, { entry = entry, mae = jotai })
+		end
+	end
+	return result
+end
+
+-- 到着の台詞を送る前に済んでいなければならない段階（開始の会話と出撃しているキャラクターの行）
+Mokuhyo.TOCHAKU_SAKI = { "Kaishi" } :: { Kikkake }
+
+-- 到着の時に選んだ行 gyo から、確定した分岐を読む（行の zaisen と taijo。分岐の無い行だけなら空）
+function Mokuhyo.bunkiOf(gyo: { TochakuGyo }): { [string]: Bunki }
+	local result: { [string]: Bunki } = {}
+	for _, line in gyo do
+		if line.zaisen then
+			result[line.zaisen] = "Zaisen"
+		end
+		if line.taijo then
+			result[line.taijo] = "Taijo"
+		end
+	end
+	return result
+end
+
+-- 到着の台詞がまだ待っている段階の名前（TOCHAKU_SAKI の順）。そろっていれば空
+function Mokuhyo.tochakuTarinai(state: State): { string }
+	local result = {}
+	for _, kikkake in Mokuhyo.TOCHAKU_SAKI do
+		local dankai = Mokuhyo.dankaiOf(kikkake)
+		if not state.sunda[dankai] then
+			table.insert(result, dankai)
+		end
+	end
+	return result
+end
+
+-- 将 jonin が着いた。到着の時に選んだ行 gyo（送る順）と、その時に最終離脱していた将 taijo を保存して待たせる。保存したら
+-- true。同じ出撃で同じ将の2回目なら何も変えずに false（最初に確定した分岐のまま、1度だけ）。送るのは nagasu
+function Mokuhyo.tsuita(state: State, jonin: string, gyo: { TochakuGyo }, taijo: { [string]: boolean }): boolean
+	if state.tochaku[jonin] then
+		return false
+	end
+	local taijoIds = {}
+	for id, value in taijo do
+		if value then
+			table.insert(taijoIds, id)
+		end
+	end
+	table.sort(taijoIds)
+	state.tochaku[jonin] = {
+		jonin = jonin,
+		gyo = table.clone(gyo),
+		bunki = Mokuhyo.bunkiOf(gyo),
+		taijo = taijoIds,
+		jotai = "Machi",
+	}
+	table.insert(state.tochakuJun, jonin)
+	return true
+end
+
+-- 今送る到着の台詞の記録を、着いた順に返す（返した記録は Okutta にする。同じ記録は2度返さない）。先に済ませる段階
+-- （TOCHAKU_SAKI）がそろっていなければ空。行を選び直さないので、呼ぶ側は記録の gyo をそのまま送り、送った後に Tochaku の
+-- 段階の印を付ける（sumasu）
+function Mokuhyo.nagasu(state: State): { TochakuKiroku }
+	local result: { TochakuKiroku } = {}
+	if #Mokuhyo.tochakuTarinai(state) > 0 then
+		return result
+	end
+	for _, jonin in state.tochakuJun do
+		local kiroku = state.tochaku[jonin]
+		if kiroku and kiroku.jotai == "Machi" then
+			kiroku.jotai = "Okutta"
+			table.insert(result, kiroku)
+		end
+	end
+	return result
+end
+
+-- 待っている到着の台詞を破棄する。riyu が Kecchaku（決着）なら待っている記録を全部、Taijo なら最終離脱した将（taijo）が
+-- 着いた将である記録だけ。破棄した記録を着いた順に返す。送った記録と破棄した記録は変えない
+function Mokuhyo.tochakuSuteru(state: State, riyu: HakiRiyu, taijo: { [string]: boolean }?): { TochakuKiroku }
+	local result: { TochakuKiroku } = {}
+	for _, jonin in state.tochakuJun do
+		local kiroku = state.tochaku[jonin]
+		if not kiroku or kiroku.jotai ~= "Machi" then
+			continue
+		end
+		if riyu == "Kecchaku" or (taijo ~= nil and taijo[jonin] == true) then
+			kiroku.jotai = "Haki"
+			kiroku.riyu = riyu
+			table.insert(result, kiroku)
 		end
 	end
 	return result

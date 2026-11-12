@@ -13,7 +13,10 @@
 --   戦闘中の上部には常設しない）。切り替えは workspace の Attribute の SoloShiboHaiboku（窓口の SetSoloShibo も映す）、
 --   届く前は Config.luau の Stage 節の SoloShiboHaiboku で決める。確認用に Members.SoloShibo の Visible と Text で読める
 -- - 募集の組で、設定人数がそろうまで出撃できない検査が有効な間（PartyState の soroi。#185）は、在籍の人数が設定人数と
---   同じになるまで、出撃ボタンを暗くして理由（NinzuFusoku）を出す。人数は人数の欄の見出しに出る（NinzuSection）
+--   同じになるまで、出撃ボタンを暗くして理由（NinzuFusoku）を出す。設定・現在・準備の数は人数の欄に出る（NinzuSection）。
+--   設定人数に足りない間は、ソロの説明を出さず、同じ場所に「あと1人を待っています」を出す（#191 の PM判断 2026-11-12。
+--   NinzuHyoji.annaiOf。設定人数 1 の組と、そろった後に 1 人で出撃する組はソロの説明のまま）。
+--   確認用に Members.SoroiMachi の Visible と Text、帯の Attribute の NinzuFusoku（あと何人か。検査が無効な間は無い）で読める
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +24,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
+local NinzuHyoji = require(ReplicatedStorage.Shared.NinzuHyoji)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
@@ -117,6 +121,20 @@ function ShutsugekiBar.build(context: SectionKit.Context): SectionKit.Section
 		Visible = false,
 		Parent = members,
 	})
+	-- 設定人数に足りない間に、ソロの説明の代わりに出す、そろうのを待つ案内（検査が有効な間だけ）
+	local soroiMachi = Ui.text({
+		Name = "SoroiMachi",
+		LayoutOrder = Config.Party.MaxMembers + 2,
+		Size = UDim2.new(1, 0, 0, MEMBER_ROW),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Font = Ui.Font.Bold,
+		TextSize = Ui.TextSize.Small,
+		TextColor3 = Ui.Color.Accent,
+		TextWrapped = true,
+		Text = "",
+		Visible = false,
+		Parent = members,
+	})
 	local frame = Ui.create("Frame", {
 		Name = "ShutsugekiBar",
 		Size = UDim2.new(1, 0, 0, ShutsugekiBar.HEIGHT),
@@ -143,8 +161,17 @@ function ShutsugekiBar.build(context: SectionKit.Context): SectionKit.Section
 	-- このまま出撃したらソロの初回死亡敗北が効くときだけ、説明を出す
 	local function refreshSoloShibo(state: RemoteSchema.PartyState)
 		local setsumei = Shohai.soloShiboSetsumeiOf(soloShiboEnabled(), shutsugekiCount(state))
+		local machi: string? = nil
+		local fusoku: number? = nil
+		if state.soroi and state.jogen then
+			setsumei, machi = NinzuHyoji.annaiOf(true, state.jogen, #state.members, setsumei)
+			fusoku = NinzuHyoji.fusokuOf(#state.members, state.jogen)
+		end
 		soloShibo.Text = setsumei or ""
 		soloShibo.Visible = setsumei ~= nil
+		soroiMachi.Text = machi or ""
+		soroiMachi.Visible = machi ~= nil
+		frame:SetAttribute("NinzuFusoku", fusoku)
 	end
 	workspace:GetAttributeChangedSignal(Saishutsugeki.SOLO_SHIBO_HAIBOKU_ATTRIBUTE):Connect(function()
 		local state = lastState

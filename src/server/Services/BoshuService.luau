@@ -7,7 +7,10 @@
 --   当たり判定は無く、真下に地面がある所にだけ置く）
 -- - 組のいないエリアに入った人は、組を作ってリーダーになる（上限は KiteiJogen）。組のいるエリアに入った人は、その組に入る。
 --   満員などで入れなければ、入らないまま（エリアの中にいる間、間隔ごとに試す）
--- - エリアの上の札に、組の人数と上限を出す（組がいなければ出さない）
+-- - エリアの上の札に、組の人数と上限を出す（組がいなければ出さない）。設定人数がそろうまで出撃できない検査
+--   （PartyService.isSoroi）が有効な間だけ、満員の組（在籍の人数が設定人数と同じ。NinzuHyoji.maninOf）の札は、数を赤くして
+--   上に「満員」を出す（#191 の PM判断 2026-11-12。設定人数を増やすまで人が入れないことを見た目で知らせる）。
+--   確認用に、札（Fuda）の Attribute の Manin と DumpBoshu の manin（どちらも満員の間だけ true）で読める
 -- - 募集が無効になったら、仮のエリアを片付ける。組は PartyService が解く
 -- - ここで組から抜けさせるのは、ここで組に入れた人だけ（窓口で入れた人は動かさない）
 -- - 退出（BoshuService.taishutsu。出撃前の画面を閉じる操作の受け口。#185 の PM判断 2026-11-12）は、組から抜けさせて
@@ -23,6 +26,7 @@ local RunService = game:GetService("RunService")
 local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
+local NinzuHyoji = require(ReplicatedStorage.Shared.NinzuHyoji)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local KukakuService = require(script.Parent.KukakuService)
 local PartyService = require(script.Parent.PartyService)
@@ -36,6 +40,12 @@ local KARI = "BoshuKari"
 -- 地面を探す光線の、出現位置からの上と下の長さ
 local JIMEN_UE = 40
 local JIMEN_SHITA = 120
+-- 札の文字の色（いつも）と、満員の組の札の色
+local FUDA_IRO = Color3.new(1, 1, 1)
+local MANIN_IRO = Color3.fromRGB(230, 70, 60)
+-- 満員の印の名前（札の BillboardGui の下）と、札の高さのうち印に使う割合
+local MANIN = "Manin"
+local MANIN_WARIAI = 0.4
 
 type Oki = {
 	area: Boshu.Area,
@@ -75,10 +85,22 @@ local function fudaOf(parent: BasePart): TextLabel
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.GothamBold
 	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextColor3 = FUDA_IRO
 	label.TextStrokeTransparency = 0.3
 	label.Text = ""
 	label.Parent = billboard
+	-- 満員の印。満員の間だけ、数の上に出す
+	local manin = Instance.new("TextLabel")
+	manin.Name = MANIN
+	manin.Size = UDim2.fromScale(1, MANIN_WARIAI)
+	manin.BackgroundTransparency = 1
+	manin.Font = Enum.Font.GothamBold
+	manin.TextScaled = true
+	manin.TextColor3 = MANIN_IRO
+	manin.TextStrokeTransparency = 0.3
+	manin.Text = NinzuHyoji.MANIN
+	manin.Visible = false
+	manin.Parent = billboard
 	billboard.Parent = parent
 	return label
 end
@@ -218,6 +240,21 @@ local function hairu(player: Player, areaId: string, kumiById: { [number]: boole
 	return true
 end
 
+-- 札を満員の見た目にするか、今までの見た目に戻すか。満員の間は数を赤くして下へ寄せ、上に印を出す
+local function paintManin(fuda: TextLabel, manin: boolean)
+	local billboard = fuda.Parent
+	local shirushi = billboard and billboard:FindFirstChild(MANIN)
+	fuda.TextColor3 = if manin then MANIN_IRO else FUDA_IRO
+	fuda.Position = UDim2.fromScale(0, if manin then MANIN_WARIAI else 0)
+	fuda.Size = UDim2.fromScale(1, if manin then 1 - MANIN_WARIAI else 1)
+	if shirushi and shirushi:IsA("TextLabel") then
+		shirushi.Visible = manin
+	end
+	if billboard then
+		billboard:SetAttribute("Manin", if manin then true else nil)
+	end
+end
+
 local function step()
 	if not PartyService.isBoshu() then
 		if dedokoro then
@@ -272,6 +309,7 @@ local function step()
 			areaKumi[entry.area.id] = nil
 		end
 		entry.fuda.Text = if found then Boshu.fuda(found.ninzu, found.jogen) else ""
+		paintManin(entry.fuda, found ~= nil and NinzuHyoji.maninOf(PartyService.isSoroi(), found.ninzu, found.jogen))
 	end
 end
 
@@ -294,7 +332,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpBoshu",
 		"",
-		"募集エリアの様子を JSON で返す。boshu は募集を使っているか、dedokoro はエリアの出どころ（Mejirushi はプレースの目印、Kari は仮）、area はエリアごとの ID・中心 x z・辺の半分 hx hz・いる組 kumi・札の文 fuda、ima はここで組に入れた人の今いるエリア、machi は退出して入り直し待ちの人の、外へ出るまで待つエリア",
+		"募集エリアの様子を JSON で返す。boshu は募集を使っているか、dedokoro はエリアの出どころ（Mejirushi はプレースの目印、Kari は仮）、area はエリアごとの ID・中心 x z・辺の半分 hx hz・いる組 kumi・札の文 fuda・満員の見た目か manin（満員の間だけ true）、ima はここで組に入れた人の今いるエリア、machi は退出して入り直し待ちの人の、外へ出るまで待つエリア",
 		function()
 			local areaDump = {}
 			for _, entry in oki do
@@ -306,6 +344,7 @@ local function registerDebugCommands()
 					hz = entry.area.hz,
 					kumi = areaKumi[entry.area.id],
 					fuda = entry.fuda.Text,
+					manin = if entry.fuda.Parent then entry.fuda.Parent:GetAttribute("Manin") else nil,
 				})
 			end
 			local imaDump = {}

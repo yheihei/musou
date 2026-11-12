@@ -966,7 +966,7 @@ local function registerDebugCommands()
 			local player = DebugCommand.findPlayer(name)
 			local mae = phase
 			if not StageService.returnToLobby(player) then
-				return `{player.Name} の ReturnToLobby を受け付けなかった（リーダーが、リザルトのフェーズか、戦闘のサーバーのロビーのフェーズで送ったときだけ受け付ける。フェーズ {phase}）`
+				return `{player.Name} の ReturnToLobby を受け付けなかった（リーダーが、リザルトのフェーズか、戦闘のサーバーのロビーのフェーズで送ったときだけ受け付ける。ロビーのフェーズでは、前の帰還の試行が終わった直後も受け付けない（DumpIdo の modoru）。フェーズ {phase}）`
 			end
 			if mae == "Lobby" then
 				return "公開ロビーへの帰還を受け付けた（送っている最中なら、今の試行にまとめた）"

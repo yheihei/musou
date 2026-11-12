@@ -10,7 +10,8 @@
 -- - ゲームパッドのときは、画面が開いたら最初のボタンを選ぶ（スティックと十字キーで移動、A で決定）。
 --   タイトル画面を閉じた直後は Ui.MENU_SWITCH_GUARD 秒あけ、A を離してから選ぶ（連打と長押しで最初のボタンを押さないように）
 -- - 欄のステップ（SectionKit.Step）を上から並べ、決定して選択が通ったら選ぶボタンを次の欄へ進める
---   （ストーリー → ステージ → キャラクター → 秘計 → 出撃。特技は飛ばす）。B（InputMap の Modoru）で前の欄へ戻し、
+--   （ストーリー → ステージ → キャラクター → 秘計 → 出撃。特技は飛ばす。戦闘のサーバーのロビーでは、いちばん上に
+--   「公開ロビーへ戻る」が入る。順の決まりは ReplicatedStorage.Shared.SentakuDan）。B（InputMap の Modoru）で前の欄へ戻し、
 --   Y（ShutsugekiHe）で出撃ボタンへ移す。どちらも出している間だけ割り当てる（#131）
 -- - 見出しの右に、今の入力の種類の決定・戻る・出撃への操作を出す（MenuHint。タッチでは出さない）
 -- - 拒否の音は Cancel。ゲームパッドやキーの操作で選んでいるボタンが移ったら Cursor を鳴らす。
@@ -18,14 +19,21 @@
 -- - 小さい画面（スマホ横画面。Ui.isSmallScreen）では、文字とボタンを縮めずに、ロビーの右に高さいっぱいで置く
 --   （左上の非公式の表記と横に並べる。ReplicatedStorage.Shared.SmallScreen の lobbyOf）。見出しを詰め、拒否の理由は
 --   見出しに重ねて出して、その分だけ欄のスクロールを広くする。HUD はロビーでは出さない（HUDController）
+-- - サーバーを移れなかった理由と今いる場所の文（IdoClient.shippai）は、この画面を出している間はパネルの中に出す
+--   （画面の上の浮いた文は見出しに重なるので、IdoClient.shiraseAzukaru で隠す。#187 の PM判断 2026-11-12）。
+--   大きい画面は下の拒否の理由の欄、小さい画面は欄のいちばん上の行（Body.IdoShippai。見出しに重ねると、折り返した文が
+--   いちばん上の「公開ロビーへ戻る」を覆うため）。出しておく秒は Config の Ido 節の ShippaiHyoji
+-- - 確認用に、今ゲームパッドで移れる段の名前（上から順）を ScreenGui の Attribute の Dan にコンマ区切りで置く
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
+local SentakuDan = require(ReplicatedStorage.Shared.SentakuDan)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local InputLog = require(script.Parent.Parent.InputLog)
@@ -78,6 +86,8 @@ type Gui = {
 	body: ScrollingFrame,
 	footer: Frame,
 	message: TextLabel,
+	-- 小さい画面で、欄のいちばん上に出す、サーバーを移れなかった理由と今いる場所の文
+	shippai: TextLabel,
 }
 
 -- 決定して送り、通るのを待っている選択。step はステップの名前
@@ -94,6 +104,17 @@ end
 
 local function buildGui(): Gui
 	-- 位置と大きさは applyLayout が画面の大きさに合わせて決める
+	local shippai = Ui.text({
+		Name = "IdoShippai",
+		LayoutOrder = -2,
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Font = Ui.Font.Bold,
+		TextColor3 = Ui.Color.HealthLow,
+		TextWrapped = true,
+		Text = "",
+		Visible = false,
+	})
 	local body = Ui.create("ScrollingFrame", {
 		Name = "Body",
 		BackgroundTransparency = 1,
@@ -112,6 +133,7 @@ local function buildGui(): Gui
 			PaddingLeft = UDim.new(0, 12),
 			PaddingRight = UDim.new(0, 16),
 		}),
+		shippai,
 	})
 	local footer = Ui.create("Frame", {
 		Name = "Footer",
@@ -167,6 +189,7 @@ local function buildGui(): Gui
 		body = body :: ScrollingFrame,
 		footer = footer :: Frame,
 		message = message,
+		shippai = shippai,
 	}
 end
 
@@ -220,13 +243,37 @@ function SelectionController.start()
 
 	-- 拒否の理由を出す。続けて届いたら新しい方を出し、古い方の消す予定は取り消す
 	local messageToken = 0
-	local function showMessage(text: string)
+	local function showMessage(text: string, seconds: number?)
 		messageToken += 1
 		local token = messageToken
 		gui.message.Text = text
-		task.delay(MESSAGE_TIME, function()
+		task.delay(seconds or MESSAGE_TIME, function()
 			if messageToken == token then
 				gui.message.Text = ""
+			end
+		end)
+	end
+
+	-- サーバーを移れなかった理由と今いる場所の文を、パネルの中に出す。大きい画面は下の拒否の理由の欄、
+	-- 小さい画面は欄のいちばん上の行（見えるように、欄をいちばん上へ戻す）
+	local shippaiToken = 0
+	local function hideShippai()
+		shippaiToken += 1
+		gui.shippai.Visible = false
+	end
+	local function showShippai(text: string, seconds: number)
+		if not small then
+			showMessage(text, seconds)
+			return
+		end
+		shippaiToken += 1
+		local token = shippaiToken
+		gui.shippai.Text = text
+		gui.shippai.Visible = true
+		gui.body.CanvasPosition = Vector2.zero
+		task.delay(seconds, function()
+			if shippaiToken == token then
+				gui.shippai.Visible = false
 			end
 		end)
 	end
@@ -266,14 +313,15 @@ function SelectionController.start()
 	local bar = ShutsugekiBar.build(context)
 	bar.frame.Parent = gui.footer
 	local sections: { SectionKit.Section } = {
+		-- 戦闘のサーバーのロビーに残った人の「公開ロビーへ戻る」（#187）。欄のいちばん上に出るので、ステップもいちばん上
+		-- （出していない間はステップごと飛ばす。画面を開いたときに最初に選ぶボタンは持たない）
+		KikanSection.build(context),
 		NinzuSection.build(context),
 		StageSection.build(context),
 		CharacterSection.build(context),
 		TokugiSection.build(context),
 		HikeiSection.build(context),
 		bar,
-		-- 戦闘のサーバーのロビーに残った人の「公開ロビーへ戻る」（#187。ステップを持たないので、欄の進みには入らない）
-		KikanSection.build(context),
 	}
 	for _, section in sections do
 		if section ~= bar then
@@ -313,20 +361,24 @@ function SelectionController.start()
 		return nil
 	end
 
+	-- ステップの今の様子（選べるボタンがあるか）。順の決まりは SentakuDan
+	local function danOf(): { SentakuDan.Dan }
+		local list: { SentakuDan.Dan } = {}
+		for index, step in steps do
+			-- 飛ばす欄のボタンは、今までどおり引かない
+			list[index] = {
+				name = step.name,
+				optional = step.optional,
+				aru = not step.optional and step.focus() ~= nil,
+			}
+		end
+		return list
+	end
+
 	-- from の番号から direction（1 か -1）の向きにたどり、選ぶボタンのある最初のステップのボタン。飛ばす欄は飛ばす
 	local function stepButton(from: number, direction: number): GuiObject?
-		local index = from + direction
-		while steps[index] do
-			local step = steps[index]
-			if not step.optional then
-				local button = step.focus()
-				if button then
-					return button
-				end
-			end
-			index += direction
-		end
-		return nil
+		local index = SentakuDan.tsugi(danOf(), from, direction)
+		return if index then steps[index].focus() else nil
 	end
 
 	local function indexOf(name: string): number?
@@ -456,6 +508,8 @@ function SelectionController.start()
 	end
 
 	local wasVisible = false
+	-- パネルの中に出した、サーバーを移れなかった文の番号（同じ文を出し直さない）
+	local shippaiBan: number? = nil
 	-- タイトル画面を出していたか（閉じた直後に開いたかを見分ける）
 	local titleWasOpen = TitleController.isOpen()
 	local function refresh()
@@ -464,11 +518,19 @@ function SelectionController.start()
 		local visible = shouldShow()
 		gui.screen.Enabled = visible
 		bindMenu(visible)
+		-- サーバーを移れなかった文は、この画面を出している間はパネルの中に出す（浮いた文は見出しに重なる）
+		IdoClient.shiraseAzukaru(visible)
 		if state and visible then
 			for _, section in sections do
 				section.update(state)
 			end
 			advancePending(state)
+			gui.screen:SetAttribute("Dan", table.concat(SentakuDan.ichiran(danOf()), ","))
+			local bun, ban, nokori = IdoClient.shippai()
+			if bun and ban ~= shippaiBan then
+				shippaiBan = ban
+				showShippai(bun, math.min(nokori, Config.Ido.ShippaiHyoji))
+			end
 		end
 		if visible and not wasVisible and Ui.inputKind() == "Gamepad" then
 			-- タイトル画面を閉じた直後は、連打した A を受けないように少しあけてから選ぶ
@@ -481,6 +543,9 @@ function SelectionController.start()
 				GuiService.SelectedObject = nil
 			end
 			gui.message.Text = ""
+			-- 出し直したときに、まだ残っている文を出せるように忘れる
+			hideShippai()
+			shippaiBan = nil
 		end
 		wasVisible = visible
 		titleWasOpen = titleOpen
@@ -500,6 +565,10 @@ function SelectionController.start()
 		end
 		pending = nil
 		SoundPlayer.playUi("Cancel")
+		if reason == "IdoShippai" and IdoClient.shippai() ~= nil then
+			-- 移れなかった理由と今いる場所の文を出している。同じ欄を、同じ中身の拒否の文で書き換えない
+			return
+		end
 		showMessage(RejectMessage.of(reason))
 	end)
 	Ui.onInputKindChanged(function(kind)

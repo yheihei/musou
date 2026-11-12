@@ -107,6 +107,9 @@ IdoHyoji.ATTRIBUTE = "IdoJotai"
 IdoHyoji.YUKOU_ATTRIBUTE = "YoyakuIdo"
 -- 戦闘のサーバーのロビーに残った人の、出撃前の画面のボタンの文
 IdoHyoji.MODORU_TEXT = "公開ロビーへ戻る"
+-- 「公開ロビーへ戻る」のすぐ下の 1 行。リーダー以外には押せない理由、2 人以上で移るリーダーには一緒に移る人
+IdoHyoji.MODORU_LEADER_TEXT = "リーダーだけが戻せます"
+IdoHyoji.MODORU_ZENIN_TEXT = "出撃メンバー全員で戻ります"
 -- クライアントが、サーバーをまたいで計測を持ち越す TeleportService の設定の名前
 IdoHyoji.KEISOKU_SETTING = "IdoKeisoku"
 
@@ -247,6 +250,29 @@ end
 -- 送っている最中の重なりは、送る側が 1 つの試行にまとめる
 function IdoHyoji.modoreru(sento: boolean, phase: string, leader: boolean, machi: boolean): boolean
 	return IdoHyoji.modoruDasu(sento, phase) and leader and not machi
+end
+
+-- 帰還の試行が終わった直後で、「公開ロビーへ戻る」をまだ受け付けない間か（すぐ失敗する送り先への連打で試行を重ねない）。
+-- owatta は前の帰還の試行が終わった時刻（無ければ nil）、now は今の時刻（同じ時計の秒）。サーバーの検査とボタンの両方で使う。
+-- ボタンは知らせが届いた時刻から数えるので、サーバーが受け付けない間は必ず押せない
+function IdoHyoji.modoruMachi(owatta: number?, now: number): boolean
+	return owatta ~= nil and now - owatta < Config.Ido.ModoruMachi
+end
+
+-- 受け付けるまでの残りの秒（待たなくてよければ 0）
+function IdoHyoji.modoruNokori(owatta: number?, now: number): number
+	if owatta == nil then
+		return 0
+	end
+	return math.max(0, Config.Ido.ModoruMachi - (now - owatta))
+end
+
+-- 「公開ロビーへ戻る」のすぐ下に出す 1 行。ninzu は一緒に移る人数（待機中でない人）。出すものが無ければ nil（1 人のリーダー）
+function IdoHyoji.modoruSetsumei(leader: boolean, ninzu: number): string?
+	if not leader then
+		return IdoHyoji.MODORU_LEADER_TEXT
+	end
+	return if ninzu >= 2 then IdoHyoji.MODORU_ZENIN_TEXT else nil
 end
 
 -- 押した直後（Oshita）に、移動せずにフェーズが変わったか。oshita は押したときのフェーズ（分からなければ、出撃はロビー、
@@ -441,7 +467,13 @@ end
 
 -- 画面に出す文のすべて（対訳の照合と、はみ出しの確認用）
 function IdoHyoji.bunIchiran(): { string }
-	local list: { string } = { IdoHyoji.midashi("Shutsugeki"), IdoHyoji.midashi("Kikan"), IdoHyoji.MODORU_TEXT }
+	local list: { string } = {
+		IdoHyoji.midashi("Shutsugeki"),
+		IdoHyoji.midashi("Kikan"),
+		IdoHyoji.MODORU_TEXT,
+		IdoHyoji.MODORU_LEADER_TEXT,
+		IdoHyoji.MODORU_ZENIN_TEXT,
+	}
 	for _, text in JOTAI do
 		table.insert(list, text)
 	end

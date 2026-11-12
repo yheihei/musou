@@ -21,9 +21,13 @@
 --   個体の出直し・複数人の同時の接近で重ならない）
 -- - Saigo は GundanService の yosuChanged（最終離脱。倒れた本人の台詞の後に、それを受ける台詞を出す）、Tochaku は TochakuService.tochaku
 -- - どの変化にも最終離脱した上忍（TochakuService.taijoOf）を添える（zaisen と taijo の判断。#184）
--- - 目標の指示（#184 の PM判断 2026-11-11。MokuhyoService）には、開始の行を送り終えた後と、到着の台詞を送った後に、その段階が
---   済んだことを知らせる（sunda。窓口で台詞を止めている間も知らせる）。目標ごとの先に済ませる段階がそろうまで待たせるのは
+-- - 目標の指示（#184 の PM判断 2026-11-11。MokuhyoService）には、開始の行を送り終えた後に、その段階が済んだことを知らせる
+--   （sunda。窓口で台詞を止めている間も知らせる）。目標ごとの先に済ませる段階がそろうまで待たせるのは
 --   MokuhyoService（PM判断 2026-11-12）。戦闘のフェーズを抜けたら、まだ送っていない目標を破棄させる（kecchaku）
+-- - 到着の台詞（Tochaku の分岐の行とハヤテの共通の行）は、着いた時に選んで出したことにし（アウンが在戦か最終離脱かの分岐を
+--   その時に確定する）、送るのは MokuhyoService に任せる（tochaku。開始の会話の途中なら、開始の行を送り終えるまで待たせて
+--   1度だけ送り、その後に着いた将への目標を送る。PM判断 2026-11-12 の続き）。窓口で台詞を止めている間に着いたら、行は
+--   選ばずに到着だけ知らせる
 -- - Sekkin・Oshi・Nokori・Heiryoku は、CheckInterval 秒ごとに戦場を見回って拾う
 --   - Sekkin は、まだ出していない接近の台詞があるときだけ、拠点ごとに、相手の軍の部隊（潜んでいる伏兵部隊を除く）が
 --     中心から SekkinRange 以内にいれば拾う
@@ -56,6 +60,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
 local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
+local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local SenkyoSerifu = require(ReplicatedStorage.Shared.SenkyoSerifu)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -259,6 +264,35 @@ local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 	end
 end
 
+-- 将 id が着いた時の到着の台詞（Tochaku の行）を選び、出したことにして返す（played を書き換える。送るのは
+-- MokuhyoService.tochaku）。分岐（zaisen・taijo）は今の最終離脱で決め、後で選び直さない。戦闘のフェーズの外・窓口で
+-- 止めている間・合う行が無いときは空
+local function tochakuNoGyo(id: string): { Mokuhyo.TochakuGyo }
+	local gyo: { Mokuhyo.TochakuGyo } = {}
+	if not active or not enabled or StageService.getPhase() ~= "Battle" then
+		return gyo
+	end
+	local henka: SenkyoSerifu.Henka = { kikkake = "Tochaku", jonin = id, taijo = TochakuService.taijoOf() }
+	local picked = SenkyoSerifu.pick(entries, henka, played, sortiedCharacters(StageService.getMembers()))
+	if #picked == 0 then
+		log(`{describe(henka)} に合う台詞は無かった`)
+		return gyo
+	end
+	for _, entry in SenkyoSerifu.dasu(picked, played) do
+		table.insert(gyo, {
+			id = entry.id,
+			speaker = entry.speaker,
+			hyojo = entry.hyojo,
+			zaisen = entry.zaisen,
+			taijo = entry.taijo,
+		})
+		log(
+			`{describe(henka)} で、{entry.speaker} の台詞 {entry.id} を選んだ（送るのは MokuhyoService）`
+		)
+	end
+	return gyo
+end
+
 -- 開始の会話を戦闘の画面で流す（#87）。計画の行を、戦闘のフェーズを始めてからの送る時刻（KaishiKaiwa.okuruOf。
 -- 2本目からは前の行を出しきる少し前）に1本ずつ送る。
 -- ban は始めたときの出撃の番号で、戦闘のフェーズを抜けるか出撃し直して番号が進んでいたら、残りは送らない
@@ -290,7 +324,7 @@ local function kaishiWoNagasu(ban: number, plan: { KaishiKaiwa.Line })
 		end
 	end
 	-- 開始の会話と出撃しているキャラクターの行の段階が済んだ（#184。台詞を止めていても、行を出せなくても済んだことにする）。
-	-- 開始の会話の途中で着いた将への目標も、ここで送る
+	-- 開始の会話の途中で着いた将の到着の台詞と目標も、ここで送る
 	if ban == kaishiBan and active then
 		MokuhyoService.sunda("Kaishi")
 	end
@@ -736,9 +770,9 @@ function SenkyoSerifuService.start()
 	end)
 	JoninService.defeated:Connect(onDefeated)
 	TochakuService.tochaku:Connect(function(id: string)
-		handle({ kikkake = "Tochaku", jonin = id })
-		-- 到着の分岐の行とハヤテの共通の行の段階が済んだ（#184。開始の段階がまだなら、着いた将への目標は待たせる）
-		MokuhyoService.sunda("Tochaku", id)
+		-- 到着の分岐の行とハヤテの共通の行は、今の分岐で選んで渡す（#184。開始の段階がまだなら、行も着いた将への目標も
+		-- 開始の行を送り終えるまで待たせる）
+		MokuhyoService.tochaku(id, tochakuNoGyo(id))
 	end)
 	JoninService.kotaiChanged:Connect(function(id: string, present: boolean)
 		if present then

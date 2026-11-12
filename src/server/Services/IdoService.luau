@@ -96,6 +96,10 @@ local otoshitaRiyu: string? = nil
 local okutta = 0
 -- 最後に置いた知らせ（確認用）
 local saigoTsuchi: string? = nil
+-- 最後に帰還の試行が終わった（送れずに落とした）時刻（os.clock）。直後のロビーからの帰還を受け付けない（IdoHyoji.modoruMachi）
+local kikanOwatta: number? = nil
+-- ロビーからの帰還を、前の試行が終わった直後なので受け付けなかった回数（確認用）
+local modoruKotowatta = 0
 local tochaku: Tochaku? = nil
 -- 入ったときに読んだ切符の種類（UserId から。確認用）
 local kippuShurui: { [number]: string } = {}
@@ -139,6 +143,9 @@ local function otosu(okuri: Okuri, riyu: string, hyoji: IdoHyoji.Riyu)
 		return
 	end
 	okuri.owari = true
+	if okuri.shurui == "Kikan" then
+		kikanOwatta = os.clock()
+	end
 	-- 落とした先のフェーズの変化より先に、理由と今いる場所を知らせる
 	shiraseru(okuri, "Shippai", hyoji)
 	for _, member in okuri.members do
@@ -297,7 +304,8 @@ end
 -- 戦闘のサーバーから公開サーバーへ帰す。送ったら（送っている最中も）true、同じサーバーのロビーへ戻すなら false。
 -- ロビーのフェーズからの帰還（帰還に失敗してこのサーバーのロビーに残った人の「公開ロビーへ戻る」。#187 の PM判断 2026-11-12）は、
 -- リーダーが押したときだけ、切符からの出撃を待っている間でなければ受け付ける（IdoHyoji.modoreru）。
--- 押し直しは新しい試行（新しい番号）になり、保存の待ちからやり直す。送っている最中の重なりは今の試行にまとめる
+-- 押し直しは新しい試行（新しい番号）になり、保存の待ちからやり直す。送っている最中の重なりは今の試行にまとめる。
+-- 前の帰還の試行が終わってから Config の Ido 節の ModoruMachi 秒は受け付けない（リザルトからの帰還には掛けない）
 local function okuruKikan(player: Player, members: { Player }, koko: () -> ()): boolean
 	if isIdoChu(members) then
 		return true
@@ -310,6 +318,11 @@ local function okuruKikan(player: Player, members: { Player }, koko: () -> ()): 
 		local current = tochaku
 		local machi = current ~= nil and current.jotai == "Machi"
 		if not IdoHyoji.modoreru(true, phase, PartyService.getLeader() == player, machi) then
+			return false
+		end
+		-- 前の帰還の試行が終わった直後は受け付けない（すぐ失敗する送り先への連打で試行を重ねない。ボタンも同じ秒だけ送らない）
+		if IdoHyoji.modoruMachi(kikanOwatta, os.clock()) then
+			modoruKotowatta += 1
 			return false
 		end
 	end
@@ -546,7 +559,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpIdo",
 		"",
-		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み、hozon は最後に送る前に記録の書き込みを待った秒と結果（Kaketa は書けて送った、Shippai は保存に失敗した変更が残って送らなかった、Jikangire は書き終わらずに送らなかった）、tsuchi は最後にメンバーの Attribute（IdoJotai）に置いた知らせ（番号|種類|段階|理由|失敗の後にいる場所|やり直した回数|保存を待った秒）、tome は移動の呼び出しを止めているか、han は読み込み表示の版とプレースの版",
+		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み、hozon は最後に送る前に記録の書き込みを待った秒と結果（Kaketa は書けて送った、Shippai は保存に失敗した変更が残って送らなかった、Jikangire は書き終わらずに送らなかった）、tsuchi は最後にメンバーの Attribute（IdoJotai）に置いた知らせ（番号|種類|段階|理由|失敗の後にいる場所|やり直した回数|保存を待った秒）、tome は移動の呼び出しを止めているか、modoru は最後に帰還の試行が終わってからの秒/その直後なのでロビーからの帰還を受け付けない間か（Config の Ido 節の ModoruMachi 秒）/受け付けなかった回数（試行がまだ無ければ秒は -）、han は読み込み表示の版とプレースの版",
 		function()
 			local chu = 0
 			for _ in idoChu do
@@ -558,7 +571,7 @@ local function registerDebugCommands()
 			end
 			local current = tochaku
 			return string.format(
-				"sento=%s yukou=%s keika=%.1f okutta=%d otoshita=%d riyu=%s idoChu=%d kippu=%s tochaku=%s phase=%s hozon=%s tsuchi=%s tome=%s han=%d/%d",
+				"sento=%s yukou=%s keika=%.1f okutta=%d otoshita=%d riyu=%s idoChu=%d kippu=%s tochaku=%s phase=%s hozon=%s tsuchi=%s tome=%s modoru=%s han=%d/%d",
 				tostring(SentoHantei.isSento()),
 				tostring(yukou()),
 				workspace.DistributedGameTime,
@@ -574,6 +587,12 @@ local function registerDebugCommands()
 				if hozonMatta then string.format("%.1f/%s", hozonMatta, hozonKekka or "-") else "-",
 				saigoTsuchi or "-",
 				tostring(tome),
+				string.format(
+					"%s/%s/%d",
+					if kikanOwatta then string.format("%.1f", os.clock() - kikanOwatta) else "-",
+					tostring(IdoHyoji.modoruMachi(kikanOwatta, os.clock())),
+					modoruKotowatta
+				),
 				IdoHyoji.HAN,
 				game.PlaceVersion
 			)

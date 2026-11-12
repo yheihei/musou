@@ -359,6 +359,33 @@ test(
 	end
 )
 
+test("帰還の試行が終わった直後は、公開ロビーへ戻るを受け付けない", function()
+	local machi = Config.Ido.ModoruMachi
+	expect(machi > 0).toBe(true)
+	-- まだ試行が無ければ待たない
+	expect(IdoHyoji.modoruMachi(nil, 100)).toBe(false)
+	expect(IdoHyoji.modoruNokori(nil, 100)).toBe(0)
+	-- 終わった瞬間と、150ms 後の 2 回目のクリック
+	expect(IdoHyoji.modoruMachi(100, 100)).toBe(true)
+	expect(IdoHyoji.modoruMachi(100, 100.15)).toBe(true)
+	expect(IdoHyoji.modoruNokori(100, 100.15)).toBeNear(machi - 0.15)
+	-- 過ぎたら受け付ける
+	expect(IdoHyoji.modoruMachi(100, 100 + machi)).toBe(false)
+	expect(IdoHyoji.modoruNokori(100, 100 + machi)).toBe(0)
+	expect(IdoHyoji.modoruNokori(100, 100 + machi + 5)).toBe(0)
+end)
+
+test(
+	"公開ロビーへ戻るの下の 1 行は、リーダー以外に理由、2 人以上のリーダーに一緒に移る人",
+	function()
+		expect(IdoHyoji.modoruSetsumei(false, 1)).toBe("リーダーだけが戻せます")
+		expect(IdoHyoji.modoruSetsumei(false, 3)).toBe("リーダーだけが戻せます")
+		expect(IdoHyoji.modoruSetsumei(true, 1)).toBe(nil)
+		expect(IdoHyoji.modoruSetsumei(true, 2)).toBe("出撃メンバー全員で戻ります")
+		expect(IdoHyoji.modoruSetsumei(true, 4)).toBe("出撃メンバー全員で戻ります")
+	end
+)
+
 test("押した直後のフェーズの変化は、押したときのフェーズと比べる", function()
 	-- リザルトから押した帰還が、同じサーバーのロビーへ戻った
 	expect(IdoHyoji.kirikaeta("Kikan", "Result", "Lobby")).toBe(true)
@@ -406,7 +433,7 @@ test("覆いの文は、見出しと状態の 1 行。文は重ならない", fu
 	expect(IdoHyoji.jotai("Hozon", "Kikan", 0)).toBe("記録を保存しています")
 	expect(IdoHyoji.jotai("Setsuzoku", "Kikan", 0)).toBe("サーバーへ接続しています")
 	local list = IdoHyoji.bunIchiran()
-	expect(#list).toBe(19)
+	expect(#list).toBe(21)
 	local seen: { [string]: boolean } = {}
 	for _, text in list do
 		expect(seen[text]).toBe(nil)
