@@ -1314,9 +1314,11 @@ test(
 		local chijimiGamen: { [string]: boolean } = {}
 		local erabiKumi = 0
 		local erabiHi = 1
+		local okenai: { string } = {}
 		local function miru(label: string, layout: TouchLayout.Layout, kaiwa: Rect?)
 			local moto = Sumiobi.touchOkibaOf("Hikei", layout, nil, kaiwa)
 			if not moto then
+				table.insert(okenai, label)
 				-- 会話の枠を避けて置けない画面は、今までどおり出さない
 				expect(Sumiobi.touchHikeiOkibaOf(bun[1], layout, kaiwa, byogaHaba, takasaOf)).toBe(nil)
 				return
@@ -1517,6 +1519,17 @@ test(
 			local width, height = tonumber(w), tonumber(t)
 			if not (width and height and width >= 650 and width <= 770 and height >= 465 and height <= 475) then
 				error(`{label}: 置き場所を選び直す`)
+			end
+		end
+		-- 会話の枠を出している間に帯を置けない組（出さない。出していた帯は打ち切って薄く消し、秘計の知らせだけが残る）は
+		-- 15081（置ける組は 74531）。端末の判断のスマホは 0、小さい画面のタブレットの判断は 170（会話 3 行 34・4 行 136）、
+		-- 窓口のタブレットは 7346、判断を渡さない配置は 7565（会話 2 行 1392・3 行 2679・4 行 3494）。会話なしはどの画面も置ける
+		-- （#144 の PM判断 2026-11-13 15:46「全文通知を打ち切って欠落させる処理は別途確認」の数。減らしたら数を直す）
+		expect(#okenai).toBe(15081)
+		expect(kazu.okiba).toBe(74531)
+		for _, label in okenai do
+			if not string.find(label, "会話%d行") or string.find(label, "^窓口スマホ") then
+				error(`{label}: 帯を置けない`)
 			end
 		end
 		expect(erabi).toBe(39)
