@@ -474,13 +474,14 @@ test(
 )
 
 test(
-	"秘計の帯の見える範囲は、帯に、消え際に右へずれる分を足した範囲（左へは出ない。ずれる距離は hikeiJotaiOf の zureX の一番大きい値と同じ）",
+	"秘計の帯は、操作ボタンの無い PC の配置では消え際に右へずれ、操作ボタンを出している配置（hikeiYokoNashiOf）では出始めから消えるまで右へ動かず、薄れ方と出始めの顔の入りは同じ（#144 の PM判断 2026-11-13 13:47）",
 	function()
 		local h = Config.Sumiobi.Hikei
-		-- 消え際の横ずれは 0 から Zure まで（つないだ帯も同じ）。出している間は 0
+		-- PC の配置。消え際の横ずれは 0 から Zure まで（つないだ帯も同じ）。出している間は 0
 		local hold = Sumiobi.jikanOf("Hikei")
 		local kieru = Config.DaiEnshutsu.Kieru
 		local saidai = 0
+		local kaoHidari = 0
 		for i = 0, 2000 do
 			local t = (hold + kieru) * i / 2000
 			for _, jotai in { Sumiobi.hikeiJotaiOf(t, hold), HikeiHakka.tsunagiJotaiOf(t, hold, hold / 2) } do
@@ -490,23 +491,25 @@ test(
 					expect(jotai.zureX).toBe(0)
 				end
 				saidai = math.max(saidai, jotai.zureX)
+				-- 操作ボタンを出している配置。帯は動かず、顔は左から入るだけ（右へは出ない）。ほかの値は PC と同じ
+				local moto = table.clone(jotai)
+				local nashi = Sumiobi.hikeiYokoNashiOf(jotai)
+				expect(jotai).toEqual(moto)
+				expect(nashi.zureX).toBe(0)
+				expect(nashi.kaoX).toBe(math.min(jotai.kaoX, 0))
+				kaoHidari = math.min(kaoHidari, nashi.kaoX)
+				moto.zureX, moto.kaoX = 0, nashi.kaoX
+				expect(nashi).toEqual(moto)
 			end
 		end
 		expect(Sumiobi.hikeiZureOf()).toBe(h.Zure)
 		expect(saidai > h.Zure * 0.99).toBe(true)
-		-- 見える範囲は、帯の左端と上下はそのまま、右へ Zure（画面のピクセルへ直す）だけ広い。伸ばした帯も同じ
-		local okiba = { x = 0, y = 187, scale = 0.35, nagasa = 880 }
-		local obi = Sumiobi.obiOf("Hikei", okiba)
-		expectRect(Sumiobi.hikeiHaniOf(okiba), obi.x, obi.y, obi.width + h.Zure * 0.35, obi.height)
-		local nobita = Sumiobi.nobiObiOf(okiba, 40, 30)
-		expectRect(Sumiobi.hikeiHaniOf(okiba, 40, 30), nobita.x, nobita.y, nobita.width + h.Zure * 0.35, nobita.height)
-		-- 描画（SumiobiHyoji）は Ugoki を zureX だけ動かす。ずれる距離を別に書かない
-		local source = testkit.readFile("src/client/SumiobiHyoji.luau")
-		if source then
-			expect(string.find(source, "g.ugoki.Position = UDim2.fromOffset(jotai.zureX, 0)", 1, true) ~= nil).toBe(
-				true
-			)
-		end
+		expect(kaoHidari).toBe(-h.KaoZure)
+		-- 2026-11-13（816a678）の PC の見え方の値のまま（消え際の真ん中で、右へ Zure × easeOut(0.5)、濃さ 0.5）
+		local naka = Sumiobi.hikeiJotaiOf(hold + kieru / 2, hold)
+		expect(naka.zureX).toBeNear(h.Zure * Sumiobi.easeOut(0.5), 1e-9)
+		expect(naka.kaoX).toBeNear(naka.zureX, 1e-9)
+		expect(naka.koi).toBeNear(0.5, 1e-9)
 	end
 )
 
@@ -1253,7 +1256,7 @@ local function sotoOf(o: Rect): Rect
 end
 
 test(
-	"折り返した説明は、スマホ・タブレット・端末の判断を渡さないタッチの配置で、伸ばした帯が画面の中で、出している間は操作ボタン・秘計の枚・戦況・体力の枠・会話の枠に掛からず、真下の部品とは丸めを含めて ButtonAida 以上あく。下へ伸ばしきれない画面は上へ寄せる。真下の部品は消え際の横ずれを含む範囲で数えるが、それでは全文が入らない 128 画面は横ずれを含めずに数え直す。会話の枠 4 行・持ち込み 0〜2 枚の 39 画面は末尾を省く（未解決。#144 の PM判断 2026-11-12・2026-11-13）",
+	"説明は、スマホ・タブレット・端末の判断を渡さないタッチの配置のどの画面でも末尾を省かず、折り返して伸ばした帯が画面の中で、出始めから消えるまで操作ボタン・秘計の枚・戦況・体力の枠・会話の枠に掛からず、真下の部品とは丸めを含めて ButtonAida 以上あく。下へ伸ばしきれない画面は上へ寄せ、それでも入らない 39 画面（会話の枠 4 行・持ち込み 0〜2 枚）だけ置き場所を選び直す（#144 の PM判断 2026-11-13 13:47）",
 	function()
 		local h = Config.Sumiobi.Hikei
 		local minText = Config.SmallScreen.MinTextSize
@@ -1264,13 +1267,15 @@ test(
 		-- 伸ばした帯の下端と、真下の部品（丸めた上端）の間の一番小さい値（画面のピクセル）
 		local aidaSaisho = math.huge
 		local gyoSaidai = 1
-		-- 末尾を省く画面と、真下の部品を横ずれを含めない範囲で数え直した画面
-		local habukuGamen: { [string]: boolean } = {}
-		local zureNashiGamen: { [string]: boolean } = {}
+		-- 置き場所を選び直した画面と、その数（画面と文の組）、選び直した置き場所の倍率の、いつもの置き場所に対する比の一番小さい値
+		local erabiGamen: { [string]: boolean } = {}
+		local erabiKumi = 0
+		local erabiHi = 1
 		local function miru(label: string, layout: TouchLayout.Layout, kaiwa: Rect?)
-			local okiba = Sumiobi.touchOkibaOf("Hikei", layout, nil, kaiwa)
-			if not okiba then
+			local moto = Sumiobi.touchOkibaOf("Hikei", layout, nil, kaiwa)
+			if not moto then
 				-- 会話の枠を避けて置けない画面は、今までどおり出さない
+				expect(Sumiobi.touchHikeiOkibaOf(bun[1], layout, kaiwa, byogaHaba, takasaOf)).toBe(nil)
 				return
 			end
 			kazu.okiba += 1
@@ -1284,15 +1289,44 @@ test(
 			if kaiwa then
 				table.insert(obstacles, sotoOf(kaiwa))
 			end
-			local motoHani = Sumiobi.hikeiHaniOf(okiba)
 			local oreta = false
 			for _, text in bun do
-				local oki, zure = Sumiobi.touchSetsumeiOkiOf(text, okiba, layout, kaiwa, byogaHaba, takasaOf)
+				-- いつもの置き場所で全文が入れば、置き場所は変えない（816a678 までと同じ touchOkibaOf の結果）
+				local okiba = Sumiobi.touchHikeiOkibaOf(text, layout, kaiwa, byogaHaba, takasaOf) :: Sumiobi.Okiba
+				if Sumiobi.touchSetsumeiOkiOf(text, moto, layout, kaiwa, byogaHaba, takasaOf).habuku then
+					erabiGamen[label] = true
+					erabiKumi += 1
+					erabiHi = math.min(erabiHi, okiba.scale / moto.scale)
+					-- 選び直した帯も、左端から出て、大きい文字は TouchMojiMin 以上、顔はほかの部品と Gap 以上あく
+					if okiba.x ~= 0 then
+						table.insert(failures, `{label}: {text} の選び直した帯が左端から出ない`)
+					end
+					if Sumiobi.mojiSizeOf("Hikei") * okiba.scale < Config.Sumiobi.TouchMojiMin - 1e-9 then
+						table.insert(failures, `{label}: {text} の選び直した帯の大きい文字が小さい`)
+					end
+					local kao = {
+						x = okiba.x + h.KaoX * okiba.scale,
+						y = okiba.y,
+						width = h.KaoSize * okiba.scale,
+						height = h.Takasa * okiba.scale,
+					}
+					for _, o in Sumiobi.touchObstaclesOf(layout) do
+						if TouchLayout.overlaps(kao, scaled(o, k), gap - 1e-6) then
+							table.insert(failures, `{label}: {text} の選び直した帯の顔が部品に近い`)
+						end
+					end
+					if kaiwa and TouchLayout.overlaps(kao, kaiwa, gap - 1e-6) then
+						table.insert(failures, `{label}: {text} の選び直した帯の顔が会話の枠に近い`)
+					end
+				else
+					expect(okiba).toEqual(moto)
+				end
+				local oki = Sumiobi.touchSetsumeiOkiOf(text, okiba, layout, kaiwa, byogaHaba, takasaOf)
 				if oki.size * okiba.scale < minText - 1e-6 then
 					table.insert(failures, `{label}: {text} が 12px より小さい`)
 				end
 				if oki.habuku then
-					habukuGamen[label] = true
+					table.insert(failures, `{label}: {text} の末尾を省く`)
 					continue
 				end
 				if not oki.orikaeshi then
@@ -1307,13 +1341,9 @@ test(
 				if not kaiwa and oki.takasa > oki.size * 2 + 1e-6 then
 					table.insert(failures, `{label}: {text} が 2 行に入らない`)
 				end
-				if not zure then
-					zureNashiGamen[label] = true
-				end
 				-- 説明は伸ばした帯の中（下に SetsumeiShita あく）で、伸ばした帯は画面の中。上へは顔の上端（箱の上端）まで
 				local setsumei = Sumiobi.setsumeiRectOf(okiba, oki)
 				local obi = Sumiobi.nobiObiOf(okiba, oki.nobi, oki.ue)
-				local hani = Sumiobi.hikeiHaniOf(okiba, oki.nobi, oki.ue)
 				local shita = obi.y + obi.height
 				if
 					setsumei.y + setsumei.height + h.SetsumeiShita * okiba.scale > shita + 1e-6
@@ -1328,20 +1358,12 @@ test(
 				if obi.y < okiba.y - 1e-6 then
 					table.insert(failures, `{label}: {text} の帯が顔の上端より上`)
 				end
-				-- 真下の部品を数えた横の範囲（消え際の横ずれを含む見える範囲。数え直した画面は帯そのもの）
-				local migi = if zure then hani.x + hani.width else obi.x + obi.width
+				-- 帯は右へ動かさない（hikeiYokoNashiOf）ので、出始めから消えるまで同じ範囲
+				local migi = obi.x + obi.width
 				for _, o in obstacles do
 					if TouchLayout.overlaps(obi, o) then
-						-- 出している間の帯は、押すボタン・HUD の部品・会話の枠に掛からない（実際に押せる範囲）
+						-- 帯は、押すボタン・HUD の部品・会話の枠に掛からない（実際に押せる範囲）
 						table.insert(failures, `{label}: {text} の帯が部品に重なる`)
-					elseif TouchLayout.overlaps(hani, o) then
-						-- 消え際の横ずれで掛かるのは、伸ばす前の帯でも掛かる右の部品だけ（数え直した画面を除く）
-						if zure and not TouchLayout.overlaps(motoHani, o) then
-							table.insert(
-								failures,
-								`{label}: {text} の帯が、伸ばしたために横ずれで部品に掛かる`
-							)
-						end
 					elseif o.x < migi and obi.x < o.x + o.width and o.y >= shita - 1e-6 then
 						-- 真下の部品とは、丸めた実際の画面で ButtonAida 以上あく
 						local aida = o.y - math.ceil(shita - 1e-6)
@@ -1423,37 +1445,28 @@ test(
 		expect(gyoSaidai <= 3).toBe(true)
 		-- 伸ばした帯と真下の部品（ガード・通常攻撃・チャージなど）の間は、丸めた実際の画面で ButtonAida 以上（上で見た）
 		expect(aidaSaisho >= h.ButtonAida).toBe(true)
-		-- 上へ寄せる画面と、帯の下端を伸ばす前より上げる画面がある（調べられている）。上は顔の上端まで、真上の部品とは Gap 以上
-		-- （上で見た）。伸ばした帯が画面の高さの 55%（Soko。目安）を超えるかは合否にしない（#144 の PM判断 2026-11-13 11:46。
-		-- 判定は、全文が出る・画面の中に収まる・操作ボタンと HUD に重ならない）
-		expect(kazu.ue > 0 and kazu.age > 0).toBe(true)
-		-- 真下の部品を横ずれを含む範囲で数えると上へ寄せても入らない画面は、横ずれを含めない帯の範囲で数え直して全文を出す
-		-- （128 画面。帯の右下のガードなどが、消え際の横ずれの間だけ真下に入る画面。Sumiobi.touchSetsumeiOkiOf）。この画面の
-		-- 伸ばした帯は、消え際に右へずれる間、右下の部品に近づくか掛かる（ここでは確かめていない。数え直さなければ 167 画面で
-		-- 末尾を省く。どちらを取るかは #144 の PM判断待ち）。画面の数が変わったら気づけるよう、数を固定する
-		local zureNashi = 0
-		for _ in zureNashiGamen do
-			zureNashi += 1
-		end
-		expect(zureNashi).toBe(128)
-		-- 未解決: 末尾を省く画面が残る。端末の判断を渡さない配置で、持ち込んだ枚が 0〜2 枚（会話の枠が左上の部品の右に
-		-- 置かれる）、会話の枠が 4 行、幅 650〜770・高さ 465〜475 のうちの 39 画面（兵糧庫の短い一文。660x465 と 660x470 の
-		-- 2 枚は実発火の長い文も）。帯が会話の枠（上。Gap ちょうど）と通常攻撃（真下）に挟まれ、下へ伸ばせる高さが足りず、
-		-- 上へも寄せられない。置き場所（帯の長さ・倍率）を変えないと入らない。このうち 35 画面は a0967d7 でも省いていて、枚 3 枚
-		-- だけを見ていた総当たりに出ていなかった。720x465 と 760x470（0 枚と 2 枚）の 4 画面は、部品の上端を切り下げて数えた
-		-- ために足りなくなった。合格の条件にはせず、増えも減りもしないことだけを固定する（#144 に報告。直したら数を変える）
-		local habuku = 0
-		for _ in habukuGamen do
-			habuku += 1
-		end
-		expect(habuku).toBe(39)
-		for label in habukuGamen do
+		-- 上へ寄せる画面がある（調べられている）。上は顔の上端まで、真上の部品とは Gap 以上（上で見た）。帯を右へ動かさなく
+		-- なったので、伸ばす前の帯がもう真下の部品に ButtonAida より近い画面（帯の下端を伸ばす前より上げる画面）は無くなった。
+		-- 伸ばした帯が画面の高さの 55%（Soko。目安）を超えるかは合否にしない（#144 の PM判断 2026-11-13 11:46。判定は、全文が
+		-- 出る・画面の中に収まる・操作ボタンと HUD に重ならない）
+		expect(kazu.ue > 0).toBe(true)
+		expect(kazu.age).toBe(0)
+		-- 置き場所を選び直す画面は 39 画面（文との組は 41。816a678 まで末尾を省いていた画面）。端末の判断を渡さない配置で、
+		-- 持ち込んだ枚が 0〜2 枚（会話の枠が左上の部品の右に置かれる）、会話の枠が 4 行、幅 650〜770・高さ 465〜475。いつもの
+		-- 置き場所は帯が会話の枠（上。Gap ちょうど）と通常攻撃（真下）に挟まれるので、Chijimi ずつ縮めた次の候補（帯が短く低く
+		-- なり、通常攻撃との間があく）へ移す。倍率はいつもの 0.84 倍まで。ほかの画面の置き場所は変わらない（上で見た）
+		local erabi = 0
+		for label in erabiGamen do
+			erabi += 1
 			local w, t = string.match(label, "^なし (%d+)x(%d+) 会話4行 枚[012]$")
 			local width, height = tonumber(w), tonumber(t)
 			if not (width and height and width >= 650 and width <= 770 and height >= 465 and height <= 475) then
-				error(`{label}: 説明の末尾を省く`)
+				error(`{label}: 置き場所を選び直す`)
 			end
 		end
+		expect(erabi).toBe(39)
+		expect(erabiKumi).toBe(41)
+		expect(erabiHi).toBeNear(0.842, 0.001)
 	end
 )
 
@@ -1504,7 +1517,7 @@ test(
 )
 
 test(
-	"560x465 の端末の判断を渡さない配置（会話の枠 2 行・持ち込み 2 枚）は、消え際の横ずれで通常攻撃が真下に入り、伸ばした帯の下端を通常攻撃の上端の ButtonAida 手前まで上げる（#144 の Studio の実測の画面）",
+	"560x465 の端末の判断を渡さない配置（会話の枠 2 行・持ち込み 2 枚）は、帯を右へ動かさないので通常攻撃が真下に入らず、伸ばした帯の下端をチャージ攻撃の上端の ButtonAida 手前で止める（#144 の Studio の実測の画面）",
 	function()
 		local h = Config.Sumiobi.Hikei
 		local layout = TouchLayout.compute(560, 465)
@@ -1515,32 +1528,30 @@ test(
 		expect(okiba.y).toBeNear(187)
 		expect(okiba.scale).toBeNear(0.35)
 		expect(okiba.nagasa).toBeNear(880)
-		-- 帯は x 0〜308・y 209.4〜254.2。消え際に右へ 14px ずれるので、見える範囲の右端は 322 で、通常攻撃（x 314〜・上端 255）が
-		-- 真下に入る。Studio の実測（消えていく途中）は帯の部品が x 13.6〜321.6
+		-- 帯は x 0〜308・y 209.4〜254.2。816a678 までは消え際に右へ 14px ずれ、通常攻撃（x 314〜・上端 255）が真下に入っていた。
+		-- 操作ボタンを出している配置では動かさないので、真下はチャージ攻撃（x 253〜308・上端 262.5 を 262 へ切り下げ）だけ
 		expectRect(Sumiobi.obiOf("Hikei", okiba), 0, 209.4, 308, 44.8)
-		expectRect(Sumiobi.hikeiHaniOf(okiba), 0, 209.4, 322, 44.8)
 		expectRect(scaled(layout.attack, k), 314, 255, 70, 70)
 		expectRect(scaled(layout.chargeKogeki, k), 253, 262.5, 55, 55)
-		-- 下へ伸ばせる高さは 255 - 4 - 254.2 = -3.2px（負）、上へは顔の上端まで 22.4px
+		-- 下へ伸ばせる高さは 262 - 4 - 254.2 = 3.8px、上へは顔の上端まで 22.4px
 		local yochi, yochiUe = Sumiobi.touchNobiYochiOf(okiba, layout, kaiwa)
-		expect(yochi * okiba.scale).toBeNear(-3.2)
+		expect(yochi * okiba.scale).toBeNear(3.8)
 		expect(yochiUe * okiba.scale).toBeNear(22.4)
-		-- 横ずれを含めなければ、真下はチャージ攻撃（上端 262.5 を 262 へ切り下げ）で 262 - 4 - 254.2 = 3.8px
-		expect((Sumiobi.touchNobiYochiOf(okiba, layout, kaiwa, true)) * okiba.scale).toBeNear(3.8)
 		local takasaOf = oriTakasaOf(byogaHaba)
 		for _, id in { "Hyoroko", "Bakuhawana" } do
-			local oki, zure = Sumiobi.touchSetsumeiOkiOf(Hikei.tanbunOf(id), okiba, layout, kaiwa, byogaHaba, takasaOf)
-			expect(zure).toBe(true)
+			local oki = Sumiobi.touchSetsumeiOkiOf(Hikei.tanbunOf(id), okiba, layout, kaiwa, byogaHaba, takasaOf)
 			expect(oki.habuku).toBe(false)
 			expect(oki.takasa).toBeNear(oki.size * 2)
-			-- 14.2px 伸ばし、17.4px 上へ寄せる（a0967d7 は 9.9px）。帯は y 192〜251、説明は y 223.5〜247.5
+			-- 14.2px 伸ばし、10.4px 上へ寄せる（816a678 は 17.4px）。帯は y 199〜258、説明は y 230.5〜254.5
 			expect(oki.nobi * okiba.scale).toBeNear(14.2)
-			expect(oki.ue * okiba.scale).toBeNear(17.4)
-			expectRect(Sumiobi.nobiObiOf(okiba, oki.nobi, oki.ue), 0, 192, 308, 59)
-			expectRect(Sumiobi.setsumeiRectOf(okiba, oki), h.MeiX * 0.35, 223.5, oki.box * 0.35, 24)
+			expect(oki.ue * okiba.scale).toBeNear(10.4)
+			expectRect(Sumiobi.nobiObiOf(okiba, oki.nobi, oki.ue), 0, 199, 308, 59)
+			expectRect(Sumiobi.setsumeiRectOf(okiba, oki), h.MeiX * 0.35, 230.5, oki.box * 0.35, 24)
 			local name, aida = Sumiobi.touchShitaOf(okiba, layout, kaiwa, oki.nobi, oki.ue)
-			expect(name).toBe("Attack")
+			expect(name).toBe("ChargeKogeki")
 			expect(aida).toBeNear(h.ButtonAida)
+			-- いつもの置き場所で全文が入るので、選び直さない
+			expect(Sumiobi.touchHikeiOkibaOf(Hikei.tanbunOf(id), layout, kaiwa, byogaHaba, takasaOf)).toEqual(okiba)
 		end
 	end
 )
@@ -1560,14 +1571,14 @@ test(
 		end
 		expect(touchKaiwaOf(layout, 2, 2).x).toBeNear(180.11, 0.01)
 		expect(touchKaiwaOf(layout, 2, 0).x).toBeNear(151.79, 0.01)
-		-- 2 枚の置き場所は、帯が y 137.9〜195.9。真下を横ずれを含む範囲で数えると、右のガード（上端 197.3）が入って上へ寄せても
-		-- 入らないので、横ずれを含めない帯の範囲で数え直し、下へだけ伸ばす（上へ 0。実測と同じ）
+		-- 2 枚の置き場所は、帯が y 137.9〜195.9。帯を右へ動かさないので右のガード（上端 197.3）は真下に入らず、真下は通常攻撃
+		-- （上端 255）。下へだけ 11.3px 伸ばす（上へ 0。実測と同じ）
 		local kaiwa = touchKaiwaOf(layout, 2, 2)
 		local okiba = Sumiobi.touchOkibaOf("Hikei", layout, nil, kaiwa) :: Sumiobi.Okiba
 		local obi = Sumiobi.obiOf("Hikei", okiba)
 		expect(obi.y).toBeNear(137.9, 0.01)
 		expect(obi.y + obi.height).toBeNear(195.85, 0.01)
-		local oki, zure = Sumiobi.touchSetsumeiOkiOf(
+		local oki = Sumiobi.touchSetsumeiOkiOf(
 			Hikei.tanbunOf("Hyoroko"),
 			okiba,
 			layout,
@@ -1575,16 +1586,17 @@ test(
 			byogaHaba,
 			oriTakasaOf(byogaHaba)
 		)
-		expect(zure).toBe(false)
+		local name, aida = Sumiobi.touchShitaOf(okiba, layout, kaiwa, oki.nobi, oki.ue)
+		expect(name).toBe("Attack")
+		expect(aida).toBeNear(47.82, 0.01)
 		expect(oki.habuku).toBe(false)
 		expect(oki.orikaeshi).toBe(true)
 		expect(oki.ue).toBe(0)
 		expect(Sumiobi.setsumeiRectOf(okiba, oki).y).toBeNear(178.65, 0.01)
 		-- 3 枚の置き場所は、帯が枠の下で、上へ寄せる
 		local shita = Sumiobi.touchOkibaOf("Hikei", layout, nil, san) :: Sumiobi.Okiba
-		oki, zure =
+		oki =
 			Sumiobi.touchSetsumeiOkiOf(Hikei.tanbunOf("Hyoroko"), shita, layout, san, byogaHaba, oriTakasaOf(byogaHaba))
-		expect(zure).toBe(true)
 		expect(oki.ue * shita.scale).toBeNear(11.73, 0.01)
 	end
 )
