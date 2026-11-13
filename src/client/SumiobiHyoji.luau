@@ -48,7 +48,10 @@
 -- - 操作ボタンを出している配置では、秘計の帯を消え際に右へ動かさず、その場で薄れて消す（Sumiobi.hikeiYokoNashiOf。#144 の
 --   PM判断 2026-11-13 13:47。帯の右のガードなどに掛からない）。SaigoYokoNashi は、最後のコマで右へ動かさずに出していたか。
 --   出している間にタッチの配置が変わったら（キーボードとタッチの切り替えで操作ボタンが出た・消えた、画面の大きさが
---   変わった）、帯を今の配置の置き場所へ置き直す（HaichiOkinaoshiKaisu。置けなければ打ち切る）
+--   変わった）、帯を今の配置の置き場所へ置き直す（HaichiOkinaoshiKaisu。置けなければ打ち切る）。切り替えの途中は配置が
+--   仮の大きさを通ることがあるので、最後に変わってから Config.Sumiobi.Hikei.HaichiMachi 秒は帯を隠して待ち、整った配置へ
+--   1 度だけ置き直してから出す（Sumiobi.haichiMachiOf。#144 の PM判断 2026-11-13 15:46。仮の配置に帯を見せず、仮の配置で
+--   置けないからと打ち切らない）。待っている間は HaichiMachi が true
 --   操作ボタンの無い PC の配置は、下へだけ伸ばす 2026-11-12 の決まりのまま
 
 local ContentProvider = game:GetService("ContentProvider")
@@ -191,8 +194,8 @@ type Play = {
 	tsunagi: number?,
 	-- 秘計の帯を、右へ動かさずに出しているか（操作ボタンを出している配置。step が毎フレーム決める）
 	yokoNashi: boolean?,
-	-- 秘計の帯を置いたときのタッチの配置（Ui.touchLayout の表。変わるたびに新しい表になる。step が見比べる）
-	haichi: any?,
+	-- 秘計の帯で、タッチの配置が整うのを隠して待っているか（整ったら今の配置へ置き直して出す。step が決める）
+	haichiMachi: boolean?,
 }
 
 local screen: ScreenGui? = nil
@@ -736,11 +739,30 @@ local function finish(shurui: Sumiobi.Shurui, now: number)
 	local s = getScreen()
 	s:SetAttribute("SaigoMietaByo", math.round((now - play.startedAt) * 100) / 100)
 	s:SetAttribute("SaigoUchikiri", play.kirisuteAt ~= nil)
+	if shurui == "Hikei" then
+		s:SetAttribute("HaichiMachi", false)
+	end
 	s:SetAttribute("Mieru", anyPlaying())
 end
 
 -- 出している秘計の帯を、今の配置で置き直す（下で決める。step が、出している間にタッチの配置が変わったときに呼ぶ）
 local hikeiOkikae: ((Play) -> ())? = nil
+
+-- タッチの配置（Ui.touchLayout の表。変わるたびに新しい表になる）が最後に変わった時刻を覚え、時刻 now に、配置が整うのを
+-- 待っている間かを返す（Sumiobi.haichiMachiOf）。帯を出していない間に変わった分も数える（start が変わるたびに呼ぶ）
+local mitaHaichi: any? = nil
+local haichiKawattaAt: number? = nil
+local function haichiMatsu(now: number): boolean
+	local haichi = Ui.touchLayout()
+	if haichi ~= mitaHaichi then
+		if mitaHaichi ~= nil then
+			haichiKawattaAt = now
+		end
+		mitaHaichi = haichi
+	end
+	local kawattaAt = haichiKawattaAt
+	return Sumiobi.haichiMachiOf(if kawattaAt then now - kawattaAt else nil)
+end
 
 -- 出している帯の見え方を、時刻 now に合わせる。消えきった帯は隠す
 local function step(now: number)
@@ -785,23 +807,31 @@ local function step(now: number)
 				play.yokoNashi = yokoNashi
 				getScreen():SetAttribute("SaigoYokoNashi", yokoNashi)
 			end
-			if haichi ~= play.haichi then
-				-- 出している間にタッチの配置が変わったら（操作ボタンが出た・消えた、画面の大きさや端末の判断が変わった）、帯を
-				-- 今の配置の置き場所へ置き直す（前の置き場所のままだと、動いた秘計の枚や操作ボタンに掛かる。置けなければ
-				-- 打ち切って薄く消す）
-				local kawatta = play.haichi ~= nil
-				play.haichi = haichi
-				if kawatta and not play.kirisuteAt and hikeiOkikae then
+			-- 出している間にタッチの配置が変わったら（操作ボタンが出た・消えた、画面の大きさや端末の判断が変わった）、帯を
+			-- 今の配置の置き場所へ置き直す（前の置き場所のままだと、動いた秘計の枚や操作ボタンに掛かる。置けなければ
+			-- 打ち切って薄く消す）。切り替えの途中の仮の配置には置かず、整うまで隠して待つ（haichiMatsu）
+			local miseru = 1
+			if haichiMatsu(now) then
+				play.haichiMachi = true
+			elseif play.haichiMachi then
+				play.haichiMachi = nil
+				if not play.kirisuteAt and hikeiOkikae then
 					hikeiOkikae(play)
 				end
+			end
+			if play.haichiMachi then
+				miseru = 0
+			end
+			if (play.haichiMachi == true) ~= (getScreen():GetAttribute("HaichiMachi") == true) then
+				getScreen():SetAttribute("HaichiMachi", play.haichiMachi == true)
 			end
 			g.ugoki.Position = UDim2.fromOffset(jotai.zureX, 0)
 			g.obiClip.Size = UDim2.fromOffset(play.okiba.nagasa * jotai.obi, H.ObiTakasa + play.nobi)
 			g.meiClip.Size = UDim2.fromOffset(play.meiHaba * jotai.mei, H.MeiTakasa)
 			g.kao.Position = UDim2.fromOffset(H.KaoX + jotai.kaoX, 0)
-			applyKoi(g.fades, jotai.koi * wari)
-			applyKoi(g.kaoFades, jotai.kao * wari)
-			applyKoi(g.setsumeiFades, jotai.setsumei * jotai.koi * wari)
+			applyKoi(g.fades, jotai.koi * wari * miseru)
+			applyKoi(g.kaoFades, jotai.kao * wari * miseru)
+			applyKoi(g.setsumeiFades, jotai.setsumei * jotai.koi * wari * miseru)
 		end
 	end
 	if not anyPlaying() and connection then
@@ -922,6 +952,12 @@ local function okinaosu()
 		-- 伸ばした帯で確かめるのは、操作ボタンを出している配置だけ（操作ボタンの無い PC の配置は 2026-11-12 のまま、伸ばす前の帯）
 		local nobi = if Ui.touchLayout().active then play.nobi else nil
 		if play.kirisuteAt or not Sumiobi.kaiwaKakaruOf(shurui, play.okiba, kaiwa, nobi, play.ue) then
+			continue
+		end
+		-- タッチの配置が整うのを待っている間の秘計の帯は、ここで仮の配置へ置き直さない（置けずに打ち切らない）。整ったら
+		-- step が会話の枠も見て置き直す
+		if shurui == "Hikei" and haichiMatsu(os.clock()) then
+			play.haichiMachi = true
 			continue
 		end
 		local moji = play.moji
@@ -1152,8 +1188,14 @@ function SumiobiHyoji.start()
 	created:SetAttribute("UchikiriKaisu", 0)
 	created:SetAttribute("OkinaoshiKaisu", 0)
 	created:SetAttribute("HaichiOkinaoshiKaisu", 0)
+	created:SetAttribute("HaichiMachi", false)
 	created:SetAttribute("Mieru", false)
 	screen = created
+	-- 帯を出していない間に変わったタッチの配置も覚える（次の帯を、ずっと前の切り替えのせいで隠して待たせない）
+	haichiMatsu(os.clock())
+	Ui.onTouchLayoutChanged(function()
+		haichiMatsu(os.clock())
+	end)
 	-- 操作キャラクターの顔の画像を先に読み込んでおく（初めて出す帯で顔が読み込み待ちで欠けないように）
 	local function preloadKao()
 		local image = Sumiobi.kaoOf(player:GetAttribute("CharacterId"))

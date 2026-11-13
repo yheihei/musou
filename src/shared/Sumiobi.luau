@@ -1010,4 +1010,12 @@ function Sumiobi.hikeiYokoNashiOf(jotai: HikeiJotai): HikeiJotai
 	return kaeri
 end
 
+-- 出している秘計の帯を、タッチの配置が整うまで隠して待つか。dt は配置が最後に変わってからの秒数（変わっていなければ nil）。
+-- キーボードとタッチの切り替えの途中は、配置が仮の大きさを 1 度通ってから整う（操作ボタンの画面を出した直後の大きさの
+-- 知らせ）。変わるたびに数え直し、HaichiMachi 秒変わらなければ整ったとして、帯を今の配置へ置き直して出す（#144 の PM判断
+-- 2026-11-13 15:46「最終配置へ整ってから通知を描く」。仮の配置に帯を見せない）
+function Sumiobi.haichiMachiOf(dt: number?): boolean
+	return dt ~= nil and dt >= 0 and dt < Config.Sumiobi.Hikei.HaichiMachi
+end
+
 return Sumiobi

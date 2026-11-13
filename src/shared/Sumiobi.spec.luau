@@ -474,6 +474,48 @@ test(
 )
 
 test(
+	"タッチの配置が変わってから HaichiMachi 秒は帯を隠して待ち、途中でまた変われば数え直すので、切り替えの途中の仮の配置（0.06 秒後に整う）には置かない（#144 の PM判断 2026-11-13 15:46）",
+	function()
+		local machi = Config.Sumiobi.Hikei.HaichiMachi
+		-- 変わっていなければ待たない。変わった瞬間から待ち、HaichiMachi 秒たてば整ったとする
+		expect(Sumiobi.haichiMachiOf(nil)).toBe(false)
+		expect(Sumiobi.haichiMachiOf(0)).toBe(true)
+		expect(Sumiobi.haichiMachiOf(machi - 0.001)).toBe(true)
+		expect(Sumiobi.haichiMachiOf(machi)).toBe(false)
+		expect(Sumiobi.haichiMachiOf(10)).toBe(false)
+		-- 実測の切り替え（0.80 秒に仮の配置、0.86 秒に整った配置。47ffbae の Studio）を 1/60 秒刻みでなぞる。変わるたびに
+		-- 数え直す呼ぶ側と同じ数え方で、置き直すのは整った配置になってからの 1 度だけ
+		local kawari = { 0.80, 0.86 }
+		local kawattaAt: number? = nil
+		local matteru = false
+		local oita: { number } = {}
+		local kakushita = 0
+		for koma = 0, 120 do
+			local now = koma / 60
+			for _, at in kawari do
+				if at <= now and (kawattaAt == nil or at > kawattaAt) then
+					kawattaAt = at
+				end
+			end
+			if Sumiobi.haichiMachiOf(if kawattaAt then now - kawattaAt else nil) then
+				matteru = true
+				kakushita += 1
+			elseif matteru then
+				matteru = false
+				table.insert(oita, now)
+			end
+		end
+		expect(#oita).toBe(1)
+		expect(oita[1] >= 0.86 + machi).toBe(true)
+		expect(oita[1] < 0.86 + machi + 1 / 60 + 1e-9).toBe(true)
+		-- 隠す間は、仮の配置の 0.06 秒と待ちの HaichiMachi 秒（合わせて 0.25 秒より短い）
+		expect(kakushita / 60 < 0.25).toBe(true)
+		-- 仮の配置の間（実測 0.06 秒）より長く待つ
+		expect(machi > 0.06 * 2).toBe(true)
+	end
+)
+
+test(
 	"秘計の帯は、操作ボタンの無い PC の配置では消え際に右へずれ、操作ボタンを出している配置（hikeiYokoNashiOf）では出始めから消えるまで右へ動かず、薄れ方と出始めの顔の入りは同じ（#144 の PM判断 2026-11-13 13:47）",
 	function()
 		local h = Config.Sumiobi.Hikei
