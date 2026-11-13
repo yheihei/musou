@@ -33,6 +33,14 @@
 --   下回るほどは縮めず（TouchLayout.hikeiNoticeScaleOf）、その分、出しておく件数を Config.luau の TouchControls 節の
 --   HikeiNoticeMax までにし、左の秘計の枚に近づく画面では幅を狭める（Ui.touchLayout の placement の hikeiNoticeWidth）。
 --   操作ボタンは並びの下に置く（ReplicatedStorage.Shared.TouchLayout）
+-- - 会話の枠の下へ寄せた秘計の知らせ（発動・打ち消し・期限切れ・失敗）がタッチの操作ボタンに掛かる画面だけ、その知らせの右端を
+--   操作ボタンの手前までに絞り、文字の大きさと全文を保って折り返す（#144 の PM判断 2026-11-13 19:56 の 1。決まりは
+--   ReplicatedStorage.Shared.HikeiNoticeOrikaeshi）。並びの枠は動かさず、知らせだけを並びの左端にそろえて狭める。掛からない
+--   画面と、折り返しても入らない画面は今のまま。上忍の軍団・士気・目標の指示・拠点の制圧の知らせと撃破の札の枠は絞らない
+--   （見出しを幅に合わせて縮める・飾りが幅で決まるため）。確認用に、List の Attribute の SaigoOrikaeshi に、並びのいちばん上の
+--   秘計の知らせの最後の結果を書く（出したときに絞らなければ Nashi、入らなければ「Hairanai 理由」、絞ったら「Shiboru 幅x高さ
+--   （並びの単位） 見出しの行数/添える文の行数 いちばん近い操作ボタン:間 | 実描画の幅x高さ 見出しと添える文の TextBounds の
+--   高さ TextFits いちばん近い操作ボタン:間」。会話の枠や知らせが消えても、次の結果まで残す）
 -- - 味方軍が拠点を制圧したら（ReplicatedStorage.Kyoten の拠点ごとの Attribute の Gun が味方軍に変わった。制圧の効果音を鳴らす
 --   BattleStatusController と同じ事実。新しい Remote は作らない）、同じ並びに「拠点制圧」の知らせを味方軍の色の帯と金の見出しで
 --   出す（#182 の PM判断 10/22 朝。資料の A の「拠点制圧 1.4 + 0.3 秒」を、画面の真ん中でなく今ある知らせの並びに移した）。
@@ -62,6 +70,7 @@
 --   Harai・Shu・Shibuki を + でつなぐ）を書く
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
@@ -72,6 +81,7 @@ local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
+local HikeiNoticeOrikaeshi = require(ReplicatedStorage.Shared.HikeiNoticeOrikaeshi)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local KaiwaWaku = require(ReplicatedStorage.Shared.KaiwaWaku)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
@@ -99,6 +109,12 @@ local GAP = HudKankaku.Narabi
 local MAX_NOTICES = 4
 -- 消えるまでの時間（秒）
 local FADE_TIME = 0.3
+-- 見出しと添える文の枠（知らせの中の位置と高さ。ReplicatedStorage.Shared.HikeiNoticeOrikaeshi の UE・TITLE_TAKASA・
+-- DETAIL_TAKASA・YOKO と同じ値）と、折り返す幅を測るときに引くゆとり（TextService と描画の幅の差の分）
+local TITLE_Y = HikeiNoticeOrikaeshi.UE
+local TITLE_HEIGHT = HikeiNoticeOrikaeshi.TITLE_TAKASA
+local DETAIL_HEIGHT = HikeiNoticeOrikaeshi.DETAIL_TAKASA
+local ORIKAESHI_YUTORI = 2
 
 local FAILURE_COLOR = Ui.Color.Disabled
 
@@ -185,6 +201,11 @@ local mokuhyoKaisu = 0
 -- 目標の指示の見出しの色（明るい金。ミニマップの丸い強調と同じ系統）
 local MOKUHYO_COLOR = Color3.fromRGB(255, 226, 120)
 
+-- 秘計の知らせ（発動・打ち消し・期限切れ・失敗）の見出しと添える文。操作ボタンに掛かる画面で、幅を絞って折り返す枠
+local orikaeshiOf: { [Frame]: { title: TextLabel, detail: TextLabel } } = {}
+-- 折り返しの結果を書き直す番号（実描画の値は次のコマで読むので、古い読み取りを捨てる）
+local orikaeshiToken = 0
+
 -- 出しておける件数と、知らせ1件の幅。タッチの配置では読める大きさで出すので、件数を減らし、狭い画面では幅も狭める
 local function maxNotices(): number
 	return if Ui.touchLayout().active then Config.TouchControls.HikeiNoticeMax else MAX_NOTICES
@@ -196,6 +217,163 @@ local function noticeWidth(): number
 	return if layout.active and placement then placement.hikeiNoticeWidth else WIDTH
 end
 
+local function takasaOf(font: Enum.Font, moji: number): HikeiNoticeOrikaeshi.Hakaru
+	return function(text: string, haba: number): number
+		local box = if haba == math.huge then 4096 else math.max(haba - ORIKAESHI_YUTORI, 1)
+		return TextService:GetTextSize(text, moji, font, Vector2.new(box, 4096)).Y
+	end
+end
+local titleTakasaOf = takasaOf(Ui.Font.Heavy, Ui.TextSize.Large)
+local detailTakasaOf = takasaOf(Ui.Font.Body, Ui.TextSize.Small)
+
+local function setOrikaeshi(value: string?)
+	if list:GetAttribute("SaigoOrikaeshi") ~= value then
+		list:SetAttribute("SaigoOrikaeshi", value)
+	end
+end
+
+-- 絞った知らせの実描画の値（次のコマの大きさ・TextBounds・操作ボタンとの間）を、結果の後ろに足して書く
+local function kirokuJitsu(
+	mitsumori: string,
+	panel: Frame,
+	labels: { title: TextLabel, detail: TextLabel },
+	botan: { HikeiNoticeOrikaeshi.Buhin }
+)
+	orikaeshiToken += 1
+	local token = orikaeshiToken
+	-- 同じ結果の実描画の値が書いてあれば、読み直すまで残す
+	local mae = list:GetAttribute("SaigoOrikaeshi")
+	if not (type(mae) == "string" and string.sub(mae, 1, #mitsumori) == mitsumori) then
+		setOrikaeshi(mitsumori)
+	end
+	task.spawn(function()
+		RunService.Heartbeat:Wait()
+		RunService.Heartbeat:Wait()
+		if token ~= orikaeshiToken or not panel.Parent then
+			return
+		end
+		local position, size = panel.AbsolutePosition, panel.AbsoluteSize
+		local hani = { x = position.X, y = position.Y, width = size.X, height = size.Y }
+		local nokori, namae = math.huge, "-"
+		for _, b in botan do
+			local r = b.rect
+			local aida = math.max(
+				math.max(r.x - (hani.x + hani.width), hani.x - (r.x + r.width)),
+				math.max(r.y - (hani.y + hani.height), hani.y - (r.y + r.height))
+			)
+			if aida < nokori then
+				nokori, namae = aida, b.name
+			end
+		end
+		setOrikaeshi(
+			string.format(
+				"%s | %.1fx%.1f %.1f/%.1f %s/%s %s:%.1f",
+				mitsumori,
+				size.X,
+				size.Y,
+				labels.title.TextBounds.Y,
+				labels.detail.TextBounds.Y,
+				tostring(labels.title.TextFits),
+				tostring(labels.detail.TextFits),
+				namae,
+				nokori
+			)
+		)
+	end)
+end
+
+-- 会話の枠の下へ寄せた秘計の知らせが操作ボタンに掛かるなら、その知らせだけ幅を絞って折り返す（HikeiNoticeOrikaeshi）。
+-- 掛からない知らせ・入らない知らせ・操作ボタンの無い配置は、今までの幅・高さ・1行に戻す。並びの上から順に、絞って増えた高さを
+-- 下の知らせの位置に足して決める。dashita は秘計の知らせを出した直後か（絞らない結果 Nashi は、出したときだけ書く。会話の枠が
+-- 消えて元の幅に戻ったときは、最後の結果を残す）
+local function applyOrikaeshi(dashita: boolean?)
+	local layout = Ui.touchLayout()
+	local placement = if layout.active then layout.placement else nil
+	local scaler = list:FindFirstChild("TouchScale")
+	local scale = if scaler and scaler:IsA("UIScale") then scaler.Scale else 1
+	local width = noticeWidth()
+	local position = list.AbsolutePosition
+	local oshi = list:GetAttribute("KaiwaOshi")
+	local y = position.Y + (if type(oshi) == "number" then oshi else 0)
+	local botan: { HikeiNoticeOrikaeshi.Buhin }, hoka: { HikeiNoticeOrikaeshi.Buhin } = {}, {}
+	if placement then
+		botan, hoka = HikeiNoticeOrikaeshi.buhinOf(placement, Ui.kaiwaWaku())
+	end
+	local narabi: { Frame } = {}
+	if gekiha.panel.Visible then
+		table.insert(narabi, gekiha.panel)
+	end
+	for _, panel in shown do
+		table.insert(narabi, panel)
+	end
+	local kaita = false
+	for _, panel in narabi do
+		local labels = orikaeshiOf[panel]
+		local takasa = HEIGHT
+		if labels then
+			local kekka = if placement
+				then HikeiNoticeOrikaeshi.orikaeshiOf({
+					x = position.X,
+					y = y,
+					haba = width,
+					scale = scale,
+					title = labels.title.Text,
+					detail = labels.detail.Text,
+					botan = botan,
+					hoka = hoka,
+					gap = HikeiNoticeOrikaeshi.gapOf(placement),
+					titleTakasa = titleTakasaOf,
+					detailTakasa = detailTakasaOf,
+				})
+				else nil
+			local shiboru = kekka ~= nil and kekka.shiboru
+			if kekka and shiboru then
+				takasa = kekka.takasa
+				panel.Size = UDim2.fromOffset(kekka.haba, takasa)
+				labels.title.Size = UDim2.new(1, -(STRIPE + 20), 0, kekka.titleTakasa)
+				labels.detail.Position = UDim2.fromOffset(STRIPE + 10, TITLE_Y + kekka.titleTakasa)
+				labels.detail.Size = UDim2.new(1, -(STRIPE + 20), 0, kekka.detailTakasa)
+			else
+				panel.Size = UDim2.fromOffset(width, HEIGHT)
+				labels.title.Size = UDim2.new(1, -(STRIPE + 20), 0, TITLE_HEIGHT)
+				labels.detail.Position = UDim2.fromOffset(STRIPE + 10, TITLE_Y + TITLE_HEIGHT)
+				labels.detail.Size = UDim2.new(1, -(STRIPE + 20), 0, DETAIL_HEIGHT)
+			end
+			labels.title.TextWrapped = shiboru
+			labels.detail.TextWrapped = shiboru
+			labels.detail.TextTruncate = if shiboru then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd
+			if not kaita then
+				kaita = true
+				if kekka and shiboru then
+					local moto = if #kekka.moto > 0 then " moto=" .. table.concat(kekka.moto, ",") else ""
+					kirokuJitsu(
+						string.format(
+							"Shiboru %dx%d %d/%d %s:%.1f%s",
+							kekka.haba,
+							kekka.takasa,
+							kekka.titleGyo,
+							kekka.detailGyo,
+							kekka.nokoriBuhin or "-",
+							kekka.nokori or 0,
+							moto
+						),
+						panel,
+						labels,
+						botan
+					)
+				elseif kekka and kekka.kakaru then
+					orikaeshiToken += 1
+					setOrikaeshi(`Hairanai {kekka.riyu or ""}`)
+				elseif dashita then
+					orikaeshiToken += 1
+					setOrikaeshi("Nashi")
+				end
+			end
+		end
+		y += (takasa + GAP) * scale
+	end
+end
+
 -- 撃破の札の枠を出すか決め直す。中身があり、危機の知らせが無く、ほかの知らせで並びが埋まっていなければ出す
 local function refreshGekiha()
 	local shurui: { DaiEnshutsu.ShiraseShurui } = {}
@@ -205,6 +383,7 @@ local function refreshGekiha()
 	local mieru = gekiha.fuda ~= nil and DaiEnshutsu.gekihaWakuOf(shurui, maxNotices())
 	gekiha.panel.Visible = mieru
 	list:SetAttribute("GekihaWakuMieru", mieru)
+	applyOrikaeshi()
 end
 
 local function remove(panel: Frame)
@@ -216,6 +395,7 @@ local function remove(panel: Frame)
 		table.remove(shown, index)
 	end
 	shuruiOf[panel] = nil
+	orikaeshiOf[panel] = nil
 	seiatsuOf[panel] = nil
 	mokuhyoOf[panel] = nil
 	panel:Destroy()
@@ -254,6 +434,7 @@ local function applyOshi()
 	if list:GetAttribute("KaiwaOshi") ~= oshi then
 		list:SetAttribute("KaiwaOshi", oshi)
 	end
+	applyOrikaeshi()
 end
 
 local function applyLayout()
@@ -320,8 +501,8 @@ local function showPanel(
 	order -= 1
 	local titleLabel = Ui.text({
 		Name = "Title",
-		Position = UDim2.fromOffset(STRIPE + 10, 4),
-		Size = UDim2.new(1, -(STRIPE + 20), 0, 26),
+		Position = UDim2.fromOffset(STRIPE + 10, TITLE_Y),
+		Size = UDim2.new(1, -(STRIPE + 20), 0, TITLE_HEIGHT),
 		Font = Ui.Font.Heavy,
 		TextSize = Ui.TextSize.Large,
 		TextColor3 = if shippai then Ui.Color.Text else color:Lerp(Color3.new(1, 1, 1), 0.45),
@@ -339,8 +520,8 @@ local function showPanel(
 	end
 	local detailLabel = Ui.text({
 		Name = "Detail",
-		Position = UDim2.fromOffset(STRIPE + 10, 30),
-		Size = UDim2.new(1, -(STRIPE + 20), 0, 20),
+		Position = UDim2.fromOffset(STRIPE + 10, TITLE_Y + TITLE_HEIGHT),
+		Size = UDim2.new(1, -(STRIPE + 20), 0, DETAIL_HEIGHT),
 		TextSize = Ui.TextSize.Small,
 		TextStrokeTransparency = 0.6,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -376,7 +557,10 @@ end
 local function show(notice: HikeiNotice.Notice)
 	local shippai = notice.kind == "Shippai"
 	local color = if shippai then FAILURE_COLOR else Colors.Gun[notice.gun]
-	showPanel(HikeiNotice.titleOf(notice), HikeiNotice.detailOf(notice), color, shippai, false, "Tsujo")
+	local panel, title, detail =
+		showPanel(HikeiNotice.titleOf(notice), HikeiNotice.detailOf(notice), color, shippai, false, "Tsujo")
+	orikaeshiOf[panel] = { title = title, detail = detail }
+	applyOrikaeshi(true)
 end
 
 -- 上忍の軍団の知らせ（一時退避・再出撃・撤退・敵将の撃破）。帯は上忍の軍の色。自分の軍の上忍の一時退避・予備兵なし・撤退は
@@ -590,6 +774,7 @@ local function showSeiatsu(name: string)
 			table.remove(shown, index)
 		end
 		table.insert(shown, 1, entry.panel)
+		applyOrikaeshi()
 		scheduleFade(entry.panel)
 	else
 		local panel, title, detail = showPanel("", "", Colors.Gun[PLAYER_GUN], false, false, "Tsujo")
@@ -1003,8 +1188,10 @@ function HikeiNoticeController.start()
 		Size = UDim2.fromOffset(WIDTH, (HEIGHT + GAP) * MAX_NOTICES),
 		BackgroundTransparency = 1,
 	}, {
+		-- 知らせは並びと同じ幅なので、左にそろえても位置は変わらない。幅を絞った知らせ（applyOrikaeshi）だけ左端に寄る
 		Ui.create("UIListLayout", {
 			SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Left,
 			Padding = UDim.new(0, GAP),
 		}),
 	})
