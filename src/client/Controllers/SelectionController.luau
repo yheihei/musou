@@ -13,10 +13,13 @@
 --   （ストーリー → ステージ → キャラクター → 秘計 → 出撃。特技は飛ばす。戦闘のサーバーのロビーでは、いちばん上に
 --   「公開ロビーへ戻る」が入る。順の決まりは ReplicatedStorage.Shared.SentakuDan）。B（InputMap の Modoru）で前の欄へ戻し、
 --   Y（ShutsugekiHe）で出撃ボタンへ移す。どちらも出している間だけ割り当てる（#131）
--- - 募集の組（PartyState の jogen がある）にいる間は、見出しの右上に ×（Panel.Tojiru）を出す。押すと Remotes.TaishutsuKumi を
---   送り、サーバーが本人だけを組から抜けさせて、空の PartyState で画面が閉じる（#185 の PM判断 2026-11-13。人数・ステージ・
---   キャラクターを選んでいなくても閉じられる）。B は、戻る先の欄が無いとき（いちばん上の欄か、何も選んでいないとき）に同じ
---   退出になる。主のパーティー（募集が無効のサーバーと戦闘のサーバー）には抜ける先が無いので × を出さず、B も今までどおり
+-- - 見出しの右上に ×（Panel.Tojiru）を出す。B は、戻る先の欄が無いとき（いちばん上の欄か、何も選んでいないとき）に × と
+--   同じ閉じるになる。人数・ステージ・キャラクターを選んでいなくても閉じられる（出し分けは ReplicatedStorage.Shared.SentakuHiraki）
+--   - 募集の組（PartyState の jogen がある）にいる間は、Remotes.TaishutsuKumi を送り、サーバーが本人だけを組から抜けさせて、
+--     空の PartyState で画面が閉じる（#185 の PM判断 2026-11-13）
+--   - 主のパーティー（募集が無効のサーバーと戦闘のサーバー）では、画面を閉じるだけ。サーバーへ何も送らず、所属・リーダー・
+--     人数・選択は変わらない。閉じている間は、画面の右上に開き直す入口（SelectionIriguchi.Hiraku「出撃の準備」）を出す。
+--     ゲームパッドは Y で開く。戦闘から戻ったときと募集の組に入ったときは、画面を出し直す（#185 の PM判断 2026-11-14）
 -- - 見出しの右に、今の入力の種類の決定・戻る・出撃への操作を出す（MenuHint。タッチでは出さない）
 -- - 拒否の音は Cancel。ゲームパッドやキーの操作で選んでいるボタンが移ったら Cursor を鳴らす。
 --   画面を閉じた後に届いた拒否（出撃を続けて押した2回目の NotLobby など）は、出さず鳴らさない
@@ -38,6 +41,7 @@ local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SentakuDan = require(ReplicatedStorage.Shared.SentakuDan)
+local SentakuHiraki = require(ReplicatedStorage.Shared.SentakuHiraki)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local InputLog = require(script.Parent.Parent.InputLog)
@@ -80,7 +84,11 @@ local MODORU_ACTION = "SelectionModoru"
 local SHUTSUGEKI_HE_ACTION = "SelectionShutsugekiHe"
 -- 見出しの右の操作の案内の幅（ピクセル）
 local HINT_WIDTH = 260
--- 見出しの右上の ×（募集の組からの退出）の幅と、右端・案内とのすき間（ピクセル）。高さは見出しから上下 TOJIRU_GAP ずつ引く。
+-- 閉じた画面を開き直す入口（Y）の操作の名前と、入口のボタンの大きさ（ピクセル。パネルの右上の角に合わせて置く）
+local HIRAKU_ACTION = "SelectionHiraku"
+local IRIGUCHI_WIDTH = 200
+local IRIGUCHI_HEIGHT = 44
+-- 見出しの右上の ×（閉じる）の幅と、右端・案内とのすき間（ピクセル）。高さは見出しから上下 TOJIRU_GAP ずつ引く。
 -- 小さい画面は指で押すので幅を広げる
 local TOJIRU_WIDTH = 36
 local SMALL_TOJIRU_WIDTH = 48
@@ -92,8 +100,11 @@ type Gui = {
 	header: TextLabel,
 	-- 見出しの右の操作の案内
 	hint: MenuHint.Hint,
-	-- 見出しの右上の ×（募集の組にいる間だけ出す）
+	-- 見出しの右上の ×
 	tojiru: TextButton,
+	-- 閉じた画面を開き直す入口（主のパーティーで閉じている間だけ出す）
+	iriguchi: ScreenGui,
+	hiraku: TextButton,
 	body: ScrollingFrame,
 	footer: Frame,
 	message: TextLabel,
@@ -185,8 +196,18 @@ local function buildGui(): Gui
 		TextSize = Ui.TextSize.Large,
 		Text = "×",
 		Selectable = false,
-		Visible = false,
 	})
+	-- ゲームパッドでは選ばせない（Y で開く。ロビーを歩く操作を取らない）
+	local hiraku = Ui.button({
+		Name = "Hiraku",
+		Font = Ui.Font.Heavy,
+		TextSize = Ui.TextSize.Body,
+		Text = "出撃の準備",
+		Selectable = false,
+	})
+	MenuHint.decorate(hiraku, "出撃の準備", { binding = InputMap.ShutsugekiHe, text = "出撃の準備" })
+	local iriguchi = Ui.screenGui("SelectionIriguchi", Ui.Layer.Selection, { hiraku })
+	iriguchi.Enabled = false
 	local panel = Ui.create("Frame", {
 		Name = "Panel",
 		BackgroundColor3 = Ui.Color.Panel,
@@ -210,6 +231,8 @@ local function buildGui(): Gui
 		header = header,
 		hint = hint,
 		tojiru = tojiru,
+		iriguchi = iriguchi,
+		hiraku = hiraku,
 		body = body :: ScrollingFrame,
 		footer = footer :: Frame,
 		message = message,
@@ -228,6 +251,8 @@ local function applyLayout(gui: Gui, small: boolean)
 		gui.panel.AnchorPoint = Vector2.zero
 		gui.panel.Position = UDim2.fromOffset(rect.x, rect.y)
 		gui.panel.Size = UDim2.fromOffset(rect.width, rect.height)
+		gui.hiraku.AnchorPoint = Vector2.new(1, 0)
+		gui.hiraku.Position = UDim2.fromOffset(rect.x + rect.width, rect.y)
 		-- 拒否の理由は見出しに重ねる。長い文は折り返して下へ伸びる
 		gui.message.AnchorPoint = Vector2.zero
 		gui.message.Position = UDim2.fromOffset(12, 0)
@@ -238,17 +263,20 @@ local function applyLayout(gui: Gui, small: boolean)
 		gui.panel.AnchorPoint = Vector2.new(1, 0)
 		gui.panel.Position = UDim2.new(1, -MARGIN, 0, MARGIN)
 		gui.panel.Size = UDim2.new(0, PANEL_WIDTH, 1, -(MARGIN + BOTTOM_CLEARANCE))
+		gui.hiraku.AnchorPoint = Vector2.new(1, 0)
+		gui.hiraku.Position = UDim2.new(1, -MARGIN, 0, MARGIN)
 		gui.message.AnchorPoint = Vector2.new(0, 1)
 		gui.message.Position = UDim2.new(0, 12, 1, -6)
 		gui.message.Size = UDim2.new(1, -24, 0, MESSAGE_HEIGHT - 8)
 		gui.message.AutomaticSize = Enum.AutomaticSize.None
 	end
+	gui.hiraku.Size = UDim2.fromOffset(IRIGUCHI_WIDTH, IRIGUCHI_HEIGHT)
 	gui.header.Size = UDim2.new(1, -24, 0, header)
-	-- × を出している間は、案内を × の左へ寄せる
+	-- 案内は × の左へ寄せる
 	local tojiruWidth = if small then SMALL_TOJIRU_WIDTH else TOJIRU_WIDTH
 	gui.tojiru.Position = UDim2.new(1, -TOJIRU_GAP, 0, TOJIRU_GAP)
 	gui.tojiru.Size = UDim2.fromOffset(tojiruWidth, header - TOJIRU_GAP * 2)
-	local hintRight = if gui.tojiru.Visible then tojiruWidth + TOJIRU_GAP * 2 else 12
+	local hintRight = tojiruWidth + TOJIRU_GAP * 2
 	gui.hint.frame.Position = UDim2.new(1, -hintRight, 0, header / 2)
 	gui.body.Position = UDim2.fromOffset(0, header)
 	gui.body.Size = UDim2.new(1, 0, 1, -(header + ShutsugekiBar.HEIGHT + message))
@@ -452,37 +480,56 @@ function SelectionController.start()
 		end
 	end
 
-	-- 募集の組にいるか（PartyState の jogen がある）。いる間だけ、× と最上位の戻るで退出できる
+	-- 募集の組にいるか（PartyState の jogen がある）
 	local function kumiChu(): boolean
 		local state = PartyClient.get()
 		return state ~= nil and state.jogen ~= nil
 	end
 
-	-- 募集の組から退出する（× と最上位の戻る）。サーバーが本人だけを抜けさせ、空の PartyState が届いて画面が閉じる。
-	-- 続けて押した分は、サーバーが組にいない人の分として捨てる
+	-- 本人が閉じたかの覚えと、画面を出し直す関数（後で決める）
+	local hiraki = SentakuHiraki.new()
+	local refreshNow: () -> () = function() end
+
+	-- 閉じる（× と最上位の戻る）。募集の組にいる間は退出で、サーバーが本人だけを抜けさせ、空の PartyState が届いて
+	-- 画面が閉じる（続けて押した分は、サーバーが組にいない人の分として捨てる）。主のパーティーでは画面を閉じるだけで、
+	-- サーバーへ何も送らない
 	local function tojiru(naniDe: string)
-		if not kumiChu() then
+		if not gui.screen.Enabled then
 			return
 		end
 		InputLog.note(`閉じる（{naniDe}）`)
-		context.send("TaishutsuKumi")
+		if SentakuHiraki.tojiru(hiraki, kumiChu()) == "Taishutsu" then
+			context.send("TaishutsuKumi")
+		else
+			refreshNow()
+		end
 	end
 	gui.tojiru.Activated:Connect(function()
 		tojiru("×")
 	end)
 
-	-- 戻る（B）。選ぶボタンを前の欄へ戻す。募集の組にいる間は、戻る先の欄が無ければ（いちばん上の欄か、この画面の
-	-- ボタンを選んでいない）退出して閉じる。主のパーティーでは、この画面のボタンを選んでいなければ最初のボタンを選ぶ。
+	-- 閉じた画面を、入口から開き直す
+	local function hiraku(naniDe: string)
+		if not gui.iriguchi.Enabled then
+			return
+		end
+		InputLog.note(`出撃の準備を開く（{naniDe}）`)
+		SentakuHiraki.hiraku(hiraki)
+		refreshNow()
+	end
+	gui.hiraku.Activated:Connect(function()
+		hiraku("ボタン")
+	end)
+
+	-- 戻る（B）。選ぶボタンを前の欄へ戻す。戻る先の欄が無ければ（いちばん上の欄か、この画面のボタンを選んでいない）閉じる。
 	-- 移ったときのカーソル移動の音（Cursor）は Ui.onSelectionMoved が1回鳴らす（ここでは鳴らさない）
 	local function modoru()
 		local index = currentStep()
 		local target = if index then stepButton(index, -1) else nil
 		if target then
 			focusTo(target)
-		elseif kumiChu() then
+		else
 			tojiru("B")
-		elseif not index then
-			focusTo(firstButton())
 		end
 	end
 
@@ -524,6 +571,25 @@ function SelectionController.start()
 		end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonY)
 	end
 
+	-- 入口を出している間だけ、開く（Y）を割り当てる
+	local hirakuBound = false
+	local function bindHiraku(value: boolean)
+		if value == hirakuBound then
+			return
+		end
+		hirakuBound = value
+		if not value then
+			ContextActionService:UnbindAction(HIRAKU_ACTION)
+			return
+		end
+		ContextActionService:BindActionAtPriority(HIRAKU_ACTION, function(_, state, input)
+			if state == Enum.UserInputState.Begin then
+				hiraku(keyNameOf(input))
+			end
+			return Enum.ContextActionResult.Sink
+		end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonY)
+	end
+
 	-- ゲームパッドのとき、最初のボタンを選ぶ。
 	-- 入室直後に選ぶと、ゲームパッドをつないだままテストプレイを始めたときに Studio が落ちる。
 	-- そのため、Ui.waitForSelectable で入室から決まった秒数たち、キャラクターが出るまで待ってから選ぶ。
@@ -543,8 +609,8 @@ function SelectionController.start()
 		end)
 	end
 
-	-- 画面を出すか（ロビーのフェーズの待機中でない人で、タイトル画面を出しておらず、切符からの出撃を待つ間でもない）。
-	-- 最新の PartyState の写しで決める
+	-- 画面を出す元の条件（ロビーのフェーズの待機中でない人で、タイトル画面を出しておらず、切符からの出撃を待つ間でもない）。
+	-- 最新の PartyState の写しで決める。本人が閉じている間は、この条件でも画面を出さずに入口を出す（SentakuHiraki）
 	local function shouldShow(): boolean
 		local state = PartyClient.get()
 		local me = PartyClient.me()
@@ -564,14 +630,12 @@ function SelectionController.start()
 	local function refresh()
 		local state = PartyClient.get()
 		local titleOpen = TitleController.isOpen()
-		local visible = shouldShow()
+		local hyoji = SentakuHiraki.miru(hiraki, shouldShow(), kumiChu())
+		local visible = hyoji.gamen
 		gui.screen.Enabled = visible
 		bindMenu(visible)
-		local tojiruDasu = visible and kumiChu()
-		if gui.tojiru.Visible ~= tojiruDasu then
-			gui.tojiru.Visible = tojiruDasu
-			applyLayout(gui, small)
-		end
+		gui.iriguchi.Enabled = hyoji.iriguchi
+		bindHiraku(hyoji.iriguchi)
 		-- サーバーを移れなかった文は、この画面を出している間はパネルの中に出す（浮いた文は見出しに重なる）
 		IdoClient.shiraseAzukaru(visible)
 		if state and visible then
@@ -604,6 +668,7 @@ function SelectionController.start()
 		wasVisible = visible
 		titleWasOpen = titleOpen
 	end
+	refreshNow = refresh
 
 	PartyClient.changed:Connect(refresh)
 	TitleController.changed:Connect(refresh)
@@ -614,7 +679,7 @@ function SelectionController.start()
 	rejected.OnClientEvent:Connect(function(reason: RemoteSchema.RejectReason)
 		-- 画面を閉じた後に届いた拒否（出撃を続けて押した2回目の NotLobby など。出撃を受け付けた PartyState の後に届く）は、
 		-- 出さず鳴らさない。届く順で画面を閉じる前に呼ばれることがあるので、画面の Enabled でなく最新の PartyState で決める
-		if not shouldShow() then
+		if not shouldShow() or hiraki.tojita then
 			return
 		end
 		pending = nil
