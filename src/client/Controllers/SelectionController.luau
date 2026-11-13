@@ -18,7 +18,7 @@
 --   - 募集の組（PartyState の jogen がある）にいる間は、Remotes.TaishutsuKumi を送り、サーバーが本人だけを組から抜けさせて、
 --     空の PartyState で画面が閉じる（#185 の PM判断 2026-11-13）
 --   - 主のパーティー（募集が無効のサーバーと戦闘のサーバー）では、画面を閉じるだけ。サーバーへ何も送らず、所属・リーダー・
---     人数・選択は変わらない。閉じている間は、画面の右上に開き直す入口（SelectionIriguchi.Hiraku「出撃の準備」）を出す。
+--     人数・選択は変わらない。閉じている間は、画面の右上（PC は撃破数の下）に開き直す入口（SelectionIriguchi.Hiraku「出撃の準備」）を出す。
 --     ゲームパッドは Y で開く。戦闘から戻ったときと募集の組に入ったときは、画面を出し直す（#185 の PM判断 2026-11-14）
 -- - 見出しの右に、今の入力の種類の決定・戻る・出撃への操作を出す（MenuHint。タッチでは出さない）
 -- - 拒否の音は Cancel。ゲームパッドやキーの操作で選んでいるボタンが移ったら Cursor を鳴らす。
@@ -44,6 +44,7 @@ local SentakuDan = require(ReplicatedStorage.Shared.SentakuDan)
 local SentakuHiraki = require(ReplicatedStorage.Shared.SentakuHiraki)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local InputLog = require(script.Parent.Parent.InputLog)
 local MenuHint = require(script.Parent.Parent.MenuHint)
 local IdoClient = require(script.Parent.Parent.IdoClient)
@@ -84,10 +85,11 @@ local MODORU_ACTION = "SelectionModoru"
 local SHUTSUGEKI_HE_ACTION = "SelectionShutsugekiHe"
 -- 見出しの右の操作の案内の幅（ピクセル）
 local HINT_WIDTH = 260
--- 閉じた画面を開き直す入口（Y）の操作の名前と、入口のボタンの大きさ（ピクセル。パネルの右上の角に合わせて置く）
+-- 閉じた画面を開き直す入口（Y）の操作の名前と、入口のボタンの大きさと、PC の撃破数の下にあける間（ピクセル）
 local HIRAKU_ACTION = "SelectionHiraku"
 local IRIGUCHI_WIDTH = 200
 local IRIGUCHI_HEIGHT = 44
+local IRIGUCHI_GAP = 12
 -- 見出しの右上の ×（閉じる）の幅と、右端・案内とのすき間（ピクセル）。高さは見出しから上下 TOJIRU_GAP ずつ引く。
 -- 小さい画面は指で押すので幅を広げる
 local TOJIRU_WIDTH = 36
@@ -263,8 +265,17 @@ local function applyLayout(gui: Gui, small: boolean)
 		gui.panel.AnchorPoint = Vector2.new(1, 0)
 		gui.panel.Position = UDim2.new(1, -MARGIN, 0, MARGIN)
 		gui.panel.Size = UDim2.new(0, PANEL_WIDTH, 1, -(MARGIN + BOTTOM_CLEARANCE))
+		-- 入口は画面の右上。PC の撃破数を右上に出している窓では、その下へ下げる（ロビーではミニマップを出さないので空いている）
+		local top = MARGIN
+		if not Ui.touchLayout().active then
+			local size = Ui.realSafeAreaSize()
+			local place = TouchLayout.pcGekihasuOf(size.X, size.Y, Ui.topbar())
+			if place.migiue then
+				top = math.max(MARGIN, place.rect.y + place.rect.height + IRIGUCHI_GAP)
+			end
+		end
 		gui.hiraku.AnchorPoint = Vector2.new(1, 0)
-		gui.hiraku.Position = UDim2.new(1, -MARGIN, 0, MARGIN)
+		gui.hiraku.Position = UDim2.new(1, -MARGIN, 0, top)
 		gui.message.AnchorPoint = Vector2.new(0, 1)
 		gui.message.Position = UDim2.new(0, 12, 1, -6)
 		gui.message.Size = UDim2.new(1, -24, 0, MESSAGE_HEIGHT - 8)
@@ -292,6 +303,9 @@ function SelectionController.start()
 	applyLayout(gui, small)
 	Ui.onSafeAreaChanged(function()
 		small = Ui.isSmallScreen()
+		applyLayout(gui, small)
+	end)
+	Ui.onTouchLayoutChanged(function()
 		applyLayout(gui, small)
 	end)
 	gui.message:GetPropertyChangedSignal("Text"):Connect(function()
