@@ -967,9 +967,9 @@ test(
 			end
 		end
 		-- 名前の段の切り抜きの幅は layoutHikei の戻り値だけから決める（自分の秘計の帯・実発火の帯・つなぎ・会話の枠を避ける
-		-- 置き直しの4か所）
+		-- 置き直し・操作ボタンが出た／消えたときの置き直しの5か所）
 		local _, count = string.gsub(source, "layoutHikei%(g, [%w%.]+, moji%)", "")
-		expect(count).toBe(4)
+		expect(count).toBe(5)
 		expect(string.find(source, "fudaWidth + 1", 1, true)).toBe(nil)
 	end
 )
@@ -1269,6 +1269,7 @@ test(
 		local gyoSaidai = 1
 		-- 置き場所を選び直した画面と、その数（画面と文の組）、選び直した置き場所の倍率の、いつもの置き場所に対する比の一番小さい値
 		local erabiGamen: { [string]: boolean } = {}
+		local chijimiGamen: { [string]: boolean } = {}
 		local erabiKumi = 0
 		local erabiHi = 1
 		local function miru(label: string, layout: TouchLayout.Layout, kaiwa: Rect?)
@@ -1297,6 +1298,17 @@ test(
 					erabiGamen[label] = true
 					erabiKumi += 1
 					erabiHi = math.min(erabiHi, okiba.scale / moto.scale)
+					if okiba.scale == moto.scale then
+						-- 帯を短くした置き場所。倍率と高さは同じ（文字の大きさは変わらない）で、長さは 0.91 倍以上
+						if okiba.y ~= moto.y or okiba.nagasa >= moto.nagasa or okiba.nagasa < moto.nagasa * 0.91 then
+							table.insert(
+								failures,
+								`{label}: {text} の短くした帯が、高さか長さの決まりから外れる`
+							)
+						end
+					else
+						chijimiGamen[label] = true
+					end
 					-- 選び直した帯も、左端から出て、大きい文字は TouchMojiMin 以上、顔はほかの部品と Gap 以上あく
 					if okiba.x ~= 0 then
 						table.insert(failures, `{label}: {text} の選び直した帯が左端から出ない`)
@@ -1453,8 +1465,9 @@ test(
 		expect(kazu.age).toBe(0)
 		-- 置き場所を選び直す画面は 39 画面（文との組は 41。816a678 まで末尾を省いていた画面）。端末の判断を渡さない配置で、
 		-- 持ち込んだ枚が 0〜2 枚（会話の枠が左上の部品の右に置かれる）、会話の枠が 4 行、幅 650〜770・高さ 465〜475。いつもの
-		-- 置き場所は帯が会話の枠（上。Gap ちょうど）と通常攻撃（真下）に挟まれるので、Chijimi ずつ縮めた次の候補（帯が短く低く
-		-- なり、通常攻撃との間があく）へ移す。倍率はいつもの 0.84 倍まで。ほかの画面の置き場所は変わらない（上で見た）
+		-- 置き場所は帯が会話の枠（上。Gap ちょうど）と通常攻撃（真下）に挟まれる。20 画面は、倍率と高さはそのままで帯を通常攻撃の
+		-- 左端の手前まで短くすると入る（文字の大きさは変わらない）。残りの 19 画面は短くしても入らず、Chijimi ずつ縮めた次の
+		-- 候補（帯が小さく低くなる。倍率はいつもの 0.85〜0.95 倍）へ移す。ほかの画面の置き場所は変わらない（上で見た）
 		local erabi = 0
 		for label in erabiGamen do
 			erabi += 1
@@ -1466,7 +1479,12 @@ test(
 		end
 		expect(erabi).toBe(39)
 		expect(erabiKumi).toBe(41)
-		expect(erabiHi).toBeNear(0.842, 0.001)
+		expect(erabiHi).toBeNear(0.85, 0.001)
+		local chijimi = 0
+		for _ in chijimiGamen do
+			chijimi += 1
+		end
+		expect(chijimi).toBe(19)
 	end
 )
 

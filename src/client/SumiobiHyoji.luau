@@ -46,7 +46,9 @@
 --   SaigoShitaBuhin は真下の一番近い部品の名前（Sumiobi.touchShitaOf。無ければ空）、SaigoShitaAida は帯の下端からその部品の
 --   上端（整数へ切り下げ）までの間（小数2桁）。
 -- - 操作ボタンを出している配置では、秘計の帯を消え際に右へ動かさず、その場で薄れて消す（Sumiobi.hikeiYokoNashiOf。#144 の
---   PM判断 2026-11-13 13:47。帯の右のガードなどに掛からない）。SaigoYokoNashi は、最後のコマで右へ動かさずに出していたか
+--   PM判断 2026-11-13 13:47。帯の右のガードなどに掛からない）。SaigoYokoNashi は、最後のコマで右へ動かさずに出していたか。
+--   出している間に操作ボタンが出た・消えたら（キーボードとタッチの切り替え）、帯を今の配置の置き場所へ置き直す
+--   （HaichiOkinaoshiKaisu。置けなければ打ち切る）
 --   操作ボタンの無い PC の配置は、下へだけ伸ばす 2026-11-12 の決まりのまま
 
 local ContentProvider = game:GetService("ContentProvider")
@@ -735,6 +737,9 @@ local function finish(shurui: Sumiobi.Shurui, now: number)
 	s:SetAttribute("Mieru", anyPlaying())
 end
 
+-- 出している秘計の帯を、今の配置で置き直す（下で決める。step が、出している間に操作ボタンが出た・消えたときに呼ぶ）
+local hikeiOkikae: ((Play) -> ())? = nil
+
 -- 出している帯の見え方を、時刻 now に合わせる。消えきった帯は隠す
 local function step(now: number)
 	for shurui, play in plays do
@@ -774,8 +779,14 @@ local function step(now: number)
 				jotai = Sumiobi.hikeiYokoNashiOf(jotai)
 			end
 			if yokoNashi ~= play.yokoNashi then
+				-- 出している間に操作ボタンが出た・消えたら、帯を今の配置の置き場所へ置き直す（PC の置き場所のままだと、出てきた
+				-- 左上の秘計の枚に掛かる。置けなければ打ち切って薄く消す）
+				local kawatta = play.yokoNashi ~= nil
 				play.yokoNashi = yokoNashi
 				getScreen():SetAttribute("SaigoYokoNashi", yokoNashi)
+				if kawatta and not play.kirisuteAt and hikeiOkikae then
+					hikeiOkikae(play)
+				end
 			end
 			g.ugoki.Position = UDim2.fromOffset(jotai.zureX, 0)
 			g.obiClip.Size = UDim2.fromOffset(play.okiba.nagasa * jotai.obi, H.ObiTakasa + play.nobi)
@@ -871,6 +882,29 @@ local function hikeiOkibaOf(setsumei: string): Sumiobi.Okiba?
 		return Sumiobi.touchHikeiOkibaOf(setsumei, placement, Ui.kaiwaWaku(), setsumeiHabaOf, setsumeiTakasaOf)
 	end
 	return SumiobiHyoji.okibaOf("Hikei")
+end
+
+-- 出している秘計の帯を、今の配置（操作ボタンを出しているか）の置き場所へ置き直す（見え方の時刻は進めたまま。出した回数は
+-- 増やさない。置き直した回数は HaichiOkinaoshiKaisu）。置けなければ打ち切る
+local haichiOkinaoshiKaisu = 0
+hikeiOkikae = function(play: Play)
+	local g = hikeiGui
+	local moji = play.moji
+	if not g or not moji then
+		return
+	end
+	local okiba = hikeiOkibaOf(moji.setsumei)
+	if not okiba then
+		DaiEnshutsuKanri.uchikiru("Hikei")
+		return
+	end
+	play.okiba = okiba
+	play.meiHaba, play.nobi, play.ue = layoutHikei(g, okiba, moji)
+	g.root.Position = UDim2.fromOffset(okiba.x, okiba.y)
+	g.scale.Scale = okiba.scale
+	recordOkiba("Hikei", okiba, nil)
+	haichiOkinaoshiKaisu += 1
+	getScreen():SetAttribute("HaichiOkinaoshiKaisu", haichiOkinaoshiKaisu)
 end
 
 -- 出している帯に、後から出た・伸びた会話の枠が掛かったら、枠を避けた置き場所へ置き直す（見え方の時刻は進めたまま。出した回数は
@@ -1110,6 +1144,7 @@ function SumiobiHyoji.start()
 	created:SetAttribute("Kaisu", 0)
 	created:SetAttribute("UchikiriKaisu", 0)
 	created:SetAttribute("OkinaoshiKaisu", 0)
+	created:SetAttribute("HaichiOkinaoshiKaisu", 0)
 	created:SetAttribute("Mieru", false)
 	screen = created
 	-- 操作キャラクターの顔の画像を先に読み込んでおく（初めて出す帯で顔が読み込み待ちで欠けないように）

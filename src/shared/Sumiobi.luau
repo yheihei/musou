@@ -33,7 +33,7 @@
 --   （会話の枠の下へ縮めて置いた 4:3 に近い小さい画面など。枠との間をあけているのは帯の上へはみ出す顔なので、帯の上は空いて
 --   いる）は、足りない分だけ帯と名前の段と説明を上へ寄せる（顔は動かさず、顔の上端より上へは出さない。上の部品との間は置く
 --   ときと同じ）。上へ寄せても入らない画面（会話の枠 4 行と通常攻撃に挟まれる 39 画面）は、同じ候補の順で全文が入る
---   置き場所を選び直す（touchHikeiOkibaOf。帯が少し小さく低くなる。ほかの画面の置き場所は変えない）。どの候補でも
+--   置き場所を選び直す（touchHikeiOkibaOf。帯を短くするか、少し小さく低くする。ほかの画面の置き場所は変えない）。どの候補でも
 --   入らなければ、今までどおり1行で末尾を省く（総当たりの範囲には無い。Sumiobi.spec）。伸ばした帯は Soko（目安）を超えることがある。操作ボタンの無い PC の配置は 2026-11-12 の
 --   決まりのまま（下へだけ伸ばし、ButtonAida も上へ伸ばす決まりも使わない。pcNobiYochiOf）
 -- - 演出の軽減の間（節目だけ）は、伸ばす・寄せる・広げる・飛沫・動かすを止め、KeigenIn 秒で薄く出して Kieru 秒で薄く消す
@@ -886,10 +886,11 @@ function Sumiobi.touchSetsumeiOkiOf(
 end
 
 -- タッチの配置（操作ボタンを出している配置）で、説明 text を出す秘計の帯の置き場所（画面のピクセル。置けなければ nil）。
--- いつもの置き場所（touchOkibaOf）で全文が入ればそれ。入らない画面（会話の枠 4 行と通常攻撃に挟まれる画面など）だけ、同じ
--- 候補の順（見本の高さから下へ、次に Chijimi ずつ縮める）で、全文が入る最初の置き場所を選ぶ（#144 の PM判断 2026-11-13
--- 13:47「通知側の置き場所を変える」。操作ボタン・文字の下限・本文・会話の枠は変えない）。どの候補でも入らなければ、いつもの
--- 置き場所のまま（1行で末尾を省く）
+-- いつもの置き場所（touchOkibaOf）で全文が入ればそれ。入らない画面（会話の枠 4 行と通常攻撃に挟まれる画面など）だけ、
+-- まず倍率と高さはそのままで帯を短くし（文字の大きさを変えない）、それでも入らなければ、いつもと同じ候補の順（見本の
+-- 高さから下へ、次に Chijimi ずつ縮める）で、全文が入る最初の置き場所を選ぶ（#144 の PM判断 2026-11-13 13:47「通知側の
+-- 置き場所を変える」。操作ボタン・文字の下限・本文・会話の枠は変えない。縮める候補は帯の文字が 5〜15% 小さくなる）。
+-- どの候補でも入らなければ、いつもの置き場所のまま（1行で末尾を省く）
 function Sumiobi.touchHikeiOkibaOf(
 	text: string,
 	layout: TouchLayout.Layout,
@@ -907,10 +908,37 @@ function Sumiobi.touchHikeiOkibaOf(
 	if hairu(moto) then
 		return moto
 	end
+	-- 先に、倍率と高さはそのままで帯を短くする（文字の大きさを変えない）。真下の部品の左端の ButtonAida 手前まで短くすると、
+	-- その部品が真下から外れ、下へ伸ばせる。右の部品から順に試し、NagasaMin より短くはしない
+	local s = layout.scale
+	local obi = Sumiobi.obiOf("Hikei", moto)
+	local shita = obi.y + obi.height
+	local saitei = habaOf("Hikei")
+		* layout.width
+		* Config.Sumiobi.NagasaMin
+		/ Sumiobi.scaleOf(layout.width, layout.height)
+	local hidari: { number } = {}
+	for _, o in (touchBuhinOf(layout, kaiwa)) do
+		if yokoKasanaru(obi, o) and o.y >= shita - 1e-6 then
+			table.insert(hidari, math.floor(o.x))
+		end
+	end
+	table.sort(hidari, function(a, b)
+		return a > b
+	end)
+	for _, x in hidari do
+		local nagasa = (x - Config.Sumiobi.Hikei.ButtonAida - moto.x) / moto.scale
+		if nagasa < saitei - 1e-9 then
+			break
+		end
+		local mijikai: Okiba = { x = moto.x, y = moto.y, scale = moto.scale, nagasa = nagasa }
+		if hairu(mijikai) then
+			return mijikai
+		end
+	end
 	local p = Config.TouchControls
 	local obstacles = Sumiobi.touchObstaclesOf(layout)
 	if kaiwa then
-		local s = layout.scale
 		table.insert(
 			obstacles,
 			{ x = kaiwa.x / s, y = kaiwa.y / s, width = kaiwa.width / s, height = kaiwa.height / s }
