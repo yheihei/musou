@@ -47,8 +47,8 @@
 --   上端（整数へ切り下げ）までの間（小数2桁）。
 -- - 操作ボタンを出している配置では、秘計の帯を消え際に右へ動かさず、その場で薄れて消す（Sumiobi.hikeiYokoNashiOf。#144 の
 --   PM判断 2026-11-13 13:47。帯の右のガードなどに掛からない）。SaigoYokoNashi は、最後のコマで右へ動かさずに出していたか。
---   出している間に操作ボタンが出た・消えたら（キーボードとタッチの切り替え）、帯を今の配置の置き場所へ置き直す
---   （HaichiOkinaoshiKaisu。置けなければ打ち切る）
+--   出している間にタッチの配置が変わったら（キーボードとタッチの切り替えで操作ボタンが出た・消えた、画面の大きさが
+--   変わった）、帯を今の配置の置き場所へ置き直す（HaichiOkinaoshiKaisu。置けなければ打ち切る）
 --   操作ボタンの無い PC の配置は、下へだけ伸ばす 2026-11-12 の決まりのまま
 
 local ContentProvider = game:GetService("ContentProvider")
@@ -191,6 +191,8 @@ type Play = {
 	tsunagi: number?,
 	-- 秘計の帯を、右へ動かさずに出しているか（操作ボタンを出している配置。step が毎フレーム決める）
 	yokoNashi: boolean?,
+	-- 秘計の帯を置いたときのタッチの配置（Ui.touchLayout の表。変わるたびに新しい表になる。step が見比べる）
+	haichi: any?,
 }
 
 local screen: ScreenGui? = nil
@@ -737,7 +739,7 @@ local function finish(shurui: Sumiobi.Shurui, now: number)
 	s:SetAttribute("Mieru", anyPlaying())
 end
 
--- 出している秘計の帯を、今の配置で置き直す（下で決める。step が、出している間に操作ボタンが出た・消えたときに呼ぶ）
+-- 出している秘計の帯を、今の配置で置き直す（下で決める。step が、出している間にタッチの配置が変わったときに呼ぶ）
 local hikeiOkikae: ((Play) -> ())? = nil
 
 -- 出している帯の見え方を、時刻 now に合わせる。消えきった帯は隠す
@@ -774,16 +776,21 @@ local function step(now: number)
 			-- 操作ボタンを出している配置では、消え際に右へ動かさず、その場で薄れて消す（帯の右のガードなどに掛からない。
 			-- #144 の PM判断 2026-11-13 13:47）。毎フレーム今の配置で決めるので、出している間に操作ボタンが出たら（キーボード
 			-- からタッチへの切り替え）、その場へ戻る。操作ボタンの無い PC の配置は今までどおり右へ流す
-			local yokoNashi = touchPlacement() ~= nil
+			local haichi = Ui.touchLayout()
+			local yokoNashi = haichi.active and haichi.placement ~= nil
 			if yokoNashi then
 				jotai = Sumiobi.hikeiYokoNashiOf(jotai)
 			end
 			if yokoNashi ~= play.yokoNashi then
-				-- 出している間に操作ボタンが出た・消えたら、帯を今の配置の置き場所へ置き直す（PC の置き場所のままだと、出てきた
-				-- 左上の秘計の枚に掛かる。置けなければ打ち切って薄く消す）
-				local kawatta = play.yokoNashi ~= nil
 				play.yokoNashi = yokoNashi
 				getScreen():SetAttribute("SaigoYokoNashi", yokoNashi)
+			end
+			if haichi ~= play.haichi then
+				-- 出している間にタッチの配置が変わったら（操作ボタンが出た・消えた、画面の大きさや端末の判断が変わった）、帯を
+				-- 今の配置の置き場所へ置き直す（前の置き場所のままだと、動いた秘計の枚や操作ボタンに掛かる。置けなければ
+				-- 打ち切って薄く消す）
+				local kawatta = play.haichi ~= nil
+				play.haichi = haichi
 				if kawatta and not play.kirisuteAt and hikeiOkikae then
 					hikeiOkikae(play)
 				end
