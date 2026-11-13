@@ -41,6 +41,15 @@
 --   秘計の知らせの最後の結果を書く（出したときに絞らなければ Nashi、入らなければ「Hairanai 理由」、絞ったら「Shiboru 幅x高さ
 --   （並びの単位） 見出しの行数/添える文の行数 いちばん近い操作ボタン:間 | 実描画の幅x高さ 見出しと添える文の TextBounds の
 --   高さ TextFits いちばん近い操作ボタン:間」。会話の枠や知らせが消えても、次の結果まで残す）
+--   絞るのは、見出し（秘計の名前）が 1 行で入る幅を残せるときだけ（残らなければ「Hairanai Midashi」）。添える文は文の区切り
+--   （HikeiNotice.detailKugiriOf）で折り返す（#144 の PM判断 2026-11-14 の a）
+-- - 絞っても入らない知らせ（Hairanai）は、並びに 1 件だけのとき、次の置き場所「体力の枠の上・左端」（TairyokuUe。同じ PM判断の
+--   b。HikeiNoticeOrikaeshi.tairyokuUeOf）を確かめ、どの部品にも掛からず全文が入るときだけそこへ移す（別の枠 Betsu へ付け替える。
+--   2 件目が出たら並びへ戻す）。移動スティックを出す範囲に掛かるので、今はどの画面でも置けず、今のまま出る（未配置）。List の
+--   Attribute の SaigoOkiba に「TairyokuUe Oku|Shiken|Michi 幅x高さ（並びの単位） 見出しの行数/添える文の行数 @左上（実際の
+--   ピクセル） kakaru=掛かる部品」と、置いたときは後ろに「| 実描画の左上 幅x高さ TextBounds の高さ TextFits」を書く（Oku は置いた、
+--   Michi は未配置）。見た目を確かめるときだけ、List の Attribute の OkibaShiken を true にすると、掛かるのが移動スティックを出す
+--   範囲だけなら置く（Shiken。確認用で、既定では使わない）
 -- - 味方軍が拠点を制圧したら（ReplicatedStorage.Kyoten の拠点ごとの Attribute の Gun が味方軍に変わった。制圧の効果音を鳴らす
 --   BattleStatusController と同じ事実。新しい Remote は作らない）、同じ並びに「拠点制圧」の知らせを味方軍の色の帯と金の見出しで
 --   出す（#182 の PM判断 10/22 朝。資料の A の「拠点制圧 1.4 + 0.3 秒」を、画面の真ん中でなく今ある知らせの並びに移した）。
@@ -202,7 +211,13 @@ local mokuhyoKaisu = 0
 local MOKUHYO_COLOR = Color3.fromRGB(255, 226, 120)
 
 -- 秘計の知らせ（発動・打ち消し・期限切れ・失敗）の見出しと添える文。操作ボタンに掛かる画面で、幅を絞って折り返す枠
-local orikaeshiOf: { [Frame]: { title: TextLabel, detail: TextLabel } } = {}
+-- bun は添える文（折り返す前）、kugiri はその区切り
+type OrikaeshiWaku = { title: TextLabel, detail: TextLabel, bun: string, kugiri: { string }? }
+local orikaeshiOf: { [Frame]: OrikaeshiWaku } = {}
+-- 次の置き場所（体力の枠の上・左端）へ移した知らせを入れる枠と、その倍率
+local betsu: Frame
+local betsuScale: UIScale
+local okibaToken = 0
 -- 折り返しの結果を書き直す番号（実描画の値は次のコマで読むので、古い読み取りを捨てる）
 local orikaeshiToken = 0
 
@@ -236,7 +251,7 @@ end
 local function kirokuJitsu(
 	mitsumori: string,
 	panel: Frame,
-	labels: { title: TextLabel, detail: TextLabel },
+	labels: OrikaeshiWaku,
 	botan: { HikeiNoticeOrikaeshi.Buhin }
 )
 	orikaeshiToken += 1
@@ -282,6 +297,109 @@ local function kirokuJitsu(
 	end)
 end
 
+local function setOkiba(value: string)
+	if list:GetAttribute("SaigoOkiba") ~= value then
+		list:SetAttribute("SaigoOkiba", value)
+	end
+end
+
+-- 次の置き場所へ移した知らせを、並びへ戻す
+local function betsuKaraModosu()
+	for _, child in betsu:GetChildren() do
+		if child:IsA("Frame") then
+			child.Parent = list
+		end
+	end
+end
+
+-- 絞っても入らない知らせ1件を、次の置き場所「体力の枠の上・左端」へ置けるか確かめ、置けるなら移す。置いたか
+local function applyOkiba(
+	panel: Frame,
+	labels: OrikaeshiWaku,
+	placement: TouchLayout.Layout,
+	scale: number,
+	width: number,
+	botan: { HikeiNoticeOrikaeshi.Buhin },
+	hoka: { HikeiNoticeOrikaeshi.Buhin }
+): boolean
+	local yokeru = table.clone(hoka)
+	table.insert(yokeru, HikeiNoticeOrikaeshi.stickOf(placement))
+	local okiba = HikeiNoticeOrikaeshi.tairyokuUeOf({
+		status = HikeiNoticeOrikaeshi.statusOf(placement),
+		gamenHaba = placement.width * placement.scale,
+		gamenTakasa = placement.height * placement.scale,
+		haba = width,
+		scale = scale,
+		title = labels.title.Text,
+		detail = labels.bun,
+		detailKugiri = labels.kugiri,
+		botan = botan,
+		hoka = yokeru,
+		gap = HikeiNoticeOrikaeshi.gapOf(placement),
+		titleTakasa = titleTakasaOf,
+		detailTakasa = detailTakasaOf,
+	})
+	local shiken = list:GetAttribute("OkibaShiken") == true and #okiba.kakaru == 1 and okiba.kakaru[1] == "Stick"
+	local oku = okiba.hairu or shiken
+	local kekka = string.format(
+		"%s %s %dx%d %d/%d @%d,%d kakaru=%s",
+		okiba.namae,
+		if okiba.hairu then "Oku" elseif shiken then "Shiken" else "Michi",
+		okiba.haba,
+		okiba.takasa,
+		okiba.titleGyo,
+		okiba.detailGyo,
+		okiba.x,
+		okiba.y,
+		table.concat(okiba.kakaru, ",")
+	)
+	okibaToken += 1
+	local token = okibaToken
+	local mae = list:GetAttribute("SaigoOkiba")
+	if not (type(mae) == "string" and string.sub(mae, 1, #kekka) == kekka) then
+		setOkiba(kekka)
+	end
+	if not oku then
+		return false
+	end
+	-- 枠 Betsu の今の左上から、画面の原点（Position の Offset が 0 のときの AbsolutePosition）を出して合わせる
+	local genten = betsu.AbsolutePosition - Vector2.new(betsu.Position.X.Offset, betsu.Position.Y.Offset)
+	betsuScale.Scale = scale
+	betsu.Position = UDim2.fromOffset(math.round(okiba.x - genten.X), math.round(okiba.y - genten.Y))
+	panel.Parent = betsu
+	panel.Size = UDim2.fromOffset(okiba.haba, okiba.takasa)
+	labels.title.Size = UDim2.new(1, -(STRIPE + 20), 0, okiba.titleTakasa)
+	labels.detail.Position = UDim2.fromOffset(STRIPE + 10, TITLE_Y + okiba.titleTakasa)
+	labels.detail.Size = UDim2.new(1, -(STRIPE + 20), 0, okiba.detailTakasa)
+	labels.detail.Text = okiba.detailBun
+	labels.title.TextWrapped = true
+	labels.detail.TextWrapped = true
+	labels.detail.TextTruncate = Enum.TextTruncate.None
+	task.spawn(function()
+		RunService.Heartbeat:Wait()
+		RunService.Heartbeat:Wait()
+		if token ~= okibaToken or panel.Parent ~= betsu then
+			return
+		end
+		local position, size = panel.AbsolutePosition, panel.AbsoluteSize
+		setOkiba(
+			string.format(
+				"%s | %.1f,%.1f %.1fx%.1f %.1f/%.1f %s/%s",
+				kekka,
+				position.X,
+				position.Y,
+				size.X,
+				size.Y,
+				labels.title.TextBounds.Y,
+				labels.detail.TextBounds.Y,
+				tostring(labels.title.TextFits),
+				tostring(labels.detail.TextFits)
+			)
+		)
+	end)
+	return true
+end
+
 -- 会話の枠の下へ寄せた秘計の知らせが操作ボタンに掛かるなら、その知らせだけ幅を絞って折り返す（HikeiNoticeOrikaeshi）。
 -- 掛からない知らせ・入らない知らせ・操作ボタンの無い配置は、今までの幅・高さ・1行に戻す。並びの上から順に、絞って増えた高さを
 -- 下の知らせの位置に足して決める。dashita は秘計の知らせを出した直後か（絞らない結果 Nashi は、出したときだけ書く。会話の枠が
@@ -307,6 +425,8 @@ local function applyOrikaeshi(dashita: boolean?)
 		table.insert(narabi, panel)
 	end
 	local kaita = false
+	-- 次の置き場所は、並びに 1 件だけのときに確かめる（連続表示は未対応）。使わない知らせは並びへ戻す
+	local okuPanel: Frame? = nil
 	for _, panel in narabi do
 		local labels = orikaeshiOf[panel]
 		local takasa = HEIGHT
@@ -318,7 +438,8 @@ local function applyOrikaeshi(dashita: boolean?)
 					haba = width,
 					scale = scale,
 					title = labels.title.Text,
-					detail = labels.detail.Text,
+					detail = labels.bun,
+					detailKugiri = labels.kugiri,
 					botan = botan,
 					hoka = hoka,
 					gap = HikeiNoticeOrikaeshi.gapOf(placement),
@@ -327,17 +448,38 @@ local function applyOrikaeshi(dashita: boolean?)
 				})
 				else nil
 			local shiboru = kekka ~= nil and kekka.shiboru
+			if
+				kekka
+				and placement
+				and kekka.kakaru
+				and not kekka.hairu
+				and #narabi == 1
+				and applyOkiba(panel, labels, placement, scale, width, botan, hoka)
+			then
+				okuPanel = panel
+				if not kaita then
+					kaita = true
+					orikaeshiToken += 1
+					setOrikaeshi(`Hairanai {kekka.riyu or ""}`)
+				end
+				continue
+			end
+			if panel.Parent == betsu then
+				panel.Parent = list
+			end
 			if kekka and shiboru then
 				takasa = kekka.takasa
 				panel.Size = UDim2.fromOffset(kekka.haba, takasa)
 				labels.title.Size = UDim2.new(1, -(STRIPE + 20), 0, kekka.titleTakasa)
 				labels.detail.Position = UDim2.fromOffset(STRIPE + 10, TITLE_Y + kekka.titleTakasa)
 				labels.detail.Size = UDim2.new(1, -(STRIPE + 20), 0, kekka.detailTakasa)
+				labels.detail.Text = kekka.detailBun
 			else
 				panel.Size = UDim2.fromOffset(width, HEIGHT)
 				labels.title.Size = UDim2.new(1, -(STRIPE + 20), 0, TITLE_HEIGHT)
 				labels.detail.Position = UDim2.fromOffset(STRIPE + 10, TITLE_Y + TITLE_HEIGHT)
 				labels.detail.Size = UDim2.new(1, -(STRIPE + 20), 0, DETAIL_HEIGHT)
+				labels.detail.Text = labels.bun
 			end
 			labels.title.TextWrapped = shiboru
 			labels.detail.TextWrapped = shiboru
@@ -371,6 +513,9 @@ local function applyOrikaeshi(dashita: boolean?)
 			end
 		end
 		y += (takasa + GAP) * scale
+	end
+	if not okuPanel then
+		betsuKaraModosu()
 	end
 end
 
@@ -559,7 +704,12 @@ local function show(notice: HikeiNotice.Notice)
 	local color = if shippai then FAILURE_COLOR else Colors.Gun[notice.gun]
 	local panel, title, detail =
 		showPanel(HikeiNotice.titleOf(notice), HikeiNotice.detailOf(notice), color, shippai, false, "Tsujo")
-	orikaeshiOf[panel] = { title = title, detail = detail }
+	orikaeshiOf[panel] = {
+		title = title,
+		detail = detail,
+		bun = detail.Text,
+		kugiri = HikeiNotice.detailKugiriOf(notice),
+	}
 	applyOrikaeshi(true)
 end
 
@@ -1196,7 +1346,14 @@ function HikeiNoticeController.start()
 		}),
 	})
 	oshiPad = Ui.create("UIPadding", { Name = "KaiwaOshi", Parent = list })
-	Ui.screenGui("HikeiNotice", Ui.Layer.HikeiNotice, { list })
+	-- 次の置き場所へ移した知らせを入れる枠（大きさ 0。左上を実際のピクセルで決め、並びと同じ倍率で縮める）
+	betsu = Ui.create("Frame", {
+		Name = "Betsu",
+		Size = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+	})
+	betsuScale = Ui.create("UIScale", { Name = "Scale", Parent = betsu }) :: UIScale
+	Ui.screenGui("HikeiNotice", Ui.Layer.HikeiNotice, { list, betsu })
 	gekiha = buildGekiha()
 	Ui.fitTouchLayout(list, nil, nil, TouchLayout.hikeiNoticeScaleOf)
 	Ui.onTouchLayoutChanged(applyLayout)

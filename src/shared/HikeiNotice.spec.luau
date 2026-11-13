@@ -136,3 +136,33 @@ test(
 		end
 	end
 )
+
+test(
+	"添える文の区切りは、つなぐと添える文になる（発動者の名前と助詞の後・文節の間で折り返す。#144）",
+	function()
+		for _, kind in HikeiNotice.kinds do
+			if kind == "Shippai" then
+				continue
+			end
+			local each: HikeiNotice.Notice =
+				{ kind = kind, hikei = "Kishinka", userName = "Player1", gun = "Mikatagun" }
+			expect(table.concat(HikeiNotice.detailKugiriOf(each))).toBe(HikeiNotice.detailOf(each))
+		end
+		for _, failure in Hikei.useFailures do
+			local each: HikeiNotice.Notice =
+				{ kind = "Shippai", hikei = "Kishinka", userName = "Player1", gun = "Mikatagun", reason = failure }
+			local kugiri = HikeiNotice.detailKugiriOf(each)
+			expect(table.concat(kugiri)).toBe(HikeiNotice.detailOf(each))
+			expect(#kugiri >= 2).toBe(true)
+		end
+		local uchikeshi: HikeiNotice.Notice =
+			{ kind = "Uchikeshi", hikei = "Kishinka", userName = "Player1", gun = "Mikatagun" }
+		local kugiri = HikeiNotice.detailKugiriOf(uchikeshi)
+		expect(kugiri[1]).toBe("Player1の")
+		expect(kugiri[2]).toBe("効果が")
+		expect(kugiri[3]).toBe("打ち消された")
+		-- 理由の無い失敗は 1 つのまま
+		local nashi: HikeiNotice.Notice = { kind = "Shippai", userName = "Player1", gun = "Mikatagun" }
+		expect(table.concat(HikeiNotice.detailKugiriOf(nashi))).toBe("使えません")
+	end
+)

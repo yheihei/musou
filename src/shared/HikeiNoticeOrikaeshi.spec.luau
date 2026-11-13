@@ -97,7 +97,7 @@ local function bamenOf(
 	return { layout = layout, kaiwa = kaiwa, x = x, y = y, botan = botan, hoka = hoka }
 end
 
-local function kekkaOf(b: Bamen, title: string, detail: string): HikeiNoticeOrikaeshi.Kekka
+local function kekkaOf(b: Bamen, title: string, detail: string, kugiri: { string }?): HikeiNoticeOrikaeshi.Kekka
 	return HikeiNoticeOrikaeshi.orikaeshiOf({
 		x = b.x,
 		y = b.y,
@@ -105,8 +105,42 @@ local function kekkaOf(b: Bamen, title: string, detail: string): HikeiNoticeOrik
 		scale = b.layout.hikeiNoticeScale,
 		title = title,
 		detail = detail,
+		detailKugiri = kugiri,
 		botan = b.botan,
 		hoka = b.hoka,
+		gap = HikeiNoticeOrikaeshi.gapOf(b.layout),
+		titleTakasa = titleTakasa,
+		detailTakasa = detailTakasa,
+	})
+end
+
+-- 次の置き場所「体力の枠の上・左端」。stick は移動スティックを出す範囲を避けるか
+local function okibaOf(
+	b: Bamen,
+	title: string,
+	detail: string,
+	kugiri: { string }?,
+	stick: boolean
+): HikeiNoticeOrikaeshi.Okiba
+	local hoka = table.clone(b.hoka)
+	if stick then
+		table.insert(hoka, HikeiNoticeOrikaeshi.stickOf(b.layout))
+	end
+	local botan: { HikeiNoticeOrikaeshi.Buhin } = {}
+	for _, each in b.botan do
+		table.insert(botan, { name = each.name, rect = sotoOf(each.rect) })
+	end
+	return HikeiNoticeOrikaeshi.tairyokuUeOf({
+		status = HikeiNoticeOrikaeshi.statusOf(b.layout),
+		gamenHaba = b.layout.width * b.layout.scale,
+		gamenTakasa = b.layout.height * b.layout.scale,
+		haba = b.layout.hikeiNoticeWidth,
+		scale = b.layout.hikeiNoticeScale,
+		title = title,
+		detail = detail,
+		detailKugiri = kugiri,
+		botan = botan,
+		hoka = hoka,
 		gap = HikeiNoticeOrikaeshi.gapOf(b.layout),
 		titleTakasa = titleTakasa,
 		detailTakasa = detailTakasa,
@@ -136,6 +170,10 @@ end
 local MIJIKAI = { "兵糧庫", "Player1が発動" }
 local NAGAI = { "兵糧庫", "Player1の効果が打ち消された" }
 local SHIPPAI = { "秘計", "その番号の秘計は持ち込んでいません" }
+-- 添える文の区切り（HikeiNotice.detailKugiriOf と同じ）
+local MIJIKAI_KUGIRI = { "Player1が", "発動" }
+local NAGAI_KUGIRI = { "Player1の", "効果が", "打ち消された" }
+local SHIPPAI_KUGIRI = { "その番号の", "秘計は", "持ち込んで", "いません" }
 
 test(
 	"端末の判断なしのタッチの配置で会話の枠が 4 行の 660x465・700x470・750x475 は、今の幅のままだと操作ボタンに掛かるので、右端を操作ボタンの Gap 手前までに絞り、文字の大きさと全文のまま折り返す。絞った知らせは操作ボタンにも会話の枠にも掛からない",
@@ -202,8 +240,8 @@ test(
 		for _, c in cases do
 			for mai = 0, 3 do
 				local b = bamenOf(c[1], c[2], c[3], c[4], c[5], mai)
-				for _, bun in { MIJIKAI, NAGAI, SHIPPAI } do
-					local k = kekkaOf(b, bun[1], bun[2])
+				for i, bun in { MIJIKAI, NAGAI, SHIPPAI } do
+					local k = kekkaOf(b, bun[1], bun[2], ({ MIJIKAI_KUGIRI, NAGAI_KUGIRI, SHIPPAI_KUGIRI })[i])
 					expect(k.kakaru).toBe(false)
 					expect(k.hairu).toBe(true)
 					expect(k.shiboru).toBe(false)
@@ -211,6 +249,9 @@ test(
 					expect(k.takasa).toBe(HikeiNoticeOrikaeshi.HEIGHT)
 					expect(k.titleTakasa).toBe(HikeiNoticeOrikaeshi.TITLE_TAKASA)
 					expect(k.detailTakasa).toBe(HikeiNoticeOrikaeshi.DETAIL_TAKASA)
+					expect(k.titleGyo).toBe(1)
+					expect(k.detailGyo).toBe(1)
+					expect(k.detailBun).toBe(bun[2])
 					expect(k.nokori).toBe(nil)
 				end
 			end
@@ -253,6 +294,10 @@ test(
 		local function hakaru(_text: string, haba: number): number
 			return if haba < 200 then 60 else 20
 		end
+		-- 見出しは 1 行で入る
+		local function midashi(_text: string, _haba: number): number
+			return 20
+		end
 		local input: HikeiNoticeOrikaeshi.Input = {
 			x = 100,
 			y = 100,
@@ -263,19 +308,30 @@ test(
 			botan = { { name = "Guard", rect = { x = 250, y = 110, width = 60, height = 60 } } },
 			hoka = {},
 			gap = 10,
-			titleTakasa = hakaru,
+			titleTakasa = midashi,
 			detailTakasa = hakaru,
 		}
-		-- 幅 140（250 - 10 - 100）、高さ 4 + (26 + 40) + (20 + 40) + 6 = 136
+		-- 幅 140（250 - 10 - 100）、高さ 4 + 26 + (20 + 40) + 6 = 96
 		local k = HikeiNoticeOrikaeshi.orikaeshiOf(input)
 		expect(k.shiboru).toBe(true)
 		expect(k.haba).toBe(140)
-		expect(k.takasa).toBe(136)
-		expect(k.titleGyo).toBe(3)
+		expect(k.takasa).toBe(96)
+		expect(k.titleGyo).toBe(1)
+		expect(k.detailGyo).toBe(3)
 		expect(k.nokori).toBeNear(10)
 		expect(#k.moto).toBe(0)
+		-- 見出しが 2 行になる幅には絞らない
+		input.titleTakasa = hakaru
+		k = HikeiNoticeOrikaeshi.orikaeshiOf(input)
+		expect(k.kakaru).toBe(true)
+		expect(k.shiboru).toBe(false)
+		expect(k.riyu).toBe("Midashi")
+		expect(k.haba).toBe(300)
+		expect(k.takasa).toBe(HikeiNoticeOrikaeshi.HEIGHT)
+		expect(k.detailBun).toBe("文")
+		input.titleTakasa = midashi
 		-- 増えた高さ（156 より下）にだけある部品: 新しく掛かるので絞らない
-		input.hoka = { { name = "Status", rect = { x = 0, y = 200, width = 400, height = 50 } } }
+		input.hoka = { { name = "Status", rect = { x = 0, y = 180, width = 400, height = 50 } } }
 		k = HikeiNoticeOrikaeshi.orikaeshiOf(input)
 		expect(k.shiboru).toBe(false)
 		expect(k.hairu).toBe(false)
@@ -298,6 +354,8 @@ test(
 		local habaSaisho = math.huge
 		local riyu: { [string]: number } = {}
 		local motoNamae: { [string]: number } = {}
+		local okiba = { stickAri = 0, stickSoto = 0, stickNashi = 0 }
+		local okibaKakaru: { [string]: number } = {}
 		for _, mode in { { nil, nil, "nashi" }, { true, nil, "sumaho" }, { nil, true, "tablet" } } :: { { any } } do
 			for width = 480, 1400, 10 do
 				for height = 320, 1000, 5 do
@@ -311,7 +369,7 @@ test(
 								continue
 							end
 							local b = bamenOf(width, height, mode[1], mode[2], gyo, mai)
-							local k = kekkaOf(b, NAGAI[1], NAGAI[2])
+							local k = kekkaOf(b, NAGAI[1], NAGAI[2], NAGAI_KUGIRI)
 							local label = `{mode[3]} {width}x{height} gyo{gyo} mai{mai}`
 							kazu.kumi += 1
 							if not k.kakaru or not k.shiboru then
@@ -323,6 +381,22 @@ test(
 									kazu.hairanai += 1
 									local r = k.riyu or "?"
 									riyu[r] = (riyu[r] or 0) + 1
+									-- 次の置き場所「体力の枠の上・左端」
+									local ari = okibaOf(b, NAGAI[1], NAGAI[2], NAGAI_KUGIRI, true)
+									local nashi = okibaOf(b, NAGAI[1], NAGAI[2], NAGAI_KUGIRI, false)
+									if ari.hairu then
+										okiba.stickAri += 1
+									end
+									if not table.find(ari.kakaru, "Stick") then
+										okiba.stickSoto += 1
+									end
+									if nashi.hairu then
+										okiba.stickNashi += 1
+									else
+										for _, name in nashi.kakaru do
+											okibaKakaru[name] = (okibaKakaru[name] or 0) + 1
+										end
+									end
 								end
 								if gyo == 0 and k.kakaru then
 									table.insert(failures, `{label}: 会話の枠なしで掛かる`)
@@ -331,6 +405,9 @@ test(
 							end
 							kazu.kakaru += 1
 							kazu.shiboru += 1
+							if k.titleGyo ~= 1 then
+								table.insert(failures, `{label}: 見出しが {k.titleGyo} 行`)
+							end
 							local gap = HikeiNoticeOrikaeshi.gapOf(b.layout)
 							local aida = botanAidaOf(b, k)
 							aidaSaisho = math.min(aidaSaisho, aida - gap)
@@ -357,20 +434,173 @@ test(
 			end
 		end
 		expect(table.concat(failures, "\n")).toBe("")
-		-- 掛かる 32882 組（画面・会話の枠の行数・持ち込みの枚数の組。全部が会話の枠あり）のうち、絞って入るのが 32784、入らないのが 98（幅が残らない 74、増えた高さが
-		-- 体力の枠に掛かる 24。幅 480〜560 か高さ 320〜335 の画面）。絞った幅のいちばん狭い値は 80（並びの単位）
+		-- 掛かる 32882 組（画面・会話の枠の行数・持ち込みの枚数の組。全部が会話の枠あり）のうち、絞って入るのが 32744、入らないのが 138（見出しが 1 行で
+		-- 入る幅が残らない 115、1字の幅も残らない 23。幅 480〜590・720・730 の画面）。絞った幅のいちばん狭い値は 99（並びの単位。実 約 85px。
+		-- 見出し 3 字が 1 行で入るいちばん狭い幅は 98）。模型の上の組の数で、実機で起きる割合ではない
 		expect(kazu.kumi).toBe(399400)
 		expect(kazu.kakaru).toBe(32882)
-		expect(kazu.shiboru).toBe(32784)
-		expect(kazu.hairanai).toBe(98)
-		expect(riyu.Haba).toBe(74)
-		expect(riyu.Status).toBe(24)
-		expect(habaSaisho).toBe(80)
+		expect(kazu.shiboru).toBe(32744)
+		expect(kazu.hairanai).toBe(138)
+		expect(riyu.Midashi).toBe(115)
+		expect(riyu.Haba).toBe(23)
+		expect(riyu.Status).toBe(nil)
+		expect(habaSaisho).toBe(99)
+		-- 入らない 138 組の次の置き場所「体力の枠の上・左端」: 移動スティックを出す範囲を避けると、置ける組は 0（138 組とも未配置。
+		-- 範囲の外に出る組も 0）。範囲を数えなければ 138 組とも、ほかの部品に掛からず全文が入る
+		expect(okiba.stickAri).toBe(0)
+		expect(okiba.stickSoto).toBe(0)
+		expect(okiba.stickNashi).toBe(138)
+		expect(next(okibaKakaru)).toBe(nil)
 		-- 丸めた操作ボタンとの間は、Gap より 1px 未満しか狭まらない
 		expect(aidaSaisho > -1).toBe(true)
 		-- 絞る前から掛かっている部品が残る組（拠点の固定札と、詳細の2段の置き場所）
-		expect(kazu.moto).toBe(8863)
-		expect(motoNamae.KoteiFuda).toBe(5498)
+		expect(kazu.moto).toBe(8856)
+		expect(motoNamae.KoteiFuda).toBe(5491)
 		expect(motoNamae.ButaiShosai).toBe(3486)
+	end
+)
+
+test(
+	"幅の候補を同じ基準（見出しが 1 行で入るか、添える文が区切りで何行になるか）で比べる。実 約 69px（80）は 3 字の見出しが 2 行になるので採らず、いちばん狭い 99（実 約 85px）・126（実 108px）・145（実 約 124px）は見出しが 1 行のまま、添える文を区切りで折り返す",
+	function()
+		-- 並びの倍率は、読める下限で止まった 6/7（660x465・750x475 など）
+		local s = TouchLayout.compute(750, 475).hikeiNoticeScale
+		expect(s).toBeNear(6 / 7, 1e-9)
+		expect(80 * s).toBeNear(68.6, 0.05)
+		expect(99 * s).toBeNear(84.9, 0.05)
+		expect(126 * s).toBeNear(108, 0.05)
+		expect(145 * s).toBeNear(124.3, 0.05)
+		-- 幅（並びの単位）ごとの、短い文・長い文・失敗の文の { 見出しの行数, 添える文の行数, 高さ, 出す添える文 }
+		local hyo: { { any } } = {
+			{
+				80,
+				{ 2, 3, 108, "Player1が\n発動" },
+				{ 2, 5, 136, "Player1の\n効果が\n打ち消された" },
+				{ 1, 4, 98, "その番号の\n秘計は\n持ち込んで\nいません" },
+			},
+			{
+				99,
+				{ 1, 2, 70, "Player1が\n発動" },
+				{ 1, 3, 84, "Player1の\n効果が\n打ち消された" },
+				{ 1, 4, 98, "その番号の\n秘計は\n持ち込んで\nいません" },
+			},
+			{
+				126,
+				{ 1, 1, 56, "Player1が発動" },
+				{ 1, 2, 70, "Player1の効果が\n打ち消された" },
+				{ 1, 2, 70, "その番号の秘計は\n持ち込んでいません" },
+			},
+			{
+				145,
+				{ 1, 1, 56, "Player1が発動" },
+				{ 1, 2, 70, "Player1の効果が\n打ち消された" },
+				{ 1, 2, 70, "その番号の秘計は\n持ち込んでいません" },
+			},
+		}
+		local bun = { MIJIKAI, NAGAI, SHIPPAI }
+		local kugiri = { MIJIKAI_KUGIRI, NAGAI_KUGIRI, SHIPPAI_KUGIRI }
+		for _, row in hyo do
+			for i = 1, 3 do
+				local g = HikeiNoticeOrikaeshi.gyoOf(row[1], bun[i][1], bun[i][2], kugiri[i], titleTakasa, detailTakasa)
+				local e = row[1 + i]
+				expect(g.titleGyo).toBe(e[1])
+				expect(g.detailGyo).toBe(e[2])
+				expect(g.takasa).toBe(e[3])
+				expect(g.detailBun).toBe(e[4])
+				-- 文は削らない（改行を除けば元の文）
+				expect((string.gsub(g.detailBun, "\n", ""))).toBe(bun[i][2])
+			end
+		end
+		-- 見出し（秘計の名前。2〜3 字）が 1 行で入るいちばん狭い幅
+		for _, name in { "秘計", "伏兵", "落石", "挑発", "大喝" } do
+			expect(HikeiNoticeOrikaeshi.midashiHabaOf(name, titleTakasa, 400)).toBe(74)
+		end
+		for _, name in { "大火計", "兵糧庫", "爆破罠", "鬼神化" } do
+			expect(HikeiNoticeOrikaeshi.midashiHabaOf(name, titleTakasa, 400)).toBe(98)
+		end
+		-- 区切りを渡さなければ字で折り返す（文は同じ）
+		local g = HikeiNoticeOrikaeshi.gyoOf(126, NAGAI[1], NAGAI[2], nil, titleTakasa, detailTakasa)
+		expect(g.detailGyo).toBe(2)
+		expect(g.detailBun).toBe(NAGAI[2])
+		-- 絞った知らせの出す文（750x475 は幅 126）
+		local k = kekkaOf(bamenOf(750, 475, nil, nil, 4, 2), NAGAI[1], NAGAI[2], NAGAI_KUGIRI)
+		expect(k.haba).toBe(126)
+		expect(k.takasa).toBe(70)
+		expect(k.detailBun).toBe("Player1の効果が\n打ち消された")
+	end
+)
+
+test(
+	"絞っても入らない代表の画面で、次の置き場所「体力の枠の上・左端」は、ほかの HUD と操作ボタンには掛からず全文が入るが、移動スティックを出す範囲の中になるので置かない（未配置）",
+	function()
+		-- 画面、タブレットか、持ち込みの枚数、長い文が絞れない理由、置き場所の左上（実際のピクセル）
+		local cases: { { any } } = {
+			{ 480, 465, nil, 0, "Haba", 10, 370 },
+			{ 560, 465, nil, 0, "Midashi", 12, 363 },
+			{ 490, 320, nil, 0, "Midashi", 10, 224 },
+			{ 720, 465, nil, 2, "Midashi", 15, 347 },
+			{ 540, 320, true, 0, "Midashi", 11, 219 },
+		}
+		for _, c in cases do
+			local b = bamenOf(c[1], c[2], nil, c[3], 4, c[4])
+			local k = kekkaOf(b, NAGAI[1], NAGAI[2], NAGAI_KUGIRI)
+			expect(k.kakaru).toBe(true)
+			expect(k.hairu).toBe(false)
+			expect(k.riyu).toBe(c[5])
+			-- 移動スティックを出す範囲を避けると置けない（掛かるのは Stick だけ）
+			local ari = okibaOf(b, NAGAI[1], NAGAI[2], NAGAI_KUGIRI, true)
+			expect(ari.namae).toBe("TairyokuUe")
+			expect(ari.hairu).toBe(false)
+			expect(table.concat(ari.kakaru, ",")).toBe("Stick")
+			-- 範囲を数えなければ、今の幅のまま 1 行ずつで入る
+			local nashi = okibaOf(b, NAGAI[1], NAGAI[2], NAGAI_KUGIRI, false)
+			expect(nashi.hairu).toBe(true)
+			expect(nashi.x).toBe(c[6])
+			expect(nashi.y).toBe(c[7])
+			expect(nashi.haba).toBe(b.layout.hikeiNoticeWidth)
+			expect(nashi.takasa).toBe(56)
+			expect(nashi.titleGyo).toBe(1)
+			expect(nashi.detailGyo).toBe(1)
+			expect(nashi.detailBun).toBe(NAGAI[2])
+			-- 体力の枠の Gap 上、左端は体力の枠
+			local status = HikeiNoticeOrikaeshi.statusOf(b.layout)
+			local s = b.layout.hikeiNoticeScale
+			local gap = HikeiNoticeOrikaeshi.gapOf(b.layout)
+			expect(status.x - nashi.x >= 0 and status.x - nashi.x < 1).toBe(true)
+			local aida = status.y - (nashi.y + nashi.takasa * s)
+			expect(aida >= gap - 1e-6 and aida < gap + 1).toBe(true)
+			-- 画面の上から 3 分の 1 より下・左から 4 割より左（移動スティックを出す範囲の中）
+			expect(nashi.y > c[2] / 3).toBe(true)
+			expect(nashi.x < c[1] * 0.4).toBe(true)
+		end
+		-- 今の幅で 1 行に入らない文は、区切りで折り返した実際の行数の高さで置く（480x465 の失敗の文は 2 行で高さ 70、上端が 12 上がる）
+		local b = bamenOf(480, 465, nil, nil, 4, 0)
+		local nashi = okibaOf(b, SHIPPAI[1], SHIPPAI[2], SHIPPAI_KUGIRI, false)
+		expect(nashi.hairu).toBe(true)
+		expect(nashi.y).toBe(358)
+		expect(nashi.takasa).toBe(70)
+		expect(nashi.detailGyo).toBe(2)
+		expect(nashi.detailBun).toBe("その番号の秘計は持ち込んで\nいません")
+		-- 掛かる部品は名前で返す（会話の枠が体力の枠の上まで来る場面・見出しが 1 行で入らない幅）
+		local input: HikeiNoticeOrikaeshi.OkibaInput = {
+			status = { x = 10, y = 400, width = 200, height = 40 },
+			gamenHaba = 480,
+			gamenTakasa = 465,
+			haba = 80,
+			scale = 1,
+			title = NAGAI[1],
+			detail = NAGAI[2],
+			detailKugiri = NAGAI_KUGIRI,
+			botan = { { name = "Guard", rect = { x = 95, y = 300, width = 40, height = 40 } } },
+			hoka = { { name = "Kaiwa", rect = { x = 0, y = 0, width = 480, height = 300 } } },
+			gap = 6,
+			titleTakasa = titleTakasa,
+			detailTakasa = detailTakasa,
+		}
+		local o = HikeiNoticeOrikaeshi.tairyokuUeOf(input)
+		expect(o.hairu).toBe(false)
+		expect(o.takasa).toBe(136)
+		expect(o.y).toBe(258)
+		expect(table.concat(o.kakaru, ",")).toBe("Midashi,Guard,Kaiwa")
 	end
 )

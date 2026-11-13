@@ -43,6 +43,22 @@ local failureMessages: { [Hikei.UseFailure]: string } = {
 
 HikeiNotice.failureMessages = failureMessages
 
+-- 失敗の理由の文の区切り（つなぐと failureMessages の文になる。狭い知らせで折り返す場所。#144）
+local failureKugiri: { [Hikei.UseFailure]: { string } } = {
+	NoSlot = { "その番号の", "秘計は", "持ち込んで", "いません" },
+	Used = { "この戦いで", "使用済みです" },
+	NotBattle = { "戦闘中だけ", "使えます" },
+	Down = { "倒れている間は", "使えません" },
+	NotReady = { "この秘計は", "まだ", "使えません" },
+	NoTarget = { "近くに", "対象が", "ありません" },
+	AlreadyActive = { "すでに", "効果が", "出ています" },
+	LowTaikyu = { "拠点の", "耐久が", "減りすぎています" },
+	NoYobihei = { "予備兵が", "いません" },
+	NearTeki = { "敵が", "近すぎて", "設置できません" },
+}
+
+HikeiNotice.failureKugiri = failureKugiri
+
 -- 届いた値を知らせとして受け付けるか
 function HikeiNotice.isNotice(value: unknown): boolean
 	if type(value) ~= "table" then
@@ -81,6 +97,19 @@ function HikeiNotice.detailOf(notice: Notice): string
 	end
 	local reason = notice.reason
 	return if reason then failureMessages[reason] or reason else "使えません"
+end
+
+-- 添える文の区切り（つなぐと detailOf の文になる）。狭い知らせは、発動者の名前と助詞の後・文節の間で折り返す（#144）
+function HikeiNotice.detailKugiriOf(notice: Notice): { string }
+	if notice.kind == "Hatsudo" then
+		return { `{notice.userName}が`, "発動" }
+	elseif notice.kind == "Uchikeshi" then
+		return { `{notice.userName}の`, "効果が", "打ち消された" }
+	elseif notice.kind == "Kigengire" then
+		return { `{notice.userName}の`, "効果が", "切れた" }
+	end
+	local reason = notice.reason
+	return if reason and failureKugiri[reason] then failureKugiri[reason] else { HikeiNotice.detailOf(notice) }
 end
 
 return HikeiNotice
