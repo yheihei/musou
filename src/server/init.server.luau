@@ -1,6 +1,13 @@
 --!strict
 -- サーバー側エントリーポイント。各サービスを初期化して起動する。
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+-- 開発確認用の欄（試験用ステージ）を出すかを、ほかのモジュールが読む前に決める（#185。本番では出さない）
+local Stages = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Stages"))
+Stages.kimeruShikenEntry(RunService:IsStudio())
+
 local Services = script:WaitForChild("Services")
 
 local CollisionGroups = require(script:WaitForChild("CollisionGroups"))

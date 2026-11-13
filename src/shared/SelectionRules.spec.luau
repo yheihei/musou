@@ -74,6 +74,30 @@ test(
 )
 
 test(
+	"本番では開発確認用の欄を出さず、試験用ステージの選択と出撃を断る。通常ステージは変わらない（#185）",
+	function()
+		Stages.kimeruShikenEntry(false)
+		local ok, err = pcall(function()
+			expect(Stages.SHIKEN_ENTRY).toBe(false)
+			for _, id in { "Test", "Iga1Haiboku", "Iga1Gundan" } do
+				expect(SelectionRules.checkStageId(id, {})).toBe("UnknownStage")
+				expect(SelectionRules.checkStage(LEADER, id, {})).toBe("UnknownStage")
+				expect(SelectionRules.checkShutsugeki(LEADER, id, {}, true)).toBe("UnknownStage")
+				expect(SelectionRules.keepsStage(id, {})).toBe(false)
+			end
+			expect(SelectionRules.checkStage(LEADER, "Iga1", { "Iga1" })).toBe(nil)
+			expect(SelectionRules.checkShutsugeki(LEADER, "Iga1", { "Iga1" }, true)).toBe(nil)
+		end)
+		-- ほかのテストのために、Studio の決め方へ戻す
+		Stages.kimeruShikenEntry(true)
+		expect(Stages.SHIKEN_ENTRY).toBe(true)
+		if not ok then
+			error(err, 0)
+		end
+	end
+)
+
+test(
 	"伊賀1・敗北確認では伊賀第1ステージと同じく伊賀の操作キャラクターを選べ、首領と NPC の上忍は選べない",
 	function()
 		local stage = Stages.get("Iga1Haiboku") :: Stages.Stage

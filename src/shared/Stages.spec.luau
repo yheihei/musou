@@ -145,6 +145,14 @@ test("ステージには選択画面に出す名前がある", function()
 	end
 end)
 
+test("開発確認用の欄は Studio では出し、本番では出さない（#185）", function()
+	expect(Stages.SHIKEN_HONBAN).toBe(false)
+	expect(Stages.shikenEntryOf(true)).toBe(true)
+	expect(Stages.shikenEntryOf(false)).toBe(false)
+	-- 決め直す前（Lune のテスト）は出す
+	expect(Stages.SHIKEN_ENTRY).toBe(true)
+end)
+
 test("クランの試験用ステージを引け、ストーリーのステージは入らない", function()
 	for _, clan in Characters.clanIds do
 		for _, stage in Stages.shikenOf(clan) do

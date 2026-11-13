@@ -3,6 +3,11 @@
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+-- 開発確認用の欄（試験用ステージ）を出すかを、ほかのモジュールが読む前に決める（#185。本番では出さない）
+local Stages = require(ReplicatedStorage.Shared.Stages)
+Stages.kimeruShikenEntry(RunService:IsStudio())
 
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)

@@ -195,8 +195,23 @@ Stages.definitions = definitions
 
 -- 出撃前の画面に、試験用ステージを「開発確認用」として出すか（#117）。
 -- 配置の準備ができたストーリーのステージが無い間、敵と拠点のある戦場へ通常の入口から出られるようにする。
--- 選べるのはリーダーで、開放の有無を問わない。一般公開（#163）の前に false にする
+-- 選べるのはリーダーで、開放の有無を問わない。一般公開（#163）の前に false にする。
+-- 起動のときに kimeruShikenEntry が、Studio か本番かで決め直す（Lune のテストと、決め直す前は true）
 Stages.SHIKEN_ENTRY = true
+
+-- 本番のサーバーでも開発確認用の欄を出すか（#185。本人 2026-11-13「テスト用のステージとかはいったん本番用は非表示に」）。
+-- false の間、本番では試験用ステージを画面に並べず、選択も断る。定義と窓口の Shutsugeki <名前> <ステージ ID> は残す
+Stages.SHIKEN_HONBAN = false
+
+-- Studio か本番かで、開発確認用の欄を出すかを返す
+function Stages.shikenEntryOf(isStudio: boolean): boolean
+	return isStudio or Stages.SHIKEN_HONBAN
+end
+
+-- 起動のときに、サーバーとクライアントの入口が1回ずつ呼ぶ（Roblox の API を使わないよう、Studio かは引数でもらう）
+function Stages.kimeruShikenEntry(isStudio: boolean)
+	Stages.SHIKEN_ENTRY = Stages.shikenEntryOf(isStudio)
+end
 
 function Stages.get(id: string): Stage?
 	return definitions[id]
