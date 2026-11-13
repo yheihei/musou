@@ -11,6 +11,7 @@
 -- | SelectHikei | C→S | HikeiId、選ぶなら true・外すなら false |
 -- | LearnTokugi | C→S | CharacterId、TokugiId（そのキャラクターの特技ツリーの特技） |
 -- | SetKumiJogen | C→S | 募集の組の人数の上限（1〜MAX_JOGEN の整数。組のリーダーだけ有効。#191） |
+-- | TaishutsuKumi | C→S | なし（募集の組から本人だけ退出する。出撃前の画面の × と最上位の戻る。#185） |
 -- | Shutsugeki・Retry・ReturnToLobby | C→S | なし（リーダーだけ有効） |
 -- | SkipEventScene | C→S | なし |
 -- | PartyState | S→C | PartyState |
@@ -230,6 +231,7 @@ RemoteSchema.clientToServer = {
 	"SelectHikei",
 	"LearnTokugi",
 	"SetKumiJogen",
+	"TaishutsuKumi",
 	"Shutsugeki",
 	"Retry",
 	"ReturnToLobby",
@@ -284,6 +286,7 @@ RemoteSchema.validate = {
 	SetKumiJogen = function(jogen: unknown): boolean
 		return type(jogen) == "number" and jogen % 1 == 0 and jogen >= 1 and jogen <= RemoteSchema.MAX_JOGEN
 	end,
+	TaishutsuKumi = noArguments,
 	Shutsugeki = noArguments,
 	Retry = noArguments,
 	ReturnToLobby = noArguments,

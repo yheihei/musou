@@ -13,6 +13,10 @@
 --   （ストーリー → ステージ → キャラクター → 秘計 → 出撃。特技は飛ばす。戦闘のサーバーのロビーでは、いちばん上に
 --   「公開ロビーへ戻る」が入る。順の決まりは ReplicatedStorage.Shared.SentakuDan）。B（InputMap の Modoru）で前の欄へ戻し、
 --   Y（ShutsugekiHe）で出撃ボタンへ移す。どちらも出している間だけ割り当てる（#131）
+-- - 募集の組（PartyState の jogen がある）にいる間は、見出しの右上に ×（Panel.Tojiru）を出す。押すと Remotes.TaishutsuKumi を
+--   送り、サーバーが本人だけを組から抜けさせて、空の PartyState で画面が閉じる（#185 の PM判断 2026-11-13。人数・ステージ・
+--   キャラクターを選んでいなくても閉じられる）。B は、戻る先の欄が無いとき（いちばん上の欄か、何も選んでいないとき）に同じ
+--   退出になる。主のパーティー（募集が無効のサーバーと戦闘のサーバー）には抜ける先が無いので × を出さず、B も今までどおり
 -- - 見出しの右に、今の入力の種類の決定・戻る・出撃への操作を出す（MenuHint。タッチでは出さない）
 -- - 拒否の音は Cancel。ゲームパッドやキーの操作で選んでいるボタンが移ったら Cursor を鳴らす。
 --   画面を閉じた後に届いた拒否（出撃を続けて押した2回目の NotLobby など）は、出さず鳴らさない
@@ -76,6 +80,11 @@ local MODORU_ACTION = "SelectionModoru"
 local SHUTSUGEKI_HE_ACTION = "SelectionShutsugekiHe"
 -- 見出しの右の操作の案内の幅（ピクセル）
 local HINT_WIDTH = 260
+-- 見出しの右上の ×（募集の組からの退出）の幅と、右端・案内とのすき間（ピクセル）。高さは見出しから上下 TOJIRU_GAP ずつ引く。
+-- 小さい画面は指で押すので幅を広げる
+local TOJIRU_WIDTH = 36
+local SMALL_TOJIRU_WIDTH = 48
+local TOJIRU_GAP = 4
 
 type Gui = {
 	screen: ScreenGui,
@@ -83,6 +92,8 @@ type Gui = {
 	header: TextLabel,
 	-- 見出しの右の操作の案内
 	hint: MenuHint.Hint,
+	-- 見出しの右上の ×（募集の組にいる間だけ出す）
+	tojiru: TextButton,
 	body: ScrollingFrame,
 	footer: Frame,
 	message: TextLabel,
@@ -165,6 +176,17 @@ local function buildGui(): Gui
 	})
 	hint.frame.AnchorPoint = Vector2.new(1, 0.5)
 	hint.frame.Size = UDim2.fromOffset(HINT_WIDTH, 22)
+	-- ゲームパッドでは選ばせない（B で閉じる。欄の進みに入れない）。小さい画面で見出しに重ねる拒否の理由より上に出す
+	local tojiru = Ui.button({
+		Name = "Tojiru",
+		AnchorPoint = Vector2.new(1, 0),
+		ZIndex = 3,
+		Font = Ui.Font.Heavy,
+		TextSize = Ui.TextSize.Large,
+		Text = "×",
+		Selectable = false,
+		Visible = false,
+	})
 	local panel = Ui.create("Frame", {
 		Name = "Panel",
 		BackgroundColor3 = Ui.Color.Panel,
@@ -175,6 +197,7 @@ local function buildGui(): Gui
 		Ui.create("UIStroke", { Color = Ui.Color.Accent, Thickness = 1 }),
 		header,
 		hint.frame,
+		tojiru,
 		body,
 		footer,
 		message,
@@ -186,6 +209,7 @@ local function buildGui(): Gui
 		panel = panel :: Frame,
 		header = header,
 		hint = hint,
+		tojiru = tojiru,
 		body = body :: ScrollingFrame,
 		footer = footer :: Frame,
 		message = message,
@@ -220,7 +244,12 @@ local function applyLayout(gui: Gui, small: boolean)
 		gui.message.AutomaticSize = Enum.AutomaticSize.None
 	end
 	gui.header.Size = UDim2.new(1, -24, 0, header)
-	gui.hint.frame.Position = UDim2.new(1, -12, 0, header / 2)
+	-- × を出している間は、案内を × の左へ寄せる
+	local tojiruWidth = if small then SMALL_TOJIRU_WIDTH else TOJIRU_WIDTH
+	gui.tojiru.Position = UDim2.new(1, -TOJIRU_GAP, 0, TOJIRU_GAP)
+	gui.tojiru.Size = UDim2.fromOffset(tojiruWidth, header - TOJIRU_GAP * 2)
+	local hintRight = if gui.tojiru.Visible then tojiruWidth + TOJIRU_GAP * 2 else 12
+	gui.hint.frame.Position = UDim2.new(1, -hintRight, 0, header / 2)
 	gui.body.Position = UDim2.fromOffset(0, header)
 	gui.body.Size = UDim2.new(1, 0, 1, -(header + ShutsugekiBar.HEIGHT + message))
 	gui.footer.Position = UDim2.new(0, 0, 1, -message)
@@ -423,17 +452,37 @@ function SelectionController.start()
 		end
 	end
 
-	-- 戻る（B）。選ぶボタンを前の欄へ戻す。この画面のボタンを選んでいなければ最初のボタンを選ぶ。
+	-- 募集の組にいるか（PartyState の jogen がある）。いる間だけ、× と最上位の戻るで退出できる
+	local function kumiChu(): boolean
+		local state = PartyClient.get()
+		return state ~= nil and state.jogen ~= nil
+	end
+
+	-- 募集の組から退出する（× と最上位の戻る）。サーバーが本人だけを抜けさせ、空の PartyState が届いて画面が閉じる。
+	-- 続けて押した分は、サーバーが組にいない人の分として捨てる
+	local function tojiru(naniDe: string)
+		if not kumiChu() then
+			return
+		end
+		InputLog.note(`閉じる（{naniDe}）`)
+		context.send("TaishutsuKumi")
+	end
+	gui.tojiru.Activated:Connect(function()
+		tojiru("×")
+	end)
+
+	-- 戻る（B）。選ぶボタンを前の欄へ戻す。募集の組にいる間は、戻る先の欄が無ければ（いちばん上の欄か、この画面の
+	-- ボタンを選んでいない）退出して閉じる。主のパーティーでは、この画面のボタンを選んでいなければ最初のボタンを選ぶ。
 	-- 移ったときのカーソル移動の音（Cursor）は Ui.onSelectionMoved が1回鳴らす（ここでは鳴らさない）
 	local function modoru()
 		local index = currentStep()
-		if not index then
-			focusTo(firstButton())
-			return
-		end
-		local target = stepButton(index, -1)
+		local target = if index then stepButton(index, -1) else nil
 		if target then
 			focusTo(target)
+		elseif kumiChu() then
+			tojiru("B")
+		elseif not index then
+			focusTo(firstButton())
 		end
 	end
 
@@ -518,6 +567,11 @@ function SelectionController.start()
 		local visible = shouldShow()
 		gui.screen.Enabled = visible
 		bindMenu(visible)
+		local tojiruDasu = visible and kumiChu()
+		if gui.tojiru.Visible ~= tojiruDasu then
+			gui.tojiru.Visible = tojiruDasu
+			applyLayout(gui, small)
+		end
 		-- サーバーを移れなかった文は、この画面を出している間はパネルの中に出す（浮いた文は見出しに重なる）
 		IdoClient.shiraseAzukaru(visible)
 		if state and visible then

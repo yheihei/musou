@@ -16,7 +16,8 @@
 -- - 退出（BoshuService.taishutsu。出撃前の画面を閉じる操作の受け口。#185 の PM判断 2026-11-12）は、組から抜けさせて
 --   （リーダーなら次に早く入った人が引き継ぐ。PartyDaicho.nukeru）、入り直し待ちにする。退出したときのエリアの余白の外へ
 --   一度出るまで、どのエリアの組にも入れない。出てから入り直せば、また組に入る。
---   クライアントから呼ぶ Remote はまだ無い（宣言の追加は rojo のつなぎ直しが要る）。今は窓口の TaishutsuKumi だけ
+--   クライアントからは Remotes.TaishutsuKumi（出撃前の画面の × と最上位の戻る。引数なし。本人だけ抜ける）、窓口は TaishutsuKumi。
+--   Remote は、組がロビーのフェーズのときだけ受ける（出撃を受け付けた後の組からは抜けさせない）。組にいない人の分は何もしない（連打）
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -409,8 +410,27 @@ local function registerDebugCommands()
 	)
 end
 
+-- Remotes.TaishutsuKumi。引数は読まない。組がロビーのフェーズのときだけ、送った本人を退出させる
+local function onTaishutsuKumi(player: Player)
+	local kumi = PartyService.kumiOf(player)
+	if not kumi or kumi.party.phase ~= "Lobby" then
+		return
+	end
+	BoshuService.taishutsu(player)
+end
+
 function BoshuService.start()
 	registerDebugCommands()
+	-- TaishutsuKumi は default.project.json に宣言してある。動いている rojo serve は宣言の追加を拾わないので（開き直すまで
+	-- プレースに無い）、無ければここで作る（PartyService の SetKumiJogen と同じ）。宣言が届いた後は何もしない
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local taishutsuRemote = remotes:FindFirstChild("TaishutsuKumi")
+	if not taishutsuRemote then
+		taishutsuRemote = Instance.new("RemoteEvent")
+		taishutsuRemote.Name = "TaishutsuKumi"
+		taishutsuRemote.Parent = remotes
+	end
+	(taishutsuRemote :: RemoteEvent).OnServerEvent:Connect(onTaishutsuKumi)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		ima[player.UserId] = nil
 		Boshu.machiKesu(machi, player.UserId)

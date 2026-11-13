@@ -33,6 +33,9 @@
         "SetKumiJogen": {
           "$className": "RemoteEvent"
         },
+        "TaishutsuKumi": {
+          "$className": "RemoteEvent"
+        },
         "Shutsugeki": {
           "$className": "RemoteEvent"
         },

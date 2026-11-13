@@ -102,6 +102,14 @@ test(
 	end
 )
 
+test(
+	"新しい組の人数の初期値は、検査の有効・無効のどちらでも 1（#191。本人 2026-11-13）",
+	function()
+		expect(Boshu.kiteiJogen(false)).toBe(1)
+		expect(Boshu.kiteiJogen(true)).toBe(1)
+	end
+)
+
 test("検査が無効なら、人数が設定人数より少なくても出撃できる", function()
 	for jogen = 1, Config.Party.MaxMembers do
 		for ninzu = 1, jogen do
