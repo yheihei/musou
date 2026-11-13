@@ -26,11 +26,14 @@
 --   後から枠が掛かったか（kaiwaKakaruOf）と、枠を避けて下へ寄った高さ（kaiwaOshiOf）もここで決める
 -- - 秘計の帯の説明は1行。読める下限の大きさでも入らない狭い画面（タッチの配置で、帯の右に操作ボタンが来て帯が短くなる画面）は、
 --   末尾を省かずに折り返し、帯を下へ伸ばして中に入れる（setsumeiOkiOf。#144 の PM判断 2026-11-12）。置き場所は文で変えない。
---   伸ばした帯と真下の押すボタンやほかの部品の間は ButtonAida 以上あける（#144 の PM判断 2026-11-13）。下へ伸ばしきれない
---   画面（会話の枠の下へ縮めて置いた 4:3 に近い小さい画面。枠との間をあけているのは帯の上へはみ出す顔なので、帯の上は空いて
+--   操作ボタンを出している配置（タッチの配置。端末の判断を渡さない、タッチ付きの PC の配置も）では、伸ばした帯と真下の押す
+--   ボタンやほかの部品の間を ButtonAida 以上あける（#144 の PM判断 2026-11-13）。横は消え際に右へずれる分を含む見える範囲
+--   （hikeiHaniOf）で比べ、部品の上端は整数のピクセルへ切り下げて数える（PM判断 2026-11-13 11:46）。下へ伸ばしきれない画面
+--   （会話の枠の下へ縮めて置いた 4:3 に近い小さい画面など。枠との間をあけているのは帯の上へはみ出す顔なので、帯の上は空いて
 --   いる）は、足りない分だけ帯と名前の段と説明を上へ寄せる（顔は動かさず、顔の上端より上へは出さない。上の部品との間は置く
 --   ときと同じ）。文字の大きさ・帯の倍率・ボタンは変えない。上へ寄せても入らなければ、今までどおり1行で末尾を省く（総当たりの
---   範囲には無い。Sumiobi.spec）。伸ばした帯は Soko を少し超えることがある（狭い画面で最大 約 18px。Sumiobi.spec）
+--   範囲には無い。Sumiobi.spec）。伸ばした帯は Soko（目安）を超えることがある。操作ボタンの無い PC の配置は 2026-11-12 の
+--   決まりのまま（下へだけ伸ばし、ButtonAida も上へ伸ばす決まりも使わない。pcNobiYochiOf）
 -- - 演出の軽減の間（節目だけ）は、伸ばす・寄せる・広げる・飛沫・動かすを止め、KeigenIn 秒で薄く出して Kieru 秒で薄く消す
 -- - 上の大演出か危機で打ち切ったら、その時の見え方から Uchikiri 秒で薄くして消す
 
@@ -366,8 +369,9 @@ function Sumiobi.pcOkibaOf(
 	return if okiba then Sumiobi.kakuOkibaOf(shurui, okiba, Sumiobi.kakuScaleOf(shurui, kaku)) else nil
 end
 
--- タッチの配置で避ける部品（設計の大きさ）。操作ボタン・ジャンプボタン（右下の角まで）・秘計の枚・撃破・戦況・体力の枠
-function Sumiobi.touchObstaclesOf(layout: TouchLayout.Layout): { Rect }
+-- タッチの配置で避ける部品（設計の大きさ）と、その名前。操作ボタン・ジャンプボタン（右下の角まで）・秘計の枚・撃破・戦況・
+-- 体力の枠
+local function touchObstaclesOf(layout: TouchLayout.Layout): ({ Rect }, { string })
 	local jump = layout.jump
 	local list: { Rect } = {
 		layout.attack,
@@ -376,14 +380,22 @@ function Sumiobi.touchObstaclesOf(layout: TouchLayout.Layout): { Rect }
 		layout.ougi,
 		{ x = jump.x, y = jump.y, width = layout.width - jump.x, height = layout.height - jump.y },
 	}
-	for _, card in layout.hikei do
+	local names = { "Attack", "ChargeKogeki", "Guard", "Ougi", "Jump" }
+	for i, card in layout.hikei do
 		table.insert(list, card)
+		table.insert(names, `Hikei{i}`)
 	end
 	local screens = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale)
 	for _, name in { "BattleStatus", "Gekihasu", "Status" } do
 		table.insert(list, screens[name])
+		table.insert(names, name)
 	end
-	return list
+	return list, names
+end
+
+-- タッチの配置で避ける部品（設計の大きさ）
+function Sumiobi.touchObstaclesOf(layout: TouchLayout.Layout): { Rect }
+	return (touchObstaclesOf(layout))
 end
 
 -- タッチの配置（TouchLayout.compute の結果）での帯の置き場所（画面のピクセル）。置けなければ nil。kaiwa は出している会話の枠の
@@ -500,7 +512,7 @@ function Sumiobi.hikeiJotaiOf(t: number, hold: number): HikeiJotai
 	end
 	local kieteiru = t > hold
 	local u = if kieteiru then clamp01((t - hold) / kieru) else 0
-	local zure = if kieteiru then h.Zure * Sumiobi.easeOut(u) else 0
+	local zure = if kieteiru then Sumiobi.hikeiZureOf() * Sumiobi.easeOut(u) else 0
 	jotai.koi = 1 - u
 	jotai.zureX = zure
 	jotai.obi = Sumiobi.easeOut(t / h.ObiIn)
@@ -729,7 +741,8 @@ export type SetsumeiOki = {
 -- size で幅 box に折り返した文の高さ（どちらも見本のピクセル）。yochi は帯を下へ伸ばせる高さ、yochiUe は上へ伸ばせる高さ
 -- （pcNobiYochiOf・touchNobiYochiOf の1つ目と2つ目。yochi を省くと限りなし、yochiUe を省くと上へは伸ばさない）。伸ばす高さが
 -- yochi を超えるなら、超えた分だけ上へ伸ばし（ue。#144 の PM判断 2026-11-13「置き場所で合わせ、文字の削除・縮小で合わせない」）、
--- それも yochiUe を超えるなら、押すボタンやほかの部品に掛けずに、今までどおり1行で末尾を省く（habuku）
+-- それも yochiUe を超えるなら、押すボタンやほかの部品に掛けずに、今までどおり1行で末尾を省く（habuku）。yochi が負（伸ばす前の
+-- 帯の下端が、もう真下の部品に ButtonAida より近い。touchNobiYochiOf）なら、ue は nobi を超え、帯の下端もその分だけ上がる
 function Sumiobi.setsumeiOkiOf(
 	text: string,
 	nagasa: number,
@@ -748,7 +761,7 @@ function Sumiobi.setsumeiOkiOf(
 	local nobi = math.max(h.SetsumeiY + takasa + h.SetsumeiShita - h.Takasa, 0)
 	local ue = 0
 	if yochi and nobi > yochi + 1e-6 then
-		ue = nobi - math.max(yochi, 0)
+		ue = nobi - yochi
 		if ue > (yochiUe or 0) + 1e-6 then
 			return { size = size, box = box, orikaeshi = false, takasa = size, nobi = 0, ue = 0, habuku = true }
 		end
@@ -756,28 +769,24 @@ function Sumiobi.setsumeiOkiOf(
 	return { size = size, box = box, orikaeshi = true, takasa = takasa, nobi = nobi, ue = ue, habuku = false }
 end
 
--- 置き場所 okiba の秘計の帯を下へ伸ばせる高さと、上へ伸ばせる高さ（見本のピクセル）。obstacles は画面のピクセル。
--- 下は、帯の下端から、帯と横が重なる真下の部品の上端の ButtonAida 手前か、画面の下端 height まで。帯の横にある部品（帯を
--- 短くさせたガードなど）は数えない。上は、帯の上端から、顔の上端（箱の上端）か、帯と横が gap より近い真上の部品の下端の gap
--- 手前まで（gap は置くときにほかの部品とあける間。画面のピクセル）
-local function nobiYochiOf(okiba: Okiba, obstacles: { Rect }, height: number, gap: number): (number, number)
+-- PC の窓（操作ボタンを出していない配置）で、置き場所 okiba の秘計の帯を下へ伸ばせる高さ（見本のピクセル）。帯の下端から、
+-- 帯と横が重なる真下の部品 obstacles（画面のピクセル）の上端か、画面の下端 height まで。帯の横にある部品は数えない。
+-- ButtonAida・消え際の横ずれ・丸め・上へ伸ばす決まりは、操作ボタンを出している配置だけ（#144 の PM判断 2026-11-13 11:46。
+-- ここは 2026-11-12 の決まりのまま）
+local function pcYochiOf(okiba: Okiba, obstacles: { Rect }, height: number): number
 	local obi = Sumiobi.obiOf("Hikei", okiba)
 	local shita = obi.y + obi.height
-	local aida = Config.Sumiobi.Hikei.ButtonAida
 	local yochi = height - shita
-	local ue = obi.y - math.max(okiba.y, 0)
 	for _, o in obstacles do
 		if o.x < obi.x + obi.width and obi.x < o.x + o.width and o.y + o.height > shita then
-			yochi = math.min(yochi, o.y - shita - aida)
-		end
-		if o.x < obi.x + obi.width + gap - 1e-6 and obi.x - gap + 1e-6 < o.x + o.width and o.y < obi.y then
-			ue = math.min(ue, obi.y - (o.y + o.height) - gap)
+			yochi = math.min(yochi, o.y - shita)
 		end
 	end
-	return math.max(yochi, 0) / okiba.scale, math.max(ue, 0) / okiba.scale
+	return math.max(yochi, 0) / okiba.scale
 end
 
--- PC の窓（pcOkibaOf と同じ引数）で、置き場所 okiba の秘計の帯を下へ伸ばせる高さと、上へ伸ばせる高さ（見本のピクセル）
+-- PC の窓（pcOkibaOf と同じ引数）で、置き場所 okiba の秘計の帯を下へ伸ばせる高さと、上へ伸ばせる高さ（見本のピクセル）。
+-- 操作ボタンの無い配置は上へ伸ばさない（2つ目はいつも 0。下へ伸ばしきれなければ、今までどおり1行で末尾を省く）
 function Sumiobi.pcNobiYochiOf(
 	okiba: Okiba,
 	width: number,
@@ -789,21 +798,135 @@ function Sumiobi.pcNobiYochiOf(
 	if kaiwa then
 		table.insert(obstacles, kaiwa)
 	end
-	return nobiYochiOf(okiba, obstacles, height, Config.SmallScreen.Gap)
+	return pcYochiOf(okiba, obstacles, height), 0
 end
 
--- タッチの配置（touchOkibaOf と同じ引数）で、置き場所 okiba の秘計の帯を下へ伸ばせる高さと、上へ伸ばせる高さ（見本の
--- ピクセル）。押すボタンの範囲は見えるボタンと同じ（TouchControlsController はボタンの枠をそのまま押す範囲にする）
-function Sumiobi.touchNobiYochiOf(okiba: Okiba, layout: TouchLayout.Layout, kaiwa: Rect?): (number, number)
+-- 部品の範囲 o（画面のピクセル）が、秘計の帯の見える範囲 hani（hikeiHaniOf）と横に重なるか。実際の画面では操作ボタンの左上が
+-- 整数のピクセルへ切り下がる（560x465 の Studio の実測で、チャージ攻撃の上端 262.5 が 262、ガードの左端 325.5 が 325）ので、
+-- 部品の左端は切り下げて比べる
+local function yokoKasanaru(hani: Rect, o: Rect): boolean
+	return math.floor(o.x) < hani.x + hani.width and hani.x < o.x + o.width
+end
+
+-- タッチの配置（操作ボタンを出している配置）で、置き場所 okiba の秘計の帯を下へ伸ばせる高さと、上へ伸ばせる高さ（画面の
+-- ピクセル）。buhin は部品（画面のピクセル）、height は画面の高さ、gap は置くときにほかの部品とあける間。
+-- - 横は、消え際の横ずれを含む見える範囲（hikeiHaniOf）で比べる（#144 の PM判断 2026-11-13 11:46）。zureNashi なら、
+--   横ずれを含めない帯の範囲で比べる（touchSetsumeiOkiOf が、全文を入れるために使う）
+-- - 下は、帯の下端から、真下の部品（上端が帯の下端より下）の上端の ButtonAida 手前か、画面の下端まで。部品の上端は整数の
+--   ピクセルへ切り下げて数える（帯は小数のまま出るので、帯の下端が「切り下げた上端 - ButtonAida」以下なら、実際の画面で測っても
+--   ButtonAida 以上あく）。伸ばす前の帯の下端がもう ButtonAida より近ければ負（帯の下端をその分だけ上げる。setsumeiOkiOf）
+-- - 上は、帯の上端から、顔の上端（箱の上端）か、真上の部品（下端が帯の上端より上で、横が gap より近い）の下端の gap 手前まで
+--   （部品の下端は切り上げて数える）
+-- - 帯の上端か下端をまたぐ部品（帯の右にあって、伸ばす前の帯にも横ずれの間だけ掛かるガードなど）は数えない。伸ばしても
+--   伸ばさなくても掛かり、置き場所を変えないと避けられない（総当たりの数は Sumiobi.spec）
+local function touchYochiOf(
+	okiba: Okiba,
+	buhin: { Rect },
+	height: number,
+	gap: number,
+	zureNashi: boolean?
+): (number, number)
+	local hani = if zureNashi then Sumiobi.obiOf("Hikei", okiba) else Sumiobi.hikeiHaniOf(okiba)
+	local shita = hani.y + hani.height
+	local aida = Config.Sumiobi.Hikei.ButtonAida
+	local yochi = math.floor(height) - shita
+	local ue = hani.y - math.max(okiba.y, 0)
+	for _, o in buhin do
+		local soko = o.y + o.height
+		if yokoKasanaru(hani, o) and o.y >= shita - 1e-6 then
+			yochi = math.min(yochi, math.floor(o.y) - aida - shita)
+		end
+		if
+			soko <= hani.y + 1e-6
+			and math.floor(o.x) < hani.x + hani.width + gap - 1e-6
+			and hani.x - gap + 1e-6 < o.x + o.width
+		then
+			ue = math.min(ue, hani.y - math.ceil(soko) - gap)
+		end
+	end
+	return yochi, math.max(ue, 0)
+end
+
+-- タッチの配置の部品（画面のピクセル）と名前。kaiwa は出している会話の枠（画面のピクセル）
+local function touchBuhinOf(layout: TouchLayout.Layout, kaiwa: Rect?): ({ Rect }, { string })
 	local s = layout.scale
-	local obstacles: { Rect } = {}
-	for _, o in Sumiobi.touchObstaclesOf(layout) do
-		table.insert(obstacles, { x = o.x * s, y = o.y * s, width = o.width * s, height = o.height * s })
+	local list: { Rect } = {}
+	local obstacles, names = touchObstaclesOf(layout)
+	for _, o in obstacles do
+		table.insert(list, { x = o.x * s, y = o.y * s, width = o.width * s, height = o.height * s })
 	end
 	if kaiwa then
-		table.insert(obstacles, kaiwa)
+		table.insert(list, kaiwa)
+		table.insert(names, "Kaiwa")
 	end
-	return nobiYochiOf(okiba, obstacles, layout.height * s, Config.TouchControls.Gap * s)
+	return list, names
+end
+
+-- タッチの配置（touchOkibaOf と同じ引数。操作ボタンを出している配置）で、置き場所 okiba の秘計の帯を下へ伸ばせる高さと、
+-- 上へ伸ばせる高さ（見本のピクセル）。押すボタンの範囲は見えるボタンと同じ（TouchControlsController はボタンの枠をそのまま
+-- 押す範囲にする）。下へ伸ばせる高さは、伸ばす前の帯がもう真下の部品に ButtonAida より近ければ負。zureNashi なら、消え際の
+-- 横ずれを含めない帯の範囲で比べる
+function Sumiobi.touchNobiYochiOf(
+	okiba: Okiba,
+	layout: TouchLayout.Layout,
+	kaiwa: Rect?,
+	zureNashi: boolean?
+): (number, number)
+	local s = layout.scale
+	local buhin = touchBuhinOf(layout, kaiwa)
+	local yochi, ue = touchYochiOf(okiba, buhin, layout.height * s, Config.TouchControls.Gap * s, zureNashi)
+	return yochi / okiba.scale, ue / okiba.scale
+end
+
+-- タッチの配置（操作ボタンを出している配置）での説明の置き方（setsumeiOkiOf と同じ。text・measure・takasaOf も同じ）と、
+-- 真下の部品を消え際の横ずれを含む範囲で数えたか。まず横ずれを含む範囲で数え（#144 の PM判断 2026-11-13 11:46）、それでは
+-- 上へ寄せても全文が入らない画面だけ、横ずれを含めない帯の範囲で数え直す（全文を出すほうを先にする。伸ばした帯は、消え際に
+-- 右へずれる間だけ、帯の右下の部品に近づくか掛かる。伸ばさない帯が右の部品に掛かるのと同じ。総当たりの数は Sumiobi.spec）。
+-- それでも入らなければ、今までどおり1行で末尾を省く
+function Sumiobi.touchSetsumeiOkiOf(
+	text: string,
+	okiba: Okiba,
+	layout: TouchLayout.Layout,
+	kaiwa: Rect?,
+	measure: (string, number) -> number,
+	takasaOf: (string, number, number) -> number
+): (SetsumeiOki, boolean)
+	local yochi, yochiUe = Sumiobi.touchNobiYochiOf(okiba, layout, kaiwa)
+	local oki = Sumiobi.setsumeiOkiOf(text, okiba.nagasa, okiba.scale, measure, takasaOf, yochi, yochiUe)
+	if not oki.habuku then
+		return oki, true
+	end
+	yochi, yochiUe = Sumiobi.touchNobiYochiOf(okiba, layout, kaiwa, true)
+	return Sumiobi.setsumeiOkiOf(text, okiba.nagasa, okiba.scale, measure, takasaOf, yochi, yochiUe), false
+end
+
+-- タッチの配置で、nobi（上へ寄せた高さは ue。見本のピクセル）伸ばした秘計の帯の真下の部品のうち、一番近い部品の名前（Attack・
+-- ChargeKogeki・Guard・Ougi・Jump・Hikei1〜・BattleStatus・Gekihasu・Status・Kaiwa）と、帯の下端からその部品の上端（整数の
+-- ピクセルへ切り下げ）までの間（画面のピクセル）。真下に部品が無ければ nil。横は touchNobiYochiOf と同じ範囲で比べる
+-- （zureNashi なら横ずれを含めない）。確かめる用（SumiobiHyoji が Attribute に書く）
+function Sumiobi.touchShitaOf(
+	okiba: Okiba,
+	layout: TouchLayout.Layout,
+	kaiwa: Rect?,
+	nobi: number,
+	ue: number,
+	zureNashi: boolean?
+): (string?, number?)
+	local buhin, names = touchBuhinOf(layout, kaiwa)
+	local hani = if zureNashi then Sumiobi.obiOf("Hikei", okiba) else Sumiobi.hikeiHaniOf(okiba)
+	local motoShita = hani.y + hani.height
+	local shita = motoShita + (nobi - ue) * okiba.scale
+	local name: string? = nil
+	local aida: number? = nil
+	for i, o in buhin do
+		if yokoKasanaru(hani, o) and o.y >= motoShita - 1e-6 then
+			local each = math.floor(o.y) - shita
+			if not aida or each < aida then
+				name, aida = names[i], each
+			end
+		end
+	end
+	return name, aida
 end
 
 -- 説明の範囲（画面のピクセル）。置き場所 okiba の帯に、置き方 oki で出した説明
@@ -823,6 +946,21 @@ function Sumiobi.nobiObiOf(okiba: Okiba, nobi: number, ue: number?): Rect
 	obi.y -= (ue or 0) * okiba.scale
 	obi.height += nobi * okiba.scale
 	return obi
+end
+
+-- 秘計の帯を消すときに右へ動かす距離の一番大きい値（見本のピクセル。hikeiJotaiOf の zureX はこれを超えない。帯・名前の段・
+-- 説明・顔がそろって動く。左へは動かない）
+function Sumiobi.hikeiZureOf(): number
+	return Config.Sumiobi.Hikei.Zure
+end
+
+-- 秘計の帯の見える範囲（画面のピクセル）。出している間の帯（nobi 伸ばし、そのうち上へ ue。省くと伸ばしていない帯）に、消え際に
+-- 右へずれる分（hikeiZureOf）を足した外接の範囲。ずれている間は薄れていくが、見える濃さの根拠が無いので、薄れた分も数える
+-- （#144 の PM判断 2026-11-13 11:46「部品の外接範囲で安全側に扱う」）
+function Sumiobi.hikeiHaniOf(okiba: Okiba, nobi: number?, ue: number?): Rect
+	local hani = Sumiobi.nobiObiOf(okiba, nobi or 0, ue)
+	hani.width += Sumiobi.hikeiZureOf() * okiba.scale
+	return hani
 end
 
 return Sumiobi

@@ -36,11 +36,17 @@
 --   打ち切った回数（UchikiriKaisu）、今出しているか（Mieru）を書く
 -- - 秘計の帯の説明は1行。読める下限の大きさでも入らない狭い画面（タッチの配置で帯が短くなる画面）だけ、末尾を省かずに折り返し、
 --   帯と下の金の線を下へ伸ばして中に入れる（Sumiobi.setsumeiOkiOf。#144 の PM判断 2026-11-12）。確認用に、説明の行数
---   （SaigoSetsumeiGyo）と帯を伸ばした高さ（SaigoNobi。画面のピクセル）も書く。伸ばした帯と真下の押すボタンやほかの部品の間は
---   Config の ButtonAida 以上あけ、下へ伸ばしきれない画面（会話の枠の下へ縮めて置いた 4:3 に近い小さい画面）は、足りない分だけ
---   帯・名前の段・説明を上へ寄せる（顔は動かさない。#144 の PM判断 2026-11-13。SaigoNobiUe が SaigoNobi のうち上へ伸ばした
---   高さ。SaigoObi は伸ばす前の帯なので、伸ばした帯は上端から SaigoNobiUe を引き、高さに SaigoNobi を足す）。上へ寄せても
---   入らない画面だけ伸ばさず、今までどおり1行で末尾を省く（SaigoSetsumeiHabuku が true）
+--   （SaigoSetsumeiGyo）と帯を伸ばした高さ（SaigoNobi。画面のピクセル）も書く。操作ボタンを出している配置では、伸ばした帯と
+--   真下の押すボタンやほかの部品の間を Config の ButtonAida 以上あけ（横は消え際に右へずれる分を含む範囲で比べる。
+--   Sumiobi.hikeiHaniOf）、下へ伸ばしきれない画面（会話の枠の下へ縮めて置いた 4:3 に近い小さい画面など）は、足りない分だけ
+--   帯・名前の段・説明を上へ寄せる（顔は動かさない。#144 の PM判断 2026-11-13。SaigoNobiUe が上へ寄せた高さ。SaigoObi は
+--   伸ばす前の帯なので、伸ばした帯は上端から SaigoNobiUe を引き、高さに SaigoNobi を足す）。上へ寄せても入らない画面だけ
+--   伸ばさず、今までどおり1行で末尾を省く（SaigoSetsumeiHabuku が true）。間の計算の結果も書く（操作ボタンを出している配置
+--   だけ。ほかは消す）。SaigoHani は消え際のずれを含む帯の見える範囲（Rect）、SaigoZureFukumu は真下の部品をその範囲で
+--   数えたか（false は、全文を入れるために横ずれを含めない帯の範囲で数え直した画面。Sumiobi.touchSetsumeiOkiOf）、
+--   SaigoShitaBuhin は真下の一番近い部品の名前（Sumiobi.touchShitaOf。無ければ空）、SaigoShitaAida は帯の下端からその部品の
+--   上端（整数へ切り下げ）までの間（小数2桁）。
+--   操作ボタンの無い PC の配置は、下へだけ伸ばす 2026-11-12 の決まりのまま
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
@@ -595,17 +601,50 @@ local function layoutFushime(g: FushimeGui, okiba: Sumiobi.Okiba)
 	g.shibuki.Position = UDim2.fromOffset(okiba.nagasa / 2 + SHIBUKI_ZURE, F.Takasa / 2 + SHIBUKI_ZURE)
 end
 
--- 置き場所 okiba の秘計の帯を下へ伸ばせる高さと、上へ伸ばせる高さ（見本のピクセル。okibaAt と同じ材料から。今出している
--- 会話の枠も避ける）
-local function nobiYochiOf(okiba: Sumiobi.Okiba): (number, number)
+-- 置き場所 okiba の秘計の帯の説明 text の置き方（okibaAt と同じ材料から。今出している会話の枠も避ける）と、真下の部品を
+-- 消え際の横ずれを含む範囲で数えたか。操作ボタンを出している配置（okibaAt と同じ判定。Ui.setTouchLayout の active は、
+-- TouchControlsController が操作ボタンを出しているかで決める）だけ、ButtonAida と上へ寄せる決まりを使う
+-- （Sumiobi.touchSetsumeiOkiOf）。操作ボタンの無い PC の配置は、下へだけ伸ばす（2つ目は false）
+local function setsumeiOkiOf(okiba: Sumiobi.Okiba, text: string): (Sumiobi.SetsumeiOki, boolean)
+	local function habaOf(bun: string, s: number): number
+		return measure(bun, s, Ui.Font.Bold)
+	end
+	local function takasaOf(bun: string, s: number, haba: number): number
+		return TextService:GetTextSize(bun, s, Ui.Font.Bold, Vector2.new(haba, 8192)).Y
+	end
 	local layout = Ui.touchLayout()
 	local placement = layout.placement
 	if layout.active and placement then
-		return Sumiobi.touchNobiYochiOf(okiba, placement, Ui.kaiwaWaku())
+		return Sumiobi.touchSetsumeiOkiOf(text, okiba, placement, Ui.kaiwaWaku(), habaOf, takasaOf)
 	end
 	local size = Ui.realSafeAreaSize()
 	local hikeiCount = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
-	return Sumiobi.pcNobiYochiOf(okiba, size.X, size.Y, hikeiCount, Ui.kaiwaWaku())
+	local yochi, yochiUe = Sumiobi.pcNobiYochiOf(okiba, size.X, size.Y, hikeiCount, Ui.kaiwaWaku())
+	return Sumiobi.setsumeiOkiOf(text, okiba.nagasa, okiba.scale, habaOf, takasaOf, yochi, yochiUe), false
+end
+
+-- 間の計算の結果を書く（操作ボタンを出している配置だけ。ほかは消す）。nobi と ue は帯を伸ばした高さと上へ寄せた高さ、zure は
+-- 真下の部品を消え際の横ずれを含む範囲で数えたか
+local function recordAida(okiba: Sumiobi.Okiba, nobi: number, ue: number, zure: boolean)
+	local s = screen
+	if not s then
+		return
+	end
+	local layout = Ui.touchLayout()
+	local placement = layout.placement
+	if not (layout.active and placement) then
+		s:SetAttribute("SaigoHani", nil)
+		s:SetAttribute("SaigoZureFukumu", nil)
+		s:SetAttribute("SaigoShitaBuhin", nil)
+		s:SetAttribute("SaigoShitaAida", nil)
+		return
+	end
+	local hani = Sumiobi.hikeiHaniOf(okiba, nobi, ue)
+	local name, aida = Sumiobi.touchShitaOf(okiba, placement, Ui.kaiwaWaku(), nobi, ue, not zure)
+	s:SetAttribute("SaigoHani", Rect.new(hani.x, hani.y, hani.x + hani.width, hani.y + hani.height))
+	s:SetAttribute("SaigoZureFukumu", zure)
+	s:SetAttribute("SaigoShitaBuhin", name or "")
+	s:SetAttribute("SaigoShitaAida", if aida then math.round(aida * 100) / 100 else nil)
 end
 
 -- 秘計の帯を並べる。名前の段の切り抜きの幅と、帯を伸ばした高さ（見本のピクセル。説明を折り返さなければ 0）と、そのうち上へ
@@ -641,12 +680,7 @@ local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.Hike
 	-- 説明。1行に入らない狭い画面では折り返し、帯と下の金の線を下へ伸ばして中に入れる（Sumiobi.setsumeiOkiOf）。真下の押す
 	-- ボタンやほかの部品との間（ButtonAida）が足りない画面では、足りない分だけ帯・名前の段・説明を上へ寄せる（顔は動かさない）。
 	-- それでも入らなければ伸ばさず、今までどおり1行で末尾を省く
-	local yochi, yochiUe = nobiYochiOf(okiba)
-	local oki = Sumiobi.setsumeiOkiOf(moji.setsumei, nagasa, okiba.scale, function(text: string, s: number): number
-		return measure(text, s, Ui.Font.Bold)
-	end, function(text: string, s: number, haba: number): number
-		return TextService:GetTextSize(text, s, Ui.Font.Bold, Vector2.new(haba, 8192)).Y
-	end, yochi, yochiUe)
+	local oki, zure = setsumeiOkiOf(okiba, moji.setsumei)
 	g.obiClip.Position = UDim2.fromOffset(0, H.ObiUe - oki.ue)
 	g.meiClip.Position = UDim2.fromOffset(H.MeiX + dan.kiriX, H.MeiY - oki.ue)
 	g.setsumei.Position = UDim2.fromOffset(H.MeiX, H.SetsumeiY - oki.ue)
@@ -658,6 +692,8 @@ local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.Hike
 	g.setsumei.Size = UDim2.fromOffset(oki.box, oki.takasa + (if oki.orikaeshi then H.SetsumeiShita else 0))
 	g.obi.Size = UDim2.fromOffset(nagasa, H.ObiTakasa + oki.nobi)
 	g.kinSen.Position = UDim2.fromOffset(0, KIN_SEN_Y + oki.nobi)
+	-- 帯の下端を伸ばす前より上げた画面（上へ寄せた高さが伸ばした高さを超える）は、顔の下もその分だけ切り、帯の下へ出さない
+	g.kao.Size = UDim2.fromOffset(H.KaoSize, H.Takasa - math.max(oki.ue - oki.nobi, 0))
 	local s = screen
 	if s then
 		s:SetAttribute("SaigoSetsumeiGyo", math.max(math.round(oki.takasa / oki.size), 1))
@@ -665,6 +701,7 @@ local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.Hike
 		s:SetAttribute("SaigoNobiUe", math.round(oki.ue * okiba.scale * 10) / 10)
 		s:SetAttribute("SaigoSetsumeiHabuku", oki.habuku)
 	end
+	recordAida(okiba, oki.nobi, oki.ue, zure)
 	return dan.kiriHaba, oki.nobi, oki.ue
 end
 
@@ -812,7 +849,9 @@ end
 local function okinaosu()
 	local kaiwa = Ui.kaiwaWaku()
 	for shurui, play in plays do
-		if play.kirisuteAt or not Sumiobi.kaiwaKakaruOf(shurui, play.okiba, kaiwa, play.nobi, play.ue) then
+		-- 伸ばした帯で確かめるのは、操作ボタンを出している配置だけ（操作ボタンの無い PC の配置は 2026-11-12 のまま、伸ばす前の帯）
+		local nobi = if Ui.touchLayout().active then play.nobi else nil
+		if play.kirisuteAt or not Sumiobi.kaiwaKakaruOf(shurui, play.okiba, kaiwa, nobi, play.ue) then
 			continue
 		end
 		local okiba = SumiobiHyoji.okibaOf(shurui, play.kaku)
