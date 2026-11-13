@@ -383,7 +383,7 @@ local function setsumeiBun(): { string }
 end
 
 test(
-	"説明が1行に入れば今までどおり1行で帯を伸ばさず、読める下限でも入らなければ末尾を省かずに折り返して、説明の下をあけるだけ帯を下へ伸ばす",
+	"説明が1行に入れば今までどおり1行で帯を伸ばさず、読める下限でも入らなければ末尾を省かずに折り返して、説明の下をあけるだけ帯を下へ伸ばし、下が足りない分は上へ伸ばす",
 	function()
 		local h = Config.Sumiobi.Hikei
 		local function measure(text: string, size: number): number
@@ -398,12 +398,21 @@ test(
 			orikaeshi = false,
 			takasa = 17,
 			nobi = 0,
+			ue = 0,
 			habuku = false,
 		})
 		-- 縮めれば1行に入る文も今までどおり（折り返さない）
 		local size, box = Sumiobi.setsumeiSizeOf(string.rep("長", 40), 1050, 1, measure)
 		oki = Sumiobi.setsumeiOkiOf(string.rep("長", 40), 1050, 1, measure, takasaOf)
-		expect(oki).toEqual({ size = size, box = box, orikaeshi = false, takasa = size, nobi = 0, habuku = false })
+		expect(oki).toEqual({
+			size = size,
+			box = box,
+			orikaeshi = false,
+			takasa = size,
+			nobi = 0,
+			ue = 0,
+			habuku = false,
+		})
 		-- 倍率 0.4 の画面（下限は見本のピクセルで 30）で、欄 408 に 20 字（600）は入らないので 2 行。説明の下端 154 + 60 に
 		-- SetsumeiShita を足した高さまで、帯の下端 192 を伸ばす
 		oki = Sumiobi.setsumeiOkiOf(string.rep("長", 20), 800, 0.4, measure, takasaOf)
@@ -412,17 +421,31 @@ test(
 		expect(oki.orikaeshi).toBe(true)
 		expect(oki.takasa).toBeNear(60)
 		expect(oki.nobi).toBeNear(h.SetsumeiY + 60 + h.SetsumeiShita - h.Takasa)
+		expect(oki.ue).toBe(0)
 		expect(oki.habuku).toBe(false)
-		-- 伸ばせる高さがちょうど足りれば折り返し、足りなければ伸ばさずに今までどおり1行で末尾を省く
-		expect(Sumiobi.setsumeiOkiOf(string.rep("長", 20), 800, 0.4, measure, takasaOf, oki.nobi)).toEqual(oki)
-		expect(Sumiobi.setsumeiOkiOf(string.rep("長", 20), 800, 0.4, measure, takasaOf, oki.nobi - 1)).toEqual({
+		-- 下へ伸ばせる高さがちょうど足りれば下へだけ伸ばして折り返し、足りなければ（上へ伸ばせる高さを渡さないか、上も足りなければ）
+		-- 伸ばさずに今までどおり1行で末尾を省く
+		local habuku = {
 			size = oki.size,
 			box = oki.box,
 			orikaeshi = false,
 			takasa = oki.size,
 			nobi = 0,
+			ue = 0,
 			habuku = true,
-		})
+		}
+		local long = string.rep("長", 20)
+		expect(Sumiobi.setsumeiOkiOf(long, 800, 0.4, measure, takasaOf, oki.nobi)).toEqual(oki)
+		expect(Sumiobi.setsumeiOkiOf(long, 800, 0.4, measure, takasaOf, oki.nobi, 50)).toEqual(oki)
+		expect(Sumiobi.setsumeiOkiOf(long, 800, 0.4, measure, takasaOf, oki.nobi - 1)).toEqual(habuku)
+		expect(Sumiobi.setsumeiOkiOf(long, 800, 0.4, measure, takasaOf, oki.nobi - 10, 9)).toEqual(habuku)
+		-- 下が足りない分だけ上へ伸ばす（伸ばす高さの合計・文字の大きさ・行数は変えない。#144 の PM判断 2026-11-13）。下へ伸ばせる
+		-- 高さが無ければ、すべて上へ
+		local ue = Sumiobi.setsumeiOkiOf(long, 800, 0.4, measure, takasaOf, oki.nobi - 10, 10)
+		expect(ue.ue).toBeNear(10)
+		ue.ue = 0
+		expect(ue).toEqual(oki)
+		expect(Sumiobi.setsumeiOkiOf(long, 800, 0.4, measure, takasaOf, 0, oki.nobi).ue).toBeNear(oki.nobi)
 		-- 1行に入る文は、伸ばせる高さが無くても省かない
 		expect(Sumiobi.setsumeiOkiOf("兵站線が切れても孤立しない", 1050, 1, measure, takasaOf, 0).habuku).toBe(
 			false
@@ -433,6 +456,10 @@ test(
 		local obi = Sumiobi.obiOf("Hikei", okiba)
 		expectRect(Sumiobi.nobiObiOf(okiba, oki.nobi), obi.x, obi.y, obi.width, obi.height + oki.nobi * 0.4)
 		expectRect(Sumiobi.nobiObiOf(okiba, 0), obi.x, obi.y, obi.width, obi.height)
+		-- 上へ 10 伸ばした帯は、上端と説明が 10（画面で 4px）上がり、高さは同じ
+		oki.ue = 10
+		expectRect(Sumiobi.setsumeiRectOf(okiba, oki), h.MeiX * 0.4, 100 + h.SetsumeiY * 0.4 - 4, oki.box * 0.4, 24)
+		expectRect(Sumiobi.nobiObiOf(okiba, oki.nobi, oki.ue), obi.x, obi.y - 4, obi.width, obi.height + oki.nobi * 0.4)
 	end
 )
 
@@ -877,7 +904,7 @@ test(
 				"Thickness = Sumiobi.IN_FUCHI,",
 				"Thickness = Sumiobi.FUDA_FUCHI,",
 				"local dan = Sumiobi.meiDanOf(meiHaba, fudaHaba, okiba.scale)",
-				"g.meiClip.Position = UDim2.fromOffset(H.MeiX + dan.kiriX, H.MeiY)",
+				"g.meiClip.Position = UDim2.fromOffset(H.MeiX + dan.kiriX, H.MeiY - oki.ue)",
 				"g.inFrame.Position = UDim2.fromOffset(dan.inX, (H.MeiTakasa - H.InTakasa) / 2)",
 				"return dan.kiriHaba",
 			}
@@ -1160,7 +1187,7 @@ local function sumahoKaiwaOf(layout: TouchLayout.Layout): Rect
 end
 
 test(
-	"折り返した説明は、スマホ・タブレットのどのタッチの配置でも末尾を省かずに全文が入り（会話の枠を出していなければ 2 行まで、枠の下へ縮めた帯でも 3 行まで）、伸ばした帯は操作ボタン・秘計の枚・戦況・体力の枠・会話の枠に掛からない。末尾を省くのは、端末の判断を渡さない配置で会話の枠を出している一部の画面だけ（#144 の PM判断 2026-11-12）",
+	"折り返した説明は、スマホ・タブレット・端末の判断を渡さないどのタッチの配置でも末尾を省かずに全文が入り（会話の枠を出していなければ 2 行まで、枠の下へ縮めた帯でも 3 行まで）、伸ばした帯は画面の中で、操作ボタン・秘計の枚・戦況・体力の枠・会話の枠に掛からず、真下の部品と ButtonAida 以上あく。下へ伸ばしきれない画面は上へ伸ばす（#144 の PM判断 2026-11-12・2026-11-13）",
 	function()
 		local h = Config.Sumiobi.Hikei
 		local minText = Config.SmallScreen.MinTextSize
@@ -1168,18 +1195,17 @@ test(
 		local bun = setsumeiBun()
 		local takasaOf = oriTakasaOf(byogaHaba)
 		local failures = {}
-		local kazu = { okiba = 0, orikaeshi = 0, gamen = 0 }
-		-- 伸ばした帯が Soko（画面の高さの 55%）を超える画面（端末の判断の配置で、会話の枠を出していないとき）と、超える高さの
-		-- 一番大きい値（画面のピクセル。すべての配置）
-		local sokoTanmatsu: { [string]: boolean } = {}
+		local kazu = { okiba = 0, orikaeshi = 0, gamen = 0, ue = 0 }
+		-- 伸ばした帯が Soko（画面の高さの 55%。目安）を超える高さの一番大きい値（画面のピクセル。すべての配置）と、超える画面の数
 		local sokoSaidai = 0
-		-- 伸ばした帯の下端と、真下の部品の間の一番小さい値（画面のピクセル）。会話の枠を出していないときと、すべて
-		local aidaSaishoNashi = math.huge
+		local sokoKazu = 0
+		-- 伸ばした帯の下端と、真下の部品の間の一番小さい値（画面のピクセル）
 		local aidaSaisho = math.huge
 		local gyoSaidai = 1
-		-- 末尾を省く画面（会話の枠を出している間だけ）
-		local habuku: { [string]: boolean } = {}
-		local function miru(label: string, layout: TouchLayout.Layout, kaiwa: Rect?, tanmatsu: boolean)
+		-- 上へ伸ばす画面と、上へ伸ばす高さの一番大きい値（画面のピクセル）
+		local ueGamen: { [string]: boolean } = {}
+		local ueSaidai = 0
+		local function miru(label: string, layout: TouchLayout.Layout, kaiwa: Rect?)
 			local okiba = Sumiobi.touchOkibaOf("Hikei", layout, nil, kaiwa)
 			if not okiba then
 				-- 会話の枠を避けて置けない画面は、今までどおり出さない
@@ -1188,23 +1214,24 @@ test(
 			kazu.okiba += 1
 			local k = layout.scale
 			local realWidth, realHeight = layout.width * k, layout.height * k
+			local gap = Config.TouchControls.Gap * k
 			local obstacles = {}
 			for _, o in Sumiobi.touchObstaclesOf(layout) do
 				table.insert(obstacles, scaled(o, k))
 			end
-			local yochi = Sumiobi.touchNobiYochiOf(okiba, layout, kaiwa)
-			local oreta = false
+			if kaiwa then
+				table.insert(obstacles, kaiwa)
+			end
+			local yochi, yochiUe = Sumiobi.touchNobiYochiOf(okiba, layout, kaiwa)
+			local oreta, koeta = false, false
 			for _, text in bun do
-				local oki = Sumiobi.setsumeiOkiOf(text, okiba.nagasa, okiba.scale, byogaHaba, takasaOf, yochi)
+				local oki = Sumiobi.setsumeiOkiOf(text, okiba.nagasa, okiba.scale, byogaHaba, takasaOf, yochi, yochiUe)
 				if oki.size * okiba.scale < minText - 1e-6 then
 					table.insert(failures, `{label}: {text} が 12px より小さい`)
 				end
 				if oki.habuku then
-					-- 伸ばすと真下の部品に掛かるので、今までどおり1行で末尾を省く画面。会話の枠の下へ縮めて置いた帯だけ
-					if not kaiwa then
-						table.insert(failures, `{label}: {text} の末尾を省く`)
-					end
-					habuku[label] = true
+					-- 末尾を省く画面は無い（恒久の仕様として許さない。#144 の PM判断 2026-11-13）
+					table.insert(failures, `{label}: {text} の末尾を省く`)
 					continue
 				end
 				if not oki.orikaeshi then
@@ -1219,45 +1246,69 @@ test(
 				if not kaiwa and oki.takasa > oki.size * 2 + 1e-6 then
 					table.insert(failures, `{label}: {text} が 2 行に入らない`)
 				end
-				-- 説明は伸ばした帯の中（下に SetsumeiShita あく）で、画面の中
+				-- 説明は伸ばした帯の中（下に SetsumeiShita あく）で、伸ばした帯は画面の中。上へは顔の上端（箱の上端）まで
 				local setsumei = Sumiobi.setsumeiRectOf(okiba, oki)
-				local obi = Sumiobi.nobiObiOf(okiba, oki.nobi)
+				local obi = Sumiobi.nobiObiOf(okiba, oki.nobi, oki.ue)
 				local shita = obi.y + obi.height
 				if
 					setsumei.y + setsumei.height + h.SetsumeiShita * okiba.scale > shita + 1e-6
+					or setsumei.y < obi.y
 					or setsumei.x + setsumei.width > obi.x + obi.width + 1e-6
-					or shita > realHeight
 				then
 					table.insert(failures, `{label}: {text} が帯の外`)
 				end
-				-- 伸ばした帯は、押すボタンと HUD の部品に掛からない（実際に押せる範囲。間は下で数える）
+				if obi.x < 0 or obi.x + obi.width > realWidth + 1e-6 or obi.y < 0 or shita > realHeight + 1e-6 then
+					table.insert(failures, `{label}: {text} の帯が画面の外`)
+				end
+				if obi.y < okiba.y - 1e-6 then
+					table.insert(failures, `{label}: {text} の帯が顔の上端より上`)
+				end
+				-- 伸ばした帯は、押すボタン・HUD の部品・会話の枠に掛からず（実際に押せる範囲）、真下の部品とは ButtonAida 以上、
+				-- 上へ伸ばした帯は、真上の部品と置くときの間（Gap）以上あく
 				for _, o in obstacles do
 					if TouchLayout.overlaps(obi, o) then
 						table.insert(failures, `{label}: {text} の帯が部品に重なる`)
-					elseif o.x < obi.x + obi.width and obi.x < o.x + o.width and o.y >= shita then
-						aidaSaisho = math.min(aidaSaisho, o.y - shita)
-						if not kaiwa then
-							aidaSaishoNashi = math.min(aidaSaishoNashi, o.y - shita)
+					elseif o.x < obi.x + obi.width and obi.x < o.x + o.width then
+						if o.y >= shita then
+							aidaSaisho = math.min(aidaSaisho, o.y - shita)
+							if o.y - shita < h.ButtonAida - 1e-6 then
+								table.insert(
+									failures,
+									`{label}: {text} の帯と真下の部品の間が {math.round((o.y - shita) * 100) / 100}px`
+								)
+							end
+						elseif oki.ue > 0 and obi.y - (o.y + o.height) < gap - 1e-6 then
+							table.insert(
+								failures,
+								`{label}: {text} の上へ伸ばした帯が真上の部品に近い`
+							)
 						end
 					end
 				end
-				if kaiwa and TouchLayout.overlaps(obi, kaiwa) then
-					table.insert(failures, `{label}: {text} の帯が会話の枠に重なる`)
+				if Sumiobi.kaiwaKakaruOf("Hikei", okiba, kaiwa, oki.nobi, oki.ue) then
+					table.insert(failures, `{label}: {text} の帯が会話の枠に掛かると答える`)
+				end
+				if oki.ue > 0 then
+					kazu.ue += 1
+					ueGamen[label] = true
+					ueSaidai = math.max(ueSaidai, oki.ue * okiba.scale)
 				end
 				local koe = shita - realHeight * soko
 				if koe > 1e-6 then
 					sokoSaidai = math.max(sokoSaidai, koe)
-					if tanmatsu and not kaiwa then
-						sokoTanmatsu[`{math.round(realWidth)}x{math.round(realHeight)}`] = true
-					end
+					koeta = true
 				end
 			end
 			if oreta then
 				kazu.gamen += 1
 			end
+			if koeta then
+				sokoKazu += 1
+			end
 		end
 		-- 端末の判断（短い辺 480 未満はスマホ、以上はタブレット）と、窓口で決めたとき（どの大きさでもスマホ・タブレット）、
-		-- 判断を渡さない配置。狭い画面（幅 560〜820・高さ 240〜520。4:3 に近い小さい画面、高さ 260 未満、462〜478 を含む）は
+		-- 判断を渡さない配置（タッチの画面の PC でタッチしたときなど、スマホでもタブレットでもない画面に操作ボタンを出したとき。
+		-- 実プレイで届く）。狭い画面（幅 560〜820・高さ 240〜520。4:3 に近い小さい画面、高さ 260 未満、462〜478 を含む）は
 		-- 横 10・縦 5 刻み、ほかは横 40・縦 20 刻み
 		local function sweep(width: number, height: number)
 			local chiisai = math.min(width, height) < Config.SmallScreen.SumahoShortSide
@@ -1270,13 +1321,13 @@ test(
 			for _, each in haichi do
 				local layout = TouchLayout.compute(width, height, nil, each[2], each[3])
 				local label = `{each[1]} {width}x{height}`
-				local tanmatsu = each[1] == "端末"
-				miru(label, layout, nil, tanmatsu)
+				miru(label, layout, nil)
 				if each[2] then
-					miru(`{label} 会話`, layout, sumahoKaiwaOf(layout), tanmatsu)
+					miru(`{label} 会話`, layout, sumahoKaiwaOf(layout))
 				else
-					miru(`{label} 会話2行`, layout, touchKaiwaOf(layout, 2), tanmatsu)
-					miru(`{label} 会話4行`, layout, touchKaiwaOf(layout, 4), tanmatsu)
+					for gyo = 2, 4 do
+						miru(`{label} 会話{gyo}行`, layout, touchKaiwaOf(layout, gyo))
+					end
 				end
 			end
 		end
@@ -1296,29 +1347,27 @@ test(
 		-- 折り返す画面がある（調べられている）。会話の枠を出していなければ 2 行まで（上で見た）、枠の下へ縮めた帯でも 3 行まで
 		expect(kazu.okiba > 0 and kazu.gamen > 0 and kazu.orikaeshi > 0).toBe(true)
 		expect(gyoSaidai <= 3).toBe(true)
-		-- 伸ばした帯と真下の部品（ガードなど）の間は、会話の枠を出していなければ 4px 以上（一番狭いのは 790x465 の約 4.4px）
-		expect(aidaSaishoNashi >= 4).toBe(true)
-		expect(aidaSaisho >= 0).toBe(true)
-		-- 伸ばした帯が画面の高さの 55%（Soko）を超える画面がある（無理に詰めない）。超えるのは 18px より少ない。端末の判断の
-		-- 配置で会話の枠を出していないときは、幅 560〜570・高さ 240〜325（約 10〜16px）と、幅 790〜810・高さ 465〜475（約 3〜6px）
-		expect(sokoSaidai < 18).toBe(true)
-		for key in sokoTanmatsu do
-			local w, t = string.match(key, "^(%d+)x(%d+)$")
-			local width, height = tonumber(w) :: number, tonumber(t) :: number
-			local semai = width <= 570 and height <= 325
-			local yonSan = width >= 790 and width <= 810 and height >= 465 and height <= 475
-			if not (semai or yonSan) then
-				error(`{key}: 端末の判断の配置で、伸ばした帯が 55% を超える`)
-			end
-		end
-		-- 末尾を省く画面（伸ばすと真下の押すボタンに掛かる）は、端末の判断を渡さない配置（タッチの端末でない画面にタッチの
-		-- 操作ボタンを出したとき）で、会話の枠（今までの置き方の 2 行）の下へ縮めて置いた幅 560〜640・高さ 465〜495 だけ。
-		-- スマホ・タブレットの判断の配置には無い
-		for label in habuku do
-			local w, t = string.match(label, "^なし (%d+)x(%d+) 会話2行$")
+		-- 伸ばした帯と真下の部品（ガード・チャージなど）の間は、どの配置でも ButtonAida 以上（上で見た。下へだけ伸ばす画面で
+		-- 一番狭いのは 790x465 の約 4.4px、上へ伸ばす画面は ButtonAida ちょうど）
+		expect(aidaSaisho >= h.ButtonAida - 1e-6).toBe(true)
+		-- 伸ばした帯が画面の高さの 55%（Soko）を超える画面がある。Soko は目安で、超えても不合格にしない（#144 の PM判断
+		-- 2026-11-13「最大約 17px の超過だけでは不合格にしない」。画面の中に収まり、部品に掛からないことは上で見た）。超える高さの
+		-- 一番大きい値は、会話の枠が 2・4 行までなら約 17.5px（判断を渡さない 730x475 の 2 行）、3 行で約 18.0px（判断を渡さない
+		-- 770x520。スマホ・タブレットの判断の配置は約 17.9px まで）。これより大きく超える配置が出たら気づけるよう、19px で止める
+		expect(sokoKazu > 0).toBe(true)
+		expect(sokoSaidai < 19).toBe(true)
+		-- 上へ伸ばす画面は、端末の判断を渡さない配置で、会話の枠（今までの置き方）の下へ縮めて置いた、2 行の幅 560〜650・高さ
+		-- 465〜500 と、3 行の幅 560〜600・高さ 470〜505 だけ（帯の真下にチャージ攻撃が来る。上へ伸ばすのは 12px より少なく、
+		-- 顔の上端までは届かない）。スマホ・タブレットの判断の配置と、会話の枠を出していない画面は、下へだけ伸ばす
+		expect(kazu.ue > 0).toBe(true)
+		expect(ueSaidai < 12).toBe(true)
+		for label in ueGamen do
+			local w, t, g = string.match(label, "^なし (%d+)x(%d+) 会話(%d)行$")
 			local width, height = tonumber(w), tonumber(t)
-			if not (width and height and width <= 640 and height >= 465 and height <= 495) then
-				error(`{label}: 説明の末尾を省く`)
+			local ni = g == "2" and width and height and width <= 650 and height >= 465 and height <= 500
+			local san = g == "3" and width and height and width <= 600 and height >= 470 and height <= 505
+			if not (ni or san) then
+				error(`{label}: 帯を上へ伸ばす`)
 			end
 		end
 	end

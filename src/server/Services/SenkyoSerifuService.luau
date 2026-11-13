@@ -32,6 +32,10 @@
 --   出したことにし、送るのは MokuhyoService に任せる（ridatsu。開始の会話の途中なら、開始の行を送り終えるまで待たせて、
 --   到着の台詞と起きた順のまま送る。PM判断 2026-11-12 17:48）。退場・途中で着く将の到着・目標の破棄は待たせない。
 --   一時退避の台詞は今までどおりその場で送る
+-- - 発火の表の kaishiGo の印のある行（人物紹介・交戦会話。伊賀1の B25・B26）は、開始の段階が済む前に発火したら、出した
+--   ことにして、送るのを MokuhyoService に任せる（mawasu。開始の行を送り終えるまで待たせ、待っている間に前提の将が最終離脱
+--   したら破棄する。#184 の PM判断 2026-11-13 09:42）。印の無い行（門前の危機・瞳術の警告など）と討ち取りは待たせない。
+--   開始の段階が済んだ後と、開始の行の無い出撃（戦闘のフェーズの始まりで済む）は、今までどおりその場で送る
 -- - Sekkin・Oshi・Nokori・Heiryoku は、CheckInterval 秒ごとに戦場を見回って拾う
 --   - Sekkin は、まだ出していない接近の台詞があるときだけ、拠点ごとに、相手の軍の部隊（潜んでいる伏兵部隊を除く）が
 --     中心から SekkinRange 以内にいれば拾う。出した接近の台詞は、同じ条件が SekkinTokeTime 秒続けて成り立たなくなったら
@@ -265,6 +269,17 @@ local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 		end
 	end
 	for _, entry in dasu do
+		-- 開始の会話の途中に発火した人物紹介・交戦会話は、開始の行を送り終えた後へ回す（送るのは MokuhyoService）
+		if SenkyoSerifu.atoHeMawasu(entry, MokuhyoService.kaishiSunda()) then
+			MokuhyoService.mawasu(
+				entry.jonin or entry.speaker,
+				{ { id = entry.id, speaker = entry.speaker, hyojo = entry.hyojo } }
+			)
+			log(
+				`{describe(henka)} で、{entry.speaker} の台詞 {entry.id} を開始の行の後へ回した（送るのは MokuhyoService）`
+			)
+			continue
+		end
 		if SerifuService.play(entry.speaker, entry.hyojo, entry.id, members) then
 			log(`{describe(henka)} で、{entry.speaker} の台詞 {entry.id} を出した`)
 			if henka.kikkake == "Kaishi" then

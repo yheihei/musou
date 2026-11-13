@@ -36,8 +36,11 @@
 --   打ち切った回数（UchikiriKaisu）、今出しているか（Mieru）を書く
 -- - 秘計の帯の説明は1行。読める下限の大きさでも入らない狭い画面（タッチの配置で帯が短くなる画面）だけ、末尾を省かずに折り返し、
 --   帯と下の金の線を下へ伸ばして中に入れる（Sumiobi.setsumeiOkiOf。#144 の PM判断 2026-11-12）。確認用に、説明の行数
---   （SaigoSetsumeiGyo）と帯を下へ伸ばした高さ（SaigoNobi。画面のピクセル）も書く。伸ばすと真下の押すボタンやほかの部品に掛かる
---   画面では伸ばさず、今までどおり1行で末尾を省く（SaigoSetsumeiHabuku が true）
+--   （SaigoSetsumeiGyo）と帯を伸ばした高さ（SaigoNobi。画面のピクセル）も書く。伸ばした帯と真下の押すボタンやほかの部品の間は
+--   Config の ButtonAida 以上あけ、下へ伸ばしきれない画面（会話の枠の下へ縮めて置いた 4:3 に近い小さい画面）は、足りない分だけ
+--   帯・名前の段・説明を上へ寄せる（顔は動かさない。#144 の PM判断 2026-11-13。SaigoNobiUe が SaigoNobi のうち上へ伸ばした
+--   高さ。SaigoObi は伸ばす前の帯なので、伸ばした帯は上端から SaigoNobiUe を引き、高さに SaigoNobi を足す）。上へ寄せても
+--   入らない画面だけ伸ばさず、今までどおり1行で末尾を省く（SaigoSetsumeiHabuku が true）
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
@@ -166,8 +169,9 @@ type Play = {
 	moji: Sumiobi.HikeiMoji?,
 	-- 秘計の名前の段の切り抜きの幅（見本のピクセル。節目は 0）
 	meiHaba: number,
-	-- 秘計の帯を下へ伸ばした高さ（見本のピクセル。説明を折り返した狭い画面だけ。ほかは 0）
+	-- 秘計の帯を伸ばした高さ（見本のピクセル。説明を折り返した狭い画面だけ。ほかは 0）と、そのうち上へ伸ばした分
 	nobi: number,
+	ue: number,
 	startedAt: number,
 	hold: number,
 	total: number,
@@ -591,8 +595,9 @@ local function layoutFushime(g: FushimeGui, okiba: Sumiobi.Okiba)
 	g.shibuki.Position = UDim2.fromOffset(okiba.nagasa / 2 + SHIBUKI_ZURE, F.Takasa / 2 + SHIBUKI_ZURE)
 end
 
--- 置き場所 okiba の秘計の帯を下へ伸ばせる高さ（見本のピクセル。okibaAt と同じ材料から。今出している会話の枠も避ける）
-local function nobiYochiOf(okiba: Sumiobi.Okiba): number
+-- 置き場所 okiba の秘計の帯を下へ伸ばせる高さと、上へ伸ばせる高さ（見本のピクセル。okibaAt と同じ材料から。今出している
+-- 会話の枠も避ける）
+local function nobiYochiOf(okiba: Sumiobi.Okiba): (number, number)
 	local layout = Ui.touchLayout()
 	local placement = layout.placement
 	if layout.active and placement then
@@ -603,8 +608,9 @@ local function nobiYochiOf(okiba: Sumiobi.Okiba): number
 	return Sumiobi.pcNobiYochiOf(okiba, size.X, size.Y, hikeiCount, Ui.kaiwaWaku())
 end
 
--- 秘計の帯を並べる。名前の段の切り抜きの幅と、帯を下へ伸ばした高さ（見本のピクセル。説明を折り返さなければ 0）を返す
-local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.HikeiMoji): (number, number)
+-- 秘計の帯を並べる。名前の段の切り抜きの幅と、帯を伸ばした高さ（見本のピクセル。説明を折り返さなければ 0）と、そのうち上へ
+-- 伸ばした分を返す
+local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.HikeiMoji): (number, number, number)
 	local nagasa = okiba.nagasa
 	local hitoPx = 1 / okiba.scale
 	g.root.Size = UDim2.fromOffset(nagasa, H.Takasa)
@@ -619,7 +625,6 @@ local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.Hike
 	local fuda = moji.fuda
 	local fudaHaba = if fuda then measure(fuda, H.FudaSize, Ui.Font.Heavy) + FUDA_YOKO * 2 else nil
 	local dan = Sumiobi.meiDanOf(meiHaba, fudaHaba, okiba.scale)
-	g.meiClip.Position = UDim2.fromOffset(H.MeiX + dan.kiriX, H.MeiY)
 	g.inFrame.Position = UDim2.fromOffset(dan.inX, (H.MeiTakasa - H.InTakasa) / 2)
 	g.mei.Position = UDim2.fromOffset(dan.meiX, 0)
 	g.mei.Size = UDim2.fromOffset(meiHaba, H.MeiTakasa)
@@ -633,13 +638,18 @@ local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.Hike
 		g.fuda.Size = UDim2.fromOffset(fudaHaba, fudaHeight)
 		g.fuda.Position = UDim2.fromOffset(fudaX, H.MeiTakasa - H.FudaShita - fudaHeight)
 	end
-	-- 説明。1行に入らない狭い画面では折り返し、帯と下の金の線を下へ伸ばして中に入れる（Sumiobi.setsumeiOkiOf）
-	-- （伸ばすと真下の押すボタンやほかの部品に掛かる画面では伸ばさず、今までどおり1行で末尾を省く）
+	-- 説明。1行に入らない狭い画面では折り返し、帯と下の金の線を下へ伸ばして中に入れる（Sumiobi.setsumeiOkiOf）。真下の押す
+	-- ボタンやほかの部品との間（ButtonAida）が足りない画面では、足りない分だけ帯・名前の段・説明を上へ寄せる（顔は動かさない）。
+	-- それでも入らなければ伸ばさず、今までどおり1行で末尾を省く
+	local yochi, yochiUe = nobiYochiOf(okiba)
 	local oki = Sumiobi.setsumeiOkiOf(moji.setsumei, nagasa, okiba.scale, function(text: string, s: number): number
 		return measure(text, s, Ui.Font.Bold)
 	end, function(text: string, s: number, haba: number): number
 		return TextService:GetTextSize(text, s, Ui.Font.Bold, Vector2.new(haba, 8192)).Y
-	end, nobiYochiOf(okiba))
+	end, yochi, yochiUe)
+	g.obiClip.Position = UDim2.fromOffset(0, H.ObiUe - oki.ue)
+	g.meiClip.Position = UDim2.fromOffset(H.MeiX + dan.kiriX, H.MeiY - oki.ue)
+	g.setsumei.Position = UDim2.fromOffset(H.MeiX, H.SetsumeiY - oki.ue)
 	g.setsumei.Text = moji.setsumei
 	g.setsumei.TextSize = oki.size
 	g.setsumei.TextWrapped = oki.orikaeshi
@@ -652,9 +662,10 @@ local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.Hike
 	if s then
 		s:SetAttribute("SaigoSetsumeiGyo", math.max(math.round(oki.takasa / oki.size), 1))
 		s:SetAttribute("SaigoNobi", math.round(oki.nobi * okiba.scale * 10) / 10)
+		s:SetAttribute("SaigoNobiUe", math.round(oki.ue * okiba.scale * 10) / 10)
 		s:SetAttribute("SaigoSetsumeiHabuku", oki.habuku)
 	end
-	return dan.kiriHaba, oki.nobi
+	return dan.kiriHaba, oki.nobi, oki.ue
 end
 
 local function getScreen(): ScreenGui
@@ -801,7 +812,7 @@ end
 local function okinaosu()
 	local kaiwa = Ui.kaiwaWaku()
 	for shurui, play in plays do
-		if play.kirisuteAt or not Sumiobi.kaiwaKakaruOf(shurui, play.okiba, kaiwa) then
+		if play.kirisuteAt or not Sumiobi.kaiwaKakaruOf(shurui, play.okiba, kaiwa, play.nobi, play.ue) then
 			continue
 		end
 		local okiba = SumiobiHyoji.okibaOf(shurui, play.kaku)
@@ -818,7 +829,7 @@ local function okinaosu()
 			local g = hikeiGui :: HikeiGui
 			local moji = play.moji
 			if moji then
-				play.meiHaba, play.nobi = layoutHikei(g, okiba, moji)
+				play.meiHaba, play.nobi, play.ue = layoutHikei(g, okiba, moji)
 			end
 			g.root.Position = UDim2.fromOffset(okiba.x, okiba.y)
 			g.scale.Scale = okiba.scale
@@ -856,6 +867,7 @@ function SumiobiHyoji.fushime(text: string, kaku: number, keigen: boolean): bool
 		kaku = kaku,
 		meiHaba = 0,
 		nobi = 0,
+		ue = 0,
 		startedAt = os.clock(),
 		hold = hold,
 		total = total,
@@ -876,7 +888,7 @@ function SumiobiHyoji.hikei(id: string): number?
 		return nil
 	end
 	local hold, total = Sumiobi.jikanOf("Hikei")
-	local rowWidth, nobi = layoutHikei(g, okiba, moji)
+	local rowWidth, nobi, ue = layoutHikei(g, okiba, moji)
 	local image = Sumiobi.kaoOf(player:GetAttribute("CharacterId"))
 	g.kaoImage.Image = image or ""
 	g.kao.Visible = image ~= nil
@@ -894,6 +906,7 @@ function SumiobiHyoji.hikei(id: string): number?
 		moji = moji,
 		meiHaba = rowWidth,
 		nobi = nobi,
+		ue = ue,
 		startedAt = os.clock(),
 		hold = hold,
 		total = total,
@@ -920,7 +933,7 @@ function SumiobiHyoji.hakka(kind: string, moji: Sumiobi.HikeiMoji): (number?, nu
 	local play = plays.Hikei
 	if play and not play.kirisuteAt and HikeiHakka.tsunaguOf(now - play.startedAt, play.hold) then
 		local elapsed = now - play.startedAt
-		play.meiHaba, play.nobi = layoutHikei(g, play.okiba, moji)
+		play.meiHaba, play.nobi, play.ue = layoutHikei(g, play.okiba, moji)
 		play.moji = moji
 		play.tsunagi = elapsed
 		play.hold = elapsed + hold
@@ -945,7 +958,7 @@ function SumiobiHyoji.hakka(kind: string, moji: Sumiobi.HikeiMoji): (number?, nu
 	if not okiba then
 		return nil, nil
 	end
-	local rowWidth, nobi = layoutHikei(g, okiba, moji)
+	local rowWidth, nobi, ue = layoutHikei(g, okiba, moji)
 	local image = Sumiobi.kaoOf(player:GetAttribute("CharacterId"))
 	g.kaoImage.Image = image or ""
 	g.kao.Visible = image ~= nil
@@ -963,6 +976,7 @@ function SumiobiHyoji.hakka(kind: string, moji: Sumiobi.HikeiMoji): (number?, nu
 		moji = moji,
 		meiHaba = rowWidth,
 		nobi = nobi,
+		ue = ue,
 		startedAt = now,
 		hold = hold,
 		total = total,

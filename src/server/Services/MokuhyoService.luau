@@ -18,6 +18,9 @@
 --   済むまで待たせ、起きた順のまま送る（#184 の PM判断 2026-11-12 17:48。開始の会話の途中でアウンが最終離脱しても、B12 と
 --   ハヤテの B28 は開始の行の後。拠点の条件で先にアトザが着いていれば到着の行と目標の後、最終離脱で着いたなら到着の行の前）。
 --   最終離脱の判定・退場・到着は遅らせない。決着したら待っている行を破棄する
+-- - 開始の会話の途中に発火した人物紹介・交戦会話（発火の表の kaishiGo の印。伊賀1の B25・B26。mawasu で受ける）も、同じ
+--   並びで開始の段階が済むまで待たせ、起きた順のまま送る（#184 の PM判断 2026-11-13 09:42）。待っている間に前提の将が
+--   最終離脱した行は破棄する（taijo。判断は SerifuMujun.riyuOf）。開始の段階が済んだ後は SenkyoSerifuService がその場で送る
 -- - 待っている間に対象が最終離脱したら破棄し（taijo）、決着で戦闘のフェーズを離れたら残りを破棄する（kecchaku。
 --   SenkyoSerifuService の stop が呼ぶ）。破棄した目標は、後で段階がそろっても送らない
 -- - 台詞と同じ Remotes.PlaySerifu で目標の ID を送るので、クライアントでは先に
@@ -37,6 +40,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
+local SerifuMujun = require(ReplicatedStorage.Shared.SerifuMujun)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local JoninService = require(script.Parent.JoninService)
 local SerifuService = require(script.Parent.SerifuService)
@@ -166,6 +170,26 @@ function MokuhyoService.ridatsu(jonin: string, gyo: { Mokuhyo.TochakuGyo })
 	tochakuWoNagasu("Ridatsu")
 end
 
+-- 開始の段階（開始の会話と出撃しているキャラクターの行を送り終えた）が済んだか（SenkyoSerifuService が、後へ回す印の
+-- ある行を待たせるかを決めるのに使う）
+function MokuhyoService.kaishiSunda(): boolean
+	return Mokuhyo.kaishiSunda(state)
+end
+
+-- 開始の会話の途中に発火した、後へ回す行 gyo（jonin はきっかけの将か話者。SenkyoSerifuService が発火の時に呼ぶ）。
+-- 保存して、開始の段階が済むまで待たせる（済んでいればその場で送る）。行が無ければ何もしない
+function MokuhyoService.mawasu(jonin: string, gyo: { Mokuhyo.TochakuGyo })
+	local record = Mokuhyo.mawashita(state, jonin, gyo)
+	if not record then
+		return
+	end
+	local machi = Mokuhyo.tochakuTarinai(state)
+	if #machi > 0 then
+		nokosu(Mokuhyo.teijiNoNa(record), "Atomawashi", "Machi", nil, machi)
+	end
+	tochakuWoNagasu("Atomawashi")
+end
+
 -- 将の最終離脱が確定した（TochakuService.taijo の後に呼ぶ）。最終離脱した将を Attribute に書き、その将を対象にした
 -- まだ送っていない目標を破棄する（待っていた目標を、後で段階がそろっても送らない）
 function MokuhyoService.taijo()
@@ -177,6 +201,14 @@ function MokuhyoService.taijo()
 	-- 着いた将が、到着の台詞を待たせている間に最終離脱した（古い到着の行を後で送らない）
 	for _, record in Mokuhyo.tochakuSuteru(state, "Taijo", taijo) do
 		nokosu(tochakuNoNa(record.jonin), "Taijo", "Haki", "Taijo", nil, "Machi")
+	end
+	-- 後へ回して待たせている行の前提の将が最終離脱した（離脱済みの人物の行を後で送らない）
+	local jotai: SerifuMujun.Jotai = { taijo = taijo, toketa = {} }
+	local suteta = Mokuhyo.atomawashiSuteru(state, function(line: Mokuhyo.TochakuGyo): boolean
+		return SerifuMujun.riyuOf(line.id, line.speaker, jotai) ~= nil
+	end)
+	for _, record in suteta do
+		nokosu(Mokuhyo.teijiNoNa(record), "Taijo", "Haki", "Taijo", nil, "Machi")
 	end
 end
 
@@ -209,12 +241,12 @@ local function registerDebugCommands()
 			.. "tochaku は着いた将ごとの到着の台詞（将 jonin・様子 jotai（Machi は開始の段階を待っている、Okutta は送った、Haki は"
 			.. "破棄した）・足りない段階 machi・破棄した理由 riyu・到着の時に確定した分岐 bunki（上忍ごとに Zaisen か Taijo）・"
 			.. "到着の時に最終離脱していた将 taijo・保存した行の台詞 ID gyo。着いた順）、"
-			.. "teiji は開始の段階を待たせる台詞（到着 Tochaku と最終離脱 Ridatsu）を起きた順に並べたもの（種類 shurui・将 jonin・"
+			.. "teiji は開始の段階を待たせる台詞（到着 Tochaku と最終離脱 Ridatsu と、開始の会話の途中に発火して後へ回した行 Atomawashi）を起きた順に並べたもの（種類 shurui・将 jonin・"
 			.. "様子 jotai・破棄した理由 riyu・保存した行の台詞 ID gyo。送るのはこの順）、"
 			.. "owari は最終離脱した将の Attribute、kiroku は決めた記録（今から何秒前 byo・id・その時に済んだ段階か出来事 kikkake・"
 			.. "結果 kekka・理由 riyu・足りない段階 machi・破棄する前の様子 mae。Okutta は送った、Machi は待たせた、Haki は破棄した、"
 			.. "Miokuri は見送った（riyu の SentoGai は戦闘の外、Inai は対象がいない）。id が「Tochaku:将」の行は到着の台詞、"
-			.. "「Ridatsu:上忍」の行は最終離脱の台詞で、"
+			.. "「Ridatsu:上忍」の行は最終離脱の台詞、「Atomawashi:将」の行は後へ回した行で、"
 			.. "Machi は待たせた、Okutta は送った（riyu は「送れた本数/保存した本数」）、Haki は破棄した、Sumi は同じ将の2回目の"
 			.. "知らせを受け付けなかった。出撃ごとに空にする）",
 		function()

@@ -2,6 +2,7 @@
 local Config = require("./Config")
 local Hamari = require("./Hamari")
 local Kata = require("./Kata")
+local KataOto = require("./KataOto")
 local Kosen = require("./Kosen")
 local KosenFuri = require("./KosenFuri")
 local TekiGuard = require("./TekiGuard")
@@ -9,7 +10,7 @@ local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
 
-local PARAMS: KosenFuri.Params = { Enabled = true, Ma = 1, MaRandom = 1 }
+local PARAMS: KosenFuri.Params = { Enabled = true, Ma = 1, MaRandom = 1, ShomenKakudo = 30 }
 
 local function idsOf(entries: { Kata.Entry }): { [string]: boolean }
 	local ids: { [string]: boolean } = {}
@@ -47,7 +48,7 @@ test("キャラクターごとの型は、分銅・接地・遠くへ届く型�
 	expect(atoza.AtozaShogeki).toBe(nil)
 end)
 
-test("間合いの外の相手には出す型が無い（向くだけになる）", function()
+test("間合いの外の相手には出す型が無い（何もしない）", function()
 	local koho = KosenFuri.kohoOf(Kata.musouNashi(Kata.listOf(false, nil, "Karma")))
 	-- 11/12 の観察の 20 スタッドでは、投げる型を除いたので選べない
 	expect(Kata.choose(koho, 20, 0)).toBe(nil)
@@ -263,5 +264,108 @@ test(
 				expect(`{name} {todoku}`).toBe(`{name} {yotei.todoku}`)
 			end
 		end
+	end
+)
+
+-- ここから下は、相手の方へ向き直さない形（#102 の PM判断 2026-11-13 09:42）の試験。体の向き（HumanoidRootPart の CFrame）は敵の
+-- ガードの正面の判定（TekiGuard.kikai・fusegu）が読むので、見た目だけの型はそれを書かず、今の向きを読んで振るかだけを決める。
+-- 固定するのは純粋な値（KosenFuri の関数の返り値）だけで、サーバーの個体の 1 刻み（JoninKotaiService の think）は Roblox の
+-- Humanoid・CFrame・Animator に依るので Lune からは呼べない
+
+test("Config の正面は左右 30 度", function()
+	expect(Config.KosenFuri.ShomenKakudo).toBe(30)
+	-- 既定は無効のまま
+	expect(Config.KosenFuri.Enabled).toBe(false)
+end)
+
+test("相手が今の体の向きの正面（左右 30 度）にいるときだけ振る", function()
+	-- 体は -Z を向いている
+	local function kakudo(deg: number): boolean
+		local rad = math.rad(deg)
+		return KosenFuri.shomenKa(0, -1, 8 * math.sin(rad), -8 * math.cos(rad), PARAMS)
+	end
+	expect(kakudo(0)).toBe(true)
+	expect(kakudo(29)).toBe(true)
+	expect(kakudo(-29)).toBe(true)
+	expect(kakudo(31)).toBe(false)
+	expect(kakudo(-31)).toBe(false)
+	expect(kakudo(90)).toBe(false)
+	expect(kakudo(180)).toBe(false)
+	-- 向きの長さ・相手までの距離によらない
+	expect(KosenFuri.shomenKa(0, -0.5, 0, -100, PARAMS)).toBe(true)
+	-- 相手が同じ位置か、向きが取れなければ振らない
+	expect(KosenFuri.shomenKa(0, -1, 0, 0, PARAMS)).toBe(false)
+	expect(KosenFuri.shomenKa(0, 0, 0, -8, PARAMS)).toBe(false)
+	-- 省くと Config の値
+	expect(KosenFuri.shomenKa(0, -1, 0, -8)).toBe(true)
+	expect(KosenFuri.shomenKa(0, -1, 8, 0)).toBe(false)
+end)
+
+test("正面にいなければ、間が明けていても出さない（向き直さずに待つ）", function()
+	expect(KosenFuri.furuKa(10, 9, true)).toBe(true)
+	expect(KosenFuri.furuKa(10, 10, true)).toBe(true)
+	expect(KosenFuri.furuKa(10, 11, true)).toBe(false)
+	expect(KosenFuri.furuKa(10, 9, false)).toBe(false)
+end)
+
+test(
+	"見た目の判断は、どの向き・どの相手の位置でも真偽だけを返す（向きを返さない）",
+	function()
+		-- 体の向きを書き換える値を KosenFuri が持たないことの固定。実戦の向きが on と off で同じなのは、サーバーの見た目だけの型の
+		-- 経路（kosenFuriWoSusumeru・startFuri の kosen）が HumanoidRootPart の CFrame を書かないことによる（この試験では確かめない）
+		local furu, furanai = 0, 0
+		for muki = 0, 345, 15 do
+			local rad = math.rad(muki)
+			for aiteMuki = 0, 315, 45 do
+				local aiteRad = math.rad(aiteMuki)
+				local kekka = table.pack(
+					KosenFuri.furuKa(
+						1,
+						0,
+						KosenFuri.shomenKa(
+							math.sin(rad),
+							-math.cos(rad),
+							8 * math.sin(aiteRad),
+							-8 * math.cos(aiteRad),
+							PARAMS
+						)
+					)
+				)
+				expect(kekka.n).toBe(1)
+				expect(type(kekka[1])).toBe("boolean")
+				if kekka[1] then
+					furu += 1
+				else
+					furanai += 1
+				end
+			end
+		end
+		-- 相手が正面 30 度の内に来る組は、15 度刻みの向き 24 通り × 相手 8 方向のうち、差が 0・±15・±30 度の 5 通りずつ（境目の 30 度は
+		-- 丸めで振れるので、0・±15 度の 3 通りは必ず数える）
+		expect(furu >= 8 * 3).toBe(true)
+		expect(furanai >= 8 * (24 - 5)).toBe(true)
+	end
+)
+
+test(
+	"見た目だけの型の最中に届いた当たりの音は、型を出していないとき（off）と同じ",
+	function()
+		local kama = Kata.get("KarmaKama")
+		expect(kama ~= nil).toBe(true)
+		if not kama then
+			return
+		end
+		-- 実戦の型の最中は、今までどおりその型の当たった音
+		expect(KosenFuri.jissenNoDef(kama.def, nil)).toBe(kama.def)
+		expect(KosenFuri.jissenNoDef(kama.def, false)).toBe(kama.def)
+		expect(KataOto.atariOf(KosenFuri.jissenNoDef(kama.def, nil))).toBe(KataOto.atariOf(kama.def))
+		-- off は型なし（nil）。on は見た目だけの型の最中。全部の見た目に出せる型で、音の種類が off と同じ
+		local off = KataOto.atariOf(KosenFuri.jissenNoDef(nil, nil))
+		for _, id in { false :: any, "Karma", "Aun", "Atoza" } do
+			for _, entry in KosenFuri.kohoOf(Kata.musouNashi(Kata.listOf(false, nil, if id then id else nil))) do
+				expect(KataOto.atariOf(KosenFuri.jissenNoDef(entry.def, true))).toBe(off)
+			end
+		end
+		expect(off).toBe(nil)
 	end
 )

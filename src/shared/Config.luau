@@ -1287,6 +1287,7 @@ export type KosenFuriSection = {
 	Enabled: boolean,
 	Ma: number,
 	MaRandom: number,
+	ShomenKakudo: number,
 }
 
 export type KosenSection = {
@@ -2099,6 +2100,7 @@ export type SumiobiHikei = {
 	SetsumeiSize: number,
 	SetsumeiHaba: number,
 	SetsumeiShita: number,
+	ButtonAida: number,
 	ObiIn: number,
 	KaoAt: number,
 	KaoFade: number,
@@ -6479,12 +6481,14 @@ local Config: Config = {
 	},
 
 	-- 部隊の交戦で上忍どうしが戦う間の、個体の見た目だけの型（#102 の PM判断 2026-11-12 22:54。決まりは KosenFuri.luau）。
-	-- プレイヤーを相手にしていない個体が、上忍同士の戦いの相手の個体へ、今までの型の間合いに入っていれば近くで振る型を
-	-- 1 動作ずつ見た目だけ出す。間合いの外なら相手の方を向くだけ。損害・待ち・位置は変えない（PM の未検証の仮の値）
+	-- プレイヤーを相手にしていない個体が、上忍同士の戦いの相手の個体が今の体の向きの正面（ShomenKakudo）にいて、今までの型の
+	-- 間合いに入っていれば、近くで振る型を 1 動作ずつ見た目だけ出す。相手の方へは向き直さない（体の向きは敵のガードの正面の判定が
+	-- 読むので、見た目のために書かない。#102 の PM判断 2026-11-13 09:42）。損害・待ち・位置・向きは変えない（PM の未検証の仮の値）
 	KosenFuri = {
 		Enabled = false, -- 出すか（窓口の SetKosenFuri on で切り替えて見比べる。描画での見比べが済むまで既定は無効）
 		Ma = 1, -- 1 動作を出し終えてから、次を出すまでの秒数
 		MaRandom = 1, -- 次を出すまでの秒数に、0 からこの秒数までを乱数で足す（全員が同時に振らない）
+		ShomenKakudo = 30, -- 今の体の向きから左右この角度（度）の内に相手がいるときだけ振る（向き直さない）
 	},
 
 	-- 交戦中の部隊の下忍の個体どうしの戦い（個体戦。#89 の PM判断 2026-10-21）。出ている個体は、交戦の相手の部隊の近くの
@@ -8047,6 +8051,9 @@ local Config: Config = {
 			-- PM判断 2026-11-12）は、説明を折り返し、帯を下へ伸ばす。折り返した説明の下端から帯の下端までにあける高さ（下の金の線に
 			-- 文字を掛けない）。1行に入る画面の帯は変えない
 			SetsumeiShita = 10,
+			-- 伸ばした帯の下端と、真下の押すボタン・秘計の枚・ほかの部品との間にあける最低の間隔（実際の画面のピクセル。#144 の
+			-- PM判断 2026-11-13 の仮の値）。下へ伸ばしきれない分は、帯を上へ伸ばす（Sumiobi.setsumeiOkiOf）
+			ButtonAida = 4,
 			ObiIn = 0.12, -- 帯が左から伸びきるまで
 			KaoAt = 0.08, -- 顔が現れ始める時刻と、濃くなるまでの秒数、左から寄せる秒数と距離
 			KaoFade = 0.1,

@@ -3,9 +3,12 @@
 -- 上忍どうしの損害はデータの計算（Kosen.joninSenjoStep）が数え、ここは見た目に出す型と拍子だけを決める。
 -- - 出す型は、近くで振る型だけ（kohoOf）。遠くへ届く型・投げる型・分銅や空の色などの見た目を持つ型・ためる型は出さない
 -- - 届くかは今までの型の間合い（型の Maai・MaaiUchi。Kata.choose）で決め、新しい距離は持たない
+-- - 相手の方へ向き直さない。今の体の向きの正面（左右 ShomenKakudo 度）に相手がいるときだけ振る（shomenKa・furuKa）。体の向き
+--   （HumanoidRootPart の CFrame）は敵のガードの正面の判定が読むので、見た目のために書かない（#102 の PM判断 2026-11-13 09:42）
 -- - 1 動作ずつ出し、終わってから Ma〜Ma + MaRandom 秒の間を置く（tsugiOf）。最初の 1 回は 0〜Ma + MaRandom 秒ずらす（hajimeOf）
 -- - 実戦の判断（敵のガードの開始・はめの見張りの用意）は、見た目だけの型を型の最中と数えない（jissenNoKata）。出すか
---   出さないかで実戦の判断を変えない（#102 の PM判断 2026-11-13）
+--   出さないかで実戦の判断を変えない（#102 の PM判断 2026-11-13）。個体の歩きの寄せも同じ jissenNoKata で、当たった音の種類は
+--   jissenNoDef で決め、見た目だけの型を数えない
 local Config = require("./Config")
 local Kata = require("./Kata")
 
@@ -63,6 +66,33 @@ end
 -- 最中か、kosen はその型が上忍どうしの見た目だけの型か。見た目だけの型は数えない（呼ぶ側が、構えや用意を始める時にやめる）
 function KosenFuri.jissenNoKata(kataChu: boolean, kosen: boolean?): boolean
 	return kataChu and kosen ~= true
+end
+
+-- 実戦の当たり（前の型の飛び道具が遅れて届いたときなど）の音の種類を決める型。def は今出している型（無ければ nil）、kosen は
+-- その型が上忍どうしの見た目だけの型か。見た目だけの型は出していないのと同じに扱う（off と同じ音になる）
+function KosenFuri.jissenNoDef<T>(def: T?, kosen: boolean?): T?
+	if kosen == true then
+		return nil
+	end
+	return def
+end
+
+-- 今の体の向き（lookX, lookZ。水平）の正面に、相手（自分から見た水平のずれ dx, dz）がいるか。向きの左右 ShomenKakudo 度の内。
+-- 向きか相手のずれの長さが 0 なら false
+function KosenFuri.shomenKa(lookX: number, lookZ: number, dx: number, dz: number, params: Params?): boolean
+	local p = params or Config.KosenFuri
+	local look = math.sqrt(lookX * lookX + lookZ * lookZ)
+	local kyori = math.sqrt(dx * dx + dz * dz)
+	if look < 1e-6 or kyori < 1e-6 then
+		return false
+	end
+	return (lookX * dx + lookZ * dz) / (look * kyori) >= math.cos(math.rad(p.ShomenKakudo))
+end
+
+-- 時刻 now に見た目だけの型を出そうとするか。at は次に出せる時刻、shomen は相手が今の体の向きの正面にいるか（shomenKa）。
+-- 正面にいなければ、間が明けていても出さない（向き直さずに待つ）
+function KosenFuri.furuKa(now: number, at: number, shomen: boolean): boolean
+	return shomen and now >= at
 end
 
 -- 見た目だけの型の相手がいるか。enabled は切り替え、aiteId は上忍同士の戦いの相手のキャラクター ID（最終離脱・一時退避・

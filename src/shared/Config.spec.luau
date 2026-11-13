@@ -3144,6 +3144,7 @@ local SNAPSHOT = {
 			SetsumeiSize = 17,
 			SetsumeiHaba = 0.93,
 			SetsumeiShita = 10,
+			ButtonAida = 4,
 			ObiIn = 0.12,
 			KaoAt = 0.08,
 			KaoFade = 0.1,

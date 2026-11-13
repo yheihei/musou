@@ -38,6 +38,10 @@
 -- - どのきっかけでも、zaisen に上忍のキャラクター ID を置くと、その上忍が最終離脱していないときだけ流れる（一時退避の間は
 --   戦場にいる扱い）。taijo に置くと、その上忍が最終離脱した後だけ流れる（アウンの生死で分かれる台詞。#184）
 -- - by は、倒した出撃メンバーが使っているキャラクターの ID。操作キャラクターの差し込み（刃が敵の上忍を倒したなど）に使う
+-- - どのきっかけでも、kaishiGo を true にした行は、開始の会話の途中に発火したら、開始の行を送り終えた後へ回す
+--   （#184 の PM判断 2026-11-13 09:42。伊賀1の B25・B26。開始の問答と台本の待ちへ割り込ませない。atoHeMawasu）。
+--   門前の危機・瞳術の警告など判断に要る行と、討ち取りには付けない（遅らせない）。待たせる並びと破棄は Mokuhyo.luau の
+--   「後へ回す台詞の順番待ち」
 
 local Characters = require("./Characters")
 local Config = require("./Config")
@@ -94,6 +98,9 @@ export type Entry = {
 	shoGaDeruToki: boolean?,
 	-- true なら、本人の台本（docs/story）にまだ無い仮の行（本人未承認の案。台本との照合から外す）
 	kari: boolean?,
+	-- true なら、開始の会話の途中（開始の行を送り終える前）に発火したとき、開始の行を送り終えた後へ回す行（人物紹介・
+	-- 交戦会話。#184 の PM判断 2026-11-13 09:42。atoHeMawasu）。発火（1回だけの記録）は遅らせず、送るのだけを待たせる
+	kaishiGo: boolean?,
 }
 
 -- 水平の位置。x は東、z は南が +（ワールドの座標）
@@ -165,6 +172,7 @@ local definitions: { [string]: { Entry } } = {
 		{
 			id = "Iga1B25",
 			shoGaDeruToki = true,
+			kaishiGo = true,
 			kikkake = "Shutsugen",
 			jonin = "Aun",
 			speaker = "Aun",
@@ -173,6 +181,7 @@ local definitions: { [string]: { Entry } } = {
 		{
 			id = "Iga1B26",
 			shoGaDeruToki = true,
+			kaishiGo = true,
 			kikkake = "Shutsugen",
 			jonin = "Karma",
 			speaker = "Karma",
@@ -526,6 +535,13 @@ function SenkyoSerifu.dasu(picked: { Entry }, played: { [string]: boolean }, hab
 		played[entry.id] = true
 	end
 	return if habuku then {} else picked
+end
+
+-- 選んだ行 entry を、開始の行を送り終えた後へ回すか。kaishiGo の印のある行で、開始の段階がまだ済んでいない
+-- （kaishiSunda が false。開始の行が出ている・待っている・これから届く）ときだけ true。開始の段階が済んだ後と、開始の
+-- 行の無いステージ（戦闘のフェーズの始まりで済む）と、開始のイベントシーンを見終えたかスキップした後は、今までどおりすぐ送る
+function SenkyoSerifu.atoHeMawasu(entry: Entry, kaishiSunda: boolean): boolean
+	return entry.kaishiGo == true and not kaishiSunda
 end
 
 -- 表の kikkake の台詞のうち、まだ出していないものがあるか（見回りで確かめるきっかけを省くのに使う）
