@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>出撃の準備 デザイン案</title>
+<style>
+:root {
+  --sumi: rgb(16, 13, 10);
+  --panel: rgba(22, 19, 16, .93);
+  --men: rgba(255, 244, 220, .055);
+  --kinzoku: rgb(214, 204, 178);
+  --usukin: rgb(255, 230, 168);
+  --kin: rgb(255, 200, 80);
+  --shu: rgb(240, 96, 32);
+  --sen: rgba(214, 204, 178, .28);
+  --yowai: rgba(214, 204, 178, .62);
+  --kurai: rgba(214, 204, 178, .34);
+  --aka: rgb(255, 156, 140);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #000; overflow: hidden; }
+body { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif; color: #fff; font-weight: 600; }
+#stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden;
+  background:
+    radial-gradient(ellipse 60% 50% at 30% 62%, rgba(120, 150, 110, .55), transparent 70%),
+    linear-gradient(#5f7f9c 0%, #9fb6c2 38%, #6f8262 39%, #3d4a37 100%); }
+.maku { position: absolute; inset: 0; background: rgba(8, 6, 4, .72); }
+.gamen { position: absolute; background: var(--panel); border: 1px solid var(--sen); display: flex; flex-direction: column; }
+.gamen::before { content: ""; position: absolute; left: 0; top: 0; width: 220px; height: 3px; background: linear-gradient(90deg, var(--kin), transparent); }
+
+/* 見出し */
+.atama { display: flex; align-items: center; flex: none; border-bottom: 1px solid var(--sen); }
+.atama h1 { font-weight: 900; letter-spacing: .08em; color: var(--usukin); }
+.atama .annai { margin-left: auto; display: flex; color: var(--yowai); }
+.key { display: inline-block; border: 1px solid var(--kinzoku); border-radius: 50%; text-align: center; color: #fff; margin-right: 5px; font-weight: 800; }
+.batsu { display: flex; align-items: center; justify-content: center; border: 1px solid var(--kinzoku); border-radius: 8px; color: #fff; font-weight: 900; background: rgba(255,255,255,.06); }
+
+h2 { color: var(--kinzoku); font-weight: 800; letter-spacing: .12em; display: flex; align-items: baseline; }
+h2 small { margin-left: auto; color: var(--yowai); letter-spacing: 0; font-weight: 600; }
+.fuda { border: 1px solid var(--sen); border-radius: 8px; background: var(--men); position: relative; }
+.fuda.erabi { border: 2px solid var(--kin); background: rgba(255, 200, 80, .16); }
+.fuda.kurai { opacity: .45; }
+.shirushi { color: var(--kin); font-weight: 800; }
+.yowai { color: var(--yowai); font-weight: 600; }
+.aka { color: var(--aka); }
+
+/* ---------- PC ---------- */
+.pc .gamen { left: 40px; top: 28px; right: 40px; bottom: 28px; }
+.pc .atama { height: 56px; padding: 0 12px 0 24px; }
+.pc .atama h1 { font-size: 26px; }
+.pc .annai { gap: 22px; font-size: 15px; margin-right: 22px; }
+.pc .key { width: 24px; height: 24px; line-height: 22px; font-size: 13px; }
+.pc .batsu { width: 44px; height: 40px; font-size: 24px; }
+.pc .naka { flex: 1; display: grid; grid-template-columns: 330px 1fr 320px; min-height: 0; }
+.pc .retsu { padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.pc .retsu + .retsu { border-left: 1px solid var(--sen); }
+.pc h2 { font-size: 15px; margin-top: 4px; }
+.pc h2 small { font-size: 13px; }
+.pc h2:first-child { margin-top: 0; }
+
+.pc .clan { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pc .clan .fuda { height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; }
+.pc .clan .fuda span { font-size: 12px; font-weight: 600; color: var(--yowai); margin-top: 2px; }
+.pc .stage .fuda { height: 64px; display: flex; align-items: center; padding: 0 14px; gap: 12px; margin-bottom: 8px; }
+.pc .stage .ban { width: 34px; height: 34px; border: 1px solid var(--kinzoku); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800; transform: rotate(45deg); flex: none; }
+.pc .stage .ban i { transform: rotate(-45deg); font-style: normal; }
+.pc .stage .mei { font-size: 20px; font-weight: 800; }
+.pc .stage .jotai { margin-left: auto; font-size: 13px; }
+.pc .setsumei { font-size: 14px; line-height: 1.6; color: var(--yowai); font-weight: 600; margin-top: auto; border-top: 1px solid var(--sen); padding-top: 10px; }
+
+.pc .chara { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.pc .chara .fuda { height: 176px; display: flex; flex-direction: column; align-items: center; padding: 12px 6px 0; }
+.kao { border-radius: 50%; background: linear-gradient(160deg, #5a4d3c, #2a241d); border: 1px solid var(--kinzoku); flex: none; display: flex; align-items: center; justify-content: center; color: var(--kurai); }
+.pc .kao { width: 72px; height: 72px; font-size: 11px; }
+.pc .chara .mei { font-size: 20px; font-weight: 800; margin-top: 8px; }
+.pc .chara .buki { font-size: 13px; color: var(--yowai); margin-top: 3px; font-weight: 600; }
+.pc .chara .jotai { font-size: 12px; margin-top: auto; height: 26px; line-height: 26px; width: calc(100% + 12px); text-align: center; border-top: 1px solid var(--sen); }
+.pc .tokugi { height: 40px; display: flex; align-items: center; padding: 0 14px; font-size: 15px; }
+.pc .tokugi b { margin-left: auto; color: var(--usukin); }
+
+.pc .keito { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; flex: 1; min-height: 0; }
+.pc .keito > div { display: flex; flex-direction: column; gap: 6px; }
+.pc .keito h3 { font-size: 14px; color: var(--usukin); font-weight: 800; display: flex; }
+.pc .keito h3 span { margin-left: auto; color: var(--yowai); font-weight: 600; font-size: 12px; }
+.pc .hikei { height: 52px; padding: 6px 10px; }
+.pc .hikei .mei { font-size: 16px; font-weight: 800; }
+.pc .hikei .koka { font-size: 11.5px; color: var(--yowai); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.pc .hikei .ban { position: absolute; right: 8px; top: 6px; width: 20px; height: 20px; border-radius: 4px; background: var(--kin); color: #000; font-size: 13px; text-align: center; line-height: 20px; font-weight: 800; }
+.pc .hikei.mada { border-style: dashed; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--kurai); }
+
+.pc .ninzu { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pc .ninzu .fuda { height: 52px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; }
+.pc .waku .fuda { height: 60px; display: flex; align-items: center; gap: 10px; padding: 0 12px; margin-bottom: 8px; }
+.pc .waku .kao { width: 38px; height: 38px; font-size: 0; }
+.pc .waku .na { font-size: 16px; font-weight: 800; }
+.pc .waku .sub { font-size: 12.5px; color: var(--yowai); font-weight: 600; }
+.pc .waku .migi { margin-left: auto; font-size: 13px; }
+.pc .waku .fuda.aki { border-style: dashed; color: var(--yowai); font-size: 14px; justify-content: center; }
+.pc .waku .fuda.toji { border-style: dashed; opacity: .3; justify-content: center; font-size: 13px; }
+.pc .shita { margin-top: auto; }
+.pc .riyu { font-size: 14px; text-align: center; margin-bottom: 8px; min-height: 20px; }
+.shutsugeki { display: flex; align-items: center; justify-content: center; font-weight: 900; letter-spacing: .3em; color: #1a1206; background: linear-gradient(180deg, #ffd978, #f0a030); border-radius: 8px; box-shadow: 0 0 0 1px #fff3 inset, 0 3px 0 #7a4a10; }
+.shutsugeki.kurai { background: #4a453d; color: #9a927f; box-shadow: none; }
+.pc .shutsugeki { height: 72px; font-size: 30px; }
+.shutsugeki .key { border-color: #1a1206; color: #1a1206; letter-spacing: 0; margin: 0 0 0 10px; }
+
+/* ---------- スマホ横 ---------- */
+.sp .gamen { inset: 0; border: none; }
+.sp .gamen::before { width: 120px; }
+.sp .atama { height: 44px; padding: 0 4px 0 12px; border-bottom: none; }
+.sp .atama h1 { font-size: 17px; }
+.sp .tab { display: flex; height: 44px; margin-left: 12px; align-self: flex-end; }
+.sp .tab div { min-width: 86px; padding: 0 10px; display: flex; align-items: center; justify-content: center; font-size: 15px; border-bottom: 3px solid transparent; color: var(--yowai); gap: 5px; }
+.sp .tab .ima { color: #fff; border-color: var(--kin); background: var(--men); }
+.sp .tab i { font-style: normal; font-size: 11px; color: var(--kin); }
+.sp .tab i.mada { color: var(--aka); }
+.sp .batsu { width: 48px; height: 40px; font-size: 22px; margin-left: auto; }
+.sp .naka { flex: 1; display: grid; grid-template-columns: 1fr 214px; min-height: 0; border-top: 1px solid var(--sen); }
+.sp .hidari { padding: 10px 12px; overflow: hidden; position: relative; }
+.sp .migi-retsu { border-left: 1px solid var(--sen); padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
+.sp h2 { font-size: 13px; margin-bottom: 6px; }
+.sp h2 small { font-size: 12px; }
+.sp .chara { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.sp .chara .fuda { height: 132px; display: flex; flex-direction: column; align-items: center; padding-top: 8px; }
+.sp .kao { width: 48px; height: 48px; font-size: 0; }
+.sp .chara .mei { font-size: 17px; font-weight: 800; margin-top: 5px; }
+.sp .chara .buki { font-size: 12px; color: var(--yowai); margin-top: 1px; }
+.sp .chara .jotai { font-size: 12px; margin-top: auto; height: 22px; line-height: 22px; }
+.sp .tokugi { height: 44px; display: flex; align-items: center; padding: 0 12px; font-size: 14px; margin-top: 8px; }
+.sp .tokugi b { margin-left: auto; color: var(--usukin); }
+.sp .suberi { position: absolute; right: 3px; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: rgba(255,255,255,.08); }
+.sp .suberi::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 62%; border-radius: 2px; background: var(--kinzoku); }
+.sp .ninzu { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.sp .ninzu .fuda { height: 44px; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; }
+.sp .waku .fuda { height: 38px; display: flex; align-items: center; padding: 0 9px; font-size: 13.5px; margin-bottom: 4px; gap: 6px; }
+.sp .waku .fuda.aki { border-style: dashed; color: var(--yowai); justify-content: center; font-size: 12.5px; }
+.sp .waku .migi { margin-left: auto; font-size: 12px; }
+.sp .riyu { font-size: 12.5px; text-align: center; margin-top: auto; }
+.sp .shutsugeki { height: 52px; font-size: 22px; flex: none; }
+.sp .stage-gyo { display: flex; gap: 8px; }
+.sp .stage-gyo .fuda { flex: 1; height: 56px; display: flex; flex-direction: column; justify-content: center; padding: 0 12px; }
+.sp .stage-gyo .mei { font-size: 16px; font-weight: 800; }
+.sp .stage-gyo .jotai { font-size: 12px; }
+.sp .clan { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+.sp .clan .fuda { height: 48px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; gap: 6px; }
+.sp .clan .fuda span { font-size: 11px; color: var(--yowai); }
+.chui { position: absolute; font-size: 11px; color: #fff; background: rgba(240, 96, 32, .92); padding: 2px 7px; border-radius: 3px; font-weight: 700; z-index: 5; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const v = q.get("v") || "pc";          // pc | pc-member | sp | sp-senjo
+const w = +(q.get("w") || 1366), h = +(q.get("h") || 768);
+const stage = document.getElementById("stage");
+
+const CHARA = [["刃", "手裏剣", "火遁"], ["酉花", "毒手裏剣", "毒手裏剣"], ["石舟斎", "刀", "大典太乱舞"], ["金鬼", "斬馬刀", "金遁"]];
+
+function pc(member) {
+  // 1366x768 を基準に描き、ほかの大きさは同じ比で拡大する（Roblox では UIScale）
+  const bw = 1366, bh = 768, s = Math.min(w / bw, h / bh);
+  stage.className = "pc";
+  stage.style.cssText = `width:${w / s}px;height:${h / s}px;transform:scale(${s})`;
+  const me = member ? 1 : 0;
+  const charaJotai = member
+    ? ['<span class="yowai">Player1</span>', '<span class="shirushi">選択中</span>', "", ""]
+    : ['<span class="shirushi">選択中</span>', "", "", ""];
+  stage.innerHTML = `
+  <div class="maku"></div>
+  <div class="gamen">
+    <div class="atama">
+      <h1>出撃の準備</h1>
+      <div class="annai"><span><span class="key">A</span>決定</span><span><span class="key">B</span>戻る・閉じる</span><span><span class="key">Y</span>出撃へ</span></div>
+      <div class="batsu">×</div>
+    </div>
+    <div class="naka">
+      <div class="retsu">
+        <h2>ストーリー${member ? "<small>リーダーが選ぶ</small>" : ""}</h2>
+        <div class="clan">
+          <div class="fuda erabi">伊賀</div>
+          <div class="fuda kurai">甲賀<span>未開放</span></div>
+          <div class="fuda kurai">風魔<span>未開放</span></div>
+          <div class="fuda kurai">雑賀<span>未開放</span></div>
+        </div>
+        <h2>ステージ</h2>
+        <div class="stage">
+          <div class="fuda erabi"><div class="ban"><i>一</i></div><div class="mei">風魔襲来</div><div class="jotai shirushi">選択中</div></div>
+          <div class="fuda kurai"><div class="ban"><i>二</i></div><div class="mei">？？？</div><div class="jotai">未開放</div></div>
+          <div class="fuda kurai"><div class="ban"><i>三</i></div><div class="mei">？？？</div><div class="jotai">未開放</div></div>
+        </div>
+      </div>
+      <div class="retsu">
+        <h2>キャラクター</h2>
+        <div class="chara">
+          ${CHARA.map((c, i) => `<div class="fuda ${i === me ? "erabi" : (member && i === 0 ? "kurai" : "")}"><div class="kao">顔</div><div class="mei">${c[0]}</div><div class="buki">${c[1]}・${c[2]}</div><div class="jotai">${charaJotai[i]}</div></div>`).join("")}
+        </div>
+        <div class="fuda tokugi">特技<b>${CHARA[me][0]}の特技ツリーを開く ›</b></div>
+        <h2>秘計<small>持ち込み 2 / 3</small></h2>
+        <div class="keito">
+          <div><h3>武勇<span>熟練度 12</span></h3>
+            <div class="fuda hikei erabi"><div class="mei">鬼神化</div><div class="koka">攻撃と防御が上がり、のけぞらない</div><div class="ban">1</div></div>
+            <div class="fuda hikei"><div class="mei">大喝</div><div class="koka">周りの敵をひるませる</div></div>
+            <div class="fuda hikei mada">次は 挑発（あと 8）</div></div>
+          <div><h3>知略<span>熟練度 5</span></h3>
+            <div class="fuda hikei erabi"><div class="mei">落石</div><div class="koka">道を塞ぎ、敵の兵站を切る</div><div class="ban">2</div></div>
+            <div class="fuda hikei mada">次は 大火計（あと 3）</div></div>
+          <div><h3>堅牢<span>熟練度 7</span></h3>
+            <div class="fuda hikei ${member ? "kurai" : ""}"><div class="mei">伏兵</div><div class="koka">${member ? "Player1 が選択" : "近づく敵を奇襲する"}</div></div>
+            <div class="fuda hikei"><div class="mei">兵糧庫</div><div class="koka">兵站が切れても孤立しない拠点にする</div></div>
+            <div class="fuda hikei mada">次は 爆破罠（あと 5）</div></div>
+        </div>
+      </div>
+      <div class="retsu">
+        <h2>人数${member ? "<small>リーダーが選ぶ</small>" : ""}</h2>
+        <div class="ninzu">
+          <div class="fuda ${member ? "" : "erabi"}">1</div><div class="fuda ${member ? "erabi" : ""}">2</div><div class="fuda">3</div><div class="fuda">4</div>
+        </div>
+        <h2>メンバー<small>${member ? "2 / 2" : "1 / 1"}</small></h2>
+        <div class="waku">
+          ${member
+            ? `<div class="fuda"><div class="kao"></div><div><div class="na">Player1 <span class="shirushi">★</span></div><div class="sub">刃</div></div><div class="migi shirushi">準備よし</div></div>
+               <div class="fuda erabi"><div class="kao"></div><div><div class="na">yhei_hei</div><div class="sub">酉花</div></div><div class="migi shirushi">準備よし</div></div>`
+            : `<div class="fuda erabi"><div class="kao"></div><div><div class="na">yhei_hei <span class="shirushi">★</span></div><div class="sub">刃</div></div><div class="migi shirushi">準備よし</div></div>
+               <div class="fuda toji">人数を増やすと募集</div>`}
+        </div>
+        <div class="shita">
+          <div class="riyu ${member ? "yowai" : "aka"}">${member ? "リーダーの出撃を待つ" : "1人の出撃は、倒れたら敗北"}</div>
+          <div class="shutsugeki ${member ? "kurai" : ""}">出撃${member ? "" : '<span class="key" style="width:26px;height:26px;line-height:24px;font-size:14px">Y</span>'}</div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function sp(tab) {
+  stage.className = "sp";
+  stage.style.cssText = `width:${w}px;height:${h}px`;
+  const hidari = tab === "senjo" ? `
+        <h2>ストーリー</h2>
+        <div class="clan"><div class="fuda erabi">伊賀</div><div class="fuda kurai">甲賀<span>未開放</span></div><div class="fuda kurai">風魔<span>未開放</span></div><div class="fuda kurai">雑賀<span>未開放</span></div></div>
+        <h2>ステージ<small>横に送る ›</small></h2>
+        <div class="stage-gyo">
+          <div class="fuda erabi"><div class="mei">一　風魔襲来</div><div class="jotai shirushi">選択中</div></div>
+          <div class="fuda kurai"><div class="mei">二　？？？</div><div class="jotai">未開放</div></div>
+          <div class="fuda kurai"><div class="mei">三　？？？</div><div class="jotai">未開放</div></div>
+        </div>` : `
+        <h2>キャラクター</h2>
+        <div class="chara">
+          ${CHARA.map((c, i) => `<div class="fuda ${i === 0 ? "erabi" : ""}"><div class="kao"></div><div class="mei">${c[0]}</div><div class="buki">${c[1]}</div><div class="jotai shirushi">${i === 0 ? "選択中" : ""}</div></div>`).join("")}
+        </div>
+        <div class="fuda tokugi">特技<b>刃の特技ツリーを開く ›</b></div>`;
+  stage.innerHTML = `
+  <div class="gamen">
+    <div class="atama">
+      <h1>出撃の準備</h1>
+      <div class="tab">
+        <div class="${tab === "senjo" ? "ima" : ""}">戦場<i>✓</i></div>
+        <div class="${tab === "chara" ? "ima" : ""}">キャラ<i>✓</i></div>
+        <div>秘計<i class="mada">0/3</i></div>
+      </div>
+      <div class="batsu">×</div>
+    </div>
+    <div class="naka">
+      <div class="hidari">${hidari}${tab === "chara" ? "" : ""}</div>
+      <div class="migi-retsu">
+        <h2 style="margin:0">人数</h2>
+        <div class="ninzu"><div class="fuda erabi">1</div><div class="fuda">2</div><div class="fuda">3</div><div class="fuda">4</div></div>
+        <div class="waku" style="margin-top:3px">
+          <div class="fuda erabi">yhei_hei <span class="shirushi">★</span><span class="migi yowai">刃</span></div>
+        </div>
+        <div class="riyu aka">1人の出撃は、倒れたら敗北</div>
+        <div class="shutsugeki">出撃</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+if (v === "pc") pc(false);
+else if (v === "pc-member") pc(true);
+else if (v === "sp") sp("chara");
+else sp("senjo");
+</script>
+</body>
+</html>
