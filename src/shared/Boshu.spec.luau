@@ -187,3 +187,44 @@ test("退室した人と、無くなったエリアの入り直し待ちは消�
 	expect(Boshu.machiChu(machi, { AREAS[1] }, 2, 20, 0)).toBe(false)
 	expect(machi[2]).toBe(nil)
 end)
+
+test("満員は在籍の人数が上限に届いたとき。人数そろいの検査の旗は見ない", function()
+	expect(Boshu.manin(1, 1)).toBe(true)
+	expect(Boshu.manin(1, 2)).toBe(false)
+	expect(Boshu.manin(2, 2)).toBe(true)
+	expect(Boshu.manin(3, 4)).toBe(false)
+	expect(Boshu.manin(4, 4)).toBe(true)
+end)
+
+test("案内を出すのは定員で断られたときだけ。値は断った組の上限", function()
+	expect(Boshu.annaiJogen("Manin", 1)).toBe(1)
+	expect(Boshu.annaiJogen("Manin", 4)).toBe(4)
+	for _, riyu in { "Shutsugekichu", "Shozokuzumi", "KumiNashi", "BoshuMuko", "JogenFusei" } do
+		expect(Boshu.annaiJogen(riyu, 1)).toBe(nil)
+	end
+	expect(Boshu.annaiJogen(nil, 1)).toBe(nil)
+	expect(Boshu.annaiJogen("Manin", nil)).toBe(nil)
+end)
+
+test("上限が最大より小さい組だけ、リーダーが人数を増やせると添える", function()
+	local saidai = Config.Party.MaxMembers
+	for jogen = 1, saidai - 1 do
+		local annai, soe = Boshu.annaiText(jogen, saidai)
+		expect(annai).toBe("満員です")
+		expect(soe).toBe("リーダーが人数を増やせます")
+		expect(Boshu.fuyaseru(jogen, saidai)).toBe(true)
+	end
+	local annai, soe = Boshu.annaiText(saidai, saidai)
+	expect(annai).toBe("満員です")
+	expect(soe).toBe(nil)
+	expect(Boshu.fuyaseru(saidai, saidai)).toBe(false)
+end)
+
+test("案内は、出したエリアの余白の外へ出るまで残す", function()
+	local yohaku = Config.Boshu.DeruYohaku
+	expect(Boshu.annaiNokoru(AREAS, "A", 0, 0)).toBe(true)
+	expect(Boshu.annaiNokoru(AREAS, "A", AREAS[1].hx + yohaku, 0)).toBe(true)
+	expect(Boshu.annaiNokoru(AREAS, "A", AREAS[1].hx + yohaku + 0.1, 0)).toBe(false)
+	expect(Boshu.annaiNokoru(AREAS, nil, 0, 0)).toBe(false)
+	expect(Boshu.annaiNokoru(AREAS, "Nai", 0, 0)).toBe(false)
+end)

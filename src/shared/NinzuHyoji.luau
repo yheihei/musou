@@ -5,10 +5,11 @@
 -- - 設定人数（リーダーが選ぶ組の上限）・現在の人数（在籍）・準備できた人数を、別の数として出す（kazuOf）
 -- - 人数の欄には、設定できる最大の人数ぶんの枠を並べる（wakuOf）。在籍の人が入った枠、空いている枠、閉じた枠で、
 --   設定人数を増やすと閉じた枠が空きになって人が入れることを、配置で見せる
--- - 在籍の人数が設定人数と同じ組は満員（maninOf）。募集エリアの札は、満員の間だけ色と印を変える
+-- - 在籍の人数が設定人数と同じ組は満員（maninOf。人数の欄の Attribute）。募集エリアの札の満員は検査の旗と別で、
+--   Boshu.manin が決める（#191 の PM判断 2026-11-13）
 -- - 設定人数に足りない間は、ソロの初回死亡敗北の説明（Shohai.SOLO_SHIBO_SETSUMEI）を出さず、あと何人を待っているかを出す（annaiOf）。
 --   設定人数 1 の組と、そろった後に 1 人で出撃する組（ほかの人が待機中）は、ソロの説明のまま
--- Roblox の API は使わない。画面は src/client/Selection の NinzuSection と ShutsugekiBar、札は src/server/Services/BoshuService
+-- Roblox の API は使わない。画面は src/client/Selection の NinzuSection と ShutsugekiBar、札の印の文（MANIN）は src/server/Services/BoshuService
 
 local NinzuHyoji = {}
 
@@ -75,7 +76,7 @@ function NinzuHyoji.wakuOf(jogen: number, members: { Member }, saidai: number): 
 	return waku
 end
 
--- 満員（これ以上は人が入れない）として見せるか。検査が無効な間はいつも false（札は今までのまま）
+-- 人数の欄で、満員（これ以上は人が入れない）として見せるか。検査が無効な間はいつも false
 function NinzuHyoji.maninOf(soroi: boolean, ninzu: number, jogen: number): boolean
 	return soroi and ninzu >= jogen
 end

@@ -7,10 +7,16 @@
 --   当たり判定は無く、真下に地面がある所にだけ置く）
 -- - 組のいないエリアに入った人は、組を作ってリーダーになる（上限は KiteiJogen）。組のいるエリアに入った人は、その組に入る。
 --   満員などで入れなければ、入らないまま（エリアの中にいる間、間隔ごとに試す）
--- - エリアの上の札に、組の人数と上限を出す（組がいなければ出さない）。設定人数がそろうまで出撃できない検査
---   （PartyService.isSoroi）が有効な間だけ、満員の組（在籍の人数が設定人数と同じ。NinzuHyoji.maninOf）の札は、数を赤くして
---   上に「満員」を出す（#191 の PM判断 2026-11-12。設定人数を増やすまで人が入れないことを見た目で知らせる）。
+-- - エリアの上の札に、組の人数と上限を出す（組がいなければ出さない）。満員の組（在籍の人数が上限と同じで、これ以上は
+--   人が入れない。Boshu.manin）の札は、数を赤くして上に「満員」を出す。人数そろいの検査（PartyService.isSoroi）の旗は
+--   見ない（#191 の PM判断 2026-11-13。検査が無効でも、上限まで埋まった組には入れないので）。
 --   確認用に、札（Fuda）の Attribute の Manin と DumpBoshu の manin（どちらも満員の間だけ true）で読める
+-- - 組に入ろうとして定員で断られた人（PartyDaicho の Manin）には、本人の Player の Attribute（Boshu.ANNAI_ATTRIBUTE）に
+--   断った組の上限を書く（#191 の PM判断 2026-11-13。画面は BoshuAnnaiController）。出撃した後の組などほかの理由では書かない。
+--   エリアの中にいる間は間隔ごとに入り直しを試すが、Attribute は値が変わったときしか書かないので、知らせは増えない。
+--   消すのは、組に入れたとき、エリアの余白の外へ出たとき、別のエリアで断られなかったとき、断った組が消えたか空きが
+--   できたとき、退出の入り直し待ちの間、キャラクターがいない間、募集が無効になったとき。上限が変われば値も変わる。
+--   確認用に、DumpBoshu の annai（人ごとの、案内を出したエリア area と上限 jogen）で読める
 -- - 募集が無効になったら、仮のエリアを片付ける。組は PartyService が解く
 -- - ここで組から抜けさせるのは、ここで組に入れた人だけ（窓口で入れた人は動かさない）
 -- - 退出（BoshuService.taishutsu。出撃前の画面を閉じる操作の受け口。#185 の PM判断 2026-11-12）は、組から抜けさせて
@@ -28,6 +34,7 @@ local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local NinzuHyoji = require(ReplicatedStorage.Shared.NinzuHyoji)
+local PartyDaicho = require(ReplicatedStorage.Shared.PartyDaicho)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local KukakuService = require(script.Parent.KukakuService)
 local PartyService = require(script.Parent.PartyService)
@@ -64,6 +71,8 @@ local areaKumi: { [string]: number } = {}
 local ima: { [number]: string } = {}
 -- 退出した人の入り直し待ち（UserId から、退出したときのエリア）
 local machi = Boshu.newMachi()
+-- 定員で断られて、満員の案内を出している人（UserId から、断ったエリアと組の上限）
+local annai: { [number]: { area: string, jogen: number } } = {}
 local nokori = 0
 
 local function areasOf(): { Boshu.Area }
@@ -189,6 +198,28 @@ local function okuKari(): { Oki }
 	return result
 end
 
+-- 満員の案内を出す（areaId と jogen）か、消す（どちらも nil）。値が変わったときだけ Attribute を書く
+local function setAnnai(player: Player, areaId: string?, jogen: number?)
+	local mae = annai[player.UserId]
+	if areaId and jogen then
+		if mae and mae.area == areaId and mae.jogen == jogen then
+			return
+		end
+		annai[player.UserId] = { area = areaId, jogen = jogen }
+		player:SetAttribute(Boshu.ANNAI_ATTRIBUTE, jogen)
+	elseif mae then
+		annai[player.UserId] = nil
+		player:SetAttribute(Boshu.ANNAI_ATTRIBUTE, nil)
+	end
+end
+
+local function kesuAnnai()
+	for _, player in Players:GetPlayers() do
+		setAnnai(player, nil, nil)
+	end
+	table.clear(annai)
+end
+
 local function katazukeru()
 	local folder = workspace:FindFirstChild(KARI)
 	if folder then
@@ -205,6 +236,7 @@ local function katazukeru()
 	table.clear(areaKumi)
 	table.clear(ima)
 	table.clear(machi)
+	kesuAnnai()
 end
 
 local function oku()
@@ -227,18 +259,44 @@ local function kumiOfArea(areaId: string, kumiById: { [number]: boolean }): numb
 	return kumiId
 end
 
-local function hairu(player: Player, areaId: string, kumiById: { [number]: boolean }): boolean
+local function kumiNo(kumiId: number): PartyDaicho.Kumi?
+	for _, kumi in PartyService.kumiList() do
+		if kumi.id == kumiId then
+			return kumi
+		end
+	end
+	return nil
+end
+
+-- エリアの組に入る（組がいなければ作る）。入れたら nil、入れなければ理由と、そのとき（今ある組に断られたとき）の組の上限
+local function hairu(player: Player, areaId: string, kumiById: { [number]: boolean }): (string?, number?)
 	local kumiId = kumiOfArea(areaId, kumiById)
 	if kumiId then
-		return PartyService.sankaKumi(player, kumiId) == nil
+		local riyu = PartyService.sankaKumi(player, kumiId)
+		if not riyu then
+			return nil, nil
+		end
+		local kumi = kumiNo(kumiId)
+		return riyu, if kumi then kumi.jogen else nil
 	end
-	local made = PartyService.tsukuruKumi(player, Boshu.kiteiJogen(PartyService.isSoroi()))
+	local made, riyu = PartyService.tsukuruKumi(player, Boshu.kiteiJogen(PartyService.isSoroi()))
 	if not made then
-		return false
+		return riyu or "Tsukurenai", nil
 	end
 	areaKumi[areaId] = made
 	kumiById[made] = true
-	return true
+	return nil, nil
+end
+
+-- 案内を出したエリアの組に、今も定員で入れないなら、その上限（境界のすぐ外で入り直しを試さない間に、案内を残すかを決める。
+-- 判定の順は PartyDaicho.sanka と同じ）
+local function maninNoMama(player: Player, areaId: string): number?
+	local kumiId = areaKumi[areaId]
+	local kumi = if kumiId then kumiNo(kumiId) else nil
+	if not kumi or PartyService.kumiOf(player) or kumi.party.phase ~= "Lobby" or not PartyDaicho.isFull(kumi) then
+		return nil
+	end
+	return kumi.jogen
 end
 
 -- 札を満員の見た目にするか、今までの見た目に戻すか。満員の間は数を赤くして下へ寄せ、上に印を出す
@@ -261,6 +319,7 @@ local function step()
 		if dedokoro then
 			katazukeru()
 		end
+		kesuAnnai()
 		return
 	end
 	if not dedokoro then
@@ -274,6 +333,9 @@ local function step()
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
+		-- この回に出す満員の案内（出さなければ nil のまま。下で消える）
+		local annaiArea: string? = nil
+		local annaiJogen: number? = nil
 		-- 退出した人は、退出したときのエリアの余白の外へ出るまで、どのエリアにも入れない
 		if
 			root
@@ -292,11 +354,24 @@ local function step()
 					PartyService.nukeruKumi(player)
 					ima[player.UserId] = nil
 				end
-				if tsugi and hairu(player, tsugi, kumiById) then
-					ima[player.UserId] = tsugi
+				if tsugi then
+					local riyu, jogen = hairu(player, tsugi, kumiById)
+					if not riyu then
+						ima[player.UserId] = tsugi
+					else
+						annaiJogen = Boshu.annaiJogen(riyu, jogen)
+						annaiArea = if annaiJogen then tsugi else nil
+					end
 				end
 			end
+			-- 断られたエリアの境界のすぐ外にいる間は、その組に今も定員で入れないなら案内を残す
+			local maeAnnai = annai[player.UserId]
+			if not tsugi and maeAnnai and Boshu.annaiNokoru(areas, maeAnnai.area, root.Position.X, root.Position.Z) then
+				annaiJogen = maninNoMama(player, maeAnnai.area)
+				annaiArea = if annaiJogen then maeAnnai.area else nil
+			end
 		end
+		setAnnai(player, annaiArea, annaiJogen)
 	end
 	-- 札
 	local jogenById: { [number]: { ninzu: number, jogen: number } } = {}
@@ -310,7 +385,7 @@ local function step()
 			areaKumi[entry.area.id] = nil
 		end
 		entry.fuda.Text = if found then Boshu.fuda(found.ninzu, found.jogen) else ""
-		paintManin(entry.fuda, found ~= nil and NinzuHyoji.maninOf(PartyService.isSoroi(), found.ninzu, found.jogen))
+		paintManin(entry.fuda, found ~= nil and Boshu.manin(found.ninzu, found.jogen))
 	end
 end
 
@@ -333,7 +408,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpBoshu",
 		"",
-		"募集エリアの様子を JSON で返す。boshu は募集を使っているか、dedokoro はエリアの出どころ（Mejirushi はプレースの目印、Kari は仮）、area はエリアごとの ID・中心 x z・辺の半分 hx hz・いる組 kumi・札の文 fuda・満員の見た目か manin（満員の間だけ true）、ima はここで組に入れた人の今いるエリア、machi は退出して入り直し待ちの人の、外へ出るまで待つエリア",
+		"募集エリアの様子を JSON で返す。boshu は募集を使っているか、dedokoro はエリアの出どころ（Mejirushi はプレースの目印、Kari は仮）、area はエリアごとの ID・中心 x z・辺の半分 hx hz・いる組 kumi・札の文 fuda・満員の見た目か manin（満員の間だけ true。人数そろいの検査の旗は見ない）、ima はここで組に入れた人の今いるエリア、machi は退出して入り直し待ちの人の、外へ出るまで待つエリア、annai は定員で断られて満員の案内を出している人の、断ったエリア area と組の上限 jogen（Player の Attribute の BoshuManin と同じ数）",
 		function()
 			local areaDump = {}
 			for _, entry in oki do
@@ -356,12 +431,17 @@ local function registerDebugCommands()
 			for _, player in Players:GetPlayers() do
 				machiDump[player.Name] = machi[player.UserId]
 			end
+			local annaiDump = {}
+			for _, player in Players:GetPlayers() do
+				annaiDump[player.Name] = annai[player.UserId]
+			end
 			return HttpService:JSONEncode({
 				boshu = PartyService.isBoshu(),
 				dedokoro = dedokoro,
 				area = areaDump,
 				ima = imaDump,
 				machi = machiDump,
+				annai = annaiDump,
 			})
 		end
 	)
@@ -433,6 +513,7 @@ function BoshuService.start()
 	(taishutsuRemote :: RemoteEvent).OnServerEvent:Connect(onTaishutsuKumi)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		ima[player.UserId] = nil
+		annai[player.UserId] = nil
 		Boshu.machiKesu(machi, player.UserId)
 	end)
 	RunService.Heartbeat:Connect(function(dt: number)

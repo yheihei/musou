@@ -8,6 +8,10 @@
 -- 出撃前の画面を閉じて組から退出した人（#185 の PM判断 2026-11-12）は、まだ四角の中に立っているので、入り直し待ちにする。
 -- 退出したときのエリアの余白の外へ一度出るまで、どのエリアの組にも入れない。
 -- 設定人数（組の上限）がそろうまで出撃できない検査（SoroiYukou。既定は無効）の計算もここに置く。
+-- 満員（在籍の人数が上限と同じで、これ以上は人が入れない）の札と、入ろうとして定員で断られた本人への案内（#191 の PM判断
+-- 2026-11-13）もここに置く。どちらも人数そろいの検査（SoroiYukou）とは別で、検査が無効でも出す。
+-- 案内は、サーバーが本人の Player の Attribute（ANNAI_ATTRIBUTE）に、断った組の上限を書く（断られている間だけ。状態なので、
+-- エリアの中での入り直しのたびに知らせは増えない）。画面は src/client/Controllers/BoshuAnnaiController
 -- Roblox の API は使わない。組へつなぐのは src/server/Services/BoshuService
 
 local Config = require("./Config")
@@ -25,6 +29,12 @@ export type Area = {
 export type Machi = { [number]: string }
 
 local Boshu = {}
+
+-- 定員で断られた本人の Player の Attribute の名前。値は断った組の上限（数）。断られていなければ無い
+Boshu.ANNAI_ATTRIBUTE = "BoshuManin"
+-- 定員で断られた本人への案内と、リーダーが上限を増やせる組のときだけ添える文
+Boshu.ANNAI = "満員です"
+Boshu.ANNAI_FUYASERU = "リーダーが人数を増やせます"
 
 -- 募集の旗の既定。本番のサーバーと Studio のテストで別に持つ（Config.Boshu の Yukou と YukouStudio）
 function Boshu.hata(isStudio: boolean): boolean
@@ -79,6 +89,34 @@ end
 -- （設定人数 1 なら 1 人で出撃できる。各自の準備は SelectionRules.checkShutsugeki が別に見る）
 function Boshu.ninzuSorou(soroi: boolean, ninzu: number, jogen: number): boolean
 	return not soroi or ninzu == jogen
+end
+
+-- 組が満員か（これ以上は人が入れない）。PartyDaicho.isFull と同じ式で、人数そろいの検査の旗は見ない
+function Boshu.manin(ninzu: number, jogen: number): boolean
+	return ninzu >= jogen
+end
+
+-- 組に入れなかった理由（PartyDaicho.Riyu など）から、本人に満員の案内を出すなら、断った組の上限を返す。
+-- 定員で断られたとき（Manin）だけ。ほかの理由（出撃した後の組、もう組にいる、組が無い、募集が無効）は案内を出さない
+function Boshu.annaiJogen(riyu: string?, jogen: number?): number?
+	return if riyu == "Manin" then jogen else nil
+end
+
+-- リーダーが上限を増やせば入れる組か。saidai は設定できる最大の人数（Config.Party.MaxMembers）
+function Boshu.fuyaseru(jogen: number, saidai: number): boolean
+	return jogen < saidai
+end
+
+-- 定員で断られた本人への案内の文。2 つ目は添える文（上限が最大なら nil）
+function Boshu.annaiText(jogen: number, saidai: number): (string, string?)
+	return Boshu.ANNAI, if Boshu.fuyaseru(jogen, saidai) then Boshu.ANNAI_FUYASERU else nil
+end
+
+-- 案内を出したエリア（annai）の境界のすぐ外にいる間、案内を残すか。断られた人は組に入っていないので、入り直しは
+-- 境界の中でしか試さない。境界の上を歩くと案内が出たり消えたりするので、消すのは余白（DeruYohaku）の外へ出てから
+function Boshu.annaiNokoru(areas: { Area }, annai: string?, x: number, z: number): boolean
+	local area = if annai then Boshu.get(areas, annai) else nil
+	return area ~= nil and Boshu.naka(area, x, z, Config.Boshu.DeruYohaku)
 end
 
 function Boshu.newMachi(): Machi
