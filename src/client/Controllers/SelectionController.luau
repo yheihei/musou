@@ -254,7 +254,8 @@ local function applyLayout(gui: Gui, small: boolean)
 		gui.panel.Position = UDim2.fromOffset(rect.x, rect.y)
 		gui.panel.Size = UDim2.fromOffset(rect.width, rect.height)
 		gui.hiraku.AnchorPoint = Vector2.new(1, 0)
-		gui.hiraku.Position = UDim2.fromOffset(rect.x + rect.width, rect.y)
+		-- × と同じ場所に置かない（続けて押した2回目で開き直さないように、見出しの下へ下げる）
+		gui.hiraku.Position = UDim2.fromOffset(rect.x + rect.width, rect.y + header + IRIGUCHI_GAP)
 		-- 拒否の理由は見出しに重ねる。長い文は折り返して下へ伸びる
 		gui.message.AnchorPoint = Vector2.zero
 		gui.message.Position = UDim2.fromOffset(12, 0)
@@ -274,6 +275,8 @@ local function applyLayout(gui: Gui, small: boolean)
 				top = math.max(MARGIN, place.rect.y + place.rect.height + IRIGUCHI_GAP)
 			end
 		end
+		-- × と同じ場所に置かない（続けて押した2回目で開き直さないように、見出しの下へ下げる）
+		top = math.max(top, MARGIN + header + IRIGUCHI_GAP)
 		gui.hiraku.AnchorPoint = Vector2.new(1, 0)
 		gui.hiraku.Position = UDim2.new(1, -MARGIN, 0, top)
 		gui.message.AnchorPoint = Vector2.new(0, 1)
@@ -502,6 +505,8 @@ function SelectionController.start()
 
 	-- 本人が閉じたかの覚えと、画面を出し直す関数（後で決める）
 	local hiraki = SentakuHiraki.new()
+	-- 閉じた時刻。直後の入口の操作は受けない（× を続けて押した分で開き直さない）
+	local tojitaAt = 0
 	local refreshNow: () -> () = function() end
 
 	-- 閉じる（× と最上位の戻る）。募集の組にいる間は退出で、サーバーが本人だけを抜けさせ、空の PartyState が届いて
@@ -515,6 +520,7 @@ function SelectionController.start()
 		if SentakuHiraki.tojiru(hiraki, kumiChu()) == "Taishutsu" then
 			context.send("TaishutsuKumi")
 		else
+			tojitaAt = os.clock()
 			refreshNow()
 		end
 	end
@@ -524,7 +530,7 @@ function SelectionController.start()
 
 	-- 閉じた画面を、入口から開き直す
 	local function hiraku(naniDe: string)
-		if not gui.iriguchi.Enabled then
+		if not gui.iriguchi.Enabled or os.clock() - tojitaAt < Ui.MENU_SWITCH_GUARD then
 			return
 		end
 		InputLog.note(`出撃の準備を開く（{naniDe}）`)
