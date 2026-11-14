@@ -263,7 +263,10 @@ test(
 )
 
 -- 本物の PlayerStore を作り物の通常の保存先で動かし、読み込み・保存 2 回・削除までの呼び出しの数と値を返す。
--- koshou が true なら、同じサーバーの中で試験専用の包みに故障を掛け続け、合間に読み書きする
+-- koshou が true なら、同じテストの中で試験専用の包みに故障を掛け続け、合間に読み書きする。
+-- 包みの下は別の作り物の保存先（newSekai）で、PlayerStore の保存先（DataStoreWorld）と DataStoreService を共有しない。
+-- ここで見張れるのは、境界のモジュールに共有の状態が無く、包みの故障が通常の経路の数と値を変えないことまで。
+-- 包みを PlayerStore につないだ経路（縫い目）は未実装で、ここでは見ていない
 local function tsujoWoUgokasu(koshou: boolean)
 	local world = DataStoreWorld.newWorld(oboeta(5), { studio = true })
 	local PlayerStore = world.loadPlayerStore()
