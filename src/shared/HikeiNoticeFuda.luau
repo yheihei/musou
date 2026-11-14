@@ -138,14 +138,14 @@ export type Senyu = {
 
 export type Kekka = {
 	namae: Koho,
-	-- 元の決まりで置けている（比べる必要が無い。mae と ato は同じ）
+	-- 元の決まりで置けている（比べる必要が無い。mae と ato は同じ。固定札に重なって出る知らせは入れない）
 	fuyo: boolean,
 	-- 成立するか（GUI と戦闘の視界の両方）、GUI だけの結果、戦闘の視界の結果（重ならなければ "Nashi"、重なった障害物の名前を
 	-- , でつなぐ、取れていなければ "Fumei"、GUI で成立せず見ていなければ "-"）
 	hairu: boolean,
 	guiHairu: boolean,
 	shikai: string,
-	-- 成立しない理由。固定札が無い FudaNashi、保持の理由が固定札でない FudaMukankei、固定札を置き直せない FudaOkenai、
+	-- 成立しない理由。元の決まりで出る知らせが固定札に重なっている MotoKasanari、固定札が無い FudaNashi、保持の理由が固定札でない FudaMukankei、固定札を置き直せない FudaOkenai、
 	-- 固定札が動かない Ugokanai、置き直すと固定札の形が変わる Katachi、詳細の 2 段が変わる Shosai、知らせが保持のまま Shirase:理由（haichiOf の riyu）、見出しが 1 行で入らない
 	-- Midashi、行数の上限を超える Gyo、掛かる部品 Fuda:名前・Shirase:名前、戦闘の視界 Shikai:名前・ShikaiFumei
 	kakaru: { string },
@@ -462,6 +462,24 @@ local function hikakuIkkai(input: Input, koho: Koho): Kekka
 		),
 	}
 	if kekka.fuyo then
+		-- 元の決まりは、元の場所の知らせを固定札と比べない（並びのほかの枠の下へ下がった知らせは、保持にならずに固定札へ
+		-- 重なることがある）。重なっていれば「置けている」にしない（MotoKasanari。候補は試さない: 保持になる知らせだけが対象）
+		local shirase = kekka.mae.shirase
+		if shirase and maeFuda and TouchLayout.overlaps(shirase, maeFuda, 0) then
+			kekka.fuyo = false
+			tasu("MotoKasanari")
+			kekka.kasanariShirase = { "KoteiFuda" }
+			-- 不足は、重なっている幅と高さ（空きは、知らせの大きさから重なりを引いた値）
+			local kasanariHaba = math.min(shirase.x + shirase.width, maeFuda.x + maeFuda.width)
+				- math.max(shirase.x, maeFuda.x)
+			local kasanariTakasa = math.min(shirase.y + shirase.height, maeFuda.y + maeFuda.height)
+				- math.max(shirase.y, maeFuda.y)
+			kekka.fusokuNani = "Shirase"
+			kekka.iruHaba, kekka.iruTakasa = shirase.width, shirase.height
+			kekka.fusokuHaba, kekka.fusokuTakasa = kasanariHaba, kasanariTakasa
+			kekka.akiHaba, kekka.akiTakasa = shirase.width - kasanariHaba, shirase.height - kasanariTakasa
+			return kekka
+		end
 		kekka.hairu, kekka.guiHairu = true, true
 		return kekka
 	end

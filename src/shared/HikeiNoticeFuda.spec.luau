@@ -193,16 +193,34 @@ test(
 )
 
 test(
-	"Irekae: 並びにほかの枠（撃破の札の枠など）が出ていれば、固定札はその枠を避ける",
+	"並びにほかの枠（撃破の札の枠など）が出ていて知らせが 1 段下がると、元の決まりは保持にせず固定札へ重ねて出す。置けている扱いにしない（MotoKasanari）",
 	function()
 		local input = shippai(480, 410)
 		input.shikai = {}
 		input.ue = { 56 }
-		local k = HikeiNoticeFuda.hikakuOf(input, "Irekae")
-		-- ほかの枠の下では、元の決まりで置ける（比べる必要が無い）
-		expect(k.fuyo).toBe(true)
-		expect(k.hairu).toBe(true)
-		expect(k.mae.fuda == k.ato.fuda).toBe(true)
+		for _, koho in HikeiNoticeFuda.KOHO do
+			local k = HikeiNoticeFuda.hikakuOf(input, koho)
+			-- 知らせ（205.7,89.1 から 173.1x60）は、固定札（197.1,94.3 から 171.4x42.9）に重なって出る
+			expect(k.maeBasho).toBe("Shiboru")
+			expect(haniChikai(k.mae.shirase, 205.7, 89.1, 173.1, 60)).toBe(true)
+			expect(TouchLayout.overlaps(k.mae.shirase :: Rect, k.mae.fuda :: Rect, 0)).toBe(true)
+			expect(k.fuyo).toBe(false)
+			expect(k.hairu).toBe(false)
+			expect(table.concat(k.kakaru, ",")).toBe("MotoKasanari")
+			expect(table.concat(k.kasanariShirase, ",")).toBe("KoteiFuda")
+			expect(k.fusokuNani).toBe("Shirase")
+			-- 重なっている高さ（固定札の 94.3〜137.1 がぜんぶ知らせの中）と幅（205.7〜368.6）
+			expect(chikai(k.fusokuTakasa, 42.9)).toBe(true)
+			expect(chikai(k.fusokuHaba, 162.9)).toBe(true)
+			-- 固定札は動かさない
+			expect(k.mae.fuda == k.ato.fuda).toBe(true)
+		end
+		-- 1 行に入る文（近くに対象がありません）でも、1 段下がれば重なる
+		local mijikai = shippai(480, 410, "NoTarget")
+		mijikai.ue = { 56 }
+		expect(table.concat(HikeiNoticeFuda.hikakuOf(mijikai, "FudaYoke").kakaru, ",")).toBe("MotoKasanari")
+		-- 上に枠が無ければ重ならない
+		expect(HikeiNoticeFuda.hikakuOf(shippai(480, 410, "NoTarget"), "FudaYoke").fuyo).toBe(true)
 	end
 )
 
