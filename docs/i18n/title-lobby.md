@@ -100,12 +100,15 @@
 | `Ido.Midashi.Kikan` | 覆いの見出し | ロビーへ帰還中 | Returning to the lobby | なし | `src/shared/IdoHyoji.luau:357` | 訳案 | 仮訳 |
 | `Ido.Jotai.Oshita` | 覆いの状態 | 受付を待っています | Waiting for the server | なし | `src/shared/IdoHyoji.luau:361` | 訳案 | 仮訳、押した直後（サーバーの返事の前） |
 | `Ido.Jotai.Hozon` | 覆いの状態 | 記録を保存しています | Saving your progress | なし | `src/shared/IdoHyoji.luau:362` | 訳案 | 仮訳 |
+| `Ido.Jotai.Yomikomi` | 覆いの状態 | 記録を読み込んでいます | Loading your progress | なし | `src/shared/IdoHyoji.luau`（`JOTAI.Yomikomi`） | 訳案 | 仮訳、#190 の PM判断 2026-11-14 14:54 で足した、出撃を中止した後の本人だけの帰還で、送る前に本人の記録の読み込みを待つ間（保存の待ち `Ido.Jotai.Hozon` と分ける）、progress は `Ido.Jotai.Hozon` と同じ |
 | `Ido.Jotai.Setsuzoku` | 覆いの状態 | サーバーへ接続しています | Connecting to the server | なし | `src/shared/IdoHyoji.luau:363` | 訳案 | 仮訳、Roblox の移動画面に引き継ぐ絵にも出す |
 | `Ido.Jotai.Yarinaoshi` | 覆いの状態 | 接続をやり直しています | Retrying the connection | なし | `src/shared/IdoHyoji.luau:364` | 訳案 | 仮訳 |
 | `Ido.Jotai.JunbiShutsugeki` | 覆いの状態 | 戦場を準備しています | Preparing the battlefield | なし | `src/shared/IdoHyoji.luau:365` | 訳案 | 仮訳、着いた後 |
 | `Ido.Jotai.JunbiKikan` | 覆いの状態 | ロビーを準備しています | Preparing the lobby | なし | `src/shared/IdoHyoji.luau:366` | 訳案 | 仮訳、着いた後 |
 | `Ido.Riyu.Hozon` | 上の札（理由） | 記録を保存できなかったため、移動をやめました | Your progress couldn't be saved, so the move was canceled | なし | `src/shared/IdoHyoji.luau:380` | 訳案 | 仮訳 |
-| `Ido.Riyu.Yomikomi` | 上の札（理由）・出撃前の画面の中止の欄 | 記録を読み込めていないため、移動をやめました | Your progress hasn't loaded, so the move was canceled | なし | `src/shared/IdoHyoji.luau:451` | 訳案 | 仮訳、#190 の PM判断 2026-11-14（中止後は各自の帰還）で足した、着いた戦闘のサーバーが出撃を中止した後の本人だけの帰還で、本人の記録の読み込みが終わらないか読み込めなかったので移さなかったとき（今いる場所は `Ido.Basho.ImaLobby`）、progress と canceled は `Ido.Riyu.Hozon` と同じ、幅は見積もっていない |
+| `Ido.Riyu.Yomikomi` | 上の札（理由） | 記録を読み込めていないため、移動をやめました | Your progress hasn't loaded, so the move was canceled | なし | `src/shared/IdoHyoji.luau:451` | 訳案 | 仮訳、#190 の PM判断 2026-11-14（中止後は各自の帰還）で足した、着いた戦闘のサーバーが出撃を中止した後の本人だけの帰還で、本人の記録の読み込みが終わらないか読み込めなかったので移さなかったとき（今いる場所は `Ido.Basho.ImaLobby`）、progress と canceled は `Ido.Riyu.Hozon` と同じ、幅は見積もっていない、出撃前の画面の中止の帯には PM判断 2026-11-14 14:54 から `Ido.KobetsuRiyu.Yomikomi` を出す |
+| `Ido.KobetsuRiyu.Yomikomi` | 出撃前の画面の中止の帯（「公開ロビーへ戻る」の下） | 記録を読み込めるまで、公開ロビーへは戻れません。もう一度お試しください | You can't return to the public lobby until your progress loads. Please try again | なし | `src/shared/IdoHyoji.luau`（`KOBETSU_RIYU.Yomikomi`） | 訳案 | 仮訳、#190 の PM判断 2026-11-14 14:54 で足した、本人だけの帰還が記録の読み込みで止まったとき（`YomikomiShippai`・`YomikomiJikangire`）に帯へ常設する、記録を読み込めない間は帰れない制約を明示する、幅は見積もっていない |
+| `Ido.KobetsuRiyu.Setsuzoku` | 出撃前の画面の中止の帯（「公開ロビーへ戻る」の下） | サーバーへ接続できなかったため、公開ロビーへ戻れませんでした | Couldn't return to the public lobby because the server connection failed | なし | `src/shared/IdoHyoji.luau`（`KOBETSU_RIYU.Setsuzoku`） | 訳案 | 仮訳、同じ PM判断、本人だけの帰還が接続で止まったとき（`Teleport`・`InitFailed`・`IdoKigen`）、幅は見積もっていない |
 | `Ido.Riyu.Shutsugeki` | 上の札（理由） | 戦場へ移動できませんでした | Couldn't move to the battlefield | なし | `src/shared/IdoHyoji.luau:381` | 訳案 | 仮訳、`Reject.IdoShippai` の前半と同じ訳 |
 | `Ido.Riyu.Kikan` | 上の札（理由） | 公開ロビーへ帰還できませんでした | Couldn't return to the public lobby | なし | `src/shared/IdoHyoji.luau:382` | 訳案 | 仮訳 |
 | `Ido.Riyu.OutoNashi` | 上の札（理由） | サーバーから応答がありませんでした | No response from the server | なし | `src/shared/IdoHyoji.luau:383` | 訳案 | 仮訳 |
