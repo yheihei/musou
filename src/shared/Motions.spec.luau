@@ -257,6 +257,26 @@ test("キャラクターのモーションの ID を重なりなく並べ、0 �
 	end)
 end)
 
+test(
+	"骨の体は、どの武器種も防御・被弾・回避・起き上がりの ID を持ち、奥義も 4 本とも持つ（#121）",
+	function()
+		local bukishu = Motions.BoneBukishu :: { [string]: { [string]: any } }
+		for _, set in { "Shuriken", "Doku", "Katana", "Zanbato" } do
+			for _, action in { "Guard", "GuardHit", "GuardCounter", "KinkyuKaihi", "Flinch", "Down", "GetUp" } do
+				expect(bukishu[set][action] > 0).toBe(true)
+			end
+		end
+		for _, ougi in { "Katon", "PoisonShuriken", "MutoDori", "Kinton" } do
+			expect(Motions.BoneOugi[ougi] > 0).toBe(true)
+		end
+		-- 刀と斬馬刀は、防御と受けが別の本（石舟斎 1122・1123、金鬼 1222・1223）で、回避とひるみは同じ本を使う
+		expect(bukishu.Katana.Guard ~= bukishu.Zanbato.Guard).toBe(true)
+		expect(bukishu.Katana.GuardHit ~= bukishu.Zanbato.GuardHit).toBe(true)
+		expect(bukishu.Katana.KinkyuKaihi).toBe(bukishu.Zanbato.KinkyuKaihi)
+		expect(bukishu.Katana.Flinch).toBe(bukishu.Zanbato.Flinch)
+	end
+)
+
 test("被弾の反応は攻撃より上の優先度で重ね、ガードだけをくり返す", function()
 	for _, action in { "Flinch", "Down", "GetUp", "GuardHit" } do
 		expect(Motions.priorityOf(action)).toBe("Action2")
