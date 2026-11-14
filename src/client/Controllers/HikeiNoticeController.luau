@@ -43,13 +43,21 @@
 --   高さ TextFits いちばん近い操作ボタン:間」。会話の枠や知らせが消えても、次の結果まで残す）
 --   絞るのは、見出し（秘計の名前）が 1 行で入る幅を残せるときだけ（残らなければ「Hairanai Midashi」）。添える文は文の区切り
 --   （HikeiNotice.detailKugiriOf）で折り返す（#144 の PM判断 2026-11-14 の a）
--- - 絞っても入らない知らせ（Hairanai）は、並びに 1 件だけのとき、次の置き場所「体力の枠の上・左端」（TairyokuUe。同じ PM判断の
---   b。HikeiNoticeOrikaeshi.tairyokuUeOf）を確かめ、どの部品にも掛からず全文が入るときだけそこへ移す（別の枠 Betsu へ付け替える。
---   2 件目が出たら並びへ戻す）。移動スティックを出す範囲に掛かるので、今はどの画面でも置けず、今のまま出る（未配置）。List の
---   Attribute の SaigoOkiba に「TairyokuUe Oku|Shiken|Michi 幅x高さ（並びの単位） 見出しの行数/添える文の行数 @左上（実際の
---   ピクセル） kakaru=掛かる部品」と、置いたときは後ろに「| 実描画の左上 幅x高さ TextBounds の高さ TextFits」を書く（Oku は置いた、
---   Michi は未配置）。見た目を確かめるときだけ、List の Attribute の OkibaShiken を true にすると、掛かるのが移動スティックを出す
---   範囲だけなら置く（Shiken。確認用で、既定では使わない）
+-- - 絞っても入らない知らせ（Hairanai）は、並びに 1 件だけのとき、次の置き場所「上部の戦況の帯の下・会話の枠の上」（SenkyoShita。
+--   #144 の PM判断 2026-11-14 09:00。HikeiNoticeOrikaeshi.senkyoShitaOf）を確かめ、戦況・会話・ミニマップ・詳細・固定札・
+--   操作ボタン・移動スティックを出す範囲のどれにも掛からず、画面（安全な範囲）の中に元の文字の大きさで全文が入るときだけそこへ
+--   移す（別の枠 Betsu へ付け替える。2 件目が出たら並びへ戻す）。置けるのは、会話の枠が左上の秘計の枚の下へ回って間が空く画面
+--   （持ち込み 2〜3 枚の幅 560〜770 など。並びの枠は 4 件ぶんの高さで会話の枠に掛かるので、知らせは枠の下の操作ボタンの高さまで
+--   寄っている）。会話の枠が戦況の帯のすぐ下に出る画面は高さが足りず、今のまま出る（未配置。部品を隠す・ずらす、文字を縮める、
+--   文を省く、で合わせない）。List の Attribute の
+--   SaigoOkiba に「SenkyoShita Oku|Michi 幅x高さ（並びの単位） 見出しの行数/添える文の行数 @左上（実際のピクセル） kakaru=足りない
+--   向き（Takasa・Haba）と掛かる部品 obi=戦況の帯の下端から会話の枠の上端までの間 aki=空きの幅x高さ iru=要る幅x高さ
+--   +1=添える文が 1 行多いときに要る高さ:それでも置けるか（どれも実際のピクセル）」と、置いたときは後ろに「| 実描画の左上 幅x高さ
+--   TextBounds の高さ TextFits」を書く（Oku は置いた、Michi は未配置）
+-- - 前の候補「体力の枠の上・左端」（TairyokuUe。HikeiNoticeOrikaeshi.tairyokuUeOf）は、移動スティックを出す範囲に掛かるので
+--   採らない（入力を受けない表示でも、スティックや指で文字が隠れる。同じ PM判断）。見た目を確かめるときだけ、List の Attribute の
+--   OkibaShiken を true にすると、上の置き場所に置けない知らせをこちらで確かめ、掛かるのが移動スティックを出す範囲だけなら置く
+--   （SaigoOkiba は「TairyokuUe Oku|Shiken|Michi 幅x高さ 行数 @左上 kakaru=掛かる部品」。確認用で、既定では使わない）
 -- - 味方軍が拠点を制圧したら（ReplicatedStorage.Kyoten の拠点ごとの Attribute の Gun が味方軍に変わった。制圧の効果音を鳴らす
 --   BattleStatusController と同じ事実。新しい Remote は作らない）、同じ並びに「拠点制圧」の知らせを味方軍の色の帯と金の見出しで
 --   出す（#182 の PM判断 10/22 朝。資料の A の「拠点制圧 1.4 + 0.3 秒」を、画面の真ん中でなく今ある知らせの並びに移した）。
@@ -214,7 +222,7 @@ local MOKUHYO_COLOR = Color3.fromRGB(255, 226, 120)
 -- bun は添える文（折り返す前）、kugiri はその区切り
 type OrikaeshiWaku = { title: TextLabel, detail: TextLabel, bun: string, kugiri: { string }? }
 local orikaeshiOf: { [Frame]: OrikaeshiWaku } = {}
--- 次の置き場所（体力の枠の上・左端）へ移した知らせを入れる枠と、その倍率
+-- 次の置き場所（戦況の帯の下・会話の枠の上。確認用の経路では体力の枠の上・左端）へ移した知らせを入れる枠と、その倍率
 local betsu: Frame
 local betsuScale: UIScale
 local okibaToken = 0
@@ -312,7 +320,9 @@ local function betsuKaraModosu()
 	end
 end
 
--- 絞っても入らない知らせ1件を、次の置き場所「体力の枠の上・左端」へ置けるか確かめ、置けるなら移す。置いたか
+-- 絞っても入らない知らせ1件を、次の置き場所「上部の戦況の帯の下・会話の枠の上」へ置けるか確かめ、置けるなら移す。置いたか。
+-- hidari は今の並びの左端（実際のピクセル）。確認用の経路（List の Attribute の OkibaShiken が true）の間だけ、置けなければ
+-- 「体力の枠の上・左端」も確かめる
 local function applyOkiba(
 	panel: Frame,
 	labels: OrikaeshiWaku,
@@ -320,14 +330,19 @@ local function applyOkiba(
 	scale: number,
 	width: number,
 	botan: { HikeiNoticeOrikaeshi.Buhin },
-	hoka: { HikeiNoticeOrikaeshi.Buhin }
+	hoka: { HikeiNoticeOrikaeshi.Buhin },
+	hidari: number
 ): boolean
 	local yokeru = table.clone(hoka)
 	table.insert(yokeru, HikeiNoticeOrikaeshi.stickOf(placement))
-	local okiba = HikeiNoticeOrikaeshi.tairyokuUeOf({
-		status = HikeiNoticeOrikaeshi.statusOf(placement),
-		gamenHaba = placement.width * placement.scale,
-		gamenTakasa = placement.height * placement.scale,
+	local gamenHaba, gamenTakasa = placement.width * placement.scale, placement.height * placement.scale
+	local gap = HikeiNoticeOrikaeshi.gapOf(placement)
+	local okiba = HikeiNoticeOrikaeshi.senkyoShitaOf({
+		senkyo = HikeiNoticeOrikaeshi.senkyoOf(placement),
+		kaiwa = Ui.kaiwaWaku(),
+		gamenHaba = gamenHaba,
+		gamenTakasa = gamenTakasa,
+		x = hidari,
 		haba = width,
 		scale = scale,
 		title = labels.title.Text,
@@ -335,24 +350,62 @@ local function applyOkiba(
 		detailKugiri = labels.kugiri,
 		botan = botan,
 		hoka = yokeru,
-		gap = HikeiNoticeOrikaeshi.gapOf(placement),
+		gap = gap,
+		aida = Config.KaiwaWaku.Aida,
 		titleTakasa = titleTakasaOf,
 		detailTakasa = detailTakasaOf,
 	})
-	local shiken = list:GetAttribute("OkibaShiken") == true and #okiba.kakaru == 1 and okiba.kakaru[1] == "Stick"
-	local oku = okiba.hairu or shiken
+	local oku = okiba.hairu
 	local kekka = string.format(
-		"%s %s %dx%d %d/%d @%d,%d kakaru=%s",
+		"%s %s %dx%d %d/%d @%d,%d kakaru=%s obi=%.1f aki=%.1fx%.1f iru=%.1fx%.1f +1=%.1f:%s",
 		okiba.namae,
-		if okiba.hairu then "Oku" elseif shiken then "Shiken" else "Michi",
+		if oku then "Oku" else "Michi",
 		okiba.haba,
 		okiba.takasa,
 		okiba.titleGyo,
 		okiba.detailGyo,
 		okiba.x,
 		okiba.y,
-		table.concat(okiba.kakaru, ",")
+		table.concat(okiba.kakaru, ","),
+		okiba.obiTakasa or 0,
+		okiba.akiHaba or 0,
+		okiba.akiTakasa or 0,
+		okiba.iruHaba or 0,
+		okiba.iruTakasa or 0,
+		okiba.ooiTakasa or 0,
+		if okiba.ooiHairu then "Oku" else "Michi"
 	)
+	if not oku and list:GetAttribute("OkibaShiken") == true then
+		okiba = HikeiNoticeOrikaeshi.tairyokuUeOf({
+			status = HikeiNoticeOrikaeshi.statusOf(placement),
+			gamenHaba = gamenHaba,
+			gamenTakasa = gamenTakasa,
+			haba = width,
+			scale = scale,
+			title = labels.title.Text,
+			detail = labels.bun,
+			detailKugiri = labels.kugiri,
+			botan = botan,
+			hoka = yokeru,
+			gap = gap,
+			titleTakasa = titleTakasaOf,
+			detailTakasa = detailTakasaOf,
+		})
+		local shiken = #okiba.kakaru == 1 and okiba.kakaru[1] == "Stick"
+		oku = okiba.hairu or shiken
+		kekka = string.format(
+			"%s %s %dx%d %d/%d @%d,%d kakaru=%s",
+			okiba.namae,
+			if okiba.hairu then "Oku" elseif shiken then "Shiken" else "Michi",
+			okiba.haba,
+			okiba.takasa,
+			okiba.titleGyo,
+			okiba.detailGyo,
+			okiba.x,
+			okiba.y,
+			table.concat(okiba.kakaru, ",")
+		)
+	end
 	okibaToken += 1
 	local token = okibaToken
 	local mae = list:GetAttribute("SaigoOkiba")
@@ -454,7 +507,7 @@ local function applyOrikaeshi(dashita: boolean?)
 				and kekka.kakaru
 				and not kekka.hairu
 				and #narabi == 1
-				and applyOkiba(panel, labels, placement, scale, width, botan, hoka)
+				and applyOkiba(panel, labels, placement, scale, width, botan, hoka, position.X)
 			then
 				okuPanel = panel
 				if not kaita then

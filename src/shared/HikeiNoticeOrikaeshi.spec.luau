@@ -1,6 +1,7 @@
 --!strict
 local Config = require("./Config")
 local HikeiNoticeOrikaeshi = require("./HikeiNoticeOrikaeshi")
+local HudKankaku = require("./HudKankaku")
 local KaiwaWaku = require("./KaiwaWaku")
 local TouchLayout = require("./TouchLayout")
 local testkit = require("@testkit")
@@ -97,6 +98,18 @@ local function bamenOf(
 	return { layout = layout, kaiwa = kaiwa, x = x, y = y, botan = botan, hoka = hoka }
 end
 
+-- 実物の並びの範囲で寄せた場面。HikeiNoticeController の並びの枠（List）は、タッチの配置でも PC と同じ MAX_NOTICES（4）件ぶんの
+-- 高さ（(HEIGHT + 知らせどうしの間) × 4 × 並びの倍率）で、その範囲が会話の枠に掛かれば中身を枠の下へ寄せる（applyOshi）。
+-- bamenOf の範囲は TouchLayout の hikeiNotice（HikeiNoticeMax の 1 件ぶん）なので、会話の枠が左上の秘計の枚の下へ回った画面
+-- （枠の上端が 1 件目の下端より下）では、bamenOf は寄らず、実物は寄って操作ボタンの高さまで下がる
+local JITSU_KENSU = 4
+local function jitsuOf(b: Bamen): Bamen
+	local narabi = scaled(b.layout.hikeiNotice, b.layout.scale)
+	narabi.height = (HikeiNoticeOrikaeshi.HEIGHT + HudKankaku.Narabi) * JITSU_KENSU * b.layout.hikeiNoticeScale
+	local x, y = HikeiNoticeOrikaeshi.hidariueOf(narabi, b.kaiwa)
+	return { layout = b.layout, kaiwa = b.kaiwa, x = x, y = y, botan = b.botan, hoka = b.hoka }
+end
+
 local function kekkaOf(b: Bamen, title: string, detail: string, kugiri: { string }?): HikeiNoticeOrikaeshi.Kekka
 	return HikeiNoticeOrikaeshi.orikaeshiOf({
 		x = b.x,
@@ -142,6 +155,34 @@ local function okibaOf(
 		botan = botan,
 		hoka = hoka,
 		gap = HikeiNoticeOrikaeshi.gapOf(b.layout),
+		titleTakasa = titleTakasa,
+		detailTakasa = detailTakasa,
+	})
+end
+
+-- 次の置き場所「上部の戦況の帯の下・会話の枠の上」。操作ボタンは丸め、移動スティックを出す範囲も避ける
+local function senkyoShitaOf(b: Bamen, title: string, detail: string, kugiri: { string }?): HikeiNoticeOrikaeshi.Okiba
+	local hoka = table.clone(b.hoka)
+	table.insert(hoka, HikeiNoticeOrikaeshi.stickOf(b.layout))
+	local botan: { HikeiNoticeOrikaeshi.Buhin } = {}
+	for _, each in b.botan do
+		table.insert(botan, { name = each.name, rect = sotoOf(each.rect) })
+	end
+	return HikeiNoticeOrikaeshi.senkyoShitaOf({
+		senkyo = HikeiNoticeOrikaeshi.senkyoOf(b.layout),
+		kaiwa = b.kaiwa,
+		gamenHaba = b.layout.width * b.layout.scale,
+		gamenTakasa = b.layout.height * b.layout.scale,
+		x = b.x,
+		haba = b.layout.hikeiNoticeWidth,
+		scale = b.layout.hikeiNoticeScale,
+		title = title,
+		detail = detail,
+		detailKugiri = kugiri,
+		botan = botan,
+		hoka = hoka,
+		gap = HikeiNoticeOrikaeshi.gapOf(b.layout),
+		aida = Config.KaiwaWaku.Aida,
 		titleTakasa = titleTakasa,
 		detailTakasa = detailTakasa,
 	})
@@ -356,6 +397,15 @@ test(
 		local motoNamae: { [string]: number } = {}
 		local okiba = { stickAri = 0, stickSoto = 0, stickNashi = 0 }
 		local okibaKakaru: { [string]: number } = {}
+		-- 次の置き場所「戦況の帯の下・会話の枠の上」。置ける組・1 行多くても置ける組、理由ごとの組、間と空きと要る大きさの幅
+		local ue = { oku = 0, ooi = 0, obiMin = math.huge, obiMax = 0, akiMax = 0, yokoMin = math.huge }
+		local ueKakaru: { [string]: number } = {}
+		-- 同じ置き場所を、実物の並びの範囲（jitsuOf）で寄せた場面で数える。掛かる組・絞っても入らない組・置ける組・1 行多くても
+		-- 置ける組、置けない理由ごとの組、置ける組の配置と持ち込みの枚数ごとの組
+		local jitsu =
+			{ kakaru = 0, hairanai = 0, oku = 0, ooi = 0, yoyuMin = math.huge, habaMin = math.huge, habaMax = 0 }
+		local jitsuKakaru: { [string]: number } = {}
+		local jitsuOku: { [string]: number } = {}
 		for _, mode in { { nil, nil, "nashi" }, { true, nil, "sumaho" }, { nil, true, "tablet" } } :: { { any } } do
 			for width = 480, 1400, 10 do
 				for height = 320, 1000, 5 do
@@ -372,6 +422,65 @@ test(
 							local k = kekkaOf(b, NAGAI[1], NAGAI[2], NAGAI_KUGIRI)
 							local label = `{mode[3]} {width}x{height} gyo{gyo} mai{mai}`
 							kazu.kumi += 1
+							-- 実物の並びの範囲で寄せた場面の、次の置き場所「戦況の帯の下・会話の枠の上」
+							if b.kaiwa then
+								local jb = jitsuOf(b)
+								local jk = if jb.y == b.y then k else kekkaOf(jb, NAGAI[1], NAGAI[2], NAGAI_KUGIRI)
+								if jk.kakaru then
+									jitsu.kakaru += 1
+								end
+								if jk.kakaru and not jk.hairu then
+									jitsu.hairanai += 1
+									local o = senkyoShitaOf(jb, NAGAI[1], NAGAI[2], NAGAI_KUGIRI)
+									local key = table.concat(o.kakaru, ",")
+									jitsuKakaru[key] = (jitsuKakaru[key] or 0) + 1
+									if o.ooiHairu then
+										jitsu.ooi += 1
+									end
+									if o.hairu then
+										jitsu.oku += 1
+										jitsuOku[mode[3]] = (jitsuOku[mode[3]] or 0) + 1
+										jitsuOku[`mai{mai}`] = (jitsuOku[`mai{mai}`] or 0) + 1
+										jitsu.yoyuMin =
+											math.min(jitsu.yoyuMin, (o.akiTakasa :: number) - (o.iruTakasa :: number))
+										jitsu.habaMin = math.min(jitsu.habaMin, width)
+										jitsu.habaMax = math.max(jitsu.habaMax, width)
+										-- 置いた範囲は、戦況の帯と会話の枠の間に Aida ずつあき、どの部品にも掛からない
+										local s = jb.layout.hikeiNoticeScale
+										local hani = { x = o.x, y = o.y, width = o.haba * s, height = o.takasa * s }
+										local senkyo = HikeiNoticeOrikaeshi.senkyoOf(jb.layout)
+										local aida = Config.KaiwaWaku.Aida
+										if
+											hani.y < senkyo.y + senkyo.height + aida - 1e-6
+											or hani.y + hani.height > (jb.kaiwa :: Rect).y - aida + 1e-6
+										then
+											table.insert(
+												failures,
+												`{label}: 上の置き場所が間からはみ出す`
+											)
+										end
+										if TouchLayout.overlaps(hani, HikeiNoticeOrikaeshi.stickOf(jb.layout).rect) then
+											table.insert(failures, `{label}: 上の置き場所が Stick に掛かる`)
+										end
+										for _, each in jb.botan do
+											if TouchLayout.overlaps(hani, sotoOf(each.rect)) then
+												table.insert(
+													failures,
+													`{label}: 上の置き場所が {each.name} に掛かる`
+												)
+											end
+										end
+										for _, each in jb.hoka do
+											if TouchLayout.overlaps(hani, each.rect) then
+												table.insert(
+													failures,
+													`{label}: 上の置き場所が {each.name} に掛かる`
+												)
+											end
+										end
+									end
+								end
+							end
 							if not k.kakaru or not k.shiboru then
 								if k.shiboru or k.haba ~= b.layout.hikeiNoticeWidth or k.takasa ~= 56 then
 									table.insert(failures, `{label}: 絞らないのに変わる`)
@@ -396,6 +505,26 @@ test(
 										for _, name in nashi.kakaru do
 											okibaKakaru[name] = (okibaKakaru[name] or 0) + 1
 										end
+									end
+									-- 次の置き場所「戦況の帯の下・会話の枠の上」
+									local o = senkyoShitaOf(b, NAGAI[1], NAGAI[2], NAGAI_KUGIRI)
+									if o.hairu then
+										ue.oku += 1
+									end
+									if o.ooiHairu then
+										ue.ooi += 1
+									end
+									local key = table.concat(o.kakaru, ",")
+									ueKakaru[key] = (ueKakaru[key] or 0) + 1
+									ue.obiMin = math.min(ue.obiMin, o.obiTakasa :: number)
+									ue.obiMax = math.max(ue.obiMax, o.obiTakasa :: number)
+									ue.akiMax = math.max(ue.akiMax, o.akiTakasa :: number)
+									ue.yokoMin = math.min(ue.yokoMin, (o.akiHaba :: number) - (o.iruHaba :: number))
+									if math.abs((o.iruTakasa :: number) - 48) > 1e-6 or o.detailGyo ~= 1 then
+										table.insert(
+											failures,
+											`{label}: 上の置き場所の要る高さ {o.iruTakasa}`
+										)
 									end
 								end
 								if gyo == 0 and k.kakaru then
@@ -451,6 +580,38 @@ test(
 		expect(okiba.stickSoto).toBe(0)
 		expect(okiba.stickNashi).toBe(138)
 		expect(next(okibaKakaru)).toBe(nil)
+		-- 入らない 138 組の次の置き場所「戦況の帯の下・会話の枠の上」: 置ける組は 0（添える文が 1 行多いときも 0）。138 組とも高さが
+		-- 足りず、置けば会話の枠に掛かる（Takasa,Kaiwa）。戦況の帯の下端から会話の枠の上端までの間は実 8.0〜9.9px で、上下の Aida
+		-- （8 ずつ）を引くと残らない。要る高さは 1 行ずつの実 48px（間としては 48 + 16 = 64px、1 行多ければ 60 + 16 = 76px）。
+		-- 横は 138 組とも足りる（空きは要る幅より 10px 以上広い）。模型の上の組の数で、実機で起きる割合ではない
+		expect(ue.oku).toBe(0)
+		expect(ue.ooi).toBe(0)
+		expect(ueKakaru["Takasa,Kaiwa"]).toBe(138)
+		expect(ue.obiMin).toBeNear(8, 1e-6)
+		expect(ue.obiMax).toBeNear(9.857, 0.001)
+		expect(ue.akiMax).toBe(0)
+		expect(ue.yokoMin).toBeNear(10.29, 0.01)
+		-- 実物の並びの範囲（4 件ぶんの高さ）で寄せると、掛かる組は 39473、絞っても入らない組は 2596 に増える（上の 138 組を含む。
+		-- 増えるのは、会話の枠が左上の秘計の枚の下へ回って、並びの 2 件目より下の範囲だけが枠に掛かる画面）。そのうち「戦況の帯の下・
+		-- 会話の枠の上」に置けるのは 909 組（端末の判断なし 674・タブレット 235・スマホ 0。持ち込み 2 枚 162・3 枚 747。画面の幅
+		-- 560〜770）、添える文が 1 行多くても置けるのは 189 組。置けない 1687 組は、高さが足りない 1629（Takasa,Kaiwa。会話の枠が
+		-- 戦況の帯のすぐ下）と、横が足りない 58（秘計の枚と詳細の2段の間）。置ける組の高さの余りは 0px から。模型の上の組の数で、
+		-- 実機で起きる割合ではない
+		expect(jitsu.kakaru).toBe(39473)
+		expect(jitsu.hairanai).toBe(2596)
+		expect(jitsu.oku).toBe(909)
+		expect(jitsu.ooi).toBe(189)
+		expect(jitsuKakaru[""]).toBe(909)
+		expect(jitsuKakaru["Takasa,Kaiwa"]).toBe(1629)
+		expect(jitsuKakaru["Haba,Hikei3,ButaiShosai"]).toBe(58)
+		expect(jitsuOku.nashi).toBe(674)
+		expect(jitsuOku.tablet).toBe(235)
+		expect(jitsuOku.sumaho).toBe(nil)
+		expect(jitsuOku.mai2).toBe(162)
+		expect(jitsuOku.mai3).toBe(747)
+		expect(jitsu.yoyuMin >= 0 and jitsu.yoyuMin < 0.01).toBe(true)
+		expect(jitsu.habaMin).toBe(560)
+		expect(jitsu.habaMax).toBe(770)
 		-- 丸めた操作ボタンとの間は、Gap より 1px 未満しか狭まらない
 		expect(aidaSaisho > -1).toBe(true)
 		-- 絞る前から掛かっている部品が残る組（拠点の固定札と、詳細の2段の置き場所）
@@ -602,5 +763,303 @@ test(
 		expect(o.takasa).toBe(136)
 		expect(o.y).toBe(258)
 		expect(table.concat(o.kakaru, ",")).toBe("Midashi,Guard,Kaiwa")
+	end
+)
+
+-- 次の置き場所「上部の戦況の帯の下・会話の枠の上」を確かめる、作った場面（倍率 1。画面 800x400、戦況の帯の下端 48、会話の枠の
+-- 上端 140、左上に撃破数、右にミニマップ。今の並びの左端は 300、知らせは幅 248・高さ 56 の 1 行ずつ）
+local function ueInputOf(): HikeiNoticeOrikaeshi.SenkyoShitaInput
+	return {
+		senkyo = { x = 200, y = 8, width = 400, height = 40 },
+		kaiwa = { x = 100, y = 140, width = 500, height = 120 },
+		gamenHaba = 800,
+		gamenTakasa = 400,
+		x = 300,
+		haba = 248,
+		scale = 1,
+		title = NAGAI[1],
+		detail = NAGAI[2],
+		detailKugiri = NAGAI_KUGIRI,
+		botan = {},
+		hoka = {
+			{ name = "Gekihasu", rect = { x = 10, y = 10, width = 200, height = 60 } },
+			{ name = "Minimap", rect = { x = 640, y = 60, width = 150, height = 150 } },
+		},
+		gap = 6,
+		aida = 8,
+		titleTakasa = titleTakasa,
+		detailTakasa = detailTakasa,
+	}
+end
+
+test(
+	"次の置き場所「戦況の帯の下・会話の枠の上」は、戦況の帯の下端と会話の枠の上端の間に、上下の Aida をあけて、元の文字の大きさ・今の幅・実際の行数の知らせ 1 件が入るときだけ置ける。横は今の並びの左端にいちばん近い空き",
+	function()
+		-- 縦は 48 + 8 = 56 から 140 - 8 = 132 まで（76）。横は撃破数の右 210 からミニマップの左 640 まで（430）。今の左端のまま入る
+		local o = HikeiNoticeOrikaeshi.senkyoShitaOf(ueInputOf())
+		expect(o.namae).toBe("SenkyoShita")
+		expect(o.hairu).toBe(true)
+		expect(#o.kakaru).toBe(0)
+		expect(o.x).toBe(300)
+		expect(o.y).toBe(56)
+		expect(o.haba).toBe(248)
+		expect(o.takasa).toBe(56)
+		expect(o.titleGyo).toBe(1)
+		expect(o.detailGyo).toBe(1)
+		expect(o.detailBun).toBe(NAGAI[2])
+		expect(o.obiTakasa).toBe(92)
+		expect(o.akiHaba).toBe(430)
+		expect(o.akiTakasa).toBe(76)
+		expect(o.iruHaba).toBe(248)
+		expect(o.iruTakasa).toBe(56)
+		-- 添える文が 1 行多くても入る（70 <= 76）
+		expect(o.ooiTakasa).toBe(70)
+		expect(o.ooiHairu).toBe(true)
+		-- 今の幅で 1 行に入らない文は、区切りで折り返した実際の行数の高さで確かめる（失敗の文は 2 行で 70）
+		local input = ueInputOf()
+		input.title, input.detail, input.detailKugiri = SHIPPAI[1], SHIPPAI[2], SHIPPAI_KUGIRI
+		input.haba = 202
+		o = HikeiNoticeOrikaeshi.senkyoShitaOf(input)
+		expect(o.hairu).toBe(true)
+		expect(o.takasa).toBe(70)
+		expect(o.detailGyo).toBe(2)
+		expect(o.detailBun).toBe("その番号の秘計は持ち込んで\nいません")
+		expect(o.iruTakasa).toBe(70)
+		expect(o.ooiTakasa).toBe(84)
+		expect(o.ooiHairu).toBe(false)
+		-- ミニマップが左へ来て今の左端のままでは入らないとき、空きの中でいちばん近い位置へ寄せる（500 - 248 = 252）
+		input = ueInputOf()
+		input.hoka[2].rect.x = 500
+		o = HikeiNoticeOrikaeshi.senkyoShitaOf(input)
+		expect(o.hairu).toBe(true)
+		expect(o.x).toBe(252)
+		expect(o.akiHaba).toBe(290)
+		-- 空きが 2 つあれば、入る空きのうち今の左端に近いほう（固定札 480〜500 の左。480 - 248 = 232）
+		input = ueInputOf()
+		table.insert(input.hoka, { name = "KoteiFuda", rect = { x = 480, y = 100, width = 20, height = 30 } })
+		o = HikeiNoticeOrikaeshi.senkyoShitaOf(input)
+		expect(o.hairu).toBe(true)
+		expect(o.x).toBe(232)
+		expect(o.akiHaba).toBe(270)
+		-- 左上は整数（実際のピクセル）。上端は切り上げ、左端は切り下げる
+		input = ueInputOf()
+		input.senkyo = { x = 200, y = 8, width = 400, height = 40.04 }
+		input.x = 300.86
+		o = HikeiNoticeOrikaeshi.senkyoShitaOf(input)
+		expect(o.hairu).toBe(true)
+		expect(o.x).toBe(300)
+		expect(o.y).toBe(57)
+		expect(o.akiTakasa).toBe(75)
+	end
+)
+
+test(
+	"「戦況の帯の下・会話の枠の上」は、戦況・会話・ミニマップ・詳細・固定札・操作ボタン・移動スティックを出す範囲・画面（安全な範囲）のどれかで空きが足りなければ置かず、足りない向きと掛かる部品、空きと要る大きさを返す",
+	function()
+		local function kakaruOf(
+			kaeru: (HikeiNoticeOrikaeshi.SenkyoShitaInput) -> ()
+		): (string, HikeiNoticeOrikaeshi.Okiba)
+			local input = ueInputOf()
+			kaeru(input)
+			local o = HikeiNoticeOrikaeshi.senkyoShitaOf(input)
+			expect(o.hairu).toBe(#o.kakaru == 0)
+			expect(o.ooiHairu and not o.hairu).toBe(false)
+			return table.concat(o.kakaru, ","), o
+		end
+		-- 会話の枠が近い: 上端 120 なら空きはちょうど 56 で入る（1 行多いと入らない）。119 なら 1px 足りず、置けば会話の枠に掛かる
+		local riyu, o = kakaruOf(function(input)
+			(input.kaiwa :: Rect).y = 120
+		end)
+		expect(riyu).toBe("")
+		expect(o.akiTakasa).toBe(56)
+		expect(o.ooiHairu).toBe(false)
+		riyu, o = kakaruOf(function(input)
+			(input.kaiwa :: Rect).y = 119
+		end)
+		expect(riyu).toBe("Takasa,Kaiwa")
+		expect(o.obiTakasa).toBe(71)
+		expect(o.akiTakasa).toBe(55)
+		expect(o.iruTakasa).toBe(56)
+		-- 会話の枠が戦況の帯のすぐ下（Aida だけ下。KaiwaWaku.kihonOf の置き方）: 間は 8 で、空きは残らない
+		riyu, o = kakaruOf(function(input)
+			(input.kaiwa :: Rect).y = 56
+		end)
+		expect(riyu).toBe("Takasa,Kaiwa")
+		expect(o.obiTakasa).toBe(8)
+		expect(o.akiTakasa).toBe(0)
+		expect(o.y).toBe(56)
+		-- 戦況の帯が低い（下端 69）: 上端が 77 になり、空きが 55 に減る
+		riyu, o = kakaruOf(function(input)
+			(input.senkyo :: Rect).height = 61
+		end)
+		expect(riyu).toBe("Takasa,Kaiwa")
+		expect(o.y).toBe(77)
+		expect(o.akiTakasa).toBe(55)
+		-- ミニマップが左へ来る: 撃破数の右 210 から 450 まで（240）で、幅が 8 足りない
+		riyu, o = kakaruOf(function(input)
+			input.hoka[2].rect.x = 450
+		end)
+		expect(riyu).toBe("Haba,Gekihasu,Minimap")
+		expect(o.akiHaba).toBe(240)
+		expect(o.iruHaba).toBe(248)
+		expect(o.x).toBe(210)
+		-- 詳細の2段・固定札が間の高さに掛かる
+		riyu = kakaruOf(function(input)
+			table.insert(input.hoka, { name = "ButaiShosai", rect = { x = 440, y = 130, width = 200, height = 150 } })
+		end)
+		expect(riyu).toBe("Haba,Gekihasu,ButaiShosai")
+		riyu, o = kakaruOf(function(input)
+			table.insert(input.hoka, { name = "KoteiFuda", rect = { x = 440, y = 20, width = 150, height = 30 } })
+		end)
+		expect(riyu).toBe("Haba,Gekihasu,KoteiFuda")
+		expect(o.akiHaba).toBe(230)
+		-- 間より上（戦況の帯の横）や下にある部品は数えない
+		riyu = kakaruOf(function(input)
+			table.insert(input.hoka, { name = "KoteiFuda", rect = { x = 610, y = 8, width = 150, height = 30 } })
+			table.insert(input.hoka, { name = "Status", rect = { x = 10, y = 340, width = 300, height = 50 } })
+		end)
+		expect(riyu).toBe("")
+		-- 操作ボタン: 間の高さから Gap より近ければ、左右も Gap あける（ガード 460〜510 の Gap 6 左の 454 まで。244 で 4 足りない）
+		riyu, o = kakaruOf(function(input)
+			input.botan = { { name = "Guard", rect = { x = 460, y = 145, width = 50, height = 50 } } }
+		end)
+		expect(riyu).toBe("Haba,Gekihasu,Guard")
+		expect(o.akiHaba).toBe(244)
+		-- ちょうど Gap 下（146）からのボタンは数えない
+		riyu = kakaruOf(function(input)
+			input.botan = { { name = "Guard", rect = { x = 460, y = 146, width = 50, height = 50 } } }
+		end)
+		expect(riyu).toBe("")
+		-- 移動スティックを出す範囲: 間の高さに掛かれば、その右へ寄せる。右の空きも足りなければ置かない
+		riyu, o = kakaruOf(function(input)
+			table.insert(input.hoka, { name = "Stick", rect = { x = 0, y = 130, width = 320, height = 270 } })
+		end)
+		expect(riyu).toBe("")
+		expect(o.x).toBe(320)
+		riyu, o = kakaruOf(function(input)
+			table.insert(input.hoka, { name = "Stick", rect = { x = 0, y = 130, width = 400, height = 270 } })
+		end)
+		expect(riyu).toBe("Haba,Stick,Minimap")
+		expect(o.akiHaba).toBe(240)
+		-- 画面（安全な範囲）: 右端が近ければ置かない（画面の端は名前が無い。はみ出す範囲は Gamen）
+		riyu, o = kakaruOf(function(input)
+			input.gamenHaba = 450
+			table.remove(input.hoka, 2)
+		end)
+		expect(riyu).toBe("Haba,Gekihasu,Gamen")
+		expect(o.akiHaba).toBe(240)
+		-- 戦況の帯が画面の上端より上（トップバーの中）でも、知らせは画面の上端の Aida 下より上へ出さない
+		riyu, o = kakaruOf(function(input)
+			input.senkyo = { x = 200, y = -60, width = 400, height = 40 }
+		end)
+		expect(riyu).toBe("")
+		expect(o.y).toBe(8)
+		expect(o.obiTakasa).toBe(140)
+		expect(o.akiTakasa).toBe(124)
+		-- 見出しが 1 行で入らない幅
+		riyu = kakaruOf(function(input)
+			input.haba = 80
+			input.hoka = {}
+		end)
+		expect(riyu).toBe("Midashi,Takasa,Kaiwa")
+		-- 会話の枠が戦況の帯の下に無い（スマホの右上の小さい枠）: 間が無い
+		riyu, o = kakaruOf(function(input)
+			input.kaiwa = { x = 610, y = -50, width = 180, height = 100 }
+		end)
+		expect(riyu).toBe("Takasa,Haba,Kaiwa")
+		expect(o.obiTakasa).toBe(0)
+		expect(o.akiHaba).toBe(0)
+		expect(o.akiTakasa).toBe(0)
+		-- 会話の枠を出していない・戦況の帯の範囲が無い: 置かない（知らせは元の位置に出る）。要る大きさは返す
+		riyu, o = kakaruOf(function(input)
+			input.kaiwa = nil
+		end)
+		expect(riyu).toBe("KaiwaNashi")
+		expect(o.iruHaba).toBe(248)
+		expect(o.iruTakasa).toBe(56)
+		expect(o.akiTakasa).toBe(0)
+		riyu = kakaruOf(function(input)
+			input.senkyo = nil
+		end)
+		expect(riyu).toBe("SenkyoNashi")
+	end
+)
+
+test(
+	"代表の画面（590x465・720x465・660x465・750x475、会話の枠が 4 行）で、会話の枠が戦況の帯のすぐ下に出る持ち込み 0〜2 枚は「戦況の帯の下・会話の枠の上」の間が 8px しか無く、1 行ずつの知らせ（実 48px）は入らない。会話の枠が左上の秘計の枚の下へ回る持ち込み 3 枚は、間が実 67〜83px あって置ける",
+	function()
+		-- 画面、持ち込みの枚数、絞って入るか、左上（実際のピクセル）、今の幅（並びの単位。端数は切り捨て）、要る幅と横の空き（実際のピクセル）
+		local cases: { { any } } = {
+			{ 590, 465, 0, false, 252, 49, 248, 212.82, 332.93 },
+			{ 590, 465, 2, false, 252, 49, 248, 212.82, 332.93 },
+			{ 720, 465, 0, false, 308, 57, 303, 259.71, 406.29 },
+			{ 720, 465, 2, false, 308, 57, 303, 259.71, 406.29 },
+			{ 660, 465, 2, true, 282, 53, 277, 238.07, 372.43 },
+			{ 750, 475, 2, true, 321, 59, 315, 270.54, 423.21 },
+		}
+		for _, c in cases do
+			local b = bamenOf(c[1], c[2], nil, nil, 4, c[3])
+			local k = kekkaOf(b, NAGAI[1], NAGAI[2], NAGAI_KUGIRI)
+			expect(k.kakaru).toBe(true)
+			expect(k.hairu).toBe(c[4])
+			local o = senkyoShitaOf(b, NAGAI[1], NAGAI[2], NAGAI_KUGIRI)
+			expect(o.hairu).toBe(false)
+			expect(table.concat(o.kakaru, ",")).toBe("Takasa,Kaiwa")
+			expect(o.x).toBe(c[5])
+			expect(o.y).toBe(c[6])
+			expect(math.floor(o.haba)).toBe(c[7])
+			expect(o.takasa).toBe(56)
+			expect(o.titleGyo).toBe(1)
+			expect(o.detailGyo).toBe(1)
+			-- 間は Aida（8）だけ。上下の Aida を引くと残らない。要るのは実 48px（1 行多ければ 60px）
+			expect(o.obiTakasa).toBeNear(8, 1e-6)
+			expect(o.akiTakasa).toBe(0)
+			expect(o.iruTakasa).toBeNear(48, 1e-6)
+			expect(o.ooiTakasa).toBeNear(60, 1e-6)
+			expect(o.ooiHairu).toBe(false)
+			-- 横は足りる（撃破数の右からミニマップの左まで）
+			expect(o.iruHaba).toBeNear(c[8], 0.01)
+			expect(o.akiHaba).toBeNear(c[9], 0.01)
+		end
+		-- 持ち込み 3 枚は、会話の枠が左上の秘計の枚の下へ回る（上端 107〜134）。1 件ぶんの範囲（bamenOf）では知らせは寄らないが、
+		-- 実物の並びの範囲（jitsuOf）は枠に掛かって操作ボタンの高さまで寄り、絞っても入らない。この候補は、今の並びの左端の
+		-- まま、戦況の帯の Aida 下に置ける（寄らないときの位置より 3〜5px 下）
+		-- 画面、絞れない理由、左上（実際のピクセル）、今の幅、間・空きの幅と高さ・要る幅（実際のピクセル）、1 行多くても置けるか
+		local sanmai: { { any } } = {
+			{ 590, 465, "Haba", 252, 49, 248, 67, 225.46, 50.04, 212.82, false },
+			{ 720, 465, "Midashi", 308, 57, 303, 80, 275.14, 63.86, 259.71, true },
+			{ 660, 465, "Haba", 282, 53, 277, 74, 252.21, 57.79, 238.07, false },
+			{ 750, 475, "Midashi", 321, 59, 315, 83, 286.61, 66.89, 270.54, true },
+		}
+		for _, c in sanmai do
+			local b = bamenOf(c[1], c[2], nil, nil, 4, 3)
+			expect(kekkaOf(b, NAGAI[1], NAGAI[2], NAGAI_KUGIRI).kakaru).toBe(false)
+			expect(b.y).toBeNear(scaled(b.layout.hikeiNotice, b.layout.scale).y, 1e-6)
+			local jb = jitsuOf(b)
+			expect(jb.y).toBeNear((b.kaiwa :: Rect).y + (b.kaiwa :: Rect).height + Config.KaiwaWaku.Aida, 1e-6)
+			local k = kekkaOf(jb, NAGAI[1], NAGAI[2], NAGAI_KUGIRI)
+			expect(k.kakaru).toBe(true)
+			expect(k.hairu).toBe(false)
+			expect(k.riyu).toBe(c[3])
+			local o = senkyoShitaOf(jb, NAGAI[1], NAGAI[2], NAGAI_KUGIRI)
+			expect(o.hairu).toBe(true)
+			expect(#o.kakaru).toBe(0)
+			expect(o.x).toBe(c[4])
+			expect(o.y).toBe(c[5])
+			expect(math.floor(o.haba)).toBe(c[6])
+			expect(o.takasa).toBe(56)
+			expect(o.titleGyo).toBe(1)
+			expect(o.detailGyo).toBe(1)
+			expect(o.detailBun).toBe(NAGAI[2])
+			expect(o.obiTakasa).toBeNear(c[7], 0.01)
+			expect(o.akiHaba).toBeNear(c[8], 0.01)
+			expect(o.akiTakasa).toBeNear(c[9], 0.01)
+			expect(o.iruHaba).toBeNear(c[10], 0.01)
+			expect(o.iruTakasa).toBeNear(48, 1e-6)
+			expect(o.ooiHairu).toBe(c[11])
+			-- 寄らないときの位置（並びの上端）との差
+			local sa = o.y - b.y
+			expect(sa > 2 and sa < 5).toBe(true)
+		end
 	end
 )

@@ -27,7 +27,24 @@
 --   移動スティックを出す範囲（TouchLayout.thumbstickOf。名前は Stick）に掛からず、画面の中に全文が入るときだけ hairu。
 --   掛かる部品の名前を kakaru に返す（空かない組は未配置。1行化・文の削除・スティックの移動で合わせない）
 -- - 体力の枠は移動スティックを出す範囲の中にあるので、その上も必ず範囲の中になる（spec の総当たりで、Stick を避けて入る組は 0）。
---   Stick を数えないときの結果は、比べるために spec に残す
+--   Stick を数えないときの結果は、比べるために spec に残す。入力を受けない表示でも、スティックや指で文字が隠れるので採らない
+--   （#144 の PM判断 2026-11-14 09:00。確認用の経路だけ残す）
+--
+-- 次の置き場所「上部の戦況の帯の下・会話の枠の上」（SenkyoShita。#144 の PM判断 2026-11-14 09:00。senkyoShitaOf）
+-- - 絞っても入らない知らせ 1 件を、元の文字の大きさ・今の幅・区切りで折り返した実際の行数のまま、戦況の帯の下端と会話の枠の
+--   上端の間に置けるかを確かめる。上下は Config.luau の KaiwaWaku 節の Aida（会話の枠とほかの部品の間。実際のピクセル）ずつ
+--   あける。横は、その間の高さに掛かる部品（操作ボタンは Gap あける。ほかの HUD・移動スティックを出す範囲）を除いた空きのうち、
+--   今の並びの左端にいちばん近い位置。上端は画面（安全な範囲。トップバーとノッチの下）の上端より上へ出さない
+-- - 見出しが 1 行で入り、縦も横も空きに入り、置いた範囲がどの部品にも掛からず画面の中にあるときだけ hairu。入らなければ、
+--   足りない向き（Takasa・Haba）と掛かる部品の名前を kakaru に、空きと要る大きさ（実際のピクセル）を aki〜・iru〜 に返す
+--   （未配置のまま残す。部品を隠す・ずらす、文字を縮める、文を省く、幅を絞る、で合わせない）
+-- - 実際の描画は見積もりと 1 行ずれることがあるので、添える文が 1 行多いときに要る高さと、それでも入るか（ooi〜）も返す
+-- - 会話の枠が戦況の帯のすぐ下（Aida 下）に出る画面は、間が Aida ほどしか無く、知らせ 1 件の高さ（1 行ずつで実 48px + 上下の
+--   Aida）は入らない。会話の枠が左上の秘計の枚の下へ回る画面（KaiwaWaku.kihonOf の shita。持ち込み 2〜3 枚の幅 560〜770 など）は、
+--   間が空いて置ける（590x465 で実 67px）。HikeiNoticeController の並びの枠は 4 件ぶんの高さで会話の枠に掛かるので、この画面の知らせは
+--   枠の下の操作ボタンの高さまで寄っている（spec の総当たり。1 件ぶんの範囲で寄せる模型の入らない 138 組は 138 組とも Takasa、
+--   実物の並びの範囲で寄せると入らない 2596 組のうち 909 組が置ける）
+-- - 会話の枠を出していない・戦況の帯の範囲が無いときは置かない（KaiwaNashi・SenkyoNashi。知らせは元の位置に出る）
 local Config = require("./Config")
 local KaiwaWaku = require("./KaiwaWaku")
 local TouchLayout = require("./TouchLayout")
@@ -412,9 +429,20 @@ export type Okiba = {
 	titleGyo: number,
 	detailGyo: number,
 	detailBun: string,
+	-- 「戦況の帯の下・会話の枠の上」だけ: 戦況の帯の下端から会話の枠の上端までの間（実際のピクセル。上下の Aida を引く前。
+	-- 無ければ 0）、空きの幅と高さ（上下の Aida を引いた後）、要る幅と高さ（実際のピクセル。空きが無ければ 0）
+	obiTakasa: number?,
+	akiHaba: number?,
+	akiTakasa: number?,
+	iruHaba: number?,
+	iruTakasa: number?,
+	-- 同じく、添える文が 1 行多いときに要る高さ（実際のピクセル）と、それでも入るか
+	ooiTakasa: number?,
+	ooiHairu: boolean?,
 }
 
 HikeiNoticeOrikaeshi.TAIRYOKU_UE = "TairyokuUe"
+HikeiNoticeOrikaeshi.SENKYO_SHITA = "SenkyoShita"
 
 -- 次の置き場所「体力の枠の上・左端」に知らせ1件を置けるか
 function HikeiNoticeOrikaeshi.tairyokuUeOf(input: OkibaInput): Okiba
@@ -462,6 +490,198 @@ function HikeiNoticeOrikaeshi.tairyokuUeOf(input: OkibaInput): Okiba
 		detailGyo = gyo.detailGyo,
 		detailBun = gyo.detailBun,
 	}
+end
+
+-- 上部の戦況の帯（兵数・士気・時間）の範囲（実際のピクセル。会話の枠を置く材料と同じ TouchLayout.screensOf の BattleStatus）
+function HikeiNoticeOrikaeshi.senkyoOf(layout: TouchLayout.Layout): Rect
+	return scaled(TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale).BattleStatus, layout.scale)
+end
+
+export type SenkyoShitaInput = {
+	-- 上部の戦況の帯と、出している会話の枠（実際のピクセル。無ければ nil で、置かない）
+	senkyo: Rect?,
+	kaiwa: Rect?,
+	-- 画面の大きさ（安全な範囲。実際のピクセル）
+	gamenHaba: number,
+	gamenTakasa: number,
+	-- 今の並びの左端（実際のピクセル。横の空きの中で、ここにいちばん近い位置に置く）
+	x: number,
+	-- 知らせ1件の今の幅（並びの単位）と、並びを縮める倍率
+	haba: number,
+	scale: number,
+	title: string,
+	detail: string,
+	detailKugiri: { string }?,
+	-- 操作ボタン（Gap あける）と、ほかの HUD・移動スティックを出す範囲（掛からない）。実際のピクセル
+	botan: { Buhin },
+	hoka: { Buhin },
+	gap: number,
+	-- 戦況の帯・会話の枠との間（実際のピクセル。Config.luau の KaiwaWaku 節の Aida）
+	aida: number,
+	titleTakasa: Hakaru,
+	detailTakasa: Hakaru,
+}
+
+-- 次の置き場所「上部の戦況の帯の下・会話の枠の上」に知らせ1件を置けるか
+function HikeiNoticeOrikaeshi.senkyoShitaOf(input: SenkyoShitaInput): Okiba
+	local s = input.scale
+	local gyo = HikeiNoticeOrikaeshi.gyoOf(
+		input.haba,
+		input.title,
+		input.detail,
+		input.detailKugiri,
+		input.titleTakasa,
+		input.detailTakasa
+	)
+	local iruHaba, iruTakasa = input.haba * s, gyo.takasa * s
+	-- 添える文（無ければ見出し）が 1 行多いときの高さ
+	local ichi = if input.detail ~= ""
+		then input.detailTakasa(input.detail, math.huge)
+		else input.titleTakasa(input.title, math.huge)
+	local ooiTakasa = (gyo.takasa + math.ceil(ichi - 1e-6)) * s
+	local kakaru: { string } = {}
+	local okiba: Okiba = {
+		namae = HikeiNoticeOrikaeshi.SENKYO_SHITA,
+		hairu = false,
+		kakaru = kakaru,
+		x = 0,
+		y = 0,
+		haba = input.haba,
+		takasa = gyo.takasa,
+		titleTakasa = gyo.titleTakasa,
+		detailTakasa = gyo.detailTakasa,
+		titleGyo = gyo.titleGyo,
+		detailGyo = gyo.detailGyo,
+		detailBun = gyo.detailBun,
+		obiTakasa = 0,
+		akiHaba = 0,
+		akiTakasa = 0,
+		iruHaba = iruHaba,
+		iruTakasa = iruTakasa,
+		ooiTakasa = ooiTakasa,
+		ooiHairu = false,
+	}
+	local senkyo, kaiwa = input.senkyo, input.kaiwa
+	if not senkyo or not kaiwa then
+		table.insert(kakaru, if senkyo then "KaiwaNashi" else "SenkyoNashi")
+		return okiba
+	end
+	local function tasu(name: string)
+		if not table.find(kakaru, name) then
+			table.insert(kakaru, name)
+		end
+	end
+
+	-- 縦: 戦況の帯の下端（画面の上端より上なら画面の上端）から会話の枠の上端まで。UDim の Offset は整数なので、上端は切り上げる
+	local obiUe = math.max(senkyo.y + senkyo.height, 0)
+	local obiShita = kaiwa.y
+	local y = math.ceil(obiUe + input.aida - 1e-6)
+	local akiTakasa = math.max(obiShita - input.aida - y, 0)
+
+	-- 横: その間の高さに掛かる部品を除いた空き。要る幅が入る空きのうち、今の並びの左端にいちばん近く置ける空きを選ぶ
+	-- （どれにも入らなければ、いちばん広い空き）
+	type Fusagi = { hidari: number, migi: number, namae: string }
+	local fusagi: { Fusagi } = {}
+	local obi: Rect = { x = 0, y = obiUe, width = input.gamenHaba, height = obiShita - obiUe }
+	if obi.height > 0 then
+		for _, b in input.botan do
+			if TouchLayout.overlaps(obi, b.rect, input.gap - 1e-6) then
+				local r = b.rect
+				table.insert(fusagi, { hidari = r.x - input.gap, migi = r.x + r.width + input.gap, namae = b.name })
+			end
+		end
+		for _, h in input.hoka do
+			if TouchLayout.overlaps(obi, h.rect) then
+				local r = h.rect
+				table.insert(fusagi, { hidari = r.x, migi = r.x + r.width, namae = h.name })
+			end
+		end
+	else
+		-- 会話の枠が戦況の帯の下に無い（スマホの右上の小さい枠など）: 間が無い（横の空きも無い）
+		table.insert(fusagi, { hidari = 0, migi = input.gamenHaba, namae = "Kaiwa" })
+	end
+	table.sort(fusagi, function(a: Fusagi, b: Fusagi): boolean
+		return a.hidari < b.hidari
+	end)
+	local x, akiHaba = math.floor(input.x + 1e-6), 0
+	local hidariNamae: string?, migiNamae: string? = nil, nil
+	local chikai = math.huge
+	local function kuraberu(hidari: number, migi: number, hidariNo: string?, migiNo: string?)
+		local aki = migi - hidari
+		if aki <= 0 then
+			return
+		end
+		if aki >= iruHaba - 1e-6 then
+			local koko = math.clamp(input.x, hidari, math.max(migi - iruHaba, hidari))
+			local toosa = math.abs(koko - input.x)
+			if toosa < chikai then
+				chikai = toosa
+				-- 左端は切り下げる。空きの左へ出るなら切り上げる（右へはみ出したら、下の確かめで掛かる）
+				x = math.floor(koko + 1e-6)
+				if x < hidari - 1e-6 then
+					x = math.ceil(hidari - 1e-6)
+				end
+				akiHaba, hidariNamae, migiNamae = aki, hidariNo, migiNo
+			end
+		elseif chikai == math.huge and aki > akiHaba then
+			x = math.ceil(hidari - 1e-6)
+			akiHaba, hidariNamae, migiNamae = aki, hidariNo, migiNo
+		end
+	end
+	local saki: number, sakiNamae: string? = 0, nil
+	for _, f in fusagi do
+		kuraberu(saki, math.min(f.hidari, input.gamenHaba), sakiNamae, f.namae)
+		if f.migi > saki then
+			saki, sakiNamae = f.migi, f.namae
+		end
+	end
+	kuraberu(saki, input.gamenHaba, sakiNamae, nil)
+
+	if gyo.titleGyo > 1 then
+		tasu("Midashi")
+	end
+	if akiTakasa < iruTakasa - 1e-6 then
+		tasu("Takasa")
+	end
+	if akiHaba < iruHaba - 1e-6 then
+		tasu("Haba")
+		-- 横の空きを挟む部品
+		if hidariNamae then
+			tasu(hidariNamae)
+		end
+		if migiNamae then
+			tasu(migiNamae)
+		end
+	end
+	if obi.height <= 0 then
+		tasu("Kaiwa")
+	end
+	-- 置いた範囲が掛かる部品（会話の枠は Aida、操作ボタンは Gap あける。戦況の帯は hoka の BattleStatus）
+	local hani: Rect = { x = x, y = y, width = iruHaba, height = iruTakasa }
+	if x < 0 or y < 0 or x + iruHaba > input.gamenHaba + 1e-6 or y + iruTakasa > input.gamenTakasa + 1e-6 then
+		tasu("Gamen")
+	end
+	if TouchLayout.overlaps(hani, kaiwa, input.aida - 1e-6) then
+		tasu("Kaiwa")
+	end
+	for _, b in input.botan do
+		if TouchLayout.overlaps(hani, b.rect, input.gap - 1e-6) then
+			tasu(b.name)
+		end
+	end
+	for _, h in input.hoka do
+		if TouchLayout.overlaps(hani, h.rect) then
+			tasu(h.name)
+		end
+	end
+	okiba.hairu = #kakaru == 0
+	okiba.x = x
+	okiba.y = y
+	okiba.obiTakasa = math.max(obiShita - obiUe, 0)
+	okiba.akiHaba = akiHaba
+	okiba.akiTakasa = akiTakasa
+	okiba.ooiHairu = okiba.hairu and akiTakasa >= ooiTakasa - 1e-6
+	return okiba
 end
 
 -- 並びの範囲（実際のピクセル）と会話の枠から、並びの先頭の知らせの左上（実際のピクセル）。会話の枠の下へ寄せた位置
