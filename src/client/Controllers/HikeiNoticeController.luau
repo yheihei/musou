@@ -2203,9 +2203,14 @@ local function show(notice: HikeiNotice.Notice)
 	end
 	local shippai = notice.kind == "Shippai"
 	local color = if shippai then FAILURE_COLOR else Colors.Gun[notice.gun]
+	-- 分類を効かせる切り替えのとき、本人が効果を直接受けた発動（eikyo が Jibun）は、受けた結果の文にする（「発動」だけで
+	-- 終わらせない。#144 の PM判断 2026-11-14 23:00 の 5）。切り替えが off なら今までの文
+	local bunruiOn = shikenOf("bunrui", Config.TouchControls.HikeiNoticeBunrui)
+	local uketaBun = if bunruiOn then HikeiNotice.uketaDetailOf(notice) else nil
+	local uketaKugiri = if bunruiOn then HikeiNotice.uketaKugiriOf(notice) else nil
 	local panel, title, detail = showPanel(
 		HikeiNotice.titleOf(notice),
-		HikeiNotice.detailOf(notice),
+		uketaBun or HikeiNotice.detailOf(notice),
 		color,
 		shippai,
 		false,
@@ -2220,7 +2225,7 @@ local function show(notice: HikeiNotice.Notice)
 		title = title,
 		detail = detail,
 		bun = detail.Text,
-		kugiri = HikeiNotice.detailKugiriOf(notice),
+		kugiri = uketaKugiri or HikeiNotice.detailKugiriOf(notice),
 		mieru = false,
 		kieru = false,
 		hoji = false,
@@ -2249,9 +2254,7 @@ local function show(notice: HikeiNotice.Notice)
 		dare = notice.dare,
 		tani = HikeiNoticeSousa.taniOf(notice),
 		uketaKekka = notice.eikyo == "Jibun",
-		bunrui = if shikenOf("bunrui", Config.TouchControls.HikeiNoticeBunrui)
-			then HikeiNoticeBunrui.bunruiOf(notice)
-			else nil,
+		bunrui = if bunruiOn then HikeiNoticeBunrui.bunruiOf(notice) else nil,
 		uketa = now,
 		basho = "-",
 		mietaKoto = false,

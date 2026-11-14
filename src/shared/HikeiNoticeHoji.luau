@@ -132,18 +132,22 @@ export type BunruiInput = {
 	kiken: boolean?,
 	-- 本人に対応が要るかを決める元データが無い（HikeiNoticeBunrui.nyuryokuOf。推測で低へ落とさない）
 	mikakutei: boolean?,
+	-- 本人が効果を直接受けた結果か（#144 の PM判断 2026-11-14 23:00 の 5。回避の予告ではなく、受けた結果）。Tsuzuku は受けた
+	-- 状態が今も続いていて対応が要る、Owari は受けた瞬間に終わった結果（今から避けられる危険として扱わない）
+	uketa: ("Tsuzuku" | "Owari")?,
 }
 
 export type Bunrui = {
 	-- 重要か（保持の秒の目安で捨てない・落とすと未解決に数える）、優先順（小さいほど先に出し、大きいほど先に落とす）、
-	-- 決めた理由（Kiken 即時の危険・Sousa 本人の操作の結果・Mikakutei 元データが無くて未確定・Shurui 種類の表のまま）
+	-- 決めた理由（Kiken 即時の危険・UketaIma 本人が受けて今も続いている結果・Sousa 本人の操作の結果・UketaSumi 本人が受けて
+	-- もう終わった結果・Mikakutei 元データが無くて未確定・Shurui 種類の表のまま）
 	juyo: boolean,
 	yusen: number,
-	riyu: "Kiken" | "Sousa" | "Mikakutei" | "Shurui",
+	riyu: "Kiken" | "UketaIma" | "Sousa" | "UketaSumi" | "Mikakutei" | "Shurui",
 }
 
 -- 分類の理由（記録に書く順）
-HikeiNoticeHoji.BUNRUI = { "Kiken", "Sousa", "Mikakutei", "Shurui" }
+HikeiNoticeHoji.BUNRUI = { "Kiken", "UketaIma", "Sousa", "UketaSumi", "Mikakutei", "Shurui" }
 
 -- 知らせの分類（仮。まだ保持の容量と落とす順には使っていない。juyoOf・yusenOf を置き換える候補）。即時の危険がいちばん先、
 -- 次が本人の操作の結果（発動でも重要にする）で、どちらも種類の表より先（優先順は -2・-1 に種類の順の小数を足す）。
@@ -154,8 +158,17 @@ function HikeiNoticeHoji.bunruiOf(input: BunruiInput): Bunrui
 	if input.kiken then
 		return { juyo = true, yusen = -2 + sukoshi, riyu = "Kiken" }
 	end
+	-- 本人が受けて今も続いている結果は、即時の危険と同じ先頭（今も対応が要る）
+	if input.uketa == "Tsuzuku" then
+		return { juyo = true, yusen = -2 + sukoshi, riyu = "UketaIma" }
+	end
 	if input.sousaKekka or (input.sousaKekka == nil and input.dare == "Honnin" and input.shurui == "Shippai") then
 		return { juyo = true, yusen = -1 + sukoshi, riyu = "Sousa" }
+	end
+	-- 本人が受けてもう終わった結果は、重要として残すが、即時の危険には数えない（本人の操作の結果のいちばん後ろ（発動の
+	-- -0.2）の次、未確定（発動は -0.1）より先）
+	if input.uketa == "Owari" then
+		return { juyo = true, yusen = -0.2 + sukoshi / 16, riyu = "UketaSumi" }
 	end
 	-- 未確定は低へ落とさない（重要として保持の秒で捨てず、落とすのは種類の表の知らせより後。出す順は危険・操作の結果の次）
 	if input.mikakutei then
@@ -525,7 +538,7 @@ function HikeiNoticeHoji.kirokuOf(j: Jotai, now: number): string
 	)
 end
 
--- 分類の記録（List の Attribute の BunruiKiroku）。「Kiken:数,Sousa:数,Mikakutei:数,Shurui:数」（分類を付けて保持した知らせの
+-- 分類の記録（List の Attribute の BunruiKiroku）。「Kiken:数,UketaIma:数,Sousa:数,UketaSumi:数,Mikakutei:数,Shurui:数」（分類を付けて保持した知らせの
 -- 今までの合計。分類を付けたことが無ければ ""）
 function HikeiNoticeHoji.bunruiKirokuOf(j: Jotai): string
 	if next(j.bunrui) == nil then

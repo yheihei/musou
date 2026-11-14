@@ -9,7 +9,10 @@
 --   HikeiNoticeBunrui（既定は off）のときだけ（HikeiNoticeController）
 --
 -- 秘計ごとの、敵が発動したときに判定に使えるデータ（HYO。docs/design.md の「秘計の知らせの分類」の表と同じ内容）
--- - Hokoku: 発動した瞬間に効果を直接受けたプレイヤーをサーバーが知っている（eikyo が Jibun なら危険、Nashi なら危険でない）
+-- - Hokoku: 発動した瞬間に効果を直接受けたプレイヤーをサーバーが知っている（eikyo が Jibun なら本人が受けた結果、Nashi なら
+--   種類の表のまま）。知らせは効果の後に届くので、回避の予告ではない（#144 の PM判断 2026-11-14 23:00 の 5）。受けた状態が
+--   今も続くか（uketa）で即時性を分ける: 大喝は動揺が効果時間のあいだ続く（Tsuzuku。今も対応が要る）、大火計は受けた瞬間の
+--   ダメージと吹き飛びで終わる（Owari。今から避けられる危険として扱わない）
 -- - Kakushi: 置いた場所が相手に隠す情報で、効くのは後の引き金（位置から決めた値を送ると場所が漏れる。未確定）
 -- - Kijun: 対象と位置はあるが、プレイヤーには直接効かず、だれに対応が要るかの基準が無い（未確定）
 -- - Nashi: 対象が上忍・発動者の軍の拠点で、プレイヤーには効かない（危険でない）
@@ -26,6 +29,8 @@ export type Gyo = {
 	-- 判定に使えるデータと、足りないデータ（docs の表の文）
 	aru: string,
 	nai: string,
+	-- Hokoku の秘計だけ: 本人が受けた状態が、知らせが届いた後も続くか（Tsuzuku）、受けた瞬間に終わるか（Owari）
+	uketa: ("Tsuzuku" | "Owari")?,
 }
 
 HikeiNoticeBunrui.HYO = {
@@ -43,6 +48,7 @@ HikeiNoticeBunrui.HYO = {
 		teki = "Hokoku",
 		aru = "発動者の軍・大火計地域の範囲・発動の瞬間に地域の中にいて傷ついたプレイヤー（eikyo）",
 		nai = "予兆は無い（知らせより先に傷ついている）",
+		uketa = "Owari",
 	},
 	Hyoroko = {
 		teki = "Nashi",
@@ -68,6 +74,7 @@ HikeiNoticeBunrui.HYO = {
 		teki = "Hokoku",
 		aru = "発動者の軍・半径・発動の瞬間に動揺したプレイヤー（eikyo）",
 		nai = "予兆は無い（知らせより先に動揺している）",
+		uketa = "Tsuzuku",
 	},
 } :: { [string]: Gyo }
 
@@ -102,12 +109,13 @@ function HikeiNoticeBunrui.nyuryokuOf(n: Nakami): HikeiNoticeHoji.BunruiInput
 		input.kiken = false
 		return input
 	end
-	-- サーバーが「効果を直接受けた」と載せた知らせは、どの秘計でも危険（表に無い秘計の即時の危険も除外しない）
+	local gyo = if n.hikei then HikeiNoticeBunrui.HYO[n.hikei] else nil
+	-- サーバーが「効果を直接受けた」と載せた知らせは、どの秘計でも本人が受けた結果。受けた状態が続くか分からない秘計
+	-- （表に無い・表に続き方が無い）は、続いている扱い（低へ落とさない）
 	if n.eikyo == "Jibun" then
-		input.kiken = true
+		input.uketa = if gyo and gyo.uketa then gyo.uketa else "Tsuzuku"
 		return input
 	end
-	local gyo = if n.hikei then HikeiNoticeBunrui.HYO[n.hikei] else nil
 	-- 危険でないと決められるのは、だれの発動か分かっていて、プレイヤーが対象にならない秘計か、サーバーが「受けていない」と
 	-- 載せた秘計だけ。ほか（だれの発動か分からない・表に無い秘計・場所を隠す秘計・基準の無い秘計・知らせの無い秘計）は未確定
 	local kikenNashi = dare ~= nil

@@ -200,6 +200,24 @@ function HikeiNotice.detailOf(notice: Notice): string
 	return if reason then failureMessages[reason] or reason else "使えません"
 end
 
+-- 本人が効果を直接受けた発動の知らせ（eikyo が Jibun）の添える文と区切り（#144 の PM判断 2026-11-14 23:00 の 5。「発動」
+-- だけでは本人が受けたことが分からないので、受けた結果として書く。回避の予告・今も続く危険とは書かない: 受けた事実だけで、
+-- 効果が終わった後に出しても状態と食い違わない）。見出しが秘計の名前なので、文には繰り返さない。当たらない知らせは nil。
+-- 分類を効かせる切り替え（Config.luau の TouchControls 節の HikeiNoticeBunrui。既定は off）のときだけ使う
+function HikeiNotice.uketaDetailOf(notice: Notice): string?
+	if notice.kind ~= "Hatsudo" or notice.eikyo ~= "Jibun" then
+		return nil
+	end
+	return `{notice.userName}から受けた`
+end
+
+function HikeiNotice.uketaKugiriOf(notice: Notice): { string }?
+	if notice.kind ~= "Hatsudo" or notice.eikyo ~= "Jibun" then
+		return nil
+	end
+	return { `{notice.userName}から`, "受けた" }
+end
+
 -- 添える文の区切り（つなぐと detailOf の文になる）。狭い知らせは、発動者の名前と助詞の後・文節の間で折り返す（#144）
 function HikeiNotice.detailKugiriOf(notice: Notice): { string }
 	if notice.kind == "Hatsudo" then

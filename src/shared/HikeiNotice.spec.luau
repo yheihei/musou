@@ -234,3 +234,32 @@ test("知らせの dare・sousa・eikyo は無くても受け付け、あれば�
 		expect(HikeiNotice.isNotice(ng)).toBe(false)
 	end
 end)
+
+test(
+	"本人が効果を直接受けた発動（eikyo が Jibun）だけ、受けた結果の文がある。区切りをつなぐと文になる。ほかの知らせは nil（今までの文）",
+	function()
+		local uketa: HikeiNotice.Notice = {
+			kind = "Hatsudo",
+			hikei = "Daikatsu",
+			userName = "敵首領",
+			gun = "Tekigun",
+			dare = "Teki",
+			eikyo = "Jibun",
+		}
+		expect(HikeiNotice.uketaDetailOf(uketa)).toBe("敵首領から受けた")
+		expect(table.concat(HikeiNotice.uketaKugiriOf(uketa) :: { string })).toBe("敵首領から受けた")
+		-- 今までの文は変えない
+		expect(HikeiNotice.detailOf(uketa)).toBe("敵首領が発動")
+		local nashi = table.clone(uketa)
+		nashi.eikyo = "Nashi"
+		expect(HikeiNotice.uketaDetailOf(nashi)).toBe(nil)
+		expect(HikeiNotice.uketaKugiriOf(nashi)).toBe(nil)
+		local fumei = table.clone(uketa)
+		fumei.eikyo = nil
+		expect(HikeiNotice.uketaDetailOf(fumei)).toBe(nil)
+		local kigen = table.clone(uketa)
+		kigen.kind = "Kigengire"
+		expect(HikeiNotice.uketaDetailOf(kigen)).toBe(nil)
+		expect(HikeiNotice.uketaKugiriOf(kigen)).toBe(nil)
+	end
+)
