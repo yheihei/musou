@@ -467,12 +467,20 @@ type ShutsugekiOkuri = (player: Player, members: { Player }, stageId: string, ko
 type KikanOkuri = (player: Player, members: { Player }, koko: () -> ()) -> boolean
 -- 募集の組の出撃を戦闘のサーバーへ送る受け持ち（#190）。shippai は、送れなかったときに呼ぶ関数
 type KumiOkuri = (player: Player, members: { Player }, stageId: string, shippai: () -> ()) -> ()
+-- 出撃を断る受け持ち（IdoService が渡す。#190）。着いた戦闘のサーバーが期待メンバーを待っている間と、そろわずに中止した後に
+-- 理由を返す。窓口の出撃も含めて、このサーバーの出撃のすべてに掛ける
+type ShutsugekiTome = () -> SelectionRules.Reject?
 local shutsugekiOkuri: ShutsugekiOkuri? = nil
+local shutsugekiTome: ShutsugekiTome? = nil
 local kikanOkuri: KikanOkuri? = nil
 local kumiOkuri: KumiOkuri? = nil
 
 function StageService.setShutsugekiOkuri(okuri: ShutsugekiOkuri)
 	shutsugekiOkuri = okuri
+end
+
+function StageService.setShutsugekiTome(tome: ShutsugekiTome)
+	shutsugekiTome = tome
 end
 
 function StageService.setKikanOkuri(okuri: KikanOkuri)
@@ -549,6 +557,10 @@ function StageService.shutsugeki(
 	startScene: string?,
 	koko: boolean?
 ): SelectionRules.Reject?
+	local tome = if shutsugekiTome then shutsugekiTome() else nil
+	if tome then
+		return tome
+	end
 	local scope = PartyService.scopeOf(player)
 	if not stageOverride and scope ~= PartyService.MAIN then
 		return shutsugekiKumi(player, scope)

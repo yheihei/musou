@@ -58,6 +58,8 @@ local kippu: ShutsugekiIdo.Kippu? = nil
 local state = IdoHyoji.new()
 -- 出撃メンバーとしてロビー以外のフェーズを見たか
 local shutsugekiMita = false
+-- 着いたサーバーが出撃を中止したのを見て、文を出したか（同じ中止で出し直さない）
+local chushiMita = false
 local ooi: Ooi? = nil
 local ugoki: RBXScriptConnection? = nil
 -- Roblox の移動画面に引き継ぐ、止まった絵の覆いと、その種類
@@ -230,6 +232,7 @@ local function kiroku(kekka: IdoHyoji.Kekka?)
 		and (
 			kekka.riyu == "Dekita"
 			or kekka.riyu == "Akirameta"
+			or kekka.riyu == "Chushi"
 			or kekka.riyu == "Yameta"
 			or kekka.riyu == "JunbiKigen"
 		)
@@ -483,6 +486,15 @@ local function refresh()
 	if party and party.phase ~= "Lobby" and me and not me.waiting then
 		shutsugekiMita = true
 	end
+	-- 着いたサーバーが、期待メンバーがそろわずに出撃を中止した（#190）。見たときに 1 回だけ、覆いを外して理由と今いる場所を出す
+	-- （切符が読めずに覆いを出していない人にも出す。遅れて着いた人は、入室したときにもう置いてある値で同じ文になる）
+	local chushi = workspace:GetAttribute(ShutsugekiIdo.TOCHAKU_ATTRIBUTE) == "Chushi"
+	if chushi and not chushiMita then
+		chushiMita = true
+		apply(IdoHyoji.chushi(state))
+	elseif not chushi then
+		chushiMita = false
+	end
 	if state.dan == "Oshita" and party then
 		-- 押した直後に、同じサーバーの中で出撃したか、ロビーへ戻った（移動しなかった）。押したときのフェーズと比べる
 		-- （戦闘のサーバーのロビーから押した帰還は、ロビーのままなので外さない）
@@ -508,7 +520,11 @@ local function refresh()
 			apply(
 				IdoHyoji.junbiOwari(
 					state,
-					if shutsugekiMita then "Dekita" elseif jotai == "Akirameta" then "Akirameta" else "Yameta"
+					if shutsugekiMita
+						then "Dekita"
+						elseif jotai == "Akirameta" then "Akirameta"
+						elseif jotai == "Chushi" then "Chushi"
+						else "Yameta"
 				)
 			)
 		end

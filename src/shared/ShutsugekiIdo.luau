@@ -35,6 +35,9 @@ export type Kippu = {
 	members: { Member }?,
 	-- 送った組のリーダーの UserId（着いたサーバーでもリーダーにする）。メンバーの中の人。無ければ着いた順で決まる
 	leader: number?,
+	-- 試行の名前（送るたびに送る側が新しく作る。同じ試行で送った人の切符は同じ値）。着いたサーバーが、最初に着いた人の切符と
+	-- 後から着いた人の切符を照らすのに使う（#190 の PM判断 2026-11-14）。この欄の無い古い切符は nil どうしで照らす
+	shiko: string?,
 }
 
 -- 送る前の、記録の書き込みの待ちの結果
@@ -47,29 +50,47 @@ export type Hozon =
 -- 着いたサーバーで、切符のメンバーを待つか
 export type Tochaku =
 	"Matsu" -- まだ着いていない人がいる
-	| "Hajimeru" -- 着いた人で出撃する
-	| "Akirameru" -- 期限までに誰も着かなかった
+	| "Hajimeru" -- 全員とリーダーが着いた。出撃する
+	| "Chushi" -- 期限までにそろわなかった。出撃を中止する（着いた人だけでは始めない）
+
+-- 着いたサーバーで、最初に着いた人の切符と、後から着いた人の切符を照らした結果
+export type Shogo =
+	"Au" -- 同じ試行の切符で、その人は期待メンバー
+	| "KippuNashi" -- 切符が無い（読めない切符も）
+	| "Shurui" -- 出撃の切符でない
+	| "Shiko" -- 試行が違う
+	| "Stage" -- ステージが違う
+	| "Member" -- 期待メンバー（人・順・選択）が違う
+	| "Leader" -- リーダーが違う
+	| "Hazure" -- 切符は同じだが、その人が期待メンバーにいない
 
 local ShutsugekiIdo = {}
 
 ShutsugekiIdo.VERSION = VERSION
 -- 戦闘のサーバーかを置く workspace の Attribute（boolean。IdoService が置く）
 ShutsugekiIdo.SENTO_ATTRIBUTE = "SentoServer"
--- 着いたサーバーの、切符からの出撃の進みを置く workspace の Attribute（Machi・Hajimeta・Akirameta・Yameta。IdoService が置く）
+-- 着いたサーバーの、切符からの出撃の進みを置く workspace の Attribute（Machi・Hajimeta・Akirameta・Yameta・Chushi。
+-- IdoService が置く）。Chushi は、期待メンバーがそろわずに出撃を中止した状態（#190 の PM判断 2026-11-14）。このサーバーでは
+-- もう出撃せず、着いた人は出撃前の画面の「公開ロビーへ戻る」で帰る
 ShutsugekiIdo.TOCHAKU_ATTRIBUTE = "ShutsugekiTochaku"
 
--- 出撃の切符を作る。members は出撃する順。leader は組のリーダーの UserId
-function ShutsugekiIdo.shutsugekiKippu(stageId: string, members: { Member }, leader: number?): Kippu
+-- 出撃の切符を作る。members は出撃する順。leader は組のリーダーの UserId、shiko は試行の名前
+function ShutsugekiIdo.shutsugekiKippu(stageId: string, members: { Member }, leader: number?, shiko: string?): Kippu
 	local list: { Member } = {}
 	for _, member in members do
 		table.insert(list, { id = member.id, chara = member.chara, hikei = table.clone(member.hikei) })
 	end
-	return { v = VERSION, shurui = "Shutsugeki", stage = stageId, members = list, leader = leader }
+	return { v = VERSION, shurui = "Shutsugeki", stage = stageId, members = list, leader = leader, shiko = shiko }
 end
 
 -- 帰還の切符を作る
 function ShutsugekiIdo.kikanKippu(): Kippu
 	return { v = VERSION, shurui = "Kikan" }
+end
+
+-- 試行の名前の形（英数字とハイフン。GUID が入る長さまで）
+local function isShiko(value: unknown): boolean
+	return type(value) == "string" and #value >= 1 and #value <= 64 and string.match(value, "^[%w%-]+$") ~= nil
 end
 
 local function isUserId(value: unknown): boolean
@@ -147,12 +168,17 @@ function ShutsugekiIdo.yomu(data: unknown): Kippu?
 	if raw.leader ~= nil and (not isUserId(raw.leader) or not seen[raw.leader :: number]) then
 		return nil
 	end
+	-- 試行の名前は無くてもよい（この欄の無い版の切符）。あるのに形が正しくなければ切符ごと読まない
+	if raw.shiko ~= nil and not isShiko(raw.shiko) then
+		return nil
+	end
 	return {
 		v = VERSION,
 		shurui = "Shutsugeki",
 		stage = raw.stage :: string,
 		members = members,
 		leader = raw.leader :: number?,
+		shiko = raw.shiko :: string?,
 	}
 end
 
@@ -190,16 +216,75 @@ function ShutsugekiIdo.okuruBeki(yukou: boolean, sento: boolean, ninzu: number):
 	return yukou and not sento and ninzu == 1
 end
 
--- 着いたサーバーで、切符のメンバーのうち着いた人数と、最初の人が着いてからの秒から、待つか始めるかを決める。
--- 全員が着いたら始める。期限（Config.Ido.TochakuKigen）が来たら、着いた人だけで始める
-function ShutsugekiIdo.tochaku(yotei: number, tsuita: number, keika: number): Tochaku
-	if tsuita >= yotei and tsuita > 0 then
+-- 着いたサーバーで、切符のメンバーのうち着いた人数と、リーダーが着いたかと、最初の人が着いてからの秒から、待つか始めるかを決める
+-- （#190 の PM判断 2026-11-14）。yotei は期待メンバーの数、tsuita はそのうち照合の合った切符で着いている数、
+-- leaderTsuita は切符のリーダーが着いているか（リーダーの無い切符は true を渡す）。
+-- 全員とリーダーが着いたら始める。期限（Config.Ido.TochakuKigen）が来てもそろっていなければ、着いた人だけでは始めずに中止する。
+-- 期限は延ばさない。中止は戻らない（期限の後に全員がそろっても、IdoService は判断し直さない）
+function ShutsugekiIdo.tochaku(yotei: number, tsuita: number, leaderTsuita: boolean, keika: number): Tochaku
+	if yotei > 0 and tsuita >= yotei and leaderTsuita then
 		return "Hajimeru"
 	end
 	if keika < Config.Ido.TochakuKigen then
 		return "Matsu"
 	end
-	return if tsuita > 0 then "Hajimeru" else "Akirameru"
+	return "Chushi"
+end
+
+local function onajiMember(a: Member, b: Member): boolean
+	if a.id ~= b.id or a.chara ~= b.chara or #a.hikei ~= #b.hikei then
+		return false
+	end
+	for index, id in a.hikei do
+		if b.hikei[index] ~= id then
+			return false
+		end
+	end
+	return true
+end
+
+-- 着いたサーバーで、最初に着いた人の切符（saisho。出撃の切符）と、userId の人が持って着いた切符（ato）を照らす。
+-- 試行・ステージ・期待メンバー（人・順・選択）・リーダーがすべて同じで、その人が期待メンバーにいれば Au。
+-- 最初の人も自分の切符で照らす（自分が期待メンバーにいない切符は Hazure）
+function ShutsugekiIdo.shogo(saisho: Kippu, ato: Kippu?, userId: number): Shogo
+	if not ato then
+		return "KippuNashi"
+	end
+	if ato.shurui ~= "Shutsugeki" then
+		return "Shurui"
+	end
+	if ato.shiko ~= saisho.shiko then
+		return "Shiko"
+	end
+	if ato.stage ~= saisho.stage then
+		return "Stage"
+	end
+	local a, b = saisho.members or {}, ato.members or {}
+	if #a ~= #b then
+		return "Member"
+	end
+	for index, member in a do
+		if not onajiMember(member, b[index]) then
+			return "Member"
+		end
+	end
+	if ato.leader ~= saisho.leader then
+		return "Leader"
+	end
+	return if ShutsugekiIdo.memberOf(saisho, userId) then "Au" else "Hazure"
+end
+
+-- 着いたサーバーで、人が押した出撃（Remote）を断る理由。jotai は切符からの出撃の進み（無ければ nil）、jido は IdoService が
+-- 切符のとおりに出撃している最中の呼び出しか。中止（Chushi）の後は、このサーバーではもう出撃させない（着いた人だけの
+-- 部分開戦と、遅れて着いた人との開戦を防ぐ）。待っている間（Machi）は、IdoService の出撃だけを通す
+function ShutsugekiIdo.shutsugekiTome(jotai: string?, jido: boolean): ("TochakuChushi" | "TochakuMachi")?
+	if jotai == "Chushi" then
+		return "TochakuChushi"
+	end
+	if jotai == "Machi" and not jido then
+		return "TochakuMachi"
+	end
+	return nil
 end
 
 -- 着いたサーバーで選び直しと出撃を断られたとき、もう一度試すか。keika は最初の人が着いてからの秒。
@@ -215,12 +300,12 @@ end
 
 -- クライアントが、切符からの出撃を待つ間か（覆いを出し、出撃前の画面を出さない）。
 -- shutsugekiMita は出撃メンバーとしてロビー以外のフェーズを見たか、jotai は TOCHAKU_ATTRIBUTE の値、keika は入室からの秒。
--- サーバーがあきらめたか、期限（Config.Ido.ErabiKigen）が来たら待たない（出撃前の画面に任せる）
+-- サーバーがあきらめたか中止したか、期限（Config.Ido.ErabiKigen）が来たら待たない（出撃前の画面に任せる）
 function ShutsugekiIdo.shutsugekiMachi(kippu: Kippu?, shutsugekiMita: boolean, jotai: unknown, keika: number): boolean
 	if not kippu or kippu.shurui ~= "Shutsugeki" or shutsugekiMita then
 		return false
 	end
-	if jotai == "Akirameta" or jotai == "Yameta" then
+	if jotai == "Akirameta" or jotai == "Yameta" or jotai == "Chushi" then
 		return false
 	end
 	return keika < Config.Ido.ErabiKigen

@@ -89,6 +89,8 @@ export type RejectReason =
 	| "IdoShippai" -- 出撃する組を戦闘のサーバーへ送れなかった（#190）
 	| "NinzuChoka" -- 募集の組の人数の上限を、今の人数より少なくしようとした（#191）
 	| "NinzuFusoku" -- 募集の組の在籍の人数が、設定人数にそろっていない（#185。Config の Boshu 節の SoroiYukou が有効な間だけ）
+	| "TochakuChushi" -- 着いた戦闘のサーバーが、期待メンバーがそろわずに出撃を中止した後の出撃（#190）
+	| "TochakuMachi" -- 着いた戦闘のサーバーが、期待メンバーの到着を待っている間の出撃（#190）
 RemoteSchema.rejectReasons = {
 	"NotLobby",
 	"NotLeader",
@@ -123,6 +125,8 @@ RemoteSchema.rejectReasons = {
 	"IdoShippai",
 	"NinzuChoka",
 	"NinzuFusoku",
+	"TochakuChushi",
+	"TochakuMachi",
 } :: { RejectReason }
 
 -- パーティーのメンバーごとの写し

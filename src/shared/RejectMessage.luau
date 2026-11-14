@@ -41,6 +41,8 @@ local messages: { [RemoteSchema.RejectReason]: string } = {
 	IdoShippai = "戦場へ移動できませんでした。もう一度出撃してください",
 	NinzuChoka = "今の人数より少なくはできません",
 	NinzuFusoku = "設定した人数がそろっていません",
+	TochakuChushi = "全員がそろわなかったため、ここでは出撃できません。公開ロビーへ戻ってください",
+	TochakuMachi = "メンバーの到着を待っています",
 }
 
 -- 拒否の理由の文。表に無い理由はそのまま返す

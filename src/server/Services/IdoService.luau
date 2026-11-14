@@ -20,7 +20,13 @@
 --   Player の Attribute（IdoHyoji.ATTRIBUTE）に置く。クライアント（IdoClient）が読み込み表示に使う。送る組のメンバーにだけ
 --   置くので、別の組の画面には出ない。失敗の知らせは、同じサーバーの中の動きへ落とす前に置く（#187 の PM判断 2026-11-12 08:50）
 -- - 経路の旗（窓口の上書きを含む）は workspace の Attribute（IdoHyoji.YUKOU_ATTRIBUTE）にも置く
--- - 2人以上が着くときの確認（全員がそろうこと、一部だけ着いたときの開始）と、保存と読み込みの重なりは未確認（#185 の分割案 6・7）
+-- - 着いたサーバーは、最初に着いた人の切符で試行（shiko）・ステージ・期待メンバー・リーダーを決め、後から着いた人の切符を
+--   それと照らす（ShutsugekiIdo.shogo）。照合の合った期待メンバーの全員とリーダーがそろったら出撃する。
+--   Config.Ido.TochakuKigen 秒でそろわなければ、着いた人だけでは始めずに中止する（Chushi。#190 の PM判断 2026-11-14）。
+--   待っている間に照合の合わない人（切符なし・別の試行・中身の違う切符・期待メンバーでない人）が着いても中止する。
+--   中止は戻らない。このサーバーではもう出撃を受け付けず（TochakuChushi）、着いた人はロビーのフェーズのまま、出撃前の画面の
+--   「公開ロビーへ戻る」（保存の待ちを通る今までの帰還）で帰る。強制の帰還、追っての送り、報酬と記録の書き込みはしない
+-- - 2人以上が実際に着くときの確認と、保存と読み込みの重なりは未確認（#185 の分割案 6・7）
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -68,11 +74,23 @@ type Tochaku = {
 	kippu: ShutsugekiIdo.Kippu,
 	-- 最初の人が着いた時刻（os.clock）
 	hajime: number,
-	-- Machi は選び直しの途中、Hajimeta は出撃した、Akirameta は期限切れ、Yameta は先にロビー以外のフェーズになっていた
-	jotai: "Machi" | "Hajimeta" | "Akirameta" | "Yameta",
+	-- Machi は到着の待ちと選び直しの途中、Hajimeta は出撃した、Akirameta は全員そろったが選び直しが期限まで通らなかった、
+	-- Yameta は先にロビー以外のフェーズになっていた、Chushi は期待メンバーがそろわずに中止した（戻らない）
+	jotai: Jotai,
 	-- 最後に断られた理由
 	kyohi: string?,
+	-- 照合の合った切符で着いた人（UserId から）
+	atta: { [number]: boolean },
+	-- 中止の理由。Kigen は期限までにそろわなかった、Fuitchi は待っている間に照合の合わない人が着いた
+	chushi: ("Kigen" | "Fuitchi")?,
+	-- 中止したときの、着いていた数
+	chushiTsuita: number?,
+	-- 照合の合わなかった回数と、最後の照合（UserId:結果@そのときの進み）
+	fuitchi: number,
+	shogo: string?,
 }
+
+type Jotai = "Machi" | "Hajimeta" | "Akirameta" | "Yameta" | "Chushi"
 
 -- 窓口で上書きした経路の旗。nil なら Config のまま
 local yukouOverride: boolean? = nil
@@ -101,6 +119,10 @@ local kikanOwatta: number? = nil
 -- ロビーからの帰還を、前の試行が終わった直後なので受け付けなかった回数（確認用）
 local modoruKotowatta = 0
 local tochaku: Tochaku? = nil
+-- 切符のとおりに出撃している最中か（待っている間の出撃のうち、これだけを通す）
+local jidoChu = false
+-- 窓口で作った確認用の到着の待ちの数（試行の名前に使う）
+local mogiBan = 0
 -- 入ったときに読んだ切符の種類（UserId から。確認用）
 local kippuShurui: { [number]: string } = {}
 
@@ -270,7 +292,13 @@ local function kippuOf(stageId: string, members: { Player }, leader: number?): S
 	if nise == "Member" and #list < Config.Party.MaxMembers then
 		table.insert(list, { id = 1, chara = nil, hikei = {} })
 	end
-	return ShutsugekiIdo.shutsugekiKippu(if nise == "Stage" then "NaiStage" else stageId, list, leader)
+	-- 試行の名前は送るたびに新しく作る（予約サーバーの ID とは別の値。切符はクライアントから見える）
+	return ShutsugekiIdo.shutsugekiKippu(
+		if nise == "Stage" then "NaiStage" else stageId,
+		list,
+		leader,
+		HttpService:GenerateGUID(false)
+	)
 end
 
 -- 出撃を予約サーバーへ送る。送ったら（送っている最中も）true、同じサーバーで始めるなら false
@@ -352,12 +380,17 @@ local function onTeleportInitFailed(player: Player, result: Enum.TeleportResult,
 	teleport(okuri, { player })
 end
 
--- 切符のメンバーのうち、着いていて、待機中でない人（切符の順）
-local function tsuitaMembers(kippu: ShutsugekiIdo.Kippu): { Player }
+-- 切符のメンバーのうち、照合の合った切符で着いていて、待機中でない人（切符の順）
+local function tsuitaMembers(current: Tochaku): { Player }
 	local result = {}
-	for _, member in kippu.members or {} do
+	for _, member in current.kippu.members or {} do
 		local player = Players:GetPlayerByUserId(member.id)
-		if player and PartyService.isMember(member.id) and not PartyService.isWaiting(player) then
+		if
+			player
+			and current.atta[member.id]
+			and PartyService.isMember(member.id)
+			and not PartyService.isWaiting(player)
+		then
 			table.insert(result, player)
 		end
 	end
@@ -394,26 +427,87 @@ local function erabu(kippu: ShutsugekiIdo.Kippu, tsuita: { Player }): SelectionR
 			end
 		end
 	end
-	return StageService.shutsugeki(leader, nil, nil, true)
+	-- 待っている間の出撃は、ここからの呼び出しだけを通す（失敗しても印を残さない）
+	jidoChu = true
+	local ok, reject = pcall(StageService.shutsugeki, leader, nil, nil, true)
+	jidoChu = false
+	if not ok then
+		error(reject, 0)
+	end
+	return reject
 end
 
-local function setJotai(current: Tochaku, jotai: "Machi" | "Hajimeta" | "Akirameta" | "Yameta")
+local function setJotai(current: Tochaku, jotai: Jotai)
 	current.jotai = jotai
 	workspace:SetAttribute(ShutsugekiIdo.TOCHAKU_ATTRIBUTE, jotai)
+end
+
+-- 出撃を中止する（待っている間だけ。戻らない）。変えるのは進みと workspace の Attribute だけで、フェーズ・選択・記録には触らない。
+-- 着いた人はロビーのフェーズのまま残り、クライアントは Attribute を見て覆いを外し、理由と今いる場所の文を出す
+local function chushiSuru(current: Tochaku, riyu: "Kigen" | "Fuitchi", tsuita: number)
+	if current.jotai ~= "Machi" then
+		return
+	end
+	current.chushi = riyu
+	current.chushiTsuita = tsuita
+	setJotai(current, "Chushi")
+	warn(
+		`IdoService: 期待メンバーがそろわなかったので、出撃を中止した（{riyu}。着いた {tsuita}/{#(current.kippu.members or {})}）`
+	)
+end
+
+-- 切符のリーダーが着いているか。リーダーの無い切符（1人の出撃）は true
+local function leaderTsuita(current: Tochaku, tsuita: { Player }): boolean
+	local leader = current.kippu.leader
+	if not leader then
+		return true
+	end
+	for _, player in tsuita do
+		if player.UserId == leader then
+			return true
+		end
+	end
+	return false
+end
+
+-- 着いた人の切符を、最初に着いた人の切符と照らす。合えば到着に数える。待っている間に合わない人が着いたら中止する。
+-- 出撃した後と中止した後は、数えるだけで何も始めない（遅れて着いた人は、今までの途中参加の待機か、ロビーのフェーズに残る）
+local function ukeru(current: Tochaku, userId: number, kippu: ShutsugekiIdo.Kippu?): ShutsugekiIdo.Shogo
+	local kekka = ShutsugekiIdo.shogo(current.kippu, kippu, userId)
+	current.shogo = `{userId}:{kekka}@{current.jotai}`
+	if kekka == "Au" then
+		current.atta[userId] = true
+		return kekka
+	end
+	current.atta[userId] = nil
+	current.fuitchi += 1
+	chushiSuru(current, "Fuitchi", #tsuitaMembers(current))
+	return kekka
+end
+
+-- 人が押した出撃を断る理由（StageService に渡す）。中止の後と、待っている間の IdoService 以外からの出撃
+local function shutsugekiTome(): SelectionRules.Reject?
+	local current = tochaku
+	return ShutsugekiIdo.shutsugekiTome(if current then current.jotai else nil, jidoChu)
 end
 
 -- 着いたサーバーで、切符のメンバーを待ち、選び直して出撃する
 local function runTochaku(current: Tochaku)
 	while true do
+		if current.jotai ~= "Machi" or tochaku ~= current then
+			-- 照合の合わない人が着いて中止したか、窓口で作り直した
+			return
+		end
 		if PartyService.getPhase() ~= "Lobby" then
 			setJotai(current, "Yameta")
 			return
 		end
 		local keika = os.clock() - current.hajime
-		local tsuita = tsuitaMembers(current.kippu)
-		local handan = ShutsugekiIdo.tochaku(#(current.kippu.members or {}), #tsuita, keika)
-		if handan == "Akirameru" then
-			setJotai(current, "Akirameta")
+		local tsuita = tsuitaMembers(current)
+		local handan =
+			ShutsugekiIdo.tochaku(#(current.kippu.members or {}), #tsuita, leaderTsuita(current, tsuita), keika)
+		if handan == "Chushi" then
+			chushiSuru(current, "Kigen", #tsuita)
 			return
 		end
 		if handan == "Hajimeru" then
@@ -435,6 +529,30 @@ local function runTochaku(current: Tochaku)
 	end
 end
 
+-- 最初に着いた人の切符で、到着の待ちを作る。susumeru は確認用に進めておく秒、userId は切符を持って着いた人
+local function hajimeru(kippu: ShutsugekiIdo.Kippu, susumeru: number, userId: number): Tochaku
+	local current: Tochaku = {
+		kippu = kippu,
+		hajime = os.clock() - susumeru,
+		jotai = "Machi",
+		kyohi = nil,
+		atta = {},
+		chushi = nil,
+		chushiTsuita = nil,
+		fuitchi = 0,
+		shogo = nil,
+	}
+	tochaku = current
+	-- 送った組のリーダーを、着いた順に依らずリーダーにする（着いていなければ、着いた人の中で決まる）。
+	-- リーダーの無い切符は上書きを外す
+	PartyService.setLeaderOverride(kippu.leader)
+	setJotai(current, "Machi")
+	-- 最初の人も自分の切符で照らす（自分が期待メンバーにいない切符なら、ここで中止する）
+	ukeru(current, userId, kippu)
+	task.spawn(runTochaku, current)
+	return current
+end
+
 local function onPlayerAdded(player: Player)
 	if not SentoHantei.yomuServer() then
 		-- 本番の公開サーバーは切符を読まない
@@ -442,20 +560,22 @@ local function onPlayerAdded(player: Player)
 	end
 	local kippu = SentoHantei.miru(player)
 	kippuShurui[player.UserId] = if kippu then kippu.shurui else "Nashi"
-	if SentoHantei.isSento() and not tochaku and kippu and kippu.shurui == "Shutsugeki" then
-		local current: Tochaku = { kippu = kippu, hajime = os.clock(), jotai = "Machi", kyohi = nil }
-		tochaku = current
-		if kippu.leader then
-			-- 送った組のリーダーを、着いた順に依らずリーダーにする（着いていなければ、着いた人の中で決まる）
-			PartyService.setLeaderOverride(kippu.leader)
-		end
-		setJotai(current, "Machi")
-		task.spawn(runTochaku, current)
+	local current = tochaku
+	if current then
+		-- 最初に着いた人の切符と照らす（遅れて着いた人、入り直した人、別の切符の人）
+		ukeru(current, player.UserId, kippu)
+	elseif SentoHantei.isSento() and kippu and kippu.shurui == "Shutsugeki" then
+		hajimeru(kippu, 0, player.UserId)
 	end
 end
 
 local function onPlayerRemoving(player: Player)
 	kippuShurui[player.UserId] = nil
+	local current = tochaku
+	if current then
+		-- 入り直したら、もう一度切符を照らす
+		current.atta[player.UserId] = nil
+	end
 	local okuri = idoChu[player.UserId]
 	if not okuri then
 		return
@@ -468,6 +588,55 @@ local function onPlayerRemoving(player: Player)
 	end
 	-- 全員が出た
 	okuri.owari = true
+end
+
+-- 到着の待ちの状態の 1 行（DumpIdo）
+local function tochakuBun(current: Tochaku): string
+	local tsuita = tsuitaMembers(current)
+	return string.format(
+		"%s(%s,%.1fs,kyohi=%s,tsuita=%d/%d,leader=%s,shiko=%s,chushi=%s,fuitchi=%d,shogo=%s)",
+		current.jotai,
+		tostring(current.kippu.stage),
+		os.clock() - current.hajime,
+		current.kyohi or "-",
+		-- 中止した後は、中止したときの数
+		current.chushiTsuita or #tsuita,
+		#(current.kippu.members or {}),
+		tostring(leaderTsuita(current, tsuita)),
+		current.kippu.shiko or "-",
+		current.chushi or "-",
+		current.fuitchi,
+		current.shogo or "-"
+	)
+end
+
+-- 窓口の確認用の切符。今いる人と今の選択から作り、ninzu に足りない分は来ない人（UserId 1 から）で埋める
+local function mogiKippu(ninzu: number, leaderHoka: boolean, shiko: string): ShutsugekiIdo.Kippu
+	local list: { ShutsugekiIdo.Member } = {}
+	for _, player in Players:GetPlayers() do
+		if #list < ninzu then
+			table.insert(list, {
+				id = player.UserId,
+				chara = SelectionService.getCharacter(player),
+				hikei = SelectionService.getHikei(player),
+			})
+		end
+	end
+	local iru = #list
+	if iru == 0 then
+		error("プレイヤーがいない", 0)
+	end
+	for id = 1, ninzu - iru do
+		table.insert(list, { id = id, chara = nil, hikei = {} })
+	end
+	if leaderHoka and iru >= ninzu then
+		error("hoka（来ない人をリーダーにする）は、人数を今いる人より多くする", 0)
+	end
+	local stage = SelectionService.getStage()
+	if not stage then
+		error("先にステージを選ぶ（切符に載せる）", 0)
+	end
+	return ShutsugekiIdo.shutsugekiKippu(stage, list, if leaderHoka then 1 else list[1].id, shiko)
 end
 
 local function registerDebugCommands()
@@ -544,7 +713,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetIdoNise",
 		"<Member|Stage|off>",
-		"次に送る出撃の切符を確認用にする。Member は来ない人（UserId 1）を足す（着いたサーバーが TochakuKigen 秒待ってから、着いた人だけで出撃するのを確かめる）。Stage は存在しないステージにする（着いたサーバーが ErabiKigen 秒であきらめ、覆いが外れて出撃前の画面が出るのを確かめる）。off で選択のままに戻す",
+		"次に送る出撃の切符を確認用にする。Member は来ない人（UserId 1）を足す（着いたサーバーが TochakuKigen 秒待ってから、着いた人だけでは始めずに出撃を中止するのを確かめる）。Stage は存在しないステージにする（着いたサーバーが ErabiKigen 秒であきらめ、覆いが外れて出撃前の画面が出るのを確かめる）。off で選択のままに戻す",
 		function(value)
 			if value == "Member" or value == "Stage" then
 				nise = value
@@ -557,9 +726,93 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"MogiTochaku",
+		"<人数 1〜4|off> [jibun|hoka] [進める秒]",
+		"Studio のテストプレイの間、移らずに、着いた戦闘のサーバーの到着の待ちを作る（#190。本番では何もしない）。このサーバーを戦闘のサーバーとして扱い（SetSento on と同じ）、今いる人と今の選択から期待メンバーが <人数> の切符を作って、今いる人がその切符で着いたことにする。足りない分は来ない人（UserId 1 から）で、hoka は来ない人をリーダーにする。人数が今いる人と同じならすぐ出撃し、多ければ TochakuKigen 秒で中止する（進める秒で、最初の人が着いてからの秒を進めておける）。先にステージとキャラクターを選んでおく。off は到着の待ちを消して、戦闘のサーバーの扱いも戻す（中止の後に出撃を試し直すとき）",
+		function(value, leader, susumeru)
+			if not RunService:IsStudio() then
+				return "本番では到着の待ちを作らない"
+			end
+			if value == "off" then
+				tochaku = nil
+				workspace:SetAttribute(ShutsugekiIdo.TOCHAKU_ATTRIBUTE, nil)
+				PartyService.setLeaderOverride(nil)
+				SentoHantei.setKakunin(false)
+				return "到着の待ちを消した（戦闘のサーバーの扱いも戻した）"
+			end
+			local ninzu = DebugCommand.toNumber(value, "人数")
+			if ninzu % 1 ~= 0 or ninzu < 1 or ninzu > Config.Party.MaxMembers then
+				error(`人数は 1〜{Config.Party.MaxMembers}（{tostring(value)}）`, 0)
+			end
+			if leader ~= nil and leader ~= "jibun" and leader ~= "hoka" then
+				error(`リーダーは jibun か hoka（{tostring(leader)}）`, 0)
+			end
+			if PartyService.getPhase() ~= "Lobby" then
+				error(`ロビーのフェーズで使う（今は {PartyService.getPhase()}）`, 0)
+			end
+			local byo = if susumeru ~= nil then DebugCommand.toNumber(susumeru, "進める秒") else 0
+			mogiBan += 1
+			local kippu = mogiKippu(ninzu, leader == "hoka", `Mogi-{mogiBan}`)
+			SentoHantei.setKakunin(true)
+			local saisho = Players:GetPlayers()[1]
+			local current = hajimeru(kippu, byo, saisho.UserId)
+			-- 今いるほかの人も、同じ切符で着いたことにする
+			for _, player in Players:GetPlayers() do
+				if player ~= saisho then
+					ukeru(current, player.UserId, kippu)
+				end
+			end
+			return `到着の待ちを作った tochaku={tochakuBun(current)}`
+		end
+	)
+	DebugCommand.register(
+		"MogiKippu",
+		"<onaji|shiko|stage|member|leader|kikan|nashi> [UserId]",
+		"MogiTochaku で作った（か、実際に着いて作られた）到着の待ちへ、後から着いた人の切符を照らす処理を通す（#190。Studio のテストプレイの間だけ）。onaji は最初の切符と同じ（遅着・入り直しの重複）、shiko は別の試行、stage は別のステージ、member は期待メンバーが違う、leader はリーダーが違う、kikan は帰還の切符、nashi は切符なし。UserId を省くと最初のプレイヤー（来ない人は 1 から）。待っている間に照合が合わなければ中止する。出撃した後と中止した後は、数えるだけで何も始めない。返すのは照合の結果と、その後の状態",
+		function(value, id)
+			if not RunService:IsStudio() then
+				return "本番では切符を作らない"
+			end
+			local current = tochaku
+			if not current then
+				error("到着の待ちが無い（先に MogiTochaku）", 0)
+			end
+			local saisho = current.kippu
+			local userId = if id ~= nil then DebugCommand.toNumber(id, "UserId") else Players:GetPlayers()[1].UserId
+			local members = saisho.members or {}
+			local kippu: ShutsugekiIdo.Kippu?
+			if value == "onaji" then
+				kippu = saisho
+			elseif value == "shiko" then
+				kippu = ShutsugekiIdo.shutsugekiKippu(saisho.stage :: string, members, saisho.leader, "Betsu")
+			elseif value == "stage" then
+				kippu = ShutsugekiIdo.shutsugekiKippu("NaiStage", members, saisho.leader, saisho.shiko)
+			elseif value == "member" then
+				local list = table.clone(members)
+				table.insert(list, { id = 999, chara = nil, hikei = {} })
+				kippu = ShutsugekiIdo.shutsugekiKippu(saisho.stage :: string, list, saisho.leader, saisho.shiko)
+			elseif value == "leader" then
+				kippu = ShutsugekiIdo.shutsugekiKippu(saisho.stage :: string, members, nil, saisho.shiko)
+			elseif value == "kikan" then
+				kippu = ShutsugekiIdo.kikanKippu()
+			elseif value == "nashi" then
+				kippu = nil
+			else
+				error(
+					`onaji・shiko・stage・member・leader・kikan・nashi のどれかで指定する（{tostring(
+						value
+					)}）`,
+					0
+				)
+			end
+			local kekka = ukeru(current, userId, kippu)
+			return `shogo={kekka} tochaku={tochakuBun(current)} phase={PartyService.getPhase()}`
+		end
+	)
+	DebugCommand.register(
 		"DumpIdo",
 		"",
-		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み、hozon は最後に送る前に記録の書き込みを待った秒と結果（Kaketa は書けて送った、Shippai は保存に失敗した変更が残って送らなかった、Jikangire は書き終わらずに送らなかった）、tsuchi は最後にメンバーの Attribute（IdoJotai）に置いた知らせ（番号|種類|段階|理由|失敗の後にいる場所|やり直した回数|保存を待った秒）、tome は移動の呼び出しを止めているか、modoru は最後に帰還の試行が終わってからの秒/その直後なのでロビーからの帰還を受け付けない間か（Config の Ido 節の ModoruMachi 秒）/受け付けなかった回数（試行がまだ無ければ秒は -）、han は読み込み表示の版とプレースの版",
+		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み（進み(ステージ,最初の人が着いてからの秒,kyohi=最後に断られた理由,tsuita=照合の合った切符で着いている数/期待メンバーの数（中止の後は中止したときの数）,leader=切符のリーダーが着いているか,shiko=試行の名前,chushi=中止の理由（Kigen は期限までにそろわなかった、Fuitchi は待っている間に照合の合わない人が着いた）,fuitchi=照合の合わなかった回数,shogo=最後の照合（UserId:結果@そのときの進み））。進みの Chushi は期待メンバーがそろわずに出撃を中止した状態で、このサーバーではもう出撃を受け付けない）、hozon は最後に送る前に記録の書き込みを待った秒と結果（Kaketa は書けて送った、Shippai は保存に失敗した変更が残って送らなかった、Jikangire は書き終わらずに送らなかった）、tsuchi は最後にメンバーの Attribute（IdoJotai）に置いた知らせ（番号|種類|段階|理由|失敗の後にいる場所|やり直した回数|保存を待った秒。やり直した回数は、その試行で TeleportInitFailed からやり直した合計で、人ごとではない。上限は Config の Ido 節の Yarinaoshi）、tome は移動の呼び出しを止めているか、modoru は最後に帰還の試行が終わってからの秒/その直後なのでロビーからの帰還を受け付けない間か（Config の Ido 節の ModoruMachi 秒）/受け付けなかった回数（試行がまだ無ければ秒は -）、han は読み込み表示の版とプレースの版",
 		function()
 			local chu = 0
 			for _ in idoChu do
@@ -580,9 +833,7 @@ local function registerDebugCommands()
 				otoshitaRiyu or "-",
 				chu,
 				table.concat(kippu, ","),
-				if current
-					then `{current.jotai}({current.kippu.stage},{string.format("%.1f", os.clock() - current.hajime)}s,kyohi={current.kyohi or "-"})`
-					else "-",
+				if current then tochakuBun(current) else "-",
 				PartyService.getPhase(),
 				if hozonMatta then string.format("%.1f/%s", hozonMatta, hozonKekka or "-") else "-",
 				saigoTsuchi or "-",
@@ -605,6 +856,7 @@ function IdoService.start()
 	yukouOku()
 	StageService.setShutsugekiOkuri(okuruShutsugeki)
 	StageService.setKikanOkuri(okuruKikan)
+	StageService.setShutsugekiTome(shutsugekiTome)
 	StageService.setKumiOkuri(okuruKumi)
 	TeleportService.TeleportInitFailed:Connect(onTeleportInitFailed)
 	Players.PlayerAdded:Connect(onPlayerAdded)

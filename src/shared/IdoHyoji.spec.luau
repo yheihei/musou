@@ -287,6 +287,48 @@ test(
 )
 
 test(
+	"着いたサーバーが出撃を中止したら、覆いを外して、そろわなかったことと今いる場所を書く（#190）",
+	function()
+		local bun =
+			"全員がそろわなかったため、出撃を中止しました。今のサーバーのロビーにいます"
+		-- 切符を持って着いて、準備の覆いを出している人
+		local state = IdoHyoji.tsuita(IdoHyoji.new(), "Shutsugeki", 0)
+		local chushi = IdoHyoji.chushi(state)
+		expect(IdoHyoji.busy(chushi)).toBe(false)
+		local kekka = chushi.kekka :: IdoHyoji.Kekka
+		expect(kekka.riyu).toBe("Chushi")
+		expect(kekka.basho).toBe("ImaLobby")
+		expect(IdoHyoji.shippaiBun(kekka)).toBe(bun)
+		expect(chushi.owari).toBe(state.owari + 1)
+		-- 準備の終わりとして渡しても同じ文
+		expect(IdoHyoji.shippaiBun(IdoHyoji.junbiOwari(state, "Chushi").kekka :: IdoHyoji.Kekka)).toBe(bun)
+		-- 覆いを出していない人（切符が読めずに着いた人）にも出す
+		local nashi = IdoHyoji.chushi(IdoHyoji.new())
+		expect(IdoHyoji.shippaiBun(nashi.kekka :: IdoHyoji.Kekka)).toBe(bun)
+		-- 帰還を送っている間の表示と、帰還して着いた準備には触らない
+		local kikan = IdoHyoji.osu(IdoHyoji.new(), "Kikan", 0)
+		expect(IdoHyoji.chushi(kikan)).toBe(kikan)
+		local tsuita = IdoHyoji.tsuita(IdoHyoji.new(), "Kikan", 0)
+		expect(IdoHyoji.chushi(tsuita)).toBe(tsuita)
+		-- 中止の後の「公開ロビーへ戻る」の知らせ（番号 1 から）は、そのまま読む
+		local modoru = IdoHyoji.tsuchi(chushi, {
+			ban = 1,
+			shurui = "Kikan",
+			dan = "Setsuzoku",
+			riyu = nil,
+			basho = nil,
+			kaisu = 0,
+			hozon = nil,
+		}, 1)
+		expect(modoru.dan).toBe("Setsuzoku")
+		-- 中止の後は、戦闘のサーバーのロビーで「公開ロビーへ戻る」を出し、リーダーの帰還を受け付ける（待っている間は受け付けない）
+		expect(IdoHyoji.modoruDasu(true, "Lobby")).toBe(true)
+		expect(IdoHyoji.modoreru(true, "Lobby", true, false)).toBe(true)
+		expect(IdoHyoji.modoreru(true, "Lobby", true, true)).toBe(false)
+	end
+)
+
+test(
 	"帰還して着いたロビーの準備は、期限で覆いを外すだけ（公開ロビーには着いている）",
 	function()
 		local state = IdoHyoji.tsuita(IdoHyoji.new(), "Kikan", 0)
@@ -433,7 +475,7 @@ test("覆いの文は、見出しと状態の 1 行。文は重ならない", fu
 	expect(IdoHyoji.jotai("Hozon", "Kikan", 0)).toBe("記録を保存しています")
 	expect(IdoHyoji.jotai("Setsuzoku", "Kikan", 0)).toBe("サーバーへ接続しています")
 	local list = IdoHyoji.bunIchiran()
-	expect(#list).toBe(21)
+	expect(#list).toBe(22)
 	local seen: { [string]: boolean } = {}
 	for _, text in list do
 		expect(seen[text]).toBe(nil)

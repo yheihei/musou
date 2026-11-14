@@ -39,6 +39,7 @@ export type Riyu =
 	| "OutoNashi" -- 押してから期限が過ぎても返事が無かった（手元）
 	| "HyojiKigen" -- サーバーの失敗の知らせが届かないまま、表示の期限が過ぎた（手元）
 	| "Akirameta" -- 着いたサーバーが、切符からの出撃をあきらめた
+	| "Chushi" -- 着いたサーバーが、期待メンバーがそろわなかったので出撃を中止した（#190）
 	| "JunbiKigen" -- 着いた後の準備が期限までに済まなかった（手元）
 	| "Dekita" -- 着いた後の準備が済んだ
 	| "Yameta" -- 着いたときには、もう戦いが始まっていた
@@ -366,13 +367,24 @@ function IdoHyoji.tsuita(state: State, shurui: Shurui, now: number): State
 	return next
 end
 
--- 着いた後の準備が終わった。riyu は Dekita（済んだ）・Akirameta（サーバーがあきらめた）・Yameta（もう戦いが始まっていた）
-function IdoHyoji.junbiOwari(state: State, riyu: "Dekita" | "Akirameta" | "Yameta"): State
+-- 着いた後の準備が終わった。riyu は Dekita（済んだ）・Akirameta（サーバーがあきらめた）・Yameta（もう戦いが始まっていた）・
+-- Chushi（期待メンバーがそろわず、サーバーが出撃を中止した）
+function IdoHyoji.junbiOwari(state: State, riyu: "Dekita" | "Akirameta" | "Yameta" | "Chushi"): State
 	if state.dan ~= "Junbi" then
 		return state
 	end
-	local basho: Basho = if riyu == "Akirameta" then "ImaLobby" else "Sakino"
+	local basho: Basho = if riyu == "Akirameta" or riyu == "Chushi" then "ImaLobby" else "Sakino"
 	return owaru(state, state.shurui :: Shurui, riyu, basho, 0)
+end
+
+-- 着いたサーバーが出撃を中止した（workspace の Attribute の Chushi を見た。#190 の PM判断 2026-11-14）。
+-- 出撃の準備の覆いを外し、理由と今いる場所を残す。覆いを出していない人（切符が読めずに着いた人）にも同じ文を出す。
+-- 帰還を送っている間の表示には触らない
+function IdoHyoji.chushi(state: State): State
+	if state.dan ~= nil and not (state.dan == "Junbi" and state.shurui == "Shutsugeki") then
+		return state
+	end
+	return owaru(state, "Shutsugeki", "Chushi", "ImaLobby", 0)
 end
 
 -- 今の段階の期限（段階が始まってからの秒）
@@ -432,6 +444,7 @@ local RIYU: { [string]: string } = {
 	OutoNashi = "サーバーから応答がありませんでした",
 	HyojiKigen = "移動が終わりませんでした",
 	Junbi = "出撃の準備ができませんでした",
+	Chushi = "全員がそろわなかったため、出撃を中止しました",
 }
 
 local BASHO: { [string]: string } = {
@@ -459,6 +472,8 @@ function IdoHyoji.shippaiBun(kekka: Kekka): string?
 		mae = RIYU[riyu]
 	elseif riyu == "Akirameta" or riyu == "JunbiKigen" then
 		mae = RIYU.Junbi
+	elseif riyu == "Chushi" then
+		mae = RIYU.Chushi
 	else
 		mae = RIYU[kekka.shurui]
 	end
