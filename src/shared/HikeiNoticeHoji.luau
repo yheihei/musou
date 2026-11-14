@@ -114,6 +114,40 @@ function HikeiNoticeHoji.yusenOf(shurui: string): number
 	return table.find(HikeiNoticeHoji.YUSEN, shurui) or 0
 end
 
+-- 知らせの分類の入力（仮。#144 の PM判断 2026-11-14 15:51「発動はすべて低、を確定しない。誰の何の結果か・現在の判断に
+-- 必要かで分類し、本人の操作結果と即時の危険情報を優先」）。dare は誰の秘計か（Honnin 本人・Mikata 味方の他人・Teki 敵。
+-- 省くと分からない）、sousaKekka は本人の操作の結果か、kiken は即時の危険か（敵の落石・大火計・爆破罠・伏兵など。
+-- 今のデータで分からなければ省く）。shurui だけなら今までの決まり（juyoOf・yusenOf）と同じ
+export type BunruiInput = {
+	shurui: string,
+	dare: ("Honnin" | "Mikata" | "Teki")?,
+	sousaKekka: boolean?,
+	kiken: boolean?,
+}
+
+export type Bunrui = {
+	-- 重要か（保持の秒の目安で捨てない・落とすと未解決に数える）、優先順（小さいほど先に出し、大きいほど先に落とす）、
+	-- 決めた理由（Kiken 即時の危険・Sousa 本人の操作の結果・Shurui 種類の表のまま）
+	juyo: boolean,
+	yusen: number,
+	riyu: "Kiken" | "Sousa" | "Shurui",
+}
+
+-- 知らせの分類（仮。まだ保持の容量と落とす順には使っていない。juyoOf・yusenOf を置き換える候補）。即時の危険がいちばん先、
+-- 次が本人の操作の結果（発動でも重要にする）で、どちらも種類の表より先（優先順は -2・-1 に種類の順の小数を足す）。
+-- どちらでもなければ種類の表のまま（敵・味方の他人の発動は今までどおり低い）
+function HikeiNoticeHoji.bunruiOf(input: BunruiInput): Bunrui
+	local shurui = HikeiNoticeHoji.yusenOf(input.shurui)
+	local sukoshi = shurui / (#HikeiNoticeHoji.YUSEN + 1)
+	if input.kiken then
+		return { juyo = true, yusen = -2 + sukoshi, riyu = "Kiken" }
+	end
+	if input.sousaKekka or (input.sousaKekka == nil and input.dare == "Honnin" and input.shurui == "Shippai") then
+		return { juyo = true, yusen = -1 + sukoshi, riyu = "Sousa" }
+	end
+	return { juyo = HikeiNoticeHoji.juyoOf(input.shurui), yusen = shurui, riyu = "Shurui" }
+end
+
 -- 集約の鍵。種類・秘計・発動者の軍・失敗の理由・発動者の名前がぜんぶ同じ知らせだけが同じ鍵になる
 function HikeiNoticeHoji.kagiOf(n: Nakami): string
 	return table.concat({ n.kind, n.hikei or "", n.gun, n.reason or "", n.userName }, "|")

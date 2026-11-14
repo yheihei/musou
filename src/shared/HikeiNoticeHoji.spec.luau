@@ -404,3 +404,37 @@ test(
 		expect(#kiroku).toBe(3)
 	end
 )
+
+test(
+	"分類（仮）: 種類だけなら今までの決まりと同じ。本人の操作の結果と即時の危険は、発動でも重要で、種類の表より先",
+	function()
+		for _, shurui in HikeiNoticeHoji.YUSEN do
+			local b = HikeiNoticeHoji.bunruiOf({ shurui = shurui })
+			expect(b.juyo).toBe(HikeiNoticeHoji.juyoOf(shurui))
+			expect(b.yusen).toBe(HikeiNoticeHoji.yusenOf(shurui))
+			expect(b.riyu).toBe("Shurui")
+		end
+		-- 敵・味方の他人の発動は、今までどおり低い
+		expect(HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki" }).juyo).toBe(false)
+		expect(HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Mikata" }).juyo).toBe(false)
+		-- 本人の操作の結果の発動は重要
+		local sousa = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Honnin", sousaKekka = true })
+		expect(sousa.juyo).toBe(true)
+		expect(sousa.riyu).toBe("Sousa")
+		-- 敵の発動でも即時の危険なら重要で、本人の操作の結果より先
+		local kiken = HikeiNoticeHoji.bunruiOf({ shurui = "Hatsudo", dare = "Teki", kiken = true })
+		expect(kiken.juyo).toBe(true)
+		expect(kiken.riyu).toBe("Kiken")
+		expect(kiken.yusen < sousa.yusen).toBe(true)
+		-- どちらも、種類の表のいちばん先（失敗）より先。同じ理由の中は種類の順
+		local shippai = HikeiNoticeHoji.bunruiOf({ shurui = "Shippai" })
+		expect(sousa.yusen < shippai.yusen).toBe(true)
+		local sousaShippai = HikeiNoticeHoji.bunruiOf({ shurui = "Shippai", dare = "Honnin" })
+		expect(sousaShippai.riyu).toBe("Sousa")
+		expect(sousaShippai.yusen < sousa.yusen).toBe(true)
+		-- 本人の操作の結果でないと分かっている失敗は、種類の表のまま
+		expect(HikeiNoticeHoji.bunruiOf({ shurui = "Shippai", dare = "Honnin", sousaKekka = false }).riyu).toBe(
+			"Shurui"
+		)
+	end
+)
