@@ -305,6 +305,16 @@ local function jumpFor(width: number, height: number, small: boolean): Rect
 	return rect(x, y, size, size)
 end
 
+-- 標準のジャンプボタンの範囲を、画面の大きさから 1 つに決める（PlayerModule の TouchJump の決まりそのまま。実際のピクセル）。
+-- 短い辺が JUMP_SMALL_SCREEN 以下なら 70x70 を (幅 - 95, 高さ - 90)、それより大きければ 120x120 を (幅 - 170, 高さ - 210)。
+-- jumpOf は境目の近くで大小両方を囲むが、こちらは囲まない（秘計の知らせの候補 E の検査だけが使う。#144）
+function TouchLayout.jumpHitotsuOf(width: number, height: number): Rect
+	if math.min(width, height) <= JUMP_SMALL_SCREEN then
+		return rect(width - 95, height - 90, JUMP_SMALL_SIZE, JUMP_SMALL_SIZE)
+	end
+	return rect(width - 170, height - 210, JUMP_LARGE_SIZE, JUMP_LARGE_SIZE)
+end
+
 -- 標準のジャンプボタンが出る範囲（実際の画面のピクセル）。短い辺が境目に近ければ、大小のどちらも囲む
 function TouchLayout.jumpOf(width: number, height: number): Rect
 	local shortSide = math.min(width, height)

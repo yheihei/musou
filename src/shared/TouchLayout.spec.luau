@@ -2426,3 +2426,25 @@ test(
 		end
 	end
 )
+
+test(
+	"標準のジャンプボタンを画面の大きさから 1 つに決める（短い辺 500 以下は 70x70 を右下から 95,90、ほかは 120x120 を 170,210。境目の近くでも囲まない）",
+	function()
+		local chiisai = TouchLayout.jumpHitotsuOf(590, 465)
+		expect(chiisai.x).toBe(495)
+		expect(chiisai.y).toBe(375)
+		expect(chiisai.width).toBe(70)
+		expect(chiisai.height).toBe(70)
+		local sakai = TouchLayout.jumpHitotsuOf(900, 500)
+		expect(sakai.width).toBe(70)
+		local ookii = TouchLayout.jumpHitotsuOf(1179, 819)
+		expect(ookii.x).toBe(1009)
+		expect(ookii.y).toBe(609)
+		expect(ookii.width).toBe(120)
+		expect(ookii.height).toBe(120)
+		-- jumpOf は今までどおり、境目の近くで大小両方を囲む
+		local awase = TouchLayout.jumpOf(590, 465)
+		expect(awase.x).toBe(420)
+		expect(awase.width).toBe(145)
+	end
+)

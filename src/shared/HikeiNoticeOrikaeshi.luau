@@ -743,13 +743,19 @@ end
 HikeiNoticeOrikaeshi.E = "E"
 
 -- 候補 E が避ける部品（実際のピクセル）。操作ボタン・ほかの HUD（buhinOf）と移動スティックを出す範囲（stickOf）。ジャンプは
--- 右下の角までではなく、ボタンの範囲だけ（jump は実描画の範囲。省くと配置の計算値）。ジャンプの下の空きを使えるようにする
+-- 右下の角までではなく、ボタンの範囲だけ（jump は実描画の範囲。省くと、画面の大きさから 1 つに決めた計算値
+-- TouchLayout.jumpHitotsuOf。大小両方を囲む layout.jump ではない）。ジャンプの下の空きを使えるようにする
+-- 候補 E の検査に使うジャンプの計算値（実際のピクセル）
+function HikeiNoticeOrikaeshi.eJumpOf(layout: TouchLayout.Layout): Rect
+	return TouchLayout.jumpHitotsuOf(layout.width * layout.scale, layout.height * layout.scale)
+end
+
 function HikeiNoticeOrikaeshi.eSakeruOf(layout: TouchLayout.Layout, kaiwa: Rect?, jump: Rect?): { Buhin }
 	local botan, hoka = HikeiNoticeOrikaeshi.buhinOf(layout, kaiwa)
 	local sakeru: { Buhin } = {}
 	for _, b in botan do
 		if b.name == "Jump" then
-			table.insert(sakeru, { name = "Jump", rect = jump or scaled(layout.jump, layout.scale) })
+			table.insert(sakeru, { name = "Jump", rect = jump or HikeiNoticeOrikaeshi.eJumpOf(layout) })
 		else
 			table.insert(sakeru, b)
 		end

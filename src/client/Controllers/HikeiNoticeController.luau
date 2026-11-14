@@ -970,10 +970,11 @@ local function haichiIkkai(dashita: Frame?): boolean
 			Config.TouchControls.HikeiNoticeEKoho
 		)
 	kaku("EKoho", eKoho)
-	-- 候補 E が避ける部品。ジャンプは標準のボタンの実描画の範囲（PlayerGui.TouchGui.TouchControlFrame.JumpButton。見つから
-	-- なければ配置の計算値）
+	-- 候補 E が避ける部品。ジャンプは標準のボタンの実描画の範囲（PlayerGui.TouchGui.TouchControlFrame.JumpButton）
 	local eSakeru: { HikeiNoticeOrikaeshi.Buhin }? = nil
 	if eKoho and placement then
+		-- 実物を使うのは、見えていて、今の画面（模擬の画面なら SetScreenSize の大きさ）の中に収まっているときだけ。そうで
+		-- なければ画面の大きさから 1 つに決めた計算値（EJump は「Keisan:」付き）
 		local jump: TouchLayout.Rect? = nil
 		local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 		local touchGui = if playerGui then playerGui:FindFirstChild("TouchGui") else nil
@@ -981,11 +982,21 @@ local function haichiIkkai(dashita: Frame?): boolean
 		local button = if control then control:FindFirstChild("JumpButton") else nil
 		if button and button:IsA("GuiObject") and button.Visible and button.AbsoluteSize.X > 0 then
 			local p, z = button.AbsolutePosition, button.AbsoluteSize
-			jump = { x = p.X, y = p.Y, width = z.X, height = z.Y }
+			if p.X >= 0 and p.Y >= 0 and p.X + z.X <= gamenHaba + 0.5 and p.Y + z.Y <= gamenTakasa + 0.5 then
+				jump = { x = p.X, y = p.Y, width = z.X, height = z.Y }
+			end
 		end
+		local eJump = jump or HikeiNoticeOrikaeshi.eJumpOf(placement)
 		kaku(
 			"EJump",
-			if jump then string.format("%.1f,%.1f %.1fx%.1f", jump.x, jump.y, jump.width, jump.height) else "Keisan"
+			string.format(
+				"%s%.1f,%.1f %.1fx%.1f",
+				if jump then "" else "Keisan:",
+				eJump.x,
+				eJump.y,
+				eJump.width,
+				eJump.height
+			)
 		)
 		eSakeru = HikeiNoticeOrikaeshi.eSakeruOf(placement, kaiwa, jump)
 	end

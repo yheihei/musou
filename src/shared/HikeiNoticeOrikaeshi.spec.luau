@@ -1837,8 +1837,11 @@ test(
 		local off = eHaichiOf(b, { hikeiKen(SHIPPAI, SHIPPAI_KUGIRI) }).ken[1]
 		expect(off.basho).toBe("Hoji")
 		expect(off.riyu).toBe("Haba/Takasa,Kaiwa")
-		-- 配置の計算値のジャンプ（大小どちらのボタンも入る範囲 420,255 145x190）のままだと、攻撃の下の左端がジャンプに近すぎる
-		local on = eHaichiOf(b, { hikeiKen(SHIPPAI, SHIPPAI_KUGIRI) }, true).ken[1]
+		-- 配置のジャンプ（大小どちらのボタンも入る範囲 420,255 145x190）を渡すと、攻撃の下の左端がジャンプに近すぎる
+		local awase = scaled(b.layout.jump, b.layout.scale)
+		expect(awase.x).toBe(420)
+		expect(awase.width).toBe(145)
+		local on = eHaichiOf(b, { hikeiKen(SHIPPAI, SHIPPAI_KUGIRI) }, true, awase).ken[1]
 		expect(on.basho).toBe("Hoji")
 		expect(on.riyu).toBe("Haba/Takasa,Kaiwa/E:Jump")
 		expect(on.x).toBe(off.x)
@@ -1847,11 +1850,16 @@ test(
 )
 
 test(
-	"590x465・持ち込み 2 枚・会話の枠 4 行: ジャンプが小さいボタン（実 495,375 70x70 と仮定）なら、保持になる失敗の知らせは候補 E（攻撃の下・移動スティックの範囲の右）に元の幅の 1 行ずつで全文が入る",
+	"590x465・持ち込み 2 枚・会話の枠 4 行: ジャンプを画面の大きさから 1 つに決めた計算値（495,375 70x70）で、保持になる失敗の知らせは候補 E（攻撃の下・移動スティックの範囲の右）に元の幅の 1 行ずつで全文が入る",
 	function()
 		local b = bamenOf(590, 465, nil, nil, 4, 2)
-		local jump: Rect = { x = 495, y = 375, width = 70, height = 70 }
-		local h = eHaichiOf(b, { hikeiKen(SHIPPAI, SHIPPAI_KUGIRI) }, true, jump).ken[1]
+		local jump = HikeiNoticeOrikaeshi.eJumpOf(b.layout)
+		expect(jump.x).toBe(495)
+		expect(jump.y).toBe(375)
+		expect(jump.width).toBe(70)
+		expect(jump.height).toBe(70)
+		-- ジャンプを渡さなければ、この計算値を使う
+		local h = eHaichiOf(b, { hikeiKen(SHIPPAI, SHIPPAI_KUGIRI) }, true).ken[1]
 		expect(h.basho).toBe("E")
 		expect(h.riyu).toBe("")
 		-- 移動スティックの範囲の右端 236 + 8、攻撃の下端 328.75 + 8 を切り上げた位置。幅と高さは元のまま（実 213x48）
@@ -1893,9 +1901,12 @@ test(
 		local off = eHaichiOf(b, { hikeiKen(SHIPPAI, SHIPPAI_KUGIRI) }).ken[1]
 		expect(off.basho).toBe("Hoji")
 		expect(off.riyu).toBe("KoteiFuda/KaiwaNashi")
-		-- 実物のジャンプ（385,320 70x70。配置の計算値と同じ）
-		local jump: Rect = { x = 385, y = 320, width = 70, height = 70 }
-		local on = eHaichiOf(b, { hikeiKen(SHIPPAI, SHIPPAI_KUGIRI) }, true, jump).ken[1]
+		-- ジャンプの計算値は 385,320 70x70（親の実測と同じ）
+		local jump = HikeiNoticeOrikaeshi.eJumpOf(b.layout)
+		expect(jump.x).toBe(385)
+		expect(jump.y).toBe(320)
+		expect(jump.width).toBe(70)
+		local on = eHaichiOf(b, { hikeiKen(SHIPPAI, SHIPPAI_KUGIRI) }, true).ken[1]
 		expect(on.basho).toBe("Hoji")
 		expect(on.riyu).toBe("KoteiFuda/KaiwaNashi/E:Takasa")
 		local stick = HikeiNoticeOrikaeshi.stickOf(b.layout).rect
