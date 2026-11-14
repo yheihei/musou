@@ -146,20 +146,20 @@ local function registerDebugCommands()
 			return HttpService:JSONEncode(info)
 		end
 	)
+	-- 使用保留（#190 の PM判断 2026-11-14 21:59）。前は Studio のテストプレイの間、既存の保存先の保存を失敗させた。
+	-- 障害を作る口は PlayerStore から外してあり、ここは古い手順で呼ばれたときに理由を返すだけ（Studio でも本番でも同じ）
 	DebugCommand.register(
 		"SetHozonKoshou",
 		"<off|Mae|Ato>",
-		"Studio のテストプレイの間、すべての記録（進行・特技・熟練度）の保存を失敗させる。Mae は書く前に、Ato は書いた後にエラーを返す。本番では何もしない",
+		"使用保留。保存の障害は作らない（既存の保存先に故障を入れないため。docs/kiroku-koshou-shiken.md）。どの値でも理由を返すだけ",
 		function(value)
 			if value ~= "off" and value ~= "Mae" and value ~= "Ato" then
 				error(`off か Mae か Ato で指定する（{tostring(value)}）`, 0)
 			end
-			if not PlayerStore.setKoshou(if value == "off" then nil else value) then
-				return "本番では保存の障害を作らない"
+			if value == "off" then
+				return "保存の障害は無い（SetHozonKoshou は使用保留。止めるものは無い）"
 			end
-			return if value == "off"
-				then "保存の障害を止めた"
-				else `保存の障害 {value}（すべての記録。Studio のテストプレイの間だけ）`
+			return `使用保留: 保存の障害 {value} は作らない（既存の保存先の本人の記録に効くため。隔離の計画は docs/kiroku-koshou-shiken.md）`
 		end
 	)
 end

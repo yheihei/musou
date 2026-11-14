@@ -1018,7 +1018,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"MogiKiroku",
 		"<off|kakikomi|mihozon|yomikomi|yomishippai> [戻すまでの秒]",
-		"Studio のテストプレイの間、サーバーを移る前の記録の検査の返事だけを見せかけにする（#190。本物の記録と保存には触らない。本番では何もしない）。kakikomi は書いている最中、mihozon は保存に失敗した変更が残っている、yomikomi は読み込みの途中、yomishippai は読み込めなかった。全員の、出撃と帰還の送る前の待ちに効く（読み込みを見るのは、中止の後の本人だけの帰還だけ）。秒を付けると、その秒の後に off に戻る（待ってから通る場合の確認）。本物の保存の失敗は SetHozonKoshou",
+		"Studio のテストプレイの間、サーバーを移る前の記録の検査の返事だけを見せかけにする（#190。本物の記録と保存には触らない。本番では何もしない）。kakikomi は書いている最中、mihozon は保存に失敗した変更が残っている、yomikomi は読み込みの途中、yomishippai は読み込めなかった。全員の、出撃と帰還の送る前の待ちに効く（読み込みを見るのは、中止の後の本人だけの帰還だけ）。秒を付けると、その秒の後に off に戻る（待ってから通る場合の確認）。本物の保存の失敗を作る窓口は無い（SetHozonKoshou は使用保留。docs/kiroku-koshou-shiken.md）",
 		function(value, byo)
 			local mogi: PlayerStore.Mogi? = nil
 			if value == "kakikomi" then

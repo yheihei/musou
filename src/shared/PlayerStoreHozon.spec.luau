@@ -392,43 +392,23 @@ test("Studio でメモリに保存するときは履歴を持たない（#150）
 end)
 
 test(
-	"窓口の障害: Studio の Mae は書く前に失敗し、Ato は書いた後に失敗して 1 回だけ入る（#150）",
+	"障害を作る口は無い: Studio でも本番でも PlayerStore に setKoshou が無く、保存はそのまま通る（#190）",
 	function()
-		-- 窓口が使う setKoshou を、本物の PlayerStore で呼ぶ
-		local world = DataStoreWorld.newWorld(oboeta(5), { studio = true })
-		local PlayerStore = world.loadPlayerStore()
-		local store = PlayerStore.new(TOKUGI_SPEC)
-		store.start()
-		world.added.fire(PLAYER)
-		world.clock.advance(0.2)
-		expect(PlayerStore.setKoshou("Mae")).toBe(true)
-		store.change(PLAYER, YONHON)
-		world.clock.advance(ZENSHIPPAI)
-		expect(world.attempts).toBe(0)
-		expect(store.isUnsaved(PLAYER)).toBe(true)
-		expect(maki(world.saved)).toBe(5)
-		expect(PlayerStore.setKoshou("Ato")).toBe(true)
-		world.clock.advance(KAKINAOSHI + ZENSHIPPAI)
-		expect(world.attempts).toBe(3)
-		expect(maki(world.saved)).toBe(9)
-		expect(store.isUnsaved(PLAYER)).toBe(true)
-		expect(PlayerStore.setKoshou(nil)).toBe(true)
-		world.clock.advance(KAKINAOSHI)
-		expect(store.isUnsaved(PLAYER)).toBe(false)
-		expect(maki(world.saved)).toBe(9)
+		-- 前は窓口の SetHozonKoshou が setKoshou で既存の保存先の保存を失敗させた。口ごと外した（PM判断 2026-11-14 21:59）。
+		-- 書く前の失敗と書いた後の応答の失敗は、作り物の DataStore の failWrites・loseReplies で上のテストが見ている
+		for _, options in { { studio = true }, {} } :: { DataStoreWorld.Options } do
+			local world = DataStoreWorld.newWorld(oboeta(5), options)
+			local PlayerStore = world.loadPlayerStore()
+			expect(PlayerStore.setKoshou).toBe(nil)
+			local store = PlayerStore.new(TOKUGI_SPEC)
+			store.start()
+			world.added.fire(PLAYER)
+			world.clock.advance(0.2)
+			store.change(PLAYER, YONHON)
+			world.clock.advance(0.1)
+			expect(world.attempts).toBe(1)
+			expect(maki(world.saved)).toBe(9)
+			expect(store.isUnsaved(PLAYER)).toBe(false)
+		end
 	end
 )
-
-test("窓口の障害は本番では効かない（#150）", function()
-	local world = DataStoreWorld.newWorld(oboeta(5))
-	local PlayerStore = world.loadPlayerStore()
-	local store = PlayerStore.new(TOKUGI_SPEC)
-	store.start()
-	world.added.fire(PLAYER)
-	world.clock.advance(0.2)
-	expect(PlayerStore.setKoshou("Mae")).toBe(false)
-	store.change(PLAYER, YONHON)
-	world.clock.advance(0.1)
-	expect(maki(world.saved)).toBe(9)
-	expect(store.isUnsaved(PLAYER)).toBe(false)
-end)

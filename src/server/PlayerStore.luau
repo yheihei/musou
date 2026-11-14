@@ -47,19 +47,10 @@ local PlayerStore = {}
 local ATTEMPTS = 3
 local RETRY_WAIT = 1
 
--- 窓口で作る保存の障害（Studio のテストプレイだけ）。すべての記録の、本物の保存と同じ道で失敗させる。
--- Mae は書く前に、Ato は書いた後にエラーを返す
-export type Koshou = "Mae" | "Ato"
-local koshou: Koshou? = nil
-
--- 保存の障害を作る（nil で止める）。本番では何もせず false
-function PlayerStore.setKoshou(value: Koshou?): boolean
-	if not RunService:IsStudio() then
-		return false
-	end
-	koshou = value
-	return true
-end
+-- 保存の障害を作る口は置かない（#190 の PM判断 2026-11-14 21:59）。前にあった setKoshou は、Studio のテストプレイの間、
+-- 既存の保存先（ProgressStudio・TokugiStudio・JukurendoStudio）の本人の鍵への保存を失敗させた。Studio の判定はデータの
+-- 隔離ではないので外した。故障の試験は専用のストアと鍵だけで行う（docs/kiroku-koshou-shiken.md。境界の計算は
+-- src/shared/KoshouKyokai.luau で、このファイルにはつないでいない）
 
 -- 窓口で作る、記録の様子の見せかけ（Studio のテストプレイだけ。#190）。本物の記録と保存には触らず、サーバーを移る前の検査
 -- （kakikomiChu・mihozon・yomikomi）の返事だけを変える。Kakikomi は書いている最中、Mihozon は保存に失敗した変更が残っている、
@@ -365,19 +356,12 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 
 	-- 溜めた変更を UpdateAsync で書く。書けた値を返し、失敗はエラーのまま retry へ渡す（エラーでも書けていることがある）
 	local function writeChanges(player: Player, record: Record<Data, Change>, from: number, changes: { Change }): any
-		if koshou == "Mae" then
-			error("窓口で作った保存の障害（書く前）", 0)
-		end
-		local written = dataStoreNow():UpdateAsync(keyOf(player.UserId), function(old: unknown)
+		return dataStoreNow():UpdateAsync(keyOf(player.UserId), function(old: unknown)
 			if spec.idempotent then
 				return applyAll(spec.normalize(old) or spec.new(), changes)
 			end
 			return HozonRireki.applyOnce(spec, old, record.id, from, changes, Config.PlayerStore.RirekiKensu)
 		end)
-		if koshou == "Ato" then
-			error("窓口で作った保存の障害（書いた後）", 0)
-		end
-		return written
 	end
 
 	-- 退室した人の変更を全部書けたら、記録を片付ける

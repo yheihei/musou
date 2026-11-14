@@ -412,30 +412,46 @@ test("公開前のプレースは今までどおりメモリに保存する（#1
 end)
 
 test(
-	"窓口: DumpProgress は保存の様子を出し、SetHozonKoshou は Studio でだけ効く（#150）",
+	"窓口: DumpProgress は保存の様子を出し、SetHozonKoshou は使用保留で障害を作らない（#150、#190）",
 	function()
+		local HORYU =
+			"使用保留: 保存の障害 %s は作らない（既存の保存先の本人の記録に効くため。隔離の計画は docs/kiroku-koshou-shiken.md）"
+		local NASHI = "保存の障害は無い（SetHozonKoshou は使用保留。止めるものは無い）"
 		do
+			-- 保存の失敗は作り物の DataStore で起こす（窓口では起こせない）
 			local world, service = newWorld(savedOf({}), { studio = true })
 			local player = newPlayer()
 			world.added.fire(player)
 			world.clock.advance(0.2)
-			expect(world.commands.SetHozonKoshou("Mae")).toBe(
-				"保存の障害 Mae（すべての記録。Studio のテストプレイの間だけ）"
-			)
+			world.failWrites = 3
 			service.recordClear({ player }, IGA1)
 			world.clock.advance(ZENSHIPPAI)
 			local dumped = world.commands.DumpProgress(player)
 			expect(string.find(dumped, '"unsaved":true', 1, true) ~= nil).toBe(true)
 			expect(string.find(dumped, '"dirty":true', 1, true) ~= nil).toBe(true)
 			expect(string.find(dumped, '"store":"DataStore"', 1, true) ~= nil).toBe(true)
-			expect(world.commands.SetHozonKoshou("off")).toBe("保存の障害を止めた")
 			world.clock.advance(KAKINAOSHI)
 			expect(mihozon(player)).toBe(nil)
 			expect(string.find(world.commands.DumpProgress(player), '"unsaved":false', 1, true) ~= nil).toBe(true)
 		end
-		do
-			local world = newWorld(savedOf({}))
-			expect(world.commands.SetHozonKoshou("Mae")).toBe("本番では保存の障害を作らない")
+		-- Studio でも本番でも、Mae・Ato は理由を返すだけで、その後の保存は 1 度で書ける
+		for _, options in { { studio = true }, {} } :: { DataStoreWorld.Options } do
+			local world, service = newWorld(savedOf({}), options)
+			local player = newPlayer()
+			world.added.fire(player)
+			world.clock.advance(0.2)
+			expect(world.commands.SetHozonKoshou("Mae")).toBe(string.format(HORYU, "Mae"))
+			expect(world.commands.SetHozonKoshou("Ato")).toBe(string.format(HORYU, "Ato"))
+			service.recordClear({ player }, IGA1)
+			world.clock.advance(0.1)
+			expect(world.attempts).toBe(1)
+			expect(world.writes).toBe(1)
+			expect(has(world.saved.cleared, IGA1)).toBe(true)
+			expect(mihozon(player)).toBe(nil)
+			expect(world.commands.SetHozonKoshou("off")).toBe(NASHI)
+			expect(function()
+				world.commands.SetHozonKoshou("Hoka")
+			end).toThrow("off か Mae か Ato で指定する")
 		end
 	end
 )
