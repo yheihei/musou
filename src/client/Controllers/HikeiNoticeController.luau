@@ -366,6 +366,29 @@ local function kakuHoji()
 	kaku("SaigoHoji", HikeiNoticeHoji.kirokuOf(hojiJotai, os.clock()))
 end
 
+-- 表示中の枠（写し）と計測用の枠を分ける（#144 の PM判断 2026-11-14 15:51）。読めていた知らせを測り直す・新しい知らせに
+-- 表示枠をゆずる間、本物の枠は今までどおり透明にして置き場所を実描画で測る（計測用）。その間は、隠す直前の姿の写しを
+-- 同じ画面の位置に出しておき（表示中。並びの外の枠 Utsushi。入力は奪わない）、本物を見せる・保持する・消すのと同じ処理の中で
+-- 写しを消す（読めていた知らせが 1 コマも隠れない）。写しは Attribute を持たない（Id・Jotai を数える確認に入らない）
+local utsushiOya: Frame
+local utsushiOf: { [Frame]: Frame } = {}
+local utsushiKaisu = 0
+local function utsushiKazuOf(): number
+	local kazu = 0
+	for _ in utsushiOf do
+		kazu += 1
+	end
+	return kazu
+end
+local function utsushiKesu(panel: Frame)
+	local utsushi = utsushiOf[panel]
+	if utsushi then
+		utsushiOf[panel] = nil
+		utsushi:Destroy()
+		kaku("UtsushiKazu", utsushiKazuOf())
+	end
+end
+
 -- 知らせを time 秒後（省くと Config.luau の Hikei 節の NoticeTime 秒後）に消す。出し直した（まとめた）知らせは、最後に出した
 -- 時刻から数える
 local function scheduleFade(panel: Frame, time: number?)
@@ -444,6 +467,7 @@ local function miseru(panel: Frame, labels: HikeiWaku)
 		labels.mitame = nil
 	end
 	panel.Visible = true
+	utsushiKesu(panel)
 	panel:SetAttribute("Jotai", "Mieru")
 	panel:SetAttribute("Basho", labels.basho)
 	if not labels.mieru then
@@ -564,6 +588,45 @@ end
 -- 実物どうしの間が足りているか（小数の誤差だけ許す。7.857 は足りない）
 local function kaiwaOkOf(aida: number): boolean
 	return aida >= Config.KaiwaWaku.Aida - 1e-3
+end
+
+-- 見えている知らせ panel を計測のために隠す直前に、今の姿の写しを同じ画面の位置に出す（utsushiKesu で消す）。今の位置が
+-- 会話の枠に重なっているなら出さない（会話を覆わない。そのときは今までどおり測る間だけ隠れる。UtsushiNashiKaisu に数える）
+local function utsushiOku(panel: Frame)
+	if utsushiOf[panel] or not panel.Visible or not panel.Parent then
+		return
+	end
+	if kaiwaAidaOf(panel) < 0 then
+		kaku("UtsushiNashiKaisu", ((list:GetAttribute("UtsushiNashiKaisu") :: number?) or 0) + 1)
+		return
+	end
+	local position, size = panel.AbsolutePosition, panel.AbsoluteSize
+	local haba = panel.Size.X.Offset
+	local scale = if haba > 0 and size.X > 0 then size.X / haba else 1
+	local genten = utsushiOya.AbsolutePosition
+	local waku = Ui.create("Frame", {
+		Name = "Utsushi",
+		Position = UDim2.fromOffset(math.round(position.X - genten.X), math.round(position.Y - genten.Y)),
+		Size = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+		Active = false,
+	}) :: Frame
+	Ui.create("UIScale", { Name = "Scale", Scale = scale, Parent = waku })
+	local naka = panel:Clone()
+	for name in naka:GetAttributes() do
+		naka:SetAttribute(name, nil)
+	end
+	naka.Name = "Naka"
+	naka.AnchorPoint = Vector2.zero
+	naka.Position = UDim2.fromOffset(0, 0)
+	naka.Active = false
+	naka.Visible = true
+	naka.Parent = waku
+	waku.Parent = utsushiOya
+	utsushiOf[panel] = waku
+	utsushiKaisu += 1
+	kaku("UtsushiKaisu", utsushiKaisu)
+	kaku("UtsushiKazu", utsushiKazuOf())
 end
 
 -- 実描画で会話の枠との間が Config.luau の KaiwaWaku 節の Aida に足りなかった知らせの直し方を覚える（次の haichi で効く）。
@@ -777,6 +840,7 @@ local function horyuNi(
 ): boolean
 	kakusu(panel, labels)
 	panel.Visible = false
+	utsushiKesu(panel)
 	if panel.Parent == betsu then
 		panel.Parent = list
 	end
@@ -836,6 +900,7 @@ local function yuzuriModosu(saki: Frame): boolean
 				labels.kagi = nil
 			else
 				mae.Visible = true
+				utsushiKesu(mae)
 			end
 		end
 	end
@@ -1127,6 +1192,10 @@ local function haichiIkkai(dashita: Frame?): boolean
 	for mae, saki in yuzuru do
 		yuzuriOf[mae] = saki
 		local labels = orikaeshiOf[mae]
+		-- 読めていた古い知らせは、新しい知らせを測っている間も写しで見せておく
+		if labels == nil or labels.mieru then
+			utsushiOku(mae)
+		end
 		if labels then
 			kakusu(mae, labels)
 			labels.token += 1
@@ -1232,6 +1301,9 @@ local function haichiIkkai(dashita: Frame?): boolean
 				kaiwaAtoMiru(panel, labels)
 				continue
 			end
+			if labels.mieru then
+				utsushiOku(panel)
+			end
 			kakusu(panel, labels)
 			panel.Visible = true
 			panel:SetAttribute("Jotai", "Hakari")
@@ -1239,6 +1311,9 @@ local function haichiIkkai(dashita: Frame?): boolean
 			continue
 		end
 		-- 折り返す置き場所も、透明のまま置いて測ってから見せる
+		if labels.mieru then
+			utsushiOku(panel)
+		end
 		kakusu(panel, labels)
 		panel.Visible = true
 		panel:SetAttribute("Jotai", "Hakari")
@@ -1345,6 +1420,7 @@ remove = function(panel: Frame)
 	orikaeshiOf[panel] = nil
 	seiatsuOf[panel] = nil
 	mokuhyoOf[panel] = nil
+	utsushiKesu(panel)
 	panel:Destroy()
 	refreshGekiha()
 end
@@ -2238,7 +2314,14 @@ function HikeiNoticeController.start()
 		BackgroundTransparency = 1,
 	})
 	betsuScale = Ui.create("UIScale", { Name = "Scale", Parent = betsu }) :: UIScale
-	Ui.screenGui("HikeiNotice", Ui.Layer.HikeiNotice, { list, betsu })
+	-- 写し（表示中の枠）を入れる枠。画面の原点に置き、入力は奪わない
+	utsushiOya = Ui.create("Frame", {
+		Name = "Utsushi",
+		Size = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+		Active = false,
+	}) :: Frame
+	Ui.screenGui("HikeiNotice", Ui.Layer.HikeiNotice, { list, betsu, utsushiOya })
 	gekiha = buildGekiha()
 	Ui.fitTouchLayout(list, nil, nil, TouchLayout.hikeiNoticeScaleOf)
 	Ui.onTouchLayoutChanged(applyLayout)
