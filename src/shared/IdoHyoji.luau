@@ -13,7 +13,7 @@
 local Config = require("./Config")
 
 -- 読み込み表示の版。表示の決まりか計測の形を変えたら上げる（送った側と着いた側の版を計測に添える）
-local HAN = 3
+local HAN = 4
 
 export type Shurui = "Shutsugeki" | "Kikan"
 
@@ -21,11 +21,12 @@ export type Shurui = "Shutsugeki" | "Kikan"
 export type Dan =
 	"Oshita" -- 押した。サーバーの返事を待っている（手元だけ）
 	| "Hozon" -- 送る前の、記録の書き込みを待っている
+	| "Yomikomi" -- 送る前の、記録の読み込みを待っている（本人だけの帰還。#190）
 	| "Setsuzoku" -- 送り先のサーバーへつないでいる（Roblox の移動画面の手前まで）
 	| "Junbi" -- 着いた。戦場かロビーの準備を待っている
 
 -- サーバーが知らせる段階
-export type TsuchiDan = "Hozon" | "Setsuzoku" | "Shippai"
+export type TsuchiDan = "Hozon" | "Yomikomi" | "Setsuzoku" | "Shippai"
 
 -- 終わった理由
 export type Riyu =
@@ -113,13 +114,13 @@ IdoHyoji.MODORU_TEXT = "公開ロビーへ戻る"
 -- 「公開ロビーへ戻る」のすぐ下の 1 行。リーダー以外には押せない理由、2 人以上で移るリーダーには一緒に移る人
 IdoHyoji.MODORU_LEADER_TEXT = "リーダーだけが戻せます"
 IdoHyoji.MODORU_ZENIN_TEXT = "出撃メンバー全員で戻ります"
--- 着いたサーバーが出撃を中止した後の「公開ロビーへ戻る」のすぐ下の 1 行（2 人以上いるときだけ。ほかの人は移らない。#190）
+-- 着いたサーバーが出撃を中止した後の「公開ロビーへ戻る」のすぐ下の 1 行（人数によらず出す。ほかの人は移らない。#190）
 IdoHyoji.MODORU_JIBUN_TEXT = "自分だけが戻ります"
 -- クライアントが、サーバーをまたいで計測を持ち越す TeleportService の設定の名前
 IdoHyoji.KEISOKU_SETTING = "IdoKeisoku"
 
 local SHURUI: { [string]: boolean } = { Shutsugeki = true, Kikan = true }
-local TSUCHI_DAN: { [string]: boolean } = { Hozon = true, Setsuzoku = true, Shippai = true }
+local TSUCHI_DAN: { [string]: boolean } = { Hozon = true, Yomikomi = true, Setsuzoku = true, Shippai = true }
 local SERVER_RIYU: { [string]: boolean } = {
 	HozonShippai = true,
 	HozonJikangire = true,
@@ -130,8 +131,8 @@ local SERVER_RIYU: { [string]: boolean } = {
 	IdoKigen = true,
 }
 local SERVER_BASHO: { [string]: boolean } = { Lobby = true, Koko = true, ImaLobby = true }
--- 段階の順。同じ番号で、前の段階へ戻る知らせは捨てる
-local JUN: { [string]: number } = { Oshita = 0, Hozon = 1, Setsuzoku = 2 }
+-- 段階の順。同じ番号で、前の段階へ戻る知らせは捨てる。読み込みの待ちと保存の待ちは同じ順（同じ試行の中で入れ替わる）
+local JUN: { [string]: number } = { Oshita = 0, Hozon = 1, Yomikomi = 1, Setsuzoku = 2 }
 
 -- 知らせを Attribute の文字列にする
 function IdoHyoji.kaku(tsuchi: Tsuchi): string
@@ -428,6 +429,7 @@ end
 local JOTAI: { [string]: string } = {
 	Oshita = "受付を待っています",
 	Hozon = "記録を保存しています",
+	Yomikomi = "記録を読み込んでいます",
 	Setsuzoku = "サーバーへ接続しています",
 	Yarinaoshi = "接続をやり直しています",
 	JunbiShutsugeki = "戦場を準備しています",
@@ -453,6 +455,14 @@ local RIYU: { [string]: string } = {
 	HyojiKigen = "移動が終わりませんでした",
 	Junbi = "出撃の準備ができませんでした",
 	Chushi = "全員がそろわなかったため、出撃を中止しました",
+}
+
+-- 着いたサーバーが出撃を中止した後の、本人だけの帰還が移れなかった理由（読み込み・保存・接続のどこで止まったか。#190 の
+-- PM判断 2026-11-14 14:54）。読み込みは、記録を読み込めるまで帰れないことも 1 文で書く（読み込めていない記録を保存済みと
+-- みなして送らない）。保存は、今までの文（RIYU.Hozon）が保存で止まったと分かるので変えない
+local KOBETSU_RIYU: { [string]: string } = {
+	Yomikomi = "記録を読み込めるまで、公開ロビーへは戻れません。もう一度お試しください",
+	Setsuzoku = "サーバーへ接続できなかったため、公開ロビーへ戻れませんでした",
 }
 
 local BASHO: { [string]: string } = {
@@ -510,13 +520,19 @@ function IdoHyoji.kikanShippaiBun(kekka: Kekka?): string?
 	if not kekka or kekka.shurui ~= "Kikan" then
 		return nil
 	end
+	local riyu = kekka.riyu
+	if riyu == "YomikomiShippai" or riyu == "YomikomiJikangire" then
+		return KOBETSU_RIYU.Yomikomi
+	elseif riyu == "Teleport" or riyu == "InitFailed" or riyu == "IdoKigen" then
+		return KOBETSU_RIYU.Setsuzoku
+	end
 	return IdoHyoji.riyuBun(kekka)
 end
 
--- 着いたサーバーが出撃を中止した後の「公開ロビーへ戻る」のすぐ下の 1 行。ninzu はサーバーに残っている出撃メンバーの数。
--- 1 人なら出さない
-function IdoHyoji.modoruJibunSetsumei(ninzu: number): string?
-	return if ninzu >= 2 then IdoHyoji.MODORU_JIBUN_TEXT else nil
+-- 着いたサーバーが出撃を中止した後の「公開ロビーへ戻る」のすぐ下の 1 行。人数によらず出す（1 人でも、移るのが本人だけで
+-- あることは変わらない。#190 の PM判断 2026-11-14 14:54）
+function IdoHyoji.modoruJibunSetsumei(): string
+	return IdoHyoji.MODORU_JIBUN_TEXT
 end
 
 -- 画面に出す文のすべて（対訳の照合と、はみ出しの確認用）
@@ -533,6 +549,9 @@ function IdoHyoji.bunIchiran(): { string }
 		table.insert(list, text)
 	end
 	for _, text in RIYU do
+		table.insert(list, text)
+	end
+	for _, text in KOBETSU_RIYU do
 		table.insert(list, text)
 	end
 	for _, text in BASHO do

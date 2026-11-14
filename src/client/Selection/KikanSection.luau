@@ -16,7 +16,7 @@
 --   中止の理由と今いる場所（Chushi）、本人だけの帰還のボタン、最後の帰還が移れなかった理由（Shippai）を常設する。
 --   その間は欄の Attribute の Kotei を true にし、画面（SelectionController）が欄ごとスクロールしない帯（Panel.Josetsu）へ移す
 --   （消える失敗の文に頼らない。画面を閉じて開き直しても、サーバーが置いた値と最後に終わった試行から出し直す）。
---   ボタンはリーダーでなくても押せて、Remotes.KobetsuKikan を送る。移るのは本人だけで、2 人以上いる間はすぐ下にそう書く
+--   ボタンはリーダーでなくても押せて、Remotes.KobetsuKikan を送る。移るのは本人だけで、人数によらずすぐ下にそう書く
 --   （IdoHyoji.modoruJibunSetsumei）。受け付けるかはサーバーが決める（IdoService。決まりは KobetsuKikan）。
 --   送っている間（覆いの間）と、本人の試行が終わった直後は、暗くして送らない
 -- - 確認用に、ボタンの Attribute で読める。Oseru は押したら送るか、Leader は本人がリーダーか、Machi は連打の抑止の間か、
@@ -173,7 +173,7 @@ function KikanSection.build(context: SectionKit.Context): SectionKit.Section
 				ninzu += 1
 			end
 		end
-		local bun = if kobetsu then IdoHyoji.modoruJibunSetsumei(ninzu) else IdoHyoji.modoruSetsumei(isLeader, ninzu)
+		local bun = if kobetsu then IdoHyoji.modoruJibunSetsumei() else IdoHyoji.modoruSetsumei(isLeader, ninzu)
 		setsumei.Text = bun or ""
 		setsumei.Visible = bun ~= nil
 		paint()

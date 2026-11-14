@@ -476,9 +476,10 @@ test("覆いの文は、見出しと状態の 1 行。文は重ならない", fu
 	expect(IdoHyoji.midashi("Kikan")).toBe("ロビーへ帰還中")
 	expect(IdoHyoji.jotai("Oshita", "Kikan", 0)).toBe("受付を待っています")
 	expect(IdoHyoji.jotai("Hozon", "Kikan", 0)).toBe("記録を保存しています")
+	expect(IdoHyoji.jotai("Yomikomi", "Kikan", 0)).toBe("記録を読み込んでいます")
 	expect(IdoHyoji.jotai("Setsuzoku", "Kikan", 0)).toBe("サーバーへ接続しています")
 	local list = IdoHyoji.bunIchiran()
-	expect(#list).toBe(24)
+	expect(#list).toBe(27)
 	local seen: { [string]: boolean } = {}
 	for _, text in list do
 		expect(seen[text]).toBe(nil)
@@ -530,13 +531,22 @@ test(
 			"記録を保存できなかったため、移動をやめました"
 		)
 		expect(IdoHyoji.kikanShippaiBun({ shurui = "Kikan", riyu = "YomikomiShippai", basho = "ImaLobby", ban = 2 })).toBe(
-			"記録を読み込めていないため、移動をやめました"
+			"記録を読み込めるまで、公開ロビーへは戻れません。もう一度お試しください"
 		)
 		expect(IdoHyoji.kikanShippaiBun({ shurui = "Kikan", riyu = "YomikomiJikangire", basho = "ImaLobby", ban = 2 })).toBe(
-			"記録を読み込めていないため、移動をやめました"
+			"記録を読み込めるまで、公開ロビーへは戻れません。もう一度お試しください"
 		)
-		expect(IdoHyoji.kikanShippaiBun({ shurui = "Kikan", riyu = "Teleport", basho = "ImaLobby", ban = 2 })).toBe(
+		for _, riyu in { "Teleport", "InitFailed", "IdoKigen" } :: { IdoHyoji.Riyu } do
+			expect(IdoHyoji.kikanShippaiBun({ shurui = "Kikan", riyu = riyu, basho = "ImaLobby", ban = 2 })).toBe(
+				"サーバーへ接続できなかったため、公開ロビーへ戻れませんでした"
+			)
+		end
+		-- リーダーが全員を移す今までの帰還の文は変えない
+		expect(IdoHyoji.riyuBun({ shurui = "Kikan", riyu = "Teleport", basho = "ImaLobby", ban = 2 })).toBe(
 			"公開ロビーへ帰還できませんでした"
+		)
+		expect(IdoHyoji.riyuBun({ shurui = "Kikan", riyu = "YomikomiShippai", basho = "ImaLobby", ban = 2 })).toBe(
+			"記録を読み込めていないため、移動をやめました"
 		)
 		expect(IdoHyoji.kikanShippaiBun({ shurui = "Kikan", riyu = "OutoNashi", basho = "Ima", ban = 0 })).toBe(
 			"サーバーから応答がありませんでした"
@@ -571,10 +581,28 @@ test(
 )
 
 test(
-	"中止の後の帰還の下の 1 行は、2 人以上いるときだけ（ほかの人は移らない）",
+	"読み込みの待ちの知らせは保存の待ちと分けて読めて、同じ試行の中で入れ替わる（接続の後へは戻らない）",
 	function()
-		expect(IdoHyoji.modoruJibunSetsumei(1)).toBe(nil)
-		expect(IdoHyoji.modoruJibunSetsumei(2)).toBe("自分だけが戻ります")
-		expect(IdoHyoji.modoruJibunSetsumei(4)).toBe("自分だけが戻ります")
+		local function tsuchiOf(dan: IdoHyoji.TsuchiDan): IdoHyoji.Tsuchi
+			return { ban = 1, shurui = "Kikan", dan = dan, kaisu = 0 }
+		end
+		expect(IdoHyoji.yomu(IdoHyoji.kaku(tsuchiOf("Yomikomi")))).toEqual(tsuchiOf("Yomikomi"))
+		local state = IdoHyoji.osu(IdoHyoji.new(), "Kikan", 0)
+		state = IdoHyoji.tsuchi(state, tsuchiOf("Yomikomi"), 0.1)
+		expect(state.dan).toBe("Yomikomi")
+		expect(IdoHyoji.jotai(state.dan :: IdoHyoji.Dan, "Kikan", 0)).toBe("記録を読み込んでいます")
+		-- 読めた後に、書いていない変更を待つ
+		state = IdoHyoji.tsuchi(state, tsuchiOf("Hozon"), 1)
+		expect(state.dan).toBe("Hozon")
+		state = IdoHyoji.tsuchi(state, tsuchiOf("Yomikomi"), 1.5)
+		expect(state.dan).toBe("Yomikomi")
+		state = IdoHyoji.tsuchi(state, tsuchiOf("Setsuzoku"), 2)
+		expect(IdoHyoji.tsuchi(state, tsuchiOf("Yomikomi"), 2.1)).toBe(state)
+		-- 期限は保存の待ちと同じ（サーバーの上限と移動の期限の後）
+		expect(IdoHyoji.kigen("Yomikomi", "Kikan")).toBe(IdoHyoji.kigen("Hozon", "Kikan"))
 	end
 )
+
+test("中止の後の帰還の下の 1 行は、人数によらず出す", function()
+	expect(IdoHyoji.modoruJibunSetsumei()).toBe("自分だけが戻ります")
+end)

@@ -7,6 +7,7 @@ local serde = require("@lune/serde")
 
 local Config = require("../../src/shared/Config")
 local HozonRireki = require("../../src/shared/HozonRireki")
+local YomiNaoshi = require("../../src/shared/YomiNaoshi")
 local Progress = require("../../src/shared/Progress")
 local Stages = require("../../src/shared/Stages")
 local testkit = require("./testkit")
@@ -197,6 +198,7 @@ function DataStoreWorld.newWorld(saved: any, options: Options?)
 			Shared = {
 				Config = Config,
 				HozonRireki = HozonRireki,
+				YomiNaoshi = YomiNaoshi,
 				Progress = (options and options.progress) or Progress,
 				Stages = Stages,
 			},

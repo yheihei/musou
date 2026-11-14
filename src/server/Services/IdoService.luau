@@ -90,6 +90,8 @@ type Kobetsu = {
 	kekka: string?,
 	-- 最後の試行で、送る前に見た記録の様子（最初に見たもの）
 	kiroku: string?,
+	-- 最後の試行を受け付けたとき（読み直しを始める前）の、読み込みの世代の合計（PlayerStore.yomiSedai）
+	sedai: number?,
 	-- 最後の試行で、移動の呼び出しに渡した相手（名前）
 	saki: string?,
 	-- 最後の試行が終わった（移れなかった）時刻（os.clock）
@@ -310,12 +312,20 @@ local function okuru(
 			return kekka,
 				if kekka == "Shippai" then "HozonShippai" elseif kekka == "Jikangire" then "HozonJikangire" else nil
 		end
-		local kekka, riyu = hozon()
-		if kekka == "Matsu" then
-			-- 待つときだけ、保存の待ちを知らせる（書けていれば、すぐ接続へ進む）
-			shiraseru(okuri, "Hozon")
+		-- 待っている間に知らせる段階。本人だけの帰還で、記録の読み込みの途中なら読み込みの待ち、ほかは保存の待ち
+		-- （覆いの文を分ける。#190 の PM判断 2026-11-14 14:54）
+		local function machiDan(): IdoHyoji.TsuchiDan
+			return if okuri.kobetsu and kirokuOf(members[1]) == "YomikomiChu" then "Yomikomi" else "Hozon"
 		end
+		local kekka, riyu = hozon()
+		local shiraseta: IdoHyoji.TsuchiDan? = nil
 		while kekka == "Matsu" and not okuri.owari do
+			-- 待つときだけ知らせる（済んでいれば、すぐ接続へ進む）。待つ間に読み込みと保存が入れ替わったら、知らせ直す
+			local dan = machiDan()
+			if dan ~= shiraseta then
+				shiraseta = dan
+				shiraseru(okuri, dan)
+			end
 			task.wait(0.1)
 			kekka, riyu = hozon()
 		end
@@ -480,6 +490,7 @@ local function okuruKobetsu(yokyu: Player, taisho: Player): KobetsuKikan.Uketsuk
 	kiroku.kiroku = kirokuOf(taisho)
 	kiroku.kekka = "Machi"
 	kiroku.saki = nil
+	kiroku.sedai = PlayerStore.yomiSedai(taisho)
 	-- 読み込めなかった記録があれば、読み直しを始める（済むまでは読み込みの途中として待つ）
 	PlayerStore.yominaosu(taisho)
 	local options = Instance.new("TeleportOptions")
@@ -780,6 +791,16 @@ local function mogiKippu(ninzu: number, leaderHoka: boolean, shiko: string): Shu
 	return ShutsugekiIdo.shutsugekiKippu(stage, list, if leaderHoka then 1 else list[1].id, shiko)
 end
 
+-- いる人ごとの、記録の読み込みの様子の 1 行（DumpIdo）。名前の順。名前[読み込みの世代の合計|記録ごとの様子]
+local function yomiBun(): string
+	local list: { string } = {}
+	for _, player in Players:GetPlayers() do
+		table.insert(list, `{player.Name}[{PlayerStore.yomiSedai(player)}|{PlayerStore.yomiBun(player)}]`)
+	end
+	table.sort(list)
+	return if #list > 0 then table.concat(list, ",") else "-"
+end
+
 -- 中止の後の本人だけの帰還の、人ごとの記録の 1 行（DumpIdo）。名前の順
 local function kobetsuBun(): string
 	local list: { string } = {}
@@ -787,7 +808,7 @@ local function kobetsuBun(): string
 		table.insert(
 			list,
 			string.format(
-				"%s(uketa=%d,matometa=%d,kotowatta=%d,kyohi=%s,ban=%s,kiroku=%s,kekka=%s,saki=%s,machi=%s)",
+				"%s(uketa=%d,matometa=%d,kotowatta=%d,kyohi=%s,ban=%s,kiroku=%s,sedai=%s,kekka=%s,saki=%s,machi=%s)",
 				kiroku.name,
 				kiroku.uketa,
 				kiroku.matometa,
@@ -795,6 +816,7 @@ local function kobetsuBun(): string
 				kiroku.kyohi or "-",
 				if kiroku.ban then tostring(kiroku.ban) else "-",
 				kiroku.kiroku or "-",
+				if kiroku.sedai then tostring(kiroku.sedai) else "-",
 				kiroku.kekka or "-",
 				kiroku.saki or "-",
 				tostring(kiroku.owatta ~= nil and os.clock() - kiroku.owatta < Config.Ido.ModoruMachi)
@@ -1027,7 +1049,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpIdo",
 		"",
-		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み（進み(ステージ,最初の人が着いてからの秒,kyohi=最後に断られた理由,tsuita=照合の合った切符で着いている数/期待メンバーの数（中止の後は中止したときの数）,leader=切符のリーダーが着いているか,shiko=試行の名前,chushi=中止の理由（Kigen は期限までにそろわなかった、Fuitchi は待っている間に照合の合わない人が着いた）,fuitchi=照合の合わなかった回数,shogo=最後の照合（UserId:結果@そのときの進み））。進みの Chushi は期待メンバーがそろわずに出撃を中止した状態で、このサーバーではもう出撃を受け付けない）、hozon は最後に送る前に記録の書き込みを待った秒と結果（Kaketa は書けて送った、Shippai は保存に失敗した変更が残って送らなかった、Jikangire は書き終わらずに送らなかった）、tsuchi は最後にメンバーの Attribute（IdoJotai）に置いた知らせ（番号|種類|段階|理由|失敗の後にいる場所|やり直した回数|保存を待った秒。やり直した回数は、その試行で TeleportInitFailed からやり直した合計で、人ごとではない。上限は Config の Ido 節の Yarinaoshi）、tome は移動の呼び出しを止めているか、modoru は最後に帰還の試行が終わってからの秒/その直後なのでロビーからの帰還を受け付けない間か（Config の Ido 節の ModoruMachi 秒）/受け付けなかった回数（試行がまだ無ければ秒は -）、han は読み込み表示の版とプレースの版。saki は最後に移動の呼び出しに渡した相手（試行の番号:名前。SetIdoTome で止めている間も残す）、mogi は記録の様子の見せかけ（MogiKiroku）、kobetsu は中止の後の本人だけの帰還の人ごとの記録（名前(uketa=受け付けた回数,matometa=送っている最中で今の試行にまとめた回数,kotowatta=断った回数,kyohi=最後に断った理由,ban=最後の試行の番号,kiroku=その試行で最初に見た記録の様子（Sumi・Kakikomi・Mihozon・YomikomiChu・YomikomiShippai）,kekka=進み（Machi は記録の待ち、Okutta は移動を呼んだ、ほかは移れなかった理由）,saki=移動の呼び出しに渡した相手,machi=終わった直後で受け付けない間か)）",
+		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み（進み(ステージ,最初の人が着いてからの秒,kyohi=最後に断られた理由,tsuita=照合の合った切符で着いている数/期待メンバーの数（中止の後は中止したときの数）,leader=切符のリーダーが着いているか,shiko=試行の名前,chushi=中止の理由（Kigen は期限までにそろわなかった、Fuitchi は待っている間に照合の合わない人が着いた）,fuitchi=照合の合わなかった回数,shogo=最後の照合（UserId:結果@そのときの進み））。進みの Chushi は期待メンバーがそろわずに出撃を中止した状態で、このサーバーではもう出撃を受け付けない）、hozon は最後に送る前に記録の書き込みを待った秒と結果（Kaketa は書けて送った、Shippai は保存に失敗した変更が残って送らなかった、Jikangire は書き終わらずに送らなかった）、tsuchi は最後にメンバーの Attribute（IdoJotai）に置いた知らせ（番号|種類|段階|理由|失敗の後にいる場所|やり直した回数|保存を待った秒。やり直した回数は、その試行で TeleportInitFailed からやり直した合計で、人ごとではない。上限は Config の Ido 節の Yarinaoshi）、tome は移動の呼び出しを止めているか、modoru は最後に帰還の試行が終わってからの秒/その直後なのでロビーからの帰還を受け付けない間か（Config の Ido 節の ModoruMachi 秒）/受け付けなかった回数（試行がまだ無ければ秒は -）、han は読み込み表示の版とプレースの版。saki は最後に移動の呼び出しに渡した相手（試行の番号:名前。SetIdoTome で止めている間も残す）、mogi は記録の様子の見せかけ（MogiKiroku）、kobetsu は中止の後の本人だけの帰還の人ごとの記録（名前(uketa=受け付けた回数,matometa=送っている最中で今の試行にまとめた回数,kotowatta=断った回数,kyohi=最後に断った理由,ban=最後の試行の番号,kiroku=その試行で最初に見た記録の様子（Sumi・Kakikomi・Mihozon・YomikomiChu・YomikomiShippai）,sedai=その試行を受け付けたとき（読み直しを始める前）の読み込みの世代の合計,kekka=進み（Machi は記録の待ち、Okutta は移動を呼んだ、ほかは移れなかった理由）,saki=移動の呼び出しに渡した相手,machi=終わった直後で受け付けない間か)）、yomi はいる人ごとの本物の記録の読み込みの様子（名前[読み込みの世代の合計|記録ごとの 名前:様子/世代/捨てた結果の数/見送った読み直しの数 を + でつないだもの]。様子は Chu（途中）・Atta（読めて記録があった）・Shinki（読めて記録が無かった。正常な新規）・Kowareta（値はあるが記録として読めない）・Kari（読み込めず、仮の空の記録で続けている）・Kaita（読み込めないまま保存できた）・Keshita（窓口で消した）。世代は実際に取りに行った回数で、入室のときの読み込みが 1。見せかけ MogiKiroku は映さない）",
 		function()
 			local chu = 0
 			for _ in idoChu do
@@ -1039,7 +1061,7 @@ local function registerDebugCommands()
 			end
 			local current = tochaku
 			return string.format(
-				"sento=%s yukou=%s keika=%.1f okutta=%d otoshita=%d riyu=%s idoChu=%d kippu=%s tochaku=%s phase=%s hozon=%s tsuchi=%s tome=%s modoru=%s han=%d/%d saki=%s mogi=%s kobetsu=%s",
+				"sento=%s yukou=%s keika=%.1f okutta=%d otoshita=%d riyu=%s idoChu=%d kippu=%s tochaku=%s phase=%s hozon=%s tsuchi=%s tome=%s modoru=%s han=%d/%d saki=%s mogi=%s kobetsu=%s yomi=%s",
 				tostring(SentoHantei.isSento()),
 				tostring(yukou()),
 				workspace.DistributedGameTime,
@@ -1063,7 +1085,8 @@ local function registerDebugCommands()
 				game.PlaceVersion,
 				saigoSaki or "-",
 				PlayerStore.getMogi() or "-",
-				kobetsuBun()
+				kobetsuBun(),
+				yomiBun()
 			)
 		end
 	)
