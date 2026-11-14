@@ -92,6 +92,8 @@ export type Options = {
 -- - writeDelay 秒後に書き、failWrites 回まで書く前に失敗する。loseReplies 回まで、書き終えた後にエラーを返す（書けている）。
 --   conflicts 回まで、ほかのサーバーが先に書いた扱いで書く関数を呼び直す
 -- - writes は書けた数、attempts は UpdateAsync を呼んだ数
+-- - namae は GetDataStore に渡った名前（呼んだ順）、kagi は読み書きに渡った鍵ごとの回数（Probe も数える）。
+--   作り物の DataStore は名前と鍵で中身を分けない（saved は 1 つ）。どの名前とどの鍵に触れたかを照らすためだけに残す
 function DataStoreWorld.newWorld(saved: any, options: Options?)
 	local clock = newClock()
 	local added, removing = newSignal(clock), newSignal(clock)
@@ -112,6 +114,8 @@ function DataStoreWorld.newWorld(saved: any, options: Options?)
 		writes = 0,
 		attempts = 0,
 		probes = 0,
+		namae = {} :: { string },
+		kagi = {} :: { [string]: number },
 		warnings = {} :: { string },
 		closed = false,
 		added = added,
@@ -120,7 +124,11 @@ function DataStoreWorld.newWorld(saved: any, options: Options?)
 		commands = {} :: { [string]: (...any) -> ...any },
 	}
 	local dataStore = {}
+	local function kagiKazoeru(key: string)
+		world.kagi[key] = (world.kagi[key] or 0) + 1
+	end
 	function dataStore.GetAsync(_, key: string): any
+		kagiKazoeru(key)
 		if key == "Probe" then
 			world.probes += 1
 			while world.probeHang do
@@ -143,7 +151,8 @@ function DataStoreWorld.newWorld(saved: any, options: Options?)
 		end
 		return snapshot
 	end
-	function dataStore.UpdateAsync(_, _key: string, update: (old: any) -> any): any
+	function dataStore.UpdateAsync(_, key: string, update: (old: any) -> any): any
+		kagiKazoeru(key)
 		world.attempts += 1
 		clock.wait(world.writeDelay)
 		if world.failWrites > 0 then
@@ -162,7 +171,8 @@ function DataStoreWorld.newWorld(saved: any, options: Options?)
 		end
 		return world.saved
 	end
-	function dataStore.RemoveAsync(_, _key: string): any
+	function dataStore.RemoveAsync(_, key: string): any
+		kagiKazoeru(key)
 		clock.wait(world.writeDelay)
 		world.saved = nil
 		return nil
@@ -171,7 +181,8 @@ function DataStoreWorld.newWorld(saved: any, options: Options?)
 	local guid = 0
 	local services: { [string]: any } = {
 		DataStoreService = {
-			GetDataStore = function()
+			GetDataStore = function(_, name: string)
+				table.insert(world.namae, name)
 				if world.openFail then
 					error("GetDataStore failed", 0)
 				end
