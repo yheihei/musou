@@ -14,6 +14,7 @@ local Hikei = require("./Hikei")
 local RemoteSchema = require("./RemoteSchema")
 
 -- 切符の形の版。形を変えたら上げる（古い版の切符は読まない）
+-- 試行の名前（shiko。#190）は無くても読める欄として足したので、上げていない（送る側と着く側の版が違う間も、出撃を続けられる）
 local VERSION = 1
 
 export type Shurui = "Shutsugeki" | "Kikan"

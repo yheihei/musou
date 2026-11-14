@@ -427,12 +427,14 @@ local function erabu(kippu: ShutsugekiIdo.Kippu, tsuita: { Player }): SelectionR
 			end
 		end
 	end
-	-- 待っている間の出撃は、ここからの呼び出しだけを通す（失敗しても印を残さない）
+	-- 待っている間の出撃は、ここからの呼び出しだけを通す。例外は断られたのと同じに扱い、選び直しの期限（ErabiKigen）で
+	-- あきらめる（待ちのまま止まると、出撃も「公開ロビーへ戻る」も断り続けて、着いた人の出口が無くなる）
 	jidoChu = true
 	local ok, reject = pcall(StageService.shutsugeki, leader, nil, nil, true)
 	jidoChu = false
 	if not ok then
-		error(reject, 0)
+		warn(`IdoService: 切符からの出撃で例外（{tostring(reject)}）`)
+		return "NotLobby"
 	end
 	return reject
 end
