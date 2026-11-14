@@ -546,7 +546,7 @@ test(
 			"公開ロビーへ帰還できませんでした"
 		)
 		expect(IdoHyoji.riyuBun({ shurui = "Kikan", riyu = "YomikomiShippai", basho = "ImaLobby", ban = 2 })).toBe(
-			"記録を読み込めていないため、移動をやめました"
+			"記録を読み込めるまで、公開ロビーへは戻れません"
 		)
 		expect(IdoHyoji.kikanShippaiBun({ shurui = "Kikan", riyu = "OutoNashi", basho = "Ima", ban = 0 })).toBe(
 			"サーバーから応答がありませんでした"
@@ -574,7 +574,7 @@ test(
 			expect(IdoHyoji.busy(next)).toBe(false)
 			expect((next.kekka :: IdoHyoji.Kekka).riyu).toBe(riyu)
 			expect(IdoHyoji.shippaiBun(next.kekka :: IdoHyoji.Kekka)).toBe(
-				"記録を読み込めていないため、移動をやめました。今のサーバーのロビーにいます"
+				"記録を読み込めるまで、公開ロビーへは戻れません。今のサーバーのロビーにいます"
 			)
 		end
 	end

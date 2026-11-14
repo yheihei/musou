@@ -178,7 +178,13 @@ test(
 			local bun = IdoHyoji.shippaiBun({ shurui = "Kikan", riyu = riyu, basho = "ImaLobby", ban = 3 }) :: string
 			-- 公開ロビーへ帰還したとは書かない
 			expect(string.find(bun, "今のサーバーのロビーにいます", 1, true) ~= nil).toBe(true)
-			expect(string.find(bun, "移動をやめました", 1, true) ~= nil).toBe(true)
+			-- 読み込みで止まったときは、帯の文と同じ言い回し（読み込めるまで戻れない）。保存は今までの文
+			local yomikomi = kiroku == "YomikomiChu" or kiroku == "YomikomiShippai"
+			expect(
+				string.find(bun, "記録を読み込めるまで、公開ロビーへは戻れません", 1, true)
+					~= nil
+			).toBe(yomikomi)
+			expect(string.find(bun, "移動をやめました", 1, true) ~= nil).toBe(not yomikomi)
 		end
 	end
 )

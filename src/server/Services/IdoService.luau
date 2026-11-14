@@ -139,8 +139,13 @@ local idoChu: { [number]: Okuri } = {}
 -- 同じサーバーの中の動きへ落とした回数と、最後の理由
 local otoshita = 0
 local otoshitaRiyu: string? = nil
--- 送った回数（出撃と帰還）
+-- 試行の数（出撃と帰還。試行の番号にも使う）。記録の待ちで送らなかった試行でも増えるので、実際に送った人数や
+-- 移動の成功数ではない
 local okutta = 0
+-- 移動（TeleportAsync）を呼んだ回数（TeleportInitFailed からの呼び直しも、呼び出しが例外になったときも数える。
+-- 人数や移動の成功数ではない）と、窓口（SetIdoTome）で止めていて呼ばなかった回数
+local yondaKazu = 0
+local tometaKazu = 0
 -- 最後に置いた知らせ（確認用）
 local saigoTsuchi: string? = nil
 -- 最後に帰還の試行が終わった（送れずに落とした）時刻（os.clock）。直後のロビーからの帰還を受け付けない（IdoHyoji.modoruMachi）
@@ -248,8 +253,10 @@ local function teleport(okuri: Okuri, players: { Player })
 	end
 	if tome then
 		-- 窓口で止めている。呼ばずに、送ったまま残ったときと同じにする
+		tometaKazu += 1
 		return
 	end
+	yondaKazu += 1
 	local ok, message = pcall(function()
 		TeleportService:TeleportAsync(okuri.placeId, players, okuri.options)
 	end)
@@ -1049,7 +1056,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpIdo",
 		"",
-		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み（進み(ステージ,最初の人が着いてからの秒,kyohi=最後に断られた理由,tsuita=照合の合った切符で着いている数/期待メンバーの数（中止の後は中止したときの数）,leader=切符のリーダーが着いているか,shiko=試行の名前,chushi=中止の理由（Kigen は期限までにそろわなかった、Fuitchi は待っている間に照合の合わない人が着いた）,fuitchi=照合の合わなかった回数,shogo=最後の照合（UserId:結果@そのときの進み））。進みの Chushi は期待メンバーがそろわずに出撃を中止した状態で、このサーバーではもう出撃を受け付けない）、hozon は最後に送る前に記録の書き込みを待った秒と結果（Kaketa は書けて送った、Shippai は保存に失敗した変更が残って送らなかった、Jikangire は書き終わらずに送らなかった）、tsuchi は最後にメンバーの Attribute（IdoJotai）に置いた知らせ（番号|種類|段階|理由|失敗の後にいる場所|やり直した回数|保存を待った秒。やり直した回数は、その試行で TeleportInitFailed からやり直した合計で、人ごとではない。上限は Config の Ido 節の Yarinaoshi）、tome は移動の呼び出しを止めているか、modoru は最後に帰還の試行が終わってからの秒/その直後なのでロビーからの帰還を受け付けない間か（Config の Ido 節の ModoruMachi 秒）/受け付けなかった回数（試行がまだ無ければ秒は -）、han は読み込み表示の版とプレースの版。saki は最後に移動の呼び出しに渡した相手（試行の番号:名前。SetIdoTome で止めている間も残す）、mogi は記録の様子の見せかけ（MogiKiroku）、kobetsu は中止の後の本人だけの帰還の人ごとの記録（名前(uketa=受け付けた回数,matometa=送っている最中で今の試行にまとめた回数,kotowatta=断った回数,kyohi=最後に断った理由,ban=最後の試行の番号,kiroku=その試行で最初に見た記録の様子（Sumi・Kakikomi・Mihozon・YomikomiChu・YomikomiShippai）,sedai=その試行を受け付けたとき（読み直しを始める前）の読み込みの世代の合計,kekka=進み（Machi は記録の待ち、Okutta は移動を呼んだ、ほかは移れなかった理由）,saki=移動の呼び出しに渡した相手,machi=終わった直後で受け付けない間か)）、yomi はいる人ごとの本物の記録の読み込みの様子（名前[読み込みの世代の合計|記録ごとの 名前:様子/世代/捨てた結果の数/見送った読み直しの数 を + でつないだもの]。様子は Chu（途中）・Atta（読めて記録があった）・Shinki（読めて記録が無かった。正常な新規）・Kowareta（値はあるが記録として読めない）・Kari（読み込めず、仮の空の記録で続けている）・Kaita（読み込めないまま保存できた）・Keshita（窓口で消した）。世代は実際に取りに行った回数で、入室のときの読み込みが 1。見せかけ MogiKiroku は映さない）",
+		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は試行の数（出撃と帰還の試行の番号。記録の待ちで送らなかった試行でも増える。実際に送った人数や移動の成功数ではない）、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み（進み(ステージ,最初の人が着いてからの秒,kyohi=最後に断られた理由,tsuita=照合の合った切符で着いている数/期待メンバーの数（中止の後は中止したときの数）,leader=切符のリーダーが着いているか,shiko=試行の名前,chushi=中止の理由（Kigen は期限までにそろわなかった、Fuitchi は待っている間に照合の合わない人が着いた）,fuitchi=照合の合わなかった回数,shogo=最後の照合（UserId:結果@そのときの進み））。進みの Chushi は期待メンバーがそろわずに出撃を中止した状態で、このサーバーではもう出撃を受け付けない）、hozon は最後に送る前に記録の書き込みを待った秒と結果（Kaketa は書けて送った、Shippai は保存に失敗した変更が残って送らなかった、Jikangire は書き終わらずに送らなかった）、tsuchi は最後にメンバーの Attribute（IdoJotai）に置いた知らせ（番号|種類|段階|理由|失敗の後にいる場所|やり直した回数|保存を待った秒。やり直した回数は、その試行で TeleportInitFailed からやり直した合計で、人ごとではない。上限は Config の Ido 節の Yarinaoshi）、tome は移動の呼び出しを止めているか、modoru は最後に帰還の試行が終わってからの秒/その直後なのでロビーからの帰還を受け付けない間か（Config の Ido 節の ModoruMachi 秒）/受け付けなかった回数（試行がまだ無ければ秒は -）、han は読み込み表示の版とプレースの版。saki は最後に移動の呼び出しに渡した相手（試行の番号:名前。SetIdoTome で止めている間も残す）、mogi は記録の様子の見せかけ（MogiKiroku）、kobetsu は中止の後の本人だけの帰還の人ごとの記録（名前(uketa=受け付けた回数,matometa=送っている最中で今の試行にまとめた回数,kotowatta=断った回数,kyohi=最後に断った理由,ban=最後の試行の番号,kiroku=その試行で最初に見た記録の様子（Sumi・Kakikomi・Mihozon・YomikomiChu・YomikomiShippai）,sedai=その試行を受け付けたとき（読み直しを始める前）の読み込みの世代の合計,kekka=進み（Machi は記録の待ち、Okutta は移動を呼んだ、ほかは移れなかった理由）,saki=移動の呼び出しに渡した相手,machi=終わった直後で受け付けない間か)）、yomi はいる人ごとの本物の記録の読み込みの様子（名前[読み込みの世代の合計|記録ごとの 名前:様子/世代/捨てた結果の数/見送った読み直しの数 を + でつないだもの]。様子は Chu（途中）・Atta（読めて記録があった）・Shinki（読めて記録が無かった。正常な新規）・Kowareta（値はあるが記録として読めない）・Kari（読み込めず、仮の空の記録で続けている）・Kaita（読み込めないまま保存できた）・Keshita（窓口で消した）。世代は実際に取りに行った回数で、入室のときの読み込みが 1。見せかけ MogiKiroku は映さない）、yonda は移動（TeleportAsync）を呼んだ回数/SetIdoTome で止めていて呼ばなかった回数（記録の待ちを通って移動の呼び出しまで進んだ数。TeleportInitFailed からの呼び直しも、呼び出しが例外になったときも数える。人数や移動の成功数ではない）",
 		function()
 			local chu = 0
 			for _ in idoChu do
@@ -1061,7 +1068,7 @@ local function registerDebugCommands()
 			end
 			local current = tochaku
 			return string.format(
-				"sento=%s yukou=%s keika=%.1f okutta=%d otoshita=%d riyu=%s idoChu=%d kippu=%s tochaku=%s phase=%s hozon=%s tsuchi=%s tome=%s modoru=%s han=%d/%d saki=%s mogi=%s kobetsu=%s yomi=%s",
+				"sento=%s yukou=%s keika=%.1f okutta=%d otoshita=%d riyu=%s idoChu=%d kippu=%s tochaku=%s phase=%s hozon=%s tsuchi=%s tome=%s modoru=%s han=%d/%d saki=%s mogi=%s kobetsu=%s yomi=%s yonda=%d/%d",
 				tostring(SentoHantei.isSento()),
 				tostring(yukou()),
 				workspace.DistributedGameTime,
@@ -1086,7 +1093,9 @@ local function registerDebugCommands()
 				saigoSaki or "-",
 				PlayerStore.getMogi() or "-",
 				kobetsuBun(),
-				yomiBun()
+				yomiBun(),
+				yondaKazu,
+				tometaKazu
 			)
 		end
 	)
