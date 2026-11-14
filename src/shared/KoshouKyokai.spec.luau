@@ -1,0 +1,388 @@
+--!strict
+-- 記録の故障試験の、試験専用の境界の検査（#190 の PM判断 2026-11-14 21:59）。作り物の保存先だけで動かす。
+-- 見ること: 専用のストアと鍵のほかは理由つきで断る／断るときと台本の失敗のとき、下の保存先を呼ばない／
+-- 故障を掛けている間も、本物の PlayerStore が使う通常の保存先の呼び出しの数と値が、掛けないときと同じ／
+-- サーバーのコードに故障の口が無い
+
+local fs = require("@lune/fs")
+local DataStoreWorld = require("../../.lune/lib/datastoreworld")
+local KoshouKyokai = require("./KoshouKyokai")
+local Tokugi = require("./Tokugi")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+local SPEC = { name = "Tokugi", new = Tokugi.new, normalize = Tokugi.normalize, apply = Tokugi.apply }
+local PLAYER = { UserId = 1, Name = "A" }
+local YONHON = { character = "Jin", makimono = 4 }
+local SHIKEN = "KoshouShikenStudio"
+
+-- 名前と鍵で中身を分け、名前・呼び出し・鍵ごとに数える作り物の保存先
+local function newSekai()
+	local sekai = {
+		atai = {} :: { [string]: { [string]: any } },
+		yobidashi = {} :: { [string]: number },
+		gokei = 0,
+	}
+	local function kazoeru(name: string, yobi: string, key: string)
+		local fuda = `{name}/{yobi}/{key}`
+		sekai.yobidashi[fuda] = (sekai.yobidashi[fuda] or 0) + 1
+		sekai.gokei += 1
+	end
+	function sekai.hiraku(name: string): KoshouKyokai.Hozonsaki
+		sekai.atai[name] = sekai.atai[name] or {}
+		local naka = sekai.atai[name]
+		local hozonsaki = {}
+		function hozonsaki.GetAsync(_: any, key: string): any
+			kazoeru(name, "Get", key)
+			return naka[key]
+		end
+		function hozonsaki.UpdateAsync(_: any, key: string, update: (old: any) -> any): any
+			kazoeru(name, "Update", key)
+			naka[key] = update(naka[key])
+			return naka[key]
+		end
+		function hozonsaki.RemoveAsync(_: any, key: string): any
+			kazoeru(name, "Remove", key)
+			naka[key] = nil
+			return nil
+		end
+		return hozonsaki
+	end
+	return sekai
+end
+
+local function tasu(old: any): any
+	return (old or 0) + 1
+end
+
+local function oboeta(makimono: number): Tokugi.Data
+	return { version = Tokugi.VERSION, characters = { Jin = { makimono = makimono, tokugi = { "Goriki1" } } } }
+end
+
+local function maki(data: any): number
+	return Tokugi.recordOf(Tokugi.normalize(data) :: Tokugi.Data, "Jin").makimono
+end
+
+-- src/server の .luau を全部読む（パスと中身）
+local function serverNoSource(): { [string]: string }
+	local found: { [string]: string } = {}
+	local function miru(dir: string)
+		for _, name in fs.readDir(dir) do
+			local path = `{dir}/{name}`
+			if fs.isDir(path) then
+				miru(path)
+			elseif string.match(name, "%.luau$") then
+				found[path] = fs.readFile(path)
+			end
+		end
+	end
+	miru("src/server")
+	return found
+end
+
+test(
+	"ストアの名前: 試験専用の名前と丸ごと一致するものだけ通し、既存の 6 つとほかの名前は断る",
+	function()
+		expect(KoshouKyokai.storeHantei("KoshouShiken")).toBe("Ok")
+		expect(KoshouKyokai.storeHantei("KoshouShikenStudio")).toBe("Ok")
+		for _, kizon in KoshouKyokai.KIZON do
+			expect(KoshouKyokai.storeHantei(kizon)).toBe("KizonStore")
+			expect(KoshouKyokai.storeHantei(kizon .. "Studio")).toBe("KizonStore")
+		end
+		for _, name in
+			{ "", "Koshou", "KoshouShiken2", "KoshouShikenStudioStudio", "XKoshouShiken", "koshoushiken", "ProgressX" }
+		do
+			expect(KoshouKyokai.storeHantei(name)).toBe("HokaStore")
+		end
+		expect(KoshouKyokai.storeHantei(nil)).toBe("HokaStore")
+		expect(KoshouKyokai.storeHantei(1)).toBe("HokaStore")
+		-- 試験専用の名前は、既存の名前と重ならない
+		expect(table.find(KoshouKyokai.KIZON, KoshouKyokai.STORE)).toBe(nil)
+	end
+)
+
+test("鍵: Shiken_<英数字>_<番号> だけ通し、本人の鍵と確認の読みの鍵は断る", function()
+	expect(KoshouKyokai.kagiHantei("Shiken_a_1")).toBe("Ok")
+	expect(KoshouKyokai.kagiHantei("Shiken_Shippai1_12")).toBe("Ok")
+	expect(KoshouKyokai.kagiHantei("Player_1")).toBe("PlayerKagi")
+	expect(KoshouKyokai.kagiHantei("Player_")).toBe("PlayerKagi")
+	expect(KoshouKyokai.kagiHantei("Probe")).toBe("ProbeKagi")
+	for _, key in { "", "Shiken_", "Shiken_a", "Shiken_a_", "Shiken_a_b", "Shiken__1", "shiken_a_1", "XShiken_a_1" } do
+		expect(KoshouKyokai.kagiHantei(key)).toBe("HokaKagi")
+	end
+	-- 頭が Shiken_ なら、試行の名前が Player でも本人の鍵（Player_<UserId>）とは別の鍵。区切りを増やした形は通さない
+	expect(KoshouKyokai.kagiHantei("Shiken_Player_1")).toBe("Ok")
+	expect(KoshouKyokai.kagiHantei("Shiken_a_Player_1")).toBe("HokaKagi")
+	expect(KoshouKyokai.kagiHantei(1)).toBe("HokaKagi")
+
+	expect(KoshouKyokai.kagi("a", 1)).toBe("Shiken_a_1")
+	expect(KoshouKyokai.kagiHantei(KoshouKyokai.kagi("Shippai1", 12))).toBe("Ok")
+	expect(KoshouKyokai.kagi("a_b", 1)).toBe(nil)
+	expect(KoshouKyokai.kagi("", 1)).toBe(nil)
+	expect(KoshouKyokai.kagi("a", 0)).toBe(nil)
+	expect(KoshouKyokai.kagi("a", 1.5)).toBe(nil)
+end)
+
+test("名前と鍵の両方: ストアを先に見て、既存のストアは試験の鍵でも断る", function()
+	expect(KoshouKyokai.hantei("KoshouShikenStudio", "Shiken_a_1")).toBe("Ok")
+	expect(KoshouKyokai.hantei("TokugiStudio", "Shiken_a_1")).toBe("KizonStore")
+	expect(KoshouKyokai.hantei("Progress", "Player_1")).toBe("KizonStore")
+	expect(KoshouKyokai.hantei("Hoka", "Shiken_a_1")).toBe("HokaStore")
+	expect(KoshouKyokai.hantei("KoshouShikenStudio", "Player_1")).toBe("PlayerKagi")
+	expect(KoshouKyokai.hantei("KoshouShiken", "Probe")).toBe("ProbeKagi")
+	for _, riyu in { "Ok", "KizonStore", "HokaStore", "PlayerKagi", "ProbeKagi", "HokaKagi" } do
+		expect(#KoshouKyokai.riyuBun(riyu :: KoshouKyokai.Riyu) > 0).toBe(true)
+	end
+end)
+
+test(
+	"専用ではないストアは包まない: 台本があっても理由を返すだけで、下の保存先を呼ばない",
+	function()
+		local sekai = newSekai()
+		local daihon: KoshouKyokai.Daihon = { yomiMae = 9, kakiMae = 9, kakiAto = 9 }
+		for name, riyu in
+			{
+				Progress = "KizonStore",
+				ProgressStudio = "KizonStore",
+				Tokugi = "KizonStore",
+				TokugiStudio = "KizonStore",
+				Jukurendo = "KizonStore",
+				JukurendoStudio = "KizonStore",
+				Hoka = "HokaStore",
+			}
+		do
+			local tsutsumi, kekka, kazu = KoshouKyokai.tsutsumu(name, sekai.hiraku(name), daihon)
+			expect(tsutsumi).toBe(nil)
+			expect(kekka).toBe(riyu)
+			expect(kazu).toBe(nil)
+		end
+		expect(sekai.gokei).toBe(0)
+		expect(daihon).toEqual({ yomiMae = 9, kakiMae = 9, kakiAto = 9 })
+	end
+)
+
+test(
+	"専用ではない鍵は断る: 台本を使わず、下の保存先を呼ばず、理由をエラーで返す",
+	function()
+		local sekai = newSekai()
+		local daihon: KoshouKyokai.Daihon = { yomiMae = 9, kakiMae = 9, kakiAto = 9 }
+		local tsutsumi, _, kazu = KoshouKyokai.tsutsumu(SHIKEN, sekai.hiraku(SHIKEN), daihon)
+		assert(tsutsumi and kazu, "試験専用の名前は包める")
+		local kotowatta = 0
+		for key, riyu in
+			{ Player_1 = "PlayerKagi", Probe = "ProbeKagi", Shiken_a = "HokaKagi", Hoka = "HokaKagi" } :: { [string]: string }
+		do
+			expect(function()
+				tsutsumi:GetAsync(key)
+			end).toThrow(`故障試験の境界: {KoshouKyokai.riyuBun(riyu :: KoshouKyokai.Riyu)}（{riyu}`)
+			expect(function()
+				tsutsumi:UpdateAsync(key, tasu)
+			end).toThrow(riyu)
+			expect(function()
+				tsutsumi:RemoveAsync(key)
+			end).toThrow(riyu)
+			kotowatta += 3
+		end
+		expect(kazu).toEqual({ kotowatta = kotowatta, koshou = 0 })
+		expect(sekai.gokei).toBe(0)
+		expect(daihon).toEqual({ yomiMae = 9, kakiMae = 9, kakiAto = 9 })
+	end
+)
+
+test(
+	"台本: 読みと書く前の失敗は下を呼ばず、書いた後の失敗は値が入っている。回数が尽きると通る",
+	function()
+		local sekai = newSekai()
+		local daihon = KoshouKyokai.daihon()
+		local tsutsumi, _, kazu = KoshouKyokai.tsutsumu(SHIKEN, sekai.hiraku(SHIKEN), daihon)
+		assert(tsutsumi and kazu, "試験専用の名前は包める")
+		local key = KoshouKyokai.kagi("a", 1) :: string
+
+		-- 台本が空なら、そのまま下へ通る
+		expect(tsutsumi:UpdateAsync(key, tasu)).toBe(1)
+		expect(tsutsumi:GetAsync(key)).toBe(1)
+
+		daihon.yomiMae = 2
+		for _ = 1, 2 do
+			expect(function()
+				tsutsumi:GetAsync(key)
+			end).toThrow("故障試験の台本: 読みの失敗")
+		end
+		expect(sekai.yobidashi[`{SHIKEN}/Get/{key}`]).toBe(1)
+		expect(tsutsumi:GetAsync(key)).toBe(1)
+
+		daihon.kakiMae = 1
+		expect(function()
+			tsutsumi:UpdateAsync(key, tasu)
+		end).toThrow("書く前の失敗")
+		expect(sekai.atai[SHIKEN][key]).toBe(1)
+		expect(sekai.yobidashi[`{SHIKEN}/Update/{key}`]).toBe(1)
+
+		daihon.kakiAto = 1
+		expect(function()
+			tsutsumi:UpdateAsync(key, tasu)
+		end).toThrow("書いた後の応答の失敗")
+		expect(sekai.atai[SHIKEN][key]).toBe(2)
+		expect(tsutsumi:UpdateAsync(key, tasu)).toBe(3)
+
+		-- 削除には故障を掛けない
+		daihon.yomiMae, daihon.kakiMae, daihon.kakiAto = 1, 1, 1
+		tsutsumi:RemoveAsync(key)
+		expect(sekai.atai[SHIKEN][key]).toBe(nil)
+		expect(daihon).toEqual({ yomiMae = 1, kakiMae = 1, kakiAto = 1 })
+		expect(kazu).toEqual({ kotowatta = 0, koshou = 4 })
+	end
+)
+
+test(
+	"台本は包みごと: 片方の包みの故障は、もう片方の包みと、包んでいない同じ世界の保存先に効かない",
+	function()
+		local sekai = newSekai()
+		local koshouAri: KoshouKyokai.Daihon = { yomiMae = 9, kakiMae = 9, kakiAto = 9 }
+		local a = KoshouKyokai.tsutsumu(SHIKEN, sekai.hiraku(SHIKEN), koshouAri)
+		local b = KoshouKyokai.tsutsumu("KoshouShiken", sekai.hiraku("KoshouShiken"), KoshouKyokai.daihon())
+		assert(a and b, "試験専用の名前は包める")
+		local tsujo = sekai.hiraku("TokugiStudio")
+		local key = KoshouKyokai.kagi("a", 1) :: string
+		expect(function()
+			a:UpdateAsync(key, tasu)
+		end).toThrow("書く前の失敗")
+		expect(b:UpdateAsync(key, tasu)).toBe(1)
+		expect(tsujo:UpdateAsync("Player_1", tasu)).toBe(1)
+		expect(tsujo:GetAsync("Player_1")).toBe(1)
+		-- 試験のストアの値は、通常のストアの値と分かれている
+		expect(sekai.atai[SHIKEN][key]).toBe(nil)
+		expect(sekai.atai.TokugiStudio).toEqual({ Player_1 = 1 })
+		expect(sekai.yobidashi).toEqual({
+			[`KoshouShiken/Update/{key}`] = 1,
+			["TokugiStudio/Update/Player_1"] = 1,
+			["TokugiStudio/Get/Player_1"] = 1,
+		})
+	end
+)
+
+-- 本物の PlayerStore を作り物の通常の保存先で動かし、読み込み・保存 2 回・削除までの呼び出しの数と値を返す。
+-- koshou が true なら、同じサーバーの中で試験専用の包みに故障を掛け続け、合間に読み書きする
+local function tsujoWoUgokasu(koshou: boolean)
+	local world = DataStoreWorld.newWorld(oboeta(5), { studio = true })
+	local PlayerStore = world.loadPlayerStore()
+	local store = PlayerStore.new(SPEC)
+	local sekai = newSekai()
+	local kazu: KoshouKyokai.Kazu? = nil
+	local function shikenWoYobu()
+		if not koshou then
+			return
+		end
+		local daihon: KoshouKyokai.Daihon = { yomiMae = 1, kakiMae = 1, kakiAto = 1 }
+		local tsutsumi, _, kazoeta = KoshouKyokai.tsutsumu(SHIKEN, sekai.hiraku(SHIKEN), daihon)
+		assert(tsutsumi and kazoeta, "試験専用の名前は包める")
+		local key = KoshouKyokai.kagi("Tsujo", 1) :: string
+		expect(pcall(tsutsumi.GetAsync, tsutsumi, key)).toBe(false)
+		expect(pcall(tsutsumi.UpdateAsync, tsutsumi, key, tasu)).toBe(false)
+		expect(pcall(tsutsumi.UpdateAsync, tsutsumi, key, tasu)).toBe(false)
+		-- 通常の名前と鍵で故障を頼んでも断られる
+		expect((KoshouKyokai.tsutsumu("TokugiStudio", sekai.hiraku("Dame"), daihon))).toBe(nil)
+		expect(pcall(tsutsumi.UpdateAsync, tsutsumi, `Player_{PLAYER.UserId}`, tasu)).toBe(false)
+		kazu = {
+			kotowatta = (if kazu then kazu.kotowatta else 0) + kazoeta.kotowatta,
+			koshou = (if kazu then kazu.koshou else 0) + kazoeta.koshou,
+		}
+	end
+	store.start()
+	shikenWoYobu()
+	world.added.fire(PLAYER)
+	world.clock.advance(1)
+	shikenWoYobu()
+	store.change(PLAYER, YONHON)
+	shikenWoYobu()
+	world.clock.advance(1)
+	local ichidome = { unsaved = store.isUnsaved(PLAYER), maki = maki(world.saved), yomi = PlayerStore.yomiBun(PLAYER) }
+	store.change(PLAYER, YONHON)
+	world.clock.advance(1)
+	shikenWoYobu()
+	local nidome =
+		{ unsaved = store.isUnsaved(PLAYER), maki = maki(world.saved), pending = store.describe(PLAYER).pending }
+	local keshita = false
+	world.clock.spawn(function()
+		keshita = store.reset(PLAYER)
+	end)
+	shikenWoYobu()
+	world.clock.advance(1)
+	return {
+		tsujo = {
+			namae = world.namae,
+			kagi = world.kagi,
+			reads = world.reads,
+			attempts = world.attempts,
+			writes = world.writes,
+			probes = world.probes,
+			warnings = #world.warnings,
+			ichidome = ichidome,
+			nidome = nidome,
+			keshita = keshita,
+		},
+		shiken = sekai,
+		kazu = kazu,
+	}
+end
+
+test(
+	"通常の経路: 試験専用の包みに故障を掛け続けても、本物の PlayerStore の保存は通り、通常の保存先の呼び出しの数は増えない",
+	function()
+		local kijun = tsujoWoUgokasu(false)
+		local koshou = tsujoWoUgokasu(true)
+		-- 基準: 読み込み 1・保存 2・削除 1 と確認の読み 1。保存は 2 回とも 1 度で書けている
+		expect(kijun.tsujo.kagi).toEqual({ Player_1 = 4, Probe = 1 })
+		expect(kijun.tsujo.attempts).toBe(2)
+		expect(kijun.tsujo.writes).toBe(2)
+		expect(kijun.tsujo.ichidome).toEqual({ unsaved = false, maki = 9, yomi = "TokugiStudio:Atta/1/0/0" })
+		expect(kijun.tsujo.nidome).toEqual({ unsaved = false, maki = 13, pending = 0 })
+		expect(kijun.tsujo.keshita).toBe(true)
+		expect(kijun.tsujo.warnings).toBe(0)
+		expect(kijun.shiken.gokei).toBe(0)
+		-- 故障を掛けた側も、通常の保存先に渡った名前・鍵ごとの回数・読み書きの数・値・警告が基準と同じ
+		expect(koshou.tsujo).toEqual(kijun.tsujo)
+		for _, name in koshou.tsujo.namae do
+			expect(name).toBe("TokugiStudio")
+		end
+		-- 故障は起きていて（5 回 × 読み 1・書く前 1・書いた後 1）、試験の保存先に届いたのは書いた後の失敗の 1 回ずつだけ
+		expect(koshou.kazu).toEqual({ kotowatta = 5, koshou = 15 })
+		expect(koshou.shiken.yobidashi).toEqual({ [`{SHIKEN}/Update/Shiken_Tsujo_1`] = 5 })
+		expect(koshou.shiken.atai.Dame).toEqual({})
+	end
+)
+
+test(
+	"サーバーのコード: 故障の口と境界の包みをつないでおらず、PlayerStore に渡す名前は KIZON の 3 つだけ",
+	function()
+		local sources = serverNoSource()
+		expect(sources["src/server/PlayerStore.luau"] ~= nil).toBe(true)
+		local namae: { string } = {}
+		for path, source in sources do
+			if string.find(source, "KoshouKyokai", 1, true) then
+				-- 名前を出してよいのは PlayerStore の注釈だけ。require はどこにも無い
+				expect(path).toBe("src/server/PlayerStore.luau")
+			end
+			expect(string.find(source, "require%([^\n]*KoshouKyokai")).toBe(nil)
+			expect(string.find(source, "setKoshou%s*%(")).toBe(nil)
+			expect(string.find(source, "koshou%s*==")).toBe(nil)
+			for name in string.gmatch(source, 'PlayerStore%.new%(%{%s*name = "(%w+)"') do
+				table.insert(namae, name)
+			end
+		end
+		table.sort(namae)
+		local kizon = table.clone(KoshouKyokai.KIZON)
+		table.sort(kizon)
+		expect(namae).toEqual(kizon)
+		-- 読み込んだ本物の PlayerStore にも、障害を作る関数が無い
+		local PlayerStore = DataStoreWorld.newWorld(nil, { studio = true }).loadPlayerStore()
+		expect(PlayerStore.setKoshou).toBe(nil)
+		-- DataStore を開くのは PlayerStore だけ
+		for path, source in sources do
+			if path ~= "src/server/PlayerStore.luau" then
+				expect(string.find(source, ":GetDataStore(", 1, true)).toBe(nil)
+			end
+		end
+	end
+)
