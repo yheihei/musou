@@ -8262,9 +8262,9 @@ local Config: Config = {
 		-- 保持の秒の目安へ効かせるか（同じ PM判断の 3。既定は効かせない。off の間は種類の表のまま）。窓口の
 		-- SetHikeiNoticeShiken の bunrui で本人ごとに切り替えられる
 		HikeiNoticeBunrui = false,
-		-- 本人の操作の連番（HikeiNoticeSousa）で、別の操作の結果をまとめない・遅れた失敗の理由や古い打ち消し・期限切れを新しい
-		-- 操作の結果の後に出さないか（同じ PM判断の 4。既定は off。off の間も連番は記録に残す）。窓口の SetHikeiNoticeShiken の
-		-- sousa で本人ごとに切り替えられる
+		-- 本人の操作の連番（HikeiNoticeSousa）で、別の操作の結果をまとめない・同じ発動者の同じ秘計の新しい状態が置き換えた
+		-- 古い知らせを出さないか（同じ PM判断の 4 と、2026-11-14 23:00 の 2。既定は off。off の間も連番は記録に残す）。窓口の
+		-- SetHikeiNoticeShiken の sousa で本人ごとに切り替えられる
 		HikeiNoticeSousaYokushi = false,
 		-- 固定札が理由で保持になる秘計の知らせに試す、固定札と同居させる比較用の配置の候補（HikeiNoticeFuda。#144 の PM判断
 		-- 2026-11-14 23:00 の 1。採用は未確定なので既定は "Off"）。"FudaYoke" は固定札が知らせを避けて置き直る、"Irekae" は

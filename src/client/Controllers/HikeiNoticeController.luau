@@ -320,6 +320,9 @@ type HikeiWaku = {
 	-- 本人の操作の連番（サーバーが付けた知らせだけ）、だれの発動か、分類（分類を効かせる切り替えのときだけ）
 	sousa: number?,
 	dare: string?,
+	-- 抑止の単位（HikeiNoticeSousa.taniOf。同じ発動者の同じ秘計）と、本人が効果を直接受けた発動か
+	tani: string?,
+	uketaKekka: boolean?,
 	bunrui: HikeiNoticeHoji.Bunrui?,
 	-- 記録（HikeiNoticeHoji.shiraseOf）。受け取った時刻、置き場所、1 回でも見せたか、受け取ってから初めて見えるまでの秒、
 	-- 見えていた秒（隠した間は入れない）、未解決に数えた理由、終わり方（省くと消え方から決める）
@@ -2113,19 +2116,34 @@ end
 local function show(notice: HikeiNotice.Notice)
 	-- 同じ操作・同じ結果の重複は、保持している（まだ見せていない）知らせへまとめる（保持を増やさない。違う結果は別の知らせ）
 	local now = os.clock()
-	-- 本人の操作との対応づけ（切り替えのときだけ。HikeiNoticeSousa）。遅れて届いた古い操作の失敗の理由は出さず、まだ見せて
-	-- いない古い結果（失敗・打ち消し・期限切れ）は、新しい操作の結果が届いたところで出さずに捨てる（数は SousaKiroku）。
+	-- 本人の操作との対応づけ（切り替えのときだけ。HikeiNoticeSousa）。同じ単位（同じ発動者の同じ秘計）の新しい状態が古い
+	-- 状態を置き換えた知らせだけ出さない: 遅れて届いた失敗は同じ秘計の新しい操作の結果が届いているとき、まだ見せていない
+	-- 知らせは受け取った後に同じ単位の新しい状態が届いたとき（数は SousaKiroku。本人の新しい操作が来ただけ・経った秒数では
+	-- 捨てない。#144 の PM判断 2026-11-14 23:00 の 2）。
 	-- 集約の鍵にも連番を入れる（種類・秘計・理由が同じでも、別の操作の結果はまとめない）
 	local sousaOn = shikenOf("sousa", Config.TouchControls.HikeiNoticeSousaYokushi)
 	if sousaOn then
-		local yokushi = HikeiNoticeSousa.uketaOf(
-			sousaJotai,
-			{ shurui = notice.kind, dare = notice.dare, sousa = notice.sousa, uketa = now }
-		)
+		local yokushi = HikeiNoticeSousa.uketaOf(sousaJotai, {
+			shurui = notice.kind,
+			dare = notice.dare,
+			sousa = notice.sousa,
+			uketa = now,
+			tani = HikeiNoticeSousa.taniOf(notice),
+			uketaKekka = notice.eikyo == "Jibun",
+		})
 		if yokushi then
 			HikeiNoticeSousa.kazoeru(sousaJotai, yokushi)
 			kaku("SousaKiroku", HikeiNoticeSousa.kirokuOf(sousaJotai))
-			kaku("SaigoYokushi", string.format("%s %s op=%s", yokushi, notice.kind, tostring(notice.sousa)))
+			kaku(
+				"SaigoYokushi",
+				string.format(
+					"%s %s op=%s tani=%s",
+					yokushi,
+					notice.kind,
+					tostring(notice.sousa),
+					HikeiNoticeSousa.taniOf(notice) or "-"
+				)
+			)
 			return
 		end
 		local furui: { Frame } = {}
@@ -2133,17 +2151,31 @@ local function show(notice: HikeiNotice.Notice)
 			if labels.mietaKoto or labels.kieru then
 				continue
 			end
-			local riyu = HikeiNoticeSousa.furuiOf(
-				sousaJotai,
-				{ shurui = labels.shurui, dare = labels.dare, sousa = labels.sousa, uketa = labels.uketa }
-			)
+			local furuiKen: HikeiNoticeSousa.Ken = {
+				shurui = labels.shurui,
+				dare = labels.dare,
+				sousa = labels.sousa,
+				uketa = labels.uketa,
+				tani = labels.tani,
+				uketaKekka = labels.uketaKekka,
+			}
+			local riyu = HikeiNoticeSousa.furuiOf(sousaJotai, furuiKen)
 			if riyu then
 				HikeiNoticeSousa.kazoeru(sousaJotai, riyu)
 				labels.suteRiyu = riyu
 				labels.owari = `Yokushi:{riyu}`
+				-- 抑止した知らせの番号・種類・連番・単位と、置き換えた側（同じ単位の新しい状態）の種類と連番
 				kaku(
 					"SaigoYokushi",
-					string.format("%s %d:%s op=%s", riyu, labels.id, labels.shurui, tostring(labels.sousa))
+					string.format(
+						"%s %d:%s op=%s tani=%s by=%s",
+						riyu,
+						labels.id,
+						labels.shurui,
+						tostring(labels.sousa),
+						labels.tani or "-",
+						HikeiNoticeSousa.okikaeOf(sousaJotai, furuiKen) or "-"
+					)
 				)
 				table.insert(furui, panel)
 			end
@@ -2215,6 +2247,8 @@ local function show(notice: HikeiNotice.Notice)
 		fTashi = 0,
 		sousa = notice.sousa,
 		dare = notice.dare,
+		tani = HikeiNoticeSousa.taniOf(notice),
+		uketaKekka = notice.eikyo == "Jibun",
 		bunrui = if shikenOf("bunrui", Config.TouchControls.HikeiNoticeBunrui)
 			then HikeiNoticeBunrui.bunruiOf(notice)
 			else nil,

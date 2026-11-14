@@ -945,7 +945,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetHikeiNoticeShiken",
 		"<プレイヤー名> <bunrui|sousa|jump> <on|off|auto>",
-		"本人の秘計の知らせの、比較用の切り替えを決める（bunrui は分類（本人の操作の結果・即時の危険・未確定）を保留の容量と落とす順・出す順へ効かせる、sousa は本人の操作の連番で別の操作の結果をまとめず、遅れた失敗の理由や古い打ち消し・期限切れを出さない、jump は候補 E・F が避けるジャンプを保守的な大きい範囲にする（hoshu でも同じ）。auto で Config.luau の TouchControls 節の既定（どれも off）に戻す）",
+		"本人の秘計の知らせの、比較用の切り替えを決める（bunrui は分類（本人の操作の結果・即時の危険・未確定）を保留の容量と落とす順・出す順へ効かせる、sousa は本人の操作の連番で別の操作の結果をまとめず、同じ発動者の同じ秘計の新しい状態が置き換えた古い知らせを出さない、jump は候補 E・F が避けるジャンプを保守的な大きい範囲にする（hoshu でも同じ）。auto で Config.luau の TouchControls 節の既定（どれも off）に戻す）",
 		function(name, komoku, value)
 			local player = DebugCommand.findPlayer(name)
 			local attribute, atai = HikeiNotice.parseShiken(komoku, value)
