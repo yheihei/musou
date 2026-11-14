@@ -635,3 +635,39 @@ test(
 		expect(string.find(motoNg.koho[2].moto, "shirase=Haichi", 1, true) ~= nil).toBe(true)
 	end
 )
+
+test(
+	"Irekae: 1 行で出したら実描画で入らなかった知らせ（motoNg と fTashi = 1。見積もりは 1 行）は、1 行足した 60 で固定札の下に置ける。実描画で断られた知らせ（fNg）は F:Jitsu のまま",
+	function()
+		local input = jitsuInput(480, 410)
+		input.jitsuKen = { hikei = true, motoNg = true, shiboriTashi = 0, fTashi = 1 }
+		input.haichiRiyu = "KoteiFuda/KaiwaNashi"
+		local k = HikeiNoticeFuda.hikakuOf(input, "Irekae")
+		expect(k.hairu).toBe(true)
+		expect(k.atoBasho).toBe("F")
+		expect(haniChikai(k.ato.fuda, 205.7, 37.7, 171.4, 42.9)).toBe(true)
+		expect(haniChikai(k.ato.shirase, 200, 92, 173.1, 60)).toBe(true)
+		-- 置いた知らせは、元の位置の固定札（197.1,94.3）の跡に重なる。実描画の確かめは、動かした先の固定札と比べる
+		-- （hokaOf で替えた表。元の位置と比べると、いつも掛かる）
+		local shirase = k.ato.shirase :: Rect
+		expect(TouchLayout.overlaps(shirase, k.mae.fuda :: Rect, 0)).toBe(true)
+		local layout = TouchLayout.compute(480, 410)
+		local moto = HikeiNoticeOrikaeshi.eSakeruOf(layout, nil, nil)
+		local kakaru = 0
+		for _, b in moto do
+			if TouchLayout.overlaps(shirase, b.rect, 8 - 1e-6) then
+				kakaru += 1
+				expect(b.name).toBe("KoteiFuda")
+			end
+		end
+		expect(kakaru).toBe(1)
+		for _, b in HikeiNoticeFuda.hokaOf(moto, k.ato.fuda) do
+			expect(TouchLayout.overlaps(shirase, b.rect, 8 - 1e-6)).toBe(false)
+		end
+		-- 実描画で断られた（fNg）知らせは置かない。理由は F:Jitsu
+		input.jitsuKen = { hikei = true, motoNg = true, shiboriTashi = 0, fTashi = 1, fNg = true }
+		local ng = HikeiNoticeFuda.hikakuOf(input, "Irekae")
+		expect(ng.hairu).toBe(false)
+		expect(table.concat(ng.kakaru, ",")).toBe("Shirase:Haba/KaiwaNashi/F:Jitsu")
+	end
+)

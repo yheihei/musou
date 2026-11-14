@@ -1801,7 +1801,10 @@ local function haichiIkkai(dashita: Frame?): boolean
 		if h.basho == "E" or h.basho == "F" then
 			-- 候補 E・F が実描画で避ける部品。操作ボタン・ほかの HUD・移動スティックを出す範囲（配置の計算値）と、見えている
 			-- ほかの知らせ・目標の指示・撃破の札の枠（実描画の範囲）
-			hakariBotan = table.clone(eSakeru or {})
+			-- 固定札と同居させる比較用の配置で固定札を動かしたなら、動かした先の固定札を避ける（元の位置の固定札と比べると、
+			-- その跡に置いた知らせがいつも「掛かる」になって fNg が立つ。動かしていなければ今までと同じ表）
+			hakariBotan =
+				table.clone(if fudaIdo and eSakeru then HikeiNoticeFuda.hokaOf(eSakeru, fudaIdo) else eSakeru or {})
 			local hokaNoWaku = table.clone(shown)
 			table.insert(hokaNoWaku, gekiha.panel)
 			for _, each in hokaNoWaku do
