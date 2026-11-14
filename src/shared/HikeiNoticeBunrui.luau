@@ -8,7 +8,7 @@
 -- - 決めた入力を HikeiNoticeHoji.bunruiOf へ渡す。保留の容量と落とす順へ効かせるのは、Config.luau の TouchControls 節の
 --   HikeiNoticeBunrui（既定は off）のときだけ（HikeiNoticeController）
 --
--- 秘計ごとの、敵が発動したときに判定に使えるデータ（HYO。docs/hikei-notice-bunrui.md と同じ内容）
+-- 秘計ごとの、敵が発動したときに判定に使えるデータ（HYO。README.md の秘計の知らせの項の表と同じ内容）
 -- - Hokoku: 発動した瞬間に効果を直接受けたプレイヤーをサーバーが知っている（eikyo が Jibun なら危険、Nashi なら危険でない）
 -- - Kakushi: 置いた場所が相手に隠す情報で、効くのは後の引き金（位置から決めた値を送ると場所が漏れる。未確定）
 -- - Kijun: 対象と位置はあるが、プレイヤーには直接効かず、だれに対応が要るかの基準が無い（未確定）

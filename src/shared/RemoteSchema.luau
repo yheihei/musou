@@ -22,7 +22,7 @@
 -- | PlaySerifu | S→C | CharacterId、Hyojo、SerifuId、話者の名前（Serifu.speakerNameOf） |
 -- | StageResult | S→C | StageResult |
 -- | KetchakuEnshutsu | S→C | KetchakuEnshutsu（決着の演出。勝敗・表示の文・秒数。出撃メンバーに） |
--- | NotifyHikei | S→C | HikeiNotice.Notice（秘計の発動・打ち消し・期限切れ・失敗） |
+-- | NotifyHikei | S→C | HikeiNotice.Notice（秘計の発動・打ち消し・期限切れ・失敗。受け取る人ごとに dare・sousa・eikyo を載せる） |
 -- | NotifyHikeiHakka | S→C | HikeiHakka.Hakka（伏兵の奇襲・爆破罠の爆発。仕掛けた本人にだけ） |
 -- | NotifyBakuhatsu | S→C | BakuhatsuEnshutsu.Bakuhatsu（爆破罠の爆発の現地の演出。爆発の中心と輪の半径。出撃メンバー全員に） |
 -- | NotifyGundan | S→C | GundanNotice.Notice（上忍の一時退避・再出撃・予備兵なしの一時退避・撤退・補充の帰還・敵将の撃破） |

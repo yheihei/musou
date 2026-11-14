@@ -95,6 +95,10 @@
 --     捨てた）」が入る。1 回も見せていない知らせは basho=- で、machi は受け取ってから捨てるまでの秒
 --   - KaiwaOshi: 並びの中身を寄せた高さ（実際のピクセル）。知らせの枠（Notice）の Attribute に、Jotai（Hakari は透明で
 --     測っている・Mieru・Hoji）、Id（番号）、Basho（置き場所）、Machi（見えるまでの秒）、Mikaiketsu（未解決の理由）を書く
+--   - 比較用の候補 E・F、ジャンプの決め方、安全な範囲、分類、本人の操作との対応づけ（#144 の PM判断 2026-11-14 19:54。
+--     どれも既定は off）: EKoho・FKoho（試しているか）、EJump・EJumpMoto（避けたジャンプの範囲と決め方）、Anzen（安全な
+--     範囲）、SaigoFKoho（候補 F の GUI の結果と戦闘の視界の結果）、FShikai・FShikaiJitsu（取れた障害物と、測ったコマの
+--     重なり）、BunruiKiroku（分類を付けて保持した数）、SousaKiroku・SaigoYokushi（連番と抑止した数）。書式は README.md
 -- - 前の候補「体力の枠の上・左端」（HikeiNoticeOrikaeshi.tairyokuUeOf）は、移動スティックを出す範囲に掛かるので採らない
 --   （#144 の PM判断 2026-11-14 09:00。計算と検査だけ残す）
 -- - 味方軍が拠点を制圧したら（ReplicatedStorage.Kyoten の拠点ごとの Attribute の Gun が味方軍に変わった。制圧の効果音を鳴らす
@@ -125,11 +129,13 @@
 --   倍率（GekihaWakuPop。広げなければ 1）・飾りを出した回数（GekihaWakuKazariKaisu）・最後の飾り（SaigoGekihaWakuKazari。
 --   Harai・Shu・Shibuki を + でつなぐ）を書く
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -138,11 +144,15 @@ local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
+local HikeiNoticeBunrui = require(ReplicatedStorage.Shared.HikeiNoticeBunrui)
 local HikeiNoticeHoji = require(ReplicatedStorage.Shared.HikeiNoticeHoji)
 local HikeiNoticeOrikaeshi = require(ReplicatedStorage.Shared.HikeiNoticeOrikaeshi)
+local HikeiNoticeShikai = require(ReplicatedStorage.Shared.HikeiNoticeShikai)
+local HikeiNoticeSousa = require(ReplicatedStorage.Shared.HikeiNoticeSousa)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local ShikiNotice = require(ReplicatedStorage.Shared.ShikiNotice)
+local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
@@ -303,6 +313,13 @@ type HikeiWaku = {
 	-- 比較用の候補 E（攻撃ボタンの下）に実描画で入らなかったか、添える文が見積もりより多かった行数
 	eNg: boolean,
 	eTashi: number,
+	-- 比較用の候補 F（固定札の下・画面の中央）に実描画で入らなかったか、添える文が見積もりより多かった行数
+	fNg: boolean,
+	fTashi: number,
+	-- 本人の操作の連番（サーバーが付けた知らせだけ）、だれの発動か、分類（分類を効かせる切り替えのときだけ）
+	sousa: number?,
+	dare: string?,
+	bunrui: HikeiNoticeHoji.Bunrui?,
 	-- 記録（HikeiNoticeHoji.shiraseOf）。受け取った時刻、置き場所、1 回でも見せたか、受け取ってから初めて見えるまでの秒、
 	-- 見えていた秒（隠した間は入れない）、未解決に数えた理由、終わり方（省くと消え方から決める）
 	uketa: number,
@@ -331,6 +348,11 @@ local betsuScale: UIScale
 -- 保持の記録と、秘計の知らせに振る番号
 local hojiJotai = HikeiNoticeHoji.new()
 local hikeiId = 0
+-- 本人の操作との対応づけの記録（HikeiNoticeSousa。切り替えが off の間は進めない）
+local sousaJotai = HikeiNoticeSousa.new()
+-- 候補 F が戦闘の視界の障害物に数える敵のフォルダ（Workspace。下忍の体と、上忍・首領の体）と、秘計の仕掛けや演出のフォルダ
+local TEKI_FOLDER = { "Enemies", "JoninKotai" }
+local SHIKAKE_FOLDER = { "Hikei", "BakuhatsuEnshutsu" }
 -- 置き場所を決めている途中か（途中で呼ばれたら、終わってからもう一度決める）
 local haichiChu = false
 local haichiMouIchido = false
@@ -368,6 +390,101 @@ end
 
 local function kakuHoji()
 	kaku("SaigoHoji", HikeiNoticeHoji.kirokuOf(hojiJotai, os.clock()))
+	kaku("BunruiKiroku", HikeiNoticeHoji.bunruiKirokuOf(hojiJotai))
+end
+
+-- 比較用の切り替え（HikeiNotice.SHIKEN_ATTRIBUTE。窓口の SetHikeiNoticeShiken）が入っているか
+local function shikenOf(komoku: string, kitei: boolean): boolean
+	return HikeiNotice.shikenOf(Players.LocalPlayer:GetAttribute(HikeiNotice.SHIKEN_ATTRIBUTE[komoku]), kitei)
+end
+
+-- 候補 F が避ける、戦闘の視界の障害物（画面上の自分のキャラクター・近くの敵・秘計の仕掛けや演出。HUD と同じ座標の実際の
+-- ピクセル）と、その記録（HikeiNoticeShikai.kirokuOf）。1 種類でも取れなければ障害物は nil（候補 F は置かない）。窓口の
+-- SetScreenSize の仮の画面では、3D の描画は実際の窓のままなので、同じカメラ・同じ縦の画角で仮の大きさの画面へ映した見込みを
+-- 使う（giji=1）。照準・攻撃や秘計の予兆の円は、今のゲームに表示が無いので取れない（torenai）。決めた瞬間の姿で、その後に
+-- 動いた分は見ない
+local function shikaiOf(gamenHaba: number, gamenTakasa: number): ({ HikeiNoticeOrikaeshi.Buhin }?, string)
+	local giji = typeof(Players.LocalPlayer:GetAttribute(SmallScreen.SIZE_ATTRIBUTE)) == "Vector2"
+	local toreta: { [string]: number } = {}
+	local camera = Workspace.CurrentCamera
+	local character = Players.LocalPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if not camera or not character or not root or not root:IsA("BasePart") then
+		return nil, HikeiNoticeShikai.kirokuOf(toreta, giji)
+	end
+	local haba, takasa, ox, oy = gamenHaba, gamenTakasa, 0, 0
+	if not giji then
+		-- 実際の画面: 描画の座標（Viewport）から HUD の座標（GUI の inset を引いた座標）へのずれを、カメラの前の 1 点で測る
+		local mae = camera.CFrame.Position + camera.CFrame.LookVector * 10
+		local hud, byoga = camera:WorldToScreenPoint(mae), camera:WorldToViewportPoint(mae)
+		haba, takasa = camera.ViewportSize.X, camera.ViewportSize.Y
+		ox, oy = hud.X - byoga.X, hud.Y - byoga.Y
+	end
+	local fov = camera.FieldOfView
+	local shogai: { HikeiNoticeOrikaeshi.Buhin } = {}
+	local function tasu(name: string, cframe: CFrame, size: Vector3): boolean
+		local ten: { HikeiNoticeShikai.Ten } = {}
+		for _, kado in HikeiNoticeShikai.kadoOf(size.X, size.Y, size.Z) do
+			local p = camera.CFrame:PointToObjectSpace(cframe:PointToWorldSpace(Vector3.new(kado.x, kado.y, kado.z)))
+			table.insert(ten, { x = p.X, y = p.Y, z = p.Z })
+		end
+		local r = HikeiNoticeShikai.haniOf(ten, fov, haba, takasa)
+		if not r then
+			return false
+		end
+		table.insert(shogai, { name = name, rect = { x = r.x + ox, y = r.y + oy, width = r.width, height = r.height } })
+		return true
+	end
+	local function tasuInstance(name: string, instance: Instance): boolean
+		if instance:IsA("Model") then
+			local cframe, size = instance:GetBoundingBox()
+			return tasu(name, cframe, size)
+		elseif instance:IsA("BasePart") then
+			return tasu(name, instance.CFrame, instance.Size)
+		end
+		return false
+	end
+	toreta.Jibun = if tasuInstance("Jibun", character) then 1 else 0
+	-- 近くの敵（味方の軍の上忍は入れない）
+	local tekiKyori = Config.TouchControls.HikeiNoticeFTekiKyori
+	for _, folderName in TEKI_FOLDER do
+		local folder = Workspace:FindFirstChild(folderName)
+		if not folder then
+			continue
+		end
+		local kazu = toreta.Teki or 0
+		for _, model in folder:GetChildren() do
+			if
+				model:IsA("Model")
+				and model:GetAttribute("Gun") ~= PLAYER_GUN
+				and (model:GetPivot().Position - root.Position).Magnitude <= tekiKyori
+				and tasuInstance("Teki", model)
+			then
+				kazu += 1
+			end
+		end
+		toreta.Teki = kazu
+	end
+	-- 秘計の仕掛けや演出（落石の岩・大火計の炎・大喝の波・兵糧庫の俵・爆発の輪）。フォルダは最初の発動で作られるので、
+	-- 無ければ 0 個
+	local shikake = 0
+	for _, folderName in SHIKAKE_FOLDER do
+		local folder = Workspace:FindFirstChild(folderName)
+		for _, kodomo in if folder then folder:GetChildren() else {} do
+			local nakami = if kodomo:IsA("Folder") then kodomo:GetChildren() else { kodomo }
+			for _, each in nakami do
+				if tasuInstance("Hikei", each) then
+					shikake += 1
+				end
+			end
+		end
+	end
+	toreta.Hikei = shikake
+	local kiroku = HikeiNoticeShikai.kirokuOf(toreta, giji)
+	if not HikeiNoticeShikai.zenbuOf(toreta) then
+		return nil, kiroku
+	end
+	return shogai, kiroku
 end
 
 -- 表示中の枠（写し）と計測用の枠を分ける（#144 の PM判断 2026-11-14 15:51）。読めていた知らせを測り直す・新しい知らせに
@@ -459,6 +576,8 @@ local function shiraseOf(labels: HikeiWaku, owari: string?): string
 		mikaiketsu = labels.mk,
 		kasane = HikeiNoticeHoji.kasaneOf(hojiJotai, labels.id),
 		yuko = GekihaHyoji.isActive(),
+		sousa = labels.sousa,
+		bunrui = if labels.bunrui then labels.bunrui.riyu else nil,
 	})
 end
 
@@ -676,6 +795,10 @@ local function kaiwaWoNaosu(panel: Frame, labels: HikeiWaku, basho: string, aida
 		labels.eNg = true
 		return
 	end
+	if basho == "F" then
+		labels.fNg = true
+		return
+	end
 	if basho == "Ue" or not kaiwa then
 		labels.ueNg = true
 		return
@@ -687,6 +810,7 @@ local function kaiwaWoNaosu(panel: Frame, labels: HikeiWaku, basho: string, aida
 	else
 		labels.motoNg, labels.ueNg, labels.shiboriNgSubete = true, true, true
 		labels.eNg = true
+		labels.fNg = true
 		labels.akirame = true
 	end
 end
@@ -736,12 +860,38 @@ local function hakaru(
 				nokori, namae = aida, b.name
 			end
 		end
-		-- 候補 E は、操作ボタン・ほかの HUD・移動スティックを出す範囲・ほかの知らせの全部と Aida 以上あく（sakeru を渡す）
+		-- 候補 E・F は、操作ボタン・ほかの HUD・移動スティックを出す範囲・ほかの知らせの全部と Aida 以上あく（sakeru を渡す）
+		local betsuKoho = h.basho == "E" or h.basho == "F"
 		local botanOk = nokori
-			>= (if h.basho == "Moto" then 0 elseif h.basho == "E" then Config.KaiwaWaku.Aida - 1e-3 else gap - 1)
+			>= (if h.basho == "Moto" then 0 elseif betsuKoho then Config.KaiwaWaku.Aida - 1e-3 else gap - 1)
 		local kaiwaAida, kaiwaAite = kaiwaAidaOf(panel)
 		local kaiwaOk = kaiwaOkOf(kaiwaAida)
-		local ok = fits and botanOk and kaiwaOk
+		-- 候補 F は、実描画の範囲が戦闘の視界の障害物に重ならない（障害物が取れなければ通さない）。測った瞬間の姿で確かめ直す
+		local shikaiOk = true
+		if h.basho == "F" then
+			local gamen = Ui.safeAreaSize()
+			local shogai, kiroku = shikaiOf(gamen.X, gamen.Y)
+			local ataru: { string } = {}
+			for _, b in shogai or {} do
+				if TouchLayout.overlaps(hani, b.rect) and not table.find(ataru, b.name) then
+					table.insert(ataru, b.name)
+				end
+			end
+			shikaiOk = shogai ~= nil and #ataru == 0
+			kaku("FShikai", kiroku)
+			kaku(
+				"FShikaiJitsu",
+				string.format(
+					"%s @%.1f,%.1f %.1fx%.1f",
+					if not shogai then "Fumei" elseif #ataru == 0 then "Nashi" else table.concat(ataru, ","),
+					hani.x,
+					hani.y,
+					hani.width,
+					hani.height
+				)
+			)
+		end
+		local ok = fits and botanOk and kaiwaOk and shikaiOk
 		labels.hakatta += 1
 		if h.basho == "Moto" then
 			if not fits or not botanOk then
@@ -769,6 +919,16 @@ local function hakaru(
 					labels.eNg = true
 				end
 			end
+		elseif h.basho == "F" then
+			if not botanOk or not shikaiOk then
+				labels.fNg = true
+			elseif not fits then
+				if labels.fTashi == 0 then
+					labels.fTashi = 1
+				else
+					labels.fNg = true
+				end
+			end
 		elseif not botanOk then
 			labels.ueNg = true
 		elseif not fits then
@@ -787,6 +947,7 @@ local function hakaru(
 			labels.ueNg = true
 			labels.shiboriNgSubete = true
 			labels.eNg = true
+			labels.fNg = true
 		end
 		if ichiban then
 			local jitsu = string.format(
@@ -801,7 +962,7 @@ local function hakaru(
 					"SaigoOrikaeshi",
 					string.format("%s | %.1fx%.1f %s %s:%.1f", orikaeshi, size.X, size.Y, jitsu, namae, nokori)
 				)
-			elseif h.basho == "Ue" or h.basho == "E" then
+			elseif h.basho == "Ue" or betsuKoho then
 				kaku(
 					"SaigoOkiba",
 					string.format("%s | %.1f,%.1f %.1fx%.1f %s", okiba, position.X, position.Y, size.X, size.Y, jitsu)
@@ -907,7 +1068,17 @@ local function horyuNi(
 	labels.token += 1
 	local hajimete = not labels.hoji
 	labels.hoji = true
-	HikeiNoticeHoji.hajimeru(hojiJotai, labels.id, labels.shurui, iruHaba, iruTakasa, riyu, now, labels.matomeKagi)
+	HikeiNoticeHoji.hajimeru(
+		hojiJotai,
+		labels.id,
+		labels.shurui,
+		iruHaba,
+		iruTakasa,
+		riyu,
+		now,
+		labels.matomeKagi,
+		labels.bunrui
+	)
 	if hajimete then
 		hojiTokei(panel, labels)
 	end
@@ -937,7 +1108,7 @@ local function yoryoWoMiru()
 		end
 		local labels = orikaeshiOf[otosu]
 		labels.suteRiyu = "Yoryo"
-		if HikeiNoticeHoji.juyoOf(labels.shurui) then
+		if if labels.bunrui then labels.bunrui.juyo else HikeiNoticeHoji.juyoOf(labels.shurui) then
 			labels.mk = if labels.mk == "" then "Yoryo" else labels.mk .. "+Yoryo"
 		end
 		remove(otosu)
@@ -1005,35 +1176,97 @@ local function haichiIkkai(dashita: Frame?): boolean
 			Config.TouchControls.HikeiNoticeEKoho
 		)
 	kaku("EKoho", eKoho)
-	-- 候補 E が避ける部品。ジャンプは標準のボタンの実描画の範囲（PlayerGui.TouchGui.TouchControlFrame.JumpButton）
+	-- 比較用の候補 F を試すか（既定は試さない。E も試すなら E が先）
+	local fKoho = placement ~= nil
+		and HikeiNotice.fKohoOf(
+			Players.LocalPlayer:GetAttribute(HikeiNotice.KOHO_ATTRIBUTE),
+			Config.TouchControls.HikeiNoticeFKoho
+		)
+	kaku("FKoho", fKoho)
+	-- 候補 E・F が避ける部品。ジャンプは標準のボタンの実描画の範囲（PlayerGui.TouchGui.TouchControlFrame.JumpButton）
 	local eSakeru: { HikeiNoticeOrikaeshi.Buhin }? = nil
-	if eKoho and placement then
-		-- 実物を使うのは、見えていて、今の画面（模擬の画面なら SetScreenSize の大きさ）の中に収まっているときだけ。そうで
-		-- なければ画面の大きさから 1 つに決めた計算値（EJump は「Keisan:」付き）
+	local fShikai: { HikeiNoticeOrikaeshi.Buhin }? = nil
+	if (eKoho or fKoho) and placement then
+		-- 実物を使うのは、見えていて、今の画面（模擬の画面なら SetScreenSize の大きさ）の中に収まっていて、HUD と同じ座標
+		-- （ScreenInsets が同じ）のときだけ。そうでなければ画面の大きさから 1 つに決めた計算値。保守的な範囲の切り替え
+		-- （窓口の SetHikeiNoticeShiken の jump）なら、計算値・大きいボタン・実物をぜんぶ囲む。EJump は使った範囲、
+		-- EJumpMoto はどれで決めたか（Jitsu・Keisan・Hoshu・Hoshu+Jitsu。実物が読めなかった理由が付く）
 		local jump: TouchLayout.Rect? = nil
+		local yomenai = "Nashi"
 		local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 		local touchGui = if playerGui then playerGui:FindFirstChild("TouchGui") else nil
 		local control = if touchGui then touchGui:FindFirstChild("TouchControlFrame") else nil
 		local button = if control then control:FindFirstChild("JumpButton") else nil
+		local jibun = list:FindFirstAncestorOfClass("ScreenGui")
 		if button and button:IsA("GuiObject") and button.Visible and button.AbsoluteSize.X > 0 then
 			local p, z = button.AbsolutePosition, button.AbsoluteSize
-			if p.X >= 0 and p.Y >= 0 and p.X + z.X <= gamenHaba + 0.5 and p.Y + z.Y <= gamenTakasa + 0.5 then
+			if touchGui and touchGui:IsA("ScreenGui") and jibun and touchGui.ScreenInsets ~= jibun.ScreenInsets then
+				yomenai = "InsetChigai"
+			elseif p.X >= 0 and p.Y >= 0 and p.X + z.X <= gamenHaba + 0.5 and p.Y + z.Y <= gamenTakasa + 0.5 then
 				jump = { x = p.X, y = p.Y, width = z.X, height = z.Y }
+			else
+				yomenai = "GamenSoto"
 			end
+		elseif button then
+			yomenai = "Mienai"
 		end
+		local hoshu = shikenOf("jump", Config.TouchControls.HikeiNoticeJumpHoshu)
 		local eJump = jump or HikeiNoticeOrikaeshi.eJumpOf(placement)
+		if hoshu then
+			eJump = HikeiNoticeOrikaeshi.eJumpHoshuOf(placement, Config.TouchControls.HikeiNoticeJumpHoshuSize, jump)
+		end
 		kaku(
 			"EJump",
 			string.format(
 				"%s%.1f,%.1f %.1fx%.1f",
-				if jump then "" else "Keisan:",
+				if hoshu then "Hoshu:" elseif jump then "" else "Keisan:",
 				eJump.x,
 				eJump.y,
 				eJump.width,
 				eJump.height
 			)
 		)
-		eSakeru = HikeiNoticeOrikaeshi.eSakeruOf(placement, kaiwa, jump)
+		kaku(
+			"EJumpMoto",
+			if hoshu
+				then (if jump then "Hoshu+Jitsu" else `Hoshu({yomenai})`)
+				elseif jump then "Jitsu"
+				else `Keisan({yomenai})`
+		)
+		local sakeru = HikeiNoticeOrikaeshi.eSakeruOf(placement, kaiwa, if hoshu then eJump else jump)
+		-- 安全な範囲。HUD の座標は安全な範囲（Roblox のトップバーと端末のノッチ・ホームバーを除いた範囲）の左上が原点なので、
+		-- 画面の大きさ（gamenHaba x gamenTakasa）のうち、実際の安全な範囲からはみ出す部分だけが外側になる（模擬の画面が
+		-- 実際の窓より大きいとき）。Anzen は「安全な範囲 inset=左上/右下 giji=模擬の画面か soto=外側の部品の数」
+		local jitsu = Ui.realSafeAreaSize()
+		local anzenSoto = HikeiNoticeOrikaeshi.anzenSotoOf(
+			gamenHaba,
+			gamenTakasa,
+			{ x = 0, y = 0, width = jitsu.X, height = jitsu.Y }
+		)
+		for _, each in anzenSoto do
+			table.insert(sakeru, each)
+		end
+		local hidariue, migishita = GuiService:GetGuiInset()
+		kaku(
+			"Anzen",
+			string.format(
+				"0,0 %.1fx%.1f inset=%.0f,%.0f/%.0f,%.0f giji=%d soto=%d",
+				jitsu.X,
+				jitsu.Y,
+				hidariue.X,
+				hidariue.Y,
+				migishita.X,
+				migishita.Y,
+				if typeof(Players.LocalPlayer:GetAttribute(SmallScreen.SIZE_ATTRIBUTE)) == "Vector2" then 1 else 0,
+				#anzenSoto
+			)
+		)
+		eSakeru = sakeru
+		if fKoho then
+			local shogai, kiroku = shikaiOf(gamenHaba, gamenTakasa)
+			fShikai = shogai
+			kaku("FShikai", kiroku)
+		end
 	end
 
 	-- 表示枠を使っているか（見えている・測っている知らせ。保持・受け取ったばかり・ゆずって隠している知らせは使っていない）
@@ -1114,6 +1347,8 @@ local function haichiIkkai(dashita: Frame?): boolean
 					shiboriTashi = labels.shiboriTashi,
 					eNg = labels.eNg,
 					eTashi = labels.eTashi,
+					fNg = labels.fNg,
+					fTashi = labels.fTashi,
 				}
 			else
 				ken[i] = { hikei = false, takasa = HEIGHT }
@@ -1143,6 +1378,8 @@ local function haichiIkkai(dashita: Frame?): boolean
 				ken = ken,
 				eKoho = eKoho,
 				eSakeru = eSakeru,
+				fKoho = fKoho,
+				fShikai = fShikai,
 			})
 	end
 
@@ -1186,8 +1423,30 @@ local function haichiIkkai(dashita: Frame?): boolean
 			if o.ooiHairu then "Oku" else "Michi"
 		)
 	end
+	-- 候補 F を確かめた結果の記録（SaigoFKoho）。GUI だけの結果と、戦闘の視界の結果を別々に書く:「Oku|Michi gui=Oku|Michi
+	-- shikai=Nashi|重なった障害物|Fumei|- @左上 幅x高さ（実際のピクセル） kakaru=置けない理由」
+	local function kakuF(o: HikeiNoticeOrikaeshi.Okiba?)
+		if not o or o.namae ~= HikeiNoticeOrikaeshi.F then
+			return
+		end
+		kaku(
+			"SaigoFKoho",
+			string.format(
+				"%s gui=%s shikai=%s @%d,%d %.1fx%.1f kakaru=%s",
+				if o.hairu then "Oku" else "Michi",
+				if o.guiHairu then "Oku" else "Michi",
+				o.shikai or "-",
+				o.x,
+				o.y,
+				o.iruHaba or 0,
+				o.iruTakasa or 0,
+				table.concat(o.kakaru, ",")
+			)
+		)
+	end
 	-- 保持になった（保持のままの）知らせの記録
 	local function kakuHojiHaichi(h: HikeiNoticeOrikaeshi.Haichi, kensu: number, oshi: number)
+		kakuF(h.fOkiba)
 		kaku("SaigoHaichi", saigoOf(h, kensu, oshi))
 		local okiba = okibaOf(h.okiba)
 		if okiba ~= "" then
@@ -1360,6 +1619,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 			)
 		end
 		local saigo = saigoOf(h, #narabi, kekka.oshi)
+		kakuF(if h.basho == "Hoji" then h.fOkiba else h.okiba)
 		if saki then
 			kaku("SaigoHaichi", saigo)
 			if okiba ~= "" then
@@ -1417,8 +1677,8 @@ local function haichiIkkai(dashita: Frame?): boolean
 		panel:SetAttribute("Jotai", "Hakari")
 		local orikaeshi = shibori
 		local hakariBotan = botan
-		if h.basho == "E" then
-			-- 候補 E が実描画で避ける部品。操作ボタン・ほかの HUD・移動スティックを出す範囲（配置の計算値）と、見えている
+		if h.basho == "E" or h.basho == "F" then
+			-- 候補 E・F が実描画で避ける部品。操作ボタン・ほかの HUD・移動スティックを出す範囲（配置の計算値）と、見えている
 			-- ほかの知らせ・目標の指示・撃破の札の枠（実描画の範囲）
 			hakariBotan = table.clone(eSakeru or {})
 			local hokaNoWaku = table.clone(shown)
@@ -1434,14 +1694,14 @@ local function haichiIkkai(dashita: Frame?): boolean
 				end
 			end
 		end
-		if h.basho == "Ue" or h.basho == "E" then
+		if h.basho == "Ue" or h.basho == "E" or h.basho == "F" then
 			-- 枠 Betsu の今の左上から、画面の原点（Position の Offset が 0 のときの AbsolutePosition）を出して合わせる
 			local genten = betsu.AbsolutePosition - Vector2.new(betsu.Position.X.Offset, betsu.Position.Y.Offset)
 			betsuScale.Scale = scale
 			betsu.Position = UDim2.fromOffset(math.round(h.x - genten.X), math.round(h.y - genten.Y))
 			panel.Parent = betsu
-			orikaeshi = if h.basho == "E"
-				then "E"
+			orikaeshi = if h.basho == "E" or h.basho == "F"
+				then h.basho
 				elseif shibori ~= "" then "Ue " .. shibori
 				else "Hairanai " .. (if k then k.riyu or "" else "")
 		elseif panel.Parent ~= list then
@@ -1616,6 +1876,7 @@ local function applyLayout()
 			labels.kagi = if labels.kieru then labels.kagi else nil
 			labels.ueTashi, labels.ueNg, labels.shiboriNg, labels.shiboriNgSubete = 0, false, {}, false
 			labels.eNg, labels.eTashi = false, 0
+			labels.fNg, labels.fTashi = false, 0
 			labels.motoNg, labels.shiboriTashi, labels.motoKagi = false, 0, nil
 			labels.akirame = false
 			labels.hakatta = 0
@@ -1736,7 +1997,57 @@ end
 local function show(notice: HikeiNotice.Notice)
 	-- 同じ操作・同じ結果の重複は、保持している（まだ見せていない）知らせへまとめる（保持を増やさない。違う結果は別の知らせ）
 	local now = os.clock()
-	local matomeKagi = HikeiNoticeHoji.kagiOf(notice)
+	-- 本人の操作との対応づけ（切り替えのときだけ。HikeiNoticeSousa）。遅れて届いた古い操作の失敗の理由は出さず、まだ見せて
+	-- いない古い結果（失敗・打ち消し・期限切れ）は、新しい操作の結果が届いたところで出さずに捨てる（数は SousaKiroku）。
+	-- 集約の鍵にも連番を入れる（種類・秘計・理由が同じでも、別の操作の結果はまとめない）
+	local sousaOn = shikenOf("sousa", Config.TouchControls.HikeiNoticeSousaYokushi)
+	if sousaOn then
+		local yokushi = HikeiNoticeSousa.uketaOf(
+			sousaJotai,
+			{ shurui = notice.kind, dare = notice.dare, sousa = notice.sousa, uketa = now }
+		)
+		if yokushi then
+			HikeiNoticeSousa.kazoeru(sousaJotai, yokushi)
+			kaku("SousaKiroku", HikeiNoticeSousa.kirokuOf(sousaJotai))
+			kaku("SaigoYokushi", string.format("%s %s op=%s", yokushi, notice.kind, tostring(notice.sousa)))
+			return
+		end
+		local furui: { Frame } = {}
+		for panel, labels in orikaeshiOf do
+			if labels.mietaKoto or labels.kieru then
+				continue
+			end
+			local riyu = HikeiNoticeSousa.furuiOf(
+				sousaJotai,
+				{ shurui = labels.shurui, dare = labels.dare, sousa = labels.sousa, uketa = labels.uketa }
+			)
+			if riyu then
+				HikeiNoticeSousa.kazoeru(sousaJotai, riyu)
+				labels.suteRiyu = riyu
+				labels.owari = `Yokushi:{riyu}`
+				kaku(
+					"SaigoYokushi",
+					string.format("%s %d:%s op=%s", riyu, labels.id, labels.shurui, tostring(labels.sousa))
+				)
+				table.insert(furui, panel)
+			end
+		end
+		for _, panel in furui do
+			if panel.Parent then
+				remove(panel)
+			end
+		end
+		kaku("SousaKiroku", HikeiNoticeSousa.kirokuOf(sousaJotai))
+	end
+	local nakami: HikeiNoticeHoji.Nakami = {
+		kind = notice.kind,
+		hikei = notice.hikei,
+		userName = notice.userName,
+		gun = notice.gun,
+		reason = notice.reason,
+		sousa = if sousaOn then notice.sousa else nil,
+	}
+	local matomeKagi = HikeiNoticeHoji.kagiOf(nakami)
 	local onaji = HikeiNoticeHoji.matomeOf(hojiJotai, matomeKagi)
 	if onaji and HikeiNoticeHoji.matomeru(hojiJotai, onaji, now) then
 		kakuHoji()
@@ -1784,6 +2095,13 @@ local function show(notice: HikeiNotice.Notice)
 		akirame = false,
 		eNg = false,
 		eTashi = 0,
+		fNg = false,
+		fTashi = 0,
+		sousa = notice.sousa,
+		dare = notice.dare,
+		bunrui = if shikenOf("bunrui", Config.TouchControls.HikeiNoticeBunrui)
+			then HikeiNoticeBunrui.bunruiOf(notice)
+			else nil,
 		uketa = now,
 		basho = "-",
 		mietaKoto = false,
@@ -2454,6 +2772,7 @@ function HikeiNoticeController.start()
 	Ui.onTouchLayoutChanged(applyLayout)
 	applyLayout()
 	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNotice.KOHO_ATTRIBUTE):Connect(applyLayout)
+	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNotice.SHIKEN_ATTRIBUTE.jump):Connect(applyLayout)
 	-- 見えている知らせの範囲を毎コマ控える（描画の後。次のコマに並びが動いても、写しは見えていたコマの位置に出せる）
 	RunService.Heartbeat:Connect(function()
 		for _, panel in shown do
@@ -2470,6 +2789,7 @@ function HikeiNoticeController.start()
 		for _, labels in orikaeshiOf do
 			labels.ueTashi, labels.ueNg, labels.shiboriNg, labels.shiboriNgSubete = 0, false, {}, false
 			labels.eNg, labels.eTashi = false, 0
+			labels.fNg, labels.fTashi = false, 0
 			labels.hakatta = 0
 			-- 字が入らなくてやめた元の場所（motoNg）は覚えたまま。置き場所ごとあきらめた知らせだけ、元の場所から確かめ直す
 			if labels.akirame then

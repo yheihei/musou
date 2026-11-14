@@ -929,16 +929,35 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"SetHikeiNoticeKoho",
-		"<プレイヤー名> <E|off>",
-		"本人の秘計の知らせの、比較用の置き場所の候補を切り替える（E は、元・上・絞りのどれにも置けず保持になる知らせを、攻撃ボタンの下・移動スティックの範囲の右に全文が入れば出す。off で試さない。既定は Config.luau の TouchControls 節の HikeiNoticeEKoho）",
+		"<プレイヤー名> <E|F|EF|off>",
+		"本人の秘計の知らせの、比較用の置き場所の候補を切り替える（元・上・絞りのどれにも置けず保持になる知らせにだけ試す。E は攻撃ボタンの下・移動スティックの範囲の右、F は拠点の固定札の下・画面の中央（自分のキャラクター・近くの敵・秘計の仕掛けや演出に重なる、またはそれが取れないなら置かない）、EF は E の次に F。off で試さない。既定は Config.luau の TouchControls 節の HikeiNoticeEKoho・HikeiNoticeFKoho）",
 		function(name, value)
 			local player = DebugCommand.findPlayer(name)
 			local koho = HikeiNotice.parseKoho(value)
 			if not koho then
-				error(`E・off のどちらかで指定する（{tostring(value)}）`, 0)
+				error(`E・F・EF・off のどれかで指定する（{tostring(value)}）`, 0)
 			end
 			player:SetAttribute(HikeiNotice.KOHO_ATTRIBUTE, koho)
 			return `{player.Name} の秘計の知らせの比較用の候補を {koho} にした`
+		end
+	)
+	DebugCommand.register(
+		"SetHikeiNoticeShiken",
+		"<プレイヤー名> <bunrui|sousa|jump> <on|off|auto>",
+		"本人の秘計の知らせの、比較用の切り替えを決める（bunrui は分類（本人の操作の結果・即時の危険・未確定）を保留の容量と落とす順・出す順へ効かせる、sousa は本人の操作の連番で別の操作の結果をまとめず、遅れた失敗の理由や古い打ち消し・期限切れを出さない、jump は候補 E・F が避けるジャンプを保守的な大きい範囲にする（hoshu でも同じ）。auto で Config.luau の TouchControls 節の既定（どれも off）に戻す）",
+		function(name, komoku, value)
+			local player = DebugCommand.findPlayer(name)
+			local attribute, atai = HikeiNotice.parseShiken(komoku, value)
+			if not attribute then
+				error(
+					`項目は bunrui・sousa・jump、値は on・off・auto で指定する（{tostring(komoku)} {tostring(
+						value
+					)}）`,
+					0
+				)
+			end
+			player:SetAttribute(attribute, atai)
+			return `{player.Name} の秘計の知らせの切り替え {attribute} を {atai or "auto"} にした`
 		end
 	)
 	DebugCommand.register(
