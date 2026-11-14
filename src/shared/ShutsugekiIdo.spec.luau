@@ -197,6 +197,42 @@ test(
 	end
 )
 
+test(
+	"到着の判断の境界（今の動きの記録。部分到着・遅着の決まりは #190 で未決定）",
+	function()
+		local kigen = Config.Ido.TochakuKigen
+		-- 4 人の組で 1 人だけ着いても、期限が来ればその人だけで始める（部分到着で始まる）
+		expect(ShutsugekiIdo.tochaku(4, 1, kigen - 0.1)).toBe("Matsu")
+		expect(ShutsugekiIdo.tochaku(4, 1, kigen)).toBe("Hajimeru")
+		-- 期限の前に遅れて全員がそろえば、その時点で始める
+		expect(ShutsugekiIdo.tochaku(4, 4, kigen - 0.1)).toBe("Hajimeru")
+		-- 期限を大きく過ぎていても、着いた人がいれば始め、いなければあきらめる
+		expect(ShutsugekiIdo.tochaku(4, 3, kigen + 100)).toBe("Hajimeru")
+		expect(ShutsugekiIdo.tochaku(4, 0, kigen + 100)).toBe("Akirameru")
+		-- 着いた数が予定を超えても（数え方の食い違い）、待ち続けずに始める
+		expect(ShutsugekiIdo.tochaku(2, 3, 0)).toBe("Hajimeru")
+		-- メンバーのいない切符は読まれないが、来ても始めずに期限であきらめる
+		expect(ShutsugekiIdo.tochaku(0, 0, kigen)).toBe("Akirameru")
+		-- 到着の待ちの期限は、選び直しの期限より短い（着いた人だけで始めた後も、選び直しをくり返す時間が残る）
+		expect(kigen < Config.Ido.ErabiKigen).toBe(true)
+		expect(ShutsugekiIdo.erabinaosu(kigen)).toBe(true)
+	end
+)
+
+test(
+	"同じ人が 2 回入った切符と、メンバーでないリーダーの切符は読まない（重複到着の入口）",
+	function()
+		local a = { id = 11, chara = nil, hikei = {} }
+		local b = { id = 22, chara = nil, hikei = {} }
+		expect(ShutsugekiIdo.yomu(ShutsugekiIdo.shutsugekiKippu("Iga1", { a, b }, 11)) ~= nil).toBe(true)
+		expect(ShutsugekiIdo.yomu(ShutsugekiIdo.shutsugekiKippu("Iga1", { a, a }, 11))).toBe(nil)
+		expect(ShutsugekiIdo.yomu(ShutsugekiIdo.shutsugekiKippu("Iga1", { a, b }, 33))).toBe(nil)
+		-- リーダーの無い切符は読む（着いたサーバーが、着いた人の中でリーダーを決める）
+		local kippu = ShutsugekiIdo.yomu(ShutsugekiIdo.shutsugekiKippu("Iga1", { a, b }, nil))
+		expect(kippu ~= nil and kippu.leader == nil).toBe(true)
+	end
+)
+
 test("選び直しは期限までくり返す", function()
 	expect(ShutsugekiIdo.erabinaosu(0)).toBe(true)
 	expect(ShutsugekiIdo.erabinaosu(Config.Ido.ErabiKigen - 0.1)).toBe(true)
