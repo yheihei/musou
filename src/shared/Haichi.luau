@@ -10,6 +10,7 @@
 local Characters = require("./Characters")
 local Config = require("./Config")
 local Gun = require("./Gun")
+local PartySize = require("./PartySize")
 local Heitansen = require("./Heitansen")
 local Hikei = require("./Hikei")
 local Stages = require("./Stages")
@@ -377,9 +378,10 @@ function Haichi.bairitsuOf(stageId: string, gun: Gun.Gun): number
 end
 
 -- 開始時の兵力 value（部隊の兵数か、部隊の無い守備の軍団の予備兵）に、ステージと軍の倍率を掛けて四捨五入した数（0 は 0）。
--- 倍率が 1 なら value のまま
-function Haichi.shokiHeiryokuOf(stageId: string, gun: Gun.Gun, value: number): number
-	local bairitsu = Haichi.bairitsuOf(stageId, gun)
+-- 倍率が 1 なら value のまま。ninzuBairitsu（敵将の部隊の、出撃人数の倍率。heisuOf が渡す）があれば一緒に掛けてから
+-- 1 回だけ四捨五入する
+function Haichi.shokiHeiryokuOf(stageId: string, gun: Gun.Gun, value: number, ninzuBairitsu: number?): number
+	local bairitsu = Haichi.bairitsuOf(stageId, gun) * (ninzuBairitsu or 1)
 	if bairitsu == 1 then
 		return value
 	end
@@ -399,11 +401,14 @@ end
 -- 部隊の開始時の兵数。Config.luau の Butai 節の Heisu に、配置のその部隊の軍の倍率（shokiHeiryokuOf。伊賀1の敵軍は 1.5）を
 -- 掛けた数で、配置・帳簿・増援の定員はこの数を使う。Heisu に無ければ nil。配置に無い部隊には倍率を掛けない
 -- 加勢の上忍の部隊（isKaseiButai。#134）は配置の表に無いので、Config.luau の KaseiJonin 節の兵数（ステージごとの HeisuStage、
--- 無ければ Heisu）に敵軍の倍率を掛けた数
-function Haichi.heisuOf(stageId: string, butaiId: string): number?
+-- 無ければ Heisu）に敵軍の倍率を掛けた数。
+-- partySize（出撃したときの人数）を渡すと、敵将（敵軍の上忍。配置の上忍と加勢の上忍）が率いる部隊にだけ、人数の倍率
+-- （Config.luau の PartySize 節の JoninHeisu。本人 2026-11-15）も掛ける。首領の配下・守備・味方軍には掛けない。省くと 1 人と同じ
+function Haichi.heisuOf(stageId: string, butaiId: string, partySize: number?): number?
+	local ninzu = if partySize then PartySize.joninHeisuOf(partySize) else 1
 	if Haichi.isKaseiButai(butaiId) then
 		local kasei = Config.KaseiJonin
-		return Haichi.shokiHeiryokuOf(stageId, "Tekigun", kasei.HeisuStage[stageId] or kasei.Heisu)
+		return Haichi.shokiHeiryokuOf(stageId, "Tekigun", kasei.HeisuStage[stageId] or kasei.Heisu, ninzu)
 	end
 	local stage = Config.Butai.Heisu[stageId]
 	local value = if stage then stage[butaiId] else nil
@@ -413,7 +418,8 @@ function Haichi.heisuOf(stageId: string, butaiId: string): number?
 	local haichi = definitions[stageId]
 	for _, butai in if haichi then haichi.butai else {} do
 		if butai.id == butaiId then
-			return Haichi.shokiHeiryokuOf(stageId, butai.gun, value)
+			local tekisho = butai.gun == "Tekigun" and butai.jonin ~= nil
+			return Haichi.shokiHeiryokuOf(stageId, butai.gun, value, if tekisho then ninzu else nil)
 		end
 	end
 	return value

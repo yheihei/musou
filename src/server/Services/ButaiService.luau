@@ -1124,7 +1124,7 @@ local function onStarted(info: StageService.StartInfo)
 			position = kaseiIchiOf(loaded, kasei, position, kaseiIchi)
 			table.insert(kaseiIchi, position)
 		end
-		local heisu = Haichi.heisuOf(info.stageId, entry.id)
+		local heisu = Haichi.heisuOf(info.stageId, entry.id, info.partySize)
 		if not heisu or heisu <= 0 then
 			warn(`ButaiService: 部隊 {entry.id} の兵数が Config.Butai.Heisu に無いので出さない`)
 			continue

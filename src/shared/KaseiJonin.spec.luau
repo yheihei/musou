@@ -313,7 +313,7 @@ test("加勢の部隊の兵数は Config の KaseiJonin 節で引き、敵軍の
 end)
 
 test(
-	"帳簿は、加勢の上忍を上忍の軍団として足し、敵軍の総兵力だけが増え、味方軍と配置の軍団は変わらない",
+	"帳簿は、加勢の上忍を上忍の軍団として足し、敵軍の総兵力だけが増え（敵将の兵数は人数の倍率でも増える）、味方軍は変わらない",
 	function()
 		for stageId in Haichi.definitions do
 			local moto, motoMondai = Gundan.forStage(stageId)
@@ -323,15 +323,25 @@ test(
 			local motoState, hitoriState = moto :: Gundan.State, hitori :: Gundan.State
 			expect(Gundan.soheiryokuOf(hitoriState, "Tekigun")).toBe(Gundan.soheiryokuOf(motoState, "Tekigun"))
 			expect(#Gundan.list(hitoriState)).toBe(#Gundan.list(motoState))
-			local heisu = Haichi.heisuOf(stageId, "TekiKasei1") :: number
-			local hitoriBun = heisu + math.floor(heisu * Config.KaseiJonin.YobiheiRate)
 			for ninzu = 2, 4 do
 				local state, mondai = Gundan.forStage(stageId, nil, ninzu)
 				expect(mondai).toEqual({})
 				local current = state :: Gundan.State
+				-- 敵将の部隊の兵数は人数の倍率（PartySize 節の JoninHeisu。本人 2026-11-15）を掛けた数
+				local heisu = Haichi.heisuOf(stageId, "TekiKasei1", ninzu) :: number
+				local hitoriBun = heisu + math.floor(heisu * Config.KaseiJonin.YobiheiRate)
+				-- 配置の敵将の軍団が、人数の倍率で増えた分
+				local fueta = 0
+				for _, gundan in Gundan.list(motoState) do
+					if gundan.gun == "Tekigun" and gundan.kind == "Jonin" then
+						local ima = Gundan.get(current, gundan.id) :: Gundan.Gundan
+						expect(Gundan.genzaiheiOf(ima)).toBe(Haichi.heisuOf(stageId, gundan.id, ninzu))
+						fueta += ima.shoki - gundan.shoki
+					end
+				end
 				expect(Gundan.soheiryokuOf(current, "Mikatagun")).toBe(Gundan.soheiryokuOf(motoState, "Mikatagun"))
 				expect(Gundan.soheiryokuOf(current, "Tekigun")).toBe(
-					Gundan.soheiryokuOf(motoState, "Tekigun") + hitoriBun * (ninzu - 1)
+					Gundan.soheiryokuOf(motoState, "Tekigun") + fueta + hitoriBun * (ninzu - 1)
 				)
 				expect(#Gundan.list(current)).toBe(#Gundan.list(motoState) + ninzu - 1)
 				for index = 1, ninzu - 1 do
@@ -344,10 +354,12 @@ test(
 					expect(gundan.yobihei).toBe(math.floor(heisu * Config.KaseiJonin.YobiheiRate))
 				end
 				expect(Gundan.ofJonin(current, `KaseiJonin{ninzu}`)).toBe(nil)
-				-- 配置の軍団は元のまま
+				-- 配置の軍団は、敵将の軍団（上で確かめた。人数の倍率で兵が増える）のほかは元のまま
 				for _, gundan in Gundan.list(motoState) do
-					local onaji = Gundan.get(current, gundan.id) :: Gundan.Gundan
-					expect(Gundan.describe(onaji)).toEqual(Gundan.describe(gundan))
+					if not (gundan.gun == "Tekigun" and gundan.kind == "Jonin") then
+						local onaji = Gundan.get(current, gundan.id) :: Gundan.Gundan
+						expect(Gundan.describe(onaji)).toEqual(Gundan.describe(gundan))
+					end
 				end
 			end
 		end

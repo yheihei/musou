@@ -1,5 +1,5 @@
 --!strict
--- 人数による調整。出撃したときのパーティーの人数で、敵軍の上忍と首領の体力と、兵力を増やし、
+-- 人数による調整。出撃したときのパーティーの人数で、敵軍の上忍と首領の体力と、敵将の率いる兵数と、兵力を増やし、
 -- 1人でも4人でも同じくらいの難しさにする。倍率の表は Config.luau の PartySize 節にある。Roblox の API は使わない。
 --
 -- - 人数は出撃したときのパーティーの人数で決め、途中で抜けても変えない（呼ぶ側が出撃したときの人数を渡す）
@@ -29,6 +29,12 @@ end
 function PartySize.joninHealthOf(count: number, params: Params?): number
 	local p = params or Config.PartySize
 	return PartySize.multiplier(p.JoninHealth, count)
+end
+
+-- 敵将（敵軍の上忍）が率いる部隊の開始時の兵数の倍率
+function PartySize.joninHeisuOf(count: number, params: Params?): number
+	local p = params or Config.PartySize
+	return PartySize.multiplier(p.JoninHeisu, count)
 end
 
 -- 人数 count で出撃したときの兵力。base は 1 人のときの兵力（Stage 節の Heiryoku）

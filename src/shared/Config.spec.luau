@@ -20,6 +20,7 @@ local SNAPSHOT = {
 	},
 	PartySize = {
 		JoninHealth = { 1, 1.5, 2, 2.5 },
+		JoninHeisu = { 1, 1.2, 1.5, 2 },
 		Heiryoku = { 1, 1.5, 2, 2.5 },
 	},
 	KaseiJonin = {
@@ -27,7 +28,7 @@ local SNAPSHOT = {
 		Heisu = 45,
 		HeisuStage = { Iga1Haiboku = 30, Test = 30 },
 		YobiheiRate = 2,
-		Hoshin = "Boei",
+		Hoshin = "Koryaku",
 		Zure = 12,
 		ZureKazu = 6,
 		ZureWariai = 0.35,

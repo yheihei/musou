@@ -683,7 +683,7 @@ local function round(value: number): number
 	return math.round(value * 10) / 10
 end
 
-local function summarize(loaded: Loaded): { [string]: any }
+local function summarize(loaded: Loaded, partySize: number?): { [string]: any }
 	local kyoten = {}
 	for _, item in loaded.kyoten do
 		local position = item.cframe.Position
@@ -707,7 +707,7 @@ local function summarize(loaded: Loaded): { [string]: any }
 			jonin = item.jonin,
 			hoshin = item.hoshin,
 			kyoten = item.kyoten,
-			heisu = Haichi.heisuOf(loaded.stageId, item.id),
+			heisu = Haichi.heisuOf(loaded.stageId, item.id, partySize),
 		})
 	end
 	return {
@@ -874,7 +874,7 @@ local function registerDebugCommands()
 			if not loaded then
 				return `{stageId} の配置を読み込めなかった（警告を見る）`
 			end
-			return HttpService:JSONEncode(summarize(loaded))
+			return HttpService:JSONEncode(summarize(loaded, partySize))
 		end
 	)
 end

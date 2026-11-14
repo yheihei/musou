@@ -829,3 +829,24 @@ test(
 		expect(gundan.shikenMejirushi).toBe(nil)
 	end
 )
+
+test(
+	"人数を渡すと、敵将の部隊（配置の上忍と加勢の上忍）の開始時の兵数だけ 1・1.2・1.5・2 倍になり、ステージの倍率と一緒に 1 回だけ四捨五入する",
+	function()
+		expect(Config.PartySize.JoninHeisu).toEqual({ 1, 1.2, 1.5, 2 })
+		-- 伊賀1の敵将 45 × 1.5（ステージ）× 人数
+		for ninzu, heisu in { 68, 81, 101, 135 } do
+			for _, id in { "Teki1", "Teki2", "Teki6", "TekiKasei1" } do
+				expect(Haichi.heisuOf("Iga1", id, ninzu)).toBe(heisu)
+			end
+		end
+		-- 人数を省くと 1 人と同じ。人数は 1〜4 に収める
+		expect(Haichi.heisuOf("Iga1", "Teki1")).toBe(68)
+		expect(Haichi.heisuOf("Iga1", "Teki1", 9)).toBe(135)
+		expect(Haichi.heisuOf("Iga1", "Teki1", 0)).toBe(68)
+		-- 首領の配下・守備・味方軍は変えない
+		for _, id in { "Teki3", "Teki4", "Teki7", "Mikata1", "Mikata2", "Mikata3" } do
+			expect(Haichi.heisuOf("Iga1", id, 4)).toBe(Haichi.heisuOf("Iga1", id))
+		end
+	end
+)

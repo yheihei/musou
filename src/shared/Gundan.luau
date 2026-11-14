@@ -397,7 +397,7 @@ export type Gundan = {
 	zoen: { [string]: boolean },
 	-- 開始時の残兵力
 	shoki: number,
-	-- 拠点が無償で出した兵の累計（予備兵で足りなかった分。kyotenHoju・kyotenShubi。本人 2026-11-14「拠点は無限に兵が出て良い」）。
+	-- 拠点が無償で出した兵の累計（kyotenHoju・kyotenShubi。本人 2026-11-14「拠点は無限に兵が出て良い」）。
 	-- 残兵力は 開始時 + 無償の兵 − 損耗 になる
 	musho: number,
 	-- 理由ごとの損耗の合計
@@ -433,6 +433,11 @@ export type State = {
 	butaiOf: { [string]: string },
 	-- 拠点 ID から引く、陥落の後にその拠点を取った軍の守備を出す軍団（hojuMotoOf。陥落したことの無い拠点は無い）
 	hojuMoto: { [string]: HojuMoto },
+	-- 拠点の兵を帳簿の予備兵から切り離すか（Gundan 節の KyotenHojuMugen。fromHaichi が入れる。new は false）。
+	-- 本人 2026-11-15「拠点は防衛力が0になるまで無限に兵士は出る。補充兵という概念がない」「総兵力は拠点の兵士数を入れない形に」。
+	-- true の間は、拠点の補充と守備の部隊は予備兵を使わずに無償で出し（kyotenHoju・kyotenShubi）、総兵力・開始時の総兵力・
+	-- 損耗の内訳は上忍の軍団だけを数える（首領と守備の軍団＝拠点の兵は入れない）
+	kyotenMugen: boolean,
 	kiroku: Kiroku,
 }
 
@@ -673,7 +678,7 @@ end
 
 -- 空の帳簿
 function Gundan.new(): State
-	return { gundan = {}, order = {}, butaiOf = {}, hojuMoto = {}, kiroku = newKiroku() }
+	return { gundan = {}, order = {}, butaiOf = {}, hojuMoto = {}, kyotenMugen = false, kiroku = newKiroku() }
 end
 
 -- 軍団を足す。同じ ID の軍団がいるか、部隊がもうほかの軍団に属していれば足さずに nil と理由を返す
@@ -759,10 +764,17 @@ local function mugenMotoOf(state: State, kyotenId: string, gun: Gun.Gun): Gundan
 end
 
 -- ステージの配置から開始時の帳簿を作る（所属の決まりは先頭のコメント）。shuryo は両軍の首領のキャラクター ID。
--- 部隊の兵数は Config.luau の Butai 節（Haichi.heisuOf）で引き、無い部隊は入れずに問題として返す
-function Gundan.fromHaichi(haichi: Haichi.Haichi, shuryo: Shuryo?, params: Params?): (State, { string })
+-- 部隊の兵数は Config.luau の Butai 節（Haichi.heisuOf）で引き、無い部隊は入れずに問題として返す。
+-- partySize（出撃したときの人数）を渡すと、敵将の部隊の兵数に人数の倍率が掛かる（Haichi.heisuOf。定員と予備兵もその兵数から出す）
+function Gundan.fromHaichi(
+	haichi: Haichi.Haichi,
+	shuryo: Shuryo?,
+	params: Params?,
+	partySize: number?
+): (State, { string })
 	local p = paramsOf(params)
 	local state = Gundan.new()
+	state.kyotenMugen = p.KyotenHojuMugen
 	local problems: { string } = {}
 	local kyotenOf: { [string]: Haichi.Kyoten } = {}
 	for _, kyoten in haichi.kyoten do
@@ -786,7 +798,7 @@ function Gundan.fromHaichi(haichi: Haichi.Haichi, shuryo: Shuryo?, params: Param
 		end
 	end
 	for _, butai in haichi.butai do
-		local value = Haichi.heisuOf(haichi.stageId, butai.id)
+		local value = Haichi.heisuOf(haichi.stageId, butai.id, partySize)
 		if not value or value <= 0 then
 			table.insert(problems, `部隊 {butai.id} の兵数が Config.Butai.Heisu に無い`)
 			continue
@@ -855,7 +867,7 @@ function Gundan.forStage(stageId: string, params: Params?, partySize: number?): 
 		haichi = KaseiJonin.haichiOf(haichi, partySize, nil, stage)
 	end
 	local shuryo: Shuryo = if stage then { Mikatagun = stage.shuryo.mikatagun, Tekigun = stage.shuryo.tekigun } else {}
-	return Gundan.fromHaichi(haichi, shuryo, params)
+	return Gundan.fromHaichi(haichi, shuryo, params, partySize)
 end
 
 function Gundan.get(state: State, id: string): Gundan?
@@ -959,37 +971,43 @@ function Gundan.sonmoOf(gundan: Gundan): number
 	return total
 end
 
--- 軍の総兵力。その軍の全軍団（退場した軍団も 0 として）の残兵力の合計
+-- 軍 gun の総兵力に数える軍団か。拠点の兵を切り離す間（kyotenMugen）は上忍の軍団だけ（首領と守備の軍団は拠点の兵で、
+-- 無限に出るので数えない。本人 2026-11-15）。切り離さなければ全軍団
+local function kazoeru(state: State, gundan: Gundan, gun: Gun.Gun): boolean
+	return gundan.gun == gun and (not state.kyotenMugen or gundan.kind == "Jonin")
+end
+
+-- 軍の総兵力。その軍の数える軍団（kazoeru。退場した軍団も 0 として）の残兵力の合計
 function Gundan.soheiryokuOf(state: State, gun: Gun.Gun): number
 	local total = 0
 	for _, id in state.order do
 		local gundan = state.gundan[id]
-		if gundan.gun == gun then
+		if kazoeru(state, gundan, gun) then
 			total += Gundan.zanheiryokuOf(gundan)
 		end
 	end
 	return total
 end
 
--- 軍の開始時の総兵力。その軍の全軍団の開始時の残兵力の合計（後から足した伏兵などの部隊は予備兵から出すので変わらない）
+-- 軍の開始時の総兵力。その軍の数える軍団（kazoeru）の開始時の残兵力の合計（後から足した伏兵などの部隊は予備兵から出すので変わらない）
 function Gundan.shokiOf(state: State, gun: Gun.Gun): number
 	local total = 0
 	for _, id in state.order do
 		local gundan = state.gundan[id]
-		if gundan.gun == gun then
+		if kazoeru(state, gundan, gun) then
 			total += gundan.shoki
 		end
 	end
 	return total
 end
 
--- 軍の総兵力の減りの内訳。その軍の全軍団の、理由ごとの損耗の合計（表は新しく作る）。
--- 開始時の総兵力に拠点の無償の兵（musho）を足してこの合計を引くと、今の総兵力になる
+-- 軍の総兵力の減りの内訳。その軍の数える軍団（kazoeru）の、理由ごとの損耗の合計（表は新しく作る）。
+-- 開始時の総兵力からこの合計を引くと、今の総兵力になる（拠点の無償の兵 musho は、数えない首領と守備の軍団にだけ付く）
 function Gundan.gunSonmoOf(state: State, gun: Gun.Gun): { [SonmoReason]: number }
 	local total = newSonmo()
 	for _, id in state.order do
 		local gundan = state.gundan[id]
-		if gundan.gun == gun then
+		if kazoeru(state, gundan, gun) then
 			for reason, value in gundan.sonmo do
 				total[reason] += value
 			end
@@ -1169,46 +1187,39 @@ function Gundan.addButai(state: State, gundanId: string, butaiId: string, want: 
 	return moved
 end
 
--- 拠点の補充（本人 2026-11-14「拠点は無限に兵が出て良い」）。KyotenHojuMugen が入なら、部隊の軍団の予備兵を先に使い、足りない分は
--- 拠点が無償で出して（musho に数える）、いつも want を部隊へ足す。切なら hoju と同じ（予備兵の分まで）。
--- 増援・再起・伏兵・再編は今までどおり予備兵からだけ出す（hoju・addButai・zoen は変えない）
-function Gundan.kyotenHoju(state: State, butaiId: string, want: number, params: Params?): number
-	if not paramsOf(params).KyotenHojuMugen then
+-- 拠点の補充（本人 2026-11-14「拠点は無限に兵が出て良い」・2026-11-15「補充兵という概念がない」）。拠点の兵を切り離す間
+-- （state.kyotenMugen）は、予備兵を使わず、拠点が無償で want を部隊へ足す（musho に数える）。兵が尽きて退場した守備の軍団は
+-- 健在に戻す。上忍の軍団の部隊（防衛の上忍が拠点の所属の拠点兵になっているとき）だけは、総兵力に数える兵なので今までどおり
+-- 予備兵の分まで（hoju）。切り離さなければ hoju と同じ。増援・再起・伏兵・再編は予備兵からだけ（hoju・addButai・zoen は変えない）
+function Gundan.kyotenHoju(state: State, butaiId: string, want: number): number
+	local gundan = Gundan.ofButai(state, butaiId)
+	if not state.kyotenMugen or not gundan or gundan.kind == "Jonin" then
 		return Gundan.hoju(state, butaiId, want)
 	end
-	local gundan = Gundan.ofButai(state, butaiId)
 	local amount = count(want)
-	if not gundan or amount <= 0 then
+	if amount <= 0 then
 		return 0
 	end
 	if gundan.jotai == "Taijo" then
-		-- 兵が尽きて退場した守備の軍団は、拠点の補充で健在に戻す。最終撃破で退場した上忍の軍団には足さない
-		if gundan.kind ~= "Shubi" then
-			return 0
-		end
 		gundan.jotai = "Kenzai"
 	end
-	local moved = math.min(amount, gundan.yobihei)
-	gundan.yobihei -= moved
-	gundan.musho += amount - moved
+	gundan.musho += amount
 	gundan.heisu[butaiId] += amount
-	syncNoYobihei(gundan)
-	syncTotsugeki(state, gundan)
 	return amount
 end
 
--- 拠点 kyotenId を持つ軍 gun の守備の部隊 butaiId を作る。守備を出す軍団（hojuMotoOf）の予備兵から出し、出した兵数と軍団を返す。
--- KyotenHojuMugen が入なら、足りない分は拠点が無償で出す（musho）。守備を出す軍団が残兵力 0 で退場していても（守備の軍団は
--- 兵が尽きると退場する）、その拠点を持っている間は健在に戻して出す。切なら addButai と同じ（予備兵の分まで。退場なら出さない）
+-- 拠点 kyotenId を持つ軍 gun の守備の部隊 butaiId を作り、出した兵数と守備を出した軍団を返す。拠点の兵を切り離す間
+-- （state.kyotenMugen）は、守備を出す軍団（mugenMotoOf。首領か守備の軍団）の予備兵を使わず、拠点が無償で want を出す（musho）。
+-- 守備を出す軍団が兵が尽きて退場していても、その拠点を持っている間は健在に戻して出す。切り離さなければ addButai と同じ
+-- （hojuMotoOf の軍団の予備兵の分まで。退場なら出さない）
 function Gundan.kyotenShubi(
 	state: State,
 	kyotenId: string,
 	gun: Gun.Gun,
 	butaiId: string,
-	want: number,
-	params: Params?
+	want: number
 ): (number, Gundan?)
-	if not paramsOf(params).KyotenHojuMugen then
+	if not state.kyotenMugen then
 		local moto = Gundan.hojuMotoOf(state, kyotenId, gun)
 		return if moto then Gundan.addButai(state, moto.id, butaiId, want) else 0, moto
 	end
@@ -1220,13 +1231,9 @@ function Gundan.kyotenShubi(
 	if gundan.jotai == "Taijo" then
 		gundan.jotai = "Kenzai"
 	end
-	local moved = math.min(amount, gundan.yobihei)
-	gundan.yobihei -= moved
-	gundan.musho += amount - moved
+	gundan.musho += amount
 	gundan.heisu[butaiId] = amount
 	state.butaiOf[butaiId] = gundan.id
-	syncNoYobihei(gundan)
-	syncTotsugeki(state, gundan)
 	return amount, gundan
 end
 
@@ -1785,9 +1792,9 @@ end
 
 -- 拠点 kyotenId を持つ軍 gun が、そこに守備の部隊を作れるか。守備を出す軍団（hojuMotoOf。陥落の後に取った拠点は取った軍の
 -- 首領の軍団、開始時から持つ拠点はその拠点の守備の軍団）があり、退場しておらず予備兵があれば true。
--- 拠点が無償で兵を出す設定（KyotenHojuMugen）なら、守備を出す軍団があれば true（予備兵と退場を問わない）
-function Gundan.canCreateShubi(state: State, kyotenId: string, gun: Gun.Gun, params: Params?): boolean
-	if paramsOf(params).KyotenHojuMugen then
+-- 拠点の兵を切り離す間（state.kyotenMugen）は、守備を出す軍団があれば true（予備兵と退場を問わない）
+function Gundan.canCreateShubi(state: State, kyotenId: string, gun: Gun.Gun): boolean
+	if state.kyotenMugen then
 		return mugenMotoOf(state, kyotenId, gun) ~= nil
 	end
 	local moto = Gundan.hojuMotoOf(state, kyotenId, gun)
@@ -1798,13 +1805,7 @@ end
 -- 作れない間と、現在兵が残り予備兵が 0 のまま上忍が再起待ちの間と、上忍が再起待ちの間と、予備兵が 0 のまま補充か再編が
 -- できない間（hojuMachi は補充を求められて予備兵が 0 だった軍団 ID の集まり。率いる兵も予備兵も無く突撃している上忍の軍団は
 -- ここで数える）を、前に進めた時刻からの秒数だけ足す（初回は数えない）
-function Gundan.kirokuStep(
-	state: State,
-	owners: { [string]: Gun.Gun },
-	now: number,
-	hojuMachi: { [string]: boolean }?,
-	params: Params?
-)
+function Gundan.kirokuStep(state: State, owners: { [string]: Gun.Gun }, now: number, hojuMachi: { [string]: boolean }?)
 	local kiroku = state.kiroku
 	local before = kiroku.at
 	kiroku.at = now
@@ -1829,7 +1830,7 @@ function Gundan.kirokuStep(
 	end
 	for kyotenId in fallen do
 		local owner = owners[kyotenId]
-		if owner and not Gundan.canCreateShubi(state, kyotenId, owner, params) then
+		if owner and not Gundan.canCreateShubi(state, kyotenId, owner) then
 			kiroku.shubiFuka[kyotenId] = (kiroku.shubiFuka[kyotenId] or 0) + dt
 		end
 	end

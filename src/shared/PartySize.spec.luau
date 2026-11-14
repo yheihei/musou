@@ -9,6 +9,7 @@ local test, expect = testkit.test, testkit.expect
 -- Config.luau の値を調整してもテストが揺れないよう、倍率の表を固定する
 local PARAMS: PartySize.Params = {
 	JoninHealth = { 1, 1.4, 1.8, 2.2 },
+	JoninHeisu = { 1, 1.3, 1.6, 1.9 },
 	Heiryoku = { 1, 1.5, 2, 2.5 },
 }
 
@@ -52,5 +53,16 @@ test(
 				expect(list[index] >= list[index - 1]).toBe(true)
 			end
 		end
+	end
+)
+
+test(
+	"敵将の率いる兵数の倍率は表の人数の位置の値で、人数は 1 から表の長さまでに収める",
+	function()
+		expect(PartySize.joninHeisuOf(1, PARAMS)).toBe(1)
+		expect(PartySize.joninHeisuOf(2, PARAMS)).toBe(1.3)
+		expect(PartySize.joninHeisuOf(4, PARAMS)).toBe(1.9)
+		expect(PartySize.joninHeisuOf(7, PARAMS)).toBe(1.9)
+		expect(PartySize.joninHeisuOf(0, PARAMS)).toBe(1)
 	end
 )

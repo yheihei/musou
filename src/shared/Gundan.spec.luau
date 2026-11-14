@@ -175,6 +175,8 @@ test(
 		local state, problems = Gundan.forStage("Iga1")
 		expect(problems).toEqual({})
 		assert(state, "伊賀1の帳簿が作れない")
+		-- 全軍団を数える総兵力を確かめる（拠点の兵を切り離す間は上忍の軍団だけ。下の「切り離した帳簿の総兵力」）
+		state.kyotenMugen = false
 		local rows = {}
 		for _, gundan in Gundan.list(state) do
 			rows[gundan.id] = { gundan.gun, gundan.kind, gundan.jonin or "-", gundan.kyoten or "-" }
@@ -376,6 +378,8 @@ test(
 			local state, problems = Gundan.forStage(stageId)
 			expect(problems).toEqual({})
 			assert(state, stageId)
+			-- 全軍団を数える総兵力を確かめる（拠点の兵を切り離す間は上忍の軍団だけ。下の「切り離した帳簿の総兵力」）
+			state.kyotenMugen = false
 			for _, butai in haichi.butai do
 				local gundan = Gundan.ofButai(state, butai.id)
 				assert(gundan, `{stageId} の部隊 {butai.id} が帳簿に無い`)
@@ -1439,29 +1443,29 @@ test(
 		local state = newState()
 		-- 敵軍の守備の軍団の部隊 20 を拠点に置いてから陥落させる
 		expect(Gundan.addButai(state, "ShubiTKyoten", "ShubiTKyoten1", 20)).toBe(20)
-		expect(Gundan.canCreateShubi(state, "TKyoten", "Tekigun", PARAMS)).toBe(true)
+		expect(Gundan.canCreateShubi(state, "TKyoten", "Tekigun")).toBe(true)
 		expect(Gundan.kanraku(state, "TKyoten", "Tekigun", { "ShubiTKyoten1" }, 30)).toBe(20 + 70)
 		expect(state.kiroku.kanraku).toEqual({
 			{ kyoten = "TKyoten", gun = "Tekigun", at = 30, haiso = 20, kanraku = 70 },
 		})
 		-- 取った味方軍は首領の軍団の予備兵から守備を作れる（#134 の PM判断 2026-10-24 JST）。敵軍の守備の軍団は予備兵を失った
-		expect(Gundan.canCreateShubi(state, "TKyoten", "Mikatagun", PARAMS)).toBe(true)
+		expect(Gundan.canCreateShubi(state, "TKyoten", "Mikatagun")).toBe(true)
 		expect((Gundan.hojuMotoOf(state, "TKyoten", "Mikatagun") :: Gundan.Gundan).id).toBe("MShuryo")
-		expect(Gundan.canCreateShubi(state, "TKyoten", "Tekigun", PARAMS)).toBe(false)
+		expect(Gundan.canCreateShubi(state, "TKyoten", "Tekigun")).toBe(false)
 		-- 首領の軍団に予備兵がある間は数えず、尽きた間を数える。陥落したことの無い拠点は数えない
-		Gundan.kirokuStep(state, { TKyoten = "Mikatagun", MKyoten = "Mikatagun" }, 30, nil, PARAMS)
-		Gundan.kirokuStep(state, { TKyoten = "Mikatagun", MKyoten = "Mikatagun" }, 50, nil, PARAMS)
+		Gundan.kirokuStep(state, { TKyoten = "Mikatagun", MKyoten = "Mikatagun" }, 30)
+		Gundan.kirokuStep(state, { TKyoten = "Mikatagun", MKyoten = "Mikatagun" }, 50)
 		expect(state.kiroku.shubiFuka).toEqual({})
 		expect(Gundan.sonmoYobihei(state, "MShuryo", 80)).toBe(80)
-		Gundan.kirokuStep(state, { TKyoten = "Mikatagun", MKyoten = "Mikatagun" }, 70, nil, PARAMS)
+		Gundan.kirokuStep(state, { TKyoten = "Mikatagun", MKyoten = "Mikatagun" }, 70)
 		expect(state.kiroku.shubiFuka).toEqual({ TKyoten = 20 })
 		-- 敵軍が取り返したら、敵軍の首領の軍団の予備兵から作れる（陥落で予備兵を失った守備の軍団には頼らない）
 		Gundan.kanraku(state, "TKyoten", "Mikatagun", {}, 70)
 		expect((Gundan.hojuMotoOf(state, "TKyoten", "Tekigun") :: Gundan.Gundan).id).toBe("TShuryo")
-		Gundan.kirokuStep(state, { TKyoten = "Tekigun", MKyoten = "Mikatagun" }, 85, nil, PARAMS)
+		Gundan.kirokuStep(state, { TKyoten = "Tekigun", MKyoten = "Mikatagun" }, 85)
 		expect(state.kiroku.shubiFuka).toEqual({ TKyoten = 20 })
 		-- 守備の軍団が残っている拠点は、その守備の軍団で作れる
-		expect(Gundan.canCreateShubi(state, "MKyoten", "Mikatagun", PARAMS)).toBe(true)
+		expect(Gundan.canCreateShubi(state, "MKyoten", "Mikatagun")).toBe(true)
 		expect((Gundan.hojuMotoOf(state, "MKyoten", "Mikatagun") :: Gundan.Gundan).id).toBe("ShubiMKyoten")
 		expectKensaOk(state)
 	end
@@ -1492,7 +1496,7 @@ test(
 		-- 敵軍の元の守備の軍団は、範囲の外に残った 5 だけで予備兵は 0 のまま（取った軍へ移らない）
 		local moto0 = getOf(state, "ShubiTKyoten")
 		expect({ Gundan.genzaiheiOf(moto0), moto0.yobihei }).toEqual({ 5, 0 })
-		expect(Gundan.canCreateShubi(state, "TKyoten", "Tekigun", PARAMS)).toBe(false)
+		expect(Gundan.canCreateShubi(state, "TKyoten", "Tekigun")).toBe(false)
 		-- 首領の軍団の予備兵は、取った拠点を失っても陥落で失わない（範囲の中の守備の部隊の残りだけが敗走する）
 		expect(Gundan.kanraku(state, "TKyoten", "Mikatagun", { "ShubiTKyoten2" }, 40)).toBe(10)
 		expect(getOf(state, "MShuryo").yobihei).toBe(67)
@@ -1513,7 +1517,7 @@ test(
 		local state = newState()
 		Gundan.kanraku(state, "TKyoten", "Tekigun", {}, 0)
 		expect(Gundan.sonmoYobihei(state, "MShuryo", 80)).toBe(80)
-		expect(Gundan.canCreateShubi(state, "TKyoten", "Mikatagun", PARAMS)).toBe(false)
+		expect(Gundan.canCreateShubi(state, "TKyoten", "Mikatagun")).toBe(false)
 		expect(Gundan.addButai(state, "MShuryo", "ShubiTKyoten1", 10)).toBe(0)
 		expect(Gundan.ofButai(state, "ShubiTKyoten1")).toBe(nil)
 		expectKensaOk(state)
@@ -2062,91 +2066,176 @@ test(
 	end
 )
 
--- 拠点が無償で兵を出す設定（本人 2026-11-14「拠点は無限に兵が出て良い」）
-local MUGEN: Gundan.Params = table.clone(PARAMS)
-MUGEN.KyotenHojuMugen = true
-
-test("拠点の補充は、設定が切なら予備兵の分までで、尽きたら足さない", function()
+-- 拠点の兵を帳簿の予備兵から切り離した帳簿（本人 2026-11-14「拠点は無限に兵が出て良い」・2026-11-15「補充兵という概念がない」
+-- 「総兵力は拠点の兵士数を入れない形に」）
+local function newMugen(): Gundan.State
 	local state = newState()
-	expect(Gundan.kyotenShubi(state, "TKyoten", "Tekigun", "ShubiTKyoten1", 10, PARAMS)).toBe(10)
+	state.kyotenMugen = true
+	return state
+end
+
+test("拠点の補充は、切り離さなければ予備兵の分までで、尽きたら足さない", function()
+	local state = newState()
+	expect(Gundan.kyotenShubi(state, "TKyoten", "Tekigun", "ShubiTKyoten1", 10)).toBe(10)
+	expect(getOf(state, "ShubiTKyoten").yobihei).toBe(80)
 	Gundan.sonmoYobihei(state, "ShubiTKyoten", 80)
 	Gundan.sonmo(state, "ShubiTKyoten1", 6)
-	expect(Gundan.kyotenHoju(state, "ShubiTKyoten1", 6, PARAMS)).toBe(0)
+	expect(Gundan.kyotenHoju(state, "ShubiTKyoten1", 6)).toBe(0)
 	expect(getOf(state, "ShubiTKyoten").musho).toBe(0)
 	expectKensaOk(state)
 end)
 
 test(
-	"拠点の補充は、設定が入なら予備兵を先に使い、足りない分は拠点が無償で出して、いつも求めた数を足す",
+	"切り離した拠点の補充は、予備兵を使わずに拠点が無償で出し、いつも求めた数を足す",
 	function()
-		local state = newState()
-		expect(Gundan.kyotenShubi(state, "TKyoten", "Tekigun", "ShubiTKyoten1", 10, MUGEN)).toBe(10)
+		local state = newMugen()
+		expect(Gundan.kyotenShubi(state, "TKyoten", "Tekigun", "ShubiTKyoten1", 10)).toBe(10)
 		local gundan = getOf(state, "ShubiTKyoten")
-		expect(gundan.yobihei).toBe(80)
-		expect(gundan.musho).toBe(0)
-		-- 予備兵を 4 まで減らしてから 6 の補充。4 は予備兵、2 は無償
-		Gundan.sonmoYobihei(state, "ShubiTKyoten", 76)
+		expect(gundan.yobihei).toBe(90)
+		expect(gundan.musho).toBe(10)
 		Gundan.sonmo(state, "ShubiTKyoten1", 6)
-		expect(Gundan.kyotenHoju(state, "ShubiTKyoten1", 6, MUGEN)).toBe(6)
-		expect(gundan.yobihei).toBe(0)
-		expect(gundan.musho).toBe(2)
+		expect(Gundan.kyotenHoju(state, "ShubiTKyoten1", 6)).toBe(6)
+		expect(gundan.yobihei).toBe(90)
+		expect(gundan.musho).toBe(16)
 		expect(gundan.heisu.ShubiTKyoten1).toBe(10)
-		-- 予備兵 0 でも何度でも足す。総兵力は無償の分だけ戻る
-		Gundan.sonmo(state, "ShubiTKyoten1", 10)
-		expect(Gundan.kyotenHoju(state, "ShubiTKyoten1", 10, MUGEN)).toBe(10)
-		expect(gundan.musho).toBe(12)
-		expect(Gundan.zanheiryokuOf(gundan)).toBe(10)
-		expect(Gundan.describe(gundan).musho).toBe(12)
+		-- 何度でも足す
+		for _ = 1, 20 do
+			Gundan.sonmo(state, "ShubiTKyoten1", 10)
+			expect(Gundan.kyotenHoju(state, "ShubiTKyoten1", 10)).toBe(10)
+		end
+		expect(gundan.musho).toBe(216)
+		expect(Gundan.describe(gundan).musho).toBe(216)
+		-- 首領の軍団の部隊（本陣の守備）も無償
+		Gundan.sonmo(state, "TShuryo", 30)
+		expect(Gundan.kyotenHoju(state, "TShuryo", 30)).toBe(30)
+		expect(getOf(state, "TShuryo").yobihei).toBe(80)
 		expectKensaOk(state)
 		-- 帳簿に無い部隊は足さない
-		expect(Gundan.kyotenHoju(state, "Nai", 5, MUGEN)).toBe(0)
+		expect(Gundan.kyotenHoju(state, "Nai", 5)).toBe(0)
 	end
 )
 
 test(
-	"設定が入なら、守備が全滅して退場した守備の軍団も、拠点を持っている間は健在に戻って守備を出す",
+	"切り離しても、上忍の軍団の部隊への拠点の補充は予備兵の分まで（総兵力に数える兵は無償で増やさない）",
 	function()
-		local state = newState()
-		expect(Gundan.kyotenShubi(state, "TKyoten", "Tekigun", "ShubiTKyoten1", 10, MUGEN)).toBe(10)
-		Gundan.sonmoYobihei(state, "ShubiTKyoten", 80)
+		local state = newMugen()
+		Gundan.sonmo(state, "TJonin", 20)
+		expect(Gundan.kyotenHoju(state, "TJonin", 20)).toBe(20)
+		expect(getOf(state, "TJonin").yobihei).toBe(40)
+		Gundan.sonmoYobihei(state, "TJonin", 40)
+		Gundan.sonmo(state, "TJonin", 20)
+		expect(Gundan.kyotenHoju(state, "TJonin", 20)).toBe(0)
+		expect(getOf(state, "TJonin").musho).toBe(0)
+		expectKensaOk(state)
+	end
+)
+
+test(
+	"切り離した拠点では、守備が全滅して退場した守備の軍団も、健在に戻って守備を出す。同じ部隊 ID では重ねて作らない",
+	function()
+		local state = newMugen()
+		expect(Gundan.kyotenShubi(state, "TKyoten", "Tekigun", "ShubiTKyoten1", 10)).toBe(10)
+		Gundan.sonmoYobihei(state, "ShubiTKyoten", 90)
 		Gundan.sonmo(state, "ShubiTKyoten1", 10)
 		Gundan.removeButai(state, "ShubiTKyoten1", "Haiso")
 		local gundan = getOf(state, "ShubiTKyoten")
 		expect(gundan.jotai).toBe("Taijo")
-		-- 切なら作れない
-		expect(Gundan.canCreateShubi(state, "TKyoten", "Tekigun", PARAMS)).toBe(false)
-		expect(Gundan.kyotenShubi(state, "TKyoten", "Tekigun", "ShubiTKyoten2", 10, PARAMS)).toBe(0)
-		-- 入なら作れる
-		expect(Gundan.canCreateShubi(state, "TKyoten", "Tekigun", MUGEN)).toBe(true)
-		local moved, moto = Gundan.kyotenShubi(state, "TKyoten", "Tekigun", "ShubiTKyoten2", 10, MUGEN)
+		expect(Gundan.canCreateShubi(state, "TKyoten", "Tekigun")).toBe(true)
+		local moved, moto = Gundan.kyotenShubi(state, "TKyoten", "Tekigun", "ShubiTKyoten2", 10)
 		expect(moved).toBe(10)
 		expect((moto :: Gundan.Gundan).id).toBe("ShubiTKyoten")
 		expect(gundan.jotai).toBe("Kenzai")
-		expect(gundan.musho).toBe(10)
 		expect((Gundan.ofButai(state, "ShubiTKyoten2") :: Gundan.Gundan).id).toBe("ShubiTKyoten")
-		-- 同じ部隊 ID では重ねて作らない
-		expect(Gundan.kyotenShubi(state, "TKyoten", "Tekigun", "ShubiTKyoten2", 10, MUGEN)).toBe(0)
+		expect(Gundan.kyotenShubi(state, "TKyoten", "Tekigun", "ShubiTKyoten2", 10)).toBe(0)
+		expectKensaOk(state)
+		-- 切り離さない帳簿では、退場した守備の軍団からは作れない
+		local kiri = newState()
+		Gundan.sonmoYobihei(kiri, "ShubiTKyoten", 90)
+		expect(getOf(kiri, "ShubiTKyoten").jotai).toBe("Taijo")
+		expect(Gundan.canCreateShubi(kiri, "TKyoten", "Tekigun")).toBe(false)
+		expect(Gundan.kyotenShubi(kiri, "TKyoten", "Tekigun", "ShubiTKyoten2", 10)).toBe(0)
+	end
+)
+
+test(
+	"切り離した拠点では、陥落の後に取った拠点の守備も取った軍の首領の軍団が無償で出し、守備を作れない時間を数えない。伏兵は予備兵からだけ",
+	function()
+		local state = newMugen()
+		Gundan.kanraku(state, "TKyoten", "Tekigun", {}, 5)
+		local moved, moto = Gundan.kyotenShubi(state, "TKyoten", "Mikatagun", "ShubiTKyoten", 10)
+		expect(moved).toBe(10)
+		expect((moto :: Gundan.Gundan).id).toBe("MShuryo")
+		expect(getOf(state, "MShuryo").yobihei).toBe(80)
+		expect(getOf(state, "MShuryo").musho).toBe(10)
+		Gundan.sonmoYobihei(state, "MShuryo", 80)
+		Gundan.kirokuStep(state, { TKyoten = "Mikatagun" }, 10)
+		Gundan.kirokuStep(state, { TKyoten = "Mikatagun" }, 20)
+		expect(state.kiroku.shubiFuka.TKyoten).toBe(nil)
+		-- 予備兵 0 の首領の軍団は、部隊の追加（伏兵・再編）では今までどおり出せない
+		expect(Gundan.addButai(state, "MShuryo", "Fukuhei1", 5)).toBe(0)
 		expectKensaOk(state)
 	end
 )
 
 test(
-	"設定が入でも、陥落の後に取った拠点の守備は取った軍の首領の軍団から出し、増援と伏兵は無償にならない",
+	"切り離した帳簿の総兵力・開始時の総兵力・損耗の内訳は上忍の軍団だけを数え、拠点の兵の増減で変わらない",
 	function()
-		local state = newState()
-		Gundan.kanraku(state, "TKyoten", "Tekigun", {}, 5)
-		Gundan.sonmoYobihei(state, "MShuryo", 80)
-		local moved, moto = Gundan.kyotenShubi(state, "TKyoten", "Mikatagun", "ShubiTKyoten", 10, MUGEN)
-		expect(moved).toBe(10)
-		expect((moto :: Gundan.Gundan).id).toBe("MShuryo")
-		expect(getOf(state, "MShuryo").musho).toBe(10)
-		-- 守備を作れない時間は数えない
-		Gundan.kirokuStep(state, { TKyoten = "Mikatagun" }, 10, nil, MUGEN)
-		Gundan.kirokuStep(state, { TKyoten = "Mikatagun" }, 20, nil, MUGEN)
-		expect(state.kiroku.shubiFuka.TKyoten).toBe(nil)
-		-- 予備兵 0 の首領の軍団は、補充・部隊の追加（伏兵・再編）では今までどおり出せない
-		expect(Gundan.hoju(state, "MShuryo", 5)).toBe(0)
-		expect(Gundan.addButai(state, "MShuryo", "Fukuhei1", 5)).toBe(0)
+		local state = newMugen()
+		-- 上忍の軍団 30 + 60。首領 120 と守備 90 は数えない
+		expect(totalsOf(state)).toEqual({ 90, 90 })
+		expect(Gundan.shokiOf(state, "Tekigun")).toBe(90)
+		expect(Gundan.saOf(state)).toBe(0)
+		-- 拠点の兵が倒れても、無償で戻っても、陥落しても変わらない
+		expect(Gundan.kyotenShubi(state, "TKyoten", "Tekigun", "ShubiTKyoten1", 10)).toBe(10)
+		Gundan.sonmo(state, "ShubiTKyoten1", 8)
+		Gundan.kyotenHoju(state, "ShubiTKyoten1", 8)
+		Gundan.sonmo(state, "TShuryo", 25)
+		Gundan.kanraku(state, "TKyoten", "Tekigun", { "ShubiTKyoten1" }, 5)
+		expect(totalsOf(state)).toEqual({ 90, 90 })
+		expect(Gundan.gunSonmoOf(state, "Tekigun")).toEqual({ Sento = 0, Haiso = 0, Kanraku = 0, Saiki = 0 })
+		-- 上忍の軍団の損耗だけで減り、開始時 − 損耗 ＝ 今
+		Gundan.sonmo(state, "TJonin", 12)
+		expect(totalsOf(state)).toEqual({ 90, 78 })
+		expect(Gundan.gunSonmoOf(state, "Tekigun").Sento).toBe(12)
+		expect(Gundan.saText(Gundan.saOf(state))).toBe("+12")
 		expectKensaOk(state)
+		-- 切り離さない帳簿は全軍団を数える
+		expect(totalsOf(newState())).toEqual({ 300, 300 })
+	end
+)
+
+test("配置から作る帳簿は、設定の KyotenHojuMugen を写す", function()
+	local kiri = Gundan.forStage("Iga1", PARAMS)
+	expect((kiri :: Gundan.State).kyotenMugen).toBe(false)
+	local mugen: Gundan.Params = table.clone(PARAMS)
+	mugen.KyotenHojuMugen = true
+	local iri = Gundan.forStage("Iga1", mugen)
+	expect((iri :: Gundan.State).kyotenMugen).toBe(true)
+end)
+
+test(
+	"人数を渡して作る帳簿は、敵将の軍団だけ兵数・定員・予備兵が人数の倍率で増え、首領・守備・味方軍は変わらない（本人 2026-11-15）",
+	function()
+		local hitori = Gundan.forStage("Iga1", PARAMS, 1) :: Gundan.State
+		for ninzu, bairitsu in Config.PartySize.JoninHeisu do
+			local state = Gundan.forStage("Iga1", PARAMS, ninzu) :: Gundan.State
+			for _, moto in Gundan.list(hitori) do
+				local gundan = getOf(state, moto.id)
+				local tekisho = moto.kind == "Jonin" and moto.gun == "Tekigun"
+				if tekisho then
+					local heisu = Haichi.heisuOf("Iga1", moto.id, ninzu) :: number
+					expect(heisu).toBe(
+						math.round(Config.Butai.Heisu.Iga1[moto.id] * Haichi.bairitsuOf("Iga1", "Tekigun") * bairitsu)
+					)
+					expect(Gundan.genzaiheiOf(gundan)).toBe(heisu)
+					expect(gundan.saihenMax).toBe(heisu)
+					expect(gundan.yobihei).toBe(heisu * PARAMS.YobiheiRate)
+				else
+					expect(gundan.shoki).toBe(moto.shoki)
+					expect(gundan.heisu).toEqual(moto.heisu)
+				end
+			end
+			expectKensaOk(state)
+		end
 	end
 )

@@ -178,6 +178,8 @@ test(
 		.. "（予備兵にもう一度倍率を掛けず、無償の兵も足さない）",
 	function()
 		local state = (Gundan.forStage("Iga1")) :: Gundan.State
+		-- 全軍団を数える総兵力で確かめる（拠点の兵を切り離す間は上忍の軍団だけ。Gundan.spec）
+		state.kyotenMugen = false
 		local gundan = Gundan.get(state, "Teki1") :: Gundan.Gundan
 		local function tekigun(): number
 			return Gundan.soheiryokuOf(state, "Tekigun")

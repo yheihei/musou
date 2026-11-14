@@ -43,8 +43,8 @@
 --     再編中断の回数・選んだ再編先と着いた時刻）を進め、複製する
 -- - 部隊を外す前に、外す前の兵数で douki してから removeButai（戦闘中に潜んだまま外す伏兵は返却、ほかは敗走）。その部隊 ID の方針の
 --   差し替え・判断・着いた拠点を捨てる（HoshinService.forgetButai。同じ部隊 ID で作り直す再編の部隊に残さない）
--- - 拠点の補充と守備の部隊を作る量を帳簿で決める（予備兵を先に使い、足りない分は拠点が無償で出す。Gundan 節の KyotenHojuMugen。
---   本人 2026-11-14。false なら予備兵 0 で補充しない）。守備の部隊を作る予備兵は、開始時から持つ拠点は
+-- - 拠点の補充と守備の部隊を作る量を帳簿で決める（拠点の兵は予備兵を使わずに無償で出し、総兵力は上忍の軍団だけを数える。
+--   Gundan 節の KyotenHojuMugen。本人 2026-11-14・11-15。false なら予備兵の分までで、総兵力は全軍団）。守備の部隊を作る予備兵は、開始時から持つ拠点は
 --   その拠点の守備の軍団、陥落の後に取った（取り返した）拠点は取った軍の首領の軍団から出す（Gundan.hojuMotoOf。#134 の PM判断
 --   2026-10-24 JST。前は取った側に守備の軍団が無いので作らず、永久に補充できなかった）
 -- - 拠点の陥落で kanraku（範囲の中の部隊の敗走と、守備の軍団の予備兵の陥落。まとめて減った量を記録する）
@@ -416,7 +416,7 @@ local function hojuOf(kyotenId: string, gun: Gun.Gun, butaiId: string, want: num
 	if create then
 		-- 守備を出す軍団。開始時から持つ拠点はその拠点の守備の軍団、陥落の後に取った拠点は取った軍の首領の軍団（#134 の PM判断
 		-- 2026-10-24 JST）。陥落した側の守備の軍団は予備兵を失っている
-		-- 予備兵で足りない分は拠点が無償で出す（Gundan 節の KyotenHojuMugen。本人 2026-11-14「拠点は無限に兵が出て良い」）
+		-- 拠点の兵は予備兵を使わずに無償で出す（Gundan 節の KyotenHojuMugen。本人 2026-11-14・11-15）
 		local moved, moto = Gundan.kyotenShubi(current, kyotenId, gun, butaiId, want)
 		if moto then
 			markHoju(moto, want, moved)
@@ -1292,8 +1292,8 @@ local function describe(): { [string]: any }
 		jikoku = round(now - startedAt),
 		soheiryoku = { Mikatagun = mikatagun, Tekigun = tekigun },
 		sa = Gundan.saText(Gundan.saOf(current)),
-		-- 開始時の総兵力と、拠点が無償で出した兵の合計と、総兵力の減りの内訳（理由ごとの損耗の合計。
-		-- 開始時 + 無償の兵 − 合計 = 今の総兵力）
+		-- 開始時の総兵力と、総兵力の減りの内訳（理由ごとの損耗の合計。開始時 − 合計 = 今の総兵力。拠点の兵を切り離す間は
+		-- 上忍の軍団だけ）と、拠点が無償で出した兵の合計（全軍団。総兵力には入らない）
 		shoki = shoki,
 		musho = musho,
 		sonmo = sonmo,
