@@ -84,6 +84,10 @@ export type Input = {
 	gap: number,
 	titleTakasa: Hakaru,
 	detailTakasa: Hakaru,
+	-- 操作ボタンに掛からなくても折り返す（元の幅の 1 行に全文が入らない知らせ。幅は絞らず、同じ決まりで折り返して確かめる）
+	oru: boolean?,
+	-- 実描画で添える文が見積もりより多かった行数（その分だけ高くして確かめる）
+	detailTashi: number?,
 }
 
 export type Kekka = {
@@ -126,6 +130,35 @@ HikeiNoticeOrikaeshi.TITLE_MOJI = 24
 
 local function scaled(r: Rect, s: number): Rect
 	return { x = r.x * s, y = r.y * s, width = r.width * s, height = r.height * s }
+end
+
+-- 描画後の座標（整数のピクセル）で比べるための範囲（#144 の PM判断 2026-11-14 の 6。丸め前の 7.57px を 8px と数えない）
+-- - soto が false（既定。MARUME_SOTO）: 端をいちばん近い整数へ丸める（四捨五入。上端 91.57 の会話の枠は 92 に描かれる、と
+--   みなす）
+-- - soto が true: 左上は切り下げ、右下は切り上げて、外向きに丸める（描画が端をどちらへ丸めても、この範囲の外へは出ない。
+--   上端 91.57 の会話の枠が 91 に描かれても足りる側）。会話の枠のすぐ上に 7.57px で残っていた知らせも枠の下へ寄り、絞り・
+--   保持が増える（spec の総当たりに両方の組の数を残す。実描画の丸め方を測ってから切り替える）
+HikeiNoticeOrikaeshi.MARUME_SOTO = false
+
+function HikeiNoticeOrikaeshi.marumeOf(r: Rect, soto: boolean?): Rect
+	local sotoMuki = if soto == nil then HikeiNoticeOrikaeshi.MARUME_SOTO else soto
+	local x, y, migi, shita
+	if sotoMuki then
+		x, y = math.floor(r.x + 1e-6), math.floor(r.y + 1e-6)
+		migi, shita = math.ceil(r.x + r.width - 1e-6), math.ceil(r.y + r.height - 1e-6)
+	else
+		x, y = math.round(r.x), math.round(r.y)
+		migi, shita = math.round(r.x + r.width), math.round(r.y + r.height)
+	end
+	return { x = x, y = y, width = migi - x, height = shita - y }
+end
+
+-- 2つの範囲の間（重なっていれば負）。描画後の座標で比べる（marumeOf）
+function HikeiNoticeOrikaeshi.marumeAidaOf(a: Rect, b: Rect, soto: boolean?): number
+	local ra, rb = HikeiNoticeOrikaeshi.marumeOf(a, soto), HikeiNoticeOrikaeshi.marumeOf(b, soto)
+	local dx = math.max(rb.x - (ra.x + ra.width), ra.x - (rb.x + rb.width))
+	local dy = math.max(rb.y - (ra.y + ra.height), ra.y - (rb.y + rb.height))
+	return math.max(dx, dy)
 end
 
 -- 2つの範囲の間（重なっていれば負）。TouchLayout.overlaps が掛かると答えない一番大きい間
@@ -239,7 +272,7 @@ end
 local function sonomama(input: Input, kakaru: boolean, riyu: string?): Kekka
 	return {
 		kakaru = kakaru,
-		hairu = not kakaru,
+		hairu = not kakaru and riyu == nil,
 		riyu = riyu,
 		shiboru = false,
 		haba = input.haba,
@@ -267,7 +300,7 @@ function HikeiNoticeOrikaeshi.orikaeshiOf(input: Input): Kekka
 			break
 		end
 	end
-	if not kakaru then
+	if not kakaru and not input.oru then
 		return sonomama(input, false, nil)
 	end
 
@@ -278,7 +311,8 @@ function HikeiNoticeOrikaeshi.orikaeshiOf(input: Input): Kekka
 	local titleWaku, titleGyo = HikeiNoticeOrikaeshi.TITLE_TAKASA, 1
 	local detailWaku, detailGyo, detailBun = HikeiNoticeOrikaeshi.DETAIL_TAKASA, 1, input.detail
 	local kimatta = false
-	for _ = 1, #input.botan + 1 do
+	-- 掛かる操作ボタンが 1 つも無い折り返し（oru）は、高さが増えた後にもう 1 回確かめる
+	for _ = 1, #input.botan + (if kakaru then 1 else 2) do
 		local migi = input.x + input.haba * s
 		local shita = input.y + takasa * s
 		for _, b in input.botan do
@@ -291,15 +325,20 @@ function HikeiNoticeOrikaeshi.orikaeshiOf(input: Input): Kekka
 		haba = math.floor((migi - input.x) / s + 1e-6)
 		local moji = haba - HikeiNoticeOrikaeshi.YOKO
 		if moji < HikeiNoticeOrikaeshi.TITLE_MOJI then
-			return sonomama(input, true, "Haba")
+			return sonomama(input, kakaru, "Haba")
 		end
 		titleWaku, titleGyo = wakuOf(input.titleTakasa, input.title, moji, HikeiNoticeOrikaeshi.TITLE_TAKASA)
 		-- 見出し（秘計の名前）が 2 行になる幅には絞らない
 		if titleGyo > 1 then
-			return sonomama(input, true, "Midashi")
+			return sonomama(input, kakaru, "Midashi")
 		end
 		detailWaku, detailGyo, detailBun =
 			kugiruOf(input.detailTakasa, input.detail, input.detailKugiri, moji, HikeiNoticeOrikaeshi.DETAIL_TAKASA)
+		local tashi = input.detailTashi or 0
+		if tashi > 0 and input.detail ~= "" then
+			detailWaku += tashi * math.ceil(input.detailTakasa(input.detail, math.huge) - 1e-6)
+			detailGyo += tashi
+		end
 		local tsugi = HikeiNoticeOrikaeshi.UE + titleWaku + detailWaku + HikeiNoticeOrikaeshi.SHITA
 		if tsugi <= takasa then
 			kimatta = true
@@ -308,7 +347,7 @@ function HikeiNoticeOrikaeshi.orikaeshiOf(input: Input): Kekka
 		takasa = tsugi
 	end
 	if not kimatta then
-		return sonomama(input, true, "Haba")
+		return sonomama(input, kakaru, "Haba")
 	end
 
 	local ato: Rect = { x = input.x, y = input.y, width = haba * s, height = takasa * s }
@@ -316,7 +355,7 @@ function HikeiNoticeOrikaeshi.orikaeshiOf(input: Input): Kekka
 	for _, h in input.hoka do
 		if TouchLayout.overlaps(ato, h.rect) then
 			if not TouchLayout.overlaps(ima, h.rect) then
-				return sonomama(input, true, h.name)
+				return sonomama(input, kakaru, h.name)
 			end
 			table.insert(moto, h.name)
 		end
@@ -329,7 +368,7 @@ function HikeiNoticeOrikaeshi.orikaeshiOf(input: Input): Kekka
 		end
 	end
 	return {
-		kakaru = true,
+		kakaru = kakaru,
 		hairu = true,
 		riyu = nil,
 		shiboru = true,
@@ -730,6 +769,10 @@ export type HaichiKen = {
 	shiboriNg: { [number]: boolean }?,
 	-- 測り直しを重ねても決まらなかった（どの幅にも絞らない）
 	shiboriNgSubete: boolean?,
+	-- 元の場所に元の幅で 1 行ずつ置いたら、実描画で全文が入らなかった（字が切れる）
+	motoNg: boolean?,
+	-- 絞って（折り返して）出したら、実描画で添える文が見積もりより多かった行数
+	shiboriTashi: number?,
 }
 
 export type HaichiInput = {
@@ -743,6 +786,12 @@ export type HaichiInput = {
 	-- 出している会話の枠と、上部の戦況の帯（実際のピクセル。無ければ nil）
 	kaiwa: Rect?,
 	senkyo: Rect?,
+	-- 実描画で会話の枠との間が aida に足りなかったときの直し。kaiwaOsu は枠より上に残した並びも枠の下へ寄せる、kaiwaTashi は
+	-- 枠の下へ寄せる高さに足すピクセル
+	kaiwaOsu: boolean?,
+	kaiwaTashi: number?,
+	-- 描画後の座標の丸め方（marumeOf の soto。省くと MARUME_SOTO）
+	marumeSoto: boolean?,
 	gamenHaba: number,
 	gamenTakasa: number,
 	-- 操作ボタンと、ほかの HUD（buhinOf）。ueHoka は上の置き場所だけが避ける部品（移動スティックを出す範囲）
@@ -773,7 +822,8 @@ export type Haichi = {
 	detailGyo: number,
 	detailBun: string,
 	-- Hoji の理由（「絞れない理由/上に置けない理由」。絞れない理由は orikaeshiOf の riyu か、行数の上限を超える Gyo、実描画で
-	-- 入らなかった Jitsu。上に置けない理由は senkyoShitaOf の kakaru か、実描画で入らなかった Jitsu、ほかの知らせが置いてある Sumi）
+	-- 入らなかった Jitsu。上に置けない理由は senkyoShitaOf の
+	-- kakaru か、実描画で入らなかった Jitsu、ほかの知らせが置いてある Sumi、描画後の座標で会話の枠との間が足りない Marume）
 	riyu: string,
 	-- 元の幅で全文を出すのに要る幅と高さ（実際のピクセル）
 	iruHaba: number,
@@ -797,26 +847,88 @@ export type HaichiKekka = {
 --   幅を絞って折り返す（Shiboru。添える文が gyoMax 行までで、実描画で入らなかった幅でないとき）(4) どれも無理なら出さずに
 --   保持する（Hoji。元の幅でボタンを覆う形でも、切れた字でも出さない）
 -- - Ue・Hoji に決まった知らせは並びから外れるので、残りの並びを寄せるかを数え直して決め直す
+-- - Moto も全文の収まりを条件にする（#144 の PM判断 2026-11-14 の 1。末尾の省略を許さない）。見出しか添える文が元の幅の
+--   1 行に入らない（見積もり）か、実描画で入らなかった（motoNg）知らせは、Moto に置かずに次の候補へ進む。操作ボタンに
+--   掛からない知らせの (3) は、幅を絞らずに元の場所・元の幅のまま同じ決まりで折り返す（basho は Shiboru、幅は元の幅。高く
+--   なった範囲が操作ボタンに近づけば幅も絞る。新しい置き場所ではなく、末尾の省略の代わり）
+-- - 会話の枠との間は、描画後の座標（整数のピクセルへ丸めた範囲。marumeOf）で aida 以上あける（同じ PM判断の 6。丸め前の
+--   7.57px を 8px と数えない）。足りない並びは枠の下へ寄せ、寄せた先の上端は丸めた枠の下端から aida 下の整数にする
 function HikeiNoticeOrikaeshi.haichiOf(input: HaichiInput): HaichiKekka
 	local s = input.scale
 	local HEIGHT = HikeiNoticeOrikaeshi.HEIGHT
 	local soto: { [number]: Haichi } = {}
 	local ueSumi = false
+	local marumeSoto = input.marumeSoto
+	local kaiwa = if input.kaiwa then HikeiNoticeOrikaeshi.marumeOf(input.kaiwa, marumeSoto) else nil
+	local kaiwaTashi = math.max(input.kaiwaTashi or 0, 0)
+
+	-- 範囲 rect（実際のピクセル）を会話の枠の下へ寄せる高さ。描画後の座標で枠との間が aida 以上なら 0
+	local function oshiOf(rect: Rect): number
+		if not kaiwa then
+			return 0
+		end
+		local r = HikeiNoticeOrikaeshi.marumeOf(rect, marumeSoto)
+		local shita = kaiwa.y + kaiwa.height + input.aida + kaiwaTashi
+		-- 横に aida 以上離れている・もう枠の下にある並びは寄せない
+		if r.x >= kaiwa.x + kaiwa.width + input.aida or kaiwa.x >= r.x + r.width + input.aida or r.y >= shita then
+			return 0
+		end
+		if not input.kaiwaOsu and aidaOf(r, kaiwa) >= input.aida - 1e-6 then
+			return 0
+		end
+		return math.max(shita - rect.y, 0)
+	end
+
+	-- 元の幅の 1 行に全文が入るか（見積もり。文字の幅は枠の幅から左右の余白を引いた幅）
+	local moji = input.haba - HikeiNoticeOrikaeshi.YOKO
+	local function ichigyoOf(hakaru: Hakaru, text: string): boolean
+		return text == "" or hakaru(text, moji) <= hakaru(text, math.huge) + 1e-6
+	end
+	-- 秘計の知らせごとの、元の幅の 1 行ずつに全文が入るか（実描画で入らなかった知らせは入らない）・折り返しに足す行数
+	-- （実描画で入らなかったのに見積もりが 1 行なら 1 行足す）・元の幅で出すときの高さ（入らなければ折り返した高さ）
+	local zenbunOf: { [number]: boolean } = {}
+	local tashiOf: { [number]: number } = {}
+	local motoTakasaOf: { [number]: number } = {}
+	for i, ken in input.ken do
+		if not ken.hikei then
+			continue
+		end
+		local title, detail = ken.title or "", ken.detail or ""
+		local ichigyo = ichigyoOf(input.titleTakasa, title) and ichigyoOf(input.detailTakasa, detail)
+		local tashi = ken.shiboriTashi or 0
+		if ken.motoNg and ichigyo and tashi == 0 then
+			tashi = 1
+		end
+		zenbunOf[i] = ichigyo and not ken.motoNg
+		tashiOf[i] = tashi
+		motoTakasaOf[i] = HEIGHT
+		if not zenbunOf[i] then
+			local gyo = HikeiNoticeOrikaeshi.gyoOf(
+				input.haba,
+				title,
+				detail,
+				ken.detailKugiri,
+				input.titleTakasa,
+				input.detailTakasa
+			)
+			local ichi = if detail ~= "" then math.ceil(input.detailTakasa(detail, math.huge) - 1e-6) else 0
+			motoTakasaOf[i] = math.max(gyo.takasa + tashi * ichi, HEIGHT)
+		end
+	end
 
 	-- 並びに残る知らせ（nozoku 番目を除く）の中身の高さと、寄せる高さ
 	local function narabiOf(nozoku: number?): (number, number)
 		local takasa: { number } = {}
 		for i, ken in input.ken do
 			if not soto[i] and i ~= nozoku then
-				table.insert(takasa, if ken.hikei then HEIGHT else ken.takasa or HEIGHT)
+				table.insert(takasa, if ken.hikei then motoTakasaOf[i] else ken.takasa or HEIGHT)
 			end
 		end
 		local naka = HikeiNoticeOrikaeshi.narabiTakasaOf(takasa, input.narabiAida)
 		if naka <= 0 then
 			return 0, 0
 		end
-		return naka,
-			KaiwaWaku.oshiOf(input.kaiwa, { x = input.x, y = input.y, width = input.haba * s, height = naka * s })
+		return naka, oshiOf({ x = input.x, y = input.y, width = input.haba * s, height = naka * s })
 	end
 
 	for _ = 1, #input.ken + 1 do
@@ -850,6 +962,7 @@ function HikeiNoticeOrikaeshi.haichiOf(input: HaichiInput): HaichiKekka
 				y += (moto.takasa + input.narabiAida) * s
 				continue
 			end
+			local zenbun = zenbunOf[i]
 			local k = HikeiNoticeOrikaeshi.orikaeshiOf({
 				x = input.x,
 				y = y,
@@ -863,9 +976,11 @@ function HikeiNoticeOrikaeshi.haichiOf(input: HaichiInput): HaichiKekka
 				gap = input.gap,
 				titleTakasa = input.titleTakasa,
 				detailTakasa = input.detailTakasa,
+				oru = not zenbun,
+				detailTashi = tashiOf[i],
 			})
 			moto.orikaeshi = k
-			if not k.kakaru then
+			if not k.kakaru and zenbun then
 				y += (moto.takasa + input.narabiAida) * s
 				continue
 			end
@@ -912,7 +1027,21 @@ function HikeiNoticeOrikaeshi.haichiOf(input: HaichiInput): HaichiKekka
 				})
 				okiba = o
 				ueRiyu = table.concat(o.kakaru, ",")
-				if o.hairu then
+				local ueHairu = o.hairu
+				if ueHairu and kaiwa then
+					-- 置いた範囲と会話の枠の間も、描画後の座標で aida 以上
+					local hani = HikeiNoticeOrikaeshi.marumeOf({
+						x = o.x,
+						y = o.y,
+						width = o.haba * s,
+						height = o.takasa * s,
+					}, marumeSoto)
+					if aidaOf(hani, kaiwa) < input.aida - 1e-6 then
+						ueHairu = false
+						ueRiyu = "Marume"
+					end
+				end
+				if ueHairu then
 					ueSumi = true
 					soto[i] = {
 						basho = "Ue",

@@ -3222,6 +3222,7 @@ local SNAPSHOT = {
 		HikeiNoticeMax = 1,
 		HikeiNoticeShiboriGyoMax = 3,
 		HikeiNoticeHojiMax = 8,
+		HikeiNoticeHoryuMax = 4,
 	},
 	SmallScreen = {
 		Width = 1000,

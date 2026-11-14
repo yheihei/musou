@@ -2194,6 +2194,7 @@ export type TouchControlsSection = {
 	HikeiNoticeMax: number,
 	HikeiNoticeShiboriGyoMax: number,
 	HikeiNoticeHojiMax: number,
+	HikeiNoticeHoryuMax: number,
 }
 
 export type SmallScreenSection = {
@@ -8209,9 +8210,14 @@ local Config: Config = {
 		-- 操作ボタンに掛かる秘計の知らせの幅を絞って折り返すときの、添える文の行数の上限（HikeiNoticeOrikaeshi.haichiOf。見積もりにも
 		-- 実描画にも掛ける）。超える幅には絞らない（#144 の PM判断 2026-11-14 11:00。実 57px・4 行の細い絞りを通さない）。仮の値
 		HikeiNoticeShiboriGyoMax = 3,
-		-- 安全な置き場所が無くて出せない秘計の知らせを保持しておく秒の上限（HikeiNoticeHoji。達したら捨てて記録する。同じ PM判断の
-		-- 4。無期限に後回しにしない）。仮の値（知らせを出しておく Hikei 節の NoticeTime の 2 倍）
+		-- 安全な置き場所が無くて出せない秘計の知らせを保持している秒の目安（HikeiNoticeHoji）。緊急性の低い知らせ（発動）は
+		-- 達したら捨てて記録する。重要な知らせ（失敗・打ち消し・期限切れ）は捨てずに、未解決として数えて保持を続ける
+		-- （#144 の PM判断 2026-11-14 の 2。未解決を検出する目安）。仮の値（知らせを出しておく Hikei 節の NoticeTime の 2 倍）
 		HikeiNoticeHojiMax = 8,
+		-- 保持している（未表示の）秘計の知らせの容量（件。見えている知らせの上限 HikeiNoticeMax とは別に数える。同じ PM判断の
+		-- 5。無限のキューにしない）。超えたら種類の優先順で 1 件を落とし、重要な知らせを落としたら未解決として数える。
+		-- 仮の値（知らせの種類の数と同じ。持ち込める秘計 3 枚の失敗と、効果の変化 1 件を同時に持てる）
+		HikeiNoticeHoryuMax = 4,
 	},
 
 	-- 小さい画面（スマホ横画面）の配置と、読める文字の大きさ。計算は SmallScreen.luau にある。

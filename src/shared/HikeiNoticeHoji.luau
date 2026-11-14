@@ -3,10 +3,22 @@
 -- （#144 の PM判断 2026-11-14 11:00 の 4）。時計は呼ぶ側が渡す（クライアントは os.clock、テストは数）
 --
 -- - 保持している間は、読ませる時間（Config.luau の Hikei 節の NoticeTime）を減らさない（yomuNokoriOf は見せていた間だけ引く）
--- - 件数・会話の枠・入力の配置が変わって安全な置き場所ができたら出す（dasu）。保持した秒は 1 件ごとに足していき、
---   Config.luau の TouchControls 節の HikeiNoticeHojiMax 秒に達したら捨てる（kigenOf → suteru の Kigen）。無期限に後回しにしない
--- - 並びの上限を超えて新しい知らせに押し出されたら捨てる（Afure）。決着・イベントシーン・帰還で戦闘の出撃メンバーの間から
---   外れたら、保持している知らせをぜんぶ捨てる（kecchaku の Kecchaku。古い知らせを持ち越さない）
+-- - 件数・会話の枠・入力の配置が変わって安全な置き場所ができたら出す（dasu）。保持した秒は 1 件ごとに足していく
+-- - 決着・イベントシーン・帰還で戦闘の出撃メンバーの間から外れたら、保持している知らせをぜんぶ捨てる（kecchaku の Kecchaku。
+--   古い知らせを持ち越さない）
+--
+-- 種類別の決まり（#144 の PM判断 2026-11-14 の 2・5。SHURUI・YUSEN）
+-- - 重要な知らせ（操作の結果に関わる。失敗 Shippai・打ち消し Uchikeshi・期限切れ Kigengire）は、保持の秒で捨てない。
+--   Config.luau の TouchControls 節の HikeiNoticeHojiMax 秒は「未解決を検出する目安」で、超えた保持を未解決（Mikaiketsu の
+--   Jikan）に 1 回だけ数えて保持を続ける（mikaiketsuOf → mikaiketsuNi）
+-- - 緊急性の低い知らせ（発動 Hatsudo）は、今までどおり HikeiNoticeHojiMax 秒で捨てる（kigenOf → suteru の Kigen）
+-- - 保持（未表示）の容量は、見えている知らせの上限とは別に Config.luau の TouchControls 節の HikeiNoticeHoryuMax 件
+--   （無限のキューにしない）。超えたら 1 件を落とす（afureOf → suteru の Yoryo）。落とす順は、低い知らせが先、同じなら
+--   YUSEN の後ろの種類が先、同じ種類なら古い知らせが先。重要な知らせを落としたら未解決（Mikaiketsu の Yoryo）に数える
+--   （黙って捨てない）
+-- - 同じ操作・同じ結果の重複（種類・秘計・発動者・軍・失敗の理由がぜんぶ同じ。kagiOf）は、保持している知らせへまとめる
+--   （matomeOf → matomeru。保持を増やさず、待った秒は最初の 1 件から数える）。1 つでも違えば別の知らせ
+-- - 表示枠が空いたときに出す順（tsugiOf）は、YUSEN の前の種類が先、同じ種類なら古い知らせが先
 -- - 次の判断の材料に、いちばん長い保持（秒・知らせの種類・元の幅で要る幅と高さ）と、出した数・理由ごとの捨てた数を残す
 --   （kirokuOf。HikeiNoticeController が List の Attribute の SaigoHoji に書く）
 local HikeiNoticeHoji = {}
@@ -21,6 +33,25 @@ export type Ken = {
 	-- 今までに保持した秒（今の保持は入れない）と、今の保持を始めた時刻（保持していなければ nil）
 	goukei: number,
 	kara: number?,
+	-- 集約の鍵（kagiOf。省くとまとめない）と、この知らせにまとめた重複の数
+	kagi: string?,
+	kasane: number,
+	-- 保持が目安の秒を超えて、未解決（Jikan）に数えたか
+	mikaiketsu: boolean,
+}
+
+-- 知らせの種類ごとの決まり。juyo は重要か（操作の結果に関わる。保持の秒で捨てない）
+export type Shurui = {
+	juyo: boolean,
+}
+
+-- 集約の鍵に使う知らせの中身（HikeiNotice.Notice と同じ欄）
+export type Nakami = {
+	kind: string,
+	hikei: string?,
+	userName: string,
+	gun: string,
+	reason: string?,
 }
 
 export type Jotai = {
@@ -35,13 +66,57 @@ export type Jotai = {
 	-- 保持から出した数と、理由ごとの捨てた数
 	deta: number,
 	suteta: { [string]: number },
+	-- 理由ごとの未解決の数（今までの合計。Jikan は保持が目安の秒を超えた、Yoryo は容量を超えて落とした重要な知らせ）と、
+	-- まとめた重複の数
+	mikaiketsu: { [string]: number },
+	matome: number,
 }
 
--- 捨てた理由（記録に書く順）
+-- 捨てた理由（記録に書く順）。Yoryo（保持の容量を超えた）は記録の末尾に別の欄で書く
 HikeiNoticeHoji.RIYU = { "Kigen", "Afure", "Kecchaku" }
+-- 未解決の理由（記録に書く順）
+HikeiNoticeHoji.MIKAIKETSU = { "Jikan", "Yoryo" }
+
+-- 知らせの種類（HikeiNotice の kind）ごとの決まり
+HikeiNoticeHoji.SHURUI = {
+	Shippai = { juyo = true },
+	Uchikeshi = { juyo = true },
+	Kigengire = { juyo = true },
+	Hatsudo = { juyo = false },
+} :: { [string]: Shurui }
+-- 種類の優先順（前ほど先に出し、後ろほど先に落とす）。失敗は本人の今の操作の結果、打ち消し・期限切れは 1 回しか来ない
+-- 効果の変化、発動は成功の知らせ
+HikeiNoticeHoji.YUSEN = { "Shippai", "Uchikeshi", "Kigengire", "Hatsudo" }
 
 function HikeiNoticeHoji.new(): Jotai
-	return { ken = {}, saigo = "", saigoKen = nil, saigoJikan = 0, saicho = 0, saichoKen = nil, deta = 0, suteta = {} }
+	return {
+		ken = {},
+		saigo = "",
+		saigoKen = nil,
+		saigoJikan = 0,
+		saicho = 0,
+		saichoKen = nil,
+		deta = 0,
+		suteta = {},
+		mikaiketsu = {},
+		matome = 0,
+	}
+end
+
+-- 重要な知らせか（表に無い種類は、落とさない側の重要として扱う）
+function HikeiNoticeHoji.juyoOf(shurui: string): boolean
+	local kimari = HikeiNoticeHoji.SHURUI[shurui]
+	return kimari == nil or kimari.juyo
+end
+
+-- 種類の優先順の番号（小さいほど先に出し、大きいほど先に落とす。表に無い種類は 0）
+function HikeiNoticeHoji.yusenOf(shurui: string): number
+	return table.find(HikeiNoticeHoji.YUSEN, shurui) or 0
+end
+
+-- 集約の鍵。種類・秘計・発動者の軍・失敗の理由・発動者の名前がぜんぶ同じ知らせだけが同じ鍵になる
+function HikeiNoticeHoji.kagiOf(n: Nakami): string
+	return table.concat({ n.kind, n.hikei or "", n.gun, n.reason or "", n.userName }, "|")
 end
 
 -- 知らせ id の今までに保持した秒（保持したことが無ければ 0）
@@ -70,7 +145,7 @@ function HikeiNoticeHoji.kazuOf(j: Jotai): number
 	return kazu
 end
 
--- 知らせ id の保持を始める（もう保持していれば、理由と要る大きさだけ書き換える）
+-- 知らせ id の保持を始める（もう保持していれば、理由と要る大きさだけ書き換える）。kagi は集約の鍵（最初の 1 回だけ覚える）
 function HikeiNoticeHoji.hajimeru(
 	j: Jotai,
 	id: number,
@@ -78,11 +153,22 @@ function HikeiNoticeHoji.hajimeru(
 	iruHaba: number,
 	iruTakasa: number,
 	riyu: string,
-	now: number
+	now: number,
+	kagi: string?
 )
 	local ken = j.ken[id]
 	if not ken then
-		ken = { shurui = shurui, iruHaba = iruHaba, iruTakasa = iruTakasa, riyu = riyu, goukei = 0, kara = nil }
+		ken = {
+			shurui = shurui,
+			iruHaba = iruHaba,
+			iruTakasa = iruTakasa,
+			riyu = riyu,
+			goukei = 0,
+			kara = nil,
+			kagi = kagi,
+			kasane = 0,
+			mikaiketsu = false,
+		}
 		j.ken[id] = ken
 	end
 	ken.iruHaba, ken.iruTakasa, ken.riyu = iruHaba, iruTakasa, riyu
@@ -128,6 +214,10 @@ function HikeiNoticeHoji.suteru(j: Jotai, id: number, riyu: string, now: number)
 	end
 	local jikan = owaru(j, ken, now)
 	j.suteta[riyu] = (j.suteta[riyu] or 0) + 1
+	-- 容量を超えて重要な知らせを失ったら、未解決に数える（黙って捨てない）
+	if riyu == "Yoryo" and HikeiNoticeHoji.juyoOf(ken.shurui) then
+		j.mikaiketsu.Yoryo = (j.mikaiketsu.Yoryo or 0) + 1
+	end
 	j.saigo, j.saigoKen, j.saigoJikan = `Suteta:{riyu}`, ken, jikan
 	return true
 end
@@ -140,16 +230,150 @@ function HikeiNoticeHoji.nokoriOf(j: Jotai, id: number, now: number, max: number
 	return math.max(max - HikeiNoticeHoji.jikanOf(j, id, now), 0)
 end
 
--- 保持の上限 max 秒に達した知らせ（id の小さい順）
+-- 保持の上限 max 秒に達した、緊急性の低い知らせ（id の小さい順。捨てる）。重要な知らせは入れない（mikaiketsuOf）
 function HikeiNoticeHoji.kigenOf(j: Jotai, now: number, max: number): { number }
 	local ids: { number } = {}
 	for id, ken in j.ken do
-		if ken.kara and HikeiNoticeHoji.jikanOf(j, id, now) >= max - 1e-6 then
+		if
+			ken.kara
+			and not HikeiNoticeHoji.juyoOf(ken.shurui)
+			and HikeiNoticeHoji.jikanOf(j, id, now) >= max - 1e-6
+		then
 			table.insert(ids, id)
 		end
 	end
 	table.sort(ids)
 	return ids
+end
+
+-- 保持が目安の max 秒に達した重要な知らせのうち、まだ未解決に数えていないもの（id の小さい順。捨てない）
+function HikeiNoticeHoji.mikaiketsuOf(j: Jotai, now: number, max: number): { number }
+	local ids: { number } = {}
+	for id, ken in j.ken do
+		if
+			ken.kara
+			and not ken.mikaiketsu
+			and HikeiNoticeHoji.juyoOf(ken.shurui)
+			and HikeiNoticeHoji.jikanOf(j, id, now) >= max - 1e-6
+		then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	return ids
+end
+
+-- 知らせ id を未解決（Jikan）に数える（1 件につき 1 回だけ）。数えたか
+function HikeiNoticeHoji.mikaiketsuNi(j: Jotai, id: number, now: number): boolean
+	local ken = j.ken[id]
+	if not ken or not ken.kara or ken.mikaiketsu then
+		return false
+	end
+	ken.mikaiketsu = true
+	j.mikaiketsu.Jikan = (j.mikaiketsu.Jikan or 0) + 1
+	j.saigo, j.saigoKen, j.saigoJikan = "Mikaiketsu:Jikan", ken, HikeiNoticeHoji.jikanOf(j, id, now)
+	return true
+end
+
+-- 知らせ id を未解決（Jikan）に数えたか
+function HikeiNoticeHoji.mikaiketsuChu(j: Jotai, id: number): boolean
+	local ken = j.ken[id]
+	return ken ~= nil and ken.mikaiketsu
+end
+
+-- 未解決に数えたまま、今も保持している知らせの数
+function HikeiNoticeHoji.mikaiketsuKazuOf(j: Jotai): number
+	local kazu = 0
+	for _, ken in j.ken do
+		if ken.kara and ken.mikaiketsu then
+			kazu += 1
+		end
+	end
+	return kazu
+end
+
+-- 同じ鍵（kagiOf）の保持している知らせ（いちばん古い id。無ければ nil）
+function HikeiNoticeHoji.matomeOf(j: Jotai, kagi: string): number?
+	local mitsuketa: number? = nil
+	for id, ken in j.ken do
+		if ken.kara and ken.kagi == kagi and (mitsuketa == nil or id < mitsuketa) then
+			mitsuketa = id
+		end
+	end
+	return mitsuketa
+end
+
+-- 同じ操作・同じ結果の重複を、保持している知らせ id へまとめる（保持を増やさない）。まとめたか
+function HikeiNoticeHoji.matomeru(j: Jotai, id: number, now: number): boolean
+	local ken = j.ken[id]
+	if not ken or not ken.kara then
+		return false
+	end
+	ken.kasane += 1
+	j.matome += 1
+	j.saigo, j.saigoKen, j.saigoJikan = "Matome", ken, HikeiNoticeHoji.jikanOf(j, id, now)
+	return true
+end
+
+-- 知らせ id にまとめた重複の数
+function HikeiNoticeHoji.kasaneOf(j: Jotai, id: number): number
+	local ken = j.ken[id]
+	return if ken then ken.kasane else 0
+end
+
+-- 保持している知らせを、落とす順に並べる（低い知らせが先、同じなら優先順の後ろの種類が先、同じ種類なら古い id が先）
+local function otosuJun(j: Jotai): { number }
+	local ids: { number } = {}
+	for id, ken in j.ken do
+		if ken.kara then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids, function(a: number, b: number): boolean
+		local ka, kb = j.ken[a], j.ken[b]
+		local ja, jb = HikeiNoticeHoji.juyoOf(ka.shurui), HikeiNoticeHoji.juyoOf(kb.shurui)
+		if ja ~= jb then
+			return not ja
+		end
+		local ya, yb = HikeiNoticeHoji.yusenOf(ka.shurui), HikeiNoticeHoji.yusenOf(kb.shurui)
+		if ya ~= yb then
+			return ya > yb
+		end
+		return a < b
+	end)
+	return ids
+end
+
+-- 保持（未表示）が容量 max 件を超えているとき、落とす知らせ（1 件。超えていなければ nil）。呼ぶ側が suteru の Yoryo で捨て、
+-- 超えている間くり返す
+function HikeiNoticeHoji.afureOf(j: Jotai, max: number): number?
+	local ids = otosuJun(j)
+	if #ids <= max then
+		return nil
+	end
+	return ids[1]
+end
+
+-- 表示枠が kazu 件空いたときに、保持から出してみる知らせ（優先順の前の種類が先、同じ種類なら古い id が先。kazu 件まで）
+function HikeiNoticeHoji.tsugiOf(j: Jotai, kazu: number): { number }
+	local ids: { number } = {}
+	for id, ken in j.ken do
+		if ken.kara then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids, function(a: number, b: number): boolean
+		local ya, yb = HikeiNoticeHoji.yusenOf(j.ken[a].shurui), HikeiNoticeHoji.yusenOf(j.ken[b].shurui)
+		if ya ~= yb then
+			return ya < yb
+		end
+		return a < b
+	end)
+	local tsugi: { number } = {}
+	for i = 1, math.min(math.max(kazu, 0), #ids) do
+		tsugi[i] = ids[i]
+	end
+	return tsugi
 end
 
 -- 決着・イベントシーン・帰還。保持している知らせをぜんぶ捨てる。捨てた知らせ（id の小さい順）を返す
@@ -182,8 +406,9 @@ end
 
 -- 記録（List の Attribute の SaigoHoji）。出来事が無ければ ""
 -- 「最後の出来事 種類:要る幅x高さ t=保持した秒 riyu=絞れない理由/上に置けない理由 | ima=今保持している数 saicho=いちばん長い保持の秒
--- 種類:要る幅x高さ deta=出した数 suteta=Kigen:数,Afure:数,Kecchaku:数」（大きさは実際のピクセル。saicho は終わった保持と今の
--- 保持のうち長いほう）
+-- 種類:要る幅x高さ deta=出した数 suteta=Kigen:数,Afure:数,Kecchaku:数 yoryo=容量で落とした数 mikaiketsu=Jikan:数,Yoryo:数
+-- mi=未解決のまま今保持している数 matome=まとめた重複の数」（大きさは実際のピクセル。saicho は終わった保持と今の保持のうち
+-- 長いほう。最後の出来事は Hoji・Deta・Suteta:理由・Mikaiketsu:Jikan・Matome。yoryo から後ろは 2026-11-14 に末尾へ足した）
 function HikeiNoticeHoji.kirokuOf(j: Jotai, now: number): string
 	if j.saigo == "" then
 		return ""
@@ -206,11 +431,15 @@ function HikeiNoticeHoji.kirokuOf(j: Jotai, now: number): string
 	end
 	local saigoKen = j.saigoKen
 	local jikan = j.saigoJikan
-	if j.saigo == "Hoji" and saigoKen and saigoKen.kara then
+	if (j.saigo == "Hoji" or j.saigo == "Mikaiketsu:Jikan" or j.saigo == "Matome") and saigoKen and saigoKen.kara then
 		jikan = saigoKen.goukei + math.max(now - saigoKen.kara, 0)
 	end
+	local mikaiketsu: { string } = {}
+	for _, riyu in HikeiNoticeHoji.MIKAIKETSU do
+		table.insert(mikaiketsu, `{riyu}:{j.mikaiketsu[riyu] or 0}`)
+	end
 	return string.format(
-		"%s %s t=%.1f riyu=%s | ima=%d saicho=%.1f %s deta=%d suteta=%s",
+		"%s %s t=%.1f riyu=%s | ima=%d saicho=%.1f %s deta=%d suteta=%s yoryo=%d mikaiketsu=%s mi=%d matome=%d",
 		j.saigo,
 		kenOf(saigoKen),
 		jikan,
@@ -219,8 +448,62 @@ function HikeiNoticeHoji.kirokuOf(j: Jotai, now: number): string
 		saicho,
 		kenOf(saichoKen),
 		j.deta,
-		table.concat(suteta, ",")
+		table.concat(suteta, ","),
+		j.suteta.Yoryo or 0,
+		table.concat(mikaiketsu, ","),
+		HikeiNoticeHoji.mikaiketsuKazuOf(j),
+		j.matome
 	)
+end
+
+-- 知らせ 1 件の記録（List の Attribute の SaigoMieta・ShiraseKiroku）
+export type Shirase = {
+	id: number,
+	shurui: string,
+	-- 置き場所（Moto・Ue・Shiboru。1 回も見せていなければ "-"）
+	basho: string,
+	-- 受け取ってから初めて見えるまでの秒（1 回も見せていなければ、受け取ってから終わるまでの秒）
+	machi: number,
+	-- 見えていた秒（隠していた間は入れない。まだ終わっていなければ nil）
+	yomi: number?,
+	-- 終わり方（Kieta は読ませる時間が終わった、Oshidashi は新しい知らせと入れ替わった、Suteta:理由 は見せずに捨てた。
+	-- まだ終わっていなければ nil）
+	owari: string?,
+	-- 未解決に数えた理由（Jikan・Yoryo を + でつなぐ。無ければ ""）
+	mikaiketsu: string,
+	-- まとめた重複の数
+	kasane: number,
+	-- その時（見せた時・終わった時）に戦闘の出撃メンバーの間だったか（まだ有効な知らせか）
+	yuko: boolean,
+}
+
+-- 「id:種類 basho=置き場所 machi=見えるまでの秒 [yomi=見えていた秒 owari=終わり方] mk=未解決の理由（無ければ -）
+-- matome=まとめた数 yuko=1|0」
+function HikeiNoticeHoji.shiraseOf(k: Shirase): string
+	local owari = ""
+	if k.owari then
+		owari = string.format(" yomi=%.2f owari=%s", k.yomi or 0, k.owari)
+	end
+	return string.format(
+		"%d:%s basho=%s machi=%.2f%s mk=%s matome=%d yuko=%d",
+		k.id,
+		k.shurui,
+		k.basho,
+		k.machi,
+		owari,
+		if k.mikaiketsu == "" then "-" else k.mikaiketsu,
+		k.kasane,
+		if k.yuko then 1 else 0
+	)
+end
+
+-- 知らせの記録を新しい順に max 件まで残して " | " でつなぐ（kiroku を書き換える）
+function HikeiNoticeHoji.shiraseTasu(kiroku: { string }, shirase: string, max: number): string
+	table.insert(kiroku, 1, shirase)
+	while #kiroku > math.max(max, 1) do
+		table.remove(kiroku)
+	end
+	return table.concat(kiroku, " | ")
 end
 
 return HikeiNoticeHoji
