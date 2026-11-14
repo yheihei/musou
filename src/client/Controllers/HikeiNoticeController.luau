@@ -42,7 +42,9 @@
 --   （並びの単位） 見出しの行数/添える文の行数 いちばん近い操作ボタン:間 | 実描画の幅x高さ 見出しと添える文の TextBounds の
 --   高さ TextFits いちばん近い操作ボタン:間」。会話の枠や知らせが消えても、次の結果まで残す）
 --   絞るのは、見出し（秘計の名前）が 1 行で入る幅を残せるときだけ（残らなければ「Hairanai Midashi」）。添える文は文の区切り
---   （HikeiNotice.detailKugiriOf）で折り返す（#144 の PM判断 2026-11-14 の a）
+--   （HikeiNotice.detailKugiriOf）で折り返す（#144 の PM判断 2026-11-14 の a）。絞って出した次のコマに、実描画で見出しか
+--   添える文が入りきっていなければ（TextFits が false。見積もりと実描画は 1〜2 行ずれることがある）、その幅で絞るのをやめて
+--   元の幅へ戻し、絞っても入らない知らせと同じに扱う（「Hairanai Jitsu」。字を切らない）
 -- - 絞っても入らない知らせ（Hairanai）は、並びに 1 件だけのとき、次の置き場所「上部の戦況の帯の下・会話の枠の上」（SenkyoShita。
 --   #144 の PM判断 2026-11-14 09:00。HikeiNoticeOrikaeshi.senkyoShitaOf）を確かめ、戦況・会話・ミニマップ・詳細・固定札・
 --   操作ボタン・移動スティックを出す範囲のどれにも掛からず、画面（安全な範囲）の中に元の文字の大きさで全文が入るときだけそこへ
@@ -219,8 +221,8 @@ local mokuhyoKaisu = 0
 local MOKUHYO_COLOR = Color3.fromRGB(255, 226, 120)
 
 -- 秘計の知らせ（発動・打ち消し・期限切れ・失敗）の見出しと添える文。操作ボタンに掛かる画面で、幅を絞って折り返す枠
--- bun は添える文（折り返す前）、kugiri はその区切り
-type OrikaeshiWaku = { title: TextLabel, detail: TextLabel, bun: string, kugiri: { string }? }
+-- bun は添える文（折り返す前）、kugiri はその区切り。jitsuHaba は、絞って出したら実描画で全文が入らなかった幅（並びの単位）
+type OrikaeshiWaku = { title: TextLabel, detail: TextLabel, bun: string, kugiri: { string }?, jitsuHaba: number? }
 local orikaeshiOf: { [Frame]: OrikaeshiWaku } = {}
 -- 次の置き場所（戦況の帯の下・会話の枠の上。確認用の経路では体力の枠の上・左端）へ移した知らせを入れる枠と、その倍率
 local betsu: Frame
@@ -255,12 +257,14 @@ local function setOrikaeshi(value: string?)
 	end
 end
 
--- 絞った知らせの実描画の値（次のコマの大きさ・TextBounds・操作ボタンとの間）を、結果の後ろに足して書く
+-- 絞った知らせの実描画の値（次のコマの大きさ・TextBounds・操作ボタンとの間）を、結果の後ろに足して書く。
+-- 実描画で見出しか添える文が入りきらなければ（見積もりと実描画の行数のずれ）、hairanai を呼ぶ
 local function kirokuJitsu(
 	mitsumori: string,
 	panel: Frame,
 	labels: OrikaeshiWaku,
-	botan: { HikeiNoticeOrikaeshi.Buhin }
+	botan: { HikeiNoticeOrikaeshi.Buhin },
+	hairanai: () -> ()
 )
 	orikaeshiToken += 1
 	local token = orikaeshiToken
@@ -302,6 +306,9 @@ local function kirokuJitsu(
 				nokori
 			)
 		)
+		if not labels.title.TextFits or not labels.detail.TextFits then
+			hairanai()
+		end
 	end)
 end
 
@@ -501,11 +508,18 @@ local function applyOrikaeshi(dashita: boolean?)
 				})
 				else nil
 			local shiboru = kekka ~= nil and kekka.shiboru
+			-- 絞って出したら実描画で全文が入らなかった幅は、もう使わない（見積もりと実描画の行数のずれ。字を切らない）。
+			-- 絞っても入らない知らせと同じに扱い、理由は Jitsu
+			local jitsu = kekka ~= nil and shiboru and labels.jitsuHaba == kekka.haba
+			if jitsu then
+				shiboru = false
+			end
+			local riyu = if jitsu then "Jitsu" elseif kekka then kekka.riyu or "" else ""
 			if
 				kekka
 				and placement
 				and kekka.kakaru
-				and not kekka.hairu
+				and (jitsu or not kekka.hairu)
 				and #narabi == 1
 				and applyOkiba(panel, labels, placement, scale, width, botan, hoka, position.X)
 			then
@@ -513,7 +527,7 @@ local function applyOrikaeshi(dashita: boolean?)
 				if not kaita then
 					kaita = true
 					orikaeshiToken += 1
-					setOrikaeshi(`Hairanai {kekka.riyu or ""}`)
+					setOrikaeshi(`Hairanai {riyu}`)
 				end
 				continue
 			end
@@ -541,6 +555,7 @@ local function applyOrikaeshi(dashita: boolean?)
 				kaita = true
 				if kekka and shiboru then
 					local moto = if #kekka.moto > 0 then " moto=" .. table.concat(kekka.moto, ",") else ""
+					local shibottaHaba = kekka.haba
 					kirokuJitsu(
 						string.format(
 							"Shiboru %dx%d %d/%d %s:%.1f%s",
@@ -554,11 +569,15 @@ local function applyOrikaeshi(dashita: boolean?)
 						),
 						panel,
 						labels,
-						botan
+						botan,
+						function()
+							labels.jitsuHaba = shibottaHaba
+							applyOrikaeshi()
+						end
 					)
 				elseif kekka and kekka.kakaru then
 					orikaeshiToken += 1
-					setOrikaeshi(`Hairanai {kekka.riyu or ""}`)
+					setOrikaeshi(`Hairanai {riyu}`)
 				elseif dashita then
 					orikaeshiToken += 1
 					setOrikaeshi("Nashi")
