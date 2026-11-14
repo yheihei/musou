@@ -377,6 +377,10 @@ end
 local utsushiOya: Frame
 local utsushiOf: { [Frame]: Frame } = {}
 local utsushiKaisu = 0
+-- 見えている知らせの、最後に実際に見えていたコマの範囲（毎コマ控える。写しの位置と大きさに使う）と、配置・倍率を切り替えて
+-- いる途中か（その間の計測には写しを出さない）
+local mietaHani: { [Frame]: TouchLayout.Rect } = {}
+local utsushiTomeru = false
 local function utsushiKazuOf(): number
 	local kazu = 0
 	for _ in utsushiOf do
@@ -600,13 +604,30 @@ local function utsushiOku(panel: Frame)
 	if utsushiOf[panel] or not panel.Visible or not panel.Parent then
 		return
 	end
-	if kaiwaAidaOf(panel) < 0 then
+	-- 配置・倍率が切り替わった直後は出さない（古い姿を新しい配置に置かない）。見えていたコマの控えが無いときも出さない
+	local moto = mietaHani[panel]
+	if utsushiTomeru or not moto then
+		kaku("UtsushiHaichiNashiKaisu", ((list:GetAttribute("UtsushiHaichiNashiKaisu") :: number?) or 0) + 1)
+		return
+	end
+	-- 位置と大きさは、最後に実際に見えていたコマの本物の範囲（並びへ新しい知らせが入って動いた後の座標は使わない）
+	local kaiwaAida = math.huge
+	for _, r in kaiwaJitsuOf() do
+		kaiwaAida = math.min(
+			kaiwaAida,
+			math.max(
+				math.max(r.x - (moto.x + moto.width), moto.x - (r.x + r.width)),
+				math.max(r.y - (moto.y + moto.height), moto.y - (r.y + r.height))
+			)
+		)
+	end
+	if kaiwaAida < 0 then
 		kaku("UtsushiNashiKaisu", ((list:GetAttribute("UtsushiNashiKaisu") :: number?) or 0) + 1)
 		return
 	end
-	local position, size = panel.AbsolutePosition, panel.AbsoluteSize
+	local position = Vector2.new(moto.x, moto.y)
 	local haba = panel.Size.X.Offset
-	local scale = if haba > 0 and size.X > 0 then size.X / haba else 1
+	local scale = if haba > 0 and moto.width > 0 then moto.width / haba else 1
 	local genten = utsushiOya.AbsolutePosition
 	local waku = Ui.create("Frame", {
 		Name = "Utsushi",
@@ -630,6 +651,20 @@ local function utsushiOku(panel: Frame)
 	utsushiOf[panel] = waku
 	utsushiKaisu += 1
 	kaku("UtsushiKaisu", utsushiKaisu)
+	kaku(
+		"SaigoUtsushi",
+		string.format(
+			"%d,%d %.1fx%.1f moto=%.1f,%.1f %.1fx%.1f",
+			waku.Position.X.Offset + genten.X,
+			waku.Position.Y.Offset + genten.Y,
+			panel.Size.X.Offset * scale,
+			panel.Size.Y.Offset * scale,
+			moto.x,
+			moto.y,
+			moto.width,
+			moto.height
+		)
+	)
 	kaku("UtsushiKazu", utsushiKazuOf())
 end
 
@@ -1504,6 +1539,7 @@ remove = function(panel: Frame)
 	orikaeshiOf[panel] = nil
 	seiatsuOf[panel] = nil
 	mokuhyoOf[panel] = nil
+	mietaHani[panel] = nil
 	utsushiKesu(panel)
 	panel:Destroy()
 	refreshGekiha()
@@ -1571,6 +1607,9 @@ local function applyLayout()
 	local width = noticeWidth()
 	list.Size = UDim2.fromOffset(width, (HEIGHT + GAP) * MAX_NOTICES)
 	kaiwaOsu, kaiwaTashi = false, 0
+	-- 配置・倍率が変わった。この中の計測には写しを出さず、古い配置で控えた範囲も忘れる
+	utsushiTomeru = true
+	table.clear(mietaHani)
 	for _, panel in shown do
 		local labels = orikaeshiOf[panel]
 		if labels then
@@ -1587,6 +1626,7 @@ local function applyLayout()
 	gekiha.panel.Size = UDim2.fromOffset(width, HEIGHT)
 	afureWoKesu()
 	refreshGekiha()
+	utsushiTomeru = false
 end
 
 fadeOut = function(panel: Frame)
@@ -2414,6 +2454,16 @@ function HikeiNoticeController.start()
 	Ui.onTouchLayoutChanged(applyLayout)
 	applyLayout()
 	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNotice.KOHO_ATTRIBUTE):Connect(applyLayout)
+	-- 見えている知らせの範囲を毎コマ控える（描画の後。次のコマに並びが動いても、写しは見えていたコマの位置に出せる）
+	RunService.Heartbeat:Connect(function()
+		for _, panel in shown do
+			local labels = orikaeshiOf[panel]
+			if panel.Visible and not yuzuriOf[panel] and not (labels and not labels.mieru) then
+				local p, z = panel.AbsolutePosition, panel.AbsoluteSize
+				mietaHani[panel] = { x = p.X, y = p.Y, width = z.X, height = z.Y }
+			end
+		end
+	end)
 	Ui.onKaiwaWakuChanged(function()
 		-- 会話の枠が変わったら、実描画の結果（会話の枠との間の直し・入らなかった置き場所）を忘れて決め直す
 		kaiwaOsu, kaiwaTashi = false, 0
