@@ -1493,6 +1493,10 @@ test(
 								end
 								if h.basho ~= "Hoji" then
 									local hani = { x = h.x, y = h.y, width = h.haba * s, height = h.takasa * s }
+									-- 元の場所のままの知らせは、今までの決まりどおり操作ボタンに掛からなければよい（Gap は絞ったとき・上へ
+									-- 置いたときにあける）。寄せなかった知らせ（1 件ぶんの範囲が会話の枠より上）と会話の枠の間は、会話の枠の
+									-- 置き方（左上の部品の Aida 下）で決まり、Aida より 0.5px 未満しか狭まらない（長い文 1 件で 2625 組が
+									-- 実 7.57〜8.0px。寄せると 783 組が保持・734 組が絞りになるので寄せない）
 									local moto = h.basho == "Moto"
 									for _, each in b.botan do
 										if
@@ -1510,7 +1514,9 @@ test(
 										and TouchLayout.overlaps(
 											hani,
 											b.kaiwa,
-											if moto and r.oshi == 0 then 0 else Config.KaiwaWaku.Aida - 1e-6
+											if moto and r.oshi == 0
+												then Config.KaiwaWaku.Aida - 0.5
+												else Config.KaiwaWaku.Aida - 1e-6
 										)
 									then
 										table.insert(failures, `{label}: {h.basho} が会話の枠に近い`)

@@ -415,13 +415,14 @@ local haichi: (dashita: Frame?) -> ()
 
 -- 折り返した知らせ（上の置き場所・絞り）を、透明のまま置いた次のコマに実描画で確かめる。見出しと添える文が入りきり、絞りは
 -- 添える文の実際の行数が上限までなら見せる。入りきらなければ（見積もりと実描画は 1〜2 行ずれることがある）見せずに、上の
--- 置き場所は 1 行ぶん高くして、絞りはその幅をやめて、置き場所を決め直す（切れた姿を先に見せない）。ichiban は並びのいちばん上の
+-- 置き場所は 1 行ぶん高くして、絞りはその幅をやめて、置き場所を決め直す（切れた姿を先に見せない）。scale は並びの倍率、ichiban は並びのいちばん上の
 -- 秘計の知らせか（確認用の Attribute に実描画の値を足す）
 local function hakaru(
 	panel: Frame,
 	labels: HikeiWaku,
 	h: HikeiNoticeOrikaeshi.Haichi,
 	botan: { HikeiNoticeOrikaeshi.Buhin },
+	scale: number,
 	ichiban: boolean,
 	orikaeshi: string,
 	okiba: string,
@@ -436,7 +437,8 @@ local function hakaru(
 		end
 		local position, size = panel.AbsolutePosition, panel.AbsoluteSize
 		local fits = labels.title.TextFits and labels.detail.TextFits
-		local ichi = detailTakasaOf(labels.bun, math.huge)
+		-- 添える文の実際の行数。TextBounds は並びの倍率を掛けた後の実際のピクセル（倍率 6/7 の 1 行は 12.0）
+		local ichi = detailTakasaOf(labels.bun, math.huge) * scale
 		local gyo = if ichi > 0 then math.round(labels.detail.TextBounds.Y / ichi) else 0
 		local ok = fits
 		labels.hakatta += 1
@@ -640,9 +642,11 @@ local function haichiIkkai(dashita: Frame?): boolean
 		if labels.kagi == kagi then
 			continue
 		end
-		-- 消える途中の知らせは置き直さない（薄くなる途中の姿を動かさず、すぐ消す）
+		-- 消える途中の知らせは置き直さない。元の場所のまま並びの中で動くだけなら、今までどおり薄くなりながら動かす。置き場所が
+		-- 変わるなら（寄せた先で操作ボタンに掛かるなど）、薄くなる途中の姿を動かさずにすぐ消す
 		if labels.kieru then
-			if labels.kagi ~= nil then
+			local mae = labels.kagi
+			if not (h.basho == "Moto" and mae ~= nil and string.sub(mae, 1, 5) == "Moto ") then
 				table.insert(kesu, panel)
 			end
 			labels.kagi = kagi
@@ -775,7 +779,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 		if saki then
 			kaku("SaigoOrikaeshi", orikaeshi)
 		end
-		hakaru(panel, labels, h, botan, saki, orikaeshi, okiba, saigo)
+		hakaru(panel, labels, h, botan, scale, saki, orikaeshi, okiba, saigo)
 	end
 	for _, panel in kesu do
 		if panel.Parent then
@@ -793,23 +797,29 @@ haichi = function(dashita: Frame?)
 		return
 	end
 	haichiChu = true
-	local saki = dashita
-	for _ = 1, 8 do
-		haichiMouIchido = false
-		if haichiIkkai(saki) then
-			local mieru = gekihaMieruOf()
-			if gekiha.panel.Visible ~= mieru then
-				gekiha.panel.Visible = mieru
-				list:SetAttribute("GekihaWakuMieru", mieru)
-				haichiMouIchido = true
+	-- 途中で失敗しても、決めている途中の印を残さない（残ると、次からの知らせが透明のまま出なくなる）
+	local ok, err = pcall(function()
+		local saki = dashita
+		for _ = 1, 8 do
+			haichiMouIchido = false
+			if haichiIkkai(saki) then
+				local mieru = gekihaMieruOf()
+				if gekiha.panel.Visible ~= mieru then
+					gekiha.panel.Visible = mieru
+					list:SetAttribute("GekihaWakuMieru", mieru)
+					haichiMouIchido = true
+				end
+			end
+			saki = nil
+			if not haichiMouIchido then
+				break
 			end
 		end
-		saki = nil
-		if not haichiMouIchido then
-			break
-		end
-	end
+	end)
 	haichiChu = false
+	if not ok then
+		warn("HikeiNoticeController: 知らせの置き場所を決められない", err)
+	end
 end
 
 -- 撃破の札の枠を出すか決め直す
