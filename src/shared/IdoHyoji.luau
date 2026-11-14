@@ -13,7 +13,7 @@
 local Config = require("./Config")
 
 -- 読み込み表示の版。表示の決まりか計測の形を変えたら上げる（送った側と着いた側の版を計測に添える）
-local HAN = 4
+local HAN = 5
 
 export type Shurui = "Shutsugeki" | "Kikan"
 
