@@ -111,8 +111,7 @@ test("鍵: Shiken_<英数字>_<番号> だけ通し、本人の鍵と確認の�
 	for _, key in { "", "Shiken_", "Shiken_a", "Shiken_a_", "Shiken_a_b", "Shiken__1", "shiken_a_1", "XShiken_a_1" } do
 		expect(KoshouKyokai.kagiHantei(key)).toBe("HokaKagi")
 	end
-	-- 頭が Shiken_ なら、試行の名前が Player でも本人の鍵（Player_<UserId>）とは別の鍵。区切りを増やした形は通さない
-	expect(KoshouKyokai.kagiHantei("Shiken_Player_1")).toBe("Ok")
+	-- 区切りを増やした形は通さない
 	expect(KoshouKyokai.kagiHantei("Shiken_a_Player_1")).toBe("HokaKagi")
 	expect(KoshouKyokai.kagiHantei(1)).toBe("HokaKagi")
 
@@ -124,6 +123,28 @@ test("鍵: Shiken_<英数字>_<番号> だけ通し、本人の鍵と確認の�
 	expect(KoshouKyokai.kagi("a", 1.5)).toBe(nil)
 end)
 
+test(
+	"予約語: 試行の名前 Player・Probe は大文字と小文字を問わず断り、含むだけの名前は通す",
+	function()
+		for _, shikou in { "Player", "player", "PLAYER", "pLaYeR", "Probe", "probe", "PROBE", "pRoBe" } do
+			expect(KoshouKyokai.yoyaku(shikou)).toBe(true)
+			expect(KoshouKyokai.kagiHantei(`Shiken_{shikou}_1`)).toBe("YoyakuKagi")
+			expect(KoshouKyokai.hantei("KoshouShikenStudio", `Shiken_{shikou}_12`)).toBe("YoyakuKagi")
+			-- 作る側も鍵を返さない
+			expect(KoshouKyokai.kagi(shikou, 1)).toBe(nil)
+		end
+		-- 許す合成の鍵。予約語は丸ごと一致で見るので、含むだけの名前（Player1・Probe2・aPlayer）は通す
+		for _, shikou in { "a", "Shippai1", "Tsujo", "Kaki2", "Player1", "Probe2", "aPlayer", "Players" } do
+			expect(KoshouKyokai.yoyaku(shikou)).toBe(false)
+			expect(KoshouKyokai.kagiHantei(`Shiken_{shikou}_1`)).toBe("Ok")
+			expect(KoshouKyokai.kagi(shikou, 3)).toBe(`Shiken_{shikou}_3`)
+		end
+		-- 既存のストアでは、予約語の鍵でもストアの理由が先
+		expect(KoshouKyokai.hantei("Progress", "Shiken_Player_1")).toBe("KizonStore")
+		expect(KoshouKyokai.hantei("Hoka", "Shiken_Probe_1")).toBe("HokaStore")
+	end
+)
+
 test("名前と鍵の両方: ストアを先に見て、既存のストアは試験の鍵でも断る", function()
 	expect(KoshouKyokai.hantei("KoshouShikenStudio", "Shiken_a_1")).toBe("Ok")
 	expect(KoshouKyokai.hantei("TokugiStudio", "Shiken_a_1")).toBe("KizonStore")
@@ -131,7 +152,7 @@ test("名前と鍵の両方: ストアを先に見て、既存のストアは試
 	expect(KoshouKyokai.hantei("Hoka", "Shiken_a_1")).toBe("HokaStore")
 	expect(KoshouKyokai.hantei("KoshouShikenStudio", "Player_1")).toBe("PlayerKagi")
 	expect(KoshouKyokai.hantei("KoshouShiken", "Probe")).toBe("ProbeKagi")
-	for _, riyu in { "Ok", "KizonStore", "HokaStore", "PlayerKagi", "ProbeKagi", "HokaKagi" } do
+	for _, riyu in { "Ok", "KizonStore", "HokaStore", "PlayerKagi", "ProbeKagi", "YoyakuKagi", "HokaKagi" } do
 		expect(#KoshouKyokai.riyuBun(riyu :: KoshouKyokai.Riyu) > 0).toBe(true)
 	end
 end)
@@ -171,7 +192,16 @@ test(
 		assert(tsutsumi and kazu, "試験専用の名前は包める")
 		local kotowatta = 0
 		for key, riyu in
-			{ Player_1 = "PlayerKagi", Probe = "ProbeKagi", Shiken_a = "HokaKagi", Hoka = "HokaKagi" } :: { [string]: string }
+			{
+				Player_1 = "PlayerKagi",
+				Probe = "ProbeKagi",
+				Shiken_a = "HokaKagi",
+				Hoka = "HokaKagi",
+				Shiken_Player_1 = "YoyakuKagi",
+				Shiken_player_2 = "YoyakuKagi",
+				Shiken_Probe_1 = "YoyakuKagi",
+				Shiken_PROBE_3 = "YoyakuKagi",
+			} :: { [string]: string }
 		do
 			expect(function()
 				tsutsumi:GetAsync(key)

@@ -442,6 +442,9 @@ test(
 			world.clock.advance(0.2)
 			expect(world.commands.SetHozonKoshou("Mae")).toBe(string.format(HORYU, "Mae"))
 			expect(world.commands.SetHozonKoshou("Ato")).toBe(string.format(HORYU, "Ato"))
+			-- 窓口だけでは保存先を呼ばない（書き込みの試行も成功も 0 のまま。#190 の PM判断 2026-11-15 07:45）
+			expect(world.attempts).toBe(0)
+			expect(world.writes).toBe(0)
 			service.recordClear({ player }, IGA1)
 			world.clock.advance(0.1)
 			expect(world.attempts).toBe(1)
@@ -452,6 +455,9 @@ test(
 			expect(function()
 				world.commands.SetHozonKoshou("Hoka")
 			end).toThrow("off か Mae か Ato で指定する")
+			-- off と誤った値の後も、書き込みはクリアの 1 回から増えない
+			expect(world.attempts).toBe(1)
+			expect(world.writes).toBe(1)
 		end
 	end
 )

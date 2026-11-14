@@ -31,7 +31,7 @@
 | もの | 決め方 |
 | --- | --- |
 | ストアの名前 | `KoshouShiken`。Studio では今の決まりで `KoshouShikenStudio` になる。既存の 6 つの名前のどれとも違う |
-| 鍵 | `Shiken_<試行の名前>_<番号>`。試行の名前は窓口で渡す英数字、番号は入った順。`Player_<UserId>` の形にしない |
+| 鍵 | `Shiken_<試行の名前>_<番号>`。試行の名前は窓口で渡す英数字、番号は入った順。`Player_<UserId>` の形にしない。試行の名前 `Player`・`Probe` は大文字と小文字を問わず予約語で使えない（`Shiken_Player_1`・`Shiken_probe_1` は断る。既存の鍵に似た名前を作らないための補助で、隔離の根拠はストアの名前の一致と実経路へつないでいないこと） |
 | データ | 合成。記録の形と当て方は特技の記録（`Tokugi` の `new`・`normalize`・`apply`）を借り、中身は窓口で足す巻物の数だけ。一度だけ当てる履歴（`HozonRireki`）の道を通る。本番と Studio の記録は複製しない |
 
 ### 要る縫い目
@@ -81,7 +81,7 @@
 
 | 見たこと | 検査（`src/shared/KoshouKyokai.spec.luau`） |
 | --- | --- |
-| 専用のほかは理由つきで断る | ストアの名前は `KoshouShiken`・`KoshouShikenStudio` と丸ごと一致するものだけ通す。既存の 6 つは `KizonStore`、ほかの名前は `HokaStore`。鍵は `Shiken_<英数字>_<番号>` だけ通し、`Player_…` は `PlayerKagi`、`Probe` は `ProbeKagi`、ほかは `HokaKagi` |
+| 専用のほかは理由つきで断る | ストアの名前は `KoshouShiken`・`KoshouShikenStudio` と丸ごと一致するものだけ通す。既存の 6 つは `KizonStore`、ほかの名前は `HokaStore`。鍵は `Shiken_<英数字>_<番号>` だけ通し、`Player_…` は `PlayerKagi`、`Probe` は `ProbeKagi`、形は合うが試行の名前が `Player`・`Probe`（大文字と小文字を問わない、丸ごと一致）のものは `YoyakuKagi`、ほかは `HokaKagi`。`Player1`・`Probe2` のように含むだけの名前は通す |
 | 断るときに下の保存先を呼ばない | 専用でない名前は包まない（nil と理由）。専用でない鍵の読み・書き・削除は、台本を見る前にエラーで断る。どちらも下の保存先の呼び出しが 0 で、台本の回数も減らない |
 | 通常の経路へ故障が漏れない | 本物の `PlayerStore`（特技の記録）を作り物の通常の保存先で動かし、同じテストの中で、別の作り物の保存先を包んだ試験の包みに故障を掛け続ける。通常の保存は 2 回とも 1 度で書け、未保存にならず、警告も出ない |
 | 既存のストアの呼び出しが増えない | 故障を掛けない実行を基準にして、通常の保存先に渡った名前・鍵ごとの回数・読みの数・書きの数・確認の読みの数・値が同じことを比べる |
@@ -201,7 +201,7 @@ PM判断（2026-11-14 21:59）で、隔離の設計と本人の承認が整う�
 
 今どこまで済んでいるか。
 
-- (a) `src/shared/PlayerStoreKoshouJun.spec.luau` 9 件（4 つの順が 8 件、保存先の名前と鍵が 1 件）。境界は `KoshouKyokai.spec.luau` 9 件（2 節の「境界の検査」）。前からあるのは `PlayerStoreYominaoshi.spec.luau` 6 件、`YomiNaoshi.spec.luau` 7 件、`KobetsuKikan.spec.luau` 14 件、`PlayerStoreHozon.spec.luau` 21 件、`PlayerStoreGenkai.spec.luau` 7 件
+- (a) `src/shared/PlayerStoreKoshouJun.spec.luau` 9 件（4 つの順が 8 件、保存先の名前と鍵が 1 件）。境界は `KoshouKyokai.spec.luau` 10 件（2 節の「境界の検査」）。前からあるのは `PlayerStoreYominaoshi.spec.luau` 6 件、`YomiNaoshi.spec.luau` 7 件、`KobetsuKikan.spec.luau` 14 件、`PlayerStoreHozon.spec.luau` 21 件、`PlayerStoreGenkai.spec.luau` 7 件
 - (a) で言えないこと: 本物の DataStore の遅れ方と失敗の出方、`UpdateAsync` の書く関数の呼び直し、帰還の試行（IdoService）の動き
 - (b)(c)(d) は未実施。包みの計算は `src/shared` にあるが、縫い目（`Spec.key`・`tsutsumu`）と試験の窓口は未実装で、実装と実行は承認の後
 - 故障の試験そのものは、隔離を保証できるまで未実施のまま残す（PM判断 2026-11-14 21:59）

@@ -14,6 +14,9 @@ KoshouKyokai.STORE = "KoshouShiken"
 KoshouKyokai.STUDIO = "Studio"
 -- 試験専用の鍵の頭。鍵は Shiken_<試行の名前（英数字）>_<番号>
 KoshouKyokai.KAGI = "Shiken_"
+-- 試行の名前に使わない語（小文字で持ち、大文字と小文字を区別せずに丸ごと比べる。#190 の PM判断 2026-11-15 07:45）。
+-- 既存の鍵（Player_<UserId>・Probe）に似た試験の鍵を作らないための補助で、隔離の根拠は専用のストアの名前の一致
+KoshouKyokai.YOYAKU = { "player", "probe" }
 -- 既存の記録のストアの名前（ProgressService・TokugiService・JukurendoService が PlayerStore に渡す名前）。
 -- Studio 付きも含めて、試験の対象にしない
 KoshouKyokai.KIZON = { "Progress", "Tokugi", "Jukurendo" }
@@ -25,6 +28,7 @@ export type Riyu =
 	| "HokaStore" -- 試験専用の名前ではないストア
 	| "PlayerKagi" -- 本人の記録の鍵（Player_<UserId>）
 	| "ProbeKagi" -- 開くときの確認の読みの鍵
+	| "YoyakuKagi" -- 形は合うが、試行の名前が予約語（Player・Probe）
 	| "HokaKagi" -- 試験専用の形ではない鍵
 
 -- 包む相手（DataStore のうち、PlayerStore が使う 3 つの呼び出し）
@@ -70,6 +74,11 @@ function KoshouKyokai.storeHantei(name: unknown): Riyu
 	return "HokaStore"
 end
 
+-- 試行の名前が予約語か（大文字と小文字を区別しない、丸ごと一致）
+function KoshouKyokai.yoyaku(shikou: string): boolean
+	return table.find(KoshouKyokai.YOYAKU, string.lower(shikou)) ~= nil
+end
+
 -- 鍵が試験専用の形か
 function KoshouKyokai.kagiHantei(key: unknown): Riyu
 	if type(key) ~= "string" then
@@ -81,10 +90,14 @@ function KoshouKyokai.kagiHantei(key: unknown): Riyu
 	if key == "Probe" then
 		return "ProbeKagi"
 	end
-	if string.match(key, `^{KoshouKyokai.KAGI}%w+_%d+$`) then
-		return "Ok"
+	local shikou = string.match(key, `^{KoshouKyokai.KAGI}(%w+)_%d+$`)
+	if not shikou then
+		return "HokaKagi"
 	end
-	return "HokaKagi"
+	if KoshouKyokai.yoyaku(shikou) then
+		return "YoyakuKagi"
+	end
+	return "Ok"
 end
 
 -- ストアの名前と鍵の両方が試験専用か。ストアを先に見る
@@ -96,9 +109,9 @@ function KoshouKyokai.hantei(name: unknown, key: unknown): Riyu
 	return KoshouKyokai.kagiHantei(key)
 end
 
--- 試験専用の鍵を作る。試行の名前が英数字でないか、番号が 1 以上の整数でなければ nil
+-- 試験専用の鍵を作る。試行の名前が英数字でないか、予約語か、番号が 1 以上の整数でなければ nil
 function KoshouKyokai.kagi(shikou: string, ban: number): string?
-	if not string.match(shikou, "^%w+$") or ban < 1 or ban % 1 ~= 0 then
+	if not string.match(shikou, "^%w+$") or KoshouKyokai.yoyaku(shikou) or ban < 1 or ban % 1 ~= 0 then
 		return nil
 	end
 	return `{KoshouKyokai.KAGI}{shikou}_{ban}`
@@ -110,6 +123,7 @@ local RIYU_BUN: { [Riyu]: string } = {
 	HokaStore = "試験専用の名前ではないストアには故障を掛けない",
 	PlayerKagi = "本人の記録の鍵（Player_）は試験のストアでも読み書きしない",
 	ProbeKagi = "確認の読みの鍵（Probe）は包む前の保存先で読む",
+	YoyakuKagi = "試行の名前 Player・Probe（大文字と小文字を区別しない）は予約語で、試験の鍵に使わない",
 	HokaKagi = "試験専用の形（Shiken_<英数字>_<番号>）ではない鍵は読み書きしない",
 }
 
