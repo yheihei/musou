@@ -93,6 +93,31 @@ test("拠点の字を隠しても、本陣・兵糧庫・孤立は形か縁で�
 	expect(MinimapMoji.kyotenFuchiOf(false, false, true)).toBe("Futsu")
 end)
 
+test("仲間の印は、文字を絞る画面でだけ菱形にする（自分は丸のまま）", function()
+	expect(MinimapMoji.memberKatachiOf(false, true)).toBe("Hishi")
+	expect(MinimapMoji.memberKatachiOf(true, true)).toBe("Maru")
+	expect(MinimapMoji.memberKatachiOf(false, false)).toBe("Maru")
+	expect(MinimapMoji.memberKatachiOf(true, false)).toBe("Maru")
+	-- 旗を下ろすと丸に戻る（拠点や兵站が読めなくなったときの戻し方）
+	local mae = Config.Minimap.MemberHishi
+	Config.Minimap.MemberHishi = false
+	expect(MinimapMoji.memberKatachiOf(false, true)).toBe("Maru")
+	Config.Minimap.MemberHishi = mae
+end)
+
+test("菱形は丸と同じ面積で、印を大きくしない", function()
+	local dot = 8
+	expect(MinimapMoji.memberHenOf("Maru", dot)).toBe(dot)
+	local hen = MinimapMoji.memberHenOf("Hishi", dot)
+	expect(hen < dot).toBe(true)
+	-- 面積の差は 1% 未満
+	expect(math.abs(hen * hen - math.pi * dot * dot / 4) / (math.pi * dot * dot / 4) < 0.01).toBe(true)
+	-- 端までの長さは丸の半径、菱形は対角線の半分（丸の 1.3 倍未満）
+	expect(MinimapMoji.memberHankeiOf("Maru", dot)).toBe(dot / 2)
+	expect(MinimapMoji.memberHankeiOf("Hishi", dot)).toBeNear(hen * math.sqrt(2) / 2)
+	expect(MinimapMoji.memberHankeiOf("Hishi", dot) < dot / 2 * 1.3).toBe(true)
+end)
+
 test("自分と仲間の印とつながりの線は、絞る画面で下限より小さくしない", function()
 	for _, size in SEMAI do
 		local scale = scaleOf(size[1], size[2])

@@ -377,3 +377,25 @@ test("そばの上忍へは ChumokuNearDelay 秒続けて捉えてから切り�
 	state = Minimap.nextChumoku(state, "Toku", "Jonin:ShikenJonin3", alive, 20.65, p, false)
 	expect(state.current).toBe("Toku")
 end)
+
+test(
+	"仮の仲間の位置は、文字列にして読み戻せる（読めない組は飛ばし、上限まで）",
+	function()
+		local text = Minimap.niseNakamaTextOf({ { x = 12.34, z = -560 }, { x = 0, z = 7.25 } })
+		expect(text).toBe("12.3,-560.0;0.0,7.2")
+		local points = Minimap.niseNakamaOf(text)
+		expect(#points).toBe(2)
+		expect(points[1].x).toBeNear(12.3)
+		expect(points[1].z).toBe(-560)
+		expect(points[2].z).toBeNear(7.2)
+		expect(#Minimap.niseNakamaOf(nil)).toBe(0)
+		expect(#Minimap.niseNakamaOf(12)).toBe(0)
+		expect(#Minimap.niseNakamaOf("")).toBe(0)
+		expect(#Minimap.niseNakamaOf("a,b;1,2;3")).toBe(1)
+		local oi: { { x: number, z: number } } = {}
+		for index = 1, Minimap.NISE_NAKAMA_MAX + 3 do
+			table.insert(oi, { x = index, z = index })
+		end
+		expect(#Minimap.niseNakamaOf(Minimap.niseNakamaTextOf(oi))).toBe(Minimap.NISE_NAKAMA_MAX)
+	end
+)

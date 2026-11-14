@@ -13,6 +13,8 @@
 --   前に置いた向きが空いていれば動かさない（混雑で札を揺らさない）
 -- - 文字を絞る画面では、自分と仲間の印を MemberMinScale より小さくせず（memberScaleOf）、つながりの線を SenMinHaba より
 --   細くしない（senHabaOf）。混雑しても自分と仲間とつながりを見失わないように
+-- - 文字を絞る画面では、仲間の印だけ菱形にする（memberKatachiOf。#183 の PM判断 2026-11-14 09:01）。白い塗りと暗い縁は
+--   そのままで、丸と同じ面積（memberHenOf）。本陣の中心に立つ仲間が本陣の白い縁の印と同化しないように。位置はずらさない
 -- - 絞らないタッチの配置（縮めないか少しだけ縮める大きい画面）は、どの字も今の位置のまま下限まで上げる（mojiSizeOf）
 
 local ChumokuNidan = require("./ChumokuNidan")
@@ -96,6 +98,25 @@ function MinimapMoji.memberScaleOf(shibori: boolean, scale: number): number
 		return 1
 	end
 	return math.max(1, Config.Minimap.MemberMinScale / scale)
+end
+
+-- 自分と仲間の印の形。文字を絞る画面の仲間だけ菱形（Hishi）にする（#183 の PM判断 2026-11-14 09:01。拠点の四角・部隊と
+-- 武将の丸と形で見分ける）。自分はどの画面でも丸のまま
+export type MemberKatachi = "Maru" | "Hishi"
+
+function MinimapMoji.memberKatachiOf(isSelf: boolean, shibori: boolean): MemberKatachi
+	return if not isSelf and shibori and Config.Minimap.MemberHishi then "Hishi" else "Maru"
+end
+
+-- 印の一辺。丸は直径のまま、菱形は丸と同じ面積になる一辺（45 度回した四角の一辺）
+function MinimapMoji.memberHenOf(katachi: MemberKatachi, dot: number): number
+	return if katachi == "Hishi" then dot * Config.Minimap.MemberHishiHen else dot
+end
+
+-- 印の中心から一番遠い端までの長さ。丸は半径、菱形は対角線の半分（地図の縁で切らせない・札で隠さない範囲に使う）
+function MinimapMoji.memberHankeiOf(katachi: MemberKatachi, dot: number): number
+	local hen = MinimapMoji.memberHenOf(katachi, dot)
+	return if katachi == "Hishi" then hen * math.sqrt(2) / 2 else hen / 2
 end
 
 -- つながりの線の太さ。文字を絞る画面で、縮めた後の太さが SenMinHaba を下回らないように

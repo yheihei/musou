@@ -1030,6 +1030,7 @@ local function newMember(isSelf: boolean): Frame
 	}, {
 		-- 字を絞る画面で、印を下限より小さくしない倍率（MinimapMoji.memberScaleOf）
 		Ui.create("UIScale", { Name = "Scale" }),
+		-- 形（丸か菱形）は applyKatachi が大きさ・角・回転で当てる
 		Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
 		Ui.create("UIStroke", { Color = OUTLINE_COLOR, Thickness = 1 }),
 		-- 向きの針。丸の中心から向きの方へ伸ばす（回転は針の中心で行うので、中心を針の長さの半分だけずらす）
@@ -1063,16 +1064,65 @@ local function memberPose(target: Player): (Vector2?, number)
 	return position, if type(facing) == "number" then facing else 0
 end
 
--- 自分か仲間の印の地図の上の位置と、大きさ（倍率を掛けた丸の直径）。縁に寄せた丸が地図の外で切れないよう、丸の半径だけ内側に収める
+-- 自分か仲間の印の地図の上の位置と、大きさ（倍率を掛けた印の端から端まで。丸は直径、菱形は対角線）。縁に寄せた印が
+-- 地図の外で切れないよう、中心から端までの長さだけ内側に収める
 local function memberPoint(view: View, position: Vector2, isSelf: boolean): (number, number, number)
 	local px, py = mapPoint(view, position)
-	local dot = (if isSelf then SELF_DOT else MEMBER_DOT)
+	local katachi = MinimapMoji.memberKatachiOf(isSelf, mojiHaichi.shibori)
+	local hankei = MinimapMoji.memberHankeiOf(katachi, if isSelf then SELF_DOT else MEMBER_DOT)
 		* MinimapMoji.memberScaleOf(mojiHaichi.shibori, mojiHaichi.scale)
-	px, py = Minimap.clampToMap(px, py, MAP_SIZE, dot / 2 + 1)
-	return px, py, dot
+	px, py = Minimap.clampToMap(px, py, MAP_SIZE, hankei + 1)
+	return px, py, hankei * 2
 end
 
--- 自分と仲間の位置と向きを描く
+-- 印の形を当てる（MinimapMoji.memberKatachiOf。文字を絞る画面の仲間だけ菱形）。菱形は角を丸めない四角を 45 度回したもので、
+-- 塗りと縁は丸と同じ。形は Attribute の Katachi（Maru・Hishi）で読める。返すのは印の回転（度）
+local function applyKatachi(frame: Frame, isSelf: boolean): number
+	local katachi = MinimapMoji.memberKatachiOf(isSelf, mojiHaichi.shibori)
+	local hishi = katachi == "Hishi"
+	if frame:GetAttribute("Katachi") ~= katachi then
+		local hen = MinimapMoji.memberHenOf(katachi, if isSelf then SELF_DOT else MEMBER_DOT)
+		frame.Size = UDim2.fromOffset(hen, hen)
+		frame.Rotation = if hishi then 45 else 0
+		local corner = frame:FindFirstChildOfClass("UICorner")
+		if corner then
+			corner.CornerRadius = if hishi then UDim.new(0, 0) else UDim.new(0.5, 0)
+		end
+		frame:SetAttribute("Katachi", katachi)
+	end
+	return if hishi then 45 else 0
+end
+
+-- 自分か仲間の印を 1 つ描く
+local function drawMember(
+	view: View,
+	layer: Frame,
+	name: string,
+	position: Vector2,
+	facing: number,
+	isSelf: boolean,
+	bairitsu: number
+)
+	local frame = childOf(layer, name, function()
+		return newMember(isSelf)
+	end)
+	local kaiten = applyKatachi(frame, isSelf)
+	local px, py = memberPoint(view, position, isSelf)
+	frame.Position = UDim2.fromOffset(px, py)
+	local scaler = frame:FindFirstChild("Scale") :: UIScale?
+	if scaler then
+		scaler.Scale = bairitsu
+	end
+	local needle = frame:FindFirstChild("Needle") :: Frame?
+	if needle then
+		-- 針は印の子なので、印を回した分だけ戻す（菱形でも向きは北から時計回りのまま）
+		local angle = math.rad(facing - kaiten)
+		needle.Rotation = facing - kaiten
+		needle.Position = UDim2.new(0.5, math.sin(angle) * NEEDLE_LENGTH / 2, 0.5, -math.cos(angle) * NEEDLE_LENGTH / 2)
+	end
+end
+
+-- 自分と仲間の位置と向きを描く。窓口の SetNiseNakama が書いた仮の仲間（確認用。Nise1、Nise2…）も仲間の印で足す
 local function drawMembers(view: View)
 	local layer = gui.layers.Members
 	local seen: { [string]: boolean } = {}
@@ -1082,23 +1132,14 @@ local function drawMembers(view: View)
 		if not position then
 			continue
 		end
-		local isSelf = target == player
 		seen[target.Name] = true
-		local frame = childOf(layer, target.Name, function()
-			return newMember(isSelf)
-		end)
-		local px, py = memberPoint(view, position, isSelf)
-		frame.Position = UDim2.fromOffset(px, py)
-		local scaler = frame:FindFirstChild("Scale") :: UIScale?
-		if scaler then
-			scaler.Scale = bairitsu
-		end
-		local needle = frame:FindFirstChild("Needle") :: Frame?
-		if needle then
-			local angle = math.rad(facing)
-			needle.Rotation = facing
-			needle.Position =
-				UDim2.new(0.5, math.sin(angle) * NEEDLE_LENGTH / 2, 0.5, -math.cos(angle) * NEEDLE_LENGTH / 2)
+		drawMember(view, layer, target.Name, position, facing, target == player, bairitsu)
+	end
+	if memberPose(player) then
+		for index, point in Minimap.niseNakamaOf(player:GetAttribute(Minimap.NISE_NAKAMA_ATTRIBUTE)) do
+			local name = `Nise{index}`
+			seen[name] = true
+			drawMember(view, layer, name, Vector2.new(point.x, point.z), 0, false, bairitsu)
 		end
 	end
 	removeUnseen(layer, seen)

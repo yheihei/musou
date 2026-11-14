@@ -3195,6 +3195,8 @@ local SNAPSHOT = {
 		MojiFudaYohaku = 2,
 		MemberMinScale = 0.8,
 		SenMinHaba = 1,
+		MemberHishi = true,
+		MemberHishiHen = 0.886,
 	},
 	TouchControls = {
 		DesignWidth = 1120,

@@ -2166,6 +2166,8 @@ export type MinimapSection = {
 	MojiFudaYohaku: number,
 	MemberMinScale: number,
 	SenMinHaba: number,
+	MemberHishi: boolean,
+	MemberHishiHen: number,
 }
 
 export type TouchControlsSection = {
@@ -8150,6 +8152,11 @@ local Config: Config = {
 		-- 混雑しても自分と仲間とつながりを見失わないように
 		MemberMinScale = 0.8,
 		SenMinHaba = 1,
+		-- 文字を絞る画面で、仲間の印を丸でなく菱形にするか（#183 の PM判断 2026-11-14 09:01。本陣の中心に立つ仲間の白い丸が、
+		-- 本陣の白い縁の印と見分けられなかった）。自分の黄色い丸・描く順・位置は変えない。拠点や兵站が読めなくなるなら false に戻す
+		MemberHishi = true,
+		-- 菱形の一辺 ÷ 元の丸の直径。丸と同じ面積（√π ÷ 2 ≒ 0.886）にして、印を大きくしない（仮の値）
+		MemberHishiHen = 0.886,
 	},
 
 	-- スマホ横画面の戦闘の操作ボタン（タッチの操作）。配置の計算は TouchLayout.luau、出すかの判断は TouchControls.luau にある。

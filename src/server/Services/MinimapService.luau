@@ -421,6 +421,49 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"SetNiseNakama",
+		"<プレイヤー名> <拠点 ID|x,z|koko> ...|off",
+		"その人の画面のミニマップにだけ、仮の仲間の印を足す（確認用。1 人のテストプレイで、小さい画面の仲間の印の形と"
+			.. "拠点との重なりを見る。#183）。場所は拠点 ID（中心）・「x,z」（ワールドの X と Z）・koko（その人の今の位置）を"
+			.. `{Minimap.NISE_NAKAMA_MAX} 個まで並べる。koko+12 のように数を添えると東へその分ずらす（集合の比較用）。`
+			.. "頭上の体力バーや戦闘には何も足さない。off と次の出撃の始まりで消える",
+		function(name, ...)
+			local player = DebugCommand.findPlayer(name)
+			local args = { ... }
+			if #args == 0 or args[1] == "off" then
+				player:SetAttribute(Minimap.NISE_NAKAMA_ATTRIBUTE, nil)
+				return `{player.Name} の仮の仲間の印を消した`
+			end
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local points: { { x: number, z: number } } = {}
+			for _, arg in args do
+				local text = tostring(arg)
+				local xs, zs = string.match(text, "^(-?[%d%.]+),(-?[%d%.]+)$")
+				local zure = string.match(text, "^koko([%+%-][%d%.]+)$")
+				local center = KyotenService.centerOf(text)
+				if xs and zs and tonumber(xs) and tonumber(zs) then
+					table.insert(points, { x = tonumber(xs) :: number, z = tonumber(zs) :: number })
+				elseif text == "koko" or zure then
+					if not root then
+						return `{player.Name} のキャラクターがいない`
+					end
+					table.insert(points, { x = root.Position.X + (tonumber(zure) or 0), z = root.Position.Z })
+				elseif center then
+					table.insert(points, { x = center.x, z = center.z })
+				else
+					return `{text} は拠点 ID・「x,z」・koko のどれでもない（拠点 ID は出撃してから使う）`
+				end
+			end
+			if #points > Minimap.NISE_NAKAMA_MAX then
+				return `仮の仲間は {Minimap.NISE_NAKAMA_MAX} 個まで（{#points} 個）`
+			end
+			local kaku = Minimap.niseNakamaTextOf(points)
+			player:SetAttribute(Minimap.NISE_NAKAMA_ATTRIBUTE, kaku)
+			return `{player.Name} の地図に仮の仲間の印を {#points} 個足した（{kaku}）`
+		end
+	)
+	DebugCommand.register(
 		"SetChumoku",
 		"<プレイヤー名> <上忍 ID|部隊 ID|off>",
 		"プレイヤーのミニマップの詳細の2段で、注目（直接ポイントした武将）にする武将（倒れていない上忍と首領）を、上忍 ID か"
@@ -463,6 +506,7 @@ function MinimapService.start()
 		-- #119 の PM判断 2026-10-29 09:45）
 		for _, player in Players:GetPlayers() do
 			player:SetAttribute(Minimap.CHUMOKU_ATTRIBUTE, nil)
+			player:SetAttribute(Minimap.NISE_NAKAMA_ATTRIBUTE, nil)
 		end
 	end)
 	StageService.finished:Connect(clearShikake)

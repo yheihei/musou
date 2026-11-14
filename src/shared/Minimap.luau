@@ -57,6 +57,12 @@ Minimap.FACING_ATTRIBUTE = "MinimapFacing"
 -- あればカメラの向きより先に使う
 Minimap.CHUMOKU_ATTRIBUTE = "MinimapChumoku"
 
+-- 窓口の SetNiseNakama が書く、仮の仲間の位置（確認用。1 人のテストプレイで仲間の印の見え方を確かめる）。Player の Attribute で、
+-- 「x,z」を「;」でつないだ文字列（ワールドの X と Z）。その人の画面の地図にだけ、仲間の印として足す
+Minimap.NISE_NAKAMA_ATTRIBUTE = "MinimapNiseNakama"
+-- 仮の仲間の数の上限（パーティーの仲間は 3 人まで。集合の比較に少し余裕を持たせる）
+Minimap.NISE_NAKAMA_MAX = 8
+
 -- 見ている対象の候補にする上忍と首領の ID の頭（部隊 ID と重ならないように付ける）
 Minimap.JONIN_CHUMOKU_PREFIX = "Jonin:"
 
@@ -231,6 +237,34 @@ function Minimap.nextChumoku(
 end
 
 -- 上忍か首領 id を、見ている対象の候補の ID にする
+-- 仮の仲間の位置を Attribute の文字列にする（小数 1 桁）
+function Minimap.niseNakamaTextOf(points: { { x: number, z: number } }): string
+	local list: { string } = {}
+	for index, point in points do
+		if index > Minimap.NISE_NAKAMA_MAX then
+			break
+		end
+		table.insert(list, string.format("%.1f,%.1f", point.x, point.z))
+	end
+	return table.concat(list, ";")
+end
+
+-- Attribute の文字列から仮の仲間の位置を読む。文字列でないか読めない組は飛ばす
+function Minimap.niseNakamaOf(text: unknown): { { x: number, z: number } }
+	local points: { { x: number, z: number } } = {}
+	if type(text) ~= "string" then
+		return points
+	end
+	for kumi in string.gmatch(text, "[^;]+") do
+		local xs, zs = string.match(kumi, "^%s*(-?[%d%.]+)%s*,%s*(-?[%d%.]+)%s*$")
+		local x, z = tonumber(xs), tonumber(zs)
+		if x and z and #points < Minimap.NISE_NAKAMA_MAX then
+			table.insert(points, { x = x, z = z })
+		end
+	end
+	return points
+end
+
 function Minimap.joninChumokuIdOf(id: string): string
 	return Minimap.JONIN_CHUMOKU_PREFIX .. id
 end
