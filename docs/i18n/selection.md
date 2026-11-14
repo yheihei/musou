@@ -1,6 +1,6 @@
 # 出撃前の画面の文言
 
-出撃前の画面（`SelectionController.luau` と `src/client/Selection/`）の見出し・欄・出撃の帯と、拒否の理由の文。
+出撃前の画面（`SelectionController.luau` と `src/client/Selection/`）の見出し・閉じた後の入口のボタン・欄・出撃の帯と、拒否の理由の文。
 秘計の欄・特技の欄・特技ツリーの窓は [hikei-tokugi.md](hikei-tokugi.md) にある。
 キャラクター・クラン・ステージの名前は [names.md](names.md) にある。
 出典の行は `210076b` の時点のもの。
@@ -10,6 +10,11 @@
 
 操作の案内は見出しの右に、今の入力の種類のボタンの絵か表記と並べて出す（`MenuHint.luau`）。
 戻ると出撃へはゲームパッドだけに出し、タッチでは案内を出さない。
+`d255318`（#185 の PM判断 2026-11-13）から、見出しの右上に ×（閉じる。`Panel.Tojiru`。24px の太字、幅 36px、小さい画面は 48px）を出し、操作の案内は × の左へ寄せる（大きい画面で 32px、小さい画面で 44px 左へ）。
+「×」は記号だけなので訳さず、行にしていない（README の「範囲」の「記号だけの印」）。ゲームパッドでは × を選ばせず、B（戻る）が、戻る先の欄が無いとき（いちばん上の欄か、何も選んでいないとき）に × と同じ閉じるになる。
+募集の組にいる間の閉じるは、組から本人だけ退出する（サーバーが空の PartyState を返して画面が閉じる）。`d8a17a5`（#185 の PM判断 2026-11-14）から、主のパーティー（募集が無効のサーバーと戦闘のサーバー）でも閉じられ、閉じている間は下の「閉じた後の入口のボタン」を出す。
+`Selection.Header` の備考のゲームパッドの幅（右の案内を除いて約155px）は × の前の値で、× の分を引くと大きい画面で約123px になる（英語は約259px で前から推定超過。印は変わらない。日本語は約140px で、日本語の案内 約200px を除いた約204px に入る。推定）。
+出典の行は、`43a2639` では見出しが 183 行、案内が 186〜188 行である（README の「出典の行のずれ」）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -17,6 +22,19 @@
 | `Selection.Hint.Kettei` | 見出しの右の操作の案内 | 決定 | Confirm | なし | `src/client/Controllers/SelectionController.luau:135` | 訳案 | キーボードではキーの表記（`Input.Label.Kettei.Keyboard`）と並べる |
 | `Selection.Hint.Modoru` | 見出しの右の操作の案内 | 戻る | Back | なし | `src/client/Controllers/SelectionController.luau:136` | 訳案 |  |
 | `Selection.Hint.ShutsugekiHe` | 見出しの右の操作の案内 | 出撃へ | Go to Deploy | なし | `src/client/Controllers/SelectionController.luau:137` | 訳案 | 用語 出撃、推定超過（案内の枠 260px・14px に3つ並べる、ゲームパッドの英語は約281px、日本語は約200px） |
+
+## 閉じた後の入口のボタン
+
+#185 の `d8a17a5`（PM判断 2026-11-14）から、主のパーティー（募集の組にいない人。募集が無効のサーバーと戦闘のサーバー）が出撃前の画面を ×（か、戻る先の欄が無いときの B）で閉じている間だけ、開き直す入口のボタンを出す（出し分けは `SentakuHiraki.luau`。ScreenGui は `SelectionIriguchi`）。
+画面を閉じても、所属・リーダー・人数・選択は変わらない（サーバーへ何も送らない）。戦闘から戻ったときと募集の組に入ったときは、入口でなく画面を出し直す。
+募集の組にいる間の閉じるは組からの退出で、入口は出さない（募集が有効なサーバーでは、組を抜けた人に出撃前の画面を出さない）。
+置き場所は画面の右上で、`55c8296` から出撃前の画面の見出しの下の高さ（× と同じ場所に置かない）、`f34a888` から、PC の撃破数を右上に出している窓ではその下である。小さい画面は、出撃前の画面の右端・見出しの下。
+ゲームパッドは Y で開く（ボタンは選ばせない）。閉じた直後の 0.4 秒（`Ui.MENU_SWITCH_GUARD`）は、入口の操作を受けない。
+出典は `43a2639` の時点の行である（`55c8296` と同じ行）。英訳案は仮訳で、コードを読んで書いた。画面では確かめていない。
+
+| ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Selection.Iriguchi.Hiraku` | 出撃前の画面を閉じている間の、画面の右上の入口のボタン（主のパーティーだけ） | 出撃の準備 | Prepare to Deploy | なし | `src/client/Controllers/SelectionController.luau:207,210` | 訳案 | 仮訳、`d8a17a5` で足した（#185 の PM判断 2026-11-14）、用語 出撃、見出しの `Selection.Header` と同じ日本語なので同じ訳にした、ボタン 200×44px・18px の太字、ゲームパッドでは文言の右にボタンの絵（Y。22px、右端から 8px）を重ね、絵が取れなければ全角空白に続けて Y を出す（`MenuHint.decorate`。英語は半角の空白2つ）、推定超過（ゲームパッドだけ。英語は約166px で、絵を除いて中央にそろえた文に使える約140px を超え、絵に約13px 掛かる見込み。絵が取れないときの Prepare to Deploy  Y は約192px でボタンの約96%。キーボードとタッチはボタンの約83% で収まる）、日本語は約90px（Y を続けても約122px） |
 
 ## 公開ロビーへ戻るボタン
 
@@ -41,6 +59,8 @@
 `12783b1`（#191 の PM判断 2026-11-12）から、設定人数がそろうまで出撃できない検査（旗 `Config.luau` の Boshu 節の `SoroiYukou`（既定は無効。窓口 `SetNinzuSoroi`）。PartyState の `soroi`）が有効な間だけ、選ぶボタンの下に、枠の行（`Waku1`〜。在籍の人の名前・空き・閉じた枠）と数の行（設定・現在・準備）を足す（`NinzuHyoji.luau`）。検査が無効な間は今までの欄のままである。
 `9fffcea` で見出しに添えた「今の人数/設定人数」（「人数　1/2」）は、`12783b1` でやめた。見出しは検査が有効でも「人数」だけである（README の「消した文言」）。
 `Selection.Ninzu.Title` の出典は `161f074` の時点の行である（`9fffcea` から、文は同じファイルの定数 `MIDASHI` にある。`12783b1` では 27 行目）。ほかの4行の出典は `12783b1` の時点の行である。
+`d255318`（#191。本人 2026-11-13「デフォルト配置は1人」）から、募集エリアに入って作る組の人数の上限の初期値は 1 である（`Config.luau` の Boshu 節の `KiteiJogen`。前は 4）。2 人目からは、リーダーがこの欄で増やす。文は同じ。
+`NinzuHyoji.luau` の出典の行は、`4d28b87` で1行後ろへずれた（README の「出典の行のずれ」）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -51,6 +71,10 @@
 | `Selection.Ninzu.Aki` | 枠の行（人が入れる空いた枠） | 空き | Open | なし | `src/shared/NinzuHyoji.luau:20`（出すのは `src/client/Selection/NinzuSection.luau:42`） | 訳案 | 仮訳、`12783b1` で足した、検査が有効な間だけ、空きは glossary.md の用語の表に無い語、枠は選ぶボタンと同じ幅（欄の4分の1から 6px 引いた幅。約102px）・14px で、英語は約35px（推定）。在籍の人の枠にはプレイヤーの名前を出し（入らなければ末尾を切る）、閉じた枠は文字なし |
 
 ## ストーリーとステージの欄
+
+#185 の `213025a`（本人 2026-11-13「テスト用のステージとかはいったん本番用は非表示に」）から、開発確認用の欄（見出しの `Selection.Stage.ShikenTitle` と試験用ステージの行）は Studio のテストだけに出し、本番のサーバーでは出さない（`Stages.SHIKEN_HONBAN` が false の間。起動のときに `Stages.kimeruShikenEntry` が、Studio かで `Stages.SHIKEN_ENTRY` を決め直す）。
+本番で試験用ステージを選ぼうとすると `Reject.UnknownStage` で断る（画面に行が無いので、ふつうは出ない）。定義と窓口の `Shutsugeki <名前> <ステージ ID>` は残る。
+文は同じで、行は残した（README の「出る場面が変わった文言」と「決めること」）。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -64,7 +88,7 @@
 | `Selection.Stage.Closed.StoryLocked` | ストーリーのボタンの添え書き | 未開放 | Locked | なし | `src/client/Selection/StageSection.luau:40` | 訳案 |  |
 | `Selection.Stage.Closed.StageLocked` | ステージの行の添え書き | 未開放 | Locked | なし | `src/client/Selection/StageSection.luau:41` | 訳案 |  |
 | `Selection.Stage.Closed.StageNotReady` | ステージの行の添え書き | 準備中 | Coming soon | なし | `src/client/Selection/StageSection.luau:42` | 訳案 | 拠点と部隊の配置がまだ無いステージ |
-| `Selection.Stage.ShikenTitle` | 開発確認用の欄の見出し | 開発確認用（完成したステージではありません） | For Dev Testing (not a finished stage) | なし | `src/client/Selection/StageSection.luau:46` | 訳案 | 一般公開（#163）の前に外す |
+| `Selection.Stage.ShikenTitle` | 開発確認用の欄の見出し | 開発確認用（完成したステージではありません） | For Dev Testing (not a finished stage) | なし | `src/client/Selection/StageSection.luau:46` | 訳案 | 一般公開（#163）の前に外す、`213025a`（#185）から本番のサーバーでは欄ごと出さない（Studio のテストだけ） |
 | `Selection.Stage.RowName` | ステージの行の名前 | 第{order}ステージ　{stage} | Stage {order}: {stage} | `{order}` ストーリーの中の順番、`{stage}` ステージの名前（`Stage.*.Name`） | `src/client/Selection/StageSection.luau:110` | 訳案 | 試験用ステージは名前だけを出す |
 | `Selection.Stage.Selected` | ボタンの添え書き | 選択中 | Selected | なし | `src/client/Selection/StageSection.luau:156` | 訳案 |  |
 
@@ -136,6 +160,9 @@
 `9fffcea`（#187）から、戦闘のサーバーのロビーで「公開ロビーへ戻る」（上の `Selection.Kikan.Modoru`）をリーダー以外が押したときも、下の文に `Reject.NotLeader` が出る。
 `9fffcea`（#185）から、旗 `Config.luau` の Boshu 節の `SoroiYukou`（既定は無効。窓口 `SetNinzuSoroi`）が有効な間は、在籍の人数が設定人数にそろっていない募集の組の出撃を `Reject.NinzuFusoku` で断る。
 `12783b1`（#187）から、サーバーを移れなかった理由と今いる場所の文（title-lobby.md の `Ido.Shippai`）も、出撃前の画面を出している間は、大きい画面ではこの下の文に出る（小さい画面は欄のいちばん上の行。`SelectionController.luau` の `showShippai`）。
+`213025a`（#185）から、配置が準備中の拒否の理由は1つの文だけである（`Reject.StageNotReady.Plain`。開発確認用の欄の場所を添えた `Reject.StageNotReady.WithShiken` は、本番で欄を出さず、欄の場所も画面の配置で変わるので消えた。README の「消した文言」）。
+`RejectMessage.luau` の出典の行は、`213025a` で `NotLobby`〜`StageLocked` が1行、`StageNotSelected` から後ろが3行、前へずれた（README の「出典の行のずれ」。表の出典は書いた時点の行のままで、直した `Reject.StageNotReady.Plain` だけ `213025a` の行にした）。
+`d8a17a5`（#185）から、本人が出撃前の画面を閉じている間（入口のボタンを出している間）に届いたサーバーの拒否も、下の文に出さず、拒否の音も鳴らさない。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -147,8 +174,7 @@
 | `Reject.StoryLocked` | 下の文 | リーダーがまだ開放していないストーリーです | The leader hasn't unlocked this story yet | なし | `src/shared/RejectMessage.luau:16` | 訳案 |  |
 | `Reject.UnknownStage` | 下の文・出撃の帯 | そのステージはありません | That stage doesn't exist | なし | `src/shared/RejectMessage.luau:17` | 訳案 |  |
 | `Reject.StageLocked` | 下の文・出撃の帯 | リーダーがまだ開放していないステージです | The leader hasn't unlocked this stage yet | なし | `src/shared/RejectMessage.luau:18` | 訳案 |  |
-| `Reject.StageNotReady.WithShiken` | 下の文・出撃の帯 | このステージは拠点と部隊の配置が準備中です。下の「開発確認用」の試験用ステージなら出撃できます | Bases and units for this stage aren't ready yet. You can deploy to the test stage under "For Dev Testing" below | なし | `src/shared/RejectMessage.luau:21` | 訳案 | 用語 出撃、`Stages.SHIKEN_ENTRY` が true の今の文、「開発確認用」は `Selection.Stage.ShikenTitle` の頭と合わせる、推定超過（下の文 436px・18px の2行、英語は3行、日本語は2行） |
-| `Reject.StageNotReady.Plain` | 下の文・出撃の帯 | このステージは拠点と部隊の配置が準備中です | Bases and units for this stage aren't ready yet | なし | `src/shared/RejectMessage.luau:22` | 訳案 | `Stages.SHIKEN_ENTRY` が false のときの文（#163 で切り替える） |
+| `Reject.StageNotReady.Plain` | 下の文・出撃の帯 | このステージは拠点と部隊の配置が準備中です | Bases and units for this stage aren't ready yet | なし | `src/shared/RejectMessage.luau:19`（`213025a` の時点） | 訳案 | `213025a`（#185）から、開発確認用の欄を出すかによらずこの文だけ（前は `Stages.SHIKEN_ENTRY` が false のときの文で、今の画面には出ていなかった。欄の場所を添えた `Reject.StageNotReady.WithShiken` は消した）、ID（仮）は前のまま、下の文（436px・18px の2行）で英語は約401px・日本語は約378px の1行、出撃の帯（192px・14px の2行）で英語は約312px・日本語は約294px の2行に入る見込み（推定。README の「はみ出しの推定と対処案」の `43a2639` の段落） |
 | `Reject.StageNotSelected` | 下の文・出撃の帯 | 先にリーダーがステージを選びます | The leader needs to choose a stage first | なし | `src/shared/RejectMessage.luau:23` | 訳案 |  |
 | `Reject.UnknownCharacter` | 下の文 | そのキャラクターはいません | That character doesn't exist | なし | `src/shared/RejectMessage.luau:24` | 訳案 |  |
 | `Reject.NotPlayable` | 下の文 | このキャラクターは選べません | You can't choose this character | なし | `src/shared/RejectMessage.luau:25` | 訳案 |  |
