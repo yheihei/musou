@@ -110,6 +110,7 @@
 | `Ido.Riyu.OutoNashi` | 上の札（理由） | サーバーから応答がありませんでした | No response from the server | なし | `src/shared/IdoHyoji.luau:383` | 訳案 | 仮訳 |
 | `Ido.Riyu.HyojiKigen` | 上の札（理由） | 移動が終わりませんでした | The move didn't finish | なし | `src/shared/IdoHyoji.luau:384` | 訳案 | 仮訳 |
 | `Ido.Riyu.Junbi` | 上の札（理由） | 出撃の準備ができませんでした | Couldn't get the deployment ready | なし | `src/shared/IdoHyoji.luau:385` | 訳案 | 仮訳、用語 出撃 |
+| `Ido.Riyu.Chushi` | 上の札（理由） | 全員がそろわなかったため、出撃を中止しました | Not everyone arrived, so the deployment was canceled | なし | `src/shared/IdoHyoji.luau:447` | 訳案 | 仮訳、#190 の PM判断 2026-11-14 で足した、着いた戦闘のサーバーが期待メンバーがそろわずに出撃を中止したとき（今いる場所は `Ido.Basho.ImaLobby`）、用語 出撃、canceled は `Ido.Riyu.Hozon` と同じ、幅は見積もっていない |
 | `Ido.Basho.Lobby` | 上の札（今いる場所） | ロビーにいます。もう一度出撃できます | You're in the lobby. You can deploy again | なし | `src/shared/IdoHyoji.luau:389` | 訳案 | 仮訳、用語 出撃 |
 | `Ido.Basho.Koko` | 上の札（今いる場所） | このサーバーで出撃します | Deploying on this server | なし | `src/shared/IdoHyoji.luau:390` | 訳案 | 仮訳、用語 出撃 |
 | `Ido.Basho.ImaLobby` | 上の札（今いる場所） | 今のサーバーのロビーにいます | You're in this server's lobby | なし | `src/shared/IdoHyoji.luau:391` | 訳案 | 仮訳、公開ロビーへ帰還できなかったときと、着いた先が出撃をあきらめたとき |
