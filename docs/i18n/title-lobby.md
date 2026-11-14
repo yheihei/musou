@@ -105,6 +105,7 @@
 | `Ido.Jotai.JunbiShutsugeki` | 覆いの状態 | 戦場を準備しています | Preparing the battlefield | なし | `src/shared/IdoHyoji.luau:365` | 訳案 | 仮訳、着いた後 |
 | `Ido.Jotai.JunbiKikan` | 覆いの状態 | ロビーを準備しています | Preparing the lobby | なし | `src/shared/IdoHyoji.luau:366` | 訳案 | 仮訳、着いた後 |
 | `Ido.Riyu.Hozon` | 上の札（理由） | 記録を保存できなかったため、移動をやめました | Your progress couldn't be saved, so the move was canceled | なし | `src/shared/IdoHyoji.luau:380` | 訳案 | 仮訳 |
+| `Ido.Riyu.Yomikomi` | 上の札（理由）・出撃前の画面の中止の欄 | 記録を読み込めていないため、移動をやめました | Your progress hasn't loaded, so the move was canceled | なし | `src/shared/IdoHyoji.luau:451` | 訳案 | 仮訳、#190 の PM判断 2026-11-14（中止後は各自の帰還）で足した、着いた戦闘のサーバーが出撃を中止した後の本人だけの帰還で、本人の記録の読み込みが終わらないか読み込めなかったので移さなかったとき（今いる場所は `Ido.Basho.ImaLobby`）、progress と canceled は `Ido.Riyu.Hozon` と同じ、幅は見積もっていない |
 | `Ido.Riyu.Shutsugeki` | 上の札（理由） | 戦場へ移動できませんでした | Couldn't move to the battlefield | なし | `src/shared/IdoHyoji.luau:381` | 訳案 | 仮訳、`Reject.IdoShippai` の前半と同じ訳 |
 | `Ido.Riyu.Kikan` | 上の札（理由） | 公開ロビーへ帰還できませんでした | Couldn't return to the public lobby | なし | `src/shared/IdoHyoji.luau:382` | 訳案 | 仮訳 |
 | `Ido.Riyu.OutoNashi` | 上の札（理由） | サーバーから応答がありませんでした | No response from the server | なし | `src/shared/IdoHyoji.luau:383` | 訳案 | 仮訳 |
