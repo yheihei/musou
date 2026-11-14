@@ -2192,6 +2192,8 @@ export type TouchControlsSection = {
 	OugiTapMoveMax: number,
 	OugiTapTimeMax: number,
 	HikeiNoticeMax: number,
+	HikeiNoticeShiboriGyoMax: number,
+	HikeiNoticeHojiMax: number,
 }
 
 export type SmallScreenSection = {
@@ -8204,6 +8206,12 @@ local Config: Config = {
 		-- タッチの配置で積む秘計の知らせの数の上限（超えたら古いものから消す）。知らせは文字が読めるよう
 		-- ほかの部品ほど縮めないので（SmallScreen 節の MinTextSize）、積む数を減らしてボタンと重ねない
 		HikeiNoticeMax = 1,
+		-- 操作ボタンに掛かる秘計の知らせの幅を絞って折り返すときの、添える文の行数の上限（HikeiNoticeOrikaeshi.haichiOf。見積もりにも
+		-- 実描画にも掛ける）。超える幅には絞らない（#144 の PM判断 2026-11-14 11:00。実 57px・4 行の細い絞りを通さない）。仮の値
+		HikeiNoticeShiboriGyoMax = 3,
+		-- 安全な置き場所が無くて出せない秘計の知らせを保持しておく秒の上限（HikeiNoticeHoji。達したら捨てて記録する。同じ PM判断の
+		-- 4。無期限に後回しにしない）。仮の値（知らせを出しておく Hikei 節の NoticeTime の 2 倍）
+		HikeiNoticeHojiMax = 8,
 	},
 
 	-- 小さい画面（スマホ横画面）の配置と、読める文字の大きさ。計算は SmallScreen.luau にある。

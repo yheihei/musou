@@ -45,6 +45,12 @@
 --   枠の下の操作ボタンの高さまで寄っている（spec の総当たり。1 件ぶんの範囲で寄せる模型の入らない 138 組は 138 組とも Takasa、
 --   実物の並びの範囲で寄せると入らない 2596 組のうち 909 組が置ける）
 -- - 会話の枠を出していない・戦況の帯の範囲が無いときは置かない（KaiwaNashi・SenkyoNashi。知らせは元の位置に出る）
+--
+-- 並びの置き場所（haichiOf。#144 の PM判断 2026-11-14 11:00）
+-- - 上の 3 つ（絞る・上の置き場所）を、並びの知らせごとに「元の場所 → 上（元の幅）→ 絞り → 保持」の順で選ぶ。並びを会話の枠の
+--   下へ寄せるかは、4 件ぶんの空の枠でなく、出している件数と高さ（narabiTakasaOf）で決める。上に書いた「未配置（今のまま出す）」は
+--   無くなり、どこにも置けない知らせは出さずに保持する（HikeiNoticeHoji）。絞りは添える文の行数の上限（Config.luau の
+--   TouchControls 節の HikeiNoticeShiboriGyoMax）までで、orikaeshiOf・senkyoShitaOf そのものの決まりは変えていない
 local Config = require("./Config")
 local KaiwaWaku = require("./KaiwaWaku")
 local TouchLayout = require("./TouchLayout")
@@ -520,6 +526,8 @@ export type SenkyoShitaInput = {
 	aida: number,
 	titleTakasa: Hakaru,
 	detailTakasa: Hakaru,
+	-- 実描画で添える文（無ければ見出し）が見積もりより多かった行数（省くと 0）。その分の高さを足して確かめる
+	detailTashi: number?,
 }
 
 -- 次の置き場所「上部の戦況の帯の下・会話の枠の上」に知らせ1件を置けるか
@@ -533,11 +541,21 @@ function HikeiNoticeOrikaeshi.senkyoShitaOf(input: SenkyoShitaInput): Okiba
 		input.titleTakasa,
 		input.detailTakasa
 	)
-	local iruHaba, iruTakasa = input.haba * s, gyo.takasa * s
 	-- 添える文（無ければ見出し）が 1 行多いときの高さ
 	local ichi = if input.detail ~= ""
 		then input.detailTakasa(input.detail, math.huge)
 		else input.titleTakasa(input.title, math.huge)
+	local tashi = (input.detailTashi or 0) * math.ceil(ichi - 1e-6)
+	if tashi > 0 then
+		gyo.takasa += tashi
+		if input.detail ~= "" then
+			gyo.detailTakasa += tashi
+			gyo.detailGyo += input.detailTashi or 0
+		else
+			gyo.titleTakasa += tashi
+		end
+	end
+	local iruHaba, iruTakasa = input.haba * s, gyo.takasa * s
 	local ooiTakasa = (gyo.takasa + math.ceil(ichi - 1e-6)) * s
 	local kakaru: { string } = {}
 	local okiba: Okiba = {
@@ -682,6 +700,287 @@ function HikeiNoticeOrikaeshi.senkyoShitaOf(input: SenkyoShitaInput): Okiba
 	okiba.akiTakasa = akiTakasa
 	okiba.ooiHairu = okiba.hairu and akiTakasa >= ooiTakasa - 1e-6
 	return okiba
+end
+
+-- 並びの中身の高さ（並びの単位）。takasa は出している知らせ1件ずつの高さ（消える途中の知らせ・撃破の札の枠・目標の指示も
+-- 入れる。保持している知らせは入れない）、aida は知らせどうしの間。1 件も無ければ 0
+function HikeiNoticeOrikaeshi.narabiTakasaOf(takasa: { number }, aida: number): number
+	local goukei = 0
+	for i, each in takasa do
+		goukei += each + (if i > 1 then aida else 0)
+	end
+	return goukei
+end
+
+-- 並びの知らせ1件（上から。新しい順）
+export type HaichiKen = {
+	-- 秘計の知らせか（置き場所を選ぶ。ほかの知らせ・撃破の札の枠は並びの元の場所に元の高さのまま）
+	hikei: boolean,
+	-- 秘計の知らせでない枠の高さ（並びの単位。省くと HEIGHT）
+	takasa: number?,
+	title: string?,
+	detail: string?,
+	detailKugiri: { string }?,
+	-- 消える途中か（並びの高さには数える。置き場所の決まりは変えない）
+	kieru: boolean?,
+	-- 実描画の結果。上の置き場所で添える文が見積もりより多かった行数、上の置き場所に実描画で入らなかったか、絞って出したら
+	-- 実描画で入らなかった（字が切れる・行数の上限を超える）幅（並びの単位）
+	ueTashi: number?,
+	ueNg: boolean?,
+	shiboriNg: { [number]: boolean }?,
+	-- 測り直しを重ねても決まらなかった（どの幅にも絞らない）
+	shiboriNgSubete: boolean?,
+}
+
+export type HaichiInput = {
+	-- 並びの左上（実際のピクセル。会話の枠の下へ寄せる前）
+	x: number,
+	y: number,
+	-- 知らせ1件の今の幅（並びの単位）、並びを縮める倍率、知らせどうしの間（並びの単位）
+	haba: number,
+	scale: number,
+	narabiAida: number,
+	-- 出している会話の枠と、上部の戦況の帯（実際のピクセル。無ければ nil）
+	kaiwa: Rect?,
+	senkyo: Rect?,
+	gamenHaba: number,
+	gamenTakasa: number,
+	-- 操作ボタンと、ほかの HUD（buhinOf）。ueHoka は上の置き場所だけが避ける部品（移動スティックを出す範囲）
+	botan: { Buhin },
+	hoka: { Buhin },
+	ueHoka: { Buhin }?,
+	gap: number,
+	aida: number,
+	-- 絞った知らせの添える文の行数の上限（Config.luau の TouchControls 節の HikeiNoticeShiboriGyoMax）
+	gyoMax: number,
+	titleTakasa: Hakaru,
+	detailTakasa: Hakaru,
+	ken: { HaichiKen },
+}
+
+-- 知らせ1件の置き場所。Moto は並びの元の場所に元の幅で 1 行ずつ、Ue は上部の戦況の帯の下・会話の枠の上に元の幅、Shiboru は
+-- 並びの中で幅を絞って折り返す、Hoji は安全な置き場所が無いので出さずに保持する
+export type Haichi = {
+	basho: "Moto" | "Ue" | "Shiboru" | "Hoji",
+	-- 左上（実際のピクセル。Hoji は元の幅で並びに置いたときの位置）と、幅と高さ（並びの単位）
+	x: number,
+	y: number,
+	haba: number,
+	takasa: number,
+	titleTakasa: number,
+	detailTakasa: number,
+	titleGyo: number,
+	detailGyo: number,
+	detailBun: string,
+	-- Hoji の理由（「絞れない理由/上に置けない理由」。絞れない理由は orikaeshiOf の riyu か、行数の上限を超える Gyo、実描画で
+	-- 入らなかった Jitsu。上に置けない理由は senkyoShitaOf の kakaru か、実描画で入らなかった Jitsu、ほかの知らせが置いてある Sumi）
+	riyu: string,
+	-- 元の幅で全文を出すのに要る幅と高さ（実際のピクセル）
+	iruHaba: number,
+	iruTakasa: number,
+	-- 確かめた絞りと上の置き場所（秘計の知らせで、確かめたときだけ）
+	orikaeshi: Kekka?,
+	okiba: Okiba?,
+}
+
+export type HaichiKekka = {
+	-- 並びの中身を会話の枠の下へ寄せる高さ（実際のピクセル）と、並びの中身の高さ（並びの単位。絞る前。Ue と Hoji は入れない）
+	oshi: number,
+	takasa: number,
+	ken: { Haichi },
+}
+
+-- 並びの知らせの置き場所をまとめて決める（#144 の PM判断 2026-11-14 11:00）
+-- - 並びの中身を会話の枠の下へ寄せるかは、4 件ぶんの空の枠でなく、実際に出している件数と高さ（narabiTakasaOf）で決める
+-- - 秘計の知らせは上から順に、(1) 並びの元の場所に元の幅で出して操作ボタンに掛からなければそのまま（Moto）(2) 掛かるなら、
+--   上部の戦況の帯の下・会話の枠の上に元の幅で全文が入ればそこ（Ue。1 件まで。並びに残る知らせにも掛からない）(3) 入らなければ、
+--   幅を絞って折り返す（Shiboru。添える文が gyoMax 行までで、実描画で入らなかった幅でないとき）(4) どれも無理なら出さずに
+--   保持する（Hoji。元の幅でボタンを覆う形でも、切れた字でも出さない）
+-- - Ue・Hoji に決まった知らせは並びから外れるので、残りの並びを寄せるかを数え直して決め直す
+function HikeiNoticeOrikaeshi.haichiOf(input: HaichiInput): HaichiKekka
+	local s = input.scale
+	local HEIGHT = HikeiNoticeOrikaeshi.HEIGHT
+	local soto: { [number]: Haichi } = {}
+	local ueSumi = false
+
+	-- 並びに残る知らせ（nozoku 番目を除く）の中身の高さと、寄せる高さ
+	local function narabiOf(nozoku: number?): (number, number)
+		local takasa: { number } = {}
+		for i, ken in input.ken do
+			if not soto[i] and i ~= nozoku then
+				table.insert(takasa, if ken.hikei then HEIGHT else ken.takasa or HEIGHT)
+			end
+		end
+		local naka = HikeiNoticeOrikaeshi.narabiTakasaOf(takasa, input.narabiAida)
+		if naka <= 0 then
+			return 0, 0
+		end
+		return naka,
+			KaiwaWaku.oshiOf(input.kaiwa, { x = input.x, y = input.y, width = input.haba * s, height = naka * s })
+	end
+
+	for _ = 1, #input.ken + 1 do
+		local naka, oshi = narabiOf(nil)
+		local y = input.y + oshi
+		local kekka: { Haichi } = {}
+		local hazushita = false
+		for i, ken in input.ken do
+			if soto[i] then
+				kekka[i] = soto[i]
+				continue
+			end
+			local title, detail = ken.title or "", ken.detail or ""
+			local moto: Haichi = {
+				basho = "Moto",
+				x = input.x,
+				y = y,
+				haba = input.haba,
+				takasa = if ken.hikei then HEIGHT else ken.takasa or HEIGHT,
+				titleTakasa = HikeiNoticeOrikaeshi.TITLE_TAKASA,
+				detailTakasa = HikeiNoticeOrikaeshi.DETAIL_TAKASA,
+				titleGyo = 1,
+				detailGyo = if detail == "" then 0 else 1,
+				detailBun = detail,
+				riyu = "",
+				iruHaba = input.haba * s,
+				iruTakasa = HEIGHT * s,
+			}
+			kekka[i] = moto
+			if not ken.hikei then
+				y += (moto.takasa + input.narabiAida) * s
+				continue
+			end
+			local k = HikeiNoticeOrikaeshi.orikaeshiOf({
+				x = input.x,
+				y = y,
+				haba = input.haba,
+				scale = s,
+				title = title,
+				detail = detail,
+				detailKugiri = ken.detailKugiri,
+				botan = input.botan,
+				hoka = input.hoka,
+				gap = input.gap,
+				titleTakasa = input.titleTakasa,
+				detailTakasa = input.detailTakasa,
+			})
+			moto.orikaeshi = k
+			if not k.kakaru then
+				y += (moto.takasa + input.narabiAida) * s
+				continue
+			end
+			-- (2) 上の置き場所。残りの並び（この知らせを除いて寄せ直した範囲）にも掛からない
+			local ueRiyu = "Sumi"
+			local okiba: Okiba? = nil
+			if ken.ueNg then
+				ueRiyu = "Jitsu"
+			elseif not ueSumi then
+				local hoka = table.clone(input.hoka)
+				for _, each in input.ueHoka or {} do
+					table.insert(hoka, each)
+				end
+				local nokoriNaka, nokoriOshi = narabiOf(i)
+				if nokoriNaka > 0 then
+					table.insert(hoka, {
+						name = "Narabi",
+						rect = {
+							x = input.x,
+							y = input.y + nokoriOshi,
+							width = input.haba * s,
+							height = nokoriNaka * s,
+						},
+					})
+				end
+				local o = HikeiNoticeOrikaeshi.senkyoShitaOf({
+					senkyo = input.senkyo,
+					kaiwa = input.kaiwa,
+					gamenHaba = input.gamenHaba,
+					gamenTakasa = input.gamenTakasa,
+					x = input.x,
+					haba = input.haba,
+					scale = s,
+					title = title,
+					detail = detail,
+					detailKugiri = ken.detailKugiri,
+					botan = input.botan,
+					hoka = hoka,
+					gap = input.gap,
+					aida = input.aida,
+					titleTakasa = input.titleTakasa,
+					detailTakasa = input.detailTakasa,
+					detailTashi = ken.ueTashi,
+				})
+				okiba = o
+				ueRiyu = table.concat(o.kakaru, ",")
+				if o.hairu then
+					ueSumi = true
+					soto[i] = {
+						basho = "Ue",
+						x = o.x,
+						y = o.y,
+						haba = o.haba,
+						takasa = o.takasa,
+						titleTakasa = o.titleTakasa,
+						detailTakasa = o.detailTakasa,
+						titleGyo = o.titleGyo,
+						detailGyo = o.detailGyo,
+						detailBun = o.detailBun,
+						riyu = "",
+						iruHaba = o.iruHaba or input.haba * s,
+						iruTakasa = o.iruTakasa or o.takasa * s,
+						orikaeshi = k,
+						okiba = o,
+					}
+					hazushita = true
+					break
+				end
+			end
+			moto.okiba = okiba
+			-- (3) 絞る
+			local shiboriRiyu = k.riyu or ""
+			if k.shiboru then
+				if ken.shiboriNgSubete or (ken.shiboriNg and ken.shiboriNg[k.haba]) then
+					shiboriRiyu = "Jitsu"
+				elseif k.detailGyo > input.gyoMax then
+					shiboriRiyu = "Gyo"
+				else
+					kekka[i] = {
+						basho = "Shiboru",
+						x = input.x,
+						y = y,
+						haba = k.haba,
+						takasa = k.takasa,
+						titleTakasa = k.titleTakasa,
+						detailTakasa = k.detailTakasa,
+						titleGyo = k.titleGyo,
+						detailGyo = k.detailGyo,
+						detailBun = k.detailBun,
+						riyu = "",
+						iruHaba = moto.iruHaba,
+						iruTakasa = moto.iruTakasa,
+						orikaeshi = k,
+						okiba = okiba,
+					}
+					y += (k.takasa + input.narabiAida) * s
+					continue
+				end
+			end
+			-- (4) 保持する
+			moto.basho = "Hoji"
+			moto.riyu = `{shiboriRiyu}/{ueRiyu}`
+			if okiba and okiba.iruTakasa then
+				moto.iruTakasa = okiba.iruTakasa
+			end
+			soto[i] = moto
+			hazushita = true
+			break
+		end
+		if not hazushita then
+			return { oshi = oshi, takasa = naka, ken = kekka }
+		end
+	end
+	-- ここへは来ない（1 回りごとに 1 件が並びから外れる）
+	error("HikeiNoticeOrikaeshi.haichiOf: 置き場所が決まらない")
 end
 
 -- 並びの範囲（実際のピクセル）と会話の枠から、並びの先頭の知らせの左上（実際のピクセル）。会話の枠の下へ寄せた位置

@@ -3220,6 +3220,8 @@ local SNAPSHOT = {
 		OugiTapMoveMax = 24,
 		OugiTapTimeMax = 0.8,
 		HikeiNoticeMax = 1,
+		HikeiNoticeShiboriGyoMax = 3,
+		HikeiNoticeHojiMax = 8,
 	},
 	SmallScreen = {
 		Width = 1000,
