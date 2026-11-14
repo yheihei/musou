@@ -43,6 +43,7 @@ local messages: { [RemoteSchema.RejectReason]: string } = {
 	NinzuFusoku = "設定した人数がそろっていません",
 	TochakuChushi = "全員がそろわなかったため、ここでは出撃できません。公開ロビーへ戻ってください",
 	TochakuMachi = "メンバーの到着を待っています",
+	KikanFuka = "今は公開ロビーへ戻れません",
 }
 
 -- 拒否の理由の文。表に無い理由はそのまま返す

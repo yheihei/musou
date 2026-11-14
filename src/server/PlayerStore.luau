@@ -18,6 +18,8 @@
 --   保存データに持つ。ReplicatedStorage.Shared.HozonRireki）。ただし、やり直すまでに同じ鍵へ別の入室が Config.PlayerStore.RirekiKensu 件以上
 --   書くか、履歴を知らない前の版のサーバーが書くと、もう一度入る（防げない。PlayerStoreGenkai.spec.luau）。
 --   2回当てても変わらない記録（Spec の idempotent）は履歴を持たず、保存の形を変えない
+-- - サーバーを移る前の検査に、すべての記録をまとめた様子を返す（kakikomiChu・mihozon・yomikomi）。読み込めなかった記録は、
+--   yominaosu で読み直せる（入室のときの読み込みは、失敗したら自分では読み直さない。#190）
 -- - Studio では本番と別の DataStore（名前の後ろに Studio を付ける）に保存する
 -- - Studio で DataStore が使えないとき（公開前のプレースや、API サービスへのアクセスを許していないとき）は、
 --   警告を出してサーバーのメモリにだけ保存する。サーバーを閉じると消える。確かめるための読み（Probe）はこのために Studio でだけ行い、
@@ -52,6 +54,25 @@ function PlayerStore.setKoshou(value: Koshou?): boolean
 	end
 	koshou = value
 	return true
+end
+
+-- 窓口で作る、記録の様子の見せかけ（Studio のテストプレイだけ。#190）。本物の記録と保存には触らず、サーバーを移る前の検査
+-- （kakikomiChu・mihozon・yomikomi）の返事だけを変える。Kakikomi は書いている最中、Mihozon は保存に失敗した変更が残っている、
+-- YomikomiChu は読み込みの途中、YomikomiShippai は読み込めなかった
+export type Mogi = "Kakikomi" | "Mihozon" | "YomikomiChu" | "YomikomiShippai"
+local mogi: Mogi? = nil
+
+-- 記録の様子の見せかけを作る（nil で止める）。本番では何もせず false
+function PlayerStore.setMogi(value: Mogi?): boolean
+	if not RunService:IsStudio() then
+		return false
+	end
+	mogi = value
+	return true
+end
+
+function PlayerStore.getMogi(): Mogi?
+	return mogi
 end
 
 export type Spec<Data, Change> = {
@@ -107,6 +128,8 @@ type Record<Data, Change> = {
 	written: number,
 	-- 書き直しを待っているか（1人に1つだけ動かす）
 	kakinaoshi: boolean,
+	-- 読み込めなかった記録を読み直している最中か（1人に1つだけ動かす）
+	yominaoshi: boolean,
 	-- 退室したか
 	left: boolean,
 }
@@ -120,9 +143,20 @@ local kakikomi: { (player: Player) -> boolean } = {}
 -- 作ったストアごとの、その人の記録に保存に失敗した変更が残っているかを返す関数
 local mihozon: { (player: Player) -> boolean } = {}
 
+-- 記録の読み込みの様子。Chu は読み込みの途中（入室の処理の前と、読み直しの途中も）、Shippai は読み込めなかった（新規の記録で
+-- 続けている）、Yometa は保存済みの記録を読めた（一度でも保存できたときも）
+export type Yomikomi = "Chu" | "Shippai" | "Yometa"
+-- 作ったストアごとの、その人の記録の読み込みの様子を返す関数
+local yomikomi: { (player: Player) -> Yomikomi } = {}
+-- 作ったストアごとの、その人の読み込めなかった記録を読み直す関数
+local yominaoshi: { (player: Player) -> () } = {}
+
 -- どれかの記録に、まだ書いていない変更があるか、保存している最中か。サーバーを移る前に待つのに使う（#192）。
 -- 保存が失敗して未保存のままの間も true（待つ側が上限の秒で打ち切る）
 function PlayerStore.kakikomiChu(player: Player): boolean
+	if mogi == "Kakikomi" or mogi == "Mihozon" then
+		return true
+	end
 	for _, check in kakikomi do
 		if check(player) then
 			return true
@@ -133,12 +167,43 @@ end
 
 -- どれかの記録に、保存に失敗して書けていない変更が残っているか（書き直しを待っている間も true）
 function PlayerStore.mihozon(player: Player): boolean
+	if mogi == "Mihozon" then
+		return true
+	end
 	for _, check in mihozon do
 		if check(player) then
 			return true
 		end
 	end
 	return false
+end
+
+-- すべての記録の読み込みの様子をまとめる（#190 の PM判断 2026-11-14。未保存と書き込み中の検査だけでは、読み込みが済んだ
+-- ことにならない）。どれかが途中なら Chu、途中が無くてどれかが読み込めていなければ Shippai、全部読めていれば Yometa
+function PlayerStore.yomikomi(player: Player): Yomikomi
+	if mogi == "YomikomiChu" then
+		return "Chu"
+	elseif mogi == "YomikomiShippai" then
+		return "Shippai"
+	end
+	local kekka: Yomikomi = "Yometa"
+	for _, check in yomikomi do
+		local jotai = check(player)
+		if jotai == "Chu" then
+			return "Chu"
+		elseif jotai == "Shippai" then
+			kekka = "Shippai"
+		end
+	end
+	return kekka
+end
+
+-- 読み込めなかった記録を読み直し始める（待たない。済んだかは yomikomi で見る）。読めている記録と、読み込みの途中の記録には
+-- 何もしない。入室のときの読み込みは失敗したら読み直さないので、押し直しで読み直せるようにする
+function PlayerStore.yominaosu(player: Player)
+	for _, naosu in yominaoshi do
+		task.spawn(naosu, player)
+	end
 end
 
 function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Change>
@@ -359,6 +424,21 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 		forgetIfDone(player, record)
 	end
 
+	-- 読んだ記録を取り込む（入室のときの読み込みと、読み直し）。読み込む間に保存できていれば、書いた記録の方が新しいので
+	-- 読んだ記録は捨てる
+	local function torikomu(record: Record<Data, Change>, stored: Data?, loaded: boolean, applied: number)
+		if record.loaded then
+			return
+		end
+		if stored then
+			record.base = stored
+		end
+		record.loaded = loaded
+		-- 読んだ記録に当たっている変更（書けたのに応答がエラーだった分）は、今の記録に重ねない
+		local skip = math.max(applied - record.written, 0)
+		record.data = applyAll(record.base, table.move(record.pending, skip + 1, #record.pending, 1, {}))
+	end
+
 	local function onPlayerAdded(player: Player)
 		if records[player] then
 			return
@@ -375,6 +455,7 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 			id = HttpService:GenerateGUID(false),
 			written = 0,
 			kakinaoshi = false,
+			yominaoshi = false,
 			left = false,
 		}
 		records[player] = record
@@ -383,19 +464,32 @@ function PlayerStore.new<Data, Change>(spec: Spec<Data, Change>): Store<Data, Ch
 			-- 読み込む間に抜けた
 			return
 		end
-		-- 読み込む間に保存できていれば、書いた記録の方が新しいので読んだ記録は捨てる
-		if not record.loaded then
-			if stored then
-				record.base = stored
-			end
-			record.loaded = loaded
-			-- 読んだ記録に当たっている変更（書けたのに応答がエラーだった分）は、今の記録に重ねない
-			local skip = math.max(applied - record.written, 0)
-			record.data = applyAll(record.base, table.move(record.pending, skip + 1, #record.pending, 1, {}))
-		end
+		torikomu(record, stored, loaded, applied)
 		record.ready = true
 		changedEvent:Fire(player)
 	end
+
+	table.insert(yomikomi, function(player: Player): Yomikomi
+		local record = records[player]
+		if not record or not record.ready or record.yominaoshi then
+			return "Chu"
+		end
+		return if record.loaded then "Yometa" else "Shippai"
+	end)
+	table.insert(yominaoshi, function(player: Player)
+		local record = records[player]
+		if not record or not record.ready or record.loaded or record.yominaoshi then
+			return
+		end
+		record.yominaoshi = true
+		local ok, stored, loaded, applied = pcall(read, player, record)
+		record.yominaoshi = false
+		if not ok or records[player] ~= record then
+			return
+		end
+		torikomu(record, stored, loaded, applied)
+		changedEvent:Fire(player)
+	end)
 
 	local function onPlayerRemoving(player: Player)
 		local record = records[player]

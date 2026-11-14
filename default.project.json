@@ -45,6 +45,9 @@
         "ReturnToLobby": {
           "$className": "RemoteEvent"
         },
+        "KobetsuKikan": {
+          "$className": "RemoteEvent"
+        },
         "SkipEventScene": {
           "$className": "RemoteEvent"
         },

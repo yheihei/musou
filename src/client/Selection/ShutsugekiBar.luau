@@ -17,6 +17,10 @@
 --   設定人数に足りない間は、ソロの説明を出さず、同じ場所に「あと1人を待っています」を出す（#191 の PM判断 2026-11-12。
 --   NinzuHyoji.annaiOf。設定人数 1 の組と、そろった後に 1 人で出撃する組はソロの説明のまま）。
 --   確認用に Members.SoroiMachi の Visible と Text、帯の Attribute の NinzuFusoku（あと何人か。検査が無効な間は無い）で読める
+-- - 着いた戦闘のサーバーが出撃を中止した後と、期待メンバーの到着を待っている間（workspace の Attribute の ShutsugekiTochaku。
+--   ShutsugekiIdo.shutsugekiTome）は、リーダーにも出撃ボタンを暗くし、押しても送らずに拒否の文を出す（サーバーも断る。#190 の
+--   PM判断 2026-11-14）。横の理由は、中止の後は短い文（IdoHyoji.CHUSHI_SHUTSUGEKI_TEXT。中止の理由と帰還の入口は欄のいちばん上の
+--   KikanSection）。確認用に帯の Attribute の Tome（断る理由。断らない間は無い）で読める
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,12 +28,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
+local IdoHyoji = require(ReplicatedStorage.Shared.IdoHyoji)
 local NinzuHyoji = require(ReplicatedStorage.Shared.NinzuHyoji)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
 local Shohai = require(ReplicatedStorage.Shared.Shohai)
+local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Tokugi = require(ReplicatedStorage.Shared.Tokugi)
 local SectionKit = require(script.Parent.SectionKit)
@@ -143,8 +149,20 @@ function ShutsugekiBar.build(context: SectionKit.Context): SectionKit.Section
 		BorderSizePixel = 0,
 	}, { members, button, reason })
 
+	-- 着いたサーバーが、このサーバーでの出撃を断っている理由（中止の後と、到着を待っている間）。断っていなければ nil
+	local function tomeOf(): ("TochakuChushi" | "TochakuMachi")?
+		local jotai = workspace:GetAttribute(ShutsugekiIdo.TOCHAKU_ATTRIBUTE)
+		return ShutsugekiIdo.shutsugekiTome(if type(jotai) == "string" then jotai else nil, false)
+	end
+
 	local isLeader = false
 	button.Activated:Connect(function()
+		local tome = tomeOf()
+		if tome then
+			SoundPlayer.playUi("Cancel")
+			context.notify(RejectMessage.of(tome))
+			return
+		end
 		if not isLeader then
 			SoundPlayer.playUi("Cancel")
 			context.notify(RejectMessage.of("NotLeader"))
@@ -228,10 +246,14 @@ function ShutsugekiBar.build(context: SectionKit.Context): SectionKit.Section
 		if not reject and state.soroi and state.jogen and not Boshu.ninzuSorou(true, #state.members, state.jogen) then
 			reject = "NinzuFusoku"
 		end
-		local canGo = reject == nil
+		local tome = tomeOf()
+		frame:SetAttribute("Tome", tome)
+		local canGo = reject == nil and tome == nil
 		button.BackgroundColor3 = if canGo then Ui.Color.GaugeFull else Ui.Color.Disabled
-		button.TextColor3 = if isLeader then Ui.Color.Text else Ui.Color.Disabled:Lerp(Ui.Color.Text, 0.5)
-		if not isLeader then
+		button.TextColor3 = if isLeader and not tome then Ui.Color.Text else Ui.Color.Disabled:Lerp(Ui.Color.Text, 0.5)
+		if tome then
+			reason.Text = if tome == "TochakuChushi" then IdoHyoji.CHUSHI_SHUTSUGEKI_TEXT else RejectMessage.of(tome)
+		elseif not isLeader then
 			reason.Text = "リーダーの出撃を待つ"
 		elseif reject then
 			reason.Text = RejectMessage.of(reject)
@@ -240,6 +262,13 @@ function ShutsugekiBar.build(context: SectionKit.Context): SectionKit.Section
 		end
 		reason.TextColor3 = if canGo then Ui.Color.Selected else Ui.Color.Text
 	end
+
+	workspace:GetAttributeChangedSignal(ShutsugekiIdo.TOCHAKU_ATTRIBUTE):Connect(function()
+		local state = lastState
+		if state then
+			update(state)
+		end
+	end)
 
 	return {
 		frame = frame :: Frame,

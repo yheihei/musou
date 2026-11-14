@@ -12,11 +12,19 @@
 --   失敗したら覆いが外れて、このボタンは残る
 -- - ゲームパッドの欄の進み（ステップ）のいちばん上に、出している間だけ入る（B で前の欄へ戻っていくと届く）。
 --   画面を開いたときに最初に選ぶボタンにはしない（A の連打で帰還を送らないように）
--- - 確認用に、ボタンの Attribute で読める。Oseru は押したら送るか、Leader は本人がリーダーか、Machi は連打の抑止の間か
+-- - 着いたサーバーが出撃を中止した後（workspace の Attribute の ShutsugekiTochaku が Chushi。#190 の PM判断 2026-11-14）は、
+--   同じ場所に、中止の理由と今いる場所（Chushi）、本人だけの帰還のボタン、最後の帰還が移れなかった理由（Shippai）を常設する
+--   （消える失敗の文に頼らない。画面を閉じて開き直しても、サーバーが置いた値と最後に終わった試行から出し直す）。
+--   ボタンはリーダーでなくても押せて、Remotes.KobetsuKikan を送る。移るのは本人だけで、2 人以上いる間はすぐ下にそう書く
+--   （IdoHyoji.modoruJibunSetsumei）。受け付けるかはサーバーが決める（IdoService。決まりは KobetsuKikan）。
+--   送っている間（覆いの間）と、本人の試行が終わった直後は、暗くして送らない
+-- - 確認用に、ボタンの Attribute で読める。Oseru は押したら送るか、Leader は本人がリーダーか、Machi は連打の抑止の間か、
+--   Kobetsu は中止の後の本人だけの帰還か
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local IdoHyoji = require(ReplicatedStorage.Shared.IdoHyoji)
+local KobetsuKikan = require(ReplicatedStorage.Shared.KobetsuKikan)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
@@ -48,6 +56,31 @@ function KikanSection.build(context: SectionKit.Context): SectionKit.Section
 		Text = "",
 		Visible = false,
 	})
+	-- 出撃を中止した後に常設する、理由と今いる場所
+	local chushiBun = Ui.text({
+		Name = "Chushi",
+		LayoutOrder = 0,
+		Size = UDim2.new(1, 0, 0, Ui.TextSize.Body + 4),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Font = Ui.Font.Bold,
+		TextSize = Ui.TextSize.Body,
+		TextColor3 = Ui.Color.Accent,
+		TextWrapped = true,
+		Text = IdoHyoji.chushiBun(),
+		Visible = false,
+	})
+	-- 出撃を中止した後に常設する、本人の最後の帰還が移れなかった理由（押し直しはすぐ上のボタン）
+	local shippai = Ui.text({
+		Name = "Shippai",
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, Ui.TextSize.Small + 4),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextSize = Ui.TextSize.Small,
+		TextColor3 = Ui.Color.HealthLow,
+		TextWrapped = true,
+		Text = "",
+		Visible = false,
+	})
 	local frame = Ui.create("Frame", {
 		Name = "Kikan",
 		LayoutOrder = -1,
@@ -57,23 +90,31 @@ function KikanSection.build(context: SectionKit.Context): SectionKit.Section
 		Visible = false,
 	}, {
 		Ui.create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }),
+		chushiBun,
 		button,
 		setsumei,
+		shippai,
 	})
 
 	local isLeader = false
+	-- 着いたサーバーが出撃を中止した後か（本人だけの帰還を出す）
+	local kobetsu = false
 	-- 抑止が明けたときの塗り直しの予定（新しい予定で古い予定を捨てる）
 	local machiToken = 0
 	local paint: () -> ()
 	function paint()
 		local nokori = IdoHyoji.modoruNokori(IdoClient.kikanOwatta(), os.clock())
 		local machi = nokori > 0
-		local oseru = isLeader and not machi
+		local oseru = if kobetsu then not machi and not IdoClient.busy() else isLeader and not machi
 		button.BackgroundColor3 = if oseru then Ui.Color.Panel else Ui.Color.Disabled
 		button.TextColor3 = if oseru then Ui.Color.Text else Ui.Color.Disabled:Lerp(Ui.Color.Text, 0.5)
 		button:SetAttribute("Oseru", oseru)
 		button:SetAttribute("Leader", isLeader)
 		button:SetAttribute("Machi", machi)
+		button:SetAttribute("Kobetsu", kobetsu)
+		local riyu = if kobetsu then IdoHyoji.kikanShippaiBun(IdoClient.kekka()) else nil
+		shippai.Text = riyu or ""
+		shippai.Visible = riyu ~= nil
 		machiToken += 1
 		if machi then
 			local token = machiToken
@@ -86,6 +127,16 @@ function KikanSection.build(context: SectionKit.Context): SectionKit.Section
 	end
 
 	button.Activated:Connect(function()
+		if kobetsu then
+			if IdoClient.busy() or IdoHyoji.modoruMachi(IdoClient.kikanOwatta(), os.clock()) then
+				-- 送っている間か、前の試行が終わった直後。送らない
+				SoundPlayer.playUi("Cancel")
+				return
+			end
+			SoundPlayer.playUi("Confirm")
+			context.send(KobetsuKikan.REMOTE)
+			return
+		end
 		if not isLeader then
 			SoundPlayer.playUi("Cancel")
 			context.notify(RejectMessage.of("NotLeader"))
@@ -107,23 +158,27 @@ function KikanSection.build(context: SectionKit.Context): SectionKit.Section
 		isLeader = SectionKit.isLeader(state)
 		local sento = workspace:GetAttribute(ShutsugekiIdo.SENTO_ATTRIBUTE) == true
 		frame.Visible = IdoHyoji.modoruDasu(sento, state.phase)
+		kobetsu = KobetsuKikan.dasu(sento, state.phase, workspace:GetAttribute(ShutsugekiIdo.TOCHAKU_ATTRIBUTE))
+		chushiBun.Visible = kobetsu
 		local ninzu = 0
 		for _, member in state.members do
 			if not member.waiting then
 				ninzu += 1
 			end
 		end
-		local bun = IdoHyoji.modoruSetsumei(isLeader, ninzu)
+		local bun = if kobetsu then IdoHyoji.modoruJibunSetsumei(ninzu) else IdoHyoji.modoruSetsumei(isLeader, ninzu)
 		setsumei.Text = bun or ""
 		setsumei.Visible = bun ~= nil
 		paint()
 	end
-	workspace:GetAttributeChangedSignal(ShutsugekiIdo.SENTO_ATTRIBUTE):Connect(function()
-		local state = lastState
-		if state then
-			update(state)
-		end
-	end)
+	for _, name in { ShutsugekiIdo.SENTO_ATTRIBUTE, ShutsugekiIdo.TOCHAKU_ATTRIBUTE } do
+		workspace:GetAttributeChangedSignal(name):Connect(function()
+			local state = lastState
+			if state then
+				update(state)
+			end
+		end)
+	end
 	-- 帰還の試行が終わったら、抑止の間だけ暗くする
 	IdoClient.changed:Connect(paint)
 

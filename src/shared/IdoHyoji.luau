@@ -13,7 +13,7 @@
 local Config = require("./Config")
 
 -- 読み込み表示の版。表示の決まりか計測の形を変えたら上げる（送った側と着いた側の版を計測に添える）
-local HAN = 2
+local HAN = 3
 
 export type Shurui = "Shutsugeki" | "Kikan"
 
@@ -31,6 +31,8 @@ export type TsuchiDan = "Hozon" | "Setsuzoku" | "Shippai"
 export type Riyu =
 	"HozonShippai" -- 保存に失敗した変更が残っていて、送らなかった（サーバー）
 	| "HozonJikangire" -- 書き終わらず、送らなかった（サーバー）
+	| "YomikomiShippai" -- 読み込めなかった記録があって、送らなかった（サーバー。本人だけの帰還。#190）
+	| "YomikomiJikangire" -- 記録の読み込みが終わらず、送らなかった（サーバー。本人だけの帰還。#190）
 	| "Teleport" -- 移動の呼び出しが失敗した（サーバー）
 	| "InitFailed" -- 移動の初期化に失敗し、やり直しを使い切った（サーバー）
 	| "IdoKigen" -- 送ってから期限が過ぎても残っていた（サーバー）
@@ -111,6 +113,10 @@ IdoHyoji.MODORU_TEXT = "公開ロビーへ戻る"
 -- 「公開ロビーへ戻る」のすぐ下の 1 行。リーダー以外には押せない理由、2 人以上で移るリーダーには一緒に移る人
 IdoHyoji.MODORU_LEADER_TEXT = "リーダーだけが戻せます"
 IdoHyoji.MODORU_ZENIN_TEXT = "出撃メンバー全員で戻ります"
+-- 着いたサーバーが出撃を中止した後の「公開ロビーへ戻る」のすぐ下の 1 行（2 人以上いるときだけ。ほかの人は移らない。#190）
+IdoHyoji.MODORU_JIBUN_TEXT = "自分だけが戻ります"
+-- 着いたサーバーが出撃を中止した後の、出撃ボタンの横の理由（出撃の帯は狭いので、拒否の文より短くする。#190）
+IdoHyoji.CHUSHI_SHUTSUGEKI_TEXT = "ここでは出撃できません"
 -- クライアントが、サーバーをまたいで計測を持ち越す TeleportService の設定の名前
 IdoHyoji.KEISOKU_SETTING = "IdoKeisoku"
 
@@ -119,6 +125,8 @@ local TSUCHI_DAN: { [string]: boolean } = { Hozon = true, Setsuzoku = true, Ship
 local SERVER_RIYU: { [string]: boolean } = {
 	HozonShippai = true,
 	HozonJikangire = true,
+	YomikomiShippai = true,
+	YomikomiJikangire = true,
 	Teleport = true,
 	InitFailed = true,
 	IdoKigen = true,
@@ -247,10 +255,11 @@ function IdoHyoji.modoruDasu(sento: boolean, phase: string): boolean
 end
 
 -- 戦闘のサーバーのロビーから、再戦なしで公開ロビーへの帰還を受け付けるか（サーバーの検査と、ボタンを明るくするか）。
--- leader は押した人がリーダーか（リザルトの帰還と同じ決まり）、machi は切符からの出撃を待っている間か。
--- 送っている最中の重なりは、送る側が 1 つの試行にまとめる
-function IdoHyoji.modoreru(sento: boolean, phase: string, leader: boolean, machi: boolean): boolean
-	return IdoHyoji.modoruDasu(sento, phase) and leader and not machi
+-- leader は押した人がリーダーか（リザルトの帰還と同じ決まり）、machi は切符からの出撃を待っている間か、
+-- chushi は着いたサーバーが出撃を中止した後か（その間は、リーダーが全員を移す帰還は受け付けない。各自が本人だけで帰る。
+-- KobetsuKikan。#190 の PM判断 2026-11-14）。送っている最中の重なりは、送る側が 1 つの試行にまとめる
+function IdoHyoji.modoreru(sento: boolean, phase: string, leader: boolean, machi: boolean, chushi: boolean?): boolean
+	return IdoHyoji.modoruDasu(sento, phase) and leader and not machi and not chushi
 end
 
 -- 帰還の試行が終わった直後で、「公開ロビーへ戻る」をまだ受け付けない間か（すぐ失敗する送り先への連打で試行を重ねない）。
@@ -439,6 +448,7 @@ end
 
 local RIYU: { [string]: string } = {
 	Hozon = "記録を保存できなかったため、移動をやめました",
+	Yomikomi = "記録を読み込めていないため、移動をやめました",
 	Shutsugeki = "戦場へ移動できませんでした",
 	Kikan = "公開ロビーへ帰還できませんでした",
 	OutoNashi = "サーバーから応答がありませんでした",
@@ -454,9 +464,8 @@ local BASHO: { [string]: string } = {
 	Ima = "今の場所のままです",
 }
 
--- 終わった試行について画面に出す文（理由と今いる場所）。出すものが無ければ nil（準備が済んだ、断られた、移動しなかった）。
--- 帰還できずに今のサーバーのロビーに残ったときは、公開ロビーへ帰還したとは書かない
-function IdoHyoji.shippaiBun(kekka: Kekka): string?
+-- 終わった試行について画面に出す理由の文（今いる場所は添えない）。出すものが無ければ nil（準備が済んだ、断られた、移動しなかった）
+function IdoHyoji.riyuBun(kekka: Kekka): string?
 	local riyu = kekka.riyu
 	if riyu == "Dekita" or riyu == "Yameta" or riyu == "Kyohi" or riyu == "Kirikae" then
 		return nil
@@ -468,6 +477,8 @@ function IdoHyoji.shippaiBun(kekka: Kekka): string?
 	local mae: string
 	if riyu == "HozonShippai" or riyu == "HozonJikangire" then
 		mae = RIYU.Hozon
+	elseif riyu == "YomikomiShippai" or riyu == "YomikomiJikangire" then
+		mae = RIYU.Yomikomi
 	elseif riyu == "OutoNashi" or riyu == "HyojiKigen" then
 		mae = RIYU[riyu]
 	elseif riyu == "Akirameta" or riyu == "JunbiKigen" then
@@ -477,7 +488,37 @@ function IdoHyoji.shippaiBun(kekka: Kekka): string?
 	else
 		mae = RIYU[kekka.shurui]
 	end
+	return mae
+end
+
+-- 終わった試行について画面に出す文（理由と今いる場所）。出すものが無ければ nil（準備が済んだ、断られた、移動しなかった）。
+-- 帰還できずに今のサーバーのロビーに残ったときは、公開ロビーへ帰還したとは書かない
+function IdoHyoji.shippaiBun(kekka: Kekka): string?
+	local mae = IdoHyoji.riyuBun(kekka)
+	if not mae then
+		return nil
+	end
 	return `{mae}。{BASHO[kekka.basho] or BASHO.Ima}`
+end
+
+-- 着いたサーバーが出撃を中止した後に、出撃前の画面に常設する文（理由と今いる場所。中止を見たときに出す文と同じ。#190）
+function IdoHyoji.chushiBun(): string
+	return `{RIYU.Chushi}。{BASHO.ImaLobby}`
+end
+
+-- 着いたサーバーが出撃を中止した後の「公開ロビーへ戻る」の下に常設する、本人の最後の帰還の試行が移れなかった理由
+-- （覆いが外れた後も、画面を閉じて開き直しても読める。#190）。最後に終わった試行が帰還の失敗でなければ nil
+function IdoHyoji.kikanShippaiBun(kekka: Kekka?): string?
+	if not kekka or kekka.shurui ~= "Kikan" then
+		return nil
+	end
+	return IdoHyoji.riyuBun(kekka)
+end
+
+-- 着いたサーバーが出撃を中止した後の「公開ロビーへ戻る」のすぐ下の 1 行。ninzu はサーバーに残っている出撃メンバーの数。
+-- 1 人なら出さない
+function IdoHyoji.modoruJibunSetsumei(ninzu: number): string?
+	return if ninzu >= 2 then IdoHyoji.MODORU_JIBUN_TEXT else nil
 end
 
 -- 画面に出す文のすべて（対訳の照合と、はみ出しの確認用）
@@ -488,6 +529,8 @@ function IdoHyoji.bunIchiran(): { string }
 		IdoHyoji.MODORU_TEXT,
 		IdoHyoji.MODORU_LEADER_TEXT,
 		IdoHyoji.MODORU_ZENIN_TEXT,
+		IdoHyoji.MODORU_JIBUN_TEXT,
+		IdoHyoji.CHUSHI_SHUTSUGEKI_TEXT,
 	}
 	for _, text in JOTAI do
 		table.insert(list, text)

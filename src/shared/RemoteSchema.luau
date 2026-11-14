@@ -13,6 +13,7 @@
 -- | SetKumiJogen | C→S | 募集の組の人数の上限（1〜MAX_JOGEN の整数。組のリーダーだけ有効。#191） |
 -- | TaishutsuKumi | C→S | なし（募集の組から本人だけ退出する。出撃前の画面の × と最上位の戻る。#185） |
 -- | Shutsugeki・Retry・ReturnToLobby | C→S | なし（リーダーだけ有効） |
+-- | KobetsuKikan | C→S | なし（着いた戦闘のサーバーが出撃を中止した後に、本人だけ公開ロビーへ帰る。#190） |
 -- | SkipEventScene | C→S | なし |
 -- | PartyState | S→C | PartyState |
 -- | SelectionRejected | S→C | RejectReason |
@@ -91,6 +92,7 @@ export type RejectReason =
 	| "NinzuFusoku" -- 募集の組の在籍の人数が、設定人数にそろっていない（#185。Config の Boshu 節の SoroiYukou が有効な間だけ）
 	| "TochakuChushi" -- 着いた戦闘のサーバーが、期待メンバーがそろわずに出撃を中止した後の出撃（#190）
 	| "TochakuMachi" -- 着いた戦闘のサーバーが、期待メンバーの到着を待っている間の出撃（#190）
+	| "KikanFuka" -- 本人だけの公開ロビーへの帰還を受け付けなかった（中止の状態でない、前の試行が終わった直後など。#190）
 RemoteSchema.rejectReasons = {
 	"NotLobby",
 	"NotLeader",
@@ -127,6 +129,7 @@ RemoteSchema.rejectReasons = {
 	"NinzuFusoku",
 	"TochakuChushi",
 	"TochakuMachi",
+	"KikanFuka",
 } :: { RejectReason }
 
 -- パーティーのメンバーごとの写し
@@ -239,6 +242,7 @@ RemoteSchema.clientToServer = {
 	"Shutsugeki",
 	"Retry",
 	"ReturnToLobby",
+	"KobetsuKikan",
 	"SkipEventScene",
 }
 RemoteSchema.serverToClient = {
@@ -294,6 +298,7 @@ RemoteSchema.validate = {
 	Shutsugeki = noArguments,
 	Retry = noArguments,
 	ReturnToLobby = noArguments,
+	KobetsuKikan = noArguments,
 	SkipEventScene = noArguments,
 }
 

@@ -24,8 +24,13 @@
 --   それと照らす（ShutsugekiIdo.shogo）。照合の合った期待メンバーの全員とリーダーがそろったら出撃する。
 --   Config.Ido.TochakuKigen 秒でそろわなければ、着いた人だけでは始めずに中止する（Chushi。#190 の PM判断 2026-11-14）。
 --   待っている間に照合の合わない人（切符なし・別の試行・中身の違う切符・期待メンバーでない人）が着いても中止する。
---   中止は戻らない。このサーバーではもう出撃を受け付けず（TochakuChushi）、着いた人はロビーのフェーズのまま、出撃前の画面の
---   「公開ロビーへ戻る」（保存の待ちを通る今までの帰還）で帰る。強制の帰還、追っての送り、報酬と記録の書き込みはしない
+--   中止は戻らない。このサーバーではもう出撃を受け付けず（TochakuChushi）、着いた人はロビーのフェーズのまま残る。
+--   強制の帰還、追っての送り、報酬と記録の書き込みはしない
+-- - 中止の後は、着いた各人が本人だけで公開ロビーへ帰る（Remotes.KobetsuKikan。決まりは ReplicatedStorage.Shared.KobetsuKikan。
+--   #190 の PM判断 2026-11-14）。リーダーかどうかも切符の照合も見ず、元リーダーの到着もほかの人の承認も待たない。
+--   移すのは頼んだ本人だけで、リーダーが全員を移す帰還（ReturnToLobby）は中止の間は受け付けない。
+--   送る前に本人の記録の読み込みと書き込みを見て（読み込めていない記録を保存済みとみなさない）、済まなければ移さずに理由を知らせる。
+--   読み込めなかった記録は、頼まれるたびに読み直しを始める。試行・連打の抑止・結果は人ごとに持ち、ほかの人の試行に触らない
 -- - 2人以上が実際に着くときの確認と、保存と読み込みの重なりは未確認（#185 の分割案 6・7）
 
 local HttpService = game:GetService("HttpService")
@@ -36,6 +41,7 @@ local TeleportService = game:GetService("TeleportService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local IdoHyoji = require(ReplicatedStorage.Shared.IdoHyoji)
+local KobetsuKikan = require(ReplicatedStorage.Shared.KobetsuKikan)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -67,6 +73,27 @@ type Okuri = {
 	hozon: number?,
 	-- 保存の待ちが済んで、移動を呼び出す段階に入ったか（入る前の初期化の失敗の知らせは、前の試行のものなので読まない）
 	yonda: boolean,
+	-- 中止の後の、本人だけの帰還か（members は 1 人。記録の読み込みも見て、終わりを人ごとに残す）
+	kobetsu: boolean,
+}
+
+-- 中止の後の本人だけの帰還の、人ごとの記録（確認用と、連打の抑止）
+type Kobetsu = {
+	name: string,
+	-- 受け付けた回数（新しい試行）、今の試行にまとめた回数、断った回数と最後の理由
+	uketa: number,
+	matometa: number,
+	kotowatta: number,
+	kyohi: string?,
+	-- 最後の試行の番号と進み。Machi は記録の待ち、Okutta は移動を呼んだ、ほかは移れなかった理由
+	ban: number?,
+	kekka: string?,
+	-- 最後の試行で、送る前に見た記録の様子（最初に見たもの）
+	kiroku: string?,
+	-- 最後の試行で、移動の呼び出しに渡した相手（名前）
+	saki: string?,
+	-- 最後の試行が終わった（移れなかった）時刻（os.clock）
+	owatta: number?,
 }
 
 -- 着いたサーバーの、切符からの出撃の進み
@@ -125,6 +152,13 @@ local jidoChu = false
 local mogiBan = 0
 -- 入ったときに読んだ切符の種類（UserId から。確認用）
 local kippuShurui: { [number]: string } = {}
+-- 中止の後の本人だけの帰還の記録（UserId から。サーバーの間は残す）
+local kobetsu: { [number]: Kobetsu } = {}
+-- 最後に移動の呼び出しに渡した相手（試行の番号と名前。確認用。窓口で呼び出しを止めている間も残す）
+local saigoSaki: string? = nil
+-- 窓口の、記録の様子の見せかけを戻す予定（新しい予定で古い予定を捨てる）
+local mogiKirokuToken = 0
+local rejectedRemote: RemoteEvent? = nil
 
 -- 戦闘のサーバーか（決めるのは SentoHantei）
 function IdoService.isSento(): boolean
@@ -165,7 +199,14 @@ local function otosu(okuri: Okuri, riyu: string, hyoji: IdoHyoji.Riyu)
 		return
 	end
 	okuri.owari = true
-	if okuri.shurui == "Kikan" then
+	if okuri.kobetsu then
+		-- 本人だけの帰還の終わりは、人ごとに残す（ほかの人の帰還を抑えない）
+		local kiroku = kobetsu[okuri.members[1].UserId]
+		if kiroku and kiroku.ban == okuri.ban then
+			kiroku.kekka = hyoji
+			kiroku.owatta = os.clock()
+		end
+	elseif okuri.shurui == "Kikan" then
 		kikanOwatta = os.clock()
 	end
 	-- 落とした先のフェーズの変化より先に、理由と今いる場所を知らせる
@@ -181,7 +222,28 @@ local function otosu(okuri: Okuri, riyu: string, hyoji: IdoHyoji.Riyu)
 	okuri.otosu()
 end
 
+-- 本人の記録の様子（すべての記録の読み込みと書き込みをまとめたもの）
+local function kirokuOf(player: Player): KobetsuKikan.Kiroku
+	return KobetsuKikan.kiroku(
+		PlayerStore.yomikomi(player),
+		PlayerStore.kakikomiChu(player),
+		PlayerStore.mihozon(player)
+	)
+end
+
 local function teleport(okuri: Okuri, players: { Player })
+	local names = {}
+	for _, player in players do
+		table.insert(names, player.Name)
+	end
+	saigoSaki = `{okuri.ban}:{table.concat(names, "+")}`
+	if okuri.kobetsu then
+		local kiroku = kobetsu[okuri.members[1].UserId]
+		if kiroku and kiroku.ban == okuri.ban then
+			kiroku.kekka = "Okutta"
+			kiroku.saki = table.concat(names, "+")
+		end
+	end
 	if tome then
 		-- 窓口で止めている。呼ばずに、送ったまま残ったときと同じにする
 		return
@@ -201,8 +263,9 @@ local function okuru(
 	options: TeleportOptions,
 	otosuFn: () -> (),
 	shurui: IdoHyoji.Shurui,
-	basho: IdoHyoji.Basho
-)
+	basho: IdoHyoji.Basho,
+	kobetsuKa: boolean?
+): Okuri
 	okutta += 1
 	local okuri: Okuri = {
 		members = members,
@@ -216,6 +279,7 @@ local function okuru(
 		basho = basho,
 		hozon = nil,
 		yonda = false,
+		kobetsu = kobetsuKa == true,
 	}
 	for _, member in members do
 		idoChu[member.UserId] = okuri
@@ -223,7 +287,18 @@ local function okuru(
 	task.spawn(function()
 		-- 送る人の記録の書き込みが済むのを待つ。上限が来ても書けていなければ送らない（着いた先が古い記録で始めるのを避ける。#192）
 		local hajime = os.clock()
-		local function hozon(): ShutsugekiIdo.Hozon
+		-- 2 つ目は、送らないときに画面に出す理由
+		local function hozon(): (ShutsugekiIdo.Hozon, IdoHyoji.Riyu?)
+			if okuri.kobetsu then
+				-- 本人だけの帰還は、記録の読み込みも見る（読み込めていない記録を保存済みとみなさない。#190）
+				local machi = KobetsuKikan.matsu(kirokuOf(members[1]), os.clock() - hajime)
+				if machi == "Okuru" then
+					return "Kaketa", nil
+				elseif machi == "Matsu" then
+					return "Matsu", nil
+				end
+				return if machi == "HozonShippai" or machi == "YomikomiShippai" then "Shippai" else "Jikangire", machi
+			end
 			local chu, shippai = false, false
 			for _, member in members do
 				if member.Parent then
@@ -231,16 +306,18 @@ local function okuru(
 					shippai = shippai or PlayerStore.mihozon(member)
 				end
 			end
-			return ShutsugekiIdo.hozon(chu, shippai, os.clock() - hajime)
+			local kekka = ShutsugekiIdo.hozon(chu, shippai, os.clock() - hajime)
+			return kekka,
+				if kekka == "Shippai" then "HozonShippai" elseif kekka == "Jikangire" then "HozonJikangire" else nil
 		end
-		local kekka = hozon()
+		local kekka, riyu = hozon()
 		if kekka == "Matsu" then
 			-- 待つときだけ、保存の待ちを知らせる（書けていれば、すぐ接続へ進む）
 			shiraseru(okuri, "Hozon")
 		end
 		while kekka == "Matsu" and not okuri.owari do
 			task.wait(0.1)
-			kekka = hozon()
+			kekka, riyu = hozon()
 		end
 		hozonMatta = os.clock() - hajime
 		hozonKekka = kekka
@@ -249,7 +326,7 @@ local function okuru(
 			return
 		end
 		if kekka ~= "Kaketa" then
-			otosu(okuri, `Hozon{kekka}`, if kekka == "Shippai" then "HozonShippai" else "HozonJikangire")
+			otosu(okuri, if okuri.kobetsu then `Kobetsu{riyu}` else `Hozon{kekka}`, riyu or "HozonJikangire")
 			return
 		end
 		local iru: { Player } = {}
@@ -268,6 +345,7 @@ local function okuru(
 		task.wait(Config.Ido.IdoKigen)
 		otosu(okuri, "IdoKigen", "IdoKigen")
 	end)
+	return okuri
 end
 
 local function isIdoChu(members: { Player }): boolean
@@ -345,7 +423,9 @@ local function okuruKikan(player: Player, members: { Player }, koko: () -> ()): 
 	if phase == "Lobby" then
 		local current = tochaku
 		local machi = current ~= nil and current.jotai == "Machi"
-		if not IdoHyoji.modoreru(true, phase, PartyService.getLeader() == player, machi) then
+		-- 出撃を中止した後は、リーダーが全員を移す帰還を受け付けない（各自が本人だけで帰る。okuruKobetsu）
+		local chushi = current ~= nil and KobetsuKikan.chushi(current.jotai)
+		if not IdoHyoji.modoreru(true, phase, PartyService.getLeader() == player, machi, chushi) then
 			return false
 		end
 		-- 前の帰還の試行が終わった直後は受け付けない（すぐ失敗する送り先への連打で試行を重ねない。ボタンも同じ秒だけ送らない）
@@ -358,6 +438,65 @@ local function okuruKikan(player: Player, members: { Player }, koko: () -> ()): 
 	options:SetTeleportData(ShutsugekiIdo.kikanKippu() :: any)
 	okuru(members, kikanSakiOverride or game.PlaceId, options, koko, "Kikan", "ImaLobby")
 	return true
+end
+
+local function kobetsuOf(player: Player): Kobetsu
+	local kiroku = kobetsu[player.UserId]
+	if not kiroku then
+		kiroku = { name = player.Name, uketa = 0, matometa = 0, kotowatta = 0 }
+		kobetsu[player.UserId] = kiroku
+	end
+	return kiroku
+end
+
+-- 着いたサーバーが出撃を中止した後に、taisho を本人だけで公開ロビーへ帰す（#190 の PM判断 2026-11-14）。yokyu は頼んだ人で、
+-- taisho と違えば断る（Remote からは、いつも同じ人）。受け付けるかは KobetsuKikan.uketsuke が決め、送る前の記録の待ちは
+-- 今までの帰還と同じ okuru を通る（記録の読み込みも見る）。送っている最中の重なりは今の試行にまとめ、新しく送らない。
+-- 選択・フェーズ・パーティー・報酬・記録は変えない。送れなかったら本人に理由を知らせ、本人は押し直せる
+local function okuruKobetsu(yokyu: Player, taisho: Player): KobetsuKikan.Uketsuke
+	local kiroku = kobetsuOf(yokyu)
+	local mae = if yokyu == taisho then kiroku else kobetsu[taisho.UserId]
+	local current = tochaku
+	local uketsuke = KobetsuKikan.uketsuke({
+		sento = SentoHantei.isSento(),
+		phase = PartyService.getPhase(),
+		jotai = if current then current.jotai else nil,
+		yokyu = yokyu.UserId,
+		taisho = taisho.UserId,
+		iru = taisho.Parent ~= nil,
+		soshinChu = idoChu[taisho.UserId] ~= nil,
+		owatta = if mae then mae.owatta else nil,
+		now = os.clock(),
+	})
+	if uketsuke == "Matomeru" then
+		kiroku.matometa += 1
+		return uketsuke
+	elseif uketsuke ~= "Ukeru" then
+		kiroku.kotowatta += 1
+		kiroku.kyohi = uketsuke
+		return uketsuke
+	end
+	kiroku.uketa += 1
+	kiroku.kiroku = kirokuOf(taisho)
+	kiroku.kekka = "Machi"
+	kiroku.saki = nil
+	-- 読み込めなかった記録があれば、読み直しを始める（済むまでは読み込みの途中として待つ）
+	PlayerStore.yominaosu(taisho)
+	local options = Instance.new("TeleportOptions")
+	options:SetTeleportData(ShutsugekiIdo.kikanKippu() :: any)
+	-- 番号は okuru が決める（次の番号）。okuru は記録の待ちを同じ呼び出しの中で始め、すぐ終わることもあるので、先に残す
+	kiroku.ban = okutta + 1
+	okuru({ taisho }, kikanSakiOverride or game.PlaceId, options, function() end, "Kikan", "ImaLobby", true)
+	return uketsuke
+end
+
+-- Remotes.KobetsuKikan。引数を持たない（届いた引数は読まない）。移すのは送った本人だけ
+local function onKobetsuKikan(player: Player)
+	local uketsuke = okuruKobetsu(player, player)
+	local remote = rejectedRemote
+	if remote and KobetsuKikan.kotowatta(uketsuke) then
+		remote:FireClient(player, KobetsuKikan.REJECT)
+	end
 end
 
 local function onTeleportInitFailed(player: Player, result: Enum.TeleportResult, message: string)
@@ -641,6 +780,31 @@ local function mogiKippu(ninzu: number, leaderHoka: boolean, shiko: string): Shu
 	return ShutsugekiIdo.shutsugekiKippu(stage, list, if leaderHoka then 1 else list[1].id, shiko)
 end
 
+-- 中止の後の本人だけの帰還の、人ごとの記録の 1 行（DumpIdo）。名前の順
+local function kobetsuBun(): string
+	local list: { string } = {}
+	for _, kiroku in kobetsu do
+		table.insert(
+			list,
+			string.format(
+				"%s(uketa=%d,matometa=%d,kotowatta=%d,kyohi=%s,ban=%s,kiroku=%s,kekka=%s,saki=%s,machi=%s)",
+				kiroku.name,
+				kiroku.uketa,
+				kiroku.matometa,
+				kiroku.kotowatta,
+				kiroku.kyohi or "-",
+				if kiroku.ban then tostring(kiroku.ban) else "-",
+				kiroku.kiroku or "-",
+				kiroku.kekka or "-",
+				kiroku.saki or "-",
+				tostring(kiroku.owatta ~= nil and os.clock() - kiroku.owatta < Config.Ido.ModoruMachi)
+			)
+		)
+	end
+	table.sort(list)
+	return if #list > 0 then table.concat(list, ",") else "-"
+end
+
 local function registerDebugCommands()
 	DebugCommand.register(
 		"SetYoyakuIdo",
@@ -812,9 +976,58 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"KobetsuKikan",
+		"<プレイヤー名> [移す人のプレイヤー名]",
+		"Remotes.KobetsuKikan と同じ処理で、着いた戦闘のサーバーが出撃を中止した後（DumpIdo の tochaku が Chushi）に、本人だけを公開ロビーへ帰す（#190。出撃前の画面の中止の欄の「公開ロビーへ戻る」と同じ）。返り値の uketsuke は Ukeru（新しい試行として受け付けた）・Matomeru（送っている最中なので今の試行にまとめた）・Hoka（頼んだ人と移す人が違う。2 つ目の名前を変えたときだけ）・Inai・Sento（戦闘のサーバーでない）・Phase（ロビーのフェーズでない）・Jotai（中止の状態でない）・Machi（本人の前の試行が終わった直後）。続きは DumpIdo の kobetsu と同じ",
+		function(name, taishoName)
+			local yokyu = DebugCommand.findPlayer(name)
+			local taisho = if taishoName ~= nil then DebugCommand.findPlayer(taishoName) else yokyu
+			local uketsuke = okuruKobetsu(yokyu, taisho)
+			return `uketsuke={uketsuke} kobetsu={kobetsuBun()}`
+		end
+	)
+	DebugCommand.register(
+		"MogiKiroku",
+		"<off|kakikomi|mihozon|yomikomi|yomishippai> [戻すまでの秒]",
+		"Studio のテストプレイの間、サーバーを移る前の記録の検査の返事だけを見せかけにする（#190。本物の記録と保存には触らない。本番では何もしない）。kakikomi は書いている最中、mihozon は保存に失敗した変更が残っている、yomikomi は読み込みの途中、yomishippai は読み込めなかった。全員の、出撃と帰還の送る前の待ちに効く（読み込みを見るのは、中止の後の本人だけの帰還だけ）。秒を付けると、その秒の後に off に戻る（待ってから通る場合の確認）。本物の保存の失敗は SetHozonKoshou",
+		function(value, byo)
+			local mogi: PlayerStore.Mogi? = nil
+			if value == "kakikomi" then
+				mogi = "Kakikomi"
+			elseif value == "mihozon" then
+				mogi = "Mihozon"
+			elseif value == "yomikomi" then
+				mogi = "YomikomiChu"
+			elseif value == "yomishippai" then
+				mogi = "YomikomiShippai"
+			elseif value ~= "off" then
+				error(
+					`off・kakikomi・mihozon・yomikomi・yomishippai のどれかで指定する（{tostring(value)}）`,
+					0
+				)
+			end
+			local nokori = if byo ~= nil then DebugCommand.toNumber(byo, "戻すまでの秒") else nil
+			if not PlayerStore.setMogi(mogi) then
+				return "本番では記録の様子を見せかけにしない"
+			end
+			mogiKirokuToken += 1
+			local token = mogiKirokuToken
+			if mogi and nokori then
+				task.delay(nokori, function()
+					if mogiKirokuToken == token then
+						PlayerStore.setMogi(nil)
+					end
+				end)
+			end
+			return `記録の様子の見せかけは {mogi or "なし"}{if mogi and nokori
+				then `（{nokori} 秒で戻す）`
+				else ""}`
+		end
+	)
+	DebugCommand.register(
 		"DumpIdo",
 		"",
-		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み（進み(ステージ,最初の人が着いてからの秒,kyohi=最後に断られた理由,tsuita=照合の合った切符で着いている数/期待メンバーの数（中止の後は中止したときの数）,leader=切符のリーダーが着いているか,shiko=試行の名前,chushi=中止の理由（Kigen は期限までにそろわなかった、Fuitchi は待っている間に照合の合わない人が着いた）,fuitchi=照合の合わなかった回数,shogo=最後の照合（UserId:結果@そのときの進み））。進みの Chushi は期待メンバーがそろわずに出撃を中止した状態で、このサーバーではもう出撃を受け付けない）、hozon は最後に送る前に記録の書き込みを待った秒と結果（Kaketa は書けて送った、Shippai は保存に失敗した変更が残って送らなかった、Jikangire は書き終わらずに送らなかった）、tsuchi は最後にメンバーの Attribute（IdoJotai）に置いた知らせ（番号|種類|段階|理由|失敗の後にいる場所|やり直した回数|保存を待った秒。やり直した回数は、その試行で TeleportInitFailed からやり直した合計で、人ごとではない。上限は Config の Ido 節の Yarinaoshi）、tome は移動の呼び出しを止めているか、modoru は最後に帰還の試行が終わってからの秒/その直後なのでロビーからの帰還を受け付けない間か（Config の Ido 節の ModoruMachi 秒）/受け付けなかった回数（試行がまだ無ければ秒は -）、han は読み込み表示の版とプレースの版",
+		"サーバーを移る経路の状態を返す。sento は戦闘のサーバーか、yukou は経路の旗、keika はサーバーの経過秒、okutta は送った回数、otoshita は同じサーバーの中の動きへ落とした回数（riyu は最後の理由）、idoChu は送っている最中の人数、kippu は入ったときの切符の種類、tochaku は切符からの出撃の進み（進み(ステージ,最初の人が着いてからの秒,kyohi=最後に断られた理由,tsuita=照合の合った切符で着いている数/期待メンバーの数（中止の後は中止したときの数）,leader=切符のリーダーが着いているか,shiko=試行の名前,chushi=中止の理由（Kigen は期限までにそろわなかった、Fuitchi は待っている間に照合の合わない人が着いた）,fuitchi=照合の合わなかった回数,shogo=最後の照合（UserId:結果@そのときの進み））。進みの Chushi は期待メンバーがそろわずに出撃を中止した状態で、このサーバーではもう出撃を受け付けない）、hozon は最後に送る前に記録の書き込みを待った秒と結果（Kaketa は書けて送った、Shippai は保存に失敗した変更が残って送らなかった、Jikangire は書き終わらずに送らなかった）、tsuchi は最後にメンバーの Attribute（IdoJotai）に置いた知らせ（番号|種類|段階|理由|失敗の後にいる場所|やり直した回数|保存を待った秒。やり直した回数は、その試行で TeleportInitFailed からやり直した合計で、人ごとではない。上限は Config の Ido 節の Yarinaoshi）、tome は移動の呼び出しを止めているか、modoru は最後に帰還の試行が終わってからの秒/その直後なのでロビーからの帰還を受け付けない間か（Config の Ido 節の ModoruMachi 秒）/受け付けなかった回数（試行がまだ無ければ秒は -）、han は読み込み表示の版とプレースの版。saki は最後に移動の呼び出しに渡した相手（試行の番号:名前。SetIdoTome で止めている間も残す）、mogi は記録の様子の見せかけ（MogiKiroku）、kobetsu は中止の後の本人だけの帰還の人ごとの記録（名前(uketa=受け付けた回数,matometa=送っている最中で今の試行にまとめた回数,kotowatta=断った回数,kyohi=最後に断った理由,ban=最後の試行の番号,kiroku=その試行で最初に見た記録の様子（Sumi・Kakikomi・Mihozon・YomikomiChu・YomikomiShippai）,kekka=進み（Machi は記録の待ち、Okutta は移動を呼んだ、ほかは移れなかった理由）,saki=移動の呼び出しに渡した相手,machi=終わった直後で受け付けない間か)）",
 		function()
 			local chu = 0
 			for _ in idoChu do
@@ -826,7 +1039,7 @@ local function registerDebugCommands()
 			end
 			local current = tochaku
 			return string.format(
-				"sento=%s yukou=%s keika=%.1f okutta=%d otoshita=%d riyu=%s idoChu=%d kippu=%s tochaku=%s phase=%s hozon=%s tsuchi=%s tome=%s modoru=%s han=%d/%d",
+				"sento=%s yukou=%s keika=%.1f okutta=%d otoshita=%d riyu=%s idoChu=%d kippu=%s tochaku=%s phase=%s hozon=%s tsuchi=%s tome=%s modoru=%s han=%d/%d saki=%s mogi=%s kobetsu=%s",
 				tostring(SentoHantei.isSento()),
 				tostring(yukou()),
 				workspace.DistributedGameTime,
@@ -847,7 +1060,10 @@ local function registerDebugCommands()
 					modoruKotowatta
 				),
 				IdoHyoji.HAN,
-				game.PlaceVersion
+				game.PlaceVersion,
+				saigoSaki or "-",
+				PlayerStore.getMogi() or "-",
+				kobetsuBun()
 			)
 		end
 	)
@@ -861,6 +1077,17 @@ function IdoService.start()
 	StageService.setShutsugekiTome(shutsugekiTome)
 	StageService.setKumiOkuri(okuruKumi)
 	TeleportService.TeleportInitFailed:Connect(onTeleportInitFailed)
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	rejectedRemote = remotes:WaitForChild("SelectionRejected") :: RemoteEvent
+	-- KobetsuKikan は default.project.json に宣言してある。動いている rojo serve は宣言の追加を拾わないので（開き直すまで
+	-- プレースに無い）、無ければここで作る（PartyService の SetKumiJogen と同じ）。宣言が届いた後は何もしない
+	local kobetsuRemote = remotes:FindFirstChild(KobetsuKikan.REMOTE)
+	if not kobetsuRemote then
+		kobetsuRemote = Instance.new("RemoteEvent")
+		kobetsuRemote.Name = KobetsuKikan.REMOTE
+		kobetsuRemote.Parent = remotes
+	end
+	(kobetsuRemote :: RemoteEvent).OnServerEvent:Connect(onKobetsuKikan)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, player in Players:GetPlayers() do

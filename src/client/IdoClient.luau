@@ -133,6 +133,11 @@ function IdoClient.kikanOwatta(): number?
 	return kikanOwattaAt
 end
 
+-- 最後に終わった試行（理由と今いる場所）。次に終わるまで残る（出撃前の画面が、中止の後の帰還の失敗の理由を常設するのに使う。#190）
+function IdoClient.kekka(): IdoHyoji.Kekka?
+	return state.kekka
+end
+
 -- 覆いの部品を作る。parent が nil なら、どこにも置かない（Roblox の移動画面に引き継ぐ絵）
 local function buildOoi(parent: Instance?, shurui: IdoHyoji.Shurui, jotai: string): Ooi
 	local ten: { Frame } = {}

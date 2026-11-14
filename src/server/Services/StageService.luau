@@ -778,7 +778,8 @@ end
 -- 戦闘のサーバーのロビーに残った組（帰還に失敗した後など）を、再戦なしで公開ロビーへ帰す（#187 の PM判断 2026-11-12）。
 -- リザルトの帰還と同じ決まりで、リーダーが送ったときだけ受け付け、出撃するメンバー（待機中でない人）の全員を一緒に送る。
 -- 送るか（戦闘のサーバーか、切符からの出撃を待つ間でないか）は帰還の受け持ち（IdoService）が決め、保存の待ちも毎回通す。
--- 送れなかったときは何も変えない（選択とフェーズはそのまま。押し直せる）。報酬と記録は足さない
+-- 送れなかったときは何も変えない（選択とフェーズはそのまま。押し直せる）。報酬と記録は足さない。
+-- 着いたサーバーが出撃を中止した後は、帰還の受け持ちが受け付けない（各自が本人だけで帰る。Remotes.KobetsuKikan。#190）
 function StageService.modoruKokai(player: Player): boolean
 	local okuru = kikanOkuri
 	if phase ~= "Lobby" or not okuru or PartyService.getLeader() ~= player then

@@ -29,7 +29,8 @@
 -- - サーバーを移れなかった理由と今いる場所の文（IdoClient.shippai）は、この画面を出している間はパネルの中に出す
 --   （画面の上の浮いた文は見出しに重なるので、IdoClient.shiraseAzukaru で隠す。#187 の PM判断 2026-11-12）。
 --   大きい画面は下の拒否の理由の欄、小さい画面は欄のいちばん上の行（Body.IdoShippai。見出しに重ねると、折り返した文が
---   いちばん上の「公開ロビーへ戻る」を覆うため）。出しておく秒は Config の Ido 節の ShippaiHyoji
+--   いちばん上の「公開ロビーへ戻る」を覆うため）。出しておく秒は Config の Ido 節の ShippaiHyoji。
+--   着いたサーバーが出撃を中止した後は、欄のいちばん上（KikanSection）が同じ文を常設するので、ここには出さない（#190）
 -- - 確認用に、今ゲームパッドで移れる段の名前（上から順）を ScreenGui の Attribute の Dan にコンマ区切りで置く
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -38,10 +39,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
+local KobetsuKikan = require(ReplicatedStorage.Shared.KobetsuKikan)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SentakuDan = require(ReplicatedStorage.Shared.SentakuDan)
 local SentakuHiraki = require(ReplicatedStorage.Shared.SentakuHiraki)
+local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
@@ -363,6 +366,7 @@ function SelectionController.start()
 				IdoClient.busy()
 				or (remoteName == "Shutsugeki" and not IdoClient.osu("Shutsugeki"))
 				or (remoteName == "ReturnToLobby" and not IdoClient.osu("Kikan"))
+				or (remoteName == KobetsuKikan.REMOTE and not IdoClient.osu("Kikan"))
 			then
 				return
 			end
@@ -667,7 +671,16 @@ function SelectionController.start()
 			local bun, ban, nokori = IdoClient.shippai()
 			if bun and ban ~= shippaiBan then
 				shippaiBan = ban
-				showShippai(bun, math.min(nokori, Config.Ido.ShippaiHyoji))
+				-- 着いたサーバーが出撃を中止した後は、理由・今いる場所・帰還が移れなかった理由を欄のいちばん上に常設している
+				-- （KikanSection。#190）。同じ文を、消える欄に重ねて出さない
+				local josetsu = KobetsuKikan.dasu(
+					workspace:GetAttribute(ShutsugekiIdo.SENTO_ATTRIBUTE) == true,
+					state.phase,
+					workspace:GetAttribute(ShutsugekiIdo.TOCHAKU_ATTRIBUTE)
+				)
+				if not josetsu then
+					showShippai(bun, math.min(nokori, Config.Ido.ShippaiHyoji))
+				end
 			end
 		end
 		if visible and not wasVisible and Ui.inputKind() == "Gamepad" then
