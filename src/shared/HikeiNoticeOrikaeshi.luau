@@ -133,12 +133,11 @@ local function scaled(r: Rect, s: number): Rect
 end
 
 -- 描画後の座標（整数のピクセル）で比べるための範囲（#144 の PM判断 2026-11-14 の 6。丸め前の 7.57px を 8px と数えない）
--- - soto が false（既定。MARUME_SOTO）: 端をいちばん近い整数へ丸める（四捨五入。上端 91.57 の会話の枠は 92 に描かれる、と
---   みなす）
--- - soto が true: 左上は切り下げ、右下は切り上げて、外向きに丸める（描画が端をどちらへ丸めても、この範囲の外へは出ない。
---   上端 91.57 の会話の枠が 91 に描かれても足りる側）。会話の枠のすぐ上に 7.57px で残っていた知らせも枠の下へ寄り、絞り・
---   保持が増える（spec の総当たりに両方の組の数を残す。実描画の丸め方を測ってから切り替える）
-HikeiNoticeOrikaeshi.MARUME_SOTO = false
+-- - soto が true（既定。MARUME_SOTO）: 左上は切り下げ、右下は切り上げて、外向きに丸める（描画が端をどちらへ丸めても、この
+--   範囲の外へは出ない。上端 91.57 の会話の枠が 91 に描かれても足りる側）。会話の枠のすぐ上に 7.57px で残っていた知らせも
+--   枠の下へ寄る（2026-11-14 の実描画で、寄せた先の間が実 7.857px だったので外向きに倒した。クライアントは実物どうしを比べる）
+-- - soto が false: 端をいちばん近い整数へ丸める（四捨五入。比べるために spec に組の数を残す）
+HikeiNoticeOrikaeshi.MARUME_SOTO = true
 
 function HikeiNoticeOrikaeshi.marumeOf(r: Rect, soto: boolean?): Rect
 	local sotoMuki = if soto == nil then HikeiNoticeOrikaeshi.MARUME_SOTO else soto

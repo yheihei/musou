@@ -52,8 +52,8 @@
 -- - 秘計の知らせは、置き場所が決まるまで透明にしておく（枠・帯・縁・文字の透明度を 1 にする。レイアウトは走る）。どの置き場所
 --   （Moto・Ue・Shiboru）も、透明のまま置いた次のコマに実描画を読み、(1) 見出しと添える文の全文が入り（TextFits。文字は
 --   縮めない）(2) 絞りは添える文の実際の行数が上限まで (3) 実描画の範囲（AbsolutePosition・AbsoluteSize）が操作ボタンに
---   掛からず (4) 会話の枠との間が描画後の座標で Config.luau の KaiwaWaku 節の Aida 以上（HikeiNoticeOrikaeshi.marumeAidaOf）
---   なら見せる。満たさなければ（見積もりと実描画は 1〜2 行ずれることがある）見せずに、Moto はやめて次の候補へ、Ue は 1 行ぶん
+--   掛からず (4) 見えている会話の枠の実物（PlayerGui.BattleSerifu.Panel・Dialogue.Panel）と知らせの枠の実描画の範囲の間が
+--   Config.luau の KaiwaWaku 節の Aida 以上（丸めずに比べる。kaiwaAidaOf）なら見せる。満たさなければ（見積もりと実描画は 1〜2 行ずれることがある）見せずに、Moto はやめて次の候補へ、Ue は 1 行ぶん
 --   高くして、Shiboru は実際の行数ぶん高くして確かめ直し（だめならその幅をやめる）、会話の枠との間が足りなければ枠の下へ
 --   寄せ直す・足りない分だけ下げる。見えている知らせの置き場所が変わるときも、同じ処理の中で先に透明にしてから動かす
 --   （測っている途中の切れた姿やボタンに掛かる姿を 1 コマも見せない）。実描画で確かめた幅・文のまま、見えたまま並びの中で
@@ -74,7 +74,7 @@
 --   - SaigoHaichi: 「置き場所（Moto・Ue・Shiboru・Hoji） n=並びの件数 oshi=寄せた高さ @左上 幅x高さ（並びの単位）
 --     見出しの行数/添える文の行数 riyu=保持の理由（絞れない理由/上に置けない理由。表示枠が空かない保持は Waku）」。
 --     測った後に「| 実描画の左上 幅x高さ TextBounds の高さ TextFits gyo=添える文の実際の行数 Miseru|Yarinaoshi
---     kaiwa=会話の枠との間（描画後の座標。枠が無ければ -） botan=いちばん近い操作ボタン:間」を足す
+--     kaiwa=会話の枠の実物との間（実描画どうし。小数 3 桁。枠が無ければ -） botan=いちばん近い操作ボタン:間」を足す
 --   - SaigoOrikaeshi: Moto で出したときは Nashi、絞ったら「Shiboru 幅x高さ（並びの単位） 見出しの行数/添える文の行数
 --     いちばん近い操作ボタン:間 | 実描画の幅x高さ TextBounds の高さ TextFits いちばん近い操作ボタン:間」、上へ置いたら
 --     「Hairanai 絞れない理由」（絞れるのに上を先に採ったときは「Ue Shiboru …」）、保持したら「Hairanai 絞れない理由」
@@ -512,22 +512,64 @@ end
 
 local haichi: (dashita: Frame?) -> ()
 
--- 実描画の範囲（AbsolutePosition・AbsoluteSize）と会話の枠の間（描画後の座標。HikeiNoticeOrikaeshi.marumeAidaOf）。会話の枠を
--- 出していなければ math.huge
-local function kaiwaAidaOf(panel: Frame): number
+-- 見えている会話の枠の実物（PlayerGui.BattleSerifu.Panel・PlayerGui.Dialogue.Panel。KaiwaMado の枠）の範囲（AbsolutePosition・
+-- AbsoluteSize）。見つからなければ、Ui.kaiwaWaku の計算値を外向きに丸めた範囲（会話の枠を出していなければ空）
+local KAIWA_GUI = { "BattleSerifu", "Dialogue" }
+local function kaiwaJitsuOf(): { TouchLayout.Rect }
 	local kaiwa = Ui.kaiwaWaku()
 	if not kaiwa then
-		return math.huge
+		return {}
 	end
+	local jitsu: { TouchLayout.Rect } = {}
+	local playerGui = list:FindFirstAncestorOfClass("PlayerGui")
+	if playerGui then
+		for _, name in KAIWA_GUI do
+			local screen = playerGui:FindFirstChild(name)
+			local waku = if screen then screen:FindFirstChild("Panel") else nil
+			if
+				screen
+				and screen:IsA("ScreenGui")
+				and screen.Enabled
+				and waku
+				and waku:IsA("GuiObject")
+				and waku.Visible
+			then
+				local position, size = waku.AbsolutePosition, waku.AbsoluteSize
+				table.insert(jitsu, { x = position.X, y = position.Y, width = size.X, height = size.Y })
+			end
+		end
+	end
+	if #jitsu == 0 then
+		table.insert(jitsu, HikeiNoticeOrikaeshi.marumeOf(kaiwa, true))
+	end
+	return jitsu
+end
+
+-- 知らせの枠の実描画の範囲（AbsolutePosition・AbsoluteSize。丸めない）と、見えている会話の枠の実物の間のいちばん小さい値と、
+-- その会話の枠。会話の枠を出していなければ math.huge（#144 の PM判断 2026-11-14 の 6。計算値でなく実物どうしを比べる）
+local function kaiwaAidaOf(panel: Frame): (number, TouchLayout.Rect?)
 	local position, size = panel.AbsolutePosition, panel.AbsoluteSize
-	return HikeiNoticeOrikaeshi.marumeAidaOf({ x = position.X, y = position.Y, width = size.X, height = size.Y }, kaiwa)
+	local saisho, aite = math.huge, nil :: TouchLayout.Rect?
+	for _, r in kaiwaJitsuOf() do
+		local aida = math.max(
+			math.max(r.x - (position.X + size.X), position.X - (r.x + r.width)),
+			math.max(r.y - (position.Y + size.Y), position.Y - (r.y + r.height))
+		)
+		if aida < saisho then
+			saisho, aite = aida, r
+		end
+	end
+	return saisho, aite
+end
+-- 実物どうしの間が足りているか（小数の誤差だけ許す。7.857 は足りない）
+local function kaiwaOkOf(aida: number): boolean
+	return aida >= Config.KaiwaWaku.Aida - 1e-3
 end
 
 -- 実描画で会話の枠との間が Config.luau の KaiwaWaku 節の Aida に足りなかった知らせの直し方を覚える（次の haichi で効く）。
 -- 上の置き場所はやめる。並びの知らせは、枠より上に残っていたなら枠の下へ寄せ、寄せた先でも足りなければ足りない分だけ下げる。
 -- 下げても足りなければ（KAIWA_TASHI_MAX）、この知らせはどこにも置かない（保持する）
-local function kaiwaWoNaosu(panel: Frame, labels: HikeiWaku, basho: string, aida: number)
-	local kaiwa = Ui.kaiwaWaku()
+local function kaiwaWoNaosu(panel: Frame, labels: HikeiWaku, basho: string, aida: number, kaiwa: TouchLayout.Rect?)
 	if basho == "Ue" or not kaiwa then
 		labels.ueNg = true
 		return
@@ -588,8 +630,8 @@ local function hakaru(
 			end
 		end
 		local botanOk = nokori >= (if h.basho == "Moto" then 0 else gap - 1)
-		local kaiwaAida = kaiwaAidaOf(panel)
-		local kaiwaOk = kaiwaAida >= Config.KaiwaWaku.Aida
+		local kaiwaAida, kaiwaAite = kaiwaAidaOf(panel)
+		local kaiwaOk = kaiwaOkOf(kaiwaAida)
 		local ok = fits and botanOk and kaiwaOk
 		labels.hakatta += 1
 		if h.basho == "Moto" then
@@ -618,7 +660,7 @@ local function hakaru(
 			end
 		end
 		if fits and botanOk and not kaiwaOk then
-			kaiwaWoNaosu(panel, labels, h.basho, kaiwaAida)
+			kaiwaWoNaosu(panel, labels, h.basho, kaiwaAida, kaiwaAite)
 		end
 		if not ok and labels.hakatta >= HAKARI_MAX then
 			labels.akirame = labels.akirame or not labels.motoNg
@@ -657,7 +699,7 @@ local function hakaru(
 					jitsu,
 					gyo,
 					if ok then "Miseru" else "Yarinaoshi",
-					if kaiwaAida == math.huge then "-" else string.format("%.1f", kaiwaAida),
+					if kaiwaAida == math.huge then "-" else string.format("%.3f", kaiwaAida),
 					namae,
 					if nokori == math.huge then 0 else nokori
 				)
@@ -688,11 +730,11 @@ local function kaiwaAtoMiru(panel: Frame, labels: HikeiWaku)
 		if labels.token ~= token or orikaeshiOf[panel] ~= labels or not panel.Parent or not labels.mieru then
 			return
 		end
-		local aida = kaiwaAidaOf(panel)
-		if aida >= Config.KaiwaWaku.Aida then
+		local aida, aite = kaiwaAidaOf(panel)
+		if kaiwaOkOf(aida) then
 			return
 		end
-		kaiwaWoNaosu(panel, labels, "Moto", aida)
+		kaiwaWoNaosu(panel, labels, "Moto", aida, aite)
 		labels.kagi = nil
 		labels.motoKagi = nil
 		haichi()
@@ -1093,7 +1135,8 @@ local function haichiIkkai(dashita: Frame?): boolean
 		mae.Visible = false
 	end
 
-	oshiPad.PaddingTop = UDim.new(0, kekka.oshi / math.max(scale, 0.01))
+	-- UDim の Offset は整数（並びの単位）なので、切り上げる（寄せた先が会話の枠へ 1px 未満でも近づかない。実 7.857px の原因）
+	oshiPad.PaddingTop = UDim.new(0, math.ceil(kekka.oshi / math.max(scale, 0.01) - 1e-6))
 	kaku("KaiwaOshi", kekka.oshi)
 
 	local ichiban = true

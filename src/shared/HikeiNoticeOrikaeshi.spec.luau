@@ -1407,8 +1407,8 @@ test(
 			{ 590, 465, 3, "Moto", 0, 252, 44, 248, 56, 1, "" },
 			{ 660, 465, 2, "Shiboru", 132, 282, 182, 144, 70, 2, "" },
 			{ 750, 475, 2, "Shiboru", 131, 321, 188, 126, 70, 2, "" },
-			{ 590, 465, 2, "Hoji", 0, 252, 177, 248, 56, 1, "Haba/Takasa,Kaiwa" },
-			{ 590, 465, 0, "Hoji", 0, 252, 177, 248, 56, 1, "Haba/Takasa,Kaiwa" },
+			{ 590, 465, 2, "Hoji", 0, 252, 178, 248, 56, 1, "Haba/Takasa,Kaiwa" },
+			{ 590, 465, 0, "Hoji", 0, 252, 178, 248, 56, 1, "Haba/Takasa,Kaiwa" },
 		}
 		for _, c in cases do
 			local b = bamenOf(c[1], c[2], nil, nil, 4, c[3])
@@ -1451,7 +1451,7 @@ test(
 )
 
 test(
-	"どの画面（総当たり 399400 組）でも、出している件数で数えた並びの置き場所は、元の場所（元の幅の 1 行ずつに全文が入る）か絞り・折り返し（添える文 3 行まで）か保持になり、出す知らせは操作ボタンに掛からず、会話の枠とは描画後の座標で 8px 以上あく。1 件なら保持は長い文 531 組・失敗の文 844 組、置き場所を変えない知らせとの 2 件なら 2599 組",
+	"どの画面（総当たり 399400 組）でも、出している件数で数えた並びの置き場所は、元の場所（元の幅の 1 行ずつに全文が入る）か絞り・折り返し（添える文 3 行まで）か保持になり、出す知らせは操作ボタンに掛からず、会話の枠とは描画後の座標で 8px 以上あく。1 件なら保持は長い文 944 組・失敗の文 1075 組、置き場所を変えない知らせとの 2 件なら 2646 組",
 	function()
 		local kazu: { [string]: number } = {}
 		local function tasu(key: string)
@@ -1487,9 +1487,9 @@ test(
 								local h = r.ken[1]
 								tasu(`{v[1]} {h.basho}`)
 								if v[1] == "N1" then
-									-- 外向きに丸める場合（会話の枠が無ければ同じ結果）
-									local soto = if b.kaiwa then haichiOf(b, v[2], nil, true).ken[1] else h
-									tasu(`Soto {soto.basho}`)
+									-- 四捨五入で丸める場合（比べるための数。会話の枠が無ければ同じ結果）
+									local shisha = if b.kaiwa then haichiOf(b, v[2], nil, false).ken[1] else h
+									tasu(`Shisha {shisha.basho}`)
 								end
 								tasu(`{v[1]} {h.basho} {mode[3]}`)
 								if h.basho == "Hoji" then
@@ -1548,53 +1548,52 @@ test(
 		expect(kaiwaAidaMin).toBe(Config.KaiwaWaku.Aida)
 		-- 模型の上の組の数で、実機で起きる割合ではない（画面・会話の枠の行数・持ち込みの枚数の組）。かっこの中は 2026-11-14 13:20
 		-- の DEV 報告（Moto の末尾の省略を許し、会話の枠との間を丸め前の 7.57px まで許していた）の数
-		-- 長い文 1 件（N1）: 元の場所 365773（366518）、絞り 33096（32744）、保持 531（138）。増えた保持 393 と絞り 352 は、
-		-- 会話の枠のすぐ上に残っていた知らせのうち、描画後の座標で枠との間が 7px になる 745 組（例: 490x320 は知らせの下端
-		-- 84.75 → 85、枠の上端 92.44 → 92）を枠の下へ寄せた分。上へ置く組は 0
+		-- 長い文 1 件（N1）: 元の場所 364910（366518）、絞り 33546（32744）、保持 944（138）。増えた保持 806 と絞り 802 は、
+		-- 会話の枠のすぐ上に丸め前 7.57〜8.0px で残っていた知らせを、外向きに丸めた座標で 8px に足りないので枠の下へ寄せた分
+		-- （例: 480x320 は知らせの下端 84、枠の上端 91.57 → 91）。上へ置く組は 0
 		local function e(key: string, n: number?)
 			expect(`{key} {kazu[key]}`).toBe(`{key} {n}`)
 		end
-		e("N1 Moto", 365773)
+		e("N1 Moto", 364910)
 		e("N1 Ue", nil)
-		e("N1 Shiboru", 33096)
-		e("N1 Hoji", 531)
-		e("N1 Hoji Midashi/Takasa,Kaiwa", 313)
-		e("N1 Hoji Haba/Takasa,Kaiwa", 218)
-		e("N1 Hoji nashi", 310)
-		e("N1 Hoji tablet", 221)
-		e("N1 Hoji sumaho", nil)
-		-- 同じ長い文 1 件を、外向きに丸めて（上端 91.57 の枠が 91 に描かれても足りる側。marumeOf の soto）数えると、丸め前
-		-- 7.57〜8.0px だった組がぜんぶ枠の下へ寄り、元の場所 364910、絞り 33546、保持 944 になる（実描画の丸め方を測って
-		-- から切り替える。既定は四捨五入）
-		e("Soto Moto", 364910)
-		e("Soto Ue", nil)
-		e("Soto Shiboru", 33546)
-		e("Soto Hoji", 944)
-		-- 失敗の文 1 件（S1。見出し 2 字・添える文 17 字）: 元の場所 364502（366518）、絞り・折り返し 34054（32683）、保持 844（199）。
+		e("N1 Shiboru", 33546)
+		e("N1 Hoji", 944)
+		e("N1 Hoji Midashi/Takasa,Kaiwa", 503)
+		e("N1 Hoji Haba/Takasa,Kaiwa", 441)
+		e("N1 Hoji nashi", 550)
+		e("N1 Hoji tablet", 388)
+		e("N1 Hoji sumaho", 6)
+		-- 同じ長い文 1 件を四捨五入で丸めて数えると（marumeOf の soto が false。2026-11-14 の実描画の前の既定）、元の場所
+		-- 365773、絞り 33096、保持 531
+		e("Shisha Moto", 365773)
+		e("Shisha Ue", nil)
+		e("Shisha Shiboru", 33096)
+		e("Shisha Hoji", 531)
+		-- 失敗の文 1 件（S1。見出し 2 字・添える文 17 字）: 元の場所 364008（366518）、絞り・折り返し 34317（32683）、保持 1075（199）。
 		-- この見積もりでは、添える文が元の幅の 1 行に入らない狭い画面（今までは末尾を省いて出していた）があり、元の場所・元の
 		-- 幅のまま 2 行に折り返す（操作ボタンに近づけば幅も絞る）。折り返すと高くなって、会話の枠が無くても拠点の固定札・詳細の
 		-- 2 段に掛かる 48 組（480x410・480x445〜460、タブレットの 480x335〜365）は保持になる
-		e("S1 Moto", 364502)
+		e("S1 Moto", 364008)
 		e("S1 Ue", nil)
-		e("S1 Shiboru", 34054)
-		e("S1 Hoji", 844)
-		e("S1 Hoji Haba/Takasa,Kaiwa", 400)
-		e("S1 Hoji Midashi/Takasa,Kaiwa", 295)
-		e("S1 Hoji Gyo/Takasa,Kaiwa", 98)
+		e("S1 Shiboru", 34317)
+		e("S1 Hoji", 1075)
+		e("S1 Hoji Haba/Takasa,Kaiwa", 500)
+		e("S1 Hoji Midashi/Takasa,Kaiwa", 361)
+		e("S1 Hoji Gyo/Takasa,Kaiwa", 100)
+		e("S1 Hoji Status/Takasa,Kaiwa", 66)
 		e("S1 Hoji KoteiFuda/KaiwaNashi", 32)
 		e("S1 Hoji ButaiShosai/KaiwaNashi", 16)
-		e("S1 Hoji Status/Takasa,Kaiwa", 3)
-		e("S1 Hoji nashi", 468)
-		e("S1 Hoji tablet", 370)
+		e("S1 Hoji nashi", 619)
+		e("S1 Hoji tablet", 450)
 		e("S1 Hoji sumaho", 6)
-		-- 長い文と、置き場所を変えない知らせ（目標の指示など）の 2 件（N2）: 元の場所 359931（359927）、絞り 36870（36877）、
-		-- 保持 2599（2596）。端末の判断なし 1745・タブレット 848・スマホ 6
-		e("N2 Moto", 359931)
+		-- 長い文と、置き場所を変えない知らせ（目標の指示など）の 2 件（N2）: 元の場所 359803（359927）、絞り 36951（36877）、
+		-- 保持 2646（2596）。端末の判断なし 1777・タブレット 863・スマホ 6
+		e("N2 Moto", 359803)
 		e("N2 Ue", nil)
-		e("N2 Shiboru", 36870)
-		e("N2 Hoji", 2599)
-		e("N2 Hoji nashi", 1745)
-		e("N2 Hoji tablet", 848)
+		e("N2 Shiboru", 36951)
+		e("N2 Hoji", 2646)
+		e("N2 Hoji nashi", 1777)
+		e("N2 Hoji tablet", 863)
 		e("N2 Hoji sumaho", 6)
 		-- 絞った知らせの添える文は 3 行まで、幅のいちばん狭い値は 99（並びの単位。実 約 85px）
 		expect(gyoMaxMita).toBe(3)
@@ -1709,73 +1708,67 @@ test(
 )
 
 test(
-	"会話の枠との間は、描画後の座標（整数のピクセルへ丸めた範囲）で 8px 以上あける。丸め前 7.69px で枠のすぐ上に残っていた知らせは枠の下へ寄せ、寄せた先の上端は丸めた枠の下端から 8px 下の整数にする。実描画で足りなかったときは、寄せ直す・1px ずつ足す",
+	"会話の枠との間は、描画後の座標（外向きに丸めた整数のピクセル）で 8px 以上あける。枠のすぐ上に残っていた知らせも足りなければ枠の下へ寄せ、寄せた先の上端は丸めた枠の下端から 8px 下の整数にする。実描画で足りなかったときは、寄せ直す・1px ずつ足す",
 	function()
-		-- 丸め方: 既定は四捨五入、soto は外向き（左上は切り下げ、右下は切り上げ）
+		-- 丸め方: 既定は外向き（左上は切り下げ、右下は切り上げ）、soto が false なら四捨五入
 		local m = HikeiNoticeOrikaeshi.marumeOf({ x = 10.4, y = 91.57, width = 20.2, height = 30 })
-		expect(`{m.x},{m.y} {m.width}x{m.height}`).toBe("10,92 21x30")
-		m = HikeiNoticeOrikaeshi.marumeOf({ x = 10.4, y = 91.57, width = 20.2, height = 30 }, true)
 		expect(`{m.x},{m.y} {m.width}x{m.height}`).toBe("10,91 21x31")
+		m = HikeiNoticeOrikaeshi.marumeOf({ x = 10.4, y = 91.57, width = 20.2, height = 30 }, false)
+		expect(`{m.x},{m.y} {m.width}x{m.height}`).toBe("10,92 21x30")
 		-- 整数の範囲は、どちらの丸め方でも変わらない（誤差で 1px 広げない）
-		m = HikeiNoticeOrikaeshi.marumeOf({ x = 300, y = 268.0000001, width = 248, height = 56 }, true)
+		m = HikeiNoticeOrikaeshi.marumeOf({ x = 300, y = 268.0000001, width = 248, height = 56 })
 		expect(`{m.x},{m.y} {m.width}x{m.height}`).toBe("300,268 248x56")
 		local a = { x = 0, y = 36, width = 100, height = 48 }
 		local kaiwa = { x = 0, y = 91.57, width = 100, height = 60 }
-		expect(HikeiNoticeOrikaeshi.marumeAidaOf(a, kaiwa)).toBe(8)
-		expect(HikeiNoticeOrikaeshi.marumeAidaOf(a, kaiwa, true)).toBe(7)
+		expect(HikeiNoticeOrikaeshi.marumeAidaOf(a, kaiwa)).toBe(7)
+		expect(HikeiNoticeOrikaeshi.marumeAidaOf(a, kaiwa, false)).toBe(8)
 
-		-- 並びの上端 76.75: 1 件（下端 132.75 → 133）と会話の枠（上端 140.44 → 140）の間は、丸め前 7.69・描画後 7。枠の下へ寄せる
+		-- 並びの上端 76.4: 1 件（下端 132.4 → 133）と会話の枠（上端 140.44 → 140）の間は、丸め前 8.04・外向きに丸めて 7。
+		-- 枠の下へ寄せる。寄せた先は、外向きの枠の下端 261（260.44 の切り上げ）の 8px 下（269）
 		local input = haichiInputOf({ hikeiKen(NAGAI, NAGAI_KUGIRI) })
-		input.y = 76.75
+		input.y = 76.4
 		input.kaiwa = { x = 100, y = 140.44, width = 500, height = 120 }
 		local r = HikeiNoticeOrikaeshi.haichiOf(input)
 		expect(r.ken[1].basho).toBe("Moto")
-		-- 枠の下端 260.44 → 260 の 8px 下（268）
-		expect(r.ken[1].y).toBe(268)
-		expect(r.oshi).toBeNear(268 - 76.75, 1e-9)
-		-- 描画後 8px ある並び（上端 76: 下端 132、枠の上端 140）は寄せない
+		expect(r.ken[1].y).toBe(269)
+		expect(r.oshi).toBeNear(269 - 76.4, 1e-9)
+		-- 四捨五入なら 8px（132 と 140）で寄せない
+		input.marumeSoto = false
+		expect(HikeiNoticeOrikaeshi.haichiOf(input).oshi).toBe(0)
+		input.marumeSoto = nil
+		-- 外向きに丸めても 8px ある並び（上端 76: 下端 132、枠の上端 140）は寄せない
 		input.y = 76
 		r = HikeiNoticeOrikaeshi.haichiOf(input)
 		expect(r.oshi).toBe(0)
 		expect(r.ken[1].y).toBe(76)
-		-- 四捨五入では 8px（下端 132.4 → 132、枠の上端 140.44 → 140）でも、外向きに丸めると 7px（133 と 140）: 寄せる
-		input.y = 76.4
-		expect(HikeiNoticeOrikaeshi.haichiOf(input).oshi).toBe(0)
-		input.marumeSoto = true
-		r = HikeiNoticeOrikaeshi.haichiOf(input)
-		-- 外向きの枠の下端は 261（260.44 の切り上げ）。その 8px 下
-		expect(r.ken[1].y).toBe(269)
-		input.marumeSoto = nil
 		-- 実描画で足りなかった（kaiwaOsu）: 見積もりで足りていても枠の下へ寄せる
-		input.y = 76
 		input.kaiwaOsu = true
 		r = HikeiNoticeOrikaeshi.haichiOf(input)
-		expect(r.ken[1].y).toBe(268)
+		expect(r.ken[1].y).toBe(269)
 		-- 寄せた先でも実描画で足りなかった（kaiwaTashi）: その分だけ下げる
 		input.kaiwaTashi = 1
 		r = HikeiNoticeOrikaeshi.haichiOf(input)
-		expect(r.ken[1].y).toBe(269)
+		expect(r.ken[1].y).toBe(270)
 		-- 横に 8px 以上離れた並び・もう枠の 8px 下にある並びは、kaiwaOsu でも動かさない
 		input.kaiwaTashi = nil
 		input.x = 608
 		expect(HikeiNoticeOrikaeshi.haichiOf(input).oshi).toBe(0)
-		input.x, input.y = 300, 268
+		input.x, input.y = 300, 269
 		expect(HikeiNoticeOrikaeshi.haichiOf(input).oshi).toBe(0)
 
-		-- 代表の画面 490x320・会話 2 行・持ち込み 1 枚: 知らせの下端 84.75 → 85、枠の上端 92.44 → 92 で 7px。今までは寄せずに
-		-- 元の場所へ出していた。枠の下へ寄せると操作ボタンに掛かり、絞れず（見出しが入らない）、上も高さが足りないので保持する
-		local b = bamenOf(490, 320, nil, nil, 2, 1)
-		local s = b.layout.hikeiNoticeScale
-		expect(b.y + 56 * s).toBeNear(84.75, 1e-6)
-		expect((b.kaiwa :: Rect).y).toBeNear(92.4375, 1e-6)
+		-- 代表の画面 480x320・会話 2 行・持ち込み 1 枚: 知らせの下端 84、枠の上端 91.57（外向きに 91）で 7px。今までは寄せずに
+		-- 元の場所へ出していた。枠の下へ寄せると操作ボタンに掛かり、絞れず（見出しが入らない）、上も高さが足りないので保持する。
+		-- 四捨五入（92）なら 8px で元の場所のまま
+		local b = bamenOf(480, 320, nil, nil, 2, 1)
+		expect((b.kaiwa :: Rect).y).toBeNear(91.5714, 1e-3)
 		local h = haichiOf(b, { hikeiKen(NAGAI, NAGAI_KUGIRI) }).ken[1]
 		expect(h.basho).toBe("Hoji")
 		expect(h.riyu).toBe("Midashi/Takasa,Kaiwa")
-		-- 480x320・会話 2 行・持ち込み 1 枚（下端 84、枠の上端 91.57）: 四捨五入なら 8px で元の場所のまま、外向きなら 7px で保持
-		b = bamenOf(480, 320, nil, nil, 2, 1)
-		expect((b.kaiwa :: Rect).y).toBeNear(91.5714, 1e-3)
-		expect(haichiOf(b, { hikeiKen(NAGAI, NAGAI_KUGIRI) }).ken[1].basho).toBe("Moto")
-		expect(haichiOf(b, { hikeiKen(NAGAI, NAGAI_KUGIRI) }, nil, true).ken[1].basho).toBe("Hoji")
+		expect(haichiOf(b, { hikeiKen(NAGAI, NAGAI_KUGIRI) }, nil, false).ken[1].basho).toBe("Moto")
+		-- 490x320（下端 84.75、枠の上端 92.44）は、どちらの丸め方でも 7px で保持
+		b = bamenOf(490, 320, nil, nil, 2, 1)
+		expect(haichiOf(b, { hikeiKen(NAGAI, NAGAI_KUGIRI) }).ken[1].basho).toBe("Hoji")
+		expect(haichiOf(b, { hikeiKen(NAGAI, NAGAI_KUGIRI) }, nil, false).ken[1].basho).toBe("Hoji")
 	end
 )
 
