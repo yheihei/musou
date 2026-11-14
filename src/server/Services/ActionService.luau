@@ -96,6 +96,7 @@ local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
+local HikeiNoticeFuda = require(ReplicatedStorage.Shared.HikeiNoticeFuda)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -958,6 +959,45 @@ local function registerDebugCommands()
 			end
 			player:SetAttribute(attribute, atai)
 			return `{player.Name} の秘計の知らせの切り替え {attribute} を {atai or "auto"} にした`
+		end
+	)
+	DebugCommand.register(
+		"SetHikeiNoticeFuda",
+		"<プレイヤー名> <yoke|irekae|yoko|off|auto>",
+		"本人の秘計の知らせの、拠点の固定札と同居させる比較用の配置の候補を切り替える（固定札が理由で保持になる知らせにだけ試す。yoke は固定札が知らせの要る範囲を避けて置き直る（知らせは並びの元の場所）、irekae は固定札を知らせの段へ上げて知らせをその下へ（戦闘の視界に重なる・取れないなら置かない）、yoko は知らせを固定札の横へ（記録だけ。画面は動かさない）。固定札の形・文字・知らせの全文は変えず、成立しなければ動かさない。会話の枠を出している間は試さない。off で試さない。auto で Config.luau の TouchControls 節の HikeiNoticeFudaKoho（既定は Off）に戻す）",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			if type(value) == "string" and string.lower(value) == "auto" then
+				player:SetAttribute(HikeiNoticeFuda.ATTRIBUTE, nil)
+				return `{player.Name} の秘計の知らせと固定札の比較用の候補を auto にした`
+			end
+			local koho = HikeiNoticeFuda.parse(value)
+			if not koho then
+				error(`yoke・irekae・yoko・off・auto のどれかで指定する（{tostring(value)}）`, 0)
+			end
+			player:SetAttribute(HikeiNoticeFuda.ATTRIBUTE, koho)
+			return `{player.Name} の秘計の知らせと固定札の比較用の候補を {koho} にした`
+		end
+	)
+	DebugCommand.register(
+		"DumpHikeiNoticeFuda",
+		"<幅> <高さ> [sumaho] [tablet] [riyu=<失敗の理由>] [tashi=<行>] [ue=<高さ,…>] [kaiwa=x,y,幅,高さ] [fuda=x,y,幅,高さ] [shirase=幅,高さ] [jump=x,y,幅,高さ] [anzen=x,y,幅,高さ] [shikai=nashi|名前:x,y,幅,高さ;…]",
+		"タッチの配置の画面の大きさ（実際のピクセル）で、失敗の秘計の知らせ 1 件（既定は「その番号の秘計は持ち込んでいません」）と拠点の固定札を同居させる比較用の配置の候補（FudaYoke・Irekae・FudaYoko）の、前後の占める範囲（mae・ato。{x,y,幅,高さ}）・掛かる部品（kasanari・kakaru）・成立しないときの不足（fusoku。要る幅と高さ iru・空き aki）を JSON で返す（計算だけ。画面は動かさない）。文の高さは文字数からの見積もり（hakari）で、実描画の値は引数で渡す（fuda は固定札の範囲、shirase は知らせ 1 件の大きさ、jump は標準のジャンプボタン、anzen は安全な範囲、tashi は見積もりより多かった行数、ue は並びで上に出ているほかの枠の高さ、shikai は戦闘の視界の障害物。shikai を省くと取れていない扱いで、どの候補も成立にしない）。sumaho・tablet は TouchLayout.compute へ渡す画面の種類",
+		function(haba, takasa, ...)
+			local width = DebugCommand.toNumber(haba, "幅")
+			local height = DebugCommand.toNumber(takasa, "高さ")
+			if width < SmallScreen.SIZE_MIN or height < SmallScreen.SIZE_MIN then
+				error(`幅と高さは {SmallScreen.SIZE_MIN} 以上で指定する`, 0)
+			end
+			local settei, yomenai = HikeiNoticeFuda.parseDump({ ... })
+			if not settei then
+				error(`読めない引数（{tostring(yomenai)}）`, 0)
+			end
+			local dump = HikeiNoticeFuda.dumpOf(width, height, settei)
+			if not dump then
+				error(`失敗の理由が違う（{tostring(settei.riyu)}）`, 0)
+			end
+			return HttpService:JSONEncode(dump)
 		end
 	)
 	DebugCommand.register(

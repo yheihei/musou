@@ -145,6 +145,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local GundanNotice = require(ReplicatedStorage.Shared.GundanNotice)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
 local HikeiNoticeBunrui = require(ReplicatedStorage.Shared.HikeiNoticeBunrui)
+local HikeiNoticeFuda = require(ReplicatedStorage.Shared.HikeiNoticeFuda)
 local HikeiNoticeHoji = require(ReplicatedStorage.Shared.HikeiNoticeHoji)
 local HikeiNoticeOrikaeshi = require(ReplicatedStorage.Shared.HikeiNoticeOrikaeshi)
 local HikeiNoticeShikai = require(ReplicatedStorage.Shared.HikeiNoticeShikai)
@@ -391,6 +392,17 @@ end
 local function kakuHoji()
 	kaku("SaigoHoji", HikeiNoticeHoji.kirokuOf(hojiJotai, os.clock()))
 	kaku("BunruiKiroku", HikeiNoticeHoji.bunruiKirokuOf(hojiJotai))
+end
+
+-- 固定札と同居させる比較用の配置（HikeiNoticeFuda）で、固定札を動かす先（実際のピクセルの左上。nil なら動かさない）を
+-- LocalPlayer の Attribute に書く（LabelSentakuController が読んで置き直す）。FudaIdo は動かした先の範囲（動かさなければ空）
+local function fudaWoUgokasu(fuda: TouchLayout.Rect?)
+	local player = Players.LocalPlayer
+	local atai = if fuda then Vector2.new(fuda.x, fuda.y) else nil
+	if player:GetAttribute(HikeiNoticeFuda.IDO_ATTRIBUTE) ~= atai then
+		player:SetAttribute(HikeiNoticeFuda.IDO_ATTRIBUTE, atai)
+	end
+	kaku("FudaIdo", if fuda then string.format("%.1f,%.1f %.1fx%.1f", fuda.x, fuda.y, fuda.width, fuda.height) else "")
 end
 
 -- 比較用の切り替え（HikeiNotice.SHIKEN_ATTRIBUTE。窓口の SetHikeiNoticeShiken）が入っているか
@@ -1183,10 +1195,21 @@ local function haichiIkkai(dashita: Frame?): boolean
 			Config.TouchControls.HikeiNoticeFKoho
 		)
 	kaku("FKoho", fKoho)
+	-- 固定札と同居させる比較用の配置の候補を試すか（既定は試さない。窓口の SetHikeiNoticeFuda。会話の枠を出している間は
+	-- 試さない: 480x410 の会話なしの比較用で、会話の枠の下へ寄せた固定札は動かさない）
+	local fudaKoho: HikeiNoticeFuda.Koho? = nil
+	if placement and not kaiwa then
+		fudaKoho = HikeiNoticeFuda.kohoOf(
+			Players.LocalPlayer:GetAttribute(HikeiNoticeFuda.ATTRIBUTE),
+			Config.TouchControls.HikeiNoticeFudaKoho
+		)
+	end
+	kaku("FudaKoho", fudaKoho or "Off")
 	-- 候補 E・F が避ける部品。ジャンプは標準のボタンの実描画の範囲（PlayerGui.TouchGui.TouchControlFrame.JumpButton）
 	local eSakeru: { HikeiNoticeOrikaeshi.Buhin }? = nil
 	local fShikai: { HikeiNoticeOrikaeshi.Buhin }? = nil
-	if (eKoho or fKoho) and placement then
+	local jumpJitsu: TouchLayout.Rect? = nil
+	if (eKoho or fKoho or fudaKoho ~= nil) and placement then
 		-- 実物を使うのは、見えていて、今の画面（模擬の画面なら SetScreenSize の大きさ）の中に収まっていて、HUD と同じ座標
 		-- （ScreenInsets が同じ）のときだけ。そうでなければ画面の大きさから 1 つに決めた計算値。保守的な範囲の切り替え
 		-- （窓口の SetHikeiNoticeShiken の jump）なら、計算値・大きいボタン・実物をぜんぶ囲む。EJump は使った範囲、
@@ -1210,6 +1233,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 		elseif button then
 			yomenai = "Mienai"
 		end
+		jumpJitsu = jump
 		local hoshu = shikenOf("jump", Config.TouchControls.HikeiNoticeJumpHoshu)
 		local eJump = jump or HikeiNoticeOrikaeshi.eJumpOf(placement)
 		if hoshu then
@@ -1262,7 +1286,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 			)
 		)
 		eSakeru = sakeru
-		if fKoho then
+		if fKoho or fudaKoho ~= nil then
 			local shogai, kiroku = shikaiOf(gamenHaba, gamenTakasa)
 			fShikai = shogai
 			kaku("FShikai", kiroku)
@@ -1318,8 +1342,9 @@ local function haichiIkkai(dashita: Frame?): boolean
 		end
 	end
 
-	-- gekihaAri は、撃破の札の枠を並びに数えるか
-	local function kimeru(gekihaAri: boolean): ({ Frame }, HikeiNoticeOrikaeshi.HaichiKekka)
+	-- gekihaAri は、撃破の札の枠を並びに数えるか。3 つ目は、固定札と同居させる比較用の配置で固定札を動かす先（実際の
+	-- ピクセル。動かさなければ nil）
+	local function kimeru(gekihaAri: boolean): ({ Frame }, HikeiNoticeOrikaeshi.HaichiKekka, TouchLayout.Rect?)
 		local narabi: { Frame } = {}
 		if gekihaAri then
 			table.insert(narabi, gekiha.panel)
@@ -1354,8 +1379,14 @@ local function haichiIkkai(dashita: Frame?): boolean
 				ken[i] = { hikei = false, takasa = HEIGHT }
 			end
 		end
-		return narabi,
-			HikeiNoticeOrikaeshi.haichiOf({
+		local function yobu(
+			botanIma: { HikeiNoticeOrikaeshi.Buhin },
+			hokaIma: { HikeiNoticeOrikaeshi.Buhin },
+			eSakeruIma: { HikeiNoticeOrikaeshi.Buhin }?,
+			fKohoIma: boolean,
+			fYoyu: number?
+		): HikeiNoticeOrikaeshi.HaichiKekka
+			return HikeiNoticeOrikaeshi.haichiOf({
 				x = position.X,
 				y = position.Y,
 				haba = width,
@@ -1367,8 +1398,8 @@ local function haichiIkkai(dashita: Frame?): boolean
 				kaiwaTashi = kaiwaTashi,
 				gamenHaba = gamenHaba,
 				gamenTakasa = gamenTakasa,
-				botan = botan,
-				hoka = hoka,
+				botan = botanIma,
+				hoka = hokaIma,
 				ueHoka = ueHoka,
 				gap = gap,
 				aida = Config.KaiwaWaku.Aida,
@@ -1377,10 +1408,91 @@ local function haichiIkkai(dashita: Frame?): boolean
 				detailTakasa = detailTakasaOf,
 				ken = ken,
 				eKoho = eKoho,
-				eSakeru = eSakeru,
-				fKoho = fKoho,
+				eSakeru = eSakeruIma,
+				fKoho = fKohoIma,
 				fShikai = fShikai,
+				fYoyu = fYoyu,
 			})
+		end
+		local kekka = yobu(botan, hoka, eSakeru, fKoho, nil)
+		if not fudaKoho or not placement then
+			return narabi, kekka, nil
+		end
+		-- 固定札と同居させる比較用の配置（HikeiNoticeFuda）。保持になる秘計の知らせのいちばん上の 1 件に、候補が成立するかを
+		-- 計算で確かめ（SaigoFudaKoho に前後の占める範囲と不足を書く）、成立するなら固定札を動かした先の範囲で置き場所を
+		-- 決め直す。保持が減らなければ動かさない。FudaYoko は記録だけ（画面は動かさない）
+		local hojiKazu = 0
+		local saisho: number? = nil
+		for i, each in kekka.ken do
+			if ken[i].hikei and each.basho == "Hoji" then
+				hojiKazu += 1
+				saisho = saisho or i
+			end
+		end
+		local labels = if saisho then orikaeshiOf[narabi[saisho]] else nil
+		if not saisho or not labels then
+			return narabi, kekka, nil
+		end
+		-- 並びで、この知らせより上に出しているほかの枠の高さ。下にも枠が出ているなら試さない（動かした固定札を、下の枠に
+		-- 重ねない）
+		local ue: { number } = {}
+		for i, each in kekka.ken do
+			if each.basho ~= "Moto" and each.basho ~= "Shiboru" then
+				continue
+			end
+			if i > saisho then
+				kaku("SaigoFudaKoho", `{fudaKoho} Michi kakaru=NarabiShita`)
+				return narabi, kekka, nil
+			end
+			table.insert(ue, each.takasa)
+		end
+		local jitsu = Ui.realSafeAreaSize()
+		local hikaku = HikeiNoticeFuda.hikakuOf({
+			gamenHaba = math.round(gamenHaba * 1000) / 1000,
+			gamenTakasa = math.round(gamenTakasa * 1000) / 1000,
+			sumaho = Ui.isSumaho(),
+			tablet = Ui.isTablet(),
+			narabiX = position.X,
+			narabiY = position.Y,
+			ue = ue,
+			title = labels.title.Text,
+			detail = labels.bun,
+			detailKugiri = labels.kugiri,
+			titleTakasa = titleTakasaOf,
+			detailTakasa = detailTakasaOf,
+			detailTashi = if fudaKoho == "Irekae" then labels.fTashi else labels.shiboriTashi,
+			jump = jumpJitsu,
+			anzen = { x = 0, y = 0, width = jitsu.X, height = jitsu.Y },
+			shikai = fShikai,
+		}, fudaKoho)
+		kaku("SaigoFudaKoho", HikeiNoticeFuda.kirokuOf(hikaku))
+		local maeFuda, atoFuda = hikaku.mae.fuda, hikaku.ato.fuda
+		if fudaKoho == "FudaYoko" or hikaku.fuyo or not hikaku.hairu or not maeFuda or not atoFuda then
+			return narabi, kekka, nil
+		end
+		local irekae = fudaKoho == "Irekae"
+		local botanAto = botan
+		if irekae then
+			botanAto = table.clone(botan)
+			table.insert(botanAto, { name = "KoteiFuda", rect = atoFuda })
+		end
+		local ato = yobu(
+			botanAto,
+			HikeiNoticeFuda.hokaOf(hoka, atoFuda),
+			if eSakeru then HikeiNoticeFuda.hokaOf(eSakeru, atoFuda) else nil,
+			fKoho or irekae,
+			if irekae then HikeiNoticeFuda.yoyuOf(maeFuda, atoFuda) else nil
+		)
+		local atoHoji = 0
+		for i, each in ato.ken do
+			if ken[i].hikei and each.basho == "Hoji" then
+				atoHoji += 1
+			end
+		end
+		if atoHoji >= hojiKazu then
+			return narabi, kekka, nil
+		end
+		return narabi, ato, atoFuda
 	end
 
 	-- 確認用の文字（SaigoHaichi・SaigoOkiba・SaigoOrikaeshi）
@@ -1465,6 +1577,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 	end
 	local gekihaAri = gekiha.panel.Visible
 	local narabi: { Frame }, kekka: HikeiNoticeOrikaeshi.HaichiKekka
+	local fudaIdo: TouchLayout.Rect? = nil
 	for _ = 1, Config.TouchControls.HikeiNoticeHoryuMax + 2 do
 		if hojiKouho < aki then
 			for _, id in HikeiNoticeHoji.tsugiOf(hojiJotai, math.huge) do
@@ -1476,7 +1589,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 				end
 			end
 		end
-		narabi, kekka = kimeru(gekihaAri)
+		narabi, kekka, fudaIdo = kimeru(gekihaAri)
 		if gekihaAri and hojiKouho > 0 then
 			-- 撃破の札の枠は、秘計の知らせを保持している間だけ出ていることがある。枠が無ければ出せる知らせがあるなら、枠を隠して
 			-- 知らせを出す（撃破の札で知らせを止めない）
@@ -1488,7 +1601,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 				end
 			end
 			if not deru then
-				local nashiNarabi, nashiKekka = kimeru(false)
+				local nashiNarabi, nashiKekka, nashiFuda = kimeru(false)
 				for i, panel in nashiNarabi do
 					local labels = orikaeshiOf[panel]
 					if labels and labels.hoji and nashiKekka.ken[i].basho ~= "Hoji" then
@@ -1499,7 +1612,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 					gekihaAri = false
 					gekiha.panel.Visible = false
 					list:SetAttribute("GekihaWakuMieru", false)
-					narabi, kekka = nashiNarabi, nashiKekka
+					narabi, kekka, fudaIdo = nashiNarabi, nashiKekka, nashiFuda
 				end
 			end
 		end
@@ -1521,6 +1634,9 @@ local function haichiIkkai(dashita: Frame?): boolean
 		end
 	end
 	kakuHoji()
+	-- 固定札と同居させる比較用の配置で固定札を動かす先を、決めた置き場所に合わせる（1 か所だけで書く。動かさない・知らせが
+	-- 消えた・切り替えを off にした・会話の枠が出たなら消えて、固定札は TouchLayout が決めた位置へ戻る）
+	fudaWoUgokasu(fudaIdo)
 
 	-- 受け取ったばかりの知らせが置けないなら保持して、決め直す（ゆずる候補だった古い知らせは、見えたまま残る）
 	local shinHoji = false
@@ -2772,6 +2888,7 @@ function HikeiNoticeController.start()
 	Ui.onTouchLayoutChanged(applyLayout)
 	applyLayout()
 	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNotice.KOHO_ATTRIBUTE):Connect(applyLayout)
+	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNoticeFuda.ATTRIBUTE):Connect(applyLayout)
 	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNotice.SHIKEN_ATTRIBUTE.jump):Connect(applyLayout)
 	-- 見えている知らせの範囲を毎コマ控える（描画の後。次のコマに並びが動いても、写しは見えていたコマの位置に出せる）
 	RunService.Heartbeat:Connect(function()

@@ -64,6 +64,7 @@ local Colors = require(ReplicatedStorage.Shared.Colors)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
+local HikeiNoticeFuda = require(ReplicatedStorage.Shared.HikeiNoticeFuda)
 local KaiwaWaku = require(ReplicatedStorage.Shared.KaiwaWaku)
 local KoteiFuda = require(ReplicatedStorage.Shared.KoteiFuda)
 local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
@@ -523,6 +524,12 @@ local function placeKotei()
 		if rect then
 			setKoteiForm(placement.koteiFudaCompact or forced)
 			local x, y = rect.x * placement.scale, rect.y * placement.scale
+			-- 秘計の知らせと同居させる比較用の配置（HikeiNoticeFuda。既定は off）で固定札を動かしている間は、その左上に置く
+			-- （HikeiNoticeController が書く。大きさ・形・倍率は変えない。無ければ今までどおり）
+			local ido = player:GetAttribute(HikeiNoticeFuda.IDO_ATTRIBUTE)
+			if typeof(ido) == "Vector2" then
+				x, y = ido.X, ido.Y
+			end
 			local oshi = kaiwaOshiOf(x, y, rect.width * placement.scale, rect.height * placement.scale)
 			kotei.panel.Position = UDim2.fromOffset(x, y + oshi)
 			kotei.scaler.Scale = placement.koteiFudaScale
@@ -945,6 +952,7 @@ function LabelSentakuController.start()
 	player:GetAttributeChangedSignal(Hikei.MOCHIKOMI_ATTRIBUTE):Connect(placeKotei)
 	-- 窓口の SetKoteiFuda の compact で、固定札の形が変わる
 	player:GetAttributeChangedSignal(LabelSentaku.KOTEI_ATTRIBUTE):Connect(placeKotei)
+	player:GetAttributeChangedSignal(HikeiNoticeFuda.IDO_ATTRIBUTE):Connect(placeKotei)
 	watchHyorokoFuda()
 
 	task.spawn(function()

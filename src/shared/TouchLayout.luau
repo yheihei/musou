@@ -103,6 +103,15 @@ export type KoteiFudaCandidate = {
 	rect: Rect,
 }
 
+-- 固定札の置き場所の比較用の条件（compute の koteiHikaku。#144 の PM判断 2026-11-14 23:00。HikeiNoticeFuda だけが渡す。
+-- 省くと今までと同じ配置）。sakeru は固定札だけが追加で避ける範囲（設計の大きさ。ほかの部品と同じ Gap あける）、
+-- shiraseNozoku は固定札が秘計の知らせの並びの範囲（screensOf の HikeiNotice）を避けないか。固定札の大きさ・形の選び方・
+-- 候補の順・ほかの避ける部品は変えない
+export type KoteiHikaku = {
+	sakeru: { Rect }?,
+	shiraseNozoku: boolean?,
+}
+
 export type Layout = {
 	-- 戦闘の画面を縮める倍率
 	scale: number,
@@ -546,6 +555,13 @@ local function lifted(r: Rect, lift: number): Rect
 	return rect(r.x, r.y - lift, r.width, r.height)
 end
 
+-- 中にいる拠点の固定札が、ほかの部品のほかに避ける範囲（設計の大きさ。compute の固定札の決まりと同じ）: 再出撃の保護の間に
+-- 上へ寄せた台詞と、保護の表示。比較用の不足の計算（HikeiNoticeFuda）が読む
+function TouchLayout.koteiHogoOf(layout: Layout): { Rect }
+	local status = TouchLayout.screensOf(layout.width, layout.height, nil, layout.scale).Status
+	return { lifted(layout.serifu, HUD_LIFT), hogoOf(status) }
+end
+
 -- 中にいる拠点の固定札の置き場所の候補（試す順）。width と height は画面の大きさ、cardWidth と cardHeight は固定札の大きさ、
 -- margin は画面の端からの余白、gap は戦況との間。戦況の真下は戦況から gap あけ、戦況の右は戦況と上端をそろえ、
 -- 下の段の真ん中は画面の下の余白の上に置く
@@ -808,7 +824,8 @@ function TouchLayout.compute(
 	realHeight: number,
 	params: Config.TouchControlsSection?,
 	sumaho: boolean?,
-	tablet: boolean?
+	tablet: boolean?,
+	koteiHikaku: KoteiHikaku?
 ): Layout
 	local p = table.clone(params or Config.TouchControls)
 	local scale = TouchLayout.scaleOf(realWidth, realHeight, p)
@@ -1019,6 +1036,17 @@ function TouchLayout.compute(
 	local koteiScale = TouchLayout.koteiFudaScaleOf(scale)
 	local function koteiFor(shosaiRect: Rect?): (Rect?, KoteiFudaBasho?, boolean)
 		local koteiObstacles: { Rect } = table.clone(shosaiObstacles)
+		if koteiHikaku then
+			if koteiHikaku.shiraseNozoku then
+				local at = table.find(koteiObstacles, screenMap.HikeiNotice)
+				if at then
+					table.remove(koteiObstacles, at)
+				end
+			end
+			for _, each in koteiHikaku.sakeru or {} do
+				table.insert(koteiObstacles, each)
+			end
+		end
 		table.insert(koteiObstacles, lifted(serifuRect, HUD_LIFT))
 		table.insert(koteiObstacles, hogoOf(screenMap.Status))
 		if shosaiRect then

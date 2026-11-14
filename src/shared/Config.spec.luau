@@ -3232,6 +3232,7 @@ local SNAPSHOT = {
 		HikeiNoticeJumpHoshuSize = 120,
 		HikeiNoticeBunrui = false,
 		HikeiNoticeSousaYokushi = false,
+		HikeiNoticeFudaKoho = "Off",
 	},
 	SmallScreen = {
 		Width = 1000,

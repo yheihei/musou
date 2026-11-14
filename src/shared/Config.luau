@@ -2204,6 +2204,7 @@ export type TouchControlsSection = {
 	HikeiNoticeJumpHoshuSize: number,
 	HikeiNoticeBunrui: boolean,
 	HikeiNoticeSousaYokushi: boolean,
+	HikeiNoticeFudaKoho: string,
 }
 
 export type SmallScreenSection = {
@@ -8265,6 +8266,11 @@ local Config: Config = {
 		-- 操作の結果の後に出さないか（同じ PM判断の 4。既定は off。off の間も連番は記録に残す）。窓口の SetHikeiNoticeShiken の
 		-- sousa で本人ごとに切り替えられる
 		HikeiNoticeSousaYokushi = false,
+		-- 固定札が理由で保持になる秘計の知らせに試す、固定札と同居させる比較用の配置の候補（HikeiNoticeFuda。#144 の PM判断
+		-- 2026-11-14 23:00 の 1。採用は未確定なので既定は "Off"）。"FudaYoke" は固定札が知らせを避けて置き直る、"Irekae" は
+		-- 固定札を知らせの段へ上げて知らせをその下へ、"FudaYoko" は知らせを固定札の横へ（記録だけ）。窓口の SetHikeiNoticeFuda で
+		-- 本人ごとに切り替えられる
+		HikeiNoticeFudaKoho = "Off",
 	},
 
 	-- 小さい画面（スマホ横画面）の配置と、読める文字の大きさ。計算は SmallScreen.luau にある。

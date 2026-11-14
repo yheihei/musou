@@ -980,6 +980,9 @@ export type FInput = {
 	-- 戦闘の視界の障害物（画面上の自分のキャラクター・近くの敵・秘計の仕掛けや演出の範囲。実際のピクセル。
 	-- HikeiNoticeShikai.haniOf）。取れていなければ nil（空の表は「取れていて、何も無い」。nil と空を同じにしない）
 	shikai: { Buhin }?,
+	-- 固定札のすぐ下（下端から aida 下）に GUI の空きが無いとき、上端をこの高さ（実際のピクセル）まで下げて探すか（省くと
+	-- 下げない。固定札を知らせの段へ上げる比較用の候補 HikeiNoticeFuda の Irekae だけが渡す）
+	yoyu: number?,
 }
 
 -- 比較用の候補 F「拠点の固定札の下・画面の中央」に知らせ1件を置けるか（#144 の PM判断 2026-11-14 19:54。採用は未確定。
@@ -1046,6 +1049,7 @@ function HikeiNoticeOrikaeshi.fOf(input: FInput): Okiba
 	-- 横の位置の候補: 画面の中央と、避ける部品の右端から aida 右・左端から aida 左。中央に近い順に確かめる
 	local chuo = math.floor((input.gamenHaba - iruHaba) / 2 + 1e-6)
 	local x = chuo
+	local y = ue
 	local guiHairu = false
 	local shikai = "-"
 	if #kakaru == 0 then
@@ -1062,7 +1066,7 @@ function HikeiNoticeOrikaeshi.fOf(input: FInput): Okiba
 			return a < b
 		end)
 		local function ataruOf(koko: number, buhin: { Buhin }, gap: number): { string }
-			local hani: Rect = { x = koko, y = ue, width = iruHaba, height = iruTakasa }
+			local hani: Rect = { x = koko, y = y, width = iruHaba, height = iruTakasa }
 			local ataru: { string } = {}
 			for _, b in buhin do
 				if TouchLayout.overlaps(hani, b.rect, gap) and not table.find(ataru, b.name) then
@@ -1071,18 +1075,37 @@ function HikeiNoticeOrikaeshi.fOf(input: FInput): Okiba
 			end
 			return ataru
 		end
-		local guiOk: { number } = {}
-		local mae: number? = nil
-		for _, koko in kouho do
-			if koko == mae or koko < hidari - 1e-6 or koko + iruHaba > migi + 1e-6 then
-				continue
+		-- 上端の候補: 固定札のすぐ下。yoyu があれば、その高さまでの、避ける部品の下端から aida 下（上から順）
+		local yKoho: { number } = { ue }
+		local yoyu = input.yoyu or 0
+		if yoyu > 0 then
+			for _, b in input.sakeru do
+				local shitaHashi = math.ceil(b.rect.y + b.rect.height + aida - 1e-6)
+				if shitaHashi > ue and shitaHashi <= ue + yoyu + 1e-6 and shitaHashi + iruTakasa <= shita + 1e-6 then
+					table.insert(yKoho, shitaHashi)
+				end
 			end
-			mae = koko
-			if #ataruOf(koko, input.sakeru, aida - 1e-6) == 0 then
-				table.insert(guiOk, koko)
+			table.sort(yKoho)
+		end
+		local guiOk: { number } = {}
+		for _, yIma in yKoho do
+			y = yIma
+			local mae: number? = nil
+			for _, koko in kouho do
+				if koko == mae or koko < hidari - 1e-6 or koko + iruHaba > migi + 1e-6 then
+					continue
+				end
+				mae = koko
+				if #ataruOf(koko, input.sakeru, aida - 1e-6) == 0 then
+					table.insert(guiOk, koko)
+				end
+			end
+			if #guiOk > 0 then
+				break
 			end
 		end
 		if #guiOk == 0 then
+			y = ue
 			for _, name in ataruOf(chuo, input.sakeru, aida - 1e-6) do
 				tasu(name)
 			end
@@ -1122,7 +1145,7 @@ function HikeiNoticeOrikaeshi.fOf(input: FInput): Okiba
 		hairu = #kakaru == 0,
 		kakaru = kakaru,
 		x = x,
-		y = ue,
+		y = y,
 		haba = haba,
 		takasa = takasa,
 		titleTakasa = titleWaku,
@@ -1225,6 +1248,8 @@ export type HaichiInput = {
 	-- nil で、候補 F には置かない）
 	fSakeru: { Buhin }?,
 	fShikai: { Buhin }?,
+	-- 候補 F の上端を固定札のすぐ下から下げて探す高さ（fOf の yoyu。省くと下げない。比較用の HikeiNoticeFuda の Irekae が渡す）
+	fYoyu: number?,
 }
 
 -- 知らせ1件の置き場所。Moto は並びの元の場所に元の幅で 1 行ずつ、Ue は上部の戦況の帯の下・会話の枠の上に元の幅、Shiboru は
@@ -1648,6 +1673,7 @@ function HikeiNoticeOrikaeshi.haichiOf(input: HaichiInput): HaichiKekka
 						detailTakasa = input.detailTakasa,
 						detailTashi = ken.fTashi,
 						shikai = input.fShikai,
+						yoyu = input.fYoyu,
 					})
 					if f.hairu then
 						ueSumi = true
