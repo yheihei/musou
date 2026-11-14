@@ -19,7 +19,7 @@
 --   確認用に Members.SoroiMachi の Visible と Text、帯の Attribute の NinzuFusoku（あと何人か。検査が無効な間は無い）で読める
 -- - 着いた戦闘のサーバーが出撃を中止した後と、期待メンバーの到着を待っている間（workspace の Attribute の ShutsugekiTochaku。
 --   ShutsugekiIdo.shutsugekiTome）は、リーダーにも出撃ボタンを暗くし、押しても送らずに拒否の文を出す（サーバーも断る。#190 の
---   PM判断 2026-11-14）。横の理由は、中止の後は短い文（IdoHyoji.CHUSHI_SHUTSUGEKI_TEXT。中止の理由と帰還の入口は欄のいちばん上の
+--   PM判断 2026-11-14）。中止の後は横の理由を出さない（理由と帰還の入口は、欄の上のスクロールしない帯に常設している。
 --   KikanSection）。確認用に帯の Attribute の Tome（断る理由。断らない間は無い）で読める
 
 local Players = game:GetService("Players")
@@ -28,7 +28,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
-local IdoHyoji = require(ReplicatedStorage.Shared.IdoHyoji)
 local NinzuHyoji = require(ReplicatedStorage.Shared.NinzuHyoji)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -252,7 +251,7 @@ function ShutsugekiBar.build(context: SectionKit.Context): SectionKit.Section
 		button.BackgroundColor3 = if canGo then Ui.Color.GaugeFull else Ui.Color.Disabled
 		button.TextColor3 = if isLeader and not tome then Ui.Color.Text else Ui.Color.Disabled:Lerp(Ui.Color.Text, 0.5)
 		if tome then
-			reason.Text = if tome == "TochakuChushi" then IdoHyoji.CHUSHI_SHUTSUGEKI_TEXT else RejectMessage.of(tome)
+			reason.Text = if tome == "TochakuChushi" then "" else RejectMessage.of(tome)
 		elseif not isLeader then
 			reason.Text = "リーダーの出撃を待つ"
 		elseif reject then

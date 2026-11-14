@@ -115,8 +115,6 @@ IdoHyoji.MODORU_LEADER_TEXT = "リーダーだけが戻せます"
 IdoHyoji.MODORU_ZENIN_TEXT = "出撃メンバー全員で戻ります"
 -- 着いたサーバーが出撃を中止した後の「公開ロビーへ戻る」のすぐ下の 1 行（2 人以上いるときだけ。ほかの人は移らない。#190）
 IdoHyoji.MODORU_JIBUN_TEXT = "自分だけが戻ります"
--- 着いたサーバーが出撃を中止した後の、出撃ボタンの横の理由（出撃の帯は狭いので、拒否の文より短くする。#190）
-IdoHyoji.CHUSHI_SHUTSUGEKI_TEXT = "ここでは出撃できません"
 -- クライアントが、サーバーをまたいで計測を持ち越す TeleportService の設定の名前
 IdoHyoji.KEISOKU_SETTING = "IdoKeisoku"
 
@@ -530,7 +528,6 @@ function IdoHyoji.bunIchiran(): { string }
 		IdoHyoji.MODORU_LEADER_TEXT,
 		IdoHyoji.MODORU_ZENIN_TEXT,
 		IdoHyoji.MODORU_JIBUN_TEXT,
-		IdoHyoji.CHUSHI_SHUTSUGEKI_TEXT,
 	}
 	for _, text in JOTAI do
 		table.insert(list, text)

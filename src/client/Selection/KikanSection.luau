@@ -13,7 +13,8 @@
 -- - ゲームパッドの欄の進み（ステップ）のいちばん上に、出している間だけ入る（B で前の欄へ戻っていくと届く）。
 --   画面を開いたときに最初に選ぶボタンにはしない（A の連打で帰還を送らないように）
 -- - 着いたサーバーが出撃を中止した後（workspace の Attribute の ShutsugekiTochaku が Chushi。#190 の PM判断 2026-11-14）は、
---   同じ場所に、中止の理由と今いる場所（Chushi）、本人だけの帰還のボタン、最後の帰還が移れなかった理由（Shippai）を常設する
+--   中止の理由と今いる場所（Chushi）、本人だけの帰還のボタン、最後の帰還が移れなかった理由（Shippai）を常設する。
+--   その間は欄の Attribute の Kotei を true にし、画面（SelectionController）が欄ごとスクロールしない帯（Panel.Josetsu）へ移す
 --   （消える失敗の文に頼らない。画面を閉じて開き直しても、サーバーが置いた値と最後に終わった試行から出し直す）。
 --   ボタンはリーダーでなくても押せて、Remotes.KobetsuKikan を送る。移るのは本人だけで、2 人以上いる間はすぐ下にそう書く
 --   （IdoHyoji.modoruJibunSetsumei）。受け付けるかはサーバーが決める（IdoService。決まりは KobetsuKikan）。
@@ -34,6 +35,9 @@ local IdoClient = require(script.Parent.Parent.IdoClient)
 local Ui = require(script.Parent.Parent.Ui)
 
 local KikanSection = {}
+
+-- 画面が、この欄をスクロールしない帯へ移すかを読む、欄の Attribute（boolean）
+KikanSection.KOTEI_ATTRIBUTE = "Kotei"
 
 -- ボタンの高さ（ピクセル。指で押せる下限の Config.SmallScreen.MinTouchSize 以上）
 local BUTTON_HEIGHT = 44
@@ -60,7 +64,7 @@ function KikanSection.build(context: SectionKit.Context): SectionKit.Section
 	local chushiBun = Ui.text({
 		Name = "Chushi",
 		LayoutOrder = 0,
-		Size = UDim2.new(1, 0, 0, Ui.TextSize.Body + 4),
+		Size = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Font = Ui.Font.Bold,
 		TextSize = Ui.TextSize.Body,
@@ -160,6 +164,9 @@ function KikanSection.build(context: SectionKit.Context): SectionKit.Section
 		frame.Visible = IdoHyoji.modoruDasu(sento, state.phase)
 		kobetsu = KobetsuKikan.dasu(sento, state.phase, workspace:GetAttribute(ShutsugekiIdo.TOCHAKU_ATTRIBUTE))
 		chushiBun.Visible = kobetsu
+		-- 小さい画面は欄が低いので、文字を小さくして帯を低くする
+		chushiBun.TextSize = if Ui.isSmallScreen() then Ui.TextSize.Small else Ui.TextSize.Body
+		frame:SetAttribute(KikanSection.KOTEI_ATTRIBUTE, kobetsu)
 		local ninzu = 0
 		for _, member in state.members do
 			if not member.waiting then
@@ -179,6 +186,9 @@ function KikanSection.build(context: SectionKit.Context): SectionKit.Section
 			end
 		end)
 	end
+	Ui.onSafeAreaChanged(function()
+		chushiBun.TextSize = if Ui.isSmallScreen() then Ui.TextSize.Small else Ui.TextSize.Body
+	end)
 	-- 帰還の試行が終わったら、抑止の間だけ暗くする
 	IdoClient.changed:Connect(paint)
 

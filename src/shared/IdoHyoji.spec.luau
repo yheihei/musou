@@ -478,7 +478,7 @@ test("覆いの文は、見出しと状態の 1 行。文は重ならない", fu
 	expect(IdoHyoji.jotai("Hozon", "Kikan", 0)).toBe("記録を保存しています")
 	expect(IdoHyoji.jotai("Setsuzoku", "Kikan", 0)).toBe("サーバーへ接続しています")
 	local list = IdoHyoji.bunIchiran()
-	expect(#list).toBe(25)
+	expect(#list).toBe(24)
 	local seen: { [string]: boolean } = {}
 	for _, text in list do
 		expect(seen[text]).toBe(nil)

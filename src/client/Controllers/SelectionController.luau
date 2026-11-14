@@ -30,7 +30,8 @@
 --   （画面の上の浮いた文は見出しに重なるので、IdoClient.shiraseAzukaru で隠す。#187 の PM判断 2026-11-12）。
 --   大きい画面は下の拒否の理由の欄、小さい画面は欄のいちばん上の行（Body.IdoShippai。見出しに重ねると、折り返した文が
 --   いちばん上の「公開ロビーへ戻る」を覆うため）。出しておく秒は Config の Ido 節の ShippaiHyoji。
---   着いたサーバーが出撃を中止した後は、欄のいちばん上（KikanSection）が同じ文を常設するので、ここには出さない（#190）
+--   着いたサーバーが出撃を中止した後は、帰還の欄（KikanSection）が同じ文を常設するので、ここには出さない（#190）。
+--   その間、帰還の欄は見出しと欄の間のスクロールしない帯（Panel.Josetsu）へ移し、欄（Body）はその高さだけ低くする
 -- - 確認用に、今ゲームパッドで移れる段の名前（上から順）を ScreenGui の Attribute の Dan にコンマ区切りで置く
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -111,6 +112,8 @@ type Gui = {
 	iriguchi: ScreenGui,
 	hiraku: TextButton,
 	body: ScrollingFrame,
+	-- 見出しと欄の間の、スクロールしない帯。着いたサーバーが出撃を中止した後の、理由・今いる場所・帰還の入口を置く（#190）
+	josetsu: Frame,
 	footer: Frame,
 	message: TextLabel,
 	-- 小さい画面で、欄のいちばん上に出す、サーバーを移れなかった理由と今いる場所の文
@@ -161,6 +164,21 @@ local function buildGui(): Gui
 			PaddingRight = UDim.new(0, 16),
 		}),
 		shippai,
+	})
+	-- 高さは中身に合わせる（出していない間は欄を詰めない。applyLayout）
+	local josetsu = Ui.create("Frame", {
+		Name = "Josetsu",
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		Visible = false,
+	}, {
+		Ui.create("UIPadding", {
+			PaddingTop = UDim.new(0, 4),
+			PaddingBottom = UDim.new(0, 8),
+			PaddingLeft = UDim.new(0, 12),
+			PaddingRight = UDim.new(0, 16),
+		}),
 	})
 	local footer = Ui.create("Frame", {
 		Name = "Footer",
@@ -224,6 +242,7 @@ local function buildGui(): Gui
 		header,
 		hint.frame,
 		tojiru,
+		josetsu,
 		body,
 		footer,
 		message,
@@ -239,6 +258,7 @@ local function buildGui(): Gui
 		iriguchi = iriguchi,
 		hiraku = hiraku,
 		body = body :: ScrollingFrame,
+		josetsu = josetsu :: Frame,
 		footer = footer :: Frame,
 		message = message,
 		shippai = shippai,
@@ -295,8 +315,11 @@ local function applyLayout(gui: Gui, small: boolean)
 	gui.tojiru.Size = UDim2.fromOffset(tojiruWidth, header - TOJIRU_GAP * 2)
 	local hintRight = tojiruWidth + TOJIRU_GAP * 2
 	gui.hint.frame.Position = UDim2.new(1, -hintRight, 0, header / 2)
-	gui.body.Position = UDim2.fromOffset(0, header)
-	gui.body.Size = UDim2.new(1, 0, 1, -(header + ShutsugekiBar.HEIGHT + message))
+	-- スクロールしない帯を出している間は、その高さだけ欄を下げて低くする（帯の高さは中身で決まる）
+	local josetsu = if gui.josetsu.Visible then gui.josetsu.AbsoluteSize.Y else 0
+	gui.josetsu.Position = UDim2.fromOffset(0, header)
+	gui.body.Position = UDim2.fromOffset(0, header + josetsu)
+	gui.body.Size = UDim2.new(1, 0, 1, -(header + josetsu + ShutsugekiBar.HEIGHT + message))
 	gui.footer.Position = UDim2.new(0, 0, 1, -message)
 	-- 見出しに重ねた拒否の理由は、出している間だけ後ろを塗って見出しを隠す
 	gui.message.BackgroundTransparency = if small and gui.message.Text ~= "" then 0 else 1
@@ -390,10 +413,11 @@ function SelectionController.start()
 	}
 	local bar = ShutsugekiBar.build(context)
 	bar.frame.Parent = gui.footer
+	local kikan = KikanSection.build(context)
 	local sections: { SectionKit.Section } = {
 		-- 戦闘のサーバーのロビーに残った人の「公開ロビーへ戻る」（#187）。欄のいちばん上に出るので、ステップもいちばん上
 		-- （出していない間はステップごと飛ばす。画面を開いたときに最初に選ぶボタンは持たない）
-		KikanSection.build(context),
+		kikan,
 		NinzuSection.build(context),
 		StageSection.build(context),
 		CharacterSection.build(context),
@@ -406,6 +430,21 @@ function SelectionController.start()
 			section.frame.Parent = gui.body
 		end
 	end
+
+	-- 着いたサーバーが出撃を中止した後（欄の Attribute の Kotei）は、帰還の欄を、スクロールする欄の外の帯へ移す
+	-- （スクロールや、ゲームパッドで選んだボタンへの自動のスクロールで、理由と帰還の入口が画面の外へ出ないように。#190）。
+	-- 中止でない間は、今までどおり欄のいちばん上
+	local function okuKikan()
+		local kotei = kikan.frame:GetAttribute(KikanSection.KOTEI_ATTRIBUTE) == true
+		kikan.frame.Parent = if kotei then gui.josetsu else gui.body
+		gui.josetsu.Visible = kotei
+		applyLayout(gui, small)
+	end
+	kikan.frame:GetAttributeChangedSignal(KikanSection.KOTEI_ATTRIBUTE):Connect(okuKikan)
+	gui.josetsu:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		applyLayout(gui, small)
+	end)
+	okuKikan()
 
 	local function firstButton(): GuiObject?
 		for _, section in sections do
@@ -671,7 +710,7 @@ function SelectionController.start()
 			local bun, ban, nokori = IdoClient.shippai()
 			if bun and ban ~= shippaiBan then
 				shippaiBan = ban
-				-- 着いたサーバーが出撃を中止した後は、理由・今いる場所・帰還が移れなかった理由を欄のいちばん上に常設している
+				-- 着いたサーバーが出撃を中止した後は、理由・今いる場所・帰還が移れなかった理由をスクロールしない帯に常設している
 				-- （KikanSection。#190）。同じ文を、消える欄に重ねて出さない
 				local josetsu = KobetsuKikan.dasu(
 					workspace:GetAttribute(ShutsugekiIdo.SENTO_ATTRIBUTE) == true,
