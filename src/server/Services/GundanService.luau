@@ -1239,6 +1239,7 @@ local function describe(): { [string]: any }
 	end
 	local sonmo = {}
 	local shoki = {}
+	local musho = {}
 	for _, gun in Gun.list do
 		local total = Gundan.gunSonmoOf(current, gun)
 		local goukei = 0
@@ -1253,6 +1254,13 @@ local function describe(): { [string]: any }
 			goukei = goukei,
 		}
 		shoki[gun] = Gundan.shokiOf(current, gun)
+		local mushoGoukei = 0
+		for _, gundan in Gundan.list(current) do
+			if gundan.gun == gun then
+				mushoGoukei += gundan.musho
+			end
+		end
+		musho[gun] = mushoGoukei
 	end
 	local actual: { [string]: number } = {}
 	for _, butai in ButaiService.list() do
@@ -1284,8 +1292,10 @@ local function describe(): { [string]: any }
 		jikoku = round(now - startedAt),
 		soheiryoku = { Mikatagun = mikatagun, Tekigun = tekigun },
 		sa = Gundan.saText(Gundan.saOf(current)),
-		-- 開始時の総兵力と、総兵力の減りの内訳（理由ごとの損耗の合計。開始時 − 合計 = 今の総兵力）
+		-- 開始時の総兵力と、拠点が無償で出した兵の合計と、総兵力の減りの内訳（理由ごとの損耗の合計。
+		-- 開始時 + 無償の兵 − 合計 = 今の総兵力）
 		shoki = shoki,
+		musho = musho,
 		sonmo = sonmo,
 		gundan = list,
 		kiroku = {

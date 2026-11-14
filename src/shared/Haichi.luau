@@ -156,7 +156,7 @@ local definitions: { [string]: Haichi } = {
 		butai = {
 			{ id = "Mikata1", gun = "Mikatagun", jonin = "ShikenJonin3", hoshin = "Koryaku", kyoten = "Monzen" },
 			{ id = "Mikata2", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "IgaHonjin" },
-			-- 左に足した味方の将（仮配役。人選は #14）。道のりが一番近い崖下へ向かう。落とした先の崖上に Teki6 がいる
+			-- 左に足した味方の将（仮配役。人選は #14）。道のりが一番近い崖下へ向かう。崖上から攻めに出る Teki6 と左の筋で当たる
 			{ id = "Mikata3", gun = "Mikatagun", jonin = "ShikenJonin6", hoshin = "Koryaku", kyoten = "Chikurin" },
 			-- アウン（#108）。攻略で川辺へ向かう（台本の B06 の門前には届かない。docs/story/iga-1.md）
 			{ id = "Teki1", gun = "Tekigun", jonin = "Aun", hoshin = "Koryaku", kyoten = "Fumoto" },
