@@ -336,14 +336,14 @@ test(
 		local input = shippai(480, 410)
 		input.shikai = {}
 		local keisan = HikeiNoticeFuda.hikakuOf(input, "Irekae")
-		expect(keisan.moto).toBe("fuda=Keisan shirase=Keisan jump=Keisan anzen=Keisan shikai=Ari")
+		expect(keisan.moto).toBe("fuda=Keisan shirase=Keisan jump=Keisan anzen=Keisan shikai=Ari haichi=-")
 		-- 固定札が計算より 4px 高く描かれている
 		input.fudaJitsu = { x = 197, y = 94, width = 172, height = 47 }
 		input.shiraseJitsu = { haba = 174, takasa = 61 }
 		input.jump = { x = 400, y = 330, width = 70, height = 70 }
 		input.anzen = { x = 0, y = 0, width = 480, height = 410 }
 		local k = HikeiNoticeFuda.hikakuOf(input, "Irekae")
-		expect(k.moto).toBe("fuda=Jitsu shirase=Jitsu jump=Jitsu anzen=Jitsu shikai=Ari")
+		expect(k.moto).toBe("fuda=Jitsu shirase=Jitsu jump=Jitsu anzen=Jitsu shikai=Ari haichi=-")
 		expect(haniChikai(k.mae.fuda, 197, 94, 172, 47)).toBe(true)
 		expect(haniChikai(k.iru, 205.7, 36, 174, 61)).toBe(true)
 		-- 置き直した固定札は、測った大きさのまま
@@ -405,13 +405,13 @@ test("kirokuOf: 前後の占める範囲・不足・値の出どころを 1 行�
 		"Irekae Oku gui=Oku shikai=Nashi basho=Hoji>F riyu=KoteiFuda/KaiwaNashi fuda=FreeSpace>FreeSpace "
 			.. "mae=-|197.1,94.3 171.4x42.9 ato=200.0,92.0 173.1x60.0|205.7,37.7 171.4x42.9 iru=205.7,36.0 173.1x60.0 "
 			.. "fusoku=-:0.0x0.0(173.1x60.0/0.0x0.0) +1=Oku kakaru= "
-			.. "moto=fuda=Keisan shirase=Keisan jump=Keisan anzen=Keisan shikai=Ari"
+			.. "moto=fuda=Keisan shirase=Keisan jump=Keisan anzen=Keisan shikai=Ari haichi=-"
 	)
 	expect(HikeiNoticeFuda.kirokuOf(HikeiNoticeFuda.hikakuOf(input, "FudaYoke"))).toBe(
 		"FudaYoke Michi gui=Michi shikai=- basho=Hoji>Hoji riyu=KoteiFuda/KaiwaNashi fuda=FreeSpace>FreeSpace "
 			.. "mae=-|197.1,94.3 171.4x42.9 ato=-|10.3,88.7 113.1x32.6 iru=205.7,36.0 173.1x60.0 "
 			.. "fusoku=Fuda:0.0x5.5(171.4x42.9/181.7x37.3) +1=Michi kakaru=Katachi "
-			.. "moto=fuda=Keisan shirase=Keisan jump=Keisan anzen=Keisan shikai=Ari"
+			.. "moto=fuda=Keisan shirase=Keisan jump=Keisan anzen=Keisan shikai=Ari haichi=-"
 	)
 end)
 
@@ -485,5 +485,153 @@ test(
 		expect(sumaho.sumaho).toBe(true)
 		expect(sumaho.koho[1].kekka).toBe("Fuyo")
 		expect(HikeiNoticeFuda.dumpOf(480, 410, { riyu = "Nai" })).toBe(nil)
+	end
+)
+
+-- 折り返さない測り方（実描画で 1 行に入ると測れる文。TextService の代わり）
+local function ichigyo(moji: number): HikeiNoticeOrikaeshi.Hakaru
+	return function(_: string, _: number): number
+		return moji
+	end
+end
+
+local function jitsuInput(haba: number, takasa: number): HikeiNoticeFuda.Input
+	local input = shippai(haba, takasa)
+	input.titleTakasa = ichigyo(24)
+	input.detailTakasa = ichigyo(14)
+	input.shikai = {}
+	return input
+end
+
+test(
+	"実際の置き場所の決定と同じ実描画の結果（motoNg）を渡すと、1 行と測れる文でも同じ保持（KoteiFuda）になり、要る範囲は 2 行の 60。Fuyo にならず候補を確かめる",
+	function()
+		-- 渡さなければ、1 行と測れる文は元の場所に置ける（Studio で SaigoFudaKoho が Fuyo になった食い違い）
+		local nashi = HikeiNoticeFuda.hikakuOf(jitsuInput(480, 410), "Irekae")
+		expect(nashi.fuyo).toBe(true)
+		expect(haniChikai(nashi.iru, 205.7, 36, 173.1, 48)).toBe(true)
+		local input = jitsuInput(480, 410)
+		input.jitsuKen = { hikei = true, motoNg = true, shiboriTashi = 0, fTashi = 0 }
+		input.haichiRiyu = "KoteiFuda/KaiwaNashi"
+		for _, koho in HikeiNoticeFuda.KOHO do
+			local k = HikeiNoticeFuda.hikakuOf(input, koho)
+			expect(k.fuyo).toBe(false)
+			expect(k.maeBasho).toBe("Hoji")
+			expect(k.maeRiyu).toBe("KoteiFuda/KaiwaNashi")
+			expect(k.mae.shirase).toBe(nil)
+			expect(haniChikai(k.iru, 205.7, 36, 173.1, 60)).toBe(true)
+			expect(k.moto).toBe("fuda=Keisan shirase=Haichi jump=Keisan anzen=Keisan shikai=Ari haichi=Onaji")
+		end
+		local irekae = HikeiNoticeFuda.hikakuOf(input, "Irekae")
+		expect(irekae.hairu).toBe(true)
+		expect(irekae.atoBasho).toBe("F")
+		expect(haniChikai(irekae.ato.fuda, 205.7, 37.7, 171.4, 42.9)).toBe(true)
+		-- 知らせは候補 F の決まりで、測り方どおりの 1 行（48）。実描画で入らなければ HikeiNoticeController が 1 行足して決め直す
+		expect(haniChikai(irekae.ato.shirase, 200, 92, 173.1, 48)).toBe(true)
+		expect(HikeiNoticeFuda.hikakuOf(input, "FudaYoke").hairu).toBe(false)
+	end
+)
+
+test(
+	"実際の決定が固定札の理由の保持なら、ここの計算が食い違っても Fuyo にしない（moto の haichi が Chigau）。保持でない決定は今までどおり",
+	function()
+		local input = jitsuInput(480, 410)
+		input.haichiRiyu = "KoteiFuda/KaiwaNashi"
+		for _, koho in HikeiNoticeFuda.KOHO do
+			local k = HikeiNoticeFuda.hikakuOf(input, koho)
+			expect(k.fuyo).toBe(false)
+			expect(k.maeBasho).toBe("Hoji")
+			expect(k.maeRiyu).toBe("KoteiFuda/KaiwaNashi")
+			expect(k.mae.shirase).toBe(nil)
+			expect(string.find(k.moto, "haichi=Chigau", 1, true) ~= nil).toBe(true)
+		end
+		expect(HikeiNoticeFuda.hikakuOf(input, "Irekae").hairu).toBe(true)
+		-- 固定札が理由でない保持・保持でない決定（空）は、計算のまま
+		input.haichiRiyu = ""
+		local moto = HikeiNoticeFuda.hikakuOf(input, "Irekae")
+		expect(moto.fuyo).toBe(true)
+		expect(string.find(moto.moto, "haichi=Onaji", 1, true) ~= nil).toBe(true)
+		input.haichiRiyu = "Haba/KaiwaNashi"
+		expect(HikeiNoticeFuda.hikakuOf(input, "Irekae").fuyo).toBe(true)
+	end
+)
+
+test(
+	"総当たり: HikeiNoticeOrikaeshi.haichiOf が固定札の理由で保持にした知らせ（実描画で入らなかった 1 行の文）は、同じ入力の hikakuOf でも必ず保持（Fuyo にならず haichi=Onaji）",
+	function()
+		local hoji = 0
+		for width = 400, 900, 20 do
+			for height = 300, 520, 10 do
+				local layout = TouchLayout.compute(width, height)
+				local botan, hoka = HikeiNoticeOrikaeshi.buhinOf(layout, nil)
+				local s = layout.scale
+				local ken: HikeiNoticeOrikaeshi.HaichiKen = {
+					hikei = true,
+					title = "秘計",
+					detail = HikeiNotice.failureMessages.NoSlot,
+					detailKugiri = HikeiNotice.failureKugiri.NoSlot,
+					motoNg = true,
+				}
+				local jitsu = HikeiNoticeOrikaeshi.haichiOf({
+					x = layout.hikeiNotice.x * s,
+					y = layout.hikeiNotice.y * s,
+					haba = layout.hikeiNoticeWidth,
+					scale = layout.hikeiNoticeScale,
+					narabiAida = 6,
+					senkyo = HikeiNoticeOrikaeshi.senkyoOf(layout),
+					gamenHaba = width,
+					gamenTakasa = height,
+					botan = botan,
+					hoka = hoka,
+					ueHoka = { HikeiNoticeOrikaeshi.stickOf(layout) },
+					gap = HikeiNoticeOrikaeshi.gapOf(layout),
+					aida = Config.KaiwaWaku.Aida,
+					gyoMax = Config.TouchControls.HikeiNoticeShiboriGyoMax,
+					titleTakasa = ichigyo(24),
+					detailTakasa = ichigyo(14),
+					ken = { ken },
+				}).ken[1]
+				if jitsu.basho ~= "Hoji" or not string.find(jitsu.riyu, "KoteiFuda", 1, true) then
+					continue
+				end
+				hoji += 1
+				local input = jitsuInput(width, height)
+				input.jitsuKen = ken
+				input.haichiRiyu = jitsu.riyu
+				for _, k in HikeiNoticeFuda.subeteOf(input) do
+					expect(k.fuyo).toBe(false)
+					expect(k.maeBasho).toBe("Hoji")
+					expect(k.maeRiyu).toBe(jitsu.riyu)
+					expect(string.find(k.moto, "haichi=Onaji", 1, true) ~= nil).toBe(true)
+				end
+			end
+		end
+		expect(hoji > 0).toBe(true)
+	end
+)
+
+test(
+	"測った知らせの大きさ（shirase）を渡すと、行数もその高さに合わせる: 1 行（48）なら元の場所に置けて Fuyo、見積もりより 1 行多い 72 なら後の知らせも 72",
+	function()
+		local ichi = HikeiNoticeFuda.dumpOf(480, 410, { shikai = {}, shirase = { haba = 173.1, takasa = 48 } }) :: any
+		for _, k in ichi.koho do
+			expect(k.kekka).toBe("Fuyo")
+			expect(table.concat(k.mae.shirase, ",")).toBe("205.7,36,173.1,48")
+			expect(string.find(k.moto, "shirase=Jitsu ", 1, true) ~= nil).toBe(true)
+		end
+		local ni = HikeiNoticeFuda.dumpOf(480, 410, { shikai = {}, shirase = { haba = 173.1, takasa = 60 } }) :: any
+		expect(ni.koho[2].kekka).toBe("Oku")
+		expect(table.concat(ni.koho[2].ato.shirase, ",")).toBe("200,92,173.1,60")
+		local san = HikeiNoticeFuda.dumpOf(480, 410, { shikai = {}, shirase = { haba = 173.1, takasa = 72 } }) :: any
+		expect(san.koho[2].kekka).toBe("Oku")
+		expect(table.concat(san.koho[2].iru, ",")).toBe("205.7,36,173.1,72")
+		expect(table.concat(san.koho[2].ato.shirase, ",")).toBe("200,92,173.1,72")
+		-- motong（1 行で出したら入らなかった）は、見積もりの 2 行のまま保持（見積もりが 1 行のときだけ 1 行足す）
+		local settei = HikeiNoticeFuda.parseDump({ "motong", "shikai=nashi" }) :: HikeiNoticeFuda.DumpSettei
+		expect(settei.motoNg).toBe(true)
+		local motoNg = HikeiNoticeFuda.dumpOf(480, 410, settei) :: any
+		expect(motoNg.koho[2].kekka).toBe("Oku")
+		expect(table.concat(motoNg.koho[2].iru, ",")).toBe("205.7,36,173.1,60")
+		expect(string.find(motoNg.koho[2].moto, "shirase=Haichi", 1, true) ~= nil).toBe(true)
 	end
 )

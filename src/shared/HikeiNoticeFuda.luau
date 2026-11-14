@@ -120,6 +120,11 @@ export type Input = {
 	detailTakasa: HikeiNoticeOrikaeshi.Hakaru,
 	-- 実描画で添える文が見積もりより多かった行数
 	detailTashi: number?,
+	-- 実際の置き場所の決定（HikeiNoticeController の haichiOf）がこの知らせに使った実描画の結果（motoNg・shiboriTashi・fNg
+	-- など。渡すと detailTashi の代わりにそのまま使い、同じ入力から前の置き場所と要る範囲を決める）と、その決定の保持の理由
+	-- （保持でなければ空。渡すと、決定が同じかを moto の haichi に Onaji・Chigau で残す）
+	jitsuKen: HikeiNoticeOrikaeshi.HaichiKen?,
+	haichiRiyu: string?,
 	-- 実描画で測った値（どれも実際のピクセル。省くと計算値）。固定札の範囲（会話の枠の下へ寄せた後）、知らせ 1 件の大きさ、
 	-- 標準のジャンプボタンの範囲、安全な範囲
 	fudaJitsu: Rect?,
@@ -175,7 +180,10 @@ export type Kekka = {
 	fusokuTakasa: number,
 	-- 添える文が 1 行多くても成立するか
 	ooiHairu: boolean,
-	-- 値の出どころ（fuda・shirase・jump・anzen は Keisan か Jitsu、shikai は Ari か Fumei）
+	-- 値の出どころ（fuda・jump・anzen は Keisan か Jitsu、shikai は Ari か Fumei。shirase は Keisan（文の高さの測り方から）・
+	-- Haichi（実際の置き場所の決定と同じ実描画の結果）・Jitsu（測った大きさ。行数も合わせた）・Jitsu(Mitsumori)（大きさは
+	-- 測った値、行数は見積もりのまま）。haichi は、実際の置き場所の決定とここの計算の「前」が同じか（Onaji・Chigau。実際の
+	-- 決定を渡していなければ -）
 	moto: string,
 }
 
@@ -299,6 +307,36 @@ local function hikakuIkkai(input: Input, koho: Koho): Kekka
 	local gyoMax = Config.TouchControls.HikeiNoticeShiboriGyoMax
 	local kaiwa = input.kaiwa
 	local tashi = math.max(input.detailTashi or 0, 0)
+	local titleH, detailH = input.titleTakasa, input.detailTakasa
+	local jitsuKen = input.jitsuKen
+	local jitsu = input.shiraseJitsu
+	local ichi = if input.detail ~= "" then math.ceil(detailH(input.detail, math.huge) - 1e-6) else 0
+	-- 実描画で測った知らせの大きさがあれば、行数もその大きさに合わせる（要る範囲だけ測った値にして、置き場所の決定を
+	-- 見積もりのままにしない）。1 行なら折り返さない測り方に替え、見積もりより多ければ多い行数を足す。見積もりより少ない
+	-- 2 行以上は合わせられないので見積もりのまま（moto の shirase が Jitsu(Mitsumori)）
+	local jitsuAwase = "Jitsu"
+	if jitsu and not jitsuKen then
+		local mitsumori =
+			HikeiNoticeOrikaeshi.gyoOf(haba, input.title, input.detail, input.detailKugiri, titleH, detailH)
+		local gyoJitsu = 1
+		if ichi > 0 then
+			gyoJitsu = math.max(1 + math.round((jitsu.takasa / ns - HikeiNoticeOrikaeshi.HEIGHT) / ichi), 1)
+		end
+		if gyoJitsu == 1 then
+			local t, d = titleH, detailH
+			titleH = function(text: string, _: number): number
+				return t(text, math.huge)
+			end
+			detailH = function(text: string, _: number): number
+				return d(text, math.huge)
+			end
+			tashi = 0
+		elseif gyoJitsu >= mitsumori.detailGyo then
+			tashi = gyoJitsu - mitsumori.detailGyo
+		else
+			jitsuAwase = "Jitsu(Mitsumori)"
+		end
+	end
 	local botan, hokaKeisan = HikeiNoticeOrikaeshi.buhinOf(layout, kaiwa)
 	local maeFuda: Rect? = input.fudaJitsu
 	if not maeFuda then
@@ -343,15 +381,15 @@ local function hikakuIkkai(input: Input, koho: Koho): Kekka
 		for _, takasa in ue do
 			table.insert(ken, { hikei = false, takasa = takasa })
 		end
-		table.insert(ken, {
-			hikei = true,
-			title = input.title,
-			detail = input.detail,
-			detailKugiri = input.detailKugiri,
-			shiboriTashi = tashi,
-			ueTashi = tashi,
-			fTashi = tashi,
-		})
+		-- 実際の置き場所の決定（HikeiNoticeController）が使った実描画の結果があれば、そのまま使う（同じ入力から決める）
+		local hikeiKen: HikeiNoticeOrikaeshi.HaichiKen = if jitsuKen
+			then table.clone(jitsuKen)
+			else { hikei = true, shiboriTashi = tashi, ueTashi = tashi, fTashi = tashi }
+		hikeiKen.hikei = true
+		hikeiKen.title = input.title
+		hikeiKen.detail = input.detail
+		hikeiKen.detailKugiri = input.detailKugiri
+		table.insert(ken, hikeiKen)
 		local kekka = HikeiNoticeOrikaeshi.haichiOf({
 			x = nx,
 			y = ny,
@@ -368,8 +406,8 @@ local function hikakuIkkai(input: Input, koho: Koho): Kekka
 			gap = gap,
 			aida = aida,
 			gyoMax = gyoMax,
-			titleTakasa = input.titleTakasa,
-			detailTakasa = input.detailTakasa,
+			titleTakasa = titleH,
+			detailTakasa = detailH,
 			ken = ken,
 			fKoho = fKoho,
 			fSakeru = fSakeru,
@@ -387,24 +425,39 @@ local function hikakuIkkai(input: Input, koho: Koho): Kekka
 
 	local maeH = haichiOf(hoka, false, nil)
 	-- 元の場所に元の幅で全文を出すのに要る範囲（折り返した実際の行数の高さ。実描画で測った大きさがあればその大きさ）
-	local gyo = HikeiNoticeOrikaeshi.gyoOf(
-		haba,
-		input.title,
-		input.detail,
-		input.detailKugiri,
-		input.titleTakasa,
-		input.detailTakasa
-	)
-	local ichi = if input.detail ~= "" then math.ceil(input.detailTakasa(input.detail, math.huge) - 1e-6) else 0
-	local iru: Rect = {
-		x = maeH.x,
-		y = maeH.y,
-		width = haba * ns,
-		height = math.max(gyo.takasa + tashi * ichi, HikeiNoticeOrikaeshi.HEIGHT) * ns,
-	}
-	local jitsu = input.shiraseJitsu
+	local gyo = HikeiNoticeOrikaeshi.gyoOf(haba, input.title, input.detail, input.detailKugiri, titleH, detailH)
+	-- haichiOf と同じ決め方: 元の幅の 1 行に全文が入り、実描画でも入っていたなら 1 行の高さ。入らなければ折り返した高さに、
+	-- 実描画で多かった行数（実描画で入らなかったのに見積もりが 1 行なら 1 行）を足す
+	local mojiHaba = haba - HikeiNoticeOrikaeshi.YOKO
+	local function ichigyoOf(hakaru: HikeiNoticeOrikaeshi.Hakaru, text: string): boolean
+		return text == "" or hakaru(text, mojiHaba) <= hakaru(text, math.huge) + 1e-6
+	end
+	local ichigyo = ichigyoOf(titleH, input.title) and ichigyoOf(detailH, input.detail)
+	local motoNg = jitsuKen ~= nil and jitsuKen.motoNg == true
+	local iruTashi = if jitsuKen then jitsuKen.shiboriTashi or 0 else tashi
+	if motoNg and ichigyo and iruTashi == 0 then
+		iruTashi = 1
+	end
+	local iruTakasa = HikeiNoticeOrikaeshi.HEIGHT
+	if not ichigyo or motoNg or iruTashi > 0 then
+		iruTakasa = math.max(gyo.takasa + iruTashi * ichi, HikeiNoticeOrikaeshi.HEIGHT)
+	end
+	local iru: Rect = { x = maeH.x, y = maeH.y, width = haba * ns, height = iruTakasa * ns }
 	if jitsu then
 		iru.width, iru.height = jitsu.haba, jitsu.takasa
+	end
+	-- 実際の置き場所の決定が「固定札が理由の保持」なのに、ここの計算が保持にならないなら、入力が食い違っている。置けている
+	-- （Fuyo）にはせず、実際の決定を前として候補を確かめる（moto の haichi が Chigau）
+	local haichiRiyu = input.haichiRiyu
+	local jitsuHoji = haichiRiyu ~= nil and string.find(haichiRiyu, "KoteiFuda", 1, true) ~= nil
+	local haichiMoto = if haichiRiyu == nil
+		then "-"
+		elseif (maeH.basho == "Hoji") == (haichiRiyu ~= "") then "Onaji"
+		else "Chigau"
+	if jitsuHoji and maeH.basho ~= "Hoji" then
+		maeH = table.clone(maeH)
+		maeH.basho = "Hoji"
+		maeH.riyu = haichiRiyu :: string
 	end
 	-- 並びに残るほかの枠（この知らせより上）の範囲
 	local nokori: Buhin? = nil
@@ -453,12 +506,13 @@ local function hikakuIkkai(input: Input, koho: Koho): Kekka
 		fusokuTakasa = 0,
 		ooiHairu = false,
 		moto = string.format(
-			"fuda=%s shirase=%s jump=%s anzen=%s shikai=%s",
+			"fuda=%s shirase=%s jump=%s anzen=%s shikai=%s haichi=%s",
 			if input.fudaJitsu then "Jitsu" else "Keisan",
-			if jitsu then "Jitsu" else "Keisan",
+			if jitsu then jitsuAwase elseif jitsuKen then "Haichi" else "Keisan",
 			if input.jump then "Jitsu" else "Keisan",
 			if input.anzen then "Jitsu" else "Keisan",
-			if input.shikai then "Ari" else "Fumei"
+			if input.shikai then "Ari" else "Fumei",
+			haichiMoto
 		),
 	}
 	if kekka.fuyo then
@@ -738,6 +792,12 @@ function HikeiNoticeFuda.hikakuOf(input: Input, koho: Koho): Kekka
 	local ooi = table.clone(input)
 	ooi.detailTashi = math.max(input.detailTashi or 0, 0) + 1
 	ooi.shiraseJitsu = nil
+	if input.jitsuKen then
+		local ken = table.clone(input.jitsuKen)
+		ken.shiboriTashi = (ken.shiboriTashi or 0) + 1
+		ken.fTashi = (ken.fTashi or 0) + 1
+		ooi.jitsuKen = ken
+	end
 	local ooiKekka = hikakuIkkai(ooi, koho)
 	kekka.ooiHairu = ooiKekka.hairu
 	return kekka
@@ -799,6 +859,8 @@ export type DumpSettei = {
 	tablet: boolean?,
 	riyu: string?,
 	tashi: number?,
+	-- 元の場所に 1 行で出したら実描画で入らなかった（HikeiNoticeController の motoNg）
+	motoNg: boolean?,
 	ue: { number }?,
 	kaiwa: Rect?,
 	fuda: Rect?,
@@ -842,6 +904,8 @@ function HikeiNoticeFuda.parseDump(args: { unknown }): (DumpSettei?, string?)
 			settei.sumaho = true
 		elseif name == "tablet" and not kagi then
 			settei.tablet = true
+		elseif name == "motong" and not kagi then
+			settei.motoNg = true
 		elseif name == "riyu" and value ~= "" then
 			settei.riyu = value
 		elseif name == "tashi" and tonumber(value) then
@@ -912,6 +976,7 @@ function HikeiNoticeFuda.dumpOf(haba: number, takasa: number, settei: DumpSettei
 		titleTakasa = HikeiNoticeFuda.MITSUMORI_TITLE,
 		detailTakasa = HikeiNoticeFuda.MITSUMORI_DETAIL,
 		detailTashi = settei.tashi,
+		jitsuKen = if settei.motoNg then { hikei = true, motoNg = true, shiboriTashi = settei.tashi } else nil,
 		fudaJitsu = settei.fuda,
 		shiraseJitsu = settei.shirase,
 		jump = settei.jump,

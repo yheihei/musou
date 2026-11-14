@@ -1463,7 +1463,9 @@ local function haichiIkkai(dashita: Frame?): boolean
 			detailKugiri = labels.kugiri,
 			titleTakasa = titleTakasaOf,
 			detailTakasa = detailTakasaOf,
-			detailTashi = if fudaKoho == "Irekae" then labels.fTashi else labels.shiboriTashi,
+			-- 保持を決めたのと同じ実描画の結果（motoNg・行数の足し）と、その保持の理由を渡す（同じ入力から要る範囲を決める）
+			jitsuKen = ken[saisho],
+			haichiRiyu = kekka.ken[saisho].riyu,
 			jump = jumpJitsu,
 			anzen = { x = 0, y = 0, width = jitsu.X, height = jitsu.Y },
 			shikai = fShikai,
