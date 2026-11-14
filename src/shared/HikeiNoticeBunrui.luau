@@ -8,11 +8,11 @@
 -- - 決めた入力を HikeiNoticeHoji.bunruiOf へ渡す。保留の容量と落とす順へ効かせるのは、Config.luau の TouchControls 節の
 --   HikeiNoticeBunrui（既定は off）のときだけ（HikeiNoticeController）
 --
--- 秘計ごとの、敵が発動したときに判定に使えるデータ（HYO。README.md の秘計の知らせの項の表と同じ内容）
+-- 秘計ごとの、敵が発動したときに判定に使えるデータ（HYO。docs/design.md の「秘計の知らせの分類」の表と同じ内容）
 -- - Hokoku: 発動した瞬間に効果を直接受けたプレイヤーをサーバーが知っている（eikyo が Jibun なら危険、Nashi なら危険でない）
 -- - Kakushi: 置いた場所が相手に隠す情報で、効くのは後の引き金（位置から決めた値を送ると場所が漏れる。未確定）
 -- - Kijun: 対象と位置はあるが、プレイヤーには直接効かず、だれに対応が要るかの基準が無い（未確定）
--- - Nashi: 対象が発動者自身・上忍・発動者の軍の拠点で、プレイヤーには直接効かない（危険でない）
+-- - Nashi: 対象が上忍・発動者の軍の拠点で、プレイヤーには効かない（危険でない）
 
 local HikeiNoticeHoji = require("./HikeiNoticeHoji")
 
@@ -60,9 +60,9 @@ HikeiNoticeBunrui.HYO = {
 		nai = "",
 	},
 	Kishinka = {
-		teki = "Nashi",
-		aru = "発動者の軍・対象は発動者自身",
-		nai = "強化された敵が本人の近くにいるか（距離の基準が無い）",
+		teki = "Kijun",
+		aru = "発動者の軍・対象は発動者自身・発動者の位置（サーバーだけ）",
+		nai = "プレイヤーには直接効かない。強化された敵が本人の近くにいるか（対応が要る距離）の基準",
 	},
 	Daikatsu = {
 		teki = "Hokoku",

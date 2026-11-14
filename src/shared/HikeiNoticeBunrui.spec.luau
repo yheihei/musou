@@ -67,9 +67,9 @@ test(
 )
 
 test(
-	"敵の発動: 場所を隠す秘計（伏兵・爆破罠）と、だれに対応が要るかの基準が無い秘計（落石）は未確定。推測で低へ落とさず、重要として扱う",
+	"敵の発動: 場所を隠す秘計（伏兵・爆破罠）と、だれに対応が要るかの基準が無い秘計（落石・鬼神化）は未確定。推測で低へ落とさず、重要として扱う",
 	function()
-		for _, id in { "Fukuhei", "Bakuhawana", "Rakuseki" } do
+		for _, id in { "Fukuhei", "Bakuhawana", "Rakuseki", "Kishinka" } do
 			local b = bunrui("Hatsudo", id, "Teki", nil)
 			expect(b.riyu).toBe("Mikakutei")
 			expect(b.juyo).toBe(true)
@@ -84,9 +84,9 @@ test(
 )
 
 test(
-	"敵の発動: プレイヤーが対象にならない秘計（兵糧庫・挑発・鬼神化）は種類の表のまま。ただしサーバーが「受けた」と載せれば、どの秘計でも危険",
+	"敵の発動: プレイヤーが対象にならない秘計（兵糧庫・挑発）は種類の表のまま。ただしサーバーが「受けた」と載せれば、どの秘計でも危険",
 	function()
-		for _, id in { "Hyoroko", "Chohatsu", "Kishinka" } do
+		for _, id in { "Hyoroko", "Chohatsu" } do
 			local b = bunrui("Hatsudo", id, "Teki", nil)
 			expect(b.riyu).toBe("Shurui")
 			expect(b.juyo).toBe(false)
