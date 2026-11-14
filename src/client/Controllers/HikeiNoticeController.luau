@@ -297,6 +297,8 @@ type HikeiWaku = {
 	motoNg: boolean,
 	shiboriTashi: number,
 	motoKagi: string?,
+	-- 字が入るかに関係なく、どの置き場所もやめたか（会話の枠との間を直せない・測り直しの上限。会話の枠が変わったら戻す）
+	akirame: boolean,
 	-- 記録（HikeiNoticeHoji.shiraseOf）。受け取った時刻、置き場所、1 回でも見せたか、受け取ってから初めて見えるまでの秒、
 	-- 見えていた秒（隠した間は入れない）、未解決に数えた理由、終わり方（省くと消え方から決める）
 	uketa: number,
@@ -536,6 +538,7 @@ local function kaiwaWoNaosu(panel: Frame, labels: HikeiWaku, basho: string, aida
 		kaiwaTashi = math.min(kaiwaTashi + math.max(math.ceil(Config.KaiwaWaku.Aida - aida), 1), KAIWA_TASHI_MAX)
 	else
 		labels.motoNg, labels.ueNg, labels.shiboriNgSubete = true, true, true
+		labels.akirame = true
 	end
 end
 
@@ -618,6 +621,7 @@ local function hakaru(
 			kaiwaWoNaosu(panel, labels, h.basho, kaiwaAida)
 		end
 		if not ok and labels.hakatta >= HAKARI_MAX then
+			labels.akirame = labels.akirame or not labels.motoNg
 			labels.motoNg = true
 			labels.ueNg = true
 			labels.shiboriNgSubete = true
@@ -1370,6 +1374,7 @@ local function applyLayout()
 			labels.kagi = if labels.kieru then labels.kagi else nil
 			labels.ueTashi, labels.ueNg, labels.shiboriNg, labels.shiboriNgSubete = 0, false, {}, false
 			labels.motoNg, labels.shiboriTashi, labels.motoKagi = false, 0, nil
+			labels.akirame = false
 			labels.hakatta = 0
 		else
 			panel.Size = UDim2.fromOffset(width, HEIGHT)
@@ -1532,6 +1537,7 @@ local function show(notice: HikeiNotice.Notice)
 		motoNg = false,
 		shiboriTashi = 0,
 		motoKagi = nil,
+		akirame = false,
 		uketa = now,
 		basho = "-",
 		mietaKoto = false,
@@ -2200,6 +2206,10 @@ function HikeiNoticeController.start()
 		for _, labels in orikaeshiOf do
 			labels.ueTashi, labels.ueNg, labels.shiboriNg, labels.shiboriNgSubete = 0, false, {}, false
 			labels.hakatta = 0
+			-- 字が入らなくてやめた元の場所（motoNg）は覚えたまま。置き場所ごとあきらめた知らせだけ、元の場所から確かめ直す
+			if labels.akirame then
+				labels.motoNg, labels.akirame = false, false
+			end
 		end
 		haichi()
 	end)
