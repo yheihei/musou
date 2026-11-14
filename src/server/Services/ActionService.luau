@@ -95,6 +95,7 @@ local KinkyuKaihi = require(ReplicatedStorage.Shared.KinkyuKaihi)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
+local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
@@ -924,6 +925,20 @@ local function registerDebugCommands()
 			end
 			player:SetAttribute(SmallScreen.SUMAHO_ATTRIBUTE, mode)
 			return `{player.Name} のスマホの小さい画面の判断を {mode} にした`
+		end
+	)
+	DebugCommand.register(
+		"SetHikeiNoticeKoho",
+		"<プレイヤー名> <E|off>",
+		"本人の秘計の知らせの、比較用の置き場所の候補を切り替える（E は、元・上・絞りのどれにも置けず保持になる知らせを、攻撃ボタンの下・移動スティックの範囲の右に全文が入れば出す。off で試さない。既定は Config.luau の TouchControls 節の HikeiNoticeEKoho）",
+		function(name, value)
+			local player = DebugCommand.findPlayer(name)
+			local koho = HikeiNotice.parseKoho(value)
+			if not koho then
+				error(`E・off のどちらかで指定する（{tostring(value)}）`, 0)
+			end
+			player:SetAttribute(HikeiNotice.KOHO_ATTRIBUTE, koho)
+			return `{player.Name} の秘計の知らせの比較用の候補を {koho} にした`
 		end
 	)
 	DebugCommand.register(

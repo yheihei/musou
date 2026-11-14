@@ -2195,6 +2195,7 @@ export type TouchControlsSection = {
 	HikeiNoticeShiboriGyoMax: number,
 	HikeiNoticeHojiMax: number,
 	HikeiNoticeHoryuMax: number,
+	HikeiNoticeEKoho: boolean,
 }
 
 export type SmallScreenSection = {
@@ -8218,6 +8219,10 @@ local Config: Config = {
 		-- 5。無限のキューにしない）。超えたら種類の優先順で 1 件を落とし、重要な知らせを落としたら未解決として数える。
 		-- 仮の値（知らせの種類の数と同じ。持ち込める秘計 3 枚の失敗と、効果の変化 1 件を同時に持てる）
 		HikeiNoticeHoryuMax = 4,
+		-- 保持になる秘計の知らせに、比較用の候補 E（攻撃ボタンの下・移動スティックを出す範囲の右。HikeiNoticeOrikaeshi.eOf）を
+		-- 試すか（#144 の PM判断 2026-11-14 15:51。採用は未確定なので既定は試さない）。Studio では窓口の SetHikeiNoticeKoho で
+		-- 本人ごとに切り替えられる（HikeiNotice.KOHO_ATTRIBUTE）
+		HikeiNoticeEKoho = false,
 	},
 
 	-- 小さい画面（スマホ横画面）の配置と、読める文字の大きさ。計算は SmallScreen.luau にある。

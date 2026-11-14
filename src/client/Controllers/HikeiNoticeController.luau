@@ -125,6 +125,7 @@
 --   倍率（GekihaWakuPop。広げなければ 1）・飾りを出した回数（GekihaWakuKazariKaisu）・最後の飾り（SaigoGekihaWakuKazari。
 --   Harai・Shu・Shibuki を + でつなぐ）を書く
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
@@ -299,6 +300,9 @@ type HikeiWaku = {
 	motoKagi: string?,
 	-- 字が入るかに関係なく、どの置き場所もやめたか（会話の枠との間を直せない・測り直しの上限。会話の枠が変わったら戻す）
 	akirame: boolean,
+	-- 比較用の候補 E（攻撃ボタンの下）に実描画で入らなかったか、添える文が見積もりより多かった行数
+	eNg: boolean,
+	eTashi: number,
 	-- 記録（HikeiNoticeHoji.shiraseOf）。受け取った時刻、置き場所、1 回でも見せたか、受け取ってから初めて見えるまでの秒、
 	-- 見えていた秒（隠した間は入れない）、未解決に数えた理由、終わり方（省くと消え方から決める）
 	uketa: number,
@@ -633,6 +637,10 @@ end
 -- 上の置き場所はやめる。並びの知らせは、枠より上に残っていたなら枠の下へ寄せ、寄せた先でも足りなければ足りない分だけ下げる。
 -- 下げても足りなければ（KAIWA_TASHI_MAX）、この知らせはどこにも置かない（保持する）
 local function kaiwaWoNaosu(panel: Frame, labels: HikeiWaku, basho: string, aida: number, kaiwa: TouchLayout.Rect?)
+	if basho == "E" then
+		labels.eNg = true
+		return
+	end
 	if basho == "Ue" or not kaiwa then
 		labels.ueNg = true
 		return
@@ -643,6 +651,7 @@ local function kaiwaWoNaosu(panel: Frame, labels: HikeiWaku, basho: string, aida
 		kaiwaTashi = math.min(kaiwaTashi + math.max(math.ceil(Config.KaiwaWaku.Aida - aida), 1), KAIWA_TASHI_MAX)
 	else
 		labels.motoNg, labels.ueNg, labels.shiboriNgSubete = true, true, true
+		labels.eNg = true
 		labels.akirame = true
 	end
 end
@@ -692,7 +701,9 @@ local function hakaru(
 				nokori, namae = aida, b.name
 			end
 		end
-		local botanOk = nokori >= (if h.basho == "Moto" then 0 else gap - 1)
+		-- 候補 E は、操作ボタン・ほかの HUD・移動スティックを出す範囲・ほかの知らせの全部と Aida 以上あく（sakeru を渡す）
+		local botanOk = nokori
+			>= (if h.basho == "Moto" then 0 elseif h.basho == "E" then Config.KaiwaWaku.Aida - 1e-3 else gap - 1)
 		local kaiwaAida, kaiwaAite = kaiwaAidaOf(panel)
 		local kaiwaOk = kaiwaOkOf(kaiwaAida)
 		local ok = fits and botanOk and kaiwaOk
@@ -713,6 +724,16 @@ local function hakaru(
 					labels.shiboriNg[h.haba] = true
 				end
 			end
+		elseif h.basho == "E" then
+			if not botanOk then
+				labels.eNg = true
+			elseif not fits then
+				if labels.eTashi == 0 then
+					labels.eTashi = 1
+				else
+					labels.eNg = true
+				end
+			end
 		elseif not botanOk then
 			labels.ueNg = true
 		elseif not fits then
@@ -730,6 +751,7 @@ local function hakaru(
 			labels.motoNg = true
 			labels.ueNg = true
 			labels.shiboriNgSubete = true
+			labels.eNg = true
 		end
 		if ichiban then
 			local jitsu = string.format(
@@ -744,7 +766,7 @@ local function hakaru(
 					"SaigoOrikaeshi",
 					string.format("%s | %.1fx%.1f %s %s:%.1f", orikaeshi, size.X, size.Y, jitsu, namae, nokori)
 				)
-			elseif h.basho == "Ue" then
+			elseif h.basho == "Ue" or h.basho == "E" then
 				kaku(
 					"SaigoOkiba",
 					string.format("%s | %.1f,%.1f %.1fx%.1f %s", okiba, position.X, position.Y, size.X, size.Y, jitsu)
@@ -941,6 +963,32 @@ local function haichiIkkai(dashita: Frame?): boolean
 	end
 	local now = os.clock()
 	local kawatta = false
+	-- 比較用の候補 E を試すか（既定は試さない。窓口の SetHikeiNoticeKoho）
+	local eKoho = placement ~= nil
+		and HikeiNotice.eKohoOf(
+			Players.LocalPlayer:GetAttribute(HikeiNotice.KOHO_ATTRIBUTE),
+			Config.TouchControls.HikeiNoticeEKoho
+		)
+	kaku("EKoho", eKoho)
+	-- 候補 E が避ける部品。ジャンプは標準のボタンの実描画の範囲（PlayerGui.TouchGui.TouchControlFrame.JumpButton。見つから
+	-- なければ配置の計算値）
+	local eSakeru: { HikeiNoticeOrikaeshi.Buhin }? = nil
+	if eKoho and placement then
+		local jump: TouchLayout.Rect? = nil
+		local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		local touchGui = if playerGui then playerGui:FindFirstChild("TouchGui") else nil
+		local control = if touchGui then touchGui:FindFirstChild("TouchControlFrame") else nil
+		local button = if control then control:FindFirstChild("JumpButton") else nil
+		if button and button:IsA("GuiObject") and button.Visible and button.AbsoluteSize.X > 0 then
+			local p, z = button.AbsolutePosition, button.AbsoluteSize
+			jump = { x = p.X, y = p.Y, width = z.X, height = z.Y }
+		end
+		kaku(
+			"EJump",
+			if jump then string.format("%.1f,%.1f %.1fx%.1f", jump.x, jump.y, jump.width, jump.height) else "Keisan"
+		)
+		eSakeru = HikeiNoticeOrikaeshi.eSakeruOf(placement, kaiwa, jump)
+	end
 
 	-- 表示枠を使っているか（見えている・測っている知らせ。保持・受け取ったばかり・ゆずって隠している知らせは使っていない）
 	local function hyojiChu(panel: Frame): boolean
@@ -1018,6 +1066,8 @@ local function haichiIkkai(dashita: Frame?): boolean
 					shiboriNgSubete = labels.shiboriNgSubete,
 					motoNg = labels.motoNg,
 					shiboriTashi = labels.shiboriTashi,
+					eNg = labels.eNg,
+					eTashi = labels.eTashi,
 				}
 			else
 				ken[i] = { hikei = false, takasa = HEIGHT }
@@ -1045,6 +1095,8 @@ local function haichiIkkai(dashita: Frame?): boolean
 				titleTakasa = titleTakasaOf,
 				detailTakasa = detailTakasaOf,
 				ken = ken,
+				eKoho = eKoho,
+				eSakeru = eSakeru,
 			})
 	end
 
@@ -1318,13 +1370,34 @@ local function haichiIkkai(dashita: Frame?): boolean
 		panel.Visible = true
 		panel:SetAttribute("Jotai", "Hakari")
 		local orikaeshi = shibori
-		if h.basho == "Ue" then
+		local hakariBotan = botan
+		if h.basho == "E" then
+			-- 候補 E が実描画で避ける部品。操作ボタン・ほかの HUD・移動スティックを出す範囲（配置の計算値）と、見えている
+			-- ほかの知らせ・目標の指示・撃破の札の枠（実描画の範囲）
+			hakariBotan = table.clone(eSakeru or {})
+			local hokaNoWaku = table.clone(shown)
+			table.insert(hokaNoWaku, gekiha.panel)
+			for _, each in hokaNoWaku do
+				local eachLabels = orikaeshiOf[each]
+				if each ~= panel and each.Visible and not (eachLabels and not eachLabels.mieru) then
+					local p, z = each.AbsolutePosition, each.AbsoluteSize
+					table.insert(hakariBotan, {
+						name = "Shirase",
+						rect = { x = p.X, y = p.Y, width = z.X, height = z.Y },
+					})
+				end
+			end
+		end
+		if h.basho == "Ue" or h.basho == "E" then
 			-- 枠 Betsu の今の左上から、画面の原点（Position の Offset が 0 のときの AbsolutePosition）を出して合わせる
 			local genten = betsu.AbsolutePosition - Vector2.new(betsu.Position.X.Offset, betsu.Position.Y.Offset)
 			betsuScale.Scale = scale
 			betsu.Position = UDim2.fromOffset(math.round(h.x - genten.X), math.round(h.y - genten.Y))
 			panel.Parent = betsu
-			orikaeshi = if shibori ~= "" then "Ue " .. shibori else "Hairanai " .. (if k then k.riyu or "" else "")
+			orikaeshi = if h.basho == "E"
+				then "E"
+				elseif shibori ~= "" then "Ue " .. shibori
+				else "Hairanai " .. (if k then k.riyu or "" else "")
 		elseif panel.Parent ~= list then
 			panel.Parent = list
 		end
@@ -1332,7 +1405,7 @@ local function haichiIkkai(dashita: Frame?): boolean
 		if saki then
 			kaku("SaigoOrikaeshi", orikaeshi)
 		end
-		hakaru(panel, labels, h, botan, scale, gap, saki, orikaeshi, okiba, saigo, "")
+		hakaru(panel, labels, h, hakariBotan, scale, gap, saki, orikaeshi, okiba, saigo, "")
 	end
 	for _, panel in kesu do
 		if panel.Parent then
@@ -1492,6 +1565,7 @@ local function applyLayout()
 		if labels then
 			labels.kagi = if labels.kieru then labels.kagi else nil
 			labels.ueTashi, labels.ueNg, labels.shiboriNg, labels.shiboriNgSubete = 0, false, {}, false
+			labels.eNg, labels.eTashi = false, 0
 			labels.motoNg, labels.shiboriTashi, labels.motoKagi = false, 0, nil
 			labels.akirame = false
 			labels.hakatta = 0
@@ -1657,6 +1731,8 @@ local function show(notice: HikeiNotice.Notice)
 		shiboriTashi = 0,
 		motoKagi = nil,
 		akirame = false,
+		eNg = false,
+		eTashi = 0,
 		uketa = now,
 		basho = "-",
 		mietaKoto = false,
@@ -2326,11 +2402,13 @@ function HikeiNoticeController.start()
 	Ui.fitTouchLayout(list, nil, nil, TouchLayout.hikeiNoticeScaleOf)
 	Ui.onTouchLayoutChanged(applyLayout)
 	applyLayout()
+	Players.LocalPlayer:GetAttributeChangedSignal(HikeiNotice.KOHO_ATTRIBUTE):Connect(applyLayout)
 	Ui.onKaiwaWakuChanged(function()
 		-- 会話の枠が変わったら、実描画の結果（会話の枠との間の直し・入らなかった置き場所）を忘れて決め直す
 		kaiwaOsu, kaiwaTashi = false, 0
 		for _, labels in orikaeshiOf do
 			labels.ueTashi, labels.ueNg, labels.shiboriNg, labels.shiboriNgSubete = 0, false, {}, false
+			labels.eNg, labels.eTashi = false, 0
 			labels.hakatta = 0
 			-- 字が入らなくてやめた元の場所（motoNg）は覚えたまま。置き場所ごとあきらめた知らせだけ、元の場所から確かめ直す
 			if labels.akirame then

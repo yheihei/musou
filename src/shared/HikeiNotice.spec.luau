@@ -166,3 +166,15 @@ test(
 		expect(table.concat(HikeiNotice.detailKugiriOf(nashi))).toBe("使えません")
 	end
 )
+
+test("比較用の候補 E を試すかは、本人の Attribute の値が先で、無ければ既定", function()
+	expect(HikeiNotice.eKohoOf("E", false)).toBe(true)
+	expect(HikeiNotice.eKohoOf("Off", true)).toBe(false)
+	expect(HikeiNotice.eKohoOf(nil, false)).toBe(false)
+	expect(HikeiNotice.eKohoOf(nil, true)).toBe(true)
+	expect(HikeiNotice.parseKoho("e")).toBe("E")
+	expect(HikeiNotice.parseKoho("E")).toBe("E")
+	expect(HikeiNotice.parseKoho("OFF")).toBe("Off")
+	expect(HikeiNotice.parseKoho("x")).toBe(nil)
+	expect(HikeiNotice.parseKoho(nil)).toBe(nil)
+end)

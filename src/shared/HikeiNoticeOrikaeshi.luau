@@ -740,6 +740,171 @@ function HikeiNoticeOrikaeshi.senkyoShitaOf(input: SenkyoShitaInput): Okiba
 	return okiba
 end
 
+HikeiNoticeOrikaeshi.E = "E"
+
+-- 候補 E が避ける部品（実際のピクセル）。操作ボタン・ほかの HUD（buhinOf）と移動スティックを出す範囲（stickOf）。ジャンプは
+-- 右下の角までではなく、ボタンの範囲だけ（jump は実描画の範囲。省くと配置の計算値）。ジャンプの下の空きを使えるようにする
+function HikeiNoticeOrikaeshi.eSakeruOf(layout: TouchLayout.Layout, kaiwa: Rect?, jump: Rect?): { Buhin }
+	local botan, hoka = HikeiNoticeOrikaeshi.buhinOf(layout, kaiwa)
+	local sakeru: { Buhin } = {}
+	for _, b in botan do
+		if b.name == "Jump" then
+			table.insert(sakeru, { name = "Jump", rect = jump or scaled(layout.jump, layout.scale) })
+		else
+			table.insert(sakeru, b)
+		end
+	end
+	for _, h in hoka do
+		table.insert(sakeru, h)
+	end
+	table.insert(sakeru, HikeiNoticeOrikaeshi.stickOf(layout))
+	return sakeru
+end
+
+export type EInput = {
+	-- 攻撃ボタンと、移動スティックを出す範囲（実際のピクセル）
+	attack: Rect,
+	stick: Rect,
+	-- 画面の大きさ（安全な範囲。実際のピクセル）
+	gamenHaba: number,
+	gamenTakasa: number,
+	-- 知らせ1件の今の幅（並びの単位）と、並びを縮める倍率
+	haba: number,
+	scale: number,
+	title: string,
+	detail: string,
+	detailKugiri: { string }?,
+	-- 避ける部品（操作ボタン・ほかの HUD・移動スティックを出す範囲・ほかの知らせ・目標の指示。実際のピクセル）と、その部品・
+	-- 画面の端との間（実際のピクセル。Config.luau の KaiwaWaku 節の Aida）
+	sakeru: { Buhin },
+	aida: number,
+	-- 折り返すときの添える文の行数の上限
+	gyoMax: number,
+	titleTakasa: Hakaru,
+	detailTakasa: Hakaru,
+	-- 実描画で添える文が見積もりより多かった行数（省くと 0）
+	detailTashi: number?,
+}
+
+-- 比較用の候補 E「攻撃ボタンの下・移動スティックを出す範囲の右」に知らせ1件を置けるか（#144 の PM判断 2026-11-14 15:51。
+-- 採用は未確定）。空きは、攻撃ボタンの下端から aida 下・移動スティックを出す範囲の右端から aida 右・画面（安全な範囲）の
+-- 右端と下端から aida 内側。元の幅（空きより広ければ空きの幅）で、1 行に入らない添える文は区切りで折り返す（見出しは 1 行。
+-- 添える文は gyoMax 行まで）。左から順に、避ける部品のどれとも aida あく位置を探す。文字は縮めず、末尾も省かない。
+-- 入らなければ hairu は false で、kakaru に理由（縦が足りない Takasa、幅が足りない Haba、見出しが 1 行で入らない Midashi、
+-- 行数の上限を超える Gyo、掛かる部品の名前）。akiHaba・akiTakasa は空き、iruHaba・iruTakasa は要る大きさ（実際のピクセル）
+function HikeiNoticeOrikaeshi.eOf(input: EInput): Okiba
+	local s = input.scale
+	local aida = input.aida
+	local hidari = math.ceil(input.stick.x + input.stick.width + aida - 1e-6)
+	local ue = math.ceil(input.attack.y + input.attack.height + aida - 1e-6)
+	local migi = input.gamenHaba - aida
+	local shita = input.gamenTakasa - aida
+	local akiHaba, akiTakasa = math.max(migi - hidari, 0), math.max(shita - ue, 0)
+	local kakaru: { string } = {}
+	local function tasu(name: string)
+		if not table.find(kakaru, name) then
+			table.insert(kakaru, name)
+		end
+	end
+	local haba = math.min(input.haba, math.floor(akiHaba / s + 1e-6))
+	local moji = haba - HikeiNoticeOrikaeshi.YOKO
+	local titleWaku, titleGyo = HikeiNoticeOrikaeshi.TITLE_TAKASA, 1
+	local detailWaku, detailGyo, detailBun =
+		HikeiNoticeOrikaeshi.DETAIL_TAKASA, if input.detail == "" then 0 else 1, input.detail
+	if moji < HikeiNoticeOrikaeshi.TITLE_MOJI then
+		haba = input.haba
+		tasu("Haba")
+	else
+		titleWaku, titleGyo = wakuOf(input.titleTakasa, input.title, moji, HikeiNoticeOrikaeshi.TITLE_TAKASA)
+		if titleGyo > 1 then
+			tasu("Midashi")
+		end
+		detailWaku, detailGyo, detailBun =
+			kugiruOf(input.detailTakasa, input.detail, input.detailKugiri, moji, HikeiNoticeOrikaeshi.DETAIL_TAKASA)
+		local tashi = input.detailTashi or 0
+		if tashi > 0 and input.detail ~= "" then
+			detailWaku += tashi * math.ceil(input.detailTakasa(input.detail, math.huge) - 1e-6)
+			detailGyo += tashi
+		end
+		if detailGyo > math.max(input.gyoMax, 1) then
+			tasu("Gyo")
+		end
+	end
+	local takasa = math.max(
+		HikeiNoticeOrikaeshi.UE + titleWaku + detailWaku + HikeiNoticeOrikaeshi.SHITA,
+		HikeiNoticeOrikaeshi.HEIGHT
+	)
+	local iruHaba, iruTakasa = haba * s, takasa * s
+	if akiTakasa < iruTakasa - 1e-6 then
+		tasu("Takasa")
+	end
+	if akiHaba < iruHaba - 1e-6 then
+		tasu("Haba")
+	end
+	-- 左から順に、どの部品とも aida あく位置（左端の候補は、空きの左端と、掛かる部品の右端から aida 右）
+	local x = hidari
+	if #kakaru == 0 then
+		local kouho: { number } = { hidari }
+		for _, b in input.sakeru do
+			local koko = math.ceil(b.rect.x + b.rect.width + aida - 1e-6)
+			if koko > hidari then
+				table.insert(kouho, koko)
+			end
+		end
+		table.sort(kouho)
+		local mitsuketa = false
+		local saisho: { string } = {}
+		for n, koko in kouho do
+			if koko + iruHaba > migi + 1e-6 then
+				break
+			end
+			local hani: Rect = { x = koko, y = ue, width = iruHaba, height = iruTakasa }
+			local ataru: { string } = {}
+			for _, b in input.sakeru do
+				if TouchLayout.overlaps(hani, b.rect, aida - 1e-6) then
+					table.insert(ataru, b.name)
+				end
+			end
+			if #ataru == 0 then
+				x, mitsuketa = koko, true
+				break
+			end
+			if n == 1 then
+				saisho = ataru
+			end
+		end
+		if not mitsuketa then
+			for _, name in saisho do
+				tasu(name)
+			end
+			if #kakaru == 0 then
+				tasu("Haba")
+			end
+		end
+	end
+	return {
+		namae = HikeiNoticeOrikaeshi.E,
+		hairu = #kakaru == 0,
+		kakaru = kakaru,
+		x = x,
+		y = ue,
+		haba = haba,
+		takasa = takasa,
+		titleTakasa = titleWaku,
+		detailTakasa = detailWaku,
+		titleGyo = titleGyo,
+		detailGyo = detailGyo,
+		detailBun = detailBun,
+		obiTakasa = 0,
+		akiHaba = akiHaba,
+		akiTakasa = akiTakasa,
+		iruHaba = iruHaba,
+		iruTakasa = iruTakasa,
+		ooiTakasa = 0,
+		ooiHairu = false,
+	}
+end
+
 -- 並びの中身の高さ（並びの単位）。takasa は出している知らせ1件ずつの高さ（消える途中の知らせ・撃破の札の枠・目標の指示も
 -- 入れる。保持している知らせは入れない）、aida は知らせどうしの間。1 件も無ければ 0
 function HikeiNoticeOrikaeshi.narabiTakasaOf(takasa: { number }, aida: number): number
@@ -772,6 +937,9 @@ export type HaichiKen = {
 	motoNg: boolean?,
 	-- 絞って（折り返して）出したら、実描画で添える文が見積もりより多かった行数
 	shiboriTashi: number?,
+	-- 比較用の候補 E（攻撃ボタンの下。eOf）に実描画で入らなかったか、添える文が見積もりより多かった行数
+	eNg: boolean?,
+	eTashi: number?,
 }
 
 export type HaichiInput = {
@@ -804,12 +972,19 @@ export type HaichiInput = {
 	titleTakasa: Hakaru,
 	detailTakasa: Hakaru,
 	ken: { HaichiKen },
+	-- 比較用の候補 E（攻撃ボタンの下。eOf）を、保持になる知らせにだけ試すか（省くと試さない。#144 の PM判断 2026-11-14 15:51。
+	-- 採用は未確定。botan の Attack と ueHoka の Stick が要る）
+	eKoho: boolean?,
+	-- 候補 E が避ける部品（eSakeruOf。省くと botan・hoka・ueHoka。botan のジャンプは右下の角までなので、省くと候補 E は
+	-- ジャンプの下を使えない）
+	eSakeru: { Buhin }?,
 }
 
 -- 知らせ1件の置き場所。Moto は並びの元の場所に元の幅で 1 行ずつ、Ue は上部の戦況の帯の下・会話の枠の上に元の幅、Shiboru は
 -- 並びの中で幅を絞って折り返す、Hoji は安全な置き場所が無いので出さずに保持する
 export type Haichi = {
-	basho: "Moto" | "Ue" | "Shiboru" | "Hoji",
+	-- E は比較用の候補（攻撃ボタンの下。eKoho のときだけ）
+	basho: "Moto" | "Ue" | "Shiboru" | "Hoji" | "E",
 	-- 左上（実際のピクセル。Hoji は元の幅で並びに置いたときの位置）と、幅と高さ（並びの単位）
 	x: number,
 	y: number,
@@ -823,6 +998,7 @@ export type Haichi = {
 	-- Hoji の理由（「絞れない理由/上に置けない理由」。絞れない理由は orikaeshiOf の riyu か、行数の上限を超える Gyo、実描画で
 	-- 入らなかった Jitsu。上に置けない理由は senkyoShitaOf の
 	-- kakaru か、実描画で入らなかった Jitsu、ほかの知らせが置いてある Sumi、描画後の座標で会話の枠との間が足りない Marume）
+	-- eKoho のときは、後ろに「/E:候補 E に置けない理由」（eOf の kakaru か、Jitsu・Sumi）が付く
 	riyu: string,
 	-- 元の幅で全文を出すのに要る幅と高さ（実際のピクセル）
 	iruHaba: number,
@@ -1093,9 +1269,80 @@ function HikeiNoticeOrikaeshi.haichiOf(input: HaichiInput): HaichiKekka
 					continue
 				end
 			end
+			-- (3.5) 比較用の候補 E（攻撃ボタンの下）。元・上・絞りがどれも無理な知らせにだけ試す（1 件まで。上の置き場所と同じ枠
+			-- Betsu を使うので、上へ置いた知らせがあれば試さない）
+			local eRiyu: string? = nil
+			if input.eKoho then
+				local attack: Rect?, stick: Rect? = nil, nil
+				local sakeru: { Buhin } = {}
+				for _, b in input.botan do
+					if b.name == "Attack" then
+						attack = b.rect
+					end
+					table.insert(sakeru, b)
+				end
+				for _, h in input.hoka do
+					table.insert(sakeru, h)
+				end
+				for _, h in input.ueHoka or {} do
+					if h.name == "Stick" then
+						stick = h.rect
+					end
+					table.insert(sakeru, h)
+				end
+				sakeru = input.eSakeru or sakeru
+				if ken.eNg then
+					eRiyu = "Jitsu"
+				elseif ueSumi then
+					eRiyu = "Sumi"
+				elseif not attack or not stick then
+					eRiyu = "BuhinNashi"
+				else
+					local e = HikeiNoticeOrikaeshi.eOf({
+						attack = attack,
+						stick = stick,
+						gamenHaba = input.gamenHaba,
+						gamenTakasa = input.gamenTakasa,
+						haba = input.haba,
+						scale = s,
+						title = title,
+						detail = detail,
+						detailKugiri = ken.detailKugiri,
+						sakeru = sakeru,
+						aida = input.aida,
+						gyoMax = input.gyoMax,
+						titleTakasa = input.titleTakasa,
+						detailTakasa = input.detailTakasa,
+						detailTashi = ken.eTashi,
+					})
+					if e.hairu then
+						ueSumi = true
+						soto[i] = {
+							basho = "E",
+							x = e.x,
+							y = e.y,
+							haba = e.haba,
+							takasa = e.takasa,
+							titleTakasa = e.titleTakasa,
+							detailTakasa = e.detailTakasa,
+							titleGyo = e.titleGyo,
+							detailGyo = e.detailGyo,
+							detailBun = e.detailBun,
+							riyu = "",
+							iruHaba = e.iruHaba or input.haba * s,
+							iruTakasa = e.iruTakasa or e.takasa * s,
+							orikaeshi = k,
+							okiba = e,
+						}
+						hazushita = true
+						break
+					end
+					eRiyu = table.concat(e.kakaru, ",")
+				end
+			end
 			-- (4) 保持する
 			moto.basho = "Hoji"
-			moto.riyu = `{shiboriRiyu}/{ueRiyu}`
+			moto.riyu = if eRiyu then `{shiboriRiyu}/{ueRiyu}/E:{eRiyu}` else `{shiboriRiyu}/{ueRiyu}`
 			if okiba and okiba.iruTakasa then
 				moto.iruTakasa = okiba.iruTakasa
 			end

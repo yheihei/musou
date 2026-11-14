@@ -1797,3 +1797,128 @@ test(
 		expect(string.sub(r.ken[1].riyu, 1, 4)).toBe("Gyo/")
 	end
 )
+
+-- 比較用の候補 E（攻撃ボタンの下・移動スティックを出す範囲の右。#144 の PM判断 2026-11-14 15:51）
+local function eHaichiOf(
+	b: Bamen,
+	ken: { HikeiNoticeOrikaeshi.HaichiKen },
+	eKoho: boolean?,
+	jump: Rect?
+): HikeiNoticeOrikaeshi.HaichiKekka
+	local narabi = scaled(b.layout.hikeiNotice, b.layout.scale)
+	return HikeiNoticeOrikaeshi.haichiOf({
+		x = narabi.x,
+		y = narabi.y,
+		haba = b.layout.hikeiNoticeWidth,
+		scale = b.layout.hikeiNoticeScale,
+		narabiAida = HudKankaku.Narabi,
+		kaiwa = b.kaiwa,
+		senkyo = HikeiNoticeOrikaeshi.senkyoOf(b.layout),
+		gamenHaba = b.layout.width * b.layout.scale,
+		gamenTakasa = b.layout.height * b.layout.scale,
+		botan = b.botan,
+		hoka = b.hoka,
+		ueHoka = { HikeiNoticeOrikaeshi.stickOf(b.layout) },
+		gap = HikeiNoticeOrikaeshi.gapOf(b.layout),
+		aida = Config.KaiwaWaku.Aida,
+		gyoMax = Config.TouchControls.HikeiNoticeShiboriGyoMax,
+		titleTakasa = titleTakasa,
+		detailTakasa = detailTakasa,
+		ken = ken,
+		eKoho = eKoho,
+		eSakeru = if eKoho then HikeiNoticeOrikaeshi.eSakeruOf(b.layout, b.kaiwa, jump) else nil,
+	})
+end
+
+test(
+	"候補 E を試さない（既定）なら、保持の結果は今までと同じ。試すと、保持の理由の後ろに候補 E に置けない理由が付く",
+	function()
+		local b = bamenOf(590, 465, nil, nil, 4, 2)
+		local off = eHaichiOf(b, { hikeiKen(SHIPPAI, SHIPPAI_KUGIRI) }).ken[1]
+		expect(off.basho).toBe("Hoji")
+		expect(off.riyu).toBe("Haba/Takasa,Kaiwa")
+		-- 配置の計算値のジャンプ（大小どちらのボタンも入る範囲 420,255 145x190）のままだと、攻撃の下の左端がジャンプに近すぎる
+		local on = eHaichiOf(b, { hikeiKen(SHIPPAI, SHIPPAI_KUGIRI) }, true).ken[1]
+		expect(on.basho).toBe("Hoji")
+		expect(on.riyu).toBe("Haba/Takasa,Kaiwa/E:Jump")
+		expect(on.x).toBe(off.x)
+		expect(on.iruTakasa).toBe(off.iruTakasa)
+	end
+)
+
+test(
+	"590x465・持ち込み 2 枚・会話の枠 4 行: ジャンプが小さいボタン（実 495,375 70x70 と仮定）なら、保持になる失敗の知らせは候補 E（攻撃の下・移動スティックの範囲の右）に元の幅の 1 行ずつで全文が入る",
+	function()
+		local b = bamenOf(590, 465, nil, nil, 4, 2)
+		local jump: Rect = { x = 495, y = 375, width = 70, height = 70 }
+		local h = eHaichiOf(b, { hikeiKen(SHIPPAI, SHIPPAI_KUGIRI) }, true, jump).ken[1]
+		expect(h.basho).toBe("E")
+		expect(h.riyu).toBe("")
+		-- 移動スティックの範囲の右端 236 + 8、攻撃の下端 328.75 + 8 を切り上げた位置。幅と高さは元のまま（実 213x48）
+		expect(h.x).toBe(244)
+		expect(h.y).toBe(337)
+		expect(math.floor(h.haba)).toBe(248)
+		expect(h.takasa).toBe(56)
+		expect(h.detailGyo).toBe(1)
+		expect(h.detailBun).toBe(SHIPPAI[2])
+		local o = h.okiba :: HikeiNoticeOrikaeshi.Okiba
+		expect(o.namae).toBe("E")
+		-- 空き（8px 内側）は 338x120
+		expect(o.akiHaba).toBe(338)
+		expect(o.akiTakasa).toBe(120)
+		-- 置いた範囲は、避ける部品の全部と 8px 以上あき、画面の中
+		local s = b.layout.hikeiNoticeScale
+		local hani: Rect = { x = h.x, y = h.y, width = h.haba * s, height = h.takasa * s }
+		for _, each in HikeiNoticeOrikaeshi.eSakeruOf(b.layout, b.kaiwa, jump) do
+			expect(TouchLayout.overlaps(hani, each.rect, 8 - 1e-6)).toBe(false)
+		end
+		expect(hani.x + hani.width <= 590 - 8).toBe(true)
+		expect(hani.y + hani.height <= 465 - 8).toBe(true)
+		-- 実描画で入らなかった（eNg）なら、保持に戻る
+		local ken = hikeiKen(SHIPPAI, SHIPPAI_KUGIRI)
+		ken.eNg = true
+		local ng = eHaichiOf(b, { ken }, true, jump).ken[1]
+		expect(ng.basho).toBe("Hoji")
+		expect(ng.riyu).toBe("Haba/Takasa,Kaiwa/E:Jitsu")
+		-- 元の場所に置ける画面（会話なし）は、候補 E を試しても変わらない
+		local nashi = bamenOf(590, 465, nil, nil, 0, 2)
+		expect(eHaichiOf(nashi, { hikeiKen(SHIPPAI, SHIPPAI_KUGIRI) }, true, jump).ken[1].basho).toBe("Moto")
+	end
+)
+
+test(
+	"480x410・持ち込み 2 枚・会話なし: 攻撃の下は 410 - 380 = 30px（8px ずつあけると 14px）で、実 48px の全文は入らない。候補 E を試しても保持のまま（理由 E:Takasa）",
+	function()
+		local b = bamenOf(480, 410, nil, nil, 0, 2)
+		local off = eHaichiOf(b, { hikeiKen(SHIPPAI, SHIPPAI_KUGIRI) }).ken[1]
+		expect(off.basho).toBe("Hoji")
+		expect(off.riyu).toBe("KoteiFuda/KaiwaNashi")
+		-- 実物のジャンプ（385,320 70x70。配置の計算値と同じ）
+		local jump: Rect = { x = 385, y = 320, width = 70, height = 70 }
+		local on = eHaichiOf(b, { hikeiKen(SHIPPAI, SHIPPAI_KUGIRI) }, true, jump).ken[1]
+		expect(on.basho).toBe("Hoji")
+		expect(on.riyu).toBe("KoteiFuda/KaiwaNashi/E:Takasa")
+		local stick = HikeiNoticeOrikaeshi.stickOf(b.layout).rect
+		local attack = b.botan[1].rect
+		local e = HikeiNoticeOrikaeshi.eOf({
+			attack = attack,
+			stick = stick,
+			gamenHaba = 480,
+			gamenTakasa = 410,
+			haba = b.layout.hikeiNoticeWidth,
+			scale = b.layout.hikeiNoticeScale,
+			title = SHIPPAI[1],
+			detail = SHIPPAI[2],
+			detailKugiri = SHIPPAI_KUGIRI,
+			sakeru = HikeiNoticeOrikaeshi.eSakeruOf(b.layout, nil, jump),
+			aida = 8,
+			gyoMax = 3,
+			titleTakasa = titleTakasa,
+			detailTakasa = detailTakasa,
+		})
+		expect(e.hairu).toBe(false)
+		expect(table.find(e.kakaru, "Takasa") ~= nil).toBe(true)
+		expect(e.akiTakasa).toBe(14)
+		expect((e.iruTakasa :: number) > 14).toBe(true)
+	end
+)

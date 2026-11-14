@@ -60,6 +60,31 @@ local failureKugiri: { [Hikei.UseFailure]: { string } } = {
 HikeiNotice.failureKugiri = failureKugiri
 
 -- 届いた値を知らせとして受け付けるか
+-- 比較用の置き場所の候補を本人ごとに切り替える Player の Attribute（窓口の SetHikeiNoticeKoho が書く。"E" は候補 E を試す、
+-- "Off" は試さない、無ければ Config.luau の TouchControls 節の HikeiNoticeEKoho）
+HikeiNotice.KOHO_ATTRIBUTE = "HikeiNoticeKoho"
+
+-- 候補 E を試すか。value は KOHO_ATTRIBUTE の値、kitei は既定（Config.luau の TouchControls 節の HikeiNoticeEKoho）
+function HikeiNotice.eKohoOf(value: unknown, kitei: boolean): boolean
+	if value == "E" then
+		return true
+	elseif value == "Off" then
+		return false
+	end
+	return kitei
+end
+
+-- 窓口の SetHikeiNoticeKoho の値（e・off。大文字と小文字は問わない）から KOHO_ATTRIBUTE に書く値。ほかは nil
+function HikeiNotice.parseKoho(value: unknown): string?
+	local moji = if type(value) == "string" then string.lower(value) else nil
+	if moji == "e" then
+		return "E"
+	elseif moji == "off" then
+		return "Off"
+	end
+	return nil
+end
+
 function HikeiNotice.isNotice(value: unknown): boolean
 	if type(value) ~= "table" then
 		return false
