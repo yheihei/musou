@@ -23,7 +23,7 @@ Studio では確かめられない項目を、本番のサーバーで確かめ�
 |---|---|---|
 | 0-1 | 本人 | Studio でプレースを開き、Rojo の Connect を押す |
 | 0-2 | Claude | Edit の `IdoService`・`BoshuService`・`SentoHantei`・`NinzuSection`・`PlayerStore` の Source の大きさが main と同じことと、Remote `SetKumiJogen` があることを読む（書き込まない） |
-| 0-3 | Claude | 1 人のテストプレイで、保存を失敗させたまま出撃すると送らずに断ることを確かめる（#192 の PM判断の後の動き） |
+| 0-3 | Claude | 1 人のテストプレイで、`MogiKiroku mihozon` の見せかけのまま出撃すると送らずに断ることを確かめる（#192 の PM判断の後の動き。見せかけは検査の返事だけで、本物の保存の失敗ではない。保存を失敗させる `SetHozonKoshou` は使用保留。[隔離の計画](kiroku-koshou-shiken.md)） |
 | 0-4 | 本人 | プレースを公開する |
 
 ## 道具は所有者のサーバーのコンソールだけ
