@@ -483,6 +483,11 @@ export type Okiba = {
 	-- 同じく、添える文が 1 行多いときに要る高さ（実際のピクセル）と、それでも入るか
 	ooiTakasa: number?,
 	ooiHairu: boolean?,
+	-- 候補 F だけ: GUI の部品（操作ボタン・ほかの HUD・会話の枠・ほかの知らせ）だけを見れば置けるか（戦闘の視界は入れない）と、
+	-- 置く範囲に重なる戦闘の視界の障害物（重ならなければ "Nashi"、名前を , でつなぐ、障害物が取れていなければ "Fumei"。
+	-- GUI で置けないときは見ていないので "-"）
+	guiHairu: boolean?,
+	shikai: string?,
 }
 
 HikeiNoticeOrikaeshi.TAIRYOKU_UE = "TairyokuUe"
@@ -911,6 +916,232 @@ function HikeiNoticeOrikaeshi.eOf(input: EInput): Okiba
 	}
 end
 
+-- 候補 E・F が避けるジャンプの、保守的な大きい範囲（実際のピクセル。#144 の PM判断 2026-11-14 19:54「70px という計算だけに
+-- 依存しない。実寸を取得できない場合は保守的な大きい範囲も比較」）。画面の大きさから 1 つに決めた計算値（eJumpOf）と、一辺 size
+-- の大きいボタン（PlayerModule の TouchJump の大きいボタンの置き方。size が 120 なら (幅 - 170, 高さ - 210)）と、実物の範囲
+-- （jitsu。読めたときだけ）をぜんぶ囲む
+function HikeiNoticeOrikaeshi.eJumpHoshuOf(layout: TouchLayout.Layout, size: number, jitsu: Rect?): Rect
+	local haba, takasa = layout.width * layout.scale, layout.height * layout.scale
+	local hani = { HikeiNoticeOrikaeshi.eJumpOf(layout) }
+	table.insert(hani, { x = haba - (size * 1.5 - 10), y = takasa - size * 1.75, width = size, height = size })
+	if jitsu then
+		table.insert(hani, jitsu)
+	end
+	local hidari, ue, migi, shita = math.huge, math.huge, -math.huge, -math.huge
+	for _, r in hani do
+		hidari, ue = math.min(hidari, r.x), math.min(ue, r.y)
+		migi, shita = math.max(migi, r.x + r.width), math.max(shita, r.y + r.height)
+	end
+	return { x = hidari, y = ue, width = migi - hidari, height = shita - ue }
+end
+
+-- 画面（0,0 から gamenHaba x gamenTakasa。実際のピクセル）のうち、安全な範囲 anzen の外側（端末のノッチ・ホームバー・
+-- トップバーの側）を、避ける部品（名前は Anzen）にする。安全な範囲が画面をぜんぶ覆っていれば空。候補 E・F の sakeru に足すと、
+-- 知らせは安全な範囲の端からも aida 内側に入る
+function HikeiNoticeOrikaeshi.anzenSotoOf(gamenHaba: number, gamenTakasa: number, anzen: Rect): { Buhin }
+	local soto: { Buhin } = {}
+	local function tasu(x: number, y: number, width: number, height: number)
+		if width > 1e-6 and height > 1e-6 then
+			table.insert(soto, { name = "Anzen", rect = { x = x, y = y, width = width, height = height } })
+		end
+	end
+	local hidari, ue = math.max(anzen.x, 0), math.max(anzen.y, 0)
+	local migi = math.min(anzen.x + anzen.width, gamenHaba)
+	local shita = math.min(anzen.y + anzen.height, gamenTakasa)
+	tasu(0, 0, hidari, gamenTakasa)
+	tasu(migi, 0, gamenHaba - migi, gamenTakasa)
+	tasu(0, 0, gamenHaba, ue)
+	tasu(0, shita, gamenHaba, gamenTakasa - shita)
+	return soto
+end
+
+HikeiNoticeOrikaeshi.F = "F"
+
+export type FInput = {
+	-- 拠点の固定札（実際のピクセル。会話の枠の下へ寄せた位置。buhinOf の hoka の KoteiFuda。無ければ nil で、置かない）
+	fuda: Rect?,
+	-- 画面の大きさ（安全な範囲。実際のピクセル）
+	gamenHaba: number,
+	gamenTakasa: number,
+	-- 知らせ1件の今の幅（並びの単位）と、並びを縮める倍率
+	haba: number,
+	scale: number,
+	title: string,
+	detail: string,
+	detailKugiri: { string }?,
+	-- 避ける GUI の部品（操作ボタン・ほかの HUD・会話の枠・移動スティックを出す範囲・ほかの知らせ・目標の指示。実際のピクセル）と、
+	-- その部品・画面の端との間（実際のピクセル。Config.luau の KaiwaWaku 節の Aida）
+	sakeru: { Buhin },
+	aida: number,
+	gyoMax: number,
+	titleTakasa: Hakaru,
+	detailTakasa: Hakaru,
+	detailTashi: number?,
+	-- 戦闘の視界の障害物（画面上の自分のキャラクター・近くの敵・秘計の仕掛けや演出の範囲。実際のピクセル。
+	-- HikeiNoticeShikai.haniOf）。取れていなければ nil（空の表は「取れていて、何も無い」。nil と空を同じにしない）
+	shikai: { Buhin }?,
+}
+
+-- 比較用の候補 F「拠点の固定札の下・画面の中央」に知らせ1件を置けるか（#144 の PM判断 2026-11-14 19:54。採用は未確定。
+-- 480x410 の会話なしで、元・上・絞り・候補 E のどれにも置けない失敗の知らせ向け）。縦は固定札の下端から aida 下。横は画面の
+-- 中央にいちばん近い、避ける GUI の部品のどれとも aida あく位置。元の幅（画面より広ければ画面の幅）で、1 行に入らない添える
+-- 文は区切りで折り返す（見出しは 1 行。添える文は gyoMax 行まで）。文字は縮めず、末尾も省かない。固定札・会話の枠は動かさない。
+-- GUI の空きだけでは置かない: 中央は戦闘の視界なので、置く範囲が shikai の障害物に重なれば置かず（GUI で置ける位置のうち、
+-- 重ならない位置があればそこ）、shikai が取れていなければ（nil）置かない。hairu は GUI と戦闘の視界の両方を通ったか。
+-- guiHairu は GUI だけの結果、shikai は重なった障害物（別々に残す）。kakaru の理由は、固定札が無い FudaNashi、縦が足りない
+-- Takasa、幅が足りない Haba、見出しが 1 行で入らない Midashi、行数の上限を超える Gyo、掛かる GUI の部品の名前、
+-- 戦闘の視界に重なる Shikai:名前、戦闘の視界が取れていない ShikaiFumei
+function HikeiNoticeOrikaeshi.fOf(input: FInput): Okiba
+	local s = input.scale
+	local aida = input.aida
+	local kakaru: { string } = {}
+	local function tasu(name: string)
+		if not table.find(kakaru, name) then
+			table.insert(kakaru, name)
+		end
+	end
+	local fuda = input.fuda
+	local ue = if fuda then math.ceil(fuda.y + fuda.height + aida - 1e-6) else 0
+	local hidari, migi = aida, input.gamenHaba - aida
+	local shita = input.gamenTakasa - aida
+	local akiHaba, akiTakasa = math.max(migi - hidari, 0), math.max(shita - ue, 0)
+	if not fuda then
+		tasu("FudaNashi")
+	end
+	local haba = math.min(input.haba, math.floor(akiHaba / s + 1e-6))
+	local moji = haba - HikeiNoticeOrikaeshi.YOKO
+	local titleWaku, titleGyo = HikeiNoticeOrikaeshi.TITLE_TAKASA, 1
+	local detailWaku, detailGyo, detailBun =
+		HikeiNoticeOrikaeshi.DETAIL_TAKASA, if input.detail == "" then 0 else 1, input.detail
+	if moji < HikeiNoticeOrikaeshi.TITLE_MOJI then
+		haba = input.haba
+		tasu("Haba")
+	else
+		titleWaku, titleGyo = wakuOf(input.titleTakasa, input.title, moji, HikeiNoticeOrikaeshi.TITLE_TAKASA)
+		if titleGyo > 1 then
+			tasu("Midashi")
+		end
+		detailWaku, detailGyo, detailBun =
+			kugiruOf(input.detailTakasa, input.detail, input.detailKugiri, moji, HikeiNoticeOrikaeshi.DETAIL_TAKASA)
+		local tashi = input.detailTashi or 0
+		if tashi > 0 and input.detail ~= "" then
+			detailWaku += tashi * math.ceil(input.detailTakasa(input.detail, math.huge) - 1e-6)
+			detailGyo += tashi
+		end
+		if detailGyo > math.max(input.gyoMax, 1) then
+			tasu("Gyo")
+		end
+	end
+	local takasa = math.max(
+		HikeiNoticeOrikaeshi.UE + titleWaku + detailWaku + HikeiNoticeOrikaeshi.SHITA,
+		HikeiNoticeOrikaeshi.HEIGHT
+	)
+	local iruHaba, iruTakasa = haba * s, takasa * s
+	if akiTakasa < iruTakasa - 1e-6 then
+		tasu("Takasa")
+	end
+	if akiHaba < iruHaba - 1e-6 then
+		tasu("Haba")
+	end
+	-- 横の位置の候補: 画面の中央と、避ける部品の右端から aida 右・左端から aida 左。中央に近い順に確かめる
+	local chuo = math.floor((input.gamenHaba - iruHaba) / 2 + 1e-6)
+	local x = chuo
+	local guiHairu = false
+	local shikai = "-"
+	if #kakaru == 0 then
+		local kouho: { number } = { chuo }
+		for _, b in input.sakeru do
+			table.insert(kouho, math.ceil(b.rect.x + b.rect.width + aida - 1e-6))
+			table.insert(kouho, math.floor(b.rect.x - aida - iruHaba + 1e-6))
+		end
+		table.sort(kouho, function(a: number, b: number): boolean
+			local ta, tb = math.abs(a - chuo), math.abs(b - chuo)
+			if ta ~= tb then
+				return ta < tb
+			end
+			return a < b
+		end)
+		local function ataruOf(koko: number, buhin: { Buhin }, gap: number): { string }
+			local hani: Rect = { x = koko, y = ue, width = iruHaba, height = iruTakasa }
+			local ataru: { string } = {}
+			for _, b in buhin do
+				if TouchLayout.overlaps(hani, b.rect, gap) and not table.find(ataru, b.name) then
+					table.insert(ataru, b.name)
+				end
+			end
+			return ataru
+		end
+		local guiOk: { number } = {}
+		local mae: number? = nil
+		for _, koko in kouho do
+			if koko == mae or koko < hidari - 1e-6 or koko + iruHaba > migi + 1e-6 then
+				continue
+			end
+			mae = koko
+			if #ataruOf(koko, input.sakeru, aida - 1e-6) == 0 then
+				table.insert(guiOk, koko)
+			end
+		end
+		if #guiOk == 0 then
+			for _, name in ataruOf(chuo, input.sakeru, aida - 1e-6) do
+				tasu(name)
+			end
+			if #kakaru == 0 then
+				tasu("Haba")
+			end
+		else
+			guiHairu = true
+			x = guiOk[1]
+			local shogai = input.shikai
+			if not shogai then
+				shikai = "Fumei"
+				tasu("ShikaiFumei")
+			else
+				local yoi: number? = nil
+				for _, koko in guiOk do
+					if #ataruOf(koko, shogai, 0) == 0 then
+						yoi = koko
+						break
+					end
+				end
+				if yoi then
+					x = yoi
+					shikai = "Nashi"
+				else
+					local ataru = ataruOf(x, shogai, 0)
+					shikai = table.concat(ataru, ",")
+					for _, name in ataru do
+						tasu(`Shikai:{name}`)
+					end
+				end
+			end
+		end
+	end
+	return {
+		namae = HikeiNoticeOrikaeshi.F,
+		hairu = #kakaru == 0,
+		kakaru = kakaru,
+		x = x,
+		y = ue,
+		haba = haba,
+		takasa = takasa,
+		titleTakasa = titleWaku,
+		detailTakasa = detailWaku,
+		titleGyo = titleGyo,
+		detailGyo = detailGyo,
+		detailBun = detailBun,
+		obiTakasa = 0,
+		akiHaba = akiHaba,
+		akiTakasa = akiTakasa,
+		iruHaba = iruHaba,
+		iruTakasa = iruTakasa,
+		ooiTakasa = 0,
+		ooiHairu = false,
+		guiHairu = guiHairu,
+		shikai = shikai,
+	}
+end
+
 -- 並びの中身の高さ（並びの単位）。takasa は出している知らせ1件ずつの高さ（消える途中の知らせ・撃破の札の枠・目標の指示も
 -- 入れる。保持している知らせは入れない）、aida は知らせどうしの間。1 件も無ければ 0
 function HikeiNoticeOrikaeshi.narabiTakasaOf(takasa: { number }, aida: number): number
@@ -946,6 +1177,9 @@ export type HaichiKen = {
 	-- 比較用の候補 E（攻撃ボタンの下。eOf）に実描画で入らなかったか、添える文が見積もりより多かった行数
 	eNg: boolean?,
 	eTashi: number?,
+	-- 比較用の候補 F（固定札の下・画面の中央。fOf）に実描画で入らなかったか、添える文が見積もりより多かった行数
+	fNg: boolean?,
+	fTashi: number?,
 }
 
 export type HaichiInput = {
@@ -984,13 +1218,20 @@ export type HaichiInput = {
 	-- 候補 E が避ける部品（eSakeruOf。省くと botan・hoka・ueHoka。botan のジャンプは右下の角までなので、省くと候補 E は
 	-- ジャンプの下を使えない）
 	eSakeru: { Buhin }?,
+	-- 比較用の候補 F（固定札の下・画面の中央。fOf）を、保持になる（候補 E にも置けない）知らせにだけ試すか（省くと試さない。
+	-- #144 の PM判断 2026-11-14 19:54。採用は未確定。hoka の KoteiFuda が要る）
+	fKoho: boolean?,
+	-- 候補 F が避ける GUI の部品（省くと eSakeru、それも省くと botan・hoka・ueHoka）と、戦闘の視界の障害物（取れていなければ
+	-- nil で、候補 F には置かない）
+	fSakeru: { Buhin }?,
+	fShikai: { Buhin }?,
 }
 
 -- 知らせ1件の置き場所。Moto は並びの元の場所に元の幅で 1 行ずつ、Ue は上部の戦況の帯の下・会話の枠の上に元の幅、Shiboru は
 -- 並びの中で幅を絞って折り返す、Hoji は安全な置き場所が無いので出さずに保持する
 export type Haichi = {
-	-- E は比較用の候補（攻撃ボタンの下。eKoho のときだけ）
-	basho: "Moto" | "Ue" | "Shiboru" | "Hoji" | "E",
+	-- E は比較用の候補（攻撃ボタンの下。eKoho のときだけ）、F は比較用の候補（固定札の下・画面の中央。fKoho のときだけ）
+	basho: "Moto" | "Ue" | "Shiboru" | "Hoji" | "E" | "F",
 	-- 左上（実際のピクセル。Hoji は元の幅で並びに置いたときの位置）と、幅と高さ（並びの単位）
 	x: number,
 	y: number,
@@ -1004,7 +1245,8 @@ export type Haichi = {
 	-- Hoji の理由（「絞れない理由/上に置けない理由」。絞れない理由は orikaeshiOf の riyu か、行数の上限を超える Gyo、実描画で
 	-- 入らなかった Jitsu。上に置けない理由は senkyoShitaOf の
 	-- kakaru か、実描画で入らなかった Jitsu、ほかの知らせが置いてある Sumi、描画後の座標で会話の枠との間が足りない Marume）
-	-- eKoho のときは、後ろに「/E:候補 E に置けない理由」（eOf の kakaru か、Jitsu・Sumi）が付く
+	-- eKoho のときは、後ろに「/E:候補 E に置けない理由」（eOf の kakaru か、Jitsu・Sumi）が付く。fKoho のときは、その後ろに
+	-- 「/F:候補 F に置けない理由」（fOf の kakaru か、Jitsu・Sumi）が付く
 	riyu: string,
 	-- 元の幅で全文を出すのに要る幅と高さ（実際のピクセル）
 	iruHaba: number,
@@ -1012,6 +1254,8 @@ export type Haichi = {
 	-- 確かめた絞りと上の置き場所（秘計の知らせで、確かめたときだけ）
 	orikaeshi: Kekka?,
 	okiba: Okiba?,
+	-- 保持になった知らせで、候補 F を確かめた結果（fKoho のときだけ。GUI の結果と戦闘の視界の結果を読む用）
+	fOkiba: Okiba?,
 }
 
 export type HaichiKekka = {
@@ -1346,9 +1590,97 @@ function HikeiNoticeOrikaeshi.haichiOf(input: HaichiInput): HaichiKekka
 					eRiyu = table.concat(e.kakaru, ",")
 				end
 			end
+			-- (3.6) 比較用の候補 F（固定札の下・画面の中央）。候補 E にも置けない知らせにだけ試す（1 件まで。同じ枠 Betsu を使う）
+			local fRiyu: string? = nil
+			if input.fKoho then
+				local fSakeru: { Buhin } = {}
+				if input.fSakeru or input.eSakeru then
+					fSakeru = (input.fSakeru or input.eSakeru) :: { Buhin }
+				else
+					for _, b in input.botan do
+						table.insert(fSakeru, b)
+					end
+					for _, h in input.hoka do
+						table.insert(fSakeru, h)
+					end
+					for _, h in input.ueHoka or {} do
+						table.insert(fSakeru, h)
+					end
+				end
+				local fuda: Rect? = nil
+				for _, h in input.hoka do
+					if h.name == "KoteiFuda" then
+						fuda = h.rect
+					end
+				end
+				if ken.fNg then
+					fRiyu = "Jitsu"
+				elseif ueSumi then
+					fRiyu = "Sumi"
+				else
+					-- 並びに残る知らせ（撃破の札の枠・目標の指示・ほかの秘計の知らせ）も避ける
+					local sakeru = table.clone(fSakeru)
+					local nokoriNaka, nokoriOshi = narabiOf(i)
+					if nokoriNaka > 0 then
+						table.insert(sakeru, {
+							name = "Narabi",
+							rect = {
+								x = input.x,
+								y = input.y + nokoriOshi,
+								width = input.haba * s,
+								height = nokoriNaka * s,
+							},
+						})
+					end
+					local f = HikeiNoticeOrikaeshi.fOf({
+						fuda = fuda,
+						gamenHaba = input.gamenHaba,
+						gamenTakasa = input.gamenTakasa,
+						haba = input.haba,
+						scale = s,
+						title = title,
+						detail = detail,
+						detailKugiri = ken.detailKugiri,
+						sakeru = sakeru,
+						aida = input.aida,
+						gyoMax = input.gyoMax,
+						titleTakasa = input.titleTakasa,
+						detailTakasa = input.detailTakasa,
+						detailTashi = ken.fTashi,
+						shikai = input.fShikai,
+					})
+					if f.hairu then
+						ueSumi = true
+						soto[i] = {
+							basho = "F",
+							x = f.x,
+							y = f.y,
+							haba = f.haba,
+							takasa = f.takasa,
+							titleTakasa = f.titleTakasa,
+							detailTakasa = f.detailTakasa,
+							titleGyo = f.titleGyo,
+							detailGyo = f.detailGyo,
+							detailBun = f.detailBun,
+							riyu = "",
+							iruHaba = f.iruHaba or input.haba * s,
+							iruTakasa = f.iruTakasa or f.takasa * s,
+							orikaeshi = k,
+							okiba = f,
+						}
+						hazushita = true
+						break
+					end
+					fRiyu = table.concat(f.kakaru, ",")
+					moto.fOkiba = f
+				end
+			end
 			-- (4) 保持する
 			moto.basho = "Hoji"
 			moto.riyu = if eRiyu then `{shiboriRiyu}/{ueRiyu}/E:{eRiyu}` else `{shiboriRiyu}/{ueRiyu}`
+			if fRiyu then
+				moto.riyu ..= `/F:{fRiyu}`
+			end
 			if okiba and okiba.iruTakasa then
 				moto.iruTakasa = okiba.iruTakasa
 			end

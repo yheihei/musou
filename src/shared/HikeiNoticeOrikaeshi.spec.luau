@@ -1933,3 +1933,287 @@ test(
 		expect((e.iruTakasa :: number) > 14).toBe(true)
 	end
 )
+
+-- 比較用の候補 F（拠点の固定札の下・画面の中央）と、候補 E の比較の広げ方（#144 の PM判断 2026-11-14 19:54）
+type FOpt = {
+	e: boolean?,
+	f: boolean?,
+	jump: Rect?,
+	anzen: { HikeiNoticeOrikaeshi.Buhin }?,
+	shikai: { HikeiNoticeOrikaeshi.Buhin }?,
+}
+
+local function fHaichiOf(b: Bamen, ken: { HikeiNoticeOrikaeshi.HaichiKen }, opt: FOpt): HikeiNoticeOrikaeshi.HaichiKekka
+	local sakeru = HikeiNoticeOrikaeshi.eSakeruOf(b.layout, b.kaiwa, opt.jump)
+	for _, each in opt.anzen or {} do
+		table.insert(sakeru, each)
+	end
+	return HikeiNoticeOrikaeshi.haichiOf({
+		x = b.x,
+		y = b.y,
+		haba = b.layout.hikeiNoticeWidth,
+		scale = b.layout.hikeiNoticeScale,
+		narabiAida = HudKankaku.Narabi,
+		kaiwa = b.kaiwa,
+		senkyo = HikeiNoticeOrikaeshi.senkyoOf(b.layout),
+		gamenHaba = b.layout.width * b.layout.scale,
+		gamenTakasa = b.layout.height * b.layout.scale,
+		botan = b.botan,
+		hoka = b.hoka,
+		ueHoka = { HikeiNoticeOrikaeshi.stickOf(b.layout) },
+		gap = HikeiNoticeOrikaeshi.gapOf(b.layout),
+		aida = Config.KaiwaWaku.Aida,
+		gyoMax = Config.TouchControls.HikeiNoticeShiboriGyoMax,
+		titleTakasa = titleTakasa,
+		detailTakasa = detailTakasa,
+		ken = ken,
+		eKoho = opt.e,
+		eSakeru = sakeru,
+		fKoho = opt.f,
+		fShikai = opt.shikai,
+	})
+end
+
+local function shippaiKen(): HikeiNoticeOrikaeshi.HaichiKen
+	return hikeiKen(SHIPPAI, SHIPPAI_KUGIRI)
+end
+
+test("候補 E・F は既定で試さない", function()
+	expect(Config.TouchControls.HikeiNoticeEKoho).toBe(false)
+	expect(Config.TouchControls.HikeiNoticeFKoho).toBe(false)
+	expect(Config.TouchControls.HikeiNoticeJumpHoshu).toBe(false)
+end)
+
+test(
+	"480x410・持ち込み 2 枚・会話なし: 戦闘の視界の障害物が取れていて何も無ければ、保持になる失敗の知らせは候補 F（固定札の下・画面の中央）に全文が入る。固定札は動かない",
+	function()
+		local b = bamenOf(480, 410, nil, nil, 0, 2)
+		local fuda: Rect? = nil
+		for _, h in b.hoka do
+			if h.name == "KoteiFuda" then
+				fuda = h.rect
+			end
+		end
+		local f = fuda :: Rect
+		local off = fHaichiOf(b, { shippaiKen() }, {}).ken[1]
+		expect(off.basho).toBe("Hoji")
+		expect(off.riyu).toBe("KoteiFuda/KaiwaNashi")
+		local h = fHaichiOf(b, { shippaiKen() }, { f = true, shikai = {} }).ken[1]
+		expect(h.basho).toBe("F")
+		expect(h.riyu).toBe("")
+		-- 固定札の下端（137.1）から 8px 下を切り上げた 146。横は、画面の中央（153）にいちばん近い、移動スティックの範囲と 8px あく 200
+		expect(h.y).toBe(146)
+		expect(h.y >= f.y + f.height + 8).toBe(true)
+		expect(h.x).toBe(200)
+		-- 見積もりでは添える文が 2 行（元の幅 202・高さ 70。実 173x60）。末尾は省かない
+		expect(h.haba).toBe(202)
+		expect(h.detailGyo).toBe(2)
+		expect(string.gsub(h.detailBun, "\n", "")).toBe(SHIPPAI[2])
+		local o = h.okiba :: HikeiNoticeOrikaeshi.Okiba
+		expect(o.namae).toBe("F")
+		expect(o.guiHairu).toBe(true)
+		expect(o.shikai).toBe("Nashi")
+		-- 置いた範囲は、避ける GUI の部品の全部と 8px 以上あき、画面の中
+		local s = b.layout.hikeiNoticeScale
+		local hani: Rect = { x = h.x, y = h.y, width = h.haba * s, height = h.takasa * s }
+		for _, each in HikeiNoticeOrikaeshi.eSakeruOf(b.layout, nil, nil) do
+			expect(TouchLayout.overlaps(hani, each.rect, 8 - 1e-6)).toBe(false)
+		end
+		expect(hani.x + hani.width <= 480 - 8).toBe(true)
+		expect(hani.y + hani.height <= 410 - 8).toBe(true)
+		-- E も試す指定（EF）でも、E は縦が足りないので F へ進む
+		expect(fHaichiOf(b, { shippaiKen() }, { e = true, f = true, shikai = {} }).ken[1].basho).toBe("F")
+		-- 実描画で入らなかった（fNg）なら保持に戻る
+		local ken = shippaiKen()
+		ken.fNg = true
+		local ng = fHaichiOf(b, { ken }, { e = true, f = true, shikai = {} }).ken[1]
+		expect(ng.basho).toBe("Hoji")
+		expect(ng.riyu).toBe("KoteiFuda/KaiwaNashi/E:Takasa/F:Jitsu")
+	end
+)
+
+test(
+	"候補 F は GUI の空きだけでは置かない: 戦闘の視界の障害物が取れていなければ置かず（ShikaiFumei）、自分のキャラクターや敵に重なれば置かない。GUI の結果と視界の結果は別々に残る",
+	function()
+		local b = bamenOf(480, 410, nil, nil, 0, 2)
+		local fumei = fHaichiOf(b, { shippaiKen() }, { f = true }).ken[1]
+		expect(fumei.basho).toBe("Hoji")
+		expect(fumei.riyu).toBe("KoteiFuda/KaiwaNashi/F:ShikaiFumei")
+		local fo = fumei.fOkiba :: HikeiNoticeOrikaeshi.Okiba
+		expect(fo.guiHairu).toBe(true)
+		expect(fo.shikai).toBe("Fumei")
+		expect(fo.hairu).toBe(false)
+		-- 画面の中央に立つ自分のキャラクター
+		local jibun = { name = "Jibun", rect = { x = 215, y = 165, width = 50, height = 110 } }
+		local kasanaru = fHaichiOf(b, { shippaiKen() }, { f = true, shikai = { jibun } }).ken[1]
+		expect(kasanaru.basho).toBe("Hoji")
+		expect(kasanaru.riyu).toBe("KoteiFuda/KaiwaNashi/F:Shikai:Jibun")
+		local ko = kasanaru.fOkiba :: HikeiNoticeOrikaeshi.Okiba
+		expect(ko.guiHairu).toBe(true)
+		expect(ko.shikai).toBe("Jibun")
+		-- 自分と敵の両方に重なれば、両方の名前が残る
+		local teki = { name = "Teki", rect = { x = 300, y = 150, width = 30, height = 40 } }
+		local futatsu = fHaichiOf(b, { shippaiKen() }, { f = true, shikai = { jibun, teki, teki } }).ken[1]
+		expect(futatsu.riyu).toBe("KoteiFuda/KaiwaNashi/F:Shikai:Jibun,Shikai:Teki")
+		-- 置く範囲（200,146 から 173x60）の外の障害物は重ならない
+		local shita = { name = "Jibun", rect = { x = 215, y = 210, width = 50, height = 110 } }
+		local hanareta = fHaichiOf(b, { shippaiKen() }, { f = true, shikai = { shita } }).ken[1]
+		expect(hanareta.basho).toBe("F")
+		expect((hanareta.okiba :: HikeiNoticeOrikaeshi.Okiba).shikai).toBe("Nashi")
+	end
+)
+
+test(
+	"ジャンプの保守的な範囲: 計算値と一辺 120 の大きいボタンと実物をぜんぶ囲む。590x465 の候補 E・480x410 の候補 F は、計算値の 70px では通るが、保守的な範囲では通らない",
+	function()
+		local b590 = bamenOf(590, 465, nil, nil, 4, 2)
+		local size = Config.TouchControls.HikeiNoticeJumpHoshuSize
+		expect(size).toBe(120)
+		local hoshu = HikeiNoticeOrikaeshi.eJumpHoshuOf(b590.layout, size, nil)
+		-- 計算値 495,375 70x70 と、大きいボタン 420,255 120x120 を囲む
+		expect(hoshu.x).toBe(420)
+		expect(hoshu.y).toBe(255)
+		expect(hoshu.width).toBe(145)
+		expect(hoshu.height).toBe(190)
+		-- 実物が外へはみ出していれば、そこまで広げる
+		local jitsu =
+			HikeiNoticeOrikaeshi.eJumpHoshuOf(b590.layout, size, { x = 400, y = 300, width = 50, height = 50 })
+		expect(jitsu.x).toBe(400)
+		expect(jitsu.x + jitsu.width).toBe(565)
+		expect(fHaichiOf(b590, { shippaiKen() }, { e = true }).ken[1].basho).toBe("E")
+		local e = fHaichiOf(b590, { shippaiKen() }, { e = true, jump = hoshu }).ken[1]
+		expect(e.basho).toBe("Hoji")
+		expect(e.riyu).toBe("Haba/Takasa,Kaiwa/E:Jump")
+
+		local b480 = bamenOf(480, 410, nil, nil, 0, 2)
+		local hoshu480 = HikeiNoticeOrikaeshi.eJumpHoshuOf(b480.layout, size, nil)
+		expect(hoshu480.x).toBe(310)
+		expect(hoshu480.y).toBe(200)
+		local f = fHaichiOf(b480, { shippaiKen() }, { e = true, f = true, shikai = {}, jump = hoshu480 }).ken[1]
+		expect(f.basho).toBe("Hoji")
+		expect(f.riyu).toBe("KoteiFuda/KaiwaNashi/E:Takasa/F:Jump,Stick")
+		expect((f.fOkiba :: HikeiNoticeOrikaeshi.Okiba).guiHairu).toBe(false)
+	end
+)
+
+test(
+	"安全な範囲の外側は避ける部品（Anzen）になる。安全な範囲が画面をぜんぶ覆っていれば空。候補 E は、下の安全な範囲が狭まると入らなくなる",
+	function()
+		expect(#HikeiNoticeOrikaeshi.anzenSotoOf(590, 465, { x = 0, y = 0, width = 590, height = 465 })).toBe(0)
+		local soto = HikeiNoticeOrikaeshi.anzenSotoOf(590, 465, { x = 44, y = 0, width = 502, height = 444 })
+		expect(#soto).toBe(3)
+		for _, each in soto do
+			expect(each.name).toBe("Anzen")
+		end
+		-- 左 44・右 44・下 21
+		expect(soto[1].rect.width).toBe(44)
+		expect(soto[2].rect.x).toBe(546)
+		expect(soto[3].rect.y).toBe(444)
+		expect(soto[3].rect.height).toBe(21)
+		local b = bamenOf(590, 465, nil, nil, 4, 2)
+		-- 下 21px（ホームバー）なら候補 E（337 から実 48px。下端 385）は入る。下 80px なら入らない
+		expect(fHaichiOf(b, { shippaiKen() }, { e = true, anzen = soto }).ken[1].basho).toBe("E")
+		local semai = HikeiNoticeOrikaeshi.anzenSotoOf(590, 465, { x = 0, y = 0, width = 590, height = 385 })
+		local h = fHaichiOf(b, { shippaiKen() }, { e = true, anzen = semai }).ken[1]
+		expect(h.basho).toBe("Hoji")
+		expect(h.riyu).toBe("Haba/Takasa,Kaiwa/E:Anzen")
+	end
+)
+
+test(
+	"重要な知らせ 2 件: 候補 E・F は合わせて 1 件まで（同じ枠を使う）。2 件目は保持のままで、理由に Sumi が残る",
+	function()
+		local b590 = bamenOf(590, 465, nil, nil, 4, 2)
+		local r = fHaichiOf(b590, { shippaiKen(), shippaiKen() }, { e = true, f = true, shikai = {} })
+		expect(r.ken[1].basho).toBe("E")
+		expect(r.ken[2].basho).toBe("Hoji")
+		expect(r.ken[2].riyu).toBe("Haba/Sumi/E:Sumi/F:Sumi")
+		local b480 = bamenOf(480, 410, nil, nil, 0, 2)
+		r = fHaichiOf(b480, { shippaiKen(), shippaiKen() }, { e = true, f = true, shikai = {} })
+		expect(r.ken[1].basho).toBe("F")
+		expect(r.ken[2].basho).toBe("Hoji")
+		expect(r.ken[2].riyu).toBe("KoteiFuda/Sumi/E:Sumi/F:Sumi")
+	end
+)
+
+test(
+	"目標の指示・撃破の札の枠と同居: 590x465 の会話中は、枠が並びに残ったまま失敗の知らせが候補 E へ出る。480x410 の会話なしは、枠があると失敗の知らせは枠の下で折り返して出て（今までどおり）、候補 F は使わない",
+	function()
+		local waku: HikeiNoticeOrikaeshi.HaichiKen = { hikei = false, takasa = HikeiNoticeOrikaeshi.HEIGHT }
+		local b590 = bamenOf(590, 465, nil, nil, 4, 2)
+		local r = fHaichiOf(b590, { waku, shippaiKen() }, { e = true, f = true, shikai = {} })
+		expect(r.ken[1].basho).toBe("Moto")
+		expect(r.ken[2].basho).toBe("E")
+		expect(r.ken[2].x).toBe(244)
+		expect(r.ken[2].y).toBe(337)
+		local b480 = bamenOf(480, 410, nil, nil, 0, 2)
+		local off = fHaichiOf(b480, { waku, shippaiKen() }, {})
+		local on = fHaichiOf(b480, { waku, shippaiKen() }, { e = true, f = true, shikai = {} })
+		expect(off.ken[2].basho).toBe("Shiboru")
+		expect(on.ken[2].basho).toBe("Shiboru")
+		expect(on.ken[2].y).toBe(off.ken[2].y)
+		expect(on.ken[2].haba).toBe(off.ken[2].haba)
+	end
+)
+
+test(
+	"表示の途中で会話が現れる: 590x465 は元の場所（会話なし）から候補 E（会話中）へ移る。480x410 は候補 F（会話なし）から、会話の下の絞り（今までどおりの置き場所）へ移り、会話の下へ寄った固定札の下には置かない",
+	function()
+		local nashi590 = fHaichiOf(
+			bamenOf(590, 465, nil, nil, 0, 2),
+			{ shippaiKen() },
+			{ e = true, f = true, shikai = {} }
+		)
+		expect(nashi590.ken[1].basho).toBe("Moto")
+		local ari590 = fHaichiOf(
+			bamenOf(590, 465, nil, nil, 4, 2),
+			{ shippaiKen() },
+			{ e = true, f = true, shikai = {} }
+		)
+		expect(ari590.ken[1].basho).toBe("E")
+		-- 590x465 は固定札が右上なので、候補 F だけでは置けない（中央の候補にならない）
+		local f590 = fHaichiOf(bamenOf(590, 465, nil, nil, 4, 2), { shippaiKen() }, { f = true, shikai = {} }).ken[1]
+		expect(f590.basho).toBe("Hoji")
+		expect(f590.riyu).toBe("Haba/Takasa,Kaiwa/F:Hikei3,BattleStatus,Kaiwa")
+
+		local nashi480 = fHaichiOf(
+			bamenOf(480, 410, nil, nil, 0, 2),
+			{ shippaiKen() },
+			{ e = true, f = true, shikai = {} }
+		)
+		expect(nashi480.ken[1].basho).toBe("F")
+		local b = bamenOf(480, 410, nil, nil, 4, 2)
+		local off = fHaichiOf(b, { shippaiKen() }, {}).ken[1]
+		local ari480 = fHaichiOf(b, { shippaiKen() }, { e = true, f = true, shikai = {} }).ken[1]
+		expect(off.basho).toBe("Shiboru")
+		expect(ari480.basho).toBe("Shiboru")
+		expect(ari480.x).toBe(off.x)
+		expect(ari480.y).toBe(off.y)
+		-- その画面でもう 1 件が保持になっても、候補 F は操作ボタンと並びに掛かるので置かない
+		local futatsu = fHaichiOf(b, { shippaiKen(), shippaiKen() }, { e = true, f = true, shikai = {} }).ken[2]
+		expect(futatsu.basho).toBe("Hoji")
+		expect(futatsu.riyu).toBe("Midashi/Takasa,Kaiwa/E:Takasa/F:Attack,ChargeKogeki,Guard,Stick,Narabi")
+	end
+)
+
+test("候補 F は固定札の無い配置では置かない（FudaNashi）", function()
+	local f = HikeiNoticeOrikaeshi.fOf({
+		fuda = nil,
+		gamenHaba = 480,
+		gamenTakasa = 410,
+		haba = 202,
+		scale = 6 / 7,
+		title = SHIPPAI[1],
+		detail = SHIPPAI[2],
+		detailKugiri = SHIPPAI_KUGIRI,
+		sakeru = {},
+		aida = 8,
+		gyoMax = 3,
+		titleTakasa = titleTakasa,
+		detailTakasa = detailTakasa,
+		shikai = {},
+	})
+	expect(f.hairu).toBe(false)
+	expect(f.kakaru[1]).toBe("FudaNashi")
+	expect(f.shikai).toBe("-")
+end)
