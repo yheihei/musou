@@ -1,0 +1,152 @@
+--!strict
+-- 秘計の知らせの分類の入力を、知らせの中身から決める（#144 の PM判断 2026-11-14 19:54 の 3）。Roblox の API は使わない。
+--
+-- - 本人の発動・失敗・打ち消し・期限切れ（dare が Honnin）は、本人の操作の結果
+-- - 敵の発動は、秘計の名前だけで全員に危険と決めない。「本人に対応が要るか」を、サーバーが知らせに載せた項目
+--   （HikeiNotice.Notice の dare・eikyo）で決められる秘計だけ決め、元データが無い秘計は未確定（mikakutei）を返す
+--   （推測で低へ落とさない）
+-- - 決めた入力を HikeiNoticeHoji.bunruiOf へ渡す。保留の容量と落とす順へ効かせるのは、Config.luau の TouchControls 節の
+--   HikeiNoticeBunrui（既定は off）のときだけ（HikeiNoticeController）
+--
+-- 秘計ごとの、敵が発動したときに判定に使えるデータ（HYO。docs/hikei-notice-bunrui.md と同じ内容）
+-- - Hokoku: 発動した瞬間に効果を直接受けたプレイヤーをサーバーが知っている（eikyo が Jibun なら危険、Nashi なら危険でない）
+-- - Kakushi: 置いた場所が相手に隠す情報で、効くのは後の引き金（位置から決めた値を送ると場所が漏れる。未確定）
+-- - Kijun: 対象と位置はあるが、プレイヤーには直接効かず、だれに対応が要るかの基準が無い（未確定）
+-- - Nashi: 対象が発動者自身・上忍・発動者の軍の拠点で、プレイヤーには直接効かない（危険でない）
+
+local HikeiNoticeHoji = require("./HikeiNoticeHoji")
+
+local HikeiNoticeBunrui = {}
+
+export type Handan = "Hokoku" | "Kakushi" | "Kijun" | "Nashi"
+
+export type Gyo = {
+	-- 敵が発動したときの判定の仕方
+	teki: Handan,
+	-- 判定に使えるデータと、足りないデータ（docs の表の文）
+	aru: string,
+	nai: string,
+}
+
+HikeiNoticeBunrui.HYO = {
+	Fukuhei = {
+		teki = "Kakushi",
+		aru = "発動者の軍・設置した位置（サーバーだけ）",
+		nai = "位置は相手に隠す情報。効くのは後の奇襲で、奇襲の知らせは仕掛けた本人にしか送っていない",
+	},
+	Rakuseki = {
+		teki = "Kijun",
+		aru = "発動者の軍・落石地点の ID と位置・効果時間",
+		nai = "プレイヤーは傷つかない（岩の外へ押し出すだけ）。兵站線を切られた軍のだれに対応が要るかの基準",
+	},
+	Daikakei = {
+		teki = "Hokoku",
+		aru = "発動者の軍・大火計地域の範囲・発動の瞬間に地域の中にいて傷ついたプレイヤー（eikyo）",
+		nai = "予兆は無い（知らせより先に傷ついている）",
+	},
+	Hyoroko = {
+		teki = "Nashi",
+		aru = "発動者の軍・対象は発動者の軍の拠点",
+		nai = "",
+	},
+	Bakuhawana = {
+		teki = "Kakushi",
+		aru = "発動者の軍・仕掛けた拠点（サーバーだけ）",
+		nai = "仕掛けた拠点は相手に隠す情報。効くのは後の爆発で、爆発の知らせは仕掛けた本人にしか送っていない",
+	},
+	Chohatsu = {
+		teki = "Nashi",
+		aru = "発動者の軍・対象は上忍（プレイヤーは対象にならない）",
+		nai = "",
+	},
+	Kishinka = {
+		teki = "Nashi",
+		aru = "発動者の軍・対象は発動者自身",
+		nai = "強化された敵が本人の近くにいるか（距離の基準が無い）",
+	},
+	Daikatsu = {
+		teki = "Hokoku",
+		aru = "発動者の軍・半径・発動の瞬間に動揺したプレイヤー（eikyo）",
+		nai = "予兆は無い（知らせより先に動揺している）",
+	},
+} :: { [string]: Gyo }
+
+-- 分類に使う知らせの中身（HikeiNotice.Notice と同じ欄）
+export type Nakami = {
+	kind: string,
+	hikei: string?,
+	dare: string?,
+	eikyo: string?,
+}
+
+-- 知らせの中身から、分類の入力（HikeiNoticeHoji.bunruiOf へ渡す）
+function HikeiNoticeBunrui.nyuryokuOf(n: Nakami): HikeiNoticeHoji.BunruiInput
+	local dare: ("Honnin" | "Mikata" | "Teki")? = nil
+	if n.dare == "Honnin" or n.dare == "Mikata" or n.dare == "Teki" then
+		dare = n.dare
+	end
+	local input: HikeiNoticeHoji.BunruiInput = { shurui = n.kind, dare = dare }
+	if dare == "Honnin" then
+		input.sousaKekka = true
+		return input
+	end
+	if n.kind ~= "Hatsudo" then
+		-- 他人の打ち消し・期限切れ: 効果が消えた知らせで、即時の危険ではない
+		input.sousaKekka = false
+		input.kiken = false
+		return input
+	end
+	if dare == "Mikata" then
+		-- 味方の発動は相手の軍か味方に効く。本人への危険ではない
+		input.sousaKekka = false
+		input.kiken = false
+		return input
+	end
+	-- サーバーが「効果を直接受けた」と載せた知らせは、どの秘計でも危険（表に無い秘計の即時の危険も除外しない）
+	if n.eikyo == "Jibun" then
+		input.kiken = true
+		return input
+	end
+	local gyo = if n.hikei then HikeiNoticeBunrui.HYO[n.hikei] else nil
+	-- 危険でないと決められるのは、だれの発動か分かっていて、プレイヤーが対象にならない秘計か、サーバーが「受けていない」と
+	-- 載せた秘計だけ。ほか（だれの発動か分からない・表に無い秘計・場所を隠す秘計・基準の無い秘計・知らせの無い秘計）は未確定
+	local kikenNashi = dare ~= nil
+		and gyo ~= nil
+		and (gyo.teki == "Nashi" or (gyo.teki == "Hokoku" and n.eikyo == "Nashi"))
+	if kikenNashi then
+		input.kiken = false
+	else
+		input.mikakutei = true
+	end
+	return input
+end
+
+-- 知らせの中身の分類
+function HikeiNoticeBunrui.bunruiOf(n: Nakami): HikeiNoticeHoji.Bunrui
+	return HikeiNoticeHoji.bunruiOf(HikeiNoticeBunrui.nyuryokuOf(n))
+end
+
+-- サーバーが知らせに載せる eikyo。hokoku は効果を直接受けたプレイヤーを処理が知らせたか（HikeiService の Context の
+-- eikyo に書いたか）、uketa は受け取る本人がその中にいるか。知らせていなければ nil（分からない）
+function HikeiNoticeBunrui.eikyoOf(hokoku: boolean, uketa: boolean): ("Jibun" | "Nashi")?
+	if not hokoku then
+		return nil
+	end
+	return if uketa then "Jibun" else "Nashi"
+end
+
+-- サーバーが知らせに載せる dare。hatsudosha は発動者の ID、gun は発動者の軍、ukete は受け取る本人の ID、uketeGun は
+-- 受け取る本人の軍
+function HikeiNoticeBunrui.dareOf(
+	hatsudosha: string,
+	gun: string,
+	ukete: string,
+	uketeGun: string
+): "Honnin" | "Mikata" | "Teki"
+	if hatsudosha == ukete then
+		return "Honnin"
+	end
+	return if gun == uketeGun then "Mikata" else "Teki"
+end
+
+return HikeiNoticeBunrui

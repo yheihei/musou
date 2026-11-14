@@ -41,6 +41,8 @@ local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local HikeiHakka = require(ReplicatedStorage.Shared.HikeiHakka)
 local HikeiNotice = require(ReplicatedStorage.Shared.HikeiNotice)
+local HikeiNoticeBunrui = require(ReplicatedStorage.Shared.HikeiNoticeBunrui)
+local HikeiNoticeSousa = require(ReplicatedStorage.Shared.HikeiNoticeSousa)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -66,6 +68,15 @@ export type Context = {
 	-- 発動者の位置
 	position: Vector3,
 	now: number,
+	-- 発動した瞬間に効果を直接受けたプレイヤー（#144 の PM判断 2026-11-14 19:54。秘計の知らせの分類の元データ）。処理が
+	-- 分かるときだけ書く: hokoku を true にし、受けたプレイヤーの発動者の ID（UserId の文字列）を uketa に入れる。書かなければ
+	-- 知らせには載らない（分からない扱い）
+	eikyo: Eikyo?,
+}
+
+export type Eikyo = {
+	hokoku: boolean,
+	uketa: { [string]: boolean },
 }
 
 -- 効果が終わった理由。Expired は期限切れ、Dispelled は打ち消し、StageEnd はステージの終わり、Ended は処理が自分で終えた
@@ -101,12 +112,18 @@ local HAKKA_KIROKU_MAX = 20
 local hakkaKiroku: { { [string]: any } } = {}
 -- 抜けた人の発動者の ID から引く表示名。抜けた後に切れた効果の知らせにも名前を出す（出撃とロビーへの帰還で空にする）
 local nuketaName: { [string]: string } = {}
+-- 本人の操作の連番（#144 の PM判断 2026-11-14 19:54。HikeiNoticeSousa）。プレイヤーの発動の操作ごとに 1 から振る。sousaOf は
+-- 発動者の ID から引く最後の連番、kokaSousaOf は「発動者の ID|秘計 ID」から引く、その効果を出した発動の連番（打ち消し・
+-- 期限切れの知らせに付ける。同じ秘計は 1 回の戦いに 1 回なので、次の発動で書き換わる）
+local sousaOf: { [string]: number } = {}
+local kokaSousaOf: { [string]: number } = {}
 
 local activatedEvent = Instance.new("BindableEvent")
--- 発動したときに、発動者の ID・発動者の名前・発動者の軍・秘計 ID で発火する
+-- 発動したときに、発動者の ID・発動者の名前・発動者の軍・秘計 ID・本人の操作の連番（プレイヤーだけ。上忍と首領は nil）・
+-- 効果を直接受けたプレイヤー（Eikyo）で発火する
 HikeiService.activated = activatedEvent.Event
 local failedEvent = Instance.new("BindableEvent")
--- 発動できなかったときに、発動者の ID・秘計 ID（枚が無ければ nil）・失敗の理由で発火する
+-- 発動できなかったときに、発動者の ID・秘計 ID（枚が無ければ nil）・失敗の理由・本人の操作の連番（プレイヤーだけ）で発火する
 HikeiService.failed = failedEvent.Event
 local expiredEvent = Instance.new("BindableEvent")
 -- 効果の期限が切れたときに、発動者の ID・発動者の名前・発動者の軍・秘計 ID・対象の ID で発火する
@@ -359,6 +376,11 @@ end
 -- slot 番目の枚を発動する。発動したら true と秘計 ID、できなければ false と秘計 ID（枚が無ければ nil）と失敗の理由を返す
 local function use(user: User, slot: number): (boolean, string?, Hikei.UseFailure?)
 	local mochikomi = mochikomiOf[user.id] or {}
+	local sousa: number? = nil
+	if user.player then
+		sousa = HikeiNoticeSousa.bangoOf(sousaOf[user.id])
+		sousaOf[user.id] = sousa
+	end
 	local check = { battle = StageService.getPhase() == "Battle", alive = user.position ~= nil }
 	local hikeiId, failure = Hikei.checkActivation(check, usage, user.id, mochikomi, slot)
 	local handler = if hikeiId then handlers[hikeiId] else nil
@@ -367,7 +389,7 @@ local function use(user: User, slot: number): (boolean, string?, Hikei.UseFailur
 	end
 	if not hikeiId or not handler then
 		local reason: Hikei.UseFailure = failure or "NoSlot"
-		failedEvent:Fire(user.id, mochikomi[slot], reason)
+		failedEvent:Fire(user.id, mochikomi[slot], reason, sousa)
 		return false, mochikomi[slot], reason
 	end
 	local id = hikeiId :: string
@@ -381,6 +403,7 @@ local function use(user: User, slot: number): (boolean, string?, Hikei.UseFailur
 		jonin = user.jonin,
 		position = position,
 		now = HikeiService.now(),
+		eikyo = { hokoku = false, uketa = {} },
 	}
 	-- プレイヤーが使うときは、効果より先に再出撃の保護を外す（守られたまま攻撃させない）。
 	-- 対象が無いなどで発動できなければ、保護を戻す（出せなかった秘計では保護を失わない。#117 の PM判断 10/18）
@@ -394,7 +417,7 @@ local function use(user: User, slot: number): (boolean, string?, Hikei.UseFailur
 			restore()
 		end
 		local reason: Hikei.UseFailure = if ok and activateFailure then activateFailure else "NoTarget"
-		failedEvent:Fire(user.id, id, reason)
+		failedEvent:Fire(user.id, id, reason, sousa)
 		return false, id, reason
 	end
 	Hikei.markUsed(usage, user.id, id)
@@ -402,7 +425,10 @@ local function use(user: User, slot: number): (boolean, string?, Hikei.UseFailur
 		publish(user.player)
 	end
 	ShikiService.notify("Hikei", { x = position.X, z = position.Z }, user.gun)
-	activatedEvent:Fire(user.id, user.name, user.gun, id)
+	if sousa then
+		kokaSousaOf[`{user.id}|{id}`] = sousa
+	end
+	activatedEvent:Fire(user.id, user.name, user.gun, id, sousa, context.eikyo)
 	return true, id, nil
 end
 
@@ -464,11 +490,14 @@ end
 local function onPlayerRemoving(player: Player)
 	local user = userIdOf(player)
 	mochikomiOf[user] = nil
+	sousaOf[user] = nil
 	nuketaName[user] = player.DisplayName
 end
 
--- 出撃メンバー全員に知らせを送る。merge なら、同じ種類・発動者・秘計の知らせを NOTICE_MERGE_TIME 秒に1回にする
-local function notifyMembers(notice: HikeiNotice.Notice, user: string, merge: boolean)
+-- 出撃メンバー全員に知らせを送る。merge なら、同じ種類・発動者・秘計の知らせを NOTICE_MERGE_TIME 秒に1回にする。受け取る人ごとに、
+-- だれの発動か（dare）・本人の操作の連番（sousa。本人の知らせだけ）・効果を直接受けたか（eikyo。発動で、処理が知らせた
+-- ときだけ）を載せる（HikeiNoticeBunrui・HikeiNoticeSousa）
+local function notifyMembers(notice: HikeiNotice.Notice, user: string, merge: boolean, sousa: number?, eikyo: Eikyo?)
 	if merge then
 		local key = `{notice.kind}|{user}|{notice.hikei}`
 		local now = os.clock()
@@ -479,21 +508,50 @@ local function notifyMembers(notice: HikeiNotice.Notice, user: string, merge: bo
 		lastNotice[key] = now
 	end
 	for _, member in StageService.getMembers() do
-		noticeRemote:FireClient(member, notice)
+		local ukete = userIdOf(member)
+		local okuru = table.clone(notice)
+		okuru.dare = HikeiNoticeBunrui.dareOf(user, notice.gun, ukete, "Mikatagun")
+		if okuru.dare == "Honnin" then
+			okuru.sousa = sousa
+		end
+		if notice.kind == "Hatsudo" and eikyo then
+			okuru.eikyo = HikeiNoticeBunrui.eikyoOf(eikyo.hokoku, eikyo.uketa[ukete] == true)
+		end
+		noticeRemote:FireClient(member, okuru)
 	end
 end
 
 local function connectNotices()
-	HikeiService.activated:Connect(function(user: string, userName: string, gun: Gun.Gun, hikeiId: string)
-		notifyMembers({ kind = "Hatsudo", hikei = hikeiId, userName = userName, gun = gun, reason = nil }, user, false)
-	end)
+	HikeiService.activated:Connect(
+		function(user: string, userName: string, gun: Gun.Gun, hikeiId: string, sousa: number?, eikyo: Eikyo?)
+			notifyMembers(
+				{ kind = "Hatsudo", hikei = hikeiId, userName = userName, gun = gun, reason = nil },
+				user,
+				false,
+				sousa,
+				eikyo
+			)
+		end
+	)
 	HikeiService.expired:Connect(function(user: string, userName: string, gun: Gun.Gun, hikeiId: string)
-		notifyMembers({ kind = "Kigengire", hikei = hikeiId, userName = userName, gun = gun, reason = nil }, user, true)
+		notifyMembers(
+			{ kind = "Kigengire", hikei = hikeiId, userName = userName, gun = gun, reason = nil },
+			user,
+			true,
+			kokaSousaOf[`{user}|{hikeiId}`],
+			nil
+		)
 	end)
 	HikeiService.dispelled:Connect(function(user: string, userName: string, gun: Gun.Gun, hikeiId: string)
-		notifyMembers({ kind = "Uchikeshi", hikei = hikeiId, userName = userName, gun = gun, reason = nil }, user, true)
+		notifyMembers(
+			{ kind = "Uchikeshi", hikei = hikeiId, userName = userName, gun = gun, reason = nil },
+			user,
+			true,
+			kokaSousaOf[`{user}|{hikeiId}`],
+			nil
+		)
 	end)
-	HikeiService.failed:Connect(function(user: string, hikeiId: string?, reason: Hikei.UseFailure)
+	HikeiService.failed:Connect(function(user: string, hikeiId: string?, reason: Hikei.UseFailure, sousa: number?)
 		local player = playerOf(user)
 		if not player then
 			return
@@ -506,12 +564,13 @@ local function connectNotices()
 				userName = player.DisplayName,
 				gun = "Mikatagun",
 				reason = reason,
+				dare = "Honnin",
+				sousa = sousa,
 			} :: HikeiNotice.Notice
 		)
 	end)
 end
 
--- 窓口で渡された名前を、プレイヤーか上忍・首領の発動者の ID にする
 local function findUser(name: unknown): (Player?, string?)
 	if type(name) ~= "string" then
 		return nil, nil

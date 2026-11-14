@@ -2196,6 +2196,12 @@ export type TouchControlsSection = {
 	HikeiNoticeHojiMax: number,
 	HikeiNoticeHoryuMax: number,
 	HikeiNoticeEKoho: boolean,
+	HikeiNoticeFKoho: boolean,
+	HikeiNoticeFTekiKyori: number,
+	HikeiNoticeJumpHoshu: boolean,
+	HikeiNoticeJumpHoshuSize: number,
+	HikeiNoticeBunrui: boolean,
+	HikeiNoticeSousaYokushi: boolean,
 }
 
 export type SmallScreenSection = {
@@ -8223,6 +8229,27 @@ local Config: Config = {
 		-- 試すか（#144 の PM判断 2026-11-14 15:51。採用は未確定なので既定は試さない）。Studio では窓口の SetHikeiNoticeKoho で
 		-- 本人ごとに切り替えられる（HikeiNotice.KOHO_ATTRIBUTE）
 		HikeiNoticeEKoho = false,
+		-- 保持になる秘計の知らせに、比較用の候補 F（拠点の固定札の下・画面の中央。HikeiNoticeOrikaeshi.fOf）を試すか（#144 の
+		-- PM判断 2026-11-14 19:54。採用は未確定なので既定は試さない）。E も試すなら E が先。中央は戦闘の視界なので、画面上の
+		-- 自分のキャラクター・近くの敵・秘計の仕掛けや演出の範囲に重なる・その範囲が取れないなら置かない。窓口の
+		-- SetHikeiNoticeKoho で本人ごとに切り替えられる
+		HikeiNoticeFKoho = false,
+		-- 候補 F が戦闘の視界の障害物に数える敵の、自分のキャラクターからの距離（スタッド。これより遠い敵は数えない）
+		HikeiNoticeFTekiKyori = 60,
+		-- 候補 E・F が避けるジャンプを、保守的な大きい範囲にするか（同じ PM判断。既定は、見えている実物のボタンの範囲か、
+		-- 無ければ画面の大きさから 1 つに決めた計算値）。入れると、実物・計算値・下の一辺の大きいボタンの範囲をぜんぶ囲む
+		-- （HikeiNoticeOrikaeshi.eJumpHoshuOf）。窓口の SetHikeiNoticeShiken の jump で本人ごとに切り替えられる
+		HikeiNoticeJumpHoshu = false,
+		-- 保守的な範囲に入れる大きいジャンプボタンの一辺（実際のピクセル。標準の大きいボタンと同じ 120）
+		HikeiNoticeJumpHoshuSize = 120,
+		-- 秘計の知らせの分類（HikeiNoticeBunrui。本人の操作の結果・即時の危険・未確定）を、保留の容量・落とす順・出す順・
+		-- 保持の秒の目安へ効かせるか（同じ PM判断の 3。既定は効かせない。off の間は種類の表のまま）。窓口の
+		-- SetHikeiNoticeShiken の bunrui で本人ごとに切り替えられる
+		HikeiNoticeBunrui = false,
+		-- 本人の操作の連番（HikeiNoticeSousa）で、別の操作の結果をまとめない・遅れた失敗の理由や古い打ち消し・期限切れを新しい
+		-- 操作の結果の後に出さないか（同じ PM判断の 4。既定は off。off の間も連番は記録に残す）。窓口の SetHikeiNoticeShiken の
+		-- sousa で本人ごとに切り替えられる
+		HikeiNoticeSousaYokushi = false,
 	},
 
 	-- 小さい画面（スマホ横画面）の配置と、読める文字の大きさ。計算は SmallScreen.luau にある。

@@ -178,3 +178,59 @@ test("比較用の候補 E を試すかは、本人の Attribute の値が先で
 	expect(HikeiNotice.parseKoho("x")).toBe(nil)
 	expect(HikeiNotice.parseKoho(nil)).toBe(nil)
 end)
+
+test(
+	"比較用の候補は E・F・EF（両方）・off。F だけなら E は試さず、E だけなら F は試さない",
+	function()
+		expect(HikeiNotice.parseKoho("f")).toBe("F")
+		expect(HikeiNotice.parseKoho("EF")).toBe("EF")
+		expect(HikeiNotice.parseKoho("e+f")).toBe("EF")
+		expect(HikeiNotice.eKohoOf("EF", false)).toBe(true)
+		expect(HikeiNotice.eKohoOf("F", true)).toBe(false)
+		expect(HikeiNotice.fKohoOf("F", false)).toBe(true)
+		expect(HikeiNotice.fKohoOf("EF", false)).toBe(true)
+		expect(HikeiNotice.fKohoOf("E", true)).toBe(false)
+		expect(HikeiNotice.fKohoOf("Off", true)).toBe(false)
+		expect(HikeiNotice.fKohoOf(nil, false)).toBe(false)
+		expect(HikeiNotice.fKohoOf(nil, true)).toBe(true)
+	end
+)
+
+test(
+	"比較用の切り替え（分類・操作との対応づけ・ジャンプ）は、本人の Attribute の値が先で、無ければ既定",
+	function()
+		local name, value = HikeiNotice.parseShiken("bunrui", "ON")
+		expect(name).toBe("HikeiNoticeBunrui")
+		expect(value).toBe("On")
+		name, value = HikeiNotice.parseShiken("Sousa", "off")
+		expect(name).toBe("HikeiNoticeSousa")
+		expect(value).toBe("Off")
+		name, value = HikeiNotice.parseShiken("jump", "hoshu")
+		expect(name).toBe("HikeiNoticeJump")
+		expect(value).toBe("On")
+		name, value = HikeiNotice.parseShiken("jump", "auto")
+		expect(name).toBe("HikeiNoticeJump")
+		expect(value).toBe(nil)
+		-- hoshu はジャンプだけ。知らない項目・値は受け付けない
+		expect((HikeiNotice.parseShiken("bunrui", "hoshu"))).toBe(nil)
+		expect((HikeiNotice.parseShiken("nani", "on"))).toBe(nil)
+		expect((HikeiNotice.parseShiken("jump", 1))).toBe(nil)
+		expect(HikeiNotice.shikenOf("On", false)).toBe(true)
+		expect(HikeiNotice.shikenOf("Off", true)).toBe(false)
+		expect(HikeiNotice.shikenOf(nil, false)).toBe(false)
+		expect(HikeiNotice.shikenOf(nil, true)).toBe(true)
+	end
+)
+
+test("知らせの dare・sousa・eikyo は無くても受け付け、あれば型を確かめる", function()
+	local n = { kind = "Hatsudo", hikei = "Kishinka", userName = "Player1", gun = "Mikatagun" }
+	expect(HikeiNotice.isNotice(n)).toBe(true)
+	local ari = table.clone(n) :: any
+	ari.dare, ari.sousa, ari.eikyo = "Honnin", 3, "Nashi"
+	expect(HikeiNotice.isNotice(ari)).toBe(true)
+	for _, each in { { "dare", "Dareka" }, { "sousa", "3" }, { "eikyo", true }, { "sousa", 0 / 0 } } do
+		local ng = table.clone(n) :: any
+		ng[each[1]] = each[2]
+		expect(HikeiNotice.isNotice(ng)).toBe(false)
+	end
+end)

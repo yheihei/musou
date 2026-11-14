@@ -38,6 +38,8 @@ export type Ken = {
 	kasane: number,
 	-- 保持が目安の秒を超えて、未解決（Jikan）に数えたか
 	mikaiketsu: boolean,
+	-- 分類（bunruiOf。分類を保留の容量と落とす順へ効かせる切り替えのときだけ。無ければ種類の表 SHURUI・YUSEN のまま）
+	bunrui: Bunrui?,
 }
 
 -- 知らせの種類ごとの決まり。juyo は重要か（操作の結果に関わる。保持の秒で捨てない）
@@ -52,6 +54,8 @@ export type Nakami = {
 	userName: string,
 	gun: string,
 	reason: string?,
+	-- 本人の操作の連番（本人の操作との対応づけの切り替えのときだけ渡す。違う操作の結果はまとめない）
+	sousa: number?,
 }
 
 export type Jotai = {
@@ -70,6 +74,8 @@ export type Jotai = {
 	-- まとめた重複の数
 	mikaiketsu: { [string]: number },
 	matome: number,
+	-- 分類を付けて保持した知らせの、決めた理由ごとの数（Kiken・Sousa・Mikakutei・Shurui。分類を付けたことが無ければ空）
+	bunrui: { [string]: number },
 }
 
 -- 捨てた理由（記録に書く順）。Yoryo（保持の容量を超えた）は記録の末尾に別の欄で書く
@@ -100,6 +106,7 @@ function HikeiNoticeHoji.new(): Jotai
 		suteta = {},
 		mikaiketsu = {},
 		matome = 0,
+		bunrui = {},
 	}
 end
 
@@ -123,15 +130,20 @@ export type BunruiInput = {
 	dare: ("Honnin" | "Mikata" | "Teki")?,
 	sousaKekka: boolean?,
 	kiken: boolean?,
+	-- 本人に対応が要るかを決める元データが無い（HikeiNoticeBunrui.nyuryokuOf。推測で低へ落とさない）
+	mikakutei: boolean?,
 }
 
 export type Bunrui = {
 	-- 重要か（保持の秒の目安で捨てない・落とすと未解決に数える）、優先順（小さいほど先に出し、大きいほど先に落とす）、
-	-- 決めた理由（Kiken 即時の危険・Sousa 本人の操作の結果・Shurui 種類の表のまま）
+	-- 決めた理由（Kiken 即時の危険・Sousa 本人の操作の結果・Mikakutei 元データが無くて未確定・Shurui 種類の表のまま）
 	juyo: boolean,
 	yusen: number,
-	riyu: "Kiken" | "Sousa" | "Shurui",
+	riyu: "Kiken" | "Sousa" | "Mikakutei" | "Shurui",
 }
+
+-- 分類の理由（記録に書く順）
+HikeiNoticeHoji.BUNRUI = { "Kiken", "Sousa", "Mikakutei", "Shurui" }
 
 -- 知らせの分類（仮。まだ保持の容量と落とす順には使っていない。juyoOf・yusenOf を置き換える候補）。即時の危険がいちばん先、
 -- 次が本人の操作の結果（発動でも重要にする）で、どちらも種類の表より先（優先順は -2・-1 に種類の順の小数を足す）。
@@ -145,12 +157,38 @@ function HikeiNoticeHoji.bunruiOf(input: BunruiInput): Bunrui
 	if input.sousaKekka or (input.sousaKekka == nil and input.dare == "Honnin" and input.shurui == "Shippai") then
 		return { juyo = true, yusen = -1 + sukoshi, riyu = "Sousa" }
 	end
+	-- 未確定は低へ落とさない（重要として保持の秒で捨てず、落とすのは種類の表の知らせより後。出す順は危険・操作の結果の次）
+	if input.mikakutei then
+		return { juyo = true, yusen = -0.5 + sukoshi / 2, riyu = "Mikakutei" }
+	end
 	return { juyo = HikeiNoticeHoji.juyoOf(input.shurui), yusen = shurui, riyu = "Shurui" }
 end
 
 -- 集約の鍵。種類・秘計・発動者の軍・失敗の理由・発動者の名前がぜんぶ同じ知らせだけが同じ鍵になる
+-- sousa（本人の操作の連番）を渡すと鍵の後ろに付き、違う操作の結果は同じ鍵にならない
 function HikeiNoticeHoji.kagiOf(n: Nakami): string
-	return table.concat({ n.kind, n.hikei or "", n.gun, n.reason or "", n.userName }, "|")
+	local kagi = table.concat({ n.kind, n.hikei or "", n.gun, n.reason or "", n.userName }, "|")
+	if n.sousa then
+		kagi ..= `|#{n.sousa}`
+	end
+	return kagi
+end
+
+-- 保持している知らせが重要か・優先順（分類が付いていれば分類、無ければ種類の表）
+local function juyoKen(ken: Ken): boolean
+	local bunrui = ken.bunrui
+	if bunrui then
+		return bunrui.juyo
+	end
+	return HikeiNoticeHoji.juyoOf(ken.shurui)
+end
+
+local function yusenKen(ken: Ken): number
+	local bunrui = ken.bunrui
+	if bunrui then
+		return bunrui.yusen
+	end
+	return HikeiNoticeHoji.yusenOf(ken.shurui)
 end
 
 -- 知らせ id の今までに保持した秒（保持したことが無ければ 0）
@@ -179,7 +217,8 @@ function HikeiNoticeHoji.kazuOf(j: Jotai): number
 	return kazu
 end
 
--- 知らせ id の保持を始める（もう保持していれば、理由と要る大きさだけ書き換える）。kagi は集約の鍵（最初の 1 回だけ覚える）
+-- 知らせ id の保持を始める（もう保持していれば、理由と要る大きさだけ書き換える）。kagi は集約の鍵（最初の 1 回だけ覚える）。
+-- bunrui は分類（最初の 1 回だけ覚える。省くと種類の表のまま）
 function HikeiNoticeHoji.hajimeru(
 	j: Jotai,
 	id: number,
@@ -188,7 +227,8 @@ function HikeiNoticeHoji.hajimeru(
 	iruTakasa: number,
 	riyu: string,
 	now: number,
-	kagi: string?
+	kagi: string?,
+	bunrui: Bunrui?
 )
 	local ken = j.ken[id]
 	if not ken then
@@ -202,8 +242,12 @@ function HikeiNoticeHoji.hajimeru(
 			kagi = kagi,
 			kasane = 0,
 			mikaiketsu = false,
+			bunrui = bunrui,
 		}
 		j.ken[id] = ken
+		if bunrui then
+			j.bunrui[bunrui.riyu] = (j.bunrui[bunrui.riyu] or 0) + 1
+		end
 	end
 	ken.iruHaba, ken.iruTakasa, ken.riyu = iruHaba, iruTakasa, riyu
 	if ken.kara then
@@ -249,7 +293,7 @@ function HikeiNoticeHoji.suteru(j: Jotai, id: number, riyu: string, now: number)
 	local jikan = owaru(j, ken, now)
 	j.suteta[riyu] = (j.suteta[riyu] or 0) + 1
 	-- 容量を超えて重要な知らせを失ったら、未解決に数える（黙って捨てない）
-	if riyu == "Yoryo" and HikeiNoticeHoji.juyoOf(ken.shurui) then
+	if riyu == "Yoryo" and juyoKen(ken) then
 		j.mikaiketsu.Yoryo = (j.mikaiketsu.Yoryo or 0) + 1
 	end
 	j.saigo, j.saigoKen, j.saigoJikan = `Suteta:{riyu}`, ken, jikan
@@ -268,11 +312,7 @@ end
 function HikeiNoticeHoji.kigenOf(j: Jotai, now: number, max: number): { number }
 	local ids: { number } = {}
 	for id, ken in j.ken do
-		if
-			ken.kara
-			and not HikeiNoticeHoji.juyoOf(ken.shurui)
-			and HikeiNoticeHoji.jikanOf(j, id, now) >= max - 1e-6
-		then
+		if ken.kara and not juyoKen(ken) and HikeiNoticeHoji.jikanOf(j, id, now) >= max - 1e-6 then
 			table.insert(ids, id)
 		end
 	end
@@ -284,12 +324,7 @@ end
 function HikeiNoticeHoji.mikaiketsuOf(j: Jotai, now: number, max: number): { number }
 	local ids: { number } = {}
 	for id, ken in j.ken do
-		if
-			ken.kara
-			and not ken.mikaiketsu
-			and HikeiNoticeHoji.juyoOf(ken.shurui)
-			and HikeiNoticeHoji.jikanOf(j, id, now) >= max - 1e-6
-		then
+		if ken.kara and not ken.mikaiketsu and juyoKen(ken) and HikeiNoticeHoji.jikanOf(j, id, now) >= max - 1e-6 then
 			table.insert(ids, id)
 		end
 	end
@@ -365,11 +400,11 @@ local function otosuJun(j: Jotai): { number }
 	end
 	table.sort(ids, function(a: number, b: number): boolean
 		local ka, kb = j.ken[a], j.ken[b]
-		local ja, jb = HikeiNoticeHoji.juyoOf(ka.shurui), HikeiNoticeHoji.juyoOf(kb.shurui)
+		local ja, jb = juyoKen(ka), juyoKen(kb)
 		if ja ~= jb then
 			return not ja
 		end
-		local ya, yb = HikeiNoticeHoji.yusenOf(ka.shurui), HikeiNoticeHoji.yusenOf(kb.shurui)
+		local ya, yb = yusenKen(ka), yusenKen(kb)
 		if ya ~= yb then
 			return ya > yb
 		end
@@ -397,7 +432,7 @@ function HikeiNoticeHoji.tsugiOf(j: Jotai, kazu: number): { number }
 		end
 	end
 	table.sort(ids, function(a: number, b: number): boolean
-		local ya, yb = HikeiNoticeHoji.yusenOf(j.ken[a].shurui), HikeiNoticeHoji.yusenOf(j.ken[b].shurui)
+		local ya, yb = yusenKen(j.ken[a]), yusenKen(j.ken[b])
 		if ya ~= yb then
 			return ya < yb
 		end
@@ -490,6 +525,25 @@ function HikeiNoticeHoji.kirokuOf(j: Jotai, now: number): string
 	)
 end
 
+-- 分類の記録（List の Attribute の BunruiKiroku）。「Kiken:数,Sousa:数,Mikakutei:数,Shurui:数」（分類を付けて保持した知らせの
+-- 今までの合計。分類を付けたことが無ければ ""）
+function HikeiNoticeHoji.bunruiKirokuOf(j: Jotai): string
+	if next(j.bunrui) == nil then
+		return ""
+	end
+	local parts: { string } = {}
+	for _, riyu in HikeiNoticeHoji.BUNRUI do
+		table.insert(parts, `{riyu}:{j.bunrui[riyu] or 0}`)
+	end
+	return table.concat(parts, ",")
+end
+
+-- 知らせ id の分類の理由（分類が付いていなければ nil）
+function HikeiNoticeHoji.bunruiRiyuOf(j: Jotai, id: number): string?
+	local ken = j.ken[id]
+	return if ken and ken.bunrui then ken.bunrui.riyu else nil
+end
+
 -- 知らせ 1 件の記録（List の Attribute の SaigoMieta・ShiraseKiroku）
 export type Shirase = {
 	id: number,
@@ -509,17 +563,27 @@ export type Shirase = {
 	kasane: number,
 	-- その時（見せた時・終わった時）に戦闘の出撃メンバーの間だったか（まだ有効な知らせか）
 	yuko: boolean,
+	-- 本人の操作の連番（サーバーが付けた知らせだけ）と、分類の理由（分類を付けた知らせだけ）
+	sousa: number?,
+	bunrui: string?,
 }
 
 -- 「id:種類 basho=置き場所 machi=見えるまでの秒 [yomi=見えていた秒 owari=終わり方] mk=未解決の理由（無ければ -）
--- matome=まとめた数 yuko=1|0」
+-- matome=まとめた数 yuko=1|0 [op=本人の操作の連番] [bn=分類の理由]」（op・bn はあるときだけ末尾に付く。2026-11-14）
 function HikeiNoticeHoji.shiraseOf(k: Shirase): string
 	local owari = ""
 	if k.owari then
 		owari = string.format(" yomi=%.2f owari=%s", k.yomi or 0, k.owari)
 	end
+	local ato = ""
+	if k.sousa then
+		ato ..= string.format(" op=%d", k.sousa)
+	end
+	if k.bunrui then
+		ato ..= ` bn={k.bunrui}`
+	end
 	return string.format(
-		"%d:%s basho=%s machi=%.2f%s mk=%s matome=%d yuko=%d",
+		"%d:%s basho=%s machi=%.2f%s mk=%s matome=%d yuko=%d%s",
 		k.id,
 		k.shurui,
 		k.basho,
@@ -527,7 +591,8 @@ function HikeiNoticeHoji.shiraseOf(k: Shirase): string
 		owari,
 		if k.mikaiketsu == "" then "-" else k.mikaiketsu,
 		k.kasane,
-		if k.yuko then 1 else 0
+		if k.yuko then 1 else 0,
+		ato
 	)
 end
 

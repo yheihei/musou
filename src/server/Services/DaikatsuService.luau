@@ -261,11 +261,27 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 			table.insert(dispelTargets, target.id)
 		end
 	end
-	local dispelled = if #dispelTargets > 0 then #HikeiService.dispelKyoka(context.gun, dispelTargets) else 0
+	-- 効果を直接受けたプレイヤー（強化を打ち消された・動揺した）を知らせる（秘計の知らせの分類の元データ。#144）
+	local eikyo = context.eikyo
+	if eikyo then
+		eikyo.hokoku = true
+	end
+	local kesareta = if #dispelTargets > 0 then HikeiService.dispelKyoka(context.gun, dispelTargets) else {}
+	local dispelled = #kesareta
+	if eikyo then
+		for _, effect in kesareta do
+			if playerOf(effect.target) then
+				eikyo.uketa[effect.target] = true
+			end
+		end
+	end
 	local shaken = 0
 	for _, target in targets do
 		if shake(context, target) then
 			shaken += 1
+			if eikyo and target.kind == "Player" then
+				eikyo.uketa[target.id] = true
+			end
 		end
 	end
 	if dispelled == 0 and shaken == 0 then

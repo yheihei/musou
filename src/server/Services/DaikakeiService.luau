@@ -161,11 +161,19 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		end
 	end
 
+	-- 効果を直接受けたプレイヤーを知らせる（秘計の知らせの分類の元データ。#144）
+	local eikyo = context.eikyo
+	if eikyo then
+		eikyo.hokoku = true
+	end
 	if opponent == "Mikatagun" then
 		for _, member in StageService.getMembers() do
 			local character = member.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root and insideOf(chiiki, root.Position.X, root.Position.Z) then
+				if eikyo then
+					eikyo.uketa[tostring(member.UserId)] = true
+				end
 				DamageService.damage(member, {
 					origin = root.Position,
 					power = power,

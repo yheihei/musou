@@ -3224,6 +3224,12 @@ local SNAPSHOT = {
 		HikeiNoticeHojiMax = 8,
 		HikeiNoticeHoryuMax = 4,
 		HikeiNoticeEKoho = false,
+		HikeiNoticeFKoho = false,
+		HikeiNoticeFTekiKyori = 60,
+		HikeiNoticeJumpHoshu = false,
+		HikeiNoticeJumpHoshuSize = 120,
+		HikeiNoticeBunrui = false,
+		HikeiNoticeSousaYokushi = false,
 	},
 	SmallScreen = {
 		Width = 1000,

@@ -20,11 +20,25 @@ export type Notice = {
 	gun: Gun.Gun,
 	-- 失敗の理由。失敗のときだけある
 	reason: Hikei.UseFailure?,
+	-- 受け取る本人から見た発動者（#144 の PM判断 2026-11-14 19:54。サーバーが受け取る人ごとに決める。Honnin は本人、Mikata は
+	-- 味方の他人、Teki は敵。無ければ分からない）
+	dare: Dare?,
+	-- 本人の操作の連番（HikeiService が本人の発動の操作ごとに 1 から振る。本人の発動・失敗と、その発動で出た効果の打ち消し・
+	-- 期限切れに付く。他人の知らせには無い）
+	sousa: number?,
+	-- 発動した瞬間に、受け取る本人がその秘計の効果を直接受けたか（Jibun は受けた、Nashi は受けていない。サーバーが効果を受けた
+	-- プレイヤーを知っている秘計の発動にだけ付く。無ければ分からない。HikeiNoticeBunrui）
+	eikyo: Eikyo?,
 }
+
+export type Dare = "Honnin" | "Mikata" | "Teki"
+export type Eikyo = "Jibun" | "Nashi"
 
 local HikeiNotice = {}
 
 HikeiNotice.kinds = { "Hatsudo", "Uchikeshi", "Kigengire", "Shippai" } :: { Kind }
+HikeiNotice.dare = { "Honnin", "Mikata", "Teki" } :: { Dare }
+HikeiNotice.eikyo = { "Jibun", "Nashi" } :: { Eikyo }
 
 -- 失敗の理由の文
 local failureMessages: { [Hikei.UseFailure]: string } = {
@@ -59,14 +73,77 @@ local failureKugiri: { [Hikei.UseFailure]: { string } } = {
 
 HikeiNotice.failureKugiri = failureKugiri
 
--- 届いた値を知らせとして受け付けるか
--- 比較用の置き場所の候補を本人ごとに切り替える Player の Attribute（窓口の SetHikeiNoticeKoho が書く。"E" は候補 E を試す、
--- "Off" は試さない、無ければ Config.luau の TouchControls 節の HikeiNoticeEKoho）
+-- 比較用の置き場所の候補を本人ごとに切り替える Player の Attribute（窓口の SetHikeiNoticeKoho が書く。"E" は候補 E（攻撃
+-- ボタンの下）、"F" は候補 F（固定札の下・画面の中央）、"EF" は両方（E が先）を試す、"Off" は試さない、無ければ Config.luau の
+-- TouchControls 節の HikeiNoticeEKoho・HikeiNoticeFKoho）
 HikeiNotice.KOHO_ATTRIBUTE = "HikeiNoticeKoho"
 
 -- 候補 E を試すか。value は KOHO_ATTRIBUTE の値、kitei は既定（Config.luau の TouchControls 節の HikeiNoticeEKoho）
 function HikeiNotice.eKohoOf(value: unknown, kitei: boolean): boolean
-	if value == "E" then
+	if value == "E" or value == "EF" then
+		return true
+	elseif value == "Off" or value == "F" then
+		return false
+	end
+	return kitei
+end
+
+-- 候補 F を試すか。value は KOHO_ATTRIBUTE の値、kitei は既定（Config.luau の TouchControls 節の HikeiNoticeFKoho）
+function HikeiNotice.fKohoOf(value: unknown, kitei: boolean): boolean
+	if value == "F" or value == "EF" then
+		return true
+	elseif value == "Off" or value == "E" then
+		return false
+	end
+	return kitei
+end
+
+-- 窓口の SetHikeiNoticeKoho の値（e・f・ef・off。大文字と小文字は問わない）から KOHO_ATTRIBUTE に書く値。ほかは nil
+function HikeiNotice.parseKoho(value: unknown): string?
+	local moji = if type(value) == "string" then string.lower(value) else nil
+	if moji == "e" then
+		return "E"
+	elseif moji == "f" then
+		return "F"
+	elseif moji == "ef" or moji == "e+f" then
+		return "EF"
+	elseif moji == "off" then
+		return "Off"
+	end
+	return nil
+end
+
+-- 比較用の切り替えを本人ごとに決める Player の Attribute（窓口の SetHikeiNoticeShiken が書く。無ければ Config.luau の
+-- TouchControls 節の既定）。bunrui は分類を保留の容量と落とす順へ効かせるか（HikeiNoticeBunrui）、sousa は本人の操作との
+-- 対応づけで別の操作の結果をまとめない・古い結果を出さないか（HikeiNoticeSousaYokushi）、jump は候補 E・F が避けるジャンプを
+-- 保守的な大きい範囲にするか（HikeiNoticeJumpHoshu）
+HikeiNotice.SHIKEN_ATTRIBUTE = {
+	bunrui = "HikeiNoticeBunrui",
+	sousa = "HikeiNoticeSousa",
+	jump = "HikeiNoticeJump",
+} :: { [string]: string }
+
+-- 窓口の SetHikeiNoticeShiken の項目と値（on・off・auto。jump は hoshu も on と同じ。大文字と小文字は問わない）から、書く
+-- Attribute の名前と値（"On"・"Off"。auto は消すので値は nil）。項目か値が違えば名前が nil
+function HikeiNotice.parseShiken(komoku: unknown, value: unknown): (string?, string?)
+	local name = if type(komoku) == "string" then HikeiNotice.SHIKEN_ATTRIBUTE[string.lower(komoku)] else nil
+	local moji = if type(value) == "string" then string.lower(value) else nil
+	if not name then
+		return nil, nil
+	end
+	if moji == "on" or (moji == "hoshu" and name == HikeiNotice.SHIKEN_ATTRIBUTE.jump) then
+		return name, "On"
+	elseif moji == "off" then
+		return name, "Off"
+	elseif moji == "auto" then
+		return name, nil
+	end
+	return nil, nil
+end
+
+-- 切り替えが入っているか。value は SHIKEN_ATTRIBUTE の値、kitei は既定
+function HikeiNotice.shikenOf(value: unknown, kitei: boolean): boolean
+	if value == "On" then
 		return true
 	elseif value == "Off" then
 		return false
@@ -74,17 +151,7 @@ function HikeiNotice.eKohoOf(value: unknown, kitei: boolean): boolean
 	return kitei
 end
 
--- 窓口の SetHikeiNoticeKoho の値（e・off。大文字と小文字は問わない）から KOHO_ATTRIBUTE に書く値。ほかは nil
-function HikeiNotice.parseKoho(value: unknown): string?
-	local moji = if type(value) == "string" then string.lower(value) else nil
-	if moji == "e" then
-		return "E"
-	elseif moji == "off" then
-		return "Off"
-	end
-	return nil
-end
-
+-- 届いた値を知らせとして受け付けるか（dare・sousa・eikyo は無くてもよい。あれば型を確かめる）
 function HikeiNotice.isNotice(value: unknown): boolean
 	if type(value) ~= "table" then
 		return false
@@ -94,6 +161,15 @@ function HikeiNotice.isNotice(value: unknown): boolean
 		return false
 	end
 	if type(notice.userName) ~= "string" then
+		return false
+	end
+	if notice.dare ~= nil and not table.find(HikeiNotice.dare, notice.dare :: any) then
+		return false
+	end
+	if notice.sousa ~= nil and (type(notice.sousa) ~= "number" or notice.sousa ~= notice.sousa) then
+		return false
+	end
+	if notice.eikyo ~= nil and not table.find(HikeiNotice.eikyo, notice.eikyo :: any) then
 		return false
 	end
 	if notice.hikei ~= nil and (type(notice.hikei) ~= "string" or not Hikei.get(notice.hikei :: string)) then
