@@ -117,6 +117,10 @@ end
 
 -- ゲームパッドで選んでいるボタン（フォーカス）を囲む枠のボタンからの離れ（ピクセル）。ボタンの金色の枠（確定した選択）の外に出す
 local FOCUS_OUTSET = 5
+-- 選択の枠の線の太さ
+local FOCUS_THICKNESS = 3
+-- 選択の枠が、ボタンの外へ出る幅（スクロールする欄が、枠を窓に収めるのに使う。SentakuWaku）
+Ui.SELECTION_SOTO = FOCUS_OUTSET + FOCUS_THICKNESS
 
 -- ゲームパッドで選んでいるボタンを囲む枠。ボタンの SelectionImageObject に使う。
 -- 確定した選択の金色の枠と重ならないよう、ボタンの外側に水色で出す
@@ -132,7 +136,7 @@ local function getSelectionFrame(): Frame
 			Ui.create("UICorner", { CornerRadius = UDim.new(0, 10) }),
 			Ui.create("UIStroke", {
 				Color = Ui.Color.Focus,
-				Thickness = 3,
+				Thickness = FOCUS_THICKNESS,
 				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			}),
 		})

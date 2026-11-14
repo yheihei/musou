@@ -44,6 +44,7 @@ local KobetsuKikan = require(ReplicatedStorage.Shared.KobetsuKikan)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SentakuDan = require(ReplicatedStorage.Shared.SentakuDan)
+local SentakuWaku = require(ReplicatedStorage.Shared.SentakuWaku)
 local SentakuHiraki = require(ReplicatedStorage.Shared.SentakuHiraki)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
@@ -76,6 +77,8 @@ local BOTTOM_CLEARANCE = 112
 -- 見出しと、下の拒否の理由の欄の高さ。拒否の理由は2行まで折り返して出す（文字の大きさ 18 の2行と上下の余白。
 -- 1行の高さでは、2行になる文の2行目が切れていた。StageNotReady の文、2026-10-17 の Studio）
 local HEADER_HEIGHT = 40
+-- 欄（Body）の上の余白（ピクセル）。帯（Josetsu）を出している間は、選択の枠の幅（Ui.SELECTION_SOTO）まで広げる
+local BODY_PADDING_TOP = 4
 local MESSAGE_HEIGHT = 48
 -- 小さい画面の見出しの高さ（ReplicatedStorage.Shared.SmallScreen の LOBBY_HEADER_HEIGHT と同じ値）。
 -- 拒否の理由は見出しに重ねるので、下の欄は設けない
@@ -158,7 +161,7 @@ local function buildGui(): Gui
 	}, {
 		Ui.create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 14) }),
 		Ui.create("UIPadding", {
-			PaddingTop = UDim.new(0, 4),
+			PaddingTop = UDim.new(0, BODY_PADDING_TOP),
 			PaddingBottom = UDim.new(0, 12),
 			PaddingLeft = UDim.new(0, 12),
 			PaddingRight = UDim.new(0, 16),
@@ -320,6 +323,11 @@ local function applyLayout(gui: Gui, small: boolean)
 	gui.josetsu.Position = UDim2.fromOffset(0, header)
 	gui.body.Position = UDim2.fromOffset(0, header + josetsu)
 	gui.body.Size = UDim2.new(1, 0, 1, -(header + josetsu + ShutsugekiBar.HEIGHT + message))
+	-- 帯を出している間は、欄の上の余白を選択の枠の幅まで広げる（いちばん上のボタンの枠が帯へ出ないように。#190）
+	local padding = gui.body:FindFirstChildOfClass("UIPadding")
+	if padding then
+		padding.PaddingTop = UDim.new(0, if gui.josetsu.Visible then Ui.SELECTION_SOTO else BODY_PADDING_TOP)
+	end
 	gui.footer.Position = UDim2.new(0, 0, 1, -message)
 	-- 見出しに重ねた拒否の理由は、出している間だけ後ろを塗って見出しを隠す
 	gui.message.BackgroundTransparency = if small and gui.message.Text ~= "" then 0 else 1
@@ -445,6 +453,92 @@ function SelectionController.start()
 		applyLayout(gui, small)
 	end)
 	okuKikan()
+
+	-- 帯を出している間、ゲームパッドで選んでいるボタンの枠（外へ Ui.SELECTION_SOTO）を欄の窓に収める（#190 の PM判断
+	-- 2026-11-14 14:54。枠は欄の切り抜きを受けず、窓の外へ出た分が帯に重なる。計算は SentakuWaku）。
+	-- 選択が変わったら欄の送りを寄せ、手で送って窓の外へ出た間は、そのボタンの枠を見えなくする（窓へ戻ったら戻す）。
+	-- 帯を出していない間は何もしない（今までの見た目とスクロールのまま）。
+	-- 確認用に、欄の Attribute で読める。WakuYose は寄せた回数、WakuKakushi は枠を隠している間か
+	local wakuKara = Ui.create("Frame", { Name = "WakuKara", BackgroundTransparency = 1, Size = UDim2.new() })
+	local wakuKakushita: GuiObject? = nil
+	local wakuMoto: GuiObject? = nil
+	local wakuYose = 0
+	gui.body:SetAttribute("WakuYose", 0)
+	gui.body:SetAttribute("WakuKakushi", false)
+	local function wakuModosu()
+		local button = wakuKakushita
+		if button then
+			button.SelectionImageObject = wakuMoto
+			wakuKakushita = nil
+			wakuMoto = nil
+			gui.body:SetAttribute("WakuKakushi", false)
+		end
+	end
+	local function wakuInput(selected: GuiObject): SentakuWaku.Input
+		local top = selected.AbsolutePosition.Y
+		local madoTop = gui.body.AbsolutePosition.Y
+		return {
+			top = top,
+			bottom = top + selected.AbsoluteSize.Y,
+			madoTop = madoTop,
+			madoBottom = madoTop + gui.body.AbsoluteSize.Y,
+			soto = Ui.SELECTION_SOTO,
+		}
+	end
+	-- 帯を出している間に、欄の中で選んでいるボタン
+	local function wakuTaisho(): GuiObject?
+		local selected = GuiService.SelectedObject
+		if
+			not selected
+			or not gui.josetsu.Visible
+			or not gui.screen.Enabled
+			or not selected:IsDescendantOf(gui.body)
+		then
+			return nil
+		end
+		return selected
+	end
+	local function wakuMiru()
+		local selected = wakuTaisho()
+		if wakuKakushita and wakuKakushita ~= selected then
+			wakuModosu()
+		end
+		if not selected then
+			return
+		end
+		local kakusu = SentakuWaku.kakusu(wakuInput(selected))
+		if kakusu and not wakuKakushita then
+			wakuKakushita = selected
+			wakuMoto = selected.SelectionImageObject
+			selected.SelectionImageObject = wakuKara
+			gui.body:SetAttribute("WakuKakushi", true)
+		elseif not kakusu then
+			wakuModosu()
+		end
+	end
+	local function wakuYoseru()
+		local selected = wakuTaisho()
+		if selected then
+			local yose = SentakuWaku.yose(wakuInput(selected))
+			local ima = gui.body.CanvasPosition.Y
+			local tsugi = SentakuWaku.okuri(ima, yose, gui.body.AbsoluteCanvasSize.Y - gui.body.AbsoluteWindowSize.Y)
+			if math.abs(tsugi - ima) >= 0.5 then
+				wakuYose += 1
+				gui.body:SetAttribute("WakuYose", wakuYose)
+				gui.body.CanvasPosition = Vector2.new(gui.body.CanvasPosition.X, tsugi)
+			end
+		end
+		wakuMiru()
+	end
+	GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
+		-- 選んだボタンへの自動のスクロールの後に寄せる
+		task.defer(wakuYoseru)
+	end)
+	gui.body:GetPropertyChangedSignal("CanvasPosition"):Connect(wakuMiru)
+	gui.body:GetPropertyChangedSignal("AbsoluteSize"):Connect(wakuMiru)
+	gui.josetsu:GetPropertyChangedSignal("Visible"):Connect(function()
+		task.defer(wakuYoseru)
+	end)
 
 	local function firstButton(): GuiObject?
 		for _, section in sections do
